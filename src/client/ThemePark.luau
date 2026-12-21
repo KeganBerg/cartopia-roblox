@@ -292,6 +292,8 @@ function ThemePark.start()
 		end
 		local remotes = ReplicatedStorage:WaitForChild("Cartopia")
 		local event = remotes:WaitForChild("ThemePark", 30) :: RemoteEvent?
+		-- (The chest's remote is made later on the server, with the Side Quests: found when it's there.)
+		local chestEvent: RemoteEvent? = nil
 
 		local folder: Model? = nil
 		local farFolder: Model? = nil
@@ -299,6 +301,7 @@ function ThemePark.start()
 		local building = false
 		local tagged: { [string]: { BasePart } } = {}
 		local homes: { [BasePart]: CFrame } = {}
+		local shutterH: { [BasePart]: number } = {} -- the gold car's shutter's full height
 		local prompts: { [string]: ProximityPrompt } = {}
 		local indoor = false
 		local powered = false
@@ -334,16 +337,21 @@ function ThemePark.start()
 			show("gateOpen", power)
 			show("chestShut", not done)
 			show("chestOpen", done)
-			show("gangFar", not done)
-			show("gangShort", done)
+			-- (With the power on the wheel turns: the gangway's end drawn back clear of it.)
+			show("gangFar", not power)
+			show("gangShort", power)
 			-- Ride prompts: the horses with the power on, the gondolas once the wheel turns again.
 			for _, s in seats do
 				if s.prompt then
 					s.prompt.Enabled = not riding and (if s.kind == "wheel" then done else power)
 				end
 			end
-			if done and not turning then
-				-- (It starts from where it stopped in 1987.)
+			local chestPrompt = prompts.openChest
+			if chestPrompt then
+				chestPrompt.Enabled = power and not done
+			end
+			if power and not turning then
+				-- (It turns from where it stopped in 1987: its angle from server time.)
 				for _, part in wheelParts do
 					homes[part] = part.CFrame
 				end
@@ -352,7 +360,12 @@ function ThemePark.start()
 						homes[part] = part.CFrame
 					end
 				end
-				wheelAngle = 0
+				for _, tag in { "vipDoor", "vipPlate" } do
+					for _, part in tagged[tag] or {} do
+						homes[part] = part.CFrame
+						shutterH[part] = part.Size.Y
+					end
+				end
 				turning = true
 			end
 			for _, id in Park.IDS do
@@ -393,6 +406,7 @@ function ThemePark.start()
 			folder, built = nil, false
 			table.clear(tagged)
 			table.clear(homes)
+			table.clear(shutterH)
 			table.clear(prompts)
 			table.clear(seats)
 			table.clear(wheelParts)
@@ -448,7 +462,8 @@ function ThemePark.start()
 				if p.turn == "wheel" then
 					table.insert(wheelParts, part)
 				end
-				if p.ride ~= nil then
+				-- (The gold car's shutter moves on its own: it rolls up.)
+				if p.ride ~= nil and p.tag ~= "vipDoor" and p.tag ~= "vipPlate" then
 					cabParts[p.ride] = cabParts[p.ride] or {}
 					table.insert(cabParts[p.ride], part)
 				end
@@ -520,6 +535,33 @@ function ThemePark.start()
 				end)
 				s.prompt = ride
 			end
+			-- The last riders' chest: open it in the gold car (server/ParkChest checks it's really there).
+			do
+				local box: BasePart? = nil
+				for _, part in tagged.chestShut or {} do
+					if part.Name == "Chest" then
+						box = part
+					end
+				end
+				if box then
+					local open = prompt(box, "Open", "Last riders' chest", 7)
+					open.Enabled = false
+					open.Triggered:Connect(function()
+						if chestEvent then
+							(chestEvent :: RemoteEvent):FireServer()
+						end
+					end)
+					prompts.openChest = open
+				end
+			end
+			-- The maze's turning mirrors: where each stands as made.
+			for tag, list in tagged do
+				if string.sub(tag, 1, 6) == "rotor:" then
+					for _, part in list do
+						homes[part] = part.CFrame
+					end
+				end
+			end
 			built = true
 			building = false
 			clearFar()
@@ -543,6 +585,23 @@ function ThemePark.start()
 				refresh()
 			end)
 		end
+		task.spawn(function()
+			chestEvent = remotes:WaitForChild("ParkChest", 120) :: RemoteEvent?
+			if not chestEvent then
+				return
+			end
+			(chestEvent :: RemoteEvent).OnClientEvent:Connect(function(result: string)
+				if result == "open" then
+					sfx("unlock")
+				elseif result == "far" then
+					toast("Get right up to the chest, in the gold car 🎡")
+					sfx("error")
+				elseif result == "power" then
+					toast("No power... the fortune machine on the midway might know why 🔮")
+					sfx("error")
+				end
+			end)
+		end)
 		player:GetAttributeChangedSignal("ThemePark"):Connect(refresh)
 		player:GetAttributeChangedSignal("ParkPower"):Connect(refresh)
 		player:GetAttributeChangedSignal("SideQuests"):Connect(refresh)
@@ -573,17 +632,21 @@ function ThemePark.start()
 		local jackYaw = 0
 		local axle = Park.WHEEL_AXLE
 		local axlePos = Vector3.new(axle.x, axle.y, axle.z)
+		local doorOpenBy = 0 -- 0 shut .. 1 open (eased)
 		RunService.Heartbeat:Connect(function(dt)
 			if not built or not turning then
 				return
 			end
-			-- The Big Wheel, turning again (only while someone could see it, or rides it).
+			-- The Big Wheel, turning again (only drawn while someone could see it, or is on it).
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local cam = workspace.CurrentCamera
 			local camAt = if cam then cam.CFrame.Position else Vector3.zero
-			if not riding and (camAt - Vector3.new(axlePos.X, camAt.Y, axlePos.Z)).Magnitude > 320 then
+			local onWheel = root ~= nil and (root.Position - axlePos).Magnitude < 80
+			if not riding and not onWheel and (camAt - Vector3.new(axlePos.X, camAt.Y, axlePos.Z)).Magnitude > 320 then
 				return
 			end
-			wheelAngle = (wheelAngle + dt * Park.WHEEL_SPEED) % (math.pi * 2)
+			wheelAngle = Park.wheelAngle(workspace:GetServerTimeNow())
 			local pivot = CFrame.new(axlePos)
 			local turn = pivot * CFrame.Angles(0, 0, wheelAngle) * pivot:Inverse()
 			local parts, frames = {}, {}
@@ -605,8 +668,115 @@ function ThemePark.start()
 					end
 				end
 			end
+			-- The gold car's door: open at the top by the gangway (and for anyone inside it, so
+			-- they're never shut in), shut the rest of the way round; once the chest's theirs, open.
+			local _, _, done = state()
+			local cx, cy, cz = Park.chestAt(wheelAngle)
+			local inside = false
+			if root then
+				local p = root.Position
+				local feet = p.Y - 3
+				inside = math.abs(p.X - cx) < 3 and math.abs(p.Z - (cz - 1)) < 2.4 and feet > cy - 1.5 and feet < cy + 6
+			end
+			local want = if done or inside or Park.doorOpen(wheelAngle) then 1 else 0
+			doorOpenBy = math.clamp(doorOpenBy + (if want > doorOpenBy then dt * 2.5 else -dt * 2.5), 0, 1)
+			local ease = doorOpenBy * doorOpenBy * (3 - 2 * doorOpenBy)
+			local dx0, dy0 = Park.gondolaShift(0, wheelAngle)
+			local shift0 = Vector3.new(dx0, dy0, 0)
+			for _, part in tagged.vipDoor or {} do
+				local home, h = homes[part], shutterH[part]
+				if home and h and part.Parent then
+					-- (It rolls up into its box: shorter, its top staying put.)
+					local nh = math.max(0.3, h * (1 - ease))
+					part.Size = Vector3.new(part.Size.X, nh, part.Size.Z)
+					table.insert(parts, part)
+					table.insert(frames, (home + shift0) * CFrame.new(0, (h - nh) / 2, 0))
+					part.CanCollide = ease < 0.5
+				end
+			end
+			for _, part in tagged.vipPlate or {} do
+				local home = homes[part]
+				if home and part.Parent then
+					table.insert(parts, part)
+					table.insert(frames, home + shift0)
+					part.Transparency = if ease > 0.05 then 1 else 0
+					for _, g in part:GetChildren() do
+						if g:IsA("SurfaceGui") then
+							g.Enabled = ease <= 0.05
+						end
+					end
+				end
+			end
 			if #parts > 0 then
 				workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+			-- (The gold car carries whoever stands in it: its parts move as fast as it does.)
+			local w = Park.WHEEL_SPEED
+			local r = Park.WHEEL.r
+			local vel = Vector3.new(-r * math.cos(wheelAngle) * w, r * math.sin(wheelAngle) * w, 0)
+			for _, part in cabParts[0] or {} do
+				part.AssemblyLinearVelocity = vel
+			end
+		end)
+		-- The mirror maze: every MAZE_TURN seconds its turning mirrors swing a quarter turn on their
+		-- posts (all at once, the same moment for everyone), not solid while they swing.
+		local rotors: { { x: number, z: number, phi: number } } = {}
+		for k = 1, #Park.MAZE_ROTORS do
+			local x, z, phi = Park.rotorSwing(k)
+			rotors[k] = { x = x, z = z, phi = phi }
+		end
+		local mazeState = -1
+		local mazeFolder: Model? = nil
+		local fh = Park.FUNHOUSE
+		local fhx, _, fhz = Park.W((fh.u0 + fh.u1) / 2, 0, (fh.v0 + fh.v1) / 2)
+		local toldMaze = false
+		RunService.Heartbeat:Connect(function()
+			if not built then
+				return
+			end
+			local cam = workspace.CurrentCamera
+			local camAt = if cam then cam.CFrame.Position else Vector3.zero
+			if (camAt - Vector3.new(fhx, camAt.Y, fhz)).Magnitude > 120 then
+				return
+			end
+			if folder ~= mazeFolder then
+				mazeFolder, mazeState = folder, -1
+			end
+			local t = workspace:GetServerTimeNow()
+			local phase = Park.mazePhase(t)
+			local into = t % Park.MAZE_TURN
+			local swing = math.clamp(into / Park.MAZE_SWING, 0, 1)
+			local moving = swing < 1
+			-- (Settled and already drawn there: nothing to do.)
+			local key = if moving then -2 else phase
+			if key == mazeState and not moving then
+				return
+			end
+			mazeState = key
+			local e = swing * swing * (3 - 2 * swing)
+			local f = if phase == 1 then e else 1 - e
+			local parts, frames = {}, {}
+			for k, ro in rotors do
+				local pivot = CFrame.new(ro.x, 0, ro.z)
+				local by = pivot * CFrame.Angles(0, ro.phi * f, 0) * pivot:Inverse()
+				for _, part in tagged[`rotor:{k}`] or {} do
+					local home = homes[part]
+					if home and part.Parent then
+						table.insert(parts, part)
+						table.insert(frames, by * home)
+						if part.Name == "Mirror" then
+							part.CanCollide = not moving
+						end
+					end
+				end
+			end
+			if #parts > 0 then
+				workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+			-- (The first swing they see from inside the funhouse: what's going on.)
+			if moving and not toldMaze and indoor then
+				toldMaze = true
+				toast("The mirrors are moving! The way through changes every 30 seconds 🎪")
 			end
 		end)
 		RunService.Heartbeat:Connect(function(dt)

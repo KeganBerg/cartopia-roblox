@@ -1224,14 +1224,17 @@ local function build(): { Quest }
 	do
 		local z = ThemePark.ZARA_AT
 		local c = ThemePark.CHEST
+		local a = ThemePark.WHEEL_AXLE
 		table.insert(quests, {
 			id = "funland",
 			name = "Hollow Pines Funland",
 			secret = true,
 			steps = {
-				{ x = z.x, y = z.y, z = z.z, text = "Madame Zara's fortune machine flickers: \"Three GOLDEN TICKETS wake the park. One on the Thunder Pine's summit, one lost in Laughing Jack's mirror maze, one on top of the carousel.\"" },
-				{ x = z.x, y = z.y, z = z.z, needs = "ParkPower", text = "Zara takes the tickets and the lights blaze back on! The Big Wheel's cage swings open. The last riders' chest waits in the top gondola." },
-				{ x = c.x, y = c.y, z = c.z, band = { c.y - 3, c.y + 9 }, needs = "ParkPower", text = "The last riders' chest! The Midway Phantom, the Carnival Lights aura and a fortune in coins and gems are yours." },
+				{ x = z.x, y = z.y, z = z.z, text = "Madame Zara's fortune machine flickers: \"Three GOLDEN TICKETS wake the park. One on the Thunder Pine's summit, one lost in Laughing Jack's mirror maze, where the mirrors move, one on top of the carousel.\"" },
+				{ x = z.x, y = z.y, z = z.z, needs = "ParkPower", text = "Zara takes the tickets and the lights blaze back on! The Big Wheel turns again and its cage swings open. The last riders' chest rides in the gold car: its door only opens at the top, by the gangway. Climb up and jump in as it passes." },
+				-- (The chest goes round with the wheel: server/ParkChest marks "park.chest" when they
+				-- open it in the car; anywhere on the wheel then counts.)
+				{ x = a.x, y = c.y, z = a.z, reach = ThemePark.WHEEL.r + 14, band = { a.y - 70, c.y + 16 }, needs = "park.chest", text = "The last riders' chest! The Midway Phantom, the Carnival Lights aura and a fortune in coins and gems are yours." },
 			},
 			finish = "Secret Side Quest found!",
 			title = "Last Rider",
