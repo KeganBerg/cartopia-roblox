@@ -104,7 +104,7 @@ export const ROLL_CARS = [
   {
     id: 'sludgecat', name: 'Sludgecat', body: 'sludgecat', geo: 'sludgecatGeo', cls: 'muscle', price: 700000, unlockLevel: 1, event: true,
     power: 139, grip: 124, weight: 26, skill: 'oil', likes: ['haunted', 'lube', 'club'], colors: ['#3fbf3a', '#1d2b1f', '#9be22d'],
-    shape: { len: 1.44, wid: 0.84, inset: 0.02, body: 0.2, lift: 0.08, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.08, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+    shape: { len: 1.44, wid: 0.84, inset: -0.02, body: 0.2, lift: 0.08, cabinLen: 0.62, cabinH: 0.14, cabinZ: -0.08, taper: 0.5, fastback: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
   },
   {
     id: 'glacier', name: 'Glacier', body: 'glacier', geo: 'glacierGeo', cls: 'super', price: 700000, unlockLevel: 1, event: true,
