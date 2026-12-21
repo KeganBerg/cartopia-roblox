@@ -126,6 +126,9 @@ local function carPicture(id: string, box: Frame, w: number, h: number)
 end
 
 -- A rounded block in the pack's red, a gold rim inside its edge and a soft gloss.
+-- Room round each card inside its flip window for the rims (the back's gold stroke is 6 wide).
+local RIM = 7
+
 local function redCard(parent: Instance, name: string, size: UDim2, z: number): Frame
 	local f = Ui.new("Frame", { Name = name, Size = size, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = parent }, {
 		Ui.corner(26),
@@ -180,10 +183,10 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 
 	-- The burst behind everything: golden rays, glow and sparkles (client/RarityBg) on a big
 	-- see-through square centred on the pack, growing out as it tears open.
-	local burstSize = math.max(W, H) + 260
+	local burstSize = math.max(W, H) * 1.7
 	local burst = Ui.new("Frame", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, MID), Size = UDim2.fromOffset(burstSize, burstSize), BackgroundTransparency = 1, ZIndex = 1, Parent = holder })
 	local burstScale = Ui.new("UIScale", { Scale = 0.3, Parent = burst })
-	local bg = RarityBg.new(burst, { corner = 0, focus = Vector2.new(0.5, 0.5), ownBase = true })
+	local bg = RarityBg.new(burst, { corner = 0, focus = Vector2.new(0.5, 0.5), ownBase = true, round = true })
 	local bgShown = false
 
 	-- The glow building up behind the shaking pack: the soft round glow picture (no hard edges).
@@ -275,12 +278,15 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		-- The flip: this window narrows to nothing and opens again on the other side. The card's
 		-- body is sized by scale (it squeezes, keeping its round corners); what's on it is sized in
 		-- offsets round the middle, so the narrowing window cuts it rather than squashing it.
-		local flipper = Ui.new("Frame", { Name = "Flip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 5, Parent = slot })
-		local back = redCard(flipper, "Back", UDim2.fromScale(1, 1), 5)
+		local flipper = Ui.new("Frame", { Name = "Flip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, RIM * 2, 1, RIM * 2), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 5, Parent = slot })
+		-- (The cards sit RIM inside the window, so the clipping never trims their rims.)
+		local back = redCard(flipper, "Back", UDim2.new(1, -RIM * 2, 1, -RIM * 2), 5)
+		back.AnchorPoint = Vector2.new(0.5, 0.5)
+		back.Position = UDim2.fromScale(0.5, 0.5)
 		outlined(back, "?", 96, { Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
 		local look = FACES[c.kind]
 		-- The face: its colour on a darker edge, rays turning behind the prize.
-		local front = Ui.new("Frame", { Name = "Front", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(look[3]), BorderSizePixel = 0, Visible = false, ZIndex = 5, Parent = flipper }, { Ui.corner(26) })
+		local front = Ui.new("Frame", { Name = "Front", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -RIM * 2, 1, -RIM * 2), BackgroundColor3 = Color3.fromHex(look[3]), BorderSizePixel = 0, Visible = false, ZIndex = 5, Parent = flipper }, { Ui.corner(26) })
 		local face = Ui.new("Frame", { Name = "Face", Size = UDim2.new(1, 0, 1, -8), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = front }, {
 			Ui.corner(26),
 			Ui.gradient(look[1], look[2]),
@@ -406,7 +412,9 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			b.back.Visible = not showFront
 			b.front.Visible = showFront
 			local wide = if showFront then backOut(z, 1.4) else 1 - quadIn(a)
-			b.flipper.Size = UDim2.fromScale(math.max(0, wide), 1)
+			local open = math.max(0, wide)
+			b.flipper.Size = UDim2.new(open, math.round(RIM * 2 * open), 1, RIM * 2)
+			b.flipper.Visible = open > 0.06 -- (edge on: nothing to see, and no sliver of rim)
 			if showFront and not b.shown then
 				b.shown = true
 				b.bg:show({ rank = FACES[b.c.kind][5], color = Color3.fromHex(FACES[b.c.kind][4]) }, not live)
