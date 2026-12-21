@@ -2105,7 +2105,6 @@ local function brazier(out: { Piece }, f: Frame, a: number, l: number, colour: s
 		local ang = k * 1.3
 		put(out, f, "Coal", "Ball", a + math.cos(ang) * 0.45, 3.15, l + math.sin(ang) * 0.45, 0.5, 0.36, 0.5, if k % 2 == 0 then "#ff6a1f" else "#3a1a10", if k % 2 == 0 then "Neon" else "Slate", { fine = true })
 	end
-	put(out, f, "BrazierCore", "Egg", a, 3.7, l, 0.6, 1, 0.6, "#ffd08a", "Neon", { fine = true })
 	put(out, f, "BrazierFire", "Egg", a, 3.95, l, 0.77, 1.27, 0.77, colour or "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 30, brightness = 1.5, flicker = true } })
 end
 
@@ -2717,7 +2716,9 @@ local function level4(): { Piece }
 		-- in its heart, dark crust curling at its edges), pouring into a churning pool. (Kegan,
 		-- 2026-12-21: the Inferno's lava was flat blobs of orange.)
 		put(out, ff, "FallChannel", "Block", 0, 26, -0.6, 9, 58, 1, "#1a110e", "Basalt", { fine = k % 2 == 0 })
-		put(out, ff, "LavaFall", "Block", 0, 26, 0, 6.4, 58, 0.5, "#c2401a", "CrackedLava", {})
+		-- (The sheet itself glows, so the strands read as one pour, not bars with dark gaps
+		-- between; Studio walk 2026-12-21.)
+		put(out, ff, "LavaFall", "Block", 0, 26, 0, 6.4, 58, 0.5, "#d9461a", "Neon", { t = 0.1 })
 		-- Strands of hotter flow over it: each one unbroken rope of lava from lip to pool, leaning a
 		-- little. (Lengths of block read as stepped yellow strips in Studio, 2026-12-21.)
 		for q, st in { { -1.9, 1.3, "#ff6418" }, { 0.2, 1.9, "#ff7f26" }, { 2.1, 1.0, "#ff6418" } } do
@@ -2734,6 +2735,11 @@ local function level4(): { Piece }
 		-- lumps of crust riding on it, flames licking up all over it (client/Catacombs flame).
 		put(out, ff, "Splash", "Cylinder", 0, -2.9, 3, 0.3, 11, 11, "#d24a1a", "CrackedLava", { rz = HALF_PI })
 		put(out, ff, "SplashChurn", "Cylinder", 0, -2.72, 1.6, 0.1, 4.6, 4.6, "#ff9a3a", "Neon", { rz = HALF_PI, t = 0.25 })
+		-- Where it lands: a heaped churn of lava thrown up round the foot of the fall.
+		for q = 0, 3 do
+			local qa = (q - 1.5) * 0.7
+			put(out, ff, "SplashMound", "Egg", math.sin(qa) * 2.4, -2.4, 1.4 + math.cos(qa) * 1.2, 2.6, 1.4 + (q % 2) * 0.6, 2.2, if q % 2 == 0 then "#ff7a26" else "#e85a1c", "Neon", { t = 0.15, ry = qa })
+		end
 		for q = 0, 4 do
 			-- (On the pool's open side: behind, the cavern's foot columns swallowed them.)
 			local qa = (q + 0.5) / 5 * math.pi
@@ -2914,6 +2920,14 @@ local function level4(): { Piece }
 	-- egg teeth, runes floating in a ring.)
 	local ROCK, ROCK2, ROCK3 = "#1b1312", "#241a18", "#2e2220"
 	local BONE_G, BONE_D = "#b5a684", "#8f8164"
+	-- A fang seen from the front: two wedges back to back, so it tapers to a point (down from its
+	-- root at y; up when `up`), the gum side broad. (Kegan's Studio look: blunt pegs.)
+	local function fang(a: number, y: number, l: number, wid: number, len: number, dep: number, col: string, up: boolean?)
+		local cy = if up then y + len / 2 else y - len / 2
+		for _, side in { -1, 1 } do
+			put(out, gf, "Fang", "Wedge", a + side * wid / 4, cy, l, dep, len, wid / 2, if side < 0 then col else BONE_D, "SmoothPlastic", { ry = side * HALF_PI, rx = if up then 0 else math.pi })
+		end
+	end
 	-- Brow and cranium.
 	put(out, gf, "Brow", "Egg", 0, 25.5, 0.9, 20, 9, 3.2, ROCK2, "Basalt", { solid = true })
 	put(out, gf, "BrowMid", "Wedge", 0, 25.8, 2.2, 3, 4.5, 1.6, ROCK3, "Basalt", { rx = math.pi })
@@ -2934,14 +2948,16 @@ local function level4(): { Piece }
 		-- The upper jaw's bone ridge the fangs grow from.
 		put(out, gf, "Gum", "Block", e * 2.6, 12.55, 1.8, 5.4, 1.1, 1.6, ROCK3, "Basalt", {})
 		-- A great canine each side of the door, then the lower fangs rising beside it.
-		put(out, gf, "Canine", "Wedge", e * 4.7, 10.2, 2.15, 1.1, 3.8, 0.7, BONE_G, "SmoothPlastic", { rx = math.pi })
-		put(out, gf, "Canine", "Wedge", e * 4.7, 10.2, 1.45, 1.1, 3.8, 0.7, BONE_D, "SmoothPlastic", { rx = math.pi, ry = math.pi })
+		fang(e * 4.7, 12.1, 1.9, 1.3, 3.9, 0.9, BONE_G)
 		put(out, gf, "Jaw", "Block", e * 10.5, 6, 0.8, 11, 12, 4, "#221817", "Basalt", { solid = true })
 		put(out, gf, "JawRidge", "Block", e * 6.3, 5.4, 2.9, 2.6, 10.8, 0.5, ROCK3, "Basalt", {})
 		for q = 0, 2 do
 			local ty = 2 + q * 3
 			put(out, gf, "LowerFang", "Wedge", e * 5.25, ty, 2.0, 0.5, 1.6, 0.8, BONE_D, "SmoothPlastic", { rz = e * HALF_PI })
 		end
+		-- The lower jaw's tusks, rising either side of the door from its foot.
+		fang(e * 5.9, 0.1, 3.4, 1.1, 3.4, 0.7, BONE_G, true)
+		fang(e * 7.2, 0.1, 3.3, 0.8, 2.2, 0.6, BONE_G, true)
 		-- Horns: curling up and out from the temples in tapering lengths.
 		local hx, hy, ang, w = e * 9.5, 30, e * -0.35, 3.6
 		for q = 1, 6 do
@@ -2954,16 +2970,15 @@ local function level4(): { Piece }
 			w *= 0.78
 		end
 		put(out, gf, "HornTip", "Egg", hx, hy, 0.4, w * 1.1, 1.4, w * 1.1, "#5a4840", "Basalt", { rz = ang })
-		put(out, gf, "Brazier", "Cylinder", e * 20, 1.2, 8, 2.4, 2.4, 2.4, IRON, "Metal", { rz = HALF_PI })
-		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 1.4, 2.55, 1.4, "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
+		-- (A tripod fire basket like the halls', not a plain drum with an egg on it.)
+		brazier(out, gf, e * 20, 8, "#ff8a2a", 26)
 	end
 	-- The upper fangs over the door: tapered (two wedges back to back), long and short by turns.
 	for k = 0, 6 do
 		local long = k % 2 == 0
 		local h = if long then 2.6 else 1.7
 		local tx = -3.3 + k * 1.1
-		put(out, gf, "Tooth", "Wedge", tx, 12 - h / 2, 2.05, 0.8, h, 0.45, BONE_G, "SmoothPlastic", { rx = math.pi })
-		put(out, gf, "Tooth", "Wedge", tx, 12 - h / 2, 1.6, 0.8, h, 0.45, BONE_D, "SmoothPlastic", { rx = math.pi, ry = math.pi })
+		fang(tx, 12, 1.85, 0.8, h, 0.6, BONE_G)
 	end
 	-- The rune arch: a raised band of carved stone round the face, the runes cut into it.
 	for k = 0, 17 do

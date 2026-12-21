@@ -136,15 +136,15 @@ local function pour(part: BasePart)
 	pcall(function()
 		e.Shape = Enum.ParticleEmitterShape.Box
 	end)
-	e.Rate = if lowFx then 8 else 16
+	e.Rate = if lowFx then 12 else 24
 	e.EmissionDirection = Enum.NormalId.Bottom
 	e.Speed = NumberRange.new(15, 19)
 	e.Lifetime = NumberRange.new(2.9, 3.2)
 	e.SpreadAngle = Vector2.new(1, 1)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-20, 20)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(0.5, 1.6), NumberSequenceKeypoint.new(1, 1.9) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.08, 0.45), NumberSequenceKeypoint.new(0.9, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.8), NumberSequenceKeypoint.new(0.5, 2.4), NumberSequenceKeypoint.new(1, 3) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.08, 0.3), NumberSequenceKeypoint.new(0.9, 0.4), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(Color3.fromHex("#ffc062"), Color3.fromHex("#ff4a12"))
 	e.LightEmission = 0.6
 	e.LightInfluence = 0
