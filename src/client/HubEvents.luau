@@ -246,6 +246,10 @@ local function setRaceBanner(text: string?, sub: string?)
 	if raceLine then
 		Ui.setText(raceLine, text)
 	end
+	-- (Narrower beside the corner pieces, but never so narrow its line shrinks: RacewayHud fit.)
+	if raceBanner then
+		raceBanner:SetAttribute("FitMin", math.max(440, Ui.textWidth(text, 22) + 28))
+	end
 	if raceSub then
 		Ui.setText(raceSub, sub or "")
 	end
