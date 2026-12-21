@@ -217,6 +217,43 @@ local function clearTop(r: Instance, g: GuiObject, y: number, blocks: { { number
 	return y
 end
 
+-- A wide card that says how narrow it may go (attribute FitMin, Root units) narrows to the room
+-- between the corner blocks beside its top, so it sits snug under the card above instead of being
+-- pushed down under them (Kegan, 2026-12-21: "only when nothing else is in the way"); only when
+-- even FitMin doesn't fit does it keep its full width and go down (clearTop), coming back up and
+-- out again once they're gone. Its UISizeConstraint's widest is kept in attribute FitFull.
+local function fit(r: Instance, g: GuiObject, y: number, blocks: { { number } })
+	local least = g:GetAttribute("FitMin")
+	local cap = g:FindFirstChildOfClass("UISizeConstraint")
+	if type(least) ~= "number" or not cap then
+		return
+	end
+	local full = g:GetAttribute("FitFull")
+	if type(full) ~= "number" then
+		full = cap.MaxSize.X
+		g:SetAttribute("FitFull", full)
+	end
+	local W = (r :: GuiObject).Size.X.Offset
+	local mid = W / 2
+	local half = mid
+	for _, b in blocks do
+		if b[3] + GAP > y then
+			if b[2] <= mid then
+				half = math.min(half, mid - b[2] - GAP)
+			elseif b[1] >= mid then
+				half = math.min(half, b[1] - mid - GAP)
+			else
+				half = 0
+			end
+		end
+	end
+	local room = math.floor(2 * half)
+	local want = if room >= least then math.min(full, room) else full
+	if cap.MaxSize.X ~= want then
+		cap.MaxSize = Vector2.new(want, cap.MaxSize.Y)
+	end
+end
+
 -- Top and bottom edges whatever the anchor (Motion.pop centres a pop-up's anchor while it grows).
 local function topOf(g: GuiObject): number
 	return g.Position.Y.Offset - g.AnchorPoint.Y * g.Size.Y.Offset
@@ -266,6 +303,7 @@ function RacewayHud.layout()
 	-- next card's visible top goes.
 	local function put(g: GuiObject, at: number): number
 		local above, below = Ui.edges(g)
+		fit(r, g, at + above, blocks)
 		local frameTop = clearTop(r, g, at + above, blocks)
 		setTop(g, frameTop)
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
@@ -303,6 +341,9 @@ function RacewayHud.layout()
 		local above = if b and b:IsA("GuiObject") then (Ui.edges(b)) else 0
 		-- (Not while an open menu holds it away: client/Hud brings it back as it wants on close.)
 		local held = b ~= nil and b:GetAttribute("MenuHidden") == true
+		if b and b:IsA("GuiObject") then
+			fit(r, b, y + above, blocks)
+		end
 		if b and b:IsA("GuiObject") and name == "RaceHint" and not held then
 			room = clearTop(r, b, y + above, blocks) + b.Size.Y.Offset <= floor
 			b.Visible = not RacewayHud.underground and room
@@ -494,9 +535,11 @@ local function showGo(from: number)
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(620, 84)
 	cap.Parent = shadow
+	-- (Narrower beside the corner pieces rather than pushed down under them: layout's fit.)
+	shadow:SetAttribute("FitMin", 480)
 	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
 	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-	local sub = Ui.text({ Text = "Raceway or Hub Circuit. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
+	local sub = Ui.text({ Text = "Win the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
 	for _, pair in { { line, 24 }, { sub, 16 } } do
 		local l = pair[1] :: TextLabel
 		for _, t in { l, l:FindFirstChild("Face") } do

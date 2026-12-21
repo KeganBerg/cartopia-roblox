@@ -1045,6 +1045,12 @@ function HomeFurnish.go()
 	end)
 end
 
+-- Whether you're standing in your own home now (the HUD's EDIT furnishes it there).
+function HomeFurnish.inside(): boolean
+	local _, _, _, inside = mine()
+	return inside
+end
+
 function HomeFurnish.active(): boolean
 	return active
 end
