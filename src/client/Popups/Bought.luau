@@ -2,19 +2,19 @@
 -- The purchase splash: once Roblox's prompt is paid and the server has added the pack, the
 -- "Jackpot burst" card Kegan picked (2026-12-21, "doesn't look nearly exciting enough"): a gold
 -- frame round a warm stage whose golden rays turn behind the prize (client/RarityBg), a blue
--- "PURCHASE SUCCESSFUL!" banner dropping on across the top, the pack's name on a dark tag, the
--- car itself (its real model) springing up big in the middle with a NEW sticker, its name, then
--- every other thing the pack paid as a chunky tile whose number counts up, confetti, and a big
--- Continue. A gem pack (no car) shows a big gem with its count as the hero. Packs paid together
--- (the last three) show together: their cars side by side, their gems, coins and parts added up.
--- Shrunk to fit a phone. Reduced Motion (or the test emulator) shows it settled.
+-- "PURCHASE SUCCESSFUL!" banner dropping on across the top, the car itself (its real model)
+-- springing up big in the middle, its name, then every other thing the pack paid as a chunky
+-- tile whose number counts up, confetti, and a big Continue. Kept calm (Kegan: "seems busy"):
+-- everything on one centre line, no pack tag or sticker. A gem pack (no car) shows a big gem with
+-- its count as the hero. Packs paid together (the last three) show together: their cars side by
+-- side, their gems, coins and parts added up. Shrunk to fit a phone. Reduced Motion (or the test
+-- emulator) shows it settled.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
-local packs = require(ReplicatedStorage.Shared.PackNames).apply(require(Game.bucksPacks)) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
@@ -27,21 +27,12 @@ local Kit = require(script.Parent.Kit)
 
 local Bought = {}
 
-local function packName(id: string): string?
-	for _, p in packs.ALL_PACKS do
-		if p.id == id then
-			return p.name
-		end
-	end
-	return nil
-end
-
 -- A gloss fading out downwards.
 local FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
 
 -- Big white words with a thick dark outline (the game's Roblox-style labels).
 local function outlined(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
-	local p: { [string]: any } = { Text = text, TextSize = size, TextColor3 = Ui.WHITE, Stroke = math.max(2, math.floor(size / 9)), StrokeColor = Ui.LINE, ZIndex = 5, Parent = parent }
+	local p: { [string]: any } = { Text = text, TextSize = size, TextColor3 = Ui.WHITE, Stroke = math.max(2, math.floor(size / 11)), StrokeColor = Ui.LINE, ZIndex = 5, Parent = parent }
 	for k, v in props or {} do
 		p[k] = v
 	end
@@ -154,7 +145,6 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 		coins += r.coins or 0
 		parts += r.parts or 0
 	end
-	local tag = if #rows > 1 then `{#rows} packs` else (packName(rows[1].pack) or "Gem pack")
 
 	-- The tiles under the hero: gems (unless they're the hero), coins, parts.
 	local tiles: { { kind: string, value: number } } = {}
@@ -169,9 +159,9 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 	end
 
 	local W = math.max(640, #cars * 250 + 80)
-	local HERO_Y, HERO_H = 92, 226
+	local HERO_Y, HERO_H = 62, 226
 	local NAME_Y = HERO_Y + HERO_H
-	local TILE_Y, TILE_H = NAME_Y + 64, 118
+	local TILE_Y, TILE_H = NAME_Y + 72, 128
 	local h = if #tiles > 0 then TILE_Y + TILE_H + 62 else NAME_Y + 112
 	local BTN_H = 66
 	local BTN_OVER = 26 -- how far the button stands below the card
@@ -224,8 +214,8 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 
 	-- The banner across the top edge, dropping on.
 	local head = "Purchase successful!"
-	local headSize = 42
-	local bw = math.min(W - 20, Ui.textWidth(head, headSize) + 80)
+	local headSize = 40
+	local bw = math.min(W - 20, Ui.textWidth(head, headSize) + 120)
 	local bannerSlot = Ui.new("Frame", { Name = "BannerSlot", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6, Parent = face })
 	local banner, bannerFace = block(bannerSlot, "Banner", UDim2.new(0.5, 0, 0, -RIBBON), UDim2.fromOffset(bw, 74), "#6fe8ff", "#2f8df0", "#1c55a8", 22, 6)
 	outlined(bannerFace, head, headSize, { Name = "Title", Size = UDim2.fromScale(1, 1), ZIndex = 7 })
@@ -237,14 +227,6 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 		popLater(banner, 0.22, 1.5, 0.45)
 	end
 
-	-- The pack's name on a dark tag under the banner.
-	local tw = math.min(W - 120, Ui.textWidth(tag, 20) + 60)
-	local tagFrame = Ui.new("Frame", { Name = "Pack", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(tw, 34), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = face }, {
-		Ui.corner(17),
-		Ui.gradient("#2a2f4a", "#161a2e"),
-	})
-	outlined(tagFrame, tag, 20, { Name = "PackName", TextColor3 = Color3.fromHex("#ffd84a"), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
-	popLater(tagFrame, 0.4, 0.4, 0.35)
 
 	-- The hero: the car(s) springing up from the stage, or a big gem for a gem pack.
 	local rise = Ui.new("Frame", { Name = "Hero", Position = UDim2.fromOffset(0, HERO_Y), Size = UDim2.new(1, 0, 0, HERO_H + 60), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
@@ -280,11 +262,11 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 	local heroLabel: TextLabel? = nil
 	local nameY = NAME_Y
 	if #cars == 1 then
-		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(440, HERO_H - 10), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
-		carPicture(cars[1], box, 440, HERO_H - 10)
+		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
+		carPicture(cars[1], box, 440, HERO_H - 24)
 		local name = data.carDef(cars[1]).name
 		local size = 40
-		while size > 26 and Ui.textWidth(name, size) > W - 80 do
+		while size > 26 and Ui.textWidth(name, size) > W - 100 do
 			size -= 2
 		end
 		local nameLabel = outlined(face, name, size, { Name = "CarName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, nameY), Size = UDim2.new(1, -40, 0, 48) })
@@ -315,12 +297,6 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 		heroLabel = count
 	end
 
-	-- A NEW sticker by the car (the server only sends a car they didn't already have).
-	if #cars == 1 then
-		local _, sticker = block(face, "New", UDim2.new(0.5, 170, 0, HERO_Y + 6), UDim2.fromOffset(104, 44), "#ff6a6a", "#e0263b", "#8e1020", 16, 7)
-		outlined(sticker, "NEW", 28, { Size = UDim2.fromScale(1, 1), ZIndex = 8 })
-		popLater(sticker.Parent :: GuiObject, landAt + 0.55, 2, 0.4)
-	end
 
 	-- The other things it paid, as tiles in one row, popping in one by one and counting up.
 	local tilesAt = landAt + 0.75
@@ -335,13 +311,13 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 			Ui.stroke(3, Ui.WHITE, 0.65).Parent = f
 			local icon = Icons.picture(t.kind, f, 62)
 			icon.AnchorPoint = Vector2.new(0.5, 0.5)
-			icon.Position = UDim2.new(0.5, 0, 0, 40)
+			icon.Position = UDim2.new(0.5, 0, 0, 44)
 			icon.ZIndex = 5
 			local size = 30
-			while size > 18 and Ui.textWidth(Ui.commas(t.value), size) > unit - 16 do
+			while size > 18 and Ui.textWidth(Ui.commas(t.value), size) > unit - 28 do
 				size -= 2
 			end
-			local amount = outlined(f, Ui.commas(t.value), size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.new(1, -8, 0, 34) })
+			local amount = outlined(f, Ui.commas(t.value), size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.new(1, -8, 0, 34) })
 			local at = tilesAt + (i - 1) * 0.14
 			popLater(shadow, at, 0.2, 0.45)
 			countUp(amount, t.value, at + 0.15)
