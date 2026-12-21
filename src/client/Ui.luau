@@ -817,6 +817,15 @@ end
 Ui.TOAST_TEXT = 20
 Ui.TOAST_MAX = 540
 function Ui.toast(parent: Instance, text: string, order: number): Frame
+	-- A ✓ in the words is drawn as the game's own tick after them, centred on the line: the
+	-- title font has no ✓, so Roblox drew a fallback one off the line ("Checkpoint ✓", Kegan
+	-- 2026-12-21: "Check mark is misaligned").
+	local tick = string.find(text, "✓", 1, true) ~= nil
+	if tick then
+		text = string.gsub(string.gsub(string.gsub(text, "%s*✓%s*", " "), "^%s+", ""), "%s+$", "")
+	end
+	local TICK, TICK_GAP = 22, 3
+	local extra = if tick then TICK + TICK_GAP else 0
 	-- Sized from the measured words, not AutomaticSize: padding on both the base and the face
 	-- pushed the face 16px in from each end, so a dark slab stuck out both sides of every toast.
 	local fit = game:GetService("TextService"):GetTextSize(Ui.translate(text), Ui.TOAST_TEXT, Ui.displayEnum(Ui.TOAST_TEXT), Vector2.new(Ui.TOAST_MAX, 1000))
@@ -824,8 +833,12 @@ function Ui.toast(parent: Instance, text: string, order: number): Frame
 	local lines = math.ceil(fit.X / Ui.TOAST_MAX - 0.001)
 	local w = math.min(math.ceil(fit.X), Ui.TOAST_MAX) + 4
 	local h = math.max(44, math.ceil(fit.Y) * math.max(1, lines) + 20)
-	local shadow, face = Ui.shadowed({ Size = UDim2.fromOffset(w + 36, h), LayoutOrder = order, Parent = parent }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
-	Ui.text({ Text = text, TextSize = Ui.TOAST_TEXT, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 1), Size = UDim2.fromOffset(w, h - 8), Shadow = 2, Parent = face })
+	local shadow, face = Ui.shadowed({ Size = UDim2.fromOffset(w + 36 + extra, h), LayoutOrder = order, Parent = parent }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
+	Ui.text({ Text = text, TextSize = Ui.TOAST_TEXT, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -extra / 2, 0.5, 1), Size = UDim2.fromOffset(w, h - 8), Shadow = 2, Parent = face })
+	if tick then
+		local Icons = require(script.Parent.Icons) :: any
+		Icons.draw("check", face, TICK, Color3.fromHex("#6ee06a"), nil, UDim2.new(0.5, w / 2 - extra / 2 + TICK_GAP, 0.5, 0), Vector2.new(0, 0.5))
+	end
 	-- It pops in (the web's .toast animation: pop). Motion.out sends it away.
 	Motion.pop(shadow, 0.22, 0.8)
 	return shadow
