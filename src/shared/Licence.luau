@@ -26,7 +26,10 @@ function Licence.need(data: any, model: string?): number?
 	if d.pack and not d.roll then
 		return nil
 	end
-	local lv = math.floor(tonumber(d.unlockLevel) or 1)
+	-- data.carLevel: a rescue-only car's level is the first Rusty spot that holds it (its
+	-- unlockLevel is 1 in the data), else a hard-to-find Lucky Roll Epic like the Silver Wing
+	-- (PI 74) raced from level 1.
+	local lv = math.floor(tonumber(if data.carLevel then data.carLevel(d) else d.unlockLevel) or 1)
 	if lv <= 1 then
 		return nil
 	end
