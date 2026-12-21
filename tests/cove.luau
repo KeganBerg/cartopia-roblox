@@ -277,13 +277,16 @@ return function(test)
 	end)
 
 	test("cove: a falls into the water goes back to the course, never into a wall", function()
-		for _, name in { "hold", "grotto" } do
+		for _, name in { "hold", "grotto", "rig" } do
 			local list = Cove.course(name)
 			for i, h in list do
 				if h.kind == "start" or h.kind == "check" then
 					local to = Cove.backTo(name, i)
-					assert(math.abs(to.x - h.x) < 0.01 and math.abs(to.y - (h.y + 3)) < 0.01, `{name}: back to {i}`)
-					assert(not blocked(bs, to.x, h.y, to.z), `{name}: comes back inside something at {i}`)
+					assert(math.abs(to.x - (h.backX or h.x)) < 0.01 and math.abs(to.z - (h.backZ or h.z)) < 0.01 and math.abs(to.y - (h.y + 3)) < 0.01, `{name}: back to {i}`)
+					local g = groundAt(bs, to.x, h.y + 0.05, to.z, true)
+					assert(math.abs(g - h.y) < 0.15, `{name}: no floor under the way back to {i} ({g} vs {h.y})`)
+					local bp = blocked(bs, to.x, h.y, to.z)
+					assert(not bp, `{name}: comes back inside something at {i} ({bp and (bp.n or bp.name)} at {bp and bp.x},{bp and bp.y},{bp and bp.z} size {bp and bp.w},{bp and bp.h},{bp and bp.d})`)
 				end
 			end
 		end
@@ -298,6 +301,23 @@ return function(test)
 		end
 		local g = Cove.GROTTO_HOPS[6]
 		assert(Cove.fallAt(g.x, Cove.POOL_Y + 2.5, g.z) == "grotto", "the grotto's pool")
+		-- Off the upper rigging, once its checkpoint (the main top) is reached: caught on the deck
+		-- under it; standing on any hop from the main top up isn't a fall; before it, nothing.
+		local ci
+		for i, h in Cove.RIG do
+			if h.kind == "check" then
+				ci = i
+			end
+		end
+		local c = Cove.RIG[ci]
+		assert(Cove.rigFell(c.x + 3, Cove.BOARD_DECK.y, c.z, ci), "a fall from the main top to the deck")
+		assert(not Cove.rigFell(c.x + 3, Cove.BOARD_DECK.y, c.z, nil), "a fall before the main top")
+		for i = ci, #Cove.RIG do
+			local h = Cove.RIG[i]
+			if h.kind ~= "ladder" then
+				assert(not Cove.rigFell(h.x, h.y, h.z, ci), `standing on rig hop {i} counts as a fall`)
+			end
+		end
 	end)
 
 	test("cove: every ladder's truss has one face you can climb out at the top (nothing over you)", function()

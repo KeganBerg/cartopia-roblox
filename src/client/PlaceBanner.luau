@@ -69,8 +69,111 @@ local function small(): boolean
 	return cam ~= nil and cam.ViewportSize.Y < 520
 end
 
--- Shows the banner now (replacing one already up).
+-- Waiting its turn (Kegan 2026-12-21: the "SECRET FOUND!" title sat over the "Back to the
+-- checkpoint" card; his pick: the checkpoint first, the title after). While PlaceBanner.yieldFor
+-- holds the screen, a banner asked for waits (the newest one), then shows; one already up is taken
+-- down and comes back after.
+local waitUntil = 0
+local pending: { any }? = nil
+local shown: { any }? = nil -- what's up now: its arguments
+local display: (string, string?, string?, boolean?) -> ()
+-- Whether a toast (the checkpoint card) is still up in the HUD's top-centre list.
+local function toastUp(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root")
+	local list = root and root:FindFirstChild("Toasts")
+	if not list then
+		return false
+	end
+	for _, c in list:GetChildren() do
+		if c:IsA("GuiObject") and c.Visible then
+			return true
+		end
+	end
+	return false
+end
+-- Whether a question box (client/Confirm, e.g. EXIT's "Leave the parkour?") is open: a title
+-- never draws over one (Studio test 2026-12-21: FINANCIAL DISTRICT over its buttons).
+local function askOpen(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	if not pg then
+		return false
+	end
+	for _, g in pg:GetChildren() do
+		if g:IsA("ScreenGui") and g.Enabled then
+			local c = g:FindFirstChild("Confirm", true)
+			if c and c:IsA("GuiObject") and c.Visible then
+				return true
+			end
+		end
+	end
+	return false
+end
+PlaceBanner.CARD_WAIT = 8 -- the longest a waiting title waits for the card to go, past waitUntil
+PlaceBanner.ASK_WAIT = 30 -- ... and for a question box to close (then it's old news: dropped)
+local flushing = false
+local function flush()
+	if flushing then
+		return
+	end
+	flushing = true
+	-- After waitUntil, and once the card has gone (each area keeps its own a different time), and
+	-- no question box is open.
+	local t0 = os.clock()
+	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT) or askOpen()) do
+		if os.clock() - t0 > PlaceBanner.ASK_WAIT then
+			pending = nil
+			break
+		end
+		task.wait(0.2)
+	end
+	flushing = false
+	if pending then
+		local a = pending :: { any }
+		pending = nil
+		display(a[1], a[2], a[3], a[4])
+	end
+end
+-- exact: wait exactly this long from now (the checkpoint move is done), not the longer of the two.
+function PlaceBanner.yieldFor(seconds: number, exact: boolean?)
+	waitUntil = if exact then os.clock() + seconds else math.max(waitUntil, os.clock() + seconds)
+	if current then
+		serial += 1
+		current:Destroy()
+		current = nil
+		if shown and not pending then
+			pending = shown
+		end
+	end
+	shown = nil
+	task.spawn(flush)
+end
+
+-- "SECRET FOUND!" once per secret a session (Kegan 2026-12-21: "if they die before reaching the
+-- secret why would it play?"). A secret's code asks again each time you walk back into it (the
+-- Skyframe site, the Bunker, the Museum, a Catacombs level), so a fall and the checkpoint move
+-- could bring the title up again: only the first time counts. (An interrupted one still comes back
+-- after the checkpoint card: you did find it.)
+local secretSeen: { [string]: boolean } = {}
+
+-- Shows the banner now (replacing one already up), or after a yieldFor.
 function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: boolean?)
+	if secret then
+		if secretSeen[title] then
+			return
+		end
+		secretSeen[title] = true
+	end
+	display(title, sub, icon, secret)
+end
+function display(title: string, sub: string?, icon: string?, secret: boolean?)
+	if os.clock() < waitUntil or askOpen() then
+		pending = { title, sub, icon, secret } :: { any }
+		task.spawn(flush)
+		return
+	end
+	shown = { title, sub, icon, secret } :: { any }
 	serial += 1
 	local mine = serial
 	if current then
@@ -218,6 +321,7 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 		holder:Destroy()
 		if current == holder then
 			current = nil
+			shown = nil
 		end
 	end)
 end

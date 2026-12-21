@@ -28,6 +28,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local Skyframe = {}
 
@@ -547,11 +548,7 @@ function Skyframe.start()
 					local back = Sky.CHECKS[1]
 					local f = fade(0.3)
 					task.wait(0.35)
-					character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw, 0))
-					local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-					if root then
-						root.AssemblyLinearVelocity = Vector3.zero
-					end
+					CheckpointWarp.place(character, CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw, 0))
 					reached = 1
 					task.wait(0.3)
 					unfade(f)
@@ -707,9 +704,7 @@ function Skyframe.start()
 					local f = fade(0.2)
 					task.wait(0.25)
 					if character and character.Parent then
-						character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw, 0))
-						root.AssemblyLinearVelocity = Vector3.zero
-						root.AssemblyAngularVelocity = Vector3.zero
+						CheckpointWarp.place(character, CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw, 0))
 					end
 					toast(`Whoa! Back to {back.name}`)
 					task.wait(0.3)

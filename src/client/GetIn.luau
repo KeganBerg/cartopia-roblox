@@ -966,13 +966,21 @@ local function makeButtons()
 		if over:FindFirstChild("Confirm") then
 			return
 		end
+		-- An arrival title up now steps aside (and comes back once the box is closed).
+		local banner = script.Parent:FindFirstChild("PlaceBanner")
+		if banner and banner:IsA("ModuleScript") then
+			pcall(function()
+				((require :: any)(banner) :: any).yieldFor(0.2)
+			end)
+		end
 		Confirm.ask(over, {
 			pref = "askLeave",
 			icon = "🏁",
 			title = "Leave the race?",
 			ok = "Leave",
 			z = 60,
-			bodyHeight = 48,
+			-- (Room for three lines: 48 cut "Your checkpoints are saved." after "are".)
+			bodyHeight = 64,
 			body = function(b: Frame)
 				Ui.text({ Text = "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,
@@ -1000,7 +1008,8 @@ local function makeButtons()
 			Name = "FootExitAsk",
 			ResetOnSpawn = false,
 			IgnoreGuiInset = true,
-			DisplayOrder = 5,
+			-- (Over the arrival titles, client/PlaceBanner's 40, which also wait while it's open.)
+			DisplayOrder = 41,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 			Parent = gui.Parent,
 		})

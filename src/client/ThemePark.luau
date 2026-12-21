@@ -27,6 +27,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local ThemePark = {}
 
@@ -677,9 +678,7 @@ function ThemePark.start()
 				sfx("error")
 				task.wait(0.25)
 				if character and character.Parent then
-					character:PivotTo(CFrame.new(to.x, to.y + 3, to.z) * CFrame.Angles(0, to.yaw, 0))
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.AssemblyAngularVelocity = Vector3.zero
+					CheckpointWarp.place(character, CFrame.new(to.x, to.y + 3, to.z) * CFrame.Angles(0, to.yaw, 0))
 				end
 				toast(if climbCheck[which] > 0 then "Whoa! Back to the checkpoint" else "Whoa! Back to the start")
 				task.wait(0.3)

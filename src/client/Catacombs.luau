@@ -32,6 +32,7 @@ local Ui = require(script.Parent.Ui) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local BoneMeshes = require(script.Parent.BoneMeshes) :: any
 -- Uploaded pictures laid over pieces (Piece.tex: the stacked bone ends on the bone banks).
@@ -1306,8 +1307,9 @@ function Catacombs.start()
 					local f = fade("#000000", 0.2)
 					task.wait(0.25)
 					if character and character.Parent then
-						character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0))
-						root.AssemblyLinearVelocity = Vector3.zero
+						CheckpointWarp.place(character, CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0), function()
+							stream(4, back.x, back.z, true)
+						end)
 					end
 					toast(`{Cata.CAUGHT.chase} Back to the checkpoint`)
 					task.wait(0.3)
@@ -1547,9 +1549,11 @@ function Catacombs.start()
 					local f = fade("#000000", 0.2)
 					task.wait(0.25)
 					if character and character.Parent then
-						character:PivotTo(CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0))
-						root.AssemblyLinearVelocity = Vector3.zero
-						root.AssemblyAngularVelocity = Vector3.zero
+						-- (The Bone Halls take down the chunks behind you: the checkpoint's are built
+						-- again first, or you'd drop through its floor.)
+						CheckpointWarp.place(character, CFrame.new(back.x, back.y, back.z) * CFrame.Angles(0, back.yaw or 0, 0), function()
+							stream(level, back.x, back.z, true)
+						end)
 					end
 					toast(`{Cata.CAUGHT[why] or "☠"} Back to the checkpoint`)
 					task.wait(0.3)

@@ -32,6 +32,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local IceCave = {}
 
@@ -718,9 +719,7 @@ function IceCave.start()
 					local f = flash("#000000", 0.2)
 					task.wait(0.25)
 					if character and character.Parent then
-						character:PivotTo(back)
-						root.AssemblyLinearVelocity = Vector3.zero
-						root.AssemblyAngularVelocity = Vector3.zero
+						CheckpointWarp.place(character, back)
 					end
 					toast(if void == "chasm" then "Lost in the void! ☠" elseif checkpoint then "Lost in the void! ☠ Back to the checkpoint" else "Lost in the void! ☠ Back to the start")
 					task.wait(0.3)
@@ -749,9 +748,7 @@ function IceCave.start()
 						local f = flash("#000000", 0.2)
 						task.wait(0.25)
 						if character and character.Parent then
-							character:PivotTo(back)
-							root.AssemblyLinearVelocity = Vector3.zero
-							root.AssemblyAngularVelocity = Vector3.zero
+							CheckpointWarp.place(character, back)
 						end
 						toast(if to == Cave.FREEZE_START then "Lost in the Deep Freeze! ☠ Back to the start" else "Lost in the Deep Freeze! ☠ Back to the checkpoint")
 						task.wait(0.3)

@@ -270,7 +270,7 @@ Cove.HOLD_WATER = Cove.WATER + 1
 -- "hang", "rock", "plank", "chain", "ledge"...). The shapes are drawn by shared/CoveWreck and
 -- shared/CoveGrotto; tests/coverun.luau checks every one can be reached from the one before.
 
-export type Hop = { kind: string, x: number, y: number, z: number, w: number, d: number, yaw: number, bottom: number?, look: string?, round: boolean?, face: { number }? }
+export type Hop = { kind: string, x: number, y: number, z: number, w: number, d: number, yaw: number, bottom: number?, look: string?, round: boolean?, face: { number }?, backX: number?, backZ: number? }
 
 -- In a frame f: local (a, w) across its ground, top in world y; size along a (la) and across (lw);
 -- yaw turned in the frame.
@@ -314,7 +314,9 @@ do
 	-- The rope ladder up the foremast's fore side, from the forecastle to the fore top.
 	local hx, _, hz = K.apply(f.r, 1, 0, 0)
 	-- (The start: timbers on the forecastle just ahead of the ladder.)
-	table.insert(rig, { kind = "start", x = fx - hx * (OFF + 4.6), y = fy, z = fz - hz * (OFF + 4.6), w = 8, d = 7, yaw = deckDir, look = "deck" })
+	-- (Climbing down by EXIT puts you on it 2.5 studs nearer the ladder: its middle is under the
+	-- forecastle deck's edge, no head room.)
+	table.insert(rig, { kind = "start", x = fx - hx * (OFF + 4.6), y = fy, z = fz - hz * (OFF + 4.6), w = 8, d = 7, yaw = deckDir, look = "deck", backX = fx - hx * (OFF + 2.1), backZ = fz - hz * (OFF + 2.1) })
 	table.insert(rig, { kind = "ladder", x = fx - hx * OFF, y = ty, z = fz - hz * OFF, w = 2, d = 2, yaw = deckDir, bottom = fy - 0.5 })
 	table.insert(rig, { kind = "top", x = tx, y = ty, z = tz, w = 9, d = 9, yaw = deckDir, round = true, look = "foretop" })
 	-- Storm-tangled spars hanging between the masts, each on two ropes from the stay overhead: as
@@ -338,7 +340,10 @@ do
 		local top = ty + (my - ty) * t + sp[6]
 		table.insert(rig, hopIn(f, sp[1], a0 + (a1 - a0) * t, sp[2], top, sp[3], sp[4], sp[5], { look = sp[1] }))
 	end
-	table.insert(rig, { kind = "check", x = mx, y = my, z = mz, w = 10, d = 10, yaw = deckDir, round = true, look = "maintop" })
+	-- (A fall brings you back onto the main top beside the mast, on the side you came from, never
+	-- into the mast through its middle.)
+	local bx, bz = mx - (mx - tx) / span * 3, mz - (mz - tz) / span * 3
+	table.insert(rig, { kind = "check", x = mx, y = my, z = mz, w = 10, d = 10, yaw = deckDir, round = true, look = "maintop", backX = bx, backZ = bz })
 	-- Up the mainmast's aft side to the crosstrees, out along the topsail yard, then back in and up
 	-- to the crow's nest by a hanging cask and a block.
 	-- (Off to one side of the topsail yard, which runs aft over the mast's back: hanging under it
@@ -662,11 +667,27 @@ function Cove.fallAt(x: number, y: number, z: number): string?
 	return nil
 end
 
+-- The rigging's checkpoint (the main top) catches a fall too (Kegan 2026-12-21: checkpoints must
+-- really put you back): once it's reached, feet more than RIG_DROP under it, within RIG_FALL_R of
+-- it across, is a fall off the upper rigging (client/Cove puts you back on the main top while
+-- you're falling). at: the rig checkpoint reached (its index in Cove.RIG).
+Cove.RIG_DROP = 8
+Cove.RIG_FALL_R = 34
+function Cove.rigFell(x: number, feet: number, z: number, at: number?): boolean
+	local c = at and Cove.RIG[at]
+	if not c or c.kind ~= "check" then
+		return false
+	end
+	local dx, dz = x - c.x, z - c.z
+	return dx * dx + dz * dz < Cove.RIG_FALL_R * Cove.RIG_FALL_R and feet < c.y - Cove.RIG_DROP and feet > Cove.WATER - 12
+end
+
 -- Where a fall brings you back: the course's start, or its checkpoint once reached. Looking along
 -- the way on.
 local function facing(from: Hop, to: Hop): { x: number, y: number, z: number, yaw: number }
-	local dx, dz = to.x - from.x, to.z - from.z
-	return { x = from.x, y = from.y + 3, z = from.z, yaw = math.atan2(-dx, -dz) }
+	local x, z = from.backX or from.x, from.backZ or from.z
+	local dx, dz = to.x - x, to.z - z
+	return { x = x, y = from.y + 3, z = z, yaw = math.atan2(-dx, -dz) }
 end
 Cove.facing = facing
 function Cove.backTo(course: string, at: number?): { x: number, y: number, z: number, yaw: number }

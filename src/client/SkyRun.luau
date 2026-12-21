@@ -32,6 +32,7 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local FootExit = require(script.Parent.FootExit) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local SkyRun = {}
 SkyRun.step = nil :: ((dt: number) -> ())?
@@ -508,11 +509,8 @@ function SkyRun.start()
 			task.spawn(function()
 				local f = flash(colour, 0.25)
 				task.wait(0.3)
-				if character.Parent then
-					character:PivotTo(to)
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.AssemblyAngularVelocity = Vector3.zero
-				end
+				-- (Held there till its floor is built: the cells up there build round you.)
+				CheckpointWarp.place(character, to, nil, 5)
 				task.wait(0.25)
 				unflash(f)
 			end)
@@ -522,7 +520,7 @@ function SkyRun.start()
 		local exitWay = {
 			icon = "🏙",
 			title = "Leave the parkour?",
-			body = "Back down to the street. Your checkpoints are saved.",
+			body = "Back down to the street. Checkpoints saved.",
 			leave = function()
 				local w = Sky.WARP
 				last = 0
@@ -661,22 +659,28 @@ function SkyRun.start()
 			-- A fall from at or above the last checkpoint, well past it: back onto it.
 			if root and humanoid and folder and last > 0 and not rescuing then
 				local falling = humanoid:GetState() == Enum.HumanoidStateType.Freefall
+				local c = checks[last]
+				-- A fall that ends off the course, well under the checkpoint (the street under the
+				-- podium roof, a roof that isn't part of the run): back onto it too. (Studio test
+				-- 2026-12-21: from the podium roof the street is only 45 under it, so the deep-fall
+				-- rule below never fired and you stayed on the street.)
+				local landedOff = false
 				if falling then
 					fallFrom = math.max(fallFrom or p.Y, p.Y)
-				else
-					fallFrom = nil
+				elseif fallFrom then
+					landedOff = fallFrom >= c.y - 40 and p.Y < c.y + 3.2 - Sky.LANDED_OFF and Sky.onRun(p.X, p.Y - 3, p.Z) == nil
+					if not landedOff then
+						fallFrom = nil
+					end
 				end
-				local c = checks[last]
 				-- (Not past the Summit: from there a jump off is the way down.)
-				if falling and fallFrom and last < #checks and fallFrom >= c.y - 40 and p.Y < math.min(fallFrom, c.y) - 45 and root.AssemblyLinearVelocity.Y < -60 then
+				if fallFrom and last < #checks and fallFrom >= c.y - 40 and (landedOff or (falling and p.Y < math.min(fallFrom, c.y) - 45 and root.AssemblyLinearVelocity.Y < -60)) then
 					rescuing = true
 					sfx("error")
 					local f = flash("#000000", 0.2)
 					task.delay(0.25, function()
 						if character and character.Parent then
-							character:PivotTo(onCheck(last))
-							root.AssemblyLinearVelocity = Vector3.zero
-							root.AssemblyAngularVelocity = Vector3.zero
+							CheckpointWarp.place(character, onCheck(last), nil, 5)
 						end
 						fallFrom = nil
 						toast(`Back to {checks[last].label} 🚩`)
@@ -684,6 +688,8 @@ function SkyRun.start()
 						unflash(f)
 						rescuing = false
 					end)
+				elseif not falling then
+					fallFrom = nil
 				end
 			end
 
