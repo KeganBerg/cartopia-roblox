@@ -1471,6 +1471,8 @@ function Catacombs.start()
 			if level ~= here then
 				here = level
 				DayNight.setIndoor(if level then LOOKS[level] else nil)
+				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
+				player:SetAttribute("ExploringCatacombs", if level then true else nil)
 				if level then
 					refreshLevels()
 					local L = Cata.LEVELS[level]

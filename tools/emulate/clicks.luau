@@ -2507,6 +2507,14 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
+		if process.env.EXPLORE then
+			player:SetAttribute("ExploringCatacombs", true)
+			hud.ctx.coverHud()
+			shot("m-hud-explore", nil, pw, ph)
+			player:SetAttribute("ExploringCatacombs", nil)
+			hud.ctx.coverHud()
+		end
 		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
 		-- menus below can tell which of them they cover, as Hud's coverHud does live.)
 		do

@@ -1397,11 +1397,44 @@ function Hud.start()
 	local function phoneRace(): boolean
 		return phoneDrive() and RaceLock.active()
 	end
+	-- Exploring a secret place (the Catacombs, the sewer, the ice cave: their clients set the
+	-- player's Exploring<Place> attribute while you're inside): the town's own buttons, its name and
+	-- goal step aside too (Kegan, 2026-12-21: a cleaner screen while exploring), leaving the menu
+	-- dial, the counters, toasts and the quest cards.
+	local EXPLORE_HIDE: { [string]: boolean } = {
+		Keys = true, Fuel = true, FuelSub = true, GoalTracker = true, CollectAll = true, RobuxStore = true,
+		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
+		GiftBell = true, RaceBell = true, ShotDock = true, TrophySlot = true, Trophies = true,
+		TownName = true, MyCars = true,
+	}
+	-- (One attribute per place, so stepping from the sewer down into the Catacombs never flickers.)
+	local EXPLORE_ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs" }
+	local function exploring(): boolean
+		for _, a in EXPLORE_ATTRS do
+			if Players.LocalPlayer:GetAttribute(a) == true then
+				return true
+			end
+		end
+		return false
+	end
 	local function driveHide()
 		local racing = phoneRace()
 		for _, holder in { left, right, root, center } do
 			for _, c in holder:GetChildren() do
 				if c:IsA("GuiObject") and (DRIVE_HIDE[c.Name] or (racing and RACE_HIDE[c.Name])) and not underMenu[c] then
+					local was = c.Visible
+					hide(c)
+					if not ruled[c] then
+						wanted[c] = was
+					end
+				end
+			end
+		end
+	end
+	local function exploreHide()
+		for _, holder in { left, right, root, center } do
+			for _, c in holder:GetChildren() do
+				if c:IsA("GuiObject") and EXPLORE_HIDE[c.Name] and not underMenu[c] then
 					local was = c.Visible
 					hide(c)
 					if not ruled[c] then
@@ -1418,6 +1451,10 @@ function Hud.start()
 		local drive = phoneDrive()
 		if drive then
 			key ..= if phoneRace() then "|race" else "|drive"
+		end
+		local explore = exploring()
+		if explore then
+			key ..= "|explore"
 		end
 		if key ~= coverKey then
 			coverKey = key
@@ -1443,6 +1480,9 @@ function Hud.start()
 		end
 		if drive then
 			driveHide()
+		end
+		if explore then
+			exploreHide()
 		end
 		if not (at and size) then
 			return
@@ -1484,6 +1524,11 @@ function Hud.start()
 	RaceLock.onChange(function()
 		task.defer(coverHud)
 	end)
+	for _, a in EXPLORE_ATTRS do
+		Players.LocalPlayer:GetAttributeChangedSignal(a):Connect(function()
+			task.defer(coverHud)
+		end)
+	end
 	TownCamera.onWalking(function()
 		task.defer(coverHud)
 	end)
