@@ -1438,7 +1438,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				put(out, f, "Island", "Block", 0, -4, 0, h.w, 8, h.d, "#5a5448", "Slate", { solid = true })
 				put(out, f, "IslandTop", "Block", 0, -0.1, 0, h.w + 0.4, 0.3, h.d + 0.4, "#6e6656", "Slate", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#3b625e", "SmoothPlastic", { rz = HALF_PI, t = 0.6, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#3b625e", "SmoothPlastic", { rz = HALF_PI, t = 0.72, tag = `check:{h.level}:{h.id}` })
 					candle(out, f, h.w / 2 - 2, 0.05, h.d / 2 - 1, 1.2, true, false)
 					candle(out, f, -h.w / 2 + 2, 0.05, h.d / 2 - 1, 0.9, true, true)
 					put(out, f, "CheckGlow", "Block", 0, 3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffc067", range = 18, brightness = 1, flicker = true } })
