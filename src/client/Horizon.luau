@@ -738,10 +738,22 @@ function Horizon.start()
 		local move = Horizon.movers(origin, workspace)
 		local city = Horizon.city(origin, workspace, reach ~= nil)
 		local t = 0
+		local me = game:GetService("Players").LocalPlayer
 		RunService.RenderStepped:Connect(function(dt)
 			t += dt
 			move(dt, t)
 			city(t)
+			-- Down in the sewer (client/Sewer sets ExploringSewer) the far land is out of the world:
+			-- its flat meadow frame and lakes lie ~9-15 studs over the tunnels' floor out there and
+			-- cut white sheets through the lift room and the flood gate (2026-12-21 Studio check),
+			-- and nothing of it can be seen from underground anyway.
+			local l = land
+			if l then
+				local want = if me and me:GetAttribute("ExploringSewer") then nil else workspace
+				if l.Parent ~= want then
+					l.Parent = want
+				end
+			end
 			farTrees(land, dt)
 		end)
 	end)

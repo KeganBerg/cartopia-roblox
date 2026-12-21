@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Sewer")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
@@ -67,6 +68,13 @@ local INDOOR = {
 	fogStart = 10,
 	fogEnd = 88,
 }
+-- The lift room in the maze's heart is a big round hall: in the tunnels' thick fog its lift, ~46
+-- studs from the door, stood black whatever the lamps did (2026-12-21 Studio check). The fog eases
+-- back to this over the last HEART_EASE studs toward the room and in it.
+local HEART_FOG_START, HEART_FOG_END = 40, 190
+local HEART_EASE = 24
+-- The tunnels' look as given to DayNight: INDOOR with its fog eased for the lift room.
+local LOOK = table.clone(INDOOR)
 -- Joe's Cistern: darker than before too, but the fight has to read: the big lamp and more air.
 local ARENA_LIGHT = {
 	ambient = Color3.fromHex("#2a3431"),
@@ -286,12 +294,19 @@ local function sign(p: BasePart, text: string, colour: string?, face: Enum.Norma
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex(colour or "#ffffff")
 	label.FontFace = Ui.TITLE
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Color3.fromHex("#0d1b2a")
-	stroke.Parent = label
+	-- (The dark outline only round light letters: round dark ones, like the yellow FLOOD GATE
+	-- plate's, it ran the letters together.)
+	local c = label.TextColor3
+	if c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 0.35 then
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 4
+		stroke.Color = Color3.fromHex("#0d1b2a")
+		stroke.Parent = label
+	end
 	label.Parent = gui
 	gui.Parent = p
+	-- (Words centred on the plate: Luckiest Guy's line box sits them high. Kegan's rule.)
+	SignText.centre(label)
 	return label
 end
 SewerClient.sign = sign
@@ -611,6 +626,7 @@ end
 
 local gate: { bars: { BasePart }, home: { CFrame }, water: BasePart?, open: boolean }? = nil
 local liftSign: TextLabel? = nil
+local liftSignBack: TextLabel? = nil
 local liftPrompt: ProximityPrompt? = nil
 
 local function heart(parent: Instance)
@@ -645,14 +661,17 @@ local function heart(parent: Instance)
 	for _, s in { -1, 1 } do
 		part(parent, "DoorSide", Vector3.new(1.2, Layout.CROWN + 2.4, 1.4), door * CFrame.new(s * 7.9, Layout.CROWN / 2 - 1.2, 0), "#4b5557", "Slate", nil, true)
 	end
-	-- Lamps on the ribs.
+	-- Lamps on the ribs. (2026-12-21 Studio check: at 12 up with a 40-stud reach they blew the
+	-- brick ceiling out to white and never reached the lift ~45 studs in, which stood near black:
+	-- lower and softer now, and the lift gets its own lamp in the cage.)
 	for k = 0, 5 do
 		local a = k / 6 * math.pi * 2 + 0.3
-		local b = part(parent, "Bulb", Vector3.new(1, 1, 1), base * CFrame.new(math.sin(a) * (R - 2), 12, math.cos(a) * (R - 2)), "#ffc070", "Neon", Enum.PartType.Ball)
+		local b = part(parent, "Bulb", Vector3.new(1, 1, 1), base * CFrame.new(math.sin(a) * (R - 2), 9, math.cos(a) * (R - 2)), "#ffc070", "Neon", Enum.PartType.Ball)
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromHex("#ffc070")
-		l.Range = 40
-		l.Brightness = 1.4
+		l.Range = 32
+		l.Brightness = 1.2
+		l.Shadows = false
 		l.Parent = b
 	end
 	-- The lift: a round iron platform in a cage, a control post with a sign.
@@ -667,10 +686,26 @@ local function heart(parent: Instance)
 		part(parent, "CageBar", Vector3.new(0.3, H, 0.3), lift * CFrame.new(math.sin(a) * 6.8, H / 2, math.cos(a) * 6.8), "#2f3436", "Metal")
 	end
 	part(parent, "CageTop", Vector3.new(0.6, 14.4, 14.4), lift * CFrame.new(0, H - 1, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	-- The lift's work lamp: a caged bulb hung on a short rod under the cage top, lighting the
+	-- platform, the bars and the control post.
+	part(parent, "LampRod", Vector3.new(0.2, 3.2, 0.2), lift * CFrame.new(0, H - 2.9, 0), "#2f3436", "Metal")
+	part(parent, "LampShade", Vector3.new(0.5, 2.6, 2.6), lift * CFrame.new(0, H - 4.5, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	local liftBulb = part(parent, "LiftBulb", Vector3.new(1.1, 1.1, 1.1), lift * CFrame.new(0, H - 5.2, 0), "#ffd08a", "Neon", Enum.PartType.Ball)
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2
+		part(parent, "LampGuard", Vector3.new(0.12, 1.4, 0.12), lift * CFrame.new(math.sin(a) * 0.75, H - 5.3, math.cos(a) * 0.75), "#2f3436", "Metal")
+	end
+	local ll = Instance.new("PointLight")
+	ll.Color = Color3.fromHex("#ffcf8a")
+	ll.Range = 28
+	ll.Brightness = 1.7
+	ll.Shadows = false
+	ll.Parent = liftBulb
 	local post = part(parent, "Post", Vector3.new(1.4, 4.2, 1.4), lift * CFrame.new(4.2, 2.4, 4.6), "#2f3436", "Metal", nil, true)
 	local board = part(parent, "Board", Vector3.new(5.6, 2.2, 0.3), lift * CFrame.new(4.2, 5.6, 4.6) * CFrame.Angles(0, 0, 0), "#1b2a3a", "Metal")
 	liftSign = sign(board, "NO POWER", "#ff6b4a", Enum.NormalId.Back)
-	local lever = part(parent, "Lever", Vector3.new(0.3, 1.8, 0.3), lift * CFrame.new(4.2, 4.6, 5.4) * CFrame.Angles(0.5, 0, 0), "#c0392b", "Metal")
+	liftSignBack = sign(board, "NO POWER", "#ff6b4a", Enum.NormalId.Front)
+	local lever = part(parent, "Lever", Vector3.new(0.3, 1.8, 0.3), lift * CFrame.new(4.2, 3.3, 5.4) * CFrame.Angles(0.5, 0, 0), "#c0392b", "Metal") -- (under the board: higher, it hid the sign's words)
 	local p = prompt(post, "Ride down", "Lift", function()
 		local s = step
 		if s < 5 then
@@ -727,10 +762,11 @@ local function showGate(open: boolean, now: boolean?)
 	if not now and open then
 		Sfx.play("rescue-rumble", { volume = 0.8 })
 	end
-	local s = liftSign
-	if s then
-		s.Text = if open then "GOING DOWN" else "NO POWER"
-		s.TextColor3 = Color3.fromHex(if open then "#7dff9a" else "#ff6b4a")
+	for _, s in { liftSign, liftSignBack } do
+		if s then
+			s.Text = if open then "GOING DOWN" else "NO POWER"
+			s.TextColor3 = Color3.fromHex(if open then "#7dff9a" else "#ff6b4a")
+		end
 	end
 end
 
@@ -1081,7 +1117,7 @@ function SewerClient.start()
 				heartFolder = nil
 				arenaFolder = nil
 				gate = nil
-				liftSign = nil
+				liftSign, liftSignBack = nil, nil
 				liftPrompt = nil
 				valves = {}
 				rats = {}
@@ -1297,7 +1333,7 @@ function SewerClient.start()
 					heartFolder:Destroy()
 					heartFolder = nil
 					gate = nil
-					liftSign = nil
+					liftSign, liftSignBack = nil, nil
 					liftPrompt = nil
 				end
 				-- The arena: when down in it, or at the lift above it with the valves turned.
@@ -1351,13 +1387,13 @@ function SewerClient.start()
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringSewer", inside or nil)
 				if inside then
-					DayNight.setIndoor(if inArena then ARENA_LIGHT else INDOOR)
+					DayNight.setIndoor(if inArena then ARENA_LIGHT else LOOK)
 					if reverbKept == nil then
 						reverbKept = SoundService.AmbientReverb
 					end
 					SoundService.AmbientReverb = Enum.ReverbType.SewerPipe
 				else
-					if DayNight.indoor == INDOOR or DayNight.indoor == ARENA_LIGHT then
+					if DayNight.indoor == LOOK or DayNight.indoor == ARENA_LIGHT then
 						DayNight.setIndoor(nil)
 					end
 					if reverbKept ~= nil then
@@ -1367,6 +1403,20 @@ function SewerClient.start()
 				end
 				if inArena then
 					RatJoe.enter()
+				end
+			end
+			-- The fog opening up toward and in the lift room (a few studs a check: no jump).
+			if inside and not inArena then
+				local c = Layout.LIFT
+				local d = Vector2.new(p.X - c.x, p.Z - c.z).Magnitude
+				local b = if p.Y > Layout.FLOOR - 12 then math.clamp((Layout.HEART_R + HEART_EASE - d) / HEART_EASE, 0, 1) else 0
+				local fs = INDOOR.fogStart + (HEART_FOG_START - INDOOR.fogStart) * b
+				local fe = INDOOR.fogEnd + (HEART_FOG_END - INDOOR.fogEnd) * b
+				if math.abs(fe - LOOK.fogEnd) > 0.5 then
+					LOOK.fogStart, LOOK.fogEnd = fs, fe
+					if DayNight.indoor == LOOK then
+						DayNight.setIndoor(LOOK)
+					end
 				end
 			end
 			-- Low roof in the maze: a nearer camera and a lower jump (not in the cistern: it's tall).

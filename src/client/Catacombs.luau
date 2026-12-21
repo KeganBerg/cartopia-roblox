@@ -72,6 +72,12 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
+-- Phones and low graphics (client/Detail.low, set at start): no dust motes (a hundred-odd emitters
+-- in the Bone Halls, too small to see on a phone), no ember emitter beside each torch flame, and
+-- the torches' light wavers 12 times a second instead of every frame (100+ lights in reach).
+local lowFx = false
+local FLICKER_LOW = 1 / 12
+
 -- A torch's or brazier's flame: soft licks of fire and a few rising embers (no smoke clouds).
 local function flame(part: BasePart, big: boolean)
 	local e = Instance.new("ParticleEmitter")
@@ -91,6 +97,9 @@ local function flame(part: BasePart, big: boolean)
 	e.LightEmission = 0.8
 	e.LightInfluence = 0
 	e.Parent = part
+	if lowFx then
+		return -- (phones: the flame only, no second emitter of embers per torch)
+	end
 	local em = Instance.new("ParticleEmitter")
 	em.Name = "Embers"
 	em.Texture = SPARK
@@ -152,11 +161,6 @@ end
 
 -- Flames whose light wavers: { light, base, seed }.
 local flickers: { { light: PointLight, base: number, seed: number } } = {}
--- Phones and low graphics (client/Detail.low, set at start): no dust motes (a hundred-odd emitters
--- in the Bone Halls, too small to see on a phone), and the torches' light wavers 12 times a second
--- instead of every frame (100+ lights in reach: their brightness rewritten each frame cost the most).
-local lowFx = false
-local FLICKER_LOW = 1 / 12
 
 local FONTS = {
 	hand = Enum.Font.PermanentMarker,
