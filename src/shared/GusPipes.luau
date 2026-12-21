@@ -10,7 +10,7 @@
 -- main, a flooded one), and a burst main full of scalding steam between the pump room and the
 -- keeper's door. Shut all three valves and the steam dies away: through the round hatch is Gus's
 -- home down here, lived in for years, with his old Water Works truck in its bay. The secret Side
--- Quest "The Keeper's Pipes" (shared/SideQuests "gus"): the vent, the three valves, Gus's chest.
+-- Quest "The Keeper's Pipes" (shared/SideQuests "gus"): the vent, the chalkboard, the pressure run, Gus's door, his chest.
 --
 -- Everything is plain arithmetic, so tests and preview tools can use it. Pieces are shared/Sewer's
 -- world pieces ({ n, s, x, y, z, w, h, d, ry, rz, c, m, ... }), in segments built only near the
@@ -111,8 +111,78 @@ GusPipes.MAINS = {
 	{ id = "flooded", axis = "a", at = 94, from = 37, to = 24, y = -6, kind = "flooded" },
 } :: { Main }
 
--- The three valves, in the order they're turned: their rooms' end walls (away from the way in).
+-- The three valves (mains I, II and III): their rooms' end walls (away from the way in).
 GusPipes.VALVES = { "valve1", "valve2", "valve3" }
+
+-- The pressure run (Kegan's "real challenge" pick, 2026-12-21; server/GusPipes keeps it): each
+-- main's wheel is painted its own colour, and Gus's chalkboard in the pump room draws the three
+-- colours in the order they must be shut (not I, II, III). Shut one out of turn and the pressure
+-- surges: every main springs open again. Once the first is shut, the pressure builds: shut the
+-- other two within PRESSURE seconds or they all blow open. Steam jets in the mains puff in turn;
+-- step in one and you're scalded back to the pump room (client/GusPipes).
+GusPipes.PAINT = { "#2f6fb3", "#e0b020", "#b3261e" } -- main I blue, II yellow, III red
+GusPipes.PAINT_NAME = { "blue", "yellow", "red" }
+GusPipes.ORDER = { 3, 2, 1 } -- red, yellow, blue
+GusPipes.PRESSURE = 60 -- seconds from the first main shut to the last
+GusPipes.SHUT_KEY = "gus.shut" -- the quest state the server marks once all three are shut in time
+GusPipes.NEAR = 7 -- studs from a valve's wheel to turn it
+
+-- The steam jets: in a main (its id), `d` studs along it from its `from` end, each puffing
+-- PERIOD seconds apart (on for ON), a little out of step with the one before.
+GusPipes.JETS = {
+	{ main = "w2", d = 20 },
+	{ main = "w2", d = 46 },
+	{ main = "e1", d = 13 },
+	{ main = "e2", d = 16 },
+	{ main = "e4", d = 13 },
+	{ main = "e4", d = 31 },
+	{ main = "e5", d = 15 },
+}
+GusPipes.JET_PERIOD = 3.2
+GusPipes.JET_ON = 1.3
+GusPipes.JET_WARN = 0.5 -- a hiss and a few wisps this long before it blasts
+GusPipes.JET_HALF = 2.2 -- studs along the main either side of the jet that scald
+
+-- A player's run (server/GusPipes keeps one each): the mains shut so far, in turn, and when the
+-- first was shut. Turning main k at time now: "shut" (right, more to go), "done" (the third, in
+-- time), "already" (shut already: nothing), or "surge" (out of turn, or the minute's up: every
+-- main springs open again and the run starts over).
+export type Run = { shut: { number }, t0: number? }
+function GusPipes.newRun(): Run
+	return { shut = {} }
+end
+function GusPipes.late(run: Run, now: number): boolean
+	return run.t0 ~= nil and now > run.t0 + GusPipes.PRESSURE
+end
+function GusPipes.turn(run: Run, k: number, now: number): string
+	if GusPipes.late(run, now) then
+		run.shut, run.t0 = {}, nil
+		return "surge"
+	end
+	if table.find(run.shut, k) then
+		return "already"
+	end
+	if k ~= GusPipes.ORDER[#run.shut + 1] then
+		run.shut, run.t0 = {}, nil
+		return "surge"
+	end
+	table.insert(run.shut, k)
+	if #run.shut == 1 then
+		run.t0 = now
+	end
+	return if #run.shut >= #GusPipes.ORDER then "done" else "shut"
+end
+
+-- Jet k at server time t: "on", "warn" or nil.
+function GusPipes.jetState(k: number, t: number): string?
+	local ph = (t + k * 1.37) % GusPipes.JET_PERIOD
+	if ph < GusPipes.JET_ON then
+		return "on"
+	elseif ph > GusPipes.JET_PERIOD - GusPipes.JET_WARN then
+		return "warn"
+	end
+	return nil
+end
 -- Where the burst main's steam stands (l), till all three are shut.
 GusPipes.STEAM_L = 66
 -- The quest's spots: the vent (in the maze cell, by the wall), each valve's room, Gus's chest.
@@ -135,16 +205,53 @@ function GusPipes.inside(x: number, y: number, z: number, margin: number?): bool
 	return a > BOX.a0 - m and a < BOX.a1 + m and l > BOX.l0 - m and l < BOX.l1 + m
 end
 
+-- Jet k's place in the main frame: (a, l) of its middle, the main's walkway height y, and the
+-- main's axis ("a" or "l": the way along it).
+local MAIN: { [string]: Main } = {}
+for _, m in GusPipes.MAINS do
+	MAIN[m.id] = m
+end
+GusPipes.MAIN = MAIN
+function GusPipes.jetAt(k: number): (number, number, number, string)
+	local j = GusPipes.JETS[k]
+	local m = MAIN[j.main]
+	local along = m.from + (if m.to > m.from then 1 else -1) * j.d
+	if m.axis == "l" then
+		return m.at, along, m.y, "l"
+	end
+	return along, m.at, m.y, "a"
+end
+
+-- Whether (x, y, z) is in jet k's blast (the main's whole bore, JET_HALF either side of it).
+function GusPipes.inJet(k: number, x: number, y: number, z: number): boolean
+	local ja, jl, jy, axis = GusPipes.jetAt(k)
+	local f = y - Y0 - jy
+	if f < -1 or f > GusPipes.AXIS + GusPipes.R then
+		return false
+	end
+	local a, l = GusPipes.toFrame(x, z)
+	local along, across = if axis == "l" then l - jl else a - ja, if axis == "l" then a - ja else l - jl
+	return math.abs(along) < GusPipes.JET_HALF and math.abs(across) < GusPipes.R
+end
+
+-- Gus's chalkboard in the pump room (on its east wall, 7.4 along), and Gus's door: the burst
+-- main's pump-room end and its home end.
+function GusPipes.boardAt(): { x: number, y: number, z: number }
+	local r = ROOM.pump
+	return GusPipes.world(r.a + r.w / 2 - 3, r.y, r.l + 7.4)
+end
+
 -- The quest's step spots (world), in order: the vent (in the cell, a few studs in front of it),
--- the three valves (their rooms' middles) and the chest.
+-- Gus's chalkboard, the burst main's mouth in the pump room (once the run's done), Gus's door
+-- into his home, and the chest.
 function GusPipes.spots(): { { x: number, y: number, z: number } }
 	local out = {}
 	local vent = GusPipes.world(0, 0, -6)
 	table.insert(out, vent)
-	for _, id in GusPipes.VALVES do
-		local r = ROOM[id]
-		table.insert(out, GusPipes.world(r.a, r.y, r.l))
-	end
+	table.insert(out, GusPipes.boardAt())
+	local b = MAIN.burst
+	table.insert(out, GusPipes.world(0, 0, b.from - 4))
+	table.insert(out, GusPipes.world(0, HOME.y, b.to + 3))
 	table.insert(out, GusPipes.world(GusPipes.CHEST.a, HOME.y, GusPipes.CHEST.l - 3))
 	return out
 end
@@ -489,16 +596,20 @@ local function valveWall(put: any, k: number)
 		end
 	end
 	put({ n = "ValveBody", s = "Block", w = 2.6, h = 2.5, d = 2.5, c = "#8a3a2a", m = "Metal" }, 0, y, 1.3)
+	-- (Its paint: a band round the body, the wheel's colour, so the chalkboard's order reads.)
+	for _, e in { -1, 1 } do
+		put({ n = "PaintBand", s = "Block", w = 0.4, h = 2.56, d = 2.56, c = GusPipes.PAINT[k], m = "Metal" }, e * 1.0, y, 1.3)
+	end
 	put({ n = "Bonnet", s = "Block", w = 1.4, h = 1.4, d = 1.2, c = "#6e2e22", m = "Metal" }, 0, y, 3.1)
 	put({ n = "Stem", s = "Cylinder", w = 1.5, h = 0.5, d = 0.5, ry = HALF_PI, c = "#6b6f72", m = "Metal" }, 0, y, 4.4)
 	local wl = 5.1
 	local RW = 1.5
 	for b = 0, 11 do
 		local th = b * math.pi / 6
-		put({ n = "WheelRim", s = "Block", w = 0.84, h = 0.24, d = 0.24, rz = th + HALF_PI, c = "#b3261e", m = "CorrodedMetal" }, math.cos(th) * RW, y + math.sin(th) * RW, wl)
+		put({ n = "WheelRim", s = "Block", w = 0.84, h = 0.24, d = 0.24, rz = th + HALF_PI, c = GusPipes.PAINT[k], m = "CorrodedMetal" }, math.cos(th) * RW, y + math.sin(th) * RW, wl)
 	end
 	for b = 0, 2 do
-		put({ n = "WheelSpoke", s = "Block", w = RW * 2, h = 0.16, d = 0.16, rz = b * math.pi / 3, c = "#8e2c20", m = "CorrodedMetal" }, 0, y, wl)
+		put({ n = "WheelSpoke", s = "Block", w = RW * 2, h = 0.16, d = 0.16, rz = b * math.pi / 3, c = shade(GusPipes.PAINT[k], 0.72), m = "CorrodedMetal" }, 0, y, wl)
 	end
 	put({ n = "WheelHub", s = "Cylinder", w = 0.5, h = 0.7, d = 0.7, ry = HALF_PI, c = "#2f3436", m = "Metal" }, 0, y, wl)
 	put({ n = "WheelKnob", s = "Cylinder", w = 0.7, h = 0.3, d = 0.3, ry = HALF_PI, c = "#1b1b1b", m = "Metal" }, RW * math.cos(0.5), y + RW * math.sin(0.5), wl + 0.45)
@@ -628,7 +739,19 @@ local function pumpRoom(out: { Piece }, put: any, r: Room)
 	local east = onWall(out, r, "e", 0, 0)
 	plate(east, -2, 9.4, 0.06, 1, "MAINS II AND III", 5.6)
 	wallLamp(east, -8.6, 10.4, true)
-	east({ n = "Board", s = "Block", w = 5.0, h = 3.4, d = 0.2, c = "#1f2a22", m = "Slate", text = "STEAM'S UP AGAIN. SHUT MAINS I, II AND III TO GET HOME. G.", textFace = "Back", tc = "#e6e2d2", font = "hand" }, 7.4, 4.6, 0.1)
+	east({ n = "Board", s = "Block", w = 5.0, h = 3.4, d = 0.2, c = "#1f2a22", m = "Slate" }, 7.4, 4.6, 0.1)
+	-- Gus's chalk: the three wheels' colours as rings, in the order to shut them, arrows between,
+	-- his warning under them (the pressure run, server/GusPipes).
+	east({ n = "Chalk", s = "Block", w = 4.6, h = 0.6, d = 0.04, c = "#000000", t = 1, text = "SHUT 'EM IN THIS ORDER", textFace = "Back", tc = "#e6e2d2", font = "hand" }, 7.4, 5.85, 0.22)
+	for i, k in GusPipes.ORDER do
+		local a = 7.4 + (i - 2) * 1.55
+		east({ n = "ChalkRing", s = "Cylinder", w = 0.03, h = 1.0, d = 1.0, ry = HALF_PI, c = "#e6e2d2", m = "SmoothPlastic" }, a, 4.75, 0.215)
+		east({ n = "ChalkDot", s = "Cylinder", w = 0.04, h = 0.78, d = 0.78, ry = HALF_PI, c = GusPipes.PAINT[k], m = "SmoothPlastic" }, a, 4.75, 0.225)
+		if i < #GusPipes.ORDER then
+			east({ n = "Chalk", s = "Block", w = 0.5, h = 0.5, d = 0.04, c = "#000000", t = 1, text = ">", textFace = "Back", tc = "#e6e2d2", font = "hand" }, a + 0.78, 4.75, 0.22)
+		end
+	end
+	east({ n = "Chalk", s = "Block", w = 4.6, h = 1.1, d = 0.04, c = "#000000", t = 1, text = "WRONG ONE AND THEY ALL BLOW.\nYOU'VE ONE MINUTE. G.", textFace = "Back", tc = "#e6e2d2", font = "hand" }, 7.4, 3.6, 0.22)
 	for _, e in { -1, 1 } do
 		east({ n = "BoardFrame", s = "Block", w = 0.24, h = 3.8, d = 0.26, c = "#5a3a22", m = "Wood" }, 7.4 + e * 2.62, 4.6, 0.13)
 	end
@@ -1293,6 +1416,21 @@ function GusPipes.segments(): { Segment }
 			put = sub(ps, mid, m.at, if m.to > m.from then HALF_PI else -HALF_PI, m.y)
 		end
 		main(put, len, 300 + k, m.kind, if m.kind == "burst" then 3 else nil)
+		-- Its steam jets (the pressure run): a split in the crown with a cracked collar, the jet's
+		-- steam piece under it (client/GusPipes puffs it in turn and scalds whoever's in it).
+		for k, j in GusPipes.JETS do
+			if j.main == m.id then
+				local jl = j.d - len / 2
+				local cy = GusPipes.AXIS + GusPipes.R
+				put({ n = "JetCollar", s = "Block", w = 3.4, h = 0.5, d = 1.6, c = IRON_D, m = "CorrodedMetal" }, 0, cy - 0.35, jl)
+				put({ n = "JetSplit", s = "Block", w = 1.6, h = 0.2, d = 0.5, c = "#120d0a", m = "SmoothPlastic" }, 0, cy - 0.62, jl)
+				for _, e in { -1, 1 } do
+					put({ n = "JetBolt", s = "Ball", w = 0.26, h = 0.26, d = 0.26, c = "#8a6a3a", m = "Metal" }, e * 1.4, cy - 0.62, jl)
+				end
+				put({ n = "JetStain", s = "Block", w = 2.6, h = 0.05, d = 2.4, c = "#1d1a17", m = "Slate" }, 0, 0.03, jl)
+				put({ n = "JetSteam", s = "Block", w = 1.4, h = 0.4, d = 1.4, c = "#000000", t = 1, steam = "jet", jet = k }, 0, cy - 0.9, jl)
+			end
+		end
 		if m.kind == "burst" then
 			burst(put, len)
 		elseif m.kind == "fallen" then
@@ -1338,6 +1476,22 @@ function GusPipes.segments(): { Segment }
 	end
 	cache = out
 	return out
+end
+
+-- Valve k's wheel's hub (world): where its prompt hangs and the server measures from. (The valve
+-- stands on the wall across the room from its way in, the wheel 5.1 out from it: valveRoom.)
+local wheels: { [number]: { x: number, y: number, z: number } } = {}
+function GusPipes.wheelAt(k: number): { x: number, y: number, z: number }
+	if wheels[k] then
+		return wheels[k]
+	end
+	local r = ROOM[GusPipes.VALVES[k]]
+	local tmp: { Piece } = {}
+	local wall = onWall(tmp, r, OPPOSITE[opensOf(r)[1].side])
+	wall({ n = "Probe", s = "Block", w = 1, h = 1, d = 1 }, 0, 3.6, 5.1)
+	local at = { x = tmp[1].x, y = tmp[1].y, z = tmp[1].z }
+	wheels[k] = at
+	return at
 end
 
 return GusPipes

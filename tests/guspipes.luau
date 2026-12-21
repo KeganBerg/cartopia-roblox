@@ -156,7 +156,7 @@ return function(test)
 		end
 	end)
 
-	test("guspipes: the quest walks vent, three valves, chest; prize as Kegan picked", function()
+	test("guspipes: the quest walks vent, board, the run, Gus's door, chest; prize as Kegan picked", function()
 		local q = quest()
 		assert(q.secret and q.name == "The Keeper's Pipes", "name")
 		assert(#q.steps == 5, `{#q.steps} steps`)
@@ -167,16 +167,80 @@ return function(test)
 			assert(GusPipes.inside(s.x, s.y + 3, s.z) or k == 1, `step {k}'s spot isn't in the pipes`)
 			assert(not string.find(st.text, "·", 1, true), `step {k} has a dot`)
 		end
-		-- The valves in order, each in its own room; the chest in the home.
-		for k, id in GusPipes.VALVES do
-			local r = GusPipes.ROOM[id]
-			local w = GusPipes.world(r.a, r.y, r.l)
-			assert(math.abs(spots[k + 1].x - w.x) < 0.01, `valve {k}`)
+		-- Only the burst main's mouth waits on the run; the board names the order.
+		for k, st in q.steps do
+			assert((st.needs == GusPipes.SHUT_KEY) == (k == 3), `step {k}'s needs`)
 		end
+		for _, k in GusPipes.ORDER do
+			assert(string.find(q.steps[2].text, GusPipes.PAINT_NAME[k], 1, true), `the board's words miss {GusPipes.PAINT_NAME[k]}`)
+		end
+		-- The mouth is in the pump room, before the burst main's steam; the door at its far end.
+		local pump = GusPipes.ROOM.pump
+		local a3, l3 = GusPipes.toFrame(spots[3].x, spots[3].z)
+		assert(math.abs(a3 - pump.a) < pump.w / 2 and math.abs(l3 - pump.l) < pump.d / 2, "the mouth isn't in the pump room")
+		assert(l3 < GusPipes.STEAM_L - 6, "the mouth is in the steam")
 		local h = GusPipes.ROOM.home
+		local a4, l4 = GusPipes.toFrame(spots[4].x, spots[4].z)
+		assert(math.abs(a4 - h.a) < h.w / 2 and math.abs(l4 - h.l) < h.d / 2, "Gus's door step isn't in his home")
 		assert(math.abs(GusPipes.CHEST.a - h.a) < h.w / 2 and math.abs(GusPipes.CHEST.l - h.l) < h.d / 2, "the chest isn't in the home")
 		local p = q.prize
 		assert(p.car == "gusher" and p.aura == "lamplight" and p.coins == 175000 and p.gems == 1750, "prize")
 		assert(q.title == "Keeper's Friend", "title")
+	end)
+
+	test("guspipes: the pressure run: the board's order, out of turn or late surges, in time is done", function()
+		-- The order isn't I, II, III, and each main has its own paint.
+		assert(not (GusPipes.ORDER[1] == 1 and GusPipes.ORDER[2] == 2), "the order is just the numbers")
+		assert(GusPipes.PAINT[1] ~= GusPipes.PAINT[2] and GusPipes.PAINT[2] ~= GusPipes.PAINT[3] and GusPipes.PAINT[1] ~= GusPipes.PAINT[3], "two wheels share a paint")
+		local o = GusPipes.ORDER
+		local run = GusPipes.newRun()
+		assert(GusPipes.turn(run, o[1], 0) == "shut")
+		assert(GusPipes.turn(run, o[1], 1) == "already", "shutting one twice")
+		assert(GusPipes.turn(run, o[3], 2) == "surge", "out of turn didn't surge")
+		assert(#run.shut == 0 and run.t0 == nil, "the surge left mains shut")
+		assert(GusPipes.turn(run, o[1], 10) == "shut")
+		assert(GusPipes.turn(run, o[2], 20) == "shut")
+		assert(GusPipes.turn(run, o[3], 10 + GusPipes.PRESSURE + 1) == "surge", "late didn't surge")
+		assert(GusPipes.turn(run, o[1], 100) == "shut")
+		assert(GusPipes.turn(run, o[2], 120) == "shut")
+		assert(GusPipes.turn(run, o[3], 100 + GusPipes.PRESSURE - 1) == "done", "in time wasn't done")
+		-- The wheels are in their own rooms, the prompts' spots in the pipes.
+		for k = 1, 3 do
+			local w = GusPipes.wheelAt(k)
+			local r = GusPipes.ROOM[GusPipes.VALVES[k]]
+			local a, l = GusPipes.toFrame(w.x, w.z)
+			assert(math.abs(a - r.a) < r.w / 2 and math.abs(l - r.l) < r.d / 2, `wheel {k} isn't in its room`)
+		end
+	end)
+
+	test("guspipes: the jets sit in their mains, puff in turn, and leave a gap to slip through", function()
+		for k = 1, #GusPipes.JETS do
+			local j = GusPipes.JETS[k]
+			local m = GusPipes.MAIN[j.main]
+			assert(m and not m.kind, `jet {k}'s main`)
+			local len = math.abs(m.to - m.from)
+			assert(j.d > GusPipes.JET_HALF + 2 and j.d < len - GusPipes.JET_HALF - 2, `jet {k} is at its main's end`)
+			local ja, jl, jy = GusPipes.jetAt(k)
+			local w = GusPipes.world(ja, jy, jl)
+			assert(GusPipes.inJet(k, w.x, w.y + 3, w.z), `jet {k} doesn't scald its own middle`)
+			assert(not GusPipes.inJet(k, w.x, w.y + 3 + 20, w.z), `jet {k} scalds 20 up`)
+			-- Off more than on: a safe gap every puff.
+			local on = 0
+			for t = 0, GusPipes.JET_PERIOD * 10 - 0.01, 0.05 do
+				if GusPipes.jetState(k, t) == "on" then
+					on += 1
+				end
+			end
+			assert(on / (GusPipes.JET_PERIOD * 200) < 0.5, `jet {k} is on too much`)
+		end
+		-- Two jets in one main don't overlap.
+		for a = 1, #GusPipes.JETS do
+			for b = a + 1, #GusPipes.JETS do
+				local A, B = GusPipes.JETS[a], GusPipes.JETS[b]
+				if A.main == B.main then
+					assert(math.abs(A.d - B.d) > GusPipes.JET_HALF * 4, `jets {a} and {b} overlap`)
+				end
+			end
+		end
 	end)
 end
