@@ -32,12 +32,12 @@
   "sewer": {
     "floating": 3,
     "zfight": 8,
-    "hidden": 528
+    "hidden": 12
   },
   "catacombs": {
     "floating": 0,
     "zfight": 16,
-    "hidden": 256
+    "hidden": 252
   },
   "city": {
     "floating": 0,

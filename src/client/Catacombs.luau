@@ -126,6 +126,30 @@ local function flame(part: BasePart, big: boolean)
 	em.Parent = part
 end
 
+-- Lava pouring down a fall: glowing licks of molten rock sliding down its face from the lip, so the
+-- fall moves instead of standing as still strips (Studio check, 2026-12-21).
+local function pour(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Pour"
+	e.Texture = FIRE
+	pcall(function()
+		e.Shape = Enum.ParticleEmitterShape.Box
+	end)
+	e.Rate = if lowFx then 8 else 16
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Speed = NumberRange.new(15, 19)
+	e.Lifetime = NumberRange.new(2.9, 3.2)
+	e.SpreadAngle = Vector2.new(1, 1)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(0.5, 1.6), NumberSequenceKeypoint.new(1, 1.9) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.08, 0.45), NumberSequenceKeypoint.new(0.9, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#ffc062"), Color3.fromHex("#ff4a12"))
+	e.LightEmission = 0.6
+	e.LightInfluence = 0
+	e.Parent = part
+end
+
 -- A jet of fire (the Dungeons' grates, the Inferno's vents): flame filling the part's whole box,
 -- roaring upward, embers thrown off the top. The box itself stays clear; client/Catacombs grows
 -- and shrinks it with the jet's beat, and the flames go with it. (Kegan, 2026-12-21: they were
@@ -388,6 +412,8 @@ local function make(p: any): BasePart
 		jetFire(part)
 	elseif p.fx == "flame" then
 		flame(part, p.w > 1.3)
+	elseif p.fx == "pour" then
+		pour(part)
 	elseif p.fx == "dust" then
 		if not lowFx then
 			dust(part)
