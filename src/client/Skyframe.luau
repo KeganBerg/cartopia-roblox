@@ -13,7 +13,10 @@
 --   - checkpoints, and falls: drop more than a few studs below the floor you'd reached and the
 --     screen fades, putting you back at it (no dying: the ice cave's rule);
 --   - the prompts: the hoist's key switch, the strongbox in the crane's cab, and a ride back down
---     to the yard from the hoist's landings and the cab;
+--     to the yard from the hoist's landings and the cab (Sal's safe on Floor 12 has its own,
+--     client/Popups/SkySafe: its door swings open here once the code's right);
+--   - the wind on the bare steel (Floors 24 to 40): the flags whip a few seconds before each gust,
+--     and a gust shoves anyone out in the open (not by a column or the core) along with it;
 --   - the arrival banner the first time you squeeze in through the hoarding.
 
 local Players = game:GetService("Players")
@@ -36,9 +39,10 @@ local BUDGET = 260 -- parts built a frame
 local CELL = 80 -- the fine detail is built in squares this big, a floor band at a time
 local SHAKE, FALL, BACK = 0.9, 1.4, 5 -- a loose plank: shakes, drops, comes back (seconds)
 local QUEST = "skyframe"
--- The quest's steps (shared/SideQuests): progress 3 = the key's been taken off the desk, 4 = the
--- hoist's switched on, DONE = the strongbox is open.
-local HAS_KEY, HOIST_ON = 3, 4
+-- The quest's steps (shared/SideQuests): progress 3 = Sal's note read (the key's in the safe), 4 =
+-- the hoist's switched on, DONE = the strongbox is open. The safe's open once the server's set
+-- SkySafe (this visit) or the hoist's on.
+local HOIST_ON = 4
 
 local player = Players.LocalPlayer
 
@@ -251,6 +255,9 @@ end
 
 local function progress(): number
 	return Quests.decode(player:GetAttribute("SideQuests") :: string?)[QUEST] or 0
+end
+local function safeOpen(): boolean
+	return player:GetAttribute("SkySafe") == true or progress() >= HOIST_ON
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -480,15 +487,36 @@ function Skyframe.start()
 
 		-- ---- The quest's things: the key, the switch, the strongbox ----------------------------
 		local chestOpen = false
+		local safeShown = false
+		local shownOn: Model? = nil -- (a rebuilt site starts with its door and lid shut)
 		refresh = function()
 			if not (site and ready) then
 				return
 			end
+			if shownOn ~= site then
+				shownOn = site
+				safeShown, chestOpen = false, false
+			end
 			local s = progress()
 			local done = s >= Quests.DONE
-			-- The key: gone off the desk once taken.
+			-- Sal's safe: its door swung open on its hinge once the code's right, the key gone.
+			local open = safeOpen()
 			for _, part in tagged.key or {} do
-				part.Transparency = if s >= HAS_KEY then 1 else 0
+				part.Transparency = if open then 1 else 0
+			end
+			if open ~= safeShown then
+				safeShown = open
+				local ha, hl = Sky.safeHinge()
+				local hx, _, hz = Sky.at(ha, 0, hl)
+				local swing = CFrame.new(hx, 0, hz) * CFrame.Angles(0, -1.9, 0) * CFrame.new(-hx, 0, -hz)
+				for _, part in tagged.safedoor or {} do
+					local base = part:GetAttribute("Base") :: CFrame?
+					if not base then
+						part:SetAttribute("Base", part.CFrame)
+						base = part.CFrame
+					end
+					part.CFrame = if open then swing * (base :: CFrame) else base :: CFrame
+				end
 			end
 			-- The switch's lamp: red until the key's turned, then green.
 			for _, part in tagged.switchlamp or {} do
@@ -517,9 +545,8 @@ function Skyframe.start()
 			local sx, sy, sz = Sky.at(sw.a, sw.y + 3.5, sw.l)
 			local p = prompt(anchor(m, "SwitchPrompt", sx, sy, sz), "Turn the key", "Hoist switch", 8)
 			p.Triggered:Connect(function()
-				local st = progress()
-				if st < HAS_KEY then
-					toast("🔒 Locked. The hoist key must be somewhere on site")
+				if not safeOpen() then
+					toast(if progress() >= 3 then "🔒 Locked. Sal's key is in the safe under the F12 sign" else "🔒 Locked. The hoist key must be somewhere on site")
 					sfx("error")
 				else
 					toast("✅ The hoist is running. Ride it up to Floor 24")
@@ -562,6 +589,7 @@ function Skyframe.start()
 			end
 		end
 		player:GetAttributeChangedSignal("SideQuests"):Connect(refresh)
+		player:GetAttributeChangedSignal("SkySafe"):Connect(refresh)
 
 		-- ---- Every frame: the movers, the beacons, the player -------------------------------------
 		local crumbles: { [string]: { t: number, parts: { { part: BasePart, cf: CFrame, t: number, solid: boolean } } } } = {}
@@ -655,6 +683,47 @@ function Skyframe.start()
 			end
 		end
 
+		-- The wind: the flags fly with it (a lazy breeze, whipping before a gust, straight out in
+		-- one), a soft whistle that rises with it, and the gusts' shove.
+		local x0, _, z0 = Sky.at(0, 0, 0)
+		local function worldDir(da: number, dl: number): Vector3
+			local x1, _, z1 = Sky.at(da, 0, dl)
+			return Vector3.new(x1 - x0, 0, z1 - z0).Unit
+		end
+		local function flyFlags(t: number, state: string, dir: Vector3)
+			local yaw, droop, amp, w
+			if state == "calm" then
+				local d = worldDir(1, 0.4)
+				yaw = math.atan2(-d.Z, d.X) + 0.35 * math.sin(t * 0.21)
+				droop, amp, w = -1.15 + 0.08 * math.sin(t * 0.9), 0.14, 2.2
+			else
+				yaw = math.atan2(-dir.Z, dir.X)
+				if state == "warn" then
+					droop, amp, w = -0.4 + 0.22 * math.sin(t * 8.5), 0.42, 11
+				else
+					droop, amp, w = -0.06 + 0.05 * math.sin(t * 15), 0.16, 16
+				end
+			end
+			for i, f in Sky.FLAGS do
+				local px, py, pz = Sky.at(f.a, f.y + Sky.FLAG_POLE - 0.2, f.l)
+				local q = Vector3.new(px, py, pz)
+				for j, sg in Sky.FLAG_SEGS do
+					local r = CFrame.Angles(0, yaw + amp * math.sin(t * w - j * 0.9 + i), 0) * CFrame.Angles(0, 0, droop)
+					for _, part in tagged[`flag:{i}:{j}`] or {} do
+						part.CFrame = CFrame.new(q) * r * CFrame.new(Sky.FLAG_SEG / 2, -sg.h / 2, 0)
+					end
+					q += r:VectorToWorldSpace(Vector3.new(Sky.FLAG_SEG, 0, 0))
+				end
+			end
+		end
+		local gustSound = Instance.new("Sound")
+		gustSound.Name = "SkyframeWind"
+		gustSound.SoundId = "rbxassetid://9114057104"
+		gustSound.Looped = true
+		gustSound.Volume = 0
+		gustSound.Parent = game:GetService("SoundService")
+		local toldGust = false
+
 		local clock = 0
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
@@ -671,6 +740,9 @@ function Skyframe.start()
 			for tag in crumbles do
 				crumble(tag, dt)
 			end
+			local gust, ga, gl, push = Sky.gust(t)
+			local wind = worldDir(ga, gl)
+			flyFlags(t, gust, wind)
 			-- The player.
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -696,6 +768,22 @@ function Skyframe.start()
 				crumble(tag, 0)
 			end
 			local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+			local sa, sl = Sky.toSite(p.X, p.Z)
+			local windy = Sky.windy(sa, feet, sl)
+			local want = if windy then (if gust == "blow" then 0.25 + 0.75 * push elseif gust == "warn" then 0.45 else 0.12) else 0
+			gustSound.Volume += (want - gustSound.Volume) * math.min(1, dt * 3)
+			if want > 0 and not gustSound.IsPlaying then
+				gustSound:Play()
+			elseif want == 0 and gustSound.IsPlaying and gustSound.Volume < 0.01 then
+				gustSound:Pause()
+			end
+			if windy and gust == "warn" and not toldGust then
+				toldGust = true
+				toast("🚩 The flags are whipping: a gust is coming! Get by a column")
+			end
+			if windy and gust == "blow" and push > 0 and not Sky.sheltered(sa, sl) and humanoid:GetState() ~= Enum.HumanoidStateType.Climbing then
+				root.CFrame += wind * (Sky.GUST.speed * push * dt)
+			end
 			if Sky.fell(p.X, feet, p.Z, reached) then
 				caughtNow = true
 				local back = Sky.CHECKS[reached]

@@ -37,8 +37,12 @@ return function(test)
 			if i == 1 then
 				p = {}
 			end
-			local got = Quests.move(p, x, z, mid)
+			local flags = if s.needs then { [s.needs] = true } else nil
+			local got = Quests.move(p, x, z, mid, flags)
 			assert(#got == 1, `step {i}: not reached standing on it`)
+			if s.needs then
+				assert(#Quests.move(p, x, z, mid) == 0, `step {i}: reached without {s.needs}`)
+			end
 			local low = Quests.move(p, x, z, s.band[1] - 20)
 			assert(#low == 0, `step {i}: reached from 20 below`)
 		end
@@ -46,6 +50,83 @@ return function(test)
 		local ch = q.steps[7]
 		local deck = Sky.CHECKS[7]
 		assert(#Quests.move({ skyframe = 7 }, deck.x, deck.z, ch.band[1] + 3) == 0, "strongbox reached from the slewing deck")
+	end)
+
+	test("skyframe: Sal's safe (code on Floors 4, 8, 12) opens the switch's step; wrong codes don't", function()
+		local q = Quests.byId.skyframe
+		assert(q.steps[3].needs == Sky.SAFE_KEY, "the switch's step doesn't need the safe")
+		assert(q.steps[2].text:find("BOXED"), "the desk's step doesn't point at the boxed numbers")
+		assert(Sky.opens({ 7, 2, 9 }) and not Sky.opens({ 7, 2, 8 }) and not Sky.opens({ 7, 2 }), "code check")
+		-- One boxed number on each of Floors 4, 8, 12, in the code's order; the others aren't boxed.
+		local boxed = {}
+		for _, m in Sky.MARKS do
+			if m.boxed then
+				table.insert(boxed, m)
+			end
+		end
+		assert(#boxed == 3, `boxed {#boxed}`)
+		table.sort(boxed, function(x, y)
+			return x.k < y.k
+		end)
+		for i, m in boxed do
+			assert(m.k == ({ 4, 8, 12 })[i] and tonumber(m.text) == Sky.CODE[i], `boxed mark {i}`)
+		end
+		-- The safe's prompt is far enough from the switch that turning the dials doesn't flip it.
+		local S, sw = Sky.SAFE, Sky.SWITCH
+		local d = math.sqrt((S.a - sw.a) ^ 2 + (S.l + S.d / 2 - sw.l) ^ 2)
+		assert(d > q.steps[3].reach + 8, `safe {d} from the switch`)
+		-- The safe and every painted number are built (and the old desk key isn't).
+		local found = { SafeDoor = 0, HoistKey = 0, Painted = 0, PaintBox = 0, Pennant = 0 }
+		for _, p in Sky.pieces() do
+			if found[p.n] then
+				found[p.n] += 1
+			end
+			if p.n == "HoistKey" then
+				assert(math.abs(p.a - S.a) < 2 and math.abs(p.l - S.l) < 2, "a hoist key outside the safe")
+			end
+		end
+		assert(found.SafeDoor == 1 and found.HoistKey == 1, "safe / key")
+		assert(found.Painted == #Sky.MARKS and found.PaintBox == 12, `painted {found.Painted} boxes {found.PaintBox}`)
+		assert(found.Pennant == #Sky.FLAGS * #Sky.FLAG_SEGS and #Sky.FLAGS >= 16, "flags")
+	end)
+
+	test("skyframe: gusts warn, blow one of four ways, and only on the bare steel away from shelter", function()
+		local seen = { calm = 0, warn = 0, blow = 0 }
+		local dirs = {}
+		local g = Sky.GUST
+		for i = 0, 6000 do
+			local t = i * 0.1
+			local st, da, dl, k = Sky.gust(t)
+			seen[st] += 1
+			dirs[`{da},{dl}`] = true
+			assert(k >= 0 and k <= 1, "strength")
+			-- A blow always comes after its warning, the same way.
+			if st == "blow" then
+				local st2, da2, dl2 = Sky.gust(t - (t % g.period - (g.period - g.blow)) - 0.5)
+				assert(st2 == "warn" and da2 == da and dl2 == dl, "a gust without its warning")
+			end
+		end
+		assert(seen.warn > 0 and seen.blow > 0 and seen.calm > seen.blow, "states")
+		local n = 0
+		for _ in dirs do
+			n += 1
+		end
+		assert(n == 4, `directions {n}`)
+		assert(Sky.windy(30, Sky.floorY(32), 48) and not Sky.windy(30, Sky.floorY(20), 48), "floors")
+		assert(not Sky.windy(0, Sky.floorY(24), 56), "the hoist's cage is out of it")
+		assert(Sky.sheltered(24, 48) and Sky.sheltered(-14, 0) and not Sky.sheltered(0, 48), "shelter")
+		-- Anywhere along a beam line, shelter is within one gust's warning at a run (16 studs/s).
+		for _, line in Sky.LINES do
+			for s0 = -48, 48 do
+				local best = math.huge
+				for s1 = -48, 48 do
+					if Sky.sheltered(line, s1) then
+						best = math.min(best, math.abs(s1 - s0))
+					end
+				end
+				assert(best / 16 < g.warn * 0.6, `no shelter near {line}, {s0}`)
+			end
+		end
 	end)
 
 	test("skyframe: a rumour, a Warp row once found, a way back in", function()

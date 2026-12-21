@@ -460,6 +460,84 @@ Skyframe.HOIST = HOIST
 -- Its key switch on Floor 12, by the landing.
 Skyframe.SWITCH = { a = 7.5, l = 46.5, y = floorY(12) }
 
+-- Sal's safe (Kegan's "every secret a real challenge" pick, 2026-12-21): the hoist key isn't on the
+-- desk any more. Sal's whiteboard says it's locked in the safe on Floor 12, under the core's F12
+-- sign, and that the code is the numbers Sal boxed in orange paint on Floors 4, 8 and 12 (in that
+-- order). Other painted numbers on those floors aren't boxed. A wrong code jams the dials for JAM
+-- seconds (server/Skyframe keeps the clock and marks SAFE_KEY, which the switch's step needs).
+Skyframe.SAFE = { a = 0, l = CORE + 1.3, y = floorY(12), w = 3, h = 4.2, d = 2.6 }
+Skyframe.CODE = { 7, 2, 9 }
+Skyframe.SAFE_KEY = "sky.safe"
+Skyframe.SAFE_NEAR = 7 -- studs from the safe's front to turn its dials
+Skyframe.JAM = 60
+function Skyframe.opens(digits: { number }): boolean
+	for i, d in Skyframe.CODE do
+		if digits[i] ~= d then
+			return false
+		end
+	end
+	return #digits == #Skyframe.CODE
+end
+-- The painted numbers: on a concrete column's case, face +l or -l (fl), at floor k. boxed: Sal's.
+Skyframe.MARKS = {
+	{ k = 4, a = -24, l = 24, fl = -1, text = "7", boxed = true },
+	{ k = 4, a = 24, l = -24, fl = -1, text = "4" },
+	{ k = 4, a = -24, l = -24, fl = 1, text = "2400" },
+	{ k = 8, a = 24, l = 24, fl = 1, text = "2", boxed = true },
+	{ k = 8, a = -24, l = -24, fl = -1, text = "6" },
+	{ k = 8, a = -24, l = 24, fl = 1, text = "BAY C" },
+	{ k = 12, a = -24, l = -24, fl = -1, text = "9", boxed = true },
+	{ k = 12, a = 24, l = -24, fl = 1, text = "1" },
+	{ k = 12, a = 24, l = 24, fl = -1, text = "NO" },
+} :: { { k: number, a: number, l: number, fl: number, text: string, boxed: boolean? } }
+
+-- The wind on the bare steel (the same pick): gusts on the server's clock, every PERIOD seconds,
+-- blowing BLOW seconds one way (one of four, a new one each gust); the flags whip WARN seconds
+-- before. Anyone out on Floors 24 to 40 and not tucked in by a column or the core is shoved along
+-- at SPEED studs a second (client/Skyframe): get to a column when the flags whip.
+Skyframe.GUST = { period = 15, warn = 3, blow = 2.6, speed = 7 }
+local GUST_DIRS = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } }
+-- At server time t: "calm", "warn" or "blow", the way it blows (site da, dl), and how hard
+-- (0..1: eases in and out over the blow).
+function Skyframe.gust(t: number): (string, number, number, number)
+	local g = Skyframe.GUST
+	local n = math.floor(t / g.period)
+	local s = t - n * g.period
+	local d = GUST_DIRS[1 + math.floor(hash(n, 7, 3) * 4) % 4]
+	local blowAt = g.period - g.blow
+	if s >= blowAt then
+		local k = (s - blowAt) / g.blow
+		return "blow", d[1], d[2], math.sin(math.pi * k) ^ 0.5
+	elseif s >= blowAt - g.warn then
+		return "warn", d[1], d[2], 0
+	end
+	return "calm", d[1], d[2], 0
+end
+-- Whether feet at (a, y, l) are out where the wind gets them: on Floors 24 to 40, within the frame.
+function Skyframe.windy(a: number, y: number, l: number): boolean
+	return y > floorY(24) - 0.5 and y < floorY(40) + 12 and math.abs(a) <= HALF + 5 and math.abs(l) <= HALF + 5
+end
+-- Whether (a, l) is tucked in: by a column (on its plate) or round the core (its decks).
+function Skyframe.sheltered(a: number, l: number): boolean
+	if math.abs(a) <= CORE + 5.5 and math.abs(l) <= CORE + 5.5 then
+		return true
+	end
+	for _, ca in LINES do
+		for _, cl in LINES do
+			if math.abs(a - ca) <= 3 and math.abs(l - cl) <= 3 then
+				return true
+			end
+		end
+	end
+	return false
+end
+-- The flags that warn of a gust: on a pole lashed to a column (site a, l, the pole's foot y).
+Skyframe.FLAGS = {} :: { { a: number, l: number, y: number } }
+Skyframe.FLAG_POLE = 9 -- the pole's height
+-- The pennant's three strips: out from the pole (middle), how tall.
+Skyframe.FLAG_SEGS = { { s = 1.0, h = 3.4 }, { s = 3.0, h = 2.5 }, { s = 5.0, h = 1.5 } }
+Skyframe.FLAG_SEG = 2.0 -- each strip's length
+
 -- The cab, at the slewing deck's side, and the prize chest in it.
 local SLEW_Y = floorY(43)
 Skyframe.SLEW_Y = SLEW_Y
@@ -642,15 +720,15 @@ local function cabins(out: { Piece })
 	end
 	put(out, "Plans", "Block", dk.a - 0.8, fy + 2.73, dk.l - 0.2, 2.6, 0.06, 1.8, "#e8edf2", "SmoothPlastic", { ry = 0.12 })
 	put(out, "PlansLines", "Block", dk.a - 0.8, fy + 2.765, dk.l - 0.2, 2.2, 0.01, 1.4, "#3a6ea5", "SmoothPlastic", { ry = 0.12, tier = "fine" })
-	put(out, "HoistKey", "Block", dk.a + 1.4, fy + 2.76, dk.l + 0.4, 0.9, 0.12, 0.35, "#ffcf3a", "Neon", { tag = "key" })
-	put(out, "KeyTag", "Block", dk.a + 2.0, fy + 2.725, dk.l + 0.45, 0.6, 0.05, 0.6, RED, "SmoothPlastic", { tag = "key" })
+	-- (No key on it now: Sal locked it in the safe on Floor 12. An empty key hook and a sticky note.)
+	put(out, "StickyNote", "Block", dk.a + 1.5, fy + 2.72, dk.l + 0.5, 0.9, 0.04, 0.9, "#ffe066", "SmoothPlastic", { ry = -0.2 })
 	put(out, "Mug", "Cylinder", dk.a + 1.9, fy + 3.0, dk.l - 1.0, 0.6, 0.5, 0.5, WHITE, "SmoothPlastic", { rz = HALF_PI, tier = "fine" })
 	put(out, "Chair", "Block", dk.a, fy + 1.5, dk.l - 2.4, 1.8, 0.3, 1.8, BLACK, "Fabric", { tier = "fine" })
 	put(out, "ChairBack", "Block", dk.a, fy + 2.8, dk.l - 3.2, 1.8, 2.4, 0.3, BLACK, "Fabric", { tier = "fine" })
 	put(out, "ChairPost", "Cylinder", dk.a, fy + 0.675, dk.l - 2.4, 1.35, 0.3, 0.3, "#4a4d52", "Metal", { rz = HALF_PI, tier = "fine" })
-	-- The whiteboard: the foreman's last note (the way on).
-	put(out, "Whiteboard", "Block", C.a0 + 17, fy + 4.6, C.l0 + 0.42, 8, 3.6, 0.15, WHITE, "SmoothPlastic", { text = "SITE SHUT TILL FURTHER NOTICE\nHOIST KEY ON MY DESK - HOIST IS ON FLOOR 12\nROOF LADDER + BOARD TO THE SCAFFOLD (MIND THE GAPS)\nLEFT MY LUNCH IN THE CRANE CAB - SAL", textFace = "Back", tc = "#1f3f8a", font = "hand" })
-	put(out, "BoardFrame", "Block", C.a0 + 17, fy + 4.6, C.l0 + 0.34, 8.3, 3.9, 0.05, GALV, "Metal", { tier = "fine" })
+	-- The whiteboard: the foreman's last note (the way on; clear of the kettle's shelf).
+	put(out, "Whiteboard", "Block", C.a0 + 13.8, fy + 4.6, C.l0 + 0.42, 8, 3.6, 0.15, WHITE, "SmoothPlastic", { text = "SITE SHUT TILL FURTHER NOTICE\nHOIST KEY: MY SAFE ON 12, UNDER THE F12 SIGN\nSAFE CODE: MY BOXED NUMBERS ON 4, 8, 12\nROOF LADDER + BOARD TO THE SCAFFOLD\nLUNCH IN THE CRANE CAB - SAL", textFace = "Back", tc = "#1f3f8a", font = "hand" })
+	put(out, "BoardFrame", "Block", C.a0 + 13.8, fy + 4.6, C.l0 + 0.34, 8.3, 3.9, 0.05, GALV, "Metal", { tier = "fine" })
 	-- Hard hats on their hooks, hi-vis vests, a filing cabinet, a kettle on a shelf.
 	for i = 0, 3 do
 		local ha = C.a0 + 1.5 + i * 1.6
@@ -968,6 +1046,124 @@ local function floorMarks(out: { Piece }, k: number)
 		local a, l = f[1] * (CORE + 0.06), f[2] * (CORE + 0.06)
 		local face = if f[2] < 0 then "Front" elseif f[2] > 0 then "Back" elseif f[1] < 0 then "Right" else "Left"
 		put(out, "FloorNo", "Block", a, y, l, if f[1] ~= 0 then 0.1 else 5, 3.2, if f[1] ~= 0 then 5 else 0.1, "#2b2c2f", "SmoothPlastic", { text = `F{k}`, textFace = face, tc = "#ffd23f" })
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Sal's safe, the painted numbers, the wind flags.
+
+local SAFE_GREEN, SAFE_GREEN_LIGHT, BRASS = "#3b6650", "#47785e", "#d4ac2c"
+local PAINT = "#ff6a1f" -- marking paint
+
+-- The safe on Floor 12, its back to the core under the F12 sign, its door to +l. Its door and all
+-- on it carry "safedoor" (client/Skyframe swings it open on its hinge, the -a edge); the key on
+-- its shelf carries "key" (gone once taken).
+local function safe(out: { Piece })
+	local S = Skyframe.SAFE
+	local y0, a0, a1 = S.y, S.a - S.w / 2, S.a + S.w / 2
+	local l0 = S.l - S.d / 2
+	local l1 = S.l + S.d / 2 - 0.2 -- the shell's front (the door stands proud of it)
+	local top = y0 + S.h
+	-- Feet, the shell (open to +l: back, sides, top, bottom), the shelf.
+	for _, q in { { a0 + 0.3, l0 + 0.3 }, { a1 - 0.3, l0 + 0.3 }, { a0 + 0.3, l1 - 0.3 }, { a1 - 0.3, l1 - 0.3 } } do
+		box(out, "SafeFoot", q[1] - 0.22, q[1] + 0.22, y0, y0 + 0.35, q[2] - 0.22, q[2] + 0.22, BLACK, "Metal")
+	end
+	box(out, "SafeBack", a0, a1, y0 + 0.35, top, l0, l0 + 0.4, SAFE_GREEN, "Metal", { solid = true })
+	box(out, "SafeSide", a0, a0 + 0.3, y0 + 0.35, top, l0 + 0.4, l1, SAFE_GREEN, "Metal", { solid = true })
+	box(out, "SafeSide", a1 - 0.3, a1, y0 + 0.35, top, l0 + 0.4, l1, SAFE_GREEN, "Metal", { solid = true })
+	box(out, "SafeTop", a0 + 0.3, a1 - 0.3, top - 0.3, top, l0 + 0.4, l1, SAFE_GREEN, "Metal", { solid = true })
+	box(out, "SafeBottom", a0 + 0.3, a1 - 0.3, y0 + 0.35, y0 + 0.7, l0 + 0.4, l1, SAFE_GREEN, "Metal", { solid = true })
+	box(out, "SafeInside", a0 + 0.3, a1 - 0.3, y0 + 0.7, top - 0.3, l0 + 0.4, l0 + 0.45, "#1c2620", "Metal")
+	box(out, "SafeShelf", a0 + 0.3, a1 - 0.3, y0 + 2.25, y0 + 2.35, l0 + 0.45, l1 - 0.1, "#1c2620", "Metal")
+	-- A brass trim round the top edge, the hinges on the -a edge.
+	box(out, "SafeTrim", a0 - 0.02, a1 + 0.02, top - 0.12, top + 0.02, l1 - 0.12, l1 + 0.02, BRASS, "Metal")
+	for _, hy in { y0 + 1.3, y0 + 3.3 } do
+		put(out, "SafeHinge", "Cylinder", a0 + 0.22, hy, l1 + 0.18, 0.6, 0.24, 0.24, "#22282a", "Metal", { rz = HALF_PI })
+	end
+	-- Inside: the hoist key (red tag) on the shelf, a bundle of notes and Sal's papers below.
+	put(out, "HoistKey", "Block", S.a + 0.2, y0 + 2.42, S.l + 0.2, 0.9, 0.12, 0.35, "#ffcf3a", "Neon", { tag = "key" })
+	put(out, "KeyTag", "Block", S.a - 0.5, y0 + 2.385, S.l + 0.25, 0.55, 0.05, 0.55, RED, "SmoothPlastic", { tag = "key" })
+	box(out, "Notes", S.a - 0.9, S.a - 0.1, y0 + 0.7, y0 + 1.05, S.l - 0.4, S.l + 0.1, "#5e8f5a", "SmoothPlastic")
+	box(out, "NoteBand", S.a - 0.55, S.a - 0.45, y0 + 0.7, y0 + 1.07, S.l - 0.42, S.l + 0.12, WHITE, "SmoothPlastic", { tier = "fine" })
+	box(out, "Papers", S.a + 0.1, S.a + 1.0, y0 + 0.7, y0 + 0.9, S.l - 0.5, S.l + 0.3, "#e9e4d4", "SmoothPlastic", { ry = 0.1 })
+	-- The door: a slab with a brass pinstripe, three numbered dials, the maker's plate, a spoked
+	-- handle.
+	local da0, da1 = a0 + 0.3, a1 - 0.3
+	local dl0, dl1 = l1, l1 + 0.25
+	local f = dl1 + 0.01
+	local o = { tag = "safedoor" }
+	box(out, "SafeDoor", da0, da1, y0 + 0.7, top - 0.3, dl0, dl1, SAFE_GREEN_LIGHT, "Metal", { solid = true, tag = "safedoor" })
+	box(out, "SafeStripe", da0 + 0.15, da1 - 0.15, top - 0.5, top - 0.44, f, f + 0.02, BRASS, "Metal", o)
+	box(out, "SafeStripe", da0 + 0.15, da1 - 0.15, y0 + 0.84, y0 + 0.9, f, f + 0.02, BRASS, "Metal", o)
+	box(out, "SafeStripe", da0 + 0.15, da0 + 0.21, y0 + 0.84, top - 0.44, f, f + 0.02, BRASS, "Metal", o)
+	box(out, "SafeStripe", da1 - 0.21, da1 - 0.15, y0 + 0.84, top - 0.44, f, f + 0.02, BRASS, "Metal", o)
+	for i = -1, 1 do
+		local ca, cy = S.a + i * 0.68, y0 + 3.15
+		put(out, "SafeDial", "Cylinder", ca, cy, f + 0.09, 0.18, 0.6, 0.6, BRASS, "Metal", { ry = HALF_PI, tag = "safedoor" })
+		put(out, "SafeKnob", "Cylinder", ca, cy, f + 0.25, 0.16, 0.3, 0.3, "#7a5f16", "Metal", { ry = HALF_PI, tag = "safedoor" })
+		box(out, "SafeTick", ca - 0.03, ca + 0.03, cy + 0.32, cy + 0.42, f, f + 0.03, WHITE, "SmoothPlastic", o)
+	end
+	box(out, "SafePlate", S.a - 0.8, S.a + 0.8, y0 + 2.42, y0 + 2.78, f, f + 0.04, BRASS, "Metal", { tag = "safedoor", text = "IRONSIDE", textFace = "Back", tc = "#2a2210" })
+	local hy = y0 + 1.52
+	put(out, "SafeHub", "Cylinder", S.a, hy, f + 0.1, 0.2, 0.5, 0.5, "#c8ccd0", "Metal", { ry = HALF_PI, tag = "safedoor" })
+	for j = 0, 2 do
+		local th = HALF_PI + j * 2 * math.pi / 3
+		local ca, cs = math.cos(th), math.sin(th)
+		put(out, "SafeSpoke", "Block", S.a + ca * 0.38, hy + cs * 0.38, f + 0.22, 0.76, 0.12, 0.12, "#c8ccd0", "Metal", { rz = th, tag = "safedoor" })
+		put(out, "SafeSpokeEnd", "Ball", S.a + ca * 0.76, hy + cs * 0.76, f + 0.22, 0.22, 0.22, 0.22, "#c8ccd0", "Metal", { tag = "safedoor" })
+	end
+end
+-- The door's hinge (site a, l), for client/Skyframe.
+function Skyframe.safeHinge(): (number, number)
+	local S = Skyframe.SAFE
+	return S.a - S.w / 2 + 0.3, S.l + S.d / 2 - 0.2 + 0.12
+end
+
+-- The numbers painted on the column cases (Sal's boxed ones, and the rest of the site's).
+local function marks(out: { Piece })
+	for i, m in Skyframe.MARKS do
+		local y = floorY(m.k) + 4.6
+		local l = m.l + m.fl * 1.43
+		local face = if m.fl < 0 then "Front" else "Back"
+		local w = if #m.text == 1 then 1.3 else 0.62 * #m.text + 0.4
+		local tilt = (hash(i, m.k, 5) - 0.5) * 0.12
+		put(out, "Painted", "Block", m.a, y, l, w, 1.3, 0.04, PAINT, "SmoothPlastic", { t = 1, rz = tilt, text = m.text, textFace = face, tc = PAINT, font = "hand" })
+		if m.boxed then
+			local bw, bh, th = w + 0.35, 1.75, 0.13
+			local ol = l + m.fl * 0.02
+			local c, s2 = math.cos(tilt), math.sin(tilt)
+			local edges: { { number } } = { { 0, bh / 2, bw, th }, { 0, -bh / 2, bw, th }, { -bw / 2, 0, th, bh }, { bw / 2, 0, th, bh } }
+			for _, e in edges do
+				put(out, "PaintBox", "Block", m.a + e[1] * c - e[2] * s2, y + e[1] * s2 + e[2] * c, ol, e[3], e[4], 0.03, PAINT, "SmoothPlastic", { rz = tilt })
+			end
+		end
+	end
+end
+
+-- The wind flags: a pole lashed to each corner column on every other floor from 26 to 40 (and two by the
+-- hoist's landing on 24), a red and white pennant at its top (tag "flag:<i>:<strip>": the client
+-- flies them with the wind).
+local function flags(out: { Piece })
+	table.clear(Skyframe.FLAGS)
+	local spots: { { number } } = { { -24, HALF, 24 }, { 24, HALF, 24 } }
+	for k = 26, 40, 2 do
+		for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			table.insert(spots, { q[1] * HALF, q[2] * HALF, k })
+		end
+	end
+	for i, sp in spots do
+		local sa, sl = if sp[1] < 0 then -1 else 1, if sp[2] < 0 then -1 else 1
+		local a, l, y = sp[1] - sa * 1.5, sp[2] - sl * 1.5, floorY(sp[3]) -- (inside the corner, seen from the floor)
+		table.insert(Skyframe.FLAGS, { a = a, l = l, y = y })
+		local top = y + Skyframe.FLAG_POLE
+		put(out, "FlagPole", "Cylinder", a, (y + top) / 2, l, top - y, 0.22, 0.22, GALV, "Metal", { rz = HALF_PI })
+		put(out, "FlagCap", "Ball", a, top + 0.1, l, 0.36, 0.36, 0.36, YELLOW, "Metal")
+		for _, by in { y + 1.5, y + 4.5 } do
+			box(out, "FlagLash", a - 0.16, a + 0.16, by - 0.12, by + 0.12, l - 0.16, l + 0.16, "#2b2c2f", "Fabric", { tier = "fine" })
+		end
+		for j, sg in Skyframe.FLAG_SEGS do
+			put(out, "Pennant", "Block", a + sg.s, top - 0.2 - sg.h / 2, l, Skyframe.FLAG_SEG + 0.02, sg.h, 0.06, if j == 2 then WHITE else RED, "Fabric", { tag = `flag:{i}:{j}` })
+		end
 	end
 end
 
@@ -1579,6 +1775,9 @@ local function build(): ({ Piece }, { Piece })
 		box(out, "SwitchBox", sw.a - 0.9, sw.a + 0.9, sw.y + 3.6, sw.y + 5.4, sw.l - 0.5, sw.l + 0.5, YELLOW, "Metal", { tag = "switch" })
 		put(out, "SwitchLamp", "Ball", sw.a, sw.y + 5.6, sw.l, 0.4, 0.4, 0.4, RED, "Neon", { tag = "switchlamp" })
 	end
+	safe(out)
+	marks(out)
+	flags(out)
 
 	-- ---- The tower crane ------------------------------------------------------------------------
 	do
