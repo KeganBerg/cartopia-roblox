@@ -324,6 +324,11 @@ local function slab(u: number, v: number, w: number, d: number, yaw: number)
 	local col = if hash(u, v, 4) > 0.5 then C.asphalt else C.asphaltLight
 	part("Path", "Block", u, 0.35 - 1 + (hash(u, v, 8) - 0.5) * 0.08, v, w, 2, d, col, "Asphalt", mul(ry(yaw), rx(tilt)), { solid = true })
 end
+-- The coaster station's deck (coaster(): LIFT_U + 3.8 .. LIFT_U + 14 across, v 44 .. 76), where the
+-- path to it ends: nothing grows up through its planks.
+local function onStationDeck(u: number, v: number): boolean
+	return u > -80 + 3.8 - 1.5 and u < -80 + 14 + 1.5 and v > 44 - 1.5 and v < 76 + 1.5
+end
 local function path(a: { number }, b: { number }, width: number)
 	local du, dv = b[1] - a[1], b[2] - a[2]
 	local len = math.sqrt(du * du + dv * dv)
@@ -337,7 +342,9 @@ local function path(a: { number }, b: { number }, width: number)
 		if hash(cu, cv, 21) > 0.45 then
 			local side = (hash(cu, cv, 22) - 0.5) * width * 0.8
 			local eu, ev = a[1] + du * k1 + math.cos(yaw) * side, a[2] + dv * k1 - math.sin(yaw) * side
-			weeds(eu, ev, 3, 0.3)
+			if not onStationDeck(eu, ev) then
+				weeds(eu, ev, 3, 0.3)
+			end
 		end
 	end
 	-- Grass growing over its edges.
@@ -347,7 +354,9 @@ local function path(a: { number }, b: { number }, width: number)
 			if hash(i, side, a[1] + a[2]) > 0.55 then
 				local eu = a[1] + du * k + math.cos(yaw) * side * (width / 2 + 0.3)
 				local ev = a[2] + dv * k - math.sin(yaw) * side * (width / 2 + 0.3)
-				bush(eu, ev, 1.3 + hash(eu, ev, 1), 0)
+				if not onStationDeck(eu, ev) then
+					bush(eu, ev, 1.3 + hash(eu, ev, 1), 0)
+				end
 			end
 		end
 	end
