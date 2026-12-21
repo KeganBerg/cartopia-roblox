@@ -240,7 +240,15 @@ local function deck(f: Instance)
 			part(f, "Brace", Vector3.new(0.6, 0.6, d), cf * CFrame.new(s * (d / 2 + 0.8), h * 10, 0), "#a8872f", "Metal")
 		end
 	end
-	part(f, "Cable", Vector3.new(0.5, H - 4, 0.5), cf * CFrame.new(0, H / 2 + 2, 0), "#2f3436", "Metal")
+	-- The crosshead between the side braces, over your head, and the cable up from its hitch.
+	part(f, "Crosshead", Vector3.new(d + 1.6, 1, 1.4), cf * CFrame.new(0, 10, 0), "#c9a23a", "Metal")
+	part(f, "Hitch", Vector3.new(1.8, 2, 2), cf * CFrame.new(0, 11.2, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	for _, s in { -1, 1 } do
+		-- (Stays from the hitch down to the crosshead's ends.)
+		local dx, dy = d / 2 - 1.4, -1.6
+		part(f, "Stay", Vector3.new(math.sqrt(dx * dx + dy * dy), 0.3, 0.3), cf * CFrame.new(s * (dx / 2 + 0.6), 11.2, 0) * CFrame.Angles(0, 0, s * math.atan2(dy, dx)), "#2f3436", "Metal")
+	end
+	part(f, "Cable", Vector3.new(0.5, H - 12, 0.5), cf * CFrame.new(0, H / 2 + 6, 0), "#2f3436", "Metal")
 	part(f, "Pulley", Vector3.new(1.2, 5, 5), cf * CFrame.new(0, H - 2, 0), "#2f3436", "Metal", Enum.PartType.Cylinder)
 	local post = part(f, "Post", Vector3.new(1.6, 4.4, 1.6), cf * CFrame.new(d / 2 - 3, 2.6, -d / 2 + 3), "#2f3436", "Metal", nil, true)
 	local board = part(f, "Board", Vector3.new(7.4, 2.4, 0.3), cf * CFrame.new(d / 2 - 3, 6, -d / 2 + 3), "#1b2a3a", "Metal")
@@ -520,7 +528,7 @@ crownRoom = function(f: Instance, c: CFrame)
 		m2.MeshType = Enum.MeshType.Sphere
 		m2.Parent = head
 		for _, e in { -1, 1 } do
-			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
+			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, HALF_PI - e * 0.35, 0), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 			part(f, "RatEye", Vector3.new(0.25, 0.25, 0.25), r * CFrame.new(e * 0.42, 5.35, -2.1), "#e53935", "Neon", Enum.PartType.Ball)
 		end
 		part(f, "RatTail", Vector3.new(0.3, 0.3, 3.2), r * CFrame.new(0, 2.7, 2.6) * CFrame.Angles(0.5, 0, 0), GOLD, GOLD_MAT)

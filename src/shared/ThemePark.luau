@@ -681,11 +681,18 @@ local function stall(u: number, v: number, face: number, kind: string, idx: numb
 			end
 			block("Shelf", inner - face * row * 1.2, 4 + row * 0.8, v, 1.2, 0.2, w - 2, C.woodDark, "Wood")
 		end
+		-- (The shelves' two sides, down to the ground.)
+		for _, s in { -1, 1 } do
+			block("ShelfSide", inner - face * 1.2, 2.85, v + s * (w / 2 - 0.95), 3.4, 5.7, 0.2, C.wood, "Wood")
+		end
 		for k = 0, 2 do
 			part("Ring", "Cylinder", u + face * 2 - k * 0.3, 0.1, v + k * 1.4 - 1, 0.2, 1, 1, C.red, "SmoothPlastic", rz(math.pi / 2), { fine = true })
 		end
 	elseif kind == "ducks" then
 		block("Trough", inner, 3.2, v, 2.2, 0.8, w - 2, "#3a5a6a", "Metal")
+		for _, s in { -1, 1 } do
+			block("TroughTrestle", inner, 1.42, v + s * (w / 2 - 2.2), 1.8, 2.84, 0.5, C.woodDark, "Wood")
+		end
 		for k = 0, 5 do
 			local tipped = k == 2 or k == 4
 			ball("Duck", inner + (hash(k, 1, 3) - 0.5) * 0.6, if tipped then 3.3 else 3.9, v - 3.5 + k * 1.4, 0.9, 0.8, 1.1, C.yellow, "SmoothPlastic", k)
@@ -711,6 +718,11 @@ local function stall(u: number, v: number, face: number, kind: string, idx: numb
 	if kind ~= "corn" then
 		local tu, tv = inner - face * 0.8, v + w / 2 - 1.6
 		ball("Teddy", tu, 5.6, tv, 1.6, 1.8, 1.4, "#9a7b5e", "Fabric")
+		if kind ~= "ring" then
+			-- (Sat on a stack of crates.)
+			block("TeddyCrate", tu, 1.25, tv, 1.7, 2.5, 1.7, C.wood, "WoodPlanks", 0.1)
+			block("TeddyCrate", tu, 3.65, tv, 1.5, 2.3, 1.5, C.woodGrey, "WoodPlanks", -0.15)
+		end
 		ball("TeddyHead", tu, 7, tv, 1.2, 1.1, 1.1, "#9a7b5e", "Fabric", nil, { fine = true })
 	end
 	weeds(u + face * (d / 2 + 1), v + 3, 3)
@@ -767,7 +779,7 @@ local function midway()
 				local ps = (k - 1) / n
 				local pu, pv = a[1] + (b[1] - a[1]) * ps, a[3] + (b[3] - a[3]) * ps
 				local py = 12.6 - math.sin(ps * math.pi) * 2.6
-				beam("Wire", { pu, py + 0.3, pv }, { u, y + 0.3, v }, 0.08, 0.08, "#1f1f1f", "SmoothPlastic", { fine = true })
+				beam("Wire", { pu, py + 0.3, pv }, { u, y + 0.3, v }, 0.08, 0.08, "#1f1f1f", "SmoothPlastic")
 			end
 			if k > 0 and k < n and hash(i, k, 13) > 0.18 then
 				bulb(u, y, v, 0.45, ({ C.bulbOn, "#ff8a7a", "#8ad1ff", "#9dff8a" })[k % 4 + 1])
@@ -842,6 +854,8 @@ local function zara()
 	-- Her bust: a gold-fringed shawl on her shoulders, arms reaching round the crystal ball, a
 	-- painted face (brows, nose, red lips), hoop earrings, a striped turban with a jewel and plume.
 	local skin = "#d9b48f"
+	-- (Her table: a draped stand from the cabinet's floor to under her and the ball.)
+	block("ZaraTable", u - 0.1, 5.15, v, 3, 1.6, 4.4, "#4a1f3a", "Fabric", 0)
 	ball("ZaraBody", u - 0.4, 7, v, 2.4, 2.6, 3, "#6a2f7a", "Fabric")
 	ball("ZaraShawl", u - 0.45, 7.95, v, 2.3, 1.1, 3.4, "#b8893a", "Fabric")
 	for k = -3, 3 do
@@ -1245,7 +1259,7 @@ local function coaster()
 		for _, sx in { -2.3, 2.3 } do
 			for _, sz in { -2.4, 2.4 } do
 				local wp = at3(sx, 0.6, sz)
-				part("CarWheel", "Cylinder", wp[1], wp[2], wp[3], 0.5, 1.1, 1.1, C.steel, "Metal", rot, { fine = true })
+				part("CarWheel", "Cylinder", wp[1], wp[2], wp[3], 0.5, 1.1, 1.1, C.steel, "Metal", rot)
 			end
 		end
 		local num = at3(2.65, 1.9, 0)
@@ -1371,7 +1385,7 @@ local function horse(u: number, v: number, a: number, y: number, fallen: boolean
 	local r = ry(yaw)
 	if fallen then
 		r = mul(r, rz(math.pi / 2 * 0.95))
-		y = 1.4 + 1.1
+		y = 1.4 + 0.88
 	end
 	local function off(dx: number, dy: number, dz: number): (number, number, number)
 		-- (Local to the horse: x across, y up, z forward.)
@@ -1458,7 +1472,7 @@ local function carousel()
 		bulb(u0 + math.cos(a) * (EAVE_R - 0.6), EAVE_Y - 1.2 + 0.4, v0 + math.sin(a) * (EAVE_R - 0.6), 0.45)
 		-- One torn panel hanging down.
 		if k == 11 then
-			part("Torn", "Block", u0 + math.cos(a) * (EAVE_R + 0.4), EAVE_Y - 2.6, v0 + math.sin(a) * (EAVE_R + 0.4), 3, 3.4, 0.1, C.cream, "Fabric", mul(ry(facing(math.cos(a), math.sin(a))), rz(0.3)), { tag = "spin" })
+			part("Torn", "Block", u0 + math.cos(a) * EAVE_R, EAVE_Y - 2.6, v0 + math.sin(a) * EAVE_R, 3, 3.4, 0.1, C.cream, "Fabric", mul(ry(facing(math.cos(a), math.sin(a))), rz(0.3)), { tag = "spin" })
 		end
 	end
 	disc("CanopyCap", u0, CAP_Y + 0.5, v0, CAP_R + 0.3, 1, C.yellow, "Metal", { solid = true, tag = "spin" })
@@ -1800,7 +1814,7 @@ local function funhouse()
 	block("MazeCeiling", mz.u0 + mz.n * mz.cell / 2, FLOOR_Y + 10.25, mz.v0 + mz.n * mz.cell / 2, mz.n * mz.cell, 0.5, mz.n * mz.cell, "#2e2734", "WoodPlanks", 0, { solid = true })
 	for _, c in { { 2, 2 }, { 5, 3 }, { 3, 5 }, { 1, 4 } } do
 		local cu, cv = cellMid(c[1], c[2])
-		ball("MazeLamp", cu, FLOOR_Y + 9.6, cv, 0.7, 0.4, 0.7, "#c8a8ff", "Neon", nil, { light = { range = 16, brightness = 0.7, colour = "#b98aff" } })
+		ball("MazeLamp", cu, FLOOR_Y + 9.85, cv, 0.7, 0.4, 0.7, "#c8a8ff", "Neon", nil, { light = { range = 16, brightness = 0.7, colour = "#b98aff" } })
 	end
 	-- A cardboard Jack in one corner of the maze (to make you jump).
 	do
@@ -1829,7 +1843,7 @@ local function funhouse()
 		ball("MaskNose", u, 3.7 + (k % 3) * 2.6, fv + 0.35, 0.45, 0.45, 0.45, "#b5302a", "SmoothPlastic", nil, { fine = true })
 	end
 	note(u0 + T + 0.04, 6, -26, 1, 0, "Jack kept\nlaughing\nafter they\ncut the\npower.", 2.2, 2.8)
-	ball("HallLamp", 80, UP_Y - 1.5, -28, 1, 0.6, 1, "#ff5a6a", "Neon", nil, { light = { range = 18, brightness = 0.7, colour = "#ff4a5a" } })
+	ball("HallLamp", 80, UP_Y - 1.25, -28, 1, 0.6, 1, "#ff5a6a", "Neon", nil, { light = { range = 18, brightness = 0.7, colour = "#ff4a5a" } })
 	-- The barrel: a tunnel of staves round the way through from the lobby (it turns once the
 	-- power's back), its floor still.
 	for k = 0, 11 do
@@ -1850,6 +1864,10 @@ local function funhouse()
 		block("Stair", (STAIRS.u0 + STAIRS.u1) / 2, (FLOOR_Y + top) / 2, v, STAIRS.u1 - STAIRS.u0, top - FLOOR_Y, run, if k % 2 == 0 then "#5a3a5a" else "#4a2f4a", "WoodPlanks", 0, { solid = true })
 	end
 	bar("StairRail", { STAIRS.u0 + 0.3, FLOOR_Y + 3.2, STAIRS.v0 }, { STAIRS.u0 + 0.3, FLOOR_Y + 3.2 + (UP_Y - FLOOR_Y) * 0.8, STAIRS.v0 + (STAIRS.v1 - STAIRS.v0) * 0.8 }, 0.15, C.steel, "Metal")
+	for _, t in { 0.04, 0.4, 0.76 } do
+		local y = FLOOR_Y + (UP_Y - FLOOR_Y) * t
+		bar("StairPost", { STAIRS.u0 + 0.3, y, STAIRS.v0 + (STAIRS.v1 - STAIRS.v0) * t }, { STAIRS.u0 + 0.3, y + 3.2, STAIRS.v0 + (STAIRS.v1 - STAIRS.v0) * t }, 0.13, C.steel, "Metal")
+	end
 	bar("LampCord", { 120, ROOF_Y, 4 }, { 120, ROOF_Y - 3, 4 }, 0.06, C.black, "SmoothPlastic")
 	ball("StairLamp", 120, ROOF_Y - 3.2, 4, 0.9, 0.6, 0.9, "#7affc8", "Neon", nil, { light = { range = 20, brightness = 0.6, colour = "#5affb0" } })
 	-- Upstairs: Jack's stage at the west end, crooked portraits, and the slide's mouth.
@@ -2274,6 +2292,7 @@ local function teacups()
 	disc("TeacupStep", u0, 0.25, v0, 15, 0.5, C.woodGrey, "Concrete", { solid = true })
 	-- The giant teapot in the middle, its lid knocked off.
 	ball("Teapot", u0, 4, v0, 6, 5.4, 6, "#d9d0f0", "SmoothPlastic", nil, { solid = true })
+	disc("TeapotFoot", u0, 1.25, v0, 1.7, 0.6, "#d9d0f0", "SmoothPlastic")
 	bar("Spout", { u0 + 2.6, 4, v0 }, { u0 + 5, 6.2, v0 }, 0.6, "#d9d0f0", "SmoothPlastic")
 	part("Handle", "Cylinder", u0 - 3.1, 4.4, v0, 0.5, 2.6, 2.6, "#d9d0f0", "SmoothPlastic", ry(math.pi / 2))
 	ball("TeapotLid", u0 + 4, 1.4, v0 + 6, 2.6, 1, 2.6, "#d9d0f0", "SmoothPlastic", nil, { solid = true })

@@ -428,6 +428,10 @@ local function portal(out: { Piece }, east: boolean, season: string?)
 			local q = add(add(hinge, mul(X, u)), mul(Y, y))
 			piece(out, n, "Block", q, X, Y, w, h, 0.25, RUST, "CorrodedMetal", { solid = n == "GateFrame" })
 		end
+		-- Its hinge straps back into the plinth (the sagged one's bottom one has sheared off).
+		for _, y in if hang then { HT - 1.2 } else { 1.2, HT - 1.2 } do
+			g("GateHinge", 0.3, y, 1.6, 0.45)
+		end
 		g("GateFrame", LEN / 2, 0.2, LEN, 0.4)
 		g("GateFrame", LEN / 2, HT - 0.2, LEN, 0.4)
 		g("GateFrame", LEN / 2, HT / 2 + 0.6, LEN, 0.3)
@@ -542,7 +546,7 @@ local function barricade(out: { Piece }, x: number, y: number, z: number, yaw: n
 	for i = 0, 7 do
 		q("BarrierStripe", -3.5 + i, 3.1, 0, 1.0, 0.9, 0.2, if i % 2 == 0 then "#e8792b" else "#f2efe8", "SmoothPlastic")
 	end
-	q("BarrierBoard", 0, 1.7, 0, 7.6, 0.5, 0.16, "#f2efe8", "WoodPlanks")
+	q("BarrierBoard", 0, 1.7, 0, 7.6, 0.5, 0.46, "#f2efe8", "WoodPlanks")
 	for _, a in { -3.3, 3.3 } do
 		for _, c in { -0.7, 0.7 } do
 			local leg = add(v(x, y, z), add(add(mul(X, a), mul(Y, 1.75)), mul(Z, c * 0.6)))

@@ -72,7 +72,7 @@ return function(test)
 			n += 1
 			assert(math.abs(p.u) <= Museum.LOT + 0.01 and math.abs(p.v) <= Museum.LOT + 0.01, `{p.n} off the block`)
 		end
-		assert(n < 1100, `{n} pieces`)
+		assert(n < 1160, `{n} pieces`)
 		-- (World and block frames agree.)
 		local x, z = Museum.toWorld(12, -34)
 		local a, l = Museum.toBlock(x, z)

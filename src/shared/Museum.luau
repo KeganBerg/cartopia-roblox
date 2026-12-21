@@ -366,7 +366,8 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 	local along = fa == 0 -- the wall runs along a
 	local ry = if along then (if fl > 0 then 0 else math.pi) else (if fa > 0 then HALF_PI else -HALF_PI)
 	local function at(du: number, dy: number, dn: number, pw: number, ph: number, pd: number, c: string, n: string, o: { [string]: any }?)
-		-- (du along the wall, dn out from it.)
+		-- (du along the wall, dn out from it: the frame's back flat on the wall, 0.2 behind (a, l).)
+		dn -= 0.2
 		local pa = if along then a + du else a + fa * dn
 		local pl = if along then l + fl * dn else l + du
 		local q = { m = "SmoothPlastic", ry = ry, tier = "near" }
@@ -430,6 +431,11 @@ end
 -- The banner hung on the front between the columns.
 local function banner(out: { Piece }, a: number, l: number, text: string, c: string)
 	add(out, "BannerRod", "Cylinder", a, P + 27, l, 8, 0.3, 0.3, BRONZE, { m = "Metal" })
+	-- (Two hangers down from the architrave's underside to the rod, each on a plate.)
+	for _, e in { -3.4, 3.4 } do
+		add(out, "BannerBracket", "Block", a + e, P + 27.5, l, 0.25, 1.0, 0.25, BRONZE, { m = "Metal" })
+		add(out, "BannerPlate", "Block", a + e, P + 27.94, l, 0.7, 0.12, 0.7, BRONZE, { m = "Metal" })
+	end
 	add(out, "Banner", "Block", a, P + 19, l, 6.5, 16, 0.2, c, { m = "Fabric", text = text, tc = "#fff7e0", font = "LuckiestGuy", both = true, pad = 0.12 })
 end
 
@@ -549,7 +555,7 @@ local function shell(out: { Piece })
 		local lx = if along then d.a else d.a + d.side * 1.6
 		local ll = if along then d.l - 1.6 else d.l
 		add(out, "DoorLamp", "Block", lx + (if along then 4.5 else 0), P + Museum.DOOR_H + 1.5, ll + (if along then 0 else 4.5), 1, 1.4, 1, "#fff1c9", { m = "Neon", lamp = "#ffd27a" })
-		add(out, "DoorSign", "Block", lx, P + Museum.DOOR_H + 1.6, ll, 5, 1.2, 0.2, "#2b2b33", { text = "STAFF ONLY", tc = "#f6e7c1", font = "LuckiestGuy", pad = 0.12, ry = if along then 0 else (if d.side < 0 then HALF_PI else -HALF_PI) })
+		add(out, "DoorSign", "Block", if along then lx else lx - d.side * 0.5, P + Museum.DOOR_H + 1.6, if along then ll + 0.5 else ll, 5, 1.2, 0.2, "#2b2b33", { text = "STAFF ONLY", tc = "#f6e7c1", font = "LuckiestGuy", pad = 0.12, ry = if along then 0 else (if d.side < 0 then HALF_PI else -HALF_PI) })
 		-- A short flight of steps down from the podium's edge to the plaza, under each door.
 		local STEPS = 4
 		for k = 1, STEPS do
@@ -626,7 +632,16 @@ local function halls(out: { Piece })
 	add(out, "Desk", "Block", 30, P + 2, 44, 18, 4, 4, WOOD, { m = "Wood", solid = true })
 	add(out, "DeskTop", "Block", 30, P + 4.1, 44, 18.6, 0.3, 4.6, "#3b2e25", { m = "Wood" })
 	add(out, "DeskSign", "Block", 30, P + 6.2, 41.9, 10, 1.8, 0.2, "#1f3a68", { text = "TICKETS   FREE TODAY", font = "LuckiestGuy", tc = "#ffd27a", pad = 0.12, ry = math.pi })
+	for _, e in { -4, 4 } do
+		add(out, "SignPost", "Cylinder", 30 + e, P + 4.9, 42.15, 1.5, 0.3, 0.3, BRONZE, { m = "Metal", rz = HALF_PI })
+	end
 	add(out, "PlanBoard", "Block", -34, P + 6, 56.8, 14, 8, 0.3, "#1f3a68", { text = "GRAND HALL   OLD MASTERS   SCULPTURE", font = "LuckiestGuy", pad = 0.1, ry = math.pi })
+	-- (Stood on two bronze posts with weighted feet, a rail along its top.)
+	for _, e in { -5.6, 5.6 } do
+		add(out, "PlanPost", "Block", -34 + e, P + 5.1, 57.15, 0.5, 10.2, 0.4, BRONZE, { m = "Metal" })
+		add(out, "PlanFoot", "Block", -34 + e, P + 0.2, 57.15, 0.9, 0.4, 3, BRONZE, { m = "Metal" })
+	end
+	add(out, "PlanRail", "Block", -34, P + 10.15, 56.95, 14.4, 0.3, 0.7, BRONZE, { m = "Metal" })
 	for k = -2, 2 do
 		add(out, "RopePost", "Cylinder", k * 6, P + 1.6, 36, 3.2, 0.5, 0.5, GOLD, { m = "Metal", rz = HALF_PI })
 		if k < 2 then
@@ -640,7 +655,7 @@ local function halls(out: { Piece })
 	-- The Grand Hall: the empty frame on its back wall (the heist wing's), paintings round the
 	-- walls, statues on plinths, benches, red runners, a guard rope before the frame.
 	painting(out, 0, P + 14, Museum.WING + 1.2, 0, 1, 18, 12, 0, true)
-	add(out, "FrameCard", "Block", 14.5, P + 7, Museum.WING + 1.3, 6, 3, 0.12, "#f6f0dc", { text = "THE MIDNIGHT GARDEN\nSTOLEN!", font = "LuckiestGuy", tc = "#8e1b1b", ts = "none", pad = 0.1, ry = math.pi })
+	add(out, "FrameCard", "Block", 14.5, P + 7, Museum.WING + 1.06, 6, 3, 0.12, "#f6f0dc", { text = "THE MIDNIGHT GARDEN\nSTOLEN!", font = "LuckiestGuy", tc = "#8e1b1b", ts = "none", pad = 0.1, ry = math.pi })
 	add(out, "Tape", "Block", 0, P + 3, Museum.WING + 6, 24, 0.5, 0.1, "#ffd23f", { text = "POLICE LINE  DO NOT CROSS", tc = "#1b1b1b", ts = "none", font = "LuckiestGuy", both = true, pad = 0.02 })
 	for _, e in { -1, 1 } do
 		add(out, "TapePost", "Cylinder", e * 12, P + 1.6, Museum.WING + 6, 3.2, 0.5, 0.5, "#ffd23f", { rz = HALF_PI })
@@ -713,6 +728,18 @@ local function halls(out: { Piece })
 		end
 		add(out, "GalleryName", "Block", e * 50 - e * 1.2, P + 20, -16, 12, 2.2, 0.2, "#1f3a68", { text = if e < 0 then "OLD MASTERS" else "SCULPTURE", font = "LuckiestGuy", pad = 0.1, ry = if e < 0 then -HALF_PI else HALF_PI })
 		add(out, "Chandelier", "Ball", mid, P + H - 6, 0, 4, 3, 4, "#fff1c9", { m = "Neon", t = 0.2, light = { colour = "#ffe2a8", range = 30, brightness = 1 } })
+		-- (A bronze ring round it on six arms with a candle bulb each, on a stem from a ceiling rose.)
+		add(out, "ChandelierRose", "Cylinder", mid, P + H - 1.15, 0, 0.3, 2.4, 2.4, BRONZE, { m = "Metal", rz = HALF_PI })
+		add(out, "ChandelierStem", "Cylinder", mid, P + H - 2.9, 0, 3.8, 0.35, 0.35, BRONZE, { m = "Metal", rz = HALF_PI })
+		add(out, "ChandelierCap", "Cylinder", mid, P + H - 4.6, 0, 0.5, 1.8, 1.8, BRONZE, { m = "Metal", rz = HALF_PI })
+		for k = 0, 2 do
+			add(out, "ChandelierArm", "Block", mid, P + H - 6, 0, 7.6, 0.25, 0.25, BRONZE, { m = "Metal", ry = k * math.pi / 3 })
+		end
+		for k = 0, 5 do
+			local ang = k * math.pi / 3
+			local ca, cl = mid + math.cos(ang) * 3.7, math.sin(ang) * 3.7
+			add(out, "ChandelierBulb", "Ball", ca, P + H - 5.5, cl, 0.6, 0.9, 0.6, "#fff1c9", { s = "Egg", m = "Neon", tier = "fine" })
+		end
 	end
 end
 
@@ -737,13 +764,16 @@ local function wing(out: { Piece })
 	for k, r in R do
 		local ca, cl = (r.a0 + r.a1) / 2, (r.l0 + r.l1) / 2
 		add(out, "NightLamp", "Block", ca, P + 20, cl, 2, 0.4, 2, "#9fc4ff", { m = "Neon", light = { colour = "#8fb6ff", range = 40, brightness = 0.8 } })
+		-- (In a steel shade on a drop rod from the ceiling.)
+		add(out, "NightShade", "Block", ca, P + 20.35, cl, 2.6, 0.4, 2.6, DARK, { m = "Metal" })
+		add(out, "NightRod", "Cylinder", ca, P + (20.5 + H - 1) / 2, cl, H - 21.5, 0.25, 0.25, DARK, { m = "Metal", rz = HALF_PI })
 	end
 	-- Each room's name on a board hung just inside its way in, facing you as you come in.
 	for k, sg in { { -90, -112, 0 }, { -62, -52, HALF_PI }, { -2, -52, HALF_PI }, { 58, -52, HALF_PI }, { 42, -119, -HALF_PI } } do
 		local along = sg[3] == 0
 		add(out, "RoomSign", "Block", sg[1], P + 11, sg[2], 9, 1.8, 0.25, DIM, { text = string.upper(R[k].name), font = "LuckiestGuy", tc = "#ffd27a", pad = 0.1, ry = sg[3] })
 		for _, e in { -3.6, 3.6 } do
-			add(out, "SignWire", "Block", sg[1] + (if along then e else 0), P + 11.9 + (H - 12.4) / 2, sg[2] + (if along then 0 else e), 0.08, H - 12.4, 0.08, DARK, { m = "Metal", tier = "fine" })
+			add(out, "SignWire", "Block", sg[1] + (if along then e else 0), P + 11.9 + (H - 12.4) / 2, sg[2] + (if along then 0 else e), 0.08, H - 12.4, 0.08, DARK, { m = "Metal" })
 		end
 	end
 	-- 1. The Laser Hall: security cameras, the low beams (fixed), the sweeping ones (movers).
@@ -759,8 +789,9 @@ local function wing(out: { Piece })
 		add(out, "Sweep", "Block", Museum.sweepA(k, 0), P + 7, s.l, 0.22, 14, 0.22, "#ff2a2a", { m = "Neon", tag = `laser:sweep{k}`, light = { colour = "#ff3030", range = 10, brightness = 1 } })
 	end
 	for _, l in { -118, -84, -50 } do
-		add(out, "Camera", "Block", r1.a1 - 1.2, P + 16, l, 1.2, 1, 2.2, "#d0d4da", { m = "Metal", ry = 0.5 })
-		add(out, "CameraEye", "Block", r1.a1 - 1.8, P + 15.9, l + 1.1, 0.3, 0.3, 0.2, "#ff2a2a", { m = "Neon", tier = "fine" })
+		add(out, "Camera", "Block", r1.a1 - 1.2, P + 16, l, 1.2, 1, 2.2, "#d0d4da", { m = "Metal", ry = -0.5 })
+		add(out, "CameraMount", "Block", r1.a1 - 0.4, P + 16.2, l, 1.2, 0.4, 0.4, DARK, { m = "Metal" })
+		add(out, "CameraEye", "Block", r1.a1 - 1.73, P + 15.9, l + 0.97, 0.3, 0.3, 0.2, "#ff2a2a", { m = "Neon", ry = -0.5, tier = "fine" })
 	end
 	-- 2. The Sleeping Guard: the boards, paintings, the guard's chair and desk lamp.
 	local r2 = R[2]
@@ -784,12 +815,15 @@ local function wing(out: { Piece })
 	local g = Museum.GUARD
 	add(out, "GuardChair", "Block", g.a, P + 1.6, g.l + 1.5, 3, 0.4, 3, "#3b2e25", { m = "Wood", solid = true })
 	add(out, "GuardChairBack", "Block", g.a, P + 3.6, g.l, 3, 4, 0.4, "#3b2e25", { m = "Wood" })
+	for _, e in { { -1.25, 0.25 }, { 1.25, 0.25 }, { -1.25, 2.75 }, { 1.25, 2.75 } } do
+		add(out, "GuardChairLeg", "Block", g.a + e[1], P + 0.7, g.l + e[2], 0.35, 1.45, 0.35, "#3b2e25", { m = "Wood" })
+	end
 	add(out, "GuardDesk", "Block", g.a + 4.5, P + 1.4, g.l + 2, 4, 2.8, 3, WOOD, { m = "Wood", solid = true })
 	add(out, "GuardLamp", "Block", g.a + 5, P + 3.4, g.l + 2, 0.8, 1.2, 0.8, "#ffd27a", { m = "Neon", light = { colour = "#ffcf7a", range = 14, brightness = 0.7 } })
 	add(out, "GuardMug", "Cylinder", g.a + 3.6, P + 3.2, g.l + 2.2, 0.8, 0.6, 0.6, "#eeeeee", { rz = HALF_PI, tier = "fine" })
 	add(out, "Zzz", "Block", g.a, P + 8.5, g.l + 2, 3, 1.8, 0.1, "#ffffff", { text = "Zzz", font = "LuckiestGuy", both = true, ts = "#1f3a68", t = 1, tag = "zzz" })
 	for k, a in { -60, -40, -20 } do
-		painting(out, a, P + 12, r2.l1 - 0.8 - 0.4, 0, -1, 10, 7, 30 + k)
+		painting(out, a, P + 12, r2.l1 + 0.8, 0, -1, 10, 7, 30 + k)
 	end
 	-- 3. The Spinning Floor: the drop's walls and floor, the stones, the arms' hubs and beams.
 	local r3 = R[3]
@@ -819,7 +853,7 @@ local function wing(out: { Piece })
 		add(out, "PlateSymbol", "Block", p.a, P + 0.26, p.l, 4, 4, 0.04, BRONZE, { m = "Metal", text = string.upper(Museum.SYMBOLS[k]), tc = "#f6e7c1", font = "LuckiestGuy", pad = 0.1, ry = math.pi, rx = HALF_PI, tag = `plate:{k}` })
 		add(out, "PlateLamp", "Cylinder", p.a, P + 0.2, p.l, 0.1, Museum.PLATE_R * 2 + 0.6, Museum.PLATE_R * 2 + 0.6, "#ffd27a", { m = "Neon", rz = HALF_PI, t = 0.85, tag = `plate:{k}` })
 	end
-	add(out, "PlatesBoard", "Block", 97.8, P + 9, -60, 14, 5, 0.2, DIM, { text = "IN THE PAINTING'S ORDER", font = "LuckiestGuy", tc = "#ffd27a", pad = 0.1, ry = -HALF_PI })
+	add(out, "PlatesBoard", "Block", 98.9, P + 9, -60, 14, 5, 0.2, DIM, { text = "IN THE PAINTING'S ORDER", font = "LuckiestGuy", tc = "#ffd27a", pad = 0.1, ry = HALF_PI })
 	-- 5. The vault: the round door (rolls aside once the plates are done), the stand, gold.
 	local vd = Museum.WAYS[4]
 	add(out, "VaultDoor", "Cylinder", 50, P + 6.5, (vd.from + vd.to) / 2, 2.4, 13, 13, "#9aa3ad", { m = "DiamondPlate", solid = true, tag = "vaultdoor" })
@@ -831,12 +865,18 @@ local function wing(out: { Piece })
 	add(out, "Stand", "Cylinder", st.a, P + 0.6, st.l, 1.2, st.r * 2, st.r * 2, "#1b1d24", { m = "Marble", rz = HALF_PI, solid = true, tag = "stand" })
 	add(out, "StandRing", "Cylinder", st.a, P + 1.25, st.l, 0.1, st.r * 2 + 0.4, st.r * 2 + 0.4, "#b7c9ff", { m = "Neon", rz = HALF_PI })
 	add(out, "StandLight", "Block", st.a, P + H - 3, st.l, 3, 0.4, 3, "#dfe8ff", { m = "Neon", light = { colour = "#cfdcff", range = 40, brightness = 1.6 } })
+	add(out, "StandLightHood", "Block", st.a, P + H - 2.65, st.l, 3.6, 0.4, 3.6, DARK, { m = "Metal" })
+	for _, e in { -1.2, 1.2 } do
+		add(out, "StandLightRod", "Cylinder", st.a + e, P + H - 1.7, st.l, 1.6, 0.25, 0.25, DARK, { m = "Metal", rz = HALF_PI })
+	end
 	for k = 1, 8 do
 		local ga, gl = -60 + k * 6, -124 + hash(k, 3) * 3
 		add(out, "GoldBars", "Block", ga, P + 0.8, gl, 4, 1.6, 2.4, GOLD, { m = "Metal" })
 		add(out, "GoldBars", "Block", ga, P + 2, gl, 3, 0.8, 1.8, GOLD, { m = "Metal", tier = "fine" })
 	end
 	-- The south wall: a wall of safe deposit boxes, floor to well over your head, brass handles.
+	-- (In a steel rack against the wall.)
+	add(out, "DepositRack", "Block", -38, P + 7.9, -128, 56.4, 15.8, 0.8, "#5c636b", { m = "Metal" })
 	for i = 0, 13 do
 		for j = 0, 5 do
 			local ba, by = -64 + i * 4, P + 1.4 + j * 2.6
@@ -865,11 +905,12 @@ local function wing(out: { Piece })
 		-- (A gap in the rope at the stand's front, toward the way in.)
 		if k ~= 0 then
 			local len = 2 * (st.r + 3) * math.sin(math.pi / 8)
-			add(out, "StandRope", "Block", st.a + math.cos(nang) * (st.r + 3) * 0.95, P + 2.5, st.l + math.sin(nang) * (st.r + 3) * 0.95, len, 0.3, 0.3, RED, { m = "Fabric", ry = nang + HALF_PI })
+			add(out, "StandRope", "Block", st.a + math.cos(nang) * (st.r + 3) * math.cos(math.pi / 8), P + 2.5, st.l + math.sin(nang) * (st.r + 3) * math.cos(math.pi / 8), len, 0.3, 0.3, RED, { m = "Fabric", ry = -(nang + HALF_PI) })
 		end
 	end
 	for _, e in { -1, 1 } do
 		add(out, "Spot", "Cylinder", st.a + e * 12, P + H - 3, st.l, 2.4, 1.6, 1.6, DARK, { m = "Metal", rz = HALF_PI + e * 0.5 })
+		add(out, "SpotStem", "Block", st.a + e * 12, P + H - 1.8, st.l, 0.35, 1.8, 0.35, DARK, { m = "Metal" })
 		add(out, "SpotLens", "Cylinder", st.a + e * 11.3, P + H - 4.1, st.l, 0.2, 1.4, 1.4, "#dfe8ff", { m = "Neon", rz = HALF_PI + e * 0.5 })
 	end
 	for _, a in { -50, 30 } do
