@@ -51,6 +51,14 @@ local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and fi
 -- 2026-12-14: everything set on shared/Landscape's ground sank ~2 studs into it), so the fill
 -- stops that much lower and the drawn ground lies where Landscape.sample says.
 local SURFACE_LIFT = V / 2
+-- Winter's ice (Land.iceLine): flush with the ground at its ragged edge, up to the lake's level once
+-- the ground under it lies this many studs deeper than the edge.
+local ICE_RISE = 3
+
+local function smoothstep(e0: number, e1: number, x: number): number
+	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
 local APRON = 16 -- how far out in front of each of its portals the ground is taken exactly (see chunk)
 local FLOOR_IN = 6 -- how far in from each portal's face the tunnel keeps a Terrain floor (see chunk)
 local FLOOR_DEEP = 12 -- ... that deep under its road
@@ -158,6 +166,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- ... and close to each portal, the floor's top and material (see FLOOR_IN).
 	local boreFloor: { { number } } = {}
 	local boreFloorMat: { { Enum.Material } } = {}
+	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
+	local frozen = season == "winter"
+	local icy: { { number } } = {}
 	local T = Land.TUNNEL
 	local nearBore = false
 	do
@@ -171,6 +182,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		quarry[u + 1] = qr
 		local brr, fl, flm = {}, {}, {}
 		boreRoof[u + 1], boreFloor[u + 1], boreFloorMat[u + 1] = brr, fl, flm
+		local ir = {}
+		icy[u + 1] = ir
 		for v = 0, CHUNK - 1 do
 			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
 			local h = H[u + 2][v + 2]
@@ -204,11 +217,24 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local s = { h = h, road = if exact then exact.road else at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
 			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
+			if frozen then
+				-- Winter: the lake is ice, out to a ragged line up its shores (Land.iceLine, not the
+				-- water's straight line along the cove's even beach, Studio 2026-12-21). At that line
+				-- the ice lies flush with the ground and rises to the lake's level (as the water's top
+				-- drawn, the same as before) as the ground falls away under it; no water under it.
+				water = false
+				if s.lake < 1.3 then
+					local line = Land.iceLine(x, z)
+					if h < line then
+						ir[v + 1] = line - SURFACE_LIFT + (Land.WATER - (line - SURFACE_LIFT)) * smoothstep(0, ICE_RISE, line - h)
+					end
+				end
+			end
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
 			local low = math.min(h, l, r, dn, up) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
-			top = math.max(top, if water then Land.WATER else h)
+			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
 			bottom = math.min(bottom, low)
 			if nearBore then
 				local bt, br = Land.bore(x, z)
@@ -236,8 +262,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local y1 = math.ceil((top + V) / V) * V
 	local ny = (y1 - y0) // V
 	local material, occupancy = {}, {}
-	local Air, Water = Enum.Material.Air, Enum.Material.Water
-	local frozen = season == "winter"
+	local Air, Water, Glacier = Enum.Material.Air, Enum.Material.Water, Enum.Material.Glacier
 	for u = 1, CHUNK do
 		local mx, ox = {}, {}
 		for y = 1, ny do
@@ -251,6 +276,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				continue
 			end
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
+			local ice = icy[u][v]
 			local br, bf = boreRoof[u][v], boreFloor[u][v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
@@ -273,7 +299,11 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					continue
 				end
 				local solid = math.clamp((h - SURFACE_LIFT - lo) / V, 0, 1)
-				if solid > 0 then
+				local iced = if ice then math.clamp((ice - lo) / V, 0, 1) else 0
+				if iced > solid then
+					-- Winter's ice, solid down to the lake's bed.
+					material[u][y][v], occupancy[u][y][v] = Glacier, iced
+				elseif solid > 0 then
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
@@ -289,12 +319,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					end
 				elseif water and lo < Land.WATER then
 					local level = math.clamp((Land.WATER - lo) / V, 0, 1)
-					if frozen and hi >= Land.WATER then
-						-- Winter: the lake's top is ice, solid enough to drive on.
-						material[u][y][v], occupancy[u][y][v] = Enum.Material.Glacier, level
-					else
-						material[u][y][v], occupancy[u][y][v] = Water, if hi >= Land.WATER then level else 1
-					end
+					material[u][y][v], occupancy[u][y][v] = Water, if hi >= Land.WATER then level else 1
 				end
 			end
 		end
