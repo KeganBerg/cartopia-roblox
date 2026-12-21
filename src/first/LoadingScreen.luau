@@ -578,16 +578,31 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	p.eventBadge.Size = UDim2.fromOffset(badge, badge)
 	local tx = 16 * u + badge + 14 * u
 	local tw = cw - tx - 12 * u
-	p.eventName.Position = UDim2.fromOffset(tx, 14 * u)
-	p.eventName.Size = UDim2.fromOffset(tw, 24 * u)
-	p.eventName.TextSize = 24 * u
-	p.eventTime.Position = UDim2.fromOffset(tx, 42 * u)
-	p.eventTime.Size = UDim2.fromOffset(tw, 44 * u)
-	p.eventTime.TextSize = 44 * u
+	-- The three lines as one block, centred on the badge, the same gap between each line's letters
+	-- (Kegan, 2026-12-21: "Text is not aligned well"; the big line's box left more room under it
+	-- than over it). Each line is placed by its letters: how tall they are (ink, part of the text
+	-- size) and how far over the box's middle they sit (lift); Luckiest Guy sits high in its box.
+	local lines = {
+		{ p.eventName, 24 * u, 0.7, 0.2 },
+		{ p.eventTime, 44 * u, 0.74, 0.17 },
+		{ p.eventWhere, 19 * u, 0.72, 0.14 },
+	}
+	local gap = 10 * u
+	local total = 2 * gap
+	for _, l in lines do
+		total += l[3] * l[2]
+	end
+	local y = ch / 2 - total / 2
+	for _, l in lines do
+		local label, z, ink, lift = l[1], l[2], l[3], l[4]
+		local mid = y + ink * z / 2 + lift * z -- the box's middle
+		label.TextSize = z
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		label.Position = UDim2.fromOffset(tx, mid - z * 0.6)
+		label.Size = UDim2.fromOffset(tw, z * 1.2)
+		y += ink * z + gap
+	end
 	p.eventIcon.TextSize = badge * 0.56
-	p.eventWhere.Position = UDim2.fromOffset(tx, 90 * u)
-	p.eventWhere.Size = UDim2.fromOffset(tw, 22 * u)
-	p.eventWhere.TextSize = 19 * u
 	p.eventWhere.TextScaled = false
 	p.eventWhere.TextTruncate = Enum.TextTruncate.AtEnd
 
