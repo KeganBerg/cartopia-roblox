@@ -179,6 +179,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				continue
 			end
 			local apron = false
+			local exact = nil
 			if nearBore then
 				-- Right in front of each portal the ground is the road, but the mountain rises a few
 				-- studs past the face: H, filled in between samples SAMPLE * V apart, ran up the
@@ -189,14 +190,18 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				local s, c = Land.tunnelFrame(x, z)
 				local out = if s < 0 then -s else s - T.len
 				if out > 0 and out < APRON and math.abs(c) <= T.BORE then
-					h = math.min(h, sampleAt(x, z).h)
+					exact = sampleAt(x, z)
+					h = math.min(h, exact.h)
 					apron = true
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
 			-- (In front of a portal the road's own surface, not bare rock off the mountain's slope.)
 			local slope = if apron then 0 else math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
-			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
+			-- (There the road's own distance too: filled in between samples, some of them over the
+			-- tunnel where the old road is under the mountain, it read far off the road and laid a
+			-- strip of snow across the road at each mouth, Studio 2026-12-21.)
+			local s = { h = h, road = if exact then exact.road else at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
 			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
@@ -604,6 +609,51 @@ local function focuses(players: { Player }?): { Vector3 }
 	return spots
 end
 
+-- The chunks still to build while Landscape.build runs (nil before it starts and once it's done),
+-- for Landscape.prepare.
+local pending: { { number } }? = nil
+local building: { terrain: Terrain, season: string? }? = nil
+
+-- Builds the ground round pos (within reach studs, default 640) now, if it isn't in yet: before a
+-- player is moved there (the Warp menu's places and secrets, their friends). Yields while it builds.
+-- Terrain that Roblox streams to a player as empty and that is filled only once they're there can
+-- come up invisible on their screen though solid (seen in Studio, 2026-12-21: no ground round the
+-- Hollow Peak Tunnel after a warp there in a new server's first two minutes); built first, it
+-- streams to them whole.
+function Landscape.prepare(pos: Vector3, reach: number?)
+	local list, b = pending, building
+	if not list or not b then
+		return
+	end
+	local R = reach or 640
+	local S = CHUNK * V
+	local near = {}
+	for _, c in list do
+		if not c[6] then
+			local d = math.max(math.abs(c[1] + S / 2 - pos.X), math.abs(c[2] + S / 2 - pos.Z))
+			if d < R + S / 2 then
+				table.insert(near, { c, d })
+			end
+		end
+	end
+	table.sort(near, function(a, x)
+		return a[2] < x[2]
+	end)
+	local budget = os.clock()
+	for _, e in near do
+		local c = e[1]
+		if not c[6] then
+			-- (Marked first: the main build skips it.)
+			c[6] = 1
+			chunk(b.terrain, c[1], c[2], b.season)
+		end
+		if os.clock() - budget > 0.012 then
+			RunService.Heartbeat:Wait()
+			budget = os.clock()
+		end
+	end
+end
+
 -- Builds the countryside into workspace (Terrain) and parent (the bridge and trees), in the
 -- background. meadow: the towns' meadow colour; season: Catalog.SEASON; meshes: waits till the
 -- mesh packs are in (the trees are built from them).
@@ -676,6 +726,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 			c[4] = i
 		end
 		local order = table.clone(chunks)
+		pending, building = chunks, { terrain = terrain, season = season }
 		local function resort()
 			local spots = focuses()
 			local S = CHUNK * V
@@ -700,6 +751,9 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 				end
 				local done = true
 				for _, c in order do
+					if c[6] then
+						continue
+					end
 					local cx, cz = c[1] + S / 2, c[2] + S / 2
 					for _, p in mine do
 						if math.max(math.abs(cx - p.X), math.abs(cz - p.Z)) < NEAR then
@@ -718,7 +772,12 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 		local sorted = os.clock()
 		local budget = os.clock()
 		while #order > 0 do
-			local c = table.remove(order)
+			local c = table.remove(order) :: { number }
+			if c[6] then
+				-- (Built already, by Landscape.prepare.)
+				continue
+			end
+			c[6] = 1
 			chunk(terrain, c[1], c[2], season)
 			-- A slice of the server's time each frame, no more.
 			if os.clock() - budget > 0.012 then
@@ -731,6 +790,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 				end
 			end
 		end
+		pending, building = nil, nil
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute("LandNear", true)
 		end
