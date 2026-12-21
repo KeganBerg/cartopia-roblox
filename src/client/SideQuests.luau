@@ -193,16 +193,19 @@ local function column(parent: Instance): Part
 end
 
 -- A secret clue's sparkle: a small glint and a few motes.
+-- (Kegan, 2026-12-21: calmer. The white neon ball bloomed into a glaring blob in the dim secret
+-- areas; now a small, half-clear, cooler glint, the motes carrying the sparkle.)
 local function sparkle(parent: Instance): Part
-	local p = part(parent, "Clue", Vector3.new(1.2, 1.2, 1.2), CFrame.identity, "#bfefff", Enum.PartType.Ball, Enum.Material.Neon)
+	local p = part(parent, "Clue", Vector3.new(0.7, 0.7, 0.7), CFrame.identity, "#7fc4d6", Enum.PartType.Ball, Enum.Material.Neon)
+	p.Transparency = 0.45
 	local e = Instance.new("ParticleEmitter")
-	e.Rate = 6
+	e.Rate = 4
 	e.Lifetime = NumberRange.new(1.2, 2)
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.SpreadAngle = Vector2.new(180, 180)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	e.LightEmission = 0.6
 	e.Color = ColorSequence.new(Color3.fromHex("#bfefff"))
 	e.Parent = p
 	return p
