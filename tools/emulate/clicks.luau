@@ -1419,6 +1419,11 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		TC.isPaused = function()
 			return false
 		end
+		-- (The Grand Prix banner's look follows Driving on its next update: slim on a phone in a car.)
+		if root:FindFirstChild("RaceHint") then
+			local G1 = emu.require(RS.Shared.Raceway).WORLD_GRID[1]
+			pcall(emu.require(client.HubEvents)._previewBanner, G1.x, G1.z, true)
+		end
 		local GI = emu.require(client.GetIn)
 		if GI.repaint then
 			GI.repaint()

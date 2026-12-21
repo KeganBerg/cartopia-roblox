@@ -24,6 +24,7 @@ local LiveDuels = require(script.Parent.LiveDuels)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
+local RaceLock = require(script.Parent.RaceLock)
 local Icons = require(script.Parent.Icons)
 local Arc = require(script.Parent.Arc)
 local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
@@ -1386,10 +1387,21 @@ function Hud.start()
 			and TownCamera.isWalking()
 			and not TownCamera.isPaused()
 	end
+	-- Racing on a phone (client/RaceLock: free laps, a time trial, the Grand Prix): only the race
+	-- itself stays (lap card, LEAVE RACE, BOOST/DRIFT, the level dial for the menu). Kegan,
+	-- 2026-12-21: the race screen was "incredibly busy" with coins, the event pill, the goal
+	-- tracker and the minimap all up too.
+	local RACE_HIDE: { [string]: boolean } = {
+		Pills = true, HubEventPill = true, GoalTracker = true, CityMinimap = true,
+	}
+	local function phoneRace(): boolean
+		return phoneDrive() and RaceLock.active()
+	end
 	local function driveHide()
+		local racing = phoneRace()
 		for _, holder in { left, right, root, center } do
 			for _, c in holder:GetChildren() do
-				if c:IsA("GuiObject") and DRIVE_HIDE[c.Name] and not underMenu[c] then
+				if c:IsA("GuiObject") and (DRIVE_HIDE[c.Name] or (racing and RACE_HIDE[c.Name])) and not underMenu[c] then
 					local was = c.Visible
 					hide(c)
 					if not ruled[c] then
@@ -1405,7 +1417,7 @@ function Hud.start()
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
 		local drive = phoneDrive()
 		if drive then
-			key ..= "|drive"
+			key ..= if phoneRace() then "|race" else "|drive"
 		end
 		if key ~= coverKey then
 			coverKey = key
@@ -1466,6 +1478,10 @@ function Hud.start()
 
 	-- Getting in and out of a car switches phone drive mode at once.
 	Players.LocalPlayer:GetAttributeChangedSignal("Driving"):Connect(function()
+		task.defer(coverHud)
+	end)
+	-- So does a race starting or ending.
+	RaceLock.onChange(function()
 		task.defer(coverHud)
 	end)
 	TownCamera.onWalking(function()
