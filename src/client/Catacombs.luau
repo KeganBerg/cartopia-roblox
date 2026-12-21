@@ -32,6 +32,7 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local BoneMeshes = require(script.Parent.BoneMeshes) :: any
 -- Uploaded pictures laid over pieces (Piece.tex: the stacked bone ends on the bone banks).
 local TEXTURES: { [string]: any } = (function()
 	local ok, cat = pcall(function()
@@ -163,6 +164,16 @@ local FONTS = {
 }
 
 local function make(p: any): BasePart
+	-- A modelled bone, skull or skeleton (client/BoneMeshes); a plain egg until its meshes are here.
+	if p.s == "Mesh" then
+		local m = BoneMeshes.make(p)
+		if m then
+			if p.tag then
+				m:SetAttribute("Tag", p.tag)
+			end
+			return m
+		end
+	end
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
@@ -170,7 +181,7 @@ local function make(p: any): BasePart
 		local q = Instance.new("Part")
 		if p.s == "Cylinder" then
 			q.Shape = Enum.PartType.Cylinder
-		elseif p.s == "Ball" or p.s == "Egg" then
+		elseif p.s == "Ball" or p.s == "Egg" or p.s == "Mesh" then
 			if p.s == "Ball" and math.abs(p.w - p.h) < 0.01 and math.abs(p.w - p.d) < 0.01 then
 				q.Shape = Enum.PartType.Ball
 			else
@@ -197,6 +208,10 @@ local function make(p: any): BasePart
 	part.CastShadow = false
 	if p.t then
 		part.Transparency = p.t
+	end
+	-- (A slab of bone ends whose meshes aren't here: nothing, the bank's picture shows.)
+	if p.s == "Mesh" and string.sub(p.mesh or "", 1, 4) == "bank" then
+		part.Transparency = 1
 	end
 	local tile = p.tex and TEXTURES[p.tex]
 	if tile and (tile.image or 0) > 0 then

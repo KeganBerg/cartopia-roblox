@@ -19,6 +19,7 @@ end
 
 local Cove = shared("Cove")
 local Wreck = shared("CoveWreck")
+local BoneShapes = shared("BoneShapes")
 
 local K = Cove.kit
 local put, beam, rope, hash = K.put, K.beam, K.rope, K.hash
@@ -349,7 +350,10 @@ local function hops(list: { Piece })
 				put(list, f, "Bar", "Block", math.cos(a) * (h.w / 2 - 0.15), -2.2, math.sin(a) * (h.d / 2 - 0.15), ID, 0.18, 4.2, 0.18, IRON, "Metal")
 			end
 			put(list, f, "CageFloor", "Block", 0, -4.3, 0, ID, h.w, 0.25, h.d, IRON, "Metal")
-			put(list, f, "Skull", "Ball", 0.3, -3.8, 0.2, ID, 0.8, 0.7, 0.8, "#e8dfc8", "SmoothPlastic")
+			-- A skull on the cage's floor (a modelled one, shared/BoneShapes; client/BoneMeshes).
+			local sk = BoneShapes.SHAPES.skull
+			local sp = put(list, f, "Skull", "Mesh", 0.3, -4.17 + sk.size.y * 0.4, 0.2, rotY(0.6), sk.size.x * 0.8, sk.size.y * 0.8, sk.size.z * 0.8, "#e8dfc8", "SmoothPlastic")
+			sp.mesh = "skull"
 			chain(list, h.x, h.y, h.z, h.x, ROOF_Y, h.z)
 		elseif look == "bridge" then
 			-- The rope bridge's surviving planks (the rest long gone): each its own hop.

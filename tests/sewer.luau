@@ -10,11 +10,15 @@ local Metro = require("../src/shared/Metro")
 local Quests = require("../src/shared/SideQuests")
 local Server = require("../src/server/SideQuests")
 
-local SHAPES = { Block = true, Cylinder = true, Ball = true, Egg = true, Wedge = true }
+local BoneShapes = require("../src/shared/BoneShapes")
+
+local SHAPES = { Block = true, Cylinder = true, Ball = true, Egg = true, Wedge = true, Mesh = true }
 
 local function pieces(list, what)
 	for k, p in list do
 		assert(SHAPES[p.s or "Block"], `{what} {k}: shape {p.s}`)
+		-- (A modelled bone names one of shared/BoneShapes' models, client/BoneMeshes.)
+		assert(p.s ~= "Mesh" or BoneShapes.SHAPES[p.mesh or ""], `{what} {k}: no bone model {p.mesh}`)
 		for _, f in { "x", "y", "z", "w", "h", "d" } do
 			assert(type(p[f]) == "number" and p[f] == p[f], `{what} {k} ({p.n}): {f} = {p[f]}`)
 		end
