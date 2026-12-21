@@ -2110,6 +2110,17 @@ end
 
 local REACH = { far = FAR, base = BASE, near = NEAR }
 local LOW = { far = 1, base = 0.85, near = 0.75 }
+-- Phones and low graphics: the bowl itself (the court, its rows and seats, the roof's underside)
+-- is built only this near the drum (studs outside it), ~5,000 parts. From further out the
+-- concourse's inner wall and the drum's panels hide all of it (the fans already wait for you to
+-- come inside); walking in from here leaves ~8 s to build it before the first tunnel.
+local BOWL_LOW = 130
+local BOWL_JOBS = { floor = true, baskets = true, tunnels = true, roofinside = true, jumbotron = true, rafters = true, rails = true, courtside = true }
+for _, j in JOBS do
+	local bowl = BOWL_JOBS[j.name] == true or string.match(j.name, "^u?seats%d+$") ~= nil or string.match(j.name, "^lower%d+$") ~= nil or string.match(j.name, "^upper%d+$") ~= nil
+	;(j :: any).bowl = bowl
+end
+Arena._BOWL_LOW = BOWL_LOW
 
 local folder: Folder? = nil
 local built: { [string]: Model } = {}
@@ -2333,6 +2344,9 @@ function Arena.attach(): (eye: Vector3, all: boolean?) -> ()
 		local budget = if all then math.huge else 2
 		for _, j in JOBS do
 			local reach = REACH[j.tier] * (if low then LOW[j.tier] else 1)
+			if low and (j :: any).bowl then
+				reach = math.min(reach, BOWL_LOW)
+			end
 			local have = built[j.name]
 			if have then
 				if not all and ((high and j.tier ~= "far") or d > reach * KEEP) then
