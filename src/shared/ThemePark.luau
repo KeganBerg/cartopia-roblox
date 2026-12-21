@@ -1890,9 +1890,10 @@ local function clownFace()
 	ball("Nose", fu - 1.6, 18.2, 0, 3, 3, 3, "#b5302a", "SmoothPlastic")
 	-- The smile: lips curving round the top of the door, a crack across one side.
 	for k = -4, 4 do
-		local v = k * 1.75
-		local y = 10.6 + (k * k) * 0.13
-		part("Lip", "Block", fu - 0.75, y, v, 0.5, 1.2, 1.9, "#a8302a", "SmoothPlastic", rx(k * 0.1))
+		-- (Inside the face's edge: the end lips overhung onto the wall; Studio walk 2026-12-21.)
+		local v = k * 1.55
+		local y = 10.9 + (k * k) * 0.12
+		part("Lip", "Block", fu - 0.75, y, v, 0.5, 1.2, 1.7, "#a8302a", "SmoothPlastic", rx(k * 0.1))
 	end
 	-- (No painted crack across his cheek: it read as a stray black line; Studio walk 2026-12-21.)
 	-- His hat over the roofline: a purple cone (stacked rings) with a pom-pom.

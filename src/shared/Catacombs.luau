@@ -2738,7 +2738,7 @@ local function level4(): { Piece }
 		-- Where it lands: a heaped churn of lava thrown up round the foot of the fall.
 		for q = 0, 3 do
 			local qa = (q - 1.5) * 0.7
-			put(out, ff, "SplashMound", "Egg", math.sin(qa) * 2.4, -2.4, 1.4 + math.cos(qa) * 1.2, 2.6, 1.4 + (q % 2) * 0.6, 2.2, if q % 2 == 0 then "#ff7a26" else "#e85a1c", "Neon", { t = 0.15, ry = qa })
+			put(out, ff, "SplashMound", "Egg", math.sin(qa) * 3.2, -2.3, 1.6 + math.cos(qa) * 1.6, 4.2, 2.2 + (q % 2) * 0.9, 3.4, if q % 2 == 0 then "#ff7a26" else "#e85a1c", "Neon", { t = 0.15, ry = qa })
 		end
 		for q = 0, 4 do
 			-- (On the pool's open side: behind, the cavern's foot columns swallowed them.)
@@ -3315,6 +3315,16 @@ end
 local function boostLights(level: number, out: { Piece })
 	local k = Catacombs.LIGHT_BOOST[level] or 1
 	if k == 1 then
+		-- The Bone Halls: their 100-odd torches each at full reach stacked up into a flat, blown-
+		-- out orange over every wall at computer detail (Studio walk 2026-12-21): softer and
+		-- shorter, so each torch makes its own pool of light.
+		for _, p in out do
+			local l = (p :: any).light
+			if l and l.flicker and l.range <= 30 then
+				l.range = math.min(l.range, 18)
+				l.brightness = math.min(l.brightness, 1.05)
+			end
+		end
 		return
 	end
 	-- (Re-check, 2026-12-20: the light alone changed nothing, because the stone down here was

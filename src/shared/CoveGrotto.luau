@@ -705,13 +705,12 @@ function Grotto.pieces(): { Piece }
 	landing(list)
 	cavern(list)
 	vault(list)
-	-- Pale light falling through cracks in the Drowned Grotto's roof (and a shaft of it to see).
+	-- Pale light falling through cracks in the Drowned Grotto's roof.
 	for k, x in { -40, -14, 12, 38 } do
 		local z = if k % 2 == 0 then -6 else 5
-		gput(list, "Crack", "Ball", x, 30, z, ID, 0.4, 0.4, 0.4, "#9fd0e8", "Neon", { t = 1, light = { colour = "#8fc4dc", range = 45, brightness = 1.1 } })
-		fine(true)
-		gput(list, "Shaft", "Block", x, 18, z, ypr(0, 0, 0.1), 2.2, 26, 2.2, "#bfe6f5", "Neon", { t = 0.88 })
-		fine(false)
+		gput(list, "Crack", "Ball", x, 30, z, ID, 0.4, 0.4, 0.4, "#9fd0e8", "Neon", { t = 1, light = { colour = "#8fc4dc", range = 50, brightness = 1.5 } })
+		-- (No shaft: a see-through neon box read as a hard-edged white column standing on the
+		-- floor; Studio walk 2026-12-21. The crack's light does the work.)
 	end
 	-- Lanterns along the Drowned Grotto's walls, and the back tunnel's.
 	lantern(list, -34.7, 8, -21.4, 7.2)
