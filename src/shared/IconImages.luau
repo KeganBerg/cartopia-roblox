@@ -4,7 +4,7 @@
 -- Each icon is size pixels square, at the given offset in the sheet.
 
 return {
-	sheet = 129079746493556,
+	sheet = 107110896084202,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
 	soft = 88239362619329,
@@ -50,9 +50,10 @@ return {
 		check = Vector2.new(398, 398),
 		trophy = Vector2.new(530, 398),
 		crown = Vector2.new(662, 398),
-		potion_lucky = Vector2.new(794, 398),
-		potion_super = Vector2.new(2, 530),
-		potion_mega = Vector2.new(134, 530),
-		potion_miracle = Vector2.new(266, 530),
+		warp = Vector2.new(794, 398),
+		potion_lucky = Vector2.new(2, 530),
+		potion_super = Vector2.new(134, 530),
+		potion_mega = Vector2.new(266, 530),
+		potion_miracle = Vector2.new(398, 530),
 	},
 }
