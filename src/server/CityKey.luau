@@ -5,7 +5,10 @@
 -- (server/SideQuests mark: saved with their quests), which lets the step's spot finish the secret.
 --
 --   CityKey  RemoteEvent  client -> server: ("open", { four dial numbers })
---                         server -> client: ("open", ok)
+--                         server -> client: ("open", ok, jammed seconds left?)
+--
+-- A wrong code at the hatch jams it for Key.JAM seconds (Kegan's "real challenge" pick,
+-- 2026-12-21): no trying every number.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +24,7 @@ function CityKey.start(remotes: Instance, sideQuests: any)
 	event.Name = "CityKey"
 	event.Parent = remotes
 	local last: { [number]: number } = {}
+	local jammed: { [number]: number } = {}
 	local q = Quests.byId.cityKey
 	local step, spot = 0, nil
 	for i, s in q.steps do
@@ -52,15 +56,25 @@ function CityKey.start(remotes: Instance, sideQuests: any)
 		for i = 1, #Key.DIALS do
 			digits[i] = if type(code[i]) == "number" then math.floor(code[i]) else -1
 		end
+		local left = (jammed[player.UserId] or 0) - now
+		if here and left > 0 then
+			event:FireClient(player, "open", false, math.ceil(left))
+			return
+		end
 		local ok = here and Key.opens(digits)
 		if ok then
 			sideQuests:mark(player.UserId, Key.VAULT_KEY, 1)
+		elseif here then
+			jammed[player.UserId] = now + Key.JAM
+			event:FireClient(player, "open", false, Key.JAM)
+			return
 		end
 		event:FireClient(player, "open", ok)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		last[player.UserId] = nil
 	end)
+	-- (jammed is kept by user id, so leaving and rejoining this server doesn't clear a jam.)
 end
 
 return CityKey

@@ -19,18 +19,30 @@ local Metro = shared("Metro")
 
 local CityKey = {}
 
--- The vault's four dials, left to right, each marked with its clue's picture, and the number it
--- wants (the clues give them in a different order: vane, bus stop, jeweller, pigeon).
--- (clue: the clue's order in the chain, and its name in the player's notes.)
-export type Dial = { id: string, icon: string, name: string, number: number, clue: number }
+-- The vault's four dials, left to right, and the number each wants. The dials are plain (no
+-- pictures, Kegan's "real challenge" pick 2026-12-21): the bench plaque's riddle gives their
+-- order, and no note writes a number down; the player reads each off its clue's object (the
+-- vane's tail, the pin on the bus stop's map, the jeweller's board, the pigeon's plinth).
+-- (clue: the clue's order in the chain; word: the riddle's word for it.)
+export type Dial = { id: string, name: string, word: string, number: number, clue: number }
 CityKey.DIALS = {
-	{ id = "pigeon", icon = "🐦", name = "Pigeon", number = 7, clue = 4 },
-	{ id = "vane", icon = "🧭", name = "Vane", number = 9, clue = 1 },
-	{ id = "ring", icon = "💍", name = "Jeweller", number = 5, clue = 3 },
-	{ id = "bus", icon = "🚌", name = "Bus stop", number = 3, clue = 2 },
+	{ id = "pigeon", name = "Pigeon", word = "the bird", number = 7, clue = 4 },
+	{ id = "vane", name = "Vane", word = "the wind", number = 9, clue = 1 },
+	{ id = "ring", name = "Jeweller", word = "the gold", number = 5, clue = 3 },
+	{ id = "bus", name = "Bus stop", word = "the wheels", number = 3, clue = 2 },
 } :: { Dial }
 CityKey.VAULT_KEY = "key.vault" -- the quest state the server marks once the dials are right
 CityKey.NEAR = 12 -- studs from the hatch to turn its dials
+CityKey.JAM = 120 -- seconds the hatch stays jammed after a wrong code
+
+-- The plaque's riddle: the dials' order, left to right.
+CityKey.RIDDLE = (function(): string
+	local w = {}
+	for _, d in CityKey.DIALS do
+		table.insert(w, d.word)
+	end
+	return `First {w[1]}, then {w[2]}, then {w[3]}, then {w[4]}.`
+end)()
 
 function CityKey.opens(code: { number }): boolean
 	if type(code) ~= "table" then
@@ -42,19 +54,6 @@ function CityKey.opens(code: { number }): boolean
 		end
 	end
 	return true
-end
-
--- The numbers as the player found them, in the clues' order: "Vane 9  Bus stop 3  ...".
-function CityKey.notes(): string
-	local list = table.clone(CityKey.DIALS)
-	table.sort(list, function(a, b)
-		return a.clue < b.clue
-	end)
-	local words = {}
-	for _, d in list do
-		table.insert(words, `{d.name} {d.number}`)
-	end
-	return table.concat(words, "  ")
 end
 
 -- Highvale Square's middle (shared/Downtown: between the city's first two lines).

@@ -1,7 +1,8 @@
 --!strict
 -- The Founder's Key's vault (shared/CityKey; server/CityKey checks): at the hatch by Highvale
--- Square's fountain, on that step of the City Key's chain, E (or a tap) opens its four brass dials,
--- each marked with its clue's picture. Set each to the number its clue hid and turn the key.
+-- Square's fountain, on that step of the City Key's chain, E (or a tap) opens its four plain brass
+-- dials. The bench plaque's riddle gives their order; each number is read off its clue's object.
+-- A wrong code jams the hatch for a couple of minutes (server/CityKey keeps the clock).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,8 +27,9 @@ function CityKey.vault(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 	local opened = false
 	local overlay, face = Puzzle.card(ctx, W, H)
 	Kit.title(face, "🗝️ The founder's vault", 16, 28)
-	-- (What the clues said, written down.)
-	Ui.text({ Text = "📝 " .. Key.notes(), Body = true, TextSize = 19, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 24), Parent = face })
+	-- (No numbers written down: the player found them.)
+	Ui.text({ Text = `A wrong code jams it for {math.floor(Key.JAM / 60)} minutes.`, Body = true, TextSize = 19, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 24), Parent = face })
+	local ROMAN = { "I", "II", "III", "IV" }
 	local DW, GAP = 100, 22
 	local x0 = (W - (DW * 4 + GAP * 3)) / 2
 	local shown: { TextLabel } = {}
@@ -38,7 +40,7 @@ function CityKey.vault(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 	end
 	for i, d in Key.DIALS do
 		local x = x0 + (i - 1) * (DW + GAP)
-		Ui.text({ Text = d.icon, TextSize = 34, Position = UDim2.fromOffset(x, 88), Size = UDim2.fromOffset(DW, 40), Parent = face })
+		Ui.text({ Text = ROMAN[i], TextSize = 30, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(x, 88), Size = UDim2.fromOffset(DW, 40), Parent = face })
 		Puzzle.holdButton(face, "▲", x + 18, 134, DW - 36, 36, function()
 			if not opened then
 				digits[i] = (digits[i] + 1) % 10
@@ -64,7 +66,9 @@ function CityKey.vault(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 	end
 	local line = Ui.text({ Text = "", Body = true, TextSize = 19, TextColor3 = Puzzle.INK, Position = UDim2.fromOffset(20, 296), Size = UDim2.new(1, -40, 0, 22), Parent = face })
 	local reply: RBXScriptConnection? = nil
+	local jamUntil = 0
 	local function close()
+		opened = true -- (stops the jam countdown)
 		if reply then
 			reply:Disconnect()
 		end
@@ -74,7 +78,7 @@ function CityKey.vault(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 		end
 	end
 	if remote then
-		reply = remote.OnClientEvent:Connect(function(action: string, ok: boolean)
+		reply = remote.OnClientEvent:Connect(function(action: string, ok: boolean, jam: number?)
 			if action ~= "open" then
 				return
 			end
@@ -84,8 +88,27 @@ function CityKey.vault(ctx: any, remote: RemoteEvent?, done: (() -> ())?, preset
 				line.TextColor3 = Color3.fromHex("#2e7d32")
 				pcall(Sfx.key)
 				task.delay(1.6, close)
+			elseif jam then
+				-- Jammed: count down till the dials turn again.
+				line.TextColor3 = Color3.fromHex("#c62828")
+				pcall(Sfx.error)
+				local first = jamUntil <= os.clock()
+				jamUntil = os.clock() + jam
+				if first then
+					task.spawn(function()
+						while not opened and os.clock() < jamUntil do
+							local left = math.ceil(jamUntil - os.clock())
+							line.Text = string.format("The dials jam! Try again in %d:%02d", left // 60, left % 60)
+							task.wait(0.25)
+						end
+						if not opened then
+							line.Text = "The dials turn freely again."
+							line.TextColor3 = Puzzle.INK
+						end
+					end)
+				end
 			else
-				line.Text = "The key won't turn. Check the numbers."
+				line.Text = "The key won't turn."
 				line.TextColor3 = Color3.fromHex("#c62828")
 				pcall(Sfx.error)
 			end
