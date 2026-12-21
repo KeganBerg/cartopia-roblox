@@ -37,6 +37,7 @@ function Custom.open(ctx: any, api: any): Frame
 	card:SetAttribute("SinkTaps", true)
 	-- The head: blue, the 🛠️ in its navy disc, the title.
 	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 61, Parent = card }, { Ui.gradient("#64b5f6", "#1e88e5") })
+	Ui.roundTop(head, 18, "#64b5f6", "#1e88e5")
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Ui.LINE, BorderSizePixel = 0, ZIndex = 62, Parent = head })
 	local bolt = Ui.new("Frame", { Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.LINE, ZIndex = 62, Parent = head }, { Ui.round() })
 	Ui.text({ Text = "🛠️", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 62, Parent = bolt })
