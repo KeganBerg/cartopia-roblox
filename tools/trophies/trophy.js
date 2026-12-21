@@ -48,6 +48,64 @@ class Sprites {
   }
 }
 
+// A soft glowing line of light: a strip that always faces the camera, brightest along its middle and
+// fading smoothly to nothing at both sides, so a swirl reads as one continuous ribbon (sprites in a
+// row read as dots, Kegan 2026-12-21). set(i, pos, width, color, alpha) for each of its n points.
+class Ribbon {
+  constructor(parent, n, { closed = false, core = 0.6 } = {}) {
+    this.n = n; this.closed = closed
+    const m = closed ? n + 1 : n
+    const f = (k) => new THREE.BufferAttribute(new Float32Array(m * 2 * k), k)
+    const g = new THREE.BufferGeometry()
+    this.at = { position: f(3), tang: f(3), side: f(1), width: f(1), col: f(3), alpha: f(1) }
+    for (const [k, a] of Object.entries(this.at)) g.setAttribute(k, a)
+    const idx = []
+    for (let i = 0; i < m - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+    g.setIndex(idx)
+    for (let i = 0; i < m; i++) { this.at.side.array[i * 2] = -1; this.at.side.array[i * 2 + 1] = 1 }
+    this.m = m; this.pts = Array.from({ length: n }, () => ({ p: V(0, 0, 0), w: 0, c: new THREE.Color(), a: 0 }))
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { core: { value: core } },
+      vertexShader: `attribute vec3 tang; attribute float side, width, alpha; attribute vec3 col;
+        varying float vSide, vA; varying vec3 vC;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 t = (modelViewMatrix * vec4(tang, 0.0)).xyz;
+          float sc = length(modelViewMatrix[0].xyz);
+          vec3 s = cross(t, normalize(-mv.xyz)); float l = length(s);
+          s = l > 1e-5 ? s / l : vec3(0.0, 1.0, 0.0);
+          mv.xyz += s * side * width * 0.5 * sc;
+          vSide = side; vA = alpha; vC = col;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform float core; varying float vSide, vA; varying vec3 vC;
+        void main() {
+          float d = vSide * vSide;
+          float g = exp(-d * 4.5) - exp(-4.5);
+          float c = exp(-d * 22.0);
+          gl_FragColor = vec4(vC * (g + c * core) * vA, 1.0);
+        }`,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    })
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; parent.add(this.mesh)
+  }
+  set(i, p, w, color, a) { const q = this.pts[i]; q.p.copy(p); q.w = w; q.c.set(color); q.a = Math.max(0, a) }
+  update() {
+    const { n, m, pts, at } = this, T = V(0, 0, 0)
+    for (let j = 0; j < m; j++) {
+      const i = j % n, q = pts[i]
+      const prev = pts[this.closed ? (i - 1 + n) % n : Math.max(0, i - 1)].p, next = pts[this.closed ? (i + 1) % n : Math.min(n - 1, i + 1)].p
+      T.subVectors(next, prev).normalize()
+      for (let s = 0; s < 2; s++) {
+        const k = j * 2 + s
+        at.position.setXYZ(k, q.p.x, q.p.y, q.p.z); at.tang.setXYZ(k, T.x, T.y, T.z)
+        at.width.setX(k, q.w); at.col.setXYZ(k, q.c.r, q.c.g, q.c.b); at.alpha.setX(k, q.a)
+      }
+    }
+    for (const a of Object.values(at)) if (a !== at.side) a.needsUpdate = true
+  }
+}
+
 // ── trophy parts ─────────────────────────────────────────────────────────────
 function lathe(pts, mat, seg = 64) {
   return new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat)
@@ -397,24 +455,41 @@ export function addEffects(trophy, kind, tier = 4) {
     }
   } else {
     const wisp = P(T.flame, up(60)), runes = P(T.star, up(6)), shock = P(T.ring, 2)
+    const tails = runes.list.map(() => new Ribbon(fx, 16))
     f = (t) => {
       wisp.list.forEach((_, i) => { const p = ((t / (L / 2)) + hash(i)) % 1; const a = hash(i + 3) * TAU + p * 2; const r = (0.5 + 0.5 * hash(i + 6)) * (1 - p * 0.5) + 0.3; wisp.set(i, V(Math.cos(a) * r, 0.3 + p * 3.6, Math.sin(a) * r), 0.7 * (1 - p * 0.6), new THREE.Color().lerpColors(new THREE.Color(0xd060ff), new THREE.Color(0x3a0080), p), (1 - p) * 0.35 * Math.min(1, p * 6)) })
-      runes.list.forEach((_, i) => { const a = (t / L) * TAU + i * TAU / runes.list.length; runes.set(i, V(Math.cos(a) * 1.25, 2.9 + Math.sin(a * 2) * 0.12, Math.sin(a) * 1.25), 0.4, 0xe0a0ff, 1) })
+      // each rune is a small star glint leading a soft comet tail along its orbit (no round blobs)
+      runes.list.forEach((_, i) => {
+        const a0 = (t / L) * TAU + i * TAU / runes.list.length, pos = (a) => V(Math.cos(a) * 1.25, 2.9 + Math.sin(a * 2) * 0.12, Math.sin(a) * 1.25)
+        runes.set(i, pos(a0), 0.2, 0xf0c8ff, 1)
+        const tl = tails[i]; for (let j = 0; j < 16; j++) { const u = j / 15; tl.set(j, pos(a0 - u * 0.9), 0.08 * (1 - u * 0.6), 0xd890ff, Math.pow(1 - u, 1.6) * 0.8) } tl.update()
+      })
       for (let k = 0; k < 2; k++) { const p = ((t / (L / 2)) + k * 0.5) % 1; shock.list[k].material.rotation = 0; shock.set(k, V(0, 0.4, 0), 0.5 + p * 3.6, 0xb040ff, (1 - p) * 0.45) }
     }
   }
   // mythic only: a twin helix of the element's light spiralling up, a light pillar and a ground ring
   let myth = null
   if (tier >= 4) {
-    // (Many small overlapping glows make each strand one smooth ribbon of light, Kegan 2026-12-21:
-    // 45 big dots a strand read as a dotted swirl; a wide faint glow underneath softens it.)
-    const HN = 230, helix = new Sprites(fx, T.glow, HN * 2), haze = new Sprites(fx, T.glow, 60), pillar = new Sprites(fx, T.glow, 14), sweep = new Sprites(fx, T.glow, 96)
+    // Each strand is one continuous ribbon of light (Kegan 2026-12-21: rows of glows still read as
+    // dots), a brighter pulse flowing up it; a wide faint ribbon under it, a ground ring round the base.
+    const HN = 120, helix = [0, 1].map(() => new Ribbon(fx, HN)), haze = [0, 1].map(() => new Ribbon(fx, 60, { core: 0 }))
+    const pillar = new Sprites(fx, T.glow, 14), sweep = new Ribbon(fx, 96, { closed: true })
     const c2 = new THREE.Color(look.glow).lerp(new THREE.Color(0xffffff), 0.45)
+    const at = (p, strand, t) => { const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; return V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r) }
     myth = (t) => {
-      helix.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) * 0.5 + (i >> 1) / HN) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; const fade = Math.pow(Math.sin(p * Math.PI), 1.5); helix.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.18 * (1 - p * 0.4), strand ? look.glow : c2, fade * 0.34) })
-      haze.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) * 0.5 + (i >> 1) / 30) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; haze.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.6 * (1 - p * 0.4), look.glow, Math.sin(p * Math.PI) * 0.07) })
+      for (const strand of [0, 1]) {
+        const h = helix[strand], z = haze[strand]
+        for (let i = 0; i < HN; i++) {
+          const p = i / (HN - 1), fade = Math.pow(Math.sin(p * Math.PI), 1.5)
+          const flow = 0.7 + 0.3 * Math.sin((p * 2 - (t / L)) * TAU + strand * Math.PI)
+          h.set(i, at(p, strand, t), 0.1 * (1 - p * 0.4), strand ? look.glow : c2, fade * flow * 0.95)
+        }
+        for (let i = 0; i < 60; i++) { const p = i / 59; z.set(i, at(p, strand, t), 0.55 * (1 - p * 0.4), look.glow, Math.sin(p * Math.PI) * 0.12) }
+        h.update(); z.update()
+      }
       pillar.list.forEach((_, i) => { const y = 0.3 + i * 0.35; pillar.set(i, V(0, y, -0.9), 1.4 - i * 0.05, look.glow, 0.06 * (0.8 + 0.2 * Math.sin((t / L) * TAU * 3 + i))) })
-      sweep.list.forEach((_, i) => { const a = i / 96 * TAU + (t / L) * TAU * -1; sweep.set(i, V(Math.cos(a) * 1.15, 0.5, Math.sin(a) * 1.15), 0.14 + 0.05 * Math.sin(a * 3 + t * 6), c2, 0.45) })
+      for (let i = 0; i < 96; i++) { const a = i / 96 * TAU - (t / L) * TAU; sweep.set(i, V(Math.cos(a) * 1.15, 0.5, Math.sin(a) * 1.15), 0.09, c2, 0.75 + 0.25 * Math.sin(a * 3 + (t / L) * TAU * 3)) }
+      sweep.update()
     }
   }
   // shared: halo behind, slow bob/spin of the topper, base glow ring for gold+
