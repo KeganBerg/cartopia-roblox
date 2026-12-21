@@ -24,9 +24,6 @@ local function memoryStore()
 	}
 end
 
--- The step whose text gives each dial's number (by the dial's id).
-local GIVES = { vane = 4, bus = 6, ring = 8, pigeon = 9 }
-
 return function(test)
 	test("city key: eleven steps, the start where it was, the hatch last and locked", function()
 		assert(#q.steps == 11, `{#q.steps} steps`)
@@ -58,22 +55,29 @@ return function(test)
 		assert(not Key.opens(nil :: any), "nothing opens it")
 	end)
 
-	test("city key: each number is in its clue's words, and in the notes on the vault", function()
+	test("city key: no note gives a number away; the plaque's riddle gives the dials' order", function()
 		local seen = {}
 		for _, d in Key.DIALS do
 			assert(d.number >= 0 and d.number <= 9 and d.number == math.floor(d.number), `{d.id}'s number`)
-			local step = q.steps[GIVES[d.id]]
-			assert(step, `no step gives {d.id}`)
-			assert(string.find(step.text, tostring(d.number), 1, true), `{d.id}'s step doesn't say {d.number}: {step.text}`)
-			assert(string.find(Key.notes(), `{d.name} {d.number}`, 1, true), `the notes miss {d.name} {d.number}`)
 			assert(not seen[d.clue], "two dials share a clue's place")
 			seen[d.clue] = true
 		end
-		assert(Key.notes() == "Vane 9  Bus stop 3  Jeweller 5  Pigeon 7", Key.notes())
-		-- (No · dots in what the player reads.)
+		-- (The player reads the numbers off the objects: no step's words hold a digit.)
 		for k, s in q.steps do
+			assert(not string.find(s.text, "%d"), `step {k} writes a number: {s.text}`)
 			assert(not string.find(s.text, "·", 1, true), `step {k} has a dot`)
 		end
+		assert(Key.RIDDLE == "First the bird, then the wind, then the gold, then the wheels.", Key.RIDDLE)
+		assert(string.find(q.steps[10].text, Key.RIDDLE, 1, true), "the plaque's step lacks the riddle")
+		-- (The dials' order isn't the order the clues are found in.)
+		local inClueOrder = true
+		for i, d in Key.DIALS do
+			if d.clue ~= i then
+				inClueOrder = false
+			end
+		end
+		assert(not inClueOrder, "the dials are in the clues' order")
+		assert(Key.JAM >= 60, "the jam is too short")
 	end)
 
 	test("city key: the clues stand apart, out of the rim's rock, the square's ones on its lawn", function()
