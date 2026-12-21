@@ -30,6 +30,8 @@ local League = require(Shared:WaitForChild("HoopsLeague")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local SignKit = require(script.Parent:WaitForChild("SignKit")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
+local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
+local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 
@@ -480,7 +482,9 @@ job("base", "plaza", function(m: Model)
 		post(m, px, z, cy + 2.5, cy + 10, 0.9, C("#6b4a2b"), Enum.Material.Wood)
 		for k = 0, 2 do
 			local a = k * 2.1
-			part(m, Vector3.new(6, 5.4, 6), CFrame.new(px + math.cos(a) * 1.6, cy + 11 + k * 0.8, z + math.sin(a) * 1.6), C("#4f8a33"), Enum.Material.Grass, false, Enum.PartType.Ball)
+			local crown = part(m, Vector3.new(6, 5.4, 6), CFrame.new(px + math.cos(a) * 1.6, cy + 11 + k * 0.8, z + math.sin(a) * 1.6), C("#4f8a33"), Enum.Material.Grass, false, Enum.PartType.Ball)
+			crown.Name = "Crown"
+			SeasonDress.part(crown, SEASON)
 		end
 		-- A bench in front of it, facing the plaza.
 		box(m, px - 5, z, cy + 1.3, cy + 1.7, 2, 8, 0, C("#8a5a32"), Enum.Material.Wood)
@@ -1509,11 +1513,15 @@ job("base", "plazadetail", function(m: Model)
 		box(m, bx, bz, cy + 1.6, cy + 1.7, 20.8, 4.8, 0, C("#4e3b2c"), Enum.Material.Ground)
 		for q = 0, 4 do
 			local x = bx - 8 + q * 4
-			part(m, Vector3.new(3, 2.4, 3), CFrame.new(x, cy + 2.6, bz + e * 0.6), C("#3f7a2c"), Enum.Material.Grass, false, Enum.PartType.Ball)
+			local shrub = part(m, Vector3.new(3, 2.4, 3), CFrame.new(x, cy + 2.6, bz + e * 0.6), C("#3f7a2c"), Enum.Material.Grass, false, Enum.PartType.Ball)
+			shrub.Name = "Shrub"
+			SeasonDress.part(shrub, SEASON)
 			for f = 0, 2 do
 				local fx = x + 1.3 + f * 0.6
 				local fz = bz - e * (1.4 - f * 0.4)
-				part(m, Vector3.one * 0.7, CFrame.new(fx, cy + 2.05, fz), FLOWERS[(q + f) % #FLOWERS + 1], Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
+				local flower = part(m, Vector3.one * 0.7, CFrame.new(fx, cy + 2.05, fz), FLOWERS[(q + f) % #FLOWERS + 1], Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
+				flower.Name = "Flower"
+				SeasonDress.part(flower, SEASON)
 			end
 		end
 	end

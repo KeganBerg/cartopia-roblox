@@ -26,6 +26,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sky = require(Shared:WaitForChild("Skyframe")) :: any
+local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
+local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
@@ -316,6 +318,7 @@ function Skyframe.start()
 				local part = make(p)
 				remember(part)
 				part.Parent = into
+				SeasonDress.part(part, SEASON)
 				n += 1
 				if n % BUDGET == 0 then
 					task.wait()

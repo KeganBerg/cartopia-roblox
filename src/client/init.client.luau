@@ -7,6 +7,8 @@ local Js = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 Js.setClock(function()
 	return DateTime.now().UnixTimestampMillis
 end)
+-- One season for everything on this server: the build's (shared/SeasonAlign).
+require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), so the odds shown match the server's.
 require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
 

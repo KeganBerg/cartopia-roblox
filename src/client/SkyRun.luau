@@ -23,6 +23,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sky = require(Shared:WaitForChild("SkyRun")) :: any
+local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
+local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
@@ -401,6 +403,8 @@ function SkyRun.start()
 				end
 			end
 			part.Parent = into
+			-- (The window boxes and planters in the season: snow on them in winter.)
+			SeasonDress.part(part, SEASON)
 			return part
 		end
 
