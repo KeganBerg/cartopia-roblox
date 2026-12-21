@@ -2250,8 +2250,9 @@ local function buildEntrance(): { Piece }
 		local x = -17 + k * 1.55 + (hash(k, 9) - 0.5) * 0.6
 		icicle(x, 39.4 + math.sin(k * 0.9) * 0.6, 4.4 + (hash(k, 10) - 0.5) * 1.2, 2.5 + 6 * hash(k, 11), 0.8 + 0.6 * hash(k, 12))
 	end
-	-- Icicles under the arch's sides too.
-	for k = 0, 7 do
+	-- Icicles under the arch's sides too. (Not k 5 and 7: on the right the arch's stones curve
+	-- away there and those two hung in the air, audit 2026-12-21.)
+	for _, k in { 0, 1, 2, 3, 4, 6 } do
 		local side = if k % 2 == 0 then -1 else 1
 		local x = side * (16 + 2 * hash(k, 15))
 		icicle(x, 30 - k * 2.5, 4 + hash(k, 16), 2 + 3 * hash(k, 17), 0.7 + 0.4 * hash(k, 18))

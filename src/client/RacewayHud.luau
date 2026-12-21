@@ -22,6 +22,7 @@ local Motion = require(script.Parent.Motion)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Juice = require(script.Parent.Juice)
 local Trials = require(script.Parent.Trials) :: any
+local Exploring = require(script.Parent.Exploring)
 local RaceLock = require(script.Parent.RaceLock)
 
 local RacewayHud = {}
@@ -534,7 +535,8 @@ local function updateGo()
 		info = if ok then v else nil
 	end
 	local live = type(info) == "table" and info.id == "race" and info.phase == "live" and type(info.from) == "number"
-	if not live or Trials.active() then
+	-- (Not underground either: client/Exploring.)
+	if not live or Trials.active() or Exploring.active() then
 		hideGo()
 		return
 	end

@@ -134,10 +134,10 @@ local function hall(f: Instance)
 		part(f, "Plinth", Vector3.new(8.4, 2.4, 8.4), arena(x, 1.2, z) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate", nil, true)
 		part(f, "Capital", Vector3.new(8.0, 2.0, 8.0), arena(x, H - 1, z) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate")
 		part(f, "Rib", Vector3.new(96, 2.4, 2.6), arena(x / 2, H - 0.4, z / 2) * CFrame.Angles(0, -a, 0), "#4b5557", "Slate")
-		local bx, bz = math.cos(a) * 92.4, math.sin(a) * 92.4
-		local bulb = part(f, "Lamp", Vector3.new(1.6, 1.6, 1.6), arena(bx, 16, bz), if k % 2 == 0 then "#ffc070" else "#9cf5d0", "Neon", Enum.PartType.Ball)
-		part(f, "LampArm", Vector3.new(3.2, 0.4, 0.4), arena((bx + x) / 2, 16, (bz + z) / 2) * CFrame.Angles(0, -a, 0), "#2f3436", "Metal")
-		part(f, "LampCap", Vector3.new(0.3, 2.4, 2.4), arena(bx, 16.9, bz) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+		local bx, bz = math.cos(a) * 91.4, math.sin(a) * 91.4
+		-- A caged lamp on an arm out of the pillar (client/Sewer cagedLamp): it was a bare neon ball
+		-- that blew out into a glaring disc (Kegan, 2026-12-21). Its +Z points back to the pillar.
+		local bulb = env.cagedLamp(f, arena(bx, 15, bz) * CFrame.Angles(0, math.pi / 2 - a, 0), if k % 2 == 0 then "#ffc070" else "#9cf5d0", 96 - 91.4 - 2.6, 1.8)
 		local light = Instance.new("PointLight")
 		light.Color = bulb.Color
 		light.Range = 60
@@ -146,7 +146,9 @@ local function hall(f: Instance)
 		light.Parent = bulb
 	end
 	-- A big lamp hanging over Joe.
-	local over2 = part(f, "BigLamp", Vector3.new(3, 3, 3), arena(0, H - 12, 0), "#fff1c8", "Neon", Enum.PartType.Ball)
+	-- (A frosted globe round a smaller bulb: the bare 3-stud neon ball blew out, 2026-12-21.)
+	part(f, "BigGlobe", Vector3.new(3, 3, 3), arena(0, H - 12, 0), "#f3e6c4", "Glass", Enum.PartType.Ball).Transparency = 0.45
+	local over2 = part(f, "BigLamp", Vector3.new(1.2, 1.2, 1.2), arena(0, H - 12, 0), "#fff1c8", "Neon", Enum.PartType.Ball)
 	part(f, "BigChain", Vector3.new(0.4, 11, 0.4), arena(0, H - 5.5, 0), "#2f3436", "Metal")
 	part(f, "BigShade", Vector3.new(1.2, 7, 7), arena(0, H - 10.6, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
 	local spot = Instance.new("PointLight")
