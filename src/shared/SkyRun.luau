@@ -468,40 +468,419 @@ local function rest(f: Face, a: number, b: number, top: number, wide: number, th
 	return i
 end
 
--- A hop stand on the climb: a little thing off the wall by theme (neon sign box, a putlog board,
--- a planter, a floodlight), at along a in band b.
-local function hopStand(f: Face, a: number, b: number, top: number, theme: string, k: number): number
+-- Words for the neon sign boxes and the blade signs down the billboard tower's face.
+local NEON_WORDS = { "OPEN", "BAR", "24/7", "ARCADE", "NOODLES", "KARAOKE", "TATTOO", "HOT DOGS", "PIZZA", "DISCO" }
+local BLADE_WORDS = { "HOTEL", "BAR", "JAZZ", "DINER", "CAFE", "PIZZA", "CINEMA", "CLUB" }
+local NEON_HUES = { "#ff4081", "#40c4ff", "#ffd740", "#69f0ae", "#e040fb", "#ff6e40" }
+local AWNINGS = { { "#d32f2f", "#fafafa" }, { "#2e7d32", "#fff8e1" }, { "#1565c0", "#fafafa" }, { "#ef6c00", "#fff3e0" }, { "#6a1b9a", "#f3e5f5" } }
+
+-- What a hop stand can be on each theme's face (Kegan, 2026-12-21: the climb was the same sign
+-- box over and over, "bland"; it wants different, detailed things to jump on and off). Each is the
+-- same size along and out (HOP_A by HOP_O, so every jump is as before), its top where the hop is;
+-- only how far it hangs down differs, never more than the neon box's 2.6.
+local HOP_KINDS = {
+	billboard = { "neon", "blade", "aircon", "awning", "landing", "neon", "clock" },
+	cradle = { "planter", "aircon", "vent", "awning", "windowbox", "dish" },
+	scaffold = { "putlog", "bricks", "planks", "cement", "sitebox" },
+	screen = { "flood", "speaker", "flightcase", "vent", "flood", "camera" },
+}
+SkyRun.HOP_KINDS = HOP_KINDS
+-- The turns (about up) each kind may sit at: wall signs straight out or along the climb, loose
+-- loads and hung kit a little skewed. Kinds not listed stay square to the wall.
+local HOP_TURNS: { [string]: { number } } = {
+	neon = { 0, 0, HALF_PI },
+	blade = { 0, HALF_PI },
+	clock = { 0, HALF_PI },
+	bricks = { 0, 0.3, -0.35, HALF_PI },
+	planks = { 0.25, -0.3, HALF_PI },
+	cement = { 0, -0.3, 0.35, HALF_PI },
+	sitebox = { 0.3, -0.25, HALF_PI },
+	flightcase = { 0, 0.3, -0.3, HALF_PI },
+	speaker = { 0, 0.25, -0.25 },
+	dish = { 0.35, -0.35 },
+	camera = { 0, 0.3, -0.3 },
+	aircon = { 0, 0.2, -0.2 },
+}
+SkyRun.HOP_TURNS = HOP_TURNS
+local lastHop: string? = nil
+
+-- A hop stand on the climb: a little thing off the wall, at along a in band b, its look picked
+-- from the face theme's kinds (never the same twice running).
+local function hopStand(f: Face, a: number, b: number, top: number, theme: string, k: number, square: boolean?): number
 	local ry = faceYaw(f)
 	local band = BANDS[b]
 	local o = (band.o0 + band.o1) / 2
+	local oIn, oOut = band.o0, band.o1
 	local x, z = facePoint(f, a, o)
-	local function arm(t: number)
-		-- (Its arm back to the wall, under it.)
-		local bx, bz = facePoint(f, a, (band.o0 + 0.2) / 2)
-		put({ n = "Arm", s = "Block", x = bx, y = top - t + 0.3, z = bz, w = 0.5, h = 0.5, d = band.o0 - 0.2, ry = ry, c = "#37474f", m = "Metal", fine = b == 1 })
+	local front = faceFront(f)
+	-- (+1 when a face-turned part's own z points out from the wall.)
+	local outSign = if front == "Front" then -1 else 1
+	local A, O = HOP_A, HOP_O
+	local kinds = HOP_KINDS[theme] or HOP_KINDS.billboard
+	local pick = 1 + math.floor(hash(k, math.floor(f.fu), b * 7 + 77) * #kinds)
+	local kind = kinds[math.min(pick, #kinds)]
+	if kind == lastHop then
+		kind = kinds[pick % #kinds + 1]
 	end
-	if theme == "scaffold" then
-		local i = stand("Putlog", x, z, top, HOP_A, HOP_O, 0.5, ry, "#a1887f", "WoodPlanks")
+	lastHop = kind
+	-- Turned (Kegan, 2026-12-21: "different orientations as well, but still possible jumps"):
+	-- signs and clocks sometimes face along the climb, loose loads sit skewed. The mount stays
+	-- square to the wall; the gaps along stay fair (tests/skyrun).
+	local turns = HOP_TURNS[kind]
+	local turn = if turns and not square then turns[1 + math.floor(hash(k, math.floor(f.fv), b * 5 + 31) * #turns) % #turns] else 0
+	local tc, ts = math.cos(turn), math.sin(turn)
+	local RY = ry + turn
+	-- A point at (da along, o2 out) of the prop, turned with it about its middle.
+	local function at(da: number, o2: number): (number, number)
+		local v = o2 - o
+		return facePoint(f, a + da * tc + outSign * v * ts, o - outSign * da * ts + v * tc)
+	end
+	-- A piece at along da (from a) and out o2 (from the wall), y; w along, d out.
+	local function bit(n: string, s: string, da: number, o2: number, y: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
+		local px, pz = at(da, o2)
+		local q = put({ n = n, s = s, x = px, y = y, z = pz, w = w, h = h, d = d, ry = RY, c = c, m = m })
+		if extra then
+			for key, v in extra do
+				q[key] = v
+			end
+		end
+		return q
+	end
+	-- A piece of its mount: square to the wall whichever way the prop is turned.
+	local function wallBit(n: string, da: number, o2: number, y: number, w: number, h: number, d: number, c: string, extra: { [string]: any }?)
+		local px, pz = facePoint(f, a + da, o2)
+		local q = put({ n = n, s = "Block", x = px, y = y, z = pz, w = w, h = h, d = d, ry = ry, c = c, m = "Metal" })
+		if extra then
+			for key, v in extra do
+				q[key] = v
+			end
+		end
+	end
+	-- A round thing facing out from the wall (a cylinder's axis out), its middle at o2.
+	local function disc(n: string, da: number, o2: number, y: number, len: number, dia: number, c: string, m: string?, fine: boolean?)
+		local px, pz = at(da, o2)
+		put({ n = n, s = "Cylinder", x = px, y = y, z = pz, w = len, h = dia, d = dia, ry = RY + HALF_PI, c = c, m = m, fine = fine })
+	end
+	-- Its arm back to the wall, under it (t: how far the stand hangs down).
+	local function arm(t: number, c: string?)
+		local bx, bz = facePoint(f, a, (band.o0 + 0.2) / 2)
+		put({ n = "Arm", s = "Block", x = bx, y = top - t + 0.3, z = bz, w = 0.5, h = 0.5, d = band.o0 - 0.2, ry = ry, c = c or "#37474f", m = "Metal", fine = b == 1 })
+	end
+	-- How it's held up: on the inner band two steel braces slanting up from the wall to under its
+	-- outer edge (and a bolted wall plate each); out on the outer band (over the inner band's
+	-- things) a straight arm, as before.
+	local function mount(t: number, c: string?)
+		if b ~= 1 then
+			-- (Always the one steel grey: arms can meet over the inner band's.)
+			arm(t)
+			return
+		end
+		local col = c or "#37474f"
+		local y1 = top - t - 0.15
+		local o0, o1 = 0.15, oOut - 0.7
+		local dy, dout = 2.4, o1 - o0
+		local len = math.sqrt(dy * dy + dout * dout)
+		local rx = -outSign * math.atan2(dy, dout)
+		for _, s in { -1, 1 } do
+			local da = s * (A / 2 - 0.6)
+			wallBit("Brace", da, (o0 + o1) / 2, y1 - dy / 2, 0.3, 0.3, len, col, { rx = rx, fine = true })
+			-- (A short top rail from the wall plate under its back edge.)
+			wallBit("BraceRail", da, (0.1 + oIn + 0.4) / 2, y1 + 0.02, 0.3, 0.3, oIn + 0.3, col, { fine = true })
+			wallBit("WallPlate", da, 0.1, y1 - 1.2, 0.8, 3, 0.2, shade(col, 0.85), { fine = true })
+		end
+	end
+
+	if kind == "putlog" or kind == "bricks" or kind == "planks" or kind == "cement" or kind == "sitebox" then
+		-- (scaffold) Putlog boards, or a load craned up onto a putlog: a pallet of bricks, a
+		-- strapped stack of planks, cement bags, a builder's site box. Its tube runs back to the wall.
+		local h = ({ putlog = 0.5, bricks = 1.6, planks = 1.2, cement = 1.4, sitebox = 2.0 })[kind]
+		local pallet = kind == "bricks" or kind == "cement"
+		local under = top - h - (if pallet then 0.5 else 0)
 		local px, pz = facePoint(f, a, (band.o1 + 0.2) / 2)
-		put({ n = "PutlogTube", s = "Cylinder", x = px, y = top - 0.6, z = pz, w = 0.3, h = 0.3, d = band.o1, ry = ry, c = "#b0bec5", m = "Metal" })
+		put({ n = "PutlogTube", s = "Cylinder", x = px, y = under - 0.15, z = pz, w = 0.3, h = 0.3, d = band.o1, ry = ry, c = "#b0bec5", m = "Metal" })
+		for _, s in { -1, 1 } do
+			-- Clamps where the tube meets the boards' ends.
+			wallBit("Clamp", s * 0.3, oOut - 0.4, under - 0.15, 0.5, 0.5, 0.5, "#78909c", { fine = true })
+		end
+		if kind == "putlog" then
+			local i = stand("Putlog", x, z, top, A, O, 0.5, RY, "#a1887f", "WoodPlanks")
+			for _, s in { -1, 1 } do
+				-- Its boards' ends banded in steel.
+				bit("BoardBand", "Block", s * (A / 2 - 0.25), o, top - 0.25, 0.2, 0.56, O + 0.06, "#78909c", "Metal", { fine = true })
+			end
+			return i
+		end
+		if pallet then
+			bit("Pallet", "Block", 0, o, top - h - 0.25, A + 0.2, 0.5, O + 0.2, "#a1887f", "WoodPlanks")
+			for _, s in { -1, 0, 1 } do
+				bit("PalletFoot", "Block", s * (A / 2 - 0.3), oOut + 0.11, top - h - 0.25, 0.7, 0.3, 0.04, "#6d4c41", "Wood", { fine = true })
+			end
+		end
+		if kind == "bricks" then
+			local i = stand("Bricks", x, z, top, A, O, h, RY, "#b5523b", "Brick")
+			for _, s in { -1, 1 } do
+				bit("Strap", "Block", s * A * 0.25, o, top - h / 2 + 0.02, 0.16, h + 0.08, O + 0.06, "#1e88e5", "Plastic", { fine = true })
+			end
+			return i
+		elseif kind == "planks" then
+			local i = stand("Planks", x, z, top, A, O, h, RY, "#d7a86e", "WoodPlanks")
+			for j = 1, 3 do
+				bit("PlankSeam", "Block", 0, oOut + 0.02, top - j * h / 4, A - 0.1, 0.06, 0.06, "#8d6e63", "Wood", { fine = true })
+			end
+			for _, s in { -1, 1 } do
+				bit("Strap", "Block", s * A * 0.3, o, top - h / 2 + 0.02, 0.16, h + 0.08, O + 0.06, "#263238", "Metal", { fine = true })
+			end
+			return i
+		elseif kind == "cement" then
+			local i = stand("CementBags", x, z, top, A, O, h, RY, "#e0d6cc", "Fabric", nil, { text = "CEMENT", tc = "#5d4037", textFace = front })
+			return i
+		end
+		-- A yellow steel site box, its lid's lip, handles and a padlock.
+		local i = stand("SiteBox", x, z, top, A, O, h, RY, "#fbc02d", "Metal", nil, { text = "SITE", tc = "#212121", textFace = front })
+		bit("Lid", "Block", 0, o, top - 0.3, A + 0.12, 0.36, O + 0.12, "#f9a825", "Metal")
+		bit("Padlock", "Block", 0, oOut + 0.15, top - 0.75, 0.5, 0.6, 0.2, "#9e9e9e", "Metal", { fine = true })
+		for _, s in { -1, 1 } do
+			bit("Handle", "Block", s * (A / 2 + 0.15), o, top - 1.1, 0.2, 0.3, 1.6, "#424242", "Metal", { fine = true })
+			bit("Foot", "Block", s * (A / 2 - 0.3), o, top - h - 0.1, 0.5, 0.2, O - 0.2, "#424242", "Metal", { fine = true })
+		end
 		return i
-	elseif theme == "cradle" then
-		local i = stand("Planter", x, z, top, HOP_A, HOP_O, 2, ry, "#78909c", "Concrete")
-		put({ n = "Shrub", s = "Egg", x = x, y = top + 0.3, z = z, w = 3.4, h = 1, d = 2.6, ry = ry, c = "#558b2f", m = "Grass", fine = true })
-		arm(2)
+	elseif kind == "planter" or kind == "windowbox" then
+		-- (cradle) A concrete planter with a clipped shrub, or a timber window box spilling
+		-- flowers, on its arm.
+		local wood = kind == "windowbox"
+		local h = if wood then 1.6 else 2
+		local i = stand(if wood then "WindowBox" else "Planter", x, z, top, A, O, h, ry, if wood then "#795548" else "#78909c", if wood then "WoodPlanks" else "Concrete")
+		-- Its lip, just under the top all round.
+		bit("PlanterLip", "Block", 0, o, top - 0.2, A + 0.2, 0.3, O + 0.2, if wood then "#5d4037" else "#90a4ae", if wood then "Wood" else "Concrete")
+		if wood then
+			for j = -1, 1 do
+				bit("BoxSlat", "Block", j * A / 3, oOut + 0.03, top - 0.9, 0.1, 1.1, 0.06, "#4e342e", "Wood", { fine = true })
+			end
+			local blooms = { "#ff4081", "#ffd740", "#ffffff", "#e040fb", "#ff6e40" }
+			for j = 1, 5 do
+				local bx = -A / 2 + 0.5 + (j - 1) * (A - 1) / 4
+				bit("Leaves", "Egg", bx, oIn + 0.6, top + 0.15, 1, 0.5, 0.8, "#43a047", "Grass", { fine = true })
+				bit("Bloom", "Ball", bx, oIn + 0.7, top + 0.35, 0.45, 0.45, 0.45, blooms[(j + k) % #blooms + 1], "SmoothPlastic", { fine = true })
+				-- Trailing ivy down its front.
+				if j % 2 == 0 then
+					bit("Ivy", "Block", bx, oOut + 0.08, top - 1.4, 0.5, 1.6, 0.1, "#2e7d32", "Grass", { fine = true })
+				end
+			end
+		else
+			bit("Shrub", "Egg", 0, oIn + 1.1, top + 0.25, 3.2, 0.9, 1.6, "#558b2f", "Grass", { fine = true })
+			for j = -1, 1, 2 do
+				bit("Bloom", "Ball", j * 1.1, oIn + 1.3, top + 0.55, 0.4, 0.4, 0.4, if j < 0 then "#ff80ab" else "#fff176", "SmoothPlastic", { fine = true })
+			end
+		end
+		mount(h)
 		return i
-	elseif theme == "screen" then
-		local i = stand("Floodlight", x, z, top, HOP_A, HOP_O, 2.2, ry, "#263238", "Metal")
-		local gx, gz = facePoint(f, a, band.o1 + 0.06)
-		put({ n = "FloodGlass", s = "Block", x = gx, y = top - 1.1, z = gz, w = 3.6, h = 1.6, d = 0.1, ry = ry, c = "#e1f5fe", m = "Neon", fine = true })
+	elseif kind == "aircon" then
+		-- A wall air-con unit: louvred front, a fan grille on top, a drip pipe and its badge.
+		local h = 2.4
+		local i = stand("WallAC", x, z, top, A, O, h, RY, "#cfd8dc", "Metal")
+		for j = 1, 5 do
+			bit("Louvre", "Block", 0, oOut + 0.05, top - 0.35 - j * 0.32, A - 0.9, 0.1, 0.12, "#90a4ae", "Metal", { fine = true })
+		end
+		local fx, fz = at(0.6, o)
+		put({ n = "FanGrille", s = "Cylinder", x = fx, y = top + 0.04, z = fz, w = 0.08, h = 2.6, d = 2.6, ry = RY, rz = HALF_PI, c = "#455a64", m = "Metal" })
+		put({ n = "FanHub", s = "Cylinder", x = fx, y = top + 0.1, z = fz, w = 0.06, h = 0.6, d = 0.6, ry = RY, rz = HALF_PI, c = "#263238", m = "Metal", fine = true })
+		bit("Badge", "Block", -A / 2 + 0.7, oOut + 0.06, top - 0.25, 0.8, 0.25, 0.08, "#1565c0", "SmoothPlastic", { fine = true })
+		bit("DripPipe", "Block", A / 2 - 0.4, oOut - 0.4, top - h - 1.2, 0.15, 2.4, 0.15, "#eceff1", "Plastic", { fine = true })
+		mount(h, "#546e7a")
+		return i
+	elseif kind == "awning" then
+		-- A striped shop awning: stripes across it, a scalloped valance hanging off its front edge.
+		local cols = AWNINGS[(k + b) % #AWNINGS + 1]
+		local i = stand("Awning", x, z, top, A, O, 0.4, RY, cols[2], "Fabric")
+		local n = 5
+		for j = 0, n - 1, 2 do
+			bit("AwningStripe", "Block", -A / 2 + (j + 0.5) * A / n, o, top - 0.2, A / n + 0.06, 0.46, O + 0.06, cols[1], "Fabric")
+		end
+		for j = 0, n - 1 do
+			bit("Valance", "Block", -A / 2 + (j + 0.5) * A / n, oOut + 0.04, top - 0.7, A / n - 0.04, 0.6, 0.06, if j % 2 == 0 then cols[1] else cols[2], "Fabric", { fine = true })
+			bit("Scallop", "Egg", -A / 2 + (j + 0.5) * A / n, oOut + 0.04, top - 1.0, A / n - 0.1, 0.36, 0.06, if j % 2 == 0 then cols[1] else cols[2], "Fabric", { fine = true })
+		end
+		mount(0.4, "#212121")
+		return i
+	elseif kind == "landing" then
+		-- A fire escape's landing: a steel grate, a kick plate, its drop ladder hanging under it.
+		local i = stand("FireLanding", x, z, top, A, O, 0.3, RY, "#3e2723", "DiamondPlate")
+		bit("KickPlate", "Block", 0, oOut + 0.06, top - 0.45, A, 0.5, 0.1, "#4e342e", "Metal")
+		for _, s in { -1, 1 } do
+			bit("Stringer", "Block", s * (A / 2 - 0.15), o, top - 0.5, 0.3, 0.4, O - 0.1, "#4e342e", "Metal", { fine = true })
+			bit("DropRail", "Block", s * 0.9, oOut - 0.5, top - 3.3, 0.18, 5.4, 0.18, "#4e342e", "Metal", { fine = true })
+		end
+		for j = 1, 4 do
+			bit("DropRung", "Block", 0, oOut - 0.5, top - 0.9 - j * 1.1, 1.8, 0.15, 0.15, "#4e342e", "Metal", { fine = true })
+		end
+		-- A potted plant someone keeps out there.
+		local px, pz = at(-A / 2 + 0.7, oIn + 0.6)
+		put({ n = "Pot", s = "Cylinder", x = px, y = top + 0.35, z = pz, w = 0.7, h = 0.8, d = 0.8, ry = RY, rz = HALF_PI, c = "#bf5f3a", m = "Slate", fine = true })
+		put({ n = "Fern", s = "Egg", x = px, y = top + 0.9, z = pz, w = 1.1, h = 0.8, d = 1.1, ry = RY, c = "#689f38", m = "Grass", fine = true })
+		mount(0.3, "#3e2723")
+		return i
+	elseif kind == "blade" then
+		-- A blade sign standing out from the wall, its word down both sides in lit capitals, a
+		-- steel cap on top (what you land on) and neon down its outer edge.
+		local word = BLADE_WORDS[(k + b) % #BLADE_WORDS + 1]
+		local hue = NEON_HUES[(k * 3 + b) % #NEON_HUES + 1]
+		local i = stand("SignCap", x, z, top, A, O, 0.7, RY, "#212121", "Metal")
+		local ph = 2.6 - 0.7
+		local stacked = table.concat(string.split(word, ""), "\n")
+		local tall = ph + 3.2
+		for _, s in { -1, 1 } do
+			bit("BladeSign", "Block", s * 0.16, o + 0.2, top - 0.7 - tall / 2, 0.32, tall, O - 0.4, "#1a1a2e", "SmoothPlastic", { text = stacked, tc = hue, textFace = if s < 0 then "Left" else "Right", sign = true })
+		end
+		bit("BladeNeon", "Block", 0, oOut - 0.05, top - 0.7 - tall / 2, 0.5, tall, 0.12, hue, "Neon")
+		bit("BladeNeonFoot", "Block", 0, o + 0.2, top - 0.7 - tall - 0.06, 0.5, 0.12, O - 0.4, hue, "Neon", { fine = true })
+		for _, s in { -1, 1 } do
+			-- Bulbs along the cap's ends.
+			-- (Turned along the climb, one end faces the wall over its arm: no bulbs there.)
+			if turn ~= 0 and s * outSign > 0 then
+				continue
+			end
+			for j = -1, 1 do
+				bit("CapBulb", "Ball", s * (A / 2 + 0.12), o + j * 1.2, top - 0.35, 0.3, 0.3, 0.3, "#fff59d", "Neon", { fine = true })
+			end
+		end
+		arm(0.7)
+		return i
+	elseif kind == "clock" then
+		-- A bracket clock: a box with a round face out from the wall, its hands at ten to two.
+		local i = stand("ClockBox", x, z, top, A, O, 2.6, RY, "#1b5e20", "Metal")
+		bit("ClockTrim", "Block", 0, o, top - 0.2, A + 0.12, 0.3, O + 0.12, "#c9a227", "Metal")
+		disc("ClockRim", 0, oOut + 0.06, top - 1.35, 0.12, 2.1, "#c9a227", "Metal")
+		disc("ClockFace", 0, oOut + 0.14, top - 1.35, 0.06, 1.8, "#fffde7", "SmoothPlastic")
+		for _, hnd in { { 1.05, 0.75 }, { -0.95, 0.55 } } do
+			-- (A hand turned rz in the face's plane: its own y then points along -sin rz, up cos rz.)
+			local ang, len = hnd[1], hnd[2]
+			local hx, hz = at(-math.sin(ang) * len / 2, oOut + 0.2)
+			put({ n = "ClockHand", s = "Block", x = hx, y = top - 1.35 + math.cos(ang) * len / 2, z = hz, w = 0.1, h = len, d = 0.04, ry = RY, rz = ang, c = "#212121", m = "Metal", fine = true })
+		end
+		mount(2.6, "#c9a227")
+		return i
+	elseif kind == "vent" then
+		-- An exhaust hood: a slatted grille out front, a round duct back into the wall.
+		local i = stand("VentHood", x, z, top, A, O, 2, RY, "#9e9e9e", "Metal")
+		for j = -2, 2 do
+			bit("VentSlat", "Block", j * 0.8, oOut + 0.05, top - 1.05, 0.14, 1.4, 0.1, "#616161", "Metal", { fine = true })
+		end
+		bit("VentFrame", "Block", 0, oOut + 0.03, top - 0.22, A - 0.2, 0.2, 0.08, "#757575", "Metal", { fine = true })
+		local dx, dz = facePoint(f, a, oIn / 2)
+		put({ n = "Duct", s = "Cylinder", x = dx, y = top - 1.1, z = dz, w = oIn + 0.1, h = 1.5, d = 1.5, ry = ry + HALF_PI, c = "#b0bec5", m = "Metal" })
+		local cx, cz = facePoint(f, a, oIn * 0.35)
+		put({ n = "DuctCollar", s = "Cylinder", x = cx, y = top - 1.1, z = cz, w = 0.3, h = 1.7, d = 1.7, ry = ry + HALF_PI, c = "#78909c", m = "Metal", fine = true })
+		return i
+	elseif kind == "dish" then
+		-- A satellite dish's mount: a box of kit, the dish below it looking out over the city.
+		local i = stand("DishBox", x, z, top, A, O, 1.4, RY, "#eceff1", "Metal")
+		bit("DishArm", "Block", 0, oOut - 0.6, top - 2.2, 0.3, 1.6, 0.3, "#90a4ae", "Metal", { fine = true })
+		disc("Dish", 0, oOut - 0.1, top - 2.9, 0.25, 2.2, "#fafafa", "SmoothPlastic")
+		disc("DishFeed", 0, oOut + 0.6, top - 2.9, 1.2, 0.18, "#616161", "Metal", true)
+		bit("DishLed", "Block", A / 2 - 0.5, oOut + 0.05, top - 0.5, 0.25, 0.25, 0.08, "#76ff03", "Neon", { fine = true })
+		mount(1.4, "#90a4ae")
+		return i
+	elseif kind == "flood" then
+		local i = stand("Floodlight", x, z, top, A, O, 2.2, RY, "#263238", "Metal")
+		bit("FloodGlass", "Block", 0, oOut + 0.06, top - 1.1, 3.6, 1.6, 0.1, "#e1f5fe", "Neon", { fine = true })
+		bit("FloodBezel", "Block", 0, oOut + 0.03, top - 1.1, 4.0, 1.9, 0.06, "#37474f", "Metal", { fine = true })
+		for _, s in { -1, 1 } do
+			bit("Yoke", "Block", s * (A / 2 + 0.12), o, top - 1.4, 0.2, 1.6, 1.2, "#455a64", "Metal", { fine = true })
+		end
+		for j = -2, 2 do
+			bit("Fin", "Block", j * 0.8, oIn - 0.12, top - 1.1, 0.12, 1.8, 0.24, "#37474f", "Metal", { fine = true })
+		end
 		arm(2.2)
 		return i
+	elseif kind == "speaker" then
+		-- A stage speaker cabinet hung for the screen's shows: two cones, steel corners, handles.
+		local i = stand("Speaker", x, z, top, A, O, 2.6, RY, "#1b1b1b", "Fabric")
+		for _, s in { -1, 1 } do
+			disc("Cone", s * 1.05, oOut + 0.05, top - 1.3, 0.1, 1.7, "#424242", "Rubber")
+			disc("DustCap", s * 1.05, oOut + 0.1, top - 1.3, 0.1, 0.55, "#616161", "Metal", true)
+			for _, yy in { top - 0.3, top - 2.3 } do
+				bit("Corner", "Block", s * (A / 2 - 0.2), oOut - 0.2, yy, 0.5, 0.5, 0.5, "#9e9e9e", "Metal", { fine = true })
+			end
+			bit("Handle", "Block", s * (A / 2 + 0.1), o, top - 1.3, 0.15, 0.3, 1.4, "#9e9e9e", "Metal", { fine = true })
+		end
+		arm(2.6)
+		return i
+	elseif kind == "flightcase" then
+		-- A road crew's flight case: aluminium edges, latches, stencilled.
+		local cases = { "STAGE 2", "LIGHTS", "SCREEN", "CABLES" }
+		local i = stand("FlightCase", x, z, top, A, O, 1.8, RY, "#37474f", "Metal", nil, { text = cases[(k + b) % #cases + 1], tc = "#eceff1", textFace = front })
+		for _, s in { -1, 1 } do
+			bit("CaseEdge", "Block", s * (A / 2 - 0.05), oOut - 0.05, top - 0.9, 0.16, 1.84, 0.16, "#cfd8dc", "Metal", { fine = true })
+			bit("Latch", "Block", s * 1.2, oOut + 0.06, top - 0.25, 0.4, 0.3, 0.1, "#bdbdbd", "Metal", { fine = true })
+			bit("CaseWheel", "Ball", s * (A / 2 - 0.5), oOut - 0.6, top - 1.95, 0.5, 0.5, 0.5, "#212121", "Rubber", { fine = true })
+		end
+		bit("CaseRim", "Block", 0, o, top - 0.5, A + 0.08, 0.12, O + 0.08, "#cfd8dc", "Metal")
+		arm(1.8)
+		return i
+	elseif kind == "camera" then
+		-- A camera platform for the screen's live shots: a steel deck, the camera on its head
+		-- hanging under the front, pointing out over the city.
+		local i = stand("CameraDeck", x, z, top, A, O, 0.6, RY, "#455a64", "DiamondPlate")
+		bit("CamHead", "Block", 0, oOut - 0.8, top - 1.2, 0.6, 0.6, 0.6, "#212121", "Metal", { fine = true })
+		bit("CamBody", "Block", 0, oOut - 0.2, top - 1.9, 1.2, 1.0, 2.0, "#263238", "Metal")
+		disc("Lens", 0, oOut + 0.95, top - 1.9, 0.5, 0.8, "#111111", "Glass")
+		bit("TallyLight", "Block", 0, oOut - 0.2, top - 1.3, 0.25, 0.2, 0.25, "#ff1744", "Neon", { fine = true })
+		mount(0.6)
+		return i
 	end
-	local hue = ({ "#ff4081", "#40c4ff", "#ffd740", "#69f0ae" })[(k - 1) % 4 + 1]
-	local i = stand("NeonBox", x, z, top, HOP_A, HOP_O, 2.6, ry, "#263238", "Metal")
-	local gx, gz = facePoint(f, a, band.o1 + 0.06)
-	put({ n = "NeonFace", s = "Block", x = gx, y = top - 1.3, z = gz, w = 4, h = 1.8, d = 0.1, ry = ry, c = hue, m = "Neon" })
+	-- (billboard, "neon") A neon sign box: a lit word on its face, a steel frame round it.
+	local hue = NEON_HUES[(k - 1) % #NEON_HUES + 1]
+	local body = ({ "#263238", "#311b92", "#4a148c", "#004d40" })[(k + b) % 4 + 1]
+	local i = stand("NeonBox", x, z, top, A, O, 2.6, RY, body, "Metal")
+	bit("NeonFace", "Block", 0, oOut + 0.06, top - 1.3, 4, 1.8, 0.1, hue, "Neon", { text = NEON_WORDS[(k + b * 3) % #NEON_WORDS + 1], tc = "#ffffff", textFace = front, sign = true })
+	bit("NeonFrame", "Block", 0, oOut + 0.04, top - 0.25, A, 0.2, 0.1, "#b0bec5", "Metal", { fine = true })
+	bit("NeonFrame", "Block", 0, oOut + 0.04, top - 2.35, A, 0.2, 0.1, "#b0bec5", "Metal", { fine = true })
 	arm(2.6)
+	return i
+end
+
+-- A steel girder stuck out of the wall on the slant: its top flat (what you land on), 1.6 wide,
+-- turned GIRDER_YAW off the wall so its far end leans along the climb (dir), an I-beam's web and
+-- bottom flange under it, a bolted plate at the wall. GIRDER_HALF: how far it reaches along.
+local GIRDER_LEN, GIRDER_W, GIRDER_YAW = 7.6, 1.6, 0.42
+local GIRDER_HALF = (GIRDER_LEN * math.cos(GIRDER_YAW) + GIRDER_W * math.sin(GIRDER_YAW)) / 2
+local function girder(f: Face, a: number, b: number, top: number, dir: number, theme: string, k: number): number
+	local band = BANDS[b]
+	local o = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, o)
+	local front = faceFront(f)
+	local outSign = if front == "Front" then -1 else 1
+	-- (Turned so walking along it you go along the climb and a little out or in.)
+	local turn = (if hash(k, b, 41) < 0.5 then 1 else -1) * GIRDER_YAW * outSign
+	local ry = faceYaw(f) + turn
+	local col = ({ scaffold = "#b0bec5", cradle = "#90a4ae", screen = "#455a64" })[theme] or "#c62828"
+	local i = stand("Girder", x, z, top, GIRDER_LEN, GIRDER_W, 0.3, ry, col, "Metal")
+	put({ n = "GirderWeb", s = "Block", x = x, y = top - 0.9, z = z, w = GIRDER_LEN - 0.1, h = 1.2, d = 0.3, ry = ry, c = shade(col, 0.8), m = "Metal" })
+	put({ n = "GirderFlange", s = "Block", x = x, y = top - 1.65, z = z, w = GIRDER_LEN - 0.1, h = 0.3, d = GIRDER_W - 0.1, ry = ry, c = col, m = "Metal" })
+	-- Rivets along its top edge (fine; out on the outer band: the outer band's arms cross the inner).
+	for j = (if b == 2 then -2 else 1), (if b == 2 then 2 else 0) do
+		local rx, rz = along(x, z, ry, j * 1.4, GIRDER_W / 2 - 0.25)
+		put({ n = "Rivet", s = "Ball", x = rx, y = top + 0.02, z = rz, w = 0.22, h = 0.12, d = 0.22, c = shade(col, 0.7), m = "Metal", fine = true })
+	end
+	-- Its arm back to the wall, under it.
+	local bx, bz = facePoint(f, a, (band.o0 + 0.2) / 2)
+	put({ n = "Arm", s = "Block", x = bx, y = top - 1.65, z = bz, w = 0.5, h = 0.5, d = band.o0 - 0.2, ry = faceYaw(f), c = "#37474f", m = "Metal", fine = b == 1 })
+	return i
+end
+
+-- A pole top to land on: a little steel cap on a short post down to a bracket off the wall.
+local POLE_HALF = 1.2
+local function poleHop(f: Face, a: number, b: number, top: number, theme: string, k: number): number
+	local band = BANDS[b]
+	local o = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, o)
+	local ry = faceYaw(f)
+	local cap = ({ billboard = { "#ffca28", "#37474f" }, cradle = { "#29b6f6", "#455a64" }, scaffold = { "#ff7043", "#b0bec5" }, screen = { "#e040fb", "#263238" } })[theme] or { "#ffca28", "#37474f" }
+	local i = stand("PoleCap", x, z, top, 2.4, 2.4, 0.5, ry, cap[1], "Metal")
+	put({ n = "PolePost", s = "Cylinder", x = x, y = top - 2.5, z = z, w = 4, h = 0.9, d = 0.9, rz = HALF_PI, c = cap[2], m = "Metal" })
+	put({ n = "PoleCollar", s = "Cylinder", x = x, y = top - 0.65, z = z, w = 0.3, h = 1.3, d = 1.3, rz = HALF_PI, c = cap[2], m = "Metal", fine = true })
+	local bx, bz = facePoint(f, a, (band.o0 + 0.2 + o) / 2 - 0.1)
+	put({ n = "Arm", s = "Block", x = bx, y = top - 4.2, z = bz, w = 0.5, h = 0.5, d = o - 0.2, ry = ry, c = "#37474f", m = "Metal", fine = b == 1 })
 	return i
 end
 
@@ -510,6 +889,7 @@ end
 -- the face's ends, and a caged ladder up over the cornice at the top. Checkpoints on rests every
 -- ~100 up, named from `names` in order.
 local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: string, seed: number, names: { string }?, zone: string)
+	lastHop = nil
 	local s0 = C.stands[from]
 	local y = s0.top
 	local a = fa
@@ -520,6 +900,25 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 	local lastRest, lastCheck = y, y
 	local k = 0
 	local justRested = false
+	local oddLast = false -- (the last hop was a girder or a pole top: no rest's ladder off it)
+	-- Is there room for a stand at along a2, band b2, its top at y2? Nothing already built near over
+	-- or under it (a varied hop must not end up just over or under the climb's earlier stands).
+	local function room(a2: number, b2: number, y2: number, half: number): boolean
+		local band = BANDS[b2]
+		local x2, z2 = facePoint(f, a2, (band.o0 + band.o1) / 2)
+		local r = half + 4
+		for j = #C.stands - 1, math.max(1, #C.stands - 80), -1 do
+			local s2 = C.stands[j]
+			if math.abs(s2.top - y2) < 8.5 then
+				local dx, dz = s2.x - x2, s2.z - z2
+				local rr = r + math.max(s2.w, s2.d) / 2
+				if dx * dx + dz * dz < rr * rr and j ~= #C.stands then
+					return false
+				end
+			end
+		end
+		return true
+	end
 	local named = 0
 	-- (The first hop is off the starting stand: its half length along the face, roughly.)
 	hl = math.max(s0.w, s0.d) / 2
@@ -531,7 +930,7 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 		-- A rest, if due and there's room for it and a hop after.
 		local restAt = a + dir * (hl + gap + wide / 2)
 		local roomRest = restAt + dir * (wide / 2 + gap + HOP_A) <= hi and restAt + dir * (wide / 2 + gap + HOP_A) >= lo
-		if y - lastRest > 22 and roomRest and not justRested then
+		if y - lastRest > 22 and roomRest and not justRested and not oddLast then
 			local ladderUp = hash(seed, k, 4) < 0.4
 			local ri: number
 			if ladderUp then
@@ -567,7 +966,8 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 			local nb = if b == 1 then 2 else 1
 			local ta = a + dir * (hl - HOP_A / 2)
 			y += 2.4
-			hopStand(f, ta, nb, y, theme, k)
+			-- (Square to the wall: a ladder at the end of the band may stand off its corner.)
+			hopStand(f, ta, nb, y, theme, k, true)
 			b = nb
 			a = ta
 			hl = HOP_A / 2
@@ -575,16 +975,75 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 			justRested = false
 			continue
 		end
+		-- Not one even staircase (Kegan, 2026-12-21: "different variations in jumps, like a player
+		-- lands on a diagonal pole"): some hops are onto a girder sticking out of the wall on the
+		-- slant (you land and run along it), some onto a small pole top, some a long flat leap or a
+		-- drop, the rest the props.
+		local roll = hash(seed, k, 9)
+		if roll < 0.18 then
+			-- A diagonal girder: its far end swung along the climb.
+			local g = 2.4 + hash(seed, k, 10) * 0.8
+			local r2 = 0.8 + hash(seed, k, 11) * 1.2
+			local ga = a + dir * (hl + g + GIRDER_HALF)
+			if ga + GIRDER_HALF <= hi and ga - GIRDER_HALF >= lo and room(ga, b, y + r2, GIRDER_HALF) then
+				y += r2
+				girder(f, ga, b, y, dir, theme, k)
+				a = ga
+				hl = GIRDER_HALF
+				justRested = false
+				oddLast = true
+				continue
+			end
+		elseif roll < 0.33 then
+			-- A pole top: small, a longer hop, a smaller rise.
+			local g = 3.4 + hash(seed, k, 12) * 0.9
+			local r2 = 1 + hash(seed, k, 13) * 1
+			local pa = a + dir * (hl + g + POLE_HALF)
+			if pa + POLE_HALF <= hi and pa - POLE_HALF >= lo and room(pa, b, y + r2, POLE_HALF) then
+				y += r2
+				poleHop(f, pa, b, y, theme, k)
+				a = pa
+				hl = POLE_HALF
+				justRested = false
+				oddLast = true
+				continue
+			end
+		elseif roll < 0.43 then
+			-- A drop: down a little and a long way across.
+			gap = 4 + hash(seed, k, 14) * 0.9
+			rise = -(0.8 + hash(seed, k, 15) * 1)
+			na = a + dir * (hl + gap + HOP_A / 2)
+			if na + HOP_A / 2 > hi or na - HOP_A / 2 < lo or not room(na, b, y + rise, HOP_A / 2) then
+				na = a + dir * (hl + 3 + HOP_A / 2)
+				rise = 2.4
+			end
+		elseif roll < 0.53 then
+			-- A long flat leap.
+			gap = 4.6 + hash(seed, k, 16) * 0.5
+			rise = 0.2
+			na = a + dir * (hl + gap + HOP_A / 2)
+			if na + HOP_A / 2 > hi or na - HOP_A / 2 < lo or not room(na, b, y + rise, HOP_A / 2) then
+				na = a + dir * (hl + 3 + HOP_A / 2)
+				rise = 2.4
+			end
+		end
 		y += rise
 		hopStand(f, na, b, y, theme, k)
 		a = na
 		hl = HOP_A / 2
 		justRested = false
+		oddLast = false
 	end
 	-- Up over the cornice: into the inner band (turning if needed), a hatch step, a caged ladder.
 	if b == 2 then
 		-- (Ending out on the outer band: a short ladder between the bands, from this stand up to one
 		-- on the inner band, well over the inner band's stands below.)
+		-- (Off to the side of the hop that brought you out here, not in its way: a ladder right over
+		-- that jump got grabbed mid-air, Studio 2026-12-21.)
+		-- (After a girder or pole top you came along the band, not out to it: no hop to dodge.)
+		if not oddLast then
+			a += dir * 2.5
+		end
 		local tx, tz = facePoint(f, a, (BANDS[1].o1 + BANDS[2].o0) / 2)
 		local li = ladder(tx, tz, y, y + 12, faceYaw(f))
 		y += 12
@@ -722,7 +1181,8 @@ local function gantry(m: Mass, li: number, gTop: number): number
 	local W = 3.2 -- the walkway's width
 	local steel, deck = "#37474f", "#546e7a"
 	local runs = {}
-	if math.abs(lU - m.u) <= COL - W / 2 then
+	-- (Straight in while it meets the collar at all: a dog-leg only a stud long hid inside the first.)
+	if math.abs(lU - m.u) <= COL - 0.6 then
 		table.insert(runs, { lU, (face + 3 + m.v + COL) / 2, W, face + 3 - (m.v + COL) + 0.4 })
 	else
 		local s = if lU > m.u then 1 else -1
@@ -829,22 +1289,25 @@ local function buildRooftop()
 	end
 	-- A dumpster on the sidewalk, under the right landing: the way up.
 	do
-		local dx, dz = facePoint(pf, RM, 6.4)
+		-- (Out under the landing's front edge, so the drop ladder climbs up in front of the landing
+		-- with nothing over you: Studio 2026-12-21, its old hatch caught your head.)
+		local DO = 12
+		local dx, dz = facePoint(pf, RM, DO)
 		-- (Its box on casters, a stud off the ground, its wheels showing under it.)
 		stand("Dumpster", dx, dz, street + 4.6, 8, 5, 3.6, ry, "#2e7d32", "Metal", "start")
-		local lx, lz = facePoint(pf, RM, 6.4)
+		local lx, lz = facePoint(pf, RM, DO)
 		put({ n = "DumpsterLid", s = "Block", x = lx, y = street + 4.47, z = lz, w = 8.3, h = 0.3, d = 5.3, ry = ry, c = "#1b5e20", m = "Metal" })
 		for _, s2 in { -1, 1 } do
-			for _, o in { 4.4, 8.4 } do
+			for _, o in { DO - 2, DO + 2 } do
 				local wx, wz = facePoint(pf, RM + s2 * 3.4, o)
 				put({ n = "DumpsterWheel", s = "Cylinder", x = wx, y = street + 0.5, z = wz, w = 0.5, h = 1, d = 1, ry = ry, c = "#212121", m = "Rubber", fine = true })
 			end
 		end
-		local tx, tz = facePoint(pf, RM, 8.95)
+		local tx, tz = facePoint(pf, RM, DO + 2.55)
 		put({ n = "DumpsterTag", s = "Block", x = tx, y = street + 2.6, z = tz, w = 4, h = 1.2, d = 0.05, ry = ry, c = "#fdd835", m = "SmoothPlastic", text = "NO ROOF ACCESS", tc = "#212121", textFace = faceFront(pf), fine = true })
 		SkyRun.FIRE_ESCAPE = { x = dx, y = street, z = dz }
 		-- (Where the Warp menu puts you once found: in the alley, facing the dumpster.)
-		local wx, wz = facePoint(pf, RM, 15)
+		local wx, wz = facePoint(pf, RM, DO + 8.6)
 		SkyRun.WARP = { x = wx, y = street, z = wz, lx = dx, lz = dz }
 		for k = 1, 3 do
 			local bx, bz = facePoint(pf, RM - 5.5 - k * 1.7, 5 + hash(k, 3) * 3)
@@ -853,7 +1316,7 @@ local function buildRooftop()
 	end
 	-- The drop ladder: from 1.2 over the dumpster's lid up to the first landing's edge.
 	do
-		local lx, lz = facePoint(pf, RM - 2, OUT1 - 2.4)
+		local lx, lz = facePoint(pf, RM - 2, OUT1 + 1)
 		local li = ladder(lx, lz, street + 4.6 + 1.2, levels[1], ry, rust)
 		-- (Climbed from the street side, up through a hatch in the landing.)
 		local wx, wz = facePoint(pf, RM - 2, 0)
@@ -964,16 +1427,22 @@ local function buildRooftop()
 	local tipU = tier.u + tier.w / 2 - 10
 	do
 		-- A water tank on the tier's roof under the jib's tip, a ladder up it, its lid by the jib.
-		local wx, wz = Metro.toWorld(tipU - 6, mastV)
+		-- (The tank a stud back from the jib's end, so its ladder up to the jib stands at that end:
+		-- climbed straight on it carries you onto the walkway, nothing over you. Studio, 2026-12-21:
+		-- beside the jib your head met it.)
+		local tankU = tipU - 7
+		local wx, wz = Metro.toWorld(tankU, mastV)
 		waterTank(wx, wz, jibY - 16, 5, "hop")
 		-- (From the deck: up a ladder on the tank's side.)
-		local lx, lz = Metro.toWorld(tipU - 6 + 5.9, mastV)
+		local lx, lz = Metro.toWorld(tankU + 5.9, mastV)
 		local li = ladder(lx, lz, tTop, jibY - 16, cityYaw(0, 1))
 		C.stands[#C.stands].via = "climb"
 		C.stands[#C.stands].ladder = li
 		-- Then a ladder from the lid up to the jib's walkway, at the tip.
-		local jx, jz = Metro.toWorld(tipU - 6 + 0.8, mastV + 3.2)
-		local li2 = ladder(jx, jz, jibY - 16, jibY, cityYaw(1, 0))
+		local jx, jz = Metro.toWorld(tipU - 8, mastV)
+		local li2 = ladder(jx, jz, jibY - 16, jibY, cityYaw(0, 1))
+		local tx0, tz0 = Metro.toWorld(tipU, mastV)
+		climbFrom(li2, tx0, tz0)
 		-- The jib: a lattice girder with a walkway on top (the stand), its tip over the tank.
 		local len = mastU - (tipU - 6)
 		local cx, cz = Metro.toWorld((mastU + tipU - 6) / 2, mastV)
@@ -1077,7 +1546,24 @@ local function buildRooftop()
 	local y = gTop
 	local ang = 0.6
 	local k = 5 -- (its first: a ladder up from the collar)
-	while y < sTop - 12 do
+	-- A platform out past a spire step at ang (r 10.8 to 16.6, level with it), on an arm.
+	-- (9 across: you step out onto it to one side of the ladder, at FOOT_T across, and come round
+	-- to face it from the outside; walking straight out from the step you'd meet it from the wrong
+	-- side, under the ring.)
+	local FOOT_T = 2.5
+	local function spirePoint(at: number, r: number, t: number): (number, number)
+		return sx + math.cos(at) * r - math.sin(at) * t, sz + math.sin(at) * r + math.cos(at) * t
+	end
+	local function spireFoot(at: number, top: number)
+		local fx, fz = sx + math.cos(at) * 13.7, sz + math.sin(at) * 13.7
+		stand("SpireFoot", fx, fz, top, 5.8, 9, 0.6, yawOf(math.cos(at), math.sin(at)), "#78909c", "DiamondPlate", "walk")
+		local bx, bz = sx + math.cos(at) * 10, sz + math.sin(at) * 10
+		put({ n = "SpireArm", s = "Block", x = bx, y = top - 0.9, z = bz, w = 12, h = 0.5, d = 0.5, ry = yawOf(math.cos(at), math.sin(at)), c = "#455a64", m = "Metal" })
+		-- (A rail round its outer end.)
+		local rx, rz = sx + math.cos(at) * 16.5, sz + math.sin(at) * 16.5
+		put({ n = "FootRail", s = "Block", x = rx, y = top + 2.4, z = rz, w = 0.2, h = 0.2, d = 9, ry = yawOf(math.cos(at), math.sin(at)), c = "#ffca28", m = "Metal", fine = true })
+	end
+	while y < sTop - 16 do
 		k += 1
 		local r = 8.5
 		ang += 1.15
@@ -1088,11 +1574,17 @@ local function buildRooftop()
 			if cl > 6 then
 				-- (From the last step: the ladder by it, the ring right over it.)
 				ang -= 1.15
-				local lx, lz = sx + math.cos(ang) * 5.2, sz + math.sin(ang) * 5.2
+				-- (From the last step out onto a little platform past it, the ladder at its inner end
+				-- climbed facing the spire, the ring right over the ladder's far side: up it straight
+				-- on and you step onto the ring. Studio, 2026-12-21: the old hatch through the ring
+				-- was too tight for an avatar.)
+				spireFoot(ang, y)
+				local lx, lz = spirePoint(ang, 11.8, FOOT_T)
 				local li = ladder(lx, lz, y, y + cl, yawOf(-math.sin(ang), math.cos(ang)))
-				climbFrom(li, sx, sz)
+				local cx0, cz0 = spirePoint(ang, 0, FOOT_T)
+				climbFrom(li, cx0, cz0)
 				y += cl
-				local px, pz = sx + math.cos(ang + 0.0) * 8.2, sz + math.sin(ang) * 8.2
+				local px, pz = spirePoint(ang, 8.2, FOOT_T)
 				local i = stand("SpireRing", px, pz, y, 5, 5, 0.6, yawOf(math.cos(ang), math.sin(ang)), "#90a4ae", "DiamondPlate", "climb")
 				C.stands[i].ladder = li
 				continue
@@ -1109,15 +1601,50 @@ local function buildRooftop()
 	end
 	-- The crow's nest: a ring platform round the spire's top, railed, a beacon on top.
 	local nestY = sTop + 1
-	-- (Its last step up: from the last spire step onto the nest.)
-	local li = ladder(sx + math.cos(ang + 0.6) * 5.2, sz + math.sin(ang + 0.6) * 5.2, y, nestY, yawOf(-math.sin(ang + 0.6), math.cos(ang + 0.6)))
-	climbFrom(li, sx, sz)
+	-- Its last step up: round to the middle of one of the nest's sides (it's square), out onto a
+	-- platform past the step, and up a ladder there in front of the nest's edge, straight on onto
+	-- it (Studio, 2026-12-21: the old ladder stood off the side of its ledge, under the nest).
+	local axis = -YAW -- (a side's normal, as an angle like ang)
+	local want = ang + 1.15
+	local side = axis + math.floor((want - axis) / HALF_PI + 0.5) * HALF_PI
+	local dA = side - ang
+	local steps = math.max(1, math.ceil(dA / 1.15))
+	for j = 1, steps do
+		-- (Level: the nest's floor is close over these, no room to jump up under it.)
+		local at = ang + dA * j / steps
+		local px, pz = sx + math.cos(at) * 8.5, sz + math.sin(at) * 8.5
+		stand("SpireStep", px, pz, y, 4.6, 4.2, 0.6, yawOf(math.cos(at), math.sin(at)), "#78909c", "DiamondPlate")
+		local bx, bz = sx + math.cos(at) * 5.2, sz + math.sin(at) * 5.2
+		put({ n = "SpireArm", s = "Block", x = bx, y = y - 0.8, z = bz, w = 3.6, h = 0.6, d = 0.6, ry = yawOf(math.cos(at), math.sin(at)), c = "#455a64", m = "Metal" })
+	end
+	ang = side
+	spireFoot(ang, y)
+	local nlx, nlz = spirePoint(ang, 12, FOOT_T)
+	local li = ladder(nlx, nlz, y, nestY, yawOf(-math.sin(ang), math.cos(ang)))
+	local ncx, ncz = spirePoint(ang, 0, FOOT_T)
+	climbFrom(li, ncx, ncz)
 	local nest = stand("CrowsNest", sx, sz, nestY, 22, 22, 1, YAW, "#546e7a", "DiamondPlate", "climb")
 	C.stands[nest].ladder = li
 	C.stands[nest].tag = "nest"
+	local uxw, uzw = math.cos(YAW), -math.sin(YAW) -- (city u and v, in the world)
+	local vxw, vzw = math.sin(YAW), math.cos(YAW)
 	for _, s in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local rx, rz = Metro.toWorld(spire.u + s[1] * 10.8, spire.v + s[2] * 10.8)
-		put({ n = "NestRail", s = "Block", x = rx, y = nestY + 2.2, z = rz, w = if s[1] ~= 0 then 0.25 else 22, h = 0.25, d = if s[1] ~= 0 then 22 else 0.25, ry = YAW, c = "#ffca28", m = "Metal" })
+		-- (A rail runs along v on a +-u side, along u on a +-v side; open where the ladder comes up.)
+		local ax, az = if s[1] ~= 0 then vxw else uxw, if s[1] ~= 0 then vzw else uzw
+		local t = (nlx - rx) * ax + (nlz - rz) * az
+		local off = ((nlx - rx) * (if s[1] ~= 0 then uxw else vxw) + (nlz - rz) * (if s[1] ~= 0 then uzw else vzw))
+		local spans = { { -11, 11 } }
+		if math.abs(off) < 2.5 then
+			spans = { { -11, t - 1.8 }, { t + 1.8, 11 } }
+		end
+		for _, sp in spans do
+			if sp[2] - sp[1] > 0.3 then
+				local m = (sp[1] + sp[2]) / 2
+				local len = sp[2] - sp[1]
+				put({ n = "NestRail", s = "Block", x = rx + ax * m, y = nestY + 2.2, z = rz + az * m, w = if s[1] ~= 0 then 0.25 else len, h = 0.25, d = if s[1] ~= 0 then len else 0.25, ry = YAW, c = "#ffca28", m = "Metal" })
+			end
+		end
 	end
 	-- (Rail posts at the corners and halfway along each side.)
 	for _, c in { { -1, -1 }, { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 } } do
