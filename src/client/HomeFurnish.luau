@@ -286,7 +286,8 @@ local function hideAbove(f: any, flat: any, frame: CFrame)
 				-- balconies and window frames, which a box query doesn't find.)
 				local p = frame:PointToObjectSpace(d.Position)
 				local ceiling = d.Name == "FlatCeiling" or d.Name == "Ceiling" or d.Name == "CorridorCeiling" or d.Name == "HallCeiling"
-				local here = math.abs(p.X) < f.W / 2 + 15 and math.abs(p.Z) < f.D / 2 + 15
+				-- (A flat over a shop has no storey box: its own size, shared/HomeStreet.)
+				local here = math.abs(p.X) < (f.W or flat.w) / 2 + 15 and math.abs(p.Z) < (f.D or flat.d) / 2 + 15
 				-- (Ceiling lights and mouldings too: they'd float over the room.)
 				if here and ((ceiling and math.abs(p.Y - 11.7) < 1) or p.Y - d.Size.Y / 2 > 10.9) then
 					hiddenAbove[d] = d.LocalTransparencyModifier
