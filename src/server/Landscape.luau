@@ -97,6 +97,10 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#f4f7fa"))
 	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromHex("#b9e1f5"))
+	-- The frozen lake is Terrain Ice (Glacier's white grain read as snowy sand from the bridge, Kegan
+	-- 2026-12-21), the same clear blue as the meadow's ponds (server/MeadowGround POND_COLOUR).
+	-- Keep tools/landfar/dump.luau in step.
+	terrain:SetMaterialColor(Enum.Material.Ice, Color3.fromHex("#8fc8e8"))
 	terrain.WaterColor = Color3.fromHex("#2f8fb5")
 	terrain.WaterTransparency = 0.35
 	terrain.WaterWaveSize = 0.08
@@ -218,7 +222,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
 			if frozen then
-				-- Winter: the lake is ice, out to a ragged line up its shores (Land.iceLine, not the
+				-- Winter: the lake is ice (Terrain Ice), out to a ragged line up its shores (Land.iceLine, not the
 				-- water's straight line along the cove's even beach, Studio 2026-12-21). At that line
 				-- the ice lies flush with the ground and rises to the lake's level (as the water's top
 				-- drawn, the same as before) as the ground falls away under it; no water under it.
@@ -262,7 +266,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	local y1 = math.ceil((top + V) / V) * V
 	local ny = (y1 - y0) // V
 	local material, occupancy = {}, {}
-	local Air, Water, Glacier = Enum.Material.Air, Enum.Material.Water, Enum.Material.Glacier
+	local Air, Water, Ice = Enum.Material.Air, Enum.Material.Water, Enum.Material.Ice
 	for u = 1, CHUNK do
 		local mx, ox = {}, {}
 		for y = 1, ny do
@@ -302,7 +306,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				local iced = if ice then math.clamp((ice - lo) / V, 0, 1) else 0
 				if iced > solid then
 					-- Winter's ice, solid down to the lake's bed.
-					material[u][y][v], occupancy[u][y][v] = Glacier, iced
+					material[u][y][v], occupancy[u][y][v] = Ice, iced
 				elseif solid > 0 then
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
