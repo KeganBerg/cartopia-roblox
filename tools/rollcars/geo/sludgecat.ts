@@ -1,7 +1,7 @@
 import { ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, rbox, beam, tube, wellX, type V3 } from './kit'
 
 // Sludgecat: Under Meridian's prize (Roblox only), a sewer-born street racer. A low, wide cat
@@ -22,14 +22,14 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const body = new Loft([
     bodyRing(fz, 0.3, 0.09, 0.13, 0.15, 0.12, 0.158, true),
     bodyRing(0.65, 0.37, 0.084, 0.16, 0.19, 0.16, 0.178, true),
-    bodyRing(0.56, 0.43, 0.078, 0.2, 0.24, 0.18, 0.19, true),
-    bodyRing(0.44, 0.44, 0.076, 0.23, 0.27, 0.2, 0.2, true),
+    bodyRing(0.56, 0.44, 0.078, 0.28, 0.31, 0.18, 0.19, true),
+    bodyRing(0.44, 0.45, 0.076, 0.31, 0.335, 0.2, 0.2, true),
     bodyRing(0.3, 0.42, 0.078, 0.236, 0.268, 0.21, 0.21, true),
     bodyRing(0.12, 0.392, 0.078, 0.232, 0.258, 0.22, 0.226, true),
     bodyRing(-0.06, 0.394, 0.078, 0.236, 0.262, 0.23, 0.238, true),
     bodyRing(-0.24, 0.424, 0.078, 0.256, 0.288, 0.24, 0.25, true),
-    bodyRing(-0.42, 0.446, 0.078, 0.264, 0.296, 0.24, 0.254, true),
-    bodyRing(-0.56, 0.44, 0.08, 0.262, 0.292, 0.235, 0.252, true),
+    bodyRing(-0.42, 0.456, 0.078, 0.315, 0.34, 0.24, 0.254, true),
+    bodyRing(-0.56, 0.45, 0.08, 0.305, 0.33, 0.235, 0.252, true),
     bodyRing(-0.65, 0.39, 0.092, 0.252, 0.28, 0.22, 0.244, true),
     bodyRing(tz, 0.35, 0.1, 0.24, 0.262, 0.2, 0.232, true),
   ], 5)
@@ -95,18 +95,19 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       drip(k, [x, 0.08, 0.27], 0.04)
     }
     // Slime running down the fenders.
-    for (const z of [0.4, -0.3, -0.55]) drip(k, [sd * (S.side(z) + 0.004), S.wallTop(z) - 0.02, z], 0.05)
+    for (const z of [0.16, -0.12]) drip(k, [sd * (S.side(z) + 0.004), S.wallTop(z) - 0.02, z], 0.05)
   }
 
   // The engine deck: black louvres over the motor, an ooze vent glowing through the middle one
   // (rebuilt 2026-12-21 for Kegan: the strapped-on barrel looked tacked on).
   if (!fit.hood) {
-    for (let i = 0; i < 5; i++) {
-      const z = -0.3 - i * 0.055
+    // (Behind the rear glass, which reaches back to z -0.43.)
+    for (let i = 0; i < 4; i++) {
+      const z = -0.47 - i * 0.045
       const y = S.y(0, z)
-      k.add('black', rbox(0.3 - i * 0.02, 0.012, 0.03, 0.004), [0, y + 0.006, z], [0.25, 0, 0])
+      k.add('black', rbox(0.26 - i * 0.02, 0.012, 0.026, 0.004), [0, y + 0.007, z], [0.25, 0, 0])
     }
-    k.add('mint', box(0.12, 0.004, 0.014), [0, S.y(0, -0.41) + 0.004, -0.41])
+    for (const z of [-0.4925, -0.5375]) k.add('mint', box(0.2, 0.004, 0.016), [0, S.y(0, z) + 0.004, z])
     // A black hood scoop and two nostril vents up front.
     const hz = 0.36
     k.add('black', rbox(0.12, 0.03, 0.14, 0.012), [0, S.y(0, hz) + 0.01, hz])
@@ -121,13 +122,15 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const wzz = tz + 0.06
     k.add('black', rbox(0.74, 0.016, 0.11, 0.006), [0, wy, wzz], [0.12, 0, 0])
     for (const sd of SIDES) {
-      k.add('black', rbox(0.012, 0.06, 0.14, 0.004), [sd * 0.37, wy - 0.01, wzz])
+      k.add('black', rbox(0.012, 0.05, 0.12, 0.004), [sd * 0.37, wy - 0.024, wzz])
       const y0 = S.y(sd * 0.2, tz + 0.14)
-      tube(k, 'black', [[sd * 0.2, y0, tz + 0.14], [sd * 0.2, y0 + 0.07, tz + 0.12], [sd * 0.2, wy + 0.02, wzz + 0.01]], 0.01, 10, 8)
+      tube(k, 'black', [[sd * 0.2, y0, tz + 0.14], [sd * 0.2, y0 + 0.07, tz + 0.12], [sd * 0.2, wy - 0.01, wzz + 0.01]], 0.01, 10, 8)
     }
     const ty0 = S.y(0, tz + 0.06)
-    const pts: V3[] = [[0, ty0, tz + 0.06], [0, ty0 + 0.04, tz + 0.0], [0, ty0 + 0.1, tz - 0.01], [0, wy - 0.012, wzz + 0.02]]
+    const pts: V3[] = [[0, ty0, tz + 0.06], [0, ty0 + 0.04, tz + 0.0], [0, ty0 + 0.1, tz - 0.01], [0, wy - 0.02, wzz + 0.02]]
     tube(k, 'paint', pts, 0.018, 16, 10)
+    // (A black mount under the blade that the tail runs into.)
+    k.add('black', rbox(0.06, 0.024, 0.07, 0.008), [0, wy - 0.016, wzz + 0.01], [0.12, 0, 0])
   }
 
   // Back: paw-print tail lamps, the plate, a grate diffuser.
@@ -185,11 +188,10 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
       beam(k, 'black', [sd * (S.side(z0) + 0.003), 0.14, z0], [sd * (S.side(z1) + 0.003), 0.14, z1], 0.006, 0.05)
     }
   }
-  // Black side skirts under the drain pipes, and canards on the nose's corners.
+  // Black side skirts under the drain pipes.
   for (const sd of SIDES) {
     if (!fit.kit) {
       k.add('black', rbox(0.02, 0.03, 0.56, 0.006), [sd * (S.side(0) - 0.004), 0.075, -0.02])
-      k.add('black', slab([[0, 0], [0.07, 0], [0.07, 0.025]], 0.006), [sd * (S.side(0.62) - 0.01), 0.12, 0.62], [0, sd * Math.PI / 2, 0])
     }
   }
 
