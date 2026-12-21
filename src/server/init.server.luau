@@ -2897,6 +2897,8 @@ do
 	require(script.IceKeep).start(remotes, sideQuests)
 	-- The Keeper's Pipes' pressure run (server/GusPipes).
 	require(script.GusPipes).start(remotes, sideQuests)
+	-- Sal's safe on the Skyframe's Floor 12 (server/Skyframe).
+	require(script.Skyframe).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any

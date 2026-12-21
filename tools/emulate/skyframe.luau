@@ -26,7 +26,7 @@ local function hex(c)
 	return string.lower(string.gsub(c, "#", ""))
 end
 local function add(p)
-	if p.t == 1 then
+	if p.t == 1 and not p.text then
 		return
 	end
 	local r = p.r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
@@ -39,7 +39,7 @@ local function add(p)
 		transparency = p.t or 0,
 	}
 	if p.text then
-		q.text = { text = p.text, face = p.textFace or "Front", fg = hex(p.tc or "#ffffff"), bg = hex(p.c), font = if p.font == "hand" then "PermanentMarker" else "LuckiestGuy" }
+		q.text = { text = p.text, face = p.textFace or "Front", fg = hex(p.tc or "#ffffff"), bg = hex(p.c), font = if p.font == "hand" then "PermanentMarker" else "LuckiestGuy", clear = p.t == 1 }
 	end
 	table.insert(parts, q)
 end
@@ -86,8 +86,51 @@ if FAR then
 		add(p)
 	end
 else
+	-- The flags posed as client/Skyframe flies them: WIND=calm|warn|blow (blowing toward +a).
+	local WIND = process.env.WIND or "calm"
+	local function mul(m, n)
+		local o = {}
+		for i = 0, 2 do
+			for j = 0, 2 do
+				o[i * 3 + j + 1] = m[i * 3 + 1] * n[j + 1] + m[i * 3 + 2] * n[j + 4] + m[i * 3 + 3] * n[j + 7]
+			end
+		end
+		return o
+	end
+	local function flagPose(p)
+		local i, j = string.match(p.tag or "", "^flag:(%d+):(%d+)$")
+		if not i then
+			return
+		end
+		i, j = tonumber(i), tonumber(j)
+		local f = Sky.FLAGS[i]
+		local x0, _, z0 = Sky.at(0, 0, 0)
+		local x1, _, z1 = Sky.at(1, 0, if WIND == "calm" then 0.4 else 0)
+		local yaw = math.atan2(-(z1 - z0), x1 - x0)
+		local droop = if WIND == "calm" then -1.15 elseif WIND == "warn" then -0.4 else -0.06
+		local qx, qy, qz = Sky.at(f.a, f.y + Sky.FLAG_POLE - 0.2, f.l)
+		for k = 1, j do
+			local sg = Sky.FLAG_SEGS[k]
+			local yy = yaw + (if WIND == "warn" then 0.3 * math.sin(k * 1.7) else 0.08 * math.sin(k))
+			local cy, sy, cd, sd = math.cos(yy), math.sin(yy), math.cos(droop), math.sin(droop)
+			local R = mul({ cy, 0, sy, 0, 1, 0, -sy, 0, cy }, { cd, -sd, 0, sd, cd, 0, 0, 0, 1 })
+			local function rot(v)
+				return R[1] * v[1] + R[2] * v[2] + R[3] * v[3], R[4] * v[1] + R[5] * v[2] + R[6] * v[3], R[7] * v[1] + R[8] * v[2] + R[9] * v[3]
+			end
+			if k == j then
+				local cx, cyy, cz = rot({ Sky.FLAG_SEG / 2, -sg.h / 2, 0 })
+				p.x, p.y, p.z, p.r = qx + cx, qy + cyy, qz + cz, R
+			end
+			local ex, ey, ez = rot({ Sky.FLAG_SEG, 0, 0 })
+			qx, qy, qz = qx + ex, qy + ey, qz + ez
+		end
+	end
 	for _, p in Sky.pieces() do
 		if not (PHONE and p.tier == "fine") then
+			if p.tag and string.sub(p.tag, 1, 5) == "flag:" then
+				p = table.clone(p)
+				flagPose(p)
+			end
 			add(p)
 		end
 	end
@@ -147,6 +190,14 @@ local VIEWS = {
 	inside = { W(49, Sky.SLEW_Y + 6, 11), W(64.5, Sky.SLEW_Y + 1.5, 12), 40 },
 	jib = { W(40, Sky.SLEW_Y + 60, -90), W(-60, Sky.SLEW_Y, 0), 45 },
 	far = { W(-1600, 300, 900), W(0, 300, 0), 30 },
+	-- Sal's safe, its code's painted numbers, the board that sends you there, the wind flags.
+	safe = { W(1, F(12) + 4.5, 21), W(0, F(12) + 2.2, 13.5), 45 },
+	safeside = { W(6, F(12) + 5, 19), W(0, F(12) + 2, 13.5), 50 },
+	board = { W(-61, 35.5, -68.5), W(-61, 35.2, -74.6), 55 },
+	mark4 = { W(-21, F(4) + 5.5, 12), W(-24, F(4) + 4.6, 22.5), 50 },
+	mark8 = { W(21, F(8) + 5.5, 36), W(24, F(8) + 4.6, 25.5), 50 },
+	mark12 = { W(-21, F(12) + 5.5, -36), W(-24, F(12) + 4.6, -25.5), 50 },
+	flags = { W(-10, F(30) + 6, 30), W(-47, F(30) + 6, 47), 50 },
 }
 for name, v in VIEWS do
 	fs.writeFile(`build/skyframe-{name}-cam.json`, serde.encode("json", { from = v[1], at = v[2], fov = v[3], far = 9000 }))

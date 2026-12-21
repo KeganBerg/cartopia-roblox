@@ -1131,14 +1131,17 @@ local function build(): { Quest }
 		end
 		local gap, desk, sw, ch = Skyframe.GAP, Skyframe.DESK, Skyframe.SWITCH, Skyframe.CHEST
 		local C = Skyframe.CHECKS
+		-- (The switch only turns once Sal's safe is open: server/Skyframe marks it.)
+		local switch = at(sw.a, sw.y, sw.l, "The key turns and the hoist hums into life. Ride the cage up to Floor 24. Up on the bare steel, watch the flags: when they whip, get by a column!", floor(12), 10)
+		switch.needs = Skyframe.SAFE_KEY
 		table.insert(quests, {
 			id = "skyframe",
 			name = "The Skyframe",
 			secret = true,
 			steps = {
 				at(gap.a + 22, G, gap.l, "Behind the hoarding: a whole building site, left as it was. The site office might say where the way up starts.", { G - 2, G + 9 }),
-				at(desk.a, desk.y, desk.l, "The HOIST KEY! The hoist runs from Floor 12. Up the scaffold to Floor 4, then find each floor's way up.", { desk.y + 0.5, desk.y + 7 }, 8),
-				at(sw.a, sw.y, sw.l, "The key turns and the hoist hums into life. Ride the cage up to Floor 24.", floor(12), 10),
+				at(desk.a, desk.y, desk.l, "No key on the desk. Sal's whiteboard: it's locked in a safe on Floor 12, and the code is Sal's BOXED numbers on Floors 4, 8 and 12. Up the scaffold, and look closely.", { desk.y + 0.5, desk.y + 7 }, 8),
+				switch,
 				at(C[4].a, Skyframe.floorY(24), C[4].l, "The concrete ends at Floor 24. Bare steel from here: beams, ladders, the crane's swinging load.", floor(24)),
 				at(C[5].a, Skyframe.floorY(32), C[5].l, "Floor 32. The goods hoist on the far side runs up to 36. Mind the loose planks.", floor(32)),
 				at(C[6].a, Skyframe.floorY(40), C[6].l, "Topped out, Floor 40! Across the crane's tie and up its mast to the cab.", floor(40)),
