@@ -1256,6 +1256,15 @@ local function buildCave(): { Piece }
 		put(list, nil, "Plinth", "Cylinder", px, py + 1, pz, rotZ(math.pi / 2), 2, 28, 28, "#8aa2b8", "Marble", { solid = true })
 		put(list, nil, "IceBlock", "Block", px, py + 7.2, pz, rotY(0.5), 26, 10.4, 14, "#d9f5ff", "Glass", { t = 0.55, solid = true, tag = "carIce" })
 		put(list, nil, "Glow", "Ball", px, py + 22, pz, ID, 1, 1, 1, "#bfefff", "Neon", { t = 1, light = { colour = "#7fd8ff", range = 40, brightness = 2.5 } })
+		-- Holt's own car, stuck fast for good (the prize is the Glacier at the top of the Deep Freeze):
+		-- his note on a stake by the plinth, facing the chest, so nobody hunts for a way to win it.
+		do
+			local sx, sz = px - 15.2, pz + 5
+			local fr = frame(sx, py, sz, rotY(math.pi / 2))
+			put(list, fr, "NoteStake", "Block", 0, 1.6, 0.25, ID, 0.35, 3.2, 0.35, "#6b4a2b", "WoodPlanks")
+			put(list, fr, "NoteBoard", "Block", 0, 3.6, 0, rotX(0.15), 4.6, 2.6, 0.22, "#9a6a3c", "WoodPlanks")
+			put(list, fr, "Note", "Block", 0, 3.6, -0.12, rotX(0.15), 4.2, 2.2, 0.05, "#efe3c2", "Fabric", { text = "MY WRAITH. Froze solid. Leave her be. THEIR car waits higher up. - Holt", textFace = "Front", tc = "#3a2a14", font = "hand" })
+		end
 		-- The chest.
 		local c = IceCave.CHEST
 		local fr = frame(c.x, c.y, c.z, rotY(math.pi + 0.5))

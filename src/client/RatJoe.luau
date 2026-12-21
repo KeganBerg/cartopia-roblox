@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Sewer")) :: any
 local Joe = require(Shared:WaitForChild("RatJoe")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
@@ -281,16 +282,8 @@ crownRoom = function(f: Instance, c: CFrame)
 	part(f, "ThroneTop", Vector3.new(2, 2, 2), th * CFrame.new(0, 12.4, 2.6) * CFrame.Angles(0, math.pi / 4, math.pi / 4), GOLD, "Metal")
 	local name = part(f, "KingSign", Vector3.new(12, 2.2, 0.3), c * CFrame.new(0, 16.4, CD - 0.2), "#3b2a1c", "WoodPlanks")
 	env.sign(name, "KING JOE", "#ffd23f", Enum.NormalId.Front)
-	-- The pedestal and the crown, in a spotlight.
-	local mid = c * CFrame.new(0, 0, CD / 2)
-	part(f, "PedestalFoot", Vector3.new(4.4, 0.8, 4.4), mid * CFrame.new(0, 0.4, 0), "#59615f", "Marble", nil, true)
-	part(f, "Pedestal", Vector3.new(3, 3.4, 3), mid * CFrame.new(0, 2.5, 0), "#d9d2c5", "Marble", nil, true)
-	part(f, "PedestalTop", Vector3.new(3.8, 0.5, 3.8), mid * CFrame.new(0, 4.45, 0), "#59615f", "Marble")
-	part(f, "Pillow", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(0, 5.1, 0), "#7a1f2a", "Fabric")
-	for _, k in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
-		part(f, "Tassel", Vector3.new(0.3, 0.6, 0.3), mid * CFrame.new(k[1] * 1.55, 4.7, k[2] * 1.55), GOLD, "Fabric")
-	end
-	local crown = mid * CFrame.new(0, 6.6, 0)
+	-- The crown on Joe's throne, on its cushion.
+	local crown = th * CFrame.new(0, 5.25, 0.1)
 	part(f, "KingCrown", Vector3.new(1.9, 3.4, 3.4), crown * CFrame.Angles(0, 0, HALF_PI), GOLD, "Metal", Enum.PartType.Cylinder)
 	part(f, "CrownVelvet", Vector3.new(2.9, 1.4, 2.9), crown * CFrame.new(0, 0.6, 0), "#a3192c", "Fabric", Enum.PartType.Ball)
 	for k = 0, 7 do
@@ -299,22 +292,75 @@ crownRoom = function(f: Instance, c: CFrame)
 		part(f, "CrownPearl", Vector3.new(0.4, 0.4, 0.4), crown * CFrame.new(math.cos(a) * 1.5, 2.2, math.sin(a) * 1.5), "#f5f1e6", "SmoothPlastic", Enum.PartType.Ball)
 		part(f, "CrownJewel", Vector3.new(0.45, 0.45, 0.45), crown * CFrame.new(math.cos(a) * 1.75, 0.1, math.sin(a) * 1.75), if k % 2 == 0 then "#e53935" else "#2f80ed", "Neon", Enum.PartType.Ball)
 	end
+	-- The prize itself, in the spotlight on a turntable dais in the middle of the room: the
+	-- quest's car (shared/SideQuests prize.car), so players see exactly what they win, through the
+	-- bars before the rematch and up close after it. A ring in its aura's colour round the dais.
+	local quest = Quests.byId.sewer
+	local carId = quest and quest.prize and quest.prize.car or "sludgecat"
+	local auraColour = "#7cff3a"
+	for _, t in RollOdds.SECRET_AURAS do
+		if quest and quest.prize and t.id == quest.prize.aura then
+			auraColour = t.color
+		end
+	end
+	local mid = c * CFrame.new(0, 0, Layout.CROWN_SHOW_Z)
+	local DR = Layout.CROWN_SHOW_R
+	part(f, "DaisBase", Vector3.new(0.5, DR * 2, DR * 2), mid * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, HALF_PI), "#2b2230", "Marble", Enum.PartType.Cylinder, true)
+	part(f, "DaisTrim", Vector3.new(0.18, DR * 2 + 0.3, DR * 2 + 0.3), mid * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, HALF_PI), GOLD, "Metal", Enum.PartType.Cylinder)
+	part(f, "DaisTop", Vector3.new(0.4, DR * 2 - 0.8, DR * 2 - 0.8), mid * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a2f42", "Marble", Enum.PartType.Cylinder, true)
+	local glow = part(f, "DaisGlow", Vector3.new(0.06, DR * 2 - 1.2, DR * 2 - 1.2), mid * CFrame.new(0, 0.93, 0) * CFrame.Angles(0, 0, HALF_PI), auraColour, "Neon", Enum.PartType.Cylinder)
+	glow.Transparency = 0.82
+	part(f, "DaisInner", Vector3.new(0.12, DR * 2 - 2.6, DR * 2 - 2.6), mid * CFrame.new(0, 0.97, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a2f42", "Marble", Enum.PartType.Cylinder)
+	-- Its name on a gold plate at the dais's front, facing the door.
+	local plateAt = mid * CFrame.new(0, 0, -DR - 0.9)
+	part(f, "PlatePost", Vector3.new(0.5, 2.4, 0.5), plateAt * CFrame.new(0, 1.2, 0.2), GOLD, "Metal")
+	local plate = part(f, "NamePlate", Vector3.new(6.4, 1.6, 0.3), plateAt * CFrame.new(0, 2.6, 0) * CFrame.Angles(0.35, 0, 0), "#2a1f14", "Metal")
+	part(f, "PlateFrame", Vector3.new(6.8, 2, 0.2), plateAt * CFrame.new(0, 2.6, 0.12) * CFrame.Angles(0.35, 0, 0), GOLD, "Metal")
+	local okName, Data = pcall(function()
+		return require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+	end)
+	local def = okName and Data and Data.carDef and Data.carDef(carId)
+	local carName = if def and def.name and def.name ~= "Coming soon" then def.name else "Sludgecat"
+	env.sign(plate, string.upper(carName), auraColour, Enum.NormalId.Front)
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local Kit = require(script.Parent.ArcadeKit) :: any
+			local col = if def and def.colors and def.colors[1] then def.colors[1] else "#3fbf3a"
+			local m = Kit.car({ model = carId, color = col }, Layout.CROWN_SHOW_LEN, Layout.CROWN_SHOW_LEN * 0.58, f)
+			m.Name = "PrizeCar"
+			m:PivotTo(mid * CFrame.new(0, 1.03, 0) * CFrame.Angles(0, math.pi + 0.25, 0))
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanTouch = false
+				end
+			end
+		end)
+		if not ok then
+			warn("RatJoe: prize car:", err)
+		end
+	end)
 	local beam = part(f, "Spot", Vector3.new(1.4, 0.4, 1.4), mid * CFrame.new(0, CH - 0.3, 0), "#fff3c4", "Neon")
 	local spot = Instance.new("SpotLight")
 	spot.Face = Enum.NormalId.Bottom
-	spot.Angle = 40
-	spot.Range = 24
-	spot.Brightness = 4
+	spot.Angle = 50
+	spot.Range = 26
+	spot.Brightness = 3.5
 	spot.Color = Color3.fromHex("#fff0c8")
 	spot.Parent = beam
-	local ring = part(f, "SpotRing", Vector3.new(0.06, 7, 7), mid * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, HALF_PI), "#ffe08a", "Neon", Enum.PartType.Cylinder)
-	ring.Transparency = 0.6
 	-- Gold along the walls, coins on top; two open chests spilling gold; gem clusters.
 	for k = 1, 10 do
 		local side = if k % 2 == 0 then 1 else -1
 		local z = 4 + (math.floor((k - 1) / 2)) * 4.4 + Layout.hash(k, 61) * 1.5
 		local sz = 2.6 + Layout.hash(k, 62) * 2.4
 		local x = side * (CW / 2 - 2.4 - Layout.hash(k, 63) * 1.2)
+		-- (Kept off the prize car's dais: pushed to the wall, then made smaller if it still reaches.)
+		local clear = Layout.CROWN_SHOW_R + 0.4
+		if math.sqrt(x * x + (z - Layout.CROWN_SHOW_Z) ^ 2) - sz * 0.8 < clear then
+			x = side * (CW / 2 - 2)
+			local room = math.sqrt(x * x + (z - Layout.CROWN_SHOW_Z) ^ 2) - clear
+			sz = math.max(1.8, math.min(sz, room / 0.8))
+		end
 		local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), c * CFrame.new(x, sz * 0.22, z), GOLD, "Metal")
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
