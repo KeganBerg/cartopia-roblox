@@ -2250,6 +2250,8 @@ placeInCar = function(player: Player, cf: CFrame): boolean
 	if not character or not slotOf(player) then
 		return false
 	end
+	-- (The ground there first, if the server is still building it: Landscape.prepare.)
+	pcall(Landscape.prepare, cf.Position)
 	pcall(function()
 		player:RequestStreamAroundAsync(cf.Position, 10)
 	end)
@@ -3850,9 +3852,13 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				-- (The client keeps its driving camera: "drive", not the walking one.)
 				return "drive", nil
 			end
+			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
+			pcall(Landscape.prepare, at)
+			if not player.Parent or player.Character ~= character then
+				return nil, "gone"
+			end
 			Drive.set(player, false)
 			setVisiting(player, nil)
-			local at = Vector3.new(spot.x, spot.y + 4, spot.z)
 			character:PivotTo(CFrame.lookAt(at, Vector3.new(spot.lx, at.Y, spot.lz)))
 			return true, nil
 		elseif op == "subway" and type(arg) == "number" then

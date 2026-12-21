@@ -1471,7 +1471,9 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			-- gravel verge (kept clear in winter too: it shows the way).
 			local edge = Landscape.OLD_HALF + 1.6 * (fbm(x / 16, z / 16, 410, 2) - 0.5) * 2
 			if s.road < edge then
-				return if s.road < edge - 2 and fbm(x / 7, z / 7, 411, 2) > 0.74 then "Ground" else "Asphalt"
+				-- (The potholes are filled with grey stone: Ground, the meadow's earth, read as a patch
+				-- of grass in the road, Studio 2026-12-21.)
+				return if s.road < edge - 2 and fbm(x / 7, z / 7, 411, 2) > 0.74 then "Slate" else "Asphalt"
 			end
 			if s.road < Landscape.OLD_GRAVEL then
 				return "Ground"
