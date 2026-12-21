@@ -69,6 +69,17 @@ function Splash.start()
 			Pictures.resolve(art.id)
 		end
 	end
+	-- The plot picker's map and town pictures (Shared.PlotMapArt, client/Popups/Claim).
+	local okPlots, plots = pcall(function()
+		return require(ReplicatedStorage.Shared:WaitForChild("PlotMapArt", 5) :: ModuleScript) :: any
+	end)
+	if okPlots and type(plots) == "table" then
+		for _, id in { plots.id, plots.town } do
+			if type(id) == "number" and id ~= 0 then
+				Pictures.resolve(id)
+			end
+		end
+	end
 end
 
 -- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.
