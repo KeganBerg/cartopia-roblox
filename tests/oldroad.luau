@@ -190,6 +190,10 @@ return function(test)
 			off("golden key", x, z, 18)
 		end
 		for _, q in SideQuests.LIST do
+			-- (The Midnight Run's own steps are on the old road and its verges: tests/midnightrun.)
+			if q.id == "midnight" then
+				continue
+			end
 			for i = 1, #q.steps do
 				local x, _, z = SideQuests.target(q, i)
 				if x then

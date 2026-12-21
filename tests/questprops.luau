@@ -86,7 +86,9 @@ return function(test)
 			assert(SideQuests.byId[g.quest], `{g.id}'s quest {g.quest}`)
 			total += #g.pieces
 		end
-		assert(total < 2500, `{total} pieces in all`)
+		-- (Only groups within PROP_DRAW of the camera are built; the Midnight Run's arches and board
+		-- along the Old Road took it past 2,500 in 2026-12.)
+		assert(total < 3100, `{total} pieces in all`)
 	end)
 
 	-- (A sign's words go on its Front face, w by h: on a board turned edge on they'd sit on a sliver,

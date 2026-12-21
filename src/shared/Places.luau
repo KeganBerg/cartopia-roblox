@@ -372,7 +372,7 @@ Places.RUMOURS = {
 	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Meridian's tallest tower keeps going up" },
 	-- (The Old Meridian Road out of the ring road's -x/-z corner, under the mountains to Highvale:
 	-- shared/Landscape.OLD_ROAD, shared/OldRoad.)
-	{ id = "tunnel", icon = "🚇", text = "Old truckers say the ring road's corner facing the city towers was never a dead end" },
+	{ id = "tunnel", icon = "🚇", text = "Truckers say the ring road's dead end by the city towers once hosted midnight races" },
 	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
 	{ id = "cove", icon = "🏴‍☠️", text = "Fishermen on the lake bridge see a lantern at night in an old wreck's crow's nest" },
 	-- (The Meridian Museum in the old town, shared/Museum: its famous painting is missing.)
