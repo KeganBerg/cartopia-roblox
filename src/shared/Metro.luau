@@ -2739,6 +2739,17 @@ end
 -- more), else a loft.
 local FLAT_EVERY = 6
 Metro.FLAT_EVERY = FLAT_EVERY
+-- (Since 2026-12-21 the flats over cafes, market shops, neon fronts, boutiques and Old Town shops
+-- are about twice as wide (shared/Homes.TIERS): only shops at least { width } wide get one, one
+-- in { every } of those, so there are about as many as before. A shop's width is its flat's + 4.)
+local FLAT_WIDE: { [string]: { number } } = {
+	cafe = { 44, 2 },
+	market = { 48, 2 },
+	neon = { 44, 3 },
+	duplex = { 60, 1 },
+	townhouse = { 64, 1 },
+}
+Metro.FLAT_WIDE = FLAT_WIDE
 local FLATS: { { [string]: any } }? = nil
 
 -- Is the pad at (pu, pv) (city frame) at least 4 studs clear of every street thing round it (lamps,
@@ -2779,7 +2790,24 @@ function Metro.flats(): { { [string]: any } }
 			end
 			for k, u in Storefront.units(l) do
 				local n = l.storeys[k]
-				if not n or u.kind == "lobby" or hash(u.seed, 700) >= 1 / FLAT_EVERY then
+				if not n or u.kind == "lobby" then
+					continue
+				end
+				local style = Storefront.style(u.kind, u.seed, u.district)
+				local tier = "loft"
+				if style == "cafe" then
+					tier = "cafe"
+				elseif style == "market" then
+					tier = "market"
+				elseif style == "neon" or style == "diner" then
+					tier = "neon"
+				elseif style == "boutique" and n >= 2 then
+					tier = "duplex"
+				elseif l.district == "old" and (style == "brick" or style == "timber" or style == "stone") and n >= 3 then
+					tier = "townhouse"
+				end
+				local wide = FLAT_WIDE[tier]
+				if hash(u.seed, 700) >= 1 / (if wide then wide[2] else FLAT_EVERY) or (wide and u.w < wide[1]) then
 					continue
 				end
 				-- What's on the sidewalk round this block (once per block): street furniture pieces
@@ -2803,19 +2831,6 @@ function Metro.flats(): { { [string]: any } }
 						table.insert(list, { su, sv, 8, 8 })
 					end
 					nearby = list
-				end
-				local style = Storefront.style(u.kind, u.seed, u.district)
-				local tier = "loft"
-				if style == "cafe" then
-					tier = "cafe"
-				elseif style == "market" then
-					tier = "market"
-				elseif style == "neon" or style == "diner" then
-					tier = "neon"
-				elseif style == "boutique" and n >= 2 then
-					tier = "duplex"
-				elseif l.district == "old" and (style == "brick" or style == "timber" or style == "stone") and n >= 3 then
-					tier = "townhouse"
 				end
 				-- The shop's front in the city's frame: its middle, out and along.
 				local fu, fv = u.face[1], u.face[2]
