@@ -3122,6 +3122,38 @@ ____exports.CARS = {
         skill = "slipstream",
         likes = {"waterpark", "haunted", "market"},
         colors = {"#4a2c17", "#1b2a3a", "#c9a24a"}
+    },
+    {
+        id = "gusher",
+        name = "Gusher",
+        body = "gusher",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 135,
+        grip = 118,
+        weight = 34,
+        skill = "torque",
+        likes = {"garage", "diner", "hq"},
+        colors = {"#2f5f86", "#e9dcb5", "#b3261e"}
+    },
+    {
+        id = "nightrunner",
+        name = "Night Runner",
+        body = "nightrunner",
+        price = 550000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 131,
+        grip = 117,
+        weight = 29,
+        skill = "slipstream",
+        likes = {"diner", "garage", "motel"},
+        colors = {"#1b2444", "#0b0e1a", "#e9dcb5"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
