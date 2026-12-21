@@ -147,6 +147,7 @@ RollOdds.AURA_NAMES = {
 	spectre = "Spectre",
 	staticfield = "Static",
 	lamplight = "Lamplight",
+	taillights = "Tail Lights",
 }
 
 -- The machine's three kinds of roll.
@@ -276,6 +277,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "staticfield", name = "Static", x = 0, color = "#4dff88", luck = 1.8, secret = true, cars = { "staticfield" } },
 	-- The Keeper's Pipes' (Kegan picked the full prize 2026-12-21: x1.5).
 	{ id = "lamplight", name = "Lamplight", x = 0, color = "#ffc070", luck = 1.5, secret = true, cars = { "lamplight" } },
+	-- The Midnight Run's (Kegan picked the small secret bundle 2026-12-21: x1.5).
+	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

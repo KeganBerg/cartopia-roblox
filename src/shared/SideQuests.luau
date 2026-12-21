@@ -115,6 +115,12 @@ local Bunker = (
 		else (require :: any)("./Bunker")
 ) :: any
 
+local MidnightRun = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MidnightRun"))
+		else (require :: any)("./MidnightRun")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -928,6 +934,48 @@ local function build(): { Quest }
 			finish = "Secret Side Quest found!",
 			title = "Keeper's Friend",
 			prize = { car = "gusher", aura = "lamplight", coins = 175000, gems = 1750 },
+		})
+	end
+	-- Secret: the Midnight Run (shared/MidnightRun). The Hollow Peak Tunnel's old night-racing
+	-- board stands dark by the road short of the west portal; its three fuses are where Mack's
+	-- notes say, and with them back the board lights up for the run: the start gantry at the ring
+	-- road's end, the tunnel gate inside GATE_PAR seconds, the finish arch at the Farm Loop end
+	-- inside FINISH_PAR more. Kegan's picks (2026-12-21): a real challenge, and the small secret
+	-- bundle: the Night Runner (PI 121), Tail Lights (x1.5), 150,000 coins, 1,500 gems, Night Driver.
+	do
+		local sp = MidnightRun.spots()
+		local function at(k: number, text: string, o: { [string]: any }?): Step
+			local p = sp[k]
+			local st: Step = { x = p.x, y = p.y, z = p.z, reach = p.reach, band = p.band, text = text }
+			for key, x in o or {} do
+				(st :: any)[key] = x
+			end
+			return st
+		end
+		local gate, finish = MidnightRun.GATE_PAR, MidnightRun.FINISH_PAR
+		table.insert(quests, {
+			id = "midnight",
+			name = "The Midnight Run",
+			secret = true,
+			steps = {
+				at(1, "An old timing board by the road, dark: MIDNIGHT RUN, BEAT THE BOARD. Its three fuses are gone. Scratched on the fuse box: \"SPARE IN THE BOX BY THE FIRST SOS CABINET. MACK.\""),
+				at(2, "A spare fuse! Tucked behind it, Mack's card: \"THE TRUCK QUIT ON THE CITY SIDE OF THE PEAK, OFF THE ROAD ON THE LEFT. THE OTHER FUSE IS STILL IN IT.\"", { hidden = true }),
+				at(3, "The crew's old timing truck, HOLLOW PEAK RACING on its doors, and a fuse still in its box! Under the seat, a note: \"LAST ONE'S IN THE LAMP POST THAT FELL, PAST THE FAR END, TOWARD THE FARMS.\"", { hidden = true }),
+				at(4, "The last fuse, in the fallen lamp post's panel! Take all three back to the timing board.", { hidden = true }),
+				at(5, `The board lights up! Start under the gantry at the ring road's end, through the tunnel gate in {gate} seconds, then the finish arch at the Farm Loop end in {finish} more. Boost all the way!`),
+				at(6, `GO! {gate} seconds to the tunnel gate!`),
+				at(7, `Through the gate! {finish} seconds to the finish arch at the far end!`, {
+					timed = gate,
+					late = "Too slow! Back under the start gantry for another go.",
+				}),
+				at(8, "You beat the board! The Night Runner, Tail Lights and the crew's prize purse are yours, Night Driver.", {
+					timed = finish,
+					late = "Too slow! Back to the tunnel gate and run the rest again.",
+				}),
+			},
+			finish = "Secret Side Quest found!",
+			title = "Night Driver",
+			prize = { car = "nightrunner", aura = "taillights", coins = 150000, gems = 1500 },
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,

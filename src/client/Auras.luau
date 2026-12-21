@@ -973,6 +973,32 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.3, colors = { "#fff4d6", "#ffc070", "#6e4a1e" } },
 	},
+	-- The Midnight Run's (shared/SideQuests "midnight"): Tail Lights. Red tail-light streaks
+	-- circling you like cars round a night track, a warm headlight glow, sparks off the tarmac and
+	-- a white dashed road line turning underfoot.
+	taillights = {
+		colors = { "#fff1e6", "#ff2a3a", "#1a0f24" },
+		blurb = "Tail Lights: red streaks circling you like a night race, a headlight glow and sparks off the road",
+		icon = GLOW,
+		emit = {
+			{ at = V(0, 0.3, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 6, 7.5 }, light = 0.5, colors = { "#ff5a4a" }, locked = true },
+			-- Sparks thrown off the road surface.
+			{ at = V(0, FEET + 0.2, 0), tex = SPARK, rate = 8, life = { 0.4, 0.7 }, speed = { 3, 6 }, spread = 60, size = { 0.3, 0.05 }, accel = V(0, -14, 0), light = 1, colors = { "#fff4d6", "#ffb04a" } },
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 3, life = { 0.9, 1.3 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ff8a8a" } },
+			flatRing(FEET + 0.06, 2.8, { "#ffffff", "#ff2a3a" }, 0.8),
+			disc({ "#ff2a3a" }, 8, 0.55),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3.1, width = 0.22, colors = { "#ffffff", "#ffffff" }, spin = 1.2 },
+			{ y = -0.4, r = 2.5, width = 0.14, colors = { "#ff2a3a", "#7a0f1c" }, tilt = 10, spin = 1.8 },
+		},
+		orbits = {
+			-- Tail lights lapping you, the fast pair and a slower one higher up.
+			{ n = 2, r = 2.6, y = -1.4, speed = 2.2, tilt = 6, emit = comet({ "#ffd0d0", "#ff2a3a" }, 1, 1) },
+			{ n = 1, r = 2.1, y = 0.7, speed = -1.5, tilt = -12, emit = comet({ "#fff1e6", "#ff5a4a" }, 0.8, 1) },
+		},
+		trail = { width = 3.4, life = 1.4, colors = { "#fff1e6", "#ff2a3a", "#1a0f24" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.

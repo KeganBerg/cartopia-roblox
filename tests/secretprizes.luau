@@ -27,6 +27,8 @@ local WANT = {
 	bunker = { car = "ironcurtain", aura = "staticfield", coins = 600000, gems = 6000, luck = 1.8 },
 	-- The Keeper's Pipes (Kegan picked the full prize, 2026-12-21 16:39 UTC).
 	gus = { car = "gusher", aura = "lamplight", coins = 175000, gems = 1750, luck = 1.5 },
+	-- The Midnight Run (Kegan picked the small secret bundle, 2026-12-21 18:23 UTC).
+	midnight = { car = "nightrunner", aura = "taillights", coins = 150000, gems = 1500, luck = 1.5 },
 }
 
 return function(test)

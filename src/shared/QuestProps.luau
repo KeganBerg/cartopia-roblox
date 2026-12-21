@@ -30,6 +30,7 @@ local CityQuests = shared("CityQuests")
 local CampQuests = shared("CampQuests")
 local Museum = shared("Museum")
 local Phantom = shared("Phantom")
+local MidnightRun = shared("MidnightRun")
 
 local QuestProps = {}
 
@@ -1905,6 +1906,54 @@ local function build(season: string?): { Group }
 				add(P, "CometTail", "Ball", j * 9, cm.up + j * 5, d + j * 4, w, w * 0.7, 14, cm.tail, { s = "Egg", m = "Neon", t = 0.35 + j * 0.09, lod = "both", ry = -0.4, rz = 0.5 })
 			end
 			table.insert(out, g)
+		end
+	end
+
+	-- 19. The Midnight Run (shared/MidnightRun): the timing board, dark till its three fuses are
+	-- back (each where its note says), then lit; the start gantry, the tunnel gate and the finish
+	-- arch over the Old Meridian Road, their lamps red at the start once the board's lit and green
+	-- along the run.
+	do
+		local q = byId.midnight
+		local t = MidnightRun.things()
+		local function place(id: string, sp: any, lo: number, hi: number, pieces: { Piece })
+			local g = group(id, q.id, sp.x, sp.y, sp.z, sp.yaw, lo, hi)
+			g.pieces = pieces
+			table.insert(out, g)
+		end
+		-- (Each thing once, its changing bits as small groups of their own: a fuse, the board's
+		-- bulbs and letters, an arch's lamps.)
+		local function split(list: { Piece }, keep: { [string]: boolean }): ({ Piece }, { Piece })
+			local base, bits = {}, {}
+			for _, p in list do
+				table.insert(if keep[p.n] then bits else base, p)
+			end
+			return base, bits
+		end
+		local FUSE = { FuseGlass = true, FuseWire = true, FuseCap = true }
+		local BOARD = { Bulb = true, Title = true, Leg = true, Time = true, Beat = true, Glow = true, FuseGlass = true, FuseWire = true, FuseCap = true }
+		local boardBase, boardDark = split(MidnightRun.board(false), BOARD)
+		local _, boardLit = split(MidnightRun.board(true), BOARD)
+		place("runBoard", t.board, 0, DONE, boardBase)
+		place("runBoardDark", t.board, 0, 5, boardDark)
+		place("runBoardLit", t.board, 6, DONE, boardLit)
+		for _, f in { { "FuseBox", t.fuseBox, MidnightRun.fuseBox(true), 2 }, { "Truck", t.truck, MidnightRun.truck(true), 3 }, { "Lamp", t.lamp, MidnightRun.lamp(true), 4 } } do
+			local base, fuse = split(f[3], FUSE)
+			place(`run{f[1]}`, f[2], 0, DONE, base)
+			place(`run{f[1]}Fuse`, f[2], 0, f[4], fuse)
+		end
+		-- (Each arch's lamps: off, red at the start while it's next, green while it's that leg.)
+		local LAMPS = { Lamp = true }
+		for _, a in { { "Start", t.start, "START", 6, "red", false }, { "Gate", t.gate, "TUNNEL GATE", 7, "go", false }, { "Finish", t.finish, "FINISH", 8, "go", true } } do
+			local sp = a[2]
+			local gl, gr = MidnightRun.towerGround(sp)
+			local low = a[1] == "Gate"
+			local base, off = split(MidnightRun.gantry(a[3], "off", gl, gr, a[6], low), LAMPS)
+			local _, on = split(MidnightRun.gantry(a[3], a[5], gl, gr, a[6], low), LAMPS)
+			place(`run{a[1]}`, sp, 0, DONE, base)
+			place(`run{a[1]}Off`, sp, 0, a[4] - 1, off)
+			place(`run{a[1]}On`, sp, a[4], a[4], on)
+			place(`run{a[1]}Off2`, sp, a[4] + 1, DONE, table.clone(off))
 		end
 	end
 

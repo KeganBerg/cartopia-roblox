@@ -189,4 +189,12 @@ export const ROLL_CARS = [
     power: 135, grip: 118, weight: 34, skill: 'torque', likes: ['garage', 'diner', 'hq'], colors: ['#2f5f86', '#e9dcb5', '#b3261e'],
     shape: { len: 1.62, wid: 0.84, body: 0.3, lift: 0.12, cabinLen: 0.37, cabinH: 0.32, cabinZ: -0.05, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.03, tyre: 0.15 },
   },
+  // The Midnight Run's prize (Roblox only, Kegan's pick 2026-12-21; shared/SideQuests "midnight"):
+  // the Hollow Peak crew's 1930s streamliner. PI 121. Never rolled, sold or in a crate (not in
+  // RollOdds' pools); event: nothing sells it.
+  {
+    id: 'nightrunner', name: 'Night Runner', body: 'nightrunner', geo: 'nightrunnerGeo', cls: 'muscle', price: 550000, unlockLevel: 1, event: true,
+    power: 131, grip: 117, weight: 29, skill: 'slipstream', likes: ['diner', 'garage', 'motel'], colors: ['#1b2444', '#0b0e1a', '#e9dcb5'],
+    shape: { len: 1.52, wid: 0.8, body: 0.22, lift: 0.08, cabinLen: 0.46, cabinH: 0.12, cabinZ: -0.2, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+  },
 ]
