@@ -278,10 +278,15 @@ local function sign(p: BasePart, text: string, colour: string?, face: Enum.Norma
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromHex(colour or "#ffffff")
 	label.FontFace = Ui.TITLE
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Color3.fromHex("#0d1b2a")
-	stroke.Parent = label
+	-- (The dark outline only round light letters: round dark ones, like the yellow FLOOD GATE
+	-- plate's, it ran the letters together.)
+	local c = label.TextColor3
+	if c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 0.35 then
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 4
+		stroke.Color = Color3.fromHex("#0d1b2a")
+		stroke.Parent = label
+	end
 	label.Parent = gui
 	gui.Parent = p
 	return label
@@ -597,22 +602,6 @@ local function showValve(vm: ValveModel, done: boolean)
 	local c = Color3.fromHex(if done then "#3fe07a" else "#ff3b30")
 	vm.lamp.Color = c
 	vm.light.Color = c
-end
-
--- The far land's meadow frame (client/Horizon apron(): flat slabs at Y -24 round the world's
--- edge) runs straight through the lift room 13-15 studs over its floor, so from inside it hid the
--- ceiling and the lift's lamp behind a flat white sheet (2026-12-21 Studio check). Not drawn while
--- you're down here (it's under the ground, so nothing of it shows from the streets anyway).
-local function hideAprons(hide: boolean)
-	local horizon = workspace:FindFirstChild("Horizon")
-	if not horizon then
-		return
-	end
-	for _, d in horizon:GetDescendants() do
-		if d.Name == "Apron" and d:IsA("BasePart") then
-			d.LocalTransparencyModifier = if hide then 1 else 0
-		end
-	end
 end
 
 -- ---- The heart: flood gate, lift room -----------------------------------------------------------
@@ -1377,7 +1366,6 @@ function SewerClient.start()
 			if nowInside ~= inside or nowArena ~= inArena then
 				inside, inArena = nowInside, nowArena
 				RacewayHud.setUnderground(inside)
-				hideAprons(inside)
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringSewer", inside or nil)
 				if inside then

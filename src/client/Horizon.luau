@@ -181,12 +181,6 @@ local function apron(parent: Instance, origin: Vector3, reach: number)
 		p.Color = color
 		p.Size = Vector3.new(sx, 2, sz)
 		p.CFrame = CFrame.new(origin + Vector3.new(cx, APRON_TOP - 1, cz))
-		-- (Not drawn while the player's down in the sewer: it cuts through its lift room. Drawn
-		-- again by client/Sewer on the way up.)
-		local me = game:GetService("Players").LocalPlayer
-		if me and me:GetAttribute("ExploringSewer") then
-			p.LocalTransparencyModifier = 1
-		end
 		p.Parent = parent
 	end
 	-- Each side runs the frame's whole length on x (north and south) or between them on z.
@@ -744,10 +738,22 @@ function Horizon.start()
 		local move = Horizon.movers(origin, workspace)
 		local city = Horizon.city(origin, workspace, reach ~= nil)
 		local t = 0
+		local me = game:GetService("Players").LocalPlayer
 		RunService.RenderStepped:Connect(function(dt)
 			t += dt
 			move(dt, t)
 			city(t)
+			-- Down in the sewer (client/Sewer sets ExploringSewer) the far land is out of the world:
+			-- its flat meadow frame and lakes lie ~9-15 studs over the tunnels' floor out there and
+			-- cut white sheets through the lift room and the flood gate (2026-12-21 Studio check),
+			-- and nothing of it can be seen from underground anyway.
+			local l = land
+			if l then
+				local want = if me and me:GetAttribute("ExploringSewer") then nil else workspace
+				if l.Parent ~= want then
+					l.Parent = want
+				end
+			end
 			farTrees(land, dt)
 		end)
 	end)
