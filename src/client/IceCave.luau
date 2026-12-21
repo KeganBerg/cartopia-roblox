@@ -37,6 +37,10 @@ local IceCave = {}
 
 local BUDGET = 220 -- parts built a frame
 local DROP = 150 -- studs past Cave.NEAR before the cave is cleared again
+-- The cave itself (its rooms, ~3,400 parts and ~50 lights even on a phone) lies under the mountain
+-- and can't be seen from outside: it's only in the world while you're inside or this near the
+-- falls (flat studs), so driving over the pass draws just the falls and the camp.
+local INNER = 120
 
 local player = Players.LocalPlayer
 
@@ -235,6 +239,8 @@ function IceCave.start()
 		local event = remotes:WaitForChild("IceCave", 30) :: RemoteEvent?
 
 		local folder: Model? = nil
+		local inner: Model? = nil -- the cave's rooms (see INNER), in `folder` only while wanted
+		local home: { [BasePart]: Instance } = {} -- where each tagged piece goes when shown
 		local built = false
 		local building = false
 		local tagged: { [string]: { BasePart } } = {}
@@ -292,7 +298,7 @@ function IceCave.start()
 			local s, open = state()
 			local function show(tag: string, on: boolean)
 				for _, part in tagged[tag] or {} do
-					part.Parent = if on then folder else nil
+					part.Parent = if on then (home[part] or folder) else nil
 				end
 			end
 			show("wall", not open)
@@ -342,10 +348,14 @@ function IceCave.start()
 		end
 
 		local function clear()
+			if inner then
+				inner:Destroy()
+			end
 			if folder then
 				folder:Destroy()
 			end
-			folder, built, car = nil, false, nil
+			folder, inner, built, car = nil, nil, false, nil
+			table.clear(home)
 			chapterBuilt, chapterBuilding, sealShut = false, false, nil
 			table.clear(tagged)
 			table.clear(crumbles)
@@ -388,9 +398,13 @@ function IceCave.start()
 			m.Name = "FrostfallCavern"
 			m.Parent = workspace
 			folder = m
+			local rooms = Instance.new("Model")
+			rooms.Name = "Inside"
+			rooms.Parent = m
+			inner = rooms
 			local count = 0
 			local low = Detail.low()
-			local function add(p: any)
+			local function add(p: any, into: Instance)
 				if p.fine and low then
 					return
 				end
@@ -398,8 +412,9 @@ function IceCave.start()
 				if p.tag then
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)
+					home[part] = into
 				end
-				part.Parent = m
+				part.Parent = into
 				count += 1
 				if count % BUDGET == 0 then
 					task.wait()
@@ -409,13 +424,13 @@ function IceCave.start()
 				if folder ~= m then
 					break
 				end
-				add(p)
+				add(p, m)
 			end
 			for _, p in Cave.pieces() do
 				if folder ~= m then
 					break
 				end
-				add(p)
+				add(p, rooms)
 			end
 			if folder ~= m then
 				building = false
@@ -430,7 +445,7 @@ function IceCave.start()
 			end)
 			-- The way out, in the Hall.
 			local e = Cave.EXIT
-			local out = spot(m, "WayOut", e.x, e.y, e.z)
+			local out = spot(rooms, "WayOut", e.x, e.y, e.z)
 			local outP = prompt(out, "Climb out", "Frozen falls", 14)
 			outP.Triggered:Connect(function()
 				IceCave.leave()
@@ -438,7 +453,7 @@ function IceCave.start()
 			for _, id in Cave.IDS do
 				local col = Cave.COLOURS[id]
 				local c = Cave.CRYSTALS[id]
-				local cs = spot(m, "Crystal", c.x, c.y + 3, c.z)
+				local cs = spot(rooms, "Crystal", c.x, c.y + 3, c.z)
 				local take = prompt(cs, "Take crystal", `{col.name} Frost Crystal`, 10)
 				take.Triggered:Connect(function()
 					if event then
@@ -447,7 +462,7 @@ function IceCave.start()
 				end)
 				prompts[`take:{id}`] = take
 				local p = Cave.PEDESTALS[id]
-				local ps = spot(m, "Pedestal", p.x, p.y + 6, p.z)
+				local ps = spot(rooms, "Pedestal", p.x, p.y + 6, p.z)
 				local place = prompt(ps, "Place crystal", `{col.name} pedestal`, 11)
 				place.Triggered:Connect(function()
 					local s = Cave.decode(player:GetAttribute("IceCave") :: string?)
@@ -464,13 +479,13 @@ function IceCave.start()
 			end
 			-- The way back from the Abyss's finish.
 			local d = Cave.VOID_DOOR
-			local back = spot(m, "VoidDoor", d.x, d.y, d.z)
+			local back = spot(rooms, "VoidDoor", d.x, d.y, d.z)
 			local backP = prompt(back, "Go back", "Ice tunnel", 10)
 			backP.Triggered:Connect(function()
 				local s = Cave.VOID_START
 				IceCave.move(CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0), true)
 			end)
-			car = frozenCar(m, Cave.CAR, 2.0, 0.9)
+			car = frozenCar(rooms, Cave.CAR, 2.0, 0.9)
 			built = true
 			building = false
 			refresh()
@@ -479,7 +494,7 @@ function IceCave.start()
 
 		-- The final chapter's pieces, once the quest gets that far (and while the cave is built).
 		buildChapter = function()
-			local m = folder
+			local m = inner
 			if chapterBuilt or chapterBuilding or not built or not m then
 				return
 			end
@@ -487,7 +502,7 @@ function IceCave.start()
 			local low = Detail.low()
 			local count = 0
 			for _, p in Cave.chapter() do
-				if folder ~= m then
+				if inner ~= m then
 					chapterBuilding = false
 					return
 				end
@@ -498,6 +513,7 @@ function IceCave.start()
 				if p.tag then
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)
+					home[part] = m
 				end
 				part.Parent = m
 				count += 1
@@ -505,7 +521,7 @@ function IceCave.start()
 					task.wait()
 				end
 			end
-			if folder ~= m then
+			if inner ~= m then
 				chapterBuilding = false
 				return
 			end
@@ -548,6 +564,9 @@ function IceCave.start()
 			while inside and not built and waited < 8 do
 				build()
 				waited += task.wait(0.1)
+			end
+			if inside and built and inner and folder then
+				inner.Parent = folder
 			end
 			if inside and not built then
 				-- (Never into a cave that isn't there: they'd fall through the mountain.)
@@ -783,6 +802,14 @@ function IceCave.start()
 				end
 			elseif folder and not Cave.near(p.X, p.Z, Cave.NEAR + DROP) then
 				clear()
+			end
+			-- The rooms: in the world inside or by the falls, taken out again past INNER (+ a margin).
+			if inner and folder then
+				local want = inside or Cave.near(p.X, p.Z, if inner.Parent then INNER + 40 else INNER)
+				local into = if want then folder else nil
+				if inner.Parent ~= into then
+					inner.Parent = into
+				end
 			end
 			if inside ~= indoor then
 				indoor = inside

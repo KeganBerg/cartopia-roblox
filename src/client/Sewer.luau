@@ -326,7 +326,11 @@ local function screen()
 	f.BorderSizePixel = 0
 	f.Parent = gui
 	fade = f
-	local h = Ui.text({ Name = "Hint", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(300, 40), BackgroundColor3 = Color3.fromHex("#13294b"), BackgroundTransparency = 0.12, Visible = false, Parent = gui })
+	local h = Ui.text({ Name = "Hint", Text = "", TextSize = 20, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(300, 40), BackgroundColor3 = Color3.fromHex("#13294b"), BackgroundTransparency = 0.12, Visible = false, Parent = gui })
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.Parent = h
 	Ui.corner(20).Parent = h
 	hint = h
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -341,7 +345,13 @@ local function say(text: string, secs: number?)
 	if hintText ~= text then
 		hintText = text
 		h.Text = text
-		h.Size = UDim2.fromOffset(math.min(Ui.textWidth(text, 20) + 44, 560), 40)
+		-- One line where it fits; a long one (Rat Joe's "Flooded out!...") wraps onto two lines
+		-- rather than running out of the pill, kept clear of a phone's jump and drive buttons.
+		local cam = workspace.CurrentCamera
+		local screenW = if cam and cam.ViewportSize.X > 2 then cam.ViewportSize.X else 1280
+		local maxW = math.max(math.min(560, screenW - 220), 240)
+		local want = Ui.textWidth(text, 20) + 44
+		h.Size = UDim2.fromOffset(math.min(want, maxW), if want > maxW then 64 else 40)
 		h.Visible = true
 	end
 	local mine = os.clock()
