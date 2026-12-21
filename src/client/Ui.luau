@@ -137,6 +137,137 @@ function Ui.colors(name: string): { string }
 	return Ui.COLORS[name] or Ui.COLORS.green
 end
 
+-- Crisp words on a phone (Kegan, 2026-12-21: "Why is text blurry on mobile"). The HUD is drawn at
+-- the web's 1280x800 and scaled down (0.66 on a phone): a 12 there is an 8 px word, too small to
+-- draw sharp, and a 1.5 shadow is a 1 px smear under the letters, which reads as blur. Under a
+-- scaled root: every word grows to at least MIN_PX on screen where it still fits its box (else
+-- the largest size that fits), and every drop shadow is at least SHADOW_PX down.
+Ui.CRISP_MIN_PX = 10
+Ui.CRISP_SHADOW_PX = 2
+function Ui.crisp(root: GuiObject, scale: UIScale)
+	local TextService = game:GetService("TextService")
+	local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local function shadow(face: TextLabel)
+		local base = face:GetAttribute("CrispShadow")
+		if type(base) ~= "number" then
+			base = -face.Position.Y.Offset
+			face:SetAttribute("CrispShadow", base)
+		end
+		if (base :: number) <= 0 then
+			return
+		end
+		local want = math.max(base :: number, Ui.CRISP_SHADOW_PX / math.max(scale.Scale, 0.1))
+		if face.Position.Y.Offset ~= -want then
+			face.Position = UDim2.new(face.Position.X.Scale, face.Position.X.Offset, face.Position.Y.Scale, -want)
+		end
+	end
+	local busy: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local mine: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any -- sizes set here
+	local bounds: { [string]: Vector2 } = {} -- measured words, by text, face, size and wrap width
+	local boundsN = 0
+	local function grow(l: TextLabel)
+		-- (Not labels that size themselves to their words: growing them would push their row.)
+		if busy[l] or l.TextScaled or l.Text == "" or l.AutomaticSize ~= Enum.AutomaticSize.None then
+			return
+		end
+		local base = l:GetAttribute("CrispSize")
+		if type(base) ~= "number" then
+			base = l.TextSize
+			l:SetAttribute("CrispSize", base)
+		end
+		local target = math.ceil(Ui.CRISP_MIN_PX / math.max(scale.Scale, 0.1))
+		if (base :: number) >= target then
+			if l.TextSize ~= base then
+				mine[l] = base :: number
+				l.TextSize = base :: number
+			end
+			return
+		end
+		busy[l] = true
+		task.spawn(function()
+			-- The biggest size up to target that still fits the label's box (in its own units).
+			local box = l.AbsoluteSize / math.max(scale.Scale, 0.1)
+			local best = base :: number
+			if box.X > 1 and box.Y > 1 then
+				for size = target, (base :: number) + 1, -1 do
+					if size <= box.Y + 1 then
+						local width = if l.TextWrapped then math.floor(box.X) else 100000
+						local key = `{l.Text}|{l.FontFace.Family}|{l.FontFace.Weight.Name}|{size}|{width}`
+						local ok, b = true, bounds[key]
+						if not b then
+							ok, b = pcall(function()
+								local p = Instance.new("GetTextBoundsParams")
+								p.Text = l.Text
+								p.Font = l.FontFace
+								p.Size = size
+								p.Width = width
+								return TextService:GetTextBoundsAsync(p)
+							end)
+							if ok then
+								-- (Countdowns make a new line every second: start over now and then.)
+								boundsN += 1
+								if boundsN > 2000 then
+									table.clear(bounds)
+									boundsN = 0
+								end
+								bounds[key] = b
+							end
+						end
+						if ok and b.X <= box.X + 0.5 and b.Y <= box.Y + 1 then
+							best = size
+							break
+						end
+					end
+				end
+			end
+			if l.Parent and l.TextSize ~= best then
+				mine[l] = best
+				l.TextSize = best
+			end
+			busy[l] = nil
+		end)
+	end
+	local function look(d: Instance)
+		if not d:IsA("TextLabel") and not d:IsA("TextButton") then
+			return
+		end
+		local l = d :: TextLabel
+		local isFace = l.Name == "Face" and l.Parent ~= nil and (l.Parent:IsA("TextLabel") or l.Parent:IsA("TextButton"))
+		if isFace then
+			shadow(l)
+			return
+		end
+		if not seen[l] then
+			seen[l] = true
+			l:GetPropertyChangedSignal("Text"):Connect(function()
+				grow(l)
+			end)
+			-- (And once it has a box: hidden ones have none yet.)
+			l:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				task.defer(grow, l)
+			end)
+			-- Code that resizes the words later sets a new starting size.
+			l:GetPropertyChangedSignal("TextSize"):Connect(function()
+				if mine[l] == l.TextSize then
+					return
+				end
+				mine[l] = nil
+				l:SetAttribute("CrispSize", l.TextSize)
+				task.defer(grow, l)
+			end)
+		end
+		task.defer(grow, l)
+	end
+	local function all()
+		for _, d in root:GetDescendants() do
+			look(d)
+		end
+	end
+	root.DescendantAdded:Connect(look)
+	scale:GetPropertyChangedSignal("Scale"):Connect(all)
+	all()
+end
+
 -- Text. Extra props: Body (Builder Sans Bold instead of the display face), Weight ("heavy"), Stroke (outline
 -- thickness), StrokeColor, StrokeTransparency, Shadow (a drop shadow that many px down, in the
 -- outline colour: the web's text-shadow 0 Npx 0). A shadowed label is the shadow, with the letters

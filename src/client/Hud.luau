@@ -169,6 +169,8 @@ function Hud.start()
 		left.Position = UDim2.fromOffset(10, 10 + (if top > 0 then top / s - 4 else 0))
 	end
 	fit()
+	-- Sharp words and shadows at a phone's scale (Ui.crisp).
+	Ui.crisp(root, scale)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)

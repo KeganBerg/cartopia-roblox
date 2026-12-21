@@ -1600,6 +1600,26 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 		print(`[foot] jump {jump.AbsolutePosition} {jump.AbsoluteSize} sprint {b and b.AbsolutePosition} {b and b.AbsoluteSize} visible {b and b.Visible}`)
 		Ov.check("on foot", screens(), W, H)
+		-- A tip card up too: it keeps clear of SPRINT and the jump button (Popups/Tips keepClear).
+		local Tips = emu.require(client.Popups.Tips)
+		if Tips._preview then
+			Tips._preview("Your gas station waits, refill it to earn coins while you drive round town")
+			-- (TIP_FORCE=1: SPRINT moved over where the card rests, to see the card step aside.)
+			local boost = process.env.TIP_FORCE and gi and gi:FindFirstChild("Boost")
+			if boost then
+				boost.Position = roblox.UDim2.new(0.5, 120, 1, -110)
+			end
+			for _ = 1, 2 do
+				settle()
+				sizes(tg)
+				sizes(gi)
+				Tips._keepClear()
+			end
+			settle()
+			Ov.check("on foot +tip", screens(), W, H)
+			Tips._preview(nil)
+			settle()
+		end
 		tg:Destroy()
 		for c, v in upWas do
 			c.Visible = v

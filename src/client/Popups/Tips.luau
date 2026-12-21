@@ -230,6 +230,73 @@ function Tips.start(ctx: any)
 		tip = t
 	end
 	Tips.pick = pick
+	-- The card keeps clear of a phone's SPRINT and jump buttons (client/GetIn placeFoot): it slides
+	-- left from the middle, or failing that up over them (Kegan, 2026-12-21: SPRINT sat on a tip).
+	local function keepClear(c: Frame)
+		local scale = root:FindFirstChildOfClass("UIScale")
+		local s = if scale then math.max(scale.Scale, 0.1) else 1
+		local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+		local rects = {}
+		local function add(g: Instance?)
+			if g and g:IsA("GuiObject") and g.Visible and g.AbsoluteSize.X > 0 then
+				local sg = g:FindFirstAncestorWhichIsA("ScreenGui")
+				if sg and sg.Enabled then
+					table.insert(rects, { g.AbsolutePosition, g.AbsolutePosition + g.AbsoluteSize })
+				end
+			end
+		end
+		local gi = pg and pg:FindFirstChild("GetIn")
+		add(gi and gi:FindFirstChild("Boost"))
+		local tg = pg and pg:FindFirstChild("TouchGui")
+		local tf = tg and tg:FindFirstChild("TouchControlFrame")
+		add(tf and tf:FindFirstChild("JumpButton"))
+		local gap = 12
+		-- Where it rests (centred, 96 up), on screen.
+		local at = root.AbsolutePosition
+		local size = c.AbsoluteSize
+		local x0 = at.X + root.AbsoluteSize.X / 2 - size.X / 2
+		local y1 = at.Y + root.AbsoluteSize.Y - 96 * s
+		local y0 = y1 - size.Y
+		local dx, dy = 0, 0
+		for _, r in rects do
+			local a, b = r[1], r[2]
+			if a.Y - gap < y1 and b.Y + gap > y0 and a.X - gap < x0 + size.X + dx and b.X + gap > x0 + dx then
+				dx = math.min(dx, a.X - gap - (x0 + size.X))
+			end
+		end
+		if x0 + dx < at.X + 10 * s then
+			-- No room beside them: over them instead.
+			dx = 0
+			for _, r in rects do
+				local a, b = r[1], r[2]
+				if a.X - gap < x0 + size.X and b.X + gap > x0 then
+					dy = math.min(dy, a.Y - gap - y1)
+				end
+			end
+		end
+		local want = UDim2.new(0.5, math.floor(dx / s + 0.5), 1, -96 + math.floor(dy / s + 0.5))
+		if c.Position ~= want then
+			c.Position = want
+		end
+	end
+	-- (Previews: a tip card up now, kept clear of the movement buttons.)
+	Tips._preview = function(text: string?): Frame?
+		if card then
+			card:Destroy()
+			card = nil
+		end
+		if text then
+			card = drawCard(root, { id = "preview", icon = "⛽", text = text, target = "", when = function()
+				return true
+			end })
+		end
+		return card
+	end
+	Tips._keepClear = function()
+		if card and card.Parent then
+			keepClear(card)
+		end
+	end
 	-- Every frame: the card shows only while the town is calm, and the ring pulses on the target.
 	local function frame()
 		local t = tip
@@ -241,6 +308,9 @@ function Tips.start(ctx: any)
 		elseif not show and card then
 			card:Destroy()
 			card = nil
+		end
+		if card and card.Parent then
+			keepClear(card)
 		end
 		local r = ring :: Frame
 		local el = if show and t then targetOf(t.target) else nil
