@@ -126,7 +126,7 @@ export type Shop = {
 local adorned: { Instance } = {}
 
 -- Draws a slice's prize picture into its SurfaceGui (Part and Paint: today's exact item).
--- name: the item's name, shown where the other slices show their amount.
+-- name: the item's name (used by the odds list; the slice itself shows only the picture).
 export type Art = { [string]: { draw: (gui: SurfaceGui) -> (), name: string } }
 
 local function amount(s: any, level: number): string?
@@ -313,13 +313,11 @@ local function buildWheel(world: Folder, level: number, art: Art?)
 		prize(s, function(props, at)
 			return turn(props, around(mid) * CFrame.new(0, 1.13 * S, 0.16 * S) * at)
 		end, art)
+		-- Coins and gems show their amount; Part and Paint show only the picture of the exact
+		-- item (Kegan, 2026-12-21: no item name on the slice).
 		local t = amount(s, level)
-		if not t and art and art[s.id] then
-			t = string.upper(art[s.id].name)
-		end
 		if t then
-			-- Names get a taller box (room for two or three lines) between the hub and the picture.
-			local box = if amount(s, level) then Vector2.new(0.62, 0.23) else Vector2.new(0.62, 0.34)
+			local box = Vector2.new(0.62, 0.23)
 			local p = turn({ Name = "Amount", Size = Vector3.new(box.X, box.Y, 0.01) * S, Transparency = 1 }, around(mid) * CFrame.new(0, 0.7 * S, 0.1 * S))
 			sliceWords(p, t, box, 0.7)
 		end
