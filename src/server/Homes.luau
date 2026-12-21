@@ -78,7 +78,16 @@ end
 -- Their saved home (the "home" key of the record's boosts table), at join.
 function HomesServer.load(self: any, userId: number, saved: any)
 	self.raw[userId] = saved
-	self.states[userId] = Homes.load(saved)
+	local s = Homes.load(saved)
+	-- (Layouts just stretched to a bigger room: off its new walls and doorways.)
+	for tid in s.stretched or {} do
+		local t = Homes.TIERS[tid]
+		if t and not Homes.TOP[tid] and s.layouts[tid] then
+			s.layouts[tid] = Homes.settle(HomeTowers.plan({ tier = tid, w = t.w, d = t.d } :: any, nil), s.layouts[tid])
+		end
+	end
+	s.stretched = nil
+	self.states[userId] = s
 end
 
 -- What to write with the save (the loaded state, or what was loaded if nothing's open).

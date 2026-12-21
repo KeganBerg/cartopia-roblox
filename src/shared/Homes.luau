@@ -48,12 +48,12 @@ Homes.TIERS = {
 	-- The flats over particular shops (shared/Businesses.flats, shared/HomeStreet; Kegan's 10-home
 	-- ladder, 2026-12-15): a cafe's studio, a market's warehouse loft, a neon studio over a diner or
 	-- an arcade, a boutique's two-storey duplex and an Old Town shop's three-storey townhouse.
-	cafe = { id = "cafe", name = "CAFE STUDIO", rent = 3000, buy = 35000, level = 3, items = 50, w = 24, d = 22, order = 2, street = true },
-	market = { id = "market", name = "MARKET WAREHOUSE", rent = 5000, buy = 60000, level = 5, items = 60, w = 24, d = 24, order = 3, street = true },
-	neon = { id = "neon", name = "NEON STUDIO", rent = 7500, buy = 90000, level = 8, items = 70, w = 24, d = 22, order = 4, street = true },
+	cafe = { id = "cafe", name = "CAFE STUDIO", rent = 3000, buy = 35000, level = 3, items = 50, w = 40, d = 26, order = 2, street = true },
+	market = { id = "market", name = "MARKET WAREHOUSE", rent = 5000, buy = 60000, level = 5, items = 60, w = 44, d = 26, order = 3, street = true },
+	neon = { id = "neon", name = "NEON STUDIO", rent = 7500, buy = 90000, level = 8, items = 70, w = 40, d = 26, order = 4, street = true },
 	apartment = { id = "apartment", name = "CITY APARTMENT", rent = 10000, buy = 120000, level = 10, items = 90, w = 56, d = 34, order = 5 },
-	duplex = { id = "duplex", name = "BOUTIQUE DUPLEX", rent = 18000, buy = 220000, level = 15, items = 110, w = 30, d = 24, order = 6, street = true, floors = 2 },
-	townhouse = { id = "townhouse", name = "OLD TOWN TOWNHOUSE", rent = 25000, buy = 320000, level = 20, items = 130, w = 32, d = 24, order = 7, street = true, floors = 3 },
+	duplex = { id = "duplex", name = "BOUTIQUE DUPLEX", rent = 18000, buy = 220000, level = 15, items = 110, w = 56, d = 26, order = 6, street = true, floors = 2 },
+	townhouse = { id = "townhouse", name = "OLD TOWN TOWNHOUSE", rent = 25000, buy = 320000, level = 20, items = 130, w = 60, d = 26, order = 7, street = true, floors = 3 },
 	penthouse = { id = "penthouse", name = "SKY PENTHOUSE", rent = 45000, buy = 600000, gems = 2500, level = 25, items = 160, w = 0, d = 0, order = 8, title = "Penthouse Club" },
 	-- The tops of the tallest home towers (shared/HomeBand): a penthouse with an indoor pool, and
 	-- one with a car showroom, a car lift and a helipad on its roof.
@@ -304,14 +304,6 @@ Homes.STARTER = {
 	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
 }
 
--- (The flats over shops are narrower, and the duplex's and townhouse's stairs stand along their
--- right wall: their starter sets stand a little differently.)
-local NARROW = {
-	{ i = "double-bed", x = 7, z = 11, r = 0, c = 11 },
-	{ i = "sofa", x = -2, z = 7, r = 1, c = 2 },
-	{ i = "floor-lamp", x = 1.5, z = 11, r = 0, c = 1 },
-	{ i = "rug", x = -7, z = 7, r = 1, c = 10 },
-}
 -- (Every set has a TV on the wall the sofa faces, the rug between them; dearer homes start
 -- fuller: a table by the window, a plant, a coffee table, and on the top floors a dining set and
 -- an armchair.)
@@ -332,11 +324,6 @@ local LOFT = {
 	{ i = "tv-unit", x = -15.5, z = 8, r = 3, c = 1 },
 	{ i = "plant", x = 7, z = 3, r = 0, c = 1 },
 }
-local NARROW_TV = with(NARROW, {
-	{ i = "tv-unit", x = -10.5, z = 7, r = 3, c = 1 },
-	{ i = "coffee-table", x = -5.5, z = 7, r = 1, c = 1 },
-	{ i = "plant", x = 10, z = 3, r = 0, c = 1 },
-})
 local APARTMENT = {
 	{ i = "double-bed", x = 18.5, z = 14, r = 0, c = 11 },
 	{ i = "sofa", x = -8, z = 10, r = 1, c = 2 },
@@ -359,30 +346,64 @@ local TOP = with(with(Homes.STARTER, {
 	{ i = "dining-chair", x = -19, z = 14, r = 1, c = 4 },
 	{ i = "dining-chair", x = -9, z = 14, r = 3, c = 4 },
 })
+-- (The flats over shops, about twice their old sizes since 2026-12-21: a bed in each one's
+-- bedroom, the sofa facing the TV across the living room; the townhouse a dining table too.)
+local CAFE = {
+	{ i = "double-bed", x = -14.5, z = 9, r = 0, c = 11 },
+	{ i = "sofa", x = 6.5, z = 8, r = 3, c = 2 },
+	{ i = "floor-lamp", x = 3, z = 12, r = 0, c = 1 },
+	{ i = "rug", x = 12, z = 8, r = 1, c = 10 },
+	{ i = "tv-unit", x = 18, z = 8, r = 1, c = 1 },
+	{ i = "coffee-table", x = 12, z = 8, r = 1, c = 1 },
+	{ i = "plant", x = -6, z = 3, r = 0, c = 1 },
+}
+local NEON = {
+	{ i = "double-bed", x = 15.5, z = 10, r = 0, c = 11 },
+	{ i = "sofa", x = -6.5, z = 9, r = 1, c = 2 },
+	{ i = "floor-lamp", x = -3, z = 13, r = 0, c = 1 },
+	{ i = "rug", x = -12, z = 9, r = 1, c = 10 },
+	{ i = "tv-unit", x = -18, z = 9, r = 3, c = 1 },
+	{ i = "coffee-table", x = -12, z = 9, r = 1, c = 1 },
+	{ i = "plant", x = 7, z = 3, r = 0, c = 1 },
+}
+local MARKET = {
+	{ i = "double-bed", x = 17.5, z = 10, r = 0, c = 11 },
+	{ i = "sofa", x = -8.5, z = 9, r = 1, c = 2 },
+	{ i = "floor-lamp", x = -5, z = 13, r = 0, c = 1 },
+	{ i = "rug", x = -14, z = 9, r = 1, c = 10 },
+	{ i = "tv-unit", x = -20, z = 9, r = 3, c = 1 },
+	{ i = "coffee-table", x = -14, z = 9, r = 1, c = 1 },
+	{ i = "plant", x = 10, z = 3, r = 0, c = 1 },
+}
+local DUPLEX = {
+	{ i = "double-bed", x = -20, z = 9, r = 0, c = 11 },
+	{ i = "sofa", x = 9, z = 9, r = 3, c = 2 },
+	{ i = "floor-lamp", x = 5.5, z = 13, r = 0, c = 1 },
+	{ i = "rug", x = 15, z = 9, r = 1, c = 10 },
+	{ i = "tv-unit", x = 20.5, z = 9, r = 1, c = 1 },
+	{ i = "coffee-table", x = 15, z = 9, r = 1, c = 1 },
+	{ i = "plant", x = -10, z = 3, r = 0, c = 1 },
+}
+local TOWNHOUSE = {
+	{ i = "double-bed", x = -22, z = 9, r = 0, c = 11 },
+	{ i = "sofa", x = 11, z = 9, r = 3, c = 2 },
+	{ i = "floor-lamp", x = 7.5, z = 13, r = 0, c = 1 },
+	{ i = "rug", x = 17, z = 9, r = 1, c = 10 },
+	{ i = "tv-unit", x = 22.5, z = 9, r = 1, c = 1 },
+	{ i = "coffee-table", x = 17, z = 9, r = 1, c = 1 },
+	{ i = "plant", x = -12, z = 3, r = 0, c = 1 },
+	{ i = "dining-table", x = -2, z = 15, r = 0, c = 1 },
+	{ i = "dining-chair", x = -7, z = 15, r = 1, c = 4 },
+	{ i = "dining-chair", x = 3, z = 15, r = 3, c = 4 },
+}
 Homes.STARTERS = {
 	loft = LOFT,
-	cafe = NARROW_TV,
-	market = NARROW_TV,
-	neon = NARROW_TV,
+	cafe = CAFE,
+	market = MARKET,
+	neon = NEON,
 	apartment = APARTMENT,
-	duplex = {
-		{ i = "double-bed", x = 4.5, z = 12, r = 0, c = 11 },
-		{ i = "sofa", x = -6, z = 6, r = 1, c = 2 },
-		{ i = "floor-lamp", x = -2.5, z = 10, r = 0, c = 1 },
-		{ i = "rug", x = -11, z = 7, r = 1, c = 10 },
-		{ i = "tv-unit", x = -13.5, z = 7, r = 3, c = 1 },
-		{ i = "plant", x = 8, z = 2, r = 0, c = 1 },
-		{ i = "coffee-table", x = -10, z = 6, r = 1, c = 1 },
-	},
-	townhouse = {
-		{ i = "double-bed", x = 5.5, z = 12, r = 0, c = 11 },
-		{ i = "sofa", x = -5, z = 7, r = 1, c = 2 },
-		{ i = "floor-lamp", x = -1, z = 11, r = 0, c = 1 },
-		{ i = "rug", x = -10, z = 7, r = 1, c = 10 },
-		{ i = "tv-unit", x = -14.5, z = 7, r = 3, c = 1 },
-		{ i = "plant", x = 8.5, z = 2, r = 0, c = 1 },
-		{ i = "coffee-table", x = -9, z = 7, r = 1, c = 1 },
-	},
+	duplex = DUPLEX,
+	townhouse = TOWNHOUSE,
 	penthouse = TOP,
 	villa = TOP,
 	crown = TOP,
@@ -403,6 +424,11 @@ export type Placed = { i: string, x: number, z: number, r: number, c: number }
 Homes.OLD_SIZES = {
 	loft = { 28, 18 },
 	apartment = { 40, 22 },
+	cafe = { 24, 22 },
+	market = { 24, 24 },
+	neon = { 24, 22 },
+	duplex = { 30, 24 },
+	townhouse = { 32, 24 },
 } :: { [string]: { number } }
 export type State = {
 	tier: string?,
@@ -411,6 +437,7 @@ export type State = {
 	pref: { [string]: string },
 	items: { [string]: number },
 	layouts: { [string]: { Placed } },
+	stretched: { [string]: boolean }?, -- (layouts just stretched to a bigger room; never saved)
 	starter: { [string]: boolean },
 	door: string,
 	looks: { [string]: { w: number, f: number } },
@@ -484,6 +511,9 @@ function Homes.load(saved: any): State
 						p.x = math.floor(p.x * sx * 2 + 0.5) / 2
 						p.z = math.floor(p.z * sz * 2 + 0.5) / 2
 					end
+					-- (The new room has walls the old one hadn't: server/Homes.load settles them.)
+					s.stretched = s.stretched or {}
+					;(s.stretched :: any)[tid] = true
 				end
 				s.layouts[tid] = out
 			end
@@ -803,6 +833,48 @@ function Homes.fits(plan: Plan, list: { Placed }, it: Item, x: number, z: number
 		end
 	end
 	return true, nil
+end
+
+-- A layout stretched to a bigger room (Homes.OLD_SIZES) settled into its plan: a piece that
+-- landed in a new wall, a doorway or another piece moves to the nearest free spot within 8 studs;
+-- one with none is put away (back to spare). Returns the new list and how many were put away.
+local NEAR: { { number } } = {} -- (half-stud steps within 8 studs, nearest first)
+for dx = -16, 16 do
+	for dz = -16, 16 do
+		if dx * dx + dz * dz <= 256 then
+			table.insert(NEAR, { dx / 2, dz / 2, dx * dx + dz * dz })
+		end
+	end
+end
+table.sort(NEAR, function(a, b)
+	return a[3] < b[3]
+end)
+function Homes.settle(plan: Plan, list: { Placed }): ({ Placed }, number)
+	local kept: { Placed } = {}
+	local away = 0
+	for _, p in list do
+		local it = BY_ID[p.i]
+		if not it then
+			continue
+		end
+		local bx, bz = nil, nil
+		if Homes.fits(plan, kept, it, p.x, p.z, p.r) then
+			bx, bz = p.x, p.z
+		else
+			for _, o in NEAR do
+				if Homes.fits(plan, kept, it, p.x + o[1], p.z + o[2], p.r) then
+					bx, bz = p.x + o[1], p.z + o[2]
+					break
+				end
+			end
+		end
+		if bx then
+			table.insert(kept, { i = p.i, x = bx, z = bz :: number, r = p.r, c = p.c })
+		else
+			away += 1
+		end
+	end
+	return kept, away
 end
 
 -- Their layout for a tier's flat with whatever no longer fits (another flat's plan) put away.

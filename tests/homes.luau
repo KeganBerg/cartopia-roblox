@@ -173,6 +173,30 @@ return function(test)
 		assert(mixed.layouts.apartment[1].x == -14 and mixed.layouts.apartment[2].z == 32.5, "new layouts never stretched")
 	end)
 
+	test("homes: stretched layouts settle off the new rooms' walls", function()
+		-- (Cafe studios 24 x 22 -> 40 x 26: a sofa by the old left wall lands in the new bedroom
+		-- wall at x -9..-8 and moves clear of it; nothing is lost.)
+		for tid in Homes.OLD_SIZES do
+			assert(Homes.TIERS[tid] and not Homes.TOP[tid], `{tid} stretches`)
+		end
+		local s = Homes.load({ layouts = { cafe = { { i = "sofa", x = -5.5, z = 7, r = 1, c = 2 }, { i = "plant", x = 0, z = 3, r = 0, c = 1 } } }, items = { sofa = 1, plant = 1 } })
+		assert(s.stretched and s.stretched.cafe, "marked stretched")
+		local t = Homes.TIERS.cafe
+		local plan = HomeTowers.plan({ tier = "cafe", w = t.w, d = t.d } :: any, nil)
+		local sofa = s.layouts.cafe[1]
+		assert(not Homes.fits(plan, {}, Homes.item("sofa") :: any, sofa.x, sofa.z, sofa.r), "the stretched sofa is in the wall")
+		local kept, away = Homes.settle(plan, s.layouts.cafe)
+		assert(away == 0 and #kept == 2, "nothing put away")
+		local k1 = kept[1]
+		assert(Homes.fits(plan, {}, Homes.item("sofa") :: any, k1.x, k1.z, k1.r), "settled clear of the wall")
+		assert(math.abs(k1.x - sofa.x) <= 8 and math.abs(k1.z - sofa.z) <= 8, "near where it was")
+		-- Shops wide enough for each bigger flat over them (shared/Metro.FLAT_WIDE).
+		for tid, wide in Metro.FLAT_WIDE do
+			assert(wide[1] == Homes.TIERS[tid].w + 4, `{tid}: shop width = flat + 4`)
+			assert(#HomeStreet.flats(tid) >= 4, `{tid}: some flats over shops`)
+		end
+	end)
+
 	test("homes: renting, buying, moving, furniture", function()
 		local s = Homes.new()
 		local poor = { coins = 100, gems = 0, level = 30 }
@@ -359,6 +383,7 @@ return function(test)
 			assert(top <= floors * HomeTowers.STOREY + 0.5, `{tier} pieces up at {top}`)
 			print("street flat", tier, #list, top, count[tier])
 		end
-		assert(worst < 700, `a street flat is {worst} parts`)
+		-- (The townhouse's three storeys, twice as wide since 2026-12-21, are the most.)
+		assert(worst < 760, `a street flat is {worst} parts`)
 	end)
 end

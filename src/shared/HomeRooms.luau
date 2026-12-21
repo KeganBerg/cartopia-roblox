@@ -1947,6 +1947,17 @@ local function streetExtras(out: { Piece }, k: any, shape: any, w: number, d: nu
 	builtIn(out, "armchair", bx + 4, 3.5, 0, STOREY, Homes.PAINT[2])
 	builtIn(out, "floor-lamp", bx + 6, 2.5, 0, STOREY, Homes.PAINT[1])
 	builtIn(out, "plant", -w / 2 + 2, 2, 0, STOREY)
+	-- (Wide enough since 2026-12-21: a reading corner past the bed, between it and the stairs.)
+	local function nook(c: number, dy: number)
+		builtIn(out, "rug", c, d - 8, 0, dy, Homes.PAINT[9])
+		builtIn(out, "armchair", c - 3.5, d - 8, 3, dy, Homes.PAINT[5])
+		builtIn(out, "armchair", c + 3.5, d - 8, 1, dy, Homes.PAINT[5])
+		builtIn(out, "side-table", c, d - 8, 0, dy)
+		builtIn(out, "floor-lamp", c - 6, d - 4, 0, dy, Homes.PAINT[1])
+	end
+	if w >= 50 then
+		nook(if floors == 3 then 13 else 14.5, STOREY)
+	end
 	if floors == 2 then
 		-- The roof over the duplex's upper storey.
 		slab(k, w, d, 2 * STOREY - 2, {}, "#fafafa")
@@ -1966,6 +1977,9 @@ local function streetExtras(out: { Piece }, k: any, shape: any, w: number, d: nu
 	builtIn(out, "side-table", -13, 13.5, 0, 2 * STOREY)
 	builtIn(out, "rug", -6, 11, 0, 2 * STOREY, Homes.PAINT[10])
 	builtIn(out, "plant", 2, 2, 0, 2 * STOREY)
+	if w >= 50 then
+		nook(12, 2 * STOREY)
+	end
 	slab(k, w, d, 3 * STOREY - 2, {}, "#fafafa")
 	local _ = seed
 end
