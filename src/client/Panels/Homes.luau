@@ -110,8 +110,15 @@ local function priceTile(parent: Instance, order: number, n: number, width: numb
 	local function fit(text: string, most: number): number
 		return math.clamp(math.floor(most * room / math.max(1, Ui.textWidth(text, most))), 11, most)
 	end
-	Ui.text({ Name = "Label", Text = label, TextSize = fit(label, 17), FontFace = Ui.displayFont(99), Stroke = 2, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 20), Parent = face })
-	Ui.text({ Name = "Amount", Text = price, TextSize = fit(price, 19), FontFace = Ui.displayFont(99), Stroke = 2, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -6, 0, 22), Parent = face })
+	-- (The word and the price as one block, centred up and down in the face with even room over
+	-- and under: the word sat jammed against the top edge, Kegan's "audit alignment". Luckiest Guy
+	-- draws high in its line box, so the block sits 3 lower to look centred.)
+	local a, b = fit(label, 17), fit(price, 19)
+	local stack = Ui.new("Frame", { Name = "Stack", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 3), Size = UDim2.fromScale(1, 1), Parent = face }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	Ui.text({ Name = "Label", Text = label, TextSize = a, FontFace = Ui.displayFont(99), Stroke = 2, LayoutOrder = 1, Size = UDim2.new(1, -6, 0, a + 1), Parent = stack })
+	Ui.text({ Name = "Amount", Text = price, TextSize = b, FontFace = Ui.displayFont(99), Stroke = 2, LayoutOrder = 2, Size = UDim2.new(1, -6, 0, b + 2), Parent = stack })
 	return shadow, face
 end
 
@@ -265,6 +272,13 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			})
 			local perks = table.clone(PERKS[id] or {})
 			table.insert(perks, { "📦", `{t.items or 0} ITEMS`, "#8d6e63" })
+			-- (Every word in the row one size, the smallest any of them needs to fit its tile: "40 ITEMS"
+			-- was drawn smaller than "SHOPS" beside it.)
+			local room = (cardW - 24 - 8 * (#perks - 1)) / #perks
+			local wordSize = 14
+			for _, perk in perks do
+				wordSize = math.min(wordSize, math.clamp(math.floor(16 * room / math.max(1, Ui.textWidth(perk[2], 16))), 10, 14))
+			end
 			for k, perk in perks do
 				local cell = Ui.new("Frame", { Name = `Perk{k}`, LayoutOrder = k, BackgroundTransparency = 1, Size = UDim2.new(1 / #perks, -6, 1, 0), Parent = chips })
 				local tile = Ui.new("Frame", { Name = "Tile", BackgroundColor3 = Color3.fromHex(perk[3]), Size = UDim2.new(1, 0, 0, TILE_H), Parent = cell }, {
@@ -273,8 +287,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				})
 				Ui.text({ Name = "Icon", Text = perk[1], TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = tile })
 				-- (Words drawn smaller where they'd run past their tile.)
-				local room = (cardW - 24 - 8 * (#perks - 1)) / #perks
-				local size = math.clamp(math.floor(16 * room / math.max(1, Ui.textWidth(perk[2], 16))), 10, 14)
+				local size = wordSize
 				Ui.text({ Name = "Word", Text = perk[2], TextSize = size, FontFace = Ui.displayFont(99), TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 16), Parent = cell })
 			end
 			-- Rent and buy (side by side on a short screen).
@@ -342,7 +355,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 					else
 						_, face = priceButton(buttons, order, cardW - 24, colours, "BUY", price, nil, function() end)
 					end
-					local label = face:FindFirstChild("Label") :: TextLabel
+					local label = face:FindFirstChild("Label", true) :: TextLabel
 					Ui.onTap(face, function()
 						if os.clock() - armed < 3 then
 							act("buy", id, with)
