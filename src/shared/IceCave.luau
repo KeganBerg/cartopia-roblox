@@ -695,12 +695,12 @@ local function wallCluster(list: { Piece }, x: number, y: number, z: number, out
 end
 
 -- A spike hanging down from (x, y, z) (an icicle), or standing up when up.
-local function spike(list: { Piece }, x: number, y: number, z: number, len: number, w: number, yaw: number, colour: string, m: string, up: boolean?)
+local function spike(list: { Piece }, x: number, y: number, z: number, len: number, w: number, yaw: number, colour: string, m: string, up: boolean?, t: number?)
 	local f = frame(x, y, z, rotY(yaw))
 	local sy = if up then len / 2 else -len / 2
 	local flip = if up then ID else rotZ(math.pi)
-	put(list, f, "Icicle", "Wedge", 0, sy, -w * 0.25, flip, w, len, w * 0.5, colour, m, { t = 0.2 })
-	put(list, f, "Icicle", "Wedge", 0, sy, w * 0.25, mul(rotY(math.pi), flip), w, len, w * 0.5, colour, m, { t = 0.2 })
+	put(list, f, "Icicle", "Wedge", 0, sy, -w * 0.25, flip, w, len, w * 0.5, colour, m, { t = t or 0.2 })
+	put(list, f, "Icicle", "Wedge", 0, sy, w * 0.25, mul(rotY(math.pi), flip), w, len, w * 0.5, colour, m, { t = t or 0.2 })
 end
 
 -- A lumpy boulder: a few overlapping turned blocks and a ball.
@@ -1264,28 +1264,30 @@ local function buildCave(): { Piece }
 			local base = 2 -- (the plinth's top)
 			local CY = base + HY
 			local ICE = "#a9dcf4"
-			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, ICE, "Ice", { t = 0.45, solid = true, tag = "carIce" })
+			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, ICE, "Ice", { t = 0.35, solid = true, tag = "carIce" })
 			-- Snow lying flat over the top with a small lip over the edges, and two soft mounds sunk into it.
 			put(list, ib, "Snow", "Block", 0, CY + HY + 0.3, 0, ID, HX * 2 + 0.7, 0.6, HZ * 2 + 0.7, "#f4fbff", "Snow", { tag = "carIce" })
 			for k = 1, 2 do
 				put(list, ib, "Snow", "Ball", (k - 1.5) * 6, CY + HY + 0.45, (k - 1.5) * 1.4, ypr(k, 0, 0), 5.5, 0.9, 4, "#f4fbff", "Snow", { tag = "carIce", fine = true })
 			end
-			-- Icicles hanging from under the snow lip, against the long faces.
+			-- Icicles hanging from under the snow lip, against the long faces: turned so their point
+			-- shows from the front (the thin side lies against the ice), solid pale ice.
 			for _, sz in { -1, 1 } do
 				for k = 1, 6 do
 					local u = -HX + 1.5 + (k - 1) * (HX * 2 - 3) / 5 + (hash(k, sz + 5) - 0.5) * 1.2
-					local wx, wy, wz = apply(ib.r, u, CY + HY, sz * (HZ + 0.25))
+					local w = 0.3 + hash(k, sz + 9) * 0.1
+					local wx, wy, wz = apply(ib.r, u, CY + HY, sz * (HZ + w / 2))
 					local was = FINE
 					FINE = true
-					spike(list, px + wx, py + wy, pz + wz, 0.8 + hash(k, sz + 7) * 1.2, 0.5 + hash(k, sz + 9) * 0.3, 0.5, "#dff4ff", "Glass")
+					spike(list, px + wx, py + wy, pz + wz, 0.9 + hash(k, sz + 7) * 1.1, w, 0.5 + math.pi / 2, "#d3efff", "Ice", nil, 0)
 					FINE = was
 				end
 			end
-			-- Frost banked round the foot: low drifts sunk into the plinth, hugging the block.
-			for k = 1, 6 do
-				local a = k / 6 * math.pi * 2 + 0.3
-				local cx, cz = math.cos(a) * HX, math.sin(a) * HZ
-				put(list, ib, "Frost", "Ball", cx, base, cz, ypr(math.atan2(cz, cx) + math.pi / 2, 0, 0), 5, 1.2, 2, "#eef8ff", "Snow", { tag = "carIce", fine = true })
+			-- Frost banked along the long faces: long, low drifts lying along the block, sunk into the plinth.
+			for _, sz in { -1, 1 } do
+				for _, sx in { -1, 1 } do
+					put(list, ib, "Frost", "Ball", sx * 3.6, base, sz * (HZ + 0.2), ID, 8, 0.9, 1.8, "#eef8ff", "Snow", { tag = "carIce", fine = true })
+				end
 			end
 		end
 		put(list, nil, "Glow", "Ball", px, py + 22, pz, ID, 1, 1, 1, "#bfefff", "Neon", { t = 1, light = { colour = "#7fd8ff", range = 40, brightness = 2.5 } })

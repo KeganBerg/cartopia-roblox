@@ -273,6 +273,34 @@ end
 
 -- A heap of gold coins `sz` high at `at` (its foot): a deep mound under four rings of coins (foot
 -- to top), a few coins lying flat round it, and a slow twinkle.
+-- Deep blue and purple (Studio check 2026-12-21: lighter ones read pastel).
+local GEM_BLUE = Color3.fromHex("#1c63a8")
+local GEM_PURPLE = Color3.fromHex("#4b2a96")
+
+-- A cut gem: a short crown and a long point, each four corner wedges round its axis (g's Y),
+-- every other facet a little lighter. sc scales it (1 = 1.6 across, 1.7 tall).
+local function cutGem(f: Instance, g: CFrame, colour: Color3, sc: number)
+	local half = 0.4 * sc
+	for side = 0, 1 do
+		local h = (if side == 0 then 0.55 else 1.15) * sc
+		for q = 0, 3 do
+			local w = Instance.new("CornerWedgePart")
+			w.Name = "Gem"
+			w.Anchored = true
+			w.CanCollide = false
+			w.CanQuery = false
+			w.CanTouch = false
+			w.CastShadow = false
+			w.Size = Vector3.new(half * 2, h, half * 2)
+			w.CFrame = g * CFrame.Angles(side * math.pi, 0, 0) * CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-half, h / 2, half)
+			w.Material = Enum.Material.Glass
+			w.Transparency = 0
+			w.Color = if q % 2 == 0 then colour else colour:Lerp(Color3.new(1, 1, 1), 0.15)
+			w.Parent = f
+		end
+	end
+end
+
 local function heap(f: Instance, at: CFrame, sz: number, seed: number)
 	local part = env.part
 	local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), at * CFrame.new(0, sz * 0.22, 0), "#5e4413", GOLD_MAT)
@@ -435,7 +463,7 @@ crownRoom = function(f: Instance, c: CFrame)
 			sz = math.max(1.8, math.min(sz, room / 0.8))
 		end
 		-- (And off the gold rats' plinths by the door and the open chests: smaller, or left out.)
-		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R + 0.3 } })
+		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R + 0.9 } })
 		if not fitted then
 			continue
 		end
@@ -451,8 +479,7 @@ crownRoom = function(f: Instance, c: CFrame)
 			part(f, "ChestBand", Vector3.new(0.3, 2.5, 2.9), ch * CFrame.new(x, 1.2, 0), GOLD, GOLD_MAT)
 		end
 		for g = 1, 3 do
-			local gem = part(f, "Gem", Vector3.new(0.9, 1.4, 0.9), ch * CFrame.new(-1 + g * 0.6, 3.25, -0.4 + g * 0.2) * CFrame.Angles(0.4 * g, g, 0.2), if g == 2 then "#2f8fc9" else "#6a4fb0", "Glass")
-			gem.Transparency = 0.1
+			cutGem(f, ch * CFrame.new(-1 + g * 0.6, 3.3, -0.4 + g * 0.2) * CFrame.Angles(0, g * 1.3, 0) * CFrame.Angles(math.rad(50 + g * 8), 0, 0), if g == 2 then GEM_BLUE else GEM_PURPLE, 0.75)
 		end
 	end
 	-- Banners and torches on the side walls.
@@ -584,28 +611,9 @@ local function vault(f: Instance)
 	end
 	for k = 1, 6 do
 		local x = (k - 3.5) * 3.4
-		-- A cut gem lying tipped over: a short crown and a long point, each four corner wedges round
-		-- its axis (Studio trial, 2026-12-21), every other facet a little lighter.
-		local colour = Color3.fromHex(if k % 2 == 0 then "#2f8fc9" else "#6a4fb0")
-		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0, k * 0.9, 0) * CFrame.Angles(math.rad(62), 0, 0)
-		for half = 0, 1 do
-			local h = if half == 0 then 0.55 else 1.15
-			for q = 0, 3 do
-				local w = Instance.new("CornerWedgePart")
-				w.Name = "Gem"
-				w.Anchored = true
-				w.CanCollide = false
-				w.CanQuery = false
-				w.CanTouch = false
-				w.CastShadow = false
-				w.Size = Vector3.new(0.8, h, 0.8)
-				w.CFrame = g * CFrame.Angles(half * math.pi, 0, 0) * CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-0.4, h / 2, 0.4)
-				w.Material = Enum.Material.Glass
-				w.Transparency = 0.05
-				w.Color = if q % 2 == 0 then colour else colour:Lerp(Color3.new(1, 1, 1), 0.12)
-				w.Parent = f
-			end
-		end
+		local yaw = ({ 0.9, 1.8, 1.25, 5, 4.5, 5.4 })[k]
+		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(62), 0, 0)
+		cutGem(f, g, if k % 2 == 0 then GEM_BLUE else GEM_PURPLE, 1)
 	end
 	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
 	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)
