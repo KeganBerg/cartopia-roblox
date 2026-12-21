@@ -39,7 +39,9 @@ return function(test)
 			if not p.solid then
 				continue
 			end
-			if (power and p.tag == "gate") or (not power and p.tag == "gateOpen") then
+			-- (With the power on the wheel turns: the gangway's end is drawn back, and the gold car's
+			-- shutter is up whenever it's at the top, where these runs meet it.)
+			if (power and (p.tag == "gate" or p.tag == "gangFar" or p.tag == "vipDoor")) or (not power and (p.tag == "gateOpen" or p.tag == "gangShort")) then
 				continue
 			end
 			local r = p.r
@@ -333,6 +335,62 @@ return function(test)
 		assert(down - C.y < 3, `the slide ends {down - C.y} up`)
 	end)
 
+	test("theme park maze: 10 by 10, its turning mirrors keep every cell reachable both ways", function()
+		local m = Park.MAZE
+		assert(m.n == 10, "the maze isn't 10 by 10")
+		assert(#Park.MAZE_ROTORS >= 8, `only {#Park.MAZE_ROTORS} turning mirrors`)
+		local function cells(o)
+			local seen = { [Park.MAZE_IN[1] * 100 + Park.MAZE_IN[2]] = true }
+			local q, head = { Park.MAZE_IN }, 1
+			while head <= #q do
+				local i, j = q[head][1], q[head][2]
+				head += 1
+				for _, d in { { 1, 0, i <= m.n - 1 and o[i][j].e }, { -1, 0, i > 1 and o[i - 1][j].e }, { 0, 1, j <= m.n - 1 and o[i][j].s }, { 0, -1, j > 1 and o[i][j - 1].s } } do
+					local k = (i + d[1]) * 100 + j + d[2]
+					if d[3] and not seen[k] then
+						seen[k] = true
+						table.insert(q, { i + d[1], j + d[2] })
+					end
+				end
+			end
+			return #q
+		end
+		assert(cells(Park.mazeOpenAt(0)) == 100 and cells(Park.mazeOpenAt(1)) == 100, "a phase cuts cells off")
+		-- The turn changes the way: some side open in one phase is shut in the other, on the way.
+		local o0, o1 = Park.mazeOpenAt(0), Park.mazeOpenAt(1)
+		local changed = 0
+		for i = 1, m.n do
+			for j = 1, m.n do
+				for _, side in { "e", "s" } do
+					if (o0[i][j][side] == true) ~= (o1[i][j][side] == true) then
+						changed += 1
+					end
+				end
+			end
+		end
+		assert(changed == 2 * #Park.MAZE_ROTORS, "the rotors don't each swap a side")
+		-- Each swing turns its mirror from side a onto side b (quarter turn about its post).
+		for k, r in Park.MAZE_ROTORS do
+			local px, pz, phi = Park.rotorSwing(k)
+			local function mid(e)
+				local u = if e[1] == "e" then m.u0 + e[2] * m.cell else m.u0 + (e[2] - 0.5) * m.cell
+				local v = if e[1] == "e" then m.v0 + (e[3] - 0.5) * m.cell else m.v0 + e[3] * m.cell
+				return C.x + u, C.z + v
+			end
+			local ax, az = mid(r.a)
+			local bx, bz = mid(r.b)
+			local dx, dz = ax - px, az - pz
+			local tx, tz = px + dx * math.cos(phi) + dz * math.sin(phi), pz - dx * math.sin(phi) + dz * math.cos(phi)
+			assert(math.abs(tx - bx) < 0.01 and math.abs(tz - bz) < 0.01, `rotor {k} swings the wrong way`)
+		end
+		-- Phases flip every 30 s.
+		assert(Park.mazePhase(10) == 0 and Park.mazePhase(40) == 1 and Park.mazePhase(70) == 0, "phases")
+		-- A rotor never swings through the ticket's cell.
+		for _, r in Park.MAZE_ROTORS do
+			assert(not (r.cell[1] == Park.MAZE_TICKET[1] and r.cell[2] == Park.MAZE_TICKET[2]), "a mirror swings through the ticket")
+		end
+	end)
+
 	test("theme park run: crates, the organ wagon's roof and the carousel's canopy to its top", function()
 		load(false)
 		local cs = Park.CRATES
@@ -399,7 +457,20 @@ return function(test)
 		local q = Quests.byId.funland
 		local last = q.steps[#q.steps]
 		assert(feet >= last.band[1] and feet <= last.band[2], `feet {feet} outside the chest's band`)
-		assert((last.x - c.x) ^ 2 + (last.z - c.z) ^ 2 < 1, "the quest's chest isn't the chest")
+		-- The chest rides the gold car: opening it (server/ParkChest) marks park.chest, which the
+		-- last step needs; standing at it counts only while the car is really there.
+		assert(last.needs == "park.chest", "the chest's step doesn't need the chest opened")
+		local fx, fz = c.x, c.z - 1.6
+		assert(Quests.at(last, fx, fz, feet + 3, { ["park.chest"] = true }), "the chest's step isn't reached in the car")
+		assert(not Quests.at(last, fx, fz, feet + 3, { ParkPower = true }), "the chest's step is reached without opening it")
+		local turn = 2 * math.pi / Park.WHEEL_SPEED
+		assert(Park.atChest(fx, feet, fz, turn * 7), `at the chest with the car at the top, it does not count (feet {feet}, chest {c.y})`)
+		assert(not Park.atChest(fx, feet, fz, turn * 7 + turn / 4), "a quarter turn on, the empty gangway still counts as at the chest")
+		local bx, by, bz = Park.chestAt(math.pi)
+		assert(Park.atChest(bx, by, bz - 1.6, turn * 7 + turn / 2), "the chest isn't where the car's gone")
+		-- The car's shutter: up at the top (by the gangway) only.
+		assert(Park.doorOpen(0) and Park.doorOpen(2 * math.pi - 0.05), "the shutter's down at the top")
+		assert(not Park.doorOpen(0.4) and not Park.doorOpen(math.pi), "the shutter's up away from the top")
 		-- Every place a fall puts you back is solid to stand on.
 		for _, w in { Park.WHEEL_START, Park.WHEEL_CHECKS[1], Park.WHEEL_CHECKS[2], Park.COASTER_START, Park.COASTER_CHECK } do
 			local g = ground(w.x, w.z, w.y + 2, w.y - 4)

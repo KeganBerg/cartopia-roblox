@@ -1544,7 +1544,7 @@ local FH = FUNHOUSE
 local FLOOR_Y = 0.5 -- the ground floor's top
 local UP_Y = 14.5 -- the upper floor's top
 local ROOF_Y = 28 -- the roof's underside
-local MAZE = { u0 = 89, v0 = -39, cell = 6, n = 6 } -- the mirror maze's grid (u0, v0: its corner)
+local MAZE = { u0 = 89, v0 = -39, cell = 3.6, n = 10 } -- the mirror maze's grid (u0, v0: its corner)
 ThemePark.MAZE = MAZE
 local LOBBY = { u0 = 71, u1 = 89, v0 = -16, v1 = 23 }
 local STAIRS = { u0 = 116.5, u1 = 124.5, v0 = 2, v1 = 22 } -- rising toward +v
@@ -1591,10 +1591,10 @@ end
 ThemePark.wall = wall
 
 -- The maze: a perfect maze over the grid (seeded, the same for everyone), from the lobby's door
--- (cell 1, 5: west side) to the way out into the barrel room (cell 6, 6: north... its +v side).
+-- (cell 1, 8: west side) to the way out into the barrel room (cell 10, 10: its +v side).
 -- open[i][j] = { e = true (to i+1), s = true (to j+1) } (i along u, j along v, 1-based).
-local MAZE_IN = { 1, 5 }
-local MAZE_OUT = { 6, 6 }
+local MAZE_IN = { 1, 8 }
+local MAZE_OUT = { 10, 10 }
 local mazeOpen: { { { [string]: boolean } } } = {}
 local MAZE_TICKET = { 1, 1 }
 do
@@ -1612,14 +1612,14 @@ do
 		return seed / 2147483648
 	end
 	local stack = { { MAZE_IN[1], MAZE_IN[2] } }
-	seen[MAZE_IN[1] * 10 + MAZE_IN[2]] = true
+	seen[MAZE_IN[1] * 100 + MAZE_IN[2]] = true
 	while #stack > 0 do
 		local c = stack[#stack]
 		local i, j = c[1], c[2]
 		local opts = {}
 		for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			local ni, nj = i + d[1], j + d[2]
-			if ni >= 1 and ni <= n and nj >= 1 and nj <= n and not seen[ni * 10 + nj] then
+			if ni >= 1 and ni <= n and nj >= 1 and nj <= n and not seen[ni * 100 + nj] then
 				table.insert(opts, { ni, nj })
 			end
 		end
@@ -1637,12 +1637,12 @@ do
 			else
 				mazeOpen[ni][nj].s = true
 			end
-			seen[ni * 10 + nj] = true
+			seen[ni * 100 + nj] = true
 			table.insert(stack, { ni, nj })
 		end
 	end
 	-- The ticket: in the dead end farthest from the way in (not the way out).
-	local dist: { [number]: number } = { [MAZE_IN[1] * 10 + MAZE_IN[2]] = 0 }
+	local dist: { [number]: number } = { [MAZE_IN[1] * 100 + MAZE_IN[2]] = 0 }
 	local queue = { { MAZE_IN[1], MAZE_IN[2] } }
 	local best, bestD = MAZE_IN, -1
 	local head = 1
@@ -1650,13 +1650,13 @@ do
 		local c = queue[head]
 		head += 1
 		local i, j = c[1], c[2]
-		local d0 = dist[i * 10 + j]
+		local d0 = dist[i * 100 + j]
 		local links = 0
 		local function go(ni: number, nj: number, open: boolean?)
 			if open then
 				links += 1
-				if dist[ni * 10 + nj] == nil then
-					dist[ni * 10 + nj] = d0 + 1
+				if dist[ni * 100 + nj] == nil then
+					dist[ni * 100 + nj] = d0 + 1
 					table.insert(queue, { ni, nj })
 				end
 			end
@@ -1670,6 +1670,195 @@ do
 		end
 	end
 	MAZE_TICKET = best
+end
+-- The turning mirrors: every MAZE_TURN seconds (the same moment for everyone: server time) some
+-- mirrors swing a quarter turn on their post, from one side of a cell to the next, and the way
+-- through changes. Each rotor: its post (pi, pj: grid corners, 1..n-1), the side it closes in
+-- phase 0 (a: { "e" | "s", i, j }, as in mazeOpen: "e" between (i, j) and (i + 1, j), "s" between
+-- (i, j) and (i, j + 1)) and the side it closes in phase 1 (b), and the cell it swings through.
+-- Chosen so that in both phases every cell can be reached (tests/themepark), mostly on the way
+-- to the ticket so the way you learnt shuts behind you.
+ThemePark.MAZE_TURN = 30
+ThemePark.MAZE_SWING = 1.6 -- seconds a swing takes
+local MAZE_ROTORS: { { pi: number, pj: number, a: { any }, b: { any }, cell: { number } } } = {}
+do
+	local n = MAZE.n
+	local function isOpen(o: { { { [string]: boolean } } }, e: { any }): boolean
+		return o[e[2]][e[3]][e[1]] == true
+	end
+	local function setOpen(o: { { { [string]: boolean } } }, e: { any }, on: boolean)
+		o[e[2]][e[3]][e[1]] = if on then true else nil
+	end
+	local function copy(): { { { [string]: boolean } } }
+		local o = {}
+		for i = 1, n do
+			o[i] = {}
+			for j = 1, n do
+				o[i][j] = { e = mazeOpen[i][j].e, s = mazeOpen[i][j].s }
+			end
+		end
+		return o
+	end
+	local function reach(o: { { { [string]: boolean } } }): number
+		local seen = { [MAZE_IN[1] * 100 + MAZE_IN[2]] = true }
+		local q, head, count = { { MAZE_IN[1], MAZE_IN[2] } }, 1, 1
+		while head <= #q do
+			local i, j = q[head][1], q[head][2]
+			head += 1
+			local function go(ni: number, nj: number, open: boolean?)
+				if open and not seen[ni * 100 + nj] then
+					seen[ni * 100 + nj] = true
+					count += 1
+					table.insert(q, { ni, nj })
+				end
+			end
+			go(i + 1, j, o[i][j].e)
+			go(i - 1, j, i > 1 and o[i - 1][j].e)
+			go(i, j + 1, o[i][j].s)
+			go(i, j - 1, j > 1 and o[i][j - 1].s)
+		end
+		return count
+	end
+	-- The way from the door to the ticket (cells), to favour rotors that cut it.
+	local onPath: { [number]: boolean } = {}
+	do
+		local from: { [number]: number } = { [MAZE_IN[1] * 100 + MAZE_IN[2]] = -1 }
+		local q, head = { { MAZE_IN[1], MAZE_IN[2] } }, 1
+		while head <= #q do
+			local i, j = q[head][1], q[head][2]
+			head += 1
+			local function go(ni: number, nj: number, open: boolean?)
+				if open and from[ni * 100 + nj] == nil then
+					from[ni * 100 + nj] = i * 100 + j
+					table.insert(q, { ni, nj })
+				end
+			end
+			go(i + 1, j, mazeOpen[i][j].e)
+			go(i - 1, j, i > 1 and mazeOpen[i - 1][j].e)
+			go(i, j + 1, mazeOpen[i][j].s)
+			go(i, j - 1, j > 1 and mazeOpen[i][j - 1].s)
+		end
+		local k = MAZE_TICKET[1] * 100 + MAZE_TICKET[2]
+		while k and k > 0 do
+			onPath[k] = true
+			k = from[k]
+		end
+	end
+	local function cutsPath(e: { any }): boolean
+		local i, j = e[2], e[3]
+		local ni, nj = if e[1] == "e" then i + 1 else i, if e[1] == "s" then j + 1 else j
+		return onPath[i * 100 + j] == true and onPath[ni * 100 + nj] == true
+	end
+	-- Candidates: each inner post's four quarters (an "e" side and an "s" side meeting there).
+	local cands = {}
+	for pi = 1, n - 1 do
+		for pj = 1, n - 1 do
+			for _, q in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+				local ei, ej = pi, pj + q[2] -- the "e" side above or below the post
+				local si, sj = pi + q[1], pj -- the "s" side left or right of it
+				local cell = { pi + q[1], pj + q[2] }
+				local e, sd = { "e", ei, ej }, { "s", si, sj }
+				for _, order in { { e, sd }, { sd, e } } do
+					local a, b = order[1], order[2]
+					-- (Phase 0 is the maze as made: a shut, b open.)
+					if not isOpen(mazeOpen, a) and isOpen(mazeOpen, b) then
+						table.insert(cands, { pi = pi, pj = pj, a = a, b = b, cell = cell, cut = cutsPath(b) })
+					end
+				end
+			end
+		end
+	end
+	local seed = 31
+	local function rnd(): number
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return seed / 2147483648
+	end
+	for k = #cands, 2, -1 do
+		local m = math.floor(rnd() * k) + 1
+		cands[k], cands[m] = cands[m], cands[k]
+	end
+	table.sort(cands, function(x, y)
+		return x.cut and not y.cut
+	end)
+	local phase1 = copy()
+	local usedPost, usedCell, usedSide = {}, {}, {}
+	local function sideKey(e: { any }): string
+		return `{e[1]}{e[2]},{e[3]}`
+	end
+	for _, c in cands do
+		if #MAZE_ROTORS >= 10 then
+			break
+		end
+		local pk, ck = c.pi * 100 + c.pj, c.cell[1] * 100 + c.cell[2]
+		-- (Rotors keep apart: no two on a post, swinging through one cell, or by its posts' neighbours.)
+		local near = false
+		for _, r in MAZE_ROTORS do
+			if math.abs(r.pi - c.pi) + math.abs(r.pj - c.pj) <= 1 then
+				near = true
+			end
+		end
+		-- (Never through the ticket's cell (its stand), or the door cells.)
+		local special = false
+		for _, sc in { MAZE_TICKET, MAZE_IN, MAZE_OUT } do
+			if sc[1] == c.cell[1] and sc[2] == c.cell[2] then
+				special = true
+			end
+		end
+		if special or near or usedPost[pk] or usedCell[ck] or usedSide[sideKey(c.a)] or usedSide[sideKey(c.b)] then
+			continue
+		end
+		setOpen(phase1, c.a, true)
+		setOpen(phase1, c.b, false)
+		if reach(phase1) == n * n then
+			table.insert(MAZE_ROTORS, { pi = c.pi, pj = c.pj, a = c.a, b = c.b, cell = c.cell })
+			usedPost[pk], usedCell[ck] = true, true
+			usedSide[sideKey(c.a)], usedSide[sideKey(c.b)] = true, true
+		else
+			setOpen(phase1, c.a, false)
+			setOpen(phase1, c.b, true)
+		end
+	end
+end
+ThemePark.MAZE_ROTORS = MAZE_ROTORS
+-- Which way the mirrors stand at server time t: 0 (as made) or 1 (every rotor turned).
+function ThemePark.mazePhase(t: number): number
+	return math.floor(t / ThemePark.MAZE_TURN) % 2
+end
+-- The maze's open sides in a phase (phase 0: mazeOpen itself).
+function ThemePark.mazeOpenAt(phase: number): { { { [string]: boolean } } }
+	if phase % 2 == 0 then
+		return mazeOpen
+	end
+	local o = {}
+	for i = 1, MAZE.n do
+		o[i] = {}
+		for j = 1, MAZE.n do
+			o[i][j] = { e = mazeOpen[i][j].e, s = mazeOpen[i][j].s }
+		end
+	end
+	for _, r in MAZE_ROTORS do
+		o[r.a[2]][r.a[3]][r.a[1]] = true
+		o[r.b[2]][r.b[3]][r.b[1]] = nil
+	end
+	return o
+end
+-- A rotor's post (world x, z) and the quarter turn (about +y, radians) that swings its mirror
+-- from side a to side b.
+function ThemePark.rotorSwing(k: number): (number, number, number)
+	local r = MAZE_ROTORS[k]
+	local px, _, pz = W(MAZE.u0 + r.pi * MAZE.cell, 0, MAZE.v0 + r.pj * MAZE.cell)
+	-- (Each side runs from the post toward its far end.)
+	local function dir(e: { any }): (number, number)
+		if e[1] == "e" then
+			return 0, if e[3] > r.pj then 1 else -1
+		end
+		return if e[2] > r.pi then 1 else -1, 0
+	end
+	local ax, az = dir(r.a)
+	local bx, bz = dir(r.b)
+	-- (CFrame.Angles(0, phi, 0) takes (x, z) to (x cos + z sin, -x sin + z cos).)
+	local phi = if bx == az and bz == -ax then math.pi / 2 else -math.pi / 2
+	return px, pz, phi
 end
 ThemePark.mazeOpen = mazeOpen
 ThemePark.MAZE_IN, ThemePark.MAZE_OUT, ThemePark.MAZE_TICKET = MAZE_IN, MAZE_OUT, MAZE_TICKET
@@ -1783,45 +1972,94 @@ local function funhouse()
 	-- maze's north wall (its way out), the Hall of Faces' wall.
 	local wallC, wallM = "#5a3a5a", "WoodPlanks"
 	wall("InWall", LOBBY.u1, v0 + T, LOBBY.u1, v1 - T, FLOOR_Y, UP_Y - 1, T, wallC, wallM, {
-		{ MAZE.v0 + (MAZE_IN[2] - 1) * MAZE.cell + 1, MAZE.v0 + MAZE_IN[2] * MAZE.cell - 1, 9 },
+		{ MAZE.v0 + (MAZE_IN[2] - 1) * MAZE.cell + 0.3, MAZE.v0 + MAZE_IN[2] * MAZE.cell - 0.3, 9 },
 		{ BARREL.v - BARREL.r + 0.5, BARREL.v + BARREL.r - 0.5, 10.5 },
 	})
 	local mazeTop = MAZE.v0 + MAZE.n * MAZE.cell
 	wall("InWall", LOBBY.u1 + T / 2, mazeTop, u1 - T, mazeTop, FLOOR_Y, UP_Y - 1, T, wallC, wallM, {
-		{ MAZE.u0 + (MAZE_OUT[1] - 1) * MAZE.cell + 1, MAZE.u0 + MAZE_OUT[1] * MAZE.cell - 1, 9 },
+		{ MAZE.u0 + (MAZE_OUT[1] - 1) * MAZE.cell + 0.3, MAZE.u0 + MAZE_OUT[1] * MAZE.cell - 0.3, 9 },
 	})
 	wall("InWall", u0 + T, LOBBY.v0, LOBBY.u1 - T / 2, LOBBY.v0, FLOOR_Y, UP_Y - 1, T, wallC, wallM, { { 76, 81, 9 } })
 	-- The maze: mirror panels between cells (except where it's open), black posts at the corners,
-	-- a low black ceiling over it.
+	-- a low black ceiling over it. The turning mirrors ("rotor:k", phase 0's side) swing on their
+	-- posts (client/ThemePark), each with a brass collar on its post.
 	local mz = MAZE
+	local rotorSide: { [string]: number } = {}
+	for k, r in MAZE_ROTORS do
+		rotorSide[`{r.a[1]}{r.a[2]},{r.a[3]}`] = k
+	end
+	local MIRROR = { solid = true, refl = 0.12, t = 0.05 }
+	local function mirror(cu: number, cv: number, w: number, d: number, side: string)
+		local k = rotorSide[side]
+		local e: { [string]: any } = MIRROR
+		if k then
+			e = { solid = true, refl = 0.12, t = 0.05, tag = `rotor:{k}` }
+		end
+		block("Mirror", cu, FLOOR_Y + 4.75, cv, w, 9.5, d, "#d2dbe0", "Glass", 0, e)
+		-- (Its frame along the top and the foot: dark wood, so the panels read as panels.)
+		local fe: { [string]: any } = { fine = true, tag = if k then `rotor:{k}` else nil }
+		-- (A hair wider, longer and taller than the glass all round, so no face lies on the glass's.)
+		block("MirrorFrame", cu, FLOOR_Y + 9.42, cv, w + (if w > d then 0.06 else 0.1), 0.22, d + (if d > w then 0.06 else 0.1), "#2a2030", "Wood", 0, fe)
+		block("MirrorFrame", cu, FLOOR_Y + 0.15, cv, w + (if w > d then 0.06 else 0.1), 0.34, d + (if d > w then 0.06 else 0.1), "#2a2030", "Wood", 0, fe)
+	end
 	for i = 1, mz.n do
 		for j = 1, mz.n do
 			local cu, cv = cellMid(i, j)
 			-- East side of cell (i, j) (not the last column: the house's wall is there).
 			if i < mz.n and not mazeOpen[i][j].e then
-				block("Mirror", cu + mz.cell / 2, FLOOR_Y + 4.75, cv, 0.4, 9.5, mz.cell - 0.6, "#d2dbe0", "Glass", 0, { solid = true, refl = 0.12, t = 0.05 })
+				mirror(cu + mz.cell / 2, cv, 0.4, mz.cell - 0.6, `e{i},{j}`)
 			end
 			if j < mz.n and not mazeOpen[i][j].s then
-				block("Mirror", cu, FLOOR_Y + 4.75, cv + mz.cell / 2, mz.cell - 0.6, 9.5, 0.4, "#d2dbe0", "Glass", 0, { solid = true, refl = 0.12, t = 0.05 })
+				mirror(cu, cv + mz.cell / 2, mz.cell - 0.6, 0.4, `s{i},{j}`)
 			end
 		end
+	end
+	local turningPost: { [number]: boolean } = {}
+	for _, r in MAZE_ROTORS do
+		turningPost[r.pi * 100 + r.pj] = true
 	end
 	for i = 1, mz.n - 1 do
 		for j = 1, mz.n - 1 do
 			block("MirrorPost", mz.u0 + i * mz.cell, FLOOR_Y + 4.75, mz.v0 + j * mz.cell, 0.7, 9.5, 0.7, "#1d1b1a", "Metal", 0, { solid = true })
+			if turningPost[i * 100 + j] then
+				for _, y in { 0.6, 9.0 } do
+					disc("PostCollar", mz.u0 + i * mz.cell, FLOOR_Y + y, mz.v0 + j * mz.cell, 0.6, 0.5, "#b08a3a", "Metal")
+				end
+			end
 		end
 	end
 	block("MazeCeiling", mz.u0 + mz.n * mz.cell / 2, FLOOR_Y + 10.25, mz.v0 + mz.n * mz.cell / 2, mz.n * mz.cell, 0.5, mz.n * mz.cell, "#2e2734", "WoodPlanks", 0, { solid = true })
-	for _, c in { { 2, 2 }, { 5, 3 }, { 3, 5 }, { 1, 4 } } do
+	for _, c in { { 2, 2 }, { 8, 3 }, { 5, 5 }, { 2, 8 }, { 8, 8 }, { 5, 9 } } do
 		local cu, cv = cellMid(c[1], c[2])
-		ball("MazeLamp", cu, FLOOR_Y + 9.85, cv, 0.7, 0.4, 0.7, "#c8a8ff", "Neon", nil, { light = { range = 16, brightness = 0.7, colour = "#b98aff" } })
+		ball("MazeLamp", cu, FLOOR_Y + 9.85, cv, 0.7, 0.4, 0.7, "#c8a8ff", "Neon", nil, { light = { range = 14, brightness = 0.6, colour = "#b98aff" } })
 	end
-	-- A cardboard Jack in one corner of the maze (to make you jump).
+	-- A cardboard Jack in one corner of the maze (to make you jump): on a dead end's far side.
 	do
-		local cu, cv = cellMid(4, 2)
-		block("Cutout", cu + 2.6, FLOOR_Y + 3.5, cv, 0.15, 7, 3, C.cream, "SmoothPlastic", 0, { text = "HA HA HA", textFace = "Left", tc = "#a8302a" })
-		ball("CutoutNose", cu + 2.4, FLOOR_Y + 5.6, cv, 0.6, 0.6, 0.6, "#b5302a", "SmoothPlastic")
+		local ci, cj = 6, 3
+		-- (Not where a mirror turns: in a cell one swings through, or on its east side.)
+		local function rotorNear(i: number, j: number): boolean
+			for _, r in MAZE_ROTORS do
+				if (r.cell[1] == i and r.cell[2] == j) or rotorSide[`e{i},{j}`] or (r.b[1] == "e" and r.b[2] == i and r.b[3] == j) then
+					return true
+				end
+			end
+			return false
+		end
+		for i = 1, mz.n do
+			for j = 1, mz.n do
+				local o = mazeOpen[i][j]
+				-- (A dead end open only to the west, not the ticket's: he stands against its east mirror.)
+				if i < mz.n and not o.e and not o.s and (j == 1 or not mazeOpen[i][j - 1].s) and i > 1 and mazeOpen[i - 1][j].e and not (i == MAZE_TICKET[1] and j == MAZE_TICKET[2]) and i >= 4 and not rotorNear(i, j) then
+					ci, cj = i, j
+				end
+			end
+		end
+		local cu, cv = cellMid(ci, cj)
+		block("Cutout", cu + mz.cell / 2 - 0.45, FLOOR_Y + 3.5, cv, 0.15, 7, 2.6, C.cream, "SmoothPlastic", 0, { text = "HA HA HA", textFace = "Left", tc = "#a8302a" })
+		ball("CutoutNose", cu + mz.cell / 2 - 0.65, FLOOR_Y + 5.6, cv, 0.6, 0.6, 0.6, "#b5302a", "SmoothPlastic")
 	end
+	-- How the maze works, by its door: the mirrors turn.
+	sign("MazeRule", LOBBY.u1 - T / 2 - 0.2, 7.4, MAZE.v0 + (MAZE_IN[2] - 0.5) * MAZE.cell + 4.4, 3.6, 2.6, -1, 0, "THE MIRRORS\nMOVE!\nEVERY 30 SEC", "#2a1a30", "#ff9fd2")
 	-- The lobby: a crooked room (its pictures and lamp hang askew), the ticket window for the
 	-- house, warped floor stripes.
 	for k = 0, 8 do
@@ -1967,6 +2205,18 @@ function ThemePark.gondolaShift(k: number, theta: number): (number, number)
 	-- (A point at angle a, turned by theta about +z, is at angle a - theta.)
 	return WHEEL.r * (math.sin(a - theta) - math.sin(a)), WHEEL.r * (math.cos(a - theta) - math.cos(a))
 end
+-- With the power back the wheel turns again (it used to wait for the chest): the same angle for
+-- everyone, from server time, so the top gondola comes past the gangway once a turn.
+function ThemePark.wheelAngle(t: number): number
+	return (t * ThemePark.WHEEL_SPEED) % (math.pi * 2)
+end
+ThemePark.DOOR_OPEN = 0.16 -- the last riders' door is open while their car is this close to the top (radians)
+local function wrapAngle(a: number): number
+	return (a + math.pi) % (math.pi * 2) - math.pi
+end
+function ThemePark.doorOpen(theta: number): boolean
+	return math.abs(wrapAngle(theta)) < ThemePark.DOOR_OPEN
+end
 -- Platforms on the climb (u0, u1, v0, v1, top).
 local P1 = { u0 = 27, u1 = 35, v0 = 100, v1 = 106, top = 30 }
 local P2 = { u0 = 3, u1 = 11, v0 = 100, v1 = 106, top = 30 }
@@ -1986,6 +2236,23 @@ local LADDERS = {
 local GANG = { u = 1, w = 2.2, pieces = { { P3.v0, 105 }, { 108, W_FRONT + 3 - CAB_D / 2 + 0.6 } }, SHORT = W_FRONT - 1.2 }
 ThemePark.WHEEL_CLIMB = { P1 = P1, P2 = P2, P3 = P3, GIRDER = GIRDER, LADDERS = LADDERS, GANG = GANG, CAB_FLOOR = CAB_FLOOR }
 ThemePark.CHEST = at(0, CAB_FLOOR, WHEEL.v + 1) -- the last riders' chest, in the top gondola (feet height)
+-- Where the chest is (feet height in front of it) with the wheel turned theta.
+function ThemePark.chestAt(theta: number): (number, number, number)
+	local dx, dy = ThemePark.gondolaShift(0, theta)
+	local c = ThemePark.CHEST
+	return c.x + dx, c.y + dy, c.z
+end
+-- Whether feet at (x, y, z) are at the chest at server time t (or just before: the client saw the
+-- wheel a moment ago).
+function ThemePark.atChest(x: number, y: number, z: number, t: number): boolean
+	for _, back in { 0, 0.5, 1, 1.5 } do
+		local cx, cy, cz = ThemePark.chestAt(ThemePark.wheelAngle(t - back))
+		if (x - cx) ^ 2 + (z - cz) ^ 2 < 36 and math.abs(y - cy) < 4 then
+			return true
+		end
+	end
+	return false
+end
 -- The service cage round ladder 1's foot (its gate opens with the power).
 local CAGE = { u0 = P1.u1 + 0.2, u1 = P1.u1 + 6, v0 = 98.5, v1 = 107.5, h = 11 }
 
@@ -1996,7 +2263,8 @@ end
 
 local function cabin(k: number, a: number, pu: number, py: number, top: boolean)
 	local colours = { "#c98a8a", "#8ab0c9", "#c9b98a", "#9ac98a", "#b08ac9", "#c9a08a" }
-	local col = colours[k % #colours + 1]
+	-- (The top one, the last riders' car, is painted gold.)
+	local col = if top then "#d9ae3e" else colours[k % #colours + 1]
 	local tilt = if top then 0.03 else (hash(k, 1, 81) - 0.5) * 0.08
 	local r = rz(tilt)
 	local fy = py - HANG -- the floor's top
@@ -2030,6 +2298,22 @@ local function cabin(k: number, a: number, pu: number, py: number, top: boolean)
 		part("CabinSeat", "Block", x, y, z, 1.2, 0.1, 1.2, col, "SmoothPlastic", mul(r, ry(-math.pi / 2)), { seat = "wheel", t = 1 })
 	end
 	piece("CabinBack", 0, 1.4, CAB_D / 2 - 0.15, CAB_W, 2.8, 0.3, col, "Metal", true)
+	if top then
+		-- The last riders' car: shut in (glass over its half walls) behind a gold roller shutter
+		-- that only rolls up at the top of the wheel, by the gangway (client/ThemePark: "vipDoor"
+		-- shrinks up into its box, "vipPlate" goes with it), so the only way in is the climb and a
+		-- quick jump.
+		local glassH = CAB_H - 2.8
+		for _, s in { -1, 1 } do
+			piece("CabinGlass", s * (CAB_W / 2 - 0.15), 2.8 + glassH / 2, 0, 0.2, glassH, CAB_D - 0.75, "#a9c6cf", "Glass", true, nil, { t = 0.55, refl = 0.1 })
+		end
+		piece("CabinGlass", 0, 2.8 + glassH / 2, CAB_D / 2 - 0.15, CAB_W - 0.75, glassH, 0.2, "#a9c6cf", "Glass", true, nil, { t = 0.55, refl = 0.1 })
+		local dv = -CAB_D / 2 + 0.45 -- (inside the gate bar)
+		local sw, sh = CAB_W - 0.7, CAB_H - 0.45 -- the shutter, floor up to its box (under the roof)
+		piece("VipDoor", 0, sh / 2, dv, sw, sh, 0.15, C.gold, "CorrodedMetal", true, nil, { tag = "vipDoor" })
+		piece("ShutterBox", 0, sh + 0.22, dv + 0.12, sw, 0.45, 0.45, C.black, "Metal")
+		piece("VipPlate", 0, 3.2, dv - 0.09, 2.6, 0.9, 0.02, "#2a1a10", "SmoothPlastic", nil, nil, { tag = "vipPlate", text = "LAST RIDE", textFace = "Front", tc = C.gold })
+	end
 	piece("CabinGateBar", 0, 2.2, -CAB_D / 2 + 0.15, CAB_W - 0.8, 0.2, 0.2, C.steel, "Metal", nil, nil, { fine = true })
 	-- Its roof: a little peaked canopy, the hanger up to the pivot.
 	-- (Its overhang stops short of the rims' planes: the rims pass it once the wheel turns.)
@@ -2244,8 +2528,8 @@ local function wheel()
 		part("Ladder", "Truss", l.u, l.y0 + h / 2, l.v, 2, h, 2, "#7a6a5a", "CorrodedMetal", nil, { solid = true })
 	end
 	-- The gangway to the top gondola: planks on a rusty frame, one gone. Once the wheel turns
-	-- again (the chest's taken), its far end is drawn back clear of the passing gondolas, spokes
-	-- and bulbs ("gangFar" -> "gangShort").
+	-- again (the power's back), its far end is drawn back clear of the passing gondolas, spokes
+	-- and bulbs ("gangFar" -> "gangShort"): you jump the last bit into the car as it passes.
 	for i, g in GANG.pieces do
 		local ends = if i == 2 then { { g[2], "gangFar" }, { GANG.SHORT, "gangShort" } } else { { g[2], nil :: string? } }
 		for _, e in ends do
@@ -2259,6 +2543,13 @@ local function wheel()
 				bar("GangPost", { GANG.u - GANG.w / 2, CAB_FLOOR - 0.3, gv }, { GANG.u - GANG.w / 2, CAB_FLOOR + 2.65, gv }, 0.1, C.rust, "CorrodedMetal", { tag = if gv == g[1] + 0.2 then nil else tag })
 			end
 		end
+	end
+	-- Over the gangway's start: what the last car's door does.
+	do
+		local sv = GANG.pieces[1][1] + 1.2
+		sign("GangSign", GANG.u, CAB_FLOOR + 6.1, sv, 2.8, 1.5, 0, -1, "THE GOLD CAR'S DOOR\nOPENS UP HERE ONLY", "#2a1a30", C.yellow)
+		-- (On one post by the rail, held out over the planks above head height.)
+		bar("GangSignPost", { GANG.u - GANG.w / 2, CAB_FLOOR - 0.3, sv + 0.12 }, { GANG.u - GANG.w / 2, CAB_FLOOR + 6.85, sv + 0.12 }, 0.1, C.rust, "CorrodedMetal")
 	end
 	-- (The gangway's far end rests on the wheel's pivot bar; its near end on ladder 3's top.)
 	beam("GangStay", { GANG.u, CAB_FLOOR - 0.5, 104 }, { GANG.u - 1, P3.top + 12, P3.v0 + 1 }, 0.3, 0.3, C.rust, "CorrodedMetal")

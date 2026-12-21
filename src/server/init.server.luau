@@ -2899,6 +2899,8 @@ do
 	require(script.GusPipes).start(remotes, sideQuests)
 	-- Sal's safe on the Skyframe's Floor 12 (server/Skyframe).
 	require(script.Skyframe).start(remotes, sideQuests)
+	-- Hollow Pines Funland's chest in the turning Big Wheel's gold car (server/ParkChest).
+	require(script.ParkChest).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
