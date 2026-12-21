@@ -31,6 +31,7 @@ local weather = require(Game:WaitForChild("weather")) :: any
 local season = require(Game:WaitForChild("scene_season")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
+require(Shared:WaitForChild("SeasonAlign")).align()
 local realSeason = { scene = season.SEASON, catalog = Catalog.SEASON }
 
 -- ---------- Talking to the server ----------

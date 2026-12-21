@@ -62,6 +62,8 @@ local function now(): number
 	return DateTime.now().UnixTimestampMillis
 end
 Js.setClock(now)
+-- One season for everything on this server: the build's (shared/SeasonAlign).
+require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 
 -- When this server started (os.clock), for the load times the owner sees (LoadInfo).
 local BOOT = os.clock()

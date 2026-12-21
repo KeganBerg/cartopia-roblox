@@ -900,6 +900,11 @@ function Dragway.build(parent: Instance): Model
 		sign(b, Enum.NormalId.Right, "PADDOCK", Vector2.new(400, 60), GOLD)
 	end
 
+	-- The season on the grass beds, trees and hedges (snow in winter, turned leaves in the fall).
+	local SeasonDress = require(script.Parent:WaitForChild("SeasonDress")) :: any
+	local Catalog = require(script.Parent:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+	SeasonDress.apply(m, Catalog.SEASON)
+
 	return m
 end
 

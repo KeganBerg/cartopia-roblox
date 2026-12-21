@@ -20,6 +20,8 @@ local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Floors = require(Shared:WaitForChild("Floors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+local SeasonDress = require(Shared:WaitForChild("SeasonDress")) :: any
+local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON
 local HomeView = require(script.Parent:WaitForChild("HomeView")) :: any
 
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
@@ -440,6 +442,10 @@ local function buildFloor(t: Tower, index: number): (any, CFrame, Model)
 			table.insert(calls, part)
 		end
 		part.Parent = m
+		if f.kind == "roof" then
+			-- (Out in the weather: the terrace's planters and trees in the season, snow in winter.)
+			SeasonDress.part(part, SEASON)
+		end
 	end
 	-- What's in the floor's way: the tower's body lets you through and casts no shadow on it;
 	-- on the roof, whatever stands where the terrace goes is hidden.
