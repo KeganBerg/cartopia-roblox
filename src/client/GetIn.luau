@@ -24,6 +24,7 @@
 -- Phones get a SPRINT/BOOST button for it: tap to sprint on foot, hold to boost. Shift lock is off
 -- (default.project.json EnableMouseLockOption) so Shift is free for this.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -675,10 +676,11 @@ local EXIT_ROW_GAP = 10
 local EXIT_ROW_W = 92 + EXIT_ROW_GAP + 48
 local LEAVE_W = 150 -- LEAVE RACE, in EXIT's place (its right edge where EXIT's is)
 -- A phone in a car (paintButtons): BOOST's size and its corner gap from the right and bottom
--- edges, in screen pixels; EXIT's row sits over it.
+-- edges, in screen pixels; EXIT's row goes up to the top-right corner (placeExitRow).
 local BOOST_BIG = 88
 local THUMB_EDGE = 16
 local THUMB_BOTTOM = 18
+local CORNER_EDGE = 10 -- EXIT/📸 in the top-right corner on a phone in a car: gap from the top and right, in HUD units
 
 -- The HUD's UIScale (client/Hud's Root), waiting a while for it when `wait`.
 local function hudScaleOf(wait: boolean?): UIScale?
@@ -984,8 +986,18 @@ local function makeButtons()
 		local s = if hudScale then hudScale.Scale else 1
 		-- Left/right as they always were; only the bottom follows Race (at the HUD's scale).
 		if touch and driving() and TownCamera.isWalking() then
-			-- Over BOOST, right edges level (paintButtons).
-			row.Position = UDim2.new(1, -THUMB_EDGE, 1, -(THUMB_BOTTOM + BOOST_BIG + 16))
+			-- A phone in a car: up in the top-right corner (Kegan, 2026-12-21), out of the right
+			-- thumb's way. This screen sits under Roblox's top bar, so lift it by the bar's height
+			-- to the same top line as the HUD's corner pieces; the phone drive HUD keeps that
+			-- corner empty (client/Hud DRIVE_HIDE) and the Meridian minimap starts lower down.
+			local ok, inset = pcall(function()
+				return GuiService:GetGuiInset()
+			end)
+			local barH = if ok and typeof(inset) == "Vector2" then inset.Y else 0
+			-- Edges on the HUD's own corner line (10 HUD units in from the top and right, as the
+			-- coin pills and the minimap under it).
+			local edge = math.floor(CORNER_EDGE * s + 0.5)
+			row.Position = UDim2.new(1, -edge, 0, edge - barH + 48 + BTN_DROP)
 			return
 		end
 		row.Position = UDim2.new(1, if touch then -200 else -120, 1, -math.floor(RACE_BOTTOM * s + 0.5))

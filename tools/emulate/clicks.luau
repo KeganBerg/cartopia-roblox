@@ -1452,6 +1452,18 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		if driveButtons(true) then
 			settle()
 			Ov.check("world " .. name .. " +driving", screens(), W, H)
+			-- In Meridian: the minimap in the top-right corner (the button column is away in a
+			-- car), under a phone's EXIT/📸 up there.
+			if mini then
+				local CM = emu.require(client.Popups.CityMap)
+				mini.Position = roblox.UDim2.new(1, -CM.EDGE, 0, CM.TOP)
+				mini.Visible = true
+				mini:SetAttribute("CornerBlock", true)
+				settle()
+				Ov.check("world " .. name .. " +driving +city map", screens(), W, H)
+				mini.Visible = false
+				mini:SetAttribute("CornerBlock", false)
+			end
 			driveButtons(false)
 			settle()
 		end
