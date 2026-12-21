@@ -31,7 +31,8 @@ return function(test)
 					continue
 				end
 				-- (Bunker 9's boathouse, masts and levels are client/Bunker's: tests/bunker.)
-				if q.id == "bunker" then
+				-- (The Keeper's Pipes' vent, valves and chest are client/GusPipes': tests/guspipes.)
+				if q.id == "bunker" or q.id == "gus" then
 					continue
 				end
 				local found = false

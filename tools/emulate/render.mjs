@@ -427,7 +427,7 @@ for (const l of Array.isArray(S.lights) ? S.lights : []) {
 }
 // A near plane well out from the camera: the software renderer's depth buffer is coarse, and road
 // paint a tenth of a stud above the asphalt sank into it.
-const cam = new T.PerspectiveCamera(S.camera?.fov ?? 40, W / H, 8, S.camera?.far ?? (S.sky?.Up ? 40000 : 6000))
+const cam = new T.PerspectiveCamera(S.camera?.fov ?? 40, W / H, S.camera?.near ?? 8, S.camera?.far ?? (S.sky?.Up ? 40000 : 6000))
 const c = S.camera ?? { at: [0, 0, 0], from: [260, 300, 330] }
 cam.position.set(...c.from); cam.lookAt(new T.Vector3(...c.at))
 // Beams: a strip from one end to the other, turned to face the camera, fading along its length.

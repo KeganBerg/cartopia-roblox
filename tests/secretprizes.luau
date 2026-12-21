@@ -25,6 +25,8 @@ local WANT = {
 	museum = { car = "nightglass", aura = "moonlight", coins = 650000, gems = 6500, luck = 1.85 },
 	phantom = { car = "hwyphantom", aura = "spectre", coins = 550000, gems = 5500, luck = 1.75 },
 	bunker = { car = "ironcurtain", aura = "staticfield", coins = 600000, gems = 6000, luck = 1.8 },
+	-- The Keeper's Pipes (Kegan picked the full prize, 2026-12-21 16:39 UTC).
+	gus = { car = "gusher", aura = "lamplight", coins = 175000, gems = 1750, luck = 1.5 },
 }
 
 return function(test)

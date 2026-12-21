@@ -251,6 +251,11 @@ Sewer.cityWorld = world
 -- corner (no valve, ladder or Gus's things there), five cells from Joe's heart. Its end wall is an
 -- old ossuary gate instead of brick (Sewer.cell).
 Sewer.SEALED = { 10, 10, 1, 0 }
+-- The vent to the Keeper's Pipes (shared/GusPipes, Kegan 2026-12-21): cell (0, 10)'s +j wall, the
+-- maze's south corner, ten cells from the way in and ten from the sealed arch. Its end wall has the
+-- vent's opening low in the middle (Sewer.cell); the duct and everything past it is GusPipes'.
+Sewer.VENT = { 0, 10, 0, 1 }
+Sewer.VENT_W, Sewer.VENT_H = 6, 7 -- the opening (shared/GusPipes.DUCT_W, DUCT_H)
 
 -- The drain on the lawn (the grate's top) and where you land at the foot of its ladder.
 Sewer.LAWN_Y = Metro.Y + 0.8 -- the square's lawn top (shared/Metro: its frame sits SINK 0.6 under the street, the lawn's top 1.4 over that)
@@ -397,6 +402,11 @@ function Sewer.inside(x: number, y: number, z: number, margin: number?): boolean
 	local m = margin or 0
 	if y > Metro.Y - 7 + m or y < Sewer.ARENA_Y - 30 - m then
 		return false
+	end
+	-- The Keeper's Pipes, past the maze's south corner (shared/GusPipes: loaded here, not at the
+	-- top, as it builds on this module).
+	if shared("GusPipes").inside(x, y, z, m) then
+		return true
 	end
 	local i, j = Sewer.toCell(x, z)
 	local pad = 0.5 + m / Sewer.CELL
@@ -844,6 +854,41 @@ local function ossuaryGate(wput: any, look: Look, inn: number)
 	end
 end
 
+-- The end wall with the vent to the Keeper's Pipes (Sewer.VENT, shared/GusPipes) in an end wall's
+-- frame (`inn` the sign of l into the cell): the brick round an opening low in its middle, an old
+-- riveted iron frame round it (the grille itself is client/GusPipes': it pries open), soot
+-- blown out round it, a draft-stirred cobweb and Gus's chalk "G" by it, faded.
+local function ventWall(wput: any, look: Look, inn: number)
+	local W = Sewer.HALF + 0.5
+	local H = Sewer.CROWN + 3.4
+	local VW, VH = Sewer.VENT_W, Sewer.VENT_H
+	local y0 = (Sewer.CROWN + 1 - 2.4) / 2 - H / 2 -- the end wall's foot
+	local side = (W * 2 - VW) / 2
+	for _, e in { -1, 1 } do
+		wput({ n = "EndWall", s = "Block", w = side, h = H, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, e * (VW / 2 + side / 2), y0 + H / 2, 0)
+		wput({ n = "Damp", s = "Block", w = side - 1.6 - 0.5, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, e * (VW / 2 + 0.5 + (side - 1.6 - 0.5) / 2 + 0.1), 0.55, inn * 0.55)
+	end
+	wput({ n = "EndWall", s = "Block", w = VW, h = y0 + H - VH, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (VH + y0 + H) / 2, 0)
+	wput({ n = "EndWall", s = "Block", w = VW, h = 0 - y0, d = 1, c = look.wall, m = look.wallM, solid = true }, 0, y0 / 2, 0)
+	-- The iron frame: posts and a lintel standing proud of the brick, a sill plate, rivets.
+	local iron, dark = "#3b3f41", "#25292b"
+	for _, e in { -1, 1 } do
+		-- (A shade into the opening, and the lintel a shade under the wall over it: no shared faces.)
+		wput({ n = "VentPost", s = "Block", w = 0.8, h = VH + 0.7, d = 1.4, c = iron, m = "CorrodedMetal" }, e * (VW / 2 + 0.3), (VH + 0.7) / 2, 0)
+		for q = 0, 3 do
+			wput({ n = "Rivet", s = "Ball", w = 0.22, h = 0.22, d = 0.22, c = dark, m = "Metal" }, e * (VW / 2 + 0.35), 0.9 + q * 1.9, inn * 0.72)
+		end
+	end
+	wput({ n = "VentLintel", s = "Block", w = VW + 1.4, h = 0.8, d = 1.4, c = iron, m = "CorrodedMetal" }, 0, VH + 0.3, 0)
+	wput({ n = "VentSill", s = "Block", w = VW, h = 0.16, d = 1.2, c = dark, m = "Metal" }, 0, 0.06, inn * 0.05)
+	wput({ n = "VentPlate", s = "Block", w = 3.4, h = 0.6, d = 0.1, c = "#7a6034", m = "Metal", text = "W.W. AIR 7", textFace = if inn > 0 then "Back" else "Front", tc = "#2a1d10" }, 0, VH + 0.35, inn * 0.75)
+	-- Soot blown out round the opening (the draft from the pipes), a cobweb in the top corner.
+	wput({ n = "Soot", s = "Block", w = VW + 3.2, h = 1.6, d = 0.06, c = shade(look.wall, 0.45), m = look.wallM }, 0, VH + 1.5, inn * 0.53)
+	wput({ n = "Cobweb", s = "Wedge", w = 0.04, h = 1.4, d = 1.4, ry = HALF_PI, c = "#c9c9c0", m = "Fabric", t = 0.6 }, VW / 2 + 1.1, VH + 1.6, inn * 0.56)
+	-- Gus's chalk mark beside it, faded: a G in a circle.
+	wput({ n = "Chalk", s = "Block", w = 1.4, h = 1.4, d = 0.05, c = "#000000", t = 1, text = "(G)", textFace = if inn > 0 then "Back" else "Front", tc = "#b9b5a6", font = "hand" }, -(VW / 2 + 1.6), 4.6, inn * 0.53)
+end
+
 -- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).
 function Sewer.cell(i: number, j: number): { Piece }
 	local out: { Piece } = {}
@@ -951,6 +996,9 @@ function Sewer.cell(i: number, j: number): { Piece }
 		elseif Sewer.SEALED[1] == i and Sewer.SEALED[2] == j and Sewer.SEALED[3] == d[1] and Sewer.SEALED[4] == d[2] then
 			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
 			ossuaryGate(wput, look, -sign)
+		elseif Sewer.VENT[1] == i and Sewer.VENT[2] == j and Sewer.VENT[3] == d[1] and Sewer.VENT[4] == d[2] then
+			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
+			ventWall(wput, look, -sign)
 		else
 			local wput = frame(out, cu + da * (W + 0.5), cv + dl * (W + 0.5), turn)
 			wput({ n = "EndWall", s = "Block", w = W * 2, h = Sewer.CROWN + 3.4, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + 1 - 2.4) / 2, 0)
@@ -1049,17 +1097,28 @@ end
 -- and nothing past a wall shows through a gap. Its lid casts the sun's shadow.
 function Sewer.shell(): { Piece }
 	local out: { Piece } = {}
-	local cu, cv = Sewer.cellCity((Sewer.N - 1) / 2, (Sewer.N - 1) / 2)
+	local mu, mv = Sewer.cellCity((Sewer.N - 1) / 2, (Sewer.N - 1) / 2)
 	local half = Sewer.CELL * Sewer.N / 2 + 26
+	-- (The box in the city, grown round the Keeper's Pipes past the maze's south corner, with
+	-- room to spare: shared/GusPipes.BOX, its frame's a along -u and l along -v.)
+	local u0, u1, v0, v1 = mu - half, mu + half, mv - half, mv + half
+	local G = shared("GusPipes")
+	local B = G.BOX
+	u0 = math.min(u0, G.CU - B.a1 - 8)
+	u1 = math.max(u1, G.CU - B.a0 + 8)
+	v0 = math.min(v0, G.CV - B.l1 - 8)
+	v1 = math.max(v1, G.CV - B.l0 + 8)
+	local cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+	local hu, hv = (u1 - u0) / 2, (v1 - v0) / 2
 	local top = Metro.Y - 6
 	local bottom = Sewer.ARENA_Y - 6
 	local put = frame(out, cu, cv, 0, 0)
 	local rock = "#0c100f"
-	put({ n = "Rock", s = "Block", w = half * 2, h = 4, d = half * 2, c = rock, m = "Slate", solid = true, shadow = true }, 0, top - 2, 0)
-	put({ n = "Rock", s = "Block", w = half * 2, h = 4, d = half * 2, c = rock, m = "Slate", solid = true }, 0, bottom - 2, 0)
+	put({ n = "Rock", s = "Block", w = hu * 2, h = 4, d = hv * 2, c = rock, m = "Slate", solid = true, shadow = true }, 0, top - 2, 0)
+	put({ n = "Rock", s = "Block", w = hu * 2, h = 4, d = hv * 2, c = rock, m = "Slate", solid = true }, 0, bottom - 2, 0)
 	for _, s in { -1, 1 } do
-		put({ n = "Rock", s = "Block", w = 4, h = top - bottom, d = half * 2, c = rock, m = "Slate", solid = true, shadow = true }, s * half, (top + bottom) / 2, 0)
-		put({ n = "Rock", s = "Block", w = half * 2, h = top - bottom, d = 4, c = rock, m = "Slate", solid = true, shadow = true }, 0, (top + bottom) / 2, s * half)
+		put({ n = "Rock", s = "Block", w = 4, h = top - bottom, d = hv * 2, c = rock, m = "Slate", solid = true, shadow = true }, s * hu, (top + bottom) / 2, 0)
+		put({ n = "Rock", s = "Block", w = hu * 2, h = top - bottom, d = 4, c = rock, m = "Slate", solid = true, shadow = true }, 0, (top + bottom) / 2, s * hv)
 	end
 	return out
 end

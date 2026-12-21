@@ -31,6 +31,7 @@ local RatJoe = require(script.Parent.RatJoe) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local BoneMeshes = require(script.Parent.BoneMeshes) :: any
+local GusClient = require(script.Parent.GusPipes) :: any
 
 local SewerClient = {}
 
@@ -1146,6 +1147,7 @@ function SewerClient.start()
 		local function leaveUnder()
 			if under then
 				RatJoe.leave()
+				GusClient.leave()
 				under:Destroy()
 				under = nil
 				cells = {}
@@ -1350,6 +1352,8 @@ function SewerClient.start()
 						end
 					end
 				end
+				-- Gus's pipes past the vent in the maze's south corner (client/GusPipes).
+				GusClient.update(under, p, SewerClient)
 				-- The heart, when near it (or below it, in the arena).
 				local c = Layout.LIFT
 				local toHeart = Vector2.new(p.X - c.x, p.Z - c.z).Magnitude
@@ -1384,7 +1388,7 @@ function SewerClient.start()
 			-- A safety net: anyone who ever drops out of the tunnels (between the maze and the
 			-- cistern, or under the cistern) is put back on their feet: in the cistern on its lift
 			-- deck, up in the maze in the middle of the nearest tunnel.
-			if Layout.inside(p.X, p.Y, p.Z, 8) then
+			if Layout.inside(p.X, p.Y, p.Z, 8) and not GusClient.inside(p.X, p.Y, p.Z, 2) then
 				local feet = p.Y - 3
 				local underMaze = feet < Layout.FLOOR - 5 and feet > Layout.ARENA_Y + Layout.ARENA_H + 1
 				local underArena = feet < Layout.ARENA_Y - 8

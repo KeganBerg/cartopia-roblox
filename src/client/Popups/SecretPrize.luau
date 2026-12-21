@@ -42,6 +42,7 @@ SecretPrize.EMOJI = {
 	shootingstar = "🌠",
 	brass = "🗝️",
 	wisp = "🕯️",
+	lamplight = "🏮",
 	towncrown = "👑",
 } :: { [string]: string }
 
