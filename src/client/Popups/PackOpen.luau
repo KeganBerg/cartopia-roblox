@@ -186,6 +186,16 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	for _, it in items do
 		table.insert(cards, { kind = "item", w = if #items == 1 then 320 elseif #items > 5 then 196 else 230, label = it.name, item = it })
 	end
+	-- Small item cards (two rows) all name their prizes at one size: the largest every name fits
+	-- at on one line, or 22 on up to two lines.
+	local smallName = 24
+	if #items > 5 then
+		for _, it in items do
+			if Ui.textWidth(it.name, 24) > 196 - 24 then
+				smallName = 22
+			end
+		end
+	end
 	local opener = o.opener or "pack"
 	-- (Up to 5 cards in a row; more go in two rows.)
 	local perRow = if #cards > 5 then math.ceil(#cards / 2) else #cards
@@ -347,7 +357,8 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			-- Its rarity over the top, the exact prize, its name (up to two lines) and its chips.
 			local small = c.w < 240
 			outlined(face, it.tag or string.upper(it.rank), if small then 22 else 28, { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(c.w - 16, 32) })
-			local artH = if small then CARD_H * 0.42 else CARD_H * 0.48
+			-- (One card on its own: the prize big, Studio check 2026-12-21.)
+			local artH = if small then CARD_H * 0.42 elseif #items == 1 then CARD_H * 0.56 else CARD_H * 0.48
 			local box = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, c.w / 2, 0, 44 + artH / 2), Size = UDim2.fromOffset(c.w - 20, artH), BackgroundTransparency = 1, ZIndex = 6, Parent = face })
 			pcall(it.art, box, c.w - 20, artH)
 			local chips = it.chips or {}
@@ -360,7 +371,12 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			if two then
 				size = if small then 22 else 28
 			end
-			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(c.w - 20, if two then size * 2 + 6 else size + 8), TextWrapped = two })
+			-- Small cards share one size, and their names sit on one bottom line, whether they
+			-- take one line or two.
+			if small then
+				size = smallName
+			end
+			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(c.w - 20, if two or small then size * 2 + 6 else size + 8), TextWrapped = two or small, TextYAlignment = if small then Enum.TextYAlignment.Bottom else nil })
 			if #chips > 0 then
 				local chipRow = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -10), Size = UDim2.fromOffset(c.w - 12, chipH), BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }),
