@@ -714,6 +714,91 @@ local function hudCovered(): boolean
 	return false
 end
 
+-- On foot on a phone: Roblox's jump button and SPRINT sit under the right thumb, just left of the
+-- HUD's button column, the jump button's bottom level with RACE: the jump button sat on top of the
+-- car tile and RACE, and SPRINT floated mid-screen (Kegan, 2026-12-21: aligned, never over the
+-- HUD's buttons, natural for the hands). SPRINT goes left of the jump button when that leaves the
+-- bottom dock clear, else straight above it. Roblox makes a new jump button on every screen size
+-- change (and puts it back in its corner), so each new one is placed again.
+local FOOT_GAP = 12
+local PAIR_GAP = 14
+local footTop: number? = nil -- the pair's top, in the GetIn screen's pixels
+local footRight: number? = nil -- the jump button's right edge, on screen
+local placingJump = false
+local footWatched = setmetatable({}, { __mode = "k" })
+local footAgain: () -> () = function() end
+local function watchFoot(inst: Instance, prop: string)
+	if footWatched[inst] then
+		return
+	end
+	footWatched[inst] = true
+	inst:GetPropertyChangedSignal(prop):Connect(function()
+		if not placingJump then
+			task.defer(footAgain)
+		end
+	end)
+end
+local function jumpButton(): (GuiObject?, GuiObject?)
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	local touchGui = pg and pg:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	local jump = frame and frame:FindFirstChild("JumpButton")
+	if frame and frame:IsA("GuiObject") and jump and jump:IsA("GuiObject") then
+		return jump, frame
+	end
+	return nil, nil
+end
+local function placeFoot(gui: ScreenGui?, sprint: boolean)
+	footTop, footRight = nil, nil
+	local root = hudRoot()
+	if not (gui and root) then
+		return
+	end
+	-- RACE's left edge and bottom, on screen (the column's widest piece: the tiles over it are
+	-- narrower and share its right edge).
+	local race = root:FindFirstChild("Race")
+	if not (race and race:IsA("GuiObject") and race.Visible and race.AbsoluteSize.X > 0) then
+		return
+	end
+	watchFoot(race, "AbsolutePosition")
+	watchFoot(race, "AbsoluteSize")
+	local left, bottom = race.AbsolutePosition.X, race.AbsolutePosition.Y + race.AbsoluteSize.Y
+	local jump, frame = jumpButton()
+	local size = if jump and jump.AbsoluteSize.X > 0 then jump.AbsoluteSize.X else 70
+	local jumpRight = left - FOOT_GAP
+	if jump and frame then
+		watchFoot(jump, "Position")
+		watchFoot(jump, "AbsoluteSize")
+		local f = frame.AbsolutePosition
+		local want = UDim2.fromOffset(math.floor(jumpRight - size - f.X + 0.5), math.floor(bottom - size - f.Y + 0.5))
+		if jump.AnchorPoint ~= Vector2.zero or jump.Position ~= want then
+			placingJump = true
+			jump.AnchorPoint = Vector2.zero
+			jump.Position = want
+			placingJump = false
+		end
+	end
+	local at = gui.AbsolutePosition
+	footRight = jumpRight
+	footTop = bottom - size - at.Y
+	if not (sprint and boostButton) then
+		return
+	end
+	-- SPRINT, the same size: left of the jump button if the bottom dock stays clear, else above it.
+	local sprintRight, sprintBottom = jumpRight - size - PAIR_GAP, bottom
+	local bar = root:FindFirstChild("BottomBar")
+	if bar and bar:IsA("GuiObject") and bar.Visible then
+		local barRight = bar.AbsolutePosition.X + bar.AbsoluteSize.X
+		if sprintRight - size < barRight + FOOT_GAP then
+			sprintRight, sprintBottom = jumpRight, bottom - size - PAIR_GAP
+		end
+	end
+	boostButton.AnchorPoint = Vector2.new(1, 1)
+	boostButton.Size = UDim2.fromOffset(size, size)
+	boostButton.Position = UDim2.fromOffset(math.floor(sprintRight - at.X + 0.5), math.floor(sprintBottom - at.Y + 0.5))
+	footTop = math.min(footTop, sprintBottom - size - at.Y)
+end
+
 local function paintButtons()
 	local covered = hudCovered()
 	if boostButton then
@@ -747,9 +832,15 @@ local function paintButtons()
 	-- A phone in a car: BOOST, DRIFT and EXIT under the right thumb (the town's buttons step
 	-- aside meanwhile, client/Hud's phone drive mode); on foot SPRINT keeps its place by Race.
 	local thumb = UserInputService.TouchEnabled and inCar
+	footTop, footRight = nil, nil
 	if boostButton then
 		boostButton.Position = if thumb then UDim2.new(1, -THUMB_EDGE, 1, -THUMB_BOTTOM) else UDim2.new(1, -200, 1, -110)
 		boostButton.Size = if thumb then UDim2.fromOffset(BOOST_BIG, BOOST_BIG) else UDim2.fromOffset(72, 72)
+		boostButton.AnchorPoint = Vector2.new(1, 1)
+		if UserInputService.TouchEnabled and not driving() then
+			local gui = boostButton.Parent
+			placeFoot(if gui and gui:IsA("ScreenGui") then gui else nil, TownCamera.isWalking())
+		end
 	end
 	if driftButton then
 		driftButton.Position = if thumb then UDim2.new(1, -(THUMB_EDGE + BOOST_BIG + 14), 1, -(THUMB_BOTTOM - 4)) else UDim2.new(1, -286, 1, -110)
@@ -985,6 +1076,14 @@ local function makeButtons()
 		local hudScale = hudScaleOf()
 		local s = if hudScale then hudScale.Scale else 1
 		-- Left/right as they always were; only the bottom follows Race (at the HUD's scale).
+		-- On foot on a phone (the rooftop parkour's EXIT): over the SPRINT/jump pair, right edges level
+		-- with the jump button (placeFoot).
+		if touch and not driving() and footTop and footRight then
+			row.AnchorPoint = Vector2.new(1, 1)
+			row.Position = UDim2.fromOffset(math.floor(footRight - gui.AbsolutePosition.X + 0.5), math.floor(footTop - FOOT_GAP + 0.5))
+			return
+		end
+		row.AnchorPoint = Vector2.new(1, 1)
 		if touch and driving() and TownCamera.isWalking() then
 			-- A phone in a car: up in the top-right corner (Kegan, 2026-12-21), out of the right
 			-- thumb's way. This screen sits under Roblox's top bar, so lift it by the bar's height
@@ -1041,6 +1140,34 @@ function GetIn.repaint()
 end
 
 function GetIn.start()
+	-- Roblox's touch controls come and go (a new TouchGui, a new jump button on every screen size
+	-- change): place each new jump button left of RACE again (placeFoot).
+	footAgain = paintButtons
+	if UserInputService.TouchEnabled then
+		local pg = player:WaitForChild("PlayerGui")
+		local function watchTouch(touchGui: Instance)
+			task.spawn(function()
+				local frame = touchGui:WaitForChild("TouchControlFrame", 30)
+				if frame then
+					frame.ChildAdded:Connect(function(c)
+						if c.Name == "JumpButton" then
+							task.defer(paintButtons)
+						end
+					end)
+					task.defer(paintButtons)
+				end
+			end)
+		end
+		local touchGui = pg:FindFirstChild("TouchGui")
+		if touchGui then
+			watchTouch(touchGui)
+		end
+		pg.ChildAdded:Connect(function(c)
+			if c.Name == "TouchGui" then
+				watchTouch(c)
+			end
+		end)
+	end
 	CarDrive.start(boosting, drifting)
 	makePrompt()
 	makeButtons()

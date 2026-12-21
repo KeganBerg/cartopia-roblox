@@ -83,15 +83,23 @@ local function flame(part: BasePart, big: boolean)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Flame"
 	e.Texture = FIRE
-	e.Rate = if big then 14 else 7
+	e.Rate = if big then 14 else 12
+	if part.Size.X > 3 then
+		-- (A wide flame part, a pool's: flames licking up all over it, not from one point.)
+		pcall(function()
+			e.Shape = Enum.ParticleEmitterShape.Box
+		end)
+		e.Rate = math.floor(10 * part.Size.X * part.Size.Z / 8)
+	end
 	e.Lifetime = NumberRange.new(0.35, 0.6)
 	e.Speed = NumberRange.new(1.5, 3)
 	e.SpreadAngle = Vector2.new(8, 8)
 	e.EmissionDirection = Enum.NormalId.Top
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-40, 40)
-	local s = if big then 1.6 else 0.7
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s), NumberSequenceKeypoint.new(1, s * 0.2) })
+	-- (Small flames are the torches': with no solid flame shape now, the licks make the fire.)
+	local s = if big then 1.6 else 0.95
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s * 0.8), NumberSequenceKeypoint.new(0.3, s), NumberSequenceKeypoint.new(1, s * 0.2) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff5a1a"))
 	e.LightEmission = 0.8
@@ -131,7 +139,7 @@ local function jetFire(part: BasePart)
 	end)
 	local w = math.min(part.Size.X, part.Size.Z)
 	local long = math.max(part.Size.X, part.Size.Z)
-	e.Rate = math.floor((if lowFx then 18 else 40) * math.clamp(long / 3, 1, 3))
+	e.Rate = math.floor((if lowFx then 28 else 60) * math.clamp(long / 3, 1, 3))
 	e.Lifetime = NumberRange.new(0.35, 0.65)
 	e.Speed = NumberRange.new(4, 9)
 	e.SpreadAngle = Vector2.new(6, 6)
@@ -140,17 +148,44 @@ local function jetFire(part: BasePart)
 	e.RotSpeed = NumberRange.new(-90, 90)
 	local s = math.clamp(w * 0.8, 1.4, 2.6)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s * 0.7), NumberSequenceKeypoint.new(0.35, s), NumberSequenceKeypoint.new(1, s * 0.25) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(0.75, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.2, 0.05), NumberSequenceKeypoint.new(0.75, 0.35), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromHex("#fff0b0")),
 		ColorSequenceKeypoint.new(0.35, Color3.fromHex("#ffa43a")),
 		ColorSequenceKeypoint.new(0.75, Color3.fromHex("#e2461a")),
 		ColorSequenceKeypoint.new(1, Color3.fromHex("#5a1a0c")),
 	})
-	e.LightEmission = 0.9
+	e.LightEmission = 0.6
 	e.LightInfluence = 0
 	e.Enabled = false
 	e.Parent = part
+	-- The white-hot heart of the jet: smaller, brighter flames low in the box, so the column
+	-- reads hot at its root and licks out to orange at the top.
+	local c = Instance.new("ParticleEmitter")
+	c.Name = "FlameCore"
+	c.Texture = FIRE
+	pcall(function()
+		c.Shape = Enum.ParticleEmitterShape.Box
+		c.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	end)
+	c.Rate = math.floor(e.Rate * 0.5)
+	c.Lifetime = NumberRange.new(0.25, 0.45)
+	c.Speed = NumberRange.new(5, 10)
+	c.SpreadAngle = Vector2.new(3, 3)
+	c.EmissionDirection = Enum.NormalId.Top
+	c.Rotation = NumberRange.new(0, 360)
+	c.RotSpeed = NumberRange.new(-120, 120)
+	c.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s * 0.45), NumberSequenceKeypoint.new(0.4, s * 0.6), NumberSequenceKeypoint.new(1, s * 0.15) })
+	c.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.3, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	c.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#fffbe8")),
+		ColorSequenceKeypoint.new(0.5, Color3.fromHex("#ffd27a")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#ff8a2a")),
+	})
+	c.LightEmission = 1
+	c.LightInfluence = 0
+	c.Enabled = false
+	c.Parent = part
 	if lowFx then
 		return
 	end

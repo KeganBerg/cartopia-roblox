@@ -835,8 +835,13 @@ local function ossuaryGate(wput: any, look: Look, inn: number)
 		end
 	end
 	wput({ n = "GateGlow", s = "Block", w = 0.2, h = 0.2, d = 0.2, c = "#000000", t = 1, lamp = { colour = "#ffb357", range = 16, brightness = 0.9, flicker = true } }, 0, 6, inn * 2.5)
-	-- The red X from Silas's map, sprayed on the brick beside it.
-	wput({ n = "MapX", s = "Block", w = 1.8, h = 1.8, d = 0.05, c = "#000000", t = 1, text = "X", textFace = if inn > 0 then "Back" else "Front", tc = "#b01818", font = "hand" }, -(W - 1.4), 6.4, inn * 0.53)
+	-- The red X from Silas's map, sprayed on the flat brick between the jamb and the arch, over the
+	-- candles, the paint run down in drips. (It hung off the arch's edge; Kegan, 2026-12-21.)
+	local xa, xy = -(DW / 2 + 1.4 + 1.2), 6.1
+	wput({ n = "MapX", s = "Block", w = 1.3, h = 1.3, d = 0.05, c = "#000000", t = 1, text = "X", textFace = if inn > 0 then "Back" else "Front", tc = "#b01818", font = "hand" }, xa, xy, inn * 0.53)
+	for k, q in { { -0.38, 0.5 }, { 0.12, 0.32 }, { 0.42, 0.62 } } do
+		wput({ n = "PaintDrip", s = "Block", w = 0.06, h = q[2], d = 0.02, c = "#9a1616", m = "SmoothPlastic" }, xa + q[1] * 0.7, xy - 0.22 - q[2] / 2 + k * 0.03, inn * 0.51)
+	end
 end
 
 -- A cell's pieces (the heart's cells have none: client/Sewer builds the heart as one room).

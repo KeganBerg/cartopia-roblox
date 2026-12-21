@@ -147,10 +147,11 @@ local function hall(f: Instance)
 	end
 	-- A big lamp hanging over Joe.
 	-- (A frosted globe round a smaller bulb: the bare 3-stud neon ball blew out, 2026-12-21.)
-	part(f, "BigGlobe", Vector3.new(3, 3, 3), arena(0, H - 12, 0), "#f3e6c4", "Glass", Enum.PartType.Ball).Transparency = 0.45
-	local over2 = part(f, "BigLamp", Vector3.new(1.2, 1.2, 1.2), arena(0, H - 12, 0), "#fff1c8", "Neon", Enum.PartType.Ball)
-	part(f, "BigChain", Vector3.new(0.4, 11, 0.4), arena(0, H - 5.5, 0), "#2f3436", "Metal")
-	part(f, "BigShade", Vector3.new(1.2, 7, 7), arena(0, H - 10.6, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	-- (Hung 6 higher than it was: Joe's hat top reaches about 35 and poked into the globe.)
+	part(f, "BigGlobe", Vector3.new(3, 3, 3), arena(0, H - 6, 0), "#f3e6c4", "Glass", Enum.PartType.Ball).Transparency = 0.45
+	local over2 = part(f, "BigLamp", Vector3.new(1.2, 1.2, 1.2), arena(0, H - 6, 0), "#fff1c8", "Neon", Enum.PartType.Ball)
+	part(f, "BigChain", Vector3.new(0.4, 5, 0.4), arena(0, H - 2.5, 0), "#2f3436", "Metal")
+	part(f, "BigShade", Vector3.new(1.2, 7, 7), arena(0, H - 4.6, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
 	local spot = Instance.new("PointLight")
 	spot.Color = Color3.fromHex("#ffe2b0")
 	spot.Range = 60

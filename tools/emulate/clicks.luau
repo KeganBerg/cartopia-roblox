@@ -1346,6 +1346,9 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			if hudArg.ctx.placeCentre then
 				hudArg.ctx.placeCentre()
 			end
+			if hudArg.ctx.restack then
+				hudArg.ctx.restack()
+			end
 			emu.require(client.RacewayHud).layout()
 			-- (Attribute signals don't fire here: the toasts follow the stack by hand, as Hud does.)
 			local tl = root:FindFirstChild("Toasts")
@@ -1360,8 +1363,13 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 	end
 	-- Each menu, with a toast that arrives while it's open.
 	local MENUS = string.split(process.env.OVERLAP_MENUS or "advent,arcade,bank,cars,codes,crates,daily,deals,events,flat,friends,garage,goals,homes,inventory,keys,login,race,rescue,roll,season,shop,showroom,trade,welcome,menu,store", ",")
+	-- (HOMES dresses its picture rooms with show cars from markers Lune gives no Position: the
+	-- menu's layout is what's checked here, so the rooms go undressed.)
+	pcall(function()
+		emu.require(client.HomeShowCar).dress = function() end
+	end)
 	for _, id in MENUS do
-		local ok, err = pcall(function()
+		local ok, err = xpcall(function()
 			hudArg.ctx.open(id)
 			Emu.resumeWaits()
 			settle()
@@ -1382,7 +1390,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			Ov.check("menu " .. id, screens(), W, H)
 			-- (Roblox's touch controls step aside under any menu: client/MenuTouch.)
 			do local MT = emu.require(client.MenuTouch); MT.watch(hudArg.gui) end print(`[touch] {"menu " .. id}: menu open = {tostring(emu.require(client.MenuTouch).open())} view {game.Workspace.CurrentCamera and game.Workspace.CurrentCamera.ViewportSize}`)
-		end)
+		end, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
 		if not ok then
 			print(`[overlap] menu {id}: couldn't open ({err})`)
 		end
@@ -1512,6 +1520,95 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			mini:SetAttribute("CornerBlock", false)
 			settle()
 		end
+	end
+	-- On foot on a phone: Roblox's jump button (a stand-in at Roblox's own small-screen spot,
+	-- 70 px at (1,-95,1,-90), PlayerModule TouchJump) and SPRINT step left of RACE (GetIn placeFoot).
+	if process.env.PHONE then
+		pcall(function()
+			game:GetService("UserInputService").TouchEnabled = true
+		end)
+		if not pg:FindFirstChild("GetIn") then
+			pcall(emu.require(client.GetIn).start)
+		end
+		local tg = Instance.new("ScreenGui")
+		tg.Name = "TouchGui"
+		local frame = Instance.new("Frame")
+		frame.Name = "TouchControlFrame"
+		frame.Size = roblox.UDim2.new(1, 0, 1, 0)
+		frame.BackgroundTransparency = 1
+		frame.Parent = tg
+		local jump = Instance.new("ImageButton")
+		jump.Name = "JumpButton"
+		jump.Size = roblox.UDim2.fromOffset(70, 70)
+		jump.Position = roblox.UDim2.new(1, -95, 1, -90)
+		jump.BackgroundColor3 = roblox.Color3.fromRGB(220, 220, 220)
+		jump.BackgroundTransparency = 0.4
+		jump.Parent = frame
+		tg.Parent = pg
+		local gi = pg:FindFirstChild("GetIn")
+		if gi then
+			gi.Enabled = true
+		end
+		playerArg:SetAttribute("Driving", false)
+		TC.isWalking = function()
+			return true
+		end
+		TC.isPaused = function()
+			return false
+		end
+		-- (Out in the world on foot: the car tile over RACE, Drive and Warp up too.)
+		local upWas = {}
+		for _, n in { "CallCar", "Walk", "Warp", "Dock" } do
+			local c = root:FindFirstChild(n)
+			if c then
+				upWas[c] = c.Visible
+				c.Visible = true
+			end
+		end
+		local GI = emu.require(client.GetIn)
+		local function sizes(screen)
+			if not screen then
+				return
+			end
+			local got = {}
+			Gui.onNode = function(g, n)
+				table.insert(got, { g, n })
+			end
+			Gui.dump(screen, W, H, true)
+			Gui.onNode = nil
+			for _, gn in got do
+				if gn[1]:IsA("GuiObject") then
+					gn[1].AbsolutePosition = roblox.Vector2.new(gn[2].abs[1], gn[2].abs[2])
+					gn[1].AbsoluteSize = roblox.Vector2.new(gn[2].abs[3], gn[2].abs[4])
+				end
+			end
+		end
+		for _ = 1, 3 do
+			settle()
+			sizes(tg)
+			sizes(gi)
+			GI.repaint()
+		end
+		sizes(tg)
+		sizes(gi)
+		local b = gi and gi:FindFirstChild("Boost")
+		if process.env.FOOT_DEBUG then
+			for _, n in { "Race", "Dock", "Walk", "FreeCam", "Warp", "CallCar", "BottomBar" } do
+				local c = root:FindFirstChild(n)
+				print(`[foot] {n} {c and c.Visible} {c and c.AbsolutePosition} {c and c.AbsoluteSize}`)
+			end
+		end
+		print(`[foot] jump {jump.AbsolutePosition} {jump.AbsoluteSize} sprint {b and b.AbsolutePosition} {b and b.AbsoluteSize} visible {b and b.Visible}`)
+		Ov.check("on foot", screens(), W, H)
+		tg:Destroy()
+		for c, v in upWas do
+			c.Visible = v
+		end
+		settle()
+		if gi then
+			gi.Enabled = false
+		end
+		TC.isWalking, TC.isPaused = realWalking, realPaused
 	end
 	-- Menus opened while driving (a phone's drive buttons up).
 	if not pg:FindFirstChild("GetIn") then
