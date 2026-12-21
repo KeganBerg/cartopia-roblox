@@ -1340,9 +1340,9 @@ local function dress(out: { Piece }, level: number, kind: string)
 					if r < 0.55 then
 						-- A burial niche: dark recess, a skull and two crossed bones on its sill.
 						put(out, f, "Niche", "Block", ma, 7.2, pm + 0.04, 2.8, 2.2, 0.06, "#0f0d0a", "SmoothPlastic", {})
-						put(out, f, "NicheSill", "Block", ma, 6, pm + 0.3, 3.2, 0.25, 0.6, shade(trim, 1.15), rm.look.wallM, { fine = true })
-						put(out, f, "NicheArch", "Block", ma, 8.45, pm + 0.3, 3.2, 0.3, 0.6, shade(trim, 1.15), rm.look.wallM, { fine = true })
-						skull(out, f, ma, 6.55, pm + 0.4, 0.75, BONE_OLD, (r - 0.3) * 0.6, true)
+						put(out, f, "NicheSill", "Block", ma, 6, pm + 0.3, 3.2, 0.25, 0.6, shade(trim, 1.15), rm.look.wallM, {})
+						put(out, f, "NicheArch", "Block", ma, 8.45, pm + 0.3, 3.2, 0.3, 0.6, shade(trim, 1.15), rm.look.wallM, {})
+						skull(out, f, ma, 6.55, pm + 0.4, 0.75, BONE_OLD, (r - 0.3) * 0.6, false)
 					else
 						put(out, f, "Moss", "Block", ma, 1.6 + r * 2, pm + 0.05, 2 + r * 3, 1.2 + r, 0.08, "#2c3f28", "Grass", { t = 0.15, fine = true })
 					end
@@ -1606,14 +1606,27 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 		local sx, sz = cx + math.cos(a) * mid, cz + math.sin(a) * mid
 		put(out, f, "Step", "Block", sx, y - 0.6, sz, SHAFT_R - NEWEL + 0.2, 1.2, 2.9, floorC, floorM, { ry = -a, solid = true })
 		put(out, f, "StepEdge", "Block", cx + math.cos(a - STEP_A / 2) * mid, y + 0.01, cz + math.sin(a - STEP_A / 2) * mid, SHAFT_R - NEWEL - 0.4, 0.04, 0.2, shade(floorC, 0.7), "SmoothPlastic", { ry = -(a - STEP_A / 2), fine = true })
-		-- Along the outer wall: a rope rail on iron rings (each ring on the wall face behind it).
+		-- (The wall behind this step: the shaft is 16 flat faces, so it's further off at a corner.)
 		local FACE = math.pi / 8
 		local fa = math.floor(a / FACE + 0.5) * FACE
 		local wr = SHAFT_R / math.cos(a - fa) - 0.05
-		local wf = frame(ox + cx + math.cos(a) * wr, oy, oz + cz + math.sin(a) * wr, -fa - HALF_PI)
-		put(out, f, "Rail", "Cylinder", cx + math.cos(a) * (SHAFT_R - 0.6), y + 3.2 - rise / 2, cz + math.sin(a) * (SHAFT_R - 0.6), 2.6, 0.22, 0.22, "#8a6a3a", "Fabric", { ry = -a + HALF_PI, rz = math.atan2(rise, 2.5), fine = true })
-		if i % 3 == 0 then
-			put(out, wf, "RailRing", "Block", 0, y + 3.2, 0.25, 0.15, 0.4, 0.5, IRON, "Metal", { fine = true })
+		-- The handrail: a rope, one length from this step's rail point to the next one's so it
+		-- runs unbroken up the whole stair, held off the wall on an iron arm every other step.
+		-- (Kegan, 2026-12-21: loose lengths, each its own slope, floated like sticks.)
+		local RR = SHAFT_R - 0.6
+		local px, pz, py = cx + math.cos(a) * RR, cz + math.sin(a) * RR, y + 3.2
+		if i < n then
+			local a2 = a + STEP_A
+			local qx, qz, qy = cx + math.cos(a2) * RR, cz + math.sin(a2) * RR, py + rise
+			local dx, dz, dy = qx - px, qz - pz, qy - py
+			local hz = math.sqrt(dx * dx + dz * dz)
+			put(out, f, "Rail", "Cylinder", (px + qx) / 2, (py + qy) / 2, (pz + qz) / 2, math.sqrt(hz * hz + dy * dy) + 0.12, 0.2, 0.2, "#6b5232", "Fabric", { ry = -math.atan2(dz, dx), rz = math.atan2(dy, hz) })
+		end
+		if i % 2 == 1 then
+			local arm = wr + 0.05 - RR
+			local mr = RR + arm / 2
+			put(out, f, "RailArm", "Block", cx + math.cos(a) * mr, py - 0.12, cz + math.sin(a) * mr, arm, 0.12, 0.12, IRON, "Metal", { ry = -a })
+			put(out, f, "RailHook", "Cylinder", px, py - 0.05, pz, 0.1, 0.3, 0.3, IRON, "Metal", { ry = -a + HALF_PI, fine = true })
 		end
 		local r = hash(level, i, 91)
 		-- Bones dropped on a step now and then.
@@ -1636,13 +1649,14 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 		local wf = frame(ox + cx + math.cos(fa) * (SHAFT_R - 0.05), oy, oz + cz + math.sin(fa) * (SHAFT_R - 0.05), -fa - HALF_PI)
 		local r = hash(level, j, 93)
 		if j % 4 == 2 then
-			torch(out, wf, 0, y + 5.5, nil, 22, { c = trim, m = wallM })
+			torch(out, wf, 0, y + 6.6, nil, 22, { c = trim, m = wallM }) -- (its corbel clear above the handrail)
 		elseif j % 16 == 9 then
 			plaque(out, wf, 0, y + 5, `{metresDown(L.y + y)} M`, 3, 1.4)
 		elseif r < 0.7 then
 			put(out, wf, "Niche", "Block", 0, y + 5.2, 0.04, 2.2, 1.8, 0.06, "#0f0d0a", "SmoothPlastic", {})
-			put(out, wf, "NicheSill", "Block", 0, y + 4.25, 0.3, 2.6, 0.2, 0.6, trim, wallM, { fine = true })
-			skull(out, wf, (r - 0.4) * 0.6, y + 4.8, 0.4, 0.7, if r < 0.3 then BONE_OLD else BONE, (r - 0.4) * 0.8, true)
+			-- (Sill and skull on phones too: without them the recess read as a dark panel.)
+			put(out, wf, "NicheSill", "Block", 0, y + 4.25, 0.3, 2.6, 0.2, 0.6, trim, wallM, {})
+			skull(out, wf, (r - 0.4) * 0.6, y + 4.8, 0.4, 0.7, if r < 0.3 then BONE_OLD else BONE, (r - 0.4) * 0.8, false)
 		elseif r > 0.85 then
 			put(out, wf, "Moss", "Block", 0, y + 2.5, 0.05, 2.2, 3, 0.08, "#2c3f28", "Grass", { t = 0.2, fine = true })
 		end
