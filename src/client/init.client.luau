@@ -116,6 +116,8 @@ require(script.Phantom).start()
 require(script.Bunker).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
+-- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).
+require(script.MenuTouch).start()
 require(script.StuntPark).start()
 require(script.DriftFx).start()
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
