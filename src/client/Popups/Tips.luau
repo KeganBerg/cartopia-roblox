@@ -36,7 +36,7 @@ local GAP = 40 -- seconds after one tip before the next
 Tips.GAP = GAP
 local NAVY = { "#2a4370", "#1c2e52" }
 
-export type Tip = { id: string, icon: string, text: string, target: string, when: (any) -> boolean, go: ((any) -> ())? }
+export type Tip = { id: string, icon: string, text: string, target: string, when: (any) -> boolean, go: ((any) -> ())?, done: ((any) -> boolean)? }
 
 local function owns(s: any, def: string): boolean
 	for _, b in s.buildings or {} do
@@ -57,8 +57,8 @@ end
 -- own two come first, for new towns only (level 4 or under): driving out of the town view, and
 -- Warp to the Hub and the Raceway (Meridian City joins Warp once it's found by road).
 Tips.TIPS = {
-	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end },
-	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end },
+	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end, done = function() return TownCamera.isWalking() end },
+	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end, done = function() return Warp.used == true end },
 	{ id = "gems", icon = "💎", text = "Gems are rare. Use them to skip waits, refill fuel and open Gold crates.", target = "gems", when = function() return true end },
 	{ id = "goals", icon = "📋", text = "Not sure what to do next? Goals show the way and pay coins.", target = "goals", when = function(s) return stat(s, "jobs") >= 8 end },
 	{ id = "garage", icon = "🔧", text = "Upgrade your car under CARS to win more races.", target = "cars", when = function(s) return stat(s, "races") >= 1 and stat(s, "upgrades") == 0 end, go = function(ctx) ctx.open("garage") end },
@@ -94,7 +94,7 @@ end
 -- The tip to show next for this town (ignoring the gap), or nil.
 function Tips.next(s: any, seen: (string) -> boolean): Tip?
 	for _, t in Tips.TIPS do
-		if not seen(t.id) and t.when(s) then
+		if not seen(t.id) and t.when(s) and not (t.done and t.done(s)) then
 			return t
 		end
 	end
@@ -299,8 +299,16 @@ function Tips.start(ctx: any)
 	end
 	-- Every frame: the card shows only while the town is calm, and the ring pulses on the target.
 	local function frame()
-		local t = tip
 		local s = store.useGame.getState()
+		-- A tip for something they've just done on their own goes (it stayed up while they drove,
+		-- or after they'd warped: laptop play-through 2026-12-21).
+		do
+			local cur = tip
+			if cur and cur.done and cur.done(s) then
+				close()
+			end
+		end
+		local t = tip
 		local show = t ~= nil and Tips.calm(s)
 		-- (Drawn again if something cleared it off the screen meanwhile.)
 		if show and t and (not card or not card.Parent) then

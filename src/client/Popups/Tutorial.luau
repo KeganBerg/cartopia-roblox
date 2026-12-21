@@ -555,10 +555,26 @@ function Tutorial.start(ctx: any)
 			end
 			return
 		end
-		for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
-			if g.Parent ~= layer then
-				g.Parent = layer
+		-- (They live in whichever screen the step is in: a menu's layer that was destroyed takes them
+		-- with it, and a destroyed one can't be moved ("Parent property of TutCue is locked", laptop
+		-- play-through 2026-12-21). Made afresh then.)
+		local function home(): boolean
+			for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
+				if g.Parent ~= layer and not pcall(function()
+					g.Parent = layer
+				end) then
+					return false
+				end
 			end
+			return true
+		end
+		if not home() then
+			for _, g in { cue.frame, panes[1], panes[2], panes[3], panes[4] } do
+				pcall(g.Destroy, g)
+			end
+			panes = makeDim()
+			cue = TapCue.new(nil :: any, 60, "TutCue")
+			home()
 		end
 		local t = Tutorial.target(s)
 		local k = if t == nil then "" elseif type(t) == "string" then t else table.concat(t :: { string }, "|")

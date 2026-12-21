@@ -31,6 +31,8 @@ local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
 Warp.open = function() end
 Warp.map = function() end
+-- (Set once they've warped anywhere: the "warp" tip goes, client/Popups/Tips.)
+Warp.used = false
 -- Warps straight somewhere ("hub", "place:<id>", ...; see travel below) with the swirl, as a Warp
 -- menu row does (set once the HUD's button is built; Goals' Go uses it). false: not ready yet.
 Warp.go = function(_to: string, _name: string?): boolean
@@ -386,6 +388,8 @@ function Warp.start(ctx: any)
 			return
 		end
 		busy = true
+		-- (The "warp" tip, client/Popups/Tips, goes once you've used it.)
+		Warp.used = true
 		local ok, err = pcall(travel, to, name)
 		if not ok then
 			warn(`[Cartopia] warp: {err}`)
