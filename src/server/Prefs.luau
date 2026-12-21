@@ -65,7 +65,8 @@ function Prefs.cleanCove(raw: any): string?
 	if type(raw) ~= "string" or #raw > 40 then
 		return nil
 	end
-	if not string.match(raw, "^have=[%w,]*;open=[01]$") then
+	-- (";set=..." the doubloons set in the vault's door so far, since 2026-12-21.)
+	if not string.match(raw, "^have=[%w,]*;open=[01]$") and not string.match(raw, "^have=[%w,]*;open=[01];set=[%w,]*$") then
 		return nil
 	end
 	return raw

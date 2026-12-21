@@ -1029,9 +1029,9 @@ local function build(): { Quest }
 			secret = true,
 			steps = {
 				{ x = sign.x, y = sign.y, z = sign.z, text = "The Saltwind, lost 1887. A lantern burns in her crow's nest... climb her rigging and see what's up there." },
-				{ x = key.x, y = key.y, z = key.z, band = { key.y - 3, key.y + 8 }, needs = "CoveKey", hidden = true, text = "Young Tam's hiding place! The Brass Key opens the captain's cabin at her stern. Cross the flooded hold to reach it." },
-				{ x = desk.x, y = desk.y, z = desk.z, band = { desk.y - 3, desk.y + 8 }, needs = "CoveKey", hidden = true, text = "The captain's log: three doubloons open her vault behind the white water. Find the way behind the waterfall." },
-				{ x = d3.x, y = d3.y, z = d3.z, band = { d3.y - 3, d3.y + 8 }, hidden = true, text = "The smugglers' lantern, and the last doubloon! Now to the vault's round door." },
+				{ x = key.x, y = key.y, z = key.z, band = { key.y - 3, key.y + 8 }, needs = "CoveKey", hidden = true, text = "Young Tam's hiding place! The Brass Key opens the captain's cabin at her stern. Cross the flooded hold to reach it, and mind the tide: every two minutes it floods the low way." },
+				{ x = desk.x, y = desk.y, z = desk.z, band = { desk.y - 3, desk.y + 8 }, needs = "CoveKey", hidden = true, text = "The captain's log: set the three doubloons in her vault as she sailed: what showed the way, what held her fast, what lit her home. The vault is behind the white water." },
+				{ x = d3.x, y = d3.y, z = d3.z, band = { d3.y - 3, d3.y + 8 }, hidden = true, text = "The smugglers' lantern, and the last doubloon! Now to the vault's round door, and set them in the log's order." },
 				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 14 }, needs = "CoveVault", hidden = true, text = "The Saltwind Vault! The Tidebreaker, the captain's hoard and the Tidecaller aura are yours, Cove Raider!" },
 			},
 			finish = "Secret Side Quest found!",
