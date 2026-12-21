@@ -912,7 +912,7 @@ local function build(): { Quest }
 			secret = true,
 			steps = {
 				{ x = e.x, y = e.y, z = e.z + 10, text = "A waterfall frozen solid... and cold air breathing out from behind it. Step through the ice!" },
-				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! In the chest, Captain Holt's list: Pip, Marta, Doc Ames, Sully, Juno and Holt. Each left a keepsake in these caves. Find all six for the carving." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 16 }, needs = "IceVault", text = "The ice wall shatters! In the chest, Captain Holt's list: Pip, Marta, Doc Ames, Sully, Juno and Holt. Each left a keepsake in these caves. Find all six for the carving: behind it waits the prize, the Glacier." },
 				{ x = k.x, y = k.y, z = k.z, band = { k.y - 4, k.y + 16 }, reach = 12, needs = IceCave.KEEP_KEY, hidden = true, text = "Six keepsakes laid under the carving... its lines blaze and the stone grinds aside. Behind it, a shaft of ice climbing into the dark: the Deep Freeze." },
 				ledge(checks[1], "First checkpoint in the Deep Freeze. Fall now and you're back here. Keep climbing.", 7),
 				ledge(checks[2], "Second checkpoint! Sully's radio crackles from far above: \"...frozen solid... at the very top...\"", 7),

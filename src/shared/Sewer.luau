@@ -383,6 +383,11 @@ Sewer.VAULT_GATE = arenaPoint(Sewer.ARENA_R, Sewer.VAULT_A)
 -- doorway in his vault's back wall (client/RatJoe opens it once he's beaten in the rematch). Its
 -- middle (the crown on its pedestal: the sewer quest's last step).
 Sewer.CROWN_DEPTH = 28
+-- The prize car's dais in the Crown room (client/RatJoe): how far in from its doorway, its radius
+-- and the car's length on it (web units, ArcadeKit.car).
+Sewer.CROWN_SHOW_Z = 12
+Sewer.CROWN_SHOW_R = 7.5
+Sewer.CROWN_SHOW_LEN = 1.3
 Sewer.CROWN_ROOM = arenaPoint(Sewer.ARENA_R + 1 + Sewer.VAULT_DEPTH + 1.4 + Sewer.CROWN_DEPTH / 2, Sewer.VAULT_A)
 
 -- Is (x, y, z) down in the sewer (the maze, the heart or the arena and vault)? margin: studs further.
