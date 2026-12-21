@@ -697,7 +697,9 @@ local function stall(u: number, v: number, face: number, kind: string, idx: numb
 			local tipped = k == 2 or k == 4
 			ball("Duck", inner + (hash(k, 1, 3) - 0.5) * 0.6, if tipped then 3.3 else 3.9, v - 3.5 + k * 1.4, 0.9, 0.8, 1.1, C.yellow, "SmoothPlastic", k)
 			if not tipped then
-				ball("DuckHead", inner, 4.5, v - 3.2 + k * 1.4, 0.55, 0.55, 0.55, C.yellow, "SmoothPlastic", nil, { fine = true })
+				-- (Head and bill on phones too: without them, plain yellow eggs; Studio walk 2026-12-21.)
+				ball("DuckHead", inner, 4.5, v - 3.2 + k * 1.4, 0.55, 0.55, 0.55, C.yellow, "SmoothPlastic")
+				ball("DuckBill", inner, 4.42, v - 2.86 + k * 1.4, 0.3, 0.16, 0.32, "#f08a24", "SmoothPlastic")
 			end
 		end
 	elseif kind == "darts" then
@@ -1892,7 +1894,7 @@ local function clownFace()
 		local y = 10.6 + (k * k) * 0.13
 		part("Lip", "Block", fu - 0.75, y, v, 0.5, 1.2, 1.9, "#a8302a", "SmoothPlastic", rx(k * 0.1))
 	end
-	part("Crack", "Block", fu - 0.62, 19.5, -6.2, 0.1, 0.25, 4.2, "#3a3530", "SmoothPlastic", rx(0.7))
+	-- (No painted crack across his cheek: it read as a stray black line; Studio walk 2026-12-21.)
 	-- His hat over the roofline: a purple cone (stacked rings) with a pom-pom.
 	for k = 0, 4 do
 		local rad = 6 - k * 1.15

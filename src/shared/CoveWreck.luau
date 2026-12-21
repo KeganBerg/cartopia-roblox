@@ -1144,7 +1144,16 @@ end
 function Wreck.lantern(list: { Piece }, x: number, y: number, z: number, lit: boolean?)
 	local f = K.frame(x, y, z)
 	put(list, f, "LanternCap", "Cylinder", 0, 1.15, 0, UP, 0.3, 0.9, 0.9, IRON, "Metal")
-	put(list, f, "LanternGlass", "Cylinder", 0, 0.5, 0, UP, 1.1, 0.75, 0.75, "#ffc35a", "Neon", { t = 0.35, light = if lit == false then nil else { colour = "#ffb347", range = 16, brightness = 1.1 } })
+	-- Warm glass with the flame burning inside it, iron bars round it. (The whole glass was
+	-- neon and read as a plain yellow block across the grotto; Studio walk, 2026-12-21.)
+	put(list, f, "LanternGlass", "Cylinder", 0, 0.5, 0, UP, 1.1, 0.75, 0.75, "#ffe2a6", "Glass", { t = 0.45 })
+	if lit ~= false then
+		put(list, f, "LanternFlame", "Ball", 0, 0.45, 0, ID, 0.32, 0.32, 0.32, "#ffb347", "Neon", { light = { colour = "#ffb347", range = 18, brightness = 1.3 } })
+	end
+	for k = 0, 3 do
+		local ang = k * math.pi / 2 + math.pi / 4
+		put(list, f, "LanternBar", "Block", math.cos(ang) * 0.38, 0.5, math.sin(ang) * 0.38, ID, 0.07, 1.1, 0.07, IRON, "Metal")
+	end
 	put(list, f, "LanternBase", "Cylinder", 0, -0.15, 0, UP, 0.25, 0.9, 0.9, IRON, "Metal")
 	put(list, f, "LanternRing", "Cylinder", 0, 1.55, 0, ID, 0.08, 0.5, 0.5, IRON, "Metal")
 end
