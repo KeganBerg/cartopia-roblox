@@ -22,6 +22,13 @@ return function(test)
 		assert(Licence.label(data, "monoposto", 40) == nil, "no label once licensed")
 	end)
 
+	test("licence: rescue-only cars race from their first Rusty spot's level", function()
+		assert(Licence.need(data, "gullwing") == 24, "Silver Wing (Epic roll, PI 74) at 24")
+		assert(Licence.need(data, "lemans") == 15 and Licence.need(data, "speedster") == 15, "desert cars at 15")
+		assert(Licence.need(data, "cruiser") == 9 and Licence.need(data, "bandit") == 9, "downtown cars at 9")
+		assert(Licence.need(data, "bug") == nil, "suburbs cars at any level")
+	end)
+
 	test("licence: paid cars race at any level, rolled cars don't", function()
 		assert(Licence.ok(data, "lambo", 1), "gem car")
 		assert(Licence.ok(data, "vanta", 1), "Robux car pack")
