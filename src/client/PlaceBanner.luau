@@ -93,15 +93,39 @@ local function toastUp(): boolean
 	end
 	return false
 end
+-- Whether a question box (client/Confirm, e.g. EXIT's "Leave the parkour?") is open: a title
+-- never draws over one (Studio test 2026-12-21: FINANCIAL DISTRICT over its buttons).
+local function askOpen(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	if not pg then
+		return false
+	end
+	for _, g in pg:GetChildren() do
+		if g:IsA("ScreenGui") and g.Enabled then
+			local c = g:FindFirstChild("Confirm", true)
+			if c and c:IsA("GuiObject") and c.Visible then
+				return true
+			end
+		end
+	end
+	return false
+end
 PlaceBanner.CARD_WAIT = 8 -- the longest a waiting title waits for the card to go, past waitUntil
+PlaceBanner.ASK_WAIT = 30 -- ... and for a question box to close (then it's old news: dropped)
 local flushing = false
 local function flush()
 	if flushing then
 		return
 	end
 	flushing = true
-	-- After waitUntil, and once the card has gone (each area keeps its own a different time).
-	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT)) do
+	-- After waitUntil, and once the card has gone (each area keeps its own a different time), and
+	-- no question box is open.
+	local t0 = os.clock()
+	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT) or askOpen()) do
+		if os.clock() - t0 > PlaceBanner.ASK_WAIT then
+			pending = nil
+			break
+		end
 		task.wait(0.2)
 	end
 	flushing = false
@@ -144,7 +168,7 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 	display(title, sub, icon, secret)
 end
 function display(title: string, sub: string?, icon: string?, secret: boolean?)
-	if os.clock() < waitUntil then
+	if os.clock() < waitUntil or askOpen() then
 		pending = { title, sub, icon, secret } :: { any }
 		task.spawn(flush)
 		return

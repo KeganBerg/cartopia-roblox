@@ -520,7 +520,7 @@ function SkyRun.start()
 		local exitWay = {
 			icon = "🏙",
 			title = "Leave the parkour?",
-			body = "Back down to the street. Your checkpoints are saved.",
+			body = "Back down to the street. Checkpoints saved.",
 			leave = function()
 				local w = Sky.WARP
 				last = 0
