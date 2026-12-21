@@ -163,8 +163,26 @@ local function hall(f: Instance)
 		local x, z = math.cos(a), math.sin(a)
 		part(f, "Outflow", Vector3.new(12, 9, 9), arena(x * (R - 4), 30, z * (R - 4)) * CFrame.Angles(0, -a, 0), "#7a4a2a", "CorrodedMetal", Enum.PartType.Cylinder)
 		part(f, "OutflowLip", Vector3.new(1.2, 10.4, 10.4), arena(x * (R - 10), 30, z * (R - 10)) * CFrame.Angles(0, -a, 0), "#5a3328", "Metal", Enum.PartType.Cylinder)
-		local fall = part(f, "Fall", Vector3.new(3, 26, 6.4), arena(x * (R - 11.5), 15.5, z * (R - 11.5)) * CFrame.Angles(0, -a, 0), "#7fe0c0", "Glass")
-		fall.Transparency = 0.45
+		-- The water: a round column out of the pipe's mouth, white streaks rushing down it. (A flat
+		-- pale green slab before; Studio walk, 2026-12-21.)
+		local fall = part(f, "Fall", Vector3.new(26, 5.8, 5.8), arena(x * (R - 11.5), 15.5, z * (R - 11.5)) * CFrame.Angles(0, -a, HALF_PI), "#3f7d6c", "Glass", Enum.PartType.Cylinder)
+		fall.Transparency = 0.3
+		local rush = Instance.new("ParticleEmitter")
+		rush.Name = "Rush"
+		rush.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		pcall(function()
+			rush.Shape = Enum.ParticleEmitterShape.Box
+		end)
+		rush.EmissionDirection = Enum.NormalId.Left -- (the column's local -x: down, as it's turned)
+		rush.Rate = 14
+		rush.Lifetime = NumberRange.new(0.9, 1.2)
+		rush.Speed = NumberRange.new(22, 26)
+		rush.SpreadAngle = Vector2.new(2, 2)
+		rush.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 2.6) })
+		rush.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.55), NumberSequenceKeypoint.new(0.85, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		rush.Color = ColorSequence.new(Color3.fromHex("#e4f7ef"))
+		rush.LightInfluence = 0.6
+		rush.Parent = fall
 		local foam = part(f, "Foam", Vector3.new(0.6, 9, 9), arena(x * (R - 11.5), 0.2, z * (R - 11.5)) * CFrame.Angles(0, 0, HALF_PI), "#d8f5ea", "SmoothPlastic", Enum.PartType.Cylinder)
 		foam.Transparency = 0.35
 		local mist = Instance.new("ParticleEmitter")
@@ -217,6 +235,23 @@ local function hall(f: Instance)
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = q
 		end
+		-- (A Studio walk, 2026-12-21: plain white boxes and bare drums in the heap.)
+		if p.detail == "fridge" then
+			-- An old fridge: two doors (freezer over), the seam between, long handles, a rusty
+			-- kick plate, grime streaks.
+			part(f, "JunkSeam", Vector3.new(2.24, 0.08, 0.06), cf * CFrame.new(0, 0.9, -1.12), "#5b5f5c", "Metal")
+			for _, hy in { 1.55, -0.3 } do
+				part(f, "JunkHandle", Vector3.new(0.12, if hy > 0 then 0.8 else 1.6, 0.16), cf * CFrame.new(0.85, hy, -1.16), "#8e948f", "Metal")
+			end
+			part(f, "JunkKick", Vector3.new(2.24, 0.35, 0.06), cf * CFrame.new(0, -1.9, -1.12), "#6b4a2e", "CorrodedMetal")
+			part(f, "JunkGrime", Vector3.new(0.5, 2.2, 0.04), cf * CFrame.new(-0.5, -0.6, -1.12), "#8a8a6e", "SmoothPlastic")
+		elseif p.detail == "drum" then
+			-- An oil drum: two rolling hoops and the lid's rim.
+			for _, hx in { -0.6, 0.6 } do
+				part(f, "JunkHoop", Vector3.new(0.18, p.h + 0.12, p.d + 0.12), cf * CFrame.new(hx, 0, 0), "#3b3631", "CorrodedMetal", Enum.PartType.Cylinder)
+			end
+			part(f, "JunkRim", Vector3.new(0.1, p.h - 0.3, p.d - 0.3), cf * CFrame.new(p.w / 2 + 0.03, 0, 0), "#2a2622", "Metal", Enum.PartType.Cylinder)
+		end
 	end
 	local hole = part(f, "JoeDrain", Vector3.new(0.3, 10, 10), arena(0, 6.2, -6) * CFrame.Angles(0, 0, HALF_PI), "#050707", "SmoothPlastic", Enum.PartType.Cylinder)
 	hole.CastShadow = false
@@ -238,7 +273,8 @@ local function deck(f: Instance)
 		part(f, "Beam", Vector3.new(1.6, H, 1.6), cf * CFrame.new(s * (d / 2 + 0.8), H / 2, -d / 2 + 0.8), "#c9a23a", "Metal", nil, true)
 		part(f, "Beam", Vector3.new(1.6, H, 1.6), cf * CFrame.new(s * (d / 2 + 0.8), H / 2, d / 2 - 0.8), "#c9a23a", "Metal", nil, true)
 		for h = 1, 4 do
-			part(f, "Brace", Vector3.new(0.6, 0.6, d), cf * CFrame.new(s * (d / 2 + 0.8), h * 10, 0), "#a8872f", "Metal")
+			-- (Ends inside the posts: ending flush with their faces, they flickered as dark squares.)
+			part(f, "Brace", Vector3.new(0.6, 0.6, d - 1.6), cf * CFrame.new(s * (d / 2 + 0.8), h * 10, 0), "#a8872f", "Metal")
 		end
 	end
 	-- The crosshead between the side braces, over your head, and the cable up from its hitch.
@@ -520,19 +556,38 @@ crownRoom = function(f: Instance, c: CFrame)
 	for _, s in { -1, 1 } do
 		local r = c * CFrame.new(s * 8.5, 0, 3.4) * CFrame.Angles(0, if s > 0 then -0.35 else 0.35, 0)
 		part(f, "RatPlinth", Vector3.new(3.4, 2.4, 3.4), r * CFrame.new(0, 1.2, 0), "#59615f", "Marble", nil, true)
-		local body = part(f, "RatBody", Vector3.new(2.4, 2.6, 3.4), r * CFrame.new(0, 3.6, 0.2), GOLD, GOLD_MAT)
-		local m1 = Instance.new("SpecialMesh")
-		m1.MeshType = Enum.MeshType.Sphere
-		m1.Parent = body
-		local head = part(f, "RatHead", Vector3.new(1.6, 1.5, 2.2), r * CFrame.new(0, 5.1, -1.2), GOLD, GOLD_MAT)
-		local m2 = Instance.new("SpecialMesh")
-		m2.MeshType = Enum.MeshType.Sphere
-		m2.Parent = head
-		for _, e in { -1, 1 } do
-			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, HALF_PI - e * 0.35, 0), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
-			part(f, "RatEye", Vector3.new(0.25, 0.25, 0.25), r * CFrame.new(e * 0.42, 5.35, -2.1), "#e53935", "Neon", Enum.PartType.Ball)
+		-- The rat sits up on its haunches, forepaws raised, snout up, tail curled round its feet:
+		-- rounded forms (sphere meshes) for haunch, chest, head and snout, with ears, whiskers,
+		-- paws and a three-length tail. (A Studio walk, 2026-12-21: two plain gold balls.)
+		local function egg(name: string, size: Vector3, at: CFrame, colour: string?, mat: string?)
+			local q = part(f, name, size, at, colour or GOLD, mat or GOLD_MAT)
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = q
+			return q
 		end
-		part(f, "RatTail", Vector3.new(0.3, 0.3, 3.2), r * CFrame.new(0, 2.7, 2.6) * CFrame.Angles(0.5, 0, 0), GOLD, GOLD_MAT)
+		egg("RatHaunch", Vector3.new(2.6, 2.2, 3.0), r * CFrame.new(0, 3.45, 0.5))
+		egg("RatBody", Vector3.new(2.0, 3.0, 2.2), r * CFrame.new(0, 4.7, -0.25) * CFrame.Angles(-0.3, 0, 0))
+		egg("RatHead", Vector3.new(1.5, 1.4, 1.8), r * CFrame.new(0, 6.35, -0.85) * CFrame.Angles(0.2, 0, 0))
+		egg("RatSnout", Vector3.new(0.8, 0.7, 1.3), r * CFrame.new(0, 6.25, -1.75) * CFrame.Angles(0.3, 0, 0))
+		egg("RatNose", Vector3.new(0.32, 0.28, 0.3), r * CFrame.new(0, 6.42, -2.38), "#4a3510")
+		for _, e in { -1, 1 } do
+			part(f, "RatEar", Vector3.new(0.18, 1, 1), r * CFrame.new(e * 0.6, 7.05, -0.55) * CFrame.Angles(0, HALF_PI - e * 0.35, 0), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
+			part(f, "RatEye", Vector3.new(0.25, 0.25, 0.25), r * CFrame.new(e * 0.42, 6.6, -1.45), "#e53935", "Neon", Enum.PartType.Ball)
+			egg("RatPaw", Vector3.new(0.45, 0.85, 0.5), r * CFrame.new(e * 0.42, 5.15, -1.25) * CFrame.Angles(0.5, 0, 0))
+			egg("RatFoot", Vector3.new(0.7, 0.35, 1.4), r * CFrame.new(e * 0.85, 2.58, -0.45))
+			for k = -1, 1, 2 do
+				part(f, "RatWhisker", Vector3.new(1.3, 0.05, 0.05), r * CFrame.new(e * 0.75, 6.2 + k * 0.1, -2.0) * CFrame.Angles(0, e * 0.25, k * 0.12), "#8a6a1c", "Metal")
+			end
+		end
+		-- The tail: from under the haunch round the front of its feet, thinning.
+		local tail = { { 1.0, 1.8, 0.32 }, { 1.6, 0.2, 0.26 }, { 1.1, -1.4, 0.2 } }
+		for k = 1, #tail - 1 do
+			local p0, p1 = tail[k], tail[k + 1]
+			local dx, dz = p1[1] - p0[1], p1[2] - p0[2]
+			local len = math.sqrt(dx * dx + dz * dz)
+			part(f, "RatTail", Vector3.new(len + 0.2, p0[3], p0[3]), r * CFrame.new((p0[1] + p1[1]) / 2, 2.55, (p0[2] + p1[2]) / 2) * CFrame.Angles(0, -math.atan2(dz, dx), 0), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
+		end
 	end
 end
 

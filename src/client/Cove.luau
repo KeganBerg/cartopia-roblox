@@ -169,9 +169,10 @@ end
 
 -- The grotto's light: dim sea-cave blue, the lanterns and the glowworms doing the lighting.
 local INDOOR = {
-	ambient = Color3.fromHex("#3a4a58"),
+	-- (A touch lighter: Studio walk 2026-12-21 found the grotto very dark at night.)
+	ambient = Color3.fromHex("#4b5e6e"),
 	brightness = 0,
-	exposure = -0.3,
+	exposure = 0,
 	bloom = 0.35,
 	threshold = 1.5,
 	saturation = 0.1,

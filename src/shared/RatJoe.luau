@@ -260,13 +260,13 @@ function RatJoe.heap(radius: number): { Piece }
 		local m = mats[1 + (i * 3) % #mats]
 		local p: Piece
 		if kind == 0 then
-			p = { s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, c = c, m = m }
+			p = { s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, c = c, m = m, detail = "drum" }
 		elseif kind == 1 then
 			p = { s = "Block", w = 2.4 + rnd() * 2, h = 1.8 + rnd() * 1.6, d = 2.4 + rnd() * 2, c = "#7a5a3a", m = "WoodPlanks" }
 		elseif kind == 2 then
 			p = { s = "Cylinder", w = 0.9, h = 2.8, d = 2.8, c = "#1b1b1b", m = "Rubber" }
 		elseif kind == 3 then
-			p = { s = "Block", w = 2.2, h = 4.2, d = 2.2, c = "#dfe3e6", m = "SmoothPlastic" }
+			p = { s = "Block", w = 2.2, h = 4.2, d = 2.2, c = "#cfd3cf", m = "SmoothPlastic", detail = "fridge" }
 		elseif kind == 4 then
 			p = { s = "Block", w = 3.4, h = 0.25, d = 2.0, c = c, m = "Metal" }
 		else
