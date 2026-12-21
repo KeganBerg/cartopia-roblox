@@ -102,11 +102,14 @@ local function fill(parent: Instance, name: string, corner: number, z: number): 
 	}, { Ui.corner(corner) })
 end
 
-function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?, compact: boolean? }?)
+function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?, compact: boolean?, ownBase: boolean? }?)
 	local o: any = opts or {}
 	local corner = o.corner or 16
 	local focus = o.focus or Vector2.new(0.5, 0.45)
 	local compact = o.compact == true
+	-- ownBase: the card keeps its own colour (no navy tint, no dark band at the bottom), with
+	-- everything else a full card has (the purchase splash's warm stage, Popups/Bought).
+	local ownBase = o.ownBase == true
 
 	-- Under everything else on the card (siblings draw by ZIndex; the card's own content is 1+).
 	local root = Ui.new("Frame", { Name = "RarityBg", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = card })
@@ -196,7 +199,7 @@ function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?,
 		local col, light = colours(mt)
 
 		-- The card's tint and the shade under the words.
-		if compact then
+		if compact or ownBase then
 			base.BackgroundTransparency = 1
 			shade.BackgroundTransparency = 1
 		else
