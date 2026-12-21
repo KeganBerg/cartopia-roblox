@@ -311,13 +311,13 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 			Ui.stroke(3, Ui.WHITE, 0.65).Parent = f
 			local icon = Icons.picture(t.kind, f, 62)
 			icon.AnchorPoint = Vector2.new(0.5, 0.5)
-			icon.Position = UDim2.new(0.5, 0, 0, 44)
+			icon.Position = UDim2.new(0.5, 0, 0, 40)
 			icon.ZIndex = 5
 			local size = 30
 			while size > 18 and Ui.textWidth(Ui.commas(t.value), size) > unit - 28 do
 				size -= 2
 			end
-			local amount = outlined(f, Ui.commas(t.value), size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.new(1, -8, 0, 34) })
+			local amount = outlined(f, Ui.commas(t.value), size, { Name = "Amount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 73), Size = UDim2.new(1, -8, 0, 34) })
 			local at = tilesAt + (i - 1) * 0.14
 			popLater(shadow, at, 0.2, 0.45)
 			countUp(amount, t.value, at + 0.15)
