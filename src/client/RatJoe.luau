@@ -224,7 +224,7 @@ local function hall(f: Instance)
 		end
 		local x, z = math.cos(a) * d, math.sin(a) * d
 		local size = 5 + Layout.hash(k, 5) * 9
-		part(f, "Puddle", Vector3.new(0.06, size, size * (0.6 + Layout.hash(k, 6) * 0.4)), arena(x, 0.03, z) * CFrame.Angles(0, a, HALF_PI), "#2b5046", "Glass", Enum.PartType.Cylinder).Reflectance = 0.2
+		part(f, "Puddle", Vector3.new(0.06, size, size * (0.6 + Layout.hash(k, 6) * 0.4)), arena(x, 0.03, z) * CFrame.Angles(0, a, HALF_PI), "#1c2a25", "SmoothPlastic", Enum.PartType.Cylinder).Transparency = 0.1 -- (Glass with reflectance read as flat white ovals; Studio walk 2026-12-21.)
 	end
 	-- Joe's heap and the drain behind it.
 	for _, p in Joe.heap(Layout.HEAP) do

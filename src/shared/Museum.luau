@@ -634,7 +634,17 @@ local function halls(out: { Piece })
 	add(out, "Ceiling", "Block", 0, P + H - 0.5, -35, 48, 1, 14, "#efe9dc", { m = "Plaster", solid = true })
 	add(out, "Oculus", "Cylinder", 0, P + H - 0.2, -4, 0.6, 48, 48, GOLD, { m = "Metal", rz = HALF_PI })
 	-- (Just under the gold oculus, so the hall below sees a glass disc ringed in gold.)
-	add(out, "Skylight", "Cylinder", 0, P + H - 0.56, -4, 0.3, 40, 40, "#cfe7f2", { m = "Glass", t = 0.45, rz = HALF_PI })
+	-- The dome's ceiling seen from the hall: a pale painted sky, gold ribs out from a sunburst.
+	-- (A see-through glass disc showed the dark roof over it: a black pit hanging over the hall;
+	-- Studio walk 2026-12-21.)
+	add(out, "Skylight", "Cylinder", 0, P + H - 0.56, -4, 0.3, 40, 40, "#dbe8ee", { m = "Plaster", rz = HALF_PI })
+	add(out, "SkyGlow", "Cylinder", 0, P + H - 0.74, -4, 0.06, 26, 26, "#eef4f6", { m = "Plaster", rz = HALF_PI })
+	add(out, "Sunburst", "Cylinder", 0, P + H - 0.8, -4, 0.08, 6, 6, GOLD, { m = "Metal", rz = HALF_PI })
+	for k = 0, 7 do
+		local ang = k / 8 * math.pi
+		add(out, "SkyRib", "Block", 0, P + H - 0.78, -4, 39, 0.06, 0.5, GOLD, { m = "Metal", ry = ang })
+	end
+	add(out, "SkyLight", "Block", 0, P + H - 2, -4, 0.2, 0.2, 0.2, "#000000", { t = 1, light = { colour = "#fff4e0", range = 40, brightness = 0.8 } })
 	-- The entrance hall: the ticket desk, ropes, a floor plan board, the ceiling lamps.
 	add(out, "Desk", "Block", 30, P + 2, 44, 18, 4, 4, WOOD, { m = "Wood", solid = true })
 	add(out, "DeskTop", "Block", 30, P + 4.1, 44, 18.6, 0.3, 4.6, "#3b2e25", { m = "Wood" })
