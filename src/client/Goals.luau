@@ -197,6 +197,10 @@ local function goTo(ctx: any, stat: string, def: string?)
 	end
 end
 
+-- (The Events menu's Go takes players to the same places: client/Panels/Events.)
+Goals.goTo = goTo
+Goals.warpThen = warpThen
+
 -- Endless goals go where the same story stat goes, as goToEndless.
 local ENDLESS_GO = {
 	jobs = "jobs", coins = "coinsEarned", races = "races", wins = "racesWon", campaign = "campaignWins", search = "searches", service = "serviced",

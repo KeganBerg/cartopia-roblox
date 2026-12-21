@@ -74,6 +74,34 @@ local function nameOf(id: string?): (string, string)
 	return k.name, k.emoji
 end
 
+-- Takes the player to the Hub event on now (want: only that one, "meet", "race" or "snow"), as
+-- tapping the pill does; when it isn't on, says when it next starts on their own clock. The pill
+-- and the Events menu's Go use it.
+function HubEvents.join(want: string?)
+	if info and info.id and remote and (want == nil or info.id == want) then
+		if info.id == "race" then
+			-- The Grand Prix: pick a track first (client/GpPick sends "go" with it).
+			local r = root()
+			if r then
+				require(script.Parent.GpPick).open(r)
+			end
+			return
+		end
+		remote:FireServer("go")
+		local k = Ev.get(info.id)
+		if k then
+			toast(if k.id == "snow" then `{info.icon or k.emoji} On foot in the Hub: click, tap or press F to throw!` else `{k.emoji} {k.blurb}`)
+		end
+		return
+	end
+	local id = want or (info and info.nextId)
+	if id then
+		local name, emoji = nameOf(id)
+		local at = if want then Ev.nextStart(id, workspace:GetServerTimeNow()) else info.nextAt
+		toast(`{emoji} {name} starts at {Ev.localTime(at)}. One every hour!`)
+	end
+end
+
 -- ---------- The pill ----------
 
 local function buildPill()
@@ -88,22 +116,7 @@ local function buildPill()
 	sub = Ui.text({ Text = "", TextSize = 12, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c6d7ee"), Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -20, 0, 16), ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 	local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = face })
 	tap.Activated:Connect(function()
-		if info and info.id == "race" and remote then
-			-- The Grand Prix: pick a track first (client/GpPick sends "go" with it).
-			local r = root()
-			if r then
-				require(script.Parent.GpPick).open(r)
-			end
-		elseif info and info.id and remote then
-			remote:FireServer("go")
-			local k = Ev.get(info.id)
-			if k then
-				toast(if k.id == "snow" then `{info.icon or k.emoji} On foot in the Hub: click, tap or press F to throw!` else `{k.emoji} {k.blurb}`)
-			end
-		elseif info then
-			local name, emoji = nameOf(info.nextId)
-			toast(`{emoji} {name} starts at {Ev.localTime(info.nextAt)}. One every hour!`)
-		end
+		HubEvents.join(nil)
 	end)
 	pill = shadow
 end

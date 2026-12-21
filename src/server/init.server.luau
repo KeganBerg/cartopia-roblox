@@ -3352,14 +3352,17 @@ do
 			end
 			return true
 		end,
+		-- (After the caller's turn: a count can come from inside another town turn.)
 		toast = function(userId: number, text: string)
-			local p = Players:GetPlayerByUserId(userId)
-			if p and towns:isOpen(userId) then
-				towns:_with(userId, function(st: any)
-					st.toast(text)
-				end)
-				push(p)
-			end
+			task.defer(function()
+				local p = Players:GetPlayerByUserId(userId)
+				if p and towns:isOpen(userId) then
+					pcall(towns._with, towns, userId, function(st: any)
+						st.toast(text)
+					end)
+					push(p)
+				end
+			end)
 		end,
 	})
 	-- World quest stats with other names here.
@@ -3379,6 +3382,9 @@ do
 			upgrades = tonumber(st.upgrades) or 0,
 			eventWins = if ev.week == leaders.week() then tonumber(ev.won) or 0 else 0,
 			dailyGoals = if type(q.dayDone) == "table" then #q.dayDone else 0,
+			-- (Modes/Boss adds these to the town's stats straight, not through QuestHooks.)
+			bossRaces = tonumber(st.bossRaces) or 0,
+			bossWins = tonumber(st.bossWins) or 0,
 		}
 	end
 	local hooks: any = QuestHooks
