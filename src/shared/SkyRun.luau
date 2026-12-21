@@ -546,6 +546,16 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		end
 		return q
 	end
+	-- A piece of its mount: square to the wall whichever way the prop is turned.
+	local function wallBit(n: string, da: number, o2: number, y: number, w: number, h: number, d: number, c: string, extra: { [string]: any }?)
+		local px, pz = facePoint(f, a + da, o2)
+		local q = put({ n = n, s = "Block", x = px, y = y, z = pz, w = w, h = h, d = d, ry = ry, c = c, m = "Metal" })
+		if extra then
+			for key, v in extra do
+				q[key] = v
+			end
+		end
+	end
 	-- A round thing facing out from the wall (a cylinder's axis out), its middle at o2.
 	local function disc(n: string, da: number, o2: number, y: number, len: number, dia: number, c: string, m: string?, fine: boolean?)
 		local px, pz = at(da, o2)
@@ -573,10 +583,10 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		local rx = -outSign * math.atan2(dy, dout)
 		for _, s in { -1, 1 } do
 			local da = s * (A / 2 - 0.6)
-			bit("Brace", "Block", da, (o0 + o1) / 2, y1 - dy / 2, 0.3, 0.3, len, col, "Metal", { rx = rx, fine = true })
+			wallBit("Brace", da, (o0 + o1) / 2, y1 - dy / 2, 0.3, 0.3, len, col, { rx = rx, fine = true })
 			-- (A short top rail from the wall plate under its back edge.)
-			bit("BraceRail", "Block", da, (0.1 + oIn + 0.4) / 2, y1 + 0.02, 0.3, 0.3, oIn + 0.3, col, "Metal", { fine = true })
-			bit("WallPlate", "Block", da, 0.1, y1 - 1.2, 0.8, 3, 0.2, shade(col, 0.85), "Metal", { fine = true })
+			wallBit("BraceRail", da, (0.1 + oIn + 0.4) / 2, y1 + 0.02, 0.3, 0.3, oIn + 0.3, col, { fine = true })
+			wallBit("WallPlate", da, 0.1, y1 - 1.2, 0.8, 3, 0.2, shade(col, 0.85), { fine = true })
 		end
 	end
 
@@ -590,7 +600,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		put({ n = "PutlogTube", s = "Cylinder", x = px, y = under - 0.15, z = pz, w = 0.3, h = 0.3, d = band.o1, ry = ry, c = "#b0bec5", m = "Metal" })
 		for _, s in { -1, 1 } do
 			-- Clamps where the tube meets the boards' ends.
-			bit("Clamp", "Block", s * 0.3, oOut - 0.4, under - 0.15, 0.5, 0.5, 0.5, "#78909c", "Metal", { fine = true })
+			wallBit("Clamp", s * 0.3, oOut - 0.4, under - 0.15, 0.5, 0.5, 0.5, "#78909c", { fine = true })
 		end
 		if kind == "putlog" then
 			local i = stand("Putlog", x, z, top, A, O, 0.5, RY, "#a1887f", "WoodPlanks")
@@ -725,6 +735,10 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		bit("BladeNeonFoot", "Block", 0, o + 0.2, top - 0.7 - tall - 0.06, 0.5, 0.12, O - 0.4, hue, "Neon", { fine = true })
 		for _, s in { -1, 1 } do
 			-- Bulbs along the cap's ends.
+			-- (Turned along the climb, one end faces the wall over its arm: no bulbs there.)
+			if turn ~= 0 and s * outSign > 0 then
+				continue
+			end
 			for j = -1, 1 do
 				bit("CapBulb", "Ball", s * (A / 2 + 0.12), o + j * 1.2, top - 0.35, 0.3, 0.3, 0.3, "#fff59d", "Neon", { fine = true })
 			end
