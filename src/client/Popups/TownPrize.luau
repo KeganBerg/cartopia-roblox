@@ -14,6 +14,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Kit = require(script.Parent.Kit)
+local Picking = require(script.Parent.Parent.Picking)
 local Thumb = require(script.Parent.Parent.Thumb) :: any
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Juice = require(script.Parent.Parent.Juice)
@@ -134,7 +135,7 @@ function TownPrize.start(ctx: any)
 		Kit.push(ctx, "townPrize", 6, function(done)
 			TownPrize.show(ctx, tonumber(place) or 0, got, done)
 		end, function()
-			return player:GetAttribute("NeedsPlot") ~= true and not Kit.menuOpen(ctx)
+			return not Picking.active() and not Kit.menuOpen(ctx)
 		end)
 	end
 	player:GetAttributeChangedSignal("TownPrize"):Connect(check)
