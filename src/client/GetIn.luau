@@ -324,6 +324,68 @@ local function locked(): boolean
 end
 
 -- Out of the car, on foot beside it (only out in the world: TOWN goes home instead).
+-- After getting out: the server stands you on the driver's side, but it can't see what each
+-- player's own screen builds out in the world (rocks, ice spikes, the city), so you could land
+-- inside one with the camera in the dark (phone play-through 2026-12-21). If that spot isn't
+-- clear, step to the first clear one round the car: the other side, behind, ahead, then wider.
+local function clearOut(at: CFrame, car: Model?)
+	local character = player.Character
+	local root = rootPart()
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (character and root and humanoid) then
+		return
+	end
+	local skip: { Instance } = { character }
+	if car then
+		table.insert(skip, car)
+	end
+	local over = OverlapParams.new()
+	over.FilterType = Enum.RaycastFilterType.Exclude
+	over.FilterDescendantsInstances = skip
+	over.RespectCanCollide = true
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Exclude
+	ray.FilterDescendantsInstances = skip
+	ray.RespectCanCollide = true
+	local up = humanoid.HipHeight + root.Size.Y / 2
+	local carAt = at.Position
+	-- Room for a standing avatar there (feet on the ground at `feet`), and a clear line to it from
+	-- the car at chest height (the line catches Terrain, which the box doesn't).
+	local function clear(spot: Vector3): boolean
+		local chest = Vector3.new(spot.X, spot.Y + 2.6, spot.Z)
+		if #workspace:GetPartBoundsInBox(CFrame.new(spot + Vector3.new(0, 2.9, 0)), Vector3.new(2.2, 4.6, 2.2), over) > 0 then
+			return false
+		end
+		local from = Vector3.new(carAt.X, spot.Y + 2.6, carAt.Z)
+		local d = chest - from
+		return workspace:Raycast(from, d, ray) == nil
+	end
+	local function ground(x: number, z: number, near: number): number?
+		local hit = workspace:Raycast(Vector3.new(x, near + 3.5, z), Vector3.new(0, -9, 0), ray)
+		return hit and hit.Position.Y
+	end
+	local here = root.Position - Vector3.new(0, up, 0)
+	if clear(here) then
+		return
+	end
+	local fwd = -at.LookVector -- (the car's nose is +Z in `at`)
+	fwd = Vector3.new(fwd.X, 0, fwd.Z)
+	fwd = if fwd.Magnitude > 0.01 then fwd.Unit else Vector3.new(0, 0, -1)
+	local side = Vector3.new(-fwd.Z, 0, fwd.X)
+	local base = Vector3.new(carAt.X, here.Y, carAt.Z)
+	for _, off in { -side * 7, -fwd * 9, fwd * 9, side * 10, -side * 10, -fwd * 12, fwd * 12 } do
+		local p = base + off
+		local y = ground(p.X, p.Z, here.Y)
+		if y then
+			local spot = Vector3.new(p.X, y, p.Z)
+			if clear(spot) then
+				character:PivotTo(CFrame.lookAt(spot + Vector3.new(0, up + 0.1, 0), spot + Vector3.new(0, up + 0.1, 0) + fwd))
+				return
+			end
+		end
+	end
+end
+
 function GetIn.exit()
 	local rem = remote()
 	if busy or not driving() or not rem then
@@ -353,6 +415,10 @@ function GetIn.exit()
 	riding = nil
 	if ok and good == true and typeof(at) == "CFrame" and type(uid) == "string" and uid == was and copy then
 		park(uid, at, copy, ridingColor)
+		-- (A moment later: the server's move of the avatar has to arrive first.)
+		task.delay(0.15, function()
+			pcall(clearOut, at, copy)
+		end)
 	else
 		if copy then
 			copy:Destroy()

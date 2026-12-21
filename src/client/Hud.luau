@@ -1540,6 +1540,27 @@ function Hud.start()
 		-- clutter, Studio phone check 2026-12-21.)
 		HubEventPill = true,
 	}
+	-- Out in the world (on foot or driving, any screen): the town's name and MY CARS are for the
+	-- view over your town. Out there they read "MY TOWN" at the Hub and in Meridian and, with the
+	-- goal card, stacked four deep over the Hub's signs (new-player play-through, 2026-12-21).
+	local WORLD_HIDE: { [string]: boolean } = {
+		TownName = true, MyCars = true,
+	}
+	local function outInWorld(): boolean
+		return TownCamera.isWalking() and not TownCamera.isPaused()
+	end
+	local function worldHide()
+		for _, c in center:GetChildren() do
+			if c:IsA("GuiObject") and WORLD_HIDE[c.Name] and not underMenu[c] then
+				local was = c.Visible
+				hide(c)
+				c:SetAttribute("DriveHidden", true)
+				if not ruled[c] then
+					wanted[c] = was
+				end
+			end
+		end
+	end
 	local exploring = Exploring.active
 	local function driveHide()
 		local racing = phoneRace()
@@ -1592,6 +1613,10 @@ function Hud.start()
 		if explore then
 			key ..= "|explore"
 		end
+		local world = outInWorld()
+		if world then
+			key ..= "|world"
+		end
 		if key ~= coverKey then
 			coverKey = key
 			-- Everything back first (another menu, or none), then hide what this one touches.
@@ -1621,6 +1646,9 @@ function Hud.start()
 		end
 		if explore then
 			exploreHide()
+		end
+		if world then
+			worldHide()
 		end
 		-- (client/RacewayHud lays the top-centre stack out again when this changes.)
 		local mode = (if drive then (if phoneRace() then "race" else "drive") else "") .. (if explore then "explore" else "")

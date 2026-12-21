@@ -40,6 +40,31 @@ local function shows(g: GuiObject): boolean
 	return false
 end
 
+-- The layer that dims the screen under a menu: the menu itself, or (a menu drawn on a clear
+-- full-screen holder, like Rusty's, whose Ui.panel backdrop sits inside it) the first full-size
+-- layer in it that has a colour. Without this the edge strips copied a clear holder and stayed off.
+local function dimOf(g: GuiObject): GuiObject
+	if g.BackgroundTransparency < 0.98 then
+		return g
+	end
+	local level: { Instance } = { g }
+	for _ = 1, 3 do
+		local nextLevel: { Instance } = {}
+		for _, p in level do
+			for _, c in p:GetChildren() do
+				if c:IsA("GuiObject") and c.Visible and full(c) then
+					if c.BackgroundTransparency < 0.98 then
+						return c
+					end
+					table.insert(nextLevel, c)
+				end
+			end
+		end
+		level = nextLevel
+	end
+	return g
+end
+
 function MenuTouch.open(): boolean
 	-- Any HUD menu (client/Hud's open menu: the Daily Spin, Rusty's and the Arcade draw their own
 	-- full screens, with no backdrop button).
@@ -47,7 +72,7 @@ function MenuTouch.open(): boolean
 	local hud = pg and pg:FindFirstChild("Cartopia")
 	local ref = hud and hud:FindFirstChild("OpenMenu")
 	if ref and ref:IsA("ObjectValue") and ref.Value and ref.Value.Parent then
-		cover = if ref.Value:IsA("GuiObject") then ref.Value else nil
+		cover = if ref.Value:IsA("GuiObject") then dimOf(ref.Value) else nil
 		return true
 	end
 	cover = nil
@@ -60,7 +85,12 @@ function MenuTouch.open(): boolean
 				return nil
 			end
 			local s = b.AbsoluteSize
-			return shows(b) and s.X >= view.X * COVER and s.Y >= view.Y * COVER
+			-- Against its own screen, not the camera's: on a notched phone the game's screens stop
+			-- at the safe area, ~14% narrower than the camera's view, so a menu's backdrop never
+			-- counted as covering (no edge strips, touch controls left on: 2026-12-21).
+			local sg = b:FindFirstAncestorWhichIsA("LayerCollector")
+			local room = if sg and sg.AbsoluteSize.X > 1 then sg.AbsoluteSize else view
+			return shows(b) and s.X >= room.X * COVER and s.Y >= room.Y * COVER
 		end)
 		if not ok or covers == nil then
 			watched[b] = nil
