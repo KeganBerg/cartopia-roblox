@@ -20,6 +20,7 @@ local Icons = require(script.Parent.Parent.Icons) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
 local RarityBg = require(script.Parent.Parent.RarityBg)
+local PackOpen = require(script.Parent.Parent.Popups.PackOpen) :: any
 local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
 local HttpService = game:GetService("HttpService")
 local Auras = require(script.Parent.Parent.Auras)
@@ -202,6 +203,13 @@ local POTION_GET = {
 
 local function rainbow(t: number): Color3
 	return Color3.fromHSV((t * 0.6) % 1, 0.65, 1)
+end
+
+-- Which pulls get the full-screen reveal: Epic and rarer, any shiny finish, and anything new.
+local SMALL = { common = true, uncommon = true, rare = true }
+local BIG_NEW = true
+local function bigWin(rank: string, shiny: boolean, new: boolean): boolean
+	return not SMALL[rank] or shiny or (BIG_NEW and new)
 end
 
 function Roll.open(ctx: any): Instance
@@ -1024,6 +1032,39 @@ function Roll.open(ctx: any): Instance
 		setExtra({})
 	end
 
+	-- The pull's exact picture: a car's model, an aura's orb, a skin on a car or a part.
+	local function pullArt(got: any, what: string, color: Color3): (boolean, any)
+		local ok, vp
+		if what == "auras" then
+			-- An aura: its glowing orb, turning and sparking.
+			ok, vp = true, auraArt(got.model, color, 104)
+			vp.Position = UDim2.fromScale(0.5, 0.5)
+		elseif what == "skins" and Data.skinDef(got.model) and Thumb.has("Cars", "speedster") then
+			-- A body skin, shown on a car.
+			ok, vp = pcall(Thumb.car, "speedster", UDim2.fromScale(1, 1), { color = "#e53935", finish = "gloss", stripe = nil } :: any, nil, nil, nil, nil, got.model, nil)
+		elseif what == "skins" and Data.modSkinDef(got.model) and Thumb.has("Cars", MOD_CAR) then
+			-- A part skin: the part itself wearing it.
+			ok, vp = true, modArt(got.model, UDim2.fromScale(1, 1))
+		elseif what == "skins" then
+			-- The car isn't here yet: the skin's own swatch.
+			ok, vp = true, skinArt(got.model, color, 108)
+			vp.Position = UDim2.fromScale(0.5, 0.5)
+		elseif Thumb.has("Cars", got.model) then
+			ok, vp = pcall(Thumb.car, got.model, UDim2.fromScale(1, 1), { color = got.color or "#e53935", finish = got.variant or "gloss", stripe = nil } :: any)
+			if not ok then
+				ok, vp = pcall(Thumb.new, "Cars", got.model, UDim2.fromScale(1, 1))
+			end
+		else
+			-- The car's model hasn't reached this player yet: a badge, never an empty stage.
+			ok, vp = true, Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = color }, {
+				Ui.round(),
+				Ui.stroke(4, Ui.WHITE),
+				Ui.text({ Text = "🚗", TextSize = 54, Size = UDim2.fromScale(1, 1) }),
+			})
+		end
+		return ok, vp
+	end
+
 	-- The reel slides past the window, slowing down, and stops on the pull; then the big reveal.
 	local function reveal(got: any, quick: boolean)
 		local what = got.kind or "cars"
@@ -1165,34 +1206,7 @@ function Roll.open(ctx: any): Instance
 			end
 		end
 		setExtra(bits)
-		local ok, vp
-		if what == "auras" then
-			-- An aura: its glowing orb, turning and sparking.
-			ok, vp = true, auraArt(got.model, color, 104)
-			vp.Position = UDim2.fromScale(0.5, 0.5)
-		elseif what == "skins" and Data.skinDef(got.model) and Thumb.has("Cars", "speedster") then
-			-- A body skin, shown on a car.
-			ok, vp = pcall(Thumb.car, "speedster", UDim2.fromScale(1, 1), { color = "#e53935", finish = "gloss", stripe = nil } :: any, nil, nil, nil, nil, got.model, nil)
-		elseif what == "skins" and Data.modSkinDef(got.model) and Thumb.has("Cars", MOD_CAR) then
-			-- A part skin: the part itself wearing it.
-			ok, vp = true, modArt(got.model, UDim2.fromScale(1, 1))
-		elseif what == "skins" then
-			-- The car isn't here yet: the skin's own swatch.
-			ok, vp = true, skinArt(got.model, color, 108)
-			vp.Position = UDim2.fromScale(0.5, 0.5)
-		elseif Thumb.has("Cars", got.model) then
-			ok, vp = pcall(Thumb.car, got.model, UDim2.fromScale(1, 1), { color = got.color or "#e53935", finish = got.variant or "gloss", stripe = nil } :: any)
-			if not ok then
-				ok, vp = pcall(Thumb.new, "Cars", got.model, UDim2.fromScale(1, 1))
-			end
-		else
-			-- The car's model hasn't reached this player yet: a badge, never an empty stage.
-			ok, vp = true, Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = color }, {
-				Ui.round(),
-				Ui.stroke(4, Ui.WHITE),
-				Ui.text({ Text = "🚗", TextSize = 54, Size = UDim2.fromScale(1, 1) }),
-			})
-		end
+		local ok, vp = pullArt(got, what, color)
 		if ok and vp then
 			if vp:IsA("ViewportFrame") then
 				vp.BackgroundTransparency = 1
@@ -1245,6 +1259,58 @@ function Roll.open(ctx: any): Instance
 					task.wait()
 				end
 			end)
+		end
+		-- A big win gets the full-screen reveal too (Popups/PackOpen with a glowing orb): the orb
+		-- cracks, the card flips in its rarity's colour, the title slams down. Rolling (Auto too)
+		-- waits until KEEP ROLLING. Common and Rare pulls stay in the menu (Kegan 2026-12-21).
+		local rank = RollOdds.rankOf(tier)
+		if bigWin(rank, shiny ~= nil, not got.dupe) then
+			task.wait(0.35)
+			if not alive then
+				return
+			end
+			local chips = { if got.x < 2 then "Common" else `1 in {RollOdds.short(got.x)}` }
+			if not got.dupe then
+				table.insert(chips, if what == "cars" then "NEW CAR!" else "NEW!")
+			end
+			local tint = if shiny then Color3.fromHex(shiny.color) else color
+			local closed = false
+			-- (A card that fails to draw never leaves the machine stuck: rolling carries on.)
+			local shown, err = pcall(PackOpen.show, ctx, {
+				head = if got.x >= 250000 then "Insane roll!" elseif got.x >= 2500 then "Incredible roll!" else "Great roll!",
+				opener = "orb",
+				button = "Keep rolling",
+				burst = { rank = rank, color = tint, rainbow = string.sub(tier.id, 1, 6) == "divine" },
+				items = {
+					{
+						name = title,
+						rank = rank,
+						color = tint,
+						tag = (if shiny then string.upper(shiny.name) .. " " else "") .. string.upper(tier.name),
+						chips = chips,
+						art = function(box: Frame, _w: number, _h: number)
+							local aok, avp = pullArt(got, what, tint)
+							if aok and avp then
+								if avp:IsA("ViewportFrame") then
+									avp.BackgroundTransparency = 1
+								end
+								avp.ZIndex = box.ZIndex
+								avp.Parent = box
+							end
+						end,
+					},
+				},
+			}, function()
+				closed = true
+			end)
+			if not shown then
+				warn("Lucky Roll: big win card failed: " .. tostring(err))
+				closed = true
+			end
+			while alive and not closed do
+				task.wait(0.1)
+			end
+			return
 		end
 		-- A rare pull holds the stage a moment, even on Auto.
 		task.wait(if got.x >= 2500 then 2.2 elseif quick then 0.35 else 0.6)

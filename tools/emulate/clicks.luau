@@ -3623,6 +3623,22 @@ do
 	end
 	assert(not panel:FindFirstChild("Reel", true).Visible, "the reel didn't make way for the reveal")
 	shot("panel-roll-reveal", nil)
+	-- A big win's full-screen card (Popups/PackOpen) waits for KEEP ROLLING before the next roll.
+	local function closePrize()
+		for _, d in hud.gui:GetDescendants() do
+			if d.Name == "Done" and d:FindFirstAncestor("PackFit") then
+				local face = if d:IsA("GuiButton") then d else d:FindFirstChildWhichIsA("GuiButton", true)
+				if face then
+					signalFor(face, "Activated"):Fire()
+				end
+			end
+		end
+		for _ = 1, 3 do
+			Emu.resumeWaits()
+		end
+	end
+	assert(hud.gui:FindFirstChild("PackFit", true), "a Legendary pull got no full-screen card")
+	closePrize()
 	local list = panel:FindFirstChild("List", true)
 	if list then
 		list.CanvasPosition = roblox.Vector2.new(0, 560)
@@ -3657,6 +3673,7 @@ do
 		Emu.resumeWaits()
 	end
 	local function rollNow(r)
+		closePrize()
 		Emu.rollsScript = r
 		signalFor(if roll:IsA("GuiButton") then roll else roll:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
 		local t1 = os.clock()

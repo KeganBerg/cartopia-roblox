@@ -34,6 +34,7 @@ local Thumb = require(script.Parent.Thumb)
 local CallCardArt = require(script.Parent.CallCardArt)
 local CrateScene = require(script.Parent.CrateScene)
 local RarityBg = require(script.Parent.RarityBg)
+local PackOpen = require(script.Parent.Popups.PackOpen) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local Square = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownSquare")) :: any
 
@@ -80,6 +81,9 @@ local MAX_ALL = 10
 local live: (() -> ())? = nil
 local drawn = 0
 local timer = 0
+-- The HUD's ctx (for the full-screen prize cards) and the last open that got one.
+local popCtx: any = nil
+local popped: any = nil
 
 -- This player's Roblox rules (they arrive as Player attributes from the server).
 local function rules(): any
@@ -327,10 +331,19 @@ local function lookOf(o: any): CrateScene.CarLook?
 	return o and CrateScene.prizeLook(o.drop, state.carsAt, paintCar())
 end
 
+-- The full-screen prize cards over the depot (Popups/PackOpen): set further down.
+local bigReveal: (list: { any }) -> ()
+
 local function onReveal()
 	state.shown = true
 	redraw()
 	local ten = state.ten
+	-- One crate: its prize flies out as a card and flips, once per open.
+	local o = current()
+	if not ten and o and o ~= popped then
+		popped = o
+		bigReveal({ o })
+	end
 	if ten and state.summary == nil then
 		-- A quick crate's prize stays up a moment, then the next one drops in; the last one stays
 		-- up a little longer before the summary comes up under it.
@@ -371,6 +384,7 @@ function Crates.tenNext()
 		showOpen(state.tenPace)
 	else
 		state.summary = #ten
+		bigReveal(ten)
 	end
 	redraw()
 end
@@ -385,6 +399,7 @@ local function tenSkip()
 	state.summary = #ten
 	state.tenPace = "show"
 	showOpen("show")
+	bigReveal(ten)
 	redraw()
 end
 
@@ -831,6 +846,48 @@ local function tagOf(d: any): (string?, string?)
 	return nil, nil
 end
 
+-- All the prizes at once as cards (Kegan 2026-12-21, the pack opening's look): face down, then
+-- flipping one by one in their rarity's colour, the rarest last; CONTINUE goes back to the depot,
+-- where the prize's own buttons (Equip, Again with its price, Done) are.
+bigReveal = function(list: { any })
+	if not popCtx or #list == 0 then
+		return
+	end
+	local items = {}
+	local top = 1
+	for _, o in list do
+		local d = o.drop
+		local tier = math.clamp(crates.dropTier(d) + 1, 1, 4)
+		top = math.max(top, tier)
+		local title, _sub, icon = prizeInfo(d, state.carsAt)
+		if d.coins ~= nil and (d.kind == "coins" or d.kind == "dupe" or d.kind == "skindupe" or d.kind == "piecedupe") then
+			title = `+{Ui.commas(d.coins)}`
+		end
+		local tag = tagOf(d)
+		local look = lookOf(o)
+		table.insert(items, {
+			name = title,
+			rank = CARD_RANK[tier],
+			color = Color3.fromHex(RARITY_FACE[tier][2]),
+			tag = RARITY[tier],
+			chips = if tag then { tag } else nil,
+			art = function(box: Frame, w: number, h: number)
+				prizeArt(box, d, w, h, icon, look)
+			end,
+		})
+	end
+	-- (Never let a card that fails to draw stop the depot: it carries on without one.)
+	local ok, err = pcall(PackOpen.show, popCtx, {
+		head = if #list > 1 then `{#list} crates opened!` else "Crate opened!",
+		opener = "none",
+		burst = { rank = CARD_RANK[top], color = Color3.fromHex(RARITY_FACE[top][1]) },
+		items = items,
+	}, function() end)
+	if not ok then
+		warn("Crates: prize cards failed: " .. tostring(err))
+	end
+end
+
 -- The name under the prize: rarity ribbon, the name in big outlined letters, and its short line.
 -- Anchored by its bottom at `pos`; `big` is the name's text size.
 local function banner(root: Instance, d: any, pos: UDim2, big: number, maxW: number): Frame
@@ -984,6 +1041,7 @@ local function prizeCard(parent: Instance, i: number, d: any, x: number, y: numb
 end
 
 function Crates.draw(parent: Instance, ctx: any)
+	popCtx = ctx
 	drawn += 1
 	local me = drawn
 	local root = Ui.new("Frame", { Name = "Depot", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = parent })
