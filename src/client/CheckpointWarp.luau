@@ -11,11 +11,23 @@
 --     area's own builder is run (`ensure`), and they're let go once there's solid floor under
 --     their feet (or after `hold` seconds at most);
 --   - the fall's speed carries on after the move: it's zeroed, and again on letting go.
--- No requires of the game's modules, so any area can use it.
+-- No requires of the game's modules at load (PlaceBanner is looked up when used), so any area can use it.
 
 local Players = game:GetService("Players")
 
 local CheckpointWarp = {}
+
+-- The arrival title (client/PlaceBanner) waits while the "Back to the checkpoint" card is up
+-- (Kegan 2026-12-21: the checkpoint card first, then "SECRET FOUND!").
+CheckpointWarp.CARD = 4.6 -- seconds the area's toast stays up after the move, and its fade
+local function bannerWait(seconds: number)
+	local mod = script.Parent:FindFirstChild("PlaceBanner")
+	if mod and mod:IsA("ModuleScript") then
+		pcall(function()
+			((require :: any)(mod) :: any).yieldFor(seconds)
+		end)
+	end
+end
 
 CheckpointWarp.HOLD = 3 -- the longest the player is held waiting for the floor (seconds)
 CheckpointWarp.FLOOR = 8 -- solid floor this far under the root counts as there
@@ -37,6 +49,7 @@ function CheckpointWarp.place(character: Model, cf: CFrame, ensure: (() -> ())?,
 	if not (root and character.Parent) then
 		return
 	end
+	bannerWait((hold or CheckpointWarp.HOLD) + CheckpointWarp.CARD)
 	root.Anchored = true
 	character:PivotTo(cf)
 	root.AssemblyLinearVelocity = Vector3.zero
@@ -67,6 +80,7 @@ function CheckpointWarp.place(character: Model, cf: CFrame, ensure: (() -> ())?,
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 	end
+	bannerWait(CheckpointWarp.CARD)
 end
 
 return CheckpointWarp

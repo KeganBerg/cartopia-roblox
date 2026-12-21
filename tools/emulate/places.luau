@@ -324,5 +324,15 @@ for _, d in bg:GetDescendants() do
 end
 bg:FindFirstChild("Arrival").Position = roblox.UDim2.fromScale(0.5, if H < 520 then PlaceBanner.PHONE_Y else PlaceBanner.Y)
 dump("banner-secret", bg)
+-- The checkpoint card first (client/CheckpointWarp): the same secret again stays quiet, a
+-- checkpoint move takes the title down, and a new one asked for meanwhile waits.
+local first = bg:FindFirstChild("Arrival")
+PlaceBanner.show("Under Meridian", "Find the three valves", nil, true)
+assert(bg:FindFirstChild("Arrival") == first, "the same secret's title came up twice")
+PlaceBanner.yieldFor(5)
+assert(bg:FindFirstChild("Arrival") == nil, "the title stayed up over the checkpoint card")
+PlaceBanner.show("Frostfall Cavern", "A secret ice cave", nil, true)
+assert(bg:FindFirstChild("Arrival") == nil, "a title came up over the checkpoint card")
+print("banner queue ok")
 print("done")
 process.exit(0)

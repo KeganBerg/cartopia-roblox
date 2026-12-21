@@ -972,7 +972,8 @@ local function makeButtons()
 			title = "Leave the race?",
 			ok = "Leave",
 			z = 60,
-			bodyHeight = 48,
+			-- (Room for three lines: 48 cut "Your checkpoints are saved." after "are".)
+			bodyHeight = 64,
 			body = function(b: Frame)
 				Ui.text({ Text = "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,

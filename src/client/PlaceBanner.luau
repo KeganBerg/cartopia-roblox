@@ -69,8 +69,59 @@ local function small(): boolean
 	return cam ~= nil and cam.ViewportSize.Y < 520
 end
 
--- Shows the banner now (replacing one already up).
+-- Waiting its turn (Kegan 2026-12-21: the "SECRET FOUND!" title sat over the "Back to the
+-- checkpoint" card; his pick: the checkpoint first, the title after). While PlaceBanner.yieldFor
+-- holds the screen, a banner asked for waits (the newest one), then shows; one already up is taken
+-- down and comes back after.
+local waitUntil = 0
+local pending: { any }? = nil
+local shown: { any }? = nil -- what's up now: its arguments
+local display: (string, string?, string?, boolean?) -> ()
+local function flush()
+	if pending and os.clock() >= waitUntil then
+		local a = pending :: { any }
+		pending = nil
+		display(a[1], a[2], a[3], a[4])
+	end
+end
+function PlaceBanner.yieldFor(seconds: number)
+	waitUntil = math.max(waitUntil, os.clock() + seconds)
+	if current then
+		serial += 1
+		current:Destroy()
+		current = nil
+		if shown and not pending then
+			pending = shown
+		end
+	end
+	shown = nil
+	task.delay(waitUntil - os.clock() + 0.05, flush)
+end
+
+-- "SECRET FOUND!" once per secret a session (Kegan 2026-12-21: "if they die before reaching the
+-- secret why would it play?"). A secret's code asks again each time you walk back into it (the
+-- Skyframe site, the Bunker, the Museum, a Catacombs level), so a fall and the checkpoint move
+-- could bring the title up again: only the first time counts. (An interrupted one still comes back
+-- after the checkpoint card: you did find it.)
+local secretSeen: { [string]: boolean } = {}
+
+-- Shows the banner now (replacing one already up), or after a yieldFor.
 function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: boolean?)
+	if secret then
+		if secretSeen[title] then
+			return
+		end
+		secretSeen[title] = true
+	end
+	display(title, sub, icon, secret)
+end
+function display(title: string, sub: string?, icon: string?, secret: boolean?)
+	if os.clock() < waitUntil then
+		pending = { title, sub, icon, secret } :: { any }
+		task.delay(waitUntil - os.clock() + 0.05, flush)
+		return
+	end
+	shown = { title, sub, icon, secret } :: { any }
 	serial += 1
 	local mine = serial
 	if current then
@@ -218,6 +269,7 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 		holder:Destroy()
 		if current == holder then
 			current = nil
+			shown = nil
 		end
 	end)
 end
