@@ -86,4 +86,59 @@ for _, p in OldRoad.pieces(season) do
 	end
 end
 
+-- Under Meridian: the sewer maze, Gus's pipes and quarters, Rat Joe's cistern and the Catacombs
+-- (Kegan, 2026-12-21: the sewer's GOING DOWN board had its words touching its edges). Each piece's
+-- lettered face, padded as client/Sewer and client/Catacombs pad it (SignText.face + SignText.pad):
+-- the sewer's painted words have no outline, the Catacombs' light carved ones (no `tc`) a 3 px one.
+local UNDER_FONTS = { hand = "PermanentMarker", serif = "Fondamento" }
+local function lettered(where: string, n: string, text: string, font: string, fw: number, fh: number, outline: number)
+	local key = `{where}|{n}|{text}|{font}|{fw}|{fh}|{outline}`
+	if seen[key] then
+		return
+	end
+	seen[key] = true
+	local px, py = SignText.boardInset(fw, fh, nil, outline)
+	table.insert(pieces, string.format('{"where":%s,"n":%s,"text":%s,"font":%s,"w":%.4f,"h":%.4f,"outline":%d,"px":%d,"py":%d,"ppu":40,"ticker":false,"rich":false}', str(where), str(n), str(text), str(font), fw, fh, outline, px, py))
+end
+local function under(list: { any }, where: string, carved: boolean)
+	for _, p in list do
+		if type(p.text) == "string" and p.text ~= "" then
+			local fw, fh = SignText.face(p.w, p.h, p.d, p.textFace)
+			local outline = if carved and not p.tc then SignText.outline(fh * 40, 3) else 0
+			lettered(where, p.n or "Piece", p.text, UNDER_FONTS[p.font or ""] or "LuckiestGuy", fw * 40, fh * 40, outline)
+		end
+	end
+end
+local Sewer = require("../../src/shared/Sewer")
+for i = 0, Sewer.N - 1 do
+	for j = 0, Sewer.N - 1 do
+		under(Sewer.cell(i, j), "sewer", false)
+	end
+end
+under(Sewer.shell(), "sewer", false)
+for _, seg in require("../../src/shared/GusPipes").segments() do
+	under(seg.pieces, "Gus's pipes", false)
+end
+local Catacombs = require("../../src/shared/Catacombs")
+for level = 1, #Catacombs.LEVELS do
+	under(Catacombs.pieces(level), `Catacombs {level}`, true)
+end
+under(Catacombs.silasPieces(), "Catacombs", true)
+under(Catacombs.shackPieces(), "Catacombs", true)
+-- The boards client/Sewer and client/RatJoe letter by hand (SewerClient.sign: Luckiest Guy, a
+-- 4 px dark outline round light letters), at 40 px a stud, and Gus's last page.
+local function board(where: string, text: string, w: number, h: number, light: boolean)
+	lettered(where, "Board", text, "LuckiestGuy", w * 40, h * 40, if light then SignText.outline(h * 40, 4) else 0)
+end
+board("sewer valve plate", "III", 2.8, 1.5, true)
+board("sewer lift", "GOING DOWN", 5.6, 2.2, true)
+board("sewer lift", "NO POWER", 5.6, 2.2, true)
+board("sewer flood gate", "FLOOD GATE", 7, 1.4, false)
+board("Rat Joe vault door", "JOE'S VAULT", 19.2, 2.4, true)
+board("Rat Joe cistern lift", "LIFT UP", 7.4, 2.4, true)
+board("Rat Joe crown room", "KING JOE", 12, 2.2, true)
+board("Rat Joe crown room", "SLUDGECAT", 6.4, 1.6, true)
+board("Rat Joe vault", "SEWER KING", 12, 2.2, true)
+lettered("Rat Joe vault", "GusPage", "If you're reading this, you beat Joe. Don't be hard on him. He was only ever hungry. Gus", "PermanentMarker", 3.4 * 40, 2.5 * 40, 0)
+
 print(`\{"metrics":\{{table.concat(out, ",")}},"pieces":[{table.concat(pieces, ",")}]}`)

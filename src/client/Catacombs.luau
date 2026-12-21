@@ -29,6 +29,7 @@ local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
@@ -335,22 +336,28 @@ local function make(p: any): BasePart
 		gui.LightInfluence = if p.tc then 0.6 else 0
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(0.9, 0.86)
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Size = UDim2.fromScale(1, 1)
 		label.Text = p.text
 		label.TextScaled = true
 		label.TextWrapped = true
 		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 		label.FontFace = Font.fromEnum((FONTS :: any)[p.font or ""] or Enum.Font.LuckiestGuy)
+		local fw, fh = SignText.face(p.w, p.h, p.d, p.textFace)
+		fw, fh = fw * gui.PixelsPerStud, fh * gui.PixelsPerStud
+		local line = 0
 		if not p.tc then
+			line = SignText.outline(fh, 3)
 			local stroke = Instance.new("UIStroke")
-			stroke.Thickness = 3
+			stroke.Thickness = line
 			stroke.Color = Color3.fromHex("#140c08")
 			stroke.Parent = label
 		end
+		-- A clear margin round the words (and their outline) for the face they're on, the
+		-- capitals in its middle (shared/SignText; tools/check/signtext.mjs lays every one out).
+		SignText.pad(label, fw, fh, nil, line)
 		label.Parent = gui
 		gui.Parent = part
+		SignText.centre(label)
 	end
 	if p.light and p.light.surface then
 		-- (The lava: one light off its whole top, wide enough to reach the cavern's rock.)
