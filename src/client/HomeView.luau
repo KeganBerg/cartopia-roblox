@@ -84,7 +84,7 @@ end
 
 -- ---- Who lives where (HomesLive) ----------------------------------------------------------------
 
-type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any }, look: { w: number, f: number }? }
+type Resident = { userId: number, flat: string, tier: string, door: string, name: string, layout: { any }, look: { w: number, f: number }?, guests: { [number]: boolean } }
 local residents: { [string]: Resident } = {} -- by flat id
 local friends: { [number]: boolean } = {}
 
@@ -105,6 +105,14 @@ local function readLive(v: Instance): Resident?
 			local w, f = string.match(tostring(v:GetAttribute("Look") or ""), "^(%d+),(%d+)$")
 			return if w then { w = tonumber(w) :: number, f = tonumber(f) :: number } else nil
 		end)(),
+		-- (Who they let in after a knock, client/Popups/Knock.)
+		guests = (function()
+			local out = {}
+			for id in string.gmatch(tostring(v:GetAttribute("Guests") or ""), "%d+") do
+				out[tonumber(id) :: number] = true
+			end
+			return out
+		end)(),
 	}
 end
 
@@ -118,11 +126,20 @@ function HomeView.resident(flat: string): Resident?
 	return residents[flat]
 end
 
+-- (client/Hud requires this module: looked up when first needed.)
+local hudModule: any = nil
+local function hud(): any
+	if not hudModule then
+		hudModule = require(script.Parent:WaitForChild("Hud")) :: any
+	end
+	return hudModule
+end
+
 local function mayEnter(r: Resident?): boolean
 	if not r then
 		return false
 	end
-	if r.userId == me.UserId or r.door == "open" then
+	if r.userId == me.UserId or r.door == "open" or (r.guests and r.guests[me.UserId]) then
 		return true
 	end
 	if r.door == "friends" then
@@ -312,7 +329,7 @@ local function doors(m: Model, f: any, st: any)
 			local gui = part:FindFirstChildOfClass("SurfaceGui")
 			local label = gui and gui:FindFirstChildOfClass("TextLabel")
 			if label then
-				label.Text = if r then (if r.userId == me.UserId then "HOME" else r.name) else `{f.label}{slot}`
+				label.Text = if r then (if r.userId == me.UserId then "HOME" else r.name) else "FOR RENT"
 			end
 		end
 	end
@@ -367,6 +384,55 @@ local function storeyFull(o: Open, f: any): Model
 	end
 	draw(m, list, frameOf(f))
 	doors(m, f, st)
+	-- At every other flat's door, out in the corridor: KNOCK where someone lives who hasn't let you
+	-- in (client/Popups/Knock tells them), FOR RENT where nobody does (the HOMES menu, on that very
+	-- flat). (Doors you may go through just open as you walk up: doors().)
+	for _, flat in st.flats do
+		local r = residents[flat.id]
+		local shape = HomeTowers.SHAPES[flat.tier]
+		if Homes.TOP[flat.tier] or not shape or (r and mayEnter(r)) then
+			continue
+		end
+		local a, b = HomeTowers.toFloor(flat, (shape.door[1] + shape.door[2]) / 2, flat.d + 2.5)
+		local spot = Instance.new("Part")
+		spot.Name = "DoorSpot"
+		spot.Anchored, spot.CanCollide, spot.CanQuery, spot.CanTouch = true, false, false, false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(1, 1, 1)
+		spot.CFrame = frameOf(f) * CFrame.new(a, 4, b)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 7
+		prompt.RequiresLineOfSight = false
+		if r then
+			prompt.ActionText = "Knock"
+			prompt.ObjectText = r.name
+			prompt.Triggered:Connect(function()
+				local folder = ReplicatedStorage:FindFirstChild("Cartopia")
+				local rf = folder and folder:FindFirstChild("Homes") :: RemoteFunction?
+				if not rf then
+					return
+				end
+				local ok, res, why = pcall((rf :: RemoteFunction).InvokeServer, rf, "knock", flat.id)
+				local say = if ok and res then `🚪 You knocked on {r.name}'s door` elseif ok and why then why else "Try again"
+				if hud().toast then
+					hud().toast(say)
+				end
+			end)
+		else
+			local t = Homes.TIERS[flat.tier]
+			prompt.ActionText = "For rent"
+			prompt.ObjectText = if t then t.name else "Home"
+			prompt.Triggered:Connect(function()
+				if hud().open then
+					hud().open("homes", { tower = f.towerKey, towerFlat = flat.id })
+				end
+			end)
+		end
+		prompt.Parent = spot
+		spot.Parent = m
+	end
 	-- In your own flat: a prompt just inside the front door to furnish it (client/HomeFurnish).
 	for _, flat in st.flats do
 		local r = residents[flat.id]
@@ -836,6 +902,12 @@ function HomeView.towers(): { any }
 end
 function HomeView.tower(key: number): any
 	return byKey[key]
+end
+
+-- A tower flat id's tier ("apartment", "loft", ...), nil if there's no such flat here.
+function HomeView.tierOf(id: string): string?
+	local _, f = HomeTowers.find(towers, id)
+	return f and f.homes or nil
 end
 
 -- The flat (and its storey) of an id.
