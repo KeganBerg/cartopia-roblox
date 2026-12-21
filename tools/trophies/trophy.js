@@ -406,12 +406,15 @@ export function addEffects(trophy, kind, tier = 4) {
   // mythic only: a twin helix of the element's light spiralling up, a light pillar and a ground ring
   let myth = null
   if (tier >= 4) {
-    const helix = new Sprites(fx, T.glow, 90), pillar = new Sprites(fx, T.glow, 14), sweep = new Sprites(fx, T.star, 24)
+    // (Many small overlapping glows make each strand one smooth ribbon of light, Kegan 2026-12-21:
+    // 45 big dots a strand read as a dotted swirl; a wide faint glow underneath softens it.)
+    const HN = 230, helix = new Sprites(fx, T.glow, HN * 2), haze = new Sprites(fx, T.glow, 60), pillar = new Sprites(fx, T.glow, 14), sweep = new Sprites(fx, T.glow, 96)
     const c2 = new THREE.Color(look.glow).lerp(new THREE.Color(0xffffff), 0.45)
     myth = (t) => {
-      helix.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) + (i >> 1) / 45) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; helix.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.28 * (1 - p * 0.5), strand ? look.glow : c2, Math.sin(p * Math.PI) * 0.85) })
+      helix.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) * 0.5 + (i >> 1) / HN) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; const fade = Math.pow(Math.sin(p * Math.PI), 1.5); helix.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.18 * (1 - p * 0.4), strand ? look.glow : c2, fade * 0.34) })
+      haze.list.forEach((_, i) => { const strand = i % 2; const p = ((t / L) * 0.5 + (i >> 1) / 30) % 1; const a = p * TAU * 2.5 + strand * Math.PI + (t / L) * TAU; const r = 1.35 - p * 0.5; haze.set(i, V(Math.cos(a) * r, 0.2 + p * 3.9, Math.sin(a) * r), 0.6 * (1 - p * 0.4), look.glow, Math.sin(p * Math.PI) * 0.07) })
       pillar.list.forEach((_, i) => { const y = 0.3 + i * 0.35; pillar.set(i, V(0, y, -0.9), 1.4 - i * 0.05, look.glow, 0.06 * (0.8 + 0.2 * Math.sin((t / L) * TAU * 3 + i))) })
-      sweep.list.forEach((_, i) => { const a = i / 24 * TAU + (t / L) * TAU * -1; sweep.set(i, V(Math.cos(a) * 1.15, 0.5, Math.sin(a) * 1.15), 0.22 + 0.1 * Math.sin(a * 3 + t * 6), c2, 0.9) })
+      sweep.list.forEach((_, i) => { const a = i / 96 * TAU + (t / L) * TAU * -1; sweep.set(i, V(Math.cos(a) * 1.15, 0.5, Math.sin(a) * 1.15), 0.14 + 0.05 * Math.sin(a * 3 + t * 6), c2, 0.45) })
     }
   }
   // shared: halo behind, slow bob/spin of the topper, base glow ring for gold+
