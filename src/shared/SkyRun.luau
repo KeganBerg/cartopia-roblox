@@ -2701,6 +2701,11 @@ function SkyRun.onRun(x: number, y: number, z: number): number?
 	return best
 end
 
+-- A fall from a checkpoint that lands this far under it (root height), on anything that isn't a
+-- stand of the course (onRun: every place the run steps on is a stand), puts you back on the
+-- checkpoint (client/SkyRun).
+SkyRun.LANDED_OFF = 10
+
 -- Whether (x, z) is near enough the course to build it (client/SkyRun) or check it (server).
 function SkyRun.near(x: number, z: number, r: number?): boolean
 	build()

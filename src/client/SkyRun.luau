@@ -659,14 +659,22 @@ function SkyRun.start()
 			-- A fall from at or above the last checkpoint, well past it: back onto it.
 			if root and humanoid and folder and last > 0 and not rescuing then
 				local falling = humanoid:GetState() == Enum.HumanoidStateType.Freefall
+				local c = checks[last]
+				-- A fall that ends off the course, well under the checkpoint (the street under the
+				-- podium roof, a roof that isn't part of the run): back onto it too. (Studio test
+				-- 2026-12-21: from the podium roof the street is only 45 under it, so the deep-fall
+				-- rule below never fired and you stayed on the street.)
+				local landedOff = false
 				if falling then
 					fallFrom = math.max(fallFrom or p.Y, p.Y)
-				else
-					fallFrom = nil
+				elseif fallFrom then
+					landedOff = fallFrom >= c.y - 40 and p.Y < c.y + 3.2 - Sky.LANDED_OFF and Sky.onRun(p.X, p.Y - 3, p.Z) == nil
+					if not landedOff then
+						fallFrom = nil
+					end
 				end
-				local c = checks[last]
 				-- (Not past the Summit: from there a jump off is the way down.)
-				if falling and fallFrom and last < #checks and fallFrom >= c.y - 40 and p.Y < math.min(fallFrom, c.y) - 45 and root.AssemblyLinearVelocity.Y < -60 then
+				if fallFrom and last < #checks and fallFrom >= c.y - 40 and (landedOff or (falling and p.Y < math.min(fallFrom, c.y) - 45 and root.AssemblyLinearVelocity.Y < -60)) then
 					rescuing = true
 					sfx("error")
 					local f = flash("#000000", 0.2)
@@ -680,6 +688,8 @@ function SkyRun.start()
 						unflash(f)
 						rescuing = false
 					end)
+				elseif not falling then
+					fallFrom = nil
 				end
 			end
 

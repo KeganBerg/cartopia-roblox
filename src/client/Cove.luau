@@ -645,7 +645,8 @@ function ClientCove.start()
 			end
 			local course = Cove.fallAt(p.X, p.Y, p.Z)
 			-- Off the upper rigging, once the main top's checkpoint is reached: back onto it.
-			if not course and checks.rig and root.AssemblyLinearVelocity.Y < -30 and Cove.rigFell(p.X, p.Y - 3, p.Z, checks.rig) then
+			-- (Falling, or already landed on the deck or the beach under it.)
+			if not course and checks.rig and (root.AssemblyLinearVelocity.Y < -30 or humanoid.FloorMaterial ~= Enum.Material.Air) and Cove.rigFell(p.X, p.Y - 3, p.Z, checks.rig) then
 				course = "rig"
 			end
 			if course then
@@ -707,7 +708,7 @@ function ClientCove.start()
 		local rigExit = {
 			icon = "🏴‍☠️",
 			title = "Climb down?",
-			body = "Back down to the deck. You'll start the rigging again.",
+			body = "Back down to the deck. The climb starts over.",
 			leave = function()
 				local character = player.Character
 				if not character or falling then
@@ -763,7 +764,11 @@ function ClientCove.start()
 			-- off would only put you back on the main top). Off the wreck, the rig starts over.
 			local rigUp = root ~= nil and checks.rig ~= nil and not falling and p.Y - 3 > Cove.RIG[1].y + 8 and Cove.onWreck(p.X, p.Y, p.Z)
 			FootExit.set("cove", if rigUp then rigExit else nil)
-			if checks.rig and not falling and not Cove.onWreck(p.X, p.Y, p.Z) then
+			-- (Only once you're standing somewhere off the ship: mid-fall over the side you're outside
+			-- its outline for a moment, and the fall must still bring you back. Studio test 2026-12-21.)
+			local hum = character and character:FindFirstChildOfClass("Humanoid")
+			local standing = hum ~= nil and hum.FloorMaterial ~= Enum.Material.Air
+			if checks.rig and not falling and standing and not Cove.onWreck(p.X, p.Y, p.Z) and not Cove.rigFell(p.X, p.Y - 3, p.Z, checks.rig) then
 				checks.rig = nil
 			end
 			if not greeted and Cove.onWreck(p.X, p.Y, p.Z) then
