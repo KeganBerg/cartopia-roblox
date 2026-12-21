@@ -271,6 +271,24 @@ AREAS.bunker = {
 	end,
 }
 
+-- Gus's pipes behind the sewer maze's vent (shared/GusPipes: its pieces are already in the world).
+AREAS.guspipes = {
+	pieces = function()
+		local G = emu.require(RS.Shared.GusPipes)
+		local out = {}
+		for _, seg in G.segments() do
+			local list = {}
+			for _, q in seg.pieces do
+				local c = table.clone(q)
+				c.u, c.v = q.x, q.z
+				table.insert(list, c)
+			end
+			framed(list, out, 0, 0, 0, 0)
+		end
+		return out
+	end,
+}
+
 -- The Midnight Museum on its Meridian block (its street level is the city's, not the hills').
 AREAS.museum = {
 	pieces = function()

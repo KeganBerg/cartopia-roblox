@@ -873,12 +873,13 @@ local function ventWall(wput: any, look: Look, inn: number)
 	-- The iron frame: posts and a lintel standing proud of the brick, a sill plate, rivets.
 	local iron, dark = "#3b3f41", "#25292b"
 	for _, e in { -1, 1 } do
-		wput({ n = "VentPost", s = "Block", w = 0.7, h = VH + 0.7, d = 1.4, c = iron, m = "CorrodedMetal" }, e * (VW / 2 + 0.35), (VH + 0.7) / 2, 0)
+		-- (A shade into the opening, and the lintel a shade under the wall over it: no shared faces.)
+		wput({ n = "VentPost", s = "Block", w = 0.8, h = VH + 0.7, d = 1.4, c = iron, m = "CorrodedMetal" }, e * (VW / 2 + 0.3), (VH + 0.7) / 2, 0)
 		for q = 0, 3 do
 			wput({ n = "Rivet", s = "Ball", w = 0.22, h = 0.22, d = 0.22, c = dark, m = "Metal" }, e * (VW / 2 + 0.35), 0.9 + q * 1.9, inn * 0.72)
 		end
 	end
-	wput({ n = "VentLintel", s = "Block", w = VW + 1.4, h = 0.7, d = 1.4, c = iron, m = "CorrodedMetal" }, 0, VH + 0.35, 0)
+	wput({ n = "VentLintel", s = "Block", w = VW + 1.4, h = 0.8, d = 1.4, c = iron, m = "CorrodedMetal" }, 0, VH + 0.3, 0)
 	wput({ n = "VentSill", s = "Block", w = VW, h = 0.16, d = 1.2, c = dark, m = "Metal" }, 0, 0.06, inn * 0.05)
 	wput({ n = "VentPlate", s = "Block", w = 3.4, h = 0.6, d = 0.1, c = "#7a6034", m = "Metal", text = "W.W. AIR 7", textFace = if inn > 0 then "Back" else "Front", tc = "#2a1d10" }, 0, VH + 0.35, inn * 0.75)
 	-- Soot blown out round the opening (the draft from the pipes), a cobweb in the top corner.

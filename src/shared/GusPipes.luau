@@ -175,7 +175,7 @@ local function main(put: any, len: number, seed: number, kind: string?, lights: 
 	for k = 0, N - 1 do
 		local phi = (k + 0.5) * 2 * math.pi / N
 		local tone = 0.86 + 0.24 * hash(seed, k)
-		put({ n = "Main", s = "Block", w = slat, h = 1, d = len, rz = phi - HALF_PI, c = shade(IRON, tone), m = "CorrodedMetal", solid = true, wall = true }, RS * math.cos(phi), C + RS * math.sin(phi), 0)
+		put({ n = "Main", s = "Block", w = slat, h = 1, d = len - 0.1, rz = phi - HALF_PI, c = shade(IRON, tone), m = "CorrodedMetal", solid = true, wall = true }, RS * math.cos(phi), C + RS * math.sin(phi), 0)
 	end
 	-- Riveted bands every ~9 studs (inside the bore, a hair proud of the slats; none under the
 	-- walkway, where nobody sees them).
@@ -193,7 +193,7 @@ local function main(put: any, len: number, seed: number, kind: string?, lights: 
 	end
 	-- The walkway: diamond plate across the bore's bottom, an angle-iron kerb each side.
 	local half = math.sqrt(R * R - C * C) + 0.3
-	local wl = len - 2
+	local wl = len - 1.9
 	put({ n = "Walkway", s = "Block", w = half * 2, h = 0.4, d = wl, c = STEEL, m = "DiamondPlate", solid = true }, 0, -0.2, 0)
 	for _, sd in { -1, 1 } do
 		put({ n = "Kerb", s = "Block", w = 0.3, h = 0.45, d = wl, c = STEEL_D, m = "Metal" }, sd * (half - 0.5), 0.12, 0)
@@ -359,8 +359,8 @@ local function room(put: any, r: Room, opens: { Open }, look: string)
 	local hw, hd, h = r.w / 2, r.d / 2, r.h
 	local wall = if look == "iron" then STEEL else BRICK
 	local wm = if look == "iron" then "Metal" else "Brick"
-	put({ n = "Floor", s = "Block", w = r.w + 2, h = 2, d = r.d + 2, c = if look == "iron" then STEEL else "#4b4943", m = if look == "iron" then "DiamondPlate" else "Concrete", solid = true }, 0, -1, 0)
-	put({ n = "Ceiling", s = "Block", w = r.w + 2, h = 1, d = r.d + 2, c = shade(wall, 0.85), m = wm, solid = true, wall = true }, 0, h + 0.5, 0)
+	put({ n = "Floor", s = "Block", w = r.w + 1.9, h = 2, d = r.d + 1.9, c = if look == "iron" then STEEL else "#4b4943", m = if look == "iron" then "DiamondPlate" else "Concrete", solid = true }, 0, -1, 0)
+	put({ n = "Ceiling", s = "Block", w = r.w + 1.9, h = 1, d = r.d + 1.9, c = shade(wall, 0.85), m = wm, solid = true, wall = true }, 0, h + 0.5, 0)
 	local walls: { [string]: any } = {
 		s = { a = 0, l = -hd - 0.5, len = r.w + 2, along = "a", into = 1 },
 		n = { a = 0, l = hd + 0.5, len = r.w + 2, along = "a", into = -1 },
@@ -381,7 +381,9 @@ local function room(put: any, r: Room, opens: { Open }, look: string)
 			return x[1] < y[1]
 		end)
 		local function block(x0: number, x1: number, y0: number, y1: number)
-			if x1 - x0 < 0.05 or y1 - y0 < 0.05 then
+			-- (Floor and ceiling stop a shade inside the walls; a piece wholly in the floor is left out.)
+			y0 = math.max(y0, -1.9)
+			if x1 - x0 < 0.05 or y1 - y0 < 0.05 or y1 <= 0.01 then
 				return
 			end
 			local mid, len = (x0 + x1) / 2, x1 - x0
@@ -419,11 +421,24 @@ local function room(put: any, r: Room, opens: { Open }, look: string)
 					end
 				end
 			end
-			local sl = wd.len - (if wd.along == "a" then 4.4 else 2.4)
-			if wd.along == "a" then
-				put({ n = "Seam", s = "Block", w = sl, h = 0.18, d = 0.12, c = STEEL_D, m = "Metal" }, wd.a, h - 1.2, wd.l + inset)
-			else
-				put({ n = "Seam", s = "Block", w = 0.12, h = 0.18, d = sl, c = STEEL_D, m = "Metal" }, wd.a + inset, h - 1.2, wd.l)
+			-- (Broken round each opening: its plate hangs there.)
+			local edge = if wd.along == "a" then 2.2 else 1.2
+			local cuts = { { -wd.len / 2 + edge, 0 } }
+			for _, sp in spans do
+				cuts[#cuts][2] = sp[1] - 0.4
+				table.insert(cuts, { sp[2] + 0.4, 0 })
+			end
+			cuts[#cuts][2] = wd.len / 2 - edge
+			for _, cut in cuts do
+				local c0, c1 = cut[1], cut[2]
+				if c1 - c0 > 0.6 then
+					local cm, sl = (c0 + c1) / 2, c1 - c0
+					if wd.along == "a" then
+						put({ n = "Seam", s = "Block", w = sl, h = 0.18, d = 0.12, c = STEEL_D, m = "Metal" }, wd.a + cm, h - 1.2, wd.l + inset)
+					else
+						put({ n = "Seam", s = "Block", w = 0.12, h = 0.18, d = sl, c = STEEL_D, m = "Metal" }, wd.a + inset, h - 1.2, wd.l + cm)
+					end
+				end
 			end
 		end
 		-- A damp band low along it, clear of the openings and the piers.
@@ -576,7 +591,7 @@ local function pumpRoom(out: { Piece }, put: any, r: Room)
 	-- The header main along the ceiling, drops down toward the side ways, a run to the north.
 	put({ n = "Header", s = "Cylinder", w = r.w - 1.6, h = 2.2, d = 2.2, c = RUST, m = "CorrodedMetal" }, 0, 12.6, 4.5)
 	for _, e in { -1, 1 } do
-		put({ n = "HeaderCap", s = "Cylinder", w = 0.5, h = 2.8, d = 2.8, c = IRON_D, m = "Metal" }, e * (hw - 1.05), 12.6, 4.5)
+		put({ n = "HeaderCap", s = "Cylinder", w = 0.5, h = 2.8, d = 2.8, c = IRON_D, m = "Metal" }, e * (hw - 1.0), 12.6, 4.5)
 		put({ n = "HeaderDrop", s = "Cylinder", w = 3.0, h = 1.1, d = 1.1, rz = HALF_PI, c = RUST, m = "CorrodedMetal" }, e * (hw - 3.2), 10.4, 4.5)
 		put({ n = "DropFlange", s = "Cylinder", w = 0.3, h = 1.6, d = 1.6, rz = HALF_PI, c = IRON_D, m = "Metal" }, e * (hw - 3.2), 8.95, 4.5)
 		put({ n = "DropCap", s = "Cylinder", w = 0.4, h = 1.3, d = 1.3, rz = HALF_PI, c = IRON_D, m = "Metal" }, e * (hw - 3.2), 8.6, 4.5)
@@ -713,8 +728,8 @@ local function home(out: { Piece }, put: any, r: Room)
 			break
 		end
 	end
-	put({ n = "Floor", s = "Block", w = BAY + hw + 1, h = 2, d = r.d + 2, c = "#5a4130", m = "WoodPlanks", solid = true }, (-hw - 1 + BAY) / 2, -1, 0)
-	put({ n = "Floor", s = "Block", w = hw + 1 - BAY, h = 2, d = r.d + 2, c = "#55585a", m = "Concrete", solid = true }, (BAY + hw + 1) / 2, -1, 0)
+	put({ n = "Floor", s = "Block", w = BAY + hw + 0.95, h = 2, d = r.d + 1.9, c = "#5a4130", m = "WoodPlanks", solid = true }, (-hw - 0.95 + BAY) / 2, -1, 0)
+	put({ n = "Floor", s = "Block", w = hw + 0.95 - BAY, h = 2, d = r.d + 1.9, c = "#55585a", m = "Concrete", solid = true }, (BAY + hw + 0.95) / 2, -1, 0)
 	put({ n = "Hazard", s = "Block", w = 0.6, h = 0.04, d = r.d - 2.4, c = "#e0b020", m = "SmoothPlastic" }, BAY + 0.6, 0.02, 0)
 	put({ n = "OilStain", s = "Cylinder", w = 0.03, h = 4.6, d = 3.2, rz = HALF_PI, ry = 0.3, c = "#1d1f20", m = "SmoothPlastic" }, GusPipes.TRUCK.a - r.a + 0.6, 0.015, 1.4)
 	-- The bay's iron columns and the beam they hold up.
@@ -737,7 +752,7 @@ local function home(out: { Piece }, put: any, r: Room)
 	-- The round hatch swung open against the room (wheel to the room), its hinges.
 	local la, ll = HATCH + GusPipes.DOOR_W / 2 + 0.55, 3.6
 	put({ n = "Hatch", s = "Cylinder", w = 0.5, h = 6.6, d = 6.6, c = "#4a4f52", m = "Metal" }, la, 3.4, -hd + ll)
-	put({ n = "HatchRim", s = "Cylinder", w = 0.3, h = 7.0, d = 7.0, c = IRON_D, m = "Metal" }, la - 0.1, 3.4, -hd + ll)
+	put({ n = "HatchRim", s = "Cylinder", w = 0.3, h = 7.0, d = 7.0, c = IRON_D, m = "Metal" }, la - 0.12, 3.4, -hd + ll)
 	put({ n = "HatchHub", s = "Cylinder", w = 0.6, h = 0.8, d = 0.8, c = "#2f3436", m = "Metal" }, la - 0.55, 3.4, -hd + ll)
 	for _, sp in { { 4.2, 0.24 }, { 0.24, 4.2 } } do
 		put({ n = "HatchSpoke", s = "Block", w = 0.24, h = sp[1], d = sp[2], c = "#b3261e", m = "CorrodedMetal" }, la - 0.6, 3.4, -hd + ll)
@@ -1146,7 +1161,9 @@ local function stairRoom(out: { Piece }, put: any, r: Room, opens: { Open })
 	-- The steps: diamond-plate treads, each a step down and on.
 	for k = 1, steps do
 		local y = top - k * rise
-		put({ n = "Tread", s = "Block", w = SW * 2, h = 0.3, d = run + 0.06, c = STEEL, m = "DiamondPlate", solid = true }, 0, y - 0.15, edge + (k - 0.5) * run)
+		if y > 0.01 then -- (the last step down is the floor itself)
+			put({ n = "Tread", s = "Block", w = SW * 2, h = 0.3, d = run + 0.06, c = STEEL, m = "DiamondPlate", solid = true }, 0, y - 0.15, edge + (k - 0.5) * run)
+		end
 		put({ n = "Nosing", s = "Block", w = SW * 2, h = 0.08, d = 0.14, c = "#c9a23a", m = "Metal" }, 0, y + 0.02, edge + (k - 1) * run + 0.1)
 	end
 	-- Stringers and handrails down both sides (laid along l, tipped down the slope).
@@ -1228,15 +1245,15 @@ end
 local function flooded(put: any, len: number)
 	local R, C = GusPipes.R, GusPipes.AXIS
 	local e0 = len / 2
-	put({ n = "Cap", s = "Cylinder", w = 0.6, h = (R + 0.6) * 2, d = (R + 0.6) * 2, ry = HALF_PI, c = IRON_D, m = "CorrodedMetal", solid = true, wall = true }, 0, C, e0 - 0.3)
+	put({ n = "Cap", s = "Cylinder", w = 0.6, h = (R + 0.6) * 2, d = (R + 0.6) * 2, ry = HALF_PI, c = IRON_D, m = "CorrodedMetal", solid = true, wall = true }, 0, C, e0 - 0.42)
 	for k = 0, 11 do
 		local th = (k + 0.5) * math.pi / 6
 		local y = C + (R - 0.4) * math.sin(th)
 		if y > 0.9 then
-			put({ n = "Bolt", s = "Ball", w = 0.3, h = 0.3, d = 0.3, c = BRASS_D, m = "Metal" }, (R - 0.4) * math.cos(th), y, e0 - 0.66)
+			put({ n = "Bolt", s = "Ball", w = 0.3, h = 0.3, d = 0.3, c = BRASS_D, m = "Metal" }, (R - 0.4) * math.cos(th), y, e0 - 0.78)
 		end
 	end
-	plate(put, 0, C + 1.2, e0 - 0.66, -1, "MAIN IV: CONDEMNED", 4.8)
+	plate(put, 0, C + 1.2, e0 - 0.78, -1, "MAIN IV: CONDEMNED", 4.8)
 	put({ n = "Weir", s = "Block", w = 7.4, h = 1.0, d = 0.3, c = "#4a3a2a", m = "WoodPlanks", solid = true }, 0, 0.5, -len / 2 + 0.9)
 end
 
