@@ -632,6 +632,29 @@ local function frame(x: number, y: number, z: number, r: Mat?): Frame
 	return { x = x, y = y, z = z, r = r or ID }
 end
 
+-- An explorer's storm lantern standing at (x, y, z) in frame f (its middle there; `s` scales it):
+-- iron base, cap and hood, four corner posts, a pane of warm glass, the flame inside giving the
+-- light, and a carry handle (phones: base, cap, glass, flame, handle). (A Studio walk, 2026-12-21: the lanterns were plain glowing cubes.)
+local function lantern(list: { Piece }, f: Frame?, x: number, y: number, z: number, r: Mat, s: number, light: { [string]: any })
+	local lf: Frame
+	if f then
+		local ax, ay, az = apply(f.r, x, y, z)
+		lf = frame(f.x + ax, f.y + ay, f.z + az, mul(f.r, r))
+	else
+		lf = frame(x, y, z, r)
+	end
+	local iron, up = "#3b3f45", rotZ(math.pi / 2)
+	put(list, lf, "LanternBase", "Cylinder", 0, -0.55 * s, 0, up, 0.18, 0.95 * s, 0.95 * s, iron, "Metal", {})
+	put(list, lf, "LanternCap", "Cylinder", 0, 0.55 * s, 0, up, 0.18, 0.95 * s, 0.95 * s, iron, "Metal", {})
+	put(list, lf, "LanternHood", "Cylinder", 0, 0.7 * s, 0, up, 0.16, 0.55 * s, 0.55 * s, iron, "Metal", { fine = true })
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		put(list, lf, "LanternPost", "Block", c[1] * 0.32 * s, 0, c[2] * 0.32 * s, ID, 0.09, 1.0 * s, 0.09, iron, "Metal", { fine = true })
+	end
+	put(list, lf, "LanternGlass", "Block", 0, 0, 0, ID, 0.62 * s, 0.92 * s, 0.62 * s, "#fff0c8", "Glass", { t = 0.55 })
+	put(list, lf, "LanternFlame", "Egg", 0, -0.08 * s, 0, ID, 0.2 * s, 0.34 * s, 0.2 * s, "#ffb04a", "Neon", { light = light })
+	put(list, lf, "LanternHandle", "Block", 0, 0.92 * s, 0, ID, 0.07, 0.36 * s, 0.6 * s, iron, "Metal", {})
+end
+
 -- A crystal: a six-sided-looking prism (two crossed blocks) with a ridged point, standing on its
 -- foot at the frame's origin.
 local function crystal(list: { Piece }, f: Frame, h: number, w: number, colour: string, glow: boolean?, o: { [string]: any }?)
@@ -982,7 +1005,7 @@ local function buildCave(): { Piece }
 		-- Explorer's notes: a crate, a lantern, a journal on a stand.
 		local cx, cy, cz = W(h.x + 18, 0, h.z + 12)
 		put(list, nil, "Crate", "Block", cx, cy + 1.5, cz, rotY(0.3), 4, 3, 3, "#8a5a33", "WoodPlanks", { solid = true })
-		put(list, nil, "Lantern", "Block", cx, cy + 3.6, cz, rotY(0.3), 0.9, 1.2, 0.9, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 18, brightness = 1.5 } })
+		lantern(list, nil, cx, cy + 3.6, cz, rotY(0.3), 1, { colour = "#ffb04a", range = 18, brightness = 1.5 })
 		put(list, nil, "Stand", "Block", cx - 5, cy + 2, cz - 2, rotY(0.6), 0.5, 4, 0.5, "#6b4426", "Wood", { solid = true })
 		-- (A wooden board leaning back on its stand, its face turned to where you arrive.)
 		local jyaw = math.atan2(13, -6)
@@ -1447,7 +1470,7 @@ local function buildCave(): { Piece }
 				end
 				put(list, post, "Sign", "Block", -6, 5.6, 4.35, rotY(math.pi), 6.6, 2.4, 0.4, "#9a6a3c", "WoodPlanks", { text = "THE ABYSS", textFace = "Front", tc = "#2a1708" })
 				put(list, post, "Sign", "Block", -6, 3.4, 4.35, ypr(math.pi, 0, 0.05), 5.4, 1.5, 0.35, "#8a5a33", "WoodPlanks", { text = "DON'T FALL ☠", textFace = "Front", tc = "#2a1708" })
-				put(list, post, "Lantern", "Block", 8, 0.6, 3, ID, 0.9, 1.2, 0.9, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 20, brightness = 1.4 } })
+				lantern(list, post, 8, 0.6, 3, ID, 1, { colour = "#ffb04a", range = 20, brightness = 1.4 })
 				put(list, post, "Crate", "Block", 8, 0.6, 5, rotY(0.4), 2.4, 1.2, 1.8, "#8a5a33", "WoodPlanks", {})
 				-- A frayed rope hanging over the edge: someone didn't make it.
 				put(list, post, "Rope", "Cylinder", 2, -4, -7.6, rotZ(math.pi / 2), 9, 0.3, 0.3, "#b08a55", "Fabric", {})
@@ -1651,7 +1674,7 @@ local function buildCave(): { Piece }
 			for k = 0, 2 do
 				put(list, fr, "Rope", "Cylinder", 3, 0.2 + k * 0.35, 1, rotZ(math.pi / 2), 0.35, 2.6 - k * 0.3, 2.6 - k * 0.3, "#b08a55", "Fabric")
 			end
-			put(list, fr, "Lantern", "Block", -2.4, 0.4, 1.2, ypr(0.3, 0, math.pi / 2), 0.8, 1, 0.8, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 14, brightness = 1 } })
+			lantern(list, fr, -2.4, 0.4, 1.2, ypr(0.3, 0, math.pi / 2), 0.83, { colour = "#ffb04a", range = 14, brightness = 1 })
 			put(list, fr, "Map", "Block", -1, 0.05, -2.4, rotY(0.4), 2.4, 0.06, 1.8, "#e9d9b0", "Fabric")
 		end
 		-- An ice axe stuck in the rock side of the Echo stairs, near their top (it hung in the air
@@ -2152,7 +2175,7 @@ local function buildChapter(): { Piece }
 			end
 			put(list, post, "Sign", "Block", 4.6, 4.6, 0, rotY(-math.pi / 2), 5.6, 1.8, 0.4, "#9a6a3c", "WoodPlanks", { text = "THE DEEP FREEZE", textFace = "Front", tc = "#2a1708" })
 			put(list, post, "Sign", "Block", 4.6, 3.1, 0, ypr(-math.pi / 2, 0, 0.04), 4.6, 1.2, 0.35, "#8a5a33", "WoodPlanks", { text = "UP ONLY ☠", textFace = "Front", tc = "#2a1708" })
-			put(list, post, "Lantern", "Block", 3, 0.6, -4, ID, 0.9, 1.2, 0.9, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 20, brightness = 1.4 } })
+			lantern(list, post, 3, 0.6, -4, ID, 1, { colour = "#ffb04a", range = 20, brightness = 1.4 })
 		elseif h.kind == "check" then
 			local fr = frame(h.x, h.y, h.z, rotY(h.yaw))
 			put(list, fr, "Pole", "Cylinder", 3.8, 4, 2.8, rotZ(math.pi / 2), 8, 0.5, 0.5, "#e6f2fa", "Metal", { solid = true })
@@ -2357,7 +2380,8 @@ local function buildEntrance(): { Piece }
 			put(list, crate, "Band", "Block", 0, y, 0, ID, 3.16, 0.22, 2.56, "#5a3a1e", "Wood", {})
 		end
 		put(list, crate, "Base", "Cylinder", 0, 2.5, 0, rotZ(math.pi / 2), 0.2, 0.9, 0.9, "#3b3f45", "Metal", {})
-		put(list, crate, "Lantern", "Block", 0, 3.05, 0, ID, 0.65, 0.9, 0.65, "#ffcf6b", "Neon", { light = { colour = "#ffb04a", range = 16, brightness = 1.4 } })
+		put(list, crate, "LanternGlass", "Block", 0, 3.05, 0, ID, 0.65, 0.9, 0.65, "#fff0c8", "Glass", { t = 0.55 })
+		put(list, crate, "LanternFlame", "Egg", 0, 3.0, 0, ID, 0.18, 0.3, 0.18, "#ffb04a", "Neon", { light = { colour = "#ffb04a", range = 16, brightness = 1.4 } })
 		put(list, crate, "Top", "Cylinder", 0, 3.6, 0, rotZ(math.pi / 2), 0.2, 0.9, 0.9, "#3b3f45", "Metal", {})
 		put(list, crate, "Handle", "Block", 0, 3.95, 0, ID, 0.08, 0.5, 0.6, "#3b3f45", "Metal", {})
 		put(list, crate, "Handle", "Block", -1.9, 1.5, 0.6, rotZ(0.45), 0.25, 3.4, 0.25, "#5a3a1e", "Wood", {})
