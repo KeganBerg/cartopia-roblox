@@ -15,6 +15,7 @@ local TownCamera = require(script.Parent.Parent.TownCamera)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Preload = require(script.Parent.Parent.Preload)
+local Picking = require(script.Parent.Parent.Picking)
 
 local Claim = {}
 
@@ -129,6 +130,7 @@ function Claim.start(ctx: any)
 		busy = false
 		if ok then
 			clear()
+			Picking.set(false)
 			TownCamera.setPaused(false)
 			TownCamera.setOverview(false)
 			ctx.toast("Welcome to your plot! Your town is built.")
@@ -523,6 +525,7 @@ function Claim.start(ctx: any)
 
 	draw = function()
 		clear()
+		Picking.set(true)
 		local world = workspace:FindFirstChild("World")
 		local plots = world and world:FindFirstChild("Plots")
 		if not plots then
@@ -966,6 +969,7 @@ function Claim.start(ctx: any)
 		elseif #shown > 0 and not busy then
 			-- (While a claim is busy, claimNow lifts the map itself once the town has arrived.)
 			clear()
+			Picking.set(false)
 			TownCamera.setPaused(false)
 			TownCamera.setOverview(false)
 		end

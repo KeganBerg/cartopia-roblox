@@ -18,6 +18,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local Client = script.Parent.Parent
 local Ui = require(Client.Ui)
+local Picking = require(Client.Picking)
 local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
@@ -87,7 +88,7 @@ function Tips.calm(s: any): boolean
 	if ctx.gui:FindFirstChild("Popup") or ctx.gui:FindFirstChild("FlashWarning") or ctx.gui:FindFirstChild("Tutorial") then
 		return false
 	end
-	return Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true
+	return not Picking.active()
 end
 
 -- The tip to show next for this town (ignoring the gap), or nil.

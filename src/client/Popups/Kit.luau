@@ -14,6 +14,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion)
 local Icons = require(script.Parent.Parent.Icons)
 local Remote = require(script.Parent.Parent.Remote)
+local Picking = require(script.Parent.Parent.Picking)
 
 local Kit = {}
 
@@ -49,7 +50,7 @@ pump = function()
 	end
 	-- Nothing pops up over the plot picker (Popups/Claim): the queue waits (looked at again every
 	-- half second) until their town is built.
-	if Players.LocalPlayer:GetAttribute("NeedsPlot") == true then
+	if Picking.active() then
 		return
 	end
 	local g = hudGui()

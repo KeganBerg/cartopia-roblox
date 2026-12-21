@@ -13,6 +13,7 @@ local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Login = require(Client.Panels.Login) :: any
 local DailySpin = require(script.Parent.DailySpin) :: any
+local Picking = require(script.Parent.Parent.Picking)
 
 local LoginRewards = {}
 
@@ -25,7 +26,7 @@ local started = os.clock()
 local shown = false
 
 local function busy(ctx: any): boolean
-	if me:GetAttribute("NeedsPlot") == true then
+	if Picking.active() then
 		return true
 	end
 	if ctx.gui:FindFirstChild("Panel") or Placement.active() then
@@ -90,8 +91,8 @@ function LoginRewards.start(ctx: any)
 		end)
 	end)
 	-- A plot picked: their town is up.
-	me:GetAttributeChangedSignal("NeedsPlot"):Connect(function()
-		if me:GetAttribute("NeedsPlot") ~= true then
+	Picking.changed(function()
+		if not Picking.active() then
 			task.delay(1.4, function()
 				try(ctx)
 			end)

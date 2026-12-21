@@ -47,6 +47,7 @@ local Bank = require(script.Parent.Bank)
 local TapTip = require(script.Parent.TapTip)
 local ShotMode = require(script.Parent.ShotMode)
 local GetIn = require(script.Parent.GetIn) :: any
+local Picking = require(script.Parent.Picking)
 local MenuTouch = require(script.Parent.MenuTouch)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
@@ -143,9 +144,9 @@ function Hud.start()
 	-- thing on screen: no counters, keys, goal cards or event pills over Pick Your Spot. All of
 	-- it comes back the moment their town is built.
 	local function showForPlot()
-		root.Visible = Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true
+		root.Visible = not Picking.active()
 	end
-	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(showForPlot)
+	Picking.changed(showForPlot)
 	showForPlot()
 	local left = Ui.new("Frame", { Name = "Left", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(250, 120), BackgroundTransparency = 1, Parent = root })
 	local function fit()
@@ -1282,7 +1283,7 @@ function Hud.start()
 		end
 		duelsSeen = challenges
 		-- Pops the mail open once, when nothing else is on screen and the tutorial is done.
-		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true and os.clock() - startedAt > 20 then
+		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and not Picking.active() and os.clock() - startedAt > 20 then
 			mailShown = true
 			openPanel("gifts")
 		end
@@ -1315,7 +1316,7 @@ function Hud.start()
 		end
 		local editing = Placement.active()
 		-- Before they've picked a plot (Popups/Claim) there's no town to play yet.
-		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+		local picking = Picking.active()
 		root.Visible = not picking
 		bar.Visible = not editing and not visiting and not picking and not underMenu[bar]
 		setShown(race, not editing and not visiting and not picking and on("race"))

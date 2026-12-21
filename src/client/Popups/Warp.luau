@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
+local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local Warp = {}
@@ -1611,7 +1612,7 @@ function Warp.start(ctx: any)
 			open:Destroy()
 			open = nil
 		end
-		if open or busy or me:GetAttribute("NeedsPlot") == true then
+		if open or busy or Picking.active() then
 			return
 		end
 		local overlay: Instance
@@ -1753,7 +1754,7 @@ function Warp.start(ctx: any)
 			end
 			return
 		end
-		if busy or me:GetAttribute("NeedsPlot") == true then
+		if busy or Picking.active() then
 			return
 		end
 		local P = places()
@@ -1810,7 +1811,7 @@ function Warp.start(ctx: any)
 	end)
 	Warp.open = pick
 	Warp.go = function(to: string, name: string?): boolean
-		if busy or me:GetAttribute("NeedsPlot") == true then
+		if busy or Picking.active() then
 			return false
 		end
 		task.spawn(go, to, name)
@@ -1822,7 +1823,7 @@ function Warp.start(ctx: any)
 	-- Shown with the HUD's Drive button (hidden while editing, in the tutorial, or picking a plot).
 	local drive = ctx.gui:FindFirstChild("Walk") :: GuiObject?
 	local function showButton()
-		holder.Visible = me:GetAttribute("NeedsPlot") ~= true and (drive == nil or drive.Visible)
+		holder.Visible = not Picking.active() and (drive == nil or drive.Visible)
 	end
 	showButton()
 
