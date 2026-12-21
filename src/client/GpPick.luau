@@ -83,6 +83,7 @@ function GpPick.open(parent: Instance, onPick: ((string) -> ())?)
 	local head = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = Z, Parent = card }, {
 		Ui.gradient("#ff5c76", "#c81e3c"),
 	})
+	Ui.roundTop(head, 18, "#ff5c76", "#c81e3c")
 	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Ui.LINE, BorderSizePixel = 0, ZIndex = Z, Parent = head })
 	local disc = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Ui.LINE, ZIndex = Z, Parent = head }, { Ui.round() })
 	Ui.text({ Text = "🏁", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = Z, Parent = disc })
