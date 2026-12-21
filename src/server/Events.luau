@@ -717,6 +717,25 @@ function Events.show(self: Events, player: Player)
 	local tr = rec.trophy and rec.trophies[rec.trophy]
 	player:SetAttribute("EventTrophy", if tr then Defs.trophyId(tr.k, tr.g) else nil)
 	player:SetAttribute("EventTitle", self:titleOf(player.UserId))
+	-- Every trophy they've won, best first (one-of-a-kind ones, then by grade, newest first), for
+	-- the Trophy Case in their home (client/HomeView): "id,id,...", at most 12.
+	local all = {}
+	for i, t in rec.trophies do
+		table.insert(all, { id = Defs.trophyId(t.k, t.g), special = Defs.SPECIAL[t.k] ~= nil, g = t.g, i = i })
+	end
+	table.sort(all, function(a, b)
+		if a.special ~= b.special then
+			return a.special
+		elseif a.g ~= b.g then
+			return a.g > b.g
+		end
+		return a.i > b.i
+	end)
+	local ids = {}
+	for i = 1, math.min(#all, 12) do
+		table.insert(ids, all[i].id)
+	end
+	player:SetAttribute("EventTrophies", if #ids > 0 then table.concat(ids, ",") else nil)
 	local wp = self:points(player.UserId)
 	player:SetAttribute("EventPoints", wp)
 end

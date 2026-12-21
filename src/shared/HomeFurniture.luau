@@ -483,16 +483,23 @@ DRAW["painting"] = function(k, w, d, c)
 	k:box("Hill", 0, 2.7, -0.08, 2.3, 1.1, 0.02, "#66bb6a", "SmoothPlastic")
 	k:ball("Sun", 0.6, 4.3, -0.1, 0.5, "#ffd54f", "SmoothPlastic")
 end
+-- The player's own trophies on show (client/HomeView puts each of the owner's event and secret
+-- trophies on a TrophySpot, best first): two glass shelves of three on marble risers, a dark
+-- velvet back, a lit top and a brass plaque.
 DRAW["trophy-case"] = function(k, w, d, c)
 	k:box("CaseBase", 0, 0, 0, w, 1.4, d, DARK, "Wood", true)
 	k:box("CaseGlass", 0, 1.4, 0, w - 0.2, 4.4, d - 0.2, "#cfe6f2", "Glass").t = 0.65
 	k:box("CaseTop", 0, 5.8, 0, w, 0.3, d, DARK, "Wood")
+	k:box("CaseBack", 0, 1.4, d / 2 - 0.18, w - 0.3, 4.4, 0.1, "#1f2a44", "SmoothPlastic")
 	k:box("CaseShelf", 0, 3.5, 0, w - 0.3, 0.12, d - 0.4, "#eceff1", "Glass")
-	for i, x in { -1.2, 0, 1.2 } do
-		local gold = ({ "#c9a227", "#b0bec5", "#a1887f" })[i]
-		k:pole("Cup", x, 1.4, 0, 0.9, 0.6, gold, "Metal")
-		k:pole("CupStem", x, 1.4, 0, 0.3, 0.25, gold, "Metal").y += 0.9
-		k:pole("CupTop", x, 3.6, 0, 0.7, 0.5, gold, "Metal")
+	local plaque = k:box("CasePlaque", 0, 0.4, -d / 2 - 0.03, 2.4, 0.55, 0.06, "#c9a227", "Metal")
+	plaque.text = "MY TROPHIES"
+	plaque.tc = "#3e2723"
+	-- (Each shelf: a marble riser and one spot for three trophies, side by side.)
+	for row, y in { 1.4, 3.62 } do
+		k:box("Riser", 0, y, 0.05, 3.6, 0.2, 0.85, "#263238", "Marble")
+		local spot = k:box(`TrophySpot{row}`, 0, y + 0.2, 0.05, 3.6, 1.15, 0.04, WHITE, "SmoothPlastic")
+		spot.t = 1
 	end
 	local l = k:box("CaseLight", 0, 5.65, 0, w - 0.6, 0.08, d - 0.6, "#fff8e1", "Neon")
 	l.lamp = true

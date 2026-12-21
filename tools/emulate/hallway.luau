@@ -134,7 +134,12 @@ if process.env.PLAN then
 	for _, p in HR.flat(st, fl, true) do
 		table.insert(list, p)
 	end
-	for _, p in Homes.starterFor(tier) do
+	local set = table.clone(Homes.starterFor(tier))
+	if process.env.CASE then
+		-- (A Trophy Case against the left wall, for a close look: view "case".)
+		table.insert(set, { i = "trophy-case", x = -fl.w / 2 + 1.2, z = 6, r = 1, c = 1 })
+	end
+	for _, p in set do
 		local it = Homes.item(p.i)
 		local ka, kb = HT.toFloor(fl, p.x, p.z)
 		HFur.draw(HR.kit(list, ka, kb, fl.yaw + p.r * math.pi / 2, 1), it, if it.tint then Homes.PAINT[p.c] else nil)
@@ -200,6 +205,13 @@ local cams = {
 		local ea, eb = HT.toFloor(fl, fl.w * 0.42, 2)
 		local c, e = frame * Vector3.new(ca, 3, cb), frame * Vector3.new(ea, 6, eb)
 		return { from = { e.X, e.Y, e.Z }, at = { c.X, c.Y, c.Z }, fov = 75 }
+	end)(),
+	case = (function()
+		local fl = st.flats[1]
+		local ca, cb = HT.toFloor(fl, -fl.w / 2 + 1.2, 6)
+		local ea, eb = HT.toFloor(fl, -fl.w / 2 + 8, 4)
+		local c, e = frame * Vector3.new(ca, 3.4, cb), frame * Vector3.new(ea, 5, eb)
+		return { from = { e.X, e.Y, e.Z }, at = { c.X, c.Y, c.Z }, fov = 50 }
 	end)(),
 	behind = { from = at(hall + 2, 9.2, mid), at = at(hall + 16, 3.5, mid), fov = 70 },
 }

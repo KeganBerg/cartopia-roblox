@@ -39,6 +39,7 @@ local ClockShift = require(script.Parent.ClockShift)
 local Detail = require(script.Parent.Detail)
 local Facades = require(script.Parent.Facades)
 local HomeShowCar = require(script.Parent.HomeShowCar)
+local TrophyPic = require(script.Parent.TrophyPic) :: any
 local TowerTrims = require(script.Parent.TowerTrims)
 
 local HomeView = {}
@@ -219,10 +220,71 @@ local function lightUp(m: Model)
 	end
 end
 
+-- The home owner's trophies (server/Events sets "EventTrophies" on them) on the Trophy Case's
+-- spots (shared/HomeFurniture "trophy-case"), best first, case after case, each its animated
+-- picture (client/TrophyPic) on the spot's face. spots: { part, flat id, item index, spot number }.
+local trophyWatch: { [number]: boolean } = {}
+local function showTrophies(spots: { { any } })
+	table.sort(spots, function(a, b)
+		if a[2] ~= b[2] then
+			return a[2] < b[2]
+		elseif a[3] ~= b[3] then
+			return a[3] < b[3]
+		end
+		return a[4] < b[4]
+	end)
+	local count: { [string]: number } = {}
+	for _, sp in spots do
+		local part, flat = sp[1] :: BasePart, sp[2] :: string
+		local r = residents[flat]
+		local owner = r and Players:GetPlayerByUserId(r.userId)
+		if not owner then
+			continue
+		end
+		if not trophyWatch[r.userId] then
+			-- (A new trophy shows in the case as soon as it's won.)
+			trophyWatch[r.userId] = true
+			owner:GetAttributeChangedSignal("EventTrophies"):Connect(function()
+				local now = residents[flat]
+				if now and now.userId == owner.UserId then
+					HomeView.refresh(now.flat)
+				end
+			end)
+		end
+		-- (A spot is a shelf: three trophies side by side.)
+		local ids = string.split(tostring(owner:GetAttribute("EventTrophies") or ""), ",")
+		local gui: SurfaceGui? = nil
+		for k = 1, 3 do
+			local n = (count[flat] or 0) + 1
+			count[flat] = n
+			local id = ids[n]
+			if id and id ~= "" then
+				if not gui then
+					local g = Instance.new("SurfaceGui")
+					g.Name = "Trophies"
+					g.Face = Enum.NormalId.Front
+					g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					g.PixelsPerStud = 100
+					g.LightInfluence = 0
+					g.MaxDistance = 90
+					g.Parent = part
+					gui = g
+				end
+				local size = math.floor(math.min(part.Size.X / 3, part.Size.Y) * 100)
+				TrophyPic.fromId(gui :: SurfaceGui, id, size, UDim2.fromScale((k - 0.5) / 3, 0.5))
+			end
+		end
+	end
+end
+
 -- Pieces into a model in a floor frame. Doors and plates get their flat's slot.
 local function draw(m: Model, list: { any }, frame: CFrame)
+	local spots: { { any } } = {}
 	for _, piece in list do
 		local part = make(piece, frame)
+		if piece.flat and piece.item and string.match(piece.n, "^TrophySpot%d+$") then
+			table.insert(spots, { part, piece.flat, piece.item, tonumber(string.sub(piece.n, 11)) or 0 })
+		end
 		part.CastShadow = false
 		if piece.slot then
 			part:SetAttribute("Slot", piece.slot)
@@ -241,6 +303,9 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		part.Parent = m
 	end
 	HomeShowCar.dress(m)
+	if #spots > 0 then
+		showTrophies(spots)
+	end
 end
 
 HomeView.draw = function(m: Model, list: { any }, frame: CFrame)
