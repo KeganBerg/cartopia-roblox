@@ -272,8 +272,6 @@ local function fit(x: number, z: number, sz: number, keep: { { number } }): numb
 	return if sz >= 1.8 then sz else nil
 end
 
--- A heap of gold coins `sz` high at `at` (its foot): a deep mound under four rings of coins (foot
--- to top), a few coins lying flat round it, and a slow twinkle.
 -- Deep blue and purple (Studio check 2026-12-21: lighter ones read pastel).
 local GEM_BLUE = Color3.fromHex("#1c63a8")
 local GEM_PURPLE = Color3.fromHex("#4b2a96")
@@ -302,7 +300,10 @@ local function cutGem(f: Instance, g: CFrame, colour: Color3, sc: number)
 	end
 end
 
-local function heap(f: Instance, at: CFrame, sz: number, seed: number)
+-- A heap of gold coins `sz` high at `at` (its foot): a deep mound under four rings of coins (foot
+-- to top), a few coins lying flat round it, and a slow twinkle.
+-- A loose coin is left out where it would land within `clear.r` of `clear.at` (a dais).
+local function heap(f: Instance, at: CFrame, sz: number, seed: number, clear: { at: Vector3, r: number }?)
 	local part = env.part
 	local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), at * CFrame.new(0, sz * 0.22, 0), "#5e4413", GOLD_MAT)
 	local mesh = Instance.new("SpecialMesh")
@@ -323,6 +324,10 @@ local function heap(f: Instance, at: CFrame, sz: number, seed: number)
 	for q = 1, 4 do
 		local a = Layout.hash(seed, q + 90) * math.pi * 2
 		local d = R + 0.5 + Layout.hash(seed, q + 95) * 0.9
+		local spot = at * Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		if clear and Vector3.new(spot.X - clear.at.X, 0, spot.Z - clear.at.Z).Magnitude < clear.r then
+			continue
+		end
 		part(f, "Coin", Vector3.new(0.2, 1.15, 1.15), at * CFrame.new(math.cos(a) * d, 0.1 + q * 0.03, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI + (q - 2.5) * 0.05), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
 	end
 	local glint = Instance.new("ParticleEmitter")
@@ -464,12 +469,12 @@ crownRoom = function(f: Instance, c: CFrame)
 			sz = math.max(1.8, math.min(sz, room / 0.8))
 		end
 		-- (And off the gold rats' plinths by the door and the open chests: smaller, or left out.)
-		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R + 0.9 } })
+		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R - 1.2 } })
 		if not fitted then
 			continue
 		end
 		sz = fitted
-		heap(f, c * CFrame.new(x, 0, z), sz, k)
+		heap(f, c * CFrame.new(x, 0, z), sz, k, { at = (c * CFrame.new(0, 0, Layout.CROWN_SHOW_Z)).Position, r = Layout.CROWN_SHOW_R + 0.8 })
 	end
 	for _, s in { -1, 1 } do
 		local ch = c * CFrame.new(s * 7.5, 0, CD - 7) * CFrame.Angles(0, -s * 0.5, 0)
