@@ -123,9 +123,12 @@ local PITCHED_UP = cross(ALONG, C) -- up, square to the slope (X = C, Y = this, 
 -- A long piece the tunnel's whole length (and the headwalls' thickness at each end), its cross
 -- section a box c0..c1 across, y0..y1 over the road (turned about the tunnel's axis by roll).
 local S0, S1 = -1.5, T.len + 1.5
+local function stretch(out: { Piece }, n: string, s0: number, s1: number, c0: number, c1: number, y0: number, y1: number, col: string, m: string?, o: { [string]: any }?)
+	local mid = (s0 + s1) / 2
+	piece(out, n, "Block", at(mid, (c0 + c1) / 2, (y0 + y1) / 2), C, PITCHED_UP, c1 - c0, y1 - y0, s1 - s0, col, m, o)
+end
 local function long(out: { Piece }, n: string, c0: number, c1: number, y0: number, y1: number, col: string, m: string?, o: { [string]: any }?)
-	local mid = (S0 + S1) / 2
-	piece(out, n, "Block", at(mid, (c0 + c1) / 2, (y0 + y1) / 2), C, PITCHED_UP, c1 - c0, y1 - y0, S1 - S0, col, m, o)
+	stretch(out, n, S0, S1, c0, c1, y0, y1, col, m, o)
 end
 -- A slab of the arch from (c0, y0) to (c1, y1) in the cross section, thick th (outward of the
 -- line), from s0 to s1 along.
@@ -172,7 +175,16 @@ local function tunnel(out: { Piece })
 	-- The road: a deck of parts in the one asphalt look (shared/RoadLook), under the kerbs. No
 	-- Terrain floor (server/Landscape): seen from down the tunnel, Roblox drew a Terrain floor
 	-- coarsely, swollen into a grey rock plug across it.
-	long(out, "Deck", -T.ROAD - 0.6, T.ROAD + 0.6, -3, 0, RoadLook.HEX, RoadLook.MATERIAL, { solid = true, road = true })
+	-- The outside road's Terrain runs on under each end of it (server/Landscape FLOOR_IN), and a
+	-- low ramp at each end takes a wheel from the Terrain's top (up to a few tenths lower) onto it.
+	local DECK_IN, LIP = 2, 1.5
+	local cw = T.ROAD + 0.6
+	stretch(out, "Deck", DECK_IN, T.len - DECK_IN, -cw, cw, -3, 0, RoadLook.HEX, RoadLook.MATERIAL, { solid = true, road = true })
+	for _, e in { { DECK_IN - LIP / 2, 1 }, { T.len - DECK_IN + LIP / 2, -1 } } do
+		-- (A wedge is full height at its +Z: X across, Y up the slope, so Z points in along the tunnel.)
+		local X = mul(C, e[2])
+		piece(out, "DeckLip", "Wedge", at(e[1], 0, -0.25), X, PITCHED_UP, cw * 2, 0.5, LIP, RoadLook.HEX, RoadLook.MATERIAL, { solid = true, road = true })
+	end
 	for _, side in { -1, 1 } do
 		-- The walkway (its top a stud over the road) with a pale kerb along its edge.
 		local function cs(a: number, b: number): (number, number)

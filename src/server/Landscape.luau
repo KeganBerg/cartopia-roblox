@@ -52,6 +52,8 @@ local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and fi
 -- stops that much lower and the drawn ground lies where Landscape.sample says.
 local SURFACE_LIFT = V / 2
 local APRON = 16 -- how far out in front of each of its portals the ground is taken exactly (see chunk)
+local FLOOR_IN = 6 -- how far in from each portal's face the tunnel keeps a Terrain floor (see chunk)
+local FLOOR_DEEP = 12 -- ... that deep under its road
 
 local MATERIALS: { [string]: Enum.Material } = {
 	Asphalt = Enum.Material.Asphalt,
@@ -153,6 +155,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- The Hollow Peak Tunnel's bore (shared/Landscape.bore): in its columns, the bore's roof (no
 	-- Terrain under it: the tunnel's road is a deck of parts, shared/OldRoad).
 	local boreRoof: { { number } } = {}
+	-- ... and close to each portal, the floor's top and material (see FLOOR_IN).
+	local boreFloor: { { number } } = {}
+	local boreFloorMat: { { Enum.Material } } = {}
 	local T = Land.TUNNEL
 	local nearBore = false
 	do
@@ -164,8 +169,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local tr, fr, mr, wr = {}, {}, {}, {}
 		local qr = {}
 		quarry[u + 1] = qr
-		local brr = {}
-		boreRoof[u + 1] = brr
+		local brr, fl, flm = {}, {}, {}
+		boreRoof[u + 1], boreFloor[u + 1], boreFloorMat[u + 1] = brr, fl, flm
 		for v = 0, CHUNK - 1 do
 			local x, z = x0 + u * V + V / 2, z0 + v * V + V / 2
 			local h = H[u + 2][v + 2]
@@ -173,6 +178,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				tr[v + 1] = nil :: any
 				continue
 			end
+			local apron = false
 			if nearBore then
 				-- Right in front of each portal the ground is the road, but the mountain rises a few
 				-- studs past the face: H, filled in between samples SAMPLE * V apart, ran up the
@@ -184,10 +190,12 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				local out = if s < 0 then -s else s - T.len
 				if out > 0 and out < APRON and math.abs(c) <= T.BORE then
 					h = math.min(h, sampleAt(x, z).h)
+					apron = true
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
-			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
+			-- (In front of a portal the road's own surface, not bare rock off the mountain's slope.)
+			local slope = if apron then 0 else math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
 			local s = { h = h, road = at(roads, u, v), lake = at(lakes, u, v), yard = at(yards, u, v) }
 			local m = MATERIALS[materialAt(x, z, s, slope, season)] or Enum.Material.Grass
 			local water = s.lake < 1 and h < Land.WATER
@@ -198,9 +206,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			top = math.max(top, if water then Land.WATER else h)
 			bottom = math.min(bottom, low)
 			if nearBore then
-				local _, br = Land.bore(x, z)
-				if br then
+				local bt, br = Land.bore(x, z)
+				if bt and br then
 					brr[v + 1] = br
+					-- Just inside each face the outside road runs on a few studs under the deck's
+					-- end, so it meets the deck level (the Terrain's edge falls away over a voxel or
+					-- so wherever it stops: a 2-stud step down at the east portal, a rough strip at
+					-- the west one, Studio 2026-12-21).
+					local s = Land.tunnelFrame(x, z)
+					if s < FLOOR_IN or s > T.len - FLOOR_IN then
+						local _, c = Land.tunnelFrame(x, z)
+						fl[v + 1], flm[v + 1] = bt, if math.abs(c) <= T.ROAD + 1 then Enum.Material.Asphalt else Enum.Material.Pavement
+						bottom = math.min(bottom, bt - FLOOR_DEEP)
+					end
 				end
 			end
 		end
@@ -228,12 +246,19 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				continue
 			end
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
-			local br = boreRoof[u][v]
+			local br, bf = boreRoof[u][v], boreFloor[u][v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
-				-- The tunnel: nothing up to its roof, then the mountain as it is. (No Terrain floor
-				-- under its road: Roblox draws distant Terrain coarsely, and a floor slab hanging in
+				if br and bf and lo + V / 2 < bf and hi > bf - FLOOR_DEEP then
+					local solid = math.clamp((bf - SURFACE_LIFT - lo) / V, 0, 1)
+					if solid > 0 then
+						material[u][y][v], occupancy[u][y][v] = if bf - hi > V * 1.5 then Enum.Material.Ground else boreFloorMat[u][v], solid
+					end
+					continue
+				end
+				-- The tunnel: nothing up to its roof, then the mountain as it is. (Further in than
+				-- FLOOR_IN, no Terrain floor under its road: Roblox draws distant Terrain coarsely, and a floor slab hanging in
 				-- the hollow mountain swelled up into a grey rock plug across the tunnel ahead,
 				-- Studio 2026-12-20. Its road is a deck of parts, shared/OldRoad.)
 				if br and lo + V / 2 < br then
