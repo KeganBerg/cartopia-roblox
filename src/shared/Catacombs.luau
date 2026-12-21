@@ -3289,7 +3289,7 @@ local function finishPieces(out: { Piece })
 		if q.fx == "flame" and q.s == "Egg" and (q.t or 0) < 1 then
 			q.t = 1
 			q.m = "SmoothPlastic"
-			table.insert(hearts, { n = "FlameHeart", s = "Egg", x = q.x, y = q.y - q.h * 0.15, z = q.z, w = q.w * 0.32, h = q.h * 0.38, d = q.d * 0.32, c = "#ffe9b8", m = "Neon", t = 0.35, r = q.r, fine = q.fine, tag = q.tag })
+			table.insert(hearts, { n = "FlameHeart", s = "Egg", x = q.x, y = q.y - q.h * 0.2, z = q.z, w = q.w * 0.26, h = q.h * 0.32, d = q.d * 0.26, c = "#ff9a3a", m = "Neon", t = 0.45, r = q.r, fine = q.fine, tag = q.tag })
 		end
 	end
 	for _, h in hearts do
