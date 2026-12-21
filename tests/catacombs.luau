@@ -495,4 +495,28 @@ return function(test)
 			end
 		end
 	end)
+	test("catacombs: skulls, bones, bone ends and skeletons are modelled meshes, and the Bone Halls stay light", function()
+		-- (Kegan, 2026-12-21: "They need to be 3-D". Each skull was nine eggs and blocks, each
+		-- bone three; the Bone Halls held 36,067 pieces.)
+		local BoneShapes = require("../src/shared/BoneShapes")
+		for level = 1, 4 do
+			local n, old = 0, 0
+			for _, p in Cata.pieces(level) do
+				n += 1
+				if p.s == "Mesh" then
+					local sh = BoneShapes.SHAPES[p.mesh or ""]
+					assert(sh, `level {level}: {p.n} names no bone model ({p.mesh})`)
+					assert(p.w > 0 and p.h > 0 and p.d > 0, `level {level}: {p.n} has no size`)
+				end
+				if p.n == "SkullFace" or p.n == "Cheek" or p.n == "Teeth" or p.n == "Knob" or p.n == "Vertebra" then
+					old += 1
+				end
+			end
+			assert(old == 0, `level {level}: {old} pieces of the old part-built skulls and bones`)
+			if level == 1 then
+				assert(n < 20000, `the Bone Halls hold {n} pieces (keep them under 20,000)`)
+			end
+			Cata.release(level)
+		end
+	end)
 end

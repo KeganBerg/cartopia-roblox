@@ -23,6 +23,8 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local Metro = shared("Metro")
+-- The modelled skull, bones and bone-end slabs (tools/models/props/bones.mjs; client/BoneMeshes).
+local BoneShapes = shared("BoneShapes")
 
 local Sewer = {}
 
@@ -724,6 +726,15 @@ end
 -- chained and padlocked, the old warning carved over it, steps going down into the dark behind,
 -- candles someone still lights, and the red X from the map in the shack painted beside it.
 local BONE, BONE_OLD = "#d9cfb2", "#b8ab88"
+-- A modelled bone piece (shared/BoneShapes name) through a frame writer, its origin at (a, y, l),
+-- scaled (sx, sy, sz), facing the frame's +l when `facing` is 1 and -l when -1, turned `yaw` more.
+local function bonePiece(put: any, name: string, n: string, a: number, y: number, l: number, sx: number, sy: number, sz: number, c: string, facing: number, yaw: number?)
+	local sh = BoneShapes.SHAPES[name]
+	local ry = (if facing < 0 then math.pi else 0) + (yaw or 0)
+	local cx, cy, cz = sh.centre.x * sx, sh.centre.y * sy, sh.centre.z * sz
+	local cr, sr = math.cos(ry), math.sin(ry)
+	return put({ n = n, s = "Mesh", mesh = name, w = sh.size.x * sx, h = sh.size.y * sy, d = sh.size.z * sz, c = c, m = "SmoothPlastic", ry = ry }, a + cx * cr + cz * sr, y + cy, l - cx * sr + cz * cr)
+end
 local function ossuaryGate(wput: any, look: Look, inn: number)
 	local W = Sewer.HALF + 0.5
 	local H = Sewer.CROWN + 3.4
@@ -738,21 +749,25 @@ local function ossuaryGate(wput: any, look: Look, inn: number)
 	local stone = "#8f8571"
 	for _, e in { -1, 1 } do
 		wput({ n = "Jamb", s = "Block", w = 1.4, h = DH + 1.4, d = 1.6, c = stone, m = "Limestone", solid = true }, e * (DW / 2 + 0.7), (DH + 1.4) / 2, 0)
-		-- Bones stacked up each jamb's face, a column of skulls in them.
-		wput({ n = "BoneBank", s = "Block", w = 1.2, h = DH - 0.6, d = 0.5, c = BONE_OLD, m = "Pebble" }, e * (DW / 2 + 0.7), (DH - 0.6) / 2 + 0.3, inn * 0.95)
+		-- Bones stacked up each jamb's face (the picture-less Pebble block behind, and modelled bone
+		-- ends in front, shared/BoneShapes bankN), a column of skulls set in them.
+		wput({ n = "BoneBank", s = "Block", w = 1.2, h = DH - 0.6, d = 0.5, c = "#5e533f", m = "Pebble" }, e * (DW / 2 + 0.7), (DH - 0.6) / 2 + 0.3, inn * 0.95)
+		local N = BoneShapes.NARROW
+		local nb = math.max(1, math.floor((DH - 0.6) / N.h + 0.5))
+		local bh = (DH - 0.6) / nb
+		for k = 0, nb - 1 do
+			bonePiece(wput, "bankN", "BoneEnds", e * (DW / 2 + 0.7), 0.3 + (k + 0.5) * bh, inn * (0.95 + 0.25 - 0.1), 1.2 / N.w, bh / N.h, 1, shade(BONE_OLD, 0.92 + k * 0.05), inn)
+		end
 		for k = 0, 2 do
 			local sy = 1.3 + k * 2.2
-			wput({ n = "Skull", s = "Egg", w = 0.85, h = 0.9, d = 0.95, c = BONE, m = "SmoothPlastic" }, e * (DW / 2 + 0.7), sy, inn * 1.35)
-			for _, q in { -0.19, 0.19 } do
-				wput({ n = "Eye", s = "Ball", w = 0.24, h = 0.24, d = 0.24, c = "#140f0b", m = "SmoothPlastic" }, e * (DW / 2 + 0.7) + q, sy, inn * 1.75)
-			end
+			bonePiece(wput, "skull", "Skull", e * (DW / 2 + 0.7), sy, inn * 1.35, 0.9, 0.9, 0.9, BONE, inn, (k - 1) * 0.2 * e)
 		end
 	end
 	wput({ n = "Lintel", s = "Block", w = DW + 3.6, h = 1.6, d = 1.8, c = stone, m = "Limestone", solid = true }, 0, DH + 0.8, 0)
 	-- A row of skulls along the lintel's top.
 	for k = 0, 5 do
 		local a = -DW / 2 - 0.9 + k * (DW + 1.8) / 5
-		wput({ n = "Skull", s = "Egg", w = 0.8, h = 0.85, d = 0.9, c = if k % 2 == 0 then BONE else BONE_OLD, m = "SmoothPlastic" }, a, DH + 2.05, inn * 0.3)
+		bonePiece(wput, "skull", "Skull", a, DH + 1.6 + 0.6 * 0.85, inn * 0.3, 0.85, 0.85, 0.85, if k % 2 == 0 then BONE else BONE_OLD, inn, (k - 2.5) * 0.12)
 	end
 	-- The warning carved into the lintel's face.
 	wput({ n = "Warning", s = "Block", w = DW + 3.2, h = 1.3, d = 0.1, c = "#a69c86", m = "Limestone", text = "STOP. HERE BEGINS THE KINGDOM OF THE DEAD", textFace = if inn > 0 then "Back" else "Front", tc = "#1e1a15" }, 0, DH + 0.8, inn * 0.93)
@@ -881,11 +896,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 			cp({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = HALF_PI + 0.12, c = "#b8bec4", m = "Metal" }, 0, 0.12, 0)
 			cp({ n = "Hub", s = "Cylinder", w = 0.12, h = 0.6, d = 0.6, rz = HALF_PI + 0.12, c = "#7d858c", m = "Metal" }, 0.02, 0.22, 0)
 		else
-			cp({ n = "Bone", s = "Cylinder", w = 2.4, h = 0.42, d = 0.42, c = "#d8d0b8", m = "SmoothPlastic" }, 0, 0.22, 0)
-			for _, e in { -1.2, 1.2 } do
-				cp({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, e, 0.3, -0.2)
-				cp({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, e, 0.3, 0.2)
-			end
+			bonePiece(cp, "femur", "Bone", 0, 0.28, 0, 1, 1.5, 1.5, "#d8d0b8", 1)
 			cp({ n = "Cheese", s = "Wedge", w = 1.1, h = 0.65, d = 1.4, ry = 0.8, c = "#f2c94c", m = "SmoothPlastic" }, 0.4, 0.33, 1.2)
 		end
 	end
@@ -969,12 +980,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 			back({ n = "Cone", s = "Cylinder", w = 0.5, h = sz, d = sz, rz = HALF_PI, c = if k % 2 == 1 then "#f2f2f2" else "#e8682c", m = "SmoothPlastic" }, -0.9, 0.5 + k * 0.48, 1.4)
 		end
 		back({ n = "Hubcap", s = "Cylinder", w = 0.15, h = 1.7, d = 1.7, rz = 0.1, ry = 0.5, c = "#b8bec4", m = "Metal" }, 1.6, 0.1, 1.6)
-		back({ n = "Bone", s = "Cylinder", w = 2.6, h = 0.45, d = 0.45, ry = 0.7, c = "#d8d0b8", m = "SmoothPlastic" }, 0.6, 0.25, 2.6)
-		for _, e in { -1, 1 } do
-			local bx, bl = 0.6 + e * 1.3 * math.cos(0.7), 2.6 - e * 1.3 * math.sin(0.7)
-			back({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, bx + 0.2, 0.3, bl)
-			back({ n = "Knob", s = "Ball", w = 0.6, h = 0.6, d = 0.6, c = "#d8d0b8", m = "SmoothPlastic" }, bx - 0.2, 0.3, bl + 0.2)
-		end
+		bonePiece(back, "femur", "Bone", 0.6, 0.3, 2.6, 2.6 / 2.5, 1.5, 1.5, "#d8d0b8", 1, 0.7)
 		back({ n = "Cheese", s = "Wedge", w = 1.2, h = 0.7, d = 1.5, ry = -0.6, c = "#f2c94c", m = "SmoothPlastic" }, -2.3, 0.35, 2.4)
 		back({ n = "Barrel", s = "Cylinder", w = 3.2, h = 2.4, d = 2.4, rz = HALF_PI, c = "#2e5e3a", m = "Metal" }, -3.4, 1.6, 0)
 		back({ n = "Hoop", s = "Cylinder", w = 0.25, h = 2.5, d = 2.5, rz = HALF_PI, c = "#1f2a22", m = "Metal" }, -3.4, 2.6, 0)

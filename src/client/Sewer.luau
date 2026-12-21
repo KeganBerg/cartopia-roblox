@@ -30,6 +30,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local RatJoe = require(script.Parent.RatJoe) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
+local BoneMeshes = require(script.Parent.BoneMeshes) :: any
 
 local SewerClient = {}
 
@@ -58,7 +59,9 @@ local INDOOR = {
 	brightness = 0,
 	exposure = -0.15,
 	bloom = 0.75,
-	threshold = 1.35,
+	-- (Over 1.35 it bloomed lamp-lit skin into glowing yellow hands and necks, Studio phone check
+	-- 2026-12-21; neon bulbs and flames are far brighter and still glow. Roblox's default is 2.)
+	threshold = 1.9,
 	saturation = -0.08,
 	contrast = 0.18,
 	fog = Color3.fromHex("#08100c"),
@@ -78,7 +81,7 @@ local ARENA_LIGHT = {
 	brightness = 0,
 	exposure = -0.05,
 	bloom = 1.0,
-	threshold = 1.1,
+	threshold = 1.7,
 	saturation = 0,
 	contrast = 0.15,
 	fog = Color3.fromHex("#0a120f"),
@@ -151,6 +154,14 @@ end
 
 -- A piece (shared/Sewer's world pieces) as a part in `parent`.
 local function make(p: any, parent: Instance): BasePart
+	-- A modelled skull or bone (client/BoneMeshes); a plain egg until its meshes are here.
+	if p.s == "Mesh" then
+		local m = BoneMeshes.make(p)
+		if m then
+			m.Parent = parent
+			return m
+		end
+	end
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
@@ -179,10 +190,14 @@ local function make(p: any, parent: Instance): BasePart
 	if p.t then
 		part.Transparency = p.t
 	end
+	-- (Bone ends whose meshes aren't here: nothing, the bank behind shows.)
+	if p.s == "Mesh" and string.sub(p.mesh or "", 1, 4) == "bank" then
+		part.Transparency = 1
+	end
 	if p.refl then
 		part.Reflectance = p.refl
 	end
-	if p.s == "Egg" then
+	if p.s == "Egg" or p.s == "Mesh" then
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = part

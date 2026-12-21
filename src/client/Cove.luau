@@ -30,6 +30,7 @@ local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
+local BoneMeshes = require(script.Parent.BoneMeshes) :: any
 
 local ClientCove = {}
 
@@ -51,6 +52,13 @@ local function material(name: string?): Enum.Material
 end
 
 local function make(p: any): BasePart
+	-- A modelled skull (client/BoneMeshes); a plain egg until its meshes are here.
+	if p.s == "Mesh" then
+		local m = BoneMeshes.make(p)
+		if m then
+			return m
+		end
+	end
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
@@ -63,8 +71,8 @@ local function make(p: any): BasePart
 		local q = Instance.new("Part")
 		if p.s == "Cylinder" then
 			q.Shape = Enum.PartType.Cylinder
-		elseif p.s == "Ball" then
-			if math.abs(p.w - p.h) < 0.01 and math.abs(p.w - p.d) < 0.01 then
+		elseif p.s == "Ball" or p.s == "Mesh" then
+			if p.s == "Ball" and math.abs(p.w - p.h) < 0.01 and math.abs(p.w - p.d) < 0.01 then
 				q.Shape = Enum.PartType.Ball
 			else
 				local mesh = Instance.new("SpecialMesh")
