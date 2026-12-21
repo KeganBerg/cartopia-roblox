@@ -154,7 +154,8 @@ local function hull(list: { Piece }, half: string)
 				end
 			end
 			-- The bulwark over the deck: planks up to its height, a cap rail along the top.
-			local bul = math.min(bulwark(s), bulwark(s1))
+			-- (Where the forecastle or quarterdeck steps up mid-length, the taller side: no gap at the step.)
+			local bul = math.max(bulwark(s), bulwark(s1))
 			local rows = math.max(2, math.ceil(bul / 1.6))
 			local ragged = (half == "bow" and s < Cove.BREAK_BOW + 4) or (half == "stern" and s1 > Cove.BREAK_STERN - 4)
 			-- (The boarding gap: no bulwark there, the net comes up to it.)
@@ -208,7 +209,8 @@ local function hull(list: { Piece }, half: string)
 			local tm = (t0 + t1) / 2
 			local a, y, w = skin("stern", s0, math.min(tm, 1), 1)
 			if tm > 1 then
-				_, y, w = skin("stern", s0, tm, 1)
+				-- (Over the deck line skin() counts tenths of a unit, the rows count fractions of her depth.)
+				_, y, w = skin("stern", s0, 1 + (tm - 1) * Cove.depth(s0) / 10, 1)
 			end
 			local h = (t1 - t0) * Cove.depth(s0)
 			-- (The windows' row is left to the gallery below.)
@@ -216,11 +218,22 @@ local function hull(list: { Piece }, half: string)
 			-- (Rows alternately a hair thicker: their overlapping faces never share a plane.)
 			local tt = 0.6 + (k % 2) * 0.08
 			if y > yy + 1 and y < yy + 6.6 then
+				-- (The windows' band: piers between the panes, sills and heads over and under them, so
+				-- nothing but glass is open.)
+				local wood = WOOD[1 + k % #WOOD]
+				local hh = h + 0.08
 				for _, part in { -1, 1 } do
-					put(list, f, "Transom", "Block", a - 0.3, y, part * (w - 0.9), ID, tt, h + 0.08, 1.8, WOOD[1 + k % #WOOD], "Wood", { solid = true })
+					local u0, u1 = 4.8, w + 0.1
+					put(list, f, "Transom", "Block", a - 0.3, y, part * (u0 + u1) / 2, ID, tt, hh, u1 - u0, wood, "Wood", { solid = true })
+					put(list, f, "Transom", "Block", a - 0.3, y, part * 1.8, ID, tt + 0.04, hh, 1.2, WOOD_DARK, "Wood", { solid = true })
 				end
-				for _, u in { -3.6, 0, 3.6 } do
-					put(list, f, "Transom", "Block", a - 0.3, y, u, ID, tt + 0.04, h + 0.08, 0.9, WOOD_DARK, "Wood", { solid = true })
+				local r0, r1 = y - hh / 2, y + hh / 2
+				for _, cu in { -3.6, 0, 3.6 } do
+					for _, span in { { r0, math.min(r1, yy + 1.6) }, { math.max(r0, yy + 6.0), r1 } } do
+						if span[2] - span[1] > 0.05 then
+							put(list, f, "Transom", "Block", a - 0.3, (span[1] + span[2]) / 2, cu, ID, tt, span[2] - span[1], 2.8, wood, "Wood", { solid = true })
+						end
+					end
 				end
 			else
 				put(list, f, "Transom", "Block", a - 0.3, y, 0, ID, tt, h + 0.08, w * 2 + 0.2, WOOD[1 + k % #WOOD], "Wood", { solid = true })
@@ -281,9 +294,12 @@ local function deck(list: { Piece }, half: string, s0: number, s1: number, rise:
 		elseif ragged == "end" then
 			a1 = s1 - 4 * hash(i, s1, 6)
 		end
-		local y0, y1 = Cove.depth(a0) + rise - 0.3, Cove.depth(a1) + rise - 0.3
+		-- (Neighbours overlap a hair, every other one a hair higher: no seam to see the sky through,
+		-- and no two top faces in one plane.)
+		local lift = if i % 2 == 1 then 0.02 / SIZE else 0
+		local y0, y1 = Cove.depth(a0) + rise - 0.3 + lift, Cove.depth(a1) + rise - 0.3 + lift
 		local c = if i % 5 == 0 then "#7a6248" elseif i % 2 == 0 then "#6e573f" else "#765e44"
-		beam(list, f, "Deck", "Block", a0 - base, y0, w, a1 - base, y1, w, 0.6, c, "Wood", { solid = true }, width - 0.06 / SIZE)
+		beam(list, f, "Deck", "Block", a0 - base, y0, w, a1 - base, y1, w, 0.6, c, "Wood", { solid = true }, width + 0.04 / SIZE)
 	end
 end
 
