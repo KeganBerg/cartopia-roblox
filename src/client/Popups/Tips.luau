@@ -25,6 +25,7 @@ local Kit = require(script.Parent.Kit)
 local Tutorial = require(script.Parent.Tutorial)
 local TownCamera = require(Client.TownCamera) :: any
 local Warp = require(script.Parent.Warp) :: any
+local Exploring = require(Client.Exploring)
 
 local Tips = {}
 
@@ -70,9 +71,10 @@ Tips.TIPS = {
 
 local ctxRef: any = nil
 
--- Only over the plain town, never over a menu, a pop-up, edit mode, the tutorial or a visit.
+-- Only over the plain town, never over a menu, a pop-up, edit mode, the tutorial, a visit or a
+-- secret place (the sewer, the ice cave, the Catacombs: client/Exploring).
 function Tips.calm(s: any): boolean
-	if s.level == nil or (s.tutorial or 99) < 99 or s.visiting then
+	if s.level == nil or (s.tutorial or 99) < 99 or s.visiting or Exploring.active() then
 		return false
 	end
 	local ctx = ctxRef
