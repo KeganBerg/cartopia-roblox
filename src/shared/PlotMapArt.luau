@@ -3,4 +3,4 @@
 -- id/town are 0 until tools/models/upload.mjs uploads them; client/Popups/Claim then draws its plain board.
 -- ext: studs across the picture (and down), centred on the hub, turned as shared/Places.mapXY.
 -- townSize: the town picture's side as a share of the map's.
-return { id = 0, town = 0, size = 1024, ext = 10400, townSize = 0.1260 }
+return { id = 100092455667119, town = 125942636309236, size = 1024, ext = 10400, townSize = 0.1260 }
