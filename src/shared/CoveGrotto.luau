@@ -235,11 +235,12 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Little things.
 
-local function lantern(list: { Piece }, lx: number, ly: number, lz: number, hung: boolean?)
+local function lantern(list: { Piece }, lx: number, ly: number, lz: number, hung: (boolean | number)?)
+	-- (hung: a rope up from it; a number is how far over it the rock it hangs from is.)
 	local x, y, z = W(lx, ly, lz)
 	Wreck.lantern(list, x, y, z)
 	if hung then
-		rope(list, nil, x, y + 1.6, z, x, y + 5, z, 0.12, true)
+		rope(list, nil, x, y + 1.6, z, x, y + (if type(hung) == "number" then hung else 5), z, 0.12, true)
 	end
 end
 
@@ -271,7 +272,7 @@ end
 local function column(list: { Piece }, lx: number, lz: number, top: number, w: number, seed: number, tag: string?)
 	local bot = BED
 	local hgt = top - bot
-	gput(list, "Column", "Cylinder", lx, bot + hgt / 2 - 0.4, lz, UP, hgt - 0.8, w + 0.4, w + 0.4, WET[1 + seed % #WET], "Slate", { tag = tag })
+	gput(list, "Column", "Cylinder", lx, bot + hgt / 2 - 0.2, lz, UP, hgt - 0.4, w + 0.4, w + 0.4, WET[1 + seed % #WET], "Slate", { tag = tag })
 	for k = 0, 3 do
 		local a = k * 1.7 + seed
 		local cw = w * (0.45 + 0.2 * hash(seed, k, 1))
@@ -388,8 +389,8 @@ local function hops(list: { Piece })
 			end
 			put(list, hull, "CutterStem", "Wedge", 0, 0.6, h.d / 2 + 1.6, ID, h.w, 6, 2.2, "#4e3a28", "Wood")
 			put(list, hull, "CutterBottom", "Block", 0, -2.4, 0, ID, h.w, 1, h.d + 1, "#3e2f22", "Wood")
-			put(list, f, "Mast", "Cylinder", 0, 4, -0.8, ypr(0, 0, math.pi / 2 + 0.25), 8, 0.6, 0.6, WOOD, "Wood")
-			put(list, f, "Sail", "Block", 0.9, 4.2, 0.3, ypr(0.3, 0, 0.25), 0.1, 4.5, 2.4, "#cfc4a6", "Fabric")
+			put(list, f, "Mast", "Cylinder", 0.1, 3.7, -0.8, ypr(0, 0, math.pi / 2 + 0.25), 8.6, 0.6, 0.6, WOOD, "Wood")
+			put(list, f, "Sail", "Block", 0.5, 4.2, 0.3, ypr(0.3, 0, 0.25), 0.1, 4.5, 2.4, "#cfc4a6", "Fabric")
 			Wreck.flag(list, h)
 			-- Her stern, under water behind her.
 			put(list, f, "CutterStern", "Block", 0, -2.5, -h.d / 2 - 2.5, ypr(0, -0.35, 0), h.w, 1, 5, "#3e2f22", "Wood")
@@ -398,6 +399,8 @@ local function hops(list: { Piece })
 			local p = Wreck.hit(list, h, "grotto", i, "#5a4026", "Wood", 1.2)
 			p.n = "Timber"
 			put(list, f, "TimberBand", "Block", 0, -0.6, h.d * 0.3, ID, h.w + 0.15, 1.25, 0.3, IRON, "Metal")
+			-- (Its far end runs on into the notch cut for it in the tunnel's sill.)
+			put(list, f, "TimberEnd", "Block", 0, -0.62, h.d / 2 + 0.6, ID, h.w - 0.1, 1.16, 1.4, "#5a4026", "Wood", { solid = true })
 		elseif look == "tunnel" then
 			-- The finish: the "up" tunnel's own floor (an invisible top, to be sure of it).
 			local p = Wreck.hit(list, h, "grotto", i, ROCK[2], "Slate", 1)
@@ -422,6 +425,10 @@ local function hops(list: { Piece })
 		fine(true)
 		local mx = (Cove.GROTTO_HOPS[8].x + Cove.GROTTO_HOPS[9].x) / 2
 		put(list, nil, "Dangle", "Block", mx, a.y - 1.6, a.z + 1.1, ypr(0, 0, 1.3), 2.2, 0.1, 0.55, "#5a4430", "Wood")
+		-- (Still tied by one end to the foot rope over it.)
+		local t = math.clamp((mx + 0.29 - (a.x + 1.2)) / (b.x - 3.2 - (a.x + 1.2)), 0, 1)
+		local footY = if t < 0.5 then a.y - 0.2 - 1.6 * t else a.y - 1 + (b.y - 0.2 - (a.y - 1)) * (t - 0.5) * 2
+		rope(list, nil, mx + 0.29, a.y - 0.6, a.z + 1.1, mx + 0.29, footY, a.z + 1.3 + (b.z - a.z) * t, 0.14)
 		fine(false)
 	end
 end
@@ -525,9 +532,9 @@ local function landing(list: { Piece })
 	end
 	fine(false)
 	-- Lanterns round the walls.
-	lantern(list, r.x + 6, 4, -14.5)
-	lantern(list, r.x - 14, 5, 6, true)
-	lantern(list, r.x + 14, 5, 8, true)
+	lantern(list, r.x + 6, 4, -14.5, 6.8)
+	lantern(list, r.x - 14, 5, 6, 8)
+	lantern(list, r.x + 14, 5, 8, 6.5)
 	-- The signs: where this is and where the vault is.
 	gput(list, "Sign", "Block", r.x + 17.5, 6, -4, ypr(-math.pi / 2 - 0.3, 0, 0.03), 7, 2, 0.3, "#5a4026", "Wood", { text = "SMUGGLERS' LANDING", textFace = "Front", tc = "#f2d27a" })
 	gput(list, "Note", "Block", r.x + 17.6, 3.6, -4.2, ypr(-math.pi / 2 - 0.3, 0, -0.04), 4.6, 2.4, 0.06, "#efe3c2", "Fabric", { text = "Over the black water to the lantern. Three doubloons open the vault. - R.H.", textFace = "Front", tc = "#3a2a14", font = "hand" })
@@ -581,7 +588,7 @@ local function cavern(list: { Piece })
 		local top = (k + 1) * 1.25
 		gput(list, "Step", "Block", r.x, top / 2, z, ID, 8 + (k % 2) * 0.3, top, 1.9, rockColour(43, k), "Slate", { solid = true })
 	end
-	lantern(list, r.x + 5, 11.5, 16, true)
+	lantern(list, r.x + 5, 11.5, 15.5, 10.5)
 	-- Stalagmites on the floor.
 	for k = 1, 6 do
 		local a = k * 1.05 + 0.4
@@ -596,8 +603,8 @@ local function cavern(list: { Piece })
 	-- A carved warning over the vault's door.
 	local v = Cove.VAULT_DOOR
 	gput(list, "Carving", "Block", v.x - G.x, 13, v.z - G.z - 0.8, ID, 12, 2.2, 0.3, "#3a3f44", "Slate", { text = "THREE DOUBLOONS OF THE SALTWIND", textFace = "Back", tc = "#e0c070" })
-	lantern(list, v.x - G.x - 6.5, 6, v.z - G.z + 1, true)
-	lantern(list, v.x - G.x + 6.5, 6, v.z - G.z + 1, true)
+	lantern(list, v.x - G.x - 4.1, 6, v.z - G.z + 1.7, 6.3)
+	lantern(list, v.x - G.x + 4.1, 6, v.z - G.z + 1.7, 6.3)
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -707,10 +714,10 @@ function Grotto.pieces(): { Piece }
 		fine(false)
 	end
 	-- Lanterns along the Drowned Grotto's walls, and the back tunnel's.
-	lantern(list, -40, 8, -26, true)
-	lantern(list, -5, 10, 27, true)
-	lantern(list, 30, 14, -26, true)
-	lantern(list, 50, 17, 24, true)
+	lantern(list, -34.7, 8, -21.4, 7.2)
+	lantern(list, -5, 10, 27, 9.2)
+	lantern(list, 27.3, 14, -22.4, 7.6)
+	lantern(list, 41.4, 17, 17.1, 7)
 	for x = 60, -80, -35 do
 		lantern(list, x, 16, 46 - 3.5, true)
 	end
