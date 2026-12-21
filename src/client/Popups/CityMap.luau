@@ -48,7 +48,10 @@ local CityMapUi = {}
 CityMapUi.MINI = 196 -- its card, rim included
 CityMapUi.RIM = 5 -- the white rim round the map (the map's square corners sit inside the card's rounding)
 CityMapUi.SCALE = 0.17 -- HUD units per stud: about 1,100 studs (three blocks) across
-CityMapUi.TOP = 112 -- under the coins/keys row at the top right
+CityMapUi.TOP = 112 -- with the top-right keys away (a phone in a car: under its EXIT/📸 row)
+-- Under the top-right keys row: its tiles end at ~107 with their outline and drop, so 10 clear of
+-- them, as the HUD's other gaps (Kegan, 2026-12-21: "little too tight" at 112).
+CityMapUi.TOP_KEYS = 120
 CityMapUi.lastKey = -1 -- when M last went to this map (client/Popups/Warp leaves that press alone)
 CityMapUi.EDGE = 10 -- from the screen's right edge, as the HUD's other top-right items
 
@@ -590,12 +593,18 @@ function CityMapUi.start(ctx: any)
 		end
 	end
 	-- Its spot: the top right, or left of the button column where that reaches up to it.
+	local function keysUp(): boolean
+		local right = root:FindFirstChild("Right")
+		local keys = right and right:FindFirstChild("Keys")
+		return right ~= nil and keys ~= nil and (right :: GuiObject).Visible and (keys :: GuiObject).Visible and keys:GetAttribute("DriveHidden") ~= true
+	end
 	local function place()
 		local rh = root.Size.Y.Offset
+		local top = if keysUp() then CityMapUi.TOP_KEYS else CityMapUi.TOP
 		local colTop = if ctx.columnTop then ctx.columnTop() else 0
-		local clear = rh - colTop > CityMapUi.TOP + size + 4 + 12
+		local clear = rh - colTop > top + size + 4 + 12
 		local right = if clear then CityMapUi.EDGE else (ctx.columnLeft or 82) + 12
-		local want = UDim2.new(1, -right, 0, CityMapUi.TOP)
+		local want = UDim2.new(1, -right, 0, top)
 		if holder.Position ~= want then
 			holder.Position = want
 			if holder:GetAttribute("CornerBlock") == true then
