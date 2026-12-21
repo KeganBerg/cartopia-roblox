@@ -367,13 +367,20 @@ local function wanted(eye: Vector3, from: Vector3, body: Vector3?, reach: number
 		local e = entries[part]
 		-- (Someone in its walk-in floors: the view out must be clear.)
 		-- (Or opened up as homes, client/HomeView: its storeys are built in its place.)
-		local within = part:GetAttribute("HomesOpen") == true or inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
+		-- (Or hidden over a flat being furnished, client/HomeFurnish.)
+		local within = part:GetAttribute("HomesOpen") == true or part:GetAttribute("FurnishHidden") == true or inside(part, eye, 0.5) or (body ~= nil and inside(part, body, 0.5))
 		for _, fr in e.faces do
 			local f = fr.f
 			local p = fr.frame:PointToObjectSpace(from)
 			if within or p.Z < -1 then
 				if next(fr.built) then
 					dropFace(fr)
+				end
+				-- (Its lit windows too, when it's been opened up or walked into: they'd glow in midair.)
+				if within and fr.glow then
+					fr.glow:Destroy()
+					fr.glow = nil
+					glowed[fr] = nil
 				end
 				continue
 			end

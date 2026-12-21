@@ -113,18 +113,27 @@ function HomeFurnish.goHome(): boolean
 		pcall(function()
 			me:RequestStreamAroundAsync(Vector3.new(x, y, z), 5)
 		end)
-		for _ = 1, 30 do
-			if HomeStreetView.enter(street) then
-				ok = true
-				break
+		local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
+		ok = HomeStreetView.enter(street)
+		if not ok then
+			-- (From far off, as your town: the city only draws the shop's building round the camera,
+			-- so first to the shop's door, on foot with the walking camera, then up once it's there.)
+			HomeStreetView.leave(street)
+			if not TownCamera.isWalking() then
+				TownCamera.setWalking(true, true)
 			end
-			task.wait(0.3)
+			for _ = 1, 60 do
+				task.wait(0.25)
+				if HomeStreetView.enter(street) then
+					ok = true
+					break
+				end
+			end
 		end
 		if not ok then
 			toast("🏠 Your home isn't open yet. Try again in a moment")
 			return false
 		end
-		local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 		if not TownCamera.isWalking() then
 			TownCamera.setWalking(true, true)
 		end
@@ -169,6 +178,8 @@ local cat = "seats"
 local placing: { id: string, r: number, x: number, z: number, index: number?, c: number }? = nil
 local ghost: Model? = nil
 local hiddenAbove: { [BasePart]: number } = {}
+local hiddenSkins: { [Decal]: number } = {} -- (the window textures on the parts hidden over the flat)
+local hiddenSigns: { [BillboardGui]: boolean } = {} -- (the buy rings' floating signs)
 local hiddenItem: { [BasePart]: number } = {}
 local selected: number? = nil
 local conns: { RBXScriptConnection } = {}
@@ -275,6 +286,28 @@ local function hideAbove(f: any, flat: any, frame: CFrame)
 		if part:IsA("BasePart") and not part:IsA("Terrain") and part.Position.Y - part.Size.Y / 2 > f.y + 11 and not hiddenAbove[part] then
 			hiddenAbove[part] = part.LocalTransparencyModifier
 			part.LocalTransparencyModifier = 1
+			-- (A building's window pictures stay drawn on a hidden part, and its 3D and lit windows
+			-- too, client/Facades: off with them, or the storeys over a flat over a shop still hang
+			-- over the room as dark walls and lit windows.)
+			for _, d in part:GetChildren() do
+				if d:IsA("Decal") and not hiddenSkins[d] then
+					hiddenSkins[d] = d.LocalTransparencyModifier
+					d.LocalTransparencyModifier = 1
+				end
+			end
+			if part:GetAttribute("FacadeSeed") ~= nil then
+				part:SetAttribute("FurnishHidden", true)
+			end
+		end
+	end
+	-- (And the buy rings' signs, as YOUR HOME over this very flat's window.)
+	local rings = workspace:FindFirstChild("HomeRings")
+	if rings then
+		for _, g in rings:GetDescendants() do
+			if g:IsA("BillboardGui") and g.Enabled and not hiddenSigns[g] then
+				hiddenSigns[g] = true
+				g.Enabled = false
+			end
 		end
 	end
 	-- (And the flat's own ceiling.)
@@ -302,9 +335,22 @@ local function showAbove()
 	for p, t in hiddenAbove do
 		if p.Parent then
 			p.LocalTransparencyModifier = t
+			p:SetAttribute("FurnishHidden", nil)
 		end
 	end
 	table.clear(hiddenAbove)
+	for d, t in hiddenSkins do
+		if d.Parent then
+			d.LocalTransparencyModifier = t
+		end
+	end
+	table.clear(hiddenSkins)
+	for g in hiddenSigns do
+		if g.Parent then
+			g.Enabled = true
+		end
+	end
+	table.clear(hiddenSigns)
 end
 
 -- The floor point under the mouse / a touch, in the flat's frame (x, z), snapped to half studs.
