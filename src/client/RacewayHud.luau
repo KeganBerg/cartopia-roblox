@@ -110,7 +110,7 @@ local function centreBottom(r: Instance): number
 		c.ChildAdded:Connect(watch)
 	end
 	if not c.Visible then
-		return 0
+		return 0, true
 	end
 	local pad = 0
 	local list = c:FindFirstChildOfClass("UIListLayout")
@@ -129,7 +129,7 @@ local function centreBottom(r: Instance): number
 			end
 		end
 	end
-	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + hang
+	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + hang, n == 0
 end
 
 -- The HUD's corner blocks (level dial, counters, hub event pill, STORE; fuel and the top-right
@@ -137,6 +137,8 @@ end
 -- small phone's Grand Prix banner is wider than the gap between them). Any other piece on Root
 -- that sits up in a corner joins them with the attribute CornerBlock = true, set by its own code
 -- while it shows (the city minimap, client/Popups/CityMap), with RacewayHud.layout() called after.
+-- (Corner pieces whose showing/hiding lays the stack out again: one now counts only while shown.)
+local cornerWatch: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function corners(r: Instance): { { number } }
 	local out = {}
 	local scale = r:FindFirstChildOfClass("UIScale")
@@ -151,8 +153,18 @@ local function corners(r: Instance): { { number } }
 		local f = r:FindFirstChild(side)
 		if f and f:IsA("GuiObject") and f.Visible then
 			for _, k in f:GetChildren() do
-				-- (Hidden ones too: an open menu hides the ones it covers for a moment, client/Hud.)
-				if k:IsA("GuiObject") and k.AbsoluteSize.X > 0 then
+				-- (Hidden ones too while an open menu hides them for a moment, client/Hud: MenuHidden.
+				-- Not the ones a phone's drive or race mode puts away for the whole drive, nor ones
+				-- hidden by their own code, like the phone's folded second row of keys: the stack
+				-- used to leave room for those and float a gap down from the top.)
+				if k:IsA("GuiObject") and not cornerWatch[k] then
+					cornerWatch[k] = true
+					k:GetPropertyChangedSignal("Visible"):Connect(function()
+						task.defer(RacewayHud.layout)
+					end)
+				end
+				local away = k:IsA("GuiObject") and not k.Visible and k:GetAttribute("MenuHidden") ~= true
+				if k:IsA("GuiObject") and k.AbsoluteSize.X > 0 and k:GetAttribute("DriveHidden") ~= true and not away then
 					add(k)
 				end
 			end
@@ -220,15 +232,21 @@ function RacewayHud.layout()
 	if watchingDrive ~= r then
 		watchingDrive = r
 		r:GetAttributeChangedSignal("DriveTop"):Connect(RacewayHud.layout)
+		r:GetAttributeChangedSignal("DriveMode"):Connect(RacewayHud.layout)
 	end
-	local top = centreBottom(r) + GAP
+	-- With nothing in the centre column (a phone's race mode puts it away), the first card snaps
+	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it
+	-- (Kegan, 2026-12-21). (Its face rides LIFT above its frame: the face meets the line.)
+	local bottom, empty = centreBottom(r)
+	local centre = r:FindFirstChild("Center") :: GuiObject?
+	local top = (if empty and centre then centre.Position.Y.Offset elseif empty then 10 else bottom + GAP) + (if empty then LIFT else 0)
 	local blocks = corners(r)
 	local y = top
 	local stackBottom = 0
 	local qy = top
 	for _, name in { "RatJoeBar", "SideQuestBanner", "SideQuestTracker", "ArenaScore" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
-		if q and q:IsA("GuiObject") then
+		if q and q:IsA("GuiObject") and q.Visible then
 			qy = clearTop(r, q, qy, blocks)
 			setTop(q, qy)
 			qy = bottomOf(q) + GAP + LIFT

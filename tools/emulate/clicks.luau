@@ -1346,7 +1346,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			local tl = root:FindFirstChild("Toasts")
 			local sb = root:GetAttribute("StackBottom")
 			if tl and tl.AnchorPoint.Y == 0 and type(sb) == "number" then
-				tl.Position = roblox.UDim2.new(0.5, 0, 0, math.max(120, sb))
+				tl.Position = roblox.UDim2.new(0.5, 0, 0, sb)
 			end
 			if hudArg.ctx.coverHud then
 				hudArg.ctx.coverHud()
@@ -1451,6 +1451,13 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 	end
 	_G.overlapState = function(name)
 		local mini = root:FindFirstChild("CityMinimap")
+		-- (Side Quest cards stay away in a race, client/SideQuests; the stand-in tracker too.)
+		local stand = root:FindFirstChild("SideQuestTracker")
+		if stand and emu.require(client.RaceLock).active() then
+			stand.Visible = false
+		elseif stand then
+			stand.Visible = true
+		end
 		settle()
 		local list = screens()
 		Ov.check("world " .. name, list, W, H)
