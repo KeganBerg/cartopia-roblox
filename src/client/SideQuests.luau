@@ -72,6 +72,7 @@ SideQuests.say = function(_id: string, _text: string) end
 local GIVER_DRAW = 700
 local MARKER_DRAW = 1000
 local CLUE_NEAR = 120
+local CLUE_ON = 14 -- standing this close to a clue's spot, it isn't drawn
 -- The quests' things (shared/QuestProps) are built within PROP_DRAW studs of the camera; the people
 -- pose every frame within FOLK_POSE.
 local PROP_DRAW = 420
@@ -194,18 +195,20 @@ end
 
 -- A secret clue's sparkle: a small glint and a few motes.
 -- (Kegan, 2026-12-21: calmer. The white neon ball bloomed into a glaring blob in the dim secret
--- areas; now a small, half-clear, cooler glint, the motes carrying the sparkle.)
+-- areas; then a small, half-clear, cooler neon glint still bloomed into a pale ball on a phone in
+-- the Catacombs (Studio check), so now no neon at all: a plain soft glint, the motes carrying the
+-- sparkle.)
 local function sparkle(parent: Instance): Part
-	local p = part(parent, "Clue", Vector3.new(0.7, 0.7, 0.7), CFrame.identity, "#7fc4d6", Enum.PartType.Ball, Enum.Material.Neon)
-	p.Transparency = 0.45
+	local p = part(parent, "Clue", Vector3.new(0.5, 0.5, 0.5), CFrame.identity, "#8ccfe0", Enum.PartType.Ball, Enum.Material.SmoothPlastic)
+	p.Transparency = 0.35
 	local e = Instance.new("ParticleEmitter")
 	e.Rate = 4
 	e.Lifetime = NumberRange.new(1.2, 2)
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.SpreadAngle = Vector2.new(180, 180)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
-	e.LightEmission = 0.6
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.LightEmission = 0.3
 	e.Color = ColorSequence.new(Color3.fromHex("#bfefff"))
 	e.Parent = p
 	return p
@@ -666,6 +669,9 @@ function SideQuests.start()
 			local function far(x: number, z: number): number
 				return Vector2.new(x - eye.X, z - eye.Z).Magnitude
 			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local feet = root and root.Position
 			-- The quests' people and things: built near (givers from further: their ❗ shows far),
 			-- while their step shows them. One that goes as you reach it (a cow found, a hat picked
 			-- up) goes in a puff of sparkles.
@@ -724,7 +730,10 @@ function SideQuests.start()
 				if q.secret and step < Quests.DONE and not (q.giver and step == 0) then
 					local s = q.steps[math.max(1, step)]
 					local close = s ~= nil and far(s.x, s.z) < CLUE_NEAR
-					if s and (close or (step <= 1 and not s.hidden)) and far(s.x, s.z) < MARKER_DRAW then
+					-- (Not on a spot you're standing on, like a Catacombs level's arrival: it only
+					-- hung over your head there.)
+					local onIt = s ~= nil and feet ~= nil and Vector2.new(s.x - feet.X, s.z - feet.Z).Magnitude < CLUE_ON and math.abs(s.y - feet.Y) < 12
+					if s and not onIt and (close or (step <= 1 and not s.hidden)) and far(s.x, s.z) < MARKER_DRAW then
 						cx, cy, cz = s.x, s.y, s.z
 					end
 				end

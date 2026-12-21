@@ -57,7 +57,9 @@ local INDOOR = {
 	brightness = 0,
 	exposure = -0.15,
 	bloom = 0.75,
-	threshold = 1.35,
+	-- (Over 1.35 it bloomed lamp-lit skin into glowing yellow hands and necks, Studio phone check
+	-- 2026-12-21; neon bulbs and flames are far brighter and still glow. Roblox's default is 2.)
+	threshold = 1.9,
 	saturation = -0.08,
 	contrast = 0.18,
 	fog = Color3.fromHex("#08100c"),
@@ -70,7 +72,7 @@ local ARENA_LIGHT = {
 	brightness = 0,
 	exposure = -0.05,
 	bloom = 1.0,
-	threshold = 1.1,
+	threshold = 1.7,
 	saturation = 0,
 	contrast = 0.15,
 	fog = Color3.fromHex("#0a120f"),
