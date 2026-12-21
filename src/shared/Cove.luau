@@ -920,7 +920,7 @@ do
 	local list = {
 		{ "start", -53, 0, 0, 8, 14, 0, "ledge" },
 		{ "rock", -45.5, 3, -1.4, 4, 4, 0.3, "rock" }, -- (the first three: under at high tide)
-		{ "rock", -41, 7.5, -0.4, 3.6, 3.6, 0.8, "rock" },
+		{ "rock", -41, 7.5, -0.9, 3.6, 3.6, 0.8, "rock" }, -- (clearly under at high tide, not flush)
 		{ "crumble", -35.5, 5.5, -0.6, 4, 3.2, 0.2, "jetty" },
 		{ "rock", -30, 1.5, 0.6, 3.4, 3.4, 0.5, "rock" },
 		{ "hang", -24.5, -2.5, 4, 3.2, 3.2, 0.3, "cask" },
