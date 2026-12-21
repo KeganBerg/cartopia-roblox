@@ -11,6 +11,10 @@ local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Metro = require("../../src/shared/Metro")
 local TownSquare = require("../../src/shared/TownSquare")
+local Dragway = require("../../src/shared/Dragway")
+local HubCircuit = require("../../src/shared/HubCircuit")
+local StuntPark = require("../../src/shared/StuntPark")
+local SoccerField = require("../../src/shared/SoccerField")
 
 local args = { ... }
 local W = tonumber(args[1]) or 1024
@@ -277,6 +281,45 @@ do
 end
 local cityAxes = `{r1(ux - ox)},{r1(uy - oy)},{r1(vx - ox)},{r1(vy - oy)}`
 
+
+-- The Hub's venues and the corner cells beside it (Kegan, 2026-12-21: the maps showed them as bare
+-- grass): the Dragway's strip and grandstand, the Hub Circuit's lap, the stunt park and the soccer
+-- pitch. Each a world box turned to pixels as four corners, the lap as a line.
+local function box(x0: number, z0: number, x1: number, z1: number): string
+	local pts = {}
+	for _, c in { { x0, z0 }, { x1, z0 }, { x1, z1 }, { x0, z1 } } do
+		local px, py = pix(c[1], c[2])
+		table.insert(pts, `{r1(px)},{r1(py)}`)
+	end
+	return `[{table.concat(pts, ",")}]`
+end
+-- (The Dragway's frame: +u = world -x, s runs toward world -z from the start line.)
+local function dw(u0: number, u1: number, s0: number, s1: number): string
+	return box(Dragway.SX - u0, Dragway.SZ - s0, Dragway.SX - u1, Dragway.SZ - s1)
+end
+local venues = {
+	`"dragStrip":{dw(-Dragway.WALL, Dragway.WALL, -Dragway.PAD * 0.4, Dragway.END)}`,
+	`"dragPad":{dw(-Dragway.WALL, Dragway.WALL, -130, Dragway.PAD)}`,
+	`"dragStand":{dw(Dragway.GRAND.u0, Dragway.GRAND.u1, Dragway.GRAND.s0, Dragway.GRAND.s1)}`,
+	`"dragPark":{dw(Dragway.PARK.u0, Dragway.PARK.u1, Dragway.PARK.s0, Dragway.PARK.s1)}`,
+	`"dragPits":{dw(Dragway.PADDOCK.u0, Dragway.PADDOCK.u1, Dragway.PADDOCK.s0, Dragway.PADDOCK.s1)}`,
+	`"dragLine":{dw(-Dragway.WALL, Dragway.WALL, -4, 4)}`,
+	`"stunt":{box(StuntPark.CX - StuntPark.HALF, StuntPark.CZ - StuntPark.HALF, StuntPark.CX + StuntPark.HALF, StuntPark.CZ + StuntPark.HALF)}`,
+	`"soccer":{box(SoccerField.CX - SoccerField.LEN / 2, SoccerField.CZ - SoccerField.WID / 2, SoccerField.CX + SoccerField.LEN / 2, SoccerField.CZ + SoccerField.WID / 2)}`,
+}
+do
+	local lapPts = {}
+	for _, q in HubCircuit.outline(4) do
+		local px, py = pix(q[1], q[2])
+		table.insert(lapPts, `{r1(px)},{r1(py)}`)
+	end
+	table.insert(venues, `"lap":[{table.concat(lapPts, ",")}]`)
+	local ax, ay = pix(HubCircuit.START.x, HubCircuit.START.z - HubCircuit.EDGE)
+	local bx, by = pix(HubCircuit.START.x, HubCircuit.START.z + HubCircuit.EDGE)
+	table.insert(venues, `"lapStart":[{r1(ax)},{r1(ay)},{r1(bx)},{r1(by)}]`)
+	table.insert(venues, `"lapHalf":{r1(HubCircuit.HALF / step)}`)
+end
+
 local out = {
 	`\{"w":{W},"h":{H},"step":{r1(step)},`,
 	`"pitch":{r1(Landscape.PITCH / step)},"hub":{r1(320 / step)},`,
@@ -289,5 +332,5 @@ end
 table.insert(out, table.concat(hs, ","))
 table.insert(out, `],"kinds":[{table.concat(kinds, ",")}],"fields":[{table.concat(fields, ",")}],`)
 table.insert(out, `"roads":[{table.concat(roads, ",")}],"trees":[{table.concat(trees, ",")}],"farms":[{table.concat(farms, ",")}],`)
-table.insert(out, `"rings":[{table.concat(rings, ",")}],"plots":[{table.concat(plots, ",")}],"grid":[{table.concat(grid, ",")}],"parks":[{table.concat(parks, ",")}],"lots":[{table.concat(lots, ",")}],"arena":[{arenaQ}],"basin":[{basinQ}],"cityAxes":[{cityAxes}],"highway":[{table.concat(hwy, ",")}]}`)
+table.insert(out, `"rings":[{table.concat(rings, ",")}],"plots":[{table.concat(plots, ",")}],"grid":[{table.concat(grid, ",")}],"parks":[{table.concat(parks, ",")}],"lots":[{table.concat(lots, ",")}],"arena":[{arenaQ}],"basin":[{basinQ}],"cityAxes":[{cityAxes}],"highway":[{table.concat(hwy, ",")}],"venues":\{{table.concat(venues, ",")}}}`)
 print(table.concat(out))

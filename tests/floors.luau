@@ -84,7 +84,7 @@ return function(test)
 
 	test("floors: apartment storeys are separate flats behind shut doors, one show home, nobody inside", function()
 		for _, kind in { "apartments", "lofts" } do
-			for _, size in { { 140, 140 }, { 120, 80 }, { 72, 110 } } do
+			for _, size in { { 140, 140 }, { 150, 112 }, { 112, 150 } } do
 				local f = { label = "9", name = "x", kind = kind, y = 0, x = 0, z = 0, yaw = 0, W = size[1], D = size[2], seed = 77 }
 				local pieces, people = Floors.room(f)
 				local doors, shows, walls = 0, 0, 0
@@ -100,7 +100,7 @@ return function(test)
 			end
 		end
 		-- A floor too shallow for two rows of flats is planned as offices instead.
-		assert(Floors.flatsTier(140, 60) == nil and Floors.flatsTier(140, 72) == "loft" and Floors.flatsTier(90, 140) == "apartment")
+		assert(Floors.flatsTier(140, 60) == nil and Floors.flatsTier(140, 92) == "loft" and Floors.flatsTier(110, 140) == "apartment")
 	end)
 
 	test("roofs: every tower's roof reaches its edge, a parapet round it, the sign clear of the eave", function()

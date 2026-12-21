@@ -12,7 +12,7 @@
 local HomeBand = {}
 
 HomeBand.STOREY = 14 -- shared/Floors.STOREY: floor to floor
-HomeBand.MIN_DEEP = 96 -- the top mass along b (two rows of flats, corridors and the lift hall)
+HomeBand.MIN_DEEP = 110 -- the top mass both ways at least (two rows of City Apartments, corridors and the lift hall)
 HomeBand.MIN_WIDE = 80 -- the top mass along a (a penthouse's plan and its glass)
 HomeBand.MIN = 6 -- storeys of homes at least
 HomeBand.LOFTS = 2 -- the first storeys over the podium are lofts
@@ -34,7 +34,7 @@ function HomeBand.of(tower: { [string]: any }): Band?
 		return nil
 	end
 	local s = segs[#segs]
-	if s[6] < HomeBand.MIN_DEEP or s[5] < HomeBand.MIN_WIDE then
+	if math.min(s[5], s[6]) < HomeBand.MIN_DEEP or s[5] < HomeBand.MIN_WIDE then
 		return nil
 	end
 	local S = HomeBand.STOREY
