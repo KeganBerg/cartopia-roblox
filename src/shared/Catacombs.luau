@@ -480,7 +480,7 @@ local function torch(list: { Piece }, f: Frame, a: number, y: number, colour: st
 		-- a socket on its top, an iron hoop round the handle pinned back to the wall.)
 		put(list, f, "Corbel", "Block", a, y - 1.75, 0.65, 1.2, 0.5, 1.3, corbel.c, corbel.m, {})
 		put(list, f, "CorbelFoot", "Wedge", a, y - 2.25, 0.4, 0.9, 0.5, 0.8, corbel.c, corbel.m, { rx = math.pi })
-		put(list, f, "TorchSocket", "Cylinder", a, y - 1.42, 0.95, 0.16, 0.42, 0.42, IRON, "Metal", {})
+		put(list, f, "TorchSocket", "Cylinder", a, y - 1.42, 0.95, 0.16, 0.42, 0.42, IRON, "Metal", { rz = HALF_PI })
 		put(list, f, "Bracket", "Block", a, y - 0.62, 0.48, 0.16, 0.16, 0.8, IRON, "Metal", {})
 	else
 		put(list, f, "TorchPlate", "Block", a, y - 1.2, 0.06, 0.6, 0.9, 0.12, IRON, "Metal", {})
@@ -931,9 +931,47 @@ function Catacombs.cell1Pieces(i: number, j: number): { Piece }
 		for _, d in DIRS do
 			if not opens[`{d[1]},{d[2]}`] then
 				local yaw = math.atan2(-d[1], -d[2])
-				-- (On the bone bank's face, 0.6 out from the wall: its plate was buried in the bones.)
-				local wf = frame(f.x + d[1] * (HALF1 - 0.6), y, f.z + d[2] * (HALF1 - 0.6), yaw)
-				torch(out, wf, if hash(seed, 41, 1) < 0.5 then -3 else 3, 7.4)
+				-- On whatever face is really there: a bone bank's, 0.6 out, where this wall has one
+				-- behind the torch, else the wall's own (at 0.6 out everywhere, a third of them hung
+				-- in the air; at the wall everywhere, the rest were buried in bones).
+				local w0 = frame(f.x + d[1] * HALF1, y, f.z + d[2] * HALF1, yaw)
+				local cy0, sy0 = math.cos(yaw), math.sin(yaw)
+				-- Along the wall: its usual side, else the other, else further out, so it never
+				-- hangs over a plaque or a collapse's prop.
+				local s0 = if hash(seed, 41, 1) < 0.5 then -1 else 1
+				local ta: number? = nil
+				for _, try in { s0 * 3, -s0 * 3, s0 * 4.3, -s0 * 4.3 } do
+					local tx, tz = w0.x + try * cy0 + 0.5 * sy0, w0.z - try * sy0 + 0.5 * cy0
+					local blocked = false
+					for _, q in out do
+						if (q.n == "Plaque" or q.n == "PlaqueRim" or q.n == "Prop" or q.n == "Niche" or q.n == "Ledge") and math.abs(q.y - (y + 6.5)) < q.h / 2 + 1.6 and (tx - q.x) ^ 2 + (tz - q.z) ^ 2 < (math.max(q.w, q.d) / 2 + 0.8) ^ 2 then
+							blocked = true
+							break
+						end
+					end
+					if not blocked then
+						ta = try
+						break
+					end
+				end
+				if not ta then
+					continue -- (a wall-wide plaque: the torch goes on the next wall round)
+				end
+				local px, pz = w0.x + ta * cy0 + 0.3 * sy0, w0.z - ta * sy0 + 0.3 * cy0
+				local out0 = 0
+				for _, q in out do
+					if q.n == "BoneBank" and math.abs(q.y - (y + 6.2)) < q.h / 2 then
+						local dx, dz = px - q.x, pz - q.z
+						-- (In the bank's own axes: x is (r1, r7), z is (r3, r9) in world.)
+						local u, v = dx * q.r[1] + dz * q.r[7], dx * q.r[3] + dz * q.r[9]
+						if math.abs(u) < q.w / 2 and math.abs(v) < q.d / 2 + 0.05 then
+							out0 = 0.6
+							break
+						end
+					end
+				end
+				local wf = frame(f.x + d[1] * (HALF1 - out0), y, f.z + d[2] * (HALF1 - out0), yaw)
+				torch(out, wf, ta, 7.4)
 				break
 			end
 		end
@@ -1054,7 +1092,7 @@ local function level1Extras(): { Piece }
 		candle(out, ef, math.cos(ang) * 5.6, 0, math.sin(ang) * 5.6, 1.4, true, false)
 	end
 	put(out, ef, "ShaftGlow", "Block", 0, -3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#3f6f8f", range = 14, brightness = 0.8 } })
-	put(out, ef, "ShaftSign", "Block", 0, 8.4, -HALF1 + 0.6, 6, 1.6, 0.3, "#9a907b", "Limestone", { text = "DEEPER", textFace = "Back", tc = "#1e1a15", font = "serif" })
+	put(out, ef, "ShaftSign", "Block", 0, 8.4, -HALF1 + 0.15, 6, 1.6, 0.3, "#9a907b", "Limestone", { text = "DEEPER", textFace = "Back", tc = "#1e1a15", font = "serif" })
 	-- (Standing on the rim's lip, its tablet against the end wall.)
 	prizeChest(out, frame(x + ei, y + 0.6, z + ej - 3.3, 0), 1, "BONE COLLECTOR TITLE + COINS + 10 GEMS")
 	Catacombs.L1_DOWN = spot(1, ei, 3, ej)
@@ -1350,7 +1388,7 @@ local function dress(out: { Piece }, level: number, kind: string)
 					-- Obsidian: a skull sconce with a flame.
 					if r < 0.5 then
 						skull(out, f, ma, 7, pm + 0.5, 1, "#bfb294", 0, true)
-						put(out, f, "SconceFlame", "Egg", ma, 8.2, pm + 0.6, 0.5, 0.9, 0.5, "#ff7a2a", "Neon", { fx = "flame", fine = true })
+						put(out, f, "SconceFlame", "Egg", ma, 7.95, pm + 0.6, 0.5, 0.9, 0.5, "#ff7a2a", "Neon", { fx = "flame", fine = true })
 					end
 				end
 			end
@@ -1513,10 +1551,9 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 0.84, 1.35, 0.84, "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
 				end
 			else
-				-- A basalt column out of the lava, its top cooled, its sides glowing at the foot.
+				-- A basalt column out of the lava, its top cooled (no glowing band round its foot: it read as a flat orange strip; the lava's own light does that).
 				put(out, f, "Column", "Block", 0, -9, 0, h.w, 18, h.d, "#2a201d", "Basalt", { solid = true, ry = 0.1 })
 				put(out, f, "ColumnTop", "Block", 0, -0.12, 0, h.w + 0.2, 0.25, h.d + 0.2, "#3b2d28", "Basalt", { solid = true, fine = true })
-				put(out, f, "Glow", "Block", 0, -5.5, 0, h.w + 0.12, 1.2, h.d + 0.12, "#ff6a1f", "Neon", { t = 0.35, fine = true })
 				-- Shorter columns grown against it (basalt cools in clusters), well under its top, and
 				-- the cooling cracks across the top, faintly hot.
 				local seed = math.floor(h.x * 7 + h.z * 13)
@@ -1952,7 +1989,8 @@ local function level2(): { Piece }
 		put(out, df, "DownJamb", "Block", e * 3.6, 4, -0.2, 1.2, 8, 1.2, "#7c7464", "Limestone", {})
 		skull(out, df, e * 3.6, 9.8, -0.1, 1, BONE, 0, false)
 	end
-	torch(out, df, 5.5, 6)
+	-- (On the wall itself, a stud behind the jambs' faces: on df it hung in the air.)
+	torch(out, frame(ox + 370, oy + 7.4, oz + 162, -HALF_PI), 5.5, 6)
 	Catacombs.L2_DOWN = spot(2, 365, 10.4, 162)
 	-- The prize chest on the ledge's north side, clear of the archway.
 	prizeChest(out, frame(ox + 362, oy + 7.4, oz + 165.4, math.pi), 2, "BONECRUSHER HEARSE + COINS + 15 GEMS")
@@ -2410,7 +2448,7 @@ local function level3(): { Piece }
 				end
 				put(out, f, "Bowl", "Cylinder", c0 + 3.4, 0.2, 241.6, 0.4, 0.9, 0.9, "#5a5048", "Metal", { rz = HALF_PI, fine = true })
 			end
-			put(out, f, "Bucket", "Cylinder", c0 + 2, 0.6, 241, 1.2, 1, 1, "#4a4038", "Metal", { fine = true })
+			put(out, f, "Bucket", "Cylinder", c0 + 2, 0.6, 241, 1.2, 1, 1, "#4a4038", "Metal", { rz = HALF_PI, fine = true })
 		end
 	end
 	-- (The cell blocks' corridors: a gap in their z1 wall for each cell's barred front.)
@@ -2430,7 +2468,7 @@ local function level3(): { Piece }
 	for _, tx in { 82, 158 } do
 		torch(out, frame(ox + tx, oy, oz + 212, 0), 0, 7)
 	end
-	page(out, frame(ox + 120, oy, oz + 225, math.pi), 0, 5, 0.1, Catacombs.JOURNAL[5], 2.8, 1.9)
+	page(out, frame(ox + 120, oy, oz + 226, math.pi), 0, 5, 0.03, Catacombs.JOURNAL[5], 2.8, 1.9)
 	-- The spike corridor (south, x 100..140 then z 20..90): five strips of floor spikes, each up on
 	-- its own beat; lever 2 in the torture room at its end.
 	room(out, 3, 112, 30, 128, 90, 12, { { side = "z1", at = 120, width = 8, height = 10 }, { side = "z0", at = 120, width = 8, height = 10 }, { side = "x1", at = 60, width = 8, height = 10 } }, DUNGEON)
@@ -2548,7 +2586,7 @@ local function level3(): { Piece }
 	end
 	put(out, f, "Shields", "Cylinder", 244, 6, 46.2, 0.3, 2.6, 2.6, "#6a1414", "Metal", { rz = HALF_PI, ry = HALF_PI, fine = true })
 	torch(out, frame(ox + 240, oy, oz + 74, math.pi), 0, 7)
-	page(out, frame(ox + 236, oy, oz + 47, 0), 0, 5, 0.1, Catacombs.JOURNAL[6], 2.8, 1.9)
+	page(out, frame(ox + 236, oy, oz + 46, 0), 0, 5, 0.03, Catacombs.JOURNAL[6], 2.8, 1.9)
 	weaponRack(out, frame(ox + 246.5, oy, oz + 74, math.pi), 0, 0.6)
 	barrel(out, f, 233.6, 71.8, 3, 41)
 	barrel(out, f, 236.4, 72.2, 2.6, 42)
@@ -2889,14 +2927,26 @@ local function level4(): { Piece }
 	put(out, gf, "Nose", "Wedge", 0, 16.5, 1.6, 3, 3, 1.4, "#000000", "SmoothPlastic", {})
 	for k = 0, 9 do
 		local ang = math.pi * (k / 9)
-		put(out, gf, "Rune", "Block", math.cos(ang) * 13, 16 + math.sin(ang) * 12, 1.05, 1.2, 1.6, 0.1, "#ff5a1a", "Neon", { rz = ang, fine = k % 2 == 1 })
+		-- A rune cut into the arch, glowing: a stave and two or three strokes off it (each rune its
+		-- own), not a plain lit square. (Studio check, 2026-12-21: "plain orange squares".)
+		local rx, ry = math.cos(ang) * 13, 16 + math.sin(ang) * 12
+		local function stroke(dx: number, dy: number, len: number, tilt: number)
+			local c, sn = math.cos(ang), math.sin(ang)
+			put(out, gf, "Rune", "Block", rx + dx * c - dy * sn, ry + dx * sn + dy * c, 1.05, 0.14, len, 0.1, "#ff5a1a", "Neon", { rz = ang + tilt })
+		end
+		stroke(-0.2, 0, 1.6, 0)
+		stroke(0.15, 0.35, 0.7, if k % 2 == 0 then 0.8 else -0.8)
+		stroke(0.15, -0.3, 0.6, if k % 3 == 0 then -0.8 else 0.8)
+		if k % 2 == 1 then
+			stroke(0.05, 0.05, 0.5, HALF_PI)
+		end
 	end
 	-- Pikes with skulls along the shore before the gate, and spiked pillars flanking it.
 	for _, e in { -1, 1 } do
 		for k = 0, 2 do
 			local pf = frame(ox + 286 + k * 7, oy + 12, oz + 150 + e * 15, 0)
-			put(out, pf, "Pike", "Cylinder", 0, 3.5, 0, 7, 0.3, 0.3, "#2a1a12", "Wood", {})
-			put(out, pf, "PikeTip", "Wedge", 0, 7.4, 0, 0.12, 0.8, 0.3, "#5a5a5e", "Metal", { fine = true })
+			put(out, pf, "Pike", "Cylinder", 0, 3.5, 0, 7, 0.3, 0.3, "#2a1a12", "Wood", { rz = HALF_PI })
+			put(out, pf, "PikeTip", "Wedge", 0, 7.4, 0, 0.12, 0.8, 0.3, "#5a5a5e", "Metal", {})
 			skull(out, pf, 0, 6.5, 0, 0.9, "#c8b994", e * 0.4 + k * 0.2, k == 1)
 		end
 		local sp = frame(ox + gx - 4, oy + 12, oz + 150 + e * 19.5, 0)
@@ -2904,7 +2954,7 @@ local function level4(): { Piece }
 		for k = 0, 4 do
 			put(out, sp, "PillarSpike", "Wedge", -2.4, 4 + k * 4.6, 0, 1.8, 1.2, 1, "#2a1d1b", "Basalt", { rz = HALF_PI, fine = k % 2 == 1 })
 		end
-		put(out, sp, "PillarFlame", "Egg", 0, 27.8, 0, 1.68, 3.0, 1.68, "#ff7a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 30, brightness = 1.4, flicker = true } })
+		put(out, sp, "PillarFlame", "Egg", 0, 27.4, 0, 1.68, 3.0, 1.68, "#ff7a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 30, brightness = 1.4, flicker = true } })
 	end
 	put(out, gf, "GateName", "Block", 0, 29, 1.2, 14, 2, 0.3, "#1b1312", "Basalt", { text = "ABANDON HOPE", textFace = "Back", tc = "#ff6a2a", font = "serif" })
 	-- The vault (x 316..350, z 130..170): obsidian walls, the chest on a dais, the Hellhound on its
@@ -2924,14 +2974,21 @@ local function level4(): { Piece }
 	put(out, vf, "Dais", "Cylinder", 0, 0.5, 8, 1, 10, 10, "#2a1d1b", "Basalt", { rz = HALF_PI, solid = true })
 	put(out, vf, "DaisRing", "Cylinder", 0, 1.02, 8, 0.06, 9, 9, "#ff4a1a", "Neon", { rz = HALF_PI, t = 0.3 })
 	Catacombs.HELL_CAR = { x = ox + 333, y = oy + 13, z = oz + 158, yaw = 0.6, model = "hellhound" }
-	put(out, vf, "ChestBase", "Block", 0, 1.6, -9, 4.4, 2.2, 2.8, "#3a1414", "WoodPlanks", { solid = true, tag = "chest:hell" })
-	put(out, vf, "ChestLid", "Block", 0, 3.1, -9, 4.6, 0.9, 3, "#4a1a1a", "WoodPlanks", { tag = "chest:hell" })
-	put(out, vf, "ChestBand", "Block", 0, 2.2, -9, 4.7, 0.3, 3.1, "#c9a33a", "Metal", {})
-	skull(out, vf, 0, 2.2, -7.4, 0.7, "#c9a33a", 0, false)
+	put(out, vf, "ChestBase", "Block", 0, 1.1, -9, 4.4, 2.2, 2.8, "#3a1414", "WoodPlanks", { solid = true, tag = "chest:hell" })
+	put(out, vf, "ChestLid", "Block", 0, 2.6, -9, 4.6, 0.9, 3, "#4a1a1a", "WoodPlanks", { tag = "chest:hell" })
+	put(out, vf, "ChestBand", "Block", 0, 1.7, -9, 4.7, 0.3, 3.1, "#c9a33a", "Metal", {})
+	skull(out, vf, 0, 1.7, -7.4, 0.7, "#c9a33a", 0, false)
 	put(out, vf, "ChestGlow", "Block", 0, 5, -9, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb24a", range = 16, brightness = 1.2 } })
 	Catacombs.HELL_CHEST = { x = ox + 333, y = oy + 12, z = oz + 141 }
-	page(out, frame(ox + 333 + 3.4, oy + 12, oz + 141, 0), 0, 3.3, 0, Catacombs.JOURNAL[8], 2.6, 1.8)
-	page(out, frame(ox + gx - 6, oy + 12, oz + 150 + 12, math.pi), 0, 4, 0, Catacombs.JOURNAL[7], 2.6, 1.8)
+	-- The last two pages, out in the open: each nailed to an iron stake driven into the rock
+	-- (they hung in the air; Studio check 2026-12-21).
+	for _, pg in { { frame(ox + 333 + 3.4, oy + 12, oz + 141, 0), 3.3, 8 }, { frame(ox + gx - 6, oy + 12, oz + 150 + 12, math.pi), 4, 7 } } do
+		local pf, py = pg[1], pg[2]
+		put(out, pf, "PageStake", "Block", 0, (py + 0.4) / 2, -0.13, 0.2, py + 0.4, 0.2, IRON, "Metal", {})
+		put(out, pf, "PageStakeBar", "Block", 0, py + 0.98, -0.13, 1.6, 0.16, 0.16, IRON, "Metal", {})
+		put(out, pf, "PageStakeFoot", "Cylinder", 0, 0.1, -0.13, 0.2, 0.8, 0.8, "#2a1d1b", "Basalt", { rz = HALF_PI })
+		page(out, pf, 0, py, 0, Catacombs.JOURNAL[pg[3]], 2.6, 1.8)
+	end
 	for k = 0, 5 do
 		local wf = frame(ox + 318 + k * 5.5, oy + 12, oz + 168, math.pi)
 		skull(out, wf, 0, 6 + (k % 2) * 2, 0.5, 1.1, "#bfb294", 0, k % 2 == 1)
@@ -3073,7 +3130,7 @@ function Catacombs.shackPieces(): { Piece }
 	put(out, f, "ChairBack", "Block", -1.5, 3, -7.2, 1.6, 2.2, 0.2, "#4e3622", "Wood", { fine = true })
 	put(out, f, "Shelf", "Block", Wd / 2 - 0.6, 5.5, 4, 0.8, 0.2, 5, "#4e3622", "Wood", {})
 	for k = 0, 3 do
-		put(out, f, "Jar", "Cylinder", Wd / 2 - 0.6, 6.1, 2.2 + k * 1.2, 0.9, 0.6, 0.6, if k % 2 == 0 then "#6a7a4a" else "#7a5a3a", "Glass", { t = 0.2, fine = true })
+		put(out, f, "Jar", "Cylinder", Wd / 2 - 0.6, 6.1, 2.2 + k * 1.2, 0.9, 0.6, 0.6, if k % 2 == 0 then "#6a7a4a" else "#7a5a3a", "Glass", { rz = HALF_PI, t = 0.2, fine = true })
 	end
 	-- Shovels and a pick against the wall (the Gravediggers' Guild's), a coil of rope, a skull.
 	for k = 0, 2 do
@@ -3097,7 +3154,7 @@ function Catacombs.shackPieces(): { Piece }
 	for k = 0, 5 do
 		put(out, f, "LogEnd", "Cylinder", -Wd / 2 - 2.55, 0.5 + (k % 3) * 0.9, 2 + math.floor(k / 3) * 3.6, 0.1, 0.9, 0.9, "#b08a5a", "Wood", { fine = true })
 	end
-	put(out, f, "Chopping", "Cylinder", 4, 0.8, -Dd / 2 - 4, 1.6, 2, 2, "#6d4c33", "Wood", { solid = true })
+	put(out, f, "Chopping", "Cylinder", 4, 0.8, -Dd / 2 - 4, 1.6, 2, 2, "#6d4c33", "Wood", { rz = HALF_PI, solid = true })
 	put(out, f, "Axe", "Block", 4.3, 2.4, -Dd / 2 - 4, 0.2, 2.4, 0.2, "#8a6a4a", "Wood", { rz = 0.4 })
 	put(out, f, "AxeHead", "Block", 3.9, 1.7, -Dd / 2 - 4, 0.9, 0.5, 0.1, "#6a6a6e", "Metal", { rz = 0.4 })
 	put(out, f, "Barrel", "Cylinder", Wd / 2 + 1.4, 1.6, -Dd / 2 + 1.5, 3.2, 2.4, 2.4, "#5a3a22", "WoodPlanks", { rz = HALF_PI, solid = true })
@@ -3160,6 +3217,40 @@ local makeLevel: (number) -> { Piece }
 -- stronger and further, the Bone Halls' untouched.)
 Catacombs.LIGHT_BOOST = { 1, 1.5, 1.3, 1.6 }
 Catacombs.STONE_FLOOR = { 0, 0.28, 0.3, 0.3 }
+-- What a phone must still get. Phones leave out `fine` pieces; these hold other pieces up or
+-- finish their shape, and without them things floated or read as unfinished (audit 2026-12-21:
+-- braziers with no legs, tables and benches with none, banners on no rod, manacles on no staple,
+-- grates with no bars, mourners with no hands, chandeliers with no cups).
+local PHONE_KEEPS = {
+	GrateBar = true, Staple = true, Cuff = true, BannerRod = true, BannerHook = true,
+	BrazierLeg = true, BrazierFoot = true, BrazierRim = true, BenchLeg = true, TableLeg = true,
+	RackLeg = true, RackFoot = true, Axle = true, ChandSpoke = true, ChandCup = true, ChandHub = true,
+	LanternBar = true, LanternRing = true, Hands = true, Sleeve = true, RobeFoot = true,
+	WalkPost = true, CratePost = true, BarrelLid = true, Handle = true, Cross = true,
+	PivotCheek = true, ArmBand = true, PillarBase = true, PlinthCap = true, Capital = true,
+	SpireFoot = true, BridgeUnder = true, CageCap = true, HatchBand = true, Rope = true,
+}
+-- One pass over a level's pieces: keep the pieces above on phones, and make every flame that
+-- particles draw (fx "flame") clear, a small white-hot heart in its place: a solid neon egg read as
+-- a yellow blob (Kegan, 2026-12-21), the particles are the fire.
+local function finishPieces(out: { Piece })
+	local hearts = {}
+	for _, p in out do
+		local q = p :: any
+		if PHONE_KEEPS[q.n] then
+			q.fine = nil
+		end
+		if q.fx == "flame" and q.s == "Egg" and (q.t or 0) < 1 then
+			q.t = 1
+			q.m = "SmoothPlastic"
+			table.insert(hearts, { n = "FlameHeart", s = "Egg", x = q.x, y = q.y - q.h * 0.15, z = q.z, w = q.w * 0.32, h = q.h * 0.38, d = q.d * 0.32, c = "#ffe9b8", m = "Neon", t = 0.35, r = q.r, fine = q.fine, tag = q.tag })
+		end
+	end
+	for _, h in hearts do
+		table.insert(out, h :: any)
+	end
+end
+
 local function boostLights(level: number, out: { Piece })
 	local k = Catacombs.LIGHT_BOOST[level] or 1
 	if k == 1 then
@@ -3271,6 +3362,7 @@ function Catacombs.pieces(level: number): { Piece }
 			end
 		end
 		out = makeLevel(level)
+		finishPieces(out)
 		boostLights(level, out)
 		fogWalls(level, out)
 		for i, l in keep do
@@ -3288,6 +3380,7 @@ function Catacombs.pieces(level: number): { Piece }
 		end
 		before[level] = at
 		out = makeLevel(level)
+		finishPieces(out)
 		boostLights(level, out)
 		fogWalls(level, out)
 		Catacombs.PRINTS[level] = Catacombs.print(out)

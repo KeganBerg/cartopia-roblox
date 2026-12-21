@@ -1565,6 +1565,12 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 		end
 		(require(Game.store) :: any).useGame.setState(change)
 		table.insert(got, 1, `{gems} Gems`)
+		if prize.aura then
+			table.insert(got, "the Town Crown aura")
+		end
+		if prize.trophy then
+			table.insert(got, "the Top Town Trophy")
+		end
 		-- What went in, for the prize card (client/Popups/TownPrize): the car (if given), gems, crates.
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
@@ -1574,9 +1580,44 @@ function townPrize.pay(userId: number, week: string, place: number, prize: Ratin
 				bucks = gems,
 				crates = prize.crates,
 				title = prize.title == true,
+				aura = prize.aura,
+				trophy = prize.trophy,
+				keep = prize.keep,
 			}))
 		end
 		s.toast(if place > 0 then `🏆 Your town was #{place} in last week's Top Towns! +{table.concat(got, ", ")}` else `🏘️ Thanks for playing Top Towns last week! +{table.concat(got, ", ")}`)
+	end)
+end
+-- What 1st keeps for good (Kegan 2026-12-21): the Town Crown aura (worn at once), the Top Town
+-- Trophy and the "Top Town Champion" title, each given once. Tried on every join while they're
+-- last week's #1 (and waits up to a minute for their rolls and events to load), so nothing is lost
+-- if those weren't loaded when the prize was paid.
+function townPrize.keep(userId: number, prize: Ratings.Prize)
+	if not (prize.aura or prize.trophy) then
+		return
+	end
+	task.spawn(function()
+		for _ = 1, 30 do
+			local r = (QuestHooks :: any).rolls
+			local ev = (QuestHooks :: any).events
+			local rollsOk = not prize.aura or (r and r:has(userId))
+			local eventsOk = not prize.trophy or (ev and ev.recs[userId])
+			if rollsOk and eventsOk then
+				if prize.aura and not r.records[userId].auras[prize.aura] then
+					if r:grantAura(userId, prize.aura) then
+						pcall(r.wear, r, userId, prize.aura)
+					end
+				end
+				if prize.trophy then
+					pcall(ev.award, ev, userId, prize.trophy, prize.keep)
+				end
+				return
+			end
+			if not Players:GetPlayerByUserId(userId) then
+				return
+			end
+			task.wait(2)
+		end
 	end)
 end
 local function payTownPrize(player: Player)
@@ -1605,6 +1646,10 @@ local function payTownPrize(player: Player)
 	end
 	for _, r in rows do
 		if r.id == userId then
+			local top = Ratings.prizeOf(r.place)
+			if top then
+				townPrize.keep(userId, top)
+			end
 			local prize = ratings:claimPrize(week, userId, r.place)
 			if prize and towns:isOpen(userId) then
 				townPrize.pay(userId, week, r.place, prize)

@@ -62,6 +62,10 @@ function env.part(parent, name, size, cf, colour, mat, shape, solid)
 	return q
 end
 function env.sign() end
+-- (client/Sewer's caged lamp: its bulb, enough for a picture.)
+function env.cagedLamp(parent, cf, colour)
+	return env.part(parent, "Bulb", Vector3.new(1, 1, 1), cf, colour, "Neon", roblox.Enum.PartType.Ball)
+end
 function env.say() end
 function env.step()
 	return STEP

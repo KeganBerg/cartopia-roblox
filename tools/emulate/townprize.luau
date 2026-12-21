@@ -78,7 +78,7 @@ Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local CASES = {
-	first = { 1, { car = "prism", bucks = 5000, crates = { diamond = 3 }, title = true } },
+	first = { 1, { car = "prism", bucks = 5000, crates = { diamond = 3 }, title = true, aura = "towncrown", trophy = "toptown", keep = "Top Town Champion" } },
 	second = { 2, { car = "prism", bucks = 3000, crates = { diamond = 2 } } },
 	joined = { 0, { bucks = 250 } },
 }

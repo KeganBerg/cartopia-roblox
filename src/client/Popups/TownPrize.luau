@@ -13,6 +13,9 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local data = require(Game.data) :: any
 local Kit = require(script.Parent.Kit)
 local Jackpot = require(script.Parent.Jackpot)
+local SecretPrize = require(script.Parent.SecretPrize) :: any
+local TrophyPic = require(script.Parent.Parent.TrophyPic) :: any
+local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
 local TownPrize = {}
@@ -42,8 +45,37 @@ function TownPrize.show(ctx: any, place: number, got: any, done: () -> ())
 	if #cars > 0 and gems > 0 then
 		table.insert(tiles, { pic = "bucks", value = gems })
 	end
-	if got.title then
-		table.insert(tiles, { pic = "title", words = "Town of the Week", weight = 1.8 })
+	-- 1st's keepsakes (Kegan 2026-12-21): the Town Crown aura (its orb), the Top Town Trophy (its
+	-- animated picture) and the title kept for good (or, from before, the week's title).
+	if got.aura then
+		local tier = RollOdds.tierOf(got.aura, "auras")
+		local gold = Color3.fromHex(if tier then tier.color else "#ffc93a")
+		table.insert(tiles, {
+			pic = "aura",
+			label = if tier and (tier.luck or 1) > 1 then `x{tier.luck} Luck` else RollOdds.AURA_NAMES[got.aura] or "Aura",
+			colors = { gold:Lerp(Color3.new(1, 1, 1), 0.25):ToHex(), gold:Lerp(Color3.new(), 0.3):ToHex(), gold:Lerp(Color3.new(), 0.55):ToHex() },
+			weight = 1.25,
+			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				local o, conn = SecretPrize.orb(face, got.aura, size - 4, at)
+				o.ZIndex = 5
+				return conn
+			end,
+		})
+	end
+	if got.trophy then
+		table.insert(tiles, {
+			pic = "trophy",
+			label = "Trophy",
+			-- (Royal blue under the gold, so the trophy stands out.)
+			colors = { "#4a72ff", "#1f3fae", "#14246b" },
+			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				TrophyPic.draw(face, got.trophy, 4, size + 10, at, { z = 5 })
+				return nil
+			end,
+		})
+	end
+	if got.keep or got.title then
+		table.insert(tiles, { pic = "title", words = got.keep or "Town of the Week", weight = 1.8 })
 	end
 	local banner = if place == 1 then Jackpot.BANNER.gold elseif place == 2 then Jackpot.BANNER.silver elseif place == 3 then Jackpot.BANNER.bronze else Jackpot.BANNER.blue
 	Jackpot.show(ctx, {

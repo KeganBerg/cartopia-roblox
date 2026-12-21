@@ -696,7 +696,7 @@ end
 
 -- A spike hanging down from (x, y, z) (an icicle), or standing up when up.
 -- root: how much further up a hanging one starts, into the uneven rock over it (its tip stays put).
-local function spike(list: { Piece }, x: number, y: number, z: number, len: number, w: number, yaw: number, colour: string, m: string, up: boolean?, root: number?)
+local function spike(list: { Piece }, x: number, y: number, z: number, len: number, w: number, yaw: number, colour: string, m: string, up: boolean?, t: number?, root: number?)
 	if root then
 		y += root
 		len += root
@@ -704,8 +704,8 @@ local function spike(list: { Piece }, x: number, y: number, z: number, len: numb
 	local f = frame(x, y, z, rotY(yaw))
 	local sy = if up then len / 2 else -len / 2
 	local flip = if up then ID else rotZ(math.pi)
-	put(list, f, "Icicle", "Wedge", 0, sy, -w * 0.25, flip, w, len, w * 0.5, colour, m, { t = 0.2 })
-	put(list, f, "Icicle", "Wedge", 0, sy, w * 0.25, mul(rotY(math.pi), flip), w, len, w * 0.5, colour, m, { t = 0.2 })
+	put(list, f, "Icicle", "Wedge", 0, sy, -w * 0.25, flip, w, len, w * 0.5, colour, m, { t = t or 0.2 })
+	put(list, f, "Icicle", "Wedge", 0, sy, w * 0.25, mul(rotY(math.pi), flip), w, len, w * 0.5, colour, m, { t = t or 0.2 })
 end
 
 -- A lumpy boulder: a few overlapping turned blocks and a ball.
@@ -832,7 +832,7 @@ local function room(list: { Piece }, name: string, seed: number, floorColour: st
 			continue
 		end
 		local x, y, z = W(r.x + u * r.rx, r.h - 2 - (u * u + v * v) * r.h * 0.35, r.z + v * r.rz)
-		spike(list, x, y, z, 4 + 9 * hash(seed, k, 22), 1 + 1.4 * hash(seed, k, 23), hash(seed, k, 24) * math.pi, if k % 3 == 0 then "#e6f7ff" else "#bfe8ff", "Glass", nil, 1.9)
+		spike(list, x, y, z, 4 + 9 * hash(seed, k, 22), 1 + 1.4 * hash(seed, k, 23), hash(seed, k, 24) * math.pi, if k % 3 == 0 then "#e6f7ff" else "#bfe8ff", "Glass", nil, nil, 1.9)
 	end
 	FINE = false
 	-- Crystal clusters round the edge (not round a pit: they'd hang over it).
@@ -911,7 +911,7 @@ local function tunnelBetween(list: { Piece }, ra: any, rb: any, seed: number, in
 		end
 		if hash(seed, k, 11) < 0.7 then
 			local ix, iy, iz = W(px + uz * (hash(seed, k, 12) - 0.5) * 12, TUNNEL_H - 2, pz - ux * (hash(seed, k, 12) - 0.5) * 12)
-			spike(list, ix, iy, iz, 3 + 5 * hash(seed, k, 13), 1 + hash(seed, k, 14), yaw, "#d4f1ff", "Glass", nil, 0.6)
+			spike(list, ix, iy, iz, 3 + 5 * hash(seed, k, 13), 1 + hash(seed, k, 14), yaw, "#d4f1ff", "Glass", nil, nil, 0.6)
 		end
 	end
 	-- A glow strip of ice in the floor's middle, lighting the way.
@@ -1259,43 +1259,40 @@ local function buildCave(): { Piece }
 	do
 		local px, py, pz = IceCave.CAR.x, OY, IceCave.CAR.z
 		put(list, nil, "Plinth", "Cylinder", px, py + 1, pz, rotZ(math.pi / 2), 2, 28, 28, "#8aa2b8", "Marble", { solid = true })
-		put(list, nil, "IceBlock", "Block", px, py + 7.2, pz, rotY(0.5), 26, 10.4, 14, "#c4ecff", "Glass", { t = 0.32, solid = true, tag = "carIce" })
-		-- Frozen in for good, not a glass case: frosted edges, a crust of snow on top with a few
-		-- icicles off it, frost creeping up from the foot and white cracks through the faces.
+		-- The car frozen in one clean block of ice (Kegan, 2026-12-21: a jumble of slabs and chunks
+		-- read as a mess, a single clear box as a glass case). A smooth block of Ice, a layer of snow lying flat on its top (mounds sunk into it, nothing floating), a
+		-- row of icicles off its long top edges and frost banked round its foot on the plinth.
 		do
 			local ib = frame(px, py, pz, rotY(0.5))
-			local HX, HY, HZ, CY = 13, 5.2, 7, 7.2
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					put(list, ib, "IceEdge", "Block", sx * HX, CY, sz * HZ, ID, 0.7, HY * 2 + 0.1, 0.7, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
+			-- (Just over the car: it stands 4.8 high and reaches 7.2 by 4.5 from the middle.)
+			local HX, HY, HZ = 7.8, 2.8, 5
+			local base = 2 -- (the plinth's top)
+			local CY = base + HY
+			local ICE = "#a9dcf4"
+			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, ICE, "Ice", { t = 0.35, solid = true, tag = "carIce" })
+			-- Snow lying flat over the top with a small lip over the edges, and two soft mounds sunk into it.
+			put(list, ib, "Snow", "Block", 0, CY + HY + 0.3, 0, ID, HX * 2 + 0.7, 0.6, HZ * 2 + 0.7, "#f4fbff", "Snow", { tag = "carIce" })
+			for k = 1, 2 do
+				put(list, ib, "Snow", "Ball", (k - 1.5) * 6, CY + HY + 0.45, (k - 1.5) * 1.4, ypr(k, 0, 0), 5.5, 0.9, 4, "#f4fbff", "Snow", { tag = "carIce", fine = true })
+			end
+			-- Icicles hanging from under the snow lip, against the long faces: turned so their point
+			-- shows from the front (the thin side lies against the ice), solid pale ice.
+			for _, sz in { -1, 1 } do
+				for k = 1, 6 do
+					local u = -HX + 1.5 + (k - 1) * (HX * 2 - 3) / 5 + (hash(k, sz + 5) - 0.5) * 1.2
+					local w = 0.3 + hash(k, sz + 9) * 0.1
+					local wx, wy, wz = apply(ib.r, u, CY + HY, sz * (HZ + w / 2))
+					local was = FINE
+					FINE = true
+					spike(list, px + wx, py + wy, pz + wz, 0.9 + hash(k, sz + 7) * 1.1, w, 0.5 + math.pi / 2, "#d3efff", "Ice", nil, 0)
+					FINE = was
 				end
-				put(list, ib, "IceEdge", "Block", sx * HX, CY + HY, 0, ID, 0.7, 0.7, HZ * 2 - 0.5, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
 			end
+			-- Frost banked along the long faces: long, low drifts lying along the block, sunk into the plinth.
 			for _, sz in { -1, 1 } do
-				put(list, ib, "IceEdge", "Block", 0, CY + HY, sz * HZ, ID, HX * 2 - 0.5, 0.7, 0.7, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
-			end
-			put(list, ib, "SnowCrust", "Block", 0, CY + HY + 0.35, 0, ID, HX * 2 - 0.8, 0.5, HZ * 2 - 0.8, "#f4fbff", "Snow", { tag = "carIce" })
-			for k = 1, 4 do
-				local u = (hash(k, 71) - 0.5) * (HX * 2 - 6)
-				put(list, ib, "SnowCrust", "Ball", u, CY + HY + 0.6, (hash(k, 72) - 0.5) * (HZ * 2 - 5), ID, 4 + hash(k, 73) * 3, 1.1, 3 + hash(k, 74) * 2, "#f4fbff", "Snow", { tag = "carIce", fine = true })
-			end
-			for k = 1, 10 do
-				local side = if k % 2 == 0 then 1 else -1
-				local u = (hash(k, 75) - 0.5) * (HX * 2 - 2)
-				local l = 0.8 + hash(k, 76) * 1.6
-				put(list, ib, "Icicle", "Block", u, CY + HY - l / 2, side * (HZ + 0.2), ypr(hash(k, 77) * 3, 0.05, 0), 0.35, l, 0.35, "#e3f6ff", "Glass", { t = 0.15, tag = "carIce", fine = true })
-			end
-			for _, sz in { -1, 1 } do
-				put(list, ib, "Frost", "Block", 0, CY - HY + 0.9, sz * (HZ + 0.06), ID, HX * 2 - 0.4, 1.8, 0.12, "#f4fbff", "Glass", { t = 0.35, tag = "carIce", fine = true })
-			end
-			for _, sx in { -1, 1 } do
-				put(list, ib, "Frost", "Block", sx * (HX + 0.06), CY - HY + 0.9, 0, ID, 0.12, 1.8, HZ * 2 - 0.4, "#f4fbff", "Glass", { t = 0.35, tag = "carIce", fine = true })
-			end
-			for k = 1, 8 do
-				local side = if k % 2 == 0 then 1 else -1
-				local u = (hash(k, 78) - 0.5) * (HX * 2 - 4)
-				local v = CY + (hash(k, 79) - 0.5) * (HY * 2 - 3)
-				put(list, ib, "Crack", "Block", u, v, side * (HZ + 0.05), rotZ((hash(k, 80) - 0.5) * 2.4), 2.5 + hash(k, 81) * 3.5, 0.08, 0.06, "#ffffff", "Glass", { t = 0.25, tag = "carIce", fine = true })
+				for _, sx in { -1, 1 } do
+					put(list, ib, "Frost", "Ball", sx * 3.6, base, sz * (HZ + 0.2), ID, 8, 0.9, 1.8, "#eef8ff", "Snow", { tag = "carIce", fine = true })
+				end
 			end
 		end
 		put(list, nil, "Glow", "Ball", px, py + 22, pz, ID, 1, 1, 1, "#bfefff", "Neon", { t = 1, light = { colour = "#7fd8ff", range = 40, brightness = 2.5 } })
@@ -1366,7 +1363,7 @@ local function buildCave(): { Piece }
 		for k = 1, 10 do
 			local u, w = (hash(k, 90) - 0.5) * 1.5, (hash(k, 91) - 0.5) * 1.5
 			local ix, iy, iz = W(v.x + u * v.rx, v.h - 6 - (u * u + w * w) * v.h * 0.3, v.z + w * v.rz)
-			spike(list, ix, iy, iz, 10 + 12 * hash(k, 92), 1.6 + 1.6 * hash(k, 93), hash(k, 94) * 3, "#bfe8ff", "Glass", nil, 3.4)
+			spike(list, ix, iy, iz, 10 + 12 * hash(k, 92), 1.6 + 1.6 * hash(k, 93), hash(k, 94) * 3, "#bfe8ff", "Glass", nil, nil, 3.4)
 		end
 
 		-- A hop's soft glowing rim, just under its top's edge (a block w x d, or round).
@@ -2085,7 +2082,7 @@ local function buildChapter(): { Piece }
 		local u, w = (hash(k, 60) - 0.5) * 1.3, (hash(k, 61) - 0.5) * 1.3
 		local ix, iy, iz = W(FREEZE.x + u * R, FREEZE.h - 5, FREEZE.z + w * R)
 		-- (Short enough that their tips stay well over the summit's heads.)
-		spike(list, ix, iy, iz, 4 + 5 * hash(k, 62), 1.2 + 1.2 * hash(k, 63), hash(k, 64) * 3, "#bfe8ff", "Glass", nil, 1)
+		spike(list, ix, iy, iz, 4 + 5 * hash(k, 62), 1.2 + 1.2 * hash(k, 63), hash(k, 64) * 3, "#bfe8ff", "Glass", nil, nil, 1)
 	end
 	FINE = false
 
