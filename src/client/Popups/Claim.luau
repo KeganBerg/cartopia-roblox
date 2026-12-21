@@ -404,7 +404,9 @@ function Claim.start(ctx: any)
 			view = cam.ViewportSize
 		end
 		local hs = math.clamp(math.min(view.X / 1280, view.Y / 800), 0.55, 1)
-		local CARD_W, CARD_H = 384, 242
+		-- (Tall enough for the same 22 gap under See the map as over it: at 242 it sat on the
+		-- card's bottom edge and read as cut off on a phone, 2026-12-21.)
+		local CARD_W, CARD_H = 384, 256
 		-- A short, wide screen (a phone held sideways) has the card down the right; others along
 		-- the foot.
 		local side = view.X > view.Y * 1.3 and view.Y < 640

@@ -1210,8 +1210,21 @@ function GetIn.start()
 					{ if touch then "🕹️ Move the stick to drive   hold BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
 					{ drift, 3.5 },
 					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
-					{ "🌀 Or tap Warp to jump to the Hub or the Raceway", 3.5 },
+					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
+					{ if touch then "🌀 Or hop out and tap Warp to jump to the Hub or the Raceway" elseif pad then "🌀 Or use Warp to jump to the Hub or the Raceway" else "🌀 Or click Warp to jump to the Hub or the Raceway", 3.5 },
 				}
+			end
+			-- Said as the HUD's own toasts (client/Hud): sized to the screen, wrapped, under the
+			-- top-centre stack. The photo note's single line ran off a phone's screen and under
+			-- the corner cards ("Follow the road signs..." cut off, 2026-12-21 phone play-through).
+			local say = hint
+			local okHud, Hud = pcall(function()
+				return require(script.Parent:WaitForChild("Hud")) :: any
+			end)
+			if okHud and Hud.toast then
+				say = function(text: string, _secs: number?)
+					Hud.toast(text)
+				end
 			end
 			task.spawn(function()
 				task.wait(1.5)
@@ -1219,7 +1232,7 @@ function GetIn.start()
 					if not driving() then
 						return
 					end
-					hint(line[1], line[2])
+					say(line[1], line[2])
 					task.wait(line[2] + 0.4)
 				end
 			end)

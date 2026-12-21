@@ -43,14 +43,26 @@ function Kit.hudUp(): boolean
 	return g == nil or g.Enabled
 end
 
+-- (When the plot picker was last up, and how long after it the queue waits.)
+local pickedAt: number? = nil
+local SETTLE = 2.5
+
 local pump: () -> ()
 pump = function()
+	if Picking.active() then
+		pickedAt = os.clock()
+	end
 	if showing or #items == 0 or not ctxRef then
 		return
 	end
 	-- Nothing pops up over the plot picker (Popups/Claim): the queue waits (looked at again every
 	-- half second) until their town is built.
+	-- And not in the town's first moments after: the claim's confetti and the view dropping over the
+	-- new town come first (the flashing-lights warning opened under the confetti, 2026-12-21).
 	if Picking.active() then
+		return
+	end
+	if pickedAt and os.clock() - pickedAt < SETTLE then
 		return
 	end
 	local g = hudGui()
