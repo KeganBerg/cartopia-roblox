@@ -73,13 +73,20 @@ return function(test)
 				local hw, hd = (p.w or 0) / 2 + 6, (p.d or 0) / 2 + 6
 				assert(not (math.abs((p.u or 0) - u) < hw and math.abs((p.v or 0) - v) < hd and (p.y or 0) < 12), `{r.kind}'s radio stands in its camp's {p.n}`)
 			end
-			-- Its frequency is on the dial, its own, and the silo reads it out.
+			-- Its frequency is on the dial and its own, and nobody gives it away (Kegan's "real
+			-- challenge", 2026-12-21): not the silo, not the clues before the radio.
 			assert(r.freq > Star.FM_LO and r.freq < Star.FM_HI, `{r.kind}: {r.freq} off the dial`)
 			assert(not seen[r.freq], `{r.kind}: frequency shared`)
 			seen[r.freq] = true
-			local said = string.lower(q.steps[2].text)
-			local words = { ["91.3"] = "ninety one point three", ["103.7"] = "one oh three point seven", ["87.9"] = "eighty seven point nine" }
-			assert(words[string.format("%.1f", r.freq)] and string.find(said, words[string.format("%.1f", r.freq)], 1, true), `the silo doesn't read out {r.freq}`)
+			local words = { ["91.3"] = "ninety one", ["103.7"] = "one oh three", ["87.9"] = "eighty seven" }
+			local fs = string.format("%.1f", r.freq)
+			for i, st in q.steps do
+				if st == s then
+					break
+				end
+				local said = string.lower(st.text)
+				assert(not string.find(said, fs, 1, true) and not string.find(said, words[fs], 1, true), `step {i} gives {fs} away`)
+			end
 			-- The step's words give its number.
 			assert(string.find(s.text, tostring(r.number), 1, true), `{r.kind}'s words don't give {r.number}`)
 		end
@@ -90,8 +97,19 @@ return function(test)
 			assert(Star.tuned(r.kind, r.freq), `{r.kind} on its frequency isn't tuned`)
 			assert(not Star.tuned(r.kind, r.freq + 0.1) and not Star.tuned(r.kind, r.freq - 0.1), `{r.kind}: a tenth off still tunes`)
 			assert(Star.signal(r.kind, r.freq) == 1, "full signal on it")
-			assert(Star.signal(r.kind, r.freq + 0.5) > Star.signal(r.kind, r.freq + 1.5), "the signal doesn't fade")
-			assert(Star.signal(r.kind, r.freq + 3) == 0, "a signal far off")
+			assert(Star.signal(r.kind, r.freq + 0.2) > Star.signal(r.kind, r.freq + 0.3), "the signal doesn't fade")
+			assert(Star.signal(r.kind, r.freq + 0.5) == 0 and Star.signal(r.kind, r.freq - 1) == 0, "a signal heard far off (a big jump would find it)")
+			-- The other stations: music and talk, never on the voice, never the numbers.
+			local decoys = Star.DECOYS[r.kind]
+			assert(decoys and #decoys >= 2, `{r.kind}: no other stations`)
+			for _, d in decoys do
+				assert(math.abs(d[1] - r.freq) >= 1 and d[1] > Star.FM_LO and d[1] < Star.FM_HI, `{r.kind}: a station at {d[1]}`)
+				local strength, words = Star.station(r.kind, d[1])
+				assert(strength == 1 and words == d[2] and not Star.tuned(r.kind, d[1]), `{r.kind}: {d[1]} isn't another station`)
+				assert(not string.find(d[2], tostring(r.number), 1, true), `{r.kind}: a station gives the number`)
+			end
+			local strength, words = Star.station(r.kind, r.freq)
+			assert(strength == 1 and words == nil, `{r.kind}: the voice is drowned out`)
 			assert(Star.tuned(r.kind, r.freq + 0.04), "between tenths rounds to the tenth")
 		end
 		assert(not Star.tuned("nope", 90), "a radio that isn't")

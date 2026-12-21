@@ -712,13 +712,13 @@ local function build(): { Quest }
 		local h1, h2, h3 = farmToward("windmill", 1, 0.3), farmToward("orchard", -1, 0.4), farmToward("hay", 0.6, -1)
 		local steps: { Step } = {
 			spot(cx, cz, `A perfect ring pressed into the field, a star sign burned in its middle... and static, coming from the silo at {farmWords(g)}.`),
-			spot(rx, rz, `The old radio on the silo reads out numbers: 'ninety one point three... one oh three point seven... eighty seven point nine'. Then: 'watch the fields at night'. The fields out behind {farmWords(h1)}, perhaps?`),
+			spot(rx, rz, `The old radio on the silo crackles: 'the numbers are on the old sets... between the stations... listen close'. Then: 'watch the fields at night'. The fields out behind {farmWords(h1)}, perhaps?`),
 		}
 		-- Three more circles, one a night (each needs a night after the last step: server/SideQuests).
 		local more = {
 			{ h1, `Another circle, burned into the field overnight: a second star sign. Tomorrow night, look for the next one behind {farmWords(h2)}.` },
 			{ h2, `A third circle and a third sign. The last one will come tomorrow night, out behind {farmWords(h3)}.` },
-			{ h3, "The fourth circle! Four star signs now. The silo's numbers must be frequencies: try the old radios at the cliff camps, starting at Ironcrag Ranger Station." },
+			{ h3, "The fourth circle! Four star signs now. The silo said the numbers are on the old sets: find the voice on the old radios at the cliff camps, starting at Ironcrag Ranger Station. Sweep their dials slowly." },
 		}
 		for _, m in more do
 			local h = m[1]

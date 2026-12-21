@@ -101,7 +101,7 @@ for _, id in { "radio", "radioTuned", "scope", "scopeAimed" } do
 		store.useGame.setState({ level = 12 })
 		local ctx = { gui = root, open = function() end, toast = function() end }
 		if id == "radio" then
-			StarCircle.radio(ctx, "ranger", nil, nil, 92.6)
+			StarCircle.radio(ctx, "ranger", nil, nil, 100.9)
 		elseif id == "radioTuned" then
 			StarCircle.radio(ctx, "lookout", nil, nil, 103.7)
 		elseif id == "scope" then

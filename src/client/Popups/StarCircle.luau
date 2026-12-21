@@ -167,12 +167,8 @@ function StarCircle.radio(ctx: any, kind: string, remote: RemoteEvent?, done: ((
 		end
 	end
 	Kit.title(face, `📻 {r.camp}`, 16, 28)
-	-- (The silo's broadcast, written down.)
-	local notes = {}
-	for _, x in Star.RADIOS do
-		table.insert(notes, string.format("%.1f", x.freq))
-	end
-	Ui.text({ Text = `Silo numbers: {table.concat(notes, "   ")}`, Body = true, TextSize = 19, TextColor3 = INK, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 24), Parent = face })
+	-- (What to listen for: nobody gives the frequency away.)
+	Ui.text({ Text = "Somewhere on the band, a voice reads numbers.", Body = true, TextSize = 19, TextColor3 = INK, Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 24), Parent = face })
 
 	-- The readout and the signal meter.
 	local lcd = Ui.new("Frame", { Name = "Lcd", Position = UDim2.fromOffset(24, 88), Size = UDim2.fromOffset(RW - 48, 78), BackgroundColor3 = NAVY, Parent = face }, { Ui.corner(14), Ui.stroke(3, INK), Ui.gradient("#13204a", "#070b1f") })
@@ -206,15 +202,20 @@ function StarCircle.radio(ctx: any, kind: string, remote: RemoteEvent?, done: ((
 	local function show()
 		readout.Text = string.format("%.1f FM", freq)
 		needle.Position = UDim2.fromOffset(xOf(freq), 2)
-		local sig = Star.signal(kind, freq)
+		local sig, other = Star.station(kind, freq)
 		for k, b in bars do
 			b.BackgroundTransparency = if sig * 10 >= k - 0.5 then 0 else 0.8
 		end
 		if heard then
 			voice.Text = `'{string.lower(r.what)}... {r.words}'`
 			voice.TextColor3 = Color3.fromHex("#2e7d32")
+		elseif other and sig > 0.35 then
+			-- Another station: music or talk, not the numbers.
+			voice.Text = other
+			voice.TextColor3 = Color3.fromHex("#5a6b8c")
+			voice.TextTransparency = 0.5 - sig * 0.5
 		elseif sig > 0.05 then
-			voice.Text = if sig > 0.6 then "a voice, under the static..." else "kssshhh..."
+			voice.Text = if sig > 0.6 then "a voice reading numbers, under the static..." else "kssshhh..."
 			voice.TextColor3 = INK
 			voice.TextTransparency = 0.6 - sig * 0.6
 		else

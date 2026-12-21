@@ -45,8 +45,9 @@ for _, s in StarCircle.SIGNS do
 end
 
 -- The radios at the cliff camps (shared/Landscape.CAMPS kinds), in the order the chain visits
--- them. Each plays its number only on its own frequency (FM, 87.5 to 108.0, in tenths); the silo's
--- broadcast reads the three frequencies out.
+-- them. Each plays its number only on its own frequency (FM, 87.5 to 108.0, in tenths). Nobody
+-- tells you the frequencies (Kegan's "real challenge" pick, 2026-12-21: the silo used to read them
+-- out): you sweep the dial yourself, past the other stations on the band, for the voice.
 export type Radio = { kind: string, camp: string, freq: number, number: number, what: string, words: string }
 StarCircle.RADIOS = {
 	{ kind = "ranger", camp = "Ironcrag Ranger Station", freq = 91.3, number = 214, what = "Bearing", words = "two... one... four" },
@@ -68,15 +69,44 @@ function StarCircle.snapFreq(f: number): number
 	return math.clamp(math.floor(f * 10 + 0.5) / 10, StarCircle.FM_LO, StarCircle.FM_HI)
 end
 
--- How strong a radio's signal is at a dial reading: 1 on it, fading to 0 two megahertz away
--- (the meter on the dial, so you can find it by ear and eye).
+-- How far either side of a station its signal carries (megahertz): narrow, so sweeping the
+-- dial in big jumps steps right over it.
+StarCircle.WIDTH = 0.4
+
+-- The other stations each camp's set picks up (frequency, what's playing): music and talk, never
+-- the numbers, at least a megahertz from the voice.
+StarCircle.DECOYS = {
+	ranger = { { 95.6, "♪ ...the Valley Swing Hour... ♪" }, { 100.9, "...frost on the high roads tonight..." } },
+	lookout = { { 89.4, "♪ a slow old country waltz ♪" }, { 97.2, "...Highvale Farm Market, open daily..." } },
+	quarry = { { 94.1, "...lost dog, answers to Biscuit..." }, { 106.3, "♪ a brass band, crackling ♪" } },
+} :: { [string]: { { any } } }
+
+local function strength(at: number, f: number): number
+	local d = math.abs(StarCircle.snapFreq(f) - at)
+	return math.max(0, 1 - d / StarCircle.WIDTH) ^ 2
+end
+
+-- How strong a radio's own signal (the voice with the numbers) is at a dial reading: 1 on it,
+-- fading to 0 WIDTH away.
 function StarCircle.signal(kind: string, f: number): number
 	local r = StarCircle.radioByKind[kind]
 	if not r then
 		return 0
 	end
-	local d = math.abs(StarCircle.snapFreq(f) - r.freq)
-	return math.max(0, 1 - d / 2) ^ 2
+	return strength(r.freq, f)
+end
+
+-- The strongest station on a camp's set at a dial reading: its strength (the meter), and what
+-- it's playing (a decoy's words) or nil for the voice itself (or nothing there).
+function StarCircle.station(kind: string, f: number): (number, string?)
+	local best, words = StarCircle.signal(kind, f), nil
+	for _, d in StarCircle.DECOYS[kind] or {} do
+		local s = strength(d[1], f)
+		if s > best then
+			best, words = s, d[2]
+		end
+	end
+	return best, words
 end
 
 function StarCircle.tuned(kind: string, f: number): boolean
