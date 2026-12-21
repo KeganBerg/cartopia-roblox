@@ -392,9 +392,14 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 	local pal = CANVAS[(seed % #CANVAS) + 1]
 	at(0, 0, 0.12, w, h, 0.1, pal[1], "Canvas")
 	-- A simple landscape: a hill, a band of light, a sun or a moon.
-	at(0, -h * 0.25, 0.16, w, h * 0.5, 0.06, pal[2], "Paint", { tier = "fine" })
-	at((hash(seed, 1) - 0.5) * w * 0.5, h * 0.2, 0.18, w * 0.18, w * 0.18, 0.05, pal[3], "Paint", { tier = "fine" })
-	at((hash(seed, 2) - 0.5) * w * 0.6, -h * 0.05, 0.19, w * 0.3, h * 0.12, 0.05, pal[3], "Paint", { tier = "fine", rz = 0.2 })
+	-- (On phones too: without the paint the canvases were blank colour; Studio walk 2026-12-21.)
+	at(0, -h * 0.25, 0.16, w, h * 0.5, 0.06, pal[2], "Paint", {})
+	at((hash(seed, 1) - 0.5) * w * 0.5, h * 0.2, 0.18, w * 0.18, w * 0.18, 0.05, pal[3], "Paint", {})
+	at((hash(seed, 2) - 0.5) * w * 0.6, -h * 0.05, 0.19, w * 0.3, h * 0.12, 0.05, pal[3], "Paint", { rz = 0.2 })
+	-- Far hills, a dark tree, and the brush's sheen.
+	at((hash(seed, 3) - 0.5) * w * 0.4, -h * 0.02, 0.17, w * 0.55, h * 0.16, 0.05, pal[2], "Paint", { rz = -0.12, tier = "fine" })
+	at((hash(seed, 4) - 0.5) * w * 0.7, -h * 0.12, 0.2, w * 0.05, h * 0.3, 0.05, "#2b2a24", "Paint", {})
+	at(0, 0, 0.21, w, h, 0.02, "#fffaf0", "Varnish", { m = "Glass", t = 0.85, tier = "fine" })
 end
 Museum.painting = painting
 
@@ -588,12 +593,14 @@ local function shell(out: { Piece })
 		local ang = k / 12 * math.pi * 2
 		add(out, "DrumWindow", "Block", math.cos(ang) * 22.12, P + H + 5, -4 + math.sin(ang) * 22.12, 0.3, 4.4, 3.2, "#2e3f56", { m = "Glass", ry = -ang, t = 0.1 })
 	end
-	add(out, "Dome", "Ball", 0, P + H + 9, -4, 42, 30, 42, "#7fa79a", { s = "Egg", m = "Metal", tier = "far", shadow = true })
-	add(out, "DomeRib", "Ball", 0, P + H + 9.05, -4, 42.4, 30.2, 3, "#6b9083", { s = "Egg", m = "Metal" })
-	add(out, "DomeRib", "Ball", 0, P + H + 9.05, -4, 3, 30.2, 42.4, "#6b9083", { s = "Egg", m = "Metal" })
-	add(out, "Lantern", "Cylinder", 0, P + H + 26, -4, 5, 5, 5, STONE, { m = "Limestone", rz = HALF_PI, tier = "far" })
-	add(out, "LanternCap", "Ball", 0, P + H + 29, -4, 5.4, 3, 5.4, "#7fa79a", { s = "Egg", m = "Metal" })
-	add(out, "Finial", "Cylinder", 0, P + H + 31.5, -4, 3, 0.4, 0.4, GOLD, { m = "Metal", rz = HALF_PI })
+	-- (Its middle 3 over the drum and its foot on the roof: centred on the drum's top, the lower
+	-- half came down through the Grand Hall's skylight as a ball; Studio walk, 2026-12-21.)
+	add(out, "Dome", "Ball", 0, P + H + 12, -4, 42, 21, 42, "#7fa79a", { s = "Egg", m = "Metal", tier = "far", shadow = true })
+	add(out, "DomeRib", "Ball", 0, P + H + 12.05, -4, 42.4, 21.2, 3, "#6b9083", { s = "Egg", m = "Metal" })
+	add(out, "DomeRib", "Ball", 0, P + H + 12.05, -4, 3, 21.2, 42.4, "#6b9083", { s = "Egg", m = "Metal" })
+	add(out, "Lantern", "Cylinder", 0, P + H + 24.5, -4, 5, 5, 5, STONE, { m = "Limestone", rz = HALF_PI, tier = "far" })
+	add(out, "LanternCap", "Ball", 0, P + H + 27.8, -4, 5.4, 3, 5.4, "#7fa79a", { s = "Egg", m = "Metal" })
+	add(out, "Finial", "Cylinder", 0, P + H + 30.3, -4, 3, 0.4, 0.4, GOLD, { m = "Metal", rz = HALF_PI })
 end
 
 -- The public halls: the entrance hall (l 30..58), the Grand Hall under the dome (l -40..30), the
@@ -645,7 +652,7 @@ local function halls(out: { Piece })
 	for k = -2, 2 do
 		add(out, "RopePost", "Cylinder", k * 6, P + 1.6, 36, 3.2, 0.5, 0.5, GOLD, { m = "Metal", rz = HALF_PI })
 		if k < 2 then
-			add(out, "Rope", "Cylinder", k * 6 + 3, P + 2.6, 36, 5.4, 0.3, 0.3, RED, { m = "Fabric", tier = "fine" })
+			add(out, "Rope", "Cylinder", k * 6 + 3, P + 2.6, 36, 5.4, 0.3, 0.3, RED, { m = "Fabric" })
 		end
 	end
 	for k = -1, 1 do
@@ -693,7 +700,14 @@ local function halls(out: { Piece })
 		add(out, "BustNeck", "Cylinder", a, P + 9, l, 0.8, 0.8, 0.8, tone, { m = "Marble", rz = HALF_PI })
 		add(out, "BustHead", "Ball", a + f * 0.1, P + 9.9, l, 1.5, 1.8, 1.4, tone, { s = "Egg", m = "Marble" })
 		add(out, "BustHair", "Ball", a - f * 0.15, P + 10.4, l, 1.4, 1.2, 1.5, if k <= 2 then MARBLE_V else tone, { s = "Egg", m = "Marble" })
-		add(out, "BustNose", "Block", a + f * 0.78, P + 9.85, l, 0.3, 0.5, 0.26, tone, { m = "Marble", tier = "fine" })
+		-- The face: brow, nose, the eyes set in under the brow, lips. (On phones too: without them
+		-- the busts read as stacked balls; Studio walk, 2026-12-21.)
+		add(out, "BustBrow", "Block", a + f * 0.8, P + 10.25, l, 0.24, 0.22, 0.95, tone, { m = "Marble" })
+		add(out, "BustNose", "Block", a + f * 0.9, P + 9.85, l, 0.26, 0.5, 0.26, tone, { m = "Marble" })
+		for _, e in { -1, 1 } do
+			add(out, "BustEye", "Ball", a + f * 0.76, P + 10.05, l + e * 0.3, 0.12, 0.16, 0.24, "#cfc8ba", { s = "Egg", m = "Marble" })
+		end
+		add(out, "BustLips", "Block", a + f * 0.78, P + 9.45, l, 0.1, 0.12, 0.42, "#d8d0c2", { m = "Marble" })
 		add(out, "BustPlaque", "Block", a + f * 1.25, P + 5.6, l, 0.08, 0.5, 1.6, GOLD, { m = "Metal", tier = "fine" })
 	end
 	-- The centrepiece under the dome: a tall bronze urn on a round plinth.
@@ -706,7 +720,9 @@ local function halls(out: { Piece })
 	add(out, "UrnNeck", "Cylinder", 0, P + 10.2, -4, 1.4, 2.6, 2.6, BRONZE, { m = "Metal", rz = HALF_PI })
 	add(out, "UrnLip", "Cylinder", 0, P + 11, -4, 0.4, 3.6, 3.6, GOLD, { m = "Metal", rz = HALF_PI })
 	for _, e in { -1, 1 } do
-		add(out, "UrnHandle", "Block", e * 2.9, P + 9, -4, 0.4, 2.6, 0.5, GOLD, { m = "Metal", rz = e * 0.35 })
+		-- A loop handle: an arm out from the neck, then down to the shoulder.
+		add(out, "UrnHandle", "Block", e * 2.05, P + 10.35, -4, 1.8, 0.35, 0.45, GOLD, { m = "Metal" })
+		add(out, "UrnHandle", "Block", e * 2.75, P + 9.2, -4, 0.38, 2.6, 0.45, GOLD, { m = "Metal", rz = e * -0.12 })
 	end
 	for _, e in { -1, 1 } do
 		for _, l in { -26, 18 } do
