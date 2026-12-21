@@ -326,7 +326,7 @@ function ClientCove.start()
 			end
 			show("door", not hasKey)
 			show("dooropen", hasKey)
-			local coins = if open then 3 else Cove.coins(s)
+			local coins = if open then 3 else #(s.set or {})
 			for k = 1, 3 do
 				show(`slot:{k}`, coins >= k)
 			end
@@ -341,7 +341,7 @@ function ClientCove.start()
 			local vault = prompts.vault
 			if vault then
 				vault.Enabled = not open
-				vault.ActionText = if Cove.coins(s) >= 3 then "Open the vault" else `Doubloons {Cove.coins(s)}/3`
+				vault.ActionText = if Cove.coins(s) > 0 then "Set the doubloons" else "Three slots"
 			end
 			if open and not wasOpen and indoor then
 				sfx("confetti")
@@ -466,16 +466,19 @@ function ClientCove.start()
 			prompts.door = doorP
 			-- The vault's round door.
 			local v = Cove.VAULT_DOOR
-			local vaultP = prompt(spot(m, "VaultDoor", v.x, v.y + 4, v.z), "Open the vault", "Saltwind Vault", 11)
+			local vaultP = prompt(spot(m, "VaultDoor", v.x, v.y + 4, v.z), "Set the doubloons", "Saltwind Vault", 11)
 			vaultP.Triggered:Connect(function()
 				local s = Cove.decode(player:GetAttribute("Cove") :: string?)
-				if Cove.coins(s) < 3 then
-					toast(`The door has three slots. Doubloons: {Cove.coins(s)}/3 🪙`)
+				if Cove.coins(s) == 0 then
+					toast("The door has three slots, each the size of a doubloon 💰")
 					sfx("error")
 					return
 				end
-				if event then
-					event:FireServer("unlock", "vault")
+				-- (Its slots and the doubloons held: client/Popups/CoveVault.)
+				local popups = script.Parent:FindFirstChild("Popups")
+				local card = popups and popups:FindFirstChild("CoveVault")
+				if card then
+					(require(card :: any) :: any).open(event)
 				end
 			end)
 			prompts.vault = vaultP
@@ -541,19 +544,15 @@ function ClientCove.start()
 					if id == "key" then
 						toast("Captain Hale's Brass Key! It opens her cabin at the stern 🗝️")
 					else
-						toast(`Saltwind Doubloon {Cove.coins(s)}/3 🪙`)
+						local item = Cove.ITEMS[id]
+						toast(`The {item.name}! {item.face} ({Cove.coins(s)}/3)`)
 					end
 					sfx("sparkle")
 				elseif action == "take" and result == "locked" then
 					toast("The cabin's locked. Find the captain's key 🗝️")
 					sfx("error")
-				elseif action == "unlock" then
-					if result == "open" then
-						toast("Three doubloons click home... the Saltwind Vault swings open!")
-					elseif result == "need" then
-						toast("The door has three slots. Find all three doubloons 🪙")
-						sfx("error")
-					end
+				elseif action == "place" and result == "open" then
+					toast("Three doubloons click home... the Saltwind Vault swings open!")
 				end
 				refresh()
 			end)
@@ -617,9 +616,31 @@ function ClientCove.start()
 			end
 		end
 		local twinkle = 0
+		-- The tide (Cove.TIDE): the hold's water inside the stern half and the grotto's pool
+		-- (and what floats on them) ride up and down with it.
+		local tideBase: { [BasePart]: CFrame } = {}
+		setmetatable(tideBase :: any, { __mode = "k" })
+		local RISE = { ["tide:hold"] = Cove.TIDE.hold, ["tide:grotto"] = Cove.TIDE.grotto }
+		local lastTide = -1
+		local toldTide = false
 		RunService.Heartbeat:Connect(function(dt)
 			if not built then
 				return
+			end
+			local now = workspace:GetServerTimeNow()
+			local tide = Cove.tide(now)
+			if math.abs(tide - lastTide) > 0.001 then
+				lastTide = tide
+				for tag, rise in RISE do
+					for _, part in tagged[tag] or {} do
+						local base = tideBase[part]
+						if not base then
+							base = part.CFrame
+							tideBase[part] = base
+						end
+						part.CFrame = (base :: CFrame) + Vector3.new(0, tide * rise, 0)
+					end
+				end
 			end
 			for key in crumbles do
 				crumble(key, dt)
@@ -643,7 +664,12 @@ function ClientCove.start()
 			if not Cove.near(p.X, p.Z, 200) then
 				return
 			end
-			local course = Cove.fallAt(p.X, p.Y, p.Z)
+			-- (The first time the tide turns while they're on a course: what's happening.)
+			if not toldTide and tide > 0.02 and tide < 0.5 and (Cove.inHold(p.X, p.Z) or Cove.inGrotto(p.X, p.Y, p.Z)) then
+				toldTide = true
+				toast("🌊 The tide's coming in! The low way floods: wait for it to ebb")
+			end
+			local course = Cove.fallAt(p.X, p.Y, p.Z, now)
 			-- Off the upper rigging, once the main top's checkpoint is reached: back onto it.
 			-- (Falling, or already landed on the deck or the beach under it.)
 			if not course and checks.rig and (root.AssemblyLinearVelocity.Y < -30 or humanoid.FloorMaterial ~= Enum.Material.Air) and Cove.rigFell(p.X, p.Y - 3, p.Z, checks.rig) then

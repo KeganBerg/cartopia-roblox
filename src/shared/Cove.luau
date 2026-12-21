@@ -457,7 +457,7 @@ do
 		{ "crate", -2.5, -6.5, 2.8, 4, 4, 0.25, "crate" },
 		{ "crumble", -9.6, -4.4, 2.4, 4.4, 4.4, 0.1, "cover" },
 		{ "barrel", -14.5, -6.5, 3.2, 3.4, 3.4, 0, "barrel" },
-		{ "check", -18.5, 0.5, 3.8, 5, 5, 0, "stack" },
+		{ "check", -18.5, 0.5, 6.0, 5, 5, 0, "stack" }, -- (above high tide: Cove.TIDE)
 		{ "barrel", -18, 7, 4.4, 3.4, 3.4, 0, "barrel" },
 		{ "crate", -12, 5.5, 5, 4, 4, -0.2, "crate" },
 		{ "beam", -5, 6, 5.4, 7, 2.2, 0, "mast" },
@@ -491,10 +491,15 @@ end
 
 Cove.ITEMS = {
 	key = { name = "Brass Key", icon = "🗝️" },
-	d1 = { name = "Saltwind Doubloon", icon = "🪙" },
-	d2 = { name = "Saltwind Doubloon", icon = "🪙" },
-	d3 = { name = "Saltwind Doubloon", icon = "🪙" },
+	d1 = { name = "Anchor Doubloon", icon = "⚓", face = "⚓" },
+	d2 = { name = "Star Doubloon", icon = "⭐", face = "⭐" },
+	d3 = { name = "Lantern Doubloon", icon = "🏮", face = "🏮" },
 }
+-- The order they go in the vault's door (Kegan's "real challenge" pick, 2026-12-21). The captain's
+-- log only hints at it: first what showed the way (the star), then what held her fast (the
+-- anchor), last what lit her home (the lantern). A wrong one and all set so far drop back out.
+Cove.ORDER = { "d2", "d1", "d3" }
+Cove.LOG = "Three doubloons open my vault behind the falls. Set them as we sailed: first what showed us the way, then what held us fast through the storm, last what lit us home. Capt. R. Hale"
 Cove.IDS = { "key", "d1", "d2", "d3" }
 Cove.COINS = { "d1", "d2", "d3" }
 
@@ -603,6 +608,53 @@ function Cove.inside(x: number, y: number, z: number): boolean
 end
 
 -- ---------------------------------------------------------------------------------------------
+-- The tide (the same pick): the hold's water and the grotto's pool rise and fall on the server's
+-- clock, every PERIOD seconds: low for LOW, rising for TURN, high for HIGH, falling for TURN. At high
+-- tide the hold's low way inside the stern half (its crates and barrels) and the grotto's first
+-- rocks are under, so a
+-- crossing has to be timed. (Its checkpoints stand above high water.)
+Cove.TIDE = { period = 120, low = 45, turn = 15, high = 45, hold = 5.5, grotto = 5.6 }
+-- How high the tide is at server time t: 0 low, 1 high.
+function Cove.tide(t: number?): number
+	if not t then
+		return 0
+	end
+	local T = Cove.TIDE
+	local s = t % T.period
+	if s < T.low then
+		return 0
+	end
+	s -= T.low
+	if s < T.turn then
+		return smooth(0, 1, s / T.turn)
+	end
+	s -= T.turn
+	if s < T.high then
+		return 1
+	end
+	s -= T.high
+	return 1 - smooth(0, 1, s / T.turn)
+end
+-- The hold's water and the grotto pool's top at server time t (low tide if t is nil).
+function Cove.holdWater(t: number?): number
+	return Cove.HOLD_WATER + Cove.tide(t) * Cove.TIDE.hold
+end
+-- The water's top at (x, z) in the hold: the tide rises inside the stern half's hull (behind the
+-- broken bulkhead at her break); between the halves it's the lake's, which doesn't.
+function Cove.holdWaterAt(x: number, z: number, t: number?): number
+	local S = Cove.STERN
+	local a = S.r[1] * (x - S.x) + S.r[7] * (z - S.z)
+	return if a < 0 then Cove.holdWater(t) else Cove.HOLD_WATER
+end
+function Cove.poolAt(x: number, t: number?): number
+	-- (Only out over the pit: the Landing's ledge, where the course starts, stays dry.)
+	if x - Cove.GROTTO.x < -48 then
+		return Cove.POOL_Y
+	end
+	return Cove.POOL_Y + Cove.tide(t) * Cove.TIDE.grotto
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Falling: in the water between the halves or in the stern's hold (feet at the water's top), in
 -- the grotto's pool (Cove.POOL_Y). Returns which course's checkpoint to
 -- go back to: "hold", "grotto".
@@ -655,13 +707,14 @@ function Cove.holdFloor(x: number, z: number): number
 	return math.max(bed, y)
 end
 
-function Cove.fallAt(x: number, y: number, z: number): string?
+-- t: the server's time (the tide); low tide if nil.
+function Cove.fallAt(x: number, y: number, z: number, t: number?): string?
 	-- (Feet: the root stands 3 over them.)
 	local feet = y - 3
-	if feet < Cove.HOLD_WATER + 0.3 and feet > Cove.WATER - 12 and Cove.inHold(x, z) then
+	if feet < Cove.holdWaterAt(x, z, t) + 0.3 and feet > Cove.WATER - 12 and Cove.inHold(x, z) then
 		return "hold"
 	end
-	if Cove.inGrotto(x, y, z) and feet < Cove.POOL_Y + 0.3 then
+	if Cove.inGrotto(x, y, z) and feet < Cove.poolAt(x, t) + 0.3 then
 		return "grotto"
 	end
 	return nil
@@ -707,10 +760,10 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Each player's progress (the server keeps it; the client draws it).
 
-export type State = { have: { [string]: boolean }, open: boolean }
+export type State = { have: { [string]: boolean }, open: boolean, set: { string }? }
 
 function Cove.fresh(): State
-	return { have = {}, open = false }
+	return { have = {}, open = false, set = {} }
 end
 
 local function close(p: { x: number, y: number, z: number }, x: number, y: number, z: number, r: number): boolean
@@ -750,7 +803,39 @@ function Cove.coins(s: State): number
 	return n
 end
 
--- Opening the vault's door at (x, y, z): "open", or why not ("need": not all three doubloons).
+-- Setting doubloon id in the vault's door at (x, y, z): "set" (right, more to go), "open" (the
+-- third, in order: the door swings open), "wrong" (out of order: every one set drops back out),
+-- or why not ("far", "none": not held, "have": set already, "done": open already).
+function Cove.place(s: State, id: string, x: number, y: number, z: number): string
+	if s.open then
+		return "done"
+	end
+	local door = Cove.VAULT_DOOR
+	if not door or not close(door, x, y, z, Cove.REACH + 5) then
+		return "far"
+	end
+	if not s.have[id] or not table.find(Cove.COINS, id) then
+		return "none"
+	end
+	local set = s.set or {}
+	s.set = set
+	if table.find(set, id) then
+		return "have"
+	end
+	if Cove.ORDER[#set + 1] ~= id then
+		table.clear(set)
+		return "wrong"
+	end
+	table.insert(set, id)
+	if #set >= #Cove.ORDER then
+		s.open = true
+		return "open"
+	end
+	return "set"
+end
+
+-- Opening the vault's door at (x, y, z) with all three at once (before the order mattered; kept
+-- for the tests' and old callers' sake): "open", or why not ("need": not all three doubloons).
 function Cove.unlock(s: State, x: number, y: number, z: number): string
 	if s.open then
 		return "done"
@@ -773,7 +858,7 @@ function Cove.encode(s: State): string
 			table.insert(have, id)
 		end
 	end
-	return `have={table.concat(have, ",")};open={if s.open then 1 else 0}`
+	return `have={table.concat(have, ",")};open={if s.open then 1 else 0};set={table.concat(s.set or {}, ",")}`
 end
 
 function Cove.decode(text: string?): State
@@ -785,6 +870,13 @@ function Cove.decode(text: string?): State
 		end
 	end
 	s.open = string.match(t, "open=1") ~= nil
+	local set = {}
+	for id in string.gmatch(string.match(t, "set=([%w,]*)") or "", "%w+") do
+		if s.have[id] and table.find(Cove.COINS, id) and not table.find(set, id) then
+			table.insert(set, id)
+		end
+	end
+	s.set = set
 	return s
 end
 
@@ -827,10 +919,10 @@ do
 	-- The course, west to east over the pool. kind, x, z, top, along x, across, yaw, look.
 	local list = {
 		{ "start", -53, 0, 0, 8, 14, 0, "ledge" },
-		{ "rock", -45.5, 3, 0.6, 4, 4, 0.3, "rock" },
-		{ "rock", -41, 7.5, 1.6, 3.6, 3.6, 0.8, "rock" },
-		{ "crumble", -35.5, 5.5, 1.4, 4, 3.2, 0.2, "jetty" },
-		{ "rock", -30, 1.5, 2.4, 3.4, 3.4, 0.5, "rock" },
+		{ "rock", -45.5, 3, -1.4, 4, 4, 0.3, "rock" }, -- (the first three: under at high tide)
+		{ "rock", -41, 7.5, -0.4, 3.6, 3.6, 0.8, "rock" },
+		{ "crumble", -35.5, 5.5, -0.6, 4, 3.2, 0.2, "jetty" },
+		{ "rock", -30, 1.5, 0.6, 3.4, 3.4, 0.5, "rock" },
 		{ "hang", -24.5, -2.5, 4, 3.2, 3.2, 0.3, "cask" },
 		{ "rock", -19, -6.5, 4.6, 3.6, 3.6, 1.1, "pillar" },
 		{ "plank", -12.5, -6.5, 4.6, 6, 2.2, 0, "bridge" },

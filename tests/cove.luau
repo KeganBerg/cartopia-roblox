@@ -320,6 +320,65 @@ return function(test)
 		end
 	end)
 
+	test("cove: the tide floods the low way at high water, never a checkpoint or the start", function()
+		local T = Cove.TIDE
+		assert(Cove.tide(0) == 0 and Cove.tide(T.low + T.turn + 1) == 1, "low then high")
+		local lowS, highS = 0, 0
+		for i = 0, T.period * 4 - 1 do
+			local k = Cove.tide(i * 0.25)
+			assert(k >= 0 and k <= 1)
+			if k == 0 then
+				lowS += 0.25
+			elseif k == 1 then
+				highS += 0.25
+			end
+		end
+		assert(lowS >= 40 and highS >= 40, `low {lowS} s, high {highS} s`)
+		local high = T.low + T.turn + 5
+		for _, name in { "hold", "grotto" } do
+			local drowned = 0
+			for i, h in Cove.course(name) do
+				local wet = Cove.fallAt(h.x, h.y + 3, h.z, high) ~= nil
+				assert(Cove.fallAt(h.x, h.y + 3, h.z, 0) == nil, `{name} {i}: wet at low tide`)
+				if h.kind == "start" or h.kind == "check" or h.kind == "finish" then
+					assert(not wet, `{name} {i} ({h.kind}) floods at high tide`)
+				elseif wet then
+					drowned += 1
+				end
+			end
+			assert(drowned >= 3, `{name}: only {drowned} hops flood at high tide`)
+		end
+	end)
+
+	test("cove: the doubloons go in the vault in the log's order; a wrong one drops them all out", function()
+		local s = Cove.fresh()
+		for _, id in Cove.IDS do
+			s.have[id] = true
+		end
+		local v = Cove.VAULT_DOOR
+		assert(Cove.place(s, "d2", v.x + 40, v.y, v.z) == "far")
+		assert(Cove.place(s, Cove.ORDER[1], v.x, v.y, v.z) == "set")
+		assert(Cove.place(s, Cove.ORDER[3], v.x, v.y, v.z) == "wrong" and #s.set == 0, "out of order kept")
+		assert(Cove.place(s, Cove.ORDER[1], v.x, v.y, v.z) == "set")
+		assert(Cove.place(s, Cove.ORDER[2], v.x, v.y, v.z) == "set")
+		local back = Cove.decode(Cove.encode(s))
+		assert(#back.set == 2 and back.set[2] == Cove.ORDER[2], "set slots not kept")
+		assert(Prefs.cleanCove(Cove.encode(s)) == Cove.encode(s), "Prefs won't keep the slots")
+		assert(Cove.place(s, Cove.ORDER[3], v.x, v.y, v.z) == "open" and s.open)
+		assert(Cove.place(s, Cove.ORDER[3], v.x, v.y, v.z) == "done")
+		local none = Cove.fresh()
+		assert(Cove.place(none, "d1", v.x, v.y, v.z) == "none", "set without holding it")
+		-- Each doubloon has its own mark, and the log hints at the order.
+		local marks = {}
+		for _, id in Cove.COINS do
+			local f = Cove.ITEMS[id].face
+			assert(f and not marks[f], id)
+			marks[f] = true
+		end
+		assert(string.find(Cove.LOG, "showed us the way") and string.find(Cove.LOG, "lit us home"), "log")
+		assert(Cove.ORDER[1] == "d2" and Cove.ITEMS.d2.name == "Star Doubloon", "the star shows the way")
+	end)
+
 	test("cove: every ladder's truss has one face you can climb out at the top (nothing over you)", function()
 		-- A climber hangs ~1 to 3 studs off a truss face: a solid piece over that column stops
 		-- their head (Kegan's mainmast ladder, 2026-12-18). Some face must be clear from the

@@ -1,10 +1,11 @@
 --!strict
 -- Shipwreck Cove's items on the server (the cove is shared/Cove; client/Cove builds it and asks).
 -- Each player takes the Brass Key (the crow's nest) and the three Saltwind Doubloons (the hold, the
--- cabin: needs the key, the grotto's Lantern Ledge), then opens the vault's door with the three;
+-- cabin: needs the key, the grotto's Lantern Ledge), then sets the three in the vault's door in the
+-- captain's log's order (Cove.ORDER: a wrong one drops all set so far back out);
 -- the server checks they're really there and keeps what they hold:
 --
---   Cove  RemoteEvent  client -> server: ("take", item id) | ("unlock", "vault")
+--   Cove  RemoteEvent  client -> server: ("take", item id) | ("place", doubloon id) | ("unlock", "vault")
 --                      server -> client: (action, id, result) for the sound and the words
 --
 -- The player's "Cove" attribute holds it ("have=key,d1;open=0", shared/Cove encode); "CoveKey"
@@ -89,8 +90,11 @@ function Cove.start(remotes: Instance, keep: ((Player, string) -> ())?)
 		local result: string
 		if action == "take" and Shared.ITEMS[id] then
 			result = Shared.take(s, id, p.X, p.Y - 3, p.Z)
+		elseif action == "place" and Shared.ITEMS[id] then
+			result = Shared.place(s, id, p.X, p.Y - 3, p.Z)
 		elseif action == "unlock" and id == "vault" then
-			result = Shared.unlock(s, p.X, p.Y - 3, p.Z)
+			-- (All three at once only opens it if they're set in order: one at a time now.)
+			result = if s.open then "done" else "order"
 		else
 			return
 		end

@@ -438,7 +438,7 @@ end
 
 local function pool(list: { Piece })
 	local r = Cove.ROOMS.drowned
-	gput(list, "Pool", "Block", r.x, POOL - 0.5, r.z, ID, r.rx * 2 + 6, 1, r.rz * 2 + 6, "#0d2230", "Glass", { t = 0.15 })
+	gput(list, "Pool", "Block", r.x, POOL - 0.5, r.z, ID, r.rx * 2 + 6, 1, r.rz * 2 + 6, "#0d2230", "Glass", { t = 0.15, tag = "tide:grotto" })
 	gput(list, "PoolBed", "Block", r.x, BED - 1, r.z, ID, r.rx * 2 + 10, 2, r.rz * 2 + 10, "#141a1e", "Slate")
 	-- Pale glowing weed under the surface and a few drifting bits on it.
 	fine(true)
@@ -450,7 +450,7 @@ local function pool(list: { Piece })
 	for k = 1, 8 do
 		local a, d = hash(8, k, 1) * math.pi * 2, math.sqrt(hash(8, k, 2)) * 0.8
 		local x, z = r.x + math.cos(a) * r.rx * d, r.z + math.sin(a) * r.rz * d
-		gput(list, "Flotsam", "Block", x, POOL + 0.05, z, ypr(hash(8, k, 3) * 6), 2.4, 0.3, 0.7, "#4a3a2a", "Wood")
+		gput(list, "Flotsam", "Block", x, POOL + 0.05, z, ypr(hash(8, k, 3) * 6), 2.4, 0.3, 0.7, "#4a3a2a", "Wood", { tag = "tide:grotto" })
 	end
 	fine(false)
 end
@@ -631,7 +631,7 @@ local function vault(list: { Piece })
 		gput(list, "Stud", "Ball", dx + math.cos(a) * 4.5, 5.6 + math.sin(a) * 4.5, dz + 1.3, ID, 0.45, 0.45, 0.45, IRON, "Metal", { tag = "vaultdoor" })
 	end
 	for k = 1, 3 do
-		local a = math.pi / 2 + (k - 2) * 0.9
+		local a = math.pi / 2 - (k - 2) * 0.9 -- (filled left to right, as the vault's card shows them)
 		local sx, sy = dx + math.cos(a) * 2.6, 5.6 + math.sin(a) * 2.6
 		gput(list, "Slot", "Cylinder", sx, sy, dz + 1.4, rotY(math.pi / 2), 0.2, 1.4, 1.4, "#1a1a1a", "Metal", { tag = "vaultdoor" })
 		gput(list, "SlotCoin", "Cylinder", sx, sy, dz + 1.5, rotY(math.pi / 2), 0.16, 1.1, 1.1, GOLD, "Neon", { tag = `slot:{k}` })

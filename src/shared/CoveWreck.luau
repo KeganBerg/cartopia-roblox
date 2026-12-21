@@ -408,7 +408,7 @@ local function cabin(list: { Piece })
 	end
 	put(list, desk, "Drawers", "Block", 0, 1.6, 1.4, ID, 2.4, 1.6, 1.2, "#3a2416", "Wood")
 	put(list, desk, "Chart", "Block", -0.3, 2.78, -0.9, rotY(0.12), 2.1, 0.05, 2.4, "#e8dcb6", "Fabric", { text = "X behind the white water", textFace = "Top", tc = "#7a1f12", font = "hand" })
-	put(list, desk, "Log", "Block", 0.3, 2.82, 1.1, rotY(-0.2), 1.3, 0.12, 1.6, "#efe3c2", "Fabric", { text = "Three doubloons open my vault behind the falls. One sank with the hold, one is here, the last I left with the grotto's lantern. Capt. R. Hale", textFace = "Top", tc = "#3a2a14", font = "hand" })
+	put(list, desk, "Log", "Block", 0.3, 2.82, 1.1, rotY(-0.2), 1.3, 0.12, 1.6, "#efe3c2", "Fabric", { text = Cove.LOG, textFace = "Top", tc = "#3a2a14", font = "hand" })
 	fine(true)
 	put(list, desk, "Inkwell", "Cylinder", 0.9, 2.95, -1.6, UP, 0.4, 0.5, 0.5, "#1a1a2a", "Glass")
 	put(list, desk, "Quill", "Block", 1.0, 3.3, -1.5, ypr(0.4, 0, 0.6), 0.08, 0.9, 0.18, "#f2efe6", "Fabric")
@@ -490,6 +490,11 @@ function Wreck.coin(list: { Piece }, x: number, y: number, z: number, id: string
 	local f = K.frame(x, y, z)
 	put(list, f, "Doubloon", "Cylinder", 0, 0.08, 0, UP, 0.16, 1.1, 1.1, "#ffcf3a", "Metal", { tag = `item:{id}` })
 	put(list, f, "DoubloonFace", "Cylinder", 0, 0.17, 0, UP, 0.04, 0.8, 0.8, "#e0a91a", "Metal", { tag = `item:{id}` })
+	-- Its mark (the anchor, the compass, the lantern: the vault wants them in the log's order).
+	local face = Cove.ITEMS[id] and Cove.ITEMS[id].face
+	if face then
+		put(list, f, "DoubloonMark", "Block", 0, 0.2, 0, ID, 0.62, 0.02, 0.62, "#e0a91a", "Metal", { t = 1, text = face, textFace = "Top", tc = "#7a5410", tag = `item:{id}` })
+	end
 	put(list, f, "Glint", "Ball", 0, 0.5, 0, ID, 0.3, 0.3, 0.3, "#fff2b0", "Neon", { t = 0.2, tag = `item:{id}`, light = { colour = "#ffd34a", range = 8, brightness = 1.2 }, emit = "glint" })
 end
 
@@ -1156,7 +1161,24 @@ local function water(list: { Piece })
 		local b = Cove.beam(s) * Cove.section(0.45) - 0.6
 		local x, _, z = K.at(f, (s + s1) / 2 - Cove.BREAK_STERN, 0, 0)
 		local hx, _, hz = K.apply(f.r, 1, 0, 0)
-		put(list, nil, "HoldWater", "Block", x, y - 0.5, z, rotY(math.atan2(hx, hz) - math.pi / 2), (s1 - s) * SIZE + 0.2, 1, b * 2 * SIZE, "#1f3a40", "Glass", { t = 0.25 })
+		put(list, nil, "HoldWater", "Block", x, y - 0.5, z, rotY(math.atan2(hx, hz) - math.pi / 2), (s1 - s) * SIZE + 0.2, 1, b * 2 * SIZE, "#1f3a40", "Glass", { t = 0.25, tag = "tide:hold" })
+	end
+	-- The bulkhead at the break, stove in: what's left of it stands just over high tide (Cove.TIDE),
+	-- so the hold's water rises behind it and never stands as a wall at her broken end. Jagged
+	-- planks across her, their tops a hop over the water at low tide.
+	do
+		local top = Cove.HOLD_WATER + Cove.TIDE.hold + 0.5
+		local foot = Cove.WATER - 7
+		local hx, _, hz = K.apply(f.r, 1, 0, 0)
+		local yaw = math.atan2(hx, hz) - math.pi / 2
+		local half = Cove.beam(Cove.BREAK_STERN - 0.5) * Cove.section(0.45) * SIZE
+		local n = 7
+		for k = 1, n do
+			local w = -half + (k - 0.5) * (2 * half / n)
+			local x, _, z = K.at(f, 0.35, 0, w / SIZE)
+			local t = top + (hash(k, 9, 41) - 0.3) * 0.9
+			put(list, nil, "BrokenBulkhead", "Block", x, (foot + t) / 2, z, rotY(yaw + (hash(k, 8, 41) - 0.5) * 0.06), 0.8, t - foot, 2 * half / n + 0.05, "#3a2c1f", "WoodPlanks", { solid = true })
+		end
 	end
 	-- The aft bulkhead: down from the landing into the water.
 	local s = 16
@@ -1168,7 +1190,7 @@ local function water(list: { Piece })
 		local a = -24 + 22 * hash(k, 1, 31)
 		local w = (hash(k, 2, 31) - 0.5) * 12
 		local x, _, z = K.at(f, a, 0, w)
-		put(list, nil, "Flotsam", "Block", x, y + 0.05, z, rotY(hash(k, 3, 31) * 6), 0.4 + 1.4 * hash(k, 4, 31), 0.15, 0.4, "#5b4430", "Wood")
+		put(list, nil, "Flotsam", "Block", x, y + 0.05, z, rotY(hash(k, 3, 31) * 6), 0.4 + 1.4 * hash(k, 4, 31), 0.15, 0.4, "#5b4430", "Wood", { tag = "tide:hold" })
 	end
 	fine(false)
 end
