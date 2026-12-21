@@ -488,7 +488,8 @@ end
 -- velvet back, a lit top and a brass plaque.
 DRAW["trophy-case"] = function(k, w, d, c)
 	k:box("CaseBase", 0, 0, 0, w, 1.4, d, DARK, "Wood", true)
-	k:box("CaseGlass", 0, 1.4, 0, w - 0.2, 4.4, d - 0.2, "#cfe6f2", "Glass").t = 0.65
+	-- (Not Glass: Roblox draws nothing see-through behind Glass, so the trophy pictures hid.)
+	k:box("CaseGlass", 0, 1.4, 0, w - 0.2, 4.4, d - 0.2, "#cfe6f2", "SmoothPlastic").t = 0.82
 	k:box("CaseTop", 0, 5.8, 0, w, 0.3, d, DARK, "Wood")
 	k:box("CaseBack", 0, 1.4, d / 2 - 0.18, w - 0.3, 4.4, 0.1, "#1f2a44", "SmoothPlastic")
 	k:box("CaseShelf", 0, 3.5, 0, w - 0.3, 0.12, d - 0.4, "#eceff1", "Glass")
