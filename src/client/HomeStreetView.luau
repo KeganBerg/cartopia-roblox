@@ -49,18 +49,23 @@ local function frameOf(e: any): CFrame
 	return CFrame.new(e.f.x, e.f.y, e.f.z) * CFrame.Angles(0, e.f.yaw, 0)
 end
 
--- The shop's building over it: the "Upper" part wearing its seed's windows, round the flat.
-local function upperOf(e: any): BasePart?
+-- The shop's building over it: the "Upper" part(s) wearing its seed's windows, round the flat.
+-- (The city can build it again while you're in the flat, a new solid part: client/Farmland.)
+local function uppersOf(e: any): { BasePart }
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { folder :: any }
 	local at = frameOf(e) * CFrame.new(0, 6, e.flat.d / 2)
+	local out = {}
 	for _, part in workspace:GetPartBoundsInBox(at, Vector3.new(4, 4, 4), params) do
 		if part:IsA("BasePart") and part.Name == "Upper" and part:GetAttribute("FacadeSeed") == e.seed then
-			return part
+			table.insert(out, part)
 		end
 	end
-	return nil
+	return out
+end
+local function upperOf(e: any): BasePart?
+	return uppersOf(e)[1]
 end
 
 local function block(m: Model, name: string, cf: CFrame, size: Vector3, colour: Color3, material: Enum.Material?, solid: boolean?): BasePart
@@ -238,6 +243,24 @@ local function hide(b: Built, part: BasePart)
 	end
 end
 
+-- Its building's part built again since (streamed out and back, or rebuilt): hidden too, so it
+-- never fills the flat you're stood in.
+local function rehide(b: Built)
+	for part in b.hidden do
+		if not part.Parent then
+			b.hidden[part] = nil
+		end
+	end
+	for i = #b.guis, 1, -1 do
+		if not b.guis[i].parent.Parent then
+			table.remove(b.guis, i)
+		end
+	end
+	for _, part in uppersOf(b.e) do
+		hide(b, part)
+	end
+end
+
 local function drop(id: string)
 	local b = built[id]
 	if not b then
@@ -285,6 +308,8 @@ function HomeStreetView.enter(e: any): boolean
 		end
 		b.layout = signature(r)
 		built[e.id] = b
+	else
+		rehide(built[e.id])
 	end
 	local char = me.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -394,6 +419,9 @@ function HomeStreetView.start()
 					b = nil
 				end
 				dirty[id] = nil
+				if b then
+					rehide(b)
+				end
 				if not b and made < 1 then
 					-- (One a beat: a flat's a few hundred parts.)
 					local nb = build(w.e, w.r)

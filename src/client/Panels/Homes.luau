@@ -182,9 +182,16 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 		end
 		-- The homes, cheapest first (scrolling sideways); from a ring over a shop, only that flat.
 		local street = type(arg) == "table" and type(arg.flat) == "string" and HomeStreet.find(arg.flat) or nil
-		local tiers = if street then { street.tier } else Homes.ORDER
+		-- (From a FOR RENT door in a hallway, client/HomeView: only that flat's tier too.)
+		local doorAt = not street and type(arg) == "table" and type(arg.towerFlat) == "string" and string.match(arg.towerFlat, "^%-?%d+:([^:]+):(%w+)$") and arg.towerFlat or nil
+		local doorOf = doorAt and HomeView.tierOf(doorAt)
+		local tiers = if street then { street.tier } elseif doorOf and Homes.TIERS[doorOf] then { doorOf } else Homes.ORDER
 		if street then
 			Ui.text({ Name = "Over", Text = `🏪 OVER {string.upper(street.shop.name)}`, TextSize = 24, Stroke = 2.5, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 34), Parent = content })
+			top += 42
+		elseif doorOf and Homes.TIERS[doorOf] then
+			local floor, slot = string.match(doorAt :: string, "^%-?%d+:([^:]+):(%w+)$")
+			Ui.text({ Name = "Over", Text = `🚪 FLAT {floor}{slot}`, TextSize = 24, Stroke = 2.5, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 34), Parent = content })
 			top += 42
 		end
 		-- (Three across, and a slice of the fourth peeking in at the edge, so the row reads as one to

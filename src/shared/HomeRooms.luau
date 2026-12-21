@@ -1506,9 +1506,11 @@ function HomeRooms.inside(st: any): { Piece }
 			local k = flatKit(out, flat, f.seed + flat.u)
 			local x0, x1 = shape.door[1], shape.door[2]
 			local fw = d + 1 -- the wall's corridor face
-			k:span("FlatWall", -flat.w / 2, x0, 0, d, fw, H, WALL, nil, true)
-			k:span("FlatWall", x1, flat.w / 2, 0, d, fw, H, WALL, nil, true)
-			k:span("FlatWall", x0, x1, 9, d, fw, H - 9, WALL, nil, true)
+			-- (Up to the frame's jambs, not into them: the wall's end and the jamb's face drew in
+			-- the same place, a pale strip down the frame.)
+			k:span("FlatWall", -flat.w / 2, x0 - 0.3, 0, d, fw, H, WALL, nil, true)
+			k:span("FlatWall", x1 + 0.3, flat.w / 2, 0, d, fw, H, WALL, nil, true)
+			k:span("FlatWall", x0 - 0.3, x1 + 0.3, 9, d, fw, H - 9, WALL, nil, true)
 			k:span("DoorFrame", x0 - 0.3, x0, 0, d - 0.1, fw + 0.1, 9, "#5d4037", "Wood")
 			k:span("DoorFrame", x1, x1 + 0.3, 0, d - 0.1, fw + 0.1, 9, "#5d4037", "Wood")
 			k:span("DoorFrame", x0 - 0.3, x1 + 0.3, 8.7, d - 0.1, fw + 0.1, 0.3, "#5d4037", "Wood")
