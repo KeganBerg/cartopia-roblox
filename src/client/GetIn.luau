@@ -1293,7 +1293,7 @@ function GetIn.start()
 					{ drift, 3.5 },
 					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
 					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
-					{ if touch then "🌀 Or hop out and tap Warp to jump to the Hub or the Raceway" elseif pad then "🌀 Or use Warp to jump to the Hub or the Raceway" else "🌀 Or click Warp to jump to the Hub or the Raceway", 3.5 },
+					{ if touch then "🌀 Hop out and tap Warp to jump to the Hub or the Raceway" elseif pad then "🌀 Warp jumps you to the Hub or the Raceway" else "🌀 Click Warp to jump to the Hub or the Raceway", 3.5 },
 				}
 			end
 			-- Said as the HUD's own toasts (client/Hud): sized to the screen, wrapped, under the
