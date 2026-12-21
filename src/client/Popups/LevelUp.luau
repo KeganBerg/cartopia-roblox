@@ -280,19 +280,21 @@ local function show(ctx: any, lu: any, done: () -> ())
 	})
 	-- The number rolls: the old one slides up out of a window, the new one springs up into it.
 	local window = Ui.new("Frame", { Name = "Number", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -20, 1, -20), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4, Parent = badge })
-	local old = Ui.text({ Name = "Level", Text = tostring(if live then from else to), TextSize = 54, Size = UDim2.fromScale(1, 1), ZIndex = 4, Shadow = 3, ShadowColor = Ui.BLACK, ShadowTransparency = 0.7, Parent = window })
+	-- (One label with a dark outline, as the game's other big numbers: a separate shadow copy drifted
+	-- off the number while the badge turned and showed as a second, ghost "12", Kegan 2026-12-21.)
+	local NUM_LOOK = { TextSize = 56, Stroke = 4, StrokeColor = Color3.fromHex("#0d2a5c") }
+	local old = Ui.text({ Name = "Level", Text = tostring(if live then from else to), TextSize = NUM_LOOK.TextSize, Stroke = NUM_LOOK.Stroke, StrokeColor = NUM_LOOK.StrokeColor, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = window })
 	if live then
-		local new = Ui.text({ Name = "New", Text = tostring(to), TextSize = 54, Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 1), ZIndex = 4, Shadow = 3, ShadowColor = Ui.BLACK, ShadowTransparency = 0.7, Parent = window })
+		local new = Ui.text({ Name = "New", Text = tostring(to), TextSize = NUM_LOOK.TextSize, Stroke = NUM_LOOK.Stroke, StrokeColor = NUM_LOOK.StrokeColor, Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = window })
 		local bs = Motion.scaleOf(badge)
 		bs.Scale = 0
-		badge.Rotation = -120
+		-- It grows in without turning: rotated words draw jagged and aren't clipped by the window.
 		later(0.25, function()
-			Motion.tween(bs, 0.7, { Scale = 1 }, "Back")
-			Motion.tween(badge, 0.7, { Rotation = 0 }, "Back")
+			Motion.tween(bs, 0.6, { Scale = 1 }, "Back")
 		end)
 		later(0.8, function()
-			Motion.tween(old, 0.45, { Position = UDim2.fromScale(0, -1) }, "Cubic", "InOut")
-			Motion.tween(new, 0.55, { Position = UDim2.fromScale(0, 0) }, "Back")
+			Motion.tween(old, 0.4, { Position = UDim2.fromScale(0, -1) }, "Quint", "In")
+			Motion.tween(new, 0.5, { Position = UDim2.fromScale(0, 0) }, "Quint")
 		end)
 		-- The dashed ring turns slowly (lvl-badge-ring).
 		Motion.loop(overlay, function(_, dt: number)
