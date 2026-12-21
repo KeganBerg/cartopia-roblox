@@ -1998,8 +1998,9 @@ local function funhouse()
 		block("Mirror", cu, FLOOR_Y + 4.75, cv, w, 9.5, d, "#d2dbe0", "Glass", 0, e)
 		-- (Its frame along the top and the foot: dark wood, so the panels read as panels.)
 		local fe: { [string]: any } = { fine = true, tag = if k then `rotor:{k}` else nil }
-		block("MirrorFrame", cu, FLOOR_Y + 9.4, cv, w + (if w > d then 0 else 0.1), 0.2, d + (if d > w then 0 else 0.1), "#2a2030", "Wood", 0, fe)
-		block("MirrorFrame", cu, FLOOR_Y + 0.15, cv, w + (if w > d then 0 else 0.1), 0.3, d + (if d > w then 0 else 0.1), "#2a2030", "Wood", 0, fe)
+		-- (A hair wider, longer and taller than the glass all round, so no face lies on the glass's.)
+		block("MirrorFrame", cu, FLOOR_Y + 9.42, cv, w + (if w > d then 0.06 else 0.1), 0.22, d + (if d > w then 0.06 else 0.1), "#2a2030", "Wood", 0, fe)
+		block("MirrorFrame", cu, FLOOR_Y + 0.15, cv, w + (if w > d then 0.06 else 0.1), 0.34, d + (if d > w then 0.06 else 0.1), "#2a2030", "Wood", 0, fe)
 	end
 	for i = 1, mz.n do
 		for j = 1, mz.n do
