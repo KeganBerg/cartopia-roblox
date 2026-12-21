@@ -48,6 +48,7 @@ local TapTip = require(script.Parent.TapTip)
 local ShotMode = require(script.Parent.ShotMode)
 local GetIn = require(script.Parent.GetIn) :: any
 local Picking = require(script.Parent.Picking)
+local MenuTouch = require(script.Parent.MenuTouch)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
@@ -194,7 +195,43 @@ function Hud.start()
 	local MAX_TOASTS = 3
 	local toastN = 0
 	local shown: { { frame: Frame, text: string, n: number } } = {}
-	local function toast(text: string)
+	-- While a pop-up covers the screen (Welcome Back, the Daily Spin...), toasts wait till it's
+	-- gone: a mystery car's toast sat over Welcome Back's COLLECT ALL (Studio check, 2026-12-21).
+	-- Open menus keep theirs along the bottom (below). Ones kept waiting over 15 s are dropped.
+	local held: { { text: string, at: number } } = {}
+	local holding = false
+	local toast: (string) -> ()
+	local function covered(): boolean
+		return root:FindFirstChild("Panel") == nil and MenuTouch.open()
+	end
+	local function hold(text: string)
+		table.insert(held, { text = text, at = os.clock() })
+		while #held > MAX_TOASTS do
+			table.remove(held, 1)
+		end
+		if holding then
+			return
+		end
+		holding = true
+		task.spawn(function()
+			while covered() do
+				task.wait(0.25)
+			end
+			holding = false
+			local list = held
+			held = {}
+			for _, h in list do
+				if os.clock() - h.at <= 15 then
+					toast(h.text)
+				end
+			end
+		end)
+	end
+	function toast(text: string)
+		if covered() then
+			hold(text)
+			return
+		end
 		toastN += 1
 		local n = toastN
 		for i = #shown, 1, -1 do
