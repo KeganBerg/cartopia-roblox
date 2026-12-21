@@ -1212,7 +1212,7 @@ end
 MetroEdge.SOLID_FROM = Metro.EXIT_FROM - 30 -- along the highway (where its sides start to open)
 MetroEdge.SOLID_U = MetroEdge.ROADSIDE_U + 2 -- each side of its middle (the cliffs' foot, CLIFF_OUT, is never nearer)
 MetroEdge.SOLID_STEP = 2 -- the grid the pieces' edges lie on
-MetroEdge.SOLID_FIT = 0.12 -- how far a piece's flat top may stray from the ground's height
+MetroEdge.SOLID_FIT = 0.03 -- how far a piece's flat top may stray from the ground's height (neighbours then meet within ~0.05, too little to draw a line)
 
 -- Is (x, z)'s ground one of those parts? inset: studs further in from their edges. (Server/Landscape
 -- leaves out the Terrain columns whose middles are 3 inside, so the diagonal edge's 4-stud columns
