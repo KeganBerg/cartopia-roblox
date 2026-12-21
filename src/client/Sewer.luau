@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Sewer")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
@@ -289,6 +290,8 @@ local function sign(p: BasePart, text: string, colour: string?, face: Enum.Norma
 	end
 	label.Parent = gui
 	gui.Parent = p
+	-- (Words centred on the plate: Luckiest Guy's line box sits them high. Kegan's rule.)
+	SignText.centre(label)
 	return label
 end
 SewerClient.sign = sign
