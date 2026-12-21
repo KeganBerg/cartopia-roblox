@@ -107,6 +107,18 @@ local function make(p: any): BasePart
 		label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 		-- (The explorers' pages are handwritten.)
 		label.FontFace = Font.fromEnum(if p.font == "hand" then Enum.Font.PermanentMarker else Enum.Font.LuckiestGuy)
+		-- (Pages: the paper itself drawn on the sign, evenly lit, so the writing reads in the
+		-- cave's shade instead of dark ink on dark, cloth-looking paper.)
+		if p.font == "hand" then
+			label.BackgroundTransparency = 0
+			label.BackgroundColor3 = Color3.fromHex("#e6d8b4")
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft = UDim.new(0.06, 0)
+			pad.PaddingRight = UDim.new(0.06, 0)
+			pad.PaddingTop = UDim.new(0.08, 0)
+			pad.PaddingBottom = UDim.new(0.08, 0)
+			pad.Parent = label
+		end
 		if not p.tc then
 			local stroke = Instance.new("UIStroke")
 			stroke.Thickness = 3
