@@ -102,7 +102,7 @@ local function fill(parent: Instance, name: string, corner: number, z: number): 
 	}, { Ui.corner(corner) })
 end
 
-function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?, compact: boolean?, ownBase: boolean? }?)
+function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?, compact: boolean?, ownBase: boolean?, round: boolean? }?)
 	local o: any = opts or {}
 	local corner = o.corner or 16
 	local focus = o.focus or Vector2.new(0.5, 0.45)
@@ -110,9 +110,13 @@ function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?,
 	-- ownBase: the card keeps its own colour (no navy tint, no dark band at the bottom), with
 	-- everything else a full card has (the purchase splash's warm stage, Popups/Bought).
 	local ownBase = o.ownBase == true
+	-- round: no card edge at all (a burst floating on the screen, Popups/PackOpen). Nothing is
+	-- clipped and the round pictures fit inside the frame's circle, so they fade out to nothing
+	-- instead of stopping in a straight line at the frame's sides (Kegan 2026-12-21: no hard lines).
+	local round = o.round == true
 
 	-- Under everything else on the card (siblings draw by ZIndex; the card's own content is 1+).
-	local root = Ui.new("Frame", { Name = "RarityBg", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = card })
+	local root = Ui.new("Frame", { Name = "RarityBg", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = not round, ZIndex = 0, Parent = card })
 	-- The tinted card: rarity colour at the top, deep night at the bottom (compact cards keep their
 	-- own dark window).
 	-- Sizes below are in the card's own units: the HUD is laid out at 1280x800 and scaled to the
@@ -215,6 +219,9 @@ function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?,
 		-- to the nearest corner, less the bit the rounding takes off.
 		local fx, fy = size.X * focus.X, size.Y * focus.Y
 		local reach = math.min(math.sqrt(fx * fx + fy * fy), math.sqrt((size.X - fx) ^ 2 + fy * fy), math.sqrt(fx * fx + (size.Y - fy) ^ 2), math.sqrt((size.X - fx) ^ 2 + (size.Y - fy) ^ 2)) - corner * 0.45 - 2
+		if round then
+			reach = math.min(fx, fy, size.X - fx, size.Y - fy)
+		end
 		local at = UDim2.fromOffset(fx, fy)
 		local pop = if still then 1 else backOut(t / 0.6)
 
@@ -273,7 +280,7 @@ function RarityBg.new(card: GuiObject, opts: { corner: number?, focus: Vector2?,
 		end
 
 		-- The light sweep: crosses the card in 0.9 s, then rests.
-		if style.shine > 0 and not compact and not still then
+		if style.shine > 0 and not compact and not round and not still then
 			local k = ((t + style.shine - 0.25) % style.shine) / 0.9
 			if k <= 1 then
 				local p = -0.6 + 1.2 * ease(k) -- the band's offset, off one side to off the other
