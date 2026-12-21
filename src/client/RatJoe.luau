@@ -248,6 +248,39 @@ local function deck(f: Instance)
 	end)
 end
 
+-- Joe's gold (the vault and the Crown room): a deep gold in Foil, so it shines like metal under
+-- the torches instead of reading as flat yellow or matte plastic.
+local GOLD = "#c8952f"
+local GOLD_MAT = "Foil"
+local COIN = { "#d9a634", "#c4922c", "#e0b244" }
+
+-- A heap of gold coins `sz` high at `at` (its foot): a low mound under three rings of coins (its
+-- foot, its flank, its top) and a few loose ones round it, so it reads as coins all the way down.
+local function heap(f: Instance, at: CFrame, sz: number, seed: number)
+	local part = env.part
+	local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), at * CFrame.new(0, sz * 0.22, 0), GOLD, GOLD_MAT)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = pile
+	local R = sz * 0.8
+	local rings = { { r = 0.97, n = 10 + math.floor(sz * 2) }, { r = 0.72, n = 7 + math.floor(sz * 1.5) }, { r = 0.32, n = 4 } }
+	for ri, ring in rings do
+		for q = 1, ring.n do
+			local a = q / ring.n * math.pi * 2 + seed + ri
+			local cx, cz = math.cos(a) * R * ring.r, math.sin(a) * R * ring.r
+			-- (On the mound's surface: an ellipsoid sz/2 high, its middle sz*0.22 up.)
+			local cy = sz * 0.22 + sz * 0.5 * math.sqrt(math.max(0, 1 - ring.r * ring.r)) - 0.05
+			local tilt = (1 - ring.r) * 0.4 + ring.r * 1.1
+			part(f, "Coin", Vector3.new(0.2, 1, 1), at * CFrame.new(cx, math.max(0.12, cy), cz) * CFrame.Angles(0, a, HALF_PI - tilt + (Layout.hash(seed, q + ri * 31) - 0.5) * 0.5), COIN[(q + ri) % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
+		end
+	end
+	for q = 1, 4 do
+		local a = Layout.hash(seed, q + 90) * math.pi * 2
+		local d = R + 0.6 + Layout.hash(seed, q + 95) * 1.2
+		part(f, "Coin", Vector3.new(0.2, 1, 1), at * CFrame.new(math.cos(a) * d, 0.1, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI + 1.45), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
+	end
+end
+
 -- The King's Crown room (in a frame at its doorway on its floor, +z into the room, x across):
 -- Joe's throne at the back under his name, the crown on a velvet cushion on a pedestal in a
 -- spotlight (the quest's last step), gold heaped along the walls, open chests, gems, red banners,
@@ -255,8 +288,6 @@ end
 crownRoom = function(f: Instance, c: CFrame)
 	local part = env.part
 	local CW, CD, CH = 26, Layout.CROWN_DEPTH, 20
-	-- (A deep, warm gold: brighter gold under the spotlight and torches reads as flat yellow.)
-	local GOLD = "#b8862a"
 	part(f, "CrownFloor", Vector3.new(CW, 2.4, CD + 1), c * CFrame.new(0, -1.2, CD / 2), "#2e2438", "Marble", nil, true)
 	part(f, "CrownCeiling", Vector3.new(CW + 2.8, 1.4, CD + 2), c * CFrame.new(0, CH + 0.7, CD / 2), "#3a2a20", "Brick", nil, true).CanQuery = true
 	for _, s in { -1, 1 } do
@@ -266,30 +297,30 @@ crownRoom = function(f: Instance, c: CFrame)
 	-- A red carpet from the door to the throne, gold edged.
 	part(f, "Carpet", Vector3.new(6, 0.1, CD - 3), c * CFrame.new(0, 0.05, CD / 2 - 0.5), "#8e1b2b", "Fabric")
 	for _, s in { -1, 1 } do
-		part(f, "CarpetEdge", Vector3.new(0.35, 0.12, CD - 3), c * CFrame.new(s * 3.1, 0.06, CD / 2 - 0.5), GOLD, "Metal")
+		part(f, "CarpetEdge", Vector3.new(0.35, 0.12, CD - 3), c * CFrame.new(s * 3.1, 0.06, CD / 2 - 0.5), GOLD, GOLD_MAT)
 	end
 	-- The throne.
 	local th = c * CFrame.new(0, 0, CD - 4)
 	part(f, "ThroneStep", Vector3.new(11, 1, 7), th * CFrame.new(0, 0.5, 0.5), "#4b3a55", "Marble", nil, true)
-	part(f, "ThroneSeat", Vector3.new(6.4, 2.6, 4.4), th * CFrame.new(0, 2.3, 0.6), GOLD, "Metal", nil, true)
+	part(f, "ThroneSeat", Vector3.new(6.4, 2.6, 4.4), th * CFrame.new(0, 2.3, 0.6), GOLD, GOLD_MAT, nil, true)
 	part(f, "ThroneCushion", Vector3.new(5.6, 0.7, 3.8), th * CFrame.new(0, 3.9, 0.4), "#a3192c", "Fabric")
-	part(f, "ThroneBack", Vector3.new(6.4, 10, 1.2), th * CFrame.new(0, 6.6, 2.6), GOLD, "Metal", nil, true)
+	part(f, "ThroneBack", Vector3.new(6.4, 10, 1.2), th * CFrame.new(0, 6.6, 2.6), GOLD, GOLD_MAT, nil, true)
 	part(f, "ThroneVelvet", Vector3.new(4.6, 7.4, 0.2), th * CFrame.new(0, 6.6, 1.95), "#a3192c", "Fabric")
 	for _, s in { -1, 1 } do
-		part(f, "ThroneArm", Vector3.new(0.9, 1.4, 4.4), th * CFrame.new(s * 3.4, 4.2, 0.6), GOLD, "Metal")
-		part(f, "Finial", Vector3.new(1.2, 1.2, 1.2), th * CFrame.new(s * 2.9, 12.1, 2.6), GOLD, "Metal", Enum.PartType.Ball)
+		part(f, "ThroneArm", Vector3.new(0.9, 1.4, 4.4), th * CFrame.new(s * 3.4, 4.2, 0.6), GOLD, GOLD_MAT)
+		part(f, "Finial", Vector3.new(1.2, 1.2, 1.2), th * CFrame.new(s * 2.9, 12.1, 2.6), GOLD, GOLD_MAT, Enum.PartType.Ball)
 		part(f, "ThroneGem", Vector3.new(0.7, 0.7, 0.7), th * CFrame.new(s * 3.4, 5, -1.6), "#e53935", "Neon", Enum.PartType.Ball)
 	end
-	part(f, "ThroneTop", Vector3.new(2, 2, 2), th * CFrame.new(0, 12.4, 2.6) * CFrame.Angles(0, math.pi / 4, math.pi / 4), GOLD, "Metal")
+	part(f, "ThroneTop", Vector3.new(2, 2, 2), th * CFrame.new(0, 12.4, 2.6) * CFrame.Angles(0, math.pi / 4, math.pi / 4), GOLD, GOLD_MAT)
 	local name = part(f, "KingSign", Vector3.new(12, 2.2, 0.3), c * CFrame.new(0, 16.4, CD - 0.2), "#3b2a1c", "WoodPlanks")
 	env.sign(name, "KING JOE", "#ffd23f", Enum.NormalId.Front)
 	-- The crown on Joe's throne, on its cushion.
 	local crown = th * CFrame.new(0, 5.25, 0.1)
-	part(f, "KingCrown", Vector3.new(1.9, 3.4, 3.4), crown * CFrame.Angles(0, 0, HALF_PI), GOLD, "Metal", Enum.PartType.Cylinder)
+	part(f, "KingCrown", Vector3.new(1.9, 3.4, 3.4), crown * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 	part(f, "CrownVelvet", Vector3.new(2.9, 1.4, 2.9), crown * CFrame.new(0, 0.6, 0), "#a3192c", "Fabric", Enum.PartType.Ball)
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
-		part(f, "CrownPoint", Vector3.new(0.55, 1.3, 0.55), crown * CFrame.new(math.cos(a) * 1.5, 1.4, math.sin(a) * 1.5), GOLD, "Metal")
+		part(f, "CrownPoint", Vector3.new(0.55, 1.3, 0.55), crown * CFrame.new(math.cos(a) * 1.5, 1.4, math.sin(a) * 1.5), GOLD, GOLD_MAT)
 		part(f, "CrownPearl", Vector3.new(0.4, 0.4, 0.4), crown * CFrame.new(math.cos(a) * 1.5, 2.2, math.sin(a) * 1.5), "#f5f1e6", "SmoothPlastic", Enum.PartType.Ball)
 		part(f, "CrownJewel", Vector3.new(0.45, 0.45, 0.45), crown * CFrame.new(math.cos(a) * 1.75, 0.1, math.sin(a) * 1.75), if k % 2 == 0 then "#e53935" else "#2f80ed", "Neon", Enum.PartType.Ball)
 	end
@@ -307,16 +338,16 @@ crownRoom = function(f: Instance, c: CFrame)
 	local mid = c * CFrame.new(0, 0, Layout.CROWN_SHOW_Z)
 	local DR = Layout.CROWN_SHOW_R
 	part(f, "DaisBase", Vector3.new(0.5, DR * 2, DR * 2), mid * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, HALF_PI), "#2b2230", "Marble", Enum.PartType.Cylinder, true)
-	part(f, "DaisTrim", Vector3.new(0.18, DR * 2 + 0.3, DR * 2 + 0.3), mid * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, HALF_PI), GOLD, "Metal", Enum.PartType.Cylinder)
+	part(f, "DaisTrim", Vector3.new(0.18, DR * 2 + 0.3, DR * 2 + 0.3), mid * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 	part(f, "DaisTop", Vector3.new(0.4, DR * 2 - 0.8, DR * 2 - 0.8), mid * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a2f42", "Marble", Enum.PartType.Cylinder, true)
 	local glow = part(f, "DaisGlow", Vector3.new(0.06, DR * 2 - 1.2, DR * 2 - 1.2), mid * CFrame.new(0, 0.93, 0) * CFrame.Angles(0, 0, HALF_PI), auraColour, "Neon", Enum.PartType.Cylinder)
 	glow.Transparency = 0.82
 	part(f, "DaisInner", Vector3.new(0.12, DR * 2 - 2.6, DR * 2 - 2.6), mid * CFrame.new(0, 0.97, 0) * CFrame.Angles(0, 0, HALF_PI), "#3a2f42", "Marble", Enum.PartType.Cylinder)
 	-- Its name on a gold plate at the dais's front, facing the door.
 	local plateAt = mid * CFrame.new(0, 0, -DR - 0.9)
-	part(f, "PlatePost", Vector3.new(0.5, 2.4, 0.5), plateAt * CFrame.new(0, 1.2, 0.2), GOLD, "Metal")
+	part(f, "PlatePost", Vector3.new(0.5, 2.4, 0.5), plateAt * CFrame.new(0, 1.2, 0.2), GOLD, GOLD_MAT)
 	local plate = part(f, "NamePlate", Vector3.new(6.4, 1.6, 0.3), plateAt * CFrame.new(0, 2.6, 0) * CFrame.Angles(0.35, 0, 0), "#2a1f14", "Metal")
-	part(f, "PlateFrame", Vector3.new(6.8, 2, 0.2), plateAt * CFrame.new(0, 2.6, 0.12) * CFrame.Angles(0.35, 0, 0), GOLD, "Metal")
+	part(f, "PlateFrame", Vector3.new(6.8, 2, 0.2), plateAt * CFrame.new(0, 2.6, 0.12) * CFrame.Angles(0.35, 0, 0), GOLD, GOLD_MAT)
 	local okName, Data = pcall(function()
 		return require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 	end)
@@ -324,6 +355,16 @@ crownRoom = function(f: Instance, c: CFrame)
 	local carName = if def and def.name and def.name ~= "Coming soon" then def.name else "Sludgecat"
 	env.sign(plate, string.upper(carName), auraColour, Enum.NormalId.Front)
 	task.spawn(function()
+		-- (Once the shared car library has arrived: right after joining it may not have, and the
+		-- car would be a plain box till the next visit.)
+		local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 120)
+		local cars = lib and lib:WaitForChild("Cars", 60)
+		if cars then
+			cars:WaitForChild(carId, 30)
+		end
+		if not f.Parent then
+			return
+		end
 		local ok, err = pcall(function()
 			local Kit = require(script.Parent.ArcadeKit) :: any
 			local col = if def and def.colors and def.colors[1] then def.colors[1] else "#3fbf3a"
@@ -374,27 +415,15 @@ crownRoom = function(f: Instance, c: CFrame)
 		if not fits then
 			continue
 		end
-		local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), c * CFrame.new(x, sz * 0.22, z), GOLD, "Metal")
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = pile
-		-- Coins heaped over it (a ring part-way up, a few on top), so it reads as a heap of coins.
-		local n = 7 + math.floor(sz * 1.5)
-		for q = 1, n do
-			local a = q / n * math.pi * 2 + k
-			local rr = if q % 3 == 0 then 0.25 else 0.62
-			local cx, cz = math.cos(a) * sz * 0.8 * rr, math.sin(a) * sz * 0.8 * rr
-			local cy = sz * 0.22 + sz * 0.5 * math.sqrt(math.max(0, 1 - rr * rr)) - 0.05
-			part(f, "Coin", Vector3.new(0.2, 1, 1), c * CFrame.new(x + cx, cy, z + cz) * CFrame.Angles(0, a, HALF_PI + (Layout.hash(k, q) - 0.5) * 0.9), if q % 2 == 0 then "#d9a634" else "#c4922c", "Metal", Enum.PartType.Cylinder)
-		end
+		heap(f, c * CFrame.new(x, 0, z), sz, k)
 	end
 	for _, s in { -1, 1 } do
 		local ch = c * CFrame.new(s * 7.5, 0, CD - 7) * CFrame.Angles(0, -s * 0.5, 0)
 		part(f, "TreasureChest", Vector3.new(4.2, 2.4, 2.8), ch * CFrame.new(0, 1.2, 0), "#7a4a24", "WoodPlanks", nil, true)
 		part(f, "ChestLid", Vector3.new(4.2, 0.5, 2.8), ch * CFrame.new(0, 3, 1.6) * CFrame.Angles(-1.3, 0, 0), "#7a4a24", "WoodPlanks")
-		part(f, "ChestGold", Vector3.new(3.8, 0.9, 2.4), ch * CFrame.new(0, 2.55, 0), GOLD, "Metal")
+		part(f, "ChestGold", Vector3.new(3.8, 0.9, 2.4), ch * CFrame.new(0, 2.55, 0), GOLD, GOLD_MAT)
 		for _, x in { -1.6, 1.6 } do
-			part(f, "ChestBand", Vector3.new(0.3, 2.5, 2.9), ch * CFrame.new(x, 1.2, 0), GOLD, "Metal")
+			part(f, "ChestBand", Vector3.new(0.3, 2.5, 2.9), ch * CFrame.new(x, 1.2, 0), GOLD, GOLD_MAT)
 		end
 		for g = 1, 3 do
 			local gem = part(f, "Gem", Vector3.new(0.9, 1.4, 0.9), ch * CFrame.new(-1 + g * 0.6, 3.25, -0.4 + g * 0.2) * CFrame.Angles(0.4 * g, g, 0.2), if g == 2 then "#2f8fc9" else "#6a4fb0", "Glass")
@@ -408,7 +437,7 @@ crownRoom = function(f: Instance, c: CFrame)
 			part(f, "Banner", Vector3.new(0.15, 8, 3.4), wall * CFrame.new(0, 12, 0), "#8e1b2b", "Fabric")
 			part(f, "BannerStripe", Vector3.new(0.18, 8, 0.5), wall * CFrame.new(0, 12, 0), GOLD, "Fabric")
 			part(f, "BannerTip", Vector3.new(0.15, 1.6, 2.4), wall * CFrame.new(0, 7.5, 0) * CFrame.Angles(math.pi / 4, 0, 0), "#8e1b2b", "Fabric")
-			part(f, "BannerRod", Vector3.new(4, 0.3, 0.3), wall * CFrame.new(-s * 0.2, 16.1, 0) * CFrame.Angles(0, HALF_PI, 0), GOLD, "Metal")
+			part(f, "BannerRod", Vector3.new(4, 0.3, 0.3), wall * CFrame.new(-s * 0.2, 16.1, 0) * CFrame.Angles(0, HALF_PI, 0), GOLD, GOLD_MAT)
 			local tz = z + 5
 			local torch = part(f, "Torch", Vector3.new(0.8, 0.8, 0.8), c * CFrame.new(s * (CW / 2 - 0.9), 9.6, tz), "#ff9f43", "Neon", Enum.PartType.Ball)
 			part(f, "Sconce", Vector3.new(0.6, 1.6, 1), c * CFrame.new(s * (CW / 2 - 0.4), 8.8, tz), "#2f3436", "Metal")
@@ -424,19 +453,19 @@ crownRoom = function(f: Instance, c: CFrame)
 	for _, s in { -1, 1 } do
 		local r = c * CFrame.new(s * 8.5, 0, 3.4) * CFrame.Angles(0, if s > 0 then -0.35 else 0.35, 0)
 		part(f, "RatPlinth", Vector3.new(3.4, 2.4, 3.4), r * CFrame.new(0, 1.2, 0), "#59615f", "Marble", nil, true)
-		local body = part(f, "RatBody", Vector3.new(2.4, 2.6, 3.4), r * CFrame.new(0, 3.6, 0.2), GOLD, "Metal")
+		local body = part(f, "RatBody", Vector3.new(2.4, 2.6, 3.4), r * CFrame.new(0, 3.6, 0.2), GOLD, GOLD_MAT)
 		local m1 = Instance.new("SpecialMesh")
 		m1.MeshType = Enum.MeshType.Sphere
 		m1.Parent = body
-		local head = part(f, "RatHead", Vector3.new(1.6, 1.5, 2.2), r * CFrame.new(0, 5.1, -1.2), GOLD, "Metal")
+		local head = part(f, "RatHead", Vector3.new(1.6, 1.5, 2.2), r * CFrame.new(0, 5.1, -1.2), GOLD, GOLD_MAT)
 		local m2 = Instance.new("SpecialMesh")
 		m2.MeshType = Enum.MeshType.Sphere
 		m2.Parent = head
 		for _, e in { -1, 1 } do
-			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, 0, HALF_PI), GOLD, "Metal", Enum.PartType.Cylinder)
+			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 			part(f, "RatEye", Vector3.new(0.25, 0.25, 0.25), r * CFrame.new(e * 0.42, 5.35, -2.1), "#e53935", "Neon", Enum.PartType.Ball)
 		end
-		part(f, "RatTail", Vector3.new(0.3, 0.3, 3.2), r * CFrame.new(0, 2.7, 2.6) * CFrame.Angles(0.5, 0, 0), GOLD, "Metal")
+		part(f, "RatTail", Vector3.new(0.3, 0.3, 3.2), r * CFrame.new(0, 2.7, 2.6) * CFrame.Angles(0.5, 0, 0), GOLD, GOLD_MAT)
 	end
 end
 
@@ -497,13 +526,13 @@ local function vault(f: Instance)
 	local chest = mid * CFrame.new(0, 1.6, 4)
 	part(f, "Chest", Vector3.new(5.2, 3, 3.4), chest * CFrame.new(0, 1.5, 0), wood, "WoodPlanks", nil, true)
 	for _, x in { -2.2, 0, 2.2 } do
-		part(f, "Band", Vector3.new(0.34, 3.1, 3.5), chest * CFrame.new(x, 1.5, 0), "#e8b33a", "Metal")
+		part(f, "Band", Vector3.new(0.34, 3.1, 3.5), chest * CFrame.new(x, 1.5, 0), GOLD, GOLD_MAT)
 	end
-	part(f, "Lock", Vector3.new(0.9, 1.1, 0.3), chest * CFrame.new(0, 2.4, -1.8), "#e8b33a", "Metal")
+	part(f, "Lock", Vector3.new(0.9, 1.1, 0.3), chest * CFrame.new(0, 2.4, -1.8), GOLD, GOLD_MAT)
 	-- The lid (hinged at the back edge): opens when the quest's done.
 	local hinge = chest * CFrame.new(0, 3, 1.7)
 	local lidPart = part(f, "Lid", Vector3.new(5.2, 1.6, 3.4), hinge * CFrame.new(0, 0.8, -1.7), wood, "WoodPlanks")
-	part(f, "LidBand", Vector3.new(0.34, 0.1, 3.5), hinge * CFrame.new(0, 1.62, -1.7), "#e8b33a", "Metal").Parent = lidPart
+	part(f, "LidBand", Vector3.new(0.34, 0.1, 3.5), hinge * CFrame.new(0, 1.62, -1.7), GOLD, GOLD_MAT).Parent = lidPart
 	lid = { part = lidPart, home = hinge }
 	-- Glow from inside the chest.
 	local glow = part(f, "ChestGlow", Vector3.new(4.6, 0.2, 2.8), chest * CFrame.new(0, 3.05, 0), "#ffd54f", "Neon")
@@ -519,26 +548,20 @@ local function vault(f: Instance)
 		local r = 5 + Layout.hash(k, 22) * 7
 		local x, z = math.cos(a) * r, math.sin(a) * r * 1.3
 		local s = 2 + Layout.hash(k, 23) * 3
-		local pile = part(f, "Gold", Vector3.new(s * 1.6, s, s * 1.6), mid * CFrame.new(x, s * 0.2, z), "#e8b33a", "Metal")
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = pile
-		for c = 1, 4 do
-			part(f, "Coin", Vector3.new(0.2, 1, 1), mid * CFrame.new(x + (c - 2.5) * 0.9, s * 0.62 + c * 0.08, z + (c % 2) * 0.6) * CFrame.Angles(0, c, HALF_PI + 0.3 * c), "#f2c94c", "Metal", Enum.PartType.Cylinder)
-		end
+		heap(f, mid * CFrame.new(x, 0, z), s, k + 40)
 	end
 	for k = 1, 6 do
 		local x = (k - 3.5) * 3.4
-		local gem = part(f, "Gem", Vector3.new(1.2, 1.8, 1.2), mid * CFrame.new(x, 0.9, -6.5) * CFrame.Angles(0.3 * k, k, 0.2), if k % 2 == 0 then "#4fc3f7" else "#9575cd", "Neon")
-		gem.Transparency = 0.15
+		local gem = part(f, "Gem", Vector3.new(1.2, 1.8, 1.2), mid * CFrame.new(x, 0.9, -6.5) * CFrame.Angles(0.3 * k, k, 0.2), if k % 2 == 0 then "#2f8fc9" else "#6a4fb0", "Glass")
+		gem.Transparency = 0.1
 	end
 	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
 	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)
 	local crown = mid * CFrame.new(-8, 3.7, 6)
-	part(f, "Crown", Vector3.new(1.4, 2.6, 2.6), crown * CFrame.Angles(0, 0, HALF_PI), "#e8b33a", "Metal", Enum.PartType.Cylinder)
+	part(f, "Crown", Vector3.new(1.4, 2.6, 2.6), crown * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 	for c = 0, 5 do
 		local a = c / 6 * math.pi * 2
-		part(f, "CrownPoint", Vector3.new(0.5, 0.9, 0.5), crown * CFrame.new(math.cos(a) * 1.15, 1.05, math.sin(a) * 1.15), "#e8b33a", "Metal")
+		part(f, "CrownPoint", Vector3.new(0.5, 0.9, 0.5), crown * CFrame.new(math.cos(a) * 1.15, 1.05, math.sin(a) * 1.15), GOLD, GOLD_MAT)
 		part(f, "CrownGem", Vector3.new(0.35, 0.35, 0.35), crown * CFrame.new(math.cos(a) * 1.35, 0.2, math.sin(a) * 1.35), "#e53935", "Neon", Enum.PartType.Ball)
 	end
 	-- Gus's last page (shared/Sewer's lore: the keeper who fed Joe), pinned by the stool he sat on.

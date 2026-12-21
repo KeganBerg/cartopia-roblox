@@ -374,31 +374,37 @@ function IceCave.start()
 			table.clear(prompts)
 		end
 
+		-- (Built once the shared car library has arrived: right after joining it may not have, and
+		-- the car would be a plain box till the next visit.)
 		local function frozenCar(parent: Instance, c: any, len: number, wid: number): Model?
-			local made: Model? = nil
-			local ok, err = pcall(function()
-				local Kit = require(script.Parent.ArcadeKit) :: any
-				-- (The Glacier's model arrives with a publish: until then the Wraith stands in.)
-				local probe = Kit.library("Cars", c.model)
-				local model = if probe then c.model else "wraith"
-				if probe then
-					probe:Destroy()
+			task.spawn(function()
+				local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 120)
+				local cars = lib and lib:WaitForChild("Cars", 60)
+				if cars then
+					cars:WaitForChild(c.model, 30)
 				end
-				local m = Kit.car({ model = model, color = "#9fd8ff" }, len, wid, parent)
-				m:PivotTo(CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw + math.pi / 2, 0))
-				-- Frosted over: paler, a little see-through, as if under the ice.
-				for _, d in m:GetDescendants() do
-					if d:IsA("BasePart") then
-						d.Color = d.Color:Lerp(Color3.fromHex("#cfefff"), 0.35)
-						d.CastShadow = false
+				if not parent.Parent then
+					return
+				end
+				local ok, err = pcall(function()
+					local Kit = require(script.Parent.ArcadeKit) :: any
+					-- (The Glacier's model arrives with a publish: until then the Wraith stands in.)
+					local model = if cars and cars:FindFirstChild(c.model) then c.model else "wraith"
+					local m = Kit.car({ model = model, color = "#9fd8ff" }, len, wid, parent)
+					m:PivotTo(CFrame.new(c.x, c.y, c.z) * CFrame.Angles(0, c.yaw + math.pi / 2, 0))
+					-- Frosted over: paler, a little see-through, as if under the ice.
+					for _, d in m:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.Color = d.Color:Lerp(Color3.fromHex("#cfefff"), 0.35)
+							d.CastShadow = false
+						end
 					end
+				end)
+				if not ok then
+					warn("IceCave: frozen car:", err)
 				end
-				made = m
 			end)
-			if not ok then
-				warn("IceCave: frozen car:", err)
-			end
-			return made
+			return nil
 		end
 
 		local function build()
