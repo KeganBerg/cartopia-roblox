@@ -819,6 +819,8 @@ function IceCave.start()
 					freezeBase, freezeBack = Cave.FREEZE_HOPS[1].y, Cave.FREEZE_START
 				end
 				DayNight.setIndoor(if inside then INDOOR else nil)
+				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
+				game:GetService("Players").LocalPlayer:SetAttribute("ExploringIceCave", inside or nil)
 				if inside and not greeted then
 					greeted = true
 					if banner and type(banner.show) == "function" then

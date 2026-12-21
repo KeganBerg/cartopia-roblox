@@ -1333,6 +1333,8 @@ function SewerClient.start()
 			if nowInside ~= inside or nowArena ~= inArena then
 				inside, inArena = nowInside, nowArena
 				RacewayHud.setUnderground(inside)
+				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
+				game:GetService("Players").LocalPlayer:SetAttribute("ExploringSewer", inside or nil)
 				if inside then
 					DayNight.setIndoor(if inArena then ARENA_LIGHT else INDOOR)
 					if reverbKept == nil then
