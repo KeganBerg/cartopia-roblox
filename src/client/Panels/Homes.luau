@@ -83,16 +83,20 @@ function HomesPanel.ask(op: string, a: any?, b: any?): (any, string?)
 end
 
 -- A price button: label on the left, price on the right (the mockup's RENT / BUY bars).
-local function priceButton(parent: Instance, order: number, colours: string, label: string, price: string, after: string?, onClick: () -> ()): (Frame, TextButton)
+local function priceButton(parent: Instance, order: number, width: number, colours: string, label: string, price: string, after: string?, onClick: () -> ()): (Frame, TextButton)
 	local shadow, face = Ui.button({ Name = label, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 54), Parent = parent }, colours, onClick, { radius = 14, drop = 4 })
 	-- (Eight homes share the row now, so the cards are narrower: the price gets two thirds.)
 	Ui.text({ Name = "Label", Text = label, TextSize = if #label > 5 then 19 else 24, Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.34, -14, 1, 0), Parent = face })
 	local holder = Ui.new("Frame", { Name = "Price", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.66, -8, 1, 0), Parent = face }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	Ui.text({ Name = "Amount", Text = price, TextSize = 24, Stroke = 2.5, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 1, Parent = holder })
+	-- (A long price, as a top home's rent, drawn smaller rather than running into the word.)
+	local room = width * 0.66 - 8
+	local need = Ui.textWidth(price, 24) + (if after then 4 + Ui.textWidth(after, 15) else 0)
+	local k = math.min(1, room / math.max(1, need))
+	Ui.text({ Name = "Amount", Text = price, TextSize = math.max(16, math.floor(24 * k)), Stroke = 2.5, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 1, Parent = holder })
 	if after then
-		Ui.text({ Name = "After", Text = after, TextSize = 15, Stroke = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 2, Parent = holder })
+		Ui.text({ Name = "After", Text = after, TextSize = math.max(11, math.floor(15 * k)), Stroke = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 2, Parent = holder })
 	end
 	return shadow, face
 end
@@ -220,7 +224,15 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			})
 			local lvl = Ui.new("Frame", { Name = "Level", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 30), Parent = pic }, { Ui.corner(12) })
 			Ui.text({ Text = `LVL {t.level}`, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = lvl })
-			if area and Homes.AREA_NAMES[area] then
+			-- (The home you rent: its days left take the area's corner, so the two never meet.)
+			local renting = view and view.tier == id and view.rent and view.rent.tier == id and not (view.owned and view.owned[id])
+			if renting then
+				local tag = Ui.new("Frame", { Name = "RentLeft", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = pic }, {
+					Ui.corner(12),
+					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+				})
+				Ui.text({ Text = `⏳ {left(view.rent.left)}`, TextSize = 17, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = tag })
+			elseif area and Homes.AREA_NAMES[area] then
 				local where = Ui.new("Frame", { Name = "Area", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = pic }, {
 					Ui.corner(12),
 					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
@@ -232,6 +244,21 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			local name = title(id)
 			local size = math.floor(math.clamp((cardW - 20) / (utf8.len(name) or #name) / 0.6, 18, 30))
 			Ui.text({ Name = "Title", Text = name, TextSize = size, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
+			-- What buying it wins besides the home: the title over your head, in the colours it shows
+			-- there (server/Homes.title). Only while it would be new to you.
+			local winTitle = t.title or Homes.TITLE
+			local club = winTitle ~= Homes.TITLE
+			local ownedAll = (view and view.owned) or {}
+			local hasClub = ownedAll.penthouse or ownedAll.villa or ownedAll.crown
+			if (club and not hasClub) or (not club and next(ownedAll) == nil) then
+				local badge = Ui.new("Frame", { Name = "TitleWin", BackgroundColor3 = Color3.fromHex("#14202f"), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = pic }, {
+					Ui.corner(13),
+					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+				Ui.text({ Name = "Buy", Text = "BUY", TextSize = 16, Stroke = 1.5, TextColor3 = Color3.fromHex("#ffd54f"), LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = badge })
+				Ui.text({ Name = "Win", Text = `{if club then "🏙️" else "🏠"} {string.upper(winTitle)} TITLE`, TextSize = 16, Stroke = 1.5, TextColor3 = Color3.fromHex(if club then "#b388ff" else "#80deea"), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = badge })
+			end
 			-- What it has: four even tiles in one row, never wrapping.
 			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -302,7 +329,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 						act("rent", id)
 					end)
 				else
-					priceButton(buttons, 1, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ WEEK", function()
+					priceButton(buttons, 1, cardW - 24, "garage", if renting then "+7 DAYS" else "RENT", `💰 {commas(rentPrice)}`, if renting then nil else "/ WEEK", function()
 						act("rent", id)
 					end)
 				end
@@ -313,7 +340,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 					if short then
 						_, face = priceTile(buttons, order, n, cardW - 24, colours, "BUY", price, function() end)
 					else
-						_, face = priceButton(buttons, order, colours, "BUY", price, nil, function() end)
+						_, face = priceButton(buttons, order, cardW - 24, colours, "BUY", price, nil, function() end)
 					end
 					local label = face:FindFirstChild("Label") :: TextLabel
 					Ui.onTap(face, function()
@@ -349,10 +376,6 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			local below = 12 + nb * BUTTON_H + math.max(0, nb - 1) * 8 + 10 + CHIPS_H
 			chips.Position = UDim2.new(0, 12, 1, -below)
 			pic.Size = UDim2.new(1, 0, 1, -(below + 10))
-			if living and view.rent and view.rent.tier == id and not owned then
-				local tag = Ui.new("Frame", { Name = "RentLeft", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(130, 30), Parent = pic }, { Ui.corner(12) })
-				Ui.text({ Text = left(view.rent.left), TextSize = 17, Size = UDim2.fromScale(1, 1), Parent = tag })
-			end
 		end
 	end
 

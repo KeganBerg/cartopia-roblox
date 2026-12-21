@@ -128,7 +128,7 @@ emu.require(client.HomeShowCar).dress = function(root)
 	end
 end
 local Homes = emu.require(SH.Homes)
-store.useGame.setState({ coins = 48250, bucks = 145, level = 50 })
+store.useGame.setState({ coins = 48250, bucks = 145, level = tonumber(process.env.LEVEL) or 50 })
 local gui = Instance.new("ScreenGui")
 gui.Name = "Root"
 gui.Parent = player.PlayerGui
@@ -139,11 +139,35 @@ if process.env.MENU then
 	local Panel = emu.require(client.Panels.Homes)
 	Panel.ask = function(op)
 		if op == "state" then
-			return { owned = {}, offers = {}, door = "friends" }
+			-- STATE=rent: renting a City Apartment downtown (3 days left); STATE=own: owns a penthouse.
+			local offers = {}
+			for _, id in Homes.ORDER do
+				offers[id] = { area = if Homes.TIERS[id].street then "market" else "downtown" }
+			end
+			if process.env.STATE == "rent" then
+				return { tier = "apartment", rent = { tier = "apartment", left = 3 * 86400 }, owned = {}, offers = offers, door = "friends" }
+			elseif process.env.STATE == "own" then
+				return { tier = "penthouse", owned = { penthouse = true, loft = true }, offers = offers, door = "open" }
+			end
+			return { owned = {}, offers = offers, door = "friends" }
 		end
 		return nil, "preview"
 	end
-	local overlay = Panel.open({ gui = gui, close = function() end, toast = function() end }, nil)
+	-- (Laid out as the HUD lays it out: at the web's 1280x800, scaled to the screen, never under
+	-- 0.66, so a phone draws the menu as the game does, client/Hud.fit.)
+	local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+	local root = Instance.new("Frame")
+	root.Name = "Hud"
+	root.BackgroundTransparency = 1
+	root.Size = roblox.UDim2.fromOffset(W / sc, H / sc)
+	root.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Scale = sc
+	scale.Parent = root
+	pcall(function()
+		root.AbsoluteSize = Vector2.new(W, H)
+	end)
+	local overlay = Panel.open({ gui = root, close = function() end, toast = function() end }, nil)
 	Emu.resumeWaits()
 	local cards = overlay:FindFirstChild("Cards", true)
 	if cards and process.env.SCROLL then
