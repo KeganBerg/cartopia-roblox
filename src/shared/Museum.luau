@@ -431,10 +431,10 @@ end
 -- The banner hung on the front between the columns.
 local function banner(out: { Piece }, a: number, l: number, text: string, c: string)
 	add(out, "BannerRod", "Cylinder", a, P + 27, l, 8, 0.3, 0.3, BRONZE, { m = "Metal" })
-	-- (Two brackets out from the architrave, over the rod.)
+	-- (Two hangers down from the architrave's underside to the rod, each on a plate.)
 	for _, e in { -3.4, 3.4 } do
-		add(out, "BannerBracket", "Block", a + e, P + 27.6, l + 0.1, 0.3, 1.3, 0.3, BRONZE, { m = "Metal" })
-		add(out, "BannerBracket", "Block", a + e, P + 28.2, l + 0.4, 0.3, 0.3, 1.2, BRONZE, { m = "Metal" })
+		add(out, "BannerBracket", "Block", a + e, P + 27.5, l, 0.25, 1.0, 0.25, BRONZE, { m = "Metal" })
+		add(out, "BannerPlate", "Block", a + e, P + 27.94, l, 0.7, 0.12, 0.7, BRONZE, { m = "Metal" })
 	end
 	add(out, "Banner", "Block", a, P + 19, l, 6.5, 16, 0.2, c, { m = "Fabric", text = text, tc = "#fff7e0", font = "LuckiestGuy", both = true, pad = 0.12 })
 end
