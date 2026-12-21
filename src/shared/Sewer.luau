@@ -554,11 +554,14 @@ local function pipeValve(put: any, look: Look, l: number)
 end
 
 -- A pipe (at a, y, size d) bending up into the roof at l: an elbow, a riser, a collar.
-local function riser(put: any, colour: string, m: string, a: number, y: number, d: number, l: number)
+local function riser(put: any, colour: string, m: string, a: number, y: number, d: number, l: number, plain: boolean?)
 	local H, S = Sewer.HALF, Sewer.SPRING
 	local roof = S + math.sqrt(math.max(0, H * H - a * a)) + 0.6
 	put({ n = "Elbow", s = "Ball", w = d * 1.05, h = d * 1.05, d = d * 1.05, c = colour, m = m }, a, y, l)
 	put({ n = "Riser", s = "Cylinder", w = roof - y, h = d, d = d, rz = HALF_PI, c = colour, m = m }, a, (roof + y) / 2, l)
+	if plain then
+		return -- (the small pipes and cables: no collar, the sewer's part budget)
+	end
 	put({ n = "Flange", s = "Cylinder", w = 0.3, h = d + 0.4, d = d + 0.4, rz = HALF_PI, c = shade(colour, 0.7), m = m }, a, roof - 1.0, l)
 end
 
@@ -617,13 +620,12 @@ local function tunnel(put: any, look: Look, len: number, seed: number, pipes: st
 			if not inner then
 				-- (Reaching just past the cell's end, so it doesn't end flush with the pipe.)
 				put({ n = "Flange", s = "Cylinder", w = 0.34, h = d + 0.4, d = d + 0.4, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, len / 2 - 0.15)
-			elseif kind == 1 then
-				riser(put, colour, m, a, y, d, inner * (len / 2 - cut))
 			end
 		end
-		if inner and kind ~= 1 then
-			-- (The smaller pipes end in a cap.)
-			put({ n = "Cap", s = "Cylinder", w = 0.25, h = d + 0.25, d = d + 0.25, ry = HALF_PI, c = shade(colour, 0.7), m = m }, a, y, inner * (len / 2 - cut))
+		if inner then
+			-- Every pipe and cable bends up into the roof here. (The smaller ones used to end in a
+			-- cap, and read as pipes stopping in mid-air where the tunnels meet; Studio, 2026-12-21.)
+			riser(put, colour, m, a, y, d, inner * (len / 2 - cut), kind ~= 1)
 		end
 	end
 	if inner then
@@ -665,10 +667,10 @@ local function spandrels(put: any, look: Look, face: number)
 		put({ n = "Arch", s = "Wedge", w = 1, h = my - S, d = H - mx, ry = side * HALF_PI, rz = math.pi, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + mx) / 2, (S + my) / 2, face)
 		put({ n = "Arch", s = "Wedge", w = 1, h = Sewer.CROWN - my, d = mx, ry = side * HALF_PI, rz = math.pi, c = look.wall, m = look.wallM, solid = true, wall = true }, side * mx / 2, (my + Sewer.CROWN) / 2, face)
 		put({ n = "Arch", s = "Block", w = H + 0.6 - mx, h = top - my, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (mx + H + 0.6) / 2, (my + top) / 2, face)
-		put({ n = "Arch", s = "Block", w = 0.6, h = my - S, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, side * (H + 0.3), (S + my) / 2, face)
 		put({ n = "Springer", s = "Block", w = 1.0, h = 0.6, d = 1.3, c = look.rib, m = look.wallM }, side * (H + 0.1), S + 0.1, face)
 	end
-	put({ n = "Arch", s = "Block", w = mx * 2, h = top - Sewer.CROWN, d = 1, c = look.wall, m = look.wallM, solid = true, wall = true }, 0, (Sewer.CROWN + top) / 2, face)
+	-- (No block over the crown or beside the springers: the chamber's ceiling and corner piers
+	-- already fill those, and the parts went to the pipes' bends; sewer part budget.)
 	-- A keystone at the crown.
 	put({ n = "Keystone", s = "Block", w = 1.6, h = 1.2, d = 1.3, c = look.rib, m = look.wallM }, 0, Sewer.CROWN + 0.1, face)
 end

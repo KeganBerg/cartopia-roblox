@@ -2718,20 +2718,17 @@ local function level4(): { Piece }
 		-- 2026-12-21: the Inferno's lava was flat blobs of orange.)
 		put(out, ff, "FallChannel", "Block", 0, 26, -0.6, 9, 58, 1, "#1a110e", "Basalt", { fine = k % 2 == 0 })
 		put(out, ff, "LavaFall", "Block", 0, 26, 0, 6.4, 58, 0.5, "#c2401a", "CrackedLava", {})
-		-- Strands of hotter flow over it, each broken into lengths that wander a little side to
-		-- side as they pour (one long bar per strand read as flat stripes; phones get them too).
-		for q, st in { { -1.9, 1.3, "#ff7a22" }, { 0.2, 2, "#ffa236" }, { 2.1, 1, "#ff7a22" } } do
-			local segs = 5
-			for g = 0, segs - 1 do
-				local seg = 58 / segs
-				local wob = (hash(k * 7 + q, g, 61) - 0.5) * 0.7
-				local wid = st[2] * (0.75 + hash(k * 7 + q, g, 62) * 0.5)
-				put(out, ff, "LavaStrand", "Block", st[1] + wob, -3 + (g + 0.5) * seg, 0.32, wid, seg + 0.6, 0.2, st[3], "Neon", { t = 0.15, rz = (hash(k * 7 + q, g, 63) - 0.5) * 0.06 })
-			end
+		-- Strands of hotter flow over it: each one unbroken rope of lava from lip to pool, leaning a
+		-- little. (Lengths of block read as stepped yellow strips in Studio, 2026-12-21.)
+		for q, st in { { -1.9, 1.3, "#ff6418" }, { 0.2, 1.9, "#ff7f26" }, { 2.1, 1.0, "#ff6418" } } do
+			local lean = (hash(k * 7 + q, 1, 63) - 0.5) * 0.02
+			put(out, ff, "LavaStrand", "Cylinder", st[1], 26, 0.3, 58.4, st[2], st[2], st[3], "Neon", { t = 0.2, rz = HALF_PI + lean })
 		end
-		put(out, ff, "LavaFallCore", "Block", 0.3, 26, 0.48, 0.7, 58, 0.12, "#ffe08a", "Neon", { t = 0.3 })
+		put(out, ff, "LavaFallCore", "Cylinder", 0.3, 26, 0.55, 58, 0.5, 0.5, "#ffc060", "Neon", { t = 0.35, rz = HALF_PI })
+		-- (Molten licks pouring down its face from the lip: client/Catacombs pour.)
+		put(out, ff, "LavaPour", "Block", 0, 54.5, 1.1, 5, 0.4, 0.4, "#ff8a2a", "SmoothPlastic", { t = 1, fx = "pour" })
 		for _, e in { -1, 1 } do
-			put(out, ff, "FallCrust", "Block", e * 3.3, 26, 0.15, 0.7, 58, 0.6, "#3a1a10", "Rock", {})
+			put(out, ff, "FallCrust", "Cylinder", e * 3.3, 26, 0.15, 58, 0.9, 0.9, "#3a1a10", "Rock", { rz = HALF_PI })
 		end
 		-- The pool it pours into: cracked, glowing lava with a brighter churn where the fall lands,
 		-- lumps of crust riding on it, flames licking up all over it (client/Catacombs flame).
