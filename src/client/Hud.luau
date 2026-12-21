@@ -1703,8 +1703,12 @@ function Hud.start()
 		refresh()
 	end
 	Jobs.start(gui)
+	-- (Only the ones with a start: a shared card module in the folder, like Popups/Jackpot, has
+	-- none, and task.spawn(nil) stopped the HUD's start here.)
 	for _, p in POPUPS do
-		task.spawn(p.start, ctx)
+		if type(p) == "table" and type(p.start) == "function" then
+			task.spawn(p.start, ctx)
+		end
 	end
 	return { gui = gui, root = root, openPanel = openPanel, toast = toast, ctx = ctx }
 end
