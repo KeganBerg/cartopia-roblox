@@ -511,7 +511,7 @@ return function(test)
 			end
 			assert(best, `no solid ground at {u},{v}`)
 			local h = MetroEdge.sample(x, z).h
-			assert(math.abs(best - h) < 0.2, `solid ground at {u},{v}: {best} vs {h}`)
+			assert(math.abs(best - h) < 0.08, `solid ground at {u},{v}: {best} vs {h}`)
 		end
 		assert(not MetroEdge.solid(Metro.toWorld(0, MetroEdge.SOLID_FROM - 5)), "before the exits")
 		assert(not MetroEdge.solid(Metro.toWorld(MetroEdge.SOLID_U + 5, 9100)), "the cliffs")
