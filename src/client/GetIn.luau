@@ -794,10 +794,16 @@ local placingJump = false
 local footWatched = setmetatable({}, { __mode = "k" })
 local footAgain: () -> () = function() end
 local function watchFoot(inst: Instance, prop: string)
-	if footWatched[inst] then
+	-- One connection per property (keyed by instance alone, only the first property was watched).
+	local seen = footWatched[inst]
+	if not seen then
+		seen = {}
+		footWatched[inst] = seen
+	end
+	if seen[prop] then
 		return
 	end
-	footWatched[inst] = true
+	seen[prop] = true
 	inst:GetPropertyChangedSignal(prop):Connect(function()
 		if not placingJump then
 			task.defer(footAgain)
@@ -869,7 +875,14 @@ local function placeFoot(gui: ScreenGui?, sprint: boolean)
 	-- SPRINT, the same size: left of the jump button if the bottom dock stays clear, else above it.
 	local sprintRight, sprintBottom = jumpRight - size - PAIR_GAP, bottom
 	local bar = root:FindFirstChild("BottomBar")
-	if bar and bar:IsA("GuiObject") and bar.Visible then
+	-- The dock counts even while a menu hides it: the pair is placed once, and when the menu
+	-- closed the dock came back with SPRINT 3 px from STORE (Studio, iPhone 16 Pro, 2026-12-21).
+	if bar and bar:IsA("GuiObject") then
+		watchFoot(bar, "Visible")
+		watchFoot(bar, "AbsolutePosition")
+		watchFoot(bar, "AbsoluteSize")
+	end
+	if bar and bar:IsA("GuiObject") and bar.AbsoluteSize.X > 0 then
 		local barRight = bar.AbsolutePosition.X + bar.AbsoluteSize.X
 		if sprintRight - size < barRight + FOOT_GAP then
 			sprintRight, sprintBottom = jumpRight, bottom - size - PAIR_GAP
