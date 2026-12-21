@@ -31,6 +31,14 @@ local function rng(seed)
 end
 
 local G = "../src/shared/Game/"
+-- Races here always run under a clear sky: with no seed, weather.ts raceWeather rolls the venue's
+-- sky from Math.random (or the town's weather at the real clock), and a wet strip turned the
+-- boss and challenger races into coin flips (the publish went red, 2026-12-21).
+local clearSkies = setmetatable({
+	raceWeather = function(at, seed, force)
+		return require(G .. "weather").raceWeather(at, seed, force or "clear")
+	end,
+}, { __index = require(G .. "weather") })
 local function setup(backend)
 	local store = require(G .. "store")
 	local towns = Towns.new(store, function()
@@ -49,7 +57,7 @@ local function setup(backend)
 		fairRace = require(G .. "fairRace"),
 		fairPi = require(G .. "fairPi"),
 		grip = require(G .. "grip"),
-		weather = require(G .. "weather"),
+		weather = clearSkies,
 		venues = require(G .. "scene_venues"),
 		paintRivals = require(G .. "paintRivals"),
 		rivals = require(G .. "rivals"),
