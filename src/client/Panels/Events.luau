@@ -46,6 +46,21 @@ function Events.when(t: number): string
 	return `{days[d.wday]} {if h == 0 then 12 else h}:{string.format("%02d", d.min)} {if d.hour < 12 then "AM" else "PM"}`
 end
 
+-- When a trophy was won, as a player reads it: "Week of Dec 7" for a week's key ("2026-12-07"),
+-- "Nov 2026" for a month's ("2026-11").
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+function Events.period(key: string): string
+	local y, m, d = string.match(key or "", "^(%d+)-(%d+)-(%d+)$")
+	if y then
+		return `Week of {MONTHS[tonumber(m) :: number] or m} {tonumber(d)}`
+	end
+	local y2, m2 = string.match(key or "", "^(%d+)-(%d+)$")
+	if y2 then
+		return `{MONTHS[tonumber(m2) :: number] or m2} {y2}`
+	end
+	return key or ""
+end
+
 -- A theme's (or the month's) look and rules.
 local function eventOf(period: string, data: any): any
 	if period == "month" then
@@ -219,43 +234,144 @@ local function prizes(parent: Instance, ev: any, order: number)
 	end
 end
 
--- One objective: its picture, what to do next, the steps done, the points the next step pays.
-local function objective(parent: Instance, ev: any, obj: any, n: number, order: number)
+-- Where each objective gets done: Go takes you there (or opens the menu it's done in) and says
+-- what to do, so no goal leaves a player wondering where to start. toTab switches the Events
+-- menu's own tab (the month's "weekly events" goal goes to This Week).
+function Events.go(ctx: any, stat: string, toTab: (string) -> ())
+	local Goals = require(script.Parent.Parent.Goals) :: any
+	local function hub(kind: string?)
+		ctx.close()
+		local HubEvents = require(script.Parent.Parent.HubEvents) :: any
+		HubEvents.join(kind)
+	end
+	if stat == "wins" then
+		ctx.open("race", "quick")
+	elseif stat == "winCars" then
+		ctx.open("race", "quick")
+		ctx.toast("🚗 Win in a car you haven't won in this week. Switch cars in your garage!")
+	elseif stat == "eventWins" then
+		ctx.open("race", "event")
+	elseif stat == "bossRaces" or stat == "bossWins" then
+		ctx.open("race", "boss")
+	elseif stat == "trials" then
+		Goals.goTo(ctx, "trialsDone")
+	elseif stat == "stuntRuns" then
+		Goals.warpThen(ctx, "place:stuntpark", "the Stunt Park", "🛹 Jump the ramps, loop the loop and drift the ring. Every run you land counts!")
+	elseif stat == "bigStunts" or stat == "soccerGoals" then
+		Goals.goTo(ctx, stat)
+	elseif stat == "driftSec" then
+		Goals.warpThen(ctx, "place:stuntpark", "the Stunt Park", "💨 Hold Space (R1, or DRIFT on a phone) while you turn. Try the drift ring!")
+	elseif stat == "miles" then
+		ctx.close()
+		ctx.toast("🛣️ Every mile you drive counts, anywhere in the world. Press V to call your car!")
+	elseif stat == "hubEvents" then
+		hub(nil)
+	elseif stat == "hubGP" then
+		hub("race")
+	elseif stat == "snowHits" then
+		hub("snow")
+	elseif stat == "meetVotes" then
+		hub("meet")
+	elseif stat == "visits" or stat == "ratings" then
+		ctx.open("friends", "towns")
+		ctx.toast(if stat == "visits" then "🏠 Pick a town and tap Visit. Each new town counts once a day!" else "🌟 Visit a town, then give it stars!")
+	elseif stat == "collects" then
+		Goals.warpThen(ctx, "home", "My Town", "💰 Tap the coin bubbles over your businesses to collect.")
+	elseif stat == "luckyRolls" then
+		ctx.open("roll")
+	elseif stat == "crates" then
+		ctx.open("crates")
+	elseif stat == "upgrades" then
+		Goals.goTo(ctx, "upgrades")
+	elseif stat == "dailyGoals" then
+		ctx.open("goals")
+	elseif stat == "dailySpins" then
+		ctx.open("daily")
+	elseif stat == "weeks2k" then
+		toTab("week")
+	else
+		ctx.open("race")
+	end
+end
+
+-- The largest text size (from 21 down) that fits w on one line, else on two lines; and whether
+-- it wraps. (So "Hit players 20 times in the Hub fight" never runs under the points.)
+local function fit(text: string, w: number): (number, boolean)
+	for size = 21, 17, -1 do
+		if Ui.textWidth(text, size) <= w then
+			return size, false
+		end
+	end
+	for size = 19, 15, -1 do
+		if Ui.textWidth(text, size) <= w * 1.8 then
+			return size, true
+		end
+	end
+	return 15, true
+end
+
+local OBJ_H = 96
+local RIGHT = 104 -- the points and Go column
+
+-- One objective: its picture, what to do next, the steps done and the count, the points the next
+-- step pays and Go.
+local function objective(parent: Instance, ev: any, obj: any, n: number, order: number, width: number, go: (() -> ())?)
 	local done, nextAt = Defs.progress(obj, n, ev.steps, ev.extra)
 	local steps = #obj.steps
+	local finished = done == steps
 	local card = Ui.new("Frame", { Name = obj.id, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, Parent = parent }, {
 		Ui.corner(16),
-		Ui.stroke(3, if done == steps then Color3.fromHex("#8ed96b") else Ui.EDGE),
+		Ui.stroke(3, if finished then Color3.fromHex("#8ed96b") else Ui.EDGE),
 	})
 	local icon = Ui.new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Color3.fromHex("#fff1dc"), Parent = card }, { Ui.corner(14) })
 	Ui.text({ Text = obj.icon, TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = icon })
-	Ui.text({ Name = "What", Text = Defs.text(obj, n), Body = true, Weight = "heavy", TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(82, 12), Size = UDim2.new(1, -82 - 96, 0, 28), Parent = card })
-	-- The steps: one pill each, filled when done.
-	local pills = Ui.new("Frame", { Name = "Steps", Position = UDim2.fromOffset(82, 48), Size = UDim2.new(1, -82 - 96, 0, 14), BackgroundTransparency = 1, Parent = card }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local what = Defs.text(obj, n)
+	local textW = width - 82 - RIGHT - 6
+	local size, wraps = fit(what, textW)
+	Ui.text({ Name = "What", Text = what, Body = true, Weight = "heavy", TextSize = size, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = wraps, TextTruncate = if wraps then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd, LineHeight = 0.95, Position = UDim2.fromOffset(82, 8), Size = UDim2.new(1, -82 - RIGHT - 6, 0, 46), Parent = card })
+	-- The steps: one pill each, filled when done, then the count.
+	local COUNT_W = 70
+	local pills = Ui.new("Frame", { Name = "Steps", Position = UDim2.fromOffset(82, 64), Size = UDim2.new(1, -82 - RIGHT - COUNT_W - 6, 0, 14), BackgroundTransparency = 1, Parent = card }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	pills:SetAttribute("Flat", true)
 	for i = 1, steps do
 		local on = i <= done
-		Ui.new("Frame", { Name = `Step{i}`, LayoutOrder = i, Size = UDim2.new(1 / steps, -6, 1, 0), BackgroundColor3 = if on then Ui.WHITE else Color3.fromHex("#dfe8f5"), Parent = pills }, {
+		Ui.new("Frame", { Name = `Step{i}`, LayoutOrder = i, Size = UDim2.new(1 / steps, -5, 1, 0), BackgroundColor3 = if on then Ui.WHITE else Color3.fromHex("#dfe8f5"), Parent = pills }, {
 			Ui.round(),
 			if on then Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#ffb020"), Color3.fromHex(ev.color)) }) else nil,
 		})
 	end
+	local count = if nextAt then `{Ui.commas(math.floor(n))}/{Ui.commas(nextAt)}` elseif ev.extra then Ui.commas(math.floor(n)) else "DONE"
+	Ui.text({ Name = "Count", Text = count, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = if finished then Color3.fromHex("#2fae35") else Ui.INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -RIGHT - 4, 0, 71), Size = UDim2.fromOffset(COUNT_W - 4, 22), Parent = card })
+	-- The points the next step pays (+5 each once every step is done), and Go.
 	local pts = if nextAt then ev.steps[done + 1] or 0 else ev.extra
-	Ui.text({ Name = "Pays", Text = if pts then `+{pts}` else "✓", TextSize = 28, TextColor3 = if pts then ORANGE else Color3.fromHex("#2fae35"), Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 8), Size = UDim2.fromOffset(86, 32), Parent = card })
-	local count = if nextAt then `{Ui.commas(math.floor(n))} / {Ui.commas(nextAt)}` elseif ev.extra then "+5 each" else "DONE"
-	Ui.text({ Name = "Count", Text = count, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 44), Size = UDim2.fromOffset(110, 24), Parent = card })
+	local showGo = go ~= nil and (pts ~= nil)
+	Ui.text({ Name = "Pays", Text = if pts then `+{pts}` else "✓", TextSize = if pts then 28 else 34, TextColor3 = if pts then ORANGE else Color3.fromHex("#2fae35"), Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, if showGo then 0 else 0.5), Position = if showGo then UDim2.new(1, -12, 0, 6) else UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(RIGHT - 16, 32), Parent = card })
+	if showGo and go then
+		Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.fromOffset(RIGHT - 16, 40), Parent = card }, "Go", "garage", go, 20)
+	end
 end
 
-local function objectives(parent: Instance, ev: any, counts: { [string]: number }, order: number)
+local function objectives(parent: Instance, ev: any, counts: { [string]: number }, order: number, ctx: any, toTab: (string) -> ())
 	local rows = math.ceil(#ev.objectives / 2)
-	local grid = Ui.new("Frame", { Name = "Objectives", LayoutOrder = order, Size = UDim2.new(1, 0, 0, rows * 92 - 10), BackgroundTransparency = 1, Parent = parent }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -6, 0, 82), CellPadding = UDim2.fromOffset(12, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local grid = Ui.new("Frame", { Name = "Objectives", LayoutOrder = order, Size = UDim2.new(1, 0, 0, rows * (OBJ_H + 10) - 10), BackgroundTransparency = 1, Parent = parent }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -6, 0, OBJ_H), CellPadding = UDim2.fromOffset(12, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	grid:SetAttribute("Flat", true)
+	-- (A card's width in the HUD's units, for fitting each line: the menu is 900 wide, or the
+	-- screen less 200 when that's narrower (Ui.panel); then the sheet's and list's padding.)
+	local cam = workspace.CurrentCamera
+	local scale = ctx.gui:FindFirstChildOfClass("UIScale") :: UIScale?
+	local vw = if cam and cam.ViewportSize.X > 100 then cam.ViewportSize.X else 1280
+	local panelW = math.clamp(vw / (if scale then scale.Scale else 1) - 200, 600, 900)
+	local width = math.floor((panelW - 28 - 14 - 12) / 2)
 	for i, obj in ev.objectives do
-		objective(grid, ev, obj, counts[obj.stat] or 0, i)
+		-- "Play on # different days" happens by itself: no Go.
+		local go = if obj.stat == "days" then nil else function()
+			Events.go(ctx, obj.stat, toTab)
+		end
+		objective(grid, ev, obj, counts[obj.stat] or 0, i, width, go)
 	end
 end
 
@@ -265,7 +381,7 @@ local function heading(parent: Instance, text: string, order: number)
 end
 
 -- This Week or This Month.
-local function drawEvent(list: Instance, period: string, data: any)
+local function drawEvent(list: Instance, period: string, data: any, ctx: any, toTab: (string) -> ())
 	local ev = eventOf(period, data)
 	local part = if period == "month" then data.m else data.w
 	local ends = if period == "month" then data.monthEnds else data.weekEnds
@@ -276,7 +392,7 @@ local function drawEvent(list: Instance, period: string, data: any)
 	end
 	prizes(list, ev, 4)
 	heading(list, if period == "month" then "MONTH GOALS" else "THIS WEEK'S GOALS", 5)
-	objectives(list, ev, part.counts or {}, 6)
+	objectives(list, ev, part.counts or {}, 6, ctx, toTab)
 end
 
 -- My Trophies: titles to pick and every trophy won (tap one to show it off).
@@ -337,7 +453,7 @@ local function drawTrophies(list: Instance, data: any, equip: (any, any) -> ())
 		end
 		TrophyPic.draw(face, tr.k, tr.g, 140, UDim2.new(0.5, 0, 0, 80), { tile = true, z = 4 })
 		Ui.text({ Name = "Name", Text = Defs.trophyName(tr.k, tr.g), TextSize = 19, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 156), Size = UDim2.new(1, -12, 0, 24), ZIndex = 4, Parent = face })
-		Ui.text({ Name = "Place", Text = if tr.p and tr.p > 0 then `#{tr.p}  {tr.at}` else tr.at, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(6, 180), Size = UDim2.new(1, -12, 0, 22), ZIndex = 4, Parent = face })
+		Ui.text({ Name = "Place", Text = if tr.p and tr.p > 0 then `#{tr.p}  {Events.period(tr.at)}` else Events.period(tr.at), Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(6, 180), Size = UDim2.new(1, -12, 0, 22), ZIndex = 4, Parent = face })
 		if on then
 			local tag = Ui.new("Frame", { Name = "Shown", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(110, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 			Ui.text({ Text = "SHOWING", TextSize = 17, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = tag })
@@ -404,7 +520,10 @@ function Events.open(ctx: any, arg: any?): Instance
 		if tab == "trophies" then
 			drawTrophies(list, data, equip)
 		else
-			drawEvent(list, tab, data)
+			drawEvent(list, tab, data, ctx, function(id: string)
+				tab = id
+				redraw()
+			end)
 		end
 	end
 	redraw()

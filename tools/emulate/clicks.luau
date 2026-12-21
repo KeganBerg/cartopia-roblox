@@ -710,7 +710,7 @@ _G.eventsFake = function(op, arg)
 		weekEnds = Defs.weekStart(t) + Defs.WEEK,
 		month = Defs.monthKey(t),
 		monthEnds = Defs.monthEnd(t),
-		w = { points = 1240, counts = { wins = 7, hubGP = 5, trials = 4, eventWins = 1, bossRaces = 5, winCars = 1 }, paid = { 1, 2, 3, 4 } },
+		w = { points = 1240, counts = { wins = 7, hubGP = 5, trials = 4, eventWins = 1, bossRaces = 5, winCars = 1, hubEvents = 2, snowHits = 64, meetVotes = 23, visits = 1, collects = 37, stuntRuns = 12, luckyRolls = 520, dailySpins = 3 }, paid = { 1, 2, 3, 4 } },
 		m = { points = 3120, counts = { wins = 14, days = 8, weeks2k = 1, bossWins = 1 }, paid = { 1 } },
 		trophies = { { k = "frost", g = 2, at = "2026-11-30", p = 7 }, { k = "starfall", g = 3, at = "2026-12-07", p = 2 }, { k = "void", g = 1, at = "2026-11", p = 42 } },
 		trophy = 2,

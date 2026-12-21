@@ -227,6 +227,22 @@ function Events.points(self: Events, userId: number): (number, number)
 	return w, rec.m.fromWeeks + Defs.points(Defs.MONTH.objectives, rec.m.counts, true)
 end
 
+-- How many steps of stat's objectives (this week's theme and the month's) are done.
+function Events._steps(th: any, rec: any, stat: string): number
+	local n = 0
+	for _, ob in th.objectives do
+		if ob.stat == stat then
+			n += (Defs.progress(ob, rec.w.counts[stat] or 0, Defs.STEP_POINTS))
+		end
+	end
+	for _, ob in Defs.MONTH.objectives do
+		if ob.stat == stat then
+			n += (Defs.progress(ob, rec.m.counts[stat] or 0, Defs.MONTH_STEP_POINTS))
+		end
+	end
+	return n
+end
+
 -- Something happened: n more of stat. car: the car a race was won in (for "different cars").
 -- Pays any milestone reached. Returns the points gained this week.
 function Events.count(self: Events, userId: number, stat: string, n: number?, car: string?): number
@@ -255,10 +271,17 @@ function Events.count(self: Events, userId: number, stat: string, n: number?, ca
 	if by <= 0 then
 		return 0
 	end
+	local monthBefore = Defs.points(Defs.MONTH.objectives, rec.m.counts, true)
+	local stepsBefore = Events._steps(th, rec, stat)
 	rec.w.counts[stat] = (rec.w.counts[stat] or 0) + by
 	rec.m.counts[stat] = (rec.m.counts[stat] or 0) + by
 	local after = Defs.points(th.objectives, rec.w.counts)
 	local gained = after - before
+	-- A step done (not just the +5 past the last one): say so, with the points it paid.
+	local got = gained + Defs.points(Defs.MONTH.objectives, rec.m.counts, true) - monthBefore
+	if got > 0 and Events._steps(th, rec, stat) > stepsBefore and self.mods.toast then
+		self.mods.toast(userId, `🔥 +{got} event points! Tap 🏆 to see your rewards`)
+	end
 	if gained > 0 then
 		rec.m.fromWeeks += gained
 		-- 2,000 points in a week counts once toward the month's "weekly events" objective.
