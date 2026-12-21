@@ -1,7 +1,7 @@
 import { ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
 import { Loft } from '../loft'
-import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, slab, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, rbox, beam, tube, wellX, type V3 } from './kit'
 
 // Sludgecat: Under Meridian's prize (Roblox only), a sewer-born street racer. A low, wide cat
@@ -22,14 +22,14 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const body = new Loft([
     bodyRing(fz, 0.3, 0.09, 0.13, 0.15, 0.12, 0.158, true),
     bodyRing(0.65, 0.37, 0.084, 0.16, 0.19, 0.16, 0.178, true),
-    bodyRing(0.56, 0.41, 0.08, 0.2, 0.24, 0.18, 0.19, true),
-    bodyRing(0.44, 0.42, 0.078, 0.23, 0.27, 0.2, 0.2, true),
-    bodyRing(0.3, 0.414, 0.078, 0.236, 0.268, 0.21, 0.21, true),
-    bodyRing(0.12, 0.4, 0.078, 0.232, 0.258, 0.22, 0.226, true),
-    bodyRing(-0.06, 0.402, 0.078, 0.236, 0.262, 0.23, 0.238, true),
-    bodyRing(-0.24, 0.42, 0.078, 0.256, 0.288, 0.24, 0.25, true),
-    bodyRing(-0.42, 0.43, 0.08, 0.264, 0.296, 0.24, 0.254, true),
-    bodyRing(-0.56, 0.42, 0.084, 0.262, 0.292, 0.235, 0.252, true),
+    bodyRing(0.56, 0.43, 0.078, 0.2, 0.24, 0.18, 0.19, true),
+    bodyRing(0.44, 0.44, 0.076, 0.23, 0.27, 0.2, 0.2, true),
+    bodyRing(0.3, 0.42, 0.078, 0.236, 0.268, 0.21, 0.21, true),
+    bodyRing(0.12, 0.392, 0.078, 0.232, 0.258, 0.22, 0.226, true),
+    bodyRing(-0.06, 0.394, 0.078, 0.236, 0.262, 0.23, 0.238, true),
+    bodyRing(-0.24, 0.424, 0.078, 0.256, 0.288, 0.24, 0.25, true),
+    bodyRing(-0.42, 0.446, 0.078, 0.264, 0.296, 0.24, 0.254, true),
+    bodyRing(-0.56, 0.44, 0.08, 0.262, 0.292, 0.235, 0.252, true),
     bodyRing(-0.65, 0.39, 0.092, 0.252, 0.28, 0.22, 0.244, true),
     bodyRing(tz, 0.35, 0.1, 0.24, 0.262, 0.2, 0.232, true),
   ], 5)
@@ -98,27 +98,36 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     for (const z of [0.4, -0.3, -0.55]) drip(k, [sd * (S.side(z) + 0.004), S.wallTop(z) - 0.02, z], 0.05)
   }
 
-  // A barrel of glowing ooze strapped across the deck, leaking down the back.
+  // The engine deck: black louvres over the motor, an ooze vent glowing through the middle one
+  // (rebuilt 2026-12-21 for Kegan: the strapped-on barrel looked tacked on).
   if (!fit.hood) {
-    const bz = -0.52
-    const by = S.y(0, bz)
-    k.add('dark', new CylinderGeometry(0.06, 0.06, 0.2, 18), [0, by + 0.06, bz], [0, 0, Math.PI / 2])
-    for (const x of [-0.07, 0, 0.07]) k.add('black', new TorusGeometry(0.062, 0.006, 6, 18), [x, by + 0.06, bz], [0, Math.PI / 2, 0])
-    k.add('amber', disc(0.045, 16), [0.101, by + 0.06, bz], [0, Math.PI / 2, 0])
-    k.add('amber', disc(0.045, 16), [-0.101, by + 0.06, bz], [0, -Math.PI / 2, 0])
-    for (const sd of SIDES) beam(k, 'black', [sd * 0.05, by - 0.004, bz + 0.07], [sd * 0.05, by - 0.004, bz - 0.07], 0.012, 0.004)
-    drip(k, [0.04, by + 0.01, bz - 0.06], 0.05)
+    for (let i = 0; i < 5; i++) {
+      const z = -0.3 - i * 0.055
+      const y = S.y(0, z)
+      k.add('black', rbox(0.3 - i * 0.02, 0.012, 0.03, 0.004), [0, y + 0.006, z], [0.25, 0, 0])
+    }
+    k.add('mint', box(0.12, 0.004, 0.014), [0, S.y(0, -0.41) + 0.004, -0.41])
+    // A black hood scoop and two nostril vents up front.
+    const hz = 0.36
+    k.add('black', rbox(0.12, 0.03, 0.14, 0.012), [0, S.y(0, hz) + 0.01, hz])
+    k.add('dark', box(0.1, 0.018, 0.004), [0, S.y(0, hz) + 0.012, hz + 0.071])
+    for (const sd of SIDES) k.add('black', rbox(0.07, 0.006, 0.09, 0.003), [sd * 0.18, S.y(sd * 0.18, 0.5) + 0.002, 0.5], [0.12, 0, 0])
   }
 
-  // The tail: curling up off the back and over, for a wing, with a fluffy tip.
+  // The wing: a broad blade on two swan-neck struts, with the cat's tail curling up off the deck
+  // to meet it from below (lower and sleeker than the old tall tail-wing).
   if (!fit.spoiler) {
-    const ty0 = S.y(0, tz + 0.04)
-    const pts: V3[] = [[0, ty0, tz + 0.04], [0, ty0 + 0.08, tz - 0.02], [0, ty0 + 0.2, tz - 0.03], [0, ty0 + 0.27, tz + 0.03], [0, ty0 + 0.25, tz + 0.1]]
-    tube(k, 'paint', pts, 0.022, 20, 10)
-    k.add('black', new SphereGeometry(0.034, 14, 10), pts[4])
-    // A wing blade across the tail's top.
-    k.add('black', rbox(0.62, 0.014, 0.09, 0.006), [0, ty0 + 0.27, tz + 0.03], [0.1, 0, 0])
-    for (const sd of SIDES) k.add('black', rbox(0.012, 0.07, 0.11, 0.004), [sd * 0.31, ty0 + 0.25, tz + 0.03])
+    const wy = S.y(0, tz + 0.08) + 0.14
+    const wzz = tz + 0.06
+    k.add('black', rbox(0.74, 0.016, 0.11, 0.006), [0, wy, wzz], [0.12, 0, 0])
+    for (const sd of SIDES) {
+      k.add('black', rbox(0.012, 0.06, 0.14, 0.004), [sd * 0.37, wy - 0.01, wzz])
+      const y0 = S.y(sd * 0.2, tz + 0.14)
+      tube(k, 'black', [[sd * 0.2, y0, tz + 0.14], [sd * 0.2, y0 + 0.07, tz + 0.12], [sd * 0.2, wy + 0.02, wzz + 0.01]], 0.01, 10, 8)
+    }
+    const ty0 = S.y(0, tz + 0.06)
+    const pts: V3[] = [[0, ty0, tz + 0.06], [0, ty0 + 0.04, tz + 0.0], [0, ty0 + 0.1, tz - 0.01], [0, wy - 0.012, wzz + 0.02]]
+    tube(k, 'paint', pts, 0.018, 16, 10)
   }
 
   // Back: paw-print tail lamps, the plate, a grate diffuser.
@@ -137,6 +146,51 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   if (!fit.exhaust) for (const sd of SIDES) {
     k.add('chrome', new CylinderGeometry(0.02, 0.02, 0.04, 14), [sd * 0.26, 0.1, tz - 0.01], [Math.PI / 2, 0, 0])
     k.add('black', disc(0.015, 14), [sd * 0.26, 0.1, tz - 0.031], [0, Math.PI, 0])
+  }
+
+  // Fender flares: a black lip arched round every wheel, standing just off the body, so the
+  // tyres sit under the arches (2026-12-21: they read as sticking out past the body).
+  for (const sd of SIDES) for (const zz of [wz, -wz]) {
+    let prev: V3 | null = null
+    for (let i = 0; i <= 16; i++) {
+      const a2 = (i / 16) * Math.PI
+      const z = zz + Math.cos(a2) * (R + 0.012)
+      const y = r + Math.sin(a2) * (R + 0.012)
+      // (Only where the arch runs over the body's side: the well is cut off at the wall's top.)
+      if (y > S.wallTop(z) - 0.012) {
+        prev = null
+        continue
+      }
+      const p: V3 = [sd * (S.side(z) + 0.006), y, z]
+      if (prev) beam(k, 'black', prev, p, 0.014, 0.01)
+      prev = p
+    }
+  }
+  // Twin black racing stripes nose to tail (round the hood scoop, under the louvres), and a black
+  // lower body band along each flank between the arches: a two-tone street racer.
+  for (const sd of SIDES) {
+    const x = sd * 0.075
+    for (let i = 0; i < 12; i++) {
+      const z0 = 0.66 - i * 0.05, z1 = z0 - 0.05
+      if (z0 < 0.02 && z1 > -0.26) continue
+      const y0 = S.y(x, z0) + 0.003, y1 = S.y(x, z1) + 0.003
+      beam(k, 'black', [x, y0, z0], [x, y1, z1], 0.022, 0.003)
+    }
+    for (let i = 0; i < 6; i++) {
+      const z0 = -0.27 - i * 0.07, z1 = z0 - 0.07
+      beam(k, 'black', [x, S.y(x, z0) + 0.003, z0], [x, S.y(x, z1) + 0.003, z1], 0.022, 0.003)
+    }
+    for (let i = 0; i < 8; i++) {
+      const z0 = wz - R - 0.03 - i * 0.07, z1 = z0 - 0.07
+      beam(k, 'black', [sd * (S.side(z0) + 0.003), 0.14, z0], [sd * (S.side(z1) + 0.003), 0.14, z1], 0.006, 0.05)
+    }
+  }
+  // Black side skirts under the drain pipes, and canards on the nose's corners.
+  for (const sd of SIDES) {
+    if (!fit.kit) {
+      k.add('black', rbox(0.02, 0.03, 0.56, 0.006), [sd * (S.side(0) - 0.004), 0.075, -0.02])
+      k.add('black', slab([[0, 0], [0.07, 0], [0.07, 0.025]], 0.006), [sd * (S.side(0.62) - 0.01), 0.12, 0.62], [0, sd * Math.PI / 2, 0])
+    }
   }
 
   h.brakes(k, (z) => wellX(S, z, R) - 0.025, wz, r, 0.14)
