@@ -300,13 +300,17 @@ local function hideAbove(f: any, flat: any, frame: CFrame)
 			end
 		end
 	end
-	-- (And the buy rings' signs, as YOUR HOME over this very flat's window.)
+	-- (And the buy rings and their signs, as YOUR HOME over this very flat's window.)
 	local rings = workspace:FindFirstChild("HomeRings")
 	if rings then
 		for _, g in rings:GetDescendants() do
 			if g:IsA("BillboardGui") and g.Enabled and not hiddenSigns[g] then
 				hiddenSigns[g] = true
 				g.Enabled = false
+			elseif g:IsA("BasePart") and not hiddenAbove[g] then
+				-- (Their glowing hoops and pads too: the one at the flat's window lit the room's front.)
+				hiddenAbove[g] = g.LocalTransparencyModifier
+				g.LocalTransparencyModifier = 1
 			end
 		end
 	end
