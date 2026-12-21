@@ -77,15 +77,43 @@ local waitUntil = 0
 local pending: { any }? = nil
 local shown: { any }? = nil -- what's up now: its arguments
 local display: (string, string?, string?, boolean?) -> ()
+-- Whether a toast (the checkpoint card) is still up in the HUD's top-centre list.
+local function toastUp(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root")
+	local list = root and root:FindFirstChild("Toasts")
+	if not list then
+		return false
+	end
+	for _, c in list:GetChildren() do
+		if c:IsA("GuiObject") and c.Visible then
+			return true
+		end
+	end
+	return false
+end
+PlaceBanner.CARD_WAIT = 8 -- the longest a waiting title waits for the card to go, past waitUntil
+local flushing = false
 local function flush()
-	if pending and os.clock() >= waitUntil then
+	if flushing then
+		return
+	end
+	flushing = true
+	-- After waitUntil, and once the card has gone (each area keeps its own a different time).
+	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT)) do
+		task.wait(0.2)
+	end
+	flushing = false
+	if pending then
 		local a = pending :: { any }
 		pending = nil
 		display(a[1], a[2], a[3], a[4])
 	end
 end
-function PlaceBanner.yieldFor(seconds: number)
-	waitUntil = math.max(waitUntil, os.clock() + seconds)
+-- exact: wait exactly this long from now (the checkpoint move is done), not the longer of the two.
+function PlaceBanner.yieldFor(seconds: number, exact: boolean?)
+	waitUntil = if exact then os.clock() + seconds else math.max(waitUntil, os.clock() + seconds)
 	if current then
 		serial += 1
 		current:Destroy()
@@ -95,7 +123,7 @@ function PlaceBanner.yieldFor(seconds: number)
 		end
 	end
 	shown = nil
-	task.delay(waitUntil - os.clock() + 0.05, flush)
+	task.spawn(flush)
 end
 
 -- "SECRET FOUND!" once per secret a session (Kegan 2026-12-21: "if they die before reaching the
@@ -118,7 +146,7 @@ end
 function display(title: string, sub: string?, icon: string?, secret: boolean?)
 	if os.clock() < waitUntil then
 		pending = { title, sub, icon, secret } :: { any }
-		task.delay(waitUntil - os.clock() + 0.05, flush)
+		task.spawn(flush)
 		return
 	end
 	shown = { title, sub, icon, secret } :: { any }

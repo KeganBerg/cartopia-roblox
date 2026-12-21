@@ -19,12 +19,13 @@ local CheckpointWarp = {}
 
 -- The arrival title (client/PlaceBanner) waits while the "Back to the checkpoint" card is up
 -- (Kegan 2026-12-21: the checkpoint card first, then "SECRET FOUND!").
-CheckpointWarp.CARD = 4.6 -- seconds the area's toast stays up after the move, and its fade
-local function bannerWait(seconds: number)
+-- (PlaceBanner also waits for the card itself to go: each area keeps its toast a different time.)
+CheckpointWarp.CARD = 0.6 -- seconds after the move before the toast is up for PlaceBanner to see
+local function bannerWait(seconds: number, exact: boolean?)
 	local mod = script.Parent:FindFirstChild("PlaceBanner")
 	if mod and mod:IsA("ModuleScript") then
 		pcall(function()
-			((require :: any)(mod) :: any).yieldFor(seconds)
+			((require :: any)(mod) :: any).yieldFor(seconds, exact)
 		end)
 	end
 end
@@ -80,7 +81,7 @@ function CheckpointWarp.place(character: Model, cf: CFrame, ensure: (() -> ())?,
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 	end
-	bannerWait(CheckpointWarp.CARD)
+	bannerWait(CheckpointWarp.CARD, true)
 end
 
 return CheckpointWarp
