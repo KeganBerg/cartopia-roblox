@@ -180,7 +180,8 @@ function Hud.start()
 	-- tall pile of toasts down the middle of the screen. The same words twice only restart the one.
 	local function toastTop(): number
 		local stackBottom = root:GetAttribute("StackBottom")
-		return if type(stackBottom) == "number" then math.max(120, stackBottom) else 120
+		-- (Right under the stack, whatever's in it: up at the top line when it's empty.)
+		return if type(stackBottom) == "number" then stackBottom else 120
 	end
 	-- Toasts already up move with the stack (a NEXT GOAL hand or quest card showing up under them).
 	root:GetAttributeChangedSignal("StackBottom"):Connect(function()
@@ -434,7 +435,7 @@ function Hud.start()
 		Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0) }),
 	})
 	local townName = Ui.text({ Name = "TownName", Text = "My Town", TextSize = 28, Size = UDim2.fromOffset(420, 34), Stroke = 1.5, Shadow = 4, LayoutOrder = 1, Parent = center })
-	Ui.new("Frame", { Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 2, Parent = center })
+	Ui.new("Frame", { Name = "TownGap", Size = UDim2.fromOffset(1, 4), BackgroundTransparency = 1, LayoutOrder = 2, Parent = center })
 	local carsShadow = Ui.pill({ Name = "MyCars", Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 3, Parent = center })
 	local carsRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 29), AutomaticSize = Enum.AutomaticSize.X, Parent = carsShadow }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -447,7 +448,7 @@ function Hud.start()
 	end)
 	-- 14 + car 18 + 5 + words + 14.
 	fitPill(carsShadow, carsRow, carsText, 51)
-	Ui.new("Frame", { Size = UDim2.fromOffset(1, 12), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
+	Ui.new("Frame", { Name = "CarsGap", Size = UDim2.fromOffset(1, 12), BackgroundTransparency = 1, LayoutOrder = 4, Parent = center })
 	local goalShadow, goalFace = Ui.shadowed({ Name = "GoalTracker", Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 5, Parent = center }, { radius = 14, stroke = 2.5, drop = 3, colors = "navy" })
 	local goalRow = Ui.new("TextButton", { Name = "Row", Text = "", AutoButtonColor = false, ZIndex = 2, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -3), Size = UDim2.fromOffset(0, 25), AutomaticSize = Enum.AutomaticSize.X, Parent = goalShadow }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -1350,6 +1351,8 @@ function Hud.start()
 			return
 		end
 		underMenu[g] = true
+		-- (Still a corner block for the top-centre stack while it's only away for a menu.)
+		g:SetAttribute("MenuHidden", true)
 		if ruled[g] then
 			g.Visible = false
 			return
@@ -1380,6 +1383,9 @@ function Hud.start()
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
 		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
 		TownName = true, MyCars = true,
+		-- (The spacers under those two: left in, they held the goal tracker and every card under
+		-- it a gap down from the top line.)
+		TownGap = true, CarsGap = true,
 	}
 	local function phoneDrive(): boolean
 		return UserInputService.TouchEnabled
@@ -1406,6 +1412,9 @@ function Hud.start()
 		BottomBar = true, Race = true, Walk = true, FreeCam = true, CallCar = true, Dock = true,
 		GiftBell = true, RaceBell = true, ShotDock = true, TrophySlot = true, Trophies = true,
 		TownName = true, MyCars = true,
+		-- (The spacers under those two: left in, they held the goal tracker and every card under
+		-- it a gap down from the top line.)
+		TownGap = true, CarsGap = true,
 	}
 	-- (One attribute per place, so stepping from the sewer down into the Catacombs never flickers.)
 	local EXPLORE_ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs" }
@@ -1424,6 +1433,8 @@ function Hud.start()
 				if c:IsA("GuiObject") and (DRIVE_HIDE[c.Name] or (racing and RACE_HIDE[c.Name])) and not underMenu[c] then
 					local was = c.Visible
 					hide(c)
+					-- (Away for the whole drive: the top-centre stack moves up past it.)
+					c:SetAttribute("DriveHidden", true)
 					if not ruled[c] then
 						wanted[c] = was
 					end
@@ -1437,6 +1448,7 @@ function Hud.start()
 				if c:IsA("GuiObject") and EXPLORE_HIDE[c.Name] and not underMenu[c] then
 					local was = c.Visible
 					hide(c)
+					c:SetAttribute("DriveHidden", true)
 					if not ruled[c] then
 						wanted[c] = was
 					end
@@ -1471,6 +1483,8 @@ function Hud.start()
 				if not ruled[g] and g.Parent then
 					g.Visible = wanted[g] ~= false
 				end
+				g:SetAttribute("DriveHidden", nil)
+				g:SetAttribute("MenuHidden", nil)
 				wanted[g] = nil
 				ours[g] = nil
 			end
@@ -1483,6 +1497,11 @@ function Hud.start()
 		end
 		if explore then
 			exploreHide()
+		end
+		-- (client/RacewayHud lays the top-centre stack out again when this changes.)
+		local mode = (if drive then (if phoneRace() then "race" else "drive") else "") .. (if explore then "explore" else "")
+		if root:GetAttribute("DriveMode") ~= mode then
+			root:SetAttribute("DriveMode", mode)
 		end
 		if not (at and size) then
 			return
