@@ -151,6 +151,11 @@ end
 
 -- Flames whose light wavers: { light, base, seed }.
 local flickers: { { light: PointLight, base: number, seed: number } } = {}
+-- Phones and low graphics (client/Detail.low, set at start): no dust motes (a hundred-odd emitters
+-- in the Bone Halls, too small to see on a phone), and the torches' light wavers 12 times a second
+-- instead of every frame (100+ lights in reach: their brightness rewritten each frame cost the most).
+local lowFx = false
+local FLICKER_LOW = 1 / 12
 
 local FONTS = {
 	hand = Enum.Font.PermanentMarker,
@@ -259,7 +264,9 @@ local function make(p: any): BasePart
 	if p.fx == "flame" then
 		flame(part, p.w > 2)
 	elseif p.fx == "dust" then
-		dust(part)
+		if not lowFx then
+			dust(part)
+		end
 	elseif p.fx == "mist" then
 		mist(part)
 	end
@@ -434,6 +441,7 @@ function Catacombs.start()
 			task.wait(1)
 		end
 		local low = Detail.low()
+		lowFx = low
 
 		-- Tagged parts, by tag, wherever they're built.
 		local tagged: { [string]: { BasePart } } = {}
@@ -1219,6 +1227,7 @@ function Catacombs.start()
 		rayParams.FilterType = Enum.RaycastFilterType.Include
 
 		local clock = 0
+		local flickerWait = 0
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
 			if not here then
@@ -1226,7 +1235,12 @@ function Catacombs.start()
 			end
 			local t = workspace:GetServerTimeNow()
 			-- Flames waver.
-			for fi = #flickers, 1, -1 do
+			flickerWait -= dt
+			local flick = flickerWait <= 0
+			if flick and lowFx then
+				flickerWait = FLICKER_LOW
+			end
+			for fi = if flick then #flickers else 0, 1, -1 do
 				local f = flickers[fi]
 				if f.light.Parent == nil then
 					table.remove(flickers, fi)
