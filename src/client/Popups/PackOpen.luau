@@ -41,6 +41,26 @@ export type Opts = {
 	coins: number?,
 	parts: number?,
 	button: string?,
+	-- Prizes of any kind (Lucky Roll pulls, crate prizes): each its own card in its rarity's
+	-- colour with its exact picture. Up to 5 in a row; 6 to 10 in two rows.
+	items: { Item }?,
+	-- What opens: "pack" (the red gift pack, the default), "orb" (a glowing orb in the burst's
+	-- colour that cracks in two: the Lucky Roll), "none" (it opened already, the crate in the
+	-- Crate Depot: the cards burst straight out).
+	opener: string?,
+	-- The rays' rarity and colour (default the gold Legendary burst).
+	burst: { rank: string, color: Color3, rainbow: boolean? }?,
+	-- A second button beside the main one (e.g. "Open again").
+	again: { label: string, onClick: () -> () }?,
+}
+
+export type Item = {
+	name: string,
+	rank: string, -- common .. divine (client/RarityBg's looks)
+	color: Color3, -- the rarity's colour
+	tag: string?, -- the words over the card (its rarity)
+	chips: { string }?, -- short lines under the name ("1 in 25M", "NEW CAR!")
+	art: (box: Frame, w: number, h: number) -> (), -- draws the exact prize into box
 }
 
 -- The timeline (seconds). Kept short: about two and a half seconds from tap to button.
@@ -129,19 +149,21 @@ end
 -- Room round each card inside its flip window for the rims (the back's gold stroke is 6 wide).
 local RIM = 7
 
-local function redCard(parent: Instance, name: string, size: UDim2, z: number): Frame
+local function redCard(parent: Instance, name: string, size: UDim2, z: number, orb: Color3?): Frame
+	-- (orb: a round glowing ball in that colour instead, the Lucky Roll's.)
+	local cols = if orb then { orb:Lerp(Color3.new(1, 1, 1), 0.55), orb, orb:Lerp(Color3.new(0, 0, 0), 0.45) } else RED
 	local f = Ui.new("Frame", { Name = name, Size = size, BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = z, Parent = parent }, {
-		Ui.corner(26),
+		Ui.new("UICorner", { CornerRadius = if orb then UDim.new(0.5, 0) else UDim.new(0, 26) }),
 		Ui.new("UIGradient", {
 			Rotation = 45,
-			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, RED[1]), ColorSequenceKeypoint.new(0.55, RED[2]), ColorSequenceKeypoint.new(1, RED[3]) }),
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, cols[1]), ColorSequenceKeypoint.new(0.55, cols[2]), ColorSequenceKeypoint.new(1, cols[3]) }),
 		}),
-		Ui.new("UIStroke", { Thickness = 6, Color = GOLD, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		Ui.new("UIStroke", { Thickness = 6, Color = if orb then Ui.WHITE else GOLD, Transparency = if orb then 0.3 else 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 	})
 	return f
 end
 
-type Card = { kind: string, w: number, label: string, value: number?, car: string? }
+type Card = { kind: string, w: number, label: string, value: number?, car: string?, item: Item?, look: { string }? }
 
 -- Builds the card into overlay; returns set(t, live) and when everything has settled.
 local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((number, boolean) -> (), number)
@@ -160,18 +182,33 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	if (o.parts or 0) > 0 then
 		table.insert(cards, { kind = "parts", w = 220, label = Ui.commas(o.parts or 0), value = o.parts })
 	end
+	local items = o.items or {}
+	for _, it in items do
+		table.insert(cards, { kind = "item", w = if #items == 1 then 320 elseif #items > 5 then 196 else 230, label = it.name, item = it })
+	end
+	local opener = o.opener or "pack"
+	-- (Up to 5 cards in a row; more go in two rows.)
+	local perRow = if #cards > 5 then math.ceil(#cards / 2) else #cards
+	local rows = math.ceil(#cards / math.max(1, perRow))
 	-- The title slams down once the last card has turned (its fanfare clear of the flips' sounds).
 	local titleAt = math.max(T.title, T.flip + (#cards - 1) * STAGGER + 0.35)
 	local buttonAt = titleAt + 0.4
 	local GAP = 26
-	local rowW = (#cards - 1) * GAP
-	for _, c in cards do
-		rowW += c.w
+	local function widthOf(from: number, to: number): number
+		local w = (to - from) * GAP
+		for i = from, to do
+			w += cards[i].w
+		end
+		return w
 	end
+	local rowW = widthOf(1, math.min(#cards, perRow))
 	local W = math.max(760, rowW + 80)
-	local H = 620
+	local CARD_H = if rows > 1 then 262 else 330
+	local H = 620 + (rows - 1) * (CARD_H + GAP) - (if rows > 1 then 2 * (330 - CARD_H) else 0)
 	local MID = 300 -- the pack's and the cards' centre line
-	local CARD_H = 330
+	if rows > 1 then
+		MID = 110 + (rows * CARD_H + (rows - 1) * GAP) / 2
+	end
 
 	-- Shrunk to fit the screen (a phone), never grown.
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
@@ -198,7 +235,8 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	end
 
 	-- ── The pack ─────────────────────────────────────────────────────────────────────────────────
-	local PW, PH = 260, 340
+	local orbColor = if opener == "orb" then (if o.burst then o.burst.color else GOLD) else nil
+	local PW, PH = if orbColor then 230 else 260, if orbColor then 230 else 340
 	local CUT = math.floor(PH * 0.44)
 	local def = nil
 	for _, p in packs.ALL_PACKS or {} do
@@ -215,23 +253,23 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	end
 	local packName = if def then def.name else "Gift"
 	local isCarPack = def ~= nil and def.car ~= nil
-	local topWords = string.upper(if isCarPack then (string.gsub(packName, " Pack$", "")) else packName)
+	local topWords = if orbColor then "" else string.upper(if isCarPack then (string.gsub(packName, " Pack$", "")) else packName)
 	local pack = Ui.new("Frame", { Name = "Pack", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, MID), Size = UDim2.fromOffset(PW, PH), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
 	local packScale = Ui.new("UIScale", { Scale = 1, Parent = pack })
 	-- The pack is drawn twice, each copy in a window showing one half; tearing moves the windows.
 	local function half(name: string, y: number, h: number): (Frame, Frame)
 		local piece = Ui.new("Frame", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(PW, h), BackgroundTransparency = 1, ZIndex = 8, Parent = pack })
 		local window = Ui.new("Frame", { Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 8, Parent = piece })
-		local art = redCard(window, "Art", UDim2.fromOffset(PW - 8, PH - 8), 8)
+		local art = redCard(window, "Art", UDim2.fromOffset(PW - 8, PH - 8), 8, orbColor)
 		art.Position = UDim2.fromOffset(4, 4 - y)
 		local nameSize = fitSize(topWords, 44, 24, PW - 40)
-		outlined(art, topWords, nameSize, { Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.new(1, -20, 0, 50), ZIndex = 9 })
+		outlined(art, topWords, nameSize, { Visible = topWords ~= "", Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.new(1, -20, 0, 50), ZIndex = 9 })
 		if isCarPack then
 			outlined(art, "PACK", 36, { Name = "Pack", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.new(1, -20, 0, 44), ZIndex = 9 })
 		end
 		-- The torn edge: a row of little points along the cut (shown once it tears).
 		local teeth = Ui.new("Frame", { Name = "Teeth", Position = UDim2.fromOffset(4, if y == 0 then h else 0), Size = UDim2.fromOffset(PW - 8, 0), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = piece })
-		local n = 11
+		local n = if orbColor then 0 else 11 -- (an orb cracks clean: no torn paper)
 		for i = 0, n - 1 do
 			local x = (i + 0.5) / n
 			local shade = RED[1]:Lerp(RED[3], 0.15 + 0.7 * x)
@@ -253,7 +291,10 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 	local botPiece, botTeeth = half("Bottom", CUT, PH - CUT)
 	-- The prize's picture on the pack, over both halves (gone as it tears: the card shows it).
 	local packPic = Ui.new("Frame", { Name = "Picture", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(PW / 2, PH * 0.52), Size = UDim2.fromOffset(PW - 30, 170), BackgroundTransparency = 1, ZIndex = 10, Parent = pack })
-	if isCarPack and def.car and data.carDef(def.car) then
+	if orbColor then
+		-- A big gold question mark in the orb: what's in it?
+		outlined(packPic, "?", 120, { Name = "Mark", TextColor3 = GOLD, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
+	elseif isCarPack and def.car and data.carDef(def.car) then
 		carPicture(def.car, packPic, PW - 30, 170)
 	else
 		local icon = Icons.picture("bucks", packPic, 150)
@@ -262,18 +303,21 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		icon.ZIndex = 10
 	end
 	local packShine = Ui.new("Frame", { Name = "Sheen", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(PW - 8, PH - 8), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 11, Parent = pack }, {
-		Ui.corner(26),
+		Ui.new("UICorner", { CornerRadius = if orbColor then UDim.new(0.5, 0) else UDim.new(0, 26) }),
 	})
 	local sheenGrad = Ui.new("UIGradient", { Rotation = 25, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1) }), Offset = Vector2.new(-1, 0), Parent = packShine })
 
 	-- ── The cards ────────────────────────────────────────────────────────────────────────────────
-	type Built = { slot: Frame, scale: UIScale, flipper: Frame, back: Frame, front: Frame, x: number, count: TextLabel?, c: Card, bg: any, shown: boolean }
+	type Built = { slot: Frame, scale: UIScale, flipper: Frame, back: Frame, front: Frame, x: number, y: number, count: TextLabel?, c: Card, bg: any, shown: boolean }
 	local built: { Built } = {}
-	local x = (W - rowW) / 2
-	for _, c in cards do
-		local cx = x + c.w / 2
-		x += c.w + GAP
-		local slot = Ui.new("Frame", { Name = "Card_" .. c.kind, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, MID), Size = UDim2.fromOffset(c.w, CARD_H), BackgroundTransparency = 1, ZIndex = 5, Parent = holder })
+	for i, c in cards do
+		-- Its row (the second row centred under the first) and its place along it.
+		local row = math.floor((i - 1) / math.max(1, perRow))
+		local first = row * perRow + 1
+		local last = math.min(#cards, first + perRow - 1)
+		local cx = (W - widthOf(first, last)) / 2 + widthOf(first, i) - c.w / 2
+		local cy = MID + (row - (rows - 1) / 2) * (CARD_H + GAP)
+		local slot = Ui.new("Frame", { Name = "Card_" .. c.kind, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(c.w, CARD_H), BackgroundTransparency = 1, ZIndex = 5, Parent = holder })
 		local scale = Ui.new("UIScale", { Scale = 1, Parent = slot })
 		-- The flip: this window narrows to nothing and opens again on the other side. The card's
 		-- body is sized by scale (it squeezes, keeping its round corners); what's on it is sized in
@@ -284,7 +328,12 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		back.AnchorPoint = Vector2.new(0.5, 0.5)
 		back.Position = UDim2.fromScale(0.5, 0.5)
 		outlined(back, "?", 96, { Name = "Mark", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(c.w, 120), ZIndex = 6 })
+		local it = c.item
 		local look = FACES[c.kind]
+		if it then
+			look = { it.color:Lerp(Color3.new(1, 1, 1), 0.38):ToHex(), it.color:ToHex(), it.color:Lerp(Color3.new(0, 0, 0), 0.5):ToHex(), it.color:Lerp(Color3.new(1, 1, 1), 0.5):ToHex(), it.rank }
+			c.look = look
+		end
 		-- The face: its colour on a darker edge, rays turning behind the prize.
 		local front = Ui.new("Frame", { Name = "Front", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -RIM * 2, 1, -RIM * 2), BackgroundColor3 = Color3.fromHex(look[3]), BorderSizePixel = 0, Visible = false, ZIndex = 5, Parent = flipper }, { Ui.corner(26) })
 		local face = Ui.new("Frame", { Name = "Face", Size = UDim2.new(1, 0, 1, -8), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = front }, {
@@ -294,7 +343,36 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		})
 		local cardBg = RarityBg.new(face, { corner = 26, focus = Vector2.new(0.5, 0.4), ownBase = true })
 		local count: TextLabel? = nil
-		if c.kind == "car" and c.car then
+		if it then
+			-- Its rarity over the top, the exact prize, its name (up to two lines) and its chips.
+			local small = c.w < 240
+			outlined(face, it.tag or string.upper(it.rank), if small then 22 else 28, { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(c.w - 16, 32) })
+			local artH = if small then CARD_H * 0.42 else CARD_H * 0.48
+			local box = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, c.w / 2, 0, 44 + artH / 2), Size = UDim2.fromOffset(c.w - 20, artH), BackgroundTransparency = 1, ZIndex = 6, Parent = face })
+			pcall(it.art, box, c.w - 20, artH)
+			local chips = it.chips or {}
+			local chipH = if small then 26 else 32
+			local bottom = if #chips > 0 then chipH + 18 else 14
+			local name = c.label
+			-- (Too long at a readable size: two lines, the same size on every card of the row.)
+			local size = fitSize(name, if small then 26 else 36, if small then 24 else 28, c.w - 24)
+			local two = Ui.textWidth(name, size) > c.w - 24
+			if two then
+				size = if small then 22 else 28
+			end
+			outlined(face, name, size, { Name = "Name", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -bottom), Size = UDim2.fromOffset(c.w - 20, if two then size * 2 + 6 else size + 8), TextWrapped = two })
+			if #chips > 0 then
+				local chipRow = Ui.new("Frame", { Name = "Chips", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, c.w / 2, 1, -10), Size = UDim2.fromOffset(c.w - 12, chipH), BackgroundTransparency = 1, ZIndex = 6, Parent = face }, {
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }),
+				})
+				local ts = if small then 17 else 22
+				for k, words in chips do
+					local w = Ui.textWidth(words, ts) + 22
+					local chip = Ui.new("Frame", { Name = "Chip" .. k, LayoutOrder = k, Size = UDim2.fromOffset(w, chipH), BackgroundColor3 = if k == 1 then Color3.fromHex("#1a1030") else Ui.WHITE, BorderSizePixel = 0, ZIndex = 6, Parent = chipRow }, { Ui.round() })
+					Ui.text({ Text = words, TextSize = ts, TextColor3 = if k == 1 then Color3.fromHex("#ffe27a") else it.color:Lerp(Color3.new(0, 0, 0), 0.35), Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = chip })
+				end
+			end
+		elseif c.kind == "car" and c.car then
 			local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(c.w - 20, 200), BackgroundTransparency = 1, ZIndex = 6, Parent = face })
 			carPicture(c.car, box, c.w - 20, 200)
 			-- The name, on up to two lines, as big as fits.
@@ -310,7 +388,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			local size = fitSize(c.label, 50, 30, c.w - 28)
 			count = outlined(face, c.label, size, { Name = "Count", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(c.w - 16, 60) })
 		end
-		table.insert(built, { slot = slot, scale = scale, flipper = flipper, back = back, front = front, x = cx, count = count, c = c, bg = cardBg, shown = false })
+		table.insert(built, { slot = slot, scale = scale, flipper = flipper, back = back, front = front, x = cx, y = cy, count = count, c = c, bg = cardBg, shown = false })
 	end
 
 	-- ── The title and the button ─────────────────────────────────────────────────────────────────
@@ -324,6 +402,22 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		Ui.shine(btnFace, 2.2)
 	end
 	local btnScale = Ui.new("UIScale", { Scale = 1, Parent = btn })
+	local againBtn: Frame? = nil
+	local againScale: UIScale? = nil
+	if o.again then
+		-- Two buttons side by side: the second (blue) on the left, the main one on the right.
+		local again = o.again
+		local aw = math.max(240, Ui.textWidth(again.label, 32) + 70)
+		local bw = btn.Size.X.Offset
+		local both = aw + 20 + bw
+		local second = Ui.buy({ Name = "Again", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2 - both / 2 + aw / 2, H - 46), Size = UDim2.fromOffset(aw, 72), ZIndex = 12, Parent = btn.Parent }, again.label, "garage", function()
+			close()
+			again.onClick()
+		end, 32)
+		btn.Position = UDim2.fromOffset(W / 2 + both / 2 - bw / 2, H - 46)
+		againScale = Ui.new("UIScale", { Scale = 1, Parent = second })
+		againBtn = second
+	end
 
 	-- The white flash as it tears (over everything, the whole screen).
 	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
@@ -347,7 +441,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local opened = seg(t, T.burst, T.burst + 0.5)
 		local jx = math.sin(t * (38 + sh * 34)) * sh * sh * 10
 		local jy = if sh > 0 and sh < 1 then -math.abs(math.sin(t * 11)) * sh * 12 else 0
-		pack.Visible = d > 0 and opened < 1
+		pack.Visible = d > 0 and opened < 1 and opener ~= "none"
 		pack.Position = UDim2.fromOffset(W / 2 + jx, MID + lerp(-420, 0, backOut(d, 1.6)) + jy)
 		packScale.Scale = lerp(0.6, 1, quintOut(d)) * (1 + sh * 0.1)
 		-- The sheen sliding across the pack while it shakes.
@@ -392,7 +486,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		burstScale.Scale = lerp(0.3, 1, quintOut(seg(t, T.burst, T.burst + 0.5)))
 		if t >= T.burst and not bgShown then
 			bgShown = true
-			bg:show({ rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
+			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
 		local f = seg(t, T.burst + 0.02, T.burst + 0.45)
 		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(0.15, 1, quintOut(f)) else 1
@@ -401,7 +495,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			local q = seg(t, T.cards + (i - 1) * STAGGER * 0.9, T.cards + 0.55 + (i - 1) * STAGGER * 0.9)
 			b.slot.Visible = q > 0
 			local qe = quintOut(q)
-			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), MID + lerp(10, 0, qe))
+			b.slot.Position = UDim2.fromOffset(lerp(W / 2, b.x, qe), lerp(MID + 10, b.y, qe))
 			b.scale.Scale = lerp(0.2, 1, backOut(q, 1.7))
 			-- The flip: the back narrows away (speeding up), the face opens out (slowing, a little
 			-- past, then back).
@@ -417,11 +511,14 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			b.flipper.Visible = open > 0.06 -- (edge on: nothing to see, and no sliver of rim)
 			if showFront and not b.shown then
 				b.shown = true
-				b.bg:show({ rank = FACES[b.c.kind][5], color = Color3.fromHex(FACES[b.c.kind][4]) }, not live)
+				local lk = b.c.look or FACES[b.c.kind]
+				b.bg:show({ rank = lk[5], color = Color3.fromHex(lk[4]) }, not live)
 			end
 			once("flip" .. i, at + 0.14, t, live, function()
 				-- (The rarest-sounding reveal for a car, a bright one for the rest.)
-				Sfx.crate.reveal(if b.c.kind == "car" then 3 else 1, b.c.kind == "coin")
+				local rk = if b.c.item then b.c.item.rank else nil
+				local lvl = if rk == "common" or rk == "uncommon" or rk == "rare" then 1 elseif rk == "epic" then 2 elseif rk then 3 elseif b.c.kind == "car" then 3 else 1
+				Sfx.crate.reveal(lvl, b.c.kind == "coin")
 				local c = Juice.centerOf(b.slot)
 				if c then
 					Juice.sparkles(c, { count = 10, spread = 2, quiet = true })
@@ -446,16 +543,25 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		local bt = seg(t, buttonAt, buttonAt + 0.3)
 		btn.Visible = bt > 0
 		btnScale.Scale = lerp(0.3, 1, backOut(bt, 2.2)) * (1 + (if t > buttonAt + 0.6 then math.sin((t - buttonAt - 0.6) * 4) * 0.025 else 0))
+		if againBtn and againScale then
+			againBtn.Visible = btn.Visible
+			againScale.Scale = lerp(0.3, 1, backOut(bt, 2.2))
+		end
 
 		-- Sounds and confetti, once each.
-		once("drop", T.drop + 0.05, t, live, function()
-			Sfx.menuOpen()
-		end)
-		once("charge", T.shake, t, live, function()
-			Sfx.crate.charge(T.burst - T.shake + 0.1)
-		end)
+		-- (Opened already: no drop or charge, and the crate made its own bang.)
+		if opener ~= "none" then
+			once("drop", T.drop + 0.05, t, live, function()
+				Sfx.menuOpen()
+			end)
+			once("charge", T.shake, t, live, function()
+				Sfx.crate.charge(T.burst - T.shake + 0.1)
+			end)
+		end
 		once("burst", T.burst, t, live, function()
-			Sfx.crate.open("diamond")
+			if opener ~= "none" then
+				Sfx.crate.open("diamond")
+			end
 			local c = Juice.centerOf(burst)
 			if c then
 				Juice.confetti(c, { count = 90, power = 1.25, spread = 3.2 })
@@ -467,7 +573,11 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			Juice.celebrate(2)
 		end)
 	end
-	return set, buttonAt + 0.85
+	-- Opened already: start just before the burst.
+	local skip = if opener == "none" then T.burst - 0.15 else 0
+	return function(t: number, live: boolean)
+		set(t + skip, live)
+	end, buttonAt + 0.85 - skip
 end
 
 -- The last card's set(t, live), for tools/emulate/packopen (draws any moment of it).

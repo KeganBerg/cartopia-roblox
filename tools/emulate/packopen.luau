@@ -83,6 +83,26 @@ local CASES = {
 	gems = { pack = "bag", gems = 6500, coins = 5000, parts = 40 },
 	three = { pack = "car-scatto", cars = { "scatto" }, gems = 2000, coins = 5000, parts = 40 },
 }
+-- Prize cards (the Lucky Roll's orb, the Crate Depot's ten): a plain block stands in for each prize's
+-- picture (previews draw no ViewportFrames).
+local function item(name, rank, hex, chips)
+	return {
+		name = name,
+		rank = rank,
+		color = Color3.fromHex(hex),
+		chips = chips,
+		art = function(box, w, h)
+			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.min(w, h) * 0.8, math.min(w, h) * 0.8), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, ZIndex = box.ZIndex, Parent = box }, { Ui.corner(18) })
+		end,
+	}
+end
+CASES.roll = { head = "Incredible roll!", opener = "orb", button = "Keep rolling", burst = { rank = "legendary", color = Color3.fromHex("#ffb21f") }, items = { item("Gold Nordvik Wraith", "legendary", "#ffb21f", { "1 in 25M", "NEW CAR!" }) } }
+local ten = {}
+for i, r in { { "Traffic Cone", "common", "#9aa7b3" }, { "Chrome Rims", "rare", "#3d9cff" }, { "Sky Paint", "common", "#9aa7b3" }, { "Neon Underglow Kit", "epic", "#a64dff" }, { "Ducktail Spoiler", "rare", "#3d9cff" }, { "Air Horn", "common", "#9aa7b3" }, { "Flame Decal", "rare", "#3d9cff" }, { "Party Hat", "epic", "#a64dff" }, { "40 Gems", "common", "#9aa7b3" }, { "Orafo V12", "legendary", "#ffb21f" } } do
+	ten[i] = item(r[1], r[2], r[3], if r[2] == "legendary" then { "NEW CAR!" } else nil)
+end
+CASES.ten = { head = "10 crates opened!", opener = "none", items = ten, burst = { rank = "epic", color = Color3.fromHex("#c07bff") }, again = { label = "Open 10 more", onClick = function() end } }
+CASES.one = { head = "Crate opened!", opener = "none", items = { ten[4] }, burst = { rank = "epic", color = Color3.fromHex("#c07bff") }, again = { label = "Open again", onClick = function() end } }
 local TIMES = {}
 for t in string.gmatch(process.env.TIMES or "0.15,0.4,0.8,1.15,1.26,1.4,1.6,1.8,1.86,2.0,2.2,2.6,3.2,4.0", "[^,]+") do
 	table.insert(TIMES, tonumber(t))
@@ -111,7 +131,7 @@ for case, o in CASES do
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
 		local opts = table.clone(o)
-		opts.head = "Purchase successful!"
+		opts.head = opts.head or "Purchase successful!"
 		PackOpen.show({ gui = root, open = function() end, toast = function() end }, opts, function() end)
 		Emu.resumeWaits()
 		for _, t in TIMES do
