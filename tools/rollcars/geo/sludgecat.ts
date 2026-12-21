@@ -67,8 +67,8 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const sd of SIDES) {
     const x = sd * 0.22, z = 0.63
     const eye = poly([[-0.07, 0], [-0.035, 0.022], [0.035, 0.022], [0.07, 0], [0.035, -0.022], [-0.035, -0.022]])
-    S.top('lamp', eye, x, z, 0.004, sd * 0.25)
-    S.top('black', box(0.008, 0.04, 0.004), x, z, 0.007, sd * 0.25)
+    S.top('lamp', eye, x, z, 0.007, sd * 0.25)
+    S.top('black', box(0.008, 0.04, 0.004), x, z, 0.01, sd * 0.25)
     S.top('black', box(0.13, 0.012, 0.006), x, z + 0.03, 0.005, sd * 0.32)
   }
   // Nose: a little black cat's nose, whiskers swept back off it, and a storm-drain grille.
@@ -130,7 +130,7 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const pts: V3[] = [[0, ty0, tz + 0.06], [0, ty0 + 0.04, tz + 0.0], [0, ty0 + 0.1, tz - 0.01], [0, wy - 0.02, wzz + 0.02]]
     tube(k, 'paint', pts, 0.018, 16, 10)
     // (A black mount under the blade that the tail runs into.)
-    k.add('black', rbox(0.06, 0.024, 0.07, 0.008), [0, wy - 0.016, wzz + 0.01], [0.12, 0, 0])
+    k.add('black', rbox(0.08, 0.032, 0.1, 0.01), [0, wy - 0.02, wzz + 0.015], [0.12, 0, 0])
   }
 
   // Back: paw-print tail lamps, the plate, a grate diffuser.
@@ -151,23 +151,22 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', disc(0.015, 14), [sd * 0.26, 0.1, tz - 0.031], [0, Math.PI, 0])
   }
 
-  // Fender flares: a black lip arched round every wheel, standing just off the body, so the
-  // tyres sit under the arches (2026-12-21: they read as sticking out past the body).
+  // Fender flares: a broad black flare arched round every wheel, reaching out over the tyre so the
+  // wheel sits under it (Studio check 2026-12-21: wheels pushed out past the dark wells so they
+  // show; the flares keep them from reading as sticking out). Over the top it runs along the
+  // shoulder. A black disc fills the well behind the spokes.
   for (const sd of SIDES) for (const zz of [wz, -wz]) {
+    const fx = wellX(S, zz, R) + 0.022
     let prev: V3 | null = null
     for (let i = 0; i <= 16; i++) {
       const a2 = (i / 16) * Math.PI
       const z = zz + Math.cos(a2) * (R + 0.012)
-      const y = r + Math.sin(a2) * (R + 0.012)
-      // (Only where the arch runs over the body's side: the well is cut off at the wall's top.)
-      if (y > S.wallTop(z) - 0.012) {
-        prev = null
-        continue
-      }
-      const p: V3 = [sd * (S.side(z) + 0.006), y, z]
-      if (prev) beam(k, 'black', prev, p, 0.014, 0.01)
+      const y = Math.min(r + Math.sin(a2) * (R + 0.012), S.wallTop(z) - 0.008)
+      const p: V3 = [sd * fx, y, z]
+      if (prev) beam(k, 'black', prev, p, 0.05, 0.014)
       prev = p
     }
+    k.add('black', disc(r * 0.92, 24), [sd * (wellX(S, zz, R) + 0.001), r, zz], [0, (sd * Math.PI) / 2, 0])
   }
   // Twin black racing stripes nose to tail (round the hood scoop, under the louvres), and a black
   // lower body band along each flank between the arches: a two-tone street racer.
@@ -181,6 +180,8 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     }
     for (let i = 0; i < 6; i++) {
       const z0 = -0.27 - i * 0.07, z1 = z0 - 0.07
+      // (Not over the louvres.)
+      if (z1 < -0.44 && z0 > -0.62) continue
       beam(k, 'black', [x, S.y(x, z0) + 0.003, z0], [x, S.y(x, z1) + 0.003, z1], 0.022, 0.003)
     }
     for (let i = 0; i < 8; i++) {
@@ -195,7 +196,7 @@ export function sludgecatGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     }
   }
 
-  h.brakes(k, (z) => wellX(S, z, R) - 0.025, wz, r, 0.14)
+  h.brakes(k, (z) => wellX(S, z, R) - 0.04, wz, r, 0.14)
 }
 
 // A drip of slime hanging from (x, y, z): a blob and a teardrop under it.
