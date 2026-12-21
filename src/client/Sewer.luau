@@ -592,6 +592,22 @@ local function showValve(vm: ValveModel, done: boolean)
 	vm.light.Color = c
 end
 
+-- The far land's meadow frame (client/Horizon apron(): flat slabs at Y -24 round the world's
+-- edge) runs straight through the lift room 13-15 studs over its floor, so from inside it hid the
+-- ceiling and the lift's lamp behind a flat white sheet (2026-12-21 Studio check). Not drawn while
+-- you're down here (it's under the ground, so nothing of it shows from the streets anyway).
+local function hideAprons(hide: boolean)
+	local horizon = workspace:FindFirstChild("Horizon")
+	if not horizon then
+		return
+	end
+	for _, d in horizon:GetDescendants() do
+		if d.Name == "Apron" and d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if hide then 1 else 0
+		end
+	end
+end
+
 -- ---- The heart: flood gate, lift room -----------------------------------------------------------
 
 local gate: { bars: { BasePart }, home: { CFrame }, water: BasePart?, open: boolean }? = nil
@@ -639,8 +655,8 @@ local function heart(parent: Instance)
 		local b = part(parent, "Bulb", Vector3.new(1, 1, 1), base * CFrame.new(math.sin(a) * (R - 2), 9, math.cos(a) * (R - 2)), "#ffc070", "Neon", Enum.PartType.Ball)
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromHex("#ffc070")
-		l.Range = 30
-		l.Brightness = 1.1
+		l.Range = 32
+		l.Brightness = 1.2
 		l.Shadows = false
 		l.Parent = b
 	end
@@ -667,15 +683,15 @@ local function heart(parent: Instance)
 	end
 	local ll = Instance.new("PointLight")
 	ll.Color = Color3.fromHex("#ffcf8a")
-	ll.Range = 24
-	ll.Brightness = 1.3
+	ll.Range = 28
+	ll.Brightness = 1.7
 	ll.Shadows = false
 	ll.Parent = liftBulb
 	local post = part(parent, "Post", Vector3.new(1.4, 4.2, 1.4), lift * CFrame.new(4.2, 2.4, 4.6), "#2f3436", "Metal", nil, true)
 	local board = part(parent, "Board", Vector3.new(5.6, 2.2, 0.3), lift * CFrame.new(4.2, 5.6, 4.6) * CFrame.Angles(0, 0, 0), "#1b2a3a", "Metal")
 	liftSign = sign(board, "NO POWER", "#ff6b4a", Enum.NormalId.Back)
 	liftSignBack = sign(board, "NO POWER", "#ff6b4a", Enum.NormalId.Front)
-	local lever = part(parent, "Lever", Vector3.new(0.3, 1.8, 0.3), lift * CFrame.new(4.2, 4.6, 5.4) * CFrame.Angles(0.5, 0, 0), "#c0392b", "Metal")
+	local lever = part(parent, "Lever", Vector3.new(0.3, 1.8, 0.3), lift * CFrame.new(4.2, 3.3, 5.4) * CFrame.Angles(0.5, 0, 0), "#c0392b", "Metal") -- (under the board: higher, it hid the sign's words)
 	local p = prompt(post, "Ride down", "Lift", function()
 		local s = step
 		if s < 5 then
@@ -1354,6 +1370,7 @@ function SewerClient.start()
 			if nowInside ~= inside or nowArena ~= inArena then
 				inside, inArena = nowInside, nowArena
 				RacewayHud.setUnderground(inside)
+				hideAprons(inside)
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringSewer", inside or nil)
 				if inside then

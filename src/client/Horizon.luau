@@ -181,6 +181,12 @@ local function apron(parent: Instance, origin: Vector3, reach: number)
 		p.Color = color
 		p.Size = Vector3.new(sx, 2, sz)
 		p.CFrame = CFrame.new(origin + Vector3.new(cx, APRON_TOP - 1, cz))
+		-- (Not drawn while the player's down in the sewer: it cuts through its lift room. Drawn
+		-- again by client/Sewer on the way up.)
+		local me = game:GetService("Players").LocalPlayer
+		if me and me:GetAttribute("ExploringSewer") then
+			p.LocalTransparencyModifier = 1
+		end
 		p.Parent = parent
 	end
 	-- Each side runs the frame's whole length on x (north and south) or between them on z.
