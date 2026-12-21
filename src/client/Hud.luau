@@ -47,6 +47,7 @@ local Bank = require(script.Parent.Bank)
 local TapTip = require(script.Parent.TapTip)
 local ShotMode = require(script.Parent.ShotMode)
 local GetIn = require(script.Parent.GetIn) :: any
+local MenuTouch = require(script.Parent.MenuTouch)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
@@ -193,7 +194,43 @@ function Hud.start()
 	local MAX_TOASTS = 3
 	local toastN = 0
 	local shown: { { frame: Frame, text: string, n: number } } = {}
-	local function toast(text: string)
+	-- While a pop-up covers the screen (Welcome Back, the Daily Spin...), toasts wait till it's
+	-- gone: a mystery car's toast sat over Welcome Back's COLLECT ALL (Studio check, 2026-12-21).
+	-- Open menus keep theirs along the bottom (below). Ones kept waiting over 15 s are dropped.
+	local held: { { text: string, at: number } } = {}
+	local holding = false
+	local toast: (string) -> ()
+	local function covered(): boolean
+		return root:FindFirstChild("Panel") == nil and MenuTouch.open()
+	end
+	local function hold(text: string)
+		table.insert(held, { text = text, at = os.clock() })
+		while #held > MAX_TOASTS do
+			table.remove(held, 1)
+		end
+		if holding then
+			return
+		end
+		holding = true
+		task.spawn(function()
+			while covered() do
+				task.wait(0.25)
+			end
+			holding = false
+			local list = held
+			held = {}
+			for _, h in list do
+				if os.clock() - h.at <= 15 then
+					toast(h.text)
+				end
+			end
+		end)
+	end
+	function toast(text: string)
+		if covered() then
+			hold(text)
+			return
+		end
 		toastN += 1
 		local n = toastN
 		for i = #shown, 1, -1 do
@@ -800,6 +837,17 @@ function Hud.start()
 	end)
 	local editButton = iconButton(5, "edit", "cone", "EDIT", function()
 		close()
+		-- In your own home, EDIT furnishes it (Kegan, 2026-12-21: same button, its use goes by where
+		-- you are); everywhere else it edits your town.
+		local okFurnish, HomeFurnish = pcall(function()
+			return require(script.Parent:WaitForChild("HomeFurnish", 1)) :: any
+		end)
+		if okFurnish and HomeFurnish and HomeFurnish.inside() then
+			if not HomeFurnish.active() then
+				task.spawn(HomeFurnish.go)
+			end
+			return
+		end
 		-- Over someone else's town (a visit from above): home first, EDIT is for your own.
 		if ctx.leaveVisit then
 			ctx.leaveVisit()
@@ -831,19 +879,50 @@ function Hud.start()
 	local column: { { frame: GuiObject, order: number, height: number } } = {}
 	-- How far up from the screen's foot the column reaches (the city minimap keeps clear of it).
 	local columnTop = 10 + 61
+	-- On a short screen (a small Android on its side) a full column reached up over the top-right
+	-- keys: the tiles that don't fit under them go in a second column just left of the first, top
+	-- edges level with its top tile, going down (Studio check, 2026-12-21).
+	local KEYS_BOTTOM = 10 + 48 + Ui.HUD_TILE + 8 -- the top-right keys row's foot (Right, Keys)
 	local function restack()
 		table.sort(column, function(a, b)
 			return a.order < b.order
 		end)
-		local y = 10 + 61 + 5 + COL_GAP -- above Race
+		local shown = {}
 		for _, it in column do
 			if it.frame.Visible then
-				it.frame.Position = UDim2.new(1, -(COL_RIGHT - 30), 1, -y)
-				y += it.height + COL_GAP
+				table.insert(shown, it)
 			end
 		end
+		local base = 10 + 61 + 5 + COL_GAP -- above Race
+		local rh = root.Size.Y.Offset
+		local room = if rh > 0 then rh - KEYS_BOTTOM - COL_GAP else math.huge
+		local y = base
+		local fits = #shown
+		for i, it in shown do
+			if y + it.height > room then
+				fits = i - 1
+				break
+			end
+			y += it.height + COL_GAP
+		end
+		y = base
+		for i = 1, fits do
+			local it = shown[i]
+			it.frame.Position = UDim2.new(1, -(COL_RIGHT - 30), 1, -y)
+			y += it.height + COL_GAP
+		end
 		columnTop = y - COL_GAP
+		-- The rest, from the column's top down.
+		local top = columnTop
+		for i = fits + 1, #shown do
+			local it = shown[i]
+			it.frame.Position = UDim2.new(1, -(COL_RIGHT - 30) - 60 - COL_GAP, 1, -(top - it.height))
+			top -= it.height + COL_GAP
+		end
+		ctx.columnLeft = COL_RIGHT + 30 + (if fits < #shown then 60 + COL_GAP else 0)
 	end
+	ctx.restack = restack
+	root:GetPropertyChangedSignal("Size"):Connect(restack)
 	-- A tile holder (60 wide, the tile at x 2) joins the column at `order` (1 = lowest).
 	local function joinColumn(frame: GuiObject, order: number, height: number?)
 		frame.AnchorPoint = Vector2.new(1, 1)
@@ -944,31 +1023,6 @@ function Hud.start()
 			TownCamera.setWalking(true)
 		end
 	end)
-	-- On phones Roblox's jump button sits in the bottom right corner, under Race and the buttons
-	-- above it: keep it just left of Race instead.
-	local function placeJump(button: GuiObject)
-		local s = scale.Scale
-		local want = UDim2.new(1, -math.floor((10 + 87 + 14) * s), 1, -math.floor(10 * s))
-		if button.AnchorPoint ~= Vector2.new(1, 1) or button.Position ~= want then
-			button.AnchorPoint = Vector2.new(1, 1)
-			button.Position = want
-		end
-	end
-	local function watchJump(touch: Instance)
-		task.spawn(function()
-			local frame = touch:WaitForChild("TouchControlFrame", 30)
-			local button = frame and frame:WaitForChild("JumpButton", 30)
-			if button and button:IsA("GuiObject") then
-				placeJump(button)
-				button:GetPropertyChangedSignal("Position"):Connect(function()
-					placeJump(button)
-				end)
-				scale:GetPropertyChangedSignal("Scale"):Connect(function()
-					placeJump(button)
-				end)
-			end
-		end)
-	end
 	-- Screenshot mode and Save picture, above the free camera button (client/ShotMode); shown
 	-- only while the free camera is on.
 	local shotDock = ShotMode.dock(root, ctx)
@@ -1011,16 +1065,7 @@ function Hud.start()
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("Driving"):Connect(paintCall)
 	GetIn.onChange(paintCall)
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local touch = playerGui:FindFirstChild("TouchGui")
-	if touch then
-		watchJump(touch)
-	end
-	playerGui.ChildAdded:Connect(function(c)
-		if c.Name == "TouchGui" then
-			watchJump(c)
-		end
-	end)
+	-- (Roblox's jump button is placed left of RACE by client/GetIn placeFoot.)
 
 	-- Goals over Collect All, one block of the column.
 	local dock = Ui.new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(60, TILE_H * 2 + COL_GAP), BackgroundTransparency = 1, Parent = root })
