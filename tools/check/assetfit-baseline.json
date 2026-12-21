@@ -1,6 +1,6 @@
 {
   "icecave": {
-    "floating": 2,
+    "floating": 0,
     "zfight": 0,
     "hidden": 184
   },
@@ -35,7 +35,7 @@
     "hidden": 528
   },
   "catacombs": {
-    "floating": 1,
+    "floating": 0,
     "zfight": 16,
     "hidden": 248
   },

@@ -218,7 +218,8 @@ local function make(p: any, parent: Instance): BasePart
 		label.TextWrapped = true
 		label.Rotation = p.textRot or 0
 		label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
-		label.FontFace = if p.font == "hand" then Font.fromEnum(Enum.Font.PermanentMarker) else Ui.TITLE
+		-- (serif: the Catacombs' carved letters, as client/Catacombs FONTS.)
+		label.FontFace = if p.font == "hand" then Font.fromEnum(Enum.Font.PermanentMarker) elseif p.font == "serif" then Font.fromEnum(Enum.Font.Fondamento) else Ui.TITLE
 		label.Parent = gui
 		gui.Parent = part
 	end
@@ -279,6 +280,39 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	return q
 end
 SewerClient.part = part
+
+-- A caged wall lamp: an iron arm out of the wall at `cf` (+Z points back to the wall, `reach`
+-- studs away), a hood, a frosted globe round a small glowing bulb, a cage banded round its
+-- middle down to a foot. Returns the bulb (its light goes on it). Every piece rests on the next.
+-- (Kegan, 2026-12-21: lamps were bare neon balls in mid-air, blowing out to glaring discs.)
+local function cagedLamp(parent: Instance, cf: CFrame, colour: string, reach: number, scale: number?): Part
+	local s = scale or 1
+	local function v(x: number, y: number, z: number): Vector3
+		return Vector3.new(x * s, y * s, z * s)
+	end
+	local function at(x: number, y: number, z: number): CFrame
+		return cf * CFrame.new(x * s, y * s, z * s)
+	end
+	local iron = "#2f3436"
+	local up = CFrame.Angles(0, 0, math.pi / 2)
+	part(parent, "LampArm", Vector3.new(0.3 * s, 0.3 * s, reach), cf * CFrame.new(0, 1.05 * s, reach / 2), iron, "Metal")
+	part(parent, "LampPlate", v(0.9, 1.3, 0.2), cf * CFrame.new(0, 1.0 * s, reach - 0.1 * s), iron, "Metal")
+	part(parent, "LampHood", v(0.24, 1.6, 1.6), at(0, 0.72, 0) * up, iron, "Metal", Enum.PartType.Cylinder)
+	part(parent, "LampHoodTop", v(0.24, 1.0, 1.0), at(0, 0.94, 0) * up, iron, "Metal", Enum.PartType.Cylinder)
+	local globe = part(parent, "LampGlobe", v(0.9, 0.9, 0.9), cf, colour, "Glass", Enum.PartType.Ball)
+	globe.Transparency = 0.45
+	local bulb = part(parent, "Bulb", v(0.4, 0.4, 0.4), at(0, 0.05, 0), colour, "Neon", Enum.PartType.Ball)
+	local R = 0.66
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + math.pi / 4
+		part(parent, "LampGuard", v(0.1, 1.32, 0.1), at(math.cos(a) * R, -0.02, math.sin(a) * R), iron, "Metal")
+		local b = k * math.pi / 2
+		part(parent, "LampBand", v(0.08, 0.08, R * math.sqrt(2) + 0.1), cf * CFrame.Angles(0, b, 0) * CFrame.new(R / math.sqrt(2) * s, -0.05 * s, 0), iron, "Metal")
+	end
+	part(parent, "LampFoot", v(0.12, R * 2 + 0.12, R * 2 + 0.12), at(0, -0.7, 0) * up, iron, "Metal", Enum.PartType.Cylinder)
+	return bulb
+end
+SewerClient.cagedLamp = cagedLamp
 
 -- A sign's text on a part's front face.
 local function sign(p: BasePart, text: string, colour: string?, face: Enum.NormalId?): TextLabel
@@ -666,7 +700,8 @@ local function heart(parent: Instance)
 	-- lower and softer now, and the lift gets its own lamp in the cage.)
 	for k = 0, 5 do
 		local a = k / 6 * math.pi * 2 + 0.3
-		local b = part(parent, "Bulb", Vector3.new(1, 1, 1), base * CFrame.new(math.sin(a) * (R - 2), 9, math.cos(a) * (R - 2)), "#ffc070", "Neon", Enum.PartType.Ball)
+		-- (On an arm out of the wall: they hung in the air, 2026-12-21.)
+		local b = cagedLamp(parent, base * CFrame.new(math.sin(a) * (R - 2), 9, math.cos(a) * (R - 2)) * CFrame.Angles(0, a, 0), "#ffc070", 2)
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromHex("#ffc070")
 		l.Range = 32

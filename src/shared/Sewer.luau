@@ -663,15 +663,29 @@ local function spandrels(put: any, look: Look, face: number)
 	put({ n = "Keystone", s = "Block", w = 1.6, h = 1.2, d = 1.3, c = look.rib, m = look.wallM }, 0, Sewer.CROWN + 0.1, face)
 end
 
--- A caged lamp hanging at (a, y, l).
+-- A caged lamp hanging at (a, y, l): an old bulkhead pendant on its chain. A ceiling plate, the
+-- chain, a hood, a frosted glass globe with a small bulb glowing inside, and an iron cage that
+-- runs from the hood to a foot ring, every piece on the next (11 pieces: the maze's budget).
+-- (Kegan, 2026-12-21: the bare neon ball blew out into a glaring disc behind loose bars, and
+-- the bars hung from nothing at the bottom.)
 local function lamp(put: any, look: Look, a: number, y: number, l: number, flicker: boolean)
-	put({ n = "Bulb", s = "Ball", w = 0.9, h = 0.9, d = 0.9, c = look.lamp, m = "Neon", lamp = { colour = look.lamp, range = 22, brightness = 2.2, flicker = flicker } }, a, y, l)
+	local iron = "#2b3033"
+	-- The globe: frosted, faintly the lamp's colour; the bulb inside does the glowing.
+	put({ n = "Globe", s = "Ball", w = 0.8, h = 0.8, d = 0.8, c = shade(look.lamp, 0.85), m = "Glass", t = 0.45 }, a, y, l)
+	put({ n = "Bulb", s = "Ball", w = 0.36, h = 0.36, d = 0.36, c = look.lamp, m = "Neon", lamp = { colour = look.lamp, range = 22, brightness = 2.2, flicker = flicker } }, a, y + 0.05, l)
+	-- The hood (a squat dome over the globe) and its collar.
+	put({ n = "Hood", s = "Cylinder", w = 0.22, h = 1.5, d = 1.5, rz = HALF_PI, c = iron, m = "Metal" }, a, y + 0.66, l)
+	put({ n = "Collar", s = "Cylinder", w = 0.5, h = 0.45, d = 0.45, rz = HALF_PI, c = "#3a4044", m = "Metal" }, a, y + 0.97, l)
+	-- The cage: four bars from the hood's rim down to the foot ring.
+	local R = 0.6
 	for k = 0, 3 do
 		local ang = k * HALF_PI + math.pi / 4
-		put({ n = "Cage", s = "Block", w = 0.1, h = 1.3, d = 0.1, c = "#2b3033", m = "Metal" }, a + math.cos(ang) * 0.6, y, l + math.sin(ang) * 0.6)
+		put({ n = "Cage", s = "Block", w = 0.1, h = 1.22, d = 0.1, c = iron, m = "Metal" }, a + math.cos(ang) * R, y - 0.02, l + math.sin(ang) * R)
 	end
-	put({ n = "Cap", s = "Cylinder", w = 0.2, h = 1.5, d = 1.5, rz = HALF_PI, c = "#2b3033", m = "Metal" }, a, y + 0.75, l)
-	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 0.8, d = 0.12, c = "#2b3033", m = "Metal" }, a, (Sewer.CROWN + y + 0.8) / 2, l)
+	put({ n = "Foot", s = "Cylinder", w = 0.12, h = R * 2 + 0.12, d = R * 2 + 0.12, rz = HALF_PI, c = iron, m = "Metal" }, a, y - 0.66, l)
+	-- The chain up to a plate on the crown.
+	put({ n = "Chain", s = "Block", w = 0.12, h = Sewer.CROWN - y - 1.15, d = 0.12, c = iron, m = "Metal" }, a, (Sewer.CROWN + y + 1.15) / 2, l)
+	put({ n = "CeilingPlate", s = "Cylinder", w = 0.12, h = 0.7, d = 0.7, rz = HALF_PI, c = iron, m = "Metal" }, a, Sewer.CROWN - 0.06, l)
 end
 
 -- Lore (Kegan, 2026-12-15: "as detailed as possible for maximum engagement and community lore
@@ -728,12 +742,12 @@ end
 local BONE, BONE_OLD = "#d9cfb2", "#b8ab88"
 -- A modelled bone piece (shared/BoneShapes name) through a frame writer, its origin at (a, y, l),
 -- scaled (sx, sy, sz), facing the frame's +l when `facing` is 1 and -l when -1, turned `yaw` more.
-local function bonePiece(put: any, name: string, n: string, a: number, y: number, l: number, sx: number, sy: number, sz: number, c: string, facing: number, yaw: number?)
+local function bonePiece(put: any, name: string, n: string, a: number, y: number, l: number, sx: number, sy: number, sz: number, c: string, facing: number, yaw: number?, roll: number?)
 	local sh = BoneShapes.SHAPES[name]
 	local ry = (if facing < 0 then math.pi else 0) + (yaw or 0)
 	local cx, cy, cz = sh.centre.x * sx, sh.centre.y * sy, sh.centre.z * sz
 	local cr, sr = math.cos(ry), math.sin(ry)
-	return put({ n = n, s = "Mesh", mesh = name, w = sh.size.x * sx, h = sh.size.y * sy, d = sh.size.z * sz, c = c, m = "SmoothPlastic", ry = ry }, a + cx * cr + cz * sr, y + cy, l - cx * sr + cz * cr)
+	return put({ n = n, s = "Mesh", mesh = name, w = sh.size.x * sx, h = sh.size.y * sy, d = sh.size.z * sz, c = c, m = "SmoothPlastic", ry = ry, rz = roll }, a + cx * cr + cz * sr, y + cy, l - cx * sr + cz * cr)
 end
 local function ossuaryGate(wput: any, look: Look, inn: number)
 	local W = Sewer.HALF + 0.5
@@ -769,8 +783,23 @@ local function ossuaryGate(wput: any, look: Look, inn: number)
 		local a = -DW / 2 - 0.9 + k * (DW + 1.8) / 5
 		bonePiece(wput, "skull", "Skull", a, DH + 1.6 + 0.6 * 0.85, inn * 0.3, 0.85, 0.85, 0.85, if k % 2 == 0 then BONE else BONE_OLD, inn, (k - 2.5) * 0.12)
 	end
-	-- The warning carved into the lintel's face.
-	wput({ n = "Warning", s = "Block", w = DW + 3.2, h = 1.3, d = 0.1, c = "#a69c86", m = "Limestone", text = "STOP. HERE BEGINS THE KINGDOM OF THE DEAD", textFace = if inn > 0 then "Back" else "Front", tc = "#1e1a15" }, 0, DH + 0.8, inn * 0.93)
+	-- The name over the door (Kegan, 2026-12-21: just "Kingdom of the Dead", and a sign that
+	-- belongs down here): a dark stone tablet set into the lintel, its letters inlaid in old bone
+	-- in the Catacombs' carved serif, a raised limestone rim round it, and crossed thigh bones
+	-- under a skull at each end.
+	local TW, TH = DW + 0.9, 1.12
+	local face = if inn > 0 then "Back" else "Front"
+	wput({ n = "SignTablet", s = "Block", w = TW, h = TH, d = 0.12, c = "#3b342b", m = "Slate", text = "KINGDOM OF THE DEAD", textFace = face, tc = "#e3d8ba", font = "serif" }, 0, DH + 0.8, inn * 0.95)
+	for _, e in { -1, 1 } do
+		wput({ n = "SignRim", s = "Block", w = TW + 0.36, h = 0.16, d = 0.2, c = "#b3a88f", m = "Limestone" }, 0, DH + 0.8 + e * (TH / 2 + 0.08), inn * 0.97)
+		wput({ n = "SignRim", s = "Block", w = 0.16, h = TH, d = 0.2, c = "#b3a88f", m = "Limestone" }, e * (TW / 2 + 0.08), DH + 0.8, inn * 0.97)
+		-- Crossed thigh bones with a small skull on the cross, either end of the tablet.
+		local ea = e * (TW / 2 + 0.16 + (DW + 3.6 - TW - 0.32) / 4)
+		for _, r in { 0.62, -0.62 } do
+			bonePiece(wput, "femur", "SignBone", ea, DH + 0.8, inn * 1.0, 0.44, 0.5, 0.5, BONE_OLD, inn, 0, r)
+		end
+		bonePiece(wput, "skull", "SignSkull", ea, DH + 0.8, inn * 1.2, 0.55, 0.55, 0.55, BONE, inn, e * -0.15)
+	end
 	-- The iron gate: bars, cross bars with rivets, spikes on top, a chain and a big padlock.
 	for k = 0, 6 do
 		wput({ n = "Bar", s = "Block", w = 0.28, h = DH - 0.2, d = 0.28, c = "#24211e", m = "Metal", solid = true }, -DW / 2 + 0.4 + k * (DW - 0.8) / 6, DH / 2, inn * 0.1)

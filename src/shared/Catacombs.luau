@@ -508,7 +508,7 @@ Catacombs.JOURNAL = {
 	"Silas. If you read this, don't come. Keep the key. Keep it far away. Elias.",
 }
 Catacombs.SIGNS = {
-	"STOP. HERE BEGINS THE KINGDOM OF THE DEAD",
+	"KINGDOM OF THE DEAD",
 	"MEMENTO MORI",
 	"AS YOU ARE, WE WERE. AS WE ARE, YOU WILL BE.",
 	"QUIET. THEY ARE SLEEPING.",
@@ -1462,7 +1462,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#7d6038", "SmoothPlastic", { rz = HALF_PI, t = 0.6, tag = `check:{h.level}:{h.id}` })
 					skull(out, f, h.w / 2 - 1.5, 0.5, h.d / 2 - 1.5, 1, "#d6c7a2", 0.5, false)
 					put(out, f, "Brazier", "Cylinder", -h.w / 2 + 1.6, 1, -h.d / 2 + 1.6, 2, 1.6, 1.6, IRON, "Metal", { rz = HALF_PI })
-					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 1.2, 1.8, 1.2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
+					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 0.84, 1.35, 0.84, "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
 				end
 			else
 				-- A basalt column out of the lava, its top cooled, its sides glowing at the foot.
@@ -1987,7 +1987,7 @@ local function brazier(out: { Piece }, f: Frame, a: number, l: number, colour: s
 		put(out, f, "Coal", "Ball", a + math.cos(ang) * 0.45, 3.15, l + math.sin(ang) * 0.45, 0.5, 0.36, 0.5, if k % 2 == 0 then "#ff6a1f" else "#3a1a10", if k % 2 == 0 then "Neon" else "Slate", { fine = true })
 	end
 	put(out, f, "BrazierCore", "Egg", a, 3.7, l, 0.6, 1, 0.6, "#ffd08a", "Neon", { fine = true })
-	put(out, f, "BrazierFire", "Egg", a, 3.95, l, 1.1, 1.7, 1.1, colour or "#ff8a2a", "Neon", { t = 0.15, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 30, brightness = 1.5, flicker = true } })
+	put(out, f, "BrazierFire", "Egg", a, 3.95, l, 0.77, 1.27, 0.77, colour or "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 30, brightness = 1.5, flicker = true } })
 end
 
 -- An iron ring chandelier hung on a chain from the ceiling (y0) at height y: spokes, eight
@@ -2092,13 +2092,45 @@ local function level3(): { Piece }
 		local id = `bl{k}`
 		table.insert(SWINGS, { id = id, x = ox + bx, y = oy + 10.8, z = oz + 150, len = 8.6, amp = 0.8, period = 2.6 + k * 0.3, phase = k * 1.7, level = 3 })
 		local tag = `swing:{id}`
-		put(out, f, "Pivot", "Block", bx, 10.9, 150, 1.4, 0.6, 1.4, IRON, "Metal", {})
-		put(out, f, "BladeArm", "Block", bx, 10.8 - 3.6, 150, 0.3, 7.2, 0.3, IRON, "Metal", { tag = tag })
-		put(out, f, "BladeHub", "Cylinder", bx, 10.8 - 7.2, 150, 0.5, 0.8, 0.8, "#3a3632", "Metal", { tag = tag, fine = true })
-		-- The blade: a crescent of steel, its edge bright, its back dark with rust.
-		put(out, f, "Blade", "Egg", bx, 10.8 - 8.2, 150, 0.14, 1.6, 4.8, "#9a9ca2", "Metal", { tag = tag })
-		put(out, f, "BladeBack", "Block", bx, 10.8 - 7.5, 150, 0.2, 0.5, 3.4, "#4a3a2e", "Metal", { tag = tag, fine = true })
-		put(out, f, "BladeEdge", "Egg", bx, 10.8 - 8.75, 150, 0.06, 0.4, 4.4, "#d6d8de", "Metal", { tag = tag, fine = true })
+		-- The mount: an iron bracket bolted under the beam, an axle through it, and the arm's ring
+		-- on the axle (it all swings from that axle).
+		put(out, f, "Pivot", "Block", bx, 11.25, 150, 1.6, 0.3, 1.6, IRON, "Metal", {})
+		for _, e in { -1, 1 } do
+			put(out, f, "PivotCheek", "Block", bx + e * 0.45, 10.75, 150, 0.16, 0.9, 1.1, IRON, "Metal", { fine = true })
+			put(out, f, "PivotBolt", "Cylinder", bx + e * 0.6, 11.4, 150 + e * 0.55, 0.12, 0.22, 0.22, "#6a645c", "Metal", { rz = HALF_PI, fine = true })
+		end
+		put(out, f, "Axle", "Cylinder", bx, 10.8, 150, 1.3, 0.24, 0.24, "#6a645c", "Metal", { fine = true })
+		put(out, f, "ArmRing", "Cylinder", bx, 10.8, 150, 0.5, 0.7, 0.7, IRON, "Metal", { tag = tag })
+		-- The arm: a forged iron bar, banded twice, down to the blade's socket.
+		put(out, f, "BladeArm", "Block", bx, 10.8 - 3.4, 150, 0.28, 6.4, 0.36, IRON, "Metal", { tag = tag })
+		for _, by in { 10.8 - 1.4, 10.8 - 4.6 } do
+			put(out, f, "ArmBand", "Block", bx, by, 150, 0.38, 0.22, 0.46, "#4a4440", "Metal", { tag = tag, fine = true })
+		end
+		put(out, f, "Socket", "Block", bx, 10.8 - 6.75, 150, 0.4, 0.9, 0.9, "#3a3632", "Metal", { tag = tag })
+		for _, e in { -1, 1 } do
+			put(out, f, "Rivet", "Ball", bx + e * 0.21, 10.8 - 6.75, 150 + e * 0.25, 0.14, 0.14, 0.14, "#8a847a", "Metal", { tag = tag, fine = true })
+		end
+		-- The blade: a curved crescent hung under the socket, from rusted back to a bright honed
+		-- edge, in short pieces along the arc (round the point under the axle, 7.2..8.8 below).
+		local R0, SEG = 8.6, 16
+		for i = 0, SEG - 1 do
+			local th = -0.36 + (i + 0.5) / SEG * 0.72 -- across the arc (as wide as its catch: caught())
+			local dth = 0.72 / SEG
+			local function along(r: number): (number, number)
+				return 10.8 - r * math.cos(th), 150 + r * math.sin(th)
+			end
+			-- (Upright slices from a straight back down to the curved edge: deeper in the middle,
+			-- a crescent; the honed edge strip, laid along the arc, smooths their feet.)
+			local top = 10.8 - 7.1
+			local chord = 2 * R0 * math.sin(dth / 2) + 0.03
+			local yb, zb = along(R0 + 0.08)
+			put(out, f, "Blade", "Block", bx, (top + yb) / 2, zb, 0.12, top - yb, chord, "#8e9096", "Metal", { tag = tag })
+			local y2, z2 = along(R0 + 0.1)
+			put(out, f, "BladeEdge", "Block", bx, y2, z2, 0.15, 0.24, chord, "#e2e4ea", "Metal", { rx = -th, tag = tag, fine = true })
+		end
+		-- The tang: an iron plate from the socket into the blade's back, riveted.
+		put(out, f, "Tang", "Block", bx, 10.8 - 7.4, 150, 0.2, 0.9, 1.6, "#4a3a2e", "CorrodedMetal", { tag = tag })
+		put(out, f, "BladeBack", "Block", bx, 10.8 - 7.15, 150, 0.2, 0.16, 2 * R0 * math.sin(0.36) + 0.1, "#4a3a2e", "CorrodedMetal", { tag = tag, fine = true })
 	end
 	-- The guard hall (x 60..180, z 90..210): pillars, a long table with a guard's last meal, the
 	-- portcullis on its east side; the guard walks a loop round the pillars.
@@ -2355,11 +2387,20 @@ local function level3(): { Piece }
 		local id = `fj{k + 1}`
 		local x, y, z = W(3, jx, 0, 60)
 		table.insert(Catacombs.JETS, { id = id, x = x, y = y, z = z, phase = k * 0.7, level = 3 })
-		put(out, f, "Grate", "Block", jx, 0.03, 60, 4.4, 0.1, 14, "#1f1d1b", "Metal", {})
+		-- The grate: an iron frame over a fire pit glowing between its bars.
+		put(out, f, "GrateGlow", "Block", jx, 0.02, 60, 4.0, 0.06, 13.6, "#c2410f", "Neon", { t = 0.25 })
+		for _, e in { -1, 1 } do
+			put(out, f, "Grate", "Block", jx + e * 2.1, 0.08, 60, 0.3, 0.14, 14, "#1f1d1b", "Metal", {})
+			put(out, f, "Grate", "Block", jx, 0.08, 60 + e * 6.85, 4.5, 0.14, 0.3, "#1f1d1b", "Metal", {})
+		end
 		for b = -2, 2 do
 			put(out, f, "GrateBar", "Block", jx + b * 0.8, 0.12, 60, 0.25, 0.12, 13.6, "#3a3632", "Metal", { fine = true })
 		end
-		put(out, f, "Fire", "Egg", jx, 4, 60, 3.6, 8, 12, "#ff7a1f", "Neon", { t = 0.15, tag = `jet:{id}`, fx = "flame", light = { colour = "#ff7a2a", range = 20, brightness = 1.6 } })
+		-- The fire: a wall of real flame roaring up out of the grate (particles through its
+		-- whole box: client/Catacombs jetFire), round a thin hot sheet you can read the reach by.
+		-- (Kegan, 2026-12-21: it was one solid orange blob.)
+		put(out, f, "Fire", "Block", jx, 4, 60, 3, 8, 12, "#ff7a1f", "SmoothPlastic", { t = 1, tag = `jet:{id}`, fx = "jet", light = { colour = "#ff7a2a", range = 20, brightness = 1.6 } })
+		put(out, f, "FireCore", "Block", jx, 3.4, 60, 0.5, 6.6, 11, "#ffcf6a", "Neon", { t = 1, show = 0.45, tag = `jet:{id}` })
 		put(out, f, "Soot", "Block", jx, 11.9, 60, 6, 0.1, 15, SOOT, "SmoothPlastic", { fine = true })
 	end
 	room(out, 3, 228, 46, 252, 74, 12, { { side = "x0", at = 60, width = 8, height = 10 } }, DUNGEON)
@@ -2519,9 +2560,27 @@ local function level4(): { Piece }
 	for k, a in { 0.5, 1.6, 2.6, 3.9, 5.2 } do
 		local cx, cz = 180 + math.cos(a) * 196, 150 + math.sin(a) * 168
 		local ff = frame(ox + cx, oy, oz + cz, math.atan2(-math.cos(a), -math.sin(a)))
-		put(out, ff, "LavaFall", "Block", 0, 26, 0, 7, 58, 0.6, "#ff6a1a", "Neon", { t = 0.1 })
-		put(out, ff, "LavaFallCore", "Block", 0, 26, 0.4, 3, 58, 0.4, "#ffc04a", "Neon", { t = 0.2, fine = true })
-		put(out, ff, "Splash", "Egg", 0, -2.6, 3, 12, 3, 8, "#ff8a2a", "Neon", { t = 0.3, fx = "flame", light = { colour = "#ff6a1f", range = 40, brightness = 1.2, flicker = true } })
+		-- A lava fall: a channel cut in the rock, the flow in strands of different heat (white-hot
+		-- in its heart, dark crust curling at its edges), pouring into a churning pool. (Kegan,
+		-- 2026-12-21: the Inferno's lava was flat blobs of orange.)
+		put(out, ff, "FallChannel", "Block", 0, 26, -0.6, 9, 58, 1, "#1a110e", "Basalt", { fine = k % 2 == 0 })
+		put(out, ff, "LavaFall", "Block", 0, 26, 0, 6.4, 58, 0.5, "#e8501a", "Neon", { t = 0.15 })
+		for q, st in { { -1.9, 1.4, "#ff7a22" }, { 0.2, 2.2, "#ffa236" }, { 2.1, 1.1, "#ff7a22" } } do
+			put(out, ff, "LavaStrand", "Block", st[1], 26 - q * 0.6, 0.32, st[2], 58 - q * 1.2, 0.2, st[3], "Neon", { t = 0.1, fine = q ~= 2 })
+		end
+		put(out, ff, "LavaFallCore", "Block", 0.3, 26, 0.48, 0.9, 58, 0.12, "#ffe08a", "Neon", { t = 0.25, fine = true })
+		for _, e in { -1, 1 } do
+			put(out, ff, "FallCrust", "Block", e * 3.3, 26, 0.15, 0.7, 58, 0.6, "#3a1a10", "Rock", { fine = k % 2 == 0 })
+		end
+		-- The pool it pours into: a glowing ring of churned lava, lumps of crust riding on it,
+		-- flames licking up (on a clear part: client/Catacombs flame).
+		put(out, ff, "Splash", "Cylinder", 0, -2.9, 3, 0.3, 11, 11, "#ff8a2a", "Neon", { rz = HALF_PI, t = 0.2 })
+		for q = 0, 4 do
+			-- (On the pool's open side: behind, the cavern's foot columns swallowed them.)
+			local qa = (q + 0.5) / 5 * math.pi
+			put(out, ff, "SplashCrust", "Ball", math.cos(qa) * 3.2, -2.7, 3 + math.sin(qa) * 2.6, 1.6, 0.5, 1.2, "#2a1410", "Rock", { ry = qa, fine = q % 2 == 1 })
+		end
+		put(out, ff, "SplashFire", "Block", 0, -1.6, 3, 6, 2, 4, "#ff8a2a", "SmoothPlastic", { t = 1, fx = "flame", light = { colour = "#ff6a1f", range = 40, brightness = 1.2, flicker = true } })
 		put(out, ff, "FallLip", "Block", 0, 55.5, 1, 10, 2, 3, ROCK, "Basalt", { fine = k % 2 == 0 })
 	end
 	for k = 0, 11 do
@@ -2557,7 +2616,8 @@ local function level4(): { Piece }
 		put(out, cf, "CageFloor", "Cylinder", 0, 28.2, 0, 0.5, 5, 5, IRON, "Metal", { rz = HALF_PI })
 		for b = 0, 9 do
 			local ba = b / 10 * math.pi * 2
-			put(out, cf, "CageBar", "Cylinder", math.cos(ba) * 2.3, 31.9, math.sin(ba) * 2.3, 7.4, 0.22, 0.22, IRON, "Metal", { fine = b % 2 == 1 })
+			-- (Upright: they lay on their sides, sticking out of the cage, audit 2026-12-21.)
+			put(out, cf, "CageBar", "Cylinder", math.cos(ba) * 2.3, 31.9, math.sin(ba) * 2.3, 7.4, 0.22, 0.22, IRON, "Metal", { rz = HALF_PI, fine = b % 2 == 1 })
 		end
 		local inner = frame(cf.x, cf.y + 28.4, cf.z, cf.yaw)
 		skeleton(out, inner, 0, -0.8, true, nil, true)
@@ -2614,9 +2674,18 @@ local function level4(): { Piece }
 		local x, y, z = W(4, j[1], 4 + (if k <= 2 then 0 elseif k <= 4 then 4 else 8), j[2])
 		table.insert(Catacombs.JETS, { id = id, x = x, y = y, z = z, phase = k * 0.9, level = 4 })
 		local jf = frame(x, y, z, 0)
-		put(out, jf, "Vent", "Cylinder", 0, 0.05, 0, 0.2, 2.6, 2.6, "#140c0a", "Basalt", { rz = HALF_PI })
-		put(out, jf, "VentGlow", "Cylinder", 0, 0.08, 0, 0.2, 1.6, 1.6, "#ff6a1f", "Neon", { rz = HALF_PI })
-		put(out, jf, "Fire", "Egg", 0, 5, 0, 3, 10, 3, "#ff8a2a", "Neon", { t = 0.15, tag = `jet:{id}`, fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.6 } })
+		-- The vent: a cone of cooled basalt round a glowing throat, slag crusted on its lip.
+		put(out, jf, "Vent", "Cylinder", 0, 0.25, 0, 0.5, 3.4, 3.4, "#1a120f", "Rock", { rz = HALF_PI })
+		put(out, jf, "VentLip", "Cylinder", 0, 0.62, 0, 0.3, 2.4, 2.4, "#241914", "Rock", { rz = HALF_PI })
+		for q = 0, 4 do
+			local qa = q / 5 * math.pi * 2 + k
+			put(out, jf, "Slag", "Ball", math.cos(qa) * 1.35, 0.6, math.sin(qa) * 1.35, 0.55, 0.4, 0.6, "#2e1f18", "Rock", { ry = qa, fine = true })
+		end
+		put(out, jf, "VentGlow", "Cylinder", 0, 0.8, 0, 0.1, 1.4, 1.4, "#ff6a1f", "Neon", { rz = HALF_PI })
+		-- The jet: a column of real flame (client/Catacombs jetFire) round a slim white-hot core.
+		-- (Kegan, 2026-12-21: these were blobs of orange.)
+		put(out, jf, "Fire", "Block", 0, 5.8, 0, 2.4, 10, 2.4, "#ff8a2a", "SmoothPlastic", { t = 1, tag = `jet:{id}`, fx = "jet", light = { colour = "#ff7a2a", range = 22, brightness = 1.6 } })
+		put(out, jf, "FireCore", "Cylinder", 0, 4.6, 0, 7.6, 0.55, 0.55, "#ffd98a", "Neon", { rz = HALF_PI, t = 1, show = 0.5, tag = `jet:{id}` })
 	end
 	-- The bridge to the gate: a narrow stone span (x 247..300) that cracks as you cross (crumbles
 	-- in sections), chains for rails, bones underfoot.
@@ -2693,7 +2762,7 @@ local function level4(): { Piece }
 		put(out, gf, "EyeHole", "Egg", e * 6, 22, 1.4, 5, 4, 1, "#000000", "SmoothPlastic", {})
 		put(out, gf, "EyeFire", "Egg", e * 6, 22, 1.9, 2.6, 2, 0.5, "#ff3a10", "Neon", { light = { colour = "#ff3a10", range = 24, brightness = 1.4, flicker = true } })
 		put(out, gf, "Brazier", "Cylinder", e * 20, 1.2, 8, 2.4, 2.4, 2.4, IRON, "Metal", { rz = HALF_PI })
-		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 2, 3.4, 2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
+		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 1.4, 2.55, 1.4, "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
 	end
 	for k = 0, 6 do
 		-- Fangs hanging from the skull's upper jaw: rounded, long and short by turns, old ivory
@@ -2719,7 +2788,7 @@ local function level4(): { Piece }
 		for k = 0, 4 do
 			put(out, sp, "PillarSpike", "Wedge", -2.4, 4 + k * 4.6, 0, 1.8, 1.2, 1, "#2a1d1b", "Basalt", { rz = HALF_PI, fine = k % 2 == 1 })
 		end
-		put(out, sp, "PillarFlame", "Egg", 0, 27.8, 0, 2.4, 4, 2.4, "#ff7a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 30, brightness = 1.4, flicker = true } })
+		put(out, sp, "PillarFlame", "Egg", 0, 27.8, 0, 1.68, 3.0, 1.68, "#ff7a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 30, brightness = 1.4, flicker = true } })
 	end
 	put(out, gf, "GateName", "Block", 0, 29, 1.2, 14, 2, 0.3, "#1b1312", "Basalt", { text = "ABANDON HOPE", textFace = "Back", tc = "#ff6a2a", font = "serif" })
 	-- The vault (x 316..350, z 130..170): obsidian walls, the chest on a dais, the Hellhound on its
@@ -2881,6 +2950,10 @@ function Catacombs.shackPieces(): { Piece }
 	candle(out, f, 0.4, 3.15, -4.6, 0.7, true, false)
 	put(out, f, "CandleGlow", "Block", 0.4, 4.6, -4.6, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb357", range = 14, brightness = 0.9, flicker = true } })
 	put(out, f, "Chair", "Block", -1.5, 1.8, -6.4, 1.6, 0.25, 1.6, "#4e3622", "Wood", { solid = true })
+	-- (Its legs: it stood on nothing.)
+	for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		put(out, f, "ChairLeg", "Block", -1.5 + e[1] * 0.65, 1.0, -6.4 + e[2] * 0.65, 0.2, 1.4, 0.2, "#3f2a1a", "Wood", { fine = true })
+	end
 	put(out, f, "ChairBack", "Block", -1.5, 3, -7.2, 1.6, 2.2, 0.2, "#4e3622", "Wood", { fine = true })
 	put(out, f, "Shelf", "Block", Wd / 2 - 0.6, 5.5, 4, 0.8, 0.2, 5, "#4e3622", "Wood", {})
 	for k = 0, 3 do
@@ -3021,7 +3094,16 @@ local function boostLights(level: number, out: { Piece })
 	for _, p in out do
 		local l = (p :: any).light
 		if l and not l.surface then
-			(p :: any).light = { colour = l.colour, range = math.min(60, l.range * (1 + (k - 1) * 0.5)), brightness = l.brightness * k, flicker = l.flicker }
+			if l.flicker and l.range <= 30 then
+				-- Fire (torches, candles, braziers): a warm pool close by, not a floodlight. Boosted,
+				-- seven torches down a stair stacked on the player and washed skin out to flat
+				-- yellow (Studio check, 2026-12-21: at about 1 bright and 14-16 reach skin read
+				-- naturally lit, the stairs still clear). The rooms' own fill lights and the lava's big
+				-- glows keep the boost.
+				(p :: any).light = { colour = l.colour, range = math.min(l.range, 16), brightness = math.min(l.brightness, 1.1), flicker = true }
+			else
+				(p :: any).light = { colour = l.colour, range = math.min(60, l.range * (1 + (k - 1) * 0.5)), brightness = l.brightness * k, flicker = l.flicker }
+			end
 		end
 	end
 end

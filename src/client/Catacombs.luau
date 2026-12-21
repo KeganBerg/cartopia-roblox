@@ -117,6 +117,64 @@ local function flame(part: BasePart, big: boolean)
 	em.Parent = part
 end
 
+-- A jet of fire (the Dungeons' grates, the Inferno's vents): flame filling the part's whole box,
+-- roaring upward, embers thrown off the top. The box itself stays clear; client/Catacombs grows
+-- and shrinks it with the jet's beat, and the flames go with it. (Kegan, 2026-12-21: they were
+-- solid orange blobs.)
+local function jetFire(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Flame"
+	e.Texture = FIRE
+	pcall(function()
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	end)
+	local w = math.min(part.Size.X, part.Size.Z)
+	local long = math.max(part.Size.X, part.Size.Z)
+	e.Rate = math.floor((if lowFx then 18 else 40) * math.clamp(long / 3, 1, 3))
+	e.Lifetime = NumberRange.new(0.35, 0.65)
+	e.Speed = NumberRange.new(4, 9)
+	e.SpreadAngle = Vector2.new(6, 6)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-90, 90)
+	local s = math.clamp(w * 0.8, 1.4, 2.6)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s * 0.7), NumberSequenceKeypoint.new(0.35, s), NumberSequenceKeypoint.new(1, s * 0.25) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.2, 0.15), NumberSequenceKeypoint.new(0.75, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#fff0b0")),
+		ColorSequenceKeypoint.new(0.35, Color3.fromHex("#ffa43a")),
+		ColorSequenceKeypoint.new(0.75, Color3.fromHex("#e2461a")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#5a1a0c")),
+	})
+	e.LightEmission = 0.9
+	e.LightInfluence = 0
+	e.Enabled = false
+	e.Parent = part
+	if lowFx then
+		return
+	end
+	local em = Instance.new("ParticleEmitter")
+	em.Name = "Embers"
+	em.Texture = SPARK
+	pcall(function()
+		em.Shape = Enum.ParticleEmitterShape.Box
+	end)
+	em.Rate = 10
+	em.Lifetime = NumberRange.new(0.8, 1.6)
+	em.Speed = NumberRange.new(8, 14)
+	em.SpreadAngle = Vector2.new(20, 20)
+	em.EmissionDirection = Enum.NormalId.Top
+	em.Acceleration = Vector3.new(0, -6, 0)
+	em.Size = NumberSequence.new(0.14)
+	em.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	em.Color = ColorSequence.new(Color3.fromHex("#ffc060"))
+	em.LightEmission = 1
+	em.LightInfluence = 0
+	em.Enabled = false
+	em.Parent = part
+end
+
 -- Dust motes drifting in a torch's light.
 local function dust(part: BasePart)
 	local e = Instance.new("ParticleEmitter")
@@ -280,8 +338,14 @@ local function make(p: any): BasePart
 			table.insert(flickers, { light = l, base = p.light.brightness, seed = math.random() * 100 })
 		end
 	end
-	if p.fx == "flame" then
-		flame(part, p.w > 2)
+	if p.show then
+		-- (How solid a jet's piece gets at full blast: Show; the rest stays clear.)
+		part:SetAttribute("Show", p.show)
+	end
+	if p.fx == "jet" then
+		jetFire(part)
+	elseif p.fx == "flame" then
+		flame(part, p.w > 1.3)
 	elseif p.fx == "dust" then
 		if not lowFx then
 			dust(part)
@@ -1238,10 +1302,15 @@ function Catacombs.start()
 				if string.sub(tag, 1, 6) == "check:" then
 					for _, part in list do
 						if (part.Position - Vector3.new(s.x, part.Position.Y, s.z)).Magnitude < 10 then
-							-- (Soft, Studio phone check 2026-12-21: brighter, it glared under the
-							-- checkpoint's lamp.)
-							part.Transparency = 0.5
-							part.Color = Color3.fromHex("#4f8460")
+							-- (Only a green tint on its own colour, as clear as before: lit brighter it
+							-- read as a big pale circle under the checkpoint's lamp, Studio checks
+							-- 2026-12-21.)
+							local own = part:GetAttribute("Colour0") :: Color3?
+							if not own then
+								own = part.Color
+								part:SetAttribute("Colour0", own)
+							end
+							part.Color = (own :: Color3):Lerp(Color3.fromHex("#4f8a52"), 0.4)
 						end
 					end
 				end
@@ -1358,14 +1427,14 @@ function Catacombs.start()
 							local s0 = size :: Vector3
 							part.Size = Vector3.new(s0.X * (0.4 + 0.6 * k), s0.Y * math.max(0.05, k), s0.Z * (0.4 + 0.6 * k))
 							part.CFrame = (base :: CFrame) - Vector3.new(0, s0.Y * (1 - math.max(0.05, k)) / 2, 0)
-							part.Transparency = 1 - 0.85 * k
+							part.Transparency = 1 - ((part:GetAttribute("Show") :: number?) or 0) * k
 							local l = part:FindFirstChildOfClass("PointLight")
 							if l then
 								l.Enabled = k > 0.05
 							end
 							for _, e in part:GetChildren() do
 								if e:IsA("ParticleEmitter") then
-									e.Enabled = k > 0.5
+									e.Enabled = k > 0.25
 								end
 							end
 						end
