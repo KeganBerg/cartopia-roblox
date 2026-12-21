@@ -1254,43 +1254,40 @@ local function buildCave(): { Piece }
 	do
 		local px, py, pz = IceCave.CAR.x, OY, IceCave.CAR.z
 		put(list, nil, "Plinth", "Cylinder", px, py + 1, pz, rotZ(math.pi / 2), 2, 28, 28, "#8aa2b8", "Marble", { solid = true })
-		put(list, nil, "IceBlock", "Block", px, py + 7.2, pz, rotY(0.5), 26, 10.4, 14, "#c4ecff", "Glass", { t = 0.32, solid = true, tag = "carIce" })
-		-- Frozen in for good, not a glass case: frosted edges, a crust of snow on top with a few
-		-- icicles off it, frost creeping up from the foot and white cracks through the faces.
+		-- The car frozen into a rough berg of ice (Studio checks 2026-12-21: one clear box with a
+		-- neat frame read as a glass display case). A core block that fits the round plinth, chunks
+		-- of older ice turned every which way grown over it, a lumpy crust of snow, drifts round
+		-- its foot and icicles off its brow. The car shows through, blurred by the layers.
 		do
 			local ib = frame(px, py, pz, rotY(0.5))
-			local HX, HY, HZ, CY = 13, 5.2, 7, 7.2
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					put(list, ib, "IceEdge", "Block", sx * HX, CY, sz * HZ, ID, 0.7, HY * 2 + 0.1, 0.7, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
-				end
-				put(list, ib, "IceEdge", "Block", sx * HX, CY + HY, 0, ID, 0.7, 0.7, HZ * 2 - 0.5, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
+			local HX, HY, HZ = 11.5, 4.8, 6
+			local CY = 2 + HY
+			put(list, ib, "IceBlock", "Block", 0, CY, 0, ID, HX * 2, HY * 2, HZ * 2, "#bfe8fb", "Glass", { t = 0.38, solid = true, tag = "carIce" })
+			local chunks = {
+				{ -6.5, CY + 1.2, -3.2, 9, 7.5, 6, 0.25, 0.12, -0.08 },
+				{ 6, CY + 0.6, 3, 10, 8, 6.5, -0.3, -0.1, 0.1 },
+				{ 7.5, CY + 2.2, -2.6, 7, 6, 6.5, 0.5, 0.15, 0.12 },
+				{ -7, CY + 0.2, 3.4, 8, 7, 5.5, -0.45, 0.08, -0.14 },
+			}
+			for _, c in chunks do
+				put(list, ib, "IceChunk", "Block", c[1], c[2], c[3], ypr(c[7], c[8], c[9]), c[4], c[5], c[6], "#d3f1ff", "Glass", { t = 0.55, tag = "carIce" })
 			end
-			for _, sz in { -1, 1 } do
-				put(list, ib, "IceEdge", "Block", 0, CY + HY, sz * HZ, ID, HX * 2 - 0.5, 0.7, 0.7, "#eefaff", "Glass", { t = 0.2, tag = "carIce", fine = true })
+			put(list, ib, "SnowCrust", "Block", 0.6, CY + HY + 0.3, -0.3, ypr(0.08, 0.03, -0.04), HX * 2 - 3, 0.7, HZ * 2 - 2.6, "#f4fbff", "Snow", { tag = "carIce" })
+			for k = 1, 2 do
+				put(list, ib, "SnowCrust", "Ball", (k - 1.5) * 9, CY + HY + 0.7, (hash(k, 72) - 0.5) * 4, ID, 7 + hash(k, 73) * 2, 1.6, 5, "#f4fbff", "Snow", { tag = "carIce" })
 			end
-			put(list, ib, "SnowCrust", "Block", 0, CY + HY + 0.35, 0, ID, HX * 2 - 0.8, 0.5, HZ * 2 - 0.8, "#f4fbff", "Snow", { tag = "carIce" })
 			for k = 1, 4 do
-				local u = (hash(k, 71) - 0.5) * (HX * 2 - 6)
-				put(list, ib, "SnowCrust", "Ball", u, CY + HY + 0.6, (hash(k, 72) - 0.5) * (HZ * 2 - 5), ID, 4 + hash(k, 73) * 3, 1.1, 3 + hash(k, 74) * 2, "#f4fbff", "Snow", { tag = "carIce", fine = true })
-			end
-			for k = 1, 10 do
-				local side = if k % 2 == 0 then 1 else -1
-				local u = (hash(k, 75) - 0.5) * (HX * 2 - 2)
-				local l = 0.8 + hash(k, 76) * 1.6
-				put(list, ib, "Icicle", "Block", u, CY + HY - l / 2, side * (HZ + 0.2), ypr(hash(k, 77) * 3, 0.05, 0), 0.35, l, 0.35, "#e3f6ff", "Glass", { t = 0.15, tag = "carIce", fine = true })
-			end
-			for _, sz in { -1, 1 } do
-				put(list, ib, "Frost", "Block", 0, CY - HY + 0.9, sz * (HZ + 0.06), ID, HX * 2 - 0.4, 1.8, 0.12, "#f4fbff", "Glass", { t = 0.35, tag = "carIce", fine = true })
-			end
-			for _, sx in { -1, 1 } do
-				put(list, ib, "Frost", "Block", sx * (HX + 0.06), CY - HY + 0.9, 0, ID, 0.12, 1.8, HZ * 2 - 0.4, "#f4fbff", "Glass", { t = 0.35, tag = "carIce", fine = true })
+				local a = k / 4 * math.pi * 2 + 0.4
+				put(list, ib, "Drift", "Ball", math.cos(a) * (HX - 1), 2.2, math.sin(a) * (HZ - 0.6), ypr(a, 0, 0), 6, 1.6, 4, "#eef8ff", "Snow", { tag = "carIce", fine = true })
 			end
 			for k = 1, 8 do
 				local side = if k % 2 == 0 then 1 else -1
-				local u = (hash(k, 78) - 0.5) * (HX * 2 - 4)
-				local v = CY + (hash(k, 79) - 0.5) * (HY * 2 - 3)
-				put(list, ib, "Crack", "Block", u, v, side * (HZ + 0.05), rotZ((hash(k, 80) - 0.5) * 2.4), 2.5 + hash(k, 81) * 3.5, 0.08, 0.06, "#ffffff", "Glass", { t = 0.25, tag = "carIce", fine = true })
+				local u = (hash(k, 75) - 0.5) * (HX * 2 - 3)
+				local wx, wy, wz = apply(ib.r, u, CY + HY - 0.2, side * (HZ - 0.4))
+				local was = FINE
+				FINE = true
+				spike(list, px + wx, py + wy, pz + wz, 1.2 + hash(k, 76) * 2, 0.6 + hash(k, 77) * 0.4, 0.5, "#e3f6ff", "Glass")
+				FINE = was
 			end
 		end
 		put(list, nil, "Glow", "Ball", px, py + 22, pz, ID, 1, 1, 1, "#bfefff", "Neon", { t = 1, light = { colour = "#7fd8ff", range = 40, brightness = 2.5 } })
