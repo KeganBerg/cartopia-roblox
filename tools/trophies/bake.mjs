@@ -6,7 +6,8 @@
 //
 // Needs three (THREE_DIR, default: a node_modules with three in it next to tools/models or the web
 // checkout) and playwright with a Chromium. The pictures are kept in the repo, so publishing only
-// uploads them (build.mjs); bake again after changing trophy.js.
+// uploads them (build.mjs); bake again after changing trophy.js. Full colour, not a 256-colour palette:
+// the palette's dithering speckled the soft glows (Kegan 2026-12-21: "I can still see the dots").
 
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -108,7 +109,7 @@ for (const kind of KINDS) {
       const url = await p.evaluate((n) => window.frame(n), i)
       tiles.push({ input: Buffer.from(url.split(',')[1], 'base64'), left: (i % GRID) * CELL, top: Math.floor(i / GRID) * CELL })
     }
-    const png = await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(tiles).png({ palette: true, quality: 95, effort: 8, compressionLevel: 9 }).toBuffer()
+    const png = await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(tiles).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer()
     writeFileSync(join(OUT, `${kind}-${grade}.png`), png)
     console.log(`${kind}-${grade}: ${(png.length / 1024).toFixed(0)} KB`)
   }
