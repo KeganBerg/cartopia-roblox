@@ -145,6 +145,7 @@ RollOdds.AURA_NAMES = {
 	moonlight = "Moonlight",
 	spectre = "Spectre",
 	staticfield = "Static",
+	lamplight = "Lamplight",
 }
 
 -- The machine's three kinds of roll.
@@ -269,6 +270,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "spectre", name = "Spectre", x = 0, color = "#9fe8ff", luck = 1.75, secret = true, cars = { "spectre" } },
 	-- Bunker 9's (Kegan approved 2026-12-18, "Build it as proposed": x1.8).
 	{ id = "staticfield", name = "Static", x = 0, color = "#4dff88", luck = 1.8, secret = true, cars = { "staticfield" } },
+	-- The Keeper's Pipes' (Kegan picked the full prize 2026-12-21: x1.5).
+	{ id = "lamplight", name = "Lamplight", x = 0, color = "#ffc070", luck = 1.5, secret = true, cars = { "lamplight" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

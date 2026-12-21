@@ -381,6 +381,8 @@ Places.RUMOURS = {
 	{ id = "phantom", icon = "👻", text = "Late-night drivers swear a pale car races past them on the Highvale highway" },
 	-- (Bunker 9 under Gull Island, shared/Bunker: its masts read out codes at their hours.)
 	{ id = "bunker", icon = "📻", text = "Hikers hear numbers read out over the old radio masts on the hills" },
+	-- (Gus's pipes behind the vent in the sewer maze's far corner, shared/GusPipes.)
+	{ id = "gus", icon = "🔧", text = "Water Works men say a warm draft blows from a vent at the sewer maze's far corner" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------

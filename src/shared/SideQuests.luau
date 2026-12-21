@@ -24,6 +24,12 @@ local Sewer = (
 		else (require :: any)("./Sewer")
 ) :: any
 
+local GusPipes = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("GusPipes"))
+		else (require :: any)("./GusPipes")
+) :: any
+
 local IceCave = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IceCave"))
@@ -887,6 +893,42 @@ local function build(): { Quest }
 			finish = "Secret Side Quest found!",
 			title = "Sewer King",
 			prize = { car = "sludgecat", aura = "toxic", coins = 350000, gems = 3500 },
+		})
+	end
+	-- Secret: the Keeper's Pipes (shared/GusPipes). A rusted vent low on the end wall of the sewer
+	-- maze's far south corner pries open onto the Water Works' old mains; shut the three valves (in
+	-- order) and the steam in the burst main dies, so Gus's door opens: his home, his chest and his
+	-- truck. Kegan's pick (2026-12-21): the full prize, the Gusher (PI 123), Lamplight (x1.5),
+	-- 175,000 coins, 1,750 gems and the Keeper's Friend title.
+	do
+		local spots = GusPipes.spots()
+		local deep = { Sewer.FLOOR - 4, Sewer.FLOOR + 14 }
+		local function band(p: any): { number }
+			return { p.y - 3, p.y + 10 }
+		end
+		local v = spots[1]
+		local texts = {
+			"Main I shut! The wheel squeals round and the gauge drops. Mains II and III next: east of the pump room, down the iron stair.",
+			"Main II shut! One to go: Main III, past the far elbow.",
+			"Main III shut! The steam in the burst main dies away. Back to the pump room: Gus's door is open.",
+		}
+		local steps: { Step } = {
+			{ x = v.x, y = v.y, z = v.z, band = deep, reach = 10, text = "A rusted vent low in the wall, a warm draft breathing out of it and Gus's chalk mark beside it. Pry it open and follow the pipes." },
+		}
+		for k = 1, 3 do
+			local p = spots[k + 1]
+			table.insert(steps, { x = p.x, y = p.y, z = p.z, band = band(p), reach = 6, hidden = true, text = texts[k] })
+		end
+		local c = spots[5]
+		table.insert(steps, { x = c.x, y = c.y, z = c.z, band = band(c), reach = 6, hidden = true, text = "Gus's quarters! His truck the Gusher, his Lamplight and his savings are yours, Keeper's Friend." })
+		table.insert(quests, {
+			id = "gus",
+			name = "The Keeper's Pipes",
+			secret = true,
+			steps = steps,
+			finish = "Secret Side Quest found!",
+			title = "Keeper's Friend",
+			prize = { car = "gusher", aura = "lamplight", coins = 175000, gems = 1750 },
 		})
 	end
 	-- Secret: Frostfall Cavern (shared/IceCave). The frozen falls at the top of the mountain pass,

@@ -181,4 +181,12 @@ export const ROLL_CARS = [
     power: 145, grip: 118, weight: 22, skill: 'slipstream', likes: ['waterpark', 'haunted', 'market'], colors: ['#4a2c17', '#1b2a3a', '#c9a24a'],
     shape: { len: 1.6, wid: 0.86, body: 0.26, lift: 0.08, cabinLen: 0.4, cabinH: 0.1, cabinZ: -0.06, taper: 0.5, hood: 0, wheel: 0.16, drop: 0, nose: 0.08, track: 0.35, tyre: 0.15, open: true },
   },
+  // The Keeper's Pipes' prize (Roblox only, Kegan's pick 2026-12-21; shared/SideQuests "gus"): Gus's
+  // souped-up Meridian Water Works service truck from its bay under the city. PI 123. Never
+  // rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'gusher', name: 'Gusher', body: 'gusher', geo: 'gusherGeo', cls: 'offroad', price: 600000, unlockLevel: 1, event: true,
+    power: 135, grip: 118, weight: 34, skill: 'torque', likes: ['garage', 'diner', 'hq'], colors: ['#2f5f86', '#e9dcb5', '#b3261e'],
+    shape: { len: 1.62, wid: 0.84, body: 0.3, lift: 0.12, cabinLen: 0.37, cabinH: 0.32, cabinZ: -0.05, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.03, tyre: 0.15 },
+  },
 ]

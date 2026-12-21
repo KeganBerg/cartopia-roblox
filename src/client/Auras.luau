@@ -917,6 +917,31 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } } },
 		trail = { width = 4.2, life = 1.5, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } },
 	},
+	-- The Keeper's Pipes' (Gus's lamp, shared/SideQuests "gus"): Lamplight. A warm keeper's lamp
+	-- glowing round you, embers drifting up off its wick, steam curling at your feet from the old
+	-- mains, moths of light circling, a brass ring underfoot.
+	lamplight = {
+		colors = { "#fff4d6", "#ffc070", "#6e4a1e" },
+		blurb = "Lamplight: Gus's keeper's lamp glowing round you, steam curling at your feet",
+		icon = EMBER,
+		emit = {
+			{ at = V(0, 0.3, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 6, 7.5 }, light = 0.55, colors = { "#ffc070" }, locked = true },
+			-- Embers off the wick, rising slow and going out.
+			{ at = V(0, -0.6, 0), tex = EMBER, rate = 7, life = { 1.4, 2.2 }, speed = { 0.6, 1.4 }, spread = 35, size = { 0.35, 0.1 }, accel = V(0, 1.2, 0), light = 1, colors = { "#fff4d6", "#ffb04a", "#c2571a" } },
+			-- Soft steam curling up round the feet.
+			{ at = V(0, FEET + 0.3, 0), tex = WISP, rate = 3, life = { 2, 2.8 }, speed = { 0.3, 0.8 }, spread = 70, size = { 1.6, 3.2 }, accel = V(0, 0.6, 0), spin = 30, light = 0.3, colors = { "#fff4d6", "#d9c7a8" } },
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 3, life = { 0.9, 1.3 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffd28a" } },
+			flatRing(FEET + 0.06, 2.6, { "#ffe2a8", "#c98a2e" }, 0.8),
+			disc({ "#ffc070" }, 8, 0.6),
+		},
+		rings = { { y = FEET + 0.05, r = 2.9, width = 0.26, colors = { "#fff4d6", "#6e4a1e" }, spin = 0.25 } },
+		orbits = {
+			-- Moths of light round the lamp.
+			{ n = 3, r = 2.2, y = 0.9, speed = 0.6, tilt = 20, emit = { { at = V(0, 0, 0), tex = GLOW, rate = 20, life = { 0.4, 0.6 }, speed = { 0, 0.2 }, size = { 1.1, 0.2 }, light = 1, colors = { "#ffffff", "#ffc070" } } } },
+			{ n = 2, r = 1.7, y = -0.9, speed = -0.8, tilt = -15, emit = { { at = V(0, 0, 0), tex = GLOW, rate = 20, life = { 0.4, 0.6 }, speed = { 0, 0.2 }, size = { 0.9, 0.2 }, light = 1, colors = { "#fff4d6", "#ffb04a" } } } },
+		},
+		trail = { width = 3.4, life = 1.3, colors = { "#fff4d6", "#ffc070", "#6e4a1e" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.
