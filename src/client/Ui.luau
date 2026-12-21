@@ -309,6 +309,29 @@ end
 -- side's colour), soft (px: a see-through drop shadow under the block too, for menus and the big
 -- HUD buttons), softShadow (the old see-through black shadow instead of a solid side).
 local SIDE = Color3.fromHex("#22365e")
+-- How far a raised block (Ui.shadowed, Ui.pill) draws above and below its own frame, in its own
+-- units: the face rides `drop` up with its outline, the frame's outline sticks out round it. The
+-- top-centre stack (client/RacewayHud) and the HUD's centre column space blocks by what you SEE,
+-- so the gap over the first and between each pair is the same (Kegan, 2026-12-21).
+function Ui.edges(g: Instance): (number, number)
+	local above, below = 0, 0
+	local function strokeOf(x: Instance): number
+		local st = x:FindFirstChildOfClass("UIStroke")
+		return if st and st.Enabled and st.Transparency < 1 then st.Thickness else 0
+	end
+	local th = strokeOf(g)
+	above, below = th, th
+	for _, k in g:GetChildren() do
+		if k:IsA("GuiObject") and k.Visible and k.Size.Y.Scale == 1 and k.Size.Y.Offset == 0 and (k.Name == "Face" or k.Name == "SoftDrop" or k.Name == "Base") then
+			local dy = k.Position.Y.Offset
+			local kt = strokeOf(k)
+			above = math.max(above, -dy + kt)
+			below = math.max(below, dy + kt)
+		end
+	end
+	return above, below
+end
+
 function Ui.shadowed(props: { [string]: any }, opts: { [string]: any }): (Frame, any)
 	local r = opts.radius or 12
 	local th = opts.stroke or 0

@@ -1341,6 +1341,9 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 					g.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
 				end
 			end
+			if hudArg.ctx.placeCentre then
+				hudArg.ctx.placeCentre()
+			end
 			emu.require(client.RacewayHud).layout()
 			-- (Attribute signals don't fire here: the toasts follow the stack by hand, as Hud does.)
 			local tl = root:FindFirstChild("Toasts")
