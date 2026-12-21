@@ -2908,31 +2908,77 @@ local function level4(): { Piece }
 	end
 	put(out, gf, "MouthLining", "Block", 0, 11.9, -2, 9.6, 0.2, 6, "#0c0807", "Basalt", { fine = true })
 	put(out, gf, "MouthFloor", "Block", 0, 0.05, -2, 10, 0.2, 6, "#2a1d1b", "Basalt", { solid = true })
-	-- The mouth is the doorway: jaws either side, teeth over it.
+	-- The face: a demon's skull carved out of the rock, the doorway its open mouth. Built as a
+	-- relief standing out of the gate block (front face at l 1): a domed brow, ridged brows over
+	-- deep sockets with embers burning far back in them, cheekbones, a split nose cavity, a row of
+	-- tapered fangs and two great canines, lower fangs rising either side of the door, curling
+	-- horns in tapering lengths, and the runes cut into a raised
+	-- arch band round it all. (Kegan, 2026-12-21: "this model is pretty rough": flat red eye discs,
+	-- egg teeth, runes floating in a ring.)
+	local ROCK, ROCK2, ROCK3 = "#1b1312", "#241a18", "#2e2220"
+	local BONE_G, BONE_D = "#b5a684", "#8f8164"
+	-- Brow and cranium.
+	put(out, gf, "Brow", "Egg", 0, 25.5, 0.9, 20, 9, 3.2, ROCK2, "Basalt", { solid = true })
+	put(out, gf, "BrowMid", "Wedge", 0, 25.8, 2.2, 3, 4.5, 1.6, ROCK3, "Basalt", { rx = math.pi })
 	for _, e in { -1, 1 } do
+		-- A heavy brow ridge sloping down to the middle, over each socket.
+		put(out, gf, "BrowRidge", "Block", e * 6.2, 25.2, 2.0, 8.4, 1.4, 1.8, ROCK3, "Basalt", { rz = e * 0.22 })
+		put(out, gf, "BrowRidgeTop", "Wedge", e * 6.2, 26.3, 1.6, 8.4, 0.9, 1.2, ROCK2, "Basalt", { rz = e * 0.22, fine = true })
+		-- The socket: a deep rim of rock, black depths, and an ember far back with a hot heart.
+		put(out, gf, "SocketRim", "Cylinder", e * 6, 21.8, 1.25, 0.6, 5.4, 4.6, ROCK3, "Basalt", { ry = HALF_PI })
+		put(out, gf, "EyeHole", "Egg", e * 6, 21.8, 1.45, 4.4, 3.6, 0.5, "#050302", "SmoothPlastic", {})
+		put(out, gf, "EyeFire", "Egg", e * 6, 21.6, 1.55, 1.7, 1.2, 0.3, "#d8320c", "Neon", { t = 0.15, light = { colour = "#ff3a10", range = 24, brightness = 1.4, flicker = true } })
+		put(out, gf, "EyePupil", "Egg", e * 6, 21.6, 1.66, 0.6, 0.9, 0.12, "#ffd890", "Neon", { t = 0.1 })
+		-- Cheekbones under the sockets, and the hollow under each.
+		put(out, gf, "CheekBone", "Egg", e * 8.4, 17.8, 1.15, 5.6, 2.6, 1.3, ROCK3, "Basalt", { rz = e * 0.35 })
+		put(out, gf, "CheekHollow", "Egg", e * 5.4, 15.4, 1.35, 3.4, 2.6, 0.6, "#0e0908", "Basalt", { rz = e * -0.3, fine = true })
+		-- The nose cavity: two dark lobes leaning together.
+		put(out, gf, "Nose", "Egg", e * 0.75, 17.2, 1.4, 1.5, 3.2, 0.5, "#050302", "SmoothPlastic", { rz = e * -0.35 })
+		-- The upper jaw's bone ridge the fangs grow from.
+		put(out, gf, "Gum", "Block", e * 2.6, 12.55, 1.8, 5.4, 1.1, 1.6, ROCK3, "Basalt", {})
+		-- A great canine each side of the door, then the lower fangs rising beside it.
+		put(out, gf, "Canine", "Wedge", e * 4.7, 10.2, 2.15, 1.1, 3.8, 0.7, BONE_G, "SmoothPlastic", { rx = math.pi })
+		put(out, gf, "Canine", "Wedge", e * 4.7, 10.2, 1.45, 1.1, 3.8, 0.7, BONE_D, "SmoothPlastic", { rx = math.pi, ry = math.pi })
 		put(out, gf, "Jaw", "Block", e * 10.5, 6, 0.8, 11, 12, 4, "#221817", "Basalt", { solid = true })
-		put(out, gf, "Horn", "Wedge", e * 15, 33, 0, 4, 12, 4, "#2a1d1b", "Basalt", { rz = e * -0.5 })
-		put(out, gf, "HornTip", "Wedge", e * 18.6, 41, 0, 2.4, 8, 2.4, "#3a2a26", "Basalt", { rz = e * -0.9 })
-		put(out, gf, "EyeHole", "Egg", e * 6, 22, 1.4, 5, 4, 1, "#000000", "SmoothPlastic", {})
-		put(out, gf, "EyeFire", "Egg", e * 6, 22, 1.9, 2.6, 2, 0.5, "#ff3a10", "Neon", { light = { colour = "#ff3a10", range = 24, brightness = 1.4, flicker = true } })
+		put(out, gf, "JawRidge", "Block", e * 6.3, 5.4, 2.9, 2.6, 10.8, 0.5, ROCK3, "Basalt", {})
+		for q = 0, 2 do
+			local ty = 2 + q * 3
+			put(out, gf, "LowerFang", "Wedge", e * 5.25, ty, 2.0, 0.5, 1.6, 0.8, BONE_D, "SmoothPlastic", { rz = e * HALF_PI })
+		end
+		-- Horns: curling up and out from the temples in tapering lengths.
+		local hx, hy, ang, w = e * 9.5, 30, e * -0.35, 3.6
+		for q = 1, 6 do
+			local len = 3.2 - q * 0.2
+			local cx, cy = hx + math.sin(-ang) * len / 2, hy + math.cos(ang) * len / 2
+			put(out, gf, "Horn", "Cylinder", cx, cy, 0.4, len + 0.3, w, w, if q < 4 then ROCK3 else "#4a3a33", "Basalt", { rz = HALF_PI + ang })
+			put(out, gf, "HornRing", "Cylinder", hx, hy, 0.4, 0.25, w + 0.25, w + 0.25, ROCK2, "Basalt", { rz = HALF_PI + ang, fine = q > 3 })
+			hx, hy = hx + math.sin(-ang) * len, hy + math.cos(ang) * len
+			ang += e * -0.28
+			w *= 0.78
+		end
+		put(out, gf, "HornTip", "Egg", hx, hy, 0.4, w * 1.1, 1.4, w * 1.1, "#5a4840", "Basalt", { rz = ang })
 		put(out, gf, "Brazier", "Cylinder", e * 20, 1.2, 8, 2.4, 2.4, 2.4, IRON, "Metal", { rz = HALF_PI })
 		put(out, gf, "BrazierFire", "Egg", e * 20, 3.4, 8, 1.4, 2.55, 1.4, "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 26, brightness = 1.6, flicker = true } })
 	end
+	-- The upper fangs over the door: tapered (two wedges back to back), long and short by turns.
 	for k = 0, 6 do
-		-- Fangs hanging from the skull's upper jaw: rounded, long and short by turns, old ivory
-		-- (they were flat slabs that the lava's glow lit up like lamps).
-		local long = k % 3 == 0
-		put(out, gf, "Tooth", "Egg", -4.5 + k * 1.5, 12, 1.4, if long then 1.05 else 0.8, if long then 3.6 else 2.4, 0.75, if k % 2 == 0 then "#b9ab88" else "#a99a78", "SmoothPlastic", {})
+		local long = k % 2 == 0
+		local h = if long then 2.6 else 1.7
+		local tx = -3.3 + k * 1.1
+		put(out, gf, "Tooth", "Wedge", tx, 12 - h / 2, 2.05, 0.8, h, 0.45, BONE_G, "SmoothPlastic", { rx = math.pi })
+		put(out, gf, "Tooth", "Wedge", tx, 12 - h / 2, 1.6, 0.8, h, 0.45, BONE_D, "SmoothPlastic", { rx = math.pi, ry = math.pi })
 	end
-	put(out, gf, "Nose", "Wedge", 0, 16.5, 1.6, 3, 3, 1.4, "#000000", "SmoothPlastic", {})
+	-- The rune arch: a raised band of carved stone round the face, the runes cut into it.
+	for k = 0, 17 do
+		local a0 = math.pi * (k / 17)
+		put(out, gf, "RuneArch", "Block", math.cos(a0) * 14.6, 16 + math.sin(a0) * 13.4, 1.2, 1.2, 2.9, 0.5, ROCK3, "Basalt", { rz = a0 })
+	end
 	for k = 0, 9 do
-		local ang = math.pi * (k / 9)
-		-- A rune cut into the arch, glowing: a stave and two or three strokes off it (each rune its
-		-- own), not a plain lit square. (Studio check, 2026-12-21: "plain orange squares".)
-		local rx, ry = math.cos(ang) * 13, 16 + math.sin(ang) * 12
+		local ang = math.pi * (0.04 + 0.92 * k / 9)
+		local rx, ry = math.cos(ang) * 14.6, 16 + math.sin(ang) * 13.4
 		local function stroke(dx: number, dy: number, len: number, tilt: number)
 			local c, sn = math.cos(ang), math.sin(ang)
-			put(out, gf, "Rune", "Block", rx + dx * c - dy * sn, ry + dx * sn + dy * c, 1.05, 0.14, len, 0.1, "#ff5a1a", "Neon", { rz = ang + tilt })
+			put(out, gf, "Rune", "Block", rx + dx * c - dy * sn, ry + dx * sn + dy * c, 1.48, 0.14, len, 0.08, "#ff5a1a", "Neon", { rz = ang + tilt })
 		end
 		stroke(-0.2, 0, 1.6, 0)
 		stroke(0.15, 0.35, 0.7, if k % 2 == 0 then 0.8 else -0.8)
@@ -2947,7 +2993,7 @@ local function level4(): { Piece }
 			local pf = frame(ox + 286 + k * 7, oy + 12, oz + 150 + e * 15, 0)
 			put(out, pf, "Pike", "Cylinder", 0, 3.5, 0, 7, 0.3, 0.3, "#2a1a12", "Wood", { rz = HALF_PI })
 			put(out, pf, "PikeTip", "Wedge", 0, 7.4, 0, 0.12, 0.8, 0.3, "#5a5a5e", "Metal", {})
-			skull(out, pf, 0, 6.5, 0, 0.9, "#c8b994", e * 0.4 + k * 0.2, k == 1)
+			skull(out, pf, 0, 6.5, 0, 0.9, "#c8b994", e * 0.4 + k * 0.2, false)
 		end
 		local sp = frame(ox + gx - 4, oy + 12, oz + 150 + e * 19.5, 0)
 		put(out, sp, "GatePillar", "Block", 0, 13, 0, 4, 26, 4, "#1b1312", "Basalt", { solid = true })
@@ -2956,7 +3002,10 @@ local function level4(): { Piece }
 		end
 		put(out, sp, "PillarFlame", "Egg", 0, 27.4, 0, 1.68, 3.0, 1.68, "#ff7a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ff7a2a", range = 30, brightness = 1.4, flicker = true } })
 	end
-	put(out, gf, "GateName", "Block", 0, 29, 1.2, 14, 2, 0.3, "#1b1312", "Basalt", { text = "ABANDON HOPE", textFace = "Back", tc = "#ff6a2a", font = "serif" })
+	-- The name on a carved lintel over the arch: a slab with a moulded rim, the words glowing.
+	put(out, gf, "GateName", "Block", 0, 31.2, 1.3, 13, 2, 0.6, "#1b1312", "Basalt", { text = "ABANDON HOPE", textFace = "Back", tc = "#ff6a2a", font = "serif" })
+	put(out, gf, "GateNameRim", "Block", 0, 32.35, 1.35, 14, 0.4, 0.8, ROCK3, "Basalt", {})
+	put(out, gf, "GateNameRim", "Block", 0, 30.05, 1.35, 14, 0.4, 0.8, ROCK3, "Basalt", {})
 	-- The vault (x 316..350, z 130..170): obsidian walls, the chest on a dais, the Hellhound on its
 	-- plinth for show (client/Catacombs fits the real car), Elias's last page.
 	room(out, 4, 316, 132, 350, 168, 18, { { side = "x0", at = 150, width = 10, height = 12 } }, { floor = "#1b1312", floorM = "Basalt", wall = "#160f0e", wallM = "Basalt", ceil = "#0f0a09" })
