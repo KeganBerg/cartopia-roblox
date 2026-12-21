@@ -26,6 +26,7 @@ local Sky = require(Shared:WaitForChild("SkyRun")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Paint = require(Shared.Models:WaitForChild("Paint")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -124,6 +125,10 @@ local function make(p: any): BasePart
 		end
 		label.Parent = gui
 		gui.Parent = part
+		if p.font ~= "hand" then
+			-- (Luckiest Guy's capitals ride high in their line: keep the words in the sign's middle.)
+			SignText.centre(label, "LuckiestGuy")
+		end
 	end
 	if p.light then
 		local l = Instance.new("PointLight")
