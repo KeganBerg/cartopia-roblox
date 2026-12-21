@@ -145,7 +145,8 @@ local function tierOf(self: any, id: string): string?
 end
 
 -- Which flat of a tier they'd get in this server, without taking it: the one they're in, their
--- last flat of the tier if free, another free one in that tower, else the first free one.
+-- last flat of the tier if free, the nearest free one in that tower (same floor first), else the
+-- first free one.
 function HomesServer.choose(self: any, userId: number, tier: string): string?
 	local s = self.states[userId]
 	local cur = self.flatOf[userId]
@@ -162,12 +163,29 @@ function HomesServer.choose(self: any, userId: number, tier: string): string?
 		end
 	end
 	if pref then
-		local key = tonumber(string.match(pref, "^(%-?%d+):") or "")
-		if key then
-			for _, e in list do
-				if e.key == key and not self.taken[e.id] then
-					return e.id
+		-- Taken (someone with the same home got here first): the nearest free flat with the same
+		-- plan, on that floor if one's free, else the nearest floor of that tower.
+		local key, label = string.match(pref, "^(%-?%d+):([^:]+):")
+		local tower = tonumber(key or "")
+		if tower then
+			local at = nil
+			for i, e in list do
+				if e.id == pref then
+					at = i
 				end
+			end
+			local best, bestCost = nil, math.huge
+			for i, e in list do
+				if e.key == tower and not self.taken[e.id] then
+					local sameFloor = string.match(e.id, "^%-?%d+:([^:]+):") == label
+					local cost = (if sameFloor then 0 else 1e6) + (if at then math.abs(i - at) else i)
+					if cost < bestCost then
+						best, bestCost = e.id, cost
+					end
+				end
+			end
+			if best then
+				return best
 			end
 		end
 	end

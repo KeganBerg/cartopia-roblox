@@ -27,7 +27,8 @@ local Floors = shared("Floors")
 
 local HomeTowers = {}
 
-HomeTowers.CORRIDOR = 7 -- corridor width behind each row of flats
+HomeTowers.CORRIDOR = 7 -- corridor width behind each row of flats (at least)
+HomeTowers.CORRIDOR_WIDE = 10 -- ...and where the lift hall between them stays deep enough
 HomeTowers.END = 3 -- solid wall at each end of a row, to the tower's corner
 HomeTowers.HALL = 13 -- the lift hall's half width along the rows
 HomeTowers.WALL = 1 -- party walls between flats
@@ -173,6 +174,16 @@ local function turn(x: number, z: number, th: number): (number, number)
 	return x * c + z * s, -x * s + z * c
 end
 HomeTowers.turn = turn
+
+-- A row storey's corridor width (T: the storey's short side, d: its flats' depth): wide where the
+-- lift hall between the two corridors keeps at least 14 studs of depth each side of the middle
+-- (the lift core and the way out of it, Floors.SPAWN), else the narrow one.
+function HomeTowers.corridor(T: number, d: number): number
+	if T / 2 - d - 1 - HomeTowers.CORRIDOR_WIDE >= 14 then
+		return HomeTowers.CORRIDOR_WIDE
+	end
+	return HomeTowers.CORRIDOR
+end
 
 local function key(n: number): number
 	return math.floor(n * 1000 + 0.5) / 1000

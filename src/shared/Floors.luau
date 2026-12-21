@@ -587,7 +587,7 @@ local function flats(kit: any, f: Floor, tier: string)
 	local show = st.flats[1 + math.floor(kit:r(77) * #st.flats)]
 	local out = kit.out
 	for _, p in HomeRooms.inside(st) do
-		if p.slot == show.slot and (p.n == "FlatDoor" or p.n == "DoorHandle") then
+		if p.slot == show.slot and (p.n == "FlatDoor" or p.n == "DoorHandle" or p.leaf) then
 			continue
 		end
 		if p.slot == show.slot and p.n == "FlatPlate" then

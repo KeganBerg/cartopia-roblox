@@ -213,6 +213,9 @@ local function draw(m: Model, list: { any }, frame: CFrame)
 		if piece.night then
 			part:SetAttribute("Night", true)
 		end
+		if piece.leaf then
+			part:SetAttribute("Leaf", true)
+		end
 		if piece.item then
 			part:SetAttribute("Item", piece.item)
 			part:SetAttribute("Flat", piece.flat)
@@ -227,8 +230,69 @@ HomeView.draw = function(m: Model, list: { any }, frame: CFrame)
 	draw(m, list, frame)
 end
 
--- Doors open for whoever may go in; plates show who lives there.
+-- Doors: shut, and swung open on their hinge while someone who may go in walks up to one (you, at
+-- your own; a friend or anyone at an open home), then shut again behind them. Plates show who lives
+-- there. The panels, kick plate, spy hole and handle on a leaf swing with it.
+type Door = { part: BasePart, shut: CFrame, hinge: CFrame, leaves: { { BasePart | CFrame } }, may: boolean, ang: number }
+local swinging: { [BasePart]: Door } = {}
+local DOOR_NEAR = 9 -- studs from the door it opens at
+local DOOR_SPEED = 4 -- radians a second
+local swingLoop: RBXScriptConnection? = nil
+
+local function swingTo(d: Door, ang: number)
+	d.ang = ang
+	local turn = d.hinge * CFrame.Angles(0, ang, 0) * d.hinge:Inverse()
+	d.part.CFrame = turn * d.shut
+	d.part.CanCollide = ang < 0.05
+	for _, l in d.leaves do
+		(l[1] :: BasePart).CFrame = turn * (l[2] :: CFrame)
+	end
+end
+
+local function swingStep(dt: number)
+	local char = me.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local at = root and root.Position
+	for part, d in swinging do
+		if not part.Parent then
+			swinging[part] = nil
+			continue
+		end
+		local want = 0
+		if d.may and at then
+			local p = d.shut.Position
+			local dx, dy, dz = at.X - p.X, at.Y - p.Y, at.Z - p.Z
+			if math.abs(dy) < 8 and dx * dx + dz * dz < DOOR_NEAR * DOOR_NEAR then
+				want = math.pi / 2
+			end
+		end
+		if want ~= d.ang then
+			local step = DOOR_SPEED * dt
+			local ang = if want > d.ang then math.min(want, d.ang + step) else math.max(want, d.ang - step)
+			swingTo(d, ang)
+		end
+	end
+	if next(swinging) == nil and swingLoop then
+		swingLoop:Disconnect()
+		swingLoop = nil
+	end
+end
+
 local function doors(m: Model, f: any, st: any)
+	local bySlot: { [string]: Door } = {}
+	for _, part in m:GetChildren() do
+		if part.Name == "FlatDoor" and part:IsA("BasePart") then
+			local d = swinging[part]
+			if not d then
+				local shut = part:GetAttribute("Shut") or part.CFrame
+				part:SetAttribute("Shut", shut)
+				d = { part = part, shut = shut, hinge = shut * CFrame.new(-part.Size.X / 2, 0, 0), leaves = {}, may = false, ang = 0 }
+				swinging[part] = d
+			end
+			d.leaves = {}
+			bySlot[part:GetAttribute("Slot") or ""] = d
+		end
+	end
 	for _, part in m:GetChildren() do
 		local slot = part:GetAttribute("Slot")
 		if not slot or not part:IsA("BasePart") then
@@ -236,22 +300,14 @@ local function doors(m: Model, f: any, st: any)
 		end
 		local id = `{f.towerKey}:{f.label}:{slot}`
 		local r = residents[id]
-		if part.Name == "FlatDoor" then
+		local d = bySlot[slot]
+		if part.Name == "FlatDoor" and d then
+			d.may = mayEnter(r)
+		elseif (part:GetAttribute("Leaf") or part.Name == "DoorHandle") and d then
 			if part:GetAttribute("Shut") == nil then
 				part:SetAttribute("Shut", part.CFrame)
 			end
-			local shut = part:GetAttribute("Shut") :: CFrame
-			if mayEnter(r) then
-				-- Swung open into the flat on its hinge.
-				local w = part.Size.X
-				part.CFrame = shut * CFrame.new(-w / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(w / 2, 0, 0)
-				part.CanCollide = false
-			else
-				part.CFrame = shut
-				part.CanCollide = true
-			end
-		elseif part.Name == "DoorHandle" then
-			part.LocalTransparencyModifier = if mayEnter(r) then 1 else 0
+			table.insert(d.leaves, { part, part:GetAttribute("Shut") :: CFrame })
 		elseif part.Name == "FlatPlate" then
 			local gui = part:FindFirstChildOfClass("SurfaceGui")
 			local label = gui and gui:FindFirstChildOfClass("TextLabel")
@@ -259,6 +315,12 @@ local function doors(m: Model, f: any, st: any)
 				label.Text = if r then (if r.userId == me.UserId then "HOME" else r.name) else `{f.label}{slot}`
 			end
 		end
+	end
+	for _, d in bySlot do
+		swingTo(d, d.ang)
+	end
+	if not swingLoop and next(swinging) ~= nil then
+		swingLoop = RunService.Heartbeat:Connect(swingStep)
 	end
 end
 
