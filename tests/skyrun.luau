@@ -170,6 +170,15 @@ return function(test)
 		end
 	end
 
+	-- Each ladder's climbing side (its own z, +1 or -1): its own, or away from where it leads.
+	local climbSide = {}
+	for _, D in stands do
+		if D.via == "climb" and D.ladder then
+			local L = ladders[D.ladder]
+			climbSide[D.ladder] = L.side or (if (D.x - L.x) * math.sin(L.ry) + (D.z - L.z) * math.cos(L.ry) > 0 then -1 else 1)
+		end
+	end
+
 	-- Can you jump from stand a to b (no ladders)?
 	local function hop(a, b)
 		local rise = b.top - a.top
@@ -213,6 +222,24 @@ return function(test)
 			local p = blocked(x, y, z, skip)
 			if p then
 				return false, `blocked by {p.n}`
+			end
+			-- A ladder in the way, in mid-air, grabs you (Studio, 2026-12-21: you climb it by accident).
+			-- (Once over where you land, the ladder by you is the way on.)
+			-- (Played centre to centre, as a player lines a hop up; body 2 wide, a hand's reach more.)
+			local cx, cz = a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t
+			for _, L in (if insideXZ(b, cx, cz, 0) or insideXZ(a, cx, cz, 0) then {} else ladders) do
+				local dx, dz = cx - L.x, cz - L.z
+				-- (Its foot where you land and you come at it from its climbing side: grabbing it
+				-- early is just taking it.)
+				local li = table.find(ladders, L)
+				local fromSide = if dx * math.sin(L.ry) + dz * math.cos(L.ry) > 0 then 1 else -1
+				local taking = li and math.abs(L.y0 - b.top) < 0.3 and (climbSide[li] or L.side or fromSide) == fromSide
+				if not taking and dx * dx + dz * dz < 4.2 * 4.2 and y + 5 > L.y0 and y < L.y1 then
+					local a2, o2 = dx * math.cos(L.ry) - dz * math.sin(L.ry), dx * math.sin(L.ry) + dz * math.cos(L.ry)
+					if math.abs(a2) < 1 + 1.3 and math.abs(o2) < 1 + 1.3 then
+						return false, `grabs the ladder at y {math.floor(L.y0)}`
+					end
+				end
 			end
 		end
 		return true, "hop"
@@ -475,5 +502,76 @@ return function(test)
 			end
 		end
 		assert(#bad == 0, `climber blocked on both sides: {table.concat(bad, ", ")}`)
+	end)
+
+	test("skyrun: every ladder climbs straight on (from its foot, a whole avatar's width clear, onto the next)", function()
+		-- Played with a real avatar in Studio (2026-12-21, Kegan: "some of the jumps or ladders were
+		-- impossible"): an R15 avatar is wider than the hatch the old check allowed, a ladder off the
+		-- side of its ledge leaves you hanging on its corner, and a top you have to steer onto stops
+		-- you. So: standing on the stand at its foot you face it, climb straight up with nothing solid
+		-- over your whole body, and at its top holding on carries you onto the next stand.
+		local W, O0, O1 = 2.0, 0.9, 3.6 -- (the body's half width across, its reach out from the truss)
+		local bad = {}
+		local function inside(s2, x, z, grow)
+			return insideXZ(s2, x, z, grow)
+		end
+		for di, D in stands do
+			if D.via == "climb" and D.ladder then
+				local L = ladders[D.ladder]
+				local lc, ls = math.cos(L.ry), math.sin(L.ry)
+				local function pt(a, o)
+					return L.x + lc * a + ls * o, L.z - ls * a + lc * o
+				end
+				-- The climb side: away from where the ladder leads.
+				local zx, zz = ls, lc
+				local side = L.side or (if (D.x - L.x) * zx + (D.z - L.z) * zz > 0 then -1 else 1)
+				local why = nil
+				-- (Climbed down, D at its foot: only the body's column matters.)
+				local down = math.abs(D.top - L.y0) < 0.3
+				-- Its top: one stud past the truss, on the far side, is the next stand.
+				local tx, tz = pt(0, -side * 1.6)
+				if not down and not (inside(D, tx, tz, 0.2) and math.abs(D.top - L.y1) < 0.3) then
+					why = "top doesn't step onto " .. tostring(D.n)
+				end
+				-- Its foot: where you stand to climb is on a stand.
+				local fx, fz = pt(0, side * 1.9)
+				local onFoot = false
+				for _, s2 in stands do
+					if s2 ~= D and math.abs(s2.top - L.y0) <= 1.6 and inside(s2, fx, fz, 0.3) then
+						onFoot = true
+					end
+				end
+				if not onFoot and not why and not down then
+					why = "its foot isn't on a stand"
+				end
+				-- The body's column, the whole climb.
+				if not why then
+					for _, p in solids do
+						if not why and p.y + p.h / 2 > L.y0 + 0.6 and p.y - p.h / 2 < L.y1 - 0.05 then
+							for _, a in { -W, -W / 2, 0, W / 2, W } do
+								for _, o in { O0, (O0 + O1) / 2, O1 } do
+									local x, z = pt(a, side * o)
+									local hit
+									if p.src then
+										-- (An upright cylinder: round.)
+										hit = (x - p.x) ^ 2 + (z - p.z) ^ 2 < (p.w / 2) ^ 2
+									else
+										hit = insideXZ(p, x, z, 0)
+									end
+									if not why and hit then
+										why = "under " .. tostring(p.n)
+									end
+								end
+							end
+						end
+					end
+				end
+				if why then
+					table.insert(bad, `{di} {D.n} at y {math.floor(L.y0)}: {why}`)
+				end
+			end
+		end
+		for _, b in bad do print("      " .. b) end
+		assert(#bad == 0, `{#bad} ladders you can't climb straight on (listed above)`)
 	end)
 end

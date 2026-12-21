@@ -920,6 +920,9 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 	if b == 2 then
 		-- (Ending out on the outer band: a short ladder between the bands, from this stand up to one
 		-- on the inner band, well over the inner band's stands below.)
+		-- (Off to the side of the hop that brought you out here, not in its way: a ladder right over
+		-- that jump got grabbed mid-air, Studio 2026-12-21.)
+		a += dir * 2.5
 		local tx, tz = facePoint(f, a, (BANDS[1].o1 + BANDS[2].o0) / 2)
 		local li = ladder(tx, tz, y, y + 12, faceYaw(f))
 		y += 12
@@ -1164,22 +1167,25 @@ local function buildRooftop()
 	end
 	-- A dumpster on the sidewalk, under the right landing: the way up.
 	do
-		local dx, dz = facePoint(pf, RM, 6.4)
+		-- (Out under the landing's front edge, so the drop ladder climbs up in front of the landing
+		-- with nothing over you: Studio 2026-12-21, its old hatch caught your head.)
+		local DO = 12
+		local dx, dz = facePoint(pf, RM, DO)
 		-- (Its box on casters, a stud off the ground, its wheels showing under it.)
 		stand("Dumpster", dx, dz, street + 4.6, 8, 5, 3.6, ry, "#2e7d32", "Metal", "start")
-		local lx, lz = facePoint(pf, RM, 6.4)
+		local lx, lz = facePoint(pf, RM, DO)
 		put({ n = "DumpsterLid", s = "Block", x = lx, y = street + 4.47, z = lz, w = 8.3, h = 0.3, d = 5.3, ry = ry, c = "#1b5e20", m = "Metal" })
 		for _, s2 in { -1, 1 } do
-			for _, o in { 4.4, 8.4 } do
+			for _, o in { DO - 2, DO + 2 } do
 				local wx, wz = facePoint(pf, RM + s2 * 3.4, o)
 				put({ n = "DumpsterWheel", s = "Cylinder", x = wx, y = street + 0.5, z = wz, w = 0.5, h = 1, d = 1, ry = ry, c = "#212121", m = "Rubber", fine = true })
 			end
 		end
-		local tx, tz = facePoint(pf, RM, 8.95)
+		local tx, tz = facePoint(pf, RM, DO + 2.55)
 		put({ n = "DumpsterTag", s = "Block", x = tx, y = street + 2.6, z = tz, w = 4, h = 1.2, d = 0.05, ry = ry, c = "#fdd835", m = "SmoothPlastic", text = "NO ROOF ACCESS", tc = "#212121", textFace = faceFront(pf), fine = true })
 		SkyRun.FIRE_ESCAPE = { x = dx, y = street, z = dz }
 		-- (Where the Warp menu puts you once found: in the alley, facing the dumpster.)
-		local wx, wz = facePoint(pf, RM, 15)
+		local wx, wz = facePoint(pf, RM, DO + 8.6)
 		SkyRun.WARP = { x = wx, y = street, z = wz, lx = dx, lz = dz }
 		for k = 1, 3 do
 			local bx, bz = facePoint(pf, RM - 5.5 - k * 1.7, 5 + hash(k, 3) * 3)
@@ -1188,7 +1194,7 @@ local function buildRooftop()
 	end
 	-- The drop ladder: from 1.2 over the dumpster's lid up to the first landing's edge.
 	do
-		local lx, lz = facePoint(pf, RM - 2, OUT1 - 2.4)
+		local lx, lz = facePoint(pf, RM - 2, OUT1 + 1)
 		local li = ladder(lx, lz, street + 4.6 + 1.2, levels[1], ry, rust)
 		-- (Climbed from the street side, up through a hatch in the landing.)
 		local wx, wz = facePoint(pf, RM - 2, 0)
@@ -1299,16 +1305,22 @@ local function buildRooftop()
 	local tipU = tier.u + tier.w / 2 - 10
 	do
 		-- A water tank on the tier's roof under the jib's tip, a ladder up it, its lid by the jib.
-		local wx, wz = Metro.toWorld(tipU - 6, mastV)
+		-- (The tank a stud back from the jib's end, so its ladder up to the jib stands at that end:
+		-- climbed straight on it carries you onto the walkway, nothing over you. Studio, 2026-12-21:
+		-- beside the jib your head met it.)
+		local tankU = tipU - 7
+		local wx, wz = Metro.toWorld(tankU, mastV)
 		waterTank(wx, wz, jibY - 16, 5, "hop")
 		-- (From the deck: up a ladder on the tank's side.)
-		local lx, lz = Metro.toWorld(tipU - 6 + 5.9, mastV)
+		local lx, lz = Metro.toWorld(tankU + 5.9, mastV)
 		local li = ladder(lx, lz, tTop, jibY - 16, cityYaw(0, 1))
 		C.stands[#C.stands].via = "climb"
 		C.stands[#C.stands].ladder = li
 		-- Then a ladder from the lid up to the jib's walkway, at the tip.
-		local jx, jz = Metro.toWorld(tipU - 6 + 0.8, mastV + 3.2)
-		local li2 = ladder(jx, jz, jibY - 16, jibY, cityYaw(1, 0))
+		local jx, jz = Metro.toWorld(tipU - 8, mastV)
+		local li2 = ladder(jx, jz, jibY - 16, jibY, cityYaw(0, 1))
+		local tx0, tz0 = Metro.toWorld(tipU, mastV)
+		climbFrom(li2, tx0, tz0)
 		-- The jib: a lattice girder with a walkway on top (the stand), its tip over the tank.
 		local len = mastU - (tipU - 6)
 		local cx, cz = Metro.toWorld((mastU + tipU - 6) / 2, mastV)
@@ -1412,7 +1424,24 @@ local function buildRooftop()
 	local y = gTop
 	local ang = 0.6
 	local k = 5 -- (its first: a ladder up from the collar)
-	while y < sTop - 12 do
+	-- A platform out past a spire step at ang (r 10.8 to 16.6, level with it), on an arm.
+	-- (9 across: you step out onto it to one side of the ladder, at FOOT_T across, and come round
+	-- to face it from the outside; walking straight out from the step you'd meet it from the wrong
+	-- side, under the ring.)
+	local FOOT_T = 2.5
+	local function spirePoint(at: number, r: number, t: number): (number, number)
+		return sx + math.cos(at) * r - math.sin(at) * t, sz + math.sin(at) * r + math.cos(at) * t
+	end
+	local function spireFoot(at: number, top: number)
+		local fx, fz = sx + math.cos(at) * 13.7, sz + math.sin(at) * 13.7
+		stand("SpireFoot", fx, fz, top, 5.8, 9, 0.6, yawOf(math.cos(at), math.sin(at)), "#78909c", "DiamondPlate", "walk")
+		local bx, bz = sx + math.cos(at) * 10, sz + math.sin(at) * 10
+		put({ n = "SpireArm", s = "Block", x = bx, y = top - 0.9, z = bz, w = 12, h = 0.5, d = 0.5, ry = yawOf(math.cos(at), math.sin(at)), c = "#455a64", m = "Metal" })
+		-- (A rail round its outer end.)
+		local rx, rz = sx + math.cos(at) * 16.5, sz + math.sin(at) * 16.5
+		put({ n = "FootRail", s = "Block", x = rx, y = top + 2.4, z = rz, w = 0.2, h = 0.2, d = 9, ry = yawOf(math.cos(at), math.sin(at)), c = "#ffca28", m = "Metal", fine = true })
+	end
+	while y < sTop - 16 do
 		k += 1
 		local r = 8.5
 		ang += 1.15
@@ -1423,11 +1452,17 @@ local function buildRooftop()
 			if cl > 6 then
 				-- (From the last step: the ladder by it, the ring right over it.)
 				ang -= 1.15
-				local lx, lz = sx + math.cos(ang) * 5.2, sz + math.sin(ang) * 5.2
+				-- (From the last step out onto a little platform past it, the ladder at its inner end
+				-- climbed facing the spire, the ring right over the ladder's far side: up it straight
+				-- on and you step onto the ring. Studio, 2026-12-21: the old hatch through the ring
+				-- was too tight for an avatar.)
+				spireFoot(ang, y)
+				local lx, lz = spirePoint(ang, 11.8, FOOT_T)
 				local li = ladder(lx, lz, y, y + cl, yawOf(-math.sin(ang), math.cos(ang)))
-				climbFrom(li, sx, sz)
+				local cx0, cz0 = spirePoint(ang, 0, FOOT_T)
+				climbFrom(li, cx0, cz0)
 				y += cl
-				local px, pz = sx + math.cos(ang + 0.0) * 8.2, sz + math.sin(ang) * 8.2
+				local px, pz = spirePoint(ang, 8.2, FOOT_T)
 				local i = stand("SpireRing", px, pz, y, 5, 5, 0.6, yawOf(math.cos(ang), math.sin(ang)), "#90a4ae", "DiamondPlate", "climb")
 				C.stands[i].ladder = li
 				continue
@@ -1444,15 +1479,50 @@ local function buildRooftop()
 	end
 	-- The crow's nest: a ring platform round the spire's top, railed, a beacon on top.
 	local nestY = sTop + 1
-	-- (Its last step up: from the last spire step onto the nest.)
-	local li = ladder(sx + math.cos(ang + 0.6) * 5.2, sz + math.sin(ang + 0.6) * 5.2, y, nestY, yawOf(-math.sin(ang + 0.6), math.cos(ang + 0.6)))
-	climbFrom(li, sx, sz)
+	-- Its last step up: round to the middle of one of the nest's sides (it's square), out onto a
+	-- platform past the step, and up a ladder there in front of the nest's edge, straight on onto
+	-- it (Studio, 2026-12-21: the old ladder stood off the side of its ledge, under the nest).
+	local axis = -YAW -- (a side's normal, as an angle like ang)
+	local want = ang + 1.15
+	local side = axis + math.floor((want - axis) / HALF_PI + 0.5) * HALF_PI
+	local dA = side - ang
+	local steps = math.max(1, math.ceil(dA / 1.15))
+	for j = 1, steps do
+		-- (Level: the nest's floor is close over these, no room to jump up under it.)
+		local at = ang + dA * j / steps
+		local px, pz = sx + math.cos(at) * 8.5, sz + math.sin(at) * 8.5
+		stand("SpireStep", px, pz, y, 4.6, 4.2, 0.6, yawOf(math.cos(at), math.sin(at)), "#78909c", "DiamondPlate")
+		local bx, bz = sx + math.cos(at) * 5.2, sz + math.sin(at) * 5.2
+		put({ n = "SpireArm", s = "Block", x = bx, y = y - 0.8, z = bz, w = 3.6, h = 0.6, d = 0.6, ry = yawOf(math.cos(at), math.sin(at)), c = "#455a64", m = "Metal" })
+	end
+	ang = side
+	spireFoot(ang, y)
+	local nlx, nlz = spirePoint(ang, 12, FOOT_T)
+	local li = ladder(nlx, nlz, y, nestY, yawOf(-math.sin(ang), math.cos(ang)))
+	local ncx, ncz = spirePoint(ang, 0, FOOT_T)
+	climbFrom(li, ncx, ncz)
 	local nest = stand("CrowsNest", sx, sz, nestY, 22, 22, 1, YAW, "#546e7a", "DiamondPlate", "climb")
 	C.stands[nest].ladder = li
 	C.stands[nest].tag = "nest"
+	local uxw, uzw = math.cos(YAW), -math.sin(YAW) -- (city u and v, in the world)
+	local vxw, vzw = math.sin(YAW), math.cos(YAW)
 	for _, s in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local rx, rz = Metro.toWorld(spire.u + s[1] * 10.8, spire.v + s[2] * 10.8)
-		put({ n = "NestRail", s = "Block", x = rx, y = nestY + 2.2, z = rz, w = if s[1] ~= 0 then 0.25 else 22, h = 0.25, d = if s[1] ~= 0 then 22 else 0.25, ry = YAW, c = "#ffca28", m = "Metal" })
+		-- (A rail runs along v on a +-u side, along u on a +-v side; open where the ladder comes up.)
+		local ax, az = if s[1] ~= 0 then vxw else uxw, if s[1] ~= 0 then vzw else uzw
+		local t = (nlx - rx) * ax + (nlz - rz) * az
+		local off = ((nlx - rx) * (if s[1] ~= 0 then uxw else vxw) + (nlz - rz) * (if s[1] ~= 0 then uzw else vzw))
+		local spans = { { -11, 11 } }
+		if math.abs(off) < 2.5 then
+			spans = { { -11, t - 1.8 }, { t + 1.8, 11 } }
+		end
+		for _, sp in spans do
+			if sp[2] - sp[1] > 0.3 then
+				local m = (sp[1] + sp[2]) / 2
+				local len = sp[2] - sp[1]
+				put({ n = "NestRail", s = "Block", x = rx + ax * m, y = nestY + 2.2, z = rz + az * m, w = if s[1] ~= 0 then 0.25 else len, h = 0.25, d = if s[1] ~= 0 then len else 0.25, ry = YAW, c = "#ffca28", m = "Metal" })
+			end
+		end
 	end
 	-- (Rail posts at the corners and halfway along each side.)
 	for _, c in { { -1, -1 }, { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 } } do
