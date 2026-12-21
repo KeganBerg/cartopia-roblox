@@ -200,7 +200,16 @@ const wedgeGeo = (() => {
   g.computeVertexNormals()
   return g
 })()
-const unit = { Wedge: wedgeGeo, Block: new T.BoxGeometry(1, 1, 1), Cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 28).rotateZ(-Math.PI / 2), Ball: new T.SphereGeometry(0.5, 24, 16), ellipsoid: new T.SphereGeometry(0.5, 24, 16) }
+// Roblox's corner wedge: the full bottom rising to one point over the +X, -Z corner.
+const cornerGeo = (() => {
+  const v = [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5], [0.5, 0.5, -0.5]]
+  const tris = [[0, 2, 1], [0, 3, 2], [1, 2, 4], [0, 1, 4], [2, 3, 4], [3, 0, 4]]
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(tris.flatMap((t) => t.flatMap((k) => v[k])), 3))
+  g.computeVertexNormals()
+  return g
+})()
+const unit = { Wedge: wedgeGeo, CornerWedge: cornerGeo, Block: new T.BoxGeometry(1, 1, 1), Cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 28).rotateZ(-Math.PI / 2), Ball: new T.SphereGeometry(0.5, 24, 16), ellipsoid: new T.SphereGeometry(0.5, 24, 16) }
 const MAT = { Neon: { emissive: 0.9 }, Metal: { metalness: 0.55, roughness: 0.35 }, Glass: { roughness: 0.1 }, Grass: { roughness: 1 }, Asphalt: { roughness: 1 }, Concrete: { roughness: 0.95 } }
 const geoCache = {}
 // Ground textures, as Roblox's Texture lays them on a part's top face.
@@ -255,7 +264,7 @@ for (const p of parts) {
   const mat = p.material === 'Neon' && p.transparency > 0
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
     : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh })
-  if (p.shape === 'Wedge') mat.side = T.DoubleSide
+  if (p.shape === 'Wedge' || p.shape === 'CornerWedge') mat.side = T.DoubleSide
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {
     const t = TEX[p.texture.image].clone()

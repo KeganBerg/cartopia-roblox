@@ -251,7 +251,7 @@ Bunker.CMD_CODE = { 1, 9, 6, 2 }
 Bunker.NOTES = {
 	{ room = "radio", who = "Sgt. Abernathy", nth = "FIRST", u = -27, v = 79, y = Bunker.Y2 + 3.2, face = "u+" },
 	{ room = "mess", who = "Cpl. Duda", nth = "SECOND", u = 11.4, v = 80, y = Bunker.Y2 + 4.2, face = "u-" },
-	{ room = "maps", who = "Lt. Marsh", nth = "THIRD", u = -12, v = 42.6, y = Bunker.Y2 + 5, face = "v+" },
+	{ room = "maps", who = "Lt. Marsh", nth = "THIRD", u = -12, v = 40.54, y = Bunker.Y2 + 5, face = "v+" },
 	{ room = "wash", who = "Pvt. Okafor", nth = "FOURTH", u = 3, v = 44.6, y = Bunker.Y2 + 5.2, face = "v+" },
 }
 
@@ -996,6 +996,13 @@ local function wallClock(add: any, u: number, y: number, v: number, face: string
 end
 
 -- The furnishings, room by room.
+-- What a swivel chair's seat (its underside at Y + 1.45) stands on: a steel post on a cross foot.
+local function chairFoot(add: any, u: number, Y: number, v: number)
+	add("ChairPost", "Cylinder", u, Y + 0.8, v, 1.4, 0.3, 0.3, STEEL, { m = "Metal", rz = HALF_PI })
+	add("ChairFoot", "Block", u, Y + 0.1, v, 1.6, 0.2, 0.3, DARK, { m = "Metal" })
+	add("ChairFoot", "Block", u, Y + 0.09, v, 0.3, 0.18, 1.6, DARK, { m = "Metal" })
+end
+
 local function furnish(add: any)
 	local Y1, Y2, Y3 = Bunker.Y1, Bunker.Y2, Bunker.Y3
 	local H = Bunker.ROOM_H
@@ -1017,7 +1024,7 @@ local function furnish(add: any)
 	add("BlastDoor", "Block", -3.3, Y1 + 4, 13.4, 0.9, 8, 6.4, "#55605a", { m = "DiamondPlate", solid = true })
 	add("BlastWheel", "Cylinder", -2.7, Y1 + 4, 13.4, 0.3, 2, 2, "#a83224", { m = "Metal" })
 	add("Shower", "Cylinder", 0, Y1 + H - 1.4, 18, 0.3, 1.4, 1.4, "#c0c6ca", { m = "Metal", rz = HALF_PI })
-	add("ShowerPipe", "Cylinder", 0, Y1 + H - 0.8, 18, 1.2, 0.3, 0.3, "#c0c6ca", { m = "Metal", rz = HALF_PI })
+	add("ShowerPipe", "Cylinder", 0, Y1 + H - 0.65, 18, 1.4, 0.3, 0.3, "#c0c6ca", { m = "Metal", rz = HALF_PI })
 	add("Drain", "Cylinder", 0, Y1 + 0.03, 18, 0.06, 2, 2, "#2a2d30", { m = "DiamondPlate", rz = HALF_PI, tier = "fine" })
 	sign(add, 3.45, Y1 + 6, 18, 3.4, 1.2, "u-", "DECONTAMINATION", YELLOW, "#1b1b1b")
 	sign(add, -3.45, Y1 + 6, 36, 3.4, 1.6, "u+", "GENERATOR\nAHEAD", "#e8e2c6", "#1b1b1b")
@@ -1128,6 +1135,7 @@ local function furnish(add: any)
 	add("Headset", "Block", -25.4, Y2 + 2.65, 78.8, 0.9, 0.2, 1.1, DARK, { m = "Rubber", tier = "fine" })
 	add("Chair", "Block", -23.6, Y2 + 1.6, 76, 1.6, 0.3, 1.6, "#3f4a3a", { m = "Fabric", solid = true })
 	add("ChairBack", "Block", -22.9, Y2 + 2.8, 76, 0.25, 2.2, 1.6, "#3f4a3a", { m = "Fabric" })
+	chairFoot(add, -23.6, Y2, 76)
 	wallClock(add, -29.45, Y2 + 7, 72, "u+")
 	add("Map", "Block", -29.44, Y2 + 5.4, 77, 4.4, 3, 0.05, "#d9cfa6", { ry = FACE["u+"], m = "SmoothPlastic", text = "FREQUENCIES\n91.3  103.7\n87.9", tc = "#3a3a3a", ts = "none", font = "Oswald", pad = 0.3 })
 	-- The mess: a long table, benches, a counter with a kettle, the fridge.
@@ -1137,6 +1145,11 @@ local function furnish(add: any)
 	end
 	for _, dv in { -2.4, 2.4 } do
 		add("Bench", "Block", 2, Y2 + 1.3, 74 + dv, 11, 0.3, 1, WOOD, { m = "Wood", solid = true })
+		-- (On plank ends, a stretcher between them.)
+		for _, du in { -4.6, 4.6 } do
+			add("BenchLeg", "Block", 2 + du, Y2 + 0.6, 74 + dv, 0.3, 1.2, 0.9, WOOD, { m = "Wood" })
+		end
+		add("BenchRail", "Block", 2, Y2 + 0.7, 74 + dv, 9.2, 0.3, 0.15, WOOD, { m = "Wood", tier = "fine" })
 	end
 	for k = 0, 5 do
 		add("Plate", "Cylinder", -2 + k * 1.6, Y2 + 2.6, 73.4 + (k % 2) * 1.2, 0.08, 0.9, 0.9, "#f2efe6", { m = "SmoothPlastic", rz = HALF_PI, tier = "fine" })
@@ -1164,17 +1177,21 @@ local function furnish(add: any)
 		add("Flag", "Block", -29.38, Y2 + 5 + (k % 2) * 1.6, 45 + k * 2.8, 0.5, 0.35, 0.03, ({ "#d7322a", "#2a5bd7" })[k % 2 + 1], { ry = FACE["u+"], tier = "fine" })
 	end
 	add("Lamp", "Cylinder", -19, Y2 + 8.2, 49, 0.6, 2.2, 2.2, "#2f3b2c", { m = "Metal", rz = HALF_PI, tier = "fine" })
+	-- (Its rod up to a rose on the ceiling.)
+	add("LampRod", "Cylinder", -19, Y2 + (8.5 + H) / 2, 49, H - 8.5, 0.14, 0.14, DARK, { m = "Metal", rz = HALF_PI, tier = "fine" })
+	add("LampRose", "Cylinder", -19, Y2 + H - 0.08, 49, 0.16, 0.8, 0.8, "#2f3b2c", { m = "Metal", rz = HALF_PI, tier = "fine" })
 	-- The washroom: sinks under mirrors, two stalls.
 	for k = 0, 2 do
 		local wu = -5 + k * 3
-		add("Sink", "Block", wu, Y2 + 3, 45.4, 2, 0.6, 1.4, "#e8e5da", { m = "SmoothPlastic", solid = true })
+		add("Sink", "Block", wu, Y2 + 3, 45.2, 2, 0.6, 1.4, "#e8e5da", { m = "SmoothPlastic", solid = true })
 		add("Tap", "Block", wu, Y2 + 3.6, 44.9, 0.2, 0.6, 0.2, "#c0c6ca", { m = "Metal", tier = "fine" })
 		add("Mirror", "Block", wu, Y2 + 5.6, 44.53, 1.8, 2.2, 0.05, "#b9c8cc", { m = "Glass", t = 0.1, ry = math.pi })
 	end
 	for k = 0, 1 do
 		add("Stall", "Block", 7 + k * 3.4, Y2 + 3.5, 51, 0.2, 7, 6, "#7b8a73", { m = "Metal", solid = true })
 	end
-	add("StallDoor", "Block", 8.7, Y2 + 3.5, 54.2, 3, 6, 0.2, "#7b8a73", { m = "Metal", ry = 0.5 })
+	-- (Hung on the far stall's end, ajar.)
+	add("StallDoor", "Block", 9.08, Y2 + 3.5, 54.7, 3, 6, 0.2, "#7b8a73", { m = "Metal", ry = 0.5 })
 	-- The junction room: breaker boxes, bundles of cable, the wiring board, the floor hatch.
 	local wa = Bunker.WIRE_AT
 	add("Board", "Block", wa.u - 0.6, Y2 + 4.2, wa.v, 0.6, 5, 7, "#3c4838", { m = "Metal", solid = true })
@@ -1210,11 +1227,18 @@ local function furnish(add: any)
 	add("FeedIn", "Block", wa.u - 0.235, Y2 + 6 - (W.inRow - 1) * 1.1, wa.v + 3.05, 0.04, 0.12, 0.4, "#ffd24a", { m = "Neon", tier = "fine" })
 	add("OutLamp", "Ball", wa.u - 0.1, Y2 + 6 - (W.outRow - 1) * 1.1, wa.v - 3.1, 0.4, 0.4, 0.4, "#3a4a3a", { m = "SmoothPlastic", tag = "outlamp", tier = "fine" })
 	sign(add, wa.u - 0.24, Y2 + 7.5, wa.v, 4.4, 0.7, "u+", "LEVEL 3 POWER", YELLOW, "#1b1b1b")
+	for _, dv in { -1.7, 1.7 } do
+		add("SignStrap", "Block", wa.u - 0.33, Y2 + 7.15, wa.v + dv, 0.12, 1.4, 0.3, DARK, { m = "Metal" })
+	end
 	for k = 0, 3 do
 		add("Breaker", "Block", -45.4, Y2 + 4, 52.5 + k * 1.9, 0.8, 3.4, 1.6, "#6b7a63", { m = "Metal" })
 	end
 	for k = 0, 3 do
 		add("Bundle", "Cylinder", -38, Y2 + H - 1 - k * 0.3, 62, 16, 0.35, 0.35, ({ "#1b1b1b", "#8e1d17", "#2a5bd7", "#c9a227" })[k + 1], { m = "Rubber", ry = HALF_PI, tier = "fine" })
+	end
+	-- (The brackets that hold them up to the ceiling.)
+	for k = -1, 1 do
+		add("BundleClamp", "Block", -38, Y2 + H - 1.05, 62 + k * 6, 0.45, 2.1, 0.14, STEEL, { m = "Metal", tier = "fine" })
 	end
 	local s2 = Bunker.SHAFTS[2]
 	add("HatchFrame", "Block", s2.u, Y2 + 0.05, s2.v, s2.w + 1, 0.1, s2.w + 1, YELLOW, { m = "Metal" })
@@ -1258,6 +1282,7 @@ local function furnish(add: any)
 	for k = 0, 2 do
 		add("Chair", "Block", 6 + k * 8, Y3 + 1.6, 71.4, 1.6, 0.3, 1.6, "#3f4a3a", { m = "Fabric", solid = true })
 		add("ChairBack", "Block", 6 + k * 8, Y3 + 2.8, 70.7, 1.6, 2.2, 0.25, "#3f4a3a", { m = "Fabric" })
+		chairFoot(add, 6 + k * 8, Y3, 71.4)
 	end
 	-- The silo door, at the end of the room (rolls open with the keys), a window beside it.
 	add("SiloDoor", "Block", 29.75, Y3 + Bunker.DOOR_H / 2, 62, 0.8, Bunker.DOOR_H, 5.2, "#4f5a52", { m = "DiamondPlate", solid = true, tag = "door:silo" })
@@ -1345,7 +1370,7 @@ local function silo(add: any)
 	-- beacon turning up by the landing.
 	for k = 0, 3 do
 		local a = k / 4 * math.pi * 2 + math.pi / 4
-		local u, v = S.u + math.cos(a) * (S.r - 0.8), S.v + math.sin(a) * (S.r - 0.8)
+		local u, v = S.u + math.cos(a) * (S.r - 0.58), S.v + math.sin(a) * (S.r - 0.58)
 		add("Flood", "Block", u, S.floor + 6, v, 1.2, 0.9, 1.2, "#3a3d40", { m = "SmoothPlastic", ry = -a, tag = "flood", light = { colour = "#fff2d6", range = 22, brightness = 1.4 } })
 	end
 	add("Beacon", "Cylinder", S.u - S.r + 1.2, Y3 + 9, S.v + 4, 0.9, 0.8, 0.8, "#5a1010", { m = "SmoothPlastic", rz = HALF_PI, tag = "beacon", light = { colour = "#ff3020", range = 30, brightness = 1.4 } })

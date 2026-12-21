@@ -182,18 +182,22 @@ end
 -- The biggest text size (from big down to small) at which these words fit width x height, wrapping
 -- onto more lines only where the height allows it. Long part and paint names ("Water Cannon
 -- Turret") ran past their box at a fixed size; nil when even small is too big.
-local function fitSize(text: string, width: number, height: number, big: number, small: number): number?
+-- A size only counts when every word fits on a line of its own: Roblox breaks a word that's
+-- wider than the box mid-word ("SUPERCHA / RGER" on Kegan's laptop, 2026-12-21).
+-- (font: measure in this face at every size, else the face Ui.text picks for the size.)
+local function fitSize(text: string, width: number, height: number, big: number, small: number, font: Enum.Font?): number?
+	local shown = Ui.translate(text)
 	for ts = big, small, -1 do
-		local ok, got = pcall(TextService.GetTextSize, TextService, Ui.translate(text), ts, Ui.displayEnum(ts), Vector2.new(width, 10000))
+		local face = font or Ui.displayEnum(ts)
+		local ok, got = pcall(TextService.GetTextSize, TextService, shown, ts, face, Vector2.new(width, 10000))
 		if not ok then
 			return nil
 		end
-		-- (Every word on one line too: a wrapped long word split mid-word, "SUPERCH / ARGER".)
 		local whole = got.X <= width and got.Y <= height
 		if whole then
-			for word in string.gmatch(Ui.translate(text), "%S+") do
-				local okW, w = pcall(TextService.GetTextSize, TextService, word, ts, Ui.displayEnum(ts), Vector2.new(10000, 10000))
-				if okW and w.X > width then
+			for word in string.gmatch(shown, "%S+") do
+				local okW, w = pcall(TextService.GetTextSize, TextService, word, ts, face, Vector2.new(10000, 10000))
+				if not okW or w.X > width then
 					whole = false
 					break
 				end
@@ -594,16 +598,24 @@ function Wheel.open(ctx: any): Instance
 		local pillH = pts + 8
 		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(Ui.textWidth(p, pts) + 12, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
 		Ui.text({ Text = p, TextSize = pts, TextColor3 = Color3.fromHex("#ffe066"), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 16, Parent = pill })
-		-- The amount or the name, big: on one line if it fits, else on two (never under 16 then).
+		-- The amount or the name, big: on one line if it fits, else wrapped between words.
 		local text = sliceText(s)
 		local big = math.clamp(math.floor(ch * 0.17), 16, 22)
-		local ts = fitSize(text, cw - 8, big + 4, big, 16)
+		-- (Always the cards' title face, Luckiest Guy, even under its usual 16 minimum, so a long
+		-- name matches its neighbours instead of switching to Builder Sans.)
+		local ts = fitSize(text, cw - 8, big + 4, big, 16, Ui.TITLE_ENUM)
 		local nameH = big + 4
+		local squeeze = false
 		if not ts then
 			nameH = math.floor(ch * 0.3)
-			ts = fitSize(text, cw - 8, nameH, big, 11) or 11
+			ts = fitSize(text, cw - 8, nameH, big, 10, Ui.TITLE_ENUM)
+			-- A long word on a small phone card: one line, shrunk to fit, never cut mid-word.
+			squeeze = ts == nil
 		end
-		Ui.text({ Name = "Name", Text = text, TextSize = ts, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -8, 0, nameH), Stroke = 2, ZIndex = 15, Parent = card })
+		local name = Ui.text({ Name = "Name", Text = text, FontFace = Ui.TITLE, TextSize = ts or 10, TextWrapped = not squeeze, TextScaled = squeeze, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -8, 0, nameH), Stroke = 2, ZIndex = 15, Parent = card })
+		if squeeze then
+			Ui.new("UITextSizeConstraint", { MaxTextSize = big, MinTextSize = 6, Parent = name })
+		end
 		-- The prize between the pill and the name, never under either.
 		local picTop = 5 + pillH + 2
 		local picH = math.max(24, ch - picTop - nameH - 5 - 3)

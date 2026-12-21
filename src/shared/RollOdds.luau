@@ -140,6 +140,7 @@ RollOdds.AURA_NAMES = {
 	wisp = "Wisp",
 	steelstorm = "Steelstorm",
 	stratosphere = "Stratosphere",
+	towncrown = "Town Crown",
 	carnival = "Carnival Lights",
 	tidecaller = "Tidecaller",
 	moonlight = "Moonlight",
@@ -261,6 +262,9 @@ RollOdds.SECRET_AURAS = {
 	{ id = "steelstorm", name = "Steelstorm", x = 0, color = "#ffc61a", luck = 2, secret = true, cars = { "steelstorm" } },
 	-- The Sky Climb's (the hardest secret): x2.
 	{ id = "stratosphere", name = "Stratosphere", x = 0, color = "#9fd3ff", luck = 2, secret = true, cars = { "stratosphere" } },
+	-- Last week's #1 in Top Towns (server/Ratings PRIZES[1].aura, Kegan 2026-12-21: x50, "needs to be
+	-- OP for incentive"; all luck together still stops at MAX_LUCK): kept for good.
+	{ id = "towncrown", name = "Town Crown", x = 0, color = "#ffc93a", luck = 50, secret = true, cars = { "towncrown" } },
 	{ id = "carnival", name = "Carnival Lights", x = 0, color = "#ffcf3a", luck = 2, secret = true, cars = { "carnival" } }, -- Hollow Pines Funland
 	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
 	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },

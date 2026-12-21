@@ -2,25 +2,25 @@
   "icecave": {
     "floating": 0,
     "zfight": 0,
-    "hidden": 184
+    "hidden": 175
   },
   "deepfreeze": {
-    "floating": 2,
+    "floating": 0,
     "zfight": 0,
-    "hidden": 187
+    "hidden": 178
   },
   "funland": {
-    "floating": 2,
+    "floating": 1,
     "zfight": 1,
     "hidden": 13
   },
   "cove": {
-    "floating": 11,
+    "floating": 1,
     "zfight": 2,
-    "hidden": 189
+    "hidden": 167
   },
   "skyframe": {
-    "floating": 10,
+    "floating": 3,
     "zfight": 9,
     "hidden": 532
   },

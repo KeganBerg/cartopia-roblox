@@ -44,14 +44,14 @@ export type Tier = {
 }
 
 Homes.TIERS = {
-	loft = { id = "loft", name = "SHOP LOFT", rent = 2000, buy = 25000, level = 1, items = 40, w = 28, d = 18, order = 1 },
+	loft = { id = "loft", name = "SHOP LOFT", rent = 2000, buy = 25000, level = 1, items = 40, w = 40, d = 26, order = 1 },
 	-- The flats over particular shops (shared/Businesses.flats, shared/HomeStreet; Kegan's 10-home
 	-- ladder, 2026-12-15): a cafe's studio, a market's warehouse loft, a neon studio over a diner or
 	-- an arcade, a boutique's two-storey duplex and an Old Town shop's three-storey townhouse.
 	cafe = { id = "cafe", name = "CAFE STUDIO", rent = 3000, buy = 35000, level = 3, items = 50, w = 24, d = 22, order = 2, street = true },
 	market = { id = "market", name = "MARKET WAREHOUSE", rent = 5000, buy = 60000, level = 5, items = 60, w = 24, d = 24, order = 3, street = true },
 	neon = { id = "neon", name = "NEON STUDIO", rent = 7500, buy = 90000, level = 8, items = 70, w = 24, d = 22, order = 4, street = true },
-	apartment = { id = "apartment", name = "CITY APARTMENT", rent = 10000, buy = 120000, level = 10, items = 90, w = 40, d = 22, order = 5 },
+	apartment = { id = "apartment", name = "CITY APARTMENT", rent = 10000, buy = 120000, level = 10, items = 90, w = 56, d = 34, order = 5 },
 	duplex = { id = "duplex", name = "BOUTIQUE DUPLEX", rent = 18000, buy = 220000, level = 15, items = 110, w = 30, d = 24, order = 6, street = true, floors = 2 },
 	townhouse = { id = "townhouse", name = "OLD TOWN TOWNHOUSE", rent = 25000, buy = 320000, level = 20, items = 130, w = 32, d = 24, order = 7, street = true, floors = 3 },
 	penthouse = { id = "penthouse", name = "SKY PENTHOUSE", rent = 45000, buy = 600000, gems = 2500, level = 25, items = 160, w = 0, d = 0, order = 8, title = "Penthouse Club" },
@@ -322,22 +322,38 @@ local function with(base: { Placed }, more: { Placed }): { Placed }
 	end
 	return out
 end
-local LOFT = with(Homes.STARTER, {
-	{ i = "tv-unit", x = -12.5, z = 7, r = 3, c = 1 },
-	{ i = "plant", x = 12, z = 3, r = 0, c = 1 },
-})
+-- (Shop Lofts and City Apartments, twice their old size since 2026-12-21: the bed in the bedroom
+-- past the inner wall, the sofa facing the TV across the living room.)
+local LOFT = {
+	{ i = "double-bed", x = 15, z = 11, r = 0, c = 11 },
+	{ i = "sofa", x = -4, z = 8, r = 1, c = 2 },
+	{ i = "floor-lamp", x = -0.5, z = 12, r = 0, c = 1 },
+	{ i = "rug", x = -9, z = 8, r = 1, c = 10 },
+	{ i = "tv-unit", x = -15.5, z = 8, r = 3, c = 1 },
+	{ i = "plant", x = 7, z = 3, r = 0, c = 1 },
+}
 local NARROW_TV = with(NARROW, {
 	{ i = "tv-unit", x = -10.5, z = 7, r = 3, c = 1 },
 	{ i = "coffee-table", x = -5.5, z = 7, r = 1, c = 1 },
 	{ i = "plant", x = 10, z = 3, r = 0, c = 1 },
 })
-local APARTMENT = with(Homes.STARTER, {
+local APARTMENT = {
+	{ i = "double-bed", x = 18.5, z = 14, r = 0, c = 11 },
+	{ i = "sofa", x = -8, z = 10, r = 1, c = 2 },
+	{ i = "floor-lamp", x = -4.5, z = 14, r = 0, c = 1 },
+	{ i = "rug", x = -13, z = 10, r = 1, c = 10 },
+	{ i = "tv-unit", x = -20.5, z = 10, r = 3, c = 1 },
+	{ i = "coffee-table", x = -12.5, z = 10, r = 1, c = 1 },
+	{ i = "desk", x = 20, z = 2.5, r = 2, c = 1 },
+	{ i = "plant", x = 26, z = 3, r = 0, c = 1 },
+}
+-- (The top floors keep the set they had, laid out for their own plan.)
+local TOP = with(with(Homes.STARTER, {
 	{ i = "tv-unit", x = -12.5, z = 7, r = 3, c = 1 },
 	{ i = "coffee-table", x = -6.5, z = 7, r = 1, c = 1 },
 	{ i = "desk", x = 13, z = 2.5, r = 2, c = 1 },
 	{ i = "plant", x = 18.5, z = 3, r = 0, c = 1 },
-})
-local TOP = with(APARTMENT, {
+}), {
 	{ i = "side-table", x = 2, z = 4, r = 0, c = 1 },
 	{ i = "dining-table", x = -14, z = 14, r = 0, c = 1 },
 	{ i = "dining-chair", x = -19, z = 14, r = 1, c = 4 },
@@ -380,6 +396,14 @@ end
 -- ---- The home state -----------------------------------------------------------------------------
 
 export type Placed = { i: string, x: number, z: number, r: number, c: number }
+
+-- Tiers whose flat was made bigger, and the size their saved layouts were laid out for: a save
+-- without .sized[tier] (or with an older width) has its pieces stretched to the new room so they
+-- keep their places relative to its walls. (Twice the size, Kegan's pick, 2026-12-21.)
+Homes.OLD_SIZES = {
+	loft = { 28, 18 },
+	apartment = { 40, 22 },
+} :: { [string]: { number } }
 export type State = {
 	tier: string?,
 	owned: { [string]: boolean },
@@ -439,6 +463,26 @@ function Homes.load(saved: any): State
 				for _, p in list do
 					if type(p) == "table" and BY_ID[p.i] and num(p.x) and num(p.z) and #out < t.items then
 						table.insert(out, { i = p.i, x = p.x, z = p.z, r = math.floor(num(p.r) or 0) % 4, c = math.clamp(math.floor(num(p.c) or 1), 1, #Homes.PAINT) })
+					end
+				end
+				-- (Laid out for an older, smaller room: stretched to this one.)
+				local was = Homes.OLD_SIZES[tid]
+				local sized = type(saved.sized) == "table" and num(saved.sized[tid]) or nil
+				-- (Unless something already stands past the old room's walls: then it was laid out in
+				-- the new room by a server that didn't write .sized.)
+				local inOld = was ~= nil
+				if was then
+					for _, p in out do
+						if math.abs(p.x) > was[1] / 2 + 0.5 or p.z > was[2] + 0.5 then
+							inOld = false
+						end
+					end
+				end
+				if was and inOld and sized ~= t.w and (sized == nil or sized == was[1]) then
+					local sx, sz = t.w / was[1], t.d / was[2]
+					for _, p in out do
+						p.x = math.floor(p.x * sx * 2 + 0.5) / 2
+						p.z = math.floor(p.z * sz * 2 + 0.5) / 2
 					end
 				end
 				s.layouts[tid] = out

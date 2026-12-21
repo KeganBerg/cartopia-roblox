@@ -810,6 +810,37 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.8, colors = { "#fff3b0", "#ffc61a", "#3a4a5c" } },
 	},
+	-- Last week's #1 in Top Towns (RollOdds.SECRET_AURAS "towncrown"): a champion's welcome. A gold
+	-- crown on your head, gold and royal-blue confetti falling round you, two spotlights sweeping up
+	-- into the sky, a gold ring at your feet with a royal-blue one turning over it.
+	towncrown = {
+		colors = { "#fff2a8", "#ffc93a", "#1f3fae" },
+		blurb = "Town Crown: last week's #1 town, in the spotlight with gold confetti",
+		icon = STAR,
+		emit = {
+			-- Confetti: gold and royal blue, tumbling down round you.
+			{ at = V(0, 4.2, 0), tex = SHARD, rate = 9, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.32, 0.28 }, accel = V(0, -3, 0), drag = 0.7, spin = 160, light = 0.8, colors = { "#ffe066", "#ffc93a" } },
+			{ at = V(0, 4.2, 0), tex = SHARD, rate = 5, life = { 1.8, 2.4 }, speed = { 1, 2.5 }, spread = 70, size = { 0.3, 0.26 }, accel = V(0, -3, 0), drag = 0.7, spin = -160, light = 0.7, colors = { "#6f8cff", "#1f3fae" } },
+			-- Twinkles in the light round you.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 7, life = { 0.8, 1.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#fff2a8" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.45, colors = { "#ffd95a" }, locked = true },
+			flatRing(FEET + 0.06, 2.8, { "#fff2a8", "#ffc93a" }, 0.9),
+			disc({ "#ffc93a" }, 8, 0.7),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.42, colors = { "#fff2a8", "#ffc93a" }, spin = 0.3 },
+			{ y = 0.6, r = 2.7, width = 0.16, colors = { "#6f8cff", "#1f3fae" }, tilt = 20, spin = -0.4 },
+		},
+		crown = { n = 5, r = 0.85, colors = { "#fff2a8", "#ffc93a" } },
+		orbits = {
+			{ n = 3, r = 2.7, y = 0.6, speed = 0.5, tilt = 20, emit = comet({ "#fff2a8", "#ffc93a" }, 0.9, 0.9) },
+		},
+		pillars = {
+			{ x = -1.4, z = 0, height = 90, width = 1.2, colors = { "#fff8d8", "#ffe08a" } },
+			{ x = 1.4, z = 0, height = 90, width = 1.2, colors = { "#fff8d8", "#ffe08a" } },
+		},
+		trail = { width = 3.4, life = 1.2, colors = { "#fff2a8", "#ffc93a", "#1f3fae" } },
+	},
 	-- The Midnight Museum's (the vault's turning stand): moonlight. A cool silver glow round you,
 	-- moon dust drifting up through a tall beam from the sky, a pool of night-blue at your feet
 	-- with stars winking in it, pale lights circling slowly.

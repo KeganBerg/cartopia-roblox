@@ -12,6 +12,7 @@ local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Remote = require(script.Parent.Parent.Remote)
+local Picking = require(script.Parent.Parent.Picking)
 
 local Welcome = {}
 Welcome.id = "welcome"
@@ -64,7 +65,7 @@ function Welcome.open(ctx: any, away: any?): Instance?
 	-- Not while the plot picker is up (Popups/Claim): the spin's dark tyre shop over the picker's
 	-- camera turned the whole screen black (2026-12-11). Popups/DailySpin opens it once the town is built.
 	local function close()
-		local picking = Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+		local picking = Picking.active()
 		if s.lastDaily ~= store.today() and hasPanel("daily") and not picking then
 			ctx.open("daily")
 		else

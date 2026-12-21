@@ -503,18 +503,28 @@ function Events.claimPlaces(self: Events, userId: number): number
 end
 
 -- Gives a one-of-a-kind trophy won outside the events (EventDefs.SPECIAL: the Catacombs' Iron
--- Skull and Hellfire), once, and puts it on show. Its own prize card shows it (no reveal pop-up).
-function Events.award(self: Events, userId: number, kind: string): boolean
+-- Skull and Hellfire, the Top Town Trophy), once, and puts it on show; with title, that title too
+-- (kept, and worn). Its own prize card shows them (no reveal pop-up).
+function Events.award(self: Events, userId: number, kind: string, title: string?): boolean
 	local rec = self:_roll(userId)
 	if not rec or not Defs.SPECIAL[kind] then
 		return false
+	end
+	if title and not table.find(rec.titles, title) then
+		table.insert(rec.titles, title)
+		rec.title = title
+		self.dirty[userId] = self.dirty[userId] or self.mods.now()
+		self:save(userId, true)
+		if self.mods.changed then
+			self.mods.changed(userId)
+		end
 	end
 	for _, tr in rec.trophies do
 		if tr.k == kind then
 			return true
 		end
 	end
-	table.insert(rec.trophies, { k = kind, g = 4, at = "The Catacombs", p = 0 })
+	table.insert(rec.trophies, { k = kind, g = 4, at = Defs.SPECIAL[kind].at, p = 0 })
 	rec.trophy = #rec.trophies
 	self.dirty[userId] = self.dirty[userId] or self.mods.now()
 	self:save(userId, true)
@@ -707,6 +717,25 @@ function Events.show(self: Events, player: Player)
 	local tr = rec.trophy and rec.trophies[rec.trophy]
 	player:SetAttribute("EventTrophy", if tr then Defs.trophyId(tr.k, tr.g) else nil)
 	player:SetAttribute("EventTitle", self:titleOf(player.UserId))
+	-- Every trophy they've won, best first (one-of-a-kind ones, then by grade, newest first), for
+	-- the Trophy Case in their home (client/HomeView): "id,id,...", at most 12.
+	local all = {}
+	for i, t in rec.trophies do
+		table.insert(all, { id = Defs.trophyId(t.k, t.g), special = Defs.SPECIAL[t.k] ~= nil, g = t.g, i = i })
+	end
+	table.sort(all, function(a, b)
+		if a.special ~= b.special then
+			return a.special
+		elseif a.g ~= b.g then
+			return a.g > b.g
+		end
+		return a.i > b.i
+	end)
+	local ids = {}
+	for i = 1, math.min(#all, 12) do
+		table.insert(ids, all[i].id)
+	end
+	player:SetAttribute("EventTrophies", if #ids > 0 then table.concat(ids, ",") else nil)
 	local wp = self:points(player.UserId)
 	player:SetAttribute("EventPoints", wp)
 end

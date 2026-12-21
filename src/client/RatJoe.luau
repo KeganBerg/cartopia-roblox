@@ -240,7 +240,15 @@ local function deck(f: Instance)
 			part(f, "Brace", Vector3.new(0.6, 0.6, d), cf * CFrame.new(s * (d / 2 + 0.8), h * 10, 0), "#a8872f", "Metal")
 		end
 	end
-	part(f, "Cable", Vector3.new(0.5, H - 4, 0.5), cf * CFrame.new(0, H / 2 + 2, 0), "#2f3436", "Metal")
+	-- The crosshead between the side braces, over your head, and the cable up from its hitch.
+	part(f, "Crosshead", Vector3.new(d + 1.6, 1, 1.4), cf * CFrame.new(0, 10, 0), "#c9a23a", "Metal")
+	part(f, "Hitch", Vector3.new(1.8, 2, 2), cf * CFrame.new(0, 11.2, 0) * CFrame.Angles(0, 0, HALF_PI), "#2f3436", "Metal", Enum.PartType.Cylinder)
+	for _, s in { -1, 1 } do
+		-- (Stays from the hitch down to the crosshead's ends.)
+		local dx, dy = d / 2 - 1.4, -1.6
+		part(f, "Stay", Vector3.new(math.sqrt(dx * dx + dy * dy), 0.3, 0.3), cf * CFrame.new(s * (dx / 2 + 0.6), 11.2, 0) * CFrame.Angles(0, 0, s * math.atan2(dy, dx)), "#2f3436", "Metal")
+	end
+	part(f, "Cable", Vector3.new(0.5, H - 12, 0.5), cf * CFrame.new(0, H / 2 + 6, 0), "#2f3436", "Metal")
 	part(f, "Pulley", Vector3.new(1.2, 5, 5), cf * CFrame.new(0, H - 2, 0), "#2f3436", "Metal", Enum.PartType.Cylinder)
 	local post = part(f, "Post", Vector3.new(1.6, 4.4, 1.6), cf * CFrame.new(d / 2 - 3, 2.6, -d / 2 + 3), "#2f3436", "Metal", nil, true)
 	local board = part(f, "Board", Vector3.new(7.4, 2.4, 0.3), cf * CFrame.new(d / 2 - 3, 6, -d / 2 + 3), "#1b2a3a", "Metal")
@@ -251,37 +259,99 @@ local function deck(f: Instance)
 	end)
 end
 
--- Joe's gold (the vault and the Crown room): a deep gold in Foil, so it shines like metal under
--- the torches instead of reading as flat yellow or matte plastic.
-local GOLD = "#c8952f"
-local GOLD_MAT = "Foil"
-local COIN = { "#d9a634", "#c4922c", "#e0b244" }
+-- Joe's gold (the vault and the Crown room). Studio checks (2026-12-21): bright gold (#e8b33a,
+-- and Foil even more) glows flat yellow under the torches and spotlight; about 60% of it reads as
+-- gold with its shape. Metal, a deep mound under dense coins (the gaps read as shadow between
+-- them), and a slow twinkle on each heap for the shine.
+local GOLD = "#8f6a22"
+local GOLD_MAT = "Metal"
+local COIN = { "#9a7224", "#86621e", "#a8812c" }
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
--- A heap of gold coins `sz` high at `at` (its foot): a low mound under three rings of coins (its
--- foot, its flank, its top) and a few loose ones round it, so it reads as coins all the way down.
-local function heap(f: Instance, at: CFrame, sz: number, seed: number)
+-- How tall a heap at (x, z) may be (shrunk off each { x, z, r } in `keep`), or nil if under 1.8.
+local function fit(x: number, z: number, sz: number, keep: { { number } }): number?
+	for _, o in keep do
+		-- (Its loose coins lie up to 1.4 past the mound.)
+		local room = math.sqrt((x - o[1]) ^ 2 + (z - o[2]) ^ 2) - o[3] - 1.4
+		if room < sz * 0.8 then
+			sz = room / 0.8
+		end
+	end
+	return if sz >= 1.8 then sz else nil
+end
+
+-- Deep blue and purple (Studio check 2026-12-21: lighter ones read pastel).
+local GEM_BLUE = Color3.fromHex("#1c63a8")
+local GEM_PURPLE = Color3.fromHex("#4b2a96")
+
+-- A cut gem: a short crown and a long point, each four corner wedges round its axis (g's Y),
+-- every other facet a little lighter. sc scales it (1 = 1.6 across, 1.7 tall).
+local function cutGem(f: Instance, g: CFrame, colour: Color3, sc: number)
+	local half = 0.4 * sc
+	for side = 0, 1 do
+		local h = (if side == 0 then 0.55 else 1.15) * sc
+		for q = 0, 3 do
+			local w = Instance.new("CornerWedgePart")
+			w.Name = "Gem"
+			w.Anchored = true
+			w.CanCollide = false
+			w.CanQuery = false
+			w.CanTouch = false
+			w.CastShadow = false
+			w.Size = Vector3.new(half * 2, h, half * 2)
+			w.CFrame = g * CFrame.Angles(side * math.pi, 0, 0) * CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-half, h / 2, half)
+			w.Material = Enum.Material.Glass
+			w.Transparency = 0
+			w.Color = if q % 2 == 0 then colour else colour:Lerp(Color3.new(1, 1, 1), 0.15)
+			w.Parent = f
+		end
+	end
+end
+
+-- A heap of gold coins `sz` high at `at` (its foot): a deep mound under four rings of coins (foot
+-- to top), a few coins lying flat round it, and a slow twinkle.
+-- A loose coin is left out where it would land within `clear.r` of `clear.at` (a dais).
+local function heap(f: Instance, at: CFrame, sz: number, seed: number, clear: { at: Vector3, r: number }?)
 	local part = env.part
-	local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), at * CFrame.new(0, sz * 0.22, 0), GOLD, GOLD_MAT)
+	local pile = part(f, "Gold", Vector3.new(sz * 1.6, sz, sz * 1.6), at * CFrame.new(0, sz * 0.22, 0), "#5e4413", GOLD_MAT)
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = pile
 	local R = sz * 0.8
-	local rings = { { r = 0.97, n = 10 + math.floor(sz * 2) }, { r = 0.72, n = 7 + math.floor(sz * 1.5) }, { r = 0.32, n = 4 } }
+	local rings = { { r = 0.98, n = 12 + math.floor(sz * 2.5) }, { r = 0.82, n = 10 + math.floor(sz * 2) }, { r = 0.6, n = 8 + math.floor(sz * 1.5) }, { r = 0.32, n = 5 }, { r = 0.06, n = 1 } }
 	for ri, ring in rings do
 		for q = 1, ring.n do
-			local a = q / ring.n * math.pi * 2 + seed + ri
+			local a = q / ring.n * math.pi * 2 + seed + ri * 0.7
 			local cx, cz = math.cos(a) * R * ring.r, math.sin(a) * R * ring.r
 			-- (On the mound's surface: an ellipsoid sz/2 high, its middle sz*0.22 up.)
-			local cy = sz * 0.22 + sz * 0.5 * math.sqrt(math.max(0, 1 - ring.r * ring.r)) - 0.05
-			local tilt = (1 - ring.r) * 0.4 + ring.r * 1.1
-			part(f, "Coin", Vector3.new(0.2, 1, 1), at * CFrame.new(cx, math.max(0.12, cy), cz) * CFrame.Angles(0, a, HALF_PI - tilt + (Layout.hash(seed, q + ri * 31) - 0.5) * 0.5), COIN[(q + ri) % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
+			local cy = sz * 0.22 + sz * 0.5 * math.sqrt(math.max(0, 1 - ring.r * ring.r))
+			local tilt = ring.r * 1.0
+			part(f, "Coin", Vector3.new(0.2, 1.15, 1.15), at * CFrame.new(cx, math.max(0.15, cy), cz) * CFrame.Angles(0, -a, HALF_PI - tilt + (Layout.hash(seed, q + ri * 31) - 0.5) * 0.5), COIN[(q + ri) % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
 		end
 	end
 	for q = 1, 4 do
 		local a = Layout.hash(seed, q + 90) * math.pi * 2
-		local d = R + 0.6 + Layout.hash(seed, q + 95) * 1.2
-		part(f, "Coin", Vector3.new(0.2, 1, 1), at * CFrame.new(math.cos(a) * d, 0.1, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI + 1.45), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
+		local d = R + 0.5 + Layout.hash(seed, q + 95) * 0.9
+		local spot = at * Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		if clear and Vector3.new(spot.X - clear.at.X, 0, spot.Z - clear.at.Z).Magnitude < clear.r then
+			continue
+		end
+		part(f, "Coin", Vector3.new(0.2, 1.15, 1.15), at * CFrame.new(math.cos(a) * d, 0.1 + q * 0.03, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI + (q - 2.5) * 0.05), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
 	end
+	local glint = Instance.new("ParticleEmitter")
+	glint.Name = "Glint"
+	glint.Texture = SPARK
+	glint.Color = ColorSequence.new(Color3.fromHex("#ffe7a3"))
+	glint.LightEmission = 1
+	glint.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 0) })
+	glint.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.6) })
+	glint.Lifetime = NumberRange.new(0.5, 0.9)
+	glint.Rate = 0.6 + sz * 0.25
+	glint.Speed = NumberRange.new(0)
+	glint.Rotation = NumberRange.new(0, 360)
+	glint.Shape = Enum.ParticleEmitterShape.Sphere
+	glint.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	glint.Parent = pile
 end
 
 -- The King's Crown room (in a frame at its doorway on its floor, +z into the room, x across):
@@ -406,19 +476,13 @@ crownRoom = function(f: Instance, c: CFrame)
 			local room = math.sqrt(x * x + (z - Layout.CROWN_SHOW_Z) ^ 2) - clear
 			sz = math.max(1.8, math.min(sz, room / 0.8))
 		end
-		-- (And off the gold rats' plinths by the door: smaller, or left out if there's no room.)
-		local fits = true
-		for _, rs in { -1, 1 } do
-			local room = math.sqrt((x - rs * 8.5) ^ 2 + (z - 3.4) ^ 2) - 2.7
-			if room < sz * 0.8 then
-				sz = room / 0.8
-				fits = sz >= 1.8
-			end
-		end
-		if not fits then
+		-- (And off the gold rats' plinths by the door and the open chests: smaller, or left out.)
+		local fitted = fit(x, z, sz, { { -8.5, 3.4, 2.7 }, { 8.5, 3.4, 2.7 }, { -7.5, CD - 7, 3 }, { 7.5, CD - 7, 3 }, { 0, Layout.CROWN_SHOW_Z, Layout.CROWN_SHOW_R - 1.2 } })
+		if not fitted then
 			continue
 		end
-		heap(f, c * CFrame.new(x, 0, z), sz, k)
+		sz = fitted
+		heap(f, c * CFrame.new(x, 0, z), sz, k, { at = (c * CFrame.new(0, 0, Layout.CROWN_SHOW_Z)).Position, r = Layout.CROWN_SHOW_R + 0.8 })
 	end
 	for _, s in { -1, 1 } do
 		local ch = c * CFrame.new(s * 7.5, 0, CD - 7) * CFrame.Angles(0, -s * 0.5, 0)
@@ -429,8 +493,7 @@ crownRoom = function(f: Instance, c: CFrame)
 			part(f, "ChestBand", Vector3.new(0.3, 2.5, 2.9), ch * CFrame.new(x, 1.2, 0), GOLD, GOLD_MAT)
 		end
 		for g = 1, 3 do
-			local gem = part(f, "Gem", Vector3.new(0.9, 1.4, 0.9), ch * CFrame.new(-1 + g * 0.6, 3.25, -0.4 + g * 0.2) * CFrame.Angles(0.4 * g, g, 0.2), if g == 2 then "#2f8fc9" else "#6a4fb0", "Glass")
-			gem.Transparency = 0.1
+			cutGem(f, ch * CFrame.new(-1 + g * 0.6, 3.3, -0.4 + g * 0.2) * CFrame.Angles(0, g * 1.3, 0) * CFrame.Angles(math.rad(50 + g * 8), 0, 0), if g == 2 then GEM_BLUE else GEM_PURPLE, 0.75)
 		end
 	end
 	-- Banners and torches on the side walls.
@@ -465,7 +528,7 @@ crownRoom = function(f: Instance, c: CFrame)
 		m2.MeshType = Enum.MeshType.Sphere
 		m2.Parent = head
 		for _, e in { -1, 1 } do
-			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, 0, HALF_PI), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
+			part(f, "RatEar", Vector3.new(0.2, 0.9, 0.9), r * CFrame.new(e * 0.6, 5.9, -0.9) * CFrame.Angles(0, HALF_PI - e * 0.35, 0), GOLD, GOLD_MAT, Enum.PartType.Cylinder)
 			part(f, "RatEye", Vector3.new(0.25, 0.25, 0.25), r * CFrame.new(e * 0.42, 5.35, -2.1), "#e53935", "Neon", Enum.PartType.Ball)
 		end
 		part(f, "RatTail", Vector3.new(0.3, 0.3, 3.2), r * CFrame.new(0, 2.7, 2.6) * CFrame.Angles(0.5, 0, 0), GOLD, GOLD_MAT)
@@ -545,18 +608,26 @@ local function vault(f: Instance)
 	gl.Range = 22
 	gl.Brightness = 1.8
 	gl.Parent = glow
-	-- Coin piles and gem heaps round the room.
-	for k = 1, 9 do
-		local a = Layout.hash(k, 21) * math.pi * 2
-		local r = 5 + Layout.hash(k, 22) * 7
-		local x, z = math.cos(a) * r, math.sin(a) * r * 1.3
-		local s = 2 + Layout.hash(k, 23) * 3
-		heap(f, mid * CFrame.new(x, 0, z), s, k + 40)
+	-- Coin piles along the side walls, off the rug (and so the chest's plinth and the gems on it),
+	-- the crown's stand and Gus's stool.
+	local keep = { { 0, 4, 5 }, { -8, 6, 1.6 }, { -9, 12, 1.8 }, { -7.4, 12.4, 1 } }
+	for k = 1, 6 do
+		table.insert(keep, { (k - 3.5) * 3.4, -6.5, 1.1 })
+	end
+	for k = 1, 10 do
+		local side = if k % 2 == 0 then 1 else -1
+		local z = -14 + math.floor((k - 1) / 2) * 6 + (Layout.hash(k, 22) - 0.5) * 1.6
+		local x = side * (11.6 + Layout.hash(k, 21) * 0.8)
+		local s0 = fit(x, z, 2.4 + Layout.hash(k, 23) * 1.4, keep)
+		if s0 and math.abs(x) - s0 * 0.8 >= 7.6 then
+			heap(f, mid * CFrame.new(x, 0, z), s0, k + 40)
+		end
 	end
 	for k = 1, 6 do
 		local x = (k - 3.5) * 3.4
-		local gem = part(f, "Gem", Vector3.new(1.2, 1.8, 1.2), mid * CFrame.new(x, 0.9, -6.5) * CFrame.Angles(0.3 * k, k, 0.2), if k % 2 == 0 then "#2f8fc9" else "#6a4fb0", "Glass")
-		gem.Transparency = 0.1
+		local yaw = ({ 0.9, 1.8, 1.25, 5, 4.5, 5.4 })[k]
+		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(62), 0, 0)
+		cutGem(f, g, if k % 2 == 0 then GEM_BLUE else GEM_PURPLE, 1)
 	end
 	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
 	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)
@@ -574,9 +645,16 @@ local function vault(f: Instance)
 		gui.Face = Enum.NormalId.Front
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0.6
+		-- (The paper drawn on the sign, evenly lit, so the writing reads in the vault's shade.)
+		gui.LightInfluence = 0
+		local paper = Instance.new("Frame")
+		paper.BackgroundColor3 = Color3.fromHex("#e6d8b4")
+		paper.BorderSizePixel = 0
+		paper.Size = UDim2.fromScale(1, 1)
+		paper.Parent = gui
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
+		label.ZIndex = 2
 		label.Size = UDim2.fromScale(0.92, 0.9)
 		label.Position = UDim2.fromScale(0.04, 0.05)
 		label.Text = "If you're reading this, you beat Joe. Don't be hard on him. He was only ever hungry. Gus"

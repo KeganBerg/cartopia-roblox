@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Client = script.Parent.Parent
 local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
+local Picking = require(Client.Picking)
 local Events = require(Client.Panels.Events) :: any
 local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
@@ -16,7 +17,7 @@ local TrophyReveal = {}
 local me = Players.LocalPlayer
 
 local function busy(ctx: any): boolean
-	if me:GetAttribute("NeedsPlot") == true or Placement.active() then
+	if Picking.active() or Placement.active() then
 		return true
 	end
 	if ctx.gui:FindFirstChild("Panel") then

@@ -26,6 +26,7 @@ local data = require(Game.data) :: any
 local raceCar = require(Game.raceCar) :: any
 local Rules = require(Shared:WaitForChild("Tutorial")) :: any
 local Client = script.Parent.Parent
+local Picking = require(Client.Picking)
 local Remote = require(Client.Remote)
 local Ui = require(Client.Ui)
 local Placement = require(Client.Placement)
@@ -509,7 +510,7 @@ function Tutorial.start(ctx: any)
 	end
 
 	local function picking(): boolean
-		return Players.LocalPlayer:GetAttribute("NeedsPlot") == true
+		return Picking.active()
 	end
 
 	function Tutorial.refresh()

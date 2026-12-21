@@ -12,6 +12,7 @@ local Client = script.Parent.Parent
 local Remote = require(Client.Remote)
 local Placement = require(Client.Placement)
 local Prefs = require(Client.Prefs)
+local Picking = require(Client.Picking)
 
 local DailySpin = {}
 
@@ -52,7 +53,7 @@ end
 
 local function busy(ctx: any): boolean
 	-- Still picking a plot (Popups/Claim): it opens once their town is built instead.
-	if Players.LocalPlayer:GetAttribute("NeedsPlot") == true then
+	if Picking.active() then
 		return true
 	end
 	if ctx.gui:FindFirstChild("Panel") or Placement.active() then
@@ -96,8 +97,8 @@ function DailySpin.start(ctx: any)
 		autoOpen(ctx)
 	end
 	-- A plot picked: their town is up, so the spin they were due opens a moment later.
-	Players.LocalPlayer:GetAttributeChangedSignal("NeedsPlot"):Connect(function()
-		if Players.LocalPlayer:GetAttribute("NeedsPlot") ~= true then
+	Picking.changed(function()
+		if not Picking.active() then
 			task.delay(1.5, function()
 				if due(ctx) then
 					autoOpen(ctx)

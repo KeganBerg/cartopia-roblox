@@ -18,6 +18,7 @@ local MenuTouch = {}
 local COVER = 0.9 -- of the screen's width and height
 local watched: { [GuiButton]: boolean } = {}
 local off = false -- whether this module turned the controls off
+local cover: GuiObject? = nil -- the layer MenuTouch.open() last found covering the screen
 
 local function full(g: GuiObject): boolean
 	return g.Size.X.Scale >= 1 and g.Size.Y.Scale >= 1
@@ -46,8 +47,10 @@ function MenuTouch.open(): boolean
 	local hud = pg and pg:FindFirstChild("Cartopia")
 	local ref = hud and hud:FindFirstChild("OpenMenu")
 	if ref and ref:IsA("ObjectValue") and ref.Value and ref.Value.Parent then
+		cover = if ref.Value:IsA("GuiObject") then ref.Value else nil
 		return true
 	end
+	cover = nil
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1, 1)
 	local found = false
@@ -63,14 +66,70 @@ function MenuTouch.open(): boolean
 			watched[b] = nil
 		elseif covers then
 			found = true
+			cover = b
 			break
 		end
 	end
 	return found
 end
 
+-- A menu's dim reaches the screen's edges: the game's screens stop at the phone's safe area, so
+-- on an iPhone on its side bright strips were left beside the notch and the far edge under an
+-- open menu (Studio check, 2026-12-21). Strips on a screen that ignores the safe area (Edges)
+-- fill what lies outside the covering layer's screen, in its colour and dim, as it fades.
+local edges: ScreenGui? = nil
+local strips: { Frame } = {}
+local painted: GuiObject? = nil
+local paintConns: { RBXScriptConnection } = {}
+local function paintEdges()
+	local g = painted
+	local sg = g and g:FindFirstAncestorWhichIsA("ScreenGui")
+	local on = edges ~= nil and g ~= nil and sg ~= nil and g.BackgroundTransparency < 0.98 and shows(g)
+	if not on or not (edges and g and sg) then
+		for _, f in strips do
+			f.Visible = false
+		end
+		return
+	end
+	local full = edges.AbsoluteSize
+	local at, size = sg.AbsolutePosition - edges.AbsolutePosition, sg.AbsoluteSize
+	-- left, right, top, bottom
+	local rects = {
+		{ 0, 0, at.X, full.Y },
+		{ at.X + size.X, 0, full.X - at.X - size.X, full.Y },
+		{ at.X, 0, size.X, at.Y },
+		{ at.X, at.Y + size.Y, size.X, full.Y - at.Y - size.Y },
+	}
+	for i, r in rects do
+		local f = strips[i]
+		f.Position = UDim2.fromOffset(r[1], r[2])
+		f.Size = UDim2.fromOffset(math.max(0, r[3]), math.max(0, r[4]))
+		f.BackgroundColor3 = g.BackgroundColor3
+		f.BackgroundTransparency = g.BackgroundTransparency
+		f.Visible = r[3] >= 1 and r[4] >= 1
+	end
+end
+local function follow(g: GuiObject?)
+	if g == painted then
+		paintEdges()
+		return
+	end
+	for _, c in paintConns do
+		c:Disconnect()
+	end
+	paintConns = {}
+	painted = g
+	if g then
+		for _, prop in { "BackgroundTransparency", "BackgroundColor3", "Visible" } do
+			table.insert(paintConns, g:GetPropertyChangedSignal(prop):Connect(paintEdges))
+		end
+	end
+	paintEdges()
+end
+
 local function update()
 	local want = MenuTouch.open()
+	follow(if want then cover else nil)
 	if want and not off then
 		off = true
 		GuiService.TouchControlsEnabled = false
@@ -99,6 +158,22 @@ function MenuTouch.start()
 		return
 	end
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local e = Instance.new("ScreenGui")
+	e.Name = "Edges"
+	e.ResetOnSpawn = false
+	e.IgnoreGuiInset = true
+	e.ScreenInsets = Enum.ScreenInsets.None
+	e.DisplayOrder = -1
+	for i = 1, 4 do
+		local f = Instance.new("Frame")
+		f.Name = `Strip{i}`
+		f.BorderSizePixel = 0
+		f.Visible = false
+		f.Parent = e
+		strips[i] = f
+	end
+	e.Parent = pg
+	edges = e
 	MenuTouch.watch(pg)
 	pg.DescendantAdded:Connect(consider)
 	-- (Menus open and close from many places: a light look four times a second.)

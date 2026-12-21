@@ -622,7 +622,7 @@ local function cabins(out: { Piece })
 	rod(out, "StairRail", s1, top + 3.8, C.l1 + 4, d[1] - 1, top + 3.8, C.l1 + 4, 0.25, YELLOW, "Metal")
 	for i = 0, 2 do
 		local t = i / 2
-		put(out, "RailPost", "Block", s0 + 0.5 + (s1 - s0 - 0.5) * t, G + (top + 0.4 - G) * t + 1.9, C.l1 + 4, 0.2, 3.8, 0.2, YELLOW, "Metal", { tier = "fine" })
+		put(out, "RailPost", "Block", s0 + 0.5 + (s1 - s0 - 0.5) * t, G + (top + 0.4 - G) * t + 1.9, C.l1 + 4, 0.2, 3.8, 0.2, YELLOW, "Metal")
 	end
 	-- The roof ladder on the +a end (from the yard), and the board bridge from the roof's +l edge
 	-- down onto the scaffold's second lift.
@@ -638,7 +638,7 @@ local function cabins(out: { Piece })
 	local fy = top + 0.4
 	box(out, "Desk", dk.a - 2.6, dk.a + 2.6, fy + 2.4, fy + 2.7, dk.l - 1.6, dk.l + 1.6, "#8c6a4a", "Wood", { solid = true })
 	for _, q in { { -2.3, -1.3 }, { 2.3, -1.3 }, { -2.3, 1.3 }, { 2.3, 1.3 } } do
-		put(out, "DeskLeg", "Block", dk.a + q[1], fy + 1.2, dk.l + q[2], 0.25, 2.4, 0.25, "#5c5f63", "Metal", { tier = "fine" })
+		put(out, "DeskLeg", "Block", dk.a + q[1], fy + 1.2, dk.l + q[2], 0.25, 2.4, 0.25, "#5c5f63", "Metal")
 	end
 	put(out, "Plans", "Block", dk.a - 0.8, fy + 2.73, dk.l - 0.2, 2.6, 0.06, 1.8, "#e8edf2", "SmoothPlastic", { ry = 0.12 })
 	put(out, "PlansLines", "Block", dk.a - 0.8, fy + 2.765, dk.l - 0.2, 2.2, 0.01, 1.4, "#3a6ea5", "SmoothPlastic", { ry = 0.12, tier = "fine" })
@@ -672,10 +672,10 @@ local function cabins(out: { Piece })
 	box(out, "Bench", ma - 3, ma + 3, G + 1.5, G + 1.8, C.l0 + 7.6, C.l0 + 8.6, "#6f655a", "Wood", { tier = "fine" })
 	for _, qa in { -2.6, 2.6 } do
 		for _, ql in { 3.4, 6.6 } do
-			box(out, "TableLeg", ma + qa - 0.15, ma + qa + 0.15, G + 0.6, G + 2.6, C.l0 + ql - 0.15, C.l0 + ql + 0.15, "#4a4d52", "Metal", { tier = "fine" })
+			box(out, "TableLeg", ma + qa - 0.15, ma + qa + 0.15, G + 0.4, G + 2.6, C.l0 + ql - 0.15, C.l0 + ql + 0.15, "#4a4d52", "Metal")
 		end
 		for _, ql in { 1.9, 8.1 } do
-			box(out, "BenchLeg", ma + qa - 0.15, ma + qa + 0.15, G + 0.6, G + 1.5, C.l0 + ql - 0.15, C.l0 + ql + 0.15, "#4a4d52", "Metal", { tier = "fine" })
+			box(out, "BenchLeg", ma + qa - 0.15, ma + qa + 0.15, G + 0.4, G + 1.5, C.l0 + ql - 0.15, C.l0 + ql + 0.15, "#4a4d52", "Metal", { tier = "fine" })
 		end
 	end
 	for i = 0, 3 do
@@ -710,6 +710,13 @@ local function yardProps(out: { Piece })
 	for i = 0, 5 do
 		put(out, "Pipe", "Cylinder", 130, G + 1.6 + math.floor(i / 3) * 2.2, -95 + (i % 3) * 2.4, 20, 2.2, 2.2, "#6c7a86", "Metal", { solid = true })
 	end
+	for _, a in { 123, 137 } do
+		box(out, "Bearer", a - 0.5, a + 0.5, G, G + 0.55, -97, -88.4, "#7a5a3a", "Wood")
+		-- (Chocks against the outer pipes, so they don't roll off.)
+		for _, l in { -96.55, -88.85 } do
+			box(out, "Chock", a - 0.4, a + 0.4, G + 0.5, G + 1.3, l - 0.4, l + 0.4, "#7a5a3a", "Wood", { tier = "fine" })
+		end
+	end
 	-- Pallets of blocks and bags round the frame's foot.
 	for i = 0, 7 do
 		local a = -100 + (i % 4) * 7
@@ -740,7 +747,7 @@ local function yardProps(out: { Piece })
 		put(out, "DrumStripe", "Egg", a, G + 6.4, l - 5, 7.1, 7.1, 4, WHITE, "SmoothPlastic", { rx = 0.18, tier = "fine" })
 		for _, wl in { -11, -7, 6 } do
 			for _, s in { -1, 1 } do
-				put(out, "Wheel", "Cylinder", a + s * 3.9, G + 1.5, l + wl, 1.2, 3, 3, BLACK, "Rubber", { tier = "fine" })
+				put(out, "Wheel", "Cylinder", a + s * 3.9, G + 1.5, l + wl, 1.2, 3, 3, BLACK, "Rubber")
 			end
 		end
 		rod(out, "Chute", a, G + 4.2, l - 12.5, a, G + 2.8, l - 17, 0.9, "#9aa3ab", "Metal")
@@ -930,7 +937,7 @@ local function clutter(out: { Piece }, k: number, keep: { { number } }, n: numbe
 				put(out, "Rebar", "Cylinder", a, y + 0.4 + (r % 2) * 1.4, l - 1 + math.floor(r / 2) * 2, 8, 0.25, 0.25, REBAR, "Metal", { tier = "fine" })
 			end
 			for r = 0, 4 do
-				box(out, "Link", a - 3.6 + r * 1.8, a - 3.4 + r * 1.8, y + 0.2, y + 1.9, l - 1.2, l + 1.2, REBAR, "Metal", { tier = "fine" })
+				box(out, "Link", a - 3.6 + r * 1.8, a - 3.4 + r * 1.8, y, y + 1.9, l - 1.2, l + 1.2, REBAR, "Metal", { tier = "fine" })
 			end
 			made += 1
 		elseif kind == 4 and clear(a, l, 1) then
@@ -943,10 +950,10 @@ local function clutter(out: { Piece }, k: number, keep: { { number } }, n: numbe
 		elseif kind == 5 and clear(a, l, 2) then
 			-- A wheelbarrow, buckets.
 			box(out, "Barrow", a - 1.2, a + 1.2, y + 1, y + 2.2, l - 1.8, l + 1.2, "#2f7d4a", "Metal", { solid = true })
-			put(out, "BarrowWheel", "Cylinder", a, y + 0.6, l + 1.8, 0.4, 1.2, 1.2, BLACK, "Rubber", { ry = HALF_PI, tier = "fine" })
+			put(out, "BarrowWheel", "Cylinder", a, y + 0.6, l + 1.8, 0.4, 1.2, 1.2, BLACK, "Rubber")
 			for _, sd in { -1, 1 } do
 				rod(out, "BarrowArm", a + sd * 0.7, y + 1.1, l - 3, a + sd * 0.25, y + 0.6, l + 1.8, 0.16, "#3b3d41", "Metal", { tier = "fine" }, true)
-				box(out, "BarrowLeg", a + sd * 0.7 - 0.08, a + sd * 0.7 + 0.08, y, y + 1.05, l - 1.6, l - 1.44, "#3b3d41", "Metal", { tier = "fine" })
+				box(out, "BarrowLeg", a + sd * 0.7 - 0.08, a + sd * 0.7 + 0.08, y, y + 1.05, l - 1.6, l - 1.44, "#3b3d41", "Metal")
 			end
 			put(out, "Bucket", "Cylinder", a + 2.4, y + 0.6, l - 1, 1.2, 1.1, 1.1, "#1f1f22", "Plastic", { rz = HALF_PI, tier = "fine" })
 			made += 1
@@ -1279,7 +1286,12 @@ local function build(): ({ Piece }, { Piece })
 		end
 		-- The way on: the cabin's roof is at lift 2.6 or so; you drop onto lift 2 at its -a end.
 		-- (Lift 1 and 2 have no ladder from the ground: it was taken away. A sign says so.)
-		put(out, "ScafTag", "Block", -20, G + 4, S.l0 - 0.3, 4, 3, 0.1, RED, "SmoothPlastic", { text = "SCAFFOLD\nINCOMPLETE\nDO NOT USE", textFace = "Front", tc = WHITE })
+		-- (Clipped to the upright nearest a = -20.)
+		local tagA = S.a0 + math.round((-20 - S.a0) / 8) * 8
+		for _, dy in { -1, 1 } do
+			box(out, "TagClip", tagA - 0.3, tagA + 0.3, G + 4 + dy - 0.12, G + 4 + dy + 0.12, S.l0 - 0.28, S.l0 + 0.22, GALV_DARK, "Metal", { tier = "fine" })
+		end
+		put(out, "ScafTag", "Block", tagA, G + 4, S.l0 - 0.3, 4, 3, 0.1, RED, "SmoothPlastic", { text = "SCAFFOLD\nINCOMPLETE\nDO NOT USE", textFace = "Front", tc = WHITE })
 		-- Ladders between lifts (through hatches).
 		for n, ha in HATCH do
 			ladder(out, ha, S.l0 + 4.4, 0, 1, liftY(n), liftY(n + 1), false)
@@ -1423,8 +1435,15 @@ local function build(): ({ Piece }, { Piece })
 	-- S4: the stubs along a = 0 at F30 (4 to 5 studs between).
 	for _, st in { { -24, -17 }, { -31.5, -28 }, { -40, -35.5 }, { -47, -44 } } do
 		ibeam(out, false, st[1], st[2], 0, floorY(30))
+		-- Shored up off the beam a floor below: an acrow prop near each end.
+		local top, foot = floorY(30) - BEAM_D, floorY(29)
+		for _, l in { st[1] + 0.8, st[2] - 0.8 } do
+			put(out, "Prop", "Cylinder", 0, (foot + top) / 2, l, top - foot, 0.35, 0.35, "#d24b2a", "Metal", { rz = HALF_PI })
+			put(out, "PropCollar", "Cylinder", 0, foot + 6.5, l, 0.5, 0.6, 0.6, GALV_DARK, "Metal", { rz = HALF_PI, tier = "fine" })
+			box(out, "PropFoot", -0.6, 0.6, foot, foot + 0.15, l - 0.6, l + 0.6, GALV_DARK, "Metal", { tier = "fine" })
+			box(out, "PropHead", -0.6, 0.6, top - 0.15, top, l - 0.6, l + 0.6, GALV_DARK, "Metal", { tier = "fine" })
+		end
 	end
-	-- (And the hanging ends of the stubs' lifting chains, fine.)
 	-- S5: the ladder up the (24, -48) column from F30 to F32, climbed from -a; the decking at F32.
 	box(out, "Decking", 16, 23.5, floorY(30) - 0.25, floorY(30), -47, -41, GALV, "DiamondPlate", { solid = true })
 	ladder(out, 21.5, -44.5, -1, 0, floorY(30), floorY(32), true)
@@ -1461,6 +1480,16 @@ local function build(): ({ Piece }, { Piece })
 	-- S9: the stubs along l = 48 at F38 (a 47 down to -23).
 	for _, st in { { 30.5, 41.5 }, { 6, 17 }, { -17.5, 1.5 } } do
 		ibeam(out, true, st[1], st[2], 48, floorY(38))
+		-- Slung from the beam a floor up till it's bolted: a strap round each end, two slings from it
+		-- up either side of you to a clamp on the beam overhead.
+		local y, over = floorY(38), floorY(39) - BEAM_D
+		for _, a in { st[1] + 1.5, st[2] - 1.5 } do
+			box(out, "Strap", a - 0.2, a + 0.2, y - BEAM_D - 0.06, y + 0.04, 48 - BEAM_W / 2 - 0.08, 48 + BEAM_W / 2 + 0.08, "#f2a20a", "Fabric")
+			box(out, "Clamp", a - 0.4, a + 0.4, over - 0.5, over + 0.35, 48 - BEAM_W / 2 - 0.1, 48 + BEAM_W / 2 + 0.1, YELLOW_DARK, "Metal")
+			for _, s in { -1, 1 } do
+				rod(out, "Sling", a, y - 0.1, 48 + s * (BEAM_W / 2 + 0.05), a, over - 0.4, 48 + s * 0.8, 0.15, "#3b3d41", "Metal")
+			end
+		end
 	end
 	box(out, "Decking", -23, -15, floorY(38) - 0.25, floorY(38), 42.5, 47, GALV, "DiamondPlate", { solid = true })
 	-- S10: the ladder at (-24, 48), F38 -> F40 (climbed from +a); the topping-out deck at F40.
@@ -1484,6 +1513,12 @@ local function build(): ({ Piece }, { Piece })
 		box(out, "TieRail", 49, MAST.a - MAST.half, floorY(40) + 3.4, floorY(40) + 3.6, s * 1.7 - 0.1, s * 1.7 + 0.1, YELLOW, "Metal", { solid = true })
 		box(out, "TieRail", 49, MAST.a - MAST.half, floorY(40) + 1.8, floorY(40) + 2.0, s * 1.7 - 0.1, s * 1.7 + 0.1, YELLOW, "Metal", { solid = true })
 		box(out, "TieBeam", 49, MAST.a - MAST.half, floorY(40) - 1.6, floorY(40) - 0.3, s * 1.3 - 0.3, s * 1.3 + 0.3, YELLOW_DARK, "Metal")
+		-- The rails' posts, bolted to the walk's edge (clear of the mast's ladder at its far end).
+		local a0, a1 = 49.1, MAST.a - MAST.half - 3
+		for i = 0, 3 do
+			local a = a0 + (a1 - a0) * i / 3
+			box(out, "TiePost", a - 0.1, a + 0.1, floorY(40) - 0.5, floorY(40) + 3.4, s * 1.7 - 0.1, s * 1.7 + 0.1, YELLOW, "Metal", { solid = true })
+		end
 	end
 	-- (The crane's other ties, at F16 and F28: plain struts.)
 	for _, k in { 16, 28 } do
@@ -1533,7 +1568,9 @@ local function build(): ({ Piece }, { Piece })
 			box(out, "LandingPlate", -5, 5, ly - 0.25, ly, HALF + 1.5, h.l0 - h.d / 2, GALV, "DiamondPlate", { solid = true })
 			put(out, "LandingSign", "Block", 0, ly + 9.2, HALF + 1.3, 8, 1.6, 0.1, YELLOW, "SmoothPlastic", { text = `HOIST  LEVEL {k}`, textFace = "Back", tc = BLACK })
 			for _, sa in { -3, 3 } do
-				box(out, "SignHanger", sa - 0.06, sa + 0.06, ly + 10, ly + FH - 1.2, HALF + 1.24, HALF + 1.36, GALV_DARK, "Metal", { tier = "fine" })
+				box(out, "SignHanger", sa - 0.06, sa + 0.06, ly + 10, ly + FH - BEAM_D, HALF + 1.24, HALF + 1.36, GALV_DARK, "Metal")
+				-- (Off a bracket under the edge beam overhead.)
+				box(out, "SignArm", sa - 0.15, sa + 0.15, ly + FH - BEAM_D - 0.3, ly + FH - BEAM_D + 0.05, HALF + 0.4, HALF + 1.4, GALV_DARK, "Metal")
 			end
 		end
 		-- The key switch on F12.
