@@ -8,10 +8,13 @@
 --   for this visit, and for good once the quest is found);
 --   the pipes and Gus's home near the player (built as you walk, taken down behind you, the same
 --   way client/Sewer builds the maze's cells);
---   the three valve wheels (spinning shut as the quest moves on, their relief pipes stop steaming),
---   the scalding steam in the burst main that stands between the pump room and Gus's door till all
---   three are shut, the draft out of the duct, Gus's chest (its lid lifts once the prize is paid)
---   and his truck, the Gusher, in its bay: the exact car the quest gives.
+--   the three valve wheels, each painted its own colour (E shuts one: server/GusPipes judges the
+--   pressure run, Gus's chalkboard order against the clock; they spin shut, and spin open again on
+--   a surge), their relief pipes steaming till they're shut, the pressure's countdown in the hint
+--   line, the steam jets in the mains (puffing in turn: step in one and you're scalded back to the
+--   pump room), the scalding steam in the burst main that stands between the pump room and Gus's
+--   door till the run's done, the draft out of the duct, Gus's chest (its lid lifts once the prize
+--   is paid) and his truck, the Gusher, in its bay: the exact car the quest gives.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,8 +37,8 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local NUMERALS = { "I", "II", "III" }
 
-type Valve = { parts: { BasePart }, offsets: { CFrame }, hub: CFrame, spin: number, turning: number }
-type Built = { folder: Folder, valve: number?, steam: { ParticleEmitter }, relief: { [number]: { ParticleEmitter } }, lights: { Light }, blockers: { BasePart }, lid: { BasePart }, lidHome: { CFrame }, lidHinge: CFrame?, truck: Model? }
+type Valve = { parts: { BasePart }, offsets: { CFrame }, hub: CFrame, spin: number, turning: number, dir: number, prompt: ProximityPrompt? }
+type Built = { folder: Folder, valve: number?, jets: { [number]: { ParticleEmitter } }, steam: { ParticleEmitter }, relief: { [number]: { ParticleEmitter } }, lights: { Light }, blockers: { BasePart }, lid: { BasePart }, lidHome: { CFrame }, lidHinge: CFrame?, truck: Model? }
 
 local built: { [string]: Built } = {}
 local valves: { [number]: Valve } = {}
@@ -45,21 +48,35 @@ local step = 0
 local lidOpen = 0 -- 0..1, the chest's lid
 local root: Folder? = nil
 local SC: any = nil -- client/Sewer's exports (make, part, prompt, say)
+local remote: RemoteEvent? = nil -- server/GusPipes
 
--- The "gus" quest's step: 0 not found, 2 found (at valve I), 3..4 at valves II and III, 5 at the
--- chest (all three shut), 99 done.
+-- The "gus" quest's step: 0 not found, 2 found (at the chalkboard), 3 the pressure run (server/
+-- GusPipes), 4 the run done (Gus's door), 5 at the chest, 99 done.
+local RUN = 3
 local function readStep(): number
 	local raw = Players.LocalPlayer:GetAttribute("SideQuests")
 	local p = Quests.decode(if type(raw) == "string" then raw else nil)
 	return p[QUEST] or 0
 end
-local function shut(s: number): number
-	if s >= Quests.DONE then
-		return 3
+-- Which mains are shut: all once the run's done, else the run's so far (GusShut: "3,2").
+local function shutSet(s: number): { [number]: boolean }
+	local out = {}
+	if s > RUN then
+		for k = 1, #Layout.VALVES do
+			out[k] = true
+		end
+		return out
 	end
-	return math.clamp(s - 2, 0, 3)
+	local raw = Players.LocalPlayer:GetAttribute("GusShut")
+	if s == RUN and type(raw) == "string" then
+		for n in string.gmatch(raw, "%d+") do
+			out[tonumber(n) :: number] = true
+		end
+	end
+	return out
 end
-GusClient.shut = shut
+GusClient.shutSet = shutSet
+local shutNow: { [number]: boolean } = {}
 
 -- ---- The vent's grille ---------------------------------------------------------------------------
 
@@ -164,6 +181,45 @@ end
 
 -- ---- Segments -----------------------------------------------------------------------------------
 
+-- A steam jet's blast: a tight column straight down out of the crown to the walkway, and the
+-- wisps that leak out of the split just before it goes (client: on and off in turn).
+local function jetSteam(parent: BasePart): { ParticleEmitter }
+	local blast = Instance.new("ParticleEmitter")
+	blast.Name = "JetBlast"
+	blast.Texture = SMOKE
+	blast.Rotation = NumberRange.new(0, 360)
+	blast.RotSpeed = NumberRange.new(-60, 60)
+	blast.Rate = 60
+	blast.Lifetime = NumberRange.new(0.35, 0.55)
+	blast.Speed = NumberRange.new(16, 22)
+	blast.SpreadAngle = Vector2.new(10, 10)
+	blast.Drag = 1.5
+	blast.EmissionDirection = Enum.NormalId.Bottom
+	blast.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(0.6, 3.4), NumberSequenceKeypoint.new(1, 5.2) })
+	blast.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	blast.Color = ColorSequence.new(Color3.fromHex("#f4f1ea"))
+	blast.LightEmission = 0.2
+	blast.LightInfluence = 0.6
+	blast.Enabled = false
+	blast.Parent = parent
+	local wisp = Instance.new("ParticleEmitter")
+	wisp.Name = "JetWisp"
+	wisp.Texture = SMOKE
+	wisp.Rotation = NumberRange.new(0, 360)
+	wisp.Rate = 10
+	wisp.Lifetime = NumberRange.new(0.6, 0.9)
+	wisp.Speed = NumberRange.new(1.5, 3)
+	wisp.SpreadAngle = Vector2.new(25, 25)
+	wisp.EmissionDirection = Enum.NormalId.Bottom
+	wisp.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1.6) })
+	wisp.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	wisp.Color = ColorSequence.new(Color3.fromHex("#f4f1ea"))
+	wisp.LightInfluence = 0.6
+	wisp.Enabled = false
+	wisp.Parent = parent
+	return { blast, wisp }
+end
+
 -- Steam out of a part's middle, down out of the burst main's crown (big) or a relief pipe (small).
 local function steam(parent: BasePart, big: boolean): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
@@ -207,7 +263,7 @@ local function draft(parent: BasePart)
 end
 
 local function showSteam(b: Built)
-	local open = step >= 5
+	local open = step > RUN
 	for _, e in b.steam do
 		e.Enabled = not open
 	end
@@ -220,7 +276,7 @@ local function showSteam(b: Built)
 	end
 	for k, list in b.relief do
 		for _, e in list do
-			e.Enabled = shut(step) < k
+			e.Enabled = not shutNow[k]
 		end
 	end
 end
@@ -228,9 +284,10 @@ end
 local function buildSegment(seg: any): Built
 	local f = Instance.new("Folder")
 	f.Name = "Gus_" .. seg.id
-	local b: Built = { folder = f, steam = {}, relief = {}, lights = {}, blockers = {}, lid = {}, lidHome = {} }
+	local b: Built = { folder = f, jets = {}, steam = {}, relief = {}, lights = {}, blockers = {}, lid = {}, lidHome = {} }
 	local wheel: { BasePart } = {}
 	local hubAt: CFrame? = nil
+	local hubPart: BasePart? = nil
 	local valveK = table.find(Layout.VALVES, seg.id)
 	for _, piece in seg.pieces do
 		local part = SC.make(piece, f)
@@ -242,6 +299,9 @@ local function buildSegment(seg: any): Built
 			local list = b.relief[piece.valve] or {}
 			table.insert(list, steam(part, false))
 			b.relief[piece.valve] = list
+		elseif piece.steam == "jet" then
+			part.CanQuery = false
+			b.jets[piece.jet] = jetSteam(part)
 		elseif piece.steam == "glow" then
 			part.CanQuery = false
 			local l = part:FindFirstChildOfClass("PointLight")
@@ -263,6 +323,7 @@ local function buildSegment(seg: any): Built
 			table.insert(wheel, part)
 			if piece.n == "WheelHub" then
 				hubAt = part.CFrame
+				hubPart = part
 			end
 		end
 	end
@@ -273,7 +334,17 @@ local function buildSegment(seg: any): Built
 		for _, p in wheel do
 			table.insert(offsets, hub:ToObjectSpace(p.CFrame))
 		end
-		valves[valveK] = { parts = wheel, offsets = offsets, hub = hub, spin = 0, turning = 0 }
+		local v: Valve = { parts = wheel, offsets = offsets, hub = hub, spin = 0, turning = 0, dir = 1, prompt = nil }
+		local k = valveK
+		if hubPart then
+			v.prompt = SC.prompt(hubPart, "Shut", `Main {NUMERALS[k]}`, function()
+				if remote and step == RUN and not shutNow[k] then
+					remote:FireServer("turn", k)
+				end
+			end)
+			;(v.prompt :: ProximityPrompt).Enabled = step == RUN and not shutNow[k]
+		end
+		valves[valveK] = v
 		b.valve = valveK
 	end
 	-- The chest's lid: hinged along its back top edge.
@@ -356,20 +427,35 @@ end
 
 -- ---- Called by client/Sewer -----------------------------------------------------------------------
 
--- The step changed (quietly: on joining or rebuilding, no sounds or spinning).
-local function setStep(s: number, quiet: boolean)
-	local before = step
-	step = s
+-- Which mains are shut changed (the run, or the step): wheels spin shut or back open, relief
+-- pipes steam or stop, prompts on or off. quiet: on joining or rebuilding, no sounds or spinning.
+local function showShut(quiet: boolean)
+	local was = shutNow
+	shutNow = shutSet(step)
 	for k, v in valves do
-		if not quiet and shut(before) < k and shut(s) >= k then
+		local now = shutNow[k] == true
+		if not quiet and now ~= (was[k] == true) then
 			v.turning = 1.8
-			Sfx.play("rescue-clunk", { volume = 0.9 })
+			v.dir = if now then 1 else -1
+			if now then
+				Sfx.play("rescue-clunk", { volume = 0.9 })
+			end
+		end
+		if v.prompt then
+			v.prompt.Enabled = step == RUN and not now
 		end
 	end
 	for _, b in built do
 		showSteam(b)
 	end
-	if not quiet and before < 5 and s >= 5 then
+end
+
+-- The step changed (quietly: on joining or rebuilding, no sounds or spinning).
+local function setStep(s: number, quiet: boolean)
+	local before = step
+	step = s
+	showShut(quiet)
+	if not quiet and before <= RUN and s > RUN then
 		Sfx.play("rescue-home", { volume = 0.5 })
 	end
 	if vent and s >= 2 and not vent.open then
@@ -389,6 +475,30 @@ local function setStep(s: number, quiet: boolean)
 	end
 end
 
+-- Scalded by a jet: back to the pump room (its floor built first, so the fade never lands on
+-- nothing). The run's clock keeps going.
+local scalding = false
+local function scald()
+	if scalding or not SC or not SC.travel then
+		return
+	end
+	scalding = true
+	for _, seg in Layout.segments() do
+		if seg.id == "pump" and not built.pump and root then
+			built.pump = buildSegment(seg)
+		end
+	end
+	SC.say("Scalded! Back to the pump room.", 3)
+	local r = Layout.ROOM.pump
+	local at = Layout.world(r.a, r.y, r.l - 3)
+	local ahead = Layout.world(r.a, r.y, r.l + 3)
+	task.spawn(function()
+		SC.travel(CFrame.lookAt(Vector3.new(at.x, at.y, at.z), Vector3.new(ahead.x, at.y, ahead.z)))
+		task.wait(0.6)
+		scalding = false
+	end)
+end
+
 local started = false
 local function start()
 	if started then
@@ -396,23 +506,79 @@ local function start()
 	end
 	started = true
 	step = readStep()
-	Players.LocalPlayer:GetAttributeChangedSignal("SideQuests"):Connect(function()
+	shutNow = shutSet(step)
+	local player = Players.LocalPlayer
+	player:GetAttributeChangedSignal("SideQuests"):Connect(function()
 		local s = readStep()
 		if s ~= step then
 			setStep(s, false)
 		end
 	end)
-	-- Valve wheels spinning shut.
+	player:GetAttributeChangedSignal("GusShut"):Connect(function()
+		showShut(false)
+	end)
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Cartopia", 30)
+		local r = remotes and remotes:WaitForChild("GusPipes", 30) :: RemoteEvent?
+		if not r then
+			return
+		end
+		remote = r
+		r.OnClientEvent:Connect(function(what: string, why: string?)
+			if not SC then
+				return
+			end
+			if what == "surge" then
+				Sfx.play("rescue-rumble", { volume = 0.5 })
+				SC.say(if why == "late" then "Too slow! The pressure blew every main open again." else "Wrong main! The surge blew every main open again.", 4)
+			elseif what == "done" then
+				SC.say("All three shut! The burst main's steam is dying away.", 4)
+			end
+		end)
+	end)
+	local tick = 0
 	RunService.Heartbeat:Connect(function(dt)
+		-- Valve wheels spinning shut (or back open on a surge).
 		for _, v in valves do
 			if v.turning > 0 then
 				v.turning -= dt
-				v.spin += dt * 4
+				v.spin += dt * 4 * v.dir
 				for k, p in v.parts do
 					if p.Parent then
 						p.CFrame = v.hub * CFrame.Angles(v.spin, 0, 0) * v.offsets[k]
 					end
 				end
+			end
+		end
+		if not root then
+			return
+		end
+		-- The jets: puffing in turn on the server's clock; a player in one that's blasting is scalded.
+		local t = workspace:GetServerTimeNow()
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		for _, b in built do
+			for k, list in b.jets do
+				local st = Layout.jetState(k, t)
+				list[1].Enabled = st == "on"
+				list[2].Enabled = st == "warn"
+				if st == "on" and hrp and Layout.inJet(k, hrp.Position.X, hrp.Position.Y, hrp.Position.Z) then
+					scald()
+				end
+			end
+		end
+		-- The pressure's countdown, in the hint line.
+		tick += dt
+		if tick > 0.5 then
+			tick = 0
+			local blows = player:GetAttribute("GusBlows")
+			if step == RUN and type(blows) == "number" and SC then
+				local left = math.max(0, math.ceil(blows - t))
+				local n = 0
+				for _ in shutNow do
+					n += 1
+				end
+				SC.say(string.format("Pressure rising! %d:%02d to shut the rest (%d/3)", left // 60, left % 60, n), 1)
 			end
 		end
 	end)
@@ -464,14 +630,14 @@ function GusClient.update(under: Folder, p: Vector3, sc: any)
 	-- Hints: the steam's wall, a valve that isn't next.
 	if Layout.inside(p.X, p.Y, p.Z) then
 		local a, l = Layout.toFrame(p.X, p.Z)
-		local s = shut(step)
-		if step < 5 and math.abs(a) < 6 and math.abs(l - Layout.STEAM_L) < 9 then
-			SC.say(`Scalding steam! Shut mains I, II and III ({s}/3)`)
+		if step <= RUN and math.abs(a) < 6 and math.abs(l - Layout.STEAM_L) < 9 then
+			SC.say(if step < RUN then "Scalding steam! Gus's chalkboard says how to stop it." else "Scalding steam! Shut the three mains in Gus's order.")
 		end
-		for k, id in Layout.VALVES do
+		-- (Before the board's been read: the wheels won't budge yet.)
+		for _, id in Layout.VALVES do
 			local r = Layout.ROOM[id]
-			if k > s + 1 and step < Quests.DONE and math.abs(a - r.a) < r.w / 2 and math.abs(l - r.l) < r.d / 2 then
-				SC.say(`Stuck fast! Shut main {NUMERALS[s + 1]} first`)
+			if step == 2 and math.abs(a - r.a) < r.w / 2 and math.abs(l - r.l) < r.d / 2 then
+				SC.say("Stuck fast! Read Gus's chalkboard in the pump room first.")
 			end
 		end
 	end

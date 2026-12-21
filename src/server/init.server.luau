@@ -2895,6 +2895,8 @@ do
 	require(script.SewerLog).start(remotes, sideQuests)
 	-- The lost explorers' keepsakes round Frostfall Cavern (server/IceKeep).
 	require(script.IceKeep).start(remotes, sideQuests)
+	-- The Keeper's Pipes' pressure run (server/GusPipes).
+	require(script.GusPipes).start(remotes, sideQuests)
 end
 
 local rollsInfo: (Player) -> any
