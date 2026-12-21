@@ -149,6 +149,7 @@ export type Options = {
 export type LoadingScreen = typeof(setmetatable(
 	{} :: {
 		gui: ScreenGui,
+		probe: ScreenGui,
 		root: Frame,
 		scale: UIScale,
 		parts: { [string]: any },
@@ -187,6 +188,17 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		ResetOnSpawn = false,
 		DisplayOrder = 1000, -- over every screen of the game
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		-- Edge to edge, under a phone's notch and home bar too: with Roblox's default safe insets
+		-- the 3D world showed in strips along those edges.
+		ScreenInsets = Enum.ScreenInsets.None,
+	})
+	-- An empty screen inside the safe area, to measure the notch and home bar (_safe): the cards
+	-- near the edges stay clear of them.
+	local probe = new("ScreenGui", {
+		Name = "LoadingSafe",
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	})
 	-- Covers the whole screen and swallows taps, so nothing underneath can be pressed.
 	local root = new("TextButton", {
@@ -289,6 +301,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 
 	local self = setmetatable({
 		gui = gui,
+		probe = probe,
 		root = root :: any,
 		scale = scale,
 		parts = p,
@@ -316,6 +329,10 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	self:set(self.text, self.progress)
 	self:refreshImages()
 	gui.Parent = parent
+	probe.Parent = parent
+	gui.Destroying:Connect(function()
+		probe:Destroy()
+	end)
 	return self
 end
 
@@ -482,9 +499,24 @@ function LoadingScreen._street(self: LoadingScreen, w: number, h: number): (numb
 	return x, y, dw, dh
 end
 
+-- How far the safe area sits in from the left and right edges (a phone's notch), in pixels.
+function LoadingScreen._safe(self: LoadingScreen, w: number): (number, number)
+	if self.opts.size then
+		return 0, 0
+	end
+	local full, safe = self.gui.AbsolutePosition.X, self.probe.AbsolutePosition.X
+	local left = math.max(0, safe - full)
+	local right = math.max(0, w - left - self.probe.AbsoluteSize.X)
+	if self.probe.AbsoluteSize.X < 2 then
+		return 0, 0
+	end
+	return math.min(left, 0.15 * w), math.min(right, 0.15 * w)
+end
+
 -- Lays out everything but the street and the car (which move every frame) for a w by h screen.
 function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	local p = self.parts
+	local padL, padR = self:_safe(w)
 	local tall = w < h
 	local u = clamp(math.min(w / 1280, h / 720), 0.72, 1.6)
 	self.u = u
@@ -533,7 +565,7 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 		cw = math.min(cw, 0.9 * w)
 		cx, cy = (w - cw) / 2, wmTop + wmh + 16 * u
 	else
-		cx = w - cw - 28 * u
+		cx = w - cw - 28 * u - padR
 		cy = math.min(0.58 * h, barY - 24 * u - ch)
 	end
 	p.event.Position = UDim2.fromOffset(cx, cy)
@@ -566,7 +598,7 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	local textW = 170 * u
 	local fw = headsW + 10 * u + textW
 	local fy = if tall then barY - 24 * u - fs * 1.2 - head else h - 24 * u - head
-	local fx = if tall then (w - fw) / 2 else 26 * u
+	local fx = if tall then (w - fw) / 2 else 26 * u + padL
 	p.friends.Position = UDim2.fromOffset(fx, fy)
 	p.friends.Size = UDim2.fromOffset(fw, head)
 	for i, hd in p.heads do

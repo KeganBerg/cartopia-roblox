@@ -235,6 +235,22 @@ local function setRaceBanner(text: string?, sub: string?)
 	if raceSub then
 		Ui.setText(raceSub, sub or "")
 	end
+	-- On a phone in a car, just the one big line (Kegan, 2026-12-21: the race screen was
+	-- "incredibly busy"); the track picker and the grid's own sign say the rest.
+	local slim = UserInputService.TouchEnabled and player:GetAttribute("Driving") == true
+	local h = if slim then 52 else 84
+	-- (Slim, it's only as wide as its line.)
+	local size = if slim then UDim2.new(0, Ui.textWidth(text, 24) + 48, 0, h) else UDim2.new(0.9, 0, 0, h)
+	if raceBanner and raceSub and raceLine and raceBanner.Size ~= size then
+		raceBanner.Size = size
+		local cap = raceBanner:FindFirstChildOfClass("UISizeConstraint")
+		if cap then
+			cap.MaxSize = Vector2.new(cap.MaxSize.X, h)
+		end
+		raceSub.Visible = not slim
+		raceLine.Position = UDim2.fromOffset(14, if slim then 8 else 10)
+		RacewayHud.layout()
+	end
 end
 
 local function updateRaceBanner()

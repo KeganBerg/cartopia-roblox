@@ -1408,11 +1408,21 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 		gi.Enabled = on
 		playerArg:SetAttribute("Driving", on)
+		-- (In the car the camera stays walking and the screen is a touch screen, so the HUD's phone
+		-- drive mode holds while the pictures are taken: client/Hud coverHud.)
+		pcall(function()
+			game:GetService("UserInputService").TouchEnabled = on
+		end)
 		TC.isWalking = function()
 			return on
 		end
 		TC.isPaused = function()
 			return false
+		end
+		-- (The Grand Prix banner's look follows Driving on its next update: slim on a phone in a car.)
+		if root:FindFirstChild("RaceHint") then
+			local G1 = emu.require(RS.Shared.Raceway).WORLD_GRID[1]
+			pcall(emu.require(client.HubEvents)._previewBanner, G1.x, G1.z, true)
 		end
 		local GI = emu.require(client.GetIn)
 		if GI.repaint then
@@ -1433,8 +1443,8 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				end
 			end
 		end
-		TC.isWalking, TC.isPaused = realWalking, realPaused
 		if not on then
+			TC.isWalking, TC.isPaused = realWalking, realPaused
 			root:SetAttribute("DriveTop", 0)
 		end
 		return true
@@ -1447,6 +1457,18 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		if driveButtons(true) then
 			settle()
 			Ov.check("world " .. name .. " +driving", screens(), W, H)
+			-- In Meridian: the minimap in the top-right corner (the button column is away in a
+			-- car), under a phone's EXIT/📸 up there.
+			if mini then
+				local CM = emu.require(client.Popups.CityMap)
+				mini.Position = roblox.UDim2.new(1, -CM.EDGE, 0, CM.TOP)
+				mini.Visible = true
+				mini:SetAttribute("CornerBlock", true)
+				settle()
+				Ov.check("world " .. name .. " +driving +city map", screens(), W, H)
+				mini.Visible = false
+				mini:SetAttribute("CornerBlock", false)
+			end
 			driveButtons(false)
 			settle()
 		end
@@ -2472,6 +2494,10 @@ do
 			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1)
 			root.Size = roblox.UDim2.fromOffset(math.floor(pw / s + 0.5), math.floor(ph / s + 0.5))
 			root:FindFirstChildOfClass("UIScale").Scale = s
+			-- (The phone's key row folds behind + now, as Hud's half-second loop does live.)
+			if hud.ctx.foldKeys then
+				hud.ctx.foldKeys()
+			end
 		elseif process.env.TALL then
 			-- A phone held upright: 390x844 is 591x1279 of the HUD's units.
 			pw, ph = 390, 844

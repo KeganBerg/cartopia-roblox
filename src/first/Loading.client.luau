@@ -27,6 +27,10 @@ local LABEL = "Loading your town…" -- the web's words; the bar shows how far a
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+-- Sideways only, from the very first frame. Phones joined still upright from the Roblox app and
+-- drew the loading screen tall until StarterGui's setting caught up; the game is laid out for a
+-- phone on its side, as every popular Roblox game is.
+playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 local LoadingScreen = require(script.Parent:WaitForChild("LoadingScreen"))
 -- The server looks up each picture's own image id when the upload gave a decal's (see
 -- server/Splash) and shares it as a Workspace attribute.
