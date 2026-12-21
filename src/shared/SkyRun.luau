@@ -506,7 +506,7 @@ local lastHop: string? = nil
 
 -- A hop stand on the climb: a little thing off the wall, at along a in band b, its look picked
 -- from the face theme's kinds (never the same twice running).
-local function hopStand(f: Face, a: number, b: number, top: number, theme: string, k: number): number
+local function hopStand(f: Face, a: number, b: number, top: number, theme: string, k: number, square: boolean?): number
 	local ry = faceYaw(f)
 	local band = BANDS[b]
 	local o = (band.o0 + band.o1) / 2
@@ -527,7 +527,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	-- signs and clocks sometimes face along the climb, loose loads sit skewed. The mount stays
 	-- square to the wall; the gaps along stay fair (tests/skyrun).
 	local turns = HOP_TURNS[kind]
-	local turn = if turns then turns[1 + math.floor(hash(k, math.floor(f.fv), b * 5 + 31) * #turns) % #turns] else 0
+	local turn = if turns and not square then turns[1 + math.floor(hash(k, math.floor(f.fv), b * 5 + 31) * #turns) % #turns] else 0
 	local tc, ts = math.cos(turn), math.sin(turn)
 	local RY = ry + turn
 	-- A point at (da along, o2 out) of the prop, turned with it about its middle.
@@ -839,6 +839,51 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	return i
 end
 
+-- A steel girder stuck out of the wall on the slant: its top flat (what you land on), 1.6 wide,
+-- turned GIRDER_YAW off the wall so its far end leans along the climb (dir), an I-beam's web and
+-- bottom flange under it, a bolted plate at the wall. GIRDER_HALF: how far it reaches along.
+local GIRDER_LEN, GIRDER_W, GIRDER_YAW = 7.6, 1.6, 0.42
+local GIRDER_HALF = (GIRDER_LEN * math.cos(GIRDER_YAW) + GIRDER_W * math.sin(GIRDER_YAW)) / 2
+local function girder(f: Face, a: number, b: number, top: number, dir: number, theme: string, k: number): number
+	local band = BANDS[b]
+	local o = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, o)
+	local front = faceFront(f)
+	local outSign = if front == "Front" then -1 else 1
+	-- (Turned so walking along it you go along the climb and a little out or in.)
+	local turn = (if hash(k, b, 41) < 0.5 then 1 else -1) * GIRDER_YAW * outSign
+	local ry = faceYaw(f) + turn
+	local col = ({ scaffold = "#b0bec5", cradle = "#90a4ae", screen = "#455a64" })[theme] or "#c62828"
+	local i = stand("Girder", x, z, top, GIRDER_LEN, GIRDER_W, 0.3, ry, col, "Metal")
+	put({ n = "GirderWeb", s = "Block", x = x, y = top - 0.9, z = z, w = GIRDER_LEN - 0.1, h = 1.2, d = 0.3, ry = ry, c = shade(col, 0.8), m = "Metal" })
+	put({ n = "GirderFlange", s = "Block", x = x, y = top - 1.65, z = z, w = GIRDER_LEN - 0.1, h = 0.3, d = GIRDER_W - 0.1, ry = ry, c = col, m = "Metal" })
+	-- Rivets along its top edge (fine; out on the outer band: the outer band's arms cross the inner).
+	for j = (if b == 2 then -2 else 1), (if b == 2 then 2 else 0) do
+		local rx, rz = along(x, z, ry, j * 1.4, GIRDER_W / 2 - 0.25)
+		put({ n = "Rivet", s = "Ball", x = rx, y = top + 0.02, z = rz, w = 0.22, h = 0.12, d = 0.22, c = shade(col, 0.7), m = "Metal", fine = true })
+	end
+	-- Its arm back to the wall, under it.
+	local bx, bz = facePoint(f, a, (band.o0 + 0.2) / 2)
+	put({ n = "Arm", s = "Block", x = bx, y = top - 1.65, z = bz, w = 0.5, h = 0.5, d = band.o0 - 0.2, ry = faceYaw(f), c = "#37474f", m = "Metal", fine = b == 1 })
+	return i
+end
+
+-- A pole top to land on: a little steel cap on a short post down to a bracket off the wall.
+local POLE_HALF = 1.2
+local function poleHop(f: Face, a: number, b: number, top: number, theme: string, k: number): number
+	local band = BANDS[b]
+	local o = (band.o0 + band.o1) / 2
+	local x, z = facePoint(f, a, o)
+	local ry = faceYaw(f)
+	local cap = ({ billboard = { "#ffca28", "#37474f" }, cradle = { "#29b6f6", "#455a64" }, scaffold = { "#ff7043", "#b0bec5" }, screen = { "#e040fb", "#263238" } })[theme] or { "#ffca28", "#37474f" }
+	local i = stand("PoleCap", x, z, top, 2.4, 2.4, 0.5, ry, cap[1], "Metal")
+	put({ n = "PolePost", s = "Cylinder", x = x, y = top - 2.5, z = z, w = 4, h = 0.9, d = 0.9, rz = HALF_PI, c = cap[2], m = "Metal" })
+	put({ n = "PoleCollar", s = "Cylinder", x = x, y = top - 0.65, z = z, w = 0.3, h = 1.3, d = 1.3, rz = HALF_PI, c = cap[2], m = "Metal", fine = true })
+	local bx, bz = facePoint(f, a, (band.o0 + 0.2 + o) / 2 - 0.1)
+	put({ n = "Arm", s = "Block", x = bx, y = top - 4.2, z = bz, w = 0.5, h = 0.5, d = o - 0.2, ry = ry, c = "#37474f", m = "Metal", fine = b == 1 })
+	return i
+end
+
 -- The climb up a face from stand `from` (on the roof below, at along fa) to the roof deck at y1:
 -- hops sweeping along a band, rests every ~24 up (some up a ladder), turning to the other band at
 -- the face's ends, and a caged ladder up over the cornice at the top. Checkpoints on rests every
@@ -855,6 +900,25 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 	local lastRest, lastCheck = y, y
 	local k = 0
 	local justRested = false
+	local oddLast = false -- (the last hop was a girder or a pole top: no rest's ladder off it)
+	-- Is there room for a stand at along a2, band b2, its top at y2? Nothing already built near over
+	-- or under it (a varied hop must not end up just over or under the climb's earlier stands).
+	local function room(a2: number, b2: number, y2: number, half: number): boolean
+		local band = BANDS[b2]
+		local x2, z2 = facePoint(f, a2, (band.o0 + band.o1) / 2)
+		local r = half + 4
+		for j = #C.stands - 1, math.max(1, #C.stands - 80), -1 do
+			local s2 = C.stands[j]
+			if math.abs(s2.top - y2) < 8.5 then
+				local dx, dz = s2.x - x2, s2.z - z2
+				local rr = r + math.max(s2.w, s2.d) / 2
+				if dx * dx + dz * dz < rr * rr and j ~= #C.stands then
+					return false
+				end
+			end
+		end
+		return true
+	end
 	local named = 0
 	-- (The first hop is off the starting stand: its half length along the face, roughly.)
 	hl = math.max(s0.w, s0.d) / 2
@@ -866,7 +930,7 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 		-- A rest, if due and there's room for it and a hop after.
 		local restAt = a + dir * (hl + gap + wide / 2)
 		local roomRest = restAt + dir * (wide / 2 + gap + HOP_A) <= hi and restAt + dir * (wide / 2 + gap + HOP_A) >= lo
-		if y - lastRest > 22 and roomRest and not justRested then
+		if y - lastRest > 22 and roomRest and not justRested and not oddLast then
 			local ladderUp = hash(seed, k, 4) < 0.4
 			local ri: number
 			if ladderUp then
@@ -902,7 +966,8 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 			local nb = if b == 1 then 2 else 1
 			local ta = a + dir * (hl - HOP_A / 2)
 			y += 2.4
-			hopStand(f, ta, nb, y, theme, k)
+			-- (Square to the wall: a ladder at the end of the band may stand off its corner.)
+			hopStand(f, ta, nb, y, theme, k, true)
 			b = nb
 			a = ta
 			hl = HOP_A / 2
@@ -910,11 +975,64 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 			justRested = false
 			continue
 		end
+		-- Not one even staircase (Kegan, 2026-12-21: "different variations in jumps, like a player
+		-- lands on a diagonal pole"): some hops are onto a girder sticking out of the wall on the
+		-- slant (you land and run along it), some onto a small pole top, some a long flat leap or a
+		-- drop, the rest the props.
+		local roll = hash(seed, k, 9)
+		if roll < 0.18 then
+			-- A diagonal girder: its far end swung along the climb.
+			local g = 2.4 + hash(seed, k, 10) * 0.8
+			local r2 = 0.8 + hash(seed, k, 11) * 1.2
+			local ga = a + dir * (hl + g + GIRDER_HALF)
+			if ga + GIRDER_HALF <= hi and ga - GIRDER_HALF >= lo and room(ga, b, y + r2, GIRDER_HALF) then
+				y += r2
+				girder(f, ga, b, y, dir, theme, k)
+				a = ga
+				hl = GIRDER_HALF
+				justRested = false
+				oddLast = true
+				continue
+			end
+		elseif roll < 0.33 then
+			-- A pole top: small, a longer hop, a smaller rise.
+			local g = 3.4 + hash(seed, k, 12) * 0.9
+			local r2 = 1 + hash(seed, k, 13) * 1
+			local pa = a + dir * (hl + g + POLE_HALF)
+			if pa + POLE_HALF <= hi and pa - POLE_HALF >= lo and room(pa, b, y + r2, POLE_HALF) then
+				y += r2
+				poleHop(f, pa, b, y, theme, k)
+				a = pa
+				hl = POLE_HALF
+				justRested = false
+				oddLast = true
+				continue
+			end
+		elseif roll < 0.43 then
+			-- A drop: down a little and a long way across.
+			gap = 4 + hash(seed, k, 14) * 0.9
+			rise = -(0.8 + hash(seed, k, 15) * 1)
+			na = a + dir * (hl + gap + HOP_A / 2)
+			if na + HOP_A / 2 > hi or na - HOP_A / 2 < lo or not room(na, b, y + rise, HOP_A / 2) then
+				na = a + dir * (hl + 3 + HOP_A / 2)
+				rise = 2.4
+			end
+		elseif roll < 0.53 then
+			-- A long flat leap.
+			gap = 4.6 + hash(seed, k, 16) * 0.5
+			rise = 0.2
+			na = a + dir * (hl + gap + HOP_A / 2)
+			if na + HOP_A / 2 > hi or na - HOP_A / 2 < lo or not room(na, b, y + rise, HOP_A / 2) then
+				na = a + dir * (hl + 3 + HOP_A / 2)
+				rise = 2.4
+			end
+		end
 		y += rise
 		hopStand(f, na, b, y, theme, k)
 		a = na
 		hl = HOP_A / 2
 		justRested = false
+		oddLast = false
 	end
 	-- Up over the cornice: into the inner band (turning if needed), a hatch step, a caged ladder.
 	if b == 2 then
@@ -922,7 +1040,10 @@ local function faceClimb(f: Face, from: number, fa: number, y1: number, theme: s
 		-- on the inner band, well over the inner band's stands below.)
 		-- (Off to the side of the hop that brought you out here, not in its way: a ladder right over
 		-- that jump got grabbed mid-air, Studio 2026-12-21.)
-		a += dir * 2.5
+		-- (After a girder or pole top you came along the band, not out to it: no hop to dodge.)
+		if not oddLast then
+			a += dir * 2.5
+		end
 		local tx, tz = facePoint(f, a, (BANDS[1].o1 + BANDS[2].o0) / 2)
 		local li = ladder(tx, tz, y, y + 12, faceYaw(f))
 		y += 12
@@ -1060,7 +1181,8 @@ local function gantry(m: Mass, li: number, gTop: number): number
 	local W = 3.2 -- the walkway's width
 	local steel, deck = "#37474f", "#546e7a"
 	local runs = {}
-	if math.abs(lU - m.u) <= COL - W / 2 then
+	-- (Straight in while it meets the collar at all: a dog-leg only a stud long hid inside the first.)
+	if math.abs(lU - m.u) <= COL - 0.6 then
 		table.insert(runs, { lU, (face + 3 + m.v + COL) / 2, W, face + 3 - (m.v + COL) + 0.4 })
 	else
 		local s = if lU > m.u then 1 else -1
