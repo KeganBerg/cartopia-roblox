@@ -174,7 +174,9 @@ local function refresh()
 				line = "Tap to pick a track!"
 			end
 		elseif info.id == "meet" and type(info.cars) == "number" then
-			line = `{info.cars} cars parked   {Ev.clock(info.to - t)} left`
+			-- Where it is and what a tap does: "0 cars parked" told a new player neither
+			-- (phone play-through 2026-12-21).
+			line = `Tap to park at the Hub   {Ev.clock(info.to - t)} left`
 		end
 		Ui.setText(sub, line)
 	elseif info.phase == "soon" then

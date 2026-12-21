@@ -124,6 +124,15 @@ const SVG = {
 <rect x="4.2" y="17.6" width="15.6" height="3.6" rx="1.4" fill="#ffb300" stroke="#e8a20c" stroke-width=".8"/>
 <circle cx="12" cy="4.4" r="1.9" fill="#35a8ff" stroke="#fff" stroke-width=".6"/><circle cx="2.6" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/><circle cx="21.4" cy="8.2" r="1.6" fill="#ff4f8b" stroke="#fff" stroke-width=".6"/>
 <circle cx="12" cy="19.4" r="1.3" fill="#e53935"/><path d="M6.6 14.6c1.2-.6 2.4-.9 3.6-1" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round" fill="none"/>`,
+  // The HUD's Warp key (Roblox only): a gold map pin dropping into a glowing portal, so it reads
+  // "go to a place" at a glance (the 🌀 emoji was a blue swirl lost on the purple key, phone
+  // play-through 2026-12-21; the right-hand keys carry no words, Kegan's rule).
+  warp: `<ellipse cx="12" cy="18.6" rx="9.6" ry="3.9" fill="#1b0f3d" transform="translate(0 .8)"/>
+<ellipse cx="12" cy="18.6" rx="9.6" ry="3.9" fill="#3a1c78" stroke="#5ef0ff" stroke-width="1.5"/>
+<ellipse cx="12" cy="18.6" rx="6.2" ry="2.3" fill="#8f6bff"/><ellipse cx="12" cy="18.6" rx="3" ry="1.1" fill="#d9f9ff"/>
+<path d="M12 1.6a6.2 6.2 0 0 1 6.2 6.2c0 4.2-6.2 10.4-6.2 10.4S5.8 12 5.8 7.8A6.2 6.2 0 0 1 12 1.6Z" fill="#b86e00" transform="translate(0 1)"/>
+<path d="M12 1.6a6.2 6.2 0 0 1 6.2 6.2c0 4.2-6.2 10.4-6.2 10.4S5.8 12 5.8 7.8A6.2 6.2 0 0 1 12 1.6Z" fill="#ffc533" stroke="#e8a20c" stroke-width=".8" stroke-linejoin="round"/>
+<circle cx="12" cy="7.8" r="2.5" fill="#fff"/><path d="M8.4 5.6a4 4 0 0 1 2.2-2" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" fill="none" stroke-linecap="round"/>`,
 }
 // The Store's luck potions (Roblox only; Kegan, 2026-12-14: "detail pass icons"), in place of the
 // flat 🧪 ⚗️ 🔮 🌟 emoji: drawn finer on a 96-unit grid with the game's dark outline, glass

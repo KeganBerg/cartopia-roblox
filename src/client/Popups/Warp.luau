@@ -25,6 +25,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Picking = require(script.Parent.Parent.Picking)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Icons = require(script.Parent.Parent.Icons) :: any
 
 local Warp = {}
 -- Opens the "Where to?" picker (set once the HUD's button is built).
@@ -841,9 +842,23 @@ function Warp.start(ctx: any)
 		-- The compass's corner, and the zoom buttons' (in the card's own units), kept clear of names
 		-- and quest badges.
 		local COMPASS = 112
+		-- What the quest badges mean (the big map only: a new player saw a dozen "!" and no key,
+		-- phone play-through 2026-12-21), along the card's top-left corner. Sized here so names,
+		-- badges and pins keep clear of it as they do of the compass.
+		local LEGEND = { { "❗", "Side quest", "#ffd23f", "#7a4a00" }, { "📜", "Your quest", "#fff8e1", "#7a4a00" }, { "🔍", "Secret clue", "#ede7f6", "#5e35b1" } }
+		local LEGEND_TEXT, LEGEND_DOT, LEGEND_GAP, LEGEND_PAD = 16, 24, 12, 8
+		local legendW = LEGEND_PAD
+		for _, it in LEGEND do
+			legendW += LEGEND_DOT + 5 + math.ceil(Ui.textWidth(it[2], LEGEND_TEXT)) + LEGEND_GAP
+		end
+		legendW += LEGEND_PAD - LEGEND_GAP
+		local LEGEND_H = LEGEND_DOT + 2 * 6
 		local function cardBoxes(left: number, top: number, v: Vector2): { Rect }
 			local out = { Rect.new(-left - 10, v.Y - COMPASS - top - 10, COMPASS - left + 10, v.Y - top + 10) }
 			table.insert(out, Rect.new(v.X - 70 - left, v.Y - 130 - top, v.X - left, v.Y - top))
+			if big then
+				table.insert(out, Rect.new(-left, -top, 10 + legendW + 6 - left, 10 + LEGEND_H + 6 - top))
+			end
 			return out
 		end
 		local function overlap(a: Rect, b: Rect): number
@@ -873,6 +888,9 @@ function Warp.start(ctx: any)
 				Rect.new(6, v.Y - COMPASS, COMPASS, v.Y - 6),
 				if big then Rect.new(v.X - 66, v.Y - 124, v.X - 8, v.Y - 8) else Rect.new(v.X - 66, v.Y - 66, v.X - 8, v.Y - 8),
 			}
+			if big then
+				table.insert(controls, Rect.new(6, 6, 10 + legendW + 4, 10 + LEGEND_H + 4))
+			end
 			local function clear(r: Rect): boolean
 				local at = Rect.new(r.Min.X + left, r.Min.Y + top, r.Max.X + left, r.Max.Y + top)
 				for _, c in controls do
@@ -1021,7 +1039,9 @@ function Warp.start(ctx: any)
 					continue
 				end
 				e.named = Rect.new(best[2], best[3], best[2] + w, best[3] + 21)
-				table.insert(boxes, e.named :: Rect)
+				-- (A little room round it: badges and other names touched it edge to edge, and its
+				-- outline made them read as one, zoomed in on a phone.)
+				table.insert(boxes, Rect.new(best[2] - 4, best[3] - 3, best[2] + w + 4, best[3] + 24))
 				-- (The holder's top-left is the disc's: (s.X - 20, s.Y - 46).)
 				e.label.Visible = true
 				e.label.AnchorPoint = Vector2.new(0, 0)
@@ -1220,6 +1240,24 @@ function Warp.start(ctx: any)
 		-- and N always point to the world's north (-z: the mountain pass side, the Ironcrag rangers'
 		-- cliffs), E to +x (the lake, Eagle Rock). Your dot on the map points the same way you face.
 		-- Face the way the needle points and you're heading north, wherever the map is turned.
+		if big then
+			local legend = Ui.new("Frame", { Name = "Legend", Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(legendW, LEGEND_H), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.05, ZIndex = 8, Parent = card }, {
+				Ui.round(),
+				Ui.stroke(3, Color3.fromHex("#5e35b1")),
+			})
+			local x = LEGEND_PAD
+			for _, it in LEGEND do
+				Ui.new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(LEGEND_DOT, LEGEND_DOT), BackgroundColor3 = Color3.fromHex(it[3]), ZIndex = 9, Parent = legend }, {
+					Ui.round(),
+					Ui.stroke(2, Color3.fromHex(it[4])),
+					Ui.text({ Name = "Icon", Text = it[1], TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 10 }),
+				})
+				x += LEGEND_DOT + 5
+				local tw = math.ceil(Ui.textWidth(it[2], LEGEND_TEXT))
+				Ui.text({ Name = "Word", Text = it[2], TextSize = LEGEND_TEXT, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, tw + 2, 1, 0), ZIndex = 9, Parent = legend })
+				x += tw + LEGEND_GAP
+			end
+		end
 		local compassTurn: (bearing: number) -> () = function() end
 		do
 			local R = 46 -- the rose's radius
@@ -1740,7 +1778,12 @@ function Warp.start(ctx: any)
 	local tile = ctx.tile or 56
 	local holder = Ui.new("Frame", { Name = "Warp", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -410), Size = UDim2.fromOffset(60, tile + 5), BackgroundTransparency = 1, Parent = ctx.gui })
 	local _, face = Ui.button({ Name = "WarpButton", Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(tile, tile), Parent = holder }, "friends", pick, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
-	local spin = Ui.emojiIcon({ Name = "Icon", Text = "🌀", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = face }, 3)
+	-- A gold map pin over a portal (client/Icons "warp", baked by tools/icons/build.mjs): the 🌀
+	-- emoji was a blue swirl lost on the purple key, and new players couldn't tell what it did
+	-- (phone play-through 2026-12-21). Until the sheet with it is uploaded, the emoji stands in.
+	local icon = Icons.picture("warp", face, 40)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
 	face:SetAttribute("Tip", "Warp")
 	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
 	face:SetAttribute("Tut", "warp")
@@ -1843,8 +1886,6 @@ function Warp.start(ctx: any)
 	local last = 0
 	RunService.Heartbeat:Connect(function()
 		local t = os.clock()
-		-- The button's swirl turns slowly, now and then.
-		spin.Rotation = math.sin(t * 1.3) * 18
 		if #all == 0 then
 			if t - last >= 0.2 then
 				last = t
