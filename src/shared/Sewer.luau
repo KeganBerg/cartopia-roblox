@@ -885,7 +885,9 @@ local function ventWall(wput: any, look: Look, inn: number)
 	wput({ n = "VentSill", s = "Block", w = VW, h = 0.16, d = 1.2, c = dark, m = "Metal" }, 0, 0.06, inn * 0.05)
 	wput({ n = "VentPlate", s = "Block", w = 3.4, h = 0.6, d = 0.1, c = "#7a6034", m = "Metal", text = "W.W. AIR 7", textFace = if inn > 0 then "Back" else "Front", tc = "#2a1d10" }, 0, VH + 0.35, inn * 0.75)
 	-- Soot blown out round the opening (the draft from the pipes), a cobweb in the top corner.
-	wput({ n = "Soot", s = "Block", w = VW + 3.2, h = 1.6, d = 0.06, c = shade(look.wall, 0.45), m = look.wallM }, 0, VH + 1.5, inn * 0.53)
+	-- (Two soft see-through layers, darkest by the opening: no hard black band.)
+	wput({ n = "Soot", s = "Block", w = VW + 3.2, h = 1.4, d = 0.06, c = shade(look.wall, 0.6), m = look.wallM, t = 0.55 }, 0, VH + 1.55, inn * 0.53)
+	wput({ n = "Soot", s = "Block", w = VW + 1.6, h = 0.8, d = 0.06, c = shade(look.wall, 0.55), m = look.wallM, t = 0.5 }, 0, VH + 1.2, inn * 0.55)
 	wput({ n = "Cobweb", s = "Wedge", w = 0.04, h = 1.4, d = 1.4, ry = HALF_PI, c = "#c9c9c0", m = "Fabric", t = 0.6 }, VW / 2 + 1.1, VH + 1.6, inn * 0.56)
 	-- Gus's chalk mark beside it, faded: a G in a circle.
 	wput({ n = "Chalk", s = "Block", w = 1.4, h = 1.4, d = 0.05, c = "#000000", t = 1, text = "(G)", textFace = if inn > 0 then "Back" else "Front", tc = "#b9b5a6", font = "hand" }, -(VW / 2 + 1.6), 4.6, inn * 0.53)

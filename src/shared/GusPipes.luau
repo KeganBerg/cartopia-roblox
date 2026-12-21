@@ -392,7 +392,9 @@ end
 -- A brass plate (its words toward +l when `into` is 1, -l when -1) with two rivets.
 local function plate(put: any, a: number, y: number, l: number, into: number, text: string, w: number?)
 	local pw = w or 4.4
-	put({ n = "Plate", s = "Block", w = pw, h = 1.1, d = 0.12, c = BRASS, m = "Metal", text = text, textFace = if into > 0 then "Back" else "Front", tc = "#3a2a10" }, a, y, l)
+	put({ n = "Plate", s = "Block", w = pw, h = 1.1, d = 0.12, c = BRASS, m = "Metal" }, a, y, l)
+	-- (The words on a clear sheet just proud of it, narrower than the plate: clear of the rivets.)
+	put({ n = "PlateText", s = "Block", w = pw - 1.0, h = 1.1, d = 0.02, c = "#000000", t = 1, text = text, textFace = if into > 0 then "Back" else "Front", tc = "#3a2a10" }, a, y, l + into * 0.08)
 	for _, e in { -1, 1 } do
 		put({ n = "Rivet", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = BRASS_D, m = "Metal" }, a + e * (pw / 2 - 0.25), y, l + into * 0.08)
 	end
@@ -1019,8 +1021,8 @@ local function home(out: { Piece }, put: any, r: Room)
 	north({ n = "BoardRope", s = "Block", w = 0.08, h = 1.6, d = 0.08, rz = -0.6, c = "#8a7a5a", m = "Fabric" }, -cha + 1.6, 7.2, 0.1)
 	north({ n = "BoardNail", s = "Ball", w = 0.24, h = 0.24, d = 0.24, c = "#4a4440", m = "Metal" }, -cha, 7.85, 0.1)
 	-- His letter, pinned up by the map.
-	north({ n = "Letter", s = "Block", w = 3.2, h = 3.8, d = 0.05, rz = -0.03, c = "#efe2c0", m = "Fabric", text = "To whoever got through my pipes: I've gone topside. Couldn't watch what Joe became. Be kind to him, he was only ever hungry. My truck's yours. Gus", textFace = "Back", tc = "#2a1d10", font = "hand" }, -cha + 5.4, 5.4, 0.03)
-	north({ n = "Pin", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#c0392b", m = "SmoothPlastic" }, -cha + 5.4, 7.15, 0.1)
+	north({ n = "Letter", s = "Block", w = 3.4, h = 4.0, d = 0.05, rz = -0.03, c = "#f7efd8", m = "SmoothPlastic", text = "To whoever got through my pipes: I've gone topside. Couldn't watch what Joe became. Be kind to him, he was only ever hungry. My truck's yours. Gus", textFace = "Back", tc = "#1a120a", font = "hand" }, -cha + 5.4, 5.4, 0.03)
+	north({ n = "Pin", s = "Ball", w = 0.18, h = 0.18, d = 0.18, c = "#c0392b", m = "SmoothPlastic" }, -cha + 5.4, 7.25, 0.1)
 	-- The map he drew of the maze: cork, a sheet, the passages in ink, valves crossed in red.
 	local ma = -cha + 11.6
 	north({ n = "Cork", s = "Block", w = 6.6, h = 5.6, d = 0.2, c = "#a07850", m = "Fabric" }, ma, 6.4, 0.1)
@@ -1054,11 +1056,12 @@ local function home(out: { Piece }, put: any, r: Room)
 	put({ n = "Radio", s = "Block", w = 1.0, h = 0.7, d = 0.55, c = "#6a3a1e", m = "Wood" }, ta, 2.73, tl)
 	put({ n = "RadioGrille", s = "Block", w = 0.04, h = 0.45, d = 0.4, c = "#c8b48a", m = "Fabric" }, ta - 0.51, 2.75, tl - 0.05)
 	put({ n = "RadioKnob", s = "Cylinder", w = 0.1, h = 0.16, d = 0.16, c = "#e8e0c8", m = "SmoothPlastic" }, ta - 0.54, 2.62, tl + 0.18)
-	local sla, sll = aa + 0.6, al + 3.0
+	-- (On the chair's far side from Gus's prize board, so it never stands in front of it.)
+	local sla, sll = aa - 2.6, al + 1.4
 	put({ n = "LampFoot", s = "Cylinder", w = 0.14, h = 1.1, d = 1.1, rz = HALF_PI, c = "#2b2b2b", m = "Metal" }, sla, 0.07, sll)
-	put({ n = "LampPole", s = "Block", w = 0.14, h = 5.2, d = 0.14, c = BRASS_D, m = "Metal" }, sla, 2.7, sll)
-	put({ n = "LampShade", s = "Cylinder", w = 1.2, h = 1.6, d = 1.6, rz = HALF_PI, c = "#d8b878", m = "Fabric", t = 0.12 }, sla, 5.6, sll)
-	put({ n = "Bulb", s = "Ball", w = 0.4, h = 0.4, d = 0.4, c = "#ffd89a", m = "Neon", lamp = { colour = "#ffcf90", range = 20, brightness = 1.2 } }, sla, 5.35, sll)
+	put({ n = "LampPole", s = "Block", w = 0.14, h = 4.6, d = 0.14, c = BRASS_D, m = "Metal" }, sla, 2.4, sll)
+	put({ n = "LampShade", s = "Cylinder", w = 1.2, h = 1.6, d = 1.6, rz = HALF_PI, c = "#d8b878", m = "Fabric", t = 0.12 }, sla, 5.0, sll)
+	put({ n = "Bulb", s = "Ball", w = 0.4, h = 0.4, d = 0.4, c = "#ffd89a", m = "Neon", lamp = { colour = "#ffcf90", range = 20, brightness = 1.2 } }, sla, 4.75, sll)
 
 	-- ---- The table and two chairs, his supper, his log.
 	local tba, tbl = -hw + 14.5, 3.5
