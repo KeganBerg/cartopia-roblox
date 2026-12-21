@@ -485,6 +485,23 @@ local HOP_KINDS = {
 	screen = { "flood", "speaker", "flightcase", "vent", "flood", "camera" },
 }
 SkyRun.HOP_KINDS = HOP_KINDS
+-- The turns (about up) each kind may sit at: wall signs straight out or along the climb, loose
+-- loads and hung kit a little skewed. Kinds not listed stay square to the wall.
+local HOP_TURNS: { [string]: { number } } = {
+	neon = { 0, 0, HALF_PI },
+	blade = { 0, HALF_PI },
+	clock = { 0, HALF_PI },
+	bricks = { 0, 0.3, -0.35, HALF_PI },
+	planks = { 0.25, -0.3, HALF_PI },
+	cement = { 0, -0.3, 0.35, HALF_PI },
+	sitebox = { 0.3, -0.25, HALF_PI },
+	flightcase = { 0, 0.3, -0.3, HALF_PI },
+	speaker = { 0, 0.25, -0.25 },
+	dish = { 0.35, -0.35 },
+	camera = { 0, 0.3, -0.3 },
+	aircon = { 0, 0.2, -0.2 },
+}
+SkyRun.HOP_TURNS = HOP_TURNS
 local lastHop: string? = nil
 
 -- A hop stand on the climb: a little thing off the wall, at along a in band b, its look picked
@@ -506,10 +523,22 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		kind = kinds[pick % #kinds + 1]
 	end
 	lastHop = kind
+	-- Turned (Kegan, 2026-12-21: "different orientations as well, but still possible jumps"):
+	-- signs and clocks sometimes face along the climb, loose loads sit skewed. The mount stays
+	-- square to the wall; the gaps along stay fair (tests/skyrun).
+	local turns = HOP_TURNS[kind]
+	local turn = if turns then turns[1 + math.floor(hash(k, math.floor(f.fv), b * 5 + 31) * #turns) % #turns] else 0
+	local tc, ts = math.cos(turn), math.sin(turn)
+	local RY = ry + turn
+	-- A point at (da along, o2 out) of the prop, turned with it about its middle.
+	local function at(da: number, o2: number): (number, number)
+		local v = o2 - o
+		return facePoint(f, a + da * tc + outSign * v * ts, o - outSign * da * ts + v * tc)
+	end
 	-- A piece at along da (from a) and out o2 (from the wall), y; w along, d out.
 	local function bit(n: string, s: string, da: number, o2: number, y: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
-		local px, pz = facePoint(f, a + da, o2)
-		local q = put({ n = n, s = s, x = px, y = y, z = pz, w = w, h = h, d = d, ry = ry, c = c, m = m })
+		local px, pz = at(da, o2)
+		local q = put({ n = n, s = s, x = px, y = y, z = pz, w = w, h = h, d = d, ry = RY, c = c, m = m })
 		if extra then
 			for key, v in extra do
 				q[key] = v
@@ -519,8 +548,8 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	end
 	-- A round thing facing out from the wall (a cylinder's axis out), its middle at o2.
 	local function disc(n: string, da: number, o2: number, y: number, len: number, dia: number, c: string, m: string?, fine: boolean?)
-		local px, pz = facePoint(f, a + da, o2)
-		put({ n = n, s = "Cylinder", x = px, y = y, z = pz, w = len, h = dia, d = dia, ry = ry + HALF_PI, c = c, m = m, fine = fine })
+		local px, pz = at(da, o2)
+		put({ n = n, s = "Cylinder", x = px, y = y, z = pz, w = len, h = dia, d = dia, ry = RY + HALF_PI, c = c, m = m, fine = fine })
 	end
 	-- Its arm back to the wall, under it (t: how far the stand hangs down).
 	local function arm(t: number, c: string?)
@@ -564,7 +593,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 			bit("Clamp", "Block", s * 0.3, oOut - 0.4, under - 0.15, 0.5, 0.5, 0.5, "#78909c", "Metal", { fine = true })
 		end
 		if kind == "putlog" then
-			local i = stand("Putlog", x, z, top, A, O, 0.5, ry, "#a1887f", "WoodPlanks")
+			local i = stand("Putlog", x, z, top, A, O, 0.5, RY, "#a1887f", "WoodPlanks")
 			for _, s in { -1, 1 } do
 				-- Its boards' ends banded in steel.
 				bit("BoardBand", "Block", s * (A / 2 - 0.25), o, top - 0.25, 0.2, 0.56, O + 0.06, "#78909c", "Metal", { fine = true })
@@ -578,13 +607,13 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 			end
 		end
 		if kind == "bricks" then
-			local i = stand("Bricks", x, z, top, A, O, h, ry, "#b5523b", "Brick")
+			local i = stand("Bricks", x, z, top, A, O, h, RY, "#b5523b", "Brick")
 			for _, s in { -1, 1 } do
 				bit("Strap", "Block", s * A * 0.25, o, top - h / 2 + 0.02, 0.16, h + 0.08, O + 0.06, "#1e88e5", "Plastic", { fine = true })
 			end
 			return i
 		elseif kind == "planks" then
-			local i = stand("Planks", x, z, top, A, O, h, ry, "#d7a86e", "WoodPlanks")
+			local i = stand("Planks", x, z, top, A, O, h, RY, "#d7a86e", "WoodPlanks")
 			for j = 1, 3 do
 				bit("PlankSeam", "Block", 0, oOut + 0.02, top - j * h / 4, A - 0.1, 0.06, 0.06, "#8d6e63", "Wood", { fine = true })
 			end
@@ -593,11 +622,11 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 			end
 			return i
 		elseif kind == "cement" then
-			local i = stand("CementBags", x, z, top, A, O, h, ry, "#e0d6cc", "Fabric", nil, { text = "CEMENT", tc = "#5d4037", textFace = front })
+			local i = stand("CementBags", x, z, top, A, O, h, RY, "#e0d6cc", "Fabric", nil, { text = "CEMENT", tc = "#5d4037", textFace = front })
 			return i
 		end
 		-- A yellow steel site box, its lid's lip, handles and a padlock.
-		local i = stand("SiteBox", x, z, top, A, O, h, ry, "#fbc02d", "Metal", nil, { text = "SITE", tc = "#212121", textFace = front })
+		local i = stand("SiteBox", x, z, top, A, O, h, RY, "#fbc02d", "Metal", nil, { text = "SITE", tc = "#212121", textFace = front })
 		bit("Lid", "Block", 0, o, top - 0.3, A + 0.12, 0.36, O + 0.12, "#f9a825", "Metal")
 		bit("Padlock", "Block", 0, oOut + 0.15, top - 0.75, 0.5, 0.6, 0.2, "#9e9e9e", "Metal", { fine = true })
 		for _, s in { -1, 1 } do
@@ -638,13 +667,13 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	elseif kind == "aircon" then
 		-- A wall air-con unit: louvred front, a fan grille on top, a drip pipe and its badge.
 		local h = 2.4
-		local i = stand("WallAC", x, z, top, A, O, h, ry, "#cfd8dc", "Metal")
+		local i = stand("WallAC", x, z, top, A, O, h, RY, "#cfd8dc", "Metal")
 		for j = 1, 5 do
 			bit("Louvre", "Block", 0, oOut + 0.05, top - 0.35 - j * 0.32, A - 0.9, 0.1, 0.12, "#90a4ae", "Metal", { fine = true })
 		end
-		local fx, fz = facePoint(f, a + 0.6, o)
-		put({ n = "FanGrille", s = "Cylinder", x = fx, y = top + 0.04, z = fz, w = 0.08, h = 2.6, d = 2.6, ry = ry, rz = HALF_PI, c = "#455a64", m = "Metal" })
-		put({ n = "FanHub", s = "Cylinder", x = fx, y = top + 0.1, z = fz, w = 0.06, h = 0.6, d = 0.6, ry = ry, rz = HALF_PI, c = "#263238", m = "Metal", fine = true })
+		local fx, fz = at(0.6, o)
+		put({ n = "FanGrille", s = "Cylinder", x = fx, y = top + 0.04, z = fz, w = 0.08, h = 2.6, d = 2.6, ry = RY, rz = HALF_PI, c = "#455a64", m = "Metal" })
+		put({ n = "FanHub", s = "Cylinder", x = fx, y = top + 0.1, z = fz, w = 0.06, h = 0.6, d = 0.6, ry = RY, rz = HALF_PI, c = "#263238", m = "Metal", fine = true })
 		bit("Badge", "Block", -A / 2 + 0.7, oOut + 0.06, top - 0.25, 0.8, 0.25, 0.08, "#1565c0", "SmoothPlastic", { fine = true })
 		bit("DripPipe", "Block", A / 2 - 0.4, oOut - 0.4, top - h - 1.2, 0.15, 2.4, 0.15, "#eceff1", "Plastic", { fine = true })
 		mount(h, "#546e7a")
@@ -652,7 +681,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	elseif kind == "awning" then
 		-- A striped shop awning: stripes across it, a scalloped valance hanging off its front edge.
 		local cols = AWNINGS[(k + b) % #AWNINGS + 1]
-		local i = stand("Awning", x, z, top, A, O, 0.4, ry, cols[2], "Fabric")
+		local i = stand("Awning", x, z, top, A, O, 0.4, RY, cols[2], "Fabric")
 		local n = 5
 		for j = 0, n - 1, 2 do
 			bit("AwningStripe", "Block", -A / 2 + (j + 0.5) * A / n, o, top - 0.2, A / n + 0.06, 0.46, O + 0.06, cols[1], "Fabric")
@@ -665,7 +694,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		return i
 	elseif kind == "landing" then
 		-- A fire escape's landing: a steel grate, a kick plate, its drop ladder hanging under it.
-		local i = stand("FireLanding", x, z, top, A, O, 0.3, ry, "#3e2723", "DiamondPlate")
+		local i = stand("FireLanding", x, z, top, A, O, 0.3, RY, "#3e2723", "DiamondPlate")
 		bit("KickPlate", "Block", 0, oOut + 0.06, top - 0.45, A, 0.5, 0.1, "#4e342e", "Metal")
 		for _, s in { -1, 1 } do
 			bit("Stringer", "Block", s * (A / 2 - 0.15), o, top - 0.5, 0.3, 0.4, O - 0.1, "#4e342e", "Metal", { fine = true })
@@ -675,9 +704,9 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 			bit("DropRung", "Block", 0, oOut - 0.5, top - 0.9 - j * 1.1, 1.8, 0.15, 0.15, "#4e342e", "Metal", { fine = true })
 		end
 		-- A potted plant someone keeps out there.
-		local px, pz = facePoint(f, a - A / 2 + 0.7, oIn + 0.6)
-		put({ n = "Pot", s = "Cylinder", x = px, y = top + 0.35, z = pz, w = 0.7, h = 0.8, d = 0.8, ry = ry, rz = HALF_PI, c = "#bf5f3a", m = "Slate", fine = true })
-		put({ n = "Fern", s = "Egg", x = px, y = top + 0.9, z = pz, w = 1.1, h = 0.8, d = 1.1, ry = ry, c = "#689f38", m = "Grass", fine = true })
+		local px, pz = at(-A / 2 + 0.7, oIn + 0.6)
+		put({ n = "Pot", s = "Cylinder", x = px, y = top + 0.35, z = pz, w = 0.7, h = 0.8, d = 0.8, ry = RY, rz = HALF_PI, c = "#bf5f3a", m = "Slate", fine = true })
+		put({ n = "Fern", s = "Egg", x = px, y = top + 0.9, z = pz, w = 1.1, h = 0.8, d = 1.1, ry = RY, c = "#689f38", m = "Grass", fine = true })
 		mount(0.3, "#3e2723")
 		return i
 	elseif kind == "blade" then
@@ -685,7 +714,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		-- steel cap on top (what you land on) and neon down its outer edge.
 		local word = BLADE_WORDS[(k + b) % #BLADE_WORDS + 1]
 		local hue = NEON_HUES[(k * 3 + b) % #NEON_HUES + 1]
-		local i = stand("SignCap", x, z, top, A, O, 0.7, ry, "#212121", "Metal")
+		local i = stand("SignCap", x, z, top, A, O, 0.7, RY, "#212121", "Metal")
 		local ph = 2.6 - 0.7
 		local stacked = table.concat(string.split(word, ""), "\n")
 		local tall = ph + 3.2
@@ -704,21 +733,21 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		return i
 	elseif kind == "clock" then
 		-- A bracket clock: a box with a round face out from the wall, its hands at ten to two.
-		local i = stand("ClockBox", x, z, top, A, O, 2.6, ry, "#1b5e20", "Metal")
+		local i = stand("ClockBox", x, z, top, A, O, 2.6, RY, "#1b5e20", "Metal")
 		bit("ClockTrim", "Block", 0, o, top - 0.2, A + 0.12, 0.3, O + 0.12, "#c9a227", "Metal")
 		disc("ClockRim", 0, oOut + 0.06, top - 1.35, 0.12, 2.1, "#c9a227", "Metal")
 		disc("ClockFace", 0, oOut + 0.14, top - 1.35, 0.06, 1.8, "#fffde7", "SmoothPlastic")
 		for _, hnd in { { 1.05, 0.75 }, { -0.95, 0.55 } } do
 			-- (A hand turned rz in the face's plane: its own y then points along -sin rz, up cos rz.)
 			local ang, len = hnd[1], hnd[2]
-			local hx, hz = facePoint(f, a - math.sin(ang) * len / 2, oOut + 0.2)
-			put({ n = "ClockHand", s = "Block", x = hx, y = top - 1.35 + math.cos(ang) * len / 2, z = hz, w = 0.1, h = len, d = 0.04, ry = ry, rz = ang, c = "#212121", m = "Metal", fine = true })
+			local hx, hz = at(-math.sin(ang) * len / 2, oOut + 0.2)
+			put({ n = "ClockHand", s = "Block", x = hx, y = top - 1.35 + math.cos(ang) * len / 2, z = hz, w = 0.1, h = len, d = 0.04, ry = RY, rz = ang, c = "#212121", m = "Metal", fine = true })
 		end
 		mount(2.6, "#c9a227")
 		return i
 	elseif kind == "vent" then
 		-- An exhaust hood: a slatted grille out front, a round duct back into the wall.
-		local i = stand("VentHood", x, z, top, A, O, 2, ry, "#9e9e9e", "Metal")
+		local i = stand("VentHood", x, z, top, A, O, 2, RY, "#9e9e9e", "Metal")
 		for j = -2, 2 do
 			bit("VentSlat", "Block", j * 0.8, oOut + 0.05, top - 1.05, 0.14, 1.4, 0.1, "#616161", "Metal", { fine = true })
 		end
@@ -730,7 +759,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		return i
 	elseif kind == "dish" then
 		-- A satellite dish's mount: a box of kit, the dish below it looking out over the city.
-		local i = stand("DishBox", x, z, top, A, O, 1.4, ry, "#eceff1", "Metal")
+		local i = stand("DishBox", x, z, top, A, O, 1.4, RY, "#eceff1", "Metal")
 		bit("DishArm", "Block", 0, oOut - 0.6, top - 2.2, 0.3, 1.6, 0.3, "#90a4ae", "Metal", { fine = true })
 		disc("Dish", 0, oOut - 0.1, top - 2.9, 0.25, 2.2, "#fafafa", "SmoothPlastic")
 		disc("DishFeed", 0, oOut + 0.6, top - 2.9, 1.2, 0.18, "#616161", "Metal", true)
@@ -738,7 +767,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		mount(1.4, "#90a4ae")
 		return i
 	elseif kind == "flood" then
-		local i = stand("Floodlight", x, z, top, A, O, 2.2, ry, "#263238", "Metal")
+		local i = stand("Floodlight", x, z, top, A, O, 2.2, RY, "#263238", "Metal")
 		bit("FloodGlass", "Block", 0, oOut + 0.06, top - 1.1, 3.6, 1.6, 0.1, "#e1f5fe", "Neon", { fine = true })
 		bit("FloodBezel", "Block", 0, oOut + 0.03, top - 1.1, 4.0, 1.9, 0.06, "#37474f", "Metal", { fine = true })
 		for _, s in { -1, 1 } do
@@ -751,7 +780,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 		return i
 	elseif kind == "speaker" then
 		-- A stage speaker cabinet hung for the screen's shows: two cones, steel corners, handles.
-		local i = stand("Speaker", x, z, top, A, O, 2.6, ry, "#1b1b1b", "Fabric")
+		local i = stand("Speaker", x, z, top, A, O, 2.6, RY, "#1b1b1b", "Fabric")
 		for _, s in { -1, 1 } do
 			disc("Cone", s * 1.05, oOut + 0.05, top - 1.3, 0.1, 1.7, "#424242", "Rubber")
 			disc("DustCap", s * 1.05, oOut + 0.1, top - 1.3, 0.1, 0.55, "#616161", "Metal", true)
@@ -765,7 +794,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	elseif kind == "flightcase" then
 		-- A road crew's flight case: aluminium edges, latches, stencilled.
 		local cases = { "STAGE 2", "LIGHTS", "SCREEN", "CABLES" }
-		local i = stand("FlightCase", x, z, top, A, O, 1.8, ry, "#37474f", "Metal", nil, { text = cases[(k + b) % #cases + 1], tc = "#eceff1", textFace = front })
+		local i = stand("FlightCase", x, z, top, A, O, 1.8, RY, "#37474f", "Metal", nil, { text = cases[(k + b) % #cases + 1], tc = "#eceff1", textFace = front })
 		for _, s in { -1, 1 } do
 			bit("CaseEdge", "Block", s * (A / 2 - 0.05), oOut - 0.05, top - 0.9, 0.16, 1.84, 0.16, "#cfd8dc", "Metal", { fine = true })
 			bit("Latch", "Block", s * 1.2, oOut + 0.06, top - 0.25, 0.4, 0.3, 0.1, "#bdbdbd", "Metal", { fine = true })
@@ -777,7 +806,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	elseif kind == "camera" then
 		-- A camera platform for the screen's live shots: a steel deck, the camera on its head
 		-- hanging under the front, pointing out over the city.
-		local i = stand("CameraDeck", x, z, top, A, O, 0.6, ry, "#455a64", "DiamondPlate")
+		local i = stand("CameraDeck", x, z, top, A, O, 0.6, RY, "#455a64", "DiamondPlate")
 		bit("CamHead", "Block", 0, oOut - 0.8, top - 1.2, 0.6, 0.6, 0.6, "#212121", "Metal", { fine = true })
 		bit("CamBody", "Block", 0, oOut - 0.2, top - 1.9, 1.2, 1.0, 2.0, "#263238", "Metal")
 		disc("Lens", 0, oOut + 0.95, top - 1.9, 0.5, 0.8, "#111111", "Glass")
@@ -788,7 +817,7 @@ local function hopStand(f: Face, a: number, b: number, top: number, theme: strin
 	-- (billboard, "neon") A neon sign box: a lit word on its face, a steel frame round it.
 	local hue = NEON_HUES[(k - 1) % #NEON_HUES + 1]
 	local body = ({ "#263238", "#311b92", "#4a148c", "#004d40" })[(k + b) % 4 + 1]
-	local i = stand("NeonBox", x, z, top, A, O, 2.6, ry, body, "Metal")
+	local i = stand("NeonBox", x, z, top, A, O, 2.6, RY, body, "Metal")
 	bit("NeonFace", "Block", 0, oOut + 0.06, top - 1.3, 4, 1.8, 0.1, hue, "Neon", { text = NEON_WORDS[(k + b * 3) % #NEON_WORDS + 1], tc = "#ffffff", textFace = front, sign = true })
 	bit("NeonFrame", "Block", 0, oOut + 0.04, top - 0.25, A, 0.2, 0.1, "#b0bec5", "Metal", { fine = true })
 	bit("NeonFrame", "Block", 0, oOut + 0.04, top - 2.35, A, 0.2, 0.1, "#b0bec5", "Metal", { fine = true })
