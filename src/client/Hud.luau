@@ -1522,7 +1522,16 @@ function Hud.start()
 		end
 	end
 	local coverKey = ""
+	-- The open menu, for client/MenuTouch (Roblox's touch controls step aside under it).
+	local openRef = Ui.new("ObjectValue", { Name = "OpenMenu", Parent = gui })
 	coverHud = function()
+		local shown = if typeof(open) == "Instance" and (open :: Instance).Parent then open :: Instance else nil
+		-- (pcall: the preview emulator can't set a Ref to nothing.)
+		pcall(function()
+			if openRef.Value ~= shown then
+				openRef.Value = shown
+			end
+		end)
 		local at, size = sheetBox()
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
 		local drive = phoneDrive()
