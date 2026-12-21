@@ -21,6 +21,9 @@ local Cove = shared("Cove")
 local Landscape = shared("Landscape")
 
 local K = Cove.kit
+-- (Studs per unit of the ship's plan: her frames draw her this much bigger. An offset in studs
+-- from a spot given in her units goes in as studs / SIZE.)
+local SIZE = Cove.SIZE
 local put, beam, rope, hash = K.put, K.beam, K.rope, K.hash
 local rotX, rotY, rotZ, mul, ypr = K.rotX, K.rotY, K.rotZ, K.mul, K.ypr
 local ID = K.ID
@@ -280,7 +283,7 @@ local function deck(list: { Piece }, half: string, s0: number, s1: number, rise:
 		end
 		local y0, y1 = Cove.depth(a0) + rise - 0.3, Cove.depth(a1) + rise - 0.3
 		local c = if i % 5 == 0 then "#7a6248" elseif i % 2 == 0 then "#6e573f" else "#765e44"
-		beam(list, f, "Deck", "Block", a0 - base, y0, w, a1 - base, y1, w, 0.6, c, "Wood", { solid = true }, width - 0.06)
+		beam(list, f, "Deck", "Block", a0 - base, y0, w, a1 - base, y1, w, 0.6, c, "Wood", { solid = true }, width - 0.06 / SIZE)
 	end
 end
 
@@ -290,7 +293,9 @@ local function decks(list: { Piece })
 	deck(list, "bow", 64, 76, 0)
 	deck(list, "bow", 76, 88, 0)
 	deck(list, "bow", 88, 98, 0)
-	deck(list, "bow", 98, Cove.FORECASTLE.s0 + 0.3, 0)
+	-- (Narrowing toward the bow: in short lengths, so each reaches out to her sides.)
+	deck(list, "bow", 98, 103, 0)
+	deck(list, "bow", 103, Cove.FORECASTLE.s0 + 0.3, 0)
 	deck(list, "bow", Cove.FORECASTLE.s0, 116, Cove.FORECASTLE.rise)
 	deck(list, "bow", 116, 122.5, Cove.FORECASTLE.rise)
 	-- The forecastle's front wall: a door and two little windows.
@@ -313,11 +318,17 @@ local function decks(list: { Piece })
 			put(list, f, "PortRim", "Cylinder", a - 0.36, y + 3, u, ID, 0.2, 2, 2, BRASS, "Metal")
 		end
 		-- Steps up to the forecastle at each side (rising toward it, along their stringer).
+		-- (Eight treads, each about a stud up at her size: a walk, not a jump.)
+		local n = 8
 		for _, side in { -1, 1 } do
-			for k = 0, 4 do
-				put(list, f, "Step", "Block", a - 1 - (4 - k) * 0.9, y + 0.5 + k, side * (b - 2), ID, 1, 0.35, 2.6, "#6e573f", "Wood", { solid = true })
+			for k = 0, n - 1 do
+				-- (Each tread up from the deck under it: the deck rises toward the bow.)
+				local ak = a - 0.55 - (n - 1 - k) * 1.0
+				local under = Cove.depth(ak + Cove.BREAK_BOW)
+				local top = under + (y + rise - under) * (k + 1) / (n + 1)
+				put(list, f, "Step", "Block", ak, top - 0.175, side * (b - 2), ID, 1.06, 0.35, 2.6, "#6e573f", "Wood", { solid = true })
 			end
-			beam(list, f, "Stringer", "Block", a - 5.4, y, side * (b - 0.6), a, y + rise, side * (b - 0.6), 0.4, WOOD_DARK, "Wood", nil, 0.3)
+			beam(list, f, "Stringer", "Block", a - n - 0.4, y, side * (b - 0.6), a, y + rise, side * (b - 0.6), 0.4, WOOD_DARK, "Wood", nil, 0.3)
 		end
 		-- A rail along the forecastle's front edge, gaps over the steps.
 		for _, part in { { -b + 3.5, -1 }, { 1, b - 3.5 } } do
@@ -346,6 +357,10 @@ end
 -- The captain's cabin (under the quarterdeck): its front wall and door onto the landing, and inside.
 
 local function cabin(list: { Piece })
+	-- (The decks are laid straight from end to end: their top at s, between the ends' heights.)
+	local function laid(s0: number, s2: number, at: number): number
+		return Cove.depth(s0) + (Cove.depth(s2) - Cove.depth(s0)) * (at - s0) / (s2 - s0)
+	end
 	local f = Cove.STERN
 	local base = Cove.BREAK_STERN
 	local q = Cove.QUARTER
@@ -386,7 +401,7 @@ local function cabin(list: { Piece })
 	-- bookshelf, a globe, a hanging lamp, her coat on a peg.
 	local da = (q.s0 + q.s1) / 2 - base
 	local dw = 2.5
-	local desk = K.sub(f, da, y, dw)
+	local desk = K.sub(f, da, y, dw, nil, 1)
 	put(list, desk, "Desk", "Block", 0, 2.6, 0, ID, 2.8, 0.3, 4.4, "#4a2f1c", "Wood", { solid = true })
 	for _, c in { { -1.2, -2 }, { 1.2, -2 }, { -1.2, 2 }, { 1.2, 2 } } do
 		put(list, desk, "DeskLeg", "Block", c[1], 1.25, c[2], ID, 0.35, 2.5, 0.35, "#3a2416", "Wood")
@@ -401,22 +416,22 @@ local function cabin(list: { Piece })
 	put(list, desk, "Flame", "Ball", -0.9, 3.5, 1.9, ID, 0.18, 0.3, 0.18, "#ffcc55", "Neon", { light = { colour = "#ffb347", range = 12, brightness = 1 } })
 	put(list, desk, "Compass", "Cylinder", 0.8, 2.82, 0.0, UP, 0.12, 0.7, 0.7, BRASS, "Metal")
 	fine(false)
-	local chair = K.sub(f, da - 2.6, y, dw, rotY(math.pi / 2))
+	local chair = K.sub(f, da - 2.6 / SIZE, y, dw, rotY(math.pi / 2), 1)
 	put(list, chair, "Seat", "Block", 0, 1.7, 0, ID, 1.8, 0.3, 1.8, "#6b1f1f", "Fabric")
 	put(list, chair, "Back", "Block", 0, 2.9, 0.8, ID, 1.8, 2.2, 0.25, "#3a2416", "Wood")
 	for _, c in { { -0.75, -0.75 }, { 0.75, -0.75 }, { -0.75, 0.75 }, { 0.75, 0.75 } } do
 		put(list, chair, "ChairLeg", "Block", c[1], 0.8, c[2], ID, 0.25, 1.6, 0.25, "#3a2416", "Wood")
 	end
 	-- (Across the cabin.)
-	local cot = K.sub(f, da + 0.5, y, -4.6)
+	local cot = K.sub(f, da + 0.5, y, -4.6, nil, 1)
 	put(list, cot, "Cot", "Block", 0, 1.4, 0, ID, 5, 0.6, 2.4, "#4a2f1c", "Wood", { solid = true })
 	put(list, cot, "Blanket", "Block", 0.4, 1.8, 0, ID, 3.8, 0.25, 2.3, "#2b3f63", "Fabric")
 	put(list, cot, "Pillow", "Ball", -1.9, 1.95, 0, ID, 0.9, 0.5, 1.6, "#e9e2cf", "Fabric")
-	local chest = K.sub(f, s1 - base - 1.6, y, -4.4)
+	local chest = K.sub(f, s1 - base - 1.6, y, -4.4, nil, 1)
 	put(list, chest, "SeaChest", "Block", 0, 0.8, 0, ID, 1.6, 1.6, 2.6, "#5a3a20", "Wood", { solid = true })
 	put(list, chest, "ChestBand", "Block", 0, 0.8, -0.8, ID, 1.7, 1.7, 0.2, IRON, "Metal")
 	put(list, chest, "ChestBand", "Block", 0, 0.8, 0.8, ID, 1.7, 1.7, 0.2, IRON, "Metal")
-	local shelf = K.sub(f, s0 - base + 1.2, y, -4.2)
+	local shelf = K.sub(f, s0 - base + 1.2, y, -4.2, nil, 1)
 	put(list, shelf, "Shelf", "Block", 0, 2.4, 0, ID, 0.8, 4.8, 3.2, "#3a2416", "Wood")
 	fine(true)
 	for k = 0, 2 do
@@ -424,7 +439,7 @@ local function cabin(list: { Piece })
 			put(list, shelf, "Book", "Block", 0.35, 0.9 + k * 1.5, -1.25 + j * 0.5, rotX((hash(k, j, 1) - 0.5) * 0.15), 0.6, 1 + 0.3 * hash(k, j, 2), 0.35, ({ "#7a1f1f", "#1f3f7a", "#2f5a2f", "#6b4a1f" })[1 + (k + j) % 4], "Fabric")
 		end
 	end
-	local globe = K.sub(f, s0 - base + 1.4, y, 4.4)
+	local globe = K.sub(f, s0 - base + 1.4, y, 4.4, nil, 1)
 	put(list, globe, "GlobeStand", "Cylinder", 0, 1, 0, UP, 2, 0.3, 0.3, "#3a2416", "Wood")
 	put(list, globe, "Globe", "Ball", 0, 2.6, 0, ID, 1.6, 1.6, 1.6, "#3f7fa8", "SmoothPlastic")
 	put(list, globe, "GlobeLand", "Ball", 0.15, 2.75, 0.1, ID, 1.62, 0.9, 1.0, "#c8b27a", "SmoothPlastic")
@@ -436,8 +451,9 @@ local function cabin(list: { Piece })
 	put(list, lamp, "Lamp", "Cylinder", 0, -1.2, 0, UP, 1, 0.8, 0.8, "#ffcf6e", "Neon", { t = 0.3, light = { colour = "#ffb347", range = 20, brightness = 1.3 } })
 	put(list, lamp, "LampCap", "Cylinder", 0, -0.6, 0, UP, 0.25, 1, 1, BRASS, "Metal")
 	-- Her coat on a peg by the door.
-	put(list, f, "Coat", "Block", a - 0.5, y + 4.8, -b + 1.4, rotY(0.1), 0.4, 3.2, 1.5, "#4a1414", "Fabric")
-	put(list, f, "Hat", "Ball", a - 0.6, y + 6.6, -b + 1.4, ID, 1.6, 0.6, 1.2, "#1a1a1a", "Fabric")
+	local peg = K.sub(f, a - 0.5 / SIZE, y, -b + 1.4, nil, 1)
+	put(list, peg, "Coat", "Block", 0, 4.8, 0, rotY(0.1), 0.4, 3.2, 1.5, "#4a1414", "Fabric")
+	put(list, peg, "Hat", "Ball", -0.1, 6.6, 0, ID, 1.6, 0.6, 1.2, "#1a1a1a", "Fabric")
 	-- The doubloon on the desk (tag item:d2: gone once taken).
 	local dx, dy, dz = K.at(desk, 0.2, 2.9, -0.2)
 	Wreck.coin(list, dx, dy, dz, "d2")
@@ -445,25 +461,28 @@ local function cabin(list: { Piece })
 	local la = (q.s1 + 16) / 2 - base
 	for _, side in { -1, 1 } do
 		local bb = Cove.beam(13.5) * Cove.section(1) - 0.6
-		put(list, f, "LandingRail", "Block", la, y + 1.4, side * (bb - 0.1), ID, 5, 0.35, 0.3, WOOD_PALE, "Wood", { solid = true })
+		local ly = laid(q.s1, 16, la + base)
+		put(list, f, "LandingRail", "Block", la, ly + 1.4, side * (bb - 0.1), ID, 5, 0.35, 0.3, WOOD_PALE, "Wood", { solid = true })
 		for _, da2 in { -2.2, 0, 2.2 } do
-			put(list, f, "Baluster", "Block", la + da2, y + 0.35, side * (bb - 0.1), ID, 0.3, 2.1, 0.3, WOOD_PALE, "Wood")
+			put(list, f, "Baluster", "Block", la + da2, laid(q.s1, 16, la + da2 + base) + 0.65, side * (bb - 0.1), ID, 0.3, 1.5, 0.3, WOOD_PALE, "Wood")
 		end
 	end
 	-- The landing's forward edge: a rail with a gap at the ladder (port side).
-	put(list, f, "LandingRail", "Block", 16 - base - 0.2, y + 1.4, 2.6, ID, 0.3, 0.35, 11, WOOD_PALE, "Wood", { solid = true })
+	local fy = laid(q.s1, 16, 15.8)
+	put(list, f, "LandingRail", "Block", 16 - base - 0.2, fy + 1.4, 2.6, ID, 0.3, 0.35, 11, WOOD_PALE, "Wood", { solid = true })
 	for w = -2.5, 8, 2.1 do
-		put(list, f, "Baluster", "Block", 16 - base - 0.2, y + 0.7, w, ID, 0.3, 1.4, 0.3, WOOD_PALE, "Wood", { solid = true })
+		put(list, f, "Baluster", "Block", 16 - base - 0.2, fy + 0.7, w, ID, 0.3, 1.4, 0.3, WOOD_PALE, "Wood", { solid = true })
 	end
 	-- The quarterdeck's wheel and binnacle, its rail.
-	local qd = K.sub(f, (q.s0 + q.s1) / 2 - base + 1.5, Cove.depth(5) + q.rise, 0)
+	local sq = (q.s0 + q.s1) / 2 + 1.5
+	local qd = K.sub(f, sq - base, laid(q.s0, q.s1 + 0.3, sq) + q.rise, 0)
 	put(list, qd, "WheelPost", "Block", 0, 0.95, 0, ID, 0.6, 3.3, 0.8, "#4a2f1c", "Wood")
 	put(list, qd, "Wheel", "Cylinder", 0.4, 2.8, 0, ID, 0.25, 3, 3, "#5a3a20", "Wood")
 	for k = 0, 7 do
 		local ang = k / 8 * math.pi * 2
 		put(list, qd, "Spoke", "Block", 0.4, 2.8 + math.sin(ang) * 1.8, math.cos(ang) * 1.8, rotX(ang), 0.2, 0.25, 1.1, "#5a3a20", "Wood")
 	end
-	put(list, qd, "Binnacle", "Cylinder", 2.4, 0.85, 0, UP, 3.1, 1, 1, BRASS, "Metal")
+	put(list, qd, "Binnacle", "Cylinder", 2.4, 0.85 + laid(q.s0, q.s1 + 0.3, sq + 2.4) - laid(q.s0, q.s1 + 0.3, sq), 0, UP, 3.1, 1, 1, BRASS, "Metal")
 end
 
 -- A doubloon (or the key) lying where it's taken from, with a glint (tag item:<id>).
@@ -575,14 +594,16 @@ local function hops(list: { Piece }, course: string, hl: { any }, overAt: (any) 
 		elseif look == "crates" or look == "crate" or look == "stack" then
 			-- (In the hold, on down into the water.)
 			local hold = course == "hold"
-			local hgt = if look == "stack" then h.y + 1 elseif hold and look == "crate" then math.max(3.6, h.y - Cove.WATER + 0.6) else 3.6
+			-- (In the hold, a crate or a stack stands on her bottom under the water.)
+			local floor = if hold then Cove.holdFloor(h.x, h.z) - 0.3 else nil
+			local hgt = if floor and look == "crate" then h.y - floor elseif look == "stack" or look == "crates" then 3.6 else 3.6
 			local p = hit(list, h, course, i, "#8a6a45", "WoodPlanks", 0.5)
 			p.t = 1
 			local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
-			crate(list, f, math.min(h.w, h.d), math.min(hgt, h.y - Cove.WATER + 1), i, tag)
+			crate(list, f, math.min(h.w, h.d), hgt, i, tag)
 			if look == "crates" or look == "stack" then
 				-- A second crate under it, turned (the stack reaches down into the water).
-				crate(list, K.sub(f, 0.3, -3.6, 0.2, rotY(0.35)), math.min(h.w, h.d) + 0.6, if hold then math.max(4, h.y - 3 - Cove.WATER) else 4, i + 50, tag)
+				crate(list, K.sub(f, 0.3, -3.6, 0.2, rotY(0.35)), math.min(h.w, h.d) + 0.6, if floor then math.max(4, h.y - 3.6 - floor) else 4, i + 50, tag)
 			end
 			if look == "stack" then
 				-- The checkpoint: the Saltwind's flag nailed to a pole on it.
@@ -594,12 +615,13 @@ local function hops(list: { Piece }, course: string, hl: { any }, overAt: (any) 
 		elseif look == "barrel" or look == "barrels" then
 			local p = hit(list, h, course, i, "#6e4d2c", "Wood", 0.3)
 			p.t = 1
-			barrel(list, h.x, h.y, h.z, h.w, math.max(3, h.y - Cove.WATER + 0.5), tag)
+			barrel(list, h.x, h.y, h.z, h.w, if course == "hold" then h.y - Cove.holdFloor(h.x, h.z) + 0.3 else 3, tag)
 			if look == "barrels" then
 				for k = 1, 3 do
 					local a = k * 2.1 + i
 					local top = h.y - 0.9 - 0.4 * k
-					barrel(list, h.x + math.cos(a) * (h.w * 0.9), top, h.z + math.sin(a) * (h.w * 0.9), h.w * 0.8, if course == "hold" then math.max(3, top - Cove.WATER + 0.4) else 3, nil, true)
+					local bx, bz = h.x + math.cos(a) * (h.w * 0.9), h.z + math.sin(a) * (h.w * 0.9)
+					barrel(list, bx, top, bz, h.w * 0.8, if course == "hold" then top - Cove.holdFloor(bx, bz) + 0.3 else 3, nil, true)
 				end
 			end
 		elseif look == "keel" or look == "plank" or look == "grating" or look == "cannon" or look == "shelf" or look == "mast" or look == "beam" then
@@ -612,6 +634,15 @@ local function hops(list: { Piece }, course: string, hl: { any }, overAt: (any) 
 				put(list, f, "Spar", "Cylinder", 0, 0, 0, rotY(math.pi / 2), h.d + 1, h.w + 0.2, h.w + 0.2, "#5a4026", "Wood", { tag = tag })
 				put(list, f, "SparBand", "Cylinder", 0, 0, -h.d * 0.3, rotY(math.pi / 2), 0.4, h.w + 0.4, h.w + 0.4, IRON, "Metal", { tag = tag })
 				put(list, f, "SparEnd", "Block", 0, 0, h.d / 2 + 0.6, ypr(0, 0, 0.6), h.w * 0.7, h.w * 0.7, 0.6, WOOD_PALE, "Wood")
+				if course == "hold" then
+					-- (Fallen across two wrecked crates standing on her bottom.)
+					for _, e in { -1, 1 } do
+						local cx, _, cz = K.at(f, 0, 0, e * (h.d / 2 - 1.2))
+						local floor = Cove.holdFloor(cx, cz) - 0.3
+						local top = h.y - h.w + 0.1
+						crate(list, K.frame(cx, top, cz, rotY(h.yaw + e * 0.2)), 2.6, top - floor, i + 70 + e, tag)
+					end
+				end
 			elseif look == "grating" then
 				local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
 				fine(true)
@@ -648,7 +679,8 @@ local function hops(list: { Piece }, course: string, hl: { any }, overAt: (any) 
 				-- The keel's splintered end sticking up out of the water.
 				local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
 				put(list, f, "Splinter", "Wedge", 0, 0.6, h.d / 2 + 0.6, ID, h.w * 0.8, 1.2, 1.2, WOOD_PALE, "Wood")
-				put(list, f, "Under", "Block", 0, -3.4, 0, ID, h.w - 0.2, 6, h.d - 0.4, "#3a2a1c", "Wood")
+				local deep = h.y - Cove.holdFloor(h.x, h.z) + 0.3
+				put(list, f, "Under", "Block", 0, -0.4 - (deep - 0.4) / 2, 0, ID, h.w - 0.2, deep - 0.4, h.d - 0.4, "#3a2a1c", "Wood")
 			end
 		elseif look == "net" or look == "hang" or look == "cask" or look == "block" then
 			local f = K.frame(h.x, h.y, h.z, rotY(h.yaw))
@@ -827,11 +859,12 @@ local function masts(list: { Piece })
 		end
 		-- Shrouds: from the chain plates at the hull's side up to the top's rim, ratlines across.
 		for _, side in { -1, 1 } do
-			local tops = { { m.top, 4.2 }, { m.cross, 2.6 } }
+			-- (Up to the platforms' rims: those are a player's size, not the ship's.)
+			local tops = { { m.top, 4.2 / SIZE }, { m.cross, 2.6 / SIZE } }
 			for j, tp in tops do
 				local topY = foot + tp[1]
 				local lowY = if j == 1 then Cove.depth(m.s) + bulwark(m.s) else foot + m.top
-				local lowW = if j == 1 then side * (Cove.beam(m.s) * Cove.section(1) + 0.4) else side * 4.2
+				local lowW = if j == 1 then side * (Cove.beam(m.s) * Cove.section(1) + 0.4) else side * 4.2 / SIZE
 				local lines = {}
 				for k = -1.5, 1.5, 1 do
 					local x1, y1, z1 = a + k * 1.6, lowY, lowW
@@ -879,11 +912,13 @@ local function masts(list: { Piece })
 			local mx, _, mz = Cove.mastAt(mm, mm.cross)
 			local f2 = K.frame(mx, yard.y - 0.95, mz, rotY(yard.yaw))
 			-- (The port half is the hop; the starboard half the rest of the yard.)
-			put(list, f2, "Yard", "Cylinder", 0, 0, 0, ID, 30, 1.9, 1.9, "#5a4026", "Wood", { solid = true })
+			put(list, f2, "Yard", "Cylinder", 0, 0, 0, ID, 30 * SIZE, 1.9, 1.9, "#5a4026", "Wood", { solid = true })
 			for k = 1, 6 do
-				local u = (k - 3.5) * 4.3
-				local len = 5 + 7 * hash(k, 9, 2)
-				put(list, f2, "Topsail", "Block", u, -0.4 - len / 2, 0.85, ypr(0, 0.08 + (hash(k, 9, 3) - 0.5) * 0.2, 0), 4.1, len, 0.12, CANVAS[1 + k % #CANVAS], "Fabric", { t = 0.05 })
+				local u = (k - 3.5) * 4.3 * SIZE
+				local len = (5 + 7 * hash(k, 9, 2)) * SIZE
+				-- (Hung from its top edge, just under the yard.)
+				local pitch = 0.08 + (hash(k, 9, 3) - 0.5) * 0.2
+				put(list, f2, "Topsail", "Block", u, -0.4 - math.cos(pitch) * len / 2, 0.85 - math.sin(pitch) * len / 2, ypr(0, pitch, 0), 4.1 * SIZE, len, 0.12, CANVAS[1 + k % #CANVAS], "Fabric", { t = 0.05 })
 			end
 		end
 	end
@@ -937,7 +972,7 @@ local function masts(list: { Piece })
 		put(list, g, "Lashing", "Cylinder", BOOM_A, BOOM_UP, 0, rotY(math.pi / 2), 0.9, 1.1, 1.1, "#6b5a3e", "Fabric")
 		for _, w in { BOOM_W0 + 0.5, BOOM_W1 - 0.4 } do
 			put(list, g, "MastBand", "Cylinder", BOOM_A, BOOM_UP, w, rotY(math.pi / 2), 0.35, 1.1, 1.1, IRON, "Metal")
-			rope(list, g, 0, mm.h - mm.cross - 0.3, 0, BOOM_A, BOOM_UP + 0.3, w, 0.2, true)
+			rope(list, g, 0, (mm.h - mm.cross) * SIZE - 0.3, 0, BOOM_A, BOOM_UP + 0.3, w, 0.2, true)
 		end
 	end
 	-- The stay the hanging spars ride on, and the forestay down to the bowsprit.
@@ -952,10 +987,14 @@ local function masts(list: { Piece })
 		local a = s - Cove.BREAK_BOW
 		local y = Cove.depth(s) + Cove.FORECASTLE.rise
 		local tip = K.sub(f, a, y, 0, K.rotZ(0.3))
-		put(list, tip, "Bowsprit", "Cylinder", 9, 0, 0, ID, 20, 1.6, 1.6, "#5a4026", "Wood", { solid = true })
-		put(list, tip, "JibBoom", "Cylinder", 24, 0.4, 0, ID, 12, 0.9, 0.9, "#5a4026", "Wood")
-		put(list, tip, "SpritBand", "Cylinder", 18.5, 0, 0, ID, 0.4, 1.9, 1.9, IRON, "Metal")
-		local fx, fy, fz = K.at(tip, 30, 0.4, 0)
+		-- (Snapped off short, its jib boom gone: whole, at her size, it ran into the cliff.)
+		put(list, tip, "Bowsprit", "Cylinder", 6, 0, 0, ID, 14, 1.6, 1.6, "#5a4026", "Wood", { solid = true })
+		put(list, tip, "SpritBand", "Cylinder", 10.5, 0, 0, ID, 0.4, 1.9, 1.9, IRON, "Metal")
+		for k = 0, 3 do
+			local ang = k / 4 * math.pi * 2 + 0.4
+			put(list, tip, "Jag", "Wedge", 13.3, math.cos(ang) * 0.4, math.sin(ang) * 0.4, ypr(0, 0, -math.pi / 2), 0.5, 0.9 + 0.6 * hash(k, 7), 0.5, WOOD_PALE, "Wood")
+		end
+		local fx, fy, fz = K.at(tip, 12.6, 0.4, 0)
 		local hx, hy, hz = Cove.mastAt(fm, fm.h - 1)
 		rope(list, nil, hx, hy, hz, fx, fy, fz, 0.3, true)
 		-- The figurehead: a sea-maiden in gilt under the bowsprit, arms back, hair streaming.
@@ -995,7 +1034,7 @@ local function props(list: { Piece })
 		return K.sub(f, s - Cove.BREAK_BOW, Cove.depth(s) + (rise or 0), w)
 	end
 	-- Cannons along the bow's bulwarks, run out through the ports.
-	for _, s in { 70, 79, 97 } do
+	for _, s in { 70, 79, 88 } do
 		for _, side in { -1, 1 } do
 			local b = Cove.beam(s) * Cove.section(1)
 			local g = K.sub(onDeck(s, side * (b - 2.2)), 0, 0, 0, rotY(if side > 0 then 0 else math.pi))
@@ -1043,9 +1082,9 @@ local function props(list: { Piece })
 		fine(false)
 	end
 	do
-		local x, y, z = Cove.world("bow", 86, Cove.depth(86) + 3.1, 7)
+		local x, y, z = Cove.world("bow", 86, Cove.depth(86) + 3.1 / SIZE, 7)
 		barrel(list, x, y, z, 2.4, 3.1, nil, true)
-		local x2, y2, z2 = Cove.world("bow", 87.5, Cove.depth(87.5) + 3.1, 4.8)
+		local x2, y2, z2 = Cove.world("bow", 87.5, Cove.depth(87.5) + 3.1 / SIZE, 4.8)
 		barrel(list, x2, y2, z2, 2.4, 3.1, nil, true)
 		local cr = onDeck(103, 4.5)
 		crate(list, K.sub(cr, 0, 3, 0, rotY(0.3)), 3, 3, 7, nil, true)
@@ -1060,7 +1099,7 @@ local function props(list: { Piece })
 		put(list, note, "Nail", "Ball", 0, 0.8, -0.05, ID, 0.15, 0.15, 0.15, IRON, "Metal")
 	end
 	-- A lantern on the forecastle rail (lit), and one on the stern's quarterdeck.
-	for _, spot in { { "bow", 119, -3.5, Cove.FORECASTLE.rise + 1.6 }, { "stern", 2, 5, Cove.QUARTER.rise + 1.6 } } do
+	for _, spot in { { "bow", 119, -3.5, Cove.FORECASTLE.rise + 1.6 / SIZE }, { "stern", 2, 5, Cove.QUARTER.rise + 1.6 / SIZE } } do
 		local x, y, z = Cove.world(spot[1], spot[2], Cove.depth(spot[2]) + spot[4], spot[3])
 		Wreck.lantern(list, x, y, z)
 		if spot[1] == "stern" then
@@ -1083,7 +1122,7 @@ local function props(list: { Piece })
 		end
 		crate(list, K.sub(f, 72 - Cove.BREAK_BOW, y + 3, -3.5, rotY(0.2)), 3, 3, 3, nil, true)
 		crate(list, K.sub(f, 75 - Cove.BREAK_BOW, y + 2.6, -1, rotY(-0.3)), 2.6, 2.6, 4, nil, true)
-		local bx, by, bz = Cove.world("bow", 78, y + 3, 3)
+		local bx, by, bz = Cove.world("bow", 78, y + 3 / SIZE, 3)
 		barrel(list, bx, by, bz, 2.4, 3, nil, true)
 		fine(true)
 		for _, s in { 82, 88, 94 } do
@@ -1117,7 +1156,7 @@ local function water(list: { Piece })
 		local b = Cove.beam(s) * Cove.section(0.45) - 0.6
 		local x, _, z = K.at(f, (s + s1) / 2 - Cove.BREAK_STERN, 0, 0)
 		local hx, _, hz = K.apply(f.r, 1, 0, 0)
-		put(list, nil, "HoldWater", "Block", x, y - 0.5, z, rotY(math.atan2(hx, hz) - math.pi / 2), s1 - s + 0.2, 1, b * 2, "#1f3a40", "Glass", { t = 0.25 })
+		put(list, nil, "HoldWater", "Block", x, y - 0.5, z, rotY(math.atan2(hx, hz) - math.pi / 2), (s1 - s) * SIZE + 0.2, 1, b * 2 * SIZE, "#1f3a40", "Glass", { t = 0.25 })
 	end
 	-- The aft bulkhead: down from the landing into the water.
 	local s = 16
@@ -1292,8 +1331,8 @@ local function beach(list: { Piece })
 	fine(true)
 	for k = 1, 30 do
 		local u, v = -30 + 55 * hash(k, 13, 42), -110 + 220 * hash(k, 14, 42)
-		if u < Landscape.coveFoot(v) - 2 then
-			local x, y, z = at(u, v)
+		local x, y, z = at(u, v)
+		if u < Landscape.coveFoot(v) - 2 and not Cove.overShip(x, z, 1) then
 			local kind = k % 3
 			if kind == 0 then
 				put(list, nil, "Kelp", "Block", x, y + 0.05, z, rotY(hash(k, 15, 42) * 6), 0.4, 0.1, 2.5, "#3f5a2a", "Grass")
@@ -1306,6 +1345,10 @@ local function beach(list: { Piece })
 	end
 	for k = 1, 3 do
 		local x, y, z = at(-18 + 12 * k, -50 + 35 * k)
+		if Cove.overShip(x, z, 1) then
+			-- (Out from under her hull: along the sand toward the sign.)
+			x, y, z = at(-18 + 12 * k, -36)
+		end
 		local f = K.frame(x, y + 0.3, z, rotY(k))
 		put(list, f, "Crab", "Ball", 0, 0, 0, ID, 1.1, 0.5, 0.8, "#c0452a", "SmoothPlastic")
 		put(list, f, "Claw", "Ball", 0.7, 0, 0.4, ID, 0.5, 0.3, 0.35, "#c0452a", "SmoothPlastic")
@@ -1380,9 +1423,11 @@ function Wreck.pieces(): { Piece }
 	end
 	hops(list, "rig", Cove.RIG, over)
 	-- The hold's hangers ride on the cargo boom out from the quarterdeck.
-	local boomY = Cove.LAND_Y + Cove.QUARTER.rise + 8
+	local boomY = Cove.LAND_Y + Cove.QUARTER.rise * SIZE + 8
 	-- (The cargo boom's two ends: what hangs in the hold hangs from the nearest point along it.)
-	local ax, ay, az = K.at(Cove.STERN, Cove.QUARTER.s1 - Cove.BREAK_STERN, Cove.depth(Cove.QUARTER.s1) + Cove.QUARTER.rise + 2, 0)
+	-- (Its post stands on the landing against the cabin's front wall, just to starboard of the door.)
+	local ax, ay, az = K.at(Cove.STERN, Cove.QUARTER.s1 - Cove.BREAK_STERN + 1, Cove.depth(Cove.QUARTER.s1), 3)
+	ay += (Cove.QUARTER.rise + 2) * SIZE
 	local bx, _, bz = K.at(Cove.STERN, 3, 0, 0)
 	hops(list, "hold", Cove.HOLD, function(h: any): (number, number?, number?)
 		local dx, dz = bx - ax, bz - az
@@ -1392,7 +1437,7 @@ function Wreck.pieces(): { Piece }
 	do
 		-- The cargo boom: from the quarterdeck's front out over the hold, held by its topping lift.
 		beam(list, nil, "Boom", "Cylinder", ax, ay, az, bx, boomY + 0.6, bz, 1.4, "#5a4026", "Wood", { solid = true })
-		put(list, nil, "BoomPost", "Cylinder", ax, (ay + Cove.LAND_Y) / 2, az, UP, ay - Cove.LAND_Y + Cove.QUARTER.rise, 1.6, 1.6, "#5a4026", "Wood", { solid = true })
+		put(list, nil, "BoomPost", "Cylinder", ax, (ay + Cove.LAND_Y) / 2, az, UP, ay - Cove.LAND_Y + Cove.QUARTER.rise * SIZE, 2.2, 2.2, "#5a4026", "Wood", { solid = true })
 		rope(list, nil, bx, boomY + 0.6, bz, ax, ay + 9, az, 0.25, true)
 		put(list, nil, "BoomMast", "Cylinder", ax, ay + 4.5, az, UP, 9, 1.2, 1.2, "#5a4026", "Wood")
 	end
@@ -1402,10 +1447,10 @@ function Wreck.pieces(): { Piece }
 	end)
 	do
 		local b, d = Cove.BOARD, Cove.BOARD_DECK
-		beam(list, nil, "BoardPlank", "Block", b.x, b.y - 0.7, b.z, d.x + (b.x - d.x) * 0.55, d.y + 0.05, d.z + (b.z - d.z) * 0.55, 0.3, "#7a5c3b", "WoodPlanks", { solid = true }, 2.6)
+		beam(list, nil, "BoardPlank", "Block", b.x, b.y - 0.7, b.z, d.x + (b.x - d.x) * 0.35, d.y + 0.05, d.z + (b.z - d.z) * 0.35, 0.3, "#7a5c3b", "WoodPlanks", { solid = true }, 2.6)
 		-- Gap posts either side.
 		for _, ds in { -1.6, 1.6 } do
-			local px, py, pz = Cove.world("bow", Cove.BOARD_GAP + 1.5 + ds, Cove.depth(Cove.BOARD_GAP + 1.5 + ds) + 1.6, -(Cove.beam(Cove.BOARD_GAP + 1.5 + ds) * 0.94 - 0.3))
+			local px, py, pz = Cove.world("bow", Cove.BOARD_GAP + 1.5 + ds, Cove.depth(Cove.BOARD_GAP + 1.5 + ds) + 1.6 / SIZE, -(Cove.beam(Cove.BOARD_GAP + 1.5 + ds) * 0.94 - 0.3))
 			put(list, nil, "GapPost", "Block", px, py, pz, ID, 0.6, 3.4, 0.6, WOOD_DARK, "Wood", { solid = true })
 		end
 	end
