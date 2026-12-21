@@ -495,8 +495,8 @@ local function showGo(from: number)
 	cap.MaxSize = Vector2.new(620, 84)
 	cap.Parent = shadow
 	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
-	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -190, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-	local sub = Ui.text({ Text = "Raceway or Hub Circuit. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -190, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
+	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+	local sub = Ui.text({ Text = "Raceway or Hub Circuit. The winner gets the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
 	for _, pair in { { line, 24 }, { sub, 16 } } do
 		local l = pair[1] :: TextLabel
 		for _, t in { l, l:FindFirstChild("Face") } do
@@ -505,7 +505,7 @@ local function showGo(from: number)
 			end
 		end
 	end
-	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
+	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -50, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
 		-- Pick a track first (client/GpPick sends "go" with it).
 		local pg = player:FindFirstChild("PlayerGui")
 		local hud = pg and pg:FindFirstChild("Cartopia")
@@ -516,7 +516,9 @@ local function showGo(from: number)
 		dismissed = from
 		hideGo()
 	end, 26)
-	Ui.closeButton({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(32, 32), ZIndex = 41, Parent = face }, function()
+	-- (Inside the card's corner: sat half over it, it was cut off by the screen's edge once the
+	-- card snapped up to the top line. Kegan, 2026-12-21.)
+	Ui.closeButton({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(30, 30), ZIndex = 41, Parent = face }, function()
 		dismissed = from
 		hideGo()
 	end)
@@ -563,6 +565,15 @@ local function updateGo()
 	showGo(info.from)
 end
 RacewayHud._updateGo = updateGo
+
+-- For previews (tools/emulate/clicks.luau): the GO card on or off.
+function RacewayHud._previewGo(on: boolean)
+	if on then
+		showGo(0)
+	else
+		hideGo()
+	end
+end
 
 function RacewayHud.start()
 	-- Lay the stack out once the HUD is up, so StackBottom (where toasts start) follows the centre

@@ -1311,6 +1311,8 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 	quiet()
 	Ov.list(root, W, H)
 	Ov.check("hud", screens(), W, H)
+	-- (Roblox's touch controls step aside under any menu: client/MenuTouch.)
+	do local MT = emu.require(client.MenuTouch); MT.watch(hudArg.gui) end print(`[touch] {"hud"}: menu open = {tostring(emu.require(client.MenuTouch).open())} view {game.Workspace.CurrentCamera and game.Workspace.CurrentCamera.ViewportSize}`)
 	local was = {}
 	for _, c in root:GetChildren() do
 		if c:IsA("GuiObject") and not c.Visible and c.Name ~= "WarpPicker" and c.Name ~= "Panel" then
@@ -1378,6 +1380,8 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				print(`[dbg] root abs {root.AbsolutePosition} {root.AbsoluteSize}`)
 			end
 			Ov.check("menu " .. id, screens(), W, H)
+			-- (Roblox's touch controls step aside under any menu: client/MenuTouch.)
+			do local MT = emu.require(client.MenuTouch); MT.watch(hudArg.gui) end print(`[touch] {"menu " .. id}: menu open = {tostring(emu.require(client.MenuTouch).open())} view {game.Workspace.CurrentCamera and game.Workspace.CurrentCamera.ViewportSize}`)
 		end)
 		if not ok then
 			print(`[overlap] menu {id}: couldn't open ({err})`)
@@ -1529,6 +1533,8 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				driveButtons(true)
 				settle()
 				Ov.check("driving menu " .. id, screens(), W, H)
+				-- (Roblox's touch controls step aside under any menu: client/MenuTouch.)
+				do local MT = emu.require(client.MenuTouch); MT.watch(hudArg.gui) end print(`[touch] {"driving menu " .. id}: menu open = {tostring(emu.require(client.MenuTouch).open())} view {game.Workspace.CurrentCamera and game.Workspace.CurrentCamera.ViewportSize}`)
 			end)
 			pcall(hudArg.ctx.close)
 			quiet()
@@ -1742,6 +1748,20 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		end
 		emu.require(client.RacewayHud).layout()
 		dump("gp")
+		-- The Grand Prix GO card away from the grid (its ✕ inside the corner, on the top line).
+		local RHg = emu.require(client.RacewayHud)
+		local hint = hudRoot:FindFirstChild("RaceHint")
+		if hint then
+			hint.Parent = nil
+		end
+		RHg._previewGo(true)
+		RHg.layout()
+		dump("go")
+		RHg._previewGo(false)
+		if hint then
+			hint.Parent = hudRoot
+		end
+		RHg.layout()
 		for _, c in away do
 			c.Parent = hudRoot
 		end

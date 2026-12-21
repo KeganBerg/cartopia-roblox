@@ -230,4 +230,38 @@ return function(test)
 			end
 		end
 	end)
+	test("places: no city banner underground (sewer, Catacombs, caves, tunnel), always one on the streets", function()
+		local Sewer = require("../src/shared/Sewer")
+		local Catacombs = require("../src/shared/Catacombs")
+		local IceCave = require("../src/shared/IceCave")
+		local O = Catacombs.ORIGIN
+		local down = {}
+		for i = 0, 10, 2 do
+			local x, z = Sewer.cellWorld(i, 10 - i)
+			table.insert(down, { x, Sewer.FLOOR + 2, z, `sewer cell {i}` })
+		end
+		for _, L in Catacombs.LEVELS do
+			local x, z = O.x + (L.x0 + L.x1) / 2, O.z + (L.z0 + L.z1) / 2
+			if Catacombs.levelAt(x, L.y + 2, z) then
+				table.insert(down, { x, L.y + 2, z, `catacombs {L.id}` })
+			end
+		end
+		local B = IceCave.BOX
+		table.insert(down, { (B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, (B.z0 + B.z1) / 2, "ice cave" })
+		local T = Landscape.TUNNEL
+		local tx, tz = Landscape.tunnelPoint(T.len / 2, 0)
+		table.insert(down, { tx, Landscape.tunnelTop(T.len / 2) + 3, tz, "tunnel" })
+		assert(#down == 12, `every spot found ({#down})`)
+		for _, d in down do
+			assert(Places.underground(d[1], d[2], d[3]), `{d[4]} isn't underground`)
+		end
+		-- On every city's own streets (its Warp spot, 150 on), the banner can still come up.
+		for _, id in { "meridian", "highvale", "chinatown", "financial", "seaport" } do
+			local s = Places.spot(id)
+			local x, z = s.x + s.dx * 150, s.z + s.dz * 150
+			assert(not Places.underground(x, s.y + 3, z), `{id}'s streets count as underground`)
+		end
+		local mx, mz = Metro.toWorld(0, 0)
+		assert(not Places.underground(mx, Metro.Y + 3, mz), "Meridian's middle on foot")
+	end)
 end
