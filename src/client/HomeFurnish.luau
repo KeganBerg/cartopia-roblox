@@ -91,60 +91,8 @@ local function mine(): (any, any, CFrame?, boolean)
 end
 
 -- Rides the lift to your flat. False (and says why) when you've no home here.
-function HomeFurnish.goHome(): boolean
-	-- Over a shop: straight up into it (client/HomeStreetView).
-	local street = HomeStreet.find(HomeView.mine())
-	if street then
-		local c0 = me.Character
-		local hum0 = c0 and c0:FindFirstChildOfClass("Humanoid")
-		if hum0 and hum0.SeatPart then
-			ask("leaveCar")
-			for _ = 1, 20 do
-				if not hum0.SeatPart then
-					break
-				end
-				task.wait(0.1)
-			end
-		end
-		local HomeStreetView = require(script.Parent:WaitForChild("HomeStreetView")) :: any
-		local ok = false
-		-- (Its building may still be streaming in round the flat.)
-		local x, y, z = HomeStreet.inside(street)
-		pcall(function()
-			me:RequestStreamAroundAsync(Vector3.new(x, y, z), 5)
-		end)
-		local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
-		ok = HomeStreetView.enter(street)
-		if not ok then
-			-- (From far off, as your town: the city only draws the shop's building round the camera,
-			-- so first to the shop's door, on foot with the walking camera, then up once it's there.)
-			HomeStreetView.leave(street)
-			if not TownCamera.isWalking() then
-				TownCamera.setWalking(true, true)
-			end
-			for _ = 1, 60 do
-				task.wait(0.25)
-				if HomeStreetView.enter(street) then
-					ok = true
-					break
-				end
-			end
-		end
-		if not ok then
-			toast("🏠 Your home isn't open yet. Try again in a moment")
-			return false
-		end
-		if not TownCamera.isWalking() then
-			TownCamera.setWalking(true, true)
-		end
-		return true
-	end
-	local key, label, at, look = HomeView.where()
-	if not key then
-		toast("🏠 Rent a home at any HOMES desk in a city tower's lobby")
-		return false
-	end
-	-- (Out of the car first: the lift's for people.)
+-- Out of the car first (the lift's for people, and the stairs up over a shop).
+local function onFoot()
 	local c = me.Character
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
 	if hum and hum.SeatPart then
@@ -156,16 +104,140 @@ function HomeFurnish.goHome(): boolean
 			task.wait(0.1)
 		end
 	end
-	local Lifts = require(script.Parent:WaitForChild("Lifts")) :: any
-	if not Lifts.ride(key, label, at, look) then
-		toast("🏠 Your home isn't open yet. Try again in a moment")
-		return false
-	end
+end
+
+local function walking()
 	-- From the view over your town: on foot now, with the walking camera (as Warp's hub trip).
 	local TownCamera = require(script.Parent:WaitForChild("TownCamera")) :: any
 	if not TownCamera.isWalking() then
 		TownCamera.setWalking(true, true)
 	end
+end
+
+-- Into a flat over a shop (client/HomeStreetView), straight up the stairs.
+local function intoStreet(street: any): boolean
+	local HomeStreetView = require(script.Parent:WaitForChild("HomeStreetView")) :: any
+	-- (Its building may still be streaming in round the flat.)
+	local x, y, z = HomeStreet.inside(street)
+	pcall(function()
+		me:RequestStreamAroundAsync(Vector3.new(x, y, z), 5)
+	end)
+	if HomeStreetView.enter(street) then
+		walking()
+		return true
+	end
+	-- (From far off, as your town: the city only draws the shop's building round the camera,
+	-- so first to the shop's door, on foot with the walking camera, then up once it's there.)
+	HomeStreetView.leave(street)
+	walking()
+	for _ = 1, 60 do
+		task.wait(0.25)
+		if HomeStreetView.enter(street) then
+			return true
+		end
+	end
+	return false
+end
+
+function HomeFurnish.goHome(): boolean
+	-- Over a shop: straight up into it (client/HomeStreetView).
+	local street = HomeStreet.find(HomeView.mine())
+	if street then
+		onFoot()
+		if not intoStreet(street) then
+			toast("🏠 Your home isn't open yet. Try again in a moment")
+			return false
+		end
+		return true
+	end
+	local key, label, at, look = HomeView.where()
+	if not key then
+		toast("🏠 Rent a home at any HOMES desk in a city tower's lobby")
+		return false
+	end
+	onFoot()
+	local Lifts = require(script.Parent:WaitForChild("Lifts")) :: any
+	if not Lifts.ride(key, label, at, look) then
+		toast("🏠 Your home isn't open yet. Try again in a moment")
+		return false
+	end
+	walking()
+	return true
+end
+
+-- To a friend's home (the HOMES menu's VISIT tab): in through the door if it's open to you, else
+-- to their door to knock (a tower flat's hallway, client/HomeView's KNOCK prompt). Where there's no
+-- hallway (a penthouse's lift opens into it, a flat over a shop is up its own stairs) you knock
+-- from here: they can LET IN from wherever they are, then VISIT again walks in.
+local waiting: { userId: number, at: number }? = nil -- (knocked from VISIT: in when let in)
+local hooked = false
+function HomeFurnish.visit(r: any): boolean
+	if not hooked then
+		hooked = true
+		-- Let in (server/Homes op "letIn"): straight there, as long as it's who you knocked for.
+		me:GetAttributeChangedSignal("LetIn"):Connect(function()
+			local w = waiting
+			local id = tonumber(string.match(tostring(me:GetAttribute("LetIn") or ""), "^(%d+)|"))
+			if not w or id ~= w.userId or os.clock() - w.at > Homes.KNOCK_WAIT then
+				return
+			end
+			waiting = nil
+			task.wait(0.5) -- (the Guests list reaches HomesLive)
+			for _, res in HomeView.residents() do
+				if res.userId == id then
+					HomeFurnish.visit(res)
+					return
+				end
+			end
+		end)
+	end
+	if not r or not r.flat then
+		return false
+	end
+	local name = if r.name ~= "" then r.name else "Their"
+	local may = HomeView.mayEnter(r)
+	local street = HomeStreet.find(r.flat)
+	local function knock(where: string)
+		local ok, why = ask("knock", r.flat)
+		if ok then
+			waiting = { userId = r.userId, at = os.clock() }
+			toast(`🚪 You knocked on {name}'s {where}: wait for them to let you in`)
+		else
+			toast(why or "Try again")
+		end
+	end
+	if not may then
+		-- (They hear it wherever they are: client/Popups/Knock.)
+		knock(if Homes.TOP[HomeView.tierOf(r.flat) or ""] then "penthouse" else "door")
+		if street or Homes.TOP[HomeView.tierOf(r.flat) or ""] then
+			return false
+		end
+	end
+	if street then
+		onFoot()
+		if not intoStreet(street) then
+			toast(`🏠 {name}'s home isn't open yet. Try again in a moment`)
+			return false
+		end
+		return true
+	end
+	local key, label, at, look
+	if may then
+		key, label, at, look = HomeView.where(r.flat)
+	else
+		key, label, at, look = HomeView.doorstep(r.flat)
+	end
+	if not key then
+		toast(`🏠 {name}'s home isn't open yet. Try again in a moment`)
+		return false
+	end
+	onFoot()
+	local Lifts = require(script.Parent:WaitForChild("Lifts")) :: any
+	if not Lifts.ride(key, label, at, look) then
+		toast(`🏠 {name}'s home isn't open yet. Try again in a moment`)
+		return false
+	end
+	walking()
 	return true
 end
 

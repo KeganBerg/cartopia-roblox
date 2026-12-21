@@ -961,6 +961,33 @@ function HomeView.where(id: string?): (number?, string?, Vector2?, Vector2?)
 	return t.key, f.label, Vector2.new(a, b), Vector2.new(la - a, lb - b)
 end
 
+-- Outside a tower flat's front door in its hallway, facing the door (a visitor who has to knock;
+-- not the top floors, whose lift opens into the home).
+function HomeView.doorstep(id: string): (number?, string?, Vector2?, Vector2?)
+	local t, f, flat = HomeTowers.find(towers, id)
+	if not t or not flat or Homes.TOP[flat.tier] then
+		return nil, nil, nil, nil
+	end
+	local shape = HomeTowers.SHAPES[flat.tier]
+	local x = if shape and shape.door then (shape.door[1] + shape.door[2]) / 2 else 0
+	-- (The corridor runs past the door wall, d + 1 out: a few studs into it.)
+	local a, b = HomeTowers.toFloor(flat, x, flat.d + 4)
+	local la, lb = HomeTowers.toFloor(flat, x, flat.d)
+	return t.key, f.label, Vector2.new(a, b), Vector2.new(la - a, lb - b)
+end
+
+-- Whether a player is your Roblox friend (asked once, then remembered; yields the first time).
+local known: { [number]: boolean } = {} -- (answered; friends[] holds false while still asking)
+function HomeView.friendOf(userId: number): boolean
+	if known[userId] ~= nil then
+		return known[userId]
+	end
+	local ok, yes = pcall(me.IsFriendsWith, me, userId)
+	known[userId] = ok and yes == true
+	friends[userId] = known[userId]
+	return known[userId]
+end
+
 -- Every home tower (shared/HomeTowers.list), and one by its key.
 function HomeView.towers(): { any }
 	return towers
