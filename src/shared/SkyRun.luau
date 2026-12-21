@@ -2683,18 +2683,22 @@ function SkyRun.onRun(x: number, y: number, z: number): number?
 	if not list then
 		return nil
 	end
+	-- (The highest stand that fits: standing on a checkpoint by a lower stand's edge is the
+	-- checkpoint, never the stand a step below it, or the checkpoint might never light and a fall
+	-- would go back to the one before.)
+	local best: number? = nil
 	for _, i in list do
 		local s = C.stands[i]
-		if y > s.top - 1 and y < s.top + 8 then
+		if y > s.top - 1 and y < s.top + 8 and (not best or s.top > C.stands[best].top) then
 			local dx, dz = x - s.x, z - s.z
 			local c, n = math.cos(s.ry), math.sin(s.ry)
 			local a, o = dx * c - dz * n, dx * n + dz * c
 			if math.abs(a) <= s.w / 2 + 1.5 and math.abs(o) <= s.d / 2 + 1.5 then
-				return i
+				best = i
 			end
 		end
 	end
-	return nil
+	return best
 end
 
 -- Whether (x, z) is near enough the course to build it (client/SkyRun) or check it (server).

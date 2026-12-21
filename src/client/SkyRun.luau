@@ -32,6 +32,7 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local FootExit = require(script.Parent.FootExit) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
 
 local SkyRun = {}
 SkyRun.step = nil :: ((dt: number) -> ())?
@@ -508,11 +509,8 @@ function SkyRun.start()
 			task.spawn(function()
 				local f = flash(colour, 0.25)
 				task.wait(0.3)
-				if character.Parent then
-					character:PivotTo(to)
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.AssemblyAngularVelocity = Vector3.zero
-				end
+				-- (Held there till its floor is built: the cells up there build round you.)
+				CheckpointWarp.place(character, to, nil, 5)
 				task.wait(0.25)
 				unflash(f)
 			end)
@@ -674,9 +672,7 @@ function SkyRun.start()
 					local f = flash("#000000", 0.2)
 					task.delay(0.25, function()
 						if character and character.Parent then
-							character:PivotTo(onCheck(last))
-							root.AssemblyLinearVelocity = Vector3.zero
-							root.AssemblyAngularVelocity = Vector3.zero
+							CheckpointWarp.place(character, onCheck(last), nil, 5)
 						end
 						fallFrom = nil
 						toast(`Back to {checks[last].label} 🚩`)

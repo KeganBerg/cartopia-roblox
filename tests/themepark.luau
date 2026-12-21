@@ -672,4 +672,29 @@ return function(test)
 			end
 		end
 	end)
+	test("theme park climbs: a fall puts you back standing on the start or the checkpoint", function()
+		-- (client/ThemePark puts the root 3 over the spot: feet on a solid top, no wall in the body,
+		-- still on the climb, and counting as the same checkpoint so the next fall comes back too.)
+		load(true)
+		local spots = {
+			{ "coaster", 0, Park.COASTER_START },
+			{ "coaster", 1, Park.COASTER_CHECK },
+			{ "wheel", 0, Park.WHEEL_START },
+			{ "wheel", 1, Park.WHEEL_CHECKS[1] },
+			{ "wheel", 2, Park.WHEEL_CHECKS[2] },
+		}
+		for _, sp in spots do
+			local which, k, to = sp[1], sp[2], sp[3]
+			local back = Park.backTo(which, k)
+			assert(back == to, `{which} {k}: backTo`)
+			local g = ground(to.x, to.z, to.y + 1, to.y - 3)
+			assert(g and math.abs(g - to.y) < 0.6, `{which} {k}: no floor under the way back (ground {g}, feet {to.y})`)
+			local w = wall(to.x, g, to.z)
+			assert(not w, `{which} {k}: comes back inside {w and w.name}`)
+			if k > 0 then
+				assert(Park.climbAt(to.x, to.z) == which, `{which} {k}: the way back isn't on the climb`)
+				assert(Park.checkpoint(which, to.x, g, to.z) == k, `{which} {k}: standing there counts as checkpoint {Park.checkpoint(which, to.x, g, to.z)}`)
+			end
+		end
+	end)
 end

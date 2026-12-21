@@ -31,6 +31,8 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local BoneMeshes = require(script.Parent.BoneMeshes) :: any
+local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
+local FootExit = require(script.Parent.FootExit) :: any
 
 local ClientCove = {}
 
@@ -642,21 +644,23 @@ function ClientCove.start()
 				return
 			end
 			local course = Cove.fallAt(p.X, p.Y, p.Z)
+			-- Off the upper rigging, once the main top's checkpoint is reached: back onto it.
+			if not course and checks.rig and root.AssemblyLinearVelocity.Y < -30 and Cove.rigFell(p.X, p.Y - 3, p.Z, checks.rig) then
+				course = "rig"
+			end
 			if course then
 				-- Into the water: a soft fade and back on the course (its start or checkpoint).
 				falling = true
 				local to = Cove.backTo(course, checks[course])
 				local back = CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw, 0)
-				sfx("arcade.splash")
+				sfx(if course == "rig" then "error" else "arcade.splash")
 				task.spawn(function()
 					local f = flash("#05141c", 0.25)
 					task.wait(0.3)
 					if character and character.Parent then
-						character:PivotTo(back)
-						root.AssemblyLinearVelocity = Vector3.zero
-						root.AssemblyAngularVelocity = Vector3.zero
+						CheckpointWarp.place(character, back)
 					end
-					toast(if (checks[course] or 1) > 1 then "Splash! Back to the checkpoint" else "Splash! Back to the start")
+					toast(if course == "rig" then "Whoa! Back to the checkpoint" elseif (checks[course] or 1) > 1 then "Splash! Back to the checkpoint" else "Splash! Back to the start")
 					task.wait(0.3)
 					unflash(f)
 					falling = false
@@ -669,6 +673,9 @@ function ClientCove.start()
 						checks[name] = i
 						toast("Checkpoint! ✓")
 						sfx("sparkle")
+					elseif name == "rig" and h.kind == "finish" and checks.rig and over(h, p, 0.5) then
+						-- (Up in the crow's nest: done, and free to jump down.)
+						checks.rig = nil
 					elseif h.kind == "crumble" and not crumbles[`{name}:{i}`] and over(h, p, 0.8) then
 						crumble(`{name}:{i}`, 0)
 					end
@@ -697,6 +704,26 @@ function ClientCove.start()
 			end)
 		end
 		local greeted, greetedCave = false, false
+		local rigExit = {
+			icon = "🏴‍☠️",
+			title = "Climb down?",
+			body = "Back down to the deck. You'll start the rigging again.",
+			leave = function()
+				local character = player.Character
+				if not character or falling then
+					return
+				end
+				checks.rig = nil
+				falling = true
+				local to = Cove.backTo("rig", 1)
+				local f = flash("#000000", 0.25)
+				task.wait(0.3)
+				CheckpointWarp.place(character, CFrame.new(to.x, to.y, to.z) * CFrame.Angles(0, to.yaw, 0))
+				task.wait(0.2)
+				unflash(f)
+				falling = false
+			end,
+		}
 
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -731,6 +758,13 @@ function ClientCove.start()
 					greetedCave = true
 					pcall(banner.show, "Smugglers' Grotto", "Behind the falls", "🏴‍☠️", true)
 				end
+			end
+			-- Up the rigging past its checkpoint: EXIT on foot takes you back down to the deck (a jump
+			-- off would only put you back on the main top). Off the wreck, the rig starts over.
+			local rigUp = root ~= nil and checks.rig ~= nil and not falling and p.Y - 3 > Cove.RIG[1].y + 8 and Cove.onWreck(p.X, p.Y, p.Z)
+			FootExit.set("cove", if rigUp then rigExit else nil)
+			if checks.rig and not falling and not Cove.onWreck(p.X, p.Y, p.Z) then
+				checks.rig = nil
 			end
 			if not greeted and Cove.onWreck(p.X, p.Y, p.Z) then
 				greeted = true

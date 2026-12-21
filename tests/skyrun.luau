@@ -574,4 +574,16 @@ return function(test)
 		for _, b in bad do print("      " .. b) end
 		assert(#bad == 0, `{#bad} ladders you can't climb straight on (listed above)`)
 	end)
+	test("skyrun: a fall puts you back standing on the checkpoint you last stepped on", function()
+		-- (client/SkyRun puts the root at the checkpoint's y + 3.2, facing along the run, and lights
+		-- the checkpoint of the stand under the feet: the spot must count as that same stand, or
+		-- the checkpoint might never light.)
+		for i, c in checks do
+			local s = stands[c.stand]
+			assert(s and math.abs(c.y - s.top) < 0.2, `checkpoint {i} ({c.label}): y {c.y} isn't its stand's top {s and s.top}`)
+			assert(insideXZ(s, c.x, c.z, -0.5), `checkpoint {i} ({c.label}): the way back isn't on its stand`)
+			local si = SkyRun.onRun(c.x, c.y + 3.2 - 3, c.z)
+			assert(si == c.stand, `checkpoint {i} ({c.label}): standing there counts as stand {si}, not {c.stand}`)
+		end
+	end)
 end
