@@ -262,7 +262,7 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 	local heroLabel: TextLabel? = nil
 	local nameY = NAME_Y
 	if #cars == 1 then
-		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
+		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
 		carPicture(cars[1], box, 440, HERO_H - 24)
 		local name = data.carDef(cars[1]).name
 		local size = 40
@@ -277,7 +277,7 @@ local function show(ctx: any, rows: { any }, done: () -> ())
 		local gap = 12
 		local x0 = (W - (#cars * cw + (#cars - 1) * gap)) / 2
 		for i, id in cars do
-			local box = Ui.new("Frame", { Name = `Car{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (cw + gap), 30), Size = UDim2.fromOffset(cw, ch), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
+			local box = Ui.new("Frame", { Name = `Car{i}`, Position = UDim2.fromOffset(x0 + (i - 1) * (cw + gap), 18), Size = UDim2.fromOffset(cw, ch), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
 			carPicture(id, box, cw, ch)
 			local name = data.carDef(id).name
 			local size = 22
