@@ -96,6 +96,33 @@ function SignText.outline(h: number, want: number): number
 	return math.max(1, math.min(want, math.floor(h * 0.06)))
 end
 
+-- The width and height (studs) of the face of a `w` x `h` x `d` part a SurfaceGui is on.
+function SignText.face(w: number, h: number, d: number, face: string?): (number, number)
+	if face == "Left" or face == "Right" then
+		return d, h
+	elseif face == "Top" or face == "Bottom" then
+		return w, d
+	end
+	return w, h
+end
+
+-- Gives a sign label filling its face (Size 1 x 1) the clear margin round its words that
+-- SignText.inset works out, for a face `w` x `h` pixels: the sewer's GOING DOWN board had its
+-- words wrapped onto two lines touching its top and bottom edges (Kegan, 2026-12-21: "some of
+-- the text needs to be scaled properly for the signed height and width").
+-- On a face taller than it is wide (a letter, a calendar) the margin is a share of its width, so
+-- a page's writing isn't squeezed by margins sized for its height.
+function SignText.boardInset(w: number, h: number, pad: number?, stroke: number?): (number, number)
+	return SignText.inset(w, h, pad or (if h > w then SignText.MARGIN * w / h else nil), stroke)
+end
+function SignText.pad(label: TextLabel, w: number, h: number, pad: number?, stroke: number?)
+	local px, py = SignText.boardInset(w, h, pad, stroke)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop, p.PaddingBottom = UDim.new(0, py), UDim.new(0, py)
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, px), UDim.new(0, px)
+	p.Parent = label
+end
+
 -- How many lines TextScaled laid a label's words on (wrapped, or broken with "\n"), from its
 -- TextBounds: for n lines each line is TextBounds.Y / n high, which fixes the size; the words laid
 -- out at that size no wider than TextBounds.X come out TextBounds.Y high only for the right n.

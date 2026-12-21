@@ -25,6 +25,7 @@ local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Ui = require(script.Parent.Ui) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
@@ -655,15 +656,17 @@ local function vault(f: Instance)
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.ZIndex = 2
-		label.Size = UDim2.fromScale(0.92, 0.9)
-		label.Position = UDim2.fromScale(0.04, 0.05)
+		label.Size = UDim2.fromScale(1, 1)
 		label.Text = "If you're reading this, you beat Joe. Don't be hard on him. He was only ever hungry. Gus"
 		label.TextScaled = true
 		label.TextWrapped = true
 		label.TextColor3 = Color3.fromHex("#2a1d10")
 		label.FontFace = Font.fromEnum(Enum.Font.PermanentMarker)
+		-- (A clear margin round the writing, as every sign: shared/SignText.)
+		SignText.pad(label, page.Size.X * gui.PixelsPerStud, page.Size.Y * gui.PixelsPerStud)
 		label.Parent = gui
 		gui.Parent = page
+		SignText.centre(label)
 	end
 	part(f, "Pin", Vector3.new(0.18, 0.18, 0.18), base * CFrame.new(-9, 6.3, D - 0.12), "#c0392b", "SmoothPlastic", Enum.PartType.Ball)
 	local stool = base * CFrame.new(-9, 0, D - 3)

@@ -12,7 +12,9 @@
 //   margins   laid out as TextScaled does (biggest size that fits, wrapping at spaces, at most
 //             100 px), that piece's letters (outline included) come nearer an edge of their board
 //             than MARGIN of its shorter side: the Old Granite Quarry's name ran into its sign's edges
-//             (Kegan, 2026-12-18: "scale text correctly on all signage").
+//             (Kegan, 2026-12-18: "scale text correctly on all signage"). Under Meridian too (the
+//             sewer, Gus's pipes, Rat Joe, the Catacombs): the sewer lift's GOING DOWN wrapped onto
+//             two lines touching its board's edges (Kegan, 2026-12-21).
 //   builders  a sign label in the sign builders (client/Farmland, shared/HubPlaza,
 //             server/Signposts) is pushed to one side (TextXAlignment Left/Right), or uses a font
 //             that needs a shift without going through SignText.centre / SignText.mark.
@@ -104,7 +106,7 @@ for (const p of dump.pieces) {
   const H = p.h - 2 * p.py
   const fit = layout(m, text, W, H)
   laidOut++
-  const name = `${p.where} ${p.n} "${p.text}" (${(p.w / 20).toFixed(1)} x ${(p.h / 20).toFixed(1)})`
+  const name = `${p.where} ${p.n} "${p.text}" (${(p.w / (p.ppu ?? 20)).toFixed(1)} x ${(p.h / (p.ppu ?? 20)).toFixed(1)})`
   if (!fit) {
     problems.push(`${name}: no room for its words`)
     continue

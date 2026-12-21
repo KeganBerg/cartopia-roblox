@@ -212,8 +212,7 @@ local function make(p: any, parent: Instance): BasePart
 		gui.LightInfluence = 0.6
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(0.92, 0.9)
-		label.Position = UDim2.fromScale(0.04, 0.05)
+		label.Size = UDim2.fromScale(1, 1)
 		label.Text = p.text
 		label.TextScaled = true
 		label.TextWrapped = true
@@ -221,8 +220,13 @@ local function make(p: any, parent: Instance): BasePart
 		label.TextColor3 = Color3.fromHex(p.tc or "#ffffff")
 		-- (serif: the Catacombs' carved letters, as client/Catacombs FONTS.)
 		label.FontFace = if p.font == "hand" then Font.fromEnum(Enum.Font.PermanentMarker) elseif p.font == "serif" then Font.fromEnum(Enum.Font.Fondamento) else Ui.TITLE
+		-- A clear margin round the words for the face they're on, and the capitals in its middle
+		-- (shared/SignText; tools/check/signtext.mjs lays every one out).
+		local fw, fh = SignText.face(p.w, p.h, p.d, p.textFace)
+		SignText.pad(label, fw * gui.PixelsPerStud, fh * gui.PixelsPerStud)
 		label.Parent = gui
 		gui.Parent = part
+		SignText.centre(label)
 	end
 	if p.lamp then
 		local light = Instance.new("PointLight")
@@ -332,12 +336,19 @@ local function sign(p: BasePart, text: string, colour: string?, face: Enum.Norma
 	-- (The dark outline only round light letters: round dark ones, like the yellow FLOOD GATE
 	-- plate's, it ran the letters together.)
 	local c = label.TextColor3
+	local fw, fh = SignText.face(p.Size.X, p.Size.Y, p.Size.Z, gui.Face.Name)
+	fw, fh = fw * gui.PixelsPerStud, fh * gui.PixelsPerStud
+	local line = 0
 	if c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 0.35 then
+		line = SignText.outline(fh, 4)
 		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 4
+		stroke.Thickness = line
 		stroke.Color = Color3.fromHex("#0d1b2a")
 		stroke.Parent = label
 	end
+	-- A clear margin round the words and their outline: without it GOING DOWN wrapped onto two
+	-- lines that touched the board's top and bottom (tools/check/signtext.mjs lays them out).
+	SignText.pad(label, fw, fh, nil, line)
 	label.Parent = gui
 	gui.Parent = p
 	-- (Words centred on the plate: Luckiest Guy's line box sits them high. Kegan's rule.)
