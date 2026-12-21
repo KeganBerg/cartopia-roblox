@@ -648,7 +648,10 @@ extraRooms = function(out: { Piece }, st: any, r: any, P: any)
 			rugAt(r, "LibraryRug", uc - 9, uc + 9, vc - 4, vc + 8, "#7b2d26", "#d7b98e")
 			stage(out, st, "armchair", uc - 4, vc + 2, math.pi * 0.8, "#6d4c41")
 			stage(out, st, "armchair", uc + 4, vc + 2, -math.pi * 0.8, "#6d4c41")
-			stage(out, st, "side-table", uc, vc + 4, 0)
+			-- (A shallow library's desk chair comes back to the armchairs: no side table then.)
+			if v1 - vc >= 13 then
+				stage(out, st, "side-table", uc, vc + 4, 0)
+			end
 			stage(out, st, "floor-lamp", uc - 7, vc + 6, 0, "#c9a227")
 			stage(out, st, "desk", uc, v1 - 4, 0)
 			stage(out, st, "gaming-chair", uc, v1 - 6.6, 0, "#4e342e")

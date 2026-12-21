@@ -132,9 +132,11 @@ end
 -- flats fit a floor W x D (City Apartment, else the smaller Shop Loft), or nil when neither does.
 function Floors.flatsTier(W: number, D: number): string?
 	local T = math.min(W, D)
-	if T >= 78 then
+	-- (Room for two rows of flats, their corridors and a lift hall at least 10 deep each side of
+	-- the middle: shared/HomeTowers.)
+	if T >= 108 then
 		return "apartment"
-	elseif T >= 70 then
+	elseif T >= 90 then
 		return "loft"
 	end
 	return nil

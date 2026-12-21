@@ -126,6 +126,25 @@ local list = HR.shell(st, "#8d8f94")
 for _, p in HR.inside(st) do
 	table.insert(list, p)
 end
+-- PLAN=1: the first flat lived in (its own walls, built-ins and starter set), ceilings left out,
+-- for a look down into it (view "plan", "room").
+local HFur = emu.require(SH.HomeFurniture)
+if process.env.PLAN then
+	local fl = st.flats[1]
+	for _, p in HR.flat(st, fl, true) do
+		table.insert(list, p)
+	end
+	for _, p in Homes.starterFor(tier) do
+		local it = Homes.item(p.i)
+		local ka, kb = HT.toFloor(fl, p.x, p.z)
+		HFur.draw(HR.kit(list, ka, kb, fl.yaw + p.r * math.pi / 2, 1), it, if it.tint then Homes.PAINT[p.c] else nil)
+	end
+	for i = #list, 1, -1 do
+		if string.find(list[i].n, "Ceiling") or list[i].n == "Slab" then
+			table.remove(list, i)
+		end
+	end
+end
 local make = emu.require(client.Interiors).make
 local folder = Instance.new("Model")
 folder.Parent = game.Workspace
@@ -168,6 +187,20 @@ local cams = {
 	hall = { from = at(0, 5.2, -outer + 4), at = at(hall + 6, 4.5, mid), fov = 70 },
 	door = { from = at(st.flats[1].u - 6, 5.2, outer + 1.5), at = at(st.flats[1].u + 2, 4.5, inner), fov = 70 },
 	portal = { from = at(hall + 9, 5.2, mid + 2), at = at(0, 5, outer - 8), fov = 70 },
+	plan = (function()
+		local fl = st.flats[1]
+		local ca, cb = HT.toFloor(fl, 0, fl.d / 2)
+		local ea, eb = HT.toFloor(fl, 0, -fl.d * 0.55)
+		local c, e = frame * Vector3.new(ca, 0, cb), frame * Vector3.new(ea, fl.w * 0.95, eb)
+		return { from = { e.X, e.Y, e.Z }, at = { c.X, c.Y, c.Z }, fov = 60 }
+	end)(),
+	room = (function()
+		local fl = st.flats[1]
+		local ca, cb = HT.toFloor(fl, -fl.w * 0.1, fl.d * 0.6)
+		local ea, eb = HT.toFloor(fl, fl.w * 0.42, 2)
+		local c, e = frame * Vector3.new(ca, 3, cb), frame * Vector3.new(ea, 6, eb)
+		return { from = { e.X, e.Y, e.Z }, at = { c.X, c.Y, c.Z }, fov = 75 }
+	end)(),
 	behind = { from = at(hall + 2, 9.2, mid), at = at(hall + 16, 3.5, mid), fov = 70 },
 }
 print("T", T, "span", span, "inner", inner, "outer", outer, "flats", #st.flats, "flat1 u", st.flats[1].u, st.flats[1].side)

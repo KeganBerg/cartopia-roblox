@@ -94,6 +94,17 @@ function HomesServer.toSave(self: any, userId: number): any
 		starter = s.starter,
 		door = s.door,
 		looks = s.looks,
+		-- (Which room size each layout is laid out for: shared/Homes.OLD_SIZES.)
+		sized = (function()
+			local out = {}
+			for tid in s.layouts do
+				local t = Homes.TIERS[tid]
+				if t then
+					out[tid] = t.w
+				end
+			end
+			return out
+		end)(),
 	}
 end
 

@@ -57,14 +57,20 @@ export type Shape = {
 }
 
 local SHAPES: { [string]: Shape } = {
+	-- (Twice the old sizes since 2026-12-21, Kegan's pick: lofts were 28 x 18, City Apartments
+	-- 40 x 22. Saved layouts are stretched to fit: shared/Homes.load, OLD_SIZES.)
 	loft = {
 		w = Homes.TIERS.loft.w,
 		d = Homes.TIERS.loft.d,
-		door = { -6, -2 },
-		bath = { x0 = -14, x1 = -8, z0 = 12, z1 = 18 },
-		balcony = { -5, 5, 3 },
-		slide = { -2, 2 },
-		kitchen = { -1.4, 4.6 },
+		door = { -9, -5 },
+		bath = { x0 = -20, x1 = -11, z0 = 18, z1 = 26 },
+		part = { x0 = 9, x1 = 10, z0 = 0, z1 = 26 },
+		gap = { 17, 21.5 },
+		balcony = { -7, 7, 4 },
+		slide = { -3, 3 },
+		kitchen = { -2, 7 },
+		island = { 0, 6, 17.5, 20 },
+		wardrobe = { 12.5, 19.5 },
 		brick = true,
 	},
 	-- The flats over shops (shared/HomeStreet): no corridor behind, so the "front door" in the
@@ -128,15 +134,15 @@ local SHAPES: { [string]: Shape } = {
 	apartment = {
 		w = Homes.TIERS.apartment.w,
 		d = Homes.TIERS.apartment.d,
-		door = { -10, -6 },
-		bath = { x0 = -20, x1 = -12, z0 = 15, z1 = 22 },
-		part = { x0 = 4, x1 = 5, z0 = 0, z1 = 22 },
-		gap = { 17, 21 },
-		balcony = { -17, 3, 7 },
-		slide = { -10, -4 },
-		kitchen = { -5.4, 3.4 },
-		island = { -4.5, 1.5, 14, 16.5 },
-		wardrobe = { 13, 19.6 },
+		door = { -15, -11 },
+		bath = { x0 = -28, x1 = -17, z0 = 24, z1 = 34 },
+		part = { x0 = 8, x1 = 9, z0 = 0, z1 = 34 },
+		gap = { 24, 29 },
+		balcony = { -24, 4, 8 },
+		slide = { -14, -6 },
+		kitchen = { -9, 3 },
+		island = { -7, 1, 25, 27.5 },
+		wardrobe = { 15, 25 },
 	},
 }
 HomeTowers.SHAPES = SHAPES

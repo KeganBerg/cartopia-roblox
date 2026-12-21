@@ -146,7 +146,7 @@ return function(test)
 		s.pref.loft = "181115:12:A1"
 		s.door = "locked"
 		-- What server/Homes writes, through a JSON-shaped copy.
-		local saved = { tier = s.tier, owned = s.owned, rent = s.rent, pref = s.pref, items = s.items, layouts = s.layouts, starter = s.starter, door = s.door }
+		local saved = { tier = s.tier, owned = s.owned, rent = s.rent, pref = s.pref, items = s.items, layouts = s.layouts, starter = s.starter, door = s.door, sized = { loft = Homes.TIERS.loft.w } }
 		local back = Homes.load(saved)
 		assert(back.rent and back.rent.tier == "loft" and back.rent.untilT == s.rent.untilT, "rent kept")
 		assert(Homes.live(back, now + 60) ~= nil, "still home after a rejoin")
@@ -156,6 +156,21 @@ return function(test)
 		local last = back.layouts.loft[#back.layouts.loft]
 		assert(last.i == "beanbag" and last.x == 0 and last.z == 10 and last.r == 1 and last.c == 3, "placed item kept")
 		assert(back.pref.loft == "181115:12:A1" and back.door == "locked", "flat and door kept")
+	end)
+
+	test("homes: layouts saved for the old, smaller rooms are stretched once", function()
+		-- (Lofts 28 x 18 -> 40 x 26, City Apartments 40 x 22 -> 56 x 34, 2026-12-21.)
+		local old = { layouts = { apartment = { { i = "sofa", x = -10, z = 11, r = 1, c = 2 }, { i = "plant", x = 19, z = 21, r = 0, c = 1 } } }, items = { sofa = 1, plant = 1 } }
+		local s = Homes.load(old)
+		local a = s.layouts.apartment
+		assert(a[1].x == -14 and a[1].z == 17, `stretched to the new room ({a[1].x}, {a[1].z})`)
+		assert(a[2].x == 26.5 and math.abs(a[2].z - 32.5) < 0.01, "a piece by the old back corner stays by the new one")
+		-- Saved again with its size: loads as it is.
+		local again = Homes.load({ layouts = s.layouts, items = s.items, sized = { apartment = Homes.TIERS.apartment.w } })
+		assert(again.layouts.apartment[1].x == -14 and again.layouts.apartment[1].z == 17, "not stretched twice")
+		-- Without .sized but already past the old walls (an old server's save of a new layout): as it is.
+		local mixed = Homes.load({ layouts = { apartment = { { i = "sofa", x = -14, z = 17, r = 1, c = 2 }, { i = "plant", x = 26.5, z = 32.5, r = 0, c = 1 } } }, items = { sofa = 1, plant = 1 } })
+		assert(mixed.layouts.apartment[1].x == -14 and mixed.layouts.apartment[2].z == 32.5, "new layouts never stretched")
 	end)
 
 	test("homes: renting, buying, moving, furniture", function()
@@ -220,6 +235,12 @@ return function(test)
 				for _, flat in st.flats do
 					full += #HomeRooms.flat(st, flat, false)
 					worstFlat = math.max(worstFlat, #HomeRooms.flat(st, flat, true))
+				end
+				if not Homes.TOP[st.tier] then
+					-- (Two rows of flats, their corridors, and a lift hall at least 10 deep each side.)
+					local d = HomeTowers.SHAPES[st.tier].d
+					local hall = st.T / 2 - d - 1 - HomeTowers.corridor(st.T, d)
+					assert(hall >= 10, `storey {f.label}'s lift hall is only {hall} deep`)
 				end
 				local dim = HomeRooms.dim(st)
 				assert(#dim >= #st.flats, "dim")
