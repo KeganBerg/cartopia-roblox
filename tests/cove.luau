@@ -285,7 +285,8 @@ return function(test)
 					assert(math.abs(to.x - (h.backX or h.x)) < 0.01 and math.abs(to.z - (h.backZ or h.z)) < 0.01 and math.abs(to.y - (h.y + 3)) < 0.01, `{name}: back to {i}`)
 					local g = groundAt(bs, to.x, h.y + 0.05, to.z, true)
 					assert(math.abs(g - h.y) < 0.15, `{name}: no floor under the way back to {i} ({g} vs {h.y})`)
-					assert(not blocked(bs, to.x, h.y, to.z), `{name}: comes back inside something at {i}`)
+					local bp = blocked(bs, to.x, h.y, to.z)
+					assert(not bp, `{name}: comes back inside something at {i} ({bp and (bp.n or bp.name)} at {bp and bp.x},{bp and bp.y},{bp and bp.z} size {bp and bp.w},{bp and bp.h},{bp and bp.d})`)
 				end
 			end
 		end

@@ -314,7 +314,9 @@ do
 	-- The rope ladder up the foremast's fore side, from the forecastle to the fore top.
 	local hx, _, hz = K.apply(f.r, 1, 0, 0)
 	-- (The start: timbers on the forecastle just ahead of the ladder.)
-	table.insert(rig, { kind = "start", x = fx - hx * (OFF + 4.6), y = fy, z = fz - hz * (OFF + 4.6), w = 8, d = 7, yaw = deckDir, look = "deck" })
+	-- (Climbing down by EXIT puts you on it 2.5 studs nearer the ladder: its middle is under the
+	-- forecastle deck's edge, no head room.)
+	table.insert(rig, { kind = "start", x = fx - hx * (OFF + 4.6), y = fy, z = fz - hz * (OFF + 4.6), w = 8, d = 7, yaw = deckDir, look = "deck", backX = fx - hx * (OFF + 2.1), backZ = fz - hz * (OFF + 2.1) })
 	table.insert(rig, { kind = "ladder", x = fx - hx * OFF, y = ty, z = fz - hz * OFF, w = 2, d = 2, yaw = deckDir, bottom = fy - 0.5 })
 	table.insert(rig, { kind = "top", x = tx, y = ty, z = tz, w = 9, d = 9, yaw = deckDir, round = true, look = "foretop" })
 	-- Storm-tangled spars hanging between the masts, each on two ropes from the stay overhead: as
