@@ -41,7 +41,7 @@ local Cove = {}
 
 export type Piece = { [string]: any }
 export type Mat = { number }
-export type Frame = { x: number, y: number, z: number, r: Mat }
+export type Frame = { x: number, y: number, z: number, r: Mat, k: number? }
 
 -- ---------------------------------------------------------------------------------------------
 -- The kit: rotations (CFrame's: columns are the part's right, up and back), frames and pieces.
@@ -104,18 +104,21 @@ function K.axisX(dx: number, dy: number, dz: number, ux: number?, uy: number?, u
 	local yx, yy, yz = zy * xz - zz * xy, zz * xx - zx * xz, zx * xy - zy * xx
 	return { xx, yx, zx, xy, yy, zy, xz, yz, zz }
 end
-function K.frame(x: number, y: number, z: number, r: Mat?): Frame
-	return { x = x, y = y, z = z, r = r or K.ID }
+-- A frame: a spot, a turn, and k, how many studs one of its own units is (the ship's frames are
+-- drawn bigger than her plan's numbers: Cove.SIZE).
+function K.frame(x: number, y: number, z: number, r: Mat?, k: number?): Frame
+	return { x = x, y = y, z = z, r = r or K.ID, k = k }
 end
 -- A point of frame f in the world.
 function K.at(f: Frame, lx: number, ly: number, lz: number): (number, number, number)
-	local ax, ay, az = K.apply(f.r, lx, ly, lz)
+	local k = f.k or 1
+	local ax, ay, az = K.apply(f.r, lx * k, ly * k, lz * k)
 	return f.x + ax, f.y + ay, f.z + az
 end
--- A frame inside frame f.
-function K.sub(f: Frame, lx: number, ly: number, lz: number, r: Mat?): Frame
+-- A frame inside frame f (the same size of unit unless k is given).
+function K.sub(f: Frame, lx: number, ly: number, lz: number, r: Mat?, k: number?): Frame
 	local x, y, z = K.at(f, lx, ly, lz)
-	return { x = x, y = y, z = z, r = if r then K.mul(f.r, r) else f.r }
+	return { x = x, y = y, z = z, r = if r then K.mul(f.r, r) else f.r, k = k or f.k }
 end
 
 function K.hash(a: number, b: number, c: number?): number
@@ -133,8 +136,10 @@ K.FINE = false
 function K.put(list: { Piece }, f: Frame?, n: string, s: string, lx: number, ly: number, lz: number, r: Mat, w: number, h: number, d: number, c: string, m: string, o: { [string]: any }?): Piece
 	local x, y, z, rr = lx, ly, lz, r
 	if f then
-		local ax, ay, az = K.apply(f.r, lx, ly, lz)
+		local k = f.k or 1
+		local ax, ay, az = K.apply(f.r, lx * k, ly * k, lz * k)
 		x, y, z, rr = f.x + ax, f.y + ay, f.z + az, K.mul(f.r, r)
+		w, h, d = w * k, h * k, d * k
 	end
 	local p: Piece = { n = n, s = s, x = x, y = y, z = z, r = rr, w = w, h = h, d = d, c = c, m = m, fine = if K.FINE then true else nil }
 	if o then
@@ -184,10 +189,17 @@ end
 -- out in the shallows, sunk deeper, a little askew. In a half's frame: a along the keel (s - the
 -- break's station: the bow half's a runs 0..66, the stern half's -41..0), y up from the keel at
 -- the break, w across (+ starboard).
+--
+-- Her plan's numbers (stations, beam, depth, masts, her fittings) are in ship units; her two
+-- halves' frames draw one unit SIZE studs (Kegan 2026-12-21, "why is ship so small": 125 units is
+-- a 200 stud ship, 35 across, her deck ~25 over her keel, a real galleon next to a 5 stud
+-- avatar). The courses' hops, the lanterns and the barrels stay at a player's own size.
 local SHIP_LEN = 125
+local SIZE = 1.6
+Cove.SIZE = SIZE
 Cove.BREAK_BOW, Cove.BREAK_STERN = 59, 41
-Cove.BOW = K.frame(4431, -5, -655, K.mul(K.rotZ(0.075), K.rotX(0.07)))
-Cove.STERN = K.frame(4412, -9, -660, K.mul(K.rotY(0.12), K.mul(K.rotZ(-0.02), K.rotX(-0.08))))
+Cove.BOW = K.frame(COVE.x - 80, -9.5, COVE.z - 5, K.mul(K.rotZ(0.075), K.rotX(0.07)), SIZE)
+Cove.STERN = K.frame(COVE.x - 110, -12.5, COVE.z - 13, K.mul(K.rotY(0.12), K.mul(K.rotZ(-0.02), K.rotX(-0.08))), SIZE)
 Cove.SHIP_LEN = SHIP_LEN
 
 local function smooth(e0: number, e1: number, x: number): number
@@ -244,7 +256,7 @@ end
 -- The masts (bow half: fore and main; the stern half's mizzen snapped off): station, height over
 -- the deck at their foot, and their platforms.
 Cove.FOREMAST = { s = 112, h = 50, top = 22, cross = 38 }
-Cove.MAINMAST = { s = 82, h = 62, top = 28, cross = 44, nest = 54 }
+Cove.MAINMAST = { s = 82, h = 62, top = 28, cross = 44, nest = 44 + 10 / SIZE } -- (the nest 10 studs over the crosstrees)
 Cove.MIZZEN = { s = 29 } -- snapped off just over the deck's line (its top: a hop in the hold)
 
 -- The hold's water (a still, dark surface inside the stern half and between the halves).
@@ -297,20 +309,34 @@ do
 	local span = math.sqrt((mx - tx) ^ 2 + (mz - tz) ^ 2)
 	local rig: { Hop } = {}
 	local LADDER_SIDE = 2
+	-- (A ladder's truss hangs this far off a mast's middle: clear of the lower mast, 2.4 units thick.)
+	local OFF = 1.2 * SIZE + 1.1
 	-- The rope ladder up the foremast's fore side, from the forecastle to the fore top.
 	local hx, _, hz = K.apply(f.r, 1, 0, 0)
-	table.insert(rig, { kind = "start", x = fx + hx * 5, y = fy, z = fz + hz * 5, w = 8, d = 7, yaw = deckDir, look = "deck" })
-	table.insert(rig, { kind = "ladder", x = fx - hx * 1.6, y = ty, z = fz - hz * 1.6, w = 2, d = 2, yaw = deckDir, bottom = fy - 0.5 })
+	-- (The start: timbers on the forecastle just ahead of the ladder.)
+	table.insert(rig, { kind = "start", x = fx - hx * (OFF + 4.6), y = fy, z = fz - hz * (OFF + 4.6), w = 8, d = 7, yaw = deckDir, look = "deck" })
+	table.insert(rig, { kind = "ladder", x = fx - hx * OFF, y = ty, z = fz - hz * OFF, w = 2, d = 2, yaw = deckDir, bottom = fy - 0.5 })
 	table.insert(rig, { kind = "top", x = tx, y = ty, z = tz, w = 9, d = 9, yaw = deckDir, round = true, look = "foretop" })
-	-- Storm-tangled spars hanging between the masts, each on two ropes from the stay overhead.
-	local spars = {
-		-- kind, a (aft from the fore top), w, rise over the fore top, along, across, yaw
-		{ "spar", 8.8, -1.5, -0.8, 2, 7, 0.15 },
-		{ "hang", 14.6, 2, 0.6, 3.4, 3.4, 0.2 },
-		{ "crumble", 20.4, -0.5, -0.4, 4, 4, -0.15 },
+	-- Storm-tangled spars hanging between the masts, each on two ropes from the stay overhead: as
+	-- many as the span between the tops needs, zig-zagging, easing down from the fore top's height
+	-- to the main top's.
+	local looks = {
+		-- kind, w, along, across, yaw, wobble in height
+		{ "spar", -1.5, 2, 7, 0.15, -0.6 },
+		{ "hang", 2, 3.4, 3.4, 0.2, 0.5 },
+		{ "crumble", -0.5, 4, 4, -0.15, -0.3 },
+		{ "spar", 1.5, 2, 7, -0.1, 0.4 },
+		{ "hang", -2, 3.4, 3.4, 0.25, -0.4 },
+		{ "crumble", 0.5, 4, 4, 0.1, 0.3 },
 	}
-	for _, sp in spars do
-		table.insert(rig, hopIn(f, sp[1], sp[2], sp[3], ty + sp[4], sp[5], sp[6], sp[7], { look = sp[1] }))
+	-- (Spread between the platforms' rims: the fore top's 4.5 aft of its mast, the main top's 5 short.)
+	local a0, a1 = 4.5, span - 5
+	local n = math.max(3, math.ceil((a1 - a0) / 6.4))
+	for i = 1, n do
+		local sp = looks[1 + (i - 1) % #looks]
+		local t = i / (n + 1)
+		local top = ty + (my - ty) * t + sp[6]
+		table.insert(rig, hopIn(f, sp[1], a0 + (a1 - a0) * t, sp[2], top, sp[3], sp[4], sp[5], { look = sp[1] }))
 	end
 	table.insert(rig, { kind = "check", x = mx, y = my, z = mz, w = 10, d = 10, yaw = deckDir, round = true, look = "maintop" })
 	-- Up the mainmast's aft side to the crosstrees, out along the topsail yard, then back in and up
@@ -319,7 +345,7 @@ do
 	-- your head met the yard and the crosstrees, Kegan 2026-12-18. Across 2 and the crosstrees'
 	-- lubber's hole over you, CoveWreck.)
 	local wx, _, wz = K.apply(f.r, 0, 0, 1)
-	table.insert(rig, { kind = "ladder", x = mx + hx * 1.7 + wx * LADDER_SIDE, y = cy, z = mz + hz * 1.7 + wz * LADDER_SIDE, w = 2, d = 2, yaw = deckDir, bottom = my - 0.5, face = { hx, hz } })
+	table.insert(rig, { kind = "ladder", x = mx + hx * (OFF - 0.4) + wx * LADDER_SIDE, y = cy, z = mz + hz * (OFF - 0.4) + wz * LADDER_SIDE, w = 2, d = 2, yaw = deckDir, bottom = my - 0.5, face = { hx, hz } })
 	table.insert(rig, { kind = "cross", x = cx, y = cy, z = cz, w = 6, d = 6, yaw = deckDir, look = "cross" })
 	local g = K.frame(cx, 0, cz, K.rotY(deckDir - math.pi / 2))
 	table.insert(rig, hopIn(g, "yard", 0, -8.5, cy, 1.9, 13, 0, { look = "yard" }))
@@ -334,11 +360,11 @@ end
 
 -- The way aboard: a boarding net down the bow half's port side (toward the beach's sign) from a gap
 -- in her bulwark (stations GAP0..GAP0+3), a plank across from it to the deck.
-Cove.BOARD_GAP = 89
+Cove.BOARD_GAP = 95
 do
 	local s = Cove.BOARD_GAP + 1.5
-	local dx, dy, dz = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) - 4))
-	local ex, ey, ez = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) + 1.3))
+	local dx, dy, dz = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) - 5))
+	local ex, ey, ez = Cove.world("bow", s, Cove.depth(s), -(Cove.beam(s) + 1.3 / SIZE))
 	local hx, _, hz = K.apply(Cove.BOW.r, 1, 0, 0)
 	local ground = Landscape.sample(ex, ez).h
 	Cove.BOARD = { kind = "ladder", x = ex, y = ey + 0.4, z = ez, w = 2, d = 2, yaw = math.atan2(hx, hz), bottom = ground - 0.5, look = "net" }
@@ -357,7 +383,61 @@ end
 -- runs aft to -25 (the aft bulkhead under the cabin's landing), w across.
 do
 	local S = Cove.STERN
+	-- (The hops' spots are in her plan's units, spread to her size; the hops stay a player's size,
+	-- with more of them where the spread leaves too far a jump.)
+	local SW = K.frame(S.x, S.y, S.z, S.r)
 	local hold: { Hop } = {}
+	local function add(h: Hop)
+		local prev = hold[#hold]
+		if prev and prev.kind ~= "ladder" and h.kind ~= "ladder" then
+			local dx, dz = h.x - prev.x, h.z - prev.z
+			local dist = math.sqrt(dx * dx + dz * dz)
+			-- (How far each hop reaches toward the other: a box's half-size along the line.)
+			local ux, uz = dx / dist, dz / dist
+			local function reachOf(o: Hop): number
+				if o.round then
+					return o.w / 2
+				end
+				local c, sn = math.cos(o.yaw), math.sin(o.yaw)
+				return math.abs(ux * c - uz * sn) * o.w / 2 + math.abs(ux * sn + uz * c) * o.d / 2
+			end
+			local ra, rb = reachOf(prev), reachOf(h)
+			local far = dist - ra - rb
+			-- (Between the two hops' edges, new ones 4.6 along, gaps under 3.6; a gap of 4.6 is an
+			-- easy jump, so only past that.)
+			local extra = 0
+			if far > 4.6 then
+				extra = 1
+				while (far - extra * 4.6) / (extra + 1) > 3.6 do
+					extra += 1
+				end
+			end
+			local g = (far - extra * 4.6) / (extra + 1)
+			if g < 0.8 then
+				extra = 0 -- (no room for one between: the jump as it is)
+			end
+			for k = 1, extra do
+				local t = (ra + g * k + 4.6 * (k - 0.5)) / dist
+				local top = prev.y + (h.y - prev.y) * t
+				local high = top > Cove.HOLD_WATER + 8
+				-- (Low: a barrel bobbing in the water or a crate stood on the bottom, by turns; high: a
+				-- crate hung from the cargo boom.)
+				local round = not high and (#hold + k) % 2 == 0
+				table.insert(hold, {
+					kind = if high then "hang" else if round then "barrel" else "crate",
+					x = prev.x + dx * t,
+					y = top,
+					z = prev.z + dz * t,
+					w = if round then 3.4 else 3.8,
+					d = if round then 3.4 else 3.8,
+					yaw = math.atan2(-uz, ux) + (if k % 2 == 0 then 0.12 else -0.12),
+					look = if round then "barrel" else "crate",
+					round = round,
+				})
+			end
+		end
+		table.insert(hold, h)
+	end
 	-- The start: a timber platform on the bow half's broken deck end.
 	local bx, by, bz = Cove.world("bow", Cove.BREAK_BOW + 3.5, Cove.depth(Cove.BREAK_BOW + 3.5), 0)
 	local hx, _, hz = K.apply(Cove.BOW.r, 1, 0, 0)
@@ -379,7 +459,7 @@ do
 		{ "barrel", 2.5, 5.5, 5.8, 3.4, 3.4, 0, "barrels" },
 	}
 	for _, h in list do
-		table.insert(hold, hopIn(S, h[1], h[2], h[3], h[4], h[5], h[6], h[7], { look = h[8], round = h[8] == "barrel" or h[8] == "barrels" }))
+		add(hopIn(SW, h[1], h[2] * SIZE, h[3] * SIZE, h[4], h[5], h[6], h[7], { look = h[8], round = h[8] == "barrel" or h[8] == "barrels" }))
 	end
 	-- A cargo net up to the high way back aft: a grating, crates hung from the cargo boom, the
 	-- mizzen's snapped stump, to the shelf at the cabin's landing.
@@ -392,10 +472,10 @@ do
 		{ "hang", -5.5, 0, L - 0.8, 3.6, 3.6, 0.2, "crate" },
 		{ "stump", -12, 0, L - 1.0, 2.6, 2.6, 0, "stump" },
 		{ "crumble", -17.5, 0.5, L - 0.4, 3.4, 3.4, -0.2, "crate" },
-		{ "finish", -23, 0, L, 3.6, 14, 0, "shelf" },
+		{ "finish", -25 + 1.9 / SIZE, 0, L, 3.6, 14 * SIZE, 0, "shelf" },
 	}
 	for _, h in high do
-		table.insert(hold, hopIn(S, h[1], h[2], h[3], h[4], h[5], h[6], h[7], { look = h[8], round = h[8] == "stump" }))
+		add(hopIn(SW, h[1], h[2] * SIZE, h[3] * SIZE, h[4], h[5], h[6], h[7], { look = h[8], round = h[8] == "stump" }))
 	end
 	Cove.HOLD = hold
 end
@@ -454,7 +534,7 @@ end
 
 -- On the wreck: aboard either half (on deck, in her hold, up her masts), not just beside her.
 function Cove.onWreck(x: number, y: number, z: number): boolean
-	if y < Cove.WATER - 4 or y > 90 then
+	if y < Cove.WATER - 4 or y > 150 then
 		return false
 	end
 	if Cove.inHold(x, z) and y > Cove.HOLD_WATER + 1 then
@@ -465,10 +545,28 @@ function Cove.onWreck(x: number, y: number, z: number): boolean
 	local r = B.r
 	local a = r[1] * dx + r[7] * dz
 	local w = r[3] * dx + r[9] * dz
-	local s = Cove.BREAK_BOW + a
-	if a > 0 and s < Cove.SHIP_LEN + 2 and math.abs(w) < Cove.beam(math.min(s, Cove.SHIP_LEN)) + 1 then
+	local s = Cove.BREAK_BOW + a / SIZE
+	if a > 0 and s < Cove.SHIP_LEN + 2 and math.abs(w) < Cove.beam(math.min(s, Cove.SHIP_LEN)) * SIZE + 1 then
 		local _, deckY = Cove.world("bow", s, Cove.depth(s), 0)
 		return y > deckY - 1
+	end
+	return false
+end
+
+-- Whether (x, z) is under either half's hull (with margin studs round it): the beach's little
+-- things (shells, crabs, kelp) keep out from under her.
+function Cove.overShip(x: number, z: number, margin: number?): boolean
+	local m = (margin or 0) / SIZE
+	for _, half in { "bow", "stern" } do
+		local F = Cove.frameOf(half)
+		local r = F.r
+		local dx, dz = x - F.x, z - F.z
+		local a, w = (r[1] * dx + r[7] * dz) / SIZE, (r[3] * dx + r[9] * dz) / SIZE
+		local s = a + (if half == "bow" then Cove.BREAK_BOW else Cove.BREAK_STERN)
+		local lo, hi = if half == "bow" then Cove.BREAK_BOW else 0, if half == "bow" then SHIP_LEN + 2 else Cove.BREAK_STERN
+		if s > lo - 1 - m and s < hi + m and math.abs(w) < Cove.beam(math.clamp(s, 0, SHIP_LEN)) + 1 + m then
+			return true
+		end
 	end
 	return false
 end
@@ -496,7 +594,7 @@ function Cove.inside(x: number, y: number, z: number): boolean
 		return true
 	end
 	local u, v = x - COVE.x, z - COVE.z
-	return u > -110 and u < 45 and math.abs(v) < 120 and y > -12 and y < 120
+	return u > -195 and u < 45 and math.abs(v) < 120 and y > -16 and y < 160
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -512,11 +610,44 @@ function Cove.inHold(x: number, z: number): boolean
 	local r = S.r
 	local a = r[1] * dx + r[7] * dz
 	local w = r[3] * dx + r[9] * dz
-	if a > -26 and a < 0 and math.abs(w) < Cove.beam(Cove.BREAK_STERN + a) - 0.5 then
+	if a > -26 * SIZE and a < 0 and math.abs(w) < Cove.beam(Cove.BREAK_STERN + a / SIZE) * SIZE - 0.5 then
 		return true
 	end
-	-- The gap between the halves.
-	return a >= 0 and a < 22 and math.abs(w) < 11
+	-- The gap between the halves (to the bow's broken end).
+	local bx, _, bz = Cove.world("bow", Cove.BREAK_BOW, 0, 0)
+	local reach = r[1] * (bx - S.x) + r[7] * (bz - S.z)
+	return a >= 0 and a < reach + 1 and math.abs(w) < 11 * SIZE
+end
+
+-- The bottom under (x, z) in the hold: the stern half's planking inside her hull, else the lake's
+-- bed (between the halves). What stands in the hold stands on it.
+function Cove.holdFloor(x: number, z: number): number
+	local S = Cove.STERN
+	local r = S.r
+	local dx, dz = x - S.x, z - S.z
+	local a, w = (r[1] * dx + r[7] * dz) / SIZE, (r[3] * dx + r[9] * dz) / SIZE
+	local s = Cove.BREAK_STERN + a
+	local bed = Landscape.sample(x, z).h
+	if a > 0 or s < 0 then
+		return bed
+	end
+	local half = Cove.beam(s)
+	if math.abs(w) >= half * Cove.section(1) then
+		return bed
+	end
+	-- (How far up her side she's as wide as w: the planking's height there.)
+	local lo, hi = 0, 1
+	for _ = 1, 24 do
+		local mid = (lo + hi) / 2
+		if half * Cove.section(mid) < math.abs(w) then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	local k = Cove.keel(s)
+	local _, y = Cove.world("stern", s, k + lo * (Cove.depth(s) - k), w)
+	return math.max(bed, y)
 end
 
 function Cove.fallAt(x: number, y: number, z: number): string?

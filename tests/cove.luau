@@ -6,6 +6,7 @@
 -- has ground under it and nothing in the way; the items, the doors and the quest in order; the
 -- grotto deep under the ground and the cove off the roads and out of the rim's rock.
 
+local TRACE = false
 local Cove = require("../src/shared/Cove")
 local Wreck = require("../src/shared/CoveWreck")
 local Grotto = require("../src/shared/CoveGrotto")
@@ -135,6 +136,7 @@ local function walk(bs, name, a, b, opts)
 		local x, z = a.x + dx * t, a.z + dz * t
 		local g, what = groundAt(bs, x, y + step + 0.05, z, opts.noLand)
 		assert(g > -math.huge, `{name}: nothing under {x},{z}`)
+		if TRACE then print(name, i, x, g, z, what and what.n) end
 		assert(g > y - (opts.drop or 40), `{name}: a drop of {y - g} at step {i}`)
 		if opts.noLand then
 			assert(what, `{name}: only land under {x},{z}`)
@@ -339,9 +341,17 @@ return function(test)
 		assert(b.bottom <= sand + 0.5, "the net doesn't reach the sand")
 		local deck = walk(bs, "plank", { x = b.x, y = b.y, z = b.z }, Cove.BOARD_DECK, { noLand = true })
 		-- To the rigging's start on the forecastle, and to the hold's start at her broken end.
-		walk(bs, "to the rigging", { x = Cove.BOARD_DECK.x, y = deck, z = Cove.BOARD_DECK.z }, feet(Cove.RIG[1]), { noLand = true, step = 2.2 })
+		-- (Up the forecastle's port steps.)
+		local fs = Cove.FORECASTLE.s0
+		local sb = -(Cove.beam(fs) * Cove.section(1) - 0.4 - 2)
+		local sx, sy, sz = Cove.world("bow", fs - 6, Cove.depth(fs - 6), sb)
+		local tx, ty, tz = Cove.world("bow", fs + 1.2, Cove.depth(fs) + Cove.FORECASTLE.rise, sb)
+		local y0 = walk(bs, "to the steps", { x = Cove.BOARD_DECK.x, y = deck, z = Cove.BOARD_DECK.z }, { x = sx, y = sy, z = sz }, { noLand = true, drop = 3 })
+		local y1 = walk(bs, "up the steps", { x = sx, y = y0, z = sz }, { x = tx, y = ty, z = tz }, { noLand = true, step = 1.4 })
+		assert(math.abs(y1 - ty) < 0.6, `up the forecastle's steps to {y1}, not {ty}`)
+		walk(bs, "to the rigging", { x = tx, y = y1, z = tz }, feet(Cove.RIG[1]), { noLand = true })
 		-- (Round the main hatch's coaming, along her port side.)
-		local px, py, pz = Cove.world("bow", 68, Cove.depth(68), -7)
+		local px, py, pz = Cove.world("bow", 68, Cove.depth(68), -5)
 		local y = walk(bs, "aft along the deck", { x = Cove.BOARD_DECK.x, y = deck, z = Cove.BOARD_DECK.z }, { x = px, y = py, z = pz }, { noLand = true, drop = 3 })
 		local hx, hy, hz = Cove.world("bow", Cove.BREAK_BOW + 3.5, Cove.depth(Cove.BREAK_BOW + 3.5), -3.5)
 		walk(bs, "to the hold", { x = px, y = y, z = pz }, { x = hx, y = hy, z = hz }, { noLand = true, drop = 3 })
@@ -353,7 +363,7 @@ return function(test)
 		-- (Over the rail's gap, port side.)
 		-- (At the landing's own height: the stern half lists, so w shifts with height.)
 		local ly = Cove.depth((Cove.QUARTER.s1 + 16) / 2)
-		local ax, _, az = Cove.world("stern", Cove.BREAK_STERN - 23, ly, -4.2)
+		local ax, _, az = Cove.world("stern", Cove.BREAK_STERN - 25 + 1.9 / Cove.SIZE, ly, -4.2)
 		local bx, _, bz = Cove.world("stern", (Cove.QUARTER.s1 + 16) / 2, ly, -4.2)
 		local y = walk(bs, "shelf to landing", { x = ax, y = last.y, z = az }, { x = bx, y = last.y, z = bz }, { noLand = true })
 		y = walk(bs, "across the landing", { x = bx, y = y, z = bz }, { x = land.x, y = y, z = land.z }, { noLand = true })

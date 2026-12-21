@@ -15,9 +15,9 @@
     "hidden": 13
   },
   "cove": {
-    "floating": 1,
+    "floating": 0,
     "zfight": 2,
-    "hidden": 167
+    "hidden": 165
   },
   "skyframe": {
     "floating": 3,
