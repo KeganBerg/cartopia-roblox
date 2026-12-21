@@ -37,6 +37,9 @@ export type Tile = {
 	emoji: string?, -- RewardPic's fallback picture
 	colors: { string }?, -- top, bottom, side
 	weight: number?, -- width against the others (1)
+	-- or its own picture (an aura's orb, a trophy) drawn into the tile's face at size, centred on at;
+	-- a returned connection is cut when the card closes.
+	draw: ((face: Frame, size: number, at: UDim2) -> RBXScriptConnection?)?,
 }
 export type Opts = {
 	head: string,
@@ -145,9 +148,13 @@ local RIBBON = 34 -- how far the banner stands above the card
 
 function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 	local overlay: Instance
+	local conns: { RBXScriptConnection } = {}
 	local function close()
 		if Kit.closing(overlay) then
 			return
+		end
+		for _, c in conns do
+			c:Disconnect()
 		end
 		Kit.dismiss(overlay)
 		onClose()
@@ -171,7 +178,8 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		units += t.weight or 1
 	end
 
-	local W = math.max(640, #cars * 250 + 80)
+	-- Wide enough for the cars side by side and for the tiles at a good size (unit 128 or more).
+	local W = math.max(640, #cars * 250 + 80, math.ceil(units * 128 + (#tiles - 1) * 16 + 60))
 	local HERO_Y, HERO_H = 62, 226
 	local NAME_Y = HERO_Y + HERO_H
 	local TILE_Y, TILE_H = NAME_Y + 72, 128
@@ -358,7 +366,14 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 				end
 				outlined(f, text, size, { Name = "Words", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -16, 1, -16), TextWrapped = true })
 			else
-				RewardPic.draw(t.pic, t.emoji or "🎁", f, 62, UDim2.new(0.5, 0, 0, 40), 5)
+				if t.draw then
+					local conn = t.draw(f, 62, UDim2.new(0.5, 0, 0, 40))
+					if conn then
+						table.insert(conns, conn)
+					end
+				else
+					RewardPic.draw(t.pic, t.emoji or "🎁", f, 62, UDim2.new(0.5, 0, 0, 40), 5)
+				end
 				local text = t.label or Ui.commas(t.value or 0)
 				local size = 30
 				while size > 18 and Ui.textWidth(text, size) > tw - 28 do

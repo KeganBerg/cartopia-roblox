@@ -57,11 +57,13 @@ Ratings.CAR_POINTS = {
 
 -- Last week's prizes by place ("OP" table, Kegan's OK 2026-12-14), paid once a week. bucks: gems;
 -- car: a car given (or carBucks gems if they own it already); crates: free crates by crate id;
--- title: the "Town of the Week" title over their head for the week.
-export type Prize = { bucks: number, car: string?, carBucks: number?, crates: { [string]: number }?, title: boolean? }
+-- title: the "Town of the Week" title over their head for the week. 1st also keeps (Kegan
+-- 2026-12-21) the Town Crown aura (RollOdds.SECRET_AURAS), the Top Town Trophy (EventDefs.SPECIAL)
+-- and the "Top Town Champion" title (server/Events titles), each given once for good.
+export type Prize = { bucks: number, car: string?, carBucks: number?, crates: { [string]: number }?, title: boolean?, aura: string?, trophy: string?, keep: string? }
 local REST: Prize = { bucks = 750, car = "hover", carBucks = 750, crates = { gold = 2 } }
 Ratings.PRIZES = {
-	{ bucks = 5000, car = "singularity", carBucks = 5000, crates = { diamond = 3 }, title = true },
+	{ bucks = 5000, car = "singularity", carBucks = 5000, crates = { diamond = 3 }, title = true, aura = "towncrown", trophy = "toptown", keep = "Top Town Champion" },
 	{ bucks = 3000, car = "prism", carBucks = 3000, crates = { diamond = 2 } },
 	{ bucks = 2000, car = "orbita", carBucks = 2000, crates = { diamond = 1 } },
 	REST,
