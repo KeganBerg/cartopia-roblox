@@ -262,7 +262,8 @@ local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 -- How tall a heap at (x, z) may be (shrunk off each { x, z, r } in `keep`), or nil if under 1.8.
 local function fit(x: number, z: number, sz: number, keep: { { number } }): number?
 	for _, o in keep do
-		local room = math.sqrt((x - o[1]) ^ 2 + (z - o[2]) ^ 2) - o[3]
+		-- (Its loose coins lie up to 1.4 past the mound.)
+		local room = math.sqrt((x - o[1]) ^ 2 + (z - o[2]) ^ 2) - o[3] - 1.4
 		if room < sz * 0.8 then
 			sz = room / 0.8
 		end
@@ -293,7 +294,7 @@ local function heap(f: Instance, at: CFrame, sz: number, seed: number)
 	for q = 1, 4 do
 		local a = Layout.hash(seed, q + 90) * math.pi * 2
 		local d = R + 0.5 + Layout.hash(seed, q + 95) * 0.9
-		part(f, "Coin", Vector3.new(0.2, 1.15, 1.15), at * CFrame.new(math.cos(a) * d, 0.1, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
+		part(f, "Coin", Vector3.new(0.2, 1.15, 1.15), at * CFrame.new(math.cos(a) * d, 0.1 + q * 0.03, math.sin(a) * d) * CFrame.Angles(0, a, HALF_PI + (q - 2.5) * 0.05), COIN[q % 3 + 1], GOLD_MAT, Enum.PartType.Cylinder)
 	end
 	local glint = Instance.new("ParticleEmitter")
 	glint.Name = "Glint"
@@ -580,8 +581,14 @@ local function vault(f: Instance)
 	end
 	for k = 1, 6 do
 		local x = (k - 3.5) * 3.4
-		local gem = part(f, "Gem", Vector3.new(1.2, 1.8, 1.2), mid * CFrame.new(x, 0.9, -6.5) * CFrame.Angles(0.3 * k, k, 0.2), if k % 2 == 0 then "#2f8fc9" else "#6a4fb0", "Glass")
-		gem.Transparency = 0.1
+		-- A cut gem: an eight-sided body (two square blocks turned 45 degrees) and a pointed crown
+		-- (a ball squashed into a cone shape), tipped on its side as if dropped.
+		local colour = if k % 2 == 0 then "#2f8fc9" else "#6a4fb0"
+		local g = mid * CFrame.new(x, 0.75, -6.5) * CFrame.Angles(0.35 * (k % 3 - 1), k * 0.9, 0.25)
+		for t = 0, 1 do
+			part(f, "Gem", Vector3.new(1.1, 1.2, 1.1), g * CFrame.Angles(0, t * math.pi / 4, 0), colour, "Glass").Transparency = 0.1
+		end
+		part(f, "GemTip", Vector3.new(1.0, 0.9, 1.0), g * CFrame.new(0, 0.75, 0) * CFrame.Angles(0, math.pi / 8, 0), colour, "Glass", Enum.PartType.Ball).Transparency = 0.1
 	end
 	part(f, "Cushion", Vector3.new(3.2, 0.9, 3.2), mid * CFrame.new(-8, 2.6, 6), "#7a1f2a", "Fabric")
 	part(f, "Stand", Vector3.new(1.2, 2.2, 1.2), mid * CFrame.new(-8, 1.1, 6), "#4b5557", "Slate", nil, true)
