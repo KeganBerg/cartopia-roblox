@@ -1398,7 +1398,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				put(out, f, "Island", "Block", 0, -4, 0, h.w, 8, h.d, "#5a5448", "Slate", { solid = true })
 				put(out, f, "IslandTop", "Block", 0, -0.1, 0, h.w + 0.4, 0.3, h.d + 0.4, "#6e6656", "Slate", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#7ad1c6", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.08, 0, 0.06, math.min(h.w, h.d) - 1, math.min(h.w, h.d) - 1, "#4d8f88", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
 					candle(out, f, h.w / 2 - 2, 0.05, h.d / 2 - 1, 1.2, true, false)
 					candle(out, f, -h.w / 2 + 2, 0.05, h.d / 2 - 1, 0.9, true, true)
 					put(out, f, "CheckGlow", "Block", 0, 3, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffc067", range = 18, brightness = 1, flicker = true } })
@@ -1419,7 +1419,7 @@ local function hopPieces(out: { Piece }, list: { Hop }, look: string)
 				-- (Its top a little over the island's and the floors' round it: level, they flickered.)
 				put(out, f, "IslandTop", "Block", 0, -0.05, 0, h.w + 0.6, 0.3, h.d + 0.6, "#3a2c27", "Basalt", { solid = true })
 				if h.kind == "check" then
-					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#ffd27a", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
+					put(out, f, "CheckRing", "Cylinder", 0, 0.18, 0, 0.06, math.min(h.w, h.d) - 1.4, math.min(h.w, h.d) - 1.4, "#a8834a", "SmoothPlastic", { rz = HALF_PI, t = 0.45, tag = `check:{h.level}:{h.id}` })
 					skull(out, f, h.w / 2 - 1.5, 0.5, h.d / 2 - 1.5, 1, "#d6c7a2", 0.5, false)
 					put(out, f, "Brazier", "Cylinder", -h.w / 2 + 1.6, 1, -h.d / 2 + 1.6, 2, 1.6, 1.6, IRON, "Metal", { rz = HALF_PI })
 					put(out, f, "BrazierFire", "Egg", -h.w / 2 + 1.6, 2.6, -h.d / 2 + 1.6, 1.2, 1.8, 1.2, "#ff8a2a", "Neon", { fx = "flame", light = { colour = "#ff7a2a", range = 22, brightness = 1.4, flicker = true } })
@@ -3004,7 +3004,7 @@ local makeLevel: (number) -> { Piece }
 -- (Studio walk, 2026-12-20: under Roblox's real lighting the deeper levels' floors read near black
 -- and the torches lit only a small patch, while the Bone Halls looked right. Their lights shine
 -- stronger and further, the Bone Halls' untouched.)
-Catacombs.LIGHT_BOOST = { 1, 1.5, 1.6, 1.6 }
+Catacombs.LIGHT_BOOST = { 1, 1.5, 1.3, 1.6 }
 Catacombs.STONE_FLOOR = { 0, 0.28, 0.3, 0.3 }
 local function boostLights(level: number, out: { Piece })
 	local k = Catacombs.LIGHT_BOOST[level] or 1
@@ -3077,7 +3077,8 @@ local function fogWalls(level: number, out: { Piece })
 	end
 	local L = LEVELS[level]
 	local top = if level == 4 then 70 else 36
-	local y, h = L.y - 10 + (top + 10) / 2, top + 10
+	-- (Down to 25 under the floor: from a long corridor a strip of sky showed under the far wall.)
+	local y, h = L.y - 25 + (top + 25) / 2, top + 25
 	local m = 40
 	x0, x1, z0, z1 = x0 - m, x1 + m, z0 - m, z1 + m
 	local cx, cz, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
