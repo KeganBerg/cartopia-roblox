@@ -395,7 +395,9 @@ function Hud.start()
 		openPanel("account")
 	end)
 
-	local pills = Ui.new("Frame", { Name = "Pills", Position = UDim2.fromOffset(116, 4), Size = UDim2.fromOffset(150, 120), BackgroundTransparency = 1, Parent = left }, {
+	-- (10 clear of the ≡ badge's right edge, the HUD's gap: at 116 the coin pill almost touched it.
+	-- Kegan, 2026-12-21.)
+	local pills = Ui.new("Frame", { Name = "Pills", Position = UDim2.fromOffset(123, 4), Size = UDim2.fromOffset(150, 120), BackgroundTransparency = 1, Parent = left }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	-- A counter pill: icon, the number, and the green + (all of it opens "how to get more").
