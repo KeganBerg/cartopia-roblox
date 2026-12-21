@@ -18,6 +18,7 @@ local raceCar = require(Game.raceCar) :: any
 local Remote = require(script.Parent.Remote)
 local Placement = require(script.Parent.Placement)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local Exploring = require(script.Parent.Exploring)
 
 local Visitors = {}
 
@@ -90,6 +91,11 @@ end
 local function arrived()
 	local v = Visitors.visitor
 	if not v then
+		return
+	end
+	-- (Not down in a secret place: "tap it before it leaves" from the town overhead was only
+	-- clutter there, Studio phone check 2026-12-21. The visitor still drives round town.)
+	if Exploring.active() then
 		return
 	end
 	Sfx.horn(v.body)

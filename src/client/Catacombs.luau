@@ -304,16 +304,18 @@ end
 -- 2026-12-20 Studio walk: the deeper three a step brighter again, and no sky light or sky
 -- reflections this far down: the water was mirroring a daytime sky with clouds.
 -- 2026-12-21 Studio phone check: bloom only for what really glows (threshold 1.9, Roblox's own
--- default is 2): at 1.4 the torches bloomed lamp-lit skin into glowing yellow hands and necks.)
+-- default is 2): at 1.4 the torches bloomed lamp-lit skin into glowing yellow hands and necks.
+-- Still a glow by the torches on L2-L4 (second check), so bloom itself is low there: the flames
+-- and lava are bright enough on their own.)
 local LOOKS = {
 	-- The Bone Halls: dusty, candle-warm, old bone and limestone.
 	{ ambient = Color3.fromHex("#6e6150"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.9, saturation = -0.02, contrast = 0.12, fog = Color3.fromHex("#17120c"), fogStart = 40, fogEnd = 150, specular = 0 },
 	-- The Drowned Crypts: cold green-blue murk over black water.
-	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.5, threshold = 1.9, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.15, threshold = 1.9, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0.3, specular = 0 },
 	-- The Dungeons: torchlit brick, dark between the torches but never black.
-	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.9, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.15, threshold = 1.9, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
 	-- The Inferno Gate: lava-lit, but the rock and bone keep their own colours.
-	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.55, threshold = 1.9, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.2, threshold = 1.9, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
 }
 
 -- ---------------------------------------------------------------------------------------------
@@ -1493,7 +1495,13 @@ function Catacombs.start()
 			showCar(level == 4)
 			if level ~= here then
 				here = level
-				DayNight.setIndoor(if level then LOOKS[level] else nil)
+				-- (Leaving, only our own light goes: stepping up into the sewer, its light may be on
+				-- already, and clearing it gave the sewer the town's daylight, 2026-12-21.)
+				if level then
+					DayNight.setIndoor(LOOKS[level])
+				elseif table.find(LOOKS, DayNight.indoor) then
+					DayNight.setIndoor(nil)
+				end
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				player:SetAttribute("ExploringCatacombs", if level then true else nil)
 				if level then

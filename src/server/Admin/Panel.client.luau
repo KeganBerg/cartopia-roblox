@@ -22,6 +22,7 @@ local TownWeather = require(Client:WaitForChild("TownWeather")) :: any
 local TownCamera = require(Client:WaitForChild("TownCamera")) :: any
 local GetIn = require(Client:WaitForChild("GetIn")) :: any
 local Visitors = require(Client:WaitForChild("Visitors")) :: any
+local Exploring = require(Client:WaitForChild("Exploring")) :: any
 local SeasonLook = require(Client:WaitForChild("SeasonLook")) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
@@ -1090,7 +1091,8 @@ local function placeToggle()
 	local y = storeBottom or bottom("HubEventPill") or bottom("Pills") or 134
 	toggleHolder.AnchorPoint = Vector2.new(0.5, 0)
 	toggleHolder.Position = UDim2.fromOffset(midX, y + 12)
-	toggleHolder.Visible = open ~= nil or not covered
+	-- (Away in a secret place too, like the town's own buttons: client/Hud EXPLORE_HIDE.)
+	toggleHolder.Visible = open ~= nil or not (covered or Exploring.active())
 end
 task.spawn(function()
 	while toggle.Parent do

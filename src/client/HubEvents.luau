@@ -22,6 +22,7 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
+local Exploring = require(script.Parent.Exploring)
 
 local HubEvents = {}
 
@@ -476,6 +477,10 @@ local function onEvent(e: any)
 		return
 	end
 	if e.op == "toast" and type(e.text) == "string" then
+		-- (The Hub's news waits while exploring a secret place: client/Exploring.)
+		if Exploring.active() then
+			return
+		end
 		-- "nextOf": the event that just ended; add when it's next on this player's clock.
 		local text = e.text
 		if type(e.nextOf) == "string" and Ev.get(e.nextOf) then

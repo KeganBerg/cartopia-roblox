@@ -830,7 +830,12 @@ function IceCave.start()
 					checkpoint = false
 					freezeBase, freezeBack = Cave.FREEZE_HOPS[1].y, Cave.FREEZE_START
 				end
-				DayNight.setIndoor(if inside then INDOOR else nil)
+				-- (Leaving, only our own light goes, never another place's: see client/Catacombs.)
+				if inside then
+					DayNight.setIndoor(INDOOR)
+				elseif DayNight.indoor == INDOOR then
+					DayNight.setIndoor(nil)
+				end
 				-- (The HUD's town buttons step aside while you explore: client/Hud EXPLORE_HIDE.)
 				game:GetService("Players").LocalPlayer:SetAttribute("ExploringIceCave", inside or nil)
 				if inside and not greeted then
