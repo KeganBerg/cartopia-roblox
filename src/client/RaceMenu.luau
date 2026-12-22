@@ -477,6 +477,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local f = Ui.new("Frame", { Name = "Tag", Position = UDim2.fromOffset(PAD - 2, PAD - 2), Size = UDim2.fromOffset(w, s + 13), BorderSizePixel = 0, BackgroundColor3 = DARK_PILL, BackgroundTransparency = 0.4, ZIndex = 20, Parent = face }, { Ui.round() })
 			f:SetAttribute("Flat", true)
 			Ui.text({ Text = text, TextSize = s, TextColor3 = Color3.fromHex(color):Lerp(Ui.WHITE, 0.45), Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
+			return w
 		end
 		-- A red (or gold) badge in a card's top right corner: LIVE, NEW, a count.
 		function K.badge(face: GuiObject, text: string, gold: boolean?)
@@ -536,13 +537,23 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				s -= 1
 			end
 			local h = #lines * math.ceil(s * 0.95) + 6
-			return Ui.text({ Text = table.concat(lines, "\n"), TextSize = s, LineHeight = 0.9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -(bottom or TITLE_BOTTOM)), Size = UDim2.new(1, -2 * PAD, 0, h), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = face })
+			local label = Ui.text({ Text = table.concat(lines, "\n"), TextSize = s, LineHeight = 0.9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -(bottom or TITLE_BOTTOM)), Size = UDim2.new(1, -2 * PAD, 0, h), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = face })
+			-- (Also how wide the words are and how tall the block is, so a car can be placed clear of them.)
+			return label, math.ceil(math.min(widest(), fit)), h
+		end
+		-- The free room for a card's car beside its words: right of the widest of them (left: how
+		-- wide), from top to bottom (both measured from the picture's top), to the right edge.
+		function K.beside(fw: number, left: number, top: number, bottom: number): { number }
+			return { PAD + left + 10, top, fw - PAD, bottom }
 		end
 		-- The picture. o.c: the mode's two colours; o.w, o.h: the picture's size; o.cars: the cars
 		-- ({ model, color }; the first in front, a second behind it to the left); o.yaw, o.pitch:
 		-- how the front car is seen; o.carW: its width; o.right, o.bottom: how far in from the
 		-- picture's right and bottom edges it stands; o.tall: a lone car on a wide card stands
 		-- taller; o.mid: the car stands in the middle (narrow cards).
+		-- o.area = { x0, y0, x1, y1 }: the free room on the card (clear of its words, badges and
+		-- buttons); the car is made as big as fits in it and sits exactly in its middle both ways
+		-- (Kegan, 2026-12-22: cars perfectly centred in their cards, nothing overlapping).
 		function K.burst(face: GuiObject, o: { [string]: any })
 			local c1, c2 = Color3.fromHex(o.c[1]), Color3.fromHex(o.c[2])
 			face.BackgroundColor3 = Ui.WHITE
@@ -555,6 +566,14 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			carH = carW / 1.5
 			local cx = if o.mid then o.w / 2 else o.w - right - carW / 2
 			local cy = o.h - bottom - carH / 2
+			local area = o.area
+			if area then
+				local aw, ah = math.max(10, area[3] - area[1]), math.max(10, area[4] - area[2])
+				carW = math.min(aw * (o.fill or 0.96), ah * (o.fill or 0.96) * 1.5)
+				carH = carW / 1.5
+				cx, cy = (area[1] + area[3]) / 2, (area[2] + area[4]) / 2
+				bottom = o.h - cy - carH / 2
+			end
 			-- The sunburst behind the car: a soft picture (tools/auratex "rays") that fades out toward
 			-- its rim, so it never ends in a hard edge. It isn't turned: Roblox doesn't clip a
 			-- rotated picture to the card.
@@ -596,7 +615,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 					if not posed then
 						return
 					end
-					local fp = Thumb.pose(pic, posed, { yaw = yaw, pitch = o.pitch or 11, aspect = 1.5 })
+					local fp = Thumb.pose(pic, posed, { yaw = yaw, pitch = o.pitch or 11, aspect = 1.5, middle = area ~= nil })
 					if fp then
 						local px, py = (fp.x0 + fp.x1) / 2, fp.y0 + (fp.y1 - fp.y0) * 0.62
 						local fw, fh = (fp.x1 - fp.x0) * 1.5, math.max(0.12, (fp.y1 - fp.y0) * 1.5)
@@ -814,10 +833,19 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		else
 			glow.Visible = false
 		end
-		local pw = math.min(fw - 8, picH * 1.5)
-		local pic = Thumb.new("Cars", car.model, UDim2.fromOffset(pw, pw / 1.5), Color3.fromHex(car.color), nil, function(m)
-			local _ = m
+		local pw = math.min(fw - 2 * PAD, picH * 1.5)
+		-- (Framed so the car fills its picture and sits exactly in its middle.)
+		local pic: ViewportFrame
+		local posed: Model? = nil
+		pic = Thumb.new("Cars", car.model, UDim2.fromOffset(pw, pw / 1.5), Color3.fromHex(car.color), nil, function(m)
+			posed = m
+			if pic then
+				Thumb.pose(pic, m, { yaw = -34, pitch = 11, aspect = 1.5, middle = true, fill = 0.94 })
+			end
 		end)
+		if posed then
+			Thumb.pose(pic, posed, { yaw = -34, pitch = 11, aspect = 1.5, middle = true, fill = 0.94 })
+		end
 		pic.AnchorPoint = Vector2.new(0.5, 0.5)
 		pic.Position = UDim2.fromOffset(fw / 2, picTop + picH / 2)
 		pic.ZIndex = 6
@@ -899,16 +927,23 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local lw2, lh = rw - 2 * INSET, heroH - 2 * INSET
 		local BTN_H = if small then 50 else 62
 		local bw = if small then 120 else 160
-		local carW = math.min(lw2 * 0.34, (lh - 26) * 1.5)
-		K.burst(lead, { c = BURST[hero.mode] or BURST.quick, w = lw2, h = lh, cars = hero.cars, yaw = -34, carW = carW, right = PAD + bw + 4, bottom = PAD - 2 })
-		K.tag(lead, "RACE NOW", BURST[hero.mode][1], if small then 14 else 16)
+		local tagW = K.tag(lead, "RACE NOW", BURST[hero.mode][1], if small then 14 else 16)
 		local foot = PAD
+		local chipsW = 0
 		if hero.chips then
-			K.chips(lead, hero.chips, lw2 - bw - 3 * PAD, false, foot)
+			for _, c in K.chips(lead, hero.chips, lw2 - bw - 3 * PAD, false, foot) do
+				chipsW = math.max(chipsW, c.Position.X.Offset + c.Size.X.Offset - PAD)
+			end
 		end
 		local titleBottom = foot + (if hero.chips then CHIP_H + 6 else 0)
-		local room = lw2 - bw - carW * 0.55 - 3 * PAD
 		local big = if small then 28 else 36
+		-- The car goes in the free room: above the name (left of RACE, under the tag and the prize)
+		-- when that's tall enough, else beside the name.
+		local topY = PAD + 34
+		local aboveH = lh - titleBottom - (big + 6) - 6 - topY
+		local above = aboveH >= 90
+		local carW = if above then 0 else math.min(lw2 * 0.34, (lh - 26) * 1.5)
+		local room = lw2 - bw - carW - 3 * PAD
 		local vsW = if hero.vs then math.ceil(Ui.textWidth("VS", big * 0.55)) + 8 else 0
 		while big > 18 and Ui.textWidth(hero.title, big) > room - vsW do
 			big -= 1
@@ -917,6 +952,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			Ui.text({ Text = "VS", TextSize = math.round(big * 0.55), TextColor3 = Color3.fromHex("#ffd84a"), TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2, 1, -(titleBottom + big * 0.3)), Size = UDim2.fromOffset(vsW, math.round(big * 0.55) + 6), Stroke = 2.5, Shadow = 2, ZIndex = 20, Parent = lead })
 		end
 		Ui.text({ Name = "Who", Text = hero.title, TextSize = big, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + 2 + vsW, 1, -titleBottom), Size = UDim2.fromOffset(room - vsW + 10, big + 6), Stroke = 3, Shadow = 3, ZIndex = 20, Parent = lead })
+		local whoW = vsW + 2 + math.min(math.ceil(Ui.textWidth(hero.title, big)), room - vsW)
+		local heroArea = if above
+			then { PAD, topY, lw2 - PAD - bw - PAD, lh - titleBottom - (big + 6) - 6 }
+			else { PAD + math.max(whoW, chipsW, tagW) + 12, PAD, lw2 - PAD - bw - 10, lh - PAD }
+		K.burst(lead, { c = BURST[hero.mode] or BURST.quick, w = lw2, h = lh, cars = hero.cars, yaw = -34, area = heroArea })
 		if not hero.loading then
 			-- The prize and the fuel it takes, top right.
 			if hero.prize ~= nil then
@@ -971,12 +1011,20 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			end)
 			local fw, fh = dw - 2 * INSET, th - 2 * INSET
 			local narrow = fw < 200
-			K.burst(face, { c = BURST[d.id], w = fw, h = fh, cars = d.cars, yaw = if d.id == "tracks" then 34 else -34, mid = narrow, carW = if narrow then fw * 0.86 else nil, bottom = if narrow then PAD + CHIP_H + 8 + 34 else nil })
-			K.title(face, d.title, if narrow then 20 else 28, if narrow then fw - 2 * PAD else fw * 0.6)
-			K.chips(face, { d.chip }, fw - 2 * PAD)
+			local _, titleW, titleH = K.title(face, d.title, if narrow then 20 else 28, if narrow then fw - 2 * PAD else fw * 0.6)
+			local chipW = 0
+			for _, c in K.chips(face, { d.chip }, fw - 2 * PAD) do
+				chipW = math.max(chipW, c.Size.X.Offset)
+			end
 			if d.badge then
 				K.badge(face, d.badge, d.badge == "NEW")
 			end
+			-- The car in the free room: above the name on a narrow card, beside it on a wide one.
+			local top = PAD + (if d.badge then 30 else 0)
+			local area = if narrow
+				then { PAD, top, fw - PAD, fh - TITLE_BOTTOM - titleH - 4 }
+				else K.beside(fw, math.max(titleW, chipW), top, fh - PAD)
+			K.burst(face, { c = BURST[d.id], w = fw, h = fh, cars = d.cars, yaw = if d.id == "tracks" then 34 else -34, area = area })
 		end
 		K.run(page)
 		-- A phone turned on its side (or a window resized) redraws the page for its new size.
@@ -1001,7 +1049,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local cols = math.max(2, math.floor((W - 14 + 12) / 190))
 		local G = 12
 		local cw = (W - 14 - G * (cols - 1)) / cols
-		local ch = math.floor(cw * 0.78)
+		local ch = math.floor(cw * 1.02) -- (tall enough for the car to sit between the tick and the name)
 		local list = table.clone(s.cars)
 		table.sort(list, function(a, b)
 			local oa, ob = Licence.ok(data, a.model, s.level), Licence.ok(data, b.model, s.level)
@@ -1024,8 +1072,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			end)
 			local fw, fh = cw - 2 * INSET, ch - 2 * INSET
 			local picked = car ~= nil and c.uid == car.uid
-			K.burst(face, { c = if not ok then BURST.locked elseif picked then BURST.daily else BURST.mine, w = fw, h = fh, cars = { { model = c.model, color = c.color } }, yaw = -34, mid = true, carW = fw * 0.8 })
-			K.title(face, data.carDef(c.model).name, 18, fw - 2 * PAD)
+			local _, _, titleH = K.title(face, data.carDef(c.model).name, 18, fw - 2 * PAD)
+			-- (Every card's car in the same room: under the picked card's tick, over the name.)
+			K.burst(face, { c = if not ok then BURST.locked elseif picked then BURST.daily else BURST.mine, w = fw, h = fh, cars = { { model = c.model, color = c.color } }, yaw = -34, area = { PAD, PAD + 26, fw - PAD, fh - TITLE_BOTTOM - titleH - 4 } })
 			K.chips(face, if ok then { `PI {raceCar.carPi(c)}` } else { `🔒 Level {need or "?"}` }, fw - 2 * PAD, not ok)
 			if picked then
 				K.badge(face, "✔", true)
@@ -1178,13 +1227,13 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local face = K.tile({ pos = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), size = UDim2.fromOffset(tw, TH) }, it.tag, function()
 				show(it.id)
 			end)
-			K.burst(face, { c = BURST[it.id] or BURST.week, w = fw, h = fh, cars = it.cars, yaw = it.yaw, pitch = it.pitch })
-			K.tag(face, it.tag, (BURST[it.id] or BURST.week)[1])
-			K.title(face, it.title, 22, fw * 0.58)
+			local tagW = K.tag(face, it.tag, (BURST[it.id] or BURST.week)[1])
+			local _, titleW = K.title(face, it.title, 22, fw * 0.58)
 			K.chips(face, it.chips, fw - 2 * PAD)
 			if it.badge then
 				K.badge(face, it.badge, true)
 			end
+			K.burst(face, { c = BURST[it.id] or BURST.week, w = fw, h = fh, cars = it.cars, yaw = it.yaw, pitch = it.pitch, area = K.beside(fw, math.max(tagW, titleW), PAD + (if it.badge then 30 else 0), fh - PAD - CHIP_H - 6) })
 			y = 4 + r * (TH + G) + TH + G
 		end
 
@@ -1338,9 +1387,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				end
 				local face = K.tile({ pos = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), size = UDim2.fromOffset(tw, TH) }, it.title, tap)
 				local key = it.burst or it.id
-				K.burst(face, { c = if open then (BURST[key] or BURST.free) else BURST.locked, w = fw, h = fh, cars = if open then it.cars else {}, yaw = -34 })
-				K.tag(face, it.tag, (if open then (BURST[key] or BURST.free) else BURST.locked)[1])
-				K.title(face, it.title, 22, fw * 0.6)
+				local tagW = K.tag(face, it.tag, (if open then (BURST[key] or BURST.free) else BURST.locked)[1])
+				local _, titleW = K.title(face, it.title, 22, fw * 0.6)
+				K.burst(face, { c = if open then (BURST[key] or BURST.free) else BURST.locked, w = fw, h = fh, cars = if open then it.cars else {}, yaw = -34, area = K.beside(fw, math.max(tagW, titleW), PAD, fh - PAD - CHIP_H - 6) })
 				K.chips(face, { if open then it.chip else `🔒 Level {hubModes.MODE_LEVEL[it.mode]}` }, fw - 2 * PAD, not open)
 				y = 4 + r * (TH + G) + TH + G
 			end
@@ -1385,8 +1434,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				end
 			end
 			local face = K.tile({ pos = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), size = UDim2.fromOffset(tw, TH) }, it.name, go)
-			K.burst(face, { c = BURST[it.id], w = fw, h = fh, cars = mineCars, yaw = 34, right = PAD + 6, bottom = PAD + 50 })
-			K.title(face, it.name, 22, fw - 2 * PAD - 70, PAD + 50 + CHIP_H + 6)
+			local _, titleW = K.title(face, it.name, 22, fw - 2 * PAD - 70, PAD + 50 + CHIP_H + 6)
+			K.burst(face, { c = BURST[it.id], w = fw, h = fh, cars = mineCars, yaw = 34, area = K.beside(fw, titleW, PAD + (if it.badge then 30 else 0), fh - (PAD + 50) - CHIP_H - 6) })
 			K.chips(face, { it.chip }, fw - 2 * PAD, false, PAD + 50)
 			K.button(face, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -PAD + 2), Size = UDim2.new(1, -2 * PAD, 0, 42) }, "GO", go, "green", 22)
 			if it.badge then
@@ -1424,20 +1473,24 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local cfw, cfh = cw - 2 * INSET, ch - 2 * INSET
 		-- You.
 		local you = K.tile({ pos = UDim2.fromOffset(0, 0), size = UDim2.fromOffset(cw, ch) }, "You", nil)
-		K.burst(you, { c = BURST.mine, w = cfw, h = cfh, cars = if car then { { model = car.model, color = car.color } } else {}, yaw = -34, mid = true, carW = cfw * 0.82 })
 		K.tag(you, "YOU", "#4fc3ff")
+		-- Each car exactly in the middle of the room between its tag and its name.
+		local youFoot = PAD + 34
 		if car then
-			K.title(you, data.carDef(car.model).name, if small then 20 else 24, cfw - 2 * PAD)
+			local _, _, th = K.title(you, data.carDef(car.model).name, if small then 20 else 24, cfw - 2 * PAD)
+			youFoot = TITLE_BOTTOM + th + 4
 			K.chips(you, { `PI {raceCar.carPi(car)}` }, cfw - 2 * PAD)
 		end
+		K.burst(you, { c = BURST.mine, w = cfw, h = cfh, cars = if car then { { model = car.model, color = car.color } } else {}, yaw = -34, area = { PAD, PAD + 34, cfw - PAD, cfh - youFoot } })
 		-- VS between them.
 		Ui.text({ Name = "VS", Text = "VS", TextSize = if small then 34 else 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, ch / 2), Size = UDim2.fromOffset(70, 56), TextColor3 = Color3.fromHex("#ffd84a"), Stroke = 4, Shadow = 3, ZIndex = 30, Parent = page })
 		-- Them: the rival's car, else the race's name in the mode's colours.
 		local them = K.tile({ pos = UDim2.fromOffset(W - cw, 0), size = UDim2.fromOffset(cw, ch) }, "Them", nil)
 		local mc = BURST[p.mode] or BURST.quick
-		K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, mid = true, carW = cfw * 0.82 })
 		K.tag(them, if bossCi then "CHAPTER BOSS" elseif info.rival then "RIVAL" else string.upper((PAGES[p.mode] and PAGES[p.mode].title) or "RACE"), mc[1])
-		K.title(them, info.title or ((PAGES[p.mode] and PAGES[p.mode].title) or "Race"), if small then 20 else 24, cfw - 2 * PAD, if info.rival and info.rival.pi then nil else PAD)
+		local themBottom = if info.rival and info.rival.pi then TITLE_BOTTOM else PAD
+		local _, _, themH = K.title(them, info.title or ((PAGES[p.mode] and PAGES[p.mode].title) or "Race"), if small then 20 else 24, cfw - 2 * PAD, themBottom)
+		K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
 		if info.rival and info.rival.pi then
 			K.chips(them, { `PI {info.rival.pi}` }, cfw - 2 * PAD)
 		end
@@ -1627,8 +1680,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local top = if small then ts + 4 else 50
 			local room = fh - (titleBottom + textH) - top
 			carW = math.min(carW, (room - 6) * 1.5)
-			local lift = math.max(0, (room - carW / 1.5) / 2)
-			K.burst(face, { c = if not ch.open then BURST.locked elseif b then { b.color, b.dark } else BURST.campaign, w = fw, h = fh, cars = cars, mid = true, carW = carW, bottom = titleBottom + textH + lift, yaw = -30, shadow = not beaten })
+			local _ = room
+			K.burst(face, { c = if not ch.open then BURST.locked elseif b then { b.color, b.dark } else BURST.campaign, w = fw, h = fh, cars = cars, yaw = -30, shadow = not beaten, area = { PAD, top, fw - PAD, fh - (titleBottom + textH) - 4 } })
 			K.tag(face, if ch.open then `CHAPTER {i}` else `🔒 CHAPTER {i}`, if b then b.color else "#ffffff", if small then 13 else 14)
 			local status: string
 			if beaten then
