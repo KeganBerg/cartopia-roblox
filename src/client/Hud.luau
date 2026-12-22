@@ -948,6 +948,61 @@ function Hud.start()
 	raceFace:SetAttribute("Tut", "race")
 	Icons.draw("flag", raceFace, 30, Ui.WHITE, Color3.fromHex("#5cce47"), UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0))
 	Ui.text({ Text = "RACE", TextSize = 22, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 22), Shadow = 2.5, Stroke = 2, StrokeColor = Color3.fromHex("#14501a"), Parent = raceFace })
+	-- A pill on RACE's top edge (Kegan's Race rebuild, 2026-12-21) says when racing has news: the
+	-- Grand Prix's countdown in its last 10 minutes and LIVE while it runs (red), NEW when today's
+	-- Daily Run is waiting (gold), and the wait for enough fuel when there isn't (navy). Hidden
+	-- otherwise, so the button stays quiet most of the time.
+	do
+		local HubEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+		local Daily = require(script.Parent.RacePages.Daily) :: any
+		local pill = Ui.new("Frame", { Name = "RacePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(64, 24), BackgroundColor3 = Ui.WHITE, Visible = false, ZIndex = 8, Parent = race }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
+		local grad = Ui.gradient("#ff6b6b", "#e0262b")
+		grad.Parent = pill
+		local label = Ui.text({ Name = "Label", Text = "", TextSize = 14, Size = UDim2.fromScale(1, 1), Stroke = 1.5, ZIndex = 8, Parent = pill })
+		local COLORS = { red = { "#ff6b6b", "#e0262b" }, gold = { "#ffe27a", "#ffb300" }, navy = { "#4a6fb5", "#1f3358" } }
+		local shown = ""
+		local function update()
+			local s = store.useGame.getState()
+			local t = workspace:GetServerTimeNow()
+			local text, look = "", "red"
+			local st = HubEvents.state(t)
+			local gpIn = HubEvents.nextStart("race", t) - t
+			if st.id == "race" and st.phase == "live" then
+				text = "GP LIVE"
+			elseif gpIn <= 600 then
+				text = `GP {HubEvents.clock(gpIn)}`
+			elseif s.cars and #s.cars > 0 and (s.fuel or 0) < data.RACE_FUEL then
+				local every = data.fuelRegenSeconds(s.level)
+				local wait = math.max(0, every - math.floor((now() - (s.fuelUpdatedAt or now())) / 1000))
+				text, look = `⛽ {HubEvents.clock(wait + every * math.max(0, data.RACE_FUEL - (s.fuel or 0) - 1))}`, "navy"
+			elseif s.cars and #s.cars > 0 and (s.tutorial or 99) >= 99 and Daily.due(s) then
+				text, look = "NEW", "gold"
+			end
+			local key = `{text}|{look}`
+			if key == shown then
+				return
+			end
+			shown = key
+			pill.Visible = text ~= ""
+			if text ~= "" then
+				Ui.setText(label, text)
+				pill.Size = UDim2.fromOffset(math.max(46, math.ceil(Ui.textWidth(text, 14)) + 20), 24)
+				grad.Color = Ui.seq(COLORS[look][1], COLORS[look][2])
+				label.TextColor3 = if look == "gold" then Ui.INK else Ui.WHITE
+				local stroke = label:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Enabled = look ~= "gold"
+				end
+			end
+		end
+		update()
+		task.spawn(function()
+			while race.Parent do
+				task.wait(1)
+				pcall(update)
+			end
+		end)
+	end
 
 	-- Drive: hops in your race car to drive round the shared world (server/Drive), with the camera
 	-- behind it; My Town always brings you back to the view over your own town, wherever you were.

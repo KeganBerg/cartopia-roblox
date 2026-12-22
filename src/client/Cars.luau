@@ -1308,11 +1308,12 @@ function Cars.open(ctx: any, tab: any): Instance
 		{ id = "book", label = "📖 Collection" },
 		{ id = "cards", label = "🃏 Call Cards" },
 		{ id = "crates", label = "📦 Crates" },
+		{ id = "flair", label = "🎆 Flair" },
 	}
 	render = function()
 		clear()
 		-- The crate depot is a real 3D room behind the menu: the page goes see-through for it.
-		showroom.Visible = current ~= "crates"
+		showroom.Visible = current ~= "crates" and current ~= "flair"
 		if current ~= "garage" then
 			lastPi = nil
 			stopDyno()
@@ -1349,6 +1350,16 @@ function Cars.open(ctx: any, tab: any): Instance
 			end)
 		elseif current == "crates" then
 			CrateDepot.draw(content, ctx)
+		elseif current == "flair" then
+			-- Flair (boost trails, win celebrations) lives here with your cars since the Race menu's
+			-- rebuild (required on use: it is one of the Race menu's page modules).
+			local Flair = require(script.Parent.RacePages.Flair) :: any
+			-- (On a light sheet like the Race menu's: its headings and chips are dark ink.)
+			local sheet = Ui.new("Frame", { Name = "FlairSheet", Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -16), BackgroundColor3 = Color3.fromHex("#eef4fb"), ZIndex = 3, Parent = content }, { Ui.corner(16) })
+			local holder = Ui.new("Frame", { Name = "Flair", Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -20, 1, -20), BackgroundTransparency = 1, ZIndex = 3, Parent = sheet })
+			Flair.draw(holder, ctx, { show = function()
+				render()
+			end })
 		elseif current == "cards" then
 			-- Your race car turns on the stage; its card is picked on the right.
 			local car = Licence.raceCarOf(data, raceCar, s.cars, s.raceCar, s.level)
@@ -1367,7 +1378,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			garage()
 		end
 	end
-	local READY = { garage = true, shop = true, book = true, cards = true, crates = true }
+	local READY = { garage = true, shop = true, book = true, cards = true, crates = true, flair = true }
 	local _tabs
 	_tabs, pickTab = Ui.tabs(page, TABS, current, function(id)
 		if READY[id] then
