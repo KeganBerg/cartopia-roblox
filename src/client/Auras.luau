@@ -999,6 +999,35 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.4, colors = { "#fff1e6", "#ff2a3a", "#1a0f24" } },
 	},
+	-- The Daily Rewards streak's (shared/LoginRewards, 14 days in a row): Streak Flame. A hot
+	-- white-gold core with flames turning pink at the tips, flame tongues spiralling up round you
+	-- like a streak counter climbing, sparks rising, and a two-tone ring underfoot. Pink-tipped so
+	-- it never reads as Inferno or Flame Ring.
+	streakflame = {
+		colors = { "#fff6c2", "#ff7a1a", "#ff2e7e" },
+		blurb = "Streak Flame: 14 days in a row, flames turning pink at the tips spiralling up round you",
+		icon = EMBER,
+		emit = {
+			{ at = V(0, 0.2, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.55, colors = { "#ff7a3a" }, locked = true },
+			-- The core: a column of flame from the feet, gold to pink.
+			{ at = V(0, FEET + 0.3, 0), tex = FIRE, rate = 10, life = { 0.5, 0.8 }, speed = { 2, 3.2 }, spread = 18, size = { 1.4, 0.3 }, light = 0.85, colors = { "#fff1a8", "#ff8a1a", "#ff2e7e" } },
+			-- Sparks rising and going out.
+			{ at = V(0, -1.6, 0), tex = EMBER, rate = 14, life = { 1.2, 1.8 }, speed = { 2, 3.5 }, spread = 40, size = { 0.4, 0.1 }, accel = V(0, 3, 0), drag = 0.6, light = 1, colors = { "#fff6c2", "#ffb02e", "#ff2e7e" } },
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 3, life = { 0.8, 1.2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ff9ac0" } },
+			flatRing(FEET + 0.06, 2.5, { "#ffd166", "#ff2e7e" }, 0.85),
+			disc({ "#ff5a3a" }, 7.5, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.6, width = 0.3, colors = { "#fff1a8", "#ff2e7e" }, spin = 0.4 },
+			{ y = 1.2, r = 1.9, width = 0.12, colors = { "#ffd166", "#ff2e7e" }, tilt = 14, spin = -0.9 },
+		},
+		orbits = {
+			-- Flame tongues climbing round you, the low pair fast, the high one slower.
+			{ n = 2, r = 2.3, y = -1.6, speed = 1.1, tilt = 14, emit = comet({ "#fff1a8", "#ff7a1a" }, 1, 1) },
+			{ n = 1, r = 1.8, y = 1, speed = -0.8, tilt = -10, emit = comet({ "#ffd0e0", "#ff2e7e" }, 0.85, 1) },
+		},
+		trail = { width = 3.4, life = 1.2, colors = { "#fff6c2", "#ff7a1a", "#ff2e7e" } },
+	},
 } :: { [string]: Look }
 
 -- Flame Ring's flames: eight standing evenly round the ring.

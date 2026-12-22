@@ -386,6 +386,11 @@ function Roll.open(ctx: any): Instance
 				table.insert(tiers, { id = RollOdds.EVENT_AURAS.id, color = RollOdds.EVENT_AURAS.color, luck = 1, special = true, cars = { id } })
 			end
 		end
+		for _, id in RollOdds.STREAK_AURAS.cars do
+			if owned[id] then
+				table.insert(tiers, { id = RollOdds.STREAK_AURAS.id, color = RollOdds.STREAK_AURAS.color, luck = 1, special = true, cars = { id } })
+			end
+		end
 		for _, t in RollOdds.tiersOf("auras") do
 			table.insert(tiers, t)
 		end

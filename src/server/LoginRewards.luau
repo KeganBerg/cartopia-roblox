@@ -27,7 +27,11 @@ export type Mods = {
 	update: (key: string, fn: (old: any) -> any) -> boolean, -- false if the store failed
 	ready: (userId: number) -> boolean, -- their town is open (so the gift can be paid)
 	pay: (userId: number, gift: any, step: number, day: number) -> boolean,
+	-- Pays a streak prize (shared/LoginRewards.MILESTONES[i]): its crate and aura (titles show
+	-- from the record by themselves).
+	milestone: ((userId: number, i: number, m: any) -> ())?,
 	changed: ((userId: number) -> ())?,
+	claimed: ((userId: number, run: number) -> ())?,
 }
 
 export type Login = typeof(setmetatable(
@@ -73,8 +77,9 @@ function Login.forget(self: Login, userId: number)
 	self.last[userId] = nil
 end
 
--- Claims today's gift: returns { step, run, gift }, or nil and why ("slow down", "busy",
--- "claimed", "town not loaded").
+-- Claims today's gift: returns { step, run, gift, saved, milestones }, or nil and why ("slow
+-- down", "busy", "claimed", "town not loaded"). saved: the week's Streak Shield covered a missed
+-- day; milestones: the streak prizes won by this claim (indexes into Shared.MILESTONES).
 function Login.claim(self: Login, userId: number): (any, string?)
 	local t = self.mods.now()
 	if self.last[userId] and t - self.last[userId] < Login.GAP then
@@ -95,15 +100,26 @@ function Login.claim(self: Login, userId: number): (any, string?)
 	-- nothing is paid here.
 	local got: any = nil
 	local seen: any = nil
+	local saved, won = false, {}
 	local ok = self.mods.update(keyOf(userId), function(old: any): any
 		local rec = Shared.clean(old)
 		seen = rec
-		local step, run = Shared.nextOf(rec, today)
+		local step, run, shielded = Shared.nextOf(rec, today)
 		if step == nil then
 			got = nil
 			return nil
 		end
-		got = { day = today, step = step, run = run, total = rec.total + 1 }
+		local new, ms = Shared.newMilestones(rec, run)
+		saved, won = shielded, new
+		got = {
+			day = today,
+			step = step,
+			run = run,
+			total = rec.total + 1,
+			best = math.max(rec.best, run),
+			ms = ms,
+			shield = if shielded then Shared.weekOf(today) else rec.shield,
+		}
 		return got
 	end)
 	if not ok then
@@ -121,16 +137,62 @@ function Login.claim(self: Login, userId: number): (any, string?)
 	self.recs[userId] = got
 	local gift = Shared.GIFTS[got.step]
 	self.mods.pay(userId, gift, got.step, today)
+	if self.mods.milestone then
+		for _, i in won do
+			self.mods.milestone(userId, i, Shared.MILESTONES[i])
+		end
+	end
 	if self.mods.changed then
 		self.mods.changed(userId)
 	end
-	return { step = got.step, run = got.run, gift = gift }, nil
+	if self.mods.claimed then
+		self.mods.claimed(userId, got.run)
+	end
+	return { step = got.step, run = got.run, gift = gift, saved = saved, milestones = won }, nil
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- Roblox
 
-function Login.roblox(pay: (userId: number, gift: any, step: number, day: number) -> boolean, ready: (userId: number) -> boolean): Login
+-- The streak title over the player's head (shared/HeadTitles "StreakTitle"): the best one won.
+local function title(character: Model, text: string)
+	local head = character:FindFirstChild("Head") or character:WaitForChild("Head", 10)
+	if not head then
+		return
+	end
+	local gui = head:FindFirstChild("StreakTitle") :: BillboardGui?
+	if not gui then
+		local g = Instance.new("BillboardGui")
+		g.Name = "StreakTitle"
+		-- Size, height and distance come from HeadTitles.stack below.
+		g.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.Text = ""
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromHex("#ffb03a")
+		label.TextStrokeColor3 = Color3.fromHex("#5a1a00")
+		label.TextStrokeTransparency = 0
+		label.Parent = g
+		g.Parent = head
+		gui = g
+	end
+	local label = (gui :: any):FindFirstChild("Text") :: TextLabel?
+	if label then
+		label.Text = text
+	end
+	local ok, HeadTitles = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any
+	end)
+	if ok then
+		HeadTitles.stack(head)
+	end
+end
+
+function Login.roblox(pay: (userId: number, gift: any, step: number, day: number) -> boolean, ready: (userId: number) -> boolean, milestone: ((userId: number, i: number, m: any) -> ())?): Login
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local store: any = nil
@@ -138,11 +200,16 @@ function Login.roblox(pay: (userId: number, gift: any, step: number, day: number
 		store = DataStoreService:GetDataStore(Login.STORE)
 	end)
 	local memory: { [string]: any } = {}
+	local reminders = require(script.Parent:WaitForChild("Reminders")).roblox()
 	local self: Login
 	local function show(player: Player)
 		local rec = self:record(player.UserId)
 		if rec then
 			player:SetAttribute("Login", Shared.encode(rec))
+			local t = Shared.titleOf(rec)
+			if t and player.Character then
+				task.spawn(title, player.Character, Shared.TITLES[t])
+			end
 		end
 	end
 	self = Login.new({
@@ -173,6 +240,8 @@ function Login.roblox(pay: (userId: number, gift: any, step: number, day: number
 		end,
 		ready = ready,
 		pay = pay,
+		milestone = milestone,
+		claimed = reminders.claimed,
 		changed = function(userId: number)
 			local player = Players:GetPlayerByUserId(userId)
 			if player then
@@ -181,6 +250,14 @@ function Login.roblox(pay: (userId: number, gift: any, step: number, day: number
 		end,
 	})
 	local function join(player: Player)
+		-- A new character (respawn) gets its title back.
+		player.CharacterAdded:Connect(function(character)
+			local rec = self:record(player.UserId)
+			local t = rec and Shared.titleOf(rec)
+			if t then
+				task.spawn(title, character, Shared.TITLES[t])
+			end
+		end)
 		task.spawn(function()
 			for _ = 1, 3 do
 				if self:load(player.UserId) then

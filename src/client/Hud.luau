@@ -1216,7 +1216,7 @@ function Hud.start()
 		elseif panel == "upgrade" then
 			open = Upgrade.open(ctx, arg)
 		elseif panel == "goals" then
-			open = Goals.open(ctx)
+			open = Goals.open(ctx, arg)
 		elseif panel == "rescue" then
 			open = Rescue.open(ctx)
 		elseif panel == "account" or panel == "menu" then

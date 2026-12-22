@@ -3259,6 +3259,26 @@ do
 				emu.require(client.Panels.Login).redrawOpen()
 				emu.require(client.Ui).liftAll(hud.gui)
 				shot("m-login-claimed", nil, pw, ph)
+				-- Day 12 claimed, the Day 7 prize won (the bar past it, its tick).
+				player:SetAttribute("Login", `{1796824800 // 86400},5,12,12,1,0`)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-streak", nil, pw, ph)
+				-- A missed day the week's Streak Shield covers: its card before claiming.
+				player:SetAttribute("Login", `{1796824800 // 86400 - 2},5,5,5,0,0`)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-saved", nil, pw, ph)
+				-- Day 30's prizes just won (the Diamond Crate and the Streak Legend title).
+				player:SetAttribute("Login", `{1796824800 // 86400},2,30,30,7,0`)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Panels.Login).previewPrize({ 3 }, 30)
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-prize30", nil, pw, ph)
+				emu.require(client.Panels.Login).redrawOpen()
+				emu.require(client.Panels.Login).previewPrize({ 2 }, 14)
+				emu.require(client.Ui).liftAll(hud.gui)
+				shot("m-login-prize14", nil, pw, ph)
 			end
 			if p == "advent" then
 				emu.require(client.Panels.Advent).preview(25)

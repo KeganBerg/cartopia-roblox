@@ -1,12 +1,12 @@
 --!strict
 -- The titles over a player's head (aura name, Key Master, hub event winner, Advent Champion,
--- Boss Slayer, Town of the Week) share one tidy stack just above the head, sized in studs so they shrink with
+-- Boss Slayer, Town of the Week, the Daily Rewards streak titles) share one tidy stack just above the head, sized in studs so they shrink with
 -- distance like the head does instead of floating at a fixed pixel size.
 
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle" }
 -- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
 -- many studs square.
 HeadTitles.TOP = "EventTrophy"

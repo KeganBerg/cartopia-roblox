@@ -689,7 +689,9 @@ local function dots(s: any): { [string]: number }
 	return out
 end
 
-function Goals.open(ctx: any): Instance
+-- tab: open on this tab ("daily", from Daily Rewards' TODAY row), else the first with something
+-- to collect.
+function Goals.open(ctx: any, want: string?): Instance
 	local overlay, sheet, body = Ui.panel(ctx.gui, "Goals", { width = 560, onClose = ctx.close, bodyTop = 0 })
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local s = store.useGame.getState()
@@ -701,6 +703,9 @@ function Goals.open(ctx: any): Instance
 	-- Opens on the first tab with something to collect, else where it was left.
 	local d = dots(s)
 	local tab = if d.story > 0 then "story" elseif d.event > 0 and ev then "event" elseif d.daily > 0 then "daily" elseif d.weekly > 0 then "weekly" else (lastTab or "story")
+	if want == "story" or want == "daily" or want == "weekly" or (want == "event" and ev) then
+		tab = want :: string
+	end
 	if tab == "event" and not ev then
 		tab = "story"
 	end

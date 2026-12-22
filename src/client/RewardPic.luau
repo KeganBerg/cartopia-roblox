@@ -3,8 +3,9 @@
 -- the item, not a generic symbol): the game's own baked coin/gem/parts/fuel art (Icons.picture),
 -- the Crate Depot's crate, a glowing potion, or the emoji. (Roblox has no 🪙.)
 -- Used by Daily Rewards (Panels/Login) and the Advent Calendar's gift card (Panels/Advent).
--- kind: "coin", "bigcoin", "bucks", "parts", "fuel", "crate:<id>", "potion:<id>", or anything
--- else for the plain emoji `icon`.
+-- kind: "coin", "bigcoin", "bucks", "parts", "fuel", "crate:<id>", "potion:<id>", "aura:<id>"
+-- (the aura's own turning orb), "title" (a purple title badge round the emoji), or anything else
+-- for the plain emoji `icon`.
 
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons) :: any
@@ -13,6 +14,7 @@ local Motion = require(script.Parent.Motion)
 local CrateScene = require(script.Parent.CrateScene) :: any
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local crates = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("crates")) :: any
+local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 
 local RewardPic = {}
 
@@ -131,6 +133,38 @@ function RewardPic.draw(kind: string, icon: string, parent: Instance, size: numb
 		else
 			Ui.text({ Text = icon, TextSize = size * 0.9, Size = UDim2.fromScale(1, 1), ZIndex = z, Parent = holder })
 		end
+	elseif base == "aura" and id then
+		-- The aura's orb: a disc in its own colours whose light turns, its picture in the middle.
+		local Auras = require(script.Parent.Auras) :: any
+		local look = Auras.LOOKS[id]
+		local colors = if look then look.colors else { "#ffffff" }
+		Ui.new("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.12, 1.12), BackgroundColor3 = Color3.fromHex(colors[#colors]), BackgroundTransparency = 0.7, ZIndex = z, Parent = holder }, { Ui.round() })
+		local core = Ui.new("Frame", { Name = "Core", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = Ui.WHITE, ZIndex = z + 1, Parent = holder }, {
+			Ui.round(),
+			Ui.stroke(3, INK),
+		})
+		local grad = Ui.new("UIGradient", { Color = Auras.seq(colors), Rotation = 45, Parent = core })
+		local pic = look and look.icon and Auras.TEXTURES[look.icon]
+		if pic and pic.id ~= 0 then
+			local img = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = z + 2, Parent = core }) :: ImageLabel
+			if pic.grid then
+				img.ImageRectSize = Vector2.new(1024 / pic.grid, 1024 / pic.grid)
+			end
+			Pictures.set(img, "Image", pic.id)
+		else
+			Ui.text({ Text = icon, TextSize = math.floor(size * 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 2, Parent = core })
+		end
+		Motion.loop(core, function(t: number)
+			grad.Rotation = (45 + t * 90) % 360
+		end)
+	elseif kind == "title" then
+		-- A title badge: a purple round with the title's emoji.
+		Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = Ui.WHITE, ZIndex = z, Parent = holder }, {
+			Ui.round(),
+			Ui.stroke(3, INK),
+			Ui.gradient("#c79bff", "#6b3fd6"),
+		})
+		Ui.text({ Text = icon, TextSize = math.floor(size * 0.56), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
 	elseif base == "potion" then
 		local glow = Color3.fromHex(POTION_GLOW[id or ""] or "#3ddc84")
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = glow, BackgroundTransparency = 0.35, ZIndex = z, Parent = holder }, {

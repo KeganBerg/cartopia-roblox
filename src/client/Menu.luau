@@ -878,7 +878,7 @@ local function needSources(ctx: any, need: any): (string, { Source })
 		table.insert(sources, { icon = "🏆", title = "Win drag races", detail = `Each race costs {data.RACE_FUEL} fuel and pays a few hundred coins.`, action = { label = "Race", run = function() ctx.open("race") end } })
 		table.insert(sources, { icon = "📋", title = "Finish goals", detail = "Goals pay coins, XP and sometimes gems.", action = { label = "Goals", run = function() ctx.open("goals") end } })
 		table.insert(sources, { icon = "👫", title = "Help other towns", detail = "Visit a town and tap its shops to help.", action = { label = "Social", run = function() ctx.open("friends") end } })
-		table.insert(sources, { icon = "📅", title = "Daily bonus", detail = "Come back every day for up to $1,200." })
+		table.insert(sources, { icon = "🎁", title = "Daily Rewards", detail = "Come back every day: big coin gifts on Day 1 and Day 5, and streak prizes at 7, 14 and 30 days in a row.", action = { label = "Open", run = function() ctx.open("login") end } })
 	elseif need.res == "parts" then
 		summary = (if missing > 0 then `You need {missing} more parts{if what then ` for {what}` else ""}.` else `You have {s.parts} parts.`) .. " Parts (the ⚙ gears) come from these businesses:"
 		local function partsRow(icon: string, title: string, id: string, detail: string): Source
