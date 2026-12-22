@@ -637,6 +637,7 @@ function ThemePark.start()
 		local axle = Park.WHEEL_AXLE
 		local axlePos = Vector3.new(axle.x, axle.y, axle.z)
 		local doorOpenBy = 0 -- 0 shut .. 1 open (eased)
+		local hatchDrop = false
 		RunService.Heartbeat:Connect(function(dt)
 			if not built or not turning then
 				return
@@ -681,6 +682,24 @@ function ThemePark.start()
 				local p = root.Position
 				local feet = p.Y - 3
 				inside = math.abs(p.X - cx) < 3 and math.abs(p.Z - (cz - 1)) < 2.4 and feet > cy - 1.5 and feet < cy + 6
+			end
+			-- (Landed on its roof, a jump too high: down through its hatch into the car.)
+			if root and not done and not hatchDrop then
+				local p = root.Position
+				local feet = p.Y - 3
+				if math.abs(p.X - cx) < 3.4 and math.abs(p.Z - (cz - 1)) < 2.6 and feet > cy + 6 and feet < cy + 8.5 then
+					hatchDrop = true
+					local to = CFrame.new(cx, cy + 3, cz - 1.2) * CFrame.Angles(0, math.pi, 0)
+					task.spawn(function()
+						sfx("click")
+						root.CFrame = to
+						root.AssemblyLinearVelocity = Vector3.zero
+						toast("Down through the roof hatch! 🎡")
+						task.wait(1)
+						hatchDrop = false
+					end)
+					inside = true
+				end
 			end
 			local want = if done or inside or Park.doorOpen(wheelAngle) then 1 else 0
 			doorOpenBy = math.clamp(doorOpenBy + (if want > doorOpenBy then dt * 2.5 else -dt * 2.5), 0, 1)

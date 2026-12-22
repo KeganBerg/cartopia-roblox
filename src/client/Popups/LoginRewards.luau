@@ -14,11 +14,14 @@ local Placement = require(Client.Placement)
 local Login = require(Client.Panels.Login) :: any
 local DailySpin = require(script.Parent.DailySpin) :: any
 local Picking = require(script.Parent.Parent.Picking)
+local Kit = require(script.Parent.Kit)
 
 local LoginRewards = {}
 
 -- How long to wait for the streak to load before giving up on opening it (the spin goes ahead).
 local LOAD_WAIT = 15
+-- How long after the tutorial to keep waiting for a clear screen to open them on.
+local AFTER_TUTORIAL = 120
 
 local me = Players.LocalPlayer
 local started = os.clock()
@@ -30,6 +33,10 @@ local function busy(ctx: any): boolean
 		return true
 	end
 	if ctx.gui:FindFirstChild("Panel") or Placement.active() then
+		return true
+	end
+	-- (A level-up or goal card up: Daily Rewards waits its turn instead of landing on it.)
+	if Kit.showing() ~= nil then
 		return true
 	end
 	local race = me:FindFirstChild("PlayerGui") and (me :: any).PlayerGui:FindFirstChild("Race")
@@ -105,8 +112,22 @@ function LoginRewards.start(ctx: any)
 		local ended = was < 99 and now >= 99
 		was = now
 		if ended then
-			task.delay(1.1, function()
-				try(ctx)
+			-- The tutorial ends on Edit's Done or under its own last cards (a level-up, the goal
+			-- splash), so the first look a second later often found the screen busy and Daily
+			-- Rewards and the spin never came (laptop new-player run, 2026-12-21). Keep looking for
+			-- a clear screen for a while.
+			task.spawn(function()
+				task.wait(1.1)
+				local deadline = os.clock() + AFTER_TUTORIAL
+				while not shown and os.clock() < deadline do
+					if ready() and not busy(ctx) then
+						try(ctx)
+						if ctx.gui:FindFirstChild("Panel") then
+							return
+						end
+					end
+					task.wait(1)
+				end
 			end)
 		end
 	end)

@@ -2324,9 +2324,15 @@ local function cabin(k: number, a: number, pu: number, py: number, top: boolean)
 		local sw, sh = CAB_W - 0.7, CAB_H - 0.45 -- the shutter, floor up to its box (under the roof)
 		piece("VipDoor", 0, sh / 2, dv, sw, sh, 0.15, C.gold, "CorrodedMetal", true, nil, { tag = "vipDoor" })
 		piece("ShutterBox", 0, sh + 0.22, dv + 0.12, sw, 0.45, 0.45, C.black, "Metal")
+		-- A hatch in its roof: anyone who jumps onto the roof drops through it into the car
+		-- (client/ThemePark), so a jump that lands high still gets in.
+		piece("RoofHatch", 1.1, CAB_H + 1.03, -0.4, 1.6, 0.06, 1.4, "#3a3328", "DiamondPlate")
+		piece("HatchHandle", 1.1, CAB_H + 1.11, -0.95, 0.8, 0.1, 0.1, C.black, "Metal", nil, nil, { fine = true })
 		piece("VipPlate", 0, 3.2, dv - 0.09, 2.6, 0.9, 0.02, "#2a1a10", "SmoothPlastic", nil, nil, { tag = "vipPlate", text = "LAST RIDE", textFace = "Front", tc = C.gold })
 	end
-	piece("CabinGateBar", 0, 2.2, -CAB_D / 2 + 0.15, CAB_W - 0.8, 0.2, 0.2, C.steel, "Metal", nil, nil, { fine = true })
+	if not top then
+		piece("CabinGateBar", 0, 2.2, -CAB_D / 2 + 0.15, CAB_W - 0.8, 0.2, 0.2, C.steel, "Metal", nil, nil, { fine = true })
+	end
 	-- Its roof: a little peaked canopy, the hanger up to the pivot.
 	-- (Its overhang stops short of the rims' planes: the rims pass it once the wheel turns.)
 	piece("CabinRoof", 0, CAB_H + 0.2, 0, CAB_W + 0.8, 0.4, CAB_D + 0.4, col, "Metal", true)
