@@ -11,7 +11,11 @@
 --     flag from when the first car crosses. Finishing in the top 3: confetti cannons on the gantry
 --     go off (gold for a win), the lights go green, a soft cheer (client/PlaceSounds "cheer").
 --     A win: a few of your crew, in your car's colour, cheer behind the pit wall.
--- Lights put back as they were when the race ends.
+--   - During the race: on the Hub Circuit the main crowd stays on its feet. A marshal stands at
+--     each corner's marshal post and waves a yellow flag while you run wide there. The big Best
+--     Laps board shows the race order live. On the last lap's run to the line a marshal on the pit
+--     wall, short of the gantry, holds up a FINAL LAP board.
+-- Lights and the board put back as they were when the race ends.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -46,6 +50,12 @@ TrackMoments.CREW_GONE = 1.6 -- seconds before GO the grid crews have faded away
 TrackMoments.CHEER_AT = 3 -- seconds before GO the crowd stands
 TrackMoments.CONFETTI = 100 -- pieces a cannon fires (phone: CONFETTI_PHONE)
 TrackMoments.CONFETTI_PHONE = 40
+TrackMoments.WIDE = 2 -- studs past the track's edge that count as running wide
+TrackMoments.YELLOW_FOR = 3 -- seconds a marshal keeps the yellow flag out after you're back on
+TrackMoments.FINAL_FROM = 600 -- studs before the line the FINAL LAP board goes up
+local YELLOW = Color3.fromHex("#ffd400")
+local BOARD_RED = Color3.fromHex("#d32f2f")
+local LUCKY = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
 
 local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?): BasePart
 	local p = Instance.new("Part")
@@ -62,6 +72,22 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- Puts a flag built at the origin (pole foot at 0) with its foot at cf: every part placed from
+-- where it was built (kept on the part as attributes the first time), so the flag swings about
+-- the hand that holds it.
+local function hold(flag: Model, cf: CFrame)
+	for _, p in flag:GetChildren() do
+		if p:IsA("BasePart") then
+			local at = p:GetAttribute("Built") :: CFrame?
+			if at == nil then
+				at = p.CFrame
+				p:SetAttribute("Built", at)
+			end
+			p.CFrame = cf * (at :: CFrame)
+		end
+	end
 end
 
 -- Nothing in a figure gets in the way of a car or a click.
@@ -129,15 +155,77 @@ local function chequered(parent: Instance): Model
 	return m
 end
 
+-- A plain flag (the marshals' yellow): a pole and one cloth, built like the chequered one.
+local function plainFlag(parent: Instance, color: Color3): Model
+	local m = Instance.new("Model")
+	m.Name = "YellowFlag"
+	local pole = part(m, Vector3.new(0.2, 5, 0.2), CFrame.new(0, 2.5, 0), Color3.fromHex("#cfd8dc"), Enum.Material.Metal)
+	m.PrimaryPart = pole
+	part(m, Vector3.new(3.2, 2.2, 0.06), CFrame.new(0.1 + 1.6, 3.8, 0), color, Enum.Material.Fabric)
+	m.Parent = parent
+	return m
+end
+
+-- The marshal posts round the lap (each one's base on the ground, facing the track; s: how far
+-- round the lap it stands). The Hub Circuit's are server-built (PostHut parts in
+-- HubCircuitDetail, shared/HubCircuit), and stream in and out, so this is asked again now and then
+-- (seen: the ones already found); the raceway's client/Raceway draws, from the same rule as here.
+local function postsOf(track: any, seen: { [string]: boolean }): { { cf: CFrame, s: number } }
+	local list = {}
+	local function add(cf: CFrame)
+		local p = cf.Position
+		local key = `{math.floor(p.X + 0.5)},{math.floor(p.Z + 0.5)}`
+		if seen[key] then
+			return
+		end
+		local d, s = track.nearest(p.X, p.Z)
+		if s and d < 140 then
+			seen[key] = true
+			table.insert(list, { cf = cf, s = s })
+		end
+	end
+	if track.id ~= "raceway" then
+		local folder = workspace:FindFirstChild("HubCircuitDetail", true)
+		if folder then
+			for _, d in folder:GetDescendants() do
+				if d.Name == "PostHut" and d:IsA("BasePart") then
+					add(d.CFrame * CFrame.new(0, -4, -0.5))
+				end
+			end
+		end
+	else
+		local P = R.PLACE
+		local place = CFrame.new(P.x, P.y, P.z) * CFrame.Angles(0, P.yaw, 0)
+		local ground = R.TOP - 0.2
+		for _, p in R.PIECES do
+			if p.kind == "arc" then
+				local a = p.a0 + p.da * 0.5
+				local r = p.r + R.BARRIER + 14
+				local x, z = p.cx + math.cos(a) * r, p.cz + math.sin(a) * r
+				if R.nearest(x, z) > R.BARRIER + 6 and R.inArena(x, z, 8) then
+					local at = Vector3.new(x, ground, z)
+					add(place * CFrame.lookAt(at, at + Vector3.new(-math.cos(a), 0, -math.sin(a))))
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- What the race's live order looks like on the board: { name, time (the right column), me }.
+export type BoardRow = { name: string, time: string, me: boolean? }
+
 export type Moments = {
-	step: (t: number, leaderDone: boolean) -> (),
+	step: (t: number, leaderDone: boolean, me: { prog: number?, lane: number }?) -> (),
+	board: (rows: { BoardRow }) -> (),
 	finish: (place: number) -> (),
 	stop: () -> (),
 }
 
 -- Starts the moments for a race: track (shared/LapRace.track), the grid (each car's slot spot and
--- colour: { at: Vector3, look: Vector3, lane: number, color: Color3 }), my car's colour.
-function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, lane: number, color: Color3 } }, mine: Color3): Moments
+-- colour: { at: Vector3, look: Vector3, lane: number, color: Color3 }), my car's colour,
+-- laps: how many the race runs (the FINAL LAP board needs 2 or more).
+function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, lane: number, color: Color3 } }, mine: Color3, laps: number?): Moments
 	local Raceway = require(script.Parent:WaitForChild("Raceway")) :: any
 	local folk = Raceway.folk
 	local hub = track.id ~= "raceway"
@@ -232,7 +320,7 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 	local _ = marshal
 	local flag = chequered(folder)
 	local hand = standCf * CFrame.new(-0.9, 4.2, -0.4)
-	flag:PivotTo(hand * CFrame.Angles(0, math.pi / 2 * out, 0))
+	hold(flag, hand * CFrame.Angles(0, math.pi / 2 * out, 0))
 	FadeIn.show(flag)
 
 	-- ── The confetti cannons: one on each gantry tower's top, aimed over the track ──
@@ -280,6 +368,133 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 		cannon((spot(track, 0, -track.half - 6, 33)))
 	end
 
+	-- ── A marshal at each corner's post, stepping out with the yellow flag when you run wide ──
+	type Post = { cf: CFrame, s: number, who: Model?, flag: Model?, until_: number, hand: CFrame, wave: number }
+	local posts: { Post } = {}
+	local seenPosts: { [string]: boolean } = {}
+	-- Stands on the post's base in front of the hut's window, facing the track (on the raceway
+	-- between its own marshal and the extinguisher, client/Raceway marshal()).
+	local function postSpot(q: Post): CFrame
+		return q.cf * CFrame.new(if hub then 1.2 else 0.5, 1, -3.3)
+	end
+	local function calm(q: Post)
+		if q.flag then
+			q.flag:Destroy()
+			q.flag = nil
+		end
+		if q.who then
+			q.who:Destroy()
+		end
+		local cf = postSpot(q)
+		q.who = figure(cf.Position, cf.LookVector, "stand", MARSHAL, Color3.new(1, 1, 1))
+	end
+	local function yellow(q: Post)
+		if q.who then
+			q.who:Destroy()
+		end
+		local cf = postSpot(q)
+		q.who = figure(cf.Position, cf.LookVector, "cheer", MARSHAL, Color3.new(1, 1, 1))
+		q.flag = plainFlag(folder, YELLOW)
+		q.hand = cf * CFrame.new(-0.9, 4.2, -0.4)
+		q.wave = 0
+		hold(q.flag, q.hand * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	local lastLook = -math.huge
+	local function findPosts()
+		lastLook = os.clock()
+		for _, p in postsOf(track, seenPosts) do
+			local q: Post = { cf = p.cf, s = p.s, who = nil, flag = nil, until_ = -math.huge, hand = CFrame.new(), wave = 0 }
+			table.insert(posts, q)
+			calm(q)
+		end
+	end
+	findPosts()
+
+	-- ── The big board (Best Laps) shows the race order while it runs ──
+	local container = gantry and gantry.Parent
+	local screen = container and container:FindFirstChild("BestLaps")
+	local rowsFrame = screen and screen:FindFirstChildOfClass("SurfaceGui") and (screen :: any):FindFirstChildOfClass("SurfaceGui"):FindFirstChild("Rows")
+	local saved: { { l: TextLabel, text: string, color: Color3, visible: boolean } } = {}
+	local function keep(l: Instance?)
+		if l and l:IsA("TextLabel") then
+			for _, k in saved do
+				if k.l == l then
+					return
+				end
+			end
+			table.insert(saved, { l = l, text = l.Text, color = l.TextColor3, visible = l.Visible })
+		end
+	end
+	local titles: { TextLabel } = {}
+	if screen and container then
+		-- The board's name: on its screen (the raceway) or the header bar over it (the Hub Circuit).
+		local header = container:FindFirstChild("BestLapsHeader", true)
+		for _, root in { screen, header } do
+			if root then
+				for _, d in root:GetDescendants() do
+					if d:IsA("TextLabel") and string.find(d.Text, "BEST LAPS", 1, true) then
+						keep(d)
+						table.insert(titles, d)
+					end
+				end
+			end
+		end
+	end
+	local function restoreBoard()
+		for _, k in saved do
+			if k.l.Parent then
+				k.l.Text = k.text
+				k.l.TextColor3 = k.color
+				k.l.Visible = k.visible
+			end
+		end
+	end
+
+	-- ── FINAL LAP: a marshal on the starter's plate holds the board up as you come to the line ──
+	local final: Model? = nil
+	local finalDone = (laps or 1) < 2
+	local function finalBoard()
+		-- (Well short of the gantry, so its legs never hide the board from the cars coming.)
+		local at, f = spot(track, -45, pit, wallTop + 0.5)
+		local m = Instance.new("Model")
+		m.Name = "FinalLap"
+		m.Parent = folder
+		local cf = CFrame.lookAt(at, at - f)
+		part(m, Vector3.new(4, 0.5, 4), cf * CFrame.new(0, -0.25, 0), STEEL, Enum.Material.DiamondPlate)
+		local p = folk.personOf(rng, cf, MARSHAL)
+		p.cap = Color3.new(1, 1, 1)
+		folk.build(m, { { p = p, kind = "cheer", dressed = true } })
+		-- Held up on two poles, high enough to clear the catch fence along the wall.
+		for _, e in { -1, 1 } do
+			part(m, Vector3.new(0.2, 5.6, 0.2), cf * CFrame.new(e * 0.9, 7.1, -0.4), STEEL, Enum.Material.Metal)
+		end
+		part(m, Vector3.new(8.4, 3.4, 0.2), cf * CFrame.new(0, 11.2, -0.25), Color3.new(1, 1, 1))
+		local board = part(m, Vector3.new(8, 3, 0.3), cf * CFrame.new(0, 11.2, -0.45), BOARD_RED)
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		g.CanvasSize = Vector2.new(450, 160)
+		g.LightInfluence = 0
+		g.MaxDistance = 1500
+		g.Parent = board
+		local l = Instance.new("TextLabel")
+		l.Name = "Words"
+		l.BackgroundTransparency = 1
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.fromScale(0.5, 0.54)
+		l.Size = UDim2.fromScale(0.88, 0.72)
+		l.Text = "FINAL LAP"
+		l.FontFace = LUCKY
+		l.TextScaled = true
+		l.TextColor3 = Color3.new(1, 1, 1)
+		l.TextStrokeColor3 = Color3.fromHex("#4a0610")
+		l.TextStrokeTransparency = 0
+		l.Parent = g
+		ghostly(m)
+		FadeIn.show(m)
+		return m
+	end
+
 	-- ── Your crew behind the pit wall (a win) ──
 	local function myCrew()
 		for k = 0, if phone then 2 else 4 do
@@ -293,10 +508,9 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 	local Life = if hub then (require(script.Parent:WaitForChild("HubCircuit")) :: any) else nil
 	local crewGone = false
 	local cheering = false
-	local cheerUntil = -math.huge
 	local waving = false
 	local wave = 0
-	local greenUntil = math.huge
+	local greenUntil = 2.5 -- (a win keeps them green: math.huge)
 	local function cheer(on: boolean)
 		if cheering ~= on then
 			cheering = on
@@ -311,15 +525,56 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 			-- A figure-of-eight sweep over the marshal's head.
 			local a = math.sin(wave * 7) * 0.9
 			local b = math.sin(wave * 14) * 0.25
-			flag:PivotTo(hand * CFrame.Angles(0, math.pi / 2 * out, 0) * CFrame.Angles(b, 0, a))
+			hold(flag, hand * CFrame.Angles(0, math.pi / 2 * out, 0) * CFrame.Angles(b, 0, a))
+		end
+		for _, q in posts do
+			local f = q.flag
+			if f then
+				q.wave += dt
+				-- Side to side over the head, the cloth toward the track.
+				hold(f, q.hand * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, math.sin(q.wave * 8) * 0.8))
+			end
 		end
 	end)
 
 	local moments: Moments = {} :: any
 	-- Every frame from client/LapRun: t seconds from GO; whether the first car is over the line.
-	function moments.step(t: number, leaderDone: boolean)
+	-- me: how far round I am (the line is 0, a lap is track.length) and how far across.
+	function moments.step(t: number, leaderDone: boolean, me: { prog: number?, lane: number }?)
 		if stopped then
 			return
+		end
+		local prog = me and me.prog
+		if hub and os.clock() - lastLook > 2 then
+			findPosts()
+		end
+		if t > 0 and prog and me then
+			-- Running wide: the yellow flag at the post nearest ahead (or just past).
+			local now = os.clock()
+			local wide = math.abs(me.lane) > track.half + TrackMoments.WIDE
+			local at = prog % track.length
+			for _, q in posts do
+				local ds = (q.s - at + track.length / 2) % track.length - track.length / 2
+				if wide and ds > -60 and ds < 160 then
+					if q.flag == nil then
+						yellow(q)
+					end
+					q.until_ = now + TrackMoments.YELLOW_FOR
+				elseif q.flag and now > q.until_ then
+					calm(q)
+				end
+			end
+			-- The FINAL LAP board, from FINAL_FROM short of the last lap's line to just past it.
+			if not finalDone and laps then
+				local line = track.length * (laps - 1)
+				if final == nil and prog > line - TrackMoments.FINAL_FROM and prog < line then
+					final = finalBoard()
+				elseif final and prog > line + 40 then
+					FadeIn.out(final)
+					final = nil
+					finalDone = true
+				end
+			end
 		end
 		if t < 0 then
 			-- Red one by one over the last five seconds.
@@ -332,14 +587,13 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 			end
 			if t > -TrackMoments.CHEER_AT then
 				cheer(true)
-				cheerUntil = 6
 			end
 		else
 			if lit < 6 and lit >= 0 and t < 2.5 then
 				setLights(6)
 				greenUntil = 2.5
-			elseif lit == 6 and t > greenUntil then
-				setLights(0)
+			elseif lit ~= -1 and t > greenUntil then
+				-- (Also if a long frame skipped straight past GO's green.)
 				lit = -1
 				restoreLights()
 			end
@@ -353,9 +607,7 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 				FadeIn.out(starter)
 				starter = nil
 			end
-			if cheering and t > cheerUntil then
-				cheer(false)
-			end
+			-- (The Hub Circuit's crowd stays up for the whole race.)
 		end
 		if leaderDone and not waving then
 			waving = true
@@ -379,12 +631,6 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 			setLights(6)
 			greenUntil = math.huge
 			cheer(true)
-			cheerUntil = math.huge
-			task.delay(6, function()
-				if not stopped then
-					cheer(false)
-				end
-			end)
 			local ok, PlaceSounds = pcall(function()
 				return require(script.Parent:WaitForChild("PlaceSounds")) :: any
 			end)
@@ -396,6 +642,39 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 			myCrew()
 		end
 	end
+	-- The race order on the big board (from client/LapRun, ten times a second).
+	function moments.board(rows: { BoardRow })
+		if stopped or not rowsFrame then
+			return
+		end
+		for _, l in titles do
+			if string.find(l.Text, "BEST LAPS", 1, true) then
+				l.Text = (string.gsub(l.Text, "BEST LAPS", "RACE ORDER"))
+			end
+		end
+		local empty = rowsFrame:FindFirstChild("Empty")
+		if empty and empty:IsA("TextLabel") then
+			keep(empty)
+			empty.Visible = false
+		end
+		local i = 1
+		while true do
+			local n = rowsFrame:FindFirstChild(`Name{i}`)
+			local tm = rowsFrame:FindFirstChild(`Time{i}`)
+			if not (n and tm and n:IsA("TextLabel") and tm:IsA("TextLabel")) then
+				break
+			end
+			keep(n)
+			keep(tm)
+			local r = rows[i]
+			n.Text = if r then `{i}. {r.name}` else ""
+			tm.Text = if r then r.time else ""
+			local c = if r and r.me then Color3.fromHex("#ffd23f") else Color3.new(1, 1, 1)
+			n.TextColor3 = c
+			tm.TextColor3 = c
+			i += 1
+		end
+	end
 	function moments.stop()
 		if stopped then
 			return
@@ -404,6 +683,7 @@ function TrackMoments.start(track: any, grid: { { at: Vector3, look: Vector3, la
 		conn:Disconnect()
 		cheer(false)
 		restoreLights()
+		restoreBoard()
 		folder:Destroy()
 	end
 	return moments
