@@ -2940,6 +2940,20 @@ do
 	require(script.ParkChest).start(remotes, sideQuests)
 end
 
+-- Campaign bosses' cars for sale once beaten (server/RivalCars, shared/RaceUnlocks).
+require(script.RivalCars).start(remotes, {
+	towns = towns,
+	data = require(Game.data),
+	gameStore = require(Game.store).useGame,
+	save = function(userId: number)
+		saveId(userId)
+	end,
+	push = function(player: Player)
+		push(player, true)
+	end,
+	now = now,
+})
+
 local rollsInfo: (Player) -> any
 -- Lucky Roll (server/Rolls, odds in shared/RollOdds): free car rolls earned by playing, luck
 -- potions, a shout-out and server luck for big pulls, and this week's rarest pulls.

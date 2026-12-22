@@ -16,6 +16,9 @@ local data = require(Game.data) :: any
 local raceCar = require(Game.raceCar) :: any
 local Licence = require(ReplicatedStorage.Shared:WaitForChild("Licence")) :: any
 local LicenceRun = require(script.Parent.LicenceRun) :: any
+local RaceUnlocks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaceUnlocks")) :: any
+local RaceUnlockUi = require(script.Parent.RaceUnlockUi) :: any
+local TrophyPic = require(script.Parent.TrophyPic) :: any
 local venues = require(Game.scene_venues) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -67,9 +70,9 @@ do
 	end
 end
 
-local TITLES = { hub = "Race", quick = "Quick Race", campaign = "Campaign", rivals = "Paint Rivals", career = "Career", week = "This Week", free = "Free Play", tracks = "Tracks", cars = "My Cars", ready = "Ready?" }
+local TITLES = { hub = "Race", quick = "Quick Race", campaign = "Campaign", chapter = "Campaign", rivals = "Paint Rivals", career = "Career", week = "This Week", free = "Free Play", tracks = "Tracks", cars = "My Cars", ready = "Ready?" }
 -- Pages without the car bar along the foot.
-local NO_BAR: { [string]: boolean } = { hub = true, ready = true, cars = true, tracks = true, career = true, week = true, free = true }
+local NO_BAR: { [string]: boolean } = { hub = true, campaign = true, ready = true, cars = true, tracks = true, career = true, week = true, free = true }
 local DARK = Color3.fromHex("#14213d")
 local lastTab = "hub"
 local lastChapter: number? = nil
@@ -375,7 +378,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 	-- Where a page's Back goes: back through the door it was opened from.
 	local PARENT: { [string]: string } = {
 		career = "hub", tracks = "hub", week = "hub", free = "hub", cars = "hub",
-		campaign = "career", tour = "career", road = "career", cup = "career", world = "career", rivals = "career",
+		campaign = "career", chapter = "campaign", tour = "career", road = "career", cup = "career", world = "career", rivals = "career",
 		event = "week", boss = "week", trial = "week", daily = "week",
 		quick = "free", live = "free", ghost = "free", gp = "free", tuner = "free", custom = "free", blast = "free",
 	}
@@ -611,6 +614,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				pic.Ambient = Color3.fromRGB(186, 190, 200)
 				pic.LightColor = Color3.fromRGB(255, 250, 238)
 				pic.LightDirection = Vector3.new(-1, -1.6, -0.7)
+				-- (o.shadow: a car still to win, drawn as its dark shape.)
+				if o.shadow then
+					pic.ImageColor3 = Color3.fromHex("#0d1326")
+					pic.ImageTransparency = 0.15
+				end
 				pose()
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = at
@@ -1407,7 +1415,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local G = 14
 		local BTN = if small then 50 else 62
 		local chipsH = 30
-		local ch = H - BTN - chipsH - 2 * G - 8
+		-- A campaign boss still to beat: what winning gives, in a strip over the buttons
+		-- (shared/RaceUnlocks).
+		local bossCi = if p.mode == "campaign" then RaceUnlockUi.bossRace(store.useGame.getState().campaign, p.which) else nil
+		local stripH = if bossCi then (if small then 46 else 64) else 0
+		local ch = H - BTN - chipsH - 2 * G - 8 - (if bossCi then stripH + 10 else 0)
 		local cw = (W - 50) / 2
 		local cfw, cfh = cw - 2 * INSET, ch - 2 * INSET
 		-- You.
@@ -1424,7 +1436,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local them = K.tile({ pos = UDim2.fromOffset(W - cw, 0), size = UDim2.fromOffset(cw, ch) }, "Them", nil)
 		local mc = BURST[p.mode] or BURST.quick
 		K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, mid = true, carW = cfw * 0.82 })
-		K.tag(them, if info.rival then "RIVAL" else string.upper((PAGES[p.mode] and PAGES[p.mode].title) or "RACE"), mc[1])
+		K.tag(them, if bossCi then "CHAPTER BOSS" elseif info.rival then "RIVAL" else string.upper((PAGES[p.mode] and PAGES[p.mode].title) or "RACE"), mc[1])
 		K.title(them, info.title or ((PAGES[p.mode] and PAGES[p.mode].title) or "Race"), if small then 20 else 24, cfw - 2 * PAD, if info.rival and info.rival.pi then nil else PAD)
 		if info.rival and info.rival.pi then
 			K.chips(them, { `PI {info.rival.pi}` }, cfw - 2 * PAD)
@@ -1455,6 +1467,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local c = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(w, chipsH), BackgroundColor3 = Ui.WHITE, ZIndex = 20, Parent = row }, { Ui.round(), Ui.stroke(2.5, Ui.LINE) })
 			c:SetAttribute("Flat", true)
 			Ui.text({ Text = text, TextSize = 16, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = c })
+		end
+		if bossCi then
+			RaceUnlockUi.strip(page, UDim2.fromOffset(0, ch + G - 4 + chipsH + 10), UDim2.new(1, 0, 0, stripH), bossCi, small)
 		end
 		-- SWAP CAR and GO.
 		local sw = if small then 150 else 200
@@ -1536,8 +1551,129 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 	end
 
-	-- ── Campaign: chapters along the top, the picked one's five races ─────────────────────────
+	-- ── Campaign map: a card per chapter (its boss's car, its trophy), the next boss along the foot ──
+	-- (Kegan's pick, 2026-12-22: every boss win unlocks something you can see.) A card opens its
+	-- chapter's five races (chapterPage); RACE on the bar goes straight to the next boss chapter's
+	-- next race.
 	local function campaignPage(page: Frame)
+		local list = campaign
+		if not list then
+			Ui.text({ Text = "Loading...", Body = true, TextSize = 20, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = page })
+			return
+		end
+		local W, H = measure(page)
+		local small = H < 420
+		local saved = store.useGame.getState().campaign
+		local barH = if small then 70 else 92
+		local G = 12
+		local CH = H - barH - G - 8
+		local CW = math.floor(math.clamp(CH * 0.7, 168, 250))
+		-- The next race of chapter i still to win (the last open one if all have stars).
+		local function nextIn(ch: any): number?
+			local last = nil
+			for k, r in ch.races do
+				if r.open then
+					last = k
+					if r.stars == 0 then
+						return k
+					end
+				end
+			end
+			return last
+		end
+		local function race(ci: number, k: number)
+			local ch = list[ci]
+			local rv = ch.races[k].rival
+			start("campaign", { chapter = ci - 1, race = k - 1 }, { title = rv.name, rival = { model = rv.model, color = rv.color, pi = rv.pi }, prize = rv.prize, lines = { ch.name, `Race {k} of {#ch.races}` } })
+		end
+		local scroll = Ui.new("ScrollingFrame", { Name = "Chapters", Size = UDim2.new(1, 0, 0, CH + 8), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.X, ElasticBehavior = Enum.ElasticBehavior.Never, CanvasSize = UDim2.fromOffset(#list * (CW + G) - G, 0), Parent = page })
+		local K = makeKit(scroll)
+		local here = RaceUnlocks.nextBoss(data, saved)
+		for i, ch in list do
+			local b = RaceUnlocks.BOSSES[i]
+			local beaten = b ~= nil and RaceUnlocks.beaten(data, saved, i)
+			local got = 0
+			for _, r in ch.races do
+				got += r.stars
+			end
+			local face = K.tile({ pos = UDim2.fromOffset((i - 1) * (CW + G), 0), size = UDim2.fromOffset(CW, CH) }, `Chapter{i}`, function()
+				lastChapter = i
+				show("chapter")
+			end)
+			local fw, fh = CW - 2 * INSET, CH - 2 * INSET
+			local bossName, model = "", nil
+			if b then
+				bossName, model = RaceUnlocks.boss(data, i)
+			end
+			-- The boss's car in their paint once beaten; their car's dark shape until then.
+			local cars = if model then { { model = model, color = b.paint } } else {}
+			local known = b ~= nil and RaceUnlocks.known(data, saved, i)
+			local titleBottom = PAD + CHIP_H + 8
+			-- The chapter's name (and the boss's above it) along the foot.
+			local name = K.title(face, ch.name, if small then 19 else 23, fw - 2 * PAD, titleBottom)
+			local bh = if small then 18 else 22
+			if b then
+				Ui.text({ Name = "Boss", Text = if known then `VS {string.upper(bossName)}` else "VS ???", TextSize = if small then 14 else 16, TextColor3 = Color3.fromHex("#ffe36a"), Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -(titleBottom + name.Size.Y.Offset)), Size = UDim2.new(1, -2 * PAD, 0, bh), ZIndex = 20, Parent = face })
+			end
+			local textH = name.Size.Y.Offset + bh + 4
+			-- The chapter's trophy, top right: the grade won, or its dark shape to win.
+			local ts = if small then 46 else 78
+			if b then
+				local g = RaceUnlocks.grade(data, saved, i)
+				TrophyPic.draw(face, b.kind, math.max(1, g), ts, UDim2.new(1, -(ts / 2 + 4), 0, ts / 2 + 2), { z = 20, dim = g == 0, still = g == 0 })
+			end
+			-- The car in the middle of the room between the trophy and the boss's name.
+			local carW = fw * 0.86
+			local top = if small then ts + 4 else 50
+			local room = fh - (titleBottom + textH) - top
+			carW = math.min(carW, (room - 6) * 1.5)
+			local lift = math.max(0, (room - carW / 1.5) / 2)
+			K.burst(face, { c = if not ch.open then BURST.locked elseif b then { b.color, b.dark } else BURST.campaign, w = fw, h = fh, cars = cars, mid = true, carW = carW, bottom = titleBottom + textH + lift, yaw = -30, shadow = not beaten })
+			K.tag(face, if ch.open then `CHAPTER {i}` else `🔒 CHAPTER {i}`, if b then b.color else "#ffffff", if small then 13 else 14)
+			local status: string
+			if beaten then
+				status = "✔ BEATEN"
+			elseif ch.open then
+				status = `RACE {nextIn(ch) or 1} OF {#ch.races}`
+			elseif ch.starsOpen then
+				status = "🔒 LICENCE"
+			else
+				status = `🔒 ⭐{ch.starsNeed}`
+			end
+			K.chips(face, { status, `⭐ {got}/{#ch.races * 3}` }, fw - 2 * PAD, ch.open and not beaten)
+			-- The chapter to play next: a gold rim round the card.
+			if i == here and ch.open then
+				local rim = Ui.new("Frame", { Name = "Next", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5, Parent = face.Parent }, { Ui.corner(CORNER + INSET), Ui.stroke(4, Color3.fromHex("#ffc928")) })
+				rim.Active = false
+			end
+		end
+		-- Start with the next chapter in view.
+		if here and here > 1 then
+			local x = (here - 1) * (CW + G) - (W - CW) / 2
+			scroll.CanvasPosition = Vector2.new(math.clamp(x, 0, math.max(0, #list * (CW + G) - G - W)), 0)
+		end
+		local button = nil
+		if here and list[here] then
+			local ch = list[here]
+			local k = if ch.open then nextIn(ch) else nil
+			button = {
+				text = if k then "RACE" else "OPEN",
+				go = function()
+					if k then
+						race(here, k)
+					else
+						lastChapter = here
+						show("chapter")
+					end
+				end,
+			}
+		end
+		RaceUnlockUi.nextBar(page, UDim2.new(0, 0, 1, -barH), UDim2.new(1, 0, 0, barH), saved, small, button)
+		K.run(page)
+	end
+
+	-- ── A campaign chapter: the chapters along the top, the picked one's five races ────────────
+	local function chapterPage(page: Frame)
 		local list = campaign
 		if not list then
 			Ui.text({ Text = "Loading...", Body = true, TextSize = 20, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = page })
@@ -1580,7 +1716,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local v = venues.venue(ch.venue)
 			local _, face = Ui.button({ LayoutOrder = i, Size = UDim2.fromOffset(58, 58) }, if i == sel then "tab" elseif ch.open then "white" else "grey", function()
 				lastChapter = i
-				show("campaign")
+				show("chapter")
 			end, { radius = 14, drop = 3, flat = true })
 			;(face.Parent :: Instance).Parent = nodes
 			Ui.text({ Text = if ch.open then (v.icon or "🏁") else "🔒", TextSize = 24, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 30), Parent = face })
@@ -1862,6 +1998,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			readyPage(page)
 		elseif which == "campaign" then
 			campaignPage(page)
+		elseif which == "chapter" then
+			chapterPage(page)
 		elseif which == "rivals" then
 			rowsPage(page)
 		elseif PAGES[which] then

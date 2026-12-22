@@ -19,7 +19,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const OUT = join(HERE, 'art')
 mkdirSync(OUT, { recursive: true })
-export const KINDS = ['inferno', 'storm', 'frost', 'starfall', 'void', 'ironskull', 'hellfire', 'toptown']
+// chapter1..chapter7: the campaign's chapter trophies (bronze, silver, gold only; shared/RaceUnlocks).
+export const CHAPTERS = ['chapter1', 'chapter2', 'chapter3', 'chapter4', 'chapter5', 'chapter6', 'chapter7']
+export const KINDS = ['inferno', 'storm', 'frost', 'starfall', 'void', 'ironskull', 'hellfire', 'toptown', ...CHAPTERS]
 export const GRID = 5, CELL = 204, FRAMES = 25, LOOP = 2
 const THREE_DIR = process.env.THREE_DIR ?? [join(ROOT, 'web/node_modules/three'), join(ROOT, 'tools/models/node_modules/three'), '/tmp/web/node_modules/three'].find((d) => existsSync(d))
 if (!THREE_DIR) throw new Error('bake: no three found (set THREE_DIR)')
@@ -28,11 +30,11 @@ let chromium
 try { ({ chromium } = req('playwright')) } catch { ({ chromium } = createRequire('/opt/node-tools/')('playwright')) }
 
 // trophy.js names its kinds after the previews; the game's ids map onto them.
-const LOOK = { inferno: 'inferno', storm: 'storm', frost: 'frost', starfall: 'cosmic', void: 'void', ironskull: 'ironskull', hellfire: 'hellfire', toptown: 'toptown' }
+const LOOK = { inferno: 'inferno', storm: 'storm', frost: 'frost', starfall: 'cosmic', void: 'void', ironskull: 'ironskull', hellfire: 'hellfire', toptown: 'toptown', ...Object.fromEntries(CHAPTERS.map((c) => [c, c])) }
 
 const page = `<!doctype html><html><head><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script></head><body>
 <script type="module">
-import { makeTrophy, addEffects, stage, lookFor, setLoop, THREE } from '/trophy.js'
+import { makeTrophy, addEffects, stage, lookFor, setLoop, wave, THREE } from '/trophy.js'
 setLoop(${LOOP})
 const S = ${CELL * 2}
 const color = document.createElement('canvas'), mask = document.createElement('canvas')
@@ -46,7 +48,7 @@ window.setup = (kind, grade) => {
   // The mask: the same trophy, plain white, no effects or bloom.
   const m = { renderer: new THREE.WebGLRenderer({ canvas: mask, antialias: true, preserveDrawingBuffer: true }), scene: new THREE.Scene() }
   m.renderer.setSize(S, S, false); m.scene.background = new THREE.Color(0)
-  const tm = makeTrophy(lookFor(kind, grade)); tm.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: 0xffffff }) }); m.scene.add(tm)
+  const tm = makeTrophy(lookFor(kind, grade)); tm.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }) }); m.scene.add(tm)
   for (const cam of [s.camera]) { cam.position.set(0, 2.1, 9.4); cam.lookAt(0, 1.95, 0) }
   cur = { s, t, tick, m, tm }
   return true
@@ -57,6 +59,7 @@ window.frame = (i) => {
   cur.t.rotation.y = sway; cur.tm.rotation.y = sway
   cur.tick(time, Math.round(time * 30))
   cur.tm.userData.top.rotation.copy(cur.t.userData.top.rotation); cur.tm.userData.top.position.copy(cur.t.userData.top.position)
+  if (cur.tm.userData.top.userData.cloth) wave(cur.tm.userData.top.userData.cloth, time)
   cur.s.comp.render(); cur.m.renderer.render(cur.m.scene, cur.s.camera)
   const g = out.getContext('2d', { willReadFrequently: true })
   g.clearRect(0, 0, ${CELL}, ${CELL}); g.drawImage(mask, 0, 0, ${CELL}, ${CELL}); const mk = g.getImageData(0, 0, ${CELL}, ${CELL}).data
@@ -103,6 +106,8 @@ for (const kind of KINDS) {
     if (only && `${kind}-${grade}` !== only) continue
     // The Catacombs' trophies come in one grade (Events.award gives grade 4).
     if (ONE_GRADE.has(kind) && grade !== 4) continue
+    // The chapter trophies come in bronze, silver and gold.
+    if (CHAPTERS.includes(kind) && grade === 4) continue
     await p.evaluate(([k, g]) => window.setup(k, g), [LOOK[kind], grade])
     const tiles = []
     for (let i = 0; i < FRAMES; i++) {

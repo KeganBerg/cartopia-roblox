@@ -28,6 +28,8 @@ local Kit = require(script.Parent.Kit)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Juice = require(script.Parent.Parent.Juice)
+local TrophyPic = require(script.Parent.Parent.TrophyPic) :: any
+local RaceUnlocks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaceUnlocks")) :: any
 
 local Prizes = {}
 
@@ -105,6 +107,9 @@ end
 
 local SHOW: { [string]: (ctx: any, p: any, close: () -> ()) -> () } = {}
 
+-- A chapter cleared (or its last stars won): the Jackpot card (Kegan's reward look) with the
+-- chapter's trophy as the hero, the boss's car now for sale in the Cars menu's Rivals tab, and the
+-- chapter's prize as it always was (shared/RaceUnlocks; Kegan's pick, 2026-12-22).
 SHOW.campaignPrize = function(ctx, prize, close)
 	local ch, ci = nil, 0
 	for i, c in data.CAMPAIGN do
@@ -112,46 +117,56 @@ SHOW.campaignPrize = function(ctx, prize, close)
 			ch, ci = c, i
 		end
 	end
-	if not ch then
+	if not ch or not RaceUnlocks.BOSSES[ci] then
 		close()
 		return
 	end
-	local nextCh = data.CAMPAIGN[ci + 1]
-	local words = {}
+	local s = store.useGame.getState()
+	local b = RaceUnlocks.BOSSES[ci]
+	local grade = math.max(1, RaceUnlocks.grade(data, s.campaign, ci))
+	local bossName, model = RaceUnlocks.boss(data, ci)
+	local tiles: { any } = {}
+	if prize.cleared then
+		-- The boss's car, in their paint: on sale now.
+		table.insert(tiles, {
+			pic = "car",
+			label = RaceUnlocks.carTitle(data, ci),
+			weight = 1.9,
+			colors = { "#4a72ff", "#1f3fae", "#14246b" },
+			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				local holder = Ui.new("Frame", { Name = "RivalCar", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(math.floor(size * 2.6), math.floor(size * 1.35)), BackgroundTransparency = 1, ZIndex = 5, Parent = face })
+				local v = Kit.carThumb(model, UDim2.fromScale(1, 1), b.paint)
+				v.ZIndex = 5
+				v.Parent = holder
+				return nil
+			end,
+		})
+	end
 	if (prize.coins or 0) > 0 then
-		table.insert(words, `💵 +${Ui.commas(prize.coins)}`)
+		table.insert(tiles, { pic = "coin", value = prize.coins })
 	end
 	if (prize.bucks or 0) > 0 then
-		table.insert(words, `💎 +{prize.bucks}`)
+		table.insert(tiles, { pic = "bucks", value = prize.bucks })
 	end
 	if (prize.trophies or 0) > 0 then
-		table.insert(words, `🏆 +{prize.trophies}`)
+		table.insert(tiles, { pic = "trophy", emoji = "🏆", label = `+{prize.trophies}`, colors = { "#b688ff", "#6b3fd6", "#45249a" } })
 	end
-	local after = {}
-	if prize.cleared then
-		if prize.perfect then
-			table.insert(after, "★★★")
-		end
-		if nextCh then
-			local s = store.useGame.getState()
-			-- The data's chapter numbers start at 0, as on the web.
-			local open = data.campaignOpen(s.campaign, ci, store.gateLevel(s))
-			table.insert(after, `⏭ {nextCh.name}{if open then "" else `   🔒 ★{data.campaignStarsNeed(ci)}`}`)
-		else
-			table.insert(after, "🏆 Campaign done   🌍 Pro Tour")
-		end
-	end
-	local title = if prize.cleared then `{ch.name} cleared!` else `{ch.name}: all three stars!`
-	local th = if Ui.textWidth(title, 26) > W - 44 then 66 else 36
-	local h = 18 + th + 110 + (if #words > 0 then 30 else 0) + (if #after > 0 then 30 else 0) + 12 + 44 + 18
-	local _, card = prizeCard(ctx, h)
-	local y = 18
-	y += h2(card, title, y)
-	y += big(card, if prize.cleared then "🏁" else "🌟", y)
-	y += prizeRow(card, words, y)
-	y += prizeRow(card, after, y)
-	y += 12
-	Kit.buttons(card, y, { { text = "Awesome!", go = close } })
+	local Jackpot = require(script.Parent.Jackpot) :: any
+	local bannerOf = { Jackpot.BANNER.bronze, Jackpot.BANNER.silver, Jackpot.BANNER.gold }
+	Jackpot.show(ctx, {
+		head = if prize.cleared then `{bossName} beaten!` else `{ch.name}: all three stars!`,
+		banner = bannerOf[grade],
+		hero = {
+			name = `{ch.name} {RaceUnlocks.GRADES[grade]} Trophy`,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				TrophyPic.draw(box, b.kind, grade, math.min(w, h) + 40, UDim2.fromScale(0.5, 0.55), { z = 5 })
+				return nil
+			end,
+		},
+		tiles = tiles,
+		button = if prize.cleared and RaceUnlocks.BOSSES[ci + 1] then "Next chapter!" else "Awesome!",
+		sound = Sfx.win,
+	}, close)
 end
 
 SHOW.tourPrize = function(ctx, prize, close)

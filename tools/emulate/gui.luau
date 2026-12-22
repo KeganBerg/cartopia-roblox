@@ -385,6 +385,8 @@ local function node(g, r)
 			light = hex(g.LightColor),
 			lightDir = { g.LightDirection.X, g.LightDirection.Y, g.LightDirection.Z },
 			scene = g.BackgroundTransparency < 1,
+			tint = hex(g.ImageColor3),
+			t = g.ImageTransparency,
 		}
 	end
 	if g.ClipsDescendants or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") then
