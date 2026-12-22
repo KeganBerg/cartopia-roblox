@@ -590,16 +590,19 @@ task.spawn(function()
 	workspace:SetAttribute("ShapesReady", true)
 	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs).
 	task.spawn(Builder.sharpenWheels)
+	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
+	-- venues' packs (only seen once a race starts): on a new server it's what players look out on
+	-- from their first second. Then it's swapped for full detail (Builder.sharpenHorizon: the
+	-- countryside's far copy first, which client/Horizon waits for), before the race venues are.
+	Builder.loadLate("normal")
+	task.spawn(Builder.sharpenHorizon, 300)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
-	-- detail (Builder.sharpenRaces), again for any that came late.
+	-- detail (Builder.sharpenRaces, after the far land's), again for any that came late.
 	task.spawn(function()
 		Builder.loadVenues(60)
 		Builder.sharpenRaces()
 		task.delay(120, Builder.sharpenRaces)
 	end)
-	-- The far land past the countryside (client/Horizon) starts loading now (in the background,
-	-- last in Insert's queue), so it's there in the first seconds, not after the model library below.
-	Builder.loadLate()
 	-- A copy of every car and building for the client's shop pictures and placement ghost. It's
 	-- handed on as it goes (buildings first, the level-up's and
 	-- shop's pictures), so a new player's first level-ups have pictures.
@@ -657,8 +660,6 @@ task.spawn(function()
 		end
 	end
 	library:SetAttribute("Ready", true)
-	-- The far land at full detail, so its patches don't crack apart (Builder.sharpenHorizon).
-	Builder.sharpenHorizon(300)
 end)
 
 local townsFolder = Instance.new("Folder")

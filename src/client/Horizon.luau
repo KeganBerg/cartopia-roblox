@@ -709,29 +709,54 @@ function Horizon.start()
 		-- The countryside's far copy lies right under the player's feet out past the world's edge
 		-- (Meridian's suburbs and roadside stop), in parts up to 2,000 studs across: until they're
 		-- Precise, Roblox draws them at the low detail of a far part and their pines and slopes stood
-		-- up as pale shards round the shops and trees. So it waits for the sharp copies (or
-		-- LANDSCAPE_WAIT seconds, if sharpening never finishes); the Loading pill shows meanwhile.
+		-- up as pale shards round the shops and trees. So it waits for its sharp copies
+		-- (LandscapeSharp, which the server makes first; or LANDSCAPE_WAIT seconds, if sharpening
+		-- never finishes), and the web's far land, drawn at once, is drawn again once it's sharp
+		-- too (HorizonSharp). The Loading pill shows till the countryside's copy is in.
 		local library = ReplicatedStorage:FindFirstChild("MeshLibrary")
-		local sharp = not library or library:GetAttribute("HorizonSharp") == true
-		local okDraw, errDraw = pcall(redraw, not sharp)
+		local function flag(name: string): boolean
+			return not library or library:GetAttribute(name) == true
+		end
+		local withLandscape = flag("LandscapeSharp") or flag("HorizonSharp")
+		local okDraw, errDraw = pcall(redraw, not withLandscape)
 		if not okDraw then
 			warn(`[Cartopia] far land: {errDraw}`)
 		end
-		Horizon.drawn = true
+		local sharp = flag("HorizonSharp")
+		Horizon.drawn = withLandscape
 		Horizon.ready = sharp
 		if not sharp then
 			task.spawn(function()
 				local waited = 0
-				while not library:GetAttribute("HorizonSharp") and waited < LANDSCAPE_WAIT do
+				if not withLandscape then
+					while not (flag("LandscapeSharp") or flag("HorizonSharp")) and waited < LANDSCAPE_WAIT do
+						task.wait(0.5)
+						waited += 0.5
+					end
+					-- (Let the last swapped meshes replicate.)
+					task.wait(2)
+					local whole = flag("HorizonSharp")
+					local ok, err = pcall(redraw)
+					if not ok then
+						warn(`[Cartopia] far land: {err}`)
+					end
+					Horizon.drawn = true
+					if whole or waited >= LANDSCAPE_WAIT then
+						-- (All of it was sharp by then, or sharpening has given up: no second redraw.)
+						Horizon.ready = true
+						return
+					end
+				end
+				while not flag("HorizonSharp") and waited < LANDSCAPE_WAIT do
 					task.wait(0.5)
 					waited += 0.5
 				end
-				-- (Let the last swapped meshes replicate.)
-				task.wait(3)
+				task.wait(2)
 				local ok, err = pcall(redraw)
 				if not ok then
 					warn(`[Cartopia] far land: {err}`)
 				end
+				Horizon.drawn = true
 				Horizon.ready = true
 			end)
 		end
