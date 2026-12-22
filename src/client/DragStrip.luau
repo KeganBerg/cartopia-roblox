@@ -30,6 +30,7 @@ local Sfx = require(script.Parent.Sounds.Sfx)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local venues = require(Game.scene_venues) :: any
 local Dragway = require(ReplicatedStorage.Shared:WaitForChild("Dragway")) :: any
+local DragMoments = require(script.Parent:WaitForChild("DragMoments")) :: any
 local Players = game:GetService("Players")
 
 local DragStrip = {}
@@ -443,6 +444,17 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			end
 		end
 	end
+	-- The Dragway's own moments round the race: staging officials, fans by the line, a win's
+	-- flashing board and confetti (client/DragMoments; never in the race's way).
+	local moments: any = nil
+	if drag then
+		local ok, m = pcall(DragMoments.start, FRAME, drag)
+		if ok then
+			moments = m
+		else
+			warn("DragMoments:", m)
+		end
+	end
 	-- Whose real cars are on the strip: mine (moved down my lane by this screen) and, in a live
 	-- race, the other racer's (moved by their game); both hidden here behind the race's own cars.
 	local localPlayer = Players.LocalPlayer
@@ -508,6 +520,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		RunService:UnbindFromRenderStep("DragStrip")
 		raceGui:Destroy()
 		carsFolder:Destroy()
+		if moments then
+			pcall(moments.stop)
+		end
 		hudGui.Enabled = true
 		if fog then
 			DayNight.endRaceFog(fog)
@@ -700,6 +715,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- ── The result card ───────────────────────────────────────────────────────────────────────
 	local function showResult(res: any)
 		local won = res.won
+		if moments then
+			pcall(moments.finish, won == true)
+		end
 		if won then
 			Sfx.win()
 		else
@@ -964,6 +982,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		if counting and n ~= lastCount and n >= 0 and n <= 3 then
 			lastCount = n
 			Sfx.countdown(n == 0)
+		end
+		if moments then
+			moments.step(counting, r.me.launched == true, (r.tick - DragRace.GO_TICK) * DragRace.DT)
 		end
 		-- Off the line at GO: the launch's call gets a shift click (Race.tsx callLaunch).
 		if r.me.launched and not wasLaunched then
