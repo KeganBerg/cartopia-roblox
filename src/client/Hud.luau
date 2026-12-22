@@ -121,6 +121,9 @@ local function setPill(label: TextLabel, text: string)
 	end
 end
 
+-- The most the HUD grows on a big screen (1 = the web's 1280x800 layout at its own size).
+local MAX_SCALE = 1.3
+
 function Hud.start()
 	-- Roblox's own player list sat over the top-right HUD (trophies, codes, sound) on computers;
 	-- the game has its own players list and leaderboards under Social.
@@ -161,7 +164,9 @@ function Hud.start()
 			view = Vector2.new(REF_W, REF_H)
 		end
 		-- Phones stop at 0.66 (was 0.55): taps and words stay big enough; menus fit the rest.
-		local s = math.clamp(math.min(view.X / REF_W, view.Y / REF_H), 0.66, 1)
+		-- Big screens grow up to 1.3: held at the web's size the HUD looked tiny on a 1080p
+		-- laptop (new-player run, 2026-12-21). The root never drops below 1280x800 either way.
+		local s = math.clamp(math.min(view.X / REF_W, view.Y / REF_H), 0.66, MAX_SCALE)
 		scale.Scale = s
 		root.Size = UDim2.fromOffset(view.X / s, view.Y / s)
 		-- Roblox's own buttons (menu, chat) sit in the top bar's left end: start below them there.
@@ -1566,6 +1571,18 @@ function Hud.start()
 		GiftBell = true, RaceBell = true, Warp = true, ShotDock = true,
 		TownName = true, MyCars = true,
 	}
+	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
+	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
+	-- getting out; the keys, counters and goal stay.
+	local DESK_DRIVE_HIDE: { [string]: boolean } = {
+		BottomBar = true,
+	}
+	local function deskDrive(): boolean
+		return not UserInputService.TouchEnabled
+			and Players.LocalPlayer:GetAttribute("Driving") == true
+			and TownCamera.isWalking()
+			and not TownCamera.isPaused()
+	end
 	local function phoneDrive(): boolean
 		return UserInputService.TouchEnabled
 			and Players.LocalPlayer:GetAttribute("Driving") == true
@@ -1633,6 +1650,18 @@ function Hud.start()
 			end
 		end
 	end
+	local function deskDriveHide()
+		for _, c in root:GetChildren() do
+			if c:IsA("GuiObject") and DESK_DRIVE_HIDE[c.Name] and not underMenu[c] then
+				local was = c.Visible
+				hide(c)
+				c:SetAttribute("DriveHidden", true)
+				if not ruled[c] then
+					wanted[c] = was
+				end
+			end
+		end
+	end
 	local function exploreHide()
 		for _, holder in { left, right, root, center } do
 			for _, c in holder:GetChildren() do
@@ -1663,6 +1692,10 @@ function Hud.start()
 		local drive = phoneDrive()
 		if drive then
 			key ..= if phoneRace() then "|race" else "|drive"
+		end
+		local desk = deskDrive()
+		if desk then
+			key ..= "|desk"
 		end
 		local explore = exploring()
 		if explore then
@@ -1698,6 +1731,9 @@ function Hud.start()
 		end
 		if drive then
 			driveHide()
+		end
+		if desk then
+			deskDriveHide()
 		end
 		if explore then
 			exploreHide()

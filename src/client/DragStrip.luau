@@ -586,6 +586,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	Ui.text({ Text = venue.name or "Drag strip", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(60, 24), Size = UDim2.new(1, -70, 0, 26), Shadow = 2, Parent = chipFace })
 
 	local count = Ui.text({ Text = "", TextSize = 120, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(400, 140), Stroke = 5, Shadow = 6, Parent = screen })
+	-- A keyboard and no touch screen: the hints name the keys.
+	local keys = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
 	local hint = Ui.text({ Text = "", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.4, 80), Size = UDim2.fromOffset(600, 30), Stroke = 2.5, Shadow = 2, Parent = screen })
 	local callLabel = Ui.text({ Text = "", TextSize = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(700, 60), Stroke = 4, Shadow = 4, Parent = screen })
 	local spinNote = Ui.text({ Text = "💨 Wheelspin", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(300, 30), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
@@ -1015,7 +1017,15 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		if live and sentFinish and finishNote ~= "" then
 			finishNote = if th.finished == nil then `Waiting for {rival.name} to finish...` else "Checking the result..."
 		end
-		Ui.setText(hint, if sentFinish then finishNote elseif onLine and counting and n > 0 then (if r.held then (if light == "now" then "Hold it there!" elseif light == "late" then "Too many revs!" else "Revving...") else "Hold the pedal: revs in the green") else "")
+		-- (On a keyboard the pedal is Space and BOOST is Shift: the screen only showed the buttons,
+		-- laptop new-player run 2026-12-21. First gear says Space shifts, then Shift fires the boost till it's used.)
+		local keyNote = ""
+		if keys and not onLine and me.finished == nil and not over() then
+			keyNote = if me.gear == 0 then "Tap Space when the ring turns green"
+				elseif not me.boostUsed and (me.boost or 0) > 0 then "Press Shift to fire your boost"
+				else ""
+		end
+		Ui.setText(hint, if sentFinish then finishNote elseif onLine and counting and n > 0 then (if r.held then (if light == "now" then "Hold it there!" elseif light == "late" then "Too many revs!" else "Revving...") elseif keys then "Hold Space: revs in the green" else "Hold the pedal: revs in the green") else keyNote)
 		if r.call and r.callTick ~= lastCall then
 			lastCall = r.callTick
 			Ui.setText(callLabel, r.call)
