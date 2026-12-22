@@ -535,8 +535,8 @@ end
 Skyframe.FLAGS = {} :: { { a: number, l: number, y: number } }
 Skyframe.FLAG_POLE = 9 -- the pole's height
 -- The pennant's three strips: out from the pole (middle), how tall.
-Skyframe.FLAG_SEGS = { { s = 1.0, h = 3.4 }, { s = 3.0, h = 2.5 }, { s = 5.0, h = 1.5 } }
-Skyframe.FLAG_SEG = 2.0 -- each strip's length
+Skyframe.FLAG_SEGS = { { s = 1.2, h = 4.2 }, { s = 3.6, h = 3.1 }, { s = 6.0, h = 1.9 } }
+Skyframe.FLAG_SEG = 2.4 -- each strip's length
 
 -- The cab, at the slewing deck's side, and the prize chest in it.
 local SLEW_Y = floorY(43)
@@ -1125,11 +1125,11 @@ local function marks(out: { Piece })
 		local y = floorY(m.k) + 4.6
 		local l = m.l + m.fl * 1.43
 		local face = if m.fl < 0 then "Front" else "Back"
-		local w = if #m.text == 1 then 1.3 else 0.62 * #m.text + 0.4
+		local w = if #m.text == 1 then 1.7 else 0.62 * #m.text + 0.4
 		local tilt = (hash(i, m.k, 5) - 0.5) * 0.12
-		put(out, "Painted", "Block", m.a, y, l, w, 1.3, 0.04, PAINT, "SmoothPlastic", { t = 1, rz = tilt, text = m.text, textFace = face, tc = PAINT, font = "hand" })
+		put(out, "Painted", "Block", m.a, y, l, w, if #m.text == 1 then 1.75 else 1.3, 0.04, PAINT, "SmoothPlastic", { t = 1, rz = tilt, text = m.text, textFace = face, tc = PAINT, font = "hand" })
 		if m.boxed then
-			local bw, bh, th = w + 0.35, 1.75, 0.13
+			local bw, bh, th = w + 0.3, 2.05, 0.13
 			local ol = l + m.fl * 0.02
 			local c, s2 = math.cos(tilt), math.sin(tilt)
 			local edges: { { number } } = { { 0, bh / 2, bw, th }, { 0, -bh / 2, bw, th }, { -bw / 2, 0, th, bh }, { bw / 2, 0, th, bh } }
@@ -1162,7 +1162,7 @@ local function flags(out: { Piece })
 			box(out, "FlagLash", a - 0.16, a + 0.16, by - 0.12, by + 0.12, l - 0.16, l + 0.16, "#2b2c2f", "Fabric", { tier = "fine" })
 		end
 		for j, sg in Skyframe.FLAG_SEGS do
-			put(out, "Pennant", "Block", a + sg.s, top - 0.2 - sg.h / 2, l, Skyframe.FLAG_SEG + 0.02, sg.h, 0.06, if j == 2 then WHITE else RED, "Fabric", { tag = `flag:{i}:{j}` })
+			put(out, "Pennant", "Block", a + sg.s, top - 0.2 - sg.h / 2, l, Skyframe.FLAG_SEG + 0.02, sg.h, 0.06, if j == 2 then "#ffffff" else "#ff2a1a", "SmoothPlastic", { tag = `flag:{i}:{j}` })
 		end
 	end
 end

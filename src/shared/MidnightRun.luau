@@ -216,7 +216,7 @@ function MidnightRun.board(lit: boolean): { Piece }
 	end
 	words("Beat", 0, 4.65, 6.4, 0.7, "BEAT THE BOARD", if lit then "#ffb04a" else "#a8865a")
 	-- The fuse box under the board: a grey box, its lid propped open, three sockets.
-	add(out, "FuseBox", "Block", 0, 2.55, -0.05, 4.2, 1.5, 0.7, "#5f6468", { m = "Metal" })
+	add(out, "FuseBox", "Block", 0, 2.4, -0.05, 4.2, 1.8, 0.7, "#5f6468", { m = "Metal" })
 	add(out, "FuseLid", "Block", 0, 3.45, -0.75, 4.2, 0.08, 1.2, "#555a5e", { m = "Metal", rx = 0.5 })
 	add(out, "FuseInside", "Block", 0, 2.55, -0.41, 3.8, 1.15, 0.04, "#26292c", { m = "SmoothPlastic" })
 	for _, s in SOCKETS do
@@ -225,7 +225,8 @@ function MidnightRun.board(lit: boolean): { Piece }
 		end
 	end
 	add(out, "Conduit", "Block", 0, 1.3, 0.25, 0.25, 1.3, 0.25, "#3c3f42", { m = "Metal" })
-	add(out, "FuseLabel", "Block", 0, 1.95, -0.42, 2.2, 0.32, 0.03, "#e8792b", { text = "FUSES", tc = "#1b1b1b", ts = "none", font = "Oswald", pad = 0.03, lod = "fine" })
+	-- (Big enough to read from the road: the box runs down to take it.)
+	add(out, "FuseLabel", "Block", 0, 1.74, -0.42, 3.2, 0.42, 0.03, "#e8792b", { text = "FUSES", tc = "#1b1b1b", ts = "none", font = "Oswald", pad = 0.02 })
 	if lit then
 		-- The three fuses in, and the light it throws on the verge.
 		for _, s in SOCKETS do
