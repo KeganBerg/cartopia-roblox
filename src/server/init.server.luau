@@ -3397,6 +3397,18 @@ local loginRewards = LoginRewards.roblox(function(userId: number, gift: any, ste
 	end)
 end, function(userId: number): boolean
 	return towns:isOpen(userId) and rolls:has(userId)
+end, function(userId: number, i: number, m: any)
+	-- Streak prizes (shared/LoginRewards.MILESTONES): the crate into the town, the aura into
+	-- Lucky Roll's stash; titles show from the streak record itself.
+	if m.crate then
+		payGift(userId, { crate = m.crate }, LoginGifts.CRATE_SOURCE, `streak{m.at}`, function(): string
+			return `🔥 {m.at} days in a row: a Diamond Crate!`
+		end)
+	end
+	if m.aura then
+		rolls:grantAura(userId, m.aura)
+	end
+	local _ = i
 end)
 -- The weekly events and monthly championship (server/Events, rules in shared/EventDefs). Counts
 -- come from server/QuestHooks, the town's changes (push), the Daily Spin, visits and ratings, and
@@ -4301,7 +4313,14 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, why
 			end
 			local level = towns:save(player.UserId).level or 1
-			return { step = got.step, run = got.run, items = LoginGifts.items(got.step, level), text = LoginGifts.describe(got.step, level) }, nil
+			-- The day's gift, then any streak prizes it won (the claim card shows them all).
+			local items = LoginGifts.items(got.step, level)
+			for _, i in got.milestones do
+				for _, it in LoginGifts.milestoneItems(i) do
+					table.insert(items, it)
+				end
+			end
+			return { step = got.step, run = got.run, saved = got.saved, milestones = got.milestones, items = items, text = LoginGifts.describe(got.step, level) }, nil
 		elseif op == "advent" then
 			-- Opens one Advent Calendar door (server/Advent).
 			local gift, why = advent:open(player.UserId, arg)

@@ -132,6 +132,7 @@ RollOdds.AURA_NAMES = {
 	ev_storm = "Storm",
 	ev_frost = "Frostbite",
 	ev_starfall = "Starfall",
+	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
 	permafrost = "Permafrost",
@@ -249,6 +250,9 @@ end
 -- The weekly events' auras (shared/EventDefs: 1,500 points in a theme's week). Not in AURA_TIERS,
 -- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
 RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
+-- The Daily Rewards streak's aura (shared/LoginRewards.MILESTONES: 14 days in a row). Like the
+-- events' auras: never rolled, owned and worn like the others, no extra luck.
+RollOdds.STREAK_AURAS = { id = "streak", name = "Streak", x = 0, color = "#ff6a2a", luck = 1, cars = { "streakflame" } } :: Tier
 -- The secrets' auras (Kegan's OP secret prizes, 2026-12-18): each secret's prize bundle
 -- (shared/SideQuests prize.aura) gives its own, with big luck while worn. One tier each (its own
 -- luck); never rolled, owned and worn like the others. Harder secrets, more luck.
@@ -304,6 +308,9 @@ function RollOdds.tierOf(model: string, pool: string?): Tier?
 	-- The weekly events' auras: owned and worn like the others, never rolled.
 	if pool == "auras" and table.find(RollOdds.EVENT_AURAS.cars, model) then
 		return RollOdds.EVENT_AURAS
+	end
+	if pool == "auras" and table.find(RollOdds.STREAK_AURAS.cars, model) then
+		return RollOdds.STREAK_AURAS
 	end
 	if pool == "auras" then
 		for _, t in RollOdds.SECRET_AURAS do

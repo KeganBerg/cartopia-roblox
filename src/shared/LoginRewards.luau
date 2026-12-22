@@ -28,10 +28,28 @@ Login.GIFTS = {
 	[7] = { crate = "gold", rolls = 10, bucks = 35, big = true },
 }
 
--- Free crate sources (the prefix picks the crate: game/cups.ts freeCrateOf, shared/Generous).
-Login.CRATE_SOURCE = { street = "gift:login", garage = "login", gold = "arcade:login" }
+-- Free crate sources (the prefix picks the crate: game/cups.ts freeCrateOf, shared/Generous; the
+-- Diamond Crate shares the Advent Calendar's prefix).
+Login.CRATE_SOURCE = { street = "gift:login", garage = "login", gold = "arcade:login", diamond = "advent-diamond:login" }
 
-export type Record = { day: number, step: number, run: number, total: number }
+-- Streak prizes (Kegan picked "Build all as shown", 2026-12-22): once ever each, the first time
+-- the days in a row reach `at` (the run keeps counting past Day 7). The titles show over the
+-- player's head ("StreakTitle", the best one); the aura is never rolled (RollOdds.STREAK_AURAS).
+Login.MILESTONES = {
+	{ at = 7, title = "onfire" },
+	{ at = 14, aura = "streakflame" },
+	{ at = 30, crate = "diamond", title = "legend" },
+}
+Login.TITLES = { onfire = "🔥 On Fire", legend = "👑 Streak Legend" }
+Login.TITLE_ICON = { onfire = "🔥", legend = "👑" }
+-- The aura's name (RollOdds.AURA_NAMES has it too).
+Login.AURA_NAME = "Streak Flame"
+
+-- The Streak Shield: one free a week (weeks start Monday 00:00 UTC). Missing exactly ONE day
+-- uses it and the streak carries on; missing two days in a row still sends you back to Day 1.
+Login.SHIELDS = true
+
+export type Record = { day: number, step: number, run: number, total: number, best: number, ms: number, shield: number }
 
 -- UTC day number.
 function Login.dayOf(seconds: number): number
@@ -40,6 +58,55 @@ end
 
 function Login.untilNext(seconds: number): number
 	return 86400 - (math.floor(seconds) % 86400)
+end
+
+-- The week (Monday to Sunday, UTC) a day number is in. Day 0 (1 Jan 1970) was a Thursday.
+function Login.weekOf(day: number): number
+	return (day + 3) // 7
+end
+
+-- A free shield is waiting this week (none used in today's week yet).
+function Login.shieldFree(rec: Record, today: number): boolean
+	return Login.SHIELDS and rec.shield ~= Login.weekOf(today)
+end
+
+-- Milestone i is already won.
+function Login.won(rec: Record, i: number): boolean
+	return bit32.btest(rec.ms, bit32.lshift(1, i - 1))
+end
+
+-- The milestones a run of `run` days wins that `rec` hasn't won yet (their indexes), and the
+-- new bit mask.
+function Login.newMilestones(rec: Record, run: number): ({ number }, number)
+	local out, ms = {}, rec.ms
+	for i, m in Login.MILESTONES do
+		if run >= m.at and not Login.won(rec, i) then
+			table.insert(out, i)
+			ms = bit32.bor(ms, bit32.lshift(1, i - 1))
+		end
+	end
+	return out, ms
+end
+
+-- The next milestone still to win (index), or nil when all are won.
+function Login.nextMilestone(rec: Record): number?
+	for i = 1, #Login.MILESTONES do
+		if not Login.won(rec, i) then
+			return i
+		end
+	end
+	return nil
+end
+
+-- The best title won ("legend" over "onfire"), or nil.
+function Login.titleOf(rec: Record): string?
+	local best: string? = nil
+	for i, m in Login.MILESTONES do
+		if m.title and Login.won(rec, i) then
+			best = m.title
+		end
+	end
+	return best
 end
 
 function Login.clean(raw: any): Record
@@ -51,47 +118,81 @@ function Login.clean(raw: any): Record
 		return math.clamp(math.floor(v), 0, max)
 	end
 	if type(raw) ~= "table" then
-		return { day = 0, step = 0, run = 0, total = 0 }
+		return { day = 0, step = 0, run = 0, total = 0, best = 0, ms = 0, shield = 0 }
 	end
-	return { day = n(raw.day, 1e7), step = n(raw.step, Login.DAYS), run = n(raw.run, 1e6), total = n(raw.total, 1e7) }
+	local run = n(raw.run, 1e6)
+	return {
+		day = n(raw.day, 1e7),
+		step = n(raw.step, Login.DAYS),
+		run = run,
+		total = n(raw.total, 1e7),
+		best = math.max(run, n(raw.best, 1e6)),
+		ms = n(raw.ms, 2 ^ #Login.MILESTONES - 1),
+		shield = n(raw.shield, 1e7),
+	}
 end
 
--- Today's claim from `rec`: the step (1..7) and the days in a row after claiming, or nil when
--- today's is already claimed.
-function Login.nextOf(rec: Record, today: number): (number?, number)
+-- Today's claim from `rec`: the step (1..7), the days in a row after claiming and whether the
+-- week's Streak Shield is spent on a missed day; or nil when today's is already claimed.
+function Login.nextOf(rec: Record, today: number): (number?, number, boolean)
 	if rec.day == today and rec.step > 0 then
-		return nil, rec.run
+		return nil, rec.run, false
 	end
 	local inRow = rec.day == today - 1 and rec.step > 0
-	local step = if inRow or (not Login.RESET_ON_MISS and rec.step > 0) then (rec.step % Login.DAYS) + 1 else 1
-	return step, if inRow then rec.run + 1 else 1
+	local shielded = not inRow and rec.step > 0 and rec.day == today - 2 and Login.shieldFree(rec, today)
+	local goesOn = inRow or shielded
+	local step = if goesOn or (not Login.RESET_ON_MISS and rec.step > 0) then (rec.step % Login.DAYS) + 1 else 1
+	return step, if goesOn then rec.run + 1 else 1, shielded
 end
 
 -- What the menu shows: { claimed = today's taken, step = the day lit up (today's, or the one just
 -- claimed), done = days ticked off this run, run = days in a row (counting today once claimed) }.
-function Login.view(rec: Record, today: number): { claimed: boolean, step: number, done: number, run: number }
-	local step = Login.nextOf(rec, today)
+-- saved: today's claim will spend the Streak Shield on yesterday.
+function Login.view(rec: Record, today: number): { claimed: boolean, step: number, done: number, run: number, saved: boolean }
+	local step, _, saved = Login.nextOf(rec, today)
 	if step == nil then
-		return { claimed = true, step = rec.step, done = rec.step, run = rec.run }
+		return { claimed = true, step = rec.step, done = rec.step, run = rec.run, saved = false }
 	end
 	-- Not yet claimed: the run so far only counts if it's still alive.
-	return { claimed = false, step = step, done = step - 1, run = if step > 1 or rec.day == today - 1 then rec.run else 0 }
+	return { claimed = false, step = step, done = step - 1, run = if step > 1 or rec.day == today - 1 then rec.run else 0, saved = saved }
 end
 
--- The record as the player's "Login" attribute ("day,step,run") and back.
+-- The record as the player's "Login" attribute ("day,step,run,best,ms,shield") and back (the old
+-- three-number form still reads).
 function Login.encode(rec: Record): string
-	return `{rec.day},{rec.step},{rec.run}`
+	return `{rec.day},{rec.step},{rec.run},{rec.best},{rec.ms},{rec.shield}`
 end
 
 function Login.decode(text: any): Record?
 	if type(text) ~= "string" then
 		return nil
 	end
-	local d, s, r = string.match(text, "^(%d+),(%d+),(%d+)$")
+	local d, s, r, rest = string.match(text, "^(%d+),(%d+),(%d+)(.*)$")
 	if not d then
 		return nil
 	end
-	return Login.clean({ day = d, step = s, run = r })
+	local b, m, sh = string.match(rest, "^,(%d+),(%d+),(%d+)$")
+	if rest ~= "" and not b then
+		return nil
+	end
+	return Login.clean({ day = d, step = s, run = r, best = b, ms = m, shield = sh })
+end
+
+-- A streak prize as gift-card rows ({ kind, icon, text }, as Advent.items): the exact item.
+function Login.milestoneItems(i: number): { { kind: string?, icon: string, text: string } }
+	local m = Login.MILESTONES[i]
+	local out = {}
+	if m.crate then
+		table.insert(out, { kind = `crate:{m.crate}`, icon = Advent.CRATE_ICON[m.crate] or "🎁", text = "Diamond Crate" })
+	end
+	if m.aura then
+		table.insert(out, { kind = `aura:{m.aura}`, icon = "🔥", text = `{Login.AURA_NAME} aura` })
+	end
+	if m.title then
+		local t = Login.TITLES[m.title]
+		table.insert(out, { kind = "title", icon = Login.TITLE_ICON[m.title], text = `Title: {string.match(t, "^%S+%s+(.+)$") or t}` })
+	end
+	return out
 end
 
 function Login.items(step: number, level: number): { { icon: string, text: string } }
