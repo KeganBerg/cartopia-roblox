@@ -1634,6 +1634,18 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				local b = gi and gi:FindFirstChild("Boost")
 				print(`[foot] no race: jump {jump.AbsolutePosition} sprint {b and b.AbsolutePosition}`)
 				Ov.check("on foot +tip -race", screens(), W, H)
+				-- Placed while a menu hides the dock: SPRINT must still keep clear of it.
+				local bar = root:FindFirstChild("BottomBar")
+				if bar then
+					bar.Visible = false
+					GI.repaint()
+					bar.Visible = true
+					settle()
+					sizes(tg)
+					sizes(gi)
+					print(`[foot] placed under a menu: sprint {b and b.AbsolutePosition}`)
+					Ov.check("on foot dock back", screens(), W, H)
+				end
 				race.Visible = true
 			end
 			Tips._preview(nil)
