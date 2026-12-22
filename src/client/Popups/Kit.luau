@@ -156,6 +156,14 @@ function Kit.menuOpen(ctx: any): boolean
 	return ctx.gui:FindFirstChild("Panel") ~= nil
 end
 
+-- A race is on screen (client/DragStrip, client/KartRun draw it in their own "Race" ScreenGui):
+-- when it ends the Race menu comes straight back, so a card shown under the race lands on it.
+function Kit.racing(): boolean
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local race = pg and pg:FindFirstChild("Race")
+	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
+end
+
 -- ── Pieces ──────────────────────────────────────────────────────────────────────────────────────
 
 -- The dimmed screen behind a splash (.lvl-overlay): it takes taps so they don't reach the town.

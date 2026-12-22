@@ -146,9 +146,11 @@ function GoalSplash.start(ctx: any)
 			Kit.push(ctx, "goal", 6, function(done)
 				show(ctx, done)
 			end, function()
-				-- Not over a menu, and after the level-up splash.
+				-- Not over a menu, and after the level-up splash. Not during a race either: the
+				-- tutorial's first race finishing made it due, and the Race menu then came back with
+				-- the goal screen over the menu (laptop run, 2026-12-21).
 				local s = store.useGame.getState()
-				return due(s) and not Kit.menuOpen(ctx)
+				return due(s) and not Kit.menuOpen(ctx) and not Kit.racing()
 			end)
 		end
 	end

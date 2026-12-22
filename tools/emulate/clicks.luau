@@ -2668,8 +2668,9 @@ do
 			end
 			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(pw, ph)
 			local root = hud.gui:FindFirstChild("Root")
-			-- (As Hud's fit: the phone floor is 0.66, so 844x390 is 1279x591 of its units.)
-			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1)
+			-- (As Hud's fit: the phone floor is 0.66, so 844x390 is 1279x591 of its units; big
+			-- screens grow to 1.3.)
+			local s = math.clamp(math.min(pw / 1280, ph / 800), 0.66, 1.3)
 			root.Size = roblox.UDim2.fromOffset(math.floor(pw / s + 0.5), math.floor(ph / s + 0.5))
 			root:FindFirstChildOfClass("UIScale").Scale = s
 			-- (The phone's key row folds behind + now, as Hud's half-second loop does live.)
@@ -2691,6 +2692,23 @@ do
 			hud.ctx.coverHud()
 			shot("m-hud-explore", nil, pw, ph)
 			player:SetAttribute("ExploringCatacombs", nil)
+			hud.ctx.coverHud()
+		end
+		-- (DESK_DRIVE=1: driving on a computer, client/Hud DESK_DRIVE_HIDE.)
+		if process.env.DESK_DRIVE then
+			local TCd = emu.require(client.TownCamera)
+			local wasWalking, wasPaused = TCd.isWalking, TCd.isPaused
+			TCd.isWalking = function()
+				return true
+			end
+			TCd.isPaused = function()
+				return false
+			end
+			player:SetAttribute("Driving", true)
+			hud.ctx.coverHud()
+			shot("m-hud-deskdrive", nil, pw, ph)
+			player:SetAttribute("Driving", nil)
+			TCd.isWalking, TCd.isPaused = wasWalking, wasPaused
 			hud.ctx.coverHud()
 		end
 		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
