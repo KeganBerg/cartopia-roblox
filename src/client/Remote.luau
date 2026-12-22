@@ -247,6 +247,25 @@ function Remote.webLink(code: string): (boolean, string?)
 	return false, LINK_WHY[why] or "That didn't work. Try again."
 end
 
+-- Buys a beaten campaign boss's car (server/RivalCars): ok, and why not ("beat", "owned",
+-- "coins", "busy"), toasting anything but coins (the caller opens the coins card for that).
+function Remote.rivalCar(chapter: number): (boolean, string?)
+	local fn = remotes:FindFirstChild("RivalCar") :: RemoteFunction?
+	if not fn then
+		failed:Fire("Couldn't reach the server. Try again.")
+		return false, "busy"
+	end
+	local sent, ok, why = pcall(fn.InvokeServer, fn, "buy", chapter)
+	if not sent then
+		failed:Fire("Couldn't reach the server. Try again.")
+		return false, "busy"
+	end
+	if not ok and why ~= "coins" then
+		failed:Fire(if why == "owned" then "That car is already in your garage" elseif why == "beat" then "Beat that boss in the Campaign first" else "That didn't work. Try again.")
+	end
+	return ok == true, why
+end
+
 -- Town visitors (server/Visitors): "next", or "claim" / "leave" with the visitor's id. Returns ok
 -- and the answer or why not, quietly (the visitors' own toasts say what happened).
 function Remote.visitor(op: string, id: string?): (boolean, any)

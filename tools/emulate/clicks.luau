@@ -2879,6 +2879,23 @@ do
 			process.exit(0)
 		end
 		emu.require(client.TrophyPic).preview = true
+		-- RACE_UNLOCKS=1: the campaign part-way (Back Streets all 15 stars, Harbor Run 11, Desert
+		-- Strip's first four races won), for the Campaign map, the boss's Ready card and the Cars
+		-- menu's Rivals tab; MENU_LIST "campaignPrize" then shows Harbor Run's chapter-cleared card.
+		if process.env.RACE_UNLOCKS then
+			local d = emu.require(RS.Shared.Game.data)
+			towns:_with(1, function()
+				local c = {}
+				local stars = { { 3, 3, 3, 3, 3 }, { 3, 2, 2, 2, 2 }, { 3, 2, 1, 2 } }
+				for ci, row in stars do
+					for i, n in row do
+						c[d.campaignRaceId(d.CAMPAIGN[ci], i - 1)] = n
+					end
+				end
+				store.useGame.setState({ campaign = c, coins = 12500, level = 30 })
+			end)
+			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
@@ -3021,7 +3038,13 @@ do
 					return cars[4] and cars[4].uid
 				end
 			end
-			do
+			if name == "campaignPrize" then
+				towns:_with(1, function()
+					store.useGame.setState({ campaignPrize = { chapter = "c2", coins = 2000, bucks = 15, trophies = 3, cleared = true, perfect = false } })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+				Emu.resumeWaits()
+			else
 				-- (TAPS=1: how long each menu takes to build and how many pieces it makes.)
 				local t0 = os.clock()
 				hud.openPanel(name, if arg ~= "" then arg else nil)

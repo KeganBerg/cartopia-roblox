@@ -46,6 +46,9 @@ export type Opts = {
 	banner: { string }?,
 	cars: { string }?,
 	gems: number?, -- the hero when there's no car
+	-- or a hero of its own (a campaign chapter's trophy): drawn into the hero's box (w x h), its
+	-- name under it; a returned connection is cut when the card closes.
+	hero: { draw: (box: Frame, w: number, h: number) -> RBXScriptConnection?, name: string }?,
 	tiles: { Tile }?,
 	button: string?,
 	sound: (() -> ())?,
@@ -286,7 +289,19 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 
 	local heroLabel: TextLabel? = nil
 	local nameY = NAME_Y
-	if #cars == 1 then
+	if o.hero then
+		local box = Ui.new("Frame", { Name = "Own", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
+		local conn = o.hero.draw(box, 440, HERO_H - 24)
+		if conn then
+			table.insert(conns, conn)
+		end
+		local size = 40
+		while size > 26 and Ui.textWidth(o.hero.name, size) > W - 100 do
+			size -= 2
+		end
+		local nameLabel = outlined(face, o.hero.name, size, { Name = "HeroName", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, nameY), Size = UDim2.new(1, -40, 0, 48) })
+		popLater(nameLabel, landAt + 0.4, 0.5, 0.4)
+	elseif #cars == 1 then
 		local box = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(440, HERO_H - 24), BackgroundTransparency = 1, ZIndex = 4, Parent = heroPop })
 		carPicture(cars[1], box, 440, HERO_H - 24)
 		local name = data.carDef(cars[1]).name

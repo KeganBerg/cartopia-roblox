@@ -1,5 +1,6 @@
 --!strict
--- An event trophy's animated picture (the weekly and monthly events, shared/EventDefs). Each
+-- An event trophy's animated picture (the weekly and monthly events, shared/EventDefs, and the
+-- campaign chapters' trophies, shared/RaceUnlocks). Each
 -- trophy is a baked sheet of 25 frames (tools/trophies, ids in shared/TrophyArt) played in a loop
 -- on one ImageLabel, every copy on screen in step. Until CI has uploaded a sheet (id 0) a plain
 -- cup in the trophy's colours stands in.
@@ -12,6 +13,7 @@ local Motion = require(script.Parent.Motion)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Defs = require(Shared:WaitForChild("EventDefs")) :: any
 local Art = require(Shared:WaitForChild("TrophyArt")) :: any
+local RaceUnlocks = require(Shared:WaitForChild("RaceUnlocks")) :: any
 
 local TrophyPic = {}
 
@@ -20,6 +22,12 @@ TrophyPic.preview = false
 
 -- The trophy's element colours (light, dark): the week's theme, or the month's Void Crown.
 function TrophyPic.colors(kind: string): (string, string)
+	-- A campaign chapter's trophy (shared/RaceUnlocks): the chapter's colour.
+	local ci = RaceUnlocks.chapterOf(kind)
+	if ci then
+		local b = RaceUnlocks.BOSSES[ci]
+		return b.color, b.dark
+	end
 	local th = Defs.theme(kind)
 	if th then
 		return th.color, th.dark
@@ -36,7 +44,7 @@ function TrophyPic.parse(id: any): (string?, number?)
 	if type(id) ~= "string" then
 		return nil, nil
 	end
-	local kind, grade = string.match(id, "^(%a+):(%d)$")
+	local kind, grade = string.match(id, "^(%w+):(%d)$")
 	return kind, tonumber(grade)
 end
 
@@ -51,7 +59,8 @@ local function show(img: ImageLabel, f: number)
 end
 
 -- Draws the trophy into parent, `size` pixels square at `at` (centre). opts.tile: on a dark
--- rounded tile in its element's colours (lists and rows); opts.z: ZIndex. Returns the holder.
+-- rounded tile in its element's colours (lists and rows); opts.z: ZIndex; opts.dim: its dark shape
+-- (a trophy still to win); opts.still: no animation. Returns the holder.
 function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: number, at: UDim2?, opts: { [string]: any }?): Frame
 	local o: { [string]: any } = opts or {}
 	local z = o.z or 3
@@ -81,6 +90,10 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 		}) :: ImageLabel
 		-- (The preview harness draws the sheet from build/trophies by this key.)
 		img:SetAttribute("Key", `trophy:{kind}-{grade}`)
+		if o.dim then
+			img.ImageColor3 = Color3.fromHex("#1b2340")
+			img.ImageTransparency = 0.25
+		end
 		show(img, frameAt(os.clock()))
 		if not o.still then
 			Motion.loop(img, function()
@@ -88,7 +101,7 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 			end)
 		end
 	else
-		Ui.text({ Name = "Cup", Text = "🏆", TextSize = math.floor(size * 0.7), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
+		Ui.text({ Name = "Cup", Text = "🏆", TextSize = math.floor(size * 0.7), TextTransparency = if o.dim then 0.6 else 0, Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
 	end
 	return holder
 end

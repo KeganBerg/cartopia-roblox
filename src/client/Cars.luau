@@ -35,6 +35,7 @@ local Dyno = require(script.Parent.Dyno)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local GetIn = require(script.Parent.GetIn) :: any
 local Trade = require(script.Parent.Panels.Trade) :: any
+local RaceUnlocks = require(ReplicatedStorage.Shared:WaitForChild("RaceUnlocks")) :: any
 
 local Cars = {}
 
@@ -63,6 +64,8 @@ end
 -- Reopens on the tab, car and filters it was left on, as the web does.
 local lastTab = "garage"
 local lastSale: string? = nil
+-- The Rivals tab's picked chapter (its boss's car).
+local lastRival: number? = nil
 local garageView = { kind = "all", sort = "pi" }
 -- The stacks of same-model cars opened in the list (by model), kept while the game runs.
 local openStacks: { [string]: boolean } = {}
@@ -1302,9 +1305,93 @@ function Cars.open(ctx: any, tab: any): Instance
 		end
 	end
 
+	-- ── Rivals: each campaign boss's own car, for sale once you've beaten them (shared/RaceUnlocks)
+	local function rivals()
+		local s = store.useGame.getState()
+		local n = #RaceUnlocks.BOSSES
+		local sel = lastRival
+		if not sel or not RaceUnlocks.BOSSES[sel] then
+			-- The first beaten boss whose car you haven't bought, else the next boss to beat.
+			for ci = 1, n do
+				if RaceUnlocks.beaten(data, s.campaign, ci) and not RaceUnlocks.owned(s.cars, ci) then
+					sel = ci
+					break
+				end
+			end
+			sel = sel or RaceUnlocks.nextBoss(data, s.campaign) or 1
+		end
+		local ci: number = sel :: number
+		lastRival = ci
+		-- A boss not beaten yet shows their car in shadow: what you're racing for.
+		local SHADOW = "#1b2333"
+		local function paintOf(i: number): string
+			return if RaceUnlocks.beaten(data, s.campaign, i) then RaceUnlocks.BOSSES[i].paint else SHADOW
+		end
+		local bossName, model = RaceUnlocks.boss(data, ci)
+		local def = data.carDef(model)
+		local beaten = RaceUnlocks.beaten(data, s.campaign, ci)
+		local mine = RaceUnlocks.owned(s.cars, ci)
+		local price = RaceUnlocks.price(data, ci)
+		local pi = data.performance(def, NO_UPGRADES)
+		stage(model, { color = paintOf(ci) }, pi, if mine then 1 else nil)
+
+		local listCard = glass(content, "List", { Position = UDim2.fromOffset(12, 16), Size = UDim2.new(0, 260, 1, -28) })
+		Ui.text({ Name = "Head", Text = "Beat a boss, buy their car", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 34), ZIndex = 3, Parent = listCard })
+		local scroll = Ui.scroller({ Position = UDim2.fromOffset(8, 50), Size = UDim2.new(1, -12, 1, -58), ZIndex = 3, Parent = listCard })
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
+		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), Parent = scroll })
+		for i = 1, n do
+			local _, m = RaceUnlocks.boss(data, i)
+			local won = RaceUnlocks.beaten(data, s.campaign, i)
+			local have = RaceUnlocks.owned(s.cars, i) ~= nil
+			local sub: { Kit.Item } = if not won then { { kind = "lock", text = `CHAPTER {i}` } } elseif have then { { text = "OWNED" } } else { { kind = "coin", text = Ui.commas(RaceUnlocks.price(data, i)) } }
+			listItem(scroll, i, m, paintOf(i), RaceUnlocks.carTitle(data, i), sub, nil, i == ci, not won, function()
+				lastRival = i
+				render()
+			end, have)
+		end
+
+		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.fromOffset(400, 204) })
+		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
+		Ui.text({ Name = "Title", Text = RaceUnlocks.carTitle(data, ci), TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 32), ZIndex = 3, Parent = pad })
+		traits(pad, def, 38, true)
+		Ui.text({ Name = "Boss", Text = `{def.name}, Chapter {ci} boss`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#5f6f86"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 84), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = pad })
+		local items: { Kit.Item }, kindName
+		if not beaten then
+			items, kindName = { { kind = "lock", text = `BEAT {string.upper(bossName)}` } }, "navy"
+		elseif mine then
+			items, kindName = { { text = "IN YOUR GARAGE" } }, "navy"
+		else
+			items = { { text = "BUY" }, { kind = "coin", text = Ui.commas(price) } }
+			kindName = if (s.coins or 0) < price then "red" else "green"
+		end
+		Kit.button({ Name = "Buy", Position = UDim2.fromOffset(0, 126), Size = UDim2.new(1, 0, 0, 52), Parent = pad }, kindName, items, function()
+			if not beaten then
+				-- To the campaign, where the boss waits.
+				ctx.open("race", "campaign")
+			elseif mine then
+				lastTab = "garage"
+				current = "garage"
+				pickTab("garage")
+				render()
+			elseif (s.coins or 0) < price then
+				ctx.open("need", { res = "coins", missing = price - (s.coins or 0), what = RaceUnlocks.carTitle(data, ci) })
+			else
+				local ok, why = Remote.rivalCar(ci)
+				if ok then
+					ctx.toast(`{RaceUnlocks.carTitle(data, ci)} is yours! It's parked by your garage.`)
+					render()
+				elseif why == "coins" then
+					ctx.open("need", { res = "coins", missing = price - (s.coins or 0), what = RaceUnlocks.carTitle(data, ci) })
+				end
+			end
+		end, 22)
+	end
+
 	local TABS = {
 		{ id = "garage", label = "🔧 My Cars" },
 		{ id = "shop", label = "🚘 For Sale" },
+		{ id = "rivals", label = "🏁 Rivals" },
 		{ id = "book", label = "📖 Collection" },
 		{ id = "cards", label = "🃏 Call Cards" },
 		{ id = "crates", label = "📦 Crates" },
@@ -1323,6 +1410,8 @@ function Cars.open(ctx: any, tab: any): Instance
 		Ui.setText(powerText, Ui.compact(data.garagePower(s.cars)))
 		if current == "shop" then
 			sale()
+		elseif current == "rivals" then
+			rivals()
 		elseif current == "book" then
 			-- A missing car: its card in For Sale when the dealer sells it.
 			Collection.draw(content, ctx, function(model: string)
@@ -1378,7 +1467,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			garage()
 		end
 	end
-	local READY = { garage = true, shop = true, book = true, cards = true, crates = true, flair = true }
+	local READY = { garage = true, shop = true, rivals = true, book = true, cards = true, crates = true, flair = true }
 	local _tabs
 	_tabs, pickTab = Ui.tabs(page, TABS, current, function(id)
 		if READY[id] then
