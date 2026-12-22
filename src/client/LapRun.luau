@@ -12,6 +12,8 @@
 --     car has a red name tag. On a laptop, the standings down the left.
 --   - The result card: the place, every driver's time, exactly what the race paid, and the next
 --     race (the mode's own buttons, client/RaceMenu extrasFor).
+--   - The track's moments round it (client/TrackMoments): start lights, grid crews, the starter,
+--     the chequered flag, confetti for a top 3.
 -- No EXIT mid-race: LEAVE RACE ends it (client/RaceLock).
 
 local Players = game:GetService("Players")
@@ -36,6 +38,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local Crashes = require(script.Parent.Crashes) :: any
 local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
+local TrackMoments = require(script.Parent.TrackMoments) :: any
 
 local LapRun = {}
 
@@ -174,6 +177,29 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			model.Parent = folder
 		end
 		table.insert(ais, a)
+	end
+
+	-- ── The track's moments: lights, grid crews, flags, confetti (never in the race's way) ──
+	local moments: any = nil
+	do
+		local grid = {}
+		local function slotAt(back: number, side: number, color: Color3)
+			local x, z, dx, dz = track.at(-back)
+			table.insert(grid, { at = Vector3.new(x - dz * side, track.y, z + dx * side), look = Vector3.new(dx, 0, dz), lane = side, color = color })
+		end
+		for i, c in spec.field do
+			local okc, col = pcall(Paint.color, c.color)
+			slotAt(plans[i].back, LapRace.side(track, c.slot), if okc and typeof(col) == "Color3" then col else Color3.fromHex("#9e9e9e"))
+		end
+		local okm, mine = pcall(Paint.color, car and car.color or "blue")
+		local myColour = if okm and typeof(mine) == "Color3" then mine else Color3.fromHex("#2a5bd7")
+		slotAt(myBack, LapRace.side(track, spec.me), myColour)
+		local ok, m = pcall(TrackMoments.start, track, grid, myColour)
+		if ok then
+			moments = m
+		else
+			warn("TrackMoments:", m)
+		end
 	end
 
 	-- ── Other players: ghosts while the race runs ──
@@ -340,6 +366,9 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		table.clear(ghosted)
 		folder:Destroy()
+		if moments then
+			pcall(moments.stop)
+		end
 		clearCard()
 		clearStandings()
 		RacewayHud.layout()
@@ -535,6 +564,9 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			RacewayHud.layout()
 			CarDrive.held = false
 			RaceLock.set("lap", nil)
+			if moments then
+				pcall(moments.finish, if type(e.result.place) == "number" then e.result.place else LapRace.FIELD)
+			end
 			result(e.result)
 		elseif e.op == "cancel" then
 			failed(if type(e.why) == "string" then e.why else "Race called off")
@@ -636,6 +668,15 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 					Wheels.follow(a.rig, m, cf, dt)
 				end
 			end
+		end
+		if moments then
+			local leaderDone = run.over
+			for _, a in ais do
+				if t > a.plan.finish then
+					leaderDone = true
+				end
+			end
+			moments.step(t, leaderDone)
 		end
 		-- The countdown, then GO.
 		if t < 0 then
