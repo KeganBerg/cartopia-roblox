@@ -213,6 +213,7 @@ local function listItem(parent: Instance, order: number, model: string, color: s
 		Kit.icon("check", b, 22, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6) })
 	end
 	b.Activated:Connect(onTap)
+	return b
 end
 
 -- One copy in an opened stack, under its row: its own picture (paint), its upgrade levels and mods,
@@ -1322,10 +1323,21 @@ function Cars.open(ctx: any, tab: any): Instance
 		end
 		local ci: number = sel :: number
 		lastRival = ci
-		-- A boss not beaten yet shows their car in shadow: what you're racing for.
-		local SHADOW = "#1b2333"
+		-- A boss not beaten yet shows their car as a dark shape: what you're racing for. Bosses past
+		-- the next one stay a mystery (no name).
 		local function paintOf(i: number): string
-			return if RaceUnlocks.beaten(data, s.campaign, i) then RaceUnlocks.BOSSES[i].paint else SHADOW
+			return RaceUnlocks.BOSSES[i].paint
+		end
+		local function shade(holder: Instance)
+			for _, d in holder:GetDescendants() do
+				if d:IsA("ViewportFrame") then
+					d.ImageColor3 = Color3.fromHex("#1b2340")
+					d.ImageTransparency = 0.45
+				end
+			end
+		end
+		local function titleOf(i: number): string
+			return if RaceUnlocks.known(data, s.campaign, i) then RaceUnlocks.carTitle(data, i) else "Mystery Car"
 		end
 		local bossName, model = RaceUnlocks.boss(data, ci)
 		local def = data.carDef(model)
@@ -1334,6 +1346,14 @@ function Cars.open(ctx: any, tab: any): Instance
 		local price = RaceUnlocks.price(data, ci)
 		local pi = data.performance(def, NO_UPGRADES)
 		stage(model, { color = paintOf(ci) }, pi, if mine then 1 else nil)
+		if not beaten then
+			for _, d in content:GetChildren() do
+				if d:IsA("ViewportFrame") then
+					d.ImageColor3 = Color3.fromHex("#1b2340")
+					d.ImageTransparency = 0.2
+				end
+			end
+		end
 
 		local listCard = glass(content, "List", { Position = UDim2.fromOffset(12, 16), Size = UDim2.new(0, 260, 1, -28) })
 		Ui.text({ Name = "Head", Text = "Beat a boss, buy their car", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = LINE, TextWrapped = true, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 34), ZIndex = 3, Parent = listCard })
@@ -1345,20 +1365,26 @@ function Cars.open(ctx: any, tab: any): Instance
 			local won = RaceUnlocks.beaten(data, s.campaign, i)
 			local have = RaceUnlocks.owned(s.cars, i) ~= nil
 			local sub: { Kit.Item } = if not won then { { kind = "lock", text = `CHAPTER {i}` } } elseif have then { { text = "OWNED" } } else { { kind = "coin", text = Ui.commas(RaceUnlocks.price(data, i)) } }
-			listItem(scroll, i, m, paintOf(i), RaceUnlocks.carTitle(data, i), sub, nil, i == ci, not won, function()
+			local item = listItem(scroll, i, m, paintOf(i), titleOf(i), sub, nil, i == ci, not won, function()
 				lastRival = i
 				render()
 			end, have)
+			if not won and item then
+				shade(item)
+			end
 		end
 
 		local detail = glass(content, "Detail", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 16), Size = UDim2.fromOffset(400, 204) })
 		local pad = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 3, Parent = detail })
-		Ui.text({ Name = "Title", Text = RaceUnlocks.carTitle(data, ci), TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 32), ZIndex = 3, Parent = pad })
-		traits(pad, def, 38, true)
-		Ui.text({ Name = "Boss", Text = `{def.name}, Chapter {ci} boss`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#5f6f86"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 84), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = pad })
+		local known = RaceUnlocks.known(data, s.campaign, ci)
+		Ui.text({ Name = "Title", Text = titleOf(ci), TextSize = 28, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 32), ZIndex = 3, Parent = pad })
+		if known then
+			traits(pad, def, 38, true)
+		end
+		Ui.text({ Name = "Boss", Text = if known then `{def.name}, Chapter {ci} boss` else `Chapter {ci} boss`, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#5f6f86"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(2, 84), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = pad })
 		local items: { Kit.Item }, kindName
 		if not beaten then
-			items, kindName = { { kind = "lock", text = `BEAT {string.upper(bossName)}` } }, "navy"
+			items, kindName = { { kind = "lock", text = if known then `BEAT {string.upper(bossName)}` else `BEAT CHAPTER {ci}` } }, "navy"
 		elseif mine then
 			items, kindName = { { text = "IN YOUR GARAGE" } }, "navy"
 		else

@@ -141,6 +141,12 @@ function RaceUnlocks.nextBoss(data: any, campaign: any): number?
 	return nil
 end
 
+-- Is chapter ci's boss known yet (beaten, or the next one to beat)? Bosses further on stay a
+-- mystery: a dark shape, "Mystery Car" (the approved previews, 2026-12-22).
+function RaceUnlocks.known(data: any, campaign: any, ci: number): boolean
+	return RaceUnlocks.beaten(data, campaign, ci) or RaceUnlocks.nextBoss(data, campaign) == ci
+end
+
 -- What beating chapter ci's boss gives, for the cards: { trophy kind, car model, car paint,
 -- car title, track name or nil }.
 function RaceUnlocks.prizes(data: any, ci: number): { [string]: any }

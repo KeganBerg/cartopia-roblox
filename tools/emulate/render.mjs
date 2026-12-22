@@ -625,9 +625,20 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   }
   if (node.viewport && node.viewport.cam && node.viewport.parts.length && pw > 4 && ph > 4) {
     const img = document.createElement('img')
-    img.src = picture(node.viewport, pw, ph)
+    const src = picture(node.viewport, pw, ph)
+    img.src = src
     Object.assign(img.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' })
-    el.append(img)
+    // ImageColor3 multiplies the picture, ImageTransparency fades it (a car drawn as its shape).
+    const tint = node.viewport.tint
+    const wrap = document.createElement('div')
+    Object.assign(wrap.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', opacity: 1 - (node.viewport.t || 0), isolation: 'isolate' })
+    wrap.append(img)
+    if (tint && tint.toUpperCase() !== 'FFFFFF') {
+      const over = document.createElement('div')
+      Object.assign(over.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', background: '#' + tint, mixBlendMode: 'multiply', maskImage: 'url(' + src + ')', maskSize: '100% 100%', webkitMaskImage: 'url(' + src + ')', webkitMaskSize: '100% 100%' })
+      wrap.append(over)
+    }
+    el.append(wrap)
   }
   if (node.image && S.images?.[node.image.key] && node.image.t < 1) {
     // An ImageLabel: fitted like Roblox's ScaleType, tinted (ImageColor3 multiplies) when not white.

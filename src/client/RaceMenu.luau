@@ -614,6 +614,11 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				pic.Ambient = Color3.fromRGB(186, 190, 200)
 				pic.LightColor = Color3.fromRGB(255, 250, 238)
 				pic.LightDirection = Vector3.new(-1, -1.6, -0.7)
+				-- (o.shadow: a car still to win, drawn as its dark shape.)
+				if o.shadow then
+					pic.ImageColor3 = Color3.fromHex("#0d1326")
+					pic.ImageTransparency = 0.15
+				end
 				pose()
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = at
@@ -1601,13 +1606,14 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				bossName, model = RaceUnlocks.boss(data, i)
 			end
 			-- The boss's car in their paint once beaten; their car's dark shape until then.
-			local cars = if model then { { model = model, color = if beaten then b.paint else "#1b2333" } } else {}
+			local cars = if model then { { model = model, color = b.paint } } else {}
+			local known = b ~= nil and RaceUnlocks.known(data, saved, i)
 			local titleBottom = PAD + CHIP_H + 8
 			-- The chapter's name (and the boss's above it) along the foot.
 			local name = K.title(face, ch.name, if small then 19 else 23, fw - 2 * PAD, titleBottom)
 			local bh = if small then 18 else 22
 			if b then
-				Ui.text({ Name = "Boss", Text = `VS {string.upper(bossName)}`, TextSize = if small then 14 else 16, TextColor3 = Color3.fromHex("#ffe36a"), Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -(titleBottom + name.Size.Y.Offset)), Size = UDim2.new(1, -2 * PAD, 0, bh), ZIndex = 20, Parent = face })
+				Ui.text({ Name = "Boss", Text = if known then `VS {string.upper(bossName)}` else "VS ???", TextSize = if small then 14 else 16, TextColor3 = Color3.fromHex("#ffe36a"), Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD, 1, -(titleBottom + name.Size.Y.Offset)), Size = UDim2.new(1, -2 * PAD, 0, bh), ZIndex = 20, Parent = face })
 			end
 			local textH = name.Size.Y.Offset + bh + 4
 			-- The chapter's trophy, top right: the grade won, or its dark shape to win.
@@ -1622,7 +1628,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local room = fh - (titleBottom + textH) - top
 			carW = math.min(carW, (room - 6) * 1.5)
 			local lift = math.max(0, (room - carW / 1.5) / 2)
-			K.burst(face, { c = if not ch.open then BURST.locked elseif b then { b.color, b.dark } else BURST.campaign, w = fw, h = fh, cars = cars, mid = true, carW = carW, bottom = titleBottom + textH + lift, yaw = -30 })
+			K.burst(face, { c = if not ch.open then BURST.locked elseif b then { b.color, b.dark } else BURST.campaign, w = fw, h = fh, cars = cars, mid = true, carW = carW, bottom = titleBottom + textH + lift, yaw = -30, shadow = not beaten })
 			K.tag(face, if ch.open then `CHAPTER {i}` else `🔒 CHAPTER {i}`, if b then b.color else "#ffffff", if small then 13 else 14)
 			local status: string
 			if beaten then
