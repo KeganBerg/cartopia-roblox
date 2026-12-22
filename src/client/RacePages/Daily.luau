@@ -47,6 +47,12 @@ local function chip(parent: Instance, text: string, color: string, order: number
 	Ui.text({ Text = text, Body = true, Weight = "heavy", TextSize = 15, Size = UDim2.fromScale(1, 1), Parent = f })
 end
 
+-- Whether today's run is still to race (the Race menu's This Week door and the RACE button say NEW).
+function Daily.due(s: any): boolean
+	local run = daily.dailyRun()
+	return not (s.daily ~= nil and s.daily.day == run.day)
+end
+
 function Daily.draw(page: Frame, ctx: any, api: any)
 	local run = daily.dailyRun()
 	local s = store.useGame.getState()

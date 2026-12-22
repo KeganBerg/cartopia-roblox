@@ -37,7 +37,12 @@ function Flair.draw(page: Frame, ctx: any, api: any)
 	local save = { trophies = s.trophies, stats = s.stats, cups = s.cups, mastery = s.mastery, trail = s.trail, cheer = s.cheer }
 	-- Everything open is seen once this page shows (clears the front page's count).
 	if flair.flairOpenCount(save) ~= s.flairSeen then
-		task.spawn(Remote.act, "seeFlair")
+		-- (Deferred: the answer can redraw the page this is still drawing.)
+		task.defer(Remote.act, "seeFlair")
+		-- (A menu that redraws on every save change can already have drawn this page again.)
+		if page.Parent == nil then
+			return
+		end
 	end
 	local trail = flair.myTrail(save).id
 	local cheer = flair.myCheer(save).id
