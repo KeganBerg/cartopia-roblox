@@ -32,6 +32,11 @@ local Emergency = require(script.Parent:WaitForChild("Emergency"))
 
 local Crashes = {}
 
+-- A lap race (client/LapRun): its AI cars, bumped like other players' cars (they don't feel it,
+-- their race is already worked out), and the players it shows as ghosts (nobody bumps them).
+Crashes.racers = nil :: (() -> { any })?
+Crashes.ghosted = nil :: ((Player) -> boolean)?
+
 -- How hard a knocked car slows (studs a second, a second): rolling on along its nose its driver
 -- stands on the brakes; sliding sideways its tyres scrub.
 local BRAKE = 80
@@ -468,11 +473,19 @@ local function prepare(dt: number)
 		if p.Character then
 			table.insert(skip, p.Character)
 		end
-		if p ~= player then
+		local ghost = Crashes.ghosted
+		-- (Someone in a lap race against AI drivers is a ghost to everyone else too.)
+		if p ~= player and not (ghost and ghost(p)) and p:GetAttribute("LapRace") == nil then
 			local d = driverOf(p)
 			if d then
 				table.insert(others, d)
 			end
+		end
+	end
+	local racers = Crashes.racers
+	if racers then
+		for _, d in racers() do
+			table.insert(others, d)
 		end
 	end
 	local copy = workspace:FindFirstChild("DrivenCar")

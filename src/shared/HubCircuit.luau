@@ -168,6 +168,13 @@ function HubCircuit.at(s: number): (number, number, number, number)
 	return lap:at(s)
 end
 
+-- The bend's radius s studs round from the line (huge on a straight), for the lap races' AI
+-- drivers (shared/LapRace).
+function HubCircuit.radiusAt(s: number): number
+	local p = lap:pieceAt(s)
+	return if p.kind == "arc" then p.r else math.huge
+end
+
 -- A Grand Prix's checkpoints (laps of them; the last is the line).
 function HubCircuit.checkpoints(laps: number?): { any }
 	return lap:checkpoints(120, laps)

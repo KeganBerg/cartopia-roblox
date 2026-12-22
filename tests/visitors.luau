@@ -83,7 +83,13 @@ local function racesFor(towns, visitors, store)
 		fairRace = require(G .. "fairRace"),
 		fairPi = require(G .. "fairPi"),
 		grip = require(G .. "grip"),
-		weather = require(G .. "weather"),
+		-- (Always a clear sky: with no seed, weather.ts rolls the venue's sky from Math.random, and a
+		-- wet strip made the street race a coin flip, as tests/races found.)
+		weather = setmetatable({
+			raceWeather = function(at, seed, force)
+				return require(G .. "weather").raceWeather(at, seed, force or "clear")
+			end,
+		}, { __index = require(G .. "weather") }),
 		venues = require(G .. "scene_venues"),
 		paintRivals = require(G .. "paintRivals"),
 		rivals = require(G .. "rivals"),

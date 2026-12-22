@@ -899,4 +899,98 @@ end)
 		assert(last.boss.state == "won" and last.boss.prize, `series {last.boss.state}`)
 		assert(towns:snapshot(1).save.coins >= coins + last.boss.prize.coins, "boss prize paid")
 	end)
+
+	-- ── Lap races against AI drivers (shared/LapRace, server/LapRaces) ──
+	local LapRace = require("../src/shared/LapRace")
+
+	test("lap races: an AI driver's race is worked out the same every time", function()
+		local car = { pi = 40, pace = 1.3, slot = 2 }
+		for _, id in { "hub", "raceway" } do
+			local a = LapRace.plan(id, 2, car, 1234)
+			local b = LapRace.plan(id, 2, car, 1234)
+			assert(a.finish == b.finish and #a.t == #b.t, `{id}: same plan`)
+			for i = 2, #a.t do
+				assert(a.t[i] > a.t[i - 1], `{id}: time goes on`)
+			end
+			-- Half way round, and back.
+			local d = a.dist / 2
+			local t = LapRace.timeAt(a, d)
+			assert(math.abs(LapRace.distAt(a, t) - d) < 0.5, `{id}: distAt(timeAt)`)
+			assert(LapRace.distAt(a, -1) == 0 and LapRace.distAt(a, a.finish + 5) == a.dist, `{id}: ends`)
+			-- A real lap: no quicker than the track allows, no slower than a crawl.
+			local track = LapRace.track(id)
+			local lap = (a.finish - LapRace.timeAt(a, a.back)) / 2
+			assert(lap > track.minLap and lap < track.minLap * 4, `{id}: lap {lap}`)
+			-- A quicker car is quicker.
+			local fast = LapRace.plan(id, 2, { pi = 80, pace = 1.3, slot = 2 }, 1234)
+			assert(fast.finish < a.finish, `{id}: PI counts`)
+			-- Every grid slot is behind the line, the player's at the back.
+			for slot = 1, LapRace.FIELD do
+				assert(LapRace.back(track, slot) > 0 and LapRace.back(track, slot) < 80, `{id}: slot {slot}`)
+			end
+			assert(LapRace.back(track, LapRace.ME) >= LapRace.back(track, 1), `{id}: player at the back`)
+		end
+		assert(LapRace.lapsFor("quick") == 1 and LapRace.lapsFor("campaign", 0, 5) == 2 and LapRace.lapsFor("campaign", 4, 5) == 3 and LapRace.lapsFor("rival") == 2, "laps")
+		assert(LapRace.clock(62.35) == "1:02.35" and LapRace.clock(42.1) == "42.10", "clock")
+		assert(LapRace.ordinal(1) == "1st" and LapRace.ordinal(2) == "2nd" and LapRace.ordinal(3) == "3rd" and LapRace.ordinal(6) == "6th", "ordinal")
+	end)
+
+	test("lap races: a quick race starts on a track with five AI drivers and pays 1st as a win", function()
+		local races, towns = setup()
+		races.mods.lap = true
+		local fuel = towns:snapshot(1).save.fuel
+		local coins = towns:snapshot(1).save.coins
+		local started, why = races:start(1, "quick", 1)
+		assert(started, `start: {why}`)
+		local spec = assert(started.lap, "a lap race")
+		assert(spec.track == "hub" or spec.track == "raceway", spec.track)
+		assert(spec.laps == 1 and #spec.field == LapRace.FIELD - 1 and spec.me == LapRace.ME, "field")
+		assert(spec.field[1].rival and spec.field[1].name == started.rival.name, "the rival on pole")
+		assert(spec.prize == started.rival.prize, "prize for 1st")
+		assert(towns:snapshot(1).save.fuel < fuel, "fuel spent")
+		local result, err = races:finishLap(1, 1)
+		assert(result, `finish: {err}`)
+		assert(result.won and result.place == 1 and #result.places == LapRace.FIELD, "1st")
+		for i = 2, #result.places do
+			assert(result.places[i].time >= result.places[i - 1].time, "in order")
+		end
+		assert(towns:snapshot(1).save.coins > coins, "paid")
+		assert(result.next and result.next.challenger, "a challenger next")
+		assert(races:finishLap(1, 1) == nil, "paid once")
+	end)
+
+	test("lap races: last place pays a loss, a left race pays nothing, a race that never started gives its fuel back", function()
+		local races, towns = setup()
+		races.mods.lap = true
+		local started = assert(races:start(1, "quick", 1))
+		local coins = towns:snapshot(1).save.coins
+		local result = assert(races:finishLap(1, 1e6))
+		assert(not result.won and result.place == LapRace.FIELD, `place {result.place}`)
+		assert(towns:snapshot(1).save.coins - coins < started.rival.prize, "no win paid")
+		assert(result.next and not result.next.challenger, "the rematch next")
+		-- Left mid-race: nothing paid, the rematch still on offer.
+		started = assert(races:start(1, "next"))
+		local fuel = towns:snapshot(1).save.fuel
+		races:dropLap(1)
+		assert(races:finishLap(1, 1) == nil, "dropped")
+		assert(towns:snapshot(1).save.fuel == fuel, "fuel stays spent")
+		-- Never got to the grid: the fuel comes back.
+		started = assert(races:start(1, "next"))
+		local _ = started
+		races:dropLap(1, true)
+		assert(towns:snapshot(1).save.fuel == fuel, "fuel back")
+	end)
+
+	test("lap races: the campaign races laps on its chapter's track and gives stars", function()
+		local races = setup()
+		races.mods.lap = true
+		local started, why = races:start(1, "campaign", { chapter = 0, race = 0 })
+		assert(started, `start: {why}`)
+		assert(started.lap and started.lap.track == "hub" and started.lap.laps == 2, "chapter 1: two laps of the Hub Circuit")
+		local result = assert(races:finishLap(1, 1))
+		assert(result.won and type(result.stars) == "number" and result.stars >= 1, "stars")
+		-- The drag-strip races stay as they were.
+		local row = races:start(1, "row", "ace")
+		assert(row == nil or row.lap == nil, "paint rivals stay drag races")
+	end)
 end

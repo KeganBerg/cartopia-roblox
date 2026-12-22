@@ -42,6 +42,8 @@ export type Hooks = {
 	pose: () -> CFrame?,
 }
 CarDrive.hooks = nil :: Hooks?
+-- Held on a race's grid until GO (client/LapRun): no throttle, the car stays put.
+CarDrive.held = false
 
 local player = Players.LocalPlayer
 
@@ -373,6 +375,10 @@ local function physicsStep(dt: number)
 	if UserInputService:GetFocusedTextBox() then
 		move = Vector3.zero
 	end
+	if CarDrive.held then
+		move = Vector3.zero
+		state.speed = 0
+	end
 	local hooks = CarDrive.hooks
 	carried, flying = false, false
 	if hooks and hooks.ride(dt, root, humanoid) then
@@ -397,6 +403,9 @@ local function physicsStep(dt: number)
 	CarFeel.blocked(state, actual)
 	throttleNow = -move.Z
 	state = CarFeel.step(state, dt, -move.Z, move.X, boosting(), tune)
+	if CarDrive.held then
+		state.speed = 0
+	end
 	local before = yaw
 	yaw = wrap(yaw - state.turn * dt)
 	if hooks then

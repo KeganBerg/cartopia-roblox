@@ -220,6 +220,18 @@ function Raceway.at(s: number): (number, number, number, number)
 	return atRaw(START_S + s)
 end
 
+-- The bend's radius s studs on from the start line (huge on a straight), for the lap races' AI
+-- drivers (shared/LapRace).
+function Raceway.radiusAt(s: number): number
+	local raw = (START_S + s) % LENGTH
+	for _, p in PIECES do
+		if raw <= p.s0 + p.len + 1e-6 then
+			return if p.kind == "arc" then p.r else math.huge
+		end
+	end
+	return math.huge
+end
+
 -- The centre line sampled every STEP studs from the start line: { x, z, s, dx, dz }.
 Raceway.STEP = 8
 local PATH: { { number } } = {}
