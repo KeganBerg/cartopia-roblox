@@ -224,7 +224,9 @@ end
 -- for them. Returns whether they arrived.
 -- Loads the far land's mesh packs (server only), after Builder.loadMeshes: the clients draw it
 -- (client/Horizon) once every one of its meshes is in the library.
-function Builder.loadLate()
+-- priority: Insert's queue to join (default "last"; the server asks "normal" ahead of the race
+-- venues' packs, so a new server's far land isn't stuck behind them).
+function Builder.loadLate(priority: Insert.Priority?)
 	local seen: { [number]: boolean } = {}
 	local list = {}
 	for _, m in Meshes.MESHES do
@@ -233,7 +235,7 @@ function Builder.loadLate()
 			table.insert(list, m.asset)
 		end
 	end
-	loadPacks(list, nil, "last")
+	loadPacks(list, nil, priority or "last")
 end
 
 -- Roblox draws a MeshPart in less detail the further its middle is from the camera (Automatic
@@ -360,17 +362,27 @@ local function unsharpened(models: { [string]: { any } }, only: string?): { stri
 end
 
 local sharpening = false
+-- True while Builder.sharpenHorizon is at work: the race venues wait for it (see sharpenRaces).
+local horizonBusy = false
+local HORIZON_FIRST = 240 -- seconds the race venues wait for the far land at most
 function Builder.sharpenRaces()
 	if sharpening then
 		return
 	end
-	local keys = unsharpened(RaceScenery.MODELS)
-	if #keys == 0 then
-		return
-	end
 	sharpening = true
 	task.spawn(function()
-		sharpen(keys)
+		-- The far land first: it's round every player from their first second in a new server,
+		-- while a race venue is only seen once a race starts (and drawn meanwhile at Roblox's own
+		-- detail). Sharpened together, the two shared Roblox's few meshes at a time and the
+		-- countryside's far copy stayed hidden for a minute and more (client/Horizon waits for it).
+		local waited = os.clock()
+		while horizonBusy and os.clock() - waited < HORIZON_FIRST do
+			task.wait(1)
+		end
+		local keys = unsharpened(RaceScenery.MODELS)
+		if #keys > 0 then
+			sharpen(keys)
+		end
 		sharpening = false
 	end)
 end
@@ -381,12 +393,17 @@ end
 -- through in black jagged cracks down the hills. Waits (up to timeout seconds) for the far
 -- land's late packs (Builder.loadLate), swaps its meshes for full-detail copies (about 200,000
 -- triangles in all), then sets MeshLibrary's HorizonSharp, for the clients to draw it again.
+-- The countryside's far copy goes first and gets its own MeshLibrary attribute, LandscapeSharp:
+-- client/Horizon leaves it out until it's sharp (so the countryside past the streaming radius is
+-- bare till then), while the web's far land is drawn at once and only looks better sharp.
+-- MeshLibrary's LandscapeSharpAt / HorizonSharpAt: seconds after the server started (time()).
 function Builder.sharpenHorizon(timeout: number)
-	-- The web game's far land and the countryside's far copy (both drawn by client/Horizon).
-	local keys = { "horizon:land", "horizon:landscape" }
+	-- The countryside's far copy and the web game's far land (both drawn by client/Horizon).
+	local keys = { "horizon:landscape", "horizon:land" }
 	if not Scenery.MODELS["horizon:land"] then
 		return
 	end
+	horizonBusy = true
 	local deadline = os.clock() + timeout
 	while os.clock() < deadline do
 		local missing = false
@@ -406,13 +423,19 @@ function Builder.sharpenHorizon(timeout: number)
 		end
 		task.wait(2)
 	end
+	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
 	for _, key in keys do
 		if Scenery.MODELS[key] then
 			sharpen(unsharpened(Scenery.MODELS, key))
 		end
+		if key == "horizon:landscape" and library then
+			library:SetAttribute("LandscapeSharpAt", math.floor(time() * 10) / 10)
+			library:SetAttribute("LandscapeSharp", true)
+		end
 	end
-	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
+	horizonBusy = false
 	if library then
+		library:SetAttribute("HorizonSharpAt", math.floor(time() * 10) / 10)
 		library:SetAttribute("HorizonSharp", true)
 	end
 end
