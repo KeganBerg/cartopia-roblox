@@ -13,7 +13,8 @@
 --   - The result card: the place, every driver's time, exactly what the race paid, and the next
 --     race (the mode's own buttons, client/RaceMenu extrasFor).
 --   - The track's moments round it (client/TrackMoments): start lights, grid crews, the starter,
---     the chequered flag, confetti for a top 3.
+--     the chequered flag, confetti for a top 3, corner marshals' yellow flags, the race order on
+--     the big board, the FINAL LAP board.
 -- No EXIT mid-race: LEAVE RACE ends it (client/RaceLock).
 
 local Players = game:GetService("Players")
@@ -194,7 +195,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		local okm, mine = pcall(Paint.color, car and car.color or "blue")
 		local myColour = if okm and typeof(mine) == "Color3" then mine else Color3.fromHex("#2a5bd7")
 		slotAt(myBack, LapRace.side(track, spec.me), myColour)
-		local ok, m = pcall(TrackMoments.start, track, grid, myColour)
+		local ok, m = pcall(TrackMoments.start, track, grid, myColour, laps)
 		if ok then
 			moments = m
 		else
@@ -676,7 +677,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 					leaderDone = true
 				end
 			end
-			moments.step(t, leaderDone)
+			moments.step(t, leaderDone, { prog = myProg, lane = myLane })
 		end
 		-- The countdown, then GO.
 		if t < 0 then
@@ -718,6 +719,26 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		table.sort(order, function(p: any, q: any): boolean
 			return p.prog > q.prog
 		end)
+		-- The same order on the track's big board: the leader's lap, then each car's gap to them.
+		if moments and moments.board then
+			local pace = math.max(track.length / (if ais[1] then ais[1].plan.finish / laps else 60), 30)
+			local lead = order[1]
+			local board = {}
+			for i, o in order do
+				local time = ""
+				if o.done then
+					time = "🏁"
+				elseif i == 1 or lead.done then
+					if o.prog > -math.huge then
+						time = `LAP {math.clamp(o.prog // track.length + 1, 1, laps)}/{laps}`
+					end
+				elseif o.prog > -math.huge then
+					time = string.format("+%.1fs", math.max(0, (lead.prog - o.prog) / pace))
+				end
+				table.insert(board, { name = o.name, time = time, me = o.me })
+			end
+			pcall(moments.board, board)
+		end
 		local place = LapRace.FIELD
 		for i, o in order do
 			if o.me then
