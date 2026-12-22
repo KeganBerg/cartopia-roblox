@@ -273,6 +273,8 @@ local races = Races.new(towns, {
 	tourRivals = require(ReplicatedStorage.Shared.TourRivals),
 	bosses = Bosses,
 	bossClaims = bossClaims,
+	-- Campaign, Quick Race and the rival in town race laps on the tracks (server/LapRaces).
+	lap = true,
 	random = Random.new(),
 	clock = os.clock,
 	-- The other race modes, by name (server/Modes: each module's `id`).
@@ -769,10 +771,15 @@ end
 local grandPrix: any = nil
 -- Racing licence tests on the raceway (server/Licences, shared/Licences): set below.
 local licences: any = nil
+-- Lap races against AI drivers on the tracks (server/LapRaces, shared/LapRace): set below.
+local lapRaces: any = nil
+local function inLapRace(userId: number): boolean
+	return lapRaces ~= nil and lapRaces.running(userId)
+end
 local raceway = (require(script.Raceway) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
 	return placeInCar(player, cf)
 end, function(userId: number): boolean
-	return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId))
+	return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId)) or inLapRace(userId)
 end)
 -- The hub's hourly events (server/HubEvents, shared/HubEvents): the Car Meet, the Grand Prix at
 -- the raceway and the Snowball Fight. Titles only, no rewards.
@@ -783,10 +790,10 @@ do
 	local circuit = (require(script.HubCircuit) :: any).start(remotes, world, function(player: Player, cf: CFrame): boolean
 		return placeInCar(player, cf)
 	end, function(userId: number): boolean
-		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId))
+		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or (licences ~= nil and licences.running(userId)) or inLapRace(userId)
 	end)
 	grandPrix = HubEvents.start(remotes, world, World.PITCH, season, function(userId: number): boolean
-		return trials:running(userId) ~= nil
+		return trials:running(userId) ~= nil or inLapRace(userId)
 	end, raceway, circuit)
 end
 -- The racing licence tests (Kegan's pick, 2026-12-15): each opens a campaign chapter.
@@ -798,12 +805,12 @@ licences = (require(script.Licences) :: any).start(remotes, {
 		return placeInCar(player, cf)
 	end,
 	busy = function(userId: number): boolean
-		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId))
+		return trials:running(userId) ~= nil or (grandPrix ~= nil and grandPrix.running(userId)) or inLapRace(userId)
 	end,
 })
 -- No getting out of the car mid-race (server/GetIn): LEAVE RACE ends it first.
 GetIn.racing = function(player: Player): boolean
-	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId)
+	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId) or inLapRace(player.UserId)
 end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
@@ -882,6 +889,18 @@ local function push(player: Player, force: boolean?)
 		end
 	end
 end
+
+-- Lap races against AI drivers on the Hub Circuit and the Raceway (server/LapRaces; Kegan's pick,
+-- 2026-12-22): the Race remote's "start" puts the car on the grid, this times the laps and pays.
+lapRaces = (require(script.LapRaces) :: any).start(remotes, {
+	races = races,
+	place = function(player: Player, cf: CFrame): boolean
+		return placeInCar(player, cf)
+	end,
+	push = function(player: Player)
+		push(player)
+	end,
+})
 
 -- World quests (shared/WorldQuests): the stats the server modules count (server/QuestHooks) go
 -- into the town's s.stats, where Daily and Weekly Goals read them.
@@ -1986,7 +2005,23 @@ raceRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		elseif op == "act" and type(arg) == "table" then
 			return races:act(player.UserId, arg.mode, arg.which)
 		elseif op == "start" and type(arg) == "table" then
-			return races:start(player.UserId, arg.mode, arg.which)
+			if inLapRace(player.UserId) then
+				return nil, "Finish your race first"
+			end
+			local res, why = races:start(player.UserId, arg.mode, arg.which)
+			-- A lap race: the car goes to the grid (server/LapRaces) before the answer.
+			if res and res.lap and lapRaces then
+				-- (Not in the middle of a time trial, a Grand Prix or a licence test.)
+				if trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or (licences ~= nil and licences.running(player.UserId)) then
+					races:dropLap(player.UserId, true)
+					return nil, "Finish your race first"
+				end
+				local ok, err = lapRaces.begin(player, res)
+				if not ok then
+					return nil, err
+				end
+			end
+			return res, why
 		elseif op == "finish" then
 			return races:finish(player.UserId, arg)
 		elseif op == "duel" and type(arg) == "number" then

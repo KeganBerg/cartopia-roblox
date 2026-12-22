@@ -20,6 +20,13 @@ local Licence = (if (getfenv(1) :: any).game
 local Licences = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Licences"))
 	else (require :: any)("../shared/Licences")) :: any
+local LapRace = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LapRace"))
+	else (require :: any)("../shared/LapRace")) :: any
+
+-- Races run as lap races on the real tracks against AI drivers (shared/LapRace, server/LapRaces;
+-- Kegan's pick, 2026-12-22) when mods.lap is on: the rest stay drag races.
+local LAP_MODES = { campaign = true, quick = true, next = true, rival = true }
 
 -- Quick Race rival towns (Race.tsx TOWNS).
 local TOWNS = { "Transamsylvania", "Gearville", "Piston Peak", "Nitro Bay", "Chrome City", "Rustbelt Row", "Turbo Falls", "Muffler Hills" }
@@ -64,6 +71,8 @@ type Pending = {
 	-- What a mode from server/Modes kept for its finish.
 	extra: any,
 	userId: number,
+	-- A lap race (shared/LapRace): the AI drivers' finishing times, by slot.
+	lap: { [number]: number }?,
 }
 
 export type Mods = {
@@ -100,6 +109,8 @@ export type Mods = {
 	-- The weekly boss (shared/Bosses) and who has beaten it (server/BossClaims), for Modes/Boss.
 	bosses: any?,
 	bossClaims: any?,
+	-- Lap races on the real tracks for the LAP_MODES (server/LapRaces runs them).
+	lap: boolean?,
 }
 
 -- A race mode beyond the ones built in here (server/Modes/*.luau). Each is a table of functions
@@ -482,6 +493,7 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 	local data, store = self.mods.data, self.mods.store
 	local rival: RivalCard? = nil
 	local chapter: string?, raceNo: number? = nil, nil
+	local chapterIndex: number? = nil
 	local spec: any = nil
 	local model = ""
 	local why: string? = nil
@@ -548,7 +560,7 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 				return
 			end
 			rival = self:_campaignRival(s, ci, i)
-			chapter, raceNo = ch.id, i
+			chapter, raceNo, chapterIndex = ch.id, i, ci
 			venueId = ch.venue
 		elseif mode == "row" then
 			local def = self.mods.paintRivals.paintRival(who)
@@ -616,6 +628,11 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 			r.prize = self:_quickPrize(r.id, racePi)
 			rival = r
 		end
+		if self.mods.lap and LAP_MODES[mode] and not ghost and not loaner then
+			spec = Races._lapSpec(self, mode, r, racePi, myPi, chapterIndex, raceNo)
+			where = { id = spec.track, name = LapRace.track(spec.track).name, lap = true }
+			return
+		end
 		spec = {
 			myPi = myPi,
 			mySkill = def.skill,
@@ -635,8 +652,70 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 		return nil, why
 	end
 	local r = rival :: RivalCard
-	self.pending[userId] = { mode = mode, spec = spec, rival = r, chapter = chapter, race = raceNo, model = model, startedAt = self.mods.clock(), who = who, extra = extra, userId = userId }
-	return { spec = spec, rival = r, mode = mode, venue = where, extra = extra, car = loaner }
+	local lapTimes: { [number]: number }? = nil
+	if spec.lap then
+		lapTimes = {}
+		for _, plan in LapRace.plans(spec) do
+			(lapTimes :: any)[plan.slot] = plan.finish
+		end
+	end
+	self.pending[userId] = { mode = mode, spec = spec, rival = r, chapter = chapter, race = raceNo, model = model, startedAt = self.mods.clock(), who = who, extra = extra, userId = userId, lap = lapTimes }
+	return { spec = spec, rival = r, mode = mode, venue = where, extra = extra, car = loaner, lap = if spec.lap then spec else nil }
+end
+
+-- A lap race's field (shared/LapRace): the named rival on pole in their own car at the race's
+-- PI, four more AI drivers behind in cars near it, the player at the back. Seeded, so the server
+-- and the client work out the same race.
+function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number, myPi: number, chapter: number?, race: number?): any
+	local data, rng = self.mods.data, self.mods.random
+	local seed = rng:NextInteger(1, 1000000)
+	local track = LapRace.trackFor(mode, chapter, seed)
+	local laps = LapRace.lapsFor(mode, race, data.CAMPAIGN_RACES)
+	local pace = LapRace.rivalPace(mode, chapter)
+	local field = { { slot = 1, pi = racePi, pace = pace, name = r.name, model = r.model, color = r.color, rival = true } }
+	-- The others: cars near the race's PI (not the rival's), invented drivers.
+	local near = {}
+	for _, c in data.CARS do
+		if c.id ~= r.model and not c.secret and not c.pack and not c.season then
+			local pi = data.performance(c, STOCK)
+			if math.abs(pi - racePi) <= 12 then
+				table.insert(near, c)
+			end
+		end
+	end
+	if #near < 4 then
+		near = {}
+		for _, c in data.CARS do
+			if c.id ~= r.model then
+				table.insert(near, c)
+			end
+		end
+		table.sort(near, function(a: any, b: any): boolean
+			return math.abs(data.performance(a, STOCK) - racePi) < math.abs(data.performance(b, STOCK) - racePi)
+		end)
+		near = { near[1], near[2], near[3], near[4] }
+	end
+	local names = table.clone(LapRace.DRIVERS)
+	for i = #names, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		names[i], names[j] = names[j], names[i]
+	end
+	for i = 1, LapRace.FIELD - 2 do
+		local c = table.remove(near, rng:NextInteger(1, #near)) or data.CARS[1]
+		if #near == 0 then
+			near = { c }
+		end
+		local slower = LapRace.FIELD_SLOWER[i] or 0.2
+		table.insert(field, {
+			slot = i + 1,
+			pi = racePi,
+			pace = pace + slower,
+			name = names[i],
+			model = c.id,
+			color = c.colors[rng:NextInteger(1, #c.colors)],
+		})
+	end
+	return { lap = true, track = track, laps = laps, seed = seed, field = field, me = LapRace.ME, myPi = myPi, prize = r.prize }
 end
 
 -- Finishes the race started last, from the client's presses: races it again and pays it.
@@ -664,6 +743,66 @@ function Races.finish(self: Races, userId: number, events: any): (any?, string?)
 	-- A dead heat goes to the player, as on the web.
 	local won = myTime < theirTime or (myTime == theirTime and myTime < math.huge)
 	local result: any = { won = won, myTime = myTime, theirTime = theirTime, launch = run.launch, perfect = run.perfect, shifts = run.shifts, top = run.top }
+	return self:_pay(userId, p, won, myTime, theirTime, result)
+end
+
+-- A lap race's finish (server/LapRaces timed the player round the track: myTime seconds from
+-- GO). Places go by finishing time against the AI drivers' (worked out when the race started);
+-- 1st is a win and pays the race's win, any other place what a loss pays, as the drag race did.
+-- theirTime (for the campaign's stars) is the quickest AI driver's. Returns the result card.
+function Races.finishLap(self: Races, userId: number, myTime: number): (any?, string?)
+	local p = self.pending[userId]
+	if not p or not p.lap then
+		return nil, "no race"
+	end
+	self.pending[userId] = nil
+	local best = math.huge
+	local places = {}
+	for _, car in p.spec.field do
+		local t = p.lap[car.slot]
+		best = math.min(best, t)
+		table.insert(places, { name = car.name, model = car.model, color = car.color, time = t, rival = car.rival == true })
+	end
+	table.insert(places, { name = "YOU", time = myTime, me = true })
+	table.sort(places, function(a: any, b: any): boolean
+		if a.time == b.time then
+			return a.me == true
+		end
+		return a.time < b.time
+	end)
+	local place = 1
+	for i, row in places do
+		if row.me then
+			place = i
+		end
+	end
+	local won = place == 1
+	local result: any = { won = won, myTime = myTime, theirTime = best, place = place, places = places, lap = true }
+	return self:_pay(userId, p, won, myTime, best, result)
+end
+
+-- Drops a lap race that ended without a finish (left, out of the car, out of time): nothing is
+-- paid. refund: the race never got going (the car couldn't be put on the grid), so its fuel comes
+-- back.
+function Races.dropLap(self: Races, userId: number, refund: boolean?)
+	local p = self.pending[userId]
+	if not p or not p.lap then
+		return
+	end
+	self.pending[userId] = nil
+	if p.mode == "next" then
+		-- Still on offer.
+		self.nextUp[userId] = p.rival
+	end
+	if refund then
+		self.towns:_with(userId, function(s: any)
+			self.mods.store.useGame.setState({ fuel = s.fuel + self.mods.data.RACE_FUEL })
+		end)
+	end
+end
+
+-- Pays a finished race (drag or lap) through the web store and fills in the result card.
+function Races._pay(self: Races, userId: number, p: Pending, won: boolean, myTime: number, theirTime: number, result: any): (any?, string?)
 	self.towns:_with(userId, function(s: any)
 		local before = { coins = s.coins, xp = s.xp, level = s.level, trophies = s.trophies, bucks = s.bucks }
 		local modeDef: Mode? = if self.mods.modes then self.mods.modes[p.mode] else nil

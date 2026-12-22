@@ -26,6 +26,10 @@ local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChi
 local CallCardArt = require(script.Parent.CallCardArt)
 local callCards = require(Game.callCards) :: any
 local DragStrip = require(script.Parent.DragStrip)
+local LapRun = require(script.Parent.LapRun) :: any
+local LapRace = require(ReplicatedStorage.Shared.LapRace) :: any
+-- The races run as lap races against AI drivers (server/Races LAP_MODES).
+local LAP_MODES = { campaign = true, quick = true, next = true, rival = true }
 local KartRun = require(script.Parent.KartRun)
 local RepChip = require(script.Parent.RepChip)
 local Mastery = require(script.Parent.Mastery)
@@ -222,6 +226,13 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 		return false
 	end
 	ctx.close()
+	-- A lap race on the Hub Circuit or the Raceway (client/LapRun): the car is already on the grid.
+	if res.lap then
+		LapRun.run(ctx, res, car, function()
+			ctx.open("race", back)
+		end, extrasFor(ctx, mode, which, res, back))
+		return true
+	end
 	-- A loaner (the Daily Run) races instead of the player's own car.
 	DragStrip.run(ctx, res, res.car or car, function()
 		ctx.open("race", back)
@@ -1429,6 +1440,15 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		table.insert(facts, `⛽{data.RACE_FUEL}`)
 		for _, l in info.lines or {} do
 			table.insert(facts, l)
+		end
+		-- A lap race (client/LapRun): how many laps, and for a campaign race, which track.
+		if LAP_MODES[p.mode] then
+			local w = if type(p.which) == "table" then p.which else {}
+			local n = LapRace.lapsFor(p.mode, w.race, data.CAMPAIGN_RACES)
+			table.insert(facts, `🏁 {n} {if n == 1 then "LAP" else "LAPS"}`)
+			if p.mode == "campaign" and type(w.chapter) == "number" then
+				table.insert(facts, LapRace.track(LapRace.trackFor("campaign", w.chapter, 0)).name)
+			end
 		end
 		for i, text in facts do
 			local w = math.ceil(Ui.textWidth(text, 16) * 1.02) + 28
