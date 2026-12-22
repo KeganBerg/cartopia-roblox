@@ -3,7 +3,8 @@
 -- the start box, the 3-2-1-GO countdown, the glowing checkpoint rings (only the next two, drawn
 -- here, so the world carries no extra parts), the timer under the HUD's top middle, and the result
 -- card with the race's places and the all-time best times. The Hub Grand Prix (server/HubRace)
--- uses the same events.
+-- uses the same events. The Downtown Half Mile's starter, crowd and finish confetti:
+-- client/StreetMoments.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,7 @@ local Juice = require(script.Parent.Juice)
 local RouteGuide = require(script.Parent.RouteGuide)
 local Raceway = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Raceway")) :: any
 local RaceLock = require(script.Parent.RaceLock)
+local StreetMoments = require(script.Parent.StreetMoments) :: any
 
 local Trials = {}
 
@@ -49,6 +51,7 @@ local remote: RemoteEvent? = nil
 -- The run in progress.
 local route: any = nil
 local points: { any } = {}
+local street: any = nil -- the street race's moments round it (client/StreetMoments)
 local nextIdx = 1
 local startAt: number? = nil
 local goAt: number? = nil
@@ -307,6 +310,10 @@ local function stop()
 	clearRings()
 	hideTimer()
 	RouteGuide.hide()
+	if street then
+		pcall(street.stop)
+		street = nil
+	end
 end
 
 -- ---------- The result card ----------
@@ -435,11 +442,23 @@ local function onEvent(e: any)
 			opts = { laps = laps, outline = outline }
 		end
 		RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
+		-- The Downtown Half Mile's flag starter, crowd and finish confetti (a listed street race).
+		if route.race and route.corners and TrialRoutes.get(route.id) then
+			local ok, m = pcall(StreetMoments.start, route)
+			if ok then
+				street = m
+			else
+				warn("StreetMoments:", m)
+			end
+		end
 	elseif e.op == "go" then
 		startAt = e.startAt
 		goAt = nil
 		setCp()
 		bigText("GO!", Color3.fromHex("#7CFC6A"))
+		if street then
+			pcall(street.go)
+		end
 		safe(function()
 			Sfx.countdown(true)
 		end)
@@ -462,6 +481,12 @@ local function onEvent(e: any)
 		local p = points[#points]
 		if p then
 			burst(p)
+		end
+		-- (Its confetti and crowd outlast the race a moment: they put themselves away.)
+		local moments = street
+		street = nil
+		if moments then
+			pcall(moments.finish, if type(e.place) == "number" then e.place else nil)
 		end
 		stop()
 		showCard(e)
