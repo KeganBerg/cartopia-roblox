@@ -144,6 +144,7 @@ if process.env.CROWD then
 	remotes.Name = "Cartopia"
 	remotes.Parent = RS
 	local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 	local Life = emu.require(Client.HubCircuit)
 	for _, name in string.split(process.env.CROWD, ",") do
 		local c = serde.decode("json", fs.readFile(`build/hubcircuit-{name}-cam.json`))
@@ -152,7 +153,7 @@ if process.env.CROWD then
 		if old then
 			old:Destroy()
 		end
-		Life._preview(eye)
+		Life._preview(eye, process.env.PHONE ~= nil)
 		local out = table.clone(parts)
 		for _, d in game.Workspace.HubCircuitLife:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 1 then

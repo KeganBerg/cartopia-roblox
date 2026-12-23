@@ -1490,6 +1490,14 @@ local function grandstand()
 				for k = 0, math.floor(len / 12) - 1 do
 					lamp(part(m, Vector3.new(1.2, 0.3, 4), CFrame.new(front + 14, roofY - 1.6, z0 + 6 + k * 12), Color3.fromHex("#fff6d8"), Enum.Material.SmoothPlastic))
 				end
+				-- Standing seams along the metal roof (you see the roof from the far stands and the
+				-- tower), on top of the slab and tilted with it.
+				local roofCF = CFrame.new(front + (ROWS * STEP_D) / 2, roofY, zm) * CFrame.Angles(0, 0, math.rad(-5))
+				for k = 1, math.floor(len / 8) - 1 do
+					part(m, Vector3.new(ROWS * STEP_D + 13.6, 0.3, 0.35), roofCF * CFrame.new(0, 0.95, -len / 2 + k * len / math.floor(len / 8)), Color3.fromHex("#cfd6db"), Enum.Material.Metal)
+				end
+				-- The gutter along its back edge.
+				part(m, Vector3.new(0.9, 0.7, len), roofCF * CFrame.new((ROWS * STEP_D + 14) / 2 - 0.2, 0.9, 0), STEEL, Enum.Material.Metal)
 				-- The catch fence in front of it, on its front wall.
 				catchFence(m, Vector3.new(front - 2.2, TOP + 4, z0), Vector3.new(front - 2.2, TOP + 4, z1), 9, "near", 1)
 			end)

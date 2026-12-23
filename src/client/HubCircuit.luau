@@ -11,7 +11,9 @@
 --     their feet cheering (HubCircuit.setCheer);
 --   - the crews in the ten team garages, within GARAGE of the camera: each team's race car on the
 --     lift in their colours, five of the crew in team shirts round it (two at the front wheels,
---     one at the back, one on a tablet, one pointing), as at the Cartopia Raceway's garages.
+--     one at the back, one on a tablet, one pointing), as at the Cartopia Raceway's garages;
+--   - the teams' transporters in the paddock: the Raceway's detailed trucks (client/Raceway
+--     .transporter), more of each truck the nearer it is (TRUCK_MID, TRUCK_NEAR, TRUCK_FINE).
 --
 -- A little is built each frame (BUDGET), nearest first, so driving past never stalls a frame.
 
@@ -28,7 +30,7 @@ local Paint = require(Models:WaitForChild("Paint")) :: any
 
 local HubCircuit = {}
 
-local TREES, TREES_PHONE = 760, 480
+local TREES, TREES_PHONE = 1100, 640
 local LITE = 320
 local FOLK, FOLK_PHONE = 150, 90
 local FOLK_RUNS, FOLK_RUNS_PHONE = 10, 4 -- runs of townspeople at most (the nearest)
@@ -38,6 +40,9 @@ local BUDGET = 0.0025 -- seconds a frame on building
 local EVERY = 0.4 -- seconds between looks at what's wanted
 local OUT = 1.12 -- built things go past this times their reach
 local GARAGE, GARAGE_PHONE = 260, 150 -- the garage crews' reach
+local TRUCK_MID, TRUCK_MID_PHONE = 760, 480 -- a transporter's body
+local TRUCK_NEAR, TRUCK_NEAR_PHONE = 220, 130 -- its rims, cab, awning and guests
+local TRUCK_FINE, TRUCK_FINE_PHONE = 80, 0 -- its handles, lug nuts, glasses
 local STAND_DROP = 1.4 -- a fan on their feet stands this far under the seat's top (on the row)
 local CHEERS = { "cheer", "fist", "wave", "cheer", "fist", "wave", "cheer" }
 local CAR_SCALE = 0.8 -- the size cars are driven at (server/Drive.SCALE)
@@ -179,6 +184,24 @@ local function buildGarage(i: number, folk: any): Model?
 	return m
 end
 
+-- One tier ("mid", "near", "fine") of transporter i.
+local function buildTruck(Raceway: any, i: number, tier: string): Model
+	local t = HC.trucks()[i]
+	local m = Instance.new("Model")
+	m.Name = `Truck{i}{tier}`
+	Raceway.transporter(m, CFrame.new(t.x, HC.TOP, t.z) * CFrame.Angles(0, t.yaw, 0), t.team, tier, 9100 + i)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+			d.CanCollide = tier == "mid"
+			d.CanQuery = tier == "mid"
+			d.CastShadow = false
+		end
+	end
+	return m
+end
+
 -- On their feet (a lap race's start, a top-3 finish) or back in their seats.
 function HubCircuit.setCheer(on: boolean)
 	if cheering ~= on then
@@ -197,6 +220,12 @@ function HubCircuit.start()
 	local plainReach = if low then PLAIN_PHONE else PLAIN
 	local folkRuns = if low then FOLK_RUNS_PHONE else FOLK_RUNS
 	local garageReach = if low then GARAGE_PHONE else GARAGE
+	local truckReach = {
+		mid = if low then TRUCK_MID_PHONE else TRUCK_MID,
+		near = if low then TRUCK_NEAR_PHONE else TRUCK_NEAR,
+		fine = if low then TRUCK_FINE_PHONE else TRUCK_FINE,
+	}
+	local trucks: { [string]: Model } = {}
 	local garages: { [number]: Model } = {}
 	local Raceway = require(script.Parent:WaitForChild("Raceway")) :: any
 	local folk = Raceway.folk
@@ -361,6 +390,31 @@ function HubCircuit.start()
 				})
 			end
 		end
+		-- The transporters, a tier at a time.
+		for i, t in HC.trucks() do
+			local d = if far then math.huge else Detail.distance(Vector3.new(t.x, HC.TOP + 8, t.z), eye)
+			for _, tier in { "mid", "near", "fine" } do
+				local key = `{i}{tier}`
+				local have = trucks[key]
+				if have and d > truckReach[tier] * OUT then
+					have:Destroy()
+					trucks[key] = nil
+				elseif not have and d <= truckReach[tier] then
+					table.insert(want, {
+						d = d + (if tier == "mid" then 10 else 60),
+						key = `k{key}`,
+						fn = function()
+							if trucks[key] then
+								return
+							end
+							local m = buildTruck(Raceway, i, tier)
+							m.Parent = garageFolder
+							trucks[key] = m
+						end,
+					})
+				end
+			end
+		end
 		table.sort(want, function(a, b)
 			return a.d < b.d
 		end)
@@ -394,7 +448,15 @@ function HubCircuit.start()
 end
 
 -- Builds everything wanted from `eye` at once (tools/emulate previews).
-function HubCircuit._preview(eye: Vector3)
+function HubCircuit._preview(eye: Vector3, phone: boolean?)
+	local TREES = if phone then TREES_PHONE else TREES
+	local FOLK = if phone then FOLK_PHONE else FOLK
+	local FOLK_RUNS = if phone then FOLK_RUNS_PHONE else FOLK_RUNS
+	local PLAIN = if phone then PLAIN_PHONE else PLAIN
+	local FILL = if phone then FILL_PHONE else FILL
+	local TRUCK_MID = if phone then TRUCK_MID_PHONE else TRUCK_MID
+	local TRUCK_NEAR = if phone then TRUCK_NEAR_PHONE else TRUCK_NEAR
+	local TRUCK_FINE = if phone then TRUCK_FINE_PHONE else TRUCK_FINE
 	local Raceway = require(script.Parent:WaitForChild("Raceway")) :: any
 	local folk = Raceway.folk
 	local folder = Instance.new("Folder")
@@ -427,6 +489,24 @@ function HubCircuit._preview(eye: Vector3)
 			end
 		end
 		m.Parent = folder
+	end
+	for i, t in HC.trees() do
+		local d = Detail.distance(Vector3.new(t[1], HC.TOP, t[2]), eye)
+		if d <= TREES then
+			local m = TownTrees.build(t[3], t[4], { lite = d > LITE, solid = false, shadow = false })
+			if m then
+				m:PivotTo(CFrame.new(t[1], HC.LAWN_TOP, t[2]) * CFrame.Angles(0, (i * 2.399) % (2 * math.pi), 0))
+				m.Parent = folder
+			end
+		end
+	end
+	for i, t in HC.trucks() do
+		local d = Detail.distance(Vector3.new(t.x, HC.TOP + 8, t.z), eye)
+		for tier, reach in { mid = TRUCK_MID, near = TRUCK_NEAR, fine = TRUCK_FINE } do
+			if d <= reach then
+				buildTruck(Raceway, i, tier).Parent = folder
+			end
+		end
 	end
 	for i = 1, 10 do
 		local gx, gz = garageAt(i)
