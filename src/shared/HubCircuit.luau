@@ -349,29 +349,31 @@ function HubCircuit.trees(): { { any } }
 		return seed / 2147483648
 	end
 	local C = HubCircuit.CELL
-	local function add(x: number, z: number, big: boolean)
-		local sc = if big then 1.3 + rnd() * 0.6 else 0.9 + rnd() * 0.5
+	local function add(x: number, z: number, big: boolean, lo: number?, hi: number?)
+		local sc = if lo and hi then lo + rnd() * (hi - lo) elseif big then 1.3 + rnd() * 0.6 else 0.9 + rnd() * 0.5
 		local r = 6.6 * sc
 		if treeClear(x, z, r) then
-			table.insert(out, { x, z, if rnd() < 0.55 then "pine" else "oak", sc })
+			-- (The tall back row mostly pine: winter's bare oaks see through.)
+			table.insert(out, { x, z, if rnd() < (if lo and lo >= 2 then 0.8 else 0.55) then "pine" else "oak", sc })
 		end
 	end
-	-- The belt: two staggered rows just in from the kerbs.
-	for _, row in { 24, 40 } do
-		local stepAlong = 26
+	-- The belt: three staggered rows just in from the kerbs, the back row tallest (so the land past
+	-- the lap reads as woods, filling the view, not open field: Kegan's audit, 2026-12-23).
+	for _, row in { { 22, 18, 2.2, 3.0 }, { 40, 22, 1.5, 2.2 }, { 58, 30, 1.2, 1.7 } } do
+		local inset, stepAlong, lo, hi = row[1], row[2], row[3], row[4]
 		for a = C.x0 + 20, C.x1 - 20, stepAlong do
-			add(a + (rnd() - 0.5) * 8, C.z0 + row + (rnd() - 0.5) * 6, true)
-			add(a + (rnd() - 0.5) * 8, C.z1 - row + (rnd() - 0.5) * 6, true)
+			add(a + (rnd() - 0.5) * 8, C.z0 + inset + (rnd() - 0.5) * 6, true, lo, hi)
+			add(a + (rnd() - 0.5) * 8, C.z1 - inset + (rnd() - 0.5) * 6, true, lo, hi)
 		end
 		for a = C.z0 + 20, C.z1 - 20, stepAlong do
-			add(C.x0 + row + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true)
-			add(C.x1 - row + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true)
+			add(C.x0 + inset + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true, lo, hi)
+			add(C.x1 - inset + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, true, lo, hi)
 		end
 	end
 	-- Clumps everywhere else that's clear: a loose grid, each spot a small group or none.
 	for gx = C.x0 + 40, C.x1 - 40, 70 do
 		for gz = C.z0 + 40, C.z1 - 40, 70 do
-			if rnd() < 0.42 then
+			if rnd() < 0.55 then
 				local n = 2 + math.floor(rnd() * 4)
 				for _ = 1, n do
 					add(gx + (rnd() - 0.5) * 46, gz + (rnd() - 0.5) * 46, rnd() < 0.4)
@@ -380,6 +382,35 @@ function HubCircuit.trees(): { { any } }
 		end
 	end
 	treeCache = out
+	return out
+end
+
+-- The ten teams: name, colour, second colour (the garages, the transporters, the pit wall).
+HubCircuit.TEAMS = {
+	{ "BOLT RACING", "#ffd400", "#14213d" },
+	{ "REDLINE ROCKETS", "#e53935", "#ffffff" },
+	{ "COMET MOTORSPORT", "#1e88e5", "#ffffff" },
+	{ "PISTON PIZZA GP", "#43a047", "#ff5252" },
+	{ "APEX FOXES", "#ff6d00", "#14213d" },
+	{ "SKIDDY SODA SPEED", "#3949ab", "#ffeb3b" },
+	{ "NITRO NOODLES", "#fdd835", "#c62828" },
+	{ "BLUE FLAME", "#00acc1", "#ffffff" },
+	{ "GEARHEAD GP", "#8e24aa", "#b2ff59" },
+	{ "VOLT RACING", "#212121", "#00e676" },
+}
+
+-- The team transporters in the paddock (client/HubCircuit draws them as the Raceway's detailed
+-- trucks): { x, z, yaw, team }, noses toward the garages (-z), awnings on their +x side.
+function HubCircuit.trucks(): { any }
+	local D = HubCircuit.PADDOCK
+	local out = {}
+	for i = 1, 8 do
+		local x = D.x0 + 30 + (i - 1) * 54
+		if x > D.x1 - 24 then
+			break
+		end
+		table.insert(out, { x = x, z = D.z1 - 35, yaw = 0, team = HubCircuit.TEAMS[i] })
+	end
 	return out
 end
 
@@ -410,22 +441,12 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	local SEAT_A = hexc("#1e63c6")
 	local SEAT_B = hexc("#e2453c")
 	-- (Mown turf, a little greener than the meadow round it: the world's own sage, deepened.)
-	local LAWN = if winter then hexc("#aebd9c") else hexc("#86a660")
-	local LAWN2 = if winter then hexc("#b8c6a7") else hexc("#90af6a")
+	-- (Winter's frosted a little paler, so the infield doesn't stop hard against the snow round it.)
+	local LAWN = if winter then hexc("#bcc7ad") else hexc("#86a660")
+	local LAWN2 = if winter then hexc("#c5cfb8") else hexc("#90af6a")
 	local GRAVEL = if winter then hexc("#d8d2c4") else hexc("#d8c48e")
 	local PAVING = hexc("#c6c1b8")
-	local TEAMS = {
-		{ "BOLT RACING", "#ffd400", "#14213d" },
-		{ "REDLINE ROCKETS", "#e53935", "#ffffff" },
-		{ "COMET MOTORSPORT", "#1e88e5", "#ffffff" },
-		{ "PISTON PIZZA GP", "#43a047", "#ff5252" },
-		{ "APEX FOXES", "#ff6d00", "#14213d" },
-		{ "SKIDDY SODA SPEED", "#3949ab", "#ffeb3b" },
-		{ "NITRO NOODLES", "#fdd835", "#c62828" },
-		{ "BLUE FLAME", "#00acc1", "#ffffff" },
-		{ "GEARHEAD GP", "#8e24aa", "#b2ff59" },
-		{ "VOLT RACING", "#212121", "#00e676" },
-	}
+	local TEAMS = HubCircuit.TEAMS
 	local SPONSORS = { "TURBO TACOS", "CARTOPIA", "VROOM COLA", "HUB CIRCUIT", "ZOOM OIL", "SPARKY PLUGS", "GRIP TYRES", "NITRO NOODLES" }
 
 	local root = Instance.new("Model")
@@ -885,6 +906,27 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	box(garages, "GarageFloor", P.gx0, P.gx1, P.gz0, P.gz1, TOP - 1, TOP + 0.2, CONCRETE, { Material = M.Concrete })
 	box(garages, "GarageBack", P.gx0, P.gx1, P.gz1 - 1.6, P.gz1, TOP + 0.2, TOP + GH, CONCRETE_DARK, { Material = M.Concrete })
 	box(garages, "GarageRoof", P.gx0 - 1, P.gx1 + 1, P.gz0 - 3, P.gz1 + 0.5, TOP + GH, TOP + GH + 1.6, WHITE, { Material = M.Concrete, CastShadow = true })
+	-- On the roof: a parapet round it, seams along it, the teams' air-con units over their bays.
+	do
+		local RY = TOP + GH + 1.6
+		box(garages, "RoofParapet", P.gx0 - 1, P.gx1 + 1, P.gz1 - 0.5, P.gz1 + 0.5, RY, RY + 1.4, CONCRETE_DARK, { Material = M.Concrete })
+		for _, e in { P.gx0 - 1, P.gx1 } do
+			box(garages, "RoofParapet", e, e + 1, P.gz0 - 3, P.gz1 - 0.5, RY, RY + 1.4, CONCRETE_DARK, { Material = M.Concrete })
+		end
+		local x = P.gx0 + 6
+		while x < P.gx1 - 4 do
+			box(garages, "RoofSeam", x - 0.2, x + 0.2, P.gz0 - 2.6, P.gz1 - 0.5, RY, RY + 0.3, CONCRETE_DARK, { Material = M.Metal, CanCollide = false })
+			x += 8
+		end
+		local gw = (P.gx1 - P.gx0) / 10
+		for i = 0, 9 do
+			local cx = P.gx0 + (i + 0.5) * gw
+			local cz = P.gz1 - 9
+			box(garages, "AirCon", cx - 3, cx + 3, cz - 2.5, cz + 2.5, RY, RY + 3, hexc("#cfd4d8"), { Material = M.Metal })
+			box(garages, "AirConGrille", cx - 2.6, cx + 2.6, cz - 2.55, cz - 2.5, RY + 0.4, RY + 2.6, STEEL_DARK, { Material = M.Metal, CanCollide = false })
+			part(garages, "AirConFan", Vector3.new(0.3, 3.6, 3.6), CFrame.new(cx, RY + 3.15, cz) * CFrame.Angles(0, 0, math.pi / 2), STEEL_DARK, { Shape = Enum.PartType.Cylinder, Material = M.Metal, CanCollide = false })
+		end
+	end
 	box(garages, "GarageFascia", P.gx0 - 1, P.gx1 + 1, P.gz0 - 3.4, P.gz0 - 3, TOP + GH - 2.4, TOP + GH + 1.6, NAVY, { CanCollide = false })
 	local gDetail = model("GarageDetail", detail)
 	for i = 0, 10 do
@@ -1068,6 +1110,14 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		end
 		local topY = TOP + floors * FH
 		box(tw, "Roof", x0 - 2, x1 + 2, z0 - 2, z1 + 2, topY, topY + 1.6, WHITE, { Material = M.Concrete, CastShadow = true })
+		-- A rail round the roof and a plant room with an aerial on it.
+		for _, e in { { x0 - 2, x1 + 2, z1 + 1.6, z1 + 2 }, { x0 - 2, x0 - 1.6, z0 - 2, z1 + 2 }, { x1 + 1.6, x1 + 2, z0 - 2, z1 + 2 } } do
+			box(tw, "RoofRail", e[1], e[2], e[3], e[4], topY + 1.6, topY + 4.6, STEEL, { Material = M.Metal, Transparency = 0.2, CanCollide = false })
+		end
+		local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2 + 4
+		box(tw, "PlantRoom", mx - 6, mx + 6, mz - 4, mz + 4, topY + 1.6, topY + 7.6, CONCRETE_DARK, { Material = M.Concrete })
+		part(tw, "Aerial", Vector3.new(0.5, 14, 0.5), CFrame.new(mx + 3, topY + 14.6, mz), STEEL_DARK, { Material = M.Metal, CanCollide = false })
+		part(tw, "AerialLamp", Vector3.new(1, 1, 1), CFrame.new(mx + 3, topY + 22, mz), RED, { Shape = Enum.PartType.Ball, Material = M.Neon, CanCollide = false })
 		local sb = box(tw, "TowerSign", x0 - 2, x1 + 2, z0 - 2.6, z0 - 2, topY + 1.6, topY + 9.6, NAVY, {}) :: BasePart
 		sign(sb, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(560, 112), GOLD, true, nil, BLACK, GOLD_LOOK)
 		-- (Gold trim round the sign's face, a lit red strip along its foot, lamps over it.)
@@ -1095,35 +1145,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	-- The drives from the pit lane's ends into the paddock, round the garages.
 	box(paddock, "PaddockDrive", P.x0, P.gx0, P.lane1, D.z0, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
 	box(paddock, "PaddockDrive", P.gx1, P.x1, P.lane1, D.z0, TOP - 1, TOP, PIT_ASPHALT, { Material = M.Asphalt })
-	local pDetail = model("PaddockDetail", detail)
-	for i = 1, 8 do
-		local t = TEAMS[i]
-		local col, col2 = hexc(t[2]), hexc(t[3])
-		local x = D.x0 + 30 + (i - 1) * 54
-		if x > D.x1 - 24 then
-			break
-		end
-		local z0, z1 = D.z1 - 50, D.z1 - 8
-		-- The trailer: a long box in the team's colours, a stripe, its name; the cab at the -z end.
-		box(pDetail, "Trailer", x - 5, x + 5, z0 + 12, z1, TOP + 2.4, TOP + 14, col, { Material = M.SmoothPlastic, CanCollide = true })
-		box(pDetail, "TrailerStripe", x - 5.05, x + 5.05, z0 + 11.95, z1 + 0.05, TOP + 6.5, TOP + 8, col2, { CanCollide = false })
-		local side = box(pDetail, "TrailerName", x - 5.1, x - 5.05, z0 + 16, z1 - 4, TOP + 9, TOP + 13, col, { CanCollide = false }) :: BasePart
-		sign(side, Enum.NormalId.Left, t[1], Vector2.new(400, 70), col2, true, 300, if dark(col2) then WHITE else col:Lerp(BLACK, 0.7), brand(t[1], col2, col:Lerp(BLACK, 0.75)))
-		box(pDetail, "Cab", x - 5, x + 5, z0, z0 + 11, TOP + 2.4, TOP + 11, col2, { CanCollide = true })
-		box(pDetail, "CabGlass", x - 4.4, x + 4.4, z0 - 0.1, z0 + 0.2, TOP + 7, TOP + 10, GLASS, { Material = M.Glass, Transparency = 0.2, CanCollide = false })
-		for _, wz in { z0 + 4, z1 - 4, z1 - 9 } do
-			for _, k in { -1, 1 } do
-				part(pDetail, "Wheel", Vector3.new(1.4, 4, 4), CFrame.new(x + k * 4.6, TOP + 2, wz) * CFrame.Angles(0, 0, 0), TYRE, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
-			end
-		end
-		-- An awning off its side with a table and stools under it.
-		box(pDetail, "Awning", x - 15, x - 5, z0 + 16, z1 - 4, TOP + 11, TOP + 11.4, col, { CanCollide = false })
-		for _, az in { z0 + 16, z1 - 4 } do
-			part(pDetail, "AwningPole", Vector3.new(0.4, 11, 0.4), CFrame.new(x - 14.6, TOP + 5.5, az), STEEL, { Material = M.Metal })
-		end
-		box(pDetail, "Table", x - 12, x - 8, z0 + 24, z0 + 32, TOP + 3, TOP + 3.4, WHITE, {})
-		part(pDetail, "TableLeg", Vector3.new(0.5, 3, 0.5), CFrame.new(x - 10, TOP + 1.5, z0 + 28), STEEL, { Material = M.Metal })
-	end
+	-- (The team transporters on it are the Raceway's detailed trucks: client/HubCircuit, HubCircuit.trucks.)
 	-- The podium: three steps (2 / 1 / 3 along x), a backdrop with the circuit's name, flags. The
 	-- names plates are the server's (server/Raceway.showPodium writes Podium1..3).
 	do
@@ -1255,6 +1277,16 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			part(m, "RoofBeam", Vector3.new(1.2, 1.4, backB + 4), at(a, roofY, (backB + 4) / 2 + 0.6), STEEL, { Material = M.Metal })
 		end
 		slab(m, "Roof", -hw - 2, hw + 2, 1, backB + 8, roofY + 0.7, roofY + 1.9, WHITE, { Material = M.Metal, CastShadow = true })
+		-- Standing seams across the roof every 8 studs and a gutter along its back (a flat white
+		-- slab from above until 2026-12-23).
+		do
+			local a = -hw + 4
+			while a < hw - 2 do
+				slab(m, "RoofSeam", a - 0.2, a + 0.2, 1.4, backB + 7.6, roofY + 1.9, roofY + 2.2, STEEL, { Material = M.Metal, CanCollide = false })
+				a += 8
+			end
+			slab(m, "RoofGutter", -hw - 1.6, hw + 1.6, backB + 7.2, backB + 8.4, roofY + 1.5, roofY + 2.5, STEEL_DARK, { Material = M.Metal, CanCollide = false })
+		end
 		slab(m, "RoofEdge", -hw - 2.2, hw + 2.2, 0, 1.4, roofY - 3.4, roofY + 2, NAVY, { Material = M.Metal })
 		local boards = math.max(1, math.floor(W / 120))
 		for k = 0, boards - 1 do
