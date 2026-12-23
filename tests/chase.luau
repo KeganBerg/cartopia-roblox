@@ -113,7 +113,7 @@ return function(test)
 			towns = nil,
 			data = {
 				carDef = function(id)
-					return if id == "vandal" then { colors = { "#111111" } } else nil
+					return if id == "vandal" or id == "pdcruiser" then { colors = { "#111111" } } else nil
 				end,
 				xpGain = function(_level, base)
 					return base
@@ -214,5 +214,87 @@ return function(test)
 		end
 		assert(cars == 1, "once")
 		assert(paid[10].p.car == "vandal" and paid[11].p.car == nil, "paid with the tenth only")
+	end)
+
+	-- A wanted player's car and a cop's, `gap` studs apart.
+	local function cars(gap: number, speed: number)
+		return { { id = 1, x = mx + gap, z = mz, speed = 30 } }, { { id = 2, x = mx, z = mz, speed = speed } }
+	end
+
+	test("chase server: a player cop busts a wanted player who stops beside them, for half the bounty", function()
+		local s, paid, wait = newServer()
+		assert(Server.duty(s, 1, true), "on duty")
+		Server.start(s, 2, mx, mz)
+		for n = 2, 3 do
+			wait(Chase.MIN_STAR)
+			Server.star(s, 2, n)
+		end
+		wait(Chase.ARREST_MIN)
+		local cops, wanted = cars(10, 40)
+		assert(#Server.watch(s, cops, wanted, 1) == 0 and not s.busting[2], "driving fast: no bar")
+		cops, wanted = cars(Chase.BUST_NEAR + 5, 0)
+		assert(#Server.watch(s, cops, wanted, 1) == 0 and not s.busting[2], "too far: no bar")
+		cops, wanted = cars(10, 2)
+		local done = {}
+		for _ = 1, 10 do
+			for _, d in Server.watch(s, cops, wanted, 0.5) do
+				table.insert(done, d)
+			end
+		end
+		assert(#done == 1 and done[1].cop == 1 and done[1].target == 2, "busted once the bar fills")
+		local got = Server.arrest(s, 1, 2, 10, "Robber")
+		assert(got and got.paid and got.coins == 900 and got.stars == 3 and got.gems == 0, "half of 1,800 at level 10")
+		assert(got and got.xp == 45, "half the XP")
+		assert(#paid == 1 and paid[1].userId == 1, "the game pays the cop")
+		assert(s.live[2] == nil and Server.record(s, 2).busts == 1, "the wanted player's chase ends busted")
+		assert(Server.record(s, 1).arrests == 1, "counted for the cop")
+	end)
+
+	test("chase server: cops only bust wanted players, can't go on duty wanted, and farming pays once", function()
+		local s, paid, wait = newServer()
+		Server.start(s, 1, mx, mz)
+		assert(not Server.duty(s, 1, true), "no duty while wanted")
+		Server.stop(s, 1)
+		assert(Server.duty(s, 1, true), "on duty")
+		local cops, wanted = cars(5, 0)
+		assert(#Server.watch(s, cops, wanted, 5) == 0, "not wanted: never busted")
+		Server.start(s, 2, mx, mz)
+		assert(#Server.watch(s, cops, wanted, 5) == 0, "a chase only just begun can't be busted yet")
+		wait(Chase.ARREST_MIN)
+		assert(#Server.watch(s, cops, wanted, 5) == 1, "now it can")
+		assert(Server.arrest(s, 1, 2, 10, "A").paid, "paid")
+		wait(Chase.ARREST_GAP + 1)
+		Server.start(s, 2, mx, mz)
+		wait(Chase.ARREST_MIN)
+		local again = Server.arrest(s, 1, 2, 10, "A")
+		assert(again and not again.paid and s.live[2] == nil, "the same player again soon: busted, not paid")
+		assert(#paid == 1, "paid once")
+		Server.duty(s, 1, false)
+		Server.start(s, 3, mx, mz)
+		wait(Chase.ARREST_MIN)
+		assert(Server.arrest(s, 1, 3, 10, "B") == nil, "off duty: no bust")
+	end)
+
+	test("chase server: TOP COP at the tenth bust, the Meridian PD Cruiser at the 25th, once", function()
+		local s, paid, wait = newServer()
+		Server.duty(s, 1, true)
+		local titles, cruisers = 0, 0
+		for i = 1, 26 do
+			local robber = 100 + i
+			Server.start(s, robber, mx, mz)
+			wait(Chase.ARREST_GAP + 1)
+			local got = Server.arrest(s, 1, robber, 10, "R")
+			assert(got and got.paid, `bust {i} paid`)
+			if got.title then
+				titles += 1
+				assert(i == Chase.COP_TITLE_AT and got.title == "Top Cop", "TOP COP on the tenth")
+			end
+			if got.car then
+				cruisers += 1
+				assert(i == Chase.CRUISER_AT and got.car == "pdcruiser", "the cruiser on the 25th")
+			end
+		end
+		assert(titles == 1 and cruisers == 1, "each once")
+		assert(Chase.clean(Server.record(s, 1)).arrests == 26 and Chase.clean({ arrests = 3, topCop = true }).topCop, "kept in the record")
 	end)
 end

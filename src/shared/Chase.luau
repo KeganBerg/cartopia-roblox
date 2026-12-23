@@ -98,6 +98,29 @@ function Chase.titleOf(rec: Record?): number
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Player cops (build 2, Kegan approved 2026-12-23): GO ON DUTY at Meridian's police station and you
+-- drive the city's police car; box in a wanted player until they stop and they're busted, and the
+-- game (never the wanted player) pays you half their bounty. TOP COP after 10 busts, the Meridian PD
+-- Cruiser to keep after 25.
+
+Chase.COP_TITLE = "Top Cop"
+Chase.COP_TITLE_AT = 10 -- busts of wanted players for TOP COP
+Chase.CRUISER = "pdcruiser"
+Chase.CRUISER_AT = 25 -- busts for the Meridian PD Cruiser
+Chase.COP_PI = 100 -- the duty car's PI at least (or the cop's own best car's, if higher)
+Chase.ARREST_MIN = 3 -- seconds: a chase this young can't be busted by a player cop yet
+Chase.PAIR_GAP = 120 -- seconds: a cop is paid for busting the same player at most this often
+Chase.ARREST_GAP = 20 -- seconds: and for any bust at most this often
+Chase.DUTY_NEAR = 14 -- studs from the station's door to go on duty
+
+-- What a player cop wins for busting a player wanted at `stars`: half the bounty's coins and XP
+-- (at the cop's own level), no gems.
+function Chase.copPay(stars: number, level: number): Pay
+	local p = Chase.pay(stars, level)
+	return { coins = math.floor(p.coins / 2), xp = math.floor(p.xp / 2), gems = 0 }
+end
+
+---------------------------------------------------------------------------------------------------
 -- A player's chase record (server/Chase keeps it in the "Chase_v1" DataStore).
 
 export type Record = {
@@ -107,10 +130,13 @@ export type Record = {
 	title: number, -- best title earned (index in TITLES)
 	best5: number, -- longest seconds survived at five stars in one chase
 	car: boolean?, -- the Vandal's been given
+	arrests: number, -- wanted players busted as a cop
+	topCop: boolean?, -- TOP COP earned
+	cruiser: boolean?, -- the Meridian PD Cruiser's been given
 }
 
 function Chase.fresh(): Record
-	return { escapes = 0, fives = 0, busts = 0, title = 0, best5 = 0, car = nil }
+	return { escapes = 0, fives = 0, busts = 0, title = 0, best5 = 0, car = nil, arrests = 0, topCop = nil, cruiser = nil }
 end
 
 function Chase.clean(raw: any): Record
@@ -127,6 +153,9 @@ function Chase.clean(raw: any): Record
 	r.title = n(raw.title, #Chase.TITLES)
 	r.best5 = n(raw.best5, 86400)
 	r.car = if raw.car == true then true else nil
+	r.arrests = n(raw.arrests, 1e9)
+	r.topCop = if raw.topCop == true then true else nil
+	r.cruiser = if raw.cruiser == true then true else nil
 	return r
 end
 
@@ -151,6 +180,22 @@ function Chase.escape(rec: Record, stars: number, five: number): (Record, number
 		end
 	end
 	return r, got
+end
+
+-- What a cop's bust changes in their record: the new record, and whether it earned TOP COP.
+function Chase.arrest(rec: Record): (Record, boolean)
+	local r = table.clone(rec)
+	r.arrests += 1
+	if r.arrests >= Chase.COP_TITLE_AT and not r.topCop then
+		r.topCop = true
+		return r, true
+	end
+	return r, false
+end
+
+-- Whether a record's earned the Meridian PD Cruiser and not had it yet.
+function Chase.cruiserDue(rec: Record): boolean
+	return rec.arrests >= Chase.CRUISER_AT and not rec.cruiser
 end
 
 -- Whether a record's earned the Vandal and not had it yet.
