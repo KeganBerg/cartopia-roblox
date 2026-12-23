@@ -46,6 +46,7 @@ local CLASS_OF_BODY = {
     tidebreaker = "muscle",
     gusher = "offroad",
     nightrunner = "muscle",
+    vandal = "muscle",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

@@ -3154,6 +3154,22 @@ ____exports.CARS = {
         skill = "slipstream",
         likes = {"diner", "garage", "motel"},
         colors = {"#1b2444", "#0b0e1a", "#e9dcb5"}
+    },
+    {
+        id = "vandal",
+        name = "Vandal",
+        body = "vandal",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 139,
+        grip = 125,
+        weight = 26,
+        skill = "nitro",
+        likes = {"hq", "club", "garage"},
+        colors = {"#0d0d10", "#1c1c22", "#2a2a30"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
