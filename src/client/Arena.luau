@@ -728,7 +728,8 @@ job("base", "baskets", function(m: Model)
 		bar(m, Vector3.new(0, 9.4, baseZ + s * 0.6), Vector3.new(0, 12.4, bz + s * 0.9), 0.9, STEEL_DARK, Enum.Material.Metal)
 		box(m, 0, bz + s * 0.7, 9.6, 12.6, 0.6, 1.2, 0, STEEL_DARK, Enum.Material.Metal)
 		-- The glass and its lines.
-		local by = Sim.RIM_Y + 0.15 * Sim.M + 1.55
+		-- (HoopsSim measures heights from the court's top, which sits COURT_TOP over the floor.)
+		local by = A.COURT_TOP + Sim.RIM_Y + 0.15 * Sim.M + 1.55
 		local glass = box(m, 0, bz, by - 1.57, by + 1.57, 5.36, 0.12, 0, C("#dff3ff"), Enum.Material.Glass)
 		glass.Transparency = 0.6
 		local f = 0.12
@@ -737,7 +738,7 @@ job("base", "baskets", function(m: Model)
 		box(m, 2.65, bz - s * 0.07, by - 1.57, by + 1.57, f, 0.02, 0, WHITE)
 		box(m, -2.65, bz - s * 0.07, by - 1.57, by + 1.57, f, 0.02, 0, WHITE)
 		-- The small square over the rim.
-		local sq0, sq1 = Sim.RIM_Y + 0.15, Sim.RIM_Y + 0.15 + 0.45 * Sim.M
+		local sq0, sq1 = A.COURT_TOP + Sim.RIM_Y + 0.15, A.COURT_TOP + Sim.RIM_Y + 0.15 + 0.45 * Sim.M
 		box(m, 0.86, bz - s * 0.07, sq0, sq1, f, 0.02, 0, WHITE)
 		box(m, -0.86, bz - s * 0.07, sq0, sq1, f, 0.02, 0, WHITE)
 		box(m, 0, bz - s * 0.07, sq1 - f, sq1, 1.84, 0.02, 0, WHITE)
@@ -746,13 +747,14 @@ job("base", "baskets", function(m: Model)
 		box(m, 0, bz, by - 1.75, by - 1.57, 5.5, 0.3, 0, NAVY, Enum.Material.Fabric)
 		-- The rim: a ring of short bars, the bracket to the glass.
 		local rz = s * Sim.RIM_Z
-		local ry = Sim.RIM_Y
+		local ry = A.COURT_TOP + Sim.RIM_Y
 		local r = Sim.RIM_R
 		for k = 0, 13 do
 			local a, b = k / 14 * 2 * math.pi, (k + 1) / 14 * 2 * math.pi
-			bar(m, Vector3.new(math.cos(a) * r, ry, rz + math.sin(a) * r), Vector3.new(math.cos(b) * r, ry, rz + math.sin(b) * r), 0.09, RIM, Enum.Material.Metal, true)
+			bar(m, Vector3.new(math.cos(a) * r, ry, rz + math.sin(a) * r), Vector3.new(math.cos(b) * r, ry, rz + math.sin(b) * r), 0.09, RIM, Enum.Material.Metal, true).Name = "Rim"
 		end
-		box(m, 0, (rz + bz) / 2, ry - 0.08, ry + 0.04, 0.5, math.abs(bz - rz) - r + 0.1, 0, RIM, Enum.Material.Metal)
+		-- (Named: client/ArenaGame shakes the rim when a shot rattles out and bends it on a dunk.)
+		box(m, 0, (rz + bz) / 2, ry - 0.08, ry + 0.04, 0.5, math.abs(bz - rz) - r + 0.1, 0, RIM, Enum.Material.Metal).Name = "Rim"
 		-- The net: white cords down and in.
 		for k = 0, 11 do
 			local a = k / 12 * 2 * math.pi
