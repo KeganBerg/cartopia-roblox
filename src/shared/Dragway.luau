@@ -139,6 +139,246 @@ function Dragway.slot(lane: number): (number, number)
 	return Dragway.toWorld(u, -9)
 end
 
+-- The grandstand's tiers rise this much each (the seats' tops are a tier's top + 1.1).
+Dragway.RISE = 2.6
+Dragway.SEAT_UP = 1.1
+
+-- Every grandstand seat a fan may sit on (client/DragwayLife seats its crowd), row by row along the
+-- benches (the aisles kept clear): { x, y over TOP, z, face x, face z, tier }. The fans face the
+-- strip (-u: world +x).
+function Dragway.seats(every: number?): { { number } }
+	local G = Dragway.GRAND
+	local e = every or 2.6
+	local depth = (G.u1 - G.u0 - 14) / G.tiers
+	local len = G.s1 - G.s0
+	local out = {}
+	for t = 0, G.tiers - 1 do
+		local u = G.u0 + t * depth + depth * 0.4
+		local y = (t + 1) * Dragway.RISE + Dragway.SEAT_UP
+		for a = 0, 3 do
+			local s = G.s0 + a * len / 4 + 6
+			local s1 = G.s0 + (a + 1) * len / 4 - 6
+			while s <= s1 do
+				local x, z = Dragway.toWorld(u, s)
+				table.insert(out, { x, y, z, 1, 0, t })
+				s += e
+			end
+		end
+	end
+	return out
+end
+
+-- The dragway's spare land: its cell (grid cell 1, -1) out to the roads' kerbs round it.
+Dragway.CELL = { x0 = 725, x1 = 2075, z0 = -2075, z1 = -725 }
+-- Whether world (x, z) is in the dragway's cell (within margin of it): its woods are the dragway's
+-- own (Dragway.trees), so the roads' verge trees (client/WorldLife) keep out.
+function Dragway.inCell(x: number, z: number, margin: number?): boolean
+	local C, m = Dragway.CELL, margin or 0
+	return x >= C.x0 - m and x <= C.x1 + m and z >= C.z0 - m and z <= C.z1 + m
+end
+
+-- Kept clear of trees besides the paved rectangles: the roadside pylon by the drive in.
+local function pylonBox(): { number }
+	local S = Dragway
+	local xa, za = S.toWorld(S.WALL + 12, S.STAGE.s0 - 14)
+	local xb, zb = S.toWorld(S.WALL + 28, S.STAGE.s0 + 30)
+	return { math.min(xa, xb), math.max(xa, xb), math.min(za, zb), math.max(za, zb) }
+end
+
+-- Whether (x, z) is clear for a tree reaching r: inside the cell, off everything the dragway paves
+-- or builds (with room round it) and its light towers.
+function Dragway.treeClear(x: number, z: number, r: number): boolean
+	local C = Dragway.CELL
+	if x < C.x0 + r + 4 or x > C.x1 - r - 4 or z < C.z0 + r + 4 or z > C.z1 - r - 4 then
+		return false
+	end
+	if Dragway.covers(x, z, r + 10) then
+		return false
+	end
+	local b = pylonBox()
+	if x > b[1] - r and x < b[2] + r and z > b[3] - r and z < b[4] + r then
+		return false
+	end
+	return true
+end
+
+-- The trees round the dragway (client/DragwayLife plants them, the towns' own pine and oak): three
+-- rows along the cell's edges (the back row tallest, so the land past the strip reads as woods, not
+-- an empty field), clumps on the open land between the dragway's parts, and the fan zone's beds.
+-- { x, z, kind ("pine" | "oak"), scale, y (the ground's top, or nil: the meadow's) }. Seeded: the
+-- same every time.
+local treeCache: { { any } }? = nil
+function Dragway.trees(): { { any } }
+	if treeCache then
+		return treeCache
+	end
+	local out = {}
+	local seed = 6011
+	local function rnd(): number
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return seed / 2147483648
+	end
+	local C = Dragway.CELL
+	local function add(x: number, z: number, lo: number, hi: number, pine: number)
+		local sc = lo + rnd() * (hi - lo)
+		if Dragway.treeClear(x, z, 6.6 * sc) then
+			table.insert(out, { x, z, if rnd() < pine then "pine" else "oak", sc })
+		end
+	end
+	-- The edge rows: small in front, the back row (by the kerbs) tall.
+	for _, row in { { 22, 16, 2.3, 3.1, 0.85 }, { 42, 19, 1.7, 2.4, 0.75 }, { 62, 26, 1.2, 1.8, 0.6 } } do
+		local inset, step, lo, hi, pine = row[1], row[2], row[3], row[4], row[5]
+		for a = C.x0 + 16, C.x1 - 16, step do
+			add(a + (rnd() - 0.5) * 8, C.z0 + inset + (rnd() - 0.5) * 6, lo, hi, pine)
+			add(a + (rnd() - 0.5) * 8, C.z1 - inset + (rnd() - 0.5) * 6, lo, hi, pine)
+		end
+		for a = C.z0 + 16, C.z1 - 16, step do
+			add(C.x0 + inset + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, lo, hi, pine)
+			add(C.x1 - inset + (rnd() - 0.5) * 6, a + (rnd() - 0.5) * 8, lo, hi, pine)
+		end
+	end
+	-- Clumps on the open land: a loose grid, each spot a group or none.
+	for gx = C.x0 + 90, C.x1 - 90, 64 do
+		for gz = C.z0 + 90, C.z1 - 90, 64 do
+			if rnd() < 0.6 then
+				local n = 3 + math.floor(rnd() * 4)
+				for _ = 1, n do
+					add(gx + (rnd() - 0.5) * 50, gz + (rnd() - 0.5) * 50, 1.0, 2.0, 0.7)
+				end
+			end
+		end
+	end
+	-- The fan zone's bed: a row of oaks along it (on the bed's top).
+	local F = Dragway.FAN
+	local bu = F.u1 + 14
+	for s = F.s0 + 24, F.s1 - 20, 34 do
+		local x, z = Dragway.toWorld(bu, s)
+		table.insert(out, { x, z, "oak", 0.9 + rnd() * 0.25, Dragway.TOP + 0.8 })
+	end
+	treeCache = out
+	return out
+end
+
+-- The car park's bays (client/DragwayLife parks fans' cars in some): { x, z, yaw } with the car's
+-- nose toward its aisle (the game's cars face +Z).
+function Dragway.parkBays(): { { number } }
+	local S = Dragway
+	local K = S.PARK
+	local kerbS = S.SZ - S.ROAD_KERB
+	local out = {}
+	for _, au in { K.u0 + 40, (K.u0 + K.u1) / 2, K.u1 - 40 } do
+		for _, side in { -1, 1 } do
+			local mu = au + side * 22 -- the bay's middle, 9 in from its 18-deep end
+			for s0 = kerbS + 40, K.s1 - 29, 11 do
+				local x, z = S.toWorld(mu, s0 + 5.5)
+				-- Nose toward the aisle: toward -side in u, i.e. world +side in x.
+				table.insert(out, { x, z, if side > 0 then math.pi / 2 else -math.pi / 2 })
+			end
+		end
+	end
+	return out
+end
+
+-- The race teams' transporters in the paddock (client/DragwayLife draws them as the Raceway's):
+-- { x, z, yaw, row, s, team }: each at the back of its pit, its awning side (the truck's +X, its
+-- nose at -Z) toward the paddock's middle lane, over the gap behind its canopy.
+Dragway.TEAMS = {
+	{ "NITRO BROS", "#e53935", "#ffffff" },
+	{ "QUARTER KINGS", "#1e88e5", "#ffd54f" },
+	{ "BURNOUT CREW", "#fb8c00", "#14213d" },
+	{ "REDLINE RACING", "#c62828", "#ffffff" },
+	{ "TURBO TORTOISE", "#43a047", "#ffeb3b" },
+	{ "SPARK PLUG CO", "#fdd835", "#14213d" },
+	{ "LUCKY LAUNCH", "#8e24aa", "#b2ff59" },
+	{ "HOLESHOT HEROES", "#00acc1", "#ffffff" },
+	{ "PISTON PALS", "#ff7043", "#14213d" },
+	{ "DRAGON DRAGSTERS", "#5e35b1", "#ffc531" },
+}
+-- The fan zone's food trucks (along s, hatch on +u), picnic tables and merch tents (open toward
+-- -u), in the strip's frame: shared/Dragway builds them, client/DragwayLife puts people round them.
+function Dragway.fanTrucks(): { any }
+	local u = Dragway.FAN.u1 + 25
+	return {
+		{ u = u, s = 46, name = "TURBO TACOS", colour = "#2e7d32", trim = "#ffeb3b" },
+		{ u = u, s = 112, name = "NITRO NACHOS", colour = "#ff7043", trim = "#fff3c4" },
+		{ u = u, s = 178, name = "PISTON PIZZA", colour = "#c62828", trim = "#ffffff" },
+	}
+end
+function Dragway.fanTables(): { any }
+	local out = {}
+	for k = 0, 7 do
+		table.insert(out, { u = Dragway.FAN.u1 + (if k % 2 == 0 then 70 else 86), s = 34 + k * 24 })
+	end
+	return out
+end
+function Dragway.fanTents(): { any }
+	local u = Dragway.FAN.u0 - 28
+	local out = {}
+	for k, i in { 1, 3, 5, 8 } do
+		local t = Dragway.TEAMS[i]
+		table.insert(out, { u = u, s = 70 + (k - 1) * 44, name = t[1], colour = t[2], trim = t[3] })
+	end
+	return out
+end
+-- Where the fan zone's people are (client/DragwayLife): { x, y over TOP, z, face x, face z, kind }
+-- (kind "stand" | "sit" | "phone" | "clap" | "point"): queues at the hatches, shoppers at the
+-- tents, diners on the picnic benches, a few strolling between.
+function Dragway.fanSpots(): { { any } }
+	local out = {}
+	local function add(u: number, y: number, s: number, fu: number, fs: number, kind: string)
+		local x, z = Dragway.toWorld(u, s)
+		-- (Frame to world: +u is world -x, +s world -z.)
+		table.insert(out, { x, y, z, -fu, -fs, kind })
+	end
+	for _, t in Dragway.fanTrucks() do
+		-- A queue of three out from the hatch, the first at the counter.
+		for q = 0, 2 do
+			add(t.u + 9 + q * 3, 0, t.s - 2 + (q % 2) * 1.2, -1, 0, if q == 0 then "point" elseif q == 1 then "phone" else "stand")
+		end
+	end
+	for k, pt in Dragway.fanTables() do
+		for _, d in { -4.4, 4.4 } do
+			if (k + (if d > 0 then 1 else 0)) % 3 ~= 0 then
+				add(pt.u + d, 2.3, pt.s - 2, if d > 0 then -1 else 1, 0, "sit")
+			end
+		end
+	end
+	for k, mt in Dragway.fanTents() do
+		add(mt.u - 7 - 2.6, 0, mt.s - 2, 1, 0, if k % 2 == 0 then "point" else "stand")
+		add(mt.u - 7 - 2.4, 0, mt.s + 2.4, 1, 0.2, "phone")
+	end
+	-- Strollers in the open between, facing every which way (seeded).
+	local seed = 991
+	for _ = 1, 10 do
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		local a = seed / 2147483648
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		local b = seed / 2147483648
+		local ang = a * 6.283
+		add(Dragway.FAN.u1 + 95 + b * 15, 0, 40 + a * 190, math.cos(ang), math.sin(ang), if b < 0.3 then "clap" else "stand")
+	end
+	return out
+end
+
+Dragway.TRUCK_U = 96 -- a transporter's middle, out from the paddock's middle lane
+Dragway.CANOPY = { 26, 78 } -- a pit's canopy, out from the middle lane (the awning's past it)
+function Dragway.pits(): { { any } }
+	local D = Dragway.PADDOCK
+	local mu = (D.u0 + D.u1) / 2
+	local per = 5
+	local gap = (D.s1 - D.s0 - 40) / per
+	local out = {}
+	for i, t in Dragway.TEAMS do
+		local row = if i <= per then 1 else -1
+		local k = (i - 1) % per
+		local s = D.s0 + 20 + gap * (k + 0.5)
+		local x, z = Dragway.toWorld(mu + row * Dragway.TRUCK_U, s)
+		-- (Row +1's lane is toward world +x: the truck's +X there at yaw 0; row -1's the other way.)
+		table.insert(out, { x = x, z = z, yaw = if row > 0 then 0 else math.pi, row = row, s = s, team = t })
+	end
+	return out
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Building it (Roblox only).
 
@@ -503,12 +743,20 @@ function Dragway.build(parent: Instance): Model
 		part(stage, "HoseReel", Vector3.new(1.2, 3.2, 3.2), at(u, 2.2, S.BURNOUT.s0 + 6) * CFrame.Angles(0, 0, math.pi / 2), hexc("#d32f2f"), { Shape = Enum.PartType.Cylinder, Material = M.Metal })
 		part(stage, "HoseStand", Vector3.new(0.6, 2, 0.6), at(u, 1, S.BURNOUT.s0 + 6), STEEL, { Material = M.Metal })
 	end
-	-- "STOP IN THE BOX TO RACE": a board beside each lane's box, facing the cars rolling up.
+	-- "STOP IN THE BOX TO RACE": a board past each wall by the burnout box, facing the cars rolling
+	-- up (-s). (Until 2026-12-23 it stood side-on by the box, and from the box it hid the fan
+	-- zone's best-times board behind it.)
 	for _, side in { 1, -1 } do
-		local u = side * (S.WALL + 2.2)
-		part(stage, "HowPost", Vector3.new(0.7, 8, 0.7), at(u, 4, -10), STEEL, { Material = M.Metal })
-		local b = part(stage, "HowSign", Vector3.new(0.6, 4.4, 13), at(u, 9.6, -10), YELLOW)
-		sign(b, if side > 0 then Enum.NormalId.Left else Enum.NormalId.Right, "STOP IN THE BOX TO RACE", Vector2.new(440, 150), DARK)
+		local u = side * (S.WALL + 9)
+		for _, k in { -1, 1 } do
+			part(stage, "HowPost", Vector3.new(0.7, 9, 0.7), at(u + k * 5, 4.5, -46), STEEL, { Material = M.Metal })
+		end
+		local b = part(stage, "HowSign", Vector3.new(13, 4.4, 0.6), at(u, 10.6, -46), YELLOW)
+		part(stage, "HowFrame", Vector3.new(13.6, 5, 0.3), at(u, 10.6, -45.55), DARK, { Material = M.Metal })
+		sign(b, Enum.NormalId.Front, "STOP IN THE BOX TO RACE", Vector2.new(440, 150), DARK)
+		-- (Its back, seen from the boxes: the dragway's name, not a blank board.)
+		local back = part(stage, "HowBack", Vector3.new(13, 4.4, 0.2), at(u, 10.6, -45.3), NAVY)
+		sign(back, Enum.NormalId.Back, "CARTOPIA DRAGWAY", Vector2.new(440, 110), GOLD)
 	end
 
 	-- ── The return road: from the turn-off back up beside the strip to the ring road ───────────
@@ -549,7 +797,7 @@ function Dragway.build(parent: Instance): Model
 	local G = S.GRAND
 	local tiers = G.tiers
 	local depth = (G.u1 - G.u0 - 14) / tiers -- each tier's depth (the back walk takes 14)
-	local rise = 2.6
+	local rise = S.RISE
 	local len = G.s1 - G.s0
 	local mid = (G.s0 + G.s1) / 2
 	-- Paving under it all, and the walk out front between the strip's edge and the first tier.
@@ -600,37 +848,7 @@ function Dragway.build(parent: Instance): Model
 		local words = { "CARTOPIA DRAGWAY", "QUARTER MILE", "FASTEST TIME WINS", "CARTOPIA DRAGWAY" }
 		sign(b, Enum.NormalId.Right, words[k + 1], Vector2.new(620, 72), GOLD)
 	end
-	-- The crowd: simple spectators on the lower benches, in team colours (cosmetic).
-	local crowd = Instance.new("Model")
-	crowd.Name = "Crowd"
-	crowd.Parent = detail
-	local shirts = { "#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa", "#fb8c00", "#00acc1", "#f5f5f5" }
-	local skins = { "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac" }
-	local seed = 7
-	local function rnd(): number
-		seed = (seed * 1103515245 + 12345) % 2147483648
-		return seed / 2147483648
-	end
-	for t = 0, tiers - 1, 2 do
-		local u = G.u0 + t * depth + depth * 0.4
-		local y = (t + 1) * rise + 1.1
-		for s = G.s0 + 8, G.s1 - 8, 7 do
-			if rnd() < 0.45 and math.abs(((s - G.s0) % (len / 4)) - 0) > 6 and math.abs(((s - G.s0) % (len / 4)) - len / 4) > 6 then
-				local shirt = hexc(shirts[math.floor(rnd() * #shirts) + 1])
-				local skin = hexc(skins[math.floor(rnd() * #skins) + 1])
-				local pants = hexc(if rnd() < 0.5 then "#37474f" else "#1a3a6b")
-				-- Sitting, facing the strip (-u): lap on the bench, torso, head; some cheer, arms up.
-				part(crowd, "FanLap", Vector3.new(2, 1, 2), at(u - 0.6, y + 0.5, s), pants, { CanCollide = false, CanQuery = false })
-				part(crowd, "Fan", Vector3.new(1, 2, 2), at(u + 0.2, y + 2, s), shirt, { CanCollide = false, CanQuery = false })
-				part(crowd, "FanHead", Vector3.new(1.2, 1.2, 1.2), at(u + 0.2, y + 3.6, s), skin, { CanCollide = false, CanQuery = false })
-				if rnd() < 0.3 then
-					for _, k in { -1, 1 } do
-						part(crowd, "FanArm", Vector3.new(0.9, 2, 0.9), at(u + 0.2, y + 4, s + k * 1.45), skin, { CanCollide = false, CanQuery = false })
-					end
-				end
-			end
-		end
-	end
+	-- (The crowd on the benches is the game's own townspeople, seated by client/DragwayLife.)
 
 	-- ── Light towers along both sides ──────────────────────────────────────────────────────────
 	local lights = Instance.new("Model")
@@ -659,18 +877,22 @@ function Dragway.build(parent: Instance): Model
 	fan.Name = "FanZone"
 	fan.Parent = detail
 	local F = S.FAN
-	slab(m, "FanPaving", F.u1, F.u0, F.s0, F.s1, -T, 0, hexc("#d9cfb8"), { Material = M.Pavement })
-	-- Grass beds with trees round the edge (simple planters, the hub plaza's style).
+	-- Paved in big squares of two tones (one flat sheet read as bare sand from the strip).
+	do
+		local nu, ns = 4, 7
+		local du, ds = (F.u0 - F.u1) / nu, (F.s1 - F.s0) / ns
+		for a = 0, nu - 1 do
+			for b = 0, ns - 1 do
+				slab(m, "FanPaving", F.u1 + a * du, F.u1 + (a + 1) * du, F.s0 + b * ds, F.s0 + (b + 1) * ds, -T, 0, if (a + b) % 2 == 0 then hexc("#d8c7a6") else hexc("#c7b08a"), { Material = M.Pavement })
+			end
+		end
+	end
+	-- A grass bed along the edge (its trees: client/DragwayLife).
 	for _, b in { { F.u1 + 6, F.u1 + 22, F.s0 + 10, F.s1 - 10 } } do
 		slab(fan, "Bed", b[1], b[2], b[3], b[4], 0, 0.8, GRASS, { Material = M.Grass })
 		slab(fan, "BedEdge", b[1] - 0.8, b[1], b[3], b[4], 0, 1.2, CONCRETE, { Material = M.Concrete })
 		slab(fan, "BedEdge", b[2], b[2] + 0.8, b[3], b[4], 0, 1.2, CONCRETE, { Material = M.Concrete })
-		for s = b[3] + 14, b[4] - 10, 34 do
-			local tu = (b[1] + b[2]) / 2
-			part(fan, "TreeTrunk", Vector3.new(1.6, 10, 1.6), at(tu, 5.8, s), hexc("#6d4c41"), { Material = M.Wood })
-			part(fan, "TreeTop", Vector3.new(10, 10, 10), at(tu, 13, s), hexc("#4f9a3c"), { Shape = Enum.PartType.Ball, Material = M.Grass, CastShadow = true })
-			part(fan, "TreeTop", Vector3.new(7, 7, 7), at(tu + 1.5, 17, s - 1), hexc("#5fae47"), { Shape = Enum.PartType.Ball, Material = M.Grass })
-		end
+		-- (Its oaks are the towns' own, planted by client/DragwayLife: Dragway.trees.)
 	end
 	-- The timing tower: a glass-fronted booth on legs, looking over the line.
 	do
@@ -736,43 +958,122 @@ function Dragway.build(parent: Instance): Model
 			row.Parent = gui
 		end
 	end
-	-- A food truck and picnic benches.
-	do
-		local tu, ts = F.u1 + 50, 170
-		slab(fan, "TruckBody", tu - 5, tu + 5, ts - 12, ts + 10, 2.4, 13, hexc("#ff7043"), { CastShadow = true })
-		slab(fan, "TruckCab", tu - 5, tu + 5, ts + 10, ts + 17, 2.4, 10, hexc("#ff7043"), { CastShadow = true })
-		slab(fan, "TruckWindow", tu - 5.1, tu + 5.1, ts + 13, ts + 16.6, 6.4, 9.4, hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.3 })
-		slab(fan, "TruckHatch", tu + 4.9, tu + 5.2, ts - 9, ts + 6, 6, 10.6, DARK)
-		slab(fan, "TruckCounter", tu + 5, tu + 6.8, ts - 9, ts + 6, 5.4, 6, WHITE)
-		slab(fan, "TruckAwning", tu + 5, tu + 9, ts - 10, ts + 7, 11.2, 11.6, hexc("#fff3c4"))
-		local tb = part(fan, "TruckSign", Vector3.new(0.4, 2.6, 15), at(tu + 5.3, 12.4, ts - 1.5), DARK)
-		sign(tb, Enum.NormalId.Right, "NITRO NACHOS", Vector2.new(400, 70), GOLD)
-		for _, w in { ts - 8, ts + 13 } do
-			for _, k in { -1, 1 } do
-				part(fan, "TruckWheel", Vector3.new(1.4, 4.4, 4.4), at(tu + k * 5, 2.2, w) * CFrame.Angles(0, 0, math.pi / 2), DARK, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
+	-- Food trucks along the far side (hatches toward the middle), picnic tables under parasols in
+	-- the middle, the teams' merch tents along the return road side (client/DragwayLife puts the
+	-- queues, shoppers and diners round them: Dragway.fanSpots).
+	local function foodTruck(tu: number, ts: number, name: string, colour: Color3, trim: Color3)
+		-- Along s, its cab at +s, the hatch on its +u side.
+		local B0, B1, CAB = ts - 12, ts + 9, ts + 17
+		slab(fan, "TruckBody", tu - 5, tu + 5, B0, B1, 2.6, 12.4, colour, { CastShadow = true })
+		slab(fan, "TruckRoof", tu - 5.3, tu + 5.3, B0 - 0.3, B1 + 0.3, 12.4, 13.1, WHITE, { Material = M.Metal })
+		slab(fan, "TruckStripe", tu - 5.06, tu + 5.06, B0 - 0.05, B1 + 0.05, 3.4, 4.6, trim)
+		slab(fan, "TruckSkirt", tu - 4.6, tu + 4.6, B0 + 0.5, CAB - 0.5, 1.2, 2.6, DARK)
+		-- The cab: lower than the box, its windscreen sloped back, side windows, lamps, a bumper.
+		slab(fan, "TruckCab", tu - 5, tu + 5, B1, CAB - 2, 2.6, 10.2, colour, { CastShadow = true })
+		slab(fan, "TruckBonnet", tu - 5, tu + 5, CAB - 2, CAB, 2.6, 6.4, colour)
+		local ws = part(fan, "TruckScreen", Vector3.new(9, 3.6, 0.3), at(tu, 8.2, CAB - 2.3) * CFrame.Angles(math.rad(-20), 0, 0), hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.25 })
+		ws.CastShadow = false
+		for _, k in { -1, 1 } do
+			slab(fan, "TruckSideGlass", tu + k * 5 - 0.1, tu + k * 5 + 0.1, B1 + 1, CAB - 3, 6.6, 9.2, hexc("#9fd8ff"), { Material = M.Glass, Transparency = 0.25 })
+			slab(fan, "TruckLamp", tu + k * 3.4 - 0.9, tu + k * 3.4 + 0.9, CAB - 0.05, CAB + 0.1, 4.6, 5.6, hexc("#fffbe6"), { Material = M.Neon })
+			slab(fan, "TruckTail", tu + k * 4.2 - 0.5, tu + k * 4.2 + 0.5, B0 - 0.1, B0 + 0.05, 4, 5.4, RED, { Material = M.Neon })
+			for _, w in { B0 + 4, CAB - 4 } do
+				part(fan, "TruckWheel", Vector3.new(1.4, 4.2, 4.2), at(tu + k * 4.6, 2.1, w) * CFrame.Angles(0, 0, math.pi / 2), DARK, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
+				part(fan, "TruckHub", Vector3.new(0.3, 2.2, 2.2), at(tu + k * 5.35, 2.1, w) * CFrame.Angles(0, 0, math.pi / 2), hexc("#cfd8dc"), { Shape = Enum.PartType.Cylinder, Material = M.Metal })
+				slab(fan, "TruckArch", tu + k * 5 - 0.1, tu + k * 5 + 0.1, w - 2.6, w + 2.6, 4.2, 4.8, DARK)
 			end
 		end
-		for k = 0, 2 do
-			local bs = ts - 20 + k * 16
-			local bu = tu + 22
-			slab(fan, "PicnicTop", bu - 3, bu + 3, bs - 5, bs + 5, 3, 3.6, hexc("#a1887f"), { Material = M.Wood })
-			for _, d in { -4.4, 4.4 } do
-				slab(fan, "PicnicSeat", bu + d - 1, bu + d + 1, bs - 5, bs + 5, 1.8, 2.3, hexc("#8d6e63"), { Material = M.Wood })
-				for _, e in { -3.5, 3.5 } do
-					slab(fan, "PicnicSeatLeg", bu + d - 0.3, bu + d + 0.3, bs + e - 0.3, bs + e + 0.3, 0, 1.8, STEEL, { Material = M.Metal })
-				end
+		slab(fan, "TruckBumper", tu - 5.2, tu + 5.2, CAB, CAB + 0.8, 1.6, 2.8, hexc("#cfd8dc"), { Material = M.Metal })
+		-- The hatch: an open window (warm inside), the counter, the propped awning, the menu board.
+		slab(fan, "TruckHatch", tu + 4.95, tu + 5.15, B0 + 3, B1 - 3, 5.8, 10.6, hexc("#ffcc80"), { Material = M.Neon, Transparency = 0.15 })
+		slab(fan, "TruckCounter", tu + 5, tu + 6.6, B0 + 2.6, B1 - 2.6, 5.4, 5.9, hexc("#eceff1"), { Material = M.Metal })
+		local aw = part(fan, "TruckAwning", Vector3.new(4.4, 0.3, B1 - B0 - 4), at(tu + 7, 11.2, (B0 + B1) / 2) * CFrame.Angles(0, 0, math.rad(-14)), trim, { Material = M.Fabric })
+		aw.CastShadow = true
+		for _, e in { B0 + 2.4, B1 - 2.4 } do
+			part(fan, "TruckStrut", Vector3.new(0.25, 4.6, 0.25), at(tu + 7.5, 8.6, e) * CFrame.Angles(0, 0, math.rad(-36)), STEEL, { Material = M.Metal })
+		end
+		local menu = part(fan, "TruckMenu", Vector3.new(0.3, 3.2, 4.4), at(tu + 5.2, 7.6, B1 - 1.4), DARK)
+		sign(menu, Enum.NormalId.Right, "MENU", Vector2.new(120, 90), GOLD)
+		-- Its name on a board over the box, both sides and the hatch side.
+		local tb = part(fan, "TruckSign", Vector3.new(10.4, 2.6, B1 - B0 - 2), at(tu, 14.6, (B0 + B1) / 2), DARK)
+		sign(tb, Enum.NormalId.Right, name, Vector2.new(520, 80), GOLD)
+		sign(tb, Enum.NormalId.Left, name, Vector2.new(520, 80), GOLD)
+		local side = part(fan, "TruckSide", Vector3.new(0.2, 3.6, B1 - B0 - 6), at(tu - 5.1, 8.4, (B0 + B1) / 2), colour)
+		sign(side, Enum.NormalId.Left, name, Vector2.new(520, 90), WHITE, true)
+		-- A generator box behind it and a bin by the hatch.
+		slab(fan, "Generator", tu - 3, tu + 3, B0 - 7, B0 - 3, 0, 3.6, hexc("#455a64"), { Material = M.Metal })
+		part(fan, "Bin", Vector3.new(3.6, 2.2, 2.2), at(tu + 9, 1.8, B0 - 2) * CFrame.Angles(0, 0, math.pi / 2), hexc("#2e7d32"), { Shape = Enum.PartType.Cylinder, Material = M.Metal })
+	end
+	for _, t in S.fanTrucks() do
+		foodTruck(t.u, t.s, t.name, hexc(t.colour), hexc(t.trim))
+	end
+	-- Picnic tables under parasols down the middle.
+	for k, pt in S.fanTables() do
+		local bu, bs = pt.u, pt.s
+		slab(fan, "PicnicTop", bu - 3, bu + 3, bs - 5, bs + 5, 3, 3.6, hexc("#a1887f"), { Material = M.Wood })
+		for _, d in { -4.4, 4.4 } do
+			slab(fan, "PicnicSeat", bu + d - 1, bu + d + 1, bs - 5, bs + 5, 1.8, 2.3, hexc("#8d6e63"), { Material = M.Wood })
+			for _, e in { -3.5, 3.5 } do
+				slab(fan, "PicnicSeatLeg", bu + d - 0.3, bu + d + 0.3, bs + e - 0.3, bs + e + 0.3, 0, 1.8, STEEL, { Material = M.Metal })
 			end
-			slab(fan, "PicnicLeg", bu - 0.4, bu + 0.4, bs - 0.4, bs + 0.4, 0, 3, STEEL, { Material = M.Metal })
-			local um = part(fan, "Parasol", Vector3.new(0.6, 9, 9), at(bu, 8, bs) * CFrame.Angles(0, 0, math.pi / 2), if k % 2 == 0 then RED else SEAT_BLUE, { Shape = Enum.PartType.Cylinder, Material = M.Fabric, CanCollide = false })
-			um.CastShadow = true
-			slab(fan, "ParasolPole", bu - 0.2, bu + 0.2, bs - 0.2, bs + 0.2, 3.6, 7.7, STEEL, { Material = M.Metal })
+		end
+		slab(fan, "PicnicLeg", bu - 0.4, bu + 0.4, bs - 0.4, bs + 0.4, 0, 3, STEEL, { Material = M.Metal })
+		local um = part(fan, "Parasol", Vector3.new(0.6, 9, 9), at(bu, 8, bs) * CFrame.Angles(0, 0, math.pi / 2), if k % 3 == 0 then RED elseif k % 3 == 1 then SEAT_BLUE else GOLD, { Shape = Enum.PartType.Cylinder, Material = M.Fabric, CanCollide = false })
+		um.CastShadow = true
+		part(fan, "ParasolTip", Vector3.new(0.8, 0.8, 0.8), at(bu, 8.6, bs), WHITE, { Shape = Enum.PartType.Ball, CanCollide = false })
+		slab(fan, "ParasolPole", bu - 0.2, bu + 0.2, bs - 0.2, bs + 0.2, 3.6, 8.3, STEEL, { Material = M.Metal })
+	end
+	-- The teams' merch tents: a peaked canopy on four legs, the team's banner at the back, a
+	-- counter of caps and a rail of shirts in its colours, open toward the fan zone's middle (-u).
+	for _, mt in S.fanTents() do
+		local tu, ts = mt.u, mt.s
+		local col, col2 = hexc(mt.colour), hexc(mt.trim)
+		local H, HW, HD = 8, 7, 7 -- legs' height, half width (along s), half depth (along u)
+		for _, a in { -1, 1 } do
+			for _, b2 in { -1, 1 } do
+				part(fan, "TentLeg", Vector3.new(0.4, H, 0.4), at(tu + a * HD, H / 2, ts + b2 * HW), WHITE, { Material = M.Metal })
+			end
+		end
+		-- The peaked roof: two slopes meeting along s, a valance round its edge.
+		for _, a in { -1, 1 } do
+			local slope = part(fan, "TentRoof", Vector3.new(HD + 0.6, 0.3, HW * 2 + 1), at(tu + a * (HD / 2), H + 1.4, ts) * CFrame.Angles(0, 0, a * math.rad(-22)), if a > 0 then col else col:Lerp(WHITE, 0.15), { Material = M.Fabric })
+			slope.CastShadow = true
+		end
+		slab(fan, "TentValance", tu - HD - 0.55, tu - HD - 0.25, ts - HW - 0.4, ts + HW + 0.4, H - 1.2, H, col2, { Material = M.Fabric })
+		local banner = part(fan, "TentBanner", Vector3.new(0.3, 4.4, HW * 2 - 1), at(tu + HD - 0.3, 4.8, ts), col)
+		sign(banner, Enum.NormalId.Left, mt.name, Vector2.new(420, 120), col2, true)
+		-- The counter with caps on it, the shirt rail behind.
+		slab(fan, "TentCounter", tu - HD + 1, tu - HD + 3.4, ts - HW + 1, ts + HW - 1, 0, 3.4, WHITE)
+		slab(fan, "TentCounterFront", tu - HD + 0.9, tu - HD + 1, ts - HW + 1, ts + HW - 1, 0.4, 3, col)
+		for k = 0, 3 do
+			local cs = ts - HW + 2.6 + k * 2.9
+			part(fan, "Cap", Vector3.new(1.1, 0.7, 1.1), at(tu - HD + 2.2, 3.75, cs), if k % 2 == 0 then col else col2, { Shape = Enum.PartType.Ball })
+		end
+		slab(fan, "ShirtRail", tu + 2.4, tu + 2.6, ts - HW + 1.5, ts + HW - 1.5, 6, 6.2, STEEL, { Material = M.Metal })
+		for _, e in { ts - HW + 1.5, ts + HW - 1.7 } do
+			slab(fan, "ShirtRailPost", tu + 2.4, tu + 2.6, e, e + 0.2, 0, 6, STEEL, { Material = M.Metal })
+		end
+		for k = 0, 5 do
+			local cs = ts - HW + 2.4 + k * 1.9
+			slab(fan, "Shirt", tu + 2.2, tu + 2.8, cs - 0.7, cs + 0.7, 3.4, 5.9, if k % 2 == 0 then col else col2, { Material = M.Fabric })
 		end
 	end
-	-- Flags along the fan zone's edge by the return road.
-	for s = F.s0 + 20, F.s1 - 10, 30 do
+	-- Chequered flags along the fan zone's edge by the return road.
+	-- (None in front of the best-times board, seen from the boxes past them.)
+	for s = F.s0 + 56, F.s1 - 10, 30 do
 		local u = S.RETURN.u - S.RETURN.half - 6
 		part(fan, "FlagPole", Vector3.new(0.5, 18, 0.5), at(u, 9, s), STEEL, { Material = M.Metal })
-		part(fan, "Flag", Vector3.new(0.2, 4, 6), at(u, 15.6, s + 3), if (s // 30) % 2 == 0 then hexc("#111111") else WHITE, { Material = M.Fabric, CanCollide = false })
+		-- Chequered: a white flag with its black squares (4 along by 3 down) on both faces.
+		local fs = s + 3
+		-- (The white a little bigger than the squares, so no edge of theirs lies in its faces.)
+		part(fan, "Flag", Vector3.new(0.2, 4.3, 6.3), at(u, 15.6, fs), WHITE, { Material = M.Fabric, CanCollide = false })
+		for i = 0, 3 do
+			for j = 0, 2 do
+				if (i + j) % 2 == 0 then
+					part(fan, "FlagCheck", Vector3.new(0.4, 4 / 3, 1.5), at(u, 15.6 + (j - 1) * 4 / 3, fs + (i - 1.5) * 1.5), hexc("#16181c"), { Material = M.Fabric, CanCollide = false, CanQuery = false })
+				end
+			end
+		end
 	end
 
 	-- ── The car park on the -x side, off the ring road ─────────────────────────────────────────
@@ -837,40 +1138,26 @@ function Dragway.build(parent: Instance): Model
 		slab(m, "PaddockLane", D.u0, S.RETURN.u - S.RETURN.half - 2, D.lane - 12, D.lane + 12, -T, 0, ASPHALT, { Material = M.Asphalt })
 		slab(pits, "PaddockLaneLine", D.u0, S.RETURN.u - S.RETURN.half - 2, D.lane - 0.3, D.lane + 0.3, 0, P, YELLOW, { CanCollide = false, CanQuery = false })
 		slab(pits, "MiddleLine", mu - 0.3, mu + 0.3, D.s0 + 6, D.s1 - 6, 0, P, YELLOW, { CanCollide = false, CanQuery = false })
-		local teams = {
-			{ "NITRO BROS", "#e53935" },
-			{ "QUARTER KINGS", "#1e88e5" },
-			{ "BURNOUT CREW", "#fb8c00" },
-			{ "REDLINE RACING", "#c62828" },
-			{ "TURBO TORTOISE", "#43a047" },
-			{ "SPARK PLUG CO", "#fdd835" },
-			{ "LUCKY LAUNCH", "#8e24aa" },
-			{ "HOLESHOT HEROES", "#00acc1" },
-			{ "PISTON PALS", "#ff7043" },
-			{ "DRAGON DRAGSTERS", "#5e35b1" },
-		}
 		local per = 5
 		local gap = (D.s1 - D.s0 - 40) / per
-		for i, t in teams do
+		for i, t in S.TEAMS do
 			local row = if i <= per then 1 else -1 -- which side of the middle lane
 			local k = (i - 1) % per
 			local s = D.s0 + 20 + gap * (k + 0.5)
 			local colour = hexc(t[2])
-			-- The trailer at the back of the pit, its door toward the lane.
-			local tu = mu + row * 88
-			slab(pits, "Trailer", tu - 7, tu + 7, s - 30, s + 30, 1.6, 15, WHITE, { CastShadow = true })
-			slab(pits, "TrailerStripe", tu - 7.1, tu + 7.1, s - 30.1, s + 30.1, 6, 9, colour)
-			slab(pits, "TrailerRoof", tu - 7.3, tu + 7.3, s - 30.3, s + 30.3, 15, 15.6, hexc("#d6d6d6"), { Material = M.Metal })
-			for _, ws in { s - 22, s - 16, s + 18 } do
-				for _, wk in { -1, 1 } do
-					part(pits, "TrailerWheel", Vector3.new(1.4, 3.2, 3.2), at(tu + wk * 6.6, 1.6, ws) * CFrame.Angles(0, 0, math.pi / 2), DARK, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
-				end
+			-- (Its transporter at the back of the pit is the Raceway's, its car and crew under the
+			-- canopy the game's own: client/DragwayLife.)
+			-- The pit's painted outline and its number at the lane end.
+			do
+				local pa, pb = mu + row * 20, mu + row * 104
+				local ua, ub = math.min(pa, pb), math.max(pa, pb)
+				slab(pits, "PitLine", ua, ub, s - 27, s - 26.4, 0, P, WHITE, { CanCollide = false, CanQuery = false })
+				slab(pits, "PitLine", ua, ub, s + 26.4, s + 27, 0, P, WHITE, { CanCollide = false, CanQuery = false })
+				local ue = if row > 0 then ua else ub - 0.6
+				slab(pits, "PitLine", ue, ue + 0.6, s - 27, s + 27, 0, P, colour, { CanCollide = false, CanQuery = false })
 			end
-			-- Its name along the side facing the lane.
-			local nb = part(pits, "TeamName", Vector3.new(0.4, 3, 40), at(tu - row * 7.3, 7.5, s), colour)
-			sign(nb, if row > 0 then Enum.NormalId.Right else Enum.NormalId.Left, t[1], Vector2.new(640, 56), WHITE, true)
-			-- The canopy over the pit, between the trailer and the lane.
-			local cu0, cu1 = mu + row * 26, mu + row * 80
+			-- The canopy over the pit, between the transporter and the lane.
+			local cu0, cu1 = mu + row * S.CANOPY[1], mu + row * S.CANOPY[2]
 			local ca, cb = math.min(cu0, cu1), math.max(cu0, cu1)
 			for _, pu in { ca + 1, cb - 1 } do
 				for _, ps in { s - 22, s + 22 } do
@@ -889,7 +1176,16 @@ function Dragway.build(parent: Instance): Model
 				part(pits, "Tyre", Vector3.new(1.4, 3.4, 3.4), at(inner, 0.7 + h * 1.4, s + 14) * CFrame.Angles(0, 0, math.pi / 2), DARK, { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
 			end
 			slab(pits, "Jack", inner - row * 14 - 1, inner - row * 14 + 1, s - 3, s + 3, 0, 0.8, hexc("#ffb300"), { Material = M.Metal })
-			part(pits, "Cone", Vector3.new(1.6, 2.4, 1.6), at(mu + row * 22, 1.2, s - 20), ORANGE, { Material = M.SmoothPlastic })
+			-- A traffic cone: its square foot, then a tapering stack with a white band.
+			do
+				local cu = mu + row * 22
+				slab(pits, "ConeFoot", cu - 1.1, cu + 1.1, s - 21.1, s - 18.9, 0, 0.3, ORANGE)
+				for k, c in { { 1.4, 0.3, 0.9, ORANGE }, { 1.05, 0.9, 1.5, WHITE }, { 0.75, 1.5, 2.3, ORANGE } } do
+					local d, y0, y1 = c[1], c[2], c[3]
+					part(pits, "Cone", Vector3.new(y1 - y0, d, d), at(cu, (y0 + y1) / 2, s - 20) * CFrame.Angles(0, 0, math.pi / 2), c[4], { Shape = Enum.PartType.Cylinder })
+					local _ = k
+				end
+			end
 		end
 		-- A paddock sign at the lane in.
 		local pu = S.RETURN.u - S.RETURN.half - 8
