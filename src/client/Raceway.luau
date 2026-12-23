@@ -46,6 +46,7 @@ local KEEP = 1.15 -- built cells are cleared past this times their reach
 -- Above this (studs over the track) only the far tier is drawn: higher than any roof in Meridian,
 -- so the view from a tower's top keeps the stadium (the town view and claim map are far off).
 local TOP_Y = 2400
+local MOVE_PARTS = 250 -- parts a cell puts into the world a unit of work (pump)
 local PER_STEP = 8 -- cells queued a step at most, nearest first (pump does the work over frames)
 Raceway.PUMP_SECONDS = 0.002 -- a frame's time for building queued cells (tools/perf/racelap.luau sets more: Lune is slower)
 -- ... and while the camera's (nearly) still with cells waiting: waiting on the grid for GO, or just
@@ -3760,25 +3761,53 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 					job.phase = "move"
 					job.list = m:GetChildren()
 					job.j = 1
+					if job.hidden and not job.into then
+						-- (A cell goes into the world a few hundred parts a unit, unseen until it's
+						-- whole: a whole stand in one frame was the hitch left on a lap, 2026-12-23.)
+						job.owner.Parent = folder
+						job.off = {}
+					end
 				end
 			else
 				local list = job.list
-				local last = math.min(#list, job.j + (if job.into then 1 else 99))
-				for j = job.j, last do
-					list[j].Parent = job.owner
+				-- (About MOVE_PARTS parts a unit; a run of fans, a person at a time.)
+				local moved = 0
+				local j = job.j
+				while j <= #list and moved < (if job.into then 1 else MOVE_PARTS) do
+					local x = list[j]
+					local off = job.off
+					if off then
+						if x:IsA("BasePart") then
+							x.LocalTransparencyModifier = 1
+						end
+						for _, d in x:GetDescendants() do
+							if d:IsA("BasePart") then
+								d.LocalTransparencyModifier = 1
+							elseif (d:IsA("SurfaceGui") or d:IsA("BillboardGui") or d:IsA("Light")) and (d :: any).Enabled then
+								(d :: any).Enabled = false
+								table.insert(off, d)
+							end
+						end
+					end
+					moved += if job.into then 1 else 1 + #x:GetDescendants()
+					x.Parent = job.owner
+					j += 1
 				end
-				job.j = last + 1
+				job.j = j
 				left -= 1
 				if job.j > #list then
 					local owner: Model = job.owner
 					owner:SetAttribute("Building", nil)
-					if job.hidden then
-						-- (Put in the world only now it's whole, with a short dissolve: client/FadeIn;
-						-- a run of fans just appears in place of the plainer one it replaces.)
-						if not job.into then
-							owner.Parent = folder
-							FadeIn.show(owner)
+					if job.off then
+						for _, d in job.off do
+							(d :: any).Enabled = true
 						end
+						job.off = nil
+					end
+					if job.hidden and not job.into then
+						-- (Whole now: shown with a short dissolve, client/FadeIn; a run of fans just
+						-- appears in place of the plainer one it replaces.)
+						FadeIn.show(owner)
 					end
 					if job.done then
 						m:Destroy()
@@ -3813,11 +3842,14 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 					list = { at = 1, kids = going:GetChildren() }
 					goingList[going] = list
 				end
-				local last = math.min(#list.kids, list.at + 59)
-				for i = list.at, last do
-					list.kids[i]:Destroy()
+				-- (About MOVE_PARTS parts a turn: some pieces are whole models.)
+				local gone = 0
+				while list.at <= #list.kids and gone < MOVE_PARTS do
+					local x = list.kids[list.at]
+					gone += 1 + #x:GetDescendants()
+					x:Destroy()
+					list.at += 1
 				end
-				list.at = last + 1
 				if list.at > #list.kids then
 					going:Destroy()
 					goingList[going] = nil
@@ -3836,8 +3868,8 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 				-- (Taken away before it was finished.)
 				FOLK[job.m] = nil
 				job.m:Destroy()
-				if job.into then
-					-- (A run of fans goes into the world as it's moved in: take it out too.)
+				if job.owner.Parent then
+					-- (Cells and runs of fans go into the world as they're moved in: take it out too.)
 					job.owner:Destroy()
 				end
 				table.remove(jobs, 1)
