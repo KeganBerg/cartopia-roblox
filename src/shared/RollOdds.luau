@@ -132,6 +132,7 @@ RollOdds.AURA_NAMES = {
 	ev_storm = "Storm",
 	ev_frost = "Frostbite",
 	ev_starfall = "Starfall",
+	ev_fireworks = "Fireworks 2027",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -249,7 +250,9 @@ end
 
 -- The weekly events' auras (shared/EventDefs: 1,500 points in a theme's week). Not in AURA_TIERS,
 -- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
-RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
+-- ev_fireworks: watching a New Year's Eve fireworks show (shared/Fireworks, Kegan's pick
+-- 2026-12-23: cosmetic only, no extra luck).
+RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall", "ev_fireworks" } } :: Tier
 -- The Daily Rewards streak's aura (shared/LoginRewards.MILESTONES: 14 days in a row). Like the
 -- events' auras: never rolled, owned and worn like the others, no extra luck.
 RollOdds.STREAK_AURAS = { id = "streak", name = "Streak", x = 0, color = "#ff6a2a", luck = 1, cars = { "streakflame" } } :: Tier

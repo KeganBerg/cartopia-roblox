@@ -23,6 +23,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Exploring = require(script.Parent.Exploring)
+local Fireworks = require(script.Parent.Fireworks) :: any
 
 local HubEvents = {}
 
@@ -38,6 +39,7 @@ local raceBanner: Frame? = nil
 local raceLine: TextLabel? = nil
 local raceSub: TextLabel? = nil
 local lastThrow = 0
+local pillFireworks = false -- the pill is showing a New Year's fireworks show (client/Fireworks)
 
 local function root(): Instance?
 	local pg = player:FindFirstChild("PlayerGui")
@@ -117,6 +119,10 @@ local function buildPill()
 	sub = Ui.text({ Text = "", TextSize = 12, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c6d7ee"), Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -20, 0, 16), ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 	local tap = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 22, Parent = face })
 	tap.Activated:Connect(function()
+		if pillFireworks then
+			Fireworks.watch()
+			return
+		end
 		HubEvents.join(nil)
 	end)
 	pill = shadow
@@ -146,7 +152,14 @@ local function refresh()
 		return
 	end
 	local t = workspace:GetServerTimeNow()
-	if info.phase == "live" then
+	-- New Year's Eve: a fireworks show near or on takes the pill (client/Fireworks), but not from
+	-- a snowball fight that's still on.
+	local fw = if info.phase == "live" and info.id == "snow" then nil else Fireworks.pill(t)
+	pillFireworks = fw ~= nil
+	if fw then
+		Ui.setText(title, fw.title)
+		Ui.setText(sub, fw.sub)
+	elseif info.phase == "live" then
 		local name, emoji = nameOf(info.id)
 		Ui.setText(title, `{emoji} {name}: LIVE!`)
 		local line = `{Ev.clock(info.to - t)} left   Tap to join`
@@ -191,7 +204,7 @@ local function refresh()
 	-- The face glows gold while one's on.
 	local face = pill:FindFirstChild("Face") :: Frame?
 	if face then
-		local live = info.phase == "live"
+		local live = info.phase == "live" or (fw ~= nil and fw.live)
 		local stroke = face:FindFirstChildOfClass("UIStroke")
 		if stroke then
 			stroke.Color = if live then Color3.fromHex("#ffd23f") else Color3.new(0, 0, 0)

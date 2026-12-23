@@ -655,6 +655,29 @@ Auras.LOOKS = {
 		orbits = { { n = 2, r = 2.8, y = 0.2, speed = 0.4, tilt = 24, emit = comet({ "#ffe6a0", "#a64dff" }, 0.9, 0.9) } },
 		trail = { width = 3.2, life = 1, colors = { "#ffe6a0", "#a64dff" } },
 	},
+	-- New Year's Eve (shared/Fireworks): watching a fireworks show. Little rockets climb from the
+	-- feet and burst over the head in every colour, gold glitter drifting down.
+	ev_fireworks = {
+		colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" },
+		blurb = "New Year 2027: rockets bursting over your head",
+		icon = STAR,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 4, life = { 0.55, 0.7 }, speed = { 9, 11 }, spread = 10, size = { 0.35, 0.15 }, accel = V(0, -8, 0), light = 1, colors = { "#fff4c2", "#ffb02e" } },
+			{ at = V(0, 4.6, 0), tex = STAR, rate = 18, life = { 0.8, 1.2 }, speed = { 2.5, 4 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, drag = 1.6, light = 1, colors = { "#ff4d6d", "#ffd54a", "#4dc3ff", "#b388ff", "#7cff9a" } },
+			{ at = V(0, 4.2, 0), tex = SPARK, rate = 8, life = { 1.6, 2.2 }, speed = { 0.4, 1.2 }, spread = 180, size = { 0.3, 0.1 }, accel = V(0, -2.5, 0), drag = 0.8, light = 0.9, colors = { "#fff1b8", "#ffc24a" } },
+			flatRing(FEET + 0.06, 2.4, { "#ffd54a", "#ff4d9a" }, 0.8),
+			disc({ "#7c4dff" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.4, width = 0.3, colors = { "#ffd54a", "#ff4d9a" }, spin = 0.3 },
+			{ y = 0.4, r = 2.7, width = 0.14, colors = { "#4dc3ff", "#b388ff" }, tilt = 26, spin = 0.5 },
+		},
+		crown = { n = 5, r = 0.8, colors = { "#ff4d6d", "#ffd54a", "#7cff9a", "#4dc3ff", "#b388ff" } },
+		orbits = {
+			{ n = 3, r = 2.5, y = 0.4, speed = 0.6, tilt = 26, emit = comet({ "#fff1b8", "#ff4d9a" }, 0.8, 1) },
+		},
+		trail = { width = 3, life = 0.9, colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

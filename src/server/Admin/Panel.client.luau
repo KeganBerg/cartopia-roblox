@@ -626,7 +626,7 @@ local KINDS = {
 	{ id = "banner", icon = "📢", label = "Banner" },
 	{ id = "season", icon = "🍂", label = "Season" },
 }
-local KIND_ICON: { [string]: string } = {}
+local KIND_ICON: { [string]: string } = { fireworks = "🎆" }
 for _, k in KINDS do
 	KIND_ICON[k.id] = k.icon
 end
@@ -766,6 +766,14 @@ local function pageLive(list: Instance, redraw: () -> ())
 		if call("liveStart", liveKind, liveMins, payload) then
 			liveMsg = ""
 			say(`{KIND_ICON[liveKind]} Live for {long}`)
+			redraw()
+		end
+	end)
+	-- New Year's Eve (shared/Fireworks): a test show over the Hub in every server, its midnight
+	-- 15 seconds from now, to watch it before Dec 31.
+	careful(row(list, 28), "🎆 Test the fireworks show (every server, in 15 s)", 420, function()
+		if call("liveStart", "fireworks", 5, {}) then
+			say("🎆 Fireworks in 15 seconds: go to the Hub's fountain!")
 			redraw()
 		end
 	end)

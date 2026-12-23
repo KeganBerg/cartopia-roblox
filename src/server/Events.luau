@@ -534,6 +534,26 @@ function Events.award(self: Events, userId: number, kind: string, title: string?
 	return true
 end
 
+-- Gives a title won outside the events (shared/Fireworks: "Class of 2027" for watching a New
+-- Year's Eve show), once: kept and worn. False if the record isn't loaded; true if it's theirs.
+function Events.giveTitle(self: Events, userId: number, title: string): boolean
+	local rec = self:_roll(userId)
+	if not rec or title == "" or #title > 40 then
+		return false
+	end
+	if table.find(rec.titles, title) then
+		return true
+	end
+	table.insert(rec.titles, title)
+	rec.title = title
+	self.dirty[userId] = self.dirty[userId] or self.mods.now()
+	self:save(userId, true)
+	if self.mods.changed then
+		self.mods.changed(userId)
+	end
+	return true
+end
+
 -- Shows a trophy (index into trophies, nil for none) and a title ("" for none, nil for automatic).
 function Events.equip(self: Events, userId: number, trophy: any, title: any): (boolean, string?)
 	local rec = self.recs[userId]
