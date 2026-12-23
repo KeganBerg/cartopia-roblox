@@ -3,7 +3,7 @@
 -- by server/LoginRewards). Over them the streak: 🔥 days in a row, the week's Streak Shield and a
 -- bar to the streak prizes at Day 7, 14 and 30. Seven big tiles in a row: days already taken are
 -- green with a tick, today's is gold and wiggles, Day 7 is the purple prize. One big CLAIM!
--- button; once claimed, tomorrow's card says TOMORROW with its countdown, and the TODAY row
+-- button; once claimed, tomorrow's card turns gold with its countdown, and the TODAY row
 -- (Daily Spin, goals, Daily Run, event, each with GO) takes the button's place. The 📅 button in the HUD's top-right row opens it, with a badge while today's
 -- reward waits; client/Popups/LoginRewards opens it by itself on the first login of the day.
 -- Kegan's rules: big bold words, big icons, few words.
@@ -182,9 +182,9 @@ function Login.open(ctx: any, arg: any?): Instance
 		end
 		local light = (state == "later" and not big) or state == "tomorrow"
 		local ink = if light then INK else Ui.WHITE
-		-- Tomorrow's card says so where its day would be (its countdown hangs under it).
-		local head = if state == "tomorrow" then "TOMORROW" else `DAY {step}`
-		Ui.text({ Name = "Day", Text = head, TextSize = if state == "tomorrow" then 19 else 24, TextColor3 = if state == "tomorrow" then Ui.WHITE else ink, Stroke = if light and state ~= "tomorrow" then nil else 2, StrokeColor = if state == "tomorrow" then Color3.fromHex("#b84300") else INK, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
+		-- Tomorrow's card: its gold colour, an orange day name and the countdown hanging under it say
+		-- "next" (the word TOMORROW doesn't fit a card on a phone at a readable size).
+		Ui.text({ Name = "Day", Text = `DAY {step}`, TextSize = 24, TextColor3 = if state == "tomorrow" then Ui.WHITE else ink, Stroke = if light and state ~= "tomorrow" then nil else 2, StrokeColor = if state == "tomorrow" then Color3.fromHex("#b84300") else INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3, Parent = face })
 		local chips = Shared.chips(step, level)
 		local main = chips[1]
 		-- The main prize: a big picture with its amount right under it.
@@ -272,10 +272,10 @@ function Login.open(ctx: any, arg: any?): Instance
 			})
 			local item = Shared.milestoneItems(i)[1]
 			picture(item.kind or "", item.icon, holder, 40, UDim2.fromScale(0.5, 0.5), 4)
-			local chip = Ui.new("Frame", { Name = "Day", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(62, 22), BackgroundColor3 = if won then Color3.fromHex("#2fae35") else INK, ZIndex = 5, Parent = holder }, {
+			local chip = Ui.new("Frame", { Name = "Day", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(70, 22), BackgroundColor3 = if won then Color3.fromHex("#2fae35") else INK, ZIndex = 5, Parent = holder }, {
 				Ui.corner(11),
 			})
-			Ui.text({ Text = if won then "✔" else `DAY {m.at}`, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = chip })
+			Ui.text({ Text = if won then "✔" else `DAY {m.at}`, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = chip })
 			local btn = Ui.new("TextButton", { Name = "Tap", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = holder })
 			btn.Activated:Connect(function()
 				local words = {}
@@ -424,36 +424,36 @@ function Login.open(ctx: any, arg: any?): Instance
 			slot:SetAttribute("Flat", true)
 			local _, face = Ui.shadowed({ Name = "Face", Size = UDim2.fromScale(1, 1), Parent = slot }, { radius = 16, stroke = 3, drop = 5, colors = if item.done then "loginTodayDone" else "loginLater", class = "TextButton" })
 			local look = TODAY_LOOK[item.id]
-			local block = Ui.new("Frame", { Name = "Pic", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = face }, {
-				Ui.corner(12),
+			local block = Ui.new("Frame", { Name = "Pic", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = face }, {
+				Ui.corner(11),
 				Ui.stroke(2.5, INK),
 				Ui.gradient(look[1], look[2]),
 			})
 			if item.id == "spin" then
-				Ui.text({ Text = "🎡", TextSize = 32, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = block })
+				Ui.text({ Text = "🎡", TextSize = 26, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = block })
 			else
-				local icon = Icons.draw(if item.id == "goals" then "goals" elseif item.id == "run" then "flag" else "trophy", block, 32, Ui.WHITE, Color3.fromHex(look[2]), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				local icon = Icons.draw(if item.id == "goals" then "goals" elseif item.id == "run" then "flag" else "trophy", block, 26, Ui.WHITE, Color3.fromHex(look[2]), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				for _, d in icon:GetDescendants() do
 					if d:IsA("GuiObject") then
 						d.ZIndex = 4
 					end
 				end
 			end
-			-- (A long label shrinks to fit its tile on a narrow screen.)
-			local label = Ui.text({ Name = "Label", Text = item.label, TextSize = 19, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 64, 0, 7), Size = UDim2.new(1, -70, 0, 22), TextScaled = true, ZIndex = 4, Parent = face })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = label })
+			-- One fixed size that fits the longest label (GOALS 0/3) 10px inside the tile.
+			Ui.text({ Name = "Label", Text = item.label, TextSize = 16, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 56, 0, 8), Size = UDim2.new(1, -66, 0, 20), ZIndex = 4, Parent = face })
 			if item.done then
-				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 64, 1, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
+				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
 					Ui.round(),
 				})
 				Ui.text({ Text = "✔", TextSize = 18, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = tick })
 			else
-				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 64, 1, -6), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
+				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
 					Ui.corner(10),
 					Ui.stroke(2, Color3.fromHex("#1f7a2a")),
 					Ui.gradient("#7be37b", "#2fae35"),
 				})
-				Ui.text({ Text = "GO", TextSize = 18, Stroke = 1.5, StrokeColor = Color3.fromHex("#1f5a22"), Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = go })
+				-- Luckiest Guy sits its capitals high in the line, so the word drops 1px to sit centred.
+				Ui.text({ Text = "GO", TextSize = 16, Stroke = 1.5, StrokeColor = Color3.fromHex("#1f5a22"), Position = UDim2.fromOffset(0, 1), Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = go })
 				if not nextTile then
 					nextTile = slot
 				end
