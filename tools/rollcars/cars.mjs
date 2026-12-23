@@ -197,4 +197,12 @@ export const ROLL_CARS = [
     power: 131, grip: 117, weight: 29, skill: 'slipstream', likes: ['diner', 'garage', 'motel'], colors: ['#1b2444', '#0b0e1a', '#e9dcb5'],
     shape: { len: 1.52, wid: 0.8, body: 0.22, lift: 0.08, cabinLen: 0.46, cabinH: 0.12, cabinZ: -0.2, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
   },
+  // The police chases' prize (Roblox only, Kegan's pick 2026-12-23; shared/Chase CAR): the
+  // Vandal, Meridian's most wanted getaway car, on a tenth five-star escape. PI 128. Never
+  // rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'vandal', name: 'Vandal', body: 'vandal', geo: 'vandalGeo', cls: 'muscle', price: 600000, unlockLevel: 1, event: true,
+    power: 139, grip: 125, weight: 26, skill: 'nitro', likes: ['hq', 'club', 'garage'], colors: ['#0d0d10', '#1c1c22', '#2a2a30'],
+    shape: { len: 1.48, wid: 0.82, body: 0.2, lift: 0.08, cabinLen: 0.6, cabinH: 0.12, cabinZ: -0.2, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
+  },
 ]
