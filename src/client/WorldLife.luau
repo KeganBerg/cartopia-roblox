@@ -2280,7 +2280,8 @@ local function buildStretch(g: Grid, folder: Folder, along: "x" | "z", line: num
 				-- or spread kept off them with room to spare. (The spot is picked beside this
 				-- road, but it can land on the road crossing it, a hub spoke or a countryside road.)
 				-- (Nor through a crossroads sign, shared/Signposts.grid.)
-				if RoadClear.blocked(p.X, p.Z, reach + 4) or SoccerField.covers(p.X, p.Z, 40) or Signposts.nearSmall(p.X, p.Z, reach + 3) then
+				-- (Nor in the Dragway's cell: its own woods grow there, client/DragwayLife.)
+				if RoadClear.blocked(p.X, p.Z, reach + 4) or SoccerField.covers(p.X, p.Z, 40) or Signposts.nearSmall(p.X, p.Z, reach + 3) or Dragway.inCell(p.X, p.Z) then
 					continue
 				end
 				if name == "tree" then

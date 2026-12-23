@@ -2632,6 +2632,27 @@ end
 type Wheel = { hub: BasePart, spin: { BasePart }, cabins: { { pin: Vector3, parts: { BasePart }, off: { CFrame } } }, rel: { CFrame }?, base: CFrame? }
 local WHEELS: { Wheel } = {}
 
+-- The everyday cars fans drive in and park (no buses, vans, trucks, bikes or boats), cheapest
+-- first. (The Dragway's car park takes them too, client/DragwayLife.)
+local poolCache: { any }? = nil
+local function parkPool(): { any }
+	if poolCache then
+		return poolCache
+	end
+	local BODIES = { compact = true, sedan = true, roadster = true, muscle = true, rally = true, hatch = true, suv = true, coupe = true, bubble = true, wagon = true, classic = true, offroad = true, super = true, wedge = true, lowrider = true }
+	local pool = {}
+	for _, c in data.CARS do
+		if not c.bucks and (c.price or 0) > 0 and c.price <= 30000 and c.colors and #c.colors > 0 and BODIES[c.body] then
+			table.insert(pool, c)
+		end
+	end
+	table.sort(pool, function(a, b)
+		return a.price < b.price
+	end)
+	poolCache = pool
+	return pool
+end
+
 local function fanZone()
 	local Z = R.FANZONE
 	local PLAZA = Color3.fromHex("#d8c7a6")
@@ -3106,17 +3127,7 @@ local function fanZone()
 	end
 
 	-- ---- The car parks ----
-	-- (The everyday cars fans drive in: no buses, vans, trucks, bikes or boats.)
-	local BODIES = { compact = true, sedan = true, roadster = true, muscle = true, rally = true, hatch = true, suv = true, coupe = true, bubble = true, wagon = true, classic = true, offroad = true, super = true, wedge = true, lowrider = true }
-	local pool = {}
-	for _, c in data.CARS do
-		if not c.bucks and (c.price or 0) > 0 and c.price <= 30000 and c.colors and #c.colors > 0 and BODIES[c.body] then
-			table.insert(pool, c)
-		end
-	end
-	table.sort(pool, function(a, b)
-		return a.price < b.price
-	end)
+	local pool = parkPool()
 	local LINE = Color3.fromHex("#f2f2ee")
 	for pi, P in R.PARKS do
 		local rng = Random.new(700 + pi)
@@ -4004,5 +4015,9 @@ end
 -- The raceway's people for the Hub Circuit's crowd (client/HubCircuit): a fan planned from a
 -- seed (personOf), their plain parts from afar (seatedNear) and the townspeople up close (build).
 Raceway.folk = { personOf = personOf, seatedNear = seatedNear, build = buildFolk }
+-- The team transporter (tiers "mid", "near", "fine", each adding to the one before) and the
+-- fans' cars, for the other tracks' paddocks and car parks (client/HubCircuit, client/DragwayLife).
+Raceway.transporter = transporter
+Raceway.parkPool = parkPool
 
 return Raceway
