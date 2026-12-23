@@ -42,34 +42,54 @@ local function fontOf(g)
 	return family, weights[enumName(f.Weight)] or 400
 end
 
--- Rough advance widths, as a share of the text size, for Fredoka One, Luckiest Guy (its lower
--- case is small capitals) and the plain sans faces (Builder Sans, Nunito).
-local function charWidth(ch, family)
-	local b = string.byte(ch)
-	if b and b >= 0xF0 then
-		return 1.15 -- emoji
-	elseif b and b >= 0xE2 and b < 0xF0 then
-		return 1.0 -- symbols (arrows, stars, gears)
-	elseif ch == " " then
-		return 0.26
-	elseif ch:match("[il%.,:;!|'1]") then
-		return 0.3
-	elseif ch:match("%d") then
-		return 0.58
-	elseif ch:match("[MWmw]") then
-		return 0.86
-	elseif family == "LuckiestGuy" then
-		return 0.59
-	elseif ch:match("%u") then
-		return if family == "FredokaOne" then 0.64 else 0.66
+-- Advance widths from Roblox's own fonts (tools/check/fontmetrics.json, measured from Studio's
+-- content/fonts by tools/check/fontmetrics.mjs), so text measured in a preview (TextService,
+-- AutomaticSize, the dumps) is as wide as in the game. Faces: "LuckiestGuy", "FredokaOne",
+-- "BuilderSans" (weight 400/500/700/800). Emoji are about 1.15 of the size; anything the table
+-- doesn't have, as wide as an M.
+local METRICS = (function()
+	local ok, faces = pcall(function()
+		local fs = require("@lune/fs")
+		local serde = require("@lune/serde")
+		return serde.decode("json", fs.readFile("tools/check/fontmetrics.json")).faces
+	end)
+	return if ok then faces else {}
+end)()
+
+local function faceOf(family, weight)
+	if family == "BuilderSans" or family == nil then
+		local w = weight or 700
+		local best = 400
+		for _, c in { 500, 700, 800 } do
+			if math.abs(c - w) < math.abs(best - w) then
+				best = c
+			end
+		end
+		return METRICS["BuilderSans-" .. best]
 	end
-	return if family == "FredokaOne" then 0.55 else 0.54
+	return METRICS[family] or METRICS["BuilderSans-700"]
 end
 
-local function textWidth(text, size, family)
+local function charWidth(ch, face)
+	local cp = utf8.codepoint(ch)
+	if cp == 0xFE0F or cp == 0x200D or (cp >= 0x1F3FB and cp <= 0x1F3FF) then
+		return 0
+	end
+	local adv = face and face.widths[ch]
+	if adv then
+		return adv / face.upm
+	end
+	if cp >= 0x1F000 or (cp >= 0x2600 and cp < 0x2800) then
+		return 1.15 -- emoji
+	end
+	return if face then (face.widths.M or face.upm * 0.8) / face.upm else 0.6
+end
+
+local function textWidth(text, size, family, weight)
+	local face = faceOf(family, weight)
 	local w = 0
 	for _, cp in utf8.codes(text) do
-		w += charWidth(utf8.char(cp), family) * size
+		w += charWidth(utf8.char(cp), face) * size
 	end
 	return w
 end
@@ -213,11 +233,11 @@ local function contentSize(g, ownW, ownH)
 	local l, r, t, b = padOf(g)
 	-- A text object sizes to its text; a TextButton with no text (a tappable row) to its children.
 	if isText(g) and g.Text ~= "" then
-		local family = fontOf(g)
+		local family, weight = fontOf(g)
 		local lines, widest = 0, 0
 		for line in (shownText(g) .. "\n"):gmatch("(.-)\n") do
 			lines += 1
-			widest = math.max(widest, textWidth(line, g.TextSize, family))
+			widest = math.max(widest, textWidth(line, g.TextSize, family, weight))
 		end
 		return widest + l + r, lines * g.TextSize * 1.2 + t + b
 	end
@@ -345,14 +365,50 @@ local function node(g, r)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
 		n.font, n.weight = fontOf(g)
+		-- TextScaled and its UITextSizeConstraint (Roblox picks the size; tools/check/textfit.mjs
+		-- works it out, the emulator doesn't).
+		if g.TextScaled then
+			n.scaled = true
+			local lim = child(g, "UITextSizeConstraint")
+			if lim then
+				n.textMax, n.textMin = lim.MaxTextSize, lim.MinTextSize
+			end
+		end
 		-- A UIPadding moves the letters inside the box (Ui.lift's, for one).
 		local tp = child(g, "UIPadding")
 		if tp then
 			n.textPad = { tp.PaddingLeft.Offset, tp.PaddingRight.Offset, tp.PaddingTop.Offset, tp.PaddingBottom.Offset }
 		end
+		-- A Ui.text display label (attribute AutoText) picks its face by size and lifts Luckiest
+		-- Guy's high capitals when code changes its text or size later, through property signals
+		-- Lune never fires: done here as client/Ui.luau's displayFont and centreText do live
+		-- (16px and up: Luckiest Guy lifted 0.14 of its size; under: Builder Sans Extra Bold).
+		if g:GetAttribute("AutoText") then
+			local big = g.TextScaled or g.TextSize >= 16
+			n.font, n.weight = if big then "LuckiestGuy" else "BuilderSans", if big then 400 else 800
+			local text = shownText(g)
+			local k = 0
+			if not g.TextScaled and g.TextSize >= 16 and enumName(g.TextYAlignment) == "Center" and string.find(text, "[%w%p]") then
+				k = math.floor(g.TextSize * 0.14 + 0.5)
+			elseif not string.find(text, "[%w%p]") then
+				k = g:GetAttribute("EmojiLift") or 0
+			end
+			local tp = n.textPad or { 0, 0, 0, 0 }
+			n.textPad = { tp[1], tp[2], k, -k }
+		end
 		if g:IsA("TextBox") and g.Text == "" then
 			n.text = g.PlaceholderText
 			n.textColor = hex(g.PlaceholderColor3)
+		end
+	end
+	-- (Any picture, keyed or not: tools/check/textfit.mjs counts it as something beside a label.)
+	-- (Lune has no default for Image on a picture whose Image was never set.)
+	if (g:IsA("ImageLabel") or g:IsA("ImageButton")) and g.ImageTransparency < 1 then
+		local ok, image = pcall(function()
+			return g.Image
+		end)
+		if ok and image ~= "" then
+			n.picture = true
 		end
 	end
 	if (g:IsA("ImageLabel") or g:IsA("ImageButton")) and g:GetAttribute("Key") then
@@ -391,6 +447,7 @@ local function node(g, r)
 	end
 	if g.ClipsDescendants or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") then
 		n.clip = true
+		n.scroll = g:IsA("ScrollingFrame") or nil
 	end
 	return n
 end
@@ -552,6 +609,10 @@ local function layout(g, r, barW)
 		local function shrink(c)
 			c.abs = { ax + (c.abs[1] - ax) * s, ay + (c.abs[2] - ay) * s, c.abs[3] * s, c.abs[4] * s }
 			c.textSize = c.textSize and c.textSize * s
+			c.k = (c.k or 1) * s
+			c.textPad = c.textPad and { c.textPad[1] * s, c.textPad[2] * s, c.textPad[3] * s, c.textPad[4] * s }
+			c.textMax = c.textMax and c.textMax * s
+			c.textMin = c.textMin and c.textMin * s
 			c.corner = c.corner and c.corner * s
 			c.stroke = c.stroke and { c.stroke[1] * s, c.stroke[2], c.stroke[3] }
 			c.textStroke = c.textStroke and { c.textStroke[1] * s, c.textStroke[2], c.textStroke[3] }

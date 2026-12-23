@@ -141,12 +141,25 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   if (process.env.FONTS) {
     for (const f of readdirSync(process.env.FONTS)) if (f.endsWith('.ttf')) { copyFileSync(join(process.env.FONTS, f), join(dir, f)); fonts.push(f.slice(0, -4)) }
   }
-  writeFileSync(join(dir, 'scene.html'), PAGE.replace('/*FONTS*/', fonts.map((f) => `@font-face{font-family:rbx-${f};src:url(${f}.ttf)}`).join('')).replace('window.FONTS=[]', 'window.FONTS=' + JSON.stringify(fonts)))
+  // GUI_FONTS=<dir>: Roblox's own Builder Sans (BuilderSans-Regular/Medium/Bold/ExtraBold.otf, from
+  // Studio's content/fonts) for screen text, so widths match the game instead of the Figtree stand-in.
+  let faces = fonts.map((f) => `@font-face{font-family:rbx-${f};src:url(${f}.ttf)}`).join('')
+  const builder = []
+  if (process.env.GUI_FONTS) {
+    for (const [w, n] of [[400, 'Regular'], [500, 'Medium'], [700, 'Bold'], [800, 'ExtraBold']]) {
+      const f = join(process.env.GUI_FONTS, `BuilderSans-${n}.otf`)
+      if (!existsSync(f)) continue
+      copyFileSync(f, join(dir, `BuilderSans-${n}.otf`))
+      faces += `@font-face{font-family:'Builder Sans';font-weight:${w};src:url(BuilderSans-${n}.otf)}`
+      builder.push(w)
+    }
+  }
+  writeFileSync(join(dir, 'scene.html'), PAGE.replace('/*FONTS*/', faces).replace('window.FONTS=[]', 'window.FONTS=' + JSON.stringify(fonts) + ';window.BUILDER=' + JSON.stringify(builder)))
   const server = createServer((q, r) => {
     const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname))
     try {
       const body = readFileSync(f)
-      r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.ttf') ? 'font/ttf' : 'text/html' })
+      r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.ttf') ? 'font/ttf' : f.endsWith('.otf') ? 'font/otf' : 'text/html' })
       r.end(body)
     } catch {
       r.writeHead(404).end()
@@ -211,6 +224,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
 import * as T from 'three'
 const S = window.SCENE
 for (const f of window.FONTS) await document.fonts.load('40px rbx-' + f)
+for (const w of window.BUILDER || []) await document.fonts.load(w + " 40px 'Builder Sans'")
 const W = innerWidth, H = innerHeight
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 renderer.setSize(W, H)
@@ -593,7 +607,7 @@ fonts.href = 'https://fonts.googleapis.com/css2?family=Fredoka+One&family=Figtre
 document.head.append(fonts)
 const ui = document.getElementById('ui')
 // Builder Sans (Roblox's own face) isn't on Google Fonts: Figtree is the closest stand-in here.
-const FAMILY = { BuilderSans: 'Figtree,system-ui,sans-serif', FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
+const FAMILY = { BuilderSans: (window.BUILDER && window.BUILDER.length ? "'Builder Sans'," : '') + 'Figtree,system-ui,sans-serif', FredokaOne: "'Fredoka One','Arial Rounded MT Bold',system-ui,sans-serif", Nunito: "Nunito,system-ui,sans-serif", Bangers: 'Bangers,sans-serif', LuckiestGuy: "'Luckiest Guy',sans-serif", Michroma: 'Michroma,sans-serif', Oswald: 'Oswald,sans-serif', Sarpanch: 'Sarpanch,sans-serif' }
 const rgba = (h, t = 0) => { const n = parseInt(h, 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + (1 - t).toFixed(3) + ')' }
 function fill(node) {
   if (node.bg == null || node.bgT >= 1) return null
@@ -663,6 +677,8 @@ function draw(node, into = ui, ox = 0, oy = 0) {
       if (l || r || tp || b) Object.assign(t.style, { position: 'relative', left: (l - r) / 2 + 'px', top: (tp - b) / 2 + 'px' })
     }
     el.append(t)
+    // TextScaled: sized after the fonts load (below), as Roblox picks it.
+    if (node.scaled) t.dataset.scaled = JSON.stringify([Math.min(100, node.textMax ?? 100), node.textMin ?? 1])
   }
   if (node.viewport && node.viewport.cam && node.viewport.parts.length && pw > 4 && ph > 4) {
     const img = document.createElement('img')
@@ -764,6 +780,17 @@ if (S.topbar) {
   ui.append(pill)
 }
 await document.fonts.ready
+// TextScaled labels: the biggest whole size (up to 100 or their UITextSizeConstraint) whose lines
+// fit the label's box, as Roblox draws them (the emulator leaves them at their TextSize).
+for (const t of document.querySelectorAll('span[data-scaled]')) {
+  const [max, min] = JSON.parse(t.dataset.scaled)
+  const box = t.parentElement.getBoundingClientRect()
+  for (let s = Math.floor(max); s >= Math.max(1, Math.ceil(min)); s--) {
+    t.style.fontSize = s + 'px'
+    const r = t.getBoundingClientRect()
+    if ((r.width <= box.width + 0.5 && r.height <= box.height + 0.5) || s <= min) break
+  }
+}
 await new Promise((r) => setTimeout(r, 300))
 window.DONE = true
 </script></body></html>`

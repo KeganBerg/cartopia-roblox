@@ -288,6 +288,8 @@ function Ui.text(props: { [string]: any }): TextLabel
 	-- Display text takes its face from its size, and again when code resizes it later.
 	local auto = not props.Body and props.FontFace == nil and props.Font == nil
 	if auto then
+		-- (Marked for the preview harness, tools/emulate/gui.luau, which gets no property signals.)
+		l:SetAttribute("AutoText", true)
 		local function pick()
 			l.FontFace = Ui.displayFont(if l.TextScaled then 99 else l.TextSize)
 		end
@@ -1191,6 +1193,26 @@ end
 
 function Ui.textWidth(text: string, size: number): number
 	return TextService:GetTextSize(Ui.translate(text), size, Ui.displayEnum(size), Vector2.new(10000, 1000)).X
+end
+
+-- The biggest whole text size, from `size` down to `minSize` (default 8), at which `text` is no wider
+-- than `width` (each line, when it has \n). `font` (an Enum.Font) measures another face; by default
+-- the display face Ui.text gives that size. For labels that must fit a fixed box without TextScaled
+-- (which can't lift Luckiest Guy's high capitals, and which previews can't show).
+function Ui.fitSize(text: string, size: number, width: number, minSize: number?, font: Enum.Font?): number
+	local low = minSize or 8
+	local s = math.floor(size)
+	while s > low do
+		local widest = 0
+		for _, line in string.split(Ui.translate(text), "\n") do
+			widest = math.max(widest, TextService:GetTextSize(line, s, font or Ui.displayEnum(s), Vector2.new(10000, 1000)).X)
+		end
+		if widest <= width then
+			return s
+		end
+		s -= 1
+	end
+	return low
 end
 
 -- One sizing scale for menu controls, so buttons stay in proportion across menus (phone first):

@@ -287,12 +287,13 @@ function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop:
 		-- The bonus as a round green sticker on the stage's corner.
 		if p.bonus > 0 then
 			local pct = `+{math.floor(p.bonus / p.bucks * 100 + 0.5)}%`
-			local sticker = Ui.new("Frame", { Name = "Bonus", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -36, 0, 34), Size = UDim2.fromOffset(58, 58), Rotation = 12, BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = face }, {
+			local sticker = Ui.new("Frame", { Name = "Bonus", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -36, 0, 34), Size = UDim2.fromOffset(62, 62), Rotation = 12, BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = face }, {
 				Ui.round(),
 				Ui.stroke(2.5),
 				Ui.gradient("#8ef05c", "#2fae35"),
 			})
-			Ui.text({ Text = pct, TextSize = 18, Size = UDim2.fromScale(1, 1), ZIndex = 7, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = sticker })
+			-- (Sized to sit inside the round sticker with room to spare: "+100%" at 18 touched its rim.)
+			Ui.text({ Text = pct, TextSize = Ui.fitSize(pct, 18, 46, 16), Size = UDim2.fromScale(1, 1), ZIndex = 7, Stroke = 1.5, StrokeColor = LINE, Shadow = 1.5, Parent = sticker })
 		end
 		-- What comes with it, for the player's level: coins and parts, bold, side by side.
 		local extras = Ui.new("Frame", { Position = UDim2.fromOffset(4, 146), Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1, Parent = face }, {

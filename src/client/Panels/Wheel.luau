@@ -596,19 +596,19 @@ function Wheel.open(ctx: any): Instance
 		local p = pct(wheel.wheelPct(s))
 		local pts = if ch < 110 then 16 else 18
 		local pillH = pts + 8
-		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(Ui.textWidth(p, pts) + 12, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
+		local pill = Ui.new("Frame", { Name = "Odds", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(Ui.textWidth(p, pts) + 16, pillH), BackgroundColor3 = Color3.fromHex("#0a0614"), BackgroundTransparency = 0.45, ZIndex = 15, Parent = card }, { Ui.corner(10) })
 		Ui.text({ Text = p, TextSize = pts, TextColor3 = Color3.fromHex("#ffe066"), Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 16, Parent = pill })
 		-- The amount or the name, big: on one line if it fits, else wrapped between words.
 		local text = sliceText(s)
 		local big = math.clamp(math.floor(ch * 0.17), 16, 22)
 		-- (Always the cards' title face, Luckiest Guy, even under its usual 16 minimum, so a long
 		-- name matches its neighbours instead of switching to Builder Sans.)
-		local ts = fitSize(text, cw - 8, big + 4, big, 16, Ui.TITLE_ENUM)
+		local ts = fitSize(text, cw - 12, big + 4, big, 16, Ui.TITLE_ENUM)
 		local nameH = big + 4
 		local squeeze = false
 		if not ts then
 			nameH = math.floor(ch * 0.3)
-			ts = fitSize(text, cw - 8, nameH, big, 10, Ui.TITLE_ENUM)
+			ts = fitSize(text, cw - 12, nameH, big, 10, Ui.TITLE_ENUM)
 			-- A long word on a small phone card: one line, shrunk to fit, never cut mid-word.
 			squeeze = ts == nil
 		end

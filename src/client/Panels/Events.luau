@@ -103,7 +103,18 @@ local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDi
 			Ui.round(),
 			Ui.stroke(2, INK),
 		})
-		Ui.text({ Text = string.upper(p.icon), TextSize = math.floor(size * 0.24), Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), ZIndex = z + 1, Parent = tag })
+		-- The title's words fitted inside the tag with room at both ends (FROSTBITE and CROWN
+		-- CHASER ran past it): two words go on two lines when that lets them be bigger.
+		local words = string.upper(p.icon)
+		local room = size - 12
+		local one = Ui.fitSize(words, math.floor(size * 0.24), room, 8)
+		local twoText = string.gsub(words, " ", "\n", 1)
+		local two = if twoText ~= words then Ui.fitSize(twoText, math.floor(size * 0.24), room, 8) else 0
+		if two > one then
+			words, one = twoText, two
+			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.62))
+		end
+		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), ZIndex = z + 1, Parent = tag })
 		return tag
 	elseif p.kind == "aura" then
 		local ring = Ui.new("Frame", { Name = "Aura", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex(ev.color), BackgroundTransparency = 0.15, ZIndex = z, Parent = parent }, {

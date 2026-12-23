@@ -95,8 +95,10 @@ end)
 
 -- Text is measured with the same estimate the screen dumps use (tools/emulate/gui.luau).
 pcall(roblox.implementMethod, "TextService", "GetTextSize", function(_, text, size, font)
-	local family = if font == roblox.Enum.Font.FredokaOne then "FredokaOne" elseif font == roblox.Enum.Font.LuckiestGuy then "LuckiestGuy" else "BuilderSans"
-	return roblox.Vector2.new(require("./gui").textWidth(text, size, family), size)
+	local F = roblox.Enum.Font
+	local family = if font == F.FredokaOne then "FredokaOne" elseif font == F.LuckiestGuy then "LuckiestGuy" else "BuilderSans"
+	local weight = if font == F.BuilderSansExtraBold then 800 elseif font == F.BuilderSansBold then 700 elseif font == F.BuilderSansMedium then 500 else 400
+	return roblox.Vector2.new(require("./gui").textWidth(text, size, family, weight), size)
 end)
 
 -- JSON, with Lune's serde (the Hall of Fame reads its winners from an attribute: client/HallOfFame).
