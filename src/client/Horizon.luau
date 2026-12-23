@@ -667,7 +667,9 @@ end
 -- the mountain range filled in piece by piece with pale gaps along the skyline (Studio, 2026-12-23,
 -- empty download cache; asking for them sooner didn't help). So a new copy's meshes are hidden
 -- until every one is in (or REVEAL_WAIT seconds), then shown together: faded in over REVEAL_FADE
--- the first time. On a device that has played before they're all in already and it shows at once.
+-- the first time. (Studio, 2026-12-23: all in and faded in ~10 s after it's drawn on a first
+-- visit, ~2.3 s on a device that has played before, never a partial range; the fade costs ~2 ms a
+-- frame for its 0.8 s.)
 -- Its plain parts (the meadow apron) show straight away; the far trees keep their own show/hide.
 local REVEAL_WAIT = 15
 local REVEAL_FADE = 0.8
