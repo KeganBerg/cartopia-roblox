@@ -2710,6 +2710,20 @@ do
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
 		shot("m-hud", nil, pw, ph)
+		-- (HUD_GROUPS=1: each top-right group's tray open, client/Hud GROUPS.)
+		if process.env.HUD_GROUPS then
+			for _, id in { "Rewards", "Play" } do
+				local tray = hud.gui:FindFirstChild(id .. "Tray", true)
+				if tray then
+					hud.ctx.closeGroups()
+					tray.Visible = true
+					hud.ctx.foldKeys()
+					tray.Visible = true
+					shot("m-hud-" .. string.lower(id), nil, pw, ph)
+				end
+			end
+			hud.ctx.closeGroups()
+		end
 		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
 		if process.env.EXPLORE then
 			player:SetAttribute("ExploringCatacombs", true)
