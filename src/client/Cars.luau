@@ -201,7 +201,10 @@ local function listItem(parent: Instance, order: number, model: string, color: s
 	local ink = if dim then Color3.fromHex("#78849a") else LINE
 	local hasSub = #sub > 0
 	local nameW = -80 - (if right then 52 elseif owned then 26 else 0)
-	Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextYAlignment = if hasSub then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center, Position = UDim2.fromOffset(74, 3), Size = UDim2.new(1, nameW, 0, if hasSub then 32 else h - 8), ZIndex = 3, Parent = b })
+	-- (A name too long for one line shrinks until its two lines fit the space, up to 16px: at 16
+	-- two lines spilled over the row's top edge.)
+	local nameLabel = Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 16, TextScaled = true, TextColor3 = ink, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextYAlignment = if hasSub then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center, Position = UDim2.fromOffset(74, 3), Size = UDim2.new(1, nameW, 0, if hasSub then 32 else h - 8), ZIndex = 3, Parent = b })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 11, Parent = nameLabel })
 	if hasSub then
 		Kit.line(b, sub, 14, { color = if dim then Color3.fromHex("#5f6f86") else LINE, align = "left" }, { Position = UDim2.fromOffset(74, 36), Size = UDim2.new(1, -80, 0, 20) })
 	end
@@ -998,7 +1001,8 @@ function Cars.open(ctx: any, tab: any): Instance
 				Ui.stroke(2.5, Ui.BLUE).Parent = b
 			end
 			Kit.icon(t[1], b, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4) })
-			Ui.text({ Text = t[2], Body = true, Weight = "heavy", TextSize = 13, TextColor3 = if on then LINE else Color3.fromHex("#3d5272"), Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = b })
+			-- (10px: "Upgrades" at 13 ran past its tab's edges; every tab's word is the same size.)
+			Ui.text({ Text = t[2], Body = true, Weight = "heavy", TextSize = 10, TextColor3 = if on then LINE else Color3.fromHex("#3d5272"), Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = b })
 			b.Activated:Connect(function()
 				if garageTab ~= t[1] then
 					HatShop.reset()

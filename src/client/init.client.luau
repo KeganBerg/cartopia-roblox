@@ -69,6 +69,8 @@ require(script.CityProps).start()
 require(script.Raceway).start()
 -- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
 require(script.HubCircuit).start()
+-- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
+require(script.DragwayLife).start()
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 -- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).

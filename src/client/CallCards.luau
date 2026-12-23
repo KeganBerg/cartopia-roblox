@@ -105,7 +105,8 @@ function CallCards.draw(parent: Instance, ctx: any, onCrates: () -> (), redraw: 
 		local foot = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = b }, {
 			Ui.new("UIGradient", { Rotation = 90, Color = Ui.seq("#060a1a", "#060a1a"), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.15), NumberSequenceKeypoint.new(1, 0.15) }) }),
 		})
-		Ui.text({ Text = c.name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 8), Size = UDim2.new(1, -6, 0, 16), ZIndex = 4, Parent = foot })
+		-- (Shrunk to sit inside the card with room at both ends: "Christmas Tree" was cut short.)
+		Ui.text({ Text = c.name, TextSize = Ui.fitSize(c.name, 11, 66, 9), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(3, 8), Size = UDim2.new(1, -6, 0, 16), ZIndex = 4, Parent = foot })
 		local mark = if c.id == on then "✔" elseif have then "" else "🔒"
 		if mark ~= "" then
 			Ui.text({ Name = "Mark", Text = mark, TextSize = 14, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(20, 20), ZIndex = 6, Parent = b })

@@ -88,7 +88,9 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 	face.Selectable = false
 	Kit.popIn(card)
 	local y = 18
-	Ui.text({ Name = "Title", Text = `💀 {HEADS[id] or q.name}`, TextSize = 28, TextColor3 = H2, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 32), Parent = face })
+	-- (Sized to fit the card: "Drowned Crypts cleared!" at 28 ran past both edges.)
+	local head = `💀 {HEADS[id] or q.name}`
+	Ui.text({ Name = "Title", Text = head, TextSize = Ui.fitSize(head, 28, W - 40, 16), TextColor3 = H2, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 32), Parent = face })
 	y += 40
 	local burstAt: GuiObject = face
 	if def then

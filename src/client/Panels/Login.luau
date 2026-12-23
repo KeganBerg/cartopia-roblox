@@ -122,7 +122,9 @@ function Login.open(ctx: any, arg: any?): Instance
 		Ui.gradient("#fff3c4", "#ffc23a"),
 	})
 	local shieldIcon = Ui.text({ Name = "Icon", Text = "🛡️", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = shield })
-	local streak = Ui.text({ Name = "Text", Text = "", TextSize = 28, TextColor3 = Color3.fromHex("#ff7a00"), Stroke = 2.5, StrokeColor = INK, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 54, 0, 28), Size = UDim2.fromOffset(300, 38), Parent = top })
+	-- Luckiest Guy stands its capitals ~15% of the line above the middle (shared/SignText), so the
+	-- line drops 4px to sit level with the shield's middle and the streak bar.
+	local streak = Ui.text({ Name = "Text", Text = "", TextSize = 28, TextColor3 = Color3.fromHex("#ff7a00"), Stroke = 2.5, StrokeColor = INK, Shadow = 2, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 54, 0, 32), Size = UDim2.fromOffset(300, 38), Parent = top })
 	local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 372, 0, 28), Size = UDim2.new(1, -372 - 34, 0, 14), BackgroundColor3 = Color3.fromHex("#d3dcec"), Parent = top }, {
 		Ui.round(),
 	})

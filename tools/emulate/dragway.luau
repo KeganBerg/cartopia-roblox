@@ -35,6 +35,31 @@ for _, d in game.Workspace:GetDescendants() do
 		end
 	end
 end
+-- LIFE="x,y,z" (PHONE=1 for phone reaches): the woods, crowd, cars and trucks (client/DragwayLife)
+-- as seen from there, drawn too.
+if process.env.LIFE then
+	local Instance0 = roblox.Instance
+	local players0 = game:GetService("Players")
+	if not players0.LocalPlayer then
+		local pl = Instance0.new("Player")
+		pl.Name = "Player1"
+		pl.UserId = 1
+		players0.LocalPlayer = pl
+		pl.Parent = players0
+	end
+	emu.require(RS.Shared.Models.Builder).previewMeshes = true
+	local ex, ey, ez = string.match(process.env.LIFE, "([%-%d.]+),([%-%d.]+),([%-%d.]+)")
+	local Life = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.DragwayLife)
+	local folder, n = Life._preview(Vector3.new(tonumber(ex), tonumber(ey), tonumber(ez)), process.env.PHONE ~= nil)
+	local count = 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(parts, Gui.partOf(d))
+			count += 1
+		end
+	end
+	print(`dragway life: {n} pieces, {count} parts`)
+end
 fs.writeFile("build/dragway.json", serde.encode("json", { parts = parts }))
 print(`dragway: {#parts} parts drawn`)
 local function w(u, y, s)

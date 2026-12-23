@@ -973,7 +973,8 @@ function Roll.open(ctx: any): Instance
 				stroke.Parent = f
 				-- The tier's colour as a pill along the bottom, with the item's "1 in X" on it.
 				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = f }, { Ui.corner(11) })
-				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 3), ZIndex = 5, Parent = band })
+				-- (Ui.text lifts Luckiest Guy's high capitals to the middle itself: no extra drop.)
+				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = band })
 				tile = { frame = f, stroke = stroke, band = band, odds = odds }
 				tiles[i] = tile
 			end
