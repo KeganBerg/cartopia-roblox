@@ -37,6 +37,9 @@ local Wanted = require(script.Parent:WaitForChild("Wanted")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 
 local Police = {}
+-- (Previews: the player's root and whether they're driving, instead of the real player's.)
+Police._where = nil :: (() -> (any, boolean))?
+Police._clock = nil :: (() -> number)?
 
 local HIDDEN = CFrame.new(0, -10000, 0)
 local PATROL = 2 -- police cars cruising near the player when nobody's wanted (phones: 1)
@@ -107,6 +110,12 @@ local lastPos: Vector3? = nil
 local garages: { { number } }? = nil
 local lastLight: { [string]: any } = {}
 
+-- Seconds, for the chase's timers (previews run their own clock).
+local function clockNow(): number
+	local f = Police._clock
+	return if f then f() else os.clock()
+end
+
 local function phone(): boolean
 	return Detail.low()
 end
@@ -133,6 +142,10 @@ end
 
 -- The player's root and whether they're at the wheel.
 local function where(): (BasePart?, boolean)
+	local fake = Police._where
+	if fake then
+		return fake()
+	end
 	local c = me.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	return root, CarDrive.isActive() and me:GetAttribute("Driving") == true
@@ -140,6 +153,9 @@ end
 
 -- Whether a chase may happen now (anywhere it may, crimes count).
 local function allowed(root: BasePart?): boolean
+	if Police._where then
+		return root ~= nil
+	end
 	if not root or not Prefs.get().chases or RaceLock.active() then
 		return false
 	end
@@ -180,7 +196,7 @@ end
 local ray: RaycastParams? = nil
 local rayAt = -1
 local function sightParams(): RaycastParams
-	local now = os.clock()
+	local now = clockNow()
 	local r = ray or RaycastParams.new()
 	if now - rayAt > 1 then
 		rayAt = now
@@ -378,8 +394,44 @@ local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
+-- What to steer for on the way to gx, gz: itself if it's along the street the car is on (or
+-- near), else the crossing ahead on this street first, where it turns.
+local function carrot(d: any, c: Cop, gx: number, gz: number): (number, number)
+	local lx, lz = CityStreets.toLocal(d, c.x, c.z)
+	local tx, tz = CityStreets.toLocal(d, gx, gz)
+	if math.abs(tx - lx) < 24 or math.abs(tz - lz) < 24 or (tx - lx) ^ 2 + (tz - lz) ^ 2 < 60 * 60 then
+		return gx, gz
+	end
+	local i, j = Chase.crossing(d, lx, lz)
+	local xi, zj = d.xs[i], d.zs[j]
+	local onX = math.abs(lx - xi) < math.abs(lz - zj) -- on the street along z (x = xi)
+	local cx, cz
+	if onX then
+		-- Along z to the crossing toward the goal's side.
+		local best, bz = math.huge, zj
+		for _, z in d.zs do
+			local dz = math.abs(z - lz) + math.abs(tz - z)
+			if dz < best then
+				best, bz = dz, z
+			end
+		end
+		cx, cz = xi, bz
+	else
+		local best, bx = math.huge, xi
+		for _, x in d.xs do
+			local dx = math.abs(x - lx) + math.abs(tx - x)
+			if dx < best then
+				best, bx = dx, x
+			end
+		end
+		cx, cz = bx, zj
+	end
+	return CityStreets.toWorld(d, cx, cz)
+end
+
 -- One police car's frame: steer for gx, gz at up to `top`, then kept on the street.
 local function drive(d: any, c: Cop, gx: number, gz: number, top: number, dt: number)
+	gx, gz = carrot(d, c, gx, gz)
 	local want = math.atan2(gx - c.x, gz - c.z)
 	local diff = wrap(want - c.a)
 	local rate = 3.2 - math.clamp(c.speed / 120, 0, 1) * 1.4
@@ -690,7 +742,7 @@ local function setStars(n: number)
 	state.stars = n
 	state.bounty = bountyOf(n)
 	if was == 0 and n > 0 then
-		state.since = os.clock()
+		state.since = clockNow()
 		send("start")
 		for i = 2, n do
 			send("star", i)
@@ -735,7 +787,7 @@ local function crime(p: Vector3)
 	if not root or not allowed(root) or not district then
 		return
 	end
-	local now = os.clock()
+	local now = clockNow()
 	if now - lastCrime < Chase.CRIME_GAP then
 		return
 	end
@@ -757,7 +809,7 @@ local function copHit(c: Cop, closing: number, nx: number, nz: number)
 	c.pushX += nx * push
 	c.pushZ += nz * push
 	c.speed *= 0.55
-	local now = os.clock()
+	local now = clockNow()
 	if closing > 14 and now - c.hitAt > 2 then
 		c.hitAt = now
 		crime(Vector3.new(c.x, if district then district.y else 0, c.z))
@@ -866,7 +918,7 @@ local spikedTill = 0
 
 local function step(dt: number)
 	local root, driving = where()
-	local now = os.clock()
+	local now = clockNow()
 	local eye = (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position) or Vector3.zero
 	local ok = allowed(root)
 	-- (In a chase, wherever they are over the city: up a car park's ramps or down in a tunnel too.)
@@ -942,6 +994,7 @@ local function step(dt: number)
 	local phase = math.floor(now * 6) % 2 == 0
 	local copTop = Chase.copTop(top, math.max(1, state.stars))
 	local sirenDone = false
+	local carsNow = if chasing < #cops then WorldLife.cityCars() else {}
 	for i = #cops, 1, -1 do
 		local c = cops[i]
 		local dx, dz = p.X - c.x, p.Z - c.z
@@ -974,7 +1027,18 @@ local function step(dt: number)
 				wp = c.route[1]
 			end
 			if wp then
-				drive(d, c, wp[1], wp[2], PATROL_SPEED, dt)
+				-- (Patrolling, it waits behind the city's cars rather than shoving them.)
+				local cap = PATROL_SPEED
+				local fx, fz = math.sin(c.a), math.cos(c.a)
+				for _, q in carsNow do
+					local ox, oz = q.X - c.x, q.Z - c.z
+					local fwd = ox * fx + oz * fz
+					if fwd > 0 and fwd < 26 and math.abs(ox * fz - oz * fx) < 5 then
+						cap = 0
+						break
+					end
+				end
+				drive(d, c, wp[1], wp[2], cap, dt)
 			end
 			lights(c, false, phase)
 		else
@@ -1210,7 +1274,11 @@ Police._step = step
 Police._state = state
 Police._cops = cops
 Police._blocks = blocks
+Police._ahead = ahead
 Police._crime = crime
 Police._setStars = setStars
+Police._heli = function(): any
+	return heli
+end
 
 return Police

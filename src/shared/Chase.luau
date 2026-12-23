@@ -305,12 +305,17 @@ function Chase.route(d: any, x0: number, z0: number, x1: number, z1: number): { 
 		table.insert(out, 1, { d.xs[i], d.zs[j] })
 		n = prev[n]
 	end
-	-- (The first crossing is where it starts from: skipped when it's behind or it's already there.)
+	-- (The first crossing is where it starts from: skipped when it's already there, or already on
+	-- the street from it to the next one, past it. From a street across that one, it's kept: the
+	-- way turns there.)
 	if #out > 2 then
 		local f, s = out[1], out[2]
 		local ax, az = s[1] - f[1], s[2] - f[2]
 		local bx, bz = x0 - f[1], z0 - f[2]
-		if ax * bx + az * bz > 0 or (bx * bx + bz * bz) < 30 * 30 then
+		local len = math.sqrt(ax * ax + az * az)
+		local along = (ax * bx + az * bz) / math.max(1e-6, len)
+		local off = math.abs(ax * bz - az * bx) / math.max(1e-6, len)
+		if (bx * bx + bz * bz) < 30 * 30 or (along > 0 and off < 30) then
 			table.remove(out, 1)
 		end
 	end

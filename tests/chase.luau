@@ -97,6 +97,13 @@ return function(test)
 		end
 	end)
 
+	test("chase: from a street across the way, the route turns at the crossing first", function()
+		local d = CityStreets.MERIDIAN
+		local x0, z0 = d.xs[10] - 87, d.zs[2] + 9
+		local r = Chase.route(d, x0, z0, d.xs[10] + 6, d.zs[3] + 140)
+		assert(r[1][1] == d.xs[10] and r[1][2] == d.zs[2], `turns at the crossing first, not {r[1][1]},{r[1][2]}`)
+	end)
+
 	-- server/Chase: what it takes from the client, and what it pays.
 	local Server = require("../src/server/Chase")
 	local function newServer()

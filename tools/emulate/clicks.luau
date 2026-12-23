@@ -2736,6 +2736,10 @@ do
 		if process.env.TOP_SHOTS then
 			_G.topShots(hud, player, pw or 1280, ph or 800)
 		end
+		-- CHASE_SHOTS=1: a police chase's WANTED bar, its meters and its cards (tools/emulate/chaseshots).
+		if process.env.CHASE_SHOTS then
+			require("./chaseshots")(emu, signalFor, hud, player, shot, pw, ph)
+		end
 		-- OVERLAPS=1: what can sit on top of what (tools/emulate/overlaps.luau): the HUD, then
 		-- the HUD with every group shown, then each menu and pop-up over it. Exits after.
 		if process.env.OVERLAPS then
