@@ -113,6 +113,7 @@ local function shade(hex: string, k: number): string
 	local r, g, b = tonumber(string.sub(hex, 2, 3), 16) :: number, tonumber(string.sub(hex, 4, 5), 16) :: number, tonumber(string.sub(hex, 6, 7), 16) :: number
 	return string.format("#%02x%02x%02x", math.clamp(math.floor(r * k), 0, 255), math.clamp(math.floor(g * k), 0, 255), math.clamp(math.floor(b * k), 0, 255))
 end
+Catacombs.shade = shade
 
 -- A writer of pieces in a frame: origin (fx, fy, fz), turned `yaw` about y. put(list, n, s, a, y,
 -- l, w, h, d, c, m, o): a along the frame's x, l along its z; o: more fields (ry, rx, rz turn the
@@ -332,6 +333,7 @@ local function candle(list: { Piece }, f: Frame, a: number, y: number, l: number
 		put(list, f, "FlameHeart", "Egg", a, y + h + 0.19, l, 0.08, 0.18, 0.08, "#fff3c8", "Neon", { fine = true })
 	end
 end
+Catacombs.candle = candle
 
 -- One bone model (shared/BoneShapes) in frame f, its origin at (a, y, l), scaled sx along a, sy up
 -- and sz along l (each 1: as modelled), turned ry about y.
@@ -459,6 +461,7 @@ local function plaque(list: { Piece }, f: Frame, a: number, y: number, text: str
 	put(list, f, "PlaqueRim", "Block", a, y - ph / 2 - 0.1, 0.15, pw + 0.4, 0.2, 0.35, "#7e7562", "Limestone", { fine = true })
 	put(list, f, "PlaqueRim", "Block", a, y + ph / 2 + 0.1, 0.15, pw + 0.4, 0.2, 0.35, "#7e7562", "Limestone", { fine = true })
 end
+Catacombs.plaque = plaque
 
 -- A page pinned or propped up (frame +l out of the wall), handwritten.
 local function page(list: { Piece }, f: Frame, a: number, y: number, l: number, text: string, w: number?, h: number?)
@@ -515,6 +518,7 @@ local function rubble(list: { Piece }, f: Frame, a: number, l: number, seed: num
 		put(list, f, "Rubble", "Block", a + math.cos(ang) * r, s * 0.35, l + math.sin(ang) * r, s * 1.3, s * 0.8, s, colour or STONE, "Limestone", { ry = ang, rz = (hash(seed, k, 14) - 0.5) * 0.5, fine = k > 2 })
 	end
 end
+Catacombs.rubble = rubble
 
 -- ---------------------------------------------------------------------------------------------
 -- The lore: Silas's brother Elias went down with the Gravediggers' Guild and never came back up.
@@ -1812,6 +1816,7 @@ local function mourner(out: { Piece }, f: Frame, seed: number)
 	sput(out, f, "Lichen", "Block", 0.3, 3.2, 0.62, 0.7, 1.4, 0.06, "#4a5a3a", "Grass", { rx = -0.12, t = 0.3, fine = true })
 	candle(out, f, 0.95 * K, 1.47 * K, K, 0.7 + hash(seed, 1, 1) * 0.4, true, true)
 end
+Catacombs.mourner = mourner
 
 -- A stone sarcophagus sunk askew in the water, its carved lid cracked.
 local function sunkTomb(out: { Piece }, f: Frame, a: number, l: number, yaw: number, tilt: number)
@@ -1822,6 +1827,7 @@ local function sunkTomb(out: { Piece }, f: Frame, a: number, l: number, yaw: num
 	put(out, g, "TombCross", "Block", -1.2, 0.93, 0, 2.6, 0.06, 0.4, "#5a5448", "Limestone", { rz = tilt, fine = true })
 	put(out, g, "TombCross", "Block", -1.2, 0.935, 0, 0.4, 0.06, 1.8, "#5a5448", "Limestone", { rz = tilt, fine = true })
 end
+Catacombs.sunkTomb = sunkTomb
 
 local function level2(): { Piece }
 	local out: { Piece } = {}
@@ -2079,6 +2085,7 @@ local function barrel(out: { Piece }, f: Frame, a: number, l: number, h: number,
 	end
 	put(out, f, "BarrelLid", "Cylinder", a, h + 0.02, l, 0.06, d - 0.2, d - 0.2, WOOD_DARK, "WoodPlanks", { rz = HALF_PI, fine = true })
 end
+Catacombs.barrel = barrel
 
 -- A crate of rough planks: a box with corner posts and a cross brace on two sides.
 local function crate(out: { Piece }, f: Frame, a: number, y: number, l: number, k: number, yaw: number)
@@ -2091,6 +2098,7 @@ local function crate(out: { Piece }, f: Frame, a: number, y: number, l: number, 
 		put(out, cf, "CrateBrace", "Block", 0, k / 2, e * (k / 2 + 0.04), k * 1.25, 0.28, 0.08, "#5a3f24", "Wood", { rz = 0.785 * e, fine = true })
 	end
 end
+Catacombs.crate = crate
 
 -- A brazier on three legs: an iron bowl of glowing coals with a fire that lights the room.
 local function brazier(out: { Piece }, f: Frame, a: number, l: number, colour: string?, range: number?)
@@ -2107,6 +2115,7 @@ local function brazier(out: { Piece }, f: Frame, a: number, l: number, colour: s
 	end
 	put(out, f, "BrazierFire", "Egg", a, 3.95, l, 0.77, 1.27, 0.77, colour or "#ff8a2a", "Neon", { t = 0.5, fx = "flame", light = { colour = colour or "#ff9a3c", range = range or 30, brightness = 1.5, flicker = true } })
 end
+Catacombs.brazier = brazier
 
 -- An iron ring chandelier hung on a chain from the ceiling (y0) at height y: spokes, eight
 -- candles, and the warm light it throws over a room.
@@ -2128,6 +2137,7 @@ local function chandelier(out: { Piece }, f: Frame, a: number, l: number, y0: nu
 	end
 	put(out, f, "ChandGlow", "Block", a, y - 0.5, l, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb45a", range = 40, brightness = 1.3, flicker = true } })
 end
+Catacombs.chandelier = chandelier
 
 -- A tattered banner hung from an iron rod (frame +l out of the wall), top at y: a gold-edged cloth
 -- with the Guild's skull and crossed bones, its foot torn into uneven tails.
@@ -2156,6 +2166,7 @@ local function banner(out: { Piece }, f: Frame, a: number, y: number, w: number,
 	end
 	skull(out, f, a, ey, 0.5, 0.9, "#d8ccab", 0, true)
 end
+Catacombs.banner = banner
 
 -- A weapon rack against a wall (frame +l out of it): a frame of posts and rails, spears, an axe
 -- and a sword standing in it.
@@ -2176,6 +2187,7 @@ local function weaponRack(out: { Piece }, f: Frame, a: number, l: number)
 	put(out, f, "Guard", "Block", a + 2.32, 3.35, l + 0.3, 1, 0.14, 0.16, "#6a5a3a", "Metal", { rz = -0.12, fine = true })
 	put(out, f, "Grip", "Cylinder", a + 2.38, 3.85, l + 0.3, 0.9, 0.16, 0.16, "#3a2618", "Leather", { rz = HALF_PI - 0.12, fine = true })
 end
+Catacombs.weaponRack = weaponRack
 
 -- A hanging cage on a chain (bottom at y): a ring top and bottom, bars round, a skull inside.
 local function cage(out: { Piece }, f: Frame, a: number, l: number, y0: number, y: number)
@@ -2190,6 +2202,7 @@ local function cage(out: { Piece }, f: Frame, a: number, l: number, y0: number, 
 	skull(out, f, a + 0.3, y + 0.55, l + 0.2, 0.8, BONE_OLD, 0.6, true)
 	bone(out, f, a - 0.3, y + 0.32, l - 0.2, 1.8, 0.9, BONE_OLD, true)
 end
+Catacombs.cage = cage
 
 local function level3(): { Piece }
 	local out: { Piece } = {}
@@ -3311,6 +3324,7 @@ local function finishPieces(out: { Piece })
 		table.insert(out, h :: any)
 	end
 end
+Catacombs.finishPieces = finishPieces
 
 local function boostLights(level: number, out: { Piece })
 	local k = Catacombs.LIGHT_BOOST[level] or 1
@@ -3381,6 +3395,7 @@ local function boostLights(level: number, out: { Piece })
 		end
 	end
 end
+Catacombs.boostLights = boostLights
 
 -- Walls of the level's fog colour round its whole footprint (always built, being big): past the
 -- streamed chunks a long corridor showed the sky at its far end (audit, 2026-12-20).
