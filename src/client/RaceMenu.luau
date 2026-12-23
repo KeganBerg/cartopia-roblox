@@ -1469,7 +1469,10 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local bossCi = if p.mode == "campaign" then RaceUnlockUi.bossRace(store.useGame.getState().campaign, p.which) else nil
 		local stripH = if bossCi then (if small then 46 else 64) else 0
 		local ch = H - BTN - chipsH - 2 * G - 8 - (if bossCi then stripH + 10 else 0)
-		local cw = (W - 50) / 2
+		-- The gap between the cards fits the VS with room either side (it never touches a card).
+		local vsSize = if small then 34 else 46
+		local vsW = math.ceil(Ui.textWidth("VS", vsSize)) + 8
+		local cw = (W - vsW - 2 * 14) / 2
 		local cfw, cfh = cw - 2 * INSET, ch - 2 * INSET
 		-- You.
 		local you = K.tile({ pos = UDim2.fromOffset(0, 0), size = UDim2.fromOffset(cw, ch) }, "You", nil)
@@ -1483,7 +1486,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		K.burst(you, { c = BURST.mine, w = cfw, h = cfh, cars = if car then { { model = car.model, color = car.color } } else {}, yaw = -34, area = { PAD, PAD + 34, cfw - PAD, cfh - youFoot } })
 		-- VS between them.
-		Ui.text({ Name = "VS", Text = "VS", TextSize = if small then 34 else 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, ch / 2), Size = UDim2.fromOffset(70, 56), TextColor3 = Color3.fromHex("#ffd84a"), Stroke = 4, Shadow = 3, ZIndex = 30, Parent = page })
+		Ui.text({ Name = "VS", Text = "VS", TextSize = vsSize, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, ch / 2), Size = UDim2.fromOffset(vsW, vsSize + 10), TextColor3 = Color3.fromHex("#ffd84a"), Stroke = 4, Shadow = 3, ZIndex = 30, Parent = page })
 		-- Them: the rival's car, else the race's name in the mode's colours.
 		local them = K.tile({ pos = UDim2.fromOffset(W - cw, 0), size = UDim2.fromOffset(cw, ch) }, "Them", nil)
 		local mc = BURST[p.mode] or BURST.quick
