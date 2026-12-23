@@ -662,6 +662,82 @@ local function farTrees(land: Model?, dt: number)
 	end
 end
 
+-- A MeshPart shows nothing until its mesh has downloaded. On a player's first visit (nothing
+-- downloaded yet) the far land's ~1,250 meshes took 5-10 s after the loading screen to come in, so
+-- the mountain range filled in piece by piece with pale gaps along the skyline (Studio, 2026-12-23,
+-- empty download cache; asking for them sooner didn't help). So a new copy's meshes are hidden
+-- until every one is in (or REVEAL_WAIT seconds), then shown together: faded in over REVEAL_FADE
+-- the first time. On a device that has played before they're all in already and it shows at once.
+-- Its plain parts (the meadow apron) show straight away; the far trees keep their own show/hide.
+local REVEAL_WAIT = 15
+local REVEAL_FADE = 0.8
+local function revealWhole(model: Model, fade: boolean)
+	local trees = model:FindFirstChild("FarTrees")
+	local parts: { BasePart } = {}
+	local pending: { [string]: boolean } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and not (trees and d:IsDescendantOf(trees)) then
+			if d:IsA("MeshPart") then
+				table.insert(parts, d)
+				if d.MeshId ~= "" then
+					pending[d.MeshId] = true
+				end
+			elseif not fade then
+				-- (Behind the old copy, its plain parts would lie in the very same places and flicker.)
+				table.insert(parts, d)
+			end
+		end
+	end
+	local function check()
+		for id in pending do
+			local ok, status = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, id)
+			-- (A mesh that failed or timed out won't come: not waited for.)
+			if not ok or status == Enum.AssetFetchStatus.Success or status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then
+				pending[id] = nil
+			end
+		end
+		return next(pending) == nil
+	end
+	if check() then
+		return
+	end
+	for _, p in parts do
+		p.LocalTransparencyModifier = 1
+	end
+	-- (Asked for outright too, in case hidden parts aren't fetched on their own.)
+	task.spawn(function()
+		local ask: { Instance } = {}
+		for _, p in parts do
+			if p:IsA("MeshPart") and pending[p.MeshId] then
+				table.insert(ask, p)
+			end
+		end
+		pcall(ContentProvider.PreloadAsync, ContentProvider, ask)
+	end)
+	local deadline = os.clock() + REVEAL_WAIT
+	while not check() and os.clock() < deadline and model.Parent do
+		task.wait(0.3)
+	end
+	if not fade then
+		for _, p in parts do
+			p.LocalTransparencyModifier = 0
+		end
+		return
+	end
+	local t = 0
+	while t < REVEAL_FADE do
+		t += RunService.RenderStepped:Wait()
+		local a = math.clamp(t / REVEAL_FADE, 0, 1)
+		local v = 1 - a * a * (3 - 2 * a)
+		for _, p in parts do
+			p.LocalTransparencyModifier = v
+		end
+	end
+	for _, p in parts do
+		p.LocalTransparencyModifier = 0
+	end
+end
+
 -- True once the far land is drawn sharp (or that has given up).
 Horizon.ready = false
 -- True once the far land is first drawn, sharp or not (or that has given up): what the Loading
@@ -696,10 +772,14 @@ function Horizon.start()
 		local land: Model? = nil
 		local function redraw(noLandscape: boolean?)
 			local was = land
-			land = Horizon.draw(origin, workspace, reach, noLandscape)
-			if land then
-				land.Name = "Horizon"
+			local made = Horizon.draw(origin, workspace, reach, noLandscape)
+			if made then
+				made.Name = "Horizon"
+				-- Shown only once its meshes are downloaded (see revealWhole): the first time with a
+				-- soft fade, after that swapped for the old copy, which stays up meanwhile.
+				revealWhole(made, was == nil)
 			end
+			land = made
 			if was then
 				was:Destroy()
 			end
