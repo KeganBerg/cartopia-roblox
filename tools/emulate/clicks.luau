@@ -2549,7 +2549,7 @@ do
 			root.Size = roblox.UDim2.fromOffset(math.floor(w / sc + 0.5), math.floor(h / sc + 0.5))
 			root:FindFirstChildOfClass("UIScale").Scale = sc
 		end
-		for _, focus in { "diner", "tires" } do
+		for _, focus in { "diner", "tires", "upgrades" } do
 			hud.ctx.close()
 			hud.openPanel("shop", focus)
 			shot(`panel-shop-{focus}`, nil, w, h)
