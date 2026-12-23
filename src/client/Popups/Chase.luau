@@ -34,7 +34,8 @@ local BOUNTY_H = 36
 local METER_H = 30
 local INK = Color3.fromHex("#10131c")
 local GOLD = Color3.fromHex("#ffcc33")
-local GOLD_TOP, GOLD_BOTTOM = Color3.fromHex("#fffbe0"), Color3.fromHex("#ffb070")
+local GOLD_TOP = Color3.fromHex("#fffbe0")
+local GOLD_BOTTOM = Color3.fromHex("#ffb070")
 local OFF = Color3.fromHex("#4a5672")
 local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
 
@@ -177,8 +178,8 @@ local function busted(ctx: any, r: any, done: () -> ())
 	face.ClipsDescendants = true
 	Ui.gradient("#3a4f86", "#1b2a4a").Parent = face
 	-- Red and blue light washing in from the corners.
-	for _, e in { { 0.12, "#ff2b3c" }, { 0.88, "#2f6bff" } } do
-		Ui.new("ImageLabel", { Name = "Wash", Image = GLOW, ImageColor3 = Color3.fromHex(e[2]), ImageTransparency = 0.45, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(e[1], 0.05), Size = UDim2.fromOffset(300, 260), ZIndex = 2, Parent = face })
+	for _, e in { { x = 0.12, c = "#ff2b3c" }, { x = 0.88, c = "#2f6bff" } } do
+		Ui.new("ImageLabel", { Name = "Wash", Image = GLOW, ImageColor3 = Color3.fromHex(e.c), ImageTransparency = 0.45, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(e.x, 0.05), Size = UDim2.fromOffset(300, 260), ZIndex = 2, Parent = face })
 	end
 	Kit.popIn(card)
 	Ui.text({ Name = "Title", Text = "BUSTED!", TextSize = 46, Stroke = 4, StrokeColor = INK, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 52), ZIndex = 3, Parent = face })
@@ -307,8 +308,19 @@ function ChaseHud.start(ctx: any)
 	local player = Players.LocalPlayer
 	local update = ChaseHud.make(ctx.gui, ctx)
 	Police.start()
+	local Prefs = require(script.Parent.Parent.Prefs) :: any
+	local nextLook = 0
 	RunService.RenderStepped:Connect(function()
 		update(Police.state())
+		-- The first time they drive a city with police about: what chases are, once.
+		local now = os.clock()
+		if now >= nextLook then
+			nextLook = now + 2
+			if Prefs.loaded and Police.patrolled() and not Prefs.seen("chases") then
+				Prefs.seeTip("chases")
+				ctx.toast("🚨 Police patrol the city. Break the law near them and they chase you: escape to win 💰")
+			end
+		end
 	end)
 	-- The ESCAPED card once server/Chase has paid.
 	local seen = player:GetAttribute("ChasePrize")

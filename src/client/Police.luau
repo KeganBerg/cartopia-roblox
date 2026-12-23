@@ -1233,6 +1233,11 @@ function Police.state(): State
 	return state
 end
 
+-- Whether they're driving the streets of a city where chases happen now.
+function Police.patrolled(): boolean
+	return district ~= nil and state.cops > 0
+end
+
 -- Where the police cars are (for the minimap).
 function Police.dots(): { Vector3 }
 	local out = {}
