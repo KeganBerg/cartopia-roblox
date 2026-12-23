@@ -190,7 +190,9 @@ local function busted(ctx: any, r: any, done: () -> ())
 	local tw = Ui.textWidth(text, 32)
 	local lost = Ui.text({ Name = "Lost", Text = text, TextSize = 32, Stroke = 3, StrokeColor = INK, TextTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 178), Size = UDim2.fromOffset(tw + 12, 40), ZIndex = 3, Parent = face })
 	Ui.new("Frame", { Name = "Strike", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.new(1, 8, 0, 5), BackgroundColor3 = Color3.fromHex("#ff3b5c"), BorderSizePixel = 0, ZIndex = 4, Parent = lost }, { Ui.round() })
-	Ui.text({ Name = "Keep", Text = "You keep all your own coins", TextSize = 22, Body = true, TextColor3 = Ui.WHITE, Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = face })
+	-- Who caught them (a player on duty), or that they keep their own coins.
+	local keep = if type(r.by) == "string" then `Caught by {r.by}` else "You keep all your own coins"
+	Ui.text({ Name = "Keep", Text = keep, TextSize = 22, Body = true, TextColor3 = Ui.WHITE, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(16, 226), Size = UDim2.new(1, -32, 0, 24), ZIndex = 3, Parent = face })
 	local function close()
 		Kit.dismiss(overlay)
 		done()
@@ -268,8 +270,9 @@ function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 		-- The meter: busted first, then hiding, then losing them.
 		local which: string? = nil
 		local f = 0
-		if s.bust > 0.02 then
-			which, f = "bust", s.bust
+		local bust = math.max(s.bust, s.copBust or 0)
+		if bust > 0.02 then
+			which, f = "bust", bust
 		elseif s.hiding > 0.02 then
 			which, f = "hiding", s.hiding
 		elseif s.losing > 0.02 then
@@ -295,6 +298,9 @@ function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 		end
 	end
 end
+
+-- (client/Popups/CopHud's bust card draws the busted driver's stars the same way.)
+ChaseHud.drawStars = drawStars
 
 -- (Previews: the cards on their own.)
 ChaseHud._escaped = function(ctx: any, got: any, done: () -> ())

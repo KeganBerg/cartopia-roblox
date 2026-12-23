@@ -87,8 +87,10 @@ export type State = {
 	losing: number,
 	hiding: number,
 	bust: number,
+	-- A player cop's BUSTED bar on you (server/Chase judges those; 0..1).
+	copBust: number,
 	-- A result to show (client/Popups/Chase clears it): "busted" with the bounty lost.
-	result: { kind: string, stars: number, bounty: number }?,
+	result: { kind: string, stars: number, bounty: number, by: string? }?,
 	since: number, -- when this chase began (os.clock)
 	cops: number,
 }
@@ -101,7 +103,7 @@ local blocks: { Block } = {}
 local heli: { model: Model, rotor: BasePart, tail: BasePart, beam: Beam?, ring: BasePart, x: number, z: number, y: number, spin: number }? = nil
 local district: any = nil
 
-local state: State = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0, result = nil, since = 0, cops = 0 }
+local state: State = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0, copBust = 0, result = nil, since = 0, cops = 0 }
 local unseen = 0 -- seconds out of every police car's sight
 local starClock = 0 -- seconds of chase (seen) toward the next star
 local lastCrime = -math.huge
@@ -250,6 +252,26 @@ local function witnessed(p: Vector3, range: number): boolean
 		end
 	end
 	return false
+end
+
+-- The other players on duty as police (server/Chase), at the wheel of their duty car: where.
+local function playerCops(): { Vector3 }
+	local out = {}
+	for _, p in Players:GetPlayers() do
+		if p ~= me and p:GetAttribute("OnDuty") == true then
+			local c = p.Character
+			local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				table.insert(out, root.Position)
+			end
+		end
+	end
+	return out
+end
+
+-- Whether the local player's on duty as police (no crimes, no chases for them).
+local function onDuty(): boolean
+	return me:GetAttribute("OnDuty") == true
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -768,7 +790,7 @@ local function endChase(kind: "escape" | "busted" | "stop")
 		lastEscape = clockNow()
 	end
 	state.stars, state.bounty = 0, 0
-	state.losing, state.hiding, state.bust = 0, 0, 0
+	state.losing, state.hiding, state.bust, state.copBust = 0, 0, 0, 0
 	unseen, starClock = 0, 0
 	if kind == "busted" then
 		state.result = { kind = "busted", stars = stars, bounty = bounty }
@@ -788,7 +810,7 @@ end
 -- A crime at p: wanted if a police car saw it (or one more star, if already wanted).
 local function crime(p: Vector3)
 	local root = where()
-	if not root or not allowed(root) or not district then
+	if not root or not allowed(root) or not district or onDuty() then
 		return
 	end
 	local now = clockNow()
@@ -1110,6 +1132,16 @@ local function step(dt: number)
 		end
 		return
 	end
+	-- Players on duty as police: they see you too, and keep car parks from hiding you.
+	for _, at in playerCops() do
+		local dist = Vector3.new(at.X - p.X, 0, at.Z - p.Z).Magnitude
+		nearest = math.min(nearest, dist)
+		if not seenNow and sees(at.X, at.Y - 2, at.Z, p, Chase.SEE) then
+			seenNow = true
+		end
+	end
+	local by = me:GetAttribute("BustBy")
+	state.copBust = if type(by) == "number" then math.clamp(by, 0, 1) else 0
 	-- Roadblocks, spike strips.
 	if state.stars >= Chase.BLOCK_FROM and now >= nextBlock and driving then
 		nextBlock = now + BLOCK_EVERY
@@ -1248,8 +1280,34 @@ function Police.dots(): { Vector3 }
 	for _, c in cops do
 		table.insert(out, Vector3.new(c.x, y, c.z))
 	end
+	for _, at in playerCops() do
+		table.insert(out, at)
+	end
 	return out
 end
+
+-- Where the wanted players are, for a player on duty (their minimap's stars).
+function Police.wantedDots(): { Vector3 }
+	local out = {}
+	if not onDuty() then
+		return out
+	end
+	for _, p in Players:GetPlayers() do
+		local n = p:GetAttribute("Wanted")
+		if p ~= me and type(n) == "number" and n > 0 then
+			local c = p.Character
+			local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				table.insert(out, root.Position)
+			end
+		end
+	end
+	return out
+end
+
+-- A note from the server for the HUD ("wanted": can't go on duty wanted; "left": off duty, out
+-- of the city). client/Popups/CopHud sets it.
+Police.onNote = nil :: ((string) -> ())?
 
 -- Clears a shown result (client/Popups/Chase showed it).
 function Police.seen()
@@ -1271,7 +1329,36 @@ function Police.start()
 	end)
 	if ok and CityMapUi then
 		CityMapUi.dots = Police.dots
+		CityMapUi.stars = Police.wantedDots
 	end
+	-- Busted by a player cop (server/Chase judged it), and the server's notes.
+	task.spawn(function()
+		local r = nil
+		for _ = 1, 60 do
+			r = remote()
+			if r then
+				break
+			end
+			task.wait(1)
+		end
+		if not r then
+			return
+		end
+		r.OnClientEvent:Connect(function(op: any, arg: any)
+			if op == "busted" and state.stars > 0 then
+				endChase("busted")
+				local res = state.result
+				if res and type(arg) == "string" then
+					res.by = arg
+				end
+			elseif op == "note" and type(arg) == "string" then
+				local f = Police.onNote
+				if f then
+					f(arg)
+				end
+			end
+		end)
+	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		local okStep, err = pcall(step, math.min(dt, 0.1))
 		if not okStep then

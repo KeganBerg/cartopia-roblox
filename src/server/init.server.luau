@@ -2995,6 +2995,24 @@ do
 			end
 			return true
 		end,
+		-- The best PI among the player's own cars (the duty car drives at least as well).
+		bestPI = function(userId: number): number
+			local best = 0
+			pcall(function()
+				for _, c in towns:save(userId).cars or {} do
+					local def = data.carDef(c.model)
+					if def then
+						local up = if type(c.upgrades) == "table" then c.upgrades else {}
+						local ups = {}
+						for _, k in { "engine", "turbo", "tires", "weight" } do
+							ups[k] = if type(up[k]) == "number" then up[k] else 0
+						end
+						best = math.max(best, data.performance(def, ups, c.mods))
+					end
+				end
+			end)
+			return best
+		end,
 	})
 end
 
