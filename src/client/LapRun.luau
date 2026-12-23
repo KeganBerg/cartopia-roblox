@@ -14,7 +14,7 @@
 --     race (the mode's own buttons, client/RaceMenu extrasFor).
 --   - The track's moments round it (client/TrackMoments): start lights, grid crews, the starter,
 --     the chequered flag, confetti for a top 3, corner marshals' yellow flags, the race order on
---     the big board, the FINAL LAP board.
+--     the big board, the FINAL LAP board; a top 3 sees the podium (client/Podium) before the card.
 -- No EXIT mid-race: LEAVE RACE ends it (client/RaceLock).
 
 local Players = game:GetService("Players")
@@ -40,6 +40,7 @@ local Crashes = require(script.Parent.Crashes) :: any
 local Mastery = require(script.Parent.Mastery) :: any
 local Kit = require(script.Parent.Popups.Kit) :: any
 local TrackMoments = require(script.Parent.TrackMoments) :: any
+local Podium = require(script.Parent.Podium) :: any
 
 local LapRun = {}
 
@@ -194,6 +195,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		local okm, mine = pcall(Paint.color, car and car.color or "blue")
 		local myColour = if okm and typeof(mine) == "Color3" then mine else Color3.fromHex("#2a5bd7")
+		run.colour = myColour
 		slotAt(myBack, LapRace.side(track, spec.me), myColour)
 		local ok, m = pcall(TrackMoments.start, track, grid, myColour, laps)
 		if ok then
@@ -357,6 +359,11 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		table.clear(conns)
 		CarDrive.held = false
+		if run.podium then
+			local skip = run.podium
+			run.podium = nil
+			pcall(skip)
+		end
 		RaceLock.set("lap", nil)
 		Crashes.racers = nil
 		Crashes.ghosted = nil
@@ -565,10 +572,32 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			RacewayHud.layout()
 			CarDrive.held = false
 			RaceLock.set("lap", nil)
+			local place = if type(e.result.place) == "number" then e.result.place else LapRace.FIELD
 			if moments then
-				pcall(moments.finish, if type(e.result.place) == "number" then e.result.place else LapRace.FIELD)
+				pcall(moments.finish, place)
 			end
-			result(e.result)
+			-- A top-3 finish: the podium first (client/Podium; SKIP or a few seconds), car held.
+			local places = e.result.places
+			if place <= 3 and type(places) == "table" and #places >= 3 then
+				CarDrive.held = true
+				local ok, skip = pcall(Podium.show, track.id, places, run.colour or Color3.fromHex("#2a5bd7"), ctx.gui, function()
+					run.podium = nil
+					if stopped then
+						return
+					end
+					CarDrive.held = false
+					result(e.result)
+				end)
+				if ok then
+					run.podium = skip
+				else
+					warn("Podium:", skip)
+					CarDrive.held = false
+					result(e.result)
+				end
+			else
+				result(e.result)
+			end
 		elseif e.op == "cancel" then
 			failed(if type(e.why) == "string" then e.why else "Race called off")
 		end

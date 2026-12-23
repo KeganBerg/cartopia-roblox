@@ -1157,8 +1157,13 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			l.Parent = g
 		end
 		local back = box(pod, "Backdrop", Pd.x - 24, Pd.x + 24, Pd.z + 8, Pd.z + 9, TOP + 1, TOP + 24, NAVY, { CanCollide = true }) :: BasePart
-		sign(back, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(480, 110), GOLD, true, nil, BLACK, GOLD_LOOK)
+		local _ = back
 		box(pod, "BackdropTrim", Pd.x - 24.5, Pd.x + 24.5, Pd.z + 7.6, Pd.z + 9.4, TOP + 24, TOP + 25, GOLD, { Material = M.Metal })
+		-- The circuit's name on a header over the backdrop, clear of the name plates over the steps
+		-- (and between the two flags).
+		local header = box(pod, "BackdropHeader", Pd.x - 22.5, Pd.x + 22.5, Pd.z + 8, Pd.z + 9, TOP + 25, TOP + 31, NAVY, { CanCollide = false }) :: BasePart
+		sign(header, Enum.NormalId.Front, "HUB CIRCUIT", Vector2.new(450, 60), GOLD, true, nil, BLACK, GOLD_LOOK)
+		box(pod, "BackdropTrim", Pd.x - 23, Pd.x + 23, Pd.z + 7.6, Pd.z + 9.4, TOP + 31, TOP + 31.6, GOLD, { Material = M.Metal })
 		for k, x in { Pd.x - 30, Pd.x + 30 } do
 			part(pod, "FlagPole", Vector3.new(0.5, 30, 0.5), CFrame.new(x, TOP + 15, Pd.z + 6), STEEL, { Material = M.Metal })
 			part(pod, "Flag", Vector3.new(6, 4, 0.12), CFrame.new(x + (if k == 1 then 3.2 else -3.2), TOP + 27.5, Pd.z + 6), if k == 1 then BLACK else WHITE, { Material = M.Fabric, CanCollide = false })
