@@ -85,7 +85,7 @@ end
 
 local GRAPHICS = { auto = true, high = true, saver = true }
 -- Head title choices (shared/HeadTitles.clean, kept in step): "all", "none" or a title's name.
-local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true }
+local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true, ChaseTitle = true }
 function Prefs.cleanTitle(v: any): string
 	return if type(v) == "string" and TITLES[v] then v else "all"
 end
@@ -114,6 +114,8 @@ function Prefs.cleanUi(raw: any): any
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
 		title = Prefs.cleanTitle(t.title),
 		auraFx = bool(t.auraFx),
+		-- Police chases in the cities (client/Police).
+		chases = bool(t.chases),
 		-- The day Daily Rewards or the Daily Spin last popped up by itself (client/Popups/DailySpin).
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
