@@ -286,10 +286,11 @@ function Raceway.build(world: Instance): Instance
 	end
 	label(rows, "No laps yet: be the first!", UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.2), Color3.fromHex("#c6d7ee"), nil, "Empty")
 
-	-- The podium's names (client/Raceway draws the podium: facing +x, 2 / 1 / 3 along z).
+	-- The podium's names (client/Raceway draws the podium: facing +x, 2 / 1 / 3 along z), over
+	-- the heads of whoever stands on each step, so a name never covers its driver.
 	local P = R.PODIUM
 	for k, st in { { 2, -14, 8 }, { 1, 0, 12 }, { 3, 14, 5 } } do
-		local at = Vector3.new(P.x + 3.2, TOP + 1 + st[3] + 3.2, P.z + st[2])
+		local at = Vector3.new(P.x + 0.5, TOP + 1 + st[3] + 8, P.z + st[2])
 		local plate = newPart(folder, `Podium{st[1]}`, Vector3.new(13, 3, 0.3), CFrame.lookAt(at, at + Vector3.new(1, 0, 0)), INK)
 		plate.Transparency = 0
 		local pg = surface(plate, Enum.NormalId.Front, 20)
