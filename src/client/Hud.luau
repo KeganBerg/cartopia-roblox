@@ -643,19 +643,9 @@ function Hud.start()
 	end
 	trophyShadow:GetPropertyChangedSignal("Size"):Connect(fitSlot)
 	fitSlot()
-	-- Sound on/off: mutes the game's sounds (they play through the Cartopia sound group).
-	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
-	local _, soundFace = Ui.hudTile(rightRow, "SoundSlot", 10)
-	soundFace.Name = "Sound"
-	local soundOn = Ui.emojiIcon({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
-	local soundOff = Ui.emojiIcon({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
-	soundOff.Visible = false
-	Ui.onTap(soundFace, function()
-		local muted = not soundOff.Visible
-		soundOff.Visible = muted
-		soundOn.Visible = not muted
-		;(soundGroup :: SoundGroup).Volume = if muted then 0 else 1
-	end)
+	-- The game's sounds play through the Cartopia sound group. (The 🔊 key that muted it left the
+	-- top-right row with the grouped keys, 2026-12-23: the Menu's Sound switch does the same.)
+	local _soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
 
 	-- Menus with a button of their own in this row (client/Panels with `hudButton`, by `hudOrder`:
 	-- the Star Pass and Daily Deals). Each returns the refresh to run with the town's state.
@@ -722,22 +712,39 @@ function Hud.start()
 	task.defer(keysClear)
 	ctx.keysClear = keysClear -- (for previews: tools/emulate/clicks.luau)
 
-	-- On a phone the row keeps three keys up and folds the rest behind a + key (Kegan picked it
-	-- 2026-12-20): the whole row ran across most of the screen's top. Tapping + drops the others
-	-- in a second row under it; it folds again after a while, or when one of them is tapped. A
-	-- red dot on + says one of the folded keys has news. Laptops keep the whole row.
-	local KEEP_UP = 3
-	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
-	Ui.text({ Name = "Plus", Text = "+", TextSize = 30, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), Parent = moreFace })
-	moreSlot.Visible = false
-	local moreDot, moreDotText = Ui.badge(moreFace, Color3.fromHex("#ff5252"))
-	Ui.setText(moreDotText, "!")
-	local keysMore = Ui.new("Frame", { Name = "KeysMore", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, KEYS_Y + tile + 14), Size = UDim2.fromOffset(360, tile + 8), BackgroundTransparency = 1, Visible = false, Parent = right }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	local moreOpenedAt = 0
-	local function compactKeys(): boolean
-		return root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700
+	-- The keys come in groups (Kegan, 2026-12-23: "clean up the HUD of buttons", grouped into
+	-- button menus that still offer quick navigation). The row shows one key per group, a wide
+	-- white key with the group's icon and a ▾; tapping it drops that group's keys in a tray under
+	-- it, each with its name, and a tap on one opens its menu. A count on a group key says how many
+	-- of its keys have news. Lucky Roll keeps a key of its own: it's the one players tap most.
+	-- Leaderboards (the trophy pill) and the 🔊 key moved: the trophies are a key in the Events
+	-- group, and the Menu's Sound switch mutes the game.
+	local GROUPS = {
+		{ id = "Rewards", icon = "🎁", order = 1, keys = { "Login", "Advent", "Codes", "Deals" } },
+		{ id = "Play", icon = "🏆", order = 3, keys = { "Events", "Season", "Leaders", "Keys", "Trade" } },
+	}
+	local NAMES: { [string]: string } = {
+		Login = "DAILY", Advent = "ADVENT", Codes = "CODES", Deals = "DEALS",
+		Events = "EVENTS", Season = "PASS", Leaders = "RANKS", Keys = "KEYS", Trade = "TRADE",
+	}
+	trophySlot.Parent = nil
+	-- Leaderboards as a key like the others, in the Events group (it was the trophy pill).
+	local leadersSlot = Ui.hudTile(rightRow, "Leaders", 2.5, "🏅", function()
+		openPanel("friends", "leaders")
+	end)
+	local Roll = rightRow:FindFirstChild("Roll")
+	if Roll then
+		(Roll :: GuiObject).LayoutOrder = 2
+	end
+	local GROUP_W = tile + 26 -- icon + ▾
+	local LABEL_H = 18
+	local ITEM_W = 64
+	local groupKeys: { { slot: GuiObject, tray: Frame, items: { GuiObject }, badge: Frame, badgeText: TextLabel } } = {}
+	local openedAt = 0
+	local function closeGroups()
+		for _, g in groupKeys do
+			g.tray.Visible = false
+		end
 	end
 	local function hasNews(slot: Instance): boolean
 		for _, d in slot:GetDescendants() do
@@ -747,53 +754,105 @@ function Hud.start()
 		end
 		return false
 	end
+	for _, spec in GROUPS do
+		-- The group's key: as tall as the other keys, wider for the ▾.
+		local slot = Ui.new("Frame", { Name = `{spec.id}Group`, Size = UDim2.fromOffset(GROUP_W + 5, tile + 8), BackgroundTransparency = 1, LayoutOrder = spec.order, Parent = rightRow })
+		local tray: Frame
+		local _, face = Ui.button({ Name = `{spec.id}GroupButton`, Position = UDim2.fromOffset(2.5, 5.5), Size = UDim2.fromOffset(GROUP_W, tile), Parent = slot }, "white", function()
+			local was = tray.Visible
+			closeGroups()
+			tray.Visible = not was
+			openedAt = os.clock()
+		end, { radius = 12, stroke = 2.5, drop = 3, split = 0.5, flat = true })
+		Ui.emojiIcon({ Name = "Icon", Text = spec.icon, TextSize = 24, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(tile - 4, tile), Parent = face })
+		Icons.draw("chevronDown", face, 16, Ui.INK, nil, UDim2.new(1, -7, 0.5, 0), Vector2.new(1, 0.5))
+		local badge, badgeText = Ui.badge(face)
+		-- Its tray: hangs under the key, right edges level, the keys in one row with their names.
+		tray = Ui.new("Frame", { Name = `{spec.id}Tray`, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2.5, 1, 6), Size = UDim2.fromOffset(0, tile + 8 + LABEL_H + 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromHex("#1f3358"), BackgroundTransparency = 0.1, Visible = false, ZIndex = 20, Parent = slot }, {
+			Ui.corner(16),
+			Ui.stroke(2.5, LINE),
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
+		})
+		local items: { GuiObject } = {}
+		for i, name in spec.keys do
+			local key = rightRow:FindFirstChild(name)
+			if key and key:IsA("GuiObject") then
+				local holder = Ui.new("Frame", { Name = `{name}Item`, Size = UDim2.fromOffset(ITEM_W, tile + 8 + LABEL_H + 2), BackgroundTransparency = 1, LayoutOrder = i, Visible = key.Visible, Parent = tray })
+				key.Parent = holder
+				key.AnchorPoint = Vector2.new(0.5, 0)
+				key.Position = UDim2.new(0.5, 0, 0, 0)
+				Ui.text({ Name = "Name", Text = NAMES[name] or string.upper(name), TextSize = 15, Position = UDim2.fromOffset(-4, tile + 8), Size = UDim2.new(1, 8, 0, LABEL_H), Shadow = 2, Stroke = 1.5, StrokeColor = LINE, Parent = holder })
+				key:GetPropertyChangedSignal("Visible"):Connect(function()
+					holder.Visible = key.Visible
+				end)
+				-- Picking one opens its menu and folds the tray.
+				for _, d in key:GetDescendants() do
+					if d:IsA("GuiButton") then
+						d.Activated:Connect(closeGroups)
+					end
+				end
+				table.insert(items, holder)
+			end
+		end
+		table.insert(groupKeys, { slot = slot, tray = tray, items = items, badge = badge, badgeText = badgeText })
+	end
+	-- Keeps each group key's count and shows a group only when one of its keys is. Run every half
+	-- second (and by previews: tools/emulate/clicks.luau).
 	local function foldKeys()
-		local keys: { GuiObject } = {}
-		for _, holder in { rightRow, keysMore } do
-			for _, c in holder:GetChildren() do
-				if c:IsA("GuiObject") and c ~= moreSlot then
-					table.insert(keys, c)
+		for _, g in groupKeys do
+			local shown, news = 0, 0
+			for _, holder in g.items do
+				local key = holder:FindFirstChildWhichIsA("Frame")
+				holder.Visible = key ~= nil and key.Visible
+				if holder.Visible then
+					shown += 1
+					if hasNews(holder) then
+						news += 1
+					end
 				end
 			end
-		end
-		table.sort(keys, function(a, b)
-			return a.LayoutOrder < b.LayoutOrder
-		end)
-		local compact = compactKeys()
-		local up, folded, news = 0, 0, false
-		for _, k in keys do
-			-- (The trophy pill and sound key fold first: they're the least used.)
-			local stays = not compact or (k.Visible and up < KEEP_UP and k.Name ~= "TrophySlot" and k.Name ~= "SoundSlot")
-			if stays then
-				if k.Visible then
-					up += 1
-				end
-				if k.Parent ~= rightRow then
-					k.Parent = rightRow
-				end
-			else
-				if k.Visible then
-					folded += 1
-					news = news or hasNews(k)
-				end
-				if k.Parent ~= keysMore then
-					k.Parent = keysMore
-				end
+			g.slot.Visible = shown > 0
+			g.badge.Visible = news > 0
+			Ui.setText(g.badgeText, tostring(news))
+			if g.tray.Visible and (not g.slot.Visible or not rightRow.Visible or os.clock() - openedAt > 8) then
+				g.tray.Visible = false
 			end
-		end
-		moreSlot.Visible = compact and folded > 0
-		moreDot.Visible = news and not keysMore.Visible
-		keysMore.Position = UDim2.new(1, 0, 0, rightRow.Position.Y.Offset + tile + 14)
-		if keysMore.Visible and (not moreSlot.Visible or os.clock() - moreOpenedAt > 6) then
-			keysMore.Visible = false
 		end
 	end
-	Ui.onTap(moreFace, function()
-		keysMore.Visible = not keysMore.Visible
-		moreOpenedAt = os.clock()
-		foldKeys()
-	end)
 	ctx.foldKeys = foldKeys -- (for previews: tools/emulate/clicks.luau)
+	ctx.closeGroups = closeGroups
+	foldKeys()
+	-- A tap anywhere else folds an open tray (without eating the tap).
+	UserInputService.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+			return
+		end
+		task.defer(function()
+			if os.clock() - openedAt < 0.2 then
+				return -- (the tap that opened it)
+			end
+			local p = Vector2.new(input.Position.X, input.Position.Y)
+			local ok, inset = pcall(function(): Vector2
+				return (game:GetService("GuiService"):GetGuiInset())
+			end)
+			if ok and inset then
+				p += inset
+			end
+			for _, g in groupKeys do
+				if g.tray.Visible then
+					local a, z = g.tray.AbsolutePosition, g.tray.AbsoluteSize
+					local ka, kz = g.slot.AbsolutePosition, g.slot.AbsoluteSize
+					local inTray = p.X >= a.X and p.X <= a.X + z.X and p.Y >= a.Y and p.Y <= a.Y + z.Y
+					local onKey = p.X >= ka.X and p.X <= ka.X + kz.X and p.Y >= ka.Y and p.Y <= ka.Y + kz.Y
+					if not inTray and not onKey then
+						g.tray.Visible = false
+					end
+				end
+			end
+		end)
+	end)
 
 	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
 	-- One dock along the bottom, in the middle (Kegan picked it 2026-12-20, "Perfect the mobile UI
@@ -1297,6 +1356,7 @@ function Hud.start()
 		fuelSub.Visible = on("fuel") and not underMenu[fuelSub]
 		carsShadow.Visible = not visiting and on("cars")
 		trophySlot.Visible = on("trophies")
+		leadersSlot.Visible = on("trophies")
 		shopButton.Visible = on("shop")
 		setShown(robuxStore, (s.tutorial or 0) >= 99)
 		fitBar()
@@ -1328,12 +1388,6 @@ function Hud.start()
 		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do
 			f(s)
-		end
-		-- The Menu's Sound switch mutes the same group; keep the button's icon in step.
-		local muted = (soundGroup :: SoundGroup).Volume == 0
-		if soundOff.Visible ~= muted then
-			soundOff.Visible = muted
-			soundOn.Visible = not muted
 		end
 		local waiting = Players.LocalPlayer:GetAttribute("Mail")
 		waiting = if type(waiting) == "number" then waiting else 0
@@ -1751,8 +1805,8 @@ function Hud.start()
 		if not (at and size) then
 			return
 		end
-		-- (A menu folds the phone's second row of keys away.)
-		keysMore.Visible = false
+		-- (A menu folds an open group of keys away.)
+		closeGroups()
 		-- (Looked at every time, not only when the menu moves: a card can turn up under an open menu.)
 		local columnHit = false
 		local inColumn: { [string]: boolean } = { [race.Name] = true }
