@@ -162,7 +162,8 @@ end
 function SceneCard.title(pic: Frame, text: string, bottom: number, room: number?, size: number?): TextLabel
 	local PAD = SceneCard.PAD
 	local s = size or 22
-	local fit = (room or 220) - 4
+	-- (Room for the 3px outline at both ends and a few px clear of the card's edge.)
+	local fit = (room or 220) - 14
 	while s > 15 and Ui.textWidth(text, s) > fit do
 		s -= 1
 	end

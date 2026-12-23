@@ -191,7 +191,10 @@ function StarCircle.radio(ctx: any, kind: string, remote: RemoteEvent?, done: ((
 		local big = mhz % 4 == 0
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, 6), Size = UDim2.fromOffset(2, if big then 16 else 9), BackgroundColor3 = INK, BorderSizePixel = 0, Parent = band })
 		if big then
-			Ui.text({ Text = tostring(mhz), Body = true, TextSize = 16, TextColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, 26), Size = UDim2.fromOffset(40, 20), Parent = band })
+			-- (The two end numbers line up with their tick's outer side, so they stay on the band.)
+			local edge = if mhz == 88 then 0 elseif mhz == 108 then 1 else 0.5
+			local at = if mhz == 88 then x - 2 elseif mhz == 108 then x + 2 else x
+			Ui.text({ Text = tostring(mhz), Body = true, TextSize = 16, TextColor3 = INK, TextXAlignment = if edge == 0 then Enum.TextXAlignment.Left elseif edge == 1 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(edge, 0), Position = UDim2.fromOffset(at, 26), Size = UDim2.fromOffset(40, 20), Parent = band })
 		end
 	end
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(xOf(freq), 2), Size = UDim2.fromOffset(4, 52), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, Parent = band }, { Ui.corner(2) })
