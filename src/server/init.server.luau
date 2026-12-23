@@ -3541,6 +3541,26 @@ do
 			end)
 		end,
 	})
+	-- New Year's Eve: watching a fireworks show gives the Class of 2027 title + Fireworks 2027 aura.
+	require(script.FireworksWatch).start({
+		hasTitle = function(userId: number, title: string): boolean?
+			local rec = events.recs[userId]
+			return if rec then table.find(rec.titles, title) ~= nil else nil
+		end,
+		giveTitle = function(userId: number, title: string): boolean
+			return events:giveTitle(userId, title)
+		end,
+		hasAura = function(userId: number, id: string): boolean?
+			local rec = rolls.records[userId]
+			return if rec then (rec.auras[id] or 0) > 0 else nil
+		end,
+		giveAura = function(userId: number, id: string): boolean
+			return rolls:grantAura(userId, id)
+		end,
+		admin = function(userId: number): boolean
+			return Admin.IDS[userId] == true
+		end,
+	})
 	-- World quest stats with other names here.
 	local RENAME = { trialsDone = "trials" }
 	table.insert(QuestHooks.listeners, function(userId: number, stat: string, n: number)

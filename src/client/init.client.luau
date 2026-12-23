@@ -152,6 +152,8 @@ require(script.Flight).run()
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()
+-- New Year's Eve fireworks over the Hub: the show, the countdown, the tower's board (client/Fireworks).
+require(script.Fireworks).start()
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
 -- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).

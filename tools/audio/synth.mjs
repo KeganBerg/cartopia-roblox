@@ -673,6 +673,58 @@ S['inferno-loop'] = () => {
   return out
 }
 
+
+// New Year's Eve fireworks (shared/Fireworks, client/Fireworks). Kegan's sound rules: soft, in the
+// background, warm and clean, never the focus; so booms are far-off, low and rounded (no click
+// on the front), crackle is quiet and dulled, and the launch is a hush rather than a whistle.
+S['firework-boom'] = () => {
+  const b = buf(4)
+  // The body: a low sine falling away, with no click on the front (each voice runs until it has
+  // died right away, so nothing is cut off with a click).
+  mix(b, tone(3, (t) => 38 + 70 * Math.exp(-t / 0.06), perc(0.006, 0.42)), 0, 0.9)
+  // The air: a soft brown-noise puff and a long low rumble rolling off.
+  mix(b, filter(noise(1.6, perc(0.008, 0.18), 'brown'), 700, 'lp'), 0, 0.7, -0.1)
+  mix(b, filter(noise(3.9, perc(0.08, 0.6), 'brown'), 240, 'lp'), 0.04, 0.8, 0.1)
+  return finish(reverb(b, 0.35, 1.6, 0.6), -24)
+}
+S['firework-crackle'] = () => {
+  const b = buf(2)
+  // Tiny pops thinning out, each with a soft front, dulled so none of them is sharp.
+  for (let i = 0; i < 70; i++) {
+    const at = 1.5 * Math.pow(rand(), 1.6)
+    const pop = filter(noise(0.05, perc(0.0025, 0.005)), rr(1200, 2600), 'bp', 1.4)
+    mix(b, pop, at, rr(0.25, 0.6) * (1 - at / 1.8), rr(-0.7, 0.7))
+  }
+  const warm = [filter(filter(b[0], 3000, 'lp'), 3000, 'lp'), filter(filter(b[1], 3000, 'lp'), 3000, 'lp')]
+  return finish(reverb(warm, 0.3, 1.3, 0.5), -33)
+}
+S['firework-launch'] = () => {
+  const b = buf(1.4)
+  // A soft "thoomp" from the tube, then a hush rising away.
+  mix(b, tone(0.35, (t) => 55 + 60 * Math.exp(-t / 0.04), perc(0.005, 0.09)), 0, 0.6)
+  mix(b, whoosh(1.1, 300, 1300, 1.6, swell(0.25, 0.1, 0.75)), 0.05, 0.5)
+  const warm = [filter(b[0], 3000, 'lp'), filter(b[1], 3000, 'lp')]
+  return finish(reverb(warm, 0.25, 1.2), -34)
+}
+S['newyear-tick'] = () => {
+  const b = buf(0.7)
+  // The countdown's beat: a warm wooden knock with a little ring.
+  mix(b, fm(0.6, midi(67), { ratio: 4, index: 1.2, decay: 0.12, idx: 0.012, attack: 0.003 }), 0, 0.5)
+  mix(b, thump(0.25, 140, 70, 0.06, 0), 0, 0.35)
+  return finish(reverb(b, 0.2), -27)
+}
+S['newyear-cheer'] = () => {
+  const b = buf(3.4)
+  // Midnight: a bright bell arpeggio over a warm chord and a soft cymbal swell.
+  cymbal(b, 0, 0.3, 2, 0.1)
+  bells(b, 0, [72, 76, 79, 84, 88], 0.09, { g: 0.26, ratio: 3.5, index: 2, decay: 0.6 })
+  for (const n of [60, 64, 67, 72]) mix(b, brass(2.6, midi(n), adsr(0.08, 1.4, 1.1), { voices: 3, bright: 3, warm: 1.5 }), 0.05, 0.1, (n - 66) / 12)
+  glints(b, 0.3, 1.8, 18, { g: 0.08, hi: 100 })
+  // Warm, lo-fi: no hiss up top.
+  const warm = [filter(filter(b[0], 6500, 'lp'), 6500, 'lp'), filter(filter(b[1], 6500, 'lp'), 6500, 'lp')]
+  return finish(reverb(warm, 0.35, 1.4), -21)
+}
+
 // ── Write ────────────────────────────────────────────────────────────────────────────────────
 function write(b, file) {
   const n = b[0].length

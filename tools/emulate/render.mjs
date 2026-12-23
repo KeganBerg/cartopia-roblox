@@ -596,6 +596,54 @@ if (S.effects) {
     scene.add(m)
   }
 }
+// Night shots (tools/emulate/fireworks.luau): a dark sky, low light, neon still glowing.
+if (S.night) {
+  scene.background = new T.Color('#' + (S.night.sky ?? '0a1230'))
+  scene.fog = new T.Fog('#' + (S.night.sky ?? '0a1230'), 900, 4000)
+  sun.intensity *= S.night.sun ?? 0.12
+  for (const o of scene.children) if (o.isHemisphereLight) { o.intensity *= S.night.ambient ?? 0.3; o.color.set('#8aa0ff') }
+}
+// Sparks (fireworks.luau simulates the particles): [x, y, z, hex colour, size, opacity] each,
+// drawn as soft additive glows.
+if (Array.isArray(S.sparks) && S.sparks.length) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64
+  const g2 = cv.getContext('2d'); const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
+  g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64)
+  const tex = new T.CanvasTexture(cv)
+  const bySize = new Map()
+  for (const sp of S.sparks) {
+    const key = Math.round(sp[4] * 2) / 2
+    if (!bySize.has(key)) bySize.set(key, [])
+    bySize.get(key).push(sp)
+  }
+  for (const [size, list] of bySize) {
+    const pos = [], cols = []
+    for (const sp of list) {
+      const col = new T.Color('#' + sp[3]); const op = sp[5]
+      pos.push(sp[0], sp[1], sp[2]); cols.push(col.r * op, col.g * op, col.b * op)
+    }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
+    scene.add(new T.Points(geo, new T.PointsMaterial({ map: tex, vertexColors: true, size: size * 1.6, sizeAttenuation: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })))
+  }
+}
+if (Array.isArray(S.streaks) && S.streaks.length) {
+  // Streaks as thin additive quads facing the camera, as wide as the spark.
+  const pos = [], cols = []
+  for (const st of S.streaks) {
+    const a = new T.Vector3(st[0], st[1], st[2]), b = new T.Vector3(st[3], st[4], st[5])
+    const col = new T.Color('#' + st[6]); const op = st[7]; const w = st[8] * 0.45
+    const mid = a.clone().add(b).multiplyScalar(0.5)
+    const toCam = new T.Vector3().subVectors(cam.position, mid).normalize()
+    const along = new T.Vector3().subVectors(b, a)
+    if (along.lengthSq() < 1e-6) along.set(0, 1, 0)
+    const side = along.clone().cross(toCam).normalize().multiplyScalar(w)
+    const q = [a.clone().add(side), a.clone().sub(side), b.clone().add(side), b.clone().sub(side)]
+    for (const i of [0, 1, 2, 1, 3, 2]) { pos.push(q[i].x, q[i].y, q[i].z); cols.push(col.r * op, col.g * op, col.b * op) }
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
+  scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false })))
+}
 renderer.render(scene, cam)
 
 // Screens: ScreenGui frames as absolutely placed boxes, drawn as Roblox would: children over

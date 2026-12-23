@@ -22,6 +22,10 @@ local HubPlaza = if roblox
 local StuntPark = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
 	else nil
+-- New Year's Eve: the Countdown Tower on the fountain and the fireworks racks (Roblox only).
+local Fireworks = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fireworks")) :: any
+	else nil
 -- Car Soccer beside the hub (Roblox only: built from Roblox parts).
 local SoccerField = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
@@ -542,6 +546,14 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- (The Hall of Fame's corner, client/HallOfFame.CORNER, is kept clear of trees.)
 	if HubPlaza then
 		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
+	end
+	-- New Year's Eve (shared/Fireworks): the Countdown Tower stands on the fountain's crown (its
+	-- jet off while it does) and the racks on the grass round the square, until DRESS_TO.
+	if Fireworks and os.time() < Fireworks.DRESS_TO then
+		local dressed = Fireworks.dress(hub, GROUND_TOP + 0.6)
+		task.delay(math.max(1, Fireworks.DRESS_TO - os.time()), function()
+			Fireworks.undress(hub, dressed)
+		end)
 	end
 	-- The Lucky Roll machine in the old Sweet Treats stall slot (shared/RollMachine).
 	if RollMachine then

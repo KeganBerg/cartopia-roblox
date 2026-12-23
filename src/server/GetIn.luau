@@ -167,6 +167,10 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 	if not m then
 		return false, "no model"
 	end
+	-- (Its colour, for the fireworks launch pad's rocket: server/FireworksWatch.)
+	if type(car.color) == "string" then
+		player:SetAttribute("CarColor", car.color)
+	end
 	-- Stand the avatar where the car is, facing its nose (cars face +Z, avatars -Z), and drive off.
 	local turn = select(2, cf:ToEulerAnglesYXZ())
 	local up = humanoid.HipHeight + root.Size.Y / 2
@@ -299,6 +303,9 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 	local m = build(car)
 	if not m then
 		return false, "no model", nil
+	end
+	if type(car.color) == "string" then
+		player:SetAttribute("CarColor", car.color)
 	end
 	called[player] = now
 	-- Sat in it where it pulled up, facing its nose (cars face +Z, avatars -Z).

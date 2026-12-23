@@ -9,6 +9,8 @@
 --   banner        a message pinned on every screen (client/LiveBanner.luau)
 --   season        one season's look for everyone (payload.season; client/SeasonLook), this port's
 --                 own: the web has no season event
+--   fireworks     a test of the New Year's Eve fireworks show over the Hub (shared/Fireworks),
+--                 its midnight TEST_LEAD seconds after the start; this port's own
 -- Any of them may carry payload.message, shown once as a toast when it starts.
 --
 -- The list lives in a DataStore (so a server that starts later, or misses a message, still
@@ -20,7 +22,7 @@
 local LiveEvents = {}
 LiveEvents.__index = LiveEvents
 
-LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true }
+LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true, fireworks = true }
 LiveEvents.SEASONS = { winter = true, spring = true, summer = true, fall = true }
 LiveEvents.WEATHER = { clear = true, rain = true, storm = true, drizzle = true, fog = true, wind = true, snow = true, blizzard = true, mist = true, heat = true }
 LiveEvents.MAX_MINUTES = 1440
