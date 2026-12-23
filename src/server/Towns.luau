@@ -31,6 +31,11 @@ local function shared(name: string): any
 end
 local recapRules: any = nil
 local seasonData: any = nil
+-- The store's JS shims (timers.later: the short delayed toasts an action asks for, run as it ends).
+local js: any = shared("__js")
+-- Delays up to this long (ms) run at the end of the action; longer ones (a toast fading after 3.5 s,
+-- a highlight clearing after 6 s) never fire, as before.
+Towns.LATER_MS = 1000
 
 -- Argument shapes per client-callable action: "string", "number", "boolean", "string?" (string or
 -- nil), "table", "table?", or a list of allowed strings.
@@ -214,7 +219,26 @@ function Towns._with(self: Towns, userId: number, fn: (any) -> ...any): ...any
 	end
 	local before = self.states[userId]
 	local levelBefore = before.level
+	-- Short timers the action starts (the flat-tire toast, "Rusty's is open!") run once it's done,
+	-- still inside this turn, so their toasts reach this player's town and no one else's.
+	local later = {}
+	local timers = js.timers
+	local hookBefore = timers.later
+	timers.later = function(cb: any, ms: number)
+		if type(cb) == "function" and ms <= Towns.LATER_MS and #later < 16 then
+			table.insert(later, cb)
+		end
+	end
 	local result = table.pack(pcall(fn, game.getState()))
+	timers.later = hookBefore
+	if result[1] and self.turn == token then
+		for _, cb in later do
+			local ok, err = pcall(cb)
+			if not ok then
+				warnOf(`[Cartopia] a delayed town step for {userId} failed: {err}`)
+			end
+		end
+	end
 	if self.turn ~= token then
 		-- Another turn came in while this one waited: the store holds some other town now.
 		if self.turn == nil then
@@ -266,6 +290,9 @@ function Towns.outside(self: Towns, fn: (...any) -> ...any, ...: any): ...any
 	local game = self.store.useGame
 	local sound = self.sound
 	local heard = if sound then sound.heard else nil
+	-- Other turns may run while this one waits: they set their own timers hook, and this one's comes back after.
+	local hook = js.timers.later
+	js.timers.later = nil
 	self.states[userId] = game.getState()
 	game.setState(self.base, true)
 	self.turn, self.turnUser = nil, nil
@@ -280,6 +307,7 @@ function Towns.outside(self: Towns, fn: (...any) -> ...any, ...: any): ...any
 	end
 	game.setState(state, true)
 	self.turn, self.turnUser = token, userId
+	js.timers.later = hook
 	if sound then
 		sound.heard = heard
 	end

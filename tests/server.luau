@@ -259,6 +259,47 @@ return function(test)
 		expectEq(#towns:snapshot(3).toasts, 0, "toasts are only sent once")
 	end)
 
+	test("towns: an action's short delayed toasts reach its own player (Rusty's open, flat tires)", function()
+		towns:open(5, nil)
+		towns:open(6, nil)
+		towns:snapshot(5)
+		towns:snapshot(6)
+		local x, z
+		for zz = 0, 23 do
+			for xx = 0, 23 do
+				if not x and store.canPlace(towns.states[5], "rescue", xx, zz) then
+					x, z = xx, zz
+				end
+			end
+		end
+		expectEq(towns:run(5, "placeBuilding", "rescue", x, z), true, "builds Rusty's")
+		local said = table.concat(towns:snapshot(5).toasts, " | ")
+		assert(string.find(said, "Rusty's is open!", 1, true), "Rusty's open toast, got: " .. said)
+		expectEq(#towns:snapshot(6).toasts, 0, "the other player hears nothing")
+		-- A job that gives one of the cars a flat says so.
+		local Jsr = require("../src/shared/Game/__js")
+		towns:_with(5, function()
+			store.useGame.setState({ tutorial = 99, fuel = 20 })
+		end)
+		local pizza
+		for _, b in towns:save(5).buildings do
+			if b.def == "pizza" then
+				pizza = b.uid
+				break
+			end
+		end
+		towns:run(5, "tapBuilding", pizza)
+		now += 60 * 60 * 1000
+		Jsr.setRandom(function()
+			return 0
+		end)
+		towns:run(5, "tapBuilding", pizza)
+		Jsr.setRandom(math.random)
+		said = table.concat(towns:snapshot(5).toasts, " | ")
+		assert(string.find(said, "got a flat tire", 1, true), "flat tire toast, got: " .. said)
+		expectEq(Jsr.timers.later, nil, "no timer hook left behind after the turn")
+	end)
+
 	test("towns: the tutorial moves on one step at a time, and only once each step is done", function()
 		towns:open(5, nil)
 		expectEq(towns:save(5).tutorial, 0, "a new town starts the tutorial")

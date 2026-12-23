@@ -307,7 +307,13 @@ function ____exports.localeString(n)
     return ((if neg then "-" else "") .. s) .. out
 end
 ____exports.__truthy = function(v) return v ~= nil and v ~= nil and v ~= false and v ~= 0 and v ~= "" and v == v end
-____exports.setTimeout = function(_fn, _ms) return 0 end
+____exports.timers = {}
+____exports.setTimeout = function(fn, ms)
+    if ____exports.timers.later then
+        ____exports.timers.later(fn, ms or 0)
+    end
+    return 0
+end
 ____exports.clearTimeout = function(_id)
 end
 ____exports.setInterval = function(_fn, _ms) return 0 end
