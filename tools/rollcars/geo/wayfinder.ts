@@ -1,6 +1,6 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
 import type { Kit } from '../CarModel'
-import { Loft } from '../loft'
+import { Loft, type Section } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, rbox, beam, wellX, type V3 } from './kit'
 
@@ -50,7 +50,22 @@ export function wayfinderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   ], 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   greenhouse(k, h, glass, { roof: [-0.02, -0.56], pillar: [0.17, -0.02], belt: [0.17, -0.63], mirror: [0.12, 0.3, 0.27], roofPart: 'stripe' })
-  const roofY = (z: number) => glass.near(z).pts[4][1]
+  // A solid cream roof panel over the glass from the screen's top to the tail (a two-tone
+  // expedition roof the rack's feet stand on), its edges rounded down onto the glass.
+  const ROOF = 0.022
+  {
+    const keys: Section[] = []
+    const z0 = -0.01, z1 = -0.6, n = 8
+    for (let i = 0; i <= n; i++) {
+      const z = z0 + ((z1 - z0) * i) / n
+      const g = glass.near(z).pts
+      const yt = g[4][1]
+      const wr = g[3][0]
+      keys.push({ z, pts: [[0, yt - 0.004], [wr - 0.006, yt - 0.004, true], [wr - 0.004, yt + 0.008, true], [wr - 0.024, yt + ROOF, true], [0, yt + ROOF + 0.002]] })
+    }
+    k.add('cream', new Loft(keys, 4).geometry({ capFront: true, capBack: true }))
+  }
+  const roofY = (z: number) => glass.near(z).pts[4][1] + ROOF
   interior(k, h, -0.18, 0.08)
   // The back seats' headrests and a wooden load floor behind them, seen through the glass.
   for (const sd of SIDES) k.add('dark', rbox(0.1, 0.06, 0.03, 0.01), [sd * 0.13, 0.33, -0.36])
@@ -73,8 +88,8 @@ export function wayfinderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('chrome', new TorusGeometry(0.018, 0.004, 6, 16), [sd * 0.2, 0.1, fz])
   }
   if (!fit.kit) {
-    k.add('chrome', rbox(0.74, 0.022, 0.03, 0.01), [0, 0.075, fz + 0.004])
-    k.add('black', box(0.7, 0.012, 0.06), [0, 0.06, fz - 0.03])
+    k.add('chrome', rbox(0.62, 0.022, 0.03, 0.01), [0, 0.075, fz + 0.004])
+    k.add('black', box(0.58, 0.012, 0.06), [0, 0.06, fz - 0.03])
   }
 
   // The hood: the brass compass rose set in its middle (a ring, eight points, a needle) and two
@@ -178,7 +193,7 @@ export function wayfinderGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   k.add('amber', poly([[-0.04, 0.02], [-0.03, 0.02], [-0.018, -0.008], [0, 0.012], [0.018, -0.008], [0.03, 0.02], [0.04, 0.02], [0.024, -0.022], [0.012, -0.022], [0, -0.004], [-0.012, -0.022], [-0.024, -0.022]]), [0, ty + 0.006, tz - 0.004], [0, Math.PI, 0])
   k.add('chrome', rbox(0.11, 0.03, 0.004, 0.004), [0, 0.14, tz - 0.003])
   if (!fit.kit) {
-    k.add('chrome', rbox(0.72, 0.022, 0.03, 0.01), [0, 0.085, tz - 0.004])
+    k.add('chrome', rbox(0.62, 0.022, 0.03, 0.01), [0, 0.085, tz - 0.004])
     k.add('black', box(0.14, 0.02, 0.05), [0, 0.06, tz - 0.01])
     k.add('chrome', new SphereGeometry(0.014, 10, 8), [0, 0.06, tz - 0.045])
   }
