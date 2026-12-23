@@ -396,8 +396,38 @@ function Towns.run(self: Towns, userId: number, name: string, ...: any): any
 				error(`{name} refused: {why}`, 0)
 			end
 		end
+		if name == "collectAll" then
+			return self:_collectAll(get, args[1])
+		end
 		return get()[name](table.unpack(args, 1, args.n))
 	end)
+end
+
+-- Collect All, saying what it couldn't do. On the web the Collect All button shows how many shops
+-- were left waiting for fuel (collectAllSkips); here the server runs it, so it says so in a toast,
+-- and when nothing at all could be done for lack of fuel it opens the fuel sheet (it was silent).
+function Towns._collectAll(self: Towns, get: () -> any, force: any): any
+	local store = self.store
+	local skips = if store.collectAllSkips then store.collectAllSkips() else nil
+	local before = get()
+	local result = before.collectAll(force)
+	local after = if store.collectAllSkips then store.collectAllSkips() else nil
+	if after == nil or after == skips then
+		return result
+	end
+	local s = get()
+	local fuel, coins = after.fuel or 0, after.coins or 0
+	if fuel > 0 then
+		if s == before then
+			s.showNeed("fuel", 0, nil)
+			s = get()
+		end
+		s.toast(if fuel == 1 then "⛽ 1 shop is waiting for fuel" else `⛽ {fuel} shops are waiting for fuel`)
+	end
+	if coins > 0 then
+		get().toast(if coins == 1 then "🛞 1 car needs coins to fix" else `🛞 {coins} cars need coins to fix`)
+	end
+	return result
 end
 
 -- What the player's client needs after a change: the save, the popup the action opened (panel,

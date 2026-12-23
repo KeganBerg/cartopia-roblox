@@ -23,6 +23,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local raceCar = require(Game.raceCar) :: any
 local Rules = require(Shared:WaitForChild("Tutorial")) :: any
 local Client = script.Parent.Parent
@@ -376,7 +377,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 		})
 		local cap = store.fuelCap(s)
 		chip(row, 1, `🏁 −{data.RACE_FUEL}⛽`)
-		chip(row, 2, `⏱ +{data.fuelPerMin(s.level)}⛽/m`)
+		chip(row, 2, `⏱ +{TownFuel.rateText(TownFuel.perMin(s))}⛽/m`)
 		chip(row, 3, `⛽ {math.floor(s.fuel)}/{cap}`)
 		chip(row, 4, `⛽🏪 +{data.upgradeFuelCap(data.buildingDef("gas"), 1)}`)
 		y += 25

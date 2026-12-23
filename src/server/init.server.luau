@@ -54,6 +54,8 @@ local Js = require(Game.__js)
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), before anything rolls.
 local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
 Generous.apply()
+-- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
+require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 
