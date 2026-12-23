@@ -439,10 +439,10 @@ end
 --   kneel   one knee down, working low
 --   point   one arm out in front
 --   phone   looking down at a tablet held in both hands
-local function poseOf(kind: string, t: number, k: number): any
+local function poseOf(kind: string, t: number, k: number, headT: number?): any
 	local ph = t * 1 + k * 1.7
 	local legs = { { 0, 0 }, { 0, 0 } }
-	local hip, lean, nod, look = LEG, 0, 0, math.sin(t * 0.4 + k) * 0.25
+	local hip, lean, nod, look = LEG, 0, 0, math.sin((headT or t) * 0.4 + k) * 0.25
 	local arms = { arm(-0.08, 0.05), arm(0.08, 0.05) }
 	if kind == "cheer" then
 		local pump = math.sin(ph * 7) * 0.25
@@ -575,7 +575,7 @@ end
 -- cheering as cars come by, and a wave that goes round the stands now and then. Further off, the
 -- plain fans (seatedNear, and upperFine within FINE).
 
-type Segment = { x: number, z: number, fans: { Person }, state: string, model: Model?, figs: { any }?, flags: { { BasePart } }?, excite: number, stand: boolean?, calm: boolean? }
+type Segment = { x: number, z: number, fans: { Person }, state: string, model: Model?, figs: { any }?, flags: { { BasePart } }?, excite: number, stand: boolean?, calm: boolean?, job: any?, want: string? }
 local SEGMENTS: { Segment } = {}
 local LIVE = 170
 local LIVE_MAX, LIVE_MAX_PHONE = 18, 6
@@ -3413,9 +3413,26 @@ local STYLES = { "cheer", "fist", "wave", "clap", "cheer", "fist" }
 local CALM = { "stand", "phone", "stand", "clap", "point", "stand", "wave" }
 
 -- Moves the live fans on to time `t`: `eye` the camera (small features only near it).
+-- Fans further than HEAD_NEAR from the camera keep their heads still (looking their own way):
+-- a turning head is too small to see from there, and a still one isn't moved at all.
+local HEAD_NEAR = 80
+local HEAD_RATE = 5
+local HALF_NEAR = 60
+local beat = 0
 local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector2 }, list: { BasePart }, cfs: { CFrame })
-	for _, seg in SEGMENTS do
+	local ex, ez
+	if eye then
+		ex, ez = R.toLocal(eye.X, eye.Z)
+	end
+	beat += 1
+	for si, seg in SEGMENTS do
 		if seg.state ~= "live" or not seg.figs then
+			continue
+		end
+		local d2 = if ex then (seg.x - ex) ^ 2 + (seg.z - ez) ^ 2 else 0
+		local farHead = d2 > HEAD_NEAR * HEAD_NEAR
+		-- (Runs past HALF_NEAR move every other time, half on each beat: 15 times a second.)
+		if d2 > HALF_NEAR * HALF_NEAR and (beat + si) % 2 == 0 then
 			continue
 		end
 		-- How worked up this run is: a car near, and the stands always clap a bit.
@@ -3444,7 +3461,10 @@ local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector
 			else
 				kind = if e > 0.18 and (i + math.floor(k)) % 3 ~= 0 then "sitclap" else "sit"
 			end
-			local bones = TownLife.pose(fig, fanBase(p, up, seg.stand), poseOf(kind, t, k), eye, list, cfs)
+			-- (A head turns slowly, so it's moved HEAD_RATE times a second, each fan on its own beat:
+			-- most frames a seated fan's head stays put and isn't moved at all.)
+			local headT = if farHead then 0 else math.floor((t + (i % 7) / 7 / HEAD_RATE) * HEAD_RATE) / HEAD_RATE
+			local bones = TownLife.pose(fig, fanBase(p, up, seg.stand), poseOf(kind, t, k, headT), eye, list, cfs)
 			local fl = seg.flags and (seg.flags :: any)[i]
 			if fl then
 				local a, b = flagAt(bones)
@@ -3468,7 +3488,7 @@ end
 local RANK = { none = 0, near = 1, fine = 2, still = 2.5, live = 3 }
 local DOWN_BUDGET, UP_BUDGET = 6, 6 -- a step's work: plain runs cost 1, townspeople 3
 local LIVE_FAST, LIVE_FAST_PHONE = 8, 4
-local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number, phone: boolean, all: boolean?, high: boolean, fast: boolean?)
+local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number, phone: boolean, all: boolean?, high: boolean, fast: boolean?, queue: any?)
 	local order = {}
 	for _, seg in SEGMENTS do
 		local d = math.sqrt((seg.x - ex) ^ 2 + (seg.z - ez) ^ 2)
@@ -3504,17 +3524,98 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 			want = "near"
 		end
 		o.want = want
+		seg.want = want
 	end
 
+	local function retire(m: Instance)
+		if queue then
+			queue.retire(m, all)
+		else
+			m:Destroy()
+		end
+	end
+	local function cancel(seg: Segment)
+		if seg.job then
+			seg.job.gone = true
+			seg.job = nil
+		end
+	end
 	local function clear(seg: Segment)
+		cancel(seg)
 		if seg.model then
-			seg.model:Destroy()
+			retire(seg.model)
 			seg.model = nil
 		end
 		seg.figs = nil
 		seg.flags = nil
 	end
+	-- Townspeople for a run (live: moving; still: holding a pose), a few at a time in the
+	-- raceway's build queue; what the run showed before stays until they're all in.
+	local function buildRun(seg: Segment, want: string)
+		if seg.job and seg.job.want == want then
+			return
+		end
+		cancel(seg)
+		local figs, flags = {}, {}
+		local fns = {}
+		for i0 = 1, #seg.fans, 3 do
+			table.insert(fns, function(m: Instance)
+				for i = i0, math.min(#seg.fans, i0 + 2) do
+					local p = seg.fans[i]
+					local pos = p.cf.Position
+					local id = `fan{math.floor(pos.X * 7)}:{math.floor(pos.Z * 13)}`
+					-- Most wear a colour of the stands' teams; the rest come as they are.
+					local dressed = (i + math.floor(pos.X)) % 5 < 3
+					local fig = TownLife.figure(townsperson(id, p, dressed), m)
+					-- (Each pose moves only the pieces whose bone moved: TownLife.pose.)
+					fig.still = true
+					figs[i] = fig
+					if want == "live" and p.flag then
+						flags[i] = {
+							part(m, FLAG_POLE, CFrame.new(0, -10000, 0), STEEL_DARK),
+							part(m, FLAG_CLOTH, CFrame.new(0, -10000, 0), p.flag, Enum.Material.Fabric),
+						}
+					end
+					-- (Held where they stand, or tucked away until the first move puts them in place.)
+					local k = pos.X * 0.37 + pos.Z * 0.61
+					local up = seg.stand == true
+					local kind = if seg.calm then CALM[(i + math.floor(k)) % #CALM + 1] elseif up then STYLES[(i + math.floor(k)) % #STYLES + 1] else (if i % 3 == 0 then "sitclap" else "sit")
+					placeFigure(fig, fanBase(p, up, seg.stand), poseOf(kind, 1.3, k))
+				end
+			end)
+		end
+		local function done(owner: Model)
+			seg.job = nil
+			if seg.model then
+				retire(seg.model)
+			end
+			seg.model = owner
+			seg.figs = figs
+			seg.flags = flags
+			-- (It may have been asked to hold still, or move, while it was being built.)
+			seg.state = if seg.want == "still" or seg.want == "live" then seg.want else want
+			seg.excite = if seg.stand then 1 else 0.3
+		end
+		if queue then
+			seg.job = queue.add(fns, done, 0, all)
+			if seg.job then
+				seg.job.want = want
+			end
+		else
+			local m = Instance.new("Model")
+			m.Name = "Fans"
+			for _, fn in fns do
+				fn(m)
+			end
+			m.Parent = folder
+			done(m)
+		end
+	end
 	local function build(seg: Segment, want: string)
+		if want == "live" or want == "still" then
+			buildRun(seg, want)
+			return
+		end
 		clear(seg)
 		seg.state = want
 		if want == "none" then
@@ -3522,49 +3623,22 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 		end
 		local m = Instance.new("Model")
 		m.Name = "Fans"
-		if want == "live" or want == "still" then
-			local figs, flags = {}, {}
-			for i, p in seg.fans do
-				local pos = p.cf.Position
-				local id = `fan{math.floor(pos.X * 7)}:{math.floor(pos.Z * 13)}`
-				-- Most wear a colour of the stands' teams; the rest come as they are.
-				local dressed = (i + math.floor(pos.X)) % 5 < 3
-				local fig = TownLife.figure(townsperson(id, p, dressed), m)
-				figs[i] = fig
-				if want == "live" and p.flag then
-					flags[i] = {
-						part(m, FLAG_POLE, CFrame.new(0, -10000, 0), STEEL_DARK),
-						part(m, FLAG_CLOTH, CFrame.new(0, -10000, 0), p.flag, Enum.Material.Fabric),
-					}
+		for _, p in seg.fans do
+			if seg.stand then
+				plainStanding(m, p, 0)
+				if want == "fine" then
+					upperFine(m, p, p.cf * CFrame.new(0, 3.75, 0))
 				end
-				if want == "still" then
-					local k = pos.X * 0.37 + pos.Z * 0.61
-					local up = seg.stand == true
-					local kind = if seg.calm then CALM[(i + math.floor(k)) % #CALM + 1] elseif up then STYLES[(i + math.floor(k)) % #STYLES + 1] else (if i % 3 == 0 then "sitclap" else "sit")
-					placeFigure(fig, fanBase(p, up, seg.stand), poseOf(kind, 1.3, k))
+			else
+				seatedNear(m, p)
+				if want == "fine" then
+					upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
 				end
 			end
-			seg.figs = figs
-			seg.flags = flags
-			seg.excite = if seg.stand then 1 else 0.3
-		else
-			for _, p in seg.fans do
-				if seg.stand then
-					plainStanding(m, p, 0)
-					if want == "fine" then
-						upperFine(m, p, p.cf * CFrame.new(0, 3.75, 0))
-					end
-				else
-					seatedNear(m, p)
-					if want == "fine" then
-						upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
-					end
-				end
-			end
-			for _, x in m:GetDescendants() do
-				if x:IsA("BasePart") then
-					x.CFrame = PLACE * x.CFrame
-				end
+		end
+		for _, x in m:GetDescendants() do
+			if x:IsA("BasePart") then
+				x.CFrame = PLACE * x.CFrame
 			end
 		end
 		m.Parent = folder
@@ -3574,6 +3648,13 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 		return if want == "live" or want == "still" then 3 elseif want == "none" then 0 else 1
 	end
 
+	-- (Townspeople still being built for a run that now wants its plain fans again: stop.)
+	for _, o in order do
+		local seg = o.seg
+		if seg.job and o.want ~= "live" and o.want ~= "still" and o.want == seg.state then
+			cancel(seg)
+		end
+	end
 	-- Less detail, furthest first.
 	local down = if all then math.huge else DOWN_BUDGET
 	for i = #order, 1, -1 do
@@ -3608,6 +3689,10 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 		if want == "live" and seg.state == "still" and seg.figs then
 			-- (Held townspeople start moving again: nothing to build.)
 			seg.state = "live"
+			continue
+		end
+		if seg.job and (want == "live" or want == "still") then
+			-- (Already on their way.)
 			continue
 		end
 		local c = cost(want)
@@ -3647,9 +3732,14 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 			if job.phase == "build" then
 				local fn = job.fns[job.i]
 				if not fn then
-					job.phase = "place"
-					job.list = m:GetDescendants()
+					-- (Jobs that place their own pieces, the crowd's, skip the move into the city.)
+					job.phase = if job.placed then "move" else "place"
+					job.list = if job.placed then m:GetChildren() else m:GetDescendants()
 					job.j = 1
+					if job.into then
+						-- (A run of fans goes into the world a couple of people a unit, not all at once.)
+						job.owner.Parent = job.into
+					end
 					continue
 				end
 				fn(m)
@@ -3673,7 +3763,7 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 				end
 			else
 				local list = job.list
-				local last = math.min(#list, job.j + 99)
+				local last = math.min(#list, job.j + (if job.into then 1 else 99))
 				for j = job.j, last do
 					list[j].Parent = job.owner
 				end
@@ -3683,9 +3773,12 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 					local owner: Model = job.owner
 					owner:SetAttribute("Building", nil)
 					if job.hidden then
-						-- (Put in the world only now it's whole, with a short dissolve: client/FadeIn.)
-						owner.Parent = folder
-						FadeIn.show(owner)
+						-- (Put in the world only now it's whole, with a short dissolve: client/FadeIn;
+						-- a run of fans just appears in place of the plainer one it replaces.)
+						if not job.into then
+							owner.Parent = folder
+							FadeIn.show(owner)
+						end
 					end
 					if job.done then
 						m:Destroy()
@@ -3743,6 +3836,10 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 				-- (Taken away before it was finished.)
 				FOLK[job.m] = nil
 				job.m:Destroy()
+				if job.into then
+					-- (A run of fans goes into the world as it's moved in: take it out too.)
+					job.owner:Destroy()
+				end
 				table.remove(jobs, 1)
 				if jobOf[job.k] == job then
 					jobOf[job.k] = nil
@@ -3759,6 +3856,30 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 		end
 	end
 	Raceway._pump = pump
+	-- The crowd's runs of townspeople are built here too, a few people a unit (stepCrowd): a
+	-- whole run of a dozen is ~600 parts, a hitch in one frame. Old runs are taken down here too.
+	local crowdQueue = {
+		add = function(fns: { (Instance) -> () }, done: (Model) -> (), d: number, now: boolean?): any
+			local owner = Instance.new("Model")
+			owner.Name = "Fans"
+			local job = { k = "crowd", owner = owner, m = Instance.new("Model"), fns = fns, i = 1, phase = "build", d = d, hidden = true, into = fans, placed = true, done = done }
+			if now then
+				work(job, math.huge)
+			else
+				table.insert(jobs, job)
+			end
+			return job
+		end,
+		retire = function(m: Instance, now: boolean?)
+			if now then
+				m:Destroy()
+			else
+				m.Name = "Going"
+				m.Parent = nil
+				table.insert(dying, m)
+			end
+		end,
+	}
 	Raceway._backlog = function(): number
 		return #jobs + #dying, #jobs, #dying
 	end
@@ -3928,7 +4049,7 @@ function Raceway.attach(): (eye: Vector3, all: boolean?, dt: number?, ahead: Vec
 				end
 			end
 		end
-		stepCrowd(fans, ex, ez, scale, phone == true, all, high, fast)
+		stepCrowd(fans, ex, ez, scale, phone == true, all, high, fast, crowdQueue)
 		if all then
 			local list: { BasePart } = {}
 			local cfs: { CFrame } = {}
