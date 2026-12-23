@@ -160,6 +160,43 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   page.on('console', (m) => m.type() === 'error' && console.error(m.text()))
   await page.goto(`http://127.0.0.1:${server.address().port}/scene.html`, { timeout: 180000 })
   await page.waitForFunction('window.DONE === true', null, { timeout: 600000 })
+  // TEXT_AUDIT=1: every label's letters (and outline) measured against the nearest drawn box
+  // around them (card, tile, pill, chip). Too close to an edge (under TEXT_AUDIT_PAD px, default 4)
+  // or past it is printed as "TEXT EDGE"; the run exits 1 when any are found.
+  if (process.env.TEXT_AUDIT) {
+    const pad = +(process.env.TEXT_AUDIT_PAD || 4)
+    const bad = await page.evaluate((pad) => {
+      const out = []
+      for (const t of document.querySelectorAll('span[data-label]')) {
+        // Letters and numbers only: an emoji's box is the font's, not its picture's.
+        if (!/[A-Za-z0-9]/.test(t.textContent) || t.offsetParent === null) continue
+        const r = document.createRange(); r.selectNodeContents(t)
+        const rects = [...r.getClientRects()]
+        if (!rects.length) continue
+        const sw = +t.dataset.stroke || 0
+        const L = Math.min(...rects.map((q) => q.left)) - sw, R = Math.max(...rects.map((q) => q.right)) + sw
+        const fs = parseFloat(t.style.fontSize) || 12
+        // Capitals stand ~0.72 of the font size tall; judge top/bottom on that.
+        const midY = (Math.min(...rects.map((q) => q.top)) + Math.max(...rects.map((q) => q.bottom))) / 2
+        const lines = rects.length
+        const half = (fs * 0.72 + (lines - 1) * fs * 1.15) / 2 + sw
+        const T0 = midY - half, B0 = midY + half
+        let box = t.parentElement
+        while (box && !(box.dataset && box.dataset.box)) box = box.parentElement
+        if (!box || box.id === 'ui') continue
+        const b = box.getBoundingClientRect()
+        if (b.width < 8 || b.height < 8) continue
+        // Text only "belongs" to a box it overlaps; a label beside a picture isn't measured against it.
+        if (R < b.left || L > b.right || B0 < b.top || T0 > b.bottom) continue
+        // Across: pad px clear of each side. Up and down (capitals measured, so already snug): half that.
+        const room = Math.min(L - b.left, b.right - R, 2 * (T0 - b.top), 2 * (b.bottom - B0)) 
+        if (room < pad) out.push({ text: t.textContent, room: Math.round(room * 10) / 10, box: [b.left, b.top, b.width, b.height].map(Math.round), text_box: [L, T0, R - L, B0 - T0].map(Math.round) })
+      }
+      return out
+    }, pad)
+    for (const x of bad) console.log(`TEXT EDGE ${JSON.stringify(x.text)} room ${x.room}px text ${x.text_box} in box ${x.box}`)
+    if (bad.length) process.exitCode = 1
+  }
   await page.screenshot({ path: out, timeout: 180000 })
   await browser.close()
   server.close()
@@ -604,6 +641,8 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   Object.assign(el.style, { left: px - ox + 'px', top: py - oy + 'px', width: pw + 'px', height: ph + 'px' })
   const bg = fill(node)
   if (bg) el.style.background = bg
+  // TEXT_AUDIT: anything drawn (a fill, an outline, a picture) is a box text must keep inside.
+  if ((bg && (node.bgT ?? 0) < 0.6) || (node.stroke && node.stroke[2] < 0.6) || node.image) el.dataset.box = '1'
   if (node.corner != null) el.style.borderRadius = Math.min(node.corner, pw / 2, ph / 2) + 'px'
   // UIStroke borders sit outside the box, so a shadow ring rather than a CSS border.
   if (node.stroke && node.stroke[2] < 1) el.style.boxShadow = '0 0 0 ' + node.stroke[0] + 'px ' + rgba(node.stroke[1], node.stroke[2])
@@ -611,6 +650,8 @@ function draw(node, into = ui, ox = 0, oy = 0) {
   if (node.text) {
     const t = document.createElement('span')
     t.textContent = node.text
+    t.dataset.label = node.text
+    t.dataset.stroke = node.textStroke && node.textStroke[2] < 1 ? node.textStroke[0] : 0
     Object.assign(t.style, { color: rgba(node.textColor, node.textT || 0), fontSize: node.textSize + 'px', fontFamily: FAMILY[node.font] || FAMILY.FredokaOne, fontWeight: node.font === 'Nunito' || node.font === 'BuilderSans' || node.font === 'Oswald' || node.font === 'Sarpanch' ? node.weight : 400, lineHeight: '1.15', textAlign: node.xAlign === 'Left' ? 'left' : node.xAlign === 'Right' ? 'right' : 'center', whiteSpace: node.wrapped ? 'normal' : 'pre', position: 'static', width: node.wrapped ? '100%' : 'auto' })
     el.style.justifyContent = node.xAlign === 'Left' ? 'flex-start' : node.xAlign === 'Right' ? 'flex-end' : 'center'
     el.style.alignItems = node.yAlign === 'Top' ? 'flex-start' : node.yAlign === 'Bottom' ? 'flex-end' : 'center'
