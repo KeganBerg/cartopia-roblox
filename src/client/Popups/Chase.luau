@@ -33,7 +33,8 @@ local W = PILL_W + 40 -- the bar's frame: room for the glow either side
 local BOUNTY_H = 36
 local METER_H = 30
 local INK = Color3.fromHex("#10131c")
-local GOLD_TOP, GOLD_BOTTOM = Color3.fromHex("#fff27a"), Color3.fromHex("#ffb21e")
+local GOLD = Color3.fromHex("#ffcc33")
+local GOLD_TOP, GOLD_BOTTOM = Color3.fromHex("#fffbe0"), Color3.fromHex("#ffb070")
 local OFF = Color3.fromHex("#4a5672")
 local GLOW = "rbxasset://textures/particles/forcefield_glow_main.dds"
 
@@ -71,15 +72,17 @@ local function starLabel(parent: Instance, i: number): TextLabel
 	local grad = Instance.new("UIGradient")
 	grad.Name = "Gold"
 	grad.Rotation = 90
-	grad.Color = ColorSequence.new(OFF, OFF)
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1))
 	grad.Parent = l
 	return l
 end
 
+-- (The gradient tints the star's own colour: gold lit, from pale to deep; slate not.)
 local function lit(l: TextLabel, on: boolean)
+	l.TextColor3 = if on then GOLD else OFF
 	local g = l:FindFirstChild("Gold") :: UIGradient?
 	if g then
-		g.Color = if on then ColorSequence.new(GOLD_TOP, GOLD_BOTTOM) else ColorSequence.new(OFF, Color3.fromHex("#2e3a55"))
+		g.Color = if on then ColorSequence.new(GOLD_TOP, GOLD_BOTTOM) else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("#9aa6bf"))
 	end
 end
 
@@ -113,8 +116,8 @@ end
 -- The stars they got away with, big, for the ESCAPED card's hero.
 local function drawStars(n: number): (box: Frame, w: number, h: number) -> RBXScriptConnection?
 	return function(box: Frame, w: number, h: number): RBXScriptConnection?
-		local size = math.min(84, math.floor((w - 40) / 5))
-		local row = Ui.new("Frame", { Name = "Stars", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size * 5, size), BackgroundTransparency = 1, ZIndex = 5, Parent = box })
+		local size = math.min(96, math.floor((w - 40) / 5))
+		local row = Ui.new("Frame", { Name = "Stars", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(size * 5, size), BackgroundTransparency = 1, ZIndex = 5, Parent = box })
 		for i = 1, 5 do
 			local l = Ui.text({ Text = "★", TextSize = size + 8, Body = true, Weight = "heavy", Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset((i - 1) * size, 0), TextColor3 = Color3.new(1, 1, 1), Stroke = 4, StrokeColor = INK, ZIndex = 6, Parent = row })
 			local g = Instance.new("UIGradient")
@@ -158,27 +161,6 @@ local function escaped(ctx: any, got: any, done: () -> ())
 	}, done)
 end
 
--- Handcuffs: two steel rings joined by a short chain.
-local function cuffs(parent: Instance, y: number)
-	local holder = Ui.new("Frame", { Name = "Cuffs", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(150, 96), BackgroundTransparency = 1, ZIndex = 3, Parent = parent })
-	for _, x in { 8, 86 } do
-		Ui.new("Frame", { Name = "Ring", Position = UDim2.fromOffset(x, 32), Size = UDim2.fromOffset(56, 56), BackgroundTransparency = 1, ZIndex = 4, Parent = holder }, {
-			Ui.round(),
-			Ui.new("UIStroke", { Thickness = 9, Color = Color3.fromHex("#dfe6f5") }),
-		})
-		Ui.new("Frame", { Name = "Edge", Position = UDim2.fromOffset(x - 6, 26), Size = UDim2.fromOffset(68, 68), BackgroundTransparency = 1, ZIndex = 3, Parent = holder }, {
-			Ui.round(),
-			Ui.new("UIStroke", { Thickness = 4, Color = INK }),
-		})
-	end
-	for i = 0, 2 do
-		Ui.new("Frame", { Name = "Link", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(56 + 10 + i * 14, 26 - (if i == 1 then 8 else 0)), Size = UDim2.fromOffset(14, 10), BackgroundTransparency = 1, ZIndex = 4, Parent = holder }, {
-			Ui.round(),
-			Ui.new("UIStroke", { Thickness = 4, Color = Color3.fromHex("#b9c3d6") }),
-		})
-	end
-end
-
 local function busted(ctx: any, r: any, done: () -> ())
 	local cw, ch = 380, 340
 	local overlay = Kit.overlay(ctx, false)
@@ -187,7 +169,7 @@ local function busted(ctx: any, r: any, done: () -> ())
 		stroke = 5,
 		drop = 6,
 		dark = 0.3,
-		color = Color3.fromHex("#2b3d6b"),
+		color = Ui.WHITE,
 		strokeColor = Color3.fromHex("#9fb6ff"),
 		class = "TextButton",
 	})
@@ -200,13 +182,14 @@ local function busted(ctx: any, r: any, done: () -> ())
 	end
 	Kit.popIn(card)
 	Ui.text({ Name = "Title", Text = "BUSTED!", TextSize = 46, Stroke = 4, StrokeColor = INK, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 52), ZIndex = 3, Parent = face })
-	cuffs(face, 70)
+	-- The police car that caught them.
+	Ui.text({ Name = "Car", Text = "🚓", TextSize = 84, Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 0, 96), ZIndex = 3, Parent = face })
 	-- The bounty they'd have won, struck through.
 	local text = `💰 {commas(r.bounty)}`
 	local tw = Ui.textWidth(text, 32)
 	local lost = Ui.text({ Name = "Lost", Text = text, TextSize = 32, Stroke = 3, StrokeColor = INK, TextTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 178), Size = UDim2.fromOffset(tw + 12, 40), ZIndex = 3, Parent = face })
 	Ui.new("Frame", { Name = "Strike", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.new(1, 8, 0, 5), BackgroundColor3 = Color3.fromHex("#ff3b5c"), BorderSizePixel = 0, ZIndex = 4, Parent = lost }, { Ui.round() })
-	Ui.text({ Name = "Keep", Text = "You keep all your own coins", TextSize = 19, Body = true, TextColor3 = Color3.fromHex("#dfe6f5"), Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = face })
+	Ui.text({ Name = "Keep", Text = "You keep all your own coins", TextSize = 22, Body = true, TextColor3 = Ui.WHITE, Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 24), ZIndex = 3, Parent = face })
 	local function close()
 		Kit.dismiss(overlay)
 		done()
@@ -217,11 +200,10 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
-function ChaseHud.start(ctx: any)
-	local player = Players.LocalPlayer
-	local root: Instance = ctx.gui
+-- The bar on `root` and what keeps it up to date from a chase's state (client/Police.state()),
+-- once a frame.
+function ChaseHud.make(root: Instance, ctx: any): (s: any) -> ()
 	local bar, ui = buildBar(root)
-	Police.start()
 	local shownStars = -1
 	local shownMeter: string? = nil
 	local wasWanted = false
@@ -234,8 +216,7 @@ function ChaseHud.start(ctx: any)
 		bar.Size = UDim2.fromOffset(W, h)
 		RacewayHud.layout()
 	end
-	RunService.RenderStepped:Connect(function()
-		local s = Police.state()
+	return function(s: any)
 		local wanted = s.stars > 0
 		if wanted ~= wasWanted then
 			wasWanted = wanted
@@ -273,7 +254,7 @@ function ChaseHud.start(ctx: any)
 			if grew then
 				local l = ui.stars[s.stars]
 				if l then
-					pcall(Motion.pop, l, 0.3, 1.6)
+					pcall(Motion.pop, l, 0.3, 1.5)
 				end
 				pcall(Motion.pop, ui.bounty, 0.25, 1.2)
 			end
@@ -306,11 +287,28 @@ function ChaseHud.start(ctx: any)
 		if which then
 			ui.fill.Size = UDim2.fromScale(math.clamp(f, 0, 1), 1)
 		end
-		-- Losing them: the lit stars blink.
+		-- Losing them or hiding: the lit stars blink.
 		local blink = which == "losing" or which == "hiding"
 		for i, l in ui.stars do
-			l.TextTransparency = if blink and i <= s.stars and math.floor(t * 3) % 2 == 0 then 0.5 else 0
+			l.TextTransparency = if blink and i <= s.stars and math.floor(t * 3) % 2 == 0 then 0.35 else 0
 		end
+	end
+end
+
+-- (Previews: the cards on their own.)
+ChaseHud._escaped = function(ctx: any, got: any, done: () -> ())
+	escaped(ctx, got, done)
+end
+ChaseHud._busted = function(ctx: any, r: any, done: () -> ())
+	busted(ctx, r, done)
+end
+
+function ChaseHud.start(ctx: any)
+	local player = Players.LocalPlayer
+	local update = ChaseHud.make(ctx.gui, ctx)
+	Police.start()
+	RunService.RenderStepped:Connect(function()
+		update(Police.state())
 	end)
 	-- The ESCAPED card once server/Chase has paid.
 	local seen = player:GetAttribute("ChasePrize")

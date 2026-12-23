@@ -105,6 +105,7 @@ local state: State = { stars = 0, bounty = 0, losing = 0, hiding = 0, bust = 0, 
 local unseen = 0 -- seconds out of every police car's sight
 local starClock = 0 -- seconds of chase (seen) toward the next star
 local lastCrime = -math.huge
+local lastEscape = -math.huge
 local nextBlock, nextSpike = 0, 0
 local lastPos: Vector3? = nil
 local garages: { { number } }? = nil
@@ -763,6 +764,9 @@ local function endChase(kind: "escape" | "busted" | "stop")
 		return
 	end
 	send(kind)
+	if kind == "escape" then
+		lastEscape = clockNow()
+	end
 	state.stars, state.bounty = 0, 0
 	state.losing, state.hiding, state.bust = 0, 0, 0
 	unseen, starClock = 0, 0
@@ -788,7 +792,8 @@ local function crime(p: Vector3)
 		return
 	end
 	local now = clockNow()
-	if now - lastCrime < Chase.CRIME_GAP then
+	-- (Just after an escape the police cool off: server/Chase pays escapes ESCAPE_GAP apart.)
+	if now - lastCrime < Chase.CRIME_GAP or (state.stars == 0 and now - lastEscape < Chase.ESCAPE_GAP) then
 		return
 	end
 	if not witnessed(p, Chase.SEE) then
@@ -933,8 +938,8 @@ local function step(dt: number)
 			endChase("stop")
 		end
 		if state.stars > 0 and root and not d then
-			-- Gone past where the police follow: they've lost you.
-			endChase("escape")
+			-- Gone past where the police follow: they've lost you (a chase that short pays nothing).
+			endChase(if clockNow() - state.since >= Chase.LOSE_TIME then "escape" else "stop")
 		end
 		-- Nobody about: every police car put away (it's out of the city or not allowed).
 		if #cops > 0 or #blocks > 0 or heli then
@@ -1216,7 +1221,8 @@ local function step(dt: number)
 	end
 	if state.bust >= 1 then
 		endChase("busted")
-	elseif state.losing >= 1 or state.hiding >= 1 then
+	elseif state.losing >= 1 or (state.hiding >= 1 and clockNow() - state.since >= Chase.LOSE_TIME) then
+		-- (A chase is at least LOSE_TIME long before it pays: hidden sooner, they wait it out.)
 		endChase("escape")
 	end
 end

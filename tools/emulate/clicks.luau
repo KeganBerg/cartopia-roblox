@@ -2508,7 +2508,7 @@ local function shot(name, world, w, h)
 		end
 	end
 	local room = if lighting.Brightness == 0 then { ambient = lighting.OutdoorAmbient:ToHex() } else nil
-	fs.writeFile(`build/shot-{name}.json`, serde.encode("json", { parts = parts, fog = fog, lights = lights, room = room, beams = if #beams > 0 then beams else nil }))
+	fs.writeFile(`build/shot-{process.env.SHOT_TAG or ""}{name}.json`, serde.encode("json", { parts = parts, fog = fog, lights = lights, room = room, beams = if #beams > 0 then beams else nil }))
 	local toasts = hud.gui:FindFirstChild("Toasts", true)
 	-- (Toasts are cleared before each picture, but for TOAST_SHOTS's.)
 	if toasts and not (process.env.TOAST_SHOTS and name == "m-toasts") then
@@ -2527,11 +2527,11 @@ local function shot(name, world, w, h)
 	if _G.spinShot then
 		raceGui = _G.spinShot
 	end
-	fs.writeFile(`build/shot-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(raceGui or hud.gui, w or 1280, h or 800), bubbles = {} }))
+	fs.writeFile(`build/shot-{process.env.SHOT_TAG or ""}{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(raceGui or hud.gui, w or 1280, h or 800), bubbles = {} }))
 	local cam = game.Workspace.CurrentCamera
 	local cf = cam.CFrame
 	local at = cf.Position + cf.LookVector * 50
-	fs.writeFile(`build/shot-{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView }))
+	fs.writeFile(`build/shot-{process.env.SHOT_TAG or ""}{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView }))
 end
 -- A stack in the Inventory places one after another: after each copy, placing goes on with the
 -- next (the hint counts what's left) until none are left, then it ends in Move as before.
@@ -2736,10 +2736,6 @@ do
 		if process.env.TOP_SHOTS then
 			_G.topShots(hud, player, pw or 1280, ph or 800)
 		end
-		-- CHASE_SHOTS=1: a police chase's WANTED bar, its meters and its cards (tools/emulate/chaseshots).
-		if process.env.CHASE_SHOTS then
-			require("./chaseshots")(emu, signalFor, hud, player, shot, pw, ph)
-		end
 		-- OVERLAPS=1: what can sit on top of what (tools/emulate/overlaps.luau): the HUD, then
 		-- the HUD with every group shown, then each menu and pop-up over it. Exits after.
 		if process.env.OVERLAPS then
@@ -2900,6 +2896,10 @@ do
 			end)
 			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
 		end
+		-- (HOMES dresses its picture rooms with show cars from markers Lune gives no Position.)
+		pcall(function()
+			emu.require(client.HomeShowCar).dress = function() end
+		end)
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then

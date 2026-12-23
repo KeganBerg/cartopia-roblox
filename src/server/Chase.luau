@@ -505,6 +505,8 @@ local function drawBoard(board: BasePart, rows: { { id: number, name: string, se
 	end
 end
 
+Server.drawBoard = drawBoard
+
 function Server.attach(self: State, remotes: Instance, world: Instance?)
 	local Players = game:GetService("Players")
 	local event = Instance.new("RemoteEvent")
