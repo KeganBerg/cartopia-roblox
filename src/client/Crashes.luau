@@ -29,6 +29,7 @@ local Crash = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Cra
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
+local Wanted = require(script.Parent:WaitForChild("Wanted"))
 
 local Crashes = {}
 
@@ -36,6 +37,9 @@ local Crashes = {}
 -- their race is already worked out), and the players it shows as ghosts (nobody bumps them).
 Crashes.racers = nil :: (() -> { any })?
 Crashes.ghosted = nil :: ((Player) -> boolean)?
+-- The police cars chasing this player (client/Police): bumped like other players' cars, each
+-- told when the player's car hits it (hit(closing, nx, nz), the push's direction from the player).
+Crashes.police = nil :: (() -> { any })?
 
 -- How hard a knocked car slows (studs a second, a second): rolling on along its nose its driver
 -- stands on the brakes; sliding sideways its tyres scrub.
@@ -72,7 +76,7 @@ type Knock = {
 }
 
 -- A car taking part in this frame's hits: the player's own, or another player's.
-type Driver = { box: Crash.Box, body: Crash.Body, at: Vector3, floor: number }
+type Driver = { box: Crash.Box, body: Crash.Body, at: Vector3, floor: number, hit: ((closing: number, nx: number, nz: number) -> ())? }
 
 local player = Players.LocalPlayer
 local shapes: { [Instance]: Shape } = setmetatable({}, { __mode = "k" }) :: any
@@ -381,6 +385,10 @@ local STILL: Crash.Body = { vx = 0, vz = 0, w = 0, m = math.huge, i = math.huge 
 -- (client/Emergency). Not to a motorbike, whose rider is thrown off: the ambulance comes for them
 -- (client/WorldLife).
 local function callOut(key: string, model: Model, pos: Vector3, closing: number)
+	-- (And a police car that saw it gives chase: client/Police.)
+	if closing >= Emergency.CRASH_HIT then
+		Wanted.report("ram", pos)
+	end
 	if string.find(tostring(model:GetAttribute("Build") or ""), "^bike:") then
 		return
 	end
@@ -488,6 +496,12 @@ local function prepare(dt: number)
 			table.insert(others, d)
 		end
 	end
+	local police = Crashes.police
+	if police then
+		for _, d in police() do
+			table.insert(others, d)
+		end
+	end
 	local copy = workspace:FindFirstChild("DrivenCar")
 	if copy then
 		table.insert(skip, copy)
@@ -512,6 +526,9 @@ local function prepare(dt: number)
 				local back = Crash.apart(mine.body.m, o.body.m, hit.depth)
 				takeHit(before, mine.body, hit, back, MAX_PUSH)
 				felt(math.max(closing, slide * 0.35))
+				if o.hit then
+					o.hit(closing, hit.nx, hit.nz)
+				end
 			end
 		end
 		-- Parked cars, lamp posts, hydrants and walls: it stops against them instead of driving into

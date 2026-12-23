@@ -54,6 +54,9 @@ CityMapUi.TOP = 112 -- with the top-right keys away (a phone in a car: under its
 CityMapUi.TOP_KEYS = 120
 CityMapUi.lastKey = -1 -- when M last went to this map (client/Popups/Warp leaves that press alone)
 CityMapUi.EDGE = 10 -- from the screen's right edge, as the HUD's other top-right items
+-- Police cars chasing you (client/Police): where they are, drawn on the minimap as red and blue
+-- dots with a white edge.
+CityMapUi.dots = nil :: (() -> { Vector3 })?
 
 -- The map's colours: light streets between blocks tinted by their part of town, darker buildings.
 local LAND = "#d3e1c6"
@@ -613,6 +616,30 @@ function CityMapUi.start(ctx: any)
 		end
 	end
 
+	-- The police dots (CityMapUi.dots): a pool of small discs, split red and blue, on the canvas.
+	local pool: { Frame } = {}
+	local function copDots(on: Instance)
+		local f = CityMapUi.dots
+		local list = if f then f() else {}
+		for i, p in list do
+			local d = pool[i]
+			if not d then
+				d = Ui.new("Frame", { Name = "Cop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(15, 15), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 14, Parent = on }, {
+					Ui.round(),
+					Ui.stroke(2.5, Ui.WHITE),
+					Ui.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#ff2b2b")), ColorSequenceKeypoint.new(0.49, Color3.fromHex("#ff2b2b")), ColorSequenceKeypoint.new(0.51, Color3.fromHex("#2f6bff")), ColorSequenceKeypoint.new(1, Color3.fromHex("#2f6bff")) }) }),
+				})
+				pool[i] = d
+			end
+			local x, y = M.fromWorld(p.X, p.Z)
+			d.Position = UDim2.fromOffset(math.floor(x * S + 0.5), math.floor(y * S + 0.5))
+			d.Visible = true
+		end
+		for i = #list + 1, #pool do
+			pool[i].Visible = false
+		end
+	end
+
 	local shown = false
 	local nextCheck = 0
 	local function update()
@@ -656,6 +683,7 @@ function CityMapUi.start(ctx: any)
 			if math.abs(you.Rotation - rot) > 0.5 then
 				you.Rotation = rot
 			end
+			copDots(canvas)
 		end
 		-- (The line's start follows you: redraw it every so often while a route is set.)
 		if CityGps.target() and (CityGps.version ~= lastDrawn or now - lastAt > 0.5) then

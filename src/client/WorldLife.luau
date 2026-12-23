@@ -2311,6 +2311,37 @@ function WorldLife.cars(): { [string]: Model }
 	return out
 end
 
+-- The city's patrolling police cars where they show now (client/Police: they see crimes).
+function WorldLife.patrols(): { Vector3 }
+	local out = {}
+	for _, c in cars do
+		local shown = c.shown
+		if shown and not c.taken and string.sub(c.uid, 1, 19) == "service:svc:police:" then
+			table.insert(out, (shown :: CFrame).Position)
+		end
+	end
+	return out
+end
+
+-- A police car as the traffic draws one (shared/ServiceFleet's "svc:police" at the traffic's size,
+-- anchored, not solid), its detail (client/CarDetail) and its light bar's two halves, dark.
+function WorldLife.policeCar(): (Model?, CarDetail.Detail?, { BasePart }?)
+	local kind = nil
+	for _, k in ServiceFleet.KINDS do
+		if k.model == "svc:police" then
+			kind = k
+		end
+	end
+	if not kind then
+		return nil, nil, nil
+	end
+	local m, detail = carModel(kind.model, kind.color)
+	if not m then
+		return nil, nil, nil
+	end
+	return m, detail, lightBar(m, kind.bar)
+end
+
 function WorldLife.modelOf(uid: string): Model?
 	local c = byUid[uid]
 	return c and c.model

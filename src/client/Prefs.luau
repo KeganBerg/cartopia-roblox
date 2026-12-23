@@ -44,9 +44,11 @@ export type Ui = {
 	-- The day (YYYY-MM-DD, UTC like store.today) Daily Rewards or the Daily Spin last opened by
 	-- itself: they pop up on their own once a day, not on every rejoin (Popups/DailySpin).
 	autoDay: string?,
+	-- Police chases in the cities (client/Police): off, the police never chase them.
+	chases: boolean,
 }
 
-local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true }
+local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true }
 -- The saved settings came in (the flashing warning waits for them, so it never flashes up for a
 -- player who hid it).
 Prefs.loaded = false
@@ -136,6 +138,7 @@ local function read(raw: any): Ui
 		lang = if t.lang == "en" or t.lang == "es" or t.lang == "pt" then t.lang else nil,
 		title = HeadTitles.clean(t.title),
 		auraFx = t.auraFx ~= false,
+		chases = t.chases ~= false,
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
 end

@@ -2955,6 +2955,49 @@ require(script.RivalCars).start(remotes, {
 	now = now,
 })
 
+-- Police chases in Meridian and Highvale (server/Chase, shared/Chase; the police drive on each
+-- player's own screen, client/Police): pays an escape's bounty, keeps chase records and titles,
+-- and this week's MOST WANTED board in front of the police station.
+do
+	local data = require(Game.data) :: any
+	require(script.Chase).start_(remotes, world, {
+		towns = towns,
+		data = data,
+		clock = os.clock,
+		week = function(): string
+			return data.weekKey(os.time() * 1000)
+		end,
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			towns:_with(userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+				local def = p.car and data.carDef(p.car)
+				if def then
+					local cars = table.clone(gameStore.getState().cars or {})
+					local uid = "c" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = p.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = now() })
+				end
+			end)
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+	})
+end
+
 local rollsInfo: (Player) -> any
 -- Lucky Roll (server/Rolls, odds in shared/RollOdds): free car rolls earned by playing, luck
 -- potions, a shout-out and server luck for big pulls, and this week's rarest pulls.

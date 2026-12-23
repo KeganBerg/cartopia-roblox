@@ -672,9 +672,16 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 	switch(r, prefs.askSell, function(on)
 		Prefs.set({ askSell = on })
 	end)
-	local g6 = webTownGroup(ctx, list, 8)
+	-- Police chases in Meridian and Highvale (client/Police): off, the police never chase you.
+	local gP, rowP = group(list, 8, "🚨", "Police")
+	r = rowP(66)
+	label(r, "Police chases", "Break the law in the city and they chase you")
+	switch(r, prefs.chases, function(on)
+		Prefs.set({ chases = on })
+	end)
+	local g6 = webTownGroup(ctx, list, 9)
 	local h = 0
-	for _, g in { g0, g1, g2, gT, gA, g3, g4, g5, g6 } do
+	for _, g in { g0, g1, g2, gT, gA, g3, g4, g5, gP, g6 } do
 		h += g.Size.Y.Offset + GAP
 	end
 	return h

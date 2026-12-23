@@ -1,0 +1,341 @@
+--!strict
+-- Police chases in Meridian City and Downtown Highvale (Kegan's pick and approved prizes,
+-- 2026-12-23). Break the law where a police car can see it and you're wanted: one star at first,
+-- one more for every crime the police see after that, and one more for every STAR_EVERY seconds
+-- the chase goes on, up to five. Each star sends another police car (and from three stars on,
+-- roadblocks, spike strips and a helicopter). Lose them (out of every police car's sight for
+-- LOSE_TIME seconds) or hide in one of Meridian's multi-storey car parks and you win the bounty;
+-- get boxed in and stopped and you're busted (the bounty's gone; your own coins never are).
+--
+--   client/Police      the chase on this player's screen (crimes, police cars, the HUD)
+--   server/Chase       checks and pays the bounty, the titles, the weekly MOST WANTED board
+--   client/Popups/ChasePrize  the ESCAPED card
+--
+-- Plain arithmetic (the rules, the prizes, the street grid's routes), so the tests can use it.
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local CityStreets = shared("CityStreets")
+
+local Chase = {}
+
+Chase.MAX = 5
+Chase.STAR_EVERY = 45 -- seconds of chase for each star past the crimes'
+Chase.CRIME_GAP = 3 -- seconds: crimes closer together than this count once
+Chase.SEE = 300 -- studs: how far a police car sees a crime (in its line of sight)
+Chase.SPEEDING = 95 -- studs a second: flying past a police car this fast is a crime
+Chase.SPEED_NEAR = 70 -- studs: how near a police car you must pass to be caught speeding
+Chase.RED_SPEED = 25 -- studs a second: through a red light faster than this is a crime
+Chase.LOSE_TIME = 10 -- seconds out of every police car's sight to lose them
+Chase.HIDE_TIME = 4 -- seconds in a car park, no police car near, to be clear
+Chase.HIDE_CLEAR = 60 -- studs: no police car this near for the car park to hide you
+Chase.BUST_NEAR = 22 -- studs: a police car this near...
+Chase.BUST_SPEED = 12 -- ...while you're slower than this...
+Chase.BUST_TIME = 3 -- ...this long, and you're busted
+Chase.FOOT_BUST = 80 -- studs: out of your car with a police car this near is busted too
+Chase.SPIKE_TIME = 4 -- seconds a spike strip slows you
+Chase.SPIKE_SLOW = 0.55 -- to this much of your speed
+Chase.GIVE_UP = 450 -- studs past the city's outer streets: the police don't follow you further
+
+-- Police cars after you at each star (a phone's game keeps to PHONE_MOST), and what's new.
+Chase.COPS = { 1, 2, 3, 4, 5 }
+Chase.PHONE_MOST = 3
+Chase.PIT_FROM = 2 -- stars: they try to spin you out with a bump from the side
+Chase.BLOCK_FROM = 3 -- roadblocks ahead
+Chase.SPIKE_FROM = 4 -- spike strips
+Chase.HELI_FROM = 5 -- the helicopter and its spotlight
+
+-- The police cars' top speed: your car's own (without boost) times this, more with each star, so
+-- a boost on a straight gets you away and a slow corner lets them catch up.
+function Chase.copTop(yourTop: number, stars: number): number
+	return yourTop * (1.18 + 0.05 * (math.clamp(stars, 1, Chase.MAX) - 1))
+end
+
+function Chase.cops(stars: number, phone: boolean): number
+	local n = Chase.COPS[math.clamp(stars, 1, Chase.MAX)]
+	return if phone then math.min(n, Chase.PHONE_MOST) else n
+end
+
+---------------------------------------------------------------------------------------------------
+-- Prizes (Kegan approved 2026-12-23): coins grow with the player's level like the side quests'
+-- (400 a star-unit at level 10), XP as the table, gems at five stars, two titles, and the Vandal
+-- getaway car for ten five-star escapes.
+
+local MULT = { 1, 2.5, 4.5, 8, 15 }
+local XP = { 30, 50, 90, 140, 220 }
+Chase.GEMS_AT_5 = 15
+Chase.CAR = "vandal"
+Chase.CAR_AFTER = 10 -- five-star escapes for the Vandal
+
+-- One star's worth of coins at this level: 150 + 25 a level (400 at level 10).
+function Chase.unit(level: number): number
+	return 150 + 25 * math.max(1, math.floor(level))
+end
+
+export type Pay = { coins: number, xp: number, gems: number }
+
+function Chase.pay(stars: number, level: number): Pay
+	local n = math.clamp(math.floor(stars), 1, Chase.MAX)
+	return {
+		coins = math.floor(Chase.unit(level) * MULT[n] + 0.5),
+		xp = XP[n],
+		gems = if n >= Chase.MAX then Chase.GEMS_AT_5 else 0,
+	}
+end
+
+-- The titles, best last: the first three-star escape, the first five-star one.
+Chase.TITLES = { "Getaway Driver", "Most Wanted" }
+Chase.TITLE_AT = { 3, 5 }
+
+-- The best title a record has earned (its index in TITLES), or 0.
+function Chase.titleOf(rec: Record?): number
+	return if rec then math.clamp(rec.title or 0, 0, #Chase.TITLES) else 0
+end
+
+---------------------------------------------------------------------------------------------------
+-- A player's chase record (server/Chase keeps it in the "Chase_v1" DataStore).
+
+export type Record = {
+	escapes: number, -- escapes, any stars
+	fives: number, -- five-star escapes (the Vandal's count)
+	busts: number, -- times busted
+	title: number, -- best title earned (index in TITLES)
+	best5: number, -- longest seconds survived at five stars in one chase
+	car: boolean?, -- the Vandal's been given
+}
+
+function Chase.fresh(): Record
+	return { escapes = 0, fives = 0, busts = 0, title = 0, best5 = 0, car = nil }
+end
+
+function Chase.clean(raw: any): Record
+	local r = Chase.fresh()
+	if type(raw) ~= "table" then
+		return r
+	end
+	local function n(v: any, hi: number): number
+		return if type(v) == "number" and v == v then math.clamp(math.floor(v), 0, hi) else 0
+	end
+	r.escapes = n(raw.escapes, 1e9)
+	r.fives = n(raw.fives, 1e9)
+	r.busts = n(raw.busts, 1e9)
+	r.title = n(raw.title, #Chase.TITLES)
+	r.best5 = n(raw.best5, 86400)
+	r.car = if raw.car == true then true else nil
+	return r
+end
+
+-- What an escape at `stars` (having lasted `five` seconds at five stars) changes in a record:
+-- the new record, and the title earned by it (its index, or nil if none new).
+function Chase.escape(rec: Record, stars: number, five: number): (Record, number?)
+	local r = table.clone(rec)
+	r.escapes += 1
+	local n = math.clamp(math.floor(stars), 1, Chase.MAX)
+	if n >= Chase.MAX then
+		r.fives += 1
+		r.best5 = math.max(r.best5, math.floor(five))
+	end
+	local got: number? = nil
+	for i = #Chase.TITLES, 1, -1 do
+		if n >= Chase.TITLE_AT[i] then
+			if r.title < i then
+				r.title = i
+				got = i
+			end
+			break
+		end
+	end
+	return r, got
+end
+
+-- Whether a record's earned the Vandal and not had it yet.
+function Chase.carDue(rec: Record): boolean
+	return rec.fives >= Chase.CAR_AFTER and not rec.car
+end
+
+---------------------------------------------------------------------------------------------------
+-- The server's checks on what a client says happened (it can't see the chase: the police are
+-- drawn on each player's own screen). A star can't come sooner than MIN_STAR seconds after the
+-- last, nor an escape sooner than LOSE_TIME into the chase, and paid escapes are ESCAPE_GAP apart.
+
+Chase.MIN_STAR = 2.5
+Chase.ESCAPE_GAP = 25
+
+-- The most stars a chase that started `age` seconds ago can have reached.
+function Chase.mostStars(age: number): number
+	return math.clamp(1 + math.floor(math.max(0, age) / Chase.MIN_STAR), 1, Chase.MAX)
+end
+
+---------------------------------------------------------------------------------------------------
+-- The streets: where the police can drive (between the kerbs of a city's streets) and the way
+-- along them from one place to another. In a district's own frame (shared/CityStreets: x across,
+-- z along).
+
+-- How far in from the kerbs the police keep (clear of the cars parked at Highvale's kerbs).
+Chase.KERB_IN = 5
+
+local function nearestIndex(list: { number }, v: number): number
+	local best, bi = math.huge, 1
+	for i, l in list do
+		local d = math.abs(l - v)
+		if d < best then
+			best, bi = d, i
+		end
+	end
+	return bi
+end
+
+local function halfOf(d: any, along: string, line: number, s: number): number
+	return math.max(4, CityStreets.halfAt(d, along, line, s) - Chase.KERB_IN)
+end
+
+local function open(d: any, along: string, line: number, s: number): boolean
+	local f = d.closed
+	return not (f and f(along, line, s))
+end
+
+-- Whether local (x, z) is on one of the district's streets (between its kerbs, less KERB_IN).
+function Chase.onStreet(d: any, x: number, z: number): boolean
+	if x < d.xs[1] - 30 or x > d.xs[#d.xs] + 30 or z < d.zs[1] - 30 or z > d.zs[#d.zs] + 30 then
+		return false
+	end
+	local xi = d.xs[nearestIndex(d.xs, x)]
+	if math.abs(x - xi) <= halfOf(d, "z", xi, z) and z >= d.zs[1] - 20 and z <= d.zs[#d.zs] + 20 and open(d, "z", xi, z) then
+		return true
+	end
+	local zj = d.zs[nearestIndex(d.zs, z)]
+	return math.abs(z - zj) <= halfOf(d, "x", zj, x) and x >= d.xs[1] - 20 and x <= d.xs[#d.xs] + 20 and open(d, "x", zj, x)
+end
+
+-- The nearest point on a street to local (x, z) (itself if it's on one).
+function Chase.toStreet(d: any, x: number, z: number): (number, number)
+	if Chase.onStreet(d, x, z) then
+		return x, z
+	end
+	local best, bx, bz = math.huge, x, z
+	local cz = math.clamp(z, d.zs[1], d.zs[#d.zs])
+	local cx = math.clamp(x, d.xs[1], d.xs[#d.xs])
+	for _, xi in d.xs do
+		local h = halfOf(d, "z", xi, cz)
+		local px = math.clamp(x, xi - h, xi + h)
+		local dist = math.abs(px - x) + math.abs(cz - z)
+		if dist < best and open(d, "z", xi, cz) then
+			best, bx, bz = dist, px, cz
+		end
+	end
+	for _, zj in d.zs do
+		local h = halfOf(d, "x", zj, cx)
+		local pz = math.clamp(z, zj - h, zj + h)
+		local dist = math.abs(cx - x) + math.abs(pz - z)
+		if dist < best and open(d, "x", zj, cx) then
+			best, bx, bz = dist, cx, pz
+		end
+	end
+	return bx, bz
+end
+
+-- The crossing nearest local (x, z): its indices into xs and zs.
+function Chase.crossing(d: any, x: number, z: number): (number, number)
+	return nearestIndex(d.xs, x), nearestIndex(d.zs, z)
+end
+
+-- Whether the stretch of street between neighbouring crossings (i, j) and (i2, j2) is open.
+local function link(d: any, i: number, j: number, i2: number, j2: number): boolean
+	if i == i2 then
+		local x = d.xs[i]
+		return open(d, "z", x, (d.zs[j] + d.zs[j2]) / 2)
+	end
+	local z = d.zs[j]
+	return open(d, "x", z, (d.xs[i] + d.xs[i2]) / 2)
+end
+
+-- The way along the streets from local (x0, z0) to (x1, z1): the crossings to drive through, in
+-- order, as local { x, z } points, ending at (x1, z1) itself (put on its street). Shortest by
+-- distance along the streets (Dijkstra over the grid's crossings; a few hundred of them).
+function Chase.route(d: any, x0: number, z0: number, x1: number, z1: number): { { number } }
+	local nx, nz = #d.xs, #d.zs
+	local function id(i: number, j: number): number
+		return (i - 1) * nz + j
+	end
+	local si, sj = Chase.crossing(d, x0, z0)
+	local ti, tj = Chase.crossing(d, x1, z1)
+	local dist: { [number]: number } = { [id(si, sj)] = 0 }
+	local prev: { [number]: number } = {}
+	local done: { [number]: boolean } = {}
+	local goal = id(ti, tj)
+	while true do
+		local best, bn = math.huge, nil :: number?
+		for n, dd in dist do
+			if not done[n] and dd < best then
+				best, bn = dd, n
+			end
+		end
+		if not bn or bn == goal then
+			break
+		end
+		local cur = bn :: number
+		done[cur] = true
+		local i, j = (cur - 1) // nz + 1, (cur - 1) % nz + 1
+		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local i2, j2 = i + o[1], j + o[2]
+			if i2 >= 1 and i2 <= nx and j2 >= 1 and j2 <= nz and link(d, i, j, i2, j2) then
+				local n2 = id(i2, j2)
+				local step = math.abs(d.xs[i2] - d.xs[i]) + math.abs(d.zs[j2] - d.zs[j])
+				if not done[n2] and best + step < (dist[n2] or math.huge) then
+					dist[n2] = best + step
+					prev[n2] = cur
+				end
+			end
+		end
+	end
+	local out: { { number } } = {}
+	local ex, ez = Chase.toStreet(d, x1, z1)
+	table.insert(out, { ex, ez })
+	if dist[goal] == nil then
+		return out
+	end
+	local n: number? = goal
+	while n do
+		local i, j = (n - 1) // nz + 1, (n - 1) % nz + 1
+		table.insert(out, 1, { d.xs[i], d.zs[j] })
+		n = prev[n]
+	end
+	-- (The first crossing is where it starts from: skipped when it's already there, or already on
+	-- the street from it to the next one, past it. From a street across that one, it's kept: the
+	-- way turns there.)
+	if #out > 2 then
+		local f, s = out[1], out[2]
+		local ax, az = s[1] - f[1], s[2] - f[2]
+		local bx, bz = x0 - f[1], z0 - f[2]
+		local len = math.sqrt(ax * ax + az * az)
+		local along = (ax * bx + az * bz) / math.max(1e-6, len)
+		local off = math.abs(ax * bz - az * bx) / math.max(1e-6, len)
+		if (bx * bx + bz * bz) < 30 * 30 or (along > 0 and off < 30) then
+			table.remove(out, 1)
+		end
+	end
+	return out
+end
+
+-- Seconds as "m:ss".
+function Chase.clock(t: number): string
+	local s = math.max(0, math.floor(t))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- Thousands with commas: 12345 -> "12,345".
+function Chase.commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return out
+end
+
+return Chase
