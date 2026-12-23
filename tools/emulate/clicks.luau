@@ -138,6 +138,8 @@ Js.setClock(function()
 	return NOW
 end)
 local store = emu.require(RS.Shared.Game.store)
+-- The Roblox-only town fuel numbers, as the server and client apply them at start-up (shared/TownFuel).
+emu.require(RS.Shared.TownFuel).apply(emu.require(RS.Shared.Game.data), store)
 local Towns = emu.require(SSS.Server.Towns)
 local towns = Towns.new(store, function()
 	return NOW
@@ -2532,6 +2534,28 @@ local function shot(name, world, w, h)
 	local cf = cam.CFrame
 	local at = cf.Position + cf.LookVector * 50
 	fs.writeFile(`build/shot-{process.env.SHOT_TAG or ""}{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView }))
+end
+-- SHOTS_ONLY=panel-shop: the Shop's Businesses and Car shops tabs (coins per fuel, BEST PAY).
+do
+	local only = process.env.SHOTS_ONLY or ""
+	if SHOTS or only:sub(1, 10) == "panel-shop" then
+		local w, h = 1280, 800
+		if process.env.PHONE then
+			-- (A phone on its side, as the m- pictures: render with SIZE=844x390.)
+			w, h = 844, 390
+			game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(w, h)
+			local root = hud.gui:FindFirstChild("Root")
+			local sc = math.clamp(math.min(w / 1280, h / 800), 0.66, 1.3)
+			root.Size = roblox.UDim2.fromOffset(math.floor(w / sc + 0.5), math.floor(h / sc + 0.5))
+			root:FindFirstChildOfClass("UIScale").Scale = sc
+		end
+		for _, focus in { "diner", "tires" } do
+			hud.ctx.close()
+			hud.openPanel("shop", focus)
+			shot(`panel-shop-{focus}`, nil, w, h)
+		end
+		hud.ctx.close()
+	end
 end
 -- A stack in the Inventory places one after another: after each copy, placing goes on with the
 -- next (the hint counts what's left) until none are left, then it ends in Move as before.
