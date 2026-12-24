@@ -255,6 +255,26 @@ local function dust(part: BasePart)
 	e.Parent = part
 end
 
+-- Spores (the Depths' Fungal Deep): small glowing specks rising slowly all through a room, in the
+-- piece's own colour.
+local function spores(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Spores"
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 5
+	e.Lifetime = NumberRange.new(6, 9)
+	e.Speed = NumberRange.new(0.2, 0.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, 0.04, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.06), NumberSequenceKeypoint.new(0.5, 0.14), NumberSequenceKeypoint.new(1, 0.05) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.25), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(part.Color)
+	e.LightEmission = 0.8
+	e.LightInfluence = 0
+	e.Parent = part
+end
+
 -- Low mist over black water: big, faint, slow puffs.
 local function mist(part: BasePart)
 	local e = Instance.new("ParticleEmitter")
@@ -424,6 +444,10 @@ local function make(p: any): BasePart
 		end
 	elseif p.fx == "mist" then
 		mist(part)
+	elseif p.fx == "spores" then
+		if not lowFx then
+			spores(part)
+		end
 	end
 	if p.tag then
 		part:SetAttribute("Tag", p.tag)
