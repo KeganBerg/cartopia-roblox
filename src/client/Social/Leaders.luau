@@ -23,7 +23,7 @@ local METRICS = {
 	{ id = "trophies", label = "Trophies", icon = "🏆" },
 	{ id = "level", label = "Level", icon = "⭐" },
 	-- The Endless Depths' deepest floor cleared (shared/Depths).
-	{ id = "depths", label = "Depths", icon = "🕳️" },
+	{ id = "depths", label = "Depths", icon = "🔥" },
 	-- The weekly and monthly events' points (Social/EventBoard).
 	{ id = "events", label = "Events", icon = "🔥" },
 }
@@ -211,7 +211,7 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 				name = name,
 				userId = r.id,
 				on = r.here == true or mine,
-				line = `{place} · {icon} {plus}{n(r.value)} · {r.town} · Lvl {r.level}`,
+				line = if solo and r.value < 1 then `{icon} No floor cleared yet` else `{place} · {icon} {plus}{n(r.value)} · {r.town} · Lvl {r.level}`,
 				buttons = buttons,
 				onTap = function()
 					kit.card(r.id, r.name, r.town)
