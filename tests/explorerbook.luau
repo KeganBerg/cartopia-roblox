@@ -39,9 +39,20 @@ local function everything(noBonus)
 			f.keys[k] = true
 		elseif p.how.kind == "rank" and not (noBonus and p.bonus) then
 			f.ranks[k] = true
+		elseif p.how.kind == "flag" then
+			f.flags[k] = true
 		end
 	end
 	return f
+end
+
+-- Sets every flag page's flag (Endless Depths...) on server book s for user id.
+local function flagAll(s, id)
+	for _, p in Book.PAGES do
+		if p.how.kind == "flag" then
+			s:flag(id, p.how.key)
+		end
+	end
 end
 
 -- A payer that records every payment.
@@ -203,6 +214,7 @@ return function(test)
 		assert(got and #got.pages == 1 and got.coins == 2500 and #got.prizes == 0, "first page")
 		assert(s:check(1, { places = { motorrow = true } }) == nil, "nothing new = nothing paid")
 		-- Everything at once (but the bonus pages): every page, then 5 chapters and the book.
+		flagAll(s, 1)
 		got = s:check(1, everything(true))
 		local total = #Book.PAGES - 4
 		assert(#got.pages == total - 1, `{#got.pages} new pages`)
@@ -234,6 +246,7 @@ return function(test)
 			return ok
 		end, os.time)
 		s:load(7)
+		flagAll(s, 7)
 		local got = s:check(7, everything(true))
 		assert(got and got.coins == 0 and #got.prizes == 0, "nothing paid yet")
 		ok = true

@@ -51,6 +51,8 @@ export type Deps = {
 	tell: (userId: number, msg: { [string]: any }) -> (),
 	-- Shows a player's run state (the DepthsRun attribute).
 	show: (userId: number, value: string?) -> (),
+	-- The player's first run down (the Explorer's Book page), optional.
+	found: ((userId: number) -> ())?,
 }
 
 type Record = { best: number, camp: number, day: string, runs: number, week: string, weekBest: number }
@@ -253,6 +255,12 @@ function Server.descend(self: State, userId: number, fromCamp: boolean, others: 
 		self.dirty[id] = true
 	end
 	showAll(self, run)
+	-- (The Explorer's Book page for the Depths.)
+	if self.deps.found then
+		for _, id in party do
+			pcall(self.deps.found :: any, id)
+		end
+	end
 	return { ok = true, run = run.id, floor = run.floor, party = #party }
 end
 
@@ -498,6 +506,12 @@ function Server.start(remotes: Instance, deps: { [string]: any })
 			local player = Players:GetPlayerByUserId(userId)
 			if player then
 				player:SetAttribute("DepthsRun", value)
+			end
+		end,
+		found = function(userId: number)
+			local book = script.Parent:FindFirstChild("ExplorerBook")
+			if book then
+				(require(book) :: any).mark(userId, "depths.entered")
 			end
 		end,
 	})
