@@ -46,6 +46,7 @@ local CASES = {
 	shop = { card = "shop" },
 	bought = { card = "bought" },
 	rare = { card = "catch", result = { fish = lake[3].id, rarity = "rare", kg = 2.48, coins = 250, xp = 20, gems = 0, first = true, total = 4, milestones = {} } },
+	frost = { card = "catch", result = { fish = lake[3].id, rarity = "rare", kg = 2.48, coins = 375, xp = 20, gems = 0, first = true, total = 4, spot = "frostfall", milestones = {} } },
 	mythic = { card = "catch", result = { fish = lake[6].id, rarity = "mythic", kg = 18.6, coins = 15000, xp = 250, gems = 50, best = true, total = 40, milestones = {} } },
 	junk = { card = "catch", result = { fish = "boot", rarity = "junk", kg = 1.2, coins = 10, xp = 0, gems = 0, total = 41, milestones = {} } },
 	angler = { card = "milestone", ms = { key = "spot:lake", title = "Lake Angler", coins = 15000, gems = 25 } },

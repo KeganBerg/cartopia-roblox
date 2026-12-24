@@ -23,6 +23,7 @@ local Ui = require(script.Parent.Parent.Ui) :: any
 local Motion = require(script.Parent.Parent.Motion) :: any
 local Fishing = require(script.Parent.Parent.Fishing) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 
 local Prize = {}
 
@@ -141,7 +142,23 @@ function Prize.tiles(result: any, lvl: number): { any }
 			return nil
 		end,
 	})
-	table.insert(out, { pic = "coin", value = result.coins, weight = 1.2 })
+	-- A spot that pays more (Snapper Bay x1.25, Frostfall Pool x1.5) says so on the coins, so the
+	-- extra is plain: the coins already include it.
+	local spot = result.spot and Rules.spot(result.spot)
+	local boost = if spot and (spot.bonus or 1) > 1 then "x" .. tostring(spot.bonus) else nil
+	table.insert(out, {
+		pic = "coin",
+		value = result.coins,
+		weight = 1.2,
+		draw = if boost
+			then function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				RewardPic.draw("coin", "🎁", face, size, at, 5)
+				local pill = Ui.new("Frame", { Name = "Boost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(Ui.textWidth(boost, 14) + 18, 22), BackgroundColor3 = Color3.fromHex("#2fb5ff"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+				Ui.text({ Text = boost, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = pill })
+				return nil
+			end
+			else nil,
+	})
 	if (result.xp or 0) > 0 then
 		table.insert(out, xpTile(data.xpGain(lvl, result.xp)))
 	end
