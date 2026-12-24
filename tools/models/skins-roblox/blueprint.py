@@ -8,7 +8,7 @@ def grid(a_minor, a_major):
         d.line([(x,0),(x,S)],fill=(255,255,255,a),width=w); d.line([(0,x),(S,x)],fill=(255,255,255,a),width=w)
     return im
 # Base: deep blueprint blue over the paint, a soft lighter grid.
-base=Image.new('RGBA',(S,S),(22,66,150,232))
+base=Image.new("RGBA",(S,S),(16,48,118,255))
 base.alpha_composite(grid(40,70).filter(ImageFilter.GaussianBlur(1.2)))
 base=base.resize((OUT,OUT),Image.LANCZOS); base.save('/tmp/bp/blueprint-base.png')
 # Drawing: technical lines (wheel circles, crosshairs, dimension arrows), traced over time.
