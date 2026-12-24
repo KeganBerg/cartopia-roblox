@@ -885,27 +885,81 @@ local function pierPieces(): { Piece }
 		Kit.box(out, "BellLip", "Cylinder", bu, top + 5.1, bv2, 0.3, 1.9, 1.9, "#c9a227", "Metal", { lod = "fine", rz = HALF_PI })
 		Kit.box(out, "BellRope", "Block", bu, top + 3.9, bv2, 0.15, 2.2, 0.15, "#d8c08a", "Fabric", { lod = "fine" })
 	end
-	-- The mini lighthouse at the T-head's east end: red and white bands tapering up, a railed
-	-- gallery, the lantern room (lit at night), a red cap.
+	-- Port Sol's lighthouse at the T-head's east end, the harbour's landmark (about 66 studs, seen
+	-- from the ferry far out): a stone base with steps up to its door, eight red and white bands
+	-- tapering up with little windows, a railed gallery, the watch room, the glazed lantern (lit at
+	-- night) under a red dome with a ball and vane.
 	do
-		local lu, lv2 = HEAD_W - 7, L + HEAD_D / 2
-		local y = top
-		for k = 0, 5 do
-			local dia = 6.2 - k * 0.35
-			Kit.box(out, "LighthouseBand", "Cylinder", lu, y + 1.3, lv2, 2.6, dia, dia, if k % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "both", rz = HALF_PI, solid = true })
-			y += 2.6
+		local lu, lv2 = HEAD_W - 10, L + HEAD_D / 2
+		local STONE, STONE_D = "#a59d8f", "#8a8276"
+		Kit.box(out, "LighthouseBase", "Cylinder", lu, top + 1.5, lv2, 3, 16, 16, STONE, "Slate", { lod = "both", rz = HALF_PI, solid = true })
+		Kit.box(out, "LighthouseBaseLip", "Cylinder", lu, top + 3.1, lv2, 0.4, 16.6, 16.6, STONE_D, "Slate", { lod = "near", rz = HALF_PI })
+		-- Steps up the base's shore side to the door.
+		for k = 0, 2 do
+			Kit.box(out, "LighthouseStep", "Block", lu, top + 0.5 + k, lv2 - 8.4 + k * 0.9, 5, 1, 1.4, STONE_D, "Slate", { lod = "near", solid = true })
 		end
-		Kit.box(out, "LighthouseDoor", "Block", lu - 3, top + 2.4, lv2, 0.3, 4.4, 2, "#3a3a3a", "Wood", { lod = "near" })
-		Kit.box(out, "Gallery", "Cylinder", lu, y + 0.2, lv2, 0.4, 6.6, 6.6, "#2b2f33", "Metal", { lod = "near", rz = HALF_PI })
-		for k = 0, 9 do
-			local a = k / 10 * math.pi * 2
-			Kit.post(out, "GalleryRail", lu + math.sin(a) * 3.1, y + 0.4, lv2 + math.cos(a) * 3.1, 1.6, 0.15, "#2b2f33", "Metal", { lod = "fine" })
+		local y = top + 3.3
+		local BANDS, BH = 8, 6
+		local dia0, dia1 = 12, 8
+		local radiusAt = {}
+		for k = 0, BANDS - 1 do
+			local dia = dia0 + (dia1 - dia0) * k / (BANDS - 1)
+			radiusAt[k] = dia / 2
+			Kit.box(out, "LighthouseBand", "Cylinder", lu, y + BH / 2, lv2, BH, dia, dia, if k % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "both", rz = HALF_PI, solid = true })
+			-- A small window in every band above the door's, turning round the tower.
+			if k >= 1 then
+				local side = if k % 2 == 0 then 1 else -1
+				local r = dia / 2
+				Kit.box(out, "LighthouseWindow", "Block", lu + side * (r + 0.05), y + BH / 2 + 0.4, lv2, 0.3, 2.4, 1.4, "#1e2a33", "Glass", { lod = "near" })
+				Kit.box(out, "LighthouseSill", "Block", lu + side * (r + 0.15), y + BH / 2 - 0.95, lv2, 0.4, 0.25, 1.9, "#f4f4f2", "SmoothPlastic", { lod = "fine" })
+			end
+			y += BH
 		end
-		Kit.box(out, "GalleryRing", "Cylinder", lu, y + 2, lv2, 0.2, 6.4, 6.4, "#2b2f33", "Metal", { lod = "fine", rz = HALF_PI, t = 0 })
-		Kit.box(out, "Lantern", "Cylinder", lu, y + 2, lv2, 3.2, 3.4, 3.4, "#fff2c2", "Glass", { lod = "both", rz = HALF_PI, lamp = "#ffe39a", t = 0.2 })
-		Kit.box(out, "LighthouseCap", "Cylinder", lu, y + 3.9, lv2, 0.6, 4.2, 4.2, "#c62828", "Metal", { lod = "both", rz = HALF_PI })
-		Kit.box(out, "LighthouseDome", "Ball", lu, y + 4.3, lv2, 3.2, 3.2, 3.2, "#c62828", "Metal", { lod = "near" })
-		Kit.post(out, "LighthouseVane", lu, y + 5.6, lv2, 1.6, 0.2, "#2b2f33", "Metal", { lod = "fine" })
+		-- The door (8 studs, the city's door height) with its frame and a little hood.
+		local r0 = radiusAt[0]
+		Kit.box(out, "LighthouseDoorFrame", "Block", lu, top + 3.3 + 4.3, lv2 - r0 - 0.05, 5, 8.6, 0.3, "#f4f4f2", "Wood", { lod = "near" })
+		Kit.box(out, "LighthouseDoor", "Block", lu, top + 3.3 + 4, lv2 - r0 - 0.2, 4, 8, 0.3, "#1d3346", "WoodPlanks", { lod = "near" })
+		Kit.box(out, "LighthouseDoorHood", "Block", lu, top + 3.3 + 8.9, lv2 - r0 - 0.7, 5.6, 0.4, 1.6, "#c62828", "Metal", { lod = "near" })
+		-- The gallery: a dark deck wider than the tower's top, posts and a top rail round it.
+		Kit.box(out, "Gallery", "Cylinder", lu, y + 0.4, lv2, 0.8, 12, 12, "#2b2f33", "Metal", { lod = "both", rz = HALF_PI, solid = true })
+		local RAIL_R, POSTS = 5.6, 16
+		local prev
+		for k = 0, POSTS do
+			local a = k / POSTS * math.pi * 2
+			local pu, pv = lu + math.sin(a) * RAIL_R, lv2 + math.cos(a) * RAIL_R
+			if k < POSTS then
+				Kit.post(out, "GalleryRail", pu, y + 0.8, pv, 2.6, 0.2, "#2b2f33", "Metal", { lod = "fine" })
+			end
+			local q = { pu, y + 3.4, pv }
+			if prev then
+				Kit.rod(out, "GalleryRing", prev, q, 0.22, "#2b2f33", "Metal", { lod = "near" })
+			end
+			prev = q
+		end
+		-- The watch room, then the glazed lantern with its mullions and the lamp.
+		local g = y + 0.8
+		Kit.box(out, "WatchRoom", "Cylinder", lu, g + 1.6, lv2, 3.2, 7.4, 7.4, "#f4f4f2", "SmoothPlastic", { lod = "both", rz = HALF_PI })
+		Kit.box(out, "WatchRoomDoor", "Block", lu + 3.75, g + 1.5, lv2, 0.2, 2.8, 1.4, "#1d3346", "WoodPlanks", { lod = "fine" })
+		local l0 = g + 3.2
+		Kit.box(out, "Lantern", "Cylinder", lu, l0 + 2.6, lv2, 5.2, 6.4, 6.4, "#fff2c2", "Glass", { lod = "both", rz = HALF_PI, lamp = "#ffe39a", t = 0.3 })
+		Kit.box(out, "LanternLamp", "Ball", lu, l0 + 2.6, lv2, 2.6, 2.6, 2.6, "#fff1b8", "SmoothPlastic", { lod = "near" })
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			Kit.post(out, "LanternMullion", lu + math.sin(a) * 3.2, l0, lv2 + math.cos(a) * 3.2, 5.2, 0.25, "#2b2f33", "Metal", { lod = "fine" })
+		end
+		-- The roof: a red rim, the dome, a ball on top and the vane.
+		local rt = l0 + 5.2
+		Kit.box(out, "LighthouseRim", "Cylinder", lu, rt + 0.3, lv2, 0.6, 7.6, 7.6, "#c62828", "Metal", { lod = "both", rz = HALF_PI })
+		-- (The dome steps in over the rim so nothing of it hangs down inside the glass.)
+		local dy = rt + 0.6
+		for k, dia in { 6.8, 5.6, 4.2 } do
+			Kit.box(out, "LighthouseDome", "Cylinder", lu, dy + 0.4, lv2, 0.8, dia, dia, "#c62828", "Metal", { lod = if k == 1 then "both" else "near", rz = HALF_PI })
+			dy += 0.8
+		end
+		Kit.box(out, "LighthouseDomeTop", "Ball", lu, dy, lv2, 3.6, 2.4, 3.6, "#c62828", "Metal", { lod = "near" })
+		Kit.box(out, "LighthouseFinial", "Ball", lu, dy + 1.6, lv2, 1, 1, 1, "#2b2f33", "Metal", { lod = "near" })
+		Kit.post(out, "LighthouseVane", lu, dy + 2, lv2, 2.6, 0.2, "#2b2f33", "Metal", { lod = "fine" })
+		Kit.box(out, "LighthouseVaneArrow", "Block", lu, dy + 4, lv2 + 0.4, 0.1, 0.5, 2.2, "#2b2f33", "Metal", { lod = "fine" })
 	end
 	-- The ticket booth on the T-head beside the gangway: a little striped kiosk, FERRY over its
 	-- window, a departures board, the clerk inside.
