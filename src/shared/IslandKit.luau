@@ -262,7 +262,14 @@ function Kit.crates(out: Out, u: number, y: number, v: number, n: number, seed: 
 	for i = 0, n - 1 do
 		local up = math.floor(i / 2)
 		local s = 2.6
-		box(out, "Crate", "Block", u + (i % 2) * (s + 0.2), y + s / 2 + up * s, v + (if up > 0 then 0.6 else 0), s, s, s, "#b08a5a", "WoodPlanks", { lod = "near", ry = (hash(seed, i) - 0.5) * 0.3, solid = up == 0 })
+		local cu, cy, cv, ry = u + (i % 2) * (s + 0.2), y + s / 2 + up * s, v + (if up > 0 then 0.6 else 0), (hash(seed, i) - 0.5) * 0.3
+		box(out, "Crate", "Block", cu, cy, cv, s, s, s, "#b08a5a", "WoodPlanks", { lod = "near", ry = ry, solid = up == 0 })
+		-- Battens: a band round the top and bottom, an upright across the middle of each side.
+		for _, h in { -1, 1 } do
+			box(out, "CrateBatten", "Block", cu, cy + h * (s / 2 - 0.2), cv, s + 0.12, 0.35, s + 0.12, "#8a6a40", "Wood", { lod = "fine", ry = ry })
+		end
+		box(out, "CrateBatten", "Block", cu, cy, cv, 0.4, s - 0.75, s + 0.1, "#8a6a40", "Wood", { lod = "fine", ry = ry })
+		box(out, "CrateBatten", "Block", cu, cy, cv, s + 0.1, s - 0.75, 0.4, "#8a6a40", "Wood", { lod = "fine", ry = ry })
 	end
 end
 
@@ -285,6 +292,7 @@ function Kit.lights(out: Out, a: { number }, b: { number }, sag: number, seed: n
 		local q = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - sag * 4 * t * (1 - t), a[3] + (b[3] - a[3]) * t }
 		span(out, "LightWire", "Block", prev, q, 0.08, 0.08, "#2b2b2b", "SmoothPlastic", { lod = "fine" })
 		if i < N then
+			box(out, "LightSocket", "Block", q[1], q[2] - 0.13, q[3], 0.15, 0.25, 0.15, "#2b2b2b", "SmoothPlastic", { lod = "fine" })
 			box(out, "LightBulb", "Ball", q[1], q[2] - 0.35, q[3], 0.45, 0.45, 0.45, BULBS[(seed + i) % #BULBS + 1], "SmoothPlastic", { lod = "fine", lamp = BULBS[(seed + i) % #BULBS + 1] })
 		end
 		prev = q

@@ -439,7 +439,7 @@ return function(test)
 				local g = Spots.ground(F, p.u, p.v)
 				-- Nothing wholly buried (its top under the ground, or under the sea floor).
 				local half = math.max(p.w, p.h, p.d) / 2
-				assert(p.y + half > g - 0.6 or p.n == "Pile" or p.n == "Rock" or string.find(p.n, "Rock") or p.n == "Headland" or p.n == "Plinth", `{d.id}: {p.n} is buried at {p.u}, {p.v}`)
+				assert(p.y + half > g - 0.6 or p.n == "DeckPile" or p.n == "Rock" or string.find(p.n, "Rock") or p.n == "Headland" or p.n == "Plinth", `{d.id}: {p.n} is buried at {p.u}, {p.v}`)
 				-- Nothing hanging in the sky: everything is under 130 studs.
 				assert(p.y < 130, `{d.id}: {p.n} floats at {p.y}`)
 			end

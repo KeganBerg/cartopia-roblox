@@ -129,7 +129,7 @@ local WHITE = "#f4f1ea"
 local function pile(out: Out, F: Frame, u: number, v: number, top: number, dia: number?)
 	local g = ground(F, u, v) - 1.5
 	if top - g > 0.4 then
-		Kit.post(out, "Pile", u, g, v, top - g, dia or 1.1, PILE, "Wood", { lod = "near", solid = true })
+		Kit.post(out, "DeckPile", u, g, v, top - g, dia or 1.1, PILE, "Wood", { lod = "near", solid = true })
 	end
 end
 
@@ -287,7 +287,7 @@ local function hut(out: Out, u: number, v: number, w: number, d: number, y: numb
 		Kit.box(out, "HutWindow", "Block", u + e * (w / 2 + 0.02), y + 5.6, v, 0.2, 3, 3.4, "#1e2a33", "Glass", { lod = "near" })
 		Kit.box(out, "HutWindowFrame", "Block", u + e * (w / 2 - 0.05), y + 5.6, v, 0.3, 3.6, 4, trim, "Wood", { lod = "near" })
 		for _, s in { -1, 1 } do
-			Kit.box(out, "HutShutter", "Block", u + e * (w / 2 + 0.15), y + 5.6, v + s * 2.9, 0.2, 3.6, 1.6, trim, "WoodPlanks", { lod = "fine" })
+			Kit.box(out, "HutShutter", "Block", u + e * (w / 2 + 0.1), y + 5.6, v + s * 2.9, 0.2, 3.6, 1.6, trim, "WoodPlanks", { lod = "fine" })
 		end
 	end
 	-- Corner posts.
@@ -334,6 +334,8 @@ local function turtle(out: Out, u: number, y: number, v: number, face: number, k
 	Kit.box(out, "TurtleScutes", "Ball", u, y + 1.05 * k, v, 2.4 * k, 1.1 * k, 3 * k, "#7d8f45", "SmoothPlastic", { lod = "fine", ry = face })
 	Kit.box(out, "TurtleBelly", "Ball", u, y + 0.35 * k, v, 3 * k, 0.6 * k, 3.8 * k, "#d8c28a", "SmoothPlastic", { lod = "fine", ry = face })
 	Kit.box(out, "TurtleHead", "Ball", u + fu * 2.4 * k, y + 0.7 * k, v + fv * 2.4 * k, 1 * k, 0.9 * k, 1.3 * k, "#8a8f5a", "SmoothPlastic", { lod = "near", ry = face })
+	-- The flat underside the flippers and head grow from.
+	Kit.box(out, "TurtlePlastron", "Block", u + fu * 0.3 * k, y + 0.3 * k, v + fv * 0.3 * k, 3.2 * k, 0.2 * k, 4.2 * k, "#cdb57c", "SmoothPlastic", { lod = "fine", ry = face })
 	for _, e in { -1, 1 } do
 		local f1 = Kit.box(out, "TurtleFlipper", "Block", u + su * e * 2 * k + fu * 0.9 * k, y + 0.3 * k, v + sv * e * 2 * k + fv * 0.9 * k, 2 * k, 0.25 * k, 1 * k, "#7a7f4a", "SmoothPlastic", { lod = "fine" })
 		f1.ry = face + e * 0.5
@@ -391,7 +393,7 @@ local function boat(out: Out, u: number, v: number, face: number, col: string, s
 	Kit.box(out, "BoatTransom", "Block", u - fu * (L / 2 - 1.45), y + 0.3, v - fv * (L / 2 - 1.45), B - 0.4, 2.1, 0.35, WHITE, "WoodPlanks", { lod = "both", ry = face })
 	-- Thwarts, the outboard, a net heap, a float.
 	for _, t in { -2.5, 1.5 } do
-		Kit.box(out, "BoatSeat", "Block", u + fu * t, y + 0.75, v + fv * t, B - 1.4, 0.3, 1.1, WOOD, "Wood", { lod = "near", ry = face })
+		Kit.box(out, "BoatSeat", "Block", u + fu * t, y + 0.75, v + fv * t, B - 0.9, 0.3, 1.1, WOOD, "Wood", { lod = "near", ry = face })
 	end
 	Kit.box(out, "Outboard", "Block", u - fu * (L / 2 - 0.9), y + 1.4, v - fv * (L / 2 - 0.9), 1.2, 1.6, 1.4, "#2b2f33", "Metal", { lod = "near", ry = face })
 	Kit.box(out, "OutboardLeg", "Block", u - fu * (L / 2 - 0.7), y - 0.2, v - fv * (L / 2 - 0.7), 0.4, 2, 0.5, "#2b2f33", "Metal", { lod = "fine", ry = face })
@@ -648,6 +650,8 @@ local function turtleBeach(F: Frame): Out
 		turtle(out, t[1], ground(F, t[1], t[2]), t[2], (hash(i, 3) - 0.5) * 0.5, 1)
 		-- Its flipper tracks back up the sand.
 		for s = 1, 5 do
+			-- (The shell's drag mark down the middle, between the flipper marks.)
+			Kit.box(out, "TurtleTrack", "Block", t[1], ground(F, t[1], t[2] - s * 2.2) + 0.025, t[2] - s * 2.2, 2.1, 0.03, 2.2, "#dcc690", "Sand", { lod = "fine" })
 			for _, e in { -1, 1 } do
 				Kit.box(out, "TurtleTrack", "Block", t[1] + e * 1.4, ground(F, t[1], t[2] - s * 2.2) + 0.03, t[2] - s * 2.2, 0.8, 0.06, 1.1, "#d7bf86", "Sand", { lod = "fine" })
 			end
@@ -740,7 +744,7 @@ local function seaStacks(F: Frame): Out
 			local a = b / 5 * math.pi * 2 + hash(i, b + 20)
 			local r = s[4] * 0.62
 			local bu, bv = s[1] + math.sin(a) * r, s[2] + math.cos(a) * r
-			local p = Kit.box(out, "Boulder", "Block", bu, ground(F, bu, bv) + 1.5, bv, 5 + 3 * hash(i, b), 4 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
+			local p = Kit.box(out, "RockBoulder", "Block", bu, ground(F, bu, bv) + 1.5, bv, 5 + 3 * hash(i, b), 4 + 5 * hash(i, b + 30), 4 + 3 * hash(i, b + 40), ROCK[(i + b) % #ROCK + 1], "Slate", { lod = "near" })
 			p.ry = a
 			p.rz = (hash(i, b + 50) - 0.5) * 0.5
 		end
@@ -1065,6 +1069,8 @@ local function snapperBay(F: Frame): Out
 		end
 		local pu, pv = 16, 112
 		local pg = ground(F, pu, pv)
+		-- A bed of ash the ring of stones sits in.
+		Kit.box(out, "PitAsh", "Cylinder", pu, pg + 0.05, pv, 0.1, 5, 5, "#4a4440", "Slate", { lod = "fine", rz = HALF_PI })
 		for s = 0, 7 do
 			local a = s / 8 * math.pi * 2
 			Kit.box(out, "PitStone", "Ball", pu + math.sin(a) * 2.2, pg + 0.3, pv + math.cos(a) * 2.2, 1.3, 0.9, 1.1, ROCK[s % #ROCK + 1], "Slate", { lod = "fine" })
@@ -1338,6 +1344,7 @@ local function surfPoint(F: Frame): Out
 	do
 		local pu, pv = 0, 124
 		local pg = ground(F, pu, pv)
+		Kit.box(out, "PitAsh", "Cylinder", pu, pg + 0.05, pv, 0.1, 5.8, 5.8, "#4a4440", "Slate", { lod = "fine", rz = HALF_PI })
 		for s = 0, 9 do
 			local a = s / 10 * math.pi * 2
 			Kit.box(out, "PitStone", "Ball", pu + math.sin(a) * 2.6, pg + 0.3, pv + math.cos(a) * 2.6, 1.4, 1, 1.2, ROCK[s % #ROCK + 1], "Slate", { lod = "fine" })
