@@ -2902,6 +2902,14 @@ do
 				pcall(r.wear, r, userId, prize.aura)
 			end
 		end
+		-- A story chapter's title needs the events' record loaded (else nothing's paid: tried again
+		-- when the player's back at the spot).
+		if prize.title and not bundleOnly then
+			local ev = (QuestHooks :: any).events
+			if not ev or not ev:loaded(userId) then
+				return false
+			end
+		end
 		local reward = if bundleOnly then { coins = 0 } else list.reward(quest, tonumber(towns:save(userId).level) or 1)
 		towns:_with(userId, function(s: any)
 			local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + reward.coins + (prize.coins or 0) }

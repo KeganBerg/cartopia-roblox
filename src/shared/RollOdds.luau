@@ -135,6 +135,7 @@ RollOdds.AURA_NAMES = {
 	ev_fireworks = "Fireworks 2027",
 	golddust = "Gold Dust",
 	rustdust = "Rust Dust",
+	sewerglow = "Sewer Glow",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -304,6 +305,9 @@ RollOdds.SECRET_AURAS = {
 	-- Barn finds' (shared/BarnFinds.MILESTONES: 15 finds towed home; Kegan approved the aura
 	-- 2026-12-24, "Build it as planned": x1.3).
 	{ id = "rustdust", name = "Rust Dust", x = 0, color = "#d9783a", luck = 1, secret = true, cars = { "rustdust" } },
+	-- The story's Chapter 3, Under the City (shared/Story; Kegan approved 2026-12-24, "Build it as
+	-- shown": x1.3).
+	{ id = "sewerglow", name = "Sewer Glow", x = 0, color = "#5ce07a", luck = 1.3, secret = true, cars = { "sewerglow" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

@@ -215,10 +215,16 @@ local function showCard(won: boolean, id: string, ms: number?, rivalMs: number)
 		Ui.text({ Text = label, TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 20), TextColor3 = Color3.fromHex("#d8c8f0"), Parent = row })
 		Ui.text({ Text = t, TextSize = 34, Position = UDim2.new(x, 0, 0, 22), Size = UDim2.new(0.5, 0, 0, 40), TextColor3 = c, Stroke = 2, Parent = row })
 	end
-	time(0, "YOU", if ms then format(ms) else "DNF", if won then Color3.fromHex("#7CFC6A") else Ui.WHITE)
-	time(0.5, string.upper(cast.name), format(rivalMs), Color3.fromHex("#c9a6ff"))
+	local function show(v: number?): string
+		if r.kind == "drift" then
+			return string.format("%.1fs", (v or 0) / 1000)
+		end
+		return if v then format(v) else "DNF"
+	end
+	time(0, "YOU", show(ms), if won then Color3.fromHex("#7CFC6A") else Ui.WHITE)
+	time(0.5, string.upper(cast.name), show(rivalMs), Color3.fromHex("#c9a6ff"))
 	if not won then
-		Ui.text({ Text = "Stop in the box and race again!", TextSize = 17, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 176), Size = UDim2.new(1, -40, 0, 24), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
+		Ui.text({ Text = if r.kind == "drift" then "Stop in the box and drift again!" else "Stop in the box and race again!", TextSize = 17, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 176), Size = UDim2.new(1, -40, 0, 24), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	end
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
@@ -229,6 +235,55 @@ local function showCard(won: boolean, id: string, ms: number?, rivalMs: number)
 			closeCard()
 		end
 	end)
+end
+
+-- A drift duel's card in the top stack (client/RacewayHud): the countdown, then your drifting
+-- against the rival's on one bar and the clock.
+local drift: { frame: Frame, fill: Frame, secs: TextLabel, clock: TextLabel, big: TextLabel, r: any }? = nil
+local function closeDrift()
+	if drift then
+		drift.frame:Destroy()
+		drift = nil
+	end
+end
+local function openDrift(r: any)
+	closeDrift()
+	local parent = hudRoot()
+	if not parent then
+		return
+	end
+	local W, H = 420, 128
+	local shadow, face = Ui.shadowed({
+		Name = "StoryDrift",
+		ZIndex = 40,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		Size = UDim2.fromOffset(W, H),
+		Parent = parent,
+	}, { radius = 18, stroke = 3, drop = 5, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient("#3a2163", "#170d2b").Parent = face
+	Ui.text({ Text = string.upper(r.name), TextSize = 22, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(0.6, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#c9a6ff"), Stroke = 1.5, Parent = face })
+	local clock = Ui.text({ Text = `⏱ {r.duration}`, TextSize = 26, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 8), Size = UDim2.fromOffset(90, 30), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Ui.WHITE, Stroke = 2, Parent = face })
+	-- The bar: your drifting fills it; the rival's mark at its end (beat it to win).
+	local bar = Ui.new("Frame", { Position = UDim2.fromOffset(18, 48), Size = UDim2.new(1, -36, 0, 26), BackgroundColor3 = Color3.fromHex("#120a22"), Parent = face })
+	Ui.round().Parent = bar
+	local fill = Ui.new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromHex("#7CFC6A"), Parent = bar })
+	Ui.round().Parent = fill
+	Ui.gradient("#b8ff9a", "#3fcf4a").Parent = fill
+	local secs = Ui.text({ Text = "0.0s", TextSize = 28, Position = UDim2.fromOffset(18, 82), Size = UDim2.new(0.5, -18, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#7CFC6A"), Stroke = 2, Parent = face })
+	Ui.text({ Text = `{string.upper(Story.CAST[r.rival].name)} {string.format("%.1f", r.target)}s`, TextSize = 28, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 82), Size = UDim2.new(0.5, -18, 0, 34), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#c9a6ff"), Stroke = 2, Parent = face })
+	-- The countdown, big over the card until GO.
+	local big = Ui.text({ Text = "", TextSize = 64, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 8), Size = UDim2.fromOffset(200, 70), TextColor3 = Ui.WHITE, Stroke = 4, Shadow = 5, Parent = face })
+	drift = { frame = shadow, fill = fill, secs = secs, clock = clock, big = big, r = r }
+	Motion.pop(shadow)
+end
+local function setDrift(secs: number)
+	if not drift then
+		return
+	end
+	local r = drift.r
+	drift.secs.Text = string.format("%.1fs", secs)
+	drift.fill.Size = UDim2.new(math.clamp(secs / r.target, 0, 1), 0, 1, 0)
 end
 
 local WHY_NO = {
@@ -254,6 +309,7 @@ local function endRace()
 		race.ended = workspace:GetServerTimeNow()
 	end
 	trials({ op = "stop" })
+	closeDrift()
 end
 
 local function onEvent(e: any)
@@ -267,8 +323,14 @@ local function onEvent(e: any)
 		end
 		closeCard()
 		race = { id = e.id, goAt = e.goAt, went = false }
-		trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit }, points = r.cps, goAt = e.goAt })
+		if r.kind == "drift" then
+			openDrift(r)
+		else
+			trials({ op = "count", route = `story:{e.id}`, info = { name = r.name, color = Story.KINGS, quit = quit }, points = r.cps, goAt = e.goAt })
+		end
 		sfx("unlock")
+	elseif e.op == "drift" then
+		setDrift(tonumber(e.secs) or 0)
 	elseif e.op == "cp" then
 		trials({ op = "cp", i = e.i })
 	elseif e.op == "won" then
@@ -284,6 +346,7 @@ local function onEvent(e: any)
 	elseif e.op == "cancel" then
 		race = nil
 		trials({ op = "stop" })
+		closeDrift()
 		toast(WHY_CANCEL[e.why] or "Race off")
 		if e.why == "false" then
 			sfx("error")
@@ -345,7 +408,7 @@ local function showBox(r: any?)
 	bb.LightInfluence = 0
 	bb.Adornee = label
 	bb.Parent = label
-	Ui.text({ Text = "STOP HERE\nRACE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromHex("#d9c2ff"), Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
+	Ui.text({ Text = if r.kind == "drift" then "STOP HERE\nDRIFT" else "STOP HERE\nRACE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromHex("#d9c2ff"), Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
 	m.Parent = holder()
 	boxModel, boxFor = m, r.id
 end
@@ -364,7 +427,7 @@ local function setPrompt(r: any?)
 		return
 	end
 	local p = Instance.new("ProximityPrompt")
-	p.ActionText = "Race"
+	p.ActionText = if r.kind == "drift" then "Drift" else "Race"
 	p.ObjectText = Story.CAST[r.rival].name
 	p.KeyboardKeyCode = Enum.KeyCode.F
 	p.GamepadKeyCode = Enum.KeyCode.ButtonX
@@ -402,12 +465,24 @@ function StoryRace.start()
 		local now = workspace:GetServerTimeNow()
 		local rc = race
 		if rc then
+			local r = SR.byId[rc.id]
 			if not rc.went and now >= rc.goAt then
 				rc.went = true
-				trials({ op = "go", startAt = rc.goAt })
+				if r.kind ~= "drift" then
+					trials({ op = "go", startAt = rc.goAt })
+				end
 			end
-			local r = SR.byId[rc.id]
 			local t = now - rc.goAt
+			if drift and drift.r == r then
+				if t < 0 then
+					drift.big.Text = tostring(math.ceil(-t))
+				elseif t < 1 then
+					drift.big.Text = "GO!"
+				else
+					drift.big.Text = ""
+				end
+				drift.clock.Text = `⏱ {math.max(0, math.ceil(r.duration - math.max(0, t)))}`
+			end
 			if rc.ended and now - rc.ended > 2.5 then
 				race = nil
 			else
@@ -450,5 +525,12 @@ end
 -- (tools/emulate/story.luau puts things where a preview wants them.)
 StoryRace._card = showCard
 StoryRace._box = showBox
+StoryRace._drift = function(r: any, secs: number, left: number)
+	openDrift(r)
+	setDrift(secs)
+	if drift then
+		drift.clock.Text = `⏱ {left}`
+	end
+end
 
 return StoryRace

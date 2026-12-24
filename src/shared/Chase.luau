@@ -289,8 +289,22 @@ function Chase.crossing(d: any, x: number, z: number): (number, number)
 	return nearestIndex(d.xs, x), nearestIndex(d.zs, z)
 end
 
+-- The key of the stretch of street between neighbouring crossings (i, j) and (i2, j2), either way
+-- round. A district's `blocked` set (by these keys) closes stretches to the routes: the story's
+-- Chrome Kings roadblocks (shared/Story, client/Story), while one of its fares is under way.
+function Chase.stretch(i: number, j: number, i2: number, j2: number): string
+	if i2 < i or j2 < j then
+		i, j, i2, j2 = i2, j2, i, j
+	end
+	return `{i},{j},{i2},{j2}`
+end
+
 -- Whether the stretch of street between neighbouring crossings (i, j) and (i2, j2) is open.
 local function link(d: any, i: number, j: number, i2: number, j2: number): boolean
+	local blocked = d.blocked
+	if blocked and blocked[Chase.stretch(i, j, i2, j2)] then
+		return false
+	end
 	if i == i2 then
 		local x = d.xs[i]
 		return open(d, "z", x, (d.zs[j] + d.zs[j2]) / 2)
