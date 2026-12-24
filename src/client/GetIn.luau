@@ -1179,6 +1179,8 @@ local function makeButtons()
 	placeExitRow = function()
 		local hudScale = hudScaleOf()
 		local s = if hudScale then hudScale.Scale else 1
+		-- (Read now, as BOOST/DRIFT do: Studio's phone view turns touch on after load.)
+		local touch = UserInputService.TouchEnabled
 		-- Left/right as they always were; only the bottom follows Race (at the HUD's scale).
 		-- On foot on a phone (the rooftop parkour's EXIT): over the SPRINT/jump pair, right edges level
 		-- with the jump button (placeFoot).

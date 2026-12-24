@@ -581,6 +581,12 @@ return function(test)
 		for _, id in { "kings1", "kings2", "jett3", "steele" } do
 			assert(SR.byId[id].time >= 20 and SR.byId[id].time <= 120, `{id}: {SR.byId[id].time} s`)
 		end
+		-- A race won counts wherever you've driven on to, at any height (play-test 4: on down the
+		-- highway into Highvale, out of the city's height band).
+		local q5 = Quests.byId.story5a
+		local st5 = q5.steps[1]
+		assert(st5.band ~= nil and Quests.at(st5, 0, 0, -400, { [st5.needs] = true }), "the highway win doesn't count in Highvale")
+		assert(not Quests.at(st5, 0, 0, -400, {}), "counted before it was won")
 		-- The PI each says wins does win, driven well but not perfectly; the starter doesn't (play-test 3).
 		for _, id in { "kings1", "kings2", "jett3", "steele" } do
 			local r = SR.byId[id]

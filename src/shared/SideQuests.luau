@@ -1554,17 +1554,18 @@ end
 -- needs it, so the spot under the street can't be reached from the street over it, or back; a step
 -- that needs a flag needs it in flags).
 local function at(s: Step, px: number, pz: number, py: number?, flags: { [string]: boolean }?): boolean
-	if s.band then
-		if py == nil or py < s.band[1] or py > s.band[2] then
-			return false
-		end
-	end
 	if s.needs and not (flags and flags[s.needs]) then
 		return false
 	end
 	if s.anywhere and s.needs then
-		-- Done by its flag alone, wherever you are (a story race won: shared/Story).
+		-- Done by its flag alone, wherever you are and at any height (a story race won:
+		-- shared/Story; play-test 4 won on the highway and drove on down into Highvale).
 		return true
+	end
+	if s.band then
+		if py == nil or py < s.band[1] or py > s.band[2] then
+			return false
+		end
 	end
 	return near(s.x, s.z, px, pz, s.reach)
 end

@@ -323,6 +323,26 @@ function Warp.start(ctx: any)
 				if res == "deep" then
 					(require(script.Parent.Parent:WaitForChild("Depths")) :: any).toSeal()
 				end
+				if res == "drive" then
+					-- (Already driving, the car kept the way it faced before the warp: once it's
+					-- there, turn it to face the way in, camera behind. Play-test 4, the Old Road.)
+					local spot = (require(game:GetService("ReplicatedStorage").Shared.Places) :: any).secretSpot(string.sub(to, 8))
+					task.spawn(function()
+						local character = game:GetService("Players").LocalPlayer.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+						if not (spot and spot.dx and root) then
+							return
+						end
+						for _ = 1, 40 do
+							local p = root.Position
+							if (p.X - spot.x) ^ 2 + (p.Z - spot.z) ^ 2 < 400 then
+								require(script.Parent.Parent:WaitForChild("CarDrive")).place(CFrame.lookAt(p, p + Vector3.new(spot.dx, 0, spot.dz)))
+								return
+							end
+							task.wait(0.05)
+						end
+					end)
+				end
 			end
 		elseif to == "raceway" then
 			-- Driven there: the server puts them in their car in the raceway's pit lane.
