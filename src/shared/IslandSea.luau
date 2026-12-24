@@ -59,7 +59,10 @@ function IslandSea.patches(): { Patch }
 			local lx, lz = Spots.toWorld(F, u, v - 5)
 			local land = Island.sample(lx, lz)
 			local rise = land.h - Spots.ground(F, u, v + 5)
-			if land.mat == "Sand" and land.h < WATER + 3 and rise < 4 and v < 600 then
+			-- (And the edge runs along the frame here: where the coast curves away, the foam's long
+			-- side would point up the beach.)
+			local along = math.abs(Folk.shoreV(F, u + IslandSea.STEP) - v) < 3.5 and math.abs(Folk.shoreV(F, u - IslandSea.STEP) - v) < 3.5
+			if along and land.mat == "Sand" and land.h < WATER + 3 and rise < 4 and v < 600 then
 				local ux, uz = Spots.toWorld(F, u, v - IslandSea.RUN)
 				local slope = math.max(0, (Island.sample(ux, uz).h - WATER) / IslandSea.RUN)
 				table.insert(out, {
@@ -70,7 +73,9 @@ function IslandSea.patches(): { Patch }
 					sz = z1 - z,
 					tx = x2 - x,
 					tz = z2 - z,
-					phase = (u / 37 + hash(math.floor(u), #d.id) * 0.12) % 1,
+					-- (Changing slowly along the beach, so neighbours move almost together and the foam
+					-- reads as one line breaking along the sand, not separate patches.)
+					phase = (u / 140) % 1,
 					beach = d.id,
 					rise = slope,
 				})
@@ -97,25 +102,26 @@ function IslandSea.foam(p: Patch, t: number): (number, number, number, number)
 		-- Running up the sand, slowing as it goes.
 		local f = k / 0.45
 		up = -2.5 + IslandSea.RUN * (1 - (1 - f) ^ 2)
-		clear = 0.25 + 0.15 * f
+		clear = 0.55 + 0.1 * f
 	else
 		-- Sliding back down, thinning out.
 		local f = (k - 0.45) / 0.55
 		up = -2.5 + IslandSea.RUN * (1 - f * f * 0.8)
-		clear = 0.4 + 0.6 * f
+		clear = 0.65 + 0.35 * f
 	end
 	-- The next wave coming in behind it, foaming as it nears the beach.
 	local out = 10 - 9 * k
-	local outClear = 1 - 0.55 * math.sin(math.pi * k)
+	local outClear = 1 - 0.35 * math.sin(math.pi * k)
 	return up, clear, out, outClear
 end
 
 -- The pieces of one foam patch (a soft oval, lying flat on the water, long along the beach).
 function IslandSea.patchPieces(seed: number): { Piece }
 	local out: { Piece } = {}
-	local w = IslandSea.STEP + 2.2
-	Kit.box(out, "Foam", "Ball", 0, 0, 0, w, 0.12, 1.6 + hash(seed, 3) * 0.8, "#f6fcff", "SmoothPlastic")
-	Kit.box(out, "FoamLace", "Ball", (hash(seed, 5) - 0.5) * 2, 0.03, -0.9, w * 0.55, 0.1, 0.9, "#ffffff", "SmoothPlastic")
+	-- (Long and overlapping its neighbours on both sides, so a beach's patches merge into one line.)
+	local w = IslandSea.STEP * 2.2
+	Kit.box(out, "Foam", "Ball", 0, 0, 0, w, 0.12, 1.5 + hash(seed, 3) * 0.4, "#f6fcff", "SmoothPlastic")
+	Kit.box(out, "FoamLace", "Ball", (hash(seed, 5) - 0.5) * 1.5, 0.03, -0.8, w * 0.8, 0.1, 0.7, "#ffffff", "SmoothPlastic")
 	for _, p in out do
 		p.lod = "both"
 	end
@@ -127,10 +133,11 @@ end
 function IslandSea.lip(): { Piece }
 	local out: { Piece } = {}
 	-- (All rounded: a swell, not a box.)
-	Kit.box(out, "WaveFace", "Ball", 0, 0.45, -2.4, 16, 2.4, 5.2, "#46bccd", "Glass", { t = 0.3 })
-	Kit.box(out, "WaveBack", "Ball", 0, 0.3, -5.6, 19, 1.6, 5, "#2fa6ba", "Glass", { t = 0.4 })
+	-- (Standing well up out of the sea's own surface, which would hide a low swell.)
+	Kit.box(out, "WaveFace", "Ball", 0, 0.3, -2.4, 18, 3.6, 5.6, "#46bccd", "SmoothPlastic", { t = 0.25 })
+	Kit.box(out, "WaveBack", "Ball", 0, 0.1, -6, 21, 2.4, 5.4, "#2fa6ba", "SmoothPlastic", { t = 0.35 })
 	for i = -3, 3 do
-		Kit.box(out, "WaveFoam", "Ball", i * 2.3, 1.55, -3.1, 2.8, 0.55, 1.4, "#f6fcff", "SmoothPlastic", { t = 0.1 })
+		Kit.box(out, "WaveFoam", "Ball", i * 2.5, 2.0, -3.0, 3.0, 0.6, 1.5, "#f6fcff", "SmoothPlastic", { t = 0.1 })
 	end
 	for i = -2, 2 do
 		Kit.box(out, "WaveSpill", "Ball", i * 3.1 + 0.8, 0.35, -0.3, 2.6, 0.2, 1.4, "#ffffff", "SmoothPlastic", { t = 0.3 })
