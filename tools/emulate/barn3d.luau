@@ -129,6 +129,23 @@ if mode == "tow" then
 		hrp.CFrame = CFrame.lookAt(p, p + dir) + Vector3.new(0, hrp.Size.Y / 2 + 2, 0)
 		run(1)
 	end
+	if process.env.REVERSE then
+		-- Then backing up 30 studs, turning a little: the find must stay behind, never in the car.
+		local here = hrp.CFrame
+		local worst = math.huge
+		for k = 1, 30 do
+			here = here * CFrame.Angles(0, 0.02, 0) * CFrame.new(0, 0, 1)
+			hrp.CFrame = here
+			car:PivotTo(here * CFrame.new(0, -(hrp.Size.Y / 2 + 2), 0) * CFrame.Angles(0, math.pi, 0))
+			car.WorldPivot = CFrame.new(c0)
+			run(1)
+			local tw = game.Workspace.BarnFindsView:FindFirstChild("BarnTow")
+			if tw then
+				worst = math.min(worst, ((tw:GetPivot().Position - here.Position) * Vector3.new(1, 0, 1)).Magnitude)
+			end
+		end
+		print("reversing: nearest tow centre to car centre", worst)
+	end
 	car.WorldPivot = hrp.CFrame * CFrame.new(0, -(hrp.Size.Y / 2 + 2), 0) * CFrame.Angles(0, math.pi, 0)
 	local cp = car:GetPivot().Position
 	local tow = game.Workspace.BarnFindsView:FindFirstChild("BarnTow")
@@ -170,7 +187,7 @@ end
 -- NIGHT=1: the scene by night, lit by its own lamps (the barn's lantern).
 local lights = {}
 for _, l in game.Workspace.BarnFindsView:GetDescendants() do
-	if l:IsA("PointLight") and l.Parent:IsA("BasePart") then
+	if l:IsA("PointLight") and l.Enabled and l.Parent:IsA("BasePart") then
 		local at = l.Parent.CFrame.Position
 		table.insert(lights, { kind = "PointLight", at = { at.X, at.Y, at.Z }, color = l.Color:ToHex(), range = l.Range, brightness = l.Brightness * tonumber(process.env.GLOW or "0.3") })
 	end

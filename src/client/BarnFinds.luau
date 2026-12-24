@@ -99,6 +99,52 @@ local function rustyCar(model: string): Model?
 end
 BarnFinds.rustyCar = rustyCar
 
+-- The canvas car cover over a find still waiting in its barn: the car's own shape (bonnet, roof,
+-- arches) in dusty canvas, a touch bigger than the car, its hem held down by four stones.
+local CANVAS = Color3.fromHex("#8a8466")
+local function coverFor(model: string): Model?
+	local m = rustyCar(model)
+	if not m then
+		return nil
+	end
+	m.Name = "BarnCover"
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = CANVAS:Lerp(Color3.fromHex("#6f6a52"), (d.Size.X * 7.3 + d.Size.Z * 3.1) % 1 * 0.5)
+			d.Material = Enum.Material.Fabric
+			d.Reflectance = 0
+			d.Transparency = 0
+			if d:IsA("MeshPart") then
+				pcall(function()
+					(d :: any).TextureID = ""
+				end)
+			end
+		elseif d:IsA("SurfaceAppearance") or d:IsA("Decal") or d:IsA("Texture") or d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+			d:Destroy()
+		end
+	end
+	local pivot = m:GetPivot()
+	m:ScaleTo(m:GetScale() * 1.04)
+	m:PivotTo(pivot)
+	local size = m:GetExtentsSize()
+	for k = 0, 3 do
+		local sx, sz = if k % 2 == 0 then 1 else -1, if k < 2 then 1 else -1
+		local stone = Instance.new("Part")
+		stone.Name = "CoverStone"
+		stone.Shape = Enum.PartType.Ball
+		stone.Size = Vector3.new(1.1, 1.1, 1.1)
+		stone.CFrame = pivot * CFrame.new(sx * (size.X / 2 + 0.1), 0.25, sz * (size.Z / 2 - 1.4))
+		stone.Color = Color3.fromHex(if k % 2 == 0 then "#7d7a74" else "#6e6a63")
+		stone.Material = Enum.Material.Slate
+		stone.Anchored = true
+		stone.CanCollide = false
+		stone.CanQuery = false
+		stone.CanTouch = false
+		stone.Parent = m
+	end
+	return m
+end
+
 -- A dust sheet over the car: Rusty's draped tarp (its rope-tied sheet and the stones holding it
 -- down), fitted to the car's own length, width and height so it hugs that car's shape, not a box.
 -- (The thin flap left lying at one corner is dropped: on a small car it read as a stray corner.)
@@ -139,7 +185,7 @@ end
 -- A warm oil lantern on the floor by the car, so the barn's inside (and its tarp) can be seen at
 -- night: a tin base and cap, a glowing glass chimney in a wire cage, a bail handle, and its light.
 local LANTERN_GLOW = Color3.fromHex("#ffb25c")
-local function lantern(parent: Instance, at: CFrame)
+local function lantern(parent: Instance, at: CFrame): PointLight
 	local m = Instance.new("Model")
 	m.Name = "BarnLantern"
 	local function piece(name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, color: string, material: Enum.Material, glass: number?): Part
@@ -176,11 +222,14 @@ local function lantern(parent: Instance, at: CFrame)
 	piece("BailTop", Enum.PartType.Block, Vector3.new(0.5, 0.05, 0.05), CFrame.new(0, 1.83, 0), "#2f3a2e", Enum.Material.Metal)
 	local light = Instance.new("PointLight")
 	light.Color = LANTERN_GLOW
-	light.Range = 26
-	light.Brightness = 1.6
-	light.Shadows = false
+	light.Range = 18
+	light.Brightness = 1.2
+	-- (Walls stop its light: a shut barn or shed doesn't glow through.)
+	light.Shadows = true
+	light.Enabled = false
 	light.Parent = flame
 	m.Parent = parent
+	return light
 end
 
 -- Squashes a model flat (a tarp lying crumpled on the floor) about its pivot.
@@ -312,6 +361,7 @@ type View = {
 	marker: BillboardGui,
 	distance: TextLabel,
 	beam: Beam,
+	lamp: PointLight,
 }
 
 local opened: { [string]: boolean } = {}
@@ -421,7 +471,7 @@ local function viewFor(w: number, slot: any): View
 	prompt.Parent = door
 	door.Parent = folder
 	-- The lantern on the floor by the car (shared/BarnFinds barnLamp, shedLamp).
-	lantern(folder, CFrame.new(slot.lamp[1], slot.lamp[2], slot.lamp[3]) * CFrame.Angles(0, slot.yaw, 0))
+	local lamp = lantern(folder, CFrame.new(slot.lamp[1], slot.lamp[2], slot.lamp[3]) * CFrame.Angles(0, slot.yaw, 0))
 	v = {
 		slot = slot,
 		key = keyOf(w, slot.slot),
@@ -432,6 +482,7 @@ local function viewFor(w: number, slot: any): View
 		marker = gui,
 		distance = dist,
 		beam = beam,
+		lamp = lamp,
 	}
 	views[slot.slot] = v :: View
 	return v :: View
@@ -463,12 +514,7 @@ local function setState(v: View, want: string)
 	local at = carFrame(v.slot)
 	if want == "tarp" then
 		-- (The car itself stays unseen under the sheet: only its shape shows.)
-		local car = rustyCar(v.slot.model)
-		local ext = if car then car:GetExtentsSize() else Vector3.new(5.5, 5, 12)
-		if car then
-			car:Destroy()
-		end
-		local t = tarpFor(ext.Z, ext.X, ext.Y)
+		local t = coverFor(v.slot.model)
 		if t then
 			t:PivotTo(at)
 			t.Parent = v.folder
@@ -486,7 +532,9 @@ local function setState(v: View, want: string)
 	elseif want == "pile" then
 		local t = tarpFor(9, 6, 5)
 		if t then
-			t:PivotTo(at * CFrame.new(1.2, 0, 2) * CFrame.Angles(0, 0.7, 0))
+			-- (On the far side from the lantern, clear of it.)
+			local lampX = at:PointToObjectSpace(Vector3.new(v.slot.lamp[1], v.slot.lamp[2], v.slot.lamp[3])).X
+			t:PivotTo(at * CFrame.new(-math.sign(lampX) * 1.2, 0, -1.5) * CFrame.Angles(0, 0.7, 0))
 			squash(t, 0.22)
 			t.Parent = v.folder
 			v.pile = t
@@ -527,7 +575,8 @@ end
 
 -- ---- Towing -----------------------------------------------------------------------------------
 
-type Tow = { model: string, car: Model, bar: { BasePart }, at: Vector3?, fwd: Vector3, len: number, rear: CFrame?, of: Model? }
+type Tow = { model: string, car: Model, bar: { BasePart }, at: Vector3?, fwd: Vector3, len: number, rear: CFrame?, of: Model?, lastHitch: Vector3? }
+local MAX_FOLD = math.rad(65) -- the most the find turns off the car's line (radians)
 local tows: { [Player]: Tow } = {}
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -630,6 +679,25 @@ local function stepTow(p: Player, model: string, car: Model)
 	end
 	local d = Vector3.new(hitch.X - (at :: Vector3).X, 0, hitch.Z - (at :: Vector3).Z)
 	local fwd = if d.Magnitude > 0.01 then d.Unit else tw.fwd
+	-- Backing up: a real trailer jackknifes and folds into the car. This one is on a stiff bar, so
+	-- it's pushed back straight: as the hitch backs, the find swings in line behind the car. And
+	-- whichever way you drive, it never turns more than MAX_FOLD off the car's line.
+	local carFwd = if back.Magnitude > 0.01 then -back.Unit else fwd
+	local last = tw.lastHitch
+	tw.lastHitch = hitch
+	if last then
+		local moved = (hitch - last) * Vector3.new(1, 0, 1)
+		local backing = -moved:Dot(carFwd)
+		if backing > 0 then
+			fwd = fwd:Lerp(carFwd, math.clamp(backing / reach * 3, 0, 1))
+			fwd = if fwd.Magnitude > 0.01 then fwd.Unit else carFwd
+		end
+	end
+	local off = math.acos(math.clamp(fwd:Dot(carFwd), -1, 1))
+	if off > MAX_FOLD then
+		local sideSign = if carFwd:Cross(fwd).Y >= 0 then 1 else -1
+		fwd = (CFrame.fromAxisAngle(Vector3.yAxis, sideSign * MAX_FOLD) * carFwd).Unit
+	end
 	tw.fwd = fwd
 	local c = Vector3.new(hitch.X, 0, hitch.Z) - fwd * reach
 	local list = { root :: Instance }
@@ -915,7 +983,11 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 				-- right there.
 				local show = not got and towing ~= i and (guided == i or d < Barn.NEARBY) and feetD > 30
 				vv.marker.Enabled = show
-				vv.beam.Enabled = show
+				-- (The tall beam only for the barn picked in the menu, and not once you're close:
+				-- it would stand up through the barn's middle.)
+				vv.beam.Enabled = show and guided == i and feetD > 60
+				-- The lantern's lit once its doors are open (yours, or a find already towed home).
+				vv.lamp.Enabled = got or opened[key] == true
 				if show then
 					vv.distance.Text = distanceText(feetD)
 				end
