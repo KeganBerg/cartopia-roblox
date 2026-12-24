@@ -112,11 +112,14 @@ local function tile(parent: Instance, x: number, y: number, size: number, colors
 	return shadow
 end
 
-local function planCard(ctx: any, info: any)
+local planPick = 1
+local function planCard(ctx: any, info: any, pick: number?)
 	if planOpen and planOpen.Parent then
 		Kit.dismiss(planOpen)
 	end
-	local h = (info.heists or {})[1]
+	local list = info.heists or {}
+	planPick = math.clamp(pick or planPick, 1, math.max(1, #list))
+	local h = list[planPick]
 	if not h then
 		return
 	end
@@ -130,7 +133,9 @@ local function planCard(ctx: any, info: any)
 	local inCrew = info.crew ~= nil
 	local CW = 360
 	local rows = math.min(#lobbies, 2)
-	local CH = 352 + rows * 54
+	-- (More than one heist offered: a tab for each along the top, its icon and short name.)
+	local tabs = if #list > 1 then 56 else 0
+	local CH = 352 + rows * 54 + tabs
 	local overlay = Kit.overlay(ctx, false, function()
 		if planOpen then
 			Kit.dismiss(planOpen)
@@ -142,8 +147,23 @@ local function planCard(ctx: any, info: any)
 		Kit.dismiss(overlay)
 	end
 	Ui.closeButton({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(38, 38), ZIndex = 8, Parent = face }, close)
-	Kit.title(face, string.upper(d.name), 18, 28)
-	Kit.line(face, `📍 {string.upper(h.bank or "")}`, 60, 18)
+	if tabs > 0 then
+		local tw = 130
+		local n = math.min(#list, 2)
+		for i = 1, n do
+			local e = list[i]
+			local ed = Heists.BY_ID[e.id]
+			local short = if e.id == "corner" then "CORNER BANK" elseif e.id == "reserve" then "RESERVE" else string.upper(ed.name)
+			Kit.button(face, `{ed.icon} {short}`, (i - (n + 1) / 2) * (tw + 12) - 28, 14, tw, 40, if i == planPick then "garage" else "grey", function()
+				if i ~= planPick then
+					pcall(Sfx.click)
+					planCard(ctx, info, i)
+				end
+			end, 16)
+		end
+	end
+	Kit.title(face, string.upper(d.name), 18 + tabs, 28)
+	Kit.line(face, `📍 {string.upper(h.bank or "")}`, 60 + tabs, 18)
 	-- The take: big tiles, exactly what each escaper gets at your level.
 	local tiles = {}
 	table.insert(tiles, {
@@ -173,15 +193,15 @@ local function planCard(ctx: any, info: any)
 	local gap = 14
 	local total = #tiles * size + (#tiles - 1) * gap
 	for i, t in tiles do
-		tile(face, math.floor((CW - total) / 2) + (i - 1) * (size + gap), 100, size, t.colors, t.draw, t.value)
+		tile(face, math.floor((CW - total) / 2) + (i - 1) * (size + gap), 100 + tabs, size, t.colors, t.draw, t.value)
 	end
 	-- Who and how hot: the crew size and the police stars, as pictures.
-	local info2 = Ui.new("Frame", { Name = "Facts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 216), Size = UDim2.fromOffset(250, 34), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
+	local info2 = Ui.new("Frame", { Name = "Facts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 216 + tabs), Size = UDim2.fromOffset(250, 34), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
 	Ui.text({ Text = `👥 {d.crewMin}-{d.crewMax}`, TextSize = 24, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#1b2a4a"), Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.5, 1), ZIndex = 5, Parent = info2 })
 	local stars = Ui.text({ Text = `🚨 {starsText(d.stars)}`, TextSize = 24, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#e2475b"), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), ZIndex = 5, Parent = info2 })
 	stars.TextStrokeTransparency = 1
 	-- PLAN, or why not yet.
-	local y = 264
+	local y = 264 + tabs
 	local label, kind, go = "PLAN THE JOB", "green", function()
 		Heist.send("plan", h.id)
 		pcall(Sfx.click)
@@ -518,6 +538,7 @@ function HeistHud.make(root: Instance, ctx: any): any
 		setChip(c, `💰 {v.loaded or 0}/{v.bags or 0}`)
 		goAction = nil
 		setGo(c, nil)
+		c.line.TextColor3 = Ui.WHITE
 		-- After the alarm: the police are coming.
 		if v.alarm then
 			c.icon.Text = "🚨"
@@ -540,8 +561,20 @@ function HeistHud.make(root: Instance, ctx: any): any
 			meterColors(c, "#ff8a8a", "#ff2b3c")
 		end
 		c.time.Text = `⏰ {clock(left)}`
+		-- (The Reserve: the cameras' loop on the chip till the vault's open, a warning when seen.)
+		local looped = v.loopUntil and v.loopUntil > t
+		if v.site == "reserve" and looped and v.vault ~= "open" then
+			setChip(c, `📺 {clock(v.loopUntil - t)}`)
+		end
+		if v.site == "reserve" and (tonumber(v.seen) or 0) > 0 then
+			c.line.Text = "👁 They can see you!"
+			c.line.TextColor3 = Color3.fromHex("#ff6b6b")
+			return
+		end
 		if not v.hacked then
-			c.line.Text = "🔌 Hack the alarm panel"
+			c.line.Text = if v.site == "reserve" then "🔌 Hack the panel by the dock" else "🔌 Hack the alarm panel"
+		elseif v.site == "reserve" and not looped and v.vault ~= "open" and not v.drill then
+			c.line.Text = "📺 Loop the cameras, then drill"
 		elseif v.vault ~= "open" and not v.drill then
 			c.line.Text = "🔩 Drill the vault door"
 		elseif v.vault ~= "open" then
@@ -639,6 +672,9 @@ local NOTES = {
 	crew = "👥 You're already in a crew",
 	gone = "👥 That crew already left",
 	disband = "👥 The crew broke up",
+	loop = "📺 Cameras looped! They're blind for a while",
+	guard = "👮 A guard saw you! The alarm's going off",
+	camera = "📷 A camera saw you! The alarm's going off",
 }
 
 function HeistHud.start(ctx: any)

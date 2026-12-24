@@ -157,9 +157,9 @@ export type Built = {
 	folder: Folder,
 	frame: CFrame,
 	panel: { screen: BasePart, prompt: ProximityPrompt },
-	door: Model,
+	door: Model?, -- (the Reserve's own round door swings on each screen: client/ReserveHeist)
 	doorPrompt: ProximityPrompt,
-	shut: CFrame,
+	shut: CFrame?,
 	drill: Model,
 	sparks: ParticleEmitter?,
 	body: BasePart,
@@ -173,7 +173,119 @@ export type Built = {
 	blink: boolean,
 }
 
+
+-- The drill: a tripod on the floor, its body and long bit against the vault door's face (put up
+-- once the drill's set up). `at(a, y, b)` is the bank's frame.
+local function drillModel(at: (number, number, number) -> CFrame, spots: any): (Model, BasePart, ParticleEmitter)
+	local V = spots.vault
+	local drill = Instance.new("Model")
+	drill.Name = "Drill"
+	local D0 = spots.drill
+	local fl = spots.floor or 0
+	-- (Its bit along its own -Z, toward the door: the door's deeper in (+b) in a bank shop, and
+	-- out toward the offices (-b) from the Reserve's.)
+	local turn = if V.b > D0.b then CFrame.Angles(0, math.pi, 0) else CFrame.new()
+	local face = spots.face or (V.b - 0.67)
+	local base = at(D0.a, fl + 0.08, D0.b) * turn
+	local bodyCf = at(D0.a, D0.y, D0.b) * turn
+	for k = 0, 2 do
+		local ang = k * 2 * math.pi / 3
+		local foot = base * CFrame.new(math.cos(ang) * 1.6, 0, math.sin(ang) * 1.6 - 0.4)
+		local top = bodyCf * CFrame.new(0, -0.6, -0.4)
+		local a, b = foot.Position, top.Position
+		part(drill, "Leg", "Block", Vector3.new(0.22, 0.22, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), "#2b2f33", Enum.Material.Metal)
+		part(drill, "Foot", "Block", Vector3.new(0.5, 0.12, 0.5), foot * CFrame.new(0, 0.06, 0), "#1b1d20", Enum.Material.Rubber)
+	end
+	local body = part(drill, "Body", "Cylinder", Vector3.new(2.6, 1.3, 1.3), bodyCf * CFrame.Angles(0, HALF_PI, 0), "#f2f2f2", Enum.Material.Metal)
+	part(drill, "Motor", "Block", Vector3.new(1.1, 1.0, 1.4), bodyCf * CFrame.new(0, 0.85, -0.3), "#e0a526", Enum.Material.Metal)
+	part(drill, "Handle", "Block", Vector3.new(0.3, 0.9, 0.3), bodyCf * CFrame.new(0.9, 0.2, -0.9), "#212121", Enum.Material.Rubber)
+	-- (From the body's front to the door's face.)
+	local bitLen = math.max(0.5, math.abs(face - D0.b) - 1.3)
+	local bit = part(drill, "Bit", "Cylinder", Vector3.new(bitLen, 0.28, 0.28), bodyCf * CFrame.new(0, 0, -(1.3 + bitLen / 2)) * CFrame.Angles(0, HALF_PI, 0), "#9aa4ab", Enum.Material.Metal)
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff7a2a"))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.18, 0)
+	sparks.Lifetime = NumberRange.new(0.2, 0.45)
+	sparks.Speed = NumberRange.new(6, 12)
+	sparks.SpreadAngle = Vector2.new(60, 60)
+	sparks.Acceleration = Vector3.new(0, -30, 0)
+	sparks.Rate = 0
+	sparks.Parent = bit
+	drill.Parent = nil
+	return drill, body, sparks
+end
+
+-- The Meridian Reserve's props (part 2): the building has its own alarm panel, round vault door
+-- and sirens (shared/Reserve; client/ReserveHeist moves them on every screen), so here there are
+-- only the prompts on them, the LOOP prompt at the security room's screens, the drill, the bags
+-- and the van backed up to the loading dock.
+local function buildReserve(c: any, parent: Instance, cbs: any): Built
+	local bank = c.bank
+	local d = Heists.BY_ID[c.heist]
+	local spots = Heists.spotsAt(bank, d.bags)
+	local frame = frameOf(bank)
+	local function at(a: number, y: number, b: number): CFrame
+		return frame * CFrame.new(a, y, b)
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = `Heist_{c.id}`
+	folder:SetAttribute("BankSeed", bank.seed)
+	folder.Parent = parent
+	local function spot(name: string, cf: CFrame): BasePart
+		local p = part(folder, name, "Block", Vector3.new(1, 1, 1), cf, "#ffffff")
+		p.Transparency = 1
+		p.CastShadow = false
+		return p
+	end
+	local P = spots.panel
+	local screen = spot("PanelSpot", at(P.a, P.y, P.b))
+	local panelPrompt = prompt(screen, "Hack", "Hack panel", "Alarm panel", 0.3, Heists.NEAR)
+	panelPrompt.Triggered:Connect(function(player: Player)
+		cbs.panel(player)
+	end)
+	local V = spots.vault
+	local hub = spot("VaultSpot", at(V.a, P.y, (spots.face or V.b) + 0.6))
+	local doorPrompt = prompt(hub, "Vault", "Drill vault", "Vault", 0.5, Heists.NEAR)
+	doorPrompt.Triggered:Connect(function(player: Player)
+		cbs.drill(player)
+	end)
+	local M = spots.monitors :: any
+	local screens = spot("MonitorSpot", at(M.a, M.y, M.b))
+	local loopPrompt = prompt(screens, "Loop", "Loop cameras", "Security screens", 0.6, Heists.NEAR)
+	loopPrompt.Triggered:Connect(function(player: Player)
+		cbs.loop(player)
+	end)
+	local drill, body, sparks = drillModel(at, spots)
+	local self: Built = {
+		crew = c,
+		folder = folder,
+		frame = frame,
+		panel = { screen = screen, prompt = panelPrompt },
+		door = nil,
+		doorPrompt = doorPrompt,
+		shut = nil,
+		drill = drill,
+		sparks = sparks,
+		body = body,
+		bags = {},
+		bagPrompts = {},
+		beacons = {},
+		van = nil,
+		-- (Its back to the dock, its nose out across the yard.)
+		vanAt = CFrame.new(bank.cx, bank.cy, bank.cz) * CFrame.Angles(0, bank.yaw + math.pi, 0),
+		cbs = cbs,
+		alarmOn = false,
+		blink = false,
+	}
+	Props.parkVan(self)
+	return self
+end
+
 function Props.build(c: any, parent: Instance, cbs: any): Built
+	if c.bank.site == "reserve" then
+		return buildReserve(c, parent, cbs)
+	end
 	local bank = c.bank
 	local d = Heists.BY_ID[c.heist]
 	local spots = Heists.spots(bank.w, d.bags)
@@ -227,37 +339,7 @@ function Props.build(c: any, parent: Instance, cbs: any): Built
 	doorPrompt.Triggered:Connect(function(player: Player)
 		cbs.drill(player)
 	end)
-	-- The drill: a tripod on the floor, its body and long bit against the door (shown once set up).
-	local drill = Instance.new("Model")
-	drill.Name = "Drill"
-	local D0 = spots.drill
-	local base = at(D0.a, 0.08, D0.b) * CFrame.Angles(0, math.pi, 0)
-	local bodyCf = at(D0.a, D0.y, D0.b) * CFrame.Angles(0, math.pi, 0)
-	for k = 0, 2 do
-		local ang = k * 2 * math.pi / 3
-		local foot = base * CFrame.new(math.cos(ang) * 1.6, 0, math.sin(ang) * 1.6 - 0.4)
-		local top = bodyCf * CFrame.new(0, -0.6, -0.4)
-		local a, b = foot.Position, top.Position
-		part(drill, "Leg", "Block", Vector3.new(0.22, 0.22, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), "#2b2f33", Enum.Material.Metal)
-		part(drill, "Foot", "Block", Vector3.new(0.5, 0.12, 0.5), foot * CFrame.new(0, 0.06, 0), "#1b1d20", Enum.Material.Rubber)
-	end
-	local body = part(drill, "Body", "Cylinder", Vector3.new(2.6, 1.3, 1.3), bodyCf * CFrame.Angles(0, HALF_PI, 0), "#f2f2f2", Enum.Material.Metal)
-	part(drill, "Motor", "Block", Vector3.new(1.1, 1.0, 1.4), bodyCf * CFrame.new(0, 0.85, -0.3), "#e0a526", Enum.Material.Metal)
-	part(drill, "Handle", "Block", Vector3.new(0.3, 0.9, 0.3), bodyCf * CFrame.new(0.9, 0.2, -0.9), "#212121", Enum.Material.Rubber)
-	-- (From the body's front to the door's face.)
-	local bitLen = (V.b - 0.67) - (D0.b + 1.3)
-	local bit = part(drill, "Bit", "Cylinder", Vector3.new(bitLen, 0.28, 0.28), bodyCf * CFrame.new(0, 0, -(1.3 + bitLen / 2)) * CFrame.Angles(0, HALF_PI, 0), "#9aa4ab", Enum.Material.Metal)
-	local sparks = Instance.new("ParticleEmitter")
-	sparks.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff7a2a"))
-	sparks.LightEmission = 1
-	sparks.Size = NumberSequence.new(0.18, 0)
-	sparks.Lifetime = NumberRange.new(0.2, 0.45)
-	sparks.Speed = NumberRange.new(6, 12)
-	sparks.SpreadAngle = Vector2.new(60, 60)
-	sparks.Acceleration = Vector3.new(0, -30, 0)
-	sparks.Rate = 0
-	sparks.Parent = bit
-	drill.Parent = nil
+	local drill, body, sparks = drillModel(at, spots)
 	-- Two red alarm beacons on the ceiling inside the glass, dark till the alarm.
 	local beacons = {}
 	local ceil = 15.6 -- (shared/Interiors.HEIGHT)
@@ -381,9 +463,10 @@ function Props.arrive(c: any, player: Player, i: number)
 	end
 	local frame = frameOf(c.bank)
 	local up = humanoid.HipHeight + root.Size.Y / 2
-	local spot = frame * CFrame.new((i - 2.5) * 3.2, up + 0.2, -7)
+	local door = Heists.spotsAt(c.bank, Heists.BY_ID[c.heist].bags).door
+	local a, y, b = door.a + (i - 2.5) * 3.2, (door.y or 0) + up + 0.2, door.b - 1
 	root.AssemblyLinearVelocity = Vector3.zero
-	character:PivotTo(CFrame.lookAt(spot.Position, (frame * CFrame.new((i - 2.5) * 3.2, up + 0.2, 10)).Position))
+	character:PivotTo(CFrame.lookAt((frame * CFrame.new(a, y, b)).Position, (frame * CFrame.new(a, y, b + 17)).Position))
 end
 
 -- The panel cut: its screen goes green, its prompt goes, the vault's says DRILL.
@@ -406,18 +489,30 @@ end
 
 -- The vault: shut, or swung open on its hinge with the gold and cash inside and the bags out.
 function Props.setVault(self: Built, state: string)
+	local door, shut = self.door, self.shut
+	if not door or not shut then
+		-- (The Reserve: its own door swings on every screen; the bags go down inside it.)
+		if state == "open" then
+			self.doorPrompt.Enabled = false
+			local c = self.crew
+			for k, b in Heists.spotsAt(c.bank, Heists.BY_ID[c.heist].bags).bags do
+				Props.putBack(self, k, b)
+			end
+		end
+		return
+	end
 	if state ~= "open" then
-		self.door:PivotTo(self.shut)
+		door:PivotTo(shut)
 		return
 	end
 	self.doorPrompt.Enabled = false
 	local v = Instance.new("CFrameValue")
-	v.Value = self.shut
+	v.Value = shut
 	v.Changed:Connect(function(cf: CFrame)
-		self.door:PivotTo(cf)
+		door:PivotTo(cf)
 	end)
 	-- (Toward the room: about the hinge, a quarter turn and a bit.)
-	local tween = TweenService:Create(v, TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Value = self.shut * CFrame.Angles(0, 1.75, 0) })
+	local tween = TweenService:Create(v, TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Value = shut * CFrame.Angles(0, 1.75, 0) })
 	tween:Play()
 	tween.Completed:Connect(function()
 		v:Destroy()
@@ -454,7 +549,8 @@ end
 -- Bag k on the floor in front of the vault (again), its GRAB prompt on.
 function Props.putBack(self: Built, k: number, spot: any?)
 	local c = self.crew
-	local s = spot or Heists.spots(c.bank.w, Heists.BY_ID[c.heist].bags).bags[k]
+	local all = Heists.spotsAt(c.bank, Heists.BY_ID[c.heist].bags)
+	local s = spot or all.bags[k]
 	if not s then
 		return
 	end
@@ -462,7 +558,7 @@ function Props.putBack(self: Built, k: number, spot: any?)
 	if old then
 		old:Destroy()
 	end
-	local m = bag(self.folder, self.frame * CFrame.new(s.a, 0.08 + 0.95, s.b) * CFrame.Angles(0, (k * 1.3) % (2 * math.pi), 0))
+	local m = bag(self.folder, self.frame * CFrame.new(s.a, (all.floor or 0) + 0.08 + 0.95, s.b) * CFrame.Angles(0, (k * 1.3) % (2 * math.pi), 0))
 	self.bags[k] = m
 	local body = m.PrimaryPart :: BasePart
 	local pr = prompt(body, "Grab", "Grab bag", "Cash bag", 0.3, Heists.BAG_NEAR)
