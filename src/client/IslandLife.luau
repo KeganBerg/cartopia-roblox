@@ -313,7 +313,8 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 		end
 		pose = { hip = LEG, lean = 0, twist = 0, nod = -0.9, look = 0, legs = legs, arms = arms }
 	else -- ride: standing sideways on the board, knees bent, arms out
-		base = CFrame.new(x, Island.WATER + 0.42, z) * CFrame.Angles(0, heading + math.pi / 2, 0)
+		-- (Up on the wave's face.)
+		base = CFrame.new(x, Island.WATER + 1.02, z) * CFrame.Angles(0, heading + math.pi / 2, 0)
 		local sway = math.sin(k * 1.6) * 0.12
 		pose = {
 			hip = LEG * 0.82,
@@ -328,7 +329,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 	TownLife.pose(f.fig, base, pose, eye, list, cfs)
 	if f.moves and f.props and f.rests then
 		-- The board under them, nose the way they're going (a little tipped up when riding).
-		local bcf = CFrame.new(x, Island.WATER + 0.1, z) * CFrame.Angles(0, heading, 0) * CFrame.Angles(if doing == "ride" then -0.06 else 0, 0, 0)
+		local bcf = CFrame.new(x, Island.WATER + (if doing == "ride" then 0.7 else 0.1), z) * CFrame.Angles(0, heading, 0) * CFrame.Angles(if doing == "ride" then -0.06 else 0, 0, 0)
 		for i, part in f.props do
 			table.insert(list, part)
 			table.insert(cfs, bcf * f.rests[i])
@@ -336,7 +337,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 		-- Riding in: the wave breaking under them, its lip at the board's tail.
 		if doing == "ride" and f.lip and f.lipRests then
 			f.lipShown = true
-			local wcf = CFrame.new(x, Island.WATER - 0.6, z) * CFrame.Angles(0, heading, 0) * CFrame.new(0, 0, -2.6)
+			local wcf = CFrame.new(x, Island.WATER, z) * CFrame.Angles(0, heading, 0)
 			for i, part in f.lip do
 				table.insert(list, part)
 				table.insert(cfs, wcf * f.lipRests[i])
