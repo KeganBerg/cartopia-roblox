@@ -23,6 +23,7 @@ return function(test)
 	local Sites = require("../src/shared/IslandSites")
 	local Traffic = require("../src/shared/IslandTraffic")
 	local Folk = require("../src/shared/IslandFolk")
+	local Sea = require("../src/shared/IslandSea")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
@@ -1656,6 +1657,51 @@ return function(test)
 		for _, set in { { "towel", Folk.towel("#ef5350") }, { "surfboard", Folk.board(1) }, { "fishing rod", Folk.rod(9) } } do
 			sane(set[1], set[2])
 			whole(set[1], set[2])
+		end
+	end)
+	test("island: foam runs up every sandy beach on the sand, the lighthouses' beams turn in their lanterns, smoke rises from the crater", function()
+		local W = Island.WATER
+		local patches = Sea.patches()
+		assert(#patches >= 150, `only {#patches} foam patches`)
+		local beaches = {}
+		for _, p in patches do
+			beaches[p.beach] = true
+		end
+		for _, b in { "palmbeach", "turtlebeach", "coralsands", "surfpoint" } do
+			assert(beaches[b], `no foam on {b}`)
+		end
+		for i, p in patches do
+			-- At the water's edge: sea out from it, sand in from it.
+			local wet = Island.sample(p.x + p.sx * 6, p.z + p.sz * 6).h
+			local dry = Island.sample(p.x - p.sx * 4, p.z - p.sz * 4).h
+			assert(wet < W + 0.05, `foam patch {i} isn't at the sea`)
+			assert(dry > W - 0.3, `foam patch {i} isn't against the beach`)
+			-- Over the sand (never under it) and close over it, all the way up its run and back.
+			for t = 0, Sea.PERIOD, 0.25 do
+				local up, clear, out, outClear = Sea.foam(p, t)
+				assert(clear >= 0 and clear <= 1 and outClear >= 0 and outClear <= 1, "foam see-through-ness out of range")
+				assert(up <= Sea.RUN and out > 0, "foam runs too far")
+				local x, z = p.x - p.sx * up, p.z - p.sz * up
+				local g = math.max(W, Island.sample(x, z).h)
+				local y = Sea.foamY(p, up)
+				assert(y > g - 0.1, `foam patch {i} sinks {g - y} studs into the sand {up} studs up`)
+				assert(y < g + 0.9, `foam patch {i} floats {y - g} studs over the sand {up} studs up`)
+			end
+		end
+		local lanterns = Sea.lanterns()
+		assert(#lanterns == 2, `{#lanterns} lighthouse lanterns (Port Sol's and Lighthouse Point's)`)
+		for _, l in lanterns do
+			assert(l[2] > 60, "a lighthouse beam turns from too low")
+		end
+		local x, y, z = Sea.plume()
+		local V = Island.VOLCANO
+		assert(math.abs(x - V.x) < 1 and math.abs(z - V.z) < 1, "the smoke isn't over the crater")
+		assert(y < V.h - 10 and y > Island.sample(V.x, V.z).h, "the smoke doesn't rise out of the crater's floor")
+		local lip = Sea.lip()
+		sane("wave", lip)
+		assert(#lip >= 12, "the surfers' wave is too plain")
+		for _, p in lip do
+			assert(p.s ~= "Block" and p.s ~= "Wedge", `the wave's {p.n} has hard edges`)
 		end
 	end)
 end

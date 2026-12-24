@@ -50,6 +50,7 @@ local steps = math.floor(SECONDS / dt)
 local seen = {}
 local folkSeen, beastSeen = {}, {}
 local folkNear, beastNear = {}, {} -- the nearest each came to the camera
+local foamShown = 0
 local function partShown(part)
 	return part.CFrame.Position.Y > -1000
 end
@@ -96,6 +97,20 @@ for k = 1, steps do
 			end
 			if far and f.one.kind ~= "walk" and f.one.kind ~= "swim" and f.one.kind ~= "surf" then
 				problem(`{f.one.kind} {i} drawn away from where they are`)
+			end
+		end
+	end
+	local foams = IslandLife._sea()
+	for _, f in foams do
+		if f.shown then
+			foamShown += 1
+			-- On the water's edge (within a wave's run), flat on the sea.
+			local at = f.swash[1].CFrame.Position
+			if math.abs(at.Y - Island.WATER) > 0.5 then
+				problem(`foam at {at} is {at.Y - Island.WATER} studs off the sea`)
+			end
+			if (Vector3.new(at.X, 0, at.Z) - Vector3.new(f.p.x, 0, f.p.z)).Magnitude > 8 then
+				problem(`foam at {at} wandered off its beach's edge`)
 			end
 		end
 	end
@@ -165,6 +180,20 @@ for k, n in bk do
 		problem(`no {k} ever drawn`)
 	end
 end
+local foams, beams, plume = IslandLife._sea()
+print(`{#foams} foam patches ({foamShown} drawn over the lap), {#beams} lighthouse beams`)
+if #foams < 100 then
+	problem(`only {#foams} foam patches on the beaches`)
+end
+if foamShown == 0 then
+	problem("no foam ever drawn")
+end
+if #beams ~= 2 then
+	problem(`{#beams} lighthouse beams (2 lighthouses)`)
+end
+if not plume or not plume.Enabled then
+	problem("Mount Ember's smoke isn't rising")
+end
 -- Off the island: everything goes out of sight.
 player:SetAttribute("OnIsland", nil)
 step(dt, Vector3.new(0, 50, 0))
@@ -186,6 +215,23 @@ for i, b in beasts do
 	for _, set in b.parts do
 		if partShown(set[1]) then
 			problem(`{b.a.look} {i} still showing after leaving the island`)
+			break
+		end
+	end
+end
+for _, f in foams do
+	if partShown(f.swash[1]) or partShown(f.out) then
+		problem("foam still showing after leaving the island")
+		break
+	end
+end
+if plume and plume.Enabled then
+	problem("Mount Ember's smoke still rising after leaving the island")
+end
+for _, b in beams do
+	for _, x in b.list do
+		if x.Enabled then
+			problem("a lighthouse beam still on after leaving the island")
 			break
 		end
 	end

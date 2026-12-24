@@ -16,6 +16,9 @@
 --     pelicans wheeling over the coast, parrots and toucans over the jungle, dolphins leaping in the
 --     lagoon, a whale's tail far out and fish schooling over the reef. Each only drawn near enough
 --     to see.
+--   - its sea and sky (shared/IslandSea): foam running up every sandy beach and sliding back, the
+--     breaking wave under each surfer riding in, the lighthouses' turning beams after dark, and
+--     Mount Ember's soft plume of smoke.
 --
 -- None of it touches the game: each player sees their own. Nothing is made until the player first
 -- lands on the island; when they leave it all goes out of sight and stops. Parts are moved with one
@@ -29,6 +32,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Island = require(Shared:WaitForChild("Island")) :: any
 local Traffic = require(Shared:WaitForChild("IslandTraffic")) :: any
 local Folk = require(Shared:WaitForChild("IslandFolk")) :: any
+local Sea = require(Shared:WaitForChild("IslandSea")) :: any
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local ClockShift = require(script.Parent.ClockShift) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local WorldLife = require(script.Parent.WorldLife) :: any
@@ -115,6 +121,9 @@ type Folk = {
 	props: { BasePart }?, -- its board (moves with it) or towel / rod (placed once)
 	rests: { CFrame }?,
 	moves: boolean, -- its props move with it
+	lip: { BasePart }?, -- a surfer's breaking wave
+	lipRests: { CFrame }?,
+	lipShown: boolean?,
 }
 type Beast = {
 	a: any, -- IslandFolk's Animal
@@ -184,6 +193,7 @@ local function buildFolk(parent: Instance)
 		elseif o.kind == "surf" then
 			local parts, rests = partsOf(Folk.board(o.id), parent)
 			f.props, f.rests, f.moves = parts, rests, true
+			f.lip, f.lipRests = partsOf(Sea.lip(), parent)
 		end
 		table.insert(folk, f)
 	end
@@ -220,6 +230,16 @@ local function buildFolk(parent: Instance)
 	end
 end
 
+local function hideLip(f: Folk, list: { BasePart }, cfs: { CFrame })
+	if f.lipShown and f.lip then
+		f.lipShown = false
+		for _, part in f.lip do
+			table.insert(list, part)
+			table.insert(cfs, HIDDEN)
+		end
+	end
+end
+
 local LEGS_STRAIGHT = { { 0, 0 }, { 0, 0 } }
 
 -- One person's pose this frame into the move lists.
@@ -237,6 +257,7 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 					table.insert(cfs, HIDDEN)
 				end
 			end
+			hideLip(f, list, cfs)
 		end
 		return
 	end
@@ -311,6 +332,17 @@ local function drawFolk(f: Folk, t: number, dt: number, eye: Vector3, list: { Ba
 			table.insert(list, part)
 			table.insert(cfs, bcf * f.rests[i])
 		end
+		-- Riding in: the wave breaking under them, its lip at the board's tail.
+		if doing == "ride" and f.lip and f.lipRests then
+			f.lipShown = true
+			local wcf = CFrame.new(x, Island.WATER - 0.6, z) * CFrame.Angles(0, heading, 0) * CFrame.new(0, 0, -2.6)
+			for i, part in f.lip do
+				table.insert(list, part)
+				table.insert(cfs, wcf * f.lipRests[i])
+			end
+		else
+			hideLip(f, list, cfs)
+		end
 	end
 end
 
@@ -365,6 +397,180 @@ local function drawBeast(b: Beast, t: number, eye: Vector3, list: { BasePart }, 
 	end
 end
 
+-- ---- The sea and the sky -------------------------------------------------------------------------
+
+local FOAM_NEAR = 360 -- foam drawn this close to the camera
+local FOAM_EVERY = 1 / 20 -- (its see-through-ness set 20 times a second)
+
+type Foam = { p: any, swash: { BasePart }, rests: { CFrame }, out: BasePart, shown: boolean }
+local foams: { Foam } = {}
+local beamParts: { { anchor: BasePart, list: { Beam }, at: Vector3 } } = {}
+local plume: ParticleEmitter? = nil
+local foamClock = 0
+
+local function buildSea(parent: Instance)
+	local phone = Detail.low()
+	for i, p in Sea.patches() do
+		if phone and i % 2 == 0 then
+			continue
+		end
+		local swash, rests = partsOf(Sea.patchPieces(i), parent)
+		local outs = partsOf({ Sea.patchPieces(i + 1)[1] }, parent)
+		table.insert(foams, { p = p, swash = swash, rests = rests, out = outs[1], shown = true })
+	end
+	-- The lighthouses' beams: two each, opposite ways, each a bright core inside softer, wider
+	-- glows (soft edges, no hard line), turning slowly, only after dark.
+	for _, l in Sea.lanterns() do
+		local anchor = Instance.new("Part")
+		anchor.Name = "LighthouseBeam"
+		anchor.Size = Vector3.one
+		anchor.Transparency = 1
+		quiet(anchor)
+		anchor.CastShadow = false
+		anchor.CFrame = CFrame.new(l[1], l[2], l[3])
+		anchor.Parent = parent
+		local a0 = Instance.new("Attachment")
+		a0.Parent = anchor
+		local list = {}
+		for _, way in { -1, 1 } do
+			local a1 = Instance.new("Attachment")
+			a1.Position = Vector3.new(0, -Sea.BEAM_LONG * 0.06, way * Sea.BEAM_LONG)
+			a1.Parent = anchor
+			for _, layer in { { 2.2, 26, 0.35 }, { 5, 60, 0.7 }, { 9, 110, 0.86 } } do
+				local b = Instance.new("Beam")
+				b.Attachment0 = a0
+				b.Attachment1 = a1
+				b.Width0 = layer[1]
+				b.Width1 = layer[2]
+				b.FaceCamera = true
+				b.LightEmission = 1
+				b.LightInfluence = 0
+				b.Segments = 1
+				b.Color = ColorSequence.new(Color3.fromHex("#ffe9b0"))
+				b.Enabled = false
+				b:SetAttribute("Clear", layer[3])
+				b.Parent = anchor
+				table.insert(list, b)
+			end
+		end
+		table.insert(beamParts, { anchor = anchor, list = list, at = Vector3.new(l[1], l[2], l[3]) })
+	end
+	-- Mount Ember's smoke: soft grey puffs out of the crater, rising slow and drifting off.
+	local px, py, pz = Sea.plume()
+	local vent = Instance.new("Part")
+	vent.Name = "EmberSmoke"
+	vent.Size = Vector3.new(40, 1, 40)
+	vent.Transparency = 1
+	quiet(vent)
+	vent.CastShadow = false
+	vent.CFrame = CFrame.new(px, py, pz)
+	vent.Parent = parent
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Smoke"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromHex("#d9d6d2"), Color3.fromHex("#a9a6a3"))
+	e.LightEmission = 0
+	e.LightInfluence = 1
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.62), NumberSequenceKeypoint.new(0.6, 0.78), NumberSequenceKeypoint.new(1, 1) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 22), NumberSequenceKeypoint.new(1, 95) })
+	e.Lifetime = NumberRange.new(16, 22)
+	e.Rate = if phone then 1.2 else 2.4
+	e.Speed = NumberRange.new(7, 11)
+	e.SpreadAngle = Vector2.new(12, 12)
+	e.Acceleration = Vector3.new(1.6, 0.4, 0.9) -- (a gentle sea breeze)
+	e.Drag = 0.15
+	e.RotSpeed = NumberRange.new(-6, 6)
+	e.Rotation = NumberRange.new(0, 360)
+	e.LockedToPart = false
+	e.Enabled = false
+	e.Parent = vent
+	plume = e
+end
+
+local function hideSea(list: { BasePart }, cfs: { CFrame })
+	for _, f in foams do
+		if f.shown then
+			f.shown = false
+			for _, part in f.swash do
+				table.insert(list, part)
+				table.insert(cfs, HIDDEN)
+			end
+			table.insert(list, f.out)
+			table.insert(cfs, HIDDEN)
+		end
+	end
+	for _, b in beamParts do
+		for _, x in b.list do
+			x.Enabled = false
+		end
+	end
+	if plume then
+		plume.Enabled = false
+	end
+end
+
+local function drawSea(t: number, dt: number, eye: Vector3, list: { BasePart }, cfs: { CFrame })
+	foamClock -= dt
+	local fade = foamClock <= 0
+	if fade then
+		foamClock = FOAM_EVERY
+	end
+	for _, f in foams do
+		local p = f.p
+		local dx, dz = p.x - eye.X, p.z - eye.Z
+		if dx * dx + dz * dz > FOAM_NEAR * FOAM_NEAR then
+			if f.shown then
+				f.shown = false
+				for _, part in f.swash do
+					table.insert(list, part)
+					table.insert(cfs, HIDDEN)
+				end
+				table.insert(list, f.out)
+				table.insert(cfs, HIDDEN)
+			end
+			continue
+		end
+		f.shown = true
+		local up, clear, out, outClear = Sea.foam(p, t)
+		-- Lying flat on the sea, long along the beach (+x along it, +z up the sand).
+		-- (+z of tangent x up points out to sea when the beach runs one way, up the sand the other.)
+		local toSea = if p.sx * -p.tz + p.sz * p.tx > 0 then 1 else -1
+		local base = CFrame.fromMatrix(Vector3.new(p.x, p.y + Sea.LIFT, p.z), Vector3.new(p.tx, 0, p.tz), Vector3.yAxis)
+		local at = base * CFrame.new(0, Sea.foamY(p, up) - p.y - Sea.LIFT, -up * toSea)
+		for i, part in f.swash do
+			table.insert(list, part)
+			table.insert(cfs, at * f.rests[i])
+		end
+		table.insert(list, f.out)
+		table.insert(cfs, base * CFrame.new(0, -0.02, out * toSea))
+		if fade then
+			for _, part in f.swash do
+				part.Transparency = clear
+			end
+			f.out.Transparency = outClear
+		end
+	end
+	-- The beams after dark, turning.
+	local night = clock.nightAmount(clock.dayPhase(ClockShift.now()))
+	local lit = night > 0.15
+	for _, b in beamParts do
+		local turn = t * Sea.BEAM_TURN
+		b.anchor.CFrame = CFrame.new(b.at) * CFrame.Angles(0, turn, 0)
+		for _, x in b.list do
+			if x.Enabled ~= lit then
+				x.Enabled = lit
+			end
+			if lit and fade then
+				local c = 1 - (1 - (x:GetAttribute("Clear") :: number)) * math.min(1, (night - 0.15) / 0.35)
+				x.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, c), NumberSequenceKeypoint.new(0.7, 1 - (1 - c) * 0.5), NumberSequenceKeypoint.new(1, 1) })
+			end
+		end
+	end
+	if plume and not plume.Enabled then
+		plume.Enabled = true
+	end
+end
+
 local function build()
 	local f = Instance.new("Folder")
 	f.Name = "IslandLife"
@@ -415,6 +621,7 @@ local function build()
 		table.insert(rides, r)
 	end
 	buildFolk(f)
+	buildSea(f)
 end
 
 -- Everyone standing or driving on the road: the traffic stops for them.
@@ -447,11 +654,13 @@ local function hideAll(list: { BasePart }, cfs: { CFrame })
 					table.insert(cfs, HIDDEN)
 				end
 			end
+			hideLip(f, list, cfs)
 		end
 	end
 	for _, b in beasts do
 		hideBeast(b, list, cfs)
 	end
+	hideSea(list, cfs)
 	for _, r in rides do
 		if r.shown then
 			r.shown = false
@@ -559,6 +768,7 @@ function IslandLife.attach(): (rawDt: number, eye: Vector3?) -> ()
 		for _, b in beasts do
 			drawBeast(b, t, eye, list, cfs)
 		end
+		drawSea(t, dt, eye, list, cfs)
 		if #list > 0 then
 			workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
@@ -571,6 +781,9 @@ function IslandLife._rides(): { Ride }
 end
 function IslandLife._folk(): ({ Folk }, { Beast })
 	return folk, beasts
+end
+function IslandLife._sea(): ({ Foam }, { any }, ParticleEmitter?)
+	return foams, beamParts, plume
 end
 
 function IslandLife.start()
