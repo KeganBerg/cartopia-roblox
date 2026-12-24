@@ -53,7 +53,7 @@ local function hero(model: string): any
 		name = if def then def.name else model,
 		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
 			local ok, vp = pcall(function()
-				return Thumb.car(model, UDim2.fromScale(1, 1), { color = Prize.rust(model) }, nil, nil, nil, nil, nil, nil, function(m: Model)
+				return Thumb.car(model, UDim2.fromScale(1, 1), { color = "#" .. Prize.rust(model):ToHex(), finish = "matte" }, nil, nil, nil, nil, nil, nil, function(m: Model)
 					local v = m:FindFirstAncestorOfClass("ViewportFrame")
 					if v then
 						Thumb.pose(v, m, { yaw = 30, pitch = 14, aspect = w / h, fill = 0.96, middle = true })

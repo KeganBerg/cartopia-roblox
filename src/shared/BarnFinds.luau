@@ -157,7 +157,11 @@ export type Slot = {
 	icon: string,
 }
 
-local function rollCar(r1: number, r2: number): (string, string)
+-- From this week on, a week's barns never repeat a car while its rarity has another not yet used
+-- (the rarity odds are unchanged). Earlier weeks keep the cars they were given.
+BarnFinds.VARIED_FROM = 2973 -- Monday 2026-12-28
+
+local function rollCar(r1: number, r2: number, used: { [string]: boolean }?): (string, string)
 	local roll, acc = r1 * 100, 0
 	local rarity = "common"
 	for _, o in BarnFinds.ODDS do
@@ -168,7 +172,17 @@ local function rollCar(r1: number, r2: number): (string, string)
 		end
 	end
 	local list = BarnFinds.CARS[rarity]
-	return list[1 + math.floor(r2 * #list) % #list], rarity
+	local k = math.floor(r2 * #list) % #list
+	if used then
+		for step = 0, #list - 1 do
+			local id = list[1 + (k + step) % #list]
+			if not used[id] then
+				used[id] = true
+				return id, rarity
+			end
+		end
+	end
+	return list[1 + k], rarity
 end
 
 -- Where the car stands in a barn (farm u, v; nose along +u or -u): in the front half, clear of the
@@ -249,12 +263,13 @@ function BarnFinds.slots(w: number): { Slot }
 	local farms = BarnFinds.barnFarms()
 	local n = #farms
 	local spin = math.floor(hash(w, 1) * n)
+	local used: { [string]: boolean }? = if w >= BarnFinds.VARIED_FROM then {} else nil
 	for i = 1, BarnFinds.BARNS do
 		local lo = math.floor((i - 1) * n / BarnFinds.BARNS)
 		local hi = math.floor(i * n / BarnFinds.BARNS) - 1
 		local k = lo + math.floor(hash(w, 2, i) * (hi - lo + 1)) % (hi - lo + 1)
 		local f = farms[(k + spin) % n + 1]
-		local model, rarity = rollCar(hash(w, 3, i), hash(w, 4, i))
+		local model, rarity = rollCar(hash(w, 3, i), hash(w, 4, i), used)
 		local turn = if hash(w, 5, i) < 0.5 then 1 else -1
 		table.insert(out, barnSlot(i, f, model, rarity, turn))
 	end

@@ -121,10 +121,15 @@ if mode == "tow" then
 		local side = out1:Cross(Vector3.yAxis)
 		local p = c0 + out1 * (math.sin(a) * 25) + side * ((1 - math.cos(a)) * 25)
 		local dir = out1 * math.cos(a) + side * math.sin(a)
+		-- As in the game: the car is welded round the avatar and has no PrimaryPart, so its own
+		-- pivot stays where it was spawned while its parts move with the avatar's root.
+		pcall(function() car.PrimaryPart = nil end)
 		car:PivotTo(CFrame.lookAt(p, p - dir))
-		hrp.CFrame = CFrame.new(p + Vector3.new(0, 3, 0))
+		car.WorldPivot = CFrame.new(c0)
+		hrp.CFrame = CFrame.lookAt(p, p + dir) + Vector3.new(0, hrp.Size.Y / 2 + 2, 0)
 		run(1)
 	end
+	car.WorldPivot = hrp.CFrame * CFrame.new(0, -(hrp.Size.Y / 2 + 2), 0) * CFrame.Angles(0, math.pi, 0)
 	local cp = car:GetPivot().Position
 	local tow = game.Workspace.BarnFindsView:FindFirstChild("BarnTow")
 	print("car", car:GetPivot().Position, "front", -car:GetPivot().LookVector, "ext", car:GetExtentsSize())

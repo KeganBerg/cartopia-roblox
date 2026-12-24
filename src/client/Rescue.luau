@@ -762,6 +762,9 @@ local function barnCard(parent: Instance, order: number, ctx: any)
 	local gap = 10
 	local tileW = math.floor((W - 24 - gap * (cols - 1)) / cols)
 	local tileH = math.min(128, math.floor(tileW * 1.05))
+	-- Tiles share the card's real width (a scrollbar can take some of the menu's): each is a
+	-- cols-th of it less its share of the edges and gaps.
+	local cut = (24 + gap * (cols - 1)) / cols
 	local rows = math.ceil(BarnRules.SLOTS / cols)
 	local card = darkCard({ Name = "BarnFinds", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 52 + rows * tileH + (rows - 1) * gap + 12), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent })
 	Ui.text({ Text = "Barn finds", TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.6, 0, 0, 36), Stroke = 2, StrokeColor = LINE, ZIndex = 4, Parent = card })
@@ -780,7 +783,7 @@ local function barnCard(parent: Instance, order: number, ctx: any)
 			top, bottom = paint:Lerp(Color3.new(1, 1, 1), 0.3), paint:Lerp(Color3.new(0, 0, 0), 0.3)
 		end
 		local edge = if got then Color3.fromHex("#43a047") else Color3.fromHex(RARITY_EDGE[slot.rarity] or "#90a4ae")
-		local tile = Ui.new("TextButton", { Name = `Barn{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12 + col * (tileW + gap), 48 + row * (tileH + gap)), Size = UDim2.fromOffset(tileW, tileH), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = card }, {
+		local tile = Ui.new("TextButton", { Name = `Barn{i}`, Text = "", AutoButtonColor = false, Position = UDim2.new(col / cols, 12 + col * (gap - cut), 0, 48 + row * (tileH + gap)), Size = UDim2.new(1 / cols, -cut, 0, tileH), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = card }, {
 			Ui.corner(14),
 			Ui.stroke(if BarnFinds.guided() == i then 4 else 3, if BarnFinds.guided() == i then Ui.WHITE else edge),
 			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(top, bottom) }),
