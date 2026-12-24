@@ -235,6 +235,8 @@ function Depths.start()
 		local base: { [BasePart]: CFrame } = {}
 		local state: { [string]: any } = {}
 		local floorAt = 0 -- server time the floor began (this client's)
+		local ready = false -- the floor's built, its traps may run
+		local arrived = false -- stood in the start room since getting there (nothing can catch you before)
 		local busy = false -- moving between floors, or caught
 		local greetedWorld: { [string]: boolean } = {}
 		local puzzles: { [string]: any } = {}
@@ -259,6 +261,7 @@ function Depths.start()
 			table.clear(puzzles)
 			table.clear(opened)
 			fl = nil
+			ready, arrived = false, false
 			-- (Lights gone with their parts: out of the shared flicker list.)
 			local fl2 = CataClient.flickers
 			if fl2 then
@@ -643,6 +646,7 @@ function Depths.start()
 			state.flood = {}
 			state.crumble = {}
 			floorAt = workspace:GetServerTimeNow()
+			ready = true
 			return true
 		end
 
@@ -836,6 +840,7 @@ function Depths.start()
 				return
 			end
 			busy = true
+			arrived = false
 			sfx("error")
 			task.spawn(function()
 				local f = fade(0.2)
@@ -897,7 +902,7 @@ function Depths.start()
 					seal = nil
 				end
 			end
-			if not fl or not model or not root or not humanoid then
+			if not fl or not ready or not model or not root or not humanoid then
 				return
 			end
 			local t = workspace:GetServerTimeNow()
@@ -978,6 +983,11 @@ function Depths.start()
 								end
 							end)
 						end
+					end
+					local pz = rm.puzzle
+					if pz and D.HINTS[pz.kind] and puzzles[pz.id] and not puzzles[pz.id].solved and not state[`hint:{pz.id}`] then
+						state[`hint:{pz.id}`] = true
+						Cards.toast((string.gsub(D.HINTS[pz.kind], "%%n", tostring(if pz.levers then #pz.levers else 0))))
 					end
 					if fl.chase and fl.chase.room == rm.id and not state.chase then
 						state.chase = t
@@ -1102,7 +1112,11 @@ function Depths.start()
 				Cards.clock(if left > 0 then `Bonus chest: {math.ceil(left)}s` else "Bonus chest: too slow", left > 0)
 			end
 			-- Caught?
-			if not busy then
+			-- (Only once you've stood in the floor's start room: never from wherever your character
+			-- still was as the floor came up round you.)
+			if not arrived then
+				arrived = not busy and rm ~= nil and rm.kind == "start" and math.abs(feet - D.Y) < 3
+			elseif not busy then
 				local reason = D.caught(fl, p.X, feet, p.Z, t, state)
 				if reason then
 					caught(reason)

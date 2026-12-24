@@ -578,6 +578,10 @@ function SideQuests.start(pay: Pay)
 			if not SideQuests.watched(pos.X, pos.Z) then
 				continue
 			end
+			-- (Nor down in the Endless Depths, far under the city: a giver overhead isn't near.)
+			if player:GetAttribute("DepthsRun") ~= nil then
+				continue
+			end
 			local id = player.UserId
 			if self.busy[id] then
 				continue

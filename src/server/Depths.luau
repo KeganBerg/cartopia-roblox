@@ -26,6 +26,7 @@ local Depths = (if Shared then require(Shared:WaitForChild("Depths")) else (requ
 local Server = {}
 
 Server.STORE = "Depths_v1"
+Server.ARRIVE = 1.5 -- seconds after getting to a floor before a trap can take a flame
 Server.CAUGHT_GAP = 1.5 -- seconds between two flames lost
 Server.SEAL_NEAR = 9 -- studs from the seal that count as standing on it
 
@@ -386,7 +387,7 @@ function Server.caught(self: State, userId: number, why: any): { [string]: any }
 		return { ok = false, why = "norun" }
 	end
 	local t = self.deps.now()
-	if t - m.lastCaught < Server.CAUGHT_GAP then
+	if t - m.lastCaught < Server.CAUGHT_GAP or t - run.floorAt < Server.ARRIVE then
 		return { ok = true, flames = m.flames, again = true }
 	end
 	m.lastCaught = t
