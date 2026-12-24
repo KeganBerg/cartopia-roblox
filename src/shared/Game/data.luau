@@ -3314,6 +3314,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"glasstower", "club", "haunted"},
         colors = {"#191d2e", "#2a1030", "#e8e2d2"}
+    },
+    {
+        id = "kingsway",
+        name = "Kingsway GT",
+        body = "kingsway",
+        price = 700000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 150,
+        grip = 128,
+        weight = 22,
+        skill = "slipstream",
+        likes = {"hq", "club", "glasstower"},
+        colors = {"#2a1238", "#111114", "#c0c4cc"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

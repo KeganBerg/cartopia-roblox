@@ -56,6 +56,7 @@ local CLASS_OF_BODY = {
     gravewalker = "offroad",
     abysswraith = "super",
     endless = "super",
+    kingsway = "sport",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",
