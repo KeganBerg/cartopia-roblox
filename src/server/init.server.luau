@@ -4214,6 +4214,30 @@ do
 				end
 				return best
 			end,
+			spend = function(userId: number, coins: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local paid = false
+				pcall(towns._with, towns, userId, function(s: any)
+					if (s.coins or 0) < coins then
+						s.showNeed("coins", coins - (s.coins or 0), what)
+						return
+					end
+					local gstore = require(Game:WaitForChild("store")) :: any
+					gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
+					paid = true
+				end)
+				-- (Short of coins, the push opens the game's "need more coins" panel.)
+				if paid then
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, paid)
+				end
+				return paid
+			end,
 			boost = function(userId: number, kind: "coins" | "xp"): number
 				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
@@ -4809,7 +4833,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
 			-- (Meridian Arena opens with Meridian.)
-			local gate = if arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" else arg
+			local gate = if arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

@@ -4,6 +4,7 @@
 -- icon, the goal, a progress bar with n/m, what it pays, and Go › (takes you there) or Collect.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
@@ -194,6 +195,12 @@ local function goTo(ctx: any, stat: string, def: string?)
 		warpThen(ctx, "place:taxi", "Sal's Cabs", "🚕 Walk up to the TAXI sign by the hotel and start a shift.")
 	elseif stat == "deliveries" then
 		warpThen(ctx, "place:parcel", "Meridian Parcel Co.", "📦 Walk up to the PARCEL sign outside the post office and start a shift.")
+	elseif stat == "fishCaught" or stat == "fishRare" then
+		-- (Old Pete's free rod first, if they don't have one yet.)
+		local Rules = require(ReplicatedStorage.Shared.Fishing) :: any
+		local rec = Rules.decode(Players.LocalPlayer:GetAttribute("Fish"))
+		local hasRod = rec ~= nil and rec.rods.starter == true
+		warpThen(ctx, "place:fishing", "Lakeside Fishing", if hasRod then "🎣 Stand on a glowing ring and press Fish!" else "🎣 Get a free rod from Old Pete, then stand on a glowing ring and press Fish!")
 	elseif stat == "hubEvents" then
 		warpThen(ctx, "hub", "the Hub", "🎉 Hub events every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
 	else

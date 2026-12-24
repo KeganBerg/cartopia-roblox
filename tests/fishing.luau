@@ -65,6 +65,14 @@ local function make(opts)
 			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
 			return true
 		end,
+		spend = function(_, coins)
+			if (t.coins or 0) < coins then
+				return false
+			end
+			t.coins -= coins
+			t.spent = (t.spent or 0) + coins
+			return true
+		end,
 		boost = opts.boost and function(_, kind)
 			return opts.boost[kind] or 1
 		end or nil,
@@ -73,6 +81,16 @@ local function make(opts)
 		end,
 		book = function(_, key)
 			table.insert(t.book, key)
+		end,
+		week = function()
+			return t.week or "2026-12-21"
+		end,
+		name = function(id)
+			return `P{id}`
+		end,
+		quest = function(id, rarity)
+			t.quests = t.quests or {}
+			table.insert(t.quests, rarity)
 		end,
 	})
 	return t
@@ -242,6 +260,82 @@ return function(test)
 		assert(again == nil and #t.paid == 1, "no second pay")
 	end)
 
+	test("fishing: Old Pete sells rods for their price; owned rods are equipped, never bought twice", function()
+		local t = make()
+		t.coins = 30000
+		atPete(t)
+		t.server:rod(1)
+		t.now += 1
+		local got, why = t.server:buy(1, "pro")
+		assert(not got and why == "coins" and t.coins == 30000, "can't afford the Pro Rod")
+		t.now += 1
+		got = t.server:buy(1, "carbon")
+		assert(got == "carbon" and t.coins == 5000 and t.spent == 25000, "the Carbon Rod for 25,000")
+		local rec = t.server:record(1)
+		assert(rec.rods.carbon and rec.rod == "carbon", "owned and in hand")
+		t.now += 1
+		got, why = t.server:buy(1, "carbon")
+		assert(not got and why == "have" and t.coins == 5000, "never twice")
+		t.now += 1
+		assert(t.server:equip(1, "starter") == "starter" and t.server:record(1).rod == "starter", "back to the Starter Rod")
+		t.now += 1
+		got, why = t.server:equip(1, "golden")
+		assert(not got and why == "not yours", "can't equip a rod you don't own")
+		t.now += 1
+		got = t.server:buy(1, "nope")
+		assert(not got, "no such rod")
+		-- Away from Pete, no shop.
+		t.coins = 1e6
+		atMark(t)
+		t.now += 1
+		got, why = t.server:buy(1, "golden")
+		assert(not got and why == "far", "only from Old Pete, or with the rod out at a mark")
+		-- The RODS button: at a mark with the rod out, buying and swapping work; mid-cast they don't.
+		t.now += 1
+		assert(t.server:start(1, "lake", 1), "fishing")
+		t.now += 1
+		assert(t.server:buy(1, "golden") == "golden" and t.server:record(1).rod == "golden", "bought at the mark")
+		t.now += 1
+		assert(t.server:equip(1, "carbon") == "carbon", "swapped at the mark")
+		t.now += 1
+		t.server:cast(1, 0.5)
+		t.now += 0.5
+		got, why = t.server:equip(1, "golden")
+		assert(not got and why == "fishing", "not mid-cast")
+	end)
+
+	test("fishing: the Biggest Catch board keeps each player's heaviest fish this week, junk left out", function()
+		local t = make()
+		local sv = t.server
+		sv:bigCatch(1, "perch", 1.1)
+		sv:bigCatch(2, "pike", 6.4)
+		sv:bigCatch(1, "bluegill", 0.8) -- lighter: P1 keeps the perch
+		sv:bigCatch(3, "boot", 9) -- junk never counts
+		local rows = sv:biggest()
+		assert(#rows == 2, `two rows, got {#rows}`)
+		assert(rows[1].id == 2 and rows[1].fish == "pike" and rows[1].name == "P2", "heaviest first")
+		assert(rows[2].id == 1 and rows[2].fish == "perch" and rows[2].kg == 1.1, "P1's heaviest kept")
+		sv:bigCatch(1, "goldencarp", 7.5)
+		assert(sv:biggest()[1].id == 1, "a heavier fish moves you up")
+		for i = 10, 20 do
+			sv:bigCatch(i, "perch", i / 10)
+		end
+		assert(#sv:biggest() == Rules.BOARD_TOP, "top five only")
+		t.week = "2026-12-28"
+		assert(#sv:biggest() == 0, "a new week starts empty")
+		-- A real catch goes on the board and counts for the goals.
+		local t2 = make()
+		atPete(t2)
+		t2.server:rod(1)
+		atMark(t2)
+		local got = catchOne(t2, { 0.5, 0.3, 0.1, 0.5 })
+		assert(got and t2.quests and t2.quests[1] == got.rarity, "the catch counts for goals")
+		if got.rarity ~= "junk" then
+			assert(t2.server:biggest()[1].fish == got.fish, "and goes on the board")
+		end
+		assert(Rules.CATCH_BOARD and Rules.RARE_UP.rare and Rules.RARE_UP.mythic and not Rules.RARE_UP.uncommon, "rare or better")
+	end)
+
 	test("fishing: a 2x boost shows on the card (the server pays base, Boosts doubles it)", function()
 		local t = make({ boost = { coins = 2, xp = 2 } })
 		atPete(t)
@@ -316,8 +410,13 @@ return function(test)
 		ok, why = t.server:start(1, "lake", 1)
 		assert(not ok and why == "seated", "in a car")
 		t.now += 1
+		ok, why = t.server:start(1, "frostfall", 1)
+		assert(not ok and why == "no spot", "Frostfall Pool isn't open yet")
+		-- Standing at the lake, a Seaport mark is too far away.
+		t.seated = false
+		t.now += 1
 		ok, why = t.server:start(1, "seaport", 1)
-		assert(not ok and why == "no spot", "Seaport isn't open yet")
+		assert(not ok, "a Seaport mark from the lake")
 	end)
 
 	test("fishing: a Perfect Cast and a Lucky Potion lift the luck; Mythics only bite at night", function()
@@ -389,6 +488,54 @@ return function(test)
 		assert(back.rods.starter and back.ms["spot:lake"], "rod and milestone")
 		local bad = Rules.clean({ n = { nope = 3, perch = -1 }, rods = { golden = "yes" }, rod = "golden" })
 		assert(next(bad.n) == nil and next(bad.rods) == nil and bad.rod == "starter", "junk cleaned")
+	end)
+
+	test("fishing: Seaport Quay's marks stand on the west quay behind its rail, facing the basin", function()
+		local Metro = require("../src/shared/Metro")
+		local Harbour = require("../src/shared/Harbour")
+		local sea = Rules.spot("seaport")
+		assert(sea.open and #sea.marks == 4, "four marks")
+		local hu, hv = Metro.harbourBlock()
+		for i, m in sea.marks do
+			local u, v = Metro.toCity(m.x, m.z)
+			u, v = u - hu, v - hv
+			assert(u < Harbour.BASIN.u0 - 3 and u > Harbour.BASIN.u0 - 5, `mark {i} on the quay by its edge ({u})`)
+			assert(v > 18 + 2 and v < 54 - 2 and math.abs(v - 36) > 3, `mark {i} clear of the bollards ({v})`)
+			assert(math.abs(m.y - (Metro.Y - 0.6 + Harbour.G)) < 1e-6, "on the quay's top")
+			-- Its cast lands in the basin, on the water.
+			local lx, ly, lz = Rules.landing("seaport", m, 0, false)
+			local lu, lv = Metro.toCity(lx, lz)
+			assert(Harbour.inBasin(lu - hu, lv - hv), `mark {i}'s cast lands in the basin`)
+			assert(ly == sea.water and sea.water < m.y - 2, "on the water, under the quay")
+		end
+		-- Its six fish are in the Fish Book.
+		local Book = require("../src/shared/ExplorerBook")
+		local n = 0
+		for _, p in Book.PAGES do
+			if p.chapter == "fish" and Rules.fish(p.fish).spot == "seaport" then
+				n += 1
+			end
+		end
+		assert(n == 6, `{n} Seaport pages`)
+	end)
+
+	test("fishing: Snapper Bay's marks stand at the jetty's walk ends, casting into open sea", function()
+		local Island = require("../src/shared/Island")
+		local Spots = require("../src/shared/IslandSpots")
+		local sb = Rules.spot("snapper")
+		assert(sb.open and #sb.marks == 4 and sb.bonus == 1.25, "four marks, x1.25 coins")
+		local F = Spots.frame("snapperbay")
+		for i, m in sb.marks do
+			local u, v = Spots.toLocal(F, m.x, m.z)
+			assert(math.abs(math.abs(u) - 55.5) < 0.01 and (math.abs(v - 186) < 0.01 or math.abs(v - 226) < 0.01), `mark {i} at a walk's end`)
+			assert(math.abs(m.y - 2.4) < 1e-6, "on the jetty's boards")
+			for _, power in { 0, 0.5, 1 } do
+				local lx, ly, lz = Rules.landing("snapper", m, power, false)
+				assert(Island.sample(lx, lz).h < ly - 1, `mark {i}'s cast lands on water ({power})`)
+				local lu = Spots.toLocal(F, lx, lz)
+				assert(math.abs(lu) > 60, `mark {i} casts out past the walk's end`)
+			end
+		end
 	end)
 
 	test("fishing: players can find it (map pin, Warp spot on the bridge, banner, book page)", function()

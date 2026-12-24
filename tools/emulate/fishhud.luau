@@ -43,6 +43,8 @@ local CASES = {
 	bite = { panel = "bite" },
 	reel = { panel = "reel" },
 	rod = { card = "rod" },
+	shop = { card = "shop" },
+	bought = { card = "bought" },
 	rare = { card = "catch", result = { fish = lake[3].id, rarity = "rare", kg = 2.48, coins = 250, xp = 20, gems = 0, first = true, total = 4, milestones = {} } },
 	mythic = { card = "catch", result = { fish = lake[6].id, rarity = "mythic", kg = 18.6, coins = 15000, xp = 250, gems = 50, best = true, total = 40, milestones = {} } },
 	junk = { card = "catch", result = { fish = "boot", rarity = "junk", kg = 1.2, coins = 10, xp = 0, gems = 0, total = 41, milestones = {} } },
@@ -70,6 +72,15 @@ for case, c in CASES do
 		local ctx = { gui = root, open = function() end, toast = function() end, close = function() end }
 		if c.panel then
 			Fishing._preview(ctx, c.panel)
+		elseif c.card == "shop" then
+			local rec = Rules.clean(nil)
+			rec.rods.starter = true
+			rec.rods.carbon = true
+			rec.rod = "carbon"
+			player:SetAttribute("Fish", Rules.encode(rec))
+			Prize.shop(ctx)
+		elseif c.card == "bought" then
+			Prize.bought(ctx, "golden", function() end)
 		elseif c.card == "rod" then
 			Prize.rod(ctx, function() end)
 		elseif c.card == "catch" then
@@ -79,7 +90,7 @@ for case, c in CASES do
 		end
 		Emu.resumeWaits()
 		for _, dd in gui:GetDescendants() do
-			if dd:IsA("UIScale") and dd.Parent ~= root and dd.Parent.Name ~= "JackpotFit" then
+			if dd:IsA("UIScale") and dd.Parent ~= root and dd.Parent.Name ~= "JackpotFit" and dd.Name ~= "ShopFit" then
 				dd.Scale = 1
 			end
 		end

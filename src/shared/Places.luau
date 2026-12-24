@@ -169,6 +169,9 @@ Places.LIST = {
 	-- where heists are planned): a banner as you walk in and a Warp row once Meridian's found; no
 	-- pin (it would sit on Meridian's).
 	{ id = "hideout", name = "The Hideout", sub = "Plan a heist with your crew at the table", icon = "💰", x = hideX, z = hideZ, warp = true, pin = false },
+	-- Seaport Fishing, on the harbour's west quay by the fish market (shared/Fishing): its own banner
+	-- as you walk up (ahead of the Seaport's), a Warp row once the Seaport's found, no pin.
+	{ id = "seaportfish", name = "Seaport Fishing", sub = "Cast off the quay by the fish market", icon = "🎣", x = Fishing.SEAPORT_SIGN.x, z = Fishing.SEAPORT_SIGN.z, warp = true, pin = false },
 	{ id = "seaport", name = "Seaport", sub = "The harbour, the lighthouse, fish and chowder", icon = "⚓", x = spX, z = spZ, warp = true, pin = false },
 	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
@@ -344,6 +347,11 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 		return inSuburbs(x, z)
 	end,
 	highvale = inHighvale,
+	-- Round its marks and sign on the quay.
+	seaportfish = function(x, z, m)
+		local S = Fishing.SEAPORT_SIGN
+		return (x - S.x) ^ 2 + (z - S.z) ^ 2 <= (26 + m) ^ 2
+	end,
 	-- On the deck, or on the bridge beside it.
 	fishing = function(x, z, m)
 		local B = Landscape.BRIDGE
@@ -568,6 +576,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
 		local a = shared("Ferry").islandArrive()
 		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
+	elseif id == "seaportfish" then
+		-- The Seaport's own way in: the quay is a short walk west of its avenue.
+		return Places.spot("seaport")
 	elseif id == "fishing" then
 		-- On the bridge, in the lane by the deck, 80 studs short of it, heading for it.
 		return { x = Landscape.BRIDGE.x - 7, y = FD_.top, z = FD_.z - 80, dx = 0, dz = 1 }
