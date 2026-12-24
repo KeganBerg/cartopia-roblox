@@ -135,8 +135,11 @@ function Panel.open(ctx: any, arg: any): Instance
 		if not has then
 			vp.Ambient = Color3.new(0, 0, 0)
 			vp.LightColor = Color3.fromHex("#3a5068")
-			Ui.text({ Name = "Mystery", Text = "?", TextSize = 56, TextColor3 = GOLD, Stroke = 3, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pic })
 		end
+	end
+	-- (Its model not in the game yet: a dark shape and a big gold ?, never another car's picture.)
+	if not has then
+		Ui.text({ Name = "Mystery", Text = "?", TextSize = 56, TextColor3 = GOLD, Stroke = 3, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pic })
 	end
 	Ui.text({ Name = "CarName", Text = string.upper(P.carName), TextSize = 22, TextColor3 = Ui.WHITE, Stroke = 2, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), Parent = all })
 	coins(all, P.coins, 140, 22)
