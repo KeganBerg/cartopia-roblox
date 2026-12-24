@@ -436,8 +436,12 @@ AREAS.depths = {
 			-- (More floors than lanes: each further round of them well clear of the last.)
 			local over = math.floor((k - 1) / D.LANES) * 6000
 			for _, p in Look.pieces(fl) do
+				if p.n == "Star" then
+					continue -- (Points of light in the Void's sky, not props.)
+				end
 				p.x += over
-				p.floorAt = D.Y + (if p.n == "PitFloor" or string.find(p.n or "", "^Pit") then -20 else 0)
+				-- (Adrift on purpose: the Void's rocks, stars and orreries.)
+				p.floorAt = if p.hover then p.y else D.Y + (if p.n == "PitFloor" or string.find(p.n or "", "^Pit") then -20 else 0)
 				table.insert(out, p)
 			end
 		end
