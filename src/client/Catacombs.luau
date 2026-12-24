@@ -319,6 +319,28 @@ local function steam(part: BasePart)
 	e.Parent = part
 end
 
+-- Nebula (the Depths' Void): great soft clouds of colour hanging far off among the stars.
+local function nebula(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Nebula"
+	e.Texture = SMOKE
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate = 0.7
+	e.Lifetime = NumberRange.new(14, 18)
+	e.Speed = NumberRange.new(0, 0.3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-3, 3)
+	e.Size = NumberSequence.new(28, 38)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.8), NumberSequenceKeypoint.new(0.7, 0.8), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(part.Color)
+	e.LightEmission = 0.8
+	e.LightInfluence = 0
+	e.Parent = part
+	e:Emit(6)
+end
+
 -- Low mist over black water: big, faint, slow puffs.
 local function mist(part: BasePart)
 	local e = Instance.new("ParticleEmitter")
@@ -494,6 +516,8 @@ local function make(p: any): BasePart
 		end
 	elseif p.fx == "fall" then
 		fall(part, p.drop or 7)
+	elseif p.fx == "nebula" then
+		nebula(part)
 	elseif p.fx == "steam" then
 		if not lowFx then
 			steam(part)

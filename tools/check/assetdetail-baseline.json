@@ -118,5 +118,11 @@
     "perObject": 24.29,
     "materials": 16,
     "colours": 185
+  },
+  "reserve": {
+    "bare": 0,
+    "perObject": 5.33,
+    "materials": 24,
+    "colours": 154
   }
 }

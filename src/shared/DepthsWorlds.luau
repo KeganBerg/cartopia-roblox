@@ -24,6 +24,7 @@
 -- The Clockwork Vaults: brass and iron, gears that turn (a piece's `spin`: about which axle, how
 -- fast), pipes, boilers and clocks, iron bridges over the works.
 -- The Sunken Temple: pale stone gone green, carved gold, waterfalls, lotuses alight on the pools.
+-- The Void: a ruined observatory adrift among the stars, open to them on every side.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -1290,10 +1291,302 @@ function Temple.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number
 	end
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The Void: what's left of an old observatory adrift among the stars. No ceiling, the walls broken
+-- off at head height, stars above, beyond and below; stone lit by star lamps, orreries still turning.
+-- (`open`: shared/DepthsLook leaves the ceilings and the walls' tops to the sky; what stops you is
+-- still there, unseen. Things adrift by design carry `hover`, for tools/check/assetfit.)
+
+local STAR, STAR_PALE, RUNE, MOON = "#ffe6a8", "#fff8e6", "#a58bff", "#9fd4ff"
+local ORB = "#c9a45a" -- the orreries' brass
+
+-- A star: a bright heart and long thin rays.
+local function star(out: { Piece }, x: number, y: number, z: number, s: number, c: string, o: any?)
+	local f = frame(x, y, z, 0)
+	local extra = o or {}
+	put(out, f, "StarHeart", "Ball", 0, 0, 0, s, s, s, STAR_PALE, "Neon", { hover = extra.hover, light = if extra.light then { colour = c, range = extra.light, brightness = 0.95 } else nil })
+	for k = 0, 2 do
+		put(out, f, "StarRay", "Ball", 0, 0, 0, if k == 0 then s * 3.4 else s * 0.3, if k == 1 then s * 3.8 else s * 0.3, if k == 2 then s * 3.4 else s * 0.3, c, "Neon", { t = 0.25, hover = extra.hover, fine = extra.fine })
+	end
+end
+
+-- A ring lying across m's upright, in straight brass lengths.
+local function ring(out: { Piece }, x: number, y: number, z: number, m: Mat, R: number, w: number, c: string, spin: any, hover: boolean?, fine: boolean?)
+	local n = 10
+	for k = 0, n - 1 do
+		local a = k * 2 * math.pi / n
+		putIn(out, x, y, z, m, "OrreryRing", "Block", math.sin(a) * R, 0, math.cos(a) * R, 2 * R * math.tan(math.pi / n) + w * 0.4, w, w, c, "Metal", { spin = spin, hover = hover, fine = fine }, a)
+	end
+end
+
+-- A rock adrift: three rough blocks through each other, turning slowly.
+local function adrift(out: { Piece }, x: number, y: number, z: number, s: number, c: string, seed: number, fine: boolean?)
+	local rate = (0.06 + 0.1 * hash(seed, 1, 1)) * (if seed % 2 == 0 then 1 else -1)
+	local spin = { x = x, y = y, z = z, ax = 0.28, ay = 0.935, az = 0.218, rate = rate }
+	for k = 0, 2 do
+		local p = put(out, frame(x, y, z, 0), "DriftRock", "Block", 0, 0, 0, s * (1 - 0.14 * k), s * (0.62 + 0.1 * k), s * (0.7 + 0.12 * k), shade(c, 0.85 + 0.14 * k), "Slate", { hover = true, spin = spin, fine = fine or k == 2 })
+		p.r = ypr(hash(seed, k, 2) * 6, hash(seed, k, 3) * 2, hash(seed, k, 4) * 2)
+	end
+end
+
+-- An orrery: a small sun, worlds going round it on their rings.
+local function orrery(out: { Piece }, x: number, y: number, z: number, s: number, seed: number, light: number?, hover: boolean?)
+	star(out, x, y, z, 0.62 * s, STAR, { light = light, hover = hover })
+	local WORLDS = { { c = MOON, w = 0.42 }, { c = "#e08a5a", w = 0.56 }, { c = "#8fd6a0", w = 0.36 } }
+	for k = 1, 3 do
+		local R = (0.75 + 0.62 * k) * s
+		local tilt = ypr(k * 2.1 + seed, 0.16 + 0.1 * k, 0)
+		local rate = 0.9 / k * (if k == 2 then -1 else 1)
+		local spin = { x = x, y = y, z = z, ax = tilt[2], ay = tilt[5], az = tilt[8], rate = rate }
+		ring(out, x, y, z, tilt, R, 0.09 * s, ORB, nil, hover, k == 2)
+		local at = hash(seed, k, 5) * 6
+		local w = WORLDS[k]
+		putIn(out, x, y, z, tilt, "OrreryWorld", "Ball", math.sin(at) * R, 0, math.cos(at) * R, w.w * s, w.w * s, w.w * s, w.c, "SmoothPlastic", { spin = spin, hover = hover })
+		-- (The arm that carries it round.)
+		putIn(out, x, y, z, tilt, "OrreryArm", "Block", math.sin(at) * R / 2, 0, math.cos(at) * R / 2, 0.07 * s, 0.07 * s, R, ORB, "Metal", { spin = spin, hover = hover }, at)
+	end
+end
+
+local Void: { [string]: any } = { level = 2, open = true, deck = "#4f4872", deckM = "Slate", beam = "#3a3456", beamM = "Slate", fill = 1.3 }
+
+-- A lamp: a star caught in a brass claw on the broken wall.
+function Void.sconce(out: { Piece }, f: Frame, a: number, y: number)
+	put(out, f, "LampBack", "Block", a, 5.2, 0.1, 0.9, 2.6, 0.24, ORB, "Metal", {})
+	put(out, f, "LampArm", "Cylinder", a, 6, 0.65, 1.1, 0.24, 0.24, ORB, "Metal", { ry = HALF_PI })
+	put(out, f, "LampCup", "Ball", a, 6.1, 1.2, 0.8, 0.5, 0.8, ORB, "Metal", {})
+	for _, e in { -1, 1 } do
+		put(out, f, "LampClaw", "Block", a + e * 0.42, 6.7, 1.2, 0.1, 1.1, 0.16, ORB, "Metal", { rz = -e * 0.22, fine = true })
+	end
+	local x, wy, z = spot(f, a, 6.9, 1.2)
+	star(out, x, wy, z, 0.56, STAR, { light = 16 })
+end
+
+-- A broken column, its upper drums still hanging over it.
+function Void.pilaster(out: { Piece }, th: any, f: Frame, a: number, foot: number, top: number, r: number)
+	local y0 = math.max(foot, -2.2)
+	local h = 7.6 + r * 3.4
+	local seed = math.floor(r * 9973)
+	put(out, f, "ColumnShaft", "Cylinder", a, (y0 + h) / 2, 0.86, h - y0, 1.9, 1.9, th.trim, th.wallM, { rz = HALF_PI, solid = true })
+	put(out, f, "ColumnBase", "Cylinder", a, y0 + 0.5, 0.86, 1, 2.7, 2.7, shade(th.trim, 1.12), th.wallM, { rz = HALF_PI })
+	put(out, f, "ColumnRune", "Cylinder", a, h - 1.4, 0.86, 0.16, 1.98, 1.98, RUNE, "Neon", { rz = HALF_PI, t = 0.1 })
+	put(out, f, "ColumnBreak", "Wedge", a, h + 0.3, 0.86, 1.3, 0.8, 1.25, shade(th.trim, 1.06), th.wallM, { ry = r * 6 })
+	if r > 0.35 then
+		for k = 0, 1 do
+			local x, y, z = spot(f, a + (hash(seed, k, 3) - 0.5) * 0.5, h + 1.9 + k * 1.7, 0.86)
+			local spin = { x = x, y = y, z = z, ax = 0, ay = 1, az = 0, rate = 0.22 * (if k == 0 then 1 else -1) }
+			local p = put(out, frame(x, y, z, 0), "DrumAdrift", "Cylinder", 0, 0, 0, 1.1 - 0.2 * k, 1.8 - 0.3 * k, 1.8 - 0.3 * k, shade(th.trim, 1.05 - 0.1 * k), th.wallM, { hover = true, spin = spin, fine = k == 1 })
+			p.r = mul(ypr(hash(seed, k, 4) * 6, 0.18 + 0.2 * k, 0), ypr(0, 0, HALF_PI))
+		end
+	end
+end
+
+-- The constellations on the star tables (points across a 5 x 3.4 slab, the lines between them).
+local SKY = {
+	{ { -1.8, -0.7 }, { -1.1, 0.3 }, { -0.2, 0.1 }, { 0.7, 0.8 }, { 1.7, 0.3 }, { 1.2, -0.8 } },
+	{ { -1.7, 0.9 }, { -0.8, 0.5 }, { 0, -0.2 }, { 0.9, 0.2 }, { 1.8, -0.4 }, { 0.2, -1 } },
+	{ { -1.5, -0.9 }, { -1.2, 0.6 }, { 0, 1 }, { 1.3, 0.6 }, { 1.4, -0.8 }, { 0, -0.3 } },
+}
+
+function Void.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit: boolean, seed: number, quiet: boolean, lamp: number)
+	if quiet then
+		return
+	end
+	if r < 0.5 and math.abs(lamp) > 0.5 then
+		-- A star map on the wall: a dark slab in a brass frame, a constellation shining on it.
+		a -= math.clamp(4.2 - math.abs(lamp), 0, 1.4) * math.sign(lamp)
+		put(out, f, "StarMap", "Block", a, 3.9, 0.17, 5, 3.6, 0.22, "#17122e", "SmoothPlastic", {})
+		for _, e in { -1, 1 } do
+			put(out, f, "StarMapSide", "Block", a + e * 2.55, 3.9, 0.2, 0.26, 4.1, 0.4, ORB, "Metal", {})
+			put(out, f, "StarMapEnd", "Block", a, 3.9 + e * 1.92, 0.2, 5.3, 0.26, 0.38, ORB, "Metal", {})
+		end
+		local pts = SKY[seed % 3 + 1]
+		for k, p in pts do
+			local s = 0.2 + 0.16 * hash(seed, k, 3)
+			put(out, f, "MapStar", "Ball", a + p[1], 3.9 + p[2], 0.3, s, s, 0.12, STAR_PALE, "Neon", { light = if k == 3 then { colour = RUNE, range = 9, brightness = 0.7 } else nil })
+			local q = pts[k + 1]
+			if q then
+				local dx, dy = q[1] - p[1], q[2] - p[2]
+				put(out, f, "MapLine", "Block", a + p[1] + dx / 2, 3.9 + p[2] + dy / 2, 0.29, math.sqrt(dx * dx + dy * dy), 0.05, 0.04, RUNE, "Neon", { rz = math.atan2(dy, dx), t = 0.2 })
+			end
+		end
+	elseif r < 0.78 or pit then
+		-- Pieces of the wall come loose, hanging in front of the gap they left.
+		for k = 0, 2 do
+			local x, y, z = spot(f, a + (k - 1) * 1.9, 8.6 + 1.5 * hash(seed, k, 5), 0.2 + 0.9 * hash(seed, k, 6))
+			adrift(out, x, y, z, 1.1 + 0.8 * hash(seed, k, 7), th.wall, seed + k, k == 2)
+		end
+	else
+		-- A great brass telescope on its stand, still watching.
+		put(out, f, "ScopeFoot", "Cylinder", a, 0.25, 1.7, 0.5, 2.4, 2.4, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI })
+		put(out, f, "ScopePost", "Cylinder", a, 1.9, 1.7, 3, 0.5, 0.5, ORB, "Metal", { rz = HALF_PI })
+		put(out, f, "ScopeFork", "Block", a, 3.5, 1.7, 1.3, 0.4, 0.6, ORB, "Metal", {})
+		for _, e in { -1, 1 } do
+			put(out, f, "ScopeFork", "Block", a + e * 0.6, 4, 1.7, 0.18, 1.2, 0.5, ORB, "Metal", {})
+		end
+		for k, c in { { -1.5, 2.2, 0.75 }, { 0.6, 2.4, 0.95 }, { 2.4, 1.5, 1.15 } } do
+			put(out, f, "ScopeTube", "Cylinder", a, 4.3 + c[1] * 0.64, 1.7 - c[1] * 0.3 + 0.2, c[2], c[3], c[3], if k == 2 then "#3a3456" else ORB, "Metal", { ry = HALF_PI, rz = 1.13 })
+		end
+		local x, y, z = spot(f, a, 6.4, 0.9)
+		star(out, x, y + 0.5, z - 0, 0.3, MOON, { fine = true, hover = true })
+	end
+end
+
+-- Overhead: an orrery as wide as a cart turning slowly in the open air, near a corner.
+function Void.ceiling(out: { Piece }, th: any, rm: any, seed: number, H: number, Y: number, full: number)
+	if rm.kind == "trap" and rm.sub == "blades" then
+		return -- (the blades swing there)
+	end
+	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
+	if full > 0.5 or seed % 3 == 0 then
+		orrery(out, rm.x0 + w * (if seed % 2 == 0 then 0.24 else 0.76), Y + 13.6, rm.z0 + d * (if seed % 4 < 2 then 0.24 else 0.76), 1.5, seed, 18, true)
+	end
+	for k = 1, math.max(1, math.floor(3 * full)) do
+		local t = hash(seed, k, 21)
+		adrift(out, rm.x0 + (if k % 2 == 0 then 2.5 else w - 2.5), Y + 12 + 3 * hash(seed, k, 22), rm.z0 + (0.15 + 0.7 * t) * d, 1.6 + 1.2 * hash(seed, k, 23), th.wall, seed + k * 3)
+	end
+end
+
+function Void.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
+	local f = frame(x, y, z, math.atan2(ix, iz))
+	local hue = { c = "#5a4a9a", edge = "#cbb8ff", glow = RUNE }
+	if tight then
+		cluster(out, x - ix * 2, y, z - iz * 2, ypr(math.atan2(ix, iz), 0.08, 0), 0.75, hue, seed, 2, 11)
+	elseif r < 0.4 then
+		-- An orrery on its plinth.
+		put(out, f, "PlinthFoot", "Cylinder", 0, 0.3, 0, 0.6, 3.6, 3.6, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI, solid = true })
+		put(out, f, "Plinth", "Cylinder", 0, 1.3, 0, 1.6, 2.2, 2.2, th.trim, th.wallM, { rz = HALF_PI })
+		put(out, f, "PlinthRune", "Cylinder", 0, 1.5, 0, 0.14, 2.28, 2.28, RUNE, "Neon", { rz = HALF_PI, t = 0.1 })
+		put(out, f, "PlinthTop", "Cylinder", 0, 2.25, 0, 0.36, 2.8, 2.8, ORB, "Metal", { rz = HALF_PI })
+		put(out, f, "OrreryPost", "Cylinder", 0, 3.4, 0, 2.1, 0.24, 0.24, ORB, "Metal", { rz = HALF_PI })
+		orrery(out, x, y + 4.6, z, 0.85, seed, 14)
+	elseif r < 0.72 then
+		-- Star crystal grown up through the floor, splinters of it hanging round it.
+		cluster(out, x - ix * 0.6, y, z - iz * 0.6, ypr(math.atan2(ix, iz), 0.16, 0), 1.2, hue, seed, 3, 14)
+		for k = 0, 2 do
+			local a = k * 2.1 + r * 6
+			crystal(out, x + math.sin(a) * 1.9, y + 4.6 + k * 0.8, z + math.cos(a) * 1.9, ypr(a, 0.4, 0), 1, 0.36, hue, "small", k == 2)
+			out[#out].hover, out[#out - 1].hover = true, true
+		end
+	else
+		-- A fallen moon: a pale cratered ball sunk in the broken flags.
+		put(out, f, "Moon", "Ball", 0, 1.3, 0, 4, 4, 4, "#cfd3e6", "Slate", { solid = true })
+		for k = 0, 4 do
+			local a, b = -0.9 + k * 0.5, 0.15 + 0.5 * hash(seed, k, 3)
+			local p = put(out, f, "Crater", "Ball", math.sin(a) * math.cos(b) * 1.93, 1.3 + math.sin(b) * 1.93, math.cos(a) * math.cos(b) * 1.93, 0.9 - 0.1 * k, 0.9 - 0.1 * k, 0.2, "#a4a9c4", "Slate", { fine = k > 2 })
+			p.r = ypr(f.yaw + a, -b, 0)
+		end
+		put(out, f, "MoonGlow", "Block", 0, 2, 2.4, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = MOON, range = 13, brightness = 0.8 } })
+		Cata.rubble(out, f, 1.4, 1.9, seed, 3, th.wall)
+	end
+end
+
+-- Under the bridges: nothing but stars, rocks adrift in it.
+function Void.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
+	local w, d = x1 - x0, z1 - z0
+	local n = math.clamp(math.floor(w * d / 170), 4, 7)
+	for k = 1, n do
+		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
+		if not keep(px, pz, 2, true) then
+			continue
+		end
+		local y = floorY + 1 + 2 * hash(seed, k, 3)
+		if k % 3 == 1 then
+			star(out, px, y, pz, 0.6, if k % 2 == 0 then STAR else MOON, { light = 16, hover = true })
+		else
+			adrift(out, px, y, pz, 2.4 + 2.4 * hash(seed, k, 4), th.wall, seed + k * 5)
+		end
+	end
+end
+
+-- A bridge: dark stone, a line of light down each edge, the rock it broke from still under it.
+function Void.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
+	for _, e in { -1, 1 } do
+		put(out, f, "BridgeLight", "Block", e * (W / 2 - 0.3), 0.008, 0, 0.16, 0.016, L - 0.5, RUNE, "Neon", { t = 0.1 })
+		put(out, f, "BridgeEdge", "Block", e * (W / 2 - 0.02), -0.62, 0, 0.24, 0.8, L - 0.4, shade(th.trim, 1.05), th.wallM, { fine = true })
+	end
+	local n = math.max(1, math.floor(L / 4.5))
+	for k = 0, n - 1 do
+		local l = -L / 2 + (k + 0.5) * L / n
+		local h = 1.4 + 1.8 * hash(math.floor(f.x) + k, math.floor(f.z), 5)
+		for _, e in { -1, 1 } do
+			put(out, f, "BridgeKeel", "Wedge", 0, -1.2 - h / 2, l + e * L / n / 4, W * (0.62 + 0.2 * hash(k, 3, 7)), h, L / n / 2, shade(th.wall, 0.86 + 0.12 * (k % 2)), th.wallM, { rx = math.pi, ry = if e > 0 then math.pi else 0, fine = k % 2 == 1 })
+		end
+	end
+end
+
+-- A stepping stone: a ring of light under its lip.
+function Void.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
+	put(out, f, "StoneLip", "Cylinder", 0, -0.75, 0, 0.45, w * 1.32, w * 1.32, th.trim, th.wallM, { rz = HALF_PI })
+	put(out, f, "StoneCapital", "Cylinder", 0, -1.08, 0, 0.16, w * 1.2, w * 1.2, RUNE, "Neon", { rz = HALF_PI, t = 0.1 })
+end
+
+-- What's left of a wall (the run a0..a1 along it, from y0 up): courses broken off at different heights.
+function Void.ruin(out: { Piece }, th: any, f: Frame, a0: number, a1: number, y0: number, seed: number)
+	local n = math.max(1, math.floor((a1 - a0) / 5))
+	for k = 0, n - 1 do
+		local a = a0 + (k + 0.5) * (a1 - a0) / n
+		local h = 7.03 + 2.6 * hash(seed, k, 81)
+		local w = (a1 - a0) / n
+		put(out, f, "RuinWall", "Block", a, (y0 + h) / 2, -1, w, h - y0, 1.7 + 0.12 * (k % 3), shade(th.wall, 0.94 + 0.1 * hash(seed, k, 82)), th.wallM, {})
+		put(out, f, "RuinTop", "Wedge", a + w * 0.12, h + 0.45, -1, 1.5, 0.9, w * 0.6, shade(th.wall, 1.08), th.wallM, { ry = if hash(seed, k, 83) < 0.5 then HALF_PI else -HALF_PI, fine = k % 2 == 1 })
+	end
+end
+
+-- The sky all round a floor (its lane's box: x0..x1, z0..z1, y0..y1): black, stars near and far, a
+-- ringed world, drifts of nebula.
+function Void.sky(out: { Piece }, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, seed: number)
+	local f0 = frame(0, 0, 0, 0)
+	local cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
+	local w, h, d = x1 - x0, y1 - y0, z1 - z0
+	local BLACK = "#06040f"
+	for _, e in { -1, 1 } do
+		put(out, f0, "SkyWall", "Block", cx + e * w / 2, cy, cz, 2, h, d, BLACK, "SmoothPlastic", { hover = true })
+		put(out, f0, "SkyWall", "Block", cx, cy, cz + e * d / 2, w, h, 2, BLACK, "SmoothPlastic", { hover = true })
+		put(out, f0, "SkyWall", "Block", cx, cy + e * h / 2, cz, w, 2, d, BLACK, "SmoothPlastic", { hover = true })
+	end
+	-- The stars: more below and beyond than above, a few of them bright and coloured.
+	local n = 420
+	for k = 1, n do
+		local u, v = hash(seed, k, 91), hash(seed, k, 92)
+		local face = k % 8
+		local x, y, z
+		if face < 2 then
+			x, y, z = x0 + 3 + u * (w - 6), y1 - 3, z0 + 3 + v * (d - 6)
+		elseif face < 4 then
+			x, y, z = x0 + 3 + u * (w - 6), y0 + 3, z0 + 3 + v * (d - 6)
+		elseif face < 6 then
+			x, y, z = if face == 4 then x0 + 3 else x1 - 3, y0 + 4 + u * (h - 8), z0 + 3 + v * (d - 6)
+		else
+			x, y, z = x0 + 3 + v * (w - 6), y0 + 4 + u * (h - 8), if face == 6 then z0 + 3 else z1 - 3
+		end
+		local r = hash(seed, k, 93)
+		local s = 0.5 + 1.1 * r * r
+		put(out, f0, "Star", "Ball", x, y, z, s, s, s, if r > 0.86 then STAR elseif r > 0.72 then "#bcd8ff" else "#ffffff", "Neon", { hover = true, fine = k % 2 == 0 })
+	end
+	-- Two worlds far off, one with a ring.
+	for k, p in { { 0.14, 0.62, 0.2, 26, "#6f7fd0" }, { 0.86, 0.4, 0.9, 16, "#d08a6a" } } do
+		local px, py, pz = x0 + p[1] * w, y0 + p[2] * h, z0 + p[3] * d
+		if seed % 2 == 0 then
+			px = x0 + x1 - px
+		end
+		put(out, f0, "FarWorld", "Ball", px, py, pz, p[4], p[4], p[4], p[5], "SmoothPlastic", { hover = true })
+		put(out, f0, "FarWorldGlow", "Ball", px, py, pz, p[4] * 1.12, p[4] * 1.12, p[4] * 1.12, shade(p[5], 1.3), "Neon", { t = 0.88, hover = true })
+		if k == 1 then
+			local q = put(out, f0, "FarWorldRing", "Cylinder", px, py, pz, 0.3, p[4] * 2, p[4] * 2, "#cfc2f0", "Neon", { t = 0.72, hover = true })
+			q.r = mul(ypr(0.5, 0.35, 0), ypr(0, 0, HALF_PI))
+		end
+	end
+	for k = 0, 5 do
+		local a = k * math.pi / 3 + hash(seed, k, 95)
+		put(out, f0, "Nebula", "Block", cx + math.cos(a) * w * 0.4, y0 + (0.3 + 0.35 * hash(seed, k, 96)) * h, cz + math.sin(a) * d * 0.4, 40, 14, 40, if k % 3 == 0 then "#6a4fd0" elseif k % 3 == 1 then "#3f7fc8" else "#b04f9a", "SmoothPlastic", { t = 1, fx = "nebula", hover = true })
+	end
+end
+
 Worlds.crystal = Crystal
 Worlds.fungal = Fungal
 Worlds.clockwork = Clockwork
 Worlds.temple = Temple
+Worlds.void = Void
 Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom, gear = gear, meshed = meshed, gearR = gearR }
 
 return Worlds

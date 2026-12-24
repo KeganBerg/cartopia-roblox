@@ -150,7 +150,7 @@ local function shell(out: { Piece }, fl: any, rm: any)
 				put(out, f, "JambBase", "Block", a + e * (DOOR_W / 2 + 0.55), 0.5, 0.4, 1.5, 1, 0.8, shade(trim, 0.9), th.wallM, {})
 			end
 			put(out, f, "Lintel", "Block", a, DOOR_H + 0.5, 0.3, DOOR_W + 2.6, 1, 0.6, trim, th.wallM, {})
-			put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.45, 1.3, 1.5, 0.9, shade(trim, 1.12), th.wallM, {})
+			put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.48, 1.3, 1.5, 0.86, shade(trim, 1.12), th.wallM, {})
 		end
 	end
 end
@@ -179,14 +179,19 @@ local function halls(out: { Piece }, fl: any)
 			put(out, f, "HallCeil", "Block", 0, DOOR_H + 0.45, 0, DOOR_W, 0.9, 8, th.ceil, th.wallM, { solid = true })
 			for _, e in { -1, 1 } do
 				put(out, f, "HallWall", "Block", e * (DOOR_W / 2 + 1), DOOR_H / 2, 0, 2, DOOR_H + 2, 8.2, th.wall, th.wallM, { solid = true })
-				put(out, f, "HallPlinth", "Block", e * (DOOR_W / 2 - 0.2), 0.4, 0, 0.4, 0.8, 8, shade(th.trim, 0.9), th.wallM, { fine = true })
+				put(out, f, "HallPlinth", "Block", e * (DOOR_W / 2 - 0.22), 0.4, 0, 0.36, 0.8, 8, shade(th.trim, 0.9), th.wallM, { fine = true })
 			end
 			-- A rib arching over its middle and a lamp hung from it.
 			put(out, f, "HallRib", "Block", 0, DOOR_H - 0.4, 0, DOOR_W, 0.8, 1, shade(th.trim, 1.05), th.wallM, {})
 			for _, e in { -1, 1 } do
 				put(out, f, "HallRibFoot", "Block", e * (DOOR_W / 2 - 0.4), DOOR_H / 2, 0, 0.8, DOOR_H, 1, shade(th.trim, 1.05), th.wallM, {})
 			end
-			Cata.lantern(out, f, 0, 2.2, DOOR_H + 0.05, DOOR_H - 3, th.torch, 14)
+			if Worlds[th.key] and Worlds[th.key].open then
+				-- (No ceiling to hang it from: from the rib.)
+				Cata.lantern(out, f, 0, 0, DOOR_H - 0.75, DOOR_H - 3, th.torch, 14)
+			else
+				Cata.lantern(out, f, 0, 2.2, DOOR_H + 0.05, DOOR_H - 3, th.torch, 14)
+			end
 		end
 	end
 end
@@ -802,7 +807,7 @@ local function pillars(out: { Piece }, fl: any, rm: any)
 	local th = fl.theme
 	for _, pl in rm.pillars or {} do
 		local f = frame(pl[1], Y, pl[2], 0)
-		put(out, f, "Pillar", "Block", 0, H / 2, 0, 3.6, H, 3.6, th.trim, th.wallM, { solid = true })
+		put(out, f, "Pillar", "Block", 0, H / 2 - 0.05, 0, 3.6, H - 0.1, 3.6, th.trim, th.wallM, { solid = true })
 		put(out, f, "PillarBase", "Block", 0, 0.6, 0, 4.6, 1.2, 4.6, shade(th.trim, 0.9), th.wallM, {})
 		put(out, f, "Capital", "Block", 0, H - 0.7, 0, 4.6, 1.4, 4.6, shade(th.trim, 1.1), th.wallM, {})
 		for q = 0, 3 do
@@ -1068,9 +1073,9 @@ local function lootRoom(out: { Piece }, fl: any, rm: any)
 				end
 			end
 			for q = 0, 8 do
-				local a = hash(q, rm.id, 71) * math.pi * 2
-				local r = 2.4 + hash(q, rm.id, 72) * 1.5
-				put(out, f, "Coin", "Cylinder", math.cos(a) * r, 0.05, math.sin(a) * r * 0.6, 0.08, 0.5, 0.5, GOLD, "Metal", { rz = HALF_PI, fine = true })
+				-- (Spilt in front of the dais, not under it.)
+				local a, l = (q - 4) * 0.72 + hash(q, rm.id, 71) * 0.4, 2.4 + hash(q, rm.id, 72) * 1.2
+				put(out, f, "Coin", "Cylinder", a, 0.05, l, 0.08, 0.5, 0.5, GOLD, "Metal", { rz = HALF_PI, fine = true })
 			end
 		end
 	end
@@ -1157,7 +1162,7 @@ local function camp(out: { Piece }, fl: any, rm: any)
 	local lv = fl.leaveSpot
 	local g = frame(lv.x, Y, lv.z, 0)
 	put(out, g, "ShaftRing", "Cylinder", 0, H - 0.05, 0, 0.12, 4.6, 4.6, shade(fl.theme.trim, 1.1), fl.theme.wallM, { rz = HALF_PI })
-	put(out, g, "Shaft", "Cylinder", 0, H - 0.04, 0, 0.1, 3.6, 3.6, "#050403", "SmoothPlastic", { rz = HALF_PI })
+	put(out, g, "Shaft", "Cylinder", 0, H - 0.07, 0, 0.1, 3.6, 3.6, "#050403", "SmoothPlastic", { rz = HALF_PI })
 	Cata.chain(out, g, 0, 0, H, 1.2, false)
 	put(out, g, "ChainRing", "Cylinder", 0, 0.9, 0, 0.2, 0.9, 0.9, IRON, "Metal", { rz = HALF_PI })
 	put(out, g, "ShaftLight", "Block", 0, H - 2, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#cfd8e0", range = 12, brightness = 0.8 } })
@@ -1294,6 +1299,57 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- A whole floor.
 
+-- A world open to the sky: its ceilings, halls and the walls' tops still stop you but aren't seen
+-- (clear and solid), the walls left standing as ruins; nothing hangs from a ceiling that isn't there.
+local UNSEEN = { Ceiling = true, HallCeil = true, HallWall = true, PitFloor = true, Wall = true }
+local GONE = { Beam = true, CeilHole = true, CeilCrack = true, Soot = true }
+local function openUp(out: { Piece }, fl: any, world: any): { Piece }
+	local th = fl.theme
+	local kept: { Piece } = {}
+	for _, p in out do
+		if GONE[p.n] then
+			continue
+		end
+		if p.n == "BladeRod" then
+			-- (A rock adrift over the pit holds each blade's rod.)
+			put(kept, frame(p.x, Y, p.z, 0), "BladeRock", "Block", 0, H - 0.2, 0, 4.4, 2, 3.8, shade(th.wall, 1.05), "Slate", { ry = p.x, hover = true })
+			put(kept, frame(p.x, Y, p.z, 0), "BladeRock", "Block", 0, H + 0.5, 0, 3.6, 2.2, 4.2, shade(th.wall, 0.9), "Slate", { ry = p.x + 0.8, rx = 0.2, hover = true })
+		elseif UNSEEN[p.n] then
+			p.t = 1
+		end
+		table.insert(kept, p)
+	end
+	for _, rm in fl.rooms do
+		local y0 = if pitRoom(rm) or rm.kind == "guardian" then -2.2 else -2
+		for si, sd in { "x0", "x1", "z0", "z1" } do
+			local f, len, toA = wallFrame(rm, sd)
+			local gaps = gapsOf(rm, sd, toA)
+			table.sort(gaps, function(a, b)
+				return a[1] < b[1]
+			end)
+			-- (On past the corner, so two walls meet there.)
+			local over = if si > 2 then 1.7 else 0.1
+			local at = -len / 2 - over
+			local seed = fl.seed % 100000 + rm.id * 31 + si
+			for q, g in gaps do
+				if g[1] - g[2] - at > 0.5 then
+					world.ruin(kept, th, f, at, g[1] - g[2], y0, seed + q * 7)
+				end
+				at = g[1] + g[2]
+			end
+			if len / 2 + over - at > 0.5 then
+				world.ruin(kept, th, f, at, len / 2 + over, y0, seed)
+			end
+			if rm.stairSide == sd then
+				-- (The stone the stair's sign is carved on stands over its arch.)
+				local x, z = Depths.doorAt(rm, sd)
+				put(kept, f, "StairGable", "Block", toA(if sd == "x0" or sd == "x1" then z else x), (DOOR_H + 14.4) / 2, -1, DOOR_W + 1.4, 14.4 - DOOR_H, 1.8, th.wall, th.wallM, {})
+			end
+		end
+	end
+	return kept
+end
+
 function Look.pieces(fl: any): { Piece }
 	local out: { Piece } = {}
 	-- What stands against each room's walls (the dressing leaves room for it).
@@ -1409,8 +1465,18 @@ function Look.pieces(fl: any): { Piece }
 	for _, u in fl.urns do
 		urn(out, u)
 	end
+	local world = Worlds[fl.theme.key]
+	if world and world.open then
+		out = openUp(out, fl, world)
+	end
 	Cata.finishPieces(out)
-	Cata.boostLights(if Worlds[fl.theme.key] then Worlds[fl.theme.key].level else fl.theme.id, out)
+	Cata.boostLights(if world then world.level else fl.theme.id, out)
+	if world and world.sky then
+		-- (After the lift boostLights gives dark stone: the sky stays black.)
+		local lx, lz = Depths.lane(fl.lane or 1)
+		local size = Depths.G * Depths.P
+		world.sky(out, lx - 28, lx + size + 28, Y - 52, Y + 44, lz - 28, lz + size + 28, fl.seed % 100000 + fl.n)
+	end
 	return out
 end
 
