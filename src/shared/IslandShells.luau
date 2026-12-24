@@ -62,7 +62,7 @@ Shells.LIST = {
 	-- The jungle.
 	{ id = "ruins", area = "Jungle", hint = "Up the steps of the jungle ruins", kind = "conch", x = -17657.3, y = 21.9, z = -12042.4 },
 	{ id = "trail", area = "Jungle", hint = "On the jungle trail by the banana plants", kind = "scallop", x = -17722.0, y = 17.2, z = -12216.5 },
-	{ id = "poolrock", area = "Jungle", hint = "On a rock in the waterfall's pool", kind = "conch", x = -17609, y = 17.3, z = -12362.7 },
+	{ id = "poolrock", area = "Jungle", hint = "On a big rock by the waterfall's pool", kind = "conch", x = -17617.1, y = 17.6, z = -12369.0 },
 	{ id = "bridge", area = "Jungle", hint = "Halfway over the rope bridge", kind = "scallop", x = -17706.3, y = 14.3, z = -11972.6 },
 	{ id = "log", area = "Jungle", hint = "On a mossy log by the jungle trail", kind = "conch", x = -17947.3, y = 7.2, z = -12304.4 },
 	{ id = "landing", area = "Jungle", hint = "Where the zipline lands", kind = "scallop", x = -17990.4, y = 7.2, z = -12542.4 },

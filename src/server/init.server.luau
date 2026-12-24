@@ -3139,8 +3139,10 @@ do
 				if not towns:isOpen(userId) then
 					return false
 				end
+				-- (Straight into the save, as the island races' prizes: the card says exactly 75,000, so
+				-- no 2x Coins boost on it.)
 				local ok = pcall(towns._with, towns, userId, function(s: any)
-					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = 0, seq = 0 })
+					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + gems, updatedAt = now() })
 				end)
 				local p = Players:GetPlayerByUserId(userId)
 				if ok and p then
