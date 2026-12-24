@@ -49,6 +49,7 @@ local CLASS_OF_BODY = {
     vandal = "muscle",
     pdcruiser = "muscle",
     wayfinder = "super",
+    goldrush = "offroad",
     gravewalker = "offroad",
     abysswraith = "super",
     endless = "super",

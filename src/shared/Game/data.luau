@@ -3204,6 +3204,22 @@ ____exports.CARS = {
         colors = {"#1f6f6b", "#f2e6c9", "#14213d"}
     },
     {
+        id = "goldrush",
+        name = "Gold Rush",
+        body = "goldrush",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 137,
+        grip = 120,
+        weight = 30,
+        skill = "torque",
+        likes = {"junkyard", "diner", "motel"},
+        colors = {"#1d3b2a", "#14171c", "#5a1a14"}
+    },
+    {
         id = "gravewalker",
         name = "Gravewalker",
         body = "gravewalker",
