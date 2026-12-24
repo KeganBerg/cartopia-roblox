@@ -504,6 +504,11 @@ function Battle.start()
 		local bt = battle
 		local character = player.Character
 		local car = character and character:FindFirstChild("Car") :: Model?
+		-- The result card steps out of the way while another pop-up is up (Level Up from a win's
+		-- XP: the two overlapped; play-test 2026-12-24) and comes back after.
+		if card and card.Parent then
+			card.Visible = card.Parent:FindFirstChild("Popup") == nil
+		end
 		-- The words over the box hide while you're at it or battling (they'd sit over your car
 		-- and your head title: play-test 2026-12-24).
 		if scene then

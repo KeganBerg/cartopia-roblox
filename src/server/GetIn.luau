@@ -66,9 +66,16 @@ local function owlGlow(m: Model)
 	end
 	local AD = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AfterDark")) :: any
 	local c = Color3.fromHex(AD.GLOW.color)
+	-- (The glowing parts, whatever their material: bright, strong colours, not the dark housings;
+	-- play-test 2026-12-24, the mod's glow comes as SmoothPlastic. Its lights too.)
 	for _, d in mod:GetDescendants() do
-		if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
-			d.Color = c
+		if d:IsA("BasePart") then
+			local _, sat, val = d.Color:ToHSV()
+			if d.Material == Enum.Material.Neon or (sat > 0.45 and val > 0.6) then
+				d.Color = c
+			end
+		elseif d:IsA("Light") then
+			(d :: any).Color = c
 		end
 	end
 end
