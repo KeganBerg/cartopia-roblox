@@ -64,6 +64,18 @@ local function payer()
 	end
 end
 
+-- How many Fish Book pages there are (a free chapter: no coins, no NEW PAGE card, not in the
+-- whole book's count).
+local function fishPages()
+	local n = 0
+	for _, p in Book.PAGES do
+		if p.chapter == "fish" then
+			n += 1
+		end
+	end
+	return n
+end
+
 local function sum(list, field)
 	local n = 0
 	for _, p in list do
@@ -140,7 +152,7 @@ return function(test)
 			assert(has["key:" .. k.id], `no page for key {k.id}`)
 		end
 		local got, total = Book.total({})
-		assert(got == 0 and total == #Book.PAGES - 4, `{total} pages to find (4 bonus left out)`)
+		assert(got == 0 and total == #Book.PAGES - 4 - fishPages(), `{total} pages to find (4 bonus and the Fish Book left out)`)
 	end)
 
 	test("explorer's book: Kegan's approved prizes", function()
@@ -153,6 +165,10 @@ return function(test)
 			rare = { 75000, 750, "Lucky Hand" },
 		}
 		for _, c in Book.CHAPTERS do
+			if c.free then
+				assert(c.id == "fish" and c.prize == nil, "only the Fish Book is free, with no prize")
+				continue
+			end
 			local w = want[c.id]
 			-- (The Story's chapter has no prize of its own: shared/Story's chapters pay theirs.)
 			if c.id == "story" then
@@ -225,7 +241,7 @@ return function(test)
 		-- Everything at once (but the bonus pages): every page, then 5 chapters and the book.
 		flagAll(s, 1)
 		got = s:check(1, everything(true))
-		local total = #Book.PAGES - 4
+		local total = #Book.PAGES - 4 - fishPages()
 		assert(#got.pages == total - 1, `{#got.pages} new pages`)
 		assert(#got.prizes == 6 and got.prizes[6] == "book", "5 chapters, then the book")
 		local coins = 2500 * total + 50000 + 500000 + 150000 + 100000 + 75000 + 1000000
@@ -261,7 +277,7 @@ return function(test)
 		ok = true
 		got = s:check(7, everything(true))
 		assert(#got.pages == 0 and got.coins > 0 and #got.prizes == 6, "paid on the next check")
-		assert(paid[1].coins == 2500 * (#Book.PAGES - 4) and not paid[1].title, "the pages come first")
+		assert(paid[1].coins == 2500 * (#Book.PAGES - 4 - fishPages()) and not paid[1].title, "the pages come first")
 	end)
 
 	test("explorer's book: old finds count (backfill) and places come from the server's own visits", function()
@@ -327,5 +343,34 @@ return function(test)
 		assert(Book.has(Book.get("test:island"), { flags = { ["island.found"] = true } }), "found by its flag")
 		assert(not pcall(Book.add, { id = "test:island", chapter = "places", name = "x", icon = "x", hint = "x", how = { kind = "flag", key = "x" } }), "no duplicate ids")
 		table.remove(Book.PAGES)
+	end)
+	test("explorer's book: the Fish Book's pages pay nothing and show no NEW PAGE card", function()
+		local Fishing = require("../src/shared/Fishing")
+		local open = 0
+		for _, spot in Fishing.SPOTS do
+			if spot.open then
+				open += #Fishing.fishAt(spot.id)
+			end
+		end
+		assert(fishPages() == open and open > 0, `{fishPages()} fish pages for {open} fish at open spots`)
+		for _, p in Book.PAGES do
+			if p.chapter == "fish" then
+				assert(p.fish and Fishing.fish(p.fish) and p.how.kind == "flag" and p.how.key == Fishing.flag(p.fish), `page {p.id}`)
+			end
+		end
+		local paid, pay = payer()
+		local s = Server.new(nil, pay, os.time)
+		s:load(9)
+		local first = Fishing.fishAt("lake")[1]
+		s:flag(9, Fishing.flag(first.id))
+		local got = s:check(9, {})
+		assert(got == nil or (#got.pages == 0 and got.coins == 0), "no card, no coins")
+		assert(#paid == 0, "nothing paid")
+		local rec = s.recs[9]
+		assert(rec.pages["fish:" .. first.id], "the page is kept")
+		local g, t = Book.count("fish", rec.pages)
+		assert(g == 1 and t == open, "the chapter counts it")
+		local bg = Book.total(rec.pages)
+		assert(bg == 0, "the whole book doesn't")
 	end)
 end

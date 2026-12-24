@@ -8,7 +8,8 @@ local Players = game:GetService("Players")
 
 local Exploring = {}
 
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths" }
+-- (FishingNow: client/Fishing, while the rod is out: its one big button takes the screen's foot.)
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

@@ -35,6 +35,7 @@ local HubCircuit = shared("HubCircuit")
 local Harbour = shared("Harbour")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
+local Fishing = shared("Fishing")
 
 local Places = {}
 
@@ -140,6 +141,9 @@ Places.TAXI_NEAR = 45
 Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Meridian Parcel Co. (shared/Courier.depots' Meridian one)
 Places.PARCEL_NEAR = 45
 local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
+-- Lakeside Fishing: the deck off the lake bridge (shared/Fishing.DECK), its pin out on the boards.
+local FD_ = Fishing.DECK
+local fishX, fishZ = FD_.x - FD_.out / 2, FD_.z
 
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
@@ -175,6 +179,9 @@ Places.LIST = {
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
+	-- Lakeside Fishing, the deck off the lake bridge where Old Pete gives out free rods
+	-- (shared/Fishing): a banner as you walk on or drive past on the bridge, a pin and a Warp row.
+	{ id = "fishing", name = "Lakeside Fishing", sub = "Get a free rod from Old Pete and catch fish", icon = "🎣", x = fishX, z = fishZ, warp = true, pin = true },
 	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
 	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
 	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
@@ -304,6 +311,11 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 		return inSuburbs(x, z)
 	end,
 	highvale = inHighvale,
+	-- On the deck, or on the bridge beside it.
+	fishing = function(x, z, m)
+		local B = Landscape.BRIDGE
+		return x >= FD_.x - FD_.out - 2 - m and x <= B.x + Landscape.ROAD_HALF + 5 + m and math.abs(z - FD_.z) <= FD_.len / 2 + 25 + m
+	end,
 	-- On the island or its beach (out to the sand's edge in the water), not out at sea.
 	mangokey = function(x, z, m)
 		if not Island.inBox(x, z, m) then
@@ -500,6 +512,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
 		local a = shared("Ferry").islandArrive()
 		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
+	elseif id == "fishing" then
+		-- On the bridge, in the lane by the deck, 80 studs short of it, heading for it.
+		return { x = Landscape.BRIDGE.x - 7, y = FD_.top, z = FD_.z - 80, dx = 0, dz = 1 }
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).

@@ -1,0 +1,403 @@
+--!nocheck
+-- Fishing (shared/Fishing, server/Fishing): Kegan's approved odds, pay, rods and milestones (2026-12-24),
+-- the deck's marks on the bridge, and the server's whole cast, bite, hook and reel, with the
+-- tricks a cheating screen could try.
+
+local Rules = require("../src/shared/Fishing")
+local Server = require("../src/server/Fishing")
+local Landscape = require("../src/shared/Landscape")
+
+local function V(x, y, z)
+	return { X = x, Y = y, Z = z }
+end
+
+local function close(a, b, eps)
+	return math.abs(a - b) <= (eps or 1e-6)
+end
+
+-- A server with a clock, dice and a store in memory; feet at the first lake mark, on foot.
+local function make(opts)
+	opts = opts or {}
+	local t = { now = 1000, dice = {}, store = {}, paid = {}, titles = {}, book = {}, night = opts.night == true, potion = 1, ready = true, failStore = false }
+	local spot = Rules.spot("lake")
+	local mk = spot.marks[1]
+	t.feet = V(mk.x, mk.y, mk.z)
+	t.seated = false
+	t.server = Server.new({
+		now = function()
+			return t.now
+		end,
+		random = function()
+			if #t.dice > 0 then
+				return table.remove(t.dice, 1)
+			end
+			return 0.5
+		end,
+		read = function(key)
+			if t.failStore then
+				return false
+			end
+			return t.store[key]
+		end,
+		update = function(key, fn)
+			if t.failStore then
+				return false
+			end
+			local v = fn(t.store[key])
+			if v ~= nil then
+				t.store[key] = v
+			end
+			return true
+		end,
+		ready = function()
+			return t.ready
+		end,
+		feet = function()
+			return t.feet, t.seated
+		end,
+		night = function()
+			return t.night
+		end,
+		potion = function()
+			return t.potion
+		end,
+		pay = function(_, coins, xp, gems)
+			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
+			return true
+		end,
+		title = function(_, title)
+			table.insert(t.titles, title)
+		end,
+		book = function(_, key)
+			table.insert(t.book, key)
+		end,
+	})
+	return t
+end
+
+local function atPete(t)
+	t.feet = V(Rules.PETE.x, Rules.PETE.y, Rules.PETE.z)
+end
+local function atMark(t, i)
+	local mk = Rules.spot("lake").marks[i or 1]
+	t.feet = V(mk.x, mk.y, mk.z)
+end
+
+-- Rod, start, cast, wait, hook (dice: the wait, then the three roll numbers), reel the shortest
+-- allowed time, land.
+local function catchOne(t, dice, power)
+	t.now += 1
+	local ok = t.server:start(1, "lake", 1)
+	assert(ok or t.server:session(1), "started")
+	t.now += 1
+	for _, d in dice do
+		table.insert(t.dice, d)
+	end
+	local c = t.server:cast(1, power or 0.5)
+	assert(c, "cast")
+	t.now += c.wait + 0.3
+	local h, why = t.server:hook(1)
+	assert(h, `hooked ({why})`)
+	t.now += Rules.reelMin(h.rarity) + 0.1
+	local got, why2 = t.server:land(1, true)
+	return got, why2, h
+end
+
+return function(test)
+	test("fishing: Kegan's odds add up, Mythic only at night, luck lifts Rare and up only", function()
+		local want = { junk = 10, common = 45, uncommon = 25, rare = 13, epic = 5, legendary = 1.8, mythic = 0.2 }
+		for _, r in Rules.RARITIES do
+			assert(r.odds == want[r.id], `{r.id} odds`)
+		end
+		for _, night in { true, false } do
+			local o = Rules.odds(1, night)
+			local sum = 0
+			for _, v in o do
+				sum += v
+			end
+			assert(close(sum, 100, 1e-9), `odds sum {sum}`)
+			assert((o.mythic > 0) == night, "mythic at night only")
+		end
+		local base, lucky = Rules.odds(1, true), Rules.odds(2, true)
+		assert(close(lucky.rare, base.rare * 2) and close(lucky.mythic, base.mythic * 2), "luck doubles the rare tiers")
+		assert(lucky.common < base.common and close(lucky.common / lucky.junk, base.common / base.junk), "the rest share what's left")
+		assert(Rules.luck("golden", true, 25) == Rules.MAX_LUCK, "capped")
+		assert(close(Rules.luck("starter", true, 1), 1.1), "a Perfect Cast is +10%")
+	end)
+
+	test("fishing: Kegan's pay, rods, spot bonuses and milestones", function()
+		local pay = { junk = { 10, 0, 0 }, common = { 40, 5, 0 }, uncommon = { 100, 10, 0 }, rare = { 250, 20, 0 }, epic = { 800, 40, 2 }, legendary = { 3000, 100, 10 }, mythic = { 15000, 250, 50 } }
+		for _, r in Rules.RARITIES do
+			local w = pay[r.id]
+			assert(r.coins == w[1] and r.xp == w[2] and r.gems == w[3], `{r.id} pay`)
+		end
+		assert(Rules.spot("lake").bonus == 1 and Rules.spot("snapper").bonus == 1.25 and Rules.spot("frostfall").bonus == 1.5, "spot bonuses")
+		local rods = { starter = { 0, 1 }, carbon = { 25000, 1.25 }, pro = { 120000, 1.5 }, golden = { 500000, 2 } }
+		for _, r in Rules.RODS do
+			assert(rods[r.id] and r.price == rods[r.id][1] and r.luck == rods[r.id][2], `rod {r.id}`)
+		end
+		for _, m in Rules.MILESTONES do
+			if m.spot then
+				assert(m.coins == 15000 and m.gems == 25, `{m.key} prize`)
+			end
+		end
+		local hooked = Rules.MILESTONES[5]
+		assert(hooked.key == "hooked" and hooked.at == 100 and hooked.gems == 50 and hooked.title == "Hooked", "100 fish")
+		assert(Rules.pay("mahimahi", "snapper").coins == math.floor(800 * 1.25 + 0.5) or Rules.fish("mahimahi").rarity ~= "epic", "Snapper Bay x1.25")
+	end)
+
+	test("fishing: 24 fish, six a spot, one of each rarity, every look drawable", function()
+		assert(#Rules.FISH == 24, "24 fish")
+		local seen = {}
+		for _, spot in Rules.SPOTS do
+			local list = Rules.fishAt(spot.id)
+			assert(#list == 6, `{spot.id} has {#list}`)
+			local tiers = {}
+			for _, f in list do
+				assert(not seen[f.id], `{f.id} twice`)
+				seen[f.id] = true
+				tiers[f.rarity] = true
+				assert(f.kg[1] > 0 and f.kg[2] > f.kg[1], `{f.id} weights`)
+				assert(f.look and f.look.kind and f.look.len, `{f.id} look`)
+			end
+			for _, r in { "common", "uncommon", "rare", "epic", "legendary", "mythic" } do
+				assert(tiers[r], `{spot.id} has no {r}`)
+			end
+		end
+		-- Every roll lands on a real fish at that spot, at a weight in its range.
+		for i = 0, 40 do
+			local c = Rules.roll("lake", 1, true, i / 40.001, 0.3, 0.7)
+			local f = Rules.fish(c.fish)
+			assert(f and (f.spot == "lake" or f.rarity == "junk"), `roll {i}: {c.fish}`)
+			assert(c.kg >= f.kg[1] - 0.01 and c.kg <= f.kg[2] + 0.01, "weight in range")
+		end
+	end)
+
+	test("fishing: the deck sits in the lake by the bridge, marks on it facing the water", function()
+		local D = Rules.DECK
+		local B = Landscape.BRIDGE
+		assert(D.z - D.len / 2 > B.z0 + 50 and D.z + D.len / 2 < B.z1 - 50, "on the bridge, over the lake")
+		assert(close(D.x, B.x - (Landscape.ROAD_HALF + 4.5)), "its back edge is the west rail")
+		local L = Landscape.LAKE
+		for i, mk in Rules.spot("lake").marks do
+			assert(mk.x < D.x and mk.x > D.x - D.out and math.abs(mk.z - D.z) < D.len / 2 - 1, `mark {i} on the deck`)
+			-- The bobber lands on the lake, clear of the deck, and inside the lake's oval.
+			for _, p in { 0, 1 } do
+				local x, y, z = Rules.landing("lake", mk, p, false)
+				assert(x < D.x - D.out - 2 and y == Landscape.WATER, `mark {i} lands off the deck`)
+				local dx, dz = (x - L.x) / L.a, (z - L.z) / L.b
+				assert(dx * dx + dz * dz < 0.9, `mark {i} lands on the lake`)
+			end
+			local hx = Rules.landing("lake", mk, 0.5, true)
+			assert(close(hx, mk.x - Rules.HOLE_OUT), "winter: the hole under the mark")
+		end
+		-- Old Pete stands on the deck by the opening.
+		local P = Rules.PETE
+		assert(P.x < D.x and P.x > D.x - D.out and math.abs(P.z - D.z) < D.len / 2, "Old Pete on the deck")
+		-- Clear of the bridge's cables (feet 40..175 studs either side of each tower).
+		local mid = (B.z0 + B.z1) / 2
+		for _, tz in { mid - 230, mid + 230 } do
+			for _, dir in { -1, 1 } do
+				for k = 1, 3 do
+					local fz = tz + dir * (40 + k * 45)
+					assert(math.abs(fz - D.z) > D.len / 2 + 2, `cable foot at {fz} on the deck`)
+				end
+			end
+		end
+	end)
+
+	test("fishing: Old Pete's rod once, only close by; no rod, no fishing", function()
+		local t = make()
+		atMark(t)
+		local ok, why = t.server:start(1, "lake", 1)
+		assert(not ok and why == "no rod", "no rod yet")
+		t.now += 1
+		ok, why = t.server:rod(1)
+		assert(not ok and why == "far", "Pete's far away")
+		atPete(t)
+		t.now += 1
+		assert(t.server:rod(1), "the free rod")
+		assert(t.store.u_1.rods.starter, "saved")
+		t.now += 1
+		assert(t.server:rod(1), "asking again is fine")
+	end)
+
+	test("fishing: a whole catch pays once, saves, marks the book page", function()
+		local t = make()
+		atPete(t)
+		t.server:rod(1)
+		atMark(t)
+		-- Wait die 0.5; roll: 0.3 (Common by day), fish die, weight die.
+		local got, why = catchOne(t, { 0.5, 0.3, 0.1, 0.5 })
+		assert(got, `landed ({why})`)
+		assert(got.rarity == "common" and got.first, "a first Common")
+		assert(#t.paid == 1 and t.paid[1].coins == 40 and t.paid[1].xp == 5, "paid 40 coins and 5 XP")
+		assert(t.book[1] == Rules.flag(got.fish), "its page")
+		assert(t.store.u_1.n[got.fish] == 1 and t.store.u_1.total == 1, "saved")
+		-- Landing again pays nothing.
+		local again = t.server:land(1, true)
+		assert(again == nil and #t.paid == 1, "no second pay")
+	end)
+
+	test("fishing: hooking too soon or too late loses it; reeling too fast is refused", function()
+		local t = make()
+		atPete(t)
+		t.server:rod(1)
+		atMark(t)
+		t.now += 1
+		t.server:start(1, "lake", 1)
+		t.now += 1
+		table.insert(t.dice, 0.5)
+		local c = t.server:cast(1, 0.5)
+		t.now += 0.5
+		local h, why = t.server:hook(1)
+		assert(not h and why == "early", "too soon")
+		t.now += 1
+		table.insert(t.dice, 0.5)
+		c = t.server:cast(1, 0.5)
+		t.now += c.wait + Rules.HOOK_WINDOW + Rules.HOOK_SLACK + 0.2
+		h, why = t.server:hook(1)
+		assert(not h and why == "late", "too late")
+		t.now += 1
+		table.insert(t.dice, 0.5)
+		c = t.server:cast(1, 0.5)
+		t.now += c.wait
+		h = t.server:hook(1)
+		assert(h, "in time")
+		t.now += 0.2
+		local got, why2 = t.server:land(1, true)
+		assert(not got and why2 == "lost" and #t.paid == 0, "landed impossibly fast")
+		-- A lost fight pays nothing either.
+		t.now += 1
+		table.insert(t.dice, 0.5)
+		c = t.server:cast(1, 0.5)
+		t.now += c.wait
+		t.server:hook(1)
+		t.now += 10
+		got = t.server:land(1, false)
+		assert(not got and #t.paid == 0, "lost")
+	end)
+
+	test("fishing: walking off or getting in a car ends it; a mark too far can't start", function()
+		local t = make()
+		atPete(t)
+		t.server:rod(1)
+		t.now += 1
+		local ok, why = t.server:start(1, "lake", 1)
+		assert(not ok and why == "far", "Pete's spot is far from the mark")
+		atMark(t, 2)
+		t.now += 1
+		ok, why = t.server:start(1, "lake", 1)
+		assert(not ok and why == "far", "standing at another mark")
+		atMark(t, 1)
+		t.now += 1
+		assert(t.server:start(1, "lake", 1), "at the mark")
+		t.feet = V(t.feet.X, t.feet.Y, t.feet.Z + 20)
+		t.now += 1
+		local c = t.server:cast(1, 0.5)
+		assert(not c and t.server:session(1) == nil, "walked off")
+		atMark(t, 1)
+		t.seated = true
+		t.now += 1
+		ok, why = t.server:start(1, "lake", 1)
+		assert(not ok and why == "seated", "in a car")
+		t.now += 1
+		ok, why = t.server:start(1, "seaport", 1)
+		assert(not ok and why == "no spot", "Seaport isn't open yet")
+	end)
+
+	test("fishing: a Perfect Cast and a Lucky Potion lift the luck; Mythics only bite at night", function()
+		-- Roll die 0.999: the very top of the table.
+		local t = make({ night = false })
+		atPete(t)
+		t.server:rod(1)
+		atMark(t)
+		local _, _, h = catchOne(t, { 0.5, 0.9995, 0.5, 0.5 })
+		assert(h.rarity ~= "mythic", "no Mythic by day")
+		local n = make({ night = true })
+		atPete(n)
+		n.server:rod(1)
+		atMark(n)
+		local got = catchOne(n, { 0.5, 0.9995, 0.5, 0.5 })
+		assert(got.rarity == "mythic" and got.gems == 50 and got.coins == 15000, "a Mythic at night")
+		-- A Perfect Cast is decided by the power the server was sent.
+		local p = make()
+		atPete(p)
+		p.server:rod(1)
+		atMark(p)
+		p.now += 1
+		p.server:start(1, "lake", 1)
+		p.now += 1
+		table.insert(p.dice, 0.5)
+		local c = p.server:cast(1, 0.86)
+		assert(c.perfect, "perfect")
+		p.now += 1
+		table.insert(p.dice, 0.5)
+		c = p.server:cast(1, 0.5)
+		assert(not c.perfect, "not perfect")
+	end)
+
+	test("fishing: all six lake fish give Lake Angler, 15,000 coins and 25 gems once", function()
+		local t = make({ night = true })
+		atPete(t)
+		t.server:rod(1)
+		atMark(t)
+		local odds = Rules.odds(1, true)
+		-- A die for each tier's middle.
+		local cum, dieFor = 0, {}
+		for _, r in Rules.RARITIES do
+			dieFor[r.id] = (cum + odds[r.id] / 2) / 100
+			cum += odds[r.id]
+		end
+		local milestones = 0
+		for _, f in Rules.fishAt("lake") do
+			local got = catchOne(t, { 0.5, dieFor[f.rarity], 0.5, 0.5 })
+			assert(got and got.fish == f.id, `caught {f.id}`)
+			milestones += #got.milestones
+		end
+		assert(milestones == 1 and table.find(t.titles, "Lake Angler"), "Lake Angler once")
+		local last = t.paid[#t.paid]
+		local mythic = Rules.rarity("mythic")
+		assert(last.coins == mythic.coins + 15000 and last.gems == mythic.gems + 25, "the milestone paid with the last fish")
+		local again = catchOne(t, { 0.5, dieFor.common, 0.5, 0.5 })
+		assert(#again.milestones == 0, "not twice")
+	end)
+
+	test("fishing: the record survives encode/decode and junk", function()
+		local r = Rules.clean(nil)
+		r.rods.starter = true
+		Rules.add(r, "perch", 0.42)
+		Rules.add(r, "perch", 1.1)
+		Rules.add(r, "boot", 1)
+		r.ms["spot:lake"] = true
+		local back = Rules.decode(Rules.encode(r))
+		assert(back.n.perch == 2 and back.kg.perch == 110 and back.total == 3 and back.junk == 1, "counts")
+		assert(back.rods.starter and back.ms["spot:lake"], "rod and milestone")
+		local bad = Rules.clean({ n = { nope = 3, perch = -1 }, rods = { golden = "yes" }, rod = "golden" })
+		assert(next(bad.n) == nil and next(bad.rods) == nil and bad.rod == "starter", "junk cleaned")
+	end)
+
+	test("fishing: players can find it (map pin, Warp spot on the bridge, banner, book page)", function()
+		local Places = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		local p = Places.get("fishing")
+		assert(p and p.pin and p.warp, "a pin and a Warp row")
+		local at = Places.at(p.x, p.z)
+		assert(at and at.id == "fishing", "its pin is in it")
+		local D = Rules.DECK
+		for _, m in Rules.SPOTS[1].marks do
+			assert(Places.inside("fishing", m.x, m.z), "every mark is in it")
+		end
+		local s = Places.spot("fishing")
+		assert(s and not Places.inside("fishing", s.x, s.z), "the Warp spot is short of it")
+		assert(Places.inside("fishing", s.x + s.dx * 80, s.z + s.dz * 80), "driving on reaches it")
+		assert(math.abs(s.y - D.top) < 1e-6 and math.abs(s.x - Landscape.BRIDGE.x) < Landscape.ROAD_HALF, "on the bridge's road")
+		local page = false
+		for _, pg in Book.PAGES do
+			if pg.id == "place:fishing" then
+				page = true
+			end
+		end
+		assert(page, "an Explorer's Book page")
+	end)
+end

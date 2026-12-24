@@ -208,7 +208,13 @@ function ExplorerBook.check(self: ExplorerBook, userId: number, facts: any): any
 	for id in Book.found(all) do
 		if not rec.pages[id] then
 			rec.pages[id] = now
-			table.insert(newPages, id)
+			-- (A free chapter's page, a Fish Book fish, is kept but gets no NEW PAGE card: the catch
+			-- card already showed it.)
+			local p = Book.get(id)
+			local ch = p and Book.chapter(p.chapter)
+			if not (ch and ch.free) then
+				table.insert(newPages, id)
+			end
 		end
 	end
 	table.sort(newPages)

@@ -52,9 +52,12 @@ export type Page = {
 	how: How,
 	bonus: boolean?, -- a gold bonus page: pays its own prize, never needed for the chapter or book
 	gems: number?, -- a bonus page's prize
+	fish: string?, -- a Fish Book page: the fish (shared/Fishing) its card draws
 }
 export type Prize = { coins: number, gems: number, title: string?, car: string?, aura: string? }
-export type Chapter = { id: string, name: string, icon: string, color: string, prize: Prize? }
+-- free: a chapter of its own (the Fish Book): its pages pay nothing, show no NEW PAGE card and
+-- aren't counted in the whole book (fishing pays for itself).
+export type Chapter = { id: string, name: string, icon: string, color: string, prize: Prize?, free: boolean? }
 
 -- Every new page (Kegan's OK, 2026-12-23).
 ExplorerBook.PAGE_COINS = 2500
@@ -70,6 +73,7 @@ ExplorerBook.CHAPTERS = {
 	-- The story, Meridian Nights (shared/Story): a page a chapter. No prize of its own: each story
 	-- chapter pays its own (Kegan's plan, 2026-12-24).
 	{ id = "story", name = "Story", icon = "⭐", color = "#ffb300", prize = nil },
+	{ id = "fish", name = "Fish Book", icon = "🎣", color = "#1fa3c9", free = true },
 } :: { Chapter }
 
 -- Every page but the bonus ones (Kegan's OK, 2026-12-23): a car one PI above the Sky Climb's
@@ -132,6 +136,7 @@ ExplorerBook.PAGES = {
 	place("jungleruins", "Jungle Ruins", "🗿", "Old stones beside the Jungle Trail"),
 	place("treehouse", "The Treehouse", "🌳", "Up a giant tree on the Jungle Trail, with a zipline"),
 	place("emeraldfalls", "Emerald Falls", "💦", "Where the Jungle Trail passes under Mount Ember"),
+	place("fishing", "Lakeside Fishing", "🎣", "A fishing deck on the long bridge over the lake"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),
 	place("roadside", "Meridian Roadside Stop", "⛽", "Gas, food and a bed outside the city"),
@@ -218,6 +223,29 @@ do
 			hint = k.hint,
 			how = { kind = "key", key = k.id },
 		})
+	end
+end
+
+-- The Fish Book: one page per fish at each fishing spot that's open (shared/Fishing), found the
+-- first time it's caught (server/Fishing marks "fish.<id>").
+do
+	local Fishing = shared("Fishing")
+	for _, spot in Fishing.SPOTS do
+		if not spot.open then
+			continue
+		end
+		for _, f in Fishing.fishAt(spot.id) do
+			local r = Fishing.rarity(f.rarity)
+			table.insert(ExplorerBook.PAGES, {
+				id = "fish:" .. f.id,
+				chapter = "fish",
+				name = f.name,
+				icon = "🐟",
+				hint = `{r.name} catch at {spot.name}` .. (if f.rarity == "mythic" then ", only at night" else ""),
+				how = { kind = "flag", key = Fishing.flag(f.id) },
+				fish = f.id,
+			})
+		end
 	end
 end
 
@@ -322,10 +350,13 @@ function ExplorerBook.full(chapter: string, pages: { [string]: any }): boolean
 	return total > 0 and got >= total
 end
 
--- The whole book's count (bonus pages left out).
+-- The whole book's count (bonus pages and free chapters left out).
 function ExplorerBook.total(pages: { [string]: any }): (number, number)
 	local got, total = 0, 0
 	for _, c in ExplorerBook.CHAPTERS do
+		if c.free then
+			continue
+		end
 		local g, t = ExplorerBook.count(c.id, pages)
 		got += g
 		total += t
@@ -346,6 +377,10 @@ end
 function ExplorerBook.owed(pages: { [string]: any }, paid: { [string]: any }): { any }
 	local out: { any } = {}
 	for _, p in ExplorerBook.PAGES do
+		local ch = ExplorerBook.chapter(p.chapter)
+		if ch and ch.free then
+			continue
+		end
 		if pages[p.id] and not paid["page:" .. p.id] then
 			table.insert(out, { key = "page:" .. p.id, page = p.id, coins = ExplorerBook.PAGE_COINS, gems = p.gems or 0 })
 		end
