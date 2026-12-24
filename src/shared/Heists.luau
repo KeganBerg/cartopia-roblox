@@ -547,10 +547,11 @@ export type Record = {
 	last: { [string]: number }, -- os.time() each heist last rolled out (the cooldown)
 	owed: { [string]: Owed },
 	paidOwed: { [string]: number },
+	car: boolean, -- the Bullion's been given (at CAR_AFTER escapes)
 }
 
 function Heists.fresh(): Record
-	return { heists = 0, escaped = 0, busted = 0, planned = 0, best = 0, done = {}, last = {}, owed = {}, paidOwed = {} }
+	return { heists = 0, escaped = 0, busted = 0, planned = 0, best = 0, done = {}, last = {}, owed = {}, paidOwed = {}, car = false }
 end
 
 local function num(v: any, lo: number, hi: number): number
@@ -567,6 +568,7 @@ function Heists.clean(raw: any): Record
 	r.busted = num(raw.busted, 0, 1e9)
 	r.planned = num(raw.planned, 0, 1e9)
 	r.best = num(raw.best, 0, 1e12)
+	r.car = raw.car == true
 	for _, k in { "done", "last" } do
 		local t = raw[k]
 		if type(t) == "table" then
@@ -661,6 +663,79 @@ function Heists.need(rec: Record, d: Def): { id: string, have: number, of: numbe
 		end
 	end
 	return nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- The prizes besides the take (part 4, Kegan's "Build it as shown" 2026-12-24): three titles, the
+-- Gold Bag badge and the Bullion car.
+
+-- The titles, in the order they're usually earned (the last one earned shows over the head).
+Heists.TITLES = {
+	{ id = "safecracker", name = "Safecracker" }, -- the first heist got away with
+	{ id = "mastermind", name = "Mastermind" }, -- 10 escaped heists they planned
+	{ id = "diamondhands", name = "Diamond Hands" }, -- the first Diamond Exchange got away with
+}
+Heists.MASTERMIND_AT = 10
+Heists.BADGE_AT = 25 -- escaped heists for the Gold Bag badge
+Heists.CAR = "bullion"
+Heists.CAR_AFTER = 20 -- escaped heists for the Bullion
+
+-- 12345 -> "12,345" (the board's takes).
+function Heists.commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s
+	while true do
+		local k
+		out, k = string.gsub(out, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			break
+		end
+	end
+	return out
+end
+
+-- Whether a record has title `id`.
+function Heists.hasTitle(rec: Record, id: string): boolean
+	if id == "safecracker" then
+		return rec.escaped >= 1
+	elseif id == "mastermind" then
+		return rec.planned >= Heists.MASTERMIND_AT
+	elseif id == "diamondhands" then
+		return (rec.done.diamond or 0) >= 1
+	end
+	return false
+end
+
+-- The best title a record has (the one over their head): the rarest, or nil.
+function Heists.titleOf(rec: Record): string?
+	for i = #Heists.TITLES, 1, -1 do
+		local t = Heists.TITLES[i]
+		if Heists.hasTitle(rec, t.id) then
+			return t.name
+		end
+	end
+	return nil
+end
+
+-- A title `after` has that `before` didn't (the rarest if more than one), or nil.
+function Heists.newTitle(before: Record, after: Record): string?
+	for i = #Heists.TITLES, 1, -1 do
+		local t = Heists.TITLES[i]
+		if Heists.hasTitle(after, t.id) and not Heists.hasTitle(before, t.id) then
+			return t.name
+		end
+	end
+	return nil
+end
+
+-- The Gold Bag badge: 25 escaped heists.
+function Heists.badge(rec: Record): boolean
+	return rec.escaped >= Heists.BADGE_AT
+end
+
+-- The Bullion's owed: 20 escaped heists and not given yet.
+function Heists.carDue(rec: Record): boolean
+	return rec.escaped >= Heists.CAR_AFTER and not rec.car
 end
 
 -- A record after rolling out on heist `id` at `t`.

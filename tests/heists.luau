@@ -978,4 +978,137 @@ return function(test)
 		assert(c.phase == "done" and #paid == 2, "over, two paid")
 	end)
 
+	---------------------------------------------------------------------------------------------
+	-- Part 4: the titles, the Gold Bag badge, the Bullion and this week's BIGGEST SCORE board.
+
+	test("heists: titles SAFECRACKER (first getaway), MASTERMIND (10 planned), DIAMOND HANDS (first Exchange); badge at 25; Bullion at 20", function()
+		local r = Heists.fresh()
+		assert(Heists.titleOf(r) == nil and not Heists.badge(r) and not Heists.carDue(r), "nothing yet")
+		local r1 = Heists.escape(r, "corner", 1200, false)
+		assert(Heists.newTitle(r, r1) == "Safecracker" and Heists.titleOf(r1) == "Safecracker", "the first getaway")
+		-- MASTERMIND: ten escaped heists they planned (not ones others planned).
+		local m = r1
+		for _ = 1, 20 do
+			m = Heists.escape(m, "corner", 1200, false)
+		end
+		assert(not Heists.hasTitle(m, "mastermind"), "not without planning")
+		local before = m
+		for _ = 1, 9 do
+			m = Heists.escape(m, "reserve", 4000, true)
+		end
+		assert(not Heists.hasTitle(m, "mastermind"), "nine planned")
+		local m10 = Heists.escape(m, "reserve", 4000, true)
+		assert(Heists.newTitle(m, m10) == "Mastermind" and Heists.titleOf(m10) == "Mastermind", "the tenth planned")
+		local _ = before
+		local dh = Heists.escape(m10, "diamond", 8400, false)
+		assert(Heists.newTitle(m10, dh) == "Diamond Hands" and Heists.titleOf(dh) == "Diamond Hands", "the first Exchange")
+		assert(Heists.newTitle(dh, Heists.escape(dh, "diamond", 8400, false)) == nil, "only once")
+		-- The badge and the car count getaways.
+		local n = Heists.fresh()
+		for k = 1, 25 do
+			n = Heists.escape(n, "corner", 1200, false)
+			assert(Heists.carDue(n) == (k >= 20), `car at {k}`)
+			assert(Heists.badge(n) == (k >= 25), `badge at {k}`)
+		end
+		n.car = true
+		assert(not Heists.carDue(n), "the car once")
+		-- Saved and read back.
+		local back = Heists.clean(n)
+		assert(back.car == true and back.escaped == 25, "kept")
+		assert(Heists.clean({}).car == false, "a new record has no car")
+		assert(Heists.commas(1234567) == "1,234,567" and Heists.commas(400) == "400", "commas")
+	end)
+
+	test("heists: the twentieth getaway pays the Bullion (once, only if the game has the car), titles and the badge on the prize card", function()
+		local self, paid, tick = newServer()
+		local hasCar = true
+		self.deps.carDef = function(id)
+			return hasCar and id == "bullion"
+		end
+		local r = Server.record(self, 1)
+		for _ = 1, 19 do
+			r = Heists.escape(r, "corner", 1200, false)
+		end
+		self.records[1] = r
+		local function run()
+			local c = Server.plan(self, 1, "corner", "Kegan")
+			Server.roll(self, c.id)
+			crack(self, tick, c, 1)
+			haul(self, c, 1, 6)
+			local away = { x = c.door.x + Heists.ROLL_OFF + 160, y = c.door.y, z = c.door.z, driving = true }
+			tick(0.4, { [1] = away })
+			local got = Server.escaped(self, 1, 10, away)
+			-- (Lie low past the cooldown before the next.)
+			self.records[1].last = {}
+			return got
+		end
+		local got = run()
+		assert(got and got.car == "bullion", "the Bullion on the twentieth")
+		assert(paid[#paid].p.car == "bullion", "given with the pay")
+		assert(Server.record(self, 1).car == true, "marked given")
+		got = run()
+		assert(got and got.car == nil, "not twice")
+		-- Without the car in the game it waits (and isn't marked given).
+		self, paid, tick = newServer()
+		self.deps.carDef = function()
+			return false
+		end
+		r = Server.record(self, 1)
+		for _ = 1, 19 do
+			r = Heists.escape(r, "corner", 1200, false)
+		end
+		self.records[1] = r
+		got = run()
+		assert(got and got.car == nil and not Server.record(self, 1).car, "held back until the model's in")
+		-- The first getaway: SAFECRACKER on the card. The 25th: the Gold Bag.
+		self, paid, tick = newServer()
+		got = run()
+		assert(got.title == "Safecracker", "the title on the card")
+		r = Server.record(self, 1)
+		for _ = 1, 23 do
+			r = Heists.escape(r, "corner", 1200, false)
+		end
+		self.records[1] = r
+		got = run()
+		assert(got.badge == true, "the Gold Bag on the 25th")
+		-- And the badge shows on the crew card's seats.
+		local c = Server.plan(self, 1, "corner", "Kegan")
+		Server.join(self, 2, c.id, "Sam")
+		local v = Server.view(self, 1)
+		assert(v.gold[1] == true and v.gold[2] == false, "the badge by the name")
+	end)
+
+	test("heists: this week's BIGGEST SCORE board: a crew's take once, under the planner, biggest first, a new week starts empty", function()
+		local self, _, tick = newServer()
+		local week = "2026-W52"
+		self.deps.week = function()
+			return week
+		end
+		local c = Server.plan(self, 1, "corner", "Kegan")
+		Server.join(self, 2, c.id, "Sam")
+		Server.roll(self, c.id)
+		crack(self, tick, c, 1)
+		haul(self, c, 1, 3)
+		haul(self, c, 2, 3)
+		local away = { x = c.door.x + Heists.ROLL_OFF + 160, y = c.door.y, z = c.door.z, driving = true }
+		tick(0.4, { [1] = away, [2] = away })
+		Server.escaped(self, 1, 10, away)
+		Server.escaped(self, 2, 10, away)
+		local rows = Server.top(self)
+		assert(#rows == 1 and rows[1].name == "Kegan" and rows[1].coins == 1200 and rows[1].crew == 2, "one row for the crew, under its planner")
+		-- A bigger take by someone else goes above; a smaller one by the same planner doesn't replace.
+		Server.score(self, 3, "Jo", 4, 33600)
+		Server.score(self, 1, "Kegan", 1, 600)
+		self.cache = nil
+		rows = Server.top(self)
+		assert(rows[1].name == "Jo" and rows[1].coins == 33600 and rows[1].crew == 4 and rows[2].coins == 1200, "biggest first, best kept")
+		for k = 10, 20 do
+			Server.score(self, k, `P{k}`, 1, 100 * k)
+		end
+		self.cache = nil
+		assert(#Server.top(self) == Server.TOP, "the top eight")
+		week = "2027-W01"
+		self.cache = nil
+		assert(#Server.top(self) == 0, "a new week")
+	end)
 end

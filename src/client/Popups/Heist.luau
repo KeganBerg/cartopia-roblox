@@ -521,6 +521,8 @@ function HeistHud.make(root: Instance, ctx: any): any
 				local who = dot:FindFirstChild("Who") :: TextLabel?
 				if who then
 					who.TextTransparency = if filled then 0 else 0.7
+					-- (The Gold Bag badge: 25 heists got away with.)
+					who.Text = if filled and v.gold and v.gold[i] then "💰" else "👤"
 				end
 			end
 			local left = (v.lobbyUntil or t) - t
@@ -659,10 +661,19 @@ local function prizeCard(ctx: any, got: any, done: () -> ())
 	if (tonumber(got.gems) or 0) > 0 then
 		table.insert(tiles, { pic = "bucks", value = got.gems })
 	end
+	-- (Part 4's prizes: a new title, the Gold Bag badge, the Bullion on the hero spot.)
+	if type(got.title) == "string" then
+		table.insert(tiles, { pic = "title", emoji = if got.title == "Diamond Hands" then "💎" else "💰", words = string.upper(got.title), weight = 1.8 })
+	end
+	if got.badge == true then
+		table.insert(tiles, { pic = "title", emoji = "💰", words = "GOLD BAG", weight = 1.8 })
+	end
+	local car = if type(got.car) == "string" then got.car else nil
 	prizeOpen = Jackpot.show(ctx, {
 		head = if got.owed then "YOUR CREW GOT AWAY!" elseif (tonumber(got.bags) or 0) > 0 then "CLEAN GETAWAY!" else "GOT AWAY!",
 		banner = Jackpot.BANNER.gold,
-		hero = {
+		cars = if car then { car } else nil,
+		hero = if car then nil else {
 			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
 				local size = math.min(h - 10, 150)
 				drawBag(box, size, UDim2.fromScale(0.5, 0.56), 5)
