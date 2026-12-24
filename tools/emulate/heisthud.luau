@@ -75,6 +75,10 @@ local STATES = {
 	ekey = view({ heist = "diamond", site = "exchange", bank = "Diamond Exchange", crew = 2, names = { "Kegan", "Sam" }, bags = 14, left = 14, hacked = true, t0 = now - 70, keys = { true, false } }),
 	ecarry = view({ heist = "diamond", site = "exchange", bank = "Diamond Exchange", crew = 2, names = { "Kegan", "Sam" }, bags = 14, left = 9, loaded = 4, carrying = true, hacked = true, vault = "open", t0 = now - 90 }),
 	escapedx = "escapedx",
+	-- Part 4: a new title, the Gold Bag badge, the badge on the seats.
+	titled = "titled",
+	badged = "badged",
+	goldseats = view({ phase = "lobby", crew = 3, gold = { true, false, true } }),
 }
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
 local only = process.args[2]
@@ -121,6 +125,10 @@ for case, st in STATES do
 				},
 				lobbies = if open then { { id = 9, heist = "diamond", leader = "Sam", count = 1, max = 4, untilAt = now + 20 } } else {},
 			}, 3)
+		elseif st == "titled" then
+			HeistHud._prizeCard(ctx, { heist = "diamond", bags = 14, total = 14, coins = 8400, xp = 280, gems = 15, crew = 2, escaped = true, title = "Diamond Hands" }, function() end)
+		elseif st == "badged" then
+			HeistHud._prizeCard(ctx, { heist = "reserve", bags = 10, total = 10, coins = 4000, xp = 160, gems = 5, crew = 3, escaped = true, badge = true }, function() end)
 		elseif st == "escapedx" then
 			HeistHud._prizeCard(ctx, { heist = "diamond", bags = 14, total = 14, coins = 8400, xp = 280, gems = 15, crew = 2, escaped = true }, function() end)
 		elseif st == "rescaped" then

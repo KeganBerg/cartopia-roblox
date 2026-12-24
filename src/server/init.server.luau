@@ -3316,12 +3316,30 @@ do
 		plain = function(name: string): any
 			return DataStoreService:GetDataStore(name)
 		end,
+		week = function(): string
+			return data.weekKey(os.time() * 1000)
+		end,
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		carDef = function(id: string): boolean
+			return data.carDef(id) ~= nil
+		end,
 		pay = function(userId: number, p: any): boolean
 			if not towns:isOpen(userId) then
 				return false
 			end
+			local gameStore = require(Game.store).useGame
 			towns:_with(userId, function(s: any)
 				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+				-- (The Bullion, on the twentieth getaway.)
+				local def = p.car and data.carDef(p.car)
+				if def then
+					local cars = table.clone(gameStore.getState().cars or {})
+					local uid = "c" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = p.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = now() })
+				end
 			end)
 			saveId(userId)
 			local player = Players:GetPlayerByUserId(userId)
