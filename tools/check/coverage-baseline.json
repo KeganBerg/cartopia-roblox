@@ -20,6 +20,7 @@
     "src/server/IceCave.luau",
     "src/server/IceKeep.luau",
     "src/server/Island.luau",
+    "src/server/IslandRentals.luau",
     "src/server/Landscape.luau",
     "src/server/Lantern.luau",
     "src/server/LapRaces.luau",
