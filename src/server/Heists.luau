@@ -38,6 +38,10 @@ export type Deps = {
 	clock: () -> number, -- seconds, steady (the server's time)
 	now: () -> number, -- os.time(): the cooldowns and the corner bank's hour
 	plain: ((name: string) -> any)?,
+	-- This week's BIGGEST SCORE board (part 4): the week's key, and the OrderedDataStores.
+	week: (() -> string)?,
+	ordered: ((name: string) -> any)?,
+	carDef: ((id: string) -> boolean)?, -- whether the game has a car (the Bullion)
 }
 
 export type Pos = { x: number, y: number, z: number, driving: boolean }
@@ -67,6 +71,7 @@ export type Crew = {
 	loopUntil: number, -- the cameras show a loop till then
 	seen: { [number]: number }, -- seconds each member's been in sight (the Reserve)
 	seenBy: string?, -- "guard" | "camera" | "laser": what tripped the alarm early
+	scored: boolean?, -- its take's on this week's board
 	keys: { P3 }?, -- the Diamond Exchange's key switches (no drill: both turned together open it)
 	turned: { [number]: { uid: number, at: number } }, -- each key's last turn
 	last: { [number]: { a: number, l: number, rh: number } }, -- each member's last spot (the lasers)
@@ -93,10 +98,16 @@ export type State = {
 	byPlayer: { [number]: number },
 	records: { [number]: any },
 	nextId: number,
+	-- The board: in memory when there are no DataStores (tests), names, a cached read.
+	mem: { [string]: { [number]: number } },
+	names: { [number]: string },
+	cache: { at: number, week: string, rows: { BoardRow } }?,
 }
 
+export type BoardRow = { id: number, name: string, coins: number, crew: number }
+
 function Server.new(deps: Deps): State
-	return { deps = deps, crews = {}, byPlayer = {}, records = {}, nextId = 0 }
+	return { deps = deps, crews = {}, byPlayer = {}, records = {}, nextId = 0, mem = {}, names = {}, cache = nil }
 end
 
 local function key(userId: number): string
@@ -715,7 +726,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- How it ends for each member (from the police chase: server/Chase's escape and bust).
 
-export type Paid = { heist: string, bags: number, total: number, coins: number, xp: number, gems: number, crew: number, escaped: boolean, best: boolean }
+export type Paid = { heist: string, bags: number, total: number, coins: number, xp: number, gems: number, crew: number, escaped: boolean, best: boolean, title: string?, badge: boolean?, car: string? }
 
 -- Got away: the whole take for the bags in the van, at their level. Nil if they weren't wanted in
 -- a heist (or the pay didn't go in).
@@ -731,16 +742,35 @@ function Server.escaped(self: State, uid: number, level: number, p: Pos?): (Paid
 	end
 	local d = Heists.BY_ID[c.heist]
 	local pay = Heists.pay(d, c.loaded, level)
-	if pay.coins > 0 and not self.deps.pay(uid, { coins = pay.coins, xp = pay.xp, gems = pay.gems }) then
+	local rec = Server.record(self, uid)
+	local after = if c.loaded > 0 then Heists.escape(rec, c.heist, pay.coins, c.leader == uid) else rec
+	-- The Bullion, on the twentieth getaway (if the game has the car).
+	local car: string? = nil
+	local carDef = self.deps.carDef
+	if c.loaded > 0 and Heists.carDue(after) and (not carDef or carDef(Heists.CAR)) then
+		car = Heists.CAR
+	end
+	if pay.coins > 0 and not self.deps.pay(uid, { coins = pay.coins, xp = pay.xp, gems = pay.gems, car = car }) then
 		return nil, events
 	end
 	c.out[uid] = "escaped"
 	c.wanted[uid] = nil
-	local rec = Server.record(self, uid)
 	local best = false
+	local title: string? = nil
+	local badge = false
 	if c.loaded > 0 then
 		best = pay.coins > rec.best
-		write(self, uid, Heists.escape(rec, c.heist, pay.coins, c.leader == uid))
+		title = Heists.newTitle(rec, after)
+		badge = Heists.badge(after) and not Heists.badge(rec)
+		if car then
+			after.car = true
+		end
+		write(self, uid, after)
+		-- (This week's BIGGEST SCORE board: the crew's take, once, under the planner's name.)
+		if not c.scored then
+			c.scored = true
+			Server.score(self, c.leader, c.names[c.leader] or "Crew", #c.members, pay.coins)
+		end
 	end
 	-- A crew member who dropped out is owed the take (once, when the first of the crew gets away).
 	if c.loaded > 0 and not c.owedDone then
@@ -762,6 +792,9 @@ function Server.escaped(self: State, uid: number, level: number, p: Pos?): (Paid
 		crew = #c.members,
 		escaped = true,
 		best = best,
+		title = title,
+		badge = if badge then true else nil,
+		car = car,
 	}
 	local left = false
 	for _, m in c.members do
@@ -832,8 +865,10 @@ function Server.view(self: State, uid: number): any
 	end
 	local d = Heists.BY_ID[c.heist]
 	local names = {}
+	local gold = {}
 	for _, m in c.members do
 		table.insert(names, c.names[m] or "Crew")
+		table.insert(gold, Heists.badge(Server.record(self, m)))
 	end
 	local vaultBags = 0
 	for _, b in c.bags do
@@ -849,6 +884,7 @@ function Server.view(self: State, uid: number): any
 		crew = #c.members,
 		max = d.crewMax,
 		names = names,
+		gold = gold,
 		lobbyUntil = c.lobbyUntil,
 		alarmAt = c.alarmAt,
 		alarm = c.alarm,
@@ -880,6 +916,103 @@ function Server.view(self: State, uid: number): any
 	}
 end
 
+---------------------------------------------------------------------------------------------------
+-- This week's BIGGEST SCORE board at The Hideout: each planner's biggest crew take this week
+-- (bragging rights only, no prize). Kept in OrderedDataStores by week, in memory in tests.
+
+Server.TOP = 8
+local FRESH = 30 -- seconds a read of the board is kept
+
+local function boardName(week: string): string
+	return `BiggestScore_{week}`
+end
+
+local function weekOf(self: State): string
+	local w = self.deps.week
+	return if w then w() else "now"
+end
+
+-- A crew's take on the board, under its planner (kept only if it's their biggest this week; the
+-- crew size goes with it, as coins * 10 + crew so one number holds both).
+function Server.score(self: State, leader: number, name: string, crew: number, coins: number)
+	local week = weekOf(self)
+	local value = math.floor(coins) * 10 + math.clamp(crew, 1, 9)
+	self.names[leader] = name
+	local ordered, plain = self.deps.ordered, self.deps.plain
+	if ordered and plain then
+		pcall(function()
+			ordered(boardName(week)):UpdateAsync(tostring(leader), function(old: any): any
+				if type(old) == "number" and old >= value then
+					return nil
+				end
+				return value
+			end)
+		end)
+		pcall(function()
+			plain("BiggestScoreNames_v1"):SetAsync(tostring(leader), name)
+		end)
+	else
+		self.mem[week] = self.mem[week] or {}
+		local m = self.mem[week]
+		m[leader] = math.max(m[leader] or 0, value)
+	end
+	self.cache = nil
+end
+
+-- The board's rows, biggest first.
+function Server.top(self: State): { BoardRow }
+	local week = weekOf(self)
+	local c = self.cache
+	if c and c.week == week and self.deps.clock() - c.at < FRESH then
+		return c.rows
+	end
+	local list: { { id: number, v: number } } = {}
+	local ordered, plain = self.deps.ordered, self.deps.plain
+	if ordered then
+		local ok, page = pcall(function()
+			return ordered(boardName(week)):GetSortedAsync(false, Server.TOP):GetCurrentPage()
+		end)
+		if ok and type(page) == "table" then
+			for _, e in page do
+				local id = tonumber(e.key)
+				if id and type(e.value) == "number" then
+					table.insert(list, { id = id, v = e.value })
+				end
+			end
+		end
+	else
+		local m: { [number]: number } = self.mem[week] or {}
+		for id, v in m do
+			table.insert(list, { id = id, v = v })
+		end
+		table.sort(list, function(a, b)
+			if a.v ~= b.v then
+				return a.v > b.v
+			end
+			return a.id < b.id
+		end)
+	end
+	local rows: { BoardRow } = {}
+	for i, e in list do
+		if i > Server.TOP then
+			break
+		end
+		local name = self.names[e.id]
+		if not name and plain then
+			pcall(function()
+				local v = plain("BiggestScoreNames_v1"):GetAsync(tostring(e.id))
+				if type(v) == "string" then
+					name = v
+					self.names[e.id] = v
+				end
+			end)
+		end
+		table.insert(rows, { id = e.id, name = name or "Crew", coins = e.v // 10, crew = e.v % 10 })
+	end
+	self.cache = { at = self.deps.clock(), week = week, rows = rows }
+	return rows
+end
+
 function Server.forget(self: State, uid: number): { Event }
 	local events = Server.leave(self, uid)
 	self.records[uid] = nil
@@ -894,6 +1027,54 @@ export type Chase = {
 	clear: (player: Player) -> (),
 	hook: (fn: (player: Player, how: string) -> ()) -> (),
 }
+
+-- The heist title over the player's head (shared/HeadTitles "HeistTitle"): the rarest earned.
+local TITLE_COLORS = {
+	Safecracker = { "#ffd54a", "#3a2600" },
+	Mastermind = { "#b9f6ca", "#0b3a1e" },
+	["Diamond Hands"] = { "#a8ecff", "#0a2f4a" },
+}
+local function showTitle(player: Player, name: string?)
+	player:SetAttribute("HeistTitle", name)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local gui = head:FindFirstChild("HeistTitle") :: BillboardGui?
+	if not name then
+		if gui then
+			gui:Destroy()
+		end
+		return
+	end
+	if not gui then
+		local g = Instance.new("BillboardGui")
+		g.Name = "HeistTitle"
+		g.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.Text = ""
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0
+		label.Parent = g
+		g.Parent = head
+		gui = g
+	end
+	local label = (gui :: any):FindFirstChild("Text") :: TextLabel?
+	if label then
+		local c = TITLE_COLORS[name] or TITLE_COLORS.Safecracker
+		label.Text = `{if name == "Diamond Hands" then "💎" else "💰"} {string.upper(name)}`
+		label.TextColor3 = Color3.fromHex(c[1])
+		label.TextStrokeColor3 = Color3.fromHex(c[2])
+	end
+	pcall(function()
+		(require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any).stack(head)
+	end)
+end
 
 function Server.attach(self: State, remotes: Instance, world: Instance?, chase: Chase?, extra: any?)
 	local Players = game:GetService("Players")
@@ -1195,6 +1376,18 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 			end)
 		end)
 	end)
+	-- This week's BIGGEST SCORE board on The Hideout's wall: redrawn every minute.
+	task.spawn(function()
+		local ok, face = pcall(Props.board, parent)
+		if not ok or not face then
+			warn(`[Cartopia] heist board: {face}`)
+			return
+		end
+		while face.Parent do
+			pcall(Props.drawBoard, face, Server.top(self))
+			task.wait(60)
+		end
+	end)
 	-- The police: an escape or a bust in a heist's chase comes back here.
 	if chase then
 		chase.hook(function(player: Player, how: string)
@@ -1223,6 +1416,9 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 				end
 				local paid, events = Server.escaped(self, uid, level(uid), at)
 				if paid then
+					if paid.title then
+						showTitle(player, Heists.titleOf(Server.record(self, uid)))
+					end
 					notes += 1
 					player:SetAttribute("HeistPrize", `{notes}|{HttpService:JSONEncode(paid)}`)
 					player:SetAttribute("HeistStars", nil)
@@ -1340,6 +1536,11 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 	local function join(player: Player)
 		task.spawn(function()
 			Server.record(self, player.UserId)
+			showTitle(player, Heists.titleOf(Server.record(self, player.UserId)))
+			player.CharacterAdded:Connect(function()
+				task.wait(1)
+				showTitle(player, Heists.titleOf(Server.record(self, player.UserId)))
+			end)
 			if not player.Parent then
 				return
 			end

@@ -94,6 +94,142 @@ function Props.table(parent: Instance): ProximityPrompt
 end
 
 ---------------------------------------------------------------------------------------------------
+-- This week's BIGGEST SCORE board on The Hideout's side wall (between the side door and the front
+-- corner, facing into the garage): a dark green board in a gold frame, a gold bag on a plaque over
+-- it, two brass lamps lighting it. Returns its face (server/Heists draws the rows on it).
+
+Props.BOARD = { l = -138, w = 13, h = 7.4, y = 8.9 } -- along the wall, size, middle over the floor
+
+function Props.board(parent: Instance): BasePart
+	local B = Props.BOARD
+	local a = Reserve.GARAGE.a1 - 1.2
+	local x, z = Reserve.toWorld(a, B.l)
+	local ix, iz = Reserve.toWorld(a - 1, B.l)
+	local y = Reserve.worldY(Reserve.G + B.y)
+	-- (Its front, -Z, toward the garage's middle.)
+	local base = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(ix, y, iz))
+	local m = Instance.new("Model")
+	m.Name = "BiggestScore"
+	local face = part(m, "Board", "Block", Vector3.new(B.w, B.h, 0.2), base * CFrame.new(0, 0, -0.1), "#12321f", Enum.Material.SmoothPlastic)
+	part(m, "Backing", "Block", Vector3.new(B.w + 0.4, B.h + 0.4, 0.2), base * CFrame.new(0, 0, 0.1), "#0b1f14", Enum.Material.Wood)
+	-- The gold frame: four bars proud of the face, round knobs at the corners.
+	for _, e in { -1, 1 } do
+		part(m, "Frame", "Block", Vector3.new(B.w + 0.9, 0.45, 0.4), base * CFrame.new(0, e * (B.h / 2 + 0.22), -0.15), GOLD, Enum.Material.Metal)
+		part(m, "Frame", "Block", Vector3.new(0.45, B.h + 0.9, 0.4), base * CFrame.new(e * (B.w / 2 + 0.22), 0, -0.15), GOLD, Enum.Material.Metal)
+		for _, f in { -1, 1 } do
+			part(m, "FrameKnob", "Ball", Vector3.new(0.7, 0.7, 0.7), base * CFrame.new(e * (B.w / 2 + 0.22), f * (B.h / 2 + 0.22), -0.2), "#c99a2e", Enum.Material.Metal)
+		end
+	end
+	-- The plaque over it with a gold bag on it.
+	local top = B.h / 2 + 1.3
+	part(m, "Plaque", "Block", Vector3.new(4.4, 1.6, 0.3), base * CFrame.new(0, top, -0.1), "#2b1d0e", Enum.Material.Wood)
+	part(m, "PlaqueEdge", "Block", Vector3.new(4.7, 0.18, 0.36), base * CFrame.new(0, top - 0.85, -0.1), GOLD, Enum.Material.Metal)
+	local sack = part(m, "GoldBag", "Ball", Vector3.new(1.5, 1.3, 0.9), base * CFrame.new(0, top + 0.15, -0.6), GOLD, Enum.Material.Metal)
+	part(m, "GoldBagNeck", "Cylinder", Vector3.new(0.45, 0.6, 0.6), sack.CFrame * CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, HALF_PI), "#c99a2e", Enum.Material.Metal)
+	part(m, "GoldBagTie", "Cylinder", Vector3.new(0.12, 0.68, 0.68), sack.CFrame * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, HALF_PI), "#7a4f12", Enum.Material.Fabric)
+	-- Two brass picture lamps on arms over the frame.
+	for _, e in { -1, 1 } do
+		local at = base * CFrame.new(e * B.w * 0.3, B.h / 2 + 0.6, -0.2)
+		part(m, "LampArm", "Block", Vector3.new(0.18, 0.18, 1.4), at * CFrame.new(0, 0.2, -0.6), "#b8862b", Enum.Material.Metal)
+		local shade = part(m, "LampShade", "Cylinder", Vector3.new(1.6, 0.55, 0.55), at * CFrame.new(0, 0.2, -1.35), "#b8862b", Enum.Material.Metal)
+		local glow = part(m, "LampGlow", "Block", Vector3.new(1.3, 0.1, 0.3), at * CFrame.new(0, -0.1, -1.35), "#fff1c4", Enum.Material.Neon)
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Bottom
+		light.Range = 9
+		light.Angle = 80
+		light.Brightness = 1.2
+		light.Color = Color3.fromHex("#ffe2a8")
+		light.Parent = glow
+		local _ = shade
+	end
+	m.PrimaryPart = face
+	m.Parent = parent
+	return face
+end
+
+-- The board's rows: rank, the planner's name, the crew size and the take.
+function Props.drawBoard(face: BasePart, rows: { any })
+	local BOLD = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	local gui = face:FindFirstChild("Rows") :: SurfaceGui?
+	local TOP = 8
+	if not gui then
+		local g = Instance.new("SurfaceGui")
+		g.Name = "Rows"
+		g.Face = Enum.NormalId.Front
+		g.CanvasSize = Vector2.new(520, 296)
+		g.LightInfluence = 0
+		g.MaxDistance = 200
+		g.Parent = face
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.BackgroundTransparency = 1
+		title.Position = UDim2.fromOffset(0, 6)
+		title.Size = UDim2.new(1, 0, 0, 48)
+		title.Font = Enum.Font.LuckiestGuy
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromHex("#ffd54a")
+		title.TextStrokeTransparency = 0
+		title.TextStrokeColor3 = Color3.fromHex("#2a1600")
+		title.Text = "💰 BIGGEST SCORE"
+		title.Parent = g
+		for i = 1, TOP do
+			local row = Instance.new("Frame")
+			row.Name = `Row{i}`
+			row.BackgroundColor3 = if i % 2 == 0 then Color3.fromHex("#1a4a2e") else Color3.fromHex("#215a38")
+			row.BorderSizePixel = 0
+			local col = (i - 1) // 4
+			local line = (i - 1) % 4
+			row.Position = UDim2.fromOffset(12 + col * 254, 62 + line * 56)
+			row.Size = UDim2.fromOffset(242, 48)
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 10)
+			corner.Parent = row
+			local name = Instance.new("TextLabel")
+			name.Name = "Name"
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.fromOffset(8, 2)
+			name.Size = UDim2.new(1, -16, 0, 24)
+			name.FontFace = BOLD
+			name.TextScaled = true
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextColor3 = Color3.new(1, 1, 1)
+			name.Text = ""
+			name.Parent = row
+			local take = Instance.new("TextLabel")
+			take.Name = "Take"
+			take.BackgroundTransparency = 1
+			take.Position = UDim2.fromOffset(8, 25)
+			take.Size = UDim2.new(1, -16, 0, 21)
+			take.Font = Enum.Font.LuckiestGuy
+			take.TextScaled = true
+			take.TextXAlignment = Enum.TextXAlignment.Left
+			take.TextColor3 = Color3.fromHex("#ffd54a")
+			take.Text = ""
+			take.Parent = row
+			row.Parent = g
+		end
+		gui = g
+	end
+	for i = 1, TOP do
+		local row = (gui :: any):FindFirstChild(`Row{i}`) :: Frame?
+		local r = rows[i]
+		if row then
+			local name = row:FindFirstChild("Name") :: TextLabel
+			local take = row:FindFirstChild("Take") :: TextLabel
+			row.Visible = r ~= nil or i == 1
+			if r then
+				local medal = if i == 1 then "🥇" elseif i == 2 then "🥈" elseif i == 3 then "🥉" else `{i}.`
+				name.Text = `{medal} {r.name}`
+				take.Text = `💰 {Heists.commas(r.coins)}  👥 {r.crew}`
+			else
+				name.Text = "🏦 Be the first!"
+				take.Text = ""
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
 -- A crew's props at its bank.
 
 local function frameOf(bank: any): CFrame
