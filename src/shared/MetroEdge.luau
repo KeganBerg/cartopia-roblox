@@ -884,6 +884,9 @@ function MetroEdge.props(): { { [string]: any } }
 						-- (The first row nose in to the shop, the second backing onto it.)
 						local wx, wz = dirWorld(if row == 1 then -l.fu else l.fu, if row == 1 then -l.fv else l.fv)
 						add("car", cu, cv, math.atan2(wx, wz), l.seed * 13 + k, 1, 500)
+						-- (Whose car park it's in: After Dark's diner meet takes the diner's over at
+						-- night, client/CityProps leaves these out then.)
+						out[#out].meet = l.kind
 					end
 					a += 10
 				end

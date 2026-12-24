@@ -2002,7 +2002,8 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	-- them (server/StoryPaint; open once its chapter's done).
 	if name == "paintCar" and (require(script.StoryPaint) :: any).ours(args[2]) then
 		local quests = require(ReplicatedStorage.Shared.SideQuests) :: any
-		local done, why = (require(script.StoryPaint) :: any).paint(towns, player.UserId, args[1], args[2], quests.decode(player:GetAttribute("SideQuests") :: any))
+		local rank = player:GetAttribute("AfterDarkRank")
+		local done, why = (require(script.StoryPaint) :: any).paint(towns, player.UserId, args[1], args[2], quests.decode(player:GetAttribute("SideQuests") :: any), if type(rank) == "number" then rank else 0)
 		if done then
 			saveId(player.UserId)
 			push(player)
@@ -2368,7 +2369,7 @@ local function carFor(player: Player, uid: string?): Model?
 	end
 	-- Built as getting in on foot builds it (paint, mods, skin, and the Model and PI attributes:
 	-- client/CarDrive needs Model to turn the wheels, shared/CarFeel reads PI for the speed).
-	local ok, model = pcall(GetIn.build, car)
+	local ok, model = pcall(GetIn.build, car, player)
 	if ok and model then
 		return model
 	end
@@ -3005,7 +3006,7 @@ do
 			local paint = prize.paint and quest.story and not bundleOnly and (require(ReplicatedStorage.Shared.Story) :: any).paintById(prize.paint)
 			if paint then
 				local player = Players:GetPlayerByUserId(userId)
-				local uid = player and GetIn.riding(player)
+				local uid = player and GetIn.driven(player)
 				local race = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
 				uid = uid or (race and race.uid)
 				local cars = table.clone(change.cars or s.cars or {})
@@ -3418,6 +3419,119 @@ do
 				end
 			end)
 			return best
+		end,
+	})
+end
+
+-- After Dark, the night street meet (server/AfterDark, shared/AfterDark): Nova's hello, the drift
+-- battles, Street Rep and its ranks' prizes (Kegan's, 2026-12-24), tonight's best drifts.
+do
+	local data = require(Game.data) :: any
+	-- Into the car they're driving (else their race car): a change to that car's save entry.
+	local function onTheirCar(userId: number, s: any, change: { [string]: any }, edit: (any) -> boolean)
+		local player = Players:GetPlayerByUserId(userId)
+		local uid = player and GetIn.driven(player)
+		local race = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
+		uid = uid or (race and race.uid)
+		local cars = table.clone(change.cars or s.cars or {})
+		for k, c in cars do
+			if c.uid == uid then
+				local n = table.clone(c)
+				if edit(n) then
+					cars[k] = n
+					change.cars = cars
+					if player then
+						task.defer(GetIn.rebuild, player, n)
+					end
+				end
+			end
+		end
+	end
+	require(script.AfterDark).start(remotes, {
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local okPay = pcall(towns._with, towns, userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+			end)
+			if not okPay then
+				return false
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+		-- A rank's prize (shared/AfterDark.RANKS): the title into the events' record, the aura into
+		-- Lucky Roll's (worn at once), then the gems, and the glow or the paint on the car they're
+		-- driving (else their race car), free, in one go. False (tried again) if any isn't loaded.
+		prize = function(userId: number, prize: any): boolean
+			local r, ev = (QuestHooks :: any).rolls, (QuestHooks :: any).events
+			if not r or not ev or not towns:isOpen(userId) or not ev:loaded(userId) or not r:has(userId) then
+				return false
+			end
+			if prize.aura and (r.records[userId].auras[prize.aura] or 0) <= 0 then
+				if not r:grantAura(userId, prize.aura) then
+					return false
+				end
+				pcall(r.wear, r, userId, prize.aura)
+			end
+			if prize.title and not ev:giveTitle(userId, prize.title) then
+				return false
+			end
+			local player = Players:GetPlayerByUserId(userId)
+			if prize.glow and player then
+				-- (Seen at once: the car's built again with it below.)
+				player:SetAttribute("AfterDarkGlow", true)
+			end
+			local gameStore = require(Game.store).useGame
+			local paint = prize.paint and (require(ReplicatedStorage.Shared.Story) :: any).paintById(prize.paint)
+			local okPay, err = pcall(towns._with, towns, userId, function(s: any)
+				local change: { [string]: any } = { updatedAt = os.time() * 1000, bucks = (s.bucks or 0) + (prize.gems or 0) }
+				if paint then
+					onTheirCar(userId, s, change, function(n: any): boolean
+						n.color = paint.color
+						n.finish = paint.finish
+						return true
+					end)
+				elseif prize.glow then
+					-- The Neon Underglow fitted free (if the car takes it and has no other lights).
+					local mod = data.modDef("underglow")
+					onTheirCar(userId, s, change, function(n: any): boolean
+						local def = data.carDef(n.model)
+						local mods = if type(n.mods) == "table" then n.mods else {}
+						for _, id in mods do
+							local d = data.modDef(id)
+							if d and d.slot == "lights" then
+								return id == "underglow"
+							end
+						end
+						if not mod or not def or not data.modFits(mod, def.body) then
+							return false
+						end
+						local list = table.clone(mods)
+						table.insert(list, "underglow")
+						n.mods = list
+						return true
+					end)
+				end
+				gameStore.setState(change)
+			end)
+			if not okPay then
+				warn(`[Cartopia] After Dark prize: {err}`)
+				return false
+			end
+			saveId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
 		end,
 	})
 end
@@ -5045,12 +5159,26 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "claim first"
 			end
 			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).spot(arg)
+			if arg == "afterdark" then
+				-- Tonight's After Dark meet (the AFTER DARK card's GO, shared/AfterDark): at its way in,
+				-- in your car facing it; only while it's on.
+				local AD = require(ReplicatedStorage.Shared:WaitForChild("AfterDark")) :: any
+				local clock = require(ReplicatedStorage.Shared.Game.clock) :: any
+				local now = DateTime.now().UnixTimestampMillis
+				local open, at = AD.now(now, clock.isNight(now) == true, clock.nextPhaseAt(0.7, now))
+				spot = if open then at.warp else nil
+				if not spot then
+					return nil, "meet closed"
+				end
+			end
 			if not spot then
 				return nil, "no such place"
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
-			-- (Meridian Arena opens with Meridian.)
-			local gate = if arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			-- (Meridian Arena opens with Meridian. The After Dark meet's GO always takes you: its card
+			-- is how a new player finds it, and nothing else on the card says where Meridian is;
+			-- play-test 2026-12-24.)
+			local gate = if arg == "afterdark" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

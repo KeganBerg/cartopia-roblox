@@ -96,10 +96,21 @@ Story.CAR_NAMES = { kingsway = "Kingsway GT" }
 
 -- The story's own paints: a colour for any car, open once its chapter's done (client/PaintShop,
 -- server "storyPaint").
-export type Paint = { id: string, name: string, color: string, chapter: number }
+-- (After Dark's Midnight Chrome is here too, open at its Street Rep rank: shared/AfterDark.RANKS;
+-- finish: the finish it's given in as a prize.)
+export type Paint = { id: string, name: string, color: string, chapter: number?, rank: number?, finish: string? }
 Story.PAINTS = {
 	{ id = "cruzorange", name = "Cruz Orange", color = "#ff6a13", chapter = 1 },
+	{ id = "midnightchrome", name = "Midnight Chrome", color = "#1f2a5c", rank = 3, finish = "chrome" },
 } :: { Paint }
+-- Whether a paint's open: its chapter done (progress: quest id -> step), or its After Dark rank
+-- reached (rank: the player's ranks paid, server/AfterDark).
+function Story.paintOpen(p: Paint, progress: { [string]: number }, rank: number?): boolean
+	if p.chapter then
+		return Story.chapterDone(p.chapter, progress)
+	end
+	return (rank or 0) >= (p.rank or math.huge)
+end
 function Story.paintById(id: string): Paint?
 	for _, p in Story.PAINTS do
 		if p.id == id then

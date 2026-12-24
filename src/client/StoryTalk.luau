@@ -14,6 +14,8 @@ local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Story = require(Shared:WaitForChild("Story")) :: any
+-- (After Dark's Nova talks on the same card: shared/AfterDark.CAST.)
+local AfterDarkData = require(Shared:WaitForChild("AfterDark")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
@@ -51,7 +53,7 @@ end
 -- A cast member's face: their figure (client/QuestFolk, as they stand in the city) in a
 -- ViewportFrame, the camera on their head and shoulders, on a soft wash of their colour.
 function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDim2?, z: number?): Frame
-	local cast = Story.CAST[who] or Story.CAST.maya
+	local cast = Story.CAST[who] or AfterDarkData.CAST[who] or Story.CAST.maya
 	local zi = z or 21
 	local tile = Ui.new("Frame", { Name = "Face", Position = at or UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = zi, Parent = parent }, {
 		Ui.corner(math.floor(size * 0.18)),
@@ -60,7 +62,7 @@ function StoryTalk.portrait(who: string, parent: Instance, size: number, at: UDi
 	})
 	local ok, err = pcall(function()
 		local QuestFolk = require(script.Parent.QuestFolk) :: any
-		local look = Quests.LOOKS[cast.look] or Story.LOOKS[cast.look]
+		local look = Quests.LOOKS[cast.look] or Story.LOOKS[cast.look] or AfterDarkData.LOOKS[cast.look]
 		local vp = Instance.new("ViewportFrame")
 		vp.Name = "Figure"
 		vp.BackgroundTransparency = 1
@@ -126,7 +128,7 @@ local function draw(t: { who: string, line: string }, last: boolean)
 	end
 	shown += 1
 	local mine = shown
-	local cast = Story.CAST[t.who] or Story.CAST.maya
+	local cast = Story.CAST[t.who] or AfterDarkData.CAST[t.who] or Story.CAST.maya
 	local W, F = StoryTalk.W, StoryTalk.FACE
 	local x = PAD + F + 14
 	local inner = W - x - PAD

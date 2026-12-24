@@ -55,6 +55,7 @@ SecretPrize.EMOJI = {
 	rustdust = "🔧",
 	sewerglow = "🫧",
 	kingscrown = "👑",
+	owleyes = "🦉",
 } :: { [string]: string }
 
 -- The aura's orb: a disc in its colours whose light turns, its picture (or emoji) in the middle.
@@ -83,6 +84,20 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 			Ui.round(),
 			Ui.stroke(math.max(1, size * 0.03), Color3.fromHex("#ff9a3c")),
 		})
+	elseif id == "owleyes" then
+		-- The Night Owls' eyes (After Dark's Feared rank): a night-blue disc, two amber eyes with dark
+		-- pupils and a glint, as the aura's eyes circling you.
+		local half = Vector2.new(0.5, 0.5)
+		Ui.new("Frame", { Name = "Night", AnchorPoint = half, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86), BackgroundColor3 = Color3.fromHex("#0f1424"), Parent = core }, { Ui.round() })
+		for _, sd in { -1, 1 } do
+			local eye = Ui.new("Frame", { Name = "Eye", AnchorPoint = half, Position = UDim2.fromScale(0.5 + sd * 0.19, 0.5), Size = UDim2.fromScale(0.3, 0.3), BackgroundColor3 = Color3.fromHex("#ffb020"), ZIndex = 2, Parent = core }, {
+				Ui.round(),
+				Ui.stroke(math.max(1, size * 0.02), Color3.fromHex("#ffe2a0")),
+			})
+			Ui.gradient("#ffe2a0", "#ff8a00").Parent = eye
+			Ui.new("Frame", { Name = "Pupil", AnchorPoint = half, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.44, 0.44), BackgroundColor3 = Color3.fromHex("#0b0b10"), ZIndex = 3, Parent = eye }, { Ui.round() })
+			Ui.new("Frame", { Name = "Glint", AnchorPoint = half, Position = UDim2.fromScale(0.36, 0.34), Size = UDim2.fromScale(0.16, 0.16), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = eye }, { Ui.round() })
+		end
 	elseif pic and pic.id ~= 0 then
 		local img = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Parent = core }) :: ImageLabel
 		if pic.grid then

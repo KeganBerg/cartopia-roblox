@@ -60,11 +60,18 @@ function Music.songsFor(night: boolean, season: string): { Song }
 	return fit
 end
 
--- How much the music gives way to something else (the club near, 0..1), and whether Rave Mode
--- has the music bus. Set by Club and Rave.
+-- How much the music gives way to something else (the club near, the After Dark meet's beat:
+-- 0..1, the most any of them asks), and whether Rave Mode has the music bus. Set by Club, AfterDark
+-- and Rave; key: who's asking (Club's own calls leave it out).
 local duck = 0
-function Music.duck(v: number)
-	duck = math.clamp(v, 0, 1)
+local ducks: { [string]: number } = {}
+function Music.duck(v: number, key: string?)
+	ducks[key or "club"] = math.clamp(v, 0, 1)
+	local most = 0
+	for _, x in ducks do
+		most = math.max(most, x)
+	end
+	duck = most
 end
 local rave = false
 function Music.rave(on: boolean)

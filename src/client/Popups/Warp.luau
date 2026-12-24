@@ -764,6 +764,13 @@ function Warp.start(ctx: any)
 				end
 			end
 		end)
+		-- After Dark (shared/AfterDark): a 🌙 at tonight's street meet, only while it's on.
+		pcall(function()
+			local open, spot = (require(script.Parent.Parent.AfterDark) :: any).state()
+			if open and spot then
+				table.insert(quests, { id = "afterdark", icon = "🌙", x = spot.x, z = spot.z, words = `🌙 After Dark tonight: {spot.name}` })
+			end
+		end)
 		-- The secrets under way: a soft purple circle round where the next clue is (shared/SideQuests
 		-- searchArea: set off from the spot, so it's a place to search, not a pin), only once that
 		-- secret's started. Its 🔍 badge says the last clue again. Under the pins; drawn to the world's
@@ -1211,7 +1218,8 @@ function Warp.start(ctx: any)
 				if zoom < MAP_MAX_ZOOM - 0.01 then
 					for j = k + 1, #quests do
 						-- (A secret's 🔍 only groups with other 🔍: its clue never hides under a ❗.)
-						if not taken[j] and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
+						-- (After Dark's 🌙 never groups: it's tonight only.)
+						if not taken[j] and quests[j].icon ~= "🌙" and quests[k].icon ~= "🌙" and (quests[j].icon == "🔍") == (quests[k].icon == "🔍") and (pts[j] - pts[k]).Magnitude < MAP_CLUSTER then
 							taken[j] = true
 							table.insert(g, j)
 						end
@@ -1233,6 +1241,10 @@ function Warp.start(ctx: any)
 				end
 				local icon = if anyNew then "❗" elseif allSearch then "🔍" else "📜"
 				local one = #g == 1
+				local moon = one and quests[g[1]].icon == "🌙"
+				if moon then
+					icon = "🌙"
+				end
 				local rx = if one then R else 27
 				local cx, cy = nudge(c.X, c.Y, rx)
 				if not cx then
@@ -1248,12 +1260,12 @@ function Warp.start(ctx: any)
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromOffset(cx, cy),
 					Size = UDim2.fromOffset(if one then 28 else 50, 28),
-					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" else "#fff8e1"),
+					BackgroundColor3 = Color3.fromHex(if icon == "❗" then "#ffd23f" elseif icon == "🔍" then "#ede7f6" elseif moon then "#1a2340" else "#fff8e1"),
 					ZIndex = 4,
 					Parent = questLayer,
 				}, {
 					Ui.round(),
-					Ui.stroke(2.5, Color3.fromHex(if icon == "🔍" then "#5e35b1" else "#7a4a00")),
+					Ui.stroke(2.5, Color3.fromHex(if icon == "🔍" then "#5e35b1" elseif moon then "#29d8ff" else "#7a4a00")),
 				})
 				table.insert(badges, { gui = holder, box = badgeBox })
 				if one then

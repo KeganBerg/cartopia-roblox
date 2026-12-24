@@ -171,6 +171,10 @@ local function allowed(root: BasePart?): boolean
 	if not root or not Prefs.get().chases or RaceLock.active() then
 		return false
 	end
+	-- (An After Dark drift battle, and a few seconds after: client/AfterDarkBattle.)
+	if me:GetAttribute("AfterDarkBattle") == true then
+		return false
+	end
 	local leg = me:GetAttribute("QuestLeg")
 	if type(leg) == "string" and leg ~= "" then
 		return false

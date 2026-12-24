@@ -57,8 +57,32 @@ local function hasExtras(car: any): boolean
 	return car.uid ~= nil and ((type(car.mods) == "table" and #car.mods > 0) or Panels.key(car.panels) ~= "")
 end
 
+-- After Dark's Owl Violet (shared/AfterDark.GLOW, a rank's prize, server/AfterDark sets the
+-- player's AfterDarkGlow): their underglow mod glows in it.
+local function owlGlow(m: Model)
+	local mod = m:FindFirstChild("Mod underglow")
+	if not mod then
+		return
+	end
+	local AD = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AfterDark")) :: any
+	local c = Color3.fromHex(AD.GLOW.color)
+	-- (The glowing parts, whatever their material: bright, strong colours, not the dark housings;
+	-- play-test 2026-12-24, the mod's glow comes as SmoothPlastic. Its lights too.)
+	for _, d in mod:GetDescendants() do
+		if d:IsA("BasePart") then
+			local _, sat, val = d.Color:ToHSV()
+			if d.Material == Enum.Material.Neon or (sat > 0.45 and val > 0.6) then
+				d.Color = c
+			end
+		elseif d:IsA("Light") then
+			(d :: any).Color = c
+		end
+	end
+end
+
 -- The car as the player sees it in town: theirs with paint, mods and all, or a plain painted one.
-local function build(car: any): Model?
+-- (player: whose it is, for their own touches: After Dark's underglow colour.)
+local function build(car: any, player: Player?): Model?
 	-- Its own shapes first (a pack that failed or is still queued would leave it a pile of boxes),
 	-- and its mods' and custom paint's (otherwise a car called from the garage before the town
 	-- drew it would wear its spoiler as a grey box).
@@ -72,6 +96,10 @@ local function build(car: any): Model?
 	end
 	-- Which car it is, for the driver's own view of it (client/CarDrive turns its wheels).
 	m:SetAttribute("Model", car.model)
+	-- (Which of the player's cars it is, however it was handed over: GetIn.driven.)
+	if type(car.uid) == "string" then
+		m:SetAttribute("CarUid", car.uid)
+	end
 	-- Its PI (upgrades and mods included), which sets its top speed and pull (shared/CarFeel.tune).
 	pcall(function()
 		local def = data.carDef(car.model)
@@ -93,6 +121,9 @@ local function build(car: any): Model?
 			Paint.wearHat(m, car.model, car.hat, Builder.build)
 			Mods.fit(m, car.model, car.mods, Builder.build)
 			Skins.apply(m, car.skin, car.modSkin)
+			if player and player:GetAttribute("AfterDarkGlow") == true then
+				owlGlow(m)
+			end
 		end)
 	end
 	return m
@@ -113,7 +144,7 @@ local function whenBuilt(player: Player, character: Model, car: any, m: Model)
 		end
 		local now = character:FindFirstChild("Car")
 		if now == m and Builder.complete(car.model) and (not hasExtras(car) or Builder.modsReady(car.model)) then
-			local fresh = build(car)
+			local fresh = build(car, player)
 			if fresh then
 				Drive.set(player, fresh)
 			end
@@ -132,14 +163,26 @@ function GetIn.forget(player: Player)
 	riding[player] = nil
 end
 
+-- The uid of the player's own car they're driving now, however they got it: got in on foot,
+-- called, or handed over by DRIVE or a warp (init.server carFor, which doesn't mark riding).
+function GetIn.driven(player: Player): string?
+	if riding[player] then
+		return riding[player]
+	end
+	local character = player.Character
+	local m = character and character:FindFirstChild("Car")
+	local uid = m and m:GetAttribute("CarUid")
+	return if type(uid) == "string" then uid else nil
+end
+
 -- The car they're driving built again (a new paint job from a prize: shared/Story's Cruz Orange),
 -- when it's still that car.
 function GetIn.rebuild(player: Player, car: any)
 	local character = player.Character
-	if not character or riding[player] ~= car.uid or not character:FindFirstChild("Car") then
+	if not character or GetIn.driven(player) ~= car.uid or not character:FindFirstChild("Car") then
 		return
 	end
-	local ok, fresh = pcall(build, car)
+	local ok, fresh = pcall(build, car, player)
 	if ok and fresh then
 		Drive.set(player, fresh)
 	end
@@ -187,7 +230,7 @@ function GetIn.enter(player: Player, towns: any, spec: any): (boolean, string?)
 		local color = if type(spec.color) == "string" and string.match(spec.color, "^#%x%x%x%x%x%x$") then spec.color else "#9e9e9e"
 		car = { model = spec.model, color = color }
 	end
-	local m = build(car)
+	local m = build(car, player)
 	if not m then
 		return false, "no model"
 	end
@@ -324,7 +367,7 @@ function GetIn.spawn(player: Player, towns: any, spec: any): (boolean, string?, 
 	if not spot then
 		return false, "no room", nil
 	end
-	local m = build(car)
+	local m = build(car, player)
 	if not m then
 		return false, "no model", nil
 	end

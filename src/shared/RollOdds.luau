@@ -137,6 +137,7 @@ RollOdds.AURA_NAMES = {
 	rustdust = "Rust Dust",
 	sewerglow = "Sewer Glow",
 	kingscrown = "Crown",
+	owleyes = "Owl Eyes",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -316,6 +317,9 @@ RollOdds.SECRET_AURAS = {
 	-- The story's Chapter 5, King of Meridian (shared/Story; Kegan approved 2026-12-24, "Build it
 	-- as shown": the Crown aura, x1.7; id "kingscrown": "crown" is the Divine roll's).
 	{ id = "kingscrown", name = "Crown", x = 0, color = "#ffcf4a", luck = 1.7, secret = true, cars = { "kingscrown" } },
+	-- After Dark's Feared rank (shared/AfterDark.RANKS; Kegan approved 2026-12-24, "Build it as
+	-- shown": x1.3).
+	{ id = "owleyes", name = "Owl Eyes", x = 0, color = "#ffb020", luck = 1.3, secret = true, cars = { "owleyes" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

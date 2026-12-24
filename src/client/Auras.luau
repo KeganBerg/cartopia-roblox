@@ -799,6 +799,28 @@ Auras.LOOKS = {
 		pillars = { { x = -0.8, z = 0, height = 30, width = 0.25, colors = { "#fff3c4", "#ffcf4a" } }, { x = 0.8, z = 0, height = 30, width = 0.25, colors = { "#fff3c4", "#ffcf4a" } } },
 		trail = { width = 2.8, life = 1, colors = { "#fff3c4", "#ffcf4a", "#2a1238" } },
 	},
+	-- After Dark's Feared rank (shared/AfterDark): Owl Eyes. The Night Owls' night: a pair of
+	-- amber eyes blinking round you, soft feathers drifting down, a cyan neon ring and night stars.
+	owleyes = {
+		colors = { "#ffe2a0", "#ffb020", "#0f1424" },
+		blurb = "The Night Owls' eyes: amber eyes circling, drifting feathers and a neon ring",
+		icon = FEATHER,
+		emit = {
+			{ at = V(0, 3.6, 0), tex = FEATHER, rate = 3, life = { 2.6, 3.2 }, speed = { 0.2, 0.6 }, spread = 60, size = { 0.45, 0.4 }, accel = V(0, -1.4, 0), drag = 0.8, spin = 50, light = 0.3, colors = { "#f4ecdf", "#c9b79a" } },
+			{ at = V(0, 1, 0), tex = STAR, rate = 5, life = { 1.4, 1.8 }, speed = { 0.4, 1 }, spread = 180, size = { 0.3, 0.05 }, sizeKeys = TWINKLE, accel = V(0, 0.6, 0), light = 0.8, spin = 40, colors = { "#e6fbff", "#29d8ff" } },
+			flatRing(FEET + 0.06, 2.4, { "#29d8ff", "#ff4fd8" }, 0.85),
+			disc({ "#1a3a6a" }, 7, 0.55),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.4, width = 0.28, colors = { "#7fe9ff", "#1565c0" }, spin = 0.2 },
+		},
+		orbits = {
+			-- (The eyes: two warm points side by side, circling slowly at head height.)
+			{ n = 2, r = 0.5, y = 2.6, speed = 0.25, tilt = 0, emit = comet({ "#fff1c4", "#ffb020" }, 0.7, 1) },
+			{ n = 2, r = 2.3, y = 0.4, speed = -0.35, tilt = 10, emit = comet({ "#e6fbff", "#29d8ff" }, 0.5, 0.8) },
+		},
+		trail = { width = 2.6, life = 0.9, colors = { "#ffe2a0", "#29d8ff", "#0f1424" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {
