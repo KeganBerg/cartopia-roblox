@@ -365,7 +365,7 @@ function TaxiRank.build(r: any, parent: Instance): { board: BasePart?, prompt: P
 	prompt.ActionText = "Start taxi shift"
 	prompt.ObjectText = r.name
 	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 26 -- (from the kerb in a car; client/Taxi keeps it to 12 on foot)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spot
 	spot.Parent = m
@@ -542,7 +542,7 @@ function TaxiRank.buildDepot(d: any, parent: Instance): { board: BasePart?, prom
 	prompt.ActionText = "Start courier shift"
 	prompt.ObjectText = d.name
 	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 26 -- (from the kerb in a car; client/Taxi keeps it to 12 on foot)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spot
 	spot.Parent = m

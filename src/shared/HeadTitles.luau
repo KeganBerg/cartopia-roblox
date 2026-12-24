@@ -16,6 +16,8 @@ HeadTitles.TOP_SIZE = 1.8
 HeadTitles.FIRST = 1.9
 -- Studs between lines.
 HeadTitles.GAP = 0.7
+-- How far the stack lifts over a car wearing a job's roof sign or parcel rack (studs).
+HeadTitles.ROOF_LIFT = 1.8
 -- Each line's size in studs.
 HeadTitles.WIDTH = 6
 HeadTitles.HEIGHT = 0.6
@@ -185,6 +187,14 @@ function HeadTitles.stack(head: Instance)
 		end
 	end
 	local root, rest = driveMount(head)
+	-- On a job shift the car wears a TAXI sign or a parcel rack (server/TaxiRank): the stack
+	-- rides above it, not through it.
+	if root and rest then
+		local carModel = head.Parent and head.Parent:FindFirstChild("Car")
+		if carModel and (carModel:FindFirstChild("CourierRack") or carModel:FindFirstChild("TaxiSign")) then
+			rest += Vector3.new(0, HeadTitles.ROOF_LIFT, 0)
+		end
+	end
 	local choice = choiceOf(head)
 	local shown = HeadTitles.shown(names, choice)
 	local showing = {}
@@ -258,9 +268,24 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 			HeadTitles.stack(head)
 		end
 	end
-	-- Getting in or out of the car moves the stack between the head and the car.
+	-- Getting in or out of the car moves the stack between the head and the car; a roof sign or
+	-- rack coming or going on it lifts or drops the stack.
+	local roofConns: { RBXScriptConnection } = {}
+	local function roof(c: Instance)
+		if c.Name == "CourierRack" or c.Name == "TaxiSign" then
+			HeadTitles.stack(head)
+		end
+	end
 	local function car(c: Instance)
 		if c.Name == "Car" then
+			for _, k in roofConns do
+				k:Disconnect()
+			end
+			table.clear(roofConns)
+			if c.Parent then
+				table.insert(roofConns, c.ChildAdded:Connect(roof))
+				table.insert(roofConns, c.ChildRemoved:Connect(roof))
+			end
 			HeadTitles.stack(head)
 		end
 	end
@@ -272,6 +297,10 @@ function HeadTitles.watch(head: Instance): { RBXScriptConnection }
 	if char then
 		table.insert(list, char.ChildAdded:Connect(car))
 		table.insert(list, char.ChildRemoved:Connect(car))
+		local inCar = char:FindFirstChild("Car")
+		if inCar then
+			car(inCar)
+		end
 		-- Picking a title (or none) in Settings restacks at once.
 		local ok, player = pcall(function()
 			return game:GetService("Players"):GetPlayerFromCharacter(char)
