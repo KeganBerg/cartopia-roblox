@@ -208,12 +208,13 @@ local function shield(parent: Instance, cx: number, y: number, o: Opts, th: any)
 		size -= 4
 	end
 	outlined(holder, o.big, size, { Name = "Big", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, NUMBER_Y), Size = UDim2.fromOffset(W - 40, RIBBON_Y - MEDAL_FOOT), Stroke = 5, ZIndex = 9 })
-	-- The ribbon across the foot.
+	-- The ribbon across the foot, exactly as wide as the shield (so its ends line up with the
+	-- shield's sides and the track's first pip); the words as big as fit with 16 each side.
+	local rw = W
 	local rs = 20
-	while rs > 14 and Ui.textWidth(o.ribbon, rs) * 1.15 > 196 do
+	while rs > 13 and Ui.textWidth(o.ribbon, rs) * 1.2 > rw - 32 do
 		rs -= 1
 	end
-	local rw = math.max(W + 8, math.floor(Ui.textWidth(o.ribbon, rs) * 1.15) + 40)
 	local ribbon, rface = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, RIBBON_Y), Size = UDim2.fromOffset(rw, RIBBON_H), ZIndex = 10, Parent = holder }, {
 		radius = 12,
 		drop = 4,
@@ -288,7 +289,7 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 	face.ClipsDescendants = true
 	grad(face, "#fff7dc", "#ffd35c")
 	Ui.stroke(3, Ui.WHITE).Parent = face
-	Ui.text({ Name = "Got", Text = "YOU GOT", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#9a5c00"), Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = face })
+	Ui.text({ Name = "Got", Text = "YOU GOT", Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Color3.fromHex("#9a5c00"), Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = face })
 	local PIC_Y, PIC_H = 32, h - 32 - 52
 	local NAME_Y = h - 50
 	local pic = Ui.new("Frame", { Name = "Pic", Position = UDim2.fromOffset(10, PIC_Y), Size = UDim2.fromOffset(w - 20, PIC_H), BackgroundTransparency = 1, ZIndex = 5, Parent = face })
@@ -363,12 +364,17 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 	if list and #rows == 1 and not o.title then
 		local r = rows[1]
 		rowPic(r.pic, pic, 76, UDim2.fromScale(0.5, 0.5), 6)
-		local n = outlined(face, Ui.commas(r.value), 34, { Name = "Name", Position = UDim2.fromOffset(8, NAME_Y), Size = UDim2.new(1, -16, 0, 40) })
+		local n = outlined(face, Ui.commas(r.value), 34, { Name = "Name", Position = UDim2.fromOffset(8, NAME_Y - 4), Size = UDim2.new(1, -16, 0, 40) })
 		countUp(n, r.value, at + 0.2)
 	elseif list then
-		local area = if o.title then PIC_H + 50 - 66 else PIC_H + 50
+		-- The rows (and the plate under them) as one block, centred between YOU GOT and the
+		-- card's foot (12 clear, as YOU GOT is from its top).
+		local PLATE_H, PLATE_GAP = 40, 10
+		local regionTop, regionBottom = 30, h - 16 -- (the plate's drop and tilt stand 4 lower)
+		local area = regionBottom - regionTop - (if o.title then PLATE_H + PLATE_GAP else 0)
 		local rh = math.min(46, math.floor(area / #rows))
-		local top = PIC_Y + math.floor((area - rh * #rows) / 2)
+		local blockH = rh * #rows + (if o.title then PLATE_GAP + PLATE_H else 0)
+		local top = regionTop + math.floor((regionBottom - regionTop - blockH) / 2)
 		-- (Each row: the picture, then the number; the block centred on its widest number.)
 		local widest = 0
 		for _, r in rows do
@@ -383,7 +389,7 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 			countUp(n, r.value, at + 0.2 + (i - 1) * 0.15)
 		end
 		if o.title then
-			RankUp.plate(face, o.title, UDim2.new(0.5, 0, 0, h - 30), w - 30, 20, 7)
+			RankUp.plate(face, o.title, UDim2.fromOffset(w / 2, top + rh * #rows + PLATE_GAP + PLATE_H / 2), w - 30, 20, 7)
 		end
 	end
 	-- A shine crossing the card now and then.
@@ -415,8 +421,12 @@ local function track(parent: Instance, x: number, y: number, w: number, t: any, 
 		return holder
 	end
 	local PIP, NOW = 40, 50
-	-- (The end pips' edges line up with the block's: the shield's left, the card's right.)
-	local left, right = NOW / 2, w - NOW / 2
+	-- (The end pips' outer edges, outline included, line up with the block's: the shield's left,
+	-- the card's right. The pip reached now is bigger, with a thicker outline.)
+	local function half(i: number): number
+		return if i == t.at then NOW / 2 + 4 else PIP / 2 + 2.5
+	end
+	local left, right = half(1), w - half(n)
 	local function xOf(i: number): number
 		return left + (right - left) * (i - 1) / (n - 1)
 	end
@@ -505,7 +515,7 @@ function RankUp.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 	local TRACK_GAP = 24
 	local TRACK_Y = ROW_Y + SHIELD_H + TRACK_GAP
 	local TRACK_H = 70 -- the pips (50 tall at most) and NEXT under them
-	local BTN_H, BTN_OVER, BTN_GAP = 66, 26, 14
+	local BTN_H, BTN_OVER, BTN_GAP = 66, 26, 24
 	local h = if o.track then TRACK_Y + TRACK_H + BTN_GAP + (BTN_H - BTN_OVER) else ROW_Y + SHIELD_H + BTN_GAP + (BTN_H - BTN_OVER)
 
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?

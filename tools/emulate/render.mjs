@@ -175,10 +175,11 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   await page.waitForFunction('window.DONE === true', null, { timeout: 600000 })
   // TEXT_AUDIT=1: every label's letters (and outline) measured against the nearest drawn box
   // around them (card, tile, pill, chip). Too close to an edge (under TEXT_AUDIT_PAD px, default 4)
-  // or past it is printed as "TEXT EDGE"; the run exits 1 when any are found.
+  // or past it is printed as "TEXT EDGE"; the run exits 1 when any are found. TEXT_DUMP=1 also
+  // prints every label's ink box and its room to each side of its box (for measuring layouts).
   if (process.env.TEXT_AUDIT) {
     const pad = +(process.env.TEXT_AUDIT_PAD || 4)
-    const bad = await page.evaluate((pad) => {
+    const bad = await page.evaluate(([pad, dump]) => {
       const out = []
       for (const t of document.querySelectorAll('span[data-label]')) {
         // Letters and numbers only: an emoji's box is the font's, not its picture's.
@@ -203,10 +204,13 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
         if (R < b.left || L > b.right || B0 < b.top || T0 > b.bottom) continue
         // Across: pad px clear of each side. Up and down (capitals measured, so already snug): half that.
         const room = Math.min(L - b.left, b.right - R, 2 * (T0 - b.top), 2 * (b.bottom - B0)) 
-        if (room < pad) out.push({ text: t.textContent, room: Math.round(room * 10) / 10, box: [b.left, b.top, b.width, b.height].map(Math.round), text_box: [L, T0, R - L, B0 - T0].map(Math.round) })
+        if (dump) out.push({ dump: true, text: t.textContent, room: { left: Math.round(L - b.left), right: Math.round(b.right - R), top: Math.round(T0 - b.top), bottom: Math.round(b.bottom - B0) }, box: [b.left, b.top, b.width, b.height].map(Math.round), text_box: [L, T0, R - L, B0 - T0].map(Math.round) })
+        else if (room < pad) out.push({ text: t.textContent, room: Math.round(room * 10) / 10, box: [b.left, b.top, b.width, b.height].map(Math.round), text_box: [L, T0, R - L, B0 - T0].map(Math.round) })
       }
       return out
-    }, pad)
+    }, [pad, !!process.env.TEXT_DUMP])
+    for (const x of bad.filter((x) => x.dump)) console.log(`TEXT ${JSON.stringify(x.text)} ink ${x.text_box} box ${x.box} room ${JSON.stringify(x.room)}`)
+    bad.splice(0, bad.length, ...bad.filter((x) => !x.dump))
     for (const x of bad) console.log(`TEXT EDGE ${JSON.stringify(x.text)} room ${x.room}px text ${x.text_box} in box ${x.box}`)
     if (bad.length) process.exitCode = 1
   }
