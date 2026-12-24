@@ -266,11 +266,32 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 	local NAME_Y = h - 50
 	local pic = Ui.new("Frame", { Name = "Pic", Position = UDim2.fromOffset(10, PIC_Y), Size = UDim2.fromOffset(w - 20, PIC_H), BackgroundTransparency = 1, ZIndex = 5, Parent = face })
 	local function name(text: string)
+		-- As big as fits on one line; a long name (a paint's) goes on two, split near its middle.
+		-- (Measured with room to spare: Luckiest Guy's outline and wide capitals run past the measure.)
+		local function wide(t: string, size: number): number
+			return Ui.textWidth(t, size) * 1.2
+		end
 		local s = 26
-		while s > 15 and Ui.textWidth(text, s) > w - 24 do
+		while s > 19 and wide(text, s) > w - 30 do
 			s -= 1
 		end
-		outlined(face, text, s, { Name = "Name", Position = UDim2.fromOffset(8, NAME_Y), Size = UDim2.new(1, -16, 0, 40), ZIndex = 6 })
+		if wide(text, s) > w - 30 then
+			local best: number? = nil
+			for i = 1, #text do
+				if string.sub(text, i, i) == " " and (best == nil or math.abs(i - #text / 2) < math.abs(best - #text / 2)) then
+					best = i
+				end
+			end
+			if best then
+				local a1, b1 = string.sub(text, 1, best - 1), string.sub(text, best + 1)
+				s = 20
+				while s > 14 and math.max(wide(a1, s), wide(b1, s)) > w - 30 do
+					s -= 1
+				end
+				text = a1 .. "\n" .. b1
+			end
+		end
+		outlined(face, text, s, { Name = "Name", Position = UDim2.fromOffset(8, NAME_Y - 2), Size = UDim2.new(1, -16, 0, 44), LineHeight = 0.9, ZIndex = 6 })
 	end
 	local rows = o.rows or {}
 	if o.car then
