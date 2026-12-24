@@ -52,7 +52,7 @@ export type Def = {
 
 Heists.LIST = {
 	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 0.5, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
-	{ id = "reserve", name = "Meridian Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = false },
+	{ id = "reserve", name = "Meridian Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = true },
 	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = false },
 } :: { Def }
 Heists.BY_ID = {} :: { [string]: Def }
@@ -148,6 +148,7 @@ export type Bank = {
 	cx: number,
 	cy: number,
 	cz: number,
+	site: string?, -- "reserve": the Meridian Reserve (its block's frame), not a bank shop
 }
 
 local BANKS: { Bank }? = nil
@@ -210,7 +211,10 @@ export type Spots = {
 	panel: { a: number, y: number, b: number },
 	drill: { a: number, y: number, b: number },
 	bags: { { a: number, b: number } },
-	door: { a: number, b: number }, -- just outside the glass, where the crew arrives
+	door: { a: number, b: number, y: number? }, -- just outside the glass, where the crew arrives
+	face: number?, -- the vault door's front face, at b (the drill's bit reaches it)
+	monitors: { a: number, y: number, b: number }?, -- the security room's screens (LOOP)
+	floor: number?, -- the floor's height over the street (0 in a bank shop)
 }
 
 -- The spots in a bank `w` wide (Interiors' bank: vault at a = -W/2 + 7 on the back wall, the teller
@@ -233,6 +237,210 @@ function Heists.spots(w: number, bags: number): Spots
 		table.insert(out.bags, { a = va + 0.6 + col * 2.4, b = D - 4.2 - row * 2.2 })
 	end
 	return out
+end
+
+---------------------------------------------------------------------------------------------------
+-- The Meridian Reserve heist (part 2): the landmark bank itself (shared/Reserve). Its "bank" frame
+-- is the Reserve's block frame, so a spot's (a, y, b) is the block's (a, y over the street, l).
+-- The crew arrives on the loading dock beside the van, hacks the alarm panel by the roll-up door,
+-- drills the big round vault door from the back offices and carries ten bags out through the bay
+-- to the van. Two guards walk set routes and two cameras sweep: anyone seen for SEEN_TIME trips the
+-- alarm early. LOOP at the security room's screens blinds the cameras for LOOP_TIME.
+
+Heists.SEEN_TIME = 1.2 -- seconds in a guard's or camera's sight before the alarm goes
+Heists.LOOP_TIME = 45 -- seconds the cameras show a loop after LOOP
+
+local RP = 4 -- (shared/Reserve.P: the bank's floors over the street)
+
+function Heists.reserveSite(): Bank
+	local Reserve = shared("Reserve")
+	local x, z = Reserve.toWorld(0, 0)
+	local vx, vz = Reserve.toWorld(Reserve.VAN.a, Reserve.VAN.l)
+	return { key = "reserve", seed = 380007, name = "Meridian Reserve", district = "financial", x = x, y = Reserve.STREET_Y, z = z, yaw = Reserve.YAW, w = 0, cx = vx, cy = Reserve.STREET_Y + Reserve.G, cz = vz, site = "reserve" }
+end
+
+-- The bank heist `id` hits at time `t` (os.time()): this hour's corner bank, or the Reserve.
+function Heists.site(id: string, t: number): Bank?
+	if id == "corner" then
+		return Heists.cornerBank(t)
+	elseif id == "reserve" then
+		return Heists.reserveSite()
+	end
+	return nil
+end
+
+-- The Reserve's spots (block a, l; y over the street).
+function Heists.reserveSpots(bags: number): Spots
+	local out: Spots = {
+		vault = { a = -16, y = RP + 7.2, b = -7, r = 7 },
+		hinge = -23.6,
+		panel = { a = 42, y = RP + 5, b = -45.6 },
+		drill = { a = -13, y = RP + 5, b = 1.6 },
+		bags = {},
+		door = { a = 36, b = -52, y = RP },
+		face = -2.8,
+		monitors = { a = 56, y = RP + 3.4, b = -38.6 },
+		floor = RP,
+	}
+	-- Two rows of five on the vault's floor just inside its door (clear of the cash pallets at
+	-- l = -27 and the gold racks down the side walls).
+	for k = 0, bags - 1 do
+		local row, col = k // 5, k % 5
+		table.insert(out.bags, { a = -22 + col * 3, b = -12.5 - row * 3.2 })
+	end
+	return out
+end
+
+-- The spots for a heist at this bank.
+function Heists.spotsAt(bank: Bank, bags: number): Spots
+	if bank.site == "reserve" then
+		return Heists.reserveSpots(bags)
+	end
+	return Heists.spots(bank.w, bags)
+end
+
+-- Which of the Reserve's back rooms (block a, l) is in: walls stop a guard's or camera's sight.
+function Heists.room(a: number, l: number): string?
+	if l > -43 and l < -7 then
+		if a > -71 and a < 11 then
+			return "vault"
+		elseif a > 12 and a < 40 then
+			return "bay"
+		elseif a > 41 and a < 71 then
+			return "security"
+		end
+		return nil
+	end
+	if l >= -7 and l < 17 and a > -71 and a < 71 then
+		return "offices"
+	end
+	return nil
+end
+
+-- Each room's floor (a0, a1, l0, l1): what a guard or camera in it can see as far as.
+Heists.ROOMS = {
+	vault = { -71, 11, -43, -7 },
+	bay = { 12, 40, -43, -7 },
+	security = { 41, 71, -43, -7 },
+	offices = { -71, 71, -7, 17 },
+} :: { [string]: { number } }
+
+-- How far from (a, l) along angle `dir` sight reaches, at most `range`: to its room's wall.
+function Heists.reach(a: number, l: number, dir: number, range: number): number
+	local room = Heists.room(a, l)
+	local r = room and Heists.ROOMS[room]
+	if not r then
+		return 0
+	end
+	local da, dl = math.cos(dir), math.sin(dir)
+	local best = range
+	if da > 1e-6 then
+		best = math.min(best, (r[2] - a) / da)
+	elseif da < -1e-6 then
+		best = math.min(best, (r[1] - a) / da)
+	end
+	if dl > 1e-6 then
+		best = math.min(best, (r[4] - l) / dl)
+	elseif dl < -1e-6 then
+		best = math.min(best, (r[3] - l) / dl)
+	end
+	return math.max(0, best)
+end
+
+export type Guard = { route: { { number } }, speed: number, pause: number, range: number, half: number }
+export type Camera = { a: number, l: number, aim: number, sweep: number, period: number, range: number, half: number }
+
+-- A facing is an angle in the block's floor: direction (cos, sin) along (a, l).
+Heists.GUARDS = {
+	-- The bay: round the aisle between the pallet racks and the mail cart, behind the pallet jack.
+	{ route = { { 18, -38 }, { 31, -38 }, { 31, -8.6 }, { 18, -8.6 } }, speed = 5, pause = 2.5, range = 18, half = math.rad(38) },
+	-- The back offices: along the aisle from the bay's opening to the security room's door and back
+	-- (crossing to the vault means timing it; it never sees as far as the drill at the vault door).
+	{ route = { { 14, 3.5 }, { 36, 3.5 } }, speed = 5, pause = 3, range = 18, half = math.rad(38) },
+} :: { Guard }
+
+Heists.CAMERAS = {
+	-- High on the vault's wall, sweeping the offices in front of the vault door.
+	{ a = 6, l = -5.6, aim = math.rad(130), sweep = math.rad(35), period = 9, range = 26, half = math.rad(24) },
+	-- In the bay's corner by the roll-up door, sweeping the bay.
+	{ a = 38.4, l = -42, aim = math.rad(120), sweep = math.rad(32), period = 8, range = 28, half = math.rad(22) },
+} :: { Camera }
+
+-- Where guard g is `t` seconds into the heist: a, l and its facing. It walks its route's corners in
+-- turn (a two-corner route back and forth), pausing at each, looking on along the next leg for the
+-- pause's second half.
+function Heists.guardAt(g: Guard, t: number): (number, number, number)
+	local r = g.route
+	local legs = {}
+	local n = #r
+	local loop = 0
+	for i = 1, n do
+		local p, q = r[i], r[i % n + 1]
+		local len = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+		legs[i] = { p = p, q = q, len = len, dir = math.atan2(q[2] - p[2], q[1] - p[1]) }
+		loop += len / g.speed + g.pause
+	end
+	local x = t % loop
+	for i = 1, n do
+		local leg = legs[i]
+		local walk = leg.len / g.speed
+		if x < walk then
+			local f = x / walk
+			return leg.p[1] + (leg.q[1] - leg.p[1]) * f, leg.p[2] + (leg.q[2] - leg.p[2]) * f, leg.dir
+		end
+		x -= walk
+		if x < g.pause then
+			local face = if x < g.pause / 2 then leg.dir else legs[i % n + 1].dir
+			return leg.q[1], leg.q[2], face
+		end
+		x -= g.pause
+	end
+	return r[1][1], r[1][2], legs[1].dir
+end
+
+-- Where camera c looks `t` seconds into the heist.
+function Heists.cameraAt(c: Camera, t: number): number
+	return c.aim + c.sweep * math.sin(2 * math.pi * t / c.period)
+end
+
+-- Whether something at (oa, ol) facing `face` sees (pa, pl): in range, inside its cone, same room.
+function Heists.sees(oa: number, ol: number, face: number, range: number, half: number, pa: number, pl: number): boolean
+	local da, dl = pa - oa, pl - ol
+	local d = math.sqrt(da * da + dl * dl)
+	if d > range or d < 0.5 then
+		return false
+	end
+	local room = Heists.room(oa, ol)
+	if room == nil or Heists.room(pa, pl) ~= room then
+		return false
+	end
+	local dot = (da * math.cos(face) + dl * math.sin(face)) / d
+	return dot >= math.cos(half)
+end
+
+-- Whether anyone watching sees a crew member at (a, l) `t` seconds in (cameras not while looped).
+-- Also which: "guard" or "camera".
+function Heists.watched(t: number, a: number, l: number, looped: boolean): string?
+	for _, g in Heists.GUARDS do
+		local ga, gl, face = Heists.guardAt(g, t)
+		if Heists.sees(ga, gl, face, g.range, g.half, a, l) then
+			return "guard"
+		end
+	end
+	if not looped then
+		for _, c in Heists.CAMERAS do
+			if Heists.sees(c.a, c.l, Heists.cameraAt(c, t), c.range, c.half, a, l) then
+				return "camera"
+			end
+		end
+	end
+	return nil
+end
+
+-- A world point in the Reserve's block (a, l).
+function Heists.blockOf(x: number, z: number): (number, number)
+	local Reserve = shared("Reserve")
+	return Reserve.toBlock(x, z)
 end
 
 ---------------------------------------------------------------------------------------------------

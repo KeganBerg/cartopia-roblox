@@ -119,6 +119,7 @@ require(script.Museum).start()
 -- The Meridian Reserve bank and The Hideout garage behind it, where heists are planned (client/Reserve,
 -- shared/Reserve; the heists themselves: client/Heist, Popups/Heist, server/Heists).
 require(script.Reserve).start()
+require(script.ReserveHeist).start()
 -- The Phantom of the Highway: the pale car at night, its midnight races and its car (client/Phantom,
 -- shared/Phantom).
 require(script.Phantom).start()

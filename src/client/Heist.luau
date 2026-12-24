@@ -107,6 +107,8 @@ local function tidy()
 						on = not view.carrying
 					elseif d.Name == "Hack" then
 						on = not view.hacked
+					elseif d.Name == "Loop" then
+						on = not view.alarm
 					end
 				end
 				-- (The server turns COOL / DRILL on and off; this only ever turns one off.)

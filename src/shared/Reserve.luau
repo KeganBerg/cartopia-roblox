@@ -730,6 +730,18 @@ local function back(out: { Piece })
 		add(out, "VaultBolt", "Cylinder", VD.a + math.cos(ang) * (VD.r - 1.6), dy + math.sin(ang) * (VD.r - 1.6), dl + 1.4, 0.5, 0.7, 0.7, GOLD, { m = "Metal", ry = HALF_PI, tag = "vault" })
 	end
 	add(out, "VaultDial", "Cylinder", VD.a + 4.6, dy + 2.4, dl + 1.45, 0.5, 1.3, 1.3, "#2b2b2b", { m = "Metal", ry = HALF_PI, tag = "vault" })
+	-- Its back (seen once it swings open): a plate, the gearbox in the middle and the four locking
+	-- bars out from it to the edge, their ends brass.
+	add(out, "VaultBack", "Cylinder", VD.a, dy, dl - 1.3, 0.2, VD.r * 2 - 2.4, VD.r * 2 - 2.4, STEEL_L, { m = "Metal", ry = HALF_PI, tag = "vault" })
+	add(out, "VaultBack", "Cylinder", VD.a, dy, dl - 1.8, 0.8, 3.2, 3.2, STEEL_D, { m = "Metal", ry = HALF_PI, tag = "vault" })
+	add(out, "VaultBack", "Cylinder", VD.a, dy, dl - 2.25, 0.1, 1.6, 1.6, GOLD, { m = "Metal", ry = HALF_PI, tag = "vault", tier = "fine" })
+	for k = 0, 3 do
+		local ang = k * HALF_PI
+		local len = VD.r - 1.4 - 1.6
+		local mid = 1.6 + len / 2
+		add(out, "VaultBack", "Block", VD.a + math.cos(ang) * mid, dy + math.sin(ang) * mid, dl - 1.6, 0.7, len, 0.4, STEEL_D, { m = "Metal", rz = ang + HALF_PI, tag = "vault" })
+		add(out, "VaultBack", "Block", VD.a + math.cos(ang) * (VD.r - 1.2), dy + math.sin(ang) * (VD.r - 1.2), dl - 1.6, 0.9, 0.5, 0.42, GOLD, { m = "Metal", rz = ang + HALF_PI, tag = "vault", tier = "fine" })
+	end
 	for _, y in { 2.2, 11.6 } do
 		add(out, "VaultHinge", "Cylinder", VD.hinge + 0.6, P + y, dl + 0.2, 2, 1.2, 1.2, STEEL_D, { m = "Metal", rz = HALF_PI })
 	end
