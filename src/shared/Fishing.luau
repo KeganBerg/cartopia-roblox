@@ -139,7 +139,15 @@ do
 	-- Where its sign stands: on the quay behind the marks, between the pairs.
 	local sx, sz = Metro.toWorld(hu + Harbour.BASIN.u0 - 9, hv + 36)
 	Fishing.SEAPORT_SIGN = { x = sx, y = top, z = sz, yaw = yaw }
+	-- The week's Biggest Catch board: by the fish market hall's open quay side (the hall spans u
+	-- -131..-91, v 20..84), facing the quay and the water like the sign.
+	local bx, bz = Metro.toWorld(hu + Harbour.BASIN.u0 - 29, hv + 58)
+	Fishing.CATCH_BOARD = { x = bx, y = top, z = bz, yaw = yaw }
 end
+-- Rows on the Biggest Catch board (bragging only: no prize).
+Fishing.BOARD_TOP = 5
+-- Rarities that count for the "Catch a Rare or better" goal.
+Fishing.RARE_UP = { rare = true, epic = true, legendary = true, mythic = true }
 
 -- Snapper Bay: Mango Key's fishing village (shared/IslandSpots "snapperbay", in its own frame: u
 -- across, v out to sea). Its jetty's two cross walks (v 186 and 226, u -58 to 58, open-sided)

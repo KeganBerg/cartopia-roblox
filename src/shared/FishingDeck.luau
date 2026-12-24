@@ -520,6 +520,158 @@ local function buildSpot(parent: Instance, spotId: string, S: any, text: string,
 	return m
 end
 
+-- The week's Biggest Catch board by the Seaport fish market (Fishing.CATCH_BOARD): a slate board in
+-- a timber frame on two posts, a carved fish on top, BIGGEST CATCH over the week's top five (each
+-- player's heaviest fish this week: name, fish, kg). server/Fishing fills it with drawBoard.
+FishingDeck.BOARD_W, FishingDeck.BOARD_H = 10, 7
+local BOARD_PPS = 48
+local BOLD = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+function FishingDeck.buildBoard(parent: Instance): Part?
+	local S = Fishing.CATCH_BOARD
+	if not S then
+		return nil
+	end
+	local W, H, POST = FishingDeck.BOARD_W, FishingDeck.BOARD_H, 10
+	local m = Instance.new("Model")
+	m.Name = "CatchBoard"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local base = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
+	for _, sx in { -1, 1 } do
+		local foot = base * CFrame.new(sx * (W / 2 + 0.6), 0, 0)
+		part(m, "BoardPost", Vector3.new(0.7, POST, 0.7), foot * CFrame.new(0, POST / 2, 0), WOOD_DARK, { Material = M.Wood, CanCollide = true, CastShadow = true })
+		part(m, "BoardPostCap", Vector3.new(0.95, 0.3, 0.95), foot * CFrame.new(0, POST + 0.15, 0), WOOD_3, { Material = M.Wood })
+		part(m, "BoardPostFoot", Vector3.new(1.1, 0.4, 1.1), foot * CFrame.new(0, 0.2, 0), IRON, { Material = M.Metal })
+	end
+	local mid = base * CFrame.new(0, POST - H / 2 - 0.4, 0)
+	part(m, "BoardFrame", Vector3.new(W + 0.8, H + 0.8, 0.35), mid, WOOD_DARK, { Material = M.Wood, CastShadow = true })
+	local slate = hex("#26445f")
+	local face = part(m, "BoardFace", Vector3.new(W, H, 0.5), mid, slate, { Material = M.Slate })
+	part(m, "BoardBack", Vector3.new(W - 0.4, H - 0.4, 0.1), mid * CFrame.new(0, 0, 0.3), WOOD_2, { Material = M.WoodPlanks })
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			cyl(m, "BoardBolt", 0.24, 0.62, mid * CFrame.new(sx * (W / 2 + 0.2), sy * (H / 2 + 0.2), 0) * CFrame.Angles(0, math.pi / 2, 0), IRON, { Material = M.Metal })
+		end
+	end
+	-- A little roof over the board against the rain, and a carved fish on its ridge.
+	local roofY = POST + 0.55
+	for _, sd in { -1, 1 } do
+		part(m, "BoardRoof", Vector3.new(W + 2.4, 0.25, 1.5), base * CFrame.new(0, roofY, sd * 0.6) * CFrame.Angles(sd * -0.5, 0, 0), WOOD_3, { Material = M.WoodPlanks, CastShadow = true })
+	end
+	local fishC = hex("#f2b233")
+	local top = base * CFrame.new(0, roofY + 0.9, 0)
+	egg(m, "BoardFish", Vector3.new(0.5, 1.1, 2.8), top * CFrame.Angles(0, math.pi / 2, 0), fishC, { Material = M.Wood })
+	part(m, "BoardFishTail", Vector3.new(0.4, 1.1, 1.1), top * CFrame.new(1.6, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), fishC, { Material = M.Wood })
+	cyl(m, "BoardFishEye", 0.26, 0.56, top * CFrame.new(-0.9, 0.15, 0) * CFrame.Angles(0, math.pi / 2, 0), hex("#1d3340"))
+	-- A cooler and a bucket at its feet.
+	cooler(m, base * CFrame.new(W / 2 + 2, 0, 1) * CFrame.Angles(0, -0.25, 0))
+	bucket(m, base * CFrame.new(-W / 2 - 1.8, 0, 1.2))
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Rows"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = BOARD_PPS
+	gui.LightInfluence = 0.2
+	gui.MaxDistance = 220
+	gui.Parent = face
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromScale(0.04, 0.03)
+	title.Size = UDim2.fromScale(0.92, 0.17)
+	title.Text = "BIGGEST CATCH"
+	title.Font = Enum.Font.LuckiestGuy
+	title.TextScaled = true
+	title.TextColor3 = hex("#ffd54a")
+	title.Parent = gui
+	local ts = Instance.new("UIStroke")
+	ts.Color = hex("#3a2200")
+	ts.Thickness = 5
+	ts.LineJoinMode = Enum.LineJoinMode.Round
+	ts.Parent = title
+	local sub = Instance.new("TextLabel")
+	sub.Name = "Sub"
+	sub.BackgroundTransparency = 1
+	sub.Position = UDim2.fromScale(0.04, 0.2)
+	sub.Size = UDim2.fromScale(0.92, 0.08)
+	sub.Text = "This week's heaviest fish"
+	sub.FontFace = BOLD
+	sub.TextScaled = true
+	sub.TextColor3 = hex("#cfe3f5")
+	sub.Parent = gui
+	for i = 1, Fishing.BOARD_TOP do
+		local row = Instance.new("Frame")
+		row.Name = `Row{i}`
+		row.BackgroundColor3 = if i % 2 == 0 then hex("#2a4058") else hex("#33506d")
+		row.BorderSizePixel = 0
+		row.Position = UDim2.fromScale(0.04, 0.31 + (i - 1) * 0.132)
+		row.Size = UDim2.fromScale(0.92, 0.115)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.3, 0)
+		corner.Parent = row
+		row.Parent = gui
+		local function cell(name: string, x: number, w: number, align: Enum.TextXAlignment)
+			local l = Instance.new("TextLabel")
+			l.Name = name
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(x, 0.14)
+			l.Size = UDim2.fromScale(w, 0.72)
+			l.FontFace = BOLD
+			l.TextSize = 22 -- (one size on every row, so a long name doesn't shrink its row)
+			l.TextTruncate = Enum.TextTruncate.AtEnd
+			l.TextXAlignment = align
+			l.TextColor3 = Color3.new(1, 1, 1)
+			l.Text = ""
+			l.Parent = row
+		end
+		cell("Name", 0.03, 0.44, Enum.TextXAlignment.Left)
+		cell("Fish", 0.48, 0.49, Enum.TextXAlignment.Right)
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Locked = true
+		end
+	end
+	m.Parent = parent
+	FishingDeck.drawBoard(face, {})
+	return face
+end
+
+-- Fills the board's rows: { name, fish (shared/Fishing id), kg }, heaviest first.
+function FishingDeck.drawBoard(face: Instance, rows: { { name: string, fish: string, kg: number } })
+	local gui = face:FindFirstChild("Rows")
+	if not gui then
+		return
+	end
+	local medals = { "🥇", "🥈", "🥉" }
+	for i = 1, Fishing.BOARD_TOP do
+		local row = gui:FindFirstChild(`Row{i}`)
+		if not row then
+			continue
+		end
+		local nameL = row:FindFirstChild("Name") :: TextLabel
+		local fishL = row:FindFirstChild("Fish") :: TextLabel
+		local r = rows[i]
+		local gold = hex("#ffe17a")
+		if r then
+			local f = Fishing.fish(r.fish)
+			local name = if #r.name > 12 then r.name:sub(1, 11) .. "…" else r.name
+			nameL.Text = `{medals[i] or `{i}.`}  {name}`
+			fishL.Text = `{if f then f.name else "Fish"}  {string.format("%.1f", r.kg)} kg`
+			nameL.TextColor3 = if i == 1 then gold else Color3.new(1, 1, 1)
+			fishL.TextColor3 = if f then Color3.fromHex(Fishing.rarity(f.rarity).color) else Color3.new(1, 1, 1)
+		elseif i == 1 then
+			nameL.Text = "Be the first! 🎣"
+			nameL.TextColor3 = gold
+			fishL.Text = ""
+		else
+			nameL.Text = `{i}.`
+			nameL.TextColor3 = hex("#8e9aab")
+			fishL.Text = ""
+		end
+	end
+end
+
 -- Seaport Quay (the west quay of Meridian's harbour) and Snapper Bay (Mango Key's jetty).
 function FishingDeck.buildSeaport(parent: Instance): Model?
 	return buildSpot(parent, "seaport", Fishing.SEAPORT_SIGN, "SEAPORT FISHING", false)

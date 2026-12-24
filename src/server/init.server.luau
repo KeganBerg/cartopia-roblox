@@ -4224,17 +4224,17 @@ do
 						s.showNeed("coins", coins - (s.coins or 0), what)
 						return
 					end
-					local Game = ReplicatedStorage.Shared:WaitForChild("Game")
 					local gstore = require(Game:WaitForChild("store")) :: any
 					gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
 					paid = true
 				end)
+				-- (Short of coins, the push opens the game's "need more coins" panel.)
 				if paid then
 					saveId(userId)
-					local player = Players:GetPlayerByUserId(userId)
-					if player then
-						push(player, true)
-					end
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, paid)
 				end
 				return paid
 			end,

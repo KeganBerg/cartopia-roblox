@@ -82,6 +82,16 @@ local function make(opts)
 		book = function(_, key)
 			table.insert(t.book, key)
 		end,
+		week = function()
+			return t.week or "2026-12-21"
+		end,
+		name = function(id)
+			return `P{id}`
+		end,
+		quest = function(id, rarity)
+			t.quests = t.quests or {}
+			table.insert(t.quests, rarity)
+		end,
 	})
 	return t
 end
@@ -279,7 +289,51 @@ return function(test)
 		atMark(t)
 		t.now += 1
 		got, why = t.server:buy(1, "golden")
-		assert(not got and why == "far", "only from Old Pete")
+		assert(not got and why == "far", "only from Old Pete, or with the rod out at a mark")
+		-- The RODS button: at a mark with the rod out, buying and swapping work; mid-cast they don't.
+		t.now += 1
+		assert(t.server:start(1, "lake", 1), "fishing")
+		t.now += 1
+		assert(t.server:buy(1, "golden") == "golden" and t.server:record(1).rod == "golden", "bought at the mark")
+		t.now += 1
+		assert(t.server:equip(1, "carbon") == "carbon", "swapped at the mark")
+		t.now += 1
+		t.server:cast(1, 0.5)
+		t.now += 0.5
+		got, why = t.server:equip(1, "golden")
+		assert(not got and why == "fishing", "not mid-cast")
+	end)
+
+	test("fishing: the Biggest Catch board keeps each player's heaviest fish this week, junk left out", function()
+		local t = make()
+		local sv = t.server
+		sv:bigCatch(1, "perch", 1.1)
+		sv:bigCatch(2, "pike", 6.4)
+		sv:bigCatch(1, "bluegill", 0.8) -- lighter: P1 keeps the perch
+		sv:bigCatch(3, "boot", 9) -- junk never counts
+		local rows = sv:biggest()
+		assert(#rows == 2, `two rows, got {#rows}`)
+		assert(rows[1].id == 2 and rows[1].fish == "pike" and rows[1].name == "P2", "heaviest first")
+		assert(rows[2].id == 1 and rows[2].fish == "perch" and rows[2].kg == 1.1, "P1's heaviest kept")
+		sv:bigCatch(1, "goldencarp", 7.5)
+		assert(sv:biggest()[1].id == 1, "a heavier fish moves you up")
+		for i = 10, 20 do
+			sv:bigCatch(i, "perch", i / 10)
+		end
+		assert(#sv:biggest() == Rules.BOARD_TOP, "top five only")
+		t.week = "2026-12-28"
+		assert(#sv:biggest() == 0, "a new week starts empty")
+		-- A real catch goes on the board and counts for the goals.
+		local t2 = make()
+		atPete(t2)
+		t2.server:rod(1)
+		atMark(t2)
+		local got = catchOne(t2, { 0.5, 0.3, 0.1, 0.5 })
+		assert(got and t2.quests and t2.quests[1] == got.rarity, "the catch counts for goals")
+		if got.rarity ~= "junk" then
+			assert(t2.server:biggest()[1].fish == got.fish, "and goes on the board")
+		end
+		assert(Rules.CATCH_BOARD and Rules.RARE_UP.rare and Rules.RARE_UP.mythic and not Rules.RARE_UP.uncommon, "rare or better")
 	end)
 
 	test("fishing: a 2x boost shows on the card (the server pays base, Boosts doubles it)", function()

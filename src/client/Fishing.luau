@@ -88,7 +88,7 @@ end
 
 -- ---- Rods, lines and bobbers (everyone's) ------------------------------------------------------
 
-type Gear = { rod: Model, tip: Attachment, weld: Weld, shoulder: Instance?, c0: CFrame?, bobber: Model?, beam: Beam?, ring: Attachment?, at: Vector3?, dunk: number }
+type Gear = { rodId: string?, rod: Model, tip: Attachment, weld: Weld, shoulder: Instance?, c0: CFrame?, bobber: Model?, beam: Beam?, ring: Attachment?, at: Vector3?, dunk: number }
 local gear: { [Player]: Gear } = {}
 
 local function markOf(where: any): (any, any)
@@ -145,13 +145,14 @@ local function holdRod(p: Player): Gear?
 		return nil
 	end
 	local old = gear[p]
-	-- (The weld holds the rod to the hand: Part0 is the hand.)
-	if old and old.rod.Parent and old.weld.Parent and old.weld.Part0 == hand then
+	local rec = if p == player then Fishing.record() else Rules.decode(p:GetAttribute("Fish"))
+	local rodId = if rec then rec.rod else "starter"
+	-- (The weld holds the rod to the hand: Part0 is the hand. A new rod bought or picked mid-way is
+	-- built afresh.)
+	if old and old.rod.Parent and old.weld.Parent and old.weld.Part0 == hand and old.rodId == rodId then
 		return old
 	end
 	dropGear(p)
-	local rec = if p == player then Fishing.record() else Rules.decode(p:GetAttribute("Fish"))
-	local rodId = if rec then rec.rod else "starter"
 	-- The rod along the hand's -Y (the fingers), turned up and out ahead.
 	local grip = hand.CFrame * CFrame.new(0, -0.15, -0.1) * CFrame.Angles(-math.rad(80), 0, 0)
 	local model, tipOff = FishModels.rod(rodId, grip, workspace)
@@ -191,7 +192,7 @@ local function holdRod(p: Player): Gear?
 		shoulder = torso and torso:FindFirstChild("Right Shoulder")
 	end
 	local c0 = if shoulder then shoulderGet(shoulder) else nil
-	local g: Gear = { rod = model, tip = tip, weld = weld, shoulder = if c0 then shoulder else nil, c0 = c0, dunk = 0 }
+	local g: Gear = { rodId = rodId, rod = model, tip = tip, weld = weld, shoulder = if c0 then shoulder else nil, c0 = c0, dunk = 0 }
 	-- (Kept before anything else can go wrong, so a rod is never built twice.)
 	gear[p] = g
 	if shoulder and c0 and upper then
@@ -357,6 +358,8 @@ local function paintButton(label: string, kind: string)
 		return
 	end
 	ui.label.Text = label
+	-- (RODS only while the rod is out and not cast.)
+	ui.rods.Visible = mode ~= nil and mode.phase == "ready"
 	local cols = Ui.COLORS[kind] or Ui.COLORS.green
 	local grad = ui.face:FindFirstChildOfClass("UIGradient")
 	if grad then
@@ -466,7 +469,15 @@ local function buildUi(ctx: any)
 	exitS.Parent = frame
 	-- (A drawn X, like every close button: Luckiest Guy has no "✕".)
 	Icons.draw("close", exitF, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	ui = { frame = frame, status = statusL, power = power, fill = fill, reel = reel, zone = zone, fishIcon = fishIcon, fishVp = vp, catchFill = catchFill, face = face, label = label }
+	-- RODS: Old Pete's rods (buy or swap), only while the rod is out and not cast.
+	local rodsS = Ui.button({ Name = "Rods", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -168, 1, -12), Size = UDim2.fromOffset(84, 60) }, "menu", function()
+		if mode and mode.phase == "ready" and hooks and hooks.shop then
+			pcall(Sfx.click)
+			hooks.shop()
+		end
+	end, { radius = 18, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00"), text = "RODS", textSize = 22, textStroke = 2.5, textStrokeColor = Color3.fromHex("#5a3300") })
+	rodsS.Parent = frame
+	ui = { frame = frame, status = statusL, power = power, fill = fill, reel = reel, zone = zone, fishIcon = fishIcon, fishVp = vp, catchFill = catchFill, face = face, label = label, rods = rodsS }
 	return face
 end
 

@@ -10,7 +10,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Emu = require("./roblox")
 local Gui = require("./gui")
-local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
+local Instance, Vector3, CFrame, Color3, Enum, UDim2 = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum, roblox.UDim2
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local view = process.args[2] or "quay"
@@ -28,6 +28,37 @@ if snapper then
 	Deck.buildSnapper(folder)
 else
 	Deck.buildSeaport(folder)
+	-- The Biggest Catch board, with a week's rows (BOARD=empty for none).
+	local face = Deck.buildBoard(folder)
+	if face and process.env.BOARD ~= "empty" then
+		Deck.drawBoard(face, {
+			{ name = "kbergy", fish = "bluefintuna", kg = 182.4 },
+			{ name = "ReelQueen_09", fish = "goldencarp", kg = 17.9 },
+			{ name = "SuperLongPlayerName123", fish = "monkfish", kg = 12.1 },
+			{ name = "Tobi", fish = "seabass", kg = 6.3 },
+			{ name = "mia", fish = "perch", kg = 1.2 },
+		})
+	end
+	-- (The renderer draws one label per SurfaceGui: BOARDGUI=path dumps the board's face flat, as
+	-- a screen, to check its rows.)
+	if face and process.env.BOARDGUI then
+		local PPS = 48
+		local W, H = Deck.BOARD_W * PPS, Deck.BOARD_H * PPS
+		local Players = emu.game:GetService("Players")
+		local player = Instance.new("Player")
+		Instance.new("PlayerGui").Parent = player
+		player.Parent = Players
+		local sg = Instance.new("ScreenGui")
+		sg.Parent = player.PlayerGui
+		local root = Instance.new("Frame")
+		root.Size = UDim2.fromOffset(W, H)
+		root.BackgroundColor3 = face.Color
+		root.Parent = sg
+		for _, c in face.Rows:GetChildren() do
+			c:Clone().Parent = root
+		end
+		fs.writeFile(process.env.BOARDGUI, serde.encode("json", { nodes = Gui.dump(sg, W, H), bubbles = {} }))
+	end
 end
 
 local hu, hv = Metro.harbourBlock()
@@ -100,7 +131,17 @@ end
 local S = if snapper then Fishing.SNAPPER_SIGN else Fishing.SEAPORT_SIGN
 local f = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
 local from, at
-if view == "front" then
+if view == "board" or view == "boardwide" then
+	local B = Fishing.CATCH_BOARD
+	local bf = CFrame.new(B.x, B.y, B.z) * CFrame.Angles(0, B.yaw, 0)
+	if view == "board" then
+		from = (bf * CFrame.new(2, 6.5, -15)).Position
+		at = (bf * CFrame.new(0, 6, 0)).Position
+	else
+		from = (bf * CFrame.new(12, 10, -34)).Position
+		at = (bf * CFrame.new(-6, 4, 4)).Position
+	end
+elseif view == "front" then
 	from = (f * CFrame.new(5, 5, -20)).Position
 	at = (f * CFrame.new(0, 3, 4)).Position
 elseif view == "wide" then

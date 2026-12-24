@@ -254,7 +254,10 @@ function Prize.shop(ctx: any)
 						draw()
 					elseif res.why == "far" then
 						ctx.toast("🎣 Talk to Old Pete at the lake to buy rods")
-					elseif res.why ~= "coins" then
+					elseif res.why == "coins" then
+						-- The game's own "need more coins" panel opens instead.
+						close()
+					else
 						ctx.toast("🎣 Old Pete is busy, try again")
 					end
 				end)

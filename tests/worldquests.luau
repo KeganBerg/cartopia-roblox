@@ -75,6 +75,8 @@ return function(test)
 		assert(text("weekly", "w_soccer") == "Score 15 Car Soccer goals")
 		assert(text("weekly", "w_boss") == "Beat the weekly boss")
 		assert(text("weekly", "w_events") == "Join 2 hourly Hub events")
+		assert(text("daily", "w_fish") == "Catch 5 fish")
+		assert(text("weekly", "w_fishrare") == "Catch a Rare or better fish")
 	end)
 
 	test("worldquests: progress comes from s.stats; the key quest goes once every key's found", function()

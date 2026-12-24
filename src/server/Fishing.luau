@@ -37,6 +37,11 @@ Server.__index = Server
 Server.REMOTE = "Fish"
 -- Seconds between two asks by one player (the reel bar's own end comes well after this).
 Server.GAP = 0.25
+-- The Biggest Catch board's stores (OrderedDataStore "<BOARD>_<week>": grams; DataStore BOARD_INFO:
+-- "<week>_<userId>" = { n = name, f = fish, kg }), and how long a read stays fresh (seconds).
+Server.BOARD = "BiggestCatch"
+Server.BOARD_INFO = "BiggestCatchInfo_v1"
+Server.BOARD_FRESH = 60
 
 export type Mods = {
 	now: () -> number, -- seconds, with fractions
@@ -58,7 +63,17 @@ export type Mods = {
 	book: (userId: number, key: string) -> (),
 	changed: ((userId: number) -> ())?,
 	fishing: ((userId: number, where: string?, cast: number?) -> ())?,
+	-- The Biggest Catch board: this week's key ("2026-12-21"), a player's name, and (Roblox) the
+	-- shared store: brag writes a player's new heaviest fish, top reads the week's heaviest.
+	week: (() -> string)?,
+	name: ((userId: number) -> string)?,
+	brag: ((week: string, userId: number, row: BoardRow) -> ())?,
+	top: ((week: string, n: number) -> { BoardRow }?)?,
+	-- A catch for the Daily/Weekly Goals (server/QuestHooks stats).
+	quest: ((userId: number, rarity: string) -> ())?,
 }
+
+export type BoardRow = { id: number, name: string, fish: string, kg: number }
 
 type Session = {
 	spot: string,
@@ -77,12 +92,67 @@ export type Server = typeof(setmetatable(
 		recs: { [number]: any },
 		last: { [number]: number },
 		sessions: { [number]: Session },
+		big: { week: string, rows: { [number]: BoardRow } },
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, sessions = {} }, Server)
+	return setmetatable({ mods = mods, recs = {}, last = {}, sessions = {}, big = { week = "", rows = {} } }, Server)
+end
+
+local function weekOf(self: Server): string
+	return if self.mods.week then self.mods.week() else "always"
+end
+
+-- The Biggest Catch board (bragging only): a player's heaviest fish this week (junk doesn't count).
+function Server.bigCatch(self: Server, userId: number, fishId: string, kg: number)
+	local f = Shared.fish(fishId)
+	if not f or f.rarity == "junk" then
+		return
+	end
+	local week = weekOf(self)
+	if self.big.week ~= week then
+		self.big = { week = week, rows = {} }
+	end
+	local old = self.big.rows[userId]
+	if old and old.kg >= kg then
+		return
+	end
+	local row: BoardRow = { id = userId, name = if self.mods.name then self.mods.name(userId) else `Player {userId}`, fish = fishId, kg = kg }
+	self.big.rows[userId] = row
+	if self.mods.brag then
+		self.mods.brag(week, userId, row)
+	end
+end
+
+-- This week's heaviest fish, heaviest first (Shared.BOARD_TOP rows at most).
+function Server.biggest(self: Server): { BoardRow }
+	local week = weekOf(self)
+	local n = Shared.BOARD_TOP
+	if self.mods.top then
+		local rows = self.mods.top(week, n)
+		if rows then
+			return rows
+		end
+	end
+	local list = {}
+	if self.big.week == week then
+		for _, r in self.big.rows do
+			table.insert(list, r)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.kg ~= b.kg then
+			return a.kg > b.kg
+		end
+		return a.id < b.id
+	end)
+	local out = {}
+	for i = 1, math.min(n, #list) do
+		out[i] = list[i]
+	end
+	return out
 end
 
 local function keyOf(userId: number): string
@@ -192,9 +262,12 @@ function Server.buy(self: Server, userId: number, rodId: any): (string?, string?
 	if rec.rods[rod.id] then
 		return nil, "have"
 	end
+	-- (From Old Pete, or the RODS button while standing at a mark with the rod out.)
 	local pos = self.mods.feet(userId)
 	local P = Shared.PETE
-	if not pos or flat(pos, P.x, P.z) > Shared.PETE_REACH + 2 then
+	local s = self.sessions[userId]
+	local atPete = pos ~= nil and flat(pos :: Vector3, P.x, P.z) <= Shared.PETE_REACH + 2
+	if not atPete and not (s and s.phase == "ready") then
 		return nil, "far"
 	end
 	if not self.mods.spend(userId, rod.price, rod.name) then
@@ -230,7 +303,8 @@ function Server.equip(self: Server, userId: number, rodId: any): (string?, strin
 	if not self.recs[userId].rods[rod.id] then
 		return nil, "not yours"
 	end
-	if self.sessions[userId] then
+	local s = self.sessions[userId]
+	if s and s.phase ~= "ready" then
 		return nil, "fishing"
 	end
 	local got: any = nil
@@ -424,6 +498,10 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 	end
 	if catch.rarity ~= "junk" then
 		self.mods.book(userId, Shared.flag(catch.fish))
+		pcall(Server.bigCatch, self, userId, catch.fish, catch.kg)
+	end
+	if self.mods.quest then
+		pcall(self.mods.quest, userId, catch.rarity)
 	end
 	tell(self, userId)
 	return {
@@ -478,6 +556,15 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		store = DataStoreService:GetDataStore(Shared.STORE)
 	end)
 	local memory: { [string]: any } = {}
+	-- The Biggest Catch board's stores: the week's heaviest catch per player in grams (ordered), and
+	-- each row's name and fish beside it.
+	local EventDefs = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("EventDefs")) :: any
+	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	local infoStore: any = nil
+	pcall(function()
+		infoStore = DataStoreService:GetDataStore(Server.BOARD_INFO)
+	end)
+	local boardCache: { week: string, at: number, rows: { BoardRow } }? = nil
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = Server.REMOTE
 	remote.Parent = remotes
@@ -548,7 +635,96 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 				p:SetAttribute("FishCast", cast)
 			end
 		end,
+		week = function(): string
+			return EventDefs.weekKey(os.time())
+		end,
+		name = function(userId: number): string
+			local p = player(userId)
+			return if p then p.DisplayName else "Angler"
+		end,
+		brag = function(week: string, userId: number, row: BoardRow)
+			if not store then
+				return
+			end
+			task.spawn(function()
+				local grams = math.floor(row.kg * 1000 + 0.5)
+				local better = false
+				pcall(function()
+					DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):UpdateAsync(tostring(userId), function(old: any): any
+						if type(old) == "number" and old >= grams then
+							return nil
+						end
+						better = true
+						return grams
+					end)
+				end)
+				if better and infoStore then
+					pcall(function()
+						infoStore:SetAsync(`{week}_{userId}`, { n = row.name, f = row.fish, kg = row.kg })
+					end)
+				end
+				boardCache = nil
+			end)
+		end,
+		top = function(week: string, n: number): { BoardRow }?
+			if not store then
+				return nil
+			end
+			local c = boardCache
+			if c and c.week == week and os.clock() - c.at < Server.BOARD_FRESH then
+				return c.rows
+			end
+			local ok, page = pcall(function()
+				return DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):GetSortedAsync(false, n):GetCurrentPage()
+			end)
+			if not ok or type(page) ~= "table" then
+				return if c then c.rows else nil
+			end
+			local rows: { BoardRow } = {}
+			for _, e in page do
+				local id = tonumber(e.key)
+				if not id or type(e.value) ~= "number" then
+					continue
+				end
+				local info: any = nil
+				if infoStore then
+					pcall(function()
+						info = infoStore:GetAsync(`{week}_{id}`)
+					end)
+				end
+				if type(info) == "table" and type(info.f) == "string" then
+					table.insert(rows, { id = id, name = tostring(info.n or "Angler"), fish = info.f, kg = e.value / 1000 })
+				end
+			end
+			boardCache = { week = week, at = os.clock(), rows = rows }
+			return rows
+		end,
+		quest = function(userId: number, rarity: string)
+			QuestHooks.count(userId, "fishCaught", 1)
+			if Shared.RARE_UP[rarity] then
+				QuestHooks.count(userId, "fishRare", 1)
+			end
+		end,
 	})
+	-- The board by the Seaport fish market (shared/FishingDeck, built with the landscape), redrawn
+	-- each minute.
+	task.spawn(function()
+		local FishingDeck = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("FishingDeck")) :: any
+		local face: Instance? = nil
+		while true do
+			if not face or not face.Parent then
+				local m = workspace:FindFirstChild("CatchBoard", true)
+				face = m and m:FindFirstChild("BoardFace")
+			end
+			if face then
+				local ok, rows = pcall(Server.biggest, self)
+				if ok then
+					pcall(FishingDeck.drawBoard, face, rows)
+				end
+			end
+			task.wait(60)
+		end
+	end)
 
 	remote.OnServerInvoke = function(p: Player, op: any, a: any, b: any): any
 		local id = p.UserId
