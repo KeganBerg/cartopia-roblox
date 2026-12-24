@@ -88,6 +88,26 @@ local function make(opts)
 		name = function(id)
 			return `P{id}`
 		end,
+		aura = function(_, id)
+			t.auras = t.auras or {}
+			table.insert(t.auras, id)
+			return true
+		end,
+		hasAura = function(_, id)
+			return t.auras ~= nil and table.find(t.auras, id) ~= nil
+		end,
+		car = function(_, id)
+			-- (Like the real one: false while the game has no such car; owned stays owned.)
+			t.carCalls = (t.carCalls or 0) + 1
+			if t.noCar then
+				return false
+			end
+			t.cars = t.cars or {}
+			if not table.find(t.cars, id) then
+				table.insert(t.cars, id)
+			end
+			return true
+		end,
 		quest = function(id, rarity)
 			t.quests = t.quests or {}
 			table.insert(t.quests, rarity)
@@ -411,7 +431,7 @@ return function(test)
 		assert(not ok and why == "seated", "in a car")
 		t.now += 1
 		ok, why = t.server:start(1, "frostfall", 1)
-		assert(not ok and why == "no spot", "Frostfall Pool isn't open yet")
+		assert(not ok, "a Frostfall mark from the lake")
 		-- Standing at the lake, a Seaport mark is too far away.
 		t.seated = false
 		t.now += 1
@@ -474,6 +494,83 @@ return function(test)
 		assert(last.coins == mythic.coins + 15000 and last.gems == mythic.gems + 25, "the milestone paid with the last fish")
 		local again = catchOne(t, { 0.5, dieFor.common, 0.5, 0.5 })
 		assert(#again.milestones == 0, "not twice")
+	end)
+
+	test("fishing: the 24th fish gives MASTER ANGLER, the Undertow aura (x1.5) and the Reel Rover, once", function()
+		local RollOdds = require("../src/shared/RollOdds")
+		local tier = RollOdds.tierOf("undertow", "auras")
+		assert(tier and tier.luck == 1.5 and RollOdds.AURA_NAMES.undertow == "Undertow", "Undertow x1.5")
+		local t = make({ night = true })
+		local r = Rules.clean(nil)
+		r.rods.starter = true
+		for _, f in Rules.FISH do
+			if f.id ~= "perch" then
+				Rules.add(r, f.id, f.kg[1])
+			end
+		end
+		for _, k in { "spot:seaport", "spot:snapper", "spot:frostfall" } do
+			r.ms[k] = true
+		end
+		t.store["u_1"] = r
+		atMark(t)
+		local odds = Rules.odds(1, true)
+		local got = catchOne(t, { 0.5, odds.junk / 100 + odds.common / 200, 0.0, 0.5 })
+		assert(got and got.fish == "perch", `the perch ({got and got.fish})`)
+		local keys = {}
+		for _, w in got.milestones do
+			keys[w.key] = w
+		end
+		assert(keys["spot:lake"] and keys.master and keys.master.aura == "undertow", "Lake Angler and Master Angler")
+		assert(table.find(t.titles, "Master Angler") and t.auras and #t.auras == 1 and t.auras[1] == "undertow", "title and aura")
+		assert(keys.master.car == "reelrover" and t.cars and #t.cars == 1 and t.cars[1] == "reelrover", "the Reel Rover")
+		-- A record marked done whose aura went missing gets it on the next visit; one that has it doesn't.
+		t.auras = {}
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.auras == 1, "aura handed over again")
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.auras == 1, "not twice")
+		assert(#t.cars == 1, "one Reel Rover, however often catch-up runs")
+		-- Before the car is in the game data, catch-up keeps trying on each visit.
+		t.cars, t.noCar = {}, true
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.cars == 0, "no car yet")
+		t.noCar = false
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.cars == 1 and t.cars[1] == "reelrover", "the car once it exists")
+	end)
+
+	test("fishing: Frostfall Pool's holes are on the ice cave's Frozen Lake, clear of its pedestals", function()
+		local IceCave = require("../src/shared/IceCave")
+		local spot = Rules.spot("frostfall")
+		assert(spot.open and #spot.marks == 4, "four marks")
+		local l, O = IceCave.ROOMS.lake, IceCave.ORIGIN
+		local cx, cz = O.x + l.x, O.z + l.z
+		for i, mk in spot.marks do
+			local d = math.sqrt((mk.x - cx) ^ 2 + (mk.z - cz) ^ 2)
+			assert(d < IceCave.LAKE_R - 6, `mark {i} on the ice`)
+			assert(math.abs(mk.y - (O.y + 1.2)) < 0.01, `mark {i} on the ice's top`)
+			local hx, hy, hz = Rules.landing("frostfall", mk, 1, false)
+			local hd = math.sqrt((hx - cx) ^ 2 + (hz - cz) ^ 2)
+			assert(hd < d and math.abs(math.sqrt((hx - mk.x) ^ 2 + (hz - mk.z) ^ 2) - Rules.HOLE_FROST) < 0.01, `hole {i} just ahead, toward the middle`)
+			assert(math.abs(hy - mk.y) < 0.2, `hole {i}'s water at the ice's top`)
+			for j, other in spot.marks do
+				if j ~= i then
+					assert(math.sqrt((mk.x - other.x) ^ 2 + (mk.z - other.z) ^ 2) > 6, `marks {i} and {j} apart`)
+				end
+			end
+		end
+		local S = Rules.FROSTFALL_SIGN
+		local sd = math.sqrt((S.x - cx) ^ 2 + (S.z - cz) ^ 2)
+		assert(sd > IceCave.LAKE_R + 1 and sd < math.min(l.rx, l.rz), "the sign on the shore, inside the room")
+		assert(#Rules.fishAt("frostfall") == 6, "its six fish")
 	end)
 
 	test("fishing: the record survives encode/decode and junk", function()

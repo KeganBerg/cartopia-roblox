@@ -4314,6 +4314,49 @@ do
 			book = function(userId: number, key: string)
 				Book.mark(userId, key)
 			end,
+			-- MASTER ANGLER's Undertow aura (Lucky Roll's auras record, as the secrets').
+			aura = function(userId: number, id: string): boolean
+				return rolls:grantAura(userId, id)
+			end,
+			hasAura = function(userId: number, id: string): boolean?
+				local rec = rolls.records[userId]
+				return if rec then (rec.auras[id] or 0) > 0 else nil
+			end,
+			-- MASTER ANGLER's Reel Rover into their garage (as the Treasure Hunt's Gold Rush). Owned
+			-- already: nothing. No such car in the game data yet: false, and catch-up tries again.
+			car = function(userId: number, id: string): boolean
+				local data = require(Game.data) :: any
+				local gameStore = require(Game.store).useGame
+				local def = data.carDef(id)
+				if not towns:isOpen(userId) or not def then
+					return false
+				end
+				local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+					for _, c in s.cars or {} do
+						if c.model == id then
+							return "owned"
+						end
+					end
+					local cars = table.clone(s.cars or {})
+					local uid = "f" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#1f6fa8" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
+					s.toast(`🚗 New car: {def.name}!`)
+					return "new"
+				end)
+				if not ok then
+					warn(`[Cartopia] fishing car: {got}`)
+					return false
+				end
+				if got == "new" then
+					saveId(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					if p then
+						push(p, true)
+					end
+				end
+				return true
+			end,
 		})
 	end
 	-- World quest stats with other names here.

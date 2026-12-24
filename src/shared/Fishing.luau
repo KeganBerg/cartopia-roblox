@@ -28,6 +28,7 @@ local Landscape = shared("Landscape")
 local Metro = shared("Metro")
 local Harbour = shared("Harbour")
 local IslandSpots = shared("IslandSpots")
+local IceCave = shared("IceCave")
 
 local Fishing = {}
 
@@ -81,7 +82,7 @@ Fishing.SPOTS = {
 	{ id = "lake", name = "Lakeside Bridge", icon = "🌉", bonus = 1, open = true, marks = {}, title = "Lake Angler", water = Landscape.WATER },
 	{ id = "seaport", name = "Seaport Quay", icon = "⚓", bonus = 1, open = true, marks = {}, title = "Harbour Hand", water = 0 },
 	{ id = "snapper", name = "Snapper Bay", icon = "🏝️", bonus = 1.25, open = true, marks = {}, title = "Reef Ranger", water = 0 },
-	{ id = "frostfall", name = "Frostfall Pool", icon = "❄️", bonus = 1.5, open = false, marks = {}, title = "Ice Fisher", water = 0 },
+	{ id = "frostfall", name = "Frostfall Pool", icon = "❄️", bonus = 1.5, open = true, marks = {}, title = "Ice Fisher", water = 0 },
 } :: { Spot }
 local spotById: { [string]: Spot } = {}
 for _, s in Fishing.SPOTS do
@@ -169,6 +170,31 @@ do
 	local fx, fz = IslandSpots.toWorld(F, 9, 179)
 	Fishing.SNAPPER_SIGN = { x = sx, y = sb.water + SNAPPER_JETTY, z = sz, yaw = math.atan2(-(fx - sx), -(fz - sz)) }
 end
+-- Frostfall Pool: the Frozen Lake in the secret ice cave (shared/IceCave's lake room). Four holes
+-- cut in its ice by the old ice-fishing camp, a mark behind each facing the lake's middle; the
+-- bobber drops into the hole (HOLE_FROST ahead), its dark water drawn just over the ice's top (the
+-- lake's ice is one solid piece, so the hole is a dark disc on it, as the old camp's).
+Fishing.HOLE_FROST = 5
+do
+	local fr = spotById.frostfall
+	local l = IceCave.ROOMS.lake
+	local O = IceCave.ORIGIN
+	local cx, cz = O.x + l.x, O.z + l.z
+	local top = O.y + 1.2 -- the lake ice's top
+	fr.water = top + 0.05
+	local r = IceCave.LAKE_R - 13
+	for _, da in { -0.62, -0.36, 0.36, 0.62 } do
+		local a = math.pi * 0.25 + da
+		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+		-- Facing the lake's middle (a mark looks along -z of its yaw).
+		table.insert(fr.marks, { x = x, y = top, z = z, yaw = math.atan2(-(cx - x), -(cz - z)) })
+	end
+	-- Its sign: on the snowy shore behind the marks, by the old camp, facing the lake.
+	local sa = math.pi * 0.25
+	local sr = IceCave.LAKE_R + 3.5
+	local sx, sz = cx + math.cos(sa) * sr, cz + math.sin(sa) * sr
+	Fishing.FROSTFALL_SIGN = { x = sx, y = O.y, z = sz, yaw = math.atan2(-(cx - sx), -(cz - sz)) }
+end
 -- How close (flat studs) your feet must be to a mark to fish from it, and how far you can wander
 -- off it before fishing stops.
 Fishing.MARK_REACH = 5
@@ -183,7 +209,7 @@ function Fishing.water(spotId: string): number
 	return if s then s.water else Fishing.WATER_Y
 end
 function Fishing.landing(spotId: string, m: Mark, power: number, winter: boolean): (number, number, number)
-	local dist = if winter and spotId == "lake" then Fishing.HOLE_OUT else 9 + 13 * math.clamp(power, 0, 1)
+	local dist = if spotId == "frostfall" then Fishing.HOLE_FROST elseif winter and spotId == "lake" then Fishing.HOLE_OUT else 9 + 13 * math.clamp(power, 0, 1)
 	local fx, fz = -math.sin(m.yaw), -math.cos(m.yaw)
 	return m.x + fx * dist, Fishing.water(spotId), m.z + fz * dist
 end
@@ -286,14 +312,16 @@ Fishing.SHOP = false
 -- ---- Milestones (once each) -----------------------------------------------------------------------
 -- Every fish at a spot: its title, 15,000 coins and 25 gems. 100 fish: HOOKED and 50 gems. All 24
 -- fish: MASTER ANGLER (its aura and the Reel Rover come with the last spot, step 3).
-export type Milestone = { key: string, spot: string?, at: number?, all: boolean?, title: string, coins: number, gems: number }
+export type Milestone = { key: string, spot: string?, at: number?, all: boolean?, title: string, coins: number, gems: number, aura: string?, car: string? }
 Fishing.MILESTONES = {
 	{ key = "spot:lake", spot = "lake", title = "Lake Angler", coins = 15000, gems = 25 },
 	{ key = "spot:seaport", spot = "seaport", title = "Harbour Hand", coins = 15000, gems = 25 },
 	{ key = "spot:snapper", spot = "snapper", title = "Reef Ranger", coins = 15000, gems = 25 },
 	{ key = "spot:frostfall", spot = "frostfall", title = "Ice Fisher", coins = 15000, gems = 25 },
 	{ key = "hooked", at = 100, title = "Hooked", coins = 0, gems = 50 },
-	{ key = "master", all = true, title = "Master Angler", coins = 0, gems = 0 },
+	-- MASTER ANGLER: the Undertow aura and the Reel Rover pickup (Kegan OK'd its model 2026-12-24;
+	-- tools/rollcars). Until a publish puts the car in the game data, catch-up gives it later.
+	{ key = "master", all = true, title = "Master Angler", coins = 0, gems = 0, aura = "undertow", car = "reelrover" },
 } :: { Milestone }
 
 -- ---- Timings -------------------------------------------------------------------------------------

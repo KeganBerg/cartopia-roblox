@@ -289,4 +289,12 @@ export const ROLL_CARS = [
     power: 132, grip: 116, weight: 36, skill: 'smooth', likes: ['diner', 'motel', 'garage'], colors: ['#8e1b1b', '#1f3d2b', '#f2e6c9'],
     shape: { len: 1.46, wid: 0.78, body: 0.2, lift: 0.18, cabinLen: 0.44, cabinH: 0.1, cabinZ: -0.08, taper: 0.7, hood: 0, wheel: 0.17, drop: 0, nose: 0.05, open: true },
   },
+  // Fishing's MASTER ANGLER prize, every one of the 24 fish (Roblox only, shared/Fishing
+  // MILESTONES; Kegan OK'd the model 2026-12-24): the Reel Rover, a fishing pickup with rods on the
+  // roof and a cooler in the bed. PI 120. Never rolled, sold or in a crate; event: nothing sells it.
+  {
+    id: 'reelrover', name: 'Reel Rover', body: 'reelrover', geo: 'reelroverGeo', cls: 'offroad', price: 600000, unlockLevel: 1, event: true,
+    power: 134, grip: 112, weight: 40, skill: 'torque', likes: ['market', 'diner', 'motel'], colors: ['#1f6fa8', '#f4f1e8', '#0f3b5c'],
+    shape: { len: 1.46, wid: 0.8, body: 0.22, lift: 0.15, cabinLen: 0.42, cabinH: 0.18, cabinZ: 0.06, taper: 0.88, hood: 0, wheel: 0.18, drop: 0, nose: 0.03, tyre: 0.15 },
+  },
 ]
