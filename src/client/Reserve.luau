@@ -21,7 +21,9 @@ local Reserve = {}
 local BUDGET = 220 -- parts built a frame
 local FAR = 2600 -- its shape within this of the bank's middle
 
-function Reserve.start()
+-- A landmark laid out by a shared module like shared/Reserve (toWorld, STREET_Y, YAW, pieces(),
+-- NEAR, FINE), built as `name` in the workspace (client/Exchange builds the Diamond Exchange so).
+function Reserve.landmark(Re: any, name: string)
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
 		local world = workspace:WaitForChild("World", math.huge)
@@ -74,7 +76,7 @@ function Reserve.start()
 		end
 
 		local root = Instance.new("Model")
-		root.Name = "MeridianReserve"
+		root.Name = name
 		root.Parent = workspace
 		local models: { [string]: Model? } = {}
 		local lists = { far = farList, near = nearList, fine = fineList }
@@ -112,6 +114,10 @@ function Reserve.start()
 			show("fine", d < Re.FINE and #fineList > 0)
 		end)
 	end)
+end
+
+function Reserve.start()
+	Reserve.landmark(Re, "MeridianReserve")
 end
 
 return Reserve

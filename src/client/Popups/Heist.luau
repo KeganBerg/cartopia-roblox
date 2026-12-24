@@ -131,7 +131,8 @@ local function planCard(ctx: any, info: any, pick: number?)
 		end
 	end
 	local inCrew = info.crew ~= nil
-	local CW = 360
+	-- (Three tabs need a wider card.)
+	local CW = if #list > 2 then 450 else 360
 	local rows = math.min(#lobbies, 2)
 	-- (More than one heist offered: a tab for each along the top, its icon and short name.)
 	local tabs = if #list > 1 then 56 else 0
@@ -148,12 +149,15 @@ local function planCard(ctx: any, info: any, pick: number?)
 	end
 	Ui.closeButton({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(38, 38), ZIndex = 8, Parent = face }, close)
 	if tabs > 0 then
-		local tw = 130
-		local n = math.min(#list, 2)
+		local n = math.min(#list, 3)
+		local tw = if n > 2 then 116 else 130
 		for i = 1, n do
 			local e = list[i]
 			local ed = Heists.BY_ID[e.id]
-			local short = if e.id == "corner" then "CORNER BANK" elseif e.id == "reserve" then "RESERVE" else string.upper(ed.name)
+			local short = if e.id == "corner" then (if n > 2 then "CORNER" else "CORNER BANK")
+				elseif e.id == "reserve" then "RESERVE"
+				elseif e.id == "diamond" then "DIAMONDS"
+				else string.upper(ed.name)
 			Kit.button(face, `{ed.icon} {short}`, (i - (n + 1) / 2) * (tw + 12) - 28, 14, tw, 40, if i == planPick then "garage" else "grey", function()
 				if i ~= planPick then
 					pcall(Sfx.click)
@@ -210,7 +214,11 @@ local function planCard(ctx: any, info: any, pick: number?)
 	if inCrew then
 		label, kind, go = "IN A CREW", "grey", function() end
 	elseif h.locked then
-		label, kind, go = "🔒 LOCKED", "grey", function() end
+		-- (What it waits on: escapes from the heist before it, as a count.)
+		local need = h.need
+		local nd = need and Heists.BY_ID[need.id]
+		label = if nd then `🔒 {nd.icon} {need.have}/{need.of}` else "🔒 LOCKED"
+		kind, go = "grey", function() end
 	elseif (h.wait or 0) > 0 then
 		label, kind, go = `⏱ {clock(h.wait)}`, "grey", function() end
 	elseif h.busy then
@@ -572,7 +580,15 @@ function HeistHud.make(root: Instance, ctx: any): any
 			return
 		end
 		if not v.hacked then
-			c.line.Text = if v.site == "reserve" then "🔌 Hack the panel by the dock" else "🔌 Hack the alarm panel"
+			c.line.Text = if v.site == "reserve" or v.site == "exchange" then "🔌 Hack the panel by the dock" else "🔌 Hack the alarm panel"
+		elseif v.site == "exchange" and v.vault ~= "open" then
+			-- (The keys: one each side of the cage, turned together.)
+			local turned = v.keys or {}
+			if turned[1] or turned[2] then
+				c.line.Text = "🔑 Turn the other key, quick!"
+			else
+				c.line.Text = "🔑 Jump the lasers, turn both keys"
+			end
 		elseif v.site == "reserve" and not looped and v.vault ~= "open" and not v.drill then
 			c.line.Text = "📺 Loop the cameras, then drill"
 		elseif v.vault ~= "open" and not v.drill then
@@ -679,6 +695,10 @@ local NOTES = {
 	loop = "📺 Cameras looped! They're blind for a while",
 	guard = "👮 A guard saw you! The alarm's going off",
 	camera = "📷 A camera saw you! The alarm's going off",
+	laser = "🔴 You hit a laser! The alarm's going off",
+	key = "🔑 Key turned! Turn the other one together",
+	hackedKeys = "🔌 Panel hacked! Jump the lasers to the keys",
+	keysFirst = "🔑 Turn both keys at the same time",
 }
 
 function HeistHud.start(ctx: any)

@@ -53,7 +53,7 @@ export type Def = {
 Heists.LIST = {
 	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 0.5, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
 	{ id = "reserve", name = "Meridian Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = true },
-	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = false },
+	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = true },
 } :: { Def }
 Heists.BY_ID = {} :: { [string]: Def }
 for _, d in Heists.LIST do
@@ -217,6 +217,7 @@ export type Spots = {
 	face: number?, -- the vault door's front face, at b (the drill's bit reaches it)
 	monitors: { a: number, y: number, b: number }?, -- the security room's screens (LOOP)
 	floor: number?, -- the floor's height over the street (0 in a bank shop)
+	keys: { { a: number, y: number, b: number } }?, -- the Diamond Exchange's two key switches (no drill)
 }
 
 -- The spots in a bank `w` wide (Interiors' bank: vault at a = -W/2 + 7 on the back wall, the teller
@@ -267,6 +268,8 @@ function Heists.site(id: string, t: number): Bank?
 		return Heists.cornerBank(t)
 	elseif id == "reserve" then
 		return Heists.reserveSite()
+	elseif id == "diamond" then
+		return Heists.exchangeSite()
 	end
 	return nil
 end
@@ -293,10 +296,93 @@ function Heists.reserveSpots(bags: number): Spots
 	return out
 end
 
+---------------------------------------------------------------------------------------------------
+-- The Diamond Exchange (shared/Exchange): its laser hall and its two keys. No drill: the vault's
+-- cage opens when both keys are turned together, by two of the crew.
+
+Heists.KEY_WINDOW = 1.5 -- seconds between the two keys' turns: closer, the cage's gate goes up
+Heists.LASER_NEAR = 0.9 -- studs from a beam's line that a body touches it
+
+function Heists.exchangeSite(): Bank
+	local Exchange = shared("Exchange")
+	local x, z = Exchange.toWorld(0, 0)
+	local vx, vz = Exchange.toWorld(Exchange.VAN.a, Exchange.VAN.l)
+	return { key = "exchange", seed = 380006, name = "Diamond Exchange", district = "financial", x = x, y = Exchange.STREET_Y, z = z, yaw = Exchange.YAW, w = 0, cx = vx, cy = Exchange.STREET_Y + Exchange.PLAZA, cz = vz, site = "exchange" }
+end
+
+-- The Exchange's spots (block a, l; y over the street).
+function Heists.exchangeSpots(bags: number): Spots
+	local Exchange = shared("Exchange")
+	local EP = Exchange.P
+	local K = Exchange.KEYS
+	local C = Exchange.CAGE
+	local out: Spots = {
+		-- (The cage's gate: where the bags are put back if dropped, the vault "door".)
+		vault = { a = (C.gate0 + C.gate1) / 2, y = EP + 7.5, b = C.l1, r = 8 },
+		hinge = C.gate0,
+		panel = { a = 56, y = EP + 5, b = Exchange.L0 - 1.9 },
+		-- (No drill here: its spot is the first key's, never used.)
+		drill = { a = K[1].a, y = EP + 4, b = K[1].l - 2.4 },
+		bags = {},
+		door = { a = 46, b = -58, y = EP },
+		floor = EP,
+		keys = { { a = K[1].a, y = EP + 4, b = K[1].l - 2.4 }, { a = K[2].a, y = EP + 4, b = K[2].l - 2.4 } },
+	}
+	-- Two rows of seven in the cage, behind its gate (clear of the shelves, the sorting table and
+	-- the drawers).
+	for k = 0, bags - 1 do
+		local row, col = k // 7, k % 7
+		table.insert(out.bags, { a = -47 + col * 3, b = -41 + row * 3.5 })
+	end
+	return out
+end
+
+-- Where laser z is at time t (seconds into the heist): its a, or nil while it's off.
+function Heists.laserAt(z: { [string]: any }, t: number): number?
+	if z.kind == "blink" then
+		local x = (t + (z.phase or 0)) % (z.on + z.off)
+		return if x < z.on then z.a else nil
+	elseif z.kind == "sweep" then
+		return z.a0 + (z.a1 - z.a0) * (1 - math.cos(2 * math.pi * t / z.period)) / 2
+	end
+	return z.a
+end
+
+-- Whether moving from (a0, l0) to (a1, l1) through the laser hall, the body's root `rh0`..`rh1`
+-- over the floor (3 standing), touches a beam that's on at time t. A body spans 3 under its root to
+-- 2 over it, so a low beam is jumped and a blinking one gone through while it's off.
+function Heists.laserHit(t: number, a0: number, l0: number, rh0: number, a1: number, l1: number, rh1: number): boolean
+	local Exchange = shared("Exchange")
+	if Exchange.room(a0, l0) ~= "lasers" and Exchange.room(a1, l1) ~= "lasers" then
+		return false
+	end
+	for _, z in Exchange.lasers() do
+		local la = Heists.laserAt(z, t)
+		if la then
+			local rh: number? = nil
+			if math.abs(a1 - la) < Heists.LASER_NEAR then
+				rh = rh1
+			elseif (a0 - la) * (a1 - la) < 0 then
+				local f = (la - a0) / (a1 - a0)
+				local lc = l0 + (l1 - l0) * f
+				if Exchange.room(la, lc) == "lasers" then
+					rh = rh0 + (rh1 - rh0) * f
+				end
+			end
+			if rh and z.h > rh - 3 and z.h < rh + 2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- The spots for a heist at this bank.
 function Heists.spotsAt(bank: Bank, bags: number): Spots
 	if bank.site == "reserve" then
 		return Heists.reserveSpots(bags)
+	elseif bank.site == "exchange" then
+		return Heists.exchangeSpots(bags)
 	end
 	return Heists.spots(bank.w, bags)
 end
@@ -563,6 +649,18 @@ function Heists.unlocked(rec: Record, d: Def): boolean
 		end
 	end
 	return true
+end
+
+-- What a locked heist still waits on: the first heist it needs more of, how many done of how many.
+function Heists.need(rec: Record, d: Def): { id: string, have: number, of: number }?
+	local needs: { [string]: number } = d.needs or {}
+	for _, e in Heists.LIST do
+		local n = needs[e.id]
+		if n and (rec.done[e.id] or 0) < n then
+			return { id = e.id, have = rec.done[e.id] or 0, of = n }
+		end
+	end
+	return nil
 end
 
 -- A record after rolling out on heist `id` at `t`.
