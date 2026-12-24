@@ -295,10 +295,25 @@ function Prize.milestone(ctx: any, ms: any, done: () -> ())
 	end
 	local spot = string.match(ms.key or "", "^spot:(%w+)$")
 	local s = spot and Rules.spot(spot)
+	-- MASTER ANGLER: the aura is the hero (its orb turning, its name and luck under it).
+	local hero: any = nil
+	if ms.aura then
+		local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+		local t = RollOdds.tierOf(ms.aura, "auras")
+		hero = {
+			name = `{RollOdds.AURA_NAMES[ms.aura] or ms.aura} Aura{if t and t.luck then ` (x{t.luck} luck)` else ""}`,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local SecretPrize = require(script.Parent.SecretPrize) :: any
+				local _, conn = SecretPrize.orb(box, ms.aura, math.min(w, h) - 30, UDim2.fromScale(0.5, 0.5))
+				return conn
+			end,
+		}
+	end
 	return Jackpot.show(ctx, {
-		head = if s then `Every {s.name} fish!` else "100 fish caught!",
+		head = if s then `Every {s.name} fish!` elseif ms.key == "master" then "All 24 fish!" else "100 fish caught!",
 		banner = Jackpot.BANNER.gold,
-		gems = if (ms.gems or 0) > 0 then ms.gems else nil,
+		hero = hero,
+		gems = if hero == nil and (ms.gems or 0) > 0 then ms.gems else nil,
 		tiles = tiles,
 		button = "Awesome!",
 		sound = Sfx.win,

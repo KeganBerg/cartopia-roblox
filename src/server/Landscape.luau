@@ -708,6 +708,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	FishingDeck.buildSeaport(folder)
 	FishingDeck.buildSnapper(folder)
 	FishingDeck.buildBoard(folder)
+	FishingDeck.buildFrostfall(folder)
 	rimWall(folder)
 	oldRoad(folder, season)
 	task.spawn(function()

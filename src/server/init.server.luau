@@ -4314,6 +4314,14 @@ do
 			book = function(userId: number, key: string)
 				Book.mark(userId, key)
 			end,
+			-- MASTER ANGLER's Undertow aura (Lucky Roll's auras record, as the secrets').
+			aura = function(userId: number, id: string): boolean
+				return rolls:grantAura(userId, id)
+			end,
+			hasAura = function(userId: number, id: string): boolean?
+				local rec = rolls.records[userId]
+				return if rec then (rec.auras[id] or 0) > 0 else nil
+			end,
 		})
 	end
 	-- World quest stats with other names here.
