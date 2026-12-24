@@ -361,7 +361,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		label("Track", { Text = string.upper(track.name), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -120, 0, 20), TextColor3 = SOFT, TextTruncate = Enum.TextTruncate.AtEnd })
 		label("Laps", { Text = `{laps} {if laps == 1 then "LAP" else "LAPS"}`, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10), Size = UDim2.fromOffset(100, 20), TextColor3 = SOFT })
 		label("Count", { Text = "", TextSize = 44, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 46), Stroke = 2.5, Shadow = 2 })
-		local line = if prize then `🏆 1ST WINS {money(prize)}   START {string.upper(LapRace.ordinal(spec.me))}` else `START {string.upper(LapRace.ordinal(spec.me))}`
+		local line = if prize and prize > 0 then `🏆 1ST WINS {money(prize)}   START {string.upper(LapRace.ordinal(spec.me))}` else `START {string.upper(LapRace.ordinal(spec.me))}`
 		label("Do", { Text = line, Body = true, Weight = "heavy", TextSize = 16, Position = UDim2.fromOffset(10, 86), Size = UDim2.new(1, -20, 0, 20), TextColor3 = GOLD })
 	end
 

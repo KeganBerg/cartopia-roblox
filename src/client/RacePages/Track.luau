@@ -137,8 +137,18 @@ local function ready(api: any, info: any, t: any)
 	if t.stars then
 		table.insert(lines, `⭐ {string.format("%.1f", t.stars)}`)
 	end
+	table.insert(lines, 1, "VS 5 AI")
 	local prize = if t.mine or (info.left or 0) <= 0 then nil else info.prize
-	api.start("track", { code = t.code }, { title = t.name, lines = lines, prize = prize })
+	api.start("track", { code = t.code }, {
+		title = t.name,
+		lines = lines,
+		prize = prize,
+		-- The Ready card's other side: the track's own map and who built it (client/RaceMenu).
+		chips = { if t.mine then "🛠️ YOURS" else `🛠️ {t.maker or "Player"}` },
+		draw = function(into: Frame, w: number, h: number)
+			picture(into, t.p, t.th, w, h)
+		end,
+	})
 end
 
 local function draw(page: Frame, api: any, info: any, reload: () -> ())
@@ -204,7 +214,7 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 	local tw = math.floor((W - 14 - G * (cols - 1)) / cols)
 	local short = H < 320
 	local picH = if short then 96 else 132
-	local TH = picH + 104
+	local TH = picH + 90
 	for i, t in tracks do
 		local c, r = (i - 1) % cols, (i - 1) // cols
 		local shadow, face = Ui.shadowed({ Name = `Track{t.code}`, Position = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), Size = UDim2.fromOffset(tw, TH) }, { radius = 18, stroke = 3, drop = 5, dark = 0.35, class = "TextButton", color = Ui.WHITE })

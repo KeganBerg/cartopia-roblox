@@ -1502,11 +1502,22 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local them = K.tile({ pos = UDim2.fromOffset(W - cw, 0), size = UDim2.fromOffset(cw, ch) }, "Them", nil)
 		local mc = BURST[p.mode] or BURST.quick
 		K.tag(them, if bossCi then "CHAPTER BOSS" elseif info.rival then "RIVAL" else string.upper((PAGES[p.mode] and PAGES[p.mode].title) or "RACE"), mc[1])
-		local themBottom = if info.rival and info.rival.pi then TITLE_BOTTOM else PAD
+		local themBottom = if (info.rival and info.rival.pi) or info.chips then TITLE_BOTTOM else PAD
 		local _, _, themH = K.title(them, info.title or ((PAGES[p.mode] and PAGES[p.mode].title) or "Race"), if small then 20 else 24, cfw - 2 * PAD, themBottom)
-		K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+		if info.draw then
+			-- A race with its own picture (a player's track: its map), framed in the burst's room.
+			K.burst(them, { c = mc, w = cfw, h = cfh, cars = {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+			local face = them
+			local top, bottom = PAD + 34, cfh - themBottom - themH - 8
+			local pic = Ui.new("Frame", { Name = "Picture", Position = UDim2.fromOffset(PAD, top), Size = UDim2.fromOffset(cfw - 2 * PAD, math.max(bottom - top, 40)), ClipsDescendants = true, ZIndex = 10, Parent = face }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
+			info.draw(pic, cfw - 2 * PAD, math.max(bottom - top, 40))
+		else
+			K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+		end
 		if info.rival and info.rival.pi then
 			K.chips(them, { `PI {info.rival.pi}` }, cfw - 2 * PAD)
+		elseif info.chips then
+			K.chips(them, info.chips, cfw - 2 * PAD)
 		end
 		-- The prize, the fuel and where in its series this race is.
 		local row = Ui.new("Frame", { Name = "Facts", Position = UDim2.fromOffset(0, ch + G - 4), Size = UDim2.new(1, 0, 0, chipsH), BackgroundTransparency = 1, ZIndex = 20, Parent = page }, {

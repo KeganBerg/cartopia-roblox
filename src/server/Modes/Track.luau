@@ -122,7 +122,8 @@ function Track.start(self: any, _s: any, arg: any, _car: any, myPi: number, user
 	return {
 		rival = {
 			id = `track-{code}`,
-			name = pub.n or "Track maker",
+			-- (On your own track the lead car isn't named after you: you'd race yourself.)
+			name = if mine then car.name else (pub.n or "Track maker"),
 			carName = car.name,
 			model = car.id,
 			color = car.colors[rng:NextInteger(1, #car.colors)],
