@@ -139,6 +139,8 @@ ExplorerBook.PAGES = {
 	place("treehouse", "The Treehouse", "🌳", "Up a giant tree on the Jungle Trail, with a zipline"),
 	place("emeraldfalls", "Emerald Falls", "💦", "Where the Jungle Trail passes under Mount Ember"),
 	place("airstrip", "Mango Key Airfield", "✈️", "A grass runway off the Coast Road on Mango Key's north side"),
+	place("plantation", "Coconut Plantation", "🥥", "A coconut farm off the Coast Road on Mango Key's east side"),
+	place("buggydunes", "Buggy Dunes", "🏁", "Sand dunes by the Coast Road on Mango Key's north shore"),
 	place("fishing", "Lakeside Fishing", "🎣", "A fishing deck on the long bridge over the lake"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),

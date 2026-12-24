@@ -72,7 +72,9 @@ return function(test)
 			local r = Island.shore(th)
 			local inside = Island.sample(Island.X + math.cos(th) * (r - 30), Island.Z + math.sin(th) * (r - 30))
 			local outside = Island.sample(Island.X + math.cos(th) * (r + 60), Island.Z + math.sin(th) * (r + 60))
-			assert(outside.h < Island.WATER, `out past the shore at {k} is dry ({outside.h})`)
+			-- (Buggy Dunes is built out over the shallows, past the natural shore.)
+			local ox, oz = Island.X + math.cos(th) * (r + 60), Island.Z + math.sin(th) * (r + 60)
+			assert(outside.h < Island.WATER or Island.inDunes(ox, oz, 30), `out past the shore at {k} is dry ({outside.h})`)
 			assert(inside.h > Island.WATER - 1, `just inside the shore at {k} is under water ({inside.h})`)
 			if inside.mat == "Sand" then
 				beaches += 1
@@ -1122,6 +1124,140 @@ return function(test)
 			local p = Places.at(c[1], c[2])
 			assert(p and p.id == "airstrip", `the airfield's banner says {p and p.id or "nothing"}`)
 		end
+	end)
+
+	test("island: the coconut plantation has neat rows of palms, a farmhouse, a drying shed and a loaded pickup", function()
+		local P, F = Island.PLANTATION, Island.PLANTATION_FRAME
+		-- Flat ground, a strip of earth under each row, clear of jungle, cover and coast palms.
+		for u = -P.field.w / 2 + 5, P.field.w / 2 - 5, 15 do
+			for v = P.field.v - P.field.d / 2 + 3, P.field.v + P.field.d / 2 - 3, 7 do
+				local x, z = Island.frameWorld(F, u, v)
+				local s = Island.sample(x, z)
+				assert(math.abs(s.h - P.y) < 0.01, `the field at {u},{v} is at {s.h}`)
+				assert(not Jungle.clear(x, z, 0), `jungle or cover may grow in the plantation at {u},{v}`)
+				assert(Island.road(x, z, Island.ROAD_HALF + 20) == nil, `the plantation at {u},{v} is by the road`)
+			end
+		end
+		for _, rv in P.rows do
+			local x, z = Island.frameWorld(F, 0, rv)
+			assert(Island.sample(x, z).mat == "Ground", `no earth under the row at {rv}`)
+		end
+		for _, p in Coast.palms() do
+			assert(Island.plantation(p.x, p.z) > 10, `a coast palm stands in the plantation at {p.x},{p.z}`)
+		end
+		local seen: { [string]: number } = {}
+		local rows = 0
+		for _, sp in Sites.spots() do
+			if sp.kind == "plantation" or sp.kind == "palmrow" then
+				local pieces = sp.make()
+				sane(sp.kind, pieces)
+				for _, p in pieces do
+					seen[p.n] = (seen[p.n] or 0) + 1
+				end
+				if sp.kind == "palmrow" then
+					rows += 1
+				end
+			end
+		end
+		assert(rows == #P.rows, `{rows} rows of palms`)
+		assert((seen.PalmHeart or 0) >= 40, `only {seen.PalmHeart or 0} palms in the plantation`)
+		for _, n in { "HouseWalls", "HouseRoofSlope", "VerandaRail", "HouseDoor", "RainTank", "ShedRoofTin", "RackTray", "CopraHalf", "CopraSack", "TruckCab", "TruckTyre", "TruckCoconut", "CoconutPile", "BarrowTray", "FenceRail", "FarmSign", "LadderRung" } do
+			assert(seen[n], `the plantation has no {n}`)
+		end
+		assert(seen.TruckCoconut >= 15, "the pickup isn't full of coconuts")
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		assert(pages["place:plantation"], "no Explorer's Book page for the plantation")
+		for _, c in { { 0, P.field.v }, { 40, P.yard.v } } do
+			local x, z = Island.frameWorld(F, c[1], c[2])
+			local p = Places.at(x, z)
+			assert(p and p.id == "plantation", `the plantation's banner says {p and p.id or "nothing"}`)
+		end
+	end)
+
+	test("island: Buggy Dunes has big dunes, a smooth flagged loop with jumps, tyre walls, a gate and a grandstand", function()
+		local D, F = Island.DUNES, Island.DUNES_FRAME
+		local L = D.loop
+		-- The dunes rise well over the sand plateau somewhere, and it's all sand, above the sea.
+		local tallest = -math.huge
+		for u = D.u0 + 10, D.u1 - 10, 6 do
+			for v = D.v0 + 10, D.v1 - 25, 6 do
+				local x, z = Island.frameWorld(F, u, v)
+				local s = Island.sample(x, z)
+				assert(s.mat == "Sand", `the dunes at {u},{v} are {s.mat}`)
+				assert(s.h > Island.WATER + 1, `the dunes at {u},{v} are under water`)
+				assert(not Jungle.clear(x, z, 0), `plants may grow in the dunes at {u},{v}`)
+				tallest = math.max(tallest, s.h)
+			end
+		end
+		assert(tallest > D.y + 10, `the tallest dune is only {tallest - D.y} over the plateau`)
+		-- The loop is smooth enough to drive: no steep step between points 3 studs apart, except
+		-- off the kickers' lips.
+		local a = -math.pi / 2
+		local last
+		while a < 3 * math.pi / 2 do
+			local u, v, tu, tv = Island.duneLoopAt(a)
+			local x, z = Island.frameWorld(F, u, v)
+			local h = Island.sample(x, z).h
+			local nearJump = false
+			for _, ja in D.jumps do
+				local ju, jv = Island.duneLoopAt(ja)
+				if math.sqrt((u - ju) ^ 2 + (v - jv) ^ 2) < D.jump.len + 8 then
+					nearJump = true
+				end
+			end
+			if last and not nearJump then
+				assert(math.abs(h - last) < 2.2, `the loop jumps {h - last} at angle {a}`)
+			end
+			last = h
+			local speed = math.sqrt((L.ru * math.sin(a)) ^ 2 + (L.rv * math.cos(a)) ^ 2)
+			a += 3 / speed
+		end
+		-- Each kicker stands up off the loop.
+		for _, ja in D.jumps do
+			local u, v, tu, tv = Island.duneLoopAt(ja)
+			local x, z = Island.frameWorld(F, u - tu * 1, v - tv * 1)
+			local x2, z2 = Island.frameWorld(F, u - tu * (D.jump.len + 6), v - tv * (D.jump.len + 6))
+			assert(Island.sample(x, z).h - Island.sample(x2, z2).h > D.jump.h * 0.6, `the kicker at {ja} is flat`)
+		end
+		-- The way in: no sea wall across the gate.
+		for _, sp in Coast.spots() do
+			if sp.kind ~= "roadside" then
+				continue
+			end
+			local c, s = math.cos(sp.yaw), math.sin(sp.yaw)
+			for _, p in sp.make() do
+				if p.n == "StoneWall" then
+					local wx, wz = sp.x + p.u * c + p.v * s, sp.z - p.u * s + p.v * c
+					assert(not Island.duneGate(wx, wz), "a sea wall stands across Buggy Dunes' gate")
+				end
+			end
+		end
+		local seen: { [string]: number } = {}
+		for _, sp in Sites.spots() do
+			if sp.kind == "dunes" or sp.kind == "duneloop" or sp.kind == "dunegrass" then
+				local pieces = sp.make()
+				sane(sp.kind, pieces)
+				for _, p in pieces do
+					seen[p.n] = (seen[p.n] or 0) + 1
+				end
+			end
+		end
+		for _, n in { "GateSign", "GateTyre", "Chequer", "GantryPole", "StandRiser", "StandBench", "StandCanopy", "StandSign", "Flag", "FlagPole", "Tyre", "JumpCone", "JumpSign", "DuneGrass" } do
+			assert(seen[n], `Buggy Dunes has no {n}`)
+		end
+		assert(seen.Flag >= 30 and seen.Tyre >= 60, `only {seen.Flag} flags and {seen.Tyre} tyres`)
+		assert(seen.JumpSign == #D.jumps, "a jump has no sign")
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		assert(pages["place:buggydunes"], "no Explorer's Book page for Buggy Dunes")
+		local x, z = Island.frameWorld(F, 0, L.v)
+		local p = Places.at(x, z)
+		assert(p and p.id == "buggydunes", `the dunes' banner says {p and p.id or "nothing"}`)
 	end)
 
 	test("island: Port Sol's lighthouse stands tall over the harbour, its door and windows at player size", function()

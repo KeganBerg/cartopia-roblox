@@ -234,7 +234,17 @@ do
 		local x, z = Island.frameWorld(F, 0, A.v)
 		table.insert(Places.LIST, at + 5, { id = "airstrip", name = "Mango Key Airfield", sub = "A grass runway, a hangar and a seaplane", icon = "✈️", x = x, z = z, warp = false, pin = false })
 	end
-	table.insert(Places.LIST, at + 6, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	do
+		local F, P = Island.PLANTATION_FRAME, Island.PLANTATION
+		local x, z = Island.frameWorld(F, 0, P.field.v)
+		table.insert(Places.LIST, at + 6, { id = "plantation", name = "Coconut Plantation", sub = "Rows of palms and a farm full of coconuts", icon = "🥥", x = x, z = z, warp = false, pin = false })
+	end
+	do
+		local F, D = Island.DUNES_FRAME, Island.DUNES
+		local x, z = Island.frameWorld(F, 0, D.loop.v)
+		table.insert(Places.LIST, at + 7, { id = "buggydunes", name = "Buggy Dunes", sub = "Sand dunes with jumps and a loop to race round", icon = "🏁", x = x, z = z, warp = false, pin = false })
+	end
+	table.insert(Places.LIST, at + 8, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -365,6 +375,12 @@ TESTS.airstrip = function(x: number, z: number, m: number): boolean
 	local J = shared("IslandSites").JETTY
 	local u, v = Island.frameLocal(Island.AIRSTRIP_FRAME, x, z)
 	return math.abs(u - J.u) <= 26 + m and v >= J.v0 - 14 - m and v <= J.v1 + 20 + m
+end
+TESTS.plantation = function(x: number, z: number, m: number): boolean
+	return Island.plantation(x, z) <= 12 + m
+end
+TESTS.buggydunes = function(x: number, z: number, m: number): boolean
+	return Island.inDunes(x, z, 4 + m)
 end
 TESTS.jungleruins = function(x: number, z: number, m: number): boolean
 	local R = shared("IslandJungle").RUINS

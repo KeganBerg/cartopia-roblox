@@ -114,10 +114,10 @@ local COCONUT = "#5a3f22"
 -- A coconut palm standing at (u, y, v): its ringed trunk leaning and curving up (lean toward the
 -- angle `toward`, in the frame), a crown of drooping fronds, coconuts under them. seed varies it.
 -- Near: about 22 parts; mid: 6 (two trunk pieces and four fronds); fine: the coconuts.
-function Kit.palm(out: Out, u: number, y: number, v: number, seed: number, toward: number?, scale: number?)
+function Kit.palm(out: Out, u: number, y: number, v: number, seed: number, toward: number?, scale: number?, leanBy: number?)
 	local k = scale or (0.85 + 0.35 * hash(seed, 1))
 	local height = (24 + 10 * hash(seed, 2)) * k
-	local lean = (0.12 + 0.22 * hash(seed, 3))
+	local lean = leanBy or (0.12 + 0.22 * hash(seed, 3))
 	local dir = toward or hash(seed, 4) * math.pi * 2
 	local du, dv = math.sin(dir), math.cos(dir)
 	-- The trunk: a gentle curve, leaning more toward the top (offset grows as t^1.6).

@@ -344,7 +344,7 @@ local function clear(x: number, z: number, room: number): boolean
 	if Spots.covers(x, z, 6) then
 		return false
 	end
-	if Island.airstrip(x, z) < 8 + room then
+	if Island.airstrip(x, z) < 8 + room or Island.plantation(x, z) < 6 + room or Island.inDunes(x, z, 4 + room) then
 		return false
 	end
 	return true

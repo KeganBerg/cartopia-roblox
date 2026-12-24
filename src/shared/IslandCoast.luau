@@ -81,8 +81,8 @@ function Coast.palms(): { Palm }
 			if Spots.covers(x, z, 8) then
 				continue -- (the coast spots plant their own: shared/IslandSpots)
 			end
-			if Island.airstrip(x, z) < 14 then
-				continue -- (the airstrip keeps clear: shared/IslandSites)
+			if Island.airstrip(x, z) < 14 or Island.plantation(x, z) < 14 or Island.inDunes(x, z, 10) then
+				continue -- (the airstrip, the plantation and the dunes keep clear: shared/IslandSites)
 			end
 			if Island.jungleWeight(x, z) > 0.45 then
 				continue -- (the jungle plants its own: shared/IslandJungle)
@@ -219,8 +219,8 @@ local function roadside(k0: number, k1: number, mx: number, mz: number): { Piece
 		if lk < 5 then
 			continue
 		end
-		-- (No wall across a coast spot's way in, nor a sign in front of its arch.)
-		if Spots.covers(a.x + a.nx * (half + 3), a.z + a.nz * (half + 3), 10) then
+		-- (No wall across a coast spot's way in or Buggy Dunes' gate, nor a sign in front of its arch.)
+		if Spots.covers(a.x + a.nx * (half + 3), a.z + a.nz * (half + 3), 10) or Island.duneGate(a.x + a.nx * (half + 3), a.z + a.nz * (half + 3), 6) then
 			continue
 		end
 		-- Walls in runs of 9 points with 3-point gaps; only where the ground falls away seaward
