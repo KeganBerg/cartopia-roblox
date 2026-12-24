@@ -444,6 +444,14 @@ local function nearGlows(eye: Vector3)
 		near, out = -1, -1
 	end
 	for part, e in entries do
+		if part.Parent == nil then
+			-- (A tower destroyed or taken out of the world whose tag-removed signal hasn't reached
+			-- remove yet: a destroyed part's Parent is locked, so hanging a picture on it threw
+			-- "Parent property of LitWindows is locked". Forget it; it comes back through add if
+			-- it returns to the world.)
+			remove(part)
+			continue
+		end
 		local d = (part.Position - eye).Magnitude - e.radius
 		for _, fr in e.faces do
 			if fr.far == nil then
