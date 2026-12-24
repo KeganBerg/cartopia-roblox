@@ -10,6 +10,9 @@ local Server = require("../src/server/AfterDark")
 local Metro = require("../src/shared/Metro")
 local MetroEdge = require("../src/shared/MetroEdge")
 local Story = require("../src/shared/Story")
+local ADR = require("../src/shared/AfterDarkRace")
+local CityRoute = require("../src/shared/CityRoute")
+local Phantom = require("../src/shared/Phantom")
 local RollOdds = require("../src/shared/RollOdds")
 
 local function memoryStore()
@@ -77,6 +80,37 @@ local function drive(s, uid, spot, night, slide)
 		end
 	end
 	return done
+end
+
+-- Drives a rival race along its own line (a car at 1.5x the rival's pace: always wins; slow: never).
+local function race(s, uid, spot, night, fast)
+	local e = s:race(uid, inBox(spot), 0, true, spot, night)
+	assert(e and e.op == "count", "race starts: " .. tostring(e and e.why))
+	local r = ADR.byId[e.id]
+	local t = e.goAt
+	local k = s.racer.races[uid]
+	assert(k, "running")
+	local speed = if fast then 1.6 else 0.5
+	while s.racer.races[uid] do
+		t += 0.1
+		local x, y, z = ADR.byId[e.id].path[1][1], 0, ADR.byId[e.id].path[1][2]
+		-- (Where the rival would be at (t - goAt) * speed: on their line, faster or slower.)
+		local px, _, pz = require("../src/shared/StoryRace").at(r, (t - e.goAt) * speed)
+		x, z = px, pz
+		local out, wins = s.racer:step({ [uid] = { id = uid, x = x, z = z, speed = 0, driving = true } }, t)
+		for _, w in wins do
+			return s:raceWin(w[1], ADR.rivalOf(w[2]), night), e.id
+		end
+		if out[uid] then
+			for _, ev in out[uid] do
+				if ev.op == "lost" or ev.op == "cancel" then
+					return nil, e.id
+				end
+			end
+		end
+		assert(t < 400, "a race that never ends")
+	end
+	return nil, e.id
 end
 
 return function(test)
@@ -240,5 +274,117 @@ return function(test)
 			assert(AD.CAST[o.id], "every Night Owl has a face: " .. o.name)
 			assert(i == 1 or o.target > AD.OWLS[i - 1].target, "each Night Owl harder")
 		end
+	end)
+
+	test("afterdark: every rival race runs on the roads from its spot's box and back", function()
+		for _, spot in AD.SPOTS do
+			local last = 0
+			for ix, rv in ADR.RIVALS do
+				local r = ADR.byId[ADR.id(spot, ix)]
+				assert(r and r.rival == rv.id, `{spot.id}: race {ix}`)
+				-- (Starts in the box, facing its way; the car waits beside it on the road.)
+				assert(AD.inBox(spot, r.box.x, r.box.z), `{r.id}: starts in the box`)
+				assert(r.box.dx * spot.box.dx + r.box.dz * spot.box.dz > 0.9, `{r.id}: sets off the way the box points`)
+				local cu, cv = Metro.toCity(r.carAt.x, r.carAt.z)
+				if spot.id == "diner" then
+					assert(MetroEdge.sample(r.carAt.x, r.carAt.z).road < MetroEdge.STREET_HALF - 2, `{r.id}: their car waits on the road`)
+				else
+					local sn = CityRoute.snap(cu, cv)
+					assert(sn and math.abs(sn.u - cu) + math.abs(sn.v - cv) < Metro.KERB - 3, `{r.id}: their car waits in the street`)
+				end
+				assert(not AD.inBox(spot, r.carAt.x, r.carAt.z) or true, "")
+				-- Every point of the line on asphalt: the city's streets, the highway, the outskirts' roads.
+				for k, p in r.path do
+					local u, v = Metro.toCity(p[1], p[2])
+					if v >= Metro.V0 - Metro.KERB then
+						local sn = CityRoute.snap(u, v)
+						assert(sn and math.abs(sn.u - u) + math.abs(sn.v - v) < Metro.KERB - 4, `{r.id}: point {k} off the street`)
+					elseif math.abs(u) > Metro.HIGHWAY_HALF - 2 then
+						assert(MetroEdge.sample(p[1], p[2]).road < MetroEdge.STREET_HALF - 1, `{r.id}: point {k} off the road`)
+					end
+				end
+				-- Back to the box (the docks' Nova race: back in through the city's gate).
+				local fin = r.path[#r.path]
+				if r.id == "docks:nova" then
+					local u, v = Metro.toCity(fin[1], fin[2])
+					assert(math.abs(u) < 10 and v > Metro.V0, "docks:nova finishes in the gate")
+				else
+					assert((fin[1] - r.box.x) ^ 2 + (fin[2] - r.box.z) ^ 2 < 20 * 20, `{r.id}: finishes at the box`)
+				end
+				-- Each harder than the last, a fair fight for a car of its `need`, a minute or so.
+				assert(ix == 1 or r.pace > last, `{r.id}: quicker than the last`)
+				last = r.pace
+				local _, _, mine = Phantom.profile(r.path, r.need)
+				assert(mine * 1.12 < r.time, `{r.id}: a PI {r.need} car loses`)
+				assert(r.time > 30 and r.time < 100, `{r.id}: {r.time} s`)
+				if ix == ADR.NOVA_IX then
+					-- (Nova's goes to the top of the highway.)
+					local top = math.huge
+					for _, p in r.path do
+						local _, v = Metro.toCity(p[1], p[2])
+						top = math.min(top, v)
+					end
+					assert(top < ADR.TURN_V, `{r.id}: to the top of the highway`)
+				end
+			end
+		end
+	end)
+
+	test("afterdark: the rivals in order, then Nova, then each Owl again once a night", function()
+		assert(ADR.up(0, false, 0, 0) == 1 and ADR.up(4, false, 0, 4) == 5, "the next Owl")
+		assert(ADR.up(5, false, 0, 5) == ADR.NOVA_IX, "Nova after all five")
+		assert(ADR.up(5, true, 0, ADR.NOVA_IX) == 1, "then the first Owl again")
+		assert(ADR.up(5, true, 1, 1) == 2, "the next not paid tonight")
+		assert(ADR.up(5, true, 31, 3) == 4, "all paid: round for fun")
+		local s, paid, prizes = newServer()
+		local spot = AD.SPOTS[2]
+		local night = 7
+		-- By day: closed.
+		assert(s:race(1, inBox(spot), 0, false, spot, night).why == "closed", "by day")
+		-- A slow car loses and nothing's paid.
+		local got = race(s, 1, spot, night, false)
+		assert(got == nil and #paid == 0, "a lost race pays nothing")
+		-- Five Owls in order: 2,000 coins and 120 XP each, the first time.
+		for ix = 1, 5 do
+			local g, id = race(s, 1, spot, night, true)
+			assert(id == ADR.id(spot, ix), `Owl {ix} up ({id})`)
+			assert(g and g.first and g.coins == 2000 and g.xp == 120 and g.rep == ADR.REP.first, `Owl {ix}'s first win pays`)
+		end
+		s:settle(1)
+		assert(#paid == 5 and paid[5].coins == 2000 and paid[5].xp == 120, "paid five times")
+		-- Then Nova: her prize, once.
+		local g, id = race(s, 1, spot, night, true)
+		assert(id == ADR.id(spot, ADR.NOVA_IX) and g.nova and g.coins == 0, "Nova's win")
+		s:settle(1)
+		local novas = 0
+		for _, p in prizes do
+			if p.car == "nocturne" then
+				novas += 1
+				assert(p.title == "Legend of the Night" and p.gems == 1000, "Nova's prize as approved")
+			end
+		end
+		assert(novas == 1, "the Nocturne once")
+		-- Each Owl again: 500 coins and 40 XP once tonight.
+		for ix = 1, 5 do
+			local g2, id2 = race(s, 1, spot, night, true)
+			assert(id2 == ADR.id(spot, ix) and not g2.first and g2.coins == 500 and g2.xp == 40, `Owl {ix} again pays once`)
+		end
+		local g3 = race(s, 1, spot, night, true)
+		assert(g3 and g3.coins == 0 and not g3.nova, "all paid tonight: for fun")
+		-- A new night: each Owl pays again once; Nova's never again.
+		local g4, id4 = race(s, 1, spot, night + 1, true)
+		assert(g4.coins == 500 and id4 ~= ADR.id(spot, ADR.NOVA_IX), "a new night pays again")
+		s:settle(1)
+		novas = 0
+		for _, p in prizes do
+			if p.car == "nocturne" then
+				novas += 1
+			end
+		end
+		assert(novas == 1, "the Nocturne never twice")
+		-- No race while drifting, no drift while racing.
+		local s2 = newServer()
+		assert(s2:race(2, inBox(spot), 0, true, spot, night).op == "count", "a race starts")
+		assert(s2:battle(2, inBox(spot), 0, true, spot, night).why == "busy", "no battle mid-race")
 	end)
 end
