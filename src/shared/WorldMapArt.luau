@@ -4,4 +4,4 @@
 
 -- tiles: the same map in cols x rows pieces (tileW x tileH, each with a bleed-pixel rim to cut off),
 -- for the big map zoomed in; 0 until uploaded (the one picture stands in).
-return { id = 132957591026979, width = 1024, height = 819, tiles = { 138933189358468, 86117143261239, 99474311733457, 129108586206879 }, cols = 2, rows = 2, tileW = 1024, tileH = 820, bleed = 2 }
+return { id = 71717440814090, width = 1024, height = 819, tiles = { 138933189358468, 121502387506305, 99474311733457, 129108586206879 }, cols = 2, rows = 2, tileW = 1024, tileH = 820, bleed = 2 }
