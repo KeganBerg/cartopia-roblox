@@ -88,6 +88,8 @@ Heists.LOBBY = 30 -- seconds the crew lobby waits before rolling out (the planne
 Heists.ALARM = 180 -- seconds inside before the alarm goes off on its own
 Heists.FOOT_GRACE = 20 -- seconds after the alarm before the police reach anyone still on foot
 Heists.ROLL_OFF = 160 -- studs from the bank's door at the wheel: the getaway's begun (the alarm)
+Heists.GETAWAY = 140 -- studs from the bank's door: only past this can the police lose a crew (no getting away
+-- by hiding in the bank)
 Heists.COOLDOWN = 15 * 60 -- seconds between two of the same heist, for each player
 Heists.END_AFTER = 15 * 60 -- a heist still going this long after the roll-out is over
 Heists.NEAR = 12 -- studs from a job's spot to work it

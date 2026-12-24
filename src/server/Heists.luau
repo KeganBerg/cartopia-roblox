@@ -663,10 +663,14 @@ export type Paid = { heist: string, bags: number, total: number, coins: number, 
 
 -- Got away: the whole take for the bags in the van, at their level. Nil if they weren't wanted in
 -- a heist (or the pay didn't go in).
-function Server.escaped(self: State, uid: number, level: number): (Paid?, { Event })
+-- (`p`, where they are: still by the bank, they haven't got away, GETAWAY.)
+function Server.escaped(self: State, uid: number, level: number, p: Pos?): (Paid?, { Event })
 	local events: { Event } = {}
 	local c = crewOf(self, uid)
 	if not c or not active(c, uid) or not c.wanted[uid] then
+		return nil, events
+	end
+	if p and flat(c.door, p.x, p.z) < Heists.GETAWAY then
 		return nil, events
 	end
 	local d = Heists.BY_ID[c.heist]
@@ -899,6 +903,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 		player:SetAttribute("HeistBag", nil)
 		if player:GetAttribute("HeistStars") ~= nil then
 			player:SetAttribute("HeistStars", nil)
+			player:SetAttribute("HeistFrom", nil)
 			if chase then
 				pcall(chase.clear, player)
 			end
@@ -1036,6 +1041,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 				local player = e.uid and playerOf(e.uid)
 				if player and e.k then
 					player:SetAttribute("HeistStars", e.k)
+					player:SetAttribute("HeistFrom", Vector3.new(c.door.x, c.door.y, c.door.z))
 					if chase then
 						pcall(chase.force, player, e.k)
 					end
@@ -1097,11 +1103,29 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 				return
 			end
 			if how == "escape" then
-				local paid, events = Server.escaped(self, uid, level(uid))
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local at = root and { x = root.Position.X, y = root.Position.Y, z = root.Position.Z, driving = false } or nil
+				local k = player:GetAttribute("HeistStars")
+				if at and c.wanted[uid] and flat(c.door, at.x, at.z) < Heists.GETAWAY then
+					-- Still by the bank: not got away. The chase starts again (client/Police
+					-- starts a heist chase when HeistStars comes back).
+					player:SetAttribute("HeistStars", nil)
+					task.delay(0.5, function()
+						if c.wanted[uid] and player.Parent then
+							player:SetAttribute("HeistStars", k)
+							if chase then
+								pcall(chase.force, player, k)
+							end
+						end
+					end)
+					return
+				end
+				local paid, events = Server.escaped(self, uid, level(uid), at)
 				if paid then
 					notes += 1
 					player:SetAttribute("HeistPrize", `{notes}|{HttpService:JSONEncode(paid)}`)
 					player:SetAttribute("HeistStars", nil)
+					player:SetAttribute("HeistFrom", nil)
 					publish(c)
 					clearPlayer(player)
 					if extra and extra.counted then
@@ -1115,6 +1139,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					notes += 1
 					player:SetAttribute("HeistPrize", `{notes}|{HttpService:JSONEncode({ heist = c.heist, busted = true, bags = c.loaded, total = c.bags and #c.bags or 0 })}`)
 					player:SetAttribute("HeistStars", nil)
+					player:SetAttribute("HeistFrom", nil)
 					clearPlayer(player)
 				end
 				handle(events)
@@ -1199,7 +1224,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					Props.hacked(props)
 				end
 				for _, m in c.members do
-					note(playerOf(m), "hacked")
+					note(playerOf(m), if c.monitors then "hackedLoop" else "hacked")
 				end
 				publish(c)
 			end

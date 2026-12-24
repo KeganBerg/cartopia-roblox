@@ -612,7 +612,9 @@ return function(test)
 		local away = { x = c.door.x + Heists.ROLL_OFF + 20, y = c.door.y, z = c.door.z, driving = true }
 		local ev = tick(0.4, { [1] = away })
 		assert(has(ev, "alarm") and has(ev, "wanted", 1) and has(ev, "wanted", 1).k == 3, "three stars")
-		local got = Server.escaped(self, 1, 10)
+		-- Losing the police while still by the bank isn't getting away (hiding in it, say).
+		assert(Server.escaped(self, 1, 10, at(c.door)) == nil and c.wanted[1], "not got away by the bank")
+		local got = Server.escaped(self, 1, 10, away)
 		assert(got and got.coins == 4000 and got.xp == 160 and got.gems == 5 and got.bags == 10, "Kegan's take at level 10")
 		assert(#paid == 1 and Server.record(self, 1).done.reserve == 1, "paid once, counted")
 	end)

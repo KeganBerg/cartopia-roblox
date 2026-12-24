@@ -339,17 +339,23 @@ function ReserveHeist.start()
 		local tick = 0
 		RunService.RenderStepped:Connect(function(dt: number)
 			local cam = workspace.CurrentCamera
-			local near = cam ~= nil and (cam.CFrame.Position - mid).Magnitude < NEAR
-			if not near then
+			local away = if cam then (cam.CFrame.Position - mid).Magnitude else math.huge
+			-- (The building's own parts as far as it's drawn whole; guards and cameras closer.)
+			if away > Re.NEAR then
 				if scene then
 					scene.destroy()
 					scene = nil
 				end
 				return
 			end
-			scene = scene or ReserveHeist.scene(workspace)
 			local now = workspace:GetServerTimeNow()
-			scene.update(state, now)
+			if away < NEAR then
+				scene = scene or ReserveHeist.scene(workspace)
+				scene.update(state, now)
+			elseif scene then
+				scene.destroy()
+				scene = nil
+			end
 			local open = state ~= nil and state.vault == "open"
 			if open and not openedAt then
 				openedAt = now
