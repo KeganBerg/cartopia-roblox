@@ -18,9 +18,10 @@ return function(test)
 	local Spots = require("../src/shared/IslandSpots")
 	local Book = require("../src/shared/ExplorerBook")
 	local Ember = require("../src/shared/IslandEmber")
+	local Jungle = require("../src/shared/IslandJungle")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
-	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true }
+	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
 	-- Every piece is a real part: a shape, a size, a colour, a level of detail; a sign's words fit.
 	local function sane(where: string, pieces: { any })
 		for _, p in pieces do
@@ -99,7 +100,9 @@ return function(test)
 			assert(p.y > Island.WATER + 1.5, `the road at point {i} is {p.y} over the sea`)
 			local s = Island.sample(p.x, p.z)
 			assert(s.h > Island.WATER, `the road at point {i} runs over water`)
-			assert(math.abs(s.h - (p.y - Island.SLAB + 0.3)) < 0.6, `the ground under the road at point {i}: {s.h} vs {p.y}`)
+			-- (Well under the slab's middle, so the ground's bumps never show through the asphalt.)
+			assert(math.abs(s.h - (p.y - Island.SLAB - 0.4)) < 0.6, `the ground under the road at point {i}: {s.h} vs {p.y}`)
+			assert(s.mat == "Asphalt" or s.mat == "Sand" or s.town > 0, `the ground under the road at point {i} is {s.mat}`)
 		end
 		-- Point 1 is Port Sol's middle, at the town's level.
 		assert(math.abs(R[1].y - Island.TOWN.y) < 0.05, "the road through Port Sol is level")
@@ -558,7 +561,7 @@ return function(test)
 			local p = pts[k]
 			for _, o in { -9, 0, 9 } do
 				local s = Island.sample(p.x + p.nx * o, p.z + p.nz * o)
-				assert(s.h <= p.y and s.h > p.y - Island.SLAB - 0.4, `the ground at volcano road point {k} ({o}) is at {s.h}, the road at {p.y}`)
+				assert(s.h <= p.y and s.h > p.y - Island.SLAB - 1.0, `the ground at volcano road point {k} ({o}) is at {s.h}, the road at {p.y}`)
 				assert(s.shore > 50, "the volcano road runs off the island")
 			end
 		end
@@ -643,5 +646,271 @@ return function(test)
 		for _, palm in Coast.palms() do
 			assert(not Ember.onRoad(palm.x, palm.z, 3), "a palm on Mount Ember's road")
 		end
+	end)
+
+	test("island: the jungle trail is a gentle dirt track from the Coast Road and back, past the falls", function()
+		local pts = Island.TRAIL
+		assert(#pts > 120, `the trail has only {#pts} points`)
+		for k = 2, #pts do
+			local a, b = pts[k - 1], pts[k]
+			local run = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+			assert(math.abs(b.y - a.y) / run < 0.12, `the trail is too steep at point {k}`)
+			-- (No sharp kinks: a buggy can follow it.)
+			if k < #pts then
+				local c = pts[k + 1]
+				local turn = math.abs(math.atan2(a.tx * c.tz - a.tz * c.tx, a.tx * c.tx + a.tz * c.tz))
+				assert(turn < 0.35, `the trail kinks at point {k}`)
+			end
+		end
+		-- Both ends meet the Coast Road, at its level.
+		for _, e in { pts[1], pts[#pts] } do
+			local d, _, _, ry = Island.road(e.x, e.z, 30)
+			assert(d and d < Island.ROAD_HALF + 2, "a trail end doesn't reach the Coast Road")
+			assert(math.abs(e.y - ry) < 0.6, "a trail end isn't level with the Coast Road")
+		end
+		-- The ground under it is its dirt, pressed to its top (except over the rope bridges).
+		for k = 3, #pts - 3, 5 do
+			local p = pts[k]
+			local onBridge = false
+			for _, g in Island.GULLIES do
+				if math.abs(k - g.k) < 6 then
+					onBridge = true
+				end
+			end
+			if not onBridge then
+				local s = Island.sample(p.x, p.z)
+				assert(s.mat == "Ground" or s.road, `the trail at {k} is {s.mat}`)
+				assert(math.abs(s.h - p.y) < 0.8, `the ground at trail point {k} is {s.h} vs {p.y}`)
+			end
+		end
+		-- It passes in front of Emerald Falls' bowl.
+		local W = Island.FALLS
+		local best = math.huge
+		for _, p in pts do
+			local a, b = Island.fallsLocal(p.x, p.z)
+			best = math.min(best, math.sqrt(a * a + b * b))
+		end
+		assert(best > W.R + 8 and best < W.R + 60, `the trail passes {best} from the falls' middle`)
+	end)
+
+	test("island: Emerald Falls drops from a lip into a real pool; the ravines stay above the sea", function()
+		local W = Island.FALLS
+		assert(W.lip - W.water > 25, `the falls drop only {W.lip - W.water}`)
+		-- The pool: water over its middle, deep enough to swim, the bowl's floor round it dry.
+		local px, pz = Island.fallsWorld(0, W.poolB)
+		local s = Island.sample(px, pz)
+		assert(s.water and s.water > s.h + 3, "the pool has no water")
+		local fx, fz = Island.fallsWorld(0, W.R - 10)
+		local f = Island.sample(fx, fz)
+		assert(not f.water and math.abs(f.h - W.land) < 2, `the bowl's floor is {f.h}`)
+		-- The back wall stands tall behind the pool; the stream's bed reaches the lip.
+		local bx, bz = Island.fallsWorld(0, -W.R - 4)
+		assert(Island.sample(bx, bz).h > W.lip - 1, "no wall behind the falls")
+		local sx, sz = Island.fallsWorld(0, -W.R - 40)
+		local bed = Island.sample(sx, sz)
+		assert(bed.h >= W.lip - 0.01 and bed.h < Island.natural(sx, sz), "the stream has no bed")
+		for _, g in Island.GULLIES do
+			local h = Island.sample(g.x, g.z).h
+			assert(h > Island.WATER + 1, `a ravine floor is at {h}`)
+			assert(g.y - h > 4, `a ravine under the trail is only {g.y - h} deep`)
+		end
+		-- The falls' pieces: the water reaches from the lip to the pool, with spray.
+		local falls
+		for _, sp in Jungle.spots() do
+			if sp.kind == "falls" then
+				falls = sp.make()
+			end
+		end
+		sane("falls", falls)
+		local top, bottom, spray = -math.huge, math.huge, 0
+		for _, p in falls do
+			if p.n == "FallsWater" then
+				local half = math.abs(math.sin(p.rx or 0)) * p.d / 2
+				top, bottom = math.max(top, p.y + half), math.min(bottom, p.y - half)
+			end
+			if p.spray then
+				spray += 1
+			end
+		end
+		assert(top > W.lip - 0.5 and bottom < W.water + 0.5, `the falling water runs {bottom} to {top}`)
+		assert(spray >= 3, "the falls have no spray")
+	end)
+
+	test("island: the jungle is thick with detailed plants, off the trail, roads and landmarks", function()
+		local plants = Jungle.plants()
+		local kinds = {}
+		for _, p in plants do
+			kinds[p.kind] = (kinds[p.kind] or 0) + 1
+			assert(not Jungle.onTrail(p.x, p.z, 0.5), `a {p.kind} on the trail`)
+			local rd = Island.road(p.x, p.z, 20)
+			assert(not rd or rd > Island.ROAD_HALF + 3, `a {p.kind} on the Coast Road`)
+			assert(not Ember.onRoad(p.x, p.z, 2), `a {p.kind} on Mount Ember's road`)
+			assert(math.abs(p.y - Island.sample(p.x, p.z).h) < 0.01, `a {p.kind} off the ground`)
+		end
+		assert(#plants > 400, `the jungle has only {#plants} plants`)
+		for _, k in { "palm", "banana", "fern", "tree", "flowers", "bamboo", "log" } do
+			assert((kinds[k] or 0) >= 15, `the jungle has only {kinds[k] or 0} {k}`)
+		end
+		-- Each kind is a proper model up close, with a simpler shape far off.
+		local per = {}
+		local near, mid = 0, 0
+		for _, sp in Jungle.spots() do
+			if sp.kind == "jungle" then
+				local pieces = sp.make()
+				sane("jungle", pieces)
+				near += count(pieces, { "near", "both", "fine" })
+				mid += count(pieces, { "mid", "both" })
+				for _, p in pieces do
+					per[p.n] = (per[p.n] or 0) + 1
+				end
+			end
+		end
+		assert(near / #plants > 14, `jungle plants average only {near / #plants} parts`)
+		assert(mid < near / 4, "the jungle's far shapes are too heavy")
+		for _, n in { "TreeButtress", "Vine", "VineLeaf", "BananaLeaf", "BananaHand", "FernFrond", "Bloom", "BambooNode", "LogMoss", "MushroomCap" } do
+			assert((per[n] or 0) > 10, `the jungle has only {per[n] or 0} {n}`)
+		end
+		-- The countryside's palms keep out of it.
+		for _, palm in Coast.palms() do
+			assert(Island.jungleWeight(palm.x, palm.z) <= 0.45, "a countryside palm in the jungle")
+		end
+	end)
+
+	test("island: the trail's arches, posts and rope bridges, the ruins and the treehouse are detailed", function()
+		local by = {}
+		for _, sp in Jungle.spots() do
+			if sp.kind ~= "jungle" then
+				local pieces = sp.make()
+				sane(sp.kind, pieces)
+				by[sp.kind] = by[sp.kind] or {}
+				for _, p in pieces do
+					table.insert(by[sp.kind], p)
+				end
+			end
+		end
+		local function has(kind: string, n: string, want: number)
+			local c = 0
+			for _, p in by[kind] do
+				if p.n == n then
+					c += 1
+				end
+			end
+			assert(c >= want, `{kind} has only {c} {n} (wants {want})`)
+		end
+		has("jungletrail", "TrailSign", 2)
+		has("jungletrail", "TrailPost", 8)
+		has("jungletrail", "BridgePlank", 30)
+		has("jungletrail", "BridgeRope", 20)
+		has("jungletrail", "BridgeWalk", 16)
+		has("jungleruins", "RuinWall", 40)
+		has("jungleruins", "RuinStep", 6)
+		has("jungleruins", "PillarShaft", 4)
+		has("jungleruins", "StoneHead", 1)
+		has("jungleruins", "StoneHeadEye", 2)
+		has("treehouse", "HutWall", 8)
+		has("treehouse", "HutThatch", 4)
+		has("treehouse", "LadderTruss", 2)
+		has("treehouse", "LadderRung", 20)
+		has("treehouse", "ZipBeam", 1)
+		has("zipline", "ZipCable", 4)
+		has("zipline", "LandingDeck", 1)
+		-- Signs say what they are.
+		local words = {}
+		for _, list in by do
+			for _, p in list do
+				if p.text then
+					words[p.text] = true
+				end
+			end
+		end
+		for _, w in { "JUNGLE TRAIL", "EMERALD FALLS", "ZIPLINE", "ZIPLINE ^" } do
+			assert(words[w], `no "{w}" sign`)
+		end
+		-- The bridges' walkways are solid and span each ravine.
+		for _, g in Island.GULLIES do
+			local hit = 0
+			for _, p in by.jungletrail do
+				if p.n == "BridgeWalk" and p.solid and math.abs(p.y - g.y) < 2 then
+					hit += 1
+				end
+			end
+			assert(hit >= 8, "a rope bridge has no solid walkway")
+		end
+	end)
+
+	test("island: the zipline runs from the treehouse deck over the Coast Road down to the beach", function()
+		local Z = Jungle.ZIP
+		local T = Jungle.TREE
+		assert(math.abs(Z.launch.y - T.deck) < 0.01, "the zipline doesn't start at the deck")
+		local run = math.sqrt((Z.b.x - Z.a.x) ^ 2 + (Z.b.z - Z.a.z) ^ 2)
+		local drop = Z.a.y - Z.b.y
+		assert(run > 120 and drop > 15, `the zipline is only {run} long and drops {drop}`)
+		assert(drop / run < 0.3, "the zipline is too steep")
+		-- Clear of the ground (with room for a hanging rider) all the way down, over the road.
+		local overRoad = false
+		for i = 1, 49 do
+			local t = i / 50
+			local x = Z.a.x + (Z.b.x - Z.a.x) * t
+			local z = Z.a.z + (Z.b.z - Z.a.z) * t
+			local y = Z.a.y + (Z.b.y - Z.a.y) * t - 2.2 * 4 * t * (1 - t)
+			local s = Island.sample(x, z)
+			assert(y - s.h > 7, `the zipline is only {y - s.h} over the ground at {t}`)
+			if s.road then
+				overRoad = true
+				assert(y - s.h > 13, "the zipline hangs low over the Coast Road")
+			end
+		end
+		assert(overRoad, "the zipline doesn't cross the Coast Road")
+		-- The landing is on the beach's sand, above the water.
+		local L = Z.land
+		local s = Island.sample(L.x, L.z)
+		assert(s.mat == "Sand" and s.h > Island.WATER + 0.5, `the landing stands on {s.mat} at {s.h}`)
+	end)
+
+	test("island: the jungle's places have banners and Explorer's Book pages", function()
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		local W = Island.FALLS
+		local fx, fz = Island.fallsWorld(0, W.poolB)
+		local checks = {
+			{ "emeraldfalls", fx, fz },
+			{ "jungleruins", Jungle.RUINS.x, Jungle.RUINS.z },
+			{ "treehouse", Jungle.TREE.x, Jungle.TREE.z },
+			{ "jungletrail", Island.TRAIL[20].x, Island.TRAIL[20].z },
+		}
+		for _, c in checks do
+			local p = Places.at(c[2], c[3])
+			assert(p and p.id == c[1], `{c[1]}'s banner says {p and p.id or "nothing"}`)
+			assert(pages["place:" .. c[1]], `no Explorer's Book page for {c[1]}`)
+		end
+		-- Mount Ember's road and its car park keep theirs.
+		local pts = Island.EMBER_ROAD
+		local mid = pts[math.floor(#pts / 2)]
+		local p = Places.at(mid.x, mid.z)
+		assert(p and p.id == "mountember", `the volcano road's banner says {p and p.id or "nothing"}`)
+	end)
+
+	test("island: Port Sol's lighthouse stands tall over the harbour, its door and windows at player size", function()
+		local lantern, base, door, window
+		for _, sp in Town.spots("summer") do
+			local pieces = sp.pieces or (sp.make and sp.make()) or {}
+			for _, p in pieces do
+				if p.n == "Lantern" and p.lamp then
+					lantern = p
+				elseif p.n == "LighthouseBase" then
+					base = p
+				elseif p.n == "LighthouseDoor" then
+					door = p
+				elseif p.n == "LighthouseWindow" then
+					window = p
+				end
+			end
+		end
+		assert(lantern and base and door and window, "Port Sol's lighthouse is missing")
+		local foot = base.y - base.w / 2 -- (the base is a standing cylinder: its height is w)
+		assert(lantern.y - foot > 85, `Port Sol's light is only {lantern.y - foot} studs up`)
+		assert(math.abs(door.h - 8) < 0.01 and window.h < 3, "the lighthouse's door and windows aren't player size")
 	end)
 end

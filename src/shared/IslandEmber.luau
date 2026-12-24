@@ -51,6 +51,22 @@ local function onBend(k: number): boolean
 	return leg % 1 ~= 0
 end
 
+-- Point k's left: square to the road, the same side all the way along (its nx, nz point downhill,
+-- which swaps sides round a hairpin).
+local function leftOf(k: number): (number, number)
+	local p = Island.EMBER_ROAD[k]
+	return p.tz, -p.tx
+end
+
+-- Which side (of leftOf) is a bend's outside at point k: away from the way the road turns.
+local function outsideOf(k: number): number
+	local pts = Island.EMBER_ROAD
+	local a, b = pts[math.max(1, k - 1)], pts[math.min(#pts, k + 1)]
+	local lx, lz = leftOf(k)
+	local dot = lx * (b.tx - a.tx) + lz * (b.tz - a.tz)
+	return if dot > 0 then -1 else 1
+end
+
 local function roadChunk(k0: number, k1: number): Out
 	local out: Out = {}
 	local pts = Island.EMBER_ROAD
@@ -66,14 +82,30 @@ local function roadChunk(k0: number, k1: number): Out
 		local len = math.sqrt(flat * flat + ey * ey)
 		-- (The spur's first piece starts at the Coast Road's edge, a hair under its top.)
 		local drop = if k == 1 then 0.03 else 0
-		table.insert(out, { n = "Asphalt", s = "Block", u = cx, y = cy - Island.SLAB / 2 - drop, v = cz, w = half * 2, h = Island.SLAB, d = len + 0.7, ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
-		local nx, nz = (a.nx + b.nx) / 2, (a.nz + b.nz) / 2
+		local alx, alz = leftOf(k)
+		local blx, blz = leftOf(k + 1)
+		if onBend(k) or onBend(k + 1) then
+			-- Round a bend: the slab in strips across, each as long as the road is at its offset, so
+			-- the outside closes up and nothing pokes out past the edge.
+			local STRIPS = 4
+			local sw = half * 2 / STRIPS
+			for i = 0, STRIPS - 1 do
+				local o = -half + sw * (i + 0.5)
+				local ax, az = a.x + alx * o, a.z + alz * o
+				local bx, bz = b.x + blx * o, b.z + blz * o
+				local sflat = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+				local slen = math.sqrt(sflat * sflat + ey * ey)
+				table.insert(out, { n = "Asphalt", s = "Block", u = (ax + bx) / 2, y = cy - Island.SLAB / 2 - drop, v = (az + bz) / 2, w = sw + 0.05, h = Island.SLAB, d = slen + 0.3, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, sflat), c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+			end
+		else
+			table.insert(out, { n = "Asphalt", s = "Block", u = cx, y = cy - Island.SLAB / 2 - drop, v = cz, w = half * 2, h = Island.SLAB, d = len + 0.7, ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+		end
 		if k > 2 then
 			for _, side in { -1, 1 } do
 				-- (Each line from point to point at its own offset: shorter round a bend's inside.)
 				local o = side * (half - 1.2)
-				local ax, az = a.x + a.nx * o, a.z + a.nz * o
-				local bx, bz = b.x + b.nx * o, b.z + b.nz * o
+				local ax, az = a.x + alx * o, a.z + alz * o
+				local bx, bz = b.x + blx * o, b.z + blz * o
 				local lflat = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
 				local llen = math.sqrt(lflat * lflat + ey * ey)
 				table.insert(out, { n = "EdgeLine", s = "Block", u = (ax + bx) / 2, y = cy + 0.04, v = (az + bz) / 2, w = 0.45, h = 0.06, d = llen + 0.25, ry = math.atan2(bx - ax, bz - az), rx = -math.atan2(ey, lflat), c = "#f2f2ee", m = "SmoothPlastic", lod = "both" })
@@ -89,24 +121,36 @@ local function roadChunk(k0: number, k1: number): Out
 	for k = math.max(3, k0), math.min(k1, n - 2) do
 		local lo, hi = dropSides(k)
 		local p, q = pts[k], pts[k + 1]
+		local plx, plz = leftOf(k)
+		local qlx, qlz = leftOf(k + 1)
+		-- (dropSides' sides are along nx; turn them to leftOf's. A bend's outside always gets one.)
+		local flip = if plx * p.nx + plz * p.nz >= 0 then 1 else -1
+		local bend = onBend(k) and onBend(k + 1)
+		local out1 = if bend then outsideOf(k) else 0
 		for _, side in { -1, 1 } do
-			if (side == -1 and lo) or (side == 1 and hi) then
-				local ax, az = p.x + p.nx * side * o, p.z + p.nz * side * o
-				local bx, bz = q.x + q.nx * side * o, q.z + q.nz * side * o
+			local nside = side * flip
+			local wants = (nside == -1 and lo) or (nside == 1 and hi)
+			if bend then
+				wants = side == out1
+			end
+			if wants then
+				local pnx, pnz, qnx, qnz = plx, plz, qlx, qlz
+				local ax, az = p.x + pnx * side * o, p.z + pnz * side * o
+				local bx, bz = q.x + qnx * side * o, q.z + qnz * side * o
 				if k % 2 == 0 then
 					Kit.post(out, "BarrierPost", ax, p.y - 1.5, az, 4.3, 0.45, "#8d949a", "Metal", { lod = "near", solid = true })
-					Kit.box(out, "BarrierBlock", "Block", ax - p.nx * side * 0.35, p.y + 2.2, az - p.nz * side * 0.35, 0.3, 0.6, 0.5, "#8d949a", "Metal", { lod = "fine", ry = math.atan2(p.tx, p.tz) })
+					Kit.box(out, "BarrierBlock", "Block", ax - pnx * side * 0.35, p.y + 2.2, az - pnz * side * 0.35, 0.3, 0.6, 0.5, "#8d949a", "Metal", { lod = "fine", ry = math.atan2(p.tx, p.tz) })
 				end
 				local ry = math.atan2(bx - ax, bz - az)
 				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) + 0.4
 				local dy = q.y - p.y
 				local rx = -math.atan2(dy, len)
-				local mx, mz = (ax + bx) / 2 - p.nx * side * 0.55, (az + bz) / 2 - p.nz * side * 0.55
+				local mx, mz = (ax + bx) / 2 - pnx * side * 0.55, (az + bz) / 2 - pnz * side * 0.55
 				table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = (p.y + q.y) / 2 + 2.2, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "near", solid = true })
 				table.insert(out, { n = "BarrierRail", s = "Block", u = mx, y = (p.y + q.y) / 2 + 1.55, v = mz, w = 0.18, h = 0.55, d = len, ry = ry, rx = rx, c = STEEL, m = "DiamondPlate", lod = "fine" })
 				-- A reflector on every fourth post.
 				if k % 8 == 0 then
-					Kit.box(out, "BarrierReflector", "Block", ax - p.nx * side * 0.67, p.y + 2.3, az - p.nz * side * 0.67, 0.08, 0.3, 0.5, "#ff8f00", "Neon", { lod = "fine", ry = math.atan2(p.tx, p.tz), lamp = "#ffb74d" })
+					Kit.box(out, "BarrierReflector", "Block", ax - pnx * side * 0.67, p.y + 2.3, az - pnz * side * 0.67, 0.08, 0.3, 0.5, "#ff8f00", "Neon", { lod = "fine", ry = math.atan2(p.tx, p.tz), lamp = "#ffb74d" })
 				end
 			end
 		end

@@ -36,6 +36,7 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Rock = Enum.Material.Rock,
 	Basalt = Enum.Material.Basalt,
 	CrackedLava = Enum.Material.CrackedLava,
+	Asphalt = Enum.Material.Asphalt,
 }
 
 -- One chunk of the island's ground and sea: x0, z0 its corner (on the voxel grid).
@@ -43,13 +44,14 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 	local ns = CHUNK // SAMPLE + 3
 	local hs: { { number } } = {}
 	local ms: { { string } } = {}
+	local ws: { { number } } = {} -- (the water's top over each sample: the sea's, or a pool's)
 	for i = 1, ns do
-		local hr, mr = {}, {}
+		local hr, mr, wr = {}, {}, {}
 		for j = 1, ns do
 			local s = Island.sample(x0 + (i - 2) * SAMPLE * V, z0 + (j - 2) * SAMPLE * V)
-			hr[j], mr[j] = s.h, s.mat
+			hr[j], mr[j], wr[j] = s.h, s.mat, s.water or Island.WATER
 		end
-		hs[i], ms[i] = hr, mr
+		hs[i], ms[i], ws[i] = hr, mr, wr
 	end
 	-- A column's height, filled in between the samples (u, v: voxel columns from the corner).
 	local function heightAt(u: number, v: number): number
@@ -66,6 +68,12 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 		local iv = math.clamp(math.floor(v / SAMPLE + 2 + 0.5), 1, ns)
 		return ms[iu][iv]
 	end
+	-- Its water's top: the nearest sample's.
+	local function waterAt(u: number, v: number): number
+		local iu = math.clamp(math.floor(u / SAMPLE + 2 + 0.5), 1, ns)
+		local iv = math.clamp(math.floor(v / SAMPLE + 2 + 0.5), 1, ns)
+		return ws[iu][iv]
+	end
 	local H: { { number } } = {}
 	for u = -1, CHUNK do
 		local row = {}
@@ -78,8 +86,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 	local tops: { { number } } = {}
 	local floors: { { number } } = {}
 	local mats: { { Enum.Material } } = {}
+	local waters: { { number } } = {}
 	for u = 0, CHUNK - 1 do
-		local tr, fr, mr = {}, {}, {}
+		local tr, fr, mr, wr = {}, {}, {}, {}
 		for v = 0, CHUNK - 1 do
 			local h = H[u + 2][v + 2]
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
@@ -90,18 +99,18 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 			if slope > 1.1 and m == Enum.Material.Grass then
 				m = Enum.Material.Rock
 			end
-			tr[v + 1], fr[v + 1], mr[v + 1] = h, low, m
-			top = math.max(top, h)
+			local w = waterAt(u, v)
+			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, w
+			top = math.max(top, h, w)
 			bottom = math.min(bottom, low)
 		end
-		tops[u + 1], floors[u + 1], mats[u + 1] = tr, fr, mr
+		tops[u + 1], floors[u + 1], mats[u + 1], waters[u + 1] = tr, fr, mr, wr
 	end
 	local y0 = math.floor(bottom / V) * V
 	local y1 = math.ceil((top + V) / V) * V
 	local ny = (y1 - y0) // V
 	local material, occupancy = {}, {}
 	local Air, Water = Enum.Material.Air, Enum.Material.Water
-	local WATER = Island.WATER
 	for u = 1, CHUNK do
 		local mx, ox = {}, {}
 		for y = 1, ny do
@@ -110,6 +119,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 		material[u], occupancy[u] = mx, ox
 		for v = 1, CHUNK do
 			local h, floor, m = tops[u][v], floors[u][v], mats[u][v]
+			local WATER = waters[u][v]
 			local wet = h < WATER
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
