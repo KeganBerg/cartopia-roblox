@@ -20,7 +20,8 @@ local TempleAltar = {}
 
 local W, H = 560, 420
 local GOLD = Color3.fromHex("#e8b830")
-local DARK = Color3.fromHex("#2a2420")
+local DARK = Color3.fromHex("#3a2a18")
+local STONE = Color3.fromHex("#d9c9a3")
 local GREEN = Color3.fromHex("#2e7d32")
 local RED = Color3.fromHex("#c62828")
 
@@ -41,7 +42,7 @@ function TempleAltar.altar(ctx: any, remote: RemoteEvent?, state: any?, done: ((
 	local sx0 = (W - (SL * 4 + SG * 3)) / 2
 	local slots: { TextLabel } = {}
 	for k = 1, 4 do
-		local f = Ui.new("Frame", { Position = UDim2.fromOffset(sx0 + (k - 1) * (SL + SG), 92), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = DARK, Parent = face }, {
+		local f = Ui.new("Frame", { Position = UDim2.fromOffset(sx0 + (k - 1) * (SL + SG), 92), Size = UDim2.fromOffset(SL, SL), BackgroundColor3 = STONE, Parent = face }, {
 			Ui.round(),
 			Ui.stroke(3, Puzzle.INK),
 		})
@@ -75,7 +76,12 @@ function TempleAltar.altar(ctx: any, remote: RemoteEvent?, state: any?, done: ((
 			local id = set[k]
 			l.Text = if id then Temple.MASKS[id].icon else ""
 			local f = l.Parent :: Frame
-			f.BackgroundColor3 = if id then GOLD else DARK
+			-- (A set mask glows on a dark socket, gold round it; an empty one is bare stone.)
+			f.BackgroundColor3 = if id then DARK else STONE
+			local st = f:FindFirstChildOfClass("UIStroke")
+			if st then
+				st.Color = if id then GOLD else Puzzle.INK
+			end
 		end
 		for _, c in tray:GetChildren() do
 			c:Destroy()

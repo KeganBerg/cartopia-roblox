@@ -33,7 +33,9 @@ return function(test)
 				end
 				-- (Bunker 9's boathouse, masts and levels are client/Bunker's: tests/bunker.)
 				-- (The Keeper's Pipes' vent, valves and chest are client/GusPipes': tests/guspipes.)
-				if q.id == "bunker" or q.id == "gus" then
+				-- (The Temple of the Sun's Kimo, cave, altar, door and vault are client/IslandTemple's and
+				-- shared/IslandTemple's: tests/temple.)
+				if q.id == "bunker" or q.id == "gus" or q.id == "temple" then
 					continue
 				end
 				-- (Turtle Night's shallows: the hatchlings following you there are client/IslandQuests'.)

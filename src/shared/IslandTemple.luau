@@ -201,7 +201,7 @@ do
 	-- Noon: on the lighthouse's gallery, on its sea side.
 	local F = Spots.frame("lighthousepoint")
 	local nx, nz = frameWorld(F, LIGHT_U, LIGHT_V + 5.2)
-	Temple.SPOTS.noon = { x = nx, y = GALLERY + 1.2, z = nz }
+	Temple.SPOTS.noon = { x = nx, y = GALLERY + 1.2 + 0.5, z = nz }
 	-- Dawn: on the sea stack's grassy top, clear of its palms.
 	local Fs = Spots.frame("seastacks")
 	local dx, dz = frameWorld(Fs, STACK_U + 2.5, STACK_V - 3.5)
@@ -533,7 +533,7 @@ local function kimoPieces(): Out
 	wbox(out, ox, oz, "KimoTackleLid", "Block", tx, y + 0.95, tz, 1.45, 0.12, 0.85, "#1b5e20", "Metal", { lod = "fine", ry = K.yaw + 0.3 })
 	local ux, uz = at(-2.2, -1.2)
 	wbox(out, ox, oz, "KimoBucket", "Cylinder", ux, y + 0.6, uz, 1.2, 1.1, 1.1, "#9e9e9e", "Metal", { lod = "near", rz = HALF_PI })
-	wbox(out, ox, oz, "KimoBait", "Cylinder", ux, y + 1.15, uz, 0.1, 0.95, 0.95, "#5d4037", "Sand", { lod = "fine", rz = HALF_PI })
+	wbox(out, ox, oz, "KimoBait", "Cylinder", ux, y + 1.1, uz, 0.1, 0.95, 0.95, "#5d4037", "Sand", { lod = "fine", rz = HALF_PI })
 	local nx, nz = at(-1.4, -3.6)
 	wbox(out, ox, oz, "KimoNet", "Cylinder", nx, y + 0.25, nz, 0.5, 2.4, 2.4, "#c9b98f", "Fabric", { lod = "near", rz = HALF_PI })
 	wbox(out, ox, oz, "KimoNetFloat", "Ball", nx + 0.9, y + 0.6, nz, 0.5, 0.5, 0.5, "#ff7043", "SmoothPlastic", { lod = "fine" })
@@ -601,7 +601,7 @@ local function cavePieces(): Out
 			-- (Lumps low down along each wall.)
 			cb("CaveLump", "Block", sd * (C.half - 0.4 - inset), y0 + 1 + hash(k, 72) * 1.5, v, 2 + hash(k, 73) * 1.5, 2 + hash(k, 74) * 2, 3 + hash(k, 75) * 2, STONE[(k + 1) % #STONE + 1], "Slate", { solid = true, ry = hash(k, 76) - 0.5 })
 		end
-		cb("CaveRoof", "Block", 0, y0 + H + 0.8 - hash(k, 77) * 1.4, v, C.half * 2 + 4, 2.4, C.len * 2 / 12 + 1.2, STONE[(k + 3) % #STONE + 1], "Slate", { solid = true, rx = (hash(k, 78) - 0.5) * 0.08 })
+		cb("CaveRoof", "Block", 0, y0 + H + 0.8 - hash(k, 77) * 1.4, v, C.half * 2 + 6.4, 2.4, C.len * 2 / 12 + 1.7 + (k % 2) * 0.3, STONE[(k + 3) % #STONE + 1], "Slate", { solid = true, rx = (hash(k, 78) - 0.5) * 0.08 })
 		-- Stalactites.
 		for j = 0, 1 do
 			local u = (hash(k * 3 + j, 79) - 0.5) * C.half * 1.6
@@ -638,7 +638,7 @@ local function cavePieces(): Out
 			local n = if id == "noon" then 8 else 4
 			for r = 0, n - 1 do
 				local a = if id == "noon" then r / n * math.pi * 2 else -1.1 + r / (n - 1) * 2.2
-				local p = cb("GlyphRay", "Block", u + math.sin(a) * 1.25, gy + lift + math.cos(a) * 1.25, bv + 0.32, 0.18, 0.6, 0.1, "#ffcf4a", "Neon")
+				local p = cb("GlyphRay", "Block", u + math.sin(a) * 1.25, gy + lift + math.cos(a) * 1.25, bv + 0.25, 0.18, 0.6, 0.1, "#ffcf4a", "Neon")
 				p.rz = -a
 			end
 			if id == "dusk" then
@@ -703,7 +703,7 @@ local function standPieces(id: string): () -> Out
 		if id == "dusk" then
 			plinth(out, p.x, p.z, p, 1.6)
 		elseif id == "noon" then
-			plinth(out, p.x, p.z, p, 0.01)
+			plinth(out, p.x, p.z, p, 0.5)
 		elseif id == "dawn" then
 			plinth(out, p.x, p.z, p, 0.6)
 			-- A small cairn of stones beside it, so it shows from the beach.
@@ -722,11 +722,20 @@ local function stonePieces(): Out
 	local out: Out = {}
 	local S = Temple.STACK
 	for i, s in Temple.STONES do
-		local foot = if s.ledge then s.y - 2.4 else -4
-		local p = wbox(out, S.x, S.z, if s.ledge then "StackLedge" else "SteppingStone", "Block", s.x, (s.y + foot) / 2, s.z, s.w, s.y - foot, s.d, STONE[i % #STONE + 1], "Slate", { lod = "near", solid = true, ry = s.yaw })
+		local foot = if s.ledge then s.y - 2.8 else -4
+		-- (A ledge runs on back into the rock pile, so it's held by it.)
+		local back = if s.ledge then 1.8 else 0
+		local bx, bz = s.x - math.sin(s.yaw) * back / 2, s.z - math.cos(s.yaw) * back / 2
+		local p = wbox(out, S.x, S.z, if s.ledge then "StackLedge" else "SteppingStone", "Block", bx, (s.y + foot) / 2, bz, s.w, s.y - foot, s.d + back, STONE[i % #STONE + 1], "Slate", { lod = "near", solid = true, ry = s.yaw })
 		p.lod = "both"
 		wbox(out, S.x, S.z, "StoneTop", "Block", s.x, s.y + 0.05, s.z, s.w - 0.6, 0.1, s.d - 0.6, if s.ledge then MOSS else STONE[3], if s.ledge then "Grass" else "Slate", { lod = "fine", ry = s.yaw })
-		if not s.ledge then
+		if s.ledge then
+			-- A tuft of sea grass and a pebble on it, back against the rock.
+			local tx, tz = s.x - math.sin(s.yaw) * 1.2 + math.cos(s.yaw) * 1.6, s.z - math.cos(s.yaw) * 1.2 - math.sin(s.yaw) * 1.6
+			wbox(out, S.x, S.z, "LedgeTuft", "Wedge", tx, s.y + 0.45, tz, 0.9, 0.8, 0.6, "#5f8f3a", "Grass", { lod = "fine", ry = s.yaw })
+			local px, pz = s.x - math.sin(s.yaw) * 1 - math.cos(s.yaw) * 1.7, s.z - math.cos(s.yaw) * 1 + math.sin(s.yaw) * 1.7
+			wbox(out, S.x, S.z, "LedgePebble", "Block", px, s.y + 0.25, pz, 0.8, 0.5, 0.7, STONE[4], "Slate", { lod = "fine", ry = s.yaw + 0.7 })
+		else
 			wbox(out, S.x, S.z, "StoneFoam", "Cylinder", s.x, Island.WATER + 0.05, s.z, 0.2, s.w + 1.4, s.w + 1.4, "#f4fbfb", "SmoothPlastic", { lod = "near", rz = HALF_PI, t = 0.4 })
 		end
 	end
@@ -753,8 +762,8 @@ local function altarPieces(): Out
 	local y = A.y
 	ab("AltarDais", "Block", 0, y + 0.3, 0, 15, 1.6, 9, STONE[2], "Cobblestone", { solid = true, lod = "both" })
 	ab("AltarDaisTop", "Block", 0, y + 1.6, -0.8, 13, 1, 7, STONE[3], "Cobblestone", { solid = true, lod = "both" })
-	ab("AltarStep", "Block", 0, y + 0.55, 5.1, 6, 0.5, 1.2, STONE[1], "Slate", { solid = true })
-	ab("AltarStep", "Block", 0, y + 1.15, 3.9, 6, 0.5, 1.2, STONE[4], "Slate", { solid = true })
+	ab("AltarStep", "Block", 0, y + 0.55, 5.0, 6, 0.5, 1.2, STONE[1], "Slate", { solid = true })
+	ab("AltarStep", "Block", 0, y + 1.15, 3.85, 6, 0.5, 1.2, STONE[4], "Slate", { solid = true })
 	-- The four pedestals (their order left to right as the player faces them: the slots).
 	for k = 1, 4 do
 		local u = -4.5 + (k - 1) * 3
@@ -770,6 +779,9 @@ local function altarPieces(): Out
 	ab("SunDiscFace", "Cylinder", 0, dy, -3.0, 0.2, 3.4, 3.4, STONE[2], "Slate", { ry = HALF_PI })
 	for k = 0, 11 do
 		local a = k / 12 * math.pi * 2
+		if k == 6 then
+			continue -- (its stand there)
+		end
 		local p = ab("SunDiscRay", "Wedge", math.sin(a) * 3.3, dy + math.cos(a) * 3.3, -3.3, 0.6, 1.2, 0.4, GOLD, "Metal")
 		p.rz = -a
 	end
@@ -822,7 +834,7 @@ local function doorPieces(): Out
 	for k = 1, 3 do
 		db("ShrineCourse", "Block", 0, g + k * 1.3 - 0.4, 4.03, 14.6, 0.14, 0.12, STONE[4], "Slate", { lod = "near" })
 	end
-	db("ShrineLip", "Block", 0, g + 5.05, -2, 16.6, 0.45, 12.6, STONE[4], "Slate")
+	db("ShrineLip", "Block", 0, g + 5.05, -2.1, 16.9, 0.45, 12.2, STONE[4], "Slate")
 	db("ShrineLip", "Block", 0, g + 8.05, -3, 13.6, 0.4, 10.6, STONE[4], "Slate")
 	db("ShrineLip", "Block", 0, g + 10.45, -3.6, 10.1, 0.35, 8.6, STONE[2], "Slate")
 	-- A gold sun crowning it, facing the altar.
@@ -831,7 +843,10 @@ local function doorPieces(): Out
 	db("CrownFace", "Cylinder", 0, g + 14.2, -3.75, 0.12, 1.8, 1.8, "#ffd84a", "Neon", { ry = HALF_PI, lod = "near" })
 	for k = 0, 9 do
 		local a = k / 10 * math.pi * 2
-		local p = db("CrownRay", "Wedge", math.sin(a) * 2.1, g + 14.2 + math.cos(a) * 2.1, -4, 0.45, 1, 0.3, GOLD, "Metal", { lod = "near" })
+		if k == 5 then
+			continue -- (its stand there)
+		end
+		local p = db("CrownRay", "Wedge", math.sin(a) * 1.95, g + 14.2 + math.cos(a) * 1.95, -4, 0.45, 1, 0.3, GOLD, "Metal", { lod = "near" })
 		p.rz = -a
 	end
 	-- Fire bowls on short columns either side of the door.
@@ -840,7 +855,7 @@ local function doorPieces(): Out
 		db("DoorBowl", "Cylinder", e * 5.2, g + 1.65, 5.6, 0.5, 1.8, 1.8, "#3a3532", "Metal", { rz = HALF_PI })
 		db("DoorFire", "Ball", e * 5.2, g + 2.1, 5.6, 1.1, 1, 1.1, "#ff9a2f", "Neon", { lod = "near", light = { range = 14, brightness = 1.6, colour = "#ff9a2f" }, fire = true })
 	end
-	db("ShrineTier", "Block", 0, g + 6.5, -3, 13, 3, 10, STONE[1], "Cobblestone", { solid = true })
+	db("ShrineTier", "Block", 0, g + 6.5, -2.8, 13, 3, 10, STONE[1], "Cobblestone", { solid = true })
 	db("ShrineTier", "Block", 0, g + 9.2, -3.6, 9.5, 2.4, 8, STONE[3], "Cobblestone", { solid = true })
 	db("ShrineCap", "Block", 0, g + 11, -4, 6, 1.2, 6, STONE[4], "Slate", { solid = true })
 	-- The doorway: a dark round arch in its front, a gold rim.
@@ -848,12 +863,12 @@ local function doorPieces(): Out
 	db("DoorRim", "Cylinder", 0, g + 3.6, 4.0, 0.3, 7, 7, GOLD_D, "Metal", { ry = HALF_PI })
 	-- Carved suns along its lintel and two stone faces (masks) either side of the door.
 	for k = -2, 2 do
-		db("LintelSun", "Cylinder", k * 2.4, g + 7.1, 2.05, 0.2, 1.2, 1.2, "#ffcf4a", "Neon", { ry = HALF_PI, lod = "near" })
+		db("LintelSun", "Cylinder", k * 2.4, g + 7.1, 2.25, 0.2, 1.2, 1.2, "#ffcf4a", "Neon", { ry = HALF_PI, lod = "near" })
 	end
 	for _, e in { -1, 1 } do
-		db("DoorFace", "Block", e * 5.6, g + 3.6, 4.1, 2.6, 3.4, 0.4, STONE[4], "Slate", { lod = "near" })
-		db("DoorFaceEyes", "Block", e * 5.6, g + 4.3, 4.32, 1.6, 0.4, 0.1, "#ff7a2f", "Neon", { lod = "near" })
-		db("DoorFaceMouth", "Block", e * 5.6, g + 2.8, 4.32, 1.2, 0.3, 0.1, "#1a1410", "Slate", { lod = "near" })
+		db("DoorFace", "Block", e * 5.6, g + 3.6, 4.05, 2.6, 3.4, 0.4, STONE[4], "Slate", { lod = "near" })
+		db("DoorFaceEyes", "Block", e * 5.6, g + 4.3, 4.29, 1.6, 0.4, 0.1, "#ff7a2f", "Neon", { lod = "near" })
+		db("DoorFaceMouth", "Block", e * 5.6, g + 2.8, 4.29, 1.2, 0.3, 0.1, "#1a1410", "Slate", { lod = "near" })
 	end
 	-- The forecourt in front of the door, then steps up the slope toward the terrace: each a flat
 	-- tread 0.9 above the last, as deep as the slope allows, sunk into the ground under it.
@@ -870,11 +885,12 @@ local function doorPieces(): Out
 	for k = 0, 30 do
 		local r0 = TD.front + k * RUN
 		local top = floor(r0 + RUN) + 0.35
-		if top > TERRACE + 0.3 then
-			break
-		end
 		local mid = r0 + RUN / 2
 		local x, z = V.x + D.dx * mid, V.z + D.dz * mid
+		-- (Up to where the terrace's ground meets it.)
+		if top > TERRACE + 0.3 or Island.sample(x, z).h > top - 0.3 then
+			break
+		end
 		wbox(out, ox, oz, "ShrineStep", "Block", x, top - 1.8, z, 6, 3.6, RUN + 0.02, STONE[k % #STONE + 1], "Slate", { lod = "both", solid = true, ry = D.yaw })
 		local nx, nz = V.x + D.dx * (r0 + 0.12), V.z + D.dz * (r0 + 0.12)
 		wbox(out, ox, oz, "ShrineStepNose", "Block", nx, top - 0.06, nz, 6.1, 0.16, 0.3, STONE[4], "Slate", { lod = "near", ry = D.yaw })
@@ -914,6 +930,9 @@ local function shaftPieces(): Out
 		local d = SH.r * (0.2 + 0.6 * hash(i, 93))
 		local sz = 3 + 4 * hash(i, 94)
 		box(out, "ShaftCrust", "Block", math.sin(a) * d, SH.lava + 0.55, math.cos(a) * d, sz, 0.4, sz * 0.7, "#2a2422", "Basalt", { lod = "near", ry = a })
+		-- (A glowing seam round its edge, and a knob of cooled rock on it.)
+		box(out, "CrustSeam", "Block", math.sin(a) * d, SH.lava + 0.45, math.cos(a) * d, sz + 0.5, 0.3, sz * 0.7 + 0.5, LAVA_HOT, "Neon", { lod = "near", ry = a })
+		box(out, "CrustKnob", "Block", math.sin(a) * d, SH.lava + 0.9, math.cos(a) * d, sz * 0.35, 0.5, sz * 0.3, "#3a302c", "Basalt", { lod = "near", ry = a + 0.6 })
 	end
 	-- Lavafalls down the wall, between the course's turns (clear of every ledge).
 	for k = 0, 5 do
@@ -954,6 +973,13 @@ function Temple.hopPieces(out: Out, ox: number, oz: number, h: Hop, i: number)
 	top.tag = if h.kind == "crumble" then `crumble:{i}` else nil
 	local under = wbox(out, ox, oz, "LedgeUnder", "Wedge", cx + math.sin(h.yaw) * 1.2, h.y - 2.6, cz + math.cos(h.yaw) * 1.2, h.w - 0.8, 2.2, reach - 2.4, BASALT[(i + 2) % #BASALT + 1], "Basalt", { lod = "near", ry = h.yaw + math.pi, rx = math.pi })
 	under.tag = top.tag
+	-- A lip of darker rock along its outer edge and a lump of rubble back against the wall.
+	local ex, ez = h.x + math.sin(h.yaw) * (h.d / 2 - 0.3), h.z + math.cos(h.yaw) * (h.d / 2 - 0.3)
+	local lip = wbox(out, ox, oz, "LedgeLip", "Block", ex, h.y - 0.7, ez, h.w + 0.2, 1.3, 0.7, BASALT[(i + 1) % #BASALT + 1], "Basalt", { lod = "near", ry = h.yaw })
+	lip.tag = top.tag
+	local rx, rz = h.x - math.sin(h.yaw) * (h.d / 2 - 0.6) + math.cos(h.yaw) * (h.w / 2 - 0.9), h.z - math.cos(h.yaw) * (h.d / 2 - 0.6) - math.sin(h.yaw) * (h.w / 2 - 0.9)
+	local rub = wbox(out, ox, oz, "LedgeRubble", "Block", rx, h.y + 0.3, rz, 1.1, 0.7, 0.9, BASALT[(i + 3) % #BASALT + 1], "Basalt", { lod = "fine", ry = h.yaw + 0.5 })
+	rub.tag = top.tag
 	if h.kind == "crumble" then
 		-- Cracks across its top (glowing: it's about to go).
 		local k = wbox(out, ox, oz, "LedgeCrack", "Block", h.x, h.y + 0.02, h.z, h.w * 0.8, 0.04, 0.25, "#ff7a2f", "Neon", { lod = "near", ry = h.yaw + 0.5 })
@@ -991,12 +1017,16 @@ local function vaultPieces(): Out
 	sign.text, sign.tc, sign.ts, sign.font = "SUN VAULT", "#ffd27a", "none", "LuckiestGuy"
 	sign.ry = yaw + math.pi
 	-- Floor, walls, roof (gold-veined stone).
-	vb("VaultFloor", "Block", 0, y0 - 1, 0, W.half * 2 + 4, 2, W.len * 2 + 4, "#6b5a3c", "Marble", { solid = true })
+	vb("VaultFloor", "Block", 0, y0 - 1, 0.3, W.half * 2 + 4, 2, W.len * 2 + 3.4, "#6b5a3c", "Marble", { solid = true })
 	vb("VaultRug", "Block", 0, y0 + 0.02, -2, 6, 0.04, W.len * 2 - 6, "#9c2a1a", "Fabric")
 	for _, e in { -1, 1 } do
 		vb("VaultWall", "Block", e * (W.half + 1), y0 + H / 2, 0, 2, H + 2, W.len * 2 + 4, STONE[2], "Cobblestone", { solid = true })
 		for k = 0, 3 do
-			vb("VaultPillar", "Block", e * (W.half - 0.6), y0 + H / 2, -W.len + 4 + k * 8, 1.6, H, 1.6, GOLD_D, "Metal")
+			local pv = -W.len + 4 + k * 8
+			vb("VaultPillar", "Block", e * (W.half - 0.6), y0 + H / 2, pv, 1.6, H, 1.6, GOLD_D, "Metal")
+			vb("VaultPillarBase", "Block", e * (W.half - 0.6), y0 + 0.5, pv, 2.3, 1, 2.3, STONE[4], "Slate")
+			vb("VaultPillarCap", "Block", e * (W.half - 0.6), y0 + H - 0.5, pv, 2.3, 1, 2.3, STONE[4], "Slate")
+			vb("VaultPillarBand", "Block", e * (W.half - 0.6), y0 + H * 0.62, pv, 1.9, 0.5, 1.9, GOLD, "Metal", { lod = "fine" })
 		end
 	end
 	vb("VaultBack", "Block", 0, y0 + H / 2, W.len + 1, W.half * 2 + 4, H + 2, 2, STONE[1], "Cobblestone", { solid = true })
@@ -1012,7 +1042,7 @@ local function vaultPieces(): Out
 	for k = 0, 15 do
 		local a = k / 16 * math.pi * 2
 		local len = if k % 2 == 0 then 3 else 2
-		local p = vb("VaultSunRay", "Wedge", math.sin(a) * (3.6 + len / 2), sy + math.cos(a) * (3.6 + len / 2), W.len - 0.3, 0.8, len, 0.3, GOLD, "Metal")
+		local p = vb("VaultSunRay", "Wedge", math.sin(a) * (3.4 + len / 2), sy + math.cos(a) * (3.4 + len / 2), W.len - 0.3, 0.8, len, 0.3, GOLD, "Metal")
 		p.rz = -a
 	end
 	-- Sun idols either side of the back wall, gold heaped round their feet, braziers.
@@ -1023,13 +1053,17 @@ local function vaultPieces(): Out
 		vb("IdolHead", "Block", u, y0 + 8, W.len - 2.5, 2.6, 2.2, 2, GOLD, "Metal")
 		vb("IdolEyes", "Block", u, y0 + 8.2, W.len - 3.52, 1.6, 0.35, 0.05, "#ff7a2f", "Neon")
 		for k = 0, 4 do
-			local p = vb("IdolRay", "Wedge", u + (k - 2) * 0.6, y0 + 9.6 + (2 - math.abs(k - 2)) * 0.3, W.len - 2.5, 0.4, 1.1, 0.4, GOLD, "Metal")
+			local p = vb("IdolRay", "Wedge", u + (k - 2) * 0.6, y0 + 9.4 + (2 - math.abs(k - 2)) * 0.1, W.len - 2.5, 0.4, 1.1, 0.4, GOLD, "Metal")
 			p.rz = (k - 2) * -0.35
 		end
 		for k = 0, 6 do
 			local cu = u + (hash(k, 96 + e) - 0.5) * 6
 			local cv = W.len - 6 - hash(k, 98 + e) * 6
-			vb("GoldPile", "Egg", cu, y0 + 0.4, cv, 2.4 + hash(k, 99) * 1.6, 1 + hash(k, 100) * 0.9, 2 + hash(k, 101) * 1.4, GOLD, "Metal", { lod = if k < 3 then "near" else "fine" })
+			local ph = 1 + hash(k, 100) * 0.9
+			vb("GoldPile", "Egg", cu, y0 + 0.4, cv, 2.4 + hash(k, 99) * 1.6, ph, 2 + hash(k, 101) * 1.4, GOLD, "Metal", { lod = if k < 3 then "near" else "fine" })
+			-- (Coins spilled over its top.)
+			vb("GoldCoin", "Cylinder", cu + 0.3, y0 + 0.4 + ph / 2 - 0.05, cv - 0.2, 0.15, 0.8, 0.8, "#ffd84a", "Metal", { lod = "fine", rz = HALF_PI + 0.2 })
+			vb("GoldCoin", "Cylinder", cu - 0.4, y0 + 0.4 + ph / 2 - 0.15, cv + 0.3, 0.15, 0.8, 0.8, "#ffd84a", "Metal", { lod = "fine", rz = HALF_PI - 0.3 })
 		end
 		vb("VaultBrazier", "Cylinder", e * (W.half - 2), y0 + 1.6, -W.len + 3, 3.2, 1.2, 1.2, STONE[4], "Slate", { rz = HALF_PI, solid = true })
 		vb("VaultFire", "Ball", e * (W.half - 2), y0 + 3.8, -W.len + 3, 1.6, 1.4, 1.6, "#ff9a2f", "Neon", { light = { range = 20, brightness = 2, colour = "#ff9a2f" }, fire = true })

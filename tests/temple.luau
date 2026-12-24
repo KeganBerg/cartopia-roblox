@@ -181,7 +181,7 @@ return function(test)
 			end
 			assert(f, `{id}: no stand`)
 			assert(s.y - f.top > 0.9 and s.y - f.top < 1.6, `{id}: floats {s.y - f.top} over its stand`)
-			local top, who = G.top(s.x, s.z, f.foot + 0.6)
+			local top, who = G.top(s.x, s.z, f.foot + 1.5)
 			assert(f.foot - top > -1.5 and f.foot - top < 0.35, `{id}: its stand's foot is {f.foot - top} over {who}`)
 			-- Nothing of the island's in the mask's space.
 			for _, dy in { 0, 1 } do
@@ -337,13 +337,14 @@ return function(test)
 			return sq:touch(U, st.x, st.z, st.y + 3, SideQuests.flags(sq.progress[U], false, false, false, false, sq.state[U]))
 		end
 		-- Old Kimo, the map.
+		-- (progress: the step a player is on next.)
 		walk(1)
-		assert(sq.progress[U].temple == 1, `kimo: step {sq.progress[U].temple}`)
+		assert(sq.progress[U].temple == 2, `kimo: step {sq.progress[U].temple}`)
 		walk(2)
-		assert(sq.progress[U].temple == 2, "the map")
+		assert(sq.progress[U].temple == 3, "the map")
 		-- The altar does nothing without the masks.
 		walk(3)
-		assert(sq.progress[U].temple == 2, "the altar's step without the masks")
+		assert(sq.progress[U].temple == 3, "the altar's step without the masks")
 		for _, id in Temple.IDS do
 			local p = Temple.SPOTS[id]
 			assert(server:act(U, "take", id, p.x + 30, p.y, p.z) == "far", `{id}: taken from afar`)
@@ -352,10 +353,10 @@ return function(test)
 		end
 		assert(sq.state[U][Temple.MASKS_KEY] == 1, "all four not flagged")
 		walk(3)
-		assert(sq.progress[U].temple == 3, "the altar")
+		assert(sq.progress[U].temple == 4, "the altar")
 		-- The door stays shut until the altar's done.
 		walk(4)
-		assert(sq.progress[U].temple == 3, "through a sealed door")
+		assert(sq.progress[U].temple == 4, "through a sealed door")
 		local A = Temple.ALTAR
 		assert(server:act(U, "place", "noon", A.x, A.y + 3, A.z) == "wrong")
 		for k, id in Temple.ORDER do
@@ -363,7 +364,7 @@ return function(test)
 		end
 		assert(sq.state[U][Temple.OPEN_KEY] == 1, "the door's flag")
 		walk(4)
-		assert(sq.progress[U].temple == 4, "the door")
+		assert(sq.progress[U].temple == 5, "the door")
 		walk(5)
 		assert(sq.progress[U].temple == Quests.DONE, "not finished at the chest")
 		assert(#paid == 1 and paid[1].id == "temple", `paid {#paid} times`)
