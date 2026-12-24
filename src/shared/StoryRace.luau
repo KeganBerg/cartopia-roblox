@@ -181,12 +181,15 @@ local function highwayLine(): { { number } }
 end
 
 -- The Raceway's middle, n laps from its start line.
+local AHEAD = 40
 local function racewayLine(n: number): { { number } }
 	local out: { { number } } = {}
 	local y = Raceway.worldY(Raceway.TOP)
 	local k = math.ceil(Raceway.LENGTH / 8)
 	for i = 0, k * n do
-		local x, z = Raceway.at(i * Raceway.LENGTH / k)
+		-- (From AHEAD past the start line, so the box is clear of the Grand Prix grid behind it:
+		-- its false-start words showed in the duel's countdown, quick check 5.)
+		local x, z = Raceway.at(AHEAD + i * Raceway.LENGTH / k)
 		local wx, wz = Raceway.toWorld(x, z)
 		table.insert(out, { wx, wz, y })
 	end

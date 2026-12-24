@@ -548,8 +548,13 @@ return function(test)
 		assert(sv > Metro.V0 and ev < Metro.HIGHWAY_FROM + 100, `highway run from v {sv} to {ev}`)
 		-- 5.2 on the Raceway's track, from its start line, two laps.
 		local w = SR.byId.kings2
-		local sx, sz = Raceway.toWorld(Raceway.at(0))
-		assert((w.box.x - sx) ^ 2 + (w.box.z - sz) ^ 2 < 4, "the Raceway duel doesn't start on the line")
+		local sx, sz = Raceway.toWorld(Raceway.at(40))
+		assert((w.box.x - sx) ^ 2 + (w.box.z - sz) ^ 2 < 4, "the Raceway duel doesn't start just past the line")
+		-- (Its box clear of the Grand Prix grid, quick check 5: the GP's false start showed in its countdown.)
+		for a = 0, 7 do
+			local ang = a * math.pi / 4
+			assert(not Raceway.onGrid(w.box.x + math.cos(ang) * SR.BOX, w.box.z + math.sin(ang) * SR.BOX), "the duel's box reaches the grid")
+		end
 		assert(math.abs(w.s[#w.s] - 2 * Raceway.LENGTH) < 40, "not two laps")
 		assert(w.where == "raceway", "GO takes you to the Raceway")
 		-- 5.3 the Old Road from where the Warp leaves you, through the tunnel and back; Jett beside
