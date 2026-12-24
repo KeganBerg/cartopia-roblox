@@ -11,6 +11,8 @@ end)
 require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), so the odds shown match the server's.
 require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
+-- The same town fuel rebalance as the server (shared/TownFuel): refill rate and tank size on screen.
+require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")))
 
 -- The player's settings first (graphics, reduce motion and flashing), so everything after starts with them.
 require(script.Prefs)

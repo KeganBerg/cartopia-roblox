@@ -213,4 +213,13 @@ export const ROLL_CARS = [
     power: 134, grip: 122, weight: 30, skill: 'torque', likes: ['hq', 'cityhall', 'garage'], colors: ['#14171c', '#1b3f8f', '#f4f6f8'],
     shape: { len: 1.3, wid: 0.76, body: 0.27, lift: 0.13, cabinLen: 0.72, cabinH: 0.21, cabinZ: -0.06, taper: 0.9, hood: 0, wheel: 0.15, drop: 0, nose: 0.03 },
   },
+  // The Explorer's Book's prize (Roblox only, Kegan's OK 2026-12-23; shared/ExplorerBook BOOK):
+  // the Wayfinder, an expedition shooting brake for the one who filled every page. PI 146, one
+  // above the Sky Climb's Stratos, as the book needs that too. Never rolled, sold or in a crate
+  // (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'wayfinder', name: 'Wayfinder', body: 'wayfinder', geo: 'wayfinderGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 159, grip: 139, weight: 12, skill: 'slipstream', likes: ['glasstower', 'club', 'cinema'], colors: ['#1f6f6b', '#f2e6c9', '#14213d'],
+    shape: { len: 1.5, wid: 0.84, body: 0.24, lift: 0.08, cabinLen: 0.8, cabinH: 0.12, cabinZ: -0.2, taper: 0.9, hood: 0, wheel: 0.155, drop: 0.01, nose: 0.04 },
+  },
 ]

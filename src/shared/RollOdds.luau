@@ -150,6 +150,7 @@ RollOdds.AURA_NAMES = {
 	staticfield = "Static",
 	lamplight = "Lamplight",
 	taillights = "Tail Lights",
+	wayfinder = "Wayfinder",
 }
 
 -- The machine's three kinds of roll.
@@ -286,6 +287,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "lamplight", name = "Lamplight", x = 0, color = "#ffc070", luck = 1.5, secret = true, cars = { "lamplight" } },
 	-- The Midnight Run's (Kegan picked the small secret bundle 2026-12-21: x1.5).
 	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
+	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
+	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

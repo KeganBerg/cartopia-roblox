@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local cityLook = require(Game.cityLook) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
@@ -901,7 +902,7 @@ local function needSources(ctx: any, need: any): (string, { Source })
 		}
 	elseif need.res == "fuel" then
 		local cap = store.fuelCap(s)
-		local nextIn = if s.fuel >= cap then nil else math.max(0, data.fuelRegenSeconds(s.level) - math.floor((t - s.fuelUpdatedAt) / 1000))
+		local nextIn = if s.fuel >= cap then nil else math.max(0, TownFuel.regenSeconds(s) - math.floor((t - s.fuelUpdatedAt) / 1000))
 		summary = if missing > 0 then `You need {missing} more fuel{if what then ` for {what}` else ""}. You have {s.fuel}/{cap}.` else `You have {s.fuel}/{cap} fuel.`
 		local refill = data.refillBucks(cap - s.fuel)
 		local step = data.nextFuelStep(s.level)
@@ -909,8 +910,8 @@ local function needSources(ctx: any, need: any): (string, { Source })
 			{ icon = "⛽", title = `Fill up with gems · 💎 {refill}`, detail = if s.fuel >= cap then "Your tank is full." else `Fill your tank to {cap} right now. You have {Ui.commas(s.bucks)} gems.`, action = { label = `Fill up · 💎 {refill}`, disabled = s.fuel >= cap, run = function()
 				Remote.act("refillFuel")
 			end } },
-			{ icon = "⏱️", title = `Wait for a refill · {data.fuelPerMin(s.level)}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {nextIn}s.` },
-			{ icon = "⛽", title = "Build a Gas Station", detail = `Each one adds +10 to your max fuel. You have {owned("gas")}.`, action = build("gas") },
+			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {nextIn}s.` },
+			{ icon = "⛽", title = "Build a Gas Station", detail = `Each one adds +10 to your max fuel, and upgrading your best one refills fuel faster. You have {owned("gas")}.`, action = build("gas") },
 		}
 		if owned("house") > 0 then
 			table.insert(sources, { icon = "🏡", title = "Upgrade your homes", detail = "Every home level adds +1 to your max fuel. Find them under Upgrades in the Shop.", action = { label = "Upgrades", run = function() ctx.open("shop", "upgrades") end } })
