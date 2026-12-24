@@ -1,0 +1,76 @@
+--!nocheck
+-- Seaport Quay's fishing spot (shared/FishingDeck.buildSeaport) on Meridian's west quay, for
+-- render.mjs:   lune run tools/emulate/fishsea.luau build/place.rbxl [view] [out.json]
+-- view: quay (walking up the quay from the fish market), water (from out on the basin).
+-- The quay's own pieces near the spot (shared/Harbour: its coping, rail, bollards, fenders, the
+-- hall's columns) are drawn as plain parts here from the same piece list, with a stand-in water.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Emu = require("./roblox")
+local Gui = require("./gui")
+local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local view = process.args[2] or "quay"
+local out = process.args[3] or "build/shot-fishsea.json"
+local RS = emu.game:GetService("ReplicatedStorage")
+local Fishing = emu.require(RS.Shared.Fishing)
+local Deck = emu.require(RS.Shared.FishingDeck)
+local Metro = emu.require(RS.Shared.Metro)
+local Harbour = emu.require(RS.Shared.Harbour)
+
+local folder = Instance.new("Folder")
+folder.Parent = emu.game.Workspace
+Deck.buildSeaport(folder)
+
+local hu, hv = Metro.harbourBlock()
+local FY = Metro.Y - 0.6 -- the block frame's y in the world
+local rot = math.atan2(-select(2, Metro.toWorld(1, 0)) + select(2, Metro.toWorld(0, 0)), select(1, Metro.toWorld(1, 0)) - select(1, Metro.toWorld(0, 0)))
+local function place(p)
+	local x, z = Metro.toWorld(hu + p.u, hv + p.v)
+	local part = Instance.new("Part")
+	if p.s == "Ball" then
+		part.Shape = Enum.PartType.Ball
+	elseif p.s == "Cylinder" then
+		part.Shape = Enum.PartType.Cylinder
+	end
+	part.Size = Vector3.new(p.w, p.h, p.d)
+	part.CFrame = CFrame.new(x, FY + p.y, z) * CFrame.Angles(0, rot + (p.ry or 0), 0) * CFrame.Angles(p.rx or 0, 0, p.rz or 0)
+	part.Color = Color3.fromHex(p.c or "#999999")
+	part.Transparency = p.t or 0
+	part.Parent = folder
+end
+local pieces = {}
+Harbour.build(pieces, function() end, false)
+for _, p in Harbour.fixed(false) do
+	table.insert(pieces, p)
+end
+for _, p in pieces do
+	if p.u and p.u > -140 and p.u < -20 and p.v > -10 and p.v < 100 and p.w < 200 then
+		place(p)
+	end
+end
+-- The quay's top and the water.
+place({ u = -97, v = 45, y = Harbour.G - 0.5, w = 84, h = 1, d = 110, c = "#9b9589" })
+place({ u = 0, v = 45, y = Harbour.WATER - 0.5, w = 110, h = 1, d = 110, c = "#2f6f96" })
+
+local parts = {}
+for _, d in folder:GetDescendants() do
+	if d:IsA("BasePart") and d.Transparency < 1 then
+		table.insert(parts, Gui.partOf(d))
+	end
+end
+local S = Fishing.SEAPORT_SIGN
+local f = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
+local from, at
+if view == "water" then
+	from = (f * CFrame.new(6, 6, -38)).Position
+	at = (f * CFrame.new(0, 3, 0)).Position
+else
+	from = (f * CFrame.new(-14, 7, 16)).Position
+	at = (f * CFrame.new(2, 2.5, -2)).Position
+end
+fs.writeFile(out, serde.encode("json", { parts = parts, camera = { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = 55 } }))
+print(`wrote {out}: {#parts} parts`)

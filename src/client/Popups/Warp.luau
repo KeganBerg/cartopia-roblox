@@ -88,6 +88,8 @@ local function found(id: string): boolean
 	-- (Meridian Arena, Sal's Cabs Meridian Parcel Co. and The Hideout open with Meridian.)
 	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" then
 		id = "meridian"
+	elseif id == "seaportfish" then
+		id = "seaport"
 	end
 	local P = places()
 	if not (P and P.FINDABLE and P.FINDABLE[id]) then

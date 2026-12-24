@@ -25,6 +25,8 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local Metro = shared("Metro")
+local Harbour = shared("Harbour")
 
 local Fishing = {}
 
@@ -73,12 +75,12 @@ Fishing.PERFECT = { 0.78, 0.94 }
 -- ---- Spots -----------------------------------------------------------------------------------------
 -- bonus: on each catch's coins. open: has marks in this build.
 export type Mark = { x: number, y: number, z: number, yaw: number } -- yaw: the way the player faces (to the water)
-export type Spot = { id: string, name: string, icon: string, bonus: number, open: boolean, marks: { Mark }, title: string }
+export type Spot = { id: string, name: string, icon: string, bonus: number, open: boolean, marks: { Mark }, title: string, water: number }
 Fishing.SPOTS = {
-	{ id = "lake", name = "Lakeside Bridge", icon = "🌉", bonus = 1, open = true, marks = {}, title = "Lake Angler" },
-	{ id = "seaport", name = "Seaport Quay", icon = "⚓", bonus = 1, open = false, marks = {}, title = "Harbour Hand" },
-	{ id = "snapper", name = "Snapper Bay", icon = "🏝️", bonus = 1.25, open = false, marks = {}, title = "Reef Ranger" },
-	{ id = "frostfall", name = "Frostfall Pool", icon = "❄️", bonus = 1.5, open = false, marks = {}, title = "Ice Fisher" },
+	{ id = "lake", name = "Lakeside Bridge", icon = "🌉", bonus = 1, open = true, marks = {}, title = "Lake Angler", water = Landscape.WATER },
+	{ id = "seaport", name = "Seaport Quay", icon = "⚓", bonus = 1, open = true, marks = {}, title = "Harbour Hand", water = 0 },
+	{ id = "snapper", name = "Snapper Bay", icon = "🏝️", bonus = 1.25, open = false, marks = {}, title = "Reef Ranger", water = 0 },
+	{ id = "frostfall", name = "Frostfall Pool", icon = "❄️", bonus = 1.5, open = false, marks = {}, title = "Ice Fisher", water = 0 },
 } :: { Spot }
 local spotById: { [string]: Spot } = {}
 for _, s in Fishing.SPOTS do
@@ -116,6 +118,27 @@ Fishing.PETE_NAME = "Old Pete"
 -- beard; a rod in his hand.
 Fishing.PETE_LOOK = { skin = "#e0ac69", shirt = "#b23a2e", pants = "#4a5d3a", top = "jacket", coat = "#6b7f4a", hair = "short", hairColour = "#d9d9d9", hat = "bucket", hatColour = "#8a9a6a", beard = "#eeeeee", hold = "rod", pose = "wave" }
 Fishing.PETE_REACH = 14
+
+-- Seaport Quay: the west quay of Meridian's harbour (shared/Harbour, in its block's frame), on the
+-- open stretch between the fish market hall and the moored boat, facing out over the basin (+u)
+-- behind the quay's rail; mooring bollards at v 18, 36 and 54 stand between the marks.
+do
+	local sea = spotById.seaport
+	local hu, hv = Metro.harbourBlock()
+	local top = Metro.Y - 0.6 + Harbour.G -- the quay's top (the block's frame sits 0.6 under the street)
+	sea.water = Metro.Y - 0.6 + Harbour.WATER
+	local ex, ez = Metro.toWorld(1, 0)
+	local ox, oz = Metro.toWorld(0, 0)
+	local dx, dz = ex - ox, ez - oz -- +u in the world: out over the basin
+	local yaw = math.atan2(-dx, -dz)
+	for _, v in { 24, 30, 42, 48 } do
+		local x, z = Metro.toWorld(hu + Harbour.BASIN.u0 - 4, hv + v)
+		table.insert(sea.marks, { x = x, y = top, z = z, yaw = yaw })
+	end
+	-- Where its sign stands: on the quay behind the marks, between the pairs.
+	local sx, sz = Metro.toWorld(hu + Harbour.BASIN.u0 - 9, hv + 36)
+	Fishing.SEAPORT_SIGN = { x = sx, y = top, z = sz, yaw = yaw }
+end
 -- How close (flat studs) your feet must be to a mark to fish from it, and how far you can wander
 -- off it before fishing stops.
 Fishing.MARK_REACH = 5
@@ -124,10 +147,15 @@ Fishing.LEAVE = 7
 -- Where the bobber lands from mark m with power p (0..1): straight out the way the mark faces,
 -- on the water (or, in winter at the lake, in the hole cut in the ice under the mark).
 Fishing.WATER_Y = Landscape.WATER
+-- The water's top at a spot (world y).
+function Fishing.water(spotId: string): number
+	local s = spotById[spotId]
+	return if s then s.water else Fishing.WATER_Y
+end
 function Fishing.landing(spotId: string, m: Mark, power: number, winter: boolean): (number, number, number)
 	local dist = if winter and spotId == "lake" then Fishing.HOLE_OUT else 9 + 13 * math.clamp(power, 0, 1)
 	local fx, fz = -math.sin(m.yaw), -math.cos(m.yaw)
-	return m.x + fx * dist, Fishing.WATER_Y, m.z + fz * dist
+	return m.x + fx * dist, Fishing.water(spotId), m.z + fz * dist
 end
 -- (Winter: the lake is ice; each mark has its hole this far out.)
 Fishing.HOLE_OUT = 12

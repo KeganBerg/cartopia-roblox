@@ -463,4 +463,53 @@ function FishingDeck.build(parent: Instance, season: string?): Model
 	return m
 end
 
+-- Seaport Quay's fishing spot (shared/Fishing: the west quay of Meridian's harbour): its glowing
+-- marks behind the quay's rail, a "SEAPORT FISHING" board on two timber posts with a lantern on
+-- each, and a fisherman's clutter (a cooler, a tackle box, a bucket, a rope coil) by the sign.
+function FishingDeck.buildSeaport(parent: Instance): Model?
+	local spot = Fishing.spot("seaport")
+	local S = Fishing.SEAPORT_SIGN
+	if not spot or not spot.open or not S then
+		return nil
+	end
+	local m = Instance.new("Model")
+	m.Name = "SeaportFishing"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for i, mk in spot.marks do
+		mark(m, spot.id, i, CFrame.new(mk.x, mk.y, mk.z) * CFrame.Angles(0, mk.yaw, 0))
+	end
+	-- The board: words on both faces, facing out over the water (-Z) and back up the quay.
+	local base = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
+	local W, H, POST = 9, 2.4, 6.4
+	for _, sx in { -1, 1 } do
+		local foot = base * CFrame.new(sx * (W / 2 + 0.55), 0, 0)
+		part(m, "SignPost", Vector3.new(0.55, POST, 0.55), foot * CFrame.new(0, POST / 2, 0), WOOD_DARK, { Material = M.Wood, CanCollide = true, CastShadow = true })
+		part(m, "SignPostCap", Vector3.new(0.75, 0.25, 0.75), foot * CFrame.new(0, POST + 0.12, 0), WOOD_3, { Material = M.Wood })
+		part(m, "SignPostFoot", Vector3.new(0.9, 0.35, 0.9), foot * CFrame.new(0, 0.17, 0), IRON, { Material = M.Metal })
+	end
+	-- A lantern post each side, its lamp hanging out toward the water.
+	for _, sx in { -1, 1 } do
+		lantern(m, base * CFrame.new(sx * (W / 2 + 3.4), 0, 0), 7)
+	end
+	signBoard(m, "SeaportSign", base * CFrame.new(0, POST - H / 2 - 0.5, 0), W, H, "SEAPORT FISHING", hex("#f6e2b8"), hex("#ffffff"), hex("#1e3a5c"))
+	-- A carved fish over the board.
+	local fishC = hex("#5fb8d8")
+	local top = base * CFrame.new(0, POST + 0.55, 0)
+	egg(m, "SignFish", Vector3.new(0.5, 0.9, 2.2), top * CFrame.Angles(0, math.pi / 2, 0), fishC, { Material = M.Wood })
+	part(m, "SignFishTail", Vector3.new(0.4, 0.9, 0.9), top * CFrame.new(1.25, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), fishC, { Material = M.Wood })
+	cyl(m, "SignFishEye", 0.22, 0.56, top * CFrame.new(-0.7, 0.12, 0) * CFrame.Angles(0, math.pi / 2, 0), hex("#1d3340"))
+	-- The clutter at the posts' feet, on the quay side.
+	cooler(m, base * CFrame.new(-W / 2 - 2.2, 0, 1.6) * CFrame.Angles(0, 0.3, 0))
+	tackleBox(m, base * CFrame.new(-W / 2 - 0.6, 0, 1.9) * CFrame.Angles(0, -0.2, 0))
+	bucket(m, base * CFrame.new(W / 2 + 1.8, 0, 1.4))
+	ropeCoil(m, base * CFrame.new(W / 2 + 0.4, 0, 2.2))
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Locked = true
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
 return FishingDeck

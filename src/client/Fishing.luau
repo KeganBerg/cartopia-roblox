@@ -419,7 +419,7 @@ local function cameraFor(m: Mode): CFrame
 	local look = Vector3.new(-math.sin(mk.yaw), 0, -math.cos(mk.yaw))
 	local right = Vector3.new(-look.Z, 0, look.X)
 	local feet = Vector3.new(mk.x, mk.y, mk.z)
-	local target = m.landing or (feet + look * 16 + Vector3.new(0, Rules.WATER_Y - mk.y, 0))
+	local target = m.landing or (feet + look * 16 + Vector3.new(0, Rules.water(m.spot.id) - mk.y, 0))
 	-- Behind and over the right shoulder, aimed a little under the bobber's spot so the water
 	-- (and the bobber) sit above the middle of the screen, clear of the panel at the bottom
 	-- (Studio play-test 2026-12-24: it mostly showed the deck and the player's head).

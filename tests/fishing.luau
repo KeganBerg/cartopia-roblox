@@ -316,8 +316,13 @@ return function(test)
 		ok, why = t.server:start(1, "lake", 1)
 		assert(not ok and why == "seated", "in a car")
 		t.now += 1
+		ok, why = t.server:start(1, "snapper", 1)
+		assert(not ok and why == "no spot", "Snapper Bay isn't open yet")
+		-- Standing at the lake, a Seaport mark is too far away.
+		t.seated = false
+		t.now += 1
 		ok, why = t.server:start(1, "seaport", 1)
-		assert(not ok and why == "no spot", "Seaport isn't open yet")
+		assert(not ok, "a Seaport mark from the lake")
 	end)
 
 	test("fishing: a Perfect Cast and a Lucky Potion lift the luck; Mythics only bite at night", function()
@@ -389,6 +394,35 @@ return function(test)
 		assert(back.rods.starter and back.ms["spot:lake"], "rod and milestone")
 		local bad = Rules.clean({ n = { nope = 3, perch = -1 }, rods = { golden = "yes" }, rod = "golden" })
 		assert(next(bad.n) == nil and next(bad.rods) == nil and bad.rod == "starter", "junk cleaned")
+	end)
+
+	test("fishing: Seaport Quay's marks stand on the west quay behind its rail, facing the basin", function()
+		local Metro = require("../src/shared/Metro")
+		local Harbour = require("../src/shared/Harbour")
+		local sea = Rules.spot("seaport")
+		assert(sea.open and #sea.marks == 4, "four marks")
+		local hu, hv = Metro.harbourBlock()
+		for i, m in sea.marks do
+			local u, v = Metro.toCity(m.x, m.z)
+			u, v = u - hu, v - hv
+			assert(u < Harbour.BASIN.u0 - 3 and u > Harbour.BASIN.u0 - 5, `mark {i} on the quay by its edge ({u})`)
+			assert(v > 18 + 2 and v < 54 - 2 and math.abs(v - 36) > 3, `mark {i} clear of the bollards ({v})`)
+			assert(math.abs(m.y - (Metro.Y - 0.6 + Harbour.G)) < 1e-6, "on the quay's top")
+			-- Its cast lands in the basin, on the water.
+			local lx, ly, lz = Rules.landing("seaport", m, 0, false)
+			local lu, lv = Metro.toCity(lx, lz)
+			assert(Harbour.inBasin(lu - hu, lv - hv), `mark {i}'s cast lands in the basin`)
+			assert(ly == sea.water and sea.water < m.y - 2, "on the water, under the quay")
+		end
+		-- Its six fish are in the Fish Book.
+		local Book = require("../src/shared/ExplorerBook")
+		local n = 0
+		for _, p in Book.PAGES do
+			if p.chapter == "fish" and Rules.fish(p.fish).spot == "seaport" then
+				n += 1
+			end
+		end
+		assert(n == 6, `{n} Seaport pages`)
 	end)
 
 	test("fishing: players can find it (map pin, Warp spot on the bridge, banner, book page)", function()

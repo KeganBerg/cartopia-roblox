@@ -123,6 +123,7 @@ ExplorerBook.PAGES = {
 	place("chinatown", "Chinatown", "🏮", "Through the gates on Meridian's west side"),
 	place("financial", "Financial District", "📈", "Where Meridian's bronze bull stands"),
 	place("seaport", "Seaport", "⚓", "Meridian's harbour, by the lighthouse"),
+	place("seaportfish", "Seaport Fishing", "🎣", "On the harbour's quay by the fish market"),
 	place("mangokey", "Mango Key", "🏝️", "Take the Sunbird ferry from Meridian's Seaport"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
