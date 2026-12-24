@@ -822,6 +822,19 @@ return function(test)
 			end
 		end
 		assert(glow >= 3, "the seal's cracks aren't tagged to glow")
+		-- Clear of what else is in the vault: the Hellhound's nose (it hung over the seal, Studio
+		-- 2026-12-23), the prize chest and the walls, and where you come back up faces it.
+		local Cata = require("../src/shared/Catacombs")
+		local function away(q)
+			return math.sqrt((q.x - D.SEAL.x) ^ 2 + (q.z - D.SEAL.z) ^ 2)
+		end
+		assert(away(Cata.HELL_CAR) > 16, `the seal is {away(Cata.HELL_CAR)} from the Hellhound`)
+		assert(away(Cata.HELL_CHEST) > 8, `the seal is {away(Cata.HELL_CHEST)} from the chest`)
+		assert(away(D.VAULT_BACK) > 6 and away(D.VAULT_BACK) < 14, "back up beside the seal")
+		-- Every puzzle says what to do as you walk in.
+		for _, k in { "levers", "tiles", "braziers", "statues", "block" } do
+			assert(type(D.HINTS[k]) == "string", k .. " has no hint")
+		end
 	end)
 
 	-- ------------------------------------------------------------------------------------------
@@ -930,6 +943,8 @@ return function(test)
 		local told = w.told[1][#w.told[1]]
 		assert(told.kind == "down" and told.cleared == 1 and told.coins == down.coins, "told")
 		-- Caught: a flame each (not twice in a blink), none left = over, keeping the coins.
+		assert(Server.caught(w.s, 1, "fell").again and Server.caught(w.s, 1, "fell").flames == 3, "a flame gone the moment they arrived")
+		w.t += Server.ARRIVE + 0.1
 		assert(Server.caught(w.s, 1, "spikes").flames == 2, "flame 1")
 		assert(Server.caught(w.s, 1, "spikes").again, "two flames in a blink")
 		w.t += 2
@@ -956,6 +971,7 @@ return function(test)
 		end
 		local fl = Server.layout(run)
 		assert(fl.n == 5 and fl.campSpot, "no camp on floor 5")
+		w.t += Server.ARRIVE + 0.1
 		Server.caught(w.s, 1, "spikes")
 		w.t += 2
 		w.at(1, fl.campSpot)
@@ -994,6 +1010,7 @@ return function(test)
 			w.at(2, c)
 			assert(Server.chest(w.s, 1, c.id).ok and Server.chest(w.s, 2, c.id).ok, "each their own chest")
 		end
+		w.t += Server.ARRIVE + 0.1
 		Server.caught(w.s, 2, "spikes")
 		assert(run.members[1].flames == 3 and run.members[2].flames == 2, "flames shared")
 		-- One reaches the stair: everybody's paid and goes down.

@@ -446,15 +446,19 @@ local function pitBed(out: { Piece }, fl: any, rm: any, x0: number, x1: number, 
 		local n = math.clamp(math.floor(area / 160), 3, 9)
 		for k = 1, n do
 			local px, pz = x0 + 3 + hash(seed, k, 1) * (w - 6), z0 + 3 + hash(seed, k, 2) * (d - 6)
-			local s = 3 + hash(seed, k, 3) * 3
-			put(out, F0, "BoneHeap", "Ball", px, PIT + s * 0.15, pz, s * 1.5, s * 0.6, s * 1.3, shade(BONE_OLD, 0.7), "Sand", { ry = hash(seed, k, 4) * 3 })
-			for q = 1, 3 do
-				local a = hash(seed, k * 10 + q, 5) * math.pi * 2
-				Cata.skull(out, F0, px + math.cos(a) * s * 0.4, PIT + s * 0.3, pz + math.sin(a) * s * 0.35, 0.8, BONE_OLD, a, q > 1)
-				Cata.bone(out, F0, px - math.cos(a) * s * 0.3, PIT + s * 0.25, pz - math.sin(a) * s * 0.3, 2, a, BONE_OLD, true)
+			local s = 2.4 + hash(seed, k, 3) * 1.6
+			-- (A low dark mound of dust, all but buried under the bones on it.)
+			put(out, F0, "BoneHeap", "Ball", px, PIT + 0.1, pz, s * 1.5, s * 0.45, s * 1.3, shade(BONE_OLD, 0.42), "Ground", { ry = hash(seed, k, 4) * 3 })
+			for q = 1, 6 do
+				local a = q * 1.05 + hash(seed, k * 10 + q, 5) * 0.7
+				local r = s * (0.22 + 0.4 * hash(seed, k * 10 + q, 7))
+				Cata.bone(out, F0, px - math.cos(a) * r, PIT + 0.1 + (s * 0.65 - r) * 0.32, pz - math.sin(a) * r, 1.6 + hash(seed, k * 10 + q, 8), a * 2.3, shade(BONE_OLD, 0.8 + 0.2 * hash(seed, k * 10 + q, 9)), q > 3)
+				if q % 2 == 1 then
+					Cata.skull(out, F0, px + math.cos(a) * r, PIT + 0.35 + (s * 0.65 - r) * 0.3, pz + math.sin(a) * r, 0.8, BONE_OLD, a, q > 1)
+				end
 			end
 		end
-		put(out, F0, "PitMurk", "Block", cx, PIT + 0.05, cz, w, 0.1, d, "#1a1610", "SmoothPlastic", { t = 0.3, fine = true })
+		put(out, F0, "PitMurk", "Block", cx, PIT + 0.05, cz, w, 0.1, d, "#3a3022", "Ground", { t = 0.15, fine = true })
 	elseif th.pit == "water" then
 		put(out, F0, "Water", "Block", cx, -1.25, cz, w, 0.5, d, "#24443d", "SmoothPlastic", { t = 0.15 })
 		-- Old tombs sunk in it, a corner of each above the water.
@@ -628,7 +632,12 @@ local function hop(out: { Piece }, fl: any, h: any)
 	local th = fl.theme
 	local f = frame(h.x, Y, h.z, hash(math.floor(h.x), math.floor(h.z), 3) * 0.3 - 0.15)
 	local from = #out + 1
-	put(out, f, "Stone", "Block", 0, -0.5, 0, h.w, 1, h.w, if h.crumble then shade(th.floor, 1.12) else th.floor, th.floorM, { solid = true })
+	put(out, f, "Stone", "Block", 0, -0.5, 0, h.w, 1, h.w, if h.crumble then shade(th.floor, 1.45) else shade(th.floor, 1.25), th.floorM, { solid = true })
+	-- (A worn pale edge round its top and a faint light on it: every stone reads against the dark.)
+	for q = 0, 3 do
+		local a = q * HALF_PI
+		put(out, f, "StoneEdge", "Block", math.cos(a) * (h.w / 2 - 0.1), 0.01, math.sin(a) * (h.w / 2 - 0.1), 0.2, 0.04, h.w, shade(th.floor, 1.9), th.floorM, { ry = -a, light = if q == 0 then { colour = "#ffd9a0", range = 8, brightness = 0.45 } else nil })
+	end
 	put(out, f, "StoneUnder", "Block", 0, (PIT - 1) / 2, 0, h.w - 0.8, -PIT - 1, h.w - 0.8, shade(th.wall, 0.85), th.wallM, {})
 	if h.crumble then
 		for q = 0, 2 do
@@ -766,7 +775,7 @@ local function levers(out: { Piece }, fl: any, pz: any)
 		-- (+l out of the wall.) An iron box on the wall, a gem set in its plate, the lever arm.
 		put(out, f, "LeverBase", "Block", 0, 1.6, -0.6, 1.6, 3.2, 1.2, "#3a3632", "Metal", { solid = true })
 		put(out, f, "LeverPlate", "Block", 0, 2.6, 0.02, 1.2, 1.6, 0.1, "#6b5a2c", "Metal", {})
-		put(out, f, "LeverGem", "Ball", 0, 1.5, 0.05, 0.6, 0.6, 0.3, col, "Neon", { t = 0.1 })
+		put(out, f, "LeverGem", "Ball", 0, 1.5, 0.05, 0.6, 0.6, 0.3, col, "Neon", { t = 0.1, light = { colour = col, range = 10, brightness = 0.8 } })
 		put(out, f, "LeverGemRim", "Cylinder", 0, 1.5, 0.02, 0.1, 0.8, 0.8, GOLD, "Metal", { ry = HALF_PI, fine = true })
 		put(out, f, "LeverSlot", "Block", 0, 3.4, 0.08, 0.3, 1.6, 0.04, "#0c0a08", "SmoothPlastic", {})
 		local from = #out + 1

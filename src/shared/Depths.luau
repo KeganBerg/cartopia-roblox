@@ -184,11 +184,11 @@ function Depths.laneAt(x: number, z: number): number?
 end
 
 -- The seal in the Hell Gate's vault (Catacombs level 4, the vault x 316..350, z 132..168, its
--- floor 12 up): in the back corner beside the Hellhound's plinth. And where you come back up.
+-- floor 12 up): in the corner across from the Hellhound, clear of its nose and of the chest. And where you come back up.
 do
-	local x, y, z = Cata.W(4, 322.5, 12, 161.5)
+	local x, y, z = Cata.W(4, 322.5, 12, 138.5)
 	Depths.SEAL = { x = x, y = y, z = z }
-	local bx, by, bz = Cata.W(4, 326, 12, 155)
+	local bx, by, bz = Cata.W(4, 326.5, 12, 147)
 	Depths.VAULT_BACK = { x = bx, y = by + 3, z = bz, yaw = math.atan2(-(x - bx), -(z - bz)) + math.pi }
 end
 Depths.SEAL_R = 3.4
@@ -378,6 +378,14 @@ Depths.TWISTS = {
 	quake = { name = "Quake", say = "The ground shakes: watch for falling rocks" },
 	haunted = { name = "Haunted", say = "A restless guard walks the treasure rooms" },
 	speedrun = { name = "Speedrun", say = "Beat the clock for a bonus chest" },
+}
+-- What to do in a puzzle room, said once as you walk in (%n: how many levers).
+Depths.HINTS = {
+	levers = "%n levers on the walls. The stone tablet shows the order",
+	tiles = "Stand on the plate, watch the tiles light up, then walk them in the same order",
+	braziers = "Light the braziers to match the tablet",
+	statues = "Turn every statue to look at the marked door",
+	block = "Walk into the block to push it onto the glowing plate",
 }
 local TWIST_ORDER = { "darkness", "quake", "haunted", "speedrun" }
 

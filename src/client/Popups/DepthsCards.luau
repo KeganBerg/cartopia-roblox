@@ -93,6 +93,7 @@ local card: Frame? = nil
 local parts: { [string]: any } = {}
 local CW, CH = 330, 96
 local leaveArmed = 0
+local lastRun = 0 -- when the last run's card came up
 
 function Cards.run(floor: number, flames: number, world: string, onLeave: () -> ())
 	if not ctx then
@@ -100,6 +101,7 @@ function Cards.run(floor: number, flames: number, world: string, onLeave: () -> 
 	end
 	local root = ctx.gui
 	if not card or not card.Parent then
+		lastRun = os.clock()
 		local shadow, face = Ui.shadowed({ Name = "DepthsCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(CW, CH), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
 		card = shadow
 		parts.floor = Ui.text({ Name = "Floor", Text = "", TextSize = 30, Position = UDim2.fromOffset(16, 6), Size = UDim2.new(1, -130, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
@@ -216,7 +218,13 @@ function Cards.over(floor: number, why: string, best: number?)
 	if not ctx then
 		return
 	end
-	Kit.push(ctx, `depthsOver{os.clock()}`, 5, function(done)
+	local at = os.clock()
+	Kit.push(ctx, `depthsOver{at}`, 5, function(done)
+		-- (Another run's begun while this card waited its turn: that run's own card is up.)
+		if lastRun > at or me:GetAttribute("DepthsRun") ~= nil then
+			done()
+			return
+		end
 		Cards.overCard(floor, why, best, done)
 	end)
 end
@@ -232,7 +240,7 @@ function Cards.overCard(floor: number, why: string, best: number?, done: () -> (
 	Kit.title(face, if why == "flames" then "OUT OF FLAMES" else "BACK UP TOP", 20, 34)
 	-- How deep you got and your best, as big numbers (the seal card's boxes).
 	local row = Ui.new("Frame", { Name = "Floors", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(w - 60, 84), BackgroundTransparency = 1, Parent = face })
-	for i, b in { { "REACHED", floor }, { "BEST FLOOR", math.max(best or 0, floor - 1) } } do
+	for i, b in { { "CLEARED", math.max(0, floor - 1) }, { "BEST FLOOR", math.max(best or 0, floor - 1) } } do
 		local box = Ui.new("Frame", { Name = "Box", Position = UDim2.new((i - 1) * 0.5, if i == 1 then 0 else 6, 0, 0), Size = UDim2.new(0.5, -6, 1, 0), BackgroundColor3 = Ui.WHITE, Parent = row }, {
 			Ui.corner(14),
 			Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
