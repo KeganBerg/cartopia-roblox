@@ -34,6 +34,7 @@ local Story = {}
 local DRAW = 700 -- the cast are built within this of the camera
 local POSE = 160 -- and pose every frame within this
 local CHASE_GAP = { 2.2, 3.4 } -- seconds behind you, each Kings car on your tail
+local CHASE_ROOM = { 20, 36 } -- and never nearer than this along your way (studs): stop and they stop behind
 
 local player = Players.LocalPlayer
 
@@ -322,8 +323,20 @@ local function chase(on: boolean, root: BasePart?)
 		return
 	end
 	local now = os.clock()
-	table.insert(trail, { t = now, cf = onRoad(root) })
-	while #trail > 2 and now - trail[1].t > CHASE_GAP[#CHASE_GAP] + 1 do
+	-- (A new point only once you've moved: standing still keeps the way you came.)
+	local here = onRoad(root)
+	local last = trail[#trail]
+	if not last or (last.cf.Position - here.Position).Magnitude > 0.5 then
+		table.insert(trail, { t = now, cf = here })
+	end
+	local function lengthFrom(i: number): number
+		local d = 0
+		for n = i, #trail - 1 do
+			d += (trail[n + 1].cf.Position - trail[n].cf.Position).Magnitude
+		end
+		return d + (here.Position - trail[#trail].cf.Position).Magnitude
+	end
+	while #trail > 2 and now - trail[2].t > CHASE_GAP[#CHASE_GAP] + 1 and lengthFrom(2) > CHASE_ROOM[#CHASE_ROOM] + 8 do
 		table.remove(trail, 1)
 	end
 	if #chasers == 0 then
@@ -341,6 +354,7 @@ local function chase(on: boolean, root: BasePart?)
 	for k, m in chasers do
 		local at = now - CHASE_GAP[k]
 		local cf: CFrame? = nil
+		local ti: number? = nil -- (the trail stretch it's on: i..i+1)
 		for i = #trail, 1, -1 do
 			if trail[i].t <= at then
 				local a, b = trail[i], trail[i + 1]
@@ -349,8 +363,33 @@ local function chase(on: boolean, root: BasePart?)
 				else
 					cf = a.cf
 				end
+				ti = i
 				break
 			end
+		end
+		-- (Not nearer than its room along the way back: where you stop, it stops behind you.)
+		local back = (here.Position - trail[#trail].cf.Position).Magnitude
+		local found = false
+		for i = #trail, 2, -1 do
+			local step = (trail[i].cf.Position - trail[i - 1].cf.Position).Magnitude
+			if back + step >= CHASE_ROOM[k] then
+				if not ti or ti >= i - 1 then
+					local f = math.clamp((CHASE_ROOM[k] - back) / math.max(1e-3, step), 0, 1)
+					local roomCf = trail[i].cf:Lerp(trail[i - 1].cf, f)
+					-- (Whichever's further back: the time behind when you're quick, the room when slow.)
+					if not ti or ti > i - 1 or (ti == i - 1 and cf and (cf.Position - trail[i].cf.Position).Magnitude < (roomCf.Position - trail[i].cf.Position).Magnitude) then
+						cf = roomCf
+					end
+				end
+				found = true
+				break
+			end
+			back += step
+		end
+		if not found then
+			-- (The way you've come is shorter than its room: further back past its start, the way
+			-- you were facing there; a root's frame faces -z, so behind is +z.)
+			cf = trail[1].cf * CFrame.new(0, 0, CHASE_ROOM[k] - back)
 		end
 		if cf then
 			-- (A car's own frame faces -z like the player's root; the Kit model faces +z.)
@@ -685,6 +724,7 @@ function Story.start()
 			end
 		end
 
+		local wasOn = false -- (a mission was under way at the last read)
 		local function read()
 			progress = progressNow()
 			for _, pl in placed do
@@ -709,6 +749,12 @@ function Story.start()
 			end
 			-- The GPS: the mission under way, or the giver GO asked for (till they're reached).
 			local gk, x, z, name, icon = wantNow(progress)
+			-- (A mission just finished: straight on to the next one's giver, as its last line says.)
+			if not gk and wasOn and not guideTo then
+				local nq = StoryData.next(progress)
+				guideTo = nq and nq.id
+			end
+			wasOn = gk ~= nil
 			if gk then
 				guideTo = nil
 				setGps(gk, x, z, name, icon)

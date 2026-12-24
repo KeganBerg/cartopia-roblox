@@ -580,8 +580,15 @@ local function updateGo()
 		info = if ok then v else nil
 	end
 	local live = type(info) == "table" and info.id == "race" and info.phase == "live" and type(info.from) == "number"
-	-- (Not underground either: client/Exploring.)
-	if not live or Trials.active() or Exploring.active() then
+	-- (Not underground either: client/Exploring. Nor over a prize card (Popups' Kit.overlay), whose
+	-- dark sheet sits under the banner's ✕, nor beside a story talk card: play-test, 2026-12-24.)
+	local r = root()
+	local busy = false
+	if r then
+		local talk = r:FindFirstChild("StoryTalk")
+		busy = r:FindFirstChild("Popup") ~= nil or (talk ~= nil and talk:IsA("GuiObject") and talk.Visible)
+	end
+	if not live or busy or Trials.active() or Exploring.active() then
 		hideGo()
 		return
 	end

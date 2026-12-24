@@ -62,7 +62,7 @@ export type Race = {
 	boxStand: { x: number, y: number, z: number, yaw: number, u: number, v: number },
 	-- Where the rival waits: on the sidewalk by the box (shared/Story's giver), and their car
 	-- beside the box, nose the way the race goes.
-	giver: { x: number, y: number, z: number, yaw: number, u: number, v: number },
+	giver: { x: number, y: number, z: number, yaw: number, u: number, v: number, reach: number },
 	carAt: { x: number, y: number, z: number, dx: number, dz: number },
 }
 
@@ -106,8 +106,10 @@ local function build(o: { [string]: any }): Race
 	local gx, gz = a[1] + rx * side + dx * (-17), a[2] + rz * side + dz * (-17)
 	local gu, gv = Metro.toCity(gx, gz)
 	-- (Facing the street: toward the box.)
-	local giver = { x = gx, y = Metro.Y + 0.4, z = gz, yaw = math.atan2(-rx, -rz), u = gu, v = gv }
-	local cx, cz = a[1] - rx * 11 + dx * 2, a[2] - rz * 11 + dz * 2
+	-- (reach: from the box too, so pulling into it starts the mission, shared/SideQuests.move.)
+	local giver = { x = gx, y = Metro.Y + 0.4, z = gz, yaw = math.atan2(-rx, -rz), u = gu, v = gv, reach = 30 }
+	-- (Jett's car: in the next lane, a car's width clear of yours in the box.)
+	local cx, cz = a[1] - rx * 13 + dx * 2, a[2] - rz * 13 + dz * 2
 	return {
 		id = o.id,
 		quest = o.quest,

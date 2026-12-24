@@ -121,6 +121,24 @@ local function whenBuilt(player: Player, character: Model, car: any, m: Model)
 	end)
 end
 
+-- The uid of the player's own car they're driving now, if any.
+function GetIn.riding(player: Player): string?
+	return riding[player]
+end
+
+-- The car they're driving built again (a new paint job from a prize: shared/Story's Cruz Orange),
+-- when it's still that car.
+function GetIn.rebuild(player: Player, car: any)
+	local character = player.Character
+	if not character or riding[player] ~= car.uid or not character:FindFirstChild("Car") then
+		return
+	end
+	local ok, fresh = pcall(build, car)
+	if ok and fresh then
+		Drive.set(player, fresh)
+	end
+end
+
 -- The same build for the DRIVE button's race car (init.server carFor): without its Model and PI
 -- attributes the driver's view never turned its wheels and it drove at the stock speed.
 GetIn.build = build

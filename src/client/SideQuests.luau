@@ -497,8 +497,10 @@ function SideQuests.start()
 			-- what to do about it, near where the run starts again.
 			local st = q.steps[step]
 			local name = q.name
+			local running = false -- (a timed step's clock going: the time left shows wherever you are)
 			if st and st.timed then
 				local left = legLeft(player, q.id, step)
+				running = left ~= nil
 				if left then
 					name = `{q.name}  ⏱ {clockText(left)}`
 				else
@@ -516,7 +518,7 @@ function SideQuests.start()
 			-- overhead.)
 			local inDepths = player:GetAttribute("DepthsRun") ~= nil
 			if spot and hrp and not inDepths then
-				near = Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < TRACK_NEAR
+				near = running or Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < TRACK_NEAR
 			end
 			local menu = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
 			if not near or menu then

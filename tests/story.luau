@@ -168,6 +168,12 @@ return function(test)
 		local g = SR.byId.jett1.giver
 		local gu, gv = Metro.toCity(g.x, g.z)
 		assert(offStreet(gu, gv) > Metro.KERB + 5 and offStreet(gu, gv) < 23, `Jett isn't on the sidewalk ({offStreet(gu, gv)})`)
+		-- (Play-test: the box starts the mission too, and Jett's car is clear of yours in the box.)
+		local r = SR.byId.jett1
+		assert((r.box.x - g.x) ^ 2 + (r.box.z - g.z) ^ 2 < (g.reach - 6) ^ 2, "pulling into the box doesn't reach Jett")
+		local cu, cv = Metro.toCity(r.carAt.x, r.carAt.z)
+		assert(offStreet(cu, cv) + 6.25 < Metro.KERB, `Jett's car is over the kerb ({offStreet(cu, cv)})`)
+		assert((r.carAt.x - r.box.x) ^ 2 + (r.carAt.z - r.box.z) ^ 2 > 12.5 ^ 2, "Jett's car is in the box")
 		-- Maya stands on her garage's apron, outside its walls, by Laurel Ave.
 		local m = Story.maya()
 		local hu, hv = Metro.harbourBlock()
