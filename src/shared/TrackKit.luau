@@ -813,12 +813,14 @@ end
 
 -- The throw off the jump's lip: how fast up (studs a second) at a speed along the ground, so the
 -- car comes down on the landing slope (aiming just past the crest) under gravity g.
-function TrackKit.jumpThrow(speed: number, g: number): number
+function TrackKit.jumpThrow(speed: number, g: number, from: number?): number
 	local J = TrackKit.JUMP
 	local land = J.crest + 10
-	local t = (land - J.lip) / math.max(speed, 1)
+	-- (From where the car really left the ramp: a slow car can leave it short of the lip.)
+	local at = math.clamp(from or J.lip, J.lip0, J.lip)
+	local t = (land - at) / math.max(speed, 1)
 	local yLand = TrackKit.jumpHeight(land)
-	return (yLand - J.top + 0.5 * g * t * t) / t
+	return (yLand - TrackKit.jumpHeight(at) + 0.5 * g * t * t) / t
 end
 TrackKit.JUMP_SPEED = { 55, 95 } -- the speed a car leaves the lip at, held to this range
 

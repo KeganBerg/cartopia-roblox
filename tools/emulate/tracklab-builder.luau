@@ -41,6 +41,39 @@ local sample = TrackKit.encode(TrackKit.sample())
 local pieces = TrackKit.sample()
 if case == "open" then
 	table.remove(pieces, 6)
+elseif case == "loop" then
+	-- A loop on the far (top of the screen) straight: its hoop must clear the name pill.
+	local zTop = -math.huge
+	for _, q in pieces do
+		if q.k == "straight" then
+			zTop = math.max(zTop, q.z)
+		end
+	end
+	local row = {}
+	for i, q in pieces do
+		if q.k == "straight" and q.z == zTop then
+			table.insert(row, i)
+		end
+	end
+	table.sort(row, function(a, b)
+		return pieces[a].x < pieces[b].x
+	end)
+	local a, b = pieces[row[1]], pieces[row[2]]
+	local keep = {}
+	for i, q in pieces do
+		if i ~= row[1] and i ~= row[2] then
+			table.insert(keep, q)
+		end
+	end
+	for _, r in { 1, 3, 0, 2 } do
+		local list = table.clone(keep)
+		table.insert(list, { k = "loop", x = math.min(a.x, b.x), z = zTop, r = r })
+		if TrackKit.walk(list).closed then
+			pieces = list
+			break
+		end
+	end
+	assert(#pieces == #keep + 1, "loop fits the top straight")
 end
 for _, s in { { "stand", 7, 4, 2 }, { "stand", 8, 4, 2 }, { "trees", 7, 7, 0 }, { "trees", 8, 7, 0 }, { "lights", 9, 4, 0 } } do
 	table.insert(pieces, { k = s[1], x = s[2], z = s[3], r = s[4] })
@@ -138,13 +171,13 @@ for name, wh in SIZES do
 			g.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
 		end
 	end
-	for _ = 1, 8 do
+	for _ = 1, 60 do
 		Lab._camStep()
 	end
 	fs.writeFile(`build/tracklab-builder-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui2.dump(gui, W, H), bubbles = {} }))
 	local cf = cam.CFrame
 	local at = cf.Position + cf.LookVector * 900
-	fs.writeFile(`build/tracklab-builder-{case}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView, far = 9000 }))
+	fs.writeFile(`build/tracklab-builder-{case}-{name}-cam.json`, serde.encode("json", { from = { cf.Position.X, cf.Position.Y, cf.Position.Z }, at = { at.X, at.Y, at.Z }, fov = cam.FieldOfView, far = 9000 }))
 	-- Close it again for the next size (fresh screen).
 	Lab._message({ op = "closed" })
 end
