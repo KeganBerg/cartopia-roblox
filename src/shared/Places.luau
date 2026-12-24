@@ -445,6 +445,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 	end
 	return shared("Sewer").inside(x, y, z)
 		or shared("Catacombs").inside(x, y, z)
+		or shared("Depths").inside(x, y, z)
 		or shared("IceCave").inside(x, y, z)
 		or shared("Bunker").inside(x, y, z)
 		or shared("Cove").inGrotto(x, y, z)

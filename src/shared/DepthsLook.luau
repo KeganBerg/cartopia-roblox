@@ -597,7 +597,7 @@ local function jet(out: { Piece }, fl: any, j: any)
 		put(out, f, "GrateBar", "Block", k * 0.75, 0.12, 0, 0.22, 0.12, 2.6, "#3a3632", "Metal", { fine = true })
 	end
 	-- The fire: real flame roaring up out of the grate (particles through its box), its light.
-	put(out, f, "Fire", "Block", 0, 4, 0, WALK_W - 0.6, 8, 2.6, "#ff7a1f", "SmoothPlastic", { t = 1, tag = `djet:{j.id}`, fx = "jet", light = { colour = "#ff7a2a", range = 16, brightness = 1.4 } })
+	put(out, f, "Fire", "Block", 0, 4, 0, WALK_W - 0.6, 8, 2.6, "#ff7a1f", "SmoothPlastic", { t = 1, tag = `djet:{j.id}`, fx = "jet", light = { colour = "#ff7a2a", range = 16, brightness = 1 } })
 	put(out, f, "Soot", "Block", 0, H - 0.05, 0, WALK_W + 2, 0.1, 4, "#2b2620", "SmoothPlastic", { fine = true })
 end
 
@@ -660,35 +660,44 @@ local function flood(out: { Piece }, fl: any, fd: any)
 end
 
 local function guard(out: { Piece }, fl: any, g: any)
-	local x, z, yaw = Depths.guardAt(g, 0)
-	local f = frame(x, Y, z, yaw)
+	-- Built at the first corner of his round, facing +l (client/Depths walks him round it, turned
+	-- the way he goes): a skeleton guard in a helm, a spear, a lantern held out before him that
+	-- throws his light ahead.
+	local x, z = g.path[1][1], g.path[1][2]
+	local f = frame(x, Y, z, 0)
 	local from = #out + 1
-	-- A skeleton guard (facing -l at rest: the frame's yaw is his facing), a lantern held out
-	-- before him that throws his light ahead.
+	local ghost = g.ghost
 	Cata.skeleton(out, f, 0, 0, false, nil, false)
-	-- (The modelled skeleton faces +l: turned to look the way he walks.)
-	out[#out].ry = nil
-	local sk = out[#out]
-	do
-		-- Turn the skeleton half round about its own middle so it faces -l.
-		local cy, sy = math.cos(yaw + math.pi), math.sin(yaw + math.pi)
-		local dx, dz = sk.x - x, sk.z - z
-		local ca, sa = math.cos(math.pi), math.sin(math.pi)
-		sk.x, sk.z = x + dx * ca + dz * sa, z - dx * sa + dz * ca
-		sk.r = { cy, 0, sy, 0, 1, 0, -sy, 0, cy }
+	put(out, f, "GuardHelm", "Ball", 0, 5.05, -0.05, 1.25, 0.8, 1.35, if ghost then "#9fd8e0" else "#4a4640", if ghost then "Neon" else "Metal", {})
+	put(out, f, "GuardLanternArm", "Block", 0.7, 3.4, 0.9, 0.12, 0.12, 1.2, IRON, "Metal", {})
+	put(out, f, "GuardLantern", "Block", 0.7, 3.1, 1.5, 0.6, 0.8, 0.6, if ghost then "#9fe6ff" else "#ffc46b", "Neon", { t = 0.15, light = { colour = if ghost then "#9fe6ff" else "#ffb357", range = g.see + 2, brightness = 1.2 } })
+	put(out, f, "GuardLanternCap", "Wedge", 0.7, 3.6, 1.5, 0.7, 0.25, 0.7, IRON, "Metal", {})
+	put(out, f, "GuardSpear", "Cylinder", -0.75, 3.2, 0.2, 6.2, 0.16, 0.16, "#4a3220", "Wood", { rz = HALF_PI })
+	put(out, f, "GuardSpearTip", "Egg", -0.75, 6.55, 0.2, 0.2, 0.8, 0.3, "#8a8a8e", "Metal", {})
+	-- Rusted armour: pauldrons, a belt and buckle, a torn tabard, the helm's crest and nose guard,
+	-- the lantern's cage, the spear's binding.
+	local metal = if ghost then "#9fd8e0" else "#4a4640"
+	for _, e in { -1, 1 } do
+		put(out, f, "GuardPauldron", "Ball", e * 0.72, 4.3, 0, 0.7, 0.45, 0.8, metal, "Metal", {})
 	end
-	put(out, f, "GuardHelm", "Ball", 0, 5.05, 0.05, 1.25, 0.8, 1.35, if g.ghost then "#9fd8e0" else "#4a4640", if g.ghost then "Neon" else "Metal", { t = if g.ghost then 0.6 else 0 })
-	put(out, f, "GuardLanternArm", "Block", 0.7, 3.4, -0.9, 0.12, 0.12, 1.2, IRON, "Metal", {})
-	put(out, f, "GuardLantern", "Block", 0.7, 3.1, -1.5, 0.6, 0.8, 0.6, if g.ghost then "#9fe6ff" else "#ffc46b", "Neon", { t = 0.15, light = { colour = if g.ghost then "#9fe6ff" else "#ffb357", range = g.see + 2, brightness = 1.2 } })
-	put(out, f, "GuardSpear", "Cylinder", -0.75, 3.2, -0.2, 6.2, 0.16, 0.16, "#4a3220", "Wood", { rz = HALF_PI })
-	put(out, f, "GuardSpearTip", "Egg", -0.75, 6.55, -0.2, 0.2, 0.8, 0.3, "#8a8a8e", "Metal", {})
-	if g.ghost then
+	put(out, f, "GuardBelt", "Block", 0, 2.75, 0, 1.0, 0.22, 0.6, "#3a2a1c", "Fabric", {})
+	put(out, f, "GuardBuckle", "Block", 0, 2.75, 0.31, 0.24, 0.2, 0.05, "#8a7a4a", "Metal", { fine = true })
+	put(out, f, "GuardTabard", "Block", 0, 2.0, 0.34, 0.62, 1.3, 0.06, if ghost then "#7fb8c0" else "#5a1e1a", "Fabric", { rx = 0.06 })
+	put(out, f, "GuardCrest", "Block", 0, 5.55, -0.05, 0.12, 0.35, 1.1, if ghost then "#bfe8ee" else "#7a2420", "Fabric", { fine = true })
+	put(out, f, "GuardNoseGuard", "Block", 0, 4.85, 0.66, 0.12, 0.45, 0.06, metal, "Metal", { fine = true })
+	put(out, f, "GuardLanternBase", "Block", 0.7, 2.67, 1.5, 0.7, 0.08, 0.7, IRON, "Metal", {})
+	for k = 0, 3 do
+		local a = k * HALF_PI + math.pi / 4
+		put(out, f, "GuardLanternBar", "Block", 0.7 + math.cos(a) * 0.33, 3.1, 1.5 + math.sin(a) * 0.33, 0.06, 0.8, 0.06, IRON, "Metal", { fine = true })
+	end
+	put(out, f, "GuardSpearBind", "Cylinder", -0.75, 5.9, 0.2, 0.4, 0.22, 0.22, "#6a5a3a", "Fabric", { rz = HALF_PI, fine = true })
+	if ghost then
 		for i = from, #out do
 			local p = out[i]
 			if p.n ~= "GuardLantern" then
 				p.t = math.max(p.t or 0, 0.55)
 			end
-			if p.c and p.n == "Skeleton" then
+			if p.n == "Skeleton" then
 				p.c = "#bfe8ee"
 			end
 		end
@@ -1034,7 +1043,7 @@ local function camp(out: { Piece }, fl: any, rm: any)
 		put(out, f, "Log", "Cylinder", 0, 0.35, 0, 2.6, 0.4, 0.4, "#4a3220", "Wood", { ry = a, rx = 0.1 })
 	end
 	put(out, f, "Embers", "Cylinder", 0, 0.2, 0, 0.1, 2, 2, "#ff6a1f", "Neon", { rz = HALF_PI, t = 0.2 })
-	put(out, f, "CampFire", "Egg", 0, 1.4, 0, 1.4, 2.2, 1.4, "#ff9a3a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ffb45a", range = 22, brightness = 1.3, flicker = true } })
+	put(out, f, "CampFire", "Egg", 0, 1.4, 0, 1.4, 2.2, 1.4, "#ff9a3a", "Neon", { t = 0.5, fx = "flame", light = { colour = "#ffb45a", range = 16, brightness = 1.1, flicker = true } })
 	tagFrom(out, from, "dcamp")
 	-- Bedrolls round it, packs and supplies.
 	for q, e in { { -4.2, 1.5, 0.3 }, { 3.8, 2.2, -0.4 }, { 0.5, -4.4, 1.6 } } do
@@ -1148,6 +1157,24 @@ local function guardianHall(out: { Piece }, fl: any, rm: any)
 		for _, e in { -0.45, 0.45 } do
 			put(out, f, "ColossusEye", "Ball", e, 12.4, 1.0, 0.6, 0.4, 0.3, "#ff3b1f", "Neon", { light = if e > 0 then { colour = "#ff5a2a", range = 14, brightness = 1.2 } else nil })
 		end
+		-- A broken iron collar at its neck, chains trailing from it to the floor, and a great bone
+		-- club dragged at its side.
+		put(out, f, "ColossusCollar", "Cylinder", 0, 10.9, 0, 0.9, 3.2, 3.2, "#3d3a36", "CorrodedMetal", { rz = HALF_PI })
+		put(out, f, "ColossusCollarRim", "Cylinder", 0, 11.4, 0, 0.25, 3.5, 3.5, "#5a544c", "CorrodedMetal", { rz = HALF_PI, fine = true })
+		for _, e in { -1, 1 } do
+			for k = 0, 5 do
+				local y = 10.2 - k * 1.65
+				put(out, f, "ColossusChain", "Block", e * (1.7 + k * 0.12), y, -0.4 - k * 0.15, 0.3, 1.3, 0.75, "#4a4640", "CorrodedMetal", { ry = if k % 2 == 0 then 0 else HALF_PI, rz = e * 0.12, fine = k % 2 == 1 })
+			end
+			put(out, f, "ColossusShackle", "Cylinder", e * 1.75, 6.6, 0, 0.8, 1.5, 1.5, "#3d3a36", "CorrodedMetal", { rz = HALF_PI })
+		end
+		put(out, f, "ClubShaft", "Cylinder", 3.1, 3.6, 0.6, 7.2, 0.9, 0.9, BONE_OLD, "Limestone", { rz = HALF_PI - 0.18 })
+		put(out, f, "ClubHead", "Ball", 3.6, 0.9, 0.8, 2.2, 2.0, 2.2, shade(BONE_OLD, 0.9), "Limestone", {})
+		for k = 0, 3 do
+			local a = k * HALF_PI
+			put(out, f, "ClubSpike", "Wedge", 3.6 + math.cos(a) * 1.0, 1.1, 0.8 + math.sin(a) * 1.0, 0.35, 1.0, 0.45, "#5a544c", "CorrodedMetal", { ry = a, rx = 0.9, fine = true })
+		end
+		put(out, f, "ColossusGlow", "Ball", 0, 8.5, 0.6, 1.2, 1.2, 1.2, "#ff3b1f", "Neon", { t = 0.35, light = { colour = "#ff4a1a", range = 12, brightness = 0.9 } })
 	else
 		local lava = ch.who == "lava"
 		local col = if lava then "#ff5a1a" else "#2e6a66"
@@ -1155,6 +1182,17 @@ local function guardianHall(out: { Piece }, fl: any, rm: any)
 		put(out, f, "SurgeFoam", "Block", 0, H - 0.6, 1.8, w, 1.2, 1.2, if lava then "#ffcf6a" else "#cfe8e4", if lava then "Neon" else "SmoothPlastic", { t = 0.2 })
 		for k = 0, 5 do
 			put(out, f, "SurgeRoll", "Ball", -w / 2 + (k + 0.5) * w / 6, 2 + (k % 3) * 4, 2, 3, 3, 2, if lava then "#ff8a2a" else "#4a8a84", if lava then "Neon" else "SmoothPlastic", { t = if lava then 0.1 else 0.3, fine = k % 2 == 1 })
+		end
+		-- What it carries: broken coffin planks and skulls in the water, burning rocks in the lava.
+		for k = 0, 5 do
+			local a = -w / 2 + (k + 0.5) * w / 6
+			if lava then
+				put(out, f, "SurgeRock", "Ball", a + 0.6, 1.2 + (k % 2) * 6, 2.6, 1.6, 1.3, 1.5, "#3a2620", "Slate", { fine = k % 2 == 1 })
+			elseif k % 2 == 0 then
+				put(out, f, "SurgePlank", "Block", a, 3 + k, 2.6, 3.2, 0.3, 0.9, "#5a4632", "Wood", { rz = 0.4 * (k - 2), ry = 0.3 })
+			else
+				Cata.skull(out, f, a, 2 + k, 2.4, 0.9, BONE_OLD)
+			end
 		end
 	end
 	tagFrom(out, from, "dchase")

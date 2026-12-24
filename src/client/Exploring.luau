@@ -8,7 +8,7 @@ local Players = game:GetService("Players")
 
 local Exploring = {}
 
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs" }
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

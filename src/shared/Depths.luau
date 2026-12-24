@@ -424,7 +424,7 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 	local M = N - B + (if guardian then 2 else 0) -- (the guardian's hall takes three cells)
 
 	-- The main path: a walk over the grid that never crosses itself (on a guardian floor its three
-	-- cells before the exit in a straight line).
+	-- cells before the exit, and the exit, in a straight line: the hall's doors at its two ends).
 	local path: { { number } } = {}
 	for _ = 1, 600 do
 		table.clear(path)
@@ -447,7 +447,7 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 			end
 			local k = #path + 1
 			local sd: string
-			if guardian and (k == M - 1 or k == M - 2) and lastDir then
+			if guardian and k >= M - 2 and lastDir then
 				if not table.find(opts, lastDir) then
 					break
 				end
@@ -1057,6 +1057,20 @@ function Depths._puzzle(fl: Floor, rm: any, rng: () -> number)
 			local wi, wk = inward(sd)
 			for _, o in { -10, 10 } do
 				table.insert(spots, { x = wx + wi * 1.2 + wk * o, z = wz + wk * 1.2 - wi * o, yaw = math.atan2(wi, wk) })
+			end
+		end
+		-- (A room with doors all round: beside the doors too, well clear of them, never on the wall
+		-- you come in by, where the clue stands.)
+		if #spots < count then
+			for _, sd in SIDES do
+				if not rm.doors[sd] or sd == rm.inSide then
+					continue
+				end
+				local wx, wz = doorAt(rm, sd)
+				local wi, wk = inward(sd)
+				for _, o in { -13, 13 } do
+					table.insert(spots, { x = wx + wi * 1.2 + wk * o, z = wz + wk * 1.2 - wi * o, yaw = math.atan2(wi, wk) })
+				end
 			end
 		end
 		for q = #spots, 2, -1 do

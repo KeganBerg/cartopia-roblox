@@ -26,6 +26,7 @@ local MetroEdge = require(Shared:WaitForChild("MetroEdge")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
+local Depths = require(Shared:WaitForChild("Depths")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
 local Bunker = require(Shared:WaitForChild("Bunker")) :: any
 
@@ -130,6 +131,10 @@ function LandCatch.start()
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)
 		if Catacombs.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor the Endless Depths under them: client/Depths catches its own falls.)
+		if Depths.inside(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor Bunker 9, deep under Gull Island.)

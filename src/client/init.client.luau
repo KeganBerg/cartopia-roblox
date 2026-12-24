@@ -106,6 +106,8 @@ require(script.Cove).start()
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 require(script.Catacombs).start()
+-- The Endless Depths under the Hell Gate (client/Depths, shared/Depths).
+require(script.Depths).start()
 -- The Skyframe: the half-built skyscraper by the Seaport, the secret climb to the crane's cab
 -- (client/Skyframe, shared/Skyframe).
 require(script.Skyframe).start()
