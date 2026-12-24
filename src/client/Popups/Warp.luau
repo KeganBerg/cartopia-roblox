@@ -401,7 +401,7 @@ function Warp.start(ctx: any)
 		busy = false
 	end
 
-	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string? })
+	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string?, button: string? })
 		local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 			Ui.corner(16),
 			Ui.stroke(3, Color3.fromHex("#b39ddb")),
@@ -412,7 +412,7 @@ function Warp.start(ctx: any)
 		else
 			Ui.text({ Text = o.icon or "🏠", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, "Go!", o.kind or "garage", o.onGo, 22)
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, o.button or "Go!", o.kind or "garage", o.onGo, 22)
 		-- The words stop 14 short of Go! and shrink to fit that room rather than run under it
 		-- (Kegan, 2026-12-14: "Make sure text doesn't overlap buttons").
 		local nameL = Ui.text({ Name = "Name", Text = o.name, TextSize = 21, TextScaled = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -218, 0, 26), Parent = r })
@@ -1625,6 +1625,18 @@ function Warp.start(ctx: any)
 	-- The Places section: the map, a Go! row for each place, and the rumours.
 	placesSection = function(list: Instance, nextOrder: () -> number, P: any)
 		heading(list, nextOrder(), "🗺️ Places")
+		-- The Explorer's Book (client/Panels/Book): every place, secret, quest, key and rare find,
+		-- with its count (opened from here and with B: no HUD button of its own).
+		local Book = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ExplorerBook")) :: any
+		local got, total = Book.total(Book.decode(me:GetAttribute("Book")))
+		row(list, nextOrder(), { name = "Explorer's Book", line = `{got} of {total} pages found`, icon = "📖", kind = "green", button = "Open", onGo = function()
+			local picker = list:FindFirstAncestor("WarpPicker")
+			if picker then
+				picker:Destroy()
+			end
+			open = nil
+			ctx.open("book")
+		end })
 		local mapOrder = nextOrder()
 		worldMap(list, mapOrder, P, nextOrder(), {
 			-- (Its 🔍 and its ❗ badges open the big map, there.)

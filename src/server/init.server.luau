@@ -54,6 +54,8 @@ local Js = require(Game.__js)
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), before anything rolls.
 local Generous = require(ReplicatedStorage.Shared:WaitForChild("Generous"))
 Generous.apply()
+-- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
+require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 
@@ -3574,6 +3576,146 @@ do
 		end,
 		admin = function(userId: number): boolean
 			return Admin.IDS[userId] == true
+		end,
+	})
+	-- The Daily Treasure Hunt (server/TreasureHunt, rules in shared/TreasureHunt): a chest a day,
+	-- paid like a Daily Reward; milestones give titles (Events.giveTitle), the Gold Dust aura and
+	-- the Gold Rush car.
+	do
+		local HuntRules = require(ReplicatedStorage.Shared:WaitForChild("TreasureHunt")) :: any
+		local function giveCar(userId: number, id: string, name: string): boolean
+			local data = require(Game.data) :: any
+			local gameStore = require(Game.store).useGame
+			local def = data.carDef(id)
+			if not towns:isOpen(userId) or not def then
+				return false
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				local cars = table.clone(s.cars or {})
+				for _, c in cars do
+					if c.model == id then
+						return "owned"
+					end
+				end
+				local uid = "h" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#ffc531" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = now() })
+				s.toast(`🚗 New car: {name}!`)
+				return "new"
+			end)
+			if not ok then
+				warn(`[Cartopia] treasure car: {got}`)
+				return false
+			end
+			saveId(userId)
+			local p = Players:GetPlayerByUserId(userId)
+			if p then
+				push(p, true)
+			end
+			return true
+		end
+		require(script.TreasureHunt).roblox({
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId) and rolls:has(userId)
+			end,
+			pay = function(userId: number, gift: any, tag: string, tier: any): boolean
+				-- (No toast: the chest's own prize card shows exactly what was inside.)
+				return payGift(userId, gift, HuntRules.CRATE_SOURCE, `{tier.id}{tag}`, nil)
+			end,
+			catchup = function(userId: number, rec: any)
+				for _, m in HuntRules.MILESTONES do
+					if rec.total < m.at then
+						continue
+					end
+					local ev = events.recs[userId]
+					if m.title and ev and not table.find(ev.titles, m.title) then
+						events:giveTitle(userId, m.title)
+					end
+					local rr = rolls.records[userId]
+					if m.aura and rr and (rr.auras[m.aura] or 0) == 0 then
+						rolls:grantAura(userId, m.aura)
+					end
+					if m.car then
+						-- (Owned already: nothing. Until the car's model is in the game data.carDef has
+						-- no Gold Rush, so it waits for a later chest or visit.)
+						giveCar(userId, m.car, HuntRules.CAR_NAME)
+					end
+				end
+			end,
+		})
+	end
+	-- The Explorer's Book (server/ExplorerBook, pages and Kegan's prizes in shared/ExplorerBook):
+	-- 2,500 coins a new page, each full chapter's coins, gems and title, and the whole book's
+	-- Wayfinder car, aura and Master Explorer title. Titles go in the events' list (worn like the
+	-- others), the aura in Lucky Roll's (worn at once), coins/gems/car into the town.
+	require(script.ExplorerBook).start(remotes, {
+		pay = function(userId: number, prize: any): boolean
+			if not towns:isOpen(userId) or not events:loaded(userId) or not rolls:has(userId) then
+				return false
+			end
+			if prize.aura and (rolls.records[userId].auras[prize.aura] or 0) <= 0 then
+				if not rolls:grantAura(userId, prize.aura) then
+					return false
+				end
+				pcall(rolls.wear, rolls, userId, prize.aura)
+			end
+			if prize.title and not events:giveTitle(userId, prize.title) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			local okPay = pcall(towns._with, towns, userId, function(s: any)
+				local change: { [string]: any } = { updatedAt = now(), coins = (s.coins or 0) + (prize.coins or 0) }
+				if (prize.gems or 0) > 0 then
+					change.bucks = (s.bucks or 0) + prize.gems
+				end
+				local def = prize.car and (require(Game.data) :: any).carDef(prize.car)
+				if def then
+					local has = false
+					for _, c in s.cars or {} do
+						if c.model == prize.car then
+							has = true
+						end
+					end
+					if not has then
+						local cars = table.clone(s.cars or {})
+						local uid = "b" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+						table.insert(cars, { uid = uid, model = prize.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+						change.cars = cars
+					end
+				elseif prize.car then
+					warn(`[Cartopia] Explorer's Book car {prize.car} isn't in the game's cars`)
+				end
+				gameStore.setState(change)
+			end)
+			if not okPay then
+				return false
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+		ranks = function(userId: number): { [string]: boolean }?
+			if not towns:isOpen(userId) then
+				return nil
+			end
+			local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
+			local out = {}
+			for _, c in towns:save(userId).cars or {} do
+				local t = type(c) == "table" and type(c.model) == "string" and RollOdds.tierOf(c.model)
+				if t then
+					out[string.lower(t.name)] = true
+				end
+			end
+			return out
+		end,
+		sideQuests = function(text: any): { [string]: number }
+			return (require(ReplicatedStorage.Shared:WaitForChild("SideQuests")) :: any).decode(text)
+		end,
+		keys = function(text: any): { [string]: boolean }
+			return (require(ReplicatedStorage.Shared:WaitForChild("GoldenKeys")) :: any).decode(text)
 		end,
 	})
 	-- World quest stats with other names here.
