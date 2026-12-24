@@ -186,12 +186,9 @@ local function halls(out: { Piece }, fl: any)
 			for _, e in { -1, 1 } do
 				put(out, f, "HallRibFoot", "Block", e * (DOOR_W / 2 - 0.4), DOOR_H / 2, 0, 0.8, DOOR_H, 1, shade(th.trim, 1.05), th.wallM, {})
 			end
-			if Worlds[th.key] and Worlds[th.key].open then
-				-- (No ceiling to hang it from: from the rib.)
-				Cata.lantern(out, f, 0, 0, DOOR_H - 0.75, DOOR_H - 3, th.torch, 14)
-			else
-				Cata.lantern(out, f, 0, 2.2, DOOR_H + 0.05, DOOR_H - 3, th.torch, 14)
-			end
+			-- (Under the rib, by its post: in the middle it hung right in front of the camera as you
+			-- walked through.)
+			Cata.lantern(out, f, DOOR_W / 2 - 1.35, 0, DOOR_H - 0.75, DOOR_H - 2.35, th.torch, 14)
 		end
 	end
 end

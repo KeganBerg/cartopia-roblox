@@ -125,7 +125,7 @@ local function cluster(out: { Piece }, x: number, y: number, z: number, base: Ma
 		crystal(out, x + base[1] * lx + base[3] * lz, y + base[4] * lx + base[6] * lz, z + base[7] * lx + base[9] * lz, mul(base, ypr(a, 0.42 + 0.4 * hash(seed, k, 8), 0)), h, (0.5 + 0.3 * hash(seed, k, 9)) * size, hue, "small", k > 1)
 	end
 	if light then
-		putIn(out, x, y, z, base, "CrystalGlow", "Block", 0, 2.6 * size, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = hue.glow, range = light, brightness = 0.9 } })
+		putIn(out, x, y, z, base, "CrystalGlow", "Block", 0, 2.6 * size, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = hue.glow, range = light, brightness = hue.lit or 0.9 } })
 	end
 end
 
@@ -177,7 +177,7 @@ local function pickaxe(out: { Piece }, f: Frame, a: number)
 	end
 end
 
-local Crystal: { [string]: any } = { level = 2, deck = "#7268b4", deckM = "Glass", beam = "#4e3a28", beamM = "WoodPlanks", fill = 0.85 }
+local Crystal: { [string]: any } = { level = 2, deck = "#7268b4", deckM = "Glass", beam = "#4e3a28", beamM = "WoodPlanks", fill = 0.16 }
 
 -- A lamp: an iron claw on the wall holding a glowing crystal.
 function Crystal.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -191,7 +191,7 @@ function Crystal.sconce(out: { Piece }, f: Frame, a: number, y: number)
 	end
 	local x, wy, z = spot(f, a, y - 0.5, 1.05)
 	crystal(out, x, wy, z, ypr(f.yaw + 0.4, 0, 0), 1.9, 0.62, { c = hue.glow, edge = hue.edge }, "small")
-	put(out, f, "SconceGlow", "Block", a, y + 0.6, 1.4, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#9fd8ff", range = 15, brightness = 0.95 } })
+	put(out, f, "SconceGlow", "Block", a, y + 0.6, 1.4, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#9fd8ff", range = 15, brightness = 0.6 } })
 end
 
 -- A rib of rough rock up the wall in place of a dressed pilaster, crystals budding from it.
@@ -355,7 +355,7 @@ end
 
 -- A mushroom's colours: its cap, the cap's paler edge, its glowing gills and spots.
 local CAPS = {
-	{ c = "#2f8f86", edge = "#58c4b4", glow = "#6fffe0" },
+	{ c = "#1f6660", edge = "#3f9a8e", glow = "#6fffe0" },
 	{ c = "#8a4fa8", edge = "#c084dc", glow = "#e79bff" },
 	{ c = "#c4683a", edge = "#eba06a", glow = "#ffc27a" },
 }
@@ -363,7 +363,7 @@ local function capOf(r: number): any
 	return CAPS[if r < 0.5 then 1 elseif r < 0.8 then 2 else 3]
 end
 local EARTH, ROOT = "#54483a", "#5e4a34"
-local STALK, STALK_DARK = "#8d8263", "#786d50"
+local STALK, STALK_DARK = "#6e5a42", "#5c4a36"
 
 -- A mushroom standing at (x, y, z), growing along m's upright, h tall with a cap w wide. "giant":
 -- a stalk with a bulb and a ring, a domed cap on a glowing underside, spots; "mid": the same
@@ -385,7 +385,7 @@ local function mushroom(out: { Piece }, x: number, y: number, z: number, m: Mat,
 	putIn(out, x, y, z, m, "StalkBulb", "Ball", 0, sw * 0.4, 0, sw * 1.9, sw * 1.6, sw * 1.9, STALK_DARK, "SmoothPlastic", { fine = kind ~= "giant" })
 	-- The underside: a paler rim, the gills glowing under it.
 	disc("CapRim", h * 0.92 - ch * 0.02, ch * 0.16, w * 0.93, hue.edge, "SmoothPlastic", {})
-	disc("Gills", h * 0.92 - ch * 0.12, ch * 0.08, w * 0.8, hue.glow, "Neon", { t = 0.15, light = if light then { colour = hue.glow, range = light, brightness = 0.6 } else nil })
+	disc("Gills", h * 0.92 - ch * 0.12, ch * 0.08, w * 0.8, hue.glow, "Neon", { t = 0.15, light = if light then { colour = hue.glow, range = light * 0.8, brightness = 0.27 } else nil })
 	if kind == "giant" then
 		for k = 0, 3 do
 			putIn(out, x, y, z, m, "Gill", "Block", 0, h * 0.92 - ch * 0.19, 0, w * 0.76, ch * 0.08, w * 0.02, STALK, "SmoothPlastic", { fine = true }, k * math.pi / 4)
@@ -416,7 +416,7 @@ local function family(out: { Piece }, x: number, y: number, z: number, h: number
 	end
 end
 
-local Fungal: { [string]: any } = { level = 2, deck = "#6e5438", deckM = "WoodPlanks", beam = "#57432e", beamM = "Wood", fill = 1.35 }
+local Fungal: { [string]: any } = { level = 2, deck = "#6e5438", deckM = "WoodPlanks", beam = "#57432e", beamM = "Wood", fill = 0.73 }
 
 -- A lamp: a jar of glowing caps hung from an iron hook.
 function Fungal.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -426,7 +426,7 @@ function Fungal.sconce(out: { Piece }, f: Frame, a: number, y: number)
 	put(out, f, "Jar", "Cylinder", a, y - 0.2, 1.15, 1.3, 1.1, 1.1, "#bfe8d8", "Glass", { rz = HALF_PI, t = 0.65 })
 	put(out, f, "JarMoss", "Cylinder", a, y - 0.72, 1.15, 0.24, 1, 1, "#3f5a34", "Grass", { rz = HALF_PI, fine = true })
 	put(out, f, "JarStalk", "Cylinder", a, y - 0.4, 1.15, 0.6, 0.16, 0.16, STALK, "SmoothPlastic", { rz = HALF_PI, fine = true })
-	put(out, f, "JarCap", "Ball", a, y - 0.05, 1.15, 0.72, 0.46, 0.72, CAPS[1].glow, "Neon", { light = { colour = "#a8ffe4", range = 15, brightness = 0.95 } })
+	put(out, f, "JarCap", "Ball", a, y - 0.05, 1.15, 0.72, 0.46, 0.72, CAPS[1].glow, "Neon", { light = { colour = "#a8ffe4", range = 15, brightness = 0.63 } })
 end
 
 -- An old root up the wall in place of a dressed pilaster, twisting, with fungus on its bends.
@@ -490,7 +490,7 @@ function Fungal.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pi
 			local sx, y = a + (k % 2 - 0.5) * 1.9 + (hash(seed, k, 3) - 0.5) * 0.6, 4 + r * 2 + k * 1.45
 			put(out, f, "Shelf", "Ball", sx, y + 0.06, 0.1, w, 0.95, w * 1.05, if k % 2 == 0 then hue.c else shade(hue.c, 1.14), "SmoothPlastic", { rx = 0.08 })
 			put(out, f, "ShelfEdge", "Cylinder", sx, y - 0.06, 0.1, 0.16, w * 1.02, w * 1.07, hue.edge, "SmoothPlastic", { rz = HALF_PI, fine = true })
-			put(out, f, "ShelfGlow", "Cylinder", sx, y - 0.2, 0.1, 0.1, w * 0.78, w * 0.8, hue.glow, "Neon", { rz = HALF_PI, t = 0.2, fine = k > 1, light = if k == 1 then { colour = hue.glow, range = 12, brightness = 0.8 } else nil })
+			put(out, f, "ShelfGlow", "Cylinder", sx, y - 0.2, 0.1, 0.1, w * 0.78, w * 0.8, hue.glow, "Neon", { rz = HALF_PI, t = 0.2, fine = k > 1, light = if k == 1 then { colour = hue.glow, range = 12, brightness = 0.6 } else nil })
 		end
 	elseif r < 0.8 or pit then
 		-- A bunch growing out of the wall and turning up to the dark.
@@ -576,7 +576,7 @@ function Fungal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number,
 		end
 		if k % 3 == 0 then
 			local s = 2.4 + 1.6 * hash(seed, k, 5)
-			put(out, frame(px, floorY + 1.22, pz, hash(seed, k, 6) * 3), "GlowPool", "Cylinder", 0, 0, 0, 0.06, s * 1.5, s, hue.c, "Neon", { rz = HALF_PI, t = 0.6, light = { colour = hue.glow, range = 14, brightness = 0.8 } })
+			put(out, frame(px, floorY + 1.22, pz, hash(seed, k, 6) * 3), "GlowPool", "Cylinder", 0, 0, 0, 0.06, s * 1.5, s, hue.c, "Neon", { rz = HALF_PI, t = 0.6, light = { colour = hue.glow, range = 14, brightness = 0.6 } })
 		else
 			family(out, px, floorY + 1, pz, 3 + 1.6 * hash(seed, k, 7), 2.8 + 1.3 * hash(seed, k, 8), hue, seed + k * 11, 2, "mid", if k % 3 == 1 then 15 else nil)
 		end
@@ -1304,7 +1304,7 @@ local ORB = "#c9a45a" -- the orreries' brass
 local function star(out: { Piece }, x: number, y: number, z: number, s: number, c: string, o: any?)
 	local f = frame(x, y, z, 0)
 	local extra = o or {}
-	put(out, f, "StarHeart", "Ball", 0, 0, 0, s, s, s, STAR_PALE, "Neon", { hover = extra.hover, light = if extra.light then { colour = c, range = extra.light, brightness = 0.95 } else nil })
+	put(out, f, "StarHeart", "Ball", 0, 0, 0, s, s, s, STAR_PALE, "Neon", { hover = extra.hover, light = if extra.light then { colour = c, range = extra.light, brightness = 0.57 } else nil })
 	for k = 0, 2 do
 		put(out, f, "StarRay", "Ball", 0, 0, 0, if k == 0 then s * 3.4 else s * 0.3, if k == 1 then s * 3.8 else s * 0.3, if k == 2 then s * 3.4 else s * 0.3, c, "Neon", { t = 0.25, hover = extra.hover, fine = extra.fine })
 	end
@@ -1347,7 +1347,7 @@ local function orrery(out: { Piece }, x: number, y: number, z: number, s: number
 	end
 end
 
-local Void: { [string]: any } = { level = 2, open = true, deck = "#4f4872", deckM = "Slate", beam = "#3a3456", beamM = "Slate", fill = 0.65 }
+local Void: { [string]: any } = { level = 2, open = true, deck = "#4f4872", deckM = "Slate", beam = "#3a3456", beamM = "Slate", fill = 0.17 }
 
 -- A lamp: a star caught in a brass claw on the broken wall.
 function Void.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -1402,7 +1402,7 @@ function Void.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit:
 		local pts = SKY[seed % 3 + 1]
 		for k, p in pts do
 			local s = 0.2 + 0.16 * hash(seed, k, 3)
-			put(out, f, "MapStar", "Ball", a + p[1], 3.9 + p[2], 0.3, s, s, 0.12, STAR_PALE, "Neon", { light = if k == 3 then { colour = RUNE, range = 9, brightness = 0.7 } else nil })
+			put(out, f, "MapStar", "Ball", a + p[1], 3.9 + p[2], 0.3, s, s, 0.12, STAR_PALE, "Neon", { light = if k == 3 then { colour = RUNE, range = 9, brightness = 0.53 } else nil })
 			local q = pts[k + 1]
 			if q then
 				local dx, dy = q[1] - p[1], q[2] - p[2]
@@ -1448,7 +1448,7 @@ end
 
 function Void.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
 	local f = frame(x, y, z, math.atan2(ix, iz))
-	local hue = { c = "#5a4a9a", edge = "#cbb8ff", glow = RUNE }
+	local hue = { c = "#5a4a9a", edge = "#cbb8ff", glow = RUNE, lit = 0.53 }
 	if tight then
 		cluster(out, x - ix * 2, y, z - iz * 2, ypr(math.atan2(ix, iz), 0.08, 0), 0.75, hue, seed, 2, 11)
 	elseif r < 0.4 then

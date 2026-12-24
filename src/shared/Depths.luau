@@ -252,11 +252,11 @@ Depths.THEMES = {
 	{ id = 3, key = "dungeon", name = "The Dungeons", floor = "#4a4640", floorM = "Pavement", wall = "#55504a", wallM = "Brick", ceil = "#26231f", trim = "#46423c", pit = "spikes", torch = "#ff9a3c", fill = "#b09070" },
 	{ id = 4, key = "inferno", name = "Inferno", floor = "#33261f", floorM = "Rock", wall = "#2a1e1b", wallM = "Rock", ceil = "#1b1312", trim = "#3a2a24", pit = "lava", torch = "#ff7a2a", fill = "#d07050" },
 	-- (From here on the Depths' own worlds: shared/DepthsWorlds dresses them.)
-	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
+	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#5b5769", floorM = "Slate", wall = "#514d63", wallM = "Slate", ceil = "#2c2840", trim = "#585369", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
 	{ id = 6, key = "fungal", name = "Fungal Deep", floor = "#5d5a45", floorM = "Ground", wall = "#5a5040", wallM = "Ground", ceil = "#2f2a20", trim = "#665a46", pit = "mire", torch = "#a8ffe4", fill = "#a6cfa8" },
 	{ id = 7, key = "clockwork", name = "Clockwork Vaults", floor = "#746a5e", floorM = "Pavement", wall = "#7a6350", wallM = "Brick", ceil = "#27201a", trim = "#5f564b", pit = "gears", torch = "#ffd08a", fill = "#d9b27c" },
 	{ id = 8, key = "temple", name = "Sunken Temple", floor = "#84704e", floorM = "Limestone", wall = "#7a6649", wallM = "Limestone", ceil = "#2f3d38", trim = "#bba574", pit = "pool", torch = "#ffeec2", fill = "#ead9b8" },
-	{ id = 9, key = "void", name = "The Void", floor = "#77728a", floorM = "Slate", wall = "#6d6688", wallM = "Slate", ceil = "#1a1630", trim = "#9a93b8", pit = "stars", torch = "#ffe6a8", fill = "#cfc4e8" },
+	{ id = 9, key = "void", name = "The Void", floor = "#544e6c", floorM = "Slate", wall = "#514a70", wallM = "Slate", ceil = "#1a1630", trim = "#756d98", pit = "stars", torch = "#ffe6a8", fill = "#cfc4e8" },
 } :: { Theme }
 
 -- The world floor n is in: a new one every five floors, then round again (without the Bone Halls:
