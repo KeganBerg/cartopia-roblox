@@ -289,4 +289,12 @@ export const ROLL_CARS = [
     power: 132, grip: 116, weight: 36, skill: 'smooth', likes: ['diner', 'motel', 'garage'], colors: ['#8e1b1b', '#1f3d2b', '#f2e6c9'],
     shape: { len: 1.46, wid: 0.78, body: 0.2, lift: 0.18, cabinLen: 0.44, cabinH: 0.1, cabinZ: -0.08, taper: 0.7, hood: 0, wheel: 0.17, drop: 0, nose: 0.05, open: true },
   },
+  // Mango Key's island racing prize (Roblox only, shared/IslandRaces: Gold on all three island
+  // races, Kegan's approved plan 2026-12-23): a long-travel desert racing buggy, PI 112. Never
+  // rolled, sold or in a crate.
+  {
+    id: 'dunerunner', name: 'Dune Runner', body: 'dunerunner', geo: 'dunerunnerGeo', cls: 'offroad', price: 480000, unlockLevel: 1, event: true,
+    power: 120, grip: 110, weight: 30, skill: 'launch', likes: ['tires', 'waterpark', 'tacos'], colors: ['#ff7a1a', '#1fb5a8', '#ffd23f'],
+    shape: { len: 1.36, wid: 0.9, body: 0.14, lift: 0.2, cabinLen: 0.5, cabinH: 0.3, cabinZ: -0.08, taper: 1, hood: 0, wheel: 0.2, drop: 0, nose: 0.04, open: true, track: 0.43, tyre: 0.17 },
+  },
 ]

@@ -142,6 +142,9 @@ require(script.Bunker).start()
 require(script.Island).start()
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
+-- Island Rentals in Port Sol: a free buggy, jeep or tuk-tuk while you're there (client/IslandRentals).
+require(script.IslandRentals).start()
+require(script.IslandRaces).start()
 -- The jungle treehouse's zipline down to the beach on Mango Key (client/Zipline).
 require(script.Zipline).start()
 require(script.TownSquare).start()
