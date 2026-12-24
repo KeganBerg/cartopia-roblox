@@ -671,6 +671,10 @@ local function loopPieces(a0: number, a1: number): () -> Out
 		for a = a0, a1 - 0.01, 0.16 do
 			local u, v, tu, tv = Island.duneLoopAt(a)
 			n += 1
+			-- (None at the start line: the race's arch and board stand there, shared/IslandRaces.)
+			if math.abs(((a + math.pi / 2 + math.pi) % (2 * math.pi)) - math.pi) < 0.2 then
+				continue
+			end
 			for _, sd in { -1, 1 } do
 				-- (sd = +1: the outside, round the loop's middle line.)
 				local fu, fv = u + tv * sd * (half + 2.5), v - tu * sd * (half + 2.5)
@@ -757,26 +761,8 @@ local function dunesFront(): Out
 		box(out, "GateBeam", "Block", x, g + 12.6, z, 19.6, 0.8, 0.8, "#6b6f73", "Metal", { lod = "both", ry = faceRoad })
 		box(out, "GateSign", "Block", x, g + 10.6, z, 16, 3.2, 0.4, ORANGE, "Wood", { lod = "both", text = "BUGGY DUNES", font = "LuckiestGuy", tc = "#ffffff", ts = "none", ry = faceRoad, both = true })
 	end
-	-- The start gantry across the loop where the lane meets it: poles, a chequered banner overhead.
-	do
-		local u, v = Island.duneLoopAt(-math.pi / 2)
-		-- (The loop runs along u here, so the gantry spans it along v.)
-		local g = math.max(G(u, v - Lp.half - 2), G(u, v + Lp.half + 2))
-		for _, sd in { -1, 1 } do
-			local x, z = L(u, v + sd * (Lp.half + 2))
-			local gp = G(u, v + sd * (Lp.half + 2))
-			post(out, "GantryPole", x, gp - 0.6, z, g - gp + 12, 0.7, "#d7d9db", "Metal", { lod = "both" })
-		end
-		local x, z = L(u, v)
-		local span = 2 * Lp.half + 4
-		for i = 0, 11 do
-			for j = 0, 1 do
-				local _, cz = L(u, v - span / 2 + (i + 0.5) * span / 12)
-				box(out, "Chequer", "Block", x, g + 10.4 - j * 1.1, cz, 0.3, 1.1, span / 12, if (i + j) % 2 == 0 then "#111111" else WHITE, "SmoothPlastic", { lod = "near" })
-			end
-		end
-		box(out, "GantryBeam", "Block", x, g + 11.25, z, 0.6, 0.6, span + 1.4, "#d7d9db", "Metal", { lod = "both" })
-	end
+	-- (The start line across the loop where the lane meets it is the Buggy Dunes Dash's own arch:
+	-- shared/IslandRaces.)
 	-- The grandstand beside the lane, looking out over the loop: five rows of benches on a steel
 	-- frame, steps up the side, a rail round the top, a canopy and the name on its front.
 	do

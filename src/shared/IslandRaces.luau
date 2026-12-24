@@ -133,7 +133,7 @@ end
 
 Races.COAST_S = 230 -- the Coast Road Lap's arch: along the road from Port Sol's middle, past the town
 Races.EMBER_K = 8 -- the hillclimb's arch: this point up the Ember road (just off the Coast Road)
-Races.DUNES_A = -HALF_PI - 0.2 -- the dunes dash's arch: just before the dunes' own start gantry
+Races.DUNES_A = -HALF_PI -- the dunes dash's arch: where the lane meets the loop
 
 -- A route's middle line, densely: { x, y, z, dx, dz } points from the start line to the finish.
 local function coastPath(): { { number } }

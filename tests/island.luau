@@ -1250,7 +1250,7 @@ return function(test)
 				end
 			end
 		end
-		for _, n in { "GateSign", "GateTyre", "Chequer", "GantryPole", "StandRiser", "StandBench", "StandCanopy", "StandSign", "Flag", "FlagPole", "Tyre", "JumpCone", "JumpSign", "DuneGrass" } do
+		for _, n in { "GateSign", "GateTyre", "StandRiser", "StandBench", "StandCanopy", "StandSign", "Flag", "FlagPole", "Tyre", "JumpCone", "JumpSign", "DuneGrass" } do
 			assert(seen[n], `Buggy Dunes has no {n}`)
 		end
 		assert(seen.Flag >= 30 and seen.Tyre >= 60, `only {seen.Flag} flags and {seen.Tyre} tyres`)
