@@ -2,7 +2,9 @@
 -- Runs Mango Key's island life (client/IslandLife: the Coast Road's traffic) for a while with the
 -- player on the island and checks it: every vehicle built (game cars, scooters and their riders,
 -- the tuk-tuks and the bus with their drivers), each drawn on the Coast Road's asphalt near the
--- camera, none on top of another, all hidden again once the player leaves the island.
+-- camera, none on top of another, all hidden again once the player leaves the island. Then its
+-- people and animals: every one built, each person drawn at least once on the way round (and
+-- standing where IslandFolk put them), every animal near the road drawn, all hidden on leaving.
 --
 --   lune run tools/emulate/islandlife.luau build/place.rbxl [seconds]
 
@@ -23,6 +25,7 @@ local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Builder = emu.require(RS.Shared.Models.Builder)
 local Island = emu.require(RS.Shared.Island)
 local Traffic = emu.require(RS.Shared.IslandTraffic)
+local Folk = emu.require(RS.Shared.IslandFolk)
 
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
@@ -45,6 +48,11 @@ player:SetAttribute("OnIsland", true)
 local dt = 1 / 15
 local steps = math.floor(SECONDS / dt)
 local seen = {}
+local folkSeen, beastSeen = {}, {}
+local folkNear, beastNear = {}, {} -- the nearest each came to the camera
+local function partShown(part)
+	return part.CFrame.Position.Y > -1000
+end
 for k = 1, steps do
 	local s = k / steps * Island.ROAD_LENGTH
 	local x, z, y = Island.alongRoad(s, -30)
@@ -67,6 +75,41 @@ for k = 1, steps do
 			end
 		end
 	end
+	local folk, beasts = IslandLife._folk()
+	local now = os.clock()
+	for i, f in folk do
+		local fx, fy, fz = Folk.at(f.one, now)
+		local d = (Vector3.new(fx, fy, fz) - eye).Magnitude
+		folkNear[i] = math.min(folkNear[i] or math.huge, d)
+		if f.shown then
+			folkSeen[i] = true
+			-- Its figure where the person is (within a body length).
+			local x, _, z = Folk.at(f.one, os.clock())
+			local _ = x
+			local far = true
+			for _, b in f.fig.bits do
+				local at = b.part.CFrame.Position
+				if math.abs(at.X - x) < 8 and math.abs(at.Z - z) < 8 then
+					far = false
+					break
+				end
+			end
+			if far and f.one.kind ~= "walk" and f.one.kind ~= "swim" and f.one.kind ~= "surf" then
+				problem(`{f.one.kind} {i} drawn away from where they are`)
+			end
+		end
+	end
+	for i, b in beasts do
+		local bx, by, bz = Folk.pose(b.a, now, 1)
+		beastNear[i] = math.min(beastNear[i] or math.huge, (Vector3.new(bx, by, bz) - eye).Magnitude)
+		if b.shown then
+			for _, set in b.parts do
+				if partShown(set[1]) then
+					beastSeen[i] = true
+				end
+			end
+		end
+	end
 end
 local rides = IslandLife._rides()
 print(`{#rides} vehicles`)
@@ -86,6 +129,42 @@ end
 if #rides < #Traffic.fleet(false) then
 	problem(`only {#rides} of {#Traffic.fleet(false)} vehicles were built`)
 end
+local folk, beasts = IslandLife._folk()
+print(`{#folk} people, {#beasts} animals`)
+if #folk < 30 then
+	problem(`only {#folk} people built`)
+end
+if #beasts < 30 then
+	problem(`only {#beasts} animals built`)
+end
+local fk, missed = {}, 0
+for i, f in folk do
+	fk[f.one.kind] = (fk[f.one.kind] or 0) + 1
+	-- (Ones the camera came well within reach of.)
+	if not folkSeen[i] and folkNear[i] < 200 then
+		missed += 1
+		problem(`{f.one.kind} {i} came {math.floor(folkNear[i])} studs from the camera but was never drawn`)
+	end
+end
+for k, n in fk do
+	print(`  {k}: {n}`)
+end
+local bk, bseen = {}, {}
+for i, b in beasts do
+	local kk = b.a.look
+	bk[kk] = (bk[kk] or 0) + 1
+	if beastSeen[i] then
+		bseen[kk] = (bseen[kk] or 0) + 1
+	elseif beastNear[i] < 100 and b.a.kind ~= "dolphin" and b.a.kind ~= "whale" and b.a.kind ~= "fish" then
+		problem(`{kk} {i} came {math.floor(beastNear[i])} studs from the camera but was never drawn`)
+	end
+end
+for k, n in bk do
+	print(`  {k}: {n} ({bseen[k] or 0} seen)`)
+	if (k == "gull" or k == "turtle" or k == "parrot") and (bseen[k] or 0) == 0 then
+		problem(`no {k} ever drawn`)
+	end
+end
 -- Off the island: everything goes out of sight.
 player:SetAttribute("OnIsland", nil)
 step(dt, Vector3.new(0, 50, 0))
@@ -93,6 +172,22 @@ for i, r in rides do
 	local at = if r.model then r.model:GetPivot().Position else r.parts[1].CFrame.Position
 	if at.Y > -1000 then
 		problem(`{r.car.kind.kind} {i} still showing after leaving the island`)
+	end
+end
+for i, f in folk do
+	for _, b in f.fig.bits do
+		if partShown(b.part) then
+			problem(`{f.one.kind} {i} still showing after leaving the island`)
+			break
+		end
+	end
+end
+for i, b in beasts do
+	for _, set in b.parts do
+		if partShown(set[1]) then
+			problem(`{b.a.look} {i} still showing after leaving the island`)
+			break
+		end
 	end
 end
 if #problems > 0 then

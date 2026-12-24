@@ -22,6 +22,7 @@ return function(test)
 	local Cover = require("../src/shared/IslandCover")
 	local Sites = require("../src/shared/IslandSites")
 	local Traffic = require("../src/shared/IslandTraffic")
+	local Folk = require("../src/shared/IslandFolk")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
@@ -1534,6 +1535,127 @@ return function(test)
 				assert(seen[j], `the {k.kind}'s {p.n} is floating loose`)
 			end
 			assert(Traffic.SEATS[k.kind], `the {k.kind} has no driver's seat`)
+		end
+	end)
+	-- The island's people and animals (shared/IslandFolk, drawn by client/IslandLife).
+	test("island: people are where they belong (beaches, sidewalks, the pier, the sea) and clear of things", function()
+		local people = Folk.people()
+		local kinds = {}
+		for _, o in people do
+			kinds[o.kind] = (kinds[o.kind] or 0) + 1
+		end
+		assert(#people >= 50, `only {#people} people on the island`)
+		for _, k in { "walk", "stand", "towel", "swim", "surf" } do
+			assert((kinds[k] or 0) >= 4, `only {kinds[k] or 0} {k} people`)
+		end
+		local W = Island.WATER
+		for i, o in people do
+			if o.kind == "towel" then
+				local g = Island.sample(o.x, o.z).h
+				assert(g > W + 0.3, `sunbather {i} lies in the sea`)
+				assert(math.abs(o.y - g) < 0.6, `sunbather {i}'s towel is {o.y - g} studs off the sand`)
+				assert(Folk.clear(o.x, o.z, o.y, 2.5), `sunbather {i}'s towel is in something`)
+			elseif o.kind == "stand" then
+				assert(Folk.clear(o.x, o.z, o.y, 0.8), `angler {i} stands in something`)
+			elseif o.kind == "walk" then
+				for j, q in o.path :: any do
+					assert(Folk.clear(q[1], q[3], q[2], 0.8), `walker {i}'s way goes through something at point {j}`)
+				end
+			elseif o.kind == "swim" or o.kind == "surf" then
+				for j, q in o.path :: any do
+					local g = Island.sample(q[1], q[3]).h
+					-- (A surfer rides in as far as knee deep.)
+					assert(g < W - (if o.kind == "surf" then 0.8 else 1.2), `{o.kind} {i} has only {W - g} studs of water at point {j}`)
+				end
+			end
+		end
+		-- Walking, every step of the way stays on something to stand on (at its height).
+		for i, o in people do
+			if o.kind == "walk" then
+				for t = 0, 120, 3 do
+					local x, y, z = Folk.at(o, t)
+					assert(y > W, `walker {i} is under the sea`)
+					assert(x == x and z == z, `walker {i} has no position`)
+				end
+			end
+		end
+	end)
+
+	test("island: animals are where they live: birds in the air, fish under the sea, crabs on the sand", function()
+		local W = Island.WATER
+		local animals = Folk.animals()
+		local looks = {}
+		for _, a in animals do
+			looks[a.look] = (looks[a.look] or 0) + 1
+		end
+		for _, l in { "gull", "pelican", "parrot", "toucan", "crab", "turtle", "dolphin", "whale" } do
+			assert((looks[l] or 0) >= 1, `no {l}s on the island`)
+		end
+		assert((looks.crab or 0) >= 10, "too few crabs")
+		assert((looks.turtle or 0) >= 3, "fewer than 3 turtles at Turtle Beach")
+		for i, a in animals do
+			for t = 0, 60, 1.5 do
+				local x, y, z, _, _, _, _, under = Folk.pose(a, t, 1)
+				local g = Island.sample(x, z).h
+				if a.kind == "bird" then
+					assert(y > math.max(g, W) + 10, `{a.look} {i} flies {y - math.max(g, W)} studs over the ground`)
+				elseif a.kind == "fish" then
+					assert(y < W - 0.8 and y > g + 0.5, `{a.look} {i} is out of the water (or in the sea floor)`)
+				elseif a.kind == "crab" or a.kind == "turtle" then
+					assert(g > W - 0.6, `{a.look} {i} walks into the sea`)
+					assert(math.abs(y - g) < 0.8, `{a.look} {i} is {y - g} studs off the sand`)
+				elseif (a.kind == "dolphin" or a.kind == "whale") and not under then
+					assert(g < W - 4, `{a.look} {i} leaps in water only {W - g} deep`)
+				end
+			end
+		end
+	end)
+
+	test("island: the animals, towels, boards and rods are detailed and in one piece", function()
+		local MIN = { gull = 12, pelican = 13, parrot = 13, toucan = 13, crab = 20, turtle = 12, dolphin = 10, whale = 6, fishblue = 4, fishyellow = 4, fishstripe = 4 }
+		local function whole(name, pieces)
+			local boxes = {}
+			for _, p in pieces do
+				local r = math.sqrt(p.w * p.w + p.h * p.h + p.d * p.d) / 2
+				local turned = (p.ry and p.ry ~= 0) or (p.rx and p.rx ~= 0) or (p.rz and p.rz ~= 0) or p.s == "Truss"
+				local hw, hh, hd = p.w / 2, p.h / 2, p.d / 2
+				if turned or p.len then
+					hw, hh, hd = r, r, r
+				end
+				table.insert(boxes, { p.u - hw, p.y - hh, p.v - hd, p.u + hw, p.y + hh, p.v + hd })
+			end
+			local seen, stack = { [1] = true }, { 1 }
+			while #stack > 0 do
+				local a = boxes[table.remove(stack)]
+				for j, b in boxes do
+					if not seen[j] and a[1] <= b[4] + 0.08 and b[1] <= a[4] + 0.08 and a[2] <= b[5] + 0.08 and b[2] <= a[5] + 0.08 and a[3] <= b[6] + 0.08 and b[3] <= a[6] + 0.08 then
+						seen[j] = true
+						table.insert(stack, j)
+					end
+				end
+			end
+			for j, p in pieces do
+				assert(seen[j], `the {name}'s {p.n} is floating loose`)
+			end
+		end
+		for look, min in MIN do
+			local pieces = Folk.pieces(look)
+			sane(look, pieces)
+			assert(#pieces >= min, `the {look} has only {#pieces} pieces`)
+			whole(look, pieces)
+			local flaps = 0
+			for _, p in pieces do
+				if p.side then
+					flaps += 1
+				end
+			end
+			if look ~= "whale" and not string.match(look, "^fish") then
+				assert(flaps >= 2, `the {look} has nothing that moves`)
+			end
+		end
+		for _, set in { { "towel", Folk.towel("#ef5350") }, { "surfboard", Folk.board(1) }, { "fishing rod", Folk.rod(9) } } do
+			sane(set[1], set[2])
+			whole(set[1], set[2])
 		end
 	end)
 end
