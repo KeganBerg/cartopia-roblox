@@ -464,7 +464,7 @@ local function squarePieces(): { Piece }
 			Kit.box(out, "ArchLantern", "Block", u, FLOOR + 16.6, v, 1.2, 1.4, 1.2, "#ffe7b0", "SmoothPlastic", { lod = "near", lamp = "#ffe7b0" })
 		end
 		local u, v = sq(0, HALF + 8)
-		local b = Kit.box(out, "ArchBoard", "Block", u, FLOOR + 14, v, LANE * 2 + 2.4, 3, 0.5, "#1f6f8b", "Wood", { lod = "both" })
+		local b = Kit.box(out, "ArchBoard", "Block", u, FLOOR + 14, v, LANE * 2 + 2.4, 3, 0.5, "#1f6f8b", "Wood", { lod = "both", frameEnds = false })
 		b.ry = outY
 		b.text, b.tc, b.font, b.both = "PORT SOL HARBOUR", "#ffd54f", "LuckiestGuy", true
 		local t = Kit.box(out, "ArchTrim", "Block", u, FLOOR + 15.8, v, LANE * 2 + 3.4, 0.6, 0.8, "#f4f1ea", "Wood", { lod = "near" })
@@ -1045,7 +1045,7 @@ function Town.spots(_season: string?): { Spot }
 	table.insert(out, { x = qx, y = SINK, z = qz, yaw = 0, kind = "square", city = true, make = squarePieces })
 	local px, pz, pyaw = pierFrame()
 	table.insert(out, { x = px, y = SINK, z = pz, yaw = pyaw, kind = "pier", make = pierPieces })
-	return out
+	return Kit.dressSpots(out)
 end
 
 -- ---- The ferry's berth --------------------------------------------------------------------------
