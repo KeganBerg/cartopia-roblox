@@ -990,13 +990,13 @@ local function ferryTerminal(out: { Piece }, winter: boolean)
 		put({ n = "TerminalCanopyPost", s = "Block", y = G + 1 + 4.3, w = 0.4, h = 8.6, d = 0.4, c = white, m = "Wood", lod = "near" }, fx + 3.7, z)
 	end
 	window(put, "Terminal", fx, G + 1 + 4.6, -7.6, 3.2, 3.6, false, 1)
-	put({ n = "TerminalSign", s = "Block", y = G + 1 + 10.1, w = 22, h = 2.4, d = 0.3, ry = -HALF_PI, c = blue, m = "WoodPlanks", text = "FERRY TO MANGO KEY", font = "LuckiestGuy", tc = "#ffd54f", ts = "none", glow = true, lod = "both" }, fx + 0.25, 0)
+	put({ n = "TerminalSign", s = "Block", y = G + 1 + 10.1, w = 22, h = 2.4, d = 0.3, ry = -HALF_PI, c = blue, m = "WoodPlanks", text = "FERRY TO MANGO KEY", font = "LuckiestGuy", tc = "#ffd54f", ts = "#0d2f44", tw = 4, glow = true, lod = "both" }, fx + 0.25, 0)
 	put({ n = "TerminalSignFrame", s = "Block", y = G + 1 + 10.1, w = 0.2, h = 2.9, d = 22.6, c = white, m = "Wood", lod = "near" }, fx + 0.12, 0)
 	-- The ticket window at the front's south end: a hatch, its sill, TICKETS over it, the clerk.
 	local tz = Harbour.TICKETS.v - T.v
 	put({ n = "TerminalHatch", s = "Block", y = G + 1 + 4.6, w = 0.15, h = 3, d = 3.6, c = "#3b2a1e", m = "SmoothPlastic", lod = "near" }, fx + 0.06, tz)
 	put({ n = "TerminalSill", s = "Block", y = G + 1 + 3, w = 1.2, h = 0.25, d = 4.2, c = "#a77b4f", m = "Wood", lod = "near" }, fx + 0.6, tz)
-	put({ n = "TerminalTickets", s = "Block", y = G + 1 + 7.2, w = 4.6, h = 1.2, d = 0.2, ry = -HALF_PI, c = "#ffd54f", m = "Wood", text = "TICKETS", font = "LuckiestGuy", tc = blue, ts = "none", lod = "near" }, fx + 0.12, tz)
+	put({ n = "TerminalTickets", s = "Block", y = G + 1 + 7.2, w = 4.6, h = 1.2, d = 0.2, ry = -HALF_PI, c = "#ffd54f", m = "Wood", text = "TICKETS", font = "LuckiestGuy", tc = "#ffffff", ts = blue, tw = 4, lod = "near" }, fx + 0.12, tz)
 	put({ n = "TerminalClerk", who = "staff", y = G + 1, w = 0, h = 0, d = 0, ry = HALF_PI, lod = "near" }, fx - 1.6, tz)
 	-- The departures board by the doors, the travel poster beside the windows.
 	put({ n = "TerminalBoard", s = "Block", y = G + 1 + 6, w = 0.25, h = 2.8, d = 5, c = "#1d2a33", m = "SmoothPlastic", lod = "near" }, fx + 0.14, 11.4)
@@ -1042,7 +1042,7 @@ local function ferryTerminal(out: { Piece }, winter: boolean)
 		put({ n = "TerminalGangRail", s = "Block", y = G + 3, w = g1 - g0, h = 0.25, d = 0.25, c = white, m = "Metal", lod = "fine" }, (g0 + g1) / 2, gz + sd * 5.2)
 	end
 	put({ n = "TerminalGangRoof", s = "Block", y = G + 9.2, w = g1 - g0 + 1, h = 0.35, d = 11.4, c = blue, m = "CorrugatedPlate", lod = "near" }, (g0 + g1) / 2, gz)
-	put({ n = "TerminalGangSign", s = "Block", y = G + 8.2, w = 7, h = 1.4, d = 0.2, ry = HALF_PI, c = blue, m = "Wood", text = "SUNBIRD", font = "LuckiestGuy", tc = "#ffffff", ts = "none", both = true, lod = "near" }, g0 + 0.4, gz)
+	put({ n = "TerminalGangSign", s = "Block", y = G + 8.2, w = 7, h = 1.4, d = 0.2, ry = HALF_PI, c = blue, m = "Wood", text = "SUNBIRD", font = "LuckiestGuy", tc = "#ffffff", ts = "#0d2f44", tw = 4, both = true, lod = "near" }, g0 + 0.4, gz)
 end
 
 -- The Sunbird at its berth: the ship's own pieces (shared/Sunbird) turned into the harbour's frame,

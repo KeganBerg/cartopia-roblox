@@ -1169,7 +1169,7 @@ function Jungle.spots(): { { [string]: any } }
 		local W = Island.FALLS
 		table.insert(out, { x = W.x, y = SINK, z = W.z, yaw = math.atan2(W.ox, W.oz), kind = "falls", make = fallsPieces })
 	end
-	return out
+	return Kit.dressSpots(out)
 end
 
 -- Whether (x, z) is on the jungle trail (within margin of its edge).

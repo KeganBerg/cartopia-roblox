@@ -50,7 +50,7 @@ local function walk(v: any, where: string, depth: number)
 	end
 	if type(v.text) == "string" and v.text ~= "" and type(v.w) == "number" and type(v.h) == "number" then
 		local font = v.font or "LuckiestGuy"
-		local outline = if v.ts == "none" then 0 else SignText.outline(v.h * 20, if v.ts then 2 else 6)
+		local outline = if v.ts == "none" then 0 else SignText.outline(v.h * 20, v.tw or (if v.ts then 2 else 6))
 		local key = `{v.n}|{v.text}|{font}|{v.w}|{v.h}|{v.pad}|{outline}`
 		if not seen[key] then
 			seen[key] = true

@@ -270,7 +270,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * 20, if p.ts then 2 else 6)
+			local outline = if p.ts == "none" then 0 else SignText.outline(p.h * 20, p.tw or (if p.ts then 2 else 6))
 			if outline > 0 then
 				local stroke = Instance.new("UIStroke")
 				stroke.Thickness = outline

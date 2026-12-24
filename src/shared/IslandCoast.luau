@@ -317,7 +317,7 @@ function Coast.spots(): { Spot }
 	end
 	local lp = pts[LOOKOUT_I]
 	table.insert(out, { x = lp.x, y = SINK, z = lp.z, yaw = 0, kind = "lookout", make = lookout })
-	return out
+	return Kit.dressSpots(out)
 end
 
 return Coast

@@ -777,6 +777,38 @@ return function(test)
 		end
 	end)
 
+	-- The project's signage rule (Kegan, 2026-12-24: "Audit text and signage... I can still see
+	-- default signage"): every island sign's words are outlined, its board framed.
+	test("island: no plain default-looking signs: outlined words, framed boards", function()
+		local lists = { Town.spots("summer"), Coast.spots(), Spots.spots(), Ember.spots(), Jungle.spots() }
+		local signs, framed = 0, 0
+		for _, list in lists do
+			for _, sp in list do
+				local pieces = sp.pieces or sp.make()
+				local frames = 0
+				for _, p in pieces do
+					if p.n == "SignFrame" then
+						frames += 1
+					end
+				end
+				for _, p in pieces do
+					if p.text and not string.match(p.text, "^[<>%s]+$") then
+						signs += 1
+						assert(p.font == "LuckiestGuy", `{p.n} "{p.text}" is in {tostring(p.font)}`)
+						if string.match(p.text, "%a") then
+							assert(p.ts and p.ts ~= "none" and (p.tw or 2) >= 3, `{p.n} "{p.text}" has no outline round its words`)
+						end
+						if p.t ~= 1 and p.s == "Block" and p.d <= 1.5 then
+							assert(frames >= 2, `{p.n} "{p.text}" has no frame`)
+							framed += 1
+						end
+					end
+				end
+			end
+		end
+		assert(signs > 40 and framed > 30, `{signs} signs, {framed} framed`)
+	end)
+
 	-- Kegan, 2026-12-24: "Update ground assets I hate how ugly and barren looking at the ground is".
 	test("island: the open grass comes in patches and is dotted with detailed plants", function()
 		local B = Island.BOX
