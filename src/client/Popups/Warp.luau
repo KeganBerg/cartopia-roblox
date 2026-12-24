@@ -719,11 +719,13 @@ function Warp.start(ctx: any)
 				if step >= Quests.DONE or (step == 0 and not Quests.offered(q, progress)) then
 					continue
 				end
+				-- (The story's missions, shared/Story: a gold star.)
+				local story = q.story ~= nil
 				if step == 0 or step > #q.steps then
-					table.insert(quests, { id = q.id, icon = "❗", x = q.giver.x, z = q.giver.z, words = if step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}` })
+					table.insert(quests, { id = q.id, icon = if story then "⭐" else "❗", x = q.giver.x, z = q.giver.z, words = if story then `⭐ {q.giver.name}: {q.name}` elseif step == 0 then `❗ {q.giver.name} has a Side Quest: {q.name}` else `📜 {q.name}: head back to {q.giver.name}` })
 				else
 					local s = q.steps[step]
-					table.insert(quests, { id = q.id, icon = "📜", x = s.x, z = s.z, words = `📜 {q.name}: {s.text}` })
+					table.insert(quests, { id = q.id, icon = if story then "⭐" else "📜", x = s.x, z = s.z, words = `{if story then "⭐" else "📜"} {q.name}: {s.text}` })
 				end
 			end
 		end)

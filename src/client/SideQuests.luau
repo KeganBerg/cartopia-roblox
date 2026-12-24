@@ -598,6 +598,27 @@ function SideQuests.start()
 			end
 			latest = if event == "finish" then nil else id
 			read()
+			-- A story mission (shared/Story): its people say their lines on the talk card first
+			-- (client/StoryTalk); then the first step, or what it paid. A chapter's last mission
+			-- has its own prize card (client/Popups/Story).
+			if q.story and q.talk and (event == "start" or event == "finish") and player:GetAttribute("DepthsRun") == nil then
+				local StoryTalk = require(script.Parent.StoryTalk) :: any
+				StoryTalk.play(q.talk[event], function()
+					if event == "finish" then
+						if not q.story.chapter then
+							showBanner(root, q, "finish", q.finish, refreshTracker)
+						else
+							refreshTracker()
+						end
+					else
+						local hint = Quests.hint(q, progress[q.id] or 1)
+						if hint then
+							showBanner(root, q, "step", hint, refreshTracker)
+						end
+					end
+				end)
+				return
+			end
 			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
 			if player:GetAttribute("DepthsRun") ~= nil or (event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura))) then
 				refreshTracker()

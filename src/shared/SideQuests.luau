@@ -18,6 +18,11 @@ local Landscape = (
 		else (require :: any)("./Landscape")
 ) :: any
 
+local Story = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Story"))
+		else (require :: any)("./Story")
+) :: any
 local Sewer = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sewer"))
@@ -137,7 +142,7 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- starts: restart) and the step needs its flag "Leg:<quest id>" (server/SideQuests).
 -- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
 -- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string? }
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -1382,6 +1387,10 @@ local function build(): { Quest }
 			prize = { car = Bunker.CAR, aura = "staticfield", coins = 600000, gems = 6000 },
 		})
 	end
+	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
+	for _, q in Story.quests() do
+		table.insert(quests, q)
+	end
 	return quests
 end
 
@@ -1434,6 +1443,10 @@ SideQuests.LOOKS = {
 	sleeper = { skin = "#ffdbac", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#6d4c41", hat = "flat", hatColour = "#1f2a44", beard = "#6d4c41", pose = "sleep" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
 }
+-- The story cast's looks (shared/Story).
+for id, look in Story.LOOKS do
+	SideQuests.LOOKS[id] = look
+end
 SideQuests.byId = {} :: { [string]: Quest }
 for _, q in SideQuests.LIST do
 	SideQuests.byId[q.id] = q
@@ -1546,6 +1559,10 @@ local function at(s: Step, px: number, pz: number, py: number?, flags: { [string
 	end
 	if s.needs and not (flags and flags[s.needs]) then
 		return false
+	end
+	if s.anywhere and s.needs then
+		-- Done by its flag alone, wherever you are (a story race won: shared/Story).
+		return true
 	end
 	return near(s.x, s.z, px, pz, s.reach)
 end

@@ -219,6 +219,8 @@ local function dense(list: { { number } }, step: number): { { number } }
 	return out
 end
 
+Phantom.dense = dense
+
 -- Rounds the corners the way a car takes them: each point the average of those within `w` either
 -- side, twice (a square street corner becomes a bend of about 20 studs' radius). The ends stay.
 local function smooth(pts: { { number } }, w: number): { { number } }
@@ -275,6 +277,8 @@ local function checkpoints(line: { { number } }): { Point }
 	end
 	return out
 end
+
+Phantom.checkpoints = checkpoints
 
 -- The fastest a car can take a bend of radius r (studs) without running wide: shared/CarFeel's
 -- turning (radians a second at a speed) takes it round r at speed / turnRate(speed).

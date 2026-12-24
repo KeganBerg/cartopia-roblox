@@ -15,7 +15,13 @@ local TownScore = {}
 
 -- How many Golden Keys and Side Quests there are (the Your Town tiles show "7/20").
 TownScore.KEYS = Keys.TOTAL
-TownScore.QUESTS = #Quests.LIST
+-- (The story's missions, shared/Story, aren't Side Quests: not on the tile.)
+TownScore.QUESTS = 0
+for _, q in Quests.LIST do
+	if not q.story then
+		TownScore.QUESTS += 1
+	end
+end
 
 -- A car's rarity name (Ratings.CAR_POINTS): the Lucky Roll's tier, Legendary for a gem car, else
 -- Common.
@@ -53,8 +59,9 @@ function TownScore.parts(save: any, player: Player?, data: any): Ratings.Parts
 		local k = player:GetAttribute("GoldenKeys")
 		keys = Keys.count(Keys.decode(if type(k) == "string" then k else nil))
 		local q = player:GetAttribute("SideQuests")
-		for _, step in Quests.decode(if type(q) == "string" then q else nil) do
-			if step >= Quests.DONE then
+		for id, step in Quests.decode(if type(q) == "string" then q else nil) do
+			local def = Quests.byId[id]
+			if step >= Quests.DONE and def and not def.story then
 				quests += 1
 			end
 		end
