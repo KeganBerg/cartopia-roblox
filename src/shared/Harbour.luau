@@ -19,6 +19,17 @@
 -- the frame (the street's top is SINK: 0.6; the quays' top G). Plain arithmetic: shared/Metro,
 -- the tests and the preview tools use it.
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+
+local Sunbird = shared("Sunbird")
+local Kit = shared("IslandKit")
+
 local Harbour = {}
 
 type Piece = { [string]: any }
@@ -38,6 +49,14 @@ Harbour.PIER = { u = 60, w = 14, v1 = 56 } -- its head: a deck round the lightho
 Harbour.HEAD = { u = 60, v = 66, w = 22, d = 20 }
 Harbour.JETTY = { u = -2, w = 6, v0 = 78 }
 Harbour.LIGHT = { u = 60, v = 66 }
+-- The ferry to Mango Key (shared/Island): the Sunbird moored along the east quay, bow to the north,
+-- its side ramp down on the quay; the terminal on the quay behind it, its front to the street.
+Harbour.FERRY = { u = 126.5, v = 86 }
+Harbour.TERMINAL = { u = 155, v = 82, w = 14, d = 28 }
+-- Where the ticket window is (its clerk sells the crossing: client/Island's prompt) and where a
+-- player comes back to (on the street outside, facing along it).
+Harbour.TICKETS = { u = 162.6, v = 79.5 }
+Harbour.ARRIVE = { u = 183, v = 82 }
 
 local G, WY, BED = Harbour.G, Harbour.WATER, Harbour.BED
 local B = Harbour.BASIN
@@ -749,6 +768,104 @@ end
 
 -- Everything on the quays, in the block's frame, added to out; the game's own models (lamps, bins)
 -- through prop (shared/Metro's furniture prop).
+
+-- The Seaport's ferry terminal (+x to the street, its back to the basin): a white timber hall on a
+-- stone plinth, a blue tin roof, FERRY TO MANGO KEY lit over its doors under a canopy, a ticket
+-- window with its clerk, the departures board, a travel poster, benches and potted palms, life
+-- rings; out the back a covered gangway to the Sunbird's ramp.
+local function ferryTerminal(out: { Piece }, winter: boolean)
+	local T = Harbour.TERMINAL
+	local put = framed(out, T.u, T.v, 0)
+	local W, D, H = T.w, T.d, 11
+	local white, blue = "#f4f1ea", "#2f6fb5"
+	put({ n = "TerminalPlinth", s = "Block", y = G + 0.5, w = W + 0.8, h = 1, d = D + 0.8, c = "#8d8a82", m = "Slate", solid = true }, 0, 0)
+	put({ n = "TerminalWall", s = "Block", y = G + 1 + H / 2, w = W, h = H, d = D, c = white, m = "WoodPlanks", solid = true, lod = "both" }, 0, 0)
+	put({ n = "TerminalBand", s = "Block", y = G + 1.6, w = W + 0.3, h = 1.2, d = D + 0.3, c = blue, m = "WoodPlanks", lod = "near" }, 0, 0)
+	put({ n = "TerminalEave", s = "Block", y = G + 1 + H - 0.3, w = W + 0.5, h = 0.6, d = D + 0.5, c = white, m = "Wood", lod = "near" }, 0, 0)
+	local top = G + 1 + H
+	gable(put, "Terminal", top, W, D, 5, white, "WoodPlanks", blue, "CorrugatedPlate", winter)
+	-- A round clock in the gable over the doors' side? (The gables face the ends: a ship's wheel
+	-- on the north one, a sun on the south.)
+	put({ n = "TerminalWheel", s = "Cylinder", y = top + 1.8, w = 0.3, h = 3, d = 3, ry = HALF_PI, c = "#7a5a3a", m = "Wood", lod = "fine" }, 0, D / 2 + 0.05)
+	put({ n = "TerminalSun", s = "Cylinder", y = top + 1.8, w = 0.3, h = 3, d = 3, ry = HALF_PI, c = "#ffc93c", m = "SmoothPlastic", lod = "fine" }, 0, -D / 2 - 0.05)
+	-- The front: wide doors (dark glass), a window either side, the canopy and the lit sign.
+	local fx = W / 2
+	put({ n = "TerminalDoors", s = "Block", y = G + 1 + 3.8, w = 0.2, h = 7.6, d = 6, c = "#26465c", m = "Glass", t = 0.2, lamp = "#ffd89a", lod = "near" }, fx + 0.05, 4.8)
+	put({ n = "TerminalDoorFrame", s = "Block", y = G + 1 + 3.8, w = 0.3, h = 8.2, d = 6.8, c = blue, m = "Wood", lod = "near" }, fx + 0.02, 4.8)
+	put({ n = "TerminalDoorBar", s = "Block", y = G + 1 + 3.8, w = 0.35, h = 7.6, d = 0.25, c = blue, m = "Wood", lod = "fine" }, fx + 0.1, 4.8)
+	put({ n = "TerminalCanopy", s = "Block", y = G + 1 + 8.6, w = 4, h = 0.4, d = 9, c = blue, m = "CorrugatedPlate", lod = "near" }, fx + 2, 4.8)
+	for _, z in { 0.6, 9 } do
+		put({ n = "TerminalCanopyPost", s = "Block", y = G + 1 + 4.3, w = 0.4, h = 8.6, d = 0.4, c = white, m = "Wood", lod = "near" }, fx + 3.7, z)
+	end
+	window(put, "Terminal", fx, G + 1 + 4.6, -7.6, 3.2, 3.6, false, 1)
+	put({ n = "TerminalSign", s = "Block", y = G + 1 + 10.1, w = 22, h = 2.4, d = 0.3, ry = -HALF_PI, c = blue, m = "WoodPlanks", text = "FERRY TO MANGO KEY", font = "LuckiestGuy", tc = "#ffd54f", ts = "none", glow = true, lod = "both" }, fx + 0.25, 0)
+	put({ n = "TerminalSignFrame", s = "Block", y = G + 1 + 10.1, w = 0.2, h = 2.9, d = 22.6, c = white, m = "Wood", lod = "near" }, fx + 0.12, 0)
+	-- The ticket window at the front's south end: a hatch, its sill, TICKETS over it, the clerk.
+	local tz = Harbour.TICKETS.v - T.v
+	put({ n = "TerminalHatch", s = "Block", y = G + 1 + 4.6, w = 0.15, h = 3, d = 3.6, c = "#3b2a1e", m = "SmoothPlastic", lod = "near" }, fx + 0.06, tz)
+	put({ n = "TerminalSill", s = "Block", y = G + 1 + 3, w = 1.2, h = 0.25, d = 4.2, c = "#a77b4f", m = "Wood", lod = "near" }, fx + 0.6, tz)
+	put({ n = "TerminalTickets", s = "Block", y = G + 1 + 7.2, w = 4.6, h = 1.2, d = 0.2, ry = -HALF_PI, c = "#ffd54f", m = "Wood", text = "TICKETS", font = "LuckiestGuy", tc = blue, ts = "none", lod = "near" }, fx + 0.12, tz)
+	put({ n = "TerminalClerk", who = "staff", y = G + 1, w = 0, h = 0, d = 0, ry = HALF_PI, lod = "near" }, fx - 1.6, tz)
+	-- The departures board by the doors, the travel poster beside the windows.
+	put({ n = "TerminalBoard", s = "Block", y = G + 1 + 6, w = 0.25, h = 2.8, d = 5, c = "#1d2a33", m = "SmoothPlastic", lod = "near" }, fx + 0.14, 11.4)
+	put({ n = "TerminalBoardText", s = "Block", y = G + 1 + 6, w = 4.6, h = 2.4, d = 0.1, ry = -HALF_PI, c = "#000000", m = "SmoothPlastic", t = 1, text = "SUNBIRD\nNOW BOARDING", font = "LuckiestGuy", tc = "#ffd54f", ts = "none", glow = true, lod = "near" }, fx + 0.3, 11.4)
+	put({ n = "TerminalPoster", s = "Block", y = G + 1 + 4.8, w = 0.15, h = 4.6, d = 3.4, c = "#7fd3e0", m = "SmoothPlastic", lod = "near" }, fx + 0.1, -11.4)
+	put({ n = "TerminalPosterSun", s = "Cylinder", y = G + 1 + 6, w = 0.08, h = 1.4, d = 1.4, c = "#ffc93c", m = "SmoothPlastic", lod = "fine" }, fx + 0.2, -10.7)
+	put({ n = "TerminalPosterSea", s = "Block", y = G + 1 + 3.4, w = 0.08, h = 1.6, d = 3.2, c = "#1e88b5", m = "SmoothPlastic", lod = "fine" }, fx + 0.2, -11.4)
+	put({ n = "TerminalPosterIsle", s = "Block", y = G + 1 + 4.4, w = 0.08, h = 0.8, d = 2, c = "#43a047", m = "SmoothPlastic", lod = "fine" }, fx + 0.22, -11.7)
+	put({ n = "TerminalPosterText", s = "Block", y = G + 1 + 6.6, w = 3, h = 0.8, d = 0.05, ry = -HALF_PI, c = "#000000", m = "SmoothPlastic", t = 1, text = "MANGO KEY", font = "LuckiestGuy", tc = "#ffffff", ts = "#1d3346", lod = "fine" }, fx + 0.25, -11.4)
+	-- Life rings on the north and south ends.
+	for _, sd in { -1, 1 } do
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			put({ n = "TerminalRing", s = "Block", y = G + 1 + 5 + math.sin(a) * 1.1, w = 0.6, h = 0.9, d = 0.4, rz = a + HALF_PI, c = if k % 2 == 0 then "#e53935" else "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, math.cos(a) * 1.1 + 2, sd * (D / 2 + 0.25))
+		end
+	end
+	-- Benches and potted palms along the front (the palms in white tubs).
+	for _, z in { -6.4, 11.4 } do
+		put({ n = "TerminalBench", s = "Block", y = G + 1.6, w = 1.6, h = 0.3, d = 5, c = "#8a6a4a", m = "WoodPlanks", lod = "near" }, fx + 1.4, z)
+		put({ n = "TerminalBenchBack", s = "Block", y = G + 2.6, w = 0.25, h = 1.4, d = 5, c = "#8a6a4a", m = "WoodPlanks", lod = "fine" }, fx + 0.55, z)
+		put({ n = "TerminalBenchLeg", s = "Block", y = G + 0.75, w = 1.2, h = 1.5, d = 4.4, c = "#2a2d30", m = "Metal", lod = "fine" }, fx + 1.4, z)
+	end
+	if not winter then
+		for _, z in { -D / 2 + 1.2, 8.2 } do
+			local tub = put({ n = "TerminalTub", s = "Cylinder", y = G + 1.3, w = 2.6, h = 3, d = 3, rz = HALF_PI, c = white, m = "Concrete", lod = "near" }, fx + 1.9, z)
+			local palm: { Piece } = {}
+			Kit.palm(palm, tub.u, G + 2.4, tub.v, math.floor(z * 31 + 500), nil, 0.55)
+			for _, p in palm do
+				p.n = "Terminal" .. p.n
+				table.insert(out, p)
+			end
+		end
+	end
+	-- The back: a door to the gangway, which runs under a canopy to the ship's ramp.
+	local gz = Harbour.FERRY.v + Sunbird.RAMP_Z - T.v
+	put({ n = "TerminalBackDoor", s = "Block", y = G + 1 + 3.6, w = 0.2, h = 7.2, d = 4.6, c = "#26465c", m = "Glass", t = 0.2, lamp = "#ffd89a", lod = "near" }, -fx - 0.05, gz + 2.6)
+	local g0 = (Harbour.BASIN.u1 + 1.6) - T.u -- (the coping's inner edge)
+	local g1 = -fx
+	for _, sd in { -1, 1 } do
+		for _, x in { g0 + 0.6, (g0 + g1) / 2 } do
+			put({ n = "TerminalGangPost", s = "Block", y = G + 4.5, w = 0.4, h = 9, d = 0.4, c = white, m = "Metal", lod = "near" }, x, gz + sd * 5.2)
+		end
+		put({ n = "TerminalGangRail", s = "Block", y = G + 3, w = g1 - g0, h = 0.25, d = 0.25, c = white, m = "Metal", lod = "fine" }, (g0 + g1) / 2, gz + sd * 5.2)
+	end
+	put({ n = "TerminalGangRoof", s = "Block", y = G + 9.2, w = g1 - g0 + 1, h = 0.35, d = 11.4, c = blue, m = "CorrugatedPlate", lod = "near" }, (g0 + g1) / 2, gz)
+	put({ n = "TerminalGangSign", s = "Block", y = G + 8.2, w = 7, h = 1.4, d = 0.2, ry = HALF_PI, c = blue, m = "Wood", text = "SUNBIRD", font = "LuckiestGuy", tc = "#ffffff", ts = "none", both = true, lod = "near" }, g0 + 0.4, gz)
+end
+
+-- The Sunbird at its berth: the ship's own pieces (shared/Sunbird) turned into the harbour's frame,
+-- each named Ferry... (one object), its ramp down onto the east quay.
+local function ferry(out: { Piece })
+	local F = Harbour.FERRY
+	local put = framed(out, F.u, F.v, 0)
+	for _, p in Sunbird.pieces("down", 6, -(G - WY - Sunbird.DECK) - 0.45) do
+		local x, z = p.u, p.v
+		p.n = "Ferry" .. p.n
+		p.y += WY
+		put(p, x, z)
+	end
+end
+
 function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	local P, Hd, J = Harbour.PIER, Harbour.HEAD, Harbour.JETTY
 	local LOTS = 163
@@ -914,6 +1031,8 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	tug(out, P.u - P.w / 2 - 6.4, 8, math.pi, "BIG BERTHA")
 	rope(out, P.u - P.w / 2 + 0.3, 2, deck + 0.4, P.u - P.w / 2 - 1.8, 4, WY + 2.8)
 	dinghy(out, B.u1 - 4, 30, 0.3)
+	ferry(out)
+	ferryTerminal(out, winter)
 	tug(out, 116, B.v0 + 7, HALF_PI, "LITTLE TOOT")
 	-- The container ship along the south quay under the cranes, bow toward the pier, its lines
 	-- out to the bollards fore and aft.
@@ -925,8 +1044,8 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 		rope(out, r[1], B.v0 - 0.8, G + 2.2, r[2], shipV - S.beam / 2 + 0.4, shipDeck + 0.4)
 	end
 	-- Navigation buoys and white mooring buoys out in the basin.
-	buoy(out, 112, 58, true)
-	buoy(out, 112, 112, false)
+	buoy(out, 100, 58, true)
+	buoy(out, 100, 112, false)
 	for _, m in { { 26, 52 }, { 34, 108 } } do
 		table.insert(out, { n = "BuoyMooring", s = "Ball", u = m[1], y = WY + 0.4, v = m[2], w = 2.6, h = 2.6, d = 2.6, c = "#f4f4f2", m = "SmoothPlastic", lod = "near" })
 		table.insert(out, { n = "BuoyRing", s = "Cylinder", u = m[1], y = WY + 1.8, v = m[2], w = 0.3, h = 1, d = 1, rz = HALF_PI, c = "#2a2d30", m = "Metal", lod = "fine" })
@@ -1036,7 +1155,7 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	table.insert(out, { n = "PortSign", s = "Block", u = -LOTS + 8, y = G + 12.4, v = -80, w = 26.4, h = 3.6, d = 0.5, ry = HALF_PI, c = "#1d3346", m = "WoodPlanks", text = "PORT OF MERIDIAN", font = "LuckiestGuy", tc = "#f6cf5a", ts = "#0e1c28", both = true, lod = "both" })
 
 	-- ---- Clutter on the quays: crates, barrels, lobster pots, nets; lamps and benches; gulls.
-	local spots = { { -100, 8 }, { -70, 95 }, { -76, 146 }, { 150, 60 }, { 152, -20 }, { 20, 152 }, { 90, 152 }, { -40, 152 } }
+	local spots = { { -100, 8 }, { -70, 95 }, { -76, 146 }, { 150, 122 }, { 152, -20 }, { 20, 152 }, { 90, 152 }, { -40, 152 } }
 	for n, s in spots do
 		local su, sv = s[1], s[2]
 		local r = hash(n, 11)

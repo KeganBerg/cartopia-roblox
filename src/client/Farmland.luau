@@ -30,6 +30,9 @@ local FarmProps = require(Shared:WaitForChild("FarmProps")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
+local Island = require(Shared:WaitForChild("Island")) :: any
+local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
+local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -531,6 +534,24 @@ function Farmland.start()
 				rows = s.rows,
 				wide = s.wide,
 			})
+		end
+		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
+		-- promenade and pier (shared/IslandTown), and the coast's palms, walls, signs and the Sunset
+		-- Lookout (shared/IslandCoast).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots() } do
+			for _, s in list do
+				local at = Vector3.new(s.x, s.y - SINK, s.z)
+				table.insert(farms, {
+					at = at,
+					frame = CFrame.new(at) * CFrame.Angles(0, s.yaw or 0, 0),
+					make = s.make,
+					pieces = s.pieces,
+					blades = {},
+					moving = {},
+					city = s.city,
+					wide = s.wide,
+				})
+			end
 		end
 		-- The fields' cells, made as the camera comes near and dropped once it's well away.
 		local CELL = FarmProps.CELL
