@@ -133,7 +133,8 @@ local function coverFor(model: string): Model?
 		stone.Name = "CoverStone"
 		stone.Shape = Enum.PartType.Ball
 		stone.Size = Vector3.new(1.1, 1.1, 1.1)
-		stone.CFrame = pivot * CFrame.new(sx * (size.X / 2 + 0.1), 0.25, sz * (size.Z / 2 - 1.4))
+		-- (Near the corners, past the lantern by the front wheel.)
+		stone.CFrame = pivot * CFrame.new(sx * (size.X / 2 + 0.1), 0.25, sz * (size.Z / 2 - 0.7))
 		stone.Color = Color3.fromHex(if k % 2 == 0 then "#7d7a74" else "#6e6a63")
 		stone.Material = Enum.Material.Slate
 		stone.Anchored = true
