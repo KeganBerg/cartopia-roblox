@@ -159,6 +159,7 @@ export type Built = {
 	panel: { screen: BasePart, prompt: ProximityPrompt },
 	door: Model?, -- (the Reserve's own round door swings on each screen: client/ReserveHeist)
 	doorPrompt: ProximityPrompt,
+	keyPrompts: { ProximityPrompt }?, -- (the Diamond Exchange's two keys)
 	shut: CFrame?,
 	drill: Model,
 	sparks: ParticleEmitter?,
@@ -245,17 +246,35 @@ local function buildReserve(c: any, parent: Instance, cbs: any): Built
 		cbs.panel(player)
 	end)
 	local V = spots.vault
-	local hub = spot("VaultSpot", at(V.a, P.y, (spots.face or V.b) + 0.6))
-	local doorPrompt = prompt(hub, "Vault", "Drill vault", "Vault", 0.5, Heists.NEAR)
-	doorPrompt.Triggered:Connect(function(player: Player)
-		cbs.drill(player)
-	end)
+	local doorPrompt: ProximityPrompt
+	local keyPrompts: { ProximityPrompt } = {}
+	if spots.keys then
+		-- The Diamond Exchange: a key switch either side of its cage, no drill (two of the crew
+		-- turn them together).
+		for k, K in spots.keys do
+			local keySpot = spot(`KeySpot{k}`, at(K.a, K.y, K.b + 1.4))
+			local kp = prompt(keySpot, "Key", if k == 1 then "Turn key A" else "Turn key B", "Key switch", 0.8, Heists.NEAR)
+			kp.Triggered:Connect(function(player: Player)
+				cbs.key(player, k)
+			end)
+			table.insert(keyPrompts, kp)
+		end
+		doorPrompt = keyPrompts[1]
+	else
+		local hub = spot("VaultSpot", at(V.a, P.y, (spots.face or V.b) + 0.6))
+		doorPrompt = prompt(hub, "Vault", "Drill vault", "Vault", 0.5, Heists.NEAR)
+		doorPrompt.Triggered:Connect(function(player: Player)
+			cbs.drill(player)
+		end)
+	end
 	local M = spots.monitors :: any
-	local screens = spot("MonitorSpot", at(M.a, M.y, M.b))
-	local loopPrompt = prompt(screens, "Loop", "Loop cameras", "Security screens", 0.6, Heists.NEAR)
-	loopPrompt.Triggered:Connect(function(player: Player)
-		cbs.loop(player)
-	end)
+	if M then
+		local screens = spot("MonitorSpot", at(M.a, M.y, M.b))
+		local loopPrompt = prompt(screens, "Loop", "Loop cameras", "Security screens", 0.6, Heists.NEAR)
+		loopPrompt.Triggered:Connect(function(player: Player)
+			cbs.loop(player)
+		end)
+	end
 	local drill, body, sparks = drillModel(at, spots)
 	local self: Built = {
 		crew = c,
@@ -264,6 +283,7 @@ local function buildReserve(c: any, parent: Instance, cbs: any): Built
 		panel = { screen = screen, prompt = panelPrompt },
 		door = nil,
 		doorPrompt = doorPrompt,
+		keyPrompts = keyPrompts,
 		shut = nil,
 		drill = drill,
 		sparks = sparks,
@@ -283,7 +303,7 @@ local function buildReserve(c: any, parent: Instance, cbs: any): Built
 end
 
 function Props.build(c: any, parent: Instance, cbs: any): Built
-	if c.bank.site == "reserve" then
+	if c.bank.site == "reserve" or c.bank.site == "exchange" then
 		return buildReserve(c, parent, cbs)
 	end
 	local bank = c.bank
@@ -494,6 +514,9 @@ function Props.setVault(self: Built, state: string)
 		-- (The Reserve: its own door swings on every screen; the bags go down inside it.)
 		if state == "open" then
 			self.doorPrompt.Enabled = false
+			for _, kp in self.keyPrompts or {} do
+				kp.Enabled = false
+			end
 			local c = self.crew
 			for k, b in Heists.spotsAt(c.bank, Heists.BY_ID[c.heist].bags).bags do
 				Props.putBack(self, k, b)

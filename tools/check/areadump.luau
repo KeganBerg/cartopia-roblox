@@ -311,6 +311,17 @@ AREAS.reserve = {
 	end,
 }
 
+-- The Diamond Exchange across Park Street from it (shared/Exchange: the third heist).
+AREAS.exchange = {
+	pieces = function()
+		local Ex = emu.require(RS.Shared.Exchange)
+		local out = {}
+		local x0, z0 = Ex.toWorld(0, 0)
+		framed(Ex.pieces(), out, x0, Ex.worldY(0), z0, Ex.YAW)
+		return out
+	end,
+}
+
 -- The Phantom of the Highway's memorials (QuestProps' groups for the quest).
 AREAS.phantom = {
 	pieces = function()

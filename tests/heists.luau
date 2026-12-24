@@ -10,6 +10,7 @@ return function(test)
 	local ChaseServer = require("../src/server/Chase")
 	local Reserve = require("../src/shared/Reserve")
 	local Places = require("../src/shared/Places")
+	local Exchange = require("../src/shared/Exchange")
 
 	test("heists: Kegan's pay table at levels 1, 10 and 30 (every escaper gets it all)", function()
 		local c, r, d = Heists.BY_ID.corner, Heists.BY_ID.reserve, Heists.BY_ID.diamond
@@ -29,8 +30,8 @@ return function(test)
 		local none = Heists.pay(c, 0, 10)
 		assert(none.coins == 0 and none.xp == 0 and none.gems == 0, "no bags, no pay")
 		assert(Heists.pay(c, 99, 10).coins == 1200, "never more than every bag")
-		-- The Corner Bank Job and the Reserve are offered so far (built in parts).
-		assert(c.ready and r.ready and not d.ready, "parts 1 and 2: the corner bank and the Reserve")
+		-- All three are offered (built in parts: the Exchange is part 3).
+		assert(c.ready and r.ready and d.ready, "the corner bank, the Reserve and the Exchange")
 	end)
 
 	test("heists: the corner bank changes every hour, the same on every server, always a real bank", function()
@@ -709,4 +710,272 @@ return function(test)
 		local ev = tick(30, { [1] = at(c.drillAt) })
 		assert(not has(ev, "spotted") and not c.alarm, "quiet")
 	end)
+	---------------------------------------------------------------------------------------------
+	-- The Diamond Exchange (part 3): the laser hall and the two keys.
+
+	test("heists: the Exchange's spots are in their rooms, its bags in the cage, its keys either side", function()
+		local s = Heists.exchangeSpots(14)
+		assert(#s.bags == 14, "fourteen bags")
+		for k, b in s.bags do
+			assert(Exchange.room(b.a, b.b) == "cage", `bag {k} in the cage ({b.a}, {b.b})`)
+			for j = k + 1, #s.bags do
+				local o = s.bags[j]
+				assert(math.abs(o.a - b.a) >= 2.5 or math.abs(o.b - b.b) >= 2.5, `bags {k} and {j} apart`)
+			end
+		end
+		local D = Exchange.DOCK
+		assert(s.panel.b < Exchange.L0 and s.panel.a > D.a0 and s.panel.a < D.a1, "the panel on the dock, by the roll-up door")
+		assert(#s.keys == 2 and Exchange.room(s.keys[1].a, s.keys[1].b) == "vault" and Exchange.room(s.keys[2].a, s.keys[2].b) == "vault", "both keys in the vault room")
+		-- Too far apart for one player to turn both.
+		assert(math.abs(s.keys[1].a - s.keys[2].a) > 2 * Heists.NEAR, "the keys far apart (no one stands in reach of both)")
+		assert(Exchange.room(s.door.a, s.door.b) == nil and s.door.b < Exchange.L0, "the crew arrives at the dock, outside")
+		-- The site: the tower on its own block, the van behind it in the back lane.
+		local site = Heists.site("diamond", 1.8e9)
+		assert(site.site == "exchange" and site.name == "Diamond Exchange", "its own building")
+		local va, vb = Heists.toBank(site, site.cx, site.cz)
+		assert(math.abs(va - Exchange.VAN.a) < 1e-6 and math.abs(vb - Exchange.VAN.l) < 1e-6, "the van in the back lane")
+		local wx, wz = Exchange.toWorld(12, -30)
+		local a, b = Heists.toBank(site, wx, wz)
+		assert(math.abs(a - 12) < 1e-6 and math.abs(b + 30) < 1e-6, "world and block agree")
+		-- On the map: Metro's landmark at its block.
+		assert(Exchange.KEY == "380,6", "the block across Park Street from the Reserve")
+	end)
+
+	test("heists: the Exchange's lasers: low ones jumped, blinking ones timed, the sweep moves", function()
+		local lasers = Exchange.lasers()
+		assert(#lasers >= 5, "a hall full of beams")
+		local kinds = {}
+		for _, z in lasers do
+			kinds[z.kind] = (kinds[z.kind] or 0) + 1
+			assert(z.h > 0.5 and z.h < 6, "within a body's reach")
+			local a = z.a or z.a0
+			assert(Exchange.room(a, -30) == "lasers", "in the hall")
+		end
+		assert(kinds.low and kinds.blink and kinds.sweep, "low, blinking and sweeping beams")
+		-- A low beam: walking through it trips it, jumping over doesn't.
+		local low = lasers[1]
+		assert(low.kind == "low", "the first is low")
+		assert(Heists.laserHit(0, low.a + 1, -30, 3, low.a - 1, -30, 3), "walked into a low beam")
+		assert(not Heists.laserHit(0, low.a + 1, -30, 8, low.a - 1, -30, 8), "jumped over it")
+		-- A blinking one: on, then off.
+		local blink
+		for _, z in lasers do
+			if z.kind == "blink" then
+				blink = z
+				break
+			end
+		end
+		local on, off = false, false
+		for t = 0, 8, 0.1 do
+			if Heists.laserAt(blink, t) then
+				on = true
+			else
+				off = true
+				assert(not Heists.laserHit(t, blink.a + 1, -30, 3, blink.a - 1, -30, 3), "through it while it's off")
+			end
+		end
+		assert(on and off, "it blinks")
+		-- The sweep slides between its ends.
+		local sweep
+		for _, z in lasers do
+			if z.kind == "sweep" then
+				sweep = z
+			end
+		end
+		local lo, hi = math.huge, -math.huge
+		for t = 0, sweep.period, 0.05 do
+			local a = Heists.laserAt(sweep, t)
+			lo, hi = math.min(lo, a), math.max(hi, a)
+		end
+		assert(math.abs(lo - sweep.a0) < 0.1 and math.abs(hi - sweep.a1) < 0.1, "it sweeps end to end")
+		-- Nowhere near the hall, never.
+		assert(not Heists.laserHit(0, 40, -30, 3, 35, -30, 3), "the service room has none")
+		assert(not Heists.laserHit(0, -30, -20, 3, -40, -20, 3), "nor the vault room")
+	end)
+
+	-- Through the laser hall from the service-room door to the vault-room door at a run, jumping the
+	-- low and sweeping beams and waiting out the blinking ones. Returns the positions it went
+	-- through ({t, a, l, rh}), starting at time t0 of the heist.
+	local RUN = 16
+	local function dodge(t0)
+		local lasers = Exchange.lasers()
+		local l = (Exchange.DOORS.l0 + Exchange.DOORS.l1) / 2
+		local path = {}
+		local t, a = t0, 29.5
+		local function near(x)
+			for _, z in lasers do
+				local za = Heists.laserAt(z, t)
+				if za and math.abs(za - x) < 2.5 then
+					return z
+				end
+			end
+			return nil
+		end
+		while a > -14.5 do
+			local z = near(a - 1)
+			local rh = 3
+			if z and z.kind == "blink" then
+				-- (Wait for it to go off.)
+				while Heists.laserAt(z, t) do
+					table.insert(path, { t = t, a = a, l = l, rh = 3 })
+					t += 0.1
+				end
+			end
+			-- A jump over anything low or sweeping close by.
+			for _, o in lasers do
+				local oa = o.a or o.a0
+				local ob = o.a or o.a1
+				if o.kind ~= "blink" and a > math.min(oa, ob) - 2.5 and a < math.max(oa, ob) + 2.5 then
+					rh = 9
+				end
+			end
+			table.insert(path, { t = t, a = a, l = l, rh = rh })
+			a -= RUN * 0.1
+			t += 0.1
+		end
+		table.insert(path, { t = t, a = a, l = l, rh = 3 })
+		return path
+	end
+
+	-- The Exchange from the panel to the cage open, by `hacker` and two key turners.
+	local function crackExchange(self, tick, c, hacker, k1, k2)
+		local p = at(c.panel)
+		assert(Server.hackOpen(self, hacker, p), "the panel's prompt")
+		tick(Heists.HACK_MIN + 0.5, { [hacker] = p })
+		assert(Server.hack(self, hacker, p), "wires matched")
+		-- Both key turners through the hall, dodging the beams (the server watching).
+		local floor = c.bank.y + Exchange.P
+		for _, who in { k1, k2 } do
+			local t0 = self.deps.clock() - c.startedAt
+			local path = dodge(t0)
+			for _, q in path do
+				local x, z = Exchange.toWorld(q.a, q.l)
+				local ev = tick(0.1, { [who] = { x = x, y = floor + q.rh, z = z, driving = false } })
+				assert(not has(ev, "spotted"), `{who} hit a laser at a = {q.a} (t {q.t})`)
+			end
+		end
+		assert(not c.alarm, "through the lasers unseen")
+		-- One key alone does nothing; both together open the cage.
+		local K1, K2 = at(c.keys[1]), at(c.keys[2])
+		assert(Server.key(self, k1, 1, K1) == "turned", "key A turned")
+		assert(Server.view(self, k1).keys[1] == true, "the card shows key A turned")
+		assert(Server.key(self, k2, 2, K2) == "open", "key B together: the cage opens")
+		assert(c.vault == "open", "open")
+	end
+
+	test("heists: the Exchange needs a friend: two keys, turned together, by two of the crew", function()
+		local self, _, tick = newServer()
+		-- Locked until three Reserve escapes; the table says how many so far.
+		assert(Server.plan(self, 1, "diamond", "A") == nil, "locked at first")
+		local d = Heists.BY_ID.diamond
+		local rec = Server.record(self, 1)
+		local need = Heists.need(rec, d)
+		assert(need and need.id == "reserve" and need.have == 0 and need.of == 3, "needs three Reserve escapes")
+		for _ = 1, 3 do
+			self.records[1] = Heists.escape(self.records[1], "reserve", 4000, true)
+			self.records[2] = Heists.escape(Server.record(self, 2), "reserve", 4000, false)
+		end
+		assert(Heists.need(Server.record(self, 1), d) == nil and Heists.unlocked(Server.record(self, 1), d), "open after three")
+		local c = Server.plan(self, 1, "diamond", "A")
+		assert(c and c.bank.site == "exchange" and c.keys and #c.keys == 2 and c.monitors == nil, "planned at the Exchange")
+		-- Alone it won't roll out (it needs two).
+		assert(not Server.roll(self, c.id), "not with one")
+		assert(Server.join(self, 2, c.id, "B"), "a friend joins")
+		assert(Server.roll(self, c.id), "rolled out with two")
+		-- No drill here.
+		assert(not Server.drillStart(self, 1, at(c.drillAt)), "no drill")
+		-- Keys need the panel hacked first.
+		assert(Server.key(self, 1, 1, at(c.keys[1])) == nil, "not before the panel")
+		local p = at(c.panel)
+		Server.hackOpen(self, 1, p)
+		tick(Heists.HACK_MIN + 0.5, { [1] = p })
+		assert(Server.hack(self, 1, p), "hacked")
+		local K1, K2 = at(c.keys[1]), at(c.keys[2])
+		-- From across the room, no.
+		assert(Server.key(self, 1, 1, K2) == nil, "key A from key B")
+		-- One player can't do both: turning A then B, B just turns.
+		assert(Server.key(self, 1, 1, K1) == "turned", "A")
+		assert(Server.key(self, 1, 2, K2) == "turned" and c.vault == "closed", "the same player at B: still shut")
+		-- Too slow: the first turn's gone stale.
+		tick(Heists.KEY_WINDOW + 0.5)
+		assert(Server.view(self, 1).keys[1] == false, "the key's light goes out")
+		assert(Server.key(self, 2, 1, K1) == "turned" and c.vault == "closed", "B's key went stale")
+		-- Together: open.
+		tick(0.4)
+		assert(Server.key(self, 1, 2, K2) == "open" and c.vault == "open", "together, the cage opens")
+		assert(Server.key(self, 1, 2, K2) == nil, "once")
+	end)
+
+	local function unlockDiamond(self, uids)
+		for _, uid in uids do
+			local r = Server.record(self, uid)
+			for _ = 1, 3 do
+				r = Heists.escape(r, "reserve", 4000, false)
+			end
+			self.records[uid] = r
+		end
+	end
+
+	test("heists: the Exchange, a crew of two, end to end: hack, the lasers, the keys, fourteen bags, four stars, paid it all", function()
+		local self, paid, tick = newServer()
+		unlockDiamond(self, { 1, 2 })
+		local c = Server.plan(self, 1, "diamond", "Kegan")
+		Server.join(self, 2, c.id, "B")
+		assert(Server.roll(self, c.id), "rolled out")
+		assert(#c.bags == 14, "fourteen bags")
+		assert(math.abs(c.bagAt[1].y - (Exchange.STREET_Y + Exchange.P + 0.9)) < 1e-6, "bags on the Exchange's floor")
+		crackExchange(self, tick, c, 1, 1, 2)
+		haul(self, c, 1, 7)
+		haul(self, c, 2, 7)
+		assert(c.loaded == 14 and not c.alarm, "fourteen in the van, quiet")
+		local away = { x = c.door.x + Heists.ROLL_OFF + 140, y = c.door.y, z = c.door.z, driving = true }
+		local ev = tick(0.4, { [1] = away, [2] = away })
+		assert(has(ev, "alarm") and has(ev, "wanted", 1) and has(ev, "wanted", 1).k == 4, "four stars")
+		for _, uid in { 1, 2 } do
+			local got = Server.escaped(self, uid, 10, away)
+			assert(got and got.coins == 8400 and got.xp == 280 and got.gems == 15 and got.bags == 14 and got.crew == 2, `{uid}: Kegan's take at level 10`)
+		end
+		assert(#paid == 2 and Server.record(self, 1).done.diamond == 1, "both paid once, counted")
+	end)
+
+	test("heists: the Exchange, a crew of four: a laser trips the alarm; two get away, one busted, one dropped out", function()
+		local self, paid, tick = newServer()
+		unlockDiamond(self, { 1, 2, 3, 4 })
+		local c = Server.plan(self, 1, "diamond", "A")
+		for uid = 2, 4 do
+			assert(Server.join(self, uid, c.id, `P{uid}`), `join {uid}`)
+		end
+		assert(Server.roll(self, c.id), "rolled")
+		local p = at(c.panel)
+		Server.hackOpen(self, 3, p)
+		tick(Heists.HACK_MIN + 0.5, { [3] = p })
+		assert(Server.hack(self, 3, p), "hacked")
+		-- Walking straight through the hall without a jump: a low beam trips the alarm at once.
+		local floor = c.bank.y + Exchange.P
+		local spotted = nil
+		for a = 29.5, -14.5, -1.6 do
+			local x, z = Exchange.toWorld(a, -30)
+			local ev = tick(0.1, { [4] = { x = x, y = floor + 3, z = z, driving = false } })
+			spotted = spotted or has(ev, "spotted", 4)
+		end
+		assert(spotted and c.seenBy == "laser" and c.alarm, "the laser set the alarm off")
+		assert(Server.view(self, 1).seenBy == "laser", "the card says a laser")
+		-- The keys still work with the alarm going (the police on the way).
+		assert(Server.key(self, 1, 1, at(c.keys[1])) == "turned", "A")
+		assert(Server.key(self, 2, 2, at(c.keys[2])) == "open", "B: open")
+		haul(self, c, 1, 4)
+		haul(self, c, 2, 4)
+		-- 4 drops out with nothing carried.
+		Server.leave(self, 4)
+		local pos = { [1] = at(c.van, true), [2] = at(c.van, true), [3] = at(c.van, true) }
+		tick(Heists.ALARM + 1, pos)
+		assert(c.wanted[1] and c.wanted[3], "wanted")
+		for _, uid in { 1, 2 } do
+			local got = Server.escaped(self, uid, 10)
+			assert(got and got.coins == 8 * 1.5 * 400 and got.bags == 8, `{uid}: eight bags' worth`)
+		end
+		assert(Server.busted(self, 3), "busted")
+		assert(c.phase == "done" and #paid == 2, "over, two paid")
+	end)
+
 end

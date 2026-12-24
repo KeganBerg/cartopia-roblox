@@ -120,6 +120,8 @@ require(script.Museum).start()
 -- shared/Reserve; the heists themselves: client/Heist, Popups/Heist, server/Heists).
 require(script.Reserve).start()
 require(script.ReserveHeist).start()
+require(script.Exchange).start()
+require(script.ExchangeHeist).start()
 -- The Phantom of the Highway: the pale car at night, its midnight races and its car (client/Phantom,
 -- shared/Phantom).
 require(script.Phantom).start()

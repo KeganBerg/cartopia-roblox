@@ -109,6 +109,8 @@ local function tidy()
 						on = not view.hacked
 					elseif d.Name == "Loop" then
 						on = not view.alarm
+					elseif d.Name == "Key" then
+						on = view.hacked == true and view.vault ~= "open"
 					end
 				end
 				-- (The server turns COOL / DRILL on and off; this only ever turns one off.)

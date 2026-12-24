@@ -66,7 +66,10 @@ export type Crew = {
 	monitors: P3?, -- the Reserve's security screens (LOOP)
 	loopUntil: number, -- the cameras show a loop till then
 	seen: { [number]: number }, -- seconds each member's been in sight (the Reserve)
-	seenBy: string?, -- "guard" | "camera": what tripped the alarm early
+	seenBy: string?, -- "guard" | "camera" | "laser": what tripped the alarm early
+	keys: { P3 }?, -- the Diamond Exchange's key switches (no drill: both turned together open it)
+	turned: { [number]: { uid: number, at: number } }, -- each key's last turn
+	last: { [number]: { a: number, l: number, rh: number } }, -- each member's last spot (the lasers)
 	wires: number, -- the panel's sockets' seed
 	hacked: boolean,
 	hackOpen: { [number]: number },
@@ -226,13 +229,15 @@ function Server.tableInfo(self: State, uid: number, level: number): any
 		table.insert(list, {
 			id = d.id,
 			-- (The corner bank's shop; the Reserve is its own building, so its street instead.)
-			bank = if bank and bank.site == "reserve" then "Park Street" elseif bank then bank.name else nil,
+			bank = if bank and (bank.site == "reserve" or bank.site == "exchange") then "Park Street" elseif bank then bank.name else nil,
 			nextBank = if d.id == "corner" then Heists.nextBank(t) else nil,
 			coins = take.coins,
 			xp = take.xp,
 			gems = take.gems,
 			wait = Heists.cooldown(rec, d.id, t),
 			locked = not Heists.unlocked(rec, d),
+			-- (What it waits on: so many escapes from another heist.)
+			need = Heists.need(rec, d),
 			busy = busy,
 		})
 	end
@@ -301,6 +306,15 @@ function Server.plan(self: State, uid: number, heist: string, name: string?): (C
 		loopUntil = 0,
 		seen = {},
 		seenBy = nil,
+		keys = if spots.keys then (function()
+			local list = {}
+			for _, k in spots.keys :: any do
+				table.insert(list, at(k.a, k.y, k.b))
+			end
+			return list
+		end)() else nil,
+		turned = {},
+		last = {},
 		wires = (bank.seed * 31 + self.nextId * 7919) % 100003,
 		hacked = false,
 		hackOpen = {},
@@ -455,11 +469,34 @@ end
 -- The drill set up on the vault door (after the panel's cut).
 function Server.drillStart(self: State, uid: number, p: Pos): boolean
 	local c = crewOf(self, uid)
-	if not c or not active(c, uid) or not c.hacked or c.drillOn or c.vault ~= "closed" or dist(c.drillAt, p.x, p.y, p.z) > Heists.NEAR then
+	if not c or c.keys or not active(c, uid) or not c.hacked or c.drillOn or c.vault ~= "closed" or dist(c.drillAt, p.x, p.y, p.z) > Heists.NEAR then
 		return false
 	end
 	c.drillOn = true
 	return true
+end
+
+-- Key k (1 or 2) turned at the Diamond Exchange (after the panel's cut). "open" if the other key
+-- was turned by someone else less than KEY_WINDOW ago (the cage's gate goes up), "turned" if it's
+-- waiting on the other, nil if it can't be turned (too far, not yet, no keys).
+function Server.key(self: State, uid: number, k: number, p: Pos): string?
+	local c = crewOf(self, uid)
+	local K = c and c.keys
+	if not c or not K or not K[k] or not active(c, uid) or not c.hacked or c.vault ~= "closed" or p.driving then
+		return nil
+	end
+	if dist(K[k], p.x, p.y, p.z) > Heists.NEAR then
+		return nil
+	end
+	local now = self.deps.clock()
+	c.turned[k] = { uid = uid, at = now }
+	local other = c.turned[3 - k]
+	if other and other.uid ~= uid and now - other.at <= Heists.KEY_WINDOW then
+		c.vault = "open"
+		c.turned = {}
+		return "open"
+	end
+	return "turned"
 end
 
 -- COOL: the drill's heat back to nothing, once it's red.
@@ -597,6 +634,25 @@ function Server.step(self: State, dt: number, pos: { [number]: Pos }): { Event }
 						end
 					else
 						c.seen[uid] = math.max(0, was - dt * 2)
+					end
+				end
+			end
+		end
+		-- The Diamond Exchange's lasers: a body through a beam that's on, the alarm goes now.
+		if c.bank.site == "exchange" and not c.alarm and c.vault == "closed" then
+			local t = now - c.startedAt
+			local floor = c.bank.y + (Heists.spotsAt(c.bank, 0).floor or 0)
+			for _, uid in c.members do
+				local p = pos[uid]
+				if p and active(c, uid) and not p.driving then
+					local a, l = Heists.toBank(c.bank, p.x, p.z)
+					local rh = p.y - floor
+					local was = c.last[uid]
+					c.last[uid] = { a = a, l = l, rh = rh }
+					if was and Heists.laserHit(t, was.a, was.l, was.rh, a, l, rh) and now < c.alarmAt then
+						c.alarmAt = now
+						c.seenBy = "laser"
+						table.insert(events, { crew = c, what = "spotted", uid = uid })
 					end
 				end
 			end
@@ -816,6 +872,11 @@ function Server.view(self: State, uid: number): any
 		loopUntil = if c.monitors then c.loopUntil else nil,
 		seen = if c.monitors then math.floor(math.min(1, (c.seen[uid] or 0) / Heists.SEEN_TIME) * 100 + 0.5) / 100 else nil,
 		seenBy = c.seenBy,
+		keys = if c.keys then (function()
+			local now = self.deps.clock()
+			local t1, t2 = c.turned[1], c.turned[2]
+			return { t1 ~= nil and now - t1.at <= Heists.KEY_WINDOW, t2 ~= nil and now - t2.at <= Heists.KEY_WINDOW }
+		end)() else nil,
 	}
 end
 
@@ -869,7 +930,20 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 	-- The Meridian Reserve heist on every screen (client/ReserveHeist: the guards on their routes,
 	-- the cameras' sweep, the roll-up and vault doors, the sirens): the world's "ReserveHeist".
 	local lastSite: string? = nil
+	local lastEx: string? = nil
 	local function site(c: Crew)
+		if c.bank.site == "exchange" then
+			-- (The Diamond Exchange's: client/ExchangeHeist's lasers, roll-up door, cage gate, sirens.)
+			local raw = nil
+			if c.phase == "inside" then
+				raw = HttpService:JSONEncode({ id = c.id, t0 = c.startedAt, hacked = c.hacked, vault = c.vault, alarm = c.alarm })
+			end
+			if raw ~= lastEx then
+				lastEx = raw
+				parent:SetAttribute("ExchangeHeist", raw)
+			end
+			return
+		end
 		if c.bank.site ~= "reserve" then
 			return
 		end
@@ -954,6 +1028,29 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					publish(c)
 				end
 			end,
+			key = function(player: Player, k: number)
+				local p = posOf(player)
+				local got = p and Server.key(self, player.UserId, k, p)
+				if got == "open" then
+					local props = built[c.id]
+					if props then
+						Props.setVault(props, "open")
+					end
+					for _, m in c.members do
+						note(playerOf(m), "open")
+					end
+					publish(c)
+				elseif got == "turned" then
+					note(player, "key")
+					publish(c)
+					-- (The card's key lamp goes out again once the window's past.)
+					task.delay(Heists.KEY_WINDOW + 0.1, function()
+						publish(c)
+					end)
+				elseif not c.hacked then
+					note(player, "panel")
+				end
+			end,
 			loop = function(player: Player)
 				local p = posOf(player)
 				if p and Server.loop(self, player.UserId, p) then
@@ -1002,7 +1099,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 				end
 			elseif e.what == "spotted" then
 				for _, uid in c.members do
-					note(playerOf(uid), if c.seenBy == "camera" then "camera" else "guard")
+					note(playerOf(uid), if c.seenBy == "camera" then "camera" elseif c.seenBy == "laser" then "laser" else "guard")
 				end
 			elseif e.what == "jam" then
 				for _, uid in c.members do
@@ -1058,6 +1155,10 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 				if c.bank.site == "reserve" and lastSite then
 					lastSite = nil
 					parent:SetAttribute("ReserveHeist", nil)
+				end
+				if c.bank.site == "exchange" and lastEx then
+					lastEx = nil
+					parent:SetAttribute("ExchangeHeist", nil)
 				end
 				for _, uid in c.members do
 					local player = playerOf(uid)
@@ -1224,7 +1325,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					Props.hacked(props)
 				end
 				for _, m in c.members do
-					note(playerOf(m), if c.monitors then "hackedLoop" else "hacked")
+					note(playerOf(m), if c.monitors then "hackedLoop" elseif c.keys then "hackedKeys" else "hacked")
 				end
 				publish(c)
 			end

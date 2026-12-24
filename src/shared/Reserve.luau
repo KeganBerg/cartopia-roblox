@@ -288,6 +288,8 @@ end
 
 -- An office desk: a wooden top on a modesty panel and pedestal drawers, a monitor, keyboard, a
 -- swivel chair behind it. Faces +l (the chair's side is -l) or turned a half (face = -1).
+Reserve.lamp, Reserve.planter, Reserve.bench, Reserve.flag, Reserve.crate = lamp, planter, bench, flag, crate
+
 local function desk(out: { Piece }, a: number, l: number, face: number)
 	local f = face
 	add(out, "Desk", "Block", a, P + 2.9, l, 7, 0.3, 3.4, WOOD_L, { m = "Wood", solid = true })
@@ -1162,6 +1164,8 @@ local function bankDetail(out: { Piece })
 end
 
 local cache: { Piece }? = nil
+Reserve.ring = ring
+
 function Reserve.pieces(): { Piece }
 	if cache then
 		return cache
