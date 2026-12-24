@@ -703,7 +703,7 @@ local function flood(out: { Piece }, fl: any, fd: any)
 		local f, len = wallFrame(rm, sd)
 		for _, a in { -len / 4, len / 4 } do
 			Cata.skull(out, f, a, 7.6, 0.45, 1.5, BONE_OLD, 0, false)
-			put(out, f, "Spout", "Block", a, 3.8, 0.9, 0.9, 7, 0.5, "#5a8a84", "SmoothPlastic", { t = 1, fx = "pour", tag = `dspout:{fd.id}` })
+			put(out, f, "Spout", "Block", a, 7.2, 1, 0.9, 0.2, 0.4, "#5a8a84", "SmoothPlastic", { t = 1, fx = "fall", drop = 7, tag = `dspout:{fd.id}` })
 		end
 	end
 end

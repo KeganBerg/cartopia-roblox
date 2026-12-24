@@ -23,6 +23,7 @@
 -- The Fungal Deep: earth and roots, giant glowing mushrooms, plank bridges over a mire, spores.
 -- The Clockwork Vaults: brass and iron, gears that turn (a piece's `spin`: about which axle, how
 -- fast), pipes, boilers and clocks, iron bridges over the works.
+-- The Sunken Temple: pale stone gone green, carved gold, waterfalls, lotuses alight on the pools.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -941,9 +942,319 @@ function Clockwork.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: num
 	put(out, f, "PistonSleeve", "Cylinder", 0, pitY + 1.5, 0, 3, w * 1.45, w * 1.45, BRASS_DARK, "Metal", { rz = HALF_PI })
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The Sunken Temple: pale stone gone green, gold on everything worth carving, water falling down
+-- the walls into carved basins, lotus flowers alight on dark pools.
+
+local GOLD, GOLD_PALE, GOLD_DARK = "#d9a93c", "#ffd977", "#94701f"
+local JADE, WATER, FOAM, LEAF = "#3f9c86", "#5fc4c0", "#d8f6f0", "#4c7a42"
+
+-- Water coming down a wall: a sheet of it with paler strands, from y1 to y0, foam where it lands.
+local function waterfall(out: { Piece }, f: Frame, a: number, l: number, y0: number, y1: number, w: number, seed: number)
+	local h = y1 - y0
+	put(out, f, "Fall", "Block", a, (y0 + y1) / 2, l, w, h, 0.3, WATER, "SmoothPlastic", { t = 0.35 })
+	put(out, f, "FallLip", "Block", a, y1 - 0.2, l + 0.3, w * 0.8, 0.2, 0.3, FOAM, "SmoothPlastic", { t = 1, fx = "fall", drop = h })
+	for k = 0, 2 do
+		local sw = w * (0.12 + 0.1 * hash(seed, k, 1))
+		put(out, f, "FallStrand", "Block", a + (k - 1) * w * 0.32, (y0 + y1) / 2, l + 0.13 + 0.02 * k, sw, h, 0.12, FOAM, "SmoothPlastic", { t = 0.45, fine = k ~= 1 })
+	end
+	for k = 0, 2 do
+		put(out, f, "FallFoam", "Ball", a + (k - 1) * w * 0.36, y0 + 0.05, l + 0.25, w * 0.5, 0.5 + 0.2 * hash(seed, k, 2), 1.1, FOAM, "SmoothPlastic", { t = 0.35, fine = k == 1 })
+	end
+end
+
+-- A sun of beaten gold, flat on the wall: rays long and short round a disc with a jewel in it.
+local function sunDisc(out: { Piece }, f: Frame, a: number, y: number, R: number, gem: string, light: number?)
+	for k = 0, 11 do
+		local t = k * math.pi / 6
+		local long = k % 2 == 0
+		local r0, r1 = R * 0.62, if long then R * 1.18 else R * 0.96
+		local p = put(out, f, "SunRay", "Wedge", a + math.cos(t) * (r0 + r1) / 2, y + math.sin(t) * (r0 + r1) / 2, 0.2, 0.24, r1 - r0, if long then R * 0.36 else R * 0.28, if long then GOLD else GOLD_DARK, "Metal", { fine = not long })
+		p.r = mul(ypr(f.yaw, 0, t - HALF_PI), ypr(HALF_PI, 0, 0))
+	end
+	put(out, f, "SunDisc", "Cylinder", a, y, 0.22, 0.44, R * 1.4, R * 1.4, GOLD, "Metal", { ry = HALF_PI })
+	put(out, f, "SunRing", "Cylinder", a, y, 0.26, 0.46, R * 1.12, R * 1.12, GOLD_DARK, "Metal", { ry = HALF_PI })
+	put(out, f, "SunFace", "Cylinder", a, y, 0.3, 0.48, R * 0.94, R * 0.94, GOLD_PALE, "Metal", { ry = HALF_PI })
+	for k = 0, 7 do
+		local t = (k + 0.5) * math.pi / 4
+		put(out, f, "SunStud", "Ball", a + math.cos(t) * R * 0.63, y + math.sin(t) * R * 0.63, 0.46, R * 0.11, R * 0.11, 0.14, GOLD_PALE, "Metal", { fine = true })
+	end
+	put(out, f, "SunGem", "Ball", a, y, 0.5, R * 0.46, R * 0.46, 0.4, gem, "Neon", { t = 0.1, light = if light then { colour = gem, range = light, brightness = 0.8 } else nil })
+end
+
+-- A lotus open on the water at (x, y, z), w across, its heart alight.
+local function lotus(out: { Piece }, x: number, y: number, z: number, w: number, turn: number, c: string, light: number?)
+	local f = frame(x, y, z, turn)
+	put(out, f, "LilyPad", "Cylinder", w * 0.2, 0.03, w * 0.15, 0.08, w * 1.7, w * 1.6, LEAF, "SmoothPlastic", { rz = HALF_PI })
+	for ring = 0, 1 do
+		local n = if ring == 0 then 5 else 4
+		for k = 0, n - 1 do
+			local a = k * math.pi * 2 / n + ring * 0.5
+			local r = w * (if ring == 0 then 0.32 else 0.18)
+			local p = put(out, f, "LotusPetal", "Ball", math.sin(a) * r, w * (0.16 + 0.12 * ring), math.cos(a) * r, w * 0.26, w * (0.56 - 0.08 * ring), w * 0.12, if ring == 0 then c else shade(c, 1.15), "SmoothPlastic", { fine = ring == 1 })
+			p.r = mul(ypr(turn + a, 0, 0), ypr(0, if ring == 0 then 0.95 else 0.5, 0))
+		end
+	end
+	put(out, f, "LotusHeart", "Ball", 0, w * 0.24, 0, w * 0.24, w * 0.24, w * 0.24, "#ffe7a0", "Neon", { light = if light then { colour = "#ffe0a0", range = light, brightness = 0.85 } else nil })
+end
+
+-- A keeper of the temple standing against the wall: a robe of pale stone, folded arms, a tall gold
+-- headdress, eyes still lit.
+local function keeper(out: { Piece }, th: any, f: Frame, a: number, l: number)
+	local stone = shade(th.trim, 1.14)
+	put(out, f, "KeeperPlinth", "Block", a, 0.6, l, 3.2, 1.2, 2.2, th.trim, th.wallM, { solid = true })
+	put(out, f, "KeeperPlinthBand", "Block", a, 1.12, l, 3.3, 0.24, 2.3, GOLD_DARK, "Metal", {})
+	put(out, f, "KeeperRobe", "Block", a, 3, l, 1.9, 3.6, 1.2, stone, th.wallM, {})
+	for _, e in { -1, 1 } do
+		put(out, f, "KeeperRobeFold", "Wedge", a + e * 1.1, 2.6, l, 1.2, 2.8, 0.4, shade(stone, 0.92), th.wallM, { ry = -e * HALF_PI })
+		put(out, f, "KeeperShoulder", "Ball", a + e * 1.05, 5.9, l, 1.1, 1, 1.15, GOLD, "Metal", {})
+		put(out, f, "KeeperArm", "Cylinder", a + e * 0.62, 4.95, l + 0.62, 1.7, 0.55, 0.55, stone, th.wallM, { rz = e * 0.5 })
+		put(out, f, "KeeperCuff", "Cylinder", a + e * 0.2, 4.72, l + 0.66, 0.3, 0.68, 0.68, GOLD, "Metal", { rz = e * 0.5, fine = true })
+		put(out, f, "KeeperEye", "Block", a + e * 0.24, 7.05, l + 0.56, 0.24, 0.1, 0.08, "#8dfff0", "Neon", {})
+		put(out, f, "KeeperLappet", "Block", a + e * 0.66, 6.5, l + 0.16, 0.34, 1.7, 0.7, JADE, th.wallM, {})
+	end
+	put(out, f, "KeeperChest", "Block", a, 5.2, l, 2, 1.7, 1.15, stone, th.wallM, {})
+	put(out, f, "KeeperCollar", "Cylinder", a, 5.9, l + 0.05, 0.3, 1.7, 1.5, GOLD, "Metal", { rz = HALF_PI })
+	put(out, f, "KeeperStaff", "Cylinder", a, 3.7, l + 0.82, 4.9, 0.22, 0.22, GOLD_DARK, "Metal", { rz = HALF_PI })
+	put(out, f, "KeeperStaffHead", "Ball", a, 6.05, l + 0.82, 0.5, 0.5, 0.5, "#8dfff0", "Neon", { t = 0.1, light = { colour = "#8dfff0", range = 11, brightness = 0.8 } })
+	put(out, f, "KeeperHead", "Block", a, 6.95, l, 1.05, 1.2, 1.05, stone, th.wallM, {})
+	put(out, f, "KeeperNose", "Wedge", a, 6.85, l + 0.6, 0.2, 0.4, 0.2, shade(stone, 0.95), th.wallM, { fine = true })
+	put(out, f, "KeeperMouth", "Block", a, 6.55, l + 0.53, 0.4, 0.07, 0.04, shade(stone, 0.6), "SmoothPlastic", { fine = true })
+	put(out, f, "KeeperCrown", "Block", a, 7.65, l, 1.35, 0.4, 1.25, GOLD, "Metal", {})
+	put(out, f, "KeeperCrownTop", "Block", a, 8.3, l - 0.1, 1, 1, 0.8, JADE, th.wallM, {})
+	put(out, f, "KeeperCrownDisc", "Cylinder", a, 8.75, l + 0.2, 0.3, 1.1, 1.1, GOLD_PALE, "Metal", { ry = HALF_PI })
+end
+
+local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 1.25 }
+
+-- A lamp: a gold shell on the wall, a great pearl glowing in it.
+function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
+	put(out, f, "ShellRoot", "Ball", a, y - 0.75, 0.3, 0.8, 0.6, 0.6, GOLD_DARK, "Metal", { fine = true })
+	for k = -2, 2 do
+		local t = k * 0.42
+		put(out, f, "ShellRib", "Ball", a + math.sin(t) * 0.75, y - 0.6 + math.cos(t) * 0.8, 0.22 + 0.05 * (2 - math.abs(k)), 0.5, 1.7, 0.36, if k % 2 == 0 then GOLD else GOLD_PALE, "Metal", { rz = -t, fine = math.abs(k) == 1 })
+	end
+	put(out, f, "ShellLip", "Ball", a, y - 0.6, 0.75, 1.5, 0.5, 1.1, GOLD, "Metal", {})
+	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#d6fff6", "Neon", { light = { colour = "#b4fff0", range = 15, brightness = 0.95 } })
+end
+
+-- A half column of drums, gold bands and a lotus capital; ivy down some.
+function Temple.pilaster(out: { Piece }, th: any, f: Frame, a: number, foot: number, top: number, r: number)
+	put(out, f, "Pilaster", "Block", a, (foot + top) / 2, 0.2, 2.6, top - foot, 0.4, shade(th.trim, 0.86), th.wallM, { solid = true })
+	put(out, f, "ColumnShaft", "Cylinder", a, (foot + top) / 2, 0.4, top - foot, 1.8, 1.8, th.trim, th.wallM, { rz = HALF_PI })
+	put(out, f, "ColumnBase", "Cylinder", a, foot + 0.5, 0.4, 1, 2.5, 2.5, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI })
+	for k = 0, 1 do
+		put(out, f, "ColumnBand", "Cylinder", a, foot + 1.2 + k * (top - foot - 3.6), 0.4, 0.34, 2, 2, GOLD, "Metal", { rz = HALF_PI, fine = k == 1 })
+	end
+	-- The capital: leaves of stone opening under the ceiling.
+	put(out, f, "ColumnCapital", "Cylinder", a, top - 0.35, 0.4, 0.7, 2.9, 2.9, shade(th.trim, 1.12), th.wallM, { rz = HALF_PI })
+	for k = -1, 1 do
+		put(out, f, "CapitalLeaf", "Ball", a + k * 0.85, top - 1.35, 1.15 - math.abs(k) * 0.35, 0.85, 1.7, 0.5, if k == 0 then GOLD else JADE, if k == 0 then "Metal" else th.wallM, { rx = 0.35, rz = -k * 0.25, fine = k ~= 0 })
+	end
+	if r < 0.5 then
+		local seed = math.floor(r * 9973)
+		for k = 0, 4 do
+			put(out, f, "Ivy", "Ball", a + math.sin(k * 1.7 + r * 6) * 0.7, top - 3 - k * 1.25, 1.2, 0.9 - 0.08 * k, 1.3, 0.35, shade(LEAF, 0.85 + 0.3 * hash(seed, k, 1)), "Grass", { rz = (hash(seed, k, 2) - 0.5) * 1.2, fine = k > 1 })
+		end
+	end
+end
+
+function Temple.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit: boolean, seed: number, quiet: boolean, lamp: number)
+	-- A frieze along the wall: a gold line over a band of jade, waves cut in it.
+	put(out, f, "Frieze", "Block", a, 13.6, 0.1, 8.6, 1, 0.2, JADE, th.wallM, {})
+	put(out, f, "FriezeLine", "Block", a, 13, 0.14, 8.7, 0.22, 0.28, GOLD_DARK, "Metal", { fine = true })
+	for k = 0, if quiet then -1 else 3 do
+		put(out, f, "FriezeWave", "Cylinder", a - 3.2 + k * 2.13, 13.6, 0.16, 0.16, 0.7, 0.7, GOLD, "Metal", { ry = HALF_PI, fine = true })
+	end
+	if not pit then
+		put(out, f, "Moss", "Ball", a + (hash(seed, 1, 38) - 0.5) * 5, 0.3, 0, 3 + 2 * hash(seed, 1, 36), 2 + 3 * hash(seed, 1, 37), 0.36, LEAF, "Grass", { fine = quiet })
+	end
+	if quiet then
+		return
+	end
+	-- (Clear of the wall's lamp, whatever stands high on the wall.)
+	local off = -math.clamp(4 - math.abs(lamp), 0, 1.2) * (if lamp < 0 then -1 else 1)
+	if r < 0.36 then
+		-- Water pouring from a gold spout into a basin, or on down into the pit.
+		a += off
+		local top = if math.abs(lamp) < 2.4 then 8.6 else 10.4
+		put(out, f, "SpoutNiche", "Block", a, top - 0.1, 0.14, 4, 2, 0.28, shade(th.trim, 1.1), th.wallM, {})
+		put(out, f, "SpoutLip", "Block", a, top - 0.2, 0.7, 3.2, 0.5, 1.4, GOLD, "Metal", {})
+		for _, e in { -1, 1 } do
+			put(out, f, "SpoutScroll", "Cylinder", a + e * 1.75, top - 0.1, 0.65, 0.5, 1, 1, GOLD, "Metal", {})
+		end
+		put(out, f, "SpoutCrest", "Cylinder", a, top + 0.9, 0.24, 0.4, 2.2, 2.2, GOLD_DARK, "Metal", { ry = HALF_PI })
+		put(out, f, "SpoutGem", "Ball", a, top + 1, 0.46, 0.7, 0.7, 0.3, "#8dfff0", "Neon", { t = 0.1 })
+		if pit then
+			waterfall(out, f, a, 1.3, -3.4, top - 0.2, 2.6, seed)
+		else
+			waterfall(out, f, a, 1.3, 1, top - 0.2, 2.6, seed)
+			put(out, f, "BasinWater", "Block", a, 0.8, 1.35, 4.2, 0.5, 2.2, WATER, "SmoothPlastic", { t = 0.15, light = { colour = "#7ff0e4", range = 11, brightness = 0.7 } })
+			put(out, f, "BasinBed", "Block", a, 0.3, 1.35, 4.6, 0.6, 2.6, shade(th.trim, 0.9), th.wallM, { solid = true })
+			put(out, f, "BasinFront", "Block", a, 0.65, 2.7, 5.2, 1.3, 0.5, shade(th.trim, 1.08), th.wallM, {})
+			put(out, f, "BasinGold", "Block", a, 1.2, 2.72, 5.3, 0.2, 0.6, GOLD, "Metal", {})
+			for _, e in { -1, 1 } do
+				put(out, f, "BasinSide", "Block", a + e * 2.4, 0.65, 1.3, 0.5, 1.3, 2.6, shade(th.trim, 1.08), th.wallM, {})
+			end
+		end
+	elseif r < 0.66 or pit then
+		-- A carved panel round a sun of gold.
+		a += off
+		local y = if math.abs(lamp) < 2.6 then 5.8 else 7.4
+		put(out, f, "Panel", "Block", a, y, 0.06, 6.2, 6.6, 0.12, shade(th.wall, 0.82), th.wallM, {})
+		for _, e in { -1, 1 } do
+			put(out, f, "PanelSide", "Block", a + e * 3.1, y, 0.16, 0.4, 7, 0.32, shade(th.trim, 1.12), th.wallM, {})
+			put(out, f, "PanelEnd", "Block", a, y + e * 3.3, 0.16, 6.2, 0.4, 0.32, shade(th.trim, 1.12), th.wallM, {})
+		end
+		sunDisc(out, f, a, y, 2.1, if seed % 2 == 0 then "#8dfff0" else "#ff9a5a", if seed % 2 == 0 then 11 else nil)
+		for _, e in { -1, 1 } do
+			for _, u in { -1, 1 } do
+				put(out, f, "PanelGlyph", "Block", a + e * 2.5, y + u * 2.65, 0.14, 0.6, 0.6, 0.14, GOLD_DARK, "Metal", { rz = math.pi / 4, fine = true })
+			end
+		end
+	else
+		keeper(out, th, f, a, 1.3)
+	end
+end
+
+-- Vines trailing from the ceiling close to the walls.
+function Temple.ceiling(out: { Piece }, th: any, rm: any, seed: number, H: number, Y: number, full: number)
+	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
+	local n = math.clamp(math.floor((w + d) / 18 * full), 2, 5)
+	for k = 1, n do
+		local side = (k + seed) % 4
+		local t = 0.14 + 0.72 * hash(seed, k, 41)
+		local inn = 1.8 + hash(seed, k, 42) * 1.2
+		local x = if side == 0 then rm.x0 + inn elseif side == 1 then rm.x1 - inn else rm.x0 + t * w
+		local z = if side == 2 then rm.z0 + inn elseif side == 3 then rm.z1 - inn else rm.z0 + t * d
+		local f = frame(x, Y + H, z, hash(seed, k, 43) * 6)
+		put(out, f, "VineRoot", "Ball", 0, -0.1, 0, 2.4, 0.9, 1.8, shade(LEAF, 0.8), "Grass", {})
+		for q = 0, 2 do
+			local len = 2 + 2.6 * hash(seed, k * 5 + q, 45)
+			local a, l = (q - 1) * 0.7, (q % 2) * 0.5
+			put(out, f, "Vine", "Cylinder", a, -len / 2, l, len, 0.12, 0.12, "#3a5a30", "SmoothPlastic", { rz = HALF_PI, fine = q == 2 })
+			for u = 1, 3 do
+				put(out, f, "VineLeaf", "Ball", a + (u % 2 - 0.5) * 0.34, -len * u / 3, l, 0.5, 0.6, 0.16, shade(LEAF, 0.95 + 0.1 * u), "SmoothPlastic", { rz = (u % 2 - 0.5) * 1.2, ry = u * 1.3, fine = q == 2 or u > 1 })
+			end
+		end
+	end
+end
+
+function Temple.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
+	local f = frame(x, y, z, math.atan2(ix, iz))
+	local pale = shade(th.trim, 1.14)
+	if tight then
+		-- (An urn or a chest stands here: coral grown up in the corner behind it.)
+		for k = 0, 4 do
+			local a = (k - 2) * 0.34
+			put(out, f, "Coral", "Ball", math.sin(a) * 1.5, 1 + 0.5 * math.cos(a) + 0.4 * (k % 2), -1.7, 0.55, 2.4, 0.55, if k % 2 == 0 then "#e08a78" else "#d96f86", "SmoothPlastic", { rz = -a * 1.3, fine = k % 2 == 1 })
+		end
+		put(out, f, "CoralRock", "Ball", 0, 0.2, -1.7, 2.6, 1.1, 1.6, shade(th.wall, 0.9), "Slate", {})
+	elseif r < 0.45 then
+		-- A great stone head, sunk to its chin, crowned in gold.
+		f = frame(x - ix * 0.9, y, z - iz * 0.9, f.yaw)
+		put(out, f, "ColossusBrow", "Block", 0, 4.5, 0.1, 3.7, 0.7, 3.2, shade(pale, 1.04), th.wallM, {})
+		put(out, f, "ColossusHead", "Block", 0, 2.4, -0.1, 3.4, 4.8, 3, pale, th.wallM, { solid = true })
+		put(out, f, "ColossusNose", "Wedge", 0, 3.1, 1.75, 0.8, 1.9, 0.8, shade(pale, 1.05), th.wallM, { ry = math.pi })
+		put(out, f, "ColossusLip", "Block", 0, 1.55, 1.45, 1.7, 0.32, 0.36, shade(pale, 0.92), th.wallM, {})
+		put(out, f, "ColossusLip", "Block", 0, 1.15, 1.42, 1.4, 0.32, 0.34, shade(pale, 0.98), th.wallM, {})
+		put(out, f, "ColossusCrown", "Block", 0, 5.1, -0.1, 3.9, 0.6, 3.5, GOLD, "Metal", {})
+		put(out, f, "ColossusCrownTop", "Block", 0, 5.8, -0.2, 3, 0.9, 2.6, JADE, th.wallM, {})
+		put(out, f, "ColossusGem", "Ball", 0, 5.1, 1.7, 0.7, 0.7, 0.4, "#8dfff0", "Neon", { t = 0.1 })
+		for _, e in { -1, 1 } do
+			put(out, f, "ColossusSocket", "Block", e * 0.95, 3.75, 1.4, 0.95, 0.55, 0.06, shade(pale, 0.45), "SmoothPlastic", {})
+			put(out, f, "ColossusEye", "Ball", e * 0.95, 3.75, 1.4, 0.6, 0.34, 0.24, "#8dfff0", "Neon", { t = 0.1, light = if e == 1 then { colour = "#8dfff0", range = 13, brightness = 0.8 } else nil })
+			put(out, f, "ColossusEar", "Block", e * 1.85, 3, -0.1, 0.4, 1.5, 0.9, shade(pale, 0.95), th.wallM, {})
+			put(out, f, "ColossusEarring", "Cylinder", e * 1.95, 2, -0.1, 0.24, 0.8, 0.8, GOLD, "Metal", {})
+		end
+		put(out, f, "ColossusMoss", "Ball", -1, 5.9, 0.4, 2.2, 1.1, 1.8, LEAF, "Grass", {})
+		put(out, f, "ColossusMoss", "Ball", 1.2, 0.2, 1.3, 2.6, 1, 1.4, LEAF, "Grass", { fine = true })
+	elseif r < 0.72 then
+		-- A column come down: a stump still standing, its drums where they rolled.
+		put(out, f, "ColumnStump", "Cylinder", -0.4, 1.5, -0.6, 3, 2.3, 2.3, th.trim, th.wallM, { rz = HALF_PI, solid = true })
+		put(out, f, "ColumnBand", "Cylinder", -0.4, 0.9, -0.6, 0.34, 2.5, 2.5, GOLD, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnBreak", "Wedge", -0.4, 3.2, -0.6, 1.5, 0.8, 1.5, shade(th.trim, 1.08), th.wallM, { ry = 0.6 })
+		put(out, f, "ColumnDrum", "Cylinder", 1.8, 1.1, 0.7, 1.9, 2.2, 2.2, shade(th.trim, 1.05), th.wallM, { ry = 0.7 })
+		put(out, f, "ColumnDrum", "Cylinder", -1.6, 0.9, 1.7, 1.4, 1.8, 1.8, shade(th.trim, 0.95), th.wallM, { ry = -0.5 })
+		put(out, f, "DrumMoss", "Ball", 1.8, 2, 0.7, 1.7, 0.7, 1.7, LEAF, "Grass", {})
+		for k = 0, 6 do
+			put(out, f, "GoldCoin", "Cylinder", 0.2 + (hash(seed, k, 3) - 0.5) * 2.2, 0.05 + 0.03 * (k % 3), 1.7 + (hash(seed, k, 4) - 0.5) * 1.4, 0.08, 0.5, 0.5, GOLD_PALE, "Metal", { rz = HALF_PI + (hash(seed, k, 5) - 0.5) * 0.3, fine = k > 3 })
+		end
+	else
+		-- A round pool with a stone lip, a lotus alight on it.
+		put(out, f, "PoolLip", "Cylinder", 0, 0.45, 0, 0.9, 5, 5, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI, solid = true })
+		put(out, f, "PoolGold", "Cylinder", 0, 0.86, 0, 0.12, 4.7, 4.7, GOLD, "Metal", { rz = HALF_PI })
+		put(out, f, "PoolWater", "Cylinder", 0, 0.9, 0, 0.1, 4.2, 4.2, "#2f8a86", "SmoothPlastic", { rz = HALF_PI })
+		lotus(out, x - ix * 0.5, y + 0.95, z - iz * 0.5, 1.7, r * 6, "#ff9ecb", 13)
+		lotus(out, x + ix * 1.1 + iz * 0.6, y + 0.95, z + iz * 1.1 - ix * 0.6, 0.9, r * 9, "#fff0f6")
+	end
+end
+
+-- The drowned hall under the bridges: clear green water, broken columns standing in it, lotuses.
+function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+	local w, d = x1 - x0, z1 - z0
+	local top = 3.6 -- (the water's top over the pit's floor)
+	put(out, frame(0, 0, 0, 0), "PoolWater", "Block", (x0 + x1) / 2, floorY + top / 2, (z0 + z1) / 2, w, top, d, "#2c8f8a", "SmoothPlastic", { t = 0.42 })
+	put(out, frame(0, 0, 0, 0), "PoolBed", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#24504a", "Limestone", { fine = true })
+	local n = math.clamp(math.floor(w * d / 150), 4, 8)
+	for k = 1, n do
+		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
+		if k % 3 == 0 then
+			-- A column broken off just over the water.
+			local f = frame(px, floorY, pz, hash(seed, k, 6) * 3)
+			local h = top + 0.5 + 1.1 * hash(seed, k, 7)
+			put(out, f, "SunkColumn", "Cylinder", 0, h / 2, 0, h, 2.2, 2.2, th.trim, th.wallM, { rz = HALF_PI, ry = 0 })
+			put(out, f, "SunkColumnBand", "Cylinder", 0, h - 0.5, 0, 0.36, 2.4, 2.4, GOLD, "Metal", { rz = HALF_PI })
+			put(out, f, "SunkColumnMoss", "Ball", 0.2, h, 0.1, 2, 0.6, 1.8, LEAF, "Grass", {})
+		else
+			lotus(out, px, floorY + top + 0.02, pz, 1.9 + 0.9 * hash(seed, k, 8), hash(seed, k, 9) * 6, if k % 2 == 0 then "#ff9ecb" else "#fff0f6", if k % 3 == 1 then 15 else nil)
+		end
+	end
+	for k = 0, 1 do
+		put(out, frame(x0 + (0.28 + 0.44 * k) * w, floorY + 1.2, z0 + (0.35 + 0.3 * hash(seed, k, 11)) * d, 0), "PoolGlow", "Ball", 0, 0, 0, 1.4, 1.4, 1.4, "#8dfff0", "Neon", { t = 0.3, light = { colour = "#6fe8dc", range = 18, brightness = 0.9 } })
+	end
+end
+
+-- A processional bridge: a gold line down each edge, sun tiles set in it, round arches under it.
+function Temple.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
+	for _, e in { -1, 1 } do
+		put(out, f, "BridgeCoping", "Block", e * (W / 2 - 0.2), 0.07, 0, 0.5, 0.2, L - 0.3, shade(th.trim, 1.18), th.wallM, {})
+		put(out, f, "BridgeGold", "Block", e * (W / 2 - 0.62), 0.012, 0, 0.18, 0.024, L - 0.6, GOLD, "Metal", {})
+		put(out, f, "BridgeCornice", "Block", e * (W / 2 - 0.05), -0.95, 0, 0.3, 0.3, L - 0.4, GOLD_DARK, "Metal", { fine = true })
+	end
+	local nt = math.max(1, math.floor(L / 5))
+	for k = 0, nt - 1 do
+		local l = -L / 2 + (k + 0.5) * L / nt
+		put(out, f, "SunTile", "Cylinder", 0, 0.012, l, 0.024, 2.2, 2.2, JADE, "Limestone", { rz = HALF_PI })
+		put(out, f, "SunTileGold", "Cylinder", 0, 0.02, l, 0.028, 1.1, 1.1, GOLD, "Metal", { rz = HALF_PI, fine = true })
+	end
+	local np = math.max(1, math.floor(len / 9))
+	for k = if joined then 1 else 0, np do
+		local l = -len / 2 + k * len / np
+		put(out, f, "BridgePier", "Block", 0, (pitY - 1.2) / 2, l, 2.8, -pitY - 1.2, 2, th.trim, th.wallM, {})
+		put(out, f, "BridgePierBand", "Block", 0, -2.5, l, 3, 0.34, 2.2, GOLD, "Metal", {})
+		for _, e in { -1, 1 } do
+			-- (The springing of an arch either way along the bridge.)
+			put(out, f, "BridgeArch", "Wedge", 0, -1.85, l + e * 1.7, 2.6, 1.3, 1.4, shade(th.trim, 0.92), th.wallM, { ry = if e > 0 then 0 else math.pi, rz = math.pi, fine = true })
+		end
+	end
+end
+
+-- A stepping stone: a column's head, banded in gold, petals of stone opening under it.
+function Temple.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
+	put(out, f, "StoneCapital", "Cylinder", 0, -0.75, 0, 0.5, w * 1.32, w * 1.32, shade(th.trim, 1.12), th.wallM, { rz = HALF_PI })
+	put(out, f, "StoneGold", "Cylinder", 0, -1.2, 0, 0.36, w * 1.24, w * 1.24, GOLD, "Metal", { rz = HALF_PI })
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		local p = put(out, f, "StonePetal", "Ball", math.sin(a) * w * 0.55, -1.9, math.cos(a) * w * 0.55, w * 0.42, 1.8, 0.5, JADE, th.wallM, { fine = k % 2 == 1 })
+		p.r = mul(ypr(f.yaw + a, 0, 0), ypr(0, 0.35, 0))
+	end
+end
+
 Worlds.crystal = Crystal
 Worlds.fungal = Fungal
 Worlds.clockwork = Clockwork
+Worlds.temple = Temple
 Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom, gear = gear, meshed = meshed, gearR = gearR }
 
 return Worlds
