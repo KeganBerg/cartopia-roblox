@@ -86,7 +86,7 @@ end
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
 	-- (Meridian Arena and Sal's Cabs open with Meridian.)
-	if id == "arena" or id == "taxi" then
+	if id == "arena" or id == "taxi" or id == "hideout" then
 		id = "meridian"
 	end
 	local P = places()

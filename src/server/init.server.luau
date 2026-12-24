@@ -3028,9 +3028,10 @@ require(script.RivalCars).start(remotes, {
 -- Police chases in Meridian and Highvale (server/Chase, shared/Chase; the police drive on each
 -- player's own screen, client/Police): pays an escape's bounty, keeps chase records and titles,
 -- and this week's MOST WANTED board in front of the police station.
+local chaseState: any = nil
 do
 	local data = require(Game.data) :: any
-	require(script.Chase).start_(remotes, world, {
+	chaseState = require(script.Chase).start_(remotes, world, {
 		towns = towns,
 		data = data,
 		clock = os.clock,
@@ -3151,6 +3152,88 @@ do
 				push(player, true)
 			end
 			return true
+		end,
+	})
+end
+
+-- Team heists (server/Heists, shared/Heists; client/Heist and Popups/Heist draw them): crews plan
+-- at The Hideout's table behind the Meridian Reserve, crack a bank, carry the bags to the van and
+-- lose the police (server/Chase forced on at the heist's stars); every escaper gets the whole take.
+do
+	local data = require(Game.data) :: any
+	local ChaseServer = require(script.Chase) :: any
+	local function level(uid: number): number
+		local lv = 1
+		pcall(function()
+			lv = tonumber(towns:save(uid).level) or 1
+		end)
+		return lv
+	end
+	require(script.Heists).start_(remotes, world, {
+		clock = function(): number
+			return workspace:GetServerTimeNow()
+		end,
+		now = os.time,
+		xpGain = function(lv: number, xp: number): number
+			return data.xpGain(lv, xp)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			towns:_with(userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+			end)
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+	}, {
+		force = function(player: Player, stars: number)
+			if chaseState then
+				ChaseServer.force(chaseState, player.UserId, stars)
+			end
+		end,
+		clear = function(player: Player)
+			if chaseState then
+				ChaseServer.unforce(chaseState, player.UserId)
+			end
+		end,
+		hook = function(fn: (Player, string) -> ())
+			if chaseState then
+				chaseState.heist = function(userId: number, how: string)
+					local player = Players:GetPlayerByUserId(userId)
+					if player then
+						fn(player, how)
+					end
+				end
+			end
+		end,
+	}, {
+		level = level,
+		-- The best PI among the player's own cars (the getaway van drives at least as well).
+		bestPI = function(userId: number): number
+			local best = 0
+			pcall(function()
+				for _, c in towns:save(userId).cars or {} do
+					local def = data.carDef(c.model)
+					if def then
+						local up = if type(c.upgrades) == "table" then c.upgrades else {}
+						local ups = {}
+						for _, k in { "engine", "turbo", "tires", "weight" } do
+							ups[k] = if type(up[k]) == "number" then up[k] else 0
+						end
+						best = math.max(best, data.performance(def, ups, c.mods))
+					end
+				end
+			end)
+			return best
 		end,
 	})
 end
@@ -4384,7 +4467,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
 			-- (Meridian Arena opens with Meridian.)
-			local gate = if arg == "arena" or arg == "taxi" then "meridian" else arg
+			local gate = if arg == "arena" or arg == "taxi" or arg == "hideout" then "meridian" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

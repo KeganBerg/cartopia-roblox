@@ -43,7 +43,8 @@ export type Deps = {
 	bestPI: ((userId: number) -> number)?,
 }
 
-type Live = { started: number, stars: number, starAt: number, five: number? }
+-- (heist: forced on by a heist's alarm, server/Heists; its end goes to `heist` below, not the bounty.)
+type Live = { started: number, stars: number, starAt: number, five: number?, heist: boolean? }
 
 -- A player cop closing in on a wanted player: who, and how far the BUSTED bar's filled (0..1).
 type Bust = { cop: number, fill: number }
@@ -63,6 +64,10 @@ export type State = {
 	busting: { [number]: Bust },
 	copPaid: { [number]: number },
 	pairPaid: { [string]: number },
+	-- A heist's chase ending (server/Heists): "escape" or "busted".
+	heist: ((userId: number, how: string) -> ())?,
+	-- (Roblox: sets the player's Wanted attribute from the live chase.)
+	flag: ((userId: number) -> ())?,
 }
 
 function Server.new(deps: Deps): State
@@ -121,6 +126,10 @@ end
 
 -- Starts a chase (in or by a city). False if it isn't one the server takes.
 function Server.start(self: State, userId: number, x: number, z: number): boolean
+	local live = self.live[userId]
+	if live and live.heist then
+		return false
+	end
 	if not CityStreets.at(x, z, Chase.GIVE_UP) then
 		return false
 	end
@@ -146,6 +155,29 @@ function Server.star(self: State, userId: number, n: any): boolean
 	return true
 end
 
+-- A heist's alarm: wanted at its stars at once (the client chases quietly, client/Police).
+function Server.force(self: State, userId: number, stars: number)
+	local now = self.deps.clock()
+	local n = math.clamp(math.floor(stars), 1, Chase.MAX)
+	self.live[userId] = { started = now, stars = n, starAt = now, five = if n >= Chase.MAX then now else nil, heist = true }
+	local f = self.flag
+	if f then
+		f(userId)
+	end
+end
+
+-- The heist's over for this player another way (it timed out, they left the crew): no chase.
+function Server.unforce(self: State, userId: number)
+	local live = self.live[userId]
+	if live and live.heist then
+		self.live[userId] = nil
+		local f = self.flag
+		if f then
+			f(userId)
+		end
+	end
+end
+
 export type Paid = { stars: number, coins: number, xp: number, gems: number, title: string?, car: string?, five: number }
 
 -- An escape: the bounty for the stars the chase reached (nil if the server doesn't take it).
@@ -155,6 +187,18 @@ function Server.escape(self: State, userId: number, level: number, name: string?
 		return nil
 	end
 	local now = self.deps.clock()
+	if c.heist then
+		-- (A heist's getaway: the heist pays the take, not the bounty.)
+		if now - c.started < Chase.LOSE_TIME - 0.5 then
+			return nil
+		end
+		self.live[userId] = nil
+		local h = self.heist
+		if h then
+			h(userId, "escape")
+		end
+		return nil
+	end
 	if now - c.started < Chase.LOSE_TIME - 0.5 or now - (self.lastPaid[userId] or -math.huge) < Chase.ESCAPE_GAP then
 		return nil
 	end
@@ -192,16 +236,28 @@ function Server.escape(self: State, userId: number, level: number, name: string?
 end
 
 function Server.busted(self: State, userId: number)
-	if not self.live[userId] then
+	local c = self.live[userId]
+	if not c then
 		return
 	end
 	self.live[userId] = nil
+	if c.heist then
+		local h = self.heist
+		if h then
+			h(userId, "busted")
+		end
+	end
 	local rec = table.clone(Server.record(self, userId))
 	rec.busts += 1
 	write(self, userId, rec)
 end
 
 function Server.stop(self: State, userId: number)
+	-- (A heist's chase only ends by an escape or a bust, or when the heist lets it go.)
+	local c = self.live[userId]
+	if c and c.heist then
+		return
+	end
 	self.live[userId] = nil
 end
 
@@ -775,6 +831,12 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 		local now = if c then c.stars else nil
 		if was ~= now then
 			player:SetAttribute("Wanted", now)
+		end
+	end
+	self.flag = function(userId: number)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			wantedFlag(player)
 		end
 	end
 	local function titleNow(player: Player)

@@ -385,8 +385,9 @@ Metro.inDrive = inDrive
 -- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
 -- (The Skyframe, "1520,7": the half-built skyscraper by the Seaport, the secret climb; shared/
 -- Skyframe builds it, so no lots or towers here.) "-1520,1": the Meridian Museum (shared/Museum), in
--- the old town, the Midnight Museum secret.
-Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum" } :: { [string]: string }
+-- the old town, the Midnight Museum secret. "380,7": the Meridian Reserve (shared/Reserve), the
+-- Financial District's landmark bank and the Hideout behind it, where heists start (shared/Heists).
+Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum", ["380,7"] = "reserve" } :: { [string]: string }
 -- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
 function Metro.harbourBlock(): (number, number)
 	local U, V = Metro.U_LINES, Metro.V_LINES
@@ -1147,7 +1148,7 @@ local function sidewalk(out: { Piece }, half: number, park: boolean, winter: boo
 		local u0, u1, v0, v1 = -LOTS + ins[3], LOTS - ins[4], -LOTS + ins[1], LOTS - ins[2]
 		local rects = { { u0, u1, v0, v1 } }
 		if bare then
-			-- (The museum lays its own plaza over the whole lot.)
+			-- (The museum and the Reserve lay their own plaza over the whole lot.)
 			rects = {}
 		elseif hole then
 			-- (Round the harbour's basin: four pieces, none over the water.)
@@ -1710,7 +1711,7 @@ local function furniture(b: Block, winter: boolean, props: { Prop }?, season: st
 	-- park.
 	local bayList = bays(b)
 	local harbour = Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "harbour"
-	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil, Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "museum")
+	sidewalk(out, half, b.park, winter, b.district, bayList, b.inset, if harbour then Harbour.BASIN else nil, (Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "museum" or Metro.LANDMARKS[`{Metro.U_LINES[b.i]},{b.j}`] == "reserve"))
 	if harbour then
 		Harbour.build(out, prop, winter)
 	end

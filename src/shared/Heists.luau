@@ -1,0 +1,412 @@
+--!strict
+-- Team heists in Meridian (Kegan's pick, plan and prizes approved 2026-12-24, "Build it as shown").
+-- A crew of one to four friends plans a job at the planning table in The Hideout (the garage behind
+-- the Meridian Reserve, shared/Reserve), rolls out to the bank, cracks it (the Hacker matches the
+-- alarm panel's wires, the Driller keeps the vault drill cool), carries the cash bags out to the
+-- getaway van one at a time, and then has to lose the police (the chase is server/Chase and
+-- client/Police's, forced on for the heist). Every crew member who gets away is paid the WHOLE take
+-- (no split); busted loses only the heist's take.
+--
+--   server/Heists      the crews, the lobby, the jobs, the bags, the alarm, the pay and records
+--   client/Heist       the bank's heist props from the server, the wires and drill on the card,
+--                      the bag on your back (slow walking), the vault hidden while it's open
+--   client/Popups/Heist the plan card, the crew card in the top stack, the result card
+--
+-- Built in parts (the plan's build order): 1 the Reserve building, The Hideout and the Corner Bank
+-- Job; 2 the Meridian Reserve heist (guards, cameras, vault door); 3 the Diamond Exchange; 4 the
+-- Bullion car, the titles and the BIGGEST SCORE board. A heist is offered only once it's `ready`.
+--
+-- Plain arithmetic (the heists, the pay, the bank's spots, the drill, the records), so the tests can
+-- use it and the server and every client agree.
+
+local env = (getfenv(1) :: any)
+local function shared(name: string): any
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+
+local Heists = {}
+
+---------------------------------------------------------------------------------------------------
+-- The heists (Kegan approved 2026-12-24). Pay: a bag is worth `bagUnits` units, one unit grows with
+-- the player's level like the police chases' bounty (150 + 25 a level: 400 at level 10), and every
+-- escaper gets the whole take.
+
+export type Def = {
+	id: string,
+	name: string,
+	icon: string,
+	stars: number, -- the wanted stars the alarm brings
+	bags: number,
+	bagUnits: number,
+	xp: number,
+	gems: number,
+	crewMin: number,
+	crewMax: number,
+	-- Escaped heists of another kind first (the Diamond Exchange after three Reserve heists).
+	needs: { [string]: number }?,
+	ready: boolean, -- built and offered at the table
+}
+
+Heists.LIST = {
+	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 0.5, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
+	{ id = "reserve", name = "Meridian Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = false },
+	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = false },
+} :: { Def }
+Heists.BY_ID = {} :: { [string]: Def }
+for _, d in Heists.LIST do
+	Heists.BY_ID[d.id] = d
+end
+
+-- One unit of coins at this level (the police chase's: 150 + 25 a level).
+function Heists.unit(level: number): number
+	return 150 + 25 * math.max(1, math.floor(level))
+end
+
+export type Pay = { coins: number, xp: number, gems: number }
+
+-- What one escaper is paid for `bags` bags in the van at their level. Nothing in the van, nothing.
+function Heists.pay(d: Def, bags: number, level: number): Pay
+	local n = math.clamp(math.floor(bags), 0, d.bags)
+	if n <= 0 then
+		return { coins = 0, xp = 0, gems = 0 }
+	end
+	return { coins = math.floor(n * d.bagUnits * Heists.unit(level) + 0.5), xp = d.xp, gems = d.gems }
+end
+
+-- The whole take (every bag in the van), as the plan card shows it.
+function Heists.take(d: Def, level: number): Pay
+	return Heists.pay(d, d.bags, level)
+end
+
+---------------------------------------------------------------------------------------------------
+-- The clock and the rules.
+
+Heists.LOBBY = 30 -- seconds the crew lobby waits before rolling out (the planner can go sooner)
+Heists.ALARM = 180 -- seconds inside before the alarm goes off on its own
+Heists.FOOT_GRACE = 20 -- seconds after the alarm before the police reach anyone still on foot
+Heists.ROLL_OFF = 160 -- studs from the bank's door at the wheel: the getaway's begun (the alarm)
+Heists.COOLDOWN = 15 * 60 -- seconds between two of the same heist, for each player
+Heists.END_AFTER = 15 * 60 -- a heist still going this long after the roll-out is over
+Heists.NEAR = 12 -- studs from a job's spot to work it
+Heists.BAG_NEAR = 9 -- studs from a bag (or the van's back doors) to grab (or load) it
+Heists.HACK_MIN = 3 -- seconds: the wires can't be matched quicker than this
+Heists.DRILL_TIME = 20 -- seconds of drilling opens the vault
+Heists.HEAT_TIME = 6 -- seconds of drilling from cold to jammed
+Heists.HOT = 0.7 -- heat from here on is red: COOL works (and the drill jams at 1)
+Heists.SLOW = 0.6 -- walking pace with a bag on your back
+Heists.WIRES = { "#ff4d5e", "#3fa9ff", "#ffd23f", "#4be37a" } -- the panel's four wires
+
+-- The wires' sockets for a panel, shuffled by `seed`: sockets[i] is the wire (1..4) that goes in
+-- socket i. Never already in order.
+function Heists.sockets(seed: number): { number }
+	local s = { 1, 2, 3, 4 }
+	local x = math.floor(math.abs(seed)) % 2147483647 + 1
+	for i = 4, 2, -1 do
+		x = (x * 48271) % 2147483647
+		local j = x % i + 1
+		s[i], s[j] = s[j], s[i]
+	end
+	if s[1] == 1 and s[2] == 2 and s[3] == 3 and s[4] == 4 then
+		s[1], s[2] = 2, 1
+	end
+	return s
+end
+
+-- The drill after `dt` seconds with someone at it: progress (0..1) goes up while it isn't jammed;
+-- heat rises until it jams at 1 (COOL brings it back to 0).
+function Heists.drill(progress: number, heat: number, dt: number): (number, number)
+	if heat >= 1 then
+		return progress, 1
+	end
+	return math.min(1, progress + dt / Heists.DRILL_TIME), math.min(1, heat + dt / Heists.HEAT_TIME)
+end
+
+-- Whether COOL works at this heat (only once it's red).
+function Heists.canCool(heat: number): boolean
+	return heat >= Heists.HOT
+end
+
+---------------------------------------------------------------------------------------------------
+-- Where: the Corner Bank Job's bank (one of Meridian's bank shops, a new one every hour), and the
+-- spots inside it in the shop's own frame (shared/Interiors: a across its front, b in from the
+-- glass, the bank's vault on the back wall at a = -W/2 + 7).
+
+export type Bank = {
+	key: string,
+	seed: number,
+	name: string,
+	district: string?,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	w: number,
+	-- The getaway van's spot at the kerb outside.
+	cx: number,
+	cy: number,
+	cz: number,
+}
+
+local BANKS: { Bank }? = nil
+function Heists.banks(): { Bank }
+	if BANKS then
+		return BANKS
+	end
+	local Businesses = shared("Businesses")
+	local Jobs = shared("Jobs")
+	local out: { Bank } = {}
+	for _, b in Businesses.all() do
+		if b.kind ~= "bank" or string.sub(b.key, 1, 2) ~= "m:" or (b.w or 0) < 26 then
+			continue
+		end
+		local stop = Jobs.stop(b.key)
+		if not stop then
+			continue
+		end
+		table.insert(out, { key = b.key, seed = tonumber(string.sub(b.key, 3)) or 0, name = b.name, district = b.district, x = b.x, y = b.y, z = b.z, yaw = b.yaw, w = b.w, cx = stop.cx, cy = stop.cy, cz = stop.cz })
+	end
+	table.sort(out, function(a, c)
+		return a.seed < c.seed
+	end)
+	BANKS = out
+	return out
+end
+
+-- This hour's corner bank (`t` in seconds: os.time()). Every server picks the same one.
+function Heists.cornerBank(t: number): Bank
+	local list = Heists.banks()
+	local hour = math.floor(t / 3600)
+	-- (A stride through the list, so two hours running are in different parts of the city.)
+	local i = (hour * 37) % #list + 1
+	return list[i]
+end
+
+-- Seconds until the corner bank changes.
+function Heists.nextBank(t: number): number
+	return 3600 - (math.floor(t) % 3600)
+end
+
+Heists.DEPTH = 30 -- (shared/Interiors.DEPTH: the shop's back wall)
+
+-- A point in a bank's own frame (a across, y up from the street, b in from the glass) in the world.
+function Heists.toWorld(bank: Bank, a: number, y: number, b: number): (number, number, number)
+	local c, s = math.cos(bank.yaw), math.sin(bank.yaw)
+	return bank.x + a * c + b * s, bank.y + y, bank.z - a * s + b * c
+end
+
+-- A world point in a bank's frame.
+function Heists.toBank(bank: Bank, x: number, z: number): (number, number)
+	local c, s = math.cos(bank.yaw), math.sin(bank.yaw)
+	local dx, dz = x - bank.x, z - bank.z
+	return dx * c - dz * s, dx * s + dz * c
+end
+
+export type Spots = {
+	vault: { a: number, y: number, b: number, r: number },
+	hinge: number, -- the vault door's hinge, at a (on the side away from the room's middle)
+	panel: { a: number, y: number, b: number },
+	drill: { a: number, y: number, b: number },
+	bags: { { a: number, b: number } },
+	door: { a: number, b: number }, -- just outside the glass, where the crew arrives
+}
+
+-- The spots in a bank `w` wide (Interiors' bank: vault at a = -W/2 + 7 on the back wall, the teller
+-- counter at b = D - 9, min(W - 8, 30) long; the safe deposit boxes at a = W/2 - 6).
+function Heists.spots(w: number, bags: number): Spots
+	local D = Heists.DEPTH
+	local va = -w / 2 + 7
+	local out: Spots = {
+		vault = { a = va, y = 5.6, b = D - 0.8, r = 4.5 },
+		hinge = va - 4.6,
+		panel = { a = va + 7.4, y = 4.6, b = D - 0.32 },
+		drill = { a = va + 1.8, y = 5.6, b = D - 3.8 },
+		bags = {},
+		door = { a = 0, b = -6 },
+	}
+	-- The bags in two rows on the floor in front of the open vault (clear of the door's swing, which
+	-- sweeps the -a side, and of the teller counter at b = D - 10.2).
+	for k = 0, bags - 1 do
+		local row, col = k // 3, k % 3
+		table.insert(out.bags, { a = va + 0.6 + col * 2.4, b = D - 4.2 - row * 2.2 })
+	end
+	return out
+end
+
+---------------------------------------------------------------------------------------------------
+-- Each player's heist record (the "Heists_v1" DataStore): counts for the titles and prizes (part 4),
+-- the biggest single take, when each heist was last done (the cooldown), and pay owed to a crew
+-- member who dropped out before the crew got away (paid when they're next in).
+
+export type Owed = { heist: string, bags: number, at: number }
+export type Record = {
+	heists: number, -- heists rolled out on
+	escaped: number,
+	busted: number,
+	planned: number, -- escaped heists they planned (MASTERMIND at 10)
+	best: number, -- the biggest single take in coins (the weekly board's, part 4)
+	done: { [string]: number }, -- escaped heists of each kind
+	last: { [string]: number }, -- os.time() each heist last rolled out (the cooldown)
+	owed: { [string]: Owed },
+	paidOwed: { [string]: number },
+}
+
+function Heists.fresh(): Record
+	return { heists = 0, escaped = 0, busted = 0, planned = 0, best = 0, done = {}, last = {}, owed = {}, paidOwed = {} }
+end
+
+local function num(v: any, lo: number, hi: number): number
+	return if type(v) == "number" and v == v then math.clamp(math.floor(v), lo, hi) else lo
+end
+
+function Heists.clean(raw: any): Record
+	local r = Heists.fresh()
+	if type(raw) ~= "table" then
+		return r
+	end
+	r.heists = num(raw.heists, 0, 1e9)
+	r.escaped = num(raw.escaped, 0, 1e9)
+	r.busted = num(raw.busted, 0, 1e9)
+	r.planned = num(raw.planned, 0, 1e9)
+	r.best = num(raw.best, 0, 1e12)
+	for _, k in { "done", "last" } do
+		local t = raw[k]
+		if type(t) == "table" then
+			for id, v in t do
+				if type(id) == "string" and Heists.BY_ID[id] then
+					(r :: any)[k][id] = num(v, 0, 1e12)
+				end
+			end
+		end
+	end
+	if type(raw.paidOwed) == "table" then
+		for id, v in raw.paidOwed do
+			if type(id) == "string" then
+				r.paidOwed[id] = num(v, 0, 1e12)
+			end
+		end
+	end
+	if type(raw.owed) == "table" then
+		for id, o in raw.owed do
+			if type(id) == "string" and type(o) == "table" and Heists.BY_ID[o.heist] and not r.paidOwed[id] then
+				r.owed[id] = { heist = o.heist, bags = num(o.bags, 0, Heists.BY_ID[o.heist].bags), at = num(o.at, 0, 1e12) }
+			end
+		end
+	end
+	return r
+end
+
+-- Two records of the same player (two servers): the bigger of each count; owed pay that either has
+-- paid is paid.
+function Heists.merge(a: Record, b: Record): Record
+	local r = Heists.fresh()
+	for _, k in { "heists", "escaped", "busted", "planned", "best" } do
+		(r :: any)[k] = math.max((a :: any)[k], (b :: any)[k])
+	end
+	for _, k in { "done", "last", "paidOwed" } do
+		for _, src in { a, b } do
+			for id, v in (src :: any)[k] do
+				(r :: any)[k][id] = math.max((r :: any)[k][id] or 0, v)
+			end
+		end
+	end
+	for _, src in { a, b } do
+		for id, o in src.owed do
+			if not r.paidOwed[id] then
+				r.owed[id] = o
+			end
+		end
+	end
+	-- (Paid ids a month old are let go: nothing owed is ever that old.)
+	local newest = 0
+	for _, v in r.paidOwed do
+		newest = math.max(newest, v)
+	end
+	for id, v in r.paidOwed do
+		if v < newest - 30 * 86400 then
+			r.paidOwed[id] = nil
+		end
+	end
+	return r
+end
+
+-- Seconds until this player may roll out on heist `id` again (0: now).
+function Heists.cooldown(rec: Record, id: string, t: number): number
+	local last = rec.last[id]
+	if not last then
+		return 0
+	end
+	return math.max(0, last + Heists.COOLDOWN - t)
+end
+
+-- Whether a heist is open to this player: built, and what it needs done.
+function Heists.unlocked(rec: Record, d: Def): boolean
+	if not d.ready then
+		return false
+	end
+	local needs: { [string]: number } = d.needs or {}
+	for id, n in needs do
+		if (rec.done[id] or 0) < n then
+			return false
+		end
+	end
+	return true
+end
+
+-- A record after rolling out on heist `id` at `t`.
+function Heists.rolled(rec: Record, id: string, t: number): Record
+	local r = Heists.clean(rec)
+	r.heists += 1
+	r.last[id] = t
+	return r
+end
+
+-- A record after getting away from heist `id` with `coins`; planned: they were the planner.
+function Heists.escape(rec: Record, id: string, coins: number, planned: boolean): Record
+	local r = Heists.clean(rec)
+	r.escaped += 1
+	r.done[id] = (r.done[id] or 0) + 1
+	r.best = math.max(r.best, math.floor(coins))
+	if planned then
+		r.planned += 1
+	end
+	return r
+end
+
+function Heists.bust(rec: Record): Record
+	local r = Heists.clean(rec)
+	r.busted += 1
+	return r
+end
+
+-- A record owed a dropped crew member's take (`id`: the crew and the player, once each).
+function Heists.owe(rec: Record, id: string, heist: string, bags: number, t: number): Record
+	local r = Heists.clean(rec)
+	if not r.paidOwed[id] then
+		r.owed[id] = { heist = heist, bags = bags, at = t }
+	end
+	return r
+end
+
+-- A record with its owed pay paid (returns it and what was owed, oldest first).
+function Heists.payOwed(rec: Record, t: number): (Record, { Owed })
+	local r = Heists.clean(rec)
+	local list = {}
+	local ids = {}
+	for id, o in r.owed do
+		table.insert(ids, id)
+		table.insert(list, o)
+	end
+	for _, id in ids do
+		r.owed[id] = nil
+		r.paidOwed[id] = t
+	end
+	table.sort(list, function(x, y)
+		return x.at < y.at
+	end)
+	return r, list
+end
+
+return Heists
