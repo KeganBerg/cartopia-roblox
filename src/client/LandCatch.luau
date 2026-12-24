@@ -31,6 +31,7 @@ local Museum = require(Shared:WaitForChild("Museum")) :: any
 local Bunker = require(Shared:WaitForChild("Bunker")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
+local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 
 local LandCatch = {}
 
@@ -159,6 +160,10 @@ function LandCatch.start()
 		end
 		-- (Nor Bunker 9, deep under Gull Island.)
 		if Bunker.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor the build-your-own track stages far off the map: client/TrackLab catches their falls.)
+		if TrackKit.onStages(p.X, p.Z) then
 			return
 		end
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight

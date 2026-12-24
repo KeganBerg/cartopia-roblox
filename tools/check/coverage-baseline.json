@@ -59,6 +59,7 @@
     "src/shared/RollMachine.luau",
     "src/shared/SeasonAlign.luau",
     "src/shared/SeasonDress.luau",
+    "src/shared/TrackStage.luau",
     "src/shared/TradingPost.luau",
     "src/shared/TreasureStand.luau",
     "src/shared/TrophyArt.luau",

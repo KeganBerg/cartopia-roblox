@@ -122,6 +122,11 @@ require(script.Reserve).start()
 require(script.ReserveHeist).start()
 require(script.Exchange).start()
 require(script.ExchangeHeist).start()
+-- Build-your-own race tracks: the Track Lab's builder screen and test drives (client/TrackLab,
+-- shared/TrackKit, shared/TrackStage; the store and lap timing in server/TrackLab).
+task.spawn(function()
+	require(script.TrackLab).start()
+end)
 -- The Phantom of the Highway: the pale car at night, its midnight races and its car (client/Phantom,
 -- shared/Phantom).
 require(script.Phantom).start()

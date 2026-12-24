@@ -317,7 +317,7 @@ function RacewayHud.layout()
 		end
 	end
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
-	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard" } do
+	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard", "TrackTestCard" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
 		if lap then
 			y = put(lap, y)
