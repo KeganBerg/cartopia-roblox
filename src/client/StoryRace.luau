@@ -22,6 +22,8 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local StoryRace = {}
 
 local NEAR = 700 -- the waiting car and its box within this of the box
+local SIDE = 5.5 -- the rival races a lane left of the line (CityRoute.LANE)
+local WAIT_SIDE = 13 -- where his car waits beside the box (shared/StoryRace carAt)
 local LEN, WID = 2.7, 1.25 -- a car's size in web units (ArcadeKit: 10 studs each)
 local KINGS = Color3.fromHex(Story.KINGS)
 
@@ -488,8 +490,11 @@ function StoryRace.start()
 			else
 				local car = getRival(r)
 				if car then
-					local x, y, z, dx, dz = SR.at(r, math.min(t, r.time))
-					car:PivotTo(carCf(x, y, z, dx, dz))
+					local x, y, z, dx, dz = SR.at(r, math.min(math.max(t, 0), r.time))
+					-- (A lane to the left of the line, so he never sits in your camera: he starts
+					-- beside you where he waited and eases in over 3 s.)
+					local off = SIDE + (WAIT_SIDE - SIDE) * math.clamp(1 - t / 3, 0, 1)
+					car:PivotTo(carCf(x + dz * off, y, z - dx * off, dx, dz))
 				end
 			end
 			setPrompt(nil)

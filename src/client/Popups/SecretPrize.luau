@@ -437,10 +437,11 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 end
 SecretPrize.show = show
 
--- A quest this card shows (its prize has an aura).
+-- A quest this card shows (its prize has an aura). Not a story chapter's: that has its own
+-- chapter card (Popups/Story).
 function SecretPrize.handles(id: string?): boolean
 	local q = id and Quests.byId[id]
-	return q ~= nil and q.prize ~= nil and q.prize.aura ~= nil
+	return q ~= nil and q.prize ~= nil and q.prize.aura ~= nil and not q.story
 end
 
 function SecretPrize.start(ctx: any)
