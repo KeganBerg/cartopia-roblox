@@ -324,6 +324,43 @@ for _, d in bg:GetDescendants() do
 end
 bg:FindFirstChild("Arrival").Position = roblox.UDim2.fromScale(0.5, if H < 520 then PlaceBanner.PHONE_Y else PlaceBanner.Y)
 dump("banner-secret", bg)
+-- Never over a pop-up (Studio test 2026-12-24: TRACK LAB over the Flashing lights warning): with
+-- the warning up, an arrival title waits. (One already up comes down on its next frame; the
+-- emulator doesn't run those, so the last one is set aside here.)
+do
+	local last = bg:FindFirstChild("Arrival")
+	if last then
+		last.Parent = nil
+	end
+	local FlashWarning = emu.require(Client.Popups.FlashWarning)
+	local warning = FlashWarning.show(root)
+	PlaceBanner.show("Track Lab", "Build your own race track at the blueprint table", "🛠️", false)
+	for _, d in bg:GetDescendants() do
+		assert(not (d:IsA("TextLabel") and d.Text == "TRACK LAB"), "an arrival title came up over the Flashing lights warning")
+	end
+	local both = screenGui("Both")
+	for _, g in { hudGui, bg } do
+		for _, c in g:GetChildren() do
+			c:Clone().Parent = both
+		end
+	end
+	dump("banner-flash", both)
+	both:Destroy()
+	warning:Destroy()
+	-- A menu ("Panel") holds it too.
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.Parent = root
+	PlaceBanner.show("Meridian City", "Towers, shops and lifts to the rooftops", "🏙️", false)
+	for _, d in bg:GetDescendants() do
+		assert(not (d:IsA("TextLabel") and d.Text == "MERIDIAN CITY"), "an arrival title came up over a menu")
+	end
+	panel:Destroy()
+	if last then
+		last.Parent = bg
+	end
+	print("banner waits for pop-ups ok")
+end
 -- The checkpoint card first (client/CheckpointWarp): the same secret again stays quiet, a
 -- checkpoint move takes the title down, and a new one asked for meanwhile waits.
 local first = bg:FindFirstChild("Arrival")
