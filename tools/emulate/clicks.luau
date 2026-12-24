@@ -1412,6 +1412,45 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			end
 		end
 	end
+	-- A toast from inside a menu, then the menu closes: it goes back up under the stack, never
+	-- left along the bottom over the SHOP/CARS/EDIT/STORE bar as it comes back (Studio test
+	-- 2026-12-24, "Tourists are driving around town!").
+	do
+		local ok, err = pcall(function()
+			hudArg.ctx.open("shop")
+			Emu.resumeWaits()
+			settle()
+			hudArg.ctx.toast("📸 Tourists are driving around town!")
+			for _, c in root:GetChildren() do
+				if c.Name == "Panel" then
+					c:Destroy()
+				end
+			end
+			pcall(hudArg.ctx.close)
+			quiet()
+			hudArg.gui.Enabled = true
+			if hudArg.ctx.coverHud then
+				hudArg.ctx.coverHud()
+			end
+			hudArg.ctx.placeToasts()
+			local tl = hudArg.gui:FindFirstChild("Toasts", true)
+			for _, d in tl:GetDescendants() do
+				if d:IsA("UIScale") then
+					d.Scale = 1
+				end
+			end
+			assert(tl.AnchorPoint.Y == 0, "a toast from a closed menu stayed along the bottom")
+			Ov.check("toast after a menu closes", screens(), W, H)
+			for _, t in tl:GetChildren() do
+				if t:IsA("GuiObject") then
+					t:Destroy()
+				end
+			end
+		end)
+		if not ok then
+			print(`[overlap] toast after a menu closes: {err}`)
+		end
+	end
 	-- Out in the world: everything that stacks at the top (topShots' states), each also with the
 	-- city minimap where it sits on foot in Meridian and the phone's drive buttons (client/GetIn).
 	-- The phone's drive buttons (client/GetIn), as in a car on a touch screen: painted by GetIn's

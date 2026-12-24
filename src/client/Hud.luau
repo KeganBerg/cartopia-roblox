@@ -235,6 +235,41 @@ function Hud.start()
 			end
 		end)
 	end
+	-- Under the town name, or along the bottom while a menu is open: at the top they covered the
+	-- menu's title ("Pizza Place is now Level 2!" over the upgrade sheet's name). Along the bottom
+	-- they sit over the SHOP/CARS/EDIT/STORE bar when it shows, and they move back up the moment
+	-- the menu closes (Studio test 2026-12-24: a toast from inside a menu stayed down at the bottom
+	-- over the bar as it came back).
+	-- (A field, not a local: this function is at Luau's limit of locals.)
+	function Hud.placeToasts()
+		local menuOpen = root:FindFirstChild("Panel") ~= nil
+		local layout = toasts:FindFirstChildOfClass("UIListLayout")
+		local low = -18
+		local b = root:FindFirstChild("BottomBar")
+		if menuOpen and b and b:IsA("GuiObject") and b.Visible then
+			-- (Its top, and the gap the toasts keep from the screen's foot, over it.)
+			low = b.Position.Y.Offset - b.AnchorPoint.Y * b.Size.Y.Offset - 18
+		end
+		toasts.AnchorPoint = Vector2.new(0.5, if menuOpen then 1 else 0)
+		-- (Below the top-centre stack when cards are up there: client/RacewayHud.layout.)
+		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, low) else UDim2.new(0.5, 0, 0, toastTop())
+		if layout then
+			layout.VerticalAlignment = if menuOpen then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
+		end
+	end
+	root.ChildAdded:Connect(function(c: Instance)
+		if c.Name == "Panel" then
+			task.defer(Hud.placeToasts)
+			-- (Back up under the stack once it's gone.)
+			c.AncestryChanged:Connect(function()
+				if c.Parent ~= root then
+					task.defer(Hud.placeToasts)
+				end
+			end)
+		elseif c.Name == "BottomBar" and c:IsA("GuiObject") then
+			c:GetPropertyChangedSignal("Visible"):Connect(Hud.placeToasts)
+		end
+	end)
 	function toast(text: string)
 		-- No "·" separators on screen (Kegan's rule): the web store's toasts use them ("4 collected · +320 coins").
 		text = (string.gsub(text, " · ", ", "))
@@ -256,16 +291,7 @@ function Hud.start()
 		while #shown >= MAX_TOASTS do
 			Motion.out(table.remove(shown, 1).frame)
 		end
-		-- Under the town name, or along the bottom while a menu is open: at the top they covered the
-		-- menu's title ("Pizza Place is now Level 2!" over the upgrade sheet's name).
-		local menuOpen = root:FindFirstChild("Panel") ~= nil
-		local layout = toasts:FindFirstChildOfClass("UIListLayout")
-		toasts.AnchorPoint = Vector2.new(0.5, if menuOpen then 1 else 0)
-		-- (Below the top-centre stack when cards are up there: client/RacewayHud.layout.)
-		toasts.Position = if menuOpen then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 0, toastTop())
-		if layout then
-			layout.VerticalAlignment = if menuOpen then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
-		end
+		Hud.placeToasts()
 		local t = Ui.toast(toasts, text, n)
 		table.insert(shown, { frame = t, text = text, n = n })
 		task.delay(3.5, function()
@@ -325,6 +351,10 @@ function Hud.start()
 			coverHud()
 		end,
 		toast = toast,
+		-- (Where the toasts go now: the emulator calls it, as its Panel removals don't signal.)
+		placeToasts = function()
+			Hud.placeToasts()
+		end,
 		open = function(name: string, arg: any?)
 			openPanel(name, arg)
 		end,
