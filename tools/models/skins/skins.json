@@ -364,6 +364,28 @@
     "skin33-glow3.png",
     "skin33-glow4.png"
    ]
+  },
+  {
+   "n": 40,
+   "depth": 0.05,
+   "base": "skin40-base.png",
+   "glows": [
+    "skin40-glow1.png",
+    "skin40-glow2.png",
+    "skin40-glow3.png",
+    "skin40-glow4.png"
+   ]
+  },
+  {
+   "n": 41,
+   "depth": 0.06,
+   "base": "skin41-base.png",
+   "glows": [
+    "skin41-glow1.png",
+    "skin41-glow2.png",
+    "skin41-glow3.png",
+    "skin41-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -470,6 +492,14 @@
   {
    "id": "mirage",
    "file": "swatch-mirage.png"
+  },
+  {
+   "id": "checkeredcab",
+   "file": "swatch-checkeredcab.png"
+  },
+  {
+   "id": "expressstripe",
+   "file": "swatch-expressstripe.png"
   },
   {
    "id": "custompaint",
