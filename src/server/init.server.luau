@@ -3934,6 +3934,90 @@ do
 			end,
 		})
 	end
+	-- Barn finds (server/BarnFinds, rules and Kegan's prizes in shared/BarnFinds): a found car is
+	-- towed into the player's own town, then goes onto Rusty's lot (restored like any rescued car)
+	-- with its coins, XP and gems (visitorPrize: the lot, the pay and the coins-earned stat in one
+	-- change); the full week's Lucky Potion goes into Lucky Roll; milestones give titles
+	-- (Events.giveTitle), the Rust Dust aura and the Hayloft Special car.
+	do
+		local BarnRules = require(ReplicatedStorage.Shared:WaitForChild("BarnFinds")) :: any
+		local function barnCar(userId: number, id: string): boolean
+			local def = (require(Game.data) :: any).carDef(id)
+			if not towns:isOpen(userId) or not def then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			local ok = pcall(towns._with, towns, userId, function(s: any)
+				for _, c in s.cars or {} do
+					if c.model == id then
+						return
+					end
+				end
+				local cars = table.clone(s.cars or {})
+				local uid = "f" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#c0392b" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = now() })
+				s.toast(`🚗 New car: {BarnRules.CAR_NAME}!`)
+			end)
+			if ok then
+				saveId(userId)
+			end
+			return ok
+		end
+		require(script.BarnFinds).roblox({
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId) and rolls:has(userId)
+			end,
+			room = function(userId: number): boolean
+				local data = require(Game.data) :: any
+				return #(towns:save(userId).junkyard or {}) < data.STORAGE_MAX
+			end,
+			pay = function(userId: number, slot: any, pay: any, full: boolean): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local gems = pay.gems + (if full then BarnRules.FULL_WEEK.gems else 0)
+				local uid = "b" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					-- (No toast: the find's own card shows exactly what came with it.)
+					s.visitorPrize({ coins = pay.coins, parts = 0, bucks = gems, xp = pay.xp, seq = 0, car = { uid = uid, model = slot.model, rarity = slot.rarity } })
+				end)
+				if full then
+					rolls:give(userId, BarnRules.FULL_WEEK.potion, 1)
+				end
+				saveId(userId)
+				local p = Players:GetPlayerByUserId(userId)
+				if p then
+					push(p, true)
+				end
+				return ok
+			end,
+			catchup = function(userId: number, rec: any)
+				for _, m in BarnRules.MILESTONES do
+					if rec.total < m.at then
+						continue
+					end
+					local ev = events.recs[userId]
+					if m.title and ev and not table.find(ev.titles, m.title) then
+						events:giveTitle(userId, m.title)
+					end
+					local rr = rolls.records[userId]
+					if m.aura and rr and (rr.auras[m.aura] or 0) == 0 then
+						rolls:grantAura(userId, m.aura)
+					end
+					if m.car then
+						-- (Owned already: nothing. Until its model is in the game, data.carDef has no
+						-- Hayloft Special, so it waits for a later find or visit.)
+						barnCar(userId, m.car)
+					end
+				end
+			end,
+			home = function(player: Player, at: Vector3): boolean
+				local i = World.plotAt(at)
+				return i ~= nil and slots[i] == player
+			end,
+		})
+	end
 	-- The Explorer's Book (server/ExplorerBook, pages and Kegan's prizes in shared/ExplorerBook):
 	-- 2,500 coins a new page, each full chapter's coins, gems and title, and the whole book's
 	-- Wayfinder car, aura and Master Explorer title. Titles go in the events' list (worn like the

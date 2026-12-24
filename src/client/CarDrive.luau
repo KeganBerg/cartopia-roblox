@@ -44,6 +44,8 @@ export type Hooks = {
 CarDrive.hooks = nil :: Hooks?
 -- Held on a race's grid until GO (client/LapRun): no throttle, the car stays put.
 CarDrive.held = false
+-- The top speed's share while towing (client/BarnFinds sets shared/BarnFinds.TOW_SPEED; 1 otherwise).
+CarDrive.speedScale = 1
 
 local player = Players.LocalPlayer
 
@@ -402,7 +404,9 @@ local function physicsStep(dt: number)
 	local actual = flat(root.AssemblyLinearVelocity):Dot(forwardOf(Drift.travel(drift, yaw)))
 	CarFeel.blocked(state, actual)
 	throttleNow = -move.Z
-	state = CarFeel.step(state, dt, -move.Z, move.X, boosting(), tune)
+	-- (Towing a barn find, client/BarnFinds: a lower top speed and no boost.)
+	local slow = CarDrive.speedScale < 1
+	state = CarFeel.step(state, dt, -move.Z, move.X, boosting() and not slow, if slow then { top = tune.top * CarDrive.speedScale, accel = tune.accel } else tune)
 	if CarDrive.held then
 		state.speed = 0
 	end
