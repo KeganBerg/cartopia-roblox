@@ -8,7 +8,8 @@
 --
 -- Not while racing (a race's own cards own the screen), on the plot picker, from the town view,
 -- or underground (Places.underground: the sewer, Catacombs, caves, tunnels).
--- The same place again within a minute (driving along its edge) stays quiet.
+-- The same place again within a minute (driving along its edge) stays quiet. Never over a pop-up,
+-- a menu or a question box: it waits for them to close.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -110,8 +111,32 @@ local function askOpen(): boolean
 	end
 	return false
 end
+-- Whether a pop-up or menu covers the screen: the Flashing lights warning, a pop-up from the queue
+-- (Daily Spin, a rank card, a prize: client/Popups/Kit), or a menu (Ui.panel's "Panel"). A title
+-- never draws over one (Studio test 2026-12-24: TRACK LAB over the Flashing lights warning); it
+-- waits for it to close.
+local MODALS = { FlashWarning = true, Popup = true, Panel = true }
+local function modalUp(): boolean
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root")
+	if not root or not (hud :: ScreenGui).Enabled then
+		return false
+	end
+	for _, c in root:GetChildren() do
+		if MODALS[c.Name] and c:IsA("GuiObject") and c.Visible then
+			return true
+		end
+	end
+	return false
+end
+local function blocked(): boolean
+	return askOpen() or modalUp()
+end
 PlaceBanner.CARD_WAIT = 8 -- the longest a waiting title waits for the card to go, past waitUntil
 PlaceBanner.ASK_WAIT = 30 -- ... and for a question box to close (then it's old news: dropped)
+PlaceBanner.MODAL_WAIT = 90 -- ... and for pop-ups (the launch ones can follow each other)
+PlaceBanner.REDO = 1.5 -- a title covered by a pop-up this soon comes back after it
 local flushing = false
 local function flush()
 	if flushing then
@@ -121,8 +146,9 @@ local function flush()
 	-- After waitUntil, and once the card has gone (each area keeps its own a different time), and
 	-- no question box is open.
 	local t0 = os.clock()
-	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT) or askOpen()) do
-		if os.clock() - t0 > PlaceBanner.ASK_WAIT then
+	while pending and (os.clock() < waitUntil or (toastUp() and os.clock() < waitUntil + PlaceBanner.CARD_WAIT) or blocked()) do
+		local limit = if modalUp() then PlaceBanner.MODAL_WAIT else PlaceBanner.ASK_WAIT
+		if os.clock() - t0 > limit then
 			pending = nil
 			break
 		end
@@ -168,7 +194,7 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 	display(title, sub, icon, secret)
 end
 function display(title: string, sub: string?, icon: string?, secret: boolean?)
-	if os.clock() < waitUntil or askOpen() then
+	if os.clock() < waitUntil or blocked() then
 		pending = { title, sub, icon, secret } :: { any }
 		task.spawn(flush)
 		return
@@ -305,7 +331,24 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 		if holder.Parent then
 			alpha(0)
 		end
-		task.wait(PlaceBanner.HOLD)
+		-- On screen for HOLD seconds; a pop-up or menu opening over it takes it down (it comes back
+		-- once that closes if it had only just come up).
+		local held = os.clock()
+		while holder.Parent and mine == serial and os.clock() - held < PlaceBanner.HOLD do
+			if blocked() then
+				holder:Destroy()
+				if current == holder then
+					current = nil
+					shown = nil
+				end
+				if os.clock() - t0 < PlaceBanner.REDO + 0.45 and not pending then
+					pending = { title, sub, icon, secret } :: { any }
+					task.spawn(flush)
+				end
+				return
+			end
+			task.wait(0.1)
+		end
 		if mine ~= serial or not holder.Parent then
 			return
 		end
