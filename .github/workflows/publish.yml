@@ -79,6 +79,12 @@ jobs:
           unzip -q luau.zip -d "$HOME/luau" && rm luau.zip
           echo "$HOME/luau" >> "$GITHUB_PATH"
 
+      - name: Keep the browser's fonts (see the playwright install below)
+        uses: actions/cache@v4
+        with:
+          path: ~/browser-fonts
+          key: browser-fonts-ubuntu-24.04-v1
+
       - name: Convert the web game's 3D models (buildings, cars, street pieces)
         run: |
           npm ci --prefix tools/models
@@ -86,7 +92,24 @@ jobs:
           # The loading screen's pictures, from the web game's own splash art.
           node tools/splash/build.mjs web
           # The sky past the town, baked from the web game's sky shader in a headless browser.
-          (cd web && npx playwright install --with-deps chromium)
+          # The fonts Chromium draws with come from the cache below when they can, not from apt:
+          # the runner's apt mirror crawled at 25 kB/s on 2026-12-24 (15 minutes for these 22 MB,
+          # publish run 51560172255). They're the packages `playwright install --with-deps` added
+          # to the ubuntu-24.04 image; its other changes (dbus, pango, cups, alsa updates) don't
+          # touch what the page draws.
+          FONTS="fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable xfonts-utils"
+          # (If the download fails, the old way: playwright installs them itself.)
+          if ! ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
+            mkdir -p ~/browser-fonts
+            sudo apt-get update -q
+            (cd ~/browser-fonts && apt-get download $FONTS) || rm -rf ~/browser-fonts
+          fi
+          if ls ~/browser-fonts/*.deb >/dev/null 2>&1; then
+            sudo dpkg -i ~/browser-fonts/*.deb
+            (cd web && npx playwright install chromium)
+          else
+            (cd web && npx playwright install --with-deps chromium)
+          fi
           node tools/sky/build.mjs web
           # The Call Cards, baked from the web game's own CSS scenes in the same browser.
           node tools/callcards/build.mjs web
