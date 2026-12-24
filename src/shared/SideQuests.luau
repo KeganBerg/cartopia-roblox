@@ -126,6 +126,12 @@ local MidnightRun = (
 		else (require :: any)("./MidnightRun")
 ) :: any
 
+local IslandQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandQuests"))
+		else (require :: any)("./IslandQuests")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1389,6 +1395,70 @@ local function build(): { Quest }
 			prize = { car = Bunker.CAR, aura = "staticfield", coins = 600000, gems = 6000 },
 		})
 	end
+	-- Mango Key's everyday quests (shared/IslandQuests; step 4 of the island plan, the usual pay).
+	do
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: any = { x = p.x, y = p.y, z = p.z, text = text }
+			for k, v in extra or {} do
+				st[k] = v
+			end
+			return st
+		end
+		local function giver(g: any, name: string, say: string, thanks: string): any
+			return { name = name, x = g.x, y = g.y, z = g.z, say = say, thanks = thanks, ax = g.ax, az = g.az, ox = g.ox, oz = g.oz, island = true }
+		end
+		-- Coconut Run: a crate from the plantation back to the smoothie bar before it gets warm.
+		local c = IslandQuests.coconut()
+		table.insert(quests, {
+			id = "coconuts",
+			name = "Coconut Run",
+			secret = false,
+			giver = giver(c.giver, "Mama Mango", "We're out of coconuts! Grab a crate at the Coconut Plantation and rush it back here before it gets warm!", "Ice cold and just in time! Have a Mango Tango on me."),
+			steps = {
+				at(c.pick, "Grab a crate of coconuts at the Coconut Plantation: along the Coast Road past the Coral Sands Resort, at the 🥥 sign.", { reach = 12 }),
+				at(c.bar, "Rush the coconuts back to Mango Tango Smoothies in Port Sol before they get warm!", {
+					timed = c.time,
+					reach = 12,
+					late = "Too slow! The coconuts got warm. Back to the plantation for a cold crate.",
+				}),
+			},
+			stay = true,
+			finish = "Cold coconuts, just in time! Mama Mango pays you in coins and smoothies.",
+		})
+		-- Lost Board: Kai's lucky board, round the coast on the current, one clue at a time.
+		local b = IslandQuests.board()
+		table.insert(quests, {
+			id = "surfboard",
+			name = "Lost Board",
+			secret = false,
+			giver = giver(b.giver, "Kai", "A wave stole my lucky board at Surf Point! The current took it round the island. Help me track it down?", "My lucky board! Not a scratch on it. Surf's up, friend!"),
+			steps = {
+				at(b.lani, "Ask Lani, the lifeguard under the tower at Surf Point."),
+				at(b.bo, "Lani saw it drift west on the current. Ask old Bo, fishing off the Snapper Bay jetty."),
+				at(b.iris, "Bo saw it float past the jetty, heading north. Iris the lighthouse keeper sees the whole coast: find her at Lighthouse Point."),
+				at(b.board, "Iris spotted it from the lamp room: washed up on the beach by the Sea Stacks. Search the sand!", { hidden = true, reach = 10 }),
+			},
+			finish = "Kai's lucky board is home! He pays you a finder's fee.",
+		})
+		-- Turtle Night: after dark, on foot, three nests' hatchlings walked down to the sea.
+		local t = IslandQuests.turtles()
+		local steps: { Step } = {}
+		local NTH = { "first", "second", "last" }
+		for k = 1, 3 do
+			table.insert(steps, at(t.nests[k], if k == 1
+				then "After dark, walk to the roped-off nests at Turtle Beach. Leave your car on the road: its lights send the babies the wrong way!"
+				else `Off they swim! Now the {NTH[k]} nest: walk up to it, slowly.`, { needs = "NightWalk", reach = 8 }))
+			table.insert(steps, at(t.seas[k], "They're hatching! Walk down into the shallows and the babies will follow you.", { needs = "NightWalk", reach = 9 }))
+		end
+		table.insert(quests, {
+			id = "turtles",
+			name = "Turtle Night",
+			secret = false,
+			giver = giver(t.giver, "Tali", "The turtle eggs are hatching tonight! After dark, walk the babies down to the sea. On foot: car lights confuse them.", "Every hatchling made it to the sea. You're a turtle hero!"),
+			steps = steps,
+			finish = "Three nests of baby turtles, safe in the sea! Tali pays you from the rescue's tip jar.",
+		})
+	end
 	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
 	for _, q in Story.quests() do
 		table.insert(quests, q)
@@ -1444,6 +1514,13 @@ SideQuests.LOOKS = {
 	nightguard = { skin = "#8d5524", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#bdbdbd", hat = "flat", hatColour = "#1f2a44", beard = "#e0e0e0", glasses = true, pose = "wave" },
 	sleeper = { skin = "#ffdbac", shirt = "#cfd8dc", pants = "#1f2a44", top = "jacket", coat = "#26324d", hair = "short", hairColour = "#6d4c41", hat = "flat", hatColour = "#1f2a44", beard = "#6d4c41", pose = "sleep" },
 	mascot = { skin = "#e0ac69", shirt = "#1e3a8a", pants = "#1e3a8a", top = "hoodie", coat = "#1565c0", hair = "short", hairColour = "#3e2723", pose = "wave" },
+	-- Mango Key (shared/IslandQuests): summer clothes, shorts.
+	coconuts = { skin = "#c68642", shirt = "#ff9800", pants = "#5d4037", top = "tee", shorts = true, hair = "bun", hairColour = "#2b1d17", apron = "#2e7d32", hold = "smoothie", pose = "wave" },
+	surfboard = { skin = "#e0ac69", shirt = "#26c6da", pants = "#1565c0", top = "tee", shorts = true, hair = "curly", hairColour = "#f2c14e", pose = "wave" },
+	turtles = { skin = "#8d5524", shirt = "#43a047", pants = "#d7ccc8", top = "polo", shorts = true, hair = "ponytail", hairColour = "#1b1b1b", hat = "sun", hatColour = "#e8cf8a", hold = "clipboard", pose = "wave" },
+	lani = { skin = "#f1c27d", shirt = "#e53935", pants = "#e53935", top = "tee", shorts = true, hair = "ponytail", hairColour = "#ffd54f", hold = "binoculars", pose = "hold" },
+	bo = { skin = "#a1665e", shirt = "#f5f0e1", pants = "#455a64", top = "stripe", shorts = true, hair = "short", hairColour = "#e0e0e0", hat = "bucket", hatColour = "#6d8b3a", beard = "#e0e0e0", hold = "rod", pose = "hold" },
+	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 }
 -- The story cast's looks (shared/Story).
 for id, look in Story.LOOKS do

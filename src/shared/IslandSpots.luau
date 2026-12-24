@@ -593,6 +593,9 @@ end
 
 -- ---- Turtle Beach -------------------------------------------------------------------------------
 
+-- Turtle Beach's nests, (u, v) in its frame (shared/IslandQuests: Turtle Night hatches three).
+Spots.NESTS = { { -44, 124 }, { -26, 136 }, { 20, 128 }, { 38, 140 }, { -60, 142 }, { 58, 124 } }
+
 local function turtleBeach(F: Frame): Out
 	local out: Out = {}
 	arch(out, F, 22, 12, "TURTLE BEACH")
@@ -625,7 +628,7 @@ local function turtleBeach(F: Frame): Out
 		end
 	end
 	-- The nests: a mound each, roped off with stakes, a few eggs showing.
-	local NESTS = { { -44, 124 }, { -26, 136 }, { 20, 128 }, { 38, 140 }, { -60, 142 }, { 58, 124 } }
+	local NESTS = Spots.NESTS
 	for i, n in NESTS do
 		local u, v = n[1], n[2]
 		local g = ground(F, u, v)

@@ -23,6 +23,9 @@ end
 local Landscape = shared("Landscape")
 local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
+local Island = shared("Island")
+local IslandSpots = shared("IslandSpots")
+local IslandQuests = shared("IslandQuests")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
@@ -344,6 +347,37 @@ local function atGiver(id: string, q: any, u: number, v: number, lo: number, hi:
 	local x, z = gx + ax * u + ox * v, gz + az * u + oz * v
 	-- (Turned so its +v runs along the farm's o, into the yard.)
 	return group(id, q.id, x, q.giver.y, z, math.atan2(ox, oz), lo, hi)
+end
+
+-- A surfboard (Kai's: yellow with a red stripe), lying flat (or stood on its tail) at (u, y, v)
+-- turned by `ry`, its nose along +v. flat: lying on the sand, fin up.
+function QuestProps.surfboard(out: { Piece }, u: number, y: number, v: number, ry: number, flat: boolean)
+	local function put(n: string, s: string, a: number, b: number, c: number, w: number, h: number, d: number, col: string, o: { [string]: any }?)
+		local cr, sr = math.cos(ry), math.sin(ry)
+		local pu, pv = u + a * cr + c * sr, v - a * sr + c * cr
+		local p = add(out, n, s, pu, y + b, pv, w, h, d, col, o)
+		p.ry = (p.ry or 0) + ry
+		return p
+	end
+	if flat then
+		put("BoardBody", "Ball", 0, 0.14, 0, 1.9, 0.28, 6.6, "#ffd54f", { s = "Egg", m = "SmoothPlastic" })
+		put("BoardStripe", "Ball", 0, 0.2, 0.3, 0.5, 0.2, 5.4, "#e53935", { s = "Egg", m = "SmoothPlastic" })
+		put("BoardFin", "Block", 0, 0.55, -2.6, 0.1, 0.6, 0.7, "#263238", { m = "SmoothPlastic", lod = "fine" })
+		put("BoardWax", "Block", 0, 0.26, -0.8, 1.0, 0.04, 1.6, "#fff8e1", { m = "Fabric", lod = "fine" })
+	end
+end
+
+-- A sea turtle hatchling (about a hand long) at (u, y, v) heading `face` (y: its belly).
+function QuestProps.hatchling(out: { Piece }, u: number, y: number, v: number, face: number)
+	local fu, fv = math.sin(face), math.cos(face)
+	local su, sv = fv, -fu
+	add(out, "BabyShell", "Ball", u, y + 0.2, v, 0.8, 0.36, 1.0, "#4a5a2a", { s = "Egg", m = "SmoothPlastic", ry = face })
+	add(out, "BabyScutes", "Ball", u, y + 0.3, v, 0.55, 0.24, 0.7, "#62743a", { s = "Egg", m = "SmoothPlastic", ry = face, lod = "fine" })
+	add(out, "BabyHead", "Ball", u + fu * 0.58, y + 0.2, v + fv * 0.58, 0.3, 0.26, 0.34, "#5a5f3a", { s = "Egg", m = "SmoothPlastic", ry = face })
+	for _, e in { -1, 1 } do
+		add(out, "BabyFlipper", "Block", u + su * e * 0.5 + fu * 0.2, y + 0.1, v + sv * e * 0.5 + fv * 0.2, 0.5, 0.06, 0.24, "#3e4a24", { m = "SmoothPlastic", ry = face + e * 0.5, lod = "fine" })
+		add(out, "BabyFlipper", "Block", u + su * e * 0.3 - fu * 0.4, y + 0.1, v + sv * e * 0.3 - fv * 0.4, 0.26, 0.06, 0.18, "#3e4a24", { m = "SmoothPlastic", ry = face - e * 0.4, lod = "fine" })
+	end
 end
 
 local function build(season: string?): { Group }
@@ -1957,6 +1991,83 @@ local function build(season: string?): { Group }
 		end
 	end
 
+
+	-- Mango Key's everyday quests (shared/IslandQuests).
+	do
+		-- Coconut Run: the crate waiting in the plantation's yard (until it's picked up), packed
+		-- with coconuts in ice.
+		local q = byId.coconuts
+		local pick = q.steps[1]
+		local gc = group("coconutCrate", q.id, pick.x, pick.y, pick.z, 0.4, 0, 1)
+		local C = gc.pieces
+		add(C, "CrateBase", "Block", 0, 0.15, 0, 3.6, 0.3, 2.6, "#8d6b44", { m = "WoodPlanks" })
+		for _, e in { -1, 1 } do
+			add(C, "CrateSide", "Block", e * 1.7, 1.1, 0, 0.2, 1.9, 2.6, "#a77b4f", { m = "WoodPlanks" })
+			add(C, "CrateEnd", "Block", 0, 1.1, e * 1.2, 3.2, 1.9, 0.2, "#a77b4f", { m = "WoodPlanks" })
+			add(C, "CrateSlat", "Block", 0, 1.1, e * 1.32, 3.4, 0.35, 0.06, "#7a5236", { m = "Wood" })
+		end
+		add(C, "CrateIce", "Block", 0, 1.85, 0, 3.2, 0.4, 2.2, "#cfefff", { m = "Glass", t = 0.35 })
+		for k = 0, 5 do
+			local cu, cv = -1.05 + (k % 3) * 1.05, -0.5 + math.floor(k / 3) * 1.0
+			add(C, "CrateCoconut", "Ball", cu, 2.25, cv, 1.0, 1.0, 1.0, if k % 2 == 0 then "#6b4a28" else "#7a5a34", { m = "SmoothPlastic" })
+		end
+		add(C, "CrateFrost", "Block", 0, 2.05, 0, 3.0, 0.1, 2.0, "#ffffff", { m = "Ice", t = 0.5, lod = "fine" })
+		table.insert(out, gc)
+	end
+	do
+		-- Lost Board: Lani, old Bo and Iris along the coast, and the board on the sand by the Sea
+		-- Stacks (till it's found: Kai holds it after).
+		local q = byId.surfboard
+		local B = IslandQuests.board()
+		local names = { { "lani", "Lani", B.lani, math.pi }, { "bo", "Old Bo", B.bo, HALF_PI }, { "iris", "Iris", B.iris, math.pi } }
+		local spotOf = { lani = "surfpoint", bo = "snapperbay", iris = "lighthousepoint" }
+		for _, n in names do
+			local F = IslandSpots.frame(spotOf[n[1]])
+			local st = n[3]
+			local gr = group(`islandFolk:{n[1]}`, q.id, st.x, st.y, st.z, F.yaw + n[4], 0, DONE)
+			gr.folk = SideQuests.LOOKS[n[1]]
+			gr.name = n[2]
+			table.insert(out, gr)
+		end
+		local bd = q.steps[4]
+		local gb = group("lostBoard", q.id, bd.x, bd.y, bd.z, B.boardYaw, 0, 4)
+		QuestProps.surfboard(gb.pieces, 0, 0.1, 0, 0, true)
+		-- Seaweed caught on it, and its leash trailing on the sand.
+		for k, w in { { -0.4, 0.2, 0.5, 2.6 }, { 0.1, 0.9, -0.3, 2.2 }, { 0.5, -0.2, 0.9, 1.8 } } do
+			add(gb.pieces, "Seaweed", "Block", w[1], 0.4 + k * 0.01, w[2], 0.22, 0.06, w[4], if k == 2 then "#5b7f2e" else "#3f6b2a", { m = "Fabric", ry = w[3], lod = "fine" })
+		end
+		add(gb.pieces, "Leash", "Block", -0.2, 0.12, -3.6, 0.12, 0.08, 2.4, "#212121", { m = "Fabric", ry = 0.3, lod = "fine" })
+		table.insert(out, gb)
+		local kai = giverGroup("surfboard")
+		if kai then
+			kai.hold = { lo = DONE, hi = DONE, what = "surfboard" }
+		end
+	end
+	do
+		-- Turtle Night: at night, babies wriggling out of the nest you're heading for (client/
+		-- IslandQuests walks them down to the sea once you're there).
+		local q = byId.turtles
+		for k = 1, 3 do
+			local st = q.steps[2 * k - 1]
+			local n = IslandSpots.NESTS[IslandQuests.HATCH[k]]
+			local F = IslandSpots.frame("turtlebeach")
+			local nx, nz = IslandSpots.toWorld(F, n[1], n[2])
+			local gy = Island.sample(nx, nz).h
+			local gn = group(`hatching:{k}`, q.id, nx, gy, nz, F.yaw, 2 * k - 1, 2 * k - 1)
+			gn.night = true
+			for e = 0, 2 do
+				local a = e / 3 * math.pi * 2 + k
+				-- (On the mound: its top's 0.8 over the sand, sloping off.)
+				local r = 1.1 + (e % 2) * 0.5
+				QuestProps.hatchling(gn.pieces, math.cos(a) * r, 0.75 - r * 0.25, math.sin(a) * r, a + math.pi * 0.5)
+			end
+			for e = 0, 2 do
+				add(gn.pieces, "EggShell", "Ball", (e - 1) * 0.7, 0.85, 0.3, 0.5, 0.3, 0.5, "#f7f1e1", { m = "SmoothPlastic", s = "Egg", lod = "fine" })
+			end
+			local _ = st
+			table.insert(out, gn)
+		end
+	end
 	return out
 end
 

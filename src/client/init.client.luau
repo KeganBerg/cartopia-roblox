@@ -147,6 +147,8 @@ require(script.IslandRentals).start()
 require(script.IslandRaces).start()
 -- The jungle treehouse's zipline down to the beach on Mango Key (client/Zipline).
 require(script.Zipline).start()
+-- Turtle Night's hatchlings that follow you down Turtle Beach (client/IslandQuests).
+require(script.IslandQuests).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 -- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).

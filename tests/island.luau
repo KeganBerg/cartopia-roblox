@@ -1914,4 +1914,104 @@ return function(test)
 		end
 		assert(arches == 4 and boards == 3, `{arches} arches and {boards} boards`)
 	end)
+
+	test("island quests: Coconut Run, Lost Board and Turtle Night, givers in Port Sol, spots on the island, the usual pay", function()
+		local Quests = require("../src/shared/SideQuests")
+		local QServer = require("../src/server/SideQuests")
+		local IQ = require("../src/shared/IslandQuests")
+		local QuestProps = require("../src/shared/QuestProps")
+		local groups = QuestProps.build("summer")
+		local function onIsland(id, x, y, z, deck)
+			assert(Island.inBox(x, z), `{id}: off the island at {x}, {z}`)
+			assert(QServer.watched(x, z), `{id}: the server doesn't watch {x}, {z}`)
+			local g = Island.sample(x, z).h
+			if not deck then
+				assert(math.abs(g - y) < 1.2, `{id}: {y} isn't on the ground ({g})`)
+			end
+			-- (Nowhere deeper than wading: Turtle Night's shallows are ankle deep.)
+			assert(g > Island.WATER - 1.6, `{id}: under water ({g})`)
+		end
+		for _, id in { "coconuts", "surfboard", "turtles" } do
+			local q = Quests.byId[id]
+			assert(q and not q.secret and not q.pay and not q.prize, `{id}: an everyday quest on the usual pay`)
+			local g = q.giver
+			assert(g and g.island and g.thanks and #g.say < 160, `{id}: giver`)
+			-- On Port Sol's sidewalk, in front of its shops, clear of lamps, benches and planters.
+			assert(math.abs(g.y - Town.FLOOR) < 0.01, `{id}: the giver's not on the sidewalk`)
+			assert(Folk.clear(g.x, g.z, g.y, 1.5), `{id}: the giver stands in something`)
+			local d = Island.road(g.x, g.z, 40)
+			d = d and math.abs(d)
+			assert(d and d > Island.ROAD_HALF + 1 and d < Island.ROAD_HALF + 10, `{id}: not on the sidewalk ({d})`)
+			assert(Quests.LOOKS[id] and Quests.LOOKS[id].shorts, `{id}: no summer look`)
+			for k, st in q.steps do
+				onIsland(`{id} {k}`, st.x, st.y, st.z, id == "surfboard" and k == 2)
+				assert(#st.text > 20 and #st.text < 170, `{id} {k}: its words`)
+				assert(not string.find(st.text, "·"), `{id} {k}: a dot`)
+			end
+			local drawn = false
+			for _, gr in groups do
+				if gr.id == `giver:{id}` then
+					drawn = gr.folk ~= nil
+				end
+			end
+			assert(drawn, `{id}: the giver isn't drawn`)
+		end
+		-- Coconut Run: the crate in the plantation's yard, then a timed run back to the bar.
+		local c = Quests.byId.coconuts
+		assert(Island.plantation(c.steps[1].x, c.steps[1].z) < -3, "the pick-up isn't in the plantation's yard")
+		local t = c.steps[2].timed
+		assert(t and t >= 25 and t <= 60 and c.steps[2].needs == "Leg:coconuts" and c.stay, `the run's {t} s`)
+		local gx, gz = c.giver.x - c.steps[2].x, c.giver.z - c.steps[2].z
+		assert(math.sqrt(gx * gx + gz * gz) < 14, "the bar's drop isn't by Mama Mango")
+		-- Lost Board: each clue's person stands clear where the step is; the board on open sand.
+		local B = IQ.board()
+		for _, w in { { "lani", B.lani }, { "bo", B.bo }, { "iris", B.iris } } do
+			assert(Folk.clear(w[2].x, w[2].z, w[2].y, 1.2), `{w[1]} stands in something`)
+			local found = false
+			for _, gr in groups do
+				if gr.id == `islandFolk:{w[1]}` then
+					found = gr.folk ~= nil and gr.name ~= nil
+				end
+			end
+			assert(found, `{w[1]} isn't drawn`)
+		end
+		assert(Spots.inside("snapperbay", B.bo.x, B.bo.z) and math.abs(B.bo.y - (Island.WATER + 3.3)) < 0.01, "Bo's not on the jetty")
+		local bd = Quests.byId.surfboard.steps[4]
+		assert(bd.hidden and Island.sample(bd.x, bd.z).h > Island.WATER + 0.3 and Folk.clear(bd.x, bd.z, bd.y, 2), "the board's not on open sand")
+		-- Turtle Night: after dark and on foot only; nest, shallows, three times, then back to Tali.
+		local q = Quests.byId.turtles
+		local p = {}
+		local function at(st, flags)
+			for _, ch in Quests.move(p, st.x, st.z, st.y, flags) do
+				p[ch.id] = ch.step
+			end
+		end
+		at(q.giver, {})
+		assert(p.turtles == 1, "Tali didn't start it")
+		at(q.steps[1], { Night = true, Driving = true })
+		assert(p.turtles == 1, "moved on in a car")
+		at(q.steps[1], { NightWalk = false })
+		assert(p.turtles == 1, "moved on by day")
+		for k = 1, 6 do
+			at(q.steps[k], { NightWalk = true })
+			assert(p.turtles == k + 1, `step {k}`)
+			if k % 2 == 0 then
+				-- (The shallows below the nest, seaward of it.)
+				local n = q.steps[k - 1]
+				assert(Island.sample(q.steps[k].x, q.steps[k].z).h < Island.WATER - 0.6, `shallows {k}: not in the water`)
+				local d = math.sqrt((n.x - q.steps[k].x) ^ 2 + (n.z - q.steps[k].z) ^ 2)
+				assert(d > 15 and d < 70, `shallows {k}: {d} from its nest`)
+			end
+		end
+		at(q.giver, {})
+		assert(p.turtles == Quests.DONE, "Tali didn't finish it")
+		-- The props: detailed, small.
+		for _, gr in groups do
+			if gr.quest == "coconuts" or gr.quest == "surfboard" or gr.quest == "turtles" then
+				if not gr.folk then
+					assert(#gr.pieces >= 6 and #gr.pieces <= 60, `{gr.id}: {#gr.pieces} pieces`)
+				end
+			end
+		end
+	end)
 end

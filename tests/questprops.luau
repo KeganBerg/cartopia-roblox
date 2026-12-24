@@ -36,6 +36,10 @@ return function(test)
 				if q.id == "bunker" or q.id == "gus" then
 					continue
 				end
+				-- (Turtle Night's shallows: the hatchlings following you there are client/IslandQuests'.)
+				if q.id == "turtles" and k % 2 == 0 then
+					continue
+				end
 				local found = false
 				for _, g in groups do
 					if g.quest == q.id and (g.x - s.x) ^ 2 + (g.z - s.z) ^ 2 < (SideQuests.REACH + 14) ^ 2 then
@@ -88,8 +92,8 @@ return function(test)
 			total += #g.pieces
 		end
 		-- (Only groups within PROP_DRAW of the camera are built; the Midnight Run's arches and board
-		-- along the Old Road took it past 2,500 in 2026-12.)
-		assert(total < 3100, `{total} pieces in all`)
+		-- along the Old Road took it past 2,500 in 2026-12; Mango Key's quests, 3,100.)
+		assert(total < 3150, `{total} pieces in all`)
 	end)
 
 	-- (A sign's words go on its Front face, w by h: on a board turned edge on they'd sit on a sliver,
