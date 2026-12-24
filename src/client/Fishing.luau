@@ -914,6 +914,9 @@ function Fishing._preview(ctx: any, phase: string)
 	mode = { spot = spot, mark = spot.marks[1], markNo = 1, phase = "ready", power = 0, powerT = 0, holding = false, landing = nil, biteAt = 0, biteEnd = 0, reel = nil, fish = 0.5, fishV = 0, turnIn = 0, zone = 0.5, zoneV = 0, catchFill = 0, reelStart = 0, camT = 0 }
 	buildUi(ctx)
 	toReady()
+	if phase ~= "ready" then
+		mode.phase = if phase == "power" then "power" elseif phase == "bite" then "bite" else "reel"
+	end
 	if phase == "power" then
 		showBars(true, false)
 		ui.fill.Size = UDim2.fromScale(0.62, 1)
