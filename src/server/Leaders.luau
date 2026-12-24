@@ -180,34 +180,7 @@ end
 function Leaders.board(self: Leaders, metric: string, period: string, me: number?, stats: Stats?): ({ Row }, number?)
 	assert(table.find(Leaders.METRICS, metric), `no board {metric}`)
 	local week = if period == "week" then self.week() else nil
-	local board = Leaders._board(metric, week)
-	local now = self.clock()
-	local c = self.cache[board]
-	local rows: { Row }
-	if c and now - c.at < FRESH then
-		rows = c.value
-	else
-		rows = {}
-		for _, e in self:_sorted(board, TOP) do
-			if week and e.value <= 0 then
-				continue
-			end
-			local info = self:_getPlain("LeadersInfo", e.id)
-			if type(info) ~= "table" then
-				info = {}
-			end
-			table.insert(rows, {
-				id = e.id,
-				name = if type(info.name) == "string" then info.name else "Driver",
-				town = if type(info.town) == "string" then info.town else "A town",
-				level = tonumber(info.level) or 1,
-				value = e.value,
-				place = #rows + 1,
-				crew = if type(info.crew) == "table" and type(info.crew.tag) == "string" then info.crew else nil,
-			})
-		end
-		self.cache[board] = { at = now, value = rows }
-	end
+	local rows = self:_rows(Leaders._board(metric, week), week ~= nil)
 	local mine: number? = nil
 	if me and stats then
 		local found = false
@@ -225,6 +198,101 @@ function Leaders.board(self: Leaders, metric: string, period: string, me: number
 		end
 	end
 	return rows, mine
+end
+
+-- A board's rows with their details, read at most once a minute. gained: leave out the ones who
+-- gained nothing; decode: what a stored value means (the Depths board's).
+function Leaders._rows(self: Leaders, board: string, gained: boolean, decode: ((number) -> number)?): { Row }
+	local now = self.clock()
+	local c = self.cache[board]
+	local rows: { Row }
+	if c and now - c.at < FRESH then
+		rows = c.value
+	else
+		rows = {}
+		for _, e in self:_sorted(board, TOP) do
+			if gained and e.value <= 0 then
+				continue
+			end
+			local info = self:_getPlain("LeadersInfo", e.id)
+			if type(info) ~= "table" then
+				info = {}
+			end
+			table.insert(rows, {
+				id = e.id,
+				name = if type(info.name) == "string" then info.name else "Driver",
+				town = if type(info.town) == "string" then info.town else "A town",
+				level = tonumber(info.level) or 1,
+				value = if decode then decode(e.value) else e.value,
+				place = #rows + 1,
+				crew = if type(info.crew) == "table" and type(info.crew.tag) == "string" then info.crew else nil,
+			})
+		end
+		self.cache[board] = { at = now, value = rows }
+	end
+	return rows
+end
+
+-- The Endless Depths' Deepest Floor board (server/Depths posts to it): the deepest floor cleared,
+-- all time or this week. Among players on the same floor, whoever got there first is ahead, so the
+-- stored number is the floor with the time left over packed under it.
+local DEPTH_UNIT = 10 ^ 10
+function Leaders.depthsValue(floor: number, at: number): number
+	return floor * DEPTH_UNIT + (DEPTH_UNIT - 1 - math.clamp(math.floor(at), 0, DEPTH_UNIT - 1))
+end
+function Leaders.depthsFloor(value: number): number
+	return math.floor(value / DEPTH_UNIT)
+end
+
+-- Puts a player's floor on the board (week: that week's; nil: all time), never a lower one. True if
+-- it went up (or was there already).
+function Leaders.postDepths(self: Leaders, week: string?, userId: number, floor: number, at: number): boolean
+	if userId <= 0 or floor <= 0 then
+		return true
+	end
+	local board = Leaders._board("depths", week)
+	local v = Leaders.depthsValue(floor, at)
+	local b = self.backend
+	if not b then
+		self.mem[board] = self.mem[board] or {}
+		self.mem[board][userId] = math.max(self.mem[board][userId] or 0, v)
+		return true
+	end
+	return (pcall(function()
+		b.ordered(board):UpdateAsync(tostring(userId), function(old: any): any
+			return if type(old) == "number" and old >= v then nil else v
+		end)
+	end))
+end
+
+function Leaders.depths(self: Leaders, period: string): { Row }
+	return self:_rows(Leaders._board("depths", if period == "week" then self.week() else nil), true, Leaders.depthsFloor)
+end
+
+-- A finished week's top `n`, read fresh ({ user ids }, best first), or nil if it can't be read now.
+function Leaders.depthsTop(self: Leaders, week: string, n: number): { number }?
+	local board = Leaders._board("depths", week)
+	local out = {}
+	local b = self.backend
+	if not b then
+		for _, e in self:_sorted(board, n) do
+			table.insert(out, e.id)
+		end
+		return out
+	end
+	local ok, page = pcall(function()
+		return b.ordered(board):GetSortedAsync(false, n):GetCurrentPage()
+	end)
+	if not ok or type(page) ~= "table" then
+		return nil
+	end
+	for _, e in page do
+		local id = tonumber(e.key)
+		if id then
+			table.insert(out, id)
+		end
+	end
+	return out
 end
 
 -- The crews board (the web's Crews scope, its clan_leaderboard view): crews ranked by their members'

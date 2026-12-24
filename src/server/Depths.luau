@@ -4,6 +4,8 @@
 -- vault, keeps each player's lantern flames, checks where players are when they reach a stair, a
 -- chest, an urn or a camp (against the same layout), pays floor coins and rolls the chests, and
 -- keeps each player's record (best floor, camp, today's runs, this week's best) in "Depths_v1".
+-- It also pays the milestones (Depths.MILESTONES, once each), keeps the Deepest Floor board up to
+-- date (server/Leaders) and pays last week's top three.
 --
 -- Remote (ReplicatedStorage.Cartopia.Depths, a RemoteFunction), client -> server, returns a table:
 --   ("info")                 { unlocked, best, weekBest, camp, runs, fullRuns }
@@ -14,8 +16,9 @@
 --   ("caught", why)          a trap or a fall: one flame gone (none left: the run's over)
 --   ("camp")                 rests at the camp fire: a flame back, the camp saved
 --   ("solve", puzzleId)      a puzzle solved: its gate opens for the whole party
+--   ("board")                the Deepest Floor board's top rows: { week, all }
 --   ("leave")                back up to the vault, keeping what you found
--- And DepthsEvent (a RemoteEvent), server -> client: ({ kind = "solved" | "down" | "over", ... }).
+-- And DepthsEvent (a RemoteEvent), server -> client: ({ kind = "solved" | "down" | "over" | "milestone" | "week", ... }).
 -- Each player in a run carries the attribute "DepthsRun" = "<run>:<seed>:<lane>:<floor>:<flames>",
 -- which client/Depths follows (built floor, card, where to stand).
 
@@ -46,6 +49,8 @@ export type Deps = {
 	day: () -> string,
 	week: () -> string,
 	rand: () -> number,
+	-- Runs something without waiting for it (task.spawn).
+	later: (fn: () -> ()) -> (),
 	-- A DataStore, or nil to keep records in memory (tests).
 	store: any?,
 	-- Tells clients what changed.
@@ -54,9 +59,21 @@ export type Deps = {
 	show: (userId: number, value: string?) -> (),
 	-- The player's first run down (the Explorer's Book page), optional.
 	found: ((userId: number) -> ())?,
+	-- Pays a milestone (Depths.MILESTONES) or a week's prize ({ title, gems }) whole: true only if
+	-- all of it went in (false: nothing's marked as paid, it's tried again).
+	prize: ((userId: number, prize: any) -> boolean)?,
+	-- Puts a floor on the Deepest Floor board (week nil: all time); true if it went up.
+	post: ((week: string?, userId: number, floor: number, at: number) -> boolean)?,
+	-- Last week's key, once that week's board is final (nil just after midnight on Monday).
+	lastWeek: (() -> string?)?,
+	-- A finished week's top players, best first, or nil if the board can't be read right now.
+	top: ((week: string) -> { number }?)?,
 }
 
-type Record = { best: number, camp: number, day: string, runs: number, week: string, weekBest: number }
+-- posted, weekPosted: the floors already on the boards. paid: milestones paid ("10", "25", ...).
+-- prev, prevBest: the week before's key and best floor. claimed: the last week its prize was
+-- settled for.
+type Record = { best: number, camp: number, day: string, runs: number, week: string, weekBest: number, bestAt: number, weekAt: number, posted: number, weekPosted: number, paid: { [string]: boolean }, prev: string, prevBest: number, claimed: string }
 type Member = { flames: number, opened: { [string]: boolean }, lastCaught: number, rested: { [number]: boolean } }
 type Run = { id: number, seed: number, lane: number, floor: number, started: number, members: { [number]: Member }, floorAt: number, layout: any }
 
@@ -64,19 +81,27 @@ export type State = {
 	deps: Deps,
 	records: { [number]: Record },
 	dirty: { [number]: boolean },
+	unread: { [number]: boolean },
+	settling: { [number]: boolean },
 	runs: { [number]: Run },
 	runOf: { [number]: number },
 	nextId: number,
 }
 
 function Server.new(deps: Deps): State
-	return { deps = deps, records = {}, dirty = {}, runs = {}, runOf = {}, nextId = 1 }
+	return { deps = deps, records = {}, dirty = {}, unread = {}, settling = {}, runs = {}, runOf = {}, nextId = 1 }
 end
 
 local function clean(got: any): Record
 	local t = if type(got) == "table" then got else {}
 	local function num(v: any): number
 		return if type(v) == "number" and v == v then math.max(0, math.floor(v)) else 0
+	end
+	local paid: { [string]: boolean } = {}
+	for k, v in (if type(t.paid) == "table" then t.paid else {}) :: any do
+		if v == true then
+			paid[tostring(k)] = true
+		end
 	end
 	return {
 		best = num(t.best),
@@ -85,7 +110,58 @@ local function clean(got: any): Record
 		runs = num(t.runs),
 		week = if type(t.week) == "string" then t.week else "",
 		weekBest = num(t.weekBest),
+		bestAt = num(t.bestAt),
+		weekAt = num(t.weekAt),
+		posted = num(t.posted),
+		weekPosted = num(t.weekPosted),
+		paid = paid,
+		prev = if type(t.prev) == "string" then t.prev else "",
+		prevBest = num(t.prevBest),
+		claimed = if type(t.claimed) == "string" then t.claimed else "",
 	}
+end
+
+-- What's saved for a player; false if it couldn't be read.
+local function read(self: State, userId: number): (boolean, any)
+	if not self.deps.store then
+		return true, nil
+	end
+	return pcall(function()
+		return self.deps.store:GetAsync(`u_{userId}`)
+	end)
+end
+
+-- A record that couldn't be read when they joined: read again, and what they've done since added to
+-- it. Until that works nothing is saved over it and no prize is paid.
+local function settled(self: State, userId: number): boolean
+	if not self.unread[userId] then
+		return true
+	end
+	local ok, got = read(self, userId)
+	local r = self.records[userId]
+	if not ok or not r then
+		return false
+	end
+	local old = clean(got)
+	if old.best >= r.best then
+		r.best, r.bestAt = old.best, old.bestAt
+	end
+	r.camp = math.max(r.camp, old.camp)
+	if old.day == r.day then
+		r.runs += old.runs
+	end
+	if old.week == r.week then
+		if old.weekBest >= r.weekBest then
+			r.weekBest, r.weekAt = old.weekBest, old.weekAt
+		end
+		r.prev, r.prevBest = old.prev, old.prevBest
+	elseif old.week ~= "" then
+		r.prev, r.prevBest = old.week, old.weekBest
+	end
+	r.posted, r.weekPosted = 0, 0
+	r.paid, r.claimed = old.paid, old.claimed
+	self.unread[userId] = nil
+	return true
 end
 
 -- A player's record (read once, then kept).
@@ -94,17 +170,14 @@ function Server.record(self: State, userId: number): Record
 	if r then
 		return r
 	end
-	local got = nil
-	if self.deps.store then
-		local ok, v = pcall(function()
-			return self.deps.store:GetAsync(`u_{userId}`)
-		end)
-		if ok then
-			got = v
-		end
+	local ok, got = read(self, userId)
+	-- (Read by someone else while this waited.)
+	if self.records[userId] then
+		return self.records[userId]
 	end
-	r = clean(got)
+	r = clean(if ok then got else nil)
 	self.records[userId] = r
+	self.unread[userId] = if ok then nil else true
 	return r
 end
 
@@ -114,10 +187,16 @@ function Server.write(self: State, userId: number)
 		self.dirty[userId] = nil
 		return
 	end
+	if not settled(self, userId) then
+		return
+	end
 	self.dirty[userId] = nil
-	pcall(function()
+	local ok = pcall(function()
 		self.deps.store:SetAsync(`u_{userId}`, r)
 	end)
+	if not ok and self.records[userId] then
+		self.dirty[userId] = true
+	end
 end
 
 -- Today's and this week's counters, fresh if the day or week turned.
@@ -127,7 +206,82 @@ local function roll(self: State, r: Record)
 		r.day, r.runs = day, 0
 	end
 	if r.week ~= week then
-		r.week, r.weekBest = week, 0
+		if r.week ~= "" then
+			r.prev, r.prevBest = r.week, r.weekBest
+		end
+		r.week, r.weekBest, r.weekAt, r.weekPosted = week, 0, 0, 0
+	end
+end
+
+-- Whatever a player is owed or the boards are missing: their new best on the Deepest Floor boards,
+-- the milestones they've passed and last week's prize. Safe to call at any time: each prize is
+-- marked as paid only once all of it went in, and never paid twice.
+function Server.settle(self: State, userId: number)
+	local d = self.deps
+	if self.settling[userId] then
+		return
+	end
+	self.settling[userId] = true
+	local ok, err = pcall(function()
+		local r = Server.record(self, userId)
+		if not settled(self, userId) then
+			return
+		end
+		roll(self, r)
+		if d.post then
+			if r.best > r.posted then
+				local floor = r.best
+				if (d.post :: any)(nil, userId, floor, if r.bestAt > 0 then r.bestAt else d.now()) then
+					r.posted = floor
+					self.dirty[userId] = true
+				end
+			end
+			if r.weekBest > r.weekPosted then
+				local floor, week = r.weekBest, r.week
+				if (d.post :: any)(week, userId, floor, if r.weekAt > 0 then r.weekAt else d.now()) and r.week == week then
+					r.weekPosted = floor
+					self.dirty[userId] = true
+				end
+			end
+		end
+		if not d.prize then
+			return
+		end
+		local prize = d.prize :: any
+		for _, m in Depths.MILESTONES do
+			local key = tostring(m.floor)
+			if r.best >= m.floor and not r.paid[key] and prize(userId, m) then
+				r.paid[key] = true
+				self.dirty[userId] = true
+				Server.write(self, userId)
+				d.tell(userId, { kind = "milestone", floor = m.floor })
+			end
+		end
+		local last = d.lastWeek and (d.lastWeek :: any)()
+		if last and d.top and r.claimed ~= last then
+			if r.prev ~= last or r.prevBest <= 0 then
+				r.claimed = last
+				return
+			end
+			local top = (d.top :: any)(last)
+			if not top then
+				return
+			end
+			local place = table.find(top, userId)
+			local gems = place and Depths.WEEK_GEMS[place]
+			if not gems or prize(userId, { title = Depths.WEEK_TITLE, gems = gems, coins = 0 }) then
+				r.claimed = last
+				self.dirty[userId] = true
+				Server.write(self, userId)
+				if gems then
+					d.tell(userId, { kind = "week", place = place, gems = gems, floor = r.prevBest })
+				end
+			end
+		end
+	end)
+	self.settling[userId] = nil
+	if not ok then
+		warn("[Cartopia] Depths prizes:", err)
 	end
 end
 
@@ -298,8 +452,12 @@ function Server.floor(self: State, userId: number): { [string]: any }
 		if self.deps.pay(id, coins, 0) then
 			paid[id] = coins
 		end
-		r.best = math.max(r.best, n)
-		r.weekBest = math.max(r.weekBest, n)
+		if n > r.best then
+			r.best, r.bestAt = n, math.floor(self.deps.now())
+		end
+		if n > r.weekBest then
+			r.weekBest, r.weekAt = n, math.floor(self.deps.now())
+		end
 		self.dirty[id] = true
 	end
 	run.floor = n + 1
@@ -310,6 +468,12 @@ function Server.floor(self: State, userId: number): { [string]: any }
 		self.deps.tell(id, { kind = "down", floor = run.floor, cleared = n, coins = paid[id] or 0, secs = took })
 	end
 	showAll(self, run)
+	-- (After the new floor's shown: the prizes and the boards can take a moment.)
+	for id in table.clone(run.members) do
+		self.deps.later(function()
+			Server.settle(self, id)
+		end)
+	end
 	return { ok = true, floor = run.floor, coins = paid[userId] or 0 }
 end
 
@@ -496,6 +660,13 @@ function Server.start(remotes: Instance, deps: { [string]: any })
 		end,
 		week = deps.week,
 		rand = math.random,
+		later = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		prize = deps.prize,
+		post = deps.post,
+		lastWeek = deps.lastWeek,
+		top = deps.top,
 		store = store,
 		tell = function(userId: number, msg: { [string]: any })
 			local player = Players:GetPlayerByUserId(userId)
@@ -547,6 +718,8 @@ function Server.start(remotes: Instance, deps: { [string]: any })
 				return Server.camp(self, id)
 			elseif op == "solve" then
 				return Server.solve(self, id, arg)
+			elseif op == "board" then
+				return if deps.board then deps.board() else { ok = false }
 			elseif op == "leave" then
 				return Server.leave(self, id)
 			end
@@ -569,6 +742,7 @@ function Server.start(remotes: Instance, deps: { [string]: any })
 			Server.write(self, id)
 		end
 		self.records[id] = nil
+		self.unread[id] = nil
 	end)
 	-- Saves now and then (not on every floor: the DataStore's budget).
 	task.spawn(function()
@@ -576,6 +750,14 @@ function Server.start(remotes: Instance, deps: { [string]: any })
 			task.wait(30)
 			for id in table.clone(self.dirty) do
 				Server.write(self, id)
+			end
+			-- Prizes still owed (won before they were added, or while a save was busy), and the way
+			-- back to the seal on the Warp map for everyone it's open to.
+			for _, player in Players:GetPlayers() do
+				Server.settle(self, player.UserId)
+				if deps.pin and deps.unlocked(player.UserId) then
+					pcall(deps.pin, player)
+				end
 			end
 		end
 	end)

@@ -40,7 +40,79 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- The seal's card.
 
-local W, H = 440, 350
+local W, H = 520, 350
+local PRIZE_H = 118 -- the next prize's box
+
+-- What a milestone holds, each as its own picture with its name or amount under it: the car, the
+-- aura, the title as it's worn, the trophy, the coins, the gems.
+local function prizeRow(parent: Instance, m: any, w: number)
+	local list = {}
+	for _, k in { "car", "aura", "title", "trophy", "coins", "gems" } do
+		if m[k] then
+			table.insert(list, k)
+		end
+	end
+	local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
+	local units = 0
+	for _, k in list do
+		units += if k == "car" or k == "title" then 1.4 else 1
+	end
+	local unit = math.min(110, w / units)
+	local x = (w - unit * units) / 2
+	for _, k in list do
+		local cw = unit * (if k == "car" or k == "title" then 1.4 else 1)
+		local cell = Ui.new("Frame", { Name = `Prize_{k}`, Position = UDim2.fromOffset(x, 32), Size = UDim2.fromOffset(cw, 80), BackgroundTransparency = 1, Parent = parent })
+		x += cw
+		local mid = UDim2.new(0.5, 0, 0, 27)
+		local label = ""
+		if k == "car" then
+			local def = data.carDef(m.car)
+			label = if def then def.name else "New car"
+			local ok, vp = pcall(function()
+				local Thumb = (require :: any)(script.Parent.Parent.Thumb)
+				return Thumb.car(m.car, UDim2.fromOffset(cw - 6, 56), { color = (def.colors or { "#1a1a1a" })[1] }, nil, nil, nil, nil, nil, nil, function(model: Model)
+					local v = model:FindFirstAncestorOfClass("ViewportFrame")
+					if v then
+						Thumb.pose(v, model, { yaw = 30, pitch = 14, aspect = (cw - 6) / 56, fill = 0.98, middle = true })
+					end
+				end)
+			end)
+			if ok and vp then
+				vp.AnchorPoint = Vector2.new(0.5, 0.5)
+				vp.Position = mid
+				vp.Parent = cell
+			end
+		elseif k == "aura" then
+			local t = RollOdds.tierOf(m.aura, "auras")
+			label = `x{if t then t.luck else 1} luck`
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			local o, conn = SecretPrize.orb(cell, m.aura, 40, mid)
+			o.Destroying:Connect(function()
+				conn:Disconnect()
+			end)
+		elseif k == "title" then
+			label = "Title"
+			local words = string.upper(m.title)
+			local two = Ui.textWidth(words, 15) > cw - 24
+			local pill = Ui.new("Frame", { Name = "TitlePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = mid, Size = UDim2.fromOffset(if two then cw - 8 else Ui.textWidth(words, 15) + 26, if two then 44 else 32), BackgroundColor3 = Color3.fromHex("#0b3954"), Parent = cell }, {
+				Ui.round(),
+				Ui.stroke(2.5, Kit.GOLD),
+			})
+			Ui.text({ Text = words, TextSize = if two then 13 else 15, TextWrapped = two, TextColor3 = Color3.fromHex("#9be7ff"), Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), Parent = pill })
+		elseif k == "trophy" then
+			label = "Trophy"
+			local TrophyPic = require(script.Parent.Parent.TrophyPic) :: any
+			TrophyPic.draw(cell, m.trophy, 4, 52, mid, { tile = true, z = 4 })
+		else
+			label = fmt(m[k])
+			local Icons = require(script.Parent.Parent.Icons) :: any
+			local icon = Icons.picture(if k == "coins" then "coin" else "bucks", cell, 42)
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = mid
+		end
+		Ui.text({ Name = "Label", Text = label, TextSize = 16, Position = UDim2.fromOffset(0, 57), Size = UDim2.new(1, 0, 0, 20), Stroke = 1.5, Parent = cell })
+	end
+end
 
 function Cards.descend(info: { [string]: any }, go: (fromCamp: boolean) -> ())
 	if not ctx then
@@ -53,7 +125,9 @@ function Cards.descend(info: { [string]: any }, go: (fromCamp: boolean) -> ())
 	overlay = Kit.overlay(ctx, false, close)
 	overlay.Name = "Popup"
 	local camp = info.camp or 0
-	local h = if camp > 0 then H + 56 else H
+	local nextUp = Depths.nextMilestone(info.best or 0)
+	local extra = if nextUp then PRIZE_H + 10 else 0
+	local h = H + extra + (if camp > 0 then 56 else 0)
 	local _, face = Kit.card(overlay, W, h)
 	Kit.title(face, "THE ENDLESS DEPTHS", 18, 34)
 	-- Your bests, as big numbers.
@@ -66,12 +140,21 @@ function Cards.descend(info: { [string]: any }, go: (fromCamp: boolean) -> ())
 		Ui.text({ Name = "Label", Text = b[1], TextSize = 15, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 18), Stroke = 1.5, Parent = box })
 		Ui.text({ Name = "Value", Text = tostring(b[2]), TextSize = 38, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 44), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 2, Shadow = 3, Parent = box })
 	end
+	-- The next one-time prize, exactly what's in it.
+	if nextUp then
+		local box = Ui.new("Frame", { Name = "NextPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 162), Size = UDim2.fromOffset(W - 60, PRIZE_H), BackgroundColor3 = Ui.WHITE, Parent = face }, {
+			Ui.corner(14),
+			Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
+		})
+		Ui.text({ Name = "Head", Text = `CLEAR FLOOR {nextUp.floor} TO WIN`, TextSize = 18, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 22), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 1.5, Parent = box })
+		prizeRow(box, nextUp, W - 72)
+	end
 	-- What you win and the rules, in chips.
 	local first = Depths.floorPay(1, info.runs or 0)
-	Kit.chips(face, 166, { { text = `{fmt(first)}+ a floor`, coin = true }, { text = "Chests and urns" } }, 16)
-	Kit.chips(face, 200, { { text = "🔥🔥🔥 3 flames" }, { text = "Camp every 5 floors" } }, 16)
-	Kit.chips(face, 234, { { text = "👥 Friends on the seal come too" } }, 16)
-	local y = 276
+	Kit.chips(face, 166 + extra, { { text = `{fmt(first)}+ a floor`, coin = true }, { text = "Chests and urns" } }, 16)
+	Kit.chips(face, 200 + extra, { { text = "🔥🔥🔥 3 flames" }, { text = "Camp every 5 floors" } }, 16)
+	Kit.chips(face, 234 + extra, { { text = "👥 Friends on the seal come too" } }, 16)
+	local y = 276 + extra
 	if camp > 0 then
 		Kit.button(face, `START AT FLOOR {camp + 1}`, 0, y, W - 80, 46, "garage", function()
 			close()
@@ -211,6 +294,99 @@ function Cards.loot(loot: { [string]: any })
 	Kit.push(ctx, `depthsLoot{os.clock()}`, 5, function(done)
 		Cards.lootCard(loot, done)
 	end)
+end
+
+-- A milestone's prize (Depths.MILESTONES), once it's gone in: the secrets' prize card.
+function Cards.milestoneCard(floor: number, done: () -> ())
+	for _, m in Depths.MILESTONES do
+		if m.floor == floor then
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			SecretPrize.card(ctx, {
+				head = `FLOOR {floor} CLEARED!`,
+				name = Depths.NAME,
+				car = m.car,
+				aura = m.aura,
+				coins = m.coins,
+				gems = m.gems,
+				title = m.title,
+				trophy = m.trophy,
+				accent = if m.aura then nil elseif m.trophy then "#a878ff" else "#ffb457",
+				hero = if m.car then nil else "title",
+				heroName = "NEW TITLE",
+			}, done)
+			return
+		end
+	end
+	done()
+end
+function Cards.milestone(floor: number)
+	if ctx then
+		Kit.push(ctx, `depthsPrize{floor}`, 4, function(done)
+			Cards.milestoneCard(floor, done)
+		end)
+	end
+end
+
+-- Last week's prize for the Deepest Floor board's top three.
+function Cards.weekCard(place: number, gems: number, floor: number, done: () -> ())
+	local SecretPrize = require(script.Parent.SecretPrize) :: any
+	SecretPrize.card(ctx, {
+		head = "DEEPEST DIVERS!",
+		name = `Last week: floor {floor}`,
+		coins = 0,
+		gems = gems,
+		title = Depths.WEEK_TITLE,
+		accent = "#ffb457",
+		hero = ({ "🥇", "🥈", "🥉" })[place] or "🏅",
+		heroName = ({ "1ST PLACE", "2ND PLACE", "3RD PLACE" })[place] or "",
+	}, done)
+end
+function Cards.week(place: number, gems: number, floor: number)
+	if ctx then
+		Kit.push(ctx, "depthsWeek", 4, function(done)
+			Cards.weekCard(place, gems, floor, done)
+		end)
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The Deepest Floor board on the vault's wall (its stone and frame: shared/DepthsLook.board), drawn
+-- into `root`: this week's and the all-time top five, and what Monday pays.
+Cards.BOARD_W, Cards.BOARD_H = 640, 460
+function Cards.board(root: Instance, got: { [string]: any })
+	for _, c in root:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local gold, bone = Color3.fromHex("#ffd23f"), Color3.fromHex("#efe3c6")
+	Ui.text({ Name = "Title", Text = "DEEPEST FLOOR", TextSize = 50, TextColor3 = gold, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 56), Stroke = 2, Parent = root })
+	local cw = (Cards.BOARD_W - 60) / 2
+	for i, col in { { "THIS WEEK", got.week }, { "ALL TIME", got.all } } do
+		local f = Ui.new("Frame", { Name = `Col{i}`, Position = UDim2.fromOffset(20 + (i - 1) * (cw + 20), 74), Size = UDim2.fromOffset(cw, 292), BackgroundColor3 = Color3.fromHex("#0d0a09"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = root }, { Ui.corner(14) })
+		Ui.text({ Name = "Head", Text = col[1], TextSize = 26, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = f })
+		local rows = if type(col[2]) == "table" then col[2] else {}
+		for k = 1, 5 do
+			local r = rows[k]
+			local y = 44 + (k - 1) * 48
+			local c = if k == 1 then gold else bone
+			Ui.text({ Name = "Place", Text = tostring(k), TextSize = 28, TextColor3 = c, Position = UDim2.fromOffset(10, y), Size = UDim2.fromOffset(26, 44), Parent = f })
+			Ui.text({ Name = "Name", Text = if r then r.name else "Nobody yet", TextSize = 24, Body = true, TextColor3 = c, TextTransparency = if r then 0 else 0.5, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(44, y), Size = UDim2.new(1, -112, 0, 44), Parent = f })
+			if r then
+				Ui.text({ Name = "Floor", Text = tostring(r.value), TextSize = 32, TextColor3 = c, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -66, 0, y), Size = UDim2.fromOffset(54, 44), Parent = f })
+			end
+		end
+	end
+	-- Monday's prizes: the title, then the gems by place.
+	Ui.text({ Name = "Prizes", Text = `Every Monday the top 3 win the {Depths.WEEK_TITLE} title and`, TextSize = 21, Body = true, TextColor3 = bone, Position = UDim2.fromOffset(20, 374), Size = UDim2.new(1, -40, 0, 28), Parent = root })
+	local Icons = require(script.Parent.Parent.Icons) :: any
+	for k, gems in Depths.WEEK_GEMS do
+		local cell = Ui.new("Frame", { Name = `Gems{k}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (k - 2) * 170, 0, 406), Size = UDim2.fromOffset(150, 42), BackgroundTransparency = 1, Parent = root })
+		local icon = Icons.picture("bucks", cell, 34)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 14, 0.5, 0)
+		Ui.text({ Name = "Amount", Text = fmt(gems), TextSize = 30, TextColor3 = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -56, 1, 0), Parent = cell })
+	end
 end
 
 -- The run's end: how deep you got.

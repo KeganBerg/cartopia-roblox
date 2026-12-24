@@ -131,6 +131,8 @@ local function ask(op: string, arg: any?): { [string]: any }
 	return res
 end
 Depths.ask = ask
+-- (Set as it starts.)
+Depths.toSeal = function() end
 
 local WHY = {
 	far = "Get a little closer",
@@ -166,7 +168,36 @@ function Depths.start()
 		-- -----------------------------------------------------------------------------------
 		-- The seal in the vault.
 
+		-- The way back to it from the Warp menu (the server's put you on foot already).
+		Depths.toSeal = function()
+			-- (The walking view and the character out of the car a moment first.)
+			for _ = 1, 20 do
+				local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if player:GetAttribute("Driving") ~= true and h and not h.SeatPart then
+					break
+				end
+				task.wait(0.1)
+			end
+			CataClient.move(D.VAULT_BACK, 4, nil)
+		end
+
 		local seal: Model? = nil
+		-- The Deepest Floor board's words, fresh every minute while you're by it.
+		local boardRoot: Frame? = nil
+		local boardAt = -math.huge
+		local function boardWords()
+			local root = boardRoot
+			if not root or os.clock() - boardAt < 60 then
+				return
+			end
+			boardAt = os.clock()
+			task.spawn(function()
+				local got = ask("board")
+				if got.ok and root.Parent then
+					Cards.board(root, got)
+				end
+			end)
+		end
 		local unlocked: boolean? = nil
 		local function sealGlow()
 			if not seal then
@@ -186,7 +217,26 @@ function Depths.start()
 				if p.fine and low then
 					continue
 				end
-				make(p).Parent = m
+				local part = make(p)
+				part.Parent = m
+				if p.n == "BoardFace" then
+					local g = Instance.new("SurfaceGui")
+					g.Name = "DeepestFloor"
+					g.Face = Enum.NormalId.Back
+					g.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+					g.CanvasSize = Vector2.new(Cards.BOARD_W, Cards.BOARD_H)
+					g.LightInfluence = 0.15
+					g.Adornee = part
+					local r = Instance.new("Frame")
+					r.Name = "Root"
+					r.BackgroundTransparency = 1
+					r.Size = UDim2.fromScale(1, 1)
+					r.Parent = g
+					g.Parent = part
+					boardRoot = r
+					boardAt = -math.huge
+					Cards.board(r, {})
+				end
 			end
 			local s = D.SEAL
 			local a = anchor(m, "SealPrompt", s.x, s.y + 1.5, s.z)
@@ -818,6 +868,10 @@ function Depths.start()
 					pcall(function()
 						Sfx.play("coin", { volume = 0.4 })
 					end)
+				elseif msg.kind == "milestone" then
+					Cards.milestone(msg.floor)
+				elseif msg.kind == "week" then
+					Cards.week(msg.place, msg.gems, msg.floor)
 				elseif msg.kind == "over" then
 					local info = ask("info")
 					Cards.over(msg.floor or 1, msg.why or "left", info.best)
@@ -900,6 +954,9 @@ function Depths.start()
 				elseif not near and seal then
 					(seal :: Model):Destroy()
 					seal = nil
+					boardRoot = nil
+				elseif near then
+					boardWords()
 				end
 			end
 			if not fl or not ready or not model or not root or not humanoid then

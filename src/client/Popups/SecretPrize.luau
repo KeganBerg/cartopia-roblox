@@ -45,6 +45,8 @@ SecretPrize.EMOJI = {
 	lamplight = "🏮",
 	taillights = "🏁",
 	abyssal = "🕳️",
+	deepglow = "🔦",
+	eventhorizon = "🌌",
 	wayfinder = "🧭",
 	towncrown = "👑",
 	ev_fireworks = "🎆",
@@ -128,16 +130,29 @@ end
 
 local W_CARD = 760
 local CAR_W, CAR_H = 480, 236 -- the car's picture
-local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
-	local q = Quests.byId[id]
-	local prize = q.prize or {}
-	local pay = if bundleOnly then { coins = 0, bucks = 0 } else Quests.reward(q, level)
-	local coins = (pay.coins or 0) + (prize.coins or 0)
-	local gems = (pay.bucks or 0) + (prize.gems or 0)
+-- What a card shows: head (the banner), name (the tag under it), the prizes that went in, and for
+-- one without a car, what stands in its place: hero ("title": the title itself, big; or an emoji)
+-- and heroName (the line under it).
+export type Spec = {
+	head: string,
+	name: string,
+	car: string?,
+	aura: string?,
+	coins: number,
+	gems: number,
+	title: string?,
+	trophy: string?,
+	theme: any?,
+	accent: string?,
+	hero: string?,
+	heroName: string?,
+}
+local function card(ctx: any, prize: Spec, done: () -> ())
+	local coins, gems = prize.coins, prize.gems
 	local def = prize.car and data.carDef(prize.car)
 	local tier = prize.aura and RollOdds.tierOf(prize.aura, "auras")
-	-- The secret's own colour (its aura's): the stage glows in it and the car's name wears it.
-	local accent = Color3.fromHex(if tier and tier.color then tier.color else "#7cff3a")
+	-- The prize's own colour (its aura's): the stage glows in it and the car's name wears it.
+	local accent = Color3.fromHex(prize.accent or (if tier and tier.color then tier.color else "#7cff3a"))
 
 	-- Every reward in one row of tiles: the aura, the coins, the gems, the title, and for the
 	-- Catacombs' Hell Gate the trophy and the Inferno town theme (only when it's just been finished).
@@ -151,13 +166,13 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	if gems > 0 then
 		table.insert(tiles, "gem")
 	end
-	if q.title then
+	if prize.title and prize.hero ~= "title" then
 		table.insert(tiles, "title")
 	end
-	if not bundleOnly and prize.trophy then
+	if prize.trophy then
 		table.insert(tiles, "trophy")
 	end
-	if not bundleOnly and prize.theme then
+	if prize.theme then
 		table.insert(tiles, "theme")
 	end
 
@@ -174,7 +189,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	local holder = Ui.new("Frame", { Name = "PrizeFit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, math.floor(RIBBON * fit / 2)), Size = UDim2.fromOffset(W, h), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay })
 	Ui.new("UIScale", { Scale = fit, Parent = holder })
 	-- The gold frame, standing on its darker side.
-	local card, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = holder }, {
+	local box, face = Ui.shadowed({ Name = "Prize", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, h), ZIndex = 2, Parent = holder }, {
 		radius = 30,
 		drop = 10,
 		color = Ui.WHITE,
@@ -183,7 +198,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		class = "TextButton",
 	})
 	face.Selectable = false
-	Kit.popIn(card)
+	Kit.popIn(box)
 
 	-- The stage inside it: deep and glowing in the secret's colour, rays turning behind the car.
 	local stage = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -16), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = face }, {
@@ -194,7 +209,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	bg:show({ rank = "mythic", color = accent })
 
 	-- The heading on an orange banner across the top edge.
-	local head = if bundleOnly then "PRIZE UPGRADE!" else "SECRET SOLVED!"
+	local head = prize.head
 	local bw = math.max(360, Ui.textWidth(head, 42) + 90)
 	local _, banner = Ui.shadowed({ Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -RIBBON), Size = UDim2.fromOffset(bw, 70), ZIndex = 6, Parent = face }, {
 		radius = 18,
@@ -211,7 +226,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 	outlined(banner, head, 42, { Name = "Title", Size = UDim2.fromScale(1, 1), ZIndex = 7 })
 
 	-- The secret's name on a dark tag under the banner.
-	local qn = string.upper(q.name)
+	local qn = string.upper(prize.name)
 	local qw = math.min(W - 120, Ui.textWidth(qn, 20) + 56)
 	local tag = Ui.new("Frame", { Name = "Quest", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(qw, 34), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = face }, {
 		Ui.corner(17),
@@ -257,6 +272,23 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		piFace.ZIndex = 4
 		Ui.gradient("#ff7a3d", "#e8480f").Parent = piFace
 		outlined(piFace, piText, 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
+	elseif prize.hero then
+		if prize.hero == "title" then
+			-- The title itself, as it shows over your head, big.
+			local words = string.upper(prize.title or "")
+			local size = 64
+			while size > 30 and Ui.textWidth(words, size) > CAR_W - 80 do
+				size -= 2
+			end
+			local pill = Ui.new("Frame", { Name = "HeroTitle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(Ui.textWidth(words, size) + 90, size + 48), BackgroundColor3 = Color3.fromHex("#0b3954"), ZIndex = 4, Parent = carBox }, {
+				Ui.round(),
+				Ui.stroke(5, Kit.GOLD),
+			})
+			outlined(pill, words, size, { TextColor3 = Color3.fromHex("#9be7ff"), StrokeColor = Color3.fromHex("#06202f"), Size = UDim2.fromScale(1, 1), ZIndex = 5 })
+		else
+			Ui.text({ Name = "Hero", Text = prize.hero, TextSize = 150, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = carBox })
+		end
+		outlined(face, prize.heroName or "", 40, { Name = "HeroName", TextColor3 = accent, Position = UDim2.fromOffset(20, 322), Size = UDim2.new(1, -40, 0, 50) })
 	else
 		-- (Its model isn't in this build yet.)
 		Ui.text({ Text = "🚗", TextSize = 110, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = carBox })
@@ -308,7 +340,7 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 			label = Ui.commas(gems)
 		elseif kind == "title" then
 			-- The title as it shows over your head.
-			local words = string.upper(q.title)
+			local words = string.upper(prize.title or "")
 			local size = 17
 			while size > 13 and Ui.textWidth(words, size) > tw - 34 do
 				size -= 1
@@ -362,6 +394,25 @@ local function show(ctx: any, id: string, bundleOnly: boolean, level: number, do
 		end
 		Juice.celebrate(2)
 	end)
+end
+SecretPrize.card = card
+
+-- A secret's card: what quest `id` paid at `level`.
+local function show(ctx: any, id: string, bundleOnly: boolean, level: number, done: () -> ())
+	local q = Quests.byId[id]
+	local prize = q.prize or {}
+	local pay = if bundleOnly then { coins = 0, bucks = 0 } else Quests.reward(q, level)
+	card(ctx, {
+		head = if bundleOnly then "PRIZE UPGRADE!" else "SECRET SOLVED!",
+		name = q.name,
+		car = prize.car,
+		aura = prize.aura,
+		coins = (pay.coins or 0) + (prize.coins or 0),
+		gems = (pay.bucks or 0) + (prize.gems or 0),
+		title = q.title,
+		trophy = if bundleOnly then nil else prize.trophy,
+		theme = if bundleOnly then nil else prize.theme,
+	}, done)
 end
 SecretPrize.show = show
 

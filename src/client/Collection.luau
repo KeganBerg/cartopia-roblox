@@ -28,6 +28,20 @@ local PER_ROW = 5
 
 -- The cars won in the Catacombs, under the sewer maze (shared/SideQuests).
 local CATACOMBS: { [string]: boolean } = { bonecrusher = true, hellhound = true }
+-- The Endless Depths' milestone cars: the floor that wins each (shared/Depths.MILESTONES).
+local DEPTHS: { [string]: number } = {}
+do
+	local ok, Depths = pcall(function()
+		return require(ReplicatedStorage.Shared:WaitForChild("Depths")) :: any
+	end)
+	if ok then
+		for _, m in Depths.MILESTONES do
+			if m.car then
+				DEPTHS[m.car] = m.floor
+			end
+		end
+	end
+end
 -- Every other secret's prize car (shared/SideQuests prize.car; Kegan's OP secret prizes).
 local SECRETS: { [string]: boolean } = {}
 do
@@ -49,6 +63,8 @@ local function source(def: any, restoParts: { string }): ({ Kit.Item }, string, 
 		return { { kind = "flag", text = `SEASON {def.season}` } }, "#e8f5e9", "#1b5e20"
 	elseif def.secret then
 		return { { kind = "parts", text = `{#resto.piecesOf(restoParts, def.id)}/{resto.PIECE_COUNT}` } }, "#e0f7fa", "#006064"
+	elseif DEPTHS[def.id] then
+		return { { kind = "star", text = `FLOOR {DEPTHS[def.id]}` } }, "#1c0c2e", "#c9a6ff"
 	elseif CATACOMBS[def.id] then
 		-- The Catacombs' prizes (shared/SideQuests cata2, cata4): deep under the sewer.
 		return { { kind = "star", text = "SECRET" } }, "#2a1210", "#ffb04a"
@@ -73,6 +89,9 @@ end
 
 -- Where to find a car, in words (a toast when it can't be opened here).
 function Collection.where(def: any): string
+	if DEPTHS[def.id] then
+		return `The Endless Depths, floor {DEPTHS[def.id]}`
+	end
 	if CATACOMBS[def.id] then
 		return "A secret, deep under the sewer"
 	end

@@ -59,6 +59,28 @@ function Depths.floorPay(n: number, runsToday: number): number
 	return if runsToday > Depths.FULL_RUNS then math.floor(full / 2) else full
 end
 
+-- One-time prizes for clearing a floor for the first time (server/Depths pays them, Popups/
+-- DepthsCards shows them). Cars: tools/rollcars; auras: RollOdds.SECRET_AURAS; trophies:
+-- EventDefs.SPECIAL.
+Depths.MILESTONES = {
+	{ floor = 10, title = "Delver", coins = 25000, gems = 250 },
+	{ floor = 25, car = "gravewalker", aura = "deepglow", coins = 250000, gems = 2500 },
+	{ floor = 50, car = "abysswraith", title = "Lord of the Depths", trophy = "abyss", coins = 500000, gems = 5000 },
+	{ floor = 100, car = "endless", aura = "eventhorizon", title = "Bottomless", trophy = "endless", coins = 1000000, gems = 10000 },
+} :: { { floor: number, title: string?, car: string?, aura: string?, trophy: string?, coins: number, gems: number } }
+-- The next one for a player whose best floor is `best` (nil: they have them all).
+function Depths.nextMilestone(best: number): any?
+	for _, m in Depths.MILESTONES do
+		if best < m.floor then
+			return m
+		end
+	end
+	return nil
+end
+-- The Deepest Floor board's weekly prizes: gems by place, and the title for each of them.
+Depths.WEEK_GEMS = { 1500, 1000, 500 }
+Depths.WEEK_TITLE = "Deepest Diver"
+
 -- An urn's coins (a little something in every loot room).
 function Depths.urnPay(n: number): number
 	return 100 + 20 * math.max(1, math.floor(n))
@@ -190,6 +212,10 @@ do
 	Depths.SEAL = { x = x, y = y, z = z }
 	local bx, by, bz = Cata.W(4, 326.5, 12, 147)
 	Depths.VAULT_BACK = { x = bx, y = by + 3, z = bz, yaw = math.atan2(-(x - bx), -(z - bz)) + math.pi }
+	-- The Deepest Floor board: on the wall behind the seal, facing into the vault.
+	-- (x 317: the gate's own rock stands a stud into the room there.)
+	local wx, wy, wz = Cata.W(4, 317, 12, 138.5)
+	Depths.BOARD = { x = wx, y = wy, z = wz, yaw = HALF_PI }
 end
 Depths.SEAL_R = 3.4
 

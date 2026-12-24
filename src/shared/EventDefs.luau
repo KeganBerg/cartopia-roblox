@@ -305,6 +305,9 @@ end
 EventDefs.SPECIAL = {
 	ironskull = { trophy = "Iron Skull", color = "#d6d0c4", dark = "#2b2724", at = "The Catacombs" },
 	hellfire = { trophy = "Hellfire Trophy", color = "#ff5a1f", dark = "#3a0a06", at = "The Catacombs" },
+	-- The Endless Depths' floors 50 and 100 (shared/Depths.MILESTONES; Kegan's OK 2026-12-23).
+	abyss = { trophy = "Abyss Trophy", color = "#8f5bff", dark = "#160a2c", at = "The Endless Depths" },
+	endless = { trophy = "Endless Trophy", color = "#ffb93f", dark = "#0b1024", at = "The Endless Depths" },
 	toptown = { trophy = "Top Town Trophy", color = "#ffc93a", dark = "#14246b", at = "Top Towns" },
 } :: { [string]: { trophy: string, color: string, dark: string, at: string } }
 

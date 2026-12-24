@@ -1099,6 +1099,58 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.5, colors = { "#efe0ff", "#b45bff", "#14061f" } },
 	},
+	-- The Endless Depths' floor 25 (shared/Depths.MILESTONES): Deep Glow. The light things make
+	-- where no sun has been: a sea-green glow breathing round you, glowing spores drifting up and
+	-- winking out, little jellyfish lights pulsing round you and a ring of phosphor underfoot.
+	deepglow = {
+		colors = { "#d8fff0", "#2fe6b0", "#0a3a4a" },
+		blurb = "Deep Glow: cave spores drifting up round you, sea-green light breathing and jellyfish lights circling",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0.2, 0), tex = GLOW, rate = 1.6, life = { 2, 2.6 }, speed = { 0, 0 }, size = { 5, 7.4 }, light = 0.4, colors = { "#2fe6b0", "#1a8fa8" }, locked = true },
+			-- Spores: slow, rising, winking.
+			{ at = V(0, -1.4, 0), tex = GLOW, rate = 9, life = { 2, 3 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.34, 0.34 }, sizeKeys = TWINKLE, accel = V(0, 0.7, 0), drag = 0.6, light = 1, colors = { "#d8fff0", "#2fe6b0" } },
+			{ at = V(0, FEET + 0.2, 0), tex = STAR, rate = 3, life = { 1.4, 2 }, speed = { 0.4, 0.9 }, spread = 60, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, accel = V(0, 0.9, 0), light = 1, colors = { "#ffffff", "#8affd6" } },
+			flatRing(FEET + 0.06, 2.7, { "#d8fff0", "#2fe6b0" }, 0.8),
+			disc({ "#1a8fa8" }, 7.5, 0.45),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.22, colors = { "#d8fff0", "#1a8fa8" }, spin = 0.25 },
+		},
+		orbits = {
+			{ n = 3, r = 2.4, y = 0.2, speed = 0.45, tilt = 12, emit = comet({ "#d8fff0", "#2fe6b0" }, 1, 1.2) },
+		},
+		trail = { width = 3.2, life = 1.4, colors = { "#d8fff0", "#2fe6b0", "#0a3a4a" } },
+	},
+	-- The Endless Depths' floor 100: Event Horizon. You at the middle of a black hole's ring: a
+	-- bright golden disc of light tilted round you, a second thinner one across it, sparks pulled in
+	-- from all sides toward your feet, a dark pool under you and two comets falling round and round.
+	eventhorizon = {
+		colors = { "#fff4dc", "#ffb457", "#1a0a2a" },
+		blurb = "Event Horizon: a black hole's burning ring tilted round you, sparks pulled in from the dark on every side",
+		icon = GLOW,
+		emit = {
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 6, 7.6 }, light = 0.45, colors = { "#ff9a3c", "#5a2a9a" }, locked = true },
+			-- The dark at its heart, pooling at your feet.
+			{ at = V(0, FEET + 0.1, 0), tex = SMOKE, rate = 4, life = { 1.6, 2.2 }, speed = { 0.2, 0.5 }, spread = 80, size = { 2.6, 3.8 }, light = 0.05, colors = { "#2a1040", "#0a0414" } },
+			-- Sparks falling in.
+			{ at = V(0, 3, 0), tex = STAR, rate = 7, life = { 1.1, 1.6 }, speed = { 0.4, 1.2 }, spread = 180, size = { 0.36, 0.36 }, sizeKeys = TWINKLE, accel = V(0, -4, 0), light = 1, colors = { "#ffffff", "#ffd08a" } },
+			{ at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.8, 1.2 }, speed = { 0.6, 1.6 }, spread = 180, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff4dc", "#b98aff" } },
+			flatRing(FEET + 0.06, 3, { "#fff4dc", "#ffb457" }, 0.9),
+			disc({ "#2a1040" }, 8.5, 0.55),
+		},
+		rings = {
+			{ y = 0, r = 3, width = 0.42, colors = { "#fff4dc", "#ff9a3c" }, tilt = 18, spin = 1.1 },
+			{ y = 0, r = 2.5, width = 0.16, colors = { "#ffd08a", "#b98aff" }, tilt = 22, spin = -1.5 },
+			{ y = FEET + 0.05, r = 3.1, width = 0.2, colors = { "#ffb457", "#5a2a9a" }, spin = 0.4 },
+		},
+		orbits = {
+			{ n = 2, r = 2.8, y = 0, speed = 1.7, tilt = 18, emit = comet({ "#ffffff", "#ffb457" }, 1, 1.1) },
+			{ n = 1, r = 2, y = -0.7, speed = -1.3, tilt = -14, emit = comet({ "#efe0ff", "#b98aff" }, 0.8, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.3, colors = { "#fff4dc", "#ffb457" } } },
+		trail = { width = 3.6, life = 1.6, colors = { "#fff4dc", "#ffb457", "#3a1460" } },
+	},
 	-- The Daily Rewards streak's (shared/LoginRewards, 14 days in a row): Streak Flame. A hot
 	-- white-gold core with flames turning pink at the tips, flame tongues spiralling up round you
 	-- like a streak counter climbing, sparks rising, and a two-tone ring underfoot. Pink-tipped so

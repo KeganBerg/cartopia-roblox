@@ -1326,6 +1326,35 @@ end
 -- The seal in the Hell Gate's vault: a round stone set in the floor, bound with iron, a skull on
 -- it looking up, cracks across it (glowing once you may go down: client/Depths).
 
+-- The Deepest Floor board on the wall behind the seal: a slab of dark stone in an iron-bound frame
+-- under a skull, a candle bracket either side (its words: client/Depths on the "BoardFace" piece).
+Look.BOARD_W, Look.BOARD_H = 9.6, 6.9
+function Look.board(out: { Piece })
+	local b = Depths.BOARD
+	local f = frame(b.x, b.y, b.z, b.yaw)
+	local w, h, cy = Look.BOARD_W, Look.BOARD_H, 6.4
+	put(out, f, "BoardStone", "Block", 0, cy, 0.25, w + 0.5, h + 0.5, 0.5, "#2a2320", "Slate", {})
+	put(out, f, "BoardFace", "Block", 0, cy, 0.54, w, h, 0.08, "#1c1715", "Slate", {})
+	for _, e in { -1, 1 } do
+		put(out, f, "BoardPost", "Block", e * (w / 2 + 0.35), cy, 0.35, 0.7, h + 1.5, 0.7, "#4a4038", "Slate", {})
+		put(out, f, "BoardRail", "Block", 0, cy + e * (h / 2 + 0.35), 0.35, w + 0.1, 0.7, 0.6, "#4a4038", "Slate", {})
+		for _, v in { -1, 1 } do
+			put(out, f, "BoardClamp", "Block", e * (w / 2 + 0.35), cy + v * (h / 2 + 0.35), 0.4, 0.95, 0.95, 0.8, "#2c2a28", "Metal", {})
+			put(out, f, "BoardRivet", "Ball", e * (w / 2 + 0.35), cy + v * (h / 2 + 0.35), 0.82, 0.3, 0.3, 0.2, "#7a736a", "Metal", { fine = true })
+		end
+		put(out, f, "BoardBand", "Block", e * (w / 2 + 0.35), cy, 0.38, 0.8, 0.45, 0.76, "#2c2a28", "Metal", { fine = true })
+		-- The candles: an iron arm, a drip dish, three candles burning.
+		local cx = e * (w / 2 + 0.35)
+		put(out, f, "CandleArm", "Block", cx, cy - 2.3, 1.15, 0.18, 0.18, 1.1, "#24211e", "Metal", {})
+		put(out, f, "CandleDish", "Cylinder", cx, cy - 2.15, 1.6, 0.14, 1.1, 1.1, "#2c2a28", "Metal", { rz = HALF_PI })
+		for k, c in { { 0, 0, 0.9 }, { -0.3, 0.15, 0.6 }, { 0.28, 0.18, 0.45 } } do
+			put(out, f, "Candle", "Cylinder", cx + c[1], cy - 2.08 + c[3] / 2, 1.6 + c[2], c[3], 0.24, 0.24, "#d8cba8", "SmoothPlastic", { rz = HALF_PI, fine = k > 1 })
+			put(out, f, "CandleFlame", "Ball", cx + c[1], cy - 2 + c[3] + 0.12, 1.6 + c[2], 0.14, 0.28, 0.14, "#ffc46b", "Neon", { fine = k > 1, light = if k == 1 then { colour = "#ffb060", range = 9, brightness = 0.7 } else nil })
+		end
+	end
+	Cata.skull(out, f, 0, cy + h / 2 + 0.95, 0.75, 1.3, BONE_OLD, 0, false)
+end
+
 function Look.seal(): { Piece }
 	local out: { Piece } = {}
 	local s = Depths.SEAL
@@ -1354,6 +1383,7 @@ function Look.seal(): { Piece }
 		put(out, f, "SealCrack", "Block", math.cos(a) * (1 + len / 2), 0.41, math.sin(a) * (1 + len / 2), len, 0.02, 0.14, "#1a1410", "SmoothPlastic", { ry = -a })
 	end
 	tagFrom(out, from, "dseal")
+	Look.board(out)
 	Cata.skull(out, f, 0, 0.75, 0, 1.4, BONE_OLD, 0, false)
 	local sk = out[#out]
 	-- (Lying face up: the skull turned back onto the stone.)
