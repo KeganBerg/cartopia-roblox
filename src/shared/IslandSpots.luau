@@ -228,7 +228,7 @@ local function arch(out: Out, F: Frame, v: number, w: number, text: string)
 	b.text, b.tc, b.ts, b.font, b.both = text, "#6b3f1d", "none", "LuckiestGuy", true
 	-- The hood: thatch sloping both ways over the beam.
 	for _, e in { -1, 1 } do
-		local p = Kit.box(out, "ArchThatch", "Block", 0, g + 14.6, v + e * 1.1, w + 6, 0.5, 2.8, THATCH, "Grass", { lod = "near" })
+		local p = Kit.box(out, "ArchThatch", "Block", 0, g + 13.95, v + e * 1.1, w + 6, 0.5, 2.8, THATCH, "Grass", { lod = "near" })
 		p.rx = e * 0.45
 	end
 end
@@ -251,7 +251,7 @@ local function roof(out: Out, u: number, v: number, w: number, d: number, eave: 
 		g2.ry = sx * HALF_PI
 		if thatch then
 			-- The ragged fringe along the eave.
-			Kit.box(out, "ThatchFringe", "Block", u + sx * (run - 0.2), eave - run * math.tan(pitch) + rise - 0.1 - over * math.tan(pitch) + 0.2, v, 0.5, 1.1, d + over * 2, THATCH_DARK, "Grass", { lod = "fine" })
+			Kit.box(out, "ThatchFringe", "Block", u + sx * (run - 0.2), eave - over * math.tan(pitch) - 0.2, v, 0.5, 1.1, d + over * 2, THATCH_DARK, "Grass", { lod = "fine" })
 		end
 	end
 	Kit.box(out, "RoofRidge", "Block", u, top + 0.55, v, if thatch then 1.6 else 0.8, 0.6, d + over * 2 + 0.2, if thatch then THATCH_DARK else col, mat, { lod = "near" })
@@ -276,7 +276,7 @@ local function hut(out: Out, u: number, v: number, w: number, d: number, y: numb
 	end
 	Kit.box(out, "HutDoorFrame", "Block", u, y + 8.3, dv + doorSide * 0.05, DOOR + 0.9, 0.5, 0.4, trim, "Wood", { lod = "near" })
 	Kit.box(out, "HutDoor", "Block", u - DOOR / 4, y + 4, dv - doorSide * 0.05, DOOR / 2, 8, 0.25, "#3b2a1c", "WoodPlanks", { lod = "near" })
-	Kit.box(out, "HutInside", "Block", u + DOOR / 4, y + 4, dv - doorSide * 0.45, DOOR / 2, 8, 0.1, "#2a2420", "SmoothPlastic", { lod = "near" })
+	Kit.box(out, "HutInside", "Block", u + DOOR / 4 - 0.15, y + 4, dv - doorSide * 0.45, DOOR / 2 - 0.3, 8, 0.1, "#2a2420", "SmoothPlastic", { lod = "near" })
 	local leaf = Kit.box(out, "HutDoorOpen", "Block", u + DOOR / 2 - 0.15, y + 4, dv - doorSide * (DOOR / 4 + 0.4), 0.25, 8, DOOR / 2, "#3b2a1c", "WoodPlanks", { lod = "near" })
 	leaf.n = "HutDoorOpen"
 	-- The back and the sides.
@@ -293,7 +293,7 @@ local function hut(out: Out, u: number, v: number, w: number, d: number, y: numb
 	-- Corner posts.
 	for _, a in { -1, 1 } do
 		for _, b in { -1, 1 } do
-			Kit.box(out, "HutCorner", "Block", u + a * (w / 2 - 0.2), y + H / 2, v + b * (d / 2 - 0.2), 0.8, H, 0.8, trim, "Wood", { lod = "near" })
+			Kit.box(out, "HutCorner", "Block", u + a * (w / 2 - 0.1), y + H / 2 + 0.025, v + b * (d / 2 - 0.1), 0.9, H + 0.15, 0.9, trim, "Wood", { lod = "near" })
 		end
 	end
 	roof(out, u, v, w + 0.4, d + 0.4, y + H, roofCol, wall, thatch)
@@ -309,10 +309,10 @@ end
 -- A gull standing at (u, y, v) facing `face`.
 local function gull(out: Out, u: number, y: number, v: number, face: number)
 	local fu, fv = math.sin(face), math.cos(face)
-	Kit.box(out, "Gull", "Ball", u, y + 0.6, v, 0.8, 0.75, 1.4, WHITE, "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "GullWing", "Ball", u, y + 0.75, v, 0.9, 0.35, 1.3, "#9aa3a8", "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "GullHead", "Ball", u + fu * 0.6, y + 1.1, v + fv * 0.6, 0.5, 0.5, 0.55, WHITE, "SmoothPlastic", { lod = "fine" })
-	Kit.box(out, "GullBeak", "Block", u + fu * 0.95, y + 1.05, v + fv * 0.95, 0.12, 0.12, 0.4, "#f6c445", "SmoothPlastic", { lod = "fine", ry = face })
+	Kit.box(out, "BirdGull", "Ball", u, y + 0.6, v, 0.8, 0.75, 1.4, WHITE, "SmoothPlastic", { lod = "fine", ry = face })
+	Kit.box(out, "BirdWing", "Ball", u, y + 0.75, v, 0.9, 0.35, 1.3, "#9aa3a8", "SmoothPlastic", { lod = "fine", ry = face })
+	Kit.box(out, "BirdHead", "Ball", u + fu * 0.6, y + 1.1, v + fv * 0.6, 0.5, 0.5, 0.55, WHITE, "SmoothPlastic", { lod = "fine" })
+	Kit.box(out, "BirdBeak", "Block", u + fu * 0.95, y + 1.05, v + fv * 0.95, 0.12, 0.12, 0.4, "#f6c445", "SmoothPlastic", { lod = "fine", ry = face })
 end
 
 -- Dune grass: a tuft of thin blades leaning about.
@@ -472,6 +472,10 @@ local function palmBeach(F: Frame): Out
 		end
 		local menu = Kit.box(out, "BarMenu", "Block", bu + 9.6, top + 5.5, bv + 6.8, 0.3, 3, 2.4, "#2b2f33", "Slate", { lod = "fine" })
 		menu.ry = 0
+		-- Beams along the post tops carry the roof's gable ends.
+		for _, b in { -1, 1 } do
+			Kit.box(out, "BarBeam", "Block", bu, top + 10.05, bv + b * 7.3, 20.4, 1, 1.4, "#a8844e", "Wood", { lod = "near" })
+		end
 		roof(out, bu, bv, 22, 16, top + 10.5, THATCH, "#c9a46a", true)
 		local sign = Kit.box(out, "BarSign", "Block", bu, top + 9.4, bv + 8.4, 13, 2, 0.3, "#3a8f5a", "Wood", { lod = "near" })
 		sign.text, sign.tc, sign.ts, sign.font = "COCONUT SHACK", "#fff3c4", "none", "LuckiestGuy"
@@ -889,11 +893,11 @@ local function lighthousePoint(F: Frame): Out
 	do
 		local hu, hv = -14, 170
 		hut(out, hu, hv, 12, 12, T + 0.4, "#f7f5ef", "#d32f2f", "#c0392b", false, -1, nil)
-		Kit.box(out, "Chimney", "Block", hu + 3, T + 16, hv + 3, 1.8, 5, 1.8, "#a39788", "Slate", { lod = "near" })
-		Kit.bench(out, hu + 4.6, T + 0.4, hv - 7.6, math.pi)
+		Kit.box(out, "Chimney", "Block", hu + 3, T + 12.4, hv + 3, 1.8, 5, 1.8, "#a39788", "Slate", { lod = "near" })
+		Kit.bench(out, hu + 4.6, T, hv - 7.6, math.pi)
 		Kit.barrel(out, hu - 7.5, T + 0.4, hv - 4, "#2f6fb5")
 		Kit.box(out, "Mailbox", "Block", hu - 2, T + 3.8, hv - 9, 1.2, 1, 1.8, "#d32f2f", "Metal", { lod = "fine" })
-		Kit.post(out, "MailPost", hu - 2, T + 0.4, hv - 9, 3.3, 0.3, WHITE, "Wood", { lod = "fine" })
+		Kit.post(out, "MailPost", hu - 2, T, hv - 9, 3.7, 0.3, WHITE, "Wood", { lod = "fine" })
 	end
 	-- On the top: the keeper's garden (rows of greens inside a little fence), a washing line, a flag,
 	-- an old anchor, benches facing the sea, lanterns along the path.
@@ -1017,6 +1021,7 @@ local function snapperBay(F: Frame): Out
 		end
 		local scale = Kit.box(out, "FishScale", "Block", mu, JETTY + 3.6, mv - 6.8, 1.2, 1.2, 1, "#cfd6dc", "Metal", { lod = "fine" })
 		scale.n = "FishScale"
+		Kit.post(out, "FishScaleStand", mu, JETTY, mv - 6.8, 3.05, 0.4, "#8a8f94", "Metal", { lod = "fine" })
 		Kit.crates(out, mu + 11, JETTY, mv + 1, 3, 41)
 		Kit.barrel(out, mu - 12, JETTY, mv - 2, "#5a7a5a")
 		Kit.barrel(out, mu - 12, JETTY, mv + 1.5, nil)
@@ -1055,6 +1060,7 @@ local function snapperBay(F: Frame): Out
 		end
 		Kit.box(out, "RackLine", "Block", ru, rg + 5, rv, 8.4, 0.15, 0.15, ROPE, "Fabric", { lod = "fine" })
 		for f = 0, 5 do
+			Kit.box(out, "FishString", "Block", ru - 3 + f * 1.2, rg + 4.6, rv, 0.06, 0.7, 0.06, ROPE, "Fabric", { lod = "fine" })
 			Kit.box(out, "DryingFish", "Ball", ru - 3 + f * 1.2, rg + 4.1, rv, 0.4, 1.6, 0.7, "#c9b48a", "SmoothPlastic", { lod = "fine" })
 		end
 		local pu, pv = 16, 112
@@ -1146,7 +1152,7 @@ local function coralSands(F: Frame): Out
 			local v = if side < 0 then HOTEL_V0 - 0.05 else vF + 0.05
 			Kit.box(out, "LobbyGlass", "Block", 0, floor + 5, v, lw - 1, 9, 0.2, "#3f6f86", "Glass", { lod = "near", t = 0.15, lamp = "#ffe7b8" })
 			for k = 0, 6 do
-				Kit.box(out, "LobbyMullion", "Block", -lw / 2 + 0.5 + k * (lw - 1) / 6, floor + 5, v + side * 0.1, 0.4, 9, 0.3, TRIM, "Metal", { lod = "fine" })
+				Kit.box(out, "LobbyMullion", "Block", -lw / 2 + 0.5 + k * (lw - 1) / 6, floor + 6, v + side * 0.1, 0.4, 7, 0.3, TRIM, "Metal", { lod = "fine" })
 			end
 		end
 		Kit.box(out, "PorteCochere", "Block", 0, floor + 10.4, HOTEL_V0 - 7, 26, 1, 14, TRIM, "Concrete", { lod = "both" })
@@ -1281,6 +1287,9 @@ local function surfPoint(F: Frame): Out
 			local rv = sv + 6.5
 			Kit.box(out, "BoardRack", "Block", ru, top + 1.3, rv, 9, 0.4, 1.6, WOOD_DARK, "Wood", { lod = "near" })
 			Kit.box(out, "BoardRackTop", "Block", ru, top + 4.4, rv - 0.6, 9, 0.4, 0.4, WOOD_DARK, "Wood", { lod = "near" })
+			for _, e in { -1, 1 } do
+				Kit.post(out, "BoardRackPost", ru + e * 4.3, top, rv - 0.4, 4.6, 0.5, WOOD_DARK, "Wood", { lod = "near" })
+			end
 			for e = 0, 3 do
 				surfboard(out, ru - 3.3 + e * 2.2, top + 0.2, rv, 0, -0.12, r * 5 + e)
 			end
