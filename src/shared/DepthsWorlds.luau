@@ -363,7 +363,7 @@ local function capOf(r: number): any
 	return CAPS[if r < 0.5 then 1 elseif r < 0.8 then 2 else 3]
 end
 local EARTH, ROOT = "#54483a", "#5e4a34"
-local STALK, STALK_DARK = "#d9cfae", "#b3a582"
+local STALK, STALK_DARK = "#b9ad88", "#9a8d6b"
 
 -- A mushroom standing at (x, y, z), growing along m's upright, h tall with a cap w wide. "giant":
 -- a stalk with a bulb and a ring, a domed cap on a glowing underside, spots; "mid": the same
@@ -1062,7 +1062,7 @@ local function keeper(out: { Piece }, th: any, f: Frame, a: number, l: number)
 	put(out, f, "KeeperCrownDisc", "Cylinder", a, 8.75, l + 0.2, 0.3, 1.1, 1.1, GOLD_PALE, "Metal", { ry = HALF_PI })
 end
 
-local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 1.25 }
+local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 0.75 }
 
 -- A lamp: a gold shell on the wall, a great pearl glowing in it.
 function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -1072,7 +1072,7 @@ function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
 		put(out, f, "ShellRib", "Ball", a + math.sin(t) * 0.75, y - 0.6 + math.cos(t) * 0.8, 0.22 + 0.05 * (2 - math.abs(k)), 0.5, 1.7, 0.36, if k % 2 == 0 then GOLD else GOLD_PALE, "Metal", { rz = -t, fine = math.abs(k) == 1 })
 	end
 	put(out, f, "ShellLip", "Ball", a, y - 0.6, 0.75, 1.5, 0.5, 1.1, GOLD, "Metal", {})
-	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#fff6dc", "Neon", { light = { colour = "#ffe6b4", range = 15, brightness = 0.95 } })
+	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#fff6dc", "Neon", { light = { colour = "#ffe6b4", range = 15, brightness = 0.75 } })
 end
 
 -- A half column of drums, gold bands and a lotus capital; ivy down some.

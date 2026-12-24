@@ -814,9 +814,9 @@ function Depths.start()
 			pcall(function()
 				local PlaceBanner = (require :: any)(script.Parent.PlaceBanner)
 				if first then
-					PlaceBanner.show(D.NAME, `Floor {n}: {fl.theme.name}`, "🕳️", false)
+					PlaceBanner.show(D.NAME, `Floor {n}: {fl.theme.name}`, "🔥", false)
 				elseif not greetedWorld[key] then
-					PlaceBanner.show(fl.theme.name, `Floor {n}`, "🕳️", false)
+					PlaceBanner.show(fl.theme.name, `Floor {n}`, "🔥", false)
 				end
 			end)
 			greetedWorld[key] = true
