@@ -282,7 +282,107 @@ const dialSheet = await sharp({ create: { width: DIAL_CELL * DIAL_COLS, height: 
   .toBuffer()
 writeFileSync(join(OUT, 'dial.png'), dialSheet)
 const dialEntry = { key: 'dial', name: `dial-${createHash('sha1').update(dialSheet).digest('hex').slice(0, 8)}`, file: 'dial.png' }
-writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, softEntry, dialEntry], null, 1))
+
+// The rank-up card's shields (client/Popups/RankUp; Kegan 2026-12-24: the shield drawn from frames
+// had a jagged foot and its emblem read as a little box). One per theme, each with its own emblem in
+// a medallion near the top: the taxi's roof light, a parcel, a police siren, a sheriff's star. The
+// number and the ribbon go on top in the game. BADGE_W x BADGE_H each, 2 x 2 in one picture.
+const BADGE_W = 264
+const BADGE_H = 330
+const BADGE_CELL_W = BADGE_W + 4
+const BADGE_CELL_H = BADGE_H + 4
+const BADGE_THEMES = {
+  taxi: { inside: ['#4a4a52', '#2a2a30', '#111114'] },
+  courier: { inside: ['#ff7a62', '#d8322a', '#8a1414'] },
+  chase: { inside: ['#3a4078', '#1e2350', '#0a0d2a'] },
+  cop: { inside: ['#3d78f0', '#2155c8', '#0c2670'] },
+}
+// The shield's outline, i units in from its outer edge (160 x 200 box): flat top with round
+// shoulders, straight sides to y 96, then two curves meeting at the point.
+const shieldPath = (i) => {
+  const l = 6 + i, r = 154 - i, t = 6 + i, rr = Math.max(4, 24 - i * 0.7), side = 96, tip = 194 - i * 1.5
+  return `M${l + rr} ${t}H${r - rr}Q${r} ${t} ${r} ${t + rr}V${side}C${r} ${side + 44 - i * 0.2} ${118 - i * 0.3} ${tip - 22} 80 ${tip}C${42 + i * 0.3} ${tip - 22} ${l} ${side + 44 - i * 0.2} ${l} ${side}V${t + rr}Q${l} ${t} ${l + rr} ${t}Z`
+}
+const EMBLEMS = {
+  // The taxi's roof sign: a yellow light with a checker band, on its little stand.
+  taxi: `<rect x="-17" y="7" width="34" height="5" rx="2" fill="#2a1600"/>
+<path d="M-15 8 L-12 -9 Q-11.5 -12 -8.5 -12 H8.5 Q11.5 -12 12 -9 L15 8 Z" fill="#2a1600"/>
+<path d="M-12.6 6 L-10 -8.2 Q-9.6 -10 -7.6 -10 H7.6 Q9.6 -10 10 -8.2 L12.6 6 Z" fill="url(#taxiG)"/>
+<g>${[0, 1, 2, 3, 4, 5].map((k) => `<rect x="${-12 + k * 4}" y="-3" width="4" height="2.6" fill="${k % 2 ? '#fff' : '#2a1600'}"/><rect x="${-12 + k * 4}" y="-0.4" width="4" height="2.6" fill="${k % 2 ? '#2a1600' : '#fff'}"/>`).join('')}</g>
+<path d="M-8 -8 H5 Q6.5 -8 6.2 -6.8 L6 -6 H-8.6 Z" fill="#fff" opacity=".7"/>`,
+  // A parcel seen from above one corner: lid, front and side, taped across.
+  courier: `<path d="M-15 -5 L0 -12 L15 -5 L15 10 L0 16 L-15 10 Z" fill="#2a1600" stroke="#2a1600" stroke-width="3" stroke-linejoin="round"/>
+<path d="M-15 -5 L0 -12 L15 -5 L0 2 Z" fill="#f6d39a"/>
+<path d="M-15 -5 L0 2 L0 16 L-15 10 Z" fill="#d9a35c"/>
+<path d="M15 -5 L0 2 L0 16 L15 10 Z" fill="#b97a34"/>
+<path d="M-8.2 -8.2 L6.8 -1.6 L6.8 12.6 L3.8 13.8 L3.8 -0.2 L-11.2 -6.8 Z" fill="#e53935"/>
+<path d="M-8.2 -8.2 L6.8 -1.6 L3.8 -0.2 L-11.2 -6.8 Z" fill="#ff6b5e"/>
+<path d="M-12 6 L-6 8.4 L-6 11.6 L-12 9.2 Z" fill="#fff" opacity=".85"/>`,
+  // A police siren: a red and blue dome on a dark base, light rays either side.
+  chase: `<rect x="-15" y="5" width="30" height="8" rx="3" fill="#2a1600"/>
+<rect x="-13" y="6.5" width="26" height="4.5" rx="2" fill="#5b6270"/>
+<path d="M-12 6 V-2 Q-12 -13 0 -13 Q12 -13 12 -2 V6 Z" fill="#2a1600"/>
+<path d="M-9.6 5 V-2 Q-9.6 -10.6 0 -10.6 V5 Z" fill="url(#redG)"/>
+<path d="M9.6 5 V-2 Q9.6 -10.6 0 -10.6 V5 Z" fill="url(#blueG)"/>
+<path d="M-6.5 -2.5 Q-6.5 -7.5 -2 -8.4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/>`,
+  // A sheriff's star, gold, with a ball on each point.
+  cop: (() => {
+    const pts = []
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5
+      const rad = k % 2 ? 6.4 : 14.5
+      pts.push(`${(Math.cos(a) * rad).toFixed(2)} ${(Math.sin(a) * rad + 1).toFixed(2)}`)
+    }
+    const balls = [0, 2, 4, 6, 8].map((k) => {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5
+      return `<circle cx="${(Math.cos(a) * 14.5).toFixed(2)}" cy="${(Math.sin(a) * 14.5 + 1).toFixed(2)}" r="2.6" fill="url(#goldG)" stroke="#2a1600" stroke-width="1.6"/>`
+    }).join('')
+    return `<path d="M${pts.join('L')}Z" fill="url(#goldG)" stroke="#2a1600" stroke-width="2.6" stroke-linejoin="round"/>${balls}
+<circle cx="0" cy="1" r="4.4" fill="#2155c8" stroke="#2a1600" stroke-width="1.6"/>
+<path d="M-3 -6 L0 -11 L1.5 -6 Z" fill="#fff" opacity=".6"/>`
+  })(),
+}
+const badgeSvg = (theme) => {
+  const th = BADGE_THEMES[theme]
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200" width="${BADGE_W}" height="${BADGE_H}">
+<defs>
+<linearGradient id="rimG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4b0"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#c27400"/></linearGradient>
+<linearGradient id="inG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${th.inside[0]}"/><stop offset=".55" stop-color="${th.inside[1]}"/><stop offset="1" stop-color="${th.inside[2]}"/></linearGradient>
+<linearGradient id="glossG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="medG" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe9b0"/></radialGradient>
+<linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a0"/><stop offset="1" stop-color="#f0a000"/></linearGradient>
+<linearGradient id="taxiG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#ffb300"/></linearGradient>
+<linearGradient id="redG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a80"/><stop offset="1" stop-color="#d81b1b"/></linearGradient>
+<linearGradient id="blueG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5ff"/><stop offset="1" stop-color="#1e5fd8"/></linearGradient>
+<clipPath id="inC"><path d="${shieldPath(15)}"/></clipPath>
+</defs>
+<path d="${shieldPath(0)}" fill="#5a3000" transform="translate(0 5)"/>
+<path d="${shieldPath(0)}" fill="#2a1600"/>
+<path d="${shieldPath(3.5)}" fill="url(#rimG)"/>
+<path d="${shieldPath(5.5)}" fill="none" stroke="#fff8d0" stroke-width="1.4" opacity=".7"/>
+<path d="${shieldPath(12.5)}" fill="#2a1600"/>
+<path d="${shieldPath(15)}" fill="url(#inG)"/>
+<g clip-path="url(#inC)"><rect x="0" y="0" width="160" height="96" fill="url(#glossG)"/></g>
+<circle cx="80" cy="50" r="27" fill="#2a1600"/>
+<circle cx="80" cy="50" r="24.5" fill="url(#rimG)"/>
+<circle cx="80" cy="50" r="20.5" fill="#2a1600"/>
+<circle cx="80" cy="50" r="18.8" fill="url(#medG)"/>
+<g transform="translate(80 51) scale(${theme === 'taxi' ? 0.9 : 1})">${EMBLEMS[theme]}</g>
+</svg>`
+}
+const badgeNames = Object.keys(BADGE_THEMES)
+const badgeLayers = []
+for (const [i, theme] of badgeNames.entries()) {
+  const png = await sharp(Buffer.from(badgeSvg(theme)), { density: 72 * (BADGE_W / 160) }).resize(BADGE_W, BADGE_H).png().toBuffer()
+  badgeLayers.push({ input: png, left: (i % 2) * BADGE_CELL_W + 2, top: Math.floor(i / 2) * BADGE_CELL_H + 2 })
+}
+const badgeSheet = await sharp({ create: { width: BADGE_CELL_W * 2, height: BADGE_CELL_H * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite(badgeLayers)
+  .png({ compressionLevel: 9 })
+  .toBuffer()
+writeFileSync(join(OUT, 'badges.png'), badgeSheet)
+const badgeEntry = { key: 'badges', name: `badges-${createHash('sha1').update(badgeSheet).digest('hex').slice(0, 8)}`, file: 'badges.png' }
+writeFileSync(join(OUT, 'list.json'), JSON.stringify([entry, softEntry, dialEntry, badgeEntry], null, 1))
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
 const IMAGES = join(ROOT, 'tools/models/images.json')
@@ -293,6 +393,8 @@ const softDecal = assets[`icons:${softEntry.name}`]
 const softId = softDecal ? images[softDecal] ?? softDecal : 0
 const dialDecal = assets[`icons:${dialEntry.name}`]
 const dialId = dialDecal ? images[dialDecal] ?? dialDecal : 0
+const badgeDecal = assets[`icons:${badgeEntry.name}`]
+const badgeId = badgeDecal ? images[badgeDecal] ?? badgeDecal : 0
 const lines = [
   '--!strict',
   '-- Generated by tools/icons/build.mjs from the web game\'s currency icons (ui/Icon.tsx); do not edit.',
@@ -318,6 +420,14 @@ const lines = [
   `\tdialOffset = 4,`,
   `\tdialStep = ${DIAL_STEP},`,
   `\tdialFrames = ${DIAL_FRAMES},`,
+  '\t-- The rank-up card\'s shields (client/Popups/RankUp), one per theme, badgeW x badgeH at',
+  '\t-- badgeAt[theme] in the picture (0 until uploaded).',
+  `\tbadges = ${badgeId},`,
+  `\tbadgeW = ${BADGE_W},`,
+  `\tbadgeH = ${BADGE_H},`,
+  '\tbadgeAt = {',
+  ...badgeNames.map((n, i) => `\t\t${n} = Vector2.new(${(i % 2) * BADGE_CELL_W + 2}, ${Math.floor(i / 2) * BADGE_CELL_H + 2}),`),
+  '\t},',
   '\tat = {',
   ...names.map((n, i) => `\t\t${n} = Vector2.new(${(i % COLS) * CELL + 2}, ${Math.floor(i / COLS) * CELL + 2}),`),
   '\t},',

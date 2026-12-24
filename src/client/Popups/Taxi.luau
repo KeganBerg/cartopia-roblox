@@ -107,25 +107,53 @@ end
 
 -- The gold parcel rack as it sits on the car: gold rails, a gold-wrapped parcel with a red ribbon.
 local function drawRack(face: Instance, size: number, at: UDim2, z: number)
-	local w, h = math.floor(size * 1.6), math.floor(size * 1.0)
+	-- The gold roof rack with two parcels strapped on, a soft shadow under it.
+	local w, h = math.floor(size * 1.7), math.floor(size * 1.1)
 	local holder = Ui.new("Frame", { Name = "Rack", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = z, Parent = face })
-	local rail = math.max(5, math.floor(h * 0.13))
-	Ui.new("Frame", { Name = "Rail", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(h * 0.08)), Size = UDim2.new(1, 0, 0, rail), BackgroundColor3 = Ui.WHITE, ZIndex = z + 1, Parent = holder }, {
-		Ui.new("UICorner", { CornerRadius = UDim.new(0, rail // 2) }),
-		Ui.stroke(2.5, INK),
-		Ui.gradient("#fff3b0", "#e0a000"),
+	local floor = math.floor(h * 0.1)
+	Ui.new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -floor // 2), Size = UDim2.new(0.92, 0, 0, floor), BackgroundColor3 = Color3.fromHex("#7a4a00"), BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = z, Parent = holder }, {
+		Ui.round(),
 	})
-	for _, fx in { 0.14, 0.86 } do
-		Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(fx, 1), Size = UDim2.fromOffset(math.floor(rail * 1.2), math.floor(h * 0.12)), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = z, Parent = holder })
+	local rail = math.max(6, math.floor(h * 0.12))
+	local railY = h - floor - math.floor(h * 0.1)
+	-- Feet, then the rail across them, then the two side bars standing up at its ends.
+	for _, fx in { 0.12, 0.88 } do
+		Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(fx, 0, 0, railY), Size = UDim2.fromOffset(math.floor(rail * 1.3), h - floor // 2 - railY), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = z + 1, Parent = holder }, {
+			Ui.corner(3),
+		})
 	end
-	local bw, bh = math.floor(w * 0.62), math.floor(h * 0.62)
-	local box = Ui.new("Frame", { Name = "Parcel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(h * 0.08) - rail + 2), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Ui.WHITE, ZIndex = z + 2, Parent = holder }, {
-		Ui.new("UICorner", { CornerRadius = UDim.new(0, 5) }),
-		Ui.stroke(3, INK),
-		Ui.gradient("#ffe58a", "#f0a800"),
-	})
-	Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, math.max(5, math.floor(bw * 0.14)), 1, 0), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = z + 3, Parent = box })
-	Ui.new("Frame", { Name = "Ribbon2", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, math.max(5, math.floor(bh * 0.16))), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = z + 3, Parent = box })
+	local function gold(name: string, x: UDim, y: number, ww: UDim, hh: number, zz: number)
+		Ui.new("Frame", { Name = name, Position = UDim2.new(x, UDim.new(0, y)), Size = UDim2.new(ww, UDim.new(0, hh)), BackgroundColor3 = Ui.WHITE, ZIndex = zz, Parent = holder }, {
+			Ui.new("UICorner", { CornerRadius = UDim.new(0, math.min(hh, ww.Offset > 0 and ww.Offset or hh) // 2) }),
+			Ui.stroke(2.5, INK),
+			Ui.gradient("#fff3b0", "#e09a00"),
+		})
+	end
+	gold("Rail", UDim.new(0, 0), railY - rail, UDim.new(1, 0), rail, z + 2)
+	local post = math.max(5, math.floor(rail * 0.8))
+	local postH = math.floor(h * 0.34)
+	gold("PostL", UDim.new(0, 2), railY - rail - postH + 4, UDim.new(0, post), postH, z + 2)
+	gold("PostR", UDim.new(1, -2 - post), railY - rail - postH + 4, UDim.new(0, post), postH, z + 2)
+	-- A parcel: its front, the lid's lit top edge, its shaded side, the tape and a label.
+	local function parcel(name: string, cx: number, bottom: number, pw: number, ph: number, zz: number)
+		local box = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(cx, bottom), Size = UDim2.fromOffset(pw, ph), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = zz, Parent = holder }, {
+			Ui.corner(4),
+			Ui.gradient("#e9b872", "#c98a3c"),
+		})
+		Ui.new("Frame", { Name = "Lid", Size = UDim2.new(1, 0, 0, math.max(4, math.floor(ph * 0.22))), BackgroundColor3 = Color3.fromHex("#f7d9a6"), BorderSizePixel = 0, ZIndex = zz, Parent = box })
+		Ui.new("Frame", { Name = "Side", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, math.max(4, math.floor(pw * 0.16)), 1, 0), BackgroundColor3 = Color3.fromHex("#a8682a"), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = zz, Parent = box })
+		Ui.new("Frame", { Name = "Tape", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.42, 0, 0, 0), Size = UDim2.new(0, math.max(4, math.floor(pw * 0.14)), 1, 0), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = zz, Parent = box })
+		Ui.new("Frame", { Name = "Label", Position = UDim2.new(0, math.floor(pw * 0.08), 1, -math.floor(ph * 0.34)), Size = UDim2.fromOffset(math.floor(pw * 0.2), math.floor(ph * 0.18)), BackgroundColor3 = Color3.fromHex("#fff8ec"), BorderSizePixel = 0, ZIndex = zz, Parent = box }, {
+			Ui.corner(2),
+		})
+		Ui.stroke(2.5, INK).Parent = box
+	end
+	local top = railY - rail + 2
+	local bw, bh = math.floor(w * 0.46), math.floor(h * 0.42)
+	parcel("Parcel", math.floor(w * 0.38), top, bw, bh, z + 3)
+	local sw, sh = math.floor(w * 0.34), math.floor(h * 0.32)
+	parcel("Parcel2", math.floor(w * 0.7), top, sw, sh, z + 3)
+	parcel("Parcel3", math.floor(w * 0.44), top - bh + 2, math.floor(sw * 0.9), math.floor(sh * 0.9), z + 4)
 end
 
 -- The little picture over a rank badge's number: the TAXI roof sign, or a parcel.
