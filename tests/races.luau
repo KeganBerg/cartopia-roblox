@@ -905,7 +905,11 @@ end)
 
 	test("lap races: an AI driver's race is worked out the same every time", function()
 		local car = { pi = 40, pace = 1.3, slot = 2 }
-		for _, id in { "hub", "raceway" } do
+		-- (And a player's shared track, on its stage: shared/TrackKit's sample oval.)
+		local TK = require("../src/shared/TrackKit")
+		LapRace.custom(LapRace.CUSTOM .. "BCDFG", { p = TK.encode(TK.sample()), stage = 2, name = "Test Oval" })
+		assert(LapRace.isCustom("u:BCDFG") and not LapRace.isCustom("hub"), "custom ids")
+		for _, id in { "hub", "raceway", "u:BCDFG" } do
 			local a = LapRace.plan(id, 2, car, 1234)
 			local b = LapRace.plan(id, 2, car, 1234)
 			assert(a.finish == b.finish and #a.t == #b.t, `{id}: same plan`)
@@ -929,6 +933,21 @@ end)
 				assert(LapRace.back(track, slot) > 0 and LapRace.back(track, slot) < 80, `{id}: slot {slot}`)
 			end
 			assert(LapRace.back(track, LapRace.ME) >= LapRace.back(track, 1), `{id}: player at the back`)
+			-- Where a point is round the track, and back again.
+			local x, z = track.at(track.length / 3)
+			local away, s = track.nearest(x, z)
+			assert(away < 1 and s and math.abs(s - track.length / 3) < 2, `{id}: nearest(at) {away} {s}`)
+			assert(#track.checkpoints(2) > 2, `{id}: checkpoints`)
+		end
+		local mine = LapRace.track("u:BCDFG")
+		assert(mine.custom and mine.name == "Test Oval", "a player's track")
+		local sx, sz = TK.stage(2)
+		local gx = mine.grid[1]
+		assert(TK.stageAt(gx.x, gx.z) == 2, "grid on its stage")
+		assert(sx and sz, "stage corner")
+		if mine.pose and Vector3 then
+			local feet, fwd = mine.pose(10, 0)
+			assert(math.abs(fwd.Magnitude - 1) < 1e-3 and feet.Y > mine.y - 5, "pose")
 		end
 		assert(LapRace.lapsFor("quick") == 1 and LapRace.lapsFor("campaign", 0, 5) == 2 and LapRace.lapsFor("campaign", 4, 5) == 3 and LapRace.lapsFor("rival") == 2, "laps")
 		assert(LapRace.clock(62.35) == "1:02.35" and LapRace.clock(42.1) == "42.10", "clock")

@@ -19,6 +19,7 @@ local Shared = if (getfenv(1) :: any).game then (game :: any):GetService("Replic
 local CarFeel = (if Shared then require(Shared:WaitForChild("CarFeel")) else (require :: any)("./CarFeel")) :: any
 local HC = (if Shared then require(Shared:WaitForChild("HubCircuit")) else (require :: any)("./HubCircuit")) :: any
 local R = (if Shared then require(Shared:WaitForChild("Raceway")) else (require :: any)("./Raceway")) :: any
+local TrackKit = (if Shared then require(Shared:WaitForChild("TrackKit")) else (require :: any)("./TrackKit")) :: any
 
 local LapRace = {}
 
@@ -79,16 +80,89 @@ export type Track = {
 	nearest: (x: number, z: number) -> (number, number?, number), -- how far, s, side (world x, z)
 	checkpoints: (laps: number) -> { any }, -- in the world; the last is the line
 	minLap: number, -- the quickest real lap (s)
+	-- A player's own track (shared/TrackKit, raced on a Track Lab stage): where a car `lane`
+	-- studs off the middle is s studs on, riding its ramps, jumps and loops (feet, facing, up).
+	custom: boolean?,
+	pose: ((s: number, lane: number) -> (Vector3, Vector3, Vector3))?,
 }
 
 local tracks: { [string]: Track } = {}
+
+-- Players' own tracks (Track Lab, server/TrackLab): raced as "u:<code>" on one of the stages,
+-- registered on the server and on the racer's screen before the race from what the race spec
+-- carries: { p = the pieces (TrackKit.encode), stage, name }.
+LapRace.CUSTOM = "u:"
+local customs: { [string]: any } = {}
+function LapRace.custom(id: string, data: any)
+	local old = customs[id]
+	if old and old.p == data.p and old.stage == data.stage then
+		return
+	end
+	customs[id] = { p = data.p, stage = data.stage, name = data.name }
+	tracks[id] = nil
+end
+
+function LapRace.isCustom(id: string): boolean
+	return string.sub(id, 1, #LapRace.CUSTOM) == LapRace.CUSTOM
+end
+
+local function customTrack(id: string): Track
+	local data = customs[id]
+	assert(data, `no track {id}`)
+	local pieces = TrackKit.decode(data.p)
+	assert(pieces, `bad track {id}`)
+	local walk = TrackKit.walk(pieces)
+	local line = TrackKit.line(pieces, walk)
+	local ox, oy, oz = TrackKit.stage(data.stage)
+	local grid = {}
+	-- (The back slot is the player's, LapRace.ME: the grid's slots in race order.)
+	for _, g in TrackKit.grid(line) do
+		table.insert(grid, { x = ox + g.x, z = oz + g.z, dx = g.dx, dz = g.dz })
+	end
+	local V3 = (Vector3 :: any)
+	return {
+		id = id,
+		name = data.name or "Player track",
+		length = line.length,
+		y = oy + 0.5,
+		half = TrackKit.HALF,
+		radius = TrackKit.RADIUS,
+		grid = grid,
+		at = function(s: number): (number, number, number, number)
+			local x, _, z, dx, dz = TrackKit.at(line, s)
+			return ox + x, oz + z, dx, dz
+		end,
+		bend = function(s: number): number
+			local _, _, _, _, _, r = TrackKit.at(line, s)
+			return r
+		end,
+		nearest = function(x: number, z: number): (number, number?, number)
+			return TrackKit.nearest(line, x - ox, nil, z - oz)
+		end,
+		checkpoints = function(laps: number): { any }
+			local out = {}
+			for _, c in TrackKit.checkpoints(line, laps) do
+				table.insert(out, { x = ox + c.x, y = oy + c.y, z = oz + c.z, dx = c.dx, dz = c.dz })
+			end
+			return out
+		end,
+		minLap = TrackKit.minLap(line),
+		custom = true,
+		pose = function(s: number, lane: number): (Vector3, Vector3, Vector3)
+			local feet, fwd, up = TrackKit.pose(line, s, lane)
+			return V3.new(ox + feet[1], oy + 0.5 + feet[2], oz + feet[3]), V3.new(fwd[1], fwd[2], fwd[3]), V3.new(up[1], up[2], up[3])
+		end,
+	}
+end
 
 function LapRace.track(id: string): Track
 	local t = tracks[id]
 	if t then
 		return t
 	end
-	if id == "raceway" then
+	if LapRace.isCustom(id) then
+		t = customTrack(id)
+	elseif id == "raceway" then
 		t = {
 			id = "raceway",
 			name = R.NAME,

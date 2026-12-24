@@ -32,7 +32,7 @@ local DragStrip = require(script.Parent.DragStrip)
 local LapRun = require(script.Parent.LapRun) :: any
 local LapRace = require(ReplicatedStorage.Shared.LapRace) :: any
 -- The races run as lap races against AI drivers (server/Races LAP_MODES).
-local LAP_MODES = { campaign = true, quick = true, next = true, rival = true }
+local LAP_MODES = { campaign = true, quick = true, next = true, rival = true, track = true }
 local KartRun = require(script.Parent.KartRun)
 local RepChip = require(script.Parent.RepChip)
 local Mastery = require(script.Parent.Mastery)
@@ -409,6 +409,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		return w, h
 	end
+	-- (A page's own size in the menu's units, for client/RacePages.)
+	api.measure = measure
 
 	-- The cards' kit, drawn into `canvas`: hubTile, burst, hubTag, chips, title, goButton, and
 	-- `steps` (the cars' idle, run by one loop while the page shows).
@@ -446,6 +448,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		dragway = { "#ffd54f", "#f57f17" },
 		streetrace = { "#4fc3ff", "#1565c0" },
 		stuntpark = { "#ff7ad9", "#9c27b0" },
+		-- Player tracks (RacePages/Track): blueprint blue.
+		ptracks = { "#5cc8ff", "#1f5fd6" },
+		track = { "#5cc8ff", "#1f5fd6" },
 		locked = { "#9aa6c4", "#5d6890" },
 		mine = { "#3a6ad0", "#14275e" },
 	}
@@ -1422,11 +1427,17 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			{ id = "dragway", to = "place:dragway", name = "Cartopia Dragway", chip = "Line up and race" },
 			{ id = "streetrace", to = "place:streetrace", name = "Downtown Half Mile", chip = "Street race" },
 			{ id = "stuntpark", to = "place:stuntpark", name = "Stunt Park", chip = "Jumps and flips" },
+			-- Tracks players built in the Track Lab (RacePages/Track).
+			{ id = "ptracks", page = "track", name = "Player Tracks", chip = "Built by players" },
 		}
 		local y = 4
 		for i, it in items do
 			local c, r = (i - 1) % cols, (i - 1) // cols
 			local function go()
+				if it.page then
+					show(it.page)
+					return
+				end
 				local Warp = require(script.Parent.Popups.Warp) :: any
 				ctx.close()
 				if not Warp.go or Warp.go(it.to, it.name) == false then

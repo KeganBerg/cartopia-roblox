@@ -183,4 +183,47 @@ return function(test)
 			assert(math.abs(y - TrackKit.jumpHeight(land)) < 0.01, `lands on the ramp from {from} at {speed}: {y}`)
 		end
 	end)
+	test("trackkit: a car's pose rides the jump and the loop smoothly", function()
+		local p = TrackKit.sample()
+		-- The straights at x = 10, z = 6..7 become a jump; x = 5, z = 6..7 a loop.
+		local keep = {}
+		for _, q in p do
+			if not ((q.x == 10 or q.x == 5) and (q.z == 6 or q.z == 7)) then
+				table.insert(keep, q)
+			end
+		end
+		local function try(jr: number, lr: number)
+			local list = table.clone(keep)
+			table.insert(list, { k = "jump", x = 10, z = 6, r = jr })
+			table.insert(list, { k = "loop", x = 5, z = 6, r = lr })
+			local w = TrackKit.walk(list)
+			return w.closed and list, w
+		end
+		local list, w
+		for _, jr in { 0, 2 } do
+			for _, lr in { 0, 2 } do
+				if not list then
+					list, w = try(jr, lr)
+				end
+			end
+		end
+		assert(list, "a closed track with a jump and a loop")
+		local line = TrackKit.line(list, w)
+		local last = nil
+		local high, upside = 0, false
+		for s = 0, line.length, 1 do
+			local feet, fwd, up = TrackKit.pose(line, s, 3)
+			high = math.max(high, feet[2])
+			if up[2] < -0.9 then
+				upside = true
+			end
+			assert(math.abs(fwd[1] ^ 2 + fwd[2] ^ 2 + fwd[3] ^ 2 - 1) < 1e-3, "unit heading")
+			if last then
+				local d = math.sqrt((feet[1] - last[1]) ^ 2 + (feet[2] - last[2]) ^ 2 + (feet[3] - last[3]) ^ 2)
+				assert(d < 5, `smooth at {s}: {d}`)
+			end
+			last = feet
+		end
+		assert(upside and high > TrackKit.LOOP_R * 1.8, `round the loop {high}`)
+	end)
 end

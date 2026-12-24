@@ -428,7 +428,7 @@ end
 
 -- ── The lap's line ──────────────────────────────────────────────────────────────────────────
 
-export type Point = { x: number, y: number, z: number, s: number, dx: number, dz: number, r: number, kind: string, piece: number }
+export type Point = { x: number, y: number, z: number, s: number, dx: number, dz: number, r: number, kind: string, piece: number, a: number, total: number, level: number }
 
 -- A pass's path in grid studs, the way it's driven: segments turned and moved to its piece's
 -- square, reversed when driven backwards.
@@ -516,7 +516,7 @@ function TrackKit.line(pieces: { Piece }, walk: Walk): Line
 				local x, z, dx, dz = segAt(seg, f)
 				local along = (done + len * f) / math.max(total, 1e-6)
 				local y = (st.level + st.rise * along) * TrackKit.LEVEL
-				table.insert(raw, { x = x, y = y, z = z, s = s, dx = dx, dz = dz, r = if seg[1] == "arc" then seg[4] else math.huge, kind = kind.id, piece = st.piece })
+				table.insert(raw, { x = x, y = y, z = z, s = s, dx = dx, dz = dz, r = if seg[1] == "arc" then seg[4] else math.huge, kind = kind.id, piece = st.piece, a = done + len * f, total = total, level = st.level })
 				s += len / n
 			end
 			done += len
@@ -560,6 +560,65 @@ function TrackKit.at(line: Line, s: number): (number, number, number, number, nu
 	local dx, dz = a.dx + (b.dx - a.dx) * f, a.dz + (b.dz - a.dz) * f
 	local m = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
 	return a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, dx / m, dz / m, a.r, a.kind
+end
+
+-- Where a car `lane` studs right of the middle is, s studs on from the start line, riding the
+-- road as it is drawn: up the jump's kicker, through the air over its gap to the landing, round
+-- a loop (the AI drivers' cars, client/LapRun). Grid studs; feet, the way it faces, its up.
+-- (Round a loop the piece's two squares are driven a little faster than the line, so the full
+-- circle fits in: LOOP_WINDOW studs of line either side of the foot are the circle.)
+TrackKit.LOOP_WINDOW = 54
+function TrackKit.pose(line: Line, s: number, lane: number): ({ number }, { number }, { number })
+	local x, y, z, dx, dz, _, kind = TrackKit.at(line, s)
+	local pts = line.points
+	local u = (line.startS + s) % line.length
+	local i = math.clamp(math.floor(u / line.length * #pts) + 1, 1, #pts)
+	while i > 1 and pts[i].s > u do
+		i -= 1
+	end
+	while i < #pts and pts[i + 1].s <= u do
+		i += 1
+	end
+	local pt = pts[i]
+	local along = pt.a + (u - pt.s)
+	local sx, sz = -dz, dx
+	local px, pz = x + sx * lane, z + sz * lane
+	if kind == "jump" then
+		local J = TrackKit.JUMP
+		local land = J.crest + 10
+		local function h(a: number): number
+			if a > J.lip and a < land then
+				local f = (a - J.lip) / (land - J.lip)
+				return J.top + (TrackKit.jumpHeight(land) - J.top) * f + 4 * 9 * f * (1 - f)
+			end
+			return TrackKit.jumpHeight(a)
+		end
+		local y0, y1 = h(along - 1), h(along + 1)
+		local fy = (y1 - y0) / 2
+		local m = math.sqrt(1 + fy * fy)
+		return { px, y + h(along), pz }, { dx / m, fy / m, dz / m }, { -dx * fy / m, 1 / m, -dz * fy / m }
+	elseif kind == "loop" then
+		local mid = pt.total / 2
+		local w = TrackKit.LOOP_WINDOW
+		local r = TrackKit.LOOP_R
+		local k = mid / (mid - w) -- the straights' stretch, so the circle fits between them
+		if along >= mid - w and along <= mid + w then
+			local t = 2 * math.pi * (along - (mid - w)) / (2 * w)
+			local back = along - mid -- studs from the foot along the line (the car's own spot)
+			local fx, fz = px - dx * back, pz - dz * back
+			local fwd, up = r * math.sin(t), r - r * math.cos(t)
+			local ct, st = math.cos(t), math.sin(t)
+			return { fx + dx * fwd, y + up, fz + dz * fwd }, { dx * ct, st, dz * ct }, { -dx * st, ct, -dz * st }
+		end
+		local off = if along < mid - w then (along - (mid - w)) * k - (along - mid) else (along - (mid + w)) * k - (along - mid)
+		return { px + dx * off, y, pz + dz * off }, { dx, 0, dz }, { 0, 1, 0 }
+	end
+	-- Up or down a ramp: the slope from the line's own heights.
+	local _, ya = TrackKit.at(line, s - 2)
+	local _, yb = TrackKit.at(line, s + 2)
+	local fy = (yb - ya) / 4
+	local m = math.sqrt(1 + fy * fy)
+	return { px, y, pz }, { dx / m, fy / m, dz / m }, { -dx * fy / m, 1 / m, -dz * fy / m }
 end
 
 -- The nearest point of the line to grid studs (x, y, z): how far (flat), studs on from the start
@@ -851,6 +910,45 @@ function TrackKit.loopFoot(p: Piece, level: number): (number, number, number, nu
 	local fx, fz = turnPoint(0, 1, p.r)
 	local sx, sz = turnPoint(1, 0, p.r)
 	return mx + ax, level * TrackKit.LEVEL, mz + az, fx, fz, sx, sz
+end
+
+-- ── Ghosts ──────────────────────────────────────────────────────────────────────────────────
+
+-- A clean lap's path as server/TrackLab keeps it ("ms|x,y,z;x,y,z;...", grid studs, a point every
+-- `every` seconds from the line) back as { ms, every, points = { { x, y, z } } }, or nil.
+function TrackKit.ghostRead(text: any, every: number?): any
+	if type(text) ~= "string" then
+		return nil
+	end
+	local ms, rest = string.match(text, "^(%d+)|(.*)$")
+	if not ms then
+		return nil
+	end
+	local pts = {}
+	for x, y, z in string.gmatch(rest, "(-?[%d%.]+),(-?[%d%.]+),(-?[%d%.]+)") do
+		table.insert(pts, { tonumber(x), tonumber(y), tonumber(z) })
+	end
+	if #pts < 4 then
+		return nil
+	end
+	return { ms = tonumber(ms), every = every or 0.3, points = pts }
+end
+
+-- Where a ghost is t seconds into its lap (grid studs) and the way it's heading.
+function TrackKit.ghostAt(g: any, t: number): ({ number }, { number })
+	local pts = g.points
+	local k = math.clamp(t / g.every, 0, #pts - 1)
+	local i = math.floor(k)
+	local f = k - i
+	local a, b = pts[i + 1], pts[math.min(i + 2, #pts)]
+	local p = { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+	local c = pts[math.min(i + 3, #pts)]
+	local d = { c[1] - a[1], c[2] - a[2], c[3] - a[3] }
+	local m = math.sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
+	if m < 1e-3 then
+		return p, { 0, 0, 1 }
+	end
+	return p, { d[1] / m, d[2] / m, d[3] / m }
 end
 
 -- ── Stages ──────────────────────────────────────────────────────────────────────────────────

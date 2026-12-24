@@ -44,6 +44,9 @@ type Run = {
 	x: number?,
 	z: number?,
 	at: number?,
+	per: number, -- checkpoints a lap
+	lapAt: number, -- when the lap under way began (server time)
+	bestLap: number?,
 }
 
 function LapRaces.start(remotes: Instance, deps: Deps)
@@ -80,7 +83,9 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 			return
 		end
 		stop(player)
-		local ok, result = pcall(deps.races.finishLap, deps.races, player.UserId, myTime)
+		local last = t - run.lapAt
+		local bestLap = if run.bestLap then math.min(run.bestLap, last) else last
+		local ok, result = pcall(deps.races.finishLap, deps.races, player.UserId, myTime, bestLap)
 		if not ok or type(result) ~= "table" then
 			warn(`[Cartopia] {player.Name} lap race finish: {result}`)
 			ev:FireClient(player, { op = "cancel", why = "Couldn't save the race: try again" })
@@ -114,6 +119,8 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 			points = track.checkpoints(spec.laps),
 			next = 1,
 			goAt = spec.goAt,
+			per = #track.checkpoints(1),
+			lapAt = spec.goAt,
 			limit = slowest * LapRace.LIMIT,
 		}
 		player:SetAttribute("LapRace", spec.track)
@@ -191,6 +198,16 @@ function LapRaces.start(remotes: Instance, deps: Deps)
 					finish(player, run, math.max(run.goAt, pt) + (now - math.max(run.goAt, pt)) * f)
 					done = true
 					break
+				end
+				if run.next % run.per == 0 then
+					-- Over the line: a lap done (timed from the last time over it, or GO).
+					local vx, vz = x - px, z - pz
+					local len2 = vx * vx + vz * vz
+					local f = if len2 > 1e-9 then math.clamp(((c.x - px) * vx + (c.z - pz) * vz) / len2, 0, 1) else 1
+					local lt = math.max(run.goAt, pt) + (now - math.max(run.goAt, pt)) * f
+					local lap = lt - run.lapAt
+					run.bestLap = if run.bestLap then math.min(run.bestLap, lap) else lap
+					run.lapAt = lt
 				end
 				run.next += 1
 			end

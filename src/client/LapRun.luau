@@ -134,6 +134,22 @@ end
 
 local current: any = nil
 
+-- An AI car's pivot s studs on, `lane` studs right of the middle, turned `across` into a lane
+-- change: flat on the Hub Circuit and the Raceway, riding the ramps, jumps and loops of a
+-- player's track (its pose).
+local function poseAt(track: any, s: number, lane: number, across: number): CFrame
+	if track.pose then
+		local feet, fwd, up = track.pose(s, lane)
+		local side = fwd:Cross(up)
+		local f = (fwd + side * across).Unit
+		return CFrame.lookAt(feet, feet + f, up) * FLIP
+	end
+	local x, z, dx, dz = track.at(s)
+	local at = Vector3.new(x - dz * lane, track.y, z + dx * lane)
+	local fx, fz = dx - dz * across, dz + dx * across
+	return CFrame.lookAt(at, at + Vector3.new(fx, 0, fz)) * FLIP
+end
+
 -- Starts the race screen for a lap race Remote.race("start") answered (res.lap: the field, the
 -- track, the laps, GO's server time). onExit: back to the race menu. extras: the mode's title,
 -- heading, rival's words and result buttons (client/RaceMenu extrasFor).
@@ -143,6 +159,16 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 	end
 	local ex = extras or {}
 	local spec = res.lap
+	-- A player's track (Modes/Track): registered from the spec, its stage drawn with its loops,
+	-- jumps and boost pads working (client/TrackLab), the maker's ghost lapping it.
+	local stageHandle: any = nil
+	if spec.custom then
+		LapRace.custom(spec.track, spec.custom)
+		local okS, h = pcall(function()
+			return (require(script.Parent.TrackLab) :: any).raceStage(spec.custom)
+		end)
+		stageHandle = if okS then h else nil
+	end
 	local track = LapRace.track(spec.track)
 	local plans = LapRace.plans(spec)
 	local goAt: number = spec.goAt or (workspace:GetServerTimeNow() + LapRace.COUNT)
@@ -168,9 +194,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		local side = LapRace.side(track, c.slot)
 		local a: Ai = { car = c, plan = plan, model = model, rig = nil, hl = hl, hw = hw, home = HOME[i] or 0, lane = side, prog = -plan.back, speed = 0, pivot = nil, lastLane = nil }
 		if model then
-			local x, z, dx, dz = track.at(a.prog)
-			local at = Vector3.new(x - dz * side, track.y, z + dx * side)
-			model:PivotTo(CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)) * FLIP)
+			model:PivotTo(poseAt(track, a.prog, side, 0))
 			model.Name = `Racer{c.slot}`
 			a.rig = Wheels.rig(model, c.model, model:GetPivot())
 			if c.rival then
@@ -179,6 +203,46 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			model.Parent = folder
 		end
 		table.insert(ais, a)
+	end
+
+	-- ── The maker's ghost on a player's track: their best clean lap, see-through, lap after lap ──
+	local makerGhost: any = nil
+	if spec.custom and spec.custom.g then
+		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
+		local g = TrackKit.ghostRead(spec.custom.g, 0.3)
+		local model = if g then carModel({ model = (car and car.model) or spec.field[1].model, color = "#9fd8ff" }) else nil
+		if g and model then
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Transparency = math.max(d.Transparency, 0.6)
+					d.CastShadow = false
+				end
+			end
+			model.Name = "MakerGhost"
+			model.Parent = folder
+			local ox, oy, oz = TrackKit.stage(spec.custom.stage)
+			makerGhost = { g = g, model = model, o = Vector3.new(ox, oy, oz), lap = g.ms / 1000 }
+			model:PivotTo(CFrame.new(makerGhost.o + Vector3.new(g.points[1][1], g.points[1][2] - 50, g.points[1][3])))
+		end
+	end
+	local function stepGhost(t: number)
+		local mg = makerGhost
+		if not mg then
+			return
+		end
+		-- (It sets off from the line a moment after GO, about when the grid gets there.)
+		local into = t - 1
+		if into < 0 then
+			return
+		end
+		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
+		local p, d = TrackKit.ghostAt(mg.g, into % mg.lap)
+		local at = mg.o + Vector3.new(p[1], p[2] + 0.5, p[3])
+		local dir = Vector3.new(d[1], d[2], d[3])
+		if math.abs(dir.Y) > 0.95 then
+			dir = Vector3.new(d[1], 0.95 * math.sign(d[2]), d[3]).Unit
+		end
+		mg.model:PivotTo(CFrame.lookAt(at, at + dir) * FLIP)
 	end
 
 	-- ── The track's moments: lights, grid crews, flags, confetti (never in the race's way) ──
@@ -197,7 +261,11 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		local myColour = if okm and typeof(mine) == "Color3" then mine else Color3.fromHex("#2a5bd7")
 		run.colour = myColour
 		slotAt(myBack, LapRace.side(track, spec.me), myColour)
-		local ok, m = pcall(TrackMoments.start, track, grid, myColour, laps)
+		-- (A player's track has none of the Hub Circuit's or the Raceway's crews and boards.)
+		local ok, m = true, nil
+		if not track.custom then
+			ok, m = pcall(TrackMoments.start, track, grid, myColour, laps)
+		end
 		if ok then
 			moments = m
 		else
@@ -376,6 +444,10 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		folder:Destroy()
 		if moments then
 			pcall(moments.stop)
+		end
+		if stageHandle then
+			pcall(stageHandle.stop)
+			stageHandle = nil
 		end
 		clearCard()
 		clearStandings()
@@ -578,7 +650,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 			end
 			-- A top-3 finish: the podium first (client/Podium; SKIP or a few seconds), car held.
 			local places = e.result.places
-			if place <= 3 and type(places) == "table" and #places >= 3 then
+			if place <= 3 and type(places) == "table" and #places >= 3 and not track.custom then
 				CarDrive.held = true
 				local ok, skip = pcall(Podium.show, track.id, places, run.colour or Color3.fromHex("#2a5bd7"), ctx.gui, function()
 					run.podium = nil
@@ -618,6 +690,7 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 		end
 		local now = workspace:GetServerTimeNow()
 		local t = now - goAt
+		stepGhost(t)
 		-- Other players, see-through (and anyone who turns up later).
 		if os.clock() - lastGhost > 0.5 then
 			lastGhost = os.clock()
@@ -683,13 +756,10 @@ function LapRun.run(ctx: any, res: any, car: any, onExit: () -> (), extras: any?
 				local move = math.clamp(target - a.lane, -LANE_SPEED * dt, LANE_SPEED * dt)
 				a.lane += move
 			end
-			local x, z, dx, dz = track.at(a.prog)
-			local at = Vector3.new(x - dz * a.lane, track.y, z + dx * a.lane)
 			-- (A little turn into a lane change.)
 			local across = if dt > 0 and a.speed > 5 then math.clamp((a.lane - (a.lastLane or a.lane)) / dt / a.speed, -0.3, 0.3) else 0
 			a.lastLane = a.lane
-			local fx, fz = dx - dz * across, dz + dx * across
-			local cf = CFrame.lookAt(at, at + Vector3.new(fx, 0, fz)) * FLIP
+			local cf = poseAt(track, a.prog, a.lane, across)
 			a.pivot = cf
 			local m = a.model
 			if m then

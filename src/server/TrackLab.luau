@@ -26,7 +26,9 @@
 --                                            ("stop")                    back to the builder
 --                                            ("close")                   shut the builder
 --                                            ("gone")                    left the stage another way
+--                                            ("share", slot)             share a clean-lapped slot
 --                          server -> client: { op = "rec", rec, stage }  the record (and stage)
+--                                            { op = "shared", slot, code } its 5-letter code
 --                                            { op = "no", why }
 --                                            { op = "drive", slot, stage } in the car on the grid
 --                                            { op = "line" } / { op = "lap", ms, best, clean }
@@ -41,18 +43,33 @@ local Server = {}
 Server.__index = Server
 
 Server.STORE = "Tracks_v1"
+Server.live = nil :: any -- the running server's (Server.start), for Modes/Track
+Server.PUB_STORE = "TrackPub_v1" -- shared tracks by code
+Server.BOARD_STORE = "TrackBoard_v1" -- the gallery's ordered lists: _new, _top, _hot_<week>
 Server.REMOTE = "TrackLab"
 Server.GAP = 0.4 -- seconds between two saves by one player
 Server.JUMP = 200 -- studs in one tick (10 a second) no car drives: a reset or a warp
 Server.HEIGHT = TrackKit.LEVEL * 0.6 -- a checkpoint's reach up and down
 
-export type Slot = { p: string, a: number, b: number, th: string, ok: boolean, best: number?, t: number }
-export type Rec = { v: number, extra: boolean, slots: { [number]: Slot } }
+-- code: the track's share code once shared; g: the best clean lap's path (the maker's ghost).
+export type Slot = { p: string, a: number, b: number, th: string, ok: boolean, best: number?, t: number, code: string?, g: string? }
+-- rated: the stars this player gave each shared track; day, wins: wins paid today (part 3's cap).
+export type Rec = { v: number, extra: boolean, slots: { [number]: Slot }, rated: { [string]: number }, day: number, wins: number }
 
 export type Mods = {
 	now: () -> number,
 	read: (key: string) -> any, -- nil for none, false if the store failed
 	update: (key: string, fn: (old: any) -> any) -> boolean, -- false if the store failed
+	-- Shared tracks (Server.share): the published copy by code, "TrackPub_v1".
+	pubRead: ((code: string) -> any)?,
+	pubUpdate: ((code: string, fn: (old: any) -> any) -> boolean)?,
+	-- The gallery's lists (ordered stores): put a code on a board, read a board's top n.
+	rank: ((board: string, code: string, value: number) -> ())?,
+	ranks: ((board: string, n: number) -> { { key: string, value: number } }?)?,
+	-- A player's Roblox friends (user ids), for FRIENDS.
+	friends: ((userId: number) -> { number })?,
+	random: ((lo: number, hi: number) -> number)?,
+	clock: (() -> number)?, -- the real time (os.time): days and weeks
 }
 
 type Test = {
@@ -66,6 +83,8 @@ type Test = {
 	min: number,
 	last: { number }?,
 	lastT: number?,
+	trail: { number }, -- this lap's path so far: x, y, z every few looks (the ghost)
+	looks: number,
 }
 
 export type Server = typeof(setmetatable(
@@ -76,12 +95,16 @@ export type Server = typeof(setmetatable(
 		taken: { [number]: number }, -- stage -> user id
 		tests: { [number]: Test },
 		last: { [number]: number },
+		pubs: { [string]: { pub: any, at: number } },
+		lists: { [string]: { list: { any }, at: number } },
+		finished: { [number]: { [string]: boolean } },
+		races: { [string]: { stage: number, at: number } },
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, stages = {}, taken = {}, tests = {}, last = {} }, Server)
+	return setmetatable({ mods = mods, recs = {}, stages = {}, taken = {}, tests = {}, last = {}, pubs = {}, lists = {}, finished = {}, races = {} }, Server)
 end
 
 local function keyOf(userId: number): string
@@ -98,6 +121,15 @@ local function word(v: any, list: { string }): number?
 	end
 	return v
 end
+
+-- Share codes: five letters without vowels (so no code spells a word), "BKTRZ".
+Server.CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
+Server.CODE_LEN = 5
+function Server.isCode(c: any): boolean
+	return type(c) == "string" and #c == Server.CODE_LEN and string.match(c, "^[" .. Server.CODE_LETTERS .. "]+$") ~= nil
+end
+Server.GHOST_MAX = 6000 -- characters of a ghost's path at most
+Server.GHOST_EVERY = 3 -- looks (a tenth of a second each) between a ghost's points
 
 -- A slot as stored, checked; nil if it isn't one.
 local function cleanSlot(s: any): Slot?
@@ -117,16 +149,27 @@ local function cleanSlot(s: any): Slot?
 		ok = s.ok == true,
 		best = if type(s.best) == "number" and s.best > 0 then math.floor(s.best) else nil,
 		t = if type(s.t) == "number" then s.t else 0,
+		code = if Server.isCode(s.code) then s.code else nil,
+		g = if type(s.g) == "string" and #s.g <= Server.GHOST_MAX then s.g else nil,
 	}
 end
 
 -- A record as stored (nil: a new player), checked.
 function Server.clean(raw: any): Rec
-	local rec: Rec = { v = 1, extra = false, slots = {} }
+	local rec: Rec = { v = 1, extra = false, slots = {}, rated = {}, day = 0, wins = 0 }
 	if type(raw) ~= "table" then
 		return rec
 	end
 	rec.extra = raw.extra == true
+	if type(raw.rated) == "table" then
+		for code, n in raw.rated do
+			if Server.isCode(code) and type(n) == "number" and n >= 1 and n <= 5 and n % 1 == 0 then
+				rec.rated[code] = n
+			end
+		end
+	end
+	rec.day = if type(raw.day) == "number" then raw.day else 0
+	rec.wins = if type(raw.wins) == "number" and raw.wins >= 0 then math.floor(raw.wins) else 0
 	if type(raw.slots) == "table" then
 		for i = 1, TrackKit.SLOTS + TrackKit.EXTRA_SLOTS do
 			local s = cleanSlot(raw.slots[i] or raw.slots[tostring(i)])
@@ -248,6 +291,9 @@ function Server.save(self: Server, userId: number, slot: any, p: any, a: any, b:
 			ok = same and was.ok,
 			best = if same then was.best else nil,
 			t = self.mods.now(),
+			-- (A shared track keeps its code: sharing it again updates what others race.)
+			code = if was then was.code else nil,
+			g = if same then was.g else nil,
 		}
 		return nil
 	end)
@@ -330,6 +376,8 @@ function Server.test(self: Server, userId: number, slot: any): (any, string?)
 		started = nil,
 		min = TrackKit.minLap(line),
 		last = nil,
+		trail = {},
+		looks = 0,
 	}
 	return { grid = TrackKit.grid(line)[1], stage = stage }, nil
 end
@@ -378,7 +426,16 @@ function Server.step(self: Server, userId: number, x: number, y: number, z: numb
 		-- A reset or a warp: that lap doesn't count. Wait for the line again.
 		test.next = #test.cps
 		test.started = nil
+		test.trail = {}
 		return nil
+	end
+	-- The lap's path for its ghost, every few looks.
+	test.looks += 1
+	if test.started and test.looks % Server.GHOST_EVERY == 0 then
+		local tr = test.trail
+		table.insert(tr, math.floor(x * 2 + 0.5) / 2)
+		table.insert(tr, math.floor(y * 2 + 0.5) / 2)
+		table.insert(tr, math.floor(z * 2 + 0.5) / 2)
 	end
 	local cp = test.cps[test.next]
 	local over, f = crossed(was, at, cp, TrackKit.RADIUS)
@@ -395,6 +452,9 @@ function Server.step(self: Server, userId: number, x: number, y: number, z: numb
 	test.next = 1
 	local started = test.started
 	test.started = t
+	local trail = test.trail
+	test.trail = {}
+	test.looks = 0
 	if not started then
 		return "line"
 	end
@@ -403,6 +463,7 @@ function Server.step(self: Server, userId: number, x: number, y: number, z: numb
 		return "line"
 	end
 	local ms = math.floor(lap * 1000 + 0.5)
+	local ghost = Server.ghostText(trail, ms)
 	local rec = self.recs[userId]
 	local s = rec and rec.slots[test.slot]
 	if s and s.p == test.pieces and (not s.ok or not s.best or ms < s.best) then
@@ -415,6 +476,7 @@ function Server.step(self: Server, userId: number, x: number, y: number, z: numb
 			now.ok = true
 			if not now.best or ms < now.best then
 				now.best = ms
+				now.g = ghost
 			end
 			return nil
 		end)
@@ -422,10 +484,433 @@ function Server.step(self: Server, userId: number, x: number, y: number, z: numb
 	return "lap", ms
 end
 
+-- ── Sharing, the gallery, races on shared tracks (part 2) ─────────────────────────────────────
+
+-- A clean lap's path as kept for its ghost: "ms|x,y,z;x,y,z;..." (grid studs, a point every
+-- GHOST_EVERY looks from the line), nil if it's too long to keep.
+function Server.ghostText(trail: { number }, ms: number): string?
+	local parts = table.create(#trail // 3)
+	for i = 1, #trail - 2, 3 do
+		table.insert(parts, `{trail[i]},{trail[i + 1]},{trail[i + 2]}`)
+	end
+	local text = `{ms}|` .. table.concat(parts, ";")
+	return if #text <= Server.GHOST_MAX and #parts >= 4 then text else nil
+end
+
+-- A ghost back as { ms, every, points } (shared/TrackKit.ghostRead, which the racers' screens use).
+function Server.ghostRead(text: any): any
+	return TrackKit.ghostRead(text, Server.GHOST_EVERY * 0.1)
+end
+
+Server.PUB_FRESH = 120 -- seconds a shared track's copy is kept before it's read again
+Server.LIST_FRESH = 60 -- seconds a gallery list is kept
+Server.LIST_N = 24 -- tracks a list shows
+Server.FRIENDS_N = 12 -- friends' tracks looked up for FRIENDS
+Server.BEST_N = 10 -- names on a track's Best Lap board
+Server.RATED_MAX = 300 -- tracks a player's stars are remembered for
+Server.WINS_A_DAY = 10 -- wins on others' tracks paid each day
+Server.STAGE_HOLD = 15 * 60 -- seconds a shared track keeps its stage after a race starts there
+Server.STAR_MIN = 3 -- ratings before a track is on TOP
+
+local function clockOf(self: Server): number
+	return if self.mods.clock then self.mods.clock() else self.mods.now()
+end
+local function dayOf(self: Server): number
+	return math.floor(clockOf(self) / 86400)
+end
+local function weekOf(self: Server): number
+	return math.floor(clockOf(self) / 604800)
+end
+Server.hotBoard = function(self: Server): string
+	return `hot_{weekOf(self)}`
+end
+
+local function newCode(self: Server): string
+	local letters = Server.CODE_LETTERS
+	local out = table.create(Server.CODE_LEN)
+	for i = 1, Server.CODE_LEN do
+		local k = if self.mods.random then self.mods.random(1, #letters) else math.random(1, #letters)
+		out[i] = string.sub(letters, k, k)
+	end
+	return table.concat(out)
+end
+
+-- A shared track (its published copy), read again after PUB_FRESH. nil if there is none, false if
+-- the store failed.
+function Server.pub(self: Server, code: any): any
+	if not Server.isCode(code) or not self.mods.pubRead then
+		return nil
+	end
+	local c = self.pubs[code]
+	local now = self.mods.now()
+	if c and now - c.at < Server.PUB_FRESH then
+		return c.pub
+	end
+	local got = self.mods.pubRead(code)
+	if got == false then
+		return if c then c.pub else false
+	end
+	self.pubs[code] = { pub = got, at = now }
+	return got
+end
+
+local function keepPub(self: Server, code: string, pub: any)
+	self.pubs[code] = { pub = pub, at = self.mods.now() }
+end
+
+local function topValue(pub: any): number
+	return math.floor(pub.sum / pub.cnt * 100) * 1000 + math.min(pub.cnt, 999)
+end
+
+-- Shares a slot's track (it needs a clean lap first): it gets a code (kept: sharing it again
+-- after changes updates what others race, its Best Lap board starting again if the pieces
+-- changed). Returns the code, or nil and why ("lap", "empty", "store").
+function Server.share(self: Server, userId: number, slot: any, name: string): (string?, string?)
+	local rec = self.recs[userId]
+	if not rec then
+		return nil, "store"
+	end
+	local s = if type(slot) == "number" then rec.slots[slot] else nil
+	if not s then
+		return nil, "empty"
+	end
+	if not s.ok then
+		return nil, "lap"
+	end
+	if not self.mods.pubUpdate then
+		return nil, "store"
+	end
+	local code = s.code
+	if not code then
+		for _ = 1, 6 do
+			local try = newCode(self)
+			local got = self.mods.pubRead and self.mods.pubRead(try)
+			if got == false then
+				return nil, "store"
+			end
+			if got == nil then
+				code = try
+				break
+			end
+		end
+		if not code then
+			return nil, "store"
+		end
+	end
+	local taken = false
+	local out: any = nil
+	local ok = self.mods.pubUpdate(code :: string, function(old: any): any
+		if type(old) == "table" and old.u ~= userId then
+			taken = true
+			return nil
+		end
+		local pub = if type(old) == "table" then old else { v = 1, plays = 0, fin = 0, sum = 0, cnt = 0, best = {}, wk = 0, wplays = 0 }
+		if pub.p ~= s.p then
+			pub.best = {}
+		end
+		pub.u, pub.n, pub.p, pub.a, pub.b, pub.th, pub.g, pub.t = userId, name, s.p, s.a, s.b, s.th, s.g, clockOf(self)
+		out = pub
+		return pub
+	end)
+	if not ok then
+		return nil, "store"
+	end
+	if taken then
+		return nil, "store"
+	end
+	keepPub(self, code :: string, out)
+	local _, why = change(self, userId, function(r: Rec): string?
+		local now = r.slots[slot :: number]
+		if not now or now.p ~= s.p then
+			return "changed"
+		end
+		now.code = code
+		return nil
+	end)
+	if why then
+		return nil, why
+	end
+	if self.mods.rank then
+		self.mods.rank("new", code :: string, clockOf(self))
+	end
+	return code, nil
+end
+
+-- What the gallery shows of a shared track.
+function Server.card(code: string, pub: any, userId: number?): any
+	local best = pub.best and pub.best[1]
+	return {
+		code = code,
+		name = TrackKit.name(pub.a or 1, pub.b or 1),
+		th = pub.th,
+		maker = pub.n,
+		mine = userId ~= nil and pub.u == userId,
+		stars = if (pub.cnt or 0) > 0 then math.floor(pub.sum / pub.cnt * 10 + 0.5) / 10 else nil,
+		cnt = pub.cnt or 0,
+		plays = pub.plays or 0,
+		p = pub.p,
+		best = if best then { n = best.n, ms = best.ms } else nil,
+	}
+end
+
+local function cardsOf(self: Server, codes: { string }, userId: number): { any }
+	local out = {}
+	for _, code in codes do
+		local pub = self:pub(code)
+		if type(pub) == "table" then
+			table.insert(out, Server.card(code, pub, userId))
+		end
+	end
+	return out
+end
+
+-- A gallery tab: "hot" (most raced this week), "top" (best rated), "new", "friends", "mine".
+-- Returns the cards, or nil and why ("store", "tab").
+function Server.list(self: Server, userId: number, tab: any): ({ any }?, string?)
+	if tab == "mine" then
+		local rec = self.recs[userId]
+		if not rec then
+			return nil, "store"
+		end
+		local codes = {}
+		for i = 1, Server.slotCount(rec) do
+			local sl = rec.slots[i]
+			if sl and sl.code then
+				table.insert(codes, sl.code)
+			end
+		end
+		return cardsOf(self, codes, userId), nil
+	elseif tab == "friends" then
+		local codes, seen = {}, {}
+		local ids = if self.mods.friends then self.mods.friends(userId) else {}
+		for i, fid in ids do
+			if i > Server.FRIENDS_N then
+				break
+			end
+			local key = `f_{fid}`
+			local c = self.lists[key]
+			local list: { any }? = nil
+			if c and self.mods.now() - c.at < Server.PUB_FRESH * 2 then
+				list = c.list
+			else
+				local raw = self.mods.read(keyOf(fid))
+				if raw ~= false then
+					local r = Server.clean(raw)
+					local mine = {}
+					for _, sl in r.slots do
+						if sl.code then
+							table.insert(mine, sl.code)
+						end
+					end
+					list = mine
+					self.lists[key] = { list = mine, at = self.mods.now() }
+				end
+			end
+			for _, code in list or {} do
+				if not seen[code] then
+					seen[code] = true
+					table.insert(codes, code)
+				end
+			end
+		end
+		return cardsOf(self, codes, userId), nil
+	end
+	local board = if tab == "hot" then Server.hotBoard(self) elseif tab == "top" or tab == "new" then tab else nil
+	if not board then
+		return nil, "tab"
+	end
+	local c = self.lists[board]
+	local codes: { string }
+	if c and self.mods.now() - c.at < Server.LIST_FRESH then
+		codes = c.list
+	else
+		local got = if self.mods.ranks then self.mods.ranks(board, Server.LIST_N) else {}
+		if not got then
+			if c then
+				codes = c.list
+			else
+				return nil, "store"
+			end
+		else
+			codes = {}
+			for _, row in got do
+				if Server.isCode(row.key) then
+					table.insert(codes, row.key)
+				end
+			end
+			self.lists[board] = { list = codes, at = self.mods.now() }
+		end
+	end
+	return cardsOf(self, codes, userId), nil
+end
+
+-- The stage a shared track is raced on in this server (one per track, so players racing it at the
+-- same time see each other as ghosts), held STAGE_HOLD after the last race starts there.
+function Server.raceStage(self: Server, code: string): number?
+	local now = self.mods.now()
+	local have = self.races[code]
+	if have then
+		have.at = now
+		return have.stage
+	end
+	-- Let go of stages no race has started on for a while.
+	for c, r in self.races do
+		if now - r.at > Server.STAGE_HOLD then
+			self.taken[r.stage] = nil
+			self.races[c] = nil
+		end
+	end
+	for i = TrackKit.STAGES, 1, -1 do
+		if not self.taken[i] then
+			self.taken[i] = -1
+			self.races[code] = { stage = i, at = now }
+			return i
+		end
+	end
+	return nil
+end
+
+-- A race on a shared track is over (Modes/Track): counted, the Best Lap board, and whether this
+-- win is paid (not on your own track, WINS_A_DAY a day). Returns { pay }, or nil and why.
+function Server.raced(self: Server, userId: number, name: string, code: string, won: boolean, bestLap: number?): (any?, string?)
+	local pub = self:pub(code)
+	if type(pub) ~= "table" then
+		return nil, "gone"
+	end
+	local mine = pub.u == userId
+	self.finished[userId] = self.finished[userId] or {}
+	self.finished[userId][code] = true
+	local ms = if bestLap and bestLap > 0 then math.floor(bestLap * 1000 + 0.5) else nil
+	local wk = weekOf(self)
+	local out: any = nil
+	if self.mods.pubUpdate then
+		self.mods.pubUpdate(code, function(old: any): any
+			if type(old) ~= "table" then
+				return nil
+			end
+			old.plays = (old.plays or 0) + 1
+			if not mine then
+				old.fin = (old.fin or 0) + 1
+			end
+			if old.wk ~= wk then
+				old.wk, old.wplays = wk, 0
+			end
+			old.wplays = (old.wplays or 0) + 1
+			if ms then
+				local best = old.best or {}
+				local found = false
+				for _, row in best do
+					if row.u == userId then
+						found = true
+						if ms < row.ms then
+							row.ms, row.n = ms, name
+						end
+					end
+				end
+				if not found then
+					table.insert(best, { u = userId, n = name, ms = ms })
+				end
+				table.sort(best, function(a: any, b: any): boolean
+					return a.ms < b.ms
+				end)
+				while #best > Server.BEST_N do
+					table.remove(best)
+				end
+				old.best = best
+			end
+			out = old
+			return old
+		end)
+	end
+	if out then
+		keepPub(self, code, out)
+		if self.mods.rank then
+			self.mods.rank(Server.hotBoard(self), code, out.wplays)
+		end
+	end
+	local pay = false
+	if won and not mine and self.recs[userId] then
+		local today = dayOf(self)
+		change(self, userId, function(r: Rec): string?
+			if r.day ~= today then
+				r.day, r.wins = today, 0
+			end
+			if r.wins >= Server.WINS_A_DAY then
+				return "cap"
+			end
+			r.wins += 1
+			pay = true
+			return nil
+		end)
+	end
+	return { pay = pay, mine = mine }, nil
+end
+
+-- Stars for a shared track (1 to 5), once you've raced it here and it isn't yours; giving stars
+-- again changes them. Returns the track's new average, or nil and why.
+function Server.rate(self: Server, userId: number, code: any, stars: any): (number?, string?)
+	if type(stars) ~= "number" or stars % 1 ~= 0 or stars < 1 or stars > 5 then
+		return nil, "stars"
+	end
+	if not (self.finished[userId] and self.finished[userId][code]) then
+		return nil, "race"
+	end
+	local pub = self:pub(code)
+	if type(pub) ~= "table" then
+		return nil, "gone"
+	end
+	if pub.u == userId then
+		return nil, "mine"
+	end
+	local before: number? = nil
+	local _, why = change(self, userId, function(r: Rec): string?
+		before = r.rated[code]
+		if not before then
+			local n = 0
+			for _ in r.rated do
+				n += 1
+			end
+			if n >= Server.RATED_MAX then
+				-- (The oldest can't be told apart: any one goes.)
+				local k = next(r.rated)
+				if k then
+					r.rated[k] = nil
+				end
+			end
+		end
+		r.rated[code] = stars
+		return nil
+	end)
+	if why then
+		return nil, why
+	end
+	local out: any = nil
+	if self.mods.pubUpdate then
+		self.mods.pubUpdate(code, function(old: any): any
+			if type(old) ~= "table" then
+				return nil
+			end
+			old.sum = (old.sum or 0) + stars - (before or 0)
+			old.cnt = (old.cnt or 0) + (if before then 0 else 1)
+			out = old
+			return old
+		end)
+	end
+	if not out then
+		return nil, "store"
+	end
+	keepPub(self, code, out)
+	if self.mods.rank and out.cnt >= Server.STAR_MIN then
+		self.mods.rank("top", code, topValue(out))
+	end
+	return out.sum / out.cnt, nil
+end
+
 function Server.forget(self: Server, userId: number)
 	self:freeStage(userId)
 	self.recs[userId] = nil
 	self.last[userId] = nil
+	self.finished[userId] = nil
 end
 
 -- ── On a Roblox server ──────────────────────────────────────────────────────────────────────
@@ -448,7 +933,98 @@ function Server.start(mods: RobloxMods): Server
 		store = DataStoreService:GetDataStore(Server.STORE)
 	end)
 	local memory: { [string]: any } = {}
+	local pubStore: any, pubMemory: { [string]: any } = nil, {}
+	pcall(function()
+		pubStore = DataStoreService:GetDataStore(Server.PUB_STORE)
+	end)
+	local boardMemory: { [string]: { [string]: number } } = {}
+	local function ordered(board: string): any
+		local ok, st = pcall(function()
+			return DataStoreService:GetOrderedDataStore(`{Server.BOARD_STORE}_{board}`)
+		end)
+		return if ok then st else nil
+	end
+	local friendCache: { [number]: { ids: { number }, at: number } } = {}
 	local self = Server.new({
+		clock = os.time,
+		random = function(lo: number, hi: number): number
+			return math.random(lo, hi)
+		end,
+		pubRead = function(code: string): any
+			if not pubStore then
+				return pubMemory[code]
+			end
+			local ok, v = pcall(function()
+				return pubStore:GetAsync(code)
+			end)
+			return if ok then v else false
+		end,
+		pubUpdate = function(code: string, fn: (any) -> any): boolean
+			if not pubStore then
+				local v = fn(pubMemory[code])
+				if v ~= nil then
+					pubMemory[code] = v
+				end
+				return true
+			end
+			return (pcall(function()
+				pubStore:UpdateAsync(code, fn)
+			end))
+		end,
+		rank = function(board: string, code: string, value: number)
+			local st = ordered(board)
+			if not st then
+				boardMemory[board] = boardMemory[board] or {}
+				boardMemory[board][code] = value
+				return
+			end
+			task.spawn(pcall, function()
+				st:SetAsync(code, math.floor(value))
+			end)
+		end,
+		ranks = function(board: string, n: number): { { key: string, value: number } }?
+			local st = ordered(board)
+			if not st then
+				local out = {}
+				for k, v in boardMemory[board] or {} do
+					table.insert(out, { key = k, value = v })
+				end
+				table.sort(out, function(a, b)
+					return a.value > b.value
+				end)
+				return out
+			end
+			local ok, page = pcall(function()
+				return st:GetSortedAsync(false, math.min(n, 100)):GetCurrentPage()
+			end)
+			if not ok then
+				return nil
+			end
+			local out = {}
+			for _, row in page do
+				table.insert(out, { key = row.key, value = row.value })
+			end
+			return out
+		end,
+		friends = function(userId: number): { number }
+			local c = friendCache[userId]
+			if c and os.clock() - c.at < 600 then
+				return c.ids
+			end
+			local ids = {}
+			pcall(function()
+				local pages = Players:GetFriendsAsync(userId)
+				for _, f in pages:GetCurrentPage() do
+					table.insert(ids, f.Id)
+				end
+			end)
+			-- Friends in this server first.
+			table.sort(ids, function(a, b)
+				return (Players:GetPlayerByUserId(a) ~= nil) and not (Players:GetPlayerByUserId(b) ~= nil)
+			end)
+			friendCache[userId] = { ids = ids, at = os.clock() }
+			return ids
+		end,
 		now = os.clock,
 		read = function(key: string): any
 			if not store then
@@ -589,6 +1165,16 @@ function Server.start(mods: RobloxMods): Server
 					send(player, { op = "no", why = "car" })
 				end
 			end)
+		elseif op == "share" then
+			task.spawn(function()
+				local code, why = self:share(id, a1, player.DisplayName)
+				if code then
+					send(player, { op = "shared", slot = a1, code = code })
+				else
+					send(player, { op = "no", why = why })
+				end
+				sendRec(player)
+			end)
 		elseif op == "stop" then
 			if self:testing(id) then
 				self:stop(id)
@@ -615,6 +1201,9 @@ function Server.start(mods: RobloxMods): Server
 		open[player] = nil
 		self:forget(player.UserId)
 	end)
+
+	-- (Modes/Track reaches the shared tracks through this.)
+	Server.live = self
 
 	-- Ten times a second: every test drive's laps.
 	local acc = 0

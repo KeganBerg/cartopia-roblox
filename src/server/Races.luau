@@ -26,7 +26,7 @@ local LapRace = (if (getfenv(1) :: any).game
 
 -- Races run as lap races on the real tracks against AI drivers (shared/LapRace, server/LapRaces;
 -- Kegan's pick, 2026-12-22) when mods.lap is on: the rest stay drag races.
-local LAP_MODES = { campaign = true, quick = true, next = true, rival = true }
+local LAP_MODES = { campaign = true, quick = true, next = true, rival = true, track = true }
 
 -- Quick Race rival towns (Race.tsx TOWNS).
 local TOWNS = { "Transamsylvania", "Gearville", "Piston Peak", "Nitro Bay", "Chrome City", "Rustbelt Row", "Turbo Falls", "Muffler Hills" }
@@ -523,6 +523,8 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 	local extra: any = nil
 	local loaner: any = nil
 	local ghost: number? = nil
+	-- A mode's own lap track and laps (Modes/Track: a player's track on a Track Lab stage).
+	local lapOver: any = nil
 	local sky: string? = nil
 	local night: boolean? = nil
 	self.towns:_with(userId, function(s: any)
@@ -582,6 +584,7 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 			rival = got.rival
 			venueId, dist, weatherSeed = got.venue, got.dist, got.weatherSeed
 			extra, ghost, sky, night = got.extra, got.ghost, got.sky, got.night
+			lapOver = got.lap
 			if got.car then
 				-- A loaner (the Daily Run): raced instead of the player's own car.
 				loaner = got.car
@@ -629,7 +632,7 @@ function Races.start(self: Races, userId: number, mode: string, arg: any): (any?
 			rival = r
 		end
 		if self.mods.lap and LAP_MODES[mode] and not ghost and not loaner then
-			spec = Races._lapSpec(self, mode, r, racePi, myPi, chapterIndex, raceNo)
+			spec = Races._lapSpec(self, mode, r, racePi, myPi, chapterIndex, raceNo, lapOver)
 			where = { id = spec.track, name = LapRace.track(spec.track).name, lap = true }
 			return
 		end
@@ -666,11 +669,12 @@ end
 -- A lap race's field (shared/LapRace): the named rival on pole in their own car at the race's
 -- PI, four more AI drivers behind in cars near it, the player at the back. Seeded, so the server
 -- and the client work out the same race.
-function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number, myPi: number, chapter: number?, race: number?): any
+-- over: a mode's own track ({ track, laps, custom }: Modes/Track, a player's track).
+function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number, myPi: number, chapter: number?, race: number?, over: any?): any
 	local data, rng = self.mods.data, self.mods.random
 	local seed = rng:NextInteger(1, 1000000)
-	local track = LapRace.trackFor(mode, chapter, seed)
-	local laps = LapRace.lapsFor(mode, race, data.CAMPAIGN_RACES)
+	local track = if over then over.track else LapRace.trackFor(mode, chapter, seed)
+	local laps = if over then over.laps else LapRace.lapsFor(mode, race, data.CAMPAIGN_RACES)
 	local pace = LapRace.rivalPace(mode, chapter)
 	local field = { { slot = 1, pi = racePi, pace = pace, name = r.name, model = r.model, color = r.color, rival = true } }
 	-- The others: cars near the race's PI (not the rival's), invented drivers.
@@ -715,7 +719,7 @@ function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number,
 			color = c.colors[rng:NextInteger(1, #c.colors)],
 		})
 	end
-	return { lap = true, track = track, laps = laps, seed = seed, field = field, me = LapRace.ME, myPi = myPi, prize = r.prize }
+	return { lap = true, track = track, laps = laps, seed = seed, field = field, me = LapRace.ME, myPi = myPi, prize = r.prize, custom = if over then over.custom else nil }
 end
 
 -- Finishes the race started last, from the client's presses: races it again and pays it.
@@ -750,7 +754,8 @@ end
 -- GO). Places go by finishing time against the AI drivers' (worked out when the race started);
 -- 1st is a win and pays the race's win, any other place what a loss pays, as the drag race did.
 -- theirTime (for the campaign's stars) is the quickest AI driver's. Returns the result card.
-function Races.finishLap(self: Races, userId: number, myTime: number): (any?, string?)
+-- bestLap: the quickest of the player's laps (server/LapRaces), for a track's Best Lap board.
+function Races.finishLap(self: Races, userId: number, myTime: number, bestLap: number?): (any?, string?)
 	local p = self.pending[userId]
 	if not p or not p.lap then
 		return nil, "no race"
@@ -777,7 +782,7 @@ function Races.finishLap(self: Races, userId: number, myTime: number): (any?, st
 		end
 	end
 	local won = place == 1
-	local result: any = { won = won, myTime = myTime, theirTime = best, place = place, places = places, lap = true }
+	local result: any = { won = won, myTime = myTime, theirTime = best, place = place, places = places, lap = true, bestLap = bestLap }
 	return self:_pay(userId, p, won, myTime, best, result)
 end
 
