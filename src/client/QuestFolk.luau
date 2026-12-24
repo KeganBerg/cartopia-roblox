@@ -190,6 +190,18 @@ local function holdThing(f: Folk, what: string)
 			add(part(m, Vector3.new(0.05, 0.26, 0.26), "#4f83a8", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(e, 0.85, 0.94) * CFrame.Angles(0, HALF_PI, 0))
 		end
 		add(part(m, Vector3.new(0.2, 0.12, 0.3), "#37474f"), CFrame.new(0, 0.85, 0.5))
+	elseif what == "surfboard" then
+		-- A surfboard under the arm, stood on its tail beside them, nose up (Kai's: yellow, a red stripe).
+		local at = CFrame.new(0.55, 1.1, 0) * CFrame.Angles(0, 0, -0.08)
+		add(egg(m, Vector3.new(0.24, 5.6, 1.7), "#ffd54f"), at)
+		add(egg(m, Vector3.new(0.26, 4.6, 0.45), "#e53935"), at * CFrame.new(0, 0.3, 0))
+		add(part(m, Vector3.new(0.6, 0.55, 0.08), "#263238"), at * CFrame.new(-0.2, -2.3, 0) * CFrame.Angles(0, HALF_PI, 0))
+	elseif what == "smoothie" then
+		-- A tall mango smoothie with a straw and a slice of lime.
+		add(part(m, Vector3.new(0.95, 0.55, 0.55), "#ffe0b2", Enum.PartType.Cylinder, Enum.Material.Glass), CFrame.new(0, 0.3, 0.25) * UP)
+		add(part(m, Vector3.new(0.7, 0.48, 0.48), "#ff9800", Enum.PartType.Cylinder), CFrame.new(0, 0.25, 0.25) * UP)
+		add(part(m, Vector3.new(0.08, 0.7, 0.08), "#e91e63"), CFrame.new(0.1, 0.95, 0.25) * CFrame.Angles(0, 0, -0.25))
+		add(part(m, Vector3.new(0.05, 0.36, 0.36), "#7cb342", Enum.PartType.Cylinder), CFrame.new(-0.28, 0.75, 0.25) * CFrame.Angles(0, HALF_PI, 0))
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -273,7 +285,7 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 	p.colors.pants = look.pants or p.colors.pants
 	p.colors.hair = look.hairColour or p.colors.hair
 	p.look.top = look.top or "tee"
-	p.look.shorts = false
+	p.look.shorts = look.shorts == true
 	p.look.coat = look.coat or p.look.coat
 	p.look.hair = look.hair or "short"
 	if look.hat == "beanie" then

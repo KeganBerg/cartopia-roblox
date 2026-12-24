@@ -614,6 +614,8 @@ function SideQuests.start(pay: Pay)
 				end
 				local flags = SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true, self.state[id], night, legs)
 				flags.Driving = driving
+				-- (Mango Key's Turtle Night: after dark and on foot, no car lights on the sand.)
+				flags.NightWalk = night.on and not driving
 				for _, c in self:touch(id, pos.X, pos.Z, pos.Y, flags) do
 					table.insert(made, c)
 				end

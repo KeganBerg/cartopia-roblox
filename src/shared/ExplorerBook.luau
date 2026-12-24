@@ -197,6 +197,10 @@ ExplorerBook.PAGES = {
 	quest("birds", "Birdwatch", "🦅", "A professor at a cliff camp wants rare birds photographed"),
 	quest("errands", "Silas's Errands", "📮", "An old man by the quarry needs his shopping fetched"),
 	quest("survey", "Night Sky Survey", "☄️", "An astronomer at a cliff camp wants comets logged"),
+	-- Mango Key's everyday quests (shared/IslandQuests), givers in Port Sol.
+	quest("coconuts", "Coconut Run", "🥥", "Port Sol's smoothie bar has run out of coconuts"),
+	quest("surfboard", "Lost Board", "🏄", "A Port Sol surfer has lost his lucky board"),
+	quest("turtles", "Turtle Night", "🐢", "Turtle eggs on Mango Key are about to hatch"),
 
 	-- (Golden Keys: one page per key, added from shared/GoldenKeys below.)
 

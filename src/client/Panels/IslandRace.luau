@@ -112,12 +112,34 @@ function Panel.open(ctx: any, arg: any): Instance
 		BackgroundTransparency = 0.88,
 		Parent = all,
 	}, { Ui.corner(12) })
-	-- (Until the Dune Runner's model is in the game, the rental buggy's look stands in: an empty
-	-- picture otherwise. Play-test 1.)
-	local id = if Thumb.has("Cars", P.car) then P.car else Rentals.get("buggy").model
-	local ok, vp = pcall(Thumb.car, id, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }))
+	-- The Dune Runner itself; until its model is in the game, a dark buggy silhouette with a "?"
+	-- (never another car's picture: that would promise the wrong prize).
+	local has = Thumb.has("Cars", P.car)
+	local ok, vp = pcall(Thumb.car, if has then P.car else Rentals.get("buggy").model, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }), nil, nil, nil, nil, nil, nil, if has
+		then nil
+		else function(m: Model)
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Color = Color3.fromHex("#0b1622")
+					d.Material = Enum.Material.SmoothPlastic
+					if d:IsA("MeshPart") then
+						d.TextureID = ""
+					end
+				elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
+					d:Destroy()
+				end
+			end
+		end)
 	if ok and vp then
 		vp.Parent = pic
+		if not has then
+			vp.Ambient = Color3.new(0, 0, 0)
+			vp.LightColor = Color3.fromHex("#3a5068")
+		end
+	end
+	-- (Its model not in the game yet: a dark shape and a big gold ?, never another car's picture.)
+	if not has then
+		Ui.text({ Name = "Mystery", Text = "?", TextSize = 56, TextColor3 = GOLD, Stroke = 3, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pic })
 	end
 	Ui.text({ Name = "CarName", Text = string.upper(P.carName), TextSize = 22, TextColor3 = Ui.WHITE, Stroke = 2, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), Parent = all })
 	coins(all, P.coins, 140, 22)
