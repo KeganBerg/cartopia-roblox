@@ -167,7 +167,9 @@ local function dust(at: Vector3, size: number)
 	e.Rate = 0
 	e.Parent = p
 	p.Parent = workspace
-	e:Emit(14)
+	pcall(function()
+		e:Emit(14)
+	end)
 	task.delay(2.5, function()
 		p:Destroy()
 	end)
@@ -187,7 +189,7 @@ local function findDoors(model: Model, frame: CFrame, slot: any): Doors
 		local f = bv - Barn.BARN_D / 2 - 0.2
 		for _, d in model:GetChildren() do
 			if d:IsA("BasePart") and (d.Name == "Door" or d.Name == "Trim" or d.Name == "Brace") then
-				local p = frame:PointToObjectSpace(d.Position)
+				local p = frame:PointToObjectSpace(d.CFrame.Position)
 				if p.Z < f - 0.4 and p.Z > f - 1.2 then
 					for _, side in { -1, 1 } do
 						if math.abs(p.X - (bu + side * 10.6)) <= 3.9 then
@@ -255,7 +257,7 @@ local pulled: { [string]: number } = {} -- when this screen saw each tarp pulled
 local told: { [string]: boolean } = {}
 local guided: number? = nil
 local views: { [number]: View } = {}
-local viewWeek = -1
+local viewWeek: number? = nil
 local root: Folder? = nil
 
 local function keyOf(w: number, i: number): string
@@ -518,20 +520,32 @@ local function stepTow(p: Player, model: string, car: Model)
 	end
 	local tw = t :: Tow
 	if tw.of ~= car or not tw.rear then
-		-- The car's back bumper, low (its pivot's frame; a car model faces +Z).
-		local cf, size = car:GetBoundingBox()
-		tw.rear = car:GetPivot():ToObjectSpace(cf * CFrame.new(0, -size.Y / 2 + 1.1, -size.Z / 2 - 0.2))
+		-- The car's back bumper, low, in its pivot's frame (a car model faces +Z): from its parts'
+		-- corners, once per car.
+		local pivot = car:GetPivot()
+		local back, low = math.huge, math.huge
+		for _, d in car:GetDescendants() do
+			if d:IsA("BasePart") then
+				local h = d.Size / 2
+				for _, c in { Vector3.new(h.X, h.Y, h.Z), Vector3.new(-h.X, -h.Y, -h.Z), Vector3.new(h.X, -h.Y, -h.Z), Vector3.new(-h.X, h.Y, h.Z) } do
+					local q = pivot:PointToObjectSpace(d.CFrame:PointToWorldSpace(c))
+					back = math.min(back, q.Z)
+					low = math.min(low, q.Y)
+				end
+			end
+		end
+		tw.rear = CFrame.new(0, (if low < math.huge then low else 0) + 1.1, (if back < math.huge then back else -6) - 0.2)
 		tw.of = car
 	end
 	local hitch = (car:GetPivot() * (tw.rear :: CFrame)).Position
-	local back = -car:GetPivot().LookVector * Vector3.new(1, 0, 1)
+	-- (A car model's front is its +Z; LookVector is its -Z, so it points backwards.)
+	local back = car:GetPivot().LookVector * Vector3.new(1, 0, 1)
 	local reach = tw.len / 2 + BAR
 	local at = tw.at
 	if not at or (Vector3.new(hitch.X, 0, hitch.Z) - Vector3.new(at.X, 0, at.Z)).Magnitude > reach + 25 then
-		-- New, or the car jumped: start straight behind it. (A car model's front is its +Z, and
-		-- LookVector is -Z, so the back is along LookVector.)
+		-- New, or the car jumped: start straight behind it.
 		local b = if back.Magnitude > 0.01 then back.Unit else Vector3.xAxis
-		at = hitch - b * reach
+		at = hitch + b * reach
 	end
 	local d = Vector3.new(hitch.X - (at :: Vector3).X, 0, hitch.Z - (at :: Vector3).Z)
 	local fwd = if d.Magnitude > 0.01 then d.Unit else tw.fwd
@@ -616,6 +630,20 @@ BarnFinds.DROPPED = {
 
 -- ---- Starting ---------------------------------------------------------------------------------
 
+-- Opens this week's slot i's doors on this screen (its "Open" prompt).
+function BarnFinds.open(i: number)
+	local w = BarnFinds.week()
+	if opened[keyOf(w, i)] then
+		return
+	end
+	opened[keyOf(w, i)] = true
+	local slot = Barn.slot(w, i)
+	if slot then
+		Sfx.rescue.clunk()
+		dust(Vector3.new(slot.door[1], slot.door[2] + 1, slot.door[3]), 10)
+	end
+end
+
 -- Starts it all once the HUD is up. on.found(result) once the tarp is off; on.home(result) once a
 -- car is towed home (Popups/BarnFinds shows the cards).
 function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () })
@@ -673,15 +701,8 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 			return
 		end
 		local i = p.Parent:GetAttribute("Slot")
-		local w = BarnFinds.week()
-		if type(i) ~= "number" or opened[keyOf(w, i)] then
-			return
-		end
-		opened[keyOf(w, i)] = true
-		local slot = Barn.slot(w, i)
-		if slot then
-			Sfx.rescue.clunk()
-			dust(Vector3.new(slot.door[1], slot.door[2] + 1, slot.door[3]), 10)
+		if type(i) == "number" then
+			BarnFinds.open(i)
 		end
 	end)
 
@@ -694,7 +715,7 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 	-- moved out of a barn with a car in it. Done for new models as they're built, and each look.
 	local hidden: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local bySlotTag: { [string]: any } = {}
-	local bagWeek = -1
+	local bagWeek: number? = nil
 	local function slotFor(tag: string): any
 		local w = BarnFinds.week()
 		if bagWeek ~= w then
@@ -766,7 +787,7 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 		if not hrp or not hum then
 			return nil, false
 		end
-		return hrp.Position - Vector3.new(0, 3, 0), hum.Sit or hum.SeatPart ~= nil or player:GetAttribute("Driving") == true
+		return hrp.CFrame.Position - Vector3.new(0, 3, 0), hum.Sit or hum.SeatPart ~= nil or player:GetAttribute("Driving") == true
 	end
 
 	local acc = 0
