@@ -522,11 +522,18 @@ local function layout(g, r, barW)
 		local cw, ch = udim2(grid.CellSize, area)
 		local px, py = udim2(grid.CellPadding, area)
 		local per = math.max(1, math.floor((area.w + px) / (cw + px)))
+		-- (A centred grid shares the row's spare width out on both sides, as Roblox does.)
+		local ox = 0
+		local ha = enumName(grid.HorizontalAlignment)
+		if ha ~= "Left" then
+			local spare = area.w - (per * cw + (per - 1) * px)
+			ox = if ha == "Center" then spare / 2 else spare
+		end
 		local i = 0
 		for _, k in kids do
 			if k.Visible then
 				local col, row = i % per, i // per
-				table.insert(n.children, layout(k, rect(area.x + col * (cw + px), area.y + row * (ch + py), cw, ch)))
+				table.insert(n.children, layout(k, rect(area.x + ox + col * (cw + px), area.y + row * (ch + py), cw, ch)))
 				i += 1
 			end
 		end
