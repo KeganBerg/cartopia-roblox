@@ -332,6 +332,7 @@ function PlaceBanner.start()
 	local here: string? = nil -- the place they're in now
 	local shownAt: { [string]: number } = {}
 	task.spawn(function()
+		local outer: { [string]: string } = {}
 		while true do
 			task.wait(0.3)
 			local ok, err = pcall(function()
@@ -354,9 +355,19 @@ function PlaceBanner.start()
 					end
 				end
 				local p = Places.at(pos.X, pos.Z)
+				local was = here
 				here = if p then p.id else nil
 				if not p then
 					return
+				end
+				-- (Into a place inside the one you're in, like Sal's Cabs in Meridian: back out of
+				-- it is still the same city, no banner for that again.)
+				if was and outer[was] == p.id then
+					outer[was] = nil
+					return
+				end
+				if was and was ~= p.id and Places.inside(was, pos.X, pos.Z, PlaceBanner.LEAVE) then
+					outer[p.id] = was
 				end
 				local t = os.clock()
 				if shownAt[p.id] and t - shownAt[p.id] < PlaceBanner.AGAIN then

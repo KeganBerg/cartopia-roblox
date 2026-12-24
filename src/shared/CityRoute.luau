@@ -156,6 +156,16 @@ function CityRoute.places(): { Place }
 			add(b.id, c[1], c[2], "civic", b.x, b.z, b.u + f[1] * reach, b.v + f[2] * reach)
 		end
 	end
+	-- Sal's Cabs, where taxi shifts start (shared/Jobs, the rank outside the Lollipop Lodge): its
+	-- pin on the rank, its stop at the kerb in front.
+	do
+		local okQ, CityQuests = pcall(shared, "CityQuests")
+		local f = okQ and CityQuests and CityQuests.fares()
+		if f then
+			local su, sv = Metro.toCity(f.rank.x, f.rank.z)
+			add("taxi", "Sal's Cabs", "🚕", "taxi", f.sal.x, f.sal.z, su, sv)
+		end
+	end
 	-- The subway stations (their parks): stop on the street by the station's way in.
 	for _, st in Metro.stations() do
 		local su, sv = Metro.toCity(st.x, st.z)

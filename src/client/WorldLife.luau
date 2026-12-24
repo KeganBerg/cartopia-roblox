@@ -2342,6 +2342,22 @@ function WorldLife.policeCar(): (Model?, CarDetail.Detail?, { BasePart }?)
 	return m, detail, lightBar(m, kind.bar)
 end
 
+-- An everyday car (not a motorbike) as the traffic draws one: anchored, not solid, at the traffic's
+-- size, picked by `seed` (client/Taxi's "follow that car!" fares). Its nose faces +Z.
+function WorldLife.everydayCar(seed: number): (Model?, CarDetail.Detail?)
+	local list = {}
+	for _, def in pool() do
+		if not SEATS[def.body] then
+			table.insert(list, def)
+		end
+	end
+	if #list == 0 then
+		return nil, nil
+	end
+	local def = list[seed % #list + 1]
+	return carModel(def.id, def.colors[seed % #def.colors + 1])
+end
+
 function WorldLife.modelOf(uid: string): Model?
 	local c = byUid[uid]
 	return c and c.model
