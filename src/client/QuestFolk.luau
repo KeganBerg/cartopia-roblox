@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TownLife = require(script.Parent.TownLife) :: any
+local FishModels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FishModels")) :: any
 
 local QuestFolk = {}
 
@@ -97,6 +98,17 @@ local function holdThing(f: Folk, what: string)
 		for k = -1, 1 do
 			add(part(m, Vector3.new(0.09, 1.3, 0.09), "#90a4ae", nil, Enum.Material.Metal), CFrame.new(k * 0.48, 4.85, 0.1))
 		end
+	elseif what == "rod" then
+		-- A fishing rod (shared/FishModels, the Starter Rod) held at its grip, leaning out ahead.
+		local rodModel = FishModels.rod("starter", CFrame.new(), m)
+		local lean = CFrame.new(0, 0, 0.1) * CFrame.Angles(math.rad(24), 0, math.rad(-10)) * CFrame.new(0, 0.1, 0)
+		for _, d in rodModel:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Parent = m
+				add(d, lean * d.CFrame)
+			end
+		end
+		rodModel:Destroy()
 	elseif what == "camera" then
 		-- A camera held up in both hands, lens toward you.
 		add(part(m, Vector3.new(1.3, 0.85, 0.6), "#1d1d1f"), CFrame.new(0, 0.3, 0.35))
@@ -208,6 +220,15 @@ local function dress(f: Folk, look: any)
 		on(egg(m, Vector3.new(0.2, 0.12, 0.22) * K, hc, Enum.Material.SmoothPlastic), HEAD, 0, 0.075, -0.005)
 		on(part(m, Vector3.new(0.012, 0.24, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.055, 0.0, UP)
 		on(part(m, Vector3.new(0.03, 0.04, 0.2) * K, hc), HEAD, 0, 0.13, -0.005)
+	elseif hat == "bucket" then
+		-- An angler's bucket hat: a soft crown, a band, a brim turned down all round, a fly
+		-- hooked in the band.
+		on(part(m, Vector3.new(0.09, 0.2, 0.2) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.1, -0.008, UP)
+		on(egg(m, Vector3.new(0.2, 0.05, 0.2) * K, hc, Enum.Material.Fabric), HEAD, 0, 0.145, -0.008)
+		on(part(m, Vector3.new(0.022, 0.206, 0.206) * K, "#5a4a32", Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.07, -0.008, UP)
+		on(part(m, Vector3.new(0.03, 0.29, 0.29) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.05, -0.008, UP)
+		on(egg(m, Vector3.new(0.018, 0.03, 0.018) * K, "#ff7a1a"), HEAD, 0.07, 0.075, 0.07)
+		on(part(m, Vector3.new(0.006, 0.03, 0.03) * K, "#2f8bff"), HEAD, 0.075, 0.085, 0.07, CFrame.Angles(0, 0, 0.5))
 	elseif hat == "top" then
 		on(part(m, Vector3.new(0.012, 0.25, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.07, -0.01, UP)
 		on(part(m, Vector3.new(0.16, 0.15, 0.15) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.15, -0.01, UP)
@@ -261,7 +282,7 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 	elseif look.hair == "cap" then
 		p.look.hat = look.hatColour or p.look.hat
 	end
-	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" then
+	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" or look.hat == "bucket" then
 		-- (Short hair under a hat, so none pokes through its crown.)
 		if p.look.hair == "curly" or p.look.hair == "bun" then
 			p.look.hair = "short"
@@ -345,6 +366,8 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		right = arm(-0.15, -1.0)
 	elseif hold == "pitchfork" then
 		right = arm(-0.05, -0.55)
+	elseif hold == "rod" then
+		right = arm(-0.1, -0.75)
 	end
 	if f.look.pose == "wave" and (f :: any).waving and d < 60 and not two then
 		local w = math.sin(ph * 6) * 0.3

@@ -725,6 +725,54 @@ S['newyear-cheer'] = () => {
   return finish(reverb(warm, 0.35, 1.4), -21)
 }
 
+// Fishing (client/Fishing): soft and watery, under the music, never sharp.
+// A water bubble: a sine gliding up fast as it fades (the "bloop" of a plop).
+function bubble(sec, f0, rise, decay) {
+  return tone(sec, (t) => f0 * (1 + rise * Math.min(t, sec) / sec), perc(0.003, decay))
+}
+S['fish-cast'] = () => {
+  const b = buf(0.7)
+  // The rod's swish, then the line paying out (a soft, fast purr of the reel).
+  mix(b, filter(whoosh(0.32, 500, 1800, 1.1, swell(0.1, 0, 0.22)), 3000, 'lp'), 0, 0.8, -0.1)
+  const purr = filter(noise(0.4, adsr(0.03, 0.25, 0.12), 'pink'), (t) => 900 + 300 * Math.sin(TAU * 38 * t), 'bp', 1.6)
+  mix(b, purr, 0.12, 0.35, 0.1)
+  return finish(reverb(b, 0.18, 0.8), -30)
+}
+S['fish-plop'] = () => {
+  const b = buf(0.6)
+  // The bobber landing: a round plop and a few little drips after it.
+  mix(b, bubble(0.18, 260, 1.6, 0.05), 0, 0.7)
+  mix(b, filter(noise(0.12, perc(0.002, 0.03), 'pink'), 1400, 'lp'), 0, 0.35)
+  for (let i = 0; i < 3; i++) mix(b, bubble(0.08, rr(700, 1000), 0.8, 0.02), 0.1 + i * rr(0.05, 0.08), 0.18, rr(-0.4, 0.4))
+  return finish(reverb(b, 0.2, 0.7), -28)
+}
+S['fish-bite'] = () => {
+  const b = buf(0.8)
+  // A tug on the bobber: two quick bloops and a soft wooden blip, so you look up.
+  mix(b, bubble(0.14, 330, 1.3, 0.04), 0, 0.7, -0.15)
+  mix(b, bubble(0.14, 390, 1.3, 0.04), 0.13, 0.7, 0.15)
+  marimba(b, 0.02, [79, 84], 0.13, 0.22, 0.18)
+  const warm = [filter(b[0], 5000, 'lp'), filter(b[1], 5000, 'lp')]
+  return finish(reverb(warm, 0.22, 0.8), -24)
+}
+S['fish-hook'] = () => {
+  const b = buf(0.6)
+  // Hooked: a short soft ratchet of the reel and a low pluck of the taut line.
+  for (let i = 0; i < 9; i++) mix(b, filter(noise(0.012, perc(0.0008, 0.003)), rr(1600, 2200), 'bp', 2.2), i * 0.03, 0.32 * (1 - i / 12), 0.1)
+  mix(b, fm(0.5, midi(50), { ratio: 1, index: 1.2, decay: 0.15, idx: 0.03 }), 0, 0.35, -0.1)
+  const warm = [filter(b[0], 4500, 'lp'), filter(b[1], 4500, 'lp')]
+  return finish(reverb(warm, 0.15, 0.7), -27)
+}
+S['fish-splash'] = () => {
+  const b = buf(1.0)
+  // The fish out of the water: a soft splash, then drips falling back.
+  mix(b, filter(noise(0.4, perc(0.004, 0.09), 'pink'), (t) => 2600 - 1800 * Math.min(1, t / 0.3), 'lp', 0.8), 0, 0.8)
+  mix(b, bubble(0.16, 180, 1.4, 0.05), 0, 0.4)
+  for (let i = 0; i < 7; i++) mix(b, bubble(0.07, rr(650, 1200), 0.9, 0.018), 0.15 + rand() * 0.5, rr(0.08, 0.18), rr(-0.6, 0.6))
+  const warm = [filter(b[0], 5000, 'lp'), filter(b[1], 5000, 'lp')]
+  return finish(reverb(warm, 0.25, 0.9), -25)
+}
+
 // ── Write ────────────────────────────────────────────────────────────────────────────────────
 function write(b, file) {
   const n = b[0].length

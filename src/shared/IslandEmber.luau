@@ -588,7 +588,7 @@ function Ember.spots(): { { [string]: any } }
 			end,
 		})
 	end
-	return out
+	return Kit.dressSpots(out)
 end
 
 -- Dressing elsewhere keeps off Mount Ember's road (palms: shared/IslandCoast).

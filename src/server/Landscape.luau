@@ -16,6 +16,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Land = require(Shared:WaitForChild("Landscape")) :: any
+local Fishing = require(Shared:WaitForChild("Fishing")) :: any
+local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
@@ -363,8 +365,17 @@ local function bridge(parent: Instance)
 		part("Walk", Vector3.new(4, 2, length), Vector3.new(walkX, top - 1, mid), Color3.fromHex("#d6d2c8"), Enum.Material.Pavement)
 		-- Railings: a top rail on posts.
 		local railX = b.x + side * (Land.ROAD_HALF + 4.5)
-		part("Rail", Vector3.new(1, 1, length), Vector3.new(railX, top + 4, mid), RED)
-		part("Rail", Vector3.new(1, 0.6, length), Vector3.new(railX, top + 2, mid), RED).CanCollide = false
+		-- (The west rail opens onto the fishing deck: shared/Fishing.DECK, shared/FishingDeck.)
+		local runs = { { b.z0, b.z1 } }
+		if side == -1 then
+			local D = Fishing.DECK
+			runs = { { b.z0, D.z - D.gap / 2 }, { D.z + D.gap / 2, b.z1 } }
+		end
+		for _, run in runs do
+			local len, at = run[2] - run[1], (run[1] + run[2]) / 2
+			part("Rail", Vector3.new(1, 1, len), Vector3.new(railX, top + 4, at), RED)
+			part("Rail", Vector3.new(1, 0.6, len), Vector3.new(railX, top + 2, at), RED).CanCollide = false
+		end
 		local z = b.z0 + 8
 		while z < b.z1 do
 			part("Post", Vector3.new(1, 4.5, 1), Vector3.new(railX, top + 2.25, z), RED).CanCollide = false
@@ -693,6 +704,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	folder.Name = "Landscape"
 	folder.Parent = parent
 	bridge(folder)
+	FishingDeck.build(folder, season)
 	rimWall(folder)
 	oldRoad(folder, season)
 	task.spawn(function()

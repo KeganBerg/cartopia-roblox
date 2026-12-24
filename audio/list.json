@@ -724,7 +724,7 @@
  },
  {
   "file": "sprites/features.mp3",
-  "hash": "7d6350aabb",
+  "hash": "4eb6dcc505",
   "regions": {
    "advent-open": {
     "start": 0.28,
@@ -766,154 +766,174 @@
     "start": 21.12,
     "length": 1.48
    },
-   "goal": {
+   "fish-bite": {
     "start": 22.82,
+    "length": 0.88
+   },
+   "fish-cast": {
+    "start": 23.92,
+    "length": 0.78
+   },
+   "fish-hook": {
+    "start": 24.92,
+    "length": 0.68
+   },
+   "fish-plop": {
+    "start": 25.82,
+    "length": 0.68
+   },
+   "fish-splash": {
+    "start": 26.72,
+    "length": 1.08
+   },
+   "goal": {
+    "start": 28.02,
     "length": 3.08
    },
    "hub-crowd-loop": {
-    "start": 26.64,
+    "start": 31.84,
     "length": 16,
     "loop": true
    },
    "inferno-loop": {
-    "start": 43.94,
+    "start": 49.14,
     "length": 24,
     "loop": true
    },
    "key-found": {
-    "start": 68.72,
+    "start": 73.92,
     "length": 1.68
    },
    "luck-up": {
-    "start": 70.62,
+    "start": 75.82,
     "length": 1.38
    },
    "newyear-cheer": {
-    "start": 72.22,
+    "start": 77.42,
     "length": 3.48
    },
    "newyear-tick": {
-    "start": 75.92,
+    "start": 81.12,
     "length": 0.78
    },
    "paint-spray": {
-    "start": 76.92,
+    "start": 82.12,
     "length": 1.39
    },
    "potion": {
-    "start": 78.53,
+    "start": 83.73,
     "length": 1.48
    },
    "roll-pull": {
-    "start": 80.23,
+    "start": 85.43,
     "length": 0.98
    },
    "roll-reveal-celestial": {
-    "start": 81.43,
+    "start": 86.63,
     "length": 3.88
    },
    "roll-reveal-common": {
-    "start": 85.53,
+    "start": 90.73,
     "length": 0.88
    },
    "roll-reveal-divine": {
-    "start": 86.63,
+    "start": 91.83,
     "length": 4.88
    },
    "roll-reveal-epic": {
-    "start": 91.73,
+    "start": 96.93,
     "length": 2.08
    },
    "roll-reveal-legendary": {
-    "start": 94.03,
+    "start": 99.23,
     "length": 2.88
    },
    "roll-reveal-mythic": {
-    "start": 97.13,
+    "start": 102.33,
     "length": 3.48
    },
    "roll-reveal-rare": {
-    "start": 100.83,
+    "start": 106.03,
     "length": 1.48
    },
    "roll-reveal-uncommon": {
-    "start": 102.53,
+    "start": 107.73,
     "length": 1.08
    },
    "roll-riser": {
-    "start": 103.83,
+    "start": 109.03,
     "length": 1.68
    },
    "roll-shiny": {
-    "start": 105.73,
+    "start": 110.93,
     "length": 1.48
    },
    "roll-tick": {
-    "start": 107.43,
+    "start": 112.63,
     "length": 0.16
    },
    "shop-bell": {
-    "start": 107.81,
+    "start": 113.01,
     "length": 1.38
    },
    "shout": {
-    "start": 109.41,
+    "start": 114.61,
     "length": 1.48
    },
    "snow-hit": {
-    "start": 111.11,
+    "start": 116.31,
     "length": 0.4
    },
    "snow-throw": {
-    "start": 111.73,
+    "start": 116.93,
     "length": 0.45
    },
    "sparkle": {
-    "start": 112.4,
+    "start": 117.6,
     "length": 0.88
    },
    "stunt-perfect": {
-    "start": 113.5,
+    "start": 118.7,
     "length": 1.28
    },
    "stunt-trick": {
-    "start": 115,
+    "start": 120.2,
     "length": 0.72
    },
    "title": {
-    "start": 115.94,
+    "start": 121.14,
     "length": 2.68
    },
    "trade-cancel": {
-    "start": 118.84,
+    "start": 124.04,
     "length": 0.88
    },
    "trade-done": {
-    "start": 119.94,
+    "start": 125.14,
     "length": 1.88
    },
    "trade-put": {
-    "start": 122.04,
+    "start": 127.24,
     "length": 0.2
    },
    "trade-ready": {
-    "start": 122.46,
+    "start": 127.66,
     "length": 0.58
    },
    "trade-request": {
-    "start": 123.26,
+    "start": 128.46,
     "length": 1.58
    },
    "trade-tick": {
-    "start": 125.06,
+    "start": 130.26,
     "length": 0.23
    },
    "trade-unready": {
-    "start": 125.51,
+    "start": 130.71,
     "length": 0.58
    },
    "whistle": {
-    "start": 126.31,
+    "start": 131.51,
     "length": 1.48
    }
   }

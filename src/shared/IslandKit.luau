@@ -317,4 +317,105 @@ function Kit.bunting(out: Out, a: { number }, b: { number }, sag: number, seed: 
 	end
 end
 
+-- ---- Signs ---------------------------------------------------------------------------------------
+
+-- Every island sign dressed alike (the project's signage rule, 2026-12-24: no plain default-looking
+-- boards): light letters with a thick dark outline (the sign's own dark colour, so each keeps its
+-- look), and a raised frame round the board in a darker shade of it (dark wood on the pale
+-- carved-wood boards). Road chevrons stay plain; emoji keep no outline.
+local function hexRgb(c: string): (number, number, number)
+	return tonumber(string.sub(c, 2, 3), 16) :: number, tonumber(string.sub(c, 4, 5), 16) :: number, tonumber(string.sub(c, 6, 7), 16) :: number
+end
+local function shade(c: string, k: number): string
+	local r, g, b = hexRgb(c)
+	return string.format("#%02x%02x%02x", math.floor(r * k), math.floor(g * k), math.floor(b * k))
+end
+local function light(c: string): number
+	local r, g, b = hexRgb(c)
+	return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+end
+local PALE_WOOD = { ["#f1dfb8"] = true, ["#f3e3c2"] = true, ["#f4f1ea"] = true }
+local DARK_WOOD = "#6b4426"
+Kit.shade = shade
+
+function Kit.dressSigns(pieces: Out): Out
+	local add: Out = {}
+	for _, p in pieces do
+		if not p.text or p.who or string.match(p.text, "^[<>%s]+$") or p.ticker then
+			continue
+		end
+		if p.dressed then
+			continue
+		end
+		p.dressed = true
+		local emoji = not string.match(p.text, "%a")
+		if not emoji then
+			local tc = p.tc or "#ffffff"
+			local dark
+			if light(tc) > 0.55 then
+				dark = if light(p.c) < 0.5 then shade(p.c, 0.45) else shade(tc, 0.3)
+			else
+				dark, tc = tc, if PALE_WOOD[p.c] then "#fff8e8" else "#ffffff"
+			end
+			p.tc, p.ts, p.tw = tc, dark, 4
+		end
+		-- The frame: four bars just outside the board's edges, standing a little proud both sides.
+		if p.noFrame or (p.rx and p.rx ~= 0) or (p.rz and p.rz ~= 0) or p.d > 1.5 or p.s ~= "Block" then
+			continue
+		end
+		local t = math.clamp(math.min(p.w, p.h) * 0.07, 0.12, 0.35)
+		local depth = p.d + 0.16
+		local col = if PALE_WOOD[p.c] then DARK_WOOD else shade(p.c, if light(p.c) > 0.6 then 0.6 else 0.55)
+		local ry = p.ry or 0
+		local cr, sr = math.cos(ry), math.sin(ry)
+		local function bar(ox: number, oy: number, w: number, h: number)
+			table.insert(add, {
+				n = "SignFrame",
+				s = "Block",
+				u = p.u + ox * cr,
+				y = p.y + oy,
+				v = p.v - ox * sr,
+				w = w,
+				h = h,
+				d = depth,
+				ry = ry,
+				c = col,
+				m = "Wood",
+				lod = p.lod,
+				glow = nil,
+			})
+		end
+		-- (Over the board's own edge, inside the clear margin round its words, just past its outline
+		-- so no face lies flush with the board's: the frame never reaches whatever it's hung under.)
+		local e = 0.03
+		-- (frameEnds = false: a board whose ends run into posts gets only its top and bottom bars.)
+		if p.frameEnds ~= false then
+			bar(-(p.w / 2 - t / 2 + e), 0, t, p.h + 2 * e)
+			bar(p.w / 2 - t / 2 + e, 0, t, p.h + 2 * e)
+		end
+		bar(0, p.h / 2 - t / 2 + e, p.w - 2 * t + 0.02, t)
+		bar(0, -(p.h / 2 - t / 2 + e), p.w - 2 * t + 0.02, t)
+	end
+	for _, q in add do
+		table.insert(pieces, q)
+	end
+	return pieces
+end
+
+-- A module's spot list with every spot's signs dressed (Kit.dressSigns) when its pieces are made.
+function Kit.dressSpots(list: { any }): { any }
+	for _, sp in list do
+		if sp.pieces then
+			Kit.dressSigns(sp.pieces)
+		end
+		local make = sp.make
+		if make then
+			sp.make = function(...)
+				return Kit.dressSigns(make(...))
+			end
+		end
+	end
+	return list
+end
+
 return Kit

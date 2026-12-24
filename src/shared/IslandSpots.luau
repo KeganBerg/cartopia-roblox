@@ -1437,7 +1437,7 @@ function Spots.spots(): { { [string]: any } }
 			end,
 		})
 	end
-	return out
+	return Kit.dressSpots(out)
 end
 
 -- Coast dressing keeps off the spots (shared/IslandCoast: palms, walls).
