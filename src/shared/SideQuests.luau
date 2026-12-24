@@ -132,6 +132,12 @@ local IslandQuests = (
 		else (require :: any)("./IslandQuests")
 ) :: any
 
+local IslandTemple = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandTemple"))
+		else (require :: any)("./IslandTemple")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1459,6 +1465,29 @@ local function build(): { Quest }
 			finish = "Three nests of baby turtles, safe in the sea! Tali pays you from the rescue's tip jar.",
 		})
 	end
+	-- Secret: Mango Key's Temple of the Sun (shared/IslandTemple; step 5 of the island plan). Old
+	-- Kimo on Port Sol's pier, the smugglers' cave behind Emerald Falls (their map and the carving),
+	-- four masks round the island, the Sun Altar on the crater rim, then down the Ember Shaft to the
+	-- Sun Vault. Kegan's approved prize (2026-12-23).
+	do
+		local T = IslandTemple
+		local k, m, a, d, c = T.KIMO, T.MAP, T.ALTAR, T.DOOR_PROMPT, T.CHEST
+		table.insert(quests, {
+			id = "temple",
+			name = "The Temple of the Sun",
+			secret = true,
+			steps = {
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 3, k.y + 8 }, reach = 12, text = "Old Kimo mumbles: \"There's a temple sealed inside Mount Ember. The old smugglers knew the way in... they hid behind Emerald Falls.\"" },
+				{ x = m.x, y = m.y, z = m.z, band = { m.y - 5, m.y + 8 }, reach = 7, hidden = true, text = "The smugglers' torn map! Four stone masks: up the jungle ruins, in Old Margaret's wreck, on top of Lighthouse Point and on the first sea stack. They open the Sun Altar on the crater rim." },
+				{ x = a.x, y = a.y, z = a.z, band = { a.y - 4, a.y + 10 }, reach = 10, needs = T.MASKS_KEY, hidden = true, text = "All four masks! Set them on the Sun Altar in the carving's order: the sun wakes, climbs, sinks and sleeps." },
+				{ x = d.x, y = d.y, z = d.z, band = { d.y - 6, d.y + 8 }, reach = 9, needs = T.OPEN_KEY, hidden = true, text = "The Sun Door is open! Climb down through Mount Ember to the Sun Vault. Mind the crumbling stones and the lava." },
+				{ x = c.x, y = c.y, z = c.z, band = { c.y - 4, c.y + 10 }, reach = 8, hidden = true, text = "The Sun Vault! The Sunscale, the temple's gold and the Solar Flare aura are yours, Keeper of the Sun!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = T.TITLE,
+			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
+		})
+	end
 	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
 	for _, q in Story.quests() do
 		table.insert(quests, q)
@@ -1521,6 +1550,8 @@ SideQuests.LOOKS = {
 	lani = { skin = "#f1c27d", shirt = "#e53935", pants = "#e53935", top = "tee", shorts = true, hair = "ponytail", hairColour = "#ffd54f", hold = "binoculars", pose = "hold" },
 	bo = { skin = "#a1665e", shirt = "#f5f0e1", pants = "#455a64", top = "stripe", shorts = true, hair = "short", hairColour = "#e0e0e0", hat = "bucket", hatColour = "#6d8b3a", beard = "#e0e0e0", hold = "rod", pose = "hold" },
 	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
+	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
+	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).
 for id, look in Story.LOOKS do

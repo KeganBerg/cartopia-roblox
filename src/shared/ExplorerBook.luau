@@ -177,6 +177,7 @@ ExplorerBook.PAGES = {
 	secret("museum", "The Midnight Museum", "🖼️", "The old town museum's famous painting vanished, and its lights come on after dark"),
 	secret("phantom", "The Phantom", "👻", "Late-night drivers swear a pale car races past them on the Highvale highway"),
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
+	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),

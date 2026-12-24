@@ -3180,6 +3180,14 @@ do
 			warn(`Island shells: {errS}`)
 		end
 	end
+	-- Mango Key's Temple of the Sun (server/IslandTemple, shared/IslandTemple): the four masks and
+	-- the Sun Altar, kept with the side quests (its quest "temple" pays the prize).
+	do
+		local okT, errT = pcall((require(script.IslandTemple) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okT then
+			warn(`Island temple: {errT}`)
+		end
+	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
 	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
