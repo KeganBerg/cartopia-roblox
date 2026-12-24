@@ -429,6 +429,83 @@ AREAS.raceway = {
 	end,
 }
 
+-- The Endless Depths (shared/Depths, shared/DepthsLook): the seal over the way down and one run's
+-- floors, five floors of every look (shared/Depths.THEMES: a look added there is audited too, and
+-- each band's camp floor with it), each floor in its own lane so floors never meet. Their floor is
+-- the floor's own (deep under the hills).
+AREAS.depths = {
+	pieces = function()
+		local D = emu.require(RS.Shared.Depths)
+		local Look = emu.require(RS.Shared.DepthsLook)
+		local out = {}
+		for _, p in Look.seal() do
+			table.insert(out, p)
+		end
+		local n = #D.THEMES * D.CAMP_EVERY
+		for k = 1, n do
+			local fl = D.floor(1, k, (k - 1) % D.LANES + 1)
+			for _, p in Look.pieces(fl) do
+				p.floorAt = D.Y + (if p.n == "PitFloor" or string.find(p.n or "", "^Pit") then -20 else 0)
+				table.insert(out, p)
+			end
+		end
+		return out
+	end,
+}
+
+-- Mango Key (shared/Island*): what client/Farmland draws there (the Coast Road, Port Sol's shops,
+-- street, promenade, square and pier, the coast's palms, walls, signs and lookout) and the Sunbird
+-- moored at the pier. Every shared module named Island<Something> with a spots() is taken, so a
+-- new part of the island is audited as soon as it's added. Ground: the island's own (Island.sample).
+AREAS.island = {
+	pieces = function()
+		local Island = emu.require(RS.Shared.Island)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local lists = { Island.roadSpots() }
+		local names = {}
+		for _, m in RS.Shared:GetChildren() do
+			if m:IsA("ModuleScript") and string.match(m.Name, "^Island%u") then
+				table.insert(names, m.Name)
+			end
+		end
+		table.sort(names)
+		for _, name in names do
+			local M = emu.require(RS.Shared[name])
+			if type(M) == "table" and type(M.spots) == "function" then
+				table.insert(lists, M.spots("summer"))
+			end
+		end
+		local out = {}
+		for _, list in lists do
+			for _, s in list do
+				local made = if s.make then s.make() else s.pieces
+				local n = #out
+				framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)
+				for i = n + 1, #out do
+					local q = out[i]
+					q.floorAt = math.max(Island.sample(q.x, q.z).h, Island.WATER)
+				end
+			end
+		end
+		local Town = emu.require(RS.Shared.IslandTown)
+		local Sunbird = emu.require(RS.Shared.Sunbird)
+		local b = Town.berth()
+		local drop = -(Town.FLOOR - Island.WATER - Sunbird.DECK) - 0.45
+		local ship = {}
+		for _, p in Sunbird.pieces("down", 6, drop) do
+			if not p.who then
+				table.insert(ship, p)
+			end
+		end
+		local n = #out
+		framed(ship, out, b.x, Island.WATER, b.z, b.yaw)
+		for i = n + 1, #out do
+			out[i].floorAt = Island.WATER - 4
+		end
+		return out
+	end,
+}
+
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
 AREAS.town = {

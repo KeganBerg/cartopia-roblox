@@ -89,6 +89,16 @@
     "zfight": 4,
     "hidden": 8
   },
+  "depths": {
+    "floating": 153,
+    "zfight": 1639,
+    "hidden": 2229
+  },
+  "island": {
+    "floating": 13,
+    "zfight": 328,
+    "hidden": 21
+  },
   "reserve": {
     "floating": 0,
     "zfight": 0,
