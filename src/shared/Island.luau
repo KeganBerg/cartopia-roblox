@@ -389,6 +389,103 @@ function Island.airstrip(x: number, z: number): (number, string?)
 	return best, what
 end
 
+-- The coconut plantation inland of the east coast: rows of palms on a flat field (each row on a
+-- strip of bare earth), a dirt yard in front with the farmhouse, drying shed and pickup, a lane to
+-- the road. Frame as the airstrip's: u along the road, v out to sea (negative inland).
+Island.PLANTATION = { f = 0.84, y = 10.2, field = { u = 0, v = -190, w = 230, d = 100 }, yard = { u = 0, v = -118, w = 150, d = 44 }, lane = 0, rows = { -155, -178, -201, -224 } }
+Island.PLANTATION_FRAME = Island.roadFrame(Island.PLANTATION.f)
+-- (How far (x, z) is outside the field, the yard and the lane: negative inside; and which.)
+function Island.plantation(x: number, z: number): (number, string?)
+	local P = Island.PLANTATION
+	local u, v = Island.frameLocal(Island.PLANTATION_FRAME, x, z)
+	local F, Y = P.field, P.yard
+	local field = math.max(math.abs(u - F.u) - F.w / 2, math.abs(v - F.v) - F.d / 2)
+	local yard = math.max(math.abs(u - Y.u) - Y.w / 2, math.abs(v - Y.v) - Y.d / 2)
+	local lane = math.max(math.abs(u - P.lane) - 5, math.max(v - -24, (Y.v + Y.d / 2) - v))
+	local best, what = field, "field"
+	if yard < best then
+		best, what = yard, "yard"
+	end
+	if lane < best then
+		best, what = lane, "lane"
+	end
+	return best, what
+end
+
+-- Buggy Dunes: big sand dunes built out over the north coast's shallows, seaward of the road
+-- between the Sunset Lookout and the seaplane jetty. A loop of smoother sand winds round inside
+-- them for the buggies (an ellipse: middle at u 0, v loop.v, radii ru, rv, half its width), with
+-- three kicker jumps on it; the dunes rise tallest away from the loop and the road.
+Island.DUNES = { f = 0.553, u0 = -165, u1 = 165, v0 = 34, v1 = 215, y = 4.2, loop = { v = 126, ru = 128, rv = 56, half = 11 }, jumps = { 0.35, 2.4, 4.3 }, jump = { len = 16, h = 5 } }
+Island.DUNES_FRAME = Island.roadFrame(Island.DUNES.f)
+-- (Where (u, v) is round the loop: how far from its middle line, + outside; its angle.)
+function Island.duneLoop(u: number, v: number): (number, number)
+	local L = Island.DUNES.loop
+	local a = math.atan2((v - L.v) / L.rv, u / L.ru)
+	local px, pv = L.ru * math.cos(a), L.v + L.rv * math.sin(a)
+	local d = math.sqrt((u - px) ^ 2 + (v - pv) ^ 2)
+	local q = (u / L.ru) ^ 2 + ((v - L.v) / L.rv) ^ 2
+	return if q < 1 then -d else d, a
+end
+-- A point on the loop's middle line at angle a, and its heading (the way the buggies go round).
+function Island.duneLoopAt(a: number): (number, number, number, number)
+	local L = Island.DUNES.loop
+	local tu, tv = -L.ru * math.sin(a), L.rv * math.cos(a)
+	local m = math.sqrt(tu * tu + tv * tv)
+	return L.ru * math.cos(a), L.v + L.rv * math.sin(a), tu / m, tv / m
+end
+-- The sand's height at frame (u, v), and how far into the dunes (0 out of them, 1 well in).
+function Island.duneHeight(u: number, v: number): (number, number)
+	local D = Island.DUNES
+	local L = D.loop
+	local w = smooth(D.u0 - 30, D.u0 + 15, u) * smooth(D.u1 + 30, D.u1 - 15, u) * smooth(D.v0 - 22, D.v0 + 8, v)
+	if w <= 0 then
+		return 0, 0
+	end
+	-- The plateau of sand, sloping down into the sea past its seaward edge.
+	local base = D.y - smooth(D.v1 - 30, D.v1 + 45, v) * 9.5
+	local dl = Island.duneLoop(u, v)
+	local track = smooth(L.half + 12, L.half, math.abs(dl))
+	-- (The lane in from the gate is smooth too.)
+	track = math.max(track, smooth(17, 9, math.abs(u - (D.gate or 0))) * smooth(L.v - L.rv + 4, L.v - L.rv - 4, v))
+	-- The dunes: rounded crests in broad drifts, a ripple of wind marks; low by the road and the sea.
+	local drift = math.clamp((fbm(u / 46, v / 46, 401, 3) - 0.32) / 0.5, 0, 1)
+	local crest = drift ^ 1.3 * (0.75 + 0.25 * math.sin(u / 17 + v / 29 + fbm(u / 60, v / 60, 402, 2) * 4))
+	local fade = smooth(D.v0, D.v0 + 34, v) * smooth(D.v1 + 5, D.v1 - 40, v)
+	local h = base + (1 - track) * (crest * 20 * fade + 0.4 * math.sin((u + v * 0.45) / 7))
+	-- On the loop: gentle rolls, and the kickers (a ramp up to a lip, then the drop).
+	h += track * 1.3 * math.sin(Island.duneLoopArc(u, v) / 13)
+	for _, ja in D.jumps do
+		local ju, jv, tu, tv = Island.duneLoopAt(ja)
+		local along = (u - ju) * tu + (v - jv) * tv
+		local across = math.abs(-(u - ju) * tv + (v - jv) * tu)
+		if across < L.half + 2 and along > -D.jump.len and along < 1.5 then
+			local k = smooth(-D.jump.len, 0, along) * smooth(L.half + 2, L.half - 2, across)
+			h = math.max(h, base + D.jump.h * k * (if along > 0 then 1 - along / 1.5 else 1))
+		end
+	end
+	return h, w
+end
+-- (The loop's distance round from angle 0, roughly: for the rolls along it.)
+function Island.duneLoopArc(u: number, v: number): number
+	local L = Island.DUNES.loop
+	local _, a = Island.duneLoop(u, v)
+	return a * (L.ru + L.rv) / 2
+end
+-- The way in from the road: a gap in the sea wall at u = DUNES.gate, a sandy lane down to the loop.
+Island.DUNES.gate = 0
+function Island.duneGate(x: number, z: number, m: number?): boolean
+	local u, v = Island.frameLocal(Island.DUNES_FRAME, x, z)
+	return math.abs(u - Island.DUNES.gate) < 9 + (m or 0) and v > 0 and v < Island.DUNES.loop.v
+end
+-- Whether (x, z) is in the dunes (margin m studs round them).
+function Island.inDunes(x: number, z: number, m: number?): boolean
+	local D = Island.DUNES
+	local u, v = Island.frameLocal(Island.DUNES_FRAME, x, z)
+	local e = m or 0
+	return u > D.u0 - e and u < D.u1 + e and v > D.v0 - e and v < D.v1 + 30 + e
+end
+
 -- ---- Mount Ember's road -------------------------------------------------------------------------
 
 -- A two-lane road from the Coast Road up the volcano's side to a car park under the crater rim: a
@@ -917,6 +1014,40 @@ function Island.sample(x: number, z: number): Sample
 				end
 			else
 				h = lerp(A.y, h, smooth(0, 40, out))
+			end
+		end
+	end
+	-- The plantation: field, yard and lane flat, eased round; a strip of bare earth under each row.
+	do
+		local out, what = Island.plantation(x, z)
+		if out < 36 then
+			local P = Island.PLANTATION
+			if out < 0 then
+				h = P.y
+				strip = true
+				mat = "Ground"
+				if what == "field" then
+					local _, v = Island.frameLocal(Island.PLANTATION_FRAME, x, z)
+					local near = math.huge
+					for _, rv in P.rows do
+						near = math.min(near, math.abs(v - rv))
+					end
+					mat = if near < 3.5 + (fbm(x / 9, z / 9, 313, 2) - 0.5) * 2 then "Ground" else "Grass"
+				end
+			else
+				h = lerp(P.y, h, smooth(0, 36, out))
+			end
+		end
+	end
+	-- Buggy Dunes: the sand built up over the beach and the shallows, all of it sand.
+	if Island.inDunes(x, z, 40) then
+		local u, v = Island.frameLocal(Island.DUNES_FRAME, x, z)
+		local dh, w = Island.duneHeight(u, v)
+		if w > 0 then
+			h = lerp(h, dh, w)
+			if w > 0.25 then
+				mat = "Sand"
+				strip = true
 			end
 		end
 	end
