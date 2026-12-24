@@ -200,7 +200,7 @@ do
 	Temple.SPOTS.moon = { x = mx, y = -1.2 + 1.2, z = mz }
 	-- Noon: on the lighthouse's gallery, on its sea side.
 	local F = Spots.frame("lighthousepoint")
-	local nx, nz = frameWorld(F, LIGHT_U, LIGHT_V + 5.2)
+	local nx, nz = frameWorld(F, LIGHT_U, LIGHT_V + 4.7)
 	Temple.SPOTS.noon = { x = nx, y = GALLERY + 1.2 + 0.5, z = nz }
 	-- Dawn: on the sea stack's grassy top, clear of its palms.
 	local Fs = Spots.frame("seastacks")
@@ -912,7 +912,7 @@ local function shaftPieces(): Out
 			local a = (k + (t % 2) * 0.5) / N * math.pi * 2
 			local r = SH.r + 2 + hash(k + t * 31, 91) * 1.6
 			local w = 2 * math.pi * (SH.r + 2) / N + 2
-			box(out, "ShaftWall", "Block", math.sin(a) * r, yc, math.cos(a) * r, w, tierH + 1, 4, BASALT[(k + t) % #BASALT + 1], "Basalt", { lod = "near", ry = a, rz = (hash(k, t + 92) - 0.5) * 0.08 })
+			box(out, "ShaftWall", "Block", math.sin(a) * r, yc, math.cos(a) * r, w, tierH + 1, 4, BASALT[(k + t) % #BASALT + 1], "Basalt", { lod = "near", solid = true, ry = a, rz = (hash(k, t + 92) - 0.5) * 0.08 })
 		end
 	end
 	-- The roof: a ring of slabs leaning in, and a stone lid.
@@ -951,6 +951,16 @@ local function shaftPieces(): Out
 			box(out, "Lavafall", "Block", math.sin(a) * (SH.r - 0.2), SH.lava + len / 2, math.cos(a) * (SH.r - 0.2), 3, len, 0.6, LAVA, "Neon", { lod = "near", ry = a, light = { range = 24, brightness = 1.6, colour = "#ff7a2f" } })
 			box(out, "LavafallLip", "Block", math.sin(a) * (SH.r - 0.8), top + 0.6, math.cos(a) * (SH.r - 0.8), 4, 1.4, 2, BASALT[1], "Basalt", { lod = "near", ry = a })
 		end
+	end
+	-- Glowing cracks in the wall all the way up, across the shaft from the course at each height,
+	-- so the climb down is lit (and the ledges stand out against the wall).
+	local C = Temple.COURSE
+	for k = 0, 7 do
+		local y = SH.lava + 14 + k * 14
+		local t = math.clamp((C[1].y - y) / (C[1].y - C[#C].y), 0, 1)
+		local a = C[1].yaw + t * (#C - 1) * 0.33 + math.pi + (hash(k, 97) - 0.5) * 0.6
+		box(out, "WallCrack", "Block", math.sin(a) * (SH.r + 0.1), y, math.cos(a) * (SH.r + 0.1), 0.9, 7 + hash(k, 98) * 4, 0.5, LAVA, "Neon", { lod = "near", ry = a, rz = (hash(k, 99) - 0.5) * 0.5, light = { range = 46, brightness = 2.2, colour = "#ff8a3a" } })
+		box(out, "WallCrackBranch", "Block", math.sin(a + 0.04) * (SH.r + 0.1), y - 2.5, math.cos(a + 0.04) * (SH.r + 0.1), 0.6, 3.5, 0.45, LAVA_HOT, "Neon", { lod = "near", ry = a, rz = 0.7 })
 	end
 	-- The ledges (crumbling ones are the client's own: tag "crumble:<i>").
 	for i, h in Temple.COURSE do
@@ -1008,6 +1018,14 @@ local function vaultPieces(): Out
 	local H = W.high
 	-- The passage from the finish ledge: a bridge over the lava, the gate's posts and lintel.
 	vb("VaultBridge", "Block", 0, y0 - 0.75, -W.len - 7, 6, 1.5, 14, STONE[2], "Cobblestone", { solid = true })
+	-- (A landing joining the finish ledge to the bridge, so the last step is a walk.)
+	do
+		local f = Temple.COURSE[#Temple.COURSE]
+		local c, sn = math.cos(yaw), math.sin(yaw)
+		local fu, fv = (f.x - W.x) * c - (f.z - W.z) * sn, (f.x - W.x) * sn + (f.z - W.z) * c
+		local u0 = fu + 4
+		vb("VaultLanding", "Block", (u0 + 0.5) / 2, y0 - 0.75, fv, 0.5 - u0, 1.5, 5, STONE[3], "Cobblestone", { solid = true })
+	end
 	for _, e in { -1, 1 } do
 		vb("BridgeRail", "Block", e * 3.2, y0 + 0.4, -W.len - 7, 0.6, 1, 14, STONE[4], "Slate", { solid = true })
 		vb("GatePost", "Block", e * 4.2, y0 + 5, -W.len - 0.5, 2.4, 10, 2.4, GOLD_D, "Metal", { solid = true })

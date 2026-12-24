@@ -44,16 +44,29 @@ local CAVE_LIGHT = {
 	fogEnd = 260,
 }
 local SHAFT_LIGHT = {
-	ambient = Color3.fromHex("#6a3a24"),
+	ambient = Color3.fromHex("#b07050"),
 	brightness = 0,
-	exposure = 0,
+	exposure = 0.35,
 	bloom = 0.45,
 	threshold = 1.3,
-	saturation = 0.15,
-	contrast = 0.1,
-	fog = Color3.fromHex("#2a0f06"),
-	fogStart = 80,
-	fogEnd = 360,
+	saturation = 0.1,
+	contrast = 0.08,
+	fog = Color3.fromHex("#3a1a0e"),
+	fogStart = 120,
+	fogEnd = 420,
+}
+-- The vault: gold lit, warm but not red.
+local VAULT_LIGHT = {
+	ambient = Color3.fromHex("#9a8466"),
+	brightness = 0,
+	exposure = 0.3,
+	bloom = 0.4,
+	threshold = 1.35,
+	saturation = 0.1,
+	contrast = 0.06,
+	fog = Color3.fromHex("#2a2014"),
+	fogStart = 120,
+	fogEnd = 400,
 }
 
 local function toast(text: string)
@@ -223,7 +236,7 @@ function ClientTemple.start()
 			local s, done = state()
 			for id, m in masks do
 				local have = s.have[id] or done
-				m.model.Parent = if have then folder else nil
+				m.model.Parent = if have then nil else folder
 				local take = prompts[`take:{id}`]
 				if take then
 					take.Enabled = not have
@@ -343,7 +356,7 @@ function ClientTemple.start()
 				local at = Temple.SPOTS[id]
 				local mm = Instance.new("Model")
 				mm.Name = `Mask_{id}`
-				local base = CFrame.new(at.x, at.y, at.z)
+				local base = CFrame.new(at.x, at.y + 0.6, at.z) -- (clear of its stand's plate as it bobs)
 				local list = parts(Temple.maskPieces(id), base, mm)
 				sparkle(list[1], Temple.MASKS[id].colour)
 				mm.Parent = m
@@ -675,7 +688,7 @@ function ClientTemple.start()
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
 			if now ~= where then
 				where = now
-				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now then SHAFT_LIGHT else nil)
+				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)
 				-- (Left the shaft: the climb starts over next time.)
 				if now == nil and not falling then
 					check = 1

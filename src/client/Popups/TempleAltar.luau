@@ -87,7 +87,8 @@ function TempleAltar.altar(ctx: any, remote: RemoteEvent?, state: any?, done: ((
 			c:Destroy()
 		end
 		local list = {}
-		for _, id in Temple.IDS do
+		-- (Not in the carving's order: that's the puzzle.)
+		for _, id in { "moon", "dusk", "dawn", "noon" } do
 			if s.have[id] and not table.find(set, id) then
 				table.insert(list, id)
 			end
