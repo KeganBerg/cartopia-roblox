@@ -32,6 +32,7 @@ local BUDGET = 0.006 -- seconds of each frame the background build may take
 local MATERIALS: { [string]: Enum.Material } = {
 	Sand = Enum.Material.Sand,
 	Grass = Enum.Material.Grass,
+	LeafyGrass = Enum.Material.LeafyGrass,
 	Ground = Enum.Material.Ground,
 	Rock = Enum.Material.Rock,
 	Basalt = Enum.Material.Basalt,
@@ -96,7 +97,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 			local m = MATERIALS[materialAt(u, v)] or Enum.Material.Grass
 			-- (Steep faces above the beach show rock.)
 			local slope = math.sqrt((r - l) ^ 2 + (up - dn) ^ 2) / (2 * V)
-			if slope > 1.1 and m == Enum.Material.Grass then
+			if slope > 1.1 and (m == Enum.Material.Grass or m == Enum.Material.LeafyGrass) then
 				m = Enum.Material.Rock
 			end
 			local w = waterAt(u, v)

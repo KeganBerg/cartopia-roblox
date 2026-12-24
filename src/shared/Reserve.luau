@@ -409,7 +409,8 @@ local function outside(out: { Piece })
 	for _, e in { -1, 1 } do
 		bench(out, e * 80, 97, PLAZA, -1)
 		bench(out, e * 80, 43, PLAZA, -1)
-		lamp(out, e * 120, 140, PLAZA)
+		-- (Beside the monument sign, not in front of its name.)
+		lamp(out, e * 100, 140, PLAZA)
 		lamp(out, e * 120, 60, PLAZA)
 	end
 	add(out, "FountainBasin", "Cylinder", 0, PLAZA + 1, 128, 2, 22, 22, GRANITE_D, { m = "Limestone", rz = HALF_PI, solid = true })
@@ -473,7 +474,7 @@ local function outside(out: { Piece })
 	end
 	add(out, "FenceRail", "Cylinder", -84, G + 7.9, -132, 56, 0.25, 0.25, STEEL, { m = "Metal", ry = HALF_PI })
 	add(out, "FenceMesh", "Block", -84, G + 3.95, -132, 0.08, 7.9, 56, "#9aa3a8", { m = "DiamondPlate", t = 0.55 })
-	add(out, "FenceSign", "Block", -83.9, G + 5, -150, 0.06, 1.6, 3.2, "#c62828", { text = "PRIVATE", tc = "#ffffff", ts = "none", font = "LuckiestGuy", ry = -HALF_PI, pad = 0.1, tier = "fine" })
+	add(out, "FenceSign", "Block", -83.9, G + 5, -150, 3.2, 1.6, 0.06, "#c62828", { text = "PRIVATE", tc = "#ffffff", ts = "none", font = "LuckiestGuy", ry = -HALF_PI, pad = 0.1, tier = "fine" })
 end
 
 -- The bank's outer walls, windows, roof and its rooms' walls.
@@ -893,7 +894,7 @@ local function hideout(out: { Piece })
 	local dm, dw = (GD.a0 + GD.a1) / 2, GD.a1 - GD.a0
 	add(out, "GarageDoorRoll", "Cylinder", dm, G + 14.4, Gr.l0 + 2.2, dw, 2.2, 2.2, "#7d868c", { m = "Metal", ry = 0 })
 	add(out, "GarageDoorHood", "Block", dm, G + 14.2, Gr.l0 - 1.1, dw + 1, 2.3, 1.2, "#3a3f46", { m = "Metal" })
-	add(out, "GarageSign", "Block", dm, G + 16.6, Gr.l0 - 1.05, 18, 2.4, 0.1, "#1b1b1b", { text = "THE HIDEOUT", tc = "#ffca28", ts = "#3e2723", font = "LuckiestGuy", pad = 0.08, glow = true })
+	add(out, "GarageSign", "Block", dm, G + 16.6, Gr.l0 - 1.76, 18, 2.4, 0.1, "#1b1b1b", { text = "THE HIDEOUT", tc = "#ffca28", ts = "#3e2723", font = "LuckiestGuy", pad = 0.08, glow = true })
 	for _, e in { -1, 1 } do
 		add(out, "GarageLamp", "Block", dm + e * (dw / 2 + 2.4), G + 12, Gr.l0 - 1.1, 1, 1.6, 0.8, "#2b2b2b", { m = "Metal" })
 		add(out, "GarageLampGlass", "Block", dm + e * (dw / 2 + 2.4), G + 11.6, Gr.l0 - 1.55, 0.7, 0.9, 0.1, "#ffe0a0", { m = "Glass", lamp = "#ffcf7a" })

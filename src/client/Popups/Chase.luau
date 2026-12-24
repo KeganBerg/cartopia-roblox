@@ -22,6 +22,7 @@ local Police = require(script.Parent.Parent.Police) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Kit = require(script.Parent.Kit)
 local Jackpot = require(script.Parent.Jackpot) :: any
+local RankUp = require(script.Parent.RankUp) :: any
 
 local ChaseHud = {}
 
@@ -131,34 +132,52 @@ local function drawStars(n: number): (box: Frame, w: number, h: number) -> RBXSc
 	end
 end
 
+-- The siren over a chase badge's number: a red and a blue lamp on a dark bar.
+local function siren(box: Frame, size: number)
+	local w = math.floor(size * 1.7)
+	local bar = Ui.new("Frame", { Name = "Siren", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w, math.floor(size * 0.62)), BackgroundColor3 = Color3.fromHex("#1a1c26"), ZIndex = 8, Parent = box }, {
+		Ui.corner(math.floor(size * 0.3)),
+		Ui.stroke(3, INK),
+	})
+	for i, c in { { "#ff8a8a", "#e01b2c" }, { "#8ac4ff", "#1b5fe0" } } do
+		local lamp = Ui.new("Frame", { Name = "Lamp", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(if i == 1 then 0.28 else 0.72, 0.5), Size = UDim2.new(0.38, 0, 1, -8), BackgroundColor3 = Ui.WHITE, ZIndex = 9, Parent = bar }, {
+			Ui.corner(math.floor(size * 0.2)),
+			Ui.gradient(c[1], c[2]),
+		})
+		lamp.Name = if i == 1 then "Red" else "Blue"
+	end
+end
+ChaseHud.siren = siren
+
+-- The ESCAPED! card (Popups/RankUp): the stars on the gold shield, the bounty counting up, any
+-- title on its nameplate, the five stars along the bottom. A car prize keeps the big car card.
 local function escaped(ctx: any, got: any, done: () -> ())
-	local tiles = {
-		{ pic = "coin", value = got.coins },
-		{
-			pic = "xp",
-			value = got.xp,
-			colors = { "#b48bff", "#7a4cf0", "#4b2aa0" },
-			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
-				Ui.text({ Text = "XP", TextSize = math.floor(size * 0.7), Stroke = 3, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), ZIndex = 5, Parent = face })
-				return nil
-			end,
-		},
-	}
-	if (got.gems or 0) > 0 then
-		table.insert(tiles, { pic = "bucks", value = got.gems })
-	end
-	if type(got.title) == "string" then
-		table.insert(tiles, { pic = "title", emoji = "🚨", words = string.upper(got.title), weight = 1.8 })
-	end
 	local stars = tonumber(got.stars) or 1
-	Jackpot.show(ctx, {
+	if type(got.car) == "string" then
+		local tiles = { { pic = "coin", value = got.coins } }
+		if (got.gems or 0) > 0 then
+			table.insert(tiles, { pic = "bucks", value = got.gems })
+		end
+		if type(got.title) == "string" then
+			table.insert(tiles, { pic = "title", emoji = "🚨", words = string.upper(got.title), weight = 1.8 })
+		end
+		Jackpot.show(ctx, { head = "ESCAPED!", banner = Jackpot.BANNER.gold, cars = { got.car }, tiles = tiles, button = "Awesome!", sound = Sfx.win }, done)
+		return
+	end
+	local rows = { { pic = "coin", value = tonumber(got.coins) or 0 }, { pic = "xp", value = tonumber(got.xp) or 0 } }
+	if (tonumber(got.gems) or 0) > 0 then
+		table.insert(rows, { pic = "bucks", value = got.gems })
+	end
+	RankUp.show(ctx, {
 		head = "ESCAPED!",
-		banner = Jackpot.BANNER.gold,
-		cars = if type(got.car) == "string" then { got.car } else nil,
-		hero = if type(got.car) == "string" then nil else { draw = drawStars(stars), name = if stars == 1 then "1 STAR ESCAPE" else `{stars} STAR ESCAPE` },
-		tiles = tiles,
+		theme = "chase",
+		big = tostring(stars),
+		ribbon = "STAR ESCAPE",
+		emblem = siren,
+		title = if type(got.title) == "string" then got.title else nil,
+		rows = rows,
+		track = { count = 5, at = stars, stars = true },
 		button = "Awesome!",
-		sound = Sfx.win,
 	}, done)
 end
 

@@ -29,6 +29,7 @@ Far.THICK = 0.4 -- the wedges' thickness
 -- The colours of the island's ground (client/Island gives the real Terrain the same ones there).
 Far.COLOURS = {
 	Grass = "#5fae3e",
+	LeafyGrass = "#3f8a32", -- (the lush patches: a deeper green)
 	Sand = "#f1e3bd",
 	Ground = "#7a5a3c",
 	Rock = "#7d776f",

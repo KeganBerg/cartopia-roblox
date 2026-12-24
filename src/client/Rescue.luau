@@ -1618,7 +1618,9 @@ function Rescue.open(ctx: any): Instance?
 			tab = id
 			render()
 		end
-		local tabRow = Ui.tabs(body, items, current, onTab, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 54) })
+		-- (Inside the panel's body, as wide as the cards under it: wider, the My lot tab ran past the
+		-- panel's right edge.)
+		local tabRow = Ui.tabs(body, items, current, onTab, { size = UDim2.new(1, 0, 0, 54) })
 		-- A full lot shows its count in red (the web's .tab-count.full).
 		local lotTab = tabRow:FindFirstChild("storage")
 		local lotLabel = lotTab and lotTab:FindFirstChild("Label", true) :: TextLabel?

@@ -36,6 +36,7 @@ local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
 local IslandSpots = require(Shared:WaitForChild("IslandSpots")) :: any
 local IslandEmber = require(Shared:WaitForChild("IslandEmber")) :: any
 local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
+local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -86,6 +87,10 @@ local ROW_MID_LOW, ROW_OUT_MID_LOW = 800, 900
 -- The ground cover (grass clumps, flowers, stones: shared/GroundCover) only right round the
 -- player: cells whose nearest edge is within COVER studs (COVER_LOW on low graphics settings).
 local COVER, COVER_LOW, COVER_OUT = 130, 70, 50
+-- Mango Key's (shared/IslandCover): its cover cells this far out, and its extra-thick grass (the
+-- DENSE cells) closer in, not at all on low graphics settings.
+local ISLE_COVER, ISLE_COVER_LOW = 120, 64
+local ISLE_DENSE, ISLE_DENSE_LOW = 56, 0
 -- A farm or block that makes its own pieces (Farm.make) lets them go once it's this much farther
 -- off than where its detail is dropped and nothing of it is being built: made again if it's needed.
 local KEEP_PIECES = 250
@@ -579,8 +584,9 @@ function Farmland.start()
 		-- promenade and pier (shared/IslandTown), and the coast's palms, walls, signs and the Sunset
 		-- Lookout (shared/IslandCoast), and the coast spots along the road (shared/IslandSpots: Palm
 		-- Beach, Turtle Beach, the Sea Stacks, Lighthouse Point, Snapper Bay, Coral Sands, Surf Point), and
-		-- Mount Ember (its switchback road, car park, observatory, lava lake, lava tubes).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots() } do
+		-- Mount Ember (its switchback road, car park, observatory, lava lake, lava tubes), the jungle
+		-- (shared/IslandJungle) and the open land's shrubs, agaves, young palms and boulders (shared/IslandCover).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
@@ -841,13 +847,20 @@ function Farmland.start()
 		local function lowGraphics(): boolean
 			return Detail.low()
 		end
-		local function nearCells(size: number, high: number, low: number, out: number, piecesOf: (number, number) -> { any })
+		local function nearCells(size: number, high: number, low: number, out: number, piecesOf: (number, number) -> { any }, area: ((Vector3) -> boolean)?)
 			local list: { [number]: Farm } = {}
 			local function update(eye: Vector3)
 				local reach = if lowGraphics() then low else high
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
-				-- Nothing to draw out of the land, or with the camera high over it: drop them all.
-				if m < Landscape.INNER - reach - size or m > Landscape.REACH + reach + size or eye.Y > Landscape.sample(eye.X, eye.Z).h + 220 then
+				-- Nothing to draw out of the land (or the area given), or with the camera high over
+				-- it: drop them all.
+				local away
+				if area then
+					away = not area(eye)
+				else
+					away = m < Landscape.INNER - reach - size or m > Landscape.REACH + reach + size or eye.Y > Landscape.sample(eye.X, eye.Z).h + 220
+				end
+				if away then
 					reach = -1
 				end
 				if reach > 0 then
@@ -891,6 +904,15 @@ function Farmland.start()
 		local covers, updateCovers = nearCells(GC, COVER, COVER_LOW, COVER_OUT, function(ix: number, iz: number)
 			return GroundCover.cell(ix, iz, Catalog.SEASON)
 		end)
+		local function onIsland(eye: Vector3): boolean
+			return Island.inBox(eye.X, eye.Z, 150) and eye.Y < Island.sample(eye.X, eye.Z).h + 220
+		end
+		local isleCovers, updateIsleCovers = nearCells(IslandCover.CELL, ISLE_COVER, ISLE_COVER_LOW, COVER_OUT, function(ix: number, iz: number)
+			return IslandCover.cell(ix, iz)
+		end, onIsland)
+		local isleDense, updateIsleDense = nearCells(IslandCover.DENSE, ISLE_DENSE, ISLE_DENSE_LOW, 30, function(ix: number, iz: number)
+			return IslandCover.dense(ix, iz)
+		end, onIsland)
 		local crops, updateCrops = nearCells(FarmProps.CROP_CELL, CROPS, CROPS_LOW, CROPS_OUT, function(ix: number, iz: number)
 			return FarmProps.crops(Landscape, ix, iz, Catalog.SEASON)
 		end)
@@ -947,6 +969,10 @@ function Farmland.start()
 				local m = math.max(math.abs(eye.X), math.abs(eye.Z))
 				if m > Landscape.INNER - COVER - GC or next(covers) then
 					updateCovers(eye)
+				end
+				if Island.inBox(eye.X, eye.Z, 300) or next(isleCovers) or next(isleDense) then
+					updateIsleCovers(eye)
+					updateIsleDense(eye)
 				end
 				if m > Landscape.COUNTRY - CROPS - FarmProps.CROP_CELL or next(crops) then
 					updateCrops(eye)

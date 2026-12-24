@@ -211,7 +211,12 @@ function BarnShed.pieces(seed: number, drop: number, season: string?, ground: ((
 			add(door, tag .. "Hinge", "Block", hu - side * 1.4, F + y, hv - 0.32, 2.8, 0.3, 0.06, "#4a3f39", { m = "CorrodedMetal" })
 		end
 		if side > 0 then
-			add(door, tag .. "Sign", "Block", cu, F + oh * 0.62, hv - 0.4, 3.4, 1.4, 0.08, "#c9b26b", { m = "CorrodedMetal", text = "KEEP OUT", tc = "#7a1f14", ts = "none" })
+			-- A tin sign hung a little crooked: a rusty rim behind it and a bolt at each top corner.
+			add(door, tag .. "SignRim", "Block", cu, F + oh * 0.62, hv - 0.36, 3.7, 1.7, 0.06, "#6b4a2f", { m = "CorrodedMetal", rz = 0.05 })
+			add(door, tag .. "Sign", "Block", cu, F + oh * 0.62, hv - 0.4, 3.4, 1.4, 0.08, "#c9b26b", { m = "CorrodedMetal", rz = 0.05, text = "KEEP OUT", tc = "#7a1f14", ts = "none" })
+			for _, bx in { -1.45, 1.45 } do
+				add(door, tag .. "SignBolt", "Block", cu + bx, F + oh * 0.62 + 0.5 + bx * 0.05, hv - 0.46, 0.16, 0.16, 0.06, "#3b332d", { m = "Metal" })
+			end
 		else
 			add(door, tag .. "Latch", "Block", hu - side * (dw - 0.4), F + oh / 2, hv - 0.4, 0.9, 0.25, 0.2, "#4a3f39", { m = "CorrodedMetal" })
 		end

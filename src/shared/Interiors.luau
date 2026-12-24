@@ -1376,7 +1376,8 @@ MORE.gallery = function(kit)
 	local n = math.max(2, math.floor(W / 10))
 	for i = 0, n - 1 do
 		local a = -W / 2 + W / n * (i + 0.5)
-		kit:box("Plaque", a + 3, 3.6, D - 0.55, 1.2, 0.7, 0.1, "#fafafa")
+		local plaque = kit:box("Plaque", a + 3, 3.6, D - 0.55, 1.2, 0.7, 0.1, "#fafafa")
+		plaque.text, plaque.tc, plaque.ts, plaque.font = `No. {i + 1}`, "#37474f", "none", "Garamond"
 	end
 	for i = 0, 3 do
 		local a = -W / 2 + 4 + i * (W - 8) / 3
@@ -2799,7 +2800,7 @@ MORE.tackle = function(kit)
 	wallNet(kit, 1, 7, 5, 7)
 	local fish = kit:ball("MountedFish", 0, 12.2, D - 0.8, 1.2, "#5f8fa8", "SmoothPlastic")
 	fish.w, fish.h, fish.d = 4, 1.4, 0.6
-	kit:box("FishPlaque", 0, 10.8, D - 0.6, 5, 2.8, 0.2, "#5d4037", "Wood")
+	kit:box("FishMount", 0, 10.8, D - 0.6, 5, 2.8, 0.2, "#5d4037", "Wood")
 	for k = 0, 1 do
 		kit:box("Waders", -W / 2 + 4 + k * 1.8, 0.08, D - 2.5, 1.4, 5.4, 0.8, "#4e6b3a", "Rubber")
 	end
