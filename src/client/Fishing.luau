@@ -25,6 +25,7 @@ local FishModels = require(Shared:WaitForChild("FishModels")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local Ui = require(script.Parent.Ui) :: any
+local Icons = require(script.Parent.Icons) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 
@@ -83,7 +84,7 @@ end
 
 -- ---- Rods, lines and bobbers (everyone's) ------------------------------------------------------
 
-type Gear = { rod: Model, tip: Attachment, weld: Weld, shoulder: Motor6D?, c0: CFrame?, bobber: Model?, beam: Beam?, ring: Attachment?, at: Vector3?, dunk: number }
+type Gear = { rod: Model, tip: Attachment, weld: Weld, shoulder: Instance?, c0: CFrame?, bobber: Model?, beam: Beam?, ring: Attachment?, at: Vector3?, dunk: number }
 local gear: { [Player]: Gear } = {}
 
 local function markOf(where: any): (any, any)
@@ -96,6 +97,28 @@ local function markOf(where: any): (any, any)
 	return spot, mk
 end
 
+-- The shoulder's rest offset, read and set. A Motor6D's is its C0; with Roblox's avatar joint
+-- upgrade the joint is an AnimationConstraint whose C0 can't be set, and its parent-side
+-- attachment's CFrame plays the same part (Studio play-test 2026-12-24: setting C0 there threw
+-- every frame and froze the player).
+local function shoulderGet(j: Instance): CFrame?
+	if j:IsA("Motor6D") then
+		return j.C0
+	elseif j:IsA("AnimationConstraint") and j.Attachment0 then
+		return j.Attachment0.CFrame
+	end
+	return nil
+end
+local function shoulderSet(j: Instance, cf: CFrame)
+	pcall(function()
+		if j:IsA("Motor6D") then
+			j.C0 = cf
+		elseif j:IsA("AnimationConstraint") and j.Attachment0 then
+			j.Attachment0.CFrame = cf
+		end
+	end)
+end
+
 local function dropGear(p: Player)
 	local g = gear[p]
 	if not g then
@@ -103,7 +126,7 @@ local function dropGear(p: Player)
 	end
 	gear[p] = nil
 	if g.shoulder and g.c0 and g.shoulder.Parent then
-		g.shoulder.C0 = g.c0
+		shoulderSet(g.shoulder, g.c0)
 	end
 	g.rod:Destroy()
 	if g.bobber then
@@ -118,7 +141,8 @@ local function holdRod(p: Player): Gear?
 		return nil
 	end
 	local old = gear[p]
-	if old and old.rod.Parent and old.weld.Part1 == hand then
+	-- (The weld holds the rod to the hand: Part0 is the hand.)
+	if old and old.rod.Parent and old.weld.Parent and old.weld.Part0 == hand then
 		return old
 	end
 	dropGear(p)
@@ -154,19 +178,21 @@ local function holdRod(p: Player): Gear?
 	tip.Parent = main
 	model.Parent = c
 	-- The arm up, holding the rod out in front (R15: the shoulder; R6: the arm's joint).
-	local shoulder: Motor6D? = nil
+	local shoulder: Instance? = nil
 	local upper = c:FindFirstChild("RightUpperArm")
 	if upper then
-		shoulder = upper:FindFirstChild("RightShoulder") :: Motor6D?
+		shoulder = upper:FindFirstChild("RightShoulder")
 	else
 		local torso = c:FindFirstChild("Torso")
-		shoulder = torso and torso:FindFirstChild("Right Shoulder") :: Motor6D?
+		shoulder = torso and torso:FindFirstChild("Right Shoulder")
 	end
-	local g: Gear = { rod = model, tip = tip, weld = weld, shoulder = shoulder, c0 = if shoulder then shoulder.C0 else nil, dunk = 0 }
-	if shoulder and upper then
-		shoulder.C0 = shoulder.C0 * CFrame.Angles(math.rad(55), 0, 0)
-	end
+	local c0 = if shoulder then shoulderGet(shoulder) else nil
+	local g: Gear = { rod = model, tip = tip, weld = weld, shoulder = if c0 then shoulder else nil, c0 = c0, dunk = 0 }
+	-- (Kept before anything else can go wrong, so a rod is never built twice.)
 	gear[p] = g
+	if shoulder and c0 and upper then
+		shoulderSet(shoulder, c0 * CFrame.Angles(math.rad(55), 0, 0))
+	end
 	return g
 end
 
@@ -394,9 +420,11 @@ local function cameraFor(m: Mode): CFrame
 	local right = Vector3.new(-look.Z, 0, look.X)
 	local feet = Vector3.new(mk.x, mk.y, mk.z)
 	local target = m.landing or (feet + look * 16 + Vector3.new(0, Rules.WATER_Y - mk.y, 0))
-	local eye = feet - look * 8.5 + right * 2.6 + Vector3.new(0, 6.2, 0)
-	local mid = (target + feet) / 2 + Vector3.new(0, 1, 0)
-	return CFrame.lookAt(eye, mid)
+	-- Behind and over the right shoulder, aimed a little under the bobber's spot so the water
+	-- (and the bobber) sit above the middle of the screen, clear of the panel at the bottom
+	-- (Studio play-test 2026-12-24: it mostly showed the deck and the player's head).
+	local eye = feet - look * 7 + right * 3 + Vector3.new(0, 7.5, 0)
+	return CFrame.lookAt(eye, target - Vector3.new(0, 2.5, 0))
 end
 
 local function buildUi(ctx: any)
@@ -432,7 +460,8 @@ local function buildUi(ctx: any)
 		stopFishing(true)
 	end, { radius = 30, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
 	exitS.Parent = frame
-	Ui.text({ Text = "✕", TextSize = 30, Stroke = 2, StrokeColor = Color3.fromHex("#5a0a14"), Size = UDim2.fromScale(1, 1), Parent = exitF })
+	-- (A drawn X, like every close button: Luckiest Guy has no "✕".)
+	Icons.draw("close", exitF, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	ui = { frame = frame, status = statusL, power = power, fill = fill, reel = reel, zone = zone, fishIcon = fishIcon, fishVp = vp, catchFill = catchFill, face = face, label = label }
 	return face
 end

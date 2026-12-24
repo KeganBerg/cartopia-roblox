@@ -84,8 +84,9 @@ local function fishHero(fishId: string): any
 		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
 			local len = if f then f.look.len or 3 else 3
 			local m = FishModels.fish(fishId, CFrame.Angles(0, math.pi / 2, 0), workspace, 4 / len)
-			-- (Its tail fin, a bill or a lure reach past its body.)
-			return stage(box, m, 4.6, 2.2, w, h)
+			-- (Its tail fin, a bill or a lure reach past its body; junk like the boot stands taller.)
+			local junk = f ~= nil and f.rarity == "junk"
+			return stage(box, m, 4.6, if junk then 3.4 else 2.2, w, h)
 		end,
 	}
 end
@@ -133,7 +134,7 @@ function Prize.tiles(result: any, lvl: number): { any }
 			Ui.new("Frame", { Name = "Handle", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(math.floor(size * 0.34), math.floor(size * 0.2)), BackgroundTransparency = 1, ZIndex = 5, Parent = w }, { Ui.corner(8), Ui.stroke(4, Color3.fromHex("#2e3740")) })
 			Ui.text({ Text = "KG", TextSize = math.floor(size * 0.3), Stroke = 2, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = w })
 			if tag then
-				local pill = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0.5), Position = at + UDim2.fromOffset(0, -math.floor(size * 0.62)), Size = UDim2.fromOffset(Ui.textWidth(tag, 14) + 18, 22), BackgroundColor3 = Color3.fromHex("#ff3d57"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+				local pill = Ui.new("Frame", { Name = "Tag", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(Ui.textWidth(tag, 14) + 18, 22), BackgroundColor3 = Color3.fromHex("#ff3d57"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 				Ui.text({ Text = tag, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = pill })
 			end
 			return nil

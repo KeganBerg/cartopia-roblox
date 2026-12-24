@@ -49,6 +49,9 @@ export type Mods = {
 	night: () -> boolean,
 	potion: (userId: number) -> number, -- their Lucky Potion's luck now (1 for none)
 	pay: (userId: number, coins: number, xp: number, gems: number) -> boolean,
+	-- Their 2x Coins / 2x XP boost on what they earn (server/Boosts doubles visitorPrize's pay), so
+	-- the card shows what actually landed; nil for none.
+	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
 	title: (userId: number, title: string) -> (),
 	book: (userId: number, key: string) -> (),
 	changed: ((userId: number) -> ())?,
@@ -332,6 +335,13 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 		table.insert(won, { key = ms.key, title = ms.title, coins = ms.coins, gems = ms.gems })
 	end
 	self.mods.pay(userId, coins, pay.xp, gems)
+	local cm, xm = 1, 1
+	if self.mods.boost then
+		cm, xm = self.mods.boost(userId, "coins") or 1, self.mods.boost(userId, "xp") or 1
+	end
+	for _, w in won do
+		w.coins *= cm
+	end
 	for _, w in won do
 		self.mods.title(userId, w.title)
 	end
@@ -343,8 +353,8 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 		fish = catch.fish,
 		rarity = catch.rarity,
 		kg = catch.kg,
-		coins = pay.coins,
-		xp = pay.xp,
+		coins = pay.coins * cm,
+		xp = pay.xp * xm,
 		gems = pay.gems,
 		first = first,
 		best = best,
@@ -441,6 +451,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		night = mods.night,
 		potion = mods.potion,
 		pay = mods.pay,
+		boost = mods.boost,
 		title = mods.title,
 		book = mods.book,
 		changed = function(userId: number)

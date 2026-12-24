@@ -4214,6 +4214,10 @@ do
 				end
 				return best
 			end,
+			boost = function(userId: number, kind: "coins" | "xp"): number
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				return if ok and type(m) == "number" then m else 1
+			end,
 			pay = function(userId: number, coins: number, xp: number, gems: number): boolean
 				if not towns:isOpen(userId) then
 					return false
