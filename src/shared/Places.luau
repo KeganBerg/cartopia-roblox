@@ -32,6 +32,7 @@ local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
 local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
+local TrackLab = shared("TrackLab")
 local Harbour = shared("Harbour")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
@@ -151,6 +152,9 @@ Places.LIST = {
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	-- The drag strip in the spare land off the hub's +x, -z corner (shared/Dragway): the same.
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
+	-- The Track Lab, the workshop in the Hub Circuit's infield beside the pits where players build
+	-- their own race tracks (shared/TrackLab): first, as it's inside the circuit's cell.
+	{ id = "tracklab", name = TrackLab.NAME, sub = "Build your own race track at the blueprint table", icon = "🛠️", x = TrackLab.CX, z = TrackLab.CZ, warp = true, pin = false },
 	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit): the same.
 	{ id = "hubcircuit", name = HubCircuit.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = -1400, z = 1400, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
@@ -292,6 +296,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
 	end,
+	tracklab = function(x, z, m)
+		return TrackLab.inside(x, z, m)
+	end,
 	hubcircuit = function(x, z, m)
 		return HubCircuit.covers(x, z, m)
 	end,
@@ -421,6 +428,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 4)
 		local x2, z2 = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 14)
 		return { x = x, y = Dragway.TOP, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "tracklab" then
+		-- On the paddock in front of its forecourt, nose to the door: park and walk in.
+		return TrackLab.arrive()
 	elseif id == "hubcircuit" then
 		-- On its way in off the ring road, short of the arch, facing in: drive on under it onto
 		-- the main straight behind the grid.

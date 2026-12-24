@@ -830,6 +830,31 @@ do
 		warn(`Mango Key: {err}`)
 	end
 end
+-- Build-your-own race tracks (server/TrackLab, shared/TrackKit; Kegan's pick, 2026-12-24): the
+-- Track Lab by the Hub Circuit's pits, each player's tracks in their own store, test drives on a
+-- stage far off the map. No getting out of the car mid-test either (LEAVE RACE ends it).
+do
+	local ok, lab = pcall((require(script.TrackLab) :: any).start, {
+		remotes = remotes,
+		place = function(player: Player, cf: CFrame): boolean
+			return placeInCar(player, cf)
+		end,
+		unseat = function(player: Player)
+			Drive.set(player, false)
+		end,
+		busy = function(player: Player): boolean
+			return GetIn.racing(player)
+		end,
+	})
+	if ok and lab then
+		local racing = GetIn.racing
+		GetIn.racing = function(player: Player): boolean
+			return racing(player) or lab:testing(player.UserId)
+		end
+	else
+		warn(`Track Lab: {lab}`)
+	end
+end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()
