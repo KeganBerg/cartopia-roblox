@@ -110,6 +110,49 @@ elseif show == "page" then
 	at = p
 	local fx, fz = math.sin(p.yaw), math.cos(p.yaw)
 	cam = { from = { p.x + fx * 8, p.y + 4, p.z + fz * 8 }, at = { p.x, p.y + 1.4, p.z } }
+elseif show == "fire" then
+	-- The hotel's front in Chapter 4: Reyes, the three in the smoke (flames and smoke are particles
+	-- the renderer doesn't draw).
+	local c4 = Story.chapter4()
+	folk("reyes", c4.reyesFire)
+	for k, p in c4.people do
+		local look = Quests.LOOKS[`guest{k}`]
+		local m = Instance.new("Model")
+		m.Parent = f
+		local fk = QuestFolk.build(`story:guest{k}`, look, CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0), m)
+		QuestFolk.update(fk, 0, nil)
+	end
+	S.hotelFire(f, c4.hotel, false)
+	local d = c4.getawayFrom
+	local x, y, z, dx, dz = Story.driverAt("getaway", 0)
+	carBox(S.carCf(x, y, z, dx, dz), Story.KINGS)
+	local fr = c4.front
+	at = fr
+	local fx, fz = math.sin(fr.yaw), math.cos(fr.yaw)
+	cam = { from = { fr.x + fx * 40 - fz * 10, fr.y + 14, fr.z + fz * 40 + fx * 10 }, at = { fr.x - fx * 4, fr.y + 6, fr.z - fz * 4 } }
+elseif show == "roof" then
+	-- Steele on his tower's roof (shared/Floors' roof pieces, by the lift).
+	local Floors = emu.require(SH.Floors)
+	local T = Story.steeleTower()
+	local R = T.roof
+	local frame = CFrame.new(R.x, R.y, R.z) * CFrame.Angles(0, R.yaw, 0)
+	for _, p in Floors.room(R) do
+		if p.s ~= "Mesh" and (p.t or 0) < 1 and p.w and p.h and p.d then
+			local q = if p.s == "Wedge" then Instance.new("WedgePart") else Instance.new("Part")
+			if p.s == "Cylinder" then q.Shape = roblox.Enum.PartType.Cylinder elseif p.s == "Ball" then q.Shape = roblox.Enum.PartType.Ball end
+			q.Anchored = true
+			q.Size = Vector3.new(p.w, p.h, p.d)
+			q.CFrame = frame * CFrame.new(p.u or 0, p.y or 0, p.v or 0) * CFrame.Angles(p.rx or 0, p.ry or 0, p.rz or 0)
+			q.Color = roblox.Color3.fromHex(p.c or "#999999")
+			if p.t then q.Transparency = p.t end
+			q.Parent = f
+		end
+	end
+	folk("steele", T.steele)
+	local st = T.steele
+	at = st
+	local fx, fz = math.sin(st.yaw), math.cos(st.yaw)
+	cam = { from = { st.x + fx * 6 + fz * 6, st.y + 6.5, st.z + fz * 6 - fx * 6 }, at = { st.x, st.y + 2.5, st.z } }
 end
 Emu.resumeWaits()
 local parts = {}

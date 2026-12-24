@@ -1,0 +1,83 @@
+// The taxi and courier shifts' rank 7 paint skins (Roblox only; Kegan approved the jobs plan's
+// prizes 2026-12-23, shared/Jobs PRIZES/COURIER_PRIZES [7]). Adds them to the web game's skins
+// (src/game/data.ts SKINS, src/scene/skins.ts SKIN_GLSL) before the game is converted, as the
+// other Roblox-only pieces are:
+//   Checkered Cab (n 40): a black-and-cream checker deep under the coat, a gold glint running
+//     over it, the car's own paint still showing through.
+//   Express Stripe (n 41): twin cream racing stripes with red pinlines down the car, amber speed
+//     streaks racing backwards under the coat.
+// unlock: { event: 'taxi' | 'courier' }: never in a crate or for sale (crates.ts), only the rank
+// prize gives it (server/Jobs through Jobs.due). client/SkinShop names where it comes from.
+//
+//   node tools/jobskins/apply.mjs <web repo>   (publish.yml runs it before the conversion)
+//   node tools/models/skins.mjs <web repo>     (after it, to bake the Roblox tiles: committed)
+//
+// Safe to run twice.
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const MARK = '// jobskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const GLSL = `  } else if (id == 40) { ${MARK}
+    // Checkered Cab (taxi rank 7): a black-and-cream checker deep under the coat with the
+    // paint still showing through, a gold glint sweeping across the cream squares.
+    vec2 cd = skAt(p, n, v, 0.05) * 9.0;
+    vec2 cc = floor(cd);
+    float chk = mod(cc.x + cc.y, 2.0);
+    vec2 cf = abs(fract(cd) - 0.5);
+    float inner = smoothstep(0.5, 0.45, max(cf.x, cf.y));
+    vec3 tile = mix(vec3(0.03, 0.03, 0.035), vec3(0.96, 0.93, 0.84), chk);
+    col = mix(col, tile, 0.78 * inner);
+    float sweep = pow(max(0.0, sin(dot(uv0, vec2(1.0, 0.7)) * 2.6 - t * 1.4)), 18.0);
+    glow += vec3(1.0, 0.8, 0.32) * sweep * chk * inner * 0.55;
+    glow += vec3(1.0, 0.85, 0.4) * rim * 0.12;
+    rough = 0.3;
+  } else if (id == 41) { ${MARK}
+    // Express Stripe (courier rank 7): twin cream racing stripes edged in red down the car's
+    // length, amber speed streaks racing backwards under the coat.
+    bool top = abs(n.y) > max(abs(n.x), abs(n.z));
+    vec2 ul = top ? uv0.yx : uv0;
+    float sy = fract(ul.y * 2.5);
+    float sa = abs(sy - 0.42), sb = abs(sy - 0.58);
+    float stripe = smoothstep(0.052, 0.046, min(sa, sb));
+    float pin = smoothstep(0.072, 0.066, min(sa, sb)) * (1.0 - stripe);
+    col = mix(col, vec3(0.97, 0.94, 0.86), stripe * 0.92);
+    col = mix(col, vec3(0.78, 0.08, 0.06), pin * 0.9);
+    vec2 sd = skAt(p, n, v, 0.06);
+    sd = (top ? sd.yx : sd) * vec2(3.0, 26.0) + vec2(t * 1.8, 0.0);
+    vec2 sc = floor(sd);
+    float sh = skH(vec2(sc.y, 3.0));
+    float streak = step(0.55, sh) * smoothstep(0.5, 0.15, abs(fract(sd.y) - 0.5)) * pow(fract(sd.x + sh * 7.0), 5.0);
+    glow += vec3(1.0, 0.62, 0.12) * streak * 0.75 * (1.0 - stripe);
+    rough = 0.28;
+`
+
+const DEFS = `  // The taxi and courier shifts' rank 7 prizes. ${MARK}
+  { id: 'checkeredcab', n: 40, name: 'Checkered Cab', tier: 'epic', blurb: 'Taxi rank 7 prize: a deep checker with a gold glint', unlock: { event: 'taxi' },
+    swatch: 'conic-gradient(#121214 0 25%, #f4eedc 0 50%, #121214 0 75%, #f4eedc 0) 0 0 / 14px 14px' },
+  { id: 'expressstripe', n: 41, name: 'Express Stripe', tier: 'epic', blurb: 'Courier rank 7 prize: racing stripes over amber speed streaks', unlock: { event: 'courier' },
+    swatch: 'linear-gradient(90deg, transparent 0 34%, #c8160f 34% 37%, #f6efe0 37% 46%, transparent 46% 54%, #f6efe0 54% 63%, #c8160f 63% 66%, transparent 66%), repeating-linear-gradient(0deg, #ffa024 0 1px, transparent 1px 7px), #b71c1c' },
+`
+
+function edit(file, find, put) {
+  let s = readFileSync(file, 'utf8')
+  if (s.includes(MARK)) return 0
+  if (s.split(find).length !== 2) throw new Error(`jobskins: expected one ${JSON.stringify(find)} in ${file}`)
+  writeFileSync(file, s.replace(find, put + find))
+  return 1
+}
+
+export function apply(web) {
+  const root = resolve(web)
+  let n = 0
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', GLSL)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', DEFS)
+  return n
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const n = apply(process.argv[2] ?? '../web')
+  console.log(n ? 'jobskins: added Checkered Cab and Express Stripe' : 'jobskins: already there')
+}

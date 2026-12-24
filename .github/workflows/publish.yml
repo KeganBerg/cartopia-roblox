@@ -61,6 +61,9 @@ jobs:
       - name: Widen the Box Flares and Widebody arches so turned and lifted tyres stay inside (Roblox only, tools/kitfit)
         run: node tools/kitfit/apply.mjs web
 
+      - name: Add the taxi and courier rank 7 paint skins (Roblox only, tools/jobskins)
+        run: node tools/jobskins/apply.mjs web
+
       - name: Convert the web game to Luau and record golden data from it
         run: |
           npm ci --prefix web

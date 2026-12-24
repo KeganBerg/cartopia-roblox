@@ -421,7 +421,8 @@ local function plantRoom(kit: any, a: number, b: number, k: number)
 	kit:box("PlantRoomRoof", a, 7, b, 15.6, 0.4, 11.6, "#6f7a82", "Metal")
 	kit:box("PlantLouvres", a, 3.4, b + 5.52, 11, 2.6, 0.1, GRILLE, "DiamondPlate")
 	kit:box("PlantDoor", a - 5.2, 0, b - 5.52, 2.6, 5.4, 0.1, "#546e7a", "Metal")
-	kit:box("PlantSign", a - 5.2, 5.7, b - 5.55, 2, 0.6, 0.06, "#ffca28")
+	local sign = kit:box("PlantSign", a - 5.2, 5.7, b - 5.55, 2.6, 0.6, 0.06, "#ffca28")
+	sign.text, sign.tc, sign.ts = "PLANT ROOM", "#263238", "none"
 end
 local function coolingTower(kit: any, a: number, b: number, k: number)
 	-- A cooling tower: a big louvred box with two fan stacks on top.

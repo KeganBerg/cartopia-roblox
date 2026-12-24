@@ -205,6 +205,14 @@ export const ROLL_CARS = [
     power: 139, grip: 125, weight: 26, skill: 'nitro', likes: ['hq', 'club', 'garage'], colors: ['#0d0d10', '#1c1c22', '#2a2a30'],
     shape: { len: 1.48, wid: 0.82, body: 0.2, lift: 0.08, cabinLen: 0.6, cabinH: 0.12, cabinZ: -0.2, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
   },
+  // The heists' prize (Roblox only, Kegan's "Build it as shown" 2026-12-24; shared/Heists CAR):
+  // the Bullion, an armoured black-and-gold getaway coupe, kept after 20 getaways. PI 130.
+  // Never rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'bullion', name: 'Bullion', body: 'bullion', geo: 'bullionGeo', cls: 'muscle', price: 620000, unlockLevel: 1, event: true,
+    power: 141, grip: 126, weight: 26, skill: 'torque', likes: ['glasstower', 'hq', 'garage'], colors: ['#111215', '#123a2a', '#c9a227'],
+    shape: { len: 1.44, wid: 0.84, body: 0.24, lift: 0.09, cabinLen: 0.6, cabinH: 0.15, cabinZ: -0.16, taper: 0.85, hood: 0, wheel: 0.16, drop: 0.01, nose: 0.04 },
+  },
   // The police chases' prize for player cops (Roblox only, Kegan's pick 2026-12-23; shared/Chase
   // CRUISER): the Meridian PD Cruiser, kept after 25 busts on duty. PI 124. Never rolled, sold or
   // in a crate (not in RollOdds' pools); event: nothing sells it.
@@ -212,6 +220,22 @@ export const ROLL_CARS = [
     id: 'pdcruiser', name: 'Meridian PD Cruiser', body: 'pdcruiser', geo: 'pdcruiserGeo', cls: 'muscle', price: 550000, unlockLevel: 1, event: true,
     power: 134, grip: 122, weight: 30, skill: 'torque', likes: ['hq', 'cityhall', 'garage'], colors: ['#14171c', '#1b3f8f', '#f4f6f8'],
     shape: { len: 1.3, wid: 0.76, body: 0.27, lift: 0.13, cabinLen: 0.72, cabinH: 0.21, cabinZ: -0.06, taper: 0.9, hood: 0, wheel: 0.15, drop: 0, nose: 0.03 },
+  },
+  // The taxi shifts' rank 10 prize (Roblox only, Kegan's pick 2026-12-23; shared/Jobs
+  // PRIZES): the Meridian Cab, the city's flagship cab, kept at taxi rank 10. PI 120. Never
+  // rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'meridiancab', name: 'Meridian Cab', body: 'meridiancab', geo: 'meridiancabGeo', cls: 'muscle', price: 500000, unlockLevel: 1, event: true,
+    power: 129, grip: 118, weight: 31, skill: 'torque', likes: ['motel', 'cityhall', 'garage'], colors: ['#ffc928', '#14171c', '#f4f6f8'],
+    shape: { len: 1.34, wid: 0.76, body: 0.28, lift: 0.13, cabinLen: 0.76, cabinH: 0.24, cabinZ: -0.06, taper: 0.92, hood: 0, wheel: 0.15, drop: 0, nose: 0.03 },
+  },
+  // The courier shifts' rank 10 prize (Roblox only, Kegan's pick 2026-12-23; shared/Jobs
+  // COURIER_PRIZES): the Parcel Rocket, a parcel van built to fly, kept at courier rank 10. PI
+  // 120. Never rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'parcelrocket', name: 'Parcel Rocket', body: 'parcelrocket', geo: 'parcelrocketGeo', cls: 'muscle', price: 500000, unlockLevel: 1, event: true,
+    power: 131, grip: 116, weight: 33, skill: 'nitro', likes: ['postoffice', 'garage', 'diner'], colors: ['#d7261e', '#14171c', '#f4f6f8'],
+    shape: { len: 1.34, wid: 0.8, body: 0.4, lift: 0.13, cabinLen: 0.36, cabinH: 0.24, cabinZ: 0.3, taper: 0.96, hood: 0, wheel: 0.155, drop: 0, nose: 0.02 },
   },
   // The Explorer's Book's prize (Roblox only, Kegan's OK 2026-12-23; shared/ExplorerBook BOOK):
   // the Wayfinder, an expedition shooting brake for the one who filled every page. PI 146, one

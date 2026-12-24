@@ -28,6 +28,8 @@ local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local TowerTrims = require(script.Parent:WaitForChild("TowerTrims"))
 
 local Lifts = {}
+-- (client/Story sets it: whether the floor at (x, y, z) is where the mission under way wants you.)
+Lifts.wantAt = nil :: ((x: number, y: number, z: number) -> boolean)?
 
 type Tower = { unit: any, yaw: number, base: number, top: number, segs: { { number } }, floors: { any }? }
 type Here = { tower: Tower, index: number, model: Model?, frame: CFrame?, hidden: { [BasePart]: { any } }, watch: RBXScriptConnection?, zoom: number? }
@@ -604,12 +606,18 @@ pick = function(t: Tower, label: string)
 		return
 	end
 	local list = {}
+	local want = nil
 	for _, f in floorsOf(t) do
 		table.insert(list, { label = f.label, name = f.name, kind = f.kind })
+		-- (The floor a mission wants you on, client/Story: starred, and the list opens at it.)
+		if Lifts.wantAt and f.y and Lifts.wantAt(f.x, f.y, f.z) then
+			want = f.label
+		end
 	end
 	Hud.open("lift", {
 		floors = list,
 		here = label,
+		want = want,
 		pick = function(index: number)
 			task.spawn(go, t, index)
 		end,

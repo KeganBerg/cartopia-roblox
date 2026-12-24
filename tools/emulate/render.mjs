@@ -38,7 +38,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   visit(gui)
   // The ground textures parts carry (images build.mjs's export painted).
-  const textures = {}
+  const textures = { ...(scene.textures ?? {}) } // (pictures a script passes in: data: URLs, by name)
   const wantTexture = (name) => {
     if (name && !textures[name]) {
       try { textures[name] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/textures', `${name}.png`)).toString('base64') } catch {}
@@ -391,6 +391,17 @@ for (const p of parts) {
     over.matrixAutoUpdate = false
     over.matrix.copy(mesh.matrix)
     scene.add(over)
+  }
+  if (p.picture && TEX[p.picture.image]) {
+    // A picture of a SurfaceGui laid on one face (scene.textures[image]): boards whose labels the
+    // flat gui renderer drew (a leaderboard's rows), so the 3D board isn't drawn blank.
+    const map = TEX[p.picture.image].clone(); map.needsUpdate = true; map.wrapS = map.wrapT = T.ClampToEdgeWrapping
+    const pic = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true }))
+    pic.matrixAutoUpdate = false
+    const turn = { Right: Math.PI / 2, Left: -Math.PI / 2, Front: Math.PI }[p.picture.face ?? 'Front'] ?? 0
+    const across = turn === 0 || turn === Math.PI ? p.size[0] : p.size[2], depth = turn === 0 || turn === Math.PI ? p.size[2] : p.size[0]
+    pic.matrix.copy(m4).multiply(new T.Matrix4().makeRotationY(turn)).multiply(new T.Matrix4().makeTranslation(0, 0, depth / 2 + 0.02)).multiply(new T.Matrix4().makeScale(across, p.size[1], 1))
+    scene.add(pic)
   }
   if (p.text?.strip) {
     // Labels or plain frames side by side across the face, clear between them.

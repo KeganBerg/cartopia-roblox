@@ -153,6 +153,7 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
+	driving: boolean?, -- starts only with the player in their car (its first step's clock runs at once)
 	covers: string?, -- shared/Story: the townsperson's quest whose giver this mission's stands in for
 	-- A giver's quest they only offer once another's come this far (Old Silas's errands, once
 	-- you've opened his shack's chest: walking up to him starts his secret first).
@@ -1597,7 +1598,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		end
 		local n = #q.steps
 		if step == 0 then
-			if q.giver and not covered[q.id] and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
+			if q.giver and not covered[q.id] and (not q.driving or (flags ~= nil and flags.Driving == true)) and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.

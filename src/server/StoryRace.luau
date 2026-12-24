@@ -49,10 +49,14 @@ function Server.onStep(id: string, progress: { [string]: number }, quests: { [st
 end
 
 -- RACE from a player (onStep: they're on its step): starts their race, or says why not.
-function Server.race(self: any, uid: number, id: string, now: number, onStep: boolean, car: Car?): { [string]: any }?
+function Server.race(self: any, uid: number, id: string, now: number, onStep: boolean, car: Car?, night: boolean?): { [string]: any }?
 	local r = StoryRace.byId[id]
 	if self.races[uid] or not r or not onStep then
 		return nil
+	end
+	-- (The final race: only after dark, the game's clock.)
+	if r.night and not night then
+		return { op = "no", why = "night" }
 	end
 	if not car or not car.driving then
 		return { op = "no", why = "car" }
@@ -248,7 +252,12 @@ function Server.start(remotes: Instance, sideQuests: any)
 		if not p then
 			return
 		end
-		local e = self:race(uid, id, workspace:GetServerTimeNow(), Server.onStep(id, p, Quests.byId), carOf(player))
+		local night = false
+		pcall(function()
+			local clock = require(game:GetService("ReplicatedStorage").Shared.Game.clock) :: any
+			night = clock.isNight(DateTime.now().UnixTimestampMillis) == true
+		end)
+		local e = self:race(uid, id, workspace:GetServerTimeNow(), Server.onStep(id, p, Quests.byId), carOf(player), night)
 		if e then
 			event:FireClient(player, e)
 		end

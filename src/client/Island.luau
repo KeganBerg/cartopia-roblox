@@ -82,7 +82,7 @@ end
 
 -- ---- The island's look -------------------------------------------------------------------------------
 
-IslandClient.GROUND = { Grass = Far.COLOURS.Grass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock }
+IslandClient.GROUND = { Grass = Far.COLOURS.Grass, LeafyGrass = Far.COLOURS.LeafyGrass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock }
 IslandClient.WATER = { color = "#1ea7b8", transparency = 0.45, reflectance = 0.45 }
 IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
 local SEA_Y = Island.WATER - 6

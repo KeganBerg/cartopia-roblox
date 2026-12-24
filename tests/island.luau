@@ -19,6 +19,7 @@ return function(test)
 	local Book = require("../src/shared/ExplorerBook")
 	local Ember = require("../src/shared/IslandEmber")
 	local Jungle = require("../src/shared/IslandJungle")
+	local Cover = require("../src/shared/IslandCover")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
@@ -773,6 +774,122 @@ return function(test)
 		-- The countryside's palms keep out of it.
 		for _, palm in Coast.palms() do
 			assert(Island.jungleWeight(palm.x, palm.z) <= 0.45, "a countryside palm in the jungle")
+		end
+	end)
+
+	-- Kegan, 2026-12-24: "Update ground assets I hate how ugly and barren looking at the ground is".
+	test("island: the open grass comes in patches and is dotted with detailed plants", function()
+		local B = Island.BOX
+		local mats = {}
+		for x = B.x0, B.x1, 16 do
+			for z = B.z0, B.z1, 16 do
+				local s = Island.sample(x, z)
+				if s.h > Island.WATER + 0.5 then
+					mats[s.mat] = (mats[s.mat] or 0) + 1
+				end
+			end
+		end
+		local green = (mats.Grass or 0) + (mats.LeafyGrass or 0)
+		assert((mats.LeafyGrass or 0) > green * 0.2 and (mats.LeafyGrass or 0) < green * 0.7, `lush patches are {mats.LeafyGrass or 0} of {green} grass samples`)
+		assert((mats.Ground or 0) > 100, "no bare earth patches")
+		-- The plants: every kind, off the roads, the trail, Port Sol, the landmarks and the palms' trunks.
+		local plants = Cover.plants()
+		local kinds = {}
+		for _, p in plants do
+			kinds[p.kind] = (kinds[p.kind] or 0) + 1
+			assert(not Jungle.onTrail(p.x, p.z, 0.5), `a {p.kind} on the trail`)
+			local rd = Island.road(p.x, p.z, 20)
+			assert(not rd or rd > Island.ROAD_HALF + 3, `a {p.kind} on the Coast Road`)
+			assert(not Ember.onRoad(p.x, p.z, 2), `a {p.kind} on Mount Ember's road`)
+			assert(Island.townWeight(p.x, p.z) < 0.05, `a {p.kind} in Port Sol`)
+			assert(not Spots.covers(p.x, p.z, 0), `a {p.kind} in a coast spot`)
+			assert(math.abs(p.y - Island.sample(p.x, p.z).h) < 0.01, `a {p.kind} off the ground`)
+			for _, palm in Coast.palms() do
+				assert((palm.x - p.x) ^ 2 + (palm.z - p.z) ^ 2 > 25, `a {p.kind} in a palm's trunk`)
+			end
+		end
+		assert(#plants > 500, `the open land has only {#plants} plants`)
+		for _, k in { "flowers", "fern", "agave", "palm", "banana", "boulder", "grass", "drygrass", "seagrape", "glory" } do
+			assert((kinds[k] or 0) >= 15, `the open land has only {kinds[k] or 0} {k}`)
+		end
+		local per, near, mid = {}, 0, 0
+		for _, sp in Cover.spots() do
+			local pieces = sp.make()
+			sane("cover", pieces)
+			near += count(pieces, { "near", "both", "fine" })
+			mid += count(pieces, { "mid", "both" })
+			for _, p in pieces do
+				per[p.n] = (per[p.n] or 0) + 1
+			end
+		end
+		assert(near / #plants > 12, `open-land plants average only {near / #plants} parts`)
+		assert(mid < near / 4, "the plants' far shapes are too heavy")
+		for _, n in { "Bloom", "FernFrond", "AgaveLeaf", "AgaveTip", "PalmFrond", "BananaLeaf", "BoulderMoss", "BoulderStone", "GrapeLeaf", "GloryFlower", "Blade" } do
+			assert((per[n] or 0) > 10, `the open land has only {per[n] or 0} {n}`)
+		end
+	end)
+
+	test("island: close-up ground cover all round the player, light enough to draw", function()
+		local V = Island.VOLCANO
+		local per, land, total, most = {}, 0, 0, 0
+		local function check(where: string, pieces: { any }, x0: number, z0: number, size: number)
+			sane(where, pieces)
+			for _, p in pieces do
+				assert(p.lod == "near" and not p.solid, `{where}: {p.n} should be near and not solid`)
+				assert(p.u > x0 - 8 and p.u < x0 + size + 8 and p.v > z0 - 8 and p.v < z0 + size + 8, `{where}: {p.n} strays out of its square`)
+				local g = Island.sample(p.u, p.v)
+				assert(math.abs(p.y - g.h) < 6, `{where}: {p.n} at {p.y} over ground at {g.h}`)
+				assert(g.mat ~= "Asphalt" and g.town < 0.05, `{where}: {p.n} on a road or in Port Sol`)
+				local rd = Island.road(p.u, p.v, 10)
+				assert(not rd or rd > Island.ROAD_HALF + 1, `{where}: {p.n} on the Coast Road`)
+				assert(not Jungle.onTrail(p.u, p.v, -1), `{where}: {p.n} on the jungle trail`)
+				per[p.n] = (per[p.n] or 0) + 1
+			end
+		end
+		local C = Cover.CELL
+		for ix = math.floor((V.x - 1000) / C), math.floor((V.x + 1000) / C), 2 do
+			for iz = math.floor((V.z - 1000) / C), math.floor((V.z + 1000) / C), 2 do
+				local pieces = Cover.cell(ix, iz)
+				check("cover cell", pieces, ix * C, iz * C, C)
+				most = math.max(most, #pieces)
+				-- (A square of open grass, clear of roads and the town, is well covered.)
+				local ok = true
+				for _, o in { { 0.2, 0.2 }, { 0.8, 0.2 }, { 0.2, 0.8 }, { 0.8, 0.8 }, { 0.5, 0.5 } } do
+					local x, z = (ix + o[1]) * C, (iz + o[2]) * C
+					local g = Island.sample(x, z)
+					if (g.mat ~= "Grass" and g.mat ~= "LeafyGrass") or not Jungle.clear(x, z, 4) or g.town > 0 or Spots.covers(x, z, 10) or Coast.onLookout(x, z, 10) then
+						ok = false
+					end
+				end
+				if ok then
+					land += 1
+					total += #pieces
+					assert(#pieces >= 80, `open grass at cell {ix},{iz} has only {#pieces} cover pieces`)
+				end
+			end
+		end
+		assert(land > 25, `only {land} open-grass cells checked`)
+		assert(most <= 450, `a cover cell has {most} pieces`)
+		local D = Cover.DENSE
+		local dmost, dsum, dn = 0, 0, 0
+		for ix = math.floor((V.x - 700) / D), math.floor((V.x + 700) / D), 5 do
+			for iz = math.floor((V.z - 700) / D), math.floor((V.z + 700) / D), 5 do
+				local pieces = Cover.dense(ix, iz)
+				check("dense cell", pieces, ix * D, iz * D, D)
+				dmost = math.max(dmost, #pieces)
+				if #pieces > 0 then
+					dsum += #pieces
+					dn += 1
+				end
+			end
+		end
+		assert(dmost <= 180, `a dense cell has {dmost} pieces`)
+		-- Round a player (client/Farmland draws cover cells 120 studs out, dense ones 56): what
+		-- that comes to over open grass stays within a phone-friendly budget.
+		local around = (total / land) * math.pi * (120 + C / 2) ^ 2 / (C * C) + (dsum / dn) * math.pi * (56 + D / 2) ^ 2 / (D * D)
+		assert(around < 9000, `about {math.floor(around)} cover parts round the player`)
+		for _, n in { "Blade", "Bloom", "BloomHeart", "HeliBract", "RosetteLeaf", "Stone", "FrondLeaf", "Coconut", "Shell", "StarArm", "Driftwood", "Seaweed", "LeafLitter", "MushCap" } do
+			assert((per[n] or 0) > 3, `the ground cover has only {per[n] or 0} {n}`)
 		end
 	end)
 

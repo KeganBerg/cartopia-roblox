@@ -30,6 +30,9 @@ local function source(d: any): { Kit.Item }
 		return { { kind = "flag", text = `Tier {u.season}` } }
 	elseif u.bucks then
 		return { { kind = "bucks", text = Ui.commas(u.bucks) } }
+	elseif u.event == "taxi" or u.event == "courier" then
+		-- (The taxi and courier shifts' rank 7 prizes, tools/jobskins.)
+		return { { kind = "lock", text = if u.event == "taxi" then "Taxi 7" else "Courier 7" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end

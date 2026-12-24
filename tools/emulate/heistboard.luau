@@ -1,10 +1,9 @@
 --!nocheck
 -- This week's BIGGEST SCORE board on The Hideout's wall (server/HeistProps board + drawBoard) in
 -- 3D over the Reserve's block (build/areas/reserve.json, from tools/check/assetfit.mjs), and its
--- rows as a flat picture (the renderer can't draw a SurfaceGui's labels).
+-- rows as a flat picture, laid back on the board's face for the 3D picture:
 --   lune run tools/emulate/heistboard.luau build/place.rbxl
---   node tools/emulate/render.mjs <web> build/heistboard.json out.png - "$(cat build/heistboard-cam.json)"
---   node tools/emulate/render.mjs <web> build/heisthud.json rows.png build/heistboard-rows-gui.json
+--   node tools/emulate/heistboard.mjs <web> out.png      (FONTS / GUI_FONTS as for render.mjs)
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -31,7 +30,13 @@ Props.drawBoard(face, rows)
 local parts = area.parts
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
-		table.insert(parts, Gui.partOf(d))
+		local q = Gui.partOf(d)
+		if d == face then
+			-- Its rows (drawn flat below, laid on its face by tools/emulate/heistboard.mjs).
+			q.picture = { image = "rows", face = "Front" }
+			q.text = nil
+		end
+		table.insert(parts, q)
 	end
 end
 fs.writeFile("build/heistboard.json", serde.encode("json", { parts = parts }))
