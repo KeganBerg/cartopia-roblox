@@ -3172,6 +3172,22 @@ ____exports.CARS = {
         colors = {"#0d0d10", "#1c1c22", "#2a2a30"}
     },
     {
+        id = "bullion",
+        name = "Bullion",
+        body = "bullion",
+        price = 620000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 141,
+        grip = 126,
+        weight = 26,
+        skill = "torque",
+        likes = {"glasstower", "hq", "garage"},
+        colors = {"#111215", "#123a2a", "#c9a227"}
+    },
+    {
         id = "pdcruiser",
         name = "Meridian PD Cruiser",
         body = "pdcruiser",
@@ -3186,6 +3202,38 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"hq", "cityhall", "garage"},
         colors = {"#14171c", "#1b3f8f", "#f4f6f8"}
+    },
+    {
+        id = "meridiancab",
+        name = "Meridian Cab",
+        body = "meridiancab",
+        price = 500000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 129,
+        grip = 118,
+        weight = 31,
+        skill = "torque",
+        likes = {"motel", "cityhall", "garage"},
+        colors = {"#ffc928", "#14171c", "#f4f6f8"}
+    },
+    {
+        id = "parcelrocket",
+        name = "Parcel Rocket",
+        body = "parcelrocket",
+        price = 500000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 131,
+        grip = 116,
+        weight = 33,
+        skill = "nitro",
+        likes = {"postoffice", "garage", "diner"},
+        colors = {"#d7261e", "#14171c", "#f4f6f8"}
     },
     {
         id = "wayfinder",
@@ -6773,6 +6821,24 @@ ____exports.SKINS = {
         blurb = "Heat haze rippling over dunes under a white-hot sun",
         unlock = {event = "mirage"},
         swatch = "radial-gradient(circle at 50% 30%, #fffbe6 0 10%, transparent 14%), repeating-linear-gradient(170deg, #e0843a 0 6px, #f6b25e 7px 10px), linear-gradient(180deg, #ffd9a0, #c4572a)"
+    },
+    {
+        id = "checkeredcab",
+        n = 40,
+        name = "Checkered Cab",
+        tier = "epic",
+        blurb = "Taxi rank 7 prize: a deep checker with a gold glint",
+        unlock = {event = "taxi"},
+        swatch = "conic-gradient(#121214 0 25%, #f4eedc 0 50%, #121214 0 75%, #f4eedc 0) 0 0 / 14px 14px"
+    },
+    {
+        id = "expressstripe",
+        n = 41,
+        name = "Express Stripe",
+        tier = "epic",
+        blurb = "Courier rank 7 prize: racing stripes over amber speed streaks",
+        unlock = {event = "courier"},
+        swatch = "linear-gradient(90deg, transparent 0 34%, #c8160f 34% 37%, #f6efe0 37% 46%, transparent 46% 54%, #f6efe0 54% 63%, #c8160f 63% 66%, transparent 66%), repeating-linear-gradient(0deg, #ffa024 0 1px, transparent 1px 7px), #b71c1c"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(
