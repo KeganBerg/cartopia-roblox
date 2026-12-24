@@ -154,8 +154,9 @@ local function volcano(x: number, z: number): number
 		return rim - V.deep * (1 - f * f) ^ 0.7
 	end
 	local cone = V.h * (1 - r / V.r) ^ 1.5
-	-- (The foot eases into the land, the ribs fade out there.)
-	local foot = smooth(0, 0.25, 1 - r / V.r)
+	-- (The foot eases into the land, the ribs fade out there; they fade toward the rim too, so its
+	-- edge runs round smooth, not in spikes.)
+	local foot = smooth(0, 0.25, 1 - r / V.r) * smooth(V.crater, V.crater + 120, r)
 	return cone * lerp(1, rib, foot)
 end
 Island.volcanoRise = volcano
@@ -349,6 +350,206 @@ function Island.alongRoad(s: number, n: number): (number, number, number, number
 	return x + nx * n, z + nz * n, lerp(a.y, b.y, t), tx, tz, nx, nz
 end
 
+-- ---- Mount Ember's road -------------------------------------------------------------------------
+
+-- A two-lane road from the Coast Road up the volcano's side to a car park under the crater rim: a
+-- spur straight in, then seven legs across the slope joined by six hairpins (each leg a little
+-- further up), climbing at one even grade all the way. The ground is cut and filled to it
+-- (Island.sample). a0: the bearing (from the volcano's middle) its legs sweep either side of.
+Island.EMBER = { a0 = Island.PORT + 0.55, legs = 7, R = 18, r0 = 380, r1 = 104, half = 11, fillet = 30 }
+
+export type EmberPoint = { x: number, z: number, y: number, s: number, tx: number, tz: number, nx: number, nz: number, leg: number, out: number }
+
+local EMBER_STEP = 6
+local function buildEmber(): ({ EmberPoint }, number)
+	local E, V = Island.EMBER, Island.VOLCANO
+	local function polar(r: number, a: number): (number, number)
+		return V.x + math.cos(a) * r, V.z + math.sin(a) * r
+	end
+	local function wOf(r: number): number
+		return math.min(1.15, 140 / r)
+	end
+	-- Rough points (x, z, leg), close together.
+	local rough: { { number } } = {}
+	local function add(x: number, z: number, leg: number)
+		table.insert(rough, { x, z, leg })
+	end
+	-- The spur: from the Coast Road's inside edge straight in along leg 1's starting bearing.
+	local a1 = E.a0 + wOf(E.r0)
+	local rc, best = E.r0 + 100, math.huge
+	for r = E.r0 + 60, 900, 2 do
+		local x, z = polar(r, a1)
+		local d = Island.road(x, z, 30)
+		if d and d < best then
+			best, rc = d, r
+		end
+	end
+	local rStart = rc - Island.ROAD_HALF
+	local f = E.fillet
+	for r = rStart, E.r0 + f, -2 do
+		add(polar(r, a1))
+		rough[#rough][3] = 0
+	end
+	-- The bend into leg 1 (a quarter circle of radius `fillet`).
+	do
+		local px, pz = polar(E.r0, a1)
+		local rx, rz = math.cos(a1), math.sin(a1) -- out from the volcano
+		local tx, tz = math.sin(a1), -math.cos(a1) -- along leg 1 (the bearing falling)
+		local cx, cz = px + (rx + tx) * f, pz + (rz + tz) * f
+		for k = 1, 11 do
+			local t = k / 12 * HALF_PI
+			add(cx - tx * f * math.cos(t) - rx * f * math.sin(t) + rx * f * 0, cz - tz * f * math.cos(t) - rz * f * math.sin(t), 0)
+		end
+	end
+	-- The legs and hairpins.
+	local delta = (E.r0 - E.r1 - (E.legs - 1) * 2 * E.R) / E.legs
+	local r = E.r0
+	local dir = -1 -- leg 1 runs with the bearing falling
+	local aFrom = a1 + dir * f / E.r0
+	for leg = 1, E.legs do
+		local aTo = E.a0 + dir * wOf(r)
+		local rEnd = r - delta
+		local len = math.abs(aTo - aFrom) * r
+		local n = math.max(2, math.ceil(len / 3))
+		for k = 0, n do
+			local t = k / n
+			add(polar(lerp(r, rEnd, t), lerp(aFrom, aTo, t)))
+			rough[#rough][3] = leg
+		end
+		if leg < E.legs then
+			-- A hairpin round the end, out past the sector's edge, to the next leg 2R further up.
+			local cx, cz = polar(rEnd - E.R, aTo)
+			local ox, oz = math.cos(aTo), math.sin(aTo)
+			local gx, gz = -math.sin(aTo) * dir, math.cos(aTo) * dir -- on along the travel
+			for k = 1, 19 do
+				local phi = k / 20 * math.pi
+				add(cx + E.R * (math.cos(phi) * ox + math.sin(phi) * gx), cz + E.R * (math.cos(phi) * oz + math.sin(phi) * gz))
+				rough[#rough][3] = leg + 0.5
+			end
+			r = rEnd - 2 * E.R
+			dir = -dir
+			aFrom = aTo -- (the next leg starts where the hairpin comes round)
+		end
+	end
+	-- Even it out along its length, EMBER_STEP apart.
+	local cum = { 0 }
+	for i = 2, #rough do
+		local a, b = rough[i - 1], rough[i]
+		cum[i] = cum[i - 1] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+	end
+	local total = cum[#rough]
+	local n = math.floor(total / EMBER_STEP + 0.5)
+	local step = total / n
+	local pts: { EmberPoint } = {}
+	local j = 1
+	for k = 0, n do
+		local want = math.min(k * step, total)
+		while j < #rough - 1 and cum[j + 1] < want do
+			j += 1
+		end
+		local a, b = rough[j], rough[j + 1]
+		local t = math.clamp((want - cum[j]) / math.max(1e-6, cum[j + 1] - cum[j]), 0, 1)
+		table.insert(pts, { x = lerp(a[1], b[1], t), z = lerp(a[2], b[2], t), y = 0, s = want, tx = 0, tz = 0, nx = 0, nz = 0, leg = if t < 0.5 then a[3] else b[3], out = 0 })
+	end
+	-- Directions: along, and across pointing downhill (away from the volcano's middle).
+	for k, p in pts do
+		local a, b = pts[math.max(1, k - 1)], pts[math.min(#pts, k + 1)]
+		local tx, tz = b.x - a.x, b.z - a.z
+		local m = math.sqrt(tx * tx + tz * tz)
+		tx, tz = tx / m, tz / m
+		local nx, nz = tz, -tx
+		if nx * (p.x - V.x) + nz * (p.z - V.z) < 0 then
+			nx, nz = -nx, -nz
+		end
+		p.tx, p.tz, p.nx, p.nz = tx, tz, nx, nz
+	end
+	-- Its top: from the Coast Road's to the car park's at one grade, the first stretch easing off
+	-- the Coast Road's level.
+	local _, _, _, y0 = Island.road(pts[1].x, pts[1].z, 40)
+	local last = pts[#pts]
+	local y1 = Island.natural(last.x + last.tx * 31, last.z + last.tz * 31) -- (the car park's middle)
+	for _, p in pts do
+		p.y = lerp(y0, y1, p.s / total)
+	end
+	return pts, total
+end
+
+Island.EMBER_ROAD, Island.EMBER_LENGTH = buildEmber()
+
+-- The car park at the road's top: a flat pad straight on from its last point (x, z its middle, yaw
+-- its +z along the road's last direction, len along by wide across, y its top = the road's).
+do
+	local pts = Island.EMBER_ROAD
+	local last = pts[#pts]
+	local len, wide = 64, 40
+	Island.EMBER_PARK = {
+		x = last.x + last.tx * (len / 2 - 1),
+		z = last.z + last.tz * (len / 2 - 1),
+		y = last.y,
+		yaw = math.atan2(last.tx, last.tz),
+		len = len,
+		wide = wide,
+	}
+end
+
+-- (x, z) in the car park's frame: u across (+ downhill... its own +x), v along from its middle.
+function Island.parkLocal(x: number, z: number): (number, number)
+	local P = Island.EMBER_PARK
+	local c, sn = math.cos(P.yaw), math.sin(P.yaw)
+	local dx, dz = x - P.x, z - P.z
+	return dx * c - dz * sn, dx * sn + dz * c
+end
+
+local emberBuckets: { [number]: { number } } = {}
+for k, p in Island.EMBER_ROAD do
+	local key = bkey(math.floor(p.x / CELL), math.floor(p.z / CELL))
+	local b = emberBuckets[key]
+	if not b then
+		b = {}
+		emberBuckets[key] = b
+	end
+	table.insert(b, k)
+end
+
+-- Mount Ember's road near (x, z), within `reach` (up to 60): for each stretch of it close by (a leg,
+-- a hairpin, the spur), how far from its middle line and its top there; nearest first. Empty if none.
+function Island.ember(x: number, z: number, reach: number?): { { d: number, y: number, k: number } }
+	local R = math.min(reach or 60, 60)
+	local pts = Island.EMBER_ROAD
+	local bestOf: { [number]: { d: number, y: number, k: number } } = {}
+	for ix = math.floor((x - R) / CELL), math.floor((x + R) / CELL) do
+		for iz = math.floor((z - R) / CELL), math.floor((z + R) / CELL) do
+			local b = emberBuckets[bkey(ix, iz)]
+			if b then
+				for _, k in b do
+					-- Onto the segment from this point to the next.
+					local a = pts[k]
+					local c = pts[math.min(#pts, k + 1)]
+					local ex, ez = c.x - a.x, c.z - a.z
+					local len2 = math.max(1e-6, ex * ex + ez * ez)
+					local t = math.clamp(((x - a.x) * ex + (z - a.z) * ez) / len2, 0, 1)
+					local d = math.sqrt((x - a.x - ex * t) ^ 2 + (z - a.z - ez * t) ^ 2)
+					if d <= R then
+						local id = math.floor(a.leg * 2)
+						local o = bestOf[id]
+						if not o or d < o.d then
+							bestOf[id] = { d = d, y = lerp(a.y, c.y, t), k = k }
+						end
+					end
+				end
+			end
+		end
+	end
+	local list = {}
+	for _, o in bestOf do
+		table.insert(list, o)
+	end
+	table.sort(list, function(a, b)
+		return a.d < b.d
+	end)
+	return list
+end
+
 -- Port Sol's pier's frame (shared/IslandTown.pierFrame): its foot at the seawall, its yaw (its +z
 -- out along it), cos and sin of that.
 local pierCache: { x: number, z: number, yaw: number, c: number, s: number }? = nil
@@ -451,6 +652,61 @@ function Island.sample(x: number, z: number): Sample
 			mat = "Ground"
 		elseif rd < half + 9 and tw < 0.5 then
 			mat = "Sand"
+		end
+	end
+	-- Mount Ember's road: cut and filled to its top, the slopes between its legs eased from one to
+	-- the next (each stretch close by pulls the ground toward its own level).
+	local em = Island.ember(x, z, 40)
+	if #em > 0 and not (rd and rd < Island.ROAD_HALF + 3) then
+		local half = Island.EMBER.half
+		local function flatOf(o: { d: number, y: number, k: number }): number
+			if o.d < half + 1 then
+				return o.y - Island.SLAB + 0.3
+			elseif o.d < half + 3 then
+				return lerp(o.y - Island.SLAB + 0.3, o.y - 0.15, (o.d - half - 1) / 2)
+			end
+			return o.y - 0.15
+		end
+		if em[1].d < half + 3 then
+			h = flatOf(em[1])
+			mat = if em[1].d < half + 1 then "Ground" else "Rock"
+		else
+			local sw, sh = 0, 0
+			for _, o in em do
+				local w = 1 - smooth(half + 3, half + 30, o.d)
+				sw += w
+				sh += w * flatOf(o)
+			end
+			local rest = math.max(0, 1 - sw)
+			h = (sh + rest * h) / (sw + rest)
+		end
+	end
+	-- The car park's pad, and the slope eased round it.
+	do
+		local P = Island.EMBER_PARK
+		local u, v = Island.parkLocal(x, z)
+		local out = math.max(math.abs(u) - P.wide / 2, math.abs(v) - P.len / 2, 0)
+		if out < 30 then
+			local flat = P.y - Island.SLAB + 0.3
+			if out < 2 then
+				h = flat
+				mat = "Ground"
+			else
+				h = lerp(flat, h, smooth(2, 30, out))
+			end
+		end
+		-- A notch through the crater rim from the car park's crater side (the viewing platform looks
+		-- down it at the lava), its floor a little under the pad, its sides easing up into the rim.
+		if u > P.wide / 2 + 2 then
+			local V = Island.VOLCANO
+			local rv = math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2)
+			if rv > V.crater * 0.45 then
+				local cut = lerp(P.y - 3, h, smooth(22, 40, math.abs(v)))
+				if cut < h then
+					h = cut
+					mat = "Rock"
+				end
+			end
 		end
 	end
 	-- Steep ground is rock; Mount Ember's upper slopes bare.
