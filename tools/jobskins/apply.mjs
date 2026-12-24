@@ -61,9 +61,34 @@ const DEFS = `  // The taxi and courier shifts' rank 7 prizes. ${MARK}
     swatch: 'linear-gradient(90deg, transparent 0 34%, #c8160f 34% 37%, #f6efe0 37% 46%, transparent 46% 54%, #f6efe0 54% 63%, #c8160f 63% 66%, transparent 66%), repeating-linear-gradient(0deg, #ffa024 0 1px, transparent 1px 7px), #b71c1c' },
 `
 
-function edit(file, find, put) {
+// The Blueprint wrap (n 42): the Track Lab's prize for 1,000 races by others on your tracks
+// (server/TrackLab WRAP_AT; Kegan approved its look 2026-12-24). A deep blueprint blue over the
+// paint with a white grid, wheel circles and dimension lines glowing softly. Its Roblox tiles are
+// drawn by tools/models/skins-roblox/blueprint.py (skin42-*.png, kept in tools/models/skins/).
+const TRACK_MARK = '// trackskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const TRACK_GLSL = `  } else if (id == 42) { ${TRACK_MARK}
+    // Blueprint (Track Lab, 1,000 races): blueprint blue, a soft white grid (every fourth line
+    // stronger), wheel circles and dimension lines glowing softly in white.
+    vec2 gm = abs(fract(uv0 * 16.0) - 0.5);
+    float minor = smoothstep(0.46, 0.5, max(gm.x, gm.y));
+    vec2 gM = abs(fract(uv0 * 4.0) - 0.5);
+    float major = smoothstep(0.48, 0.5, max(gM.x, gM.y));
+    col = mix(vec3(0.063, 0.188, 0.463), vec3(0.8, 0.88, 1.0), max(minor * 0.16, major * 0.3));
+    vec2 cw = fract(uv0 * 2.0) - 0.5;
+    float ring = smoothstep(0.012, 0.0, abs(length(cw) - 0.3)) + 0.5 * smoothstep(0.01, 0.0, abs(length(cw) - 0.13));
+    glow += vec3(0.92, 0.96, 1.0) * ring * (0.45 + 0.25 * sin(t * 1.5));
+    rough = 0.35;
+`
+
+const TRACK_DEFS = `  // The Track Lab's 1,000-race prize. ${TRACK_MARK}
+  { id: 'blueprint', n: 42, name: 'Blueprint', tier: 'epic', blurb: 'Track Lab prize: 1,000 races on your tracks', unlock: { event: 'tracks' },
+    swatch: 'linear-gradient(0deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, linear-gradient(90deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, #10307a' },
+`
+
+function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
-  if (s.includes(MARK)) return 0
+  if (s.includes(mark)) return 0
   if (s.split(find).length !== 2) throw new Error(`jobskins: expected one ${JSON.stringify(find)} in ${file}`)
   writeFileSync(file, s.replace(find, put + find))
   return 1
@@ -74,10 +99,12 @@ export function apply(web) {
   let n = 0
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', GLSL)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', DEFS)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', TRACK_GLSL, TRACK_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', TRACK_DEFS, TRACK_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? 'jobskins: added Checkered Cab and Express Stripe' : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint)` : 'jobskins: already there')
 }

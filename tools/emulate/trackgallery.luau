@@ -82,7 +82,7 @@ for name, wh in { laptop = { 1280, 720, 960, 430 }, phone = { 844, 390, 600, 250
 	end)
 	-- CASE=mine: the MINE tab with your progress strip; else HOT with a Track of the Week first.
 	if process.env.CASE == "mine" then
-		Page._draw(page, api, { tracks = { tracks[3] }, made = { n = 37, w = 0, coins = 425, cap = 1000, builder = 100 } }, "mine")
+		Page._draw(page, api, { tracks = { tracks[3] }, made = { n = tonumber(process.env.MADE) or 37, w = 0, coins = 425, cap = 1000, builder = 100, wrap = 1000 } }, "mine")
 	else
 		local champ = table.clone(tracks[4])
 		champ.champ = true

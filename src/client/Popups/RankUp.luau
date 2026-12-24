@@ -34,7 +34,7 @@ local RankUp = {}
 export type Row = { pic: string, value: number } -- "coin", "bucks" or "xp", counting up
 export type Opts = {
 	head: string, -- the banner
-	theme: string, -- "taxi", "courier", "chase" or "cop": the stage and shield colours
+	theme: string, -- "taxi", "courier", "chase", "cop" or "track": the stage and shield colours
 	big: string, -- the shield's number
 	ribbon: string, -- the words on the shield's ribbon
 	emblem: ((box: Frame, size: number) -> ())?, -- a small picture over the number
@@ -57,6 +57,8 @@ local THEMES = {
 	courier = { stage = { "#ff8a52", "#d8322a", "#6e0f2c" }, inside = { "#ff6a55", "#a81e1e" }, ribbon = { "#ff5a4a", "#8a1414" }, glow = "#ffd9a0" },
 	chase = { stage = { "#ff5a7a", "#6a2bd6", "#170a3c" }, inside = { "#2a2f5a", "#0c1030" }, ribbon = { "#e53950", "#7a0f22" }, glow = "#ffd6f0" },
 	cop = { stage = { "#6fd0ff", "#1f62d8", "#0a1a52" }, inside = { "#2b62d8", "#0d2a78" }, ribbon = { "#2f80ff", "#0f3a9a" }, glow = "#d8f0ff" },
+	-- The Track Lab's blueprint blue (client/TrackLab showWrap).
+	track = { stage = { "#7fc4ff", "#2a64c8", "#0c2358" }, inside = { "#1f4fa8", "#0c2a6a" }, ribbon = { "#2f80ff", "#103c8f" }, glow = "#e2f0ff" },
 }
 RankUp.THEMES = THEMES
 

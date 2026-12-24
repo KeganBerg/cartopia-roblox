@@ -253,13 +253,24 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 		local stripH = 58
 		local strip = Ui.new("Frame", { Name = "Made", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, -14, 0, stripH), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(2.5, Ui.LINE) })
 		Ui.gradient("#24345c", "#14213d").Parent = strip
-		local goal = made.builder or 100
-		local done = made.n >= goal
-		-- Races: a bar to BUILDER, or BUILDER earned.
+		-- Races: a bar to BUILDER, then on to the Blueprint wrap (its own swatch beside the count),
+		-- then both earned.
+		local builderAt, wrapAt = made.builder or 100, made.wrap or 1000
+		local goal = if made.n < builderAt then builderAt else wrapAt
+		local done = made.n >= wrapAt
 		local half = math.floor((W - 14) * 0.58)
-		Ui.text({ Name = "Races", Text = if done then `🏁 {Ui.commas(made.n)} RACES  🛠️ BUILDER ✓` else `🏁 {made.n}/{goal} RACES  🛠️ BUILDER`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(half - 20, 30), Stroke = 1.5, Parent = strip })
+		local size = if narrow then 16 else 19
+		local words = if done then `🏁 {Ui.commas(made.n)} RACES ✓` elseif made.n < builderAt then `🏁 {made.n}/{goal} RACES  🛠️ BUILDER` else `🏁 {Ui.commas(made.n)}/{Ui.commas(goal)} RACES`
+		Ui.text({ Name = "Races", Text = words, TextSize = size, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(half - 20, 30), Stroke = 1.5, Parent = strip })
+		if made.n >= builderAt then
+			local disc = Ui.new("Frame", { Name = "Wrap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(14 + math.min(Ui.textWidth(words, size), half - 60) + 10, 19), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.fromHex("#10307a"), Parent = strip }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+			local def = data.skinDef("blueprint")
+			pcall(function()
+				(require(script.Parent.Parent.SkinShop) :: any).swatch(disc, "blueprint", def and def.swatch)
+			end)
+		end
 		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(14, 36), Size = UDim2.fromOffset(half - 28, 10), BackgroundColor3 = Color3.fromHex("#0b1530"), Parent = strip }, { Ui.round() })
-		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(made.n / goal, 0, 1), 1), BackgroundColor3 = Color3.fromHex("#ffd84a"), Parent = bar }, { Ui.round() })
+		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(if done then 1 else made.n / goal, 0, 1), 1), BackgroundColor3 = Color3.fromHex("#ffd84a"), Parent = bar }, { Ui.round() })
 		-- Coins your tracks earned today, of the day's most.
 		Ui.text({ Name = "Coins", Text = `💰 {Ui.commas(made.coins or 0)}/{Ui.commas(made.cap or 1000)}`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 4), Size = UDim2.fromOffset(W - 14 - half - 10, 30), Stroke = 1.5, Parent = strip })
 		Ui.text({ Name = "Today", Text = "TODAY", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#9fb3d9"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 32), Size = UDim2.fromOffset(120, 16), Parent = strip })

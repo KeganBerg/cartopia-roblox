@@ -334,6 +334,33 @@ return function(test)
 		assert(none and none.coins == 0 and owed[7].c == 0, "the day's cap is spent")
 	end)
 
+	test("tracklab: the Blueprint wrap at 1,000 races, given once, kept if the grant fails", function()
+		local s = fresh()
+		local owed = money(s)
+		local given, ok = {}, false
+		s.mods.grantSkin = function(id, skin)
+			if not ok then
+				return false
+			end
+			table.insert(given, { id, skin })
+			return true
+		end
+		-- (Straight onto the record: 1,000 races by others.)
+		owed[7] = { c = 0, g = 0, day = 0, dc = 0, n = Server.WRAP_AT - 1, wk = {} }
+		local got = assert(s:claim(7))
+		assert(not got.wrap and #given == 0)
+		owed[7].n = Server.WRAP_AT
+		-- The garage wasn't open: not marked given, tried again next time.
+		got = assert(s:claim(7))
+		assert(not got.wrap and #given == 0 and owed[7].bp == false, "kept for later")
+		ok = true
+		got = assert(s:claim(7))
+		assert(got.wrap and #given == 1 and given[1][2] == "blueprint" and owed[7].bp == true)
+		got = assert(s:claim(7))
+		assert(not got.wrap and #given == 1, "only once")
+		assert(Server.cleanOwed({ bp = true }).bp == true and Server.cleanOwed({ bp = "yes" }).bp == false)
+	end)
+
 	test("tracklab: BUILDER at 100 races, Track of the Week once with 50 gems", function()
 		local s, _, pubs, boards = fresh()
 		local owed, paid = money(s)
