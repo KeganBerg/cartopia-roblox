@@ -34,6 +34,7 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Builder = require(Models:WaitForChild("Builder")) :: any
 
 local Town = require(script.Parent.Town)
+local DayNight = require(script.Parent.DayNight)
 local TownCamera = require(script.Parent.TownCamera)
 local ClockShift = require(script.Parent.ClockShift)
 
@@ -189,6 +190,9 @@ local function northernLights(t: number, n: number, w: any, walking: boolean)
 		auroraHour = extras.auroraHour(localDate())
 	end
 	local o = auroraHour * n * (if extras.skyPins:has("aurora") then 1 else extras.skyClear(w))
+	if DayNight.tropic then
+		o = 0 -- (no northern lights over Mango Key or the ferry ride there: client/Island)
+	end
 	local pic = image(SkyImages.aurora, true)
 	if not pic then
 		return
@@ -642,7 +646,7 @@ local function seasonFliers(t: number, n: number, w: any, walking: boolean)
 		return
 	end
 	local fx = s.fx
-	local on = not (n > 0.5 or w.rain > 0.15)
+	local on = not (n > 0.5 or w.rain > 0.15 or DayNight.tropic) -- (none on Mango Key's always-summer)
 	-- Sized to read from the town view; on foot leaves and petals shrink (snow stays a few dots).
 	if s.walking ~= walking then
 		s.walking = walking

@@ -35,6 +35,7 @@ local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
 local IslandSpots = require(Shared:WaitForChild("IslandSpots")) :: any
 local IslandEmber = require(Shared:WaitForChild("IslandEmber")) :: any
+local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -579,7 +580,7 @@ function Farmland.start()
 		-- Lookout (shared/IslandCoast), and the coast spots along the road (shared/IslandSpots: Palm
 		-- Beach, Turtle Beach, the Sea Stacks, Lighthouse Point, Snapper Bay, Coral Sands, Surf Point), and
 		-- Mount Ember (its switchback road, car park, observatory, lava lake, lava tubes).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots() } do
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

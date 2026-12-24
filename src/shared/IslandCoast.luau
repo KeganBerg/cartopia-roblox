@@ -81,6 +81,13 @@ function Coast.palms(): { Palm }
 			if Spots.covers(x, z, 8) then
 				continue -- (the coast spots plant their own: shared/IslandSpots)
 			end
+			if Island.jungleWeight(x, z) > 0.45 then
+				continue -- (the jungle plants its own: shared/IslandJungle)
+			end
+			local td = Island.trail(x, z, 20)
+			if td and td < Island.TRAIL_HALF + 4 then
+				continue
+			end
 			local g = Island.sample(x, z).h
 			local away = math.atan2(x - Island.X, z - Island.Z) -- (the frame's angle: u = sin, v = cos)
 			table.insert(out, { x = x, z = z, y = g, seed = ix * 7919 + iz * 104729, toward = away + (hash(ix, iz, 304) - 0.5) * 1.2 })

@@ -202,7 +202,22 @@ do
 	at += #IslandSpots.LIST
 	local P, V = Island.EMBER_PARK, Island.VOLCANO
 	table.insert(Places.LIST, at, { id = "craterrim", name = "Crater Rim", sub = "Look down on the lava from the top", icon = "🌋", x = P.x, z = P.z, warp = false, pin = false })
-	table.insert(Places.LIST, at + 1, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	-- The jungle (shared/IslandJungle): its landmarks, then the trail (the falls' top is on the
+	-- mountain's slope, so they come before it).
+	local J = shared("IslandJungle")
+	local W = Island.FALLS
+	local R, T = J.RUINS, J.TREE
+	local tp = Island.TRAIL[math.floor(#Island.TRAIL / 2)]
+	for i, e in {
+		{ id = "emeraldfalls", name = "Emerald Falls", sub = "A waterfall pours into a jungle pool", icon = "💦", x = W.x, z = W.z },
+		{ id = "jungleruins", name = "Jungle Ruins", sub = "Old stones and a giant stone head", icon = "🗿", x = R.x, z = R.z },
+		{ id = "treehouse", name = "The Treehouse", sub = "Climb up and ride the zipline to the beach", icon = "🌳", x = T.x, z = T.z },
+		{ id = "jungletrail", name = "Jungle Trail", sub = "A dirt track through the jungle", icon = "🌴", x = tp.x, z = tp.z },
+	} do
+		e.warp, e.pin = false, false
+		table.insert(Places.LIST, at + i, e :: any)
+	end
+	table.insert(Places.LIST, at + 5, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -309,6 +324,25 @@ TESTS.craterrim = function(x: number, z: number, m: number): boolean
 		return true
 	end
 	return math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2) <= V.crater + m
+end
+TESTS.emeraldfalls = function(x: number, z: number, m: number): boolean
+	local W = Island.FALLS
+	local a, b = Island.fallsLocal(x, z)
+	if math.sqrt(a * a + b * b) <= W.R + 8 + m then
+		return true
+	end
+	return math.abs(a) <= 12 + m and b < 0 and b > -W.R - W.stream - m
+end
+TESTS.jungleruins = function(x: number, z: number, m: number): boolean
+	local R = shared("IslandJungle").RUINS
+	return math.sqrt((x - R.x) ^ 2 + (z - R.z) ^ 2) <= R.half + 10 + m
+end
+TESTS.treehouse = function(x: number, z: number, m: number): boolean
+	local T = shared("IslandJungle").TREE
+	return math.sqrt((x - T.x) ^ 2 + (z - T.z) ^ 2) <= 22 + m
+end
+TESTS.jungletrail = function(x: number, z: number, m: number): boolean
+	return shared("IslandJungle").onTrail(x, z, 2 + m)
 end
 TESTS.mountember = function(x: number, z: number, m: number): boolean
 	local V = Island.VOLCANO
