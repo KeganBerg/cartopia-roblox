@@ -222,4 +222,23 @@ export const ROLL_CARS = [
     power: 159, grip: 139, weight: 12, skill: 'slipstream', likes: ['glasstower', 'club', 'cinema'], colors: ['#1f6f6b', '#f2e6c9', '#14213d'],
     shape: { len: 1.5, wid: 0.84, body: 0.24, lift: 0.08, cabinLen: 0.8, cabinH: 0.12, cabinZ: -0.2, taper: 0.9, hood: 0, wheel: 0.155, drop: 0.01, nose: 0.04 },
   },
+  // The Endless Depths' milestone cars (Roblox only, Kegan's OK 2026-12-23; shared/Depths
+  // MILESTONES): Gravewalker at floor 25 (PI 130), Abyss Wraith at floor 50 (PI 142) and The
+  // Endless at floor 100 (PI 146). Never rolled, sold or in a crate (not in RollOdds' pools);
+  // event: nothing sells them.
+  {
+    id: 'gravewalker', name: 'Gravewalker', body: 'gravewalker', geo: 'gravewalkerGeo', cls: 'offroad', price: 600000, unlockLevel: 1, event: true,
+    power: 140, grip: 126, weight: 18, skill: 'torque', likes: ['haunted', 'garage', 'diner'], colors: ['#2f4038', '#3a2f3d', '#6b1f1a'],
+    shape: { len: 1.46, wid: 0.8, body: 0.22, lift: 0.15, cabinLen: 0.42, cabinH: 0.14, cabinZ: 0.06, taper: 0.88, hood: 0, wheel: 0.18, drop: 0, nose: 0.03, tyre: 0.15 },
+  },
+  {
+    id: 'abysswraith', name: 'Abyss Wraith', body: 'abysswraith', geo: 'abysswraithGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
+    power: 155, grip: 136, weight: 18, skill: 'slipstream', likes: ['haunted', 'club', 'cinema'], colors: ['#3a1d5c', '#10222e', '#4a0f24'],
+    shape: { len: 1.52, wid: 0.88, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.13, cabinZ: -0.1, taper: 0.5, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  {
+    id: 'endless', name: 'The Endless', body: 'endless', geo: 'endlessGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 160, grip: 139, weight: 17, skill: 'nitro', likes: ['glasstower', 'club', 'haunted'], colors: ['#191d2e', '#2a1030', '#e8e2d2'],
+    shape: { len: 1.48, wid: 0.92, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.13, cabinZ: 0.06, taper: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.05 },
+  },
 ]

@@ -149,6 +149,8 @@ RollOdds.AURA_NAMES = {
 	moonlight = "Moonlight",
 	spectre = "Spectre",
 	abyssal = "Abyssal",
+	deepglow = "Deep Glow",
+	eventhorizon = "Event Horizon",
 	staticfield = "Static",
 	lamplight = "Lamplight",
 	taillights = "Tail Lights",
@@ -291,6 +293,10 @@ RollOdds.SECRET_AURAS = {
 	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
 	-- The Endless Depths' Abyss Chest (shared/Depths.AURA, from floor 30, very rare): x1.3.
 	{ id = "abyssal", name = "Abyssal", x = 0, color = "#b45bff", luck = 1.3, secret = true, cars = { "abyssal" } },
+	-- The Endless Depths' milestones (shared/Depths.MILESTONES; Kegan approved 2026-12-23): floor 25
+	-- (x1.5) and floor 100 (x2).
+	{ id = "deepglow", name = "Deep Glow", x = 0, color = "#2fe6b0", luck = 1.5, secret = true, cars = { "deepglow" } },
+	{ id = "eventhorizon", name = "Event Horizon", x = 0, color = "#ffb457", luck = 2, secret = true, cars = { "eventhorizon" } },
 	-- The Daily Treasure Hunt's (shared/TreasureHunt.MILESTONES: 25 chests found; Kegan approved
 	-- 2026-12-23, "Build it as planned": x1.5).
 	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },

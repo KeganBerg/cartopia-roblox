@@ -37,6 +37,7 @@ local Scenery = shared("Scenery")
 local Storefront = shared("Storefront")
 local Facades = shared("Facades")
 local StreetKit = shared("StreetKit")
+local PropDetail = shared("PropDetail")
 local DistrictKit = shared("DistrictKit")
 local Museum = shared("Museum")
 local Vendors = shared("Vendors")
@@ -1631,8 +1632,15 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 		table.insert(out, { n = "BinBag", s = "Ball", u = bu, y = SINK + 0.4 + 0.8, v = bv, w = 1.7, h = 1.6, d = 1.7, c = "#1d1f22", m = "Plastic", lod = "fine" })
 	end
 	local cu, cv = at(-side * (wall - 0.2), 10)
-	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine", solid = true })
-	table.insert(out, { n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.15, v = cv, w = 2, h = 1.9, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" })
+	for _, crate in {
+		{ n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 1.1, v = cv, w = 2.2, h = 2.2, d = 2.2, ry = turn + 0.2, c = "#a1774f", m = "WoodPlanks", lod = "fine", solid = true },
+		{ n = "Crate", s = "Block", u = cu, y = SINK + 0.4 + 3.15, v = cv, w = 2, h = 1.9, d = 2, ry = turn - 0.15, c = "#8d6748", m = "WoodPlanks", lod = "fine" },
+	} do
+		table.insert(out, crate)
+		for _, t in PropDetail.crateTrims(crate) do
+			table.insert(out, t)
+		end
+	end
 	-- The fire escape, on the side wall of the taller of the two (not a car park).
 	local lot = if a.left.h >= a.right.h then a.left else a.right
 	local floors = math.min(4, math.floor((lot.h - Metro.BASE - 6) / 13))

@@ -106,6 +106,29 @@ local SHOTS = {
 	aura = function(ctx)
 		Cards.lootCard({ tier = "abyss", aura = "abyssal" }, function() end)
 	end,
+	sealdeep = function(ctx)
+		Cards.descend({ unlocked = true, best = 36, weekBest = 12, camp = 35 }, function() end)
+	end,
+	prize10 = function(ctx)
+		Cards.milestoneCard(10, function() end)
+	end,
+	prize25 = function(ctx)
+		Cards.milestoneCard(25, function() end)
+	end,
+	prize50 = function(ctx)
+		Cards.milestoneCard(50, function() end)
+	end,
+	prize100 = function(ctx)
+		Cards.milestoneCard(100, function() end)
+	end,
+	week = function(ctx)
+		Cards.weekCard(2, 1000, 34, function() end)
+	end,
+	-- The Deepest Floor board's words (a SurfaceGui in the game), flat on the screen.
+	board = function(ctx)
+		local f = Ui.new("Frame", { Name = "BoardFace", BackgroundColor3 = Color3.fromHex("#1c1715"), Size = UDim2.fromOffset(Cards.BOARD_W, Cards.BOARD_H), Parent = ctx.gui })
+		Cards.board(f, { week = { { name = "Marlowe", value = 41 }, { name = "A_Very_Long_Player_Name", value = 28 }, { name = "Pip", value = 9 } }, all = { { name = "Marlowe", value = 107 }, { name = "Juniper", value = 66 }, { name = "Pip", value = 52 }, { name = "Oz", value = 31 }, { name = "Wren", value = 30 } } })
+	end,
 	over = function(ctx)
 		Cards.overCard(12, "flames", 17, function() end)
 	end,

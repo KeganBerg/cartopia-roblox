@@ -321,6 +321,10 @@ end
 function Hunt.secretClear(x: number, z: number): boolean
 	local Places = shared("Places")
 	for _, sec in Places.SECRETS do
+		-- (One far underground isn't given away by a chest up top.)
+		if sec.deep then
+			continue
+		end
 		local ok, spot = pcall(Places.secretSpot, sec.id)
 		if ok and spot and (spot.x - x) ^ 2 + (spot.z - z) ^ 2 < SECRET_CLEAR * SECRET_CLEAR then
 			return false

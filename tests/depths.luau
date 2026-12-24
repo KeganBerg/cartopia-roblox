@@ -429,7 +429,7 @@ return function(test)
 	-- Floors that, between them, have every trap, puzzle, twist and guardian.
 	local function pickFloors()
 		local want = {}
-		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4" } do
+		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4", "theme:5" } do
 			want[k] = true
 		end
 		local picked = {}
@@ -443,7 +443,7 @@ return function(test)
 			end
 			return ks
 		end
-		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 } } do
+		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 }, { 777, 21 }, { 777, 24 } } do
 			local fl = D.floor(f[1], f[2], 3)
 			table.insert(picked, { f[1], f[2], 3 })
 			for _, k in has(fl) do
@@ -729,6 +729,35 @@ return function(test)
 		end
 	end)
 
+	test("depths: Crystal Hollows (floors 21-25): crystals in every room, light enough for phones", function()
+		for seed = 1, 6 do
+			for _, n in { 21, 23, 24, 25 } do
+				local fl = D.floor(seed * 911 + 3, n, 2)
+				assert(fl.theme.key == "crystal", `floor {n} is {fl.theme.name}`)
+				local pieces = Look.pieces(fl)
+				local coarse, lit = 0, 0
+				local inRoom = {}
+				for _, p in pieces do
+					coarse += if p.fine then 0 else 1
+					lit += if p.light then 1 else 0
+					if p.n == "Crystal" then
+						assert(not p.solid, "a solid crystal")
+						local rm = D.roomAt(fl, p.x, p.z)
+						if rm then
+							inRoom[rm.id] = (inRoom[rm.id] or 0) + 1
+						end
+					end
+				end
+				local name = `seed {seed * 911 + 3} floor {n}`
+				assert(#pieces < 5800 and coarse < 3500, `{name}: {#pieces} pieces, {coarse} on phones`)
+				assert(lit < 170, `{name}: {lit} lights`)
+				for _, rm in fl.rooms do
+					assert(rm.kind == "guardian" or (inRoom[rm.id] or 0) >= 12, `{name}: only {inRoom[rm.id] or 0} crystals in the {rm.kind} room`)
+				end
+			end
+		end
+	end)
+
 	test("depths: rooms dressed and traps built in detail (piece counts), phone and PC budgets", function()
 		local most, mostCoarse = 0, 0
 		local floors = 0
@@ -882,6 +911,9 @@ return function(test)
 			end,
 			show = function(id, v)
 				w.shown[id] = v
+			end,
+			later = function(fn)
+				fn()
 			end,
 		}
 		w.s = Server.new(w.deps)
@@ -1056,5 +1088,233 @@ return function(test)
 		w.week = "w2"
 		assert(Server.info(w.s, 1).runs == 0 and Server.info(w.s, 1).weekBest == 0, "not fresh")
 		assert(Server.info(w.s, 1).best == 1, "all-time best lost")
+	end)
+
+	-- ------------------------------------------------------------------------------------------
+	-- Part 2: the milestones, the Deepest Floor board, last week's top three.
+
+	local Leaders = require("../src/server/Leaders")
+	-- A world with prizes and a board, in memory; the store can be made to fail.
+	local function prizeWorld()
+		local w = world()
+		w.prizes, w.ready, w.saved, w.broken = {}, true, {}, false
+		w.leaders = Leaders.new(nil, function()
+			return w.t
+		end, w.deps.week)
+		w.deps.store = {
+			GetAsync = function(_, key)
+				assert(not w.broken, "store down")
+				local v = w.saved[key]
+				if not v then
+					return nil
+				end
+				v = table.clone(v)
+				v.paid = table.clone(v.paid or {})
+				return v
+			end,
+			SetAsync = function(_, key, v)
+				assert(not w.broken, "store down")
+				v = table.clone(v)
+				v.paid = table.clone(v.paid)
+				w.saved[key] = v
+			end,
+		}
+		w.deps.prize = function(id, prize)
+			if not w.ready then
+				return false
+			end
+			table.insert(w.prizes, { id = id, prize = prize })
+			return true
+		end
+		w.deps.post = function(week, id, floor, at)
+			return w.leaders:postDepths(week, id, floor, at)
+		end
+		w.deps.lastWeek = function()
+			return w.last
+		end
+		w.deps.top = function(week)
+			if w.boardDown then
+				return nil
+			end
+			return w.leaders:depthsTop(week, 3)
+		end
+		-- (A fresh server: nothing in memory but what was saved.)
+		function w.restart()
+			w.s = Server.new(w.deps)
+		end
+		function w.clear(id, floor)
+			w.unlocked[id] = true
+			local r = Server.record(w.s, id)
+			w.at(id, D.SEAL)
+			r.camp = floor - 1
+			assert(Server.descend(w.s, id, true, {}).floor == floor, "start at " .. floor)
+			local run = w.s.runs[w.s.runOf[id]]
+			local fl = Server.layout(run)
+			w.t += fl.minTime + 1
+			w.at(id, fl.exitSpot)
+			assert(Server.floor(w.s, id).ok, "clear floor " .. floor)
+			Server.leave(w.s, id)
+		end
+		w.restart()
+		return w
+	end
+
+	test("depths prizes: the milestones are Kegan's, and every item in them exists", function()
+		local Defs = require("../src/shared/EventDefs")
+		local want = {
+			{ 10, 25000, 250, "Delver" },
+			{ 25, 250000, 2500, nil, "gravewalker", "deepglow", 1.5 },
+			{ 50, 500000, 5000, "Lord of the Depths", "abysswraith", nil, nil, "abyss" },
+			{ 100, 1000000, 10000, "Bottomless", "endless", "eventhorizon", 2, "endless" },
+		}
+		assert(#D.MILESTONES == #want)
+		for i, m in D.MILESTONES do
+			local q = want[i]
+			assert(m.floor == q[1] and m.coins == q[2] and m.gems == q[3] and m.title == q[4] and m.car == q[5] and m.aura == q[6] and m.trophy == q[8], "milestone " .. m.floor)
+			if m.aura then
+				local t = Odds.tierOf(m.aura, "auras")
+				assert(t and t.luck == q[7] and Odds.AURA_NAMES[m.aura], m.aura .. " aura")
+				for _, pool in Odds.AURA_TIERS or {} do
+					assert(not pool.cars or not table.find(pool.cars, m.aura), m.aura .. " can be rolled")
+				end
+			end
+			if m.trophy then
+				assert(Defs.SPECIAL[m.trophy], m.trophy .. " trophy")
+			end
+		end
+		assert(D.WEEK_GEMS[1] == 1500 and D.WEEK_GEMS[2] == 1000 and D.WEEK_GEMS[3] == 500 and D.WEEK_TITLE == "Deepest Diver")
+		assert(D.nextMilestone(0).floor == 10 and D.nextMilestone(10).floor == 25 and D.nextMilestone(99).floor == 100 and D.nextMilestone(100) == nil, "next prize")
+		local f = io and io.open and io.open("tools/rollcars/cars.mjs") or nil
+		if f then
+			local text = f:read("*a")
+			f:close()
+			for _, id in { "gravewalker", "abysswraith", "endless" } do
+				assert(string.find(text, `id: '{id}'`, 1, true), id .. " car")
+			end
+		end
+	end)
+
+	test("depths prizes: a milestone pays once, whole, again only after a failed pay, and across servers", function()
+		local w = prizeWorld()
+		w.clear(1, 9)
+		assert(#w.prizes == 0, "paid at floor 9")
+		-- Their town isn't open yet: nothing's marked as paid.
+		w.ready = false
+		w.clear(1, 10)
+		assert(#w.prizes == 0 and not Server.record(w.s, 1).paid["10"], "marked without paying")
+		w.ready = true
+		Server.settle(w.s, 1)
+		Server.settle(w.s, 1)
+		assert(#w.prizes == 1 and w.prizes[1].prize.title == "Delver", "floor 10 paid " .. #w.prizes)
+		local last = w.told[1][#w.told[1]]
+		assert(last.kind == "milestone" and last.floor == 10, "no prize card")
+		w.clear(1, 10)
+		assert(#w.prizes == 1, "paid twice")
+		w.restart()
+		Server.settle(w.s, 1)
+		assert(#w.prizes == 1, "paid again on the next server")
+		-- Straight to 50 from a deep camp: 25 and 50 both.
+		w.clear(1, 50)
+		assert(#w.prizes == 3 and w.prizes[2].prize.floor == 25 and w.prizes[3].prize.floor == 50, "25 and 50")
+	end)
+
+	test("depths prizes: a record that couldn't be read is never saved over, and pays nothing until it can", function()
+		local w = prizeWorld()
+		w.clear(1, 10)
+		Server.write(w.s, 1)
+		assert(#w.prizes == 1 and w.saved.u_1.best == 10)
+		w.restart()
+		w.broken = true
+		assert(Server.record(w.s, 1).best == 0, "unread")
+		w.clear(1, 12)
+		Server.write(w.s, 1)
+		Server.settle(w.s, 1)
+		assert(#w.prizes == 1, "paid the floor 10 prize again")
+		assert(w.saved.u_1.best == 10, "saved over")
+		w.broken = false
+		Server.settle(w.s, 1)
+		Server.write(w.s, 1)
+		assert(#w.prizes == 1 and w.saved.u_1.best == 12 and w.saved.u_1.paid["10"], "the two records joined")
+		assert(w.s.dirty[1] == nil, "still unsaved")
+	end)
+
+	test("depths board: deepest first, whoever got there first ahead, all time and this week", function()
+		local w = prizeWorld()
+		for id = 1, 4 do
+			w.leaders:_setPlain("LeadersInfo", id, { name = "P" .. id, town = "T", level = id })
+		end
+		w.clear(1, 12)
+		w.clear(2, 14)
+		w.clear(3, 14)
+		w.clear(1, 11) -- (a lower floor changes nothing)
+		w.leaders:refresh()
+		local rows = w.leaders:depths("all")
+		assert(#rows == 3 and rows[1].id == 2 and rows[2].id == 3 and rows[3].id == 1, "order")
+		assert(rows[1].value == 14 and rows[3].value == 12 and rows[1].name == "P2", "floors shown")
+		-- A new week starts empty; all time stays.
+		w.week = "w2"
+		w.clear(3, 5)
+		w.leaders:refresh()
+		local wk = w.leaders:depths("week")
+		assert(#wk == 1 and wk[1].id == 3 and wk[1].value == 5, "this week")
+		assert(w.leaders:depths("all")[1].id == 2, "all time")
+		-- Deep floors keep their order in one whole number.
+		assert(Leaders.depthsFloor(Leaders.depthsValue(1000, 1.8e9)) == 1000 and Leaders.depthsValue(1000, 1.8e9) < 2 ^ 53)
+		assert(Leaders.depthsValue(8, 1.9e9) > Leaders.depthsValue(7, 1.7e9) and Leaders.depthsValue(7, 1.7e9) > Leaders.depthsValue(7, 1.9e9))
+	end)
+
+	test("depths board: last week's top three get the title and their gems once, nobody else does", function()
+		local w = prizeWorld()
+		for id = 1, 5 do
+			w.clear(id, 9 - id)
+		end
+		w.week = "w2"
+		w.prizes = {}
+		-- Just into Monday, and while the board can't be read: nothing yet, and nothing lost.
+		Server.settle(w.s, 1)
+		w.last, w.boardDown = "w1", true
+		Server.settle(w.s, 1)
+		assert(#w.prizes == 0 and Server.record(w.s, 1).claimed ~= "w1", "settled too soon")
+		w.boardDown = false
+		for id = 1, 6 do
+			Server.settle(w.s, id)
+			Server.settle(w.s, id)
+		end
+		assert(#w.prizes == 3, "paid " .. #w.prizes)
+		for k, p in w.prizes do
+			assert(p.id == k and p.prize.gems == D.WEEK_GEMS[k] and p.prize.title == "Deepest Diver" and p.prize.coins == 0, "place " .. k)
+		end
+		local told = w.told[2][#w.told[2]]
+		assert(told.kind == "week" and told.place == 2 and told.gems == 1000 and told.floor == 7, "week card")
+		-- Back only on the next server, or two weeks on: never again for the same week.
+		for id = 1, 5 do
+			Server.write(w.s, id)
+		end
+		w.restart()
+		Server.settle(w.s, 1)
+		w.week, w.last = "w3", "w2"
+		Server.settle(w.s, 1)
+		assert(#w.prizes == 3, "paid again")
+	end)
+
+	test("depths: the way back on the Warp map leads to the seal, and only counts as found down there", function()
+		local Places = require("../src/shared/Places")
+		local s = Places.secretSpot("depths")
+		assert(s and s.deep and (s.lx - D.SEAL.x) == 0 and (s.lz - D.SEAL.z) == 0, "spot")
+		assert(Places.entered("depths", D.floor(1, 1, 1).spawn.x, D.Y + 3, D.floor(1, 1, 1).spawn.z), "a floor")
+		assert(not Places.entered("depths", D.SEAL.x, D.SEAL.y + 3, D.SEAL.z), "the vault")
+		-- The board hangs on the wall behind the seal, clear of the doorway and the vault's corner.
+		local Cata = require("../src/shared/Catacombs")
+		local _, _, z0 = Cata.W(4, 316, 12, 132)
+		local _, _, z1 = Cata.W(4, 316, 12, 145)
+		local face = 0
+		for _, p in Look.seal() do
+			if string.sub(p.n, 1, 5) == "Board" then
+				local half = math.max(if p.n == "BoardFace" then Look.BOARD_W / 2 else 0, 0.4)
+				assert(p.z - half > z0 and p.z + half < z1, `{p.n} at {p.z - z0}`)
+				face += if p.n == "BoardFace" then 1 else 0
+			end
+		end
+		assert(face == 1, "one face for the words")
 	end)
 end

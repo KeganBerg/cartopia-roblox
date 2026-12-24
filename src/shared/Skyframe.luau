@@ -37,6 +37,15 @@
 
 local Skyframe = {}
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local PropDetail = shared("PropDetail")
+
 export type Piece = { [string]: any }
 type Mat = { number }
 
@@ -1968,6 +1977,9 @@ local function build(): ({ Piece }, { Piece })
 		put(out, "HardHat", "Egg", -15, floorY(30) + 0.4, 9, 1.2, 0.7, 1.2, "#ffd23f", "SmoothPlastic", { tier = "fine" })
 		box(out, "Cooler", -24.5, -22, floorY(40), floorY(40) + 1.6, 35, 37, "#2f6bb0", "Plastic", { tier = "fine" })
 		box(out, "Crate", -24.5, -21.5, floorY(40), floorY(40) + 2.2, 38, 41, "#a37c4c", "WoodPlanks", { tier = "fine" })
+		for _, t in PropDetail.crate(3, 2.2, 3) do
+			put(out, t.n, "Block", -23 + t.x, floorY(40) + 1.1 + t.y, 39.5 + t.z, t.w, t.h, t.d, PropDetail.POST, "Wood", { tier = "fine", rz = if t.rz ~= 0 then t.rz else nil })
+		end
 	end
 	return out, far
 end
