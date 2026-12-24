@@ -127,6 +127,8 @@ ExplorerBook.PAGES = {
 	secret("cata2", "The Drowned Crypts", "💀", "Below the Bone Halls, the water never stops rising"),
 	secret("cata3", "The Dungeons", "⛓️", "Deeper still, chains rattle in the dark"),
 	secret("cata4", "The Inferno Gate", "🔥", "At the very bottom, a gate glows red hot"),
+	-- (Found on the first run down: server/Depths marks "depths.entered".)
+	{ id = "secret:depths", chapter = "secrets", name = "The Endless Depths", icon = "🕳️", hint = "Behind the Hellhound in the Inferno's vault, the floor is cracked", how = { kind = "flag", key = "depths.entered" } },
 	secret("skyframe", "The Skyframe", "🏗️", "Dockers say a crane by the Seaport still has its cab light on"),
 	secret("rooftop", "The Rooftop Run", "🏙️", "Couriers say a fire escape by Meridian's tallest tower keeps going up"),
 	secret("skyclimb", "The Sky Climb", "☁️", "Past the top of the Rooftop Run, the tower keeps going"),

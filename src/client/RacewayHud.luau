@@ -309,7 +309,7 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "WantedBar", "CopBar", "JobCard", "KnockCard", "RatJoeBar", "SideQuestBanner", "BookPageCard", "SideQuestTracker", "ArenaScore" } do
+	for _, name in { "WantedBar", "CopBar", "JobCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "BookPageCard", "SideQuestTracker", "ArenaScore" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
 			qy = put(q, qy)

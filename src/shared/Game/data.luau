@@ -3186,6 +3186,22 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"hq", "cityhall", "garage"},
         colors = {"#14171c", "#1b3f8f", "#f4f6f8"}
+    },
+    {
+        id = "wayfinder",
+        name = "Wayfinder",
+        body = "wayfinder",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 159,
+        grip = 139,
+        weight = 12,
+        skill = "slipstream",
+        likes = {"glasstower", "club", "cinema"},
+        colors = {"#1f6f6b", "#f2e6c9", "#14213d"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

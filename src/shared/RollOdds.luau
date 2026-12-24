@@ -148,6 +148,7 @@ RollOdds.AURA_NAMES = {
 	tidecaller = "Tidecaller",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
+	abyssal = "Abyssal",
 	staticfield = "Static",
 	lamplight = "Lamplight",
 	taillights = "Tail Lights",
@@ -288,6 +289,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "lamplight", name = "Lamplight", x = 0, color = "#ffc070", luck = 1.5, secret = true, cars = { "lamplight" } },
 	-- The Midnight Run's (Kegan picked the small secret bundle 2026-12-21: x1.5).
 	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
+	-- The Endless Depths' Abyss Chest (shared/Depths.AURA, from floor 30, very rare): x1.3.
+	{ id = "abyssal", name = "Abyssal", x = 0, color = "#b45bff", luck = 1.3, secret = true, cars = { "abyssal" } },
 	-- The Daily Treasure Hunt's (shared/TreasureHunt.MILESTONES: 25 chests found; Kegan approved
 	-- 2026-12-23, "Build it as planned": x1.5).
 	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },

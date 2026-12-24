@@ -1075,6 +1075,30 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.4, colors = { "#fff1e6", "#ff2a3a", "#1a0f24" } },
 	},
+	-- The Endless Depths' Abyss Chest's (shared/Depths.AURA): Abyssal. A deep violet dark pooling
+	-- round you like the bottom of the pit, motes rising out of it, a slow void ring underfoot and
+	-- two pale embers circling like the lanterns of the lost.
+	abyssal = {
+		colors = { "#efe0ff", "#b45bff", "#14061f" },
+		blurb = "Abyssal: the Endless Depths' dark pooling round you, violet motes rising and lost lanterns circling",
+		icon = GLOW,
+		emit = {
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.35, colors = { "#7a2fc4" }, locked = true },
+			-- Motes drifting up out of the dark at your feet.
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 6, life = { 1.4, 2 }, speed = { 0.6, 1.4 }, spread = 40, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, accel = V(0, 1.2, 0), light = 1, colors = { "#efe0ff", "#b45bff" } },
+			{ at = V(0, FEET + 0.1, 0), tex = SMOKE, rate = 3, life = { 1.8, 2.4 }, speed = { 0.2, 0.5 }, spread = 80, size = { 2.4, 3.6 }, light = 0.1, colors = { "#3a1060", "#14061f" } },
+			flatRing(FEET + 0.06, 2.8, { "#efe0ff", "#b45bff" }, 0.8),
+			disc({ "#3a1060" }, 8, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.9, width = 0.24, colors = { "#efe0ff", "#b45bff" }, spin = -0.4 },
+			{ y = -0.2, r = 2.3, width = 0.12, colors = { "#b45bff", "#3a1060" }, tilt = 14, spin = 0.7 },
+		},
+		orbits = {
+			{ n = 2, r = 2.4, y = -0.6, speed = 1.1, tilt = 10, emit = comet({ "#efe0ff", "#b45bff" }, 0.8, 1) },
+		},
+		trail = { width = 3.4, life = 1.5, colors = { "#efe0ff", "#b45bff", "#14061f" } },
+	},
 	-- The Daily Rewards streak's (shared/LoginRewards, 14 days in a row): Streak Flame. A hot
 	-- white-gold core with flames turning pink at the tips, flame tongues spiralling up round you
 	-- like a streak counter climbing, sparks rising, and a two-tone ring underfoot. Pink-tipped so
