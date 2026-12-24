@@ -282,4 +282,11 @@ export const ROLL_CARS = [
     power: 150, grip: 128, weight: 22, skill: 'slipstream', likes: ['hq', 'club', 'glasstower'], colors: ['#2a1238', '#111114', '#c0c4cc'],
     shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.12, cabinZ: -0.24, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.155, drop: 0.02, nose: 0.05 },
   },
+  // Barn finds' 30-car prize (Roblox only, shared/BarnFinds MILESTONES, Kegan's "Build it as
+  // planned" 2026-12-24): a 1930s roadster, PI 120. Never rolled, sold or in a crate.
+  {
+    id: 'hayloft', name: 'Hayloft Special', body: 'hayloft', geo: 'hayloftGeo', cls: 'muscle', price: 550000, unlockLevel: 1, event: true,
+    power: 132, grip: 116, weight: 36, skill: 'smooth', likes: ['diner', 'motel', 'garage'], colors: ['#8e1b1b', '#1f3d2b', '#f2e6c9'],
+    shape: { len: 1.46, wid: 0.78, body: 0.2, lift: 0.18, cabinLen: 0.44, cabinH: 0.1, cabinZ: -0.08, taper: 0.7, hood: 0, wheel: 0.17, drop: 0, nose: 0.05, open: true },
+  },
 ]
