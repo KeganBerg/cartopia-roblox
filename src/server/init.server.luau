@@ -3205,6 +3205,27 @@ do
 			end
 			return true
 		end
+		-- The Blueprint wrap at 1,000 races on your tracks (Kegan approved its look 2026-12-24).
+		lab.mods.grantSkin = function(userId: number, skin: string): boolean
+			local data = require(Game.data) :: any
+			if not towns:isOpen(userId) or not data.skinDef(skin) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			towns:_with(userId, function(_s: any)
+				local skins = table.clone(gameStore.getState().skins or {})
+				if not table.find(skins, skin) then
+					table.insert(skins, skin)
+					gameStore.setState({ skins = skins, updatedAt = DateTime.now().UnixTimestampMillis })
+				end
+			end)
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end
 		lab.mods.spend = function(userId: number, gems: number): boolean
 			if not towns:isOpen(userId) then
 				return false

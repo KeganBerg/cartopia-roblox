@@ -386,6 +386,17 @@
     "skin41-glow3.png",
     "skin41-glow4.png"
    ]
+  },
+  {
+   "n": 42,
+   "depth": 0,
+   "base": "skin42-base.png",
+   "glows": [
+    "skin42-glow1.png",
+    "skin42-glow2.png",
+    "skin42-glow3.png",
+    "skin42-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -564,6 +575,10 @@
   {
    "id": "dragonhide",
    "file": "swatch-dragonhide.png"
+  },
+  {
+   "id": "blueprint",
+   "file": "swatch-blueprint.png"
   }
  ]
 }
