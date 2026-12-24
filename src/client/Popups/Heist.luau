@@ -602,10 +602,13 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The end of the heist: what it paid, exactly.
 
+local prizeOpen: Instance? = nil -- (the last end card: gone once the next heist rolls out)
+local prizeDone: (() -> ())? = nil
 local function prizeCard(ctx: any, got: any, done: () -> ())
+	prizeDone = done
 	local d = Heists.BY_ID[got.heist] or Heists.LIST[1]
 	if got.busted or got.lost then
-		Jackpot.show(ctx, {
+		prizeOpen = Jackpot.show(ctx, {
 			head = if got.busted then "BUSTED!" else "THE TRAIL WENT COLD",
 			banner = Jackpot.BANNER.silver,
 			hero = {
@@ -640,7 +643,7 @@ local function prizeCard(ctx: any, got: any, done: () -> ())
 	if (tonumber(got.gems) or 0) > 0 then
 		table.insert(tiles, { pic = "bucks", value = got.gems })
 	end
-	Jackpot.show(ctx, {
+	prizeOpen = Jackpot.show(ctx, {
 		head = if got.owed then "YOUR CREW GOT AWAY!" elseif (tonumber(got.bags) or 0) > 0 then "CLEAN GETAWAY!" else "GOT AWAY!",
 		banner = Jackpot.BANNER.gold,
 		hero = {
@@ -664,6 +667,7 @@ local NOTES = {
 	alarm = "🚨 Alarm! The police are on their way",
 	open = "💰 The vault's open! Carry the bags to the van",
 	hacked = "🔌 Alarm panel hacked! Now drill the vault",
+	hackedLoop = "🔌 Panel hacked! Loop the cameras, then drill",
 	panel = "🔌 Hack the alarm panel first",
 	wait = "⏱ Lie low a while before the next job",
 	busy = "🏦 Another crew's on that bank right now",
@@ -691,6 +695,11 @@ function HeistHud.start(ctx: any)
 		if not ok then
 			warn(`[Cartopia] heist card: {err}`)
 		end
+		-- The wires go once the panel's hacked (by anyone) or the heist's over.
+		if wiresOpen and wiresOpen.Parent and (not v or v.hacked or v.phase ~= "inside") then
+			Kit.dismiss(wiresOpen)
+			wiresOpen = nil
+		end
 		-- The wires come up when the panel's prompt is pressed (once each time).
 		local seed = v and v.hacking
 		if type(seed) == "number" and seed ~= hackSeen then
@@ -709,6 +718,15 @@ function HeistHud.start(ctx: any)
 		seenNote = raw
 		local what = string.match(raw, "^%d+|(.*)$")
 		if what == "roll" then
+			-- (Last heist's end card, if it's still up.)
+			if prizeOpen and prizeOpen.Parent and not Kit.closing(prizeOpen) then
+				Kit.dismiss(prizeOpen)
+				local f = prizeDone
+				if f then
+					pcall(f)
+				end
+			end
+			prizeOpen, prizeDone = nil, nil
 			local Prefs = require(script.Parent.Parent.Prefs) :: any
 			if Prefs.loaded and not Prefs.seen("heist") then
 				Prefs.seeTip("heist")

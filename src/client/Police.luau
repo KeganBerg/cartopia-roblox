@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Chase = require(Shared:WaitForChild("Chase")) :: any
+local Heists = require(Shared:WaitForChild("Heists")) :: any
 local CityStreets = require(Shared:WaitForChild("CityStreets")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Crash = require(Shared:WaitForChild("Crash")) :: any
@@ -1276,6 +1277,16 @@ local function step(dt: number)
 		state.hiding = math.min(1, state.hiding + dt / Chase.HIDE_TIME)
 	else
 		state.hiding = math.max(0, state.hiding - dt / Chase.HIDE_TIME * 2)
+	end
+	-- A heist's chase: no losing them while still by the bank (shared/Heists.GETAWAY).
+	local from = me:GetAttribute("HeistFrom")
+	if forced and root and typeof(from) == "Vector3" then
+		local flat = Vector3.new(root.Position.X - from.X, 0, root.Position.Z - from.Z)
+		if flat.Magnitude < Heists.GETAWAY then
+			unseen = 0
+			state.losing = 0
+			state.hiding = 0
+		end
 	end
 	-- Busted: a police car beside you while you're nearly stopped, or out of the car near one.
 	if not driving and nearest < Chase.FOOT_BUST then
