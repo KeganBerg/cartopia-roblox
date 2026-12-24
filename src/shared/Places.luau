@@ -120,6 +120,9 @@ local function inSeaport(x: number, z: number, m: number): boolean
 end
 -- The Seaport ferry terminal (shared/Harbour.TERMINAL, in the harbour block's frame).
 local ferryX, ferryZ
+-- (Mango Key's own spot: Port Sol, between the Coast Road and the beach; the island's middle is
+-- Mount Ember.)
+local portX, portZ = Island.alongRoad(0, 40)
 do
 	local bu, bv = Metro.harbourBlock()
 	ferryX, ferryZ = Metro.toWorld(bu + Harbour.TERMINAL.u, bv + Harbour.TERMINAL.v)
@@ -178,7 +181,7 @@ Places.LIST = {
 	-- the ferry terminal; a Warp row once you've been.
 	-- (Mango Key's coast spots, shared/IslandSpots, are put in just before this: inside the island,
 	-- each gets its own banner as you walk or drive in under its arch.)
-	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = Island.X, z = Island.Z, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
+	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = portX, z = portZ, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
 } :: { Place }
 
 -- Mango Key's coast spots (shared/IslandSpots): a banner each, ahead of the island's own (Places.at
@@ -194,6 +197,12 @@ do
 		local x, z = IslandSpots.toWorld(IslandSpots.frame(d.id), 0, (Island.ROAD_HALF + d.reach) / 2)
 		table.insert(Places.LIST, at + k - 1, { id = d.id, name = d.name, sub = d.sub, icon = d.icon, x = x, z = z, warp = false, pin = false })
 	end
+	-- Mount Ember (shared/IslandEmber): the crater rim's car park first (it's on the mountain), then
+	-- the mountain and its road.
+	at += #IslandSpots.LIST
+	local P, V = Island.EMBER_PARK, Island.VOLCANO
+	table.insert(Places.LIST, at, { id = "craterrim", name = "Crater Rim", sub = "Look down on the lava from the top", icon = "🌋", x = P.x, z = P.z, warp = false, pin = false })
+	table.insert(Places.LIST, at + 1, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -292,6 +301,21 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 }
 for id, t in campTests do
 	TESTS[id] = t
+end
+TESTS.craterrim = function(x: number, z: number, m: number): boolean
+	local P, V = Island.EMBER_PARK, Island.VOLCANO
+	local u, v = Island.parkLocal(x, z)
+	if math.abs(u) <= P.wide / 2 + 16 + m and math.abs(v) <= P.len / 2 + m then
+		return true
+	end
+	return math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2) <= V.crater + m
+end
+TESTS.mountember = function(x: number, z: number, m: number): boolean
+	local V = Island.VOLCANO
+	if math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2) <= V.r * 0.8 + m then
+		return true
+	end
+	return #Island.ember(x, z, Island.EMBER.half + 4 + m) > 0
 end
 for _, d in IslandSpots.LIST do
 	local id = d.id

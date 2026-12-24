@@ -17,6 +17,7 @@ return function(test)
 	local CityRoute = require("../src/shared/CityRoute")
 	local Spots = require("../src/shared/IslandSpots")
 	local Book = require("../src/shared/ExplorerBook")
+	local Ember = require("../src/shared/IslandEmber")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true }
@@ -261,8 +262,8 @@ return function(test)
 		local p = Places.get("mangokey")
 		assert(p and p.warp and p.pin, "a Warp row and a map pin")
 		assert(Places.FINDABLE.mangokey, "found by going there")
-		local at = Places.at(Island.X, Island.Z)
-		assert(at and at.id == "mangokey", "the island is Mango Key")
+		local at = Places.at(p.x, p.z)
+		assert(at and at.id == "mangokey", "Port Sol is Mango Key")
 		local a = Town.arrival()
 		local off = Places.at(a.x, a.z)
 		assert(off and off.id == "mangokey", "coming off the ferry on the pier is arriving")
@@ -502,6 +503,145 @@ return function(test)
 					end
 				end
 			end
+		end
+	end)
+	-- ---- Mount Ember (step 2a) ----
+
+	test("island: Mount Ember's road leaves the Coast Road and climbs at an even grade, legs apart, no kinks", function()
+		local pts = Island.EMBER_ROAD
+		local half = Island.EMBER.half
+		assert(#pts > 300, `the road up Mount Ember is only {#pts} points`)
+		-- It starts at the Coast Road's inside edge, level with it.
+		local d, _, _, ry = Island.road(pts[1].x, pts[1].z, 40)
+		assert(d and math.abs(d - Island.ROAD_HALF) < 2, `the volcano road starts {d} from the Coast Road's middle`)
+		assert(math.abs(ry - pts[1].y) < 0.6, "the volcano road's start isn't level with the Coast Road")
+		local hairpins = 0
+		for k = 2, #pts do
+			local a, b = pts[k - 1], pts[k]
+			local run = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+			assert(run > 4 and run < 8, `uneven road points at {k}: {run}`)
+			local g = (b.y - a.y) / run
+			assert(g >= 0 and g < 0.1, `the volcano road's grade at {k} is {g}`)
+			if k > 2 then
+				local o = pts[k - 2]
+				local t1 = math.atan2(a.x - o.x, a.z - o.z)
+				local t2 = math.atan2(b.x - a.x, b.z - a.z)
+				local turn = math.abs((t2 - t1 + math.pi) % (2 * math.pi) - math.pi)
+				assert(turn < run / 14, `a kink in the volcano road at {k}: {turn} rad in {run} studs`)
+			end
+			if b.leg % 1 ~= 0 and a.leg ~= b.leg then
+				hairpins += 1
+			end
+		end
+		assert(hairpins == 6, `{hairpins} hairpins, not 6`)
+		-- Far-apart stretches never overlap (the legs keep a verge between them).
+		for i = 1, #pts, 3 do
+			for j = i + 1, #pts, 3 do
+				local p, q = pts[i], pts[j]
+				if q.s - p.s > 120 then
+					local dd = math.sqrt((p.x - q.x) ^ 2 + (p.z - q.z) ^ 2)
+					assert(dd > 2 * half + 6, `the volcano road's stretches at {i} and {j} are only {dd} apart`)
+				end
+			end
+		end
+		-- It ends at the car park, near the top.
+		local P = Island.EMBER_PARK
+		assert(P.y > 190, `the car park is only {P.y} up`)
+		local last = pts[#pts]
+		local u, v = Island.parkLocal(last.x, last.z)
+		assert(math.abs(u) < 2 and math.abs(v + P.len / 2) < 2, "the road doesn't run into the car park")
+	end)
+
+	test("island: the ground is cut and filled to Mount Ember's road and the car park; the rim notched to the lava", function()
+		local pts = Island.EMBER_ROAD
+		for k = 2, #pts, 2 do
+			local p = pts[k]
+			for _, o in { -9, 0, 9 } do
+				local s = Island.sample(p.x + p.nx * o, p.z + p.nz * o)
+				assert(s.h <= p.y and s.h > p.y - Island.SLAB - 0.4, `the ground at volcano road point {k} ({o}) is at {s.h}, the road at {p.y}`)
+				assert(s.shore > 50, "the volcano road runs off the island")
+			end
+		end
+		local P = Island.EMBER_PARK
+		local c, sn = math.cos(P.yaw), math.sin(P.yaw)
+		for _, uv in { { 0, 0 }, { -18, -30 }, { 18, 30 }, { -18, 30 }, { 18, -30 } } do
+			local x, z = P.x + uv[1] * c + uv[2] * sn, P.z - uv[1] * sn + uv[2] * c
+			local h = Island.sample(x, z).h
+			assert(math.abs(h - (P.y - Island.SLAB + 0.3)) < 0.05, `the car park's ground isn't flat at {uv[1]}, {uv[2]}`)
+		end
+		-- From the viewing platform (eye height) the lava lake is in sight: no ground in the way.
+		local V = Island.VOLCANO
+		local eu = P.wide / 2 + 10
+		local ex, ez, ey = P.x + eu * c, P.z - eu * sn, P.y + 6
+		local ly = Island.natural(V.x + V.crater * 0.5, V.z) + 0.4
+		for t = 0.05, 0.95, 0.02 do
+			local x, z, y = ex + (V.x - ex) * t, ez + (V.z - ez) * t, ey + (ly - ey) * t
+			assert(Island.sample(x, z).h < y, `the rim hides the lava from the platform ({t})`)
+		end
+	end)
+
+	test("island: Mount Ember is detailed: barriers, chevrons, the sign, car park, platform, observatory, lava, tubes", function()
+		local count: { [string]: number } = {}
+		local kinds: { [string]: number } = {}
+		for _, s in Ember.spots() do
+			local pieces = s.pieces or s.make()
+			sane(s.kind, pieces)
+			kinds[s.kind] = (kinds[s.kind] or 0) + 1
+			for _, p in pieces do
+				count[p.n] = (count[p.n] or 0) + 1
+				if p.text then
+					assert(p.text ~= "", "an empty sign")
+				end
+			end
+		end
+		for name, n in { Asphalt = 350, EdgeLine = 650, BarrierRail = 300, BarrierPost = 90, ChevronBoard = 18, EmberSign = 1, ParkAsphalt = 1, BayLine = 6, PlatformDeck = 1, RailPost = 8, ScopeBody = 2, RimSign = 1, LabDome = 1, Dish = 1, WindCup = 4, SolarPanel = 2, Seismometer = 1, LavaLake = 1, LavaCrust = 10, TubeMouth = 3, TubeRock = 27, CairnStone = 6 } do
+			assert((count[name] or 0) >= n, `Mount Ember has {count[name] or 0} {name}, wants {n}`)
+		end
+		assert(kinds.emberpark == 1 and kinds.emberlava == 1 and kinds.embertube == 3, "Mount Ember is missing a spot")
+		-- The car park's pieces stand on the pad (nothing floats over it or sinks into it).
+		local P = Island.EMBER_PARK
+		local park
+		for _, s in Ember.spots() do
+			if s.kind == "emberpark" then
+				park = s.make()
+			end
+		end
+		local n = 0
+		for _, p in park do
+			n += 1
+			if p.n == "LabFloor" or p.n == "Bin" or p.n == "BenchSeat" then
+				assert(p.y > P.y - 1 and p.y < P.y + 4, `{p.n} isn't on the car park ({p.y} vs {P.y})`)
+			end
+		end
+		assert(n > 150, `the car park has only {n} pieces`)
+		-- The lava tubes sit against the slope above the road, off it.
+		for _, t in Ember.tubes() do
+			assert(not Ember.onRoad(t.x, t.z, 2), "a lava tube on the road")
+			assert(math.abs(Island.sample(t.x, t.z).h - t.y) < 0.01, "a lava tube off the ground")
+		end
+	end)
+
+	test("island: Mount Ember and the Crater Rim have banners and Explorer's Book pages; palms keep off its road", function()
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		local pts = Island.EMBER_ROAD
+		local mid = pts[math.floor(#pts / 2)]
+		local p = Places.at(mid.x, mid.z)
+		assert(p and p.id == "mountember", `the volcano road's banner says {p and p.id or "nothing"}`)
+		local P = Island.EMBER_PARK
+		p = Places.at(P.x, P.z)
+		assert(p and p.id == "craterrim", `the car park's banner says {p and p.id or "nothing"}`)
+		for _, id in { "mountember", "craterrim" } do
+			assert(pages["place:" .. id], `no Explorer's Book page for {id}`)
+		end
+		-- Port Sol and the coast spots keep their own banners.
+		local x, z = Island.alongRoad(0, -40)
+		p = Places.at(x, z)
+		assert(p and p.id == "mangokey", `Port Sol's banner says {p and p.id or "nothing"}`)
+		for _, palm in Coast.palms() do
+			assert(not Ember.onRoad(palm.x, palm.z, 3), "a palm on Mount Ember's road")
 		end
 	end)
 end
