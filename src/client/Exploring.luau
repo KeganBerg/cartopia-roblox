@@ -8,8 +8,9 @@ local Players = game:GetService("Players")
 
 local Exploring = {}
 
--- (FishingNow: client/Fishing, while the rod is out: its one big button takes the screen's foot.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow" }
+-- (FishingNow: client/Fishing, while the rod is out: its one big button takes the screen's foot.
+-- TrackTesting: client/TrackLab, a test drive on your own track: only its lap card and LEAVE RACE.)
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

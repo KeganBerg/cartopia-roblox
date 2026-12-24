@@ -55,6 +55,14 @@ local rec = {
 	},
 }
 local cam = game.Workspace.CurrentCamera or Instance.new("Camera")
+-- A real perspective projection (vertical field of view), for the builder's framing steps.
+roblox.implementMethod("Camera", "WorldToViewportPoint", function(c, p)
+	local rel = c.CFrame:PointToObjectSpace(p)
+	local vs = c.ViewportSize
+	local f = (vs.Y / 2) / math.tan(math.rad(c.FieldOfView) / 2)
+	local d = math.max(-rel.Z, 0.01)
+	return roblox.Vector3.new(vs.X / 2 + rel.X / d * f, vs.Y / 2 - rel.Y / d * f, -rel.Z), rel.Z < 0
+end)
 -- CARD: the lap card on the HUD while test driving, seen from behind the car on the grid.
 if case == "card" then
 	game.Workspace.CurrentCamera = cam
@@ -115,6 +123,24 @@ for name, wh in SIZES do
 		root.AbsoluteSize = Vector2.new(W, H)
 	end)
 	Emu.resumeWaits()
+	-- Lay the screen out once so its pieces know where they are, then let the camera's few
+	-- framing steps fit the track into the open space (as camStep does over its first frames).
+	local got = {}
+	Gui.onNode = function(g, n)
+		table.insert(got, { g, n })
+	end
+	Gui.dump(gui, W, H, true)
+	Gui.onNode = nil
+	for _, gn in got do
+		local g, n = gn[1], gn[2]
+		if g:IsA("GuiObject") then
+			g.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+			g.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+		end
+	end
+	for _ = 1, 8 do
+		Lab._camStep()
+	end
 	fs.writeFile(`build/tracklab-builder-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui2.dump(gui, W, H), bubbles = {} }))
 	local cf = cam.CFrame
 	local at = cf.Position + cf.LookVector * 900

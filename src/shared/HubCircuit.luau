@@ -24,6 +24,9 @@
 local TrackPath = (if (getfenv(1) :: any).game
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackPath"))
 	else (require :: any)("./TrackPath")) :: any
+local Lab = (if (getfenv(1) :: any).game
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackLab"))
+	else (require :: any)("./TrackLab")) :: any
 
 local HubCircuit = {}
 
@@ -328,6 +331,10 @@ local function treeClear(x: number, z: number, r: number): boolean
 	end
 	local W = HubCircuit.WAY
 	if math.abs(x - W.x) < W.half + 20 + r and z < HubCircuit.MAIN_Z then
+		return false
+	end
+	-- The Track Lab workshop and its forecourt (shared/TrackLab) sit in the infield.
+	if Lab.inside(x, z, r + 8) then
 		return false
 	end
 	return true

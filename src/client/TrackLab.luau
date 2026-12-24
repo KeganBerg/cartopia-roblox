@@ -404,6 +404,8 @@ local function bin()
 end
 
 local fitView: () -> () = function() end
+local fitStep: (cam: Camera) -> () = function(_cam) end
+local fitting = 0
 
 -- Loads slot i (a new slot starts from the sample oval with a random name).
 local function loadSlot(i: number)
@@ -448,6 +450,10 @@ local function camStep()
 	cam.CFrame = CFrame.lookAt(from, at)
 	-- (Roblox lights lamps near the camera's focus: on the stage, not back at the Lab.)
 	cam.Focus = CFrame.new(at)
+	if fitting > 0 then
+		fitting -= 1
+		fitStep(cam)
+	end
 end
 
 -- The square under a point on the screen, on the stage's ground.
@@ -474,6 +480,47 @@ local function pan(dx: number, dy: number)
 end
 
 -- Frames the whole track (the middle of its squares, far enough back to see them all).
+-- A first guess here, then a few frames of camStep measure where the track's corners land on the
+-- screen and move it into the open space between the name pill, the tray, the round buttons and
+-- the TEST column (Studio play-test 2026-12-24: on a phone the top row hid under the name pill).
+local fitBox: { number }? = nil
+fitStep = function(cam: Camera)
+	local box = fitBox
+	local r = root
+	if not box or not r then
+		return
+	end
+	local pill = r:FindFirstChild("NamePill") :: GuiObject?
+	local tray = r:FindFirstChild("Tray") :: GuiObject?
+	local undoB = r:FindFirstChild("Undo") :: GuiObject?
+	local chip = r:FindFirstChild("Chip") :: GuiObject?
+	if not (pill and tray and undoB and chip) then
+		return
+	end
+	local vp = cam.ViewportSize
+	local gap = 12
+	local top = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + gap
+	local bottom = undoB.AbsolutePosition.Y - gap
+	local left = tray.AbsolutePosition.X + tray.AbsoluteSize.X + gap
+	local right = math.min(chip.AbsolutePosition.X, vp.X) - gap
+	if bottom - top < 40 or right - left < 40 then
+		return
+	end
+	local o = origin()
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, c in { { box[1], box[3] }, { box[2], box[3] }, { box[1], box[4] }, { box[2], box[4] } } do
+		local p = cam:WorldToViewportPoint(o + Vector3.new(c[1], 0, c[2]))
+		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
+		y0, y1 = math.min(y0, p.Y), math.max(y1, p.Y)
+	end
+	-- Zoom so it fits, then slide its middle onto the open space's middle.
+	local need = math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top))
+	local k = studsPerPixel()
+	focusX += ((right + left) / 2 - (x0 + x1) / 2) * k
+	focusZ += ((top + bottom) / 2 - (y0 + y1) / 2) * k / math.sin(PITCH)
+	dist = math.clamp(dist * math.clamp(need, 0.6, 1.6), DIST_MIN, DIST_MAX)
+end
+
 fitView = function()
 	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 	for _, p in pieces do
@@ -489,8 +536,8 @@ fitView = function()
 	focusX, focusZ = (x0 + x1) / 2 * T, (z0 + z1) / 2 * T
 	local span = math.max((x1 - x0) * T * 0.75, (z1 - z0) * T)
 	dist = math.clamp(span * 1.45, DIST_MIN, DIST_MAX)
-	-- (A little low on the screen is the round buttons' row: the track sits a touch higher.)
-	focusZ -= span * 0.3
+	fitBox = { x0 * T, x1 * T, z0 * T, z1 * T }
+	fitting = 8
 end
 
 local function zoom(f: number)
@@ -837,10 +884,10 @@ local function buildGui()
 	toastLabel = Ui.text({ Name = "Text", Text = "", Body = true, Weight = "heavy", TextSize = 18, Size = UDim2.fromScale(1, 1), Parent = toast })
 
 	-- Top right: the look, then close.
-	local _, closeFace = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, top), Size = UDim2.fromOffset(60, 60), Parent = r }, "red", function()
+	-- (The game's own close button: its X is a drawn icon; Luckiest Guy has no ✕ letter.)
+	Ui.closeButton({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, top), Size = UDim2.fromOffset(60, 60), Parent = r }, function()
 		TrackLab.close()
-	end, { radius = 30, text = "✕", textSize = 30, textStroke = 1.5 })
-	local _ = closeFace
+	end)
 	local _, themeFace = Ui.button({ Name = "Theme", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -88, 0, top), Size = UDim2.fromOffset(60, 60), Parent = r }, "white", themePopup, { radius = 30 })
 	status.theme = Ui.emojiIcon({ Name = "Icon", Text = THEME_PIC[theme].icon, TextSize = 30, Size = UDim2.fromScale(1, 1), Parent = themeFace })
 
@@ -987,6 +1034,7 @@ function TrackLab.close()
 	if testing then
 		testing = false
 		RaceLock.set("tracktest", nil)
+		Players.LocalPlayer:SetAttribute("TrackTesting", nil)
 		CarDrive.hooks = nil
 	end
 	isOpen = false
@@ -1111,11 +1159,11 @@ local function ride(dt: number, r: BasePart, humanoid: Humanoid): boolean
 		-- Across the road from the lane's point, along the loop's sideways (sx, sz).
 		local across = rel:Dot(Vector3.new(sx, 0, sz))
 		local mid = if back then -TrackKit.LOOP_SHIFT / 2 else TrackKit.LOOP_SHIFT / 2
-		if along > -6 and along < 2 and math.abs(across - mid) < TrackKit.HALF - 2 and look:Dot(into) > 0.75 then
+		-- (A long window, so a quick frame can't step over it, and any car on the road nosing in
+		-- takes the loop: a slow one is carried round at the loop's speed rather than driving
+		-- through the hoop, which has no walls to stop it.)
+		if along > -12 and along < 4 and math.abs(across - mid) < TrackKit.HALF and look:Dot(into) > 0.5 then
 			local speed = CarDrive.speed()
-			if speed < TrackKit.LOOP_MIN then
-				return false
-			end
 			-- Round it in the line the car came in on (up to a car's width off the lane).
 			riding = { t = if back then 2 * math.pi else 0, speed = math.max(speed, LOOP_SPEED), foot = foot, back = back, off = math.clamp(across, -8, 8) }
 			humanoid.PlatformStand = true
@@ -1229,9 +1277,12 @@ local function startTest()
 	boostedAt = {}
 	CarDrive.hooks = hooks
 	showCard()
+	-- (The town's buttons step aside, client/Hud's exploring rule.)
+	Players.LocalPlayer:SetAttribute("TrackTesting", true)
+	-- (A test drive loses nothing, so LEAVE RACE goes straight back to the builder.)
 	RaceLock.set("tracktest", function()
 		send("stop")
-	end)
+	end, true)
 end
 
 local function endTest()
@@ -1246,6 +1297,7 @@ local function endTest()
 		humanoid.PlatformStand = false
 	end
 	RaceLock.set("tracktest", nil)
+	Players.LocalPlayer:SetAttribute("TrackTesting", nil)
 	dropCard()
 	if isOpen then
 		showBuilder(true)
@@ -1512,6 +1564,7 @@ function TrackLab.start()
 					testing = false
 					CarDrive.hooks = nil
 					RaceLock.set("tracktest", nil)
+					Players.LocalPlayer:SetAttribute("TrackTesting", nil)
 					dropCard()
 					isOpen = false
 					clearStage()
