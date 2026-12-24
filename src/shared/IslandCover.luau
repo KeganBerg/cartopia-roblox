@@ -41,8 +41,8 @@ local HALF_PI = math.pi / 2
 local hash = Kit.hash
 local box, rod, blade = Kit.box, Kit.rod, Kit.blade
 
-local LUSH = { "#4f9e35", "#3f8a30", "#5aa83c", "#468f32" }
-local GREEN = { "#62ad40", "#6fb847", "#579f39" }
+local LUSH = { "#58a83c", "#4f9e35", "#66b046", "#5aa43a" }
+local GREEN = { "#7cc04a", "#8fcc58", "#6fb847", "#9ccf5e" }
 local DRY = { "#a6a15a", "#b5ac66", "#93945a" }
 local DUNE = { "#a9b06a", "#94a35a", "#b8b878" }
 local BLOOMS = { "#ffffff", "#ffd54f", "#ff6f91", "#c77dff", "#ff8a3d", "#ffe4f0" }
@@ -304,10 +304,18 @@ function Cover.cell(ix: number, iz: number): Out
 			continue
 		end
 		local s = seed * 31 + k
+		-- (Thick in drifts and thin between, tall in the drifts and short at their edges, so the
+		-- tufts don't read as an even pattern: Studio look, 2026-12-24.)
+		local drift = Island.fbm(g.x / 26, g.z / 26, 777, 2)
+		local keep = hash(s, 9) < 0.2 + drift * 1.2
+		local size = 0.55 + drift * 1.1 + 0.3 * hash(s, 8)
+		if not keep and (g.mat == "LeafyGrass" or g.mat == "Grass") then
+			continue
+		end
 		if g.mat == "LeafyGrass" then
-			clump(out, g.x, g.y, g.z, s, 4 + k % 2, 2.4 + 1.3 * hash(s, 2), 0.25, LUSH[k % #LUSH + 1], "#7fc04e", 0.6)
+			clump(out, g.x, g.y, g.z, s, 4 + k % 2, (1.8 + 1.0 * hash(s, 2)) * size, 0.25, LUSH[k % #LUSH + 1], "#9ad35e", 0.6)
 		elseif g.mat == "Grass" then
-			clump(out, g.x, g.y, g.z, s, 3 + k % 2, 1.6 + 1.0 * hash(s, 2), 0.3, GREEN[k % #GREEN + 1], "#8fcc58")
+			clump(out, g.x, g.y, g.z, s, 3 + k % 2, (1.3 + 0.8 * hash(s, 2)) * size, 0.3, GREEN[k % #GREEN + 1], "#b2dc6e")
 		elseif g.mat == "Ground" or g.mat == "Rock" then
 			if k % 2 == 0 then
 				clump(out, g.x, g.y, g.z, s, 4, 1.2 + 0.8 * hash(s, 2), 0.4, DRY[k % #DRY + 1], "#7f9a4a")
@@ -420,10 +428,15 @@ function Cover.dense(ix: number, iz: number): Out
 			continue
 		end
 		local s = seed * 17 + k
+		local drift = Island.fbm(g.x / 26, g.z / 26, 777, 2)
+		local size = 0.55 + drift * 1.1 + 0.3 * hash(s, 8)
+		if hash(s, 9) > 0.2 + drift * 1.2 and (g.mat == "LeafyGrass" or g.mat == "Grass") then
+			continue
+		end
 		if g.mat == "LeafyGrass" then
-			clump(out, g.x, g.y, g.z, s, 3, 1.8 + 1.0 * hash(s, 2), 0.3, LUSH[k % #LUSH + 1], "#7fc04e", 0.55)
+			clump(out, g.x, g.y, g.z, s, 3, (1.5 + 0.8 * hash(s, 2)) * size, 0.3, LUSH[k % #LUSH + 1], "#9ad35e", 0.55)
 		elseif g.mat == "Grass" then
-			clump(out, g.x, g.y, g.z, s, 3, 1.2 + 0.8 * hash(s, 2), 0.35, GREEN[k % #GREEN + 1], "#8fcc58")
+			clump(out, g.x, g.y, g.z, s, 3, (1.0 + 0.6 * hash(s, 2)) * size, 0.35, GREEN[k % #GREEN + 1], "#b2dc6e")
 		elseif g.mat == "Sand" and g.shore > Island.BEACH * 0.75 and k % 3 == 0 then
 			clump(out, g.x, g.y, g.z, s, 4, 1.6 + 0.8 * hash(s, 2), 0.4, DUNE[k % #DUNE + 1], "#c9c48a", 0.35)
 		elseif (g.mat == "Ground" or g.mat == "Rock") and k % 4 == 0 then
