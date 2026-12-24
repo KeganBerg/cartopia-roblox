@@ -23,6 +23,7 @@ local Police = require(script.Parent.Parent.Police) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Kit = require(script.Parent.Kit)
 local Jackpot = require(script.Parent.Jackpot) :: any
+local RankUp = require(script.Parent.RankUp) :: any
 local ChaseHud = require(script.Parent.Chase) :: any
 local Chase = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Chase")) :: any
 
@@ -126,32 +127,37 @@ local function dutyCard(ctx: any, done: () -> ())
 	pcall(Sfx.play, "arcade-siren", { volume = 0.18 })
 end
 
--- The BUSTED card for the cop: the driver they caught, what the game paid.
+-- The police star over a cop badge's number.
+local function copStar(box: Frame, size: number)
+	Ui.text({ Name = "Star", Text = "★", Body = true, Weight = "heavy", TextSize = size + 12, TextColor3 = Color3.fromHex("#ffc531"), Stroke = 3, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size + 8, size + 8), ZIndex = 8, Parent = box })
+end
+
+-- The BUSTED card for the cop (Popups/RankUp): the driver's stars on the blue shield, what the
+-- game paid counting up, any title on its nameplate. A car prize keeps the big car card.
 local function bustCard(ctx: any, got: any, done: () -> ())
-	local tiles = {
-		{ pic = "coin", value = got.coins },
-		{
-			pic = "xp",
-			value = got.xp,
-			colors = { "#b48bff", "#7a4cf0", "#4b2aa0" },
-			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
-				Ui.text({ Text = "XP", TextSize = math.floor(size * 0.7), Stroke = 3, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), ZIndex = 5, Parent = face })
-				return nil
-			end,
-		},
-	}
-	if type(got.title) == "string" then
-		table.insert(tiles, { pic = "title", emoji = "🚓", words = string.upper(got.title), weight = 1.8 })
-	end
 	local stars = tonumber(got.stars) or 1
-	Jackpot.show(ctx, {
+	if type(got.car) == "string" then
+		local tiles = { { pic = "coin", value = got.coins } }
+		if type(got.title) == "string" then
+			table.insert(tiles, { pic = "title", emoji = "🚓", words = string.upper(got.title), weight = 1.8 })
+		end
+		Jackpot.show(ctx, { head = "BUSTED!", banner = Jackpot.BANNER.gold, cars = { got.car }, tiles = tiles, button = "Awesome!", sound = Sfx.win }, done)
+		return
+	end
+	local rows = { { pic = "coin", value = tonumber(got.coins) or 0 }, { pic = "xp", value = tonumber(got.xp) or 0 } }
+	if (tonumber(got.gems) or 0) > 0 then
+		table.insert(rows, { pic = "bucks", value = got.gems })
+	end
+	RankUp.show(ctx, {
 		head = "BUSTED!",
-		banner = Jackpot.BANNER.gold,
-		cars = if type(got.car) == "string" then { got.car } else nil,
-		hero = if type(got.car) == "string" then nil else { draw = ChaseHud.drawStars(stars), name = if stars == 1 then "1 STAR DRIVER" else `{stars} STAR DRIVER` },
-		tiles = tiles,
+		theme = "cop",
+		big = tostring(stars),
+		ribbon = "STAR DRIVER",
+		emblem = copStar,
+		title = if type(got.title) == "string" then got.title else nil,
+		rows = rows,
+		track = { count = 5, at = stars, stars = true },
 		button = "Awesome!",
-		sound = Sfx.win,
 	}, done)
 end
 
