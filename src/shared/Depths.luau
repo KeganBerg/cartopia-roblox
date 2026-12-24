@@ -210,7 +210,7 @@ end
 do
 	local x, y, z = Cata.W(4, 322.5, 12, 138.5)
 	Depths.SEAL = { x = x, y = y, z = z }
-	local bx, by, bz = Cata.W(4, 326.5, 12, 147)
+	local bx, by, bz = Cata.W(4, 326.5, 12, 145)
 	Depths.VAULT_BACK = { x = bx, y = by + 3, z = bz, yaw = math.atan2(-(x - bx), -(z - bz)) + math.pi }
 	-- The Deepest Floor board: on the wall behind the seal, facing into the vault.
 	-- (x 317: the gate's own rock stands a stud into the room there.)
@@ -253,6 +253,7 @@ Depths.THEMES = {
 	{ id = 4, key = "inferno", name = "Inferno", floor = "#33261f", floorM = "Rock", wall = "#2a1e1b", wallM = "Rock", ceil = "#1b1312", trim = "#3a2a24", pit = "lava", torch = "#ff7a2a", fill = "#d07050" },
 	-- (From here on the Depths' own worlds: shared/DepthsWorlds dresses them.)
 	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
+	{ id = 6, key = "fungal", name = "Fungal Deep", floor = "#5d5a45", floorM = "Ground", wall = "#5a5040", wallM = "Ground", ceil = "#2f2a20", trim = "#665a46", pit = "mire", torch = "#a8ffe4", fill = "#a6cfa8" },
 } :: { Theme }
 
 -- The world floor n is in: a new one every five floors, then round again (without the Bone Halls:
@@ -821,7 +822,7 @@ local function addPit(fl: Floor, rm: any, kind: string)
 end
 
 -- The pit's catch name by the world's look.
-local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals" }
+local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals", mire = "mire" }
 
 function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 	local n = fl.n
@@ -1516,6 +1517,7 @@ Depths.CAUGHT = {
 	guard = "The guard caught you!",
 	lava = "Into the lava!",
 	crystals = "You fell onto the crystals!",
+	mire = "The mire swallowed you!",
 	blade = "Cut down by a swinging blade!",
 	rock = "Crushed by a falling rock!",
 	colossus = "The Bone Colossus caught you!",
