@@ -314,6 +314,8 @@ end
 -- The five stars lit to n (nil: hidden, the words label shows instead).
 local function setStars(c: Card, n: number?)
 	c.starRow.Visible = n ~= nil
+	-- (The words stop short of the stars; with none they have the whole meter.)
+	c.time.Size = if n then UDim2.new(1, -(10 + 5 * 17 + 10 + 3 + 6), 1, 0) else UDim2.new(1, -20, 1, 0)
 	if n then
 		c.stars.Text = ""
 		for i, l in c.starLabels do
@@ -325,7 +327,12 @@ end
 -- The card's height: one more line for a rider's story (paid), the bottom row moving down.
 local function setTall(c: Card, tall: boolean)
 	local extra = if tall then 20 else 0
+	local grew = c.shadow.Size.Y.Offset ~= H + extra
 	c.shadow.Size = UDim2.fromOffset(W, H + extra)
+	-- (Taller or shorter: the cards under it in the top stack move with it.)
+	if grew then
+		task.defer(RacewayHud.layout)
+	end
 	c.say.Size = UDim2.new(1, -PAD * 2, 0, 20 + extra)
 	c.say.TextWrapped = tall
 	c.say.TextTruncate = if tall then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
@@ -589,7 +596,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 				c.line.Text = if j.twist == "freight" then `⚓ Pick up at the harbour: {where}` elseif j.twist == "farm" then `🚜 Pick up at {where}` else `📍 Pick up at {where}`
 				c.say.Text = if saying and now < sayUntil then saying else `{j.item or kind.name}: {kind.line}`
 				c.time.Text = if (j.streak or 0) > 0 then `🔥 {j.streak} in a row` else "Drive through the ring"
-				setStars(c, 5)
+				setStars(c, nil)
 				c.fill.Size = UDim2.fromScale(1, 1)
 				meterColors(c, "#5ad1ff", "#2f6bff")
 				local p = Courier.pay(j, 5, j.streak or 0, lv, j.daily == true, { drops = #j.to, ontime = true, heat = 1, cracks = 0 })
@@ -667,7 +674,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			c.line.Text = `📍 Pick up at {if t then t.name else "the kerb"}`
 			c.say.Text = if saying and now < sayUntil then saying elseif twist.id ~= "regular" then `{twist.name}: {twist.line}` else "Pull up in the yellow ring"
 			c.time.Text = if (j.streak or 0) > 0 then `🔥 {j.streak} in a row` else "Waiting for you"
-			setStars(c, 5)
+			setStars(c, nil)
 			c.fill.Size = UDim2.fromScale(1, 1)
 			meterColors(c, "#5ad1ff", "#2f6bff")
 			local p = Jobs.pay(j, 5, j.streak or 0, lv, j.daily == true, false)
@@ -767,7 +774,8 @@ function TaxiHud.start(ctx: any)
 		end
 		card.paid(got)
 		if got.ranked then
-			Kit.push(ctx, if got.kind == "courier" then "courierRank" else "taxiRank", 0, function(done)
+			-- (One key per rank: two rank-ups queued close together both show, the lower first.)
+			Kit.push(ctx, `{if got.kind == "courier" then "courierRank" else "taxiRank"}{got.ranked}`, 0, function(done)
 				rankCard(ctx, got, done)
 			end)
 		end

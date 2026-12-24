@@ -151,6 +151,8 @@ return function(test)
 				assert(j.limit > 0 and j.dist > 0 and j.item ~= "", `{j.twist}: clock, way and item`)
 				if j.twist == "food" then
 					assert(table.find(Courier.FOOD_KINDS, from.kind), `food from {from.kind}`)
+					-- (Play-test 2026-12-24: burgers went from one burger bar to another.)
+					assert(not table.find(Courier.FOOD_KINDS, Jobs.stop(j.to[1]).kind), `food to a {Jobs.stop(j.to[1]).kind}`)
 				elseif j.twist == "freight" then
 					assert(from.district == "seaport", "freight from the Seaport")
 				elseif j.twist == "farm" then
