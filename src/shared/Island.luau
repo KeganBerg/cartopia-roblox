@@ -863,8 +863,12 @@ function Island.sample(x: number, z: number): Sample
 	if rd then
 		local half = Island.ROAD_HALF
 		local flat
-		if rd < half + 1 then
-			flat = ry - Island.SLAB + 0.3
+		if rd < half - 1.5 then
+			-- (Well under the slab: Roblox draws a voxel column's top a little bumpy, and the bumps
+			-- mustn't show through the asphalt.)
+			flat = ry - Island.SLAB - 0.4
+		elseif rd < half + 1 then
+			flat = lerp(ry - Island.SLAB - 0.4, ry - Island.SLAB + 0.3, (rd - half + 1.5) / 2.5)
 		elseif rd < half + 3 then
 			flat = lerp(ry - Island.SLAB + 0.3, ry - 0.15, (rd - half - 1) / 2)
 		else
@@ -873,7 +877,7 @@ function Island.sample(x: number, z: number): Sample
 		local w = 1 - smooth(half + 3, half + 34, rd)
 		h = lerp(h, flat, w)
 		if rd < half + 1 then
-			mat = "Ground"
+			mat = "Asphalt" -- (where any of it peeps through, it's the road's colour)
 		elseif rd < half + 9 and tw < 0.5 then
 			mat = "Sand"
 		end
@@ -884,8 +888,10 @@ function Island.sample(x: number, z: number): Sample
 	if #em > 0 and not (rd and rd < Island.ROAD_HALF + 3) then
 		local half = Island.EMBER.half
 		local function flatOf(o: { d: number, y: number, k: number }): number
-			if o.d < half + 1 then
-				return o.y - Island.SLAB + 0.3
+			if o.d < half - 1.5 then
+				return o.y - Island.SLAB - 0.4
+			elseif o.d < half + 1 then
+				return lerp(o.y - Island.SLAB - 0.4, o.y - Island.SLAB + 0.3, (o.d - half + 1.5) / 2.5)
 			elseif o.d < half + 3 then
 				return lerp(o.y - Island.SLAB + 0.3, o.y - 0.15, (o.d - half - 1) / 2)
 			end
@@ -893,7 +899,7 @@ function Island.sample(x: number, z: number): Sample
 		end
 		if em[1].d < half + 3 then
 			h = flatOf(em[1])
-			mat = if em[1].d < half + 1 then "Ground" else "Rock"
+			mat = if em[1].d < half + 1 then "Asphalt" else "Rock"
 		else
 			local sw, sh = 0, 0
 			for _, o in em do
@@ -924,9 +930,9 @@ function Island.sample(x: number, z: number): Sample
 		if u > P.wide / 2 + 2 then
 			local V = Island.VOLCANO
 			local rv = math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2)
-			if rv > V.crater * 0.45 then
+			if rv > V.crater * 0.45 and rv < V.crater + 80 and math.abs(v) < 40 then
 				local cut = lerp(P.y - 3, h, smooth(22, 40, math.abs(v)))
-				if cut < h then
+				if cut < h - 0.01 then
 					h = cut
 					mat = "Rock"
 				end
@@ -983,8 +989,11 @@ function Island.sample(x: number, z: number): Sample
 		if td then
 			local half = Island.TRAIL_HALF
 			local w = 1 - smooth(half + 1, half + 16, td)
+			if rd then
+				w *= smooth(Island.ROAD_HALF + 1, Island.ROAD_HALF + 4, rd) -- (the Coast Road's own slab bed wins)
+			end
 			h = lerp(h, ty - 0.2, w)
-			if td < half + 0.8 then
+			if td < half + 0.8 and not (rd and rd < Island.ROAD_HALF + 1) then
 				mat = "Ground"
 			end
 		end

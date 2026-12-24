@@ -100,7 +100,9 @@ return function(test)
 			assert(p.y > Island.WATER + 1.5, `the road at point {i} is {p.y} over the sea`)
 			local s = Island.sample(p.x, p.z)
 			assert(s.h > Island.WATER, `the road at point {i} runs over water`)
-			assert(math.abs(s.h - (p.y - Island.SLAB + 0.3)) < 0.6, `the ground under the road at point {i}: {s.h} vs {p.y}`)
+			-- (Well under the slab's middle, so the ground's bumps never show through the asphalt.)
+			assert(math.abs(s.h - (p.y - Island.SLAB - 0.4)) < 0.6, `the ground under the road at point {i}: {s.h} vs {p.y}`)
+			assert(s.mat == "Asphalt" or s.mat == "Sand" or s.town > 0, `the ground under the road at point {i} is {s.mat}`)
 		end
 		-- Point 1 is Port Sol's middle, at the town's level.
 		assert(math.abs(R[1].y - Island.TOWN.y) < 0.05, "the road through Port Sol is level")
@@ -559,7 +561,7 @@ return function(test)
 			local p = pts[k]
 			for _, o in { -9, 0, 9 } do
 				local s = Island.sample(p.x + p.nx * o, p.z + p.nz * o)
-				assert(s.h <= p.y and s.h > p.y - Island.SLAB - 0.4, `the ground at volcano road point {k} ({o}) is at {s.h}, the road at {p.y}`)
+				assert(s.h <= p.y and s.h > p.y - Island.SLAB - 1.0, `the ground at volcano road point {k} ({o}) is at {s.h}, the road at {p.y}`)
 				assert(s.shore > 50, "the volcano road runs off the island")
 			end
 		end
@@ -888,5 +890,27 @@ return function(test)
 		local mid = pts[math.floor(#pts / 2)]
 		local p = Places.at(mid.x, mid.z)
 		assert(p and p.id == "mountember", `the volcano road's banner says {p and p.id or "nothing"}`)
+	end)
+
+	test("island: Port Sol's lighthouse stands tall over the harbour, its door and windows at player size", function()
+		local lantern, base, door, window
+		for _, sp in Town.spots("summer") do
+			local pieces = sp.pieces or (sp.make and sp.make()) or {}
+			for _, p in pieces do
+				if p.n == "Lantern" and p.lamp then
+					lantern = p
+				elseif p.n == "LighthouseBase" then
+					base = p
+				elseif p.n == "LighthouseDoor" then
+					door = p
+				elseif p.n == "LighthouseWindow" then
+					window = p
+				end
+			end
+		end
+		assert(lantern and base and door and window, "Port Sol's lighthouse is missing")
+		local foot = base.y - base.w / 2 -- (the base is a standing cylinder: its height is w)
+		assert(lantern.y - foot > 85, `Port Sol's light is only {lantern.y - foot} studs up`)
+		assert(math.abs(door.h - 8) < 0.01 and window.h < 3, "the lighthouse's door and windows aren't player size")
 	end)
 end
