@@ -3561,6 +3561,72 @@ do
 			return Admin.IDS[userId] == true
 		end,
 	})
+	-- The Daily Treasure Hunt (server/TreasureHunt, rules in shared/TreasureHunt): a chest a day,
+	-- paid like a Daily Reward; milestones give titles (Events.giveTitle), the Gold Dust aura and
+	-- the Gold Rush car.
+	do
+		local HuntRules = require(ReplicatedStorage.Shared:WaitForChild("TreasureHunt")) :: any
+		local function giveCar(userId: number, id: string, name: string): boolean
+			local data = require(Game.data) :: any
+			local gameStore = require(Game.store).useGame
+			local def = data.carDef(id)
+			if not towns:isOpen(userId) or not def then
+				return false
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				local cars = table.clone(s.cars or {})
+				for _, c in cars do
+					if c.model == id then
+						return "owned"
+					end
+				end
+				local uid = "h" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#ffc531" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = now() })
+				s.toast(`🚗 New car: {name}!`)
+				return "new"
+			end)
+			if not ok then
+				warn(`[Cartopia] treasure car: {got}`)
+				return false
+			end
+			saveId(userId)
+			local p = Players:GetPlayerByUserId(userId)
+			if p then
+				push(p, true)
+			end
+			return true
+		end
+		require(script.TreasureHunt).roblox({
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId) and rolls:has(userId)
+			end,
+			pay = function(userId: number, gift: any, tag: string, tier: any): boolean
+				-- (No toast: the chest's own prize card shows exactly what was inside.)
+				return payGift(userId, gift, HuntRules.CRATE_SOURCE, `{tier.id}{tag}`, nil)
+			end,
+			catchup = function(userId: number, rec: any)
+				for _, m in HuntRules.MILESTONES do
+					if rec.total < m.at then
+						continue
+					end
+					local ev = events.recs[userId]
+					if m.title and ev and not table.find(ev.titles, m.title) then
+						events:giveTitle(userId, m.title)
+					end
+					local rr = rolls.records[userId]
+					if m.aura and rr and (rr.auras[m.aura] or 0) == 0 then
+						rolls:grantAura(userId, m.aura)
+					end
+					if m.car then
+						-- (Owned already: nothing. Until the car's model is in the game data.carDef has
+						-- no Gold Rush, so it waits for a later chest or visit.)
+						giveCar(userId, m.car, HuntRules.CAR_NAME)
+					end
+				end
+			end,
+		})
+	end
 	-- World quest stats with other names here.
 	local RENAME = { trialsDone = "trials" }
 	table.insert(QuestHooks.listeners, function(userId: number, stat: string, n: number)
