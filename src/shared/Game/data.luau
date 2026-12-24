@@ -3346,6 +3346,22 @@ ____exports.CARS = {
         skill = "smooth",
         likes = {"diner", "motel", "garage"},
         colors = {"#8e1b1b", "#1f3d2b", "#f2e6c9"}
+    },
+    {
+        id = "reelrover",
+        name = "Reel Rover",
+        body = "reelrover",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 134,
+        grip = 112,
+        weight = 40,
+        skill = "torque",
+        likes = {"market", "diner", "motel"},
+        colors = {"#1f6fa8", "#f4f1e8", "#0f3b5c"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
