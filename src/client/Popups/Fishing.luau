@@ -195,18 +195,23 @@ function Prize.shop(ctx: any)
 	overlay, _, body = Ui.panel(ctx.gui, "Rods", { width = W, keepWidth = true, height = TH + 112, onClose = close })
 	shopOpen = overlay
 	local row = Ui.new("Frame", { Name = "Rods", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W - 48, TH), Parent = body })
-	-- The four tiles shrink together to fit a small phone's sheet.
+	-- The four tiles grow or shrink together to fill the sheet's body (on a phone the sheet is
+	-- wider than they are: Studio play-test 2026-12-24 found them small in a big empty sheet).
+	-- Both sizes in screen pixels: the row's at scale 1 is its size now over the scale it has.
 	local fit = Instance.new("UIScale")
 	fit.Name = "ShopFit"
 	fit.Parent = row
 	local function scale()
 		local s = body.AbsoluteSize
-		if s.X > 0 and s.Y > 0 then
-			fit.Scale = math.min(1, (s.X - 16) / (W - 48), (s.Y - 16) / TH)
+		local r = row.AbsoluteSize
+		if s.X > 0 and s.Y > 0 and r.X > 0 and r.Y > 0 and fit.Scale > 0 then
+			local baseX, baseY = r.X / fit.Scale, r.Y / fit.Scale
+			fit.Scale = math.clamp(math.min((s.X - 24) / baseX, (s.Y - 20) / baseY), 0.5, 1.5)
 		end
 	end
 	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(scale)
-	scale()
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(scale)
+	task.defer(scale)
 	local busy = false
 	local function draw()
 		for _, c in row:GetChildren() do
@@ -246,6 +251,8 @@ function Prize.shop(ctx: any)
 					busy = false
 					if res.ok and not owned then
 						close()
+						-- (A "need more coins" panel left from a try before goes too.)
+						pcall(ctx.close)
 						Kit.push(ctx, `fishBought{rod.id}`, 6, function(done)
 							Prize.bought(ctx, rod.id, done)
 						end)
