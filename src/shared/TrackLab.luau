@@ -534,6 +534,144 @@ local function outside(into: Instance)
 end
 
 -- Builds the whole Lab into `into`.
+-- Track of the Week on the blueprint table (server/TrackLab part 3): a little model of the winning
+-- track in its look in place of the sample oval, and a gold plaque behind it with its name.
+-- champ: { p, th, a, b } (a and b name it, shared/TrackKit.name), or nil for the sample oval.
+local MINI_LOOKS: { [string]: { string } } = {
+	-- ground, road, kerb, kerb 2 (shared/TrackStage.LOOKS' colours)
+	raceway = { "#86a660", "#43474e", "#e0262f", "#f4f4ef" },
+	snow = { "#eef3f8", "#4a4f58", "#2f7fe0", "#f4f4ef" },
+	desert = { "#e2c48c", "#4b4640", "#ff8a00", "#f4f4ef" },
+	neon = { "#17142b", "#23253a", "#ff3fd4", "#3fe0ff" },
+}
+function TrackLab.showChamp(into: Instance, champ: any): Model?
+	local TrackKit = (if env.game then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackKit")) else (require :: any)("./TrackKit")) :: any
+	local inside = into:FindFirstChild("Inside", true)
+	if not inside then
+		return nil
+	end
+	local old = inside:FindFirstChild("ChampTrack")
+	if old then
+		old:Destroy()
+	end
+	local sample = inside:FindFirstChild("MiniTrack") :: Model?
+	local pieces = champ and type(champ.p) == "string" and TrackKit.decode(champ.p)
+	local walk = pieces and TrackKit.walk(pieces)
+	if not (walk and walk.closed and not walk.problem) then
+		if sample then
+			for _, d in sample:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Transparency = 0
+				end
+			end
+		end
+		return nil
+	end
+	-- (The sample oval steps aside: hidden, kept for a week with no winner.)
+	if sample then
+		for _, d in sample:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Transparency = 1
+			end
+		end
+	end
+	local look = MINI_LOOKS[champ.th] or MINI_LOOKS.raceway
+	local g = model("ChampTrack", inside)
+	local line = TrackKit.line(pieces, walk)
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, pt in line.points do
+		x0, x1 = math.min(x0, pt.x), math.max(x1, pt.x)
+		z0, z1 = math.min(z0, pt.z), math.max(z1, pt.z)
+	end
+	-- Fitted into the table's middle (seen from the front, +x of the track to the left, as the
+	-- builder shows it).
+	local tx, tz, top = 0, 3.4, 3.4 + 0.47
+	local W, D = 15, 6.6
+	local edge = TrackKit.HALF * 1.4
+	local k = math.min(W / (x1 - x0 + 2 * edge), D / (z1 - z0 + 2 * edge))
+	local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+	local function at(x: number, y: number, z: number): Vector3
+		return Vector3.new(tx + (x - mx) * k, top + 0.3 + y * k * 0.6, tz + (z - mz) * k)
+	end
+	-- (The ground hugs the track, a stud past its kerbs.)
+	local bw, bd = (x1 - x0 + 2 * edge) * k / 2 + 0.6, (z1 - z0 + 2 * edge) * k / 2 + 0.6
+	box(g, "ChampBase", tx - bw, tx + bw, top, top + 0.25, tz - bd, tz + bd, hex(look[1]), { Material = if champ.th == "snow" then M.Snow elseif champ.th == "desert" then M.Sand elseif champ.th == "neon" then M.SmoothPlastic else M.Grass })
+	local roadW = math.max(TrackKit.HALF * 2 * k, 0.5)
+	local step = 20
+	local s, n = 0, 0
+	while s < line.length do
+		local ax, ay, az = TrackKit.at(line, s)
+		local bx, by, bz = TrackKit.at(line, math.min(s + step, line.length))
+		local a, b = at(ax, ay, az), at(bx, by, bz)
+		local len = (b - a).Magnitude
+		if len > 0.01 then
+			local cf = BASE * CFrame.lookAt((a + b) / 2, b)
+			part(g, "ChampRoad", Vector3.new(roadW, 0.12, len + roadW * 0.5), cf, hex(look[2]), {})
+			-- Kerbs both sides, in the look's two colours by turns.
+			for _, side in { -1, 1 } do
+				part(g, "ChampKerb", Vector3.new(roadW * 0.16, 0.14, len), cf * CFrame.new(side * roadW * 0.58, 0.01, 0), hex(if n % 2 == 0 then look[3] else look[4]), { Material = if champ.th == "neon" then M.Neon else M.SmoothPlastic })
+			end
+		end
+		s += step
+		n += 1
+	end
+	-- Loops stand up as hoops.
+	for i, q in pieces do
+		if q.k == "loop" then
+			local cells = TrackKit.cells(q)
+			local ax, az = TrackKit.middle(cells[1][1], cells[1][2])
+			local bx, bz = ax, az
+			if #cells > 1 then
+				bx, bz = TrackKit.middle(cells[#cells][1], cells[#cells][2])
+			end
+			local level = walk.levels[i] or 0
+			local mid = at((ax + bx) / 2, level * TrackKit.LEVEL, (az + bz) / 2)
+			local along = Vector3.new(bx - ax, 0, bz - az)
+			local dir = if along.Magnitude > 0.01 then along.Unit else Vector3.new(0, 0, 1)
+			local r = TrackKit.LOOP_R * k
+			local segs = 14
+			for j = 1, segs do
+				local t0, t1 = (j - 1) / segs * 2 * math.pi, j / segs * 2 * math.pi
+				local p0 = mid + dir * math.sin(t0) * r + Vector3.new(0, r - math.cos(t0) * r, 0)
+				local p1 = mid + dir * math.sin(t1) * r + Vector3.new(0, r - math.cos(t1) * r, 0)
+				part(g, "ChampHoop", Vector3.new(roadW * 0.8, 0.12, (p1 - p0).Magnitude + 0.05), BASE * CFrame.lookAt((p0 + p1) / 2, p1), hex(look[2]), {})
+			end
+		end
+	end
+	-- Its scenery and start gantry, small.
+	for i, q in pieces do
+		local cx, cz = TrackKit.middle(q.x, q.z)
+		local level = walk.levels[i] or 0
+		local c = at(cx, level * TrackKit.LEVEL, cz) - Vector3.new(0, 0.18, 0)
+		if q.k == "trees" then
+			for _, o in { { -0.25, -0.2 }, { 0.3, 0.15 }, { -0.05, 0.35 } } do
+				local p = c + Vector3.new(o[1], 0, o[2]) * (TrackKit.TILE * k * 0.5)
+				part(g, "ChampTrunk", Vector3.new(0.12, 0.35, 0.12), BASE * CFrame.new(p + Vector3.new(0, 0.17, 0)), hex("#6b4a2e"), {})
+				part(g, "ChampLeaves", Vector3.new(0.55, 0.55, 0.55), BASE * CFrame.new(p + Vector3.new(0, 0.55, 0)), if champ.th == "snow" then hex("#3f6b4c") else hex("#3f8f3a"), { shape = "ball" })
+			end
+		elseif q.k == "stand" then
+			local yaw = CFrame.Angles(0, -(q.r or 0) * math.pi / 2, 0)
+			part(g, "ChampStand", Vector3.new(TrackKit.TILE * k * 0.8, 0.5, TrackKit.TILE * k * 0.35), BASE * CFrame.new(c + Vector3.new(0, 0.25, 0)) * yaw, hex("#d8dde3"), {})
+			part(g, "ChampStandRoof", Vector3.new(TrackKit.TILE * k * 0.86, 0.08, TrackKit.TILE * k * 0.4), BASE * CFrame.new(c + Vector3.new(0, 0.62, 0)) * yaw, BLUE, {})
+		elseif q.k == "start" then
+			local yaw = CFrame.Angles(0, -(q.r or 0) * math.pi / 2, 0)
+			local cf = BASE * CFrame.new(c) * yaw
+			for _, side in { -1, 1 } do
+				part(g, "ChampGantry", Vector3.new(0.12, 1, 0.12), cf * CFrame.new(side * roadW * 0.7, 0.5, 0), WHITE, {})
+			end
+			part(g, "ChampGantry", Vector3.new(roadW * 1.5, 0.22, 0.18), cf * CFrame.new(0, 1, 0), RED, {})
+		end
+	end
+	-- The plaque behind it, facing the front: TRACK OF THE WEEK over the track's name.
+	local py = top + 0.25
+	box(g, "ChampPost", tx - 0.12, tx + 0.12, py, py + 0.6, tz + bd + 0.5, tz + bd + 0.7, hex("#3a3f47"), { Material = M.Metal })
+	local head = box(g, "ChampPlaqueHead", tx - 4, tx + 4, py + 1.75, py + 2.35, tz + bd + 0.45, tz + bd + 0.65, hex("#ffc531"), { Material = M.Metal })
+	words(head, "TRACK OF THE WEEK", Enum.NormalId.Front, hex("#3a2600"))
+	local plaque = box(g, "ChampPlaqueName", tx - 4, tx + 4, py + 0.6, py + 1.75, tz + bd + 0.45, tz + bd + 0.65, hex("#14213d"), {})
+	words(plaque, string.upper(TrackKit.name(champ.a or 1, champ.b or 1)), Enum.NormalId.Front, hex("#ffffff"), hex("#0b1530"))
+	return g
+end
+
 function TrackLab.build(into: Instance)
 	local root = model("Lab", into)
 	shell(root)

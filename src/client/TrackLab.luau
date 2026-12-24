@@ -79,6 +79,7 @@ local NO_WHY: { [string]: string } = {
 	driving = "Stop driving first",
 	lap = "Drive a clean lap first",
 	empty = "Build a track first",
+	have = "You have every slot already",
 }
 
 -- ── State ──────────────────────────────────────────────────────────────────────────────────
@@ -577,7 +578,7 @@ end
 -- ── The screen ─────────────────────────────────────────────────────────────────────────────
 
 local trayTiles: { [string]: { face: GuiObject, ring: Frame } } = {}
-local status: { chip: Frame?, text: TextLabel?, test: GuiObject?, testFace: GuiButton?, name: TextLabel?, best: TextLabel?, slots: { GuiObject }, theme: TextLabel?, rotate: GuiObject?, bin: GuiObject? } = { slots = {} }
+local status: { chip: Frame?, text: TextLabel?, test: GuiObject?, testFace: GuiButton?, name: TextLabel?, best: TextLabel?, slots: { GuiObject }, theme: TextLabel?, rotate: GuiObject?, bin: GuiObject?, plus: GuiObject? } = { slots = {} }
 local popup: GuiObject? = nil
 local tray: ScrollingFrame? = nil
 local toastLabel: TextLabel? = nil
@@ -891,6 +892,12 @@ local function buildGui()
 		local _ = star
 		status.slots[i] = shadow
 	end
+	-- After the three: + for three more slots (TrackLab.slotsPopup), until they're bought.
+	local plusShadow = Ui.button({ Name = "SlotPlus", Position = UDim2.fromOffset(TrackKit.SLOTS * 70, 0), Size = UDim2.fromOffset(60, 60), Parent = slotRow }, "edit", function()
+		Sfx.tab()
+		TrackLab.slotsPopup()
+	end, { radius = 14, text = "+", textSize = 34, textStroke = 1.5 })
+	status.plus = plusShadow
 	-- (The tray sits under the slots.)
 	buildTray(r)
 	local trayFrame = tray :: ScrollingFrame
@@ -967,8 +974,15 @@ refreshUi = function()
 		status.theme.Text = THEME_PIC[theme].icon
 	end
 	local count = if rec then rec.count else TrackKit.SLOTS
+	-- (Six slots sit closer and a little smaller, clear of the name pill.)
+	local step, size = if count > TrackKit.SLOTS then 56 else 70, if count > TrackKit.SLOTS then 50 else 60
+	if status.plus then
+		status.plus.Visible = rec ~= nil and count <= TrackKit.SLOTS
+	end
 	for i, s in status.slots do
 		s.Visible = i <= count
+		s.Position = UDim2.fromOffset((i - 1) * step, 0)
+		s.Size = UDim2.fromOffset(size, size)
 		local face = s:FindFirstChildWhichIsA("TextButton", true)
 		if face then
 			-- The slot you're on is gold; a slot with a clean lap shows a star.
@@ -1377,6 +1391,40 @@ function TrackLab.test()
 end
 
 -- Shares the slot (it needs a clean lap on exactly these pieces): the server answers with its code.
+-- Three more slots for 💎 100: the slots you'd get and the price, one button.
+function TrackLab.slotsPopup()
+	closePopup()
+	if not root then
+		return
+	end
+	local shade = Instance.new("TextButton")
+	shade.Name = "SlotsPopup"
+	shade.Text = ""
+	shade.AutoButtonColor = false
+	shade.BackgroundColor3 = Color3.new(0, 0, 0)
+	shade.BackgroundTransparency = 0.45
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.ZIndex = 50
+	shade.Parent = root
+	popup = shade
+	Ui.onTap(shade, closePopup)
+	local W, H = 420, 300
+	local card, face = Ui.shadowed({ Name = "Card", ZIndex = 51, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = shade }, { radius = 22, stroke = 3, drop = 5, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient("#24345c", "#14213d").Parent = face
+	Motion.pop(card)
+	Ui.text({ Name = "Title", Text = "+3 SLOTS", TextSize = 40, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 46), Stroke = 2.5, Shadow = 3, ZIndex = 52, Parent = face })
+	-- The three new slots, as they'll look in the row.
+	for n = 1, TrackKit.EXTRA_SLOTS do
+		local tile = Ui.new("Frame", { Name = `New{n}`, ZIndex = 52, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (n - 2) * 92, 0, 84), Size = UDim2.fromOffset(76, 76), BackgroundColor3 = Ui.WHITE, Parent = face }, { Ui.corner(16), Ui.stroke(2.5, Ui.LINE) })
+		Ui.gradient("#34507f", "#1f3358").Parent = tile
+		Ui.text({ Name = "N", Text = tostring(TrackKit.SLOTS + n), TextSize = 38, Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 53, Parent = tile })
+	end
+	Ui.button({ Name = "Buy", ZIndex = 52, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(240, 64), Parent = face }, "green", function()
+		closePopup()
+		send("slots")
+	end, { radius = 18, text = "💎 100", textSize = 32, textStroke = 2 })
+end
+
 function TrackLab.share()
 	local s = rec and rec.slots[tostring(slot)]
 	if not (s and s.ok and s.p == encoded()) then
@@ -1429,6 +1477,25 @@ local function endTest()
 end
 
 -- ── Messages from the server ───────────────────────────────────────────────────────────────
+
+-- A toast over the town HUD (when the builder isn't up).
+local function hudToast(text: string)
+	if isOpen then
+		TrackLab.say(text)
+		return
+	end
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local r = hud and hud:FindFirstChild("Root")
+	local list = r and r:FindFirstChild("Toasts")
+	if not list then
+		return
+	end
+	local t = Ui.toast(list, text, math.floor(os.clock() * 10) % 100000)
+	task.delay(5, function()
+		Motion.out(t)
+	end)
+end
 
 local function onMessage(msg: any)
 	if type(msg) ~= "table" then
@@ -1493,6 +1560,22 @@ local function onMessage(msg: any)
 		end
 		if cardLabels.name then
 			cardLabels.name.Text = `LAP {TrialRoutes.format(msg.ms)}`
+		end
+	elseif msg.op == "slots" then
+		Sfx.stunt.perfect()
+		TrackLab.say("+3 SLOTS: 4, 5 and 6 are yours")
+	elseif msg.op == "earned" then
+		-- What your shared tracks earned while others raced them (server/TrackLab claim).
+		local bits = {}
+		if (msg.coins or 0) > 0 then
+			table.insert(bits, `💰 {Ui.commas(msg.coins)}`)
+		end
+		if (msg.gems or 0) > 0 then
+			table.insert(bits, `💎 {msg.gems}`)
+		end
+		if #bits > 0 then
+			Sfx.stunt.perfect()
+			hudToast(`🛠️ YOUR TRACKS EARNED {table.concat(bits, "  ")}`)
 		end
 	elseif msg.op == "shared" then
 		Sfx.stunt.perfect()

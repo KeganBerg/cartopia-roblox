@@ -236,9 +236,37 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 
 	-- The tracks.
 	local list = Ui.scroller({ Name = "Tracks", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -56), Parent = page })
-	local tracks = info.tracks or {}
+	local tracks = table.clone(info.tracks or {})
+	-- HOT starts with last week's Track of the Week.
+	if info.champ and not found then
+		for i = #tracks, 1, -1 do
+			if tracks[i].code == info.champ.code then
+				table.remove(tracks, i)
+			end
+		end
+		table.insert(tracks, 1, info.champ)
+	end
+	-- MINE starts with how your tracks are doing: races by others (BUILDER at 100) and coins today.
+	local top = 4
+	local made = info.made
+	if made and not found then
+		local stripH = 58
+		local strip = Ui.new("Frame", { Name = "Made", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, -14, 0, stripH), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(16), Ui.stroke(2.5, Ui.LINE) })
+		Ui.gradient("#24345c", "#14213d").Parent = strip
+		local goal = made.builder or 100
+		local done = made.n >= goal
+		-- Races: a bar to BUILDER, or BUILDER earned.
+		local half = math.floor((W - 14) * 0.58)
+		Ui.text({ Name = "Races", Text = if done then `🏁 {Ui.commas(made.n)}  🛠️ BUILDER ✓` else `🏁 {made.n}/{goal}  🛠️ BUILDER`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(half - 20, 30), Stroke = 1.5, Parent = strip })
+		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(14, 36), Size = UDim2.fromOffset(half - 28, 10), BackgroundColor3 = Color3.fromHex("#0b1530"), Parent = strip }, { Ui.round() })
+		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(made.n / goal, 0, 1), 1), BackgroundColor3 = Color3.fromHex("#ffd84a"), Parent = bar }, { Ui.round() })
+		-- Coins your tracks earned today, of the day's most.
+		Ui.text({ Name = "Coins", Text = `💰 {Ui.commas(made.coins or 0)}/{Ui.commas(made.cap or 1000)}`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 4), Size = UDim2.fromOffset(W - 14 - half - 10, 30), Stroke = 1.5, Parent = strip })
+		Ui.text({ Name = "Today", Text = "TODAY", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Color3.fromHex("#9fb3d9"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 32), Size = UDim2.fromOffset(120, 16), Parent = strip })
+		top = 4 + stripH + 10
+	end
 	if #tracks == 0 then
-		Ui.text({ Text = EMPTY[info.why or (if found then "none" else tab)] or EMPTY[tab], Body = true, Weight = "heavy", TextSize = 20, TextWrapped = true, TextColor3 = Ui.MUTED, Size = UDim2.new(1, -40, 0, 120), Position = UDim2.fromOffset(20, 40), Parent = list })
+		Ui.text({ Text = EMPTY[info.why or (if found then "none" else tab)] or EMPTY[tab], Body = true, Weight = "heavy", TextSize = 20, TextWrapped = true, TextColor3 = Ui.MUTED, Size = UDim2.new(1, -40, 0, 120), Position = UDim2.fromOffset(20, top + 36), Parent = list })
 		return
 	end
 	local G = 12
@@ -249,8 +277,13 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 	local TH = picH + 90
 	for i, t in tracks do
 		local c, r = (i - 1) % cols, (i - 1) // cols
-		local shadow, face = Ui.shadowed({ Name = `Track{t.code}`, Position = UDim2.fromOffset(c * (tw + G), 4 + r * (TH + G)), Size = UDim2.fromOffset(tw, TH) }, { radius = 18, stroke = 3, drop = 5, dark = 0.35, class = "TextButton", color = Ui.WHITE })
-		Ui.gradient("#5cc8ff", "#1f5fd6").Parent = face
+		local shadow, face = Ui.shadowed({ Name = `Track{t.code}`, Position = UDim2.fromOffset(c * (tw + G), top + r * (TH + G)), Size = UDim2.fromOffset(tw, TH) }, { radius = 18, stroke = 3, drop = 5, dark = 0.35, class = "TextButton", color = Ui.WHITE })
+		-- (Track of the Week in gold.)
+		if t.champ then
+			Ui.gradient("#ffe066", "#f0a400").Parent = face
+		else
+			Ui.gradient("#5cc8ff", "#1f5fd6").Parent = face
+		end
 		shadow.Parent = list
 		local pic = Ui.new("Frame", { Name = "Map", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, picH), ClipsDescendants = true, Parent = face }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
 		picture(pic, t.p, t.th, tw - 20, picH)
@@ -258,6 +291,9 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 		local row = Ui.new("Frame", { Name = "Facts", Position = UDim2.fromOffset(12, picH + 50), Size = UDim2.new(1, -24, 0, 28), BackgroundTransparency = 1, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
+		if t.champ then
+			pill(row, "🏆 WEEK", 0)
+		end
 		pill(row, if t.stars then `⭐ {string.format("%.1f", t.stars)}` else "⭐ NEW", 1)
 		pill(row, `🏁 {t.plays}`, 2)
 		if t.mine then
@@ -268,7 +304,7 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 		end)
 	end
 	local rows = math.ceil(#tracks / cols)
-	list.CanvasSize = UDim2.fromOffset(0, 8 + rows * (TH + G))
+	list.CanvasSize = UDim2.fromOffset(0, top + 4 + rows * (TH + G))
 end
 
 function Track.draw(page: Frame, _ctx: any, api: any)
