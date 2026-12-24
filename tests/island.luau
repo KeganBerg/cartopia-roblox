@@ -1975,6 +1975,14 @@ return function(test)
 			end
 			assert(found, `{w[1]} isn't drawn`)
 		end
+		do
+			-- (On the boards, clear of the mooring posts: play-test, he stood on one.)
+			local bu, bv = Spots.toLocal(Spots.frame("snapperbay"), B.bo.x, B.bo.z)
+			assert(math.abs(bu) < 2.2, `Bo's at u {bu}, off the jetty's boards`)
+			for _, post in { { 3.6, 158 }, { 3.6, 165 }, { -3.6, 168 } } do
+				assert((bu - post[1]) ^ 2 + (bv - post[2]) ^ 2 > 2.5 ^ 2, "Bo's on a mooring post")
+			end
+		end
 		assert(Spots.inside("snapperbay", B.bo.x, B.bo.z) and math.abs(B.bo.y - (Island.WATER + 3.3)) < 0.01, "Bo's not on the jetty")
 		local bd = Quests.byId.surfboard.steps[4]
 		assert(bd.hidden and Island.sample(bd.x, bd.z).h > Island.WATER + 0.3 and Folk.clear(bd.x, bd.z, bd.y, 2), "the board's not on open sand")

@@ -362,7 +362,6 @@ function QuestProps.surfboard(out: { Piece }, u: number, y: number, v: number, r
 	if flat then
 		put("BoardBody", "Ball", 0, 0.14, 0, 1.9, 0.28, 6.6, "#ffd54f", { s = "Egg", m = "SmoothPlastic" })
 		put("BoardStripe", "Ball", 0, 0.2, 0.3, 0.5, 0.2, 5.4, "#e53935", { s = "Egg", m = "SmoothPlastic" })
-		put("BoardFin", "Block", 0, 0.55, -2.6, 0.1, 0.6, 0.7, "#263238", { m = "SmoothPlastic", lod = "fine" })
 		put("BoardWax", "Block", 0, 0.26, -0.8, 1.0, 0.04, 1.6, "#fff8e1", { m = "Fabric", lod = "fine" })
 	end
 end
@@ -2019,7 +2018,7 @@ local function build(season: string?): { Group }
 		-- Stacks (till it's found: Kai holds it after).
 		local q = byId.surfboard
 		local B = IslandQuests.board()
-		local names = { { "lani", "Lani", B.lani, math.pi }, { "bo", "Old Bo", B.bo, HALF_PI }, { "iris", "Iris", B.iris, math.pi } }
+		local names = { { "lani", "Lani", B.lani, math.pi }, { "bo", "Old Bo", B.bo, -HALF_PI }, { "iris", "Iris", B.iris, math.pi } }
 		local spotOf = { lani = "surfpoint", bo = "snapperbay", iris = "lighthousepoint" }
 		for _, n in names do
 			local F = IslandSpots.frame(spotOf[n[1]])
@@ -2034,7 +2033,7 @@ local function build(season: string?): { Group }
 		QuestProps.surfboard(gb.pieces, 0, 0.1, 0, 0, true)
 		-- Seaweed caught on it, and its leash trailing on the sand.
 		for k, w in { { -0.4, 0.2, 0.5, 2.6 }, { 0.1, 0.9, -0.3, 2.2 }, { 0.5, -0.2, 0.9, 1.8 } } do
-			add(gb.pieces, "Seaweed", "Block", w[1], 0.4 + k * 0.01, w[2], 0.22, 0.06, w[4], if k == 2 then "#5b7f2e" else "#3f6b2a", { m = "Fabric", ry = w[3], lod = "fine" })
+			add(gb.pieces, "Seaweed", "Ball", w[1], 0.36 + k * 0.02, w[2], 0.45, 0.16, w[4], if k == 2 then "#6f8f34" else "#4f7a2c", { s = "Egg", m = "SmoothPlastic", ry = w[3], lod = "fine" })
 		end
 		add(gb.pieces, "Leash", "Block", -0.2, 0.12, -3.6, 0.12, 0.08, 2.4, "#212121", { m = "Fabric", ry = 0.3, lod = "fine" })
 		table.insert(out, gb)

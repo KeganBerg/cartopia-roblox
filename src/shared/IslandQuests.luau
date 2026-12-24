@@ -103,8 +103,9 @@ function IslandQuests.board(): { giver: Giver, lani: Stand, bo: Stand, iris: Sta
 	local giver = giverAt("surf", -6, HALF + 4)
 	-- Lani at the foot of Surf Point's lifeguard tower (its legs round (30, 136)), on the sand.
 	local lani = onSpot("surfpoint", 19, 128)
-	-- Old Bo fishing off the side of the Snapper Bay jetty (its walk's floor 2.4 over the sea, u -3..3).
-	local bo = onSpot("snapperbay", 2, 166, WATER + 2.4 + 0.9)
+	-- Old Bo fishing off the side of the Snapper Bay jetty (its walk's floor 2.4 over the sea, u -3..3),
+-- on the boards clear of the mooring posts (u 3.6 at v 158 and 165, -3.6 at v 168).
+	local bo = onSpot("snapperbay", -1.2, 160, WATER + 2.4 + 0.9)
 	-- Iris at the foot of Lighthouse Point, beside the boardwalk where its steps go up.
 	local iris = onSpot("lighthousepoint", 5, 118)
 	-- The board: washed up on the sand west of the Sea Stacks' lookout, near the water's edge.
