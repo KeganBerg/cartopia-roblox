@@ -60,7 +60,8 @@ return function(test)
 			names[RollOdds.AURA_NAMES[id] or id] = id
 		end
 		for _, t in RollOdds.SECRET_AURAS do
-			assert(#t.cars == 1 and t.x == 0 and t.luck > 1, `{t.id}: one aura, x 0, luck`)
+			-- (Barn finds' Rust Dust has no luck of its own until Kegan picks one, 2026-12-24.)
+			assert(#t.cars == 1 and t.x == 0 and (t.luck > 1 or t.id == "rustdust"), `{t.id}: one aura, x 0, luck`)
 			assert(not names[t.name], `{t.id}: named like event aura {names[t.name]}`)
 			for _, tier in RollOdds.AURA_TIERS do
 				assert(not table.find(tier.cars, t.cars[1]), `{t.id}: also rollable`)
