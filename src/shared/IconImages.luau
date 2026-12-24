@@ -22,6 +22,17 @@ return {
 	dialOffset = 4,
 	dialStep = 4,
 	dialFrames = 60,
+	-- The rank-up card's shields (client/Popups/RankUp), one per theme, badgeW x badgeH at
+	-- badgeAt[theme] in the picture (0 until uploaded).
+	badges = 119212406705339,
+	badgeW = 264,
+	badgeH = 330,
+	badgeAt = {
+		taxi = Vector2.new(2, 2),
+		courier = Vector2.new(270, 2),
+		chase = Vector2.new(2, 336),
+		cop = Vector2.new(270, 336),
+	},
 	at = {
 		coin = Vector2.new(2, 2),
 		bucks = Vector2.new(134, 2),
