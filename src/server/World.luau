@@ -22,6 +22,17 @@ local HubPlaza = if roblox
 local StuntPark = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StuntPark")) :: any
 	else nil
+-- New Year's Eve: the Countdown Tower on the fountain and the fireworks racks (Roblox only).
+local Fireworks = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fireworks")) :: any
+	else nil
+-- Captain Ivy's Treasure Hunt stand on the meadow by the east road (Roblox only: Roblox parts).
+local TreasureStand = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TreasureStand")) :: any
+	else nil
+local MeadowLand = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeadowLand")) :: any
+	else nil
 -- Car Soccer beside the hub (Roblox only: built from Roblox parts).
 local SoccerField = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
@@ -543,6 +554,14 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	if HubPlaza then
 		HubPlaza.build(hub, GROUND_TOP + 0.6, season, Vector3.new(1, 0, 1))
 	end
+	-- New Year's Eve (shared/Fireworks): the Countdown Tower stands on the fountain's crown (its
+	-- jet off while it does) and the racks on the grass round the square, until DRESS_TO.
+	if Fireworks and os.time() < Fireworks.DRESS_TO then
+		local dressed = Fireworks.dress(hub, GROUND_TOP + 0.6)
+		task.delay(math.max(1, Fireworks.DRESS_TO - os.time()), function()
+			Fireworks.undress(hub, dressed)
+		end)
+	end
 	-- The Lucky Roll machine in the old Sweet Treats stall slot (shared/RollMachine).
 	if RollMachine then
 		RollMachine.build(hub, GROUND_TOP + 0.6)
@@ -550,6 +569,17 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- The Trading Post in the old Turbo Parts stall slot (shared/TradingPost).
 	if TradingPost then
 		TradingPost.build(hub, GROUND_TOP + 0.6)
+	end
+	-- Captain Ivy's Treasure Hunt stand (shared/TreasureStand), on the lowest ground under its deck.
+	if TreasureStand and MeadowLand then
+		local st = TreasureStand.STAND
+		local low = math.huge
+		for dx = -10, 10, 5 do
+			for dz = -7, 7, 3.5 do
+				low = math.min(low, MeadowLand.groundTop(st.x + dx, st.z + dz, season))
+			end
+		end
+		TreasureStand.build(hub, MeadowLand.MEADOW_TOP + low)
 	end
 	-- The stunt park in the meadow off the hub's -x, +z corner (shared/StuntPark; scored by
 	-- client/StuntPark, its board kept by server/Stunts).

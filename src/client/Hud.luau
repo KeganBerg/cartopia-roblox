@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local Remote = require(script.Parent.Remote)
 local LiveDuels = require(script.Parent.LiveDuels)
 local Exploring = require(script.Parent.Exploring)
@@ -235,6 +236,8 @@ function Hud.start()
 		end)
 	end
 	function toast(text: string)
+		-- No "·" separators on screen (Kegan's rule): the web store's toasts use them ("4 collected · +320 coins").
+		text = (string.gsub(text, " · ", ", "))
 		if covered() then
 			hold(text)
 			return
@@ -977,7 +980,7 @@ function Hud.start()
 			elseif gpIn <= 600 then
 				text = `GP {HubEvents.clock(gpIn)}`
 			elseif s.cars and #s.cars > 0 and (s.fuel or 0) < data.RACE_FUEL then
-				local every = data.fuelRegenSeconds(s.level)
+				local every = TownFuel.regenSeconds(s)
 				local wait = math.max(0, every - math.floor((now() - (s.fuelUpdatedAt or now())) / 1000))
 				text, look = `⛽ {HubEvents.clock(wait + every * math.max(0, data.RACE_FUEL - (s.fuel or 0) - 1))}`, "navy"
 			elseif s.cars and #s.cars > 0 and (s.tutorial or 99) >= 99 and Daily.due(s) then
@@ -1056,7 +1059,7 @@ function Hud.start()
 		TownCamera.setFree(on)
 		if on and TownCamera.isFree() and camTips < 2 then
 			camTips += 1
-			toast(if UserInputService.TouchEnabled then "Pinch to zoom · two fingers to turn and tilt" else "WASD to fly · Space up, Shift down · Ctrl for speed")
+			toast(if UserInputService.TouchEnabled then "Pinch to zoom, two fingers to turn and tilt" else "WASD to fly, Space up, Shift down, Ctrl for speed")
 		end
 	end, { radius = 16, stroke = 3, drop = 5, soft = 4, dark = 0.3, gloss = 0.6 })
 	local NAVY_MID = Color3.fromHex("#2a426c")
@@ -1266,7 +1269,7 @@ function Hud.start()
 			end
 			Ui.setText(levelText, tostring(s.level))
 			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
-			speedo:SetAttribute("Tip", `Menu · {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
+			speedo:SetAttribute("Tip", `Menu: {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
 		end
 		-- (Held still while Lucky Roll's reel spins: Juice.money.)
 		local money = Juice.money(s)
@@ -1318,10 +1321,10 @@ function Hud.start()
 		fuelFill.Visible = s.fuel > 0
 		Ui.setText(fuelText, `{Ui.compact(s.fuel)}/{Ui.compact(cap)}`)
 		if s.fuel >= cap then
-			Ui.setText(fuelSub, `Fuel full · {data.fuelPerMin(s.level)}/min`)
+			Ui.setText(fuelSub, `Fuel full, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		else
-			local wait = math.max(0, data.fuelRegenSeconds(s.level) - math.floor((now() - s.fuelUpdatedAt) / 1000))
-			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s · {data.fuelPerMin(s.level)}/min`)
+			local wait = math.max(0, TownFuel.regenSeconds(s) - math.floor((now() - s.fuelUpdatedAt) / 1000))
+			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		end
 		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do

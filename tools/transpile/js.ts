@@ -226,8 +226,14 @@ export function localeString(n: number) {
 // are, so transpile.mjs wraps every condition whose type could be a number or string in this.
 export const __truthy = (v: unknown) => v !== undefined && v !== null && v !== false && v !== 0 && v !== '' && v === v
 
-// Timers only drive toasts and sounds in game code, which mean nothing on the server, so they never fire.
-export const setTimeout = (_fn: unknown, _ms?: number) => 0
+// Timers only drive toasts and sounds in game code. The server never waits on them, but while it runs a
+// player's action it can take the short ones (a toast a moment after the action, like "your car got a
+// flat tire") through timers.later and run them as the action ends (server/Towns). Otherwise they never fire.
+export const timers: { later?: (this: void, fn: () => void, ms: number) => void } = {}
+export const setTimeout = (fn: unknown, ms?: number) => {
+  if (timers.later) timers.later(fn as () => void, ms ?? 0)
+  return 0
+}
 export const clearTimeout = (_id?: unknown) => {}
 export const setInterval = (_fn: unknown, _ms?: number) => 0
 export const clearInterval = (_id?: unknown) => {}

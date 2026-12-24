@@ -407,7 +407,7 @@ end
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
 type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
-type Figure = { model: Model, bits: { Bit }, dog: { BasePart }, leash: BasePart, shown: boolean, near: boolean, k: number }
+type Figure = { model: Model, bits: { Bit }, dog: { BasePart }, leash: BasePart, shown: boolean, near: boolean, k: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
 export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
@@ -1192,7 +1192,28 @@ local function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { B
 		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(p.legs[i][2], 0, 0)
 		bones[7 + i] = torso * CFrame.new(s * SHOULDER.X * K, SHOULDER.Y * K, 0) * p.arms[i]
 	end
-	if near then
+	-- (A figure marked `still` by its owner, e.g. the Raceway's stand fans, only sends the pieces
+	-- whose bone moved since its last pose: a seated fan clapping moves its arms and head, not its
+	-- whole body. Moving fewer parts is the crowd's biggest cost.)
+	local last = fig.last
+	if fig.still and last and fig.shown and fig.near == near then
+		local moved = table.create(#bones, false)
+		local any = false
+		for i, b in bones do
+			if b ~= last[i] then
+				moved[i] = true
+				any = true
+			end
+		end
+		if any then
+			for _, b in fig.bits do
+				if moved[b.bone] and (near or not b.near) then
+					table.insert(list, b.part)
+					table.insert(cfs, bones[b.bone] * b.off)
+				end
+			end
+		end
+	elseif near then
 		for _, b in fig.bits do
 			table.insert(list, b.part)
 			table.insert(cfs, bones[b.bone] * b.off)
@@ -1210,6 +1231,9 @@ local function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { B
 	end
 	fig.near = near
 	fig.shown = true
+	if fig.still then
+		fig.last = bones
+	end
 	return bones
 end
 
@@ -1220,6 +1244,7 @@ local function hide(fig: Figure, list: { BasePart }, cfs: { CFrame })
 	end
 	fig.shown = false
 	fig.near = false
+	fig.last = nil
 	for _, b in fig.bits do
 		table.insert(list, b.part)
 		table.insert(cfs, HIDDEN)

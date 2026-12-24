@@ -3170,6 +3170,22 @@ ____exports.CARS = {
         skill = "nitro",
         likes = {"hq", "club", "garage"},
         colors = {"#0d0d10", "#1c1c22", "#2a2a30"}
+    },
+    {
+        id = "pdcruiser",
+        name = "Meridian PD Cruiser",
+        body = "pdcruiser",
+        price = 550000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 134,
+        grip = 122,
+        weight = 30,
+        skill = "torque",
+        likes = {"hq", "cityhall", "garage"},
+        colors = {"#14171c", "#1b3f8f", "#f4f6f8"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

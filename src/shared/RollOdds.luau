@@ -132,6 +132,8 @@ RollOdds.AURA_NAMES = {
 	ev_storm = "Storm",
 	ev_frost = "Frostbite",
 	ev_starfall = "Starfall",
+	ev_fireworks = "Fireworks 2027",
+	golddust = "Gold Dust",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -149,6 +151,7 @@ RollOdds.AURA_NAMES = {
 	staticfield = "Static",
 	lamplight = "Lamplight",
 	taillights = "Tail Lights",
+	wayfinder = "Wayfinder",
 }
 
 -- The machine's three kinds of roll.
@@ -249,7 +252,9 @@ end
 
 -- The weekly events' auras (shared/EventDefs: 1,500 points in a theme's week). Not in AURA_TIERS,
 -- so the machine never rolls them; tierOf still knows them, so they can be owned and worn.
-RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall" } } :: Tier
+-- ev_fireworks: watching a New Year's Eve fireworks show (shared/Fireworks, Kegan's pick
+-- 2026-12-23: cosmetic only, no extra luck).
+RollOdds.EVENT_AURAS = { id = "event", name = "Event", x = 0, color = "#ff8a3a", luck = 1, cars = { "ev_inferno", "ev_storm", "ev_frost", "ev_starfall", "ev_fireworks" } } :: Tier
 -- The Daily Rewards streak's aura (shared/LoginRewards.MILESTONES: 14 days in a row). Like the
 -- events' auras: never rolled, owned and worn like the others, no extra luck.
 RollOdds.STREAK_AURAS = { id = "streak", name = "Streak", x = 0, color = "#ff6a2a", luck = 1, cars = { "streakflame" } } :: Tier
@@ -283,6 +288,11 @@ RollOdds.SECRET_AURAS = {
 	{ id = "lamplight", name = "Lamplight", x = 0, color = "#ffc070", luck = 1.5, secret = true, cars = { "lamplight" } },
 	-- The Midnight Run's (Kegan picked the small secret bundle 2026-12-21: x1.5).
 	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
+	-- The Daily Treasure Hunt's (shared/TreasureHunt.MILESTONES: 25 chests found; Kegan approved
+	-- 2026-12-23, "Build it as planned": x1.5).
+	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },
+	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
+	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

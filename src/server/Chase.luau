@@ -39,9 +39,14 @@ export type Deps = {
 	plain: ((name: string) -> any)?,
 	ordered: ((name: string) -> any)?,
 	clock: () -> number,
+	-- The best PI among a player's own cars (Roblox only: the duty car's PI).
+	bestPI: ((userId: number) -> number)?,
 }
 
 type Live = { started: number, stars: number, starAt: number, five: number? }
+
+-- A player cop closing in on a wanted player: who, and how far the BUSTED bar's filled (0..1).
+type Bust = { cop: number, fill: number }
 
 export type State = {
 	deps: Deps,
@@ -53,10 +58,15 @@ export type State = {
 	mem: { [string]: { [number]: number } },
 	names: { [number]: string },
 	cache: { at: number, week: string, rows: { { id: number, name: string, secs: number } } }?,
+	-- Player cops: who's on duty, the busts closing in, when each cop was last paid (and for whom).
+	duty: { [number]: boolean },
+	busting: { [number]: Bust },
+	copPaid: { [number]: number },
+	pairPaid: { [string]: number },
 }
 
 function Server.new(deps: Deps): State
-	return { deps = deps, records = {}, live = {}, lastPaid = {}, notes = 0, mem = {}, names = {}, cache = nil }
+	return { deps = deps, records = {}, live = {}, lastPaid = {}, notes = 0, mem = {}, names = {}, cache = nil, duty = {}, busting = {}, copPaid = {}, pairPaid = {} }
 end
 
 local function key(userId: number): string
@@ -98,6 +108,9 @@ local function write(self: State, userId: number, r: any)
 				title = math.max(o.title, r.title),
 				best5 = math.max(o.best5, r.best5),
 				car = if o.car or r.car then true else nil,
+				arrests = math.max(o.arrests, r.arrests),
+				topCop = if o.topCop or r.topCop then true else nil,
+				cruiser = if o.cruiser or r.cruiser then true else nil,
 			}
 		end)
 	end)
@@ -196,6 +209,125 @@ function Server.forget(self: State, userId: number)
 	self.live[userId] = nil
 	self.records[userId] = nil
 	self.lastPaid[userId] = nil
+	self.duty[userId] = nil
+	self.busting[userId] = nil
+	self.copPaid[userId] = nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- Player cops. The server sees every player's car (they're avatars), so it judges these busts
+-- itself: a cop beside a wanted player who's nearly stopped fills the BUSTED bar.
+
+-- Goes on (or off) duty. Never while wanted.
+function Server.duty(self: State, userId: number, on: boolean): boolean
+	if on and self.live[userId] then
+		return false
+	end
+	self.duty[userId] = if on then true else nil
+	if not on then
+		for target, b in self.busting do
+			if b.cop == userId then
+				self.busting[target] = nil
+			end
+		end
+	end
+	return true
+end
+
+export type Car = { id: number, x: number, z: number, speed: number }
+
+-- One step of the busts: `cops` on duty and in their car, `wanted` players' cars (all with their
+-- speed in studs a second). Returns the busts that filled ({ cop, target }); self.busting holds
+-- the bars still filling.
+function Server.watch(self: State, cops: { Car }, wanted: { Car }, dt: number): { { cop: number, target: number } }
+	local done = {}
+	local now = self.deps.clock()
+	local near2 = Chase.BUST_NEAR * Chase.BUST_NEAR
+	for _, w in wanted do
+		local c = self.live[w.id]
+		local best, bestD = nil, math.huge
+		if c and now - c.started >= Chase.ARREST_MIN then
+			for _, cop in cops do
+				if cop.id ~= w.id and self.duty[cop.id] and not self.live[cop.id] then
+					local dx, dz = cop.x - w.x, cop.z - w.z
+					local d2 = dx * dx + dz * dz
+					if d2 < near2 and d2 < bestD then
+						best, bestD = cop.id, d2
+					end
+				end
+			end
+		end
+		local b = self.busting[w.id]
+		if best and w.speed < Chase.BUST_SPEED then
+			if not b or b.cop ~= best then
+				b = { cop = best, fill = if b then b.fill else 0 }
+				self.busting[w.id] = b
+			end
+			local bb = b :: Bust
+			bb.fill = math.min(1, bb.fill + dt / Chase.BUST_TIME)
+			if bb.fill >= 1 then
+				self.busting[w.id] = nil
+				table.insert(done, { cop = bb.cop, target = w.id })
+			end
+		elseif b then
+			b.fill -= dt / Chase.BUST_TIME * 1.5
+			if b.fill <= 0 or not c then
+				self.busting[w.id] = nil
+			end
+		end
+	end
+	-- (Bars for players no longer wanted go.)
+	for id in self.busting do
+		if not self.live[id] then
+			self.busting[id] = nil
+		end
+	end
+	return done
+end
+
+export type Arrest = { coins: number, xp: number, gems: number, stars: number, name: string, title: string?, car: string?, paid: boolean }
+
+-- A cop's bust of a wanted player: the wanted player's chase ends busted, and the cop is paid half
+-- its bounty (at most once per ARREST_GAP, and per PAIR_GAP for the same player). Nil if it isn't
+-- a bust the server takes.
+function Server.arrest(self: State, copId: number, targetId: number, level: number, name: string): Arrest?
+	local c = self.live[targetId]
+	if not c or not self.duty[copId] or copId == targetId then
+		return nil
+	end
+	local stars = c.stars
+	Server.busted(self, targetId)
+	self.busting[targetId] = nil
+	local now = self.deps.clock()
+	local pair = `{copId}:{targetId}`
+	if now - (self.copPaid[copId] or -math.huge) < Chase.ARREST_GAP or now - (self.pairPaid[pair] or -math.huge) < Chase.PAIR_GAP then
+		return { coins = 0, xp = 0, gems = 0, stars = stars, name = name, paid = false }
+	end
+	local pay = Chase.copPay(stars, level)
+	local rec, title = Chase.arrest(Server.record(self, copId))
+	local car: string? = nil
+	if Chase.cruiserDue(rec) and self.deps.data.carDef(Chase.CRUISER) then
+		car = Chase.CRUISER
+	end
+	if not self.deps.pay(copId, { coins = pay.coins, xp = pay.xp, gems = 0, car = car }) then
+		return { coins = 0, xp = 0, gems = 0, stars = stars, name = name, paid = false }
+	end
+	if car then
+		rec.cruiser = true
+	end
+	self.copPaid[copId] = now
+	self.pairPaid[pair] = now
+	write(self, copId, rec)
+	return {
+		coins = pay.coins,
+		xp = self.deps.data.xpGain(level, pay.xp),
+		gems = 0,
+		stars = stars,
+		name = name,
+		title = if title then Chase.COP_TITLE else nil,
+		car = car,
+		paid = true,
+	}
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -285,10 +417,12 @@ end
 -- Roblox only: the remote, the titles and the board's sign.
 
 local TITLE_COLORS = { { "#7fd4ff", "#062a4a" }, { "#ff5b6b", "#3a0008" } }
+local COP_COLORS = { "#ffffff", "#123a9c" }
 
--- The chase title over the player's head (shared/HeadTitles "ChaseTitle"): their best one.
-local function showTitle(player: Player, idx: number)
-	local name = if idx > 0 then Chase.TITLES[idx] else nil
+-- The chase title over the player's head (shared/HeadTitles "ChaseTitle"): their best getaway
+-- title, or TOP COP while they're on duty (or if it's the only one they have).
+local function showTitle(player: Player, idx: number, cop: boolean?)
+	local name = if cop then Chase.COP_TITLE elseif idx > 0 then Chase.TITLES[idx] else nil
 	player:SetAttribute("ChaseTitle", name)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -321,7 +455,7 @@ local function showTitle(player: Player, idx: number)
 	end
 	local label = (gui :: any):FindFirstChild("Text") :: TextLabel?
 	if label then
-		local c = TITLE_COLORS[idx] or TITLE_COLORS[1]
+		local c = if cop then COP_COLORS else TITLE_COLORS[idx] or TITLE_COLORS[1]
 		label.Text = name
 		label.TextColor3 = Color3.fromHex(c[1])
 		label.TextStrokeColor3 = Color3.fromHex(c[2])
@@ -403,6 +537,39 @@ function Server.buildSign(parent: Instance): BasePart?
 		glow.Parent = lens
 	end
 	part(m, "BarBase", Vector3.new(W - 1.6, 0.25, 1.1), base * CFrame.new(0, mid + H / 2 + 0.25, 0), DARK, Enum.Material.Metal)
+	-- A plaque between the posts under the board: the police are hiring.
+	local plaque = part(m, "Plaque", Vector3.new(W - 1.6, LIFT - 0.9, 0.3), base * CFrame.new(0, 0.5 + (LIFT - 0.9) / 2 + 0.35, -0.05), "#123a9c", Enum.Material.SmoothPlastic)
+	plaque.CastShadow = false
+	do
+		local pg = Instance.new("SurfaceGui")
+		pg.Name = "Hiring"
+		pg.Face = Enum.NormalId.Front
+		pg.CanvasSize = Vector2.new(520, 100)
+		pg.LightInfluence = 0
+		pg.MaxDistance = 300
+		pg.Parent = plaque
+		local top = Instance.new("TextLabel")
+		top.Name = "Head"
+		top.BackgroundTransparency = 1
+		top.Position = UDim2.fromOffset(0, 6)
+		top.Size = UDim2.new(1, 0, 0, 50)
+		top.Font = Enum.Font.LuckiestGuy
+		top.TextScaled = true
+		top.TextColor3 = Color3.new(1, 1, 1)
+		top.TextStrokeTransparency = 0.4
+		top.Text = "🚓 POLICE WANTED"
+		top.Parent = pg
+		local sub = Instance.new("TextLabel")
+		sub.Name = "Sub"
+		sub.BackgroundTransparency = 1
+		sub.Position = UDim2.fromOffset(0, 58)
+		sub.Size = UDim2.new(1, 0, 0, 34)
+		sub.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+		sub.TextScaled = true
+		sub.TextColor3 = Color3.fromHex("#dfe8ff")
+		sub.Text = "Go on duty at the door. Bust wanted drivers for 💰"
+		sub.Parent = pg
+	end
 	-- The gold star badge over the middle.
 	local badge = part(m, "Badge", Vector3.new(0.4, 3.2, 3.2), base * CFrame.new(0, mid + H / 2 + 2.3, -0.1) * CFrame.Angles(0, math.pi / 2, 0), "#ffc531", Enum.Material.Metal)
 	badge.Shape = Enum.PartType.Cylinder
@@ -507,8 +674,77 @@ end
 
 Server.drawBoard = drawBoard
 
+-- The police station's door and the kerb in front of it, in world space: where GO ON DUTY's
+-- prompt stands, and where the duty car pulls up (on the avenue, along it).
+local function station(): (Vector3?, CFrame?)
+	local CityServices = require(Shared:WaitForChild("CityServices")) :: any
+	local Metro = require(Shared:WaitForChild("Metro")) :: any
+	for _, b in CityServices.buildings() do
+		if b.id == "police" then
+			local frontU = b.u + b.front
+			local dx, dz = Metro.toWorld(frontU + 2.5, b.v)
+			-- The avenue's near lane: its middle line 40 past the station's front, the lane 7 in.
+			local cx, cz = Metro.toWorld(frontU + 33, b.v)
+			local ax, az = Metro.toWorld(frontU + 33, b.v + 1)
+			local dir = Vector3.new(ax - cx, 0, az - cz).Unit
+			local at = Vector3.new(cx, b.y - 0.4, cz)
+			return Vector3.new(dx, b.y + 3.5, dz), CFrame.lookAt(at, at + dir)
+		end
+	end
+	return nil, nil
+end
+
+-- The duty car: the city's police car (tools/servicecars "svc:police"), its light bar's two lamps
+-- added (client/CopCars flashes them), driving at least as well as the cop's own best car.
+local function dutyCar(self: State, player: Player): Model?
+	local GetIn = require(script.Parent:WaitForChild("GetIn")) :: any
+	local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
+	local kind = nil
+	for _, k in ServiceFleet.KINDS do
+		if k.model == "svc:police" then
+			kind = k
+		end
+	end
+	if not kind then
+		return nil
+	end
+	local m = GetIn.build({ model = kind.model, color = kind.color or "#1a1a1a" })
+	if not m then
+		return nil
+	end
+	local best = 0
+	local f = self.deps.bestPI
+	if f then
+		best = f(player.UserId)
+	end
+	m:SetAttribute("PI", math.max(Chase.COP_PI, best))
+	m:SetAttribute("Police", true)
+	-- (Built at the models' own size, model units x 10: Drive scales it to the traffic's.)
+	local bar, u = kind.bar, 10
+	for _, sd in { -1, 1 } do
+		local lamp = Instance.new("Part")
+		lamp.Name = "Flash"
+		lamp.Material = Enum.Material.Neon
+		lamp.Color = Color3.fromHex(if sd < 0 then bar.left else bar.right)
+		lamp.Size = Vector3.new((bar.w / 2 - 0.02) * u, 0.05 * u, (bar.d + 0.012) * u)
+		lamp.Transparency = 1
+		lamp.CastShadow = false
+		lamp.CFrame = m:GetPivot() * CFrame.new(sd * bar.w / 4 * u, (bar.y + 0.002) * u, bar.z * u)
+		local glow = Instance.new("PointLight")
+		glow.Color = lamp.Color
+		glow.Range = 16
+		glow.Brightness = 2.5
+		glow.Enabled = false
+		glow.Parent = lamp
+		lamp.Parent = m
+	end
+	return m
+end
+
 function Server.attach(self: State, remotes: Instance, world: Instance?)
 	local Players = game:GetService("Players")
+	local wantedFlag: (Player) -> ()
+	local offDuty: (Player) -> ()
 	local event = Instance.new("RemoteEvent")
 	event.Name = "Chase"
 	event.Parent = remotes
@@ -532,6 +768,182 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 		end
 	end)
 	local last: { [number]: number } = {}
+	-- Everyone sees who's wanted (their stars) and who's on duty (client/Police, client/CopHud).
+	wantedFlag = function(player: Player)
+		local c = self.live[player.UserId]
+		local was = player:GetAttribute("Wanted")
+		local now = if c then c.stars else nil
+		if was ~= now then
+			player:SetAttribute("Wanted", now)
+		end
+	end
+	local function titleNow(player: Player)
+		local r = self.records[player.UserId]
+		if not r then
+			return
+		end
+		local idx = Chase.titleOf(r)
+		showTitle(player, idx, r.topCop == true and (self.duty[player.UserId] == true or idx == 0))
+	end
+	offDuty = function(player: Player)
+		local uid = player.UserId
+		if not self.duty[uid] then
+			return
+		end
+		Server.duty(self, uid, false)
+		player:SetAttribute("OnDuty", nil)
+		player:SetAttribute("Busting", nil)
+		local character = player.Character
+		local car = character and character:FindFirstChild("Car")
+		if car then
+			-- (Its lamps stop: client/CopCars only flashes an on-duty driver's.)
+			car:SetAttribute("Police", nil)
+		end
+		titleNow(player)
+	end
+	local function onDuty(player: Player): (boolean, string?)
+		local uid = player.UserId
+		local GetIn = require(script.Parent:WaitForChild("GetIn")) :: any
+		local Drive = require(script.Parent:WaitForChild("Drive")) :: any
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local door, kerb = station()
+		if not (character and humanoid and root and door and kerb) or humanoid.Health <= 0 then
+			return false, nil
+		end
+		if self.live[uid] then
+			return false, "wanted"
+		end
+		if GetIn.racing(player) or Drive.isDriving(player) or (root.Position - door).Magnitude > Chase.DUTY_NEAR + 8 then
+			return false, nil
+		end
+		local m = dutyCar(self, player)
+		if not m then
+			return false, nil
+		end
+		Server.duty(self, uid, true)
+		-- Sat at the wheel at the kerb, nose along the avenue (Drive turns the car to the avatar).
+		local up = humanoid.HipHeight + root.Size.Y / 2
+		root.AssemblyLinearVelocity = Vector3.zero
+		character:PivotTo(kerb + Vector3.new(0, up + 0.1, 0))
+		Drive.set(player, m)
+		player:SetAttribute("OnDuty", true)
+		titleNow(player)
+		return true, nil
+	end
+	-- GO ON DUTY: a prompt at the station's door (E on a keyboard, a tap on phones, X on a pad).
+	task.spawn(function()
+		local door = station()
+		if not door then
+			return
+		end
+		local spot = Instance.new("Part")
+		spot.Name = "PoliceDuty"
+		spot.Anchored = true
+		spot.CanCollide = false
+		spot.CanQuery = false
+		spot.CanTouch = false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(2, 2, 2)
+		spot.CFrame = CFrame.new(door)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "Duty"
+		prompt.ActionText = "Go on duty"
+		prompt.ObjectText = "Meridian PD"
+		prompt.HoldDuration = 0.4
+		prompt.MaxActivationDistance = Chase.DUTY_NEAR
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = spot
+		spot.Parent = world or workspace
+		prompt.Triggered:Connect(function(player: Player)
+			local ok, why = onDuty(player)
+			if not ok and why == "wanted" then
+				event:FireClient(player, "note", "wanted")
+			end
+		end)
+	end)
+	-- The busts, five times a second: every on-duty cop at the wheel of their duty car against every
+	-- wanted player's car. Off duty when out of the car (or in another) or gone past the city.
+	task.spawn(function()
+		local level = function(uid: number): number
+			local lv = 1
+			pcall(function()
+				lv = tonumber(self.deps.towns:save(uid).level) or 1
+			end)
+			return lv
+		end
+		local seen: { [number]: boolean } = {}
+		while true do
+			local dt = task.wait(0.2)
+			local cops, wanted = {}, {}
+			local byId: { [number]: Player } = {}
+			for _, player in Players:GetPlayers() do
+				local uid = player.UserId
+				byId[uid] = player
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local car = character and character:FindFirstChild("Car")
+				if self.duty[uid] then
+					local inCity = root and CityStreets.at(root.Position.X, root.Position.Z, Chase.GIVE_UP)
+					if not (root and car and car:GetAttribute("Police") == true and inCity) then
+						offDuty(player)
+						if root and car and not inCity then
+							event:FireClient(player, "note", "left")
+						end
+					else
+						local v = root.AssemblyLinearVelocity
+						table.insert(cops, { id = uid, x = root.Position.X, z = root.Position.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude })
+					end
+				end
+				if self.live[uid] and root then
+					local v = root.AssemblyLinearVelocity
+					table.insert(wanted, { id = uid, x = root.Position.X, z = root.Position.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude })
+				end
+				wantedFlag(player)
+			end
+			if #cops == 0 and next(self.busting) == nil and next(seen) == nil then
+				continue
+			end
+			for _, done in Server.watch(self, cops, wanted, dt) do
+				local cop, target = byId[done.cop], byId[done.target]
+				if cop and target then
+					local got = Server.arrest(self, done.cop, done.target, level(done.cop), target.DisplayName)
+					if got then
+						event:FireClient(target, "busted", cop.DisplayName)
+						self.notes += 1
+						cop:SetAttribute("CopPrize", `{self.notes}|{game:GetService("HttpService"):JSONEncode(got)}`)
+						if got.title then
+							titleNow(cop)
+						end
+						wantedFlag(target)
+					end
+				end
+			end
+			-- The bars as they fill: on the wanted player (their BUSTED meter) and the cop (BUSTING).
+			local filling: { [number]: boolean } = {}
+			for target, b in self.busting do
+				local tp, cp = byId[target], byId[b.cop]
+				if tp and cp then
+					tp:SetAttribute("BustBy", b.fill)
+					cp:SetAttribute("Busting", b.fill)
+					cp:SetAttribute("BustingName", tp.DisplayName)
+					filling[target] = true
+					filling[b.cop] = true
+				end
+			end
+			for uid in seen do
+				if not filling[uid] then
+					local p = byId[uid]
+					if p then
+						p:SetAttribute("BustBy", nil)
+						p:SetAttribute("Busting", nil)
+					end
+				end
+			end
+			seen = filling
+		end
+	end)
 	event.OnServerEvent:Connect(function(player: Player, op: any, n: any)
 		local uid = player.UserId
 		local now = os.clock()
@@ -558,7 +970,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 				self.notes += 1
 				player:SetAttribute("ChasePrize", `{self.notes}|{game:GetService("HttpService"):JSONEncode(got)}`)
 				if got.title then
-					showTitle(player, Chase.titleOf(Server.record(self, uid)))
+					titleNow(player)
 				end
 				if got.stars >= Chase.MAX then
 					self.cache = nil
@@ -577,21 +989,24 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 			Server.busted(self, uid)
 		elseif op == "stop" then
 			Server.stop(self, uid)
+		elseif op == "offduty" then
+			offDuty(player)
 		end
+		wantedFlag(player)
 	end)
 	local function join(player: Player)
 		player.CharacterAdded:Connect(function()
 			task.defer(function()
 				local r = self.records[player.UserId]
 				if r and player.Parent then
-					showTitle(player, Chase.titleOf(r))
+					titleNow(player)
 				end
 			end)
 		end)
 		task.spawn(function()
-			local r = Server.record(self, player.UserId)
+			Server.record(self, player.UserId)
 			if player.Parent then
-				showTitle(player, Chase.titleOf(r))
+				titleNow(player)
 			end
 		end)
 	end

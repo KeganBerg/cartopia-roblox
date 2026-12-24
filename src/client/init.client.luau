@@ -11,6 +11,8 @@ end)
 require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 -- Roblox-only boosts to the web game's odds and gifts (shared/Generous), so the odds shown match the server's.
 require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
+-- The same town fuel rebalance as the server (shared/TownFuel): refill rate and tank size on screen.
+require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")))
 
 -- The player's settings first (graphics, reduce motion and flashing), so everything after starts with them.
 require(script.Prefs)
@@ -152,6 +154,8 @@ require(script.Flight).run()
 require(script.Trials).start()
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()
+-- New Year's Eve fireworks over the Hub: the show, the countdown, the tower's board (client/Fireworks).
+require(script.Fireworks).start()
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
 -- The city's streets, the Raceway's stands, the farm animals and the places under the world (client/PlaceSounds).

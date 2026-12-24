@@ -566,6 +566,35 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.2, colors = { "#ffffff", "#9fd3ff", "#ffd54f" } },
 	},
+	-- The Explorer's Book's (shared/ExplorerBook BOOK, Kegan's OK 2026-12-23: x2 luck while worn):
+	-- Wayfinder. A brass compass rose turning slowly at your feet, its four points glowing on your
+	-- head, gold map-dust twinkling round you and two teal routes looping round like lines drawn
+	-- on a chart.
+	wayfinder = {
+		colors = { "#fff3c4", "#3fd0c9", "#7a5a1e" },
+		blurb = "Wayfinder: a brass compass rose turning at your feet, gold map-dust and teal routes round you",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0.3, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.5, colors = { "#ffe082", "#3fd0c9" }, locked = true },
+			-- The rose itself: a slow-turning star of light lying flat under you.
+			{ at = V(0, FEET + 0.12, 0), tex = STAR, rate = 1.2, life = { 1.8, 2.2 }, speed = { 0.01, 0.01 }, size = { 5.2, 5.6 }, light = 0.75, colors = { "#fff3c4", "#e3b54a" }, locked = true, flat = true, spin = 12 },
+			-- Gold map-dust, drifting up and twinkling.
+			{ at = V(0, -0.6, 0), tex = STAR, rate = 6, life = { 1.2, 1.8 }, speed = { 0.4, 1 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffd54f" } },
+			flatRing(FEET + 0.06, 2.8, { "#fff3c4", "#c9962e" }, 0.9),
+			disc({ "#3fd0c9" }, 8, 0.45),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3.1, width = 0.22, colors = { "#fff3c4", "#7a5a1e" }, spin = 0.2 },
+			{ y = FEET + 0.05, r = 1.9, width = 0.12, colors = { "#3fd0c9", "#e3b54a" }, spin = -0.35 },
+		},
+		crown = { n = 4, r = 0.8, colors = { "#fff3c4", "#3fd0c9" } },
+		orbits = {
+			{ n = 2, r = 2.6, y = 0.4, speed = 0.55, tilt = 16, emit = comet({ "#e6fffd", "#3fd0c9" }, 0.8, 0.9) },
+			{ n = 1, r = 2.1, y = -0.8, speed = -0.7, tilt = -12, emit = comet({ "#fff3c4", "#ffd54f" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 70, width = 1.2, colors = { "#fff3c4", "#3fd0c9" } } },
+		trail = { width = 3.4, life = 1.3, colors = { "#fff3c4", "#3fd0c9", "#7a5a1e" } },
+	},
 	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
 	-- at 1,500 points. Never rolled.
 	-- Hollow Pines Funland's prize (shared/RollOdds.SECRET_AURAS: x2 luck while worn): a ring of
@@ -654,6 +683,53 @@ Auras.LOOKS = {
 		},
 		orbits = { { n = 2, r = 2.8, y = 0.2, speed = 0.4, tilt = 24, emit = comet({ "#ffe6a0", "#a64dff" }, 0.9, 0.9) } },
 		trail = { width = 3.2, life = 1, colors = { "#ffe6a0", "#a64dff" } },
+	},
+	-- New Year's Eve (shared/Fireworks): watching a fireworks show. Little rockets climb from the
+	-- feet and burst over the head in every colour, gold glitter drifting down.
+	ev_fireworks = {
+		colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" },
+		blurb = "New Year 2027: rockets bursting over your head",
+		icon = STAR,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 4, life = { 0.55, 0.7 }, speed = { 9, 11 }, spread = 10, size = { 0.35, 0.15 }, accel = V(0, -8, 0), light = 1, colors = { "#fff4c2", "#ffb02e" } },
+			{ at = V(0, 4.6, 0), tex = STAR, rate = 18, life = { 0.8, 1.2 }, speed = { 2.5, 4 }, spread = 180, size = { 0.45, 0.45 }, sizeKeys = TWINKLE, drag = 1.6, light = 1, colors = { "#ff4d6d", "#ffd54a", "#4dc3ff", "#b388ff", "#7cff9a" } },
+			{ at = V(0, 4.2, 0), tex = SPARK, rate = 8, life = { 1.6, 2.2 }, speed = { 0.4, 1.2 }, spread = 180, size = { 0.3, 0.1 }, accel = V(0, -2.5, 0), drag = 0.8, light = 0.9, colors = { "#fff1b8", "#ffc24a" } },
+			flatRing(FEET + 0.06, 2.4, { "#ffd54a", "#ff4d9a" }, 0.8),
+			disc({ "#7c4dff" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.4, width = 0.3, colors = { "#ffd54a", "#ff4d9a" }, spin = 0.3 },
+			{ y = 0.4, r = 2.7, width = 0.14, colors = { "#4dc3ff", "#b388ff" }, tilt = 26, spin = 0.5 },
+		},
+		crown = { n = 5, r = 0.8, colors = { "#ff4d6d", "#ffd54a", "#7cff9a", "#4dc3ff", "#b388ff" } },
+		orbits = {
+			{ n = 3, r = 2.5, y = 0.4, speed = 0.6, tilt = 26, emit = comet({ "#fff1b8", "#ff4d9a" }, 0.8, 1) },
+		},
+		trail = { width = 3, life = 0.9, colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" } },
+	},
+	-- The Daily Treasure Hunt's (shared/TreasureHunt: 25 chests found; RollOdds.SECRET_AURAS x1.5):
+	-- a treasure hunter's gold. Gold dust swirls up round the body and drifts down glinting, a
+	-- ring of coins turns at the feet and little gold stars circle like a compass.
+	golddust = {
+		colors = { "#fff3b0", "#ffcf4a", "#b8860b" },
+		blurb = "The treasure hunter's gold: swirling gold dust and glinting coins",
+		icon = STAR,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 16, life = { 1.4, 2 }, speed = { 1.5, 3 }, spread = 40, size = { 0.35, 0.1 }, accel = V(0, 1.6, 0), drag = 0.5, light = 1, colors = { "#fff6c8", "#ffcf4a" } },
+			{ at = V(0, 3.4, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffd54a" } },
+			{ at = V(0, FEET + 0.1, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0.2 }, spread = 0, size = { 2.4, 3.6 }, light = 0.6, colors = { "#ffcf4a" }, fade = { 0.6, 0.8, 0.9, 1 } },
+			flatRing(FEET + 0.06, 2.5, { "#fff3b0", "#ffb300" }, 0.9),
+			disc({ "#ffcf4a" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.5, width = 0.32, colors = { "#fff3b0", "#d79a12" }, spin = 0.25 },
+			{ y = 0.2, r = 2.6, width = 0.14, colors = { "#ffe27a", "#b8860b" }, tilt = 20, spin = -0.4 },
+		},
+		crown = { n = 4, r = 0.75, colors = { "#fff3b0", "#ffcf4a" } },
+		orbits = {
+			{ n = 4, r = 2.4, y = 0.6, speed = 0.45, tilt = 14, emit = comet({ "#fff6c8", "#ffb300" }, 0.7, 1) },
+		},
+		trail = { width = 2.8, life = 1, colors = { "#fff3b0", "#ffcf4a", "#b8860b" } },
 	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.

@@ -57,6 +57,8 @@ CityMapUi.EDGE = 10 -- from the screen's right edge, as the HUD's other top-righ
 -- Police cars chasing you (client/Police): where they are, drawn on the minimap as red and blue
 -- dots with a white edge.
 CityMapUi.dots = nil :: (() -> { Vector3 })?
+-- Wanted players, for a player on duty as police (client/Police.wantedDots): gold stars.
+CityMapUi.stars = nil :: (() -> { Vector3 })?
 
 -- The map's colours: light streets between blocks tinted by their part of town, darker buildings.
 local LAND = "#d3e1c6"
@@ -618,6 +620,7 @@ function CityMapUi.start(ctx: any)
 
 	-- The police dots (CityMapUi.dots): a pool of small discs, split red and blue, on the canvas.
 	local pool: { Frame } = {}
+	local starPool: { TextLabel } = {}
 	local function copDots(on: Instance)
 		local f = CityMapUi.dots
 		local list = if f then f() else {}
@@ -637,6 +640,28 @@ function CityMapUi.start(ctx: any)
 		end
 		for i = #list + 1, #pool do
 			pool[i].Visible = false
+		end
+		-- Wanted players (for a cop): gold stars that pulse.
+		local g = CityMapUi.stars
+		local wanted = if g then g() else {}
+		local pulse = 1 + 0.15 * math.sin(os.clock() * 8)
+		for i, p in wanted do
+			local st = starPool[i]
+			if not st then
+				st = Ui.text({ Name = "Wanted", Text = "★", TextSize = 24, Body = true, Weight = "heavy", TextColor3 = Color3.fromHex("#ffcc33"), Stroke = 2.5, StrokeColor = Color3.fromHex("#10131c"), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), ZIndex = 15, Parent = on })
+				Ui.new("UIScale", { Parent = st })
+				starPool[i] = st
+			end
+			local x, y = M.fromWorld(p.X, p.Z)
+			st.Position = UDim2.fromOffset(math.floor(x * S + 0.5), math.floor(y * S + 0.5))
+			local sc = st:FindFirstChildOfClass("UIScale")
+			if sc then
+				sc.Scale = pulse
+			end
+			st.Visible = true
+		end
+		for i = #wanted + 1, #starPool do
+			starPool[i].Visible = false
 		end
 	end
 
