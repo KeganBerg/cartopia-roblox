@@ -136,11 +136,11 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("ShopGlass", "Block", ga, 2.2 + 5, -0.1, gw, 10, 0.3, "#a9d7e6", "Glass", { lod = "both", t = 0.55, solid = true })
 		put("Mullion", "Block", ga, 7.2, -0.25, 0.35, 10, 0.4, trim, "Wood", { lod = "near" })
 		put("GlassHead", "Block", ga, 12.35, -0.3, gw, 0.5, 0.6, trim, "Wood", { lod = "near" })
-		put("DoorPost", "Block", sx * 3.2, 6, -0.3, 0.5, 12, 0.7, trim, "Wood", { lod = "near" })
+		put("DoorPost", "Block", sx * 3.2, 6, -0.3, 0.5, 12, 0.8, trim, "Wood", { lod = "near" })
 	end
 	put("Transom", "Block", 0, 11.2, -0.1, 6, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
 	put("DoorHead", "Block", 0, 12.35, -0.3, 6.9, 0.5, 0.6, trim, "Wood", { lod = "near" })
-	put("Fascia", "Block", 0, (12.6 + H1) / 2, -0.35, W, H1 - 12.6, 0.9, wall, "WoodPlanks", { lod = "both", solid = true })
+	put("Fascia", "Block", 0, (12.6 + H1 - 0.05) / 2, -0.35, W - 0.1, H1 - 12.65, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 	local sw = math.min(W - 3, 3 + #shop.name * 1.05)
 	put("ShopSign", "Block", 0, 14.5, -0.95, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = shop.font, ts = "none", glow = true })
 	put("SignFrame", "Block", 0, 14.5, -0.85, sw + 0.6, 3.3, 0.2, trim, "Wood", { lod = "near" })
@@ -153,8 +153,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		for k = 0, n - 1 do
 			local a = sx * (g0 + (k + 0.5) * sw2)
 			local c = stripes[k % 2 + 1]
-			put("Awning", "Block", a, 11.45, -2.55, sw2 + 0.02, 0.2, 5.3, c, "Fabric", { lod = if k % 2 == 0 then "both" else "near", rx = -0.31 })
-			put("Valance", "Block", a, 9.95, -5.05, sw2 + 0.02, 0.8, 0.12, c, "Fabric", { lod = "fine" })
+			-- (The odd stripes a touch thicker, so neighbours never share a face and flicker.)
+			local odd = k % 2 == 1
+			put("Awning", "Block", a, 11.45, -2.55, if odd then sw2 else sw2 + 0.04, if odd then 0.24 else 0.2, 5.3, c, "Fabric", { lod = if odd then "near" else "both", rx = -0.31 })
+			put("Valance", "Block", a, 9.95, -5.05, if odd then sw2 else sw2 + 0.04, 0.8, if odd then 0.16 else 0.12, c, "Fabric", { lod = "fine" })
 		end
 		put("AwningArm", "Block", sx * (g1 - 0.2), 11.2, -2.6, 0.15, 0.15, 5.4, "#3a3a3a", "Metal", { lod = "fine", rx = 0.18 })
 	end
@@ -190,7 +192,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 			put("UpperWall", "Block", (a0 + a1) / 2, (sill + head) / 2, -0.2, a1 - a0, head - sill, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 		end
 	end
-	put("Balcony", "Block", 0, H1 - 0.3, -2.3, W - 1, 0.6, 4.6, "#a77b4f", "WoodPlanks", { lod = "both", solid = true })
+	put("Balcony", "Block", 0, H1 - 0.25, -2.3, W - 1, 0.6, 4.6, "#a77b4f", "WoodPlanks", { lod = "both", solid = true })
 	put("BalconyRail", "Block", 0, H1 + 3.2, -4.45, W - 1, 0.3, 0.3, trim, "Wood", { lod = "near", solid = true })
 	put("BalconyRail", "Block", 0, H1 + 0.6, -4.45, W - 1, 0.25, 0.25, trim, "Wood", { lod = "fine" })
 	for _, sx in { -1, 1 } do
@@ -222,7 +224,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	put("GableVentIn", "Cylinder", 0, EAVE + rise * 0.42, -0.72, 0.2, 1.8, 1.8, "#3d4a52", "Wood", { lod = "fine", ry = HALF_PI })
 	-- Two windows in the back of the upper storey.
 	for _, a in { -W / 4, W / 4 } do
-		put("BackGlass", "Block", a, H1 + 5.5, D + 0.85, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
+		put("BackGlass", "Block", a, H1 + 5.5, D + 0.88, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
 		put("BackFrame", "Block", a, H1 + 5.5, D + 0.9, 4.2, 5.8, 0.1, trim, "Wood", { lod = "near" })
 	end
 	-- Each shop's own touch out front or on top.
@@ -268,6 +270,9 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		end
 	elseif x == "chimes" then
 		-- Shell wind chimes hung from the awning's arm.
+		-- (A bar for the cords, on an arm out from the wall.)
+		put("ChimeArm", "Block", -W / 2 + 4.05, 10.35, -2.2, 0.2, 0.2, 4.6, "#6b4a2c", "Wood", { lod = "fine" })
+		put("ChimeBar", "Block", -W / 2 + 4.05, 10.35, -4.4, 2.8, 0.2, 0.2, "#6b4a2c", "Wood", { lod = "fine" })
 		for k = 0, 3 do
 			local a = -W / 2 + 3 + k * 0.7
 			put("ChimeCord", "Block", a, 9.4, -4.4, 0.06, 1.6, 0.06, "#f4f1ea", "SmoothPlastic", { lod = "fine" })
@@ -281,6 +286,11 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 			for _, e in { -1, 1 } do
 				put("CafeChair", "Block", a + e * 2.2, 1.5, -6.4, 1.5, 0.25, 1.5, "#2f7d8c", "SmoothPlastic", { lod = "near" })
 				put("CafeChairBack", "Block", a + e * 2.9, 2.5, -6.4, 0.2, 1.8, 1.5, "#2f7d8c", "SmoothPlastic", { lod = "fine" })
+				for _, f in { -0.6, 0.6 } do
+					for _, g in { -0.6, 0.6 } do
+						Kit.post(out, "CafeChairLeg", a + e * 2.2 + f, 0, -6.4 + g, 1.4, 0.15, "#3a3a3a", "Metal", { lod = "fine" })
+					end
+				end
 			end
 		end
 	elseif x == "postbox" then
@@ -671,7 +681,8 @@ local function promSpot(s0: number, s1: number): Spot
 		city = true,
 		make = function()
 			local out: { Piece } = {}
-			strip(out, cx, cz, s0, s1, PROM0, PROM1, FLOOR, 1.4, "#b5895a", "WoodPlanks", "Boardwalk", { lod = "both", solid = true })
+			-- (A hair under the lane and pier it meets, so their tops never flicker against it.)
+			strip(out, cx, cz, s0, s1, PROM0, PROM1, FLOOR - 0.04, 1.4, "#b5895a", "WoodPlanks", "Boardwalk", { lod = "both", solid = true })
 			-- The seawall: from the boardwalk's edge down below the sand.
 			strip(out, cx, cz, s0, s1, PROM1, PROM1 + 2.2, FLOOR + 0.3, 6.6, "#b9b0a2", "Slate", "Seawall", { lod = "both", solid = true })
 			strip(out, cx, cz, s0, s1, PROM1 - 0.2, PROM1 + 2.4, FLOOR + 0.5, 0.4, "#d6cfc2", "Slate", "SeawallCap", { lod = "near" })
@@ -691,7 +702,7 @@ local function promSpot(s0: number, s1: number): Spot
 			while s <= s1 do
 				if not gap(s) then
 					local px, pz = at(s, PROM1 + 1.1)
-					Kit.post(out, "RailPost", px - cx, FLOOR + 0.7, pz - cz, 3.4, 0.4, "#ffffff", "Wood", { lod = "near" })
+					Kit.post(out, "RailPost", px - cx, FLOOR + 0.7, pz - cz, 3.95, 0.4, "#ffffff", "Wood", { lod = "near" })
 					if not gap(s + 4) and s + 4 <= s1 then
 						local qx, qz = at(s + 4, PROM1 + 1.1)
 						for _, h in { 2.2, 4 } do

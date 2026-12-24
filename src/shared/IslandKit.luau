@@ -25,6 +25,10 @@ Kit.hash = hash
 
 -- A piece, added to out and returned (so a caller can add text, a lamp and so on).
 function Kit.box(out: Out, n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
+	-- (A Ball part is always round, as wide as its smallest side: a stretched one is drawn as an Egg.)
+	if s == "Ball" and (math.abs(w - h) > 0.01 or math.abs(w - d) > 0.01) then
+		s = "Egg"
+	end
 	local p: Piece = { n = n, s = s, u = u, y = y, v = v, w = w, h = h, d = d, c = c, m = m or "SmoothPlastic" }
 	if extra then
 		for k, x in extra do
@@ -204,7 +208,7 @@ function Kit.bench(out: Out, u: number, y: number, v: number, face: number)
 	box(out, "BenchBack", "Block", u - fu * 0.85, y + 2.7, v - fv * 0.85, 5, 1.4, 0.25, "#a0703f", "WoodPlanks", { lod = "near", ry = face })
 	for _, e in { -2.1, 2.1 } do
 		box(out, "BenchLeg", "Block", u + su * e, y + 0.8, v + sv * e, 0.3, 1.6, 1.4, "#2b2f33", "Metal", { lod = "fine", ry = face })
-		box(out, "BenchLeg", "Block", u + su * e - fu * 0.85, y + 1.9, v + sv * e - fv * 0.85, 0.3, 2.2, 0.25, "#2b2f33", "Metal", { lod = "fine", ry = face })
+		box(out, "BenchLeg", "Block", u + su * e - fu * 0.85, y + 1.9, v + sv * e - fv * 0.85, 0.3, 2.2, 0.3, "#2b2f33", "Metal", { lod = "fine", ry = face })
 	end
 end
 
@@ -227,6 +231,12 @@ function Kit.umbrella(out: Out, u: number, y: number, v: number, face: number, s
 		local lu, lv = u + su * e + fu * 1, v + sv * e + fv * 1
 		box(out, "Lounger", "Block", lu, y + 1.1, lv, 1.9, 0.3, 5.4, "#f4f1ea", "SmoothPlastic", { lod = "near", ry = face })
 		span(out, "LoungerBack", "Block", { lu - fu * 2.4, y + 1.1, lv - fv * 2.4 }, { lu - fu * 3.6, y + 3.2, lv - fv * 3.6 }, 1.9, 0.3, "#f4f1ea", "SmoothPlastic", { lod = "near" })
+		-- Four short legs down into the sand.
+		for _, a in { -2.2, 2.2 } do
+			for _, b in { -0.75, 0.75 } do
+				Kit.post(out, "LoungerLeg", lu + fu * a + su * b, y - 0.6, lv + fv * a + sv * b, 1.6, 0.2, "#d8d4cc", "Metal", { lod = "fine" })
+			end
+		end
 		box(out, "Towel", "Block", lu + fu * 0.6, y + 1.3, lv + fv * 0.6, 1.6, 0.1, 3.2, cols[2] == "#fff8e7" and cols[1] or cols[2], "Fabric", { lod = "fine", ry = face })
 	end
 end
@@ -252,7 +262,14 @@ function Kit.crates(out: Out, u: number, y: number, v: number, n: number, seed: 
 	for i = 0, n - 1 do
 		local up = math.floor(i / 2)
 		local s = 2.6
-		box(out, "Crate", "Block", u + (i % 2) * (s + 0.2), y + s / 2 + up * s, v + (if up > 0 then 0.6 else 0), s, s, s, "#b08a5a", "WoodPlanks", { lod = "near", ry = (hash(seed, i) - 0.5) * 0.3, solid = up == 0 })
+		local cu, cy, cv, ry = u + (i % 2) * (s + 0.2), y + s / 2 + up * s, v + (if up > 0 then 0.6 else 0), (hash(seed, i) - 0.5) * 0.3
+		box(out, "Crate", "Block", cu, cy, cv, s, s, s, "#b08a5a", "WoodPlanks", { lod = "near", ry = ry, solid = up == 0 })
+		-- Battens: a band round the top and bottom, an upright across the middle of each side.
+		for _, h in { -1, 1 } do
+			box(out, "CrateBatten", "Block", cu, cy + h * (s / 2 - 0.2), cv, s + 0.12, 0.35, s + 0.12, "#8a6a40", "Wood", { lod = "fine", ry = ry })
+		end
+		box(out, "CrateBatten", "Block", cu, cy, cv, 0.4, s - 0.75, s + 0.1, "#8a6a40", "Wood", { lod = "fine", ry = ry })
+		box(out, "CrateBatten", "Block", cu, cy, cv, s + 0.1, s - 0.75, 0.4, "#8a6a40", "Wood", { lod = "fine", ry = ry })
 	end
 end
 
@@ -275,6 +292,7 @@ function Kit.lights(out: Out, a: { number }, b: { number }, sag: number, seed: n
 		local q = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - sag * 4 * t * (1 - t), a[3] + (b[3] - a[3]) * t }
 		span(out, "LightWire", "Block", prev, q, 0.08, 0.08, "#2b2b2b", "SmoothPlastic", { lod = "fine" })
 		if i < N then
+			box(out, "LightSocket", "Block", q[1], q[2] - 0.13, q[3], 0.15, 0.25, 0.15, "#2b2b2b", "SmoothPlastic", { lod = "fine" })
 			box(out, "LightBulb", "Ball", q[1], q[2] - 0.35, q[3], 0.45, 0.45, 0.45, BULBS[(seed + i) % #BULBS + 1], "SmoothPlastic", { lod = "fine", lamp = BULBS[(seed + i) % #BULBS + 1] })
 		end
 		prev = q

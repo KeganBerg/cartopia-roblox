@@ -17,6 +17,7 @@ end
 
 local Island = shared("Island")
 local Kit = shared("IslandKit")
+local Spots = shared("IslandSpots")
 
 local Coast = {}
 
@@ -73,6 +74,9 @@ function Coast.palms(): { Palm }
 			end
 			if Coast.onLookout(x, z, 14) then
 				continue
+			end
+			if Spots.covers(x, z, 8) then
+				continue -- (the coast spots plant their own: shared/IslandSpots)
 			end
 			local g = Island.sample(x, z).h
 			local away = math.atan2(x - Island.X, z - Island.Z) -- (the frame's angle: u = sin, v = cos)
@@ -200,6 +204,10 @@ local function roadside(k0: number, k1: number, mx: number, mz: number): { Piece
 		end
 		local lk = math.abs(k - LOOKOUT_I)
 		if lk < 5 then
+			continue
+		end
+		-- (No wall across a coast spot's way in, nor a sign in front of its arch.)
+		if Spots.covers(a.x + a.nx * (half + 3), a.z + a.nz * (half + 3), 10) then
 			continue
 		end
 		-- Walls in runs of 9 points with 3-point gaps; only where the ground falls away seaward

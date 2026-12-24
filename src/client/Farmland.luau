@@ -33,6 +33,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
+local IslandSpots = require(Shared:WaitForChild("IslandSpots")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -537,8 +538,9 @@ function Farmland.start()
 		end
 		-- Mango Key (shared/Island): the Coast Road's asphalt and lines, Port Sol's shops, square,
 		-- promenade and pier (shared/IslandTown), and the coast's palms, walls, signs and the Sunset
-		-- Lookout (shared/IslandCoast).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots() } do
+		-- Lookout (shared/IslandCoast), and the coast spots along the road (shared/IslandSpots: Palm
+		-- Beach, Turtle Beach, the Sea Stacks, Lighthouse Point, Snapper Bay, Coral Sands, Surf Point).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

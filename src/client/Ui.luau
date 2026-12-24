@@ -1367,8 +1367,46 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		Parent = holder,
 	}, { Ui.round(), Ui.stroke(2.5, Ui.LINE), Ui.gradient("#4f9bff", "#2263d6") })
 	arrow.Visible = false
+	-- opts.fit: when the labels don't fit the row, their words shrink (down to 4 smaller, never
+	-- under 13) so every tab shows, before the row falls back to scrolling behind the › button.
+	local fitSize = textSize
+	local function fit(w: number)
+		if not o.fit or w <= 0 then
+			return
+		end
+		local gaps = TAB_GAP * (#items - 1) + 28
+		local size = textSize
+		local function total(ts: number): number
+			local t = gaps
+			for _, it in items do
+				t += math.ceil(Ui.textWidth(it.label, ts)) + TAB_PAD * 2
+			end
+			return t
+		end
+		while size > math.max(13, textSize - 4) and total(size) > w do
+			size -= 1
+		end
+		if size == fitSize then
+			return
+		end
+		fitSize = size
+		natural = 0
+		for i, it in items do
+			widths[i] = math.ceil(Ui.textWidth(it.label, size)) + TAB_PAD * 2
+			natural += widths[i] + (if i > 1 then TAB_GAP else 0)
+			local shadow = row:FindFirstChild(it.id) :: Frame?
+			if shadow then
+				shadow.Size = UDim2.fromOffset(widths[i], 34)
+				local label = shadow:FindFirstChild("Label", true) :: TextLabel?
+				if label then
+					label.TextSize = size
+				end
+			end
+		end
+	end
 	local function check()
 		local w = row.AbsoluteSize.X
+		fit(w)
 		-- The canvas is never narrower than the row, so the tabs can stretch across it.
 		if w > 0 and row.CanvasSize.X.Offset ~= math.max(natural + 28, w) then
 			row.CanvasSize = UDim2.fromOffset(math.max(natural + 28, w), 0)
@@ -1453,7 +1491,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = shadow })
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
 		gloss.Visible = false
-		Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
+		Ui.text({ Name = "Label", Text = it.label, TextSize = fitSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
 		faces[it.id] = face
 		face.Activated:Connect(function()
 			Sfx.tab()

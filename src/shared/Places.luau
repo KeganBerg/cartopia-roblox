@@ -30,9 +30,11 @@ local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
+local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
 local Harbour = shared("Harbour")
 local Island = shared("Island")
+local IslandSpots = shared("IslandSpots")
 
 local Places = {}
 
@@ -134,6 +136,7 @@ Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Me
 Places.TAXI_NEAR = 45
 Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Meridian Parcel Co. (shared/Courier.depots' Meridian one)
 Places.PARCEL_NEAR = 45
+local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
 
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
@@ -151,6 +154,10 @@ Places.LIST = {
 	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
 	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
 	-- The Financial District downtown (Metro.FINANCIAL): the same, no pin.
+	-- The Hideout, the garage behind the Meridian Reserve in the Financial District (shared/Reserve,
+	-- where heists are planned): a banner as you walk in and a Warp row once Meridian's found; no
+	-- pin (it would sit on Meridian's).
+	{ id = "hideout", name = "The Hideout", sub = "Plan a heist with your crew at the table", icon = "💰", x = hideX, z = hideZ, warp = true, pin = false },
 	{ id = "seaport", name = "Seaport", sub = "The harbour, the lighthouse, fish and chowder", icon = "⚓", x = spX, z = spZ, warp = true, pin = false },
 	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
@@ -169,8 +176,25 @@ Places.LIST = {
 	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
 	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
 	-- the ferry terminal; a Warp row once you've been.
+	-- (Mango Key's coast spots, shared/IslandSpots, are put in just before this: inside the island,
+	-- each gets its own banner as you walk or drive in under its arch.)
 	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = Island.X, z = Island.Z, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
 } :: { Place }
+
+-- Mango Key's coast spots (shared/IslandSpots): a banner each, ahead of the island's own (Places.at
+-- takes the first match); no Warp row, no pin (the map doesn't reach the island).
+do
+	local at = #Places.LIST
+	for i, p in Places.LIST do
+		if p.id == "mangokey" then
+			at = i
+		end
+	end
+	for k, d in IslandSpots.LIST do
+		local x, z = IslandSpots.toWorld(IslandSpots.frame(d.id), 0, (Island.ROAD_HALF + d.reach) / 2)
+		table.insert(Places.LIST, at + k - 1, { id = d.id, name = d.name, sub = d.sub, icon = d.icon, x = x, z = z, warp = false, pin = false })
+	end
+end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
 -- on the map, road signs out to them (Places.routes) and a banner as you arrive (Kegan, 2026-12-18:
@@ -228,6 +252,12 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	parcel = function(x, z, m)
 		return (x - Places.PARCEL_X) ^ 2 + (z - Places.PARCEL_Z) ^ 2 <= (Places.PARCEL_NEAR + m) ^ 2
 	end,
+	-- In The Hideout's garage.
+	hideout = function(x, z, m)
+		local a, l = Reserve.toBlock(x, z)
+		local g = Reserve.GARAGE
+		return a >= g.a0 - m and a <= g.a1 + m and l >= g.l0 - m and l <= g.l1 + m
+	end,
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
 	end,
@@ -262,6 +292,12 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 }
 for id, t in campTests do
 	TESTS[id] = t
+end
+for _, d in IslandSpots.LIST do
+	local id = d.id
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		return IslandSpots.inside(id, x, z, m)
+	end
 end
 for id, t in farmTests do
 	TESTS[id] = t
@@ -375,6 +411,14 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local u, v = U[CT[2] + 1] + 60, V[CT[3] + 2] - 8
 		local x, z = Metro.toWorld(u, v)
 		local x2, z2 = Metro.toWorld(u - 10, v)
+		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "hideout" then
+		-- On the street behind the Reserve (Hill Street), in the lane by the bank's yard, 70 studs
+		-- short of The Hideout's roll-up door, heading for it (the garage on the right).
+		local GD = Reserve.GARAGE_DOOR
+		local a, l = (GD.a0 + GD.a1) / 2 + 70, -Reserve.LOT - 20
+		local x, z = Reserve.toWorld(a, l)
+		local x2, z2 = Reserve.toWorld(a - 10, l)
 		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "taxi" then
 		-- On the street outside Sal's Cabs, in the lane by the rank, 70 studs short of its kerb

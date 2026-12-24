@@ -108,6 +108,10 @@ local unseen = 0 -- seconds out of every police car's sight
 local starClock = 0 -- seconds of chase (seen) toward the next star
 local lastCrime = -math.huge
 local lastEscape = -math.huge
+-- A heist's alarm forced this chase on (the player's HeistStars, server/Heists): no bounty of its
+-- own (the WANTED bar shows the heist's take, Police.take), and it ends when the server says.
+local forced = false
+local heistOver = false -- (its escape or bust sent: no new chase till the server clears HeistStars)
 local nextBlock, nextSpike = 0, 0
 local lastPos: Vector3? = nil
 local garages: { { number } }? = nil
@@ -158,6 +162,10 @@ end
 local function allowed(root: BasePart?): boolean
 	if Police._where then
 		return root ~= nil
+	end
+	-- (A heist's alarm: the police come whatever the Settings say, server/Heists.)
+	if root and type(me:GetAttribute("HeistStars")) == "number" then
+		return true
 	end
 	if not root or not Prefs.get().chases or RaceLock.active() then
 		return false
@@ -756,7 +764,8 @@ local function bountyOf(stars: number): number
 	return if stars > 0 then Chase.pay(stars, level()).coins else 0
 end
 
-local function setStars(n: number)
+-- (quiet: the server already knows, a heist's alarm forced this chase on.)
+local function setStars(n: number, quiet: boolean?)
 	n = math.clamp(n, 0, Chase.MAX)
 	if n == state.stars then
 		return
@@ -766,9 +775,11 @@ local function setStars(n: number)
 	state.bounty = bountyOf(n)
 	if was == 0 and n > 0 then
 		state.since = clockNow()
-		send("start")
-		for i = 2, n do
-			send("star", i)
+		if not quiet then
+			send("start")
+			for i = 2, n do
+				send("star", i)
+			end
 		end
 	elseif n > was then
 		for i = was + 1, n do
@@ -780,19 +791,26 @@ local function setStars(n: number)
 	end
 end
 
-local function endChase(kind: "escape" | "busted" | "stop")
+local function endChase(kind: "escape" | "busted" | "stop", quiet: boolean?)
 	local stars, bounty = state.stars, state.bounty
 	if stars == 0 then
 		return
 	end
-	send(kind)
+	if not quiet then
+		send(kind)
+	end
+	local wasForced = forced
+	forced = false
+	if wasForced and kind ~= "stop" then
+		heistOver = true
+	end
 	if kind == "escape" then
 		lastEscape = clockNow()
 	end
 	state.stars, state.bounty = 0, 0
 	state.losing, state.hiding, state.bust, state.copBust = 0, 0, 0, 0
 	unseen, starClock = 0, 0
-	if kind == "busted" then
+	if kind == "busted" and not wasForced then
 		state.result = { kind = "busted", stars = stars, bounty = bounty }
 		pcall(CarDrive.setSpeed, 0)
 	end
@@ -946,6 +964,22 @@ local spikedTill = 0
 local function step(dt: number)
 	local root, driving = where()
 	local now = clockNow()
+	-- A heist's alarm: wanted at its stars at once; the heist over: the chase goes quietly.
+	local heistStars = me:GetAttribute("HeistStars")
+	if type(heistStars) == "number" and heistStars > 0 then
+		if state.stars == 0 and root and not heistOver then
+			setStars(heistStars, true)
+			forced = true
+		end
+		if forced then
+			state.bounty = Police.take or 0
+		end
+	else
+		heistOver = false
+		if forced and state.stars > 0 then
+			endChase("stop", true)
+		end
+	end
 	local eye = (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position) or Vector3.zero
 	local ok = allowed(root)
 	-- (In a chase, wherever they are over the city: up a car park's ramps or down in a tunnel too.)
@@ -1260,6 +1294,9 @@ local function step(dt: number)
 end
 
 ---------------------------------------------------------------------------------------------------
+
+-- The heist's take while its getaway's on (client/Heist sets it): the WANTED bar shows it.
+Police.take = nil :: number?
 
 function Police.state(): State
 	return state
