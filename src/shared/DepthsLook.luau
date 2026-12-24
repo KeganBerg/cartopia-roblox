@@ -405,7 +405,7 @@ local function dressRoom(out: { Piece }, fl: any, rm: any)
 		local nx, nz = math.max(1, math.round(w / 28)), math.max(1, math.round(d / 28))
 		for i = 1, nx do
 			for j = 1, nz do
-				put(out, F0, "RoomFill", "Block", rm.x0 + (i - 0.5) * w / nx, 9, rm.z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.fill, range = 24, brightness = if world then world.fill elseif key == "bone" then 0.6 else 0.8 } })
+				put(out, F0, "RoomFill", "Block", rm.x0 + (i - 0.5) * w / nx, 9, rm.z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.fill, range = if world then world.fillRange or 24 else 24, brightness = if world then world.fill elseif key == "bone" then 0.6 else 0.8 } })
 			end
 		end
 	end

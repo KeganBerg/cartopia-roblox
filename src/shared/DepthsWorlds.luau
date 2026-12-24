@@ -363,7 +363,7 @@ local function capOf(r: number): any
 	return CAPS[if r < 0.5 then 1 elseif r < 0.8 then 2 else 3]
 end
 local EARTH, ROOT = "#54483a", "#5e4a34"
-local STALK, STALK_DARK = "#b9ad88", "#9a8d6b"
+local STALK, STALK_DARK = "#8d8263", "#786d50"
 
 -- A mushroom standing at (x, y, z), growing along m's upright, h tall with a cap w wide. "giant":
 -- a stalk with a bulb and a ring, a domed cap on a glowing underside, spots; "mid": the same
@@ -1016,7 +1016,7 @@ local function sunDisc(out: { Piece }, f: Frame, a: number, y: number, R: number
 		local t = (k + 0.5) * math.pi / 4
 		put(out, f, "SunStud", "Ball", a + math.cos(t) * R * 0.63, y + math.sin(t) * R * 0.63, 0.46, R * 0.11, R * 0.11, 0.14, GOLD_PALE, "Metal", { fine = true })
 	end
-	put(out, f, "SunGem", "Ball", a, y, 0.5, R * 0.46, R * 0.46, 0.4, gem, "Neon", { t = 0.1, light = if light then { colour = gem, range = light, brightness = 0.5 } else nil })
+	put(out, f, "SunGem", "Ball", a, y, 0.5, R * 0.46, R * 0.46, 0.4, gem, "Neon", { t = 0.1, light = if light then { colour = gem, range = light, brightness = 0.33 } else nil })
 end
 
 -- A lotus open on the water at (x, y, z), w across, its heart alight.
@@ -1032,7 +1032,7 @@ local function lotus(out: { Piece }, x: number, y: number, z: number, w: number,
 			p.r = mul(ypr(turn + a, 0, 0), ypr(0, if ring == 0 then 0.95 else 0.5, 0))
 		end
 	end
-	put(out, f, "LotusHeart", "Ball", 0, w * 0.24, 0, w * 0.24, w * 0.24, w * 0.24, "#ffe7a0", "Neon", { light = if light then { colour = "#ffe0a0", range = light, brightness = 0.85 } else nil })
+	put(out, f, "LotusHeart", "Ball", 0, w * 0.24, 0, w * 0.24, w * 0.24, w * 0.24, "#ffe7a0", "Neon", { light = if light then { colour = "#ffe0a0", range = light, brightness = 0.47 } else nil })
 end
 
 -- A keeper of the temple standing against the wall: a robe of pale stone, folded arms, a tall gold
@@ -1062,7 +1062,7 @@ local function keeper(out: { Piece }, th: any, f: Frame, a: number, l: number)
 	put(out, f, "KeeperCrownDisc", "Cylinder", a, 8.75, l + 0.2, 0.3, 1.1, 1.1, GOLD_PALE, "Metal", { ry = HALF_PI })
 end
 
-local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 0.45 }
+local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 0.235, fillRange = 19 }
 
 -- A lamp: a gold shell on the wall, a great pearl glowing in it.
 function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -1072,7 +1072,7 @@ function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
 		put(out, f, "ShellRib", "Ball", a + math.sin(t) * 0.75, y - 0.6 + math.cos(t) * 0.8, 0.22 + 0.05 * (2 - math.abs(k)), 0.5, 1.7, 0.36, if k % 2 == 0 then GOLD else GOLD_PALE, "Metal", { rz = -t, fine = math.abs(k) == 1 })
 	end
 	put(out, f, "ShellLip", "Ball", a, y - 0.6, 0.75, 1.5, 0.5, 1.1, GOLD, "Metal", {})
-	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#fff6dc", "Neon", { light = { colour = "#ffe6c4", range = 14, brightness = 0.6 } })
+	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#fff6dc", "Glass", { t = 0.15, light = { colour = "#ffe6c4", range = 9.6, brightness = 0.33 } })
 end
 
 -- A half column of drums, gold bands and a lotus capital; ivy down some.
@@ -1126,7 +1126,7 @@ function Temple.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pi
 			waterfall(out, f, a, 1.3, -3.4, top - 0.2, 2.6, seed)
 		else
 			waterfall(out, f, a, 1.3, 1, top - 0.2, 2.6, seed)
-			put(out, f, "BasinWater", "Block", a, 0.8, 1.35, 4.2, 0.5, 2.2, WATER, "SmoothPlastic", { t = 0.15, light = { colour = "#7ff0e4", range = 11, brightness = 0.4 } })
+			put(out, f, "BasinWater", "Block", a, 0.8, 1.35, 4.2, 0.5, 2.2, WATER, "SmoothPlastic", { t = 0.15, light = { colour = "#7ff0e4", range = 9.6, brightness = 0.3 } })
 			put(out, f, "BasinBed", "Block", a, 0.3, 1.35, 4.6, 0.6, 2.6, shade(th.trim, 0.9), th.wallM, { solid = true })
 			put(out, f, "BasinFront", "Block", a, 0.65, 2.7, 5.2, 1.3, 0.5, shade(th.trim, 1.08), th.wallM, {})
 			put(out, f, "BasinGold", "Block", a, 1.23, 2.72, 5.3, 0.2, 0.6, GOLD, "Metal", {})
@@ -1143,7 +1143,7 @@ function Temple.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pi
 			put(out, f, "PanelSide", "Block", a + e * 3.1, y, 0.16, 0.4, 7, 0.32, shade(th.trim, 1.12), th.wallM, {})
 			put(out, f, "PanelEnd", "Block", a, y + e * 3.3, 0.16, 6.2, 0.4, 0.32, shade(th.trim, 1.12), th.wallM, {})
 		end
-		sunDisc(out, f, a, y, 2.1, if seed % 2 == 0 then "#8dfff0" else "#ff9a5a", if seed % 2 == 0 then 11 else nil)
+		sunDisc(out, f, a, y, 2.1, if seed % 2 == 0 then "#8dfff0" else "#ff9a5a", if seed % 2 == 0 then 8.8 else nil)
 		for _, e in { -1, 1 } do
 			for _, u in { -1, 1 } do
 				put(out, f, "PanelGlyph", "Block", a + e * 2.5, y + u * 2.65, 0.14, 0.6, 0.6, 0.14, GOLD_DARK, "Metal", { rz = math.pi / 4, fine = true })
@@ -1200,7 +1200,7 @@ function Temple.corner(out: { Piece }, th: any, x: number, y: number, z: number,
 		put(out, f, "ColossusGem", "Ball", 0, 5.1, 1.7, 0.7, 0.7, 0.4, "#8dfff0", "Neon", { t = 0.1 })
 		for _, e in { -1, 1 } do
 			put(out, f, "ColossusSocket", "Block", e * 0.95, 3.75, 1.4, 0.95, 0.55, 0.06, shade(pale, 0.45), "SmoothPlastic", {})
-			put(out, f, "ColossusEye", "Ball", e * 0.95, 3.75, 1.4, 0.6, 0.34, 0.24, "#8dfff0", "Neon", { t = 0.1, light = if e == 1 then { colour = "#8dfff0", range = 11, brightness = 0.45 } else nil })
+			put(out, f, "ColossusEye", "Ball", e * 0.95, 3.75, 1.4, 0.6, 0.34, 0.24, "#8dfff0", "Neon", { t = 0.1, light = if e == 1 then { colour = "#8dfff0", range = 8.8, brightness = 0.33 } else nil })
 			put(out, f, "ColossusEar", "Block", e * 1.85, 3, -0.1, 0.4, 1.5, 0.9, shade(pale, 0.95), th.wallM, {})
 			put(out, f, "ColossusEarring", "Cylinder", e * 1.95, 2, -0.1, 0.24, 0.8, 0.8, GOLD, "Metal", {})
 		end
@@ -1222,7 +1222,7 @@ function Temple.corner(out: { Piece }, th: any, x: number, y: number, z: number,
 		put(out, f, "PoolLip", "Cylinder", 0, 0.45, 0, 0.9, 5, 5, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI, solid = true })
 		put(out, f, "PoolGold", "Cylinder", 0, 0.86, 0, 0.12, 4.7, 4.7, GOLD, "Metal", { rz = HALF_PI })
 		put(out, f, "PoolWater", "Cylinder", 0, 0.9, 0, 0.1, 4.2, 4.2, "#2f8a86", "SmoothPlastic", { rz = HALF_PI })
-		lotus(out, x - ix * 0.5, y + 0.95, z - iz * 0.5, 1.7, r * 6, "#ff9ecb", 13)
+		lotus(out, x - ix * 0.5, y + 0.95, z - iz * 0.5, 1.7, r * 6, "#ff9ecb", 9.6)
 		lotus(out, x + ix * 1.1 + iz * 0.6, y + 0.95, z + iz * 1.1 - ix * 0.6, 0.9, r * 9, "#fff0f6")
 	end
 end
@@ -1247,11 +1247,11 @@ function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number,
 			put(out, f, "SunkColumnBand", "Cylinder", 0, h - 0.5, 0, 0.36, 2.4, 2.4, GOLD, "Metal", { rz = HALF_PI })
 			put(out, f, "SunkColumnMoss", "Ball", 0.2, h, 0.1, 2, 0.6, 1.8, LEAF, "Grass", {})
 		else
-			lotus(out, px, floorY + top + 0.02, pz, 1.9 + 0.9 * hash(seed, k, 8), hash(seed, k, 9) * 6, if k % 2 == 0 then "#ff9ecb" else "#fff0f6", if k % 3 == 1 then 15 else nil)
+			lotus(out, px, floorY + top + 0.02, pz, 1.9 + 0.9 * hash(seed, k, 8), hash(seed, k, 9) * 6, if k % 2 == 0 then "#ff9ecb" else "#fff0f6", if k % 3 == 1 then 10.5 else nil)
 		end
 	end
 	for k = 0, 1 do
-		put(out, frame(x0 + (0.28 + 0.44 * k) * w, floorY + 1.2, z0 + (0.35 + 0.3 * hash(seed, k, 11)) * d, 0), "PoolGlow", "Ball", 0, 0, 0, 1.4, 1.4, 1.4, "#8dfff0", "Neon", { t = 0.3, light = { colour = "#6fe8dc", range = 18, brightness = 0.7 } })
+		put(out, frame(x0 + (0.28 + 0.44 * k) * w, floorY + 1.2, z0 + (0.35 + 0.3 * hash(seed, k, 11)) * d, 0), "PoolGlow", "Ball", 0, 0, 0, 1.4, 1.4, 1.4, "#8dfff0", "Neon", { t = 0.3, light = { colour = "#6fe8dc", range = 12.8, brightness = 0.43 } })
 	end
 end
 
