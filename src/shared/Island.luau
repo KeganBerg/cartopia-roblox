@@ -550,6 +550,230 @@ function Island.ember(x: number, z: number, reach: number?): { { d: number, y: n
 	return list
 end
 
+-- ---- The west waterfall and the jungle trail ------------------------------------------------------
+
+-- The waterfall: a horseshoe of cliffs cut into Mount Ember's west slope, a stream coming down the
+-- slope to the back wall's lip, and a round pool at the wall's foot; the bowl opens out to the jungle
+-- downhill. Its frame: origin the bowl's middle, a along the back wall, b out away from the volcano.
+-- R the bowl's radius (its walls), land its floor, lip the back wall's top (where the stream goes
+-- over), pool its middle's b and radius, water its surface.
+do
+	local V = Island.VOLCANO
+	local th, r = 3.1, 405
+	local ox, oz = math.cos(th), math.sin(th)
+	local x, z = V.x + ox * r, V.z + oz * r
+	local land = 13
+	local R = 46
+	local lip = Island.natural(V.x + ox * (r - R), V.z + oz * (r - R)) - 2
+	Island.FALLS = { x = x, z = z, ox = ox, oz = oz, R = R, land = land, lip = lip, poolB = -18, poolR = 24, water = land + 0.8, stream = 130 }
+end
+
+function Island.fallsLocal(x: number, z: number): (number, number)
+	local W = Island.FALLS
+	local dx, dz = x - W.x, z - W.z
+	-- a along the cliff (the out direction turned a quarter), b out.
+	return dx * -W.oz + dz * W.ox, dx * W.ox + dz * W.oz
+end
+
+function Island.fallsWorld(a: number, b: number): (number, number)
+	local W = Island.FALLS
+	return W.x - W.oz * a + W.ox * b, W.z + W.ox * a + W.oz * b
+end
+
+-- The jungle trail: a narrow dirt track for buggies off the Coast Road, through the jungle past the
+-- ruins and the waterfall's pool to the treehouse, and back out to the Coast Road. Its points like
+-- the road's (y its top: the ground's, smoothed), half its half width; GULLIES where it crosses a
+-- ravine on a rope bridge (index into its points, the ravine's half width).
+Island.TRAIL_HALF = 5
+local TRAIL_STEP = 4
+local function buildTrail(): ({ EmberPoint }, number)
+	-- Waypoints (bearing from the island's middle, distance from it), smoothed into a curve.
+	local W = Island.FALLS
+	local function at(th: number, r: number): { number }
+		return { Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r }
+	end
+	local wps: { { number } } = {}
+	-- In from the Coast Road (at its inside edge) ...
+	local function roadIn(th: number): { number }
+		for r = 520, 900, 2 do
+			local x, z = Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r
+			local d = Island.road(x, z, 16)
+			if d and d < 1.5 then
+				return at(th, r - Island.ROAD_HALF)
+			end
+		end
+		return at(th, 640)
+	end
+	table.insert(wps, roadIn(2.52))
+	table.insert(wps, at(2.55, 620))
+	table.insert(wps, at(2.66, 560)) -- the ruins
+	table.insert(wps, at(2.82, 545))
+	-- ... round in front of the pool ...
+	do
+		local ax, az = Island.fallsWorld(-58, W.R + 26)
+		table.insert(wps, { ax, az })
+		local bx, bz = Island.fallsWorld(0, W.R + 36)
+		table.insert(wps, { bx, bz })
+		local cx, cz = Island.fallsWorld(58, W.R + 26)
+		table.insert(wps, { cx, cz })
+	end
+	table.insert(wps, at(3.41, 556))
+	table.insert(wps, at(3.47, 604)) -- the treehouse
+	table.insert(wps, roadIn(3.54))
+	-- Catmull-Rom through the waypoints, fine.
+	local fine: { { number } } = {}
+	local n = #wps
+	for i = 1, n - 1 do
+		local p0, p1, p2, p3 = wps[math.max(1, i - 1)], wps[i], wps[i + 1], wps[math.min(n, i + 2)]
+		for k = 0, 23 do
+			local t = k / 24
+			local t2, t3 = t * t, t * t * t
+			local function cr(a: number, b: number, c: number, d: number): number
+				return 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+			end
+			table.insert(fine, { cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2]) })
+		end
+	end
+	table.insert(fine, wps[n])
+	local cum = { 0 }
+	for i = 2, #fine do
+		cum[i] = cum[i - 1] + math.sqrt((fine[i][1] - fine[i - 1][1]) ^ 2 + (fine[i][2] - fine[i - 1][2]) ^ 2)
+	end
+	local total = cum[#fine]
+	local count = math.floor(total / TRAIL_STEP + 0.5)
+	local step = total / count
+	local pts: { EmberPoint } = {}
+	local j = 1
+	for k = 0, count do
+		local want = math.min(k * step, total)
+		while j < #fine - 1 and cum[j + 1] < want do
+			j += 1
+		end
+		local a, b = fine[j], fine[j + 1]
+		local t = math.clamp((want - cum[j]) / math.max(1e-6, cum[j + 1] - cum[j]), 0, 1)
+		table.insert(pts, { x = lerp(a[1], b[1], t), z = lerp(a[2], b[2], t), y = 0, s = want, tx = 0, tz = 0, nx = 0, nz = 0, leg = 0, out = 0 })
+	end
+	for k, p in pts do
+		local a, b = pts[math.max(1, k - 1)], pts[math.min(#pts, k + 1)]
+		local tx, tz = b.x - a.x, b.z - a.z
+		local mm = math.sqrt(tx * tx + tz * tz)
+		tx, tz = tx / mm, tz / mm
+		local nx, nz = tz, -tx
+		if nx * (p.x - Island.X) + nz * (p.z - Island.Z) < 0 then
+			nx, nz = -nx, -nz
+		end
+		p.tx, p.tz, p.nx, p.nz = tx, tz, nx, nz
+	end
+	-- Its top: the natural ground, smoothed along it, meeting the Coast Road's level at each end.
+	local raw = {}
+	for k, p in pts do
+		raw[k] = Island.natural(p.x, p.z)
+	end
+	local WW = 6
+	for k, p in pts do
+		local sum, wt = 0, 0
+		for d = -WW, WW do
+			local q = raw[math.clamp(k + d, 1, #pts)]
+			local w = 1 - math.abs(d) / (WW + 1)
+			sum += q * w
+			wt += w
+		end
+		p.y = sum / wt
+	end
+	for _, e in { 1, #pts } do
+		local _, _, _, ry = Island.road(pts[e].x, pts[e].z, 30)
+		for k = 0, 10 do
+			local i = if e == 1 then 1 + k else #pts - k
+			pts[i].y = lerp(ry, pts[i].y, k / 10)
+		end
+	end
+	return pts, total
+end
+Island.TRAIL, Island.TRAIL_LENGTH = buildTrail()
+
+-- The two ravines the trail crosses on rope bridges: at a fraction of its length, the ravine's half
+-- width across the trail and how far down it goes.
+Island.GULLIES = { { f = 0.16, half = 9, deep = 9, len = 70 }, { f = 0.83, half = 8, deep = 8, len = 60 } }
+for _, g in Island.GULLIES do
+	local k = math.floor(g.f * (#Island.TRAIL - 1)) + 1
+	g.k = k
+	local p = Island.TRAIL[k]
+	g.x, g.z, g.y, g.tx, g.tz = p.x, p.z, p.y, p.tx, p.tz
+end
+
+local trailBuckets: { [number]: { number } } = {}
+for k, p in Island.TRAIL do
+	local key = bkey(math.floor(p.x / CELL), math.floor(p.z / CELL))
+	local b = trailBuckets[key]
+	if not b then
+		b = {}
+		trailBuckets[key] = b
+	end
+	table.insert(b, k)
+end
+
+-- The jungle trail near (x, z) within `reach` (up to 40): how far from its middle line, its top there,
+-- which point. nil if none.
+function Island.trail(x: number, z: number, reach: number?): (number?, number, number)
+	local R = math.min(reach or 30, 40)
+	local pts = Island.TRAIL
+	local best, by, bk = math.huge, 0, 0
+	for ix = math.floor((x - R) / CELL), math.floor((x + R) / CELL) do
+		for iz = math.floor((z - R) / CELL), math.floor((z + R) / CELL) do
+			local b = trailBuckets[bkey(ix, iz)]
+			if b then
+				for _, k in b do
+					local a = pts[k]
+					local c = pts[math.min(#pts, k + 1)]
+					local ex, ez = c.x - a.x, c.z - a.z
+					local len2 = math.max(1e-6, ex * ex + ez * ez)
+					local t = math.clamp(((x - a.x) * ex + (z - a.z) * ez) / len2, 0, 1)
+					local d = math.sqrt((x - a.x - ex * t) ^ 2 + (z - a.z - ez * t) ^ 2)
+					if d < best then
+						best, by, bk = d, lerp(a.y, c.y, t), k
+					end
+				end
+			end
+		end
+	end
+	if bk == 0 or best > R then
+		return nil, 0, 0
+	end
+	return best, by, bk
+end
+
+-- A ravine's depth below the ground at (x, z), floor height there (0 off it): a dry rocky gully
+-- crossing the trail square to it, its line winding gently, V-shaped, fading out at its ends.
+local function gullyCut(x: number, z: number): number
+	local cut = 0
+	for _, g in Island.GULLIES do
+		local dx, dz = x - g.x, z - g.z
+		local side = dx * -g.tz + dz * g.tx -- along the ravine
+		local along = dx * g.tx + dz * g.tz - math.sin(side / 23) * 6 -- across it
+		if math.abs(along) < g.half + 8 and math.abs(side) < g.len then
+			local wAcross = 1 - smooth(g.half * 0.3, g.half + 8, math.abs(along))
+			local wAlong = 1 - smooth(g.len * 0.55, g.len, math.abs(side))
+			cut = math.max(cut, g.deep * wAcross * wAlong)
+		end
+	end
+	return cut
+end
+Island.gullyCut = gullyCut
+
+-- How much (x, z) is jungle (0 to 1): the west of the island between the Coast Road and Mount
+-- Ember's bare slopes, fading out at its ends (shared/IslandJungle plants it; the countryside's
+-- palms stay out of it).
+Island.JUNGLE = { th0 = 2.42, th1 = 3.62, fade = 0.12 }
+function Island.jungleWeight(x: number, z: number): number
+	local J = Island.JUNGLE
+	local th = math.atan2(z - Island.Z, x - Island.X) % (2 * math.pi)
+	local w = smooth(J.th0, J.th0 + J.fade, th) * (1 - smooth(J.th1 - J.fade, J.th1, th))
+	if w <= 0 then
+		return 0
+	end
+	return w * (1 - smooth(18, 34, Island.volcanoRise(x, z)))
+end
+
 -- Port Sol's pier's frame (shared/IslandTown.pierFrame): its foot at the seawall, its yaw (its +z
 -- out along it), cos and sin of that.
 local pierCache: { x: number, z: number, yaw: number, c: number, s: number }? = nil
@@ -606,7 +830,7 @@ Island.townWeight = townWeight
 
 -- ---- The ground ---------------------------------------------------------------------------------
 
-export type Sample = { h: number, mat: string, shore: number, road: number?, town: number }
+export type Sample = { h: number, mat: string, shore: number, road: number?, town: number, water: number? }
 
 -- The ground at (x, z): its height, its Terrain material (a name of Enum.Material), how far in from
 -- the water's edge, how far from the road's middle line (nil: far off) and how much it's Port Sol's.
@@ -709,6 +933,69 @@ function Island.sample(x: number, z: number): Sample
 			end
 		end
 	end
+	-- The waterfall: the bowl, its walls, the pool, the stream's bed down the slope above the lip.
+	local water: number? = nil
+	do
+		local W = Island.FALLS
+		local a, b = Island.fallsLocal(x, z)
+		if math.abs(a) < W.R + 40 and b > -W.R - W.stream - 20 and b < W.R + 50 then
+			local bd = math.sqrt(a * a + b * b)
+			-- The bowl: its floor at land, walls steep over the last few studs, its open side easing
+			-- down to the floor.
+			if bd < W.R + 30 then
+				local wall = smooth(W.R - 5, W.R + 1, bd)
+				local inside = lerp(W.land, h, wall)
+				local open = smooth(0, W.R, b) -- (out over the open side the walls fade to the slope)
+				local t = (1 - open) + open * (1 - smooth(W.R - 10, W.R + 30, bd))
+				if h > W.land then
+					h = lerp(h, inside, t)
+				end
+				if wall > 0.15 and wall < 0.95 and open < 0.6 then
+					mat = "Rock"
+				elseif bd < W.R - 3 then
+					mat = "Grass"
+				end
+			end
+			-- The pool: a bowl under the water, its edge sand, rocks round it.
+			local pd = math.sqrt(a * a + (b - W.poolB) ^ 2)
+			if pd < W.poolR + 3 then
+				h = lerp(W.land - 6, W.land, smooth(W.poolR - 12, W.poolR + 1, pd))
+				if pd < W.poolR then
+					water = W.water
+				end
+				mat = if pd > W.poolR - 5 then "Sand" else "Rock"
+			end
+			-- The stream's bed: a channel down the slope to the lip, its floor never under the lip.
+			if b < -W.R + 4 and b > -W.R - W.stream and math.abs(a) < 12 then
+				local wAcross = 1 - smooth(3.5, 12, math.abs(a))
+				local wEnd = smooth(-W.R - W.stream, -W.R - W.stream + 25, b)
+				local bed = math.max(W.lip, h - 3.5)
+				h = lerp(h, bed, wAcross * wEnd)
+				if math.abs(a) < 6 then
+					mat = "Rock"
+				end
+			end
+		end
+	end
+	-- The jungle trail: its dirt track pressed into the ground, the ravines it bridges.
+	do
+		local td, ty = Island.trail(x, z, 24)
+		if td then
+			local half = Island.TRAIL_HALF
+			local w = 1 - smooth(half + 1, half + 16, td)
+			h = lerp(h, ty - 0.2, w)
+			if td < half + 0.8 then
+				mat = "Ground"
+			end
+		end
+		local cut = gullyCut(x, z)
+		if cut > 0 then
+			h = math.max(math.min(h, Island.WATER + 2.5), h - cut)
+			if cut > 2 then
+				mat = "Rock"
+			end
+		end
+	end
 	-- Steep ground is rock; Mount Ember's upper slopes bare.
 	local rise = volcano(x, z)
 	if rise > 120 then
@@ -723,7 +1010,7 @@ function Island.sample(x: number, z: number): Sample
 			mat = "CrackedLava"
 		end
 	end
-	return { h = h, mat = mat, shore = s, road = rd, town = tw }
+	return { h = h, mat = mat, shore = s, road = rd, town = tw, water = water }
 end
 
 -- Is (x, z) out over the sea (past the water's edge)?
