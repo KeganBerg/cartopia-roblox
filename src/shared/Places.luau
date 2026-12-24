@@ -34,6 +34,7 @@ local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
 local Harbour = shared("Harbour")
 local Island = shared("Island")
+local IslandSpots = shared("IslandSpots")
 
 local Places = {}
 
@@ -175,8 +176,25 @@ Places.LIST = {
 	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
 	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
 	-- the ferry terminal; a Warp row once you've been.
+	-- (Mango Key's coast spots, shared/IslandSpots, are put in just before this: inside the island,
+	-- each gets its own banner as you walk or drive in under its arch.)
 	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = Island.X, z = Island.Z, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
 } :: { Place }
+
+-- Mango Key's coast spots (shared/IslandSpots): a banner each, ahead of the island's own (Places.at
+-- takes the first match); no Warp row, no pin (the map doesn't reach the island).
+do
+	local at = #Places.LIST
+	for i, p in Places.LIST do
+		if p.id == "mangokey" then
+			at = i
+		end
+	end
+	for k, d in IslandSpots.LIST do
+		local x, z = IslandSpots.toWorld(IslandSpots.frame(d.id), 0, (Island.ROAD_HALF + d.reach) / 2)
+		table.insert(Places.LIST, at + k - 1, { id = d.id, name = d.name, sub = d.sub, icon = d.icon, x = x, z = z, warp = false, pin = false })
+	end
+end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
 -- on the map, road signs out to them (Places.routes) and a banner as you arrive (Kegan, 2026-12-18:
@@ -274,6 +292,12 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 }
 for id, t in campTests do
 	TESTS[id] = t
+end
+for _, d in IslandSpots.LIST do
+	local id = d.id
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		return IslandSpots.inside(id, x, z, m)
+	end
 end
 for id, t in farmTests do
 	TESTS[id] = t
