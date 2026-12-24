@@ -8,18 +8,22 @@
 --   deck, deckM (its walkways' slab), beam, beamM (its ceiling's beams), fill (its rooms' soft light)
 --   sconce(out, f, a, y)            the light on each wall (and either side of a stair's arch)
 --   pilaster(out, th, f, a, foot, top, r)
---   wall(out, th, f, a, r, pit, seed, quiet)   one bay of a wall (quiet: only its plain rock, so
+--   wall(out, th, f, a, r, pit, seed, quiet, lamp)   one bay of a wall (lamp: how far along from
+--                                   the bay's middle the wall's lamp hangs; quiet: only its plain rock, so
 --                                   the biggest floors stay light on phones)
 --   ceiling(out, th, rm, seed, H, Y, full)   full: 1, less on a floor of many rooms
 --   corner(out, th, x, z, ix, iz, r, seed, tight)   (ix, iz) the way into the room;
 --                                   tight: an urn or chest stands beside it
---   pit(out, th, x0, x1, z0, z1, seed, floorY)
+--   pit(out, th, x0, x1, z0, z1, seed, floorY, keep)   keep(x, z, r, walks): clear of what stands there
 --   walk(out, th, f, len, width, pitY, L, joined)   a walkway's looks under and on its solid slab, L
 --                                   long (joined: the piece before it stands on the first pier)
 --   stone(out, th, f, w, crumble) }  a stepping stone's
 -- Crystal Hollows: violet rock grown through with glowing crystals, split geodes in the walls,
 -- bridges of crystal over chasms full of them, and what the miners left.
 -- The Fungal Deep: earth and roots, giant glowing mushrooms, plank bridges over a mire, spores.
+-- The Clockwork Vaults: brass and iron, gears that turn (a piece's `spin`: about which axle, how
+-- fast), pipes, boilers and clocks, iron bridges over the works.
+-- The Sunken Temple: pale stone gone green, carved gold, waterfalls, lotuses alight on the pools.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -296,12 +300,15 @@ function Crystal.corner(out: { Piece }, th: any, x: number, y: number, z: number
 end
 
 -- The chasm under the bridges: rock, and crystals standing up out of it like teeth.
-function Crystal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Crystal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	local n = math.clamp(math.floor(w * d / 150), 4, 8)
 	for k = 1, n do
 		-- (Spread by a low-discrepancy walk, so they fill the pit evenly.)
 		local px, pz = x0 + 2.5 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 5), z0 + 2.5 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 5)
+		if not keep(px, pz, 1) then
+			continue
+		end
 		cluster(out, px, floorY, pz, ypr(hash(seed, k, 2) * 6, 0.1, 0), 0.75 + 0.3 * hash(seed, k, 3), hueOf(hash(seed, k, 4)), seed + k * 11, 3, if k % 3 == 1 then 18 else nil)
 	end
 	put(out, frame(0, 0, 0, 0), "PitMurk", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#2b2540", "Slate", { fine = true })
@@ -388,8 +395,8 @@ local function mushroom(out: { Piece }, x: number, y: number, z: number, m: Mat,
 	local n = if kind == "giant" then 7 else 4
 	for k = 0, n - 1 do
 		local a = k * 2.4
-		local r = 0.12 + 0.3 * k / n -- (of the cap's width, from its middle)
-		local sy = h * 0.92 + ch * 0.12 + ch * 0.5 * math.sqrt(1 - (2 * r) ^ 2)
+		local r = 0.12 + 0.25 * k / n -- (of the cap's width, from its middle)
+		local sy = h * 0.92 + ch * 0.12 + ch * 0.45 * math.sqrt(1 - (2 * r) ^ 2)
 		local s = w * (0.17 - 0.012 * k)
 		local tilt = math.atan2(ch * r, w * 0.5 * math.sqrt(1 - (2 * r) ^ 2) * 0.5) * 0.9
 		local p = putIn(out, x, y, z, m, "CapSpot", "Ball", math.sin(a) * r * w, sy, math.cos(a) * r * w, s, s * 0.36, s, hue.edge, "SmoothPlastic", { fine = k > (if kind == "giant" then 3 else 1) })
@@ -556,13 +563,16 @@ function Fungal.corner(out: { Piece }, th: any, x: number, y: number, z: number,
 end
 
 -- The mire under the bridges: dark bog, pools glowing in it, mushrooms standing in the wet.
-function Fungal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Fungal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	put(out, frame(0, 0, 0, 0), "Mire", "Block", (x0 + x1) / 2, floorY + 0.6, (z0 + z1) / 2, w, 1.2, d, "#26392c", "SmoothPlastic", { t = 0.08 })
 	local n = math.clamp(math.floor(w * d / 150), 4, 8)
 	for k = 1, n do
 		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
 		local hue = capOf(hash(seed, k, 4))
+		if not keep(px, pz, 1.2) then
+			continue
+		end
 		if k % 3 == 0 then
 			local s = 2.4 + 1.6 * hash(seed, k, 5)
 			put(out, frame(px, floorY + 1.22, pz, hash(seed, k, 6) * 3), "GlowPool", "Cylinder", 0, 0, 0, 0.06, s * 1.5, s, hue.c, "Neon", { rz = HALF_PI, t = 0.6, light = { colour = hue.glow, range = 14, brightness = 0.8 } })
@@ -600,8 +610,690 @@ function Fungal.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number
 	put(out, f, "StoneGills", "Cylinder", 0, -1.42, 0, 0.12, w * 1.05, w * 1.05, hue.glow, "Neon", { rz = HALF_PI, t = 0.2 })
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The Clockwork Vaults: brass and dark iron, gears turning in the walls, over the floors and down
+-- in the pits, pipes with gauges and valve wheels, boilers breathing steam, clocks telling a time
+-- of their own.
+
+local BRASS, BRASS_PALE, BRASS_DARK = "#b98a3e", "#e0b863", "#7d5a28"
+local COPPER, STEEL, SOOT = "#b9794f", "#7d7a74", "#211c17"
+-- Each gear's metal: its teeth and spokes, its body.
+local METALS = {
+	{ c = BRASS, body = BRASS_DARK },
+	{ c = "#8b8780", body = "#4e4a45" },
+	{ c = COPPER, body = "#6e3f26" },
+}
+local MODULE = 0.52 -- studs of radius per pair of teeth: gears cut alike mesh
+
+local function gearR(teeth: number): number
+	return teeth * MODULE / 2
+end
+
+-- A gear lying across m's upright (its axle), centred on (x, y, z), `thick` through. `at` is where
+-- one of its teeth points (radians from m's x, turning from x toward -z), `rate` how fast it turns
+-- (radians a second; client/Depths turns the pieces with a `spin`). Its teeth are bars right across
+-- it, so an even number of them.
+local function gear(out: { Piece }, x: number, y: number, z: number, m: Mat, teeth: number, at: number, rate: number, thick: number, metal: any, o: any?)
+	local R = gearR(teeth)
+	local fine = o and o.fine
+	local up = mul(m, ypr(0, 0, HALF_PI))
+	local spin = if rate ~= 0 then { x = x, y = y, z = z, ax = m[2], ay = m[5], az = m[8], rate = rate } else nil
+	local function disc(n: string, ly: number, tall: number, wide: number, c: string, mat: string)
+		local p = putIn(out, x, y, z, m, n, "Cylinder", 0, ly, 0, tall, wide, wide, c, mat, { fine = fine })
+		p.r = up
+	end
+	local n = teeth / 2
+	local wide = R * math.pi / teeth * 0.92
+	for k = 0, n - 1 do
+		-- (Each bar a hair thinner than the last, so no two faces fight.)
+		putIn(out, x, y, z, m, "GearTooth", "Block", 0, 0, 0, R * 2 + 0.36, thick * (0.8 - 0.012 * k), wide, metal.c, "Metal", { spin = spin, fine = fine }, at + k * math.pi / n)
+	end
+	disc("GearBody", 0, thick, R * 1.72, metal.c, "Metal")
+	if teeth >= 14 then
+		-- Its face cut back between a rim and spokes.
+		disc("GearWell", 0, thick + 0.04, R * 1.4, shade(metal.body, 0.6), "Metal")
+		local spokes = if teeth >= 20 then 3 else 2
+		for k = 0, spokes - 1 do
+			putIn(out, x, y, z, m, "GearSpoke", "Block", 0, 0, 0, R * 1.42, thick + 0.12 + 0.02 * k, R * 0.17, metal.c, "Metal", { spin = spin, fine = fine }, at + k * math.pi / spokes)
+		end
+	end
+	fine = fine or teeth < 12
+	disc("GearHub", 0, thick + 0.3, R * (if teeth >= 14 then 0.44 else 0.7), metal.body, "Metal")
+	putIn(out, x, y, z, m, "GearNut", "Block", 0, 0, 0, R * 0.2 + 0.14, thick + 0.5, R * 0.2 + 0.14, BRASS_PALE, "Metal", { spin = spin, fine = true }, at)
+end
+
+-- A second gear meshed with the first, `dir` round from it: where its middle is, where its teeth
+-- point and how fast it turns.
+local function meshed(m: Mat, x: number, y: number, z: number, teeth: number, at: number, rate: number, teeth2: number, dir: number): (number, number, number, number, number)
+	local d = gearR(teeth) + gearR(teeth2) + 0.02
+	local lx, lz = math.cos(dir) * d, -math.sin(dir) * d
+	local u = ((dir - at) / (2 * math.pi / teeth)) % 1
+	return x + m[1] * lx + m[3] * lz, y + m[4] * lx + m[6] * lz, z + m[7] * lx + m[9] * lz, dir + math.pi - (0.5 - u) * 2 * math.pi / teeth2, -rate * teeth / teeth2
+end
+
+-- Steam breathing out of a spot.
+local function steam(out: { Piece }, f: Frame, a: number, y: number, l: number)
+	put(out, f, "Steam", "Block", a, y, l, 0.4, 0.2, 0.4, "#e8e2d6", "SmoothPlastic", { t = 1, fx = "steam" })
+end
+
+-- A pressure gauge on the wall: a brass case, a pale dial with its red mark, a needle.
+local function gauge(out: { Piece }, f: Frame, a: number, y: number, l: number, w: number, turn: number)
+	put(out, f, "GaugeCase", "Cylinder", a, y, l, 0.4, w, w, BRASS, "Metal", { ry = HALF_PI })
+	put(out, f, "GaugeDial", "Cylinder", a, y, l + 0.19, 0.06, w * 0.8, w * 0.8, "#efe6cf", "SmoothPlastic", { ry = HALF_PI })
+	put(out, f, "GaugeMark", "Block", a + w * 0.24, y + w * 0.16, l + 0.225, w * 0.08, w * 0.2, 0.02, "#c23a2a", "SmoothPlastic", { rz = -0.95, fine = true })
+	put(out, f, "GaugeNeedle", "Block", a + math.sin(turn) * w * 0.12, y + math.cos(turn) * w * 0.12, l + 0.235, w * 0.06, w * 0.38, 0.03, "#1c1814", "SmoothPlastic", { rz = -turn })
+	put(out, f, "GaugePin", "Cylinder", a, y, l + 0.24, 0.08, w * 0.13, w * 0.13, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+end
+
+-- A valve wheel facing out of the wall.
+local function valve(out: { Piece }, f: Frame, a: number, y: number, l: number, w: number)
+	put(out, f, "ValveStem", "Cylinder", a, y, l - 0.2, 0.7, 0.2, 0.2, STEEL, "Metal", { ry = HALF_PI })
+	put(out, f, "ValveRim", "Cylinder", a, y, l + 0.1, 0.2, w, w, "#a8362a", "Metal", { ry = HALF_PI })
+	put(out, f, "ValveWell", "Cylinder", a, y, l + 0.1, 0.22, w * 0.74, w * 0.74, SOOT, "Metal", { ry = HALF_PI })
+	for k = 0, 1 do
+		put(out, f, "ValveSpoke", "Block", a, y, l + 0.1, w * 0.9, w * 0.12, 0.26 + 0.01 * k, "#c2483a", "Metal", { rz = k * HALF_PI + 0.5 })
+	end
+	put(out, f, "ValveCap", "Ball", a, y, l + 0.14, 0.3, 0.3, 0.26, BRASS_PALE, "Metal", { fine = true })
+end
+
+-- A boiler standing on the floor: a banded copper drum on iron feet, a dome, a fire behind its door.
+local function boiler(out: { Piece }, f: Frame, a: number, l: number, w: number, h: number, light: number)
+	put(out, f, "BoilerBase", "Cylinder", a, 0.35, l, 0.7, w * 1.1, w * 1.1, SOOT, "Metal", { rz = HALF_PI })
+	put(out, f, "Boiler", "Cylinder", a, 0.7 + h / 2, l, h, w, w, COPPER, "Metal", { rz = HALF_PI, solid = true })
+	put(out, f, "BoilerDome", "Ball", a, 0.7 + h, l, w * 0.98, w * 0.7, w * 0.98, shade(COPPER, 1.14), "Metal", {})
+	for k = 0, 2 do
+		put(out, f, "BoilerBand", "Cylinder", a, 0.95 + k * (h - 0.5) / 2, l, 0.24, w * 1.05, w * 1.05, BRASS, "Metal", { rz = HALF_PI, fine = k == 1 })
+	end
+	-- The fire door, a grate glowing.
+	local face = l + w / 2
+	put(out, f, "FireDoor", "Block", a, 1.75, face - 0.08, w * 0.5, 1.3, 0.36, SOOT, "Metal", {})
+	put(out, f, "FireGlow", "Block", a, 1.75, face + 0.06, w * 0.38, 0.95, 0.12, "#ff8a2e", "Neon", { t = 0.1, light = { colour = "#ff9a4a", range = light, brightness = 0.9 } })
+	for k = -1, 1 do
+		put(out, f, "FireBar", "Block", a + k * w * 0.11, 1.75, face + 0.13, 0.1, 1, 0.08, SOOT, "Metal", { fine = k ~= 0 })
+	end
+	gauge(out, f, a, 0.7 + h * 0.72, face - 0.06, w * 0.34, 0.6)
+	put(out, f, "BoilerStack", "Cylinder", a, 0.7 + h + w * 0.35 + 0.7, l, 1.6, w * 0.26, w * 0.26, BRASS_DARK, "Metal", { rz = HALF_PI })
+	put(out, f, "BoilerStackLip", "Cylinder", a, 0.7 + h + w * 0.35 + 1.5, l, 0.2, w * 0.36, w * 0.36, BRASS, "Metal", { rz = HALF_PI })
+	steam(out, f, a, 0.7 + h + w * 0.35 + 1.7, l)
+end
+
+local Clockwork: { [string]: any } = { level = 3, deck = "#6d6256", deckM = "DiamondPlate", beam = "#3d342b", beamM = "Metal", fill = 1.2 }
+
+-- A lamp: a glass globe caged in brass on a curling pipe.
+function Clockwork.sconce(out: { Piece }, f: Frame, a: number, y: number)
+	put(out, f, "LampPlate", "Cylinder", a, y - 0.7, 0.1, 0.2, 1.1, 1.1, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+	put(out, f, "LampPipe", "Cylinder", a, y - 0.7, 0.6, 1.1, 0.26, 0.26, BRASS, "Metal", { ry = HALF_PI })
+	put(out, f, "LampElbow", "Ball", a, y - 0.7, 1.15, 0.4, 0.4, 0.4, BRASS, "Metal", { fine = true })
+	put(out, f, "LampCup", "Cylinder", a, y - 0.4, 1.15, 0.4, 0.8, 0.8, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "LampGlobe", "Ball", a, y + 0.2, 1.15, 1.1, 1.2, 1.1, "#ffe2a8", "Glass", { t = 0.45 })
+	put(out, f, "LampCore", "Ball", a, y + 0.15, 1.15, 0.5, 0.66, 0.5, "#ffca70", "Neon", { light = { colour = "#ffd08a", range = 15, brightness = 0.95 } })
+	for k = 0, 1 do
+		put(out, f, "LampCage", "Block", a, y + 0.2, 1.15, 1.16, 1.26, 0.07, BRASS_DARK, "Metal", { ry = k * HALF_PI + 0.78, t = 0.72, fine = true })
+	end
+	put(out, f, "LampCap", "Cylinder", a, y + 0.8, 1.15, 0.16, 0.6, 0.6, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "LampTip", "Ball", a, y + 0.94, 1.15, 0.24, 0.3, 0.24, BRASS_PALE, "Metal", { fine = true })
+end
+
+-- Two pipes up an iron channel in place of a dressed pilaster, collars where they join.
+function Clockwork.pilaster(out: { Piece }, th: any, f: Frame, a: number, foot: number, top: number, r: number)
+	put(out, f, "Pilaster", "Block", a, (foot + top) / 2, 0.2, 2.2, top - foot, 0.4, th.trim, "Metal", { solid = true })
+	local seed = math.floor(r * 9973)
+	for q = 0, 1 do
+		local pa, w = a - 0.45 + q * 1.05, if q == 0 then 0.85 else 0.55
+		put(out, f, "Pipe", "Cylinder", pa, (foot + top) / 2, 0.75, top - foot, w, w, if q == 0 then COPPER else BRASS, "Metal", { rz = HALF_PI, fine = q == 1 })
+		for k = 0, 2 do
+			put(out, f, "PipeCollar", "Cylinder", pa, foot + 0.5 + k * (top - foot - 1) / 2 + q * (if k == 1 then 1.3 else 0), 0.75, 0.42, w + 0.36, w + 0.36, if q == 0 then BRASS else STEEL, "Metal", { rz = HALF_PI, fine = q == 1 or k == 1 })
+		end
+	end
+	if r < 0.45 then
+		valve(out, f, a - 0.45, 4.4 + r * 2, 1.4, 1.5)
+	elseif r < 0.7 then
+		gauge(out, f, a - 0.45, 5.4, 1.25, 1.3, (hash(seed, 1, 2) - 0.5) * 3)
+	end
+end
+
+function Clockwork.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit: boolean, seed: number, quiet: boolean, lamp: number)
+	-- Riveted plate along the wall, a brass band over it.
+	local y0 = if pit then 0.4 else 0
+	put(out, f, "WallPlate", "Block", a, y0 + 1.6, 0.1, 8.6, 3.2, 0.2, shade(th.trim, 0.95 + 0.14 * hash(seed, 1, 1)), "Metal", {})
+	put(out, f, "WallBand", "Block", a, y0 + 3.3, 0.16, 8.7, 0.28, 0.32, BRASS_DARK, "Metal", { fine = quiet })
+	for k = 0, if quiet then 1 else 5 do
+		put(out, f, "Rivet", "Ball", a - 3.9 + (k % 3) * 3.9, y0 + (if quiet then 1.6 elseif k < 3 then 0.4 else 2.8), 0.2, 0.26, 0.26, 0.16, BRASS, "Metal", { fine = true })
+	end
+	if quiet then
+		return
+	end
+	local face = outOf(f, 0, 0)
+	if r < 0.4 then
+		-- A train of gears: a great one, and two it drives, turning on an iron back.
+		local metal = 1 + seed % 3
+		local rate = 0.35 * (if seed % 2 == 0 then 1 else -1)
+		local n = 14
+		-- (Its upper gear on the side away from the wall's lamp.)
+		local e = if lamp > 0 then -1 else 1
+		local x, y, z = spot(f, a - 0.7 * e, if math.abs(lamp) < 1.2 then 5.2 else 6.2, 0.55)
+		put(out, f, "GearBack", "Block", a, 7.2, 0.08, 7.4, 8, 0.16, SOOT, "Metal", {})
+		put(out, f, "GearBackRim", "Block", a, 11.2, 0.14, 7.7, 0.3, 0.28, BRASS_DARK, "Metal", {})
+		gear(out, x, y, z, face, n, 0, rate, 0.55, METALS[metal])
+		for k = 0, 1 do
+			local up = if k == 0 then 1.05 else -0.6
+			local teeth = if k == 0 then 8 else 6
+			local x2, y2, z2, at2, r2 = meshed(face, x, y, z, n, 0, rate, teeth, if e > 0 then up else math.pi - up)
+			gear(out, x2, y2, z2, face, teeth, at2, r2, 0.5, METALS[(metal + k) % 3 + 1])
+		end
+	elseif r < 0.62 then
+		-- A clock taller than you, its pendulum long stopped, its hands not.
+		a -= math.clamp(4.2 - math.abs(lamp), 0, 1.2) * math.sign(lamp)
+		local x, y, z = spot(f, a, 8.6, 0.3)
+		put(out, f, "ClockRim", "Cylinder", a, 8.6, 0.2, 0.4, 6.4, 6.4, BRASS, "Metal", { ry = HALF_PI })
+		put(out, f, "ClockRimInner", "Cylinder", a, 8.6, 0.24, 0.42, 5.7, 5.7, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+		put(out, f, "ClockFace", "Cylinder", a, 8.6, 0.27, 0.44, 5.4, 5.4, "#f3e3bb", "SmoothPlastic", { ry = HALF_PI, light = { colour = "#ffdca0", range = 11, brightness = 0.7 } })
+		for k = 0, 11 do
+			local t = k * math.pi / 6
+			local long = k % 3 == 0
+			put(out, f, "ClockMark", "Block", a + math.sin(t) * 2.25, 8.6 + math.cos(t) * 2.25, 0.5, if long then 0.28 else 0.14, if long then 0.75 else 0.5, 0.06, "#2a2018", "SmoothPlastic", { rz = -t, fine = not long })
+		end
+		local at = hash(seed, 3, 3) * 6
+		for k = 0, 1 do
+			local long = if k == 0 then 2.1 else 1.35
+			local t = at + k * 2.3
+			put(out, f, "ClockHand", "Block", a + math.sin(t) * long * 0.4, 8.6 + math.cos(t) * long * 0.4, 0.56 + 0.05 * k, 0.2 + 0.08 * k, long, 0.05, "#1c1510", "Metal", { rz = -t, spin = { x = x, y = y, z = z, ax = face[2], ay = face[5], az = face[8], rate = if k == 0 then -0.5 else -0.042 } })
+		end
+		put(out, f, "ClockBoss", "Cylinder", a, 8.6, 0.6, 0.2, 0.6, 0.6, BRASS_PALE, "Metal", { ry = HALF_PI })
+	elseif r < 0.82 or pit then
+		-- Pipes along the wall, a valve and gauges to watch them by, a joint that leaks steam.
+		for k = 0, 2 do
+			local y, w = 6.4 + k * 1.5, 0.75 - 0.14 * k
+			put(out, f, "Pipe", "Cylinder", a, y, 0.6, 8.6, w, w, if k == 1 then BRASS else COPPER, "Metal", { fine = k == 2 })
+			for q = 0, 1 do
+				put(out, f, "PipeCollar", "Cylinder", a + (q - 0.5) * (5.4 - k), y, 0.6, 0.4, w + 0.32, w + 0.32, if k == 1 then STEEL else BRASS, "Metal", { fine = k == 2 })
+			end
+		end
+		put(out, f, "PipeRiser", "Cylinder", a + 1.7, 10.4, 0.6, 2.2, 0.4, 0.4, BRASS, "Metal", { rz = HALF_PI })
+		gauge(out, f, a + 1.7, 11.8, 0.75, 1.7, (hash(seed, 1, 2) - 0.5) * 3)
+		gauge(out, f, a - 0.4, 10.9, 0.3, 1.2, (hash(seed, 2, 2) - 0.5) * 3)
+		valve(out, f, a - 1.2, 6.4, 1.3, 1.7)
+		steam(out, f, a + 2.7, 7.9, 0.9)
+	else
+		-- A boiler against the wall, piped into it.
+		boiler(out, f, a, 1.7, 2.8, 4.4, 13)
+		put(out, f, "BoilerPipe", "Cylinder", a + 1.9, 3.6, 0.9, 1.4, 0.5, 0.5, BRASS, "Metal", {})
+		put(out, f, "BoilerPipe", "Cylinder", a + 2.5, 6.4, 0.9, 6, 0.5, 0.5, BRASS, "Metal", { rz = HALF_PI })
+		put(out, f, "BoilerElbow", "Ball", a + 2.5, 3.6, 0.9, 0.66, 0.66, 0.66, BRASS_DARK, "Metal", {})
+		put(out, f, "BoilerElbow", "Ball", a + 2.5, 9.4, 0.9, 0.66, 0.66, 0.66, BRASS_DARK, "Metal", {})
+		put(out, f, "BoilerPipe", "Cylinder", a + 2.5, 9.4, 0.4, 1, 0.5, 0.5, BRASS, "Metal", { ry = HALF_PI })
+	end
+end
+
+-- Gears lying flat under the ceiling on their shafts, close in to the walls.
+function Clockwork.ceiling(out: { Piece }, th: any, rm: any, seed: number, H: number, Y: number, full: number)
+	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
+	local n = math.clamp(math.floor((w + d) / 24 * full), 1, 3)
+	local flat = ypr(0, 0, 0)
+	for k = 1, n do
+		local side = (k + seed) % 4
+		local t = 0.2 + 0.6 * hash(seed, k, 41)
+		local inn = 5
+		local x = if side == 0 then rm.x0 + inn elseif side == 1 then rm.x1 - inn else rm.x0 + t * w
+		local z = if side == 2 then rm.z0 + inn elseif side == 3 then rm.z1 - inn else rm.z0 + t * d
+		local f = frame(x, Y, z, 0)
+		local rate = 0.3 * (if k % 2 == 0 then 1 else -1)
+		put(out, f, "CeilingShaft", "Cylinder", 0, H - 1.1, 0, 2.4, 0.5, 0.5, STEEL, "Metal", { rz = HALF_PI, fine = k > 1 or full < 0.6 })
+		put(out, f, "CeilingBoss", "Cylinder", 0, H - 0.2, 0, 0.4, 1.8, 1.8, BRASS_DARK, "Metal", { rz = HALF_PI, fine = k > 1 or full < 0.6 })
+		gear(out, x, Y + H - 2, z, flat, 14, 0, rate, 0.5, METALS[(seed + k) % 3 + 1], { fine = k > 1 or full < 0.6 })
+	end
+end
+
+function Clockwork.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
+	local f = frame(x, y, z, math.atan2(ix, iz))
+	if tight then
+		-- (An urn or a chest stands here: two spare gears leaning right back in the corner.)
+		for k = 0, 1 do
+			local wx, wy, wz = spot(f, (k - 0.5) * 1.3, gearR(10 - k * 2) + 0.05, -1.7 + k * 0.5)
+			gear(out, wx, wy, wz, outOf(f, 0.2, 0), 10 - k * 2, k * 0.3, 0, 0.4, METALS[(seed + k) % 3 + 1], { fine = k == 0 })
+		end
+	elseif r < 0.5 then
+		-- An engine: a flywheel between two iron stands, its piston in a brass cylinder.
+		local m = mul(ypr(f.yaw, 0, 0), ypr(HALF_PI, HALF_PI, 0)) -- (its axle across the corner)
+		f = frame(x + ix * 1.2, y, z + iz * 1.2, f.yaw)
+		put(out, f, "EngineBed", "Block", 0, 0.3, 0, 3.4, 0.6, 5.2, SOOT, "Metal", { solid = true })
+		put(out, f, "EngineBedTrim", "Block", 0, 0.62, 0, 3.5, 0.12, 5.3, BRASS_DARK, "Metal", {})
+		for _, e in { -1, 1 } do
+			for q = -1, 1, 2 do
+				put(out, f, "EngineLeg", "Block", e * 0.9, 2.35, -0.3 + q * 0.7, 0.35, 3.7, 0.4, th.trim, "Metal", { rx = -q * 0.36 })
+			end
+			put(out, f, "EngineBearing", "Cylinder", e * 0.9, 4.1, -0.3, 0.5, 0.95, 0.95, BRASS, "Metal", {})
+		end
+		put(out, f, "EngineAxle", "Cylinder", 0, 4.1, -0.3, 2.7, 0.4, 0.4, STEEL, "Metal", {})
+		local wx, wy, wz = spot(f, 0, 4.1, -0.3)
+		gear(out, wx, wy, wz, m, 14, 0, 0.9, 0.6, METALS[1])
+		put(out, f, "EngineCylinder", "Cylinder", 1.35, 1.5, 1.7, 2, 1.1, 1.1, COPPER, "Metal", { ry = HALF_PI })
+		for _, e in { -1, 1 } do
+			put(out, f, "EngineCylinderEnd", "Cylinder", 1.35, 1.5, 1.7 + e, 0.24, 1.4, 1.4, BRASS, "Metal", { ry = HALF_PI })
+		end
+		put(out, f, "EngineRod", "Cylinder", 1.35, 2.6, 0.3, 3, 0.22, 0.22, STEEL, "Metal", { ry = HALF_PI, rz = 0.72 })
+		put(out, f, "EngineFoot", "Block", 1.35, 0.8, 1.7, 0.7, 0.5, 1.4, SOOT, "Metal", {})
+		steam(out, f, 1.35, 2.2, 2.5)
+	elseif r < 0.8 then
+		boiler(out, f, 0, -0.6, 3.2, 4.8, 14)
+	else
+		-- Spare parts: a crate of small gears, a big one leaning on it, a coil of pipe.
+		Cata.crate(out, f, 0, 0, -0.4, 2.6, 0.2)
+		for k = 0, 2 do
+			local wx, wy, wz = spot(f, -0.6 + k * 0.6, 2.7 + 0.12 * k, -0.4 + (k % 2) * 0.4)
+			gear(out, wx, wy, wz, ypr(k * 1.3, 0.3 + 0.2 * k, 0), 6, k, 0, 0.3, METALS[k + 1])
+		end
+		local wx, wy, wz = spot(f, 0.6, gearR(14) + 0.1, 1.5)
+		gear(out, wx, wy, wz, outOf(f, 0.24, 0), 14, 0.1, 0, 0.45, METALS[2])
+		put(out, f, "SparePipe", "Cylinder", -2.2, 0.4, 0.2, 3.6, 0.6, 0.6, COPPER, "Metal", { ry = 1.2 })
+		put(out, f, "SparePipe", "Cylinder", -2.7, 0.35, 0.4, 3, 0.5, 0.5, BRASS, "Metal", { ry = 1.35 })
+	end
+end
+
+-- The works under the bridges: great gears turning flat in the dark, lamps burning low among them.
+function Clockwork.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
+	local w, d = x1 - x0, z1 - z0
+	put(out, frame(0, 0, 0, 0), "PitOil", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#15110d", "SmoothPlastic", {})
+	local flat = ypr(0, 0, 0)
+	-- Trains of them: each drives the next, wandering across the pit at one height.
+	-- (Wherever a wheel fits between the landings, the bridge's columns and the walls.)
+	local laid: { { number } } = {}
+	local function fits(px: number, pz: number, R: number): boolean
+		if px < x0 + R or px > x1 - R or pz < z0 + R or pz > z1 - R or not keep(px, pz, R, true) then
+			return false
+		end
+		for _, g in laid do
+			if (g[1] - px) ^ 2 + (g[2] - pz) ^ 2 < (g[3] + R + 0.4) ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
+	local n = 0
+	for k = 1, 24 do
+		local teeth = if k <= 10 then 18 elseif k <= 17 then 14 else 10
+		local R = gearR(teeth) + 0.25
+		local px, pz = x0 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * w, z0 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * d
+		if n >= 4 or not fits(px, pz, R) then
+			continue
+		end
+		n += 1
+		table.insert(laid, { px, pz, R })
+		local y = floorY + 1.2 + (n % 3) * 0.9
+		local rate = 0.22 * (if n % 2 == 0 then 1 else -1)
+		put(out, frame(px, floorY, pz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 1.2, 1.2, STEEL, "Metal", { rz = HALF_PI })
+		gear(out, px, y, pz, flat, teeth, 0, rate, 0.8, METALS[(n + seed) % 3 + 1])
+		-- One it drives, wherever round it there's room.
+		for q = 0, 7 do
+			local small = 10
+			local dir = q * math.pi / 4 + hash(seed, k, 6)
+			local qx, qy, qz, at, r2 = meshed(flat, px, y, pz, teeth, 0, rate, small, dir)
+			laid[#laid] = nil
+			local ok = fits(qx, qz, gearR(small) + 0.25)
+			table.insert(laid, { px, pz, R })
+			if ok then
+				table.insert(laid, { qx, qz, gearR(small) + 0.25 })
+				put(out, frame(qx, floorY, qz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 0.9, 0.9, STEEL, "Metal", { rz = HALF_PI, fine = true })
+				gear(out, qx, qy, qz, flat, small, at, r2, 0.7, METALS[(n + seed + 1) % 3 + 1])
+				break
+			end
+		end
+	end
+	for k = 0, 1 do
+		local px, pz = x0 + (0.25 + 0.5 * k) * w, z0 + (0.3 + 0.4 * hash(seed, k, 9)) * d
+		if not keep(px, pz, 1.4, true) then
+			continue
+		end
+		local f = frame(px, floorY, pz, 0)
+		put(out, f, "PitLamp", "Ball", 0, 0.9, 0, 1.1, 1.3, 1.1, "#ffb45a", "Neon", { t = 0.1, light = { colour = "#ff9a48", range = 20, brightness = 1 } })
+		put(out, f, "PitLampFoot", "Cylinder", 0, 0.25, 0, 0.5, 1.5, 1.5, BRASS_DARK, "Metal", { rz = HALF_PI })
+		steam(out, f, 1.5, 0.4, 1.5)
+	end
+end
+
+-- A bridge of iron plate: brass girders along it, a lattice under it, standing on brass columns.
+function Clockwork.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
+	for _, e in { -1, 1 } do
+		put(out, f, "GirderTop", "Block", e * (W / 2 - 0.15), 0.06, 0, 0.42, 0.2, L - 0.3, BRASS, "Metal", {})
+		put(out, f, "GirderFoot", "Block", e * (W / 2 - 0.4), -2.3, 0, 0.5, 0.3, L - 1.4, BRASS_DARK, "Metal", {})
+		local nb = math.max(2, math.floor(L / 3.4))
+		for k = 0, nb - 1 do
+			put(out, f, "GirderBrace", "Block", e * (W / 2 - 0.4), -1.72, -L / 2 + (k + 0.5) * L / nb, 0.2, 0.22, L / nb * 0.98, th.trim, "Metal", { rx = if k % 2 == 0 then 0.42 else -0.42, fine = true })
+		end
+	end
+	local np = math.max(1, math.floor(len / 9))
+	for k = if joined then 1 else 0, np do
+		local l = -len / 2 + k * len / np
+		put(out, f, "Column", "Cylinder", 0, (pitY - 1.2) / 2, l, -pitY - 1.2, 1.7, 1.7, STEEL, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnSleeve", "Cylinder", 0, pitY + 1.6, l, 3.2, 2.6, 2.6, COPPER, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnCollar", "Cylinder", 0, pitY + 3.2, l, 0.4, 3, 3, BRASS, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnHead", "Cylinder", 0, -1.5, l, 0.6, 3, 3, BRASS, "Metal", { rz = HALF_PI })
+	end
+end
+
+-- A stepping stone: the head of a great piston, a gear round it under its lip.
+function Clockwork.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
+	put(out, f, "PistonLip", "Cylinder", 0, -0.75, 0, 0.5, w * 1.36, w * 1.36, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "PistonRing", "Cylinder", 0, -1.6, 0, 0.35, w * 1.2, w * 1.2, COPPER, "Metal", { rz = HALF_PI, fine = true })
+	put(out, f, "PistonSleeve", "Cylinder", 0, pitY + 1.45, 0, 2.9, w * 1.45, w * 1.45, BRASS_DARK, "Metal", { rz = HALF_PI })
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The Sunken Temple: pale stone gone green, gold on everything worth carving, water falling down
+-- the walls into carved basins, lotus flowers alight on dark pools.
+
+local GOLD, GOLD_PALE, GOLD_DARK = "#d9a93c", "#ffd977", "#94701f"
+local JADE, WATER, FOAM, LEAF = "#3f9c86", "#5fc4c0", "#d8f6f0", "#4c7a42"
+
+-- Water coming down a wall: a sheet of it with paler strands, from y1 to y0, foam where it lands.
+local function waterfall(out: { Piece }, f: Frame, a: number, l: number, y0: number, y1: number, w: number, seed: number)
+	local h = y1 - y0
+	put(out, f, "Fall", "Block", a, (y0 + y1) / 2, l, w, h, 0.3, WATER, "SmoothPlastic", { t = 0.35 })
+	put(out, f, "FallLip", "Block", a, y1 - 0.2, l + 0.3, w * 0.8, 0.2, 0.3, FOAM, "SmoothPlastic", { t = 1, fx = "fall", drop = h })
+	for k = 0, 2 do
+		local sw = w * (0.12 + 0.1 * hash(seed, k, 1))
+		put(out, f, "FallStrand", "Block", a + (k - 1) * w * 0.32, (y0 + y1) / 2, l + 0.13 + 0.02 * k, sw, h, 0.12, FOAM, "SmoothPlastic", { t = 0.45, fine = k ~= 1 })
+	end
+	for k = 0, 2 do
+		put(out, f, "FallFoam", "Ball", a + (k - 1) * w * 0.36, y0 + 0.05, l + 0.25, w * 0.5, 0.5 + 0.2 * hash(seed, k, 2), 1.1, FOAM, "SmoothPlastic", { t = 0.35, fine = k == 1 })
+	end
+end
+
+-- A sun of beaten gold, flat on the wall: rays long and short round a disc with a jewel in it.
+local function sunDisc(out: { Piece }, f: Frame, a: number, y: number, R: number, gem: string, light: number?)
+	for k = 0, 11 do
+		local t = k * math.pi / 6
+		local long = k % 2 == 0
+		local r0, r1 = R * 0.62, if long then R * 1.18 else R * 0.96
+		local p = put(out, f, "SunRay", "Wedge", a + math.cos(t) * (r0 + r1) / 2, y + math.sin(t) * (r0 + r1) / 2, 0.2, 0.24, r1 - r0, if long then R * 0.36 else R * 0.28, if long then GOLD else GOLD_DARK, "Metal", { fine = not long })
+		p.r = mul(ypr(f.yaw, 0, t - HALF_PI), ypr(HALF_PI, 0, 0))
+	end
+	put(out, f, "SunDisc", "Cylinder", a, y, 0.22, 0.44, R * 1.4, R * 1.4, GOLD, "Metal", { ry = HALF_PI })
+	put(out, f, "SunRing", "Cylinder", a, y, 0.26, 0.46, R * 1.12, R * 1.12, GOLD_DARK, "Metal", { ry = HALF_PI })
+	put(out, f, "SunFace", "Cylinder", a, y, 0.3, 0.48, R * 0.94, R * 0.94, GOLD_PALE, "Metal", { ry = HALF_PI })
+	for k = 0, 7 do
+		local t = (k + 0.5) * math.pi / 4
+		put(out, f, "SunStud", "Ball", a + math.cos(t) * R * 0.63, y + math.sin(t) * R * 0.63, 0.46, R * 0.11, R * 0.11, 0.14, GOLD_PALE, "Metal", { fine = true })
+	end
+	put(out, f, "SunGem", "Ball", a, y, 0.5, R * 0.46, R * 0.46, 0.4, gem, "Neon", { t = 0.1, light = if light then { colour = gem, range = light, brightness = 0.8 } else nil })
+end
+
+-- A lotus open on the water at (x, y, z), w across, its heart alight.
+local function lotus(out: { Piece }, x: number, y: number, z: number, w: number, turn: number, c: string, light: number?)
+	local f = frame(x, y, z, turn)
+	put(out, f, "LilyPad", "Cylinder", w * 0.2, 0.03, w * 0.15, 0.08, w * 1.7, w * 1.6, LEAF, "SmoothPlastic", { rz = HALF_PI })
+	for ring = 0, 1 do
+		local n = if ring == 0 then 5 else 4
+		for k = 0, n - 1 do
+			local a = k * math.pi * 2 / n + ring * 0.5
+			local r = w * (if ring == 0 then 0.32 else 0.18)
+			local p = put(out, f, "LotusPetal", "Ball", math.sin(a) * r, w * (0.16 + 0.12 * ring), math.cos(a) * r, w * 0.26, w * (0.56 - 0.08 * ring), w * 0.12, if ring == 0 then c else shade(c, 1.15), "SmoothPlastic", { fine = ring == 1 })
+			p.r = mul(ypr(turn + a, 0, 0), ypr(0, if ring == 0 then 0.95 else 0.5, 0))
+		end
+	end
+	put(out, f, "LotusHeart", "Ball", 0, w * 0.24, 0, w * 0.24, w * 0.24, w * 0.24, "#ffe7a0", "Neon", { light = if light then { colour = "#ffe0a0", range = light, brightness = 0.85 } else nil })
+end
+
+-- A keeper of the temple standing against the wall: a robe of pale stone, folded arms, a tall gold
+-- headdress, eyes still lit.
+local function keeper(out: { Piece }, th: any, f: Frame, a: number, l: number)
+	local stone = shade(th.trim, 1.14)
+	put(out, f, "KeeperPlinth", "Block", a, 0.6, l, 3.2, 1.2, 2.2, th.trim, th.wallM, { solid = true })
+	put(out, f, "KeeperPlinthBand", "Block", a, 1.12, l, 3.3, 0.24, 2.3, GOLD_DARK, "Metal", {})
+	put(out, f, "KeeperRobe", "Block", a, 3, l, 1.9, 3.6, 1.2, stone, th.wallM, {})
+	for _, e in { -1, 1 } do
+		put(out, f, "KeeperRobeFold", "Wedge", a + e * 1.1, 2.6, l, 1.2, 2.8, 0.4, shade(stone, 0.92), th.wallM, { ry = -e * HALF_PI })
+		put(out, f, "KeeperShoulder", "Ball", a + e * 1.05, 5.9, l, 1.1, 1, 1.15, GOLD, "Metal", {})
+		put(out, f, "KeeperArm", "Cylinder", a + e * 0.62, 4.95, l + 0.62, 1.7, 0.55, 0.55, stone, th.wallM, { rz = e * 0.5 })
+		put(out, f, "KeeperCuff", "Cylinder", a + e * 0.2, 4.72, l + 0.66, 0.3, 0.68, 0.68, GOLD, "Metal", { rz = e * 0.5, fine = true })
+		put(out, f, "KeeperEye", "Block", a + e * 0.24, 7.05, l + 0.56, 0.24, 0.1, 0.08, "#8dfff0", "Neon", {})
+		put(out, f, "KeeperLappet", "Block", a + e * 0.66, 6.5, l + 0.16, 0.34, 1.7, 0.7, JADE, th.wallM, {})
+	end
+	put(out, f, "KeeperChest", "Block", a, 5.2, l, 2, 1.7, 1.15, stone, th.wallM, {})
+	put(out, f, "KeeperCollar", "Cylinder", a, 5.94, l + 0.05, 0.3, 1.7, 1.5, GOLD, "Metal", { rz = HALF_PI })
+	put(out, f, "KeeperStaff", "Cylinder", a, 3.7, l + 0.82, 4.9, 0.22, 0.22, GOLD_DARK, "Metal", { rz = HALF_PI })
+	put(out, f, "KeeperStaffHead", "Ball", a, 6.05, l + 0.82, 0.5, 0.5, 0.5, "#8dfff0", "Neon", { t = 0.1, light = { colour = "#8dfff0", range = 11, brightness = 0.8 } })
+	put(out, f, "KeeperHead", "Block", a, 6.95, l, 1.05, 1.2, 1.05, stone, th.wallM, {})
+	put(out, f, "KeeperNose", "Wedge", a, 6.85, l + 0.6, 0.2, 0.4, 0.2, shade(stone, 0.95), th.wallM, { fine = true })
+	put(out, f, "KeeperMouth", "Block", a, 6.55, l + 0.53, 0.4, 0.07, 0.04, shade(stone, 0.6), "SmoothPlastic", { fine = true })
+	put(out, f, "KeeperCrown", "Block", a, 7.65, l, 1.35, 0.4, 1.25, GOLD, "Metal", {})
+	put(out, f, "KeeperCrownTop", "Block", a, 8.3, l - 0.1, 1, 1, 0.8, JADE, th.wallM, {})
+	put(out, f, "KeeperCrownDisc", "Cylinder", a, 8.75, l + 0.2, 0.3, 1.1, 1.1, GOLD_PALE, "Metal", { ry = HALF_PI })
+end
+
+local Temple: { [string]: any } = { level = 2, deck = "#93a093", deckM = "Limestone", beam = "#66756a", beamM = "Limestone", fill = 1.25 }
+
+-- A lamp: a gold shell on the wall, a great pearl glowing in it.
+function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
+	put(out, f, "ShellRoot", "Ball", a, y - 0.75, 0.3, 0.8, 0.6, 0.6, GOLD_DARK, "Metal", { fine = true })
+	for k = -2, 2 do
+		local t = k * 0.42
+		put(out, f, "ShellRib", "Ball", a + math.sin(t) * 0.75, y - 0.6 + math.cos(t) * 0.8, 0.22 + 0.05 * (2 - math.abs(k)), 0.5, 1.7, 0.36, if k % 2 == 0 then GOLD else GOLD_PALE, "Metal", { rz = -t, fine = math.abs(k) == 1 })
+	end
+	put(out, f, "ShellLip", "Ball", a, y - 0.6, 0.75, 1.5, 0.5, 1.1, GOLD, "Metal", {})
+	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#d6fff6", "Neon", { light = { colour = "#b4fff0", range = 15, brightness = 0.95 } })
+end
+
+-- A half column of drums, gold bands and a lotus capital; ivy down some.
+function Temple.pilaster(out: { Piece }, th: any, f: Frame, a: number, foot: number, top: number, r: number)
+	put(out, f, "Pilaster", "Block", a, (foot + top) / 2, 0.2, 2.6, top - foot, 0.4, shade(th.trim, 0.86), th.wallM, { solid = true })
+	put(out, f, "ColumnShaft", "Cylinder", a, (foot + top) / 2, 0.4, top - foot, 1.8, 1.8, th.trim, th.wallM, { rz = HALF_PI })
+	put(out, f, "ColumnBase", "Cylinder", a, foot + 0.5, 0.4, 1, 2.5, 2.5, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI })
+	for k = 0, 1 do
+		put(out, f, "ColumnBand", "Cylinder", a, foot + 1.2 + k * (top - foot - 3.6), 0.4, 0.34, 2, 2, GOLD, "Metal", { rz = HALF_PI, fine = k == 1 })
+	end
+	-- The capital: leaves of stone opening under the ceiling.
+	put(out, f, "ColumnCapital", "Cylinder", a, top - 0.35, 0.4, 0.7, 2.9, 2.9, shade(th.trim, 1.12), th.wallM, { rz = HALF_PI })
+	for k = -1, 1 do
+		put(out, f, "CapitalLeaf", "Ball", a + k * 0.85, top - 1.35, 1.15 - math.abs(k) * 0.35, 0.85, 1.7, 0.5, if k == 0 then GOLD else JADE, if k == 0 then "Metal" else th.wallM, { rx = 0.35, rz = -k * 0.25, fine = k ~= 0 })
+	end
+	if r < 0.5 then
+		local seed = math.floor(r * 9973)
+		for k = 0, 4 do
+			put(out, f, "Ivy", "Ball", a + math.sin(k * 1.7 + r * 6) * 0.7, top - 3 - k * 1.25, 1.2, 0.9 - 0.08 * k, 1.3, 0.35, shade(LEAF, 0.85 + 0.3 * hash(seed, k, 1)), "Grass", { rz = (hash(seed, k, 2) - 0.5) * 1.2, fine = k > 1 })
+		end
+	end
+end
+
+function Temple.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit: boolean, seed: number, quiet: boolean, lamp: number)
+	-- A frieze along the wall: a gold line over a band of jade, waves cut in it.
+	put(out, f, "Frieze", "Block", a, 13.6, 0.1, 8.6, 1, 0.2, JADE, th.wallM, {})
+	put(out, f, "FriezeLine", "Block", a, 13, 0.14, 8.7, 0.22, 0.28, GOLD_DARK, "Metal", { fine = true })
+	for k = 0, if quiet then -1 else 3 do
+		put(out, f, "FriezeWave", "Cylinder", a - 3.2 + k * 2.13, 13.6, 0.16, 0.16, 0.7, 0.7, GOLD, "Metal", { ry = HALF_PI, fine = true })
+	end
+	if not pit then
+		put(out, f, "Moss", "Ball", a + (hash(seed, 1, 38) - 0.5) * 5, 0.3, 0, 3 + 2 * hash(seed, 1, 36), 2 + 3 * hash(seed, 1, 37), 0.36, LEAF, "Grass", { fine = quiet })
+	end
+	if quiet then
+		return
+	end
+	-- (Clear of the wall's lamp, whatever stands high on the wall.)
+	local off = -math.clamp(4 - math.abs(lamp), 0, 1.2) * (if lamp < 0 then -1 else 1)
+	if r < 0.36 then
+		-- Water pouring from a gold spout into a basin, or on down into the pit.
+		a += off
+		local top = if math.abs(lamp) < 2.4 then 8.6 else 10.4
+		put(out, f, "SpoutNiche", "Block", a, top - 0.1, 0.14, 4, 2, 0.28, shade(th.trim, 1.1), th.wallM, {})
+		put(out, f, "SpoutLip", "Block", a, top - 0.2, 0.7, 3.2, 0.5, 1.4, GOLD, "Metal", {})
+		for _, e in { -1, 1 } do
+			put(out, f, "SpoutScroll", "Cylinder", a + e * 1.75, top - 0.1, 0.65, 0.5, 1, 1, GOLD, "Metal", {})
+		end
+		put(out, f, "SpoutCrest", "Cylinder", a, top + 0.9, 0.24, 0.4, 2.2, 2.2, GOLD_DARK, "Metal", { ry = HALF_PI })
+		put(out, f, "SpoutGem", "Ball", a, top + 1, 0.46, 0.7, 0.7, 0.3, "#8dfff0", "Neon", { t = 0.1 })
+		if pit then
+			waterfall(out, f, a, 1.3, -3.4, top - 0.2, 2.6, seed)
+		else
+			waterfall(out, f, a, 1.3, 1, top - 0.2, 2.6, seed)
+			put(out, f, "BasinWater", "Block", a, 0.8, 1.35, 4.2, 0.5, 2.2, WATER, "SmoothPlastic", { t = 0.15, light = { colour = "#7ff0e4", range = 11, brightness = 0.7 } })
+			put(out, f, "BasinBed", "Block", a, 0.3, 1.35, 4.6, 0.6, 2.6, shade(th.trim, 0.9), th.wallM, { solid = true })
+			put(out, f, "BasinFront", "Block", a, 0.65, 2.7, 5.2, 1.3, 0.5, shade(th.trim, 1.08), th.wallM, {})
+			put(out, f, "BasinGold", "Block", a, 1.23, 2.72, 5.3, 0.2, 0.6, GOLD, "Metal", {})
+			for _, e in { -1, 1 } do
+				put(out, f, "BasinSide", "Block", a + e * 2.4, 0.65, 1.3, 0.5, 1.3, 2.6, shade(th.trim, 1.08), th.wallM, {})
+			end
+		end
+	elseif r < 0.66 or pit then
+		-- A carved panel round a sun of gold.
+		a += off
+		local y = if math.abs(lamp) < 2.6 then 5.8 else 7.4
+		put(out, f, "Panel", "Block", a, y, 0.06, 6.2, 6.6, 0.12, shade(th.wall, 0.82), th.wallM, {})
+		for _, e in { -1, 1 } do
+			put(out, f, "PanelSide", "Block", a + e * 3.1, y, 0.16, 0.4, 7, 0.32, shade(th.trim, 1.12), th.wallM, {})
+			put(out, f, "PanelEnd", "Block", a, y + e * 3.3, 0.16, 6.2, 0.4, 0.32, shade(th.trim, 1.12), th.wallM, {})
+		end
+		sunDisc(out, f, a, y, 2.1, if seed % 2 == 0 then "#8dfff0" else "#ff9a5a", if seed % 2 == 0 then 11 else nil)
+		for _, e in { -1, 1 } do
+			for _, u in { -1, 1 } do
+				put(out, f, "PanelGlyph", "Block", a + e * 2.5, y + u * 2.65, 0.14, 0.6, 0.6, 0.14, GOLD_DARK, "Metal", { rz = math.pi / 4, fine = true })
+			end
+		end
+	else
+		keeper(out, th, f, a, 1.3)
+	end
+end
+
+-- Vines trailing from the ceiling close to the walls.
+function Temple.ceiling(out: { Piece }, th: any, rm: any, seed: number, H: number, Y: number, full: number)
+	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
+	local n = math.clamp(math.floor((w + d) / 18 * full), 2, 5)
+	for k = 1, n do
+		local side = (k + seed) % 4
+		local t = 0.14 + 0.72 * hash(seed, k, 41)
+		local inn = 1.8 + hash(seed, k, 42) * 1.2
+		local x = if side == 0 then rm.x0 + inn elseif side == 1 then rm.x1 - inn else rm.x0 + t * w
+		local z = if side == 2 then rm.z0 + inn elseif side == 3 then rm.z1 - inn else rm.z0 + t * d
+		local f = frame(x, Y + H, z, hash(seed, k, 43) * 6)
+		put(out, f, "VineRoot", "Ball", 0, -0.1, 0, 2.4, 0.9, 1.8, shade(LEAF, 0.8), "Grass", {})
+		for q = 0, 2 do
+			local len = 2 + 2.6 * hash(seed, k * 5 + q, 45)
+			local a, l = (q - 1) * 0.7, (q % 2) * 0.5
+			put(out, f, "Vine", "Cylinder", a, -len / 2, l, len, 0.12, 0.12, "#3a5a30", "SmoothPlastic", { rz = HALF_PI, fine = q == 2 })
+			for u = 1, 3 do
+				put(out, f, "VineLeaf", "Ball", a + (u % 2 - 0.5) * 0.34, -len * u / 3, l, 0.5, 0.6, 0.16, shade(LEAF, 0.95 + 0.1 * u), "SmoothPlastic", { rz = (u % 2 - 0.5) * 1.2, ry = u * 1.3, fine = q == 2 or u > 1 })
+			end
+		end
+	end
+end
+
+function Temple.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
+	local f = frame(x, y, z, math.atan2(ix, iz))
+	local pale = shade(th.trim, 1.14)
+	if tight then
+		-- (An urn or a chest stands here: coral grown up in the corner behind it.)
+		for k = 0, 4 do
+			local a = (k - 2) * 0.34
+			put(out, f, "Coral", "Ball", math.sin(a) * 1.5, 1 + 0.5 * math.cos(a) + 0.4 * (k % 2), -1.7, 0.55, 2.4, 0.55, if k % 2 == 0 then "#e08a78" else "#d96f86", "SmoothPlastic", { rz = -a * 1.3, fine = k % 2 == 1 })
+		end
+		put(out, f, "CoralRock", "Ball", 0, 0.2, -1.7, 2.6, 1.1, 1.6, shade(th.wall, 0.9), "Slate", {})
+	elseif r < 0.45 then
+		-- A great stone head, sunk to its chin, crowned in gold.
+		f = frame(x - ix * 0.9, y, z - iz * 0.9, f.yaw)
+		put(out, f, "ColossusBrow", "Block", 0, 4.5, 0.1, 3.7, 0.7, 3.2, shade(pale, 1.04), th.wallM, {})
+		put(out, f, "ColossusHead", "Block", 0, 2.4, -0.1, 3.4, 4.8, 3, pale, th.wallM, { solid = true })
+		put(out, f, "ColossusNose", "Wedge", 0, 3.1, 1.75, 0.8, 1.9, 0.8, shade(pale, 1.05), th.wallM, { ry = math.pi })
+		put(out, f, "ColossusLip", "Block", 0, 1.55, 1.45, 1.7, 0.32, 0.36, shade(pale, 0.92), th.wallM, {})
+		put(out, f, "ColossusLip", "Block", 0, 1.15, 1.42, 1.4, 0.32, 0.34, shade(pale, 0.98), th.wallM, {})
+		put(out, f, "ColossusCrown", "Block", 0, 5.1, -0.1, 3.9, 0.6, 3.5, GOLD, "Metal", {})
+		put(out, f, "ColossusCrownTop", "Block", 0, 5.8, -0.2, 3, 0.9, 2.6, JADE, th.wallM, {})
+		put(out, f, "ColossusGem", "Ball", 0, 5.1, 1.7, 0.7, 0.7, 0.4, "#8dfff0", "Neon", { t = 0.1 })
+		for _, e in { -1, 1 } do
+			put(out, f, "ColossusSocket", "Block", e * 0.95, 3.75, 1.4, 0.95, 0.55, 0.06, shade(pale, 0.45), "SmoothPlastic", {})
+			put(out, f, "ColossusEye", "Ball", e * 0.95, 3.75, 1.4, 0.6, 0.34, 0.24, "#8dfff0", "Neon", { t = 0.1, light = if e == 1 then { colour = "#8dfff0", range = 13, brightness = 0.8 } else nil })
+			put(out, f, "ColossusEar", "Block", e * 1.85, 3, -0.1, 0.4, 1.5, 0.9, shade(pale, 0.95), th.wallM, {})
+			put(out, f, "ColossusEarring", "Cylinder", e * 1.95, 2, -0.1, 0.24, 0.8, 0.8, GOLD, "Metal", {})
+		end
+		put(out, f, "ColossusMoss", "Ball", -1, 5.9, 0.4, 2.2, 1.1, 1.8, LEAF, "Grass", {})
+		put(out, f, "ColossusMoss", "Ball", 1.2, 0.2, 1.3, 2.6, 1, 1.4, LEAF, "Grass", { fine = true })
+	elseif r < 0.72 then
+		-- A column come down: a stump still standing, its drums where they rolled.
+		put(out, f, "ColumnStump", "Cylinder", -0.4, 1.5, -0.6, 3, 2.3, 2.3, th.trim, th.wallM, { rz = HALF_PI, solid = true })
+		put(out, f, "ColumnBand", "Cylinder", -0.4, 0.9, -0.6, 0.34, 2.5, 2.5, GOLD, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnBreak", "Wedge", -0.4, 3.2, -0.6, 1.5, 0.8, 1.5, shade(th.trim, 1.08), th.wallM, { ry = 0.6 })
+		put(out, f, "ColumnDrum", "Cylinder", 1.8, 1.1, 0.7, 1.9, 2.2, 2.2, shade(th.trim, 1.05), th.wallM, { ry = 0.7 })
+		put(out, f, "ColumnDrum", "Cylinder", -1.6, 0.9, 1.7, 1.4, 1.8, 1.8, shade(th.trim, 0.95), th.wallM, { ry = -0.5 })
+		put(out, f, "DrumMoss", "Ball", 1.8, 2, 0.7, 1.7, 0.7, 1.7, LEAF, "Grass", {})
+		for k = 0, 6 do
+			put(out, f, "GoldCoin", "Cylinder", 0.2 + (hash(seed, k, 3) - 0.5) * 2.2, 0.05 + 0.03 * (k % 3), 1.7 + (hash(seed, k, 4) - 0.5) * 1.4, 0.08, 0.5, 0.5, GOLD_PALE, "Metal", { rz = HALF_PI + (hash(seed, k, 5) - 0.5) * 0.3, fine = k > 3 })
+		end
+	else
+		-- A round pool with a stone lip, a lotus alight on it.
+		put(out, f, "PoolLip", "Cylinder", 0, 0.45, 0, 0.9, 5, 5, shade(th.trim, 1.1), th.wallM, { rz = HALF_PI, solid = true })
+		put(out, f, "PoolGold", "Cylinder", 0, 0.86, 0, 0.12, 4.7, 4.7, GOLD, "Metal", { rz = HALF_PI })
+		put(out, f, "PoolWater", "Cylinder", 0, 0.9, 0, 0.1, 4.2, 4.2, "#2f8a86", "SmoothPlastic", { rz = HALF_PI })
+		lotus(out, x - ix * 0.5, y + 0.95, z - iz * 0.5, 1.7, r * 6, "#ff9ecb", 13)
+		lotus(out, x + ix * 1.1 + iz * 0.6, y + 0.95, z + iz * 1.1 - ix * 0.6, 0.9, r * 9, "#fff0f6")
+	end
+end
+
+-- The drowned hall under the bridges: clear green water, broken columns standing in it, lotuses.
+function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
+	local w, d = x1 - x0, z1 - z0
+	local top = 3.6 -- (the water's top over the pit's floor)
+	put(out, frame(0, 0, 0, 0), "PoolWater", "Block", (x0 + x1) / 2, floorY + top / 2, (z0 + z1) / 2, w, top, d, "#2c8f8a", "SmoothPlastic", { t = 0.42 })
+	put(out, frame(0, 0, 0, 0), "PoolBed", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#24504a", "Limestone", { fine = true })
+	local n = math.clamp(math.floor(w * d / 150), 4, 8)
+	for k = 1, n do
+		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
+		if not keep(px, pz, 1.3, true) then
+			continue
+		end
+		if k % 3 == 0 then
+			-- A column broken off just over the water.
+			local f = frame(px, floorY, pz, hash(seed, k, 6) * 3)
+			local h = top + 0.5 + 1.1 * hash(seed, k, 7)
+			put(out, f, "SunkColumn", "Cylinder", 0, h / 2, 0, h, 2.2, 2.2, th.trim, th.wallM, { rz = HALF_PI, ry = 0 })
+			put(out, f, "SunkColumnBand", "Cylinder", 0, h - 0.5, 0, 0.36, 2.4, 2.4, GOLD, "Metal", { rz = HALF_PI })
+			put(out, f, "SunkColumnMoss", "Ball", 0.2, h, 0.1, 2, 0.6, 1.8, LEAF, "Grass", {})
+		else
+			lotus(out, px, floorY + top + 0.02, pz, 1.9 + 0.9 * hash(seed, k, 8), hash(seed, k, 9) * 6, if k % 2 == 0 then "#ff9ecb" else "#fff0f6", if k % 3 == 1 then 15 else nil)
+		end
+	end
+	for k = 0, 1 do
+		put(out, frame(x0 + (0.28 + 0.44 * k) * w, floorY + 1.2, z0 + (0.35 + 0.3 * hash(seed, k, 11)) * d, 0), "PoolGlow", "Ball", 0, 0, 0, 1.4, 1.4, 1.4, "#8dfff0", "Neon", { t = 0.3, light = { colour = "#6fe8dc", range = 18, brightness = 0.9 } })
+	end
+end
+
+-- A processional bridge: a gold line down each edge, sun tiles set in it, round arches under it.
+function Temple.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
+	for _, e in { -1, 1 } do
+		put(out, f, "BridgeCoping", "Block", e * (W / 2 - 0.2), 0.07, 0, 0.5, 0.2, L - 0.3, shade(th.trim, 1.18), th.wallM, {})
+		put(out, f, "BridgeGold", "Block", e * (W / 2 - 0.62), 0.008, 0, 0.18, 0.016, L - 0.6, GOLD, "Metal", {})
+		put(out, f, "BridgeCornice", "Block", e * (W / 2 - 0.05), -0.95, 0, 0.3, 0.3, L - 0.4, GOLD_DARK, "Metal", { fine = true })
+	end
+	local nt = math.max(1, math.floor(L / 5))
+	for k = 0, nt - 1 do
+		local l = -L / 2 + (k + 0.5) * L / nt
+		put(out, f, "SunTile", "Cylinder", 0, 0.012, l, 0.024, 2.2, 2.2, JADE, "Limestone", { rz = HALF_PI })
+		put(out, f, "SunTileGold", "Cylinder", 0, 0.024, l, 0.032, 1.1, 1.1, GOLD, "Metal", { rz = HALF_PI, fine = true })
+	end
+	local np = math.max(1, math.floor(len / 9))
+	for k = if joined then 1 else 0, np do
+		local l = -len / 2 + k * len / np
+		put(out, f, "BridgePier", "Block", 0, (pitY - 1.2) / 2, l, 2.8, -pitY - 1.2, 2, th.trim, th.wallM, {})
+		put(out, f, "BridgePierBand", "Block", 0, -2.5, l, 3, 0.34, 2.2, GOLD, "Metal", {})
+		for _, e in { -1, 1 } do
+			-- (The springing of an arch either way along the bridge.)
+			put(out, f, "BridgeArch", "Wedge", 0, -1.85, l + e * 1.7, 2.6, 1.3, 1.4, shade(th.trim, 0.92), th.wallM, { ry = if e > 0 then 0 else math.pi, rz = math.pi, fine = true })
+		end
+	end
+end
+
+-- A stepping stone: a column's head, banded in gold, petals of stone opening under it.
+function Temple.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
+	put(out, f, "StoneCapital", "Cylinder", 0, -0.75, 0, 0.5, w * 1.32, w * 1.32, shade(th.trim, 1.12), th.wallM, { rz = HALF_PI })
+	put(out, f, "StoneGold", "Cylinder", 0, -1.2, 0, 0.36, w * 1.24, w * 1.24, GOLD, "Metal", { rz = HALF_PI })
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		local p = put(out, f, "StonePetal", "Ball", math.sin(a) * w * 0.55, -1.9, math.cos(a) * w * 0.55, w * 0.42, 1.8, 0.5, JADE, th.wallM, { fine = k % 2 == 1 })
+		p.r = mul(ypr(f.yaw + a, 0, 0), ypr(0, 0.35, 0))
+	end
+end
+
 Worlds.crystal = Crystal
 Worlds.fungal = Fungal
-Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom }
+Worlds.clockwork = Clockwork
+Worlds.temple = Temple
+Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom, gear = gear, meshed = meshed, gearR = gearR }
 
 return Worlds

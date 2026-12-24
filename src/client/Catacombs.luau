@@ -151,6 +151,29 @@ local function pour(part: BasePart)
 	e.Parent = part
 end
 
+-- Water falling (the Depths' Sunken Temple, the flood's spouts): pale streaks dropping
+-- from the part (the lip it pours over), `drop` studs down.
+local function fall(part: BasePart, drop: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Fall"
+	e.Texture = SMOKE
+	pcall(function()
+		e.Shape = Enum.ParticleEmitterShape.Box
+	end)
+	e.Rate = if lowFx then 5 else 10
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Speed = NumberRange.new(9, 11)
+	e.Lifetime = NumberRange.new(drop / 11, drop / 10)
+	e.SpreadAngle = Vector2.new(2, 2)
+	e.Rotation = NumberRange.new(0, 360)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.4) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.6), NumberSequenceKeypoint.new(0.85, 0.65), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromHex("#e4fbf6"))
+	e.LightEmission = 0.15
+	e.LightInfluence = 0.7
+	e.Parent = part
+end
+
 -- A jet of fire (the Dungeons' grates, the Inferno's vents): flame filling the part's whole box,
 -- roaring upward, embers thrown off the top. The box itself stays clear; client/Catacombs grows
 -- and shrinks it with the jet's beat, and the flames go with it. (Kegan, 2026-12-21: they were
@@ -272,6 +295,27 @@ local function spores(part: BasePart)
 	e.Color = ColorSequence.new(part.Color)
 	e.LightEmission = 0.8
 	e.LightInfluence = 0
+	e.Parent = part
+end
+
+-- Steam (the Depths' Clockwork Vaults): soft pale puffs rising off a stack or a leaking joint.
+local function steam(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Steam"
+	e.Texture = SMOKE
+	e.Rate = 2.5
+	e.Lifetime = NumberRange.new(1.8, 2.8)
+	e.Speed = NumberRange.new(1, 1.8)
+	e.SpreadAngle = Vector2.new(12, 12)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Drag = 0.5
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 2.4) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.72), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(part.Color)
+	e.LightEmission = 0.1
+	e.LightInfluence = 0.8
 	e.Parent = part
 end
 
@@ -447,6 +491,12 @@ local function make(p: any): BasePart
 	elseif p.fx == "spores" then
 		if not lowFx then
 			spores(part)
+		end
+	elseif p.fx == "fall" then
+		fall(part, p.drop or 7)
+	elseif p.fx == "steam" then
+		if not lowFx then
+			steam(part)
 		end
 	end
 	if p.tag then

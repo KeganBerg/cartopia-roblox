@@ -21,11 +21,18 @@
 -- shift; ("skip") hands the fare back (the streak resets); ("snap") a paparazzo got their photo
 -- (celebrity fares; it only ever costs the driver a star); ("wanted") the police are after the
 -- driver with a rider aboard: the rider gets out unpaid.
+--
+-- Courier shifts (build 2, shared/Courier) run the same way: JobKind "courier" on the player, the
+-- job's `kind` "courier", a parcel rack on the roof (CourierRack: rank 5's gold one), CourierRank /
+-- CourierDone, the TOP COURIER board at the depots. The pickup is a drive-through; a parcel route's
+-- drops go in any order (`done`); a fragile load breaks at its third bump ("broke"); a route that
+-- runs out of time pays the drops made (no on-time bonus).
 
 local roblox: any = (getfenv(1) :: any).game
 local Shared: any = if roblox then roblox:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
 local Jobs = (if Shared then require(Shared:WaitForChild("Jobs")) else (require :: any)("../shared/Jobs")) :: any
 local CityStreets = (if Shared then require(Shared:WaitForChild("CityStreets")) else (require :: any)("../shared/CityStreets")) :: any
+local Courier = (if Shared then require(Shared:WaitForChild("Courier")) else (require :: any)("../shared/Courier")) :: any
 
 local Server = {}
 
@@ -40,6 +47,7 @@ Server.SNAPS = 3 -- paparazzi photos that count, at most
 Server.NEXT_AFTER = 2.5 -- seconds from one fare's end to the next
 Server.PICK_WAIT = 150 -- seconds a rider waits; then they take another cab and a new fare comes
 Server.BOARD_FRESH = 30
+Server.GRAB_SPEED = 70 -- a courier's pickup: through the spot slower than this (studs a second)
 
 export type Deps = {
 	towns: any,
@@ -59,6 +67,8 @@ export type Deps = {
 
 export type Shift = {
 	city: string, -- where it started (the city the fares are picked round)
+	kind: string, -- "taxi" | "courier"
+	done: { [number]: boolean }, -- a parcel route's drops made
 	job: any?,
 	phase: string, -- "pickup" | "ride" | "wait"
 	k: number, -- the drop-off being driven to (index into job.to)
@@ -86,12 +96,12 @@ export type State = {
 	records: { [number]: any },
 	mem: { [string]: { [number]: number } },
 	names: { [number]: string },
-	cache: { at: number, week: string, rows: { { id: number, name: string, stars: number } } }?,
+	cache: { [string]: { at: number, week: string, rows: { { id: number, name: string, stars: number } } } },
 	notes: number,
 }
 
 function Server.new(deps: Deps): State
-	return { deps = deps, shifts = {}, records = {}, mem = {}, names = {}, cache = nil, notes = 0 }
+	return { deps = deps, shifts = {}, records = {}, mem = {}, names = {}, cache = {}, notes = 0 }
 end
 
 local function key(userId: number): string
@@ -131,13 +141,15 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The shift.
 
--- Starts a shift in `city`. False if one's already on.
-function Server.start(self: State, userId: number, city: string): boolean
+-- Starts a shift in `city` (kind "taxi", the default, or "courier"). False if one's already on.
+function Server.start(self: State, userId: number, city: string, kind: string?): boolean
 	if self.shifts[userId] then
 		return false
 	end
 	self.shifts[userId] = {
 		city = city,
+		kind = if kind == "courier" then "courier" else "taxi",
+		done = {},
 		job = nil,
 		phase = "wait",
 		k = 1,
@@ -181,8 +193,14 @@ function Server.offer(self: State, userId: number, x: number, z: number): any?
 	local city = if d then d.name else s.city
 	local lx, lz = CityStreets.toLocal(Jobs.districtOf(city), x, z)
 	s.count += 1
-	local job = Jobs.make(self.deps.rand, s.count, city, lx, lz, self.deps.night(), Jobs.dayTwist(self.deps.day()), s.lastRider)
+	local job
+	if s.kind == "courier" then
+		job = Courier.make(self.deps.rand, s.count, city, lx, lz, Courier.dayType(self.deps.day()), s.lastRider)
+	else
+		job = Jobs.make(self.deps.rand, s.count, city, lx, lz, self.deps.night(), Jobs.dayTwist(self.deps.day()), s.lastRider)
+	end
 	s.job = job
+	s.done = {}
 	s.phase = "pickup"
 	s.k = 1
 	s.held = 0
@@ -192,7 +210,7 @@ function Server.offer(self: State, userId: number, x: number, z: number): any?
 	s.lostFor = 0
 	s.path = nil
 	s.offeredAt = self.deps.clock()
-	s.lastRider = job.rider
+	s.lastRider = if s.kind == "courier" then job.twist else job.rider
 	return job
 end
 
@@ -203,8 +221,17 @@ function Server.view(self: State, userId: number): any?
 		return nil
 	end
 	local j = s.job
+	local done = {}
+	for i in s.done do
+		table.insert(done, i)
+	end
+	table.sort(done)
 	return {
 		id = j.id,
+		kind = s.kind,
+		item = j.item,
+		any = j.any,
+		done = if #done > 0 then done else nil,
 		twist = j.twist,
 		rider = j.rider,
 		from = j.from,
@@ -225,11 +252,15 @@ end
 export type Car = { x: number, z: number, speed: number }
 export type Event = { what: string, k: number? }
 
--- Where the fare is going now: the stop (the pickup, or the drop-off being driven to).
-local function target(s: Shift): any?
+-- Where the fare is going now: the stop (the pickup, or the drop-off being driven to), and for a
+-- delivery the drop's index. A parcel route: the nearest drop still to make.
+local function target(s: Shift, car: Car?): (any?, number?)
 	local j = s.job
 	if not j then
 		return nil
+	end
+	if s.kind == "courier" then
+		return Courier.next(j, s.phase, if car then car.x else 0, if car then car.z else 0, s.done)
 	end
 	if s.phase == "pickup" then
 		return Jobs.stop(j.from)
@@ -254,7 +285,7 @@ function Server.step(self: State, userId: number, car: Car?, at: Vector3?, dt: n
 	local px = if car then car.x elseif at then at.X else nil
 	local pz = if car then car.z elseif at then at.Z else nil
 	-- Left the cities (and the highway between them): the shift's over after LEAVE_TIME.
-	if px and pz and not CityStreets.at(px, pz, Server.LEAVE) then
+	if px and pz and not CityStreets.at(px, pz, Server.LEAVE) and Jobs.cityAt(px, pz) == nil then
 		s.awayFor += dt
 		if s.awayFor >= Server.LEAVE_TIME then
 			self.shifts[userId] = nil
@@ -289,10 +320,16 @@ function Server.step(self: State, userId: number, car: Car?, at: Vector3?, dt: n
 			s.bumpAt = now
 			s.bumps += 1
 			table.insert(out, { what = "bump" })
+			-- (A fragile load: three cracks and it's broken.)
+			if s.kind == "courier" and j.twist == "fragile" and s.bumps >= Courier.CRACKS then
+				table.insert(out, { what = "broke" })
+				Server.fail(self, userId)
+				return out
+			end
 		end
 	end
 	s.lastSpeed = car.speed
-	if s.phase == "pickup" and now - s.offeredAt >= Server.PICK_WAIT then
+	if s.phase == "pickup" and s.kind ~= "courier" and now - s.offeredAt >= Server.PICK_WAIT then
 		-- (They gave up waiting and took another cab: no harm done, here's another fare.)
 		s.phase = "wait"
 		s.job = nil
@@ -303,6 +340,15 @@ function Server.step(self: State, userId: number, car: Car?, at: Vector3?, dt: n
 	if s.phase == "ride" then
 		local took = now - s.rideAt
 		if took > j.limit then
+			-- (A parcel route that's made some drops: paid for those, Server.finish.)
+			local made = 0
+			for _ in s.done do
+				made += 1
+			end
+			if s.kind == "courier" and j.any and made > 0 then
+				table.insert(out, { what = "done" })
+				return out
+			end
 			table.insert(out, { what = "late" })
 			Server.fail(self, userId)
 			return out
@@ -338,16 +384,31 @@ function Server.step(self: State, userId: number, car: Car?, at: Vector3?, dt: n
 			end
 		end
 	end
-	-- At the kerb, slow, for a moment: the pickup or a drop-off.
-	local t = target(s)
+	-- At the kerb, slow, for a moment: the pickup or a drop-off. (A courier's pickup: just drive
+	-- through the spot.)
+	local t, ti = target(s, car)
 	if t then
 		local d2 = (t.cx - car.x) ^ 2 + (t.cz - car.z) ^ 2
-		if d2 <= Jobs.NEAR * Jobs.NEAR and car.speed <= Jobs.SLOW then
-			s.held += dt
+		local grab = s.kind == "courier" and s.phase == "pickup"
+		if d2 <= Jobs.NEAR * Jobs.NEAR and car.speed <= (if grab then Server.GRAB_SPEED else Jobs.SLOW) then
+			s.held += if grab then Jobs.HOLD else dt
 		else
 			s.held = 0
 		end
-		if s.held >= Jobs.HOLD then
+		if s.held >= Jobs.HOLD and s.kind == "courier" and s.phase == "ride" then
+			s.held = 0
+			s.done[ti or 1] = true
+			local made = 0
+			for _ in s.done do
+				made += 1
+			end
+			if made >= #j.to then
+				table.insert(out, { what = "done" })
+			else
+				s.k = made + 1
+				table.insert(out, { what = "stop", k = made })
+			end
+		elseif s.held >= Jobs.HOLD then
 			s.held = 0
 			if s.phase == "pickup" then
 				s.phase = "ride"
@@ -417,6 +478,14 @@ export type Paid = {
 	rankGems: number?,
 	done: number,
 	nextAt: number?,
+	-- Deliveries:
+	kind: string?, -- "courier" (nil: a taxi fare)
+	item: string?,
+	drops: number?, -- a parcel route's drops made (of #to)
+	of: number?,
+	heat: number?, -- hot food's heat on arrival, 0..1
+	cracks: number?,
+	late: boolean?, -- a route that ran out of time (paid for the drops made)
 }
 
 -- The last drop-off: pays the fare (and any rank prizes now due). Nil if it isn't one the server
@@ -429,28 +498,46 @@ function Server.finish(self: State, userId: number, level: number, name: string?
 	local j = s.job
 	local now = self.deps.clock()
 	local took = now - s.rideAt
+	local courier = s.kind == "courier"
+	local made = 0
+	for _ in s.done do
+		made += 1
+	end
+	local late = courier and took > j.limit
 	s.phase = "wait"
 	s.job = nil
 	s.path = nil
 	s.waitUntil = now + Server.NEXT_AFTER
-	if took < Jobs.soonest(j.dist) then
+	-- (Too fast to be honest: the drops made's share of the way, for a route that ran out.)
+	local honest = if late then j.dist * made / math.max(1, #j.to) else j.dist
+	if took < Jobs.soonest(honest) then
 		s.streak = 0
 		return nil
 	end
-	local stars = Jobs.stars(took, j.limit, s.bumps + s.snaps)
+	local stars = if late then 1 else Jobs.stars(took, j.limit, s.bumps + s.snaps)
 	local daily = j.daily == true
-	local pay = Jobs.pay(j, stars, s.streak, level, daily, s.saw)
+	local heat = if courier and j.twist == "food" then Courier.heat(took, j.limit) else nil
+	local pay
+	if courier then
+		pay = Courier.pay(j, stars, s.streak, level, daily, { drops = if j.any then made else #j.to, ontime = not late, heat = heat, cracks = s.bumps })
+	else
+		pay = Jobs.pay(j, stars, s.streak, level, daily, s.saw)
+	end
+	local f = Jobs.FIELDS[s.kind]
 	local before = Server.record(self, userId)
 	local rec = Jobs.clean(before)
-	rec.taxi += 1
-	rec.stars += stars
-	rec.best = math.max(rec.best, s.streak + 1)
+	local rr = rec :: any
+	rr[f.done] += 1
+	rr[f.stars] += stars
+	rr[f.best] = math.max(rr[f.best], s.streak + 1)
 	if j.twist == "vip" then
 		rec.vips += 1
 	end
-	rec.visits[j.rider] = (rec.visits[j.rider] or 0) + 1
-	local oldRank = Jobs.rankOf(before.taxi)
-	local rank = Jobs.rankOf(rec.taxi)
+	if not courier then
+		rec.visits[j.rider] = (rec.visits[j.rider] or 0) + 1
+	end
+	local oldRank = Jobs.rankOf((before :: any)[f.done])
+	local rank = Jobs.rankOf(rr[f.done])
 	-- The rank prizes due (gems, a title, the gold light; the skin and car once they're in the game).
 	local gems = pay.gems
 	local rankGems = 0
@@ -458,8 +545,8 @@ function Server.finish(self: State, userId: number, level: number, name: string?
 	local light: boolean? = nil
 	local car: string? = nil
 	local skin: string? = nil
-	local topPaid = rec.paid
-	for _, d in Jobs.due(rec, self.deps.has) do
+	local topPaid = rr[f.paid]
+	for _, d in Jobs.due(rec, self.deps.has, s.kind) do
 		local p = d.prize
 		rankGems += p.gems or 0
 		title = p.title or title
@@ -473,16 +560,17 @@ function Server.finish(self: State, userId: number, level: number, name: string?
 		-- (Not paid, so not counted; the streak stands.)
 		return nil
 	end
-	rec.paid = topPaid
+	rr[f.paid] = topPaid
 	if car then
-		rec.car = true
+		rr[f.car] = true
 	end
 	if skin then
-		rec.skin = true
+		rr[f.skin] = true
 	end
-	s.streak += 1
+	-- (A route that ran out of time keeps the streak going only if it was honest work: it doesn't.)
+	s.streak = if late then 0 else s.streak + 1
 	write(self, userId, rec)
-	Server.submit(self, userId, name or "Driver", stars)
+	Server.submit(self, userId, name or "Driver", stars, s.kind)
 	local rider = Jobs.BY_RIDER[j.rider]
 	return {
 		coins = pay.coins,
@@ -495,7 +583,7 @@ function Server.finish(self: State, userId: number, level: number, name: string?
 		daily = daily,
 		twist = j.twist,
 		rider = j.rider,
-		story = if rider then Jobs.storyLine(rider, rec.visits[j.rider]) else "",
+		story = if rider and not courier then Jobs.storyLine(rider, rec.visits[j.rider]) else "",
 		saw = s.saw,
 		took = math.floor(took + 0.5),
 		rank = rank,
@@ -505,40 +593,50 @@ function Server.finish(self: State, userId: number, level: number, name: string?
 		car = car,
 		skin = skin,
 		rankGems = if rankGems > 0 then rankGems else nil,
-		done = rec.taxi,
+		done = rr[f.done],
 		nextAt = Jobs.nextAt(rank),
+		kind = if courier then "courier" else nil,
+		item = j.item,
+		drops = if courier and j.any then made else nil,
+		of = if courier and j.any then #j.to else nil,
+		heat = heat,
+		cracks = if courier and j.twist == "fragile" then s.bumps else nil,
+		late = if late then true else nil,
 	}
 end
 
 ---------------------------------------------------------------------------------------------------
 -- This week's TOP CABBIE board: stars earned this week.
 
-local function boardName(week: string): string
-	return `TopCabbie_{week}`
+-- (TOP COURIER: the same for deliveries.)
+local function boardName(week: string, kind: string?): string
+	return if kind == "courier" then `TopCourier_{week}` else `TopCabbie_{week}`
 end
 
-function Server.submit(self: State, userId: number, name: string, stars: number)
+function Server.submit(self: State, userId: number, name: string, stars: number, kind: string?)
 	local week = self.deps.week()
 	self.names[userId] = name
 	local ordered, plain = self.deps.ordered, self.deps.plain
 	if ordered and plain then
 		pcall(function()
-			ordered(boardName(week)):IncrementAsync(tostring(userId), stars)
+			ordered(boardName(week, kind)):IncrementAsync(tostring(userId), stars)
 		end)
 		pcall(function()
 			plain("TopCabbieNames_v1"):SetAsync(tostring(userId), name)
 		end)
 	else
-		self.mem[week] = self.mem[week] or {}
-		local m = self.mem[week]
+		local mk = boardName(week, kind)
+		self.mem[mk] = self.mem[mk] or {}
+		local m = self.mem[mk]
 		m[userId] = (m[userId] or 0) + stars
 	end
-	self.cache = nil
+	self.cache[kind or "taxi"] = nil
 end
 
-function Server.top(self: State): { { id: number, name: string, stars: number } }
+function Server.top(self: State, kind: string?): { { id: number, name: string, stars: number } }
 	local week = self.deps.week()
-	local c = self.cache
+	local ck = kind or "taxi"
+	local c = self.cache[ck]
 	if c and c.week == week and self.deps.clock() - c.at < Server.BOARD_FRESH then
 		return c.rows
 	end
@@ -546,7 +644,7 @@ function Server.top(self: State): { { id: number, name: string, stars: number } 
 	local ordered, plain = self.deps.ordered, self.deps.plain
 	if ordered then
 		local ok, page = pcall(function()
-			return ordered(boardName(week)):GetSortedAsync(false, Jobs.BOARD_TOP):GetCurrentPage()
+			return ordered(boardName(week, kind)):GetSortedAsync(false, Jobs.BOARD_TOP):GetCurrentPage()
 		end)
 		if ok and type(page) == "table" then
 			for _, e in page do
@@ -557,7 +655,7 @@ function Server.top(self: State): { { id: number, name: string, stars: number } 
 			end
 		end
 	else
-		for id, n in self.mem[week] or {} do
+		for id, n in self.mem[boardName(week, kind)] or {} do
 			table.insert(list, { id = id, stars = n })
 		end
 		table.sort(list, function(a, b)
@@ -584,7 +682,7 @@ function Server.top(self: State): { { id: number, name: string, stars: number } 
 		end
 		table.insert(rows, { id = e.id, name = name or "Driver", stars = e.stars })
 	end
-	self.cache = { at = self.deps.clock(), week = week, rows = rows }
+	self.cache[ck] = { at = self.deps.clock(), week = week, rows = rows }
 	return rows
 end
 
@@ -592,9 +690,14 @@ end
 -- Roblox only: the ranks (the stand, its sign and the board), the prompt, the watch loop, the
 -- remote and the titles.
 
-local TITLE_COLORS = { ["City Cabbie"] = { "#ffd54a", "#3a2600" }, ["Cab Legend"] = { "#fff3b0", "#6b3f00" } }
+local TITLE_COLORS = {
+	["City Cabbie"] = { "#ffd54a", "#3a2600" },
+	["Cab Legend"] = { "#fff3b0", "#6b3f00" },
+	["Parcel Pro"] = { "#ffab91", "#3a0d00" },
+	["Courier King"] = { "#ffe0b2", "#6b2500" },
+}
 
-local function showTitle(player: Player, name: string?)
+local function showTitle(player: Player, name: string?, courier: boolean?)
 	player:SetAttribute("JobTitle", name)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -627,7 +730,7 @@ local function showTitle(player: Player, name: string?)
 	local label = (gui :: any):FindFirstChild("Text") :: TextLabel?
 	if label then
 		local c = TITLE_COLORS[name] or TITLE_COLORS["City Cabbie"]
-		label.Text = `🚕 {string.upper(name)}`
+		label.Text = `{if courier then "📦" else "🚕"} {string.upper(name)}`
 		label.TextColor3 = Color3.fromHex(c[1])
 		label.TextStrokeColor3 = Color3.fromHex(c[2])
 	end
@@ -667,7 +770,17 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 		player:SetAttribute("TaxiRank", rank)
 		player:SetAttribute("TaxiDone", r.taxi)
 		player:SetAttribute("TaxiLight", if rank >= 5 then true else nil)
-		showTitle(player, Jobs.titleOf(rank))
+		local crank = Jobs.rankOf(r.courier)
+		player:SetAttribute("CourierRank", crank)
+		player:SetAttribute("CourierDone", r.courier)
+		player:SetAttribute("CourierRack", if crank >= 5 then true else nil)
+		-- (One title over the head: the higher rank's, the taxi's on a tie.)
+		local t, ct = Jobs.titleOf(rank), Jobs.titleOf(crank, "courier")
+		if ct and (not t or crank > rank) then
+			showTitle(player, ct, true)
+		else
+			showTitle(player, t)
+		end
 	end
 	local function endShift(player: Player, why: string?)
 		if not self.shifts[player.UserId] then
@@ -676,11 +789,14 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 		Server.stop(self, player.UserId)
 		local character = player.Character
 		local carModel = character and character:FindFirstChild("Car")
-		local sign = carModel and carModel:FindFirstChild("TaxiSign")
-		if sign then
-			sign:Destroy()
+		for _, n in { "TaxiSign", "CourierRack" } do
+			local sign = carModel and carModel:FindFirstChild(n)
+			if sign then
+				sign:Destroy()
+			end
 		end
 		player:SetAttribute("TaxiShift", nil)
+		player:SetAttribute("JobKind", nil)
 		player:SetAttribute("TaxiJob", nil)
 		if why then
 			note(player, why)
@@ -710,7 +826,42 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 					return
 				end
 				if Server.start(self, uid, r.city) then
+					player:SetAttribute("JobKind", "taxi")
 					player:SetAttribute("TaxiShift", r.city)
+					task.spawn(function()
+						Server.record(self, uid)
+						rankNow(player)
+					end)
+				end
+			end)
+		end
+	end
+	-- The depots: the PARCEL sign post (START SHIFT), the TOP COURIER board.
+	local depotBoards: { BasePart } = {}
+	for _, d in Courier.depots() do
+		local ok, built = pcall(TaxiRank.buildDepot, d, world or workspace)
+		if not ok then
+			warn(`[Cartopia] parcel depot: {built}`)
+			continue
+		end
+		if built.board then
+			table.insert(depotBoards, built.board)
+		end
+		local prompt = built.prompt :: ProximityPrompt?
+		if prompt then
+			prompt.Triggered:Connect(function(player: Player)
+				local GetIn = require(script.Parent:WaitForChild("GetIn")) :: any
+				if GetIn.racing(player) then
+					return
+				end
+				local uid = player.UserId
+				if self.shifts[uid] then
+					endShift(player, nil)
+					return
+				end
+				if Server.start(self, uid, d.city, "courier") then
+					player:SetAttribute("JobKind", "courier")
+					player:SetAttribute("TaxiShift", d.city)
 					task.spawn(function()
 						Server.record(self, uid)
 						rankNow(player)
@@ -725,6 +876,12 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 			if okRows then
 				for _, b in boards do
 					pcall(TaxiRank.drawBoard, b, rows)
+				end
+			end
+			local okC, crows = pcall(Server.top, self, "courier")
+			if okC then
+				for _, b in depotBoards do
+					pcall(TaxiRank.drawBoard, b, crows, true)
 				end
 			end
 			task.wait(Server.BOARD_FRESH + 1)
@@ -747,16 +904,18 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 					endShift(player, nil)
 					continue
 				end
-				-- The roof light while they drive on shift (gold from rank 5).
+				-- The roof light (a courier's parcel rack) while they drive on shift (gold from rank 5).
 				if root and carModel and carModel:IsA("Model") then
-					local gold = player:GetAttribute("TaxiLight") == true
-					local sign = carModel:FindFirstChild("TaxiSign")
+					local courier = self.shifts[uid].kind == "courier"
+					local gold = player:GetAttribute(if courier then "CourierRack" else "TaxiLight") == true
+					local name = if courier then "CourierRack" else "TaxiSign"
+					local sign = carModel:FindFirstChild(name)
 					if sign and sign:GetAttribute("Gold") ~= gold then
 						sign:Destroy()
 						sign = nil
 					end
 					if not sign then
-						pcall(TaxiRank.roofSign, carModel, root, gold)
+						pcall(if courier then TaxiRank.roofRack else TaxiRank.roofSign, carModel, root, gold)
 					end
 				end
 				local car: Car? = nil
@@ -772,9 +931,9 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 						if got then
 							self.notes += 1
 							player:SetAttribute("TaxiPrize", `{self.notes}|{HttpService:JSONEncode(got)}`)
-							-- (Daily and Weekly Goals' taxi fares, shared/WorldQuests.)
+							-- (Daily and Weekly Goals' taxi fares and deliveries, shared/WorldQuests.)
 							pcall(function()
-								(require(script.Parent:WaitForChild("QuestHooks")) :: any).count(uid, "taxiFares", 1)
+								(require(script.Parent:WaitForChild("QuestHooks")) :: any).count(uid, if got.kind == "courier" then "deliveries" else "taxiFares", 1)
 							end)
 							rankNow(player)
 							if got.ranked then
@@ -808,7 +967,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 			-- (The police are after you with a rider aboard: they jump out at the next light, unpaid.
 			-- The client sees the police, the server can't; it only ever costs the driver.)
 			local sh = self.shifts[uid]
-			if sh and sh.job and sh.phase == "ride" then
+			if sh and sh.job and sh.phase == "ride" and sh.kind ~= "courier" then
 				Server.fail(self, uid)
 				note(player, "wanted")
 				publish(player)

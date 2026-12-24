@@ -4562,7 +4562,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
 			-- (Meridian Arena opens with Meridian.)
-			local gate = if arg == "arena" or arg == "taxi" or arg == "hideout" then "meridian" else arg
+			local gate = if arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

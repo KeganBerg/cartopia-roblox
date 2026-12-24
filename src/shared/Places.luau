@@ -133,6 +133,8 @@ local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Rac
 -- stop before the suburbs it's part of.
 Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Meridian rank)
 Places.TAXI_NEAR = 45
+Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Meridian Parcel Co. (shared/Courier.depots' Meridian one)
+Places.PARCEL_NEAR = 45
 local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
 
 Places.LIST = {
@@ -163,6 +165,9 @@ Places.LIST = {
 	-- Meridian's). (Its spot by number: working it out takes the city's shops, too slow here;
 	-- tests/jobs checks it against the rank.)
 	{ id = "taxi", name = "Sal's Cabs", sub = "Taxi shifts: drive riders round the city for coins", icon = "🚕", x = Places.TAXI_X, z = Places.TAXI_Z, warp = true, pin = false },
+	-- Meridian Parcel Co., the post office's forecourt (shared/Courier.depots, where courier shifts
+	-- start): the same (tests/courier checks the spot).
+	{ id = "parcel", name = "Meridian Parcel Co.", sub = "Courier shifts: deliver parcels round the city for coins", icon = "📦", x = Places.PARCEL_X, z = Places.PARCEL_Z, warp = true, pin = false },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
@@ -225,6 +230,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	end,
 	taxi = function(x, z, m)
 		return (x - Places.TAXI_X) ^ 2 + (z - Places.TAXI_Z) ^ 2 <= (Places.TAXI_NEAR + m) ^ 2
+	end,
+	parcel = function(x, z, m)
+		return (x - Places.PARCEL_X) ^ 2 + (z - Places.PARCEL_Z) ^ 2 <= (Places.PARCEL_NEAR + m) ^ 2
 	end,
 	-- In The Hideout's garage.
 	hideout = function(x, z, m)
@@ -396,6 +404,15 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 			local ox, oz = math.sin(r.yaw), math.cos(r.yaw)
 			local dx, dz = -oz, ox
 			return { x = r.cx - dx * 70, y = r.cy, z = r.cz - dz * 70, dx = dx, dz = dz }
+		end
+	elseif id == "parcel" then
+		-- On the avenue outside Meridian Parcel Co., 70 studs short of its kerb spot, heading for it
+		-- (the depot on the right).
+		local d = shared("Courier").depots()[1]
+		if d then
+			local ox, oz = math.sin(d.yaw), math.cos(d.yaw)
+			local dx, dz = -oz, ox
+			return { x = d.cx - dx * 70, y = d.cy, z = d.cz - dz * 70, dx = dx, dz = dz }
 		end
 	elseif id == "mangokey" then
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).

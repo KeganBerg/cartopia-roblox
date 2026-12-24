@@ -58,6 +58,25 @@ end
 local reg = fare("regular")
 local grp = fare("group")
 local hurry = fare("hurry")
+-- Deliveries (shared/Courier): the same card in post-office red.
+local Courier = emu.require(game:GetService("ReplicatedStorage").Shared.Courier)
+local dep = Courier.depots()[1]
+local function delivery(kind, city)
+	local dd = if city == "highvale" then Courier.depots()[2] else dep
+	for seed = 1, 3000 do
+		math.randomseed(seed)
+		local j = Courier.make(function(n) return math.random(n) end, 7, dd.city, dd.lx, dd.lz, nil, nil)
+		if j.twist == kind then
+			return j
+		end
+	end
+end
+local function cview(j, phase, extra)
+	local v = view(j, phase, extra and extra.k or 1, extra)
+	v.kind, v.item, v.any, v.done = "courier", j.item, j.any, extra and extra.done
+	return v
+end
+local route, food, fragile, farm = delivery("parcel"), delivery("food"), delivery("fragile"), delivery("farm", "highvale")
 local STATES = {
 	waiting = { shift = "meridian", job = nil, rank = 3, done = 22 },
 	pickup = { shift = "meridian", job = view(hurry, "pickup"), rank = 3, done = 22 },
@@ -67,6 +86,14 @@ local STATES = {
 	ask = "ask",
 	rankup = "card",
 	rankup5 = "card",
+	cwaiting = { shift = "meridian", kind = "courier", job = nil, rank = 1, done = 0, crank = 2, cdone = 9 },
+	cpickup = { shift = "highvale", kind = "courier", job = cview(farm, "pickup"), crank = 2, cdone = 9 },
+	croute = { shift = "meridian", kind = "courier", job = cview(route, "ride", { took = 30, k = 3, done = { 1, 2 } }), crank = 2, cdone = 9 },
+	cfood = { shift = "meridian", kind = "courier", job = cview(food, "ride", { took = 25 }), crank = 2, cdone = 9 },
+	cfragile = { shift = "meridian", kind = "courier", job = cview(fragile, "ride", { took = 20, bumps = 2 }), crank = 2, cdone = 9 },
+	cpaid = "cpaid",
+	crankup = "card",
+	crankup5 = "card",
 }
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
 for case, st in STATES do
@@ -87,6 +114,10 @@ for case, st in STATES do
 		if st == "card" then
 			if case == "rankup" then
 				TaxiHud._rankCard(ctx, { ranked = 3, rank = 3, title = "City Cabbie" }, function() end)
+			elseif case == "crankup" then
+				TaxiHud._rankCard(ctx, { ranked = 3, rank = 3, title = "Parcel Pro", kind = "courier" }, function() end)
+			elseif case == "crankup5" then
+				TaxiHud._rankCard(ctx, { ranked = 5, rank = 5, light = true, kind = "courier" }, function() end)
 			else
 				TaxiHud._rankCard(ctx, { ranked = 5, rank = 5, light = true }, function() end)
 			end
@@ -96,6 +127,10 @@ for case, st in STATES do
 				card.update(STATES.ride)
 				card.paid({ coins = 624, xp = 25, gems = 0, tip = 200, stars = 5, rider = reg.rider, story = Jobs.storyLine(Jobs.BY_RIDER[reg.rider], 1), done = 23 })
 				card.update({ shift = "meridian", job = nil, rank = 3, done = 23 })
+			elseif st == "cpaid" then
+				card.update(STATES.cfood)
+				card.paid({ kind = "courier", twist = "parcel", item = route.item, coins = 1350, xp = 50, gems = 0, tip = 450, stars = 5, drops = #route.to, of = #route.to, done = 10 })
+				card.update({ shift = "meridian", kind = "courier", job = nil, crank = 2, cdone = 10 })
 			elseif st == "ask" then
 				card.update(STATES.ride)
 				card._ask("end")
