@@ -1,0 +1,383 @@
+--!nocheck
+-- Mango Key, the tropical island (shared/Island, IslandTown, IslandCoast, IslandKit, IslandFar,
+-- Sunbird, Ferry; the Seaport's ferry terminal in shared/Harbour). Kegan, 2026-12-23: "Write test to
+-- make sure everything works properly and assets are detailed to expectations."
+return function(test)
+	local Island = require("../src/shared/Island")
+	local Town = require("../src/shared/IslandTown")
+	local Coast = require("../src/shared/IslandCoast")
+	local Kit = require("../src/shared/IslandKit")
+	local Far = require("../src/shared/IslandFar")
+	local Sunbird = require("../src/shared/Sunbird")
+	local Ferry = require("../src/shared/Ferry")
+	local Harbour = require("../src/shared/Harbour")
+	local Interiors = require("../src/shared/Interiors")
+	local Places = require("../src/shared/Places")
+	local Metro = require("../src/shared/Metro")
+	local CityRoute = require("../src/shared/CityRoute")
+
+	local LODS = { near = true, mid = true, both = true, fine = true }
+	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true }
+	-- Every piece is a real part: a shape, a size, a colour, a level of detail; a sign's words fit.
+	local function sane(where: string, pieces: { any })
+		for _, p in pieces do
+			if p.who then
+				continue
+			end
+			assert(SHAPES[p.s], `{where}: {p.n} is a {tostring(p.s)}`)
+			assert(p.w > 0 and p.h > 0 and p.d > 0, `{where}: {p.n} has no size`)
+			assert(p.w < 2048 and p.h < 2048 and p.d < 2048, `{where}: {p.n} is too big for a part`)
+			assert(type(p.c) == "string" and string.match(p.c, "^#%x%x%x%x%x%x$"), `{where}: {p.n} colour {tostring(p.c)}`)
+			assert(LODS[p.lod], `{where}: {p.n} lod {tostring(p.lod)}`)
+			for _, k in { "u", "y", "v" } do
+				assert(p[k] == p[k] and math.abs(p[k]) < 1e5, `{where}: {p.n} {k} is {p[k]}`)
+			end
+			if p.text then
+				assert(#p.text > 0 and p.w >= 1 and p.h >= 0.5, `{where}: {p.n}'s sign is too small for "{p.text}"`)
+			end
+		end
+	end
+	local function count(pieces: { any }, lods: { string }?): number
+		local n = 0
+		for _, p in pieces do
+			if not p.who and (not lods or table.find(lods, p.lod)) then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	test("island: the ground rises from a deep sea to beaches, lowland and Mount Ember", function()
+		local B = Island.BOX
+		for _, c in { { B.x0 + 20, B.z0 + 20 }, { B.x1 - 20, B.z0 + 20 }, { B.x0 + 20, B.z1 - 20 }, { B.x1 - 20, B.z1 - 20 } } do
+			local s = Island.sample(c[1], c[2])
+			assert(s.h < Island.WATER - 20, `the box's corner {c[1]},{c[2]} is only {s.h} deep`)
+		end
+		local V = Island.VOLCANO
+		local top = -math.huge
+		for r = V.crater, V.crater + 60, 10 do
+			top = math.max(top, Island.sample(V.x + r, V.z).h)
+		end
+		assert(top > 150, `Mount Ember's rim is only {top} high`)
+		-- Round the shore: sand at the water's edge, then up onto land.
+		local beaches = 0
+		for k = 0, 71 do
+			local th = k / 72 * math.pi * 2
+			local r = Island.shore(th)
+			local inside = Island.sample(Island.X + math.cos(th) * (r - 30), Island.Z + math.sin(th) * (r - 30))
+			local outside = Island.sample(Island.X + math.cos(th) * (r + 60), Island.Z + math.sin(th) * (r + 60))
+			assert(outside.h < Island.WATER, `out past the shore at {k} is dry ({outside.h})`)
+			assert(inside.h > Island.WATER - 1, `just inside the shore at {k} is under water ({inside.h})`)
+			if inside.mat == "Sand" then
+				beaches += 1
+			end
+		end
+		assert(beaches > 50, `only {beaches} of 72 shore spots are beach`)
+		-- The whole island is inside the box its Terrain is written in, with sea round it.
+		for k = 0, 71 do
+			local th = k / 72 * math.pi * 2
+			local r = Island.shore(th) + 200
+			assert(Island.inBox(Island.X + math.cos(th) * r, Island.Z + math.sin(th) * r), `the shore at {k} runs out of the box`)
+		end
+	end)
+
+	test("island: the Coast Road is one smooth closed loop, gentle, on dry land", function()
+		local R = Island.ROAD
+		assert(#R > 200, `only {#R} road points`)
+		for i, p in R do
+			local q = R[i % #R + 1]
+			local d = math.sqrt((q.x - p.x) ^ 2 + (q.z - p.z) ^ 2)
+			assert(d > 0.5 and d < Island.ROAD_STEP * 1.6, `road gap {d} after point {i}`)
+			assert(math.abs(q.y - p.y) / d < 0.12, `road grade {math.abs(q.y - p.y) / d} after point {i}`)
+			-- (No kinks: its way turns a little from one point to the next.)
+			local dot = p.tx * q.tx + p.tz * q.tz
+			assert(dot > 0.97, `the road kinks at point {i} ({dot})`)
+			-- On land, above the sea, the ground under its slab right under it.
+			assert(p.y > Island.WATER + 1.5, `the road at point {i} is {p.y} over the sea`)
+			local s = Island.sample(p.x, p.z)
+			assert(s.h > Island.WATER, `the road at point {i} runs over water`)
+			assert(math.abs(s.h - (p.y - Island.SLAB + 0.3)) < 0.6, `the ground under the road at point {i}: {s.h} vs {p.y}`)
+		end
+		-- Point 1 is Port Sol's middle, at the town's level.
+		assert(math.abs(R[1].y - Island.TOWN.y) < 0.05, "the road through Port Sol is level")
+	end)
+
+	test("island: Port Sol's shops: each its own, side by side, none on the road, every one furnished", function()
+		local names = {}
+		for i, a in Town.SHOPS do
+			assert(not names[a.name], `two shops called {a.name}`)
+			names[a.name] = true
+			assert(Interiors.KINDS[a.kind], `{a.name}: no shop kind {a.kind}`)
+			assert(table.find(Interiors.ALL, a.kind), `{a.name}: {a.kind} isn't furnished (Interiors.ALL)`)
+			assert(#a.name <= 26, `{a.name} is too long for its sign`)
+			for j, b in Town.SHOPS do
+				if i < j and a.side == b.side then
+					assert(math.abs(a.s - b.s) >= (a.w + b.w) / 2 - 0.01, `{a.name} and {b.name} overlap`)
+				end
+			end
+			-- Off the road and its sidewalk, and the sea side's clear of the square.
+			if a.side == 1 then
+				assert(math.abs(a.s) - a.w / 2 >= 48, `{a.name} stands in the square`)
+			end
+		end
+		local units = Town.units()
+		assert(#units == #Town.SHOPS, "one shop inside per shop")
+		for _, u in units do
+			assert(math.abs(u.y - Town.FLOOR) < 1e-6, `{u.name}'s floor isn't the sidewalk's`)
+			local d = Island.road(u.x, u.z)
+			assert(d and d >= Island.ROAD_HALF + 10, `{u.name}'s glass is {d} from the road's middle`)
+			local pieces = Interiors.unit(u.kind, u.w, u.seed, u.sign)
+			assert(#pieces > 40, `{u.name}: only {#pieces} pieces inside`)
+		end
+	end)
+
+	test("island: Port Sol is detailed: shops, square, promenade and pier", function()
+		local kinds = {}
+		local total = 0
+		for _, sp in Town.spots() do
+			local pieces = sp.make()
+			sane(`Port Sol {sp.kind}`, pieces)
+			kinds[sp.kind] = (kinds[sp.kind] or 0) + 1
+			total += count(pieces)
+			if sp.kind == "shop" then
+				assert(count(pieces) >= 100, `a shop has only {count(pieces)} pieces`)
+				assert(count(pieces, { "mid", "both" }) >= 8, "a shop's far shape is too plain")
+			elseif sp.kind == "square" then
+				assert(count(pieces) >= 250, `the square has only {count(pieces)} pieces`)
+			elseif sp.kind == "pier" then
+				assert(count(pieces) >= 200, `the pier has only {count(pieces)} pieces`)
+			end
+		end
+		assert(kinds.shop == #Town.SHOPS, `{kinds.shop} shop spots for {#Town.SHOPS} shops`)
+		assert(kinds.square == 1 and kinds.pier == 1, "the square and the pier")
+		assert(total > 5000, `Port Sol has only {total} pieces`)
+	end)
+
+	test("island: the pier: you come off on it facing the town, the Sunbird's berth is deep, its ramp lands under the arch", function()
+		local a = Town.arrival()
+		assert(Town.onPier(a.x, a.z), "the way off is on the pier")
+		assert(math.abs(a.dx * a.dx + a.dz * a.dz - 1) < 1e-6, "a unit way")
+		-- Facing the town: 100 studs on is nearer the road's middle.
+		local mid = Island.ROAD[1]
+		local d0 = math.sqrt((a.x - mid.x) ^ 2 + (a.z - mid.z) ^ 2)
+		local d1 = math.sqrt((a.x + a.dx * 100 - mid.x) ^ 2 + (a.z + a.dz * 100 - mid.z) ^ 2)
+		assert(d1 < d0 - 90, "facing the town")
+		assert(Island.PIER_HEAD == Town.PIER_LEN + Town.HEAD_D, "the dredged lane starts at the T-head's front")
+		-- A car's length of clear deck either way along it.
+		for _, k in { -20, 20 } do
+			assert(Town.onPier(a.x + a.dx * k, a.z + a.dz * k), "room on the pier")
+		end
+		for _, w in { Town.TICKET, Town.GANGWAY } do
+			local x, z = Town.pierWorld(w.u, w.v)
+			assert(Town.onPier(x, z), "the booth and the gangway are on the T-head")
+		end
+		assert(Town.RAMP == -Sunbird.RAMP_Z, "the berth lines the ramp up with the gangway")
+		local b = Town.berth()
+		local ship = { x = b.x, z = b.z, yaw = b.yaw }
+		local function world(u: number, v: number): (number, number)
+			local c, s = math.cos(ship.yaw), math.sin(ship.yaw)
+			return ship.x + u * c + v * s, ship.z - u * s + v * c
+		end
+		-- Deep water under the whole hull (its keel is 3.5 under the water).
+		for _, q in { { -11, -50 }, { 11, -50 }, { -11, 50 }, { 11, 50 }, { 0, 0 } } do
+			local x, z = world(q[1], q[2])
+			assert(not Town.onPier(x, z), "the hull clear of the T-head")
+			assert(Island.sample(x, z).h < -6, `only {Island.sample(x, z).h} deep under the hull at {q[1]},{q[2]}`)
+		end
+		-- The ramp lies out over the T-head between the gangway's posts, on its top. (shared/Sunbird:
+		-- 8 studs long from its hinge at the deck's edge, its end `drop` under the deck.)
+		local drop = -(Town.FLOOR - Island.WATER - Sunbird.DECK) - 0.45
+		local hasRamp = false
+		for _, p in Sunbird.pieces("down", 6, drop) do
+			hasRamp = hasRamp or p.n == "Ramp"
+		end
+		assert(hasRamp, "the ship has a ramp")
+		local reach = Sunbird.BEAM / 2 - 0.2 + math.sqrt(math.max(1, 64 - drop * drop))
+		local endY = Sunbird.DECK + 0.1 - drop
+		local ex, ez = world(reach, Sunbird.RAMP_Z)
+		assert(Town.onPier(ex, ez), "the ramp's end is on the T-head")
+		local px, pz, pyaw = Town.pierFrame()
+		local across = (ex - px) * math.cos(pyaw) - (ez - pz) * math.sin(pyaw)
+		assert(math.abs(across - Town.GANGWAY.u) < 8 - Sunbird.RAMP_W / 2, `the ramp lands {across} across, outside the gangway's arch`)
+		assert(endY - (Town.FLOOR - Island.WATER) > 0 and endY - (Town.FLOOR - Island.WATER) < 1, `the ramp's end is at {endY}, the T-head's top at {Town.FLOOR}`)
+	end)
+
+	test("island: the Sunbird sails in and out through deep water, to and from its berth", function()
+		local b = Town.berth()
+		for _, dir in { "in", "out" } do
+			for k = 0, 40 do
+				local f = k / 40
+				local at = Ferry.shipAt(dir, f)
+				assert(at.x == at.x and at.yaw == at.yaw, "a real spot")
+				local c, s = math.cos(at.yaw), math.sin(at.yaw)
+				for _, q in { { -11, -50 }, { 11, -50 }, { 0, 50 } } do
+					local x, z = at.x + q[1] * c + q[2] * s, at.z - q[1] * s + q[2] * c
+					local h = Island.sample(x, z).h
+					assert(h < -4, `the Sunbird ({dir} at {f}) runs aground: {h} under its hull`)
+					assert(not Town.onPier(x, z), `the Sunbird ({dir} at {f}) sails through the pier`)
+				end
+			end
+		end
+		local i1, o0 = Ferry.shipAt("in", 1), Ferry.shipAt("out", 0)
+		assert(math.abs(i1.x - b.x) < 0.01 and math.abs(i1.z - b.z) < 0.01, "the way in ends at the berth")
+		assert(math.abs(o0.x - b.x) < 0.01 and math.abs(o0.z - b.z) < 0.01, "the way out starts there")
+		local function same(a: number, c: number): boolean
+			return math.abs(math.atan2(math.sin(a - c), math.cos(a - c))) < 0.05
+		end
+		assert(same(i1.yaw, b.yaw) and same(o0.yaw, b.yaw), "lying along the T-head at the berth")
+	end)
+
+	test("island: the ferry's windows: E at each, the way off at each end, nowhere else", function()
+		local m = Ferry.meridianTicket()
+		local p = Ferry.portTicket()
+		assert(Ferry.near("sail", m.x, m.z) and not Ferry.near("home", m.x, m.z), "the Seaport's window sails out")
+		assert(Ferry.near("home", p.x, p.z) and not Ferry.near("sail", p.x, p.z), "Port Sol's sails home")
+		local g = Ferry.portGangway()
+		assert(Ferry.near("home", g.x, g.z), "the T-head's car prompt sails home too")
+		assert(not Ferry.near("sail", 0, 0) and not Ferry.near("home", 0, 0) and not Ferry.near("swim", m.x, m.z), "nowhere else")
+		-- The Seaport's way off is on the street outside the terminal, in the Seaport.
+		local a = Ferry.meridianArrive()
+		assert(math.abs(a.dx * a.dx + a.dz * a.dz - 1) < 1e-6, "a unit way")
+		local u, v = Metro.toCity(a.x, a.z)
+		local snap = CityRoute.snap(u, v)
+		assert(snap and snap.d < 12, `the way off is {snap and snap.d} off the street`)
+		local here = Places.at(a.x, a.z)
+		assert(here and (here.id == "seaport" or here.id == "meridian"), `the way off is in {here and here.id or "nowhere"}`)
+		assert(a.y == Metro.Y, "on the street's top")
+		assert(Ferry.near("sail", a.x, a.z), "the car prompt by the window reaches the street")
+		-- The window is on the terminal's front, by the street.
+		local T = Harbour.TERMINAL
+		local tx, _, tz = Ferry.harbourWorld(T.u, T.v)
+		assert(math.sqrt((m.x - tx) ^ 2 + (m.z - tz) ^ 2) < T.w + 2, "the window is the terminal's")
+		-- The wait under Port Sol is out of sight, under the sea floor.
+		local h = Ferry.hold()
+		assert(h.y < Island.sample(h.x, h.z).h - 60, "the wait is well under the ground")
+		assert(Ferry.RIDE >= 15 and Ferry.RIDE <= 30 and Ferry.LEAVE >= 8, "about twenty seconds")
+	end)
+
+	test("island: Mango Key's banner, its Warp row and its map pin at the ferry", function()
+		local p = Places.get("mangokey")
+		assert(p and p.warp and p.pin, "a Warp row and a map pin")
+		assert(Places.FINDABLE.mangokey, "found by going there")
+		local at = Places.at(Island.X, Island.Z)
+		assert(at and at.id == "mangokey", "the island is Mango Key")
+		local a = Town.arrival()
+		local off = Places.at(a.x, a.z)
+		assert(off and off.id == "mangokey", "coming off the ferry on the pier is arriving")
+		assert(Places.at(Island.BOX.x0 + 10, Island.BOX.z0 + 10) == nil, "the open sea isn't the island")
+		local s = Places.spot("mangokey")
+		assert(s and math.abs(s.x - a.x) < 1e-6 and math.abs(s.z - a.z) < 1e-6, "Warp puts you where the ferry does")
+		-- Its pin stands at the Seaport's ferry terminal (the map doesn't reach the island).
+		local T = Harbour.TERMINAL
+		local tx, _, tz = Ferry.harbourWorld(T.u, T.v)
+		assert(math.abs(p.pinX - tx) < 1 and math.abs(p.pinZ - tz) < 1, "the pin is on the terminal")
+		local f = CityRoute.get("ferry")
+		assert(f and f.icon ~= "" and f.name == "Ferry to Mango Key", "the city map's ferry pin")
+		for _, q in CityRoute.places() do
+			if q.id ~= "ferry" then
+				assert(math.sqrt((q.x - f.x) ^ 2 + (q.z - f.z) ^ 2) > 80, `the ferry's pin sits on {q.id}'s`)
+			end
+		end
+	end)
+
+	test("island: the coast: palms off the road and the town, on dry ground; walls, signs and the lookout detailed", function()
+		local palms = Coast.palms()
+		assert(#palms > 150, `only {#palms} palms`)
+		for _, t in palms do
+			local d = Island.road(t.x, t.z, 60)
+			assert(not d or d > Island.ROAD_HALF + 6, `a palm on the road at {t.x},{t.z}`)
+			assert(Island.sample(t.x, t.z).h > Island.WATER - 0.5, `a palm in the sea at {t.x},{t.z}`)
+			assert(not Town.onPier(t.x, t.z), "a palm on the pier")
+		end
+		local one = {}
+		Kit.palm(one, 0, 0, 0, 1234)
+		sane("palm", one)
+		assert(count(one) >= 45, `a palm has only {count(one)} pieces`)
+		local kinds = {}
+		for _, sp in Coast.spots() do
+			local pieces = if sp.make then sp.make() else sp.pieces
+			sane(`coast {sp.kind}`, pieces)
+			kinds[sp.kind] = true
+			if sp.kind == "lookout" then
+				assert(count(pieces) >= 55, `the lookout has only {count(pieces)} pieces`)
+			end
+		end
+		assert(kinds.lookout, "the Sunset Lookout")
+		for _, sp in Island.roadSpots() do
+			sane("road", sp.pieces)
+		end
+	end)
+
+	test("island: the Sunbird and the Seaport terminal are detailed ships and buildings", function()
+		local ship = Sunbird.pieces("down", 6, -0.45)
+		sane("Sunbird", ship)
+		assert(count(ship) >= 250, `the Sunbird has only {count(ship)} pieces`)
+		assert(count(ship, { "mid", "both" }) >= 15, "its far shape is too plain")
+		local names = {}
+		for _, p in ship do
+			names[p.n] = true
+		end
+		for _, n in { "Hull", "Ramp", "FunnelMouth", "BowName", "Lifeboat" } do
+			local found = names[n]
+			if not found then
+				for k in names do
+					if string.find(k, n, 1, true) then
+						found = true
+					end
+				end
+			end
+			assert(found, `the Sunbird has no {n}`)
+		end
+		local closed = Sunbird.pieces("up", 6)
+		assert(math.abs(count(closed) - count(ship)) < 20, "closed up it's the same ship")
+		-- The moored copy at the Seaport and the terminal are in the harbour block (tools/check/
+		-- cityfit checks they stand on the quay and don't run into anything).
+		local out = {}
+		Harbour.build(out, function() end, false)
+		local ferry, terminal = 0, 0
+		for _, p in out do
+			if string.sub(p.n, 1, 5) == "Ferry" then
+				ferry += 1
+			elseif string.sub(p.n, 1, 8) == "Terminal" then
+				terminal += 1
+			end
+		end
+		assert(ferry >= 250, `the Seaport's Sunbird has only {ferry} pieces`)
+		assert(terminal >= 120, `the ferry terminal has only {terminal} pieces`)
+	end)
+
+	test("island: the far copy: whole triangles, only over the island, under its ground", function()
+		local function close(p, q)
+			return math.abs(p[1] - q[1]) + math.abs(p[2] - q[2]) + math.abs(p[3] - q[3]) < 1e-6
+		end
+		for k = 1, 50 do
+			local a = { k * 3.1, (k % 7) * 4, k * 1.7 }
+			local b = { k * 3.1 + 80, (k % 5) * 6, k * 1.7 + 9 }
+			local c = { k * 3.1 + 20, (k % 3) * 9, k * 1.7 + 80 }
+			local w1, w2 = Far.triangle(a, b, c, "#ffffff")
+			local pts = {}
+			for _, w in { w1, w2 } do
+				for _, q in Far.corners(w) do
+					table.insert(pts, q)
+				end
+			end
+			for _, v in { a, b, c } do
+				local hit = false
+				for _, q in pts do
+					hit = hit or close(q, v)
+				end
+				assert(hit, "a wedge pair misses its triangle's corner")
+			end
+		end
+		local n = 0
+		for _, tile in Far.tiles() do
+			for _, w in tile.wedges do
+				n += 1
+				local s = Island.sample(w.at[1], w.at[3])
+				assert(w.at[2] < math.max(s.h, Island.WATER) + 6, "the far copy stands over the real ground")
+				assert(Island.inBox(w.at[1], w.at[3]), "the far copy off the island")
+			end
+		end
+		assert(n > 500 and n < 4000, `{n} wedges in the far copy`)
+	end)
+end

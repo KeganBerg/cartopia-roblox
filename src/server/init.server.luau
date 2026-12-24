@@ -815,6 +815,21 @@ licences = (require(script.Licences) :: any).start(remotes, {
 GetIn.racing = function(player: Player): boolean
 	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId) or inLapRace(player.UserId)
 end
+-- Mango Key (server/Island, shared/Island): the island's ground, and the Sunbird ferry's rides from
+-- the Seaport terminal and back from Port Sol. (No new top-level local: this script is at Luau's limit.)
+do
+	local ok, err = pcall((require(script.Island) :: any).start, remotes, {
+		place = function(player: Player, cf: CFrame): boolean
+			return placeInCar(player, cf)
+		end,
+		busy = function(player: Player): boolean
+			return GetIn.racing(player)
+		end,
+	})
+	if not ok then
+		warn(`Mango Key: {err}`)
+	end
+end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()
@@ -2941,6 +2956,59 @@ do
 	require(script.Skyframe).start(remotes, sideQuests)
 	-- Hollow Pines Funland's chest in the turning Big Wheel's gold car (server/ParkChest).
 	require(script.ParkChest).start(remotes, sideQuests)
+	-- The Endless Depths under the Catacombs' Hell Gate (server/Depths, shared/Depths): open to the
+	-- Lord of the Catacombs (cata4 done); floor coins, chests, urns.
+	do
+		local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
+		local skins = {}
+		for _, t in RollOdds.SKIN_TIERS do
+			skins[t.id] = t.cars
+		end
+		local cata4 = 0
+		for _, q in list.LIST or {} do
+			if q.id == "cata4" then
+				cata4 = #q.steps
+			end
+		end
+		require(script.Depths).start(remotes, {
+			unlocked = function(userId: number): boolean
+				local p = sideQuests.progress[userId]
+				return p ~= nil and cata4 > 0 and (p.cata4 or 0) >= cata4
+			end,
+			pay = function(userId: number, coins: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				towns:_with(userId, function(s: any)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = 0, seq = 0 })
+				end)
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return true
+			end,
+			give = function(userId: number, loot: any): boolean
+				local r = (QuestHooks :: any).rolls
+				if not r or not r:has(userId) then
+					return false
+				end
+				if loot.potion then
+					return r:give(userId, loot.potion, 1)
+				elseif loot.aura then
+					return r:grantAura(userId, loot.aura)
+				elseif loot.skin then
+					return r.mods.grantSkin(userId, loot.skin, loot.skinTier) ~= nil
+				end
+				return false
+			end,
+			skins = skins,
+			week = function(): string
+				return (require(Game.data) :: any).weekKey(os.time() * 1000)
+			end,
+		})
+	end
 end
 
 -- Campaign bosses' cars for sale once beaten (server/RivalCars, shared/RaceUnlocks).
@@ -3014,6 +3082,75 @@ do
 				end
 			end)
 			return best
+		end,
+	})
+end
+
+-- Taxi shifts in Meridian and Highvale (server/Jobs, shared/Jobs; client/Taxi draws them): hands
+-- out the fares, watches each driver's car, pays, keeps ranks, titles and the weekly TOP CABBIE
+-- board at the ranks.
+do
+	local data = require(Game.data) :: any
+	local clock = require(Game.clock) :: any
+	local rng = Random.new()
+	require(script.Jobs).start_(remotes, world, {
+		towns = towns,
+		data = data,
+		clock = function(): number
+			return workspace:GetServerTimeNow()
+		end,
+		week = function(): string
+			return data.weekKey(os.time() * 1000)
+		end,
+		day = function(): number
+			return math.floor(os.time() / 86400)
+		end,
+		night = function(): boolean
+			return clock.isNight(DateTime.now().UnixTimestampMillis) == true
+		end,
+		rand = function(n: number): number
+			return rng:NextInteger(1, math.max(1, math.floor(n)))
+		end,
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+		has = function(kind: string, id: string): boolean
+			if kind == "car" then
+				return data.carDef(id) ~= nil
+			end
+			return data.skinDef(id) ~= nil
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			towns:_with(userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+				local def = p.car and data.carDef(p.car)
+				if def then
+					local cars = table.clone(gameStore.getState().cars or {})
+					local uid = "c" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = p.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = now() })
+				end
+				if p.skin and data.skinDef(p.skin) then
+					local skins = table.clone(gameStore.getState().skins or {})
+					if not table.find(skins, p.skin) then
+						table.insert(skins, p.skin)
+						gameStore.setState({ skins = skins, updatedAt = now() })
+					end
+				end
+			end)
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
 		end,
 	})
 end
@@ -3563,6 +3700,72 @@ do
 			return Admin.IDS[userId] == true
 		end,
 	})
+	-- The Daily Treasure Hunt (server/TreasureHunt, rules in shared/TreasureHunt): a chest a day,
+	-- paid like a Daily Reward; milestones give titles (Events.giveTitle), the Gold Dust aura and
+	-- the Gold Rush car.
+	do
+		local HuntRules = require(ReplicatedStorage.Shared:WaitForChild("TreasureHunt")) :: any
+		local function giveCar(userId: number, id: string, name: string): boolean
+			local data = require(Game.data) :: any
+			local gameStore = require(Game.store).useGame
+			local def = data.carDef(id)
+			if not towns:isOpen(userId) or not def then
+				return false
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+				local cars = table.clone(s.cars or {})
+				for _, c in cars do
+					if c.model == id then
+						return "owned"
+					end
+				end
+				local uid = "h" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#ffc531" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = now() })
+				s.toast(`🚗 New car: {name}!`)
+				return "new"
+			end)
+			if not ok then
+				warn(`[Cartopia] treasure car: {got}`)
+				return false
+			end
+			saveId(userId)
+			local p = Players:GetPlayerByUserId(userId)
+			if p then
+				push(p, true)
+			end
+			return true
+		end
+		require(script.TreasureHunt).roblox({
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId) and rolls:has(userId)
+			end,
+			pay = function(userId: number, gift: any, tag: string, tier: any): boolean
+				-- (No toast: the chest's own prize card shows exactly what was inside.)
+				return payGift(userId, gift, HuntRules.CRATE_SOURCE, `{tier.id}{tag}`, nil)
+			end,
+			catchup = function(userId: number, rec: any)
+				for _, m in HuntRules.MILESTONES do
+					if rec.total < m.at then
+						continue
+					end
+					local ev = events.recs[userId]
+					if m.title and ev and not table.find(ev.titles, m.title) then
+						events:giveTitle(userId, m.title)
+					end
+					local rr = rolls.records[userId]
+					if m.aura and rr and (rr.auras[m.aura] or 0) == 0 then
+						rolls:grantAura(userId, m.aura)
+					end
+					if m.car then
+						-- (Owned already: nothing. Until the car's model is in the game data.carDef has
+						-- no Gold Rush, so it waits for a later chest or visit.)
+						giveCar(userId, m.car, HuntRules.CAR_NAME)
+					end
+				end
+			end,
+		})
+	end
 	-- The Explorer's Book (server/ExplorerBook, pages and Kegan's prizes in shared/ExplorerBook):
 	-- 2,500 coins a new page, each full chapter's coins, gems and title, and the whole book's
 	-- Wayfinder car, aura and Master Explorer title. Titles go in the events' list (worn like the
@@ -4181,7 +4384,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
 			-- (Meridian Arena opens with Meridian.)
-			local gate = if arg == "arena" then "meridian" else arg
+			local gate = if arg == "arena" or arg == "taxi" then "meridian" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

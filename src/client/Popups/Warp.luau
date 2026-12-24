@@ -85,8 +85,8 @@ end
 -- (server/Prefs) in the FoundPlaces attribute and refuses a warp to anything findable that isn't on
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
-	-- (Meridian Arena opens with Meridian.)
-	if id == "arena" then
+	-- (Meridian Arena and Sal's Cabs open with Meridian.)
+	if id == "arena" or id == "taxi" then
 		id = "meridian"
 	end
 	local P = places()
@@ -684,9 +684,12 @@ function Warp.start(ctx: any)
 		end)
 		for _, p in P.LIST do
 			if p.pin then
-				pin(p.id, p.icon, p.x, p.z, p.name, function()
+				pin(p.id, p.icon, p.pinX or p.x, p.pinZ or p.z, p.name, function()
 					if p.id == "raceway" then
 						go("raceway", "the Cartopia Raceway")
+					elseif p.id == "mangokey" and not found(p.id) then
+						-- (Its pin stands at the Seaport's ferry terminal: the way there.)
+						ctx.toast(`⛴️ Take the ferry from the Seaport to {p.name}`)
 					elseif not found(p.id) then
 						-- A city warps you only once you've driven there.
 						ctx.toast(`{p.icon} Drive to {p.name} once to warp there`)

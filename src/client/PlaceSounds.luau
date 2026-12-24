@@ -54,6 +54,8 @@ local PRESETS = {
 	crypts = { bed = "sewer", music = "sewerMusic", calls = { "drip" } },
 	dungeons = { bed = "catacombs", music = "sewerMusic", calls = { "drip", "rat" } },
 	inferno = { music = "sewerMusic", calls = {} },
+	-- The Endless Depths under them (client/Depths).
+	depths = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
 	local preset = (PRESETS :: any)[name]

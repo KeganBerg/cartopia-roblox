@@ -90,6 +90,11 @@ local function showing(at: Vector3): boolean
 		return false
 	end
 	route()
+	-- (A way of its own, client/Taxi's fares: shown wherever its owner says, Highvale and the
+	-- highway too.)
+	if target and target.way then
+		return target.near == nil or target.near(at) == true
+	end
 	if not Map.inLimits(at.X, at.Y, at.Z) then
 		return false
 	end
@@ -118,6 +123,19 @@ local function reroute(): boolean
 		return false
 	end
 	local p, look = r.CFrame.Position, r.CFrame.LookVector
+	if target.way then
+		local own = target.way(p.X, p.Z)
+		if #own < 2 then
+			if #line > 0 then
+				setLine({})
+				bump()
+			end
+			return false
+		end
+		setLine(own)
+		bump()
+		return true
+	end
 	local u, v = Metro.toCity(p.X, p.Z)
 	local du, dv = Metro.toCity(look.X, look.Z)
 	local pts = R.find(u, v, du, dv, target)
@@ -434,8 +452,13 @@ local function buildBeam(f: Folder)
 	local b = Instance.new("Folder")
 	b.Name = "RouteBeam"
 	beamFor = target.id
-	local x, z = Metro.toWorld(target.u, target.v)
-	local y = R.groundY(target.u, target.v)
+	local x, z, y
+	if target.way then
+		x, y, z = target.x, target.y, target.z
+	else
+		x, z = Metro.toWorld(target.u, target.v)
+		y = R.groundY(target.u, target.v)
+	end
 	-- A soft column of light, and a glowing ring on the road under it.
 	local col = Instance.new("Part")
 	col.Name = "Column"
@@ -526,6 +549,22 @@ function CityGps.set(id: string?): boolean
 	return reroute()
 end
 
+-- Route along a way of its own (client/Taxi's fares, in either city and on the highway): `t` is
+-- { id, name, icon, x, y, z (the stop, for the beam and the maps), way = function(x, z) giving world
+-- { x, y, z } points from there, near = function(at) whether to show it there (nil: anywhere) }.
+-- It never ends by itself: its owner sets nil (or another) when the stop is reached.
+function CityGps.setWay(t: any?): boolean
+	route()
+	clearParts()
+	target = t
+	setLine({})
+	if not t then
+		bump()
+		return true
+	end
+	return reroute()
+end
+
 -- The rest of the way, from where you are (world { x, z } points), for the maps.
 function CityGps.remaining(): { { number } }
 	local out = {}
@@ -587,7 +626,8 @@ local function step(dt: number)
 				progress = s
 				local stop = line[#line]
 				local left = math.sqrt((stop[1] - at.X) ^ 2 + (stop[3] - at.Z) ^ 2)
-				if total - progress < CityGps.ARRIVE and left < CityGps.ARRIVE + 6 then
+				-- (A way of its own ends when its owner says: client/Taxi waits for the pickup.)
+				if not target.way and total - progress < CityGps.ARRIVE and left < CityGps.ARRIVE + 6 then
 					local was = target
 					CityGps.set(nil)
 					if CityGps.onArrive then
@@ -640,7 +680,7 @@ local function step(dt: number)
 	local ahead = if car then 24 else 12
 	local high = if car then 9 else 5.5
 	local want = Vector3.new(at.X, 0, at.Z) + fwd * ahead
-	local road = route().groundY(Metro.toCity(at.X, at.Z))
+	local road = if target.way then pointAt(progress).Y else route().groundY(Metro.toCity(at.X, at.Z))
 	want = Vector3.new(want.X, math.max(road, at.Y - 3) + high, want.Z)
 	-- (The way the line runs a little ahead, not the line toward a point on it: so a straight road
 	-- gives a straight arrow wherever you are across it, and it swings round as the bend comes up.)

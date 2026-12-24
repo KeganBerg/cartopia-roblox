@@ -26,6 +26,13 @@ local StuntPark = if roblox
 local Fireworks = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Fireworks")) :: any
 	else nil
+-- Captain Ivy's Treasure Hunt stand on the meadow by the east road (Roblox only: Roblox parts).
+local TreasureStand = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TreasureStand")) :: any
+	else nil
+local MeadowLand = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeadowLand")) :: any
+	else nil
 -- Car Soccer beside the hub (Roblox only: built from Roblox parts).
 local SoccerField = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SoccerField")) :: any
@@ -562,6 +569,17 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- The Trading Post in the old Turbo Parts stall slot (shared/TradingPost).
 	if TradingPost then
 		TradingPost.build(hub, GROUND_TOP + 0.6)
+	end
+	-- Captain Ivy's Treasure Hunt stand (shared/TreasureStand), on the lowest ground under its deck.
+	if TreasureStand and MeadowLand then
+		local st = TreasureStand.STAND
+		local low = math.huge
+		for dx = -10, 10, 5 do
+			for dz = -7, 7, 3.5 do
+				low = math.min(low, MeadowLand.groundTop(st.x + dx, st.z + dz, season))
+			end
+		end
+		TreasureStand.build(hub, MeadowLand.MEADOW_TOP + low)
 	end
 	-- The stunt park in the meadow off the hub's -x, +z corner (shared/StuntPark; scored by
 	-- client/StuntPark, its board kept by server/Stunts).

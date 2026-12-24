@@ -44,9 +44,11 @@ SecretPrize.EMOJI = {
 	wisp = "🕯️",
 	lamplight = "🏮",
 	taillights = "🏁",
+	abyssal = "🕳️",
 	wayfinder = "🧭",
 	towncrown = "👑",
 	ev_fireworks = "🎆",
+	golddust = "💰",
 } :: { [string]: string }
 
 -- The aura's orb: a disc in its colours whose light turns, its picture (or emoji) in the middle.

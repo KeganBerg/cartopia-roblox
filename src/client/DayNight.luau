@@ -25,6 +25,9 @@ local DayNight = {}
 export type Fog = { color: Color3, near: number, far: number, room: { ambient: Color3 }?, owner: Instance? }
 DayNight.raceFog = nil :: Fog?
 DayNight.indoor = nil :: any
+-- On Mango Key (client/Island): always summer there, whatever the season (its light's season nudge
+-- is summer's, and client/TownWeather stands down: no snow or rain on the island).
+DayNight.tropic = false
 local airKept: Atmosphere? = nil
 
 type Key = {
@@ -130,7 +133,7 @@ local function apply(now: number)
 	local phase = clock.dayPhase(now)
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
 	local look = lerp(lerp(DAY, NIGHT, night), DUSK, dusk)
-	local nudge = NUDGE[Catalog.SEASON] or NUDGE.summer
+	local nudge = if DayNight.tropic then NUDGE.summer else (NUDGE[Catalog.SEASON] or NUDGE.summer)
 	local sun = look.sun:Lerp(nudge.sun, nudge.amount * (1 - night) * (1 - dusk))
 
 	-- The light never sets: the web game lights the town from 22 to 65 degrees up by day and from

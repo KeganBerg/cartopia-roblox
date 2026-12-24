@@ -31,6 +31,8 @@ local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
 local HubCircuit = shared("HubCircuit")
+local Harbour = shared("Harbour")
+local Island = shared("Island")
 
 local Places = {}
 
@@ -51,6 +53,8 @@ export type Place = {
 	z: number,
 	warp: boolean, -- a Go! row of its own in the Warp menu's Places section
 	pin: boolean, -- a pin on the Warp menu's map
+	pinX: number?, -- (the pin's spot on the map when it isn't the place's own: Mango Key's, at the ferry)
+	pinZ: number?,
 }
 
 -- ---- Where they are ------------------------------------------------------------------------------
@@ -112,6 +116,12 @@ local function inSeaport(x: number, z: number, m: number): boolean
 	local U, V = Metro.U_LINES, Metro.V_LINES
 	return u >= U[SP[1]] - m and u <= U[SP[2] + 1] + m and v >= V[SP[3]] - m and v <= V[SP[4] + 1] + m
 end
+-- The Seaport ferry terminal (shared/Harbour.TERMINAL, in the harbour block's frame).
+local ferryX, ferryZ
+do
+	local bu, bv = Metro.harbourBlock()
+	ferryX, ferryZ = Metro.toWorld(bu + Harbour.TERMINAL.u, bv + Harbour.TERMINAL.v)
+end
 local spX, spZ = Metro.toWorld((Metro.U_LINES[SP[1]] + Metro.U_LINES[SP[2] + 1]) / 2, (Metro.V_LINES[SP[3]] + Metro.V_LINES[SP[4] + 1]) / 2)
 local fdX, fdZ = Metro.toWorld((Metro.U_LINES[FD[1]] + Metro.U_LINES[FD[2] + 1]) / 2, (Metro.V_LINES[FD[3]] + Metro.V_LINES[FD[4] + 1]) / 2)
 local ctX, ctZ = Metro.toWorld((Metro.U_LINES[CT[1]] + Metro.U_LINES[CT[2] + 1]) / 2, (Metro.V_LINES[CT[3]] + Metro.V_LINES[CT[4] + 1]) / 2)
@@ -120,6 +130,9 @@ local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Rac
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
 -- stop before the suburbs it's part of.
+Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Meridian rank)
+Places.TAXI_NEAR = 45
+
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
 	-- on the hub's own).
@@ -139,10 +152,19 @@ Places.LIST = {
 	{ id = "seaport", name = "Seaport", sub = "The harbour, the lighthouse, fish and chowder", icon = "⚓", x = spX, z = spZ, warp = true, pin = false },
 	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
+	-- Sal's Cabs, the taxi rank outside the Lollipop Lodge (shared/Jobs.ranks, where shifts start):
+	-- a banner as you walk up and a Warp row once Meridian's found; no pin (it would sit on
+	-- Meridian's). (Its spot by number: working it out takes the city's shops, too slow here;
+	-- tests/jobs checks it against the rank.)
+	{ id = "taxi", name = "Sal's Cabs", sub = "Taxi shifts: drive riders round the city for coins", icon = "🚕", x = Places.TAXI_X, z = Places.TAXI_Z, warp = true, pin = false },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
+	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
+	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
+	-- the ferry terminal; a Warp row once you've been.
+	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = Island.X, z = Island.Z, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
 } :: { Place }
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -195,6 +217,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
 		return MotorRow.inside(x, z, m)
 	end,
+	taxi = function(x, z, m)
+		return (x - Places.TAXI_X) ^ 2 + (z - Places.TAXI_Z) ^ 2 <= (Places.TAXI_NEAR + m) ^ 2
+	end,
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
 	end,
@@ -217,6 +242,15 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 		return inSuburbs(x, z)
 	end,
 	highvale = inHighvale,
+	-- On the island or its beach (out to the sand's edge in the water), not out at sea.
+	mangokey = function(x, z, m)
+		if not Island.inBox(x, z, m) then
+			return false
+		end
+		local dx, dz = x - Island.X, z - Island.Z
+		-- (Port Sol's pier too: the ferry lets you off out on it.)
+		return math.sqrt(dx * dx + dz * dz) <= Island.shore(math.atan2(dz, dx)) + 30 + m or shared("IslandTown").onPier(x, z)
+	end,
 }
 for id, t in campTests do
 	TESTS[id] = t
@@ -334,6 +368,19 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Metro.toWorld(u, v)
 		local x2, z2 = Metro.toWorld(u - 10, v)
 		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "taxi" then
+		-- On the street outside Sal's Cabs, in the lane by the rank, 70 studs short of its kerb
+		-- spot, heading for it (the rank on the right).
+		local r = shared("Jobs").ranks()[1]
+		if r then
+			local ox, oz = math.sin(r.yaw), math.cos(r.yaw)
+			local dx, dz = -oz, ox
+			return { x = r.cx - dx * 70, y = r.cy, z = r.cz - dz * 70, dx = dx, dz = dz }
+		end
+	elseif id == "mangokey" then
+		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
+		local a = shared("Ferry").islandArrive()
+		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).
@@ -402,7 +449,7 @@ Places.SECRETS = {
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -445,6 +492,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 	end
 	return shared("Sewer").inside(x, y, z)
 		or shared("Catacombs").inside(x, y, z)
+		or shared("Depths").inside(x, y, z)
 		or shared("IceCave").inside(x, y, z)
 		or shared("Bunker").inside(x, y, z)
 		or shared("Cove").inGrotto(x, y, z)

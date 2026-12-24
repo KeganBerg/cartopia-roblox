@@ -208,7 +208,7 @@ end
 CityMapUi.drawCity = drawCity
 
 -- The pins' colours by kind of place (shared/CityRoute.places).
-local PIN = { station = SUBWAY, raceway = "#e53935", arena = "#ff8a00", civic = "#ef6c00", garage = "#1976d2" }
+local PIN = { station = SUBWAY, raceway = "#e53935", arena = "#ff8a00", civic = "#ef6c00", garage = "#1976d2", ferry = "#00897b", taxi = "#f9a825" }
 CityMapUi.PIN = PIN
 
 -- The GPS's way on a map drawn at `S` (client/CityGps.remaining): a violet line with a white edge,

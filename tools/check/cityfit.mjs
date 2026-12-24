@@ -132,6 +132,8 @@ const FAMILY = [
   [/^Quay(Weed|Wash|Stripe)$|^YardLine$/, 'quay paint'],
   [/^Port(Post|Sign)$/, 'port sign'],
   [/^MooringBollard$/, 'mooring bollard'],
+  [/^Ferry/, 'ferry'],
+  [/^Terminal/, 'ferry terminal'],
 ]
 function family(name) {
   for (const [re, f] of FAMILY) if (re.test(name)) return f

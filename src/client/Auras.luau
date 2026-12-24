@@ -707,6 +707,30 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.9, colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" } },
 	},
+	-- The Daily Treasure Hunt's (shared/TreasureHunt: 25 chests found; RollOdds.SECRET_AURAS x1.5):
+	-- a treasure hunter's gold. Gold dust swirls up round the body and drifts down glinting, a
+	-- ring of coins turns at the feet and little gold stars circle like a compass.
+	golddust = {
+		colors = { "#fff3b0", "#ffcf4a", "#b8860b" },
+		blurb = "The treasure hunter's gold: swirling gold dust and glinting coins",
+		icon = STAR,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 16, life = { 1.4, 2 }, speed = { 1.5, 3 }, spread = 40, size = { 0.35, 0.1 }, accel = V(0, 1.6, 0), drag = 0.5, light = 1, colors = { "#fff6c8", "#ffcf4a" } },
+			{ at = V(0, 3.4, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffd54a" } },
+			{ at = V(0, FEET + 0.1, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0.2 }, spread = 0, size = { 2.4, 3.6 }, light = 0.6, colors = { "#ffcf4a" }, fade = { 0.6, 0.8, 0.9, 1 } },
+			flatRing(FEET + 0.06, 2.5, { "#fff3b0", "#ffb300" }, 0.9),
+			disc({ "#ffcf4a" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.5, width = 0.32, colors = { "#fff3b0", "#d79a12" }, spin = 0.25 },
+			{ y = 0.2, r = 2.6, width = 0.14, colors = { "#ffe27a", "#b8860b" }, tilt = 20, spin = -0.4 },
+		},
+		crown = { n = 4, r = 0.75, colors = { "#fff3b0", "#ffcf4a" } },
+		orbits = {
+			{ n = 4, r = 2.4, y = 0.6, speed = 0.45, tilt = 14, emit = comet({ "#fff6c8", "#ffb300" }, 0.7, 1) },
+		},
+		trail = { width = 2.8, life = 1, colors = { "#fff3b0", "#ffcf4a", "#b8860b" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {
@@ -1050,6 +1074,30 @@ Auras.LOOKS = {
 			{ n = 1, r = 2.1, y = 0.7, speed = -1.5, tilt = -12, emit = comet({ "#fff1e6", "#ff5a4a" }, 0.8, 1) },
 		},
 		trail = { width = 3.4, life = 1.4, colors = { "#fff1e6", "#ff2a3a", "#1a0f24" } },
+	},
+	-- The Endless Depths' Abyss Chest's (shared/Depths.AURA): Abyssal. A deep violet dark pooling
+	-- round you like the bottom of the pit, motes rising out of it, a slow void ring underfoot and
+	-- two pale embers circling like the lanterns of the lost.
+	abyssal = {
+		colors = { "#efe0ff", "#b45bff", "#14061f" },
+		blurb = "Abyssal: the Endless Depths' dark pooling round you, violet motes rising and lost lanterns circling",
+		icon = GLOW,
+		emit = {
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.35, colors = { "#7a2fc4" }, locked = true },
+			-- Motes drifting up out of the dark at your feet.
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 6, life = { 1.4, 2 }, speed = { 0.6, 1.4 }, spread = 40, size = { 0.3, 0.3 }, sizeKeys = TWINKLE, accel = V(0, 1.2, 0), light = 1, colors = { "#efe0ff", "#b45bff" } },
+			{ at = V(0, FEET + 0.1, 0), tex = SMOKE, rate = 3, life = { 1.8, 2.4 }, speed = { 0.2, 0.5 }, spread = 80, size = { 2.4, 3.6 }, light = 0.1, colors = { "#3a1060", "#14061f" } },
+			flatRing(FEET + 0.06, 2.8, { "#efe0ff", "#b45bff" }, 0.8),
+			disc({ "#3a1060" }, 8, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.9, width = 0.24, colors = { "#efe0ff", "#b45bff" }, spin = -0.4 },
+			{ y = -0.2, r = 2.3, width = 0.12, colors = { "#b45bff", "#3a1060" }, tilt = 14, spin = 0.7 },
+		},
+		orbits = {
+			{ n = 2, r = 2.4, y = -0.6, speed = 1.1, tilt = 10, emit = comet({ "#efe0ff", "#b45bff" }, 0.8, 1) },
+		},
+		trail = { width = 3.4, life = 1.5, colors = { "#efe0ff", "#b45bff", "#14061f" } },
 	},
 	-- The Daily Rewards streak's (shared/LoginRewards, 14 days in a row): Streak Flame. A hot
 	-- white-gold core with flames turning pink at the tips, flame tongues spiralling up round you

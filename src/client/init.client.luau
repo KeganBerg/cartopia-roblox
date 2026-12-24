@@ -108,6 +108,8 @@ require(script.Cove).start()
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 require(script.Catacombs).start()
+-- The Endless Depths under the Hell Gate (client/Depths, shared/Depths).
+require(script.Depths).start()
 -- The Skyframe: the half-built skyscraper by the Seaport, the secret climb to the crane's cab
 -- (client/Skyframe, shared/Skyframe).
 require(script.Skyframe).start()
@@ -120,6 +122,9 @@ require(script.Phantom).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()
+-- Mango Key, the tropical island out past Meridian: the Sunbird ferry from the Seaport and back,
+-- the moored ship at Port Sol, and the island's always-summer look while you're there (client/Island).
+require(script.Island).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 -- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).

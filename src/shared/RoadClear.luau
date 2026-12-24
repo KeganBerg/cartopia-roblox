@@ -14,7 +14,8 @@
 --   - each town's spur road and its town square (shared/TownLink, shared/TownSquare);
 --   - the hub's attractions: the stunt park, Car Soccer's stadium and car park, Motor Row, the
 --     Car Meet lot with its road in, and the Raceway gate over the hub's -z road (shared/*);
---   - the clearings in the woods (shared/Landscape.CLEARINGS: the Catacombs' shack).
+--   - the clearings in the woods (shared/Landscape.CLEARINGS: the Catacombs' shack);
+--   - Captain Ivy's Treasure Hunt stand on the meadow (shared/TreasureHunt.STAND).
 -- A town's own lane in (TownLink.tiles) is town tiles, kept clear by the town itself.
 --
 -- Plain Luau (no Roblox types), so the tests and tools/emulate/treeroads can use it.
@@ -36,6 +37,7 @@ local HubEvents = shared("HubEvents")
 local Dragway = shared("Dragway")
 local HubCircuit = shared("HubCircuit")
 local Landscape = shared("Landscape")
+local TreasureHunt = shared("TreasureHunt")
 
 local RoadClear = {}
 
@@ -116,6 +118,7 @@ function RoadClear.blocked(x: number, z: number, margin: number?): boolean
 		or HubEvents.onLot(x, z, m)
 		or HubEvents.nearArch(x, z)
 		or Landscape.clearing(x, z, m)
+		or TreasureHunt.standCovers(x, z, m)
 end
 
 return RoadClear

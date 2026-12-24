@@ -511,7 +511,10 @@ function SideQuests.start()
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local near = false
-			if spot and hrp then
+			-- (Never down in the Endless Depths: a run's own card has the top, and what's near is far
+			-- overhead.)
+			local inDepths = player:GetAttribute("DepthsRun") ~= nil
+			if spot and hrp and not inDepths then
 				near = Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < TRACK_NEAR
 			end
 			local menu = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
@@ -596,7 +599,7 @@ function SideQuests.start()
 			latest = if event == "finish" then nil else id
 			read()
 			-- (A quest with its own prize card shows its pay there: the sewer's Popups/SewerPrize.)
-			if event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura)) then
+			if player:GetAttribute("DepthsRun") ~= nil or (event == "finish" and (OWN_PRIZE[q.id] or (q.prize and q.prize.aura))) then
 				refreshTracker()
 				return
 			end
