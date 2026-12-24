@@ -110,7 +110,7 @@ end
 return function(test)
 	test("story: the chapters' missions, four each, each opening once the one before is done", function()
 		local list = Story.quests()
-		assert(#list == 12, `{#list} missions`)
+		assert(#list >= 16 and #list % 4 == 0, `{#list} missions`)
 		local ids = {}
 		for k, q in list do
 			assert(not ids[q.id], `{q.id} twice`)
@@ -153,12 +153,14 @@ return function(test)
 
 	test("story: every spot is in Meridian, Maya and Jett on the sidewalk, the timed runs fair", function()
 		for _, q in Story.quests() do
-			assert(inCity(q.giver.x, q.giver.z) or Sewer.inside(q.giver.x, q.giver.y + 2, q.giver.z), `{q.id}'s giver is out of the city`)
+			-- (A race out of the city's streets, the Old Road, is where the STORY card's GO warps you.)
+			local away = q.race ~= nil and SR.byId[q.race].where ~= nil
+			assert(away or inCity(q.giver.x, q.giver.z) or Sewer.inside(q.giver.x, q.giver.y + 2, q.giver.z), `{q.id}'s giver is out of the city`)
 			for k, st in q.steps do
-				assert(inCity(st.x, st.z) or Sewer.inside(st.x, st.y + 2, st.z), `{q.id} step {k} is out of the city`)
+				assert(away or inCity(st.x, st.z) or Sewer.inside(st.x, st.y + 2, st.z), `{q.id} step {k} is out of the city`)
 				if st.timed then
-					-- (Following the Kings' truck takes as long as its drive.)
-					local most = if st.truck then 200 else 120
+					-- (Following the Kings' truck, racing the fire truck, chasing a car: as long as their drive.)
+					local most = if st.truck or st.driver then 200 else 120
 					assert(st.timed >= 30 and st.timed <= most, `{q.id} step {k}: {st.timed} s`)
 					assert(st.needs == `Leg:{q.id}` and st.late and st.restart == "giver", `{q.id} step {k}'s clock`)
 				end
@@ -288,8 +290,12 @@ return function(test)
 			end
 			assert(p[q.id] == Quests.DONE, `{q.id} on {p[q.id]}`)
 		end
-		assert(#paid == 12 and paid[4] == "story1d" and paid[8] == "story2d" and paid[12] == "story3d", `paid {table.concat(paid, ",")}`)
-		assert(Story.chapterDone(1, p) and Story.chapterDone(2, p) and Story.chapterDone(3, p) and Story.next(p) == nil, "Chapters 1 to 3 done")
+		assert(#paid == #list, `paid {table.concat(paid, ",")}`)
+		for n = 1, #list // 4 do
+			assert(paid[n * 4] == `story{n}d`, `chapter {n} ends on {paid[n * 4]}`)
+			assert(Story.chapterDone(n, p), `Chapter {n} done`)
+		end
+		assert(Story.next(p) == nil, "every chapter done")
 	end)
 
 	test("story: Cruz Orange opens with Chapter 1, at the paint shop's usual price", function()
@@ -448,5 +454,116 @@ return function(test)
 		-- Maya by the drain, on the square.
 		local g = Sewer.GRATE
 		assert((c3.mayaDrain.x - g.x) ^ 2 + (c3.mayaDrain.z - g.z) ^ 2 < 10 ^ 2, "Maya by the drain")
+	end)
+
+	test("story: Chapter 4's fire, rescues, getaway and Steele's roof are fair and in their places", function()
+		local CityQuests = require("../src/shared/CityQuests")
+		local c4 = Story.chapter4()
+		-- The fire truck takes a quarter longer than a starter car's fair time; the step's clock is
+		-- its time, so arriving first is beating it.
+		local fair = CityQuests.driveTime(c4.reyes, c4.front)
+		assert(c4.fireTime >= fair * 1.2 and c4.fireTime <= 200, `fire truck {c4.fireTime} s vs {fair}`)
+		assert(Story.byId.story4a.steps[1].timed == c4.fireTime and Story.byId.story4a.steps[1].driver == "fire", "4a's clock is the fire truck's")
+		local x, _, z = Story.driverAt("fire", c4.fireTime)
+		assert((x - c4.front.x) ^ 2 + (z - c4.front.z) ^ 2 < 40 ^ 2, "the fire truck doesn't end at the hotel")
+		-- The three people on the hotel's sidewalk, apart from each other and from Reyes.
+		for k, a in c4.people do
+			local u, v = Metro.toCity(a.x, a.z)
+			assert(offStreet(u, v) > Metro.KERB + 1, `person {k} is in the road ({offStreet(u, v)})`)
+			for j, b in c4.people do
+				assert(j == k or (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 > 10 ^ 2, `people {k} and {j} too close`)
+			end
+			assert((a.x - c4.reyesFire.x) ^ 2 + (a.z - c4.reyesFire.z) ^ 2 > 8 ^ 2, `person {k} on Reyes`)
+		end
+		-- The getaway runs out of the city, in time a starter car can keep up with.
+		local q = Story.byId.story4c
+		assert(q.steps[1].hidden and q.steps[1].driver == "getaway", "4c follows the car")
+		assert(q.steps[1].timed >= c4.getawayRoute.time + 10 and q.steps[1].timed <= 200, `getaway {q.steps[1].timed}`)
+		local T = c4.tower
+		-- (Out of the city: it ends by the city's edge, at a gate; Reyes then waits at the tower.)
+		local hu, hv = Metro.toCity(c4.hideout.x, c4.hideout.z)
+		local edge = math.min(math.abs(hu - Metro.U0), math.abs(hu - Metro.U1), math.abs(hv - Metro.V0), math.abs(hv - Metro.V1))
+		assert(edge < 60, `the getaway ends {edge} studs from the city's edge`)
+		assert((c4.reyesTower.x - T.lobby.x) ^ 2 + (c4.reyesTower.z - T.lobby.z) ^ 2 < 60 ^ 2, "Reyes isn't at Steele Tower")
+		assert(c4.hotel.district == "seaport", "the fire isn't at the docks")
+		-- Steele on his roof, clear of its things, by the lift; the step only up there.
+		assert(T.clear, "no clear spot for Steele on the roof")
+		assert(T.top > Metro.Y + 200, "Steele's tower isn't tall")
+		local roofStep = Story.byId.story4d.steps[2]
+		assert(roofStep.band[1] > Metro.Y + 100 and roofStep.meet == "steele", "the roof step")
+		assert(Story.CHAPTERS[4].prize.title == "Hero of Meridian" and Story.CHAPTERS[4].prize.coins == 150000 and Story.CHAPTERS[4].prize.gems == 1500, "Kegan's Chapter 4 prize")
+		assert(Story.byId.story4d.prize == Story.CHAPTERS[4].prize, "4d carries the prize")
+	end)
+
+	test("story: Chapter 5's races are where the plan says, the final only after dark", function()
+		local OldRoad = require("../src/shared/OldRoad")
+		local Raceway = require("../src/shared/Raceway")
+		local want = { story5a = "kings1", story5b = "kings2", story5c = "jett3", story5d = "steele" }
+		for qid, rid in want do
+			local q, r = Story.byId[qid], SR.byId[rid]
+			assert(q and r and q.race == rid and r.quest == qid, `{qid} races {rid}`)
+			assert(q.giver.reach == r.giver.reach, `{qid}'s box doesn't start it`)
+		end
+		-- 5.1 out of the city and down the highway to its Highvale end.
+		local h = SR.byId.kings1
+		local _, sv = Metro.toCity(h.box.x, h.box.z)
+		local last = h.path[#h.path]
+		local _, ev = Metro.toCity(last[1], last[2])
+		assert(sv > Metro.V0 and ev < Metro.HIGHWAY_FROM + 100, `highway run from v {sv} to {ev}`)
+		-- 5.2 on the Raceway's track, from its start line, two laps.
+		local w = SR.byId.kings2
+		local sx, sz = Raceway.toWorld(Raceway.at(0))
+		assert((w.box.x - sx) ^ 2 + (w.box.z - sz) ^ 2 < 4, "the Raceway duel doesn't start on the line")
+		assert(math.abs(w.s[#w.s] - 2 * Raceway.LENGTH) < 40, "not two laps")
+		assert(w.where == "raceway", "GO takes you to the Raceway")
+		-- 5.3 the Old Road from where the Warp leaves you, through the tunnel and back; Jett beside
+		-- the road, not on it.
+		local o = SR.byId.jett3
+		local spot = OldRoad.spot()
+		assert(SR.inBox(o, spot.x, spot.z), "the Warp doesn't leave you in Jett's box")
+		local wPortal, ePortal = OldRoad.portalsAlong()
+		assert(o.s[#o.s] > 2 * (ePortal - wPortal), "the showdown doesn't go through the tunnel and back")
+		local last3 = o.path[#o.path]
+		assert((last3[1] - o.box.x) ^ 2 + (last3[2] - o.box.z) ^ 2 < 30 ^ 2, "the showdown doesn't come back")
+		assert(o.where == "oldroad", "GO takes you to the Old Road")
+		-- (The Warp's way there opens for it alone, before you've found the tunnel.)
+		local before = {}
+		for _, q in Story.quests() do
+			if q.id == "story5c" then
+				break
+			end
+			before[q.id] = Quests.DONE
+		end
+		assert(Story.opensSecret(before, "tunnel") and not Story.opensSecret(before, "icecave"), "the story's way to the tunnel")
+		before.story5c = Quests.DONE
+		assert(not Story.opensSecret(before, "tunnel"), "the tunnel's way stays open after Jett's race")
+		-- Every race a fair length (not over in a blink), the rivals quicker chapter by chapter.
+		for _, id in { "kings1", "kings2", "jett3", "steele" } do
+			assert(SR.byId[id].time >= 20 and SR.byId[id].time <= 120, `{id}: {SR.byId[id].time} s`)
+		end
+		assert(SR.byId.kings1.pace < SR.byId.kings2.pace and SR.byId.kings2.pace < SR.byId.jett3.pace and SR.byId.jett3.pace < SR.byId.steele.pace, "the rivals get quicker")
+		-- 5.4 Steele in his Kingsway GT, downtown, and only after dark.
+		local f = SR.byId.steele
+		local fu, fv = Metro.toCity(f.box.x, f.box.z)
+		assert(Metro.district(fu, fv + 190) == "downtown", `the final starts in {Metro.district(fu, fv + 190)}`)
+		assert(f.night and f.car == "kingsway" and f.rival == "steele", "the midnight race")
+		local srv = Races.new()
+		local car = { id = 1, x = f.box.x, z = f.box.z, speed = 0, driving = true }
+		local e = srv:race(1, f.id, 0, true, car, false)
+		assert(e and e.op == "no" and e.why == "night", "Steele raced in the day")
+		e = srv:race(1, f.id, 0, true, car, true)
+		assert(e and e.op == "count", "Steele didn't race at night")
+		-- Kegan's Chapter 5 prize, carried by the final.
+		local P = Story.CHAPTERS[5].prize
+		assert(P.coins == 500000 and P.gems == 5000 and P.car == "kingsway" and P.aura == "kingscrown" and P.title == "King of Meridian", "Kegan's Chapter 5 prize")
+		assert(Story.byId.story5d.prize == P and Story.byId.story5d.story.chapter == 5, "5d carries the prize")
+		local RollOdds = require("../src/shared/RollOdds")
+		local aura = nil
+		for _, a in RollOdds.SECRET_AURAS do
+			if a.id == "kingscrown" then
+				aura = a
+			end
+		end
+		assert(aura and aura.luck == 1.7 and aura.name == "Crown", "the Crown aura, x1.7")
 	end)
 end

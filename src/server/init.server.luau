@@ -4614,7 +4614,13 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not slotOf(player) or not character then
 				return nil, "claim first"
 			end
-			if not Prefs.hasFound(player, arg) then
+			-- (Or the story's next race is there: shared/Story.opensSecret, the Old Road.)
+			local storyWay = false
+			pcall(function()
+				local Quests = require(ReplicatedStorage.Shared.SideQuests) :: any
+				storyWay = (require(ReplicatedStorage.Shared.Story) :: any).opensSecret(Quests.decode(player:GetAttribute("SideQuests")), arg)
+			end)
+			if not Prefs.hasFound(player, arg) and not storyWay then
 				return nil, "not found yet"
 			end
 			local spot = (require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any).secretSpot(arg)

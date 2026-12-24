@@ -137,6 +137,7 @@ end
 
 -- (For shared/Story's errands too.)
 CityQuests.pick = pick
+CityQuests.shops = shops
 
 -- The business of a kind nearest (u, v) in the city's frame.
 local function nearest(kind: string, u: number, v: number): any

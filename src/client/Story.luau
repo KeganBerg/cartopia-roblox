@@ -99,6 +99,12 @@ local function spots(): { Spot }
 		if not dup then
 			table.insert(out, { who = g.cast, x = g.x, y = g.y, z = g.z, yaw = g.yaw, always = false })
 		end
+		-- (Someone a step goes to meet who gives no mission: Steele on his roof.)
+		for _, st in q.steps do
+			if st.meet then
+				table.insert(out, { who = st.meet, x = st.x, y = st.y, z = st.z, yaw = st.yaw or 0, always = false })
+			end
+		end
 	end
 	return out
 end
@@ -217,6 +223,13 @@ local function setGps(key: string?, x: number?, z: number?, name: string?, icon:
 			return
 		end
 		gpsKey = key
+		-- (Out of the city's roads, the Old Road: no line; the STORY card's GO takes you there.)
+		if Jobs.cityAt(x :: number, z :: number) == nil then
+			if ours then
+				CityGps.setWay(nil)
+			end
+			return
+		end
 		local stop = kerbStop(x :: number, z :: number, name :: string)
 		CityGps.setWay({
 			id = key,
@@ -541,6 +554,48 @@ local function roadblock(parent: Instance, b: any)
 	glowAt(parent, face * CFrame.new(0, 5, 0), KINGS, 22, 1.2)
 end
 
+-- A point on a business's front (shared/CityQuests.atShop's frame): `out` studs out from its
+-- front, `side` along it, `up` over the sidewalk.
+local function onFront(b: any, out: number, side: number, up: number): Vector3
+	local ox, oz = -math.sin(b.yaw), -math.cos(b.yaw)
+	local sx, sz = oz, -ox
+	return Vector3.new(b.x + ox * out + sx * side, b.y + up, b.z + oz * out + sz * side)
+end
+
+-- The fire at the Grand Rivoli Hotel (Chapter 4): flames in its front windows and smoke rolling up
+-- its face, a warm flickering glow on the street; `out`: just smoke, the flames put out.
+local function hotelFire(parent: Instance, b: any, out: boolean): { PointLight }
+	local lights = {}
+	for _, side in { -22, -9, 5, 19 } do
+		for _, up in { 13, 25 } do
+			local at = onFront(b, -0.6, side, up)
+			local holder = part(parent, { size = Vector3.new(6, 4, 1), cf = CFrame.new(at), transparency = 1, shadow = false })
+			if not out then
+				local fire = Instance.new("Fire")
+				fire.Size = 7
+				fire.Heat = 12
+				fire.Color = Color3.fromHex("#ff7a1a")
+				fire.SecondaryColor = Color3.fromHex("#ffd23f")
+				fire.Parent = holder
+				local l = Instance.new("PointLight")
+				l.Color = Color3.fromHex("#ff8a3a")
+				l.Range = 26
+				l.Brightness = 1.6
+				l.Shadows = false
+				l.Parent = holder
+				table.insert(lights, l)
+			end
+			local smoke = Instance.new("Smoke")
+			smoke.Color = Color3.fromHex(if out then "#8a8f96" else "#3b3f45")
+			smoke.Opacity = if out then 0.12 else 0.22
+			smoke.RiseVelocity = 7
+			smoke.Size = 6
+			smoke.Parent = holder
+		end
+	end
+	return lights
+end
+
 -- The flood in the tunnels: water over the whole maze, rising from the floor while the clock runs.
 local function floodWater(parent: Instance): BasePart
 	local u, v = Sewer.cellCity((Sewer.N - 1) / 2, (Sewer.N - 1) / 2)
@@ -573,6 +628,7 @@ function Story.start()
 		local progress = progressNow()
 		local c2 = StoryData.chapter2()
 		local c3 = StoryData.chapter3()
+		local c4 = StoryData.chapter4()
 
 		local function talk(pl: Placed)
 			local sp = pl.spot
@@ -641,12 +697,15 @@ function Story.start()
 		local towBar: BasePart? = nil
 		local truck: Model? = nil
 		local water: BasePart? = nil
+		local flames: { PointLight } = {}
+		local guests: { any } = {}
 		local towTrail: { { t: number, cf: CFrame } } = {}
 		local function clearScene()
 			if scene then
 				scene:Destroy()
 			end
 			scene, van, towBar, truck, water = nil, nil, nil, nil, nil
+			flames, guests = {}, {}
 			towTrail = {}
 			CityStreets.MERIDIAN.blocked = nil
 		end
@@ -707,13 +766,53 @@ function Story.start()
 				end
 				CityStreets.MERIDIAN.blocked = set
 			end
-			-- Chapter 3: the truck (waiting by Cruz Customs, then off), the ledger's page, the flood.
-			if q.id == "story3a" and s <= 1 then
-				local Tr = StoryData.TRUCK
-				truck = kingsCar(f, Tr.car, Tr.color)
+			-- A car the step drives off down the streets (Chapter 3's truck to follow, Chapter 4's fire
+			-- truck to beat and getaway car to chase): waiting where it starts, then off on the clock.
+			local first = q.steps[1]
+			if first and first.driver and s <= 1 then
+				local D = StoryData.DRIVERS[first.driver]
+				truck = kingsCar(f, D.car, D.color)
 				if truck then
-					local x, y, z, dx, dz = StoryData.truckAt(0)
+					if not D.kings then
+						-- (Reyes's own fire truck: no Kings glow under it.)
+						for _, d in truck:GetDescendants() do
+							if d:IsA("PointLight") or d:IsA("SurfaceLight") or d:IsA("SpotLight") then
+								d.Enabled = false
+							end
+							if d:IsA("BasePart") and d.Name == "Underglow" then
+								d.Transparency = 1
+							end
+						end
+					end
+					local x, y, z, dx, dz = StoryData.driverAt(first.driver, 0)
 					truck:PivotTo(carCf(x, y, z, dx, dz))
+				end
+			end
+			-- Chapter 4: the hotel on fire (smoke once the getaway's begun), the three in the smoke.
+			if q.id == "story4a" or q.id == "story4b" or q.id == "story4c" then
+				flames = hotelFire(f, c4.hotel, q.id == "story4c")
+			end
+			if q.id == "story4b" and s >= 1 and s <= #q.steps then
+				local QuestFolk = require(script.Parent.QuestFolk) :: any
+				for k = s, #c4.people do
+					local p = c4.people[k]
+					local look = Quests.LOOKS[`guest{k}`]
+					if look then
+						local m = Instance.new("Model")
+						m.Name = `guest{k}`
+						m.Parent = f
+						local fk = QuestFolk.build(`story:guest{k}`, look, CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, p.yaw, 0), m)
+						fk.waving = true
+						table.insert(guests, fk)
+						-- (Smoke round their feet.)
+						local puff = part(f, { size = Vector3.new(2, 1, 2), cf = CFrame.new(p.x, p.y + 0.5, p.z), transparency = 1, shadow = false })
+						local sm = Instance.new("Smoke")
+						sm.Color = Color3.fromHex("#5a5f66")
+						sm.Opacity = 0.15
+						sm.RiseVelocity = 3
+						sm.Size = 4
+						sm.Parent = puff
+					end
 				end
 			end
 			if q.id == "story3c" and st and st.page then
@@ -830,13 +929,25 @@ function Story.start()
 				towBar.Size = Vector3.new(0.3, 0.3, math.max(0.5, (a - b).Magnitude))
 				towBar.CFrame = CFrame.lookAt((a + b) / 2, a)
 			end
-			-- The Kings' truck off down the streets on the step's clock.
-			if truck and q and q.id == "story3a" and s == 1 then
+			-- The step's car off down the streets on its clock.
+			if truck and q and st and st.driver and s == 1 then
 				local ends = legEnds(q.id)
 				if ends and ends > now then
 					local t = st.timed - (ends - now)
-					local x, y, z, dx, dz = StoryData.truckAt(t)
+					local x, y, z, dx, dz = StoryData.driverAt(st.driver, t)
 					truck:PivotTo(carCf(x, y, z, dx, dz))
+				end
+			end
+			-- The fire's glow flickering; the three in the smoke waving.
+			for k, l in flames do
+				l.Brightness = 1.3 + 0.5 * math.sin(now * 9 + k * 1.7) * math.sin(now * 3.1 + k)
+			end
+			if #guests > 0 then
+				local QuestFolk = require(script.Parent.QuestFolk) :: any
+				local character = player.Character
+				local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				for _, g in guests do
+					QuestFolk.update(g, now, if hrp then hrp.Position else nil)
 				end
 			end
 			-- The water rising in the tunnels while the flood's clock runs.
@@ -885,6 +996,6 @@ end
 
 -- (tools/emulate/story.luau, storyscene.luau.)
 Story._kerbStop = kerbStop
-Story._scene = { clue = clue, ledgerPage = ledgerPage, roadblock = roadblock, floodWater = floodWater, carCf = carCf, kingsCar = kingsCar }
+Story._scene = { clue = clue, ledgerPage = ledgerPage, roadblock = roadblock, floodWater = floodWater, carCf = carCf, kingsCar = kingsCar, hotelFire = hotelFire }
 
 return Story

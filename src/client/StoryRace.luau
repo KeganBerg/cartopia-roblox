@@ -289,6 +289,7 @@ end
 local WHY_NO = {
 	box = "Stop your car in the purple box first",
 	car = "Get in your car to race",
+	night = "🌙 Steele only races after dark. Come back at night!",
 }
 local WHY_CANCEL = {
 	["false"] = "You left the box before GO! Stop in it and race again",

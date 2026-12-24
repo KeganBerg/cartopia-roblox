@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StoryData = require(Shared:WaitForChild("Story")) :: any
+local StoryRace = require(Shared:WaitForChild("StoryRace")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
 local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
@@ -68,9 +69,18 @@ local function meridianFound(): boolean
 	return ok and type(list) == "table" and table.find(list, "meridian") ~= nil
 end
 
-local function go(ctx: any)
+local function go(ctx: any, q: any?)
 	closeCard()
 	pcall(Sfx.click)
+	-- (A race out of the city's streets: GO puts you in your car at its start, shared/StoryRace
+	-- where: the Raceway's pit lane, the Old Road short of Hollow Peak Tunnel.)
+	local race = q and q.race and StoryRace.byId[q.race]
+	local where = race and race.where
+	if where then
+		local Warp = require(script.Parent.Warp) :: any
+		Warp.go(if where == "raceway" then "raceway" else "secret:tunnel", race.name)
+		return
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local inCity = root ~= nil and Jobs.cityAt(root.Position.X, root.Position.Z) == "meridian"
@@ -102,7 +112,7 @@ function Story.card(root: Instance, ctx: any, q: any): Frame?
 	local nameL = Ui.text({ Text = q.name, TextSize = 20, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 46), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = nameL })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
-		go(ctx)
+		go(ctx, q)
 	end, 22)
 	card = shadow
 	RacewayHud.layout()
@@ -187,6 +197,50 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 				return nil
 			end,
 		}
+	end
+	if not hero and ch.prize.car then
+		-- The car itself, in its own paint, on a dark stage card (Chapter 5's Kingsway GT).
+		local model = ch.prize.car
+		local name = StoryData.CAR_NAMES[model] or model
+		local color = "#2a1238"
+		pcall(function()
+			local def = (require(ReplicatedStorage.Shared.Game.data) :: any).carDef(model)
+			if def and not def.parked then
+				name = def.name or name
+				color = (def.colors or {})[1] or color
+			end
+		end)
+		hero = {
+			name = name,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local cw, chh = math.min(w, 420), h - 8
+				local panel = Ui.new("Frame", { Name = "CarCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(cw, chh), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
+					Ui.corner(22),
+					Ui.gradient("#ffffff", "#e9eef5"),
+					Ui.stroke(4, Color3.fromHex("#ffd23f")),
+				})
+				local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color))
+				vp.AnchorPoint = Vector2.new(0.5, 0.5)
+				vp.Position = UDim2.fromScale(0.5, 0.5)
+				vp.ZIndex = 6
+				vp.Parent = panel
+				return nil
+			end,
+		}
+		-- (Its aura beside the coins: the orb, small, and its name.)
+		if ch.prize.aura then
+			local id = ch.prize.aura
+			table.insert(tiles, {
+				pic = "aura",
+				colors = { "#ffe082", "#d4a017", "#8a6500" },
+				label = RollOdds.AURA_NAMES[id] or id,
+				draw = function(f: Frame, size: number, at: UDim2): RBXScriptConnection?
+					local SecretPrize = require(script.Parent.SecretPrize) :: any
+					local _, conn = SecretPrize.orb(f, id, size, at)
+					return conn
+				end,
+			})
+		end
 	end
 	if not hero and ch.prize.aura then
 		-- The aura itself, turning in its colours (client/Popups/SecretPrize's orb).

@@ -54,6 +54,8 @@ Story.CAST = {
 	mei = { name = "Auntie Mei", colour = "#c62828", look = "dumplings" },
 	reyes = { name = "Captain Reyes", colour = "#b71c1c", look = "cats" },
 	gus = { name = "Gus", colour = "#8fbf6a", look = "gus" },
+	rook = { name = "Rook", colour = "#b78bff", look = "rook" },
+	vix = { name = "Vix", colour = "#f06cff", look = "vix" },
 } :: { [string]: Cast }
 
 -- Their looks (shared/SideQuests merges these into LOOKS for client/QuestFolk).
@@ -62,10 +64,19 @@ Story.LOOKS = {
 	maya = { skin = "#c68642", shirt = "#ff6a13", pants = "#ff6a13", top = "jacket", coat = "#e65100", hair = "ponytail", hairColour = "#2b1d17", hat = "beanie", hatColour = "#1c2733", hold = "clipboard", pose = "wave" },
 	-- Jett: the Chrome Kings' cocky rookie, purple jacket, shades, slicked hair.
 	jett = { skin = "#f1c27d", shirt = "#212121", pants = "#1c1c24", top = "jacket", coat = "#8e44ff", hair = "short", hairColour = "#1b1b22", glasses = true, pose = "hold" },
+	-- Rook: a Kings street racer, a purple racing jacket over black, a backwards cap.
+	rook = { skin = "#8d5524", shirt = "#111114", pants = "#1c1c24", top = "jacket", coat = "#5b2a86", hair = "cap", hairColour = "#0f0f12", hatColour = "#2a1238", pose = "hold" },
+	-- Vix: the Kings' track ace, a plum race suit, a high ponytail, shades.
+	vix = { skin = "#f1c27d", shirt = "#7b1fa2", pants = "#4a148c", top = "jacket", coat = "#7b1fa2", hair = "ponytail", hairColour = "#c2185b", glasses = true, pose = "hold" },
 	-- Victor Steele: the Kings' boss, a charcoal suit and silver hair.
 	steele = { skin = "#e0ac69", shirt = "#cfd8dc", pants = "#263238", top = "jacket", coat = "#2b2f38", hair = "short", hairColour = "#cfd8dc", glasses = true, beard = "#9e9e9e", pose = "hold" },
 	-- Gus: the old sewer keeper (shared/Sewer's lore), green work coat, flat cap, a long grey beard,
 	-- his maps of the tunnels in hand.
+	-- The Grand Rivoli Hotel's three caught in the smoke (Chapter 4): a guest in a white robe, the
+	-- bellhop in his red jacket and a chef in whites.
+	guest1 = { skin = "#f1c27d", shirt = "#f4f4f4", pants = "#e8e8e8", top = "jacket", coat = "#f4f4f4", hair = "bun", hairColour = "#6d4c41", pose = "wave" },
+	guest2 = { skin = "#8d5524", shirt = "#c62828", pants = "#1c1c24", top = "jacket", coat = "#b71c1c", hair = "short", hairColour = "#1b1b1b", hat = "flat", hatColour = "#b71c1c", pose = "wave" },
+	guest3 = { skin = "#e0ac69", shirt = "#fafafa", pants = "#37474f", top = "jacket", coat = "#fafafa", hair = "short", hairColour = "#3e2723", hat = "top", hatColour = "#fafafa", pose = "wave" },
 	gus = { skin = "#d9a66b", shirt = "#8d9a6a", pants = "#3e4a3a", top = "jacket", coat = "#5d7b4f", hair = "short", hairColour = "#bdbdbd", hat = "flat", hatColour = "#3e4a3a", beard = "#cfcfcf", hold = "map", pose = "wave" },
 }
 
@@ -77,8 +88,11 @@ Story.CHAPTERS = {
 	{ n = 2, name = "Friends in Low Places", prize = { coins = 50000, gems = 500, title = "Street Name" } },
 	{ n = 3, name = "Under the City", prize = { coins = 100000, gems = 1000, aura = "sewerglow" } },
 	{ n = 4, name = "The Big Fire", prize = { coins = 150000, gems = 1500, title = "Hero of Meridian" } },
-	{ n = 5, name = "King of Meridian", prize = { coins = 500000, gems = 5000, car = "kingsway", aura = "crown", title = "King of Meridian" } },
+	{ n = 5, name = "King of Meridian", prize = { coins = 500000, gems = 5000, car = "kingsway", aura = "kingscrown", title = "King of Meridian" } },
 } :: { Chapter }
+
+-- The prize cars' names, for the cards (the converted catalogue has them too, once published).
+Story.CAR_NAMES = { kingsway = "Kingsway GT" }
 
 -- The story's own paints: a colour for any car, open once its chapter's done (client/PaintShop,
 -- server "storyPaint").
@@ -372,39 +386,73 @@ end
 -- (shared/Sewer.GRATE), along the streets at a steady truck's pace. Its line (as the GPS's:
 -- shared/CityRoute), s and t along it (shared/Phantom), and its time.
 Story.TRUCK = { car = "trail", color = "#5a2a8f", pace = 22, slack = 1.45, ahead = 25 }
-local truckCache: any = nil
-function Story.truck(): any
-	if truckCache then
-		return truckCache
-	end
-	local maya = Story.maya()
-	local s0 = CityRoute.snap(maya.u, maya.v)
-	assert(s0, "no street by Cruz Customs")
-	local s1 = CityRoute.snap(Sewer.GRATE_U, Sewer.GRATE_V)
-	assert(s1, "no street by the drain")
+
+-- The cars the story drives down the streets on a step's clock (the step's `driver`): the Kings'
+-- truck to follow (Chapter 3), Captain Reyes's fire truck to beat to the fire and the Kings'
+-- getaway car to chase (Chapter 4). kings: a Kings car (their purple glow under it).
+Story.DRIVERS = {
+	truck = { car = Story.TRUCK.car, color = Story.TRUCK.color, pace = Story.TRUCK.pace, slack = Story.TRUCK.slack, kings = true },
+	fire = { car = "fireline", color = "#d32f2f", pace = 26, slack = 1.3, kings = false },
+	getaway = { car = "kitsune", color = Story.KINGS, pace = 34, slack = 1.3, kings = true },
+}
+
+-- A route along the streets from stand a to stand b (as the GPS drives it: shared/CityRoute),
+-- driven at a driver's pace: its line, s and t along it (shared/Phantom), its time and its stop.
+local function route(a: Stand, b: Stand, d: any, name: string): any
+	local s0 = CityRoute.snap(a.u, a.v)
+	assert(s0, `no street by {name}'s start`)
+	local s1 = CityRoute.snap(b.u, b.v)
+	assert(s1, `no street by {name}'s end`)
 	local corners = CityRoute.find(s0.u, s0.v, nil, nil, { stop = s1 } :: any)
-	assert(corners, "no way from Cruz Customs to the drain")
+	assert(corners, `no way for {name}`)
 	local lane = CityRoute.lane(corners)
 	local line: { { number } } = {}
 	for _, p in lane do
 		table.insert(line, { p[1], p[3], p[2] })
 	end
 	local path = Phantom.dense(line, 4)
-	local sAt, tAt, time = Phantom.profile(path, Story.TRUCK.pace)
+	local sAt, tAt, time = Phantom.profile(path, d.pace)
 	for i = 1, #tAt do
-		tAt[i] *= Story.TRUCK.slack
+		tAt[i] *= d.slack
 	end
-	time *= Story.TRUCK.slack
+	time *= d.slack
 	local last = path[#path]
 	local ex, ez = last[1], last[2]
 	local eu, ev = Metro.toCity(ex, ez)
-	truckCache = { path = path, s = sAt, t = tAt, time = time, stop = { x = ex, y = Metro.Y, z = ez, yaw = 0, u = eu, v = ev, name = "the Kings' truck" } :: Stand }
+	return { path = path, s = sAt, t = tAt, time = time, stop = { x = ex, y = Metro.Y, z = ez, yaw = 0, u = eu, v = ev, name = name } :: Stand }
+end
+
+-- The Kings' truck: from the street by Cruz Customs to the street by Meridian Square's drain
+-- (shared/Sewer.GRATE), along the streets at a steady truck's pace.
+local truckCache: any = nil
+function Story.truck(): any
+	if truckCache then
+		return truckCache
+	end
+	local maya = Story.maya()
+	local gu, gv = Sewer.GRATE_U, Sewer.GRATE_V
+	local gx, gz = Metro.toWorld(gu, gv)
+	truckCache = route(maya, { x = gx, y = Metro.Y, z = gz, yaw = 0, u = gu, v = gv }, Story.DRIVERS.truck, "the Kings' truck")
 	return truckCache
 end
 
--- Where the truck is t seconds after it pulls away (x, y, z, and the way it faces).
-function Story.truckAt(t: number): (number, number, number, number, number)
-	local tr = Story.truck()
+-- A driver's route (Story.DRIVERS' key).
+local driveCache: { [string]: any } = {}
+local chapter4: () -> any
+function Story.drive(key: string): any
+	if key == "truck" then
+		return Story.truck()
+	end
+	if not driveCache[key] then
+		local c4 = chapter4()
+		driveCache[key] = if key == "fire" then c4.fireRoute else c4.getawayRoute
+	end
+	return driveCache[key]
+end
+
+-- Where a driver is t seconds after it pulls away (x, y, z, and the way it faces).
+function Story.driverAt(key: string, t: number): (number, number, number, number, number)
+	local tr = Story.drive(key)
 	local n = #tr.path
 	local i = 1
 	if t >= tr.time then
@@ -431,6 +479,10 @@ function Story.truckAt(t: number): (number, number, number, number, number)
 	local dx, dz = b[1] - a[1], b[2] - a[2]
 	local l = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
 	return a[1] + dx * f, a[3] + (b[3] - a[3]) * f, a[2] + dz * f, dx / l, dz / l
+end
+
+function Story.truckAt(t: number): (number, number, number, number, number)
+	return Story.driverAt("truck", t)
 end
 
 -- A spot in the sewer maze's cell (i, j) (shared/Sewer), on the walkway clear of the water
@@ -604,6 +656,160 @@ function Story.chapter3(): any
 	return ch3
 end
 
+-- ---- Chapter 4: The Big Fire -------------------------------------------------------------------
+
+-- Victor Steele's tower: the Financial district's tallest (shared/Metro.lobbies), its lobby door
+-- on the street and its roof (shared/Floors' roof floor, reached by lift: client/Lifts), with a
+-- spot on the roof clear of the terrace's things where Steele stands, by the lift.
+local towerCache: any = nil
+function Story.steeleTower(): any
+	if towerCache then
+		return towerCache
+	end
+	local Floors = shared("Floors")
+	local best = nil
+	for _, t in Metro.lobbies() do
+		if t.unit.district == "financial" and (not best or t.top > best.top) then
+			best = t
+		end
+	end
+	assert(best, "no tower in the Financial district")
+	local plan = Floors.plan(best, best.unit.seed)
+	local roof = plan[#plan]
+	assert(roof.kind == "roof", "Steele's tower has no roof")
+	-- (In the roof's frame: u across, v in, the lift's doors facing +v. The first spot out in front
+	-- of the doors with nothing standing within 3 studs.)
+	-- (Anything standing up from the deck, not what's overhead like the lift's canopy.)
+	local things = {}
+	for _, p in Floors.room(roof) do
+		local y, h = p.y or 0, p.h or 0
+		if y + h / 2 > 0.3 and y - h / 2 < 7 then
+			table.insert(things, p)
+		end
+	end
+	local function clear(u: number, v: number): boolean
+		for _, p in things do
+			-- (Its footprint, turned if it's turned, and 2 studs round it.)
+			local ext = if math.abs(math.sin(p.ry or 0)) > 0.3 then math.max(p.w or 0, p.d or 0) / 2 else nil
+			local hw, hd = (ext or (p.w or 0) / 2) + 2, (ext or (p.d or 0) / 2) + 2
+			if math.abs(p.u - u) < hw and math.abs(p.v - v) < hd then
+				return false
+			end
+		end
+		return math.abs(u) < roof.W / 2 - 5 and math.abs(v) < roof.D / 2 - 5
+	end
+	-- (Beside the walk out of the lift, not in its doorway: he turns to face you stepping out.)
+	local su, sv = 3, 12
+	local found = false
+	for dv = 11, 18, 1 do
+		for _, du in { 3, -3, 2, -2, 6, -6, 9, -9, 0 } do
+			if clear(du, dv) then
+				su, sv, found = du, dv, true
+				break
+			end
+		end
+		if found then
+			break
+		end
+	end
+	-- (u, v in the roof's frame to the world: CFrame.Angles(0, yaw) turns +u to (cos, -sin).)
+	local c, sn = math.cos(roof.yaw), math.sin(roof.yaw)
+	local function world(u: number, v: number): (number, number)
+		return roof.x + u * c + v * sn, roof.z - u * sn + v * c
+	end
+	local sx, sz = world(su, sv)
+	local lx, lz = world(0, 4.8)
+	local steele: Stand = { x = sx, y = roof.y, z = sz, yaw = math.atan2(lx - sx, lz - sz), u = 0, v = 0 }
+	steele.u, steele.v = Metro.toCity(sx, sz)
+	local door = best.unit
+	local du, dv = Metro.toCity(door.x, door.z)
+	local lobby: Stand = { x = door.x, y = Metro.Y + 0.4, z = door.z, yaw = 0, u = du, v = dv, name = "Steele Tower" }
+	towerCache = { roof = roof, steele = steele, lobby = lobby, top = best.top, clear = found }
+	return towerCache
+end
+
+local ch4: any = nil
+function chapter4(): any
+	if ch4 then
+		return ch4
+	end
+	-- 1. The fire at the docks: a Seaport hotel, set alight by the Kings; Captain Reyes's fire truck
+	-- races there from the fire station and you beat it to clear the way.
+	local reyes = CityQuests.cats().reyes
+	local used: { [string]: boolean } = {}
+	local hotel = CityQuests.pick(reyes, "hotel", "seaport", 0, used)
+	local front = CityQuests.atShop(hotel, CityQuests.STOP, 0)
+	front.name = hotel.name
+	local fireRoute = route(reyes, front, Story.DRIVERS.fire, "the fire truck")
+	-- (Its pace on the clock: a quarter slower than a starter car's fair time there, so a starter
+	-- car driven well beats it, and the step's clock is when it arrives.)
+	local function retime(r: any, want: number)
+		local k = want / r.time
+		for i = 1, #r.t do
+			r.t[i] *= k
+		end
+		r.time = want
+	end
+	local fireTime = math.ceil(CityQuests.driveTime(reyes, front) * 1.25 / 5) * 5
+	retime(fireRoute, fireTime)
+	-- Reyes at the fire: on the sidewalk a little along from the door.
+	local reyesFire = CityQuests.atShop(hotel, 5, 14)
+	-- 2. Three people out front in the smoke, along the hotel's frontage.
+	local people = {
+		CityQuests.atShop(hotel, 4, -16),
+		CityQuests.atShop(hotel, 3, 2),
+		CityQuests.atShop(hotel, 4, 24),
+	}
+	-- 3. The getaway (the plan: "chase the getaway car out of the city"): a Kings car parked at the
+	-- kerb by the hotel flees to one of the city's gates (Metro.GATES), a fair drive away; keep it
+	-- in sight to the gate. Reyes then meets you at Steele's tower in the Financial district.
+	local getawayFrom = CityQuests.atShop(hotel, CityQuests.STOP + 4, -34)
+	local tower = Story.steeleTower()
+	local lobby = tower.lobby
+	local hideout: Stand = nil :: any
+	local bestD = math.huge
+	for _, g in Metro.GATES do
+		local alongU = g[3] == 0
+		local out = if alongU then g[4] else g[3]
+		-- (On the gate's street, 20 studs in from the city's edge.)
+		local gu = if alongU then g[1] else (if out < 0 then Metro.U0 else Metro.U1) - out * 20
+		local gv = if alongU then (if out < 0 then Metro.V0 else Metro.V1) - out * 20 else g[2]
+		local st = kerbSide(gu, gv, Metro.KERB - 4)
+		local d = math.abs(CityQuests.blocks(getawayFrom, st) - 1500)
+		if d < bestD then
+			hideout, bestD = st, d
+		end
+	end
+	assert(hideout, "no gate out of Meridian")
+	hideout.name = "the city gate"
+	local getawayRoute = route(getawayFrom, hideout, Story.DRIVERS.getaway, "the getaway car")
+	-- (Quick, but a starter car can keep it in sight: its time a starter car's fair time there.)
+	retime(getawayRoute, CityQuests.driveTime(getawayFrom, hideout))
+	-- Reyes waits on the sidewalk outside Steele's tower.
+	local reyesTower = kerbSide(lobby.u, lobby.v, Metro.KERB + 5)
+	-- (On the paving, not in it: the bricks by the tower stand 0.4 over the street.)
+	reyesTower.y = Metro.Y + 0.4
+	-- 4. Steele's tower: in at its lobby, up the lift to the roof.
+	ch4 = {
+		reyes = reyes,
+		hotel = hotel,
+		front = front,
+		fireRoute = fireRoute,
+		fireTime = fireTime,
+		reyesFire = reyesFire,
+		people = people,
+		getawayFrom = getawayFrom,
+		getawayRoute = getawayRoute,
+		hideout = hideout,
+		reyesTower = reyesTower,
+		tower = tower,
+	}
+	return ch4
+end
+Story.chapter4 = function(): any
+	return chapter4()
+end
+
 -- ---- The quests --------------------------------------------------------------------------------
 
 -- A step at a stand in Meridian (on its streets: not the sewer under them).
@@ -618,7 +824,8 @@ local function step(st: Stand, text: string, extra: { [string]: any }?): any
 end
 
 local function giver(who: string, st: Stand, say: string, thanks: string): any
-	return { name = Story.CAST[who].name, x = st.x, y = st.y, z = st.z, yaw = st.yaw, say = say, thanks = thanks, city = true, drawn = true, star = true, cast = who }
+	-- (reach: a race's giver also answers from its start box, shared/StoryRace.)
+	return { name = Story.CAST[who].name, x = st.x, y = st.y, z = st.z, yaw = st.yaw, say = say, thanks = thanks, city = true, drawn = true, star = true, cast = who, reach = (st :: any).reach }
 end
 
 -- The missions in order (shared/SideQuests adds them to its list). Ids are saved: never rename.
@@ -884,6 +1091,7 @@ function Story.quests(): { any }
 				hidden = true,
 				reach = 30,
 				truck = true,
+				driver = "truck",
 			}),
 		},
 		stay = true,
@@ -972,6 +1180,229 @@ function Story.quests(): { any }
 			},
 		},
 	})
+
+	-- ---- Chapter 4: The Big Fire ----
+	local c4 = chapter4()
+	local T = c4.tower
+	-- 4.1 Beat the Fire Truck: the Kings set the Grand Rivoli Hotel alight. Get there before
+	-- Reyes's fire truck and clear the way.
+	add({
+		id = "story4a",
+		name = "Beat the Fire Truck",
+		secret = false,
+		story = { ch = 4, m = 1 },
+		giver = giver("reyes", c4.reyes, "The Grand Rivoli's on fire! Beat my truck there!", "Good driving! Now help me get folks out."),
+		steps = {
+			step(c4.front, `Race to the {c4.hotel.name}! Get there before the fire truck.`, {
+				timed = c4.fireTime,
+				restart = "giver",
+				late = "The fire truck beat you there! Back to Captain Reyes to try again.",
+				reach = 22,
+				chase = false,
+				driver = "fire",
+			}),
+		},
+		stay = true,
+		finish = "You beat the fire truck!",
+		talk = {
+			start = {
+				{ who = "reyes", line = "The Grand Rivoli Hotel is on fire. The Kings did it!" },
+				{ who = "reyes", line = "Race my fire truck there and clear the way. Go!" },
+			},
+			finish = {
+				{ who = "reyes", line = "You beat my truck! Hoses out, people first." },
+			},
+		},
+	})
+	-- 4.2 Rescue!: three people out front in the smoke. Get each one clear, on foot.
+	local rescue = {}
+	for k, p in c4.people do
+		table.insert(rescue, step(p, if k == 1 then "Three people are stuck in the smoke! Reach each one on foot." else `{k - 1} of 3 safe! Find the next one in the smoke.`, { reach = 7, rescue = k }))
+	end
+	add({
+		id = "story4b",
+		name = "Rescue!",
+		secret = false,
+		story = { ch = 4, m = 2 },
+		giver = giver("reyes", c4.reyesFire, "Three people are still in the smoke. Get them out!", "Everyone's safe. You're a hero!"),
+		steps = rescue,
+		finish = "Everyone's out safe!",
+		talk = {
+			start = {
+				{ who = "reyes", line = "Three people are stuck out front in the smoke!" },
+				{ who = "reyes", line = "Get out of your car and lead each one to safety." },
+			},
+			finish = {
+				{ who = "reyes", line = "All three safe. The whole city saw that!" },
+			},
+		},
+	})
+	-- 4.3 Chase the Getaway: the Kings who lit it speed off. Keep them in sight out of the city.
+	add({
+		id = "story4c",
+		name = "Chase the Getaway",
+		secret = false,
+		story = { ch = 4, m = 3 },
+		giver = giver("reyes", c4.reyesFire, "That purple car! The firestarters. After them!", "Their plates are Steele's. Meet me at his tower!"),
+		steps = {
+			step(c4.hideout, "Chase the purple getaway car! Don't lose it.", {
+				timed = math.ceil((c4.getawayRoute.time + 15) / 5) * 5,
+				restart = "giver",
+				late = "They got away! Back to Captain Reyes to try again.",
+				hidden = true,
+				reach = 30,
+				driver = "getaway",
+			}),
+		},
+		stay = true,
+		finish = "You chased them out of the city!",
+		talk = {
+			start = {
+				{ who = "reyes", line = "That purple car! Those are the firestarters." },
+				{ who = "reyes", line = "Chase them. Don't let them out of your sight!" },
+			},
+			finish = {
+				{ who = "reyes", line = "They're gone, but I got their plates." },
+				{ who = "reyes", line = "The car's Steele's. Meet me at his tower!" },
+			},
+		},
+	})
+	-- 4.4 Steele's Rooftop: up the tower's lift to the roof, where Steele is waiting.
+	local R = T.roof
+	add({
+		id = "story4d",
+		name = "Steele's Rooftop",
+		secret = false,
+		story = { ch = 4, m = 4, chapter = 4 },
+		giver = giver("reyes", c4.reyesTower, "Steele's on the roof. Take the lift up!", "Midnight, then. The whole city's behind you."),
+		steps = {
+			step(T.lobby, "Go into Steele Tower's lobby on foot.", { reach = 10 }),
+			{ x = T.steele.x, y = T.steele.y, z = T.steele.z, text = "Ride the lift to the ROOF. Steele's up there!", band = { R.y - 3, R.y + 20 }, reach = 12, hidden = true, meet = "steele", yaw = T.steele.yaw },
+		},
+		stay = true,
+		finish = "You faced Victor Steele!",
+		prize = Story.CHAPTERS[4].prize,
+		talk = {
+			start = {
+				{ who = "reyes", line = "Steele's up on the roof. Take the lift." },
+				{ who = "reyes", line = "I'll hold the door. Go!" },
+			},
+			finish = {
+				{ who = "steele", line = "So you're the one messing up my city." },
+				{ who = "steele", line = "Race me at midnight. Win, and it's yours." },
+				{ who = "reyes", line = "The whole city's cheering for you. Hero of Meridian!" },
+			},
+		},
+	})
+
+	-- ---- Chapter 5: King of Meridian ----
+	-- Three races to earn the midnight one: two Kings racers, then Jett, who joins your side.
+	-- 5.1 Highway Run: Rook, from a Meridian street out down the highway.
+	local function raceMission(o: any)
+		local r = StoryRace.byId[o.race]
+		add({
+			id = o.id,
+			name = o.name,
+			secret = false,
+			story = o.story,
+			giver = giver(o.who, r.giver, o.say, o.thanks),
+			steps = {
+				step(r.boxStand, o.text, { needs = StoryRace.key(r), anywhere = true }),
+			},
+			stay = true,
+			finish = o.finish,
+			race = o.race,
+			prize = o.prize,
+			talk = o.talk,
+		})
+	end
+	raceMission({
+		id = "story5a",
+		name = "Highway Run",
+		story = { ch = 5, m = 1 },
+		race = "kings1",
+		who = "rook",
+		say = "Steele wants you off his roads. Race me out the highway.",
+		thanks = "...You're fast. Vix won't go easy.",
+		text = "Stop in the box by Rook's car and press RACE. Beat him to Highvale!",
+		finish = "You beat Rook!",
+		talk = {
+			start = {
+				{ who = "rook", line = "Steele wants you off his roads." },
+				{ who = "rook", line = "Out the city gate, down the highway. First to Highvale." },
+			},
+			finish = {
+				{ who = "rook", line = "...You're fast. Vix won't go easy." },
+			},
+		},
+	})
+	-- 5.2 Raceway Duel: Vix, two laps of the Cartopia Raceway.
+	raceMission({
+		id = "story5b",
+		name = "Raceway Duel",
+		story = { ch = 5, m = 2 },
+		race = "kings2",
+		who = "vix",
+		say = "Two laps of the Raceway. Nobody beats me here.",
+		thanks = "Nobody... until now.",
+		text = "Stop in the box on the start line by Vix's car and press RACE. Two laps!",
+		finish = "You beat Vix!",
+		talk = {
+			start = {
+				{ who = "vix", line = "So you're the one Steele's worried about." },
+				{ who = "vix", line = "Two laps. Nobody beats me on this track." },
+			},
+			finish = {
+				{ who = "vix", line = "Nobody... until now." },
+			},
+		},
+	})
+	-- 5.3 Old Road Showdown: Jett one last time, through Hollow Peak Tunnel and back. He joins you.
+	raceMission({
+		id = "story5c",
+		name = "Old Road Showdown",
+		story = { ch = 5, m = 3 },
+		race = "jett3",
+		who = "jett",
+		say = "One last race. Through the tunnel and back.",
+		thanks = "You're the real deal. I'm with you now.",
+		text = "Stop in the box by Jett's car and press RACE. Through the tunnel and back!",
+		finish = "You beat Jett! He's on your side now.",
+		talk = {
+			start = {
+				{ who = "jett", line = "One last race. Just you and me." },
+				{ who = "jett", line = "Through Hollow Peak Tunnel and back. Go!" },
+			},
+			finish = {
+				{ who = "jett", line = "You're the real deal. I'm done with Steele." },
+				{ who = "jett", line = "He races at night in downtown. I'll be cheering." },
+			},
+		},
+	})
+	-- 5.4 Midnight Race: Victor Steele in his Kingsway GT, two laps of downtown, after dark only.
+	raceMission({
+		id = "story5d",
+		name = "Midnight Race",
+		story = { ch = 5, m = 4, chapter = 5 },
+		race = "steele",
+		who = "steele",
+		say = "Two laps of downtown, after dark. Win, and the Kingsway's yours.",
+		thanks = "...The city's yours. King of Meridian.",
+		text = "After dark, stop in the box by Steele's car and press RACE. Two laps!",
+		finish = "You beat Victor Steele!",
+		prize = Story.CHAPTERS[5].prize,
+		talk = {
+			start = {
+				{ who = "steele", line = "You made it this far. Impressive." },
+				{ who = "steele", line = "Come back after dark. Two laps of downtown." },
+				{ who = "steele", line = "Win, and my Kingsway GT is yours." },
+			},
+			finish = {
+				{ who = "steele", line = "...The city's yours." },
+				{ who = "maya", line = "You did it! King of Meridian!" },
+			},
+		},
+	})
 	list = out
 	return out
 end
@@ -1017,6 +1448,14 @@ function Story.next(progress: { [string]: number }): any
 		end
 	end
 	return nil
+end
+
+-- Whether the mission to do next has its race at secret place `id` (shared/Places secretSpot):
+-- then the Warp's way there is open for it before the player's found it (server's "secret").
+function Story.opensSecret(progress: { [string]: number }, id: string): boolean
+	local q = Story.next(progress)
+	local r = q and q.race and StoryRace.byId[q.race]
+	return r ~= nil and r.where == "oldroad" and id == "tunnel"
 end
 
 return Story
