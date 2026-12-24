@@ -255,7 +255,7 @@ Depths.THEMES = {
 	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
 	{ id = 6, key = "fungal", name = "Fungal Deep", floor = "#5d5a45", floorM = "Ground", wall = "#5a5040", wallM = "Ground", ceil = "#2f2a20", trim = "#665a46", pit = "mire", torch = "#a8ffe4", fill = "#a6cfa8" },
 	{ id = 7, key = "clockwork", name = "Clockwork Vaults", floor = "#746a5e", floorM = "Pavement", wall = "#7a6350", wallM = "Brick", ceil = "#27201a", trim = "#5f564b", pit = "gears", torch = "#ffd08a", fill = "#d9b27c" },
-	{ id = 8, key = "temple", name = "Sunken Temple", floor = "#97957e", floorM = "Limestone", wall = "#8c8b72", wallM = "Limestone", ceil = "#2f3d38", trim = "#aaa588", pit = "pool", torch = "#b4fff0", fill = "#d6d8b4" },
+	{ id = 8, key = "temple", name = "Sunken Temple", floor = "#a18d63", floorM = "Limestone", wall = "#957f56", wallM = "Limestone", ceil = "#2f3d38", trim = "#bba574", pit = "pool", torch = "#ffeec2", fill = "#f0d49a" },
 	{ id = 9, key = "void", name = "The Void", floor = "#77728a", floorM = "Slate", wall = "#6d6688", wallM = "Slate", ceil = "#1a1630", trim = "#9a93b8", pit = "stars", torch = "#ffe6a8", fill = "#cfc4e8" },
 } :: { Theme }
 

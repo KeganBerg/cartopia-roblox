@@ -1072,7 +1072,7 @@ function Temple.sconce(out: { Piece }, f: Frame, a: number, y: number)
 		put(out, f, "ShellRib", "Ball", a + math.sin(t) * 0.75, y - 0.6 + math.cos(t) * 0.8, 0.22 + 0.05 * (2 - math.abs(k)), 0.5, 1.7, 0.36, if k % 2 == 0 then GOLD else GOLD_PALE, "Metal", { rz = -t, fine = math.abs(k) == 1 })
 	end
 	put(out, f, "ShellLip", "Ball", a, y - 0.6, 0.75, 1.5, 0.5, 1.1, GOLD, "Metal", {})
-	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#d6fff6", "Neon", { light = { colour = "#b4fff0", range = 15, brightness = 0.95 } })
+	put(out, f, "Pearl", "Ball", a, y - 0.1, 0.8, 0.78, 0.78, 0.78, "#fff6dc", "Neon", { light = { colour = "#ffe6b4", range = 15, brightness = 0.95 } })
 end
 
 -- A half column of drums, gold bands and a lotus capital; ivy down some.
