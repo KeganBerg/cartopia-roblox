@@ -20,6 +20,7 @@ return function(test)
 	local Ember = require("../src/shared/IslandEmber")
 	local Jungle = require("../src/shared/IslandJungle")
 	local Cover = require("../src/shared/IslandCover")
+	local Sites = require("../src/shared/IslandSites")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
@@ -1039,6 +1040,88 @@ return function(test)
 		local mid = pts[math.floor(#pts / 2)]
 		local p = Places.at(mid.x, mid.z)
 		assert(p and p.id == "mountember", `the volcano road's banner says {p and p.id or "nothing"}`)
+	end)
+
+	test("island: the airfield has a flat clear runway, a hangar, a plane, a windsock and a seaplane at its jetty", function()
+		local A, F = Island.AIRSTRIP, Island.AIRSTRIP_FRAME
+		-- The runway is flat mown grass, clear of jungle, palms and cover, and well off the road.
+		local stripes = {}
+		for u = -A.len / 2 + 4, A.len / 2 - 4, 8 do
+			for _, v in { A.v - A.wide / 2 + 2, A.v, A.v + A.wide / 2 - 2 } do
+				local x, z = Island.frameWorld(F, u, v)
+				local s = Island.sample(x, z)
+				assert(math.abs(s.h - A.y) < 0.01, `the runway at {u},{v} is at {s.h}, not {A.y}`)
+				assert(s.mat == "Grass" or s.mat == "LeafyGrass", `the runway at {u},{v} is {s.mat}`)
+				stripes[s.mat] = true
+				assert(not Jungle.clear(x, z, 0), `jungle or cover may grow on the runway at {u},{v}`)
+				assert(Island.road(x, z, Island.ROAD_HALF + 20) == nil, `the runway at {u},{v} is by the road`)
+			end
+		end
+		assert(stripes.Grass and stripes.LeafyGrass, "the runway isn't mown in stripes")
+		for _, p in Coast.palms() do
+			assert(Island.airstrip(p.x, p.z) > 10, `a palm stands on the airfield at {p.x},{p.z}`)
+		end
+		-- The pieces: everything sane, the hangar with its sign, the bush plane, the windsock, the
+		-- tower, the seaplane at the jetty's end, and signs that face the way players come.
+		local seen: { [string]: number } = {}
+		local strip, jetty
+		for _, sp in Sites.spots() do
+			local pieces = sp.make()
+			sane(sp.kind, pieces)
+			for _, p in pieces do
+				seen[p.n] = (seen[p.n] or 0) + 1
+			end
+			if sp.kind == "airstrip" then
+				strip = { sp, pieces }
+			elseif sp.kind == "seaplane" then
+				jetty = { sp, pieces }
+			end
+		end
+		assert(strip and jetty, "the airfield or the seaplane jetty is missing")
+		for _, n in { "HangarRoof", "HangarSign", "HangarDoor", "PlaneWing", "PlaneProp", "PlaneWheel", "Sock", "SockPole", "TowerGlass", "RadioMast", "EdgeMarker", "RunwayBar", "FieldSign", "JettyPlank", "JettyPost", "PlaneFloat", "LifeRing", "SeaHutSign" } do
+			assert(seen[n], `the airfield has no {n}`)
+		end
+		assert(seen.HangarRoof >= 10 and seen.EdgeMarker >= 20, "the hangar's roof or the runway's edge markers are too sparse")
+		assert(count(strip[2]) >= 250 and count(jetty[2]) >= 120, `the airfield has only {count(strip[2])} and {count(jetty[2])} pieces`)
+		-- A sign faces the road (or the jetty's walk) when its front points from the board toward it.
+		local function front(sp: any, p: any): (number, number, number, number)
+			local c, s = math.cos(sp.yaw), math.sin(sp.yaw)
+			local wx, wz = sp.x + p.u * c + p.v * s, sp.z - p.u * s + p.v * c
+			local ry = sp.yaw + (p.ry or 0)
+			return wx, wz, -math.sin(ry), -math.cos(ry)
+		end
+		local RF = Island.roadFrame(A.f)
+		for _, pair in { strip, jetty } do
+			for _, p in pair[2] do
+				if p.n == "FieldSign" or p.n == "HangarSign" or p.n == "SeaHutSign" then
+					local wx, wz, nx, nz = front(pair[1], p)
+					local _, v = Island.frameLocal(RF, wx, wz)
+					local _, v2 = Island.frameLocal(RF, wx + nx, wz + nz)
+					if p.n == "SeaHutSign" then
+						assert(v2 < v, "the seaplane hut's sign faces the sea, not the road")
+					else
+						assert(v2 > v, `{p.n} faces away from the road`)
+					end
+				end
+			end
+		end
+		-- The jetty runs from the sand out into water deep enough to float the seaplane.
+		local J = Sites.JETTY
+		local x0, z0 = Island.frameWorld(F, J.u, J.v0)
+		local x1, z1 = Island.frameWorld(F, J.u, J.v1)
+		assert(Island.sample(x0, z0).h > Island.WATER, "the jetty doesn't start on land")
+		assert(Island.sample(x1, z1).h < Island.WATER - 2, `the jetty's end stands in only {Island.WATER - Island.sample(x1, z1).h} of water`)
+		-- A banner and an Explorer's Book page, on the runway and at the jetty.
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		assert(pages["place:airstrip"], "no Explorer's Book page for the airfield")
+		local mx, mz = Island.frameWorld(F, 40, A.v)
+		for _, c in { { mx, mz }, { Island.frameWorld(F, J.u, (J.v0 + J.v1) / 2) } } do
+			local p = Places.at(c[1], c[2])
+			assert(p and p.id == "airstrip", `the airfield's banner says {p and p.id or "nothing"}`)
+		end
 	end)
 
 	test("island: Port Sol's lighthouse stands tall over the harbour, its door and windows at player size", function()

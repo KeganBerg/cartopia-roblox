@@ -350,6 +350,45 @@ function Island.alongRoad(s: number, n: number): (number, number, number, number
 	return x + nx * n, z + nz * n, lerp(a.y, b.y, t), tx, tz, nx, nz
 end
 
+-- ---- Places off the Coast Road (step 2c: shared/IslandSites) -------------------------------------
+
+-- A frame on the Coast Road `f` of the way round (as shared/IslandSpots' f): its middle line's point,
+-- t along the road, n out toward the sea. u along t and v along n from there.
+export type RoadFrame = { x: number, z: number, y: number, tx: number, tz: number, nx: number, nz: number }
+function Island.roadFrame(f: number): RoadFrame
+	local x, z, y, tx, tz, nx, nz = Island.alongRoad(f * Island.ROAD_LENGTH, 0)
+	return { x = x, z = z, y = y, tx = tx, tz = tz, nx = nx, nz = nz }
+end
+function Island.frameLocal(F: RoadFrame, x: number, z: number): (number, number)
+	local dx, dz = x - F.x, z - F.z
+	return dx * F.tx + dz * F.tz, dx * F.nx + dz * F.nz
+end
+function Island.frameWorld(F: RoadFrame, u: number, v: number): (number, number)
+	return F.x + F.tx * u + F.nx * v, F.z + F.tz * u + F.nz * v
+end
+
+-- The airstrip: a mown grass runway inland of the north coast, parallel to the road (len along u,
+-- wide across), its turf at y; the hangar's apron on its volcano side, a dirt lane to the road.
+Island.AIRSTRIP = { f = 0.61, v = -96, len = 360, wide = 36, y = 11.6, apron = { u = -110, v = -148, w = 92, d = 44 }, lane = 0 }
+Island.AIRSTRIP_FRAME = Island.roadFrame(Island.AIRSTRIP.f)
+-- (How far (x, z) is outside the runway, the apron and the lane: negative inside; and which.)
+function Island.airstrip(x: number, z: number): (number, string?)
+	local A = Island.AIRSTRIP
+	local u, v = Island.frameLocal(Island.AIRSTRIP_FRAME, x, z)
+	local run = math.max(math.abs(u) - A.len / 2, math.abs(v - A.v) - A.wide / 2)
+	local P = A.apron
+	local apron = math.max(math.abs(u - P.u) - P.w / 2, math.abs(v - P.v) - P.d / 2)
+	local lane = math.max(math.abs(u - A.lane) - 5, math.max(v - -30, (A.v + A.wide / 2) - v))
+	local best, what = run, "runway"
+	if apron < best then
+		best, what = apron, "apron"
+	end
+	if lane < best then
+		best, what = lane, "lane"
+	end
+	return best, what
+end
+
 -- ---- Mount Ember's road -------------------------------------------------------------------------
 
 -- A two-lane road from the Coast Road up the volcano's side to a car park under the crater rim: a
@@ -860,6 +899,27 @@ function Island.sample(x: number, z: number): Sample
 			h = math.min(h, lerp(h, Island.BERTH_DEEP, w))
 		end
 	end
+	-- The airstrip (shared/IslandSites): runway, apron and lane flat at its turf's height, the slope
+	-- eased round them; the runway mown in light and dark stripes across it.
+	local strip = false
+	do
+		local out, what = Island.airstrip(x, z)
+		if out < 40 then
+			local A = Island.AIRSTRIP
+			if out < 0 then
+				h = A.y
+				strip = true
+				if what == "runway" then
+					local u = Island.frameLocal(Island.AIRSTRIP_FRAME, x, z)
+					mat = if math.floor((u + A.len / 2) / 20) % 2 == 0 then "Grass" else "LeafyGrass"
+				else
+					mat = "Ground"
+				end
+			else
+				h = lerp(A.y, h, smooth(0, 40, out))
+			end
+		end
+	end
 	-- The road: its slab sits in the ground, shoulders easing it out to the land either side.
 	local rd, _, _, ry = Island.road(x, z, 60)
 	if rd then
@@ -1010,7 +1070,7 @@ function Island.sample(x: number, z: number): Sample
 	-- The open grass in patches, so it isn't one flat green: lush deep-green meadow (LeafyGrass) in
 	-- broad drifts, more of it in the jungle, and now and then a bare earthy patch (Ground), most
 	-- under the jungle's trees. (Not in Port Sol, nor beside the roads, whose verges stay plain.)
-	if mat == "Grass" and tw < 0.05 and not (rd and rd < Island.ROAD_HALF + 3) then
+	if mat == "Grass" and not strip and tw < 0.05 and not (rd and rd < Island.ROAD_HALF + 3) then
 		local jw = Island.jungleWeight(x, z)
 		local lush = fbm(x / 70, z / 70, 211, 3) + jw * 0.25
 		local bare = fbm(x / 21, z / 21, 233, 2) + jw * 0.12
