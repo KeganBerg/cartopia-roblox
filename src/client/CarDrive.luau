@@ -557,6 +557,21 @@ function CarDrive.setSpeed(v: number)
 	state.speed = v
 end
 
+-- Puts the car at cf, stopped and facing its look (a story race's start box: client/StoryRace),
+-- with the camera swung round behind it.
+function CarDrive.place(cf: CFrame)
+	local character, _, root = parts()
+	if not (active and character and root) then
+		return
+	end
+	character:PivotTo(cf)
+	root.AssemblyLinearVelocity = Vector3.zero
+	yaw = headingOf(cf)
+	camYaw = yaw
+	state.speed = 0
+	hitX, hitZ, stepX, stepZ = 0, 0, 0, 0
+end
+
 -- A crash (client/Crashes): changes the car's speed by (dvx, dvz) studs a second, on the ground.
 function CarDrive.knock(dvx: number, dvz: number)
 	if active then

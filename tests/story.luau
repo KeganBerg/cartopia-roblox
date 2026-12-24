@@ -556,7 +556,11 @@ return function(test)
 		-- the road, not on it.
 		local o = SR.byId.jett3
 		local spot = OldRoad.spot()
-		assert(SR.inBox(o, spot.x, spot.z), "the Warp doesn't leave you in Jett's box")
+		-- (Just up the road from where the Warp leaves you, straight ahead, so you drive into it the
+		-- right way with Jett's car clear of yours. Play-test 3: warped in beside his car.)
+		local ahead = (o.box.x - spot.x) * spot.dx + (o.box.z - spot.z) * spot.dz
+		assert(not SR.inBox(o, spot.x, spot.z) and ahead > 30 and ahead < 90, `Jett's box isn't just ahead of the Warp ({ahead})`)
+		assert(o.box.dx * spot.dx + o.box.dz * spot.dz > 0.9, "Jett's box faces back toward the Warp")
 		local wPortal, ePortal = OldRoad.portalsAlong()
 		assert(o.s[#o.s] > 2 * (ePortal - wPortal), "the showdown doesn't go through the tunnel and back")
 		local last3 = o.path[#o.path]
@@ -576,6 +580,14 @@ return function(test)
 		-- Every race a fair length (not over in a blink), the rivals quicker chapter by chapter.
 		for _, id in { "kings1", "kings2", "jett3", "steele" } do
 			assert(SR.byId[id].time >= 20 and SR.byId[id].time <= 120, `{id}: {SR.byId[id].time} s`)
+		end
+		-- The PI each says wins does win, driven well but not perfectly; the starter doesn't (play-test 3).
+		for _, id in { "kings1", "kings2", "jett3", "steele" } do
+			local r = SR.byId[id]
+			local _, _, mine = Phantom.profile(r.path, r.need)
+			assert(mine * 1.12 < r.time, `{id}: a PI {r.need} car loses ({mine * 1.12} vs {r.time})`)
+			local _, _, starter = Phantom.profile(r.path, 31)
+			assert(starter * 1.12 > r.time, `{id}: a starter wins`)
 		end
 		assert(SR.byId.kings1.pace < SR.byId.kings2.pace and SR.byId.kings2.pace < SR.byId.jett3.pace and SR.byId.jett3.pace < SR.byId.steele.pace, "the rivals get quicker")
 		-- 5.4 Steele in his Kingsway GT, downtown, and only after dark.

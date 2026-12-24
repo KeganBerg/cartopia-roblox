@@ -1347,7 +1347,8 @@ function Story.quests(): { any }
 			story = o.story,
 			giver = giver(o.who, r.giver, o.say, o.thanks),
 			steps = {
-				step(r.boxStand, o.text, { needs = StoryRace.key(r), anywhere = true }),
+				-- (Which car wins, before you try: play-test 3 raced Chapter 5 in a starter.)
+				step(r.boxStand, if r.need then `{o.text} Bring a PI {r.need}+ car!` else o.text, { needs = StoryRace.key(r), anywhere = true }),
 			},
 			stay = true,
 			finish = o.finish,

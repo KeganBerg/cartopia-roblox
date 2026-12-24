@@ -347,6 +347,19 @@ function SideQuests.watched(x: number, z: number): boolean
 	return math.max(math.abs(x), math.abs(z)) >= 4600 or IceCave.near(x, z) or Catacombs.nearShack(x, z) or ThemePark.near(x, z) or Quests.nearCrater(x, z) or Quests.nearInland(x, z)
 end
 
+-- Whether one of their quests is on a step that's done wherever they are (a story race won, then
+-- driven on out of the watched places: play-test 3, the highway race finishing toward Highvale).
+function SideQuests.awaitsAnywhere(p: { [string]: number }?): boolean
+	for id, step in p or {} do
+		local q = Quests.byId[id]
+		local st = q and q.steps[step]
+		if st and st.anywhere then
+			return true
+		end
+	end
+	return false
+end
+
 -- Sets a player's quest state key (kept, the bigger number wins) and saves it. Whether it changed.
 function SideQuests.mark(self: SideQuests, userId: number, key: string, value: number): boolean
 	local st = self.state[userId]
@@ -579,7 +592,7 @@ function SideQuests.start(pay: Pay)
 			local pos = root.Position
 			-- Only out past the mountains, where every quest is (and at the ice cave in the pass,
 			-- the Catacombs' shack in the south-east woods, the theme park and the Star Circle's crater).
-			if not SideQuests.watched(pos.X, pos.Z) then
+			if not SideQuests.watched(pos.X, pos.Z) and not SideQuests.awaitsAnywhere(self.progress[player.UserId]) then
 				continue
 			end
 			-- (Nor down in the Endless Depths, far under the city: a giver overhead isn't near.)

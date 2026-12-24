@@ -52,6 +52,7 @@ export type Race = {
 	color: string,
 	pace: number,
 	slack: number,
+	need: number?, -- the PI a good driver needs to win (tests/story checks it), shown when you lose in less
 	laps: number,
 	path: { { number } }, -- { x, z, y } every few studs, as driven (the rival's line)
 	cps: { Point },
@@ -135,6 +136,7 @@ local function build(o: { [string]: any }): Race
 		color = o.color,
 		pace = o.pace,
 		slack = o.slack,
+		need = o.need,
 		laps = o.laps,
 		path = path,
 		cps = Phantom.checkpoints(Phantom.dense(line, 10)),
@@ -158,7 +160,8 @@ local U, V = Metro.U_LINES, Metro.V_LINES
 -- right-hand lane, to its Highvale end.
 local function highwayLine(): { { number } }
 	local out: { { number } } = {}
-	for _, p in CityRoute.lane({ { U[8], V[2] }, { 0, V[2] }, { 0, Metro.V0 } }) do
+	-- (From mid-block, not on the crossing: play-test 3 sat in the box on the crosswalk.)
+	for _, p in CityRoute.lane({ { (U[7] + U[8]) / 2, V[2] }, { 0, V[2] }, { 0, Metro.V0 } }) do
 		table.insert(out, { p[1], p[3], p[2] })
 	end
 	local v0, v1 = Metro.V0 - 20, Metro.HIGHWAY_FROM + 40
@@ -195,7 +198,10 @@ end
 local function oldRoadLine(): { { number } }
 	local out: { { number } } = {}
 	local w = OldRoad.portalsAlong()
-	local s0, s1 = w - 70, OldRoad.length() - 60
+	-- (From just short of the west portal: ahead of where the Warp map leaves you (OldRoad.spot,
+	-- 70 short), facing it, and well past the Midnight Run's TUNNEL GATE arch (45 short) so it's
+	-- behind the camera. Play-test 3.)
+	local s0, s1 = w - 15, OldRoad.length() - 60
 	-- (Out in the right-hand lane, round at the far end, and back in the other.)
 	local function at(s: number, side: number)
 		local r = OldRoad.roadAt(s)
@@ -258,8 +264,9 @@ StoryRace.LIST = {
 		rival = "rook",
 		car = "nightwing",
 		color = "#5b2a86",
-		pace = 60,
+		pace = 50,
 		slack = 1.2,
+		need = 50,
 		laps = 1,
 		line = highwayLine(),
 	}),
@@ -271,8 +278,9 @@ StoryRace.LIST = {
 		rival = "vix",
 		car = "lancer",
 		color = "#7b1fa2",
-		pace = 75,
+		pace = 60,
 		slack = 1.2,
+		need = 55,
 		laps = 2,
 		line = racewayLine(2),
 		giverSide = 26,
@@ -290,12 +298,13 @@ StoryRace.LIST = {
 		rival = "jett",
 		car = "kitsune",
 		color = "#8e44ff",
-		pace = 85,
+		pace = 70,
 		slack = 1.2,
+		need = 70,
 		laps = 1,
 		line = oldRoadLine(),
 		giverSide = 20,
-		carSide = 7,
+		carSide = 8,
 		ground = function(x: number, z: number): number
 			return Landscape.sample(x, z).h
 		end,
@@ -309,8 +318,9 @@ StoryRace.LIST = {
 		rival = "steele",
 		car = "kingsway",
 		color = "#2a1238",
-		pace = 100,
-		slack = 1.15,
+		pace = 85,
+		slack = 1.2,
+		need = 80,
 		laps = 2,
 		night = true,
 		start = { (U[8] + U[9]) / 2, V[5] },

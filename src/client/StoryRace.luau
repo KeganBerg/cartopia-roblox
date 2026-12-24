@@ -225,7 +225,11 @@ local function showCard(won: boolean, id: string, ms: number?, rivalMs: number)
 	time(0, "YOU", show(ms), if won then Color3.fromHex("#7CFC6A") else Ui.WHITE)
 	time(0.5, string.upper(cast.name), show(rivalMs), Color3.fromHex("#c9a6ff"))
 	if not won then
-		Ui.text({ Text = if r.kind == "drift" then "Stop in the box and drift again!" else "Stop in the box and race again!", TextSize = 17, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 176), Size = UDim2.new(1, -40, 0, 24), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
+		-- (Too slow a car for this rival: say which PI wins, play-test 3.)
+		local car = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("Car")
+		local pi = car and tonumber(car:GetAttribute("PI")) or 0
+		local slow = r.need ~= nil and pi < r.need
+		Ui.text({ Text = if slow then `Bring a PI {r.need}+ car and race again!` elseif r.kind == "drift" then "Stop in the box and drift again!" else "Stop in the box and race again!", TextSize = 17, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 176), Size = UDim2.new(1, -40, 0, 24), TextColor3 = Color3.fromHex("#ffd23f"), Parent = face })
 	end
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
@@ -325,6 +329,14 @@ local function onEvent(e: any)
 		end
 		closeCard()
 		race = { id = e.id, goAt = e.goAt, went = false }
+		-- (Onto the line at the box's middle, facing the way the race goes, camera behind: you may
+		-- have stopped anywhere in the box, or come out of the tunnel facing back. Play-test 3.)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local b = r.box
+			local at = Vector3.new(b.x, root.Position.Y, b.z)
+			require(script.Parent.CarDrive).place(CFrame.lookAt(at, at + Vector3.new(b.dx, 0, b.dz)))
+		end
 		if r.kind == "drift" then
 			openDrift(r)
 		else
