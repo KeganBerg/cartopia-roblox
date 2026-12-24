@@ -98,4 +98,12 @@ at(`Farmstead ({f.kind})`, f.x + 20, f.y + 5, f.z, 60)
 sewerOn = true
 at("Sewer (registered place) under Meridian", mx, Metro.Y - 60, mz, 30)
 sewerOn = false
+-- Mango Key (as client/IslandLife registers it, on the player's OnIsland).
+local islandOn = false
+PlaceSounds.place("island", function()
+	return if islandOn then 1 else 0
+end)
+islandOn = true
+at("Mango Key", 0, 10, 0, 240)
+islandOn = false
 at("Back to the Hub", 0, 10, 0, 20)

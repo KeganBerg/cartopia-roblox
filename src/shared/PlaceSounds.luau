@@ -145,9 +145,45 @@ PlaceSounds.BEDS = {
 			{ id = 9038245085, rms = -20, name = "Pagoda in the Rain (Cezame, crystalline, serene)" },
 		},
 	},
+	-- Mango Key (client/IslandLife registers it): soft waves lapping the beaches, the steadiest of
+	-- the long wave recordings (p95 about twice its mean), and the island's own slow, warm tune in
+	-- place of the game's music. (Measured in Studio 2026-12-24 as above: PlaybackLoudness on the
+	-- client through a silent group, 9 s from 20 s in.)
+	islandWaves = {
+		target = -33,
+		clips = {
+			{ id = 135728340630090, rms = -20.3, name = "Gentle Ocean Waves (Audiolof)" },
+		},
+	},
+	islandMusic = {
+		target = -34,
+		music = true,
+		clips = {
+			{ id = 9043828544, rms = -18.5, name = "Maui Beach (APM)" },
+		},
+	},
 } :: { [string]: Bed }
 
 PlaceSounds.CALLS = {
+	-- Mango Key: a gull calling somewhere over the beach now and then (a short squawk between long
+	-- quiet, so it sits low like the drips), and a steel drum drifting over from far off.
+	gull = {
+		target = -51,
+		gap = { min = 14, max = 36 },
+		spread = 70,
+		clips = {
+			{ id = 9118858265, rms = -46.1, name = "Seagull Squawks 2" },
+			{ id = 9118858259, rms = -39.0, name = "Seagull Squawks 3" },
+		},
+	},
+	steelDrum = {
+		target = -44,
+		gap = { min = 70, max = 160 },
+		spread = 150,
+		clips = {
+			{ id = 1845934007, rms = -23.6, name = "Steel Drum Atmosphere A (APM, Keron Roberts)" },
+		},
+	},
 	-- From a city car near you, now and then.
 	horn = {
 		target = -37,

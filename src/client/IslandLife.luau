@@ -18,7 +18,8 @@
 --     to see.
 --   - its sea and sky (shared/IslandSea): foam running up every sandy beach and sliding back, the
 --     breaking wave under each surfer riding in, the lighthouses' turning beams after dark, and
---     Mount Ember's soft plume of smoke.
+--     Mount Ember's soft plume of smoke;
+--   - its sounds (client/PlaceSounds' "island"): waves, gulls, a far-off steel drum, its own tune.
 --
 -- None of it touches the game: each player sees their own. Nothing is made until the player first
 -- lands on the island; when they leave it all goes out of sight and stops. Parts are moved with one
@@ -788,6 +789,14 @@ end
 
 function IslandLife.start()
 	local step = IslandLife.attach()
+	-- The island's sounds while you're on it: soft waves, gulls, a far-off steel drum and its own
+	-- tune in place of the game's music (client/PlaceSounds' "island").
+	pcall(function()
+		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
+		PlaceSounds.place("island", function(_p: Vector3): number
+			return if player:GetAttribute("OnIsland") == true then 1 else 0
+		end)
+	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		step(dt)
 	end)
