@@ -52,6 +52,8 @@ export type Mods = {
 	-- Their 2x Coins / 2x XP boost on what they earn (server/Boosts doubles visitorPrize's pay), so
 	-- the card shows what actually landed; nil for none.
 	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
+	-- Takes coins for a rod; false if they can't pay (it shows them how to get more).
+	spend: ((userId: number, coins: number, what: string) -> boolean)?,
 	title: (userId: number, title: string) -> (),
 	book: (userId: number, key: string) -> (),
 	changed: ((userId: number) -> ())?,
@@ -171,6 +173,81 @@ function Server.rod(self: Server, userId: number): (boolean?, string?)
 	self.recs[userId] = got
 	tell(self, userId)
 	return true, nil
+end
+
+-- Buys a rod from Old Pete (shared/Fishing.RODS, its price in coins) and puts it in your hand.
+-- Returns the rod's id, or nil and why ("far", "have", "coins", "busy").
+function Server.buy(self: Server, userId: number, rodId: any): (string?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local rod = if type(rodId) == "string" then Shared.rod(rodId) else nil
+	if not rod or rod.id ~= rodId or rod.price <= 0 or not self.mods.spend then
+		return nil, "no rod"
+	end
+	if not self:load(userId) then
+		return nil, "busy"
+	end
+	local rec = self.recs[userId]
+	if rec.rods[rod.id] then
+		return nil, "have"
+	end
+	local pos = self.mods.feet(userId)
+	local P = Shared.PETE
+	if not pos or flat(pos, P.x, P.z) > Shared.PETE_REACH + 2 then
+		return nil, "far"
+	end
+	if not self.mods.spend(userId, rod.price, rod.name) then
+		return nil, "coins"
+	end
+	local got: any = nil
+	local ok = self.mods.update(keyOf(userId), function(old: any): any
+		local r = Shared.clean(old)
+		r.rods[rod.id] = true
+		r.rod = rod.id
+		got = r
+		return r
+	end)
+	if not ok or not got then
+		-- (Never paid for and lost: the coins go back.)
+		self.mods.pay(userId, rod.price, 0, 0)
+		return nil, "busy"
+	end
+	self.recs[userId] = got
+	tell(self, userId)
+	return rod.id, nil
+end
+
+-- Takes a rod you own in hand. Returns its id, or nil and why.
+function Server.equip(self: Server, userId: number, rodId: any): (string?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local rod = if type(rodId) == "string" then Shared.rod(rodId) else nil
+	if not rod or rod.id ~= rodId or not self:load(userId) then
+		return nil, "busy"
+	end
+	if not self.recs[userId].rods[rod.id] then
+		return nil, "not yours"
+	end
+	if self.sessions[userId] then
+		return nil, "fishing"
+	end
+	local got: any = nil
+	local ok = self.mods.update(keyOf(userId), function(old: any): any
+		local r = Shared.clean(old)
+		if r.rods[rod.id] then
+			r.rod = rod.id
+		end
+		got = r
+		return r
+	end)
+	if not ok or not got then
+		return nil, "busy"
+	end
+	self.recs[userId] = got
+	tell(self, userId)
+	return rod.id, nil
 end
 
 -- Starts fishing at a spot's mark. Returns true, or nil and why.
@@ -389,6 +466,8 @@ export type RobloxMods = {
 	title: (userId: number, title: string) -> (),
 	hasTitle: (userId: number, title: string) -> boolean,
 	book: (userId: number, key: string) -> (),
+	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
+	spend: ((userId: number, coins: number, what: string) -> boolean)?,
 }
 
 function Server.roblox(remotes: Instance, mods: RobloxMods): Server
@@ -452,6 +531,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		potion = mods.potion,
 		pay = mods.pay,
 		boost = mods.boost,
+		spend = mods.spend,
 		title = mods.title,
 		book = mods.book,
 		changed = function(userId: number)
@@ -475,6 +555,10 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		local result: any, why: string? = nil, nil
 		if op == "rod" then
 			result, why = self:rod(id)
+		elseif op == "buy" then
+			result, why = self:buy(id, a)
+		elseif op == "equip" then
+			result, why = self:equip(id, a)
 		elseif op == "start" then
 			result, why = self:start(id, a, b)
 		elseif op == "cast" then

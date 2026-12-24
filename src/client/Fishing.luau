@@ -58,6 +58,10 @@ local function ask(op: string, a: any?, b: any?): any
 	return if ok and type(res) == "table" then res else { ok = false, why = "busy" }
 end
 
+Fishing.ask = function(op: string, a: any?, b: any?): any
+	return ask(op, a, b)
+end
+
 function Fishing.record(): any
 	return Rules.decode(player:GetAttribute("Fish")) or Rules.clean(nil)
 end
@@ -812,7 +816,7 @@ local function stepGear(dt: number)
 	local _ = dt
 end
 
-function Fishing.start(ctx: any, on: { caught: (result: any) -> (), rod: () -> () })
+function Fishing.start(ctx: any, on: { caught: (result: any) -> (), rod: () -> (), shop: (() -> ())? })
 	ctxRef = ctx
 	hooks = on
 	buildWorld()
@@ -820,7 +824,7 @@ function Fishing.start(ctx: any, on: { caught: (result: any) -> (), rod: () -> (
 	-- Old Pete's prompt says what he has for you; the marks' prompts show only on foot.
 	local function refresh()
 		if petePrompt then
-			petePrompt.ActionText = if hasRod() then "Talk" else "Get a free rod"
+			petePrompt.ActionText = if hasRod() then "Buy rods" else "Get a free rod"
 		end
 		local can = onFoot() and mode == nil
 		for _, mp in markPrompts do
@@ -832,7 +836,9 @@ function Fishing.start(ctx: any, on: { caught: (result: any) -> (), rod: () -> (
 	ProximityPromptService.PromptTriggered:Connect(function(p: ProximityPrompt)
 		if p == petePrompt then
 			if hasRod() then
-				ctx.toast("🎣 Stand on a glowing ring and press Fish!")
+				if on.shop then
+					on.shop()
+				end
 				return
 			end
 			task.spawn(function()

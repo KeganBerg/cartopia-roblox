@@ -91,12 +91,13 @@ local function fishHero(fishId: string): any
 	}
 end
 
-local function rodHero(): any
+local function rodHero(id: string?): any
+	local rodId = id or "starter"
 	return {
-		name = Rules.rod("starter").name,
+		name = Rules.rod(rodId).name,
 		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
 			-- Laid across the stage, tip up to the right.
-			local m = FishModels.rod("starter", CFrame.new(0, -3.6, 0), workspace)
+			local m = FishModels.rod(rodId, CFrame.new(0, -3.6, 0), workspace)
 			local holder = Instance.new("Model")
 			m.Parent = holder
 			holder.WorldPivot = CFrame.new()
@@ -163,6 +164,106 @@ function Prize.rod(ctx: any, done: () -> ())
 	end)
 end
 
+-- A rod bought from Old Pete: the rod itself, in hand now.
+function Prize.bought(ctx: any, rodId: string, done: () -> ())
+	return Jackpot.show(ctx, {
+		head = "New rod!",
+		banner = Jackpot.BANNER.gold,
+		hero = rodHero(rodId),
+		button = "Go fishing!",
+		sound = Sfx.win,
+	}, done)
+end
+
+-- Old Pete's rods (shared/Fishing.RODS): each one drawn, its luck, and one button: its price in
+-- coins to buy it, USE for one you own, IN HAND for the one you're holding.
+local shopOpen: TextButton? = nil
+function Prize.shop(ctx: any)
+	if shopOpen and shopOpen.Parent then
+		return
+	end
+	local overlay: TextButton
+	local function close()
+		if overlay then
+			overlay:Destroy()
+		end
+		shopOpen = nil
+	end
+	local TW, TH, GAP = 156, 250, 14
+	local W = #Rules.RODS * TW + (#Rules.RODS - 1) * GAP + 48
+	local body: Frame
+	overlay, _, body = Ui.panel(ctx.gui, "Rods", { width = W, keepWidth = true, height = TH + 112, onClose = close })
+	shopOpen = overlay
+	local row = Ui.new("Frame", { Name = "Rods", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W - 48, TH), Parent = body })
+	-- The four tiles shrink together to fit a small phone's sheet.
+	local fit = Instance.new("UIScale")
+	fit.Name = "ShopFit"
+	fit.Parent = row
+	local function scale()
+		local s = body.AbsoluteSize
+		if s.X > 0 and s.Y > 0 then
+			fit.Scale = math.min(1, (s.X - 16) / (W - 48), (s.Y - 16) / TH)
+		end
+	end
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(scale)
+	scale()
+	local busy = false
+	local function draw()
+		for _, c in row:GetChildren() do
+			if not c:IsA("UIScale") then
+				c:Destroy()
+			end
+		end
+		local rec = Fishing.record()
+		for i, rod in Rules.RODS do
+			local owned = rod.id == "starter" or rec.rods[rod.id] == true
+			local inHand = rec.rod == rod.id
+			local shadow, face = Ui.shadowed({ Name = rod.id, Position = UDim2.fromOffset((i - 1) * (TW + GAP), 0), Size = UDim2.fromOffset(TW, TH), Parent = row }, { radius = 16, stroke = 3, drop = 4, colors = "navy" })
+			local _ = shadow
+			-- The rod, across the tile, tip up to the right.
+			local box = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 118), Parent = face })
+			local m = FishModels.rod(rod.id, CFrame.new(0, -3.6, 0), workspace)
+			local holder = Instance.new("Model")
+			m.Parent = holder
+			holder.WorldPivot = CFrame.new()
+			holder:PivotTo(CFrame.Angles(0, 0, -math.rad(58)))
+			stage(box, holder, 6.2, 5.2, TW - 12, 118)
+			Ui.text({ Name = "Name", Text = rod.name, TextSize = 21, Stroke = 2.5, StrokeColor = INK, Position = UDim2.fromOffset(4, 126), Size = UDim2.new(1, -8, 0, 26), ZIndex = 6, Parent = face })
+			Ui.text({ Name = "Luck", Text = `🍀 x{rod.luck}`, TextSize = 22, Stroke = 2.5, StrokeColor = INK, TextColor3 = Color3.fromHex("#8ef05c"), Position = UDim2.fromOffset(4, 154), Size = UDim2.new(1, -8, 0, 28), ZIndex = 6, Parent = face })
+			local label, kind = `💰 {Ui.commas(rod.price)}`, "green"
+			if inHand then
+				label, kind = "IN HAND", "grey"
+			elseif owned then
+				label, kind = "USE", "garage"
+			end
+			Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(TW - 20, 46), ZIndex = 6, Parent = face }, label, kind, function()
+				if busy or inHand then
+					return
+				end
+				busy = true
+				task.spawn(function()
+					local res = Fishing.ask(if owned then "equip" else "buy", rod.id)
+					busy = false
+					if res.ok and not owned then
+						close()
+						Kit.push(ctx, `fishBought{rod.id}`, 6, function(done)
+							Prize.bought(ctx, rod.id, done)
+						end)
+					elseif res.ok then
+						pcall(Sfx.equip)
+						draw()
+					elseif res.why == "far" then
+						ctx.toast("🎣 Talk to Old Pete at the lake to buy rods")
+					elseif res.why ~= "coins" then
+						ctx.toast("🎣 Old Pete is busy, try again")
+					end
+				end)
+			end, 20)
+		end
+	end
+	draw()
+end
+
 function Prize.catch(ctx: any, result: any, done: () -> ())
 	local r = Rules.rarity(result.rarity)
 	local junk = result.rarity == "junk"
@@ -204,6 +305,9 @@ function Prize.start(ctx: any)
 			Kit.push(ctx, "fishRod", 6, function(done)
 				Prize.rod(ctx, done)
 			end, when)
+		end,
+		shop = function()
+			Prize.shop(ctx)
 		end,
 		caught = function(result: any)
 			Kit.push(ctx, `fishCatch{result.total}`, 6, function(done)

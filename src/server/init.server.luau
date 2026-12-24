@@ -4214,6 +4214,30 @@ do
 				end
 				return best
 			end,
+			spend = function(userId: number, coins: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local paid = false
+				pcall(towns._with, towns, userId, function(s: any)
+					if (s.coins or 0) < coins then
+						s.showNeed("coins", coins - (s.coins or 0), what)
+						return
+					end
+					local Game = ReplicatedStorage.Shared:WaitForChild("Game")
+					local gstore = require(Game:WaitForChild("store")) :: any
+					gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
+					paid = true
+				end)
+				if paid then
+					saveId(userId)
+					local player = Players:GetPlayerByUserId(userId)
+					if player then
+						push(player, true)
+					end
+				end
+				return paid
+			end,
 			boost = function(userId: number, kind: "coins" | "xp"): number
 				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1

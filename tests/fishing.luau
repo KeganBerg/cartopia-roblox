@@ -65,6 +65,14 @@ local function make(opts)
 			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
 			return true
 		end,
+		spend = function(_, coins)
+			if (t.coins or 0) < coins then
+				return false
+			end
+			t.coins -= coins
+			t.spent = (t.spent or 0) + coins
+			return true
+		end,
 		boost = opts.boost and function(_, kind)
 			return opts.boost[kind] or 1
 		end or nil,
@@ -240,6 +248,38 @@ return function(test)
 		-- Landing again pays nothing.
 		local again = t.server:land(1, true)
 		assert(again == nil and #t.paid == 1, "no second pay")
+	end)
+
+	test("fishing: Old Pete sells rods for their price; owned rods are equipped, never bought twice", function()
+		local t = make()
+		t.coins = 30000
+		atPete(t)
+		t.server:rod(1)
+		t.now += 1
+		local got, why = t.server:buy(1, "pro")
+		assert(not got and why == "coins" and t.coins == 30000, "can't afford the Pro Rod")
+		t.now += 1
+		got = t.server:buy(1, "carbon")
+		assert(got == "carbon" and t.coins == 5000 and t.spent == 25000, "the Carbon Rod for 25,000")
+		local rec = t.server:record(1)
+		assert(rec.rods.carbon and rec.rod == "carbon", "owned and in hand")
+		t.now += 1
+		got, why = t.server:buy(1, "carbon")
+		assert(not got and why == "have" and t.coins == 5000, "never twice")
+		t.now += 1
+		assert(t.server:equip(1, "starter") == "starter" and t.server:record(1).rod == "starter", "back to the Starter Rod")
+		t.now += 1
+		got, why = t.server:equip(1, "golden")
+		assert(not got and why == "not yours", "can't equip a rod you don't own")
+		t.now += 1
+		got = t.server:buy(1, "nope")
+		assert(not got, "no such rod")
+		-- Away from Pete, no shop.
+		t.coins = 1e6
+		atMark(t)
+		t.now += 1
+		got, why = t.server:buy(1, "golden")
+		assert(not got and why == "far", "only from Old Pete")
 	end)
 
 	test("fishing: a 2x boost shows on the card (the server pays base, Boosts doubles it)", function()
