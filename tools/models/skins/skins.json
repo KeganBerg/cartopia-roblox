@@ -397,6 +397,17 @@
     "skin42-glow3.png",
     "skin42-glow4.png"
    ]
+  },
+  {
+   "n": 43,
+   "depth": 0,
+   "base": "skin43-base.png",
+   "glows": [
+    "skin43-glow1.png",
+    "skin43-glow2.png",
+    "skin43-glow3.png",
+    "skin43-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -579,6 +590,10 @@
   {
    "id": "blueprint",
    "file": "swatch-blueprint.png"
+  },
+  {
+   "id": "coralreef",
+   "file": "swatch-coralreef.png"
   }
  ]
 }
