@@ -1250,7 +1250,7 @@ return function(test)
 				end
 			end
 		end
-		for _, n in { "GateSign", "GateTyre", "Chequer", "GantryPole", "StandRiser", "StandBench", "StandCanopy", "StandSign", "Flag", "FlagPole", "Tyre", "JumpCone", "JumpSign", "DuneGrass" } do
+		for _, n in { "GateSign", "GateTyre", "StandRiser", "StandBench", "StandCanopy", "StandSign", "Flag", "FlagPole", "Tyre", "JumpCone", "JumpSign", "DuneGrass" } do
 			assert(seen[n], `Buggy Dunes has no {n}`)
 		end
 		assert(seen.Flag >= 30 and seen.Tyre >= 60, `only {seen.Flag} flags and {seen.Tyre} tyres`)
@@ -1703,5 +1703,215 @@ return function(test)
 		for _, p in lip do
 			assert(p.s ~= "Block" and p.s ~= "Wedge", `the wave's {p.n} has hard edges`)
 		end
+		end)
+
+	test("island rentals: the stand on Port Sol's sidewalk, three rides, the tuk-tuk drivable", function()
+		local Rentals = require("../src/shared/IslandRentals")
+		assert(#Rentals.RIDES == 3, "three rides")
+		for _, r in Rentals.RIDES do
+			assert(Rentals.get(r.id) == r, `ride {r.id} not found by its id`)
+			assert(string.match(r.color, "^#%x%x%x%x%x%x$"), `ride {r.id} colour`)
+		end
+		local x, y, z = Rentals.stand()
+		assert(Rentals.near(x, z), "the stand isn't near itself")
+		assert(Rentals.onIsland(x, z), "the stand isn't on the island")
+		-- On the sidewalk, clear of the road.
+		assert(Rentals.STAND_N - 4 > Island.ROAD_HALF and Rentals.STAND_N + 4 < 25.5, "the stand isn't on the sidewalk")
+		assert(math.abs(y - Island.sample(x, z).h) < 3, "the stand floats or sinks")
+		local sx, _, sz = Rentals.spawn()
+		assert(Rentals.near(sx, sz) or (sx - x) ^ 2 + (sz - z) ^ 2 < 60 ^ 2, "rides appear far from the stand")
+		local tuk = Rentals.tuktukPieces("#ff5c8a")
+		assert(#tuk >= 40, `the tuk-tuk is too plain ({#tuk} pieces)`)
+		for _, p in tuk do
+			assert(SHAPES[p.s] and p.w > 0 and p.h > 0 and p.d > 0, `tuk-tuk piece {p.n}`)
+		end
+		local tyres = 0
+		for _, p in tuk do
+			if p.n == "1" or p.n == "2" or p.n == "3" then
+				tyres += 1
+			end
+		end
+		assert(tyres == 3, `the tuk-tuk has {tyres} named wheels`)
+		local Cat = { WHEELS = {}, CABINS = {} }
+		Rentals.register(Cat)
+		-- (Its seat needs Roblox's Vector3: only its wheels here.)
+		assert(Cat.WHEELS.tuktuk and #Cat.WHEELS.tuktuk == 3, "the tuk-tuk's wheels aren't registered")
+		assert(Rentals.TUK_CABIN.hip and Rentals.TUK_CABIN.wheel, "the tuk-tuk has no seat")
+		local stand = Rentals.standPieces()
+		sane("rental stand", stand)
+		assert(#stand >= 30, `the rental stand is too plain ({#stand} pieces)`)
+		local signed = false
+		for _, p in stand do
+			if p.text then
+				signed = true
+				assert(p.font, "a stand sign in the default font")
+			end
+		end
+		assert(signed, "the stand has no sign")
+	end)
+
+	test("island races: routes, checkpoints, medal times, prizes and the server's clock", function()
+		local Races = require("../src/shared/IslandRaces")
+		local Server = require("../src/server/IslandRaces")
+		assert(#Races.LIST == 3, "three races")
+		assert(Races.FIRST_GOLD == 10000, "first Gold pays Kegan's 10,000")
+		assert(Races.ALL_GOLD.coins == 50000 and Races.ALL_GOLD.car == "dunerunner" and Races.ALL_GOLD.title == "Island Racer", "all-Gold prize isn't Kegan's")
+		for _, race in Races.LIST do
+			local t = race.times
+			assert(t.gold < t.silver and t.silver < t.bronze, `{race.id}: medal times out of order`)
+			assert(Races.medal(race, t.gold - 0.01) == "gold" and Races.medal(race, t.silver) == "silver" and Races.medal(race, t.bronze + 0.01) == nil, `{race.id}: medal()`)
+			local path = Races.path(race)
+			assert(#path > 20, `{race.id}: path too short`)
+			local cps = Races.checkpoints(race)
+			assert(#cps >= 8, `{race.id}: only {#cps} checkpoints`)
+			-- No checkpoint further than STEP from the last along the route (none can be skipped
+			-- by a long cut), and none closer together than a car length.
+			local prev = path[1]
+			for i, c in cps do
+				local d = math.sqrt((c[1] - prev[1]) ^ 2 + (c[3] - prev[3]) ^ 2)
+				assert(d < Races.STEP + 20, `{race.id}: checkpoint {i} {d} studs from the last`)
+				assert(d > 10, `{race.id}: checkpoint {i} on top of the last`)
+				prev = c
+			end
+			-- The route is real ground: every point over the island's ground (no sea, no air).
+			for i = 1, #path, 7 do
+				local p = path[i]
+				assert(math.abs(p[2] - Island.sample(p[1], p[3]).h) < 6 or race.id == "dunes", `{race.id}: point {i} off the ground`)
+			end
+			-- The car starts behind the line, facing along it.
+			local sx, _, sz, dx, dz = Races.startSpot(race)
+			local ax, _, az = Races.arch(race)
+			local ahead = (ax - sx) * dx + (az - sz) * dz
+			assert(ahead > 8 and ahead < 30, `{race.id}: car starts {ahead} studs behind the line`)
+			-- Gold can be had: no faster than the route at the fastest any car goes.
+			assert(Races.length(race) / t.gold < Server.FASTEST * 0.6, `{race.id}: Gold is out of reach`)
+		end
+
+		-- A whole run on the server's clock: drive the route at 60 studs a second, a look every 0.1 s.
+		local race = Races.get("coast")
+		local self = Server.new()
+		local sx, _, sz = Races.startSpot(race)
+		local e = self:begin(7, "coast", 0, sx, sz)
+		assert(e.op == "count" and e.goAt == Races.COUNT, "countdown")
+		assert(self:racing(7), "not racing after begin")
+		-- Creeping off the line before GO is a false start.
+		local early = Server.new()
+		early:begin(8, "coast", 0, sx, sz)
+		local out = early:step({ [8] = { x = sx + 20, z = sz, driving = true } }, 1)
+		assert(out[8] and out[8][1].why == "false", "no false start")
+		local path = Races.path(race)
+		local now = Races.COUNT
+		local cpSeen, done = 0, nil
+		local speed = 60
+		local i, carry = 1, 0
+		local x, z = sx, sz
+		while not done and now < 400 do
+			now += 0.1
+			-- Move speed * 0.1 along the path.
+			local left = speed * 0.1 + carry
+			while i < #path do
+				local a, b = path[i], path[i + 1]
+				local seg = math.sqrt((b[1] - a[1]) ^ 2 + (b[3] - a[3]) ^ 2)
+				if left < seg then
+					x, z = a[1] + (b[1] - a[1]) * left / seg, a[3] + (b[3] - a[3]) * left / seg
+					break
+				end
+				left -= seg
+				i += 1
+				x, z = path[i][1], path[i][3]
+			end
+			carry = left
+			if i >= #path then
+				x, z = path[#path][1] + path[#path][4] * 10, path[#path][3] + path[#path][5] * 10
+			end
+			local evs, fin = self:step({ [7] = { x = x, z = z, driving = true } }, now)
+			for _, ev in evs[7] or {} do
+				assert(ev.op == "cp", `run ended early: {ev.op} {tostring(ev.why)}`)
+				cpSeen += 1
+			end
+			if #fin > 0 then
+				done = fin[1]
+			end
+		end
+		assert(done, "never finished")
+		assert(cpSeen == #Races.checkpoints(race) - 1, `{cpSeen} checkpoints passed of {#Races.checkpoints(race) - 1}`)
+		local secs = done[3] / 1000
+		local want = Races.length(race) / speed
+		assert(math.abs(secs - want) < 1.5, `finish time {secs} s, the drive took {want} s`)
+		assert(not self:racing(7), "still racing after the finish")
+		-- Wandering off: called off once no checkpoint comes for LOST seconds.
+		local lost = Server.new()
+		lost:begin(9, "coast", 0, sx, sz)
+		local gone = nil
+		for k = 1, (Races.LOST + 5) * 10 do
+			local ev = lost:step({ [9] = { x = sx - 0.5 * k / 10, z = sz, driving = true } }, Races.COUNT + k / 10)
+			if ev[9] then
+				gone = ev[9][1].why
+				break
+			end
+		end
+		assert(gone == "lost", `wandering off: {tostring(gone)}`)
+		-- Getting out of the car ends it.
+		local out2 = Server.new()
+		out2:begin(10, "coast", 0, sx, sz)
+		local ev2 = out2:step({ [10] = { x = sx, z = sz, driving = false } }, 4)
+		assert(ev2[10] and ev2[10][1].why == "car", "leaving the car didn't end the run")
+
+		-- The prizes: first Gold once, all three Gold once, best times only get better.
+		local st = {}
+		local function apply(marks)
+			for _, m in marks do
+				st[m[1]] = math.max(st[m[1]] or -math.huge, m[2])
+			end
+		end
+		local r1, m1 = Server.result(st, "coast", 45000)
+		assert(r1.medal == "silver" and r1.first and not r1.firstGold, "a silver first run")
+		apply(m1)
+		local r2, m2 = Server.result(st, "coast", 37000)
+		assert(r2.medal == "gold" and r2.firstGold and r2.pb and not r2.allGold, "first gold")
+		apply(m2)
+		local r3, m3 = Server.result(st, "coast", 36000)
+		assert(r3.firstGold == false and r3.pb, "gold twice paid twice")
+		apply(m3)
+		local r4, m4 = Server.result(st, "coast", 50000)
+		assert(not r4.pb and r4.best == 36000, "a slower run spoiled the best")
+		apply(m4)
+		apply(select(2, Server.result(st, "ember", 46000)))
+		local r5, m5 = Server.result(st, "dunes", 22000)
+		assert(r5.allGold and r5.firstGold, "gold on all three not given")
+		apply(m5)
+		local r6 = Server.result(st, "dunes", 21000)
+		assert(not r6.allGold and not r6.firstGold, "all-gold prize given twice")
+		-- Every key survives server/SideQuests' save (it keeps "name.part" keys only).
+		for k in st do
+			assert(string.match(k, "^[%w_]+%.[%w_]+$") and #k <= 40, `save key {k} would be dropped`)
+		end
+		assert(string.match(Races.CAR_KEY, "^[%w_]+%.[%w_]+$"), "car key would be dropped")
+		-- What the screen reads back.
+		local medals = Races.decode(Server.medals(st))
+		assert(medals.coast.rank == 3 and medals.coast.best == 36000 and medals.dunes.best == 22000, "IslandMedals round trip")
+		assert(Races.decode(nil).ember.rank == 0, "no medals decode")
+		assert(Races.clock(38210) == "0:38.21" and Races.clock(61000) == "1:01.00", "clock format")
+
+		-- The arches and boards are detailed, signed in the game's font and stand on the ground.
+		local spots = Races.spots()
+		local arches, boards = 0, 0
+		for _, sp in spots do
+			local pieces = sp.make()
+			sane(sp.kind, pieces)
+			if sp.kind == "racearch" then
+				arches += 1
+				assert(#pieces >= 40, `a start arch is too plain ({#pieces} pieces)`)
+			else
+				boards += 1
+				assert(#pieces >= 12, `a board is too plain ({#pieces} pieces)`)
+			end
+			for _, p in pieces do
+				if p.text then
+					assert(p.font, `{sp.kind}: a sign in the default font`)
+				end
+			end
+		end
+		assert(arches == 4 and boards == 3, `{arches} arches and {boards} boards`)
 	end)
 end

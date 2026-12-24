@@ -825,6 +825,13 @@ do
 		busy = function(player: Player): boolean
 			return GetIn.racing(player)
 		end,
+		-- (Set further down, with Island Rentals: carFor comes later in this script.)
+		unrent = function(player: Player)
+			local f = (GetIn :: any).unrent
+			if f and player:GetAttribute("Rental") ~= nil then
+				f(player)
+			end
+		end,
 	})
 	if not ok then
 		warn(`Mango Key: {err}`)
@@ -2373,6 +2380,40 @@ local function carFor(player: Player, uid: string?): Model?
 	return nil
 end
 
+-- Island Rentals (server/IslandRentals): a free buggy, jeep or tuk-tuk while on Mango Key, never in
+-- the garage; handed back for their own car when they leave (the ferry home calls GetIn.unrent).
+do
+	local IslandRentals = require(script.IslandRentals) :: any
+	local rentalOpts = {
+		build = function(car: any): Model?
+			return GetIn.build(car)
+		end,
+		ownCar = function(player: Player): Model?
+			return carFor(player, nil)
+		end,
+		racing = function(player: Player): boolean
+			return GetIn.racing(player)
+		end,
+		forget = function(player: Player)
+			GetIn.forget(player)
+		end,
+		drive = function(player: Player, model: any)
+			Drive.set(player, model)
+		end,
+	}
+	local okR, errR = pcall(IslandRentals.start, remotes, rentalOpts)
+	if not okR then
+		warn(`Island Rentals: {errR}`)
+	end
+	local G = GetIn :: any
+	G.unrent = function(player: Player)
+		IslandRentals.giveBack(player, rentalOpts)
+	end
+	-- (The island races put Buggy Dunes Dash drivers in a rental buggy: server/IslandRaces.)
+	G.rentals = IslandRentals
+	G.rentalOpts = rentalOpts
+end
+
 local function startDriving(player: Player, uid: string?)
 	if not Drive.isDriving(player) then
 		Drive.set(player, carFor(player, uid))
@@ -3018,6 +3059,75 @@ do
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
 	require(script.Phantom).start(remotes, sideQuests)
+	-- Mango Key's three races (server/IslandRaces, shared/IslandRaces): medals and best times kept
+	-- with the side quests; Kegan's prizes (10,000 coins for each race's first Gold; Gold on all
+	-- three: the Dune Runner, 50,000 coins and the Island Racer title).
+	do
+		local okI, isl = pcall((require(script.IslandRaces) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			place = function(player: Player, cf: CFrame): boolean
+				return placeInCar(player, cf)
+			end,
+			rentBuggy = function(player: Player, cf: CFrame): boolean
+				local G = GetIn :: any
+				local ride = G.rentals and G.rentals.ride and G.rentals.ride("buggy")
+				return ride ~= nil and G.rentals.give(player, ride, cf, G.rentalOpts)
+			end,
+			pay = function(userId: number, coins: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
+				end)
+				local p = Players:GetPlayerByUserId(userId)
+				if ok and p then
+					saveId(userId)
+					push(p, true)
+				end
+				return ok
+			end,
+			giveTitle = function(userId: number, title: string): boolean
+				local ev = (QuestHooks :: any).events
+				return ev ~= nil and ev:giveTitle(userId, title)
+			end,
+			giveCar = function(userId: number, id: string, name: string): boolean
+				local def = (require(Game.data) :: any).carDef(id)
+				if not towns:isOpen(userId) or not def then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					local cars = table.clone(s.cars or {})
+					for _, c in cars do
+						if c.model == id then
+							return
+						end
+					end
+					local uid = "i" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#ff7a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					require(Game.store).useGame.setState({ cars = cars, updatedAt = now() })
+					s.toast(`🚗 New car: {name}!`)
+				end)
+				local p = Players:GetPlayerByUserId(userId)
+				if ok and p then
+					saveId(userId)
+					push(p, true)
+				end
+				return ok
+			end,
+			busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end,
+		})
+		if okI and isl then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or isl:racing(player.UserId)
+			end
+		else
+			warn(`Island races: {isl}`)
+		end
+	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
 	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
