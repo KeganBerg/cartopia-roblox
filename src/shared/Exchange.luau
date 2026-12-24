@@ -196,7 +196,7 @@ local function outside(out: { Piece })
 	-- The giant cut diamond on its plinth: the Exchange's sign, lit at night.
 	add(out, "DiamondPlinth", "Block", 0, PLAZA + 1.5, 112, 14, 3, 14, GRANITE, { m = "Granite", solid = true })
 	add(out, "DiamondPlinthTop", "Block", 0, PLAZA + 3.1, 112, 12, 0.2, 12, GOLD_D, { m = "Metal" })
-	add(out, "DiamondPlaque", "Block", 0, PLAZA + 1.5, 119.03, 9, 1.2, 0.06, GOLD, { m = "Metal", text = "THE DIAMOND EXCHANGE", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.08, tier = "fine" })
+	add(out, "DiamondPlaque", "Block", 0, PLAZA + 1.5, 119.03, 9, 1.2, 0.06, GOLD, { m = "Metal", text = "THE DIAMOND EXCHANGE", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.08, tier = "fine", ry = math.pi })
 	add(out, "Diamond", "Block", 0, PLAZA + 10.2, 112, 8.5, 8.5, 8.5, DIAMOND, { m = "Glass", t = 0.25, rx = 0.6155, rz = math.pi / 4, glow = true, light = { colour = "#bfe9ff", range = 30, brightness = 1.4 } })
 	add(out, "DiamondCore", "Ball", 0, PLAZA + 10.2, 112, 3.2, 3.2, 3.2, "#ffffff", { m = "Neon", t = 0.3 })
 	-- Flags, planters, lamps and benches.
@@ -276,7 +276,7 @@ local function shell(out: { Piece })
 	add(out, "DoorHead", "Block", 0, P + 16.3, L1 + 1.3, 19.2, 0.6, 0.6, GOLD, { m = "Metal" })
 	add(out, "Canopy", "Block", 0, P + 18.5, L1 + 5, 34, 0.8, 9, GRANITE_L, { m = "Granite", solid = true })
 	add(out, "CanopyEdge", "Block", 0, P + 18.5, L1 + 9.55, 34, 0.9, 0.1, GOLD, { m = "Metal" })
-	add(out, "CanopyName", "Block", 0, P + 20.6, L1 + 1.3, 40, 3.2, 0.2, GRANITE, { m = "Granite", text = "DIAMOND EXCHANGE", tc = GOLD, ts = "#3a2e12", font = "Garamond", pad = 0.06, glow = true })
+	add(out, "CanopyName", "Block", 0, P + 20.6, L1 + 1.3, 40, 3.2, 0.2, GRANITE, { m = "Granite", text = "DIAMOND EXCHANGE", tc = GOLD, ts = "#3a2e12", font = "Garamond", pad = 0.06, glow = true, ry = math.pi })
 	for _, e in { -1, 1 } do
 		add(out, "CanopyRod", "Block", e * 15, P + 20.95, L1 + 5.25, 0.3, 0.3, 9.9, GOLD, { m = "Metal", rx = 0.449 })
 		add(out, "CanopyLight", "Block", e * 8, P + 18.05, L1 + 6, 2, 0.1, 2, "#fff4d6", { m = "Neon", tier = "fine" })
@@ -326,7 +326,7 @@ local function tower(out: { Piece })
 	-- The crown: a step in, its gold cap, and the diamond.
 	add(out, "Crown", "Block", ma, T.top + 7, ml, wa - 20, 14, wl - 20, GLASS, { m = "Glass", solid = true, tier = "far" })
 	add(out, "CrownCap", "Block", ma, T.top + 14.5, ml, wa - 18, 1, wl - 18, GOLD, { m = "Metal", tier = "far" })
-	add(out, "CrownName", "Block", ma, T.top + 7, T.l1 - 9.9, 52, 5, 0.2, GLASS, { m = "Glass", text = "DIAMOND EXCHANGE", tc = "#e9f8ff", ts = "none", font = "Garamond", pad = 0.06, glow = true })
+	add(out, "CrownName", "Block", ma, T.top + 7, T.l1 - 9.9, 52, 5, 0.2, GLASS, { m = "Glass", text = "DIAMOND EXCHANGE", tc = "#e9f8ff", ts = "none", font = "Garamond", pad = 0.06, glow = true, ry = math.pi })
 	add(out, "TopDiamond", "Block", ma, T.top + 26, ml, 12, 12, 12, DIAMOND, { m = "Glass", t = 0.2, rx = 0.6155, rz = math.pi / 4, glow = true, tier = "far", light = { colour = "#bfe9ff", range = 40, brightness = 1.6 } })
 	add(out, "TopMast", "Cylinder", ma, T.top + 18, ml, 6, 0.8, 0.8, GOLD, { m = "Metal", rz = HALF_PI })
 end
@@ -348,7 +348,7 @@ local function showroom(out: { Piece })
 	add(out, "StarDome", "Ball", 0, P + 5.4, 36, 6.6, 6.6, 6.6, "#e8f6ff", { m = "Glass", t = 0.75 })
 	add(out, "StarClaw", "Cylinder", 0, P + 3.8, 36, 1.2, 0.8, 0.8, GOLD, { m = "Metal", rz = HALF_PI })
 	add(out, "StarStone", "Block", 0, P + 5.6, 36, 2.6, 2.6, 2.6, "#cdeeff", { m = "Glass", t = 0.1, rx = 0.6155, rz = math.pi / 4, glow = true, light = { colour = "#d8f2ff", range = 14, brightness = 1 } })
-	add(out, "StarCard", "Block", 0, P + 1.6, 40.04, 3, 1, 0.06, GOLD, { m = "Metal", text = "STAR OF MERIDIAN", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.1, tier = "fine" })
+	add(out, "StarCard", "Block", 0, P + 1.6, 40.04, 3, 1, 0.06, GOLD, { m = "Metal", text = "STAR OF MERIDIAN", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.1, tier = "fine", ry = math.pi })
 	-- Ropes round it on gold posts.
 	for k = 0, 7 do
 		local ang = k / 8 * math.pi * 2
@@ -398,7 +398,7 @@ local function showroom(out: { Piece })
 	-- The logo on the back wall: a gold diamond and the name under it.
 	add(out, "Logo", "Block", 0, P + 13, -9.9, 4.4, 4.4, 0.2, GOLD, { m = "Metal", rz = math.pi / 4 })
 	add(out, "LogoInner", "Block", 0, P + 13, -9.75, 2.6, 2.6, 0.1, DIAMOND, { m = "Glass", rz = math.pi / 4, glow = true })
-	add(out, "LogoName", "Block", 0, P + 8.6, -9.88, 26, 2.2, 0.1, MARBLE_V, { m = "Marble", text = "DIAMOND EXCHANGE", tc = GOLD_D, ts = "none", font = "Garamond", pad = 0.08 })
+	add(out, "LogoName", "Block", 0, P + 8.6, -9.88, 26, 2.2, 0.1, "#1c1e24", { m = "Marble", text = "DIAMOND EXCHANGE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.08, ry = math.pi })
 	-- The ceiling: cream plaster, a grid of gold ribs, a downlight over every case.
 	add(out, "ShowCeiling", "Block", 0, P + H - 0.3, 30.5, 122, 0.6, 81, "#f3efe6", { m = "SmoothPlastic" })
 	for a = -40, 40, 20 do
@@ -484,7 +484,7 @@ local function back(out: { Piece })
 	for _, a in { 5, 20 } do
 		add(out, "HallLight", "Block", a, P + 15.9, -31.5, 1, 0.2, 14, "#5fa8ff", { m = "Neon", light = { colour = "#5f8fff", range = 22, brightness = 0.5 } })
 	end
-	add(out, "LaserSign", "Block", 31.05, P + 9, -38, 0.1, 2.4, 4.6, "#f2c200", { m = "SmoothPlastic", text = "DANGER LASERS", tc = "#1b1b1b", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = -HALF_PI })
+	add(out, "LaserSign", "Block", 30.05, P + 9, -38, 4.6, 2.4, 0.1, "#f2c200", { m = "SmoothPlastic", text = "DANGER LASERS", tc = "#1b1b1b", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = -HALF_PI })
 
 	-- The vault room: the two key switches on the wall (KEY A, KEY B), the cage of bars with its
 	-- gate, shelves of stone trays behind, the sorting table, the deposit drawers, a lamp.

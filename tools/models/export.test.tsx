@@ -182,6 +182,23 @@ HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
   }) as unknown as CanvasRenderingContext2D
 } as unknown as HTMLCanvasElement['getContext']
 
+// @react-three/test-renderer wraps HTMLCanvasElement.prototype.getContext again on EVERY create()
+// (to hand out its fake WebGL context), each wrapper calling the one before. With a create per
+// building and car the chain outgrew the call stack once the Bullion joined (publish run
+// 51543978210, 2026-12-24: "RangeError: Maximum call stack size exceeded" in getContext). Keep
+// only the first wrapper (its WebGL context, then the canvas above).
+{
+  const R = ReactThreeTestRenderer as unknown as { create: (...a: unknown[]) => Promise<unknown> }
+  const create0 = R.create.bind(R)
+  let first: HTMLCanvasElement['getContext'] | null = null
+  R.create = async (...a: unknown[]) => {
+    const r = await create0(...a)
+    if (first === null) first = HTMLCanvasElement.prototype.getContext
+    else HTMLCanvasElement.prototype.getContext = first
+    return r
+  }
+}
+
 // --- A canvas that really paints, for the ground textures ---------------------------------
 // The lawn and meadow are textured images in the web game (textures.ts grassTex, meadowTex), not
 // flat colours. While `painting` is on, canvases get this small software painter instead (the

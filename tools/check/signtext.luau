@@ -31,10 +31,22 @@ for name, m in SignText.METRICS do
 end
 
 -- Every lettered piece, once per (kind, text, font, size): where it's from, as Farmland pads it.
-local pieces, seen = {}, {}
+-- Sign-shaped pieces with no words on them (named ...Sign, ...Plaque, ...Nameplate, ...Name):
+-- a blank board reads as an unfinished, default sign (Kegan, 2026-12-24).
+local pieces, seen, blank = {}, {}, {}
 local function walk(v: any, where: string, depth: number)
 	if type(v) ~= "table" or depth > 8 then
 		return
+	end
+	if type(v.n) == "string" and type(v.w) == "number" and v.text == nil and (v.t or 0) < 1 then
+		local n = v.n
+		if string.match(n, "Sign$") or string.match(n, "Plaque$") or string.match(n, "Nameplate$") or string.match(n, "Name$") then
+			local key = `{where}|{n}`
+			if not seen[key] then
+				seen[key] = true
+				table.insert(blank, string.format('{"where":%s,"n":%s}', str(where), str(n)))
+			end
+		end
 	end
 	if type(v.text) == "string" and v.text ~= "" and type(v.w) == "number" and type(v.h) == "number" then
 		local font = v.font or "LuckiestGuy"
@@ -75,6 +87,42 @@ for _, c in Landscape.CAMPS do
 	walk(FarmProps.camp(c.kind, c.name, c.seed, season), `camp {c.name}`, 0)
 	walk(FarmProps.campPost(c.name, season), `camp post {c.name}`, 0)
 end
+
+-- The heists' landmarks (client/Reserve.landmark draws them through Farmland.make): the Meridian
+-- Reserve with The Hideout behind it, and the Diamond Exchange (Kegan, 2026-12-24: "I can still
+-- see default signage").
+-- A lettered face must face out into the open: a point just in front of its words inside another
+-- solid piece means the words face into the wall or plinth they're fixed to, and the players see
+-- the blank back (the Exchange's names, 2026-12-24). In the block's own frame (u, v, turned ry; y
+-- the piece's middle).
+local facing = {}
+local function faceCheck(list: { any }, where: string)
+	for _, s in list do
+		if type(s.text) == "string" and s.text ~= "" and not s.rx and not s.rz then
+			local ry = s.ry or 0
+			-- Farmland's front: the piece's -Z turned ry about up.
+			local fu, fv = -math.sin(ry), -math.cos(ry)
+			local pu, pv, py = s.u + fu * (s.d / 2 + 0.25), s.v + fv * (s.d / 2 + 0.25), s.y
+			for _, p in list do
+				if p ~= s and p.w and p.h and p.d and (p.t or 0) < 0.5 and not p.text and p.s == "Block" then
+					local c, sn = math.cos(-(p.ry or 0)), math.sin(-(p.ry or 0))
+					local du, dv = pu - p.u, pv - p.v
+					local lu, lv = du * c + dv * sn, -du * sn + dv * c
+					if math.abs(lu) < p.w / 2 and math.abs(lv) < p.d / 2 and math.abs(py - p.y) < p.h / 2 then
+						table.insert(facing, string.format('{"where":%s,"n":%s,"text":%s,"into":%s}', str(where), str(s.n), str(s.text), str(p.n or "Piece")))
+						break
+					end
+				end
+			end
+		end
+	end
+end
+local Reserve = require("../../src/shared/Reserve")
+local Exchange = require("../../src/shared/Exchange")
+walk(Reserve.pieces(), "Meridian Reserve", 0)
+walk(Exchange.pieces(), "Diamond Exchange", 0)
+faceCheck(Reserve.pieces(), "Meridian Reserve")
+faceCheck(Exchange.pieces(), "Diamond Exchange")
 
 -- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
@@ -141,4 +189,4 @@ board("Rat Joe crown room", "SLUDGECAT", 6.4, 1.6, true)
 board("Rat Joe vault", "SEWER KING", 12, 2.2, true)
 lettered("Rat Joe vault", "GusPage", "If you're reading this, you beat Joe. Don't be hard on him. He was only ever hungry. Gus", "PermanentMarker", 3.4 * 40, 2.5 * 40, 0)
 
-print(`\{"metrics":\{{table.concat(out, ",")}},"pieces":[{table.concat(pieces, ",")}]}`)
+print(`\{"metrics":\{{table.concat(out, ",")}},"pieces":[{table.concat(pieces, ",")}],"blank":[{table.concat(blank, ",")}],"facing":[{table.concat(facing, ",")}]}`)

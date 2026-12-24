@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Heists = require(Shared:WaitForChild("Heists")) :: any
 local Reserve = require(Shared:WaitForChild("Reserve")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 
 local Props = {}
 
@@ -63,8 +64,9 @@ local function ring(parent: Instance, name: string, cf: CFrame, r: number, thick
 	end
 end
 
--- A label on a part's front face.
-local function label(p: BasePart, text: string, color: string, face: Enum.NormalId?)
+-- A label on one face of a part (w x h studs): Luckiest Guy with a clear margin round it, its
+-- capitals in the middle (SignText.pad, SignText.mark), as client/Farmland letters signs.
+local function label(p: BasePart, text: string, color: string, face: Enum.NormalId?, w: number, h: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face or Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -77,6 +79,8 @@ local function label(p: BasePart, text: string, color: string, face: Enum.Normal
 	t.TextScaled = true
 	t.TextColor3 = Color3.fromHex(color)
 	t.FontFace = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+	SignText.pad(t, w * 40, h * 40, 0.2)
+	SignText.mark(t, "LuckiestGuy")
 	t.Parent = gui
 	gui.Parent = p
 end
@@ -120,10 +124,11 @@ function Props.board(parent: Instance): BasePart
 			part(m, "FrameKnob", "Ball", Vector3.new(0.7, 0.7, 0.7), base * CFrame.new(e * (B.w / 2 + 0.22), f * (B.h / 2 + 0.22), -0.2), "#c99a2e", Enum.Material.Metal)
 		end
 	end
-	-- The plaque over it with a gold bag on it.
+	-- A round trophy mount over it (dark wood in a gold rim, no lettering) with a gold bag on it.
 	local top = B.h / 2 + 1.3
-	part(m, "Plaque", "Block", Vector3.new(4.4, 1.6, 0.3), base * CFrame.new(0, top, -0.1), "#2b1d0e", Enum.Material.Wood)
-	part(m, "PlaqueEdge", "Block", Vector3.new(4.7, 0.18, 0.36), base * CFrame.new(0, top - 0.85, -0.1), GOLD, Enum.Material.Metal)
+	part(m, "Mount", "Cylinder", Vector3.new(0.3, 2.3, 2.3), base * CFrame.new(0, top, -0.1) * CFrame.Angles(0, HALF_PI, 0), "#2b1d0e", Enum.Material.Wood)
+	part(m, "MountRim", "Cylinder", Vector3.new(0.24, 2.6, 2.6), base * CFrame.new(0, top, -0.05) * CFrame.Angles(0, HALF_PI, 0), GOLD, Enum.Material.Metal)
+	part(m, "MountShelf", "Block", Vector3.new(1.9, 0.18, 0.7), base * CFrame.new(0, top - 0.6, -0.5), GOLD, Enum.Material.Metal)
 	local sack = part(m, "GoldBag", "Ball", Vector3.new(1.5, 1.3, 0.9), base * CFrame.new(0, top + 0.15, -0.6), GOLD, Enum.Material.Metal)
 	part(m, "GoldBagNeck", "Cylinder", Vector3.new(0.45, 0.6, 0.6), sack.CFrame * CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, HALF_PI), "#c99a2e", Enum.Material.Metal)
 	part(m, "GoldBagTie", "Cylinder", Vector3.new(0.12, 0.68, 0.68), sack.CFrame * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, HALF_PI), "#7a4f12", Enum.Material.Fabric)
@@ -168,9 +173,12 @@ function Props.drawBoard(face: BasePart, rows: { any })
 		title.Font = Enum.Font.LuckiestGuy
 		title.TextScaled = true
 		title.TextColor3 = Color3.fromHex("#ffd54a")
-		title.TextStrokeTransparency = 0
-		title.TextStrokeColor3 = Color3.fromHex("#2a1600")
 		title.Text = "💰 BIGGEST SCORE"
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromHex("#2a1600")
+		stroke.Parent = title
+		SignText.mark(title, "LuckiestGuy")
 		title.Parent = g
 		for i = 1, TOP do
 			local row = Instance.new("Frame")
@@ -191,9 +199,10 @@ function Props.drawBoard(face: BasePart, rows: { any })
 			name.Size = UDim2.new(1, -16, 0, 24)
 			name.FontFace = BOLD
 			name.TextScaled = true
-			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextXAlignment = Enum.TextXAlignment.Left -- signtext: a leaderboard's names line up on the left
 			name.TextColor3 = Color3.new(1, 1, 1)
 			name.Text = ""
+			SignText.mark(name)
 			name.Parent = row
 			local take = Instance.new("TextLabel")
 			take.Name = "Take"
@@ -202,7 +211,8 @@ function Props.drawBoard(face: BasePart, rows: { any })
 			take.Size = UDim2.new(1, -16, 0, 21)
 			take.Font = Enum.Font.LuckiestGuy
 			take.TextScaled = true
-			take.TextXAlignment = Enum.TextXAlignment.Left
+			take.TextXAlignment = Enum.TextXAlignment.Left -- signtext: a leaderboard's takes line up under the names
+			SignText.mark(take, "LuckiestGuy")
 			take.TextColor3 = Color3.fromHex("#ffd54a")
 			take.Text = ""
 			take.Parent = row
@@ -246,7 +256,7 @@ local function bag(parent: Instance, at: CFrame): Model
 	part(m, "Tie", "Cylinder", Vector3.new(0.18, 0.92, 0.92), at * CFrame.new(0, 1.0, 0) * CFrame.Angles(0, 0, HALF_PI), "#c9a46a", Enum.Material.Fabric)
 	part(m, "Top", "Ball", Vector3.new(0.9, 0.5, 0.9), at * CFrame.new(0, 1.45, 0), "#40513c", Enum.Material.Fabric)
 	local patch = part(m, "Patch", "Cylinder", Vector3.new(0.06, 0.95, 0.95), at * CFrame.new(0, 0.05, -1.02) * CFrame.Angles(0, HALF_PI, 0), GOLD, Enum.Material.Metal)
-	label(patch, "$", "#3a2a00", Enum.NormalId.Right)
+	label(patch, "$", "#3a2a00", Enum.NormalId.Right, 0.95, 0.95)
 	m.PrimaryPart = body
 	m.Parent = parent
 	return m
