@@ -220,6 +220,21 @@ function AfterDark.build(spot: any, parent: Instance, opts: { [string]: any }?):
 		end
 	end
 	local folk = {}
+	-- A solid invisible post round each person, so cars stop at them as at the show cars
+	-- (the figures' own parts don't collide; play-test 2026-12-24: the crowd stood in your car).
+	local function folkHit(cf: CFrame, parent: Instance)
+		local hit = Instance.new("Part")
+		hit.Name = "FolkHit"
+		hit.Shape = Enum.PartType.Cylinder
+		hit.Size = Vector3.new(6, 2.6, 2.6)
+		hit.CFrame = cf * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		hit.Anchored = true
+		hit.Transparency = 1
+		hit.CanQuery = false
+		hit.CanTouch = false
+		hit.CastShadow = false
+		hit.Parent = parent
+	end
 	if o.people ~= false then
 		local crowd = Instance.new("Model")
 		crowd.Name = "Crowd"
@@ -232,6 +247,7 @@ function AfterDark.build(spot: any, parent: Instance, opts: { [string]: any }?):
 			local cf = frame * CFrame.new(pp[1], 0, pp[2]) * CFrame.Angles(0, pp[3], 0)
 			local ok, f = pcall(QuestFolk.build, `afterdark:{spot.id}:{i}`, look, cf, crowd)
 			if ok and f then
+				folkHit(cf, crowd)
 				if look.hold then
 					pcall(QuestFolk.setHold, f, look.hold)
 				end
@@ -245,6 +261,7 @@ function AfterDark.build(spot: any, parent: Instance, opts: { [string]: any }?):
 		local cf = frame * CFrame.new(n.u, 0, n.v) * CFrame.Angles(0, n.turn, 0)
 		local ok, f = pcall(QuestFolk.build, "afterdark:nova", AD.LOOKS.nova, cf, model)
 		if ok and f then
+			folkHit(cf, model)
 			nova = f
 			table.insert(folk, f)
 			-- Talk to Nova (E): your Street Rep card (client/Popups/AfterDark).

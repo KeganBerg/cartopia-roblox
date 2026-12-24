@@ -205,10 +205,17 @@ local function carCard(box: Frame, w: number, h: number, paint: string?, glow: s
 		vp.Parent = panel
 	end
 	if swatch then
-		Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, d * 0.5 + 16, 0.5, 0), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.fromHex(swatch), ZIndex = 7, Parent = panel }, {
+		local sw = Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, d * 0.5 + 16, 0.5, 0), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Ui.WHITE, ZIndex = 7, Parent = panel }, {
 			Ui.round(),
 			Ui.stroke(4, Ui.WHITE),
 		})
+		-- (A chrome finish shines: a bright sweep across the colour, as the paint shop draws it.)
+		local base = Color3.fromHex(swatch)
+		local shine = base:Lerp(Color3.new(1, 1, 1), 0.7)
+		local g = Instance.new("UIGradient")
+		g.Rotation = 35
+		g.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, base), ColorSequenceKeypoint.new(0.42, shine), ColorSequenceKeypoint.new(0.58, base:Lerp(shine, 0.4)), ColorSequenceKeypoint.new(1, base) })
+		g.Parent = sw
 	end
 end
 

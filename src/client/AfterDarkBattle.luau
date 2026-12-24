@@ -96,7 +96,7 @@ end
 
 -- ---- The box, the sign and the waiting car --------------------------------------------------------
 
-local scene: { spot: string, model: Model, board: Frame?, car: Model?, owl: number? }? = nil
+local scene: { spot: string, model: Model, board: Frame?, car: Model?, owl: number?, bb: BillboardGui? }? = nil
 
 -- The sign's "tonight's best" rows from the server's board (workspace AfterDarkBoard).
 local function boardRows(): { { any } }
@@ -202,6 +202,7 @@ local function buildBox(parent: Instance, spot: any)
 	bb.Size = UDim2.fromOffset(240, 64)
 	bb.MaxDistance = 320
 	bb.LightInfluence = 0
+	bb.Name = "OwlBoxBillboard"
 	bb.Adornee = label
 	bb.Parent = label
 	Ui.text({ Text = "STOP HERE\nDRIFT BATTLE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
@@ -267,7 +268,7 @@ local function buildScene(spot: any)
 	buildBox(m, spot)
 	local board = buildSign(m, spot)
 	m.Parent = holder()
-	scene = { spot = spot.id, model = m, board = board }
+	scene = { spot = spot.id, model = m, board = board, bb = m:FindFirstChild("OwlBoxBillboard", true) :: BillboardGui? }
 end
 
 -- ---- The battle ---------------------------------------------------------------------------------
@@ -364,12 +365,16 @@ local function showCard(e: any)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 42), Parent = face }, "OK", "green", closeCard)
 	card = shadow
 	Motion.pop(shadow)
-	local mine = shadow
-	task.delay(if won then 7 else 10, function()
-		if card == mine then
-			closeCard()
-		end
-	end)
+	-- (A win's card stays until OK: its XP can level you up, and the Level Up card opens over it;
+	-- play-test 2026-12-24. A loss's goes by itself.)
+	if not won then
+		local mine = shadow
+		task.delay(10, function()
+			if card == mine then
+				closeCard()
+			end
+		end)
+	end
 end
 
 local WHY_NO = {
@@ -386,10 +391,28 @@ local WHY_CANCEL = {
 	dawn = "Dawn! The Night Owls have gone home",
 }
 
+-- No police chase while a battle's on, nor just after it (client/Police reads this): play-test
+-- 2026-12-24, busted on the street the moment a battle ended.
+local calmUntil = 0
+local function calm(on: boolean)
+	if on then
+		player:SetAttribute("AfterDarkBattle", true)
+		return
+	end
+	local mine = os.clock() + 6
+	calmUntil = mine
+	task.delay(6, function()
+		if calmUntil == mine and not battle then
+			player:SetAttribute("AfterDarkBattle", nil)
+		end
+	end)
+end
+
 local function endBattle()
 	if battle then
 		battle.ended = workspace:GetServerTimeNow()
 	end
+	calm(false)
 	closeHud()
 end
 
@@ -410,6 +433,7 @@ local function onEvent(e: any)
 				(require(script.Parent.CarDrive) :: any).place(CFrame.lookAt(at, at + Vector3.new(b.dx, 0, b.dz)))
 			end)
 		end
+		calm(true)
 		openHud(battle.owl)
 		sfx("unlock")
 	elseif e.op == "drift" then
@@ -427,6 +451,7 @@ local function onEvent(e: any)
 		sfx("lose")
 	elseif e.op == "cancel" then
 		battle = nil
+		calm(false)
 		closeHud()
 		toast(WHY_CANCEL[e.why] or "Battle off")
 		if e.why == "false" then
@@ -479,6 +504,17 @@ function Battle.start()
 		local bt = battle
 		local character = player.Character
 		local car = character and character:FindFirstChild("Car") :: Model?
+		-- The words over the box hide while you're at it or battling (they'd sit over your car
+		-- and your head title: play-test 2026-12-24).
+		if scene then
+			local bb = scene.bb
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local sp = AD.byId[scene.spot]
+			if bb and sp and sp.box then
+				local near = root ~= nil and (Vector2.new(root.Position.X, root.Position.Z) - Vector2.new(sp.box.x, sp.box.z)).Magnitude < 24
+				bb.Enabled = not near and bt == nil
+			end
+		end
 		if bt then
 			local t = now - bt.goAt
 			if hud then

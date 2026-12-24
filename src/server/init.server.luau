@@ -3006,7 +3006,7 @@ do
 			local paint = prize.paint and quest.story and not bundleOnly and (require(ReplicatedStorage.Shared.Story) :: any).paintById(prize.paint)
 			if paint then
 				local player = Players:GetPlayerByUserId(userId)
-				local uid = player and GetIn.riding(player)
+				local uid = player and GetIn.driven(player)
 				local race = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
 				uid = uid or (race and race.uid)
 				local cars = table.clone(change.cars or s.cars or {})
@@ -3430,7 +3430,7 @@ do
 	-- Into the car they're driving (else their race car): a change to that car's save entry.
 	local function onTheirCar(userId: number, s: any, change: { [string]: any }, edit: (any) -> boolean)
 		local player = Players:GetPlayerByUserId(userId)
-		local uid = player and GetIn.riding(player)
+		local uid = player and GetIn.driven(player)
 		local race = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
 		uid = uid or (race and race.uid)
 		local cars = table.clone(change.cars or s.cars or {})
@@ -5175,8 +5175,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "no such place"
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
-			-- (Meridian Arena opens with Meridian; so does the After Dark meet.)
-			local gate = if arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" or arg == "afterdark" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			-- (Meridian Arena opens with Meridian. The After Dark meet's GO always takes you: its card
+			-- is how a new player finds it, and nothing else on the card says where Meridian is;
+			-- play-test 2026-12-24.)
+			local gate = if arg == "afterdark" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end

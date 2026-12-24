@@ -89,6 +89,10 @@ local function build(car: any, player: Player?): Model?
 	end
 	-- Which car it is, for the driver's own view of it (client/CarDrive turns its wheels).
 	m:SetAttribute("Model", car.model)
+	-- (Which of the player's cars it is, however it was handed over: GetIn.driven.)
+	if type(car.uid) == "string" then
+		m:SetAttribute("CarUid", car.uid)
+	end
 	-- Its PI (upgrades and mods included), which sets its top speed and pull (shared/CarFeel.tune).
 	pcall(function()
 		local def = data.carDef(car.model)
@@ -152,11 +156,23 @@ function GetIn.forget(player: Player)
 	riding[player] = nil
 end
 
+-- The uid of the player's own car they're driving now, however they got it: got in on foot,
+-- called, or handed over by DRIVE or a warp (init.server carFor, which doesn't mark riding).
+function GetIn.driven(player: Player): string?
+	if riding[player] then
+		return riding[player]
+	end
+	local character = player.Character
+	local m = character and character:FindFirstChild("Car")
+	local uid = m and m:GetAttribute("CarUid")
+	return if type(uid) == "string" then uid else nil
+end
+
 -- The car they're driving built again (a new paint job from a prize: shared/Story's Cruz Orange),
 -- when it's still that car.
 function GetIn.rebuild(player: Player, car: any)
 	local character = player.Character
-	if not character or riding[player] ~= car.uid or not character:FindFirstChild("Car") then
+	if not character or GetIn.driven(player) ~= car.uid or not character:FindFirstChild("Car") then
 		return
 	end
 	local ok, fresh = pcall(build, car, player)
