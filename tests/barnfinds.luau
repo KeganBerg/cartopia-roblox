@@ -416,4 +416,28 @@ return function(test)
 		assert(#paid == 6 and fulls == 1, "six paid, one full week")
 		assert(s:record(9).total == 6, "six in all")
 	end)
+	test("barns: no car twice in a week while its rarity has another", function()
+		local counts = { common = 0, scarce = 0, rare = 0 }
+		for w = Barn.VARIED_FROM, Barn.VARIED_FROM + 199 do
+			local seen: { [string]: number } = {}
+			local per: { [string]: number } = {}
+			for i = 1, Barn.BARNS do
+				local slot = Barn.slots(w)[i]
+				seen[slot.model] = (seen[slot.model] or 0) + 1
+				per[slot.rarity] = (per[slot.rarity] or 0) + 1
+				counts[slot.rarity] += 1
+			end
+			for id, k in seen do
+				local r
+				for rr, list in Barn.CARS do
+					if table.find(list, id) then
+						r = rr
+					end
+				end
+				assert(k == 1 or per[r] > #Barn.CARS[r], `week {w}: {id} {k} times`)
+			end
+		end
+		-- The rarity odds are unchanged (50/35/15 over 1,000 barns, within a few points).
+		assert(math.abs(counts.common / 1000 - 0.5) < 0.06 and math.abs(counts.rare / 1000 - 0.15) < 0.04, `odds {counts.common} {counts.scarce} {counts.rare}`)
+	end)
 end

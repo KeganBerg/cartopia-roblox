@@ -500,6 +500,23 @@ local function groundAt(x: number, y: number, z: number): number?
 	return if hit then hit.Position.Y else nil
 end
 
+-- A driven car's frame this frame (front +Z, at the wheels). The car is welded round the avatar
+-- and has no PrimaryPart, so its own pivot stays where it was spawned: go by the avatar's root,
+-- the way server/Drive placed it (feet, turned to face the same way).
+local function carPivot(car: Model): CFrame
+	if car.PrimaryPart then
+		return car:GetPivot()
+	end
+	local character = car.Parent
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root then
+		return car:GetPivot()
+	end
+	local hip = if humanoid then humanoid.HipHeight else 2
+	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + hip), 0) * CFrame.Angles(0, math.pi, 0)
+end
+
 -- One player's towed car, behind their car this frame: dragged along on its bar like a trailer.
 local function stepTow(p: Player, model: string, car: Model)
 	local t = tows[p]
@@ -522,7 +539,7 @@ local function stepTow(p: Player, model: string, car: Model)
 	if tw.of ~= car or not tw.rear then
 		-- The car's back bumper, low, in its pivot's frame (a car model faces +Z): from its parts'
 		-- corners, once per car.
-		local pivot = car:GetPivot()
+		local pivot = carPivot(car)
 		local back, low = math.huge, math.huge
 		for _, d in car:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -537,9 +554,9 @@ local function stepTow(p: Player, model: string, car: Model)
 		tw.rear = CFrame.new(0, (if low < math.huge then low else 0) + 1.1, (if back < math.huge then back else -6) - 0.2)
 		tw.of = car
 	end
-	local hitch = (car:GetPivot() * (tw.rear :: CFrame)).Position
+	local hitch = (carPivot(car) * (tw.rear :: CFrame)).Position
 	-- (A car model's front is its +Z; LookVector is its -Z, so it points backwards.)
-	local back = car:GetPivot().LookVector * Vector3.new(1, 0, 1)
+	local back = carPivot(car).LookVector * Vector3.new(1, 0, 1)
 	local reach = tw.len / 2 + BAR
 	local at = tw.at
 	if not at or (Vector3.new(hitch.X, 0, hitch.Z) - Vector3.new(at.X, 0, at.Z)).Magnitude > reach + 25 then
@@ -856,7 +873,7 @@ function BarnFinds.start(ctx: any, on: { found: (any) -> (), home: (any) -> () }
 			local car = p.Character and p.Character:FindFirstChild("Car")
 			local driving = p:GetAttribute("Driving") == true
 			if tw == w and slotI and model and car and car:IsA("Model") and driving then
-				local far = eye and (car:GetPivot().Position - eye).Magnitude > 700
+				local far = eye and (carPivot(car).Position - eye).Magnitude > 700
 				if far then
 					dropTow(p)
 				else
