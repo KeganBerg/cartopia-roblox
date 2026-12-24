@@ -97,42 +97,46 @@ end
 
 -- ---- The sign ---------------------------------------------------------------------------------
 
--- A board with words on its front (cf's -Z face), in a dark timber frame, the words in Luckiest
--- Guy with a dark outline and centred by their capitals (shared/SignText).
+-- A board with words on both faces, in a dark timber frame (thinner than the board, so both
+-- faces stand proud of it), the words in Luckiest Guy with a dark outline and centred by their
+-- capitals (shared/SignText). One board with a SurfaceGui on its Front and one on its Back: the
+-- Studio play-test (2026-12-24) found the road side of two back-to-back boards drawn blank.
 local function signBoard(parent: Instance, name: string, cf: CFrame, w: number, h: number, text: string, face: Color3, ink: Color3, stroke: Color3): Part
-	part(parent, name .. "Frame", Vector3.new(w + 0.7, h + 0.7, 0.45), cf * CFrame.new(0, 0, 0.12), WOOD_DARK, { Material = M.Wood, CastShadow = true })
+	part(parent, name .. "Frame", Vector3.new(w + 0.7, h + 0.7, 0.3), cf, WOOD_DARK, { Material = M.Wood, CastShadow = true })
 	local board = part(parent, name, Vector3.new(w, h, 0.4), cf, face, { Material = M.WoodPlanks })
-	-- Corner bolts on the frame.
+	-- Corner bolts on the frame, both sides.
 	for _, sx in { -1, 1 } do
 		for _, sy in { -1, 1 } do
-			cyl(parent, name .. "Bolt", 0.22, 0.12, cf * CFrame.new(sx * (w / 2 + 0.17), sy * (h / 2 + 0.17), -0.12) * CFrame.Angles(0, math.pi / 2, 0), IRON, { Material = M.Metal })
+			cyl(parent, name .. "Bolt", 0.22, 0.42, cf * CFrame.new(sx * (w / 2 + 0.17), sy * (h / 2 + 0.17), 0) * CFrame.Angles(0, math.pi / 2, 0), IRON, { Material = M.Metal })
 		end
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Words"
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = FishingDeck.PPS
-	gui.LightInfluence = 0.4
-	gui.Parent = board
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Text = text
-	label.Font = Enum.Font.LuckiestGuy
-	label.TextScaled = true
-	label.TextColor3 = ink
-	label.TextStrokeTransparency = 1
-	label.Parent = gui
-	local line = SignText.outline(h * FishingDeck.PPS, 6)
-	local outline = Instance.new("UIStroke")
-	outline.Color = stroke
-	outline.Thickness = line
-	outline.LineJoinMode = Enum.LineJoinMode.Round
-	outline.Parent = label
-	SignText.pad(label, w * FishingDeck.PPS, h * FishingDeck.PPS, nil, line)
-	SignText.centre(label, "LuckiestGuy")
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = if side == Enum.NormalId.Front then "Words" else "WordsBack"
+		gui.Face = side
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = FishingDeck.PPS
+		gui.LightInfluence = 0.4
+		gui.Parent = board
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = text
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextColor3 = ink
+		label.TextStrokeTransparency = 1
+		label.Parent = gui
+		local line = SignText.outline(h * FishingDeck.PPS, 6)
+		local outline = Instance.new("UIStroke")
+		outline.Color = stroke
+		outline.Thickness = line
+		outline.LineJoinMode = Enum.LineJoinMode.Round
+		outline.Parent = label
+		SignText.pad(label, w * FishingDeck.PPS, h * FishingDeck.PPS, nil, line)
+		SignText.centre(label, "LuckiestGuy")
+	end
 	return board
 end
 
@@ -406,8 +410,7 @@ function FishingDeck.build(parent: Instance, season: string?): Model
 		end
 	end
 	local face = hex("#f6e2b8")
-	signBoard(m, "FishingSign", CFrame.lookAt(Vector3.new(archX + 0.12, signY, D.z), Vector3.new(archX + 10, signY, D.z)), SIGN_W, SIGN_H, "LAKESIDE FISHING", face, hex("#ffffff"), hex("#1e3a5c"))
-	signBoard(m, "FishingSignBack", CFrame.lookAt(Vector3.new(archX - 0.12, signY, D.z), Vector3.new(archX - 10, signY, D.z)), SIGN_W, SIGN_H, "LAKESIDE FISHING", face, hex("#ffffff"), hex("#1e3a5c"))
+	signBoard(m, "FishingSign", CFrame.lookAt(Vector3.new(archX, signY, D.z), Vector3.new(archX + 10, signY, D.z)), SIGN_W, SIGN_H, "LAKESIDE FISHING", face, hex("#ffffff"), hex("#1e3a5c"))
 	-- A carved fish over the beam.
 	local fishC = hex("#5fb8d8")
 	egg(m, "ArchFish", Vector3.new(0.35, 1.3, 2.6), CFrame.new(archX, top + ARCH + 1.1, D.z), fishC, { CastShadow = true })

@@ -493,18 +493,44 @@ end
 local function junk(c: Ctx)
 	local kind = c.look.kind
 	if kind == "boot" then
-		local leather, sole = hex("#5d4030"), hex("#2b211b")
-		local b = basic(c.m, "Body", Vector3.new(0.3, 0.5, 0.26) * c.L, at(c, 0, 0.12, -0.12), leather, M.Leather)
+		-- A worn leather work boot: round shaft and ankle, capped toe, stitched welt, laces through
+		-- brass eyelets, a pull tab, weed caught on it.
+		local leather, dark, sole = hex("#5d4030"), hex("#3e2a1f"), hex("#2b211b")
+		local brass, lace = hex("#b8913a"), hex("#c8b89a")
+		local b = cyl(c.m, "Body", 0.3 * c.L, 0.44 * c.L, at(c, 0, 0.15, -0.13, UP), leather, M.Leather)
 		c.m.PrimaryPart = b
-		egg(c.m, "Toe", Vector3.new(0.3, 0.26, 0.42) * c.L, at(c, 0, -0.08, 0.12), leather, M.Leather)
-		basic(c.m, "Foot", Vector3.new(0.3, 0.24, 0.4) * c.L, at(c, 0, -0.1, -0.04), leather, M.Leather)
-		basic(c.m, "Sole", Vector3.new(0.32, 0.06, 0.66) * c.L, at(c, 0, -0.24, 0.02), sole, M.Rubber)
-		basic(c.m, "Heel", Vector3.new(0.32, 0.1, 0.16) * c.L, at(c, 0, -0.27, -0.2), sole, M.Rubber)
-		basic(c.m, "Cuff", Vector3.new(0.33, 0.06, 0.29) * c.L, at(c, 0, 0.38, -0.12), hex("#3e2a1f"), M.Leather)
+		egg(c.m, "Ankle", Vector3.new(0.3, 0.3, 0.36) * c.L, at(c, 0, -0.06, -0.09), leather, M.Leather)
+		egg(c.m, "Heel", Vector3.new(0.29, 0.26, 0.24) * c.L, at(c, 0, -0.12, -0.17), leather, M.Leather)
+		egg(c.m, "Toe", Vector3.new(0.3, 0.24, 0.42) * c.L, at(c, 0, -0.11, 0.12), leather, M.Leather)
+		egg(c.m, "ToeCap", Vector3.new(0.31, 0.2, 0.24) * c.L, at(c, 0, -0.13, 0.23), dark, M.Leather)
+		basic(c.m, "Welt", Vector3.new(0.33, 0.03, 0.56) * c.L, at(c, 0, -0.205, 0.0), hex("#7a5a40"), M.Leather)
+		egg(c.m, "WeltToe", Vector3.new(0.33, 0.03, 0.2) * c.L, at(c, 0, -0.205, 0.27), hex("#7a5a40"), M.Leather)
+		basic(c.m, "Sole", Vector3.new(0.32, 0.06, 0.56) * c.L, at(c, 0, -0.245, -0.01), sole, M.Rubber)
+		egg(c.m, "SoleToe", Vector3.new(0.32, 0.06, 0.22) * c.L, at(c, 0, -0.245, 0.27), sole, M.Rubber)
+		basic(c.m, "HeelBlock", Vector3.new(0.3, 0.1, 0.15) * c.L, at(c, 0, -0.3, -0.2), sole, M.Rubber)
 		for k = 0, 3 do
-			basic(c.m, "Lace", Vector3.new(0.2, 0.012, 0.02) * c.L, at(c, 0, 0.0 + k * 0.08, 0.02 - k * 0.02, CFrame.Angles(0.5, 0, 0)), hex("#c8b89a"))
+			basic(c.m, "Tread", Vector3.new(0.3, 0.02, 0.025) * c.L, at(c, 0, -0.28, 0.12 - k * 0.07), hex("#1c1612"), M.Rubber)
 		end
+		-- The tongue and the lacing up the front.
+		basic(c.m, "Tongue", Vector3.new(0.13, 0.36, 0.03) * c.L, at(c, 0, 0.12, 0.025, CFrame.Angles(-0.12, 0, 0)), hex("#6b4a37"), M.Leather)
+		for k = 0, 4 do
+			local y, z = -0.02 + k * 0.08, 0.04 - k * 0.012
+			for _, sx in { -1, 1 } do
+				cyl(c.m, "Eyelet", 0.035 * c.L, 0.015 * c.L, at(c, sx * 0.085, y, z, CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, 0)), brass, M.Metal)
+			end
+			basic(c.m, "Lace", Vector3.new(0.19, 0.012, 0.02) * c.L, at(c, 0, y + 0.02, z + 0.012, CFrame.Angles(0, 0, if k % 2 == 0 then 0.35 else -0.35)), lace)
+		end
+		egg(c.m, "Bow", Vector3.new(0.12, 0.04, 0.05) * c.L, at(c, 0, 0.36, 0.0), lace)
+		-- The top: a padded collar and a pull tab at the back.
+		cyl(c.m, "Cuff", 0.32 * c.L, 0.06 * c.L, at(c, 0, 0.38, -0.13, UP), dark, M.Leather)
+		basic(c.m, "PullTab", Vector3.new(0.06, 0.12, 0.02) * c.L, at(c, 0, 0.42, -0.29), dark, M.Leather)
+		-- A stitched seam down the side, and a worn scuff.
+		for _, sx in { -1, 1 } do
+			basic(c.m, "Seam", Vector3.new(0.012, 0.34, 0.012) * c.L, at(c, sx * 0.152, 0.12, -0.13), hex("#d8c7a6"))
+		end
+		egg(c.m, "Scuff", Vector3.new(0.02, 0.08, 0.12) * c.L, at(c, 0.148, -0.08, 0.1), hex("#8a6a50"), M.Leather)
 		egg(c.m, "Weed", Vector3.new(0.05, 0.3, 0.12) * c.L, at(c, 0.14, 0.3, -0.18, CFrame.Angles(0.3, 0, 0.4)), hex("#4f8a3a"))
+		egg(c.m, "Weed", Vector3.new(0.04, 0.2, 0.09) * c.L, at(c, -0.12, 0.05, 0.1, CFrame.Angles(-0.2, 0, -0.5)), hex("#5f9a45"))
 	elseif kind == "can" then
 		local b = cyl(c.m, "Body", 0.3 * c.L, 0.5 * c.L, at(c, 0, 0, 0, UP), hex("#c0c6cc"), M.Metal)
 		c.m.PrimaryPart = b

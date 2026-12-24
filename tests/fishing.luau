@@ -65,6 +65,9 @@ local function make(opts)
 			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
 			return true
 		end,
+		boost = opts.boost and function(_, kind)
+			return opts.boost[kind] or 1
+		end or nil,
 		title = function(_, title)
 			table.insert(t.titles, title)
 		end,
@@ -237,6 +240,17 @@ return function(test)
 		-- Landing again pays nothing.
 		local again = t.server:land(1, true)
 		assert(again == nil and #t.paid == 1, "no second pay")
+	end)
+
+	test("fishing: a 2x boost shows on the card (the server pays base, Boosts doubles it)", function()
+		local t = make({ boost = { coins = 2, xp = 2 } })
+		atPete(t)
+		t.server:rod(1)
+		atMark(t)
+		local got = catchOne(t, { 0.5, 0.3, 0.1, 0.5 })
+		assert(got and got.rarity == "common", "a Common")
+		assert(t.paid[1].coins == 40 and t.paid[1].xp == 5, "pays the base (Boosts doubles visitorPrize)")
+		assert(got.coins == 80 and got.xp == 10, `the card shows what landed ({got.coins}, {got.xp})`)
 	end)
 
 	test("fishing: hooking too soon or too late loses it; reeling too fast is refused", function()

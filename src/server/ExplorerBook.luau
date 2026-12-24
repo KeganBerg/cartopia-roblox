@@ -205,9 +205,11 @@ function ExplorerBook.check(self: ExplorerBook, userId: number, facts: any): any
 	local all = { places = places, quests = facts.quests, keys = facts.keys, ranks = facts.ranks, flags = rec.flags }
 	local now = self.now()
 	local newPages = {}
+	local quiet = false
 	for id in Book.found(all) do
 		if not rec.pages[id] then
 			rec.pages[id] = now
+			quiet = true
 			-- (A free chapter's page, a Fish Book fish, is kept but gets no NEW PAGE card: the catch
 			-- card already showed it.)
 			local p = Book.get(id)
@@ -249,6 +251,11 @@ function ExplorerBook.check(self: ExplorerBook, userId: number, facts: any): any
 		end
 	end
 	if #newPages == 0 and coins == 0 and gems == 0 and #prizes == 0 then
+		-- Only free-chapter pages (Fish Book fish): still saved and shown in the book, with no
+		-- card (Studio play-test 2026-12-24: returning nil here left them unsaved and unshown).
+		if quiet then
+			return { pages = {}, coins = 0, gems = 0, prizes = {}, quiet = true }
+		end
 		return nil
 	end
 	return { pages = newPages, coins = coins, gems = gems, prizes = prizes }
@@ -442,7 +449,10 @@ function ExplorerBook.start(remotes: Instance, mods: Mods): ExplorerBook
 							end
 						end
 						local got = self:check(uid, factsOf(player))
-						if got then
+						if got and got.quiet then
+							soon(uid)
+							show(player)
+						elseif got then
 							soon(uid)
 							show(player)
 							notes += 1

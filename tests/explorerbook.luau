@@ -364,7 +364,9 @@ return function(test)
 		local first = Fishing.fishAt("lake")[1]
 		s:flag(9, Fishing.flag(first.id))
 		local got = s:check(9, {})
-		assert(got == nil or (#got.pages == 0 and got.coins == 0), "no card, no coins")
+		-- Something changed (so the book's saved and shown), but quietly: no card, no coins.
+		assert(got and got.quiet and #got.pages == 0 and got.coins == 0, "a quiet change: no card, no coins")
+		assert(s:check(9, {}) == nil, "and nothing the second time")
 		assert(#paid == 0, "nothing paid")
 		local rec = s.recs[9]
 		assert(rec.pages["fish:" .. first.id], "the page is kept")
