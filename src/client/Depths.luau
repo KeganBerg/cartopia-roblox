@@ -41,6 +41,7 @@ local LOOKS = {
 	{ ambient = Color3.fromHex("#6a8a83"), brightness = 0, exposure = 0, bloom = 0.15, threshold = 1.9, saturation = -0.04, contrast = 0.12, fog = Color3.fromHex("#0e1a17"), fogStart = 50, fogEnd = 200, diffuse = 0.3, specular = 0 },
 	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.15, threshold = 1.9, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
 	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.2, threshold = 1.9, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#837eae"), brightness = 0, exposure = 0, bloom = 0.25, threshold = 1.9, saturation = 0.02, contrast = 0.12, fog = Color3.fromHex("#14102a"), fogStart = 50, fogEnd = 210, diffuse = 0.3, specular = 0 },
 }
 -- (Darkness: the light pulled right down, only your lantern.)
 local DARK = { ambient = Color3.fromHex("#2a2620"), brightness = 0, exposure = -0.3, bloom = 0.3, threshold = 1.9, saturation = -0.1, contrast = 0.1, fog = Color3.fromHex("#050403"), fogStart = 10, fogEnd = 60, specular = 0 }

@@ -26,6 +26,7 @@ end
 
 local Cata = shared("Catacombs")
 local Depths = shared("Depths")
+local Worlds = shared("DepthsWorlds")
 local put, frame, hash, shade = Cata.put, Cata.frame, Cata.hash, Cata.shade
 
 local Look = {}
@@ -194,12 +195,22 @@ end
 -- The dressing of each world: the walls, the ceiling, the corners.
 
 local function torchAt(out: { Piece }, fl: any, f: Frame, a: number, y: number)
+	local world = Worlds[fl.theme.key]
+	if world then
+		world.sconce(out, f, a, y)
+		return
+	end
 	Cata.torch(out, f, a, y, nil, 18)
 	-- (Each world's own fire colour on the flame's light.)
 	local p = out[#out]
 	if p.light then
 		p.light.colour = fl.theme.torch
 	end
+end
+
+-- How much of a world's own dressing a floor gets: all of it up to 7 rooms, thinning after.
+local function fullness(fl: any): number
+	return math.clamp((13.5 - #fl.rooms) / 6, 0.25, 1)
 end
 
 local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: number)
@@ -238,6 +249,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 		end
 	end
 	local key = th.key
+	local world = Worlds[key]
 	if key == "bone" then
 		-- The ossuary's walls: banks of bone ends, a ledge of skulls, long bones along the top.
 		for k, r in runs do
@@ -252,7 +264,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 			Cata.boneWall(out, g, rl, 9.4, seed * 7 + k, rl > 9 and (seed + k) % 2 == 0)
 		end
 	else
-		if not pit then
+		if not pit and not world then
 			-- A plinth along the foot, in runs between the doors.
 			for _, r in runs do
 				put(out, f, "Plinth", "Block", (r[1] + r[2]) / 2, 0.45, 0.2, r[2] - r[1], 0.9, 0.4, shade(th.trim, 0.9), th.wallM, { fine = r[2] - r[1] < 8 })
@@ -266,6 +278,10 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 				continue
 			end
 			local foot = if pit then PIT else 0
+			if world then
+				world.pilaster(out, th, f, pa, foot, H, hash(seed, k, 3))
+				continue
+			end
 			put(out, f, "Pilaster", "Block", pa, (foot + H) / 2, 0.35, 1.8, H - foot, 0.7, th.trim, th.wallM, { solid = true })
 			put(out, f, "PilasterCap", "Block", pa, H - 0.5, 0.55, 2.4, 0.6, 1.1, shade(th.trim, 1.12), th.wallM, { fine = true })
 			put(out, f, "PilasterBase", "Block", pa, foot + 0.6, 0.55, 2.4, 1.2, 1.1, shade(th.trim, 0.9), th.wallM, { fine = true })
@@ -277,7 +293,9 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 				continue
 			end
 			local r = hash(seed, k, 1)
-			if key == "crypt" then
+			if world then
+				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl))
+			elseif key == "crypt" then
 				if r < 0.5 then
 					-- Burial niches: dark recesses, a skull and bones on each sill.
 					for q = 0, 1 do
@@ -347,7 +365,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 		end
 	end
 	-- Cobwebs in the upper corner (not in the Inferno's heat).
-	if key ~= "inferno" and hash(seed, si, 7) < 0.6 then
+	if key ~= "inferno" and not world and hash(seed, si, 7) < 0.6 then
 		put(out, f, "Cobweb", "Block", -len / 2 + 1.1, H - 1.1, 1.1, 3, 2.2, 0.04, "#d8d2c6", "SmoothPlastic", { ry = -math.pi / 4, t = 0.7, fine = true })
 	end
 end
@@ -356,16 +374,20 @@ end
 local function dressRoom(out: { Piece }, fl: any, rm: any)
 	local th = fl.theme
 	local key = th.key
+	local world = Worlds[key]
 	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
 	local seed = fl.seed % 100000 + rm.id * 31
+	if world and rm.kind ~= "guardian" then
+		world.ceiling(out, th, rm, seed, H, Y, fullness(fl))
+	end
 	local alongX = w < d
 	local span = if alongX then w else d
 	local run = if alongX then d else w
 	local nb = math.floor(run / 9)
 	for k = 1, nb - 1 do
 		local t = (if alongX then rm.z0 else rm.x0) + k * run / nb
-		local bc = if key == "dungeon" then "#3b2a1c" else shade(th.trim, 1.05)
-		local bm = if key == "dungeon" then "WoodPlanks" else th.wallM
+		local bc = if key == "dungeon" then "#3b2a1c" elseif world then world.beam else shade(th.trim, 1.05)
+		local bm = if key == "dungeon" then "WoodPlanks" elseif world then world.beamM else th.wallM
 		if alongX then
 			put(out, F0, "Beam", "Block", rm.cx, H - 0.6, t, span, 1.2, 1.2, bc, bm, {})
 		else
@@ -377,7 +399,7 @@ local function dressRoom(out: { Piece }, fl: any, rm: any)
 		local nx, nz = math.max(1, math.round(w / 28)), math.max(1, math.round(d / 28))
 		for i = 1, nx do
 			for j = 1, nz do
-				put(out, F0, "RoomFill", "Block", rm.x0 + (i - 0.5) * w / nx, 9, rm.z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.fill, range = 24, brightness = if key == "bone" then 0.6 else 0.8 } })
+				put(out, F0, "RoomFill", "Block", rm.x0 + (i - 0.5) * w / nx, 9, rm.z0 + (j - 0.5) * d / nz, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.fill, range = 24, brightness = if world then world.fill elseif key == "bone" then 0.6 else 0.8 } })
 			end
 		end
 	end
@@ -413,7 +435,15 @@ local function dressRoom(out: { Piece }, fl: any, rm: any)
 		end
 		local r = hash(seed, c, 31)
 		local cf = frame(cn[1], Y, cn[2], 0)
-		if key == "dungeon" and r < 0.55 then
+		if world then
+			local tight = false
+			for _, list in { fl.urns, fl.chests } do
+				for _, u in list do
+					tight = tight or (u.x - cn[1]) ^ 2 + (u.z - cn[2]) ^ 2 < 25
+				end
+			end
+			world.corner(out, th, cn[1], Y, cn[2], if cn[1] < rm.cx then 0.707 else -0.707, if cn[2] < rm.cz then 0.707 else -0.707, r, seed * 7 + c, tight)
+		elseif key == "dungeon" and r < 0.55 then
 			Cata.barrel(out, cf, 0, 0, 2.6, seed + c)
 			Cata.barrel(out, cf, 1.9 * (if cn[1] < rm.cx then 1 else -1), 0, 2.2, seed + c + 7)
 			Cata.crate(out, cf, 0.2, 0, 2.2 * (if cn[2] < rm.cz then 1 else -1), 1.8, r * 2)
@@ -441,7 +471,9 @@ local function pitBed(out: { Piece }, fl: any, rm: any, x0: number, x1: number, 
 	local w, d = x1 - x0, z1 - z0
 	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 	local area = w * d
-	if th.pit == "bones" then
+	if Worlds[th.key] then
+		Worlds[th.key].pit(out, th, x0, x1, z0, z1, seed, Y + PIT)
+	elseif th.pit == "bones" then
 		-- Heaps of the dead: mounds of old bone, skulls and long bones on them.
 		local n = math.clamp(math.floor(area / 160), 3, 9)
 		for k = 1, n do
@@ -503,6 +535,7 @@ end
 -- each edge and piers under it to the pit's floor.
 local function walkway(out: { Piece }, fl: any, line: { { number } }, plain: boolean?)
 	local th = fl.theme
+	local world = Worlds[th.key]
 	for q = 1, #line - 1 do
 		local a, b = line[q], line[q + 1]
 		local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -512,7 +545,11 @@ local function walkway(out: { Piece }, fl: any, line: { { number } }, plain: boo
 		end
 		dx, dz = dx / len, dz / len
 		local f = along((a[1] + b[1]) / 2, (a[2] + b[2]) / 2, dx, dz)
-		put(out, f, "Walk", "Block", 0, -0.6, 0, WALK_W, 1.2, len + WALK_W, th.floor, th.floorM, { solid = true })
+		put(out, f, "Walk", "Block", 0, -0.6, 0, WALK_W, 1.2, len + WALK_W, if world then world.deck else th.floor, if world then world.deckM else th.floorM, { solid = true })
+		if world then
+			world.walk(out, th, f, len, WALK_W, PIT, len + WALK_W)
+			continue
+		end
 		put(out, f, "WalkUnder", "Block", 0, -1.5, 0, WALK_W - 1, 0.6, len + WALK_W - 1, shade(th.floor, 0.75), th.floorM, {})
 		for _, e in { -1, 1 } do
 			put(out, f, "Kerb", "Block", e * (WALK_W / 2 - 0.2), 0.08, 0, 0.4, 0.16, len + WALK_W - 0.4, shade(th.trim, 1.1), th.wallM, { fine = true })
@@ -645,6 +682,8 @@ local function hop(out: { Piece }, fl: any, h: any)
 			put(out, f, "Crack", "Block", math.cos(a) * 0.6, 0.01, math.sin(a) * 0.6, 1.4, 0.03, 0.1, "#1a1612", "SmoothPlastic", { ry = -a })
 		end
 		tagFrom(out, from, `crumble:{h.id}`)
+	elseif Worlds[th.key] then
+		Worlds[th.key].stone(out, th, f, h.w, PIT, math.floor(h.x * 7 + h.z))
 	else
 		put(out, f, "Moss", "Block", 0.6, 0.01, -0.5, 1.4, 0.03, 1, "#2c3f28", "Grass", { t = 0.2, fine = true })
 	end
@@ -1318,7 +1357,7 @@ function Look.pieces(fl: any): { Piece }
 		urn(out, u)
 	end
 	Cata.finishPieces(out)
-	Cata.boostLights(fl.theme.id, out)
+	Cata.boostLights(if Worlds[fl.theme.key] then Worlds[fl.theme.key].level else fl.theme.id, out)
 	return out
 end
 

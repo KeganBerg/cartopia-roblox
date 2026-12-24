@@ -429,7 +429,7 @@ return function(test)
 	-- Floors that, between them, have every trap, puzzle, twist and guardian.
 	local function pickFloors()
 		local want = {}
-		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4" } do
+		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4", "theme:5" } do
 			want[k] = true
 		end
 		local picked = {}
@@ -443,7 +443,7 @@ return function(test)
 			end
 			return ks
 		end
-		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 } } do
+		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 }, { 777, 21 }, { 777, 24 } } do
 			local fl = D.floor(f[1], f[2], 3)
 			table.insert(picked, { f[1], f[2], 3 })
 			for _, k in has(fl) do
@@ -724,6 +724,35 @@ return function(test)
 						local bx, bz = D.blockTile(pz, pz.plate[1], pz.plate[2])
 						assert(D.roomAt(fl, bx, bz), "the block's plate isn't in the room")
 					end
+				end
+			end
+		end
+	end)
+
+	test("depths: Crystal Hollows (floors 21-25): crystals in every room, light enough for phones", function()
+		for seed = 1, 6 do
+			for _, n in { 21, 23, 24, 25 } do
+				local fl = D.floor(seed * 911 + 3, n, 2)
+				assert(fl.theme.key == "crystal", `floor {n} is {fl.theme.name}`)
+				local pieces = Look.pieces(fl)
+				local coarse, lit = 0, 0
+				local inRoom = {}
+				for _, p in pieces do
+					coarse += if p.fine then 0 else 1
+					lit += if p.light then 1 else 0
+					if p.n == "Crystal" then
+						assert(not p.solid, "a solid crystal")
+						local rm = D.roomAt(fl, p.x, p.z)
+						if rm then
+							inRoom[rm.id] = (inRoom[rm.id] or 0) + 1
+						end
+					end
+				end
+				local name = `seed {seed * 911 + 3} floor {n}`
+				assert(#pieces < 5800 and coarse < 3500, `{name}: {#pieces} pieces, {coarse} on phones`)
+				assert(lit < 170, `{name}: {lit} lights`)
+				for _, rm in fl.rooms do
+					assert(rm.kind == "guardian" or (inRoom[rm.id] or 0) >= 12, `{name}: only {inRoom[rm.id] or 0} crystals in the {rm.kind} room`)
 				end
 			end
 		end

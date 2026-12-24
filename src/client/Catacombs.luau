@@ -300,6 +300,9 @@ local function make(p: any): BasePart
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
+	elseif p.s == "Corner" then
+		-- (Its point over its +X, -Z corner: four round a middle make a pyramid.)
+		part = Instance.new("CornerWedgePart")
 	else
 		local q = Instance.new("Part")
 		if p.s == "Cylinder" then

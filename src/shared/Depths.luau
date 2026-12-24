@@ -251,12 +251,16 @@ Depths.THEMES = {
 	{ id = 2, key = "crypt", name = "Drowned Crypts", floor = "#5a5448", floorM = "Slate", wall = "#4d4a40", wallM = "Limestone", ceil = "#2e2c26", trim = "#3f3c34", pit = "water", torch = "#9fe0d0", fill = "#7fa89f" },
 	{ id = 3, key = "dungeon", name = "The Dungeons", floor = "#4a4640", floorM = "Pavement", wall = "#55504a", wallM = "Brick", ceil = "#26231f", trim = "#46423c", pit = "spikes", torch = "#ff9a3c", fill = "#b09070" },
 	{ id = 4, key = "inferno", name = "Inferno", floor = "#33261f", floorM = "Rock", wall = "#2a1e1b", wallM = "Rock", ceil = "#1b1312", trim = "#3a2a24", pit = "lava", torch = "#ff7a2a", fill = "#d07050" },
+	-- (From here on the Depths' own worlds: shared/DepthsWorlds dresses them.)
+	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
 } :: { Theme }
 
--- The world floor n is in (by fives, round the four looks for now).
+-- The world floor n is in: a new one every five floors, then round again (without the Bone Halls:
+-- their carved walls on a deep floor's twelve rooms are more than a phone should draw).
 function Depths.themeOf(n: number): Theme
-	local band = math.floor((math.max(1, n) - 1) / 5) % #Depths.THEMES
-	return Depths.THEMES[band + 1]
+	local band = math.floor((math.max(1, n) - 1) / 5)
+	local count = #Depths.THEMES
+	return Depths.THEMES[if band < count then band + 1 else (band - count) % (count - 1) + 2]
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -817,7 +821,7 @@ local function addPit(fl: Floor, rm: any, kind: string)
 end
 
 -- The pit's catch name by the world's look.
-local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava" }
+local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals" }
 
 function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 	local n = fl.n
@@ -1511,6 +1515,7 @@ Depths.CAUGHT = {
 	fire = "Burnt!",
 	guard = "The guard caught you!",
 	lava = "Into the lava!",
+	crystals = "You fell onto the crystals!",
 	blade = "Cut down by a swinging blade!",
 	rock = "Crushed by a falling rock!",
 	colossus = "The Bone Colossus caught you!",
