@@ -2934,6 +2934,27 @@ do
 			elseif prize.car then
 				warn(`[Cartopia] side quest car {prize.car} isn't in the game's cars`)
 			end
+			-- A story chapter's paint (Cruz Orange): put on the car they're driving (else their
+			-- race car) for free, as the prize card shows it; open at the paint shop after too.
+			local paint = prize.paint and quest.story and not bundleOnly and (require(ReplicatedStorage.Shared.Story) :: any).paintById(prize.paint)
+			if paint then
+				local player = Players:GetPlayerByUserId(userId)
+				local uid = player and GetIn.riding(player)
+				local race = (require(Game.raceCar) :: any).raceCarOf(s.cars or {}, s.raceCar)
+				uid = uid or (race and race.uid)
+				local cars = table.clone(change.cars or s.cars or {})
+				for k, c in cars do
+					if c.uid == uid then
+						local n = table.clone(c)
+						n.color = paint.color
+						cars[k] = n
+						change.cars = cars
+						if player then
+							task.defer(GetIn.rebuild, player, n)
+						end
+					end
+				end
+			end
 			gameStore.setState(change)
 			-- (A story chapter's prize has its own card: client/Popups/Story.)
 			if not prize.aura and not (quest.story and quest.prize) then

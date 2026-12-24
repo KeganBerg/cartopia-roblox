@@ -1588,7 +1588,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		end
 		local n = #q.steps
 		if step == 0 then
-			if q.giver and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z) then
+			if q.giver and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.

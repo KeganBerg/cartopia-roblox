@@ -157,6 +157,13 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 						end
 					end
 				end)
+				-- (The server paints the car you're driving, else your race car: one already in
+				-- the colour is the one it painted.)
+				for _, c in s.cars or {} do
+					if string.lower(c.color or "") == string.lower(p.color) then
+						model = c.model
+					end
+				end
 				model = model or (s.cars and s.cars[1] and s.cars[1].model)
 				local cw, chh = math.min(w, 360), h - 8
 				local panel = Ui.new("Frame", { Name = "PaintCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(cw, chh), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
