@@ -177,7 +177,7 @@ function Cards.descend(info: { [string]: any }, go: (fromCamp: boolean) -> ())
 	if camp > 0 then
 		local w1 = 116
 		local w2 = W - 48 - w1 - 12
-		Kit.button(face, `FLOOR {camp + 1}`, -(w1 + 12) / 2, y, w2, 58, "green", function()
+		Kit.button(face, `START FLOOR {camp + 1}`, -(w1 + 12) / 2, y, w2, 58, "green", function()
 			close()
 			go(true)
 		end, 28)
