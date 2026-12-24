@@ -8,7 +8,8 @@
 --   deck, deckM (its walkways' slab), beam, beamM (its ceiling's beams), fill (its rooms' soft light)
 --   sconce(out, f, a, y)            the light on each wall (and either side of a stair's arch)
 --   pilaster(out, th, f, a, foot, top, r)
---   wall(out, th, f, a, r, pit, seed, quiet)   one bay of a wall (quiet: only its plain rock, so
+--   wall(out, th, f, a, r, pit, seed, quiet, lamp)   one bay of a wall (lamp: how far along from
+--                                   the bay's middle the wall's lamp hangs; quiet: only its plain rock, so
 --                                   the biggest floors stay light on phones)
 --   ceiling(out, th, rm, seed, H, Y, full)   full: 1, less on a floor of many rooms
 --   corner(out, th, x, z, ix, iz, r, seed, tight)   (ix, iz) the way into the room;
@@ -20,6 +21,8 @@
 -- Crystal Hollows: violet rock grown through with glowing crystals, split geodes in the walls,
 -- bridges of crystal over chasms full of them, and what the miners left.
 -- The Fungal Deep: earth and roots, giant glowing mushrooms, plank bridges over a mire, spores.
+-- The Clockwork Vaults: brass and iron, gears that turn (a piece's `spin`: about which axle, how
+-- fast), pipes, boilers and clocks, iron bridges over the works.
 
 local function shared(name: string): any
 	local env = (getfenv(1) :: any)
@@ -600,8 +603,347 @@ function Fungal.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number
 	put(out, f, "StoneGills", "Cylinder", 0, -1.42, 0, 0.12, w * 1.05, w * 1.05, hue.glow, "Neon", { rz = HALF_PI, t = 0.2 })
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- The Clockwork Vaults: brass and dark iron, gears turning in the walls, over the floors and down
+-- in the pits, pipes with gauges and valve wheels, boilers breathing steam, clocks telling a time
+-- of their own.
+
+local BRASS, BRASS_PALE, BRASS_DARK = "#b98a3e", "#e0b863", "#7d5a28"
+local COPPER, STEEL, SOOT = "#b9794f", "#7d7a74", "#211c17"
+-- Each gear's metal: its teeth and spokes, its body.
+local METALS = {
+	{ c = BRASS, body = BRASS_DARK },
+	{ c = "#8b8780", body = "#4e4a45" },
+	{ c = COPPER, body = "#6e3f26" },
+}
+local MODULE = 0.52 -- studs of radius per pair of teeth: gears cut alike mesh
+
+local function gearR(teeth: number): number
+	return teeth * MODULE / 2
+end
+
+-- A gear lying across m's upright (its axle), centred on (x, y, z), `thick` through. `at` is where
+-- one of its teeth points (radians from m's x, turning from x toward -z), `rate` how fast it turns
+-- (radians a second; client/Depths turns the pieces with a `spin`). Its teeth are bars right across
+-- it, so an even number of them.
+local function gear(out: { Piece }, x: number, y: number, z: number, m: Mat, teeth: number, at: number, rate: number, thick: number, metal: any, o: any?)
+	local R = gearR(teeth)
+	local fine = o and o.fine
+	local up = mul(m, ypr(0, 0, HALF_PI))
+	local spin = if rate ~= 0 then { x = x, y = y, z = z, ax = m[2], ay = m[5], az = m[8], rate = rate } else nil
+	local function disc(n: string, ly: number, tall: number, wide: number, c: string, mat: string)
+		local p = putIn(out, x, y, z, m, n, "Cylinder", 0, ly, 0, tall, wide, wide, c, mat, { fine = fine })
+		p.r = up
+	end
+	local n = teeth / 2
+	local wide = R * math.pi / teeth * 0.92
+	for k = 0, n - 1 do
+		-- (Each bar a hair thinner than the last, so no two faces fight.)
+		putIn(out, x, y, z, m, "GearTooth", "Block", 0, 0, 0, R * 2 + 0.36, thick * (0.8 - 0.012 * k), wide, metal.c, "Metal", { spin = spin, fine = fine }, at + k * math.pi / n)
+	end
+	disc("GearBody", 0, thick, R * 1.72, metal.c, "Metal")
+	if teeth >= 14 then
+		-- Its face cut back between a rim and spokes.
+		disc("GearWell", 0, thick + 0.04, R * 1.4, shade(metal.body, 0.6), "Metal")
+		local spokes = if teeth >= 20 then 3 else 2
+		for k = 0, spokes - 1 do
+			putIn(out, x, y, z, m, "GearSpoke", "Block", 0, 0, 0, R * 1.42, thick + 0.12 + 0.02 * k, R * 0.17, metal.c, "Metal", { spin = spin, fine = fine }, at + k * math.pi / spokes)
+		end
+	end
+	fine = fine or teeth < 12
+	disc("GearHub", 0, thick + 0.3, R * (if teeth >= 14 then 0.44 else 0.7), metal.body, "Metal")
+	putIn(out, x, y, z, m, "GearNut", "Block", 0, 0, 0, R * 0.2 + 0.14, thick + 0.5, R * 0.2 + 0.14, BRASS_PALE, "Metal", { spin = spin, fine = true }, at)
+end
+
+-- A second gear meshed with the first, `dir` round from it: where its middle is, where its teeth
+-- point and how fast it turns.
+local function meshed(m: Mat, x: number, y: number, z: number, teeth: number, at: number, rate: number, teeth2: number, dir: number): (number, number, number, number, number)
+	local d = gearR(teeth) + gearR(teeth2) + 0.02
+	local lx, lz = math.cos(dir) * d, -math.sin(dir) * d
+	local u = ((dir - at) / (2 * math.pi / teeth)) % 1
+	return x + m[1] * lx + m[3] * lz, y + m[4] * lx + m[6] * lz, z + m[7] * lx + m[9] * lz, dir + math.pi - (0.5 - u) * 2 * math.pi / teeth2, -rate * teeth / teeth2
+end
+
+-- Steam breathing out of a spot.
+local function steam(out: { Piece }, f: Frame, a: number, y: number, l: number)
+	put(out, f, "Steam", "Block", a, y, l, 0.4, 0.2, 0.4, "#e8e2d6", "SmoothPlastic", { t = 1, fx = "steam" })
+end
+
+-- A pressure gauge on the wall: a brass case, a pale dial with its red mark, a needle.
+local function gauge(out: { Piece }, f: Frame, a: number, y: number, l: number, w: number, turn: number)
+	put(out, f, "GaugeCase", "Cylinder", a, y, l, 0.4, w, w, BRASS, "Metal", { ry = HALF_PI })
+	put(out, f, "GaugeDial", "Cylinder", a, y, l + 0.19, 0.06, w * 0.8, w * 0.8, "#efe6cf", "SmoothPlastic", { ry = HALF_PI })
+	put(out, f, "GaugeMark", "Block", a + w * 0.24, y + w * 0.16, l + 0.225, w * 0.08, w * 0.2, 0.02, "#c23a2a", "SmoothPlastic", { rz = -0.95, fine = true })
+	put(out, f, "GaugeNeedle", "Block", a + math.sin(turn) * w * 0.12, y + math.cos(turn) * w * 0.12, l + 0.235, w * 0.06, w * 0.38, 0.03, "#1c1814", "SmoothPlastic", { rz = -turn })
+	put(out, f, "GaugePin", "Cylinder", a, y, l + 0.24, 0.08, w * 0.13, w * 0.13, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+end
+
+-- A valve wheel facing out of the wall.
+local function valve(out: { Piece }, f: Frame, a: number, y: number, l: number, w: number)
+	put(out, f, "ValveStem", "Cylinder", a, y, l - 0.2, 0.7, 0.2, 0.2, STEEL, "Metal", { ry = HALF_PI })
+	put(out, f, "ValveRim", "Cylinder", a, y, l + 0.1, 0.2, w, w, "#a8362a", "Metal", { ry = HALF_PI })
+	put(out, f, "ValveWell", "Cylinder", a, y, l + 0.1, 0.22, w * 0.74, w * 0.74, SOOT, "Metal", { ry = HALF_PI })
+	for k = 0, 1 do
+		put(out, f, "ValveSpoke", "Block", a, y, l + 0.1, w * 0.9, w * 0.12, 0.26 + 0.01 * k, "#c2483a", "Metal", { rz = k * HALF_PI + 0.5 })
+	end
+	put(out, f, "ValveCap", "Ball", a, y, l + 0.14, 0.3, 0.3, 0.26, BRASS_PALE, "Metal", { fine = true })
+end
+
+-- A boiler standing on the floor: a banded copper drum on iron feet, a dome, a fire behind its door.
+local function boiler(out: { Piece }, f: Frame, a: number, l: number, w: number, h: number, light: number)
+	put(out, f, "BoilerBase", "Cylinder", a, 0.35, l, 0.7, w * 1.1, w * 1.1, SOOT, "Metal", { rz = HALF_PI })
+	put(out, f, "Boiler", "Cylinder", a, 0.7 + h / 2, l, h, w, w, COPPER, "Metal", { rz = HALF_PI, solid = true })
+	put(out, f, "BoilerDome", "Ball", a, 0.7 + h, l, w * 0.98, w * 0.7, w * 0.98, shade(COPPER, 1.14), "Metal", {})
+	for k = 0, 2 do
+		put(out, f, "BoilerBand", "Cylinder", a, 0.95 + k * (h - 0.5) / 2, l, 0.24, w * 1.05, w * 1.05, BRASS, "Metal", { rz = HALF_PI, fine = k == 1 })
+	end
+	-- The fire door, a grate glowing.
+	local face = l + w / 2
+	put(out, f, "FireDoor", "Block", a, 1.75, face - 0.08, w * 0.5, 1.3, 0.36, SOOT, "Metal", {})
+	put(out, f, "FireGlow", "Block", a, 1.75, face + 0.06, w * 0.38, 0.95, 0.12, "#ff8a2e", "Neon", { t = 0.1, light = { colour = "#ff9a4a", range = light, brightness = 0.9 } })
+	for k = -1, 1 do
+		put(out, f, "FireBar", "Block", a + k * w * 0.11, 1.75, face + 0.13, 0.1, 1, 0.08, SOOT, "Metal", { fine = k ~= 0 })
+	end
+	gauge(out, f, a, 0.7 + h * 0.72, face - 0.06, w * 0.34, 0.6)
+	put(out, f, "BoilerStack", "Cylinder", a, 0.7 + h + w * 0.35 + 0.7, l, 1.6, w * 0.26, w * 0.26, BRASS_DARK, "Metal", { rz = HALF_PI })
+	put(out, f, "BoilerStackLip", "Cylinder", a, 0.7 + h + w * 0.35 + 1.5, l, 0.2, w * 0.36, w * 0.36, BRASS, "Metal", { rz = HALF_PI })
+	steam(out, f, a, 0.7 + h + w * 0.35 + 1.7, l)
+end
+
+local Clockwork: { [string]: any } = { level = 3, deck = "#6d6256", deckM = "DiamondPlate", beam = "#3d342b", beamM = "Metal", fill = 1.2 }
+
+-- A lamp: a glass globe caged in brass on a curling pipe.
+function Clockwork.sconce(out: { Piece }, f: Frame, a: number, y: number)
+	put(out, f, "LampPlate", "Cylinder", a, y - 0.7, 0.1, 0.2, 1.1, 1.1, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+	put(out, f, "LampPipe", "Cylinder", a, y - 0.7, 0.6, 1.1, 0.26, 0.26, BRASS, "Metal", { ry = HALF_PI })
+	put(out, f, "LampElbow", "Ball", a, y - 0.7, 1.15, 0.4, 0.4, 0.4, BRASS, "Metal", { fine = true })
+	put(out, f, "LampCup", "Cylinder", a, y - 0.4, 1.15, 0.4, 0.8, 0.8, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "LampGlobe", "Ball", a, y + 0.2, 1.15, 1.1, 1.2, 1.1, "#ffe2a8", "Glass", { t = 0.45 })
+	put(out, f, "LampCore", "Ball", a, y + 0.15, 1.15, 0.5, 0.66, 0.5, "#ffca70", "Neon", { light = { colour = "#ffd08a", range = 15, brightness = 0.95 } })
+	for k = 0, 1 do
+		put(out, f, "LampCage", "Block", a, y + 0.2, 1.15, 1.16, 1.26, 0.07, BRASS_DARK, "Metal", { ry = k * HALF_PI + 0.78, t = 0.72, fine = true })
+	end
+	put(out, f, "LampCap", "Cylinder", a, y + 0.8, 1.15, 0.16, 0.6, 0.6, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "LampTip", "Ball", a, y + 0.94, 1.15, 0.24, 0.3, 0.24, BRASS_PALE, "Metal", { fine = true })
+end
+
+-- Two pipes up an iron channel in place of a dressed pilaster, collars where they join.
+function Clockwork.pilaster(out: { Piece }, th: any, f: Frame, a: number, foot: number, top: number, r: number)
+	put(out, f, "Pilaster", "Block", a, (foot + top) / 2, 0.2, 2.2, top - foot, 0.4, th.trim, "Metal", { solid = true })
+	local seed = math.floor(r * 9973)
+	for q = 0, 1 do
+		local pa, w = a - 0.45 + q * 1.05, if q == 0 then 0.85 else 0.55
+		put(out, f, "Pipe", "Cylinder", pa, (foot + top) / 2, 0.75, top - foot, w, w, if q == 0 then COPPER else BRASS, "Metal", { rz = HALF_PI, fine = q == 1 })
+		for k = 0, 2 do
+			put(out, f, "PipeCollar", "Cylinder", pa, foot + 0.5 + k * (top - foot - 1) / 2 + q * (if k == 1 then 1.3 else 0), 0.75, 0.42, w + 0.36, w + 0.36, if q == 0 then BRASS else STEEL, "Metal", { rz = HALF_PI, fine = q == 1 or k == 1 })
+		end
+	end
+	if r < 0.45 then
+		valve(out, f, a - 0.45, 4.4 + r * 2, 1.4, 1.5)
+	elseif r < 0.7 then
+		gauge(out, f, a - 0.45, 5.4, 1.25, 1.3, (hash(seed, 1, 2) - 0.5) * 3)
+	end
+end
+
+function Clockwork.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pit: boolean, seed: number, quiet: boolean, lamp: number)
+	-- Riveted plate along the wall, a brass band over it.
+	local y0 = if pit then 0.4 else 0
+	put(out, f, "WallPlate", "Block", a, y0 + 1.6, 0.1, 8.6, 3.2, 0.2, shade(th.trim, 0.95 + 0.14 * hash(seed, 1, 1)), "Metal", {})
+	put(out, f, "WallBand", "Block", a, y0 + 3.3, 0.16, 8.7, 0.28, 0.32, BRASS_DARK, "Metal", { fine = quiet })
+	for k = 0, if quiet then 1 else 5 do
+		put(out, f, "Rivet", "Ball", a - 3.9 + (k % 3) * 3.9, y0 + (if quiet then 1.6 elseif k < 3 then 0.4 else 2.8), 0.2, 0.26, 0.26, 0.16, BRASS, "Metal", { fine = true })
+	end
+	if quiet then
+		return
+	end
+	local face = outOf(f, 0, 0)
+	if r < 0.4 then
+		-- A train of gears: a great one, and two it drives, turning on an iron back.
+		local metal = 1 + seed % 3
+		local rate = 0.35 * (if seed % 2 == 0 then 1 else -1)
+		local n = 14
+		-- (Its upper gear on the side away from the wall's lamp.)
+		local e = if lamp > 0 then -1 else 1
+		local x, y, z = spot(f, a - 0.7 * e, if math.abs(lamp) < 1.2 then 5.2 else 6.2, 0.55)
+		put(out, f, "GearBack", "Block", a, 7.2, 0.08, 7.4, 8, 0.16, SOOT, "Metal", {})
+		put(out, f, "GearBackRim", "Block", a, 11.2, 0.14, 7.7, 0.3, 0.28, BRASS_DARK, "Metal", {})
+		gear(out, x, y, z, face, n, 0, rate, 0.55, METALS[metal])
+		for k = 0, 1 do
+			local up = if k == 0 then 1.05 else -0.6
+			local teeth = if k == 0 then 8 else 6
+			local x2, y2, z2, at2, r2 = meshed(face, x, y, z, n, 0, rate, teeth, if e > 0 then up else math.pi - up)
+			gear(out, x2, y2, z2, face, teeth, at2, r2, 0.5, METALS[(metal + k) % 3 + 1])
+		end
+	elseif r < 0.62 then
+		-- A clock taller than you, its pendulum long stopped, its hands not.
+		a -= math.clamp(4.2 - math.abs(lamp), 0, 1.2) * math.sign(lamp)
+		local x, y, z = spot(f, a, 8.6, 0.3)
+		put(out, f, "ClockRim", "Cylinder", a, 8.6, 0.2, 0.4, 6.4, 6.4, BRASS, "Metal", { ry = HALF_PI })
+		put(out, f, "ClockRimInner", "Cylinder", a, 8.6, 0.24, 0.42, 5.7, 5.7, BRASS_DARK, "Metal", { ry = HALF_PI, fine = true })
+		put(out, f, "ClockFace", "Cylinder", a, 8.6, 0.27, 0.44, 5.4, 5.4, "#f3e3bb", "SmoothPlastic", { ry = HALF_PI, light = { colour = "#ffdca0", range = 11, brightness = 0.7 } })
+		for k = 0, 11 do
+			local t = k * math.pi / 6
+			local long = k % 3 == 0
+			put(out, f, "ClockMark", "Block", a + math.sin(t) * 2.25, 8.6 + math.cos(t) * 2.25, 0.5, if long then 0.28 else 0.14, if long then 0.75 else 0.5, 0.06, "#2a2018", "SmoothPlastic", { rz = -t, fine = not long })
+		end
+		local at = hash(seed, 3, 3) * 6
+		for k = 0, 1 do
+			local long = if k == 0 then 2.1 else 1.35
+			local t = at + k * 2.3
+			put(out, f, "ClockHand", "Block", a + math.sin(t) * long * 0.4, 8.6 + math.cos(t) * long * 0.4, 0.56 + 0.05 * k, 0.2 + 0.08 * k, long, 0.05, "#1c1510", "Metal", { rz = -t, spin = { x = x, y = y, z = z, ax = face[2], ay = face[5], az = face[8], rate = if k == 0 then -0.5 else -0.042 } })
+		end
+		put(out, f, "ClockBoss", "Cylinder", a, 8.6, 0.6, 0.2, 0.6, 0.6, BRASS_PALE, "Metal", { ry = HALF_PI })
+	elseif r < 0.82 or pit then
+		-- Pipes along the wall, a valve and gauges to watch them by, a joint that leaks steam.
+		for k = 0, 2 do
+			local y, w = 6.4 + k * 1.5, 0.75 - 0.14 * k
+			put(out, f, "Pipe", "Cylinder", a, y, 0.6, 8.6, w, w, if k == 1 then BRASS else COPPER, "Metal", { fine = k == 2 })
+			for q = 0, 1 do
+				put(out, f, "PipeCollar", "Cylinder", a + (q - 0.5) * (5.4 - k), y, 0.6, 0.4, w + 0.32, w + 0.32, if k == 1 then STEEL else BRASS, "Metal", { fine = k == 2 })
+			end
+		end
+		put(out, f, "PipeRiser", "Cylinder", a + 1.7, 10.4, 0.6, 2.2, 0.4, 0.4, BRASS, "Metal", { rz = HALF_PI })
+		gauge(out, f, a + 1.7, 11.8, 0.75, 1.7, (hash(seed, 1, 2) - 0.5) * 3)
+		gauge(out, f, a - 0.4, 10.9, 0.3, 1.2, (hash(seed, 2, 2) - 0.5) * 3)
+		valve(out, f, a - 1.2, 6.4, 1.3, 1.7)
+		steam(out, f, a + 2.7, 7.9, 0.9)
+	else
+		-- A boiler against the wall, piped into it.
+		boiler(out, f, a, 1.7, 2.8, 4.4, 13)
+		put(out, f, "BoilerPipe", "Cylinder", a + 1.9, 3.6, 0.9, 1.4, 0.5, 0.5, BRASS, "Metal", {})
+		put(out, f, "BoilerPipe", "Cylinder", a + 2.5, 6.4, 0.9, 6, 0.5, 0.5, BRASS, "Metal", { rz = HALF_PI })
+		put(out, f, "BoilerElbow", "Ball", a + 2.5, 3.6, 0.9, 0.66, 0.66, 0.66, BRASS_DARK, "Metal", {})
+		put(out, f, "BoilerElbow", "Ball", a + 2.5, 9.4, 0.9, 0.66, 0.66, 0.66, BRASS_DARK, "Metal", {})
+		put(out, f, "BoilerPipe", "Cylinder", a + 2.5, 9.4, 0.4, 1, 0.5, 0.5, BRASS, "Metal", { ry = HALF_PI })
+	end
+end
+
+-- Gears lying flat under the ceiling on their shafts, close in to the walls.
+function Clockwork.ceiling(out: { Piece }, th: any, rm: any, seed: number, H: number, Y: number, full: number)
+	local w, d = rm.x1 - rm.x0, rm.z1 - rm.z0
+	local n = math.clamp(math.floor((w + d) / 24 * full), 1, 3)
+	local flat = ypr(0, 0, 0)
+	for k = 1, n do
+		local side = (k + seed) % 4
+		local t = 0.2 + 0.6 * hash(seed, k, 41)
+		local inn = 5
+		local x = if side == 0 then rm.x0 + inn elseif side == 1 then rm.x1 - inn else rm.x0 + t * w
+		local z = if side == 2 then rm.z0 + inn elseif side == 3 then rm.z1 - inn else rm.z0 + t * d
+		local f = frame(x, Y, z, 0)
+		local rate = 0.3 * (if k % 2 == 0 then 1 else -1)
+		put(out, f, "CeilingShaft", "Cylinder", 0, H - 1.1, 0, 2.4, 0.5, 0.5, STEEL, "Metal", { rz = HALF_PI, fine = k > 1 or full < 0.6 })
+		put(out, f, "CeilingBoss", "Cylinder", 0, H - 0.2, 0, 0.4, 1.8, 1.8, BRASS_DARK, "Metal", { rz = HALF_PI, fine = k > 1 or full < 0.6 })
+		gear(out, x, Y + H - 2, z, flat, 14, 0, rate, 0.5, METALS[(seed + k) % 3 + 1], { fine = k > 1 or full < 0.6 })
+	end
+end
+
+function Clockwork.corner(out: { Piece }, th: any, x: number, y: number, z: number, ix: number, iz: number, r: number, seed: number, tight: boolean)
+	local f = frame(x, y, z, math.atan2(ix, iz))
+	if tight then
+		-- (An urn or a chest stands here: two spare gears leaning right back in the corner.)
+		for k = 0, 1 do
+			local wx, wy, wz = spot(f, (k - 0.5) * 1.3, gearR(10 - k * 2) + 0.05, -1.7 + k * 0.5)
+			gear(out, wx, wy, wz, outOf(f, 0.2, 0), 10 - k * 2, k * 0.3, 0, 0.4, METALS[(seed + k) % 3 + 1], { fine = k == 0 })
+		end
+	elseif r < 0.5 then
+		-- An engine: a flywheel between two iron stands, its piston in a brass cylinder.
+		local m = mul(ypr(f.yaw, 0, 0), ypr(HALF_PI, HALF_PI, 0)) -- (its axle across the corner)
+		f = frame(x + ix * 1.2, y, z + iz * 1.2, f.yaw)
+		put(out, f, "EngineBed", "Block", 0, 0.3, 0, 3.4, 0.6, 5.2, SOOT, "Metal", { solid = true })
+		put(out, f, "EngineBedTrim", "Block", 0, 0.62, 0, 3.5, 0.12, 5.3, BRASS_DARK, "Metal", {})
+		for _, e in { -1, 1 } do
+			for q = -1, 1, 2 do
+				put(out, f, "EngineLeg", "Block", e * 0.9, 2.35, -0.3 + q * 0.7, 0.35, 3.7, 0.4, th.trim, "Metal", { rx = -q * 0.36 })
+			end
+			put(out, f, "EngineBearing", "Cylinder", e * 0.9, 4.1, -0.3, 0.5, 0.95, 0.95, BRASS, "Metal", {})
+		end
+		put(out, f, "EngineAxle", "Cylinder", 0, 4.1, -0.3, 2.7, 0.4, 0.4, STEEL, "Metal", {})
+		local wx, wy, wz = spot(f, 0, 4.1, -0.3)
+		gear(out, wx, wy, wz, m, 14, 0, 0.9, 0.6, METALS[1])
+		put(out, f, "EngineCylinder", "Cylinder", 1.35, 1.5, 1.7, 2, 1.1, 1.1, COPPER, "Metal", { ry = HALF_PI })
+		for _, e in { -1, 1 } do
+			put(out, f, "EngineCylinderEnd", "Cylinder", 1.35, 1.5, 1.7 + e, 0.24, 1.4, 1.4, BRASS, "Metal", { ry = HALF_PI })
+		end
+		put(out, f, "EngineRod", "Cylinder", 1.35, 2.6, 0.3, 3, 0.22, 0.22, STEEL, "Metal", { ry = HALF_PI, rz = 0.72 })
+		put(out, f, "EngineFoot", "Block", 1.35, 0.8, 1.7, 0.8, 0.5, 1.4, SOOT, "Metal", {})
+		steam(out, f, 1.35, 2.2, 2.5)
+	elseif r < 0.8 then
+		boiler(out, f, 0, -0.6, 3.2, 4.8, 14)
+	else
+		-- Spare parts: a crate of small gears, a big one leaning on it, a coil of pipe.
+		Cata.crate(out, f, 0, 0, -0.4, 2.6, 0.2)
+		for k = 0, 2 do
+			local wx, wy, wz = spot(f, -0.6 + k * 0.6, 2.7 + 0.12 * k, -0.4 + (k % 2) * 0.4)
+			gear(out, wx, wy, wz, ypr(k * 1.3, 0.3 + 0.2 * k, 0), 6, k, 0, 0.3, METALS[k + 1])
+		end
+		local wx, wy, wz = spot(f, 0.6, gearR(14) + 0.1, 1.5)
+		gear(out, wx, wy, wz, outOf(f, 0.24, 0), 14, 0.1, 0, 0.45, METALS[2])
+		put(out, f, "SparePipe", "Cylinder", -2.2, 0.4, 0.2, 3.6, 0.6, 0.6, COPPER, "Metal", { ry = 1.2 })
+		put(out, f, "SparePipe", "Cylinder", -2.7, 0.35, 0.4, 3, 0.5, 0.5, BRASS, "Metal", { ry = 1.35 })
+	end
+end
+
+-- The works under the bridges: great gears turning flat in the dark, lamps burning low among them.
+function Clockwork.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+	local w, d = x1 - x0, z1 - z0
+	put(out, frame(0, 0, 0, 0), "PitOil", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#15110d", "SmoothPlastic", {})
+	local flat = ypr(0, 0, 0)
+	-- Trains of them: each drives the next, wandering across the pit at one height.
+	local n = math.clamp(math.floor(w * d / 330), 2, 3)
+	for k = 1, n do
+		local teeth = 18
+		local R = gearR(teeth)
+		local px = x0 + R + 1 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * math.max(0, w - 2 * R - 2)
+		local pz = z0 + R + 1 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * math.max(0, d - 2 * R - 2)
+		local y = floorY + 1 + k * 1.15
+		local rate = 0.22 * (if k % 2 == 0 then 1 else -1)
+		put(out, frame(px, floorY, pz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 1.5, 1.5, STEEL, "Metal", { rz = HALF_PI })
+		gear(out, px, y, pz, flat, teeth, 0, rate, 0.8, METALS[(k + seed) % 3 + 1])
+		-- (Toward the pit's middle, so it stays inside.)
+		local dir = math.atan2(-((z0 + z1) / 2 - pz), (x0 + x1) / 2 - px) + (hash(seed, k, 6) - 0.5)
+		local qx, qy, qz, at, r2 = meshed(flat, px, y, pz, teeth, 0, rate, 12, dir)
+		put(out, frame(qx, floorY, qz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 0.9, 0.9, STEEL, "Metal", { rz = HALF_PI, fine = true })
+		gear(out, qx, qy, qz, flat, 12, at, r2, 0.7, METALS[(k + seed + 1) % 3 + 1])
+	end
+	for k = 0, 1 do
+		local px, pz = x0 + (0.25 + 0.5 * k) * w, z0 + (0.3 + 0.4 * hash(seed, k, 9)) * d
+		local f = frame(px, floorY, pz, 0)
+		put(out, f, "PitLamp", "Ball", 0, 0.9, 0, 1.1, 1.3, 1.1, "#ffb45a", "Neon", { t = 0.1, light = { colour = "#ff9a48", range = 20, brightness = 1 } })
+		put(out, f, "PitLampFoot", "Cylinder", 0, 0.25, 0, 0.5, 1.5, 1.5, BRASS_DARK, "Metal", { rz = HALF_PI })
+		steam(out, f, 1.5, 0.4, 1.5)
+	end
+end
+
+-- A bridge of iron plate: brass girders along it, a lattice under it, standing on brass columns.
+function Clockwork.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
+	for _, e in { -1, 1 } do
+		put(out, f, "GirderTop", "Block", e * (W / 2 - 0.15), 0.06, 0, 0.42, 0.2, L - 0.3, BRASS, "Metal", {})
+		put(out, f, "GirderFoot", "Block", e * (W / 2 - 0.4), -2.3, 0, 0.5, 0.3, L - 1.4, BRASS_DARK, "Metal", {})
+		local nb = math.max(2, math.floor(L / 3.4))
+		for k = 0, nb - 1 do
+			put(out, f, "GirderBrace", "Block", e * (W / 2 - 0.4), -1.72, -L / 2 + (k + 0.5) * L / nb, 0.2, 0.22, L / nb * 0.98, th.trim, "Metal", { rx = if k % 2 == 0 then 0.42 else -0.42, fine = true })
+		end
+	end
+	local np = math.max(1, math.floor(len / 9))
+	for k = if joined then 1 else 0, np do
+		local l = -len / 2 + k * len / np
+		put(out, f, "Column", "Cylinder", 0, (pitY - 1.2) / 2, l, -pitY - 1.2, 1.7, 1.7, STEEL, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnSleeve", "Cylinder", 0, pitY + 1.6, l, 3.2, 2.6, 2.6, COPPER, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnCollar", "Cylinder", 0, pitY + 3.2, l, 0.4, 3, 3, BRASS, "Metal", { rz = HALF_PI })
+		put(out, f, "ColumnHead", "Cylinder", 0, -1.5, l, 0.6, 3, 3, BRASS, "Metal", { rz = HALF_PI })
+	end
+end
+
+-- A stepping stone: the head of a great piston, a gear round it under its lip.
+function Clockwork.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
+	put(out, f, "PistonLip", "Cylinder", 0, -0.75, 0, 0.5, w * 1.36, w * 1.36, BRASS, "Metal", { rz = HALF_PI })
+	put(out, f, "PistonRing", "Cylinder", 0, -1.6, 0, 0.35, w * 1.2, w * 1.2, COPPER, "Metal", { rz = HALF_PI, fine = true })
+	put(out, f, "PistonSleeve", "Cylinder", 0, pitY + 1.5, 0, 3, w * 1.45, w * 1.45, BRASS_DARK, "Metal", { rz = HALF_PI })
+end
+
 Worlds.crystal = Crystal
 Worlds.fungal = Fungal
-Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom }
+Worlds.clockwork = Clockwork
+Worlds.kit = { crystal = crystal, cluster = cluster, geode = geode, mushroom = mushroom, gear = gear, meshed = meshed, gearR = gearR }
 
 return Worlds

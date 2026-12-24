@@ -250,6 +250,11 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 	end
 	local key = th.key
 	local world = Worlds[key]
+	-- (Where the wall's torch goes, below.)
+	local ta = if si % 2 == 0 then -len / 4 else len / 4
+	if not clear(ta, 1) then
+		ta = -ta
+	end
 	if key == "bone" then
 		-- The ossuary's walls: banks of bone ends, a ledge of skulls, long bones along the top.
 		for k, r in runs do
@@ -294,7 +299,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 			end
 			local r = hash(seed, k, 1)
 			if world then
-				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl))
+				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl), ta - ma)
 			elseif key == "crypt" then
 				if r < 0.5 then
 					-- Burial niches: dark recesses, a skull and bones on each sill.
@@ -356,10 +361,6 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 	end
 	-- One torch on each wall (the other end on the facing wall), over whatever is below it.
 	if fl.twist ~= "darkness" or rm.kind == "start" then
-		local ta = if si % 2 == 0 then -len / 4 else len / 4
-		if not clear(ta, 1) then
-			ta = -ta
-		end
 		if clear(ta, 1) then
 			torchAt(out, fl, f, ta, 10.6)
 		end

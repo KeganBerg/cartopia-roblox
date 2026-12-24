@@ -254,6 +254,7 @@ Depths.THEMES = {
 	-- (From here on the Depths' own worlds: shared/DepthsWorlds dresses them.)
 	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
 	{ id = 6, key = "fungal", name = "Fungal Deep", floor = "#5d5a45", floorM = "Ground", wall = "#5a5040", wallM = "Ground", ceil = "#2f2a20", trim = "#665a46", pit = "mire", torch = "#a8ffe4", fill = "#a6cfa8" },
+	{ id = 7, key = "clockwork", name = "Clockwork Vaults", floor = "#746a5e", floorM = "Pavement", wall = "#7a6350", wallM = "Brick", ceil = "#27201a", trim = "#5f564b", pit = "gears", torch = "#ffd08a", fill = "#d9b27c" },
 } :: { Theme }
 
 -- The world floor n is in: a new one every five floors, then round again (without the Bone Halls:
@@ -822,7 +823,7 @@ local function addPit(fl: Floor, rm: any, kind: string)
 end
 
 -- The pit's catch name by the world's look.
-local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals", mire = "mire" }
+local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals", mire = "mire", gears = "gears" }
 
 function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 	local n = fl.n
@@ -1518,6 +1519,7 @@ Depths.CAUGHT = {
 	lava = "Into the lava!",
 	crystals = "You fell onto the crystals!",
 	mire = "The mire swallowed you!",
+	gears = "You fell into the gears!",
 	blade = "Cut down by a swinging blade!",
 	rock = "Crushed by a falling rock!",
 	colossus = "The Bone Colossus caught you!",

@@ -275,6 +275,27 @@ local function spores(part: BasePart)
 	e.Parent = part
 end
 
+-- Steam (the Depths' Clockwork Vaults): soft pale puffs rising off a stack or a leaking joint.
+local function steam(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Steam"
+	e.Texture = SMOKE
+	e.Rate = 2.5
+	e.Lifetime = NumberRange.new(1.8, 2.8)
+	e.Speed = NumberRange.new(1, 1.8)
+	e.SpreadAngle = Vector2.new(12, 12)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Drag = 0.5
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 2.4) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.72), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(part.Color)
+	e.LightEmission = 0.1
+	e.LightInfluence = 0.8
+	e.Parent = part
+end
+
 -- Low mist over black water: big, faint, slow puffs.
 local function mist(part: BasePart)
 	local e = Instance.new("ParticleEmitter")
@@ -447,6 +468,10 @@ local function make(p: any): BasePart
 	elseif p.fx == "spores" then
 		if not lowFx then
 			spores(part)
+		end
+	elseif p.fx == "steam" then
+		if not lowFx then
+			steam(part)
 		end
 	end
 	if p.tag then
