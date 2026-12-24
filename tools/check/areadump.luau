@@ -608,6 +608,9 @@ if spec.pieces then
 				transparency = p.t or 0,
 				tier = p.tier,
 				floorAt = p.floorAt,
+				-- Its lettering, as client/Farmland draws it on the front, for pictures of the area
+				-- (render.mjs): a sign drawn blank in a preview looks like a default sign.
+				text = if type(p.text) == "string" then { text = p.text, face = "Front", fg = hex(p.tc or "#ffffff"), bg = hex(p.c), font = p.font or "LuckiestGuy", stroke = if p.ts == "none" then nil else hex(p.ts or "#0d1b2a") } else nil,
 			}))
 		end
 	end

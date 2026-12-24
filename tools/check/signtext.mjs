@@ -15,6 +15,11 @@
 //             (Kegan, 2026-12-18: "scale text correctly on all signage"). Under Meridian too (the
 //             sewer, Gus's pipes, Rat Joe, the Catacombs): the sewer lift's GOING DOWN wrapped onto
 //             two lines touching its board's edges (Kegan, 2026-12-21).
+//   blank     a sign-shaped piece (named ...Sign, ...Plaque, ...Nameplate, ...Name) has no words
+//             on it, or a piece or builder letters in one of Roblox's default-looking fonts
+//             (Legacy, Arial, Source Sans, Roboto): Kegan, 2026-12-24, "I can still see default
+//             signage" (a lettered face that faces into its own wall or plinth fails too; the Diamond Exchange's DANGER LASERS and the Reserve's PRIVATE were lettered
+//             on their boards' thin edges, so the boards showed blank).
 //   builders  a sign label in the sign builders (client/Farmland, shared/HubPlaza,
 //             server/Signposts) is pushed to one side (TextXAlignment Left/Right), or uses a font
 //             that needs a shift without going through SignText.centre / SignText.mark.
@@ -127,8 +132,20 @@ for (const [font, example] of seen) {
   if (shiftOf(font) === undefined) problems.push(`${example}: font ${font} has no metrics in shared/SignText (measure its hhea ascent/descent and H E I T, or list it "plain")`)
 }
 
+// ---- blank: sign-shaped boards with no words, default-looking fonts -----------------------------
+// (Boards their own threads still owe words, by where + name.)
+const BLANK_OK = new Set(['Meridian CruzOpenSign'])
+const DEFAULT_LOOK = /^(Legacy|Arial|ArialBold|SourceSans\w*|Roboto\w*)$/
+for (const b of dump.blank ?? []) {
+  if (!BLANK_OK.has(`${b.where} ${b.n}`)) problems.push(`${b.where} ${b.n}: a sign-shaped board with no words (letter it, or rename it if it's not a sign)`)
+}
+for (const f of dump.facing ?? []) problems.push(`${f.where} ${f.n} "${f.text}": its words face into the ${f.into} it's fixed to (players see a blank back): turn it round`)
+for (const p of dump.pieces) {
+  if (DEFAULT_LOOK.test(p.font ?? DEFAULT_FONT)) problems.push(`${p.where} ${p.n} "${p.text}": lettered in ${p.font}, one of Roblox's default-looking fonts`)
+}
+
 // ---- builders: sign labels centred across, and shifted when their font needs it ----------------
-const BUILDERS = ['src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau', 'src/server/Landscape.luau']
+const BUILDERS = ['src/client/Farmland.luau', 'src/shared/HubPlaza.luau', 'src/server/Signposts.luau', 'src/client/SignKit.luau', 'src/client/Arena.luau', 'src/server/Landscape.luau', 'src/server/HeistProps.luau']
 const indent = (line) => line.match(/^\s*/)[0].replace(/ {4}/g, '\t').length
 for (const file of BUILDERS) {
   const lines = readFileSync(join(ROOT, file), 'utf8').split('\n')
@@ -148,6 +165,7 @@ for (const file of BUILDERS) {
       if (j > i && l.trim() !== '' && !l.trim().startsWith('--') && indent(l) < depth) break
       const f = l.match(/Enum\.Font\.(\w+)/) || l.match(/fonts\/families\/(\w+)\.json/)
       if (f && font === null) font = f[1]
+      if (f && DEFAULT_LOOK.test(f[1])) problems.push(`${file}:${j + 1}: sign label "${name}" in ${f[1]}, one of Roblox's default-looking fonts`)
       if (new RegExp(`SignText\\.(centre|mark)\\(\\s*${name}\\b`).test(l)) centred = true
     }
     if (font === null) {
