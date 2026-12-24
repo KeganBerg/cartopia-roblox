@@ -167,5 +167,14 @@ for _, root in { game.Workspace:FindFirstChild("Farmland"), game.Workspace:FindF
 		end
 	end
 end
-fs.writeFile(out, serde.encode("json", { parts = parts, camera = { from = { eye.X, eye.Y, eye.Z }, at = { inside.X, inside.Y + 2, inside.Z }, fov = 50, near = 0.5 } }))
+-- NIGHT=1: the scene by night, lit by its own lamps (the barn's lantern).
+local lights = {}
+for _, l in game.Workspace.BarnFindsView:GetDescendants() do
+	if l:IsA("PointLight") and l.Parent:IsA("BasePart") then
+		local at = l.Parent.CFrame.Position
+		table.insert(lights, { kind = "PointLight", at = { at.X, at.Y, at.Z }, color = l.Color:ToHex(), range = l.Range, brightness = l.Brightness * tonumber(process.env.GLOW or "0.3") })
+	end
+end
+local night = if process.env.NIGHT then { sun = 0.05, ambient = 0.25 } else nil
+fs.writeFile(out, serde.encode("json", { parts = parts, lights = lights, night = night, camera = { from = { eye.X, eye.Y, eye.Z }, at = { inside.X, inside.Y + 2, inside.Z }, fov = 50, near = 0.5 } }))
 print(`slot {i} ({slot.id}) {mode}: {#parts} parts`)

@@ -152,6 +152,7 @@ export type Slot = {
 	z: number,
 	yaw: number,
 	door: { number },
+	lamp: { number }, -- the lantern's spot on the floor (world)
 	-- The building's look for the menu's picture: paint colour and figure emoji (a barn), or none.
 	paint: string?,
 	icon: string,
@@ -194,6 +195,14 @@ BarnFinds.MOVE_ASIDE = { Barrow = true, BarrowWheel = true, BarrowHandle = true 
 -- The room a car takes (studs, at the size cars are driven: server/Drive.SCALE): along its nose,
 -- across, up. The longest classic (the Liberty Endurance GT) is about 14 long.
 BarnFinds.CAR_BOX = { 15, 7.4, 5.5 }
+-- The warm lantern on the floor by the car (client/BarnFinds), so the inside shows at night: beside
+-- the car's front wheel, on the doorway's side. Returns (u, v) in the barn's or shed's own frame
+-- (the barn's middle; the shed's middle), from the car's spot and which way its nose points.
+BarnFinds.LAMP_SIDE = 1.2 -- studs out from the car's side
+BarnFinds.LAMP_BOX = { 1, 1.9, 1 } -- the lantern's room (across, high, across)
+function BarnFinds.barnLamp(turn: number): (number, number)
+	return BarnFinds.CAR_U + turn * BarnFinds.CAR_BOX[1] * 0.22, BarnFinds.CAR_V - BarnFinds.CAR_BOX[2] / 2 - BarnFinds.LAMP_SIDE
+end
 
 local function barnSlot(i: number, f: any, model: string, rarity: string, turn: number): Slot
 	local bu, bv = BarnFinds.barnUV(f)
@@ -202,7 +211,10 @@ local function barnSlot(i: number, f: any, model: string, rarity: string, turn: 
 	local dx, _, dz = BarnFinds.farmPoint(f, bu, 0, bv - BarnFinds.BARN_D / 2 - 2)
 	-- (The farm's +u is (ax, az); a car model's nose is its +Z, so yaw = atan2(dir.x, dir.z).)
 	local yaw = math.atan2(f.ax * turn, f.az * turn)
+	local lu, lv = BarnFinds.barnLamp(turn)
+	local lx, ly, lz = BarnFinds.farmPoint(f, bu + lu, BarnFinds.FLOOR, bv + lv)
 	return {
+		lamp = { lx, ly, lz },
 		slot = i,
 		kind = "barn",
 		farm = f,
@@ -223,6 +235,9 @@ end
 -- the doors at -v). (shared/BarnShed builds the shed round it.)
 BarnFinds.SHED_FLOOR = 0.6
 BarnFinds.SHED_CAR_V = -1.5
+function BarnFinds.shedLamp(): (number, number)
+	return BarnFinds.CAR_BOX[2] / 2 + BarnFinds.LAMP_SIDE, BarnFinds.SHED_CAR_V - BarnFinds.CAR_BOX[1] * 0.22
+end
 
 function BarnFinds.shedPoint(s: any, u: number, y: number, v: number): (number, number, number)
 	local c, n = math.cos(s.yaw), math.sin(s.yaw)
@@ -233,7 +248,10 @@ end
 local function shedSlot(i: number, s: any, model: string): Slot
 	local x, y, z = BarnFinds.shedPoint(s, 0, BarnFinds.SHED_FLOOR, BarnFinds.SHED_CAR_V)
 	local dx, _, dz = BarnFinds.shedPoint(s, 0, 0, -12)
+	local lu, lv = BarnFinds.shedLamp()
+	local lx, ly, lz = BarnFinds.shedPoint(s, lu, BarnFinds.SHED_FLOOR, lv)
 	return {
+		lamp = { lx, ly, lz },
 		slot = i,
 		kind = "shed",
 		shed = s,
