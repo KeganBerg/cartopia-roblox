@@ -776,29 +776,6 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.4, life = 0.9, colors = { "#d8ffb0", "#5ce07a", "#0f4a2a" } },
 	},
-	-- The story's Chapter 5, King of Meridian (shared/Story): the Kings' Crown. Steele's gold and
-	-- plum: a floating gold crown, gold sparks falling like confetti, a slow plum ring and two
-	-- soft gold pillars.
-	kingscrown = {
-		colors = { "#fff3c4", "#ffcf4a", "#2a1238" },
-		blurb = "The Kings' crown: a gold crown, falling gold sparks and a plum ring",
-		icon = STAR,
-		emit = {
-			{ at = V(0, 3.4, 0), tex = SPARK, rate = 9, life = { 1.2, 1.6 }, speed = { 0.4, 1 }, spread = 70, size = { 0.3, 0.1 }, accel = V(0, -3, 0), light = 0.8, colors = { "#fff3c4", "#ffcf4a" } },
-			{ at = V(0, -1, 0), tex = STAR, rate = 6, life = { 1.4, 1.8 }, speed = { 1, 2 }, spread = 180, size = { 0.35, 0.05 }, sizeKeys = TWINKLE, accel = V(0, 1.6, 0), light = 0.7, spin = 60, colors = { "#ffe082", "#c9a0ff" } },
-			flatRing(FEET + 0.06, 2.6, { "#ffcf4a", "#5b2a86" }, 0.85),
-			disc({ "#7b3fb0" }, 7.5, 0.6),
-		},
-		rings = {
-			{ y = FEET + 0.05, r = 2.6, width = 0.28, colors = { "#ffcf4a", "#5b2a86" }, spin = 0.2 },
-		},
-		orbits = {
-			{ n = 2, r = 2.4, y = 0.3, speed = 0.35, tilt = 12, emit = comet({ "#fff3c4", "#ffcf4a" }, 0.6, 0.85) },
-		},
-		crown = { n = 5, r = 0.8, colors = { "#fff3c4", "#ffcf4a", "#ffb300" } },
-		pillars = { { x = -0.8, z = 0, height = 30, width = 0.25, colors = { "#fff3c4", "#ffcf4a" } }, { x = 0.8, z = 0, height = 30, width = 0.25, colors = { "#fff3c4", "#ffcf4a" } } },
-		trail = { width = 2.8, life = 1, colors = { "#fff3c4", "#ffcf4a", "#2a1238" } },
-	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

@@ -22,9 +22,6 @@ end
 local Metro = shared("Metro")
 local CityRoute = shared("CityRoute")
 local Phantom = shared("Phantom")
-local Raceway = shared("Raceway")
-local OldRoad = shared("OldRoad")
-local Landscape = shared("Landscape")
 
 local StoryRace = {}
 
@@ -153,68 +150,6 @@ end
 
 local U, V = Metro.U_LINES, Metro.V_LINES
 
--- (World lines: { x, z, y }.)
--- From a Meridian street (V[2], by U[8]) to the city's gate on u = 0, out down the highway in the
--- right-hand lane, to its Highvale end.
-local function highwayLine(): { { number } }
-	local out: { { number } } = {}
-	for _, p in CityRoute.lane({ { U[8], V[2] }, { 0, V[2] }, { 0, Metro.V0 } }) do
-		table.insert(out, { p[1], p[3], p[2] })
-	end
-	local v0, v1 = Metro.V0 - 20, Metro.HIGHWAY_FROM + 40
-	local ax, az = Metro.toWorld(0, v0)
-	local bx, bz = Metro.toWorld(0, v1)
-	local dx, dz = bx - ax, bz - az
-	local l = math.sqrt(dx * dx + dz * dz)
-	dx, dz = dx / l, dz / l
-	local rx, rz = -dz, dx
-	local n = math.ceil((v0 - v1) / 20)
-	for i = 0, n do
-		local v = v0 + (v1 - v0) * i / n
-		local x, z = Metro.toWorld(0, v)
-		table.insert(out, { x + rx * CityRoute.LANE, z + rz * CityRoute.LANE, Metro.highwayY(v) })
-	end
-	return out
-end
-
--- The Raceway's middle, n laps from its start line.
-local function racewayLine(n: number): { { number } }
-	local out: { { number } } = {}
-	local y = Raceway.worldY(Raceway.TOP)
-	local k = math.ceil(Raceway.LENGTH / 8)
-	for i = 0, k * n do
-		local x, z = Raceway.at(i * Raceway.LENGTH / k)
-		local wx, wz = Raceway.toWorld(x, z)
-		table.insert(out, { wx, wz, y })
-	end
-	return out
-end
-
--- The Old Road from where the Warp puts you (shared/OldRoad.spot: short of Hollow Peak Tunnel),
--- through it to its far end and back.
-local function oldRoadLine(): { { number } }
-	local out: { { number } } = {}
-	local w = OldRoad.portalsAlong()
-	local s0, s1 = w - 70, OldRoad.length() - 60
-	-- (Out in the right-hand lane, round at the far end, and back in the other.)
-	local function at(s: number, side: number)
-		local r = OldRoad.roadAt(s)
-		-- (Right of (dx, dz): (-dz, dx).)
-		table.insert(out, { r[1] - r[5] * side, r[2] + r[4] * side, r[3] })
-	end
-	local s = s0
-	while s <= s1 do
-		at(s, 4)
-		s += 10
-	end
-	s = s1
-	while s >= s0 do
-		at(s, -4)
-		s -= 10
-	end
-	return out
-end
-
 -- The races (invented names). Ids are saved by nothing (the quest's state is): safe to tune.
 StoryRace.LIST = {
 	-- Chapter 1: Jett, two laps of the Seaport's streets from Hill St (V[8]) round Ridge St (V[9]).
@@ -248,73 +183,6 @@ StoryRace.LIST = {
 		laps = 2,
 		start = { (U[9] + U[10]) / 2, V[7] },
 		loop = { { U[9], V[7] }, { U[9], V[8] }, { U[10], V[8] }, { U[10], V[7] } },
-	}),
-	-- Chapter 5: King of Meridian. Rook, a Kings racer, on the Highvale highway: from a Meridian
-	-- street out of the city's gate and down the highway to its Highvale end.
-	build({
-		id = "kings1",
-		quest = "story5a",
-		name = "Highway Run",
-		rival = "rook",
-		car = "nightwing",
-		color = "#5b2a86",
-		pace = 60,
-		slack = 1.2,
-		laps = 1,
-		line = highwayLine(),
-	}),
-	-- Vix, the Kings' track ace: two laps of the Cartopia Raceway from its start line.
-	build({
-		id = "kings2",
-		quest = "story5b",
-		name = "Raceway Duel",
-		rival = "vix",
-		car = "lancer",
-		color = "#7b1fa2",
-		pace = 75,
-		slack = 1.2,
-		laps = 2,
-		line = racewayLine(2),
-		giverSide = 26,
-		carSide = 9,
-		ground = function(): number
-			return Raceway.worldY(Raceway.TOP)
-		end,
-		where = "raceway",
-	}),
-	-- Jett one last time, on the Old Road out through Hollow Peak Tunnel.
-	build({
-		id = "jett3",
-		quest = "story5c",
-		name = "Old Road Showdown",
-		rival = "jett",
-		car = "kitsune",
-		color = "#8e44ff",
-		pace = 85,
-		slack = 1.2,
-		laps = 1,
-		line = oldRoadLine(),
-		giverSide = 20,
-		carSide = 7,
-		ground = function(x: number, z: number): number
-			return Landscape.sample(x, z).h
-		end,
-		where = "oldroad",
-	}),
-	-- The final: Victor Steele in his Kingsway GT, two laps of downtown, only after dark.
-	build({
-		id = "steele",
-		quest = "story5d",
-		name = "Midnight Race",
-		rival = "steele",
-		car = "kingsway",
-		color = "#2a1238",
-		pace = 100,
-		slack = 1.15,
-		laps = 2,
-		night = true,
-		start = { (U[8] + U[9]) / 2, V[5] },
-		loop = { { U[7], V[5] }, { U[7], V[6] }, { U[9], V[6] }, { U[9], V[5] } },
 	}),
 } :: { Race }
 

@@ -103,7 +103,6 @@ ExplorerBook.PAGES = {
 	story(2, "story2d", "Friends in Low Places", "🥟", "The Chrome Kings are squeezing Mei and Sal"),
 	story(3, "story3d", "Under the City", "🐀", "A Kings truck, a manhole and an old sewer keeper"),
 	story(4, "story4d", "The Big Fire", "🚒", "Smoke over the docks, and Captain Reyes needs you"),
-	story(5, "story5d", "King of Meridian", "👑", "Victor Steele races at midnight"),
 	-- ── Places (shared/Places.LIST): found by driving or walking in ──────────────────────────────
 	place("motorrow", "Motor Row", "🚗", "Car shops on the road west out of the Hub"),
 	place("dragway", "The Dragway", "🏁", "A drag strip off the Hub's north-east corner"),
