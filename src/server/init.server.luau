@@ -3129,6 +3129,57 @@ do
 			warn(`Island races: {isl}`)
 		end
 	end
+	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the
+	-- side quests; all 30 pay Kegan's prize (75,000 coins, 750 gems, the Beachcomber title and the
+	-- Coral Reef paint).
+	do
+		local okS, errS = pcall((require(script.IslandShells) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = function(userId: number, coins: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				-- (Straight into the save, as the island races' prizes: the card says exactly 75,000, so
+				-- no 2x Coins boost on it.)
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + gems, updatedAt = now() })
+				end)
+				local p = Players:GetPlayerByUserId(userId)
+				if ok and p then
+					saveId(userId)
+					push(p, true)
+				end
+				return ok
+			end,
+			giveTitle = function(userId: number, title: string): boolean
+				local ev = (QuestHooks :: any).events
+				return ev ~= nil and ev:giveTitle(userId, title)
+			end,
+			grantSkin = function(userId: number, skin: string): boolean
+				local data = require(Game.data) :: any
+				if not towns:isOpen(userId) or not data.skinDef(skin) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(_s: any)
+					local gameStore = require(Game.store).useGame
+					local skins = table.clone(gameStore.getState().skins or {})
+					if not table.find(skins, skin) then
+						table.insert(skins, skin)
+						gameStore.setState({ skins = skins, updatedAt = now() })
+					end
+				end)
+				local p = Players:GetPlayerByUserId(userId)
+				if ok and p then
+					saveId(userId)
+					push(p, true)
+				end
+				return ok
+			end,
+		})
+		if not okS then
+			warn(`Island shells: {errS}`)
+		end
+	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
 	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).

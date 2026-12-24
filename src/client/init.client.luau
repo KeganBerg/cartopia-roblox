@@ -154,6 +154,8 @@ require(script.IslandRaces).start()
 require(script.Zipline).start()
 -- Turtle Night's hatchlings that follow you down Turtle Beach (client/IslandQuests).
 require(script.IslandQuests).start()
+-- Mango Key's 30 seashells and the 🐚 counter while on the island (client/IslandShells).
+require(script.IslandShells).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 -- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).

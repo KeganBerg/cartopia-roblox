@@ -86,6 +86,32 @@ const TRACK_DEFS = `  // The Track Lab's 1,000-race prize. ${TRACK_MARK}
     swatch: 'linear-gradient(0deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, linear-gradient(90deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, #10307a' },
 `
 
+// The Coral Reef wrap (n 43): Mango Key's prize for all 30 seashells (shared/IslandShells; Kegan
+// approved the prize 2026-12-23). Lagoon blue to turquoise with coral sprigs and little fish, and
+// sunlight rippling over it. Its Roblox tiles are drawn by tools/models/skins-roblox/coralreef.py
+// (skin43-*.png, kept in tools/models/skins/).
+const CORAL_MARK = '// shellskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const CORAL_GLSL = `  } else if (id == 43) { ${CORAL_MARK}
+    // Coral Reef (Mango Key, all 30 seashells): lagoon blue to turquoise, coral dots, and soft
+    // caustic ripples of sunlight drifting over it.
+    float band = 0.5 - 0.5 * cos(uv0.y * 6.2832);
+    col = mix(vec3(0.031, 0.29, 0.478), vec3(0.086, 0.667, 0.698), band);
+    vec2 cc = fract(uv0 * 5.0) - 0.5;
+    float coral = smoothstep(0.16, 0.1, length(cc));
+    col = mix(col, vec3(1.0, 0.44, 0.55), coral * 0.8);
+    vec2 w = uv0 * 6.2832 * 3.0;
+    float a = sin(w.x + 2.0 * sin(w.y * 0.66 + t * 0.6)) + sin(w.y + 2.0 * sin(w.x * 0.66 - t * 0.6));
+    float ripple = pow(max(0.0, 1.0 - abs(a) * 1.1), 3.0);
+    glow += vec3(0.84, 0.98, 1.0) * ripple * 0.5;
+    rough = 0.3;
+`
+
+const CORAL_DEFS = `  // Mango Key's prize for all 30 seashells. ${CORAL_MARK}
+  { id: 'coralreef', n: 43, name: 'Coral Reef', tier: 'epic', blurb: 'Mango Key prize: find all 30 seashells', unlock: { event: 'shells' },
+    swatch: 'radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -101,10 +127,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', DEFS)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', TRACK_GLSL, TRACK_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', TRACK_DEFS, TRACK_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', CORAL_GLSL, CORAL_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', CORAL_DEFS, CORAL_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef)` : 'jobskins: already there')
 }

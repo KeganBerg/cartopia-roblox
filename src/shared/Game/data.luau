@@ -6896,6 +6896,15 @@ ____exports.SKINS = {
         blurb = "Track Lab prize: 1,000 races on your tracks",
         unlock = {event = "tracks"},
         swatch = "linear-gradient(0deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, linear-gradient(90deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, #10307a"
+    },
+    {
+        id = "coralreef",
+        n = 43,
+        name = "Coral Reef",
+        tier = "epic",
+        blurb = "Mango Key prize: find all 30 seashells",
+        unlock = {event = "shells"},
+        swatch = "radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

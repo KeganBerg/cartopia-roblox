@@ -36,6 +36,9 @@ local function source(d: any): { Kit.Item }
 	elseif u.event == "tracks" then
 		-- (The Track Lab's prize for 1,000 races on your tracks, server/TrackLab.)
 		return { { kind = "lock", text = "Track Lab" } }
+	elseif u.event == "shells" then
+		-- (Mango Key's prize for all 30 seashells, server/IslandShells.)
+		return { { kind = "lock", text = "Mango Key" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end

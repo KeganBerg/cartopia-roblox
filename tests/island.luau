@@ -2022,4 +2022,159 @@ return function(test)
 			end
 		end
 	end)
+
+	test("island seashells: 30 shells on surfaces you can stand on, hints, the counter, the prize once", function()
+		local Shells = require("../src/shared/IslandShells")
+		local Server = require("../src/server/IslandShells")
+		local Quests = require("../src/server/SideQuests")
+		assert(Shells.TOTAL == 30, `{Shells.TOTAL} shells`)
+		-- Kegan's prize (2026-12-23).
+		local P = Shells.PRIZE
+		assert(P.coins == 75000 and P.gems == 750 and P.title == "Beachcomber" and P.skin == "coralreef", "the prize changed")
+		local data = require("../src/shared/Game/data")
+		local def = data.skinDef(P.skin)
+		assert(def and def.unlock and def.unlock.event == "shells" and def.name == P.skinName, "the Coral Reef paint isn't in the game's paints")
+		-- Every saved key is one server/SideQuests keeps.
+		for _, k in { Shells.key("castle"), Shells.PRIZE_KEY, Shells.PAINT_KEY } do
+			assert(string.match(k, "^[%w_]+%.[%w_]+$"), `{k}: not a side-quest state key`)
+		end
+		-- The standing surfaces: every island piece that's solid underfoot (as tools/check/assetfit).
+		local CELL = 16
+		local grid = {}
+		local function key(i, j)
+			return i * 100000 + j
+		end
+		for _, mod in { Town, Spots, Sites, Jungle, Ember, Coast } do
+			local list = if mod == Town then mod.spots("summer") else mod.spots()
+			for _, sp in list do
+				local c, sn = math.cos(sp.yaw or 0), math.sin(sp.yaw or 0)
+				for _, p in (sp.pieces or (sp.make and sp.make()) or {}) do
+					if p.lod ~= "mid" and (p.t or 0) <= 0.9 and math.abs(p.rx or 0) <= 0.6 and (p.s == "Cylinder" or math.abs(p.rz or 0) <= 0.6) then
+						local w, h, d = p.w or 1, p.h or 1, p.d or 1
+						local circle = nil
+						if p.s == "Cylinder" and math.abs(math.abs(p.rz or 0) - math.pi / 2) < 0.15 then
+							h, circle = w, d / 2
+						elseif p.s == "Ball" then
+							circle = math.max(w, d) / 2
+						end
+						local x, z = sp.x + p.u * c + p.v * sn, sp.z - p.u * sn + p.v * c
+						local y = sp.y - 0.6 + p.y
+						local yaw = (sp.yaw or 0) + (p.ry or 0)
+						local b = { x = x, z = z, lo = y - h / 2, hi = y + h / 2, c = math.cos(yaw), s = math.sin(yaw), hw = w / 2, hd = d / 2, circle = circle, n = p.n }
+						local r = circle or math.sqrt(w * w + d * d) / 2
+						for i = math.floor((x - r) / CELL), math.floor((x + r) / CELL) do
+							for j = math.floor((z - r) / CELL), math.floor((z + r) / CELL) do
+								grid[key(i, j)] = grid[key(i, j)] or {}
+								table.insert(grid[key(i, j)], b)
+							end
+						end
+					end
+				end
+			end
+		end
+		local function inside(b, x, z, pad)
+			if b.circle then
+				return (x - b.x) ^ 2 + (z - b.z) ^ 2 <= (b.circle + pad) ^ 2
+			end
+			local dx, dz = x - b.x, z - b.z
+			return math.abs(dx * b.c - dz * b.s) <= b.hw + pad and math.abs(dx * b.s + dz * b.c) <= b.hd + pad
+		end
+		local seen, perArea = {}, {}
+		for _, sh in Shells.LIST do
+			assert(not seen[sh.id], `{sh.id}: twice`)
+			seen[sh.id] = true
+			assert(table.find(Shells.AREAS, sh.area), `{sh.id}: no area {sh.area}`)
+			perArea[sh.area] = (perArea[sh.area] or 0) + 1
+			assert(sh.kind == "scallop" or sh.kind == "conch", `{sh.id}: kind {sh.kind}`)
+			assert(Island.inBox(sh.x, sh.z), `{sh.id}: off the island`)
+			assert(Quests.watched(sh.x, sh.z), `{sh.id}: outside the side quests' watched land`)
+			-- Short, plain hints (no "·"; one line on a phone's tracker).
+			assert(not string.find(sh.hint, "·") and #sh.hint <= 44 and #sh.hint >= 12, `{sh.id}: hint "{sh.hint}"`)
+			-- Resting on something: the highest surface under it sits 1.2-2 under its middle.
+			local top, who = Island.sample(sh.x, sh.z).h, "ground"
+			for _, b in grid[key(math.floor(sh.x / CELL), math.floor(sh.z / CELL))] or {} do
+				if inside(b, sh.x, sh.z, 0) and b.hi <= sh.y and b.hi > top then
+					top, who = b.hi, b.n
+				end
+			end
+			assert(top > Island.WATER - 0.2, `{sh.id}: under water ({top})`)
+			local gap = sh.y - top
+			assert(gap >= 1.2 and gap <= 2.0, `{sh.id}: {gap} over {who}`)
+			-- Nothing solid in its space.
+			for _, b in grid[key(math.floor(sh.x / CELL), math.floor(sh.z / CELL))] or {} do
+				assert(not (b.hi > sh.y - 0.9 and b.lo < sh.y + 1.2 and inside(b, sh.x, sh.z, 0.8)), `{sh.id}: inside {b.n}`)
+			end
+			-- Not on top of another shell.
+			for _, o in Shells.LIST do
+				if o ~= sh then
+					assert(math.sqrt((o.x - sh.x) ^ 2 + (o.z - sh.z) ^ 2) > 25, `{sh.id}: right by {o.id}`)
+				end
+			end
+		end
+		for _, a in Shells.AREAS do
+			assert((perArea[a] or 0) >= 5, `{a}: only {perArea[a]} shells`)
+		end
+		-- encode/decode/near.
+		local some = { castle = true, pier = true, bogus = true }
+		assert(Shells.encode(some) == "castle,pier", Shells.encode(some))
+		assert(Shells.count(Shells.decode("pier,castle,nope")) == 2, "decode")
+		local c = Shells.byId.castle
+		assert(#Shells.near(c.x, c.y + 1.4, c.z, {}) == 1 and #Shells.near(c.x, c.y, c.z, { castle = true }) == 0, "near")
+		assert(#Shells.near(c.x + Shells.REACH + 1, c.y, c.z, {}) == 0, "reached from too far")
+
+		-- The server: a player walks to every shell; the prize is paid once, the paint tried again.
+		local sq = { state = { [7] = {} }, loaded = {}, marks = 0 }
+		function sq:mark(uid, k, v)
+			local st = self.state[uid]
+			if not self.loaded[uid] or (st[k] or -math.huge) >= v then
+				return false
+			end
+			st[k] = v
+			self.marks += 1
+			return true
+		end
+		local paid, titles, skins, skinReady = 0, 0, 0, false
+		local server = Server.new({
+			sideQuests = sq,
+			pay = function(_uid, coins, gems)
+				assert(coins == 75000 and gems == 750)
+				paid += 1
+				return true
+			end,
+			giveTitle = function(_uid, t)
+				assert(t == "Beachcomber")
+				titles += 1
+				return true
+			end,
+			grantSkin = function(_uid, skin)
+				assert(skin == "coralreef")
+				if skinReady then
+					skins += 1
+				end
+				return skinReady
+			end,
+		})
+		assert(#server:touch(7, c.x, c.y, c.z) == 0, "counted before the side quests loaded")
+		sq.loaded[7] = true
+		assert(#server:touch(7, c.x + 40, c.y, c.z) == 0, "counted from 40 studs away")
+		assert(#server:touch(7, 0, 0, 0) == 0, "counted on the mainland")
+		local prizes = 0
+		for i, sh in Shells.LIST do
+			local ev = server:touch(7, sh.x, sh.y + 1.4, sh.z)
+			assert(ev[1] and ev[1].op == "got" and ev[1].id == sh.id and ev[1].n == i, `{sh.id}: not found`)
+			for _, e in ev do
+				if e.op == "prize" then
+					prizes += 1
+				end
+			end
+			assert(#server:touch(7, sh.x, sh.y, sh.z) == 0, `{sh.id}: found twice`)
+		end
+		assert(prizes == 1 and paid == 1 and titles == 1 and skins == 0, `prize {prizes} paid {paid} titles {titles}`)
+		assert(sq.state[7][Shells.PRIZE_KEY] == 1 and not sq.state[7][Shells.PAINT_KEY], "prize keys")
+		skinReady = true
+		assert(#server:settle(7) == 0 and skins == 1 and paid == 1, "the paint wasn't given later")
+		server:settle(7)
+		assert(skins == 1, "the paint given twice")
+		assert(Shells.count(server:found(7)) == 30, "not all saved")
+	end)
 end
