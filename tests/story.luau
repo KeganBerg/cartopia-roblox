@@ -531,4 +531,93 @@ return function(test)
 		assert(Story.byId.story4d.prize == Story.CHAPTERS[4].prize, "4d carries the prize")
 	end)
 
+	test("story: Chapter 5's races are where the plan says, the final only after dark", function()
+		local OldRoad = require("../src/shared/OldRoad")
+		local Raceway = require("../src/shared/Raceway")
+		local want = { story5a = "kings1", story5b = "kings2", story5c = "jett3", story5d = "steele" }
+		for qid, rid in want do
+			local q, r = Story.byId[qid], SR.byId[rid]
+			assert(q and r and q.race == rid and r.quest == qid, `{qid} races {rid}`)
+			assert(q.giver.reach == r.giver.reach, `{qid}'s box doesn't start it`)
+		end
+		-- 5.1 out of the city and down the highway to its Highvale end.
+		local h = SR.byId.kings1
+		local _, sv = Metro.toCity(h.box.x, h.box.z)
+		local last = h.path[#h.path]
+		local _, ev = Metro.toCity(last[1], last[2])
+		assert(sv > Metro.V0 and ev < Metro.HIGHWAY_FROM + 100, `highway run from v {sv} to {ev}`)
+		-- 5.2 on the Raceway's track, from its start line, two laps.
+		local w = SR.byId.kings2
+		local sx, sz = Raceway.toWorld(Raceway.at(0))
+		assert((w.box.x - sx) ^ 2 + (w.box.z - sz) ^ 2 < 4, "the Raceway duel doesn't start on the line")
+		assert(math.abs(w.s[#w.s] - 2 * Raceway.LENGTH) < 40, "not two laps")
+		assert(w.where == "raceway", "GO takes you to the Raceway")
+		-- 5.3 the Old Road from where the Warp leaves you, through the tunnel and back; Jett beside
+		-- the road, not on it.
+		local o = SR.byId.jett3
+		local spot = OldRoad.spot()
+		-- (Just up the road from where the Warp leaves you, straight ahead, so you drive into it the
+		-- right way with Jett's car clear of yours. Play-test 3: warped in beside his car.)
+		local ahead = (o.box.x - spot.x) * spot.dx + (o.box.z - spot.z) * spot.dz
+		assert(not SR.inBox(o, spot.x, spot.z) and ahead > 30 and ahead < 90, `Jett's box isn't just ahead of the Warp ({ahead})`)
+		assert(o.box.dx * spot.dx + o.box.dz * spot.dz > 0.9, "Jett's box faces back toward the Warp")
+		local wPortal, ePortal = OldRoad.portalsAlong()
+		assert(o.s[#o.s] > 2 * (ePortal - wPortal), "the showdown doesn't go through the tunnel and back")
+		local last3 = o.path[#o.path]
+		assert((last3[1] - o.box.x) ^ 2 + (last3[2] - o.box.z) ^ 2 < 30 ^ 2, "the showdown doesn't come back")
+		assert(o.where == "oldroad", "GO takes you to the Old Road")
+		-- (The Warp's way there opens for it alone, before you've found the tunnel.)
+		local before = {}
+		for _, q in Story.quests() do
+			if q.id == "story5c" then
+				break
+			end
+			before[q.id] = Quests.DONE
+		end
+		assert(Story.opensSecret(before, "tunnel") and not Story.opensSecret(before, "icecave"), "the story's way to the tunnel")
+		before.story5c = Quests.DONE
+		assert(not Story.opensSecret(before, "tunnel"), "the tunnel's way stays open after Jett's race")
+		-- Every race a fair length (not over in a blink), the rivals quicker chapter by chapter.
+		for _, id in { "kings1", "kings2", "jett3", "steele" } do
+			assert(SR.byId[id].time >= 20 and SR.byId[id].time <= 120, `{id}: {SR.byId[id].time} s`)
+		end
+		-- A race won counts wherever you've driven on to, at any height (play-test 4: on down the
+		-- highway into Highvale, out of the city's height band).
+		local q5 = Quests.byId.story5a
+		local st5 = q5.steps[1]
+		assert(st5.band ~= nil and Quests.at(st5, 0, 0, -400, { [st5.needs] = true }), "the highway win doesn't count in Highvale")
+		assert(not Quests.at(st5, 0, 0, -400, {}), "counted before it was won")
+		-- The PI each says wins does win, driven well but not perfectly; the starter doesn't (play-test 3).
+		for _, id in { "kings1", "kings2", "jett3", "steele" } do
+			local r = SR.byId[id]
+			local _, _, mine = Phantom.profile(r.path, r.need)
+			assert(mine * 1.12 < r.time, `{id}: a PI {r.need} car loses ({mine * 1.12} vs {r.time})`)
+			local _, _, starter = Phantom.profile(r.path, 31)
+			assert(starter * 1.12 > r.time, `{id}: a starter wins`)
+		end
+		assert(SR.byId.kings1.pace < SR.byId.kings2.pace and SR.byId.kings2.pace < SR.byId.jett3.pace and SR.byId.jett3.pace < SR.byId.steele.pace, "the rivals get quicker")
+		-- 5.4 Steele in his Kingsway GT, downtown, and only after dark.
+		local f = SR.byId.steele
+		local fu, fv = Metro.toCity(f.box.x, f.box.z)
+		assert(Metro.district(fu, fv + 190) == "downtown", `the final starts in {Metro.district(fu, fv + 190)}`)
+		assert(f.night and f.car == "kingsway" and f.rival == "steele", "the midnight race")
+		local srv = Races.new()
+		local car = { id = 1, x = f.box.x, z = f.box.z, speed = 0, driving = true }
+		local e = srv:race(1, f.id, 0, true, car, false)
+		assert(e and e.op == "no" and e.why == "night", "Steele raced in the day")
+		e = srv:race(1, f.id, 0, true, car, true)
+		assert(e and e.op == "count", "Steele didn't race at night")
+		-- Kegan's Chapter 5 prize, carried by the final.
+		local P = Story.CHAPTERS[5].prize
+		assert(P.coins == 500000 and P.gems == 5000 and P.car == "kingsway" and P.aura == "kingscrown" and P.title == "King of Meridian", "Kegan's Chapter 5 prize")
+		assert(Story.byId.story5d.prize == P and Story.byId.story5d.story.chapter == 5, "5d carries the prize")
+		local RollOdds = require("../src/shared/RollOdds")
+		local aura = nil
+		for _, a in RollOdds.SECRET_AURAS do
+			if a.id == "kingscrown" then
+				aura = a
+			end
+		end
+		assert(aura and aura.luck == 1.7 and aura.name == "Crown", "the Crown aura, x1.7")
+	end)
 end

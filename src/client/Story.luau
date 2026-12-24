@@ -852,7 +852,8 @@ function Story.start()
 					local q = missionAt(pl.spot, progress)
 					local s = q and progress[q.id] or 0
 					local give = q ~= nil and (s == 0 or s > #q.steps)
-					pl.mark.Text = if give then "⭐" elseif q then "?" else ""
+					-- (No "?" over a rival you're racing: they're beside you in the box, play-test 3.)
+					pl.mark.Text = if give then "⭐" elseif q and not q.race then "?" else ""
 					pl.mark.TextColor3 = Color3.fromHex(if give then StoryData.STAR else "#cfd8dc")
 					pl.folk.waving = give
 				end

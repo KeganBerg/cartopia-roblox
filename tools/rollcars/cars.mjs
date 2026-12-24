@@ -274,4 +274,12 @@ export const ROLL_CARS = [
     power: 160, grip: 139, weight: 17, skill: 'nitro', likes: ['glasstower', 'club', 'haunted'], colors: ['#191d2e', '#2a1030', '#e8e2d2'],
     shape: { len: 1.48, wid: 0.92, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.13, cabinZ: 0.06, taper: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.05 },
   },
+  // The story's last prize (Roblox only, Kegan's OK 2026-12-24; shared/Story Chapter 5): the
+  // Kingsway GT, Victor Steele's grand tourer, won in the midnight race. PI 136. Never rolled,
+  // sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'kingsway', name: 'Kingsway GT', body: 'kingsway', geo: 'kingswayGeo', cls: 'sport', price: 700000, unlockLevel: 1, event: true,
+    power: 150, grip: 128, weight: 22, skill: 'slipstream', likes: ['hq', 'club', 'glasstower'], colors: ['#2a1238', '#111114', '#c0c4cc'],
+    shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.07, cabinLen: 0.5, cabinH: 0.12, cabinZ: -0.24, taper: 0.6, fastback: 0.6, hood: 0, wheel: 0.155, drop: 0.02, nose: 0.05 },
+  },
 ]
