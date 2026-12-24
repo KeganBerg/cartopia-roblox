@@ -270,6 +270,9 @@ end
 
 function Jobs.stop(key: string): Stop?
 	Jobs.stops()
+	if string.sub(key, 1, 5) == "farm:" and not BY_KEY[key] then
+		Jobs.farmStops()
+	end
 	return BY_KEY[key]
 end
 
@@ -372,10 +375,185 @@ function Jobs.distance(a: string, x0: number, z0: number, b: string, x1: number,
 	return math.abs(ax - x0) + math.abs(az - z0) + HIGHWAY_LEN + math.abs(x1 - bx) + math.abs(z1 - bz)
 end
 
+---------------------------------------------------------------------------------------------------
+-- The farms (couriers' farm runs): the few farms on the Farm Loop nearest Highvale's inner corner,
+-- where its two avenues run out to the loop. A farm's stop is on the loop by its drive (city
+-- "farm"); the way there is Highvale's streets to the corner, out along the avenue that meets the
+-- loop nearer the farm, then along the loop.
+
+Jobs.FARM_REACH = 1300 -- studs along the loop from an avenue's end: farms further out aren't used
+Jobs.FARM_NEAR = 45 -- this near the farm roads (the avenues and that stretch of loop) counts as on them
+
+type FarmNet = { loop: { { number } }, avenues: { [string]: { { number } } }, meet: { [string]: number }, lo: number, hi: number, corner: { number }, pts: { { number } }, len: { number } }
+local FARMNET: FarmNet? = nil
+local FARMSTOPS: { Stop }? = nil
+
+local function farmNet(): FarmNet
+	if FARMNET then
+		return FARMNET
+	end
+	local loop = Landscape.ROADS[Landscape.FARM_ROAD]
+	local base = Landscape.CITY_STREET + 2 * #Landscape.CITY_LINES
+	local avenues: { [string]: { { number } } } = { x = Landscape.ROADS[base], z = Landscape.ROADS[base + 1] }
+	local meet: { [string]: number } = {}
+	for axis, a in avenues do
+		local e = a[#a]
+		local bi, bd = 1, math.huge
+		for i, q in loop do
+			local d = (q[1] - e[1]) ^ 2 + (q[2] - e[2]) ^ 2
+			if d < bd then
+				bi, bd = i, d
+			end
+		end
+		meet[axis] = bi
+	end
+	-- (Running lengths along the loop, for distances.)
+	local len = { 0 }
+	for i = 2, #loop do
+		len[i] = len[i - 1] + math.sqrt((loop[i][1] - loop[i - 1][1]) ^ 2 + (loop[i][2] - loop[i - 1][2]) ^ 2)
+	end
+	local inner = Landscape.CITY_LINES[1]
+	local net: FarmNet = { loop = loop, avenues = avenues, meet = meet, lo = 0, hi = 0, corner = { inner, inner }, pts = {}, len = len }
+	FARMNET = net
+	return net
+end
+
+-- Studs along the loop between two of its points (the loop's not closed here: the farms are on one
+-- stretch of it).
+local function loopLen(net: FarmNet, i: number, j: number): number
+	return math.abs(net.len[j] - net.len[i])
+end
+
+local function avenueLen(a: { { number } }): number
+	local n = 0
+	for k = 2, #a do
+		n += math.sqrt((a[k][1] - a[k - 1][1]) ^ 2 + (a[k][2] - a[k - 1][2]) ^ 2)
+	end
+	return n
+end
+
+function Jobs.farmStops(): { Stop }
+	if FARMSTOPS then
+		return FARMSTOPS
+	end
+	local net = farmNet()
+	local FarmProps = shared("FarmProps")
+	local out: { Stop } = {}
+	local lo, hi = math.huge, -math.huge
+	for _, f in Landscape.FARMS do
+		-- The drive meets the road on the yard's near side (-o), past its gap.
+		local back = Landscape.YARD_D / 2 + Landscape.YARD_GAP
+		local rx, rz = f.x - f.ox * back, f.z - f.oz * back
+		local bi, bd = 1, math.huge
+		for i, q in net.loop do
+			local d = (q[1] - rx) ^ 2 + (q[2] - rz) ^ 2
+			if d < bd then
+				bi, bd = i, d
+			end
+		end
+		if bd > 80 * 80 then
+			continue
+		end
+		local axis = if loopLen(net, net.meet.x, bi) <= loopLen(net, net.meet.z, bi) then "x" else "z"
+		if loopLen(net, net.meet[axis], bi) > Jobs.FARM_REACH then
+			continue
+		end
+		local q = net.loop[bi]
+		-- The kerb spot: on the farm's side of the road; the crates stand at the drive's mouth.
+		local tx, tz = f.ox, f.oz
+		local cx, cz = q[1] + tx * 4, q[2] + tz * 4
+		local gx, gz = q[1] + tx * 15, q[2] + tz * 15
+		local gy = Landscape.sample(gx, gz).h
+		table.insert(out, {
+			key = `farm:{f.seed}`,
+			name = FarmProps.title(f.kind, f.seed),
+			kind = f.kind,
+			district = "farms",
+			city = "farm",
+			x = gx,
+			y = gy,
+			z = gz,
+			yaw = math.atan2(-tx, -tz),
+			cx = cx,
+			cy = q[3],
+			cz = cz,
+			lx = bi,
+			lz = 0,
+			exit = axis,
+		} :: any)
+		lo, hi = math.min(lo, bi, net.meet[axis]), math.max(hi, bi, net.meet[axis])
+	end
+	table.sort(out, function(a, b)
+		return a.key < b.key
+	end)
+	net.lo, net.hi = lo - 30, hi + 30
+	-- (The farm roads' points, to tell when you're on them.)
+	for i = math.max(1, net.lo), math.min(#net.loop, net.hi) do
+		table.insert(net.pts, net.loop[i])
+	end
+	for _, a in net.avenues do
+		for _, q in a do
+			table.insert(net.pts, q)
+		end
+	end
+	for _, st in out do
+		BY_KEY[st.key] = st
+	end
+	FARMSTOPS = out
+	return out
+end
+
+-- Whether world (x, z) is on the farm roads (the avenues and the loop past the farms).
+function Jobs.onFarmRoad(x: number, z: number): boolean
+	Jobs.farmStops()
+	local net = farmNet()
+	local r2 = Jobs.FARM_NEAR * Jobs.FARM_NEAR
+	for _, q in net.pts do
+		if (q[1] - x) ^ 2 + (q[2] - z) ^ 2 <= r2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Studs from Highvale's inner corner crossing out to a farm stop.
+local function farmFromCorner(t: Stop): number
+	local net = farmNet()
+	local axis = (t :: any).exit
+	return avenueLen(net.avenues[axis]) + loopLen(net, net.meet[axis], t.lx)
+end
+
+-- The corner crossing as a Highvale stop's local spot.
+local function cornerLocal(): (number, number)
+	local net = farmNet()
+	return CityStreets.toLocal(CityStreets.HIGHVALE, net.corner[1], net.corner[2])
+end
+
 local function between(s: Stop, t: Stop): number
+	if s.city == "farm" or t.city == "farm" then
+		if s.city == "farm" and t.city == "farm" then
+			local net = farmNet()
+			if (s :: any).exit == (t :: any).exit then
+				return loopLen(net, s.lx, t.lx)
+			end
+			return farmFromCorner(s) + farmFromCorner(t)
+		end
+		local farm, other = if s.city == "farm" then s else t, if s.city == "farm" then t else s
+		local cx, cz = cornerLocal()
+		return farmFromCorner(farm) + Jobs.distance("highvale", cx, cz, other.city, other.lx, other.lz)
+	end
 	return Jobs.distance(s.city, s.lx, s.lz, t.city, t.lx, t.lz)
 end
 Jobs.between = between
+
+-- Studs from local (x, z) in `city` to stop t (any stop, a farm's too).
+function Jobs.toStop(city: string, x: number, z: number, t: Stop): number
+	if t.city == "farm" then
+		local cx, cz = cornerLocal()
+		return Jobs.distance(city, x, z, "highvale", cx, cz) + farmFromCorner(t)
+	end
+	return Jobs.distance(city, x, z, t.city, t.lx, t.lz)
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Tourists' landmarks (Meridian): pass within SEE studs of one on the way and they pay extra.
@@ -774,11 +952,31 @@ Jobs.TAXI_PRIZES = {
 
 Jobs.RANK_NAMES = { "Rookie", "Driver", "City Cabbie", "Road Pro", "Gold Light", "Street Ace", "Checkered", "Night Owl", "Meter Master", "Cab Legend" }
 
--- The best title a taxi rank has earned, or nil.
-function Jobs.titleOf(rank: number): string?
+-- Courier ranks (the same fares-to-rank steps), Kegan's prizes 2026-12-23: rank 5's gold parcel
+-- rack (`light`), rank 7's Express Stripe skin, rank 10's Parcel Rocket van.
+Jobs.COURIER_PRIZES = {
+	[2] = { gems = 25 },
+	[3] = { title = "Parcel Pro" },
+	[4] = { gems = 50 },
+	[5] = { light = true },
+	[6] = { gems = 75 },
+	[7] = { skin = "expressstripe" },
+	[8] = { gems = 100 },
+	[9] = { gems = 150 },
+	[10] = { car = "parcelrocket", title = "Courier King" },
+} :: { [number]: Prize }
+Jobs.COURIER_NAMES = { "Rookie", "Runner", "Parcel Pro", "Route Pro", "Gold Rack", "Speedy", "Express", "Night Runner", "Route Master", "Courier King" }
+
+function Jobs.prizesOf(kind: string?): { [number]: Prize }
+	return if kind == "courier" then Jobs.COURIER_PRIZES else Jobs.TAXI_PRIZES
+end
+
+-- The best title a taxi (or courier) rank has earned, or nil.
+function Jobs.titleOf(rank: number, kind: string?): string?
 	local t: string? = nil
+	local prizes = Jobs.prizesOf(kind)
 	for i = 1, math.min(rank, Jobs.TOP_RANK) do
-		local p = Jobs.TAXI_PRIZES[i]
+		local p = prizes[i]
 		if p and p.title then
 			t = p.title
 		end
@@ -798,10 +996,23 @@ export type Record = {
 	best: number, -- the longest streak in one shift
 	vips: number, -- Golden VIPs driven
 	visits: { [string]: number }, -- rides with each regular
+	-- The same for deliveries.
+	courier: number,
+	cstars: number,
+	cpaid: number,
+	cskin: boolean?,
+	ccar: boolean?,
+	cbest: number,
 }
 
+-- A record's fields for each kind of job.
+Jobs.FIELDS = ({
+	taxi = { done = "taxi", stars = "stars", paid = "paid", skin = "skin", car = "car", best = "best" },
+	courier = { done = "courier", stars = "cstars", paid = "cpaid", skin = "cskin", car = "ccar", best = "cbest" },
+} :: any) :: { [string]: { [string]: string } }
+
 function Jobs.fresh(): Record
-	return { taxi = 0, stars = 0, paid = 1, skin = nil, car = nil, best = 0, vips = 0, visits = {} }
+	return { taxi = 0, stars = 0, paid = 1, skin = nil, car = nil, best = 0, vips = 0, visits = {}, courier = 0, cstars = 0, cpaid = 1, cskin = nil, ccar = nil, cbest = 0 }
 end
 
 function Jobs.clean(raw: any): Record
@@ -812,12 +1023,15 @@ function Jobs.clean(raw: any): Record
 	local function n(v: any, lo: number, hi: number): number
 		return if type(v) == "number" and v == v then math.clamp(math.floor(v), lo, hi) else lo
 	end
-	r.taxi = n(raw.taxi, 0, 1e9)
-	r.stars = n(raw.stars, 0, 1e10)
-	r.paid = n(raw.paid, 1, Jobs.TOP_RANK)
-	r.skin = if raw.skin == true then true else nil
-	r.car = if raw.car == true then true else nil
-	r.best = n(raw.best, 0, 1e6)
+	local rr = r :: any
+	for _, f in Jobs.FIELDS do
+		rr[f.done] = n(raw[f.done], 0, 1e9)
+		rr[f.stars] = n(raw[f.stars], 0, 1e10)
+		rr[f.paid] = n(raw[f.paid], 1, Jobs.TOP_RANK)
+		rr[f.skin] = if raw[f.skin] == true then true else nil
+		rr[f.car] = if raw[f.car] == true then true else nil
+		rr[f.best] = n(raw[f.best], 0, 1e6)
+	end
 	r.vips = n(raw.vips, 0, 1e9)
 	if type(raw.visits) == "table" then
 		for id, v in raw.visits do
@@ -831,13 +1045,16 @@ end
 
 -- Two records of the same driver (two servers): the bigger of each count.
 function Jobs.merge(a: Record, b: Record): Record
-	local r = Jobs.fresh()
-	r.taxi = math.max(a.taxi, b.taxi)
-	r.stars = math.max(a.stars, b.stars)
-	r.paid = math.max(a.paid, b.paid)
-	r.skin = if a.skin or b.skin then true else nil
-	r.car = if a.car or b.car then true else nil
-	r.best = math.max(a.best, b.best)
+	local r = Jobs.fresh() :: any
+	local aa, bb = a :: any, b :: any
+	for _, f in Jobs.FIELDS do
+		for _, k in { f.done, f.stars, f.paid, f.best } do
+			r[k] = math.max(aa[k], bb[k])
+		end
+		for _, k in { f.skin, f.car } do
+			r[k] = if aa[k] or bb[k] then true else nil
+		end
+	end
 	r.vips = math.max(a.vips, b.vips)
 	for id, v in a.visits do
 		r.visits[id] = v
@@ -850,16 +1067,19 @@ end
 
 -- The rank prizes now due on a record (ranks past `paid` up to its rank), in order. The skin and
 -- the car only once `has(id)` says the game has them (else they wait, and `paid` stops short of
--- them only for those: the gems and titles past them still come).
-function Jobs.due(rec: Record, has: (kind: string, id: string) -> boolean): { { rank: number, prize: Prize } }
+-- them only for those: the gems and titles past them still come). kind: "taxi" (nil) or "courier".
+function Jobs.due(rec: Record, has: (kind: string, id: string) -> boolean, kind: string?): { { rank: number, prize: Prize } }
 	local out = {}
-	local rank = Jobs.rankOf(rec.taxi)
+	local f = Jobs.FIELDS[kind or "taxi"] or Jobs.FIELDS.taxi
+	local rr = rec :: any
+	local prizes = Jobs.prizesOf(kind)
+	local rank = Jobs.rankOf(rr[f.done])
 	for i = 2, rank do
-		local p = Jobs.TAXI_PRIZES[i]
+		local p = prizes[i]
 		if p then
-			local newRank = i > rec.paid
-			local wantSkin = p.skin ~= nil and not rec.skin and has("skin", p.skin :: string)
-			local wantCar = p.car ~= nil and not rec.car and has("car", p.car :: string)
+			local newRank = i > rr[f.paid]
+			local wantSkin = p.skin ~= nil and not rr[f.skin] and has("skin", p.skin :: string)
+			local wantCar = p.car ~= nil and not rr[f.car] and has("car", p.car :: string)
 			if newRank or wantSkin or wantCar then
 				local give: Prize = {}
 				if newRank then
@@ -904,6 +1124,9 @@ function Jobs.cityAt(x: number, z: number): string?
 	if math.abs(u) <= Metro.HIGHWAY_HALF + 8 and v >= Metro.HIGHWAY_FROM - 40 and v <= Metro.V0 + 1 then
 		return "highway"
 	end
+	if Jobs.onFarmRoad(x, z) then
+		return "farm"
+	end
 	return nil
 end
 
@@ -945,26 +1168,128 @@ local function highwayPts(toMeridian: boolean, out: { { number } })
 	end
 end
 
+-- The farm roads' points into world centre-line points ({ x, z, y } road points to { x, y, z }).
+local function pushRoad(out: { { number } }, q: { number })
+	local last = out[#out]
+	if not last or math.abs(last[1] - q[1]) + math.abs(last[3] - q[2]) > 0.5 then
+		table.insert(out, { q[1], q[3], q[2] })
+	end
+end
+
+-- From Highvale's inner corner out to farm stop t: along its avenue, then the loop.
+local function farmTail(t: Stop, out: { { number } })
+	local net = farmNet()
+	local axis = (t :: any).exit
+	for _, q in net.avenues[axis] do
+		pushRoad(out, q)
+	end
+	local i, j = net.meet[axis], t.lx
+	local step = if j >= i then 1 else -1
+	for k = i, j, step do
+		pushRoad(out, net.loop[k])
+	end
+end
+
+-- Where world (x, z) is on the farm roads: ("loop", index) or ("x"/"z", the avenue's index).
+local function farmSpot(x: number, z: number): (string, number)
+	local net = farmNet()
+	local where, at, bd = "loop", net.lo, math.huge
+	for k = math.max(1, net.lo), math.min(#net.loop, net.hi) do
+		local q = net.loop[k]
+		local d = (q[1] - x) ^ 2 + (q[2] - z) ^ 2
+		if d < bd then
+			where, at, bd = "loop", k, d
+		end
+	end
+	for axis, a in net.avenues do
+		for k, q in a do
+			local d = (q[1] - x) ^ 2 + (q[2] - z) ^ 2
+			if d < bd then
+				where, at, bd = axis, k, d
+			end
+		end
+	end
+	return where, at
+end
+
+-- From world (x, z) on the farm roads back to Highvale's inner corner.
+local function farmHead(x: number, z: number, out: { { number } })
+	local net = farmNet()
+	local where, at = farmSpot(x, z)
+	local axis = where
+	if where == "loop" then
+		axis = if loopLen(net, net.meet.x, at) <= loopLen(net, net.meet.z, at) then "x" else "z"
+		local m = net.meet[axis]
+		local step = if m >= at then 1 else -1
+		for k = at, m, step do
+			pushRoad(out, net.loop[k])
+		end
+		at = #net.avenues[axis]
+	end
+	local a = net.avenues[axis]
+	for k = at, 1, -1 do
+		pushRoad(out, a[k])
+	end
+end
+
+-- One city's leg: local (fx, fz) to (tx, tz) along its streets, as world points onto `out`.
+local function leg(out: { { number } }, city: string, fx: number, fz: number, tx: number, tz: number)
+	local Chase = shared("Chase")
+	local d = districtOf(city)
+	local sx, sz = Chase.toStreet(d, fx, fz)
+	local pts = Chase.route(d, fx, fz, tx, tz)
+	table.insert(pts, 1, { sx, sz })
+	toWorldPts(d, pts, out)
+end
+
 -- The centre line (world points) from world (x, z) to stop t, or nil.
 function Jobs.wayMiddle(x: number, z: number, t: Stop): { { number } }?
-	local Chase = shared("Chase")
 	local here = Jobs.cityAt(x, z)
 	if not here then
 		return nil
 	end
 	local out: { { number } } = {}
-	local function leg(city: string, fx: number, fz: number, tx: number, tz: number)
-		local d = districtOf(city)
-		local sx, sz = Chase.toStreet(d, fx, fz)
-		local pts = Chase.route(d, fx, fz, tx, tz)
-		table.insert(pts, 1, { sx, sz })
-		toWorldPts(d, pts, out)
+	if here == "farm" then
+		local net = farmNet()
+		local where, at = farmSpot(x, z)
+		if t.city == "farm" and where == "loop" and (t :: any).exit == (if loopLen(net, net.meet.x, at) <= loopLen(net, net.meet.z, at) then "x" else "z") then
+			-- (Along the loop from one farm to the next.)
+			local step = if t.lx >= at then 1 else -1
+			for k = at, t.lx, step do
+				pushRoad(out, net.loop[k])
+			end
+			return out
+		end
+		farmHead(x, z, out)
+		if t.city == "farm" then
+			farmTail(t, out)
+			return out
+		end
+		local cx, cz = cornerLocal()
+		if t.city == "highvale" then
+			leg(out, "highvale", cx, cz, t.lx, t.lz)
+		else
+			local hx, hz = highwayEnd("highvale")
+			leg(out, "highvale", cx, cz, hx, hz)
+			highwayPts(true, out)
+			local bx, bz = highwayEnd(t.city)
+			leg(out, t.city, bx, bz, t.lx, t.lz)
+		end
+		return out
+	end
+	if t.city == "farm" then
+		-- (To Highvale's inner corner, then out along the farm roads.)
+		local cx, cz = cornerLocal()
+		local corner = { city = "highvale", lx = cx, lz = cz } :: any
+		local to = Jobs.wayMiddle(x, z, corner) or {}
+		farmTail(t, to)
+		return to
 	end
 	if here == "highway" then
 		-- (On the highway: on to whichever end the stop's city is.)
 		highwayPts(t.city == "meridian", out)
 		local hx, hz = highwayEnd(t.city)
-		leg(t.city, hx, hz, t.lx, t.lz)
+		leg(out, t.city, hx, hz, t.lx, t.lz)
 		-- (Start from where you are along it: drop the points behind you.)
 		local best, bk = math.huge, 1
 		for k, p in out do
@@ -982,14 +1307,14 @@ function Jobs.wayMiddle(x: number, z: number, t: Stop): { { number } }?
 	local d = districtOf(here)
 	local lx, lz = CityStreets.toLocal(d, x, z)
 	if here == t.city then
-		leg(here, lx, lz, t.lx, t.lz)
+		leg(out, here, lx, lz, t.lx, t.lz)
 		return out
 	end
 	local hx, hz = highwayEnd(here)
-	leg(here, lx, lz, hx, hz)
+	leg(out, here, lx, lz, hx, hz)
 	highwayPts(t.city == "meridian", out)
 	local bx, bz = highwayEnd(t.city)
-	leg(t.city, bx, bz, t.lx, t.lz)
+	leg(out, t.city, bx, bz, t.lx, t.lz)
 	return out
 end
 

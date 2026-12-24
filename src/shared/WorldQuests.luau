@@ -1,7 +1,7 @@
 --!strict
 -- World quests (Roblox only): Daily and Weekly Goals that send players out to the shared world's
 -- features (Lucky Roll, time trials, the stunt park, Car Soccer, the weekly boss, Golden Keys,
--- the hourly Hub events, taxi shifts: plan approved 2026-12-23). Kegan's pick (2026-12-09, "Mix them in, same pay"):
+-- the hourly Hub events, taxi and courier shifts: plan approved 2026-12-23). Kegan's pick (2026-12-09, "Mix them in, same pay"):
 --
 --   * Each day's 3 goals are 2 town goals (the web game's pool) + 1 world quest; each week's are
 --     1 town goal + 2 world quests. Pay, chests and stars are the same as any goal
@@ -32,6 +32,7 @@ WorldQuests.DAILY = {
 	{ id = "w_soccer", icon = "⚽", stat = "soccerGoals", text = "Score # Car Soccer goals", n = fixed(2), world = true, go = "soccer" },
 	{ id = "w_bossrace", icon = "👹", stat = "bossRaces", text = "Race the boss # times", n = fixed(2), world = true, go = "boss" },
 	{ id = "w_taxi", icon = "🚕", stat = "taxiFares", text = "Finish # taxi fares", n = fixed(3), world = true, go = "taxi" },
+	{ id = "w_courier", icon = "📦", stat = "deliveries", text = "Make # deliveries", n = fixed(3), world = true, go = "parcel" },
 } :: { Def }
 
 WorldQuests.WEEKLY = {
@@ -43,6 +44,7 @@ WorldQuests.WEEKLY = {
 	{ id = "w_key", icon = "🔑", stat = "goldenKeys", text = "Find a Golden Key", n = fixed(1), world = true, go = "keys" },
 	{ id = "w_events", icon = "🎉", stat = "hubEvents", text = "Join # hourly Hub events", n = fixed(2), world = true, go = "events" },
 	{ id = "w_taxi", icon = "🚕", stat = "taxiFares", text = "Finish # taxi fares", n = fixed(15), world = true, go = "taxi" },
+	{ id = "w_courier", icon = "📦", stat = "deliveries", text = "Make # deliveries", n = fixed(15), world = true, go = "parcel" },
 } :: { Def }
 
 -- How many of each period's goals are world quests (of data.TASKS_PER_PERIOD).

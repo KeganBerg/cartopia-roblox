@@ -433,7 +433,10 @@ AREAS.depths = {
 		local n = #D.THEMES * D.CAMP_EVERY
 		for k = 1, n do
 			local fl = D.floor(1, k, (k - 1) % D.LANES + 1)
+			-- (More floors than lanes: each further round of them well clear of the last.)
+			local over = math.floor((k - 1) / D.LANES) * 6000
 			for _, p in Look.pieces(fl) do
+				p.x += over
 				p.floorAt = D.Y + (if p.n == "PitFloor" or string.find(p.n or "", "^Pit") then -20 else 0)
 				table.insert(out, p)
 			end

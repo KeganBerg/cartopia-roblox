@@ -90,9 +90,9 @@
     "hidden": 8
   },
   "depths": {
-    "floating": 153,
-    "zfight": 1639,
-    "hidden": 2229
+    "floating": 0,
+    "zfight": 21,
+    "hidden": 1023
   },
   "island": {
     "floating": 0,

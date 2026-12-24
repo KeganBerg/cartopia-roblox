@@ -3202,6 +3202,54 @@ ____exports.CARS = {
         skill = "slipstream",
         likes = {"glasstower", "club", "cinema"},
         colors = {"#1f6f6b", "#f2e6c9", "#14213d"}
+    },
+    {
+        id = "gravewalker",
+        name = "Gravewalker",
+        body = "gravewalker",
+        price = 600000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 140,
+        grip = 126,
+        weight = 18,
+        skill = "torque",
+        likes = {"haunted", "garage", "diner"},
+        colors = {"#2f4038", "#3a2f3d", "#6b1f1a"}
+    },
+    {
+        id = "abysswraith",
+        name = "Abyss Wraith",
+        body = "abysswraith",
+        price = 850000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 155,
+        grip = 136,
+        weight = 18,
+        skill = "slipstream",
+        likes = {"haunted", "club", "cinema"},
+        colors = {"#3a1d5c", "#10222e", "#4a0f24"}
+    },
+    {
+        id = "endless",
+        name = "The Endless",
+        body = "endless",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 160,
+        grip = 139,
+        weight = 17,
+        skill = "nitro",
+        likes = {"glasstower", "club", "haunted"},
+        colors = {"#191d2e", "#2a1030", "#e8e2d2"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

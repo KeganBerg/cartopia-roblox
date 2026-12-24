@@ -12,6 +12,11 @@
 -- Two small round buttons on it: ⏭ hand this fare back, ✕ end the shift (each asks once more).
 -- A new taxi rank brings the Jackpot card with its exact prize (gems, the title, the gold roof
 -- light, the paint, the Meridian Cab).
+--
+-- Courier shifts (jobs build 2, shared/Courier) use the same card in post-office red: the delivery's
+-- kind and what's in the box, the drops made on a parcel route, how hot the food is, the cracks in
+-- a fragile load; and their own rank card (the gold parcel rack, Express Stripe paint, the Parcel
+-- Rocket).
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
@@ -20,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+local Courier = require(Shared:WaitForChild("Courier")) :: any
 local store = require(Shared:WaitForChild("Game"):WaitForChild("store")) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Motion = require(script.Parent.Parent.Motion) :: any
@@ -48,7 +54,14 @@ local NOTES = {
 	gone = { "🙋", "THEY TOOK ANOTHER CAB", "They got tired of waiting. Here's a new fare." },
 	wanted = { "🚨", "YOUR RIDER JUMPED OUT", "Nobody rides with the police on your tail." },
 	nopay = { "🤔", "TOO QUICK TO BE TRUE", "That fare didn't count." },
+	broke = { "💔", "IT BROKE", "Three cracks and it's broken. No pay." },
 }
+-- (A courier's own words for the same.)
+local CNOTES = {
+	late = { "⏰", "OUT OF TIME", "The clock ran out. No pay this time." },
+	nopay = { "🤔", "TOO QUICK TO BE TRUE", "That delivery didn't count." },
+}
+local POST = Color3.fromHex("#e53935")
 
 local function level(): number
 	local ok, s = pcall(function()
@@ -90,16 +103,39 @@ local function drawLight(face: Instance, size: number, at: UDim2, z: number)
 	end
 end
 
+-- The gold parcel rack as it sits on the car: gold rails, a gold-wrapped parcel with a red ribbon.
+local function drawRack(face: Instance, size: number, at: UDim2, z: number)
+	local w, h = math.floor(size * 1.6), math.floor(size * 1.0)
+	local holder = Ui.new("Frame", { Name = "Rack", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = z, Parent = face })
+	local rail = math.max(5, math.floor(h * 0.13))
+	Ui.new("Frame", { Name = "Rail", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(h * 0.08)), Size = UDim2.new(1, 0, 0, rail), BackgroundColor3 = Ui.WHITE, ZIndex = z + 1, Parent = holder }, {
+		Ui.new("UICorner", { CornerRadius = UDim.new(0, rail // 2) }),
+		Ui.stroke(2.5, INK),
+		Ui.gradient("#fff3b0", "#e0a000"),
+	})
+	for _, fx in { 0.14, 0.86 } do
+		Ui.new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(fx, 1), Size = UDim2.fromOffset(math.floor(rail * 1.2), math.floor(h * 0.12)), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = z, Parent = holder })
+	end
+	local bw, bh = math.floor(w * 0.62), math.floor(h * 0.62)
+	local box = Ui.new("Frame", { Name = "Parcel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -math.floor(h * 0.08) - rail + 2), Size = UDim2.fromOffset(bw, bh), BackgroundColor3 = Ui.WHITE, ZIndex = z + 2, Parent = holder }, {
+		Ui.new("UICorner", { CornerRadius = UDim.new(0, 5) }),
+		Ui.stroke(3, INK),
+		Ui.gradient("#ffe58a", "#f0a800"),
+	})
+	Ui.new("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, math.max(5, math.floor(bw * 0.14)), 1, 0), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = z + 3, Parent = box })
+	Ui.new("Frame", { Name = "Ribbon2", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, math.max(5, math.floor(bh * 0.16))), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = z + 3, Parent = box })
+end
+
 -- The rank reached, big, for the card's hero (no car).
-local function drawRank(rank: number): (box: Frame, w: number, h: number) -> RBXScriptConnection?
+local function drawRank(rank: number, courier: boolean?): (box: Frame, w: number, h: number) -> RBXScriptConnection?
 	return function(box: Frame, w: number, h: number): RBXScriptConnection?
 		local size = math.min(h - 10, 150)
 		local disc = Ui.new("Frame", { Name = "Rank", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
 			Ui.round(),
 			Ui.stroke(5, INK),
-			Ui.gradient("#ffe36b", "#f5a312"),
+			if courier then Ui.gradient("#ff8a80", "#d32f2f") else Ui.gradient("#ffe36b", "#f5a312"),
 		})
-		Ui.text({ Text = "🚕", TextSize = math.floor(size * 0.36), Position = UDim2.fromScale(0, 0.1), Size = UDim2.new(1, 0, 0.36, 0), ZIndex = 6, Parent = disc })
+		Ui.text({ Text = if courier then "📦" else "🚕", TextSize = math.floor(size * 0.36), Position = UDim2.fromScale(0, 0.1), Size = UDim2.new(1, 0, 0.36, 0), ZIndex = 6, Parent = disc })
 		Ui.text({ Text = tostring(rank), TextSize = math.floor(size * 0.42), Stroke = 4, StrokeColor = INK, Position = UDim2.fromScale(0, 0.44), Size = UDim2.new(1, 0, 0.44, 0), ZIndex = 6, Parent = disc })
 		return nil
 	end
@@ -108,14 +144,26 @@ end
 -- A new rank's card: everything it brought, exactly.
 local function rankCard(ctx: any, got: any, done: () -> ())
 	local rank = tonumber(got.ranked) or tonumber(got.rank) or 1
+	local courier = got.kind == "courier"
 	local tiles = {}
 	if (tonumber(got.rankGems) or 0) > 0 then
 		table.insert(tiles, { pic = "bucks", value = got.rankGems })
 	end
 	if type(got.title) == "string" then
-		table.insert(tiles, { pic = "title", emoji = "🚕", words = string.upper(got.title), weight = 1.8 })
+		table.insert(tiles, { pic = "title", emoji = if courier then "📦" else "🚕", words = string.upper(got.title), weight = 1.8 })
 	end
-	if got.light then
+	if got.light and courier then
+		table.insert(tiles, {
+			pic = "rack",
+			label = "GOLD RACK",
+			weight = 1.4,
+			colors = { "#ffe36b", "#f5a312", "#b8680a" },
+			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				drawRack(face, size, at, 5)
+				return nil
+			end,
+		})
+	elseif got.light then
 		table.insert(tiles, {
 			pic = "light",
 			label = "GOLD LIGHT",
@@ -128,13 +176,13 @@ local function rankCard(ctx: any, got: any, done: () -> ())
 		})
 	end
 	if type(got.skin) == "string" then
-		table.insert(tiles, { pic = "skin", emoji = "🏁", words = "CHECKERED CAB PAINT", weight = 1.8 })
+		table.insert(tiles, { pic = "skin", emoji = if courier then "⚡" else "🏁", words = if courier then "EXPRESS STRIPE PAINT" else "CHECKERED CAB PAINT", weight = 1.8 })
 	end
 	Jackpot.show(ctx, {
-		head = `TAXI RANK {rank}!`,
+		head = if courier then `COURIER RANK {rank}!` else `TAXI RANK {rank}!`,
 		banner = Jackpot.BANNER.gold,
 		cars = if type(got.car) == "string" then { got.car } else nil,
-		hero = if type(got.car) == "string" then nil else { draw = drawRank(rank), name = `RANK {rank} OF {Jobs.TOP_RANK}` },
+		hero = if type(got.car) == "string" then nil else { draw = drawRank(rank, courier), name = `RANK {rank} OF {Jobs.TOP_RANK}` },
 		tiles = tiles,
 		button = "Awesome!",
 		sound = Sfx.win,
@@ -165,6 +213,8 @@ type Card = {
 	skipText: TextLabel,
 	stop: any,
 	stopText: TextLabel,
+	band: Frame,
+	stripes: Frame,
 }
 
 -- A small round button on the card (⏭ or ✕); grows to ask "SKIP?" / "END?" before it acts.
@@ -185,6 +235,11 @@ local function build(root: Instance): Card
 		if i % 2 == 0 then
 			Ui.new("Frame", { Position = UDim2.fromOffset(i * 9, 0), Size = UDim2.fromOffset(9, 7), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 22, Parent = band })
 		end
+	end
+	-- (A courier's: post-office red and white stripes, slanted.)
+	local stripes = Ui.new("Frame", { Name = "Stripes", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ClipsDescendants = true, Visible = false, ZIndex = 21, Parent = face })
+	for i = 0, 24 do
+		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(i * 16, 3), Size = UDim2.fromOffset(8, 20), Rotation = 35, BackgroundColor3 = POST, BorderSizePixel = 0, ZIndex = 22, Parent = stripes })
 	end
 	-- The fare's badge (its kind's icon on a yellow disc), then the rider's name.
 	local badge = Ui.new("Frame", { Name = "Badge", Position = UDim2.fromOffset(PAD, 9), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = YELLOW, ZIndex = 22, Parent = face }, {
@@ -238,6 +293,8 @@ local function build(root: Instance): Card
 		skipText = skipText,
 		stop = stop,
 		stopText = stopText,
+		band = band,
+		stripes = stripes,
 	}
 end
 
@@ -339,14 +396,33 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		pcall(Sfx.coins)
 	end
 	function api.note(what: string)
-		local n = NOTES[what]
+		local j = lastJob
+		local courier = (j and j.kind == "courier") or Taxi.state().kind == "courier"
+		local n = (courier and CNOTES[what]) or NOTES[what]
 		if n then
 			note, noteUntil = n, os.clock() + NOTE_SECS
 			paid = nil
 			pcall(Sfx.play, "arcade-bump", { volume = 0.18, speed = 0.7 })
 			return
 		end
-		local j = lastJob
+		if courier and j then
+			if what == "picked" then
+				say(`📦 Got it! {j.item or ""}`, 4)
+				pcall(Sfx.play, "arcade-ding", { volume = 0.2 })
+			elseif what == "bump" then
+				if j.twist == "fragile" then
+					say(`💥 Crack! {math.min(Courier.CRACKS, (j.bumps or 0) + 1)} of {Courier.CRACKS}. Careful!`, 3)
+				else
+					say("💥 Careful with the load!", 3)
+				end
+				pcall(Motion.pop, c.shadow, 0.18, 1.04)
+			elseif string.sub(what, 1, 5) == "stop:" then
+				local k = tonumber(string.sub(what, 6)) or 1
+				say(`📦 Dropped {k} of {#j.to}. On to the next!`, 3)
+				pcall(Sfx.play, "arcade-ding", { volume = 0.2 })
+			end
+			return
+		end
 		local r = j and Taxi.rider(j.rider)
 		if what == "picked" and r then
 			say(`"{r.hello}"`, 6)
@@ -406,11 +482,38 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		c.stop.Position = UDim2.new(1, x, 0, 9)
 		if hasFare then
 			c.skip.Position = UDim2.new(1, edge, 0, 9)
-			edge = setButton(c.skip, c.skipText, "skip", "⏭", "NEW FARE?", edge)
+			edge = setButton(c.skip, c.skipText, "skip", "⏭", if s.kind == "courier" then "NEW JOB?" else "NEW FARE?", edge)
 		end
 		local nameX = PAD + 32 + 8
 		c.name.Size = UDim2.new(1, -(nameX - edge) - 6, 0, 32)
+		local courier = s.kind == "courier"
+		c.band.Visible = not courier
+		c.stripes.Visible = courier
+		c.badge.BackgroundColor3 = if courier then POST else YELLOW
 		-- What the card shows.
+		if paid and now < paidUntil and paid.kind == "courier" then
+			local t = Courier.BY_TYPE[paid.twist]
+			c.icon.Text = "✅"
+			c.name.Text = "DELIVERED!"
+			c.line.Text = `{if t then t.icon else "📦"} {paid.item or ""}  +{paid.xp} XP`
+			local sayText = "Thanks for the speedy delivery!"
+			if paid.drops then
+				sayText = if paid.late then `{paid.drops} of {paid.of} dropped before the clock ran out` else `All {paid.of} drops made on time: bonus!`
+			elseif paid.heat then
+				sayText = `Arrived {math.floor(paid.heat * 100 + 0.5)}% hot`
+			elseif paid.cracks then
+				sayText = if paid.cracks == 0 then "Not a scratch on it!" else `Arrived with {paid.cracks} crack{if paid.cracks == 1 then "" else "s"}`
+			end
+			c.say.Text = sayText
+			c.time.Text = if (paid.tip or 0) > 0 then `Tip +{Ui.commas(paid.tip)}` else ""
+			setStars(c, tonumber(paid.stars) or 1)
+			setTall(c, false)
+			showPay(c, true)
+			c.fill.Size = UDim2.fromScale(1, 1)
+			meterColors(c, "#ffe36b", "#f5a312")
+			setPay(c, `💰 {Ui.commas(paid.coins or 0)}`)
+			return
+		end
 		if paid and now < paidUntil then
 			local r = Taxi.rider(paid.rider)
 			c.icon.Text = "✅"
@@ -443,6 +546,86 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		end
 		note = nil
 		local lv = level()
+		if courier then
+			-- Between deliveries: your courier rank, the next one and its prize.
+			if not j then
+				local rank = s.crank or 1
+				local nextAt = Jobs.nextAt(rank)
+				local done = s.cdone or 0
+				c.icon.Text = "📦"
+				c.name.Text = "ON SHIFT"
+				c.line.Text = "Finding you a delivery..."
+				local prize = Jobs.COURIER_PRIZES[rank + 1]
+				local what = ""
+				if prize then
+					what = if prize.car then "the Parcel Rocket" elseif prize.title then `the {prize.title} title` elseif prize.light then "a gold parcel rack" elseif prize.skin then "Express Stripe paint" elseif prize.gems then `💎 {prize.gems}` else ""
+				end
+				c.say.Text = if nextAt then `Rank {rank + 1} wins {what}` else `Top rank: {Jobs.COURIER_NAMES[rank]}`
+				if nextAt then
+					local from = Jobs.RANK_AT[rank]
+					c.fill.Size = UDim2.fromScale(math.clamp((done - from) / math.max(1, nextAt - from), 0, 1), 1)
+					c.time.Text = `{done - from}/{nextAt - from} deliveries`
+				else
+					c.fill.Size = UDim2.fromScale(1, 1)
+					c.time.Text = `{done} deliveries`
+				end
+				meterColors(c, "#b48bff", "#7a4cf0")
+				c.stars.Text = `Rank {rank}`
+				setStars(c, nil)
+				showPay(c, false)
+				return
+			end
+			local t = Taxi.target(j)
+			local kind = Courier.BY_TYPE[j.twist] or Courier.TYPES[1]
+			local dailyTag = if j.daily then "  2x" else ""
+			c.icon.Text = kind.icon
+			c.name.Text = string.upper(kind.name)
+			local made = #(j.done or {})
+			if j.phase == "pickup" then
+				local where = if t then t.name else "the pickup"
+				c.line.Text = if j.twist == "freight" then `⚓ Pick up at the harbour: {where}` elseif j.twist == "farm" then `🚜 Pick up at {where}` else `📍 Pick up at {where}`
+				c.say.Text = if saying and now < sayUntil then saying else `{j.item or kind.name}: {kind.line}`
+				c.time.Text = if (j.streak or 0) > 0 then `🔥 {j.streak} in a row` else "Drive through the ring"
+				setStars(c, 5)
+				c.fill.Size = UDim2.fromScale(1, 1)
+				meterColors(c, "#5ad1ff", "#2f6bff")
+				local p = Courier.pay(j, 5, j.streak or 0, lv, j.daily == true, { drops = #j.to, ontime = true, heat = 1, cracks = 0 })
+				setPay(c, `💰 {Ui.commas(p.coins)}{dailyTag}`)
+				return
+			end
+			local took = workspace:GetServerTimeNow() - (j.rideAt or 0)
+			local left = (j.limit or 60) - took
+			local starsNow = Jobs.stars(math.max(0, took), j.limit or 60, j.bumps or 0)
+			if j.any then
+				c.line.Text = `📦 {made} of {#j.to} dropped. Next: {if t then t.name else ""}`
+			else
+				c.line.Text = `🏁 To {if t then t.name else "the door"}`
+			end
+			local heat = if j.twist == "food" then Courier.heat(math.max(0, took), j.limit or 60) else nil
+			if saying and now < sayUntil then
+				c.say.Text = saying
+			elseif heat then
+				c.say.Text = `{if heat > 0.66 then "🔥 Piping hot" elseif heat > 0.33 then "♨️ Still warm" else "🧊 Going cold"}: {j.item or ""}`
+			elseif j.twist == "fragile" then
+				c.say.Text = `{j.item or "Fragile"}: {j.bumps or 0} of {Courier.CRACKS} cracks`
+			else
+				c.say.Text = `{j.item or kind.name}: {kind.line}`
+			end
+			c.time.Text = `⏱ {clock(left)}`
+			setStars(c, starsNow)
+			local f = math.clamp(left / math.max(1, j.limit or 60), 0, 1)
+			c.fill.Size = UDim2.fromScale(f, 1)
+			if f > 0.45 then
+				meterColors(c, "#7dffb0", "#22b45a")
+			elseif f > 0.15 then
+				meterColors(c, "#ffe36b", "#f5a312")
+			else
+				meterColors(c, "#ff8a8a", "#ff2b3c")
+			end
+			local p = Courier.pay(j, starsNow, j.streak or 0, lv, j.daily == true, { drops = #j.to, ontime = true, heat = heat, cracks = j.bumps or 0 })
+			setPay(c, `💰 {Ui.commas(p.coins)}{dailyTag}`)
+			return
+		end
 		if not j then
 			-- Between fares: your rank, the next one and its prize.
 			local rank = s.rank or 1
@@ -554,10 +737,11 @@ function TaxiHud.start(ctx: any)
 		if not what then
 			return
 		end
+		local courier = player:GetAttribute("JobKind") == "courier"
 		if what == "left" then
-			ctx.toast("🚕 Shift over: you left the city")
+			ctx.toast(if courier then "📦 Shift over: you left the city" else "🚕 Shift over: you left the city")
 		elseif what == "foot" then
-			ctx.toast("🚕 Shift over: you left your cab too long")
+			ctx.toast(if courier then "📦 Shift over: you left your car too long" else "🚕 Shift over: you left your cab too long")
 		elseif string.sub(what, 1, 5) ~= "rank:" then
 			card.note(what)
 		end
@@ -580,7 +764,7 @@ function TaxiHud.start(ctx: any)
 		end
 		card.paid(got)
 		if got.ranked then
-			Kit.push(ctx, "taxiRank", 0, function(done)
+			Kit.push(ctx, if got.kind == "courier" then "courierRank" else "taxiRank", 0, function(done)
 				rankCard(ctx, got, done)
 			end)
 		end
@@ -591,7 +775,12 @@ function TaxiHud.start(ctx: any)
 			return
 		end
 		local Prefs = require(script.Parent.Parent.Prefs) :: any
-		if Prefs.loaded and not Prefs.seen("taxi") then
+		if player:GetAttribute("JobKind") == "courier" then
+			if Prefs.loaded and not Prefs.seen("courier") then
+				Prefs.seeTip("courier")
+				ctx.toast("📦 Follow the GPS, drive through the orange ring to grab the load, then stop at each door. Fast and smooth = more ★ and tips")
+			end
+		elseif Prefs.loaded and not Prefs.seen("taxi") then
 			Prefs.seeTip("taxi")
 			ctx.toast("🚕 Follow the GPS to your rider, stop in the yellow ring, then race the meter. Fast and smooth = more ★ and tips")
 		end
