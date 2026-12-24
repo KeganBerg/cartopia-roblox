@@ -9,7 +9,8 @@
 --     animals, each from where it stands (cows and sheep in their fields from client/Farmland, the
 --     pigs in the yards' pens);
 --   - places under or inside the world, which their own modules register with PlaceSounds.place:
---     the sewers under Meridian (water, drips, rats), the ice cave (wind, cracking ice). While
+--     the sewers under Meridian (water, drips, rats), the ice cave (wind, cracking ice), and Mango
+--     Key out at sea (waves, gulls, a far-off steel drum, its own island tune). While
 --     you're in one, the outdoor sounds (the town's beds and birds, the city) fade away
 --     (PlaceSounds.cover, read by Sounds/Ambience).
 --
@@ -56,6 +57,9 @@ local PRESETS = {
 	inferno = { music = "sewerMusic", calls = {} },
 	-- The Endless Depths under them (client/Depths).
 	depths = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },
+	-- Mango Key, out at sea (client/IslandLife): its waves, gulls and a far-off steel drum, and
+	-- its own island tune.
+	island = { bed = "islandWaves", music = "islandMusic", calls = { "gull", "steelDrum" } },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
 	local preset = (PRESETS :: any)[name]
@@ -492,7 +496,7 @@ function PlaceSounds.start()
 		for name, want in wantBed do
 			drive(name, want, dt)
 		end
-		for _, name in { "sewer", "iceCave", "catacombs" } do
+		for _, name in { "sewer", "iceCave", "catacombs", "islandWaves" } do
 			if beds[name] and not wantBed[name] then
 				drive(name, 0, dt)
 			end
