@@ -15,6 +15,8 @@ return function(test)
 	local Places = require("../src/shared/Places")
 	local Metro = require("../src/shared/Metro")
 	local CityRoute = require("../src/shared/CityRoute")
+	local Spots = require("../src/shared/IslandSpots")
+	local Book = require("../src/shared/ExplorerBook")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true }
@@ -379,5 +381,127 @@ return function(test)
 			end
 		end
 		assert(n > 500 and n < 4000, `{n} wedges in the far copy`)
+	end)
+
+	-- ---- Step 1b: the coast spots (shared/IslandSpots) ----------------------------------------
+
+	test("island: seven coast spots round the road, apart from each other, Port Sol and the lookout", function()
+		assert(#Spots.LIST == 7, `{#Spots.LIST} coast spots`)
+		local L = Island.ROAD_LENGTH
+		local function along(f: number): number
+			local s = (f % 1) * L
+			return math.min(s, L - s)
+		end
+		for i, a in Spots.LIST do
+			-- Clear of Port Sol's pad and the Sunset Lookout.
+			local sa = (a.f % 1) * L
+			assert(along(a.f) - a.half > Island.TOWN.half + 30, `{a.id} runs into Port Sol`)
+			local look = Island.ROAD[Coast.LOOKOUT_I].s
+			assert(math.abs(sa - look) > a.half + 40, `{a.id} is on the Sunset Lookout`)
+			for j, b in Spots.LIST do
+				if j > i then
+					local sb = (b.f % 1) * L
+					local gap = math.abs(sa - sb)
+					gap = math.min(gap, L - gap)
+					assert(gap > a.half + b.half + 40, `{a.id} and {b.id} overlap`)
+				end
+			end
+		end
+	end)
+
+	test("island: each coast spot is detailed: its own things, a name arch and a boardwalk from the road", function()
+		local MIN = { palmbeach = 600, turtlebeach = 450, seastacks = 350, lighthousepoint = 450, snapperbay = 900, coralsands = 900, surfpoint = 450 }
+		for _, d in Spots.LIST do
+			local pieces = Spots.pieces(d.id)
+			sane(d.id, pieces)
+			local n = count(pieces)
+			assert(n >= MIN[d.id], `{d.id} has only {n} pieces`)
+			local arch, walk, named = false, false, false
+			for _, p in pieces do
+				if p.n == "ArchSign" and p.text == d.arch then
+					arch = true
+				end
+				if (p.n == "Boardwalk" or p.n == "Drive") and p.v - p.d / 2 < Island.ROAD_HALF + 8 then
+					walk = true
+				end
+				named = named or (p.text ~= nil)
+			end
+			assert(arch or d.id == "coralsands", `{d.id} has no name arch`)
+			assert(walk, `{d.id}: no way in from the road's edge`)
+			assert(named, `{d.id} has no sign at all`)
+		end
+	end)
+
+	test("island: the coast spots stand on the ground: solid pieces reach it, nothing sunk out of sight", function()
+		for _, d in Spots.LIST do
+			local F = Spots.frame(d.id)
+			for _, p in Spots.pieces(d.id) do
+				local g = Spots.ground(F, p.u, p.v)
+				-- Nothing wholly buried (its top under the ground, or under the sea floor).
+				local half = math.max(p.w, p.h, p.d) / 2
+				assert(p.y + half > g - 0.6 or p.n == "Pile" or p.n == "Rock" or string.find(p.n, "Rock") or p.n == "Headland" or p.n == "Plinth", `{d.id}: {p.n} is buried at {p.u}, {p.v}`)
+				-- Nothing hanging in the sky: everything is under 130 studs.
+				assert(p.y < 130, `{d.id}: {p.n} floats at {p.y}`)
+			end
+		end
+	end)
+
+	test("island: the coast spots' floors: decks, jetties and boardwalks are walkable and over the water", function()
+		local F = Spots.frame("snapperbay")
+		for _, p in Spots.pieces("snapperbay") do
+			if p.n == "Deck" or p.n == "Boardwalk" then
+				assert(p.solid, `{p.n} isn't solid`)
+				assert(p.y > Island.WATER + 0.8, `{p.n} at {p.u}, {p.v} is under the water's top`)
+			end
+		end
+		-- The jetty reaches out over the water to the fish market.
+		local far = 0
+		for _, p in Spots.pieces("snapperbay") do
+			if p.n == "Boardwalk" and Spots.ground(F, p.u, p.v) < Island.WATER - 1 then
+				far = math.max(far, p.v)
+			end
+		end
+		assert(far > 240, `the jetty only reaches {far} out`)
+		-- Lighthouse Point: steps up to its top, the light tall over the sea.
+		local top = 0
+		for _, p in Spots.pieces("lighthousepoint") do
+			if p.n == "LightDome" then
+				top = math.max(top, p.y)
+			end
+		end
+		assert(top > 80, `Lighthouse Point's light is only {top} tall`)
+	end)
+
+	test("island: a banner and an Explorer's Book page for each coast spot; the coast dressing keeps off them", function()
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		for _, d in Spots.LIST do
+			local F = Spots.frame(d.id)
+			local x, z = Spots.toWorld(F, 0, 100)
+			local p = Places.at(x, z)
+			assert(p and p.id == d.id, `the banner at {d.id} says {p and p.id or "nothing"}`)
+			assert(not Places.inside(d.id, F.x, F.z), `{d.id}'s banner comes up on the road`)
+			local page = pages["place:" .. d.id]
+			assert(page and page.how.key == d.id, `no Explorer's Book page for {d.id}`)
+		end
+		-- Off the spots, it's Mango Key.
+		local x, z = Island.alongRoad(0.2 * Island.ROAD_LENGTH, 100)
+		local p = Places.at(x, z)
+		assert(p and p.id == "mangokey", "between the spots isn't Mango Key")
+		for _, palm in Coast.palms() do
+			assert(not Spots.covers(palm.x, palm.z, 4), "a stray palm on a coast spot")
+		end
+		for _, s in Coast.spots() do
+			if s.kind == "roadside" then
+				for _, p in s.make() do
+					if p.n == "StoneWall" then
+						local wx, wz = s.x + p.u, s.z + p.v
+						assert(not Spots.covers(wx, wz, 2), "a wall across a coast spot's way in")
+					end
+				end
+			end
+		end
 	end)
 end
