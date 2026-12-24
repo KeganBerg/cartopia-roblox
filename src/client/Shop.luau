@@ -139,7 +139,9 @@ function Shop.open(ctx: any, focus: string?): Instance
 
 	local grid = Ui.scroller({ Name = "Grid", Position = UDim2.new(0, -6, 0, 116), Size = UDim2.new(1, 12, 1, -116), Parent = body })
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 18), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 12), Parent = grid })
-	local gridLayout = Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, 280), CellPadding = UDim2.fromOffset(10, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+	-- (Wide gaps: each card's outline and drop shadow draw outside its cell, and ribbons sit 12 above
+	-- the card, so 10/16 left neighbouring cards touching, worst on phones.)
+	local gridLayout = Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -12, 0, 280), CellPadding = UDim2.fromOffset(16, 26), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 	-- The Upgrades tab stacks sections (its cards, then the maxed ones under a heading).
 	local listLayout = Ui.new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
@@ -303,11 +305,11 @@ function Shop.open(ctx: any, focus: string?): Instance
 
 	-- Upgrades: a card per building or merged block (🧩×k, its price ×k) with its next upgrade,
 	-- cheapest first; identical ones stack on one card (×n), and maxed ones sit together at the
-	-- bottom under "⭐ Max · n" (ShopUpgrades in ui/Upgrade.tsx).
+	-- bottom under "⭐ Max ×n" (ShopUpgrades in ui/Upgrade.tsx).
 	local function section(order: number, count: number, cols: number, cellH: number): Frame
 		local rows = math.ceil(count / cols)
-		local f = Ui.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rows * cellH + (rows - 1) * 16), Parent = grid })
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -8, 0, cellH), CellPadding = UDim2.fromOffset(10, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
+		local f = Ui.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rows * cellH + (rows - 1) * 26), Parent = grid })
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(16 * (cols - 1) / cols), 0, cellH), CellPadding = UDim2.fromOffset(16, 26), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
 		return f
 	end
 
