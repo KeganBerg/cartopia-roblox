@@ -157,6 +157,21 @@ function RewardPic.draw(kind: string, icon: string, parent: Instance, size: numb
 		Motion.loop(core, function(t: number)
 			grad.Rotation = (45 + t * 90) % 360
 		end)
+	elseif base == "skin" and id then
+		-- A paint: its own swatch in a round (SkinShop.swatch), with the shine across it.
+		local core = Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = Ui.WHITE, ZIndex = z, Parent = holder }, {
+			Ui.round(),
+			Ui.stroke(3, INK),
+		})
+		local ok = pcall(function()
+			local data = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
+			local def = data.skinDef(id) or data.modSkinDef(id)
+			local SkinShop = require(script.Parent.SkinShop) :: any
+			SkinShop.swatch(core, id, def and def.swatch)
+		end)
+		if not ok then
+			Ui.text({ Text = icon, TextSize = math.floor(size * 0.56), Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = core })
+		end
 	elseif kind == "title" then
 		-- A title badge: a purple round with the title's emoji.
 		Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundColor3 = Ui.WHITE, ZIndex = z, Parent = holder }, {

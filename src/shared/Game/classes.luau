@@ -48,6 +48,7 @@ local CLASS_OF_BODY = {
     nightrunner = "muscle",
     vandal = "muscle",
     pdcruiser = "muscle",
+    wayfinder = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",
