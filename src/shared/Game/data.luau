@@ -3330,6 +3330,22 @@ ____exports.CARS = {
         skill = "slipstream",
         likes = {"hq", "club", "glasstower"},
         colors = {"#2a1238", "#111114", "#c0c4cc"}
+    },
+    {
+        id = "hayloft",
+        name = "Hayloft Special",
+        body = "hayloft",
+        price = 550000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 132,
+        grip = 116,
+        weight = 36,
+        skill = "smooth",
+        likes = {"diner", "motel", "garage"},
+        colors = {"#8e1b1b", "#1f3d2b", "#f2e6c9"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

@@ -26,6 +26,8 @@ local RarityBg = require(script.Parent.Parent.RarityBg) :: any
 local SkinShop = require(script.Parent.Parent.SkinShop) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Kit = require(script.Parent.Kit)
+local Pictures = require(ReplicatedStorage.Shared.Pictures) :: any
+local IconImages = require(ReplicatedStorage.Shared.IconImages) :: any
 
 local RankUp = {}
 
@@ -160,34 +162,59 @@ local function shieldShape(parent: Instance, name: string, x: number, y: number,
 end
 
 -- The gold shield with the number on it, a ribbon across its foot, the emblem over the number.
-local function shield(parent: Instance, cx: number, y: number, o: Opts, th: any): Frame
-	local W, H = 168, 210
-	local holder = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y), Size = UDim2.fromOffset(W, H + 10), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
-	shieldShape(holder, "Drop", 0, 8, W, H, Color3.fromHex("#5a3000"), 4)
-	shieldShape(holder, "Edge", 0, 0, W, H, INK, 4)
-	shieldShape(holder, "Gold", 5, 5, W - 10, H - 12, Ui.WHITE, 5, "#fff1a0", "#c27400")
-	shieldShape(holder, "Inside", 17, 17, W - 34, H - 40, Ui.WHITE, 6, th.inside[1], th.inside[2])
-	-- A soft gloss over the shield's top.
-	Ui.new("Frame", { Name = "Gloss", Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(W - 24, 44), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 7, Parent = holder }, {
-		Ui.corner(14),
-		Ui.new("UIGradient", { Rotation = 90, Transparency = FADE }),
-	})
-	if o.emblem then
-		local e = Ui.new("Frame", { Name = "Emblem", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, 44), Size = UDim2.fromOffset(64, 34), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
-		o.emblem(e, 34)
+-- SHIELD_W x SHIELD_H: the baked picture (tools/icons/build.mjs badges: smooth edges, the theme's
+-- emblem drawn in a medallion near the top, its drop shadow included).
+local SHIELD_W, SHIELD_H = 176, 220
+-- Where things sit on it (in its own box): the medallion's foot, the number's middle, the ribbon.
+local MEDAL_FOOT, NUMBER_Y, RIBBON_Y, RIBBON_H = 86, 114, 142, 38
+local function picture(holder: Frame, theme: string): boolean
+	local id = IconImages.badges or 0
+	local at = IconImages.badgeAt and (IconImages.badgeAt[theme] or IconImages.badgeAt.taxi)
+	if id == 0 or not at then
+		return false
 	end
-	local size = 72
-	while size > 44 and Ui.textWidth(o.big, size) > W - 56 do
+	local img = Instance.new("ImageLabel")
+	img.Name = "Shield"
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromOffset(SHIELD_W, SHIELD_H)
+	img.ImageRectOffset = at
+	img.ImageRectSize = Vector2.new(IconImages.badgeW, IconImages.badgeH)
+	img.ZIndex = 5
+	Pictures.set(img, "Image", id)
+	-- (For the previews: tools/emulate/render.mjs finds the picture by this.)
+	img:SetAttribute("Key", "icons:badges")
+	img.Parent = holder
+	return true
+end
+local function shield(parent: Instance, cx: number, y: number, o: Opts, th: any): Frame
+	local W, H = SHIELD_W, SHIELD_H
+	local holder = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
+	if not picture(holder, o.theme) then
+		-- Until the picture is uploaded: the shield drawn in rows, the emblem over the number.
+		local w, h = 168, 210
+		local x0 = (W - w) // 2
+		shieldShape(holder, "Drop", x0, 8, w, h, Color3.fromHex("#5a3000"), 4)
+		shieldShape(holder, "Edge", x0, 0, w, h, INK, 4)
+		shieldShape(holder, "Gold", x0 + 5, 5, w - 10, h - 12, Ui.WHITE, 5, "#fff1a0", "#c27400")
+		shieldShape(holder, "Inside", x0 + 17, 17, w - 34, h - 40, Ui.WHITE, 6, th.inside[1], th.inside[2])
+		if o.emblem then
+			local e = Ui.new("Frame", { Name = "Emblem", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, 52), Size = UDim2.fromOffset(64, 34), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
+			o.emblem(e, 30)
+		end
+	end
+	-- The number, between the medallion and the ribbon.
+	local size = 60
+	while size > 40 and Ui.textWidth(o.big, size) > W - 64 do
 		size -= 4
 	end
-	outlined(holder, o.big, size, { Name = "Big", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, 96), Size = UDim2.fromOffset(W - 40, 70), Stroke = 5, ZIndex = 9 })
+	outlined(holder, o.big, size, { Name = "Big", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, NUMBER_Y), Size = UDim2.fromOffset(W - 40, RIBBON_Y - MEDAL_FOOT), Stroke = 5, ZIndex = 9 })
 	-- The ribbon across the foot.
 	local rs = 20
-	while rs > 14 and Ui.textWidth(o.ribbon, rs) > 200 do
+	while rs > 14 and Ui.textWidth(o.ribbon, rs) * 1.15 > 196 do
 		rs -= 1
 	end
-	local rw = math.max(W - 10, Ui.textWidth(o.ribbon, rs) + 40)
-	local ribbon, rface = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, H - 70), Size = UDim2.fromOffset(rw, 40), ZIndex = 10, Parent = holder }, {
+	local rw = math.max(W + 8, math.floor(Ui.textWidth(o.ribbon, rs) * 1.15) + 40)
+	local ribbon, rface = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, RIBBON_Y), Size = UDim2.fromOffset(rw, RIBBON_H), ZIndex = 10, Parent = holder }, {
 		radius = 12,
 		drop = 4,
 		color = Ui.WHITE,
@@ -239,7 +266,7 @@ local function rowPic(kind: string, parent: Instance, size: number, at: UDim2, z
 			Ui.stroke(2.5, INK),
 		})
 		grad(disc, "#c6a2ff", "#6b3fd6")
-		outlined(disc, "XP", math.floor(size * 0.46), { Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = z + 1 })
+		outlined(disc, "XP", math.floor(size * 0.33), { Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = z + 1 })
 		return
 	end
 	local icon = Icons.picture(if kind == "coin" then "coin" else "bucks", parent, size)
@@ -339,7 +366,7 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 		local n = outlined(face, Ui.commas(r.value), 34, { Name = "Name", Position = UDim2.fromOffset(8, NAME_Y), Size = UDim2.new(1, -16, 0, 40) })
 		countUp(n, r.value, at + 0.2)
 	elseif list then
-		local area = if o.title then PIC_H + 50 - 56 else PIC_H + 50
+		local area = if o.title then PIC_H + 50 - 66 else PIC_H + 50
 		local rh = math.min(46, math.floor(area / #rows))
 		local top = PIC_Y + math.floor((area - rh * #rows) / 2)
 		-- (Each row: the picture, then the number; the block centred on its widest number.)
@@ -351,12 +378,12 @@ local function prizeCard(parent: Instance, x: number, y: number, w: number, h: n
 		local x0 = math.floor((w - block) / 2)
 		for i, r in rows do
 			local ry = top + (i - 1) * rh
-			rowPic(r.pic, face, rh - 8, UDim2.fromOffset(x0 + rh // 2, ry + rh // 2), 6)
+			rowPic(r.pic, face, rh - 4, UDim2.fromOffset(x0 + rh // 2, ry + rh // 2), 6)
 			local n = outlined(face, Ui.commas(r.value), 30, { Name = `Row{i}`, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x0 + rh + 10, ry), Size = UDim2.fromOffset(widest + 20, rh) })
 			countUp(n, r.value, at + 0.2 + (i - 1) * 0.15)
 		end
 		if o.title then
-			RankUp.plate(face, o.title, UDim2.new(0.5, 0, 0, h - 34), w - 30, 20, 7)
+			RankUp.plate(face, o.title, UDim2.new(0.5, 0, 0, h - 30), w - 30, 20, 7)
 		end
 	end
 	-- A shine crossing the card now and then.
@@ -368,7 +395,7 @@ end
 
 local function track(parent: Instance, x: number, y: number, w: number, t: any, th: any)
 	local n = t.count
-	local holder = Ui.new("Frame", { Name = "Track", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 64), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
+	local holder = Ui.new("Frame", { Name = "Track", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 70), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
 	if t.stars then
 		-- The chase's five stars, the ones escaped with lit gold.
 		local size = 46
@@ -376,7 +403,7 @@ local function track(parent: Instance, x: number, y: number, w: number, t: any, 
 		local rowW = n * size + (n - 1) * gap
 		for i = 1, n do
 			local lit = i <= t.at
-			local l = Ui.text({ Name = `Star{i}`, Text = "★", Body = true, Weight = "heavy", TextSize = size + 10, TextColor3 = Ui.WHITE, Stroke = 4, StrokeColor = INK, Position = UDim2.fromOffset((w - rowW) / 2 + (i - 1) * (size + gap), 4), Size = UDim2.fromOffset(size, size), ZIndex = 5, Parent = holder })
+			local l = Ui.text({ Name = `Star{i}`, Text = "★", Body = true, Weight = "heavy", TextSize = size + 10, TextColor3 = Ui.WHITE, Stroke = 4, StrokeColor = INK, Position = UDim2.fromOffset((w - rowW) / 2 + (i - 1) * (size + gap), 12), Size = UDim2.fromOffset(size, size), ZIndex = 5, Parent = holder })
 			if lit then
 				l.TextColor3 = Color3.fromHex("#ffc531")
 			else
@@ -388,11 +415,12 @@ local function track(parent: Instance, x: number, y: number, w: number, t: any, 
 		return holder
 	end
 	local PIP, NOW = 40, 50
-	local left, right = 22, w - 22
+	-- (The end pips' edges line up with the block's: the shield's left, the card's right.)
+	local left, right = NOW / 2, w - NOW / 2
 	local function xOf(i: number): number
 		return left + (right - left) * (i - 1) / (n - 1)
 	end
-	local cy = 24
+	local cy = NOW / 2
 	Ui.new("Frame", { Name = "Rail", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(left, cy), Size = UDim2.fromOffset(right - left, 8), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.62, BorderSizePixel = 0, ZIndex = 4, Parent = holder }, { Ui.corner(4) })
 	local fill = Ui.new("Frame", { Name = "Fill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(left, cy), Size = UDim2.fromOffset(xOf(t.at) - left, 8), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = holder }, { Ui.corner(4) })
 	grad(fill, "#ffe066", "#ffb31a", 0)
@@ -423,7 +451,7 @@ local function track(parent: Instance, x: number, y: number, w: number, t: any, 
 				outlined(pip, tostring(i), 17, { Name = "N", Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 6 })
 			end
 			if i == t.at + 1 then
-				outlined(holder, "NEXT", 15, { Name = "Next", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(xOf(i), cy + PIP / 2 + 3), Size = UDim2.fromOffset(70, 18), TextColor3 = Color3.fromHex("#7dffb0"), Stroke = 2, StrokeColor = Color3.fromHex("#0a2a14") })
+				outlined(holder, "NEXT", 15, { Name = "Next", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(xOf(i), cy + PIP / 2 + 4), Size = UDim2.fromOffset(70, 18), TextColor3 = Color3.fromHex("#7dffb0"), Stroke = 2, StrokeColor = Color3.fromHex("#0a2a14") })
 			end
 		end
 		popLater(pip, 0.8 + i * 0.05, 0.3, 0.3)
@@ -456,12 +484,29 @@ function RankUp.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		end
 	end)
 
+	-- Measured, not by eye (Kegan 2026-12-24 "alignment still looks bad"): the shield and the
+	-- YOU GOT card are one block centred on the card, GAP apart; the card's face starts level with
+	-- the shield's top edge and ends level with its point (its drop with the shield's shadow); the
+	-- track runs exactly as wide as the block, TRACK_GAP under it; NEXT has BTN_GAP clear above the
+	-- button, which stands over the bottom edge.
 	local W = 660
-	local BADGE_X, BADGE_Y = 190, 52
-	local PRIZE_X, PRIZE_Y, PRIZE_W, PRIZE_H = 360, 48, 270, 226
-	local TRACK_Y = PRIZE_Y + PRIZE_H + 18
-	local h = if o.track then TRACK_Y + 64 + 52 else PRIZE_Y + PRIZE_H + 60
-	local BTN_H, BTN_OVER = 66, 26
+	local GAP, PRIZE_W = 44, 316 -- (PRIZE_W with the card's outline)
+	local BLOCK_W = SHIELD_W + GAP + PRIZE_W
+	local BLOCK_X = (W - BLOCK_W) // 2
+	local ROW_Y = 58
+	local BADGE_X, BADGE_Y = BLOCK_X + SHIELD_W // 2, ROW_Y
+	local SHIELD_TOP, SHIELD_TIP = 7, 213 -- the picture's top edge and point (its shadow ends 6 under it)
+	-- (A shadowed card's face sits its drop above its frame, which ends at the drop's foot.)
+	local PRIZE_DROP = 6
+	-- (And its white outline stands 3 outside its face.)
+	local PRIZE_LINE = 3
+	local PRIZE_X, PRIZE_Y = BLOCK_X + SHIELD_W + GAP + PRIZE_LINE, ROW_Y + SHIELD_TOP + PRIZE_LINE + PRIZE_DROP
+	local PRIZE_H = SHIELD_TIP - SHIELD_TOP - 2 * PRIZE_LINE
+	local TRACK_GAP = 24
+	local TRACK_Y = ROW_Y + SHIELD_H + TRACK_GAP
+	local TRACK_H = 70 -- the pips (50 tall at most) and NEXT under them
+	local BTN_H, BTN_OVER, BTN_GAP = 66, 26, 14
+	local h = if o.track then TRACK_Y + TRACK_H + BTN_GAP + (BTN_H - BTN_OVER) else ROW_Y + SHIELD_H + BTN_GAP + (BTN_H - BTN_OVER)
 
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
 	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
@@ -522,10 +567,10 @@ function RankUp.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 
 	local badge = shield(face, BADGE_X, BADGE_Y, o, th)
 	popLater(badge, 0.35, 0.2, 0.55)
-	local prize = prizeCard(face, PRIZE_X, PRIZE_Y, PRIZE_W, PRIZE_H, o, conns, 0.7)
+	local prize = prizeCard(face, PRIZE_X, PRIZE_Y, PRIZE_W - 2 * PRIZE_LINE, PRIZE_H, o, conns, 0.7)
 	popLater(prize, 0.6, 0.3, 0.45)
 	if o.track then
-		track(face, 30, TRACK_Y, W - 60, o.track, th)
+		track(face, BLOCK_X, TRACK_Y, BLOCK_W, o.track, th)
 	end
 
 	local btnText = o.button or "Awesome!"
