@@ -288,6 +288,29 @@ function Warp.start(ctx: any)
 		end
 	end
 
+	-- A warp that leaves you in your car (a secret road, the Raceway's pit lane): if you were already
+	-- driving, the car kept the way it faced before. Once it's arrived by one of spots ({ x, z, dx,
+	-- dz } in the world), it's turned that way, camera behind (client/CarDrive.place).
+	local function faceOnArrival(spots: { any })
+		task.spawn(function()
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				return
+			end
+			for _ = 1, 60 do
+				local p = root.Position
+				for _, sp in spots do
+					if (p.X - sp.x) ^ 2 + (p.Z - sp.z) ^ 2 < 400 then
+						require(script.Parent.Parent:WaitForChild("CarDrive")).place(CFrame.lookAt(p, p + Vector3.new(sp.dx, 0, sp.dz)))
+						return
+					end
+				end
+				task.wait(0.05)
+			end
+		end)
+	end
+
 	-- Warps to a town: a player's id, or "home".
 	local function travel(to: number | string, name: string?)
 		if open then
@@ -324,24 +347,11 @@ function Warp.start(ctx: any)
 					(require(script.Parent.Parent:WaitForChild("Depths")) :: any).toSeal()
 				end
 				if res == "drive" then
-					-- (Already driving, the car kept the way it faced before the warp: once it's
-					-- there, turn it to face the way in, camera behind. Play-test 4, the Old Road.)
-					local spot = (require(game:GetService("ReplicatedStorage").Shared.Places) :: any).secretSpot(string.sub(to, 8))
-					task.spawn(function()
-						local character = game:GetService("Players").LocalPlayer.Character
-						local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-						if not (spot and spot.dx and root) then
-							return
-						end
-						for _ = 1, 40 do
-							local p = root.Position
-							if (p.X - spot.x) ^ 2 + (p.Z - spot.z) ^ 2 < 400 then
-								require(script.Parent.Parent:WaitForChild("CarDrive")).place(CFrame.lookAt(p, p + Vector3.new(spot.dx, 0, spot.dz)))
-								return
-							end
-							task.wait(0.05)
-						end
-					end)
+					-- (Already driving, the car kept the way it faced before the warp: face the way in.)
+					local spot = (require(ReplicatedStorage.Shared.Places) :: any).secretSpot(string.sub(to, 8))
+					if spot and spot.dx then
+						faceOnArrival({ spot })
+					end
 				end
 			end
 		elseif to == "raceway" then
@@ -352,6 +362,9 @@ function Warp.start(ctx: any)
 			if ok then
 				(r :: RemoteEvent):FireServer("travel")
 				ctx.setVisit(nil)
+				-- (Facing up the pit lane, camera behind it, not back through the pit wall's fence:
+				-- play-test 4, the story's Raceway Duel GO.)
+				faceOnArrival((require(ReplicatedStorage.Shared.Raceway) :: any).WORLD_ARRIVE)
 			end
 		elseif type(to) == "string" and string.sub(to, 1, 6) == "place:" then
 			-- Driven in: the server puts them in their car on the road into the place.
