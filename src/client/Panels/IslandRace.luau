@@ -112,15 +112,12 @@ function Panel.open(ctx: any, arg: any): Instance
 		BackgroundTransparency = 0.88,
 		Parent = all,
 	}, { Ui.corner(12) })
-	local ok, vp = pcall(Thumb.car, P.car, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }))
+	-- (Until the Dune Runner's model is in the game, the rental buggy's look stands in: an empty
+	-- picture otherwise. Play-test 1.)
+	local id = if Thumb.has("Cars", P.car) then P.car else Rentals.get("buggy").model
+	local ok, vp = pcall(Thumb.car, id, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }))
 	if ok and vp then
 		vp.Parent = pic
-	else
-		-- (Before the car's model is uploaded: the rental buggy's look stands in.)
-		local okB, vpB = pcall(Thumb.car, Rentals.get("buggy").model, UDim2.fromScale(1, 1), Paint.jobOf({ color = "#ff7a1a" }))
-		if okB and vpB then
-			vpB.Parent = pic
-		end
 	end
 	Ui.text({ Name = "CarName", Text = string.upper(P.carName), TextSize = 22, TextColor3 = Ui.WHITE, Stroke = 2, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 26), Parent = all })
 	coins(all, P.coins, 140, 22)

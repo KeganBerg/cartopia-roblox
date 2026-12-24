@@ -108,6 +108,23 @@ local function onEvent(e: any)
 		end
 		run = { id = race.id, goAt = e.goAt, went = false }
 		lastId = race.id
+		-- Onto the start line, facing along the route, camera behind (client/CarDrive keeps its own
+		-- heading, so the server's move alone would leave the car as it came: play-test 1).
+		pcall(function()
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root then
+				return
+			end
+			local params = RaycastParams.new()
+			params.FilterDescendantsInstances = { character }
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -40, 0), params)
+			local lift = if hit then root.Position.Y - hit.Position.Y else 3
+			local x, y, z, dx, dz = Races.startSpot(race)
+			local at = Vector3.new(x, y + lift + 0.3, z)
+			require(script.Parent.CarDrive).place(CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)))
+		end)
 		local points = {}
 		for _, c in Races.checkpoints(race) do
 			table.insert(points, { c[1], c[2], c[3] })
@@ -204,7 +221,7 @@ local PPS = 40 -- the face's pixels a stud
 local function boardFace(folder: Instance, race: any): Frame
 	local B = Races.BOARD
 	local x, y, z, yaw = Races.board(race)
-	-- (The spot stands 0.6 over the ground: shared/IslandRaces spots.)
+	-- (Its spot stands 0.6 up and Farmland sinks it 0.6: the face is at Races.board's height.)
 	local part = Instance.new("Part")
 	part.Name = `RaceBoard{race.id}`
 	part.Anchored = true
@@ -214,7 +231,7 @@ local function boardFace(folder: Instance, race: any): Frame
 	part.CastShadow = false
 	part.Transparency = 1
 	part.Size = Vector3.new(B.w - 0.2, B.h - 0.2, 0.1)
-	part.CFrame = CFrame.new(x, y + 0.6, z) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, -0.08)
+	part.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, -0.08)
 	part.Parent = folder
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front

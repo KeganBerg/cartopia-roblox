@@ -37,7 +37,8 @@ local function tukPicture(color: string, size: UDim2): ViewportFrame
 		end
 	end
 	m.Parent = vp
-	pcall(Thumb.pose, vp, m, { yaw = 0.6, pitch = 0.22, fill = 0.86 })
+	-- (Degrees: from the front corner, as the game's car pictures.)
+	pcall(Thumb.pose, vp, m, { yaw = 32, pitch = 12, aspect = 1.5, fill = 0.86, middle = true })
 	return vp
 end
 

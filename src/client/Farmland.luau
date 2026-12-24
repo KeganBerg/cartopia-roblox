@@ -38,6 +38,8 @@ local IslandEmber = require(Shared:WaitForChild("IslandEmber")) :: any
 local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
+local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
+local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
@@ -586,8 +588,9 @@ function Farmland.start()
 		-- Lookout (shared/IslandCoast), and the coast spots along the road (shared/IslandSpots: Palm
 		-- Beach, Turtle Beach, the Sea Stacks, Lighthouse Point, Snapper Bay, Coral Sands, Surf Point), and
 		-- Mount Ember (its switchback road, car park, observatory, lava lake, lava tubes), the jungle
-		-- (shared/IslandJungle), the airstrip and seaplane jetty (shared/IslandSites) and the open land's shrubs, agaves, young palms and boulders (shared/IslandCover).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots() } do
+		-- (shared/IslandJungle), the airstrip and seaplane jetty (shared/IslandSites) and the open land's shrubs, agaves, young palms and boulders (shared/IslandCover), the races' start arches and
+		-- best-time boards (shared/IslandRaces) and the Island Rentals stand (shared/IslandRentals).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
