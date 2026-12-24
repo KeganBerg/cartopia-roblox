@@ -99,6 +99,7 @@ ExplorerBook.PAGES = {
 	place("raceway", "Cartopia Raceway", "🏟️", "A walled stadium in downtown Meridian"),
 	place("arena", "Meridian Arena", "🏀", "Across the avenue from the Raceway"),
 	place("streetrace", "Downtown Half Mile", "⏱️", "A street race down Park Street, Meridian"),
+	place("taxi", "Sal's Cabs", "🚕", "A taxi rank by the Lollipop Lodge in Meridian"),
 	place("meridian", "Meridian City", "🏙️", "The big city at the end of the highway"),
 	place("chinatown", "Chinatown", "🏮", "Through the gates on Meridian's west side"),
 	place("financial", "Financial District", "📈", "Where Meridian's bronze bull stands"),
