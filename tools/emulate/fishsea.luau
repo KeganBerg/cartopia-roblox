@@ -23,7 +23,12 @@ local Harbour = emu.require(RS.Shared.Harbour)
 
 local folder = Instance.new("Folder")
 folder.Parent = emu.game.Workspace
-Deck.buildSeaport(folder)
+local snapper = process.env.SPOT == "snapper"
+if snapper then
+	Deck.buildSnapper(folder)
+else
+	Deck.buildSeaport(folder)
+end
 
 local hu, hv = Metro.harbourBlock()
 local FY = Metro.Y - 0.6 -- the block frame's y in the world
@@ -43,6 +48,35 @@ local function place(p)
 	part.Parent = folder
 end
 local pieces = {}
+if snapper then
+	-- Snapper Bay's own pieces (shared/IslandSpots, in its frame; y in the world) and the sea.
+	local Spots = emu.require(RS.Shared.IslandSpots)
+	local F = Spots.frame("snapperbay")
+	local frot = F.yaw
+	for _, p in Spots.pieces("snapperbay") do
+		if p.u and p.v > 150 and p.v < 270 then
+			local x, z = Spots.toWorld(F, p.u, p.v)
+			local part = Instance.new("Part")
+			if p.s == "Ball" then
+				part.Shape = Enum.PartType.Ball
+			elseif p.s == "Cylinder" then
+				part.Shape = Enum.PartType.Cylinder
+			end
+			part.Size = Vector3.new(p.w, p.h, p.d)
+			part.CFrame = CFrame.new(x, p.y, z) * CFrame.Angles(0, frot + (p.ry or 0), 0) * CFrame.Angles(p.rx or 0, 0, p.rz or 0)
+			part.Color = Color3.fromHex(p.c or "#999999")
+			part.Transparency = p.t or 0
+			part.Parent = folder
+		end
+	end
+	local x, z = Spots.toWorld(F, 0, 200)
+	local sea = Instance.new("Part")
+	sea.Size = Vector3.new(400, 1, 400)
+	sea.CFrame = CFrame.new(x, -0.5, z)
+	sea.Color = Color3.fromHex("#2f9bb8")
+	sea.Parent = folder
+end
+if not snapper then
 Harbour.build(pieces, function() end, false)
 for _, p in Harbour.fixed(false) do
 	table.insert(pieces, p)
@@ -55,6 +89,7 @@ end
 -- The quay's top and the water.
 place({ u = -97, v = 45, y = Harbour.G - 0.5, w = 84, h = 1, d = 110, c = "#9b9589" })
 place({ u = 0, v = 45, y = Harbour.WATER - 0.5, w = 110, h = 1, d = 110, c = "#2f6f96" })
+end
 
 local parts = {}
 for _, d in folder:GetDescendants() do
@@ -62,10 +97,16 @@ for _, d in folder:GetDescendants() do
 		table.insert(parts, Gui.partOf(d))
 	end
 end
-local S = Fishing.SEAPORT_SIGN
+local S = if snapper then Fishing.SNAPPER_SIGN else Fishing.SEAPORT_SIGN
 local f = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
 local from, at
-if view == "water" then
+if view == "front" then
+	from = (f * CFrame.new(5, 5, -20)).Position
+	at = (f * CFrame.new(0, 3, 4)).Position
+elseif view == "wide" then
+	from = (f * CFrame.new(30, 30, -40)).Position
+	at = (f * CFrame.new(0, 0, 20)).Position
+elseif view == "water" then
 	from = (f * CFrame.new(6, 6, -38)).Position
 	at = (f * CFrame.new(0, 3, 0)).Position
 else

@@ -316,8 +316,8 @@ return function(test)
 		ok, why = t.server:start(1, "lake", 1)
 		assert(not ok and why == "seated", "in a car")
 		t.now += 1
-		ok, why = t.server:start(1, "snapper", 1)
-		assert(not ok and why == "no spot", "Snapper Bay isn't open yet")
+		ok, why = t.server:start(1, "frostfall", 1)
+		assert(not ok and why == "no spot", "Frostfall Pool isn't open yet")
 		-- Standing at the lake, a Seaport mark is too far away.
 		t.seated = false
 		t.now += 1
@@ -423,6 +423,25 @@ return function(test)
 			end
 		end
 		assert(n == 6, `{n} Seaport pages`)
+	end)
+
+	test("fishing: Snapper Bay's marks stand at the jetty's walk ends, casting into open sea", function()
+		local Island = require("../src/shared/Island")
+		local Spots = require("../src/shared/IslandSpots")
+		local sb = Rules.spot("snapper")
+		assert(sb.open and #sb.marks == 4 and sb.bonus == 1.25, "four marks, x1.25 coins")
+		local F = Spots.frame("snapperbay")
+		for i, m in sb.marks do
+			local u, v = Spots.toLocal(F, m.x, m.z)
+			assert(math.abs(math.abs(u) - 55.5) < 0.01 and (math.abs(v - 186) < 0.01 or math.abs(v - 226) < 0.01), `mark {i} at a walk's end`)
+			assert(math.abs(m.y - 2.4) < 1e-6, "on the jetty's boards")
+			for _, power in { 0, 0.5, 1 } do
+				local lx, ly, lz = Rules.landing("snapper", m, power, false)
+				assert(Island.sample(lx, lz).h < ly - 1, `mark {i}'s cast lands on water ({power})`)
+				local lu = Spots.toLocal(F, lx, lz)
+				assert(math.abs(lu) > 60, `mark {i} casts out past the walk's end`)
+			end
+		end
 	end)
 
 	test("fishing: players can find it (map pin, Warp spot on the bridge, banner, book page)", function()

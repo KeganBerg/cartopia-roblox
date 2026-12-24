@@ -27,6 +27,7 @@ end
 local Landscape = shared("Landscape")
 local Metro = shared("Metro")
 local Harbour = shared("Harbour")
+local IslandSpots = shared("IslandSpots")
 
 local Fishing = {}
 
@@ -79,7 +80,7 @@ export type Spot = { id: string, name: string, icon: string, bonus: number, open
 Fishing.SPOTS = {
 	{ id = "lake", name = "Lakeside Bridge", icon = "🌉", bonus = 1, open = true, marks = {}, title = "Lake Angler", water = Landscape.WATER },
 	{ id = "seaport", name = "Seaport Quay", icon = "⚓", bonus = 1, open = true, marks = {}, title = "Harbour Hand", water = 0 },
-	{ id = "snapper", name = "Snapper Bay", icon = "🏝️", bonus = 1.25, open = false, marks = {}, title = "Reef Ranger", water = 0 },
+	{ id = "snapper", name = "Snapper Bay", icon = "🏝️", bonus = 1.25, open = true, marks = {}, title = "Reef Ranger", water = 0 },
 	{ id = "frostfall", name = "Frostfall Pool", icon = "❄️", bonus = 1.5, open = false, marks = {}, title = "Ice Fisher", water = 0 },
 } :: { Spot }
 local spotById: { [string]: Spot } = {}
@@ -138,6 +139,27 @@ do
 	-- Where its sign stands: on the quay behind the marks, between the pairs.
 	local sx, sz = Metro.toWorld(hu + Harbour.BASIN.u0 - 9, hv + 36)
 	Fishing.SEAPORT_SIGN = { x = sx, y = top, z = sz, yaw = yaw }
+end
+
+-- Snapper Bay: Mango Key's fishing village (shared/IslandSpots "snapperbay", in its own frame: u
+-- across, v out to sea). Its jetty's two cross walks (v 186 and 226, u -58 to 58, open-sided)
+-- each end over open water past the huts: a mark at each end, facing out along the walk.
+local SNAPPER_JETTY = 2.4 -- over the sea's top (IslandSpots' JETTY)
+do
+	local sb = spotById.snapper
+	local F = IslandSpots.frame("snapperbay")
+	sb.water = 0 -- the sea's top (shared/Island.WATER)
+	for _, m in { { -55.5, 186, -1 }, { 55.5, 186, 1 }, { -55.5, 226, -1 }, { 55.5, 226, 1 } } do
+		local x, z = IslandSpots.toWorld(F, m[1], m[2])
+		local x2, z2 = IslandSpots.toWorld(F, m[1] + m[3], m[2])
+		local dx, dz = x2 - x, z2 - z
+		table.insert(sb.marks, { x = x, y = sb.water + SNAPPER_JETTY, z = z, yaw = math.atan2(-dx, -dz) })
+	end
+	-- Its sign: on pilings in the water beside the main walk, just short of the first cross walk,
+	-- facing back up the jetty (-v) to the players walking out.
+	local sx, sz = IslandSpots.toWorld(F, 9, 180)
+	local fx, fz = IslandSpots.toWorld(F, 9, 179)
+	Fishing.SNAPPER_SIGN = { x = sx, y = sb.water + SNAPPER_JETTY, z = sz, yaw = math.atan2(-(fx - sx), -(fz - sz)) }
 end
 -- How close (flat studs) your feet must be to a mark to fish from it, and how far you can wander
 -- off it before fishing stops.
