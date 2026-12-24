@@ -94,6 +94,9 @@ local STATES = {
 	cpaid = "cpaid",
 	crankup = "card",
 	crankup5 = "card",
+	rankup2 = "card",
+	rankup7 = "card",
+	crankup10 = "card",
 }
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
 for case, st in STATES do
@@ -116,6 +119,12 @@ for case, st in STATES do
 				TaxiHud._rankCard(ctx, { ranked = 3, rank = 3, title = "City Cabbie" }, function() end)
 			elseif case == "crankup" then
 				TaxiHud._rankCard(ctx, { ranked = 3, rank = 3, title = "Parcel Pro", kind = "courier" }, function() end)
+			elseif case == "rankup2" then
+				TaxiHud._rankCard(ctx, { ranked = 2, rank = 2, rankGems = 25 }, function() end)
+			elseif case == "rankup7" then
+				TaxiHud._rankCard(ctx, { ranked = 7, rank = 7, skin = "checkeredcab" }, function() end)
+			elseif case == "crankup10" then
+				TaxiHud._rankCard(ctx, { ranked = 10, rank = 10, car = "parcelrocket", title = "Courier King", kind = "courier" }, function() end)
 			elseif case == "crankup5" then
 				TaxiHud._rankCard(ctx, { ranked = 5, rank = 5, light = true, kind = "courier" }, function() end)
 			else

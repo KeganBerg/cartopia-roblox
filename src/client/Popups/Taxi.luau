@@ -10,7 +10,7 @@
 --   - paid: the stars, the coins, XP (and gems) it paid and a line of the rider's story; or what
 --     went wrong (out of time, lost the car, the rider gave up waiting or jumped out).
 -- Two small round buttons on it: ⏭ hand this fare back, ✕ end the shift (each asks once more).
--- A new taxi rank brings the Jackpot card with its exact prize (gems, the title, the gold roof
+-- A new taxi rank brings the rank-up card (Popups/RankUp) with its exact prize (gems, the title, the gold roof
 -- light, the paint, the Meridian Cab).
 --
 -- Courier shifts (jobs build 2, shared/Courier) use the same card in post-office red: the delivery's
@@ -33,7 +33,7 @@ local RacewayHud = require(script.Parent.Parent.RacewayHud) :: any
 local Taxi = require(script.Parent.Parent.Taxi) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Kit = require(script.Parent.Kit)
-local Jackpot = require(script.Parent.Jackpot) :: any
+local RankUp = require(script.Parent.RankUp) :: any
 
 local TaxiHud = {}
 
@@ -128,66 +128,64 @@ local function drawRack(face: Instance, size: number, at: UDim2, z: number)
 	Ui.new("Frame", { Name = "Ribbon2", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, math.max(5, math.floor(bh * 0.16))), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = z + 3, Parent = box })
 end
 
--- The rank reached, big, for the card's hero (no car).
-local function drawRank(rank: number, courier: boolean?): (box: Frame, w: number, h: number) -> RBXScriptConnection?
-	return function(box: Frame, w: number, h: number): RBXScriptConnection?
-		local size = math.min(h - 10, 150)
-		local disc = Ui.new("Frame", { Name = "Rank", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
-			Ui.round(),
-			Ui.stroke(5, INK),
-			if courier then Ui.gradient("#ff8a80", "#d32f2f") else Ui.gradient("#ffe36b", "#f5a312"),
-		})
-		Ui.text({ Text = if courier then "📦" else "🚕", TextSize = math.floor(size * 0.36), Position = UDim2.fromScale(0, 0.1), Size = UDim2.new(1, 0, 0.36, 0), ZIndex = 6, Parent = disc })
-		Ui.text({ Text = tostring(rank), TextSize = math.floor(size * 0.42), Stroke = 4, StrokeColor = INK, Position = UDim2.fromScale(0, 0.44), Size = UDim2.new(1, 0, 0.44, 0), ZIndex = 6, Parent = disc })
-		return nil
+-- The little picture over a rank badge's number: the TAXI roof sign, or a parcel.
+local function emblem(courier: boolean): (box: Frame, size: number) -> ()
+	return function(box: Frame, size: number)
+		if courier then
+			local p = Ui.new("Frame", { Name = "Parcel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.floor(size * 1.15), size), BackgroundColor3 = Ui.WHITE, ZIndex = 8, Parent = box }, {
+				Ui.corner(5),
+				Ui.stroke(3, INK),
+				Ui.gradient("#f3c98a", "#c98a3c"),
+			})
+			Ui.new("Frame", { Name = "Tape", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, math.floor(size * 0.24), 1, 0), BackgroundColor3 = Color3.fromHex("#e53935"), BorderSizePixel = 0, ZIndex = 9, Parent = p })
+		else
+			drawLight(box, math.floor(size * 1.05), UDim2.fromScale(0.5, 0.5), 8)
+		end
 	end
 end
 
--- A new rank's card: everything it brought, exactly.
+-- Each rank's prize as the baked icon on the rank track.
+local function trackIcons(courier: boolean): { [number]: string }
+	local out = {}
+	for i, p in Jobs.prizesOf(if courier then "courier" else nil) do
+		out[i] = if p.car then "car" elseif p.skin then "flag" elseif p.light then "trophy" elseif p.title then "star" else "bucks"
+	end
+	return out
+end
+
+-- A new rank's card (Popups/RankUp): the rank on the gold shield, everything it brought exactly
+-- on the YOU GOT card, and the ten ranks with each one's prize.
 local function rankCard(ctx: any, got: any, done: () -> ())
 	local rank = tonumber(got.ranked) or tonumber(got.rank) or 1
 	local courier = got.kind == "courier"
-	local tiles = {}
-	if (tonumber(got.rankGems) or 0) > 0 then
-		table.insert(tiles, { pic = "bucks", value = got.rankGems })
-	end
-	if type(got.title) == "string" then
-		table.insert(tiles, { pic = "title", emoji = if courier then "📦" else "🚕", words = string.upper(got.title), weight = 1.8 })
-	end
-	if got.light and courier then
-		table.insert(tiles, {
-			pic = "rack",
-			label = "GOLD RACK",
-			weight = 1.4,
-			colors = { "#ffe36b", "#f5a312", "#b8680a" },
-			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
-				drawRack(face, size, at, 5)
-				return nil
+	local feature = nil
+	if got.light then
+		feature = {
+			name = if courier then "GOLD PARCEL RACK" else "GOLD TAXI LIGHT",
+			draw = function(box: Frame, w: number, h: number)
+				local size = math.floor(math.min(h * 0.8, w / 1.7))
+				if courier then
+					drawRack(box, size, UDim2.fromScale(0.5, 0.5), 6)
+				else
+					drawLight(box, size, UDim2.fromScale(0.5, 0.5), 6)
+				end
 			end,
-		})
-	elseif got.light then
-		table.insert(tiles, {
-			pic = "light",
-			label = "GOLD LIGHT",
-			weight = 1.4,
-			colors = { "#ffe36b", "#f5a312", "#b8680a" },
-			draw = function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
-				drawLight(face, size, at, 5)
-				return nil
-			end,
-		})
+		}
 	end
-	if type(got.skin) == "string" then
-		table.insert(tiles, { pic = "skin", emoji = if courier then "⚡" else "🏁", words = if courier then "EXPRESS STRIPE PAINT" else "CHECKERED CAB PAINT", weight = 1.8 })
-	end
-	Jackpot.show(ctx, {
-		head = if courier then `COURIER RANK {rank}!` else `TAXI RANK {rank}!`,
-		banner = Jackpot.BANNER.gold,
-		cars = if type(got.car) == "string" then { got.car } else nil,
-		hero = if type(got.car) == "string" then nil else { draw = drawRank(rank, courier), name = `RANK {rank} OF {Jobs.TOP_RANK}` },
-		tiles = tiles,
+	local gems = tonumber(got.rankGems) or 0
+	RankUp.show(ctx, {
+		head = "RANK UP!",
+		theme = if courier then "courier" else "taxi",
+		big = tostring(rank),
+		ribbon = if courier then "COURIER RANK" else "TAXI RANK",
+		emblem = emblem(courier),
+		car = if type(got.car) == "string" then got.car else nil,
+		skin = if type(got.skin) == "string" then got.skin else nil,
+		feature = feature,
+		title = if type(got.title) == "string" then got.title else nil,
+		rows = if gems > 0 then { { pic = "bucks", value = gems } } else nil,
+		track = { count = Jobs.TOP_RANK, at = rank, icons = trackIcons(courier) },
 		button = "Awesome!",
-		sound = Sfx.win,
 	}, done)
 end
 
