@@ -205,6 +205,14 @@ export const ROLL_CARS = [
     power: 139, grip: 125, weight: 26, skill: 'nitro', likes: ['hq', 'club', 'garage'], colors: ['#0d0d10', '#1c1c22', '#2a2a30'],
     shape: { len: 1.48, wid: 0.82, body: 0.2, lift: 0.08, cabinLen: 0.6, cabinH: 0.12, cabinZ: -0.2, taper: 0.55, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.06 },
   },
+  // The heists' prize (Roblox only, Kegan's "Build it as shown" 2026-12-24; shared/Heists CAR):
+  // the Bullion, an armoured black-and-gold getaway coupe, kept after 20 getaways. PI 130.
+  // Never rolled, sold or in a crate (not in RollOdds' pools); event: nothing sells it.
+  {
+    id: 'bullion', name: 'Bullion', body: 'bullion', geo: 'bullionGeo', cls: 'muscle', price: 620000, unlockLevel: 1, event: true,
+    power: 141, grip: 126, weight: 26, skill: 'torque', likes: ['glasstower', 'hq', 'garage'], colors: ['#111215', '#123a2a', '#c9a227'],
+    shape: { len: 1.44, wid: 0.84, body: 0.24, lift: 0.09, cabinLen: 0.6, cabinH: 0.15, cabinZ: -0.16, taper: 0.85, hood: 0, wheel: 0.16, drop: 0.01, nose: 0.04 },
+  },
   // The police chases' prize for player cops (Roblox only, Kegan's pick 2026-12-23; shared/Chase
   // CRUISER): the Meridian PD Cruiser, kept after 25 busts on duty. PI 124. Never rolled, sold or
   // in a crate (not in RollOdds' pools); event: nothing sells it.
