@@ -268,7 +268,13 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 					Ui.gradient("#3a2163", "#170d2b"),
 					Ui.stroke(4, Color3.fromHex("#ffd23f")),
 				})
-				Ui.text({ Text = string.upper(title), TextSize = math.floor(chh * 0.42), Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 3, ZIndex = 6, Parent = plate })
+				-- (As big as fits inside the plate: play-test 3 saw "HERO OF MERIDIAN" spill past it.)
+				local text = string.upper(title)
+				local size = math.floor(chh * 0.42)
+				while size > 16 and Ui.textWidth(text, size) > cw - 48 do
+					size -= 2
+				end
+				Ui.text({ Text = text, TextSize = size, Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 3, ZIndex = 6, Parent = plate })
 				return nil
 			end,
 		}

@@ -290,12 +290,22 @@ return function(test)
 		sq:load(1)
 		local p = sq.progress[1]
 		local legs = {}
+		local driving = true
 		local function at(x, y, z)
-			return sq:touch(1, x, z, y + 3, Server.flags(p, false, false, false, false, sq.state[1], { on = false, id = 1 }, legs))
+			local f = Server.flags(p, false, false, false, false, sq.state[1], { on = false, id = 1 }, legs)
+			f.Driving = driving
+			return sq:touch(1, x, z, y + 3, f)
 		end
 		local list = Story.quests()
 		for _, q in list do
 			local g = q.giver
+			-- (One that starts in your car doesn't start on foot: play-test 3, the getaway's clock.)
+			if q.driving then
+				driving = false
+				at(g.x, g.y, g.z)
+				assert((p[q.id] or 0) == 0, `{q.id} started on foot`)
+				driving = true
+			end
 			at(g.x, g.y, g.z)
 			assert(p[q.id] == 1, `{q.id} didn't start ({p[q.id]})`)
 			legs[q.id] = true

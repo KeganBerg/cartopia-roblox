@@ -662,6 +662,9 @@ function Story.start()
 				else
 					line = if who == "maya" then "Need a hand? You know where to find me." else "Not now."
 				end
+			elseif s == 0 and q.driving and player:GetAttribute("Driving") ~= true then
+				-- (Its clock runs from the start: it starts once you pull up in your car.)
+				line = "Get in your car first, then pull up by me!"
 			elseif s == 0 then
 				line = q.giver.say
 			elseif s > #q.steps then
@@ -895,6 +898,31 @@ function Story.start()
 		local wait = 0
 		local spin = 0
 		local wasUnder = false
+		-- The lift's floor list stars the floor a step wants you on (Steele's roof): client/Lifts.
+		pcall(function()
+			(require(script.Parent.Lifts) :: any).wantAt = function(x: number, y: number, z: number): boolean
+				local q, s = current(progress)
+				local st = q and q.steps[s]
+				return st ~= nil and st.band ~= nil and y >= st.band[1] - 2 and y <= st.band[2] and near(x, z, st.x, st.z, 80)
+			end
+		end)
+		-- On foot by the giver of a mission that starts in your car: they say so, once each visit.
+		local told = false
+		task.spawn(function()
+			while true do
+				task.wait(0.5)
+				local q = StoryData.next(progress)
+				local character = player.Character
+				local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local by = q ~= nil and q.driving and (progress[q.id] or 0) == 0 and hrp ~= nil and near(hrp.Position.X, hrp.Position.Z, q.giver.x, q.giver.z, (q.giver.reach or Quests.REACH) + 4)
+				if by and not told and player:GetAttribute("Driving") ~= true then
+					told = true
+					StoryTalk.play({ { who = q.giver.cast, line = "Get in your car first, then pull up by me!" } })
+				elseif not by then
+					told = false
+				end
+			end
+		end)
 		RunService.RenderStepped:Connect(function(dt: number)
 			spin += dt
 			local cam = workspace.CurrentCamera

@@ -7,6 +7,17 @@ for _, q in Q.LIST do
   local g = q.giver
   if g then table.insert(out, string.format('{"id":"%s","name":"%s","x":%.3f,"y":%.3f,"z":%.3f,"city":%s}', q.id, g.name, g.x, g.y, g.z, tostring(g.city == true))) end
 end
+-- (The story's people standing at a step, the hotel's guests in Chapter 4 and Steele on his roof:
+-- clear too.)
+for _, q in Q.LIST do
+  if q.story then
+    for k, st in q.steps do
+      if (st.rescue or st.meet) and q.giver and q.giver.city then
+        table.insert(out, string.format('{"id":"%s step %d","name":"%s","x":%.3f,"y":%.3f,"z":%.3f,"city":true}', q.id, k, st.rescue and "guest" or st.meet, st.x, st.y, st.z))
+      end
+    end
+  end
+end
 for _, g in QP.build() do
   local q = Q.byId[g.quest]
   if not (q and q.giver and q.giver.city) then continue end

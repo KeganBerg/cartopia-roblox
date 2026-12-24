@@ -2,7 +2,8 @@
 -- The lift's floor picker (client/Lifts opens it at a tower's lift with Hud.open("lift", arg)):
 -- one big tile per floor, the roof at the top and the lobby at the bottom, each in its floor's
 -- colour with its number and what's on it. The floor you're on is greyed out.
--- arg: { floors = { { label, name, kind } }, here = label, pick = (index) -> () } (index 0: the lobby).
+-- arg: { floors = { { label, name, kind } }, here = label, want = label?, pick = (index) -> () }
+-- (index 0: the lobby; want: the floor a mission wants you on, starred and opened at).
 
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -64,6 +65,11 @@ function Lift.open(ctx: any, arg: any): Instance
 			Stroke = if here then nil else 2.5,
 			Parent = face,
 		})
+		-- (The floor a mission wants you on: a gold star and ring.)
+		if f.label == arg.want and not here then
+			Ui.stroke(4, Color3.fromHex("#ffd23f")).Parent = face
+			Ui.text({ Name = "Star", Text = "⭐", TextSize = 26, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(30, 30), Parent = face })
+		end
 		Ui.text({
 			Name = "What",
 			Text = if here then "You are here" else f.name,
@@ -78,7 +84,7 @@ function Lift.open(ctx: any, arg: any): Instance
 	end
 	-- Start scrolled to the floor you're on.
 	task.defer(function()
-		local tile = scroll:FindFirstChild(`Floor{arg.here}`) :: GuiObject?
+		local tile = scroll:FindFirstChild(`Floor{arg.want or arg.here}`) :: GuiObject?
 		if tile then
 			scroll.CanvasPosition = Vector2.new(0, math.max(0, tile.AbsolutePosition.Y - scroll.AbsolutePosition.Y - 120))
 		end

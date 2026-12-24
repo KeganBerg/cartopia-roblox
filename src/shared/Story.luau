@@ -696,9 +696,26 @@ function Story.steeleTower(): any
 	local function clear(u: number, v: number): boolean
 		for _, p in things do
 			-- (Its footprint, turned if it's turned, and 2 studs round it.)
-			local ext = if math.abs(math.sin(p.ry or 0)) > 0.3 then math.max(p.w or 0, p.d or 0) / 2 else nil
-			local hw, hd = (ext or (p.w or 0) / 2) + 2, (ext or (p.d or 0) / 2) + 2
+			-- (A quarter turn swaps its sides; a slant one takes its longer side both ways.)
+			local sn, cs = math.abs(math.sin(p.ry or 0)), math.abs(math.cos(p.ry or 0))
+			local w, d = (p.w or 0) / 2, (p.d or 0) / 2
+			local hw, hd = w, d
+			if sn > 0.95 then
+				hw, hd = d, w
+			elseif sn > 0.3 and cs > 0.3 then
+				hw, hd = math.max(w, d), math.max(w, d)
+			end
+			hw, hd = hw + 2, hd + 2
 			if math.abs(p.u - u) < hw and math.abs(p.v - v) < hd then
+				return false
+			end
+		end
+		-- (Nor in one of the tower's roof plant rooms, shared/Metro's: play-test 3 found him inside
+		-- one, out of sight. 12 x 9 studs: half its diagonal and some room round.)
+		local c, sn = math.cos(roof.yaw), math.sin(roof.yaw)
+		local x, z = roof.x + u * c + v * sn, roof.z - u * sn + v * c
+		for _, pl in best.plants or {} do
+			if (x - pl[1]) ^ 2 + (z - pl[2]) ^ 2 < 11 ^ 2 then
 				return false
 			end
 		end
@@ -707,14 +724,19 @@ function Story.steeleTower(): any
 	-- (Beside the walk out of the lift, not in its doorway: he turns to face you stepping out.)
 	local su, sv = 3, 12
 	local found = false
-	for dv = 11, 18, 1 do
-		for _, du in { 3, -3, 2, -2, 6, -6, 9, -9, 0 } do
-			if clear(du, dv) then
-				su, sv, found = du, dv, true
-				break
-			end
+	-- (Nearest a spot beside the walk out of the lift first, then further round the roof.)
+	local cands = {}
+	for v = 9, 22, 1 do
+		for u = -18, 18, 1.5 do
+			table.insert(cands, { u, v, (u - 3) ^ 2 + (v - 12) ^ 2 })
 		end
-		if found then
+	end
+	table.sort(cands, function(a, b)
+		return a[3] < b[3]
+	end)
+	for _, c in cands do
+		if math.abs(c[1]) > 1.5 and clear(c[1], c[2]) then
+			su, sv, found = c[1], c[2], true
 			break
 		end
 	end
@@ -762,9 +784,10 @@ function chapter4(): any
 	local reyesFire = CityQuests.atShop(hotel, 5, 14)
 	-- 2. Three people out front in the smoke, along the hotel's frontage.
 	local people = {
-		CityQuests.atShop(hotel, 4, -16),
-		CityQuests.atShop(hotel, 3, 2),
-		CityQuests.atShop(hotel, 4, 24),
+		-- (Close to its front, clear of the parked cars at the kerb: play-test 3 found the chef in one.)
+		CityQuests.atShop(hotel, 2.5, -16),
+		CityQuests.atShop(hotel, 2.5, 2),
+		CityQuests.atShop(hotel, 2.5, 24),
 	}
 	-- 3. The getaway (the plan: "chase the getaway car out of the city"): a Kings car parked at the
 	-- kerb by the hotel flees to one of the city's gates (Metro.GATES), a fair drive away; keep it
@@ -829,6 +852,10 @@ local function step(st: Stand, text: string, extra: { [string]: any }?): any
 	return out
 end
 
+local function withReach(r: number, g: any): any
+	g.reach = r
+	return g
+end
 local function giver(who: string, st: Stand, say: string, thanks: string): any
 	-- (reach: a race's giver also answers from its start box, shared/StoryRace.)
 	return { name = Story.CAST[who].name, x = st.x, y = st.y, z = st.z, yaw = st.yaw, say = say, thanks = thanks, city = true, drawn = true, star = true, cast = who, reach = (st :: any).reach }
@@ -1190,14 +1217,20 @@ function Story.quests(): { any }
 	-- ---- Chapter 4: The Big Fire ----
 	local c4 = chapter4()
 	local T = c4.tower
-	-- 4.1 Beat the Fire Truck: the Kings set the Grand Rivoli Hotel alight. Get there before
+	-- 4.1 Beat the Fire Truck: the Kings set a Seaport hotel alight. Get there before
 	-- Reyes's fire truck and clear the way.
+	-- (The hotel's name as its sign has it, in words: "GRAND LINWOOD HOTEL" -> "Grand Linwood Hotel".)
+	local hotelName = string.gsub(string.lower(c4.hotel.name), "(%a)([%w']*)", function(a: string, b: string): string
+		return string.upper(a) .. b
+	end)
 	add({
 		id = "story4a",
+		driving = true, -- (in your car: its clock runs from the start)
 		name = "Beat the Fire Truck",
 		secret = false,
 		story = { ch = 4, m = 1 },
-		giver = giver("reyes", c4.reyes, "The Grand Rivoli's on fire! Beat my truck there!", "Good driving! Now help me get folks out."),
+		-- (Reach: pulling up in your car on the street, Reyes on the sidewalk.)
+		giver = withReach(22, giver("reyes", c4.reyes, `Get in your car! The {hotelName} is on fire. Beat my truck there!`, "Good driving! Now help me get folks out.")),
 		steps = {
 			step(c4.front, `Race to the {c4.hotel.name}! Get there before the fire truck.`, {
 				timed = c4.fireTime,
@@ -1212,7 +1245,7 @@ function Story.quests(): { any }
 		finish = "You beat the fire truck!",
 		talk = {
 			start = {
-				{ who = "reyes", line = "The Grand Rivoli Hotel is on fire. The Kings did it!" },
+				{ who = "reyes", line = `The {hotelName} is on fire. The Kings did it!` },
 				{ who = "reyes", line = "Race my fire truck there and clear the way. Go!" },
 			},
 			finish = {
@@ -1246,10 +1279,11 @@ function Story.quests(): { any }
 	-- 4.3 Chase the Getaway: the Kings who lit it speed off. Keep them in sight out of the city.
 	add({
 		id = "story4c",
+		driving = true, -- (in your car: its clock runs from the start)
 		name = "Chase the Getaway",
 		secret = false,
 		story = { ch = 4, m = 3 },
-		giver = giver("reyes", c4.reyesFire, "That purple car! The firestarters. After them!", "Their plates are Steele's. Meet me at his tower!"),
+		giver = withReach(22, giver("reyes", c4.reyesFire, "Get in your car! That purple car, the firestarters. After them!", "Their plates are Steele's. Meet me at his tower!")),
 		steps = {
 			step(c4.hideout, "Chase the purple getaway car! Don't lose it.", {
 				timed = math.ceil((c4.getawayRoute.time + 15) / 5) * 5,

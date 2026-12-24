@@ -257,7 +257,7 @@ end
 -- A player whose timed step's time has run out (or who's lost it: a new server) starts its run
 -- again by going back to where it starts (shared/SideQuests.restartAt). Returns the runs started
 -- again: { id, step, event = "retry" }.
-function SideQuests.retry(self: SideQuests, userId: number, x: number, z: number, y: number?): { any }
+function SideQuests.retry(self: SideQuests, userId: number, x: number, z: number, y: number?, driving: boolean?): { any }
 	local p = self.progress[userId]
 	local out = {}
 	if not p or not self.loaded[userId] then
@@ -267,6 +267,10 @@ function SideQuests.retry(self: SideQuests, userId: number, x: number, z: number
 		local q = Quests.byId[id]
 		local st = q and q.steps[step]
 		if not st or not st.timed or self:legOn(userId, id, step) then
+			continue
+		end
+		-- (One that starts in your car starts again in it too: shared/SideQuests Quest.driving.)
+		if q.driving and step == 1 and not driving then
 			continue
 		end
 		local rx, _, rz = Quests.restartAt(q, step)
@@ -589,12 +593,15 @@ function SideQuests.start(pay: Pay)
 			-- (touch yields while a finished quest is written and paid: off the Heartbeat.)
 			task.spawn(function()
 				-- (A timed step's run, started again where it starts once its time's run out.)
-				local made = self:retry(id, pos.X, pos.Z, pos.Y)
+				local driving = player:GetAttribute("Driving") == true
+				local made = self:retry(id, pos.X, pos.Z, pos.Y, driving)
 				local legs: { [string]: boolean } = {}
 				for qid, step in self.progress[id] or {} do
 					legs[qid] = self:legOn(id, qid, step)
 				end
-				for _, c in self:touch(id, pos.X, pos.Z, pos.Y, SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true, self.state[id], night, legs)) do
+				local flags = SideQuests.flags(self.progress[id] or {}, player:GetAttribute("IceVault") == true, player:GetAttribute("ParkPower") == true, player:GetAttribute("CoveKey") == true, player:GetAttribute("CoveVault") == true, self.state[id], night, legs)
+				flags.Driving = driving
+				for _, c in self:touch(id, pos.X, pos.Z, pos.Y, flags) do
 					table.insert(made, c)
 				end
 				local legText = self:legText(id)
