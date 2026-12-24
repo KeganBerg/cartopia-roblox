@@ -257,7 +257,7 @@ local function draw(page: Frame, api: any, info: any, reload: () -> ())
 		local done = made.n >= goal
 		-- Races: a bar to BUILDER, or BUILDER earned.
 		local half = math.floor((W - 14) * 0.58)
-		Ui.text({ Name = "Races", Text = if done then `🏁 {Ui.commas(made.n)}  🛠️ BUILDER ✓` else `🏁 {made.n}/{goal}  🛠️ BUILDER`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(half - 20, 30), Stroke = 1.5, Parent = strip })
+		Ui.text({ Name = "Races", Text = if done then `🏁 {Ui.commas(made.n)} RACES  🛠️ BUILDER ✓` else `🏁 {made.n}/{goal} RACES  🛠️ BUILDER`, TextSize = if narrow then 16 else 19, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 4), Size = UDim2.fromOffset(half - 20, 30), Stroke = 1.5, Parent = strip })
 		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(14, 36), Size = UDim2.fromOffset(half - 28, 10), BackgroundColor3 = Color3.fromHex("#0b1530"), Parent = strip }, { Ui.round() })
 		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(made.n / goal, 0, 1), 1), BackgroundColor3 = Color3.fromHex("#ffd84a"), Parent = bar }, { Ui.round() })
 		-- Coins your tracks earned today, of the day's most.

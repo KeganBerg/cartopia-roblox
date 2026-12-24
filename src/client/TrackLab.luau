@@ -1064,6 +1064,8 @@ local function showBuilder(on: boolean)
 		gui.Enabled = on
 	end
 	hideHud(on)
+	-- (The phone's SPRINT button steps aside too, client/GetIn: it sat over TEST.)
+	Players.LocalPlayer:SetAttribute("FullScreenUi", if on then true else nil)
 	setControls(not on)
 	if on then
 		TownCamera.setPaused(true)

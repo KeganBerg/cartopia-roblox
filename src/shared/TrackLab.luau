@@ -542,7 +542,7 @@ local MINI_LOOKS: { [string]: { string } } = {
 	raceway = { "#86a660", "#43474e", "#e0262f", "#f4f4ef" },
 	snow = { "#eef3f8", "#4a4f58", "#2f7fe0", "#f4f4ef" },
 	desert = { "#e2c48c", "#4b4640", "#ff8a00", "#f4f4ef" },
-	neon = { "#17142b", "#23253a", "#ff3fd4", "#3fe0ff" },
+	neon = { "#17142b", "#3a3d5c", "#ff3fd4", "#3fe0ff" }, -- (road lifted off the dark ground at this size)
 }
 function TrackLab.showChamp(into: Instance, champ: any): Model?
 	local TrackKit = (if env.game then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackKit")) else (require :: any)("./TrackKit")) :: any
