@@ -160,8 +160,10 @@ local function banana(out: Out, x: number, g: number, z: number, seed: number)
 	for r = 0, 2 do
 		box(out, "BananaHand", "Egg", s1[1], s1[2] - 0.3 - r * 0.55, s1[3], 1.3 - r * 0.2, 0.6, 1.3 - r * 0.2, if r == 0 then "#a8c24a" else "#9bba45", "SmoothPlastic", { lod = "fine" })
 	end
-	box(out, "BananaBell", "Egg", s1[1], s1[2] - 2.1, s1[3], 0.6, 1.1, 0.6, "#7a2d5a", "SmoothPlastic", { lod = "fine" })
+	box(out, "BananaBell", "Egg", s1[1], s1[2] - 1.9, s1[3], 0.6, 1.1, 0.6, "#7a2d5a", "SmoothPlastic", { lod = "fine" })
 end
+
+Jungle.banana = banana
 
 -- A fern clump: fronds rising and arching out from a low heart.
 local function fern(out: Out, x: number, g: number, z: number, seed: number)
@@ -181,6 +183,8 @@ local function fern(out: Out, x: number, g: number, z: number, seed: number)
 	end
 	box(out, "FernFar", "Egg", x, g + 0.9 * k, z, 6 * k, 1.8 * k, 6 * k, col, "Grass", { lod = "mid" })
 end
+
+Jungle.fern = fern
 
 -- A big canopy tree: a tall trunk on buttress roots, branches to a broad crown of leaf clumps, vines
 -- hanging from it.
@@ -247,6 +251,8 @@ local function flowerBush(out: Out, x: number, g: number, z: number, seed: numbe
 		box(out, "BloomHeart", "Ball", bx, by + 0.15, bz, 0.3, 0.3, 0.3, "#fff3b0", "SmoothPlastic", { lod = "fine" })
 	end
 end
+
+Jungle.flowerBush = flowerBush
 
 -- A fallen log: mossy, its cut ends lighter, mushrooms on it, a broken branch stub.
 local function fallenLog(out: Out, x: number, z: number, seed: number)

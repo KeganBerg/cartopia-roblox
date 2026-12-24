@@ -836,7 +836,9 @@ export type Sample = { h: number, mat: string, shore: number, road: number?, tow
 -- the water's edge, how far from the road's middle line (nil: far off) and how much it's Port Sol's.
 function Island.sample(x: number, z: number): Sample
 	local h, s = Island.natural(x, z)
-	local mat = if s < Island.BEACH + 6 then "Sand" else "Grass"
+	-- (The sand's top edge ragged, the grass running down onto it in tongues and sandy bays left in
+	-- it, not one even line round the island.)
+	local mat = if s < Island.BEACH + 6 + (fbm(x / 26, z / 26, 241, 2) - 0.5) * 12 then "Sand" else "Grass"
 	-- Port Sol: its pad at the town's level, out to the bay's beach, where the promenade's wall drops
 	-- to the sand (shared/IslandTown).
 	local tw = townWeight(x, z)
@@ -1003,6 +1005,19 @@ function Island.sample(x: number, z: number): Sample
 			if cut > 2 then
 				mat = "Rock"
 			end
+		end
+	end
+	-- The open grass in patches, so it isn't one flat green: lush deep-green meadow (LeafyGrass) in
+	-- broad drifts, more of it in the jungle, and now and then a bare earthy patch (Ground), most
+	-- under the jungle's trees. (Not in Port Sol, nor beside the roads, whose verges stay plain.)
+	if mat == "Grass" and tw < 0.05 and not (rd and rd < Island.ROAD_HALF + 3) then
+		local jw = Island.jungleWeight(x, z)
+		local lush = fbm(x / 70, z / 70, 211, 3) + jw * 0.25
+		local bare = fbm(x / 21, z / 21, 233, 2) + jw * 0.12
+		if bare > 0.73 and s > Island.BEACH + 20 then
+			mat = "Ground"
+		elseif lush > 0.54 then
+			mat = "LeafyGrass"
 		end
 	end
 	-- Steep ground is rock; Mount Ember's upper slopes bare.
