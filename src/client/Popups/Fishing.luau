@@ -326,11 +326,20 @@ function Prize.milestone(ctx: any, ms: any, done: () -> ())
 			end,
 		}
 	end
+	-- With the Reel Rover in the game, the truck is the hero and the aura a tile beside the title.
+	local car = if ms.car and data.carDef(ms.car) then ms.car else nil
+	if car and ms.aura then
+		local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+		local t = RollOdds.tierOf(ms.aura, "auras")
+		table.insert(tiles, { pic = `aura:{ms.aura}`, emoji = "🌊", label = `{RollOdds.AURA_NAMES[ms.aura] or ms.aura}{if t and t.luck then ` x{t.luck}` else ""}`, weight = 1.3 })
+		hero = nil
+	end
 	return Jackpot.show(ctx, {
 		head = if s then `Every {s.name} fish!` elseif ms.key == "master" then "All 24 fish!" else "100 fish caught!",
 		banner = Jackpot.BANNER.gold,
 		hero = hero,
-		gems = if hero == nil and (ms.gems or 0) > 0 then ms.gems else nil,
+		cars = if car then { car } else nil,
+		gems = if hero == nil and car == nil and (ms.gems or 0) > 0 then ms.gems else nil,
 		tiles = tiles,
 		button = "Awesome!",
 		sound = Sfx.win,

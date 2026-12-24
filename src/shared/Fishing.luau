@@ -312,15 +312,16 @@ Fishing.SHOP = false
 -- ---- Milestones (once each) -----------------------------------------------------------------------
 -- Every fish at a spot: its title, 15,000 coins and 25 gems. 100 fish: HOOKED and 50 gems. All 24
 -- fish: MASTER ANGLER (its aura and the Reel Rover come with the last spot, step 3).
-export type Milestone = { key: string, spot: string?, at: number?, all: boolean?, title: string, coins: number, gems: number, aura: string? }
+export type Milestone = { key: string, spot: string?, at: number?, all: boolean?, title: string, coins: number, gems: number, aura: string?, car: string? }
 Fishing.MILESTONES = {
 	{ key = "spot:lake", spot = "lake", title = "Lake Angler", coins = 15000, gems = 25 },
 	{ key = "spot:seaport", spot = "seaport", title = "Harbour Hand", coins = 15000, gems = 25 },
 	{ key = "spot:snapper", spot = "snapper", title = "Reef Ranger", coins = 15000, gems = 25 },
 	{ key = "spot:frostfall", spot = "frostfall", title = "Ice Fisher", coins = 15000, gems = 25 },
 	{ key = "hooked", at = 100, title = "Hooked", coins = 0, gems = 50 },
-	-- (The Reel Rover pickup joins this prize once Kegan has OK'd its model.)
-	{ key = "master", all = true, title = "Master Angler", coins = 0, gems = 0, aura = "undertow" },
+	-- MASTER ANGLER: the Undertow aura and the Reel Rover pickup (Kegan OK'd its model 2026-12-24;
+	-- tools/rollcars). Until a publish puts the car in the game data, catch-up gives it later.
+	{ key = "master", all = true, title = "Master Angler", coins = 0, gems = 0, aura = "undertow", car = "reelrover" },
 } :: { Milestone }
 
 -- ---- Timings -------------------------------------------------------------------------------------

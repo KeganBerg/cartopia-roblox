@@ -96,6 +96,18 @@ local function make(opts)
 		hasAura = function(_, id)
 			return t.auras ~= nil and table.find(t.auras, id) ~= nil
 		end,
+		car = function(_, id)
+			-- (Like the real one: false while the game has no such car; owned stays owned.)
+			t.carCalls = (t.carCalls or 0) + 1
+			if t.noCar then
+				return false
+			end
+			t.cars = t.cars or {}
+			if not table.find(t.cars, id) then
+				table.insert(t.cars, id)
+			end
+			return true
+		end,
 		quest = function(id, rarity)
 			t.quests = t.quests or {}
 			table.insert(t.quests, rarity)
@@ -484,7 +496,7 @@ return function(test)
 		assert(#again.milestones == 0, "not twice")
 	end)
 
-	test("fishing: the 24th fish gives MASTER ANGLER and the Undertow aura (x1.5), once", function()
+	test("fishing: the 24th fish gives MASTER ANGLER, the Undertow aura (x1.5) and the Reel Rover, once", function()
 		local RollOdds = require("../src/shared/RollOdds")
 		local tier = RollOdds.tierOf("undertow", "auras")
 		assert(tier and tier.luck == 1.5 and RollOdds.AURA_NAMES.undertow == "Undertow", "Undertow x1.5")
@@ -510,6 +522,7 @@ return function(test)
 		end
 		assert(keys["spot:lake"] and keys.master and keys.master.aura == "undertow", "Lake Angler and Master Angler")
 		assert(table.find(t.titles, "Master Angler") and t.auras and #t.auras == 1 and t.auras[1] == "undertow", "title and aura")
+		assert(keys.master.car == "reelrover" and t.cars and #t.cars == 1 and t.cars[1] == "reelrover", "the Reel Rover")
 		-- A record marked done whose aura went missing gets it on the next visit; one that has it doesn't.
 		t.auras = {}
 		t.server:catchup(1, function()
@@ -520,6 +533,18 @@ return function(test)
 			return true
 		end)
 		assert(#t.auras == 1, "not twice")
+		assert(#t.cars == 1, "one Reel Rover, however often catch-up runs")
+		-- Before the car is in the game data, catch-up keeps trying on each visit.
+		t.cars, t.noCar = {}, true
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.cars == 0, "no car yet")
+		t.noCar = false
+		t.server:catchup(1, function()
+			return true
+		end)
+		assert(#t.cars == 1 and t.cars[1] == "reelrover", "the car once it exists")
 	end)
 
 	test("fishing: Frostfall Pool's holes are on the ice cave's Frozen Lake, clear of its pedestals", function()

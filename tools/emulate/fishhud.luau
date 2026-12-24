@@ -50,7 +50,7 @@ local CASES = {
 	mythic = { card = "catch", result = { fish = lake[6].id, rarity = "mythic", kg = 18.6, coins = 15000, xp = 250, gems = 50, best = true, total = 40, milestones = {} } },
 	junk = { card = "catch", result = { fish = "boot", rarity = "junk", kg = 1.2, coins = 10, xp = 0, gems = 0, total = 41, milestones = {} } },
 	angler = { card = "milestone", ms = { key = "spot:lake", title = "Lake Angler", coins = 15000, gems = 25 } },
-	master = { card = "milestone", ms = { key = "master", all = true, title = "Master Angler", coins = 0, gems = 0, aura = "undertow" } },
+	master = { card = "milestone", ms = { key = "master", all = true, title = "Master Angler", coins = 0, gems = 0, aura = "undertow", car = "reelrover" } },
 }
 local only = process.env.CASES
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
