@@ -88,5 +88,10 @@
     "floating": 0,
     "zfight": 4,
     "hidden": 8
+  },
+  "reserve": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

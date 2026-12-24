@@ -346,7 +346,7 @@ local function outside(out: { Piece })
 	-- The podium under the whole bank, its front run out under the portico.
 	-- (Its back flush with the bank's back wall: the loading dock's own platform is behind it.)
 	add(out, "Podium", "Block", 0, P / 2, (L0 - 1 + 98) / 2, A1 - A0 + 8, P, 98 - (L0 - 1), GRANITE_D, { m = "Limestone", solid = true, tier = "far" })
-	add(out, "PodiumLip", "Block", 0, P - 0.2, (L0 - 1 + 98.5) / 2, A1 - A0 + 9, 0.3, 98.5 - (L0 - 1), GRANITE, { m = "Limestone" })
+	add(out, "PodiumLip", "Block", 0, P - 0.2, (L0 - 0.5 + 98.5) / 2, A1 - A0 + 9, 0.3, 98.5 - (L0 - 0.5), GRANITE, { m = "Limestone" })
 	-- The front steps, down from the portico to the forecourt, cheeks either side with lamps.
 	local STEPS = 8
 	for k = 1, STEPS do
@@ -388,7 +388,7 @@ local function outside(out: { Piece })
 	for k = -1, 1 do
 		local a = k * 15
 		for _, e in { -1, 1 } do
-			add(out, "DoorJamb", "Block", a + e * 4.3, P + 9, L1 + 1.2, 0.6, 18, 0.5, BRONZE, { m = "Metal" })
+			add(out, "DoorJamb", "Block", a + e * 4.3, P + 9, L1 + 1.25, 0.6, 18, 0.5, BRONZE, { m = "Metal" })
 			local da = a + e * 3.85
 			add(out, "FrontDoor", "Block", da, P + 8.35, L1 - 2.95, 0.3, 16.6, 3.9, "#6e5228", { m = "Metal", solid = true })
 			add(out, "DoorGlass", "Block", da - e * 0.17, P + 10, L1 - 2.95, 0.06, 10, 2.6, "#2c3d4f", { m = "Glass", t = 0.2 })
@@ -515,7 +515,7 @@ local function shell(out: { Piece })
 	for k = 0, 12 do
 		add(out, "Rollup", "Block", mid, P + 0.5 + k, L0 - 0.4, w - 0.2, 0.96, 0.4, if k % 2 == 0 then "#9aa3a8" else "#8e979c", { m = "Metal", solid = true, tag = "rollup" })
 	end
-	add(out, "RollupHousing", "Block", mid, P + R.h + 1, L0 - 1.4, w + 1, 2, 1.6, STEEL_D, { m = "Metal" })
+	add(out, "RollupHousing", "Block", mid, P + R.h + 1, L0 - 1.8, w + 1, 2, 1.6, STEEL_D, { m = "Metal" })
 	for _, e in { -1, 1 } do
 		add(out, "RollupGuide", "Block", mid + e * (w / 2 + 0.3), P + R.h / 2, L0 - 1.1, 0.6, R.h, 0.6, STEEL_D, { m = "Metal" })
 		-- Yellow-and-black bump posts either side of the door.
@@ -851,7 +851,7 @@ local function back(out: { Piece })
 			add(out, "CartWheel", "Cylinder", 36.4 + ea * 1.8, P + 0.5, -30 + el * 1.4, 0.4, 0.9, 0.9, "#1b1b1b", { m = "Rubber" })
 		end
 	end
-	add(out, "CartBar", "Block", 38.45, P + 2.6, -30, 0.3, 3, 3.4, STEEL, { m = "Metal" })
+	add(out, "CartBar", "Block", 38.5, P + 2.6, -30, 0.3, 3, 3.4, STEEL, { m = "Metal" })
 	for k = 0, 2 do
 		add(out, "MailSack", "Ball", 35.2 + k * 1.2, P + 2.2 + (k % 2) * 0.9, -30 + (k - 1) * 0.6, 2, 2.2, 1.8, "#9c7a4a", { s = "Egg", m = "Fabric" })
 	end
@@ -872,13 +872,13 @@ local function hideout(out: { Piece })
 	wallL(out, Gr.a0, Gr.l0, Gr.l1, G, G + WH, BRICK, nil, { m = "Brick", solid = true, tier = "far" })
 	-- (A side door into the yard, so a crew can walk across to the dock.)
 	wallL(out, Gr.a1, Gr.l0, Gr.l1, G, G + WH, BRICK, { { -128, -120, G + 9 } }, { m = "Brick", solid = true, tier = "far" })
-	add(out, "SideDoorFrame", "Block", Gr.a1 + 1.1, G + 9.3, -124, 0.3, 0.6, 9, "#3a3a3a", { m = "Metal" })
+	add(out, "SideDoorFrame", "Block", Gr.a1 + 1.1, G + 9.25, -124, 0.3, 0.6, 9, "#3a3a3a", { m = "Metal" })
 	add(out, "GarageRoof", "Block", ma, G + WH + 0.5, ml, Gr.a1 - Gr.a0 + 2, 1, Gr.l1 - Gr.l0 + 2, "#4a4a4a", { m = "Slate", solid = true, tier = "far" })
 	add(out, "RoofEdge", "Block", ma, G + WH + 1.2, Gr.l0 - 0.8, Gr.a1 - Gr.a0 + 2.4, 0.4, 0.6, "#2b2b2b", { m = "Metal" })
 	-- The roll-up door, up in its housing; a sign over it.
 	local dm, dw = (GD.a0 + GD.a1) / 2, GD.a1 - GD.a0
 	add(out, "GarageDoorRoll", "Cylinder", dm, G + 14.4, Gr.l0 + 2.2, dw, 2.2, 2.2, "#7d868c", { m = "Metal", ry = 0 })
-	add(out, "GarageDoorHood", "Block", dm, G + 14.2, Gr.l0 - 1.1, dw + 1, 2.4, 1.2, "#3a3f46", { m = "Metal" })
+	add(out, "GarageDoorHood", "Block", dm, G + 14.2, Gr.l0 - 1.1, dw + 1, 2.3, 1.2, "#3a3f46", { m = "Metal" })
 	add(out, "GarageSign", "Block", dm, G + 16.6, Gr.l0 - 1.05, 18, 2.4, 0.1, "#1b1b1b", { text = "THE HIDEOUT", tc = "#ffca28", ts = "#3e2723", font = "LuckiestGuy", pad = 0.08, glow = true })
 	for _, e in { -1, 1 } do
 		add(out, "GarageLamp", "Block", dm + e * (dw / 2 + 2.4), G + 12, Gr.l0 - 1.1, 1, 1.6, 0.8, "#2b2b2b", { m = "Metal" })
@@ -949,7 +949,7 @@ local function hideout(out: { Piece })
 	add(out, "Sofa", "Block", sa - 4, G + 1.4, sl, 9, 1.6, 3.6, "#5d4037", { m = "Leather", solid = true })
 	add(out, "SofaBack", "Block", sa - 4, G + 3, sl + 1.6, 9, 3, 0.8, "#4e342e", { m = "Leather" })
 	for _, e in { -1, 1 } do
-		add(out, "SofaArm", "Block", sa - 4 + e * 4.3, G + 2.2, sl, 0.8, 2.2, 3.6, "#4e342e", { m = "Leather" })
+		add(out, "SofaArm", "Block", sa - 4 + e * 4.3, G + 2.2, sl, 0.8, 2.2, 3.8, "#4e342e", { m = "Leather" })
 	end
 	add(out, "SofaCushion", "Block", sa - 6, G + 2.35, sl - 0.2, 3.6, 0.4, 2.8, "#6d4c41", { m = "Fabric" })
 	add(out, "SofaFeet", "Block", sa - 4, G + 0.3, sl, 8.4, 0.6, 3, "#212121", { m = "Wood" })

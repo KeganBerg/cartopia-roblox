@@ -300,6 +300,17 @@ AREAS.museum = {
 	end,
 }
 
+-- The Meridian Reserve bank and The Hideout garage behind it (shared/Reserve: heists).
+AREAS.reserve = {
+	pieces = function()
+		local Re = emu.require(RS.Shared.Reserve)
+		local out = {}
+		local x0, z0 = Re.toWorld(0, 0)
+		framed(Re.pieces(), out, x0, Re.worldY(0), z0, Re.YAW)
+		return out
+	end,
+}
+
 -- The Phantom of the Highway's memorials (QuestProps' groups for the quest).
 AREAS.phantom = {
 	pieces = function()

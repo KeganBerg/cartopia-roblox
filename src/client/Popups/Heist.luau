@@ -102,6 +102,10 @@ local planOpen: Instance? = nil
 local function tile(parent: Instance, x: number, y: number, size: number, colors: { string }, draw: (face: Frame) -> (), value: string)
 	local shadow, face = Ui.shadowed({ Name = "Tile", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size), ZIndex = 4, Parent = parent }, { radius = 16, stroke = 3, drop = 4, colors = "navy" })
 	face.BackgroundColor3 = Ui.WHITE
+	local navy = face:FindFirstChildWhichIsA("UIGradient")
+	if navy then
+		navy:Destroy()
+	end
 	Ui.gradient(colors[1], colors[2]).Parent = face
 	draw(face)
 	Ui.text({ Name = "Value", Text = value, TextSize = 22, Stroke = 3, StrokeColor = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -6, 0, 26), ZIndex = 7, Parent = face })
@@ -138,7 +142,7 @@ local function planCard(ctx: any, info: any)
 		Kit.dismiss(overlay)
 	end
 	Ui.closeButton({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(38, 38), ZIndex = 8, Parent = face }, close)
-	Kit.title(face, string.upper(d.name), 16, 34)
+	Kit.title(face, string.upper(d.name), 18, 28)
 	Kit.line(face, `📍 {string.upper(h.bank or "")}`, 60, 18)
 	-- The take: big tiles, exactly what each escaper gets at your level.
 	local tiles = {}
@@ -231,7 +235,7 @@ local function wiresCard(ctx: any, seed: number)
 		wiresOpen = nil
 	end
 	Ui.closeButton({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(38, 38), ZIndex = 8, Parent = face }, close)
-	Kit.title(face, "MATCH THE WIRES", 14, 30)
+	Kit.title(face, "MATCH THE WIRES", 16, 26)
 	local board = Ui.new("Frame", { Name = "Board", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(270, 220), BackgroundColor3 = Color3.fromHex("#1f2a3a"), ZIndex = 4, Parent = face }, {
 		Ui.corner(16),
 		Ui.stroke(3, INK),
@@ -402,11 +406,14 @@ local function setGo(c: Card, text: string?, colors: string?)
 	if text then
 		c.goText.Text = text
 		c.go.Size = UDim2.fromOffset(math.max(96, Ui.textWidth(text, 18) + 30), 32)
-		if colors == "red" then
-			c.goFace.BackgroundColor3 = Color3.fromHex("#ff5a5a")
-		else
-			c.goFace.BackgroundColor3 = Color3.fromHex("#3fc46a")
+		-- (The button's own gradient carries its colour: swap it, white face under it.)
+		local pair = Ui.colors(if colors == "red" then "red" else "green")
+		local grad = c.goFace:FindFirstChildWhichIsA("UIGradient")
+		if grad then
+			grad:Destroy()
 		end
+		c.goFace.BackgroundColor3 = Ui.WHITE
+		Ui.gradient(pair[1], pair[2]).Parent = c.goFace
 		c.line.Size = UDim2.new(1, -(PAD * 2 + c.go.Size.X.Offset + 8), 0, 24)
 	else
 		c.line.Size = UDim2.new(1, -PAD * 2, 0, 24)
@@ -440,6 +447,10 @@ function HeistHud.make(root: Instance, ctx: any): any
 		end
 	end)
 	local api = {}
+	-- (Previews: LEAVE? asking.)
+	function api._ask()
+		asking, askUntil = true, os.clock() + 3
+	end
 	local wasPhase: string? = nil
 	function api.update(v: any)
 		local on = v ~= nil and v.out == nil and not v.wanted and not Kit.menuOpen(ctx)
