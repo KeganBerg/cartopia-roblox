@@ -99,19 +99,34 @@ local function rustyCar(model: string): Model?
 end
 BarnFinds.rustyCar = rustyCar
 
--- A dust sheet over the car: Rusty's tarp, sized to the car's length.
-local function tarpFor(len: number): Model?
-	local ok, t = pcall(Builder.build, "rescue:tarp:farm:0")
+-- A dust sheet over the car: Rusty's draped tarp (its rope-tied sheet and the stones holding it
+-- down), fitted to the car's own length, width and height so it hugs that car's shape, not a box.
+-- (The thin flap left lying at one corner is dropped: on a small car it read as a stray corner.)
+local function tarpFor(len: number, wid: number?, high: number?): Model?
+	local ok, t = pcall(Builder.build, "rescue:tarp:farm:1")
 	if not ok or not t then
 		return nil
 	end
-	local size = t:GetExtentsSize()
-	local long = math.max(size.X, size.Z)
-	if long > 0 then
-		t:ScaleTo(t:GetScale() * (len * 1.08) / long)
+	for _, d in t:GetDescendants() do
+		if d:IsA("BasePart") and math.min(d.Size.X, d.Size.Y, d.Size.Z) < 0.1 then
+			d:Destroy()
+		end
 	end
+	local pivot = t:GetPivot()
+	local size = t:GetExtentsSize()
+	local sx = if size.X > 0 then (wid or len * 0.5) * 1.12 / size.X else 1
+	local sy = if size.Y > 0 then (high or len * 0.4) * 1.04 / size.Y else 1
+	local sz = if size.Z > 0 then len * 1.08 / size.Z else 1
+	local s3 = Vector3.new(sx, sy, sz)
 	for _, d in t:GetDescendants() do
 		if d:IsA("BasePart") then
+			local rel = pivot:ToObjectSpace(d.CFrame)
+			-- Each of the part's own axes stretches as much as the sheet does along it.
+			local function along(axis: Vector3): number
+				return (rel.Rotation:VectorToWorldSpace(axis) * s3).Magnitude
+			end
+			d.Size = d.Size * Vector3.new(along(Vector3.xAxis), along(Vector3.yAxis), along(Vector3.zAxis))
+			d.CFrame = pivot * CFrame.new(rel.Position * s3) * rel.Rotation
 			d.Anchored = true
 			d.CanCollide = false
 			d.CanQuery = false
@@ -119,6 +134,53 @@ local function tarpFor(len: number): Model?
 		end
 	end
 	return t
+end
+
+-- A warm oil lantern on the floor by the car, so the barn's inside (and its tarp) can be seen at
+-- night: a tin base and cap, a glowing glass chimney in a wire cage, a bail handle, and its light.
+local LANTERN_GLOW = Color3.fromHex("#ffb25c")
+local function lantern(parent: Instance, at: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "BarnLantern"
+	local function piece(name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, color: string, material: Enum.Material, glass: number?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = shape
+		p.Size = size
+		p.CFrame = at * cf
+		p.Color = Color3.fromHex(color)
+		p.Material = material
+		p.Transparency = glass or 0
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = m
+		return p
+	end
+	local up = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's length is its X: stand it up
+	piece("Base", Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9), CFrame.new(0, 0.15, 0) * up, "#3e4a3d", Enum.Material.Metal)
+	piece("Font", Enum.PartType.Cylinder, Vector3.new(0.12, 0.7, 0.7), CFrame.new(0, 0.36, 0) * up, "#b08d57", Enum.Material.Metal)
+	local flame = piece("Chimney", Enum.PartType.Cylinder, Vector3.new(0.85, 0.5, 0.5), CFrame.new(0, 0.85, 0) * up, "#ffd28a", Enum.Material.Neon, 0.15)
+	piece("Glass", Enum.PartType.Cylinder, Vector3.new(0.9, 0.62, 0.62), CFrame.new(0, 0.85, 0) * up, "#fff3dc", Enum.Material.Glass, 0.6)
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + math.pi / 4
+		piece("Wire", Enum.PartType.Block, Vector3.new(0.06, 0.95, 0.06), CFrame.new(math.cos(a) * 0.36, 0.85, math.sin(a) * 0.36), "#2f3a2e", Enum.Material.Metal)
+	end
+	piece("Cap", Enum.PartType.Cylinder, Vector3.new(0.18, 0.78, 0.78), CFrame.new(0, 1.38, 0) * up, "#3e4a3d", Enum.Material.Metal)
+	piece("Vent", Enum.PartType.Cylinder, Vector3.new(0.22, 0.4, 0.4), CFrame.new(0, 1.56, 0) * up, "#3e4a3d", Enum.Material.Metal)
+	-- The bail: a wire arch over the cap, in three short bends.
+	piece("BailL", Enum.PartType.Block, Vector3.new(0.05, 0.5, 0.05), CFrame.new(-0.4, 1.6, 0) * CFrame.Angles(0, 0, -0.35), "#2f3a2e", Enum.Material.Metal)
+	piece("BailR", Enum.PartType.Block, Vector3.new(0.05, 0.5, 0.05), CFrame.new(0.4, 1.6, 0) * CFrame.Angles(0, 0, 0.35), "#2f3a2e", Enum.Material.Metal)
+	piece("BailTop", Enum.PartType.Block, Vector3.new(0.5, 0.05, 0.05), CFrame.new(0, 1.83, 0), "#2f3a2e", Enum.Material.Metal)
+	local light = Instance.new("PointLight")
+	light.Color = LANTERN_GLOW
+	light.Range = 26
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = flame
+	m.Parent = parent
 end
 
 -- Squashes a model flat (a tarp lying crumpled on the floor) about its pivot.
@@ -358,6 +420,8 @@ local function viewFor(w: number, slot: any): View
 	door:SetAttribute("Slot", slot.slot)
 	prompt.Parent = door
 	door.Parent = folder
+	-- The lantern on the floor by the car (shared/BarnFinds barnLamp, shedLamp).
+	lantern(folder, CFrame.new(slot.lamp[1], slot.lamp[2], slot.lamp[3]) * CFrame.Angles(0, slot.yaw, 0))
 	v = {
 		slot = slot,
 		key = keyOf(w, slot.slot),
@@ -400,11 +464,11 @@ local function setState(v: View, want: string)
 	if want == "tarp" then
 		-- (The car itself stays unseen under the sheet: only its shape shows.)
 		local car = rustyCar(v.slot.model)
-		local len = if car then car:GetExtentsSize().Z else 12
+		local ext = if car then car:GetExtentsSize() else Vector3.new(5.5, 5, 12)
 		if car then
 			car:Destroy()
 		end
-		local t = tarpFor(len)
+		local t = tarpFor(ext.Z, ext.X, ext.Y)
 		if t then
 			t:PivotTo(at)
 			t.Parent = v.folder
@@ -420,7 +484,7 @@ local function setState(v: View, want: string)
 			end
 		end
 	elseif want == "pile" then
-		local t = tarpFor(9)
+		local t = tarpFor(9, 6, 5)
 		if t then
 			t:PivotTo(at * CFrame.new(1.2, 0, 2) * CFrame.Angles(0, 0.7, 0))
 			squash(t, 0.22)

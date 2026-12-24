@@ -237,6 +237,17 @@ return function(test)
 			skip.Straw = true
 			local hits = overlapping(pieces, cu - L / 2, cu + L / 2, Barn.FLOOR + 0.2, Barn.FLOOR + H, cv - W / 2, cv + W / 2, skip)
 			assert(#hits == 0, `farm {f.seed}: the car touches {table.concat(hits, ", ")}`)
+			-- The lantern by it, either way the car's nose points: inside, clear of everything.
+			local lw, lh = Barn.LAMP_BOX[1] / 2, Barn.LAMP_BOX[2]
+			for _, turn in { 1, -1 } do
+				local lu, lv = Barn.barnLamp(turn)
+				lu += bu
+				lv += bv
+				assert(lv - lw > bv - Barn.BARN_D / 2 + 0.6 and math.abs(lu - bu) + lw < Barn.BARN_W / 2 - 0.6, `farm {f.seed}: the lantern inside`)
+				local lamps = overlapping(pieces, lu - lw, lu + lw, Barn.FLOOR + 0.2, Barn.FLOOR + lh, lv - lw, lv + lw, skip)
+				assert(#lamps == 0, `farm {f.seed}: the lantern touches {table.concat(lamps, ", ")}`)
+				assert(lv + lw < cv - W / 2, "beside the car, not under it")
+			end
 		end
 		-- And the doorway it comes out of is the barn's 14 wide one, in front of it.
 		local s = Barn.slots(WEEK0)[1]
@@ -264,6 +275,11 @@ return function(test)
 			local cv = Barn.SHED_CAR_V
 			local hits = overlapping(pieces, -W / 2, W / 2, Shed.FLOOR + 0.2, Shed.FLOOR + H, cv - L / 2, cv + L / 2, { Floor = true, Stain = true, Flex = true, Bulb = true })
 			assert(#hits == 0, `shed {i}: the car touches {table.concat(hits, ", ")}`)
+			local lu, lv = Barn.shedLamp()
+			local lw = Barn.LAMP_BOX[1] / 2
+			local lamps = overlapping(pieces, lu - lw, lu + lw, Shed.FLOOR + 0.2, Shed.FLOOR + Barn.LAMP_BOX[2], lv - lw, lv + lw, { Floor = true, Stain = true, Flex = true, Bulb = true })
+			assert(#lamps == 0, `shed {i}: the lantern touches {table.concat(lamps, ", ")}`)
+			assert(lu - lw > W / 2 and lu + lw < Shed.W / 2 - 0.6, "the lantern beside the car, inside the walls")
 			assert(cv - L / 2 > -Shed.D / 2 + 0.6 and cv + L / 2 < Shed.D / 2 - 0.6, "between the walls")
 			assert(W < Shed.OPEN_W - 2, "out through the doorway")
 		end
