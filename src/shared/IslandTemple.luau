@@ -41,7 +41,7 @@ local Temple = {}
 
 type Piece = { [string]: any }
 type Out = { Piece }
-type P3 = { x: number, y: number, z: number }
+type P3 = { x: number, y: number, z: number, face: number? }
 
 local HALF_PI = math.pi / 2
 local SINK = 0.6
@@ -201,7 +201,9 @@ do
 	-- Noon: on the lighthouse's gallery, on its sea side.
 	local F = Spots.frame("lighthousepoint")
 	local nx, nz = frameWorld(F, LIGHT_U, LIGHT_V + 4.7)
-	Temple.SPOTS.noon = { x = nx, y = GALLERY + 1.2 + 0.5, z = nz }
+	-- (It sways facing the sea instead of turning, so its rays keep clear of the railing.)
+	local lx, lz = frameWorld(F, LIGHT_U, LIGHT_V)
+	Temple.SPOTS.noon = { x = nx, y = GALLERY + 1.2 + 0.5, z = nz, face = math.atan2(nx - lx, nz - lz) }
 	-- Dawn: on the sea stack's grassy top, clear of its palms.
 	local Fs = Spots.frame("seastacks")
 	local dx, dz = frameWorld(Fs, STACK_U + 2.5, STACK_V - 3.5)
@@ -453,7 +455,7 @@ local STONE = { "#8f8576", "#7d7466", "#a39885", "#6e665a" }
 local MOSS = "#4f7a35"
 local GOLD = "#e0a92a"
 local GOLD_D = "#b07e14"
-local BASALT = { "#2f2b29", "#3a3532", "#26221f", "#45403b" }
+local BASALT = { "#4f4540", "#5c514a", "#463d38", "#675a50" } -- (warm, light enough to read by the lava's glow)
 local LAVA = "#ff5a1f"
 local LAVA_HOT = "#ffb03a"
 
@@ -903,6 +905,7 @@ end
 local function shaftPieces(): Out
 	local out: Out = {}
 	local ox, oz = SH.x, SH.z
+	local VW = Temple.VAULT
 	local N = 22
 	local tiers = 5
 	local tierH = (SH.top + 10 - (SH.lava - 6)) / tiers
@@ -912,7 +915,19 @@ local function shaftPieces(): Out
 			local a = (k + (t % 2) * 0.5) / N * math.pi * 2
 			local r = SH.r + 2 + hash(k + t * 31, 91) * 1.6
 			local w = 2 * math.pi * (SH.r + 2) / N + 2
-			box(out, "ShaftWall", "Block", math.sin(a) * r, yc, math.cos(a) * r, w, tierH + 1, 4, BASALT[(k + t) % #BASALT + 1], "Basalt", { lod = "near", solid = true, ry = a, rz = (hash(k, t + 92) - 0.5) * 0.08 })
+			local col = BASALT[(k + t) % #BASALT + 1]
+			local lo, hi = yc - (tierH + 1) / 2, yc + (tierH + 1) / 2
+			-- (Open where the Sun Vault's gate and front wall are: wall only above and below it.)
+			local da = math.abs(((a - VW.a + math.pi) % (2 * math.pi)) - math.pi)
+			if da < 0.56 and hi > VW.y - 2 and lo < VW.y + VW.high + 3 then
+				for _, span in { { lo, VW.y - 2 }, { VW.y + VW.high + 3, hi } } do
+					if span[2] - span[1] > 0.5 then
+						box(out, "ShaftWall", "Block", math.sin(a) * r, (span[1] + span[2]) / 2, math.cos(a) * r, w, span[2] - span[1], 4, col, "Basalt", { lod = "near", solid = true, ry = a })
+					end
+				end
+				continue
+			end
+			box(out, "ShaftWall", "Block", math.sin(a) * r, yc, math.cos(a) * r, w, tierH + 1, 4, col, "Basalt", { lod = "near", solid = true, ry = a, rz = (hash(k, t + 92) - 0.5) * 0.08 })
 		end
 	end
 	-- The roof: a ring of slabs leaning in, and a stone lid.

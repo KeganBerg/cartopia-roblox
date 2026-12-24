@@ -276,7 +276,7 @@ function ClientTemple.start()
 			local ok, err = pcall(function()
 				local Kit = require(script.Parent.ArcadeKit) :: any
 				local c = Temple.CAR
-				local m = Kit.car({ model = "sunscale", color = "#e8a917" }, 2.2, 1.0, parent)
+				local m = Kit.car({ model = "sunscale", color = "#e8a917" }, 1.4, 0.65, parent)
 				if #m:GetChildren() == 0 then
 					m:Destroy()
 					return
@@ -356,7 +356,7 @@ function ClientTemple.start()
 				local at = Temple.SPOTS[id]
 				local mm = Instance.new("Model")
 				mm.Name = `Mask_{id}`
-				local base = CFrame.new(at.x, at.y + 0.6, at.z) -- (clear of its stand's plate as it bobs)
+				local base = CFrame.new(at.x, at.y + 1.2, at.z) -- (clear of its stand's plate as it bobs)
 				local list = parts(Temple.maskPieces(id), base, mm)
 				sparkle(list[1], Temple.MASKS[id].colour)
 				mm.Parent = m
@@ -532,7 +532,9 @@ function ClientTemple.start()
 			spin += dt
 			for id, mm in masks do
 				if mm.model.Parent then
-					local cf = mm.base * CFrame.new(0, math.sin(spin * 1.6 + #id) * 0.25, 0) * CFrame.Angles(0, spin * 0.9, 0)
+					local face = Temple.SPOTS[id].face
+					local turn = if face then face + math.sin(spin * 0.8) * 0.35 else spin * 0.9
+					local cf = mm.base * CFrame.new(0, math.sin(spin * 1.6 + #id) * 0.25, 0) * CFrame.Angles(0, turn, 0)
 					mm.model:PivotTo(cf)
 				end
 			end

@@ -281,6 +281,27 @@ return function(test)
 		assert(math.abs(W.y - C[#C].y) < 0.01, "the vault's floor isn't the finish's")
 		assert(Temple.inVault(Temple.CHEST.x, Temple.CHEST.y, Temple.CHEST.z) and Temple.inVault(Temple.CAR.x, Temple.CAR.y, Temple.CAR.z), "the chest or the car outside the vault")
 		assert(Temple.inLava(Temple.SHAFT.x, Temple.SHAFT.lava, Temple.SHAFT.z) and not Temple.inLava(C[5].x, C[5].y + 3, C[5].z), "lava")
+		-- Walkable from the finish ledge into the vault: nothing solid across the landing, the bridge
+		-- or the gate (the shaft's wall is open there) at a player's height.
+		local Gt = grid(Temple.spots())
+		local f = C[#C]
+		local c, sn = math.cos(W.yaw), math.sin(W.yaw)
+		local fv = (f.x - W.x) * sn + (f.z - W.z) * c
+		local ax, az = Temple.vaultWorld(0, fv)
+		local bx, bz = Temple.vaultWorld(0, -W.len + 4)
+		for t = 0, 2, 0.05 do
+			-- (Over the landing to the bridge's middle, then along it through the gate.)
+			local x, z
+			if t <= 1 then
+				x, z = f.x + (ax - f.x) * t, f.z + (az - f.z) * t
+			else
+				x, z = ax + (bx - ax) * (t - 1), az + (bz - az) * (t - 1)
+			end
+			for _, up in { 1, 3, 5 } do
+				local hit = Gt.hit(x, f.y + up, z, 0.4)
+				assert(not hit or string.find(hit, "Ledge") or string.find(hit, "Landing") or string.find(hit, "Bridge") == 1, `the way into the vault is blocked by {hit} ({t})`)
+			end
+		end
 		-- The whole thing hollow: inside the mountain, under its ground.
 		for _, p in { C[1], C[#C], { x = W.x, y = W.y + W.high, z = W.z } } do
 			assert(p.y + 8 < Island.sample(p.x, p.z).h - 12, "the shaft or vault pokes through the ground")
