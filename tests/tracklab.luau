@@ -5,8 +5,44 @@ local Server = require("../src/server/TrackLab")
 
 local function fresh(failRead: boolean?)
 	local mem = {}
+	local pubs = {}
+	local boards = {}
 	local clock = 0
+	local friends = {}
 	local s = Server.new({
+		pubRead = function(code)
+			return pubs[code]
+		end,
+		pubUpdate = function(code, fn)
+			local v = fn(pubs[code])
+			if v ~= nil then
+				pubs[code] = v
+			end
+			return true
+		end,
+		rank = function(board, code, value)
+			boards[board] = boards[board] or {}
+			boards[board][code] = value
+		end,
+		ranks = function(board, n)
+			local out = {}
+			for k, v in boards[board] or {} do
+				table.insert(out, { key = k, value = v })
+			end
+			table.sort(out, function(a, b)
+				return a.value > b.value
+			end)
+			while #out > n do
+				table.remove(out)
+			end
+			return out
+		end,
+		friends = function(id)
+			return friends[id] or {}
+		end,
+		clock = function()
+			return 1800000000 + clock
+		end,
 		now = function()
 			clock += 1
 			return clock
@@ -25,7 +61,7 @@ local function fresh(failRead: boolean?)
 			return true
 		end,
 	})
-	return s, mem
+	return s, mem, pubs, boards, friends
 end
 
 -- Drives the test lap at `speed` studs a second from the grid: returns what step said, in order.
@@ -158,5 +194,91 @@ return function(test)
 		for _, t in HC.trees() do
 			assert(not Lab.inside(t[1], t[2], 6), `tree at {t[1]}, {t[2]}`)
 		end
+	end)
+	-- A clean lap on slot 1 of player id's sample track (so it can be shared).
+	local function cleanLap(s, id)
+		s:load(id)
+		s:save(id, 1, TrackKit.encode(TrackKit.sample()), 2, 3, "desert")
+		s:test(id, 1)
+		drive(s, id, 2, 60)
+		s:stop(id)
+	end
+
+	test("tracklab: share needs a clean lap, keeps its code and the maker's ghost", function()
+		local s, mem, pubs, boards = fresh()
+		s:load(7)
+		s:save(7, 1, TrackKit.encode(TrackKit.sample()), 2, 3, "desert")
+		local code, why = s:share(7, 1, "Kegan")
+		assert(code == nil and why == "lap", tostring(why))
+		cleanLap(s, 7)
+		code = assert(s:share(7, 1, "Kegan"))
+		assert(Server.isCode(code), code)
+		assert(mem.u_7.slots[1].code == code)
+		local pub = pubs[code]
+		assert(pub.u == 7 and pub.n == "Kegan" and pub.th == "desert" and pub.a == 2)
+		local ghost = assert(Server.ghostRead(pub.g), "a ghost")
+		assert(#ghost.points > 20 and ghost.ms > 0)
+		assert(boards.new[code])
+		-- Shared again: the same code.
+		assert(s:share(7, 1, "Kegan") == code)
+		local mine = Server.card(code, pub, 7)
+		assert(not Server.card(code, pub, 8).mine)
+		assert(mine.mine and mine.name == TrackKit.name(2, 3))
+	end)
+
+	test("tracklab: gallery lists, races, Best Lap board and stars", function()
+		local s, _, pubs, boards, friends = fresh()
+		cleanLap(s, 7)
+		local code = assert(s:share(7, 1, "Maker"))
+		s:load(8)
+		local list = assert(s:list(8, "new"))
+		assert(#list == 1 and list[1].code == code and not list[1].mine)
+		friends[8] = { 7 }
+		list = assert(s:list(8, "friends"))
+		assert(#list == 1 and list[1].maker == "Maker")
+		assert(#assert(s:list(7, "mine")) == 1)
+		-- Stars only after racing it, never on your own.
+		local _, why = s:rate(8, code, 5)
+		assert(why == "race", tostring(why))
+		local res = assert(s:raced(8, "Racer", code, true, 21.5))
+		assert(res.pay and not res.mine)
+		assert(pubs[code].plays == 1 and pubs[code].best[1].ms == 21500 and pubs[code].best[1].n == "Racer")
+		assert(boards[s:hotBoard()][code] == 1)
+		assert(math.abs(assert(s:rate(8, code, 4)) - 4) < 1e-9)
+		assert(math.abs(assert(s:rate(8, code, 2)) - 2) < 1e-9, "stars changed, not added")
+		assert(pubs[code].cnt == 1)
+		s:raced(7, "Maker", code, true, 20)
+		_, why = s:rate(7, code, 5)
+		assert(why == "mine")
+		-- Own track never pays; a better lap moves up the board.
+		assert(pubs[code].best[1].n == "Maker")
+		local again = assert(s:raced(7, "Maker", code, true, 19))
+		assert(not again.pay and again.mine)
+	end)
+
+	test("tracklab: ten paid wins a day on others' tracks", function()
+		local s = fresh()
+		cleanLap(s, 7)
+		local code = assert(s:share(7, 1, "Maker"))
+		s:load(8)
+		local paid = 0
+		for _ = 1, 14 do
+			if assert(s:raced(8, "Racer", code, true, 30)).pay then
+				paid += 1
+			end
+		end
+		assert(paid == Server.WINS_A_DAY, `paid {paid}`)
+		assert(not assert(s:raced(8, "Racer", code, false, 30)).pay, "a loss isn't a paid win")
+	end)
+
+	test("tracklab: a shared track has its own race stage, apart from builders' stages", function()
+		local s = fresh()
+		local a = assert(s:raceStage("BCDFG"))
+		assert(s:raceStage("BCDFG") == a, "the same track shares its stage")
+		local b = assert(s:raceStage("BCDFH"))
+		assert(a ~= b)
+		s:load(3)
+		local mine = assert(s:stage(3))
+		assert(mine ~= a and mine ~= b)
 	end)
 end

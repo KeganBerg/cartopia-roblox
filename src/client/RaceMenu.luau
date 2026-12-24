@@ -32,7 +32,7 @@ local DragStrip = require(script.Parent.DragStrip)
 local LapRun = require(script.Parent.LapRun) :: any
 local LapRace = require(ReplicatedStorage.Shared.LapRace) :: any
 -- The races run as lap races against AI drivers (server/Races LAP_MODES).
-local LAP_MODES = { campaign = true, quick = true, next = true, rival = true }
+local LAP_MODES = { campaign = true, quick = true, next = true, rival = true, track = true }
 local KartRun = require(script.Parent.KartRun)
 local RepChip = require(script.Parent.RepChip)
 local Mastery = require(script.Parent.Mastery)
@@ -409,6 +409,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		return w, h
 	end
+	-- (A page's own size in the menu's units, for client/RacePages.)
+	api.measure = measure
 
 	-- The cards' kit, drawn into `canvas`: hubTile, burst, hubTag, chips, title, goButton, and
 	-- `steps` (the cars' idle, run by one loop while the page shows).
@@ -446,6 +448,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		dragway = { "#ffd54f", "#f57f17" },
 		streetrace = { "#4fc3ff", "#1565c0" },
 		stuntpark = { "#ff7ad9", "#9c27b0" },
+		-- Player tracks (RacePages/Track): blueprint blue.
+		ptracks = { "#5cc8ff", "#1f5fd6" },
+		track = { "#5cc8ff", "#1f5fd6" },
 		locked = { "#9aa6c4", "#5d6890" },
 		mine = { "#3a6ad0", "#14275e" },
 	}
@@ -1422,11 +1427,17 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			{ id = "dragway", to = "place:dragway", name = "Cartopia Dragway", chip = "Line up and race" },
 			{ id = "streetrace", to = "place:streetrace", name = "Downtown Half Mile", chip = "Street race" },
 			{ id = "stuntpark", to = "place:stuntpark", name = "Stunt Park", chip = "Jumps and flips" },
+			-- Tracks players built in the Track Lab (RacePages/Track).
+			{ id = "ptracks", page = "track", name = "Player Tracks", chip = "Built by players" },
 		}
 		local y = 4
 		for i, it in items do
 			local c, r = (i - 1) % cols, (i - 1) // cols
 			local function go()
+				if it.page then
+					show(it.page)
+					return
+				end
 				local Warp = require(script.Parent.Popups.Warp) :: any
 				ctx.close()
 				if not Warp.go or Warp.go(it.to, it.name) == false then
@@ -1491,11 +1502,22 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local them = K.tile({ pos = UDim2.fromOffset(W - cw, 0), size = UDim2.fromOffset(cw, ch) }, "Them", nil)
 		local mc = BURST[p.mode] or BURST.quick
 		K.tag(them, if bossCi then "CHAPTER BOSS" elseif info.rival then "RIVAL" else string.upper((PAGES[p.mode] and PAGES[p.mode].title) or "RACE"), mc[1])
-		local themBottom = if info.rival and info.rival.pi then TITLE_BOTTOM else PAD
+		local themBottom = if (info.rival and info.rival.pi) or info.chips then TITLE_BOTTOM else PAD
 		local _, _, themH = K.title(them, info.title or ((PAGES[p.mode] and PAGES[p.mode].title) or "Race"), if small then 20 else 24, cfw - 2 * PAD, themBottom)
-		K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+		if info.draw then
+			-- A race with its own picture (a player's track: its map), framed in the burst's room.
+			K.burst(them, { c = mc, w = cfw, h = cfh, cars = {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+			local face = them
+			local top, bottom = PAD + 34, cfh - themBottom - themH - 8
+			local pic = Ui.new("Frame", { Name = "Picture", Position = UDim2.fromOffset(PAD, top), Size = UDim2.fromOffset(cfw - 2 * PAD, math.max(bottom - top, 40)), ClipsDescendants = true, ZIndex = 10, Parent = face }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
+			info.draw(pic, cfw - 2 * PAD, math.max(bottom - top, 40))
+		else
+			K.burst(them, { c = mc, w = cfw, h = cfh, cars = if info.rival then { { model = info.rival.model, color = info.rival.color } } else {}, yaw = 34, area = { PAD, PAD + 34, cfw - PAD, cfh - themBottom - themH - 4 } })
+		end
 		if info.rival and info.rival.pi then
 			K.chips(them, { `PI {info.rival.pi}` }, cfw - 2 * PAD)
+		elseif info.chips then
+			K.chips(them, info.chips, cfw - 2 * PAD)
 		end
 		-- The prize, the fuel and where in its series this race is.
 		local row = Ui.new("Frame", { Name = "Facts", Position = UDim2.fromOffset(0, ch + G - 4), Size = UDim2.new(1, 0, 0, chipsH), BackgroundTransparency = 1, ZIndex = 20, Parent = page }, {

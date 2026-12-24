@@ -77,6 +77,8 @@ local NO_WHY: { [string]: string } = {
 	open = "Join every road into one lap first",
 	car = "Couldn't get your car out. Try again",
 	driving = "Stop driving first",
+	lap = "Drive a clean lap first",
+	empty = "Build a track first",
 }
 
 -- ── State ──────────────────────────────────────────────────────────────────────────────────
@@ -85,6 +87,7 @@ local remote: RemoteEvent? = nil
 local isOpen = false -- the builder screen is up
 local asked = false -- pressed E at the table, waiting for the record
 local testing = false -- driving the track
+local racing = false -- racing a shared track (client/LapRun: TrackLab.raceStage)
 local rec: any = nil -- the record the server sent (Server.view)
 local stage = 0
 local slot = 1
@@ -137,7 +140,7 @@ local function opts(): any
 		origin = origin(),
 		theme = theme,
 		name = string.upper(TrackKit.name(nameA, nameB)),
-		building = not testing,
+		building = not testing and not racing,
 		trees = if TownTrees.ready() then TownTrees else nil,
 		parent = folder,
 	}
@@ -942,6 +945,15 @@ local function buildGui()
 	Ui.text({ Name = "Label", Text = "TEST", TextSize = 38, Position = UDim2.fromOffset(70, 0), Size = UDim2.new(1, -86, 1, 0), Stroke = 2.5, TextXAlignment = Enum.TextXAlignment.Left, Parent = testFace })
 	Ui.emojiIcon({ Name = "Icon", Text = "🏎️", TextSize = 38, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0, 52, 1, 0), Parent = testFace })
 	status.test, status.testFace = testShadow, testFace
+
+	-- Over them: SHARE once this exact track has a clean lap (then its 5-letter code, which
+	-- anyone can type in the Race menu's PLAYER TRACKS; tapping it again shares the changes).
+	local shareShadow, shareFace = Ui.button({ Name = "Share", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -158), Size = UDim2.fromOffset(250, 52), Parent = r }, "edit", function()
+		TrackLab.share()
+	end, { radius = 18, drop = 4 })
+	status.shareText = Ui.text({ Name = "Label", Text = "SHARE", TextSize = 26, Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -70, 1, 0), Stroke = 2, TextXAlignment = Enum.TextXAlignment.Left, Parent = shareFace })
+	Ui.emojiIcon({ Name = "Icon", Text = "📤", TextSize = 28, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 42, 1, 0), Parent = shareFace })
+	status.share = shareShadow
 end
 
 refreshUi = function()
@@ -982,6 +994,14 @@ refreshUi = function()
 	if status.text then
 		status.text.Text = chipText
 		status.text.TextColor3 = if ok then GREEN else Color3.fromHex("#ffb3b3")
+	end
+	if status.share then
+		-- (Only a saved track with a clean lap on exactly these pieces.)
+		local clean = ok and s ~= nil and s.ok == true and s.p == encoded()
+		status.share.Visible = clean
+		if status.shareText then
+			status.shareText.Text = if s and s.code then `CODE {s.code}` else "SHARE"
+		end
 	end
 	if status.testFace then
 		local grad = status.testFace:FindFirstChildOfClass("UIGradient")
@@ -1293,6 +1313,49 @@ local hooks = {
 	end,
 }
 
+-- A race on a shared track (client/LapRun, a Modes/Track race): its stage drawn, and its loops,
+-- jumps and boost pads working for the car, until the handle's stop(). custom: the race spec's
+-- { p, stage, th, a, b }.
+function TrackLab.raceStage(custom: any): any
+	if isOpen or testing then
+		TrackLab.close()
+	end
+	local list = if type(custom) == "table" then TrackKit.decode(custom.p) else nil
+	if not list then
+		return nil
+	end
+	clearStage()
+	pieces = list
+	stage = custom.stage
+	theme = if table.find(TrackKit.THEMES, custom.th) then custom.th else "raceway"
+	nameA, nameB = custom.a or 1, custom.b or 1
+	racing = true
+	redraw()
+	riding, thrown = nil, false
+	boostedAt = {}
+	CarDrive.hooks = hooks
+	DayNight.setIndoor(if theme == "neon" then TrackStage.NEON_AIR else nil)
+	local handle = {}
+	function handle.stop()
+		if not racing then
+			return
+		end
+		racing = false
+		if CarDrive.hooks == hooks then
+			CarDrive.hooks = nil
+		end
+		riding = nil
+		loopOut = nil
+		local humanoid = carParts()
+		if humanoid then
+			humanoid.PlatformStand = false
+		end
+		DayNight.setIndoor(nil)
+		clearStage()
+	end
+	return handle
+end
+
 function TrackLab.test()
 	if testing then
 		return
@@ -1311,6 +1374,17 @@ function TrackLab.test()
 			send("test", slot)
 		end)
 	end)
+end
+
+-- Shares the slot (it needs a clean lap on exactly these pieces): the server answers with its code.
+function TrackLab.share()
+	local s = rec and rec.slots[tostring(slot)]
+	if not (s and s.ok and s.p == encoded()) then
+		Sfx.error()
+		TrackLab.say(NO_WHY.lap)
+		return
+	end
+	send("share", slot)
 end
 
 local function startTest()
@@ -1420,6 +1494,9 @@ local function onMessage(msg: any)
 		if cardLabels.name then
 			cardLabels.name.Text = `LAP {TrialRoutes.format(msg.ms)}`
 		end
+	elseif msg.op == "shared" then
+		Sfx.stunt.perfect()
+		TrackLab.say(`📤 CODE {msg.code}: anyone can race it now`)
 	elseif msg.op == "closed" then
 		isOpen = false
 	end
@@ -1602,6 +1679,23 @@ function TrackLab.start()
 		acc = 0
 		if dirty and isOpen and not testing and os.clock() - dirtyAt > 1.2 then
 			save()
+		end
+		if racing then
+			-- Fell off a bridge or a loop in a race: back on the road where it fell.
+			local humanoid, r = carParts()
+			local o = origin()
+			if r and humanoid and r.Position.Y < o.Y - 40 then
+				local line = TrackKit.line(pieces, walk)
+				local _, s = TrackKit.nearest(line, r.Position.X - o.X, nil, r.Position.Z - o.Z)
+				local x, y, z, dx, dz = TrackKit.at(line, s or 0)
+				local at = o + Vector3.new(x, y + lift(r, humanoid) + 1, z)
+				riding = nil
+				loopOut = nil
+				humanoid.PlatformStand = false
+				r.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+				r.AssemblyLinearVelocity = Vector3.zero
+				CarDrive.setSpeed(0)
+			end
 		end
 		if testing then
 			local humanoid, r = carParts()
