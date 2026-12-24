@@ -121,8 +121,8 @@
   },
   "reserve": {
     "bare": 0,
-    "perObject": 4.9,
+    "perObject": 5.33,
     "materials": 24,
-    "colours": 127
+    "colours": 154
   }
 }

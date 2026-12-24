@@ -969,6 +969,186 @@ local function hideout(out: { Piece })
 	add(out, "GarageLight", "Block", ma, G + WH - 0.15, ml + 8, 8, 0.3, 1, "#fbfbf2", { m = "Neon", light = { colour = "#f4f8ff", range = 26, brightness = 0.8 } })
 end
 
+-- The Hideout's detail pass (Kegan, 2026-12-24: "Detail pass"): the street front's brick piers,
+-- base course, parapet, a barred window, downpipes and the door's guide rails; inside, steel roof
+-- beams, a shelving rack of supplies, a rolling tool chest, the crew's covered getaway car,
+-- duffel bags, a fire extinguisher, a whiteboard, a wall fan and a work light over the bench.
+local function hideoutDetail(out: { Piece })
+	local Gr = Reserve.GARAGE
+	local GD = Reserve.GARAGE_DOOR
+	local WH = 18
+	local fl = Gr.l0 - 1 -- the street front's face
+	local BRICK_D = "#5e2f22"
+	-- Brick piers at the corners and either side of the door, a concrete base course, a parapet
+	-- band with its coping along the top.
+	for _, a in { Gr.a0 + 0.8, GD.a0 - 0.9, GD.a1 + 0.9, Gr.a1 - 0.8 } do
+		add(out, "BrickPier", "Block", a, G + WH / 2, fl - 0.25, 1.8, WH, 0.7, BRICK_D, { m = "Brick", tier = "far" })
+	end
+	for _, seg in { { Gr.a0 + 1.7, GD.a0 - 1.8 }, { GD.a1 + 1.8, Gr.a1 - 1.7 } } do
+		add(out, "BaseCourse", "Block", (seg[1] + seg[2]) / 2, G + 0.9, fl - 0.2, seg[2] - seg[1], 1.8, 0.6, "#8d8a83", { m = "Concrete" })
+	end
+	add(out, "ParapetBand", "Block", (Gr.a0 + Gr.a1) / 2, G + WH - 0.9, fl - 0.45, Gr.a1 - Gr.a0 - 3.6, 1.2, 0.5, BRICK_D, { m = "Brick", tier = "far" })
+	-- A barred window right of the door: a steel frame, dark wired glass, four bars, a sill.
+	local wa, wy = (GD.a1 + 1.8 + Gr.a1 - 1.7) / 2, G + 8.5
+	add(out, "WinFrame", "Block", wa, wy, fl - 0.12, 6.6, 4.6, 0.3, "#2f3336", { m = "Metal" })
+	add(out, "WinGlass", "Block", wa, wy, fl - 0.3, 5.8, 3.8, 0.06, "#1d2a33", { m = "Glass", t = 0.15 })
+	add(out, "WinMullion", "Block", wa, wy, fl - 0.36, 0.2, 3.8, 0.06, "#2f3336", { m = "Metal" })
+	for k = 0, 3 do
+		add(out, "WinBar", "Cylinder", wa - 2.1 + k * 1.4, wy, fl - 0.62, 4.4, 0.22, 0.22, "#202325", { m = "Metal", rz = HALF_PI })
+	end
+	add(out, "WinBarRail", "Block", wa, wy + 2.1, fl - 0.62, 6, 0.3, 0.25, "#202325", { m = "Metal" })
+	add(out, "WinBarRail", "Block", wa, wy - 2.1, fl - 0.62, 6, 0.3, 0.25, "#202325", { m = "Metal" })
+	add(out, "WinSill", "Block", wa, wy - 2.55, fl - 0.45, 7.2, 0.4, 1, "#8d8a83", { m = "Concrete" })
+	-- Downpipes from the roof's gutter at both corners, shoes at the bottom.
+	add(out, "Gutter", "Block", (Gr.a0 + Gr.a1) / 2, G + WH + 0.35, fl - 0.95, Gr.a1 - Gr.a0, 0.6, 0.7, "#3b3f42", { m = "Metal" })
+	for _, a in { Gr.a0 + 2.4, Gr.a1 - 2.4 } do
+		add(out, "Downpipe", "Cylinder", a, G + WH / 2 + 0.2, fl - 0.95, WH - 0.4, 0.5, 0.5, "#3b3f42", { m = "Metal", rz = HALF_PI })
+		add(out, "PipeShoe", "Block", a, G + 0.45, fl - 1.25, 0.6, 0.5, 1, "#3b3f42", { m = "Metal" })
+		for k = 1, 3 do
+			add(out, "PipeClip", "Block", a, G + k * 4.6, fl - 0.7, 0.8, 0.25, 0.55, "#26292b", { m = "Metal", tier = "fine" })
+		end
+	end
+	-- The roll-up door's guide rails down both sides of the opening, a hazard strip on the floor.
+	for _, a in { GD.a0 + 0.35, GD.a1 - 0.35 } do
+		add(out, "DoorRail", "Block", a, G + 6.5, Gr.l0 + 0.6, 0.7, 13, 0.8, "#5f676d", { m = "Metal" })
+	end
+	add(out, "HazardStrip", "Block", (GD.a0 + GD.a1) / 2, G + 0.055, Gr.l0 + 2, GD.a1 - GD.a0 - 1.6, 0.04, 1.2, "#f2c12e", { m = "SmoothPlastic" })
+	for k = 0, 10 do
+		add(out, "HazardStripe", "Block", GD.a0 + 2 + k * 2.2, G + 0.08, Gr.l0 + 2, 0.5, 0.02, 1.3, "#1b1b1b", { m = "SmoothPlastic", ry = 0.6, tier = "fine" })
+	end
+	-- Steel I-beams across the ceiling (under the roof's deck).
+	for _, l in { -141, -128, -113 } do
+		add(out, "BeamWeb", "Block", (Gr.a0 + Gr.a1) / 2, G + WH - 0.5, l, Gr.a1 - Gr.a0 - 1.8, 1, 0.2, "#4a5257", { m = "Metal" })
+		add(out, "BeamFlange", "Block", (Gr.a0 + Gr.a1) / 2, G + WH - 1.05, l, Gr.a1 - Gr.a0 - 1.8, 0.15, 0.9, "#4a5257", { m = "Metal" })
+	end
+	-- A steel shelving rack against the back wall, left of the cork board: uprights, three shelves,
+	-- boxes, paint cans and a coil of rope.
+	local ra, rl = -142, Gr.l1 - 2.2
+	for _, ea in { -1, 1 } do
+		for _, el in { -1, 1 } do
+			add(out, "RackPost", "Block", ra + ea * 4.8, G + 4, rl + el * 0.9, 0.3, 8, 0.3, "#37474f", { m = "Metal" })
+		end
+	end
+	for k, y in { 0.6, 3.4, 6.2 } do
+		add(out, "RackShelf", "Block", ra, G + y, rl, 9.9, 0.18, 2, "#78909c", { m = "DiamondPlate" })
+		if k == 1 then
+			add(out, "SupplyBox", "Block", ra - 2.8, G + y + 0.84, rl, 2.6, 1.5, 1.6, "#8d6e4f", { m = "Cardboard" })
+			add(out, "SupplyBox", "Block", ra + 0.4, G + y + 0.69, rl, 2.4, 1.2, 1.6, "#a1835f", { m = "Cardboard" })
+			add(out, "JerryCan", "Block", ra + 3.4, G + y + 0.99, rl, 1.4, 1.8, 1, "#c62828", { m = "Plastic" })
+		elseif k == 2 then
+			for j = 0, 3 do
+				add(out, "PaintCan", "Cylinder", ra - 3.6 + j * 1.3, G + y + 0.59, rl, 1, 1, 1, if j % 2 == 0 then "#b0bec5" else "#1565c0", { m = "Metal", rz = HALF_PI })
+			end
+			add(out, "RopeCoil", "Cylinder", ra + 2.6, G + y + 0.34, rl, 0.5, 1.9, 1.9, "#c9a46a", { m = "Fabric", rz = HALF_PI })
+		else
+			add(out, "SupplyBox", "Block", ra - 2, G + y + 0.79, rl, 3.2, 1.4, 1.6, "#8d6e4f", { m = "Cardboard" })
+			add(out, "Helmet", "Ball", ra + 1.8, G + y + 0.65, rl, 1.2, 1, 1.2, "#212121", { m = "Plastic" })
+		end
+	end
+	-- A rolling red tool chest beside the workbench: drawers with handles, castors.
+	local ta, tl = Gr.a0 + 2.4, -115
+	add(out, "ToolChest", "Block", ta, G + 2.6, tl, 2.4, 4, 4, "#c62828", { m = "Metal", solid = true })
+	add(out, "ToolChestTop", "Block", ta, G + 4.65, tl, 2.5, 0.1, 4.1, "#212121", { m = "Rubber" })
+	for k = 0, 4 do
+		add(out, "ChestDrawer", "Block", ta + 1.22, G + 1.2 + k * 0.72, tl, 0.06, 0.06, 3.6, "#7f1414", { m = "Metal", tier = "fine" })
+		add(out, "ChestHandle", "Block", ta + 1.3, G + 1.5 + k * 0.72, tl, 0.12, 0.12, 2, "#cfd8dc", { m = "Metal", tier = "fine" })
+	end
+	for _, el in { -1.6, 1.6 } do
+		add(out, "Castor", "Cylinder", ta, G + 0.3, tl + el, 0.4, 0.6, 0.6, "#212121", { m = "Rubber" })
+	end
+	-- The crew's getaway car under a grey cover, right of the door: the cover's body, its rounded
+	-- cabin, the bumpers' bulges, tyres peeking out under the hem.
+	local ca, cl = -110, -140
+	add(out, "CarCover", "Block", ca, G + 2.1, cl, 6, 2.4, 12, "#6f7479", { m = "Fabric", solid = true })
+	add(out, "CarCoverCabin", "Block", ca, G + 4.1, cl + 0.6, 5.2, 1.8, 6, "#6f7479", { m = "Fabric" })
+	add(out, "CarCoverHood", "Wedge", ca, G + 4.1, cl - 3.3, 5.2, 1.8, 1.8, "#6f7479", { m = "Fabric", ry = math.pi })
+	add(out, "CarCoverBoot", "Wedge", ca, G + 4.1, cl + 4.5, 5.2, 1.8, 1.8, "#6f7479", { m = "Fabric" })
+	add(out, "CarCoverHem", "Block", ca, G + 0.95, cl, 6.2, 0.3, 12.2, "#5d6166", { m = "Fabric" })
+	for _, ea in { -1, 1 } do
+		for _, el in { -1, 1 } do
+			add(out, "CarTyre", "Cylinder", ca + ea * 2.6, G + 0.75, cl + el * 4, 0.9, 1.5, 1.5, "#1b1b1b", { m = "Rubber" })
+		end
+	end
+	-- Duffel bags by the table, one unzipped with cash peeking out.
+	for k, at in { { -116, -129.5 }, { -114.4, -127.6 } } do
+		add(out, "Duffel", "Cylinder", at[1], G + 0.75, at[2], 3, 1.5, 1.5, "#1f2326", { m = "Fabric", ry = 0.3 * k })
+		add(out, "DuffelStrap", "Block", at[1], G + 1.52, at[2], 0.2, 0.12, 1.6, "#3a4045", { m = "Fabric", ry = 0.3 * k, tier = "fine" })
+	end
+	add(out, "CashPeek", "Block", -114.4, G + 1.5, -127.6, 1.2, 0.12, 0.8, "#5f9e5a", { m = "SmoothPlastic", ry = 0.6, tier = "fine" })
+	-- A fire extinguisher by the side door, on its bracket.
+	add(out, "Extinguisher", "Cylinder", Gr.a1 - 1.6, G + 3.2, -129.5, 2.4, 0.8, 0.8, "#d32f2f", { m = "Metal", rz = HALF_PI })
+	add(out, "ExtinguisherHead", "Block", Gr.a1 - 1.6, G + 4.6, -129.5, 0.4, 0.5, 0.4, "#212121", { m = "Metal" })
+	add(out, "ExtinguisherBracket", "Block", Gr.a1 - 1.08, G + 3.2, -129.5, 0.16, 1.4, 0.5, "#212121", { m = "Metal" })
+	-- A whiteboard on the -a wall over the tool chest: the heist's timeline in marker.
+	add(out, "Whiteboard", "Block", Gr.a0 + 1.12, G + 8.4, -113, 6.4, 4, 0.2, "#f7f7f2", { m = "SmoothPlastic", text = "3:00", tc = "#1565c0", ts = "none", font = "PermanentMarker", pad = 0.15, ry = -HALF_PI })
+	add(out, "WhiteboardFrame", "Block", Gr.a0 + 1.05, G + 8.4, -113, 6.8, 4.4, 0.12, "#9e9e9e", { m = "Metal", ry = -HALF_PI })
+	add(out, "MarkerTray", "Block", Gr.a0 + 1.4, G + 6.3, -113, 0.5, 0.15, 4, "#9e9e9e", { m = "Metal" })
+	-- A wall fan high on the back wall, its cage and blades.
+	add(out, "FanCage", "Cylinder", -102, G + 13, Gr.l1 - 1.6, 0.8, 3.2, 3.2, "#9e9e9e", { m = "Metal", ry = HALF_PI })
+	add(out, "FanHub", "Cylinder", -102, G + 13, Gr.l1 - 2.05, 0.3, 0.8, 0.8, "#424242", { m = "Metal", ry = HALF_PI })
+	add(out, "FanMount", "Block", -102, G + 13, Gr.l1 - 1.12, 1, 1, 0.24, "#424242", { m = "Metal" })
+	-- A work light hanging over the bench.
+	add(out, "WorkLightCord", "Block", Gr.a0 + 3, G + 14.5, -126, 0.1, 6.8, 0.1, "#1b1b1b", { m = "Rubber" })
+	add(out, "WorkLight", "Block", Gr.a0 + 3, G + 10.8, -126, 1.6, 0.6, 5, "#424242", { m = "Metal" })
+	add(out, "WorkLightTube", "Block", Gr.a0 + 3, G + 10.45, -126, 1, 0.12, 4.4, "#fffbe6", { m = "Neon", light = { colour = "#fff4d6", range = 16, brightness = 0.7 } })
+end
+
+-- The bank's detail pass: a frieze band under the cornice down the sides, keystones over the
+-- arched windows, a balustraded parapet round the roof, a skylight on the attic and security
+-- cameras on the corners (they watch the yard and the forecourt).
+local function bankDetail(out: { Piece })
+	for _, side in { -1, 1 } do
+		local a = if side < 0 then A0 else A1
+		add(out, "Frieze", "Block", a + side * 1.3, P + H - 1.4, (L0 + L1) / 2, 0.6, 2.2, L1 - L0 - 2, GRANITE_DD, { m = "Limestone" })
+		for k = 0, 7 do
+			local wl = L0 + 6 + k * 14.5 + 7.25
+			add(out, "FriezeDisc", "Cylinder", a + side * 1.65, P + H - 1.4, wl, 0.2, 1.5, 1.5, GOLD, { m = "Metal", tier = "fine" })
+			if wl > -6 then
+				add(out, "Keystone", "Block", a + side * 1.35, P + 33.5, wl, 0.7, 2.2, 1.4, GRANITE_D, { m = "Limestone" })
+			else
+				-- (Over the back offices: blind arches, the windows' frames round a sunk stone panel.)
+				for _, e in { -1, 1 } do
+					add(out, "BlindFrame", "Block", a + side * 1.3, P + 22, wl + e * 3.4, 0.6, 20, 1, GRANITE_D, { m = "Limestone" })
+				end
+				add(out, "BlindFrame", "Block", a + side * 1.3, P + 32.5, wl, 0.6, 1, 7.8, GRANITE_D, { m = "Limestone" })
+				add(out, "BlindPanel", "Block", a + side * 1.15, P + 21.5, wl, 0.3, 19, 5.8, GRANITE_DD, { m = "Limestone" })
+				add(out, "BlindSill", "Block", a + side * 1.6, P + 11.7, wl, 1, 0.6, 7.6, GRANITE_D, { m = "Limestone" })
+				add(out, "Keystone", "Block", a + side * 1.45, P + 33.5, wl, 0.7, 2.2, 1.4, GRANITE_D, { m = "Limestone" })
+			end
+		end
+	end
+	-- The parapet: a low wall on the cornice's edge all round, its coping, balusters in the front.
+	local ca0, ca1 = A0 - 2.5, A1 + 2.5
+	local cl0, cl1 = L0 - 2.5, L1 + 2.5
+	local top = P + H + 1.3
+	for _, e in { { (ca0 + ca1) / 2, cl0 + 0.8, ca1 - ca0 - 0.6, 1 }, { (ca0 + ca1) / 2, cl1 - 0.8, ca1 - ca0 - 0.6, 1 } } do
+		add(out, "Parapet", "Block", e[1], top + 1.2, e[2], e[3], 2.4, e[4], GRANITE, { m = "Limestone", tier = "far" })
+		add(out, "ParapetCap", "Block", e[1], top + 2.55, e[2], e[3] + 0.4, 0.3, e[4] + 0.4, GRANITE_D, { m = "Limestone" })
+	end
+	for _, a in { ca0 + 0.8, ca1 - 0.8 } do
+		add(out, "Parapet", "Block", a, top + 1.2, (cl0 + cl1) / 2, 1, 2.4, cl1 - cl0 - 2.6, GRANITE, { m = "Limestone", tier = "far" })
+		add(out, "ParapetCap", "Block", a, top + 2.55, (cl0 + cl1) / 2, 1.4, 0.3, cl1 - cl0 - 2.6, GRANITE_D, { m = "Limestone" })
+	end
+	-- The skylight over the banking hall: a glass lid on the attic's cap, steel ribs across it.
+	add(out, "Skylight", "Block", 0, P + H + 6.75, 30, 36, 0.4, 44, "#9fc3d6", { m = "Glass", t = 0.25 })
+	for k = 0, 6 do
+		add(out, "SkylightRib", "Block", -18 + k * 6, P + H + 7.05, 30, 0.4, 0.3, 44.4, STEEL_D, { m = "Metal" })
+	end
+	add(out, "SkylightFrame", "Block", 0, P + H + 7.05, 30 - 22.2, 36.8, 0.3, 0.4, STEEL_D, { m = "Metal" })
+	add(out, "SkylightFrame", "Block", 0, P + H + 7.05, 30 + 22.2, 36.8, 0.3, 0.4, STEEL_D, { m = "Metal" })
+	-- Security cameras high on the sides near the corners, each on a wall arm, looking out along
+	-- the wall toward the front or the back.
+	for _, c in { { A0, L0 + 3, -1, -1 }, { A1, L0 + 3, 1, -1 }, { A0, L1 - 3, -1, 1 }, { A1, L1 - 3, 1, 1 } } do
+		local face = c[1] + c[3] * 1 -- the side wall's outer face
+		local y = P + H - 4.6
+		add(out, "CamArm", "Block", face + c[3] * 0.85, y, c[2], 1.8, 0.3, 0.3, STEEL_D, { m = "Metal" })
+		add(out, "CamMount", "Block", face + c[3] * 0.1, y, c[2], 0.3, 1, 1, STEEL_D, { m = "Metal" })
+		add(out, "CamBody", "Block", face + c[3] * 1.9, y - 0.45, c[2] + c[4] * 0.4, 0.9, 0.8, 1.9, "#eceff1", { m = "Plastic", rx = c[4] * 0.3 })
+		add(out, "CamHood", "Block", face + c[3] * 1.9, y - 0.02, c[2] + c[4] * 0.55, 1.1, 0.12, 2.1, "#cfd8dc", { m = "Plastic", rx = c[4] * 0.3 })
+		add(out, "CamLens", "Cylinder", face + c[3] * 1.9, y - 0.75, c[2] + c[4] * 1.36, 0.2, 0.55, 0.55, "#1b1b1b", { m = "Glass", ry = HALF_PI, tier = "fine" })
+	end
+end
+
 local cache: { Piece }? = nil
 function Reserve.pieces(): { Piece }
 	if cache then
@@ -980,6 +1160,8 @@ function Reserve.pieces(): { Piece }
 	hall(out)
 	back(out)
 	hideout(out)
+	hideoutDetail(out)
+	bankDetail(out)
 	cache = out
 	return out
 end

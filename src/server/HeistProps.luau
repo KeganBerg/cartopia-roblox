@@ -201,6 +201,17 @@ function Props.build(c: any, parent: Instance, cbs: any): Built
 		part(folder, "Wire", "Cylinder", Vector3.new(2.2, 0.12, 0.12), face * CFrame.new(-0.5 + (k - 1) * 0.33, -2.6, -0.1) * CFrame.Angles(0, 0, HALF_PI), colour, Enum.Material.Plastic)
 	end
 	part(folder, "Conduit", "Cylinder", Vector3.new(8, 0.35, 0.35), face * CFrame.new(0.7, 5.5, 0.05) * CFrame.Angles(0, 0, HALF_PI), "#9e9e9e", Enum.Material.Metal)
+	-- A yellow warning sticker on the box, and the crew's laptop on a tool case under it, its cable
+	-- run up into the panel.
+	part(folder, "Sticker", "Block", Vector3.new(0.9, 0.35, 0.04), face * CFrame.new(0, -1.25, -0.27), "#f2c12e", Enum.Material.SmoothPlastic)
+	local floor = at(P.a - 0.4, 0, P.b - 1.6)
+	part(folder, "ToolCase", "Block", Vector3.new(1.8, 0.9, 1.2), floor * CFrame.new(0, 0.45, 0), "#2b2f33", Enum.Material.Plastic)
+	part(folder, "CaseLatch", "Block", Vector3.new(0.3, 0.2, 0.06), floor * CFrame.new(0, 0.6, -0.62), "#9e9e9e", Enum.Material.Metal)
+	part(folder, "LaptopBase", "Block", Vector3.new(1.4, 0.08, 1), floor * CFrame.new(0, 0.94, 0), "#37474f", Enum.Material.Metal)
+	local lid = part(folder, "LaptopLid", "Block", Vector3.new(1.4, 0.95, 0.06), floor * CFrame.new(0, 1.38, 0.5) * CFrame.Angles(0.3, 0, 0), "#37474f", Enum.Material.Metal)
+	part(folder, "LaptopScreen", "Block", Vector3.new(1.25, 0.8, 0.02), lid.CFrame * CFrame.new(0, 0, -0.04), "#26c6da", Enum.Material.Neon)
+	local plug, socket = (floor * CFrame.new(0.7, 0.98, 0.3)).Position, (face * CFrame.new(0.9, -1.4, -0.2)).Position
+	part(folder, "LaptopCable", "Block", Vector3.new(0.08, 0.08, (socket - plug).Magnitude), CFrame.lookAt((plug + socket) / 2, socket), "#1b1b1b", Enum.Material.Rubber)
 	local panelPrompt = prompt(screen, "Hack", "Hack panel", "Alarm panel", 0.3, Heists.NEAR)
 	panelPrompt.Triggered:Connect(function(player: Player)
 		cbs.panel(player)
