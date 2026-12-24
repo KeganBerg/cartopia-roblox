@@ -81,7 +81,7 @@ function Coast.palms(): { Palm }
 			if Spots.covers(x, z, 8) then
 				continue -- (the coast spots plant their own: shared/IslandSpots)
 			end
-			if Island.airstrip(x, z) < 14 or Island.plantation(x, z) < 14 or Island.inDunes(x, z, 10) then
+			if Island.airstrip(x, z) < 14 or Island.plantation(x, z) < 14 or Island.inDunes(x, z, 10) or Island.inMangroves(x, z, 6) then
 				continue -- (the airstrip, the plantation and the dunes keep clear: shared/IslandSites)
 			end
 			if Island.jungleWeight(x, z) > 0.45 then

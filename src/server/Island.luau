@@ -38,6 +38,7 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Basalt = Enum.Material.Basalt,
 	CrackedLava = Enum.Material.CrackedLava,
 	Asphalt = Enum.Material.Asphalt,
+	Mud = Enum.Material.Mud,
 }
 
 -- One chunk of the island's ground and sea: x0, z0 its corner (on the voxel grid).

@@ -36,6 +36,7 @@ Far.COLOURS = {
 	Basalt = "#3b3836",
 	CrackedLava = "#5a3326",
 	Asphalt = "#4a4d52", -- (under the roads)
+	Mud = "#5e4a33", -- (the mangroves' flats)
 }
 
 type V3 = { number }

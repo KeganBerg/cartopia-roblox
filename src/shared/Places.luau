@@ -244,7 +244,17 @@ do
 		local x, z = Island.frameWorld(F, 0, D.loop.v)
 		table.insert(Places.LIST, at + 7, { id = "buggydunes", name = "Buggy Dunes", sub = "Sand dunes with jumps and a loop to race round", icon = "🏁", x = x, z = z, warp = false, pin = false })
 	end
-	table.insert(Places.LIST, at + 8, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	do
+		local F, M = Island.MANGROVE_FRAME, Island.MANGROVE
+		local x, z = Island.frameWorld(F, M.walk[3][1], M.walk[3][2])
+		table.insert(Places.LIST, at + 8, { id = "mangroves", name = "The Mangroves", sub = "A boardwalk through trees standing in the sea", icon = "🦀", x = x, z = z, warp = false, pin = false })
+	end
+	do
+		local F, R = Island.REEF_FRAME, Island.REEF
+		local x, z = Island.frameWorld(F, R.wreck.u, R.wreck.v)
+		table.insert(Places.LIST, at + 9, { id = "coralreef", name = "Coral Reef", sub = "Swim out to the corals and the old wreck", icon = "🐠", x = x, z = z, warp = false, pin = false })
+	end
+	table.insert(Places.LIST, at + 10, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -381,6 +391,12 @@ TESTS.plantation = function(x: number, z: number, m: number): boolean
 end
 TESTS.buggydunes = function(x: number, z: number, m: number): boolean
 	return Island.inDunes(x, z, 4 + m)
+end
+TESTS.mangroves = function(x: number, z: number, m: number): boolean
+	return Island.inMangroves(x, z, 4 + m)
+end
+TESTS.coralreef = function(x: number, z: number, m: number): boolean
+	return Island.onReef(x, z, 10 + m)
 end
 TESTS.jungleruins = function(x: number, z: number, m: number): boolean
 	local R = shared("IslandJungle").RUINS
