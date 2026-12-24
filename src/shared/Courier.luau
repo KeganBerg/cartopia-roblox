@@ -357,8 +357,10 @@ function Courier.make(rand: Rand, id: number, city: string, x: number, z: number
 			lo, hi = math.min(lo, 350), math.min(hi, 1000)
 		end
 		local dropCity = if fromCity == "farm" then city else fromCity
-		table.insert(to, pick(rand, listOf(dropCity, function(s)
-			return s.city == dropCity
+		-- (Hot food goes to someone who isn't cooking: never to another restaurant.)
+		local food = kind.id == "food"
+		table.insert(to, pick(rand, listOf(`{dropCity}:{if food then "eat" else "any"}`, function(s)
+			return s.city == dropCity and not (food and table.find(Courier.FOOD_KINDS, s.kind) ~= nil)
 		end), fromCity, fx, fz, lo, hi, avoid))
 	end
 	local dist = if kind.id == "parcel" then routeDist(from, to) else Jobs.between(from, to[1])

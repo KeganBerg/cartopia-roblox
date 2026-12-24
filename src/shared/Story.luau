@@ -263,7 +263,7 @@ function Story.roadblocks(a: Stand, b: Stand, n: number): ({ Block }, number, nu
 		end
 		-- Stretches between crossings next to each other, not the first or last (where you start
 		-- and stop), nearest the middle of the way.
-		local best, bestD = nil, math.huge
+		local cands: { any } = {}
 		local total = len(pts)
 		local run = 0
 		for k = 2, #cross do
@@ -281,25 +281,31 @@ function Story.roadblocks(a: Stand, b: Stand, n: number): ({ Block }, number, nu
 					local along = run + math.abs(mx - p[1]) + math.abs(mz - p[2])
 					local far = math.abs(along - total / 2)
 					local endsNear = (ni == i2 and nj == j2 and k == #cross)
-					if not endsNear and far < bestD then
-						best = { key = Chase.stretch(i, j, ni, nj), x = mx, z = mz, dx = ni - i, dz = nj - j, i = i, j = j }
-						bestD = far
+					if not endsNear then
+						table.insert(cands, { key = Chase.stretch(i, j, ni, nj), x = mx, z = mz, dx = ni - i, dz = nj - j, i = i, j = j, far = far })
 					end
 				end
 				i, j = ni, nj
 			end
 			run += seg
 		end
-		if not best then
-			break
+		-- (Nearest the middle first; the next one along if blocking it leaves no fair way round.)
+		table.sort(cands, function(p, q)
+			return p.far < q.far
+		end)
+		local best, round = nil, nil
+		for _, c in cands do
+			set[c.key] = true
+			local r = Chase.route(d, ax, az, bx, bz)
+			-- (Still a way through, and not a long way round: a roadblock to get past, not a trip
+			-- across town.)
+			if (#r > 1 or (math.abs(ax - bx) + math.abs(az - bz) < 1)) and len(r) <= direct * 1.5 + 200 then
+				best, round = c, r
+				break
+			end
+			set[c.key] = nil
 		end
-		set[best.key] = true
-		local round = Chase.route(d, ax, az, bx, bz)
-		-- (Still a way through: else open it again and stop.)
-		-- (And not a long way round: a roadblock to get past, not a trip across town.)
-		local ok = (#round > 1 or (math.abs(ax - bx) + math.abs(az - bz) < 1)) and len(round) <= direct * 1.5 + 200
-		if not ok then
-			set[best.key] = nil
+		if not best or not round then
 			break
 		end
 		last = len(round)

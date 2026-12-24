@@ -153,6 +153,7 @@ export type Quest = {
 	title: string?, -- a secret one's title
 	pay: { coins: number, coinsPerLevel: number, bucks: number? }?, -- its own reward (Kegan's), not PAY
 	stay: boolean?, -- a giver's quest that ends at its last spot (no going back to the giver)
+	covers: string?, -- shared/Story: the townsperson's quest whose giver this mission's stands in for
 	-- A giver's quest they only offer once another's come this far (Old Silas's errands, once
 	-- you've opened his shack's chest: walking up to him starts his secret first).
 	after: { id: string, step: number }?,
@@ -1581,6 +1582,14 @@ end
 export type Change = { id: string, step: number, event: string }
 function SideQuests.move(progress: { [string]: number }, x: number, z: number, y: number?, flags: { [string]: boolean }?): { Change }
 	local out: { Change } = {}
+	-- (A story mission's giver standing in for a townsperson (shared/Story covers): talking to them
+	-- then is the story's, not their own quest's; client/SideQuests hides theirs meanwhile.)
+	local covered: { [string]: boolean } = {}
+	for _, q in SideQuests.LIST do
+		if q.covers and (progress[q.id] or 0) < SideQuests.DONE and SideQuests.offered(q, progress) then
+			covered[q.covers] = true
+		end
+	end
 	for _, q in SideQuests.LIST do
 		local step = progress[q.id] or 0
 		if step >= SideQuests.DONE then
@@ -1588,7 +1597,7 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		end
 		local n = #q.steps
 		if step == 0 then
-			if q.giver and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
+			if q.giver and not covered[q.id] and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.

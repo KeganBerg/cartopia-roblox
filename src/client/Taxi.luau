@@ -328,6 +328,47 @@ local function keepLoad(j: any?, at: Vector3?)
 	end
 end
 
+-- What's carried, on the parcel rack while the job's on (seen by the driver): the food bag, the cake
+-- box, the crates, a pallet crate or the parcels, held on top of the rack (server/TaxiRank.roofRack).
+local carried: { model: Model, key: string, lift: number }? = nil
+local function dropCarried()
+	if carried then
+		carried.model:Destroy()
+		carried = nil
+	end
+end
+local function keepCarried(j: any?)
+	local char = player.Character
+	local car = char and char:FindFirstChild("Car")
+	local rack = car and car:FindFirstChild("CourierRack")
+	if not j or j.kind ~= "courier" or j.phase ~= "ride" or not rack or not rack:IsA("Model") then
+		dropCarried()
+		return
+	end
+	local key = `{j.id}:{j.twist}`
+	if carried and carried.key ~= key then
+		dropCarried()
+	end
+	local cf, size = rack:GetBoundingBox()
+	if not carried then
+		local m = Taxi.buildLoad(j.twist, CFrame.new(), holder())
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CastShadow = false
+			end
+		end
+		-- (Its own bottom on the rack's top, whatever its pieces.)
+		local mcf, msize = m:GetBoundingBox()
+		m.WorldPivot = CFrame.new(mcf.Position)
+		carried = { model = m, key = key, lift = msize.Y / 2 }
+	end
+	local c = carried :: any
+	c.model:PivotTo(cf * CFrame.new(0, size.Y / 2 + c.lift - 0.1, 0))
+end
+
 -- A parcel left on the doorstep at a drop (it fades after a few seconds).
 type Left = { model: Model, t: number }
 local left: { Left } = {}
@@ -684,7 +725,8 @@ local function keepPaps(j: any?, dt: number)
 end
 
 ---------------------------------------------------------------------------------------------------
--- The rank's prompt: off while driving (E there gets you out of the car), END SHIFT on a shift.
+-- The rank's prompt: on foot E within 12 studs; in a car F (E gets you out of the car) from the
+-- kerb, so a shift starts without getting out. END SHIFT on a shift.
 
 local prompts: { ProximityPrompt } = {}
 local function findPrompts()
@@ -705,7 +747,10 @@ local function keepPrompts()
 	local kind = player:GetAttribute("JobKind") or "taxi"
 	for _, p in prompts do
 		if p.Parent then
-			p.Enabled = not driving()
+			local car = driving()
+			p.Enabled = true
+			p.KeyboardKeyCode = if car then Enum.KeyCode.F else Enum.KeyCode.E
+			p.MaxActivationDistance = if car then 26 else 12
 			-- (Any stand ends the shift you're on.)
 			p.ActionText = if on then `End {kind} shift` else `Start {p:GetAttribute("Kind") or "taxi"} shift`
 		end
@@ -787,6 +832,7 @@ local function step(dt: number)
 	local t = Taxi.target(j)
 	keepWaiting(j, at)
 	keepLoad(j, at)
+	keepCarried(j)
 	stepPeople(dt, now, at)
 	stepLeft(dt)
 	ringOrange = j ~= nil and j.kind == "courier"
@@ -813,6 +859,7 @@ local function onShift()
 	if not on then
 		dropWaiting()
 		dropLoad()
+		dropCarried()
 		dropLead()
 		dropPaps()
 		local mine = CityGps.target()

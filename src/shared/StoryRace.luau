@@ -232,13 +232,13 @@ StoryRace.LIST = {
 		loop = { { U[14], V[8] }, { U[14], V[9] }, { U[17], V[9] }, { U[17], V[8] } },
 	}),
 	-- Chapter 2: Jett's drift duel in the Financial district, the Kings' own streets (Bank St,
-	-- V[7]). He drives a lap round the block while you drift; out-drift his 12 seconds in 45.
+	-- V[7]). He drives a lap round the block while you drift; out-drift his 8 seconds in 45 (Studio play-test: 12 was too hard).
 	build({
 		id = "jett2",
 		quest = "story2d",
 		kind = "drift",
 		duration = 45,
-		target = 12,
+		target = 8,
 		name = "Drift Duel",
 		rival = "jett",
 		car = "kitsune",
