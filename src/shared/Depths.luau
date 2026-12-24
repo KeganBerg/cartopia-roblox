@@ -906,9 +906,10 @@ function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 			end
 		end
 	elseif kind == "trap" and sub == "guard" then
-		-- Pillars to hide behind, the guard on his round past them.
+		-- Pillars to hide behind, the guard on his round outside them (his path's corners
+		-- are 9 out: he never walks through one).
 		rm.pillars = {}
-		for _, c in { { -9, -9 }, { 9, -9 }, { 9, 9 }, { -9, 9 } } do
+		for _, c in { { -4.8, -4.8 }, { 4.8, -4.8 }, { 4.8, 4.8 }, { -4.8, 4.8 } } do
 			table.insert(rm.pillars, { rm.cx + c[1], rm.cz + c[2] })
 		end
 		Depths._guard(fl, rm, rng, false)

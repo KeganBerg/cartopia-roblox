@@ -14,7 +14,7 @@
 --   ceiling(out, th, rm, seed, H, Y, full)   full: 1, less on a floor of many rooms
 --   corner(out, th, x, z, ix, iz, r, seed, tight)   (ix, iz) the way into the room;
 --                                   tight: an urn or chest stands beside it
---   pit(out, th, x0, x1, z0, z1, seed, floorY)
+--   pit(out, th, x0, x1, z0, z1, seed, floorY, keep)   keep(x, z, r, walks): clear of what stands there
 --   walk(out, th, f, len, width, pitY, L, joined)   a walkway's looks under and on its solid slab, L
 --                                   long (joined: the piece before it stands on the first pier)
 --   stone(out, th, f, w, crumble) }  a stepping stone's
@@ -300,12 +300,15 @@ function Crystal.corner(out: { Piece }, th: any, x: number, y: number, z: number
 end
 
 -- The chasm under the bridges: rock, and crystals standing up out of it like teeth.
-function Crystal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Crystal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	local n = math.clamp(math.floor(w * d / 150), 4, 8)
 	for k = 1, n do
 		-- (Spread by a low-discrepancy walk, so they fill the pit evenly.)
 		local px, pz = x0 + 2.5 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 5), z0 + 2.5 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 5)
+		if not keep(px, pz, 1) then
+			continue
+		end
 		cluster(out, px, floorY, pz, ypr(hash(seed, k, 2) * 6, 0.1, 0), 0.75 + 0.3 * hash(seed, k, 3), hueOf(hash(seed, k, 4)), seed + k * 11, 3, if k % 3 == 1 then 18 else nil)
 	end
 	put(out, frame(0, 0, 0, 0), "PitMurk", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#2b2540", "Slate", { fine = true })
@@ -392,8 +395,8 @@ local function mushroom(out: { Piece }, x: number, y: number, z: number, m: Mat,
 	local n = if kind == "giant" then 7 else 4
 	for k = 0, n - 1 do
 		local a = k * 2.4
-		local r = 0.12 + 0.3 * k / n -- (of the cap's width, from its middle)
-		local sy = h * 0.92 + ch * 0.12 + ch * 0.5 * math.sqrt(1 - (2 * r) ^ 2)
+		local r = 0.12 + 0.25 * k / n -- (of the cap's width, from its middle)
+		local sy = h * 0.92 + ch * 0.12 + ch * 0.45 * math.sqrt(1 - (2 * r) ^ 2)
 		local s = w * (0.17 - 0.012 * k)
 		local tilt = math.atan2(ch * r, w * 0.5 * math.sqrt(1 - (2 * r) ^ 2) * 0.5) * 0.9
 		local p = putIn(out, x, y, z, m, "CapSpot", "Ball", math.sin(a) * r * w, sy, math.cos(a) * r * w, s, s * 0.36, s, hue.edge, "SmoothPlastic", { fine = k > (if kind == "giant" then 3 else 1) })
@@ -560,13 +563,16 @@ function Fungal.corner(out: { Piece }, th: any, x: number, y: number, z: number,
 end
 
 -- The mire under the bridges: dark bog, pools glowing in it, mushrooms standing in the wet.
-function Fungal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Fungal.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	put(out, frame(0, 0, 0, 0), "Mire", "Block", (x0 + x1) / 2, floorY + 0.6, (z0 + z1) / 2, w, 1.2, d, "#26392c", "SmoothPlastic", { t = 0.08 })
 	local n = math.clamp(math.floor(w * d / 150), 4, 8)
 	for k = 1, n do
 		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
 		local hue = capOf(hash(seed, k, 4))
+		if not keep(px, pz, 1.2) then
+			continue
+		end
 		if k % 3 == 0 then
 			local s = 2.4 + 1.6 * hash(seed, k, 5)
 			put(out, frame(px, floorY + 1.22, pz, hash(seed, k, 6) * 3), "GlowPool", "Cylinder", 0, 0, 0, 0.06, s * 1.5, s, hue.c, "Neon", { rz = HALF_PI, t = 0.6, light = { colour = hue.glow, range = 14, brightness = 0.8 } })
@@ -866,7 +872,7 @@ function Clockwork.corner(out: { Piece }, th: any, x: number, y: number, z: numb
 			put(out, f, "EngineCylinderEnd", "Cylinder", 1.35, 1.5, 1.7 + e, 0.24, 1.4, 1.4, BRASS, "Metal", { ry = HALF_PI })
 		end
 		put(out, f, "EngineRod", "Cylinder", 1.35, 2.6, 0.3, 3, 0.22, 0.22, STEEL, "Metal", { ry = HALF_PI, rz = 0.72 })
-		put(out, f, "EngineFoot", "Block", 1.35, 0.8, 1.7, 0.8, 0.5, 1.4, SOOT, "Metal", {})
+		put(out, f, "EngineFoot", "Block", 1.35, 0.8, 1.7, 0.7, 0.5, 1.4, SOOT, "Metal", {})
 		steam(out, f, 1.35, 2.2, 2.5)
 	elseif r < 0.8 then
 		boiler(out, f, 0, -0.6, 3.2, 4.8, 14)
@@ -885,29 +891,59 @@ function Clockwork.corner(out: { Piece }, th: any, x: number, y: number, z: numb
 end
 
 -- The works under the bridges: great gears turning flat in the dark, lamps burning low among them.
-function Clockwork.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Clockwork.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	put(out, frame(0, 0, 0, 0), "PitOil", "Block", (x0 + x1) / 2, floorY + 0.05, (z0 + z1) / 2, w, 0.1, d, "#15110d", "SmoothPlastic", {})
 	local flat = ypr(0, 0, 0)
 	-- Trains of them: each drives the next, wandering across the pit at one height.
-	local n = math.clamp(math.floor(w * d / 330), 2, 3)
-	for k = 1, n do
-		local teeth = 18
-		local R = gearR(teeth)
-		local px = x0 + R + 1 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * math.max(0, w - 2 * R - 2)
-		local pz = z0 + R + 1 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * math.max(0, d - 2 * R - 2)
-		local y = floorY + 1 + k * 1.15
-		local rate = 0.22 * (if k % 2 == 0 then 1 else -1)
-		put(out, frame(px, floorY, pz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 1.5, 1.5, STEEL, "Metal", { rz = HALF_PI })
-		gear(out, px, y, pz, flat, teeth, 0, rate, 0.8, METALS[(k + seed) % 3 + 1])
-		-- (Toward the pit's middle, so it stays inside.)
-		local dir = math.atan2(-((z0 + z1) / 2 - pz), (x0 + x1) / 2 - px) + (hash(seed, k, 6) - 0.5)
-		local qx, qy, qz, at, r2 = meshed(flat, px, y, pz, teeth, 0, rate, 12, dir)
-		put(out, frame(qx, floorY, qz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 0.9, 0.9, STEEL, "Metal", { rz = HALF_PI, fine = true })
-		gear(out, qx, qy, qz, flat, 12, at, r2, 0.7, METALS[(k + seed + 1) % 3 + 1])
+	-- (Wherever a wheel fits between the landings, the bridge's columns and the walls.)
+	local laid: { { number } } = {}
+	local function fits(px: number, pz: number, R: number): boolean
+		if px < x0 + R or px > x1 - R or pz < z0 + R or pz > z1 - R or not keep(px, pz, R, true) then
+			return false
+		end
+		for _, g in laid do
+			if (g[1] - px) ^ 2 + (g[2] - pz) ^ 2 < (g[3] + R + 0.4) ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
+	local n = 0
+	for k = 1, 24 do
+		local teeth = if k <= 10 then 18 elseif k <= 17 then 14 else 10
+		local R = gearR(teeth) + 0.25
+		local px, pz = x0 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * w, z0 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * d
+		if n >= 4 or not fits(px, pz, R) then
+			continue
+		end
+		n += 1
+		table.insert(laid, { px, pz, R })
+		local y = floorY + 1.2 + (n % 3) * 0.9
+		local rate = 0.22 * (if n % 2 == 0 then 1 else -1)
+		put(out, frame(px, floorY, pz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 1.2, 1.2, STEEL, "Metal", { rz = HALF_PI })
+		gear(out, px, y, pz, flat, teeth, 0, rate, 0.8, METALS[(n + seed) % 3 + 1])
+		-- One it drives, wherever round it there's room.
+		for q = 0, 7 do
+			local small = 10
+			local dir = q * math.pi / 4 + hash(seed, k, 6)
+			local qx, qy, qz, at, r2 = meshed(flat, px, y, pz, teeth, 0, rate, small, dir)
+			laid[#laid] = nil
+			local ok = fits(qx, qz, gearR(small) + 0.25)
+			table.insert(laid, { px, pz, R })
+			if ok then
+				table.insert(laid, { qx, qz, gearR(small) + 0.25 })
+				put(out, frame(qx, floorY, qz, 0), "PitShaft", "Cylinder", 0, (y - floorY) / 2, 0, y - floorY, 0.9, 0.9, STEEL, "Metal", { rz = HALF_PI, fine = true })
+				gear(out, qx, qy, qz, flat, small, at, r2, 0.7, METALS[(n + seed + 1) % 3 + 1])
+				break
+			end
+		end
 	end
 	for k = 0, 1 do
 		local px, pz = x0 + (0.25 + 0.5 * k) * w, z0 + (0.3 + 0.4 * hash(seed, k, 9)) * d
+		if not keep(px, pz, 1.4, true) then
+			continue
+		end
 		local f = frame(px, floorY, pz, 0)
 		put(out, f, "PitLamp", "Ball", 0, 0.9, 0, 1.1, 1.3, 1.1, "#ffb45a", "Neon", { t = 0.1, light = { colour = "#ff9a48", range = 20, brightness = 1 } })
 		put(out, f, "PitLampFoot", "Cylinder", 0, 0.25, 0, 0.5, 1.5, 1.5, BRASS_DARK, "Metal", { rz = HALF_PI })
@@ -939,7 +975,7 @@ end
 function Clockwork.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, seed: number)
 	put(out, f, "PistonLip", "Cylinder", 0, -0.75, 0, 0.5, w * 1.36, w * 1.36, BRASS, "Metal", { rz = HALF_PI })
 	put(out, f, "PistonRing", "Cylinder", 0, -1.6, 0, 0.35, w * 1.2, w * 1.2, COPPER, "Metal", { rz = HALF_PI, fine = true })
-	put(out, f, "PistonSleeve", "Cylinder", 0, pitY + 1.5, 0, 3, w * 1.45, w * 1.45, BRASS_DARK, "Metal", { rz = HALF_PI })
+	put(out, f, "PistonSleeve", "Cylinder", 0, pitY + 1.45, 0, 2.9, w * 1.45, w * 1.45, BRASS_DARK, "Metal", { rz = HALF_PI })
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -1014,7 +1050,7 @@ local function keeper(out: { Piece }, th: any, f: Frame, a: number, l: number)
 		put(out, f, "KeeperLappet", "Block", a + e * 0.66, 6.5, l + 0.16, 0.34, 1.7, 0.7, JADE, th.wallM, {})
 	end
 	put(out, f, "KeeperChest", "Block", a, 5.2, l, 2, 1.7, 1.15, stone, th.wallM, {})
-	put(out, f, "KeeperCollar", "Cylinder", a, 5.9, l + 0.05, 0.3, 1.7, 1.5, GOLD, "Metal", { rz = HALF_PI })
+	put(out, f, "KeeperCollar", "Cylinder", a, 5.94, l + 0.05, 0.3, 1.7, 1.5, GOLD, "Metal", { rz = HALF_PI })
 	put(out, f, "KeeperStaff", "Cylinder", a, 3.7, l + 0.82, 4.9, 0.22, 0.22, GOLD_DARK, "Metal", { rz = HALF_PI })
 	put(out, f, "KeeperStaffHead", "Ball", a, 6.05, l + 0.82, 0.5, 0.5, 0.5, "#8dfff0", "Neon", { t = 0.1, light = { colour = "#8dfff0", range = 11, brightness = 0.8 } })
 	put(out, f, "KeeperHead", "Block", a, 6.95, l, 1.05, 1.2, 1.05, stone, th.wallM, {})
@@ -1092,7 +1128,7 @@ function Temple.wall(out: { Piece }, th: any, f: Frame, a: number, r: number, pi
 			put(out, f, "BasinWater", "Block", a, 0.8, 1.35, 4.2, 0.5, 2.2, WATER, "SmoothPlastic", { t = 0.15, light = { colour = "#7ff0e4", range = 11, brightness = 0.7 } })
 			put(out, f, "BasinBed", "Block", a, 0.3, 1.35, 4.6, 0.6, 2.6, shade(th.trim, 0.9), th.wallM, { solid = true })
 			put(out, f, "BasinFront", "Block", a, 0.65, 2.7, 5.2, 1.3, 0.5, shade(th.trim, 1.08), th.wallM, {})
-			put(out, f, "BasinGold", "Block", a, 1.2, 2.72, 5.3, 0.2, 0.6, GOLD, "Metal", {})
+			put(out, f, "BasinGold", "Block", a, 1.23, 2.72, 5.3, 0.2, 0.6, GOLD, "Metal", {})
 			for _, e in { -1, 1 } do
 				put(out, f, "BasinSide", "Block", a + e * 2.4, 0.65, 1.3, 0.5, 1.3, 2.6, shade(th.trim, 1.08), th.wallM, {})
 			end
@@ -1191,7 +1227,7 @@ function Temple.corner(out: { Piece }, th: any, x: number, y: number, z: number,
 end
 
 -- The drowned hall under the bridges: clear green water, broken columns standing in it, lotuses.
-function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number)
+function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number, z1: number, seed: number, floorY: number, keep: any)
 	local w, d = x1 - x0, z1 - z0
 	local top = 3.6 -- (the water's top over the pit's floor)
 	put(out, frame(0, 0, 0, 0), "PoolWater", "Block", (x0 + x1) / 2, floorY + top / 2, (z0 + z1) / 2, w, top, d, "#2c8f8a", "SmoothPlastic", { t = 0.42 })
@@ -1199,6 +1235,9 @@ function Temple.pit(out: { Piece }, th: any, x0: number, x1: number, z0: number,
 	local n = math.clamp(math.floor(w * d / 150), 4, 8)
 	for k = 1, n do
 		local px, pz = x0 + 3 + ((k * 0.7549 + hash(seed, 1, 1)) % 1) * (w - 6), z0 + 3 + ((k * 0.5698 + hash(seed, 2, 1)) % 1) * (d - 6)
+		if not keep(px, pz, 1.3, true) then
+			continue
+		end
 		if k % 3 == 0 then
 			-- A column broken off just over the water.
 			local f = frame(px, floorY, pz, hash(seed, k, 6) * 3)
@@ -1219,14 +1258,14 @@ end
 function Temple.walk(out: { Piece }, th: any, f: Frame, len: number, W: number, pitY: number, L: number, joined: boolean)
 	for _, e in { -1, 1 } do
 		put(out, f, "BridgeCoping", "Block", e * (W / 2 - 0.2), 0.07, 0, 0.5, 0.2, L - 0.3, shade(th.trim, 1.18), th.wallM, {})
-		put(out, f, "BridgeGold", "Block", e * (W / 2 - 0.62), 0.012, 0, 0.18, 0.024, L - 0.6, GOLD, "Metal", {})
+		put(out, f, "BridgeGold", "Block", e * (W / 2 - 0.62), 0.008, 0, 0.18, 0.016, L - 0.6, GOLD, "Metal", {})
 		put(out, f, "BridgeCornice", "Block", e * (W / 2 - 0.05), -0.95, 0, 0.3, 0.3, L - 0.4, GOLD_DARK, "Metal", { fine = true })
 	end
 	local nt = math.max(1, math.floor(L / 5))
 	for k = 0, nt - 1 do
 		local l = -L / 2 + (k + 0.5) * L / nt
 		put(out, f, "SunTile", "Cylinder", 0, 0.012, l, 0.024, 2.2, 2.2, JADE, "Limestone", { rz = HALF_PI })
-		put(out, f, "SunTileGold", "Cylinder", 0, 0.02, l, 0.028, 1.1, 1.1, GOLD, "Metal", { rz = HALF_PI, fine = true })
+		put(out, f, "SunTileGold", "Cylinder", 0, 0.024, l, 0.032, 1.1, 1.1, GOLD, "Metal", { rz = HALF_PI, fine = true })
 	end
 	local np = math.max(1, math.floor(len / 9))
 	for k = if joined then 1 else 0, np do
