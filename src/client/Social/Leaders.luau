@@ -13,6 +13,8 @@ local Remote = require(script.Parent.Parent.Remote)
 local Crew = require(script.Parent.Crew)
 local EventBoard = require(script.Parent.EventBoard)
 
+local Depths = require(ReplicatedStorage.Shared:WaitForChild("Depths")) :: any
+
 local Leaders = {}
 
 local METRICS = {
@@ -20,6 +22,8 @@ local METRICS = {
 	{ id = "race_wins", label = "Wins", icon = "🏁" },
 	{ id = "trophies", label = "Trophies", icon = "🏆" },
 	{ id = "level", label = "Level", icon = "⭐" },
+	-- The Endless Depths' deepest floor cleared (shared/Depths).
+	{ id = "depths", label = "Depths", icon = "🕳️" },
 	-- The weekly and monthly events' points (Social/EventBoard).
 	{ id = "events", label = "Events", icon = "🔥" },
 }
@@ -94,11 +98,14 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 	-- Compact segmented pills (Ui.seg), so the results get the room.
 	local H = 44
 	local controls = Ui.new("Frame", { Name = "Controls", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, H * 2 + 8), BackgroundTransparency = 1, Parent = list })
+	-- (Six in a row: on a phone held upright just the words, so none is cut short.)
+	local cam = workspace.CurrentCamera
+	local slim = cam ~= nil and cam.ViewportSize.X < 700
 	local metrics = {}
 	for _, m in METRICS do
-		table.insert(metrics, { id = m.id, label = `{m.icon} {m.label}` })
+		table.insert(metrics, { id = m.id, label = if slim then m.label else `{m.icon} {m.label}` })
 	end
-	Ui.seg(controls, { Name = "Metric", Size = UDim2.new(1, 0, 0, H), TextSize = 18 }, metrics, state.metric, function(id)
+	Ui.seg(controls, { Name = "Metric", Size = UDim2.new(1, 0, 0, H), TextSize = if slim then 15 else 18 }, metrics, state.metric, function(id)
 		state.metric = id
 		redraw()
 	end)
@@ -112,19 +119,25 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 		EventBoard.draw(list, kit, state.eventPeriod, 3)
 		return
 	end
-	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
+	-- (The Depths' board has no crews: a floor is one player's.)
+	local solo = state.metric == "depths"
+	Ui.seg(controls, { Name = "Period", Position = UDim2.fromOffset(0, H + 8), Size = if solo then UDim2.new(1, 0, 0, H) else UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "all", label = "All time" }, { id = "week", label = "This week" } }, state.period, function(id)
 		state.period = id
 		redraw()
 	end)
 	-- Players or crews (web: "Ranked by members combined").
-	Ui.seg(controls, { Name = "Scope", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } }, state.scope, function(id)
-		state.scope = id
-		redraw()
-	end)
-	if state.period == "week" then
+	if not solo then
+		Ui.seg(controls, { Name = "Scope", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, H + 8), Size = UDim2.new(0.5, -4, 0, H), TextSize = 18 }, { { id = "players", label = "Players" }, { id = "crews", label = "Crews" } }, state.scope, function(id)
+			state.scope = id
+			redraw()
+		end)
+	end
+	if solo then
+		kit.note(list, 2, if state.period == "week" then `🏅 Top 3 on Monday win the {Depths.WEEK_TITLE} title and {n(Depths.WEEK_GEMS[1])}, {n(Depths.WEEK_GEMS[2])} or {n(Depths.WEEK_GEMS[3])} gems. Resets in {resetsIn()}.` else "The deepest floor cleared in The Endless Depths, under the Catacombs.")
+	elseif state.period == "week" then
 		kit.note(list, 2, `⏳ Gains since Monday. Resets in {resetsIn()}.`)
 	end
-	local crewsOn = state.scope == "crews"
+	local crewsOn = state.scope == "crews" and not solo
 	local loading = Ui.text({ Name = "Loading", Text = if crewsOn then "Loading crew rankings…" else "Loading the leaderboard…", Body = true, TextSize = 15, TextColor3 = Ui.MUTED, LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 40), Parent = list })
 
 	local metric, period, scope = state.metric, state.period, state.scope
@@ -144,7 +157,7 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 				icon = m.icon
 			end
 		end
-		local plus = if period == "week" then "+" else ""
+		local plus = if metric == "depths" then "Floor " elseif period == "week" then "+" else ""
 		if crewsOn then
 			Leaders._crews(list, kit, board, icon, plus)
 			return
@@ -169,7 +182,7 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 				below = true
 			end
 		end
-		if period == "week" then
+		if period == "week" or solo then
 			local kept = {}
 			for _, r in rows do
 				if r.value > 0 or r.id == me.UserId then

@@ -18,6 +18,7 @@ local function shared(name: string): any
 end
 local Interiors = shared("Interiors")
 local ShopNames = shared("ShopNames")
+local PropDetail = shared("PropDetail")
 
 local Storefront = {}
 
@@ -628,6 +629,13 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 		put(p, a, b)
 		return p
 	end
+	-- A wooden crate: the box with its corner posts and braces (shared/PropDetail).
+	local function crate(a: number, y0: number, b: number, w: number, h: number, d: number, c: string)
+		local p = box("Crate", a, y0, b, w, h, d, c, "WoodPlanks", { lod = "fine" })
+		for _, t in PropDetail.crateTrims(p) do
+			table.insert(out, t)
+		end
+	end
 
 	-- The style's parts: wall (piers, partitions), frame (the timber or metal round the glass),
 	-- riser (under the glass), pier width and how far they stand out, the fascia's look.
@@ -884,7 +892,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 				local fruit = { "#d32f2f", "#fbc02d", "#689f38", "#ff7043", "#8e24aa", "#ffeb3b" }
 				for k = 0, math.floor(sw2 / 2.6) - 1 do
 					local fa = a - sw2 / 2 + 1.3 + k * 2.6
-					box("Crate", fa, 2.2, -1.6, 2.3, 0.9, 2, "#a1774f", "WoodPlanks", { lod = "fine" })
+					crate(fa, 2.2, -1.6, 2.3, 0.9, 2, "#a1774f")
 					put({ n = "Produce", s = "Ball", y = floor + 3.25, w = 1.9, h = 0.9, d = 1.6, c = pick(fruit, seed + k, 8 + sd), m = "SmoothPlastic", lod = "fine" }, fa, -1.6)
 				end
 			end
@@ -924,7 +932,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			local ca = sd * (W / 2 - pierW - 2.2)
 			put({ n = "Barrel", s = "Cylinder", y = floor + 1.4, w = 2.8, h = 2, d = 2, rz = math.pi / 2, c = "#7a5a3a", m = "WoodPlanks", lod = "fine" }, ca, -1.6)
 			if hash(seed, 45) < 0.5 then
-				box("Crate", ca - sd * 2.4, 0, -1.6, 2, 1.6, 2, "#b08a5a", "WoodPlanks", { lod = "fine" })
+				crate(ca - sd * 2.4, 0, -1.6, 2, 1.6, 2, "#b08a5a")
 			else
 				box("LobsterPot", ca - sd * 2.4, 0, -1.6, 2.2, 1.4, 2.8, "#35543c", "Fabric", { lod = "fine" })
 			end

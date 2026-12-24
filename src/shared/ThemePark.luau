@@ -36,6 +36,7 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local PropDetail = shared("PropDetail")
 
 local ThemePark = {}
 
@@ -1536,7 +1537,14 @@ local function carousel()
 		local top, stack = c[2], c[3]
 		local each = top / stack
 		for k = 0, stack - 1 do
-			part("Crate", "Block", cx, each * k + each / 2, cz, 3, each - 0.04, 3, if k % 2 == 0 then "#8a6f4a" else "#7a6040", "WoodPlanks", mul(r, ry((i + k) * 0.04)), { solid = true })
+			local R = mul(r, ry((i + k) * 0.04))
+			local cy = each * k + each / 2
+			part("Crate", "Block", cx, cy, cz, 3, each - 0.04, 3, if k % 2 == 0 then "#8a6f4a" else "#7a6040", "WoodPlanks", R, { solid = true })
+			-- (Its corner posts and braces, shared/PropDetail.)
+			for _, t in PropDetail.crate(3, each - 0.04, 3) do
+				local ax, ay, az = R[1] * t.x + R[2] * t.y + R[3] * t.z, R[4] * t.x + R[5] * t.y + R[6] * t.z, R[7] * t.x + R[8] * t.y + R[9] * t.z
+				part(t.n, "Block", cx + ax, cy + ay, cz + az, t.w, t.h, t.d, PropDetail.POST, "Wood", if t.rz ~= 0 then mul(R, rz(t.rz)) else R)
+			end
 		end
 		table.insert(ThemePark.CRATES, { u = cx, v = cz, top = top })
 	end

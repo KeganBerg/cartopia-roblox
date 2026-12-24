@@ -11,6 +11,15 @@
 
 local Interiors = {}
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local PropDetail = shared("PropDetail")
+
 type Piece = { [string]: any }
 
 Interiors.HEIGHT = 15.6 -- floor to ceiling (the tower's body starts over it)
@@ -109,6 +118,10 @@ type Kit = {
 	r: (self: Kit, k: number) -> number,
 	spots: { Spot },
 	spot: (self: Kit, a: number, b: number, fa: number, fb: number, seat: number?, role: string?) -> (),
+	legged: (self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, legC: string?, legM: string?, top: number?) -> Piece,
+	chair: (self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, fa: number, fb: number) -> Piece,
+	desk: (self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, fb: number) -> Piece,
+	crate: (self: Kit, p: Piece) -> Piece,
 }
 -- Where someone can be (client/InsidePeople): at (a, b) facing (fa, fb), sitting on a seat whose
 -- top is `seat` high or standing (nil), as role: "staff" (behind a counter), "guest" (anywhere else).
@@ -138,6 +151,61 @@ end
 function Kit.ball(self: Kit, n: string, a: number, y: number, b: number, size: number, c: string, m: string?): Piece
 	local p = { n = n, s = "Ball", u = a, y = y, v = b, w = size, h = size, d = size, c = c, m = m, lod = "inside" }
 	table.insert(self.out, p)
+	return p
+end
+-- A table or bench w x h x d standing on y0: its top (`top` thick; a padded bench's cushion is
+-- thicker) on four legs set in from its corners. Returns the top (named n).
+function Kit.legged(self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, legC: string?, legM: string?, top: number?): Piece
+	local th = top or math.clamp(h * 0.2, 0.2, 0.35)
+	local p = self:box(n, a, y0 + h - th, b, w, th, d, c, m, solid)
+	local leg = math.clamp(math.min(w, d) * 0.1, 0.18, 0.35)
+	local ia, ib = w / 2 - leg / 2 - math.min(0.25, w * 0.06), d / 2 - leg / 2 - math.min(0.25, d * 0.06)
+	for _, s in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		self:box(n .. "Leg", a + s[1] * ia, y0, b + s[2] * ib, leg, h - th, leg, legC or "#9e9e9e", legM or "Metal")
+	end
+	return p
+end
+-- A chair w x d whose seat's top is h over y0, facing (fa, fb) (one of them 0): its seat cushion
+-- (named n) on four legs and a backrest rising from its back edge. Returns the seat.
+function Kit.chair(self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, fa: number, fb: number): Piece
+	local seat = self:legged(n, a, y0, b, w, h, d, c, m, solid, "#3a3f45", "Metal", math.clamp(h * 0.25, 0.3, 0.45))
+	local back = 0.25
+	if fa ~= 0 then
+		self:box(n .. "Back", a - fa * (w / 2 - back / 2), y0 + h, b, back, h * 1.05, d, c, m)
+	else
+		self:box(n .. "Back", a, y0 + h, b - fb * (d / 2 - back / 2), w, h * 1.05, back, c, m)
+	end
+	return seat
+end
+-- A desk w x h x d standing on y0, its sitter on the +b side when fb is 1 (-b when -1): its top
+-- (named n) on two closed ends, a modesty panel on the far side from the sitter and a drawer
+-- pedestal under one end, with handles. Returns the top.
+function Kit.desk(self: Kit, n: string, a: number, y0: number, b: number, w: number, h: number, d: number, c: string, m: string?, solid: boolean?, fb: number): Piece
+	local th = 0.25
+	local p = self:box(n, a, y0 + h - th, b, w, th, d, c, m, solid)
+	local side = 0.25
+	for _, e in { -1, 1 } do
+		self:box(n .. "End", a + e * (w / 2 - side / 2 - 0.05), y0, b, side, h - th, d - 0.1, c, m)
+	end
+	self:box(n .. "Panel", a, y0 + 0.4, b - fb * (d / 2 - 0.2), w - side * 2 - 0.1, h - th - 0.4, 0.15, c, m)
+	-- The pedestal: three drawers on the sitter's side, under the +a end.
+	local pw = math.min(1.6, w * 0.32)
+	local pa = a + w / 2 - side - 0.05 - pw / 2
+	self:box(n .. "Pedestal", pa, y0, b, pw, h - th, d - 0.5, c, m)
+	local dh = (h - th - 0.2) / 3
+	for k = 0, 2 do
+		local y = y0 + 0.1 + k * dh
+		self:box(n .. "Drawer", pa, y + 0.05, b + fb * ((d - 0.5) / 2 + 0.03), pw - 0.2, dh - 0.1, 0.06, "#3a2a20", "Wood")
+		self:box(n .. "Handle", pa, y + dh / 2 - 0.06, b + fb * ((d - 0.5) / 2 + 0.1), 0.6, 0.12, 0.08, "#c9a227", "Metal")
+	end
+	return p
+end
+-- A crate box piece's corner posts and braces (shared/PropDetail), indoors. Returns the crate.
+function Kit.crate(self: Kit, p: Piece): Piece
+	for _, t in PropDetail.crateTrims(p :: any) do
+		t.lod = "inside"
+		table.insert(self.out, t :: any)
+	end
 	return p
 end
 function Kit.spot(self: Kit, a: number, b: number, fa: number, fb: number, seat: number?, role: string?)
@@ -603,7 +671,7 @@ FIT.juice = function(kit)
 	local crates = math.floor((len - 2) / 4.2)
 	for i = 0, crates - 1 do
 		local a = -len / 2 + 2.4 + i * 4.2
-		kit:box("Crate", a, 0, D - 2.5, 3.8, 2.6, 3, "#a1887f", "WoodPlanks", true)
+		kit:crate(kit:box("Crate", a, 0, D - 2.5, 3.8, 2.6, 3, "#a1887f", "WoodPlanks", true))
 		local f = fruit[1 + i % #fruit]
 		for x = 0, 2 do
 			for z = 0, 1 do
@@ -1034,9 +1102,9 @@ FIT.bank = function(kit)
 	end
 	kit:box("ATM", W / 2 - 3, 0, 4, 3, 6.4, 2, "#455a64", "Metal", true)
 	kit:box("ATMScreen", W / 2 - 3, 3.6, 2.95, 2, 1.4, 0.1, "#81d4fa", "Neon")
-	kit:box("Desk", -W / 2 + 6, 0, 9, 5, 2.6, 2.6, "#5d4037", "Wood", true)
+	kit:desk("Desk", -W / 2 + 6, 0, 9, 5, 2.6, 2.6, "#5d4037", "Wood", true, 1)
 	for _, s in { -1, 1 } do
-		kit:box("Chair", -W / 2 + 6 + s * 1.2, 0, 6.6, 1.8, 1.8, 1.8, "#263238", "Leather", true)
+		kit:chair("Chair", -W / 2 + 6 + s * 1.2, 0, 6.6, 1.8, 1.8, 1.8, "#263238", "Leather", true, 0, 1)
 	end
 	plant(kit, W / 2 - 3, D - 3, 1.4)
 end
@@ -1068,7 +1136,7 @@ FIT.pharmacy = function(kit)
 	for i = 0, 2 do
 		local a = -W / 2 + 3 + i * 2.2
 		if a < -5 then
-			kit:box("Chair", a, 0, 3, 1.8, 1.8, 1.8, "#4db6ac", "Fabric", true)
+			kit:chair("Chair", a, 0, 3, 1.8, 1.8, 1.8, "#4db6ac", "Fabric", true, 0, 1)
 		end
 	end
 	kit:box("Scale", W / 2 - 3, 0, 3, 2.2, 0.4, 2.2, "#bdbdbd", "Metal")
@@ -1193,6 +1261,7 @@ local function crates(kit: Kit, a: number, b: number, n: number, c: string)
 	for i = 0, n - 1 do
 		local p = kit:box("Crate", a + (i % 2) * 0.3, 0.08 + i * 1.6, b, 2.6, 1.5, 2, c, "WoodPlanks", i == 0)
 		p.ry = (i % 2) * 0.12
+		kit:crate(p)
 	end
 end
 
@@ -1708,7 +1777,9 @@ MORE.books = function(kit)
 	kit:pole("GlobeStand", W / 2 - 3, 0.08, D - 14, 3, 0.3, "#5d4037", "Wood")
 	kit:ball("Globe", W / 2 - 3, 4, D - 14, 2, "#1e88e5")
 	kit:ball("Land", W / 2 - 2.8, 4.3, D - 14.3, 1.2, "#43a047")
-	kit:box("StepStool", -W / 2 + 4, 0.08, D - 6, 1.6, 1.4, 1.4, "#8d6e63", "Wood", true)
+	-- A library step stool: the top step over the back half, the lower step out in front.
+	kit:box("StepStool", -W / 2 + 4, 0.08, D - 5.65, 1.6, 1.4, 0.7, "#8d6e63", "Wood", true)
+	kit:box("StoolStep", -W / 2 + 4, 0.08, D - 6.35, 1.6, 0.7, 0.7, "#a1887f", "Wood", true)
 	for i = 0, 1 do
 		pendant(kit, -W / 5 + i * W / 2.5, 10, "#33691e", 3.4)
 	end
@@ -2341,7 +2412,7 @@ MORE.broker = function(kit)
 		kit:box("MeetTable", ma, 2.4, D - 5, 4, 0.2, 3, "#1c1d21", "SmoothPlastic", true)
 		kit:pole("MeetLeg", ma, 0, D - 5, 2.4, 0.4, "#9e9e9e", "Metal")
 		for _, s in { -1, 1 } do
-			kit:box("MeetChair", ma + s * 2.6, 0, D - 5, 1.4, 1.8, 1.4, "#1f2a3a", "SmoothPlastic")
+			kit:chair("MeetChair", ma + s * 2.6, 0, D - 5, 1.4, 1.8, 1.4, "#1f2a3a", "SmoothPlastic", false, -s, 0)
 		end
 	end
 	kit:box("Cooler", -W / 2 + 1.6, 0.08, 14.5, 1.6, 3.8, 1.6, "#eceff1", "Metal", true)

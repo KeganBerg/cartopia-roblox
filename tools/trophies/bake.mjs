@@ -21,7 +21,7 @@ const OUT = join(HERE, 'art')
 mkdirSync(OUT, { recursive: true })
 // chapter1..chapter7: the campaign's chapter trophies (bronze, silver, gold only; shared/RaceUnlocks).
 export const CHAPTERS = ['chapter1', 'chapter2', 'chapter3', 'chapter4', 'chapter5', 'chapter6', 'chapter7']
-export const KINDS = ['inferno', 'storm', 'frost', 'starfall', 'void', 'ironskull', 'hellfire', 'toptown', ...CHAPTERS]
+export const KINDS = ['inferno', 'storm', 'frost', 'starfall', 'void', 'ironskull', 'hellfire', 'toptown', 'abyss', 'endless', ...CHAPTERS]
 export const GRID = 5, CELL = 204, FRAMES = 25, LOOP = 2
 const THREE_DIR = process.env.THREE_DIR ?? [join(ROOT, 'web/node_modules/three'), join(ROOT, 'tools/models/node_modules/three'), '/tmp/web/node_modules/three'].find((d) => existsSync(d))
 if (!THREE_DIR) throw new Error('bake: no three found (set THREE_DIR)')
@@ -30,7 +30,7 @@ let chromium
 try { ({ chromium } = req('playwright')) } catch { ({ chromium } = createRequire('/opt/node-tools/')('playwright')) }
 
 // trophy.js names its kinds after the previews; the game's ids map onto them.
-const LOOK = { inferno: 'inferno', storm: 'storm', frost: 'frost', starfall: 'cosmic', void: 'void', ironskull: 'ironskull', hellfire: 'hellfire', toptown: 'toptown', ...Object.fromEntries(CHAPTERS.map((c) => [c, c])) }
+const LOOK = { inferno: 'inferno', storm: 'storm', frost: 'frost', starfall: 'cosmic', void: 'void', ironskull: 'ironskull', hellfire: 'hellfire', toptown: 'toptown', abyss: 'abyss', endless: 'endless', ...Object.fromEntries(CHAPTERS.map((c) => [c, c])) }
 
 const page = `<!doctype html><html><head><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script></head><body>
 <script type="module">
@@ -100,11 +100,11 @@ await p.goto(`http://127.0.0.1:${server.address().port}/bake.html`)
 await p.waitForFunction('window.READY === true', null, { timeout: 120000 })
 const sharp = createRequire(join(ROOT, 'tools/models/package.json'))('sharp')
 const only = process.argv[2]
-const ONE_GRADE = new Set(['ironskull', 'hellfire', 'toptown'])
+const ONE_GRADE = new Set(['ironskull', 'hellfire', 'toptown', 'abyss', 'endless'])
 for (const kind of KINDS) {
   for (let grade = 1; grade <= 4; grade++) {
     if (only && `${kind}-${grade}` !== only) continue
-    // The Catacombs' trophies come in one grade (Events.award gives grade 4).
+    // The secrets' and the Endless Depths' trophies come in one grade (Events.award gives grade 4).
     if (ONE_GRADE.has(kind) && grade !== 4) continue
     // The chapter trophies come in bronze, silver and gold.
     if (CHAPTERS.includes(kind) && grade === 4) continue

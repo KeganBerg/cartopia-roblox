@@ -2970,7 +2970,7 @@ do
 				cata4 = #q.steps
 			end
 		end
-		require(script.Depths).start(remotes, {
+		;(QuestHooks :: any).depths = (require(script.Depths) :: any).start(remotes, {
 			unlocked = function(userId: number): boolean
 				local p = sideQuests.progress[userId]
 				return p ~= nil and cata4 > 0 and (p.cata4 or 0) >= cata4
@@ -3004,8 +3004,93 @@ do
 				return false
 			end,
 			skins = skins,
-			week = function(): string
-				return (require(Game.data) :: any).weekKey(os.time() * 1000)
+			week = leaders.week,
+			-- A milestone or a week's prize (shared/Depths): the title and trophy into the events'
+			-- record, the aura into Lucky Roll's (worn at once), then coins, gems and car into the
+			-- town in one go. False (tried again later) if any of it isn't loaded yet.
+			prize = function(userId: number, prize: any): boolean
+				local r, ev = (QuestHooks :: any).rolls, (QuestHooks :: any).events
+				if not r or not ev or not towns:isOpen(userId) or not ev:loaded(userId) or not r:has(userId) then
+					return false
+				end
+				local gameStore = require(Game.store).useGame
+				local def = prize.car and (require(Game.data) :: any).carDef(prize.car)
+				if prize.car and not def then
+					return false
+				end
+				if prize.aura and (r.records[userId].auras[prize.aura] or 0) <= 0 then
+					if not r:grantAura(userId, prize.aura) then
+						return false
+					end
+					pcall(r.wear, r, userId, prize.aura)
+				end
+				if prize.trophy and not ev:award(userId, prize.trophy) then
+					return false
+				end
+				if prize.title and not ev:giveTitle(userId, prize.title) then
+					return false
+				end
+				local okPay, err = pcall(towns._with, towns, userId, function(s: any)
+					local change: { [string]: any } = { updatedAt = os.time() * 1000, coins = (s.coins or 0) + (prize.coins or 0), bucks = (s.bucks or 0) + (prize.gems or 0) }
+					if def then
+						local has = false
+						for _, c in s.cars or {} do
+							has = has or c.model == prize.car
+						end
+						if not has then
+							local cars = table.clone(s.cars or {})
+							local uid = "d" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+							table.insert(cars, { uid = uid, model = prize.car, color = (def.colors or { "#1a1a1a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+							change.cars = cars
+						end
+					end
+					gameStore.setState(change)
+				end)
+				if not okPay then
+					warn(`[Cartopia] Depths prize: {err}`)
+					return false
+				end
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return true
+			end,
+			-- The Deepest Floor board (server/Leaders).
+			post = function(week: string?, userId: number, floor: number, at: number): boolean
+				return leaders:postDepths(week, userId, floor, at)
+			end,
+			-- (Ten minutes into Monday: the last floors of the week are all on the board.)
+			lastWeek = function(): string?
+				local data = require(Game.data) :: any
+				local t = os.time()
+				if data.weekKey((t - 600) * 1000) ~= data.weekKey(t * 1000) then
+					return nil
+				end
+				return data.weekKey((t - 7 * 86400) * 1000)
+			end,
+			top = function(week: string): { number }?
+				return leaders:depthsTop(week, 3)
+			end,
+			board = function(): any
+				local function top(period: string): any
+					local out = {}
+					for i, r in leaders:depths(period) do
+						if i > 5 then
+							break
+						end
+						table.insert(out, { id = r.id, name = r.name, value = r.value })
+					end
+					return out
+				end
+				return { ok = true, week = top("week"), all = top("all") }
+			end,
+			pin = function(player: Player)
+				local Prefs = require(script.Prefs) :: any
+				if Prefs.markFound and not Prefs.hasFound(player, "depths") then
+					Prefs.markFound(player, "depths")
+				end
 			end,
 		})
 	end
@@ -4401,12 +4486,22 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not spot then
 				return nil, "no such place"
 			end
+			if spot.deep and player:GetAttribute("DepthsRun") ~= nil then
+				return nil, "already there"
+			end
 			local t = os.clock()
 			local last = player:GetAttribute("PlaceTravelAt") :: number?
 			if last and t - last < 3 then
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
+			if spot.deep then
+				-- (The Depths' seal: its vault is built on the player's own screen, so their client
+				-- builds it first and then puts them there.)
+				Drive.set(player, false)
+				setVisiting(player, nil)
+				return "deep", nil
+			end
 			if spot.drive then
 				-- (A secret road: back in your car on it, facing the way in.)
 				local at = Vector3.new(spot.x, spot.y, spot.z)
@@ -4622,6 +4717,16 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return peekAt(player, arg)
 		elseif op == "help" and type(arg) == "string" and #arg <= 64 then
 			return helpAt(player, arg)
+		elseif op == "leaders" and type(arg) == "table" and arg.metric == "depths" and (arg.period == "all" or arg.period == "week") then
+			-- The Endless Depths' Deepest Floor board.
+			local out = {}
+			for _, r in leaders:depths(arg.period) do
+				local here = Players:GetPlayerByUserId(r.id)
+				table.insert(out, { id = r.id, name = r.name, town = r.town, level = r.level, value = r.value, crew = r.crew, here = here ~= nil and here ~= player and views[here] ~= nil })
+			end
+			local d = (QuestHooks :: any).depths
+			local mine = d and (require(script.Depths) :: any).info(d, player.UserId)
+			return { rows = out, mine = if mine then (if arg.period == "week" then mine.weekBest else mine.best) else nil, crew = crewBadge(player.UserId) }, nil
 		elseif op == "leaders" and type(arg) == "table" and table.find(Leaders.METRICS, arg.metric) and (arg.period == "all" or arg.period == "week") then
 			-- A leaderboard (Social's Leaderboards tab), with who on it is in this server.
 			if arg.scope == "crews" then

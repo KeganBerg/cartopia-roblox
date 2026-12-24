@@ -16,6 +16,15 @@
 
 local StuntPark = {}
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local PropDetail = shared("PropDetail")
+
 -- The pad: its middle (x, z), half its width, and its top (1 stud over the meadow, -0.9).
 StuntPark.CX = -380
 StuntPark.CZ = 380
@@ -214,7 +223,10 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 			for s = 0, SEG - 1 do
 				local off = (s + 0.5) / SEG * len - len / 2
 				local at = mid + along * off + face * (TIER / 2 - 2.2) + Vector3.new(0, h / 2 + 0.7, 0)
-				block("Seats", at, along, len / SEG - 1.2, 1.4, 2.6, SEATS[(s + k) % #SEATS + 1])
+				local colour = SEATS[(s + k) % #SEATS + 1]
+				block("Seats", at, along, len / SEG - 1.2, 1.4, 2.6, colour)
+				-- Its backrest along the back edge, a shade darker.
+				block("SeatBack", at - face * 1.05 + Vector3.new(0, 1.6, 0), along, len / SEG - 1.2, 1.8, 0.4, colour:Lerp(Color3.new(0, 0, 0), 0.18))
 			end
 		end
 		local depth = TIER * 4
@@ -481,7 +493,12 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	for k = 0, 2 do
 		for j = 0, 1 do
 			local at = Vector3.new(-240 + (j - 0.5) * 16, T + 5, 378 + k * 16)
-			part(m, "Crate", Vector3.new(14, 10, 14), CFrame.new(at), CRATES[(k + j) % #CRATES + 1], { CastShadow = true })
+			local colour = CRATES[(k + j) % #CRATES + 1]
+			part(m, "Crate", Vector3.new(14, 10, 14), CFrame.new(at), colour, { CastShadow = true })
+			-- Corner posts and cross braces (shared/PropDetail), a darker shade of the crate.
+			for _, t in PropDetail.crate(14, 10, 14) do
+				part(m, t.n, Vector3.new(t.w, t.h, t.d), CFrame.new(at + Vector3.new(t.x, t.y, t.z)) * CFrame.Angles(0, 0, t.rz), colour:Lerp(Color3.new(0, 0, 0), 0.3))
+			end
 		end
 	end
 	landing(m, Vector3.new(-240, T, 420), north, 50, 16, 34, 10, RED, WHITE)

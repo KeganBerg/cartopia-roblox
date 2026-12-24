@@ -25,6 +25,18 @@ local function shared(name: string): any
 	end
 	return (require :: any)(`./{name}`)
 end
+local PropDetail = shared("PropDetail")
+
+-- A wooden crate piece p put at (x, y, z) with put (its middle there), with its corner posts and
+-- braces (shared/PropDetail) turned with it.
+local function crate(put: (any, number, number, number) -> any, p: any, x: number, y: number, z: number)
+	put(p, x, y, z)
+	local ry = p.ry or 0
+	local c, s = math.cos(ry), math.sin(ry)
+	for _, t in PropDetail.crate(p.w, p.h, p.d) do
+		put({ n = t.n, s = "Block", w = t.w, h = t.h, d = t.d, ry = ry, rz = if t.rz ~= 0 then t.rz else nil, c = PropDetail.POST, m = "Wood" }, x + t.x * c + t.z * s, y + t.y, z - t.x * s + t.z * c)
+	end
+end
 local Sewer = shared("Sewer")
 local Metro = shared("Metro")
 
@@ -658,8 +670,8 @@ local function duct(put: any)
 	end
 	put({ n = "Puddle", s = "Cylinder", w = 0.04, h = 2.4, d = 1.6, rz = HALF_PI, ry = 0.4, c = "#1b2520", m = "Glass", t = 0.3 }, 1.2, 0.02, 13)
 	-- Crates Gus stacked by the wall, his old lantern.
-	put({ n = "Crate", s = "Block", w = 1.8, h = 1.4, d = 1.6, ry = 0.12, c = "#6d4f33", m = "WoodPlanks", solid = true }, -1.9, 0.7, 23)
-	put({ n = "Crate", s = "Block", w = 1.2, h = 1.0, d = 1.2, ry = -0.25, c = "#7a5a3a", m = "WoodPlanks" }, -2.0, 1.9, 23.1)
+	crate(put, { n = "Crate", s = "Block", w = 1.8, h = 1.4, d = 1.6, ry = 0.12, c = "#6d4f33", m = "WoodPlanks", solid = true }, -1.9, 0.7, 23)
+	crate(put, { n = "Crate", s = "Block", w = 1.2, h = 1.0, d = 1.2, ry = -0.25, c = "#7a5a3a", m = "WoodPlanks" }, -2.0, 1.9, 23.1)
 	put({ n = "Lantern", s = "Block", w = 0.6, h = 0.8, d = 0.6, c = "#2f3436", m = "Metal" }, 2.3, 0.4, 25)
 	put({ n = "LanternTop", s = "Wedge", w = 0.6, h = 0.3, d = 0.6, c = "#2f3436", m = "Metal" }, 2.3, 0.95, 25)
 	put({ n = "LanternGlass", s = "Block", w = 0.66, h = 0.5, d = 0.66, c = "#d9b36a", m = "Glass", t = 0.4 }, 2.3, 0.42, 25)
@@ -1257,7 +1269,7 @@ local function valveRoom(out: { Piece }, put: any, r: Room, opens: { Open }, k: 
 	wall({ n = "Chalk", s = "Block", w = 1.4, h = 0.9, d = 0.04, c = "#000000", t = 1, text = "IIII IIII II", textFace = "Back", tc = "#d8d4c4", font = "hand" }, -4.9, 4.2, 0.03)
 	-- A crate of spare packing in a corner on the way-in side.
 	local opp = onWall(out, r, opens[1].side)
-	opp({ n = "Crate", s = "Block", w = 1.6, h = 1.2, d = 1.4, ry = 0.2 * k, c = "#6d4f33", m = "WoodPlanks", solid = true }, -hw + 2.2, 0.6, 1.9)
+	crate(opp, { n = "Crate", s = "Block", w = 1.6, h = 1.2, d = 1.4, ry = 0.2 * k, c = "#6d4f33", m = "WoodPlanks", solid = true }, -hw + 2.2, 0.6, 1.9)
 end
 
 -- The stair room: the way in up on a steel landing over its south half, an iron stair down to the
@@ -1308,7 +1320,7 @@ local function stairRoom(out: { Piece }, put: any, r: Room, opens: { Open })
 	-- Under the landing: old pipes along the floor, a drum, a tool crate.
 	put({ n = "FloorPipe", s = "Cylinder", w = r.w - 2.4, h = 1.2, d = 1.2, c = RUST, m = "CorrodedMetal" }, 0, 0.6, -hd + 1.4)
 	put({ n = "Drum", s = "Cylinder", w = 2.6, h = 1.9, d = 1.9, rz = HALF_PI, c = "#2e5e8a", m = "Metal" }, -hw + 1.6, 1.3, -3.6)
-	put({ n = "Crate", s = "Block", w = 1.8, h = 1.4, d = 1.6, ry = 0.15, c = "#6d4f33", m = "WoodPlanks", solid = true }, hw - 1.8, 0.7, -4.0)
+	crate(put, { n = "Crate", s = "Block", w = 1.8, h = 1.4, d = 1.6, ry = 0.15, c = "#6d4f33", m = "WoodPlanks", solid = true }, hw - 1.8, 0.7, -4.0)
 	-- Lamps: one at the landing, one down by the stair's foot; the lower mains' plate.
 	local north = onWall(out, r, "n")
 	wallLamp(north, -4.6, 7.6, false)

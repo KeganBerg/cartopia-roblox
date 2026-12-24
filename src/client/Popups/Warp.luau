@@ -320,6 +320,9 @@ function Warp.start(ctx: any)
 				if res ~= "drive" and not TownCamera.isWalking() then
 					TownCamera.setWalking(true, true)
 				end
+				if res == "deep" then
+					(require(script.Parent.Parent:WaitForChild("Depths")) :: any).toSeal()
+				end
 			end
 		elseif to == "raceway" then
 			-- Driven there: the server puts them in their car in the raceway's pit lane.

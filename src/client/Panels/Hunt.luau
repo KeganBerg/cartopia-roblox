@@ -301,18 +301,18 @@ local function mapView(content: Frame): () -> ()
 		if p and Hunt.inArea(st.day, p.X, p.Z, st.small) then
 			inCircle = true
 		end
-		local two = if inCircle then st.spot.clue2 else "Drive into the red circle and this clue shows up."
+		local two = if inCircle then st.spot.clue2 else "🔒 Reach the red circle"
 		if st.small then
-			two ..= " Captain Ivy drew you a smaller circle!"
+			two ..= " (smaller circle!)"
 		end
 		clueCard(col, 2, "2", "#e53935", "Closer", two, not inCircle)
-		clueCard(col, 3, "3", "#43a047", "Dig", if touch then "Get out of your car, find the golden glint in the ground and hold DIG." else "Get out of your car, find the golden glint in the ground and hold E to dig.")
-		local info = Ui.new("Frame", { Name = "Info", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = Color3.fromHex("#e3f0ff"), Parent = col }, {
+		clueCard(col, 3, "3", "#43a047", "Dig", if touch then "On foot, find the glint and hold DIG" else "On foot, find the glint and hold E")
+		local info = Ui.new("Frame", { Name = "Info", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Color3.fromHex("#e3f0ff"), Parent = col }, {
 			Ui.corner(14),
 			Ui.stroke(2.5, Color3.fromHex("#9cc2f0")),
 		})
-		status = Ui.text({ Name = "Far", Text = "", Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 30), Parent = info })
-		clock = Ui.text({ Name = "Clock", Text = "", Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#33507a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 38), Size = UDim2.new(1, -28, 0, 28), Parent = info })
+		status = Ui.text({ Name = "Far", Text = "", Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.62, -14, 1, 0), Parent = info })
+		clock = Ui.text({ Name = "Clock", Text = "", Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#33507a"), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.62, 0, 0, 0), Size = UDim2.new(0.38, -14, 1, 0), Parent = info })
 	end
 	-- Streak and chests found.
 	local stats = Ui.new("Frame", { Name = "Stats", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = col })
@@ -334,20 +334,20 @@ local function mapView(content: Frame): () -> ()
 			break
 		end
 	end
-	local goal = Ui.new("Frame", { Name = "NextPrize", LayoutOrder = 6, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromHex("#f3ecff"), Parent = col }, {
+	local goal = Ui.new("Frame", { Name = "NextPrize", LayoutOrder = 6, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Color3.fromHex("#f3ecff"), Parent = col }, {
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#9d7bea")),
 	})
 	local goalText = if nextM
-		then `🏆 Next: {if nextM.car then `the {Hunt.CAR_NAME} car` elseif nextM.aura then `the {Hunt.AURA_NAME} aura` else `the {nextM.title} title`} at {nextM.at} chests ({rec.total}/{nextM.at})`
-		else "🏆 You've won every hunt prize!"
+		then `🏆 {if nextM.car then `{Hunt.CAR_NAME} car` elseif nextM.aura then `{Hunt.AURA_NAME} aura` else `{nextM.title} title`}  {rec.total}/{nextM.at}`
+		else "🏆 Every hunt prize won!"
 	Ui.text({ Text = goalText, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Parent = goal })
 
 	return function()
 		stepYou()
 		local now = TreasureHunt.state()
 		if st.dug then
-			Ui.setText(clock, `Come back for a new map in {countdown(now.untilNext)}.`)
+			Ui.setText(clock, `⏰ New map in {countdown(now.untilNext)}`)
 			return
 		end
 		local p = feet()
@@ -357,10 +357,10 @@ local function mapView(content: Frame): () -> ()
 			else
 				local dx, dz = now.cx - p.X, now.cz - p.Z
 				local dist = math.max(0, math.sqrt(dx * dx + dz * dz) - now.r)
-				Ui.setText(status, `🧭 {Ui.commas(math.floor(dist / 10 + 0.5) * 10)} studs {Hunt.compass(dx, dz)} of you`)
+				Ui.setText(status, `🧭 {Ui.commas(math.floor(dist / 10 + 0.5) * 10)} studs {Hunt.compass(dx, dz)}`)
 			end
 		end
-		Ui.setText(clock, `⏰ New map in {countdown(now.untilNext)}`)
+		Ui.setText(clock, `⏰ {countdown(now.untilNext)}`)
 	end
 end
 
@@ -407,7 +407,7 @@ local function prizesView(content: Frame)
 		Ui.corner(14),
 		Ui.stroke(2.5, Color3.fromHex("#ff7043")),
 	})
-	Ui.text({ Text = `🔥 Find it {Hunt.STREAK} days in a row: that day's chest is Gold or better!`, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Parent = streak })
+	Ui.text({ Text = `🔥 {Hunt.STREAK} days in a row = Gold chest or better`, Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Parent = streak })
 	-- The milestones, with progress.
 	local rec = TreasureHunt.record()
 	local miles = Ui.new("Frame", { Name = "Milestones", LayoutOrder = 11, Size = UDim2.new(1, 0, 0, 150), BackgroundTransparency = 1, Parent = list })

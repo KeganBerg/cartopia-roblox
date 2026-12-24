@@ -1,0 +1,110 @@
+{
+  "world": {
+    "bare": 0,
+    "perObject": 3.92,
+    "materials": 22,
+    "colours": 298
+  },
+  "town": {
+    "bare": 0,
+    "perObject": 3.53,
+    "materials": 13,
+    "colours": 151
+  },
+  "raceway": {
+    "bare": 0,
+    "perObject": 24.5,
+    "materials": 16,
+    "colours": 345
+  },
+  "icecave": {
+    "bare": 0,
+    "perObject": 6.02,
+    "materials": 13,
+    "colours": 151
+  },
+  "deepfreeze": {
+    "bare": 0,
+    "perObject": 5.72,
+    "materials": 14,
+    "colours": 163
+  },
+  "funland": {
+    "bare": 0,
+    "perObject": 11.7,
+    "materials": 16,
+    "colours": 151
+  },
+  "cove": {
+    "bare": 0,
+    "perObject": 9.05,
+    "materials": 9,
+    "colours": 145
+  },
+  "skyframe": {
+    "bare": 0,
+    "perObject": 15.6,
+    "materials": 17,
+    "colours": 100
+  },
+  "rooftop": {
+    "bare": 0,
+    "perObject": 4.46,
+    "materials": 21,
+    "colours": 261
+  },
+  "sewer": {
+    "bare": 0,
+    "perObject": 11.55,
+    "materials": 15,
+    "colours": 238
+  },
+  "catacombs": {
+    "bare": 0,
+    "perObject": 16.78,
+    "materials": 17,
+    "colours": 381
+  },
+  "city": {
+    "bare": 0,
+    "perObject": 8.9,
+    "materials": 26,
+    "colours": 668
+  },
+  "rooms": {
+    "bare": 0,
+    "perObject": 6.45,
+    "materials": 27,
+    "colours": 671
+  },
+  "bunker": {
+    "bare": 0,
+    "perObject": 8.78,
+    "materials": 13,
+    "colours": 151
+  },
+  "museum": {
+    "bare": 0,
+    "perObject": 3.24,
+    "materials": 18,
+    "colours": 83
+  },
+  "phantom": {
+    "bare": 0,
+    "perObject": 3.87,
+    "materials": 8,
+    "colours": 25
+  },
+  "country": {
+    "bare": 0,
+    "perObject": 4.4,
+    "materials": 15,
+    "colours": 59
+  },
+  "guspipes": {
+    "bare": 0,
+    "perObject": 14.34,
+    "materials": 16,
+    "colours": 183
+  }
+}

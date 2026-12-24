@@ -294,9 +294,106 @@ function ironSkullTrophy(look) {
   return g
 }
 
+// The Abyss Trophy (the Endless Depths' floor 50): no cup. A stair of stone treads winding up round
+// a dark column out of a broken plinth, and on top the lantern that found its way down: an iron
+// cage round a violet flame, chains slung from it to the plinth's corners.
+function abyssTrophy(look) {
+  const g = new THREE.Group()
+  const iron = new THREE.MeshStandardMaterial({ color: look.metal, metalness: 1, roughness: look.rough ?? 0.35 })
+  const stone = new THREE.MeshStandardMaterial({ color: 0x55506a, metalness: 0, roughness: 0.9 })
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x272338, metalness: 0, roughness: 0.95 })
+  const gem = new THREE.MeshStandardMaterial({ color: look.gem, emissive: look.gem, emissiveIntensity: look.gemGlow ?? 2, metalness: 0.1, roughness: 0.2 })
+  const crystal = new THREE.MeshStandardMaterial({ color: look.gem, emissive: look.gem, emissiveIntensity: 0.7, metalness: 0.1, roughness: 0.15, flatShading: true })
+  // plinth: two octagonal stones, iron bands round them, studded
+  const p1 = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.1, 0.34, 8), stoneDark); p1.position.y = 0.17; p1.rotation.y = TAU / 16; g.add(p1)
+  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(1.09, 1.09, 0.08, 8), iron); b1.position.y = 0.2; b1.rotation.y = TAU / 16; g.add(b1)
+  const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.9, 0.22, 8), stone); p2.position.y = 0.45; p2.rotation.y = TAU / 16; g.add(p2)
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; const r = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), k % 2 ? iron : gem); r.position.set(Math.cos(a + TAU / 4) * 1.03, 0.2, Math.sin(a + TAU / 4) * 1.03); g.add(r) }
+  // the column and its bands
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 1.9, 12), stoneDark); col.position.y = 1.5; g.add(col)
+  for (const y of [0.62, 2.36]) { const b = new THREE.Mesh(new THREE.TorusGeometry(y < 1 ? 0.33 : 0.27, 0.045, 10, 32), iron); b.rotation.x = Math.PI / 2; b.position.y = y; g.add(b) }
+  // the stair: treads winding up round it, an iron post and a rail along their outer edge
+  const N = 22, rail = []
+  for (let i = 0; i < N; i++) {
+    const u = i / (N - 1), a = 1.1 + u * TAU * 1.6, y = 0.62 + u * 1.6, r = 0.74 - u * 0.22
+    const st = new THREE.Group(); st.rotation.y = -a; st.position.y = y
+    const t = new THREE.Mesh(new RoundedBoxGeometry(r - 0.18, 0.085, 0.27 - u * 0.05, 2, 0.02), i % 2 ? stone : new THREE.MeshStandardMaterial({ color: 0x645e7c, roughness: 0.9 })); t.position.x = 0.18 + (r - 0.18) / 2; st.add(t)
+    if (i % 3 === 0) { const e = new THREE.Mesh(new THREE.BoxGeometry(r - 0.3, 0.018, 0.02), gem); e.position.set(0.2 + (r - 0.18) / 2, 0.045, 0.12 - u * 0.025); st.add(e) }
+    if (i % 2 === 0) { const po = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 8), iron); po.position.set(r - 0.04, 0.16, 0); st.add(po) }
+    g.add(st)
+    rail.push(V(Math.cos(a) * (r - 0.04), y + 0.29, Math.sin(a) * (r - 0.04)))
+  }
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 90, 0.02, 8, false), iron))
+  // crystals broken up through the plinth
+  for (const [a, h, d] of [[0.6, 0.5, 0.86], [0.95, 0.32, 0.92], [2.5, 0.44, 0.86], [2.2, 0.28, 0.94], [4.1, 0.46, 0.84], [5.4, 0.36, 0.88]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.09, h, 5), crystal); c.position.set(Math.cos(a) * d, 0.34 + h / 2, Math.sin(a) * d); c.rotation.set(Math.sin(a) * 0.3, a, -Math.cos(a) * 0.3); g.add(c) }
+  // the lantern
+  const top = new THREE.Group()
+  const base = lathe([[0, -0.42], [0.3, -0.42], [0.36, -0.36], [0.33, -0.28], [0.24, -0.25], [0, -0.25]], iron, 6); top.add(base)
+  const roof = lathe([[0, 0.72], [0.05, 0.66], [0.1, 0.56], [0.3, 0.42], [0.42, 0.36], [0.38, 0.32], [0, 0.32]], iron, 6); top.add(roof)
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.6, 8), iron); b.position.set(Math.cos(a) * 0.29, 0.04, Math.sin(a) * 0.29); top.add(b) }
+  for (const y of [-0.1, 0.18]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.014, 6, 6), iron); r.rotation.x = Math.PI / 2; r.position.y = y; top.add(r) }
+  const ringT = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 10, 28), iron); ringT.position.y = 0.82; top.add(ringT)
+  const fl = extrude(flameShape(), 0.14, gem, 0.05); fl.scale.setScalar(0.42); fl.position.y = 0.0; top.add(fl)
+  const fl2 = fl.clone(); fl2.rotation.y = Math.PI / 2; top.add(fl2)
+  top.scale.setScalar(1.15); g.add(top)
+  // chains from the lantern's foot to the plinth
+  for (const [x, z] of [[-0.72, 0.62], [0.72, 0.62], [-0.72, -0.62], [0.72, -0.62]]) {
+    const a = V(x * 0.42, 2.52, z * 0.42), b = V(x * 1.1, 0.4, z * 1.1)
+    for (let k = 0; k <= 15; k++) { const u = k / 15; const p = a.clone().lerp(b, u); const q = 0.16 * Math.sin(u * Math.PI); p.x += Math.sign(x) * q; p.z += Math.sign(z) * q; const l = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 8, 14), iron); l.scale.y = 1.35; l.position.copy(p); l.rotation.set(0, Math.atan2(x, z) + (k % 2 ? Math.PI / 2 : 0), 0); g.add(l) }
+  }
+  g.userData = { top, cup: col, gem, metal: iron, topY: 3.02 }
+  return g
+}
+
+// The Endless Trophy (floor 100): the endless sign itself, a great loop of gold standing on its
+// crossing, a black sun held where its arms meet; under it a round stair going down ring by ring
+// into a lit pit, and the run's three lantern flames burning round its foot.
+function endlessTrophy(look) {
+  const g = new THREE.Group()
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe09a26, metalness: 1, roughness: look.rough ?? 0.2, envMapIntensity: 0.7 })
+  const night = new THREE.MeshStandardMaterial({ color: look.enamel, metalness: 0.4, roughness: 0.4 })
+  const night2 = new THREE.MeshStandardMaterial({ color: 0x1c2550, metalness: 0.35, roughness: 0.45 })
+  const gem = new THREE.MeshStandardMaterial({ color: look.gem, emissive: look.gem, emissiveIntensity: look.gemGlow ?? 1.8, metalness: 0.1, roughness: 0.2 })
+  const cold = new THREE.MeshStandardMaterial({ color: 0x6fd8ff, emissive: 0x2a90e0, emissiveIntensity: 0.55, roughness: 0.3 })
+  // the foot: a broad ring, and rings stepping up to a pedestal
+  for (const [r, y, h, m] of [[1.12, 0.12, 0.24, night], [0.94, 0.34, 0.2, night2], [0.76, 0.53, 0.18, night], [0.58, 0.71, 0.18, night2]]) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.03, h, 64), m); c.position.y = y; g.add(c)
+    const e = new THREE.Mesh(new THREE.TorusGeometry(r + 0.004, 0.028, 10, 80), gold); e.rotation.x = Math.PI / 2; e.position.y = y + h / 2; g.add(e)
+    // little treads climbing it, front and back
+    for (const f of [1, -1]) for (let k = -1; k <= 1; k++) { const t = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.05, 0.09, 2, 0.012), gold); const a = f * Math.PI / 2 + k * (0.17 / r); t.position.set(Math.cos(a) * (r + 0.05), y - h * 0.18, Math.sin(a) * (r + 0.05)); t.rotation.y = -a + Math.PI / 2; g.add(t) }
+  }
+  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; if (Math.abs(Math.cos(a)) < 0.2) continue; const r = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.02), k % 2 ? cold : gem); r.position.set(Math.cos(a) * 1.145, 0.12, Math.sin(a) * 1.145); r.rotation.y = -a + Math.PI / 2; g.add(r) }
+  // the pedestal: a waisted gold stem with a cold ring round it
+  g.add(lathe([[0, 0.8], [0.44, 0.8], [0.42, 0.88], [0.2, 0.98], [0.13, 1.14], [0.11, 1.3], [0.2, 1.42], [0.3, 1.47], [0.32, 1.54], [0, 1.58]], gold))
+  const kn = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 12, 48), cold); kn.rotation.x = Math.PI / 2; kn.position.y = 1.2; g.add(kn)
+  // three lantern flames round the foot
+  for (let k = 0; k < 3; k++) {
+    const a = Math.PI / 2 + k * TAU / 3 + TAU / 6, x = Math.cos(a) * 0.94, z = Math.sin(a) * 0.94
+    const cup = lathe([[0, 0], [0.13, 0], [0.1, 0.05], [0.05, 0.1], [0.06, 0.16], [0.13, 0.24], [0.15, 0.3], [0, 0.26]], gold, 24); cup.position.set(x, 0.24, z); g.add(cup)
+    const f = extrude(flameShape(), 0.1, gem, 0.04); f.scale.setScalar(0.3); f.position.set(x, 0.64, z); g.add(f)
+  }
+  // the loop, standing on its crossing, a line of cold light running inside it
+  const top = new THREE.Group()
+  const at = (t, s, dz) => { const d = 1 + Math.sin(t) ** 2; return V(1.18 * s * Math.cos(t) / d, 1.18 * s * 1.05 * Math.sin(t) * Math.cos(t) / d, dz - Math.sin(t) * 0.12) }
+  const curve = (s, dz) => new THREE.CatmullRomCurve3(Array.from({ length: 80 }, (_, i) => at(i / 80 * TAU, s, dz)), true)
+  top.add(new THREE.Mesh(new THREE.TubeGeometry(curve(1, 0), 200, 0.105, 18, true), gold))
+  for (const dz of [0.1, -0.1]) top.add(new THREE.Mesh(new THREE.TubeGeometry(curve(1, dz), 200, 0.016, 8, true), cold))
+  // the black sun in the crossing, its rim burning
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.21, 40, 24), new THREE.MeshStandardMaterial({ color: 0x020206, roughness: 0.25, metalness: 0.2 })); top.add(sun)
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 10, 64), gem); halo.rotation.x = 1.25; top.add(halo)
+  const halo2 = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.016, 10, 64), gem); top.add(halo2)
+  // gold stem-top fingers holding it
+  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + TAU / 8; const c = new THREE.CatmullRomCurve3([V(Math.cos(a) * 0.2, 1.52, Math.sin(a) * 0.2), V(Math.cos(a) * 0.34, 1.85, Math.sin(a) * 0.3), V(Math.cos(a) * 0.3, 2.2, Math.sin(a) * 0.26), V(Math.cos(a) * 0.2, 2.42, Math.sin(a) * 0.18)]); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.035, 10, false), gold)) }
+  top.scale.setScalar(1.12); g.add(top)
+  g.userData = { top, cup: null, gem, metal: gold, topY: 2.62 }
+  return g
+}
+
 // Builds one trophy. look: { metal, enamel, gem, topper, glass? }
 export function makeTrophy(look) {
   if (look.form === 'ironskull') return ironSkullTrophy(look)
+  if (look.form === 'abyss') return abyssTrophy(look)
+  if (look.form === 'endless') return endlessTrophy(look)
   const g = new THREE.Group()
   const metal = new THREE.MeshStandardMaterial({ color: look.metal, metalness: 1, roughness: look.rough ?? 0.22 })
   const enamel = new THREE.MeshStandardMaterial({ color: look.enamel, metalness: 0.3, roughness: 0.35, emissive: look.enamelGlow ?? 0x000000, emissiveIntensity: 0.6 })
@@ -401,6 +498,8 @@ export const LOOKS = {
   cosmic: { name: 'STARFALL', event: 'Starfall Fortune week', metal: 0xffd77a, enamel: 0x1d0a3e, gem: 0xd77bff, glass: 0x5a2aa8, topper: 'star', glow: 0xb56bff },
   ironskull: { name: 'IRON SKULL', event: 'The Catacombs', metal: 0x7d838c, enamel: 0x2b2724, gem: 0xffa040, topper: 'skull', form: 'ironskull', glow: 0xffb060, rough: 0.42, gemGlow: 2.2, bone: 0x8f8572 },
   hellfire: { name: 'HELLFIRE', event: 'The Catacombs', metal: 0x3a1410, enamel: 0x1a0503, enamelGlow: 0x300400, gem: 0xff4a10, topper: 'hellskull', glow: 0xff5a1f, rough: 0.3, gemGlow: 2.6, bone: 0x7a6a58, glass: 0x6a1206 },
+  abyss: { name: 'ABYSS TROPHY', event: 'The Endless Depths', metal: 0x8a84a8, enamel: 0x160a2c, gem: 0x9a5bff, topper: 'lantern', form: 'abyss', glow: 0xa878ff, rough: 0.34, gemGlow: 2.2 },
+  endless: { name: 'ENDLESS TROPHY', event: 'The Endless Depths', metal: 0xffbe3c, enamel: 0x0b1024, gem: 0xff9a2a, topper: 'loop', form: 'endless', glow: 0x9a6420, rough: 0.42, gemGlow: 0.9 },
   toptown: { name: 'TOP TOWN', event: 'Top Towns #1', metal: 0xe8a820, enamel: 0x0a1440, enamelGlow: 0x000000, gem: 0xffb43a, topper: 'town', glow: 0x2f5bff, rough: 0.32, gemGlow: 1.3 },
   void: { name: 'VOID CROWN', event: 'Monthly Championship', metal: 0x4a3a66, enamel: 0x0b0710, gem: 0xb026ff, glass: 0x1a1024, topper: 'crown', glow: 0x9a2cff, rough: 0.3, gemGlow: 2.4 },
   // The campaign's seven chapter trophies (shared/RaceUnlocks): one cup, the chapter's colour in its
@@ -459,6 +558,40 @@ export function addEffects(trophy, kind, tier = 4) {
       emb.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i + 20)) % 1; const a = hash(i + 30) * TAU + p * 3; const r = 0.8 + 0.6 * hash(i); emb.set(i, V(Math.cos(a) * r, 0.5 + p * 3.8, Math.sin(a) * r), 0.15 * (1 - p) + 0.05, i % 3 ? 0xff8030 : 0xffe0a0, (1 - p) * 1.2 * Math.min(1, p * 6)) })
       smoke.list.forEach((_, i) => { const p = ((t / L) + hash(i + 90)) % 1; smoke.set(i, V((hash(i) - 0.5) * 0.6, 4.0 + p * 0.8, -0.3), 1.2 + p, 0x1a0806, Math.sin(p * Math.PI) * 0.25) })
       trophy.userData.gem.emissiveIntensity = (look.gemGlow ?? 1.6) * (0.85 + 0.15 * Math.sin((t / L) * TAU * 4))
+    }
+  } else if (kind === 'abyss') {
+    // the lantern's violet flame, spirits circling up the stair as ribbons of light, motes
+    // rising out of the pit and cold mist pouring off the plinth
+    const fire = P(T.flame, up(26)), mote = P(T.star, up(36)), mist = P(T.smoke, up(16))
+    const ribs = Array.from({ length: Math.max(1, up(3)) }, () => new Ribbon(fx, 46))
+    f = (t) => {
+      fire.list.forEach((_, i) => { const p = ((t / (L / 3)) + hash(i)) % 1; const a = hash(i + 3) * TAU, r = 0.16 * (1 - p); fire.set(i, V(Math.cos(a) * r, 2.86 + p * 0.55, Math.sin(a) * r), 0.42 * (1 - p * 0.5), new THREE.Color().lerpColors(new THREE.Color(0xf0dcff), new THREE.Color(0x6a1fd8), Math.min(1, p * 1.4)), (1 - p) * 0.34 * Math.min(1, p * 8)) })
+      ribs.forEach((rb, b) => {
+        for (let i = 0; i < rb.n; i++) {
+          const u = i / (rb.n - 1), h = ((t / L) + b / ribs.length + u * 0.3) % 1
+          const a = 1.1 + h * TAU * 1.6 + b * 2.1
+          const near = Math.min(1, h * 6) * Math.min(1, (1 - h) * 6)
+          rb.set(i, V(Math.cos(a) * (1.05 - h * 0.3), 0.5 + h * 2.6, Math.sin(a) * (1.05 - h * 0.3)), 0.11 * Math.sin(u * Math.PI), i % 46 > 36 ? 0xffffff : 0x9a6bff, Math.sin(u * Math.PI) * 0.8 * near)
+        }
+        rb.update()
+      })
+      mote.list.forEach((_, i) => { const p = ((t / L) + hash(i + 20)) % 1; const a = hash(i + 30) * TAU + p * 2; const r = 0.7 + 0.7 * hash(i); mote.set(i, V(Math.cos(a) * r, 0.3 + p * 3.7, Math.sin(a) * r), 0.13, i % 3 ? 0xb58aff : 0xe8dcff, Math.sin(p * Math.PI) * 0.95) })
+      mist.list.forEach((_, i) => { const p = ((t / L) + hash(i + 40)) % 1; const a = hash(i) * TAU + p; mist.set(i, V(Math.cos(a) * (0.8 + p * 0.7), 0.22 + p * 0.15, Math.sin(a) * (0.8 + p * 0.7)), 0.9 + p * 0.8, 0x7a4fd0, Math.sin(p * Math.PI) * 0.14) })
+      trophy.userData.gem.emissiveIntensity = (look.gemGlow ?? 2) * (0.85 + 0.15 * Math.sin((t / L) * TAU * 3))
+    }
+  } else if (kind === 'endless') {
+    // light running for ever round the loop, sparks falling into the black sun, embers off the
+    // three lanterns
+    const run = [0, 1].map(() => new Ribbon(fx, 60)), fall = P(T.star, up(44)), fire = P(T.flame, 18), tw = P(T.star, up(14))
+    f = (t) => {
+      const y0 = trophy.userData.topY + Math.sin((t / L) * TAU) * 0.02
+      run.forEach((rb, b) => {
+        for (let i = 0; i < rb.n; i++) { const u = i / (rb.n - 1); const a = ((t / L) + b / 2 + u * 0.24) * TAU; const d = 1 + Math.sin(a) ** 2; rb.set(i, V(1.32 * Math.cos(a) / d, y0 + 1.39 * Math.sin(a) * Math.cos(a) / d, 0.03 - Math.sin(a) * 0.13 + 0.13), 0.06 * u, u > 0.92 ? 0xffffff : 0xffb850, u * u * 0.6) }
+        rb.update()
+      })
+      fall.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i + 20)) % 1; const a = hash(i + 30) * TAU + p * p * 3; const r = (1 - p) * (1.1 + 0.6 * hash(i)) + 0.22; fall.set(i, V(Math.cos(a) * r, y0 + Math.sin(a) * r * 0.9, 0.25 + 0.2 * hash(i + 4)), 0.15 * (1 - p) + 0.05, i % 3 ? 0xffc870 : 0x9fe0ff, Math.sin(p * Math.PI) * 0.9) })
+      fire.list.forEach((_, i) => { const k = i % 3, p = ((t / (L / 3)) + hash(i)) % 1; const a = Math.PI / 2 + k * TAU / 3 + TAU / 6; fire.set(i, V(Math.cos(a) * 0.94 + (hash(i + 2) - 0.5) * 0.08, 0.6 + p * 0.36, Math.sin(a) * 0.94), 0.26 * (1 - p * 0.6), new THREE.Color().lerpColors(new THREE.Color(0xfff0b0), new THREE.Color(0xff6a10), p), (1 - p) * 0.4 * Math.min(1, p * 8)) })
+      tw.list.forEach((_, i) => { const p = ((t / L) * 2 + hash(i + 60)) % 1; tw.set(i, V((hash(i + 61) - 0.5) * 2.6, 0.5 + hash(i + 62) * 3, (hash(i + 63) - 0.5) * 1.4), 0.22 * Math.sin(p * Math.PI), 0xfff2d0, Math.sin(p * Math.PI) * 0.8) })
     }
   } else if (kind === 'frost') {
     const flakes = P(T.flake, up(26)), mist = P(T.smoke, up(18)), tw = P(T.star, up(24))

@@ -30,6 +30,7 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local PropDetail = shared("PropDetail")
 local RoadLook = shared("RoadLook")
 
 local OldRoad = {}
@@ -106,6 +107,20 @@ local function piece(out: { Piece }, n: string, s: string, p: Vec, X: Vec, Y: Ve
 	end
 	table.insert(out, q)
 	return q
+end
+
+-- A wooden crate k x k x k, its middle at p, turned to axes X, Y: planks with corner posts and a
+-- brace across two sides (shared/PropDetail).
+local function crate(out: { Piece }, p: Vec, X: Vec, Y: Vec, k: number, c: string)
+	piece(out, "Crate", "Block", p, X, Y, k, k, k, c, "WoodPlanks")
+	local Z = cross(X, Y)
+	for _, t in PropDetail.crate(k, k, k) do
+		local q = { p[1] + X[1] * t.x + Y[1] * t.y + Z[1] * t.z, p[2] + X[2] * t.x + Y[2] * t.y + Z[2] * t.z, p[3] + X[3] * t.x + Y[3] * t.y + Z[3] * t.z }
+		local cz, sz = math.cos(t.rz), math.sin(t.rz)
+		local X2 = { X[1] * cz + Y[1] * sz, X[2] * cz + Y[2] * sz, X[3] * cz + Y[3] * sz }
+		local Y2 = { Y[1] * cz - X[1] * sz, Y[2] * cz - X[2] * sz, Y[3] * cz - X[3] * sz }
+		piece(out, t.n, "Block", q, X2, Y2, t.w, t.h, t.d, PropDetail.POST, "Wood")
+	end
 end
 
 -- ---- The tunnel's frame -------------------------------------------------------------------------
@@ -257,11 +272,21 @@ local function tunnel(out: { Piece })
 		local side = if i == 1 then 1 else -1
 		-- (Its face toward the road: the box's -X face on the right wall, +X on the left.)
 		local X = mul(C, side)
-		piece(out, "SosCabinet", "Block", at(cs, side * (H - 0.45), 3.6), X, UP, 0.9, 3.2, 2.4, "#e8792b", "SmoothPlastic", {
+		local box = at(cs, side * (H - 0.45), 3.6)
+		piece(out, "SosCabinet", "Block", box, X, UP, 0.9, 3.2, 2.4, "#e8792b", "SmoothPlastic")
+		-- Its door (a lighter panel proud of the face, the SOS on it), the handle, and a steel hood
+		-- over the top.
+		local function onFace(o: number, up: number, along: number): Vec
+			local Z = cross(X, UP)
+			return { box[1] - X[1] * o + Z[1] * along, box[2] + up - X[2] * o + Z[2] * along, box[3] - X[3] * o + Z[3] * along }
+		end
+		piece(out, "SosDoor", "Block", onFace(0.49, -0.1, 0), X, UP, 0.08, 2.8, 2.0, "#f2914a", "SmoothPlastic", {
 			text = "SOS",
 			textFace = "Left",
 			tc = "#ffffff",
 		})
+		piece(out, "SosHandle", "Block", onFace(0.57, -0.1, 0.75), X, UP, 0.12, 0.5, 0.14, DARK, "Metal")
+		piece(out, "SosHood", "Block", onFace(0.1, 1.67, 0), X, UP, 1.1, 0.14, 2.7, "#9aa1a8", "Metal")
 		piece(out, "SosLight", "Block", at(cs, side * (H - 0.35), 5.6), X, UP, 0.5, 0.5, 0.9, "#ffcf6b", "Neon")
 		piece(out, "Extinguisher", "Cylinder", at(cs + 2.2, side * (H - 0.6), 2.15), UP, mul(X, -1), 2.3, 0.8, 0.8, "#c62828", "SmoothPlastic")
 		piece(out, "ExtinguisherTop", "Block", at(cs + 2.2, side * (H - 0.6), 3.45), X, UP, 0.4, 0.4, 0.4, DARK, "Metal")
@@ -297,9 +322,9 @@ local function tunnel(out: { Piece })
 	do
 		local cs = T.len - 34
 		local c = -(H - 1.6)
-		piece(out, "Crate", "Block", at(cs, c, 2.25), C, UP, 2.5, 2.5, 2.5, "#9b7a4e", "WoodPlanks")
-		piece(out, "Crate", "Block", at(cs - 2.9, c, 2.0), turn(C, UP, 0.25), UP, 2.0, 2.0, 2.0, "#8a6a42", "WoodPlanks")
-		piece(out, "Crate", "Block", at(cs - 0.3, c, 4.4), turn(C, UP, -0.15), UP, 1.8, 1.8, 1.8, "#a5855a", "WoodPlanks")
+		crate(out, at(cs, c, 2.25), C, UP, 2.5, "#9b7a4e")
+		crate(out, at(cs - 2.9, c, 2.0), turn(C, UP, 0.25), UP, 2.0, "#8a6a42")
+		crate(out, at(cs - 0.3, c, 4.4), turn(C, UP, -0.15), UP, 1.8, "#a5855a")
 		piece(out, "Drum", "Cylinder", at(cs + 3.0, c + 0.2, 2.6), UP, C, 3.2, 2.1, 2.1, "#2f5d8a", "CorrodedMetal")
 	end
 end
