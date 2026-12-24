@@ -140,6 +140,8 @@ require(script.Bunker).start()
 -- Mango Key, the tropical island out past Meridian: the Sunbird ferry from the Seaport and back,
 -- the moored ship at Port Sol, and the island's always-summer look while you're there (client/Island).
 require(script.Island).start()
+-- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
+require(script.IslandLife).start()
 -- The jungle treehouse's zipline down to the beach on Mango Key (client/Zipline).
 require(script.Zipline).start()
 require(script.TownSquare).start()

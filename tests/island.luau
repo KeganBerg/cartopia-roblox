@@ -21,6 +21,7 @@ return function(test)
 	local Jungle = require("../src/shared/IslandJungle")
 	local Cover = require("../src/shared/IslandCover")
 	local Sites = require("../src/shared/IslandSites")
+	local Traffic = require("../src/shared/IslandTraffic")
 
 	local LODS = { near = true, mid = true, both = true, fine = true }
 	local SHAPES = { Block = true, Wedge = true, Cylinder = true, Ball = true, Egg = true, Truss = true }
@@ -1388,5 +1389,151 @@ return function(test)
 		local foot = base.y - base.w / 2 -- (the base is a standing cylinder: its height is w)
 		assert(lantern.y - foot > 85, `Port Sol's light is only {lantern.y - foot} studs up`)
 		assert(math.abs(door.h - 8) < 0.01 and window.h < 3, "the lighthouse's door and windows aren't player size")
+	end)
+
+	test("island: the Coast Road's traffic keeps its lanes, its gaps and moving, for a quarter of an hour", function()
+		local L = Traffic.LENGTH
+		for _, phone in { false, true } do
+			local cars = Traffic.fleet(phone, 5)
+			assert(#cars >= (if phone then 8 else 14), `only {#cars} vehicles`)
+			local kinds = {}
+			for _, c in cars do
+				kinds[c.kind.kind] = true
+			end
+			for _, k in { "car", "tuktuk", "bus", "scooter" } do
+				assert(kinds[k], `no {k} in the {if phone then "phone" else "full"} fleet`)
+			end
+			local dt = 1 / 30
+			local went = {}
+			local passes = 0
+			local passing = {}
+			local blocks = {}
+			for step = 1, 30 * 900 do
+				-- Now and then a player stands on the road in front of someone (where it's clear).
+				if step % (30 * 40) == 0 then
+					local c = cars[(step // (30 * 40)) % #cars + 1]
+					local bs = (c.s + c.dir * 200) % L
+					local free = true
+					for _, o in cars do
+						local d = Traffic.ahead(o.s, bs, o.dir)
+						if (d < 90 and math.abs(o.lat - c.lat) < 8) or math.min(d, L - d) < 20 then
+							free = false
+						end
+					end
+					blocks = if free then { { s = bs, lat = c.lat, half = 4 } } else {}
+				elseif step % (30 * 40) == 30 * 25 then
+					blocks = {}
+				end
+				local before = {}
+				for i, c in cars do
+					before[i] = c.s
+				end
+				Traffic.step(cars, blocks, dt)
+				for i, a in cars do
+					went[i] = (went[i] or 0) + math.min(Traffic.ahead(before[i], a.s, a.dir), 50)
+					if a.pass and not passing[i] then
+						passes += 1
+					end
+					passing[i] = a.pass ~= nil
+					assert(math.abs(a.lat) <= Island.ROAD_HALF - 2.5, `a {a.kind.kind} is off the asphalt ({a.lat})`)
+					assert(a.v >= 0 and a.v <= a.cruise + 7, `a {a.kind.kind} is doing {a.v}`)
+					for j, b in cars do
+						if i < j and math.abs(a.lat - b.lat) < 3 then
+							local d = Traffic.ahead(a.s, b.s, 1)
+							d = math.min(d, L - d)
+							assert(d - a.half - b.half > 0, `a {a.kind.kind} and a {b.kind.kind} ran into each other after {step // 30} s`)
+						end
+					end
+					for _, b in blocks do
+						if math.abs(a.lat - b.lat) < 3.5 then
+							local d = Traffic.ahead(a.s, b.s, 1)
+							assert(math.min(d, L - d) - a.half - b.half > 0, `a {a.kind.kind} drove into a player on the road`)
+						end
+					end
+				end
+			end
+			for i, c in cars do
+				assert(went[i] > L / 2, `a {c.kind.kind} only went {math.floor(went[i])} studs in 15 minutes`)
+			end
+			assert(passes > 5, `only {passes} passes in 15 minutes`)
+		end
+	end)
+
+	test("island: the traffic stops for a player on the road, then swings round them", function()
+		local cars = Traffic.fleet(true, 3)
+		local c = cars[1]
+		-- (Just this one, at its cruise, a player 120 studs ahead in its lane.)
+		local solo = { c }
+		c.v = c.cruise
+		local b = { s = (c.s + c.dir * 120) % Traffic.LENGTH, lat = c.lat, half = 2.5 }
+		local stopped, round = false, false
+		for _ = 1, 30 * 20 do
+			Traffic.step(solo, { b }, 1 / 30)
+			local gap = Traffic.ahead(c.s, b.s, c.dir)
+			if gap < Traffic.LENGTH / 2 and math.abs(c.lat - b.lat) < 3.5 then
+				assert(gap - c.half - b.half > 1, "it drove into the player")
+			end
+			if c.v < 0.5 and not c.round then
+				stopped = true
+			end
+			if c.round then
+				round = true
+			end
+		end
+		assert(stopped and round, `stopped {stopped}, went round {round}`)
+		assert(Traffic.ahead(b.s, c.s, c.dir) < Traffic.LENGTH / 2, "it never got past the player")
+		assert(math.abs(c.lat - Traffic.laneOf(c.dir)) < 0.01, "it didn't pull back into its own lane")
+	end)
+
+	test("island: the tuk-tuks and the Port Sol bus are detailed, whole vehicles with wheels on the road", function()
+		for _, k in Traffic.FLEET do
+			local pieces = Traffic.pieces(k, k.colors[1])
+			if not pieces then
+				continue
+			end
+			sane(k.kind, pieces)
+			local n = count(pieces)
+			assert(n >= (if k.kind == "bus" then 70 else 50), `the {k.kind} has only {n} pieces`)
+			-- Its tyres touch the road (y = 0) and nothing is under it.
+			local tyres = 0
+			for _, p in pieces do
+				local r = math.max(p.h, p.d) / 2
+				local lo = p.y - (if p.s == "Cylinder" and not p.rz and not p.ry then r else p.h / 2)
+				assert(lo > -0.05, `the {k.kind}'s {p.n} is under the road`)
+				if string.match(p.n, "Tyre$") and not string.match(p.n, "Spare") then
+					tyres += 1
+					assert(math.abs(p.y - r) < 0.01, `the {k.kind}'s {p.n} isn't on the road`)
+				end
+			end
+			assert(tyres == (if k.kind == "tuktuk" then 3 else 4), `the {k.kind} has {tyres} wheels`)
+			-- One whole vehicle: every piece touches the rest (boxes about each, a little slack).
+			local function boxOf(p)
+				local r = math.sqrt(p.w * p.w + p.h * p.h + p.d * p.d) / 2
+				local turned = (p.ry and p.ry ~= 0) or (p.rx and p.rx ~= 0) or (p.rz and p.rz ~= 0)
+				local hw, hh, hd = p.w / 2, p.h / 2, p.d / 2
+				if turned then
+					hw, hh, hd = r, r, r
+				end
+				return { p.u - hw, p.y - hh, p.v - hd, p.u + hw, p.y + hh, p.v + hd }
+			end
+			local boxes = {}
+			for _, p in pieces do
+				table.insert(boxes, boxOf(p))
+			end
+			local seen, stack = { [1] = true }, { 1 }
+			while #stack > 0 do
+				local a = boxes[table.remove(stack)]
+				for j, b in boxes do
+					if not seen[j] and a[1] <= b[4] + 0.06 and b[1] <= a[4] + 0.06 and a[2] <= b[5] + 0.06 and b[2] <= a[5] + 0.06 and a[3] <= b[6] + 0.06 and b[3] <= a[6] + 0.06 then
+						seen[j] = true
+						table.insert(stack, j)
+					end
+				end
+			end
+			for j, p in pieces do
+				assert(seen[j], `the {k.kind}'s {p.n} is floating loose`)
+			end
+			assert(Traffic.SEATS[k.kind], `the {k.kind} has no driver's seat`)
+		end
 	end)
 end

@@ -2358,6 +2358,18 @@ function WorldLife.everydayCar(seed: number): (Model?, CarDetail.Detail?)
 	return carModel(def.id, def.colors[seed % #def.colors + 1])
 end
 
+-- A car model (id) as the traffic draws one, painted `color` (client/IslandLife's island traffic),
+-- with its detail tracker; and a motorbike's helmeted rider and how they sit (bikes "bike:<id>").
+function WorldLife.trafficCar(id: string, color: string?): (Model?, CarDetail.Detail?)
+	return carModel(id, color)
+end
+function WorldLife.bikeSeat(body: string): Seat?
+	return SEATS[body]
+end
+function WorldLife.rider(color: string): any
+	return makeRider(color)
+end
+
 function WorldLife.modelOf(uid: string): Model?
 	local c = byUid[uid]
 	return c and c.model
