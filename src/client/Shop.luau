@@ -139,7 +139,9 @@ function Shop.open(ctx: any, focus: string?): Instance
 
 	local grid = Ui.scroller({ Name = "Grid", Position = UDim2.new(0, -6, 0, 116), Size = UDim2.new(1, 12, 1, -116), Parent = body })
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 18), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 12), Parent = grid })
-	local gridLayout = Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, 280), CellPadding = UDim2.fromOffset(10, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+	-- (Wide gaps: each card's outline and drop shadow draw outside its cell, and ribbons sit 12 above
+	-- the card, so 10/16 left neighbouring cards touching, worst on phones.)
+	local gridLayout = Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -12, 0, 280), CellPadding = UDim2.fromOffset(16, 26), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 	-- The Upgrades tab stacks sections (its cards, then the maxed ones under a heading).
 	local listLayout = Ui.new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
@@ -177,9 +179,25 @@ function Shop.open(ctx: any, focus: string?): Instance
 			local rank = if owned then 3 elseif locked then 2 elseif broke then 1 else 0
 			table.insert(rows, { b = b, sale = sale, locked = locked, broke = broke, brokeGems = brokeGems, owned = owned, rank = rank })
 		end
+		-- Coins one fuel buys from a business's job: fuel is what limits a town's income, so this is the
+		-- number that says which shop earns more. The best one open to the player gets a ribbon.
+		local function perFuel(b: any): number?
+			if not b.jobSeconds or not b.payout or b.kind == "obstacle" then
+				return nil
+			end
+			return math.floor(b.payout / math.max(1, b.fuelCost or 1) + 0.5)
+		end
+		local bestId, bestPay = nil, 0
+		for _, r in rows do
+			local p = perFuel(r.b)
+			if p and not r.locked and not r.owned and p > bestPay then
+				bestId, bestPay = r.b.id, p
+			end
+		end
 		table.sort(rows, function(x, y)
-			local fx = if x.rank < 2 then featureRank(x.b) else 0
-			local fy = if y.rank < 2 then featureRank(y.b) else 0
+			-- (The BEST PAY card comes after Rusty's START HERE and before the ★ NEW ones.)
+			local fx = if x.b.id == bestId then 1.5 elseif x.rank < 2 then featureRank(x.b) else 0
+			local fy = if y.b.id == bestId then 1.5 elseif y.rank < 2 then featureRank(y.b) else 0
 			if fx ~= fy then
 				return fx > fy
 			end
@@ -220,6 +238,8 @@ function Shop.open(ctx: any, focus: string?): Instance
 			end
 			if r.sale.deal and not r.locked then
 				ribbon(face, "DEAL", { "#ff5252", "#d50000" })
+			elseif b.id == bestId and not highlight and not feature then
+				ribbon(face, "⛽ BEST PAY", { "#43c463", "#1e9e45" })
 			end
 			Ui.text({ Text = b.name, TextSize = 17, TextColor3 = if dim then Color3.fromHex("#5b6475") else LINE, TextWrapped = true, Position = UDim2.fromOffset(6, 125), Size = UDim2.new(1, -12, 0, 38), Parent = face })
 			local chips = Ui.new("Frame", { Position = UDim2.fromOffset(4, 167), Size = UDim2.new(1, -8, 0, 22), BackgroundTransparency = 1, Parent = face }, {
@@ -237,8 +257,18 @@ function Shop.open(ctx: any, focus: string?): Instance
 			if b.fuelCap then
 				chip(chips, 5, `⛽+{b.fuelCap}`, "#e3f6e4", "#1d6b22")
 			end
+			local pay = perFuel(b)
+			if pay then
+				local row = Ui.new("Frame", { Name = "PerFuel", Position = UDim2.fromOffset(4, 193), Size = UDim2.new(1, -8, 0, 22), BackgroundTransparency = 1, Parent = face }, {
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+				local best = b.id == bestId
+				chip(row, 1, `💰{Ui.commas(pay)} per ⛽`, if grey then "#eef1f4" elseif best then "#d9f5df" else "#fff2c2", if grey then "#7d8894" elseif best then "#1d6b22" else "#7a5200")
+			end
 			if highlight or feature then
-				Ui.text({ Text = `✨ {capital(data.FEATURES[b.id])}`, Body = true, TextSize = 12, TextColor3 = Color3.fromHex("#5e35b1"), TextWrapped = true, Position = UDim2.fromOffset(8, 193), Size = UDim2.new(1, -16, 0, 32), Parent = face })
+				-- Under the coins-per-fuel chip when there is one, on one line.
+				local top = if pay then 218 else 193
+				Ui.text({ Text = `✨ {capital(data.FEATURES[b.id])}`, Body = true, TextSize = if pay then 11 else 12, TextColor3 = Color3.fromHex("#5e35b1"), TextWrapped = pay == nil, Position = UDim2.fromOffset(6, top), Size = UDim2.new(1, -12, 0, if pay then 14 else 32), Parent = face })
 			end
 			local label, kind
 			if r.owned then
@@ -275,11 +305,11 @@ function Shop.open(ctx: any, focus: string?): Instance
 
 	-- Upgrades: a card per building or merged block (🧩×k, its price ×k) with its next upgrade,
 	-- cheapest first; identical ones stack on one card (×n), and maxed ones sit together at the
-	-- bottom under "⭐ Max · n" (ShopUpgrades in ui/Upgrade.tsx).
+	-- bottom under "⭐ Max ×n" (ShopUpgrades in ui/Upgrade.tsx).
 	local function section(order: number, count: number, cols: number, cellH: number): Frame
 		local rows = math.ceil(count / cols)
-		local f = Ui.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rows * cellH + (rows - 1) * 16), Parent = grid })
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -8, 0, cellH), CellPadding = UDim2.fromOffset(10, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
+		local f = Ui.new("Frame", { LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rows * cellH + (rows - 1) * 26), Parent = grid })
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(16 * (cols - 1) / cols), 0, cellH), CellPadding = UDim2.fromOffset(16, 26), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
 		return f
 	end
 
@@ -398,7 +428,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			end
 		end
 		if #maxed > 0 then
-			Ui.text({ Text = `⭐ Max · {maxCount}`, TextSize = 18, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Position = UDim2.fromOffset(2, 0), Size = UDim2.new(1, -4, 0, 24), Parent = grid })
+			Ui.text({ Text = `⭐ Max ×{maxCount}`, TextSize = 18, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Position = UDim2.fromOffset(2, 0), Size = UDim2.new(1, -4, 0, 24), Parent = grid })
 			local sec = section(3, #maxed, 5, 156)
 			for i, u in maxed do
 				local _, face = cell(sec, i, u)

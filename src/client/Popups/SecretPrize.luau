@@ -45,6 +45,7 @@ SecretPrize.EMOJI = {
 	lamplight = "🏮",
 	taillights = "🏁",
 	abyssal = "🕳️",
+	wayfinder = "🧭",
 	towncrown = "👑",
 	ev_fireworks = "🎆",
 } :: { [string]: string }

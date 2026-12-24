@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
+local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local Remote = require(script.Parent.Remote)
 local LiveDuels = require(script.Parent.LiveDuels)
 local Exploring = require(script.Parent.Exploring)
@@ -979,7 +980,7 @@ function Hud.start()
 			elseif gpIn <= 600 then
 				text = `GP {HubEvents.clock(gpIn)}`
 			elseif s.cars and #s.cars > 0 and (s.fuel or 0) < data.RACE_FUEL then
-				local every = data.fuelRegenSeconds(s.level)
+				local every = TownFuel.regenSeconds(s)
 				local wait = math.max(0, every - math.floor((now() - (s.fuelUpdatedAt or now())) / 1000))
 				text, look = `⛽ {HubEvents.clock(wait + every * math.max(0, data.RACE_FUEL - (s.fuel or 0) - 1))}`, "navy"
 			elseif s.cars and #s.cars > 0 and (s.tutorial or 99) >= 99 and Daily.due(s) then
@@ -1320,10 +1321,10 @@ function Hud.start()
 		fuelFill.Visible = s.fuel > 0
 		Ui.setText(fuelText, `{Ui.compact(s.fuel)}/{Ui.compact(cap)}`)
 		if s.fuel >= cap then
-			Ui.setText(fuelSub, `Fuel full, {data.fuelPerMin(s.level)}/min`)
+			Ui.setText(fuelSub, `Fuel full, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		else
-			local wait = math.max(0, data.fuelRegenSeconds(s.level) - math.floor((now() - s.fuelUpdatedAt) / 1000))
-			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s, {data.fuelPerMin(s.level)}/min`)
+			local wait = math.max(0, TownFuel.regenSeconds(s) - math.floor((now() - s.fuelUpdatedAt) / 1000))
+			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		end
 		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do
