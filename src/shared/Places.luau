@@ -120,6 +120,9 @@ local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Rac
 
 -- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
 -- stop before the suburbs it's part of.
+Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Meridian rank)
+Places.TAXI_NEAR = 45
+
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
 	-- on the hub's own).
@@ -139,6 +142,11 @@ Places.LIST = {
 	{ id = "seaport", name = "Seaport", sub = "The harbour, the lighthouse, fish and chowder", icon = "⚓", x = spX, z = spZ, warp = true, pin = false },
 	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
+	-- Sal's Cabs, the taxi rank outside the Lollipop Lodge (shared/Jobs.ranks, where shifts start):
+	-- a banner as you walk up and a Warp row once Meridian's found; no pin (it would sit on
+	-- Meridian's). (Its spot by number: working it out takes the city's shops, too slow here;
+	-- tests/jobs checks it against the rank.)
+	{ id = "taxi", name = "Sal's Cabs", sub = "Taxi shifts: drive riders round the city for coins", icon = "🚕", x = Places.TAXI_X, z = Places.TAXI_Z, warp = true, pin = false },
 	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
 	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
 	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
@@ -194,6 +202,9 @@ end
 local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	motorrow = function(x, z, m)
 		return MotorRow.inside(x, z, m)
+	end,
+	taxi = function(x, z, m)
+		return (x - Places.TAXI_X) ^ 2 + (z - Places.TAXI_Z) ^ 2 <= (Places.TAXI_NEAR + m) ^ 2
 	end,
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
@@ -334,6 +345,15 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Metro.toWorld(u, v)
 		local x2, z2 = Metro.toWorld(u - 10, v)
 		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "taxi" then
+		-- On the street outside Sal's Cabs, in the lane by the rank, 70 studs short of its kerb
+		-- spot, heading for it (the rank on the right).
+		local r = shared("Jobs").ranks()[1]
+		if r then
+			local ox, oz = math.sin(r.yaw), math.cos(r.yaw)
+			local dx, dz = -oz, ox
+			return { x = r.cx - dx * 70, y = r.cy, z = r.cz - dz * 70, dx = dx, dz = dz }
+		end
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).

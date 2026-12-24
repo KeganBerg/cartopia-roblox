@@ -190,6 +190,8 @@ local function goTo(ctx: any, stat: string, def: string?)
 		warpThen(ctx, "place:stuntpark", "the Stunt Park", "🛹 Chain jumps, flips and drifts for 2,500+ points. Start with the Kicker ahead!")
 	elseif stat == "soccerGoals" then
 		warpThen(ctx, "place:soccer", "Car Soccer", "⚽ Drive onto a side's pad by a gate to join a match, then knock the ball in.")
+	elseif stat == "taxiFares" then
+		warpThen(ctx, "place:taxi", "Sal's Cabs", "🚕 Walk up to the TAXI sign by the hotel and start a shift.")
 	elseif stat == "hubEvents" then
 		warpThen(ctx, "hub", "the Hub", "🎉 Hub events every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
 	else
