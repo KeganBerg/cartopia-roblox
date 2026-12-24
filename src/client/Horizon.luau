@@ -846,6 +846,7 @@ function Horizon.start()
 		local city = Horizon.city(origin, workspace, reach ~= nil)
 		local t = 0
 		local me = game:GetService("Players").LocalPlayer
+		local awayFolders: { [string]: Instance } = {}
 		RunService.RenderStepped:Connect(function(dt)
 			t += dt
 			move(dt, t)
@@ -854,11 +855,24 @@ function Horizon.start()
 			-- its flat meadow frame and lakes lie ~9-15 studs over the tunnels' floor out there and
 			-- cut white sheets through the lift room and the flood gate (2026-12-21 Studio check),
 			-- and nothing of it can be seen from underground anyway.
+			-- Out on Mango Key (client/Island sets OnIsland) the mainland is out of sight over the sea's
+			-- horizon: its far land, the skyline and the wind farm and balloons go while you're there.
+			local island = me ~= nil and me:GetAttribute("OnIsland") == true
 			local l = land
 			if l then
-				local want = if me and me:GetAttribute("ExploringSewer") then nil else workspace
+				local want = if me and (me:GetAttribute("ExploringSewer") or island) then nil else workspace
 				if l.Parent ~= want then
 					l.Parent = want
+				end
+			end
+			for _, name in { "HorizonCity", "HorizonMovers" } do
+				local f = if island then workspace:FindFirstChild(name) else awayFolders[name]
+				if island and f then
+					awayFolders[name] = f
+					f.Parent = nil
+				elseif not island and f then
+					f.Parent = workspace
+					awayFolders[name] = nil
 				end
 			end
 			farTrees(land, dt)

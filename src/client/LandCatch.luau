@@ -28,6 +28,8 @@ local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
 local Bunker = require(Shared:WaitForChild("Bunker")) :: any
+local Island = require(Shared:WaitForChild("Island")) :: any
+local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 
 local LandCatch = {}
 
@@ -63,17 +65,35 @@ function LandCatch.start()
 	local rays = RaycastParams.new()
 	rays.FilterType = Enum.RaycastFilterType.Exclude
 	rays.IgnoreWater = false
+	-- Mango Key's ground at (x, z) (shared/Island; its Terrain is written by server/Island), or
+	-- Port Sol's pier's deck on it; nil off the island's box.
+	local function islandGround(x: number, z: number): number?
+		if not Island.inBox(x, z) then
+			return nil
+		end
+		if IslandTown.onPier(x, z) then
+			return IslandTown.FLOOR
+		end
+		return Island.sample(x, z).h
+	end
 	-- Holds the character up at (x, ground g, z) if nothing solid is under it down to under g.
 	local function holdUp(character: Model, x: number, feet: number, z: number)
+		local ig = islandGround(x, z)
 		local m = math.max(math.abs(x), math.abs(z))
 		-- (Out in Meridian's suburbs, past the world's edge, their ground: shared/MetroEdge.)
 		local suburbs = m > Land.REACH and MetroEdge.reachable(x, z)
 		-- (Nor in the Hollow Peak Tunnel, under the mountain: its floor is under the land's top.)
-		if not suburbs and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) or Land.inTunnel(x, feet, z, 2)) then
+		if ig then
+			-- (Out at sea there's nothing to hold up: the sea's rescue below has it.)
+			if ig < Island.WATER then
+				park()
+				return
+			end
+		elseif not suburbs and (m < Land.INNER or m > Land.REACH or Land.underBridge(x, z) or Metro.inside(x, z) or Land.inTunnel(x, feet, z, 2)) then
 			park()
 			return
 		end
-		local g = if suburbs then MetroEdge.sample(x, z).h else Land.sample(x, z).h
+		local g = if ig then ig elseif suburbs then MetroEdge.sample(x, z).h else Land.sample(x, z).h
 		if feet > g + 25 or feet < g - 1.5 then
 			-- High in the air (it'll come down onto the floor if it's still needed), or already
 			-- under the ground (the catch below stands it back up).
@@ -157,6 +177,29 @@ function LandCatch.start()
 		local edgeDown, ey = MetroEdge.fallen(p.X, feet, p.Z)
 		if edgeDown then
 			down, g = true, ey
+		end
+		-- On Mango Key: under its ground, back on top; sunk in the sea off its shore, back on the
+		-- Coast Road at its nearest point, facing along it.
+		local ig = islandGround(p.X, p.Z)
+		if ig then
+			if ig >= Island.WATER and feet < ig - 6 then
+				down, g = true, ig
+			elseif ig < Island.WATER and feet < Island.WATER - 5 then
+				local best, bestD = nil, math.huge
+				for _, q in Island.ROAD do
+					local d = (q.x - p.X) ^ 2 + (q.z - p.Z) ^ 2
+					if d < bestD then
+						best, bestD = q, d
+					end
+				end
+				if best then
+					local at = Vector3.new(best.x, best.y + humanoid.HipHeight + root.Size.Y / 2 + 1, best.z)
+					character:PivotTo(CFrame.lookAt(at, at + Vector3.new(best.tx, 0, best.tz)))
+					root.AssemblyLinearVelocity = Vector3.zero
+					root.AssemblyAngularVelocity = Vector3.zero
+					return
+				end
+			end
 		end
 		if down then
 			local top = g

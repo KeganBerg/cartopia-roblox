@@ -14,7 +14,8 @@
 --
 -- DayNight owns the light and sets it every frame; this nudges what it set, every frame,
 -- from what DayNight last wrote (see `nudge`), so the two never fight or compound. The skybox and
--- horizon are not touched. During a race (DayNight.raceFog) or indoors (DayNight.indoor, the
+-- horizon are not touched. On Mango Key (DayNight.tropic: always sunny there) it stands down too.
+-- During a race (DayNight.raceFog) or indoors (DayNight.indoor, the
 -- Crate Depot) the town's weather stands down.
 --
 -- Cost: three invisible parts (the sky box, the ground plate and a fixed anchor) carry every
@@ -894,7 +895,7 @@ function TownWeather.step(now: number, t: number)
 	if not cam then
 		return
 	end
-	if DayNight.raceFog ~= nil or DayNight.indoor ~= nil then
+	if DayNight.raceFog ~= nil or DayNight.indoor ~= nil or DayNight.tropic then
 		-- A race brings its own sky, and the Crate Depot is a closed room: put the town's light
 		-- back and stop drawing. (Indoors it kept nudging the depot's light: under cloud or snow
 		-- the room went dim and grey, and snow fell inside.)

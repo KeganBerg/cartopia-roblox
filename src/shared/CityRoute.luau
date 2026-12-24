@@ -29,6 +29,7 @@ local Metro = shared("Metro")
 local Raceway = shared("Raceway")
 local Arena = shared("Arena")
 local CityServices = shared("CityServices")
+local Harbour = shared("Harbour")
 
 local CityRoute = {}
 
@@ -134,6 +135,14 @@ function CityRoute.places(): { Place }
 	-- Meridian Arena: its pin on the court's middle, its stop on Meridian Ave by the plaza's walk.
 	local ax, az = Arena.toWorld(0, 0)
 	add("arena", "Meridian Arena", "🏀", "arena", ax, az, 0, Arena.V)
+	-- The Seaport's ferry to Mango Key (shared/Harbour's terminal, shared/Ferry): its pin on the
+	-- terminal, its stop on the street outside its ticket window (where the ferry lets you off back).
+	do
+		local hu, hv = Metro.harbourBlock()
+		local T, off = Harbour.TERMINAL, Harbour.ARRIVE
+		local fx, fz = Metro.toWorld(hu + T.u, hv + T.v)
+		add("ferry", "Ferry to Mango Key", "⛴️", "ferry", fx, fz, hu + off.u, hv + off.v)
+	end
 	-- The city's services: the street their fronts face. (The police station, post office and bus
 	-- depot stand too close to these for a pin each on the map.)
 	local CIVIC = { cityhall = { "City Hall", "🏛️" }, hospital = { "Hospital", "🏥" }, firehouse = { "Fire Station", "🚒" } }
