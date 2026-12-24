@@ -15,6 +15,8 @@ local ColourPicker = require(script.Parent.ColourPicker)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Kit = require(script.Parent.GarageKit)
+local Story = require(ReplicatedStorage.Shared.Story) :: any
+local Quests = require(ReplicatedStorage.Shared.SideQuests) :: any
 
 local PaintShop = {}
 
@@ -85,7 +87,19 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 	local gate = store.gateLevel(s)
 	local tier = mastery.carClassTier(s.mastery, car.model)
 	local now = Paint.jobOf(car)
+	-- The story's own colours (shared/Story.PAINTS: Cruz Orange), open once their chapter's done.
+	local storyBy: { [string]: any } = {}
+	for _, p in Story.PAINTS do
+		storyBy[p.color] = p
+	end
+	local function storyOpen(p: any): boolean
+		local progress = Quests.decode(game:GetService("Players").LocalPlayer:GetAttribute("SideQuests") :: any)
+		return Story.chapterDone(p.chapter, progress)
+	end
 	local function open(color: string): boolean
+		if storyBy[color] then
+			return color == now.color or storyOpen(storyBy[color])
+		end
 		return color == now.color or paintRivals.paintOpen(s, color)
 	end
 	local function pick(p: { [string]: any })
@@ -111,7 +125,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 			table.insert(bits, data.finishDef(job.finish).name)
 		end
 		if job.color ~= now.color then
-			table.insert(bits, if paintBy[job.color] then paintBy[job.color].name else "Custom colour")
+			table.insert(bits, if paintBy[job.color] then paintBy[job.color].name elseif storyBy[job.color] then storyBy[job.color].name else "Custom colour")
 		end
 		if job.stripe ~= now.stripe then
 			table.insert(bits, if job.stripe then "stripes" else "no stripes")
@@ -119,7 +133,7 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 		local bar, go = Kit.tryBar(body, table.concat(bits, " · "), function()
 			setJob(nil)
 		end)
-		local lockedBy = if open(job.color) then nil else paintRivals.rivalForPaint(job.color)
+		local lockedBy = if open(job.color) or storyBy[job.color] then nil else paintRivals.rivalForPaint(job.color)
 		local _shadow, button
 		if lockedBy then
 			-- Won by beating a paint rival: a flag and the rival's first name.
@@ -131,7 +145,8 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 		elseif not open(job.color) then
 			local p = paintBy[job.color]
 			_shadow, button = Kit.button(go, "navy", { { kind = "lock" } }, function()
-				ctx.toast(if p and p.earn then `{p.name}: {paintRivals.earnHint(job.color)}` else "That colour is locked")
+				local sp = storyBy[job.color]
+				ctx.toast(if sp then `{sp.name}: finish Chapter {sp.chapter} of the story` elseif p and p.earn then `{p.name}: {paintRivals.earnHint(job.color)}` else "That colour is locked")
 			end, 18)
 		else
 			local cost = store.paintPrice(s, car, job)
@@ -210,11 +225,25 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 			Kit.lockBadge(d)
 		end
 	end
+	-- The story's colours after the chart (Cruz Orange: Chapter 1's prize).
+	for i, p in Story.PAINTS do
+		local locked = not open(p.color)
+		local d = dot(dots, #data.PAINTS + i, p.color, Paint.color(p.color, job.finish), p.color == job.color, true, function()
+			pick({ color = p.color })
+		end)
+		sheen(d, job.finish or "gloss")
+		if locked and p.color ~= job.color then
+			d.BackgroundTransparency = 0.35
+		end
+		if locked then
+			Kit.lockBadge(d)
+		end
+	end
 	-- Custom Colour at the end of the row: any colour, once won.
-	ColourPicker.draw(dots, #data.PAINTS + 1, body, 6, {
+	ColourPicker.draw(dots, #data.PAINTS + #Story.PAINTS + 1, body, 6, {
 		key = "paint",
 		color = job.color,
-		custom = paintBy[job.color] == nil,
+		custom = paintBy[job.color] == nil and storyBy[job.color] == nil,
 		onPick = function(c: string)
 			pick({ color = c })
 		end,

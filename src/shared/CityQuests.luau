@@ -135,6 +135,9 @@ function pick(from: Stand, kind: string, district: string?, want: number, used: 
 	return best
 end
 
+-- (For shared/Story's errands too.)
+CityQuests.pick = pick
+
 -- The business of a kind nearest (u, v) in the city's frame.
 local function nearest(kind: string, u: number, v: number): any
 	local best, bestD = nil, math.huge

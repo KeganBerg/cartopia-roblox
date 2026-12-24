@@ -122,6 +122,10 @@ require(script.Reserve).start()
 -- The Phantom of the Highway: the pale car at night, its midnight races and its car (client/Phantom,
 -- shared/Phantom).
 require(script.Phantom).start()
+-- The story, "Meridian Nights": its cast, the GPS to each mission and the Kings on your tail
+-- (client/Story); its street races (client/StoryRace).
+require(script.Story).start()
+require(script.StoryRace).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()

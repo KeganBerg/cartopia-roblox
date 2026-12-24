@@ -13,7 +13,8 @@ return function(test)
 		-- (The Rooftop Run's and the Sky Climb's steps are on the course itself: shared/SkyRun.)
 		local SKIP = { sewer = true, icecave = true, cata1 = true, cata2 = true, cata3 = true, cata4 = true, rooftop = true, skyclimb = true, skyframe = true, funland = true, cove = true } -- (Funland: the park itself, tests/themepark)
 		for _, q in SideQuests.LIST do
-			if SKIP[q.id] then
+			-- (The story's missions: their people are client/Story's, their spots the streets: tests/story.)
+			if SKIP[q.id] or q.story then
 				continue
 			end
 			for k, s in q.steps do
