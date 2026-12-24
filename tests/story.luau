@@ -110,7 +110,7 @@ end
 return function(test)
 	test("story: the chapters' missions, four each, each opening once the one before is done", function()
 		local list = Story.quests()
-		assert(#list == 12, `{#list} missions`)
+		assert(#list >= 16 and #list % 4 == 0, `{#list} missions`)
 		local ids = {}
 		for k, q in list do
 			assert(not ids[q.id], `{q.id} twice`)
@@ -153,12 +153,14 @@ return function(test)
 
 	test("story: every spot is in Meridian, Maya and Jett on the sidewalk, the timed runs fair", function()
 		for _, q in Story.quests() do
-			assert(inCity(q.giver.x, q.giver.z) or Sewer.inside(q.giver.x, q.giver.y + 2, q.giver.z), `{q.id}'s giver is out of the city`)
+			-- (A race out of the city's streets, the Old Road, is where the STORY card's GO warps you.)
+			local away = q.race ~= nil and SR.byId[q.race].where ~= nil
+			assert(away or inCity(q.giver.x, q.giver.z) or Sewer.inside(q.giver.x, q.giver.y + 2, q.giver.z), `{q.id}'s giver is out of the city`)
 			for k, st in q.steps do
-				assert(inCity(st.x, st.z) or Sewer.inside(st.x, st.y + 2, st.z), `{q.id} step {k} is out of the city`)
+				assert(away or inCity(st.x, st.z) or Sewer.inside(st.x, st.y + 2, st.z), `{q.id} step {k} is out of the city`)
 				if st.timed then
-					-- (Following the Kings' truck takes as long as its drive.)
-					local most = if st.truck then 200 else 120
+					-- (Following the Kings' truck, racing the fire truck, chasing a car: as long as their drive.)
+					local most = if st.truck or st.driver then 200 else 120
 					assert(st.timed >= 30 and st.timed <= most, `{q.id} step {k}: {st.timed} s`)
 					assert(st.needs == `Leg:{q.id}` and st.late and st.restart == "giver", `{q.id} step {k}'s clock`)
 				end
@@ -288,12 +290,22 @@ return function(test)
 		sq:load(1)
 		local p = sq.progress[1]
 		local legs = {}
+		local driving = true
 		local function at(x, y, z)
-			return sq:touch(1, x, z, y + 3, Server.flags(p, false, false, false, false, sq.state[1], { on = false, id = 1 }, legs))
+			local f = Server.flags(p, false, false, false, false, sq.state[1], { on = false, id = 1 }, legs)
+			f.Driving = driving
+			return sq:touch(1, x, z, y + 3, f)
 		end
 		local list = Story.quests()
 		for _, q in list do
 			local g = q.giver
+			-- (One that starts in your car doesn't start on foot: play-test 3, the getaway's clock.)
+			if q.driving then
+				driving = false
+				at(g.x, g.y, g.z)
+				assert((p[q.id] or 0) == 0, `{q.id} started on foot`)
+				driving = true
+			end
 			at(g.x, g.y, g.z)
 			assert(p[q.id] == 1, `{q.id} didn't start ({p[q.id]})`)
 			legs[q.id] = true
@@ -314,8 +326,12 @@ return function(test)
 			end
 			assert(p[q.id] == Quests.DONE, `{q.id} on {p[q.id]}`)
 		end
-		assert(#paid == 12 and paid[4] == "story1d" and paid[8] == "story2d" and paid[12] == "story3d", `paid {table.concat(paid, ",")}`)
-		assert(Story.chapterDone(1, p) and Story.chapterDone(2, p) and Story.chapterDone(3, p) and Story.next(p) == nil, "Chapters 1 to 3 done")
+		assert(#paid == #list, `paid {table.concat(paid, ",")}`)
+		for n = 1, #list // 4 do
+			assert(paid[n * 4] == `story{n}d`, `chapter {n} ends on {paid[n * 4]}`)
+			assert(Story.chapterDone(n, p), `Chapter {n} done`)
+		end
+		assert(Story.next(p) == nil, "every chapter done")
 	end)
 
 	test("story: Cruz Orange opens with Chapter 1, at the paint shop's usual price", function()
@@ -475,4 +491,44 @@ return function(test)
 		local g = Sewer.GRATE
 		assert((c3.mayaDrain.x - g.x) ^ 2 + (c3.mayaDrain.z - g.z) ^ 2 < 10 ^ 2, "Maya by the drain")
 	end)
+
+	test("story: Chapter 4's fire, rescues, getaway and Steele's roof are fair and in their places", function()
+		local CityQuests = require("../src/shared/CityQuests")
+		local c4 = Story.chapter4()
+		-- The fire truck takes a quarter longer than a starter car's fair time; the step's clock is
+		-- its time, so arriving first is beating it.
+		local fair = CityQuests.driveTime(c4.reyes, c4.front)
+		assert(c4.fireTime >= fair * 1.2 and c4.fireTime <= 200, `fire truck {c4.fireTime} s vs {fair}`)
+		assert(Story.byId.story4a.steps[1].timed == c4.fireTime and Story.byId.story4a.steps[1].driver == "fire", "4a's clock is the fire truck's")
+		local x, _, z = Story.driverAt("fire", c4.fireTime)
+		assert((x - c4.front.x) ^ 2 + (z - c4.front.z) ^ 2 < 40 ^ 2, "the fire truck doesn't end at the hotel")
+		-- The three people on the hotel's sidewalk, apart from each other and from Reyes.
+		for k, a in c4.people do
+			local u, v = Metro.toCity(a.x, a.z)
+			assert(offStreet(u, v) > Metro.KERB + 1, `person {k} is in the road ({offStreet(u, v)})`)
+			for j, b in c4.people do
+				assert(j == k or (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 > 10 ^ 2, `people {k} and {j} too close`)
+			end
+			assert((a.x - c4.reyesFire.x) ^ 2 + (a.z - c4.reyesFire.z) ^ 2 > 8 ^ 2, `person {k} on Reyes`)
+		end
+		-- The getaway runs out of the city, in time a starter car can keep up with.
+		local q = Story.byId.story4c
+		assert(q.steps[1].hidden and q.steps[1].driver == "getaway", "4c follows the car")
+		assert(q.steps[1].timed >= c4.getawayRoute.time + 10 and q.steps[1].timed <= 200, `getaway {q.steps[1].timed}`)
+		local T = c4.tower
+		-- (Out of the city: it ends by the city's edge, at a gate; Reyes then waits at the tower.)
+		local hu, hv = Metro.toCity(c4.hideout.x, c4.hideout.z)
+		local edge = math.min(math.abs(hu - Metro.U0), math.abs(hu - Metro.U1), math.abs(hv - Metro.V0), math.abs(hv - Metro.V1))
+		assert(edge < 60, `the getaway ends {edge} studs from the city's edge`)
+		assert((c4.reyesTower.x - T.lobby.x) ^ 2 + (c4.reyesTower.z - T.lobby.z) ^ 2 < 60 ^ 2, "Reyes isn't at Steele Tower")
+		assert(c4.hotel.district == "seaport", "the fire isn't at the docks")
+		-- Steele on his roof, clear of its things, by the lift; the step only up there.
+		assert(T.clear, "no clear spot for Steele on the roof")
+		assert(T.top > Metro.Y + 200, "Steele's tower isn't tall")
+		local roofStep = Story.byId.story4d.steps[2]
+		assert(roofStep.band[1] > Metro.Y + 100 and roofStep.meet == "steele", "the roof step")
+		assert(Story.CHAPTERS[4].prize.title == "Hero of Meridian" and Story.CHAPTERS[4].prize.coins == 150000 and Story.CHAPTERS[4].prize.gems == 1500, "Kegan's Chapter 4 prize")
+		assert(Story.byId.story4d.prize == Story.CHAPTERS[4].prize, "4d carries the prize")
+	end)
+
 end

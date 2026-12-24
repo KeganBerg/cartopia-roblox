@@ -873,6 +873,16 @@ local function rowBuilding(out: { Piece }, l: Lot, m: { any }, winter: boolean)
 end
 
 -- rows: where the shops' own buildings over a low street go (rowBuilding), if apart from the rest.
+-- The plant rooms on a building's roof (12 x 9 studs, 8 high), in its lot's frame: { { u, v } }.
+-- (Metro.lobbies hands them on: shared/Story keeps Steele clear of his tower's.)
+local function roofPlants(l: Lot, roof: { any }): { { number } }
+	local out = {}
+	for k = 1, 2 + math.floor(hash(l.seed, 4) * 2) do
+		table.insert(out, { roof[5] + (hash(l.seed, 10 + k) - 0.5) * roof[3] * 0.6, roof[6] + (hash(l.seed, 20 + k) - 0.5) * roof[4] * 0.6 })
+	end
+	return out
+end
+
 local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 	if l.garage then
 		return Garage.pieces(l.w, l.d, SINK + 0.4, l.faces[1], l.seed, winter)
@@ -906,9 +916,8 @@ local function building(l: Lot, winter: boolean, rows: { Piece }?): { Piece }
 		end
 	end
 	if roof and not l.row then
-		for k = 1, 2 + math.floor(hash(l.seed, 4) * 2) do
-			local ru, rv = roof[5] + (hash(l.seed, 10 + k) - 0.5) * roof[3] * 0.6, roof[6] + (hash(l.seed, 20 + k) - 0.5) * roof[4] * 0.6
-			table.insert(out, { n = "Plant", s = "Block", u = ru, y = SINK + top + 4, v = rv, w = 12, h = 8, d = 9, c = "#9e9e9e", m = "Metal", lod = "near" })
+		for _, p in roofPlants(l, roof) do
+			table.insert(out, { n = "Plant", s = "Block", u = p[1], y = SINK + top + 4, v = p[2], w = 12, h = 8, d = 9, c = "#9e9e9e", m = "Metal", lod = "near" })
 		end
 		if l.h > 360 then
 			table.insert(out, { n = "Mast", s = "Cylinder", u = roof[5], y = SINK + top + 30, v = roof[6], w = 60, h = 2.4, d = 2.4, rz = HALF_PI, c = "#cfd8dc", m = "Metal", lod = "both" })
@@ -2729,10 +2738,18 @@ function Metro.lobbies(): { { [string]: any } }
 			if #segs == 0 then
 				continue
 			end
+			-- (Its roof's plant rooms, in the world: building()'s, on the same tallest mass.)
+			local plants = {}
+			if not l.row then
+				for _, p in roofPlants(l, t) do
+					local px, pz = Metro.toWorld(l.u + p[1], l.v + p[2])
+					table.insert(plants, { px, pz })
+				end
+			end
 			local x, z = Metro.toWorld(l.u, l.v)
 			for _, u in Storefront.world(l, x, z, Metro.YAW, Metro.Y + 0.4) do
 				if u.kind == "lobby" then
-					table.insert(out, { unit = u, yaw = Metro.YAW, base = segs[1][1], top = segs[#segs][2], segs = segs })
+					table.insert(out, { unit = u, yaw = Metro.YAW, base = segs[1][1], top = segs[#segs][2], segs = segs, plants = plants })
 				end
 			end
 		end

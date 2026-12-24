@@ -67,6 +67,9 @@ ExplorerBook.CHAPTERS = {
 	-- (The Key Master title already comes with the keys: server/GoldenKeys.)
 	{ id = "keys", name = "Golden Keys", icon = "🔑", color = "#f0a400", prize = { coins = 100000, gems = 1000 } },
 	{ id = "rare", name = "Rare Finds", icon = "🎲", color = "#ff3d7f", prize = { coins = 75000, gems = 750, title = "Lucky Hand" } },
+	-- The story, Meridian Nights (shared/Story): a page a chapter. No prize of its own: each story
+	-- chapter pays its own (Kegan's plan, 2026-12-24).
+	{ id = "story", name = "Story", icon = "⭐", color = "#ffb300", prize = nil },
 } :: { Chapter }
 
 -- Every page but the bonus ones (Kegan's OK, 2026-12-23): a car one PI above the Sky Climb's
@@ -87,11 +90,19 @@ end
 local function quest(id: string, name: string, icon: string, hint: string): Page
 	return { id = "quest:" .. id, chapter = "quests", name = name, icon = icon, hint = hint, how = { kind = "quest", key = id } }
 end
+local function story(n: number, quest: string, name: string, icon: string, hint: string): Page
+	return { id = `story:{n}`, chapter = "story", name = name, icon = icon, hint = hint, how = { kind = "quest", key = quest } }
+end
 local function rare(rank: string, name: string, hint: string, bonus: number?): Page
 	return { id = "rare:" .. rank, chapter = "rare", name = name, icon = "🎲", hint = hint, how = { kind = "rank", key = rank }, bonus = if bonus then true else nil, gems = bonus }
 end
 
 ExplorerBook.PAGES = {
+	-- ── The story's chapters (shared/Story): each found once its last mission's done ─────────────
+	story(1, "story1d", "New in Town", "🔧", "Maya Cruz needs a hand at her Seaport garage"),
+	story(2, "story2d", "Friends in Low Places", "🥟", "The Chrome Kings are squeezing Mei and Sal"),
+	story(3, "story3d", "Under the City", "🐀", "A Kings truck, a manhole and an old sewer keeper"),
+	story(4, "story4d", "The Big Fire", "🚒", "Smoke over the docks, and Captain Reyes needs you"),
 	-- ── Places (shared/Places.LIST): found by driving or walking in ──────────────────────────────
 	place("motorrow", "Motor Row", "🚗", "Car shops on the road west out of the Hub"),
 	place("dragway", "The Dragway", "🏁", "A drag strip off the Hub's north-east corner"),

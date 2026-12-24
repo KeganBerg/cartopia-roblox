@@ -64,6 +64,9 @@ export type Race = {
 	-- beside the box, nose the way the race goes.
 	giver: { x: number, y: number, z: number, yaw: number, u: number, v: number, reach: number },
 	carAt: { x: number, y: number, z: number, dx: number, dz: number },
+	carSide: number, -- how far left of the line their car waits (and starts)
+	night: boolean?, -- only after dark (the game's clock): the final race
+	where: string?, -- a world race's place (shared/Places id): out of the city's streets
 }
 
 -- A loop of corners (city u, v) driven `laps` times from `start` back to it: { { u, v } }.
@@ -79,11 +82,15 @@ local function laps(start: { number }, loop: { { number } }, n: number): { { num
 end
 
 local function build(o: { [string]: any }): Race
-	local corners = laps(o.start, o.loop, o.laps)
-	local lane = CityRoute.lane(corners) -- world { x, y, z } in the right-hand lane
-	local line: { { number } } = {}
-	for _, p in lane do
-		table.insert(line, { p[1], p[3], p[2] })
+	-- (A city race: laps of street corners, in the right-hand lane. Or a world line given as is,
+	-- { x, z, y }: the highway, the Raceway's track, the Old Road.)
+	local line: { { number } } = o.line or {}
+	if not o.line then
+		local corners = laps(o.start, o.loop, o.laps)
+		local lane = CityRoute.lane(corners) -- world { x, y, z } in the right-hand lane
+		for _, p in lane do
+			table.insert(line, { p[1], p[3], p[2] })
+		end
 	end
 	local path = Phantom.dense(line, 4)
 	local s, t, time = Phantom.profile(path, o.pace)
@@ -102,14 +109,17 @@ local function build(o: { [string]: any }): Race
 	-- (Right of the way: (-dz, dx) in the world; the sidewalk's past the kerb.)
 	local rx, rz = -dz, dx
 	-- (Past the kerb and the parking bays, behind the box: clear of the lamp post and its banner.)
-	local side = 19.5 - CityRoute.LANE
+	-- (A world race says where: o.giverSide studs right of its line, on o.ground's ground.)
+	local side = o.giverSide or (19.5 - CityRoute.LANE)
 	local gx, gz = a[1] + rx * side + dx * (-17), a[2] + rz * side + dz * (-17)
 	local gu, gv = Metro.toCity(gx, gz)
+	local gy = if o.ground then o.ground(gx, gz) else Metro.Y
 	-- (Facing the street: toward the box.)
 	-- (reach: from the box too, so pulling into it starts the mission, shared/SideQuests.move.)
-	local giver = { x = gx, y = Metro.Y + 0.4, z = gz, yaw = math.atan2(-rx, -rz), u = gu, v = gv, reach = 30 }
+	local giver = { x = gx, y = gy + 0.4, z = gz, yaw = math.atan2(-rx, -rz), u = gu, v = gv, reach = 30 }
 	-- (Jett's car: in the next lane, a car's width clear of yours in the box.)
-	local cx, cz = a[1] - rx * 13 + dx * 2, a[2] - rz * 13 + dz * 2
+	local carSide = o.carSide or 13
+	local cx, cz = a[1] - rx * carSide + dx * 2, a[2] - rz * carSide + dz * 2
 	return {
 		id = o.id,
 		quest = o.quest,
@@ -131,7 +141,10 @@ local function build(o: { [string]: any }): Race
 		box = box,
 		boxStand = { x = a[1], y = a[3], z = a[2], yaw = yaw, u = bu, v = bv },
 		giver = giver,
-		carAt = { x = cx, y = Metro.Y, z = cz, dx = dx, dz = dz },
+		carAt = { x = cx, y = if o.ground then o.ground(cx, cz) else Metro.Y, z = cz, dx = dx, dz = dz },
+		night = o.night,
+		carSide = carSide,
+		where = o.where,
 	}
 end
 

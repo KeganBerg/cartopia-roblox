@@ -585,8 +585,10 @@ local function updateGo()
 	local r = root()
 	local busy = false
 	if r then
+		-- (Nor under a quest's done card: play-test 3.)
 		local talk = r:FindFirstChild("StoryTalk")
-		busy = r:FindFirstChild("Popup") ~= nil or (talk ~= nil and talk:IsA("GuiObject") and talk.Visible)
+		local done = r:FindFirstChild("SideQuestBanner")
+		busy = r:FindFirstChild("Popup") ~= nil or (talk ~= nil and talk:IsA("GuiObject") and talk.Visible) or (done ~= nil and done:IsA("GuiObject") and done.Visible)
 	end
 	if not live or busy or Trials.active() or Exploring.active() then
 		hideGo()

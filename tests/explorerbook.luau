@@ -154,6 +154,11 @@ return function(test)
 		}
 		for _, c in Book.CHAPTERS do
 			local w = want[c.id]
+			-- (The Story's chapter has no prize of its own: shared/Story's chapters pay theirs.)
+			if c.id == "story" then
+				assert(c.prize == nil, "the Story chapter pays nothing of its own")
+				continue
+			end
 			assert(w and c.prize.coins == w[1] and c.prize.gems == w[2] and c.prize.title == w[3], `chapter {c.id} prize`)
 		end
 		local b = Book.BOOK

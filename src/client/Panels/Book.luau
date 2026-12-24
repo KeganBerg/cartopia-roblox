@@ -175,7 +175,8 @@ local function chapterStrip(parent: Instance, ch: any, got: number, total: numbe
 	})
 	-- The prize on the right.
 	local row = chipRow(strip, { Name = "Prize", Position = UDim2.fromOffset(150, 0), Size = UDim2.new(1, -166, 1, 0), Align = Enum.HorizontalAlignment.Right }, 14)
-	if done then
+	-- (A chapter with no prize of its own, the Story's: just its count.)
+	if done and ch.prize then
 		local okL = Ui.text({ Text = "✔ Chapter prize claimed", TextSize = 20, TextColor3 = Color3.fromHex("#2e7d32"), Size = UDim2.fromOffset(Ui.textWidth("✔ Chapter prize claimed", 20) + 8, 30), LayoutOrder = 9, Parent = row })
 		okL.TextXAlignment = Enum.TextXAlignment.Right
 	end
