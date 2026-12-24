@@ -300,6 +300,9 @@ local function make(p: any): BasePart
 	local part: BasePart
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
+	elseif p.s == "Corner" then
+		-- (Its point over its +X, -Z corner: four round a middle make a pyramid.)
+		part = Instance.new("CornerWedgePart")
 	else
 		local q = Instance.new("Part")
 		if p.s == "Cylinder" then
@@ -1401,7 +1404,9 @@ function Catacombs.start()
 		local flickerWait = 0
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
-			if not here then
+			-- (Down in the Depths, client/Depths runs the traps: a frame of these checks there, before
+			-- the slower loop below clears `here`, read as a fall and threw you out of your floor.)
+			if not here or player:GetAttribute("InDepths") == true then
 				return
 			end
 			local t = workspace:GetServerTimeNow()

@@ -59,6 +59,28 @@ function Depths.floorPay(n: number, runsToday: number): number
 	return if runsToday > Depths.FULL_RUNS then math.floor(full / 2) else full
 end
 
+-- One-time prizes for clearing a floor for the first time (server/Depths pays them, Popups/
+-- DepthsCards shows them). Cars: tools/rollcars; auras: RollOdds.SECRET_AURAS; trophies:
+-- EventDefs.SPECIAL.
+Depths.MILESTONES = {
+	{ floor = 10, title = "Delver", coins = 25000, gems = 250 },
+	{ floor = 25, car = "gravewalker", aura = "deepglow", coins = 250000, gems = 2500 },
+	{ floor = 50, car = "abysswraith", title = "Lord of the Depths", trophy = "abyss", coins = 500000, gems = 5000 },
+	{ floor = 100, car = "endless", aura = "eventhorizon", title = "Bottomless", trophy = "endless", coins = 1000000, gems = 10000 },
+} :: { { floor: number, title: string?, car: string?, aura: string?, trophy: string?, coins: number, gems: number } }
+-- The next one for a player whose best floor is `best` (nil: they have them all).
+function Depths.nextMilestone(best: number): any?
+	for _, m in Depths.MILESTONES do
+		if best < m.floor then
+			return m
+		end
+	end
+	return nil
+end
+-- The Deepest Floor board's weekly prizes: gems by place, and the title for each of them.
+Depths.WEEK_GEMS = { 1500, 1000, 500 }
+Depths.WEEK_TITLE = "Deepest Diver"
+
 -- An urn's coins (a little something in every loot room).
 function Depths.urnPay(n: number): number
 	return 100 + 20 * math.max(1, math.floor(n))
@@ -190,6 +212,10 @@ do
 	Depths.SEAL = { x = x, y = y, z = z }
 	local bx, by, bz = Cata.W(4, 326.5, 12, 147)
 	Depths.VAULT_BACK = { x = bx, y = by + 3, z = bz, yaw = math.atan2(-(x - bx), -(z - bz)) + math.pi }
+	-- The Deepest Floor board: on the wall behind the seal, facing into the vault.
+	-- (x 317: the gate's own rock stands a stud into the room there.)
+	local wx, wy, wz = Cata.W(4, 317, 12, 138.5)
+	Depths.BOARD = { x = wx, y = wy, z = wz, yaw = HALF_PI }
 end
 Depths.SEAL_R = 3.4
 
@@ -225,12 +251,16 @@ Depths.THEMES = {
 	{ id = 2, key = "crypt", name = "Drowned Crypts", floor = "#5a5448", floorM = "Slate", wall = "#4d4a40", wallM = "Limestone", ceil = "#2e2c26", trim = "#3f3c34", pit = "water", torch = "#9fe0d0", fill = "#7fa89f" },
 	{ id = 3, key = "dungeon", name = "The Dungeons", floor = "#4a4640", floorM = "Pavement", wall = "#55504a", wallM = "Brick", ceil = "#26231f", trim = "#46423c", pit = "spikes", torch = "#ff9a3c", fill = "#b09070" },
 	{ id = 4, key = "inferno", name = "Inferno", floor = "#33261f", floorM = "Rock", wall = "#2a1e1b", wallM = "Rock", ceil = "#1b1312", trim = "#3a2a24", pit = "lava", torch = "#ff7a2a", fill = "#d07050" },
+	-- (From here on the Depths' own worlds: shared/DepthsWorlds dresses them.)
+	{ id = 5, key = "crystal", name = "Crystal Hollows", floor = "#69637f", floorM = "Slate", wall = "#5b5578", wallM = "Slate", ceil = "#2c2840", trim = "#5f5880", pit = "crystals", torch = "#9fd8ff", fill = "#a79ce0" },
 } :: { Theme }
 
--- The world floor n is in (by fives, round the four looks for now).
+-- The world floor n is in: a new one every five floors, then round again (without the Bone Halls:
+-- their carved walls on a deep floor's twelve rooms are more than a phone should draw).
 function Depths.themeOf(n: number): Theme
-	local band = math.floor((math.max(1, n) - 1) / 5) % #Depths.THEMES
-	return Depths.THEMES[band + 1]
+	local band = math.floor((math.max(1, n) - 1) / 5)
+	local count = #Depths.THEMES
+	return Depths.THEMES[if band < count then band + 1 else (band - count) % (count - 1) + 2]
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -791,7 +821,7 @@ local function addPit(fl: Floor, rm: any, kind: string)
 end
 
 -- The pit's catch name by the world's look.
-local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava" }
+local PIT_CATCH = { bones = "fell", water = "water", spikes = "spikes", lava = "lava", crystals = "crystals" }
 
 function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 	local n = fl.n
@@ -1485,6 +1515,7 @@ Depths.CAUGHT = {
 	fire = "Burnt!",
 	guard = "The guard caught you!",
 	lava = "Into the lava!",
+	crystals = "You fell onto the crystals!",
 	blade = "Cut down by a swinging blade!",
 	rock = "Crushed by a falling rock!",
 	colossus = "The Bone Colossus caught you!",

@@ -102,7 +102,7 @@ return function(test)
 			assert(not Places.underground(s.x, s.y, s.z), `{s.id} above ground`)
 			for _, sec in Places.SECRETS do
 				local ok, at = pcall(Places.secretSpot, sec.id)
-				if ok and at then
+				if ok and at and not sec.deep then
 					assert((at.x - s.x) ^ 2 + (at.z - s.z) ^ 2 >= 200 * 200, `{s.id} away from {sec.id}`)
 				end
 			end

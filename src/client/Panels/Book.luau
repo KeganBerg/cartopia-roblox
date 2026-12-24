@@ -33,7 +33,7 @@ local GAP = 12
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 
 -- Where the Warp can take you back to, for a found page: Warp.go's target, or nil.
-local SECRET_WARP = { sewer = "sewer", gus = "sewer", icecave = "icecave", skyframe = "skyframe", rooftop = "rooftop", skyclimb = "rooftop", midnight = "tunnel", funland = "funland", cove = "cove", museum = "museum", bunker = "bunker" }
+local SECRET_WARP = { sewer = "sewer", gus = "sewer", icecave = "icecave", skyframe = "skyframe", rooftop = "rooftop", skyclimb = "rooftop", midnight = "tunnel", funland = "funland", cove = "cove", museum = "museum", bunker = "bunker", depths = "depths" }
 local function warpTo(p: any): (string?, string?)
 	local kind, key = p.how.kind, p.how.key
 	if kind == "place" then
