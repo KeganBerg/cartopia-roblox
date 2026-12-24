@@ -404,7 +404,9 @@ local function bin()
 end
 
 local fitView: () -> () = function() end
-local fitStep: (cam: Camera) -> () = function(_cam) end
+local fitStep: (cam: Camera) -> boolean = function(_cam)
+	return true
+end
 local fitting = 0
 
 -- Loads slot i (a new slot starts from the sample oval with a random name).
@@ -452,7 +454,9 @@ local function camStep()
 	cam.Focus = CFrame.new(at)
 	if fitting > 0 then
 		fitting -= 1
-		fitStep(cam)
+		if fitStep(cam) then
+			fitting = 0
+		end
 	end
 end
 
@@ -473,6 +477,7 @@ local function studsPerPixel(): number
 end
 
 local function pan(dx: number, dy: number)
+	fitting = 0 -- (the player took over the camera)
 	local k = studsPerPixel()
 	-- (Looking toward +z: right on the screen is -x, up is +z.)
 	focusX += dx * k
@@ -484,18 +489,18 @@ end
 -- screen and move it into the open space between the name pill, the tray, the round buttons and
 -- the TEST column (Studio play-test 2026-12-24: on a phone the top row hid under the name pill).
 local fitBox: { number }? = nil
-fitStep = function(cam: Camera)
+fitStep = function(cam: Camera): boolean
 	local box = fitBox
 	local r = root
 	if not box or not r then
-		return
+		return false
 	end
 	local pill = r:FindFirstChild("NamePill") :: GuiObject?
 	local tray = r:FindFirstChild("Tray") :: GuiObject?
 	local undoB = r:FindFirstChild("Undo") :: GuiObject?
 	local chip = r:FindFirstChild("Chip") :: GuiObject?
-	if not (pill and tray and undoB and chip) then
-		return
+	if not (pill and tray and undoB and chip) or pill.AbsoluteSize.Y < 1 or tray.AbsoluteSize.X < 1 then
+		return false -- (not laid out yet: try again next frame)
 	end
 	local vp = cam.ViewportSize
 	local gap = 12
@@ -504,21 +509,27 @@ fitStep = function(cam: Camera)
 	local left = tray.AbsolutePosition.X + tray.AbsoluteSize.X + gap
 	local right = math.min(chip.AbsolutePosition.X, vp.X) - gap
 	if bottom - top < 40 or right - left < 40 then
-		return
+		return false
 	end
 	local o = origin()
 	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	-- (The corners at the ground and at the top of the tallest piece: a loop's hoop and the fences
+	-- stand up off the ground and must clear the name pill too.)
 	for _, c in { { box[1], box[3] }, { box[2], box[3] }, { box[1], box[4] }, { box[2], box[4] } } do
-		local p = cam:WorldToViewportPoint(o + Vector3.new(c[1], 0, c[2]))
-		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
-		y0, y1 = math.min(y0, p.Y), math.max(y1, p.Y)
+		for _, y in { 0, box[5] or 6 } do
+			local p = cam:WorldToViewportPoint(o + Vector3.new(c[1], y, c[2]))
+			x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
+			y0, y1 = math.min(y0, p.Y), math.max(y1, p.Y)
+		end
 	end
 	-- Zoom so it fits, then slide its middle onto the open space's middle.
 	local need = math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top))
 	local k = studsPerPixel()
 	focusX += ((right + left) / 2 - (x0 + x1) / 2) * k
 	focusZ += ((top + bottom) / 2 - (y0 + y1) / 2) * k / math.sin(PITCH)
+	local dx, dy = (right + left) / 2 - (x0 + x1) / 2, (top + bottom) / 2 - (y0 + y1) / 2
 	dist = math.clamp(dist * math.clamp(need, 0.6, 1.6), DIST_MIN, DIST_MAX)
+	return math.abs(need - 1) < 0.02 and math.abs(dx) < 3 and math.abs(dy) < 3
 end
 
 fitView = function()
@@ -536,11 +547,19 @@ fitView = function()
 	focusX, focusZ = (x0 + x1) / 2 * T, (z0 + z1) / 2 * T
 	local span = math.max((x1 - x0) * T * 0.75, (z1 - z0) * T)
 	dist = math.clamp(span * 1.45, DIST_MIN, DIST_MAX)
-	fitBox = { x0 * T, x1 * T, z0 * T, z1 * T }
-	fitting = 8
+	local tall = 8
+	for _, p in pieces do
+		if p.k == "loop" then
+			tall = 2 * TrackKit.LOOP_R + 6
+		end
+	end
+	fitBox = { x0 * T, x1 * T, z0 * T, z1 * T, tall }
+	-- (Until it settles, at most two seconds' worth of frames.)
+	fitting = 120
 end
 
 local function zoom(f: number)
+	fitting = 0
 	dist = math.clamp(dist * f, DIST_MIN, DIST_MAX)
 end
 
@@ -1048,7 +1067,7 @@ end
 local card: GuiObject? = nil
 local cardLabels: { [string]: TextLabel } = {}
 local lapStart: number? = nil
-local riding: { t: number, speed: number, foot: { number }, back: boolean, off: number }? = nil
+local riding: { t: number, speed: number, foot: { number }, back: boolean, off: number, i: number }? = nil
 local thrown = false
 local boostedAt: { [number]: number } = {}
 
@@ -1106,6 +1125,7 @@ local function pieceAt(x: number, z: number): (any, number?)
 end
 
 local LOOP_SPEED = 62
+local loopOut: number? = nil -- the loop the car just came out of
 
 local function ride(dt: number, r: BasePart, humanoid: Humanoid): boolean
 	local up = lift(r, humanoid)
@@ -1124,6 +1144,10 @@ local function ride(dt: number, r: BasePart, humanoid: Humanoid): boolean
 			r.AssemblyLinearVelocity = fwd * rd.speed
 			humanoid.PlatformStand = false
 			CarDrive.setSpeed(rd.speed)
+			-- (It comes out on the loop's own piece, facing on and inside the way-in window:
+			-- not picked up again until it has driven off this piece. Studio re-check
+			-- 2026-12-24: it looped forever.)
+			loopOut = rd.i
 			riding = nil
 			Sfx.stunt.perfect()
 			return false
@@ -1143,7 +1167,10 @@ local function ride(dt: number, r: BasePart, humanoid: Humanoid): boolean
 	-- Into a loop: at its foot (either end), nose the way in, fast enough.
 	local feet = r.Position - Vector3.new(0, up, 0) - o
 	local p, i = pieceAt(feet.X, feet.Z)
-	if not (p and p.k == "loop" and i) then
+	if i ~= loopOut then
+		loopOut = nil
+	end
+	if not (p and p.k == "loop" and i) or i == loopOut then
 		return false
 	end
 	local level = walk and walk.levels[i] or 0
@@ -1165,7 +1192,7 @@ local function ride(dt: number, r: BasePart, humanoid: Humanoid): boolean
 		if along > -12 and along < 4 and math.abs(across - mid) < TrackKit.HALF and look:Dot(into) > 0.5 then
 			local speed = CarDrive.speed()
 			-- Round it in the line the car came in on (up to a car's width off the lane).
-			riding = { t = if back then 2 * math.pi else 0, speed = math.max(speed, LOOP_SPEED), foot = foot, back = back, off = math.clamp(across, -8, 8) }
+			riding = { t = if back then 2 * math.pi else 0, speed = math.max(speed, LOOP_SPEED), foot = foot, back = back, off = math.clamp(across, -8, 8), i = i }
 			humanoid.PlatformStand = true
 			Sfx.arcade.air()
 			return ride(dt, r, humanoid)
@@ -1207,7 +1234,7 @@ local function air(_dt: number, _throttle: number, _steer: number): number
 	end
 	local speed = math.clamp(Vector3.new(v.X, 0, v.Z).Magnitude, TrackKit.JUMP_SPEED[1], TrackKit.JUMP_SPEED[2])
 	-- (From where it actually left the lip.)
-	local up = TrackKit.jumpThrow(speed, workspace.Gravity)
+	local up = TrackKit.jumpThrow(speed, workspace.Gravity, along)
 	r.AssemblyLinearVelocity = way * speed + Vector3.new(0, up, 0)
 	CarDrive.setSpeed(speed)
 	Sfx.arcade.air()
@@ -1292,6 +1319,7 @@ local function endTest()
 	testing = false
 	CarDrive.hooks = nil
 	riding = nil
+	loopOut = nil
 	local humanoid = carParts()
 	if humanoid then
 		humanoid.PlatformStand = false

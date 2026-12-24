@@ -172,4 +172,15 @@ return function(test)
 		end
 		assert(TrackKit.stageAt(0, 0) == nil and not TrackKit.onStages(0, 0))
 	end)
+	test("trackkit: a jump throws a car onto the far ramp from wherever it leaves the lip", function()
+		local J, g = TrackKit.JUMP, 196.2
+		local land = J.crest + 10
+		for _, case in { { 55, J.lip }, { 55, 60 }, { 95, J.lip }, { 55, 50 } } do
+			local speed, from = case[1], case[2]
+			local up = TrackKit.jumpThrow(speed, g, from)
+			local t = (land - from) / speed
+			local y = TrackKit.jumpHeight(from) + up * t - 0.5 * g * t * t
+			assert(math.abs(y - TrackKit.jumpHeight(land)) < 0.01, `lands on the ramp from {from} at {speed}: {y}`)
+		end
+	end)
 end
