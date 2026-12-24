@@ -110,8 +110,19 @@ local function goToday(ctx: any, id: string)
 end
 
 function Login.open(ctx: any, arg: any?): Instance
-	local overlay, sheet, body = Ui.panel(ctx.gui, "Daily Rewards", { width = 800, height = 590, onClose = ctx.close })
+	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "Daily Rewards", { width = 800, height = 590, onClose = ctx.close })
 	local _ = sheet
+	-- The Daily Treasure Hunt's map (client/Panels/Hunt; Kegan, 2026-12-23: opened from a menu
+	-- already there, no new HUD key), shining while today's chest is still in the ground.
+	do
+		local _, huntFace = Ui.button({ Name = "Hunt", LayoutOrder = 1, Size = UDim2.fromOffset(196, 40), Parent = extras }, "gold", function()
+			ctx.open("hunt")
+		end, { radius = 12, text = "🗺️ TREASURE HUNT", textSize = 17, textColor = INK })
+		local ok, TreasureHunt = pcall(require, script.Parent.Parent.TreasureHunt)
+		if ok and not (TreasureHunt :: any).state().dug then
+			Ui.shine(huntFace)
+		end
+	end
 
 	-- 🔥 N DAYS IN A ROW, the week's Streak Shield, and the streak bar to Day 30's prize.
 	local top = Ui.new("Frame", { Name = "Streak", Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 0, 76), BackgroundTransparency = 1, Parent = body })
