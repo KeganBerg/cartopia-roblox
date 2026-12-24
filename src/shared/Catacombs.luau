@@ -25,7 +25,7 @@
 -- builds the pieces near the player (by chunks) and runs the traps from Catacombs.hazards(t), all
 -- timed by the server's clock so every player sees the same swing.
 --
--- A piece: { n, s ("Block" | "Wedge" | "Ball" | "Cylinder" (axis along X) | "Egg" (a sphere mesh
+-- A piece: { n, s ("Block" | "Wedge" | "Corner" (a corner wedge) | "Ball" | "Cylinder" (axis along X) | "Egg" (a sphere mesh
 -- stretched to the size)), x, y, z, r (rotation, 9 numbers row by row as CFrame.new(x, y, z,
 -- r...)), w, h, d, c (hex), m (Enum.Material name), t?, solid?, light? ({ colour, range,
 -- brightness, flicker? }), fine? (left out on phones), fx? ("dust" | "embers" | "drip" | "mist" |

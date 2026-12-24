@@ -314,7 +314,7 @@ MODULES.offices = {
 	end,
 	function(kit, a, b, k) -- the break corner: sofa, water cooler, printer, plants
 		sofa(kit, a - 2, b + 4, 8, 1, "#546e7a")
-		kit:box("LowTable", a - 2, 0, b, 4, 1.2, 2.4, "#eceff1", "Wood", true)
+		kit:legged("LowTable", a - 2, 0, b, 4, 1.2, 2.4, "#eceff1", "Wood", true, "#9e9e9e", "Metal")
 		kit:box("Printer", a + 5.5, 0, b - 5, 3, 3.2, 2.4, "#eceff1", "Metal", true)
 		kit:box("PrinterTop", a + 5.5, 3.2, b - 5, 2.6, 0.4, 2, "#607d8b", "Metal")
 		kit:pole("Cooler", a + 1, 0, b - 6, 3.4, 1.4, "#eceff1", "Metal", true)
@@ -377,7 +377,7 @@ MODULES.gym = {
 			end
 			kit:rod("Bar", a - 4 + i * 1.6, 1.1, b - 5, 1, 0.25, "#9e9e9e", "Metal")
 		end
-		kit:box("Bench", a, 0, b + 2, 2, 1.8, 6, "#c62828", "Leather", true)
+		kit:legged("Bench", a, 0, b + 2, 2, 1.8, 6, "#c62828", "Leather", true, "#37474f", "Metal", 0.5)
 		for _, e in { -1, 1 } do
 			kit:box("Upright", a + e * 2.6, 0, b, 0.4, 5, 0.4, "#424242", "Metal")
 		end
@@ -424,7 +424,7 @@ MODULES.lounge = {
 		rug(kit, a, b, 13, 13, k)
 		sofa(kit, a, b + 4.5, 9, 1, "#5e35b1")
 		sofa(kit, a, b - 4.5, 9, -1, "#5e35b1")
-		kit:box("LowTable", a, 0, b, 5, 1.2, 3, "#212121", "Marble", true)
+		kit:legged("LowTable", a, 0, b, 5, 1.2, 3, "#212121", "Marble", true, "#c9a227", "Metal")
 		kit:pole("Vase", a, 1.2, b, 1.4, 0.8, "#c9a227", "Metal")
 		lamp(kit, a + 7, b)
 	end,
@@ -484,13 +484,13 @@ MODULES.penthouse = {
 	function(kit, a, b, k) -- a big sofa facing the view
 		sofa(kit, a, b, 12, 1, "#eceff1")
 		sofa(kit, a - 6.5, b - 4, 6, 1, "#eceff1")
-		kit:box("LowTable", a, 0, b - 4, 5, 1.2, 3, "#c9a227", "Metal", true)
+		kit:legged("LowTable", a, 0, b - 4, 5, 1.2, 3, "#c9a227", "Metal", true, "#8d6e1f", "Metal")
 		kit:pole("Vase", a, 1.2, b - 4, 1.6, 0.9, "#ffffff")
 		lamp(kit, a + 7.5, b + 1)
 	end,
 	function(kit, a, b, k)
 		bed(kit, a, b, k)
-		kit:box("Bench", a, 0, b + 5.4, 5, 1.6, 1.4, "#c9a227", "Leather", true)
+		kit:legged("Bench", a, 0, b + 5.4, 5, 1.6, 1.4, "#c9a227", "Leather", true, "#5d4a1a", "Metal", 0.5)
 	end,
 }
 MODULES.roof = {

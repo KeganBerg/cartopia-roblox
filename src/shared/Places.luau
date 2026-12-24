@@ -470,10 +470,13 @@ Places.SECRETS = {
 	{ id = "cove", name = "Shipwreck Cove", sub = "The Saltwind's beach on the lake's east shore", icon = "🏴‍☠️" },
 	{ id = "museum", name = "The Midnight Museum", sub = "The Meridian Museum's plaza in the old town", icon = "🖼️" },
 	{ id = "bunker", name = "Bunker 9", sub = "The boathouse on Gull Island, out in the lake", icon = "📻" },
+	-- (Opens with the Catacombs conquered: server/Depths pins it. deep: far underground, so the
+	-- client takes you there, client/Catacombs' move.)
+	{ id = "depths", name = "The Endless Depths", sub = "The seal in the Hell Gate's vault", icon = "🔥", deep = true },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -498,6 +501,8 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "bunker" then
 		-- (Found once you're down the hatch, in the bunker itself.)
 		return shared("Bunker").inside(x, y, z)
+	elseif id == "depths" then
+		return shared("Depths").inside(x, y, z)
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -561,6 +566,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 	elseif id == "bunker" then
 		-- On Gull Island, by the boathouse's door, facing it.
 		return shared("Bunker").warpSpot()
+	elseif id == "depths" then
+		-- In the Hell Gate's vault, a few steps from the seal, facing it.
+		local D = shared("Depths")
+		return { x = D.VAULT_BACK.x, y = D.SEAL.y, z = D.VAULT_BACK.z, lx = D.SEAL.x, lz = D.SEAL.z, deep = 1 }
 	elseif id == "museum" then
 		-- On the plaza, by the fountain, facing the museum's steps.
 		local M = shared("Museum")

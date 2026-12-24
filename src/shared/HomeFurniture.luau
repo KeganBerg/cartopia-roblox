@@ -795,7 +795,12 @@ DRAW["vanity"] = function(k, w, d, c)
 	end
 	k:pole("Perfume", -1.2, 3, -0.2, 0.6, 0.35, "#ce93d8", "Glass")
 	k:pole("Perfume", -0.7, 3, -0.3, 0.45, 0.3, "#80deea", "Glass")
-	k:box("Stool", 0, 0, -d / 2 - 1, 1.6, 1.8, 1.4, "#f8bbd0", "SmoothPlastic", true)
+	-- The stool: a round padded seat with a gold rim on four slim gold legs.
+	k:pole("Stool", 0, 1.35, -d / 2 - 1, 0.45, 1.6, "#f8bbd0", "Fabric", true)
+	k:pole("StoolRim", 0, 1.25, -d / 2 - 1, 0.12, 1.68, "#c9a227", "Metal")
+	for _, s in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		k:box("StoolLeg", s[1] * 0.48, 0, -d / 2 - 1 + s[2] * 0.48, 0.16, 1.25, 0.16, "#c9a227", "Metal")
+	end
 end
 DRAW["canopy-bed"] = function(k, w, d, c)
 	bedBody(k, w - 1, d - 1, c)

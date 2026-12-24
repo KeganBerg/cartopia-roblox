@@ -356,6 +356,11 @@ function SoccerField.build(parent: Instance): Model
 		st.TopSurface = Enum.SurfaceType.Smooth
 		st.BottomSurface = Enum.SurfaceType.Smooth
 		st.Parent = m
+		-- Its backrest along the back edge (a shade darker), and an armrest at each end.
+		part("SeatBack", Vector3.new(6, 2, 0.4), st.CFrame * CFrame.new(0, 1.6, 1.7), colour:Lerp(Color3.new(0, 0, 0), 0.18), {})
+		for _, e in { -1, 1 } do
+			part("SeatArm", Vector3.new(0.3, 0.9, 3), st.CFrame * CFrame.new(e * 2.8, 1.05, 0.2), Color3.fromHex("#3a3f45"), { Material = M.Metal })
+		end
 	end
 	local RAMP_D = 8 -- the home stand's back ramps, deep
 	-- A stand: tiers stepping up away from the pitch (each reaching down into the ground, so no
