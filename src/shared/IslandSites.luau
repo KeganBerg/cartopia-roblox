@@ -849,6 +849,480 @@ local function duneGrass(cu: number, cv: number): () -> Out
 	end
 end
 
+-- ---- The mangroves -----------------------------------------------------------------------------
+
+local MG = Island.MANGROVE
+local function mangroveSpace(u0: number, v0: number)
+	local S = site(Island.MANGROVE_FRAME, u0, v0)
+	local function L(u: number, v: number): (number, number)
+		return u - u0, -(v - v0) * S.inland
+	end
+	local function G(u: number, v: number): number
+		local x, z = Island.frameWorld(Island.MANGROVE_FRAME, u, v)
+		return Island.sample(x, z).h
+	end
+	return S, L, G
+end
+
+local BARK, ROOT = "#5f4b38", "#6f5a44"
+local LEAVES = { "#2e6a33", "#3a7a3b", "#28602e", "#447f3c" }
+
+-- A mangrove at local (x, z), its mud at g: arching prop roots from a hub over the water, a
+-- twisting trunk, branches and a broad dark crown of leaf clusters.
+local function mangroveTree(out: Out, x: number, g: number, z: number, seed: number)
+	local k = 0.85 + 0.35 * hash(seed, 1)
+	local hub = Island.WATER + (1.8 + hash(seed, 2) * 1.2) * k
+	-- Prop roots: out and down in two bends each.
+	local nr = 7
+	for r = 0, nr - 1 do
+		local a = r / nr * math.pi * 2 + hash(seed, 10 + r) * 0.6
+		local ca, sa = math.cos(a), math.sin(a)
+		local r1, r2 = (1.8 + hash(seed, 20 + r)) * k, (3.8 + hash(seed, 30 + r) * 1.6) * k
+		local p0 = { x + ca * 0.3, hub + 0.4, z + sa * 0.3 }
+		local p1 = { x + ca * r1, hub + 0.6 + hash(seed, 40 + r) * 0.6, z + sa * r1 }
+		local p2 = { x + ca * r2, g - 0.6, z + sa * r2 }
+		rod(out, "MangroveRoot", p0, p1, 0.42 * k, ROOT, "Wood", { lod = "near" })
+		rod(out, "MangroveRoot", { p1[1], p1[2] + 0.1, p1[3] }, p2, 0.36 * k, ROOT, "Wood", { lod = "near" })
+	end
+	-- The trunk in two leaning pieces, then branches out to the crown.
+	local lean = hash(seed, 3) * math.pi * 2
+	local lu, lv = math.cos(lean), math.sin(lean)
+	local t1 = { x + lu * 0.8 * k, hub + 4.2 * k, z + lv * 0.8 * k }
+	local t2 = { x - lu * 0.3 * k, hub + 7.4 * k, z - lv * 0.3 * k }
+	rod(out, "MangroveTrunk", { x, hub, z }, t1, 0.9 * k, BARK, "Wood", { lod = "both", solid = true })
+	rod(out, "MangroveTrunk", { t1[1], t1[2] - 0.2, t1[3] }, t2, 0.75 * k, BARK, "Wood", { lod = "near" })
+	local tips = { t2 }
+	for b = 0, 2 do
+		local a = b / 3 * math.pi * 2 + hash(seed, 50 + b)
+		local tip = { t1[1] + math.cos(a) * 3.6 * k, t1[2] + (1.6 + hash(seed, 60 + b) * 1.8) * k, t1[3] + math.sin(a) * 3.6 * k }
+		rod(out, "MangroveBranch", t1, tip, 0.45 * k, BARK, "Wood", { lod = "near" })
+		table.insert(tips, tip)
+	end
+	-- The crown: a leaf cluster on each tip and a couple between, broad and flat-ish.
+	for i, tp in tips do
+		local s = (3.4 + hash(seed, 70 + i) * 1.4) * k
+		box(out, "MangroveLeaves", "Ball", tp[1], tp[2] + 0.6, tp[3], s * 1.5, s * 0.8, s * 1.4, LEAVES[(seed + i) % #LEAVES + 1], "Grass", { lod = if i == 1 then "both" else "near" })
+	end
+	box(out, "MangroveLeaves", "Ball", t2[1], t2[2] + 1.6 * k, t2[3], 5.5 * k, 2.6 * k, 5.2 * k, LEAVES[seed % #LEAVES + 1], "Grass", { lod = "near" })
+end
+Sites.mangroveTree = mangroveTree
+
+-- A clump of mangroves round frame (cu, cv), kept off the boardwalk.
+local function mangroveGroup(cu: number, cv: number, du: number, dv: number): () -> Out
+	return function(): Out
+		local _, L, G = mangroveSpace(cu, cv)
+		local out: Out = {}
+		for u = cu - du / 2 + 4, cu + du / 2 - 4, 13 do
+			for v = cv - dv / 2 + 4, cv + dv / 2 - 4, 13 do
+				local seed = math.floor(u * 7 + v * 13)
+				local pu, pv = u + (hash(seed, 101) - 0.5) * 8, v + (hash(seed, 102) - 0.5) * 8
+				if hash(seed, 103) > 0.62 or Island.mangroveWalk(pu, pv) < 8 then
+					continue
+				end
+				local _, w = Island.mangroveFloor(pu, pv)
+				if w < 0.7 then
+					continue
+				end
+				local x, z = L(pu, pv)
+				mangroveTree(out, x, G(pu, pv), z, seed)
+			end
+		end
+		return out
+	end
+end
+
+-- The boardwalk: planks on posts along the walk's legs, handrails both sides, the platform at the
+-- end with a bench, a board about the mangroves and a canoe tied up; its sign on the sand.
+local function mangroveWalk(): Out
+	local P = MG.platform
+	local S, L, G = mangroveSpace(MG.walk[1][1], MG.walk[1][2])
+	local inl = S.inland
+	local out: Out = {}
+	local y = MG.deck
+	local WIDE = 5
+	local function yaw(du: number, dv: number): number
+		-- (A piece's ry so its local x runs along frame direction (du, dv).)
+		local lx, lz = du, -dv * inl
+		return math.atan2(-lz, lx)
+	end
+	for i = 1, #MG.walk - 1 do
+		local a, b = MG.walk[i], MG.walk[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(du * du + dv * dv)
+		local tu, tv = du / len, dv / len
+		local ry = yaw(du, dv)
+		local n = math.floor(len / 2)
+		for k = 0, n do
+			-- (The last plank ends at the leg's end, a hair higher where it overlaps the one before.)
+			if k == n and n * 2 >= len - 0.3 then
+				break
+			end
+			local t = math.min(len - 1, k * 2 + 1)
+			local x, z = L(a[1] + tu * t, a[2] + tv * t)
+			box(out, "WalkPlank", "Block", x, y - 0.15 + (i % 2) * 0.04 + (if k == n then 0.02 else 0), z, 2.0, 0.3, WIDE - (if k == n then 0.06 else 0), if k % 3 == 0 then "#8f7150" else "#a07f5a", "WoodPlanks", { lod = if k % 2 == 0 then "both" else "near", ry = ry, solid = true })
+		end
+		-- Posts both sides every 6 studs, a handrail between them.
+		local last: { { number } } = {}
+		for k = 0, math.floor(len / 6) do
+			local t = k * 6
+			for si, sd in { -1, 1 } do
+				local pu, pv = a[1] + tu * t + tv * sd * (WIDE / 2 + 0.2), a[2] + tv * t - tu * sd * (WIDE / 2 + 0.2)
+				if P and math.abs(pu - P.u) < P.w / 2 and math.abs(pv - P.v) < P.d / 2 then
+					continue
+				end
+				local x, z = L(pu, pv)
+				local g = math.min(G(pu, pv), y - 0.4)
+				post(out, "WalkPost", x, g - 1, z, y + 3.4 - (g - 1), 0.55, WOOD_DARK, "Wood", { lod = "near" })
+				local top = { x, y + 3.1, z }
+				if last[si] then
+					rod(out, "WalkRail", last[si], top, 0.26, "#9a7a56", "Wood", { lod = "near" })
+					rod(out, "WalkRail", { last[si][1], y + 1.6, last[si][3] }, { x, y + 1.6, z }, 0.18, "#9a7a56", "Wood", { lod = "fine" })
+				end
+				last[si] = top
+			end
+		end
+	end
+	-- The platform.
+	do
+		local x, z = L(P.u, P.v)
+		box(out, "WalkPlatform", "Block", x, y - 0.15, z, P.w, 0.3, P.d, "#9a7a56", "WoodPlanks", { lod = "both", solid = true })
+		local corners = {}
+		for _, cu in { -1, 0, 1 } do
+			for _, cv in { -1, 1 } do
+				local pu, pv = P.u + cu * (P.w / 2 - 0.3), P.v + cv * (P.d / 2 - 0.3)
+				local px, pz = L(pu, pv)
+				local g = math.min(G(pu, pv), y - 0.4)
+				post(out, "WalkPost", px, g - 1, pz, y + 3.4 - (g - 1), 0.6, WOOD_DARK, "Wood", { lod = "near" })
+				corners[cu .. "," .. cv] = { px, y + 3.1, pz }
+			end
+		end
+		-- Rails round the far end and the sides (the walk comes in on the near side).
+		for _, pair in { { "-1,1", "0,1" }, { "0,1", "1,1" }, { "-1,-1", "-1,1" }, { "1,-1", "1,1" } } do
+			rod(out, "WalkRail", corners[pair[1]], corners[pair[2]], 0.28, "#9a7a56", "Wood", { lod = "near" })
+		end
+		-- A bench looking out, the board about the trees beside it.
+		local bx, bz = L(P.u + 3, P.v + 2)
+		Kit.bench(out, bx, y, bz, yaw(1, 0))
+		local ix, iz = L(P.u - 5, P.v + 4)
+		post(out, "InfoPost", ix - 1.4, y - 0.2, iz, 4.6, 0.3, WOOD_DARK, "Wood", { lod = "near" })
+		post(out, "InfoPost", ix + 1.4, y - 0.2, iz, 4.6, 0.3, WOOD_DARK, "Wood", { lod = "near" })
+		box(out, "InfoBoard", "Block", ix, y + 3.3, iz, 3.6, 2.2, 0.2, "#2e5a3a", "Wood", { lod = "near", text = "🦀", font = "LuckiestGuy", tc = "#ffffff", ts = "none", ry = if inl > 0 then math.pi else 0 })
+		-- The canoe tied off the platform's side.
+		local cx, cz = L(P.u + P.w / 2 + 2.6, P.v)
+		local cry = yaw(0, 1)
+		box(out, "CanoeHull", "Block", cx, Island.WATER + 0.25, cz, 1.6, 0.9, 9, "#c8572e", "SmoothPlastic", { lod = "near", ry = cry + HALF_PI })
+		for _, e in { -1, 1 } do
+			local ex, ez = L(P.u + P.w / 2 + 2.6, P.v + e * 5.2)
+			box(out, "CanoeEnd", "Wedge", ex, Island.WATER + 0.25, ez, 1.6, 0.9, 1.4, "#c8572e", "SmoothPlastic", { lod = "near", ry = cry + HALF_PI + (if e > 0 then 0 else math.pi) })
+		end
+		box(out, "CanoeSeat", "Block", cx, Island.WATER + 0.77, cz, 1.4, 0.15, 0.8, WOOD, "Wood", { lod = "fine", ry = cry + HALF_PI })
+		box(out, "CanoePaddle", "Block", cx, Island.WATER + 0.92, cz, 0.3, 0.12, 5, "#e3c48a", "Wood", { lod = "fine", ry = cry + HALF_PI + 0.3 })
+		local rx, rz = L(P.u + P.w / 2 - 0.3, P.v)
+		rod(out, "CanoeRope", { rx, y + 0.4, rz }, { cx, Island.WATER + 0.6, cz }, 0.12, "#c8a878", "Fabric", { lod = "fine" })
+	end
+	-- The sign at the start, on the sand, facing the road.
+	do
+		local su, sv = MG.walk[1][1] - 6, MG.walk[1][2] - 4
+		local x, z = L(su, sv)
+		local g = G(su, sv)
+		for _, e in { -3.4, 3.4 } do
+			local px, pz = L(su + e, sv)
+			post(out, "WalkSignPost", px, g - 0.5, pz, 6.4, 0.5, WOOD_DARK, "Wood", { lod = "near" })
+		end
+		box(out, "WalkSign", "Block", x, g + 4.6, z, 7.6, 2.2, 0.3, "#2e5a3a", "Wood", { lod = "both", text = "MANGROVES", font = "LuckiestGuy", tc = "#ffffff", ts = "none", ry = yaw(1, 0) + (if inl > 0 then math.pi else 0) })
+	end
+	-- A heron on a bank, crabs on the roots.
+	do
+		local hu, hv = MG.walk[3][1] + 16, MG.walk[3][2] + 6
+		local x, z = L(hu, hv)
+		local g = math.max(G(hu, hv), Island.WATER - 0.6)
+		for _, e in { -0.3, 0.3 } do
+			post(out, "HeronLeg", x + e, g - 0.3, z, 2.6, 0.12, "#d8b44a", "SmoothPlastic", { lod = "near" })
+		end
+		box(out, "HeronBody", "Ball", x, g + 2.9, z, 1.4, 1.2, 2.6, "#f4f4f0", "SmoothPlastic", { lod = "near" })
+		rod(out, "HeronNeck", { x, g + 3.2, z - 0.9 }, { x, g + 5.0, z - 1.5 }, 0.3, "#f4f4f0", "SmoothPlastic", { lod = "near" })
+		box(out, "HeronHead", "Ball", x, g + 5.1, z - 1.6, 0.55, 0.55, 0.8, "#f4f4f0", "SmoothPlastic", { lod = "near" })
+		box(out, "HeronBeak", "Wedge", x, g + 5.05, z - 2.3, 0.18, 0.2, 0.9, "#e0a63a", "SmoothPlastic", { lod = "fine" })
+		box(out, "HeronTail", "Wedge", x, g + 2.8, z + 1.0, 0.9, 0.4, 0.8, "#dcdcd6", "SmoothPlastic", { lod = "fine" })
+	end
+	return out
+end
+
+-- ---- The reef and the wreck --------------------------------------------------------------------
+
+local RF = Island.REEF
+local function reefSpace(u0: number, v0: number)
+	local S = site(Island.REEF_FRAME, u0, v0)
+	local function L(u: number, v: number): (number, number)
+		return u - u0, -(v - v0) * S.inland
+	end
+	local function G(u: number, v: number): number
+		local x, z = Island.frameWorld(Island.REEF_FRAME, u, v)
+		return Island.sample(x, z).h
+	end
+	return S, L, G
+end
+
+local CORAL = { "#ff7a8a", "#ff9f43", "#b86bff", "#ffd166", "#ff5fa2", "#4fd1c5", "#f78fb3" }
+
+-- A cluster of corals on a knob of reef rock at local (x, z), its floor at g: branching staghorn,
+-- a brain coral, a table coral on its stalk, sea fans, an anemone. Seeded so no two match.
+local function coralCluster(out: Out, x: number, g: number, z: number, seed: number)
+	local function col(k: number): string
+		return CORAL[(seed * 3 + k) % #CORAL + 1]
+	end
+	local rk = 1 + hash(seed, 1) * 0.5
+	box(out, "CoralRock", "Ball", x, g + 0.2, z, 5.2 * rk, 1.8 * rk, 4.4 * rk, "#8d8578", "Rock", { lod = "near" })
+	local top = g + 0.2 + 0.7 * rk
+	-- Staghorn: a fork of branches up and out, tipped paler.
+	do
+		local sx, sz = x + 1.2 * rk, z - 0.6 * rk
+		local c = col(1)
+		for b = 0, 4 do
+			local a = b / 5 * math.pi * 2 + hash(seed, 10 + b)
+			local p0 = { sx, top - 0.3, sz }
+			local p1 = { sx + math.cos(a) * 0.9, top + 1.3 + hash(seed, 20 + b) * 0.8, sz + math.sin(a) * 0.9 }
+			rod(out, "Staghorn", p0, p1, 0.32, c, "SmoothPlastic", { lod = "near" })
+			local p2 = { p1[1] + math.cos(a + 0.6) * 0.7, p1[2] + 0.9, p1[3] + math.sin(a + 0.6) * 0.7 }
+			rod(out, "Staghorn", { p1[1], p1[2] - 0.1, p1[3] }, p2, 0.24, Kit.shade(c, 1.25), "SmoothPlastic", { lod = "fine" })
+		end
+	end
+	-- A brain coral, ridged.
+	do
+		local bx, bz = x - 1.3 * rk, z + 0.5 * rk
+		box(out, "BrainCoral", "Ball", bx, top + 0.3, bz, 2.4, 1.6, 2.4, col(2), "Slate", { lod = "near" })
+		box(out, "BrainRidge", "Cylinder", bx, top + 0.45, bz, 0.25, 2.3, 2.3, Kit.shade(col(2), 0.8), "Slate", { lod = "fine", rz = HALF_PI })
+	end
+	-- A table coral on its stalk.
+	do
+		local tx, tz = x + 0.2 * rk, z + 1.4 * rk
+		post(out, "TableStalk", tx, top - 0.3, tz, 1.4, 0.5, col(3), "SmoothPlastic", { lod = "near" })
+		box(out, "TableCoral", "Cylinder", tx, top + 1.2, tz, 0.3, 3.2, 3.2, col(3), "SmoothPlastic", { lod = "near", rz = HALF_PI })
+	end
+	-- Two sea fans, flat and upright: a broad lacy blade, a narrower crown over it, on a stem.
+	for f = 0, 1 do
+		local fx, fz = x - 0.4 * rk + f * 0.9, z - 0.8 * rk
+		local fry = hash(seed, 30 + f) * math.pi
+		post(out, "SeaFanStem", fx, top - 0.7, fz, 1.3, 0.22, col(4 + f), "SmoothPlastic", { lod = "near" })
+		box(out, "SeaFan", "Block", fx, top + 1.3, fz, 1.8, 1.8, 0.1, col(4 + f), "Fabric", { lod = "near", ry = fry, t = 0.1 })
+		box(out, "SeaFan", "Block", fx, top + 2.45, fz, 1.1, 0.6, 0.1, col(4 + f), "Fabric", { lod = "fine", ry = fry, t = 0.1 })
+	end
+	-- An anemone: a stubby column, its tentacles waving.
+	do
+		local ax, az = x + 2.0 * rk, z + 0.9 * rk
+		box(out, "Anemone", "Cylinder", ax, top + 0.1, az, 0.7, 1.1, 1.1, col(6), "SmoothPlastic", { lod = "near", rz = HALF_PI })
+		for t = 0, 5 do
+			local a = t / 6 * math.pi * 2
+			rod(out, "AnemoneArm", { ax, top + 0.35, az }, { ax + math.cos(a) * 0.6, top + 1.0, az + math.sin(a) * 0.6 }, 0.15, Kit.shade(col(6), 1.2), "SmoothPlastic", { lod = "fine" })
+		end
+	end
+end
+Sites.coralCluster = coralCluster
+
+local function reefCorals(cu: number, cv: number, du: number, dv: number): () -> Out
+	return function(): Out
+		local _, L, G = reefSpace(cu, cv)
+		local out: Out = {}
+		local W = RF.wreck
+		for u = cu - du / 2 + 5, cu + du / 2 - 5, 11 do
+			for v = cv - dv / 2 + 5, cv + dv / 2 - 5, 11 do
+				local seed = math.floor(u * 11 + v * 5)
+				local pu, pv = u + (hash(seed, 1) - 0.5) * 6, v + (hash(seed, 2) - 0.5) * 6
+				local _, w = Island.reefFloor(pu, pv)
+				if w < 0.6 or hash(seed, 3) > 0.55 or math.sqrt((pu - W.u) ^ 2 + (pv - W.v) ^ 2) < 26 then
+					continue
+				end
+				local x, z = L(pu, pv)
+				local g = G(pu, pv)
+				-- (Every coral stays under the water: the cluster stands about 4 studs tall.)
+				if g < Island.WATER - 4.4 then
+					coralCluster(out, x, g, z, seed)
+				end
+			end
+		end
+		return out
+	end
+end
+
+-- The wreck: an old wooden trading schooner run aground on the reef, bow up out of the water, the
+-- stern sunk, some of her planking gone so the ribs show, the foremast snapped, her cargo spilled.
+local function wreckPieces(): Out
+	local W = RF.wreck
+	local S, L, G = reefSpace(W.u, W.v)
+	local out: Out = {}
+	local H: Out = {}
+	local LEN, BEAM, DEPTH = 44, 12, 7.5
+	local HULL, HULL_DARK, RIB = "#6e5843", "#584634", "#7d6a52"
+	-- The hull's half-beam at x (pointed at the bow, +x; fuller at the stern).
+	local function beam(x: number): number
+		local t = (x + LEN / 2) / LEN
+		return BEAM / 2 * math.sin(math.min(1, (1 - t) * 1.6 + 0.12) * HALF_PI) ^ 0.6 * math.min(1, 0.75 + t * 0.6)
+	end
+	-- Planking: strakes round each station's section, some missing aft on the port side.
+	local ST = 20
+	local STRAKES = 6
+	for i = 0, ST - 1 do
+		local x = -LEN / 2 + (i + 0.5) * LEN / ST
+		local b = beam(x)
+		for sd = -1, 1, 2 do
+			for j = 0, STRAKES - 1 do
+				local a0, a1 = j / STRAKES * HALF_PI, (j + 1) / STRAKES * HALF_PI
+				local am = (a0 + a1) / 2
+				local zz, yy = sd * b * math.sin(am), -DEPTH * math.cos(am)
+				local seg = math.sqrt((b * (math.sin(a1) - math.sin(a0))) ^ 2 + (DEPTH * (math.cos(a0) - math.cos(a1))) ^ 2) + 0.15
+				local gone = sd < 0 and i < 6 and j >= 2 and j <= 4 and hash(i * 7 + j, 3) < 0.7
+				if not gone then
+					local ang = math.atan2(DEPTH * math.sin(am), b * math.cos(am)) -- (the section's slope there)
+					box(H, "HullPlank", "Block", x, yy, zz, LEN / ST + 0.05, seg, 0.45, if (i + j) % 4 == 0 then HULL_DARK else HULL, "WoodPlanks", { rx = sd * (HALF_PI - ang) })
+				end
+			end
+		end
+		-- A rib inside every other station.
+		if i % 2 == 0 then
+			for sd = -1, 1, 2 do
+				for j = 0, STRAKES - 1 do
+					local am = (j + 0.5) / STRAKES * HALF_PI
+					local a0, a1 = j / STRAKES * HALF_PI, (j + 1) / STRAKES * HALF_PI
+					local seg = math.sqrt((b * (math.sin(a1) - math.sin(a0))) ^ 2 + (DEPTH * (math.cos(a0) - math.cos(a1))) ^ 2) + 0.2
+					local ang = math.atan2(DEPTH * math.sin(am), b * math.cos(am))
+					local k = 0.9
+					box(H, "HullRib", "Block", x, -DEPTH * k * math.cos(am), sd * b * k * math.sin(am), 0.5, seg, 0.5, RIB, "Wood", { rx = sd * (HALF_PI - ang) })
+				end
+			end
+		end
+	end
+	-- The keel, the gunwales, the deck (broken through aft), the bowsprit.
+	box(H, "Keel", "Block", 0, -DEPTH - 0.3, 0, LEN, 0.8, 0.9, HULL_DARK, "Wood")
+	for sd = -1, 1, 2 do
+		for i = 0, ST - 1 do
+			local x = -LEN / 2 + (i + 0.5) * LEN / ST
+			box(H, "Gunwale", "Block", x, 0.35, sd * (beam(x) - 0.15), LEN / ST + 0.05, 0.7, 0.5, "#4e3d2c", "Wood")
+		end
+	end
+	for i = 0, ST - 1 do
+		local x = -LEN / 2 + (i + 0.5) * LEN / ST
+		if i >= 4 or hash(i, 9) < 0.3 then
+			box(H, "DeckPlanks", "Block", x, -0.2, 0, LEN / ST + 0.05, 0.35, 2 * beam(x) - 0.6, "#8a7358", "WoodPlanks")
+		end
+	end
+	-- (Rods and spans are aimed after the ship is turned: listed here, made below.)
+	local R: { { any } } = {}
+	local function rodLater(n: string, a: { number }, b: { number }, dia: number, c: string, m: string)
+		table.insert(R, { n, a, b, dia, c, m })
+	end
+	rodLater("Bowsprit", { LEN / 2 - 1, 0.4, 0 }, { LEN / 2 + 9, 3.2, 0 }, 0.6, "#4e3d2c", "Wood")
+	-- The masts: the main standing with its spar, the fore snapped off with its top across the deck.
+	rodLater("Mast", { -3, -0.4, 0 }, { -3, 21.6, 0 }, 1.1, "#5e4a36", "Wood")
+	rodLater("Spar", { -3, 14, 0 }, { -14, 9, 0.4 }, 0.5, "#5e4a36", "Wood")
+	rodLater("MastStump", { 9, -0.4, 0 }, { 9, 5.8, 0 }, 1.0, "#5e4a36", "Wood")
+	rodLater("MastBroken", { 9.4, 5.6, 0.2 }, { 21, 0.6, -3.8 }, 0.9, "#5e4a36", "Wood")
+	rodLater("Rigging", { -3, 21.2, 0 }, { LEN / 2 + 8.5, 3.4, 0 }, 0.12, "#3a3128", "Fabric")
+	rodLater("Rigging", { -3, 20.5, 0 }, { -LEN / 2 + 1, 0.8, 0 }, 0.12, "#3a3128", "Fabric")
+	-- (A torn sail hanging off the spar.)
+	rodLater("Sail", { -6, 12.2, 0.5 }, { -9.5, 6.2, 0.9 }, 3.2, "#d9ccae", "Fabric")
+	-- The deckhouse aft, its roof caved in, a door hanging.
+	box(H, "CabinWall", "Block", -14, 1.6, 0, 7, 3.6, 0.4, "#7a6248", "WoodPlanks")
+	box(H, "CabinFront", "Block", -10.6, 1.6, 2.2, 0.4, 3.6, 4.4, "#7a6248", "WoodPlanks")
+	box(H, "CabinRoof", "Block", -13, 3.5, 1.8, 6, 0.3, 4, "#5e4a36", "WoodPlanks", { rx = 0.35 })
+	box(H, "CabinDoor", "Block", -10.3, 1.4, 3.4, 0.2, 2.8, 1.4, "#4e3d2c", "Wood", { rx = 0.25 })
+	-- Her name on the bow, weathered.
+	for sd = -1, 1, 2 do
+		box(H, "WreckName", "Block", LEN / 2 - 9, -1.2, sd * (beam(LEN / 2 - 9) + 0.25), 6, 1.1, 0.1, "#000000", "SmoothPlastic", {
+			t = 1,
+			text = "OLD MARGARET",
+			font = "LuckiestGuy",
+			tc = "#e8dcc0",
+			ts = "#3a2a1c",
+			tw = 2,
+			noFrame = true,
+			ry = if sd > 0 then math.pi else 0,
+		})
+	end
+	-- Pitch her bow up, turn her on the reef, set her down: each piece's ry/rz carry the turn.
+	local cp, sp = math.cos(W.pitch), math.sin(W.pitch)
+	local cy, sy = math.cos(W.yaw), math.sin(W.yaw)
+	local inl = S.inland
+	for _, p in H do
+		local x1, y1 = p.u * cp - p.y * sp, p.u * sp + p.y * cp
+		local z1 = p.v
+		-- (Into the reef spot's frame: its z runs inland when inl > 0, the reef frame's v seaward.)
+		local lx, lz = x1 * cy + z1 * sy, -x1 * sy + z1 * cy
+		p.u, p.y, p.v = lx, W.y + y1, lz
+		if p.ry and p.ry ~= 0 then
+			-- (Name boards turned to face out: keep their turn on top of the ship's.)
+			p.ry = W.yaw + p.ry
+		else
+			p.ry = W.yaw
+		end
+		p.rz = W.pitch
+		p.lod = p.lod or (if p.n == "HullPlank" or p.n == "DeckPlanks" then "both" else "near")
+		table.insert(out, p)
+	end
+	local _ = inl
+	local function T(q: { number }): { number }
+		local x1, y1 = q[1] * cp - q[2] * sp, q[1] * sp + q[2] * cp
+		return { x1 * cy + q[3] * sy, W.y + y1, -x1 * sy + q[3] * cy }
+	end
+	for _, r in R do
+		if r[1] == "Sail" then
+			span(out, "Sail", "Block", T(r[2]), T(r[3]), r[4], 0.12, r[5], r[6], { lod = "near" })
+		else
+			rod(out, r[1], T(r[2]), T(r[3]), r[4], r[5], r[6], { lod = if r[1] == "Rigging" then "fine" elseif r[1] == "Mast" then "both" else "near" })
+		end
+	end
+	-- Her cargo spilled over the reef: barrels and crates on the bottom, an anchor.
+	for k = 0, 5 do
+		local a = k * 1.1 + 0.4
+		local du, dv = math.cos(a) * (16 + k * 2), math.sin(a) * (12 + k)
+		local x, z = L(W.u - 18 + du, W.v + dv)
+		local g = G(W.u - 18 + du, W.v + dv)
+		if k % 2 == 0 then
+			Kit.barrel(out, x, g - 0.3, z, "#6b4a2a")
+		else
+			Kit.crates(out, x, g - 0.3, z, 1, 300 + k)
+		end
+	end
+	do
+		local ax, az = L(W.u + 30, W.v - 8)
+		local g = G(W.u + 30, W.v - 8)
+		post(out, "AnchorShank", ax, g - 0.2, az, 5, 0.6, "#4a4a48", "Metal", { lod = "near" })
+		box(out, "AnchorStock", "Block", ax, g + 4.4, az, 4, 0.5, 0.5, "#4a4a48", "Metal", { lod = "near" })
+		box(out, "AnchorRing", "Cylinder", ax, g + 5.1, az, 0.2, 1.0, 1.0, "#4a4a48", "Metal", { lod = "fine" })
+		for _, sd in { -1, 1 } do
+			rod(out, "AnchorArm", { ax, g + 0.2, az }, { ax + sd * 1.8, g + 1.6, az }, 0.5, "#4a4a48", "Metal", { lod = "near" })
+			box(out, "AnchorFluke", "Wedge", ax + sd * 1.9, g + 1.6, az, 0.4, 1.0, 1.0, "#4a4a48", "Metal", { lod = "fine" })
+		end
+	end
+	return out
+end
+
+-- Buoys on a rope from the mangroves' platform out to the reef, so swimmers find their way.
+local function buoyStart(): (number, number)
+	local P = MG.platform
+	local ax, az = Island.frameWorld(Island.MANGROVE_FRAME, P.u, P.v + P.d / 2 + 3)
+	return Island.frameLocal(Island.REEF_FRAME, ax, az)
+end
+local function reefBuoys(): Out
+	local bu, bv = buoyStart()
+	local eu, ev = RF.u0 + 60, RF.v0 + 6
+	local _, L, _ = reefSpace(bu, bv)
+	local out: Out = {}
+	local len = math.sqrt((eu - bu) ^ 2 + (ev - bv) ^ 2)
+	local n = math.floor(len / 7)
+	local last
+	for k = 0, n do
+		local t = k / n
+		local x, z = L(bu + (eu - bu) * t, bv + (ev - bv) * t)
+		box(out, "Buoy", "Ball", x, Island.WATER + 0.2, z, 1.5, 1.5, 1.5, if k % 2 == 0 then ORANGE else WHITE, "SmoothPlastic", { lod = "near" })
+		box(out, "BuoyBand", "Cylinder", x, Island.WATER + 0.2, z, 0.3, 1.56, 1.56, if k % 2 == 0 then WHITE else ORANGE, "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+		if last then
+			rod(out, "BuoyRope", { last[1], Island.WATER + 0.25, last[2] }, { x, Island.WATER + 0.25, z }, 0.14, "#e8e0c8", "Fabric", { lod = "fine" })
+		end
+		last = { x, z }
+	end
+	return out
+end
+
 function Sites.spots(): { { [string]: any } }
 	local out = {}
 	local S = stripSite()
@@ -870,6 +1344,24 @@ function Sites.spots(): { { [string]: any } }
 		local mu, mv = Island.duneLoopAt((a0 + a1) / 2)
 		local Q = site(Island.DUNES_FRAME, mu, mv)
 		table.insert(out, { x = Q.x, y = SINK, z = Q.z, yaw = Q.yaw, kind = "duneloop", make = loopPieces(a0, a1) })
+	end
+	local W = mangroveSpace(MG.walk[1][1], MG.walk[1][2])
+	table.insert(out, { x = W.x, y = SINK, z = W.z, yaw = W.yaw, kind = "mangrovewalk", make = mangroveWalk })
+	for cu = MG.u0 + 25, MG.u1 - 25, 50 do
+		for cv = MG.v0 + 20, MG.v1 - 20, 50 do
+			local T = mangroveSpace(cu, cv)
+			table.insert(out, { x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "mangroves", make = mangroveGroup(cu, cv, 50, 50) })
+		end
+	end
+	local WR = reefSpace(RF.wreck.u, RF.wreck.v)
+	table.insert(out, { x = WR.x, y = SINK, z = WR.z, yaw = WR.yaw, kind = "wreck", make = wreckPieces })
+	local BS = reefSpace(buoyStart())
+	table.insert(out, { x = BS.x, y = SINK, z = BS.z, yaw = BS.yaw, kind = "buoys", make = reefBuoys })
+	for cu = RF.u0 + 35, RF.u1 - 35, 70 do
+		for cv = RF.v0 + 21, RF.v1 - 21, 42 do
+			local T = reefSpace(cu, cv)
+			table.insert(out, { x = T.x, y = SINK, z = T.z, yaw = T.yaw, kind = "reef", make = reefCorals(cu, cv, 70, 42) })
+		end
 	end
 	for cu = DU.u0 + 55, DU.u1 - 55, 110 do
 		for cv = DU.v0 + 40, DU.v1 - 40, 80 do

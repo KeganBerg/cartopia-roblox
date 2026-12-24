@@ -328,7 +328,7 @@ local function hexRgb(c: string): (number, number, number)
 end
 local function shade(c: string, k: number): string
 	local r, g, b = hexRgb(c)
-	return string.format("#%02x%02x%02x", math.floor(r * k), math.floor(g * k), math.floor(b * k))
+	return string.format("#%02x%02x%02x", math.min(255, math.floor(r * k)), math.min(255, math.floor(g * k)), math.min(255, math.floor(b * k)))
 end
 local function light(c: string): number
 	local r, g, b = hexRgb(c)

@@ -141,6 +141,8 @@ ExplorerBook.PAGES = {
 	place("airstrip", "Mango Key Airfield", "✈️", "A grass runway off the Coast Road on Mango Key's north side"),
 	place("plantation", "Coconut Plantation", "🥥", "A coconut farm off the Coast Road on Mango Key's east side"),
 	place("buggydunes", "Buggy Dunes", "🏁", "Sand dunes by the Coast Road on Mango Key's north shore"),
+	place("mangroves", "The Mangroves", "🦀", "A boardwalk off the beach on Mango Key's north-east shore"),
+	place("coralreef", "Coral Reef", "🐠", "Follow the buoys out from the mangroves to the old wreck"),
 	place("fishing", "Lakeside Fishing", "🎣", "A fishing deck on the long bridge over the lake"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),

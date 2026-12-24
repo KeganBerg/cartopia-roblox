@@ -75,7 +75,9 @@ return function(test)
 			-- (Buggy Dunes is built out over the shallows, past the natural shore.)
 			local ox, oz = Island.X + math.cos(th) * (r + 60), Island.Z + math.sin(th) * (r + 60)
 			assert(outside.h < Island.WATER or Island.inDunes(ox, oz, 30), `out past the shore at {k} is dry ({outside.h})`)
-			assert(inside.h > Island.WATER - 1, `just inside the shore at {k} is under water ({inside.h})`)
+			-- (The mangroves' flats lie under shallow water.)
+			local ix, iz = Island.X + math.cos(th) * (r - 30), Island.Z + math.sin(th) * (r - 30)
+			assert(inside.h > Island.WATER - 1 or Island.inMangroves(ix, iz, 10), `just inside the shore at {k} is under water ({inside.h})`)
 			if inside.mat == "Sand" then
 				beaches += 1
 			end
@@ -1258,6 +1260,112 @@ return function(test)
 		local x, z = Island.frameWorld(F, 0, L.v)
 		local p = Places.at(x, z)
 		assert(p and p.id == "buggydunes", `the dunes' banner says {p and p.id or "nothing"}`)
+	end)
+
+	test("island: the mangroves stand on their roots in shallow water, a railed boardwalk winding through", function()
+		local M, F = Island.MANGROVE, Island.MANGROVE_FRAME
+		-- Mud flats under shallow water, a few banks breaking the surface.
+		local wet, banks = 0, 0
+		for u = M.u0 + 10, M.u1 - 10, 8 do
+			for v = M.v0 + 12, M.v1 - 20, 8 do
+				local x, z = Island.frameWorld(F, u, v)
+				local s = Island.sample(x, z)
+				assert(s.h > Island.WATER - 3.5, `the mangroves at {u},{v} are {Island.WATER - s.h} deep`)
+				assert(not Jungle.clear(x, z, 0), `other plants may grow in the mangroves at {u},{v}`)
+				if s.h < Island.WATER then
+					wet += 1
+					assert(s.mat == "Mud", `the flats at {u},{v} are {s.mat}`)
+				else
+					banks += 1
+				end
+			end
+		end
+		assert(wet > banks * 3 and banks > 0, `{wet} wet and {banks} dry points in the mangroves`)
+		local trees, roots, crowns = 0, 0, 0
+		local seen: { [string]: number } = {}
+		for _, sp in Sites.spots() do
+			if sp.kind == "mangroves" or sp.kind == "mangrovewalk" then
+				local pieces = sp.make()
+				sane(sp.kind, pieces)
+				for _, p in pieces do
+					seen[p.n] = (seen[p.n] or 0) + 1
+				end
+			end
+		end
+		trees = (seen.MangroveTrunk or 0) / 2
+		roots, crowns = seen.MangroveRoot or 0, seen.MangroveLeaves or 0
+		assert(trees >= 25, `only {trees} mangroves`)
+		assert(roots >= trees * 12 and crowns >= trees * 4, "the mangroves are missing roots or leaves")
+		for _, n in { "WalkPlank", "WalkPost", "WalkRail", "WalkPlatform", "WalkSign", "InfoBoard", "CanoeHull", "HeronBody" } do
+			assert(seen[n], `the mangroves have no {n}`)
+		end
+		-- No tree stands on the boardwalk; the boardwalk's deck stays above the water all the way.
+		for k = 0, 40 do
+			local i = 1 + math.floor(k / 41 * (#M.walk - 1))
+			local a, b = M.walk[i], M.walk[i + 1]
+			local t = (k / 41 * (#M.walk - 1)) % 1
+			local u, v = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+			local x, z = Island.frameWorld(F, u, v)
+			assert(Island.sample(x, z).h < M.deck - 0.05, `the ground at the boardwalk's {k} pokes through its deck`)
+		end
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		assert(pages["place:mangroves"], "no Explorer's Book page for the mangroves")
+		local x, z = Island.frameWorld(F, M.walk[3][1], M.walk[3][2])
+		local p = Places.at(x, z)
+		assert(p and p.id == "mangroves", `the mangroves' banner says {p and p.id or "nothing"}`)
+	end)
+
+	test("island: the coral reef lies under clear water, the old wreck aground on it with her bow out", function()
+		local R, F = Island.REEF, Island.REEF_FRAME
+		-- The reef's floor stays under water deep enough for its corals; there are knolls of rock.
+		local rock = 0
+		for u = R.u0 + 10, R.u1 - 10, 8 do
+			for v = R.v0 + 8, R.v1 - 8, 8 do
+				local x, z = Island.frameWorld(F, u, v)
+				local s = Island.sample(x, z)
+				assert(s.h <= Island.WATER - 3.5 and s.h > Island.WATER - 8, `the reef at {u},{v} is at {s.h}`)
+				if s.mat == "Rock" then
+					rock += 1
+				end
+			end
+		end
+		assert(rock > 10, `only {rock} knolls of reef rock`)
+		local seen: { [string]: number } = {}
+		local wreckTop, wreckLow = -math.huge, math.huge
+		for _, sp in Sites.spots() do
+			if sp.kind == "reef" or sp.kind == "wreck" or sp.kind == "buoys" then
+				local pieces = sp.make()
+				sane(sp.kind, pieces)
+				for _, p in pieces do
+					seen[p.n] = (seen[p.n] or 0) + 1
+					-- Every coral is under the water.
+					if sp.kind == "reef" then
+						assert(p.y + p.h / 2 < Island.WATER, `a {p.n} pokes out of the water at {p.y}`)
+					end
+					if p.n == "HullPlank" or p.n == "Gunwale" then
+						wreckTop, wreckLow = math.max(wreckTop, p.y), math.min(wreckLow, p.y)
+					end
+				end
+			end
+		end
+		assert((seen.CoralRock or 0) >= 40, `only {seen.CoralRock or 0} coral clusters`)
+		for _, n in { "Staghorn", "BrainCoral", "TableCoral", "SeaFan", "Anemone", "HullPlank", "HullRib", "Keel", "Gunwale", "DeckPlanks", "Mast", "MastBroken", "Bowsprit", "Sail", "WreckName", "AnchorShank", "Buoy", "BuoyRope" } do
+			assert(seen[n], `the reef has no {n}`)
+		end
+		-- The bow stands out of the water, the stern down in it.
+		assert(wreckTop > Island.WATER + 2 and wreckLow < Island.WATER - 4, `the wreck runs from {wreckLow} to {wreckTop}`)
+		-- The buoys float at the surface.
+		local pages = {}
+		for _, p in Book.PAGES do
+			pages[p.id] = p
+		end
+		assert(pages["place:coralreef"], "no Explorer's Book page for the reef")
+		local x, z = Island.frameWorld(F, R.wreck.u, R.wreck.v)
+		local p = Places.at(x, z)
+		assert(p and p.id == "coralreef", `the reef's banner says {p and p.id or "nothing"}`)
 	end)
 
 	test("island: Port Sol's lighthouse stands tall over the harbour, its door and windows at player size", function()

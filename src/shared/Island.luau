@@ -486,6 +486,67 @@ function Island.inDunes(x: number, z: number, m: number?): boolean
 	return u > D.u0 - e and u < D.u1 + e and v > D.v0 - e and v < D.v1 + 30 + e
 end
 
+-- The mangroves on the north-east shore: the beach gives way to mud flats under shallow water with
+-- low muddy banks breaking the surface, the trees standing on their roots in it, a boardwalk
+-- winding out over it from the sand (shared/IslandSites). Frame as the airstrip's; walk = the
+-- boardwalk's points (u, v), its deck at deck.
+Island.MANGROVE = { f = 0.685, u0 = -120, u1 = 80, v0 = 112, v1 = 250, floor = -1.7, deck = 2.6, walk = { { -20, 100 }, { -20, 132 }, { 12, 156 }, { -34, 186 }, { -12, 214 } }, platform = { u = -12, v = 224, w = 16, d = 12 } }
+Island.MANGROVE_FRAME = Island.roadFrame(Island.MANGROVE.f)
+-- How far (u, v) is from the boardwalk's middle line (and its platform), in the frame.
+function Island.mangroveWalk(u: number, v: number): number
+	local M = Island.MANGROVE
+	local best = math.huge
+	for i = 1, #M.walk - 1 do
+		local a, b = M.walk[i], M.walk[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local t = math.clamp(((u - a[1]) * du + (v - a[2]) * dv) / (du * du + dv * dv), 0, 1)
+		best = math.min(best, math.sqrt((u - a[1] - du * t) ^ 2 + (v - a[2] - dv * t) ^ 2))
+	end
+	local P = M.platform
+	local pd = math.max(math.abs(u - P.u) - P.w / 2, math.abs(v - P.v) - P.d / 2, 0)
+	return math.min(best, pd)
+end
+-- Whether (x, z) is in the mangroves (margin m round them).
+function Island.inMangroves(x: number, z: number, m: number?): boolean
+	local M = Island.MANGROVE
+	local u, v = Island.frameLocal(Island.MANGROVE_FRAME, x, z)
+	local e = m or 0
+	return u > M.u0 - e and u < M.u1 + e and v > M.v0 - 20 - e and v < M.v1 + e
+end
+-- The flats' height at frame (u, v) and how far into them (0 out, 1 in).
+function Island.mangroveFloor(u: number, v: number): (number, number)
+	local M = Island.MANGROVE
+	local w = smooth(M.u0 - 20, M.u0 + 20, u) * smooth(M.u1 + 20, M.u1 - 20, u) * smooth(M.v0 - 26, M.v0 + 6, v) * smooth(M.v1 + 20, M.v1 - 25, v)
+	if w <= 0 then
+		return 0, 0
+	end
+	local bank = math.max(0, fbm(u / 24, v / 24, 517, 3) - 0.5) * 10
+	return M.floor + bank + (fbm(u / 9, v / 9, 518, 2) - 0.5) * 0.5, w
+end
+
+-- The coral reef at the lagoon's edge off the north-east shore: the sandy floor rises into knolls
+-- of reef rock a couple of studs under the clear water, the old wreck run aground on it
+-- (shared/IslandSites), a line of buoys guiding swimmers out from the mangroves' platform.
+Island.REEF = { f = 0.655, u0 = -140, u1 = 140, v0 = 288, v1 = 372, top = -5.4, wreck = { u = 30, v = 330, yaw = 0.55, pitch = 0.2, y = 0.4 } }
+Island.REEF_FRAME = Island.roadFrame(Island.REEF.f)
+-- The reef's floor at frame (u, v) and how far into it (0 out, 1 in).
+function Island.reefFloor(u: number, v: number): (number, number)
+	local R = Island.REEF
+	local w = smooth(R.u0 - 30, R.u0 + 20, u) * smooth(R.u1 + 30, R.u1 - 20, u) * smooth(R.v0 - 30, R.v0 + 15, v) * smooth(R.v1 + 25, R.v1 - 15, v)
+	if w <= 0 then
+		return 0, 0
+	end
+	local knoll = math.max(0, fbm(u / 18, v / 18, 611, 3) - 0.42) * 4
+	return math.min(R.top + knoll + (fbm(u / 6, v / 6, 612, 2) - 0.5) * 0.6, Island.WATER - 3.6), w
+end
+-- Whether (x, z) is over the reef (margin m round it).
+function Island.onReef(x: number, z: number, m: number?): boolean
+	local R = Island.REEF
+	local u, v = Island.frameLocal(Island.REEF_FRAME, x, z)
+	local e = m or 0
+	return u > R.u0 - e and u < R.u1 + e and v > R.v0 - e and v < R.v1 + e
+end
+
 -- ---- Mount Ember's road -------------------------------------------------------------------------
 
 -- A two-lane road from the Coast Road up the volcano's side to a car park under the crater rim: a
@@ -1036,6 +1097,29 @@ function Island.sample(x: number, z: number): Sample
 				end
 			else
 				h = lerp(P.y, h, smooth(0, 36, out))
+			end
+		end
+	end
+	-- The reef: knolls of reef rock rising from the lagoon's sandy floor, still under the water.
+	if Island.onReef(x, z, 40) then
+		local u, v = Island.frameLocal(Island.REEF_FRAME, x, z)
+		local rh, w = Island.reefFloor(u, v)
+		if w > 0 then
+			h = math.max(h, lerp(h, rh, w))
+			if w > 0.4 and h > Island.REEF.top + 0.6 then
+				mat = "Rock"
+			end
+		end
+	end
+	-- The mangroves: the beach and the shallows become mud flats (the banks just over the water).
+	if Island.inMangroves(x, z, 30) then
+		local u, v = Island.frameLocal(Island.MANGROVE_FRAME, x, z)
+		local mh, w = Island.mangroveFloor(u, v)
+		if w > 0 then
+			h = lerp(h, mh, w)
+			if w > 0.3 and h < 2 then
+				mat = "Mud"
+				strip = true
 			end
 		end
 	end
