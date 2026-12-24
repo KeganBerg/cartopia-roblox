@@ -704,6 +704,11 @@ function Races._lapSpec(self: Races, mode: string, r: RivalCard, racePi: number,
 		local j = rng:NextInteger(1, i)
 		names[i], names[j] = names[j], names[i]
 	end
+	-- (Not the rival's own name twice: a player's own track names its lead car from this list.)
+	local twice = table.find(names, r.name)
+	if twice then
+		table.remove(names, twice)
+	end
 	for i = 1, LapRace.FIELD - 2 do
 		local c = table.remove(near, rng:NextInteger(1, #near)) or data.CARS[1]
 		if #near == 0 then

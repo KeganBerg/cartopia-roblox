@@ -70,7 +70,10 @@ local function picture(into: Frame, p: string, th: string?, w: number, h: number
 		z0, z1 = math.min(z0, pt.z), math.max(z1, pt.z)
 	end
 	local pad = 14
-	local k = math.min((w - 2 * pad) / math.max(x1 - x0, 1), (h - 2 * pad) / math.max(z1 - z0, 1))
+	-- (The road and its kerb stand out from the middle line by about HALF and a bit: room for them
+	-- too, or a big picture loses its sides. Studio play-test 2026-12-24.)
+	local edge = TrackKit.HALF * 1.4
+	local k = math.min((w - 2 * pad) / math.max(x1 - x0 + 2 * edge, 1), (h - 2 * pad) / math.max(z1 - z0 + 2 * edge, 1))
 	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 	-- (Seen from above with +z up the picture, the way the builder looks at it: +x is to the left.)
 	local function at(x: number, z: number): (number, number)
