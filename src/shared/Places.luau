@@ -228,7 +228,13 @@ do
 		e.warp, e.pin = false, false
 		table.insert(Places.LIST, at + i, e :: any)
 	end
-	table.insert(Places.LIST, at + 5, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
+	-- The airfield and its seaplane jetty (shared/IslandSites) on the north coast.
+	do
+		local F, A = Island.AIRSTRIP_FRAME, Island.AIRSTRIP
+		local x, z = Island.frameWorld(F, 0, A.v)
+		table.insert(Places.LIST, at + 5, { id = "airstrip", name = "Mango Key Airfield", sub = "A grass runway, a hangar and a seaplane", icon = "✈️", x = x, z = z, warp = false, pin = false })
+	end
+	table.insert(Places.LIST, at + 6, { id = "mountember", name = "Mount Ember", sub = "Six hairpins up the volcano", icon = "⛰️", x = V.x, z = V.z, warp = false, pin = false })
 end
 
 -- The camps at the foot of the cliffs round the world's edge (shared/Landscape.CAMPS): a pin each
@@ -351,6 +357,14 @@ TESTS.emeraldfalls = function(x: number, z: number, m: number): boolean
 		return true
 	end
 	return math.abs(a) <= 12 + m and b < 0 and b > -W.R - W.stream - m
+end
+TESTS.airstrip = function(x: number, z: number, m: number): boolean
+	if Island.airstrip(x, z) <= 12 + m then
+		return true
+	end
+	local J = shared("IslandSites").JETTY
+	local u, v = Island.frameLocal(Island.AIRSTRIP_FRAME, x, z)
+	return math.abs(u - J.u) <= 26 + m and v >= J.v0 - 14 - m and v <= J.v1 + 20 + m
 end
 TESTS.jungleruins = function(x: number, z: number, m: number): boolean
 	local R = shared("IslandJungle").RUINS
