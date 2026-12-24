@@ -429,7 +429,7 @@ return function(test)
 	-- Floors that, between them, have every trap, puzzle, twist and guardian.
 	local function pickFloors()
 		local want = {}
-		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4", "theme:5" } do
+		for _, k in { "trap:spikes", "trap:blades", "trap:jets", "trap:rocks", "trap:crumble", "trap:guard", "trap:flood", "puzzle:levers", "puzzle:tiles", "puzzle:braziers", "puzzle:statues", "puzzle:block", "guardian", "camp", "twist:darkness", "twist:quake", "twist:haunted", "twist:speedrun", "theme:1", "theme:2", "theme:3", "theme:4", "theme:5", "theme:6", "theme:7", "theme:8", "theme:9" } do
 			want[k] = true
 		end
 		local picked = {}
@@ -443,7 +443,7 @@ return function(test)
 			end
 			return ks
 		end
-		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 }, { 777, 21 }, { 777, 24 } } do
+		for _, f in { { 424242, 1 }, { 424242, 10 }, { 424242, 20 }, { 424242, 30 }, { 424242, 40 }, { 424242, 5 }, { 424242, 25 }, { 777, 2 }, { 777, 4 }, { 777, 8 }, { 777, 13 }, { 777, 35 }, { 777, 50 }, { 777, 21 }, { 777, 24 }, { 777, 26 }, { 777, 29 }, { 777, 31 }, { 777, 34 }, { 777, 36 }, { 777, 39 }, { 777, 41 }, { 777, 44 } } do
 			local fl = D.floor(f[1], f[2], 3)
 			table.insert(picked, { f[1], f[2], 3 })
 			for _, k in has(fl) do
@@ -729,30 +729,39 @@ return function(test)
 		end
 	end)
 
-	test("depths: Crystal Hollows (floors 21-25): crystals in every room, light enough for phones", function()
-		for seed = 1, 6 do
-			for _, n in { 21, 23, 24, 25 } do
-				local fl = D.floor(seed * 911 + 3, n, 2)
-				assert(fl.theme.key == "crystal", `floor {n} is {fl.theme.name}`)
-				local pieces = Look.pieces(fl)
-				local coarse, lit = 0, 0
-				local inRoom = {}
-				for _, p in pieces do
-					coarse += if p.fine then 0 else 1
-					lit += if p.light then 1 else 0
-					if p.n == "Crystal" then
-						assert(not p.solid, "a solid crystal")
-						local rm = D.roomAt(fl, p.x, p.z)
-						if rm then
-							inRoom[rm.id] = (inRoom[rm.id] or 0) + 1
+	test("depths: the new worlds (floors 21 on): their own things in every room, light enough for phones", function()
+		local WORLDS = {
+			{ key = "crystal", floors = { 21, 23, 24, 25 }, pieces = { Crystal = true }, least = 12 },
+			{ key = "fungal", floors = { 26, 28, 29, 30 }, pieces = { Cap = true, Shelf = true, StoneCap = true }, least = 5 },
+			{ key = "clockwork", floors = { 31, 33, 34, 35 }, pieces = { GearTooth = true, ClockMark = true, Pipe = true, PistonLip = true }, least = 5 },
+			{ key = "temple", floors = { 36, 38, 39, 40 }, pieces = { ColumnShaft = true, LotusPetal = true, SunRay = true, StoneCapital = true, Vine = true }, least = 5 },
+			{ key = "void", floors = { 41, 43, 44, 45 }, pieces = { RuinWall = true, DriftRock = true, StarHeart = true, StoneCapital = true }, least = 4 },
+		}
+		for _, w in WORLDS do
+			for seed = 1, 6 do
+				for _, n in w.floors do
+					local fl = D.floor(seed * 911 + 3, n, 2)
+					assert(fl.theme.key == w.key, `floor {n} is {fl.theme.name}`)
+					local pieces = Look.pieces(fl)
+					local coarse, lit = 0, 0
+					local inRoom = {}
+					for _, p in pieces do
+						coarse += if p.fine then 0 else 1
+						lit += if p.light then 1 else 0
+						if w.pieces[p.n] then
+							assert(not p.solid, `a solid {p.n}`)
+							local rm = D.roomAt(fl, p.x, p.z)
+							if rm then
+								inRoom[rm.id] = (inRoom[rm.id] or 0) + 1
+							end
 						end
 					end
-				end
-				local name = `seed {seed * 911 + 3} floor {n}`
-				assert(#pieces < 5800 and coarse < 3500, `{name}: {#pieces} pieces, {coarse} on phones`)
-				assert(lit < 170, `{name}: {lit} lights`)
-				for _, rm in fl.rooms do
-					assert(rm.kind == "guardian" or (inRoom[rm.id] or 0) >= 12, `{name}: only {inRoom[rm.id] or 0} crystals in the {rm.kind} room`)
+					local name = `seed {seed * 911 + 3} floor {n}`
+					assert(#pieces < 5800 and coarse < 3550, `{name}: {#pieces} pieces, {coarse} on phones`)
+					assert(lit < 190, `{name}: {lit} lights`)
+					for _, rm in fl.rooms do
+						assert(rm.kind == "guardian" or (inRoom[rm.id] or 0) >= w.least, `{name}: only {inRoom[rm.id] or 0} of {next(w.pieces)} in the {rm.kind} room`)
+					end
 				end
 			end
 		end

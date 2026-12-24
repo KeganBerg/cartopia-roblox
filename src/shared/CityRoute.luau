@@ -166,6 +166,16 @@ function CityRoute.places(): { Place }
 			add("taxi", "Sal's Cabs", "🚕", "taxi", f.sal.x, f.sal.z, su, sv)
 		end
 	end
+	-- Meridian Parcel Co., where courier shifts start (shared/Courier, the post office's forecourt):
+	-- its pin on the depot, its stop at the kerb in front.
+	do
+		local okC, Courier = pcall(shared, "Courier")
+		local d = okC and Courier and Courier.depots()[1]
+		if d then
+			local su, sv = Metro.toCity(d.cx, d.cz)
+			add("parcel", "Meridian Parcel Co.", "📦", "parcel", d.x, d.z, su, sv)
+		end
+	end
 	-- The subway stations (their parks): stop on the street by the station's way in.
 	for _, st in Metro.stations() do
 		local su, sv = Metro.toCity(st.x, st.z)

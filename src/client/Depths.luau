@@ -30,6 +30,7 @@ local Cards = require(script.Parent.Popups.DepthsCards) :: any
 local Depths = {}
 
 local BUDGET = 260 -- parts built a frame
+local SPIN_NEAR = 70 -- gears this near you turn
 local SEAL_NEAR = 140 -- the seal is built this near it
 local FLICKER = 0.08
 
@@ -42,6 +43,10 @@ local LOOKS = {
 	{ ambient = Color3.fromHex("#7a7062"), brightness = 0, exposure = 0, bloom = 0.15, threshold = 1.9, saturation = -0.02, contrast = 0.14, fog = Color3.fromHex("#15110d"), fogStart = 40, fogEnd = 170, diffuse = 0.3, specular = 0 },
 	{ ambient = Color3.fromHex("#7e5a4c"), brightness = 0, exposure = 0, bloom = 0.2, threshold = 1.9, saturation = -0.05, contrast = 0.14, fog = Color3.fromHex("#22100a"), fogStart = 80, fogEnd = 340, diffuse = 0.3, specular = 0 },
 	{ ambient = Color3.fromHex("#837eae"), brightness = 0, exposure = 0, bloom = 0.25, threshold = 1.9, saturation = 0.02, contrast = 0.12, fog = Color3.fromHex("#14102a"), fogStart = 50, fogEnd = 210, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#8a9c84"), brightness = 0, exposure = 0, bloom = 0.25, threshold = 1.9, saturation = 0.02, contrast = 0.12, fog = Color3.fromHex("#0f1a14"), fogStart = 45, fogEnd = 190, diffuse = 0.3, specular = 0 },
+	{ ambient = Color3.fromHex("#a8997f"), brightness = 0, exposure = 0, bloom = 0.2, threshold = 1.9, saturation = 0, contrast = 0.12, fog = Color3.fromHex("#1a130c"), fogStart = 45, fogEnd = 200, diffuse = 0.3, specular = 0.15 },
+	{ ambient = Color3.fromHex("#959c88"), brightness = 0, exposure = 0, bloom = 0.25, threshold = 1.9, saturation = 0.02, contrast = 0.12, fog = Color3.fromHex("#0f211e"), fogStart = 50, fogEnd = 210, diffuse = 0.3, specular = 0.15 },
+	{ ambient = Color3.fromHex("#a39cba"), brightness = 0, exposure = 0, bloom = 0.35, threshold = 1.7, saturation = 0.04, contrast = 0.12, fog = Color3.fromHex("#0a0718"), fogStart = 160, fogEnd = 900, diffuse = 0.25, specular = 0 },
 }
 -- (Darkness: the light pulled right down, only your lantern.)
 local DARK = { ambient = Color3.fromHex("#2a2620"), brightness = 0, exposure = -0.3, bloom = 0.3, threshold = 1.9, saturation = -0.1, contrast = 0.1, fog = Color3.fromHex("#050403"), fogStart = 10, fogEnd = 60, specular = 0 }
@@ -302,7 +307,40 @@ function Depths.start()
 			end
 		end
 
+		-- Gears and clock hands (a piece's `spin`): one entry for each wheel, its turning parts
+		-- and where they started.
+		local wheels: { any } = {}
+		local wheelOf: { [any]: any } = {}
+		local function addSpin(part: BasePart, s: any)
+			local g = wheelOf[s]
+			if not g then
+				g = { at = CFrame.new(s.x, s.y, s.z), axis = Vector3.new(s.ax, s.ay, s.az), rate = s.rate, parts = {}, from = {} }
+				wheelOf[s] = g
+				table.insert(wheels, g)
+			end
+			table.insert(g.parts, part)
+			table.insert(g.from, g.at:Inverse() * part.CFrame)
+		end
+		-- Turn the wheels near you, all in one move.
+		local function turnWheels(t: number, from: Vector3)
+			local parts: { BasePart }, cfs: { CFrame } = {}, {}
+			for _, g in wheels do
+				if (g.at.Position - from).Magnitude < SPIN_NEAR then
+					local cf = g.at * CFrame.fromAxisAngle(g.axis, g.rate * t % (2 * math.pi))
+					for k, part in g.parts do
+						table.insert(parts, part)
+						table.insert(cfs, cf * g.from[k])
+					end
+				end
+			end
+			if #parts > 0 then
+				workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end
+
 		local function clearFloor()
+			table.clear(wheels)
+			table.clear(wheelOf)
 			if model then
 				(model :: Model):Destroy()
 				model = nil
@@ -681,6 +719,9 @@ function Depths.start()
 				end
 				local part = make(p)
 				remember(part)
+				if p.spin then
+					addSpin(part, p.spin)
+				end
 				part.Parent = m
 				count += 1
 				if count % BUDGET == 0 then
@@ -937,6 +978,7 @@ function Depths.start()
 		local rayParams = RaycastParams.new()
 		rayParams.FilterType = Enum.RaycastFilterType.Include
 		local clock, flickerWait = 0, 0
+		local odd = false
 		local lastRoom: any = nil
 		local nearSeal = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -974,6 +1016,11 @@ function Depths.start()
 						f.light.Brightness = f.base * (0.85 + math.noise(clock * 3, f.seed) * 0.3)
 					end
 				end
+			end
+			-- (Every frame; on phones every other one, and only the nearest.)
+			odd = not odd
+			if #wheels > 0 and (odd or not low) then
+				turnWheels(clock, root.Position)
 			end
 			for _, sp in fl.spikes do
 				local lift = D.spikeLift(fl, sp, t) * 2.2

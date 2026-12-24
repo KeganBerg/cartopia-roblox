@@ -150,7 +150,7 @@ local function shell(out: { Piece }, fl: any, rm: any)
 				put(out, f, "JambBase", "Block", a + e * (DOOR_W / 2 + 0.55), 0.5, 0.4, 1.5, 1, 0.8, shade(trim, 0.9), th.wallM, {})
 			end
 			put(out, f, "Lintel", "Block", a, DOOR_H + 0.5, 0.3, DOOR_W + 2.6, 1, 0.6, trim, th.wallM, {})
-			put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.45, 1.3, 1.5, 0.9, shade(trim, 1.12), th.wallM, {})
+			put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.48, 1.3, 1.5, 0.86, shade(trim, 1.12), th.wallM, {})
 		end
 	end
 end
@@ -176,17 +176,22 @@ local function halls(out: { Piece }, fl: any)
 			local f = along(mx, mz, s[1], s[2])
 			-- (In f: l along the hall, a across it.)
 			put(out, f, "HallFloor", "Block", 0, -1, 0, DOOR_W + 0.2, 2, 12.4, th.floor, th.floorM, { solid = true })
-			put(out, f, "HallCeil", "Block", 0, DOOR_H + 0.5, 0, DOOR_W + 4, 1, 12, th.ceil, th.wallM, { solid = true })
+			put(out, f, "HallCeil", "Block", 0, DOOR_H + 0.45, 0, DOOR_W, 0.9, 8, th.ceil, th.wallM, { solid = true })
 			for _, e in { -1, 1 } do
 				put(out, f, "HallWall", "Block", e * (DOOR_W / 2 + 1), DOOR_H / 2, 0, 2, DOOR_H + 2, 8.2, th.wall, th.wallM, { solid = true })
-				put(out, f, "HallPlinth", "Block", e * (DOOR_W / 2 - 0.2), 0.4, 0, 0.4, 0.8, 8, shade(th.trim, 0.9), th.wallM, { fine = true })
+				put(out, f, "HallPlinth", "Block", e * (DOOR_W / 2 - 0.22), 0.4, 0, 0.36, 0.8, 8, shade(th.trim, 0.9), th.wallM, { fine = true })
 			end
 			-- A rib arching over its middle and a lamp hung from it.
 			put(out, f, "HallRib", "Block", 0, DOOR_H - 0.4, 0, DOOR_W, 0.8, 1, shade(th.trim, 1.05), th.wallM, {})
 			for _, e in { -1, 1 } do
 				put(out, f, "HallRibFoot", "Block", e * (DOOR_W / 2 - 0.4), DOOR_H / 2, 0, 0.8, DOOR_H, 1, shade(th.trim, 1.05), th.wallM, {})
 			end
-			Cata.lantern(out, f, 0, 2.2, DOOR_H - 0.8, DOOR_H - 3, th.torch, 14)
+			if Worlds[th.key] and Worlds[th.key].open then
+				-- (No ceiling to hang it from: from the rib.)
+				Cata.lantern(out, f, 0, 0, DOOR_H - 0.75, DOOR_H - 3, th.torch, 14)
+			else
+				Cata.lantern(out, f, 0, 2.2, DOOR_H + 0.05, DOOR_H - 3, th.torch, 14)
+			end
 		end
 	end
 end
@@ -250,6 +255,11 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 	end
 	local key = th.key
 	local world = Worlds[key]
+	-- (Where the wall's torch goes, below.)
+	local ta = if si % 2 == 0 then -len / 4 else len / 4
+	if not clear(ta, 1) then
+		ta = -ta
+	end
 	if key == "bone" then
 		-- The ossuary's walls: banks of bone ends, a ledge of skulls, long bones along the top.
 		for k, r in runs do
@@ -294,7 +304,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 			end
 			local r = hash(seed, k, 1)
 			if world then
-				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl))
+				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl), ta - ma)
 			elseif key == "crypt" then
 				if r < 0.5 then
 					-- Burial niches: dark recesses, a skull and bones on each sill.
@@ -356,10 +366,6 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 	end
 	-- One torch on each wall (the other end on the facing wall), over whatever is below it.
 	if fl.twist ~= "darkness" or rm.kind == "start" then
-		local ta = if si % 2 == 0 then -len / 4 else len / 4
-		if not clear(ta, 1) then
-			ta = -ta
-		end
 		if clear(ta, 1) then
 			torchAt(out, fl, f, ta, 10.6)
 		end
@@ -465,14 +471,55 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Pits, landings, walkways.
 
+-- keep(x, z, r): whether r studs round (x, z) is clear of a pit room's landings, and with `walks` of
+-- its walkways and stones too (so nothing is built sunk inside them).
+local function keepOf(fl: any, rm: any): (number, number, number, boolean?) -> boolean
+	return function(x: number, z: number, r: number, walks: boolean?): boolean
+		for _, sd in { "x0", "x1", "z0", "z1" } do
+			if rm.doors[sd] then
+				local dx, dz = Depths.doorAt(rm, sd)
+				local s = Depths.STEP[sd]
+				local l = -(x - dx) * s[1] - (z - dz) * s[2]
+				local a = (x - dx) * s[2] + (z - dz) * s[1]
+				if l < 9 + r and math.abs(a) < DOOR_W / 2 + 3 + r then
+					return false
+				end
+			end
+		end
+		if walks then
+			local lines = table.clone(rm.branches or {})
+			if rm.sub ~= "crumble" and rm.walk then
+				table.insert(lines, rm.walk)
+			end
+			for _, line in lines do
+				for q = 1, #line - 1 do
+					local a, b = line[q], line[q + 1]
+					local dx, dz = b[1] - a[1], b[2] - a[2]
+					local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / math.max(0.01, dx * dx + dz * dz), 0, 1)
+					if (a[1] + dx * t - x) ^ 2 + (a[2] + dz * t - z) ^ 2 < (1.6 + r) ^ 2 then
+						return false
+					end
+				end
+			end
+			for _, h in fl.hops do
+				if (h.x - x) ^ 2 + (h.z - z) ^ 2 < (h.w * 0.7 + r) ^ 2 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+end
+
 local function pitBed(out: { Piece }, fl: any, rm: any, x0: number, x1: number, z0: number, z1: number)
+	local keep = keepOf(fl, rm)
 	local th = fl.theme
 	local seed = fl.seed % 100000 + rm.id * 17
 	local w, d = x1 - x0, z1 - z0
 	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 	local area = w * d
 	if Worlds[th.key] then
-		Worlds[th.key].pit(out, th, x0, x1, z0, z1, seed, Y + PIT)
+		Worlds[th.key].pit(out, th, x0, x1, z0, z1, seed, Y + PIT, keep)
 	elseif th.pit == "bones" then
 		-- Heaps of the dead: mounds of old bone, skulls and long bones on them.
 		local n = math.clamp(math.floor(area / 160), 3, 9)
@@ -505,6 +552,9 @@ local function pitBed(out: { Piece }, fl: any, rm: any, x0: number, x1: number, 
 			for j = 0, nz - 1 do
 				local px, pz = x0 + (i + 0.5) * w / nx, z0 + (j + 0.5) * d / nz
 				local r = hash(seed, i * 50 + j, 6)
+				if not keep(px, pz, 0.2) then
+					continue
+				end
 				put(out, F0, "Stake", "Wedge", px, PIT + 1.2, pz, 0.45, 2.4, 0.5, if r < 0.3 then "#5a3a2a" else "#6c6a68", "CorrodedMetal", { ry = r * 6, fine = (i + j) % 2 == 1 })
 			end
 		end
@@ -527,7 +577,7 @@ local function landing(out: { Piece }, fl: any, rm: any, sd: string)
 	local ix, iz = -s[1], -s[2]
 	local depth = 9
 	local f = along(x + ix * depth / 2, z + iz * depth / 2, ix, iz)
-	put(out, f, "Landing", "Block", 0, (PIT) / 2, 0, DOOR_W + 6, -PIT, depth, th.floor, th.floorM, { solid = true })
+	put(out, f, "Landing", "Block", 0, PIT / 2 - 0.02, -0.05, DOOR_W + 6, -PIT, depth + 0.1, th.floor, th.floorM, { solid = true })
 	put(out, f, "LandingLip", "Block", 0, -0.2, depth / 2 - 0.25, DOOR_W + 6.2, 0.5, 0.6, shade(th.trim, 1.1), th.wallM, {})
 end
 
@@ -547,7 +597,7 @@ local function walkway(out: { Piece }, fl: any, line: { { number } }, plain: boo
 		local f = along((a[1] + b[1]) / 2, (a[2] + b[2]) / 2, dx, dz)
 		put(out, f, "Walk", "Block", 0, -0.6, 0, WALK_W, 1.2, len + WALK_W, if world then world.deck else th.floor, if world then world.deckM else th.floorM, { solid = true })
 		if world then
-			world.walk(out, th, f, len, WALK_W, PIT, len + WALK_W)
+			world.walk(out, th, f, len, WALK_W, PIT, len + WALK_W, q > 1)
 			continue
 		end
 		put(out, f, "WalkUnder", "Block", 0, -1.5, 0, WALK_W - 1, 0.6, len + WALK_W - 1, shade(th.floor, 0.75), th.floorM, {})
@@ -631,8 +681,8 @@ local function jet(out: { Piece }, fl: any, j: any)
 	-- The grate: an iron frame over a fire pit glowing between its bars, across the walkway.
 	put(out, f, "GrateGlow", "Block", 0, 0.02, 0, WALK_W - 0.6, 0.06, 2.6, "#c2410f", "Neon", { t = 0.25 })
 	for _, e in { -1, 1 } do
-		put(out, f, "Grate", "Block", 0, 0.08, e * 1.4, WALK_W - 0.2, 0.14, 0.3, "#1f1d1b", "Metal", {})
-		put(out, f, "Grate", "Block", e * (WALK_W / 2 - 0.25), 0.08, 0, 0.3, 0.14, 3, "#1f1d1b", "Metal", {})
+		put(out, f, "Grate", "Block", 0, 0.08, e * 1.4, WALK_W - 0.84, 0.14, 0.3, "#1f1d1b", "Metal", {})
+		put(out, f, "Grate", "Block", e * (WALK_W / 2 - 0.57), 0.08, 0, 0.3, 0.14, 3, "#1f1d1b", "Metal", {})
 	end
 	for k = -3, 3 do
 		put(out, f, "GrateBar", "Block", k * 0.75, 0.12, 0, 0.22, 0.12, 2.6, "#3a3632", "Metal", { fine = true })
@@ -669,7 +719,7 @@ local function hop(out: { Piece }, fl: any, h: any)
 	local th = fl.theme
 	local f = frame(h.x, Y, h.z, hash(math.floor(h.x), math.floor(h.z), 3) * 0.3 - 0.15)
 	local from = #out + 1
-	put(out, f, "Stone", "Block", 0, -0.5, 0, h.w, 1, h.w, if h.crumble then shade(th.floor, 1.45) else shade(th.floor, 1.25), th.floorM, { solid = true })
+	put(out, f, "Stone", "Block", 0, -0.51, 0, h.w, 1, h.w, if h.crumble then shade(th.floor, 1.45) else shade(th.floor, 1.25), th.floorM, { solid = true })
 	-- (A worn pale edge round its top and a faint light on it: every stone reads against the dark.)
 	for q = 0, 3 do
 		local a = q * HALF_PI
@@ -702,7 +752,7 @@ local function flood(out: { Piece }, fl: any, fd: any)
 		local f, len = wallFrame(rm, sd)
 		for _, a in { -len / 4, len / 4 } do
 			Cata.skull(out, f, a, 7.6, 0.45, 1.5, BONE_OLD, 0, false)
-			put(out, f, "Spout", "Block", a, 3.8, 0.9, 0.9, 7, 0.5, "#5a8a84", "SmoothPlastic", { t = 1, fx = "pour", tag = `dspout:{fd.id}` })
+			put(out, f, "Spout", "Block", a, 7.2, 1, 0.9, 0.2, 0.4, "#5a8a84", "SmoothPlastic", { t = 1, fx = "fall", drop = 7, tag = `dspout:{fd.id}` })
 		end
 	end
 end
@@ -757,7 +807,7 @@ local function pillars(out: { Piece }, fl: any, rm: any)
 	local th = fl.theme
 	for _, pl in rm.pillars or {} do
 		local f = frame(pl[1], Y, pl[2], 0)
-		put(out, f, "Pillar", "Block", 0, H / 2, 0, 3.6, H, 3.6, th.trim, th.wallM, { solid = true })
+		put(out, f, "Pillar", "Block", 0, H / 2 - 0.05, 0, 3.6, H - 0.1, 3.6, th.trim, th.wallM, { solid = true })
 		put(out, f, "PillarBase", "Block", 0, 0.6, 0, 4.6, 1.2, 4.6, shade(th.trim, 0.9), th.wallM, {})
 		put(out, f, "Capital", "Block", 0, H - 0.7, 0, 4.6, 1.4, 4.6, shade(th.trim, 1.1), th.wallM, {})
 		for q = 0, 3 do
@@ -798,7 +848,7 @@ local function gate(out: { Piece }, fl: any, gt: any)
 	put(out, f, "Portcullis", "Block", 0, DOOR_H / 2, 0, DOOR_W, DOOR_H, 0.6, "#2a2826", "Metal", { solid = true, t = 1 })
 	for b = 0, 6 do
 		local a = -DOOR_W / 2 + 0.5 + b * (DOOR_W - 1) / 6
-		put(out, f, "PortBar", "Block", a, DOOR_H / 2, 0, 0.3, DOOR_H, 0.3, "#2a2826", "Metal", {})
+		put(out, f, "PortBar", "Block", a, DOOR_H / 2 + 0.2, 0, 0.3, DOOR_H - 0.4, 0.3, "#2a2826", "Metal", {})
 		put(out, f, "PortTip", "Wedge", a, 0.2, 0, 0.3, 0.4, 0.3, "#3a3632", "Metal", { rx = math.pi, fine = true })
 	end
 	for b = 0, 3 do
@@ -952,7 +1002,7 @@ local function block(out: { Piece }, fl: any, pz: any)
 	for _, e in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		put(out, f, "BlockRune", "Block", e[1] * 2.21, 2.25, e[2] * 2.21, if e[1] ~= 0 then 0.04 else 2, 2, if e[2] ~= 0 then 0.04 else 2, "#3a3428", "SmoothPlastic", { fine = true })
 	end
-	put(out, f, "BlockBand", "Block", 0, 4.3, 0, 4.5, 0.3, 4.5, shade(th.trim, 1.1), th.wallM, {})
+	put(out, f, "BlockBand", "Block", 0, 4.26, 0, 4.5, 0.3, 4.5, shade(th.trim, 1.1), th.wallM, {})
 	tagFrom(out, from, `dblock:{pz.id}`)
 	tablet(out, fl, pz, "PUSH THE BLOCK ONTO THE GLOWING PLATE. WALK INTO IT TO PUSH.")
 end
@@ -1023,9 +1073,9 @@ local function lootRoom(out: { Piece }, fl: any, rm: any)
 				end
 			end
 			for q = 0, 8 do
-				local a = hash(q, rm.id, 71) * math.pi * 2
-				local r = 2.4 + hash(q, rm.id, 72) * 1.5
-				put(out, f, "Coin", "Cylinder", math.cos(a) * r, 0.05, math.sin(a) * r * 0.6, 0.08, 0.5, 0.5, GOLD, "Metal", { rz = HALF_PI, fine = true })
+				-- (Spilt in front of the dais, not under it.)
+				local a, l = (q - 4) * 0.72 + hash(q, rm.id, 71) * 0.4, 2.4 + hash(q, rm.id, 72) * 1.2
+				put(out, f, "Coin", "Cylinder", a, 0.05, l, 0.08, 0.5, 0.5, GOLD, "Metal", { rz = HALF_PI, fine = true })
 			end
 		end
 	end
@@ -1045,25 +1095,25 @@ local function stair(out: { Piece }, fl: any, rm: any, down: boolean)
 	local a = toA(if sd == "x0" or sd == "x1" then z else x)
 	-- The alcove behind the arch: its sides, back and roof, steps going up (start) or down.
 	for _, e in { -1, 1 } do
-		put(out, f, "AlcoveWall", "Block", a + e * (DOOR_W / 2 + 1), DOOR_H / 2 - 2, -4, 2, DOOR_H + 8, 8, th.wall, th.wallM, { solid = true })
+		put(out, f, "AlcoveWall", "Block", a + e * (DOOR_W / 2 + 1), DOOR_H / 2 - 2, -4.05, 2, DOOR_H + 8, 7.9, th.wall, th.wallM, { solid = true })
 	end
 	put(out, f, "AlcoveBack", "Block", a, DOOR_H / 2 - 2, -8.5, DOOR_W + 4, DOOR_H + 8, 1, th.wall, th.wallM, { solid = true })
-	put(out, f, "AlcoveRoof", "Block", a, DOOR_H + 0.5, -4, DOOR_W + 4, 1, 8, th.ceil, th.wallM, { solid = true })
+	put(out, f, "AlcoveRoof", "Block", a, DOOR_H + 0.5, -5, DOOR_W, 1, 6, th.ceil, th.wallM, { solid = true })
 	local steps = 6
 	for k = 1, steps do
 		local l = -0.4 - (k - 0.5) * 1.2
 		if down then
 			local top = -k * 0.6
 			put(out, f, "Step", "Block", a, top - 2, l, DOOR_W, 4, 1.2, th.floor, th.floorM, { solid = true })
-			put(out, f, "StepNose", "Block", a, top - 0.08, l + 0.55, DOOR_W, 0.16, 0.12, shade(th.trim, 1.15), th.wallM, { fine = true })
+			put(out, f, "StepNose", "Block", a, top - 0.065, l + 0.55, DOOR_W, 0.16, 0.12, shade(th.trim, 1.15), th.wallM, { fine = true })
 		else
 			local top = k * 0.75
 			put(out, f, "Step", "Block", a, top / 2 - 1, l, DOOR_W, top + 2, 1.2, th.floor, th.floorM, { solid = true })
-			put(out, f, "StepNose", "Block", a, top - 0.08, l + 0.55, DOOR_W, 0.16, 0.12, shade(th.trim, 1.15), th.wallM, { fine = true })
+			put(out, f, "StepNose", "Block", a, top - 0.065, l + 0.55, DOOR_W, 0.16, 0.12, shade(th.trim, 1.15), th.wallM, { fine = true })
 		end
 	end
 	-- (The far end lost in the dark.)
-	put(out, f, "Dark", "Block", a, DOOR_H / 2 - 1, -7.9, DOOR_W, DOOR_H + 4, 0.2, "#050403", "SmoothPlastic", {})
+	put(out, f, "Dark", "Block", a, DOOR_H / 2 - 1, -7.88, DOOR_W, DOOR_H + 3.8, 0.2, "#050403", "SmoothPlastic", {})
 	if down then
 		-- A glow coming up from below, and the floor's number carved over the arch.
 		put(out, f, "StairGlow", "Block", a, -2, -6, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.torch, range = 12, brightness = 1 } })
@@ -1112,7 +1162,7 @@ local function camp(out: { Piece }, fl: any, rm: any)
 	local lv = fl.leaveSpot
 	local g = frame(lv.x, Y, lv.z, 0)
 	put(out, g, "ShaftRing", "Cylinder", 0, H - 0.05, 0, 0.12, 4.6, 4.6, shade(fl.theme.trim, 1.1), fl.theme.wallM, { rz = HALF_PI })
-	put(out, g, "Shaft", "Cylinder", 0, H - 0.04, 0, 0.1, 3.6, 3.6, "#050403", "SmoothPlastic", { rz = HALF_PI })
+	put(out, g, "Shaft", "Cylinder", 0, H - 0.07, 0, 0.1, 3.6, 3.6, "#050403", "SmoothPlastic", { rz = HALF_PI })
 	Cata.chain(out, g, 0, 0, H, 1.2, false)
 	put(out, g, "ChainRing", "Cylinder", 0, 0.9, 0, 0.2, 0.9, 0.9, IRON, "Metal", { rz = HALF_PI })
 	put(out, g, "ShaftLight", "Block", 0, H - 2, 0, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#cfd8e0", range = 12, brightness = 0.8 } })
@@ -1249,6 +1299,57 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- A whole floor.
 
+-- A world open to the sky: its ceilings, halls and the walls' tops still stop you but aren't seen
+-- (clear and solid), the walls left standing as ruins; nothing hangs from a ceiling that isn't there.
+local UNSEEN = { Ceiling = true, HallCeil = true, HallWall = true, PitFloor = true, Wall = true }
+local GONE = { Beam = true, CeilHole = true, CeilCrack = true, Soot = true }
+local function openUp(out: { Piece }, fl: any, world: any): { Piece }
+	local th = fl.theme
+	local kept: { Piece } = {}
+	for _, p in out do
+		if GONE[p.n] then
+			continue
+		end
+		if p.n == "BladeRod" then
+			-- (A rock adrift over the pit holds each blade's rod.)
+			put(kept, frame(p.x, Y, p.z, 0), "BladeRock", "Block", 0, H - 0.2, 0, 4.4, 2, 3.8, shade(th.wall, 1.05), "Slate", { ry = p.x, hover = true })
+			put(kept, frame(p.x, Y, p.z, 0), "BladeRock", "Block", 0, H + 0.5, 0, 3.6, 2.2, 4.2, shade(th.wall, 0.9), "Slate", { ry = p.x + 0.8, rx = 0.2, hover = true })
+		elseif UNSEEN[p.n] then
+			p.t = 1
+		end
+		table.insert(kept, p)
+	end
+	for _, rm in fl.rooms do
+		local y0 = if pitRoom(rm) or rm.kind == "guardian" then -2.2 else -2
+		for si, sd in { "x0", "x1", "z0", "z1" } do
+			local f, len, toA = wallFrame(rm, sd)
+			local gaps = gapsOf(rm, sd, toA)
+			table.sort(gaps, function(a, b)
+				return a[1] < b[1]
+			end)
+			-- (On past the corner, so two walls meet there.)
+			local over = if si > 2 then 1.7 else 0.1
+			local at = -len / 2 - over
+			local seed = fl.seed % 100000 + rm.id * 31 + si
+			for q, g in gaps do
+				if g[1] - g[2] - at > 0.5 then
+					world.ruin(kept, th, f, at, g[1] - g[2], y0, seed + q * 7)
+				end
+				at = g[1] + g[2]
+			end
+			if len / 2 + over - at > 0.5 then
+				world.ruin(kept, th, f, at, len / 2 + over, y0, seed)
+			end
+			if rm.stairSide == sd then
+				-- (The stone the stair's sign is carved on stands over its arch.)
+				local x, z = Depths.doorAt(rm, sd)
+				put(kept, f, "StairGable", "Block", toA(if sd == "x0" or sd == "x1" then z else x), (DOOR_H + 14.4) / 2, -1, DOOR_W + 1.4, 14.4 - DOOR_H, 1.8, th.wall, th.wallM, {})
+			end
+		end
+	end
+	return kept
+end
+
 function Look.pieces(fl: any): { Piece }
 	local out: { Piece } = {}
 	-- What stands against each room's walls (the dressing leaves room for it).
@@ -1290,11 +1391,19 @@ function Look.pieces(fl: any): { Piece }
 					landing(out, fl, rm, sd)
 				end
 			end
+			local under = {}
 			if rm.sub ~= "crumble" and rm.sub ~= "flood" then
-				walkway(out, fl, rm.walk)
+				walkway(under, fl, rm.walk)
 			end
 			for _, br in rm.branches or {} do
-				walkway(out, fl, br, true)
+				walkway(under, fl, br, true)
+			end
+			-- (The piers that would stand inside a landing left out.)
+			local keep = keepOf(fl, rm)
+			for _, p in under do
+				if p.solid or p.y > Y - 0.7 or keep(p.x, p.z, -0.6) then
+					table.insert(out, p)
+				end
 			end
 		end
 		if rm.kind == "trap" and rm.sub == "guard" then
@@ -1356,8 +1465,18 @@ function Look.pieces(fl: any): { Piece }
 	for _, u in fl.urns do
 		urn(out, u)
 	end
+	local world = Worlds[fl.theme.key]
+	if world and world.open then
+		out = openUp(out, fl, world)
+	end
 	Cata.finishPieces(out)
-	Cata.boostLights(if Worlds[fl.theme.key] then Worlds[fl.theme.key].level else fl.theme.id, out)
+	Cata.boostLights(if world then world.level else fl.theme.id, out)
+	if world and world.sky then
+		-- (After the lift boostLights gives dark stone: the sky stays black.)
+		local lx, lz = Depths.lane(fl.lane or 1)
+		local size = Depths.G * Depths.P
+		world.sky(out, lx - 28, lx + size + 28, Y - 52, Y + 44, lz - 28, lz + size + 28, fl.seed % 100000 + fl.n)
+	end
 	return out
 end
 

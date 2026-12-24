@@ -13,7 +13,11 @@
 --   - the rank's START SHIFT prompt turned off while driving (E there gets you out of the car) and
 --     reading END SHIFT while on one; your car called when a shift starts on foot.
 --
---   Taxi.state()   -> { shift = city?, job = TaxiJob?, rank, done }, for the card
+-- Courier shifts (jobs build 2, shared/Courier) run through here too: the load waiting at the
+-- pickup (parcels, a food bag, farm crates, a harbour crate) with a soft orange ring to drive
+-- through, the GPS line to the nearest drop still to make, and the parcel left at each door.
+--
+--   Taxi.state()   -> { shift = city?, kind, job = TaxiJob?, rank, done, crank, cdone }, for the card
 --   Taxi.start()
 
 local Players = game:GetService("Players")
@@ -23,6 +27,7 @@ local HttpService = game:GetService("HttpService")
 local CollectionService = game:GetService("CollectionService")
 
 local Jobs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Jobs")) :: any
+local Courier = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Courier")) :: any
 local CityGps = require(script.Parent.CityGps) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local Ui = require(script.Parent.Ui)
@@ -88,6 +93,10 @@ function Taxi.state(): any
 		rank = tonumber(player:GetAttribute("TaxiRank")) or 1,
 		done = tonumber(player:GetAttribute("TaxiDone")) or 0,
 		gold = player:GetAttribute("TaxiLight") == true,
+		kind = player:GetAttribute("JobKind") or "taxi",
+		crank = tonumber(player:GetAttribute("CourierRank")) or 1,
+		cdone = tonumber(player:GetAttribute("CourierDone")) or 0,
+		cgold = player:GetAttribute("CourierRack") == true,
 	}
 end
 
@@ -96,10 +105,26 @@ function Taxi.rider(id: string?): any
 	return (id and Jobs.BY_RIDER[id]) or Jobs.RIDERS[1]
 end
 
--- The stop the fare is going to now: the pickup, or the drop-off being driven to.
+-- The stop the fare is going to now: the pickup, or the drop-off being driven to. (A parcel
+-- route: the nearest drop still to make, from where the car was when the last drop was made.)
+local routeKey, routeStop = "", nil
 function Taxi.target(j: any?): any?
 	if not j then
 		return nil
+	end
+	if j.kind == "courier" then
+		local key = `{j.id}:{j.phase}:{j.k}`
+		if key ~= routeKey then
+			local done = {}
+			for _, i in j.done or {} do
+				done[i] = true
+			end
+			local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local at = if r then r.Position else Vector3.zero
+			routeStop = (Courier.next(j, j.phase, at.X, at.Z, done))
+			routeKey = key
+		end
+		return routeStop
 	end
 	if j.phase == "pickup" then
 		return Jobs.stop(j.from)
@@ -186,9 +211,148 @@ local function stepPeople(dt: number, now: number, eye: Vector3?)
 	end
 end
 
+-- A courier's load waiting at the pickup, on the sidewalk by the door: taped parcels (a white cake
+-- box with a red FRAGILE band for fragile), an insulated red food bag, farm crates, or a harbour
+-- crate on a pallet. Its front faces the street (cf's -Z).
+local CARD, TAPE = Color3.fromHex("#c8995a"), Color3.fromHex("#e8d6a8")
+local function bit(m: Model, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Parent = m
+	return p
+end
+local function parcel(m: Model, cf: CFrame, size: Vector3, color: Color3?)
+	bit(m, "Box", size, cf, color or CARD, Enum.Material.Cardboard)
+	bit(m, "Tape", Vector3.new(math.min(size.X, size.Z) * 0.22, size.Y + 0.04, size.Z + 0.04), cf, TAPE).CastShadow = false
+	bit(m, "Label", Vector3.new(size.X * 0.34, size.Y * 0.3, 0.04), cf * CFrame.new(size.X * 0.24, -size.Y * 0.12, -size.Z / 2 - 0.02), Color3.fromHex("#f5f5f5")).CastShadow = false
+end
+function Taxi.buildLoad(twist: string, base: CFrame, parent: Instance): Model
+	local m = Instance.new("Model")
+	m.Name = "Load"
+	local function at(x: number, y: number, z: number): CFrame
+		return base * CFrame.new(x, y, z)
+	end
+	if twist == "food" then
+		local red = Color3.fromHex("#d32f2f")
+		bit(m, "Bag", Vector3.new(1.8, 1.6, 1.4), at(0, 0.8, 0), red, Enum.Material.Fabric)
+		bit(m, "Lid", Vector3.new(1.84, 0.18, 1.44), at(0, 1.5, 0), Color3.fromHex("#f5f5f5"), Enum.Material.Fabric)
+		bit(m, "Strap", Vector3.new(0.2, 0.5, 1.2), at(0, 1.85, 0), Color3.fromHex("#212121"), Enum.Material.Fabric)
+		bit(m, "Cup", Vector3.new(0.9, 0.42, 0.42), at(1.3, 0.45, 0.2) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex("#fafafa"), Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
+		bit(m, "CupLid", Vector3.new(0.08, 0.46, 0.46), at(1.3, 0.92, 0.2) * CFrame.Angles(0, 0, math.pi / 2), red).Shape = Enum.PartType.Cylinder
+	elseif twist == "farm" then
+		local wood = Color3.fromHex("#a1784a")
+		for k, e in { { -0.9, 0.6, 0 }, { 0.9, 0.6, 0.1 }, { 0, 1.8, 0 } } do
+			local cf = at(e[1], e[2], e[3])
+			bit(m, "Crate", Vector3.new(1.7, 1.2, 1.3), cf, wood, Enum.Material.WoodPlanks)
+			for _, y in { -0.35, 0.35 } do
+				bit(m, "Slat", Vector3.new(1.74, 0.16, 1.34), cf * CFrame.new(0, y, 0), Color3.fromHex("#8a623a"), Enum.Material.Wood)
+			end
+			local fill = ({ Color3.fromHex("#e53935"), Color3.fromHex("#fff8e1"), Color3.fromHex("#7cb342") })[k]
+			bit(m, "Fill", Vector3.new(1.5, 0.2, 1.1), cf * CFrame.new(0, 0.55, 0), fill, Enum.Material.SmoothPlastic)
+		end
+	elseif twist == "freight" then
+		bit(m, "Pallet", Vector3.new(3.2, 0.4, 2.6), at(0, 0.2, 0), Color3.fromHex("#9c7a4f"), Enum.Material.WoodPlanks)
+		local cf = at(0, 0.4 + 1.25, 0)
+		bit(m, "Crate", Vector3.new(3, 2.5, 2.4), cf, Color3.fromHex("#b08a57"), Enum.Material.WoodPlanks)
+		for _, e in { { 0, 1.15 }, { 0, -1.15 } } do
+			bit(m, "Band", Vector3.new(3.04, 0.2, 2.44), cf * CFrame.new(0, e[2], 0), Color3.fromHex("#546e7a"), Enum.Material.Metal)
+		end
+		bit(m, "Stencil", Vector3.new(1.6, 0.6, 0.04), cf * CFrame.new(0, 0.2, -1.22), Color3.fromHex("#263238")).CastShadow = false
+	elseif twist == "fragile" then
+		local cf = at(0, 0.7, 0)
+		bit(m, "CakeBox", Vector3.new(1.8, 1.4, 1.8), cf, Color3.fromHex("#fafafa"), Enum.Material.Cardboard)
+		bit(m, "Band", Vector3.new(1.84, 0.34, 1.84), cf * CFrame.new(0, 0.1, 0), Color3.fromHex("#e53935")).CastShadow = false
+		bit(m, "Ribbon", Vector3.new(0.2, 1.44, 1.84), cf, Color3.fromHex("#f8bbd0")).CastShadow = false
+		bit(m, "Bow", Vector3.new(0.6, 0.3, 0.6), cf * CFrame.new(0, 0.85, 0), Color3.fromHex("#f48fb1"), Enum.Material.Fabric).Shape = Enum.PartType.Ball
+	else
+		parcel(m, at(0, 0.6, 0), Vector3.new(1.8, 1.2, 1.4))
+		if twist == "parcel" then
+			parcel(m, at(1.4, 0.45, 0.2), Vector3.new(1, 0.9, 1), Color3.fromHex("#b98a4e"))
+			parcel(m, at(0.1, 1.2 + 0.4, 0) * CFrame.Angles(0, 0.2, 0), Vector3.new(1.3, 0.8, 1.1), Color3.fromHex("#d2a868"))
+		elseif twist == "express" then
+			bit(m, "Express", Vector3.new(1.84, 0.3, 1.44), at(0, 0.85, 0), Color3.fromHex("#ffb300")).CastShadow = false
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
+local loadWaiting: { model: Model, key: string }? = nil
+local function dropLoad()
+	if loadWaiting then
+		loadWaiting.model:Destroy()
+		loadWaiting = nil
+	end
+end
+
+local function keepLoad(j: any?, at: Vector3?)
+	if not j or j.kind ~= "courier" or j.phase ~= "pickup" or not at then
+		dropLoad()
+		return
+	end
+	local s = Jobs.stop(j.from)
+	if not s then
+		dropLoad()
+		return
+	end
+	local near = (Vector3.new(s.x, 0, s.z) - Vector3.new(at.X, 0, at.Z)).Magnitude < Taxi.RIDER_SHOW
+	local key = `{j.id}:{j.from}`
+	if loadWaiting and (loadWaiting.key ~= key or not near) then
+		dropLoad()
+	end
+	if near and not loadWaiting then
+		-- (On the sidewalk by the door, its front to the street: a stop's yaw faces the street.)
+		local base = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw + math.pi, 0)
+		local m = Taxi.buildLoad(j.twist, base, holder())
+		local t = Courier.BY_TYPE[j.twist]
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "Hail"
+		tag.Size = UDim2.fromOffset(220, 40)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
+		tag.AlwaysOnTop = true
+		tag.LightInfluence = 0
+		tag.MaxDistance = 260
+		tag.Adornee = m:FindFirstChildWhichIsA("BasePart")
+		Ui.text({ Name = "Name", Text = `{if t then t.icon else "📦"} {j.item or "Pick up"}`, TextSize = 20, Stroke = 2, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = tag })
+		tag.Parent = m
+		loadWaiting = { model = m, key = key }
+	end
+end
+
+-- A parcel left on the doorstep at a drop (it fades after a few seconds).
+type Left = { model: Model, t: number }
+local left: { Left } = {}
+local function leaveAt(twist: string, s: any)
+	local base = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw + math.pi, 0) * CFrame.new(0, 0, 1.5)
+	local m = Taxi.buildLoad(if twist == "farm" or twist == "freight" or twist == "food" or twist == "fragile" then twist else "express", base, holder())
+	table.insert(left, { model = m, t = 0 })
+end
+local function stepLeft(dt: number)
+	for k = #left, 1, -1 do
+		local e = left[k]
+		e.t += dt
+		if e.t > 4 then
+			fadeModel(e.model, math.clamp((e.t - 4) / 0.6, 0, 1))
+			if e.t > 4.6 then
+				e.model:Destroy()
+				table.remove(left, k)
+			end
+		end
+	end
+end
+
 -- The waiting rider: drawn at the pickup while you're within RIDER_SHOW of it.
 local function keepWaiting(j: any?, at: Vector3?)
-	if not j or j.phase ~= "pickup" or not at then
+	if not j or j.kind == "courier" or j.phase ~= "pickup" or not at then
 		dropWaiting()
 		return
 	end
@@ -225,6 +389,7 @@ end
 
 local ring: BasePart? = nil
 local ringKey = ""
+local ringOrange = false
 local function keepRing(t: any?, key: string, now: number)
 	if not t then
 		if ring then
@@ -247,7 +412,7 @@ local function keepRing(t: any?, key: string, now: number)
 		p.CanTouch = false
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromHex("#ffd23f")
+		p.Color = Color3.fromHex(if ringOrange then "#ff9e57" else "#ffd23f")
 		p.Size = Vector3.new(0.08, Jobs.NEAR * 1.2, Jobs.NEAR * 1.2)
 		p.CFrame = CFrame.new(t.cx, t.cy + 0.12, t.cz) * CFrame.Angles(0, 0, math.pi / 2)
 		p.Parent = holder()
@@ -283,7 +448,7 @@ local function keepGps(j: any?, t: any?)
 	CityGps.setWay({
 		id = key,
 		name = t.name,
-		icon = if j.phase == "pickup" then "🚕" elseif last then "🏁" else "📍",
+		icon = if j.phase == "pickup" then (if j.kind == "courier" then "📦" else "🚕") elseif last then "🏁" else "📍",
 		kind = "taxi",
 		x = t.cx,
 		y = t.cy,
@@ -524,20 +689,25 @@ end
 local prompts: { ProximityPrompt } = {}
 local function findPrompts()
 	prompts = {}
-	for _, spot in CollectionService:GetTagged("TaxiShift") do
-		local p = spot:FindFirstChildWhichIsA("ProximityPrompt")
-		if p then
-			table.insert(prompts, p)
+	for _, tag in { "TaxiShift", "CourierShift" } do
+		for _, spot in CollectionService:GetTagged(tag) do
+			local p = spot:FindFirstChildWhichIsA("ProximityPrompt")
+			if p then
+				p:SetAttribute("Kind", if tag == "CourierShift" then "courier" else "taxi")
+				table.insert(prompts, p)
+			end
 		end
 	end
 end
 
 local function keepPrompts()
 	local on = player:GetAttribute("TaxiShift") ~= nil
+	local kind = player:GetAttribute("JobKind") or "taxi"
 	for _, p in prompts do
 		if p.Parent then
 			p.Enabled = not driving()
-			p.ActionText = if on then "End taxi shift" else "Start taxi shift"
+			-- (Any stand ends the shift you're on.)
+			p.ActionText = if on then `End {kind} shift` else `Start {p:GetAttribute("Kind") or "taxi"} shift`
 		end
 	end
 end
@@ -554,6 +724,17 @@ local function onJob(j: any?)
 	local r = rootPart()
 	if r then
 		at = r.Position
+	end
+	-- A courier: the load's grabbed at the pickup; a parcel's left at each door.
+	if (was and was.kind == "courier") or (j and j.kind == "courier") then
+		if was and was.kind == "courier" and was.phase == "ride" and at then
+			local made = if j and j.id == was.id then #(j.done or {}) > #(was.done or {}) or j.k > was.k else true
+			local t = Taxi.target(was)
+			if made and t and (Vector3.new(t.cx, 0, t.cz) - Vector3.new(at.X, 0, at.Z)).Magnitude < Jobs.NEAR + 10 then
+				leaveAt(was.twist, t)
+			end
+		end
+		return
 	end
 	-- Picked up: the rider walks from the kerb to the car.
 	if j and was and was.id == j.id and was.phase == "pickup" and j.phase == "ride" and waiting then
@@ -605,14 +786,17 @@ local function step(dt: number)
 	local j = job
 	local t = Taxi.target(j)
 	keepWaiting(j, at)
+	keepLoad(j, at)
 	stepPeople(dt, now, at)
+	stepLeft(dt)
+	ringOrange = j ~= nil and j.kind == "courier"
 	keepRing(t, if j then `{j.id}:{j.phase}:{j.k}` else "", now)
 	keepGps(j, t)
 	keepLead(j, dt)
 	keepPaps(j, dt)
 	keepPrompts()
 	-- Wanted with a rider aboard: they get out at the next chance (unpaid).
-	if j and j.phase == "ride" and wantedSent ~= j.id then
+	if j and j.phase == "ride" and j.kind ~= "courier" and wantedSent ~= j.id then
 		local ok, Police = pcall(function()
 			return require(script.Parent.Police) :: any
 		end)
@@ -628,6 +812,7 @@ local function onShift()
 	local on = player:GetAttribute("TaxiShift") ~= nil
 	if not on then
 		dropWaiting()
+		dropLoad()
 		dropLead()
 		dropPaps()
 		local mine = CityGps.target()
@@ -654,9 +839,11 @@ function Taxi.start()
 	player:GetAttributeChangedSignal("TaxiShift"):Connect(onShift)
 	readJob()
 	findPrompts()
-	CollectionService:GetInstanceAddedSignal("TaxiShift"):Connect(function()
-		task.defer(findPrompts)
-	end)
+	for _, tag in { "TaxiShift", "CourierShift" } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+			task.defer(findPrompts)
+		end)
+	end
 	RunService.Heartbeat:Connect(function(dt: number)
 		local ok, err = pcall(step, math.min(dt, 0.1))
 		if not ok then

@@ -68,7 +68,19 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 	})
 	local grad = Ui.new("UIGradient", { Color = Auras.seq(colors), Rotation = 45, Parent = core })
 	local pic = look and look.icon and Auras.TEXTURES[look.icon]
-	if pic and pic.id ~= 0 then
+	if id == "eventhorizon" then
+		-- A black hole: the dark disc, its burning rim, and the bright ring lying tilted across it.
+		local mid = UDim2.fromScale(0.5, 0.5)
+		local half = Vector2.new(0.5, 0.5)
+		Ui.new("Frame", { Name = "Hole", AnchorPoint = half, Position = mid, Size = UDim2.fromScale(0.58, 0.58), BackgroundColor3 = Color3.fromHex("#0a0414"), Parent = core }, {
+			Ui.round(),
+			Ui.stroke(math.max(2, size * 0.06), Color3.fromHex("#fff4dc")),
+		})
+		Ui.new("Frame", { Name = "Ring", AnchorPoint = half, Position = mid, Size = UDim2.fromScale(1.24, 0.13), Rotation = -20, BackgroundColor3 = Color3.fromHex("#fff4dc"), ZIndex = 2, Parent = core }, {
+			Ui.round(),
+			Ui.stroke(math.max(1, size * 0.03), Color3.fromHex("#ff9a3c")),
+		})
+	elseif pic and pic.id ~= 0 then
 		local img = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Parent = core }) :: ImageLabel
 		if pic.grid then
 			img.ImageRectSize = Vector2.new(1024 / pic.grid, 1024 / pic.grid)
