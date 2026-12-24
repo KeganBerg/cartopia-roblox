@@ -2,6 +2,7 @@
 return function(test)
 	local Interiors = require("../src/shared/Interiors")
 	local Metro = require("../src/shared/Metro")
+	local IslandTown = require("../src/shared/IslandTown")
 
 	test("interiors: every kind is furnished, at every shop width", function()
 		for _, kind in Interiors.ALL do
@@ -42,10 +43,14 @@ return function(test)
 		end
 	end)
 
-	test("interiors: every kind shows up in the city, a sign over each door", function()
+	test("interiors: every kind shows up in the city or Port Sol, a sign over each door", function()
 		local seen = {}
 		local units = Metro.units()
 		assert(#units > 1500, `only {#units} shops`)
+		-- (Port Sol, on Mango Key, has the beach shops the city doesn't: surf, rentals and so on.)
+		for _, u in IslandTown.units() do
+			table.insert(units, u)
+		end
 		for _, u in units do
 			seen[u.kind] = true
 			assert(u.w >= 22, "a shop too narrow to walk round")

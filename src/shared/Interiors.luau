@@ -56,6 +56,12 @@ Interiors.KINDS = {
 	-- (The Seaport's own: picked only there, shared/Storefront's TRADES.seaport.)
 	fish = { label = "FISH", awning = "#1f5aa6", floor = "#c9d3d8", wall = "#eef6f8" },
 	chowder = { label = "CHOWDER", awning = "#b3261e", floor = "#8d6e63", wall = "#f4ede0" },
+	-- (Mango Key's own, shared/IslandTown: placed there, never picked at random.)
+	surf = { label = "SURF", awning = "#0097a7", floor = "#d9c7a5", wall = "#e9f7f6" },
+	rentals = { label = "RENTALS", awning = "#ef6c00", floor = "#cdb79a", wall = "#fff4e0" },
+	souvenir = { label = "SOUVENIRS", awning = "#ec407a", floor = "#d9c7a5", wall = "#fdf1f5" },
+	tackle = { label = "BAIT AND TACKLE", awning = "#2e7d32", floor = "#9c8466", wall = "#eef3e6" },
+	post = { label = "POST OFFICE", awning = "#c62828", floor = "#d7ccc8", wall = "#f6efe3" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -80,6 +86,9 @@ table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
 table.insert(Interiors.ALL, "fish")
 table.insert(Interiors.ALL, "chowder")
+for _, k in { "surf", "rentals", "souvenir", "tackle", "post" } do
+	table.insert(Interiors.ALL, k)
+end
 
 function Interiors.pick(seed: number): string
 	return Interiors.ORDER[1 + math.floor(hash(seed, 77) * #Interiors.ORDER)]
@@ -2495,6 +2504,280 @@ MORE.chowder = function(kit)
 	end
 	for k = 0, 1 do
 		pendant(kit, -W / 6 + k * W / 3, 13, "#c9a24a", 3)
+	end
+end
+
+
+-- ---- Mango Key's shops (shared/IslandTown) ------------------------------------------------------
+
+local SURF = { "#ff7043", "#29b6f6", "#ffca28", "#66bb6a", "#ec407a", "#7e57c2", "#26c6da", "#f4f1ea" }
+
+-- A surfboard standing against a side wall (side -1 / 1) at depth b, leaning back a little: its
+-- body, a rounded nose and tail (discs), a stripe down it and a fin.
+local function surfboard(kit: Kit, side: number, b: number, len: number, c: string, stripe: string)
+	local wa = side * (kit.W / 2 - 0.9)
+	local lean = side * 0.08
+	local body = kit:box("Surfboard", wa, 0.9, b, 0.3, len - 1.8, 1.8, c, "SmoothPlastic", true)
+	body.rz = lean
+	for _, e in { 0.9, len - 0.9 } do
+		local disc = kit:box("SurfboardEnd", wa - side * (e - len / 2) * 0.08, e - 0.9, b, 0.3, 1.8, 1.8, c, "SmoothPlastic")
+		disc.s, disc.rz = "Cylinder", lean
+	end
+	local st = kit:box("SurfStripe", wa - side * 0.17, 1.2, b, 0.05, len - 2.4, 0.35, stripe, "SmoothPlastic")
+	st.rz = lean
+	local fin = kit:box("SurfFin", wa - side * 0.4, 1.1, b, 0.6, 0.9, 0.12, "#263238", "SmoothPlastic")
+	fin.rz = lean
+end
+
+FIT.surf = function(kit)
+	local W, D = kit.W, kit.D
+	-- Boards stood in a row down the left wall, longboards at the back.
+	local n = math.floor((D - 10) / 2.6)
+	for k = 0, n - 1 do
+		surfboard(kit, -1, 6 + k * 2.6, if k >= n - 2 then 9.5 else 7 + (k % 3) * 0.6, SURF[k % #SURF + 1], SURF[(k + 3) % #SURF + 1])
+	end
+	-- Wetsuits on a rail down the right wall.
+	local wa = W / 2 - 1.6
+	local r = kit:rod("SuitRail", wa, 7.6, D / 2 - 2, D - 16, 0.2, "#9e9e9e", "Metal")
+	r.ry = HALF_PI
+	for _, e in { 6 + 1, D - 11 } do
+		kit:box("RailBracket", W / 2 - 0.9, 7.4, e, 1.4, 0.2, 0.2, "#9e9e9e", "Metal")
+	end
+	local m = math.floor((D - 18) / 1.6)
+	for k = 0, m - 1 do
+		local b = 8 + k * 1.6
+		kit:box("Hanger", wa, 7.1, b, 0.15, 0.5, 1.4, "#424242", "Metal")
+		kit:box("Wetsuit", wa, 3.1, b, 0.35, 4, 1.5, "#1d1f24", "Fabric")
+		kit:box("SuitPanel", wa, 5.1, b, 0.4, 1.4, 1.55, SURF[(k * 3) % #SURF + 1], "Fabric")
+	end
+	-- The counter at the back, wax and leashes on it, the shaper's longboard on the wall over it.
+	local cl = math.min(W - 12, 12)
+	counter(kit, 2, D - 6, cl, "#f2e3c6", "#0097a7")
+	for k = 0, 3 do
+		kit:box("WaxBar", 2 - cl / 2 + 1.2 + k * 0.8, 3.7, D - 6.3, 0.6, 0.4, 0.9, SURF[k + 1], "SmoothPlastic")
+	end
+	local lb = kit:box("WallBoard", 0, 8.2, D - 0.75, 12, 1.9, 0.3, "#ffca28", "SmoothPlastic")
+	lb.text, lb.tc = "BIG WAVES", "#0b4f6c"
+	for _, e in { -6.5, 6.5 } do
+		local disc = kit:box("WallBoardEnd", e, 8.2, D - 0.75, 0.3, 1.9, 1.9, "#ffca28", "SmoothPlastic")
+		disc.s, disc.ry = "Cylinder", HALF_PI
+	end
+	for _, e in { -4, 4 } do
+		kit:box("BoardBracket", e, 7.9, D - 0.9, 0.3, 0.3, 0.6, "#5d4037", "Wood")
+	end
+	board(kit, 2, 11.2, math.min(W - 10, 12), 2.2, "#0b4f6c", "WAX   FINS   LEASHES")
+end
+
+MORE.surf = function(kit)
+	local W = kit.W
+	-- A table of folded tees and hats in the middle, a sunglasses stand, plants, pendant lamps.
+	kit:box("TeeTable", 0, 0, 13, 6, 2.8, 3.4, "#c8a870", "WoodPlanks", true)
+	for k = 0, 5 do
+		local a = -2.2 + (k % 3) * 2.2
+		local b = 12.2 + math.floor(k / 3) * 1.6
+		for l = 0, 2 do
+			kit:box("FoldedTee", a, 2.8 + l * 0.3, b, 1.7, 0.28, 1.3, SURF[(k + l) % #SURF + 1], "Fabric")
+		end
+	end
+	for k = 0, 2 do
+		kit:pole("Hat", -2 + k * 2, 2.8, 14.1, 0.5, 1.2, "#e8d3a3", "Fabric")
+		kit:pole("HatBrim", -2 + k * 2, 2.8, 14.1, 0.08, 2, "#e8d3a3", "Fabric")
+	end
+	kit:pole("ShadesStand", 4.6, 0, 20, 5.6, 0.3, "#9e9e9e", "Metal")
+	kit:pole("ShadesFoot", 4.6, 0, 20, 0.2, 1.8, "#9e9e9e", "Metal")
+	for k = 0, 3 do
+		kit:box("Shades", 4.6, 2.4 + k * 0.9, 19.7, 1.2, 0.35, 0.15, if k % 2 == 0 then "#212121" else "#ff7043", "SmoothPlastic")
+	end
+	plant(kit, W / 2 - 2, 4.2, 1)
+	plant(kit, -W / 2 + 4, kit.D - 3, 1.1)
+	poster(kit, 1, kit.D - 6, 8, 5, 3.4, "#29b6f6", "SURF POINT")
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 11, "#0097a7", 3)
+	end
+end
+
+FIT.rentals = function(kit)
+	local W, D = kit.W, kit.D
+	-- The rental desk across the back, the key board behind it (tags in rows on hooks).
+	local cl = math.min(W - 8, 16)
+	counter(kit, 0, D - 7, cl, "#f2e3c6", "#ef6c00")
+	local kw = math.min(W - 10, 10)
+	kit:box("KeyBoard", 0, 5, D - 0.7, kw, 4, 0.3, "#5d4037", "Wood")
+	for row = 0, 2 do
+		for k = 0, 5 do
+			local a = -kw / 2 + 1 + k * (kw - 2) / 5
+			kit:box("KeyHook", a, 8 - row * 1.2, D - 0.95, 0.12, 0.12, 0.3, "#c9a227", "Metal")
+			kit:box("KeyTag", a, 7.2 - row * 1.2, D - 0.92, 0.45, 0.65, 0.08, SURF[(row * 6 + k) % #SURF + 1], "SmoothPlastic")
+		end
+	end
+	board(kit, 0, 10, math.min(W - 10, 12), 2.4, "#ef6c00", "BUGGIES   JEEPS   TUK-TUKS")
+	-- Helmets on a shelf by the right wall, a brochure stand by the door.
+	shelves(kit, "right", 10, 18, 3, "#8d6e63", function(k2, a, y, b, i)
+		k2:ball("Helmet", a, y + 0.55, b, 1.1, SURF[i % #SURF + 1], "SmoothPlastic")
+	end, 2)
+	kit:box("BrochureStand", -W / 2 + 2.5, 0, 6, 1.6, 4.6, 1.2, "#5d4037", "Wood", true)
+	for k = 0, 3 do
+		kit:box("Brochure", -W / 2 + 2.5, 1.2 + k * 0.85, 5.35, 1.2, 0.7, 0.1, SURF[(k * 2) % #SURF + 1], "SmoothPlastic")
+	end
+end
+
+MORE.rentals = function(kit)
+	local W, D = kit.W, kit.D
+	-- A big painted island map on the left wall, a bench to wait on, a tyre stack, a plant, lamps.
+	poster(kit, -1, D / 2 + 2, 5, 10, 6, "#7fcfd8", "MANGO KEY")
+	kit:box("WaitBench", -W / 2 + 2, 0, 14, 2.2, 1.7, 6, "#8d6e63", "WoodPlanks", true)
+	kit:box("WaitBenchBack", -W / 2 + 1.1, 1.7, 14, 0.3, 2.2, 6, "#8d6e63", "WoodPlanks")
+	kit:spot(-W / 2 + 2.2, 13, 1, 0, 1.7)
+	for k = 0, 2 do
+		kit:pole("Tyre", W / 2 - 3, 0.08 + k * 1.1, 6, 1.05, 2.8, "#1d1f24", "Rubber")
+	end
+	kit:pole("TyreRim", W / 2 - 3, 2.3, 6, 1.1, 1.4, "#b0b6bc", "Metal")
+	plant(kit, -W / 2 + 2, D - 3, 1)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 12, "#ef6c00", 3)
+	end
+end
+
+local SHELLS = { "#f6d7c3", "#f2b8a2", "#fff3e0", "#e8c39e", "#f7c6d9", "#d7b899" }
+
+FIT.souvenir = function(kit)
+	local W, D = kit.W, kit.D
+	-- Shelves of shells down both side walls, the counter by the door's right, tees on the back.
+	shelves(kit, "left", 7, D - 5, 4, "#c8a870", function(k2, a, y, b, i)
+		k2:ball("Shell", a, y + 0.4, b, 0.8, SHELLS[i % #SHELLS + 1], "SmoothPlastic")
+	end, 1.2)
+	shelves(kit, "right", 12, D - 5, 4, "#c8a870", function(k2, a, y, b, i)
+		if i % 3 == 0 then
+			k2:pole("SnowGlobeBase", a, y, b, 0.3, 0.9, "#5d4037", "Wood")
+			k2:ball("SnowGlobe", a, y + 0.75, b, 0.9, "#bfe8f5", "Glass").t = 0.3
+		else
+			k2:pole("Jar", a, y, b, 1.1, 0.8, "#cfe8ee", "Glass").t = 0.25
+			k2:ball("JarShell", a, y + 0.4, b, 0.5, SHELLS[i % #SHELLS + 1], "SmoothPlastic")
+		end
+	end, 1.3)
+	local cl = 8
+	counter(kit, W / 2 - cl / 2 - 1.5, 6, cl, "#f2e3c6", "#ec407a")
+	-- Tees pinned across the back wall.
+	local n = math.max(2, math.floor((W - 8) / 3.4))
+	for k = 0, n - 1 do
+		local a = -(n - 1) * 1.7 + k * 3.4
+		kit:box("WallTee", a, 6.5, D - 0.6, 2.6, 3, 0.1, SURF[k % #SURF + 1], "Fabric")
+		kit:box("TeeSleeves", a, 8.6, D - 0.62, 3.2, 0.9, 0.1, SURF[k % #SURF + 1], "Fabric")
+	end
+	board(kit, 0, 10.6, math.min(W - 10, 12), 2.2, "#ec407a", "SHELLS   GIFTS   POSTCARDS")
+end
+
+MORE.souvenir = function(kit)
+	local W, D = kit.W, kit.D
+	-- A postcard spinner, a straw-hat stand, coconut friends on a crate, lamps.
+	kit:pole("SpinnerPole", -1, 0, 15, 6, 0.25, "#9e9e9e", "Metal")
+	kit:pole("SpinnerFoot", -1, 0, 15, 0.2, 2, "#9e9e9e", "Metal")
+	for row = 0, 3 do
+		for k = 0, 3 do
+			local ang = k * HALF_PI
+			local card = kit:box("Postcard", -1 + math.sin(ang) * 0.6, 1.8 + row * 1.1, 15 + math.cos(ang) * 0.6, 0.9, 1, 0.06, SURF[(row + k) % #SURF + 1], "SmoothPlastic")
+			card.ry = ang
+		end
+	end
+	kit:pole("HatStand", 3.5, 0, D - 9, 5.4, 0.3, "#8d6e63", "Wood")
+	for k = 0, 2 do
+		kit:pole("StrawHat", 3.5, 2.6 + k * 1.2, D - 9, 0.5, 1.3, "#e8d3a3", "Fabric")
+		kit:pole("StrawBrim", 3.5, 2.6 + k * 1.2, D - 9, 0.08, 2.2, "#e8d3a3", "Fabric")
+	end
+	crates(kit, -W / 2 + 4.5, D - 3, 1, "#c8a870")
+	for k = 0, 2 do
+		kit:ball("Coconut", -W / 2 + 3.6 + k * 0.9, 2.1, D - 3, 0.9, "#6d4c2f", "SmoothPlastic")
+	end
+	plant(kit, W / 2 - 2, D - 3, 1)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 12, "#ec407a", 3)
+	end
+end
+
+FIT.tackle = function(kit)
+	local W, D = kit.W, kit.D
+	-- Fishing rods stood in a rack along the left wall, reels on the shelf over them.
+	local n = math.floor((D - 12) / 1.1)
+	kit:box("RodRack", -W / 2 + 1.4, 0, D / 2 - 1, 1.2, 0.8, D - 12, "#5d4037", "Wood", true)
+	kit:box("RodRackTop", -W / 2 + 1.0, 6, D / 2 - 1, 0.5, 0.3, D - 12, "#5d4037", "Wood")
+	for k = 0, n - 1 do
+		local b = 6 + k * 1.1
+		kit:pole("FishingRod", -W / 2 + 1.3, 0.8, b, 8.6, 0.16, if k % 2 == 0 then "#263238" else "#8d1e1e", "SmoothPlastic")
+		kit:pole("RodGrip", -W / 2 + 1.3, 0.8, b, 1.6, 0.3, "#3e2723", "Fabric")
+		kit:box("Reel", -W / 2 + 1.6, 2.8, b, 0.4, 0.55, 0.55, "#b0b6bc", "Metal")
+	end
+	-- The bait cooler at the back (glass front), the counter on the right.
+	cabinet(kit, -2, 7, 6.5, 3, "#f4f4f2")
+	coolerShelves(kit, -2, 7, 3, { 2.2, 4.2 })
+	for k = 0, 5 do
+		kit:pole("BaitTub", -4.6 + (k % 3) * 2.6, if k < 3 then 2.2 else 4.2, D - 2.4, 0.7, 1.1, if k % 2 == 0 then "#ffffff" else "#ffd54f", "SmoothPlastic")
+	end
+	local door = kit:box("CoolerGlass", -2, 0.5, D - 3.65, 6.4, 5.5, 0.1, "#d6eef5", "Glass")
+	door.t = 0.6
+	counter(kit, W / 2 - 6, 10, 8, "#f2e3c6", "#2e7d32")
+	board(kit, 4, 9.2, 8, 2.4, "#2e7d32", "LIVE BAIT")
+end
+
+MORE.tackle = function(kit)
+	local W, D = kit.W, kit.D
+	-- Tackle boxes on shelves down the right wall, a net and a mounted fish, waders, lamps.
+	shelves(kit, "right", 14, D - 5, 3, "#8d6e63", function(k2, a, y, b, i)
+		k2:box("TackleBox", a, y, b, 1.3, 0.9, 1.6, if i % 2 == 0 then "#2e7d32" else "#ef6c00", "SmoothPlastic")
+		k2:box("TackleHandle", a, y + 0.9, b, 0.2, 0.25, 0.9, "#212121", "SmoothPlastic")
+	end, 2)
+	wallNet(kit, 1, 7, 5, 7)
+	local fish = kit:ball("MountedFish", 0, 12.2, D - 0.8, 1.2, "#5f8fa8", "SmoothPlastic")
+	fish.w, fish.h, fish.d = 4, 1.4, 0.6
+	kit:box("FishPlaque", 0, 10.8, D - 0.6, 5, 2.8, 0.2, "#5d4037", "Wood")
+	for k = 0, 1 do
+		kit:box("Waders", -W / 2 + 4 + k * 1.8, 0.08, D - 2.5, 1.4, 5.4, 0.8, "#4e6b3a", "Rubber")
+	end
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 12, "#2e7d32", 3)
+	end
+end
+
+FIT.post = function(kit)
+	local W, D = kit.W, kit.D
+	-- The counter across the back with two service windows, a scale and parcels on it.
+	local cl = math.min(W - 6, 16)
+	counter(kit, 0, D - 8, cl, "#e8dccb", "#c62828")
+	kit:box("CounterScreen", 0, 3.7, D - 8, 0.2, 3.4, 2.6, "#cfd8dc", "Glass").t = 0.5
+	kit:box("Scale", -cl / 2 + 2, 3.7, D - 8.2, 1.4, 0.6, 1.2, "#b0b6bc", "Metal")
+	kit:box("ScalePan", -cl / 2 + 2, 4.3, D - 8.2, 1.6, 0.1, 1.6, "#dfe6ea", "Metal")
+	for k = 0, 2 do
+		local p = kit:box("Parcel", cl / 2 - 3 + (k % 2) * 0.4, 3.7 + k * 0.9, D - 7.6, 1.6 - k * 0.2, 0.9, 1.3, "#c8a870", "Cardboard")
+		p.ry = k * 0.2
+	end
+	-- Rows of brass letterboxes down the left wall.
+	local cols = math.floor((D - 14) / 1.5)
+	for row = 0, 4 do
+		for k = 0, cols - 1 do
+			kit:box("LetterBox", -W / 2 + 0.55, 2 + row * 1.5, 6 + k * 1.5, 0.3, 1.3, 1.3, "#c9a227", "Metal")
+			kit:box("BoxDial", -W / 2 + 0.72, 2.2 + row * 1.5, 6 + k * 1.5, 0.08, 0.35, 0.35, "#5d4037", "Metal")
+		end
+	end
+	board(kit, 0, 10.6, math.min(W - 8, 12), 2.2, "#c62828", "STAMPS   PARCELS   POSTCARDS")
+end
+
+MORE.post = function(kit)
+	local W, D = kit.W, kit.D
+	-- A red post box inside the door, mail sacks, a writing desk with a lamp, a clock board, lamps.
+	kit:box("PostBox", W / 2 - 2.5, 0.08, 6, 2, 4.2, 2, "#c62828", "Metal", true)
+	kit:pole("PostBoxTop", W / 2 - 2.5, 4.28, 6, 0.4, 2.2, "#c62828", "Metal")
+	kit:box("PostSlot", W / 2 - 2.5, 3.2, 4.95, 1.2, 0.25, 0.1, "#212121", "Metal")
+	for k = 0, 2 do
+		kit:ball("MailSack", W / 2 - 2.6 - k * 1.6, 1, D - 3, 2, "#d7c8a8", "Fabric")
+	end
+	kit:box("WritingDesk", W / 2 - 2.5, 0, 15, 3, 3.4, 6, "#8d6e63", "Wood", true)
+	for k = 0, 2 do
+		kit:box("Form", W / 2 - 2.5, 3.4, 13 + k * 2, 1, 0.05, 1.4, "#fafafa", "SmoothPlastic")
+	end
+	kit:pole("DeskLamp", W / 2 - 3, 3.4, 18, 1.4, 0.2, "#2e7d32", "Metal")
+	kit:pole("DeskShade", W / 2 - 3, 4.8, 18, 0.5, 0.9, "#2e7d32", "Metal")
+	plant(kit, -W / 2 + 3.5, 4.5, 1)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 12, "#c62828", 3)
 	end
 end
 

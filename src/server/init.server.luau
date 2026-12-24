@@ -815,6 +815,21 @@ licences = (require(script.Licences) :: any).start(remotes, {
 GetIn.racing = function(player: Player): boolean
 	return trials:running(player.UserId) ~= nil or (grandPrix ~= nil and grandPrix.running(player.UserId)) or licences.running(player.UserId) or inLapRace(player.UserId)
 end
+-- Mango Key (server/Island, shared/Island): the island's ground, and the Sunbird ferry's rides from
+-- the Seaport terminal and back from Port Sol. (No new top-level local: this script is at Luau's limit.)
+do
+	local ok, err = pcall((require(script.Island) :: any).start, remotes, {
+		place = function(player: Player, cf: CFrame): boolean
+			return placeInCar(player, cf)
+		end,
+		busy = function(player: Player): boolean
+			return GetIn.racing(player)
+		end,
+	})
+	if not ok then
+		warn(`Mango Key: {err}`)
+	end
+end
 -- Golden Keys hidden round the world (server/GoldenKeys, shared/GoldenKeys): found by reaching
 -- them, kept per player, a gold "Key Master" title for all of them. Cosmetic only.
 GoldenKeys.start()

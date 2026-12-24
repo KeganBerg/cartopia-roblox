@@ -1,0 +1,541 @@
+--!strict
+-- Mango Key (Kegan's pick, 2026-12-23): a sunny island out at sea past Meridian City, reached by the
+-- ferry from the Seaport. This is its shape, as plain arithmetic, so the server (server/Island
+-- writes its ground as Terrain), the client (client/Island, client/Farmland) and the tests share it.
+--
+--   - the island: a rounded shore (Island.shore) with Port Sol's bay facing Meridian, white beaches,
+--     green land rising inland and Mount Ember, the volcano, in its middle (Island.sample)
+--   - the sea round it: shallow turquoise water over sand out to the reef, then deep blue
+--   - the Coast Road: one loop all the way round (Island.ROAD, a polyline at 8 studs), laid as parts
+--     by client/Farmland (the road's spots), its ground levelled under it
+--   - Port Sol: the harbour town on the bay, levelled into a pad (shared/IslandTown builds it)
+--
+-- World frame: x, z as everywhere; heights are world y (the sea's top is Island.WATER, 0). An angle
+-- round the island is th = atan2(z - Z, x - X).
+
+local Island = {}
+
+Island.NAME = "MANGO KEY"
+Island.X, Island.Z = -17200, -12300 -- the island's middle, about 8,000 studs out past Meridian's back corner
+Island.WATER = 0 -- the sea's top
+Island.A, Island.B = 900, 760 -- the shore's half widths along x and z (before its bays and headlands)
+-- Toward the Seaport's harbour (shared/Harbour's block, x -11,229, z -6,661): Port Sol and its bay face
+-- that way, so the ferry comes in from Meridian.
+Island.PORT = math.atan2(-6661 - Island.Z, -11229 - Island.X)
+Island.BEACH = 64 -- the sand's width, in from the water's edge
+Island.ROAD_IN = 160 -- the Coast Road's middle line, this far in from the shore (bays aside)
+Island.ROAD_HALF = 14 -- the road's half width: two lanes and a strip each side
+Island.SLAB = 1.2 -- its parts' thickness (their top is the road's top)
+Island.DEEP = -42 -- the sea floor out past the reef
+-- The ground is written as Terrain inside this box (server/Island); out past it the sea is parts
+-- (client/Island), its open water from here to the horizon.
+Island.BOX = { x0 = Island.X - 1300, x1 = Island.X + 1300, z0 = Island.Z - 1150, z1 = Island.Z + 1150 }
+-- Mount Ember (its slopes, crater and lava are dressed in step 2): a cone over the land, its rim
+-- round a crater.
+Island.VOLCANO = { x = Island.X - 40, z = Island.Z - 60, r = 470, h = 300, crater = 80, deep = 55 }
+-- Port Sol, the town on the bay: its stretch of the Coast Road (arc length from the port's middle,
+-- studs), how far its pad reaches inland, and its level ground (the road's top there too).
+Island.TOWN = { half = 175, inland = 74, y = 4.6 }
+Island.BERTH_DEEP = -16 -- the dredged berth off Port Sol's pier
+Island.PIER_N = 146 -- Port Sol's pier starts at the promenade's seawall, this far out from the road's middle
+Island.PIER_HEAD = 200 -- ... and its T-head's sea side is this far out along it (shared/IslandTown)
+-- How deep and wide the bay is (its middle at Island.PORT).
+local BAY_DEEP, BAY_WIDE = 70, 0.32
+
+local HALF_PI = math.pi / 2
+local TAU = 2 * math.pi
+
+-- ---- Noise (as shared/Landscape's: plain Luau and Roblox give the same ground) ------------------
+
+local function hash(ix: number, iz: number, seed: number): number
+	local n = bit32.bxor(ix * 73856093 % 4294967296, iz * 19349663 % 4294967296, seed * 83492791 % 4294967296)
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1103515) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967296
+end
+Island.hash = hash
+
+local function smooth(e0: number, e1: number, x: number): number
+	local t = math.clamp((x - e0) / (e1 - e0), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+Island.smooth = smooth
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+local function vnoise(x: number, z: number, seed: number): number
+	local ix, iz = math.floor(x), math.floor(z)
+	local fx, fz = x - ix, z - iz
+	local ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+	local a, b = hash(ix, iz, seed), hash(ix + 1, iz, seed)
+	local c, d = hash(ix, iz + 1, seed), hash(ix + 1, iz + 1, seed)
+	return lerp(lerp(a, b, ux), lerp(c, d, ux), uz)
+end
+
+local function fbm(x: number, z: number, seed: number, octaves: number): number
+	local sum, amp, norm = 0, 0.5, 0
+	for o = 1, octaves do
+		sum += vnoise(x, z, seed + o * 17) * amp
+		norm += amp
+		amp *= 0.5
+		x, z = x * 2.03 + 11.7, z * 2.03 - 5.3
+	end
+	return sum / norm
+end
+Island.fbm = fbm
+
+-- a - b as an angle, in -pi..pi.
+local function turn(a: number, b: number): number
+	local d = (a - b) % TAU
+	if d > math.pi then
+		d -= TAU
+	end
+	return d
+end
+Island.turn = turn
+
+-- ---- The shore ------------------------------------------------------------------------------------
+
+local function ellipse(th: number): number
+	local c, s = math.cos(th), math.sin(th)
+	return Island.A * Island.B / math.sqrt((Island.B * c) ^ 2 + (Island.A * s) ^ 2)
+end
+
+-- Headlands and coves round the shore: a few slow waves on its radius.
+local function wobble(th: number): number
+	return 0.05 * math.sin(3 * th + 0.7) + 0.035 * math.sin(5 * th + 2.1) + 0.018 * math.sin(8 * th + 4.0)
+end
+
+-- How far Port Sol's bay pulls the shore in at angle th.
+local function bay(th: number): number
+	local d = turn(th, Island.PORT) / BAY_WIDE
+	if math.abs(d) >= 1 then
+		return 0
+	end
+	return BAY_DEEP * 0.5 * (1 + math.cos(math.pi * d))
+end
+
+-- The water's edge: its distance from the island's middle at angle th.
+function Island.shore(th: number): number
+	return ellipse(th) * (1 + wobble(th)) - bay(th)
+end
+
+-- The Coast Road's middle line, from the island's middle at angle th: in from the shore, but not
+-- round the bay (it runs on behind Port Sol, which fills the land between it and the bay).
+local TOWN_PUSH, TOWN_WIDE = 120, 0.6
+local function roadRadius(th: number): number
+	-- (Further in behind the bay, so Port Sol has room for its square between the road and the
+	-- beach: a wide, gentle bend.)
+	local d = turn(th, Island.PORT) / TOWN_WIDE
+	local push = if math.abs(d) < 1 then TOWN_PUSH * 0.5 * (1 + math.cos(math.pi * d)) else 0
+	return ellipse(th) * (1 + wobble(th)) - Island.ROAD_IN - push
+end
+
+-- ---- The ground before the road and the town are levelled into it ------------------------------
+
+-- Mount Ember's rise over the land at (x, z) (0 off its slopes).
+local function volcano(x: number, z: number): number
+	local V = Island.VOLCANO
+	local dx, dz = x - V.x, z - V.z
+	local r = math.sqrt(dx * dx + dz * dz)
+	if r >= V.r then
+		return 0
+	end
+	-- Ridges and gullies down its sides.
+	local a = math.atan2(dz, dx)
+	local rib = 1 + 0.07 * math.sin(a * 9 + 1.3) + 0.04 * math.sin(a * 17 + 0.4)
+	local rim = V.h * (1 - V.crater / V.r) ^ 1.5
+	if r < V.crater then
+		-- The crater: down from the rim to its floor.
+		local f = r / V.crater
+		return rim - V.deep * (1 - f * f) ^ 0.7
+	end
+	local cone = V.h * (1 - r / V.r) ^ 1.5
+	-- (The foot eases into the land, the ribs fade out there.)
+	local foot = smooth(0, 0.25, 1 - r / V.r)
+	return cone * lerp(1, rib, foot)
+end
+Island.volcanoRise = volcano
+
+-- The ground's height at (x, z), before the Coast Road and Port Sol are levelled into it, and how far
+-- in from the water's edge it is (negative: out at sea).
+function Island.natural(x: number, z: number): (number, number)
+	local dx, dz = x - Island.X, z - Island.Z
+	local r = math.sqrt(dx * dx + dz * dz)
+	local th = math.atan2(dz, dx)
+	local s = Island.shore(th) - r
+	local h
+	if s < 0 then
+		-- The sea floor: a gentle slope off the beach, the lagoon's shallow sand out to the reef
+		-- (rippled), then down to the deep.
+		local t = -s
+		if t < 70 then
+			h = -t * 0.055
+		elseif t < 210 then
+			h = -3.85 - (t - 70) * 0.011 + (fbm(x / 40, z / 40, 51, 2) - 0.5) * 1.2
+		else
+			local reefEdge = -3.85 - 140 * 0.011
+			h = lerp(reefEdge, Island.DEEP, smooth(210, 300, t))
+		end
+	elseif s < Island.BEACH then
+		-- The beach: rising off the water to a soft berm.
+		h = s * 0.05
+	else
+		local inland = s - Island.BEACH
+		local hills = (fbm(x / 240, z / 240, 7, 4) - 0.38) * 26 * smooth(60, 340, inland)
+		h = 3.2 + 6 * smooth(0, 140, inland) + math.max(hills, -3)
+	end
+	if s > 0 then
+		h += volcano(x, z)
+	end
+	return h, s
+end
+
+-- ---- The Coast Road -----------------------------------------------------------------------------
+
+export type RoadPoint = { x: number, z: number, y: number, s: number, tx: number, tz: number, nx: number, nz: number }
+
+local STEP = 8 -- studs between the road's points
+local PORT_I = 1 -- the point at Port Sol's middle (worked out below)
+
+local function buildRoad(): ({ RoadPoint }, number)
+	-- Fine first (by angle), then evened out along its length.
+	local N = 2880
+	local fine = {}
+	for i = 0, N - 1 do
+		local th = Island.PORT + i / N * TAU
+		local r = roadRadius(th)
+		table.insert(fine, { x = Island.X + math.cos(th) * r, z = Island.Z + math.sin(th) * r })
+	end
+	local cum = { 0 }
+	for i = 2, N + 1 do
+		local a, b = fine[i - 1], fine[(i - 1) % N + 1]
+		cum[i] = cum[i - 1] + math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+	end
+	local total = cum[N + 1]
+	local n = math.floor(total / STEP + 0.5)
+	local step = total / n
+	local pts: { RoadPoint } = {}
+	local j = 1
+	for k = 0, n - 1 do
+		local want = k * step
+		while cum[j + 1] < want do
+			j += 1
+		end
+		local a, b = fine[j], fine[j % N + 1]
+		local f = (want - cum[j]) / (cum[j + 1] - cum[j])
+		table.insert(pts, { x = lerp(a.x, b.x, f), z = lerp(a.z, b.z, f), y = 0, s = want, tx = 0, tz = 0, nx = 0, nz = 0 })
+	end
+	-- Along and out (away from the island's middle).
+	for k, p in pts do
+		local a, b = pts[(k - 2) % n + 1], pts[k % n + 1]
+		local tx, tz = b.x - a.x, b.z - a.z
+		local m = math.sqrt(tx * tx + tz * tz)
+		tx, tz = tx / m, tz / m
+		local nx, nz = tz, -tx
+		if nx * (p.x - Island.X) + nz * (p.z - Island.Z) < 0 then
+			nx, nz = -nx, -nz
+		end
+		p.tx, p.tz, p.nx, p.nz = tx, tz, nx, nz
+	end
+	-- Its top: the ground's under it, smoothed along it (no bumps), never down at the beach's
+	-- level, and Port Sol's level through the town (eased in either side).
+	local raw = {}
+	for k, p in pts do
+		raw[k] = math.max(Island.natural(p.x, p.z), 4.4)
+	end
+	local W = 14 -- points each side (112 studs)
+	for k, p in pts do
+		local sum, wt = 0, 0
+		for d = -W, W do
+			local w = 1 - math.abs(d) / (W + 1)
+			sum += raw[(k - 1 + d) % n + 1] * w
+			wt += w
+		end
+		local y = sum / wt
+		local along = math.min(p.s, total - p.s) -- (point 1 is the port's middle)
+		local town = smooth(Island.TOWN.half + 200, Island.TOWN.half + 20, along)
+		p.y = lerp(y, Island.TOWN.y, town)
+	end
+	return pts, total
+end
+
+Island.ROAD, Island.ROAD_LENGTH = buildRoad()
+Island.ROAD_STEP = Island.ROAD_LENGTH / #Island.ROAD
+PORT_I = 1
+
+-- The road's points in buckets (64 studs square) for Island.road.
+local CELL = 64
+local buckets: { [number]: { number } } = {}
+local function bkey(ix: number, iz: number): number
+	return (ix + 2000) * 8192 + (iz + 2000)
+end
+for k, p in Island.ROAD do
+	local key = bkey(math.floor(p.x / CELL), math.floor(p.z / CELL))
+	local b = buckets[key]
+	if not b then
+		b = {}
+		buckets[key] = b
+	end
+	table.insert(b, k)
+end
+
+-- The nearest point of the road's middle line to (x, z) within `reach` (up to 120): how far,
+-- across it (+ out from the island, - in), which point, and the road's top there. nil if none.
+function Island.road(x: number, z: number, reach: number?): (number?, number, number, number)
+	local R = math.min(reach or 120, 120)
+	local best, bk = math.huge, 0
+	local ix0, ix1 = math.floor((x - R) / CELL), math.floor((x + R) / CELL)
+	local iz0, iz1 = math.floor((z - R) / CELL), math.floor((z + R) / CELL)
+	for ix = ix0, ix1 do
+		for iz = iz0, iz1 do
+			local b = buckets[bkey(ix, iz)]
+			if b then
+				for _, k in b do
+					local p = Island.ROAD[k]
+					local d = (p.x - x) ^ 2 + (p.z - z) ^ 2
+					if d < best then
+						best, bk = d, k
+					end
+				end
+			end
+		end
+	end
+	if bk == 0 or best > R * R then
+		return nil, 0, 0, 0
+	end
+	-- Onto the segment either side of that point, for the true distance and the top between points.
+	local n = #Island.ROAD
+	local p = Island.ROAD[bk]
+	local q = Island.ROAD[bk % n + 1]
+	local o = Island.ROAD[(bk - 2) % n + 1]
+	local function onto(a: RoadPoint, b: RoadPoint): (number, number, number)
+		local ex, ez = b.x - a.x, b.z - a.z
+		local len2 = ex * ex + ez * ez
+		local f = math.clamp(((x - a.x) * ex + (z - a.z) * ez) / len2, 0, 1)
+		local px, pz = a.x + ex * f, a.z + ez * f
+		return math.sqrt((x - px) ^ 2 + (z - pz) ^ 2), lerp(a.y, b.y, f), f
+	end
+	local d1, y1 = onto(p, q)
+	local d2, y2 = onto(o, p)
+	local d, y = d1, y1
+	if d2 < d1 then
+		d, y = d2, y2
+	end
+	local across = (x - p.x) * p.nx + (z - p.z) * p.nz
+	return d, if across < 0 then -1 else 1, bk, y
+end
+
+-- A point along the road from Port Sol's middle (arc length s, either way round), and `n` studs out
+-- from its middle line (negative: inland): world x, z, the road's top there, and its along / out
+-- directions.
+function Island.alongRoad(s: number, n: number): (number, number, number, number, number, number, number)
+	local pts = Island.ROAD
+	local count = #pts
+	local f = (s / Island.ROAD_STEP) % count
+	local i = math.floor(f)
+	local t = f - i
+	local a, b = pts[i % count + 1], pts[(i + 1) % count + 1]
+	local x, z = lerp(a.x, b.x, t), lerp(a.z, b.z, t)
+	local tx, tz = lerp(a.tx, b.tx, t), lerp(a.tz, b.tz, t)
+	local m = math.sqrt(tx * tx + tz * tz)
+	tx, tz = tx / m, tz / m
+	local nx, nz = lerp(a.nx, b.nx, t), lerp(a.nz, b.nz, t)
+	m = math.sqrt(nx * nx + nz * nz)
+	nx, nz = nx / m, nz / m
+	return x + nx * n, z + nz * n, lerp(a.y, b.y, t), tx, tz, nx, nz
+end
+
+-- Port Sol's pier's frame (shared/IslandTown.pierFrame): its foot at the seawall, its yaw (its +z
+-- out along it), cos and sin of that.
+local pierCache: { x: number, z: number, yaw: number, c: number, s: number }? = nil
+local function pierFrame(): { x: number, z: number, yaw: number, c: number, s: number }
+	if pierCache then
+		return pierCache
+	end
+	local x, z, _, _, _, nx, nz = Island.alongRoad(0, Island.PIER_N)
+	local yaw = math.atan2(nx, nz)
+	pierCache = { x = x, z = z, yaw = yaw, c = math.cos(yaw), s = math.sin(yaw) }
+	return pierCache :: any
+end
+
+-- ---- Port Sol's pad -----------------------------------------------------------------------------
+
+-- Where (x, z) is in Port Sol's frame: arc length along the road from the port's middle, and out
+-- from the road's middle line (negative inland), or nil when it's nowhere near the town.
+function Island.townFrame(x: number, z: number): (number?, number)
+	local px, pz = Island.ROAD[PORT_I].x, Island.ROAD[PORT_I].z
+	if (x - px) ^ 2 + (z - pz) ^ 2 > 520 * 520 then
+		return nil, 0
+	end
+	-- Search along the road near the port for the nearest point (the bay side reaches 230 out).
+	local best, bs, bn = math.huge, 0, 0
+	local n = #Island.ROAD
+	local span = math.ceil((Island.TOWN.half + 160) / Island.ROAD_STEP)
+	for d = -span, span do
+		local p = Island.ROAD[(PORT_I - 1 + d) % n + 1]
+		local dd = (p.x - x) ^ 2 + (p.z - z) ^ 2
+		if dd < best then
+			best = dd
+			bs = d * Island.ROAD_STEP
+			bn = (x - p.x) * p.nx + (z - p.z) * p.nz
+		end
+	end
+	-- (Between points: along by the tangent.)
+	local p = Island.ROAD[(PORT_I - 1 + math.floor(bs / Island.ROAD_STEP + 0.5)) % n + 1]
+	bs += (x - p.x) * p.tx + (z - p.z) * p.tz
+	return bs, bn
+end
+
+-- How much of Port Sol's levelling applies at (x, z): 1 on its pad, easing to 0 round it.
+local function townWeight(x: number, z: number): number
+	local s, n = Island.townFrame(x, z)
+	if not s then
+		return 0
+	end
+	local T = Island.TOWN
+	local along = smooth(T.half + 40, T.half, math.abs(s))
+	local inland = smooth(-T.inland - 30, -T.inland, n)
+	return along * inland
+end
+Island.townWeight = townWeight
+
+-- ---- The ground ---------------------------------------------------------------------------------
+
+export type Sample = { h: number, mat: string, shore: number, road: number?, town: number }
+
+-- The ground at (x, z): its height, its Terrain material (a name of Enum.Material), how far in from
+-- the water's edge, how far from the road's middle line (nil: far off) and how much it's Port Sol's.
+function Island.sample(x: number, z: number): Sample
+	local h, s = Island.natural(x, z)
+	local mat = if s < Island.BEACH + 6 then "Sand" else "Grass"
+	-- Port Sol: its pad at the town's level, out to the bay's beach, where the promenade's wall drops
+	-- to the sand (shared/IslandTown).
+	local tw = townWeight(x, z)
+	if tw > 0 and s > Island.BEACH - 2 then
+		h = lerp(h, Island.TOWN.y - 0.2, tw)
+		if tw > 0.5 then
+			mat = "Grass"
+		end
+	end
+	-- The ferry's berth off Port Sol's pier and the lane it comes in along, past the T-head's front
+	-- (shared/Ferry): the sea floor dredged down so the Sunbird floats clear. In the pier's frame
+	-- (u across, v out from the promenade's seawall: shared/IslandTown).
+	if s < 0 then
+		local P = pierFrame()
+		local dx, dz = x - P.x, z - P.z
+		local u, v = dx * P.c - dz * P.s, dx * P.s + dz * P.c
+		local w = smooth(Island.PIER_HEAD - 14, Island.PIER_HEAD, v) * smooth(Island.PIER_HEAD + 130, Island.PIER_HEAD + 100, v) * smooth(-460, -420, u) * smooth(150, 120, u)
+		if w > 0 then
+			h = math.min(h, lerp(h, Island.BERTH_DEEP, w))
+		end
+	end
+	-- The road: its slab sits in the ground, shoulders easing it out to the land either side.
+	local rd, _, _, ry = Island.road(x, z, 60)
+	if rd then
+		local half = Island.ROAD_HALF
+		local flat
+		if rd < half + 1 then
+			flat = ry - Island.SLAB + 0.3
+		elseif rd < half + 3 then
+			flat = lerp(ry - Island.SLAB + 0.3, ry - 0.15, (rd - half - 1) / 2)
+		else
+			flat = ry - 0.15
+		end
+		local w = 1 - smooth(half + 3, half + 34, rd)
+		h = lerp(h, flat, w)
+		if rd < half + 1 then
+			mat = "Ground"
+		elseif rd < half + 9 and tw < 0.5 then
+			mat = "Sand"
+		end
+	end
+	-- Steep ground is rock; Mount Ember's upper slopes bare.
+	local rise = volcano(x, z)
+	if rise > 120 then
+		mat = "Basalt"
+	elseif rise > 55 then
+		mat = if fbm(x / 30, z / 30, 91, 2) > 0.5 then "Ground" else "Rock"
+	end
+	if rise > 0 then
+		local V = Island.VOLCANO
+		local r = math.sqrt((x - V.x) ^ 2 + (z - V.z) ^ 2)
+		if r < V.crater * 0.62 then
+			mat = "CrackedLava"
+		end
+	end
+	return { h = h, mat = mat, shore = s, road = rd, town = tw }
+end
+
+-- Is (x, z) out over the sea (past the water's edge)?
+function Island.atSea(x: number, z: number): boolean
+	local dx, dz = x - Island.X, z - Island.Z
+	return math.sqrt(dx * dx + dz * dz) > Island.shore(math.atan2(dz, dx))
+end
+
+-- Is (x, z) near enough the island to count as being there (its sea included): the client puts on
+-- the island's sunny look, the world past it is hidden and the sea is drawn to the horizon.
+function Island.near(x: number, z: number, margin: number?): boolean
+	local dx, dz = x - Island.X, z - Island.Z
+	local r = (margin or 0) + 2600
+	return dx * dx + dz * dz < r * r
+end
+
+-- Is (x, z) within the box the island's Terrain is written in?
+function Island.inBox(x: number, z: number, margin: number?): boolean
+	local B, m = Island.BOX, margin or 0
+	return x >= B.x0 - m and x <= B.x1 + m and z >= B.z0 - m and z <= B.z1 + m
+end
+
+-- ---- The road's parts ----------------------------------------------------------------------------
+
+-- The road as spots for client/Farmland, about every 160 studs of it: the asphalt slab in 8-stud
+-- pieces (each a touch longer than its step so the outside of a bend shows no gap), white edge lines
+-- and a dashed yellow middle line. Through Port Sol, kerbs and no edge lines (shared/IslandTown lays
+-- its sidewalks).
+local SPOT_EVERY = 20
+local ASPHALT = "#4a4d52"
+function Island.roadSpots(): { { [string]: any } }
+	local out = {}
+	local pts = Island.ROAD
+	local n = #pts
+	local half = Island.ROAD_HALF
+	for k0 = 1, n, SPOT_EVERY do
+		local mid = pts[math.min(n, k0 + SPOT_EVERY // 2)]
+		local pieces = {}
+		local sy = mid.y
+		for k = k0, math.min(n, k0 + SPOT_EVERY - 1) do
+			local a, b = pts[k], pts[k % n + 1]
+			local cx, cz, cy = (a.x + b.x) / 2, (a.z + b.z) / 2, (a.y + b.y) / 2
+			local ex, ey, ez = b.x - a.x, b.y - a.y, b.z - a.z
+			local flat = math.sqrt(ex * ex + ez * ez)
+			local ry = math.atan2(ex, ez)
+			local rx = -math.atan2(ey, flat)
+			local len = math.sqrt(flat * flat + ey * ey)
+			local u, v = cx - mid.x, cz - mid.z
+			local yTop = cy - sy
+			-- (Pieces sit SINK under the frame's top: spots carry y = the road's top + SINK.)
+			table.insert(pieces, { n = "Asphalt", s = "Block", u = u, y = yTop - Island.SLAB / 2, v = v, w = half * 2, h = Island.SLAB, d = len + 0.7, ry = ry, rx = rx, c = ASPHALT, m = "Asphalt", solid = true, road = true, lod = "both" })
+			local along = math.min(a.s, Island.ROAD_LENGTH - a.s)
+			local inTown = along < Island.TOWN.half + 10
+			-- Edge lines (white), just in from each edge; the middle line dashed (yellow).
+			local nx, nz = (a.nx + b.nx) / 2, (a.nz + b.nz) / 2
+			if not inTown then
+				for _, side in { -1, 1 } do
+					local o = side * (half - 1.4)
+					table.insert(pieces, { n = "EdgeLine", s = "Block", u = u + nx * o, y = yTop + 0.03, v = v + nz * o, w = 0.5, h = 0.06, d = len + 0.7, ry = ry, rx = rx, c = "#f2f2ee", m = "SmoothPlastic", lod = "both" })
+				end
+			end
+			if k % 2 == 0 then
+				table.insert(pieces, { n = "MiddleLine", s = "Block", u = u, y = yTop + 0.03, v = v, w = 0.45, h = 0.06, d = len * 0.6, ry = ry, rx = rx, c = "#f2c230", m = "SmoothPlastic", lod = "both" })
+			end
+		end
+		table.insert(out, { x = mid.x, y = sy + 0.6, z = mid.z, yaw = 0, pieces = pieces, road = true })
+	end
+	return out
+end
+
+return Island

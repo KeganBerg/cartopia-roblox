@@ -104,6 +104,7 @@ ExplorerBook.PAGES = {
 	place("chinatown", "Chinatown", "🏮", "Through the gates on Meridian's west side"),
 	place("financial", "Financial District", "📈", "Where Meridian's bronze bull stands"),
 	place("seaport", "Seaport", "⚓", "Meridian's harbour, by the lighthouse"),
+	place("mangokey", "Mango Key", "🏝️", "Take the Sunbird ferry from Meridian's Seaport"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),
 	place("roadside", "Meridian Roadside Stop", "⛽", "Gas, food and a bed outside the city"),
