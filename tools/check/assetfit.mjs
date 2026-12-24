@@ -18,6 +18,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
@@ -389,7 +390,12 @@ function zfight(parts, boxes, G) {
   return found
 }
 
+// The pieces' boxes and the place's dumps, for tools/check/assetdetail.mjs.
+export { AREAS, FROM_CITY, cityParts, DIR, AIRY, boxOf, near, grid, overlapY, label, meshy }
+
 // ---- Run ---------------------------------------------------------------------------------------
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run()
+function run() {
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : AREAS
 if (!process.env.NO_DUMP) {
   fs.mkdirSync(DIR, { recursive: true })
@@ -433,4 +439,5 @@ if (process.env.UPDATE) {
   console.log('\nA place has more floating, flickering or hidden pieces than tools/check/assetfit-baseline.json allows.')
   console.log('Fix them (LIST=<kind> lists where), or if a count went down on purpose, run with UPDATE=1.')
   process.exit(1)
+}
 }

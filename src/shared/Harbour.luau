@@ -32,6 +32,22 @@ local Kit = shared("IslandKit")
 
 local Harbour = {}
 
+local function shared(name: string): any
+	local env = (getfenv(1) :: any)
+	if env.game then
+		return require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name)) :: any
+	end
+	return (require :: any)(`./{name}`)
+end
+local PropDetail = shared("PropDetail")
+
+-- A wooden crate's corner posts and braces round crate piece p (already placed).
+local function trims(out: { any }, p: any)
+	for _, t in PropDetail.crateTrims(p) do
+		table.insert(out, t)
+	end
+end
+
 type Piece = { [string]: any }
 type Prop = (name: string, u: number, v: number, y: number, turn: number, extra: { [string]: any }?) -> ()
 
@@ -653,7 +669,10 @@ local function coldStore(out: { Piece }, u: number, v: number, winter: boolean)
 	for k = 0, 2 do
 		local z = -D / 2 + 3 + k * 2.8
 		put({ n = "StorePallet", s = "Block", y = G + 0.3, w = 3.6, h = 0.6, d = 2.4, c = "#b08a5a", m = "WoodPlanks", lod = "fine" }, fx + 9, z + 30)
-		put({ n = "StoreCrate", s = "Block", y = G + 1.8, w = 3.2, h = 2.4, d = 2.2, c = if k == 1 then "#e7e2d6" else "#c8a870", m = if k == 1 then "Fabric" else "WoodPlanks", lod = "fine" }, fx + 9, z + 30)
+		local crate = put({ n = "StoreCrate", s = "Block", y = G + 1.8, w = 3.2, h = 2.4, d = 2.2, c = if k == 1 then "#e7e2d6" else "#c8a870", m = if k == 1 then "Fabric" else "WoodPlanks", lod = "fine" }, fx + 9, z + 30)
+		if k ~= 1 then
+			trims(out, crate)
+		end
 	end
 end
 
@@ -715,7 +734,7 @@ local function fishHall(out: { Piece }, u: number, v: number, winter: boolean)
 				put({ n = "StallPole", s = "Block", y = G + 0.3 + 3.65 + 1.9, w = 0.25, h = 3.8, d = 0.25, c = "#2a2d30", m = "Metal", lod = "fine" }, x - row * 2.6, z + e * 4.8)
 			end
 			put({ n = "StallScale", s = "Block", y = G + 0.3 + 3.2 + 0.5, w = 1.2, h = 1, d = 1.2, c = "#b0b6bc", m = "Metal", lod = "fine" }, x + row * 2.2, z + 4)
-			put({ n = "StallCrate", s = "Block", y = G + 0.3 + 0.7, w = 2.4, h = 1.4, d = 1.8, c = "#c8a870", m = "WoodPlanks", lod = "fine" }, x - row * 3.8, z - 2)
+			trims(out, put({ n = "StallCrate", s = "Block", y = G + 0.3 + 0.7, w = 2.4, h = 1.4, d = 1.8, c = "#c8a870", m = "WoodPlanks", lod = "fine" }, x - row * 3.8, z - 2))
 		end
 	end
 	-- Lights hung from the eaves' level on cords.
@@ -1161,7 +1180,9 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 		local r = hash(n, 11)
 		if r < 0.4 then
 			for q = 0, 2 do
-				table.insert(out, { n = "QuayCrate", s = "Block", u = su + (q % 2) * 3.2, y = G + 1.2 + math.floor(q / 2) * 2.4, v = sv + (if q == 2 then 1.6 else 0), w = 3, h = 2.4, d = 3, ry = hash(n, q) * 0.3, c = "#b08a5a", m = "WoodPlanks", lod = "fine" })
+				local crate = { n = "QuayCrate", s = "Block", u = su + (q % 2) * 3.2, y = G + 1.2 + math.floor(q / 2) * 2.4, v = sv + (if q == 2 then 1.6 else 0), w = 3, h = 2.4, d = 3, ry = hash(n, q) * 0.3, c = "#b08a5a", m = "WoodPlanks", lod = "fine" }
+				table.insert(out, crate)
+				trims(out, crate)
 			end
 		elseif r < 0.7 then
 			for q = 0, 2 do
