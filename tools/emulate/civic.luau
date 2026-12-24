@@ -8,6 +8,10 @@
 --   node tools/emulate/render.mjs <web repo> build/civic.json build/civic.png - '<camera json printed>'
 --
 -- u/v are in the city's frame (shared/Metro), h over the street's top.
+--
+-- DEPOT=1: Meridian Parcel Co.'s courier depot (server/TaxiRank.buildDepot) on the post office's
+-- forecourt, looked at from across the avenue (the eye and look default to it), with a car at its
+-- kerb carrying the roof parcel rack (GOLD=1: rank 5's gold one) and a load waiting by the door.
 
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -26,6 +30,7 @@ local function triple(s, def)
 end
 local E = triple(process.args[2], "-40,9300,60")
 local L = triple(process.args[3], "-150,9800,20")
+local DEPOT = process.env.DEPOT == "1"
 local out = process.args[4] or "build/civic.json"
 
 local clock = 1000
@@ -55,6 +60,17 @@ Builder.loadMeshes(1)
 Builder.loadLate()
 local roads = WorldLife.attach(world)
 
+local Courier = emu.require(RS.Shared.Courier)
+local depot = Courier.depots()[1]
+if DEPOT and not process.args[2] then
+	-- (Looking at the middle of its furniture along the front.)
+	local mid = (depot.layout.cage + depot.layout.stack) / 2
+	local ox, oz = math.sin(depot.yaw), math.cos(depot.yaw)
+	local du, dv = Metro.toCity(depot.x + oz * mid, depot.z - ox * mid)
+	local k = tonumber(process.env.K or "1")
+	E = { du + 34 * k, dv + 16 * k * tonumber(process.env.SIDE or "-1"), 9 * k }
+	L = { du - 2, dv + 2, 3 }
+end
 local ex, ez = Metro.toWorld(E[1], E[2])
 local lx, lz = Metro.toWorld(L[1], L[2])
 local eye = Vector3.new(ex, Metro.Y + E[3], ez)
@@ -181,6 +197,36 @@ if refAt then
 		local x, z = Metro.toWorld(r[1] + (r[3] or 0), r[2] + (r[4] or 12))
 		car:PivotTo(CFrame.new(x, Metro.Y, z) * CFrame.Angles(0, Metro.YAW + math.pi / 2, 0))
 		model(car)
+	end
+end
+if DEPOT then
+	local TaxiRank = emu.require(game:GetService("ServerScriptService").Server.TaxiRank)
+	local folder = Instance.new("Folder")
+	folder.Parent = game.Workspace
+	local built = TaxiRank.buildDepot(depot, folder)
+	local rows = {}
+	for i, n in { "ParcelPat", "Zoomer", "Kbergy" } do
+		table.insert(rows, { id = i, name = n, stars = 90 - i * 17 })
+	end
+	pcall(TaxiRank.drawBoard, built.board, rows, true)
+	model(folder)
+	local car = Builder.build(process.env.CAR or "starter")
+	if car then
+		local yaw = depot.yaw + math.pi / 2
+		car:PivotTo(CFrame.new(depot.cx, depot.cy, depot.cz) * CFrame.Angles(0, yaw, 0))
+		local root = Instance.new("Part")
+		root.CFrame = car:GetPivot()
+		root.Parent = folder
+		TaxiRank.roofRack(car, root, process.env.GOLD == "1")
+		car.Parent = folder
+		model(car)
+	end
+	-- A load waiting by the door (client/Taxi.buildLoad), each kind in a row along the front.
+	local Taxi = emu.require(Client.Taxi)
+	local frame = CFrame.new(depot.x, depot.y, depot.z) * CFrame.Angles(0, depot.yaw, 0)
+	for i, kind in { "parcel", "food", "fragile", "farm", "freight", "express" } do
+		local m = Taxi.buildLoad(kind, frame * CFrame.new(-58 + i * 4.5, 0, 4) * CFrame.Angles(0, math.pi, 0), folder)
+		model(m)
 	end
 end
 local f = game.Workspace:FindFirstChild("RoadTraffic")

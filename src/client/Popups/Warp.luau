@@ -85,8 +85,8 @@ end
 -- (server/Prefs) in the FoundPlaces attribute and refuses a warp to anything findable that isn't on
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
-	-- (Meridian Arena and Sal's Cabs open with Meridian.)
-	if id == "arena" or id == "taxi" then
+	-- (Meridian Arena, Sal's Cabs and Meridian Parcel Co. open with Meridian.)
+	if id == "arena" or id == "taxi" or id == "parcel" then
 		id = "meridian"
 	end
 	local P = places()
