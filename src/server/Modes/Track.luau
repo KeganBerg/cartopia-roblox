@@ -79,7 +79,21 @@ function Track._list(self: any, L: any, arg: any, userId: number): any
 		end
 		local tab = if type(arg) == "table" and TABS[arg.tab] then arg.tab else "hot"
 		local list, why = L:list(userId, tab)
-		return { tab = tab, tracks = list or {}, why = why }
+		local out: any = { tab = tab, tracks = list or {}, why = why }
+		if tab == "mine" then
+			-- How your tracks are doing: races by others towards BUILDER, coins today.
+			out.made = L:progress(userId)
+		elseif tab == "hot" and L.champ then
+			-- Last week's Track of the Week, first in HOT.
+			local c = L.champ
+			local pub = L:pub(c.code)
+			if type(pub) == "table" then
+				local card = Lab.card(c.code, pub, userId)
+				card.champ = true
+				out.champ = card
+			end
+		end
+		return out
 	end)
 end
 

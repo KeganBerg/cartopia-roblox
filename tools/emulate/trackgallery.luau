@@ -80,7 +80,14 @@ for name, wh in { laptop = { 1280, 720, 960, 430 }, phone = { 844, 390, 600, 250
 	pcall(function()
 		page.AbsoluteSize = Vector2.new(pw, ph)
 	end)
-	Page._draw(page, api, { tracks = tracks, prize = 690, left = 10 }, "hot")
+	-- CASE=mine: the MINE tab with your progress strip; else HOT with a Track of the Week first.
+	if process.env.CASE == "mine" then
+		Page._draw(page, api, { tracks = { tracks[3] }, made = { n = 37, w = 0, coins = 425, cap = 1000, builder = 100 } }, "mine")
+	else
+		local champ = table.clone(tracks[4])
+		champ.champ = true
+		Page._draw(page, api, { tracks = tracks, prize = 690, left = 10, champ = champ }, "hot")
+	end
 	Emu.resumeWaits()
 	fs.writeFile(`build/trackgallery-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 	gui:Destroy()

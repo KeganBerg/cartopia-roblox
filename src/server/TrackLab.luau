@@ -45,7 +45,8 @@ Server.__index = Server
 Server.STORE = "Tracks_v1"
 Server.live = nil :: any -- the running server's (Server.start), for Modes/Track
 Server.PUB_STORE = "TrackPub_v1" -- shared tracks by code
-Server.BOARD_STORE = "TrackBoard_v1" -- the gallery's ordered lists: _new, _top, _hot_<week>
+Server.BOARD_STORE = "TrackBoard_v1" -- the gallery's ordered lists: _new, _top, _hot_<week>, _wk_<week>
+Server.OWED_STORE = "TrackOwed_v1" -- what makers have earned (Server.owe)
 Server.REMOTE = "TrackLab"
 Server.GAP = 0.4 -- seconds between two saves by one player
 Server.JUMP = 200 -- studs in one tick (10 a second) no car drives: a reset or a warp
@@ -70,6 +71,14 @@ export type Mods = {
 	friends: ((userId: number) -> { number })?,
 	random: ((lo: number, hi: number) -> number)?,
 	clock: (() -> number)?, -- the real time (os.time): days and weeks
+	-- What a maker is owed from races on their tracks (part 3), "TrackOwed_v1": coins and gems
+	-- waiting to be paid, races by others, weeks won. Its own store, so a race in another server
+	-- never writes over the maker's record.
+	owedUpdate: ((userId: number, fn: (old: any) -> any) -> any)?,
+	-- Coins and gems into a player's game (false if their game isn't open here), gems out of it
+	-- (false if they haven't enough).
+	pay: ((userId: number, coins: number, gems: number) -> boolean)?,
+	spend: ((userId: number, gems: number) -> boolean)?,
 }
 
 type Test = {
@@ -99,12 +108,15 @@ export type Server = typeof(setmetatable(
 		lists: { [string]: { list: { any }, at: number } },
 		finished: { [number]: { [string]: boolean } },
 		races: { [string]: { stage: number, at: number } },
+		made: { [number]: { n: number, w: number, dc: number, day: number } },
+		weekDone: { [number]: boolean },
+		champ: any,
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, stages = {}, taken = {}, tests = {}, last = {}, pubs = {}, lists = {}, finished = {}, races = {} }, Server)
+	return setmetatable({ mods = mods, recs = {}, stages = {}, taken = {}, tests = {}, last = {}, pubs = {}, lists = {}, finished = {}, races = {}, made = {}, weekDone = {}, champ = nil }, Server)
 end
 
 local function keyOf(userId: number): string
@@ -843,6 +855,21 @@ function Server.raced(self: Server, userId: number, name: string, code: string, 
 			return nil
 		end)
 	end
+	-- Its maker's share: 25 coins for someone else finishing, up to 1,000 a day, and one more race
+	-- towards BUILDER (paid when the maker is next on a server: Server.claim).
+	if not mine and type(pub.u) == "number" then
+		Server.owe(self, pub.u, function(o: any)
+			o.n += 1
+			if o.day ~= dayOf(self) then
+				o.day, o.dc = dayOf(self), 0
+			end
+			local add = math.min(Server.MAKER_PAY, Server.MAKER_CAP - o.dc)
+			if add > 0 then
+				o.dc += add
+				o.c += add
+			end
+		end)
+	end
 	return { pay = pay, mine = mine }, nil
 end
 
@@ -903,7 +930,200 @@ function Server.rate(self: Server, userId: number, code: any, stars: any): (numb
 	if self.mods.rank and out.cnt >= Server.STAR_MIN then
 		self.mods.rank("top", code, topValue(out))
 	end
+	-- This week's contest for Track of the Week: tracks rated this week with WEEK_MIN stars or more,
+	-- by their average.
+	if self.mods.rank and out.cnt >= Server.WEEK_MIN then
+		self.mods.rank(`wk_{weekOf(self)}`, code, math.round(out.sum / out.cnt * 1000))
+	end
 	return out.sum / out.cnt, nil
+end
+
+-- ── Part 3: what makers earn ────────────────────────────────────────────────────────────────
+
+Server.MAKER_PAY = 25 -- coins to a maker when someone else finishes a race on their track
+Server.MAKER_CAP = 1000 -- coins a maker can earn that way in a day
+Server.BUILDER_AT = 100 -- races by others on your tracks for the BUILDER title
+Server.WRAP_AT = 1000 -- ... and for the Blueprint wrap
+Server.WEEK_MIN = 20 -- ratings a track needs to be Track of the Week
+Server.WEEK_GEMS = 50 -- gems for Track of the Week
+Server.SLOTS_GEMS = 100 -- gems for three more slots
+
+-- An owed record as stored, checked: c coins and g gems waiting, day and dc (coins earned that
+-- day), n races by others, wk the weeks won ({ week number }).
+function Server.cleanOwed(raw: any): any
+	local o = { c = 0, g = 0, day = 0, dc = 0, n = 0, wk = {} }
+	if type(raw) ~= "table" then
+		return o
+	end
+	for _, k in { "c", "g", "day", "dc", "n" } do
+		local v = raw[k]
+		if type(v) == "number" and v >= 0 and v % 1 == 0 then
+			o[k] = v
+		end
+	end
+	if type(raw.wk) == "table" then
+		for _, w in raw.wk do
+			if type(w) == "number" and w % 1 == 0 and not table.find(o.wk, w) then
+				table.insert(o.wk, w)
+			end
+		end
+	end
+	return o
+end
+
+-- Changes what a maker is owed (fn edits a clean copy). Returns the new record, or nil if the store
+-- failed (or there's no store).
+function Server.owe(self: Server, makerId: number, fn: (o: any) -> boolean?): any
+	local f = self.mods.owedUpdate
+	if not f then
+		return nil
+	end
+	local out: any = nil
+	local ok = f(makerId, function(old: any): any
+		local o = Server.cleanOwed(old)
+		local same = fn(o)
+		out = o
+		-- (fn says nothing changed: nothing is written.)
+		return if same then nil else o
+	end)
+	if not ok then
+		return nil
+	end
+	if out then
+		self.made[makerId] = { n = out.n, w = #out.wk, dc = if out.day == dayOf(self) then out.dc else 0, day = out.day }
+	end
+	return out
+end
+
+-- Pays a player what their tracks have earned since they last played (only when their game is open
+-- here to take it). Returns { coins, gems } paid, or nil.
+function Server.claim(self: Server, userId: number): any
+	local pay = self.mods.pay
+	if not pay then
+		return nil
+	end
+	local took = { coins = 0, gems = 0 }
+	local o = Server.owe(self, userId, function(o: any): boolean?
+		took.coins, took.gems = o.c, o.g
+		if o.c == 0 and o.g == 0 then
+			return true
+		end
+		o.c, o.g = 0, 0
+		return nil
+	end)
+	if not o then
+		return nil
+	end
+	if took.coins > 0 or took.gems > 0 then
+		if not pay(userId, took.coins, took.gems) then
+			-- Their game wasn't open after all: back into the store for next time.
+			Server.owe(self, userId, function(o2: any)
+				o2.c += took.coins
+				o2.g += took.gems
+			end)
+			return nil
+		end
+	end
+	return took
+end
+
+-- The title a maker has earned (shared/HeadTitles "TrackTitle"), or nil.
+function Server.title(self: Server, userId: number): string?
+	local m = self.made[userId]
+	if not m then
+		return nil
+	end
+	if m.w > 0 then
+		return "Track Architect"
+	elseif m.n >= Server.BUILDER_AT then
+		return "Builder"
+	end
+	return nil
+end
+
+-- Track of the Week: last week's best-rated track (WEEK_MIN ratings or more). The first server to
+-- look writes it down for everyone ("w_<week>" in the shared store) and its maker is owed the gems
+-- and the title (once: the week goes on their record). Returns the winner, or nil.
+function Server.weekly(self: Server): any
+	local wk = weekOf(self) - 1
+	local read, update = self.mods.pubRead, self.mods.pubUpdate
+	if not (read and update) then
+		return nil
+	end
+	local key = `w_{wk}`
+	local entry = read(key)
+	if entry == false then
+		return nil
+	end
+	if type(entry) ~= "table" then
+		local top = if self.mods.ranks then self.mods.ranks(`wk_{wk}`, 1) else nil
+		local row = top and top[1]
+		if not (row and Server.isCode(row.key)) then
+			return nil
+		end
+		local pub = self:pub(row.key)
+		if type(pub) ~= "table" or type(pub.u) ~= "number" then
+			return nil
+		end
+		update(key, function(old: any): any
+			if type(old) == "table" then
+				entry = old
+				return nil
+			end
+			entry = { code = row.key, u = pub.u, n = pub.n, a = pub.a, b = pub.b, th = pub.th, p = pub.p, stars = row.value / 1000 }
+			return entry
+		end)
+	end
+	if type(entry) ~= "table" or type(entry.u) ~= "number" then
+		return nil
+	end
+	self.champ = entry
+	if not self.weekDone[wk] then
+		local o = Server.owe(self, entry.u, function(o: any)
+			if not table.find(o.wk, wk) then
+				table.insert(o.wk, wk)
+				o.g += Server.WEEK_GEMS
+			end
+		end)
+		if o then
+			self.weekDone[wk] = true
+		end
+	end
+	return entry
+end
+
+-- Three more slots for SLOTS_GEMS gems. Returns the record, or nil and why ("have", "gems",
+-- "store").
+function Server.buySlots(self: Server, userId: number): (Rec?, string?)
+	local rec = self.recs[userId]
+	if not rec then
+		return nil, "store"
+	end
+	if rec.extra then
+		return nil, "have"
+	end
+	local spend = self.mods.spend
+	if not spend or not spend(userId, Server.SLOTS_GEMS) then
+		return nil, "gems"
+	end
+	local r, why = change(self, userId, function(r: Rec): string?
+		r.extra = true
+		return nil
+	end)
+	if not r then
+		-- (The record couldn't be saved: the gems go back.)
+		if self.mods.pay then
+			self.mods.pay(userId, 0, Server.SLOTS_GEMS)
+		end
+		return nil, why
+	end
+	return r, nil
+end
+
+-- How a maker is doing, for the gallery's MINE tab: races by others, the next goal and today's coins.
+function Server.progress(self: Server, userId: number): any
+	local m = self.made[userId] or { n = 0, w = 0, dc = 0, day = 0 }
+	return { n = m.n, w = m.w, coins = if m.day == dayOf(self) then m.dc else 0, cap = Server.MAKER_CAP, builder = Server.BUILDER_AT, wrap = Server.WRAP_AT }
 end
 
 function Server.forget(self: Server, userId: number)
@@ -921,6 +1141,8 @@ export type RobloxMods = {
 	place: (player: Player, cf: CFrame) -> boolean, -- in their car at cf (init.server placeInCar)
 	unseat: (player: Player) -> (), -- out of the car
 	busy: (player: Player) -> boolean, -- in a race or a heist: no builder now
+	pay: ((userId: number, coins: number, gems: number) -> boolean)?, -- into their game (part 3)
+	spend: ((userId: number, gems: number) -> boolean)?, -- gems out (false: not enough)
 }
 
 function Server.start(mods: RobloxMods): Server
@@ -936,6 +1158,10 @@ function Server.start(mods: RobloxMods): Server
 	local pubStore: any, pubMemory: { [string]: any } = nil, {}
 	pcall(function()
 		pubStore = DataStoreService:GetDataStore(Server.PUB_STORE)
+	end)
+	local owedStore: any, owedMemory: { [string]: any } = nil, {}
+	pcall(function()
+		owedStore = DataStoreService:GetDataStore(Server.OWED_STORE)
 	end)
 	local boardMemory: { [string]: { [string]: number } } = {}
 	local function ordered(board: string): any
@@ -1050,6 +1276,21 @@ function Server.start(mods: RobloxMods): Server
 				store:UpdateAsync(key, fn)
 			end))
 		end,
+		owedUpdate = function(userId: number, fn: (any) -> any): boolean
+			local key = `u_{userId}`
+			if not owedStore then
+				local v = fn(owedMemory[key])
+				if v ~= nil then
+					owedMemory[key] = v
+				end
+				return true
+			end
+			return (pcall(function()
+				owedStore:UpdateAsync(key, fn)
+			end))
+		end,
+		pay = mods.pay,
+		spend = mods.spend,
 	})
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = Server.REMOTE
@@ -1175,6 +1416,16 @@ function Server.start(mods: RobloxMods): Server
 				end
 				sendRec(player)
 			end)
+		elseif op == "slots" then
+			task.spawn(function()
+				local _, why = self:buySlots(id)
+				if why then
+					send(player, { op = "no", why = if why == "gems" then "gems" else why })
+				else
+					send(player, { op = "slots" })
+				end
+				sendRec(player)
+			end)
 		elseif op == "stop" then
 			if self:testing(id) then
 				self:stop(id)
@@ -1204,6 +1455,102 @@ function Server.start(mods: RobloxMods): Server
 
 	-- (Modes/Track reaches the shared tracks through this.)
 	Server.live = self
+
+	-- Makers' earnings: paid every couple of minutes to anyone here who's owed (once their game is
+	-- open), with their title over their head. And Track of the Week, for the Lab's table and the
+	-- gallery: last week's winner, looked up now and then (world attribute "TrackOfWeek").
+	local TITLE_COLORS = { ["Track Architect"] = { "#ffd54a", "#3a2600" }, Builder = { "#9fe7ff", "#0a2f4a" } }
+	local function showTitle(player: Player, name: string?)
+		if player:GetAttribute("TrackTitle") == name then
+			return
+		end
+		player:SetAttribute("TrackTitle", name)
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head")
+		if not head then
+			return
+		end
+		local gui = head:FindFirstChild("TrackTitle") :: BillboardGui?
+		if not name then
+			if gui then
+				gui:Destroy()
+			end
+			return
+		end
+		if not gui then
+			local g = Instance.new("BillboardGui")
+			g.Name = "TrackTitle"
+			g.LightInfluence = 0
+			local label = Instance.new("TextLabel")
+			label.Name = "Text"
+			label.Text = ""
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Font = Enum.Font.LuckiestGuy
+			label.TextScaled = true
+			label.TextStrokeTransparency = 0
+			label.Parent = g
+			g.Parent = head
+			gui = g
+		end
+		local label = (gui :: any):FindFirstChild("Text") :: TextLabel?
+		if label then
+			local c = TITLE_COLORS[name] or TITLE_COLORS.Builder
+			label.Text = `{if name == "Track Architect" then "🏆" else "🛠️"} {string.upper(name)}`
+			label.TextColor3 = Color3.fromHex(c[1])
+			label.TextStrokeColor3 = Color3.fromHex(c[2])
+		end
+		pcall(function()
+			(require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HeadTitles")) :: any).stack(head)
+		end)
+	end
+	local function earnings(player: Player)
+		if not player.Parent then
+			return
+		end
+		local got = self:claim(player.UserId)
+		if got and (got.coins > 0 or got.gems > 0) then
+			send(player, { op = "earned", coins = got.coins, gems = got.gems })
+		end
+		showTitle(player, self:title(player.UserId))
+	end
+	Players.PlayerAdded:Connect(function(player: Player)
+		player.CharacterAdded:Connect(function()
+			-- (A new head: the title goes back on it.)
+			local name = player:GetAttribute("TrackTitle")
+			if name then
+				player:SetAttribute("TrackTitle", nil)
+				task.defer(showTitle, player, name)
+			end
+		end)
+	end)
+	task.spawn(function()
+		local lastWeekly = -math.huge
+		local shownChamp: string? = nil
+		while true do
+			task.wait(20)
+			for _, player in Players:GetPlayers() do
+				pcall(earnings, player)
+				task.wait(0.5)
+			end
+			if os.clock() - lastWeekly > 600 then
+				lastWeekly = os.clock()
+				local ok, champ = pcall(Server.weekly, self)
+				if ok and champ then
+					pcall(function()
+						local HttpService = game:GetService("HttpService")
+						workspace:SetAttribute("TrackOfWeek", HttpService:JSONEncode({ code = champ.code, n = champ.n, a = champ.a, b = champ.b, th = champ.th, p = champ.p, stars = champ.stars }))
+					end)
+					-- (Its little model on the blueprint table, built once a week changes.)
+					if champ.code ~= shownChamp then
+						shownChamp = champ.code
+						pcall(Lab.showChamp, folder, champ)
+					end
+				end
+			end
+			task.wait(100)
+		end
+	end)
 
 	-- Ten times a second: every test drive's laps.
 	local acc = 0

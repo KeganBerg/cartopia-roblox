@@ -281,4 +281,112 @@ return function(test)
 		local mine = assert(s:stage(3))
 		assert(mine ~= a and mine ~= b)
 	end)
+	-- ── Part 3: what makers earn ──
+	-- Money mocks: what's owed (its own store), coins and gems paid, gems in each game.
+	local function money(s)
+		local owed, paid, gems = {}, {}, {}
+		s.mods.owedUpdate = function(id, fn)
+			local v = fn(owed[id])
+			if v ~= nil then
+				owed[id] = v
+			end
+			return true
+		end
+		s.mods.pay = function(id, c, g)
+			paid[id] = paid[id] or { coins = 0, gems = 0 }
+			paid[id].coins += c
+			paid[id].gems += g
+			gems[id] = (gems[id] or 0) + g
+			return true
+		end
+		s.mods.spend = function(id, g)
+			if (gems[id] or 0) < g then
+				return false
+			end
+			gems[id] -= g
+			return true
+		end
+		return owed, paid, gems
+	end
+
+	test("tracklab: makers earn 25 a finisher up to 1,000 a day, paid when they're on", function()
+		local s = fresh()
+		local owed, paid = money(s)
+		cleanLap(s, 7)
+		local code = assert(s:share(7, 1, "Maker"))
+		-- The maker's own races earn nothing.
+		s:raced(7, "Maker", code, true, 20)
+		assert(owed[7] == nil or owed[7].c == 0, "own races pay nothing")
+		for i = 1, 45 do
+			s:raced(100 + i, "Racer", code, i % 2 == 0, 30)
+		end
+		assert(owed[7].c == Server.MAKER_CAP and owed[7].n == 45, `capped {owed[7].c}`)
+		local got = assert(s:claim(7))
+		assert(got.coins == Server.MAKER_CAP and paid[7].coins == Server.MAKER_CAP and owed[7].c == 0)
+		-- Nothing more to pay: nothing written, nothing paid.
+		assert(s:claim(7).coins == 0 and paid[7].coins == Server.MAKER_CAP)
+		-- A game that isn't open keeps it owed.
+		s:raced(200, "Racer", code, false, 30)
+		s.mods.pay = function()
+			return false
+		end
+		local none = s:claim(7)
+		assert(none and none.coins == 0 and owed[7].c == 0, "the day's cap is spent")
+	end)
+
+	test("tracklab: BUILDER at 100 races, Track of the Week once with 50 gems", function()
+		local s, _, pubs, boards = fresh()
+		local owed, paid = money(s)
+		cleanLap(s, 7)
+		local code = assert(s:share(7, 1, "Maker"))
+		assert(s:title(7) == nil)
+		for i = 1, Server.BUILDER_AT do
+			s:raced(1000 + i, "Racer", code, false, 30)
+		end
+		assert(s:title(7) == "Builder", tostring(s:title(7)))
+		-- Twenty ratings this week put it on the week's board.
+		for i = 1, Server.WEEK_MIN do
+			s:load(1000 + i)
+			assert(s:rate(1000 + i, code, 4 + i % 2))
+		end
+		local wk = math.floor(s.mods.clock() / 604800)
+		assert(boards[`wk_{wk}`][code], "on the week's board")
+		-- The next week: it's Track of the Week, its maker owed 50 gems once.
+		local clock = s.mods.clock
+		s.mods.clock = function()
+			return clock() + 604800
+		end
+		local champ = assert(s:weekly())
+		assert(champ.code == code and champ.u == 7 and pubs[`w_{wk}`].code == code)
+		assert(owed[7].g == Server.WEEK_GEMS and table.find(owed[7].wk, wk))
+		s.weekDone = {}
+		s:weekly()
+		assert(owed[7].g == Server.WEEK_GEMS, "gems once")
+		assert(s:title(7) == "Track Architect")
+		s:claim(7)
+		assert(paid[7].gems == Server.WEEK_GEMS)
+		-- A week with no track rated enough: no winner.
+		s.mods.clock = function()
+			return clock() + 3 * 604800
+		end
+		s.champ = nil
+		assert(s:weekly() == nil)
+	end)
+
+	test("tracklab: three more slots for 100 gems", function()
+		local s, mem = fresh()
+		local _, _, gems = money(s)
+		s:load(7)
+		assert(Server.slotCount(assert(s:record(7))) == TrackKit.SLOTS)
+		local _, why = s:buySlots(7)
+		assert(why == "gems", tostring(why))
+		gems[7] = 150
+		local rec = assert(s:buySlots(7))
+		assert(rec.extra and gems[7] == 50 and mem.u_7.extra == true)
+		assert(Server.slotCount(rec) == TrackKit.SLOTS + TrackKit.EXTRA_SLOTS)
+		_, why = s:buySlots(7)
+		assert(why == "have" and gems[7] == 50, "only once")
+		assert(Server.view(rec).count == 6)
+	end)
+
 end

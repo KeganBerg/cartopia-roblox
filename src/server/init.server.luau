@@ -3186,6 +3186,49 @@ require(script.RivalCars).start(remotes, {
 	now = now,
 })
 
+-- Track makers' earnings and the Track Lab's extra slots (server/TrackLab part 3): coins and gems
+-- into a player's game, gems out of it (the store's own "not enough gems" when short).
+do
+	local lab = (require(script.TrackLab) :: any).live
+	if lab then
+		lab.mods.pay = function(userId: number, coins: number, gems: number): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			towns:_with(userId, function(s: any)
+				s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = 0, seq = 0 })
+			end)
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end
+		lab.mods.spend = function(userId: number, gems: number): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local gameStore = require(Game.store).useGame
+			local paid = towns:_with(userId, function(s: any): boolean
+				if (s.bucks or 0) < gems then
+					s.showNeed("bucks", gems - (s.bucks or 0), "3 more track slots")
+					return false
+				end
+				gameStore.setState({ bucks = s.bucks - gems, updatedAt = DateTime.now().UnixTimestampMillis })
+				return true
+			end)
+			if paid then
+				saveId(userId)
+			end
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return paid == true
+		end
+	end
+end
 -- Police chases in Meridian and Highvale (server/Chase, shared/Chase; the police drive on each
 -- player's own screen, client/Police): pays an escape's bounty, keeps chase records and titles,
 -- and this week's MOST WANTED board in front of the police station.

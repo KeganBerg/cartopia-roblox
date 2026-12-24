@@ -895,7 +895,8 @@ local function placeFoot(gui: ScreenGui?, sprint: boolean)
 end
 
 local function paintButtons()
-	local covered = hudCovered()
+	-- (A full-screen place of its own, like the Track Lab's builder, says so with FullScreenUi.)
+	local covered = hudCovered() or player:GetAttribute("FullScreenUi") == true
 	if boostButton then
 		boostButton.Visible = UserInputService.TouchEnabled and TownCamera.isWalking() and not covered
 		;(boostButton :: any).BackgroundColor3 = if buttonOn then Color3.fromHex("#ff9100") else Color3.fromHex("#1b1f24")
@@ -1291,6 +1292,9 @@ function GetIn.start()
 			end
 			buttonOn = false
 		end
+		paintButtons()
+	end)
+	player:GetAttributeChangedSignal("FullScreenUi"):Connect(function()
 		paintButtons()
 	end)
 	player:GetAttributeChangedSignal("Driving"):Connect(function()
