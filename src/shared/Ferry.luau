@@ -32,7 +32,7 @@ Ferry.RIDE = 22 -- seconds the Sunbird takes to sail in to Port Sol (the ride ou
 Ferry.LEAVE = 14 -- seconds of it sailing away from Port Sol (the ride home)
 Ferry.REACH = 60 -- studs from a ticket window the server still sells you a ride (a car on the street)
 Ferry.FOOT = 12 -- the ticket window's E prompt reaches this far (on foot)
-Ferry.CAR = 30 -- the F prompt in your car reaches this far
+Ferry.CAR = 40 -- the F prompt in your car reaches this far (the ferry sets you down ~31 from it)
 Ferry.HOLD_DOWN = 120 -- while the ship sails in, you wait this far under Port Sol (out of sight)
 Ferry.COOLDOWN = 4 -- seconds between rides
 

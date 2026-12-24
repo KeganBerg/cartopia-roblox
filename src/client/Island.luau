@@ -84,7 +84,7 @@ end
 
 IslandClient.GROUND = { Grass = Far.COLOURS.Grass, Sand = Far.COLOURS.Sand, Ground = Far.COLOURS.Ground, Rock = Far.COLOURS.Rock }
 IslandClient.WATER = { color = "#1ea7b8", transparency = 0.45, reflectance = 0.45 }
-IslandClient.SEA = "#1c9db0" -- the sea drawn to the horizon (under the water's top near the island)
+IslandClient.SEA = "#188ca2" -- the sea drawn to the horizon (under the water's top near the island)
 local SEA_Y = Island.WATER - 6
 local SEA_TILE = 2048
 local SEA_RING = 2 -- tiles each way round the one under you
@@ -140,7 +140,7 @@ local function setLook(on: boolean)
 		sea.Name = "MangoKeySea"
 		for _ = 1, (SEA_RING * 2 + 1) ^ 2 do
 			local p = plainPart(sea, "Sea", Vector3.new(SEA_TILE, 1, SEA_TILE), CFrame.new(0, SEA_Y - 0.5, 0), IslandClient.SEA)
-			p.Reflectance = 0.12
+			p.Reflectance = 0.05
 			table.insert(seaParts, p)
 		end
 		sea.Parent = workspace
@@ -352,6 +352,12 @@ local function screen(title: string): Screen
 		s.skipped = true
 	end, IslandClient.SKIP_TEXT))
 	s.skip.Visible = false
+	-- (Its word over the button's bevel, which takes the ZIndex given above.)
+	for _, d in s.skip:GetDescendants() do
+		if d:IsA("TextLabel") then
+			d.ZIndex = 6
+		end
+	end
 	s.black = Ui.new("Frame", { Name = "Black", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 10, Parent = gui })
 	return s
 end
@@ -394,7 +400,22 @@ local function carFrame(a: { x: number, y: number, z: number, dx: number, dz: nu
 end
 
 local function hideSelf(character: Model, on: boolean)
-	for _, d in character:GetDescendants() do
+	local parts: { Instance } = character:GetDescendants()
+	-- (And the car you're sitting in, so it doesn't stay parked on the pier in the ride's shots.)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if seat then
+		local car: Instance = seat
+		while car.Parent and car.Parent ~= workspace and car.Parent:IsA("Model") do
+			car = car.Parent
+		end
+		if car ~= character and car:IsA("Model") then
+			for _, d in car:GetDescendants() do
+				table.insert(parts, d)
+			end
+		end
+	end
+	for _, d in parts do
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = if on then 1 else 0
 		end
