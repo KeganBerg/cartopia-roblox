@@ -251,6 +251,8 @@ local function setGps(key: string?, x: number?, z: number?, name: string?, icon:
 		warn("Story: GPS:", err)
 	end
 end
+-- (After Dark's GPS line to tonight's meet: client/Popups/AfterDark.)
+Story.kerbStop = kerbStop
 
 -- Under the city (the tunnels: shared/Sewer), the GPS shows the way to the drain on the square.
 local function surface(x: number, y: number, z: number, name: string): (number, number, string)

@@ -93,8 +93,10 @@ function PaintShop.draw(parent: Instance, ctx: any, car: any, job: Paint.Job, se
 		storyBy[p.color] = p
 	end
 	local function storyOpen(p: any): boolean
-		local progress = Quests.decode(game:GetService("Players").LocalPlayer:GetAttribute("SideQuests") :: any)
-		return Story.chapterDone(p.chapter, progress)
+		local me = game:GetService("Players").LocalPlayer
+		local progress = Quests.decode(me:GetAttribute("SideQuests") :: any)
+		local rank = me:GetAttribute("AfterDarkRank")
+		return Story.paintOpen(p, progress, if type(rank) == "number" then rank else 0)
 	end
 	local function open(color: string): boolean
 		if storyBy[color] then

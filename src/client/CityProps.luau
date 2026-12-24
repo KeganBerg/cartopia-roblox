@@ -86,7 +86,7 @@ end
 
 -- box: a solid box cars stop at, { x, z, width, depth, top } in the model's frame (the suburbs'
 -- houses and shops, shared/MetroEdge: their meshes aren't solid).
-type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number? }
+type Prop = { name: string, x: number, y: number, z: number, yaw: number, seed: number, scale: number, reach: number, box: { number }?, paint: { [string]: string }?, at: Vector3, model: Model?, parts: number?, meet: string? }
 
 -- The everyday cars the roads' traffic uses (client/WorldLife's pool).
 local function carPool(): { any }
@@ -337,9 +337,12 @@ function CityProps.start()
 			end
 			-- Clear what's been left behind (everything, once out of the city).
 			local inCity = Metro.inside(p.X, p.Z, farthest) or MetroEdge.near(p.X, p.Z, farthest) or Downtown.inside(Landscape, p.X, p.Z, farthest)
+			-- (After Dark's meet tonight: the diner's customers' cars make way for it, shared/
+			-- AfterDark; client/AfterDark sets the attribute while it's on.)
+			local meetHere = workspace:GetAttribute("AfterDark")
 			for i = #built, 1, -1 do
 				local b = built[i]
-				if not inCity or near(b.at) > reachOf(b) + SLACK then
+				if not inCity or near(b.at) > reachOf(b) + SLACK or (b.meet ~= nil and b.meet == meetHere) then
 					if b.model then
 						FadeIn.out(b.model)
 						b.model = nil
@@ -356,7 +359,7 @@ function CityProps.start()
 			for ix = cx - span, cx + span do
 				for iz = cz - span, cz + span do
 					for _, q in grid[key(ix, iz)] or {} do
-						if not q.model then
+						if not q.model and not (q.meet ~= nil and q.meet == meetHere) then
 							local d = near(q.at)
 							if d < reachOf(q) then
 								table.insert(want, { prop = q, d = d })

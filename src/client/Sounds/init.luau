@@ -6,6 +6,7 @@
 --   Music     the town's music: three day and three night songs a season, shuffled
 --   Ambience  the town's sounds and its weather (Ambience.setWeather, Ambience.thunder)
 --   Club      the nightclub's track for the night, louder near the club
+--   AfterDark the After Dark street meet's beat, soft as you come near it (shared/AfterDark)
 --   Rave      Rave Mode's build-up and drop (Rave.start(dropAt), Rave.stop())
 --   Voice     the tutorial's spoken lines (Voice.say(line))
 -- Sounds.start() sets them all going (client entry point).
@@ -17,6 +18,7 @@ Sounds.Sfx = require(script.Sfx)
 Sounds.Music = require(script.Music)
 Sounds.Ambience = require(script.Ambience)
 Sounds.Club = require(script.Club)
+Sounds.AfterDark = require(script.AfterDark)
 Sounds.Rave = require(script.Rave)
 Sounds.Voice = require(script.Voice)
 
@@ -25,6 +27,7 @@ function Sounds.start()
 	Sounds.Music.start()
 	Sounds.Ambience.start()
 	Sounds.Club.start()
+	Sounds.AfterDark.start()
 	Sounds.Rave.listen()
 	-- The sounds the town's actions made on the server (buying, collecting, levelling up...).
 	-- The first snapshot is the town arriving: nothing to hear in it.

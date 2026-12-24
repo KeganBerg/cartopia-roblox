@@ -134,6 +134,11 @@ require(script.Phantom).start()
 -- (client/Story); its street races (client/StoryRace).
 require(script.Story).start()
 require(script.StoryRace).start()
+-- After Dark, the night street meet: tonight's spot dressed for the Night Owls' meet while the
+-- game's clock says night (client/AfterDark, shared/AfterDark; its card: Popups/AfterDark).
+require(script.AfterDark).start()
+-- Its drift battles: the drift box, the Night Owl on your tail, the score (client/AfterDarkBattle).
+require(script.AfterDarkBattle).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()

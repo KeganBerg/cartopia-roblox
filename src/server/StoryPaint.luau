@@ -38,7 +38,7 @@ function StoryPaint.ours(job: any): boolean
 end
 
 -- data: the web game's data (FINISHES, STRIPES); price(s, car, job): the web's paintPrice.
-function StoryPaint.check(s: any, uid: any, job: any, progress: { [string]: number }, data: any, price: (any, any, any) -> any): (string?, any)
+function StoryPaint.check(s: any, uid: any, job: any, progress: { [string]: number }, data: any, price: (any, any, any) -> any, rank: number?): (string?, any)
 	local p = paintOf(job and job.color)
 	if not p then
 		return "locked", nil
@@ -52,7 +52,7 @@ function StoryPaint.check(s: any, uid: any, job: any, progress: { [string]: numb
 	if not car then
 		return "car", nil
 	end
-	if not Story.chapterDone(p.chapter, progress) and string.lower(car.color or "") ~= string.lower(p.color) then
+	if not Story.paintOpen(p, progress, rank) and string.lower(car.color or "") ~= string.lower(p.color) then
 		return "locked", nil
 	end
 	local fin = nil
@@ -94,16 +94,16 @@ function StoryPaint.check(s: any, uid: any, job: any, progress: { [string]: numb
 	return nil, cost
 end
 
-function StoryPaint.paint(towns: any, userId: number, uid: any, job: any, progress: { [string]: number }): (boolean, string?)
+function StoryPaint.paint(towns: any, userId: number, uid: any, job: any, progress: { [string]: number }, rank: number?): (boolean, string?)
 	local Game = env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game")
 	local data = require(Game:WaitForChild("data")) :: any
 	local store = require(Game:WaitForChild("store")) :: any
 	return towns:_with(userId, function(s: any): (boolean, string?)
-		local why, cost = StoryPaint.check(s, uid, job, progress, data, store.paintPrice)
+		local why, cost = StoryPaint.check(s, uid, job, progress, data, store.paintPrice, rank)
 		if why == "coins" then
 			s.showNeed("coins", cost.coins - s.coins, "a paint job")
 		elseif why == "bucks" then
-			s.showNeed("bucks", cost.bucks - s.bucks, "Cruz Orange paint")
+			s.showNeed("bucks", cost.bucks - s.bucks, `{paintOf(job.color).name} paint`)
 		end
 		if why then
 			return false, why
