@@ -96,6 +96,36 @@ local function chipRow(parent: Instance, props: { [string]: any }, padding: numb
 	return row
 end
 
+-- A fish (shared/FishModels) in a ViewportFrame filling `parent`, head to the left; `shadow`: drawn
+-- as a dark silhouette (not caught yet).
+local function fishPicture(parent: Instance, fishId: string, shadow: boolean?)
+	local FishModels = require(Shared:WaitForChild("FishModels")) :: any
+	local Fishing = require(Shared:WaitForChild("Fishing")) :: any
+	local f = Fishing.fish(fishId)
+	local vp = Ui.new("ViewportFrame", { Name = "Fish", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromHex("#c8d4e0"), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = parent })
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	local len = if f then f.look.len else 3
+	local model = FishModels.fish(fishId, CFrame.Angles(0, math.pi / 2, 0), world, 3 / len)
+	if shadow then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Color = Color3.fromHex("#0d1426")
+				d.Material = Enum.Material.SmoothPlastic
+				d.Transparency = if d.Transparency > 0 then 1 else 0
+			elseif d:IsA("Light") then
+				d.Enabled = false
+			end
+		end
+	end
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.4, 7.4), Vector3.new(0, 0, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	return vp
+end
+
 -- A page's card.
 local function pageCard(parent: Instance, p: any, order: number, at: number?, seen: number, onGo: (string, string) -> ())
 	local ch = BookData.chapter(p.chapter)
@@ -114,7 +144,15 @@ local function pageCard(parent: Instance, p: any, order: number, at: number?, se
 	if found then
 		-- A soft glow behind the icon.
 		Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(96, 96), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.72, Parent = pic }, { Ui.round() })
-		Ui.emojiIcon({ Name = "Icon", Text = p.icon, TextSize = 60, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(90, 90), Parent = pic })
+		if p.fish then
+			-- A Fish Book page: the fish itself, turned side-on.
+			fishPicture(pic, p.fish)
+		else
+			Ui.emojiIcon({ Name = "Icon", Text = p.icon, TextSize = 60, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(90, 90), Parent = pic })
+		end
+	elseif p.fish then
+		-- Not caught yet: its dark shape.
+		fishPicture(pic, p.fish, true)
 	else
 		Ui.text({ Name = "Icon", Text = "?", TextSize = 64, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(90, 90), TextColor3 = Color3.fromHex("#8fa3c7"), Parent = pic })
 	end

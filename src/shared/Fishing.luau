@@ -95,7 +95,7 @@ end
 local B = Landscape.BRIDGE
 Fishing.DECK = {
 	x = B.x - (Landscape.ROAD_HALF + 4.5), -- the rail line (the deck's back edge)
-	z = -300,
+	z = -650, -- the middle of the lake, between the towers' cables (feet at -595 and -705)
 	top = -0.6 + Landscape.DECK, -- the bridge's road and walkway top
 	out = 16,
 	len = 40,
@@ -112,6 +112,9 @@ end
 -- Old Pete stands by the deck's opening; the free rod comes from him.
 Fishing.PETE = { x = D.x - 3.2, y = D.top, z = D.z + D.gap / 2 + 3.5, yaw = math.pi / 2 + 0.6 }
 Fishing.PETE_NAME = "Old Pete"
+-- His look (client/QuestFolk): a bucket hat, a fishing vest over a checked shirt, waders, a white
+-- beard; a rod in his hand.
+Fishing.PETE_LOOK = { skin = "#e0ac69", shirt = "#b23a2e", pants = "#4a5d3a", top = "jacket", coat = "#6b7f4a", hair = "short", hairColour = "#d9d9d9", hat = "bucket", hatColour = "#8a9a6a", beard = "#eeeeee", hold = "rod", pose = "wave" }
 Fishing.PETE_REACH = 14
 -- How close (flat studs) your feet must be to a mark to fish from it, and how far you can wander
 -- off it before fishing stops.
@@ -134,7 +137,7 @@ Fishing.HOLE_OUT = 12
 -- draws it (kind: fish, flat, pike, carp, eel, bill, squid, monk; len: studs long at card size;
 -- h / w: height and width against its length; colours top to belly, fins; marks: bars, spots,
 -- stripe; glow: a soft light of its own).
-export type Fish = { id: string, name: string, spot: string, rarity: string, kg: { number }, look: { [string]: any } }
+export type Fish = { id: string, name: string, spot: string?, rarity: string, kg: { number }, look: { [string]: any } }
 Fishing.FISH = {
 	-- Lakeside Bridge
 	{ id = "perch", name = "Perch", spot = "lake", rarity = "common", kg = { 0.2, 1.4 }, look = { kind = "fish", len = 3.4, h = 0.3, w = 0.17, top = "#4f6b2a", side = "#b9b44a", belly = "#f3ecc8", fin = "#ff7b2e", marks = "bars", markColor = "#2f3f18", tail = "fork" } },

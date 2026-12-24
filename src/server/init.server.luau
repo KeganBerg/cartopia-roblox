@@ -4161,6 +4161,65 @@ do
 			return (require(ReplicatedStorage.Shared:WaitForChild("GoldenKeys")) :: any).decode(text)
 		end,
 	})
+	-- Fishing (server/Fishing, rules and Kegan's prizes in shared/Fishing): each catch's coins, XP
+	-- and gems into the town (visitorPrize: one change with the coins-earned stat), milestone titles
+	-- in the events' list, each new fish's Explorer's Book page (a free Fish Book chapter: no coins).
+	do
+		local clock = require(Game.clock) :: any
+		local RollOdds = require(ReplicatedStorage.Shared:WaitForChild("RollOdds")) :: any
+		local Book = require(script.ExplorerBook) :: any
+		require(script.Fishing).roblox(remotes, {
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId)
+			end,
+			night = function(): boolean
+				return clock.isNight(DateTime.now().UnixTimestampMillis) == true
+			end,
+			potion = function(userId: number): number
+				-- (Timed Lucky Potions only: the one-roll Miracle Potion stays for Lucky Roll.)
+				local rr = rolls.records[userId]
+				local best = 1
+				if rr and type(rr.ends) == "table" then
+					local t = os.time()
+					for _, pot in RollOdds.POTIONS do
+						if pot.seconds and (rr.ends[pot.id] or 0) > t then
+							best = math.max(best, pot.luck)
+						end
+					end
+				end
+				return best
+			end,
+			pay = function(userId: number, coins: number, xp: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					-- (No toast: the catch card shows exactly what was paid.)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = xp, seq = 0 })
+				end)
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return ok
+			end,
+			title = function(userId: number, title: string)
+				local ev = events.recs[userId]
+				if ev and not table.find(ev.titles, title) then
+					events:giveTitle(userId, title)
+				end
+			end,
+			hasTitle = function(userId: number, title: string): boolean
+				local ev = events.recs[userId]
+				-- (Not loaded: say yes, so nothing is given twice; the next visit tries again.)
+				return ev == nil or table.find(ev.titles, title) ~= nil
+			end,
+			book = function(userId: number, key: string)
+				Book.mark(userId, key)
+			end,
+		})
+	end
 	-- World quest stats with other names here.
 	local RENAME = { trialsDone = "trials" }
 	table.insert(QuestHooks.listeners, function(userId: number, stat: string, n: number)
