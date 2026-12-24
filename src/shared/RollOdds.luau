@@ -133,6 +133,7 @@ RollOdds.AURA_NAMES = {
 	ev_frost = "Frostbite",
 	ev_starfall = "Starfall",
 	ev_fireworks = "Fireworks 2027",
+	golddust = "Gold Dust",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -290,6 +291,9 @@ RollOdds.SECRET_AURAS = {
 	{ id = "taillights", name = "Tail Lights", x = 0, color = "#ff2a3a", luck = 1.5, secret = true, cars = { "taillights" } },
 	-- The Endless Depths' Abyss Chest (shared/Depths.AURA, from floor 30, very rare): x1.3.
 	{ id = "abyssal", name = "Abyssal", x = 0, color = "#b45bff", luck = 1.3, secret = true, cars = { "abyssal" } },
+	-- The Daily Treasure Hunt's (shared/TreasureHunt.MILESTONES: 25 chests found; Kegan approved
+	-- 2026-12-23, "Build it as planned": x1.5).
+	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

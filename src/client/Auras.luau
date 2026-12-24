@@ -707,6 +707,30 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3, life = 0.9, colors = { "#ffd54a", "#ff4d9a", "#4dc3ff" } },
 	},
+	-- The Daily Treasure Hunt's (shared/TreasureHunt: 25 chests found; RollOdds.SECRET_AURAS x1.5):
+	-- a treasure hunter's gold. Gold dust swirls up round the body and drifts down glinting, a
+	-- ring of coins turns at the feet and little gold stars circle like a compass.
+	golddust = {
+		colors = { "#fff3b0", "#ffcf4a", "#b8860b" },
+		blurb = "The treasure hunter's gold: swirling gold dust and glinting coins",
+		icon = STAR,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 16, life = { 1.4, 2 }, speed = { 1.5, 3 }, spread = 40, size = { 0.35, 0.1 }, accel = V(0, 1.6, 0), drag = 0.5, light = 1, colors = { "#fff6c8", "#ffcf4a" } },
+			{ at = V(0, 3.4, 0), tex = STAR, rate = 6, life = { 1.6, 2.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, accel = V(0, -1.4, 0), light = 1, colors = { "#ffffff", "#ffd54a" } },
+			{ at = V(0, FEET + 0.1, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0.2 }, spread = 0, size = { 2.4, 3.6 }, light = 0.6, colors = { "#ffcf4a" }, fade = { 0.6, 0.8, 0.9, 1 } },
+			flatRing(FEET + 0.06, 2.5, { "#fff3b0", "#ffb300" }, 0.9),
+			disc({ "#ffcf4a" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.5, width = 0.32, colors = { "#fff3b0", "#d79a12" }, spin = 0.25 },
+			{ y = 0.2, r = 2.6, width = 0.14, colors = { "#ffe27a", "#b8860b" }, tilt = 20, spin = -0.4 },
+		},
+		crown = { n = 4, r = 0.75, colors = { "#fff3b0", "#ffcf4a" } },
+		orbits = {
+			{ n = 4, r = 2.4, y = 0.6, speed = 0.45, tilt = 14, emit = comet({ "#fff6c8", "#ffb300" }, 0.7, 1) },
+		},
+		trail = { width = 2.8, life = 1, colors = { "#fff3b0", "#ffcf4a", "#b8860b" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

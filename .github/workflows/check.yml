@@ -51,6 +51,10 @@ jobs:
           rojo build -o build/place.rbxl
           node tools/check/textfit.mjs --menus
 
+      # The Daily Treasure Hunt's chests, map stand and Captain Ivy held to the game's detail.
+      - name: Treasure hunt models
+        run: lune run tools/check/huntassets.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 

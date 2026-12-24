@@ -308,7 +308,14 @@ sizeOf = function(g, parent)
 	end
 	local ratio = child(g, "UIAspectRatioConstraint")
 	if ratio then
-		h = w / ratio.AspectRatio
+		-- (Roblox's default, FitWithinMaxSize: as big as fits inside its size; ScaleWithParentSize
+		-- goes by the dominant axis.)
+		local fit = tostring(ratio.AspectType) == "Enum.AspectType.FitWithinMaxSize"
+		if fit and h > 0 and w / h > ratio.AspectRatio then
+			w = h * ratio.AspectRatio
+		else
+			h = w / ratio.AspectRatio
+		end
 	end
 	return w, h
 end
