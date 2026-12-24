@@ -1586,6 +1586,16 @@ Landscape.CLEARINGS = {
 	{ x = COVE_X - 5, z = COVE_Z, r = 100 }, -- the shipwreck cove's beach (shared/Cove)
 	Landscape.STAR_CRATER, -- the falling star's crater
 }
+-- The barn finds' hidden old sheds in the woods (shared/BarnSheds, shared/BarnShed): their ground.
+do
+	local env = (getfenv(1) :: any)
+	local sheds = if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BarnSheds")) :: any
+		else (require :: any)("./BarnSheds")
+	for _, s in sheds do
+		table.insert(Landscape.CLEARINGS, { x = s.x, z = s.z, r = 24 })
+	end
+end
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean
 	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF + (margin or 0) then

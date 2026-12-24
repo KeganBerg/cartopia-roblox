@@ -21,6 +21,8 @@ local Thumb = require(script.Parent.Thumb)
 local Confirm = require(script.Parent.Confirm)
 local BuildArt = require(script.Parent.BuildArt)
 local RescueLot = require(script.Parent.RescueLot)
+local BarnFinds = require(script.Parent.BarnFinds) :: any
+local BarnRules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BarnFinds")) :: any
 local TownCamera = require(script.Parent.TownCamera)
 local Sfx = require(script.Parent.Sounds.Sfx)
 
@@ -750,7 +752,74 @@ do
 	end
 end
 
-local function findTab(parent: Instance, order: number, s: any, onTab: (string) -> ())
+-- This week's barn finds (shared/BarnFinds, client/BarnFinds): six pictures, one a place: the barn
+-- in its own paint with its gate's figure, or the old shed in the woods; under it the car's dark
+-- shape edged in its rarity's colour, or the rusty car itself with a tick once it's towed home.
+-- Tap one: the menu shuts and a beam stands over it to drive to.
+local function barnCard(parent: Instance, order: number, ctx: any)
+	local W = menuWidth(parent)
+	local cols = if W < 600 then 3 else 6
+	local gap = 10
+	local tileW = math.floor((W - 24 - gap * (cols - 1)) / cols)
+	local tileH = math.min(128, math.floor(tileW * 1.05))
+	local rows = math.ceil(BarnRules.SLOTS / cols)
+	local card = darkCard({ Name = "BarnFinds", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 52 + rows * tileH + (rows - 1) * gap + 12), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = parent })
+	Ui.text({ Text = "Barn finds", TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.6, 0, 0, 36), Stroke = 2, StrokeColor = LINE, ZIndex = 4, Parent = card })
+	Ui.text({ Text = `⏱ {BarnRules.left(BarnFinds.left())}`, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 8), Size = UDim2.new(0.4, -14, 0, 36), Stroke = 2, StrokeColor = LINE, ZIndex = 4, Parent = card })
+	local w = BarnFinds.week()
+	local towing = BarnFinds.towing()
+	for k, slot in BarnRules.slots(w) do
+		local i = slot.slot
+		local got = BarnFinds.got(i)
+		local col, row = (k - 1) % cols, (k - 1) // cols
+		local top, bottom
+		if slot.kind == "shed" then
+			top, bottom = Color3.fromHex("#7fa651"), Color3.fromHex("#2f4d1f")
+		else
+			local paint = Color3.fromHex(slot.paint or "#b23a2e")
+			top, bottom = paint:Lerp(Color3.new(1, 1, 1), 0.3), paint:Lerp(Color3.new(0, 0, 0), 0.3)
+		end
+		local edge = if got then Color3.fromHex("#43a047") else Color3.fromHex(RARITY_EDGE[slot.rarity] or "#90a4ae")
+		local tile = Ui.new("TextButton", { Name = `Barn{i}`, Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12 + col * (tileW + gap), 48 + row * (tileH + gap)), Size = UDim2.fromOffset(tileW, tileH), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, ZIndex = 5, Parent = card }, {
+			Ui.corner(14),
+			Ui.stroke(if BarnFinds.guided() == i then 4 else 3, if BarnFinds.guided() == i then Ui.WHITE else edge),
+			Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(top, bottom) }),
+		})
+		Ui.text({ Text = slot.icon, TextSize = math.floor(tileH * 0.3), Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0.42, 0), ZIndex = 6, Parent = tile })
+		local pic = Thumb.new("Cars", slot.model, UDim2.new(1, -8, 0.5, 0), if got or towing == i then RUST else Color3.fromHex("#202020"))
+		pic.AnchorPoint = Vector2.new(0.5, 1)
+		pic.Position = UDim2.new(0.5, 0, 1, -4)
+		pic.ZIndex = 6
+		if not got and towing ~= i then
+			-- (Not found yet: only its dark shape.)
+			pic.ImageColor3 = Color3.fromHex("#14100c")
+		end
+		pic.Parent = tile
+		if got or towing == i then
+			local badge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = if got then Color3.fromHex("#43a047") else Color3.fromHex("#fb8c00"), ZIndex = 7, Parent = tile }, {
+				Ui.round(),
+				Ui.stroke(2.5, Ui.WHITE),
+			})
+			Ui.text({ Text = if got then "✓" else "🏠", TextSize = if got then 20 else 16, Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = badge })
+		end
+		tile.Activated:Connect(function()
+			Sfx.tab()
+			if got then
+				ctx.toast("Towed home already! New finds come on Monday.")
+				return
+			end
+			if towing == i then
+				ctx.toast("It's hooked on. Drive it home! 🏠")
+				return
+			end
+			BarnFinds.guide(i)
+			ctx.close()
+			ctx.toast(if slot.kind == "shed" then "Follow the beam to the old shed! 🌲" else "Follow the beam to the old barn! 🏚️")
+		end)
+	end
+end
+
+local function findTab(parent: Instance, order: number, s: any, onTab: (string) -> (), ctx: any)
 	if #(s.junkyard or {}) >= data.STORAGE_MAX then
 		local full = Ui.new("TextButton", { LayoutOrder = order, Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromHex("#ffebee"), ZIndex = 4, Parent = parent }, {
 			Ui.corner(12),
@@ -768,7 +837,8 @@ local function findTab(parent: Instance, order: number, s: any, onTab: (string) 
 			got += 1
 		end
 	end
-	local dex = Ui.new("Frame", { LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
+	barnCard(parent, order + 1, ctx)
+	local dex = Ui.new("Frame", { LayoutOrder = order + 2, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
 	Ui.text({ Text = "🔧", TextSize = 24, Size = UDim2.fromOffset(30, 30), ZIndex = 4, Parent = dex })
 	local bar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 40, 0.5, 0), Size = UDim2.new(1, -110, 0, 16), BackgroundColor3 = Color3.fromHex("#dfe6ef"), ClipsDescendants = true, ZIndex = 4, Parent = dex }, {
 		Ui.round(),
@@ -776,12 +846,12 @@ local function findTab(parent: Instance, order: number, s: any, onTab: (string) 
 	})
 	Ui.new("Frame", { Size = UDim2.new(got / #ALL_FINDS, 6, 1, 0), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = bar }, { Ui.round(), Ui.gradient("#ffe082", "#ffa000") })
 	Ui.text({ Text = `{got}/{#ALL_FINDS}`, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(64, 30), ZIndex = 4, Parent = dex })
-	truckRow(parent, order + 2, s)
+	truckRow(parent, order + 3, s)
 	-- Three cards a row, two on a phone held upright (widths in the HUD's own units).
 	local W = menuWidth(parent)
 	local cols = if W < 600 then 2 else 3
 	local picW = (W - 12 * (cols - 1)) / cols - 2 * SceneCard.INSET
-	local grid = Ui.new("Frame", { LayoutOrder = order + 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4, Parent = parent }, {
+	local grid = Ui.new("Frame", { LayoutOrder = order + 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4, Parent = parent }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(12 * (cols - 1) / cols) - 1, 0, 218), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 6) }),
 	})
@@ -1569,7 +1639,7 @@ function Rescue.open(ctx: any): Instance?
 		end
 		if current == "find" then
 			bays(list, 1, st, true, ctx, onTab, tickers)
-			findTab(list, 10, st, onTab)
+			findTab(list, 10, st, onTab, ctx)
 		else
 			bays(list, 1, st, false, ctx, onTab, tickers)
 			lot(list, 10, st, onTab)

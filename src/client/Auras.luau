@@ -731,6 +731,30 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.8, life = 1, colors = { "#fff3b0", "#ffcf4a", "#b8860b" } },
 	},
+	-- Barn finds' (shared/BarnFinds: 15 finds towed home; RollOdds.SECRET_AURAS x1.3): an old
+	-- barn's warm dust. Motes drift up through a shaft of low sun round the body, flakes of rust
+	-- and hay spin down, and a ring of copper turns slowly at the feet.
+	rustdust = {
+		colors = { "#ffd9a8", "#d9783a", "#6e3418" },
+		blurb = "An old barn's dust: drifting motes, rust flakes and a copper ring",
+		icon = EMBER,
+		emit = {
+			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 12, life = { 1.6, 2.4 }, speed = { 0.8, 1.8 }, spread = 35, size = { 0.3, 0.1 }, accel = V(0, 1.1, 0), drag = 0.6, light = 0.8, colors = { "#ffe3b8", "#e08a4a" } },
+			{ at = V(0, 3.6, 0), tex = EMBER, rate = 5, life = { 1.8, 2.6 }, speed = { 0.2, 0.7 }, spread = 180, size = { 0.28, 0.22 }, accel = V(0, -1.2, 0), drag = 0.4, light = 0.4, colors = { "#b5582a", "#e6b35a" } },
+			{ at = V(0, FEET + 0.1, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0.2 }, spread = 0, size = { 2.2, 3.4 }, light = 0.5, colors = { "#e8925a" }, fade = { 0.65, 0.82, 0.92, 1 } },
+			flatRing(FEET + 0.06, 2.4, { "#ffd9a8", "#b8602e" }, 0.85),
+			disc({ "#d9783a" }, 7, 0.55),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.4, width = 0.3, colors = { "#ffd9a8", "#a8501f" }, spin = 0.2 },
+			{ y = 0.3, r = 2.6, width = 0.12, colors = { "#e6b35a", "#6e3418" }, tilt = 18, spin = -0.35 },
+		},
+		crown = { n = 4, r = 0.75, colors = { "#ffd9a8", "#d9783a" } },
+		orbits = {
+			{ n = 3, r = 2.4, y = 0.5, speed = 0.4, tilt = 12, emit = comet({ "#ffe3b8", "#d9783a" }, 0.6, 0.9) },
+		},
+		trail = { width = 2.6, life = 0.9, colors = { "#ffd9a8", "#d9783a", "#6e3418" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

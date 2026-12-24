@@ -36,6 +36,8 @@ local IslandCoast = require(Shared:WaitForChild("IslandCoast")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
+local BarnSheds = require(Shared:WaitForChild("BarnSheds")) :: any
+local BarnShed = require(Shared:WaitForChild("BarnShed")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -113,7 +115,14 @@ type Farm = {
 	midGoing: boolean?, -- its simple shape is fading away (client/FadeIn.hide)
 	cover: boolean?, -- a ground cover or crop cell (only its near pieces, built through the queue)
 	gone: boolean?, -- dropped while it was being built: what that build made is cleared at the end
+	tag: string?, -- "farm:<seed>" or "shed:<id>": Farmland.built hears when its pieces are built
 }
+
+-- Told each time a tagged farm's (or barn find shed's) near, fine or mid pieces have been built
+-- (client/BarnFinds shuts the week's barn doors in them): (tag, lod, model, frame).
+Farmland.built = nil :: ((tag: string, lod: string, model: Model, frame: CFrame) -> ())?
+-- Each tagged farm's pieces as they stand now, by lod (a dropped model has no Parent), and its frame.
+Farmland.live = {} :: { [string]: { frame: CFrame, near: Model?, fine: Model?, mid: Model? } }
 
 local function material(name: string?): Enum.Material
 	if name then
@@ -396,6 +405,14 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 		end
 	end
 	m.Parent = parent
+	if f.tag then
+		local live = Farmland.live[f.tag] or { frame = f.frame }
+		Farmland.live[f.tag] = live;
+		(live :: any)[lod] = m
+		if Farmland.built then
+			task.spawn(pcall, Farmland.built, f.tag, lod, m, f.frame)
+		end
+	end
 	if #spots > 0 then
 		InsidePeople.fill(m, f.frame, spots, math.floor(f.at.X * 7 + f.at.Z * 13) % 100000)
 	end
@@ -469,12 +486,32 @@ function Farmland.start()
 				make = function()
 					return FarmProps.pieces(f.kind, f.seed, Catalog.SEASON)
 				end,
+				tag = `farm:{f.seed}`,
 				blades = {},
 				moving = {},
 				-- (Its simple shape from any distance: see the top.)
 				midAt = math.huge,
 				outMid = math.huge,
 				footing = true,
+			})
+		end
+		-- The barn finds' hidden old sheds in the woods (shared/BarnSheds, shared/BarnShed), drawn
+		-- like farms; their simple shape only from MID (they're meant to be come across).
+		for i, s in BarnSheds do
+			local at = Vector3.new(s.x, s.y, s.z)
+			local frame = CFrame.new(at) * CFrame.Angles(0, s.yaw, 0)
+			table.insert(farms, {
+				at = at,
+				frame = frame,
+				make = function()
+					return BarnShed.pieces(i, s.y - s.low, Catalog.SEASON, function(u: number, v: number): number
+						local p = frame * Vector3.new(u, 0, v)
+						return Landscape.sample(p.X, p.Z).h - s.y
+					end)
+				end,
+				blades = {},
+				moving = {},
+				tag = `shed:{s.id}`,
 			})
 		end
 		-- The camps at the foot of the rim's cliffs (shared/Landscape.CAMPS), drawn like farms.
