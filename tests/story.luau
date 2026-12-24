@@ -171,6 +171,32 @@ return function(test)
 		-- (Play-test: the box starts the mission too, and Jett's car is clear of yours in the box.)
 		local r = SR.byId.jett1
 		assert((r.box.x - g.x) ^ 2 + (r.box.z - g.z) ^ 2 < (g.reach - 6) ^ 2, "pulling into the box doesn't reach Jett")
+		-- (Studio play-test 2: the quest's own giver must carry that reach, and the box start it.)
+		local q = Quests.byId.story1d
+		assert(q.giver.reach == g.reach, "the race's quest giver lost its reach")
+		local progress = { story1a = Quests.DONE, story1b = Quests.DONE, story1c = Quests.DONE }
+		local started = false
+		for _, ch in Quests.move(progress, r.box.x, r.box.z) do
+			if ch.id == "story1d" and ch.event == "start" then
+				started = true
+			end
+		end
+		assert(started, "pulling into Jett's box doesn't start his race")
+		-- (And Auntie Mei / Sal, standing in for their own quests' givers, only start the story's.)
+		for _, sid in { "story2a", "story2c" } do
+			local sq = Quests.byId[sid]
+			local own = Quests.byId[sq.covers]
+			local pr = {}
+			for _, o in Story.quests() do
+				if o.id == sid then
+					break
+				end
+				pr[o.id] = Quests.DONE
+			end
+			for _, ch in Quests.move(pr, own.giver.x, own.giver.z) do
+				assert(ch.id ~= own.id, `talking to {own.giver.name} for the story started {own.id}`)
+			end
+		end
 		local cu, cv = Metro.toCity(r.carAt.x, r.carAt.z)
 		assert(offStreet(cu, cv) + 6.25 < Metro.KERB, `Jett's car is over the kerb ({offStreet(cu, cv)})`)
 		assert((r.carAt.x - r.box.x) ^ 2 + (r.carAt.z - r.box.z) ^ 2 > 12.5 ^ 2, "Jett's car is in the box")
@@ -312,7 +338,7 @@ return function(test)
 	end)
 	test("story: the drift duel counts only real slides, against the clock", function()
 		local r = SR.byId.jett2
-		assert(r.kind == "drift" and r.quest == "story2d" and r.target == 12 and r.duration == 45, "the duel")
+		assert(r.kind == "drift" and r.quest == "story2d" and r.target == 8 and r.duration == 45, "the duel")
 		-- A slide: going one way, nose 20 degrees off it; straight driving and backing up aren't.
 		local a = math.rad(20)
 		assert(Races.sliding({ id = 1, x = 0, z = 0, speed = 40, driving = true, fx = math.sin(a), fz = math.cos(a), vx = 0, vz = 40 }), "a slide")
@@ -345,10 +371,10 @@ return function(test)
 			end
 			return got, wins
 		end
-		-- Sliding most of the time beats Jett's 12 seconds; a slide now and then doesn't.
+		-- Sliding most of the time beats Jett's 8 seconds; a slide now and then doesn't.
 		local got, wins = duel(1)
 		assert(#got == 1 and got[1].op == "won" and #wins == 1, `drifting: {got[1] and got[1].op}`)
-		got, wins = duel(5)
+		got, wins = duel(7)
 		assert(#got == 1 and got[1].op == "lost" and #wins == 0, `barely drifting: {got[1] and got[1].op}`)
 		-- Its box is on a street and Jett on the sidewalk by it.
 		local g = r.giver
@@ -361,7 +387,7 @@ return function(test)
 		assert(#c2.fares == 3, "three fares")
 		local d = CityStreets.MERIDIAN
 		for k, f in c2.fares do
-			assert(#f.blocks >= 1, `fare {k} has no roadblock`)
+			assert(#f.blocks == 2, `fare {k} has {#f.blocks} roadblocks, not 2`)
 			assert(f.round >= f.direct and f.round <= f.direct * 1.5 + 200, `fare {k}: round {f.round} vs {f.direct}`)
 			-- (With its blocks shut, the way still gets there.)
 			local set = {}

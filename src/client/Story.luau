@@ -34,7 +34,7 @@ local Story = {}
 local DRAW = 700 -- the cast are built within this of the camera
 local POSE = 160 -- and pose every frame within this
 local CHASE_GAP = { 2.2, 3.4 } -- seconds behind you, each Kings car on your tail
-local CHASE_ROOM = { 20, 36 } -- and never nearer than this along your way (studs): stop and they stop behind
+local CHASE_ROOM = { 26, 42 } -- and never nearer than this along your way (studs): stop and they stop behind
 
 local player = Players.LocalPlayer
 
@@ -304,6 +304,23 @@ end
 
 -- The root's frame moved down to the road under it (the car's wheels: its middle is the root's
 -- half height and the humanoid's hip height up).
+-- A car of the story's behind yours: see-through while it's close to the camera, so it never
+-- hides the road (Studio play-test: the towed van and the nearer chaser filled the view).
+local function fadeNearCamera(m: Instance)
+	local cam = workspace.CurrentCamera
+	local pivot = if m:IsA("Model") then m:GetPivot().Position else nil
+	if not cam or not pivot then
+		return
+	end
+	local d = (cam.CFrame.Position - pivot).Magnitude
+	local f = math.clamp((16 - d) / 8, 0, 1) * 0.7
+	for _, d2 in m:GetDescendants() do
+		if d2:IsA("BasePart") then
+			d2.LocalTransparencyModifier = f
+		end
+	end
+end
+
 local function onRoad(root: BasePart): CFrame
 	local character = root.Parent
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -398,6 +415,7 @@ local function chase(on: boolean, root: BasePart?)
 			local side = if k % 2 == 0 then 3 else -3
 			local right = cf.RightVector
 			m:PivotTo(CFrame.lookAt(p + right * side, p + right * side + Vector3.new(fwd.X, 0, fwd.Z)) * CFrame.Angles(0, math.pi, 0))
+			fadeNearCamera(m)
 		else
 			m:PivotTo(CFrame.new(0, -1000, 0))
 		end
@@ -825,6 +843,7 @@ function Story.start()
 				end
 				local p = at.Position
 				van:PivotTo(carCf(p.X, p.Y, p.Z, fwd.Unit.X, fwd.Unit.Z))
+				fadeNearCamera(van)
 				local a = road.Position + Vector3.new(0, 1.2, 0) - fwd.Unit * 5
 				local b = p + Vector3.new(0, 1.2, 0) + fwd.Unit * 6
 				towBar.Size = Vector3.new(0.3, 0.3, math.max(0.5, (a - b).Magnitude))
