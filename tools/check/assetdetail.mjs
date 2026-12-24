@@ -86,7 +86,9 @@ function run() {
     report[a] = r
     const was = baseline[a] || {}
     const notes = []
-    if (was.bare != null && r.bare > was.bare) { failed = true; notes.push(`bare ${r.bare} > ${was.bare}`) }
+    // (A place with no baseline yet, such as one just added to AREAS, may have no bare props at all.)
+    const allowed = was.bare ?? 0
+    if (r.bare > allowed) { failed = true; notes.push(`bare ${r.bare} > ${allowed}`) }
     for (const k of ['perObject', 'materials', 'colours']) {
       if (was[k] != null && r[k] < was[k] * 0.8) { failed = true; notes.push(`${k} ${r[k]} < 80% of ${was[k]}`) }
     }

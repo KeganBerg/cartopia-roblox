@@ -106,5 +106,17 @@
     "perObject": 14.34,
     "materials": 16,
     "colours": 183
+  },
+  "depths": {
+    "bare": 0,
+    "perObject": 8.72,
+    "materials": 16,
+    "colours": 364
+  },
+  "island": {
+    "bare": 0,
+    "perObject": 24.29,
+    "materials": 16,
+    "colours": 185
   }
 }
