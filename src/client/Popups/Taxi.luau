@@ -40,6 +40,8 @@ local TaxiHud = {}
 local W, H = 332, 132
 local PAD = 12
 local BTN = 30
+-- (The buttons' boxes: their raised faces sit their drop (3) above, so the faces centre on the badge.)
+local BTN_Y = 9 + (32 - BTN) // 2 + 3
 local INK = Color3.fromHex("#10131c")
 local GOLD = Color3.fromHex("#ffd23f")
 local YELLOW = Color3.fromHex("#fdd835")
@@ -217,9 +219,10 @@ type Card = {
 	stripes: Frame,
 }
 
--- A small round button on the card (⏭ or ✕); grows to ask "SKIP?" / "END?" before it acts.
+-- A small round button on the card (⏭ or ✕); grows to ask "SKIP?" / "END?" before it acts. (Its
+-- raised face sits its drop above its box: put down so the face centres on the badge's line.)
 local function roundButton(face: Instance, name: string, glyph: string, x: number, color: string): (any, TextLabel, any)
-	local shadow, bface = Ui.shadowed({ Name = name, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 9), Size = UDim2.fromOffset(BTN, BTN), ZIndex = 23, Parent = face }, { radius = BTN // 2, stroke = 2.5, drop = 3, color = Color3.fromHex(color), class = "TextButton" })
+	local shadow, bface = Ui.shadowed({ Name = name, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, BTN_Y), Size = UDim2.fromOffset(BTN, BTN), ZIndex = 23, Parent = face }, { radius = BTN // 2, stroke = 2.5, drop = 3, color = Color3.fromHex(color), class = "TextButton" })
 	bface.AutoButtonColor = false
 	bface.Text = ""
 	local label = Ui.text({ Name = "Glyph", Text = glyph, TextSize = 16, Body = true, Weight = "heavy", Stroke = 2, StrokeColor = INK, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = bface })
@@ -260,7 +263,7 @@ local function build(root: Instance): Card
 	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 23, Parent = meter }, { Ui.round() })
 	local fillGrad = Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#7dffb0"), Color3.fromHex("#22b45a")), Parent = fill })
 	local time = Ui.text({ Name = "Time", Text = "", TextSize = 16, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 1, 0), ZIndex = 24, Parent = meter })
-	local stars = Ui.text({ Name = "Stars", Text = "", TextSize = 17, Body = true, Weight = "heavy", TextColor3 = GOLD, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -8, 1, 0), ZIndex = 24, Parent = meter })
+	local stars = Ui.text({ Name = "Stars", Text = "", TextSize = 17, Body = true, Weight = "heavy", TextColor3 = GOLD, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -10, 1, 0), ZIndex = 24, Parent = meter })
 	-- The stars: five, gold when lit, slate when not (as the police chase's).
 	local starRow = Ui.new("Frame", { Name = "StarRow", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(5 * 17 + 10, 18), BackgroundColor3 = Color3.fromHex("#0b1226"), BackgroundTransparency = 0.15, ZIndex = 24, Parent = meter }, { Ui.round() })
 	local starLabels = {}
@@ -479,9 +482,9 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		end
 		local x = -PAD
 		local edge = setButton(c.stop, c.stopText, "end", "✕", "END SHIFT?", x)
-		c.stop.Position = UDim2.new(1, x, 0, 9)
+		c.stop.Position = UDim2.new(1, x, 0, BTN_Y)
 		if hasFare then
-			c.skip.Position = UDim2.new(1, edge, 0, 9)
+			c.skip.Position = UDim2.new(1, edge, 0, BTN_Y)
 			edge = setButton(c.skip, c.skipText, "skip", "⏭", if s.kind == "courier" then "NEW JOB?" else "NEW FARE?", edge)
 		end
 		local nameX = PAD + 32 + 8
