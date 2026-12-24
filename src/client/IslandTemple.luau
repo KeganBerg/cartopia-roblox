@@ -277,7 +277,14 @@ function ClientTemple.start()
 				local Kit = require(script.Parent.ArcadeKit) :: any
 				local c = Temple.CAR
 				local m = Kit.car({ model = "sunscale", color = "#e8a917" }, 1.4, 0.65, parent)
-				if #m:GetChildren() == 0 then
+				-- (Until the car's model is in the game, ArcadeKit draws a plain box: show nothing instead.)
+				local n = 0
+				for _, d in m:GetDescendants() do
+					if d:IsA("BasePart") then
+						n += 1
+					end
+				end
+				if n < 3 then
 					m:Destroy()
 					return
 				end
