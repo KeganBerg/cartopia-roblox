@@ -547,7 +547,7 @@ local function walkway(out: { Piece }, fl: any, line: { { number } }, plain: boo
 		local f = along((a[1] + b[1]) / 2, (a[2] + b[2]) / 2, dx, dz)
 		put(out, f, "Walk", "Block", 0, -0.6, 0, WALK_W, 1.2, len + WALK_W, if world then world.deck else th.floor, if world then world.deckM else th.floorM, { solid = true })
 		if world then
-			world.walk(out, th, f, len, WALK_W, PIT, len + WALK_W)
+			world.walk(out, th, f, len, WALK_W, PIT, len + WALK_W, q > 1)
 			continue
 		end
 		put(out, f, "WalkUnder", "Block", 0, -1.5, 0, WALK_W - 1, 0.6, len + WALK_W - 1, shade(th.floor, 0.75), th.floorM, {})
