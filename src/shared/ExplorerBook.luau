@@ -115,6 +115,8 @@ ExplorerBook.PAGES = {
 	place("snapperbay", "Snapper Bay", "🎣", "Fishing huts on stilts round the island's far side"),
 	place("coralsands", "Coral Sands Resort", "🏨", "A pink hotel with a pool on the Coast Road"),
 	place("surfpoint", "Surf Point", "🏄", "Surfboards and a lifeguard tower on the Coast Road"),
+	place("mountember", "Mount Ember", "⛰️", "Turn off the Coast Road for the volcano's hairpins"),
+	place("craterrim", "Crater Rim", "🌋", "Drive to the very top of Mount Ember"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),
 	place("roadside", "Meridian Roadside Stop", "⛽", "Gas, food and a bed outside the city"),

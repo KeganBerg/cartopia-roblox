@@ -75,6 +75,9 @@ function Coast.palms(): { Palm }
 			if Coast.onLookout(x, z, 14) then
 				continue
 			end
+			if #Island.ember(x, z, Island.EMBER.half + 8) > 0 then
+				continue -- (off Mount Ember's road)
+			end
 			if Spots.covers(x, z, 8) then
 				continue -- (the coast spots plant their own: shared/IslandSpots)
 			end
