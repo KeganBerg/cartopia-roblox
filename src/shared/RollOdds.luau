@@ -303,7 +303,7 @@ RollOdds.SECRET_AURAS = {
 	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },
 	-- Barn finds' (shared/BarnFinds.MILESTONES: 15 finds towed home; Kegan approved the aura
 	-- 2026-12-24, "Build it as planned": x1.3).
-	{ id = "rustdust", name = "Rust Dust", x = 0, color = "#d9783a", luck = 1.3, secret = true, cars = { "rustdust" } },
+	{ id = "rustdust", name = "Rust Dust", x = 0, color = "#d9783a", luck = 1, secret = true, cars = { "rustdust" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }
