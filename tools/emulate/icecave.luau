@@ -69,6 +69,29 @@ end
 local parts, lights, prompts = {}, {}, 0
 local model = game.Workspace:FindFirstChild("FrostfallCavern")
 assert(model, "no cave built")
+-- FISH=pool|wide|sign: Frostfall Pool's fishing holes (shared/FishingDeck) on the Frozen Lake too,
+-- and a camera on them.
+local camera = nil
+if process.env.FISH then
+	local Deck = emu.require(RS.Shared.FishingDeck)
+	local Rules = emu.require(RS.Shared.Fishing)
+	local fm = Deck.buildFrostfall(model)
+	assert(fm, "no Frostfall Pool built")
+	local mk = Rules.spot("frostfall").marks[2]
+	local f = roblox.CFrame.new(mk.x, mk.y, mk.z) * roblox.CFrame.Angles(0, mk.yaw, 0)
+	local S = Rules.FROSTFALL_SIGN
+	local sf = roblox.CFrame.new(S.x, S.y, S.z) * roblox.CFrame.Angles(0, S.yaw, 0)
+	local from, at
+	if process.env.FISH == "wide" then
+		from, at = (f * roblox.CFrame.new(-6, 16, 26)).Position, (f * roblox.CFrame.new(4, 0, -6)).Position
+	elseif process.env.FISH == "sign" then
+		from, at = (sf * roblox.CFrame.new(2, 5, -16)).Position, (sf * roblox.CFrame.new(0, 4, 0)).Position
+	else
+		-- Over the shoulder as when fishing (client/Fishing cameraFor).
+		from, at = (f * roblox.CFrame.new(3, 7.5, 7)).Position, (f * roblox.CFrame.new(0, -2.5, -Rules.HOLE_FROST)).Position
+	end
+	camera = { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = 60 }
+end
 for _, d in model:GetDescendants() do
 	if d:IsA("BasePart") and d.Transparency < 1 then
 		table.insert(parts, Gui.partOf(d))
@@ -82,4 +105,4 @@ for _, d in model:GetDescendants() do
 	end
 end
 print(`{#parts} parts, {#lights} lights, {prompts} prompts, frozen car: {model:FindFirstChildWhichIsA("Model") ~= nil}`)
-fs.writeFile(process.args[2] or "build/icecave.json", serde.encode("json", { parts = parts, lights = lights, room = { ambient = "4d6f92" }, fog = { color = "0b2236", start = 80, ["end"] = 320 } }))
+fs.writeFile(process.args[2] or "build/icecave.json", serde.encode("json", { parts = parts, lights = lights, camera = camera, room = { ambient = "4d6f92" }, fog = { color = "0b2236", start = 80, ["end"] = 320 } }))

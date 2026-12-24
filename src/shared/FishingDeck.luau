@@ -274,8 +274,8 @@ local function mark(parent: Instance, spot: string, i: number, cf: CFrame)
 end
 
 -- A hole in the ice: dark water with broken ice and snow round its rim.
-local function iceHole(parent: Instance, x: number, z: number, seed: number)
-	local y = Fishing.WATER_Y
+local function iceHole(parent: Instance, x: number, z: number, seed: number, waterY: number?)
+	local y = waterY or Fishing.WATER_Y
 	cyl(parent, "IceHoleWater", 4.2, 0.1, CFrame.new(x, y + 0.03, z) * UP, hex("#1b3a4e"), { Material = M.Glass, Transparency = 0.05, Reflectance = 0.15 })
 	cyl(parent, "IceHoleDeep", 3.2, 0.1, CFrame.new(x, y + 0.04, z) * UP, hex("#0f2433"), { Material = M.SmoothPlastic })
 	local rnd = Random.new(seed)
@@ -670,6 +670,62 @@ function FishingDeck.drawBoard(face: Instance, rows: { { name: string, fish: str
 			fishL.Text = ""
 		end
 	end
+end
+
+-- Frostfall Pool (the ice cave's Frozen Lake): a hole cut in the ice in front of each mark, the
+-- marks, and a frosted FROSTFALL POOL sign on the shore by the old camp, icicles hanging off its
+-- frame, snow on its posts, a lantern each side (the cave is dark), a tackle box and a bucket.
+function FishingDeck.buildFrostfall(parent: Instance): Model?
+	local spot = Fishing.spot("frostfall")
+	local S = Fishing.FROSTFALL_SIGN
+	if not spot or not spot.open or not S then
+		return nil
+	end
+	local m = Instance.new("Model")
+	m.Name = "FrostfallFishing"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for i, mk in spot.marks do
+		mark(m, spot.id, i, CFrame.new(mk.x, mk.y, mk.z) * CFrame.Angles(0, mk.yaw, 0))
+		local hx, hy, hz = Fishing.landing(spot.id, mk, 0, true)
+		iceHole(m, hx, hz, 300 + i, hy)
+	end
+	local base = CFrame.new(S.x, S.y, S.z) * CFrame.Angles(0, S.yaw, 0)
+	local text = "FROSTFALL POOL"
+	local W, H, POST = 9.6, 2.4, 6.4
+	local ICE_WOOD = hex("#4a5a66")
+	local SNOW = hex("#f2f8fc")
+	for _, sx in { -1, 1 } do
+		local foot = base * CFrame.new(sx * (W / 2 + 0.55), 0, 0)
+		part(m, "SignPost", Vector3.new(0.55, POST, 0.55), foot * CFrame.new(0, POST / 2, 0), ICE_WOOD, { Material = M.Wood, CanCollide = true, CastShadow = true })
+		egg(m, "SignPostSnow", Vector3.new(0.9, 0.45, 0.9), foot * CFrame.new(0, POST + 0.12, 0), SNOW, { Material = M.Snow })
+		egg(m, "SignPostDrift", Vector3.new(1.6, 0.7, 1.4), foot * CFrame.new(0, 0.1, 0), SNOW, { Material = M.Snow })
+		lantern(m, base * CFrame.new(sx * (W / 2 + 3.2), 0, 0), 6)
+	end
+	local signCf = base * CFrame.new(0, POST - H / 2 - 0.5, 0)
+	signBoard(m, "SpotSign", signCf, W, H, text, hex("#dff3fb"), hex("#ffffff"), hex("#1e4a6e"))
+	-- Snow along the frame's top, icicles hanging off its bottom.
+	part(m, "SignSnow", Vector3.new(W + 0.9, 0.3, 0.55), signCf * CFrame.new(0, H / 2 + 0.45, 0), SNOW, { Material = M.Snow })
+	local rnd = Random.new(77)
+	for k = 0, 9 do
+		local x = -W / 2 + 0.4 + k * (W - 0.8) / 9
+		local len = 0.25 + rnd:NextNumber() * 0.45
+		part(m, "Icicle", Vector3.new(0.14, len, 0.14), signCf * CFrame.new(x, -H / 2 - 0.35 - len / 2, 0) * CFrame.Angles(0, math.rad(45), 0), hex("#cfefff"), { Material = M.Ice, Transparency = 0.15 })
+	end
+	-- A carved fish on top, frosted.
+	local fishC = hex("#8fd8f6")
+	local top = base * CFrame.new(0, POST + 0.55, 0)
+	egg(m, "SignFish", Vector3.new(0.5, 0.9, 2.2), top * CFrame.Angles(0, math.pi / 2, 0), fishC, { Material = M.Ice })
+	part(m, "SignFishTail", Vector3.new(0.4, 0.9, 0.9), top * CFrame.new(1.25, 0, 0) * CFrame.Angles(math.rad(45), 0, 0), fishC, { Material = M.Ice })
+	cyl(m, "SignFishEye", 0.22, 0.56, top * CFrame.new(-0.7, 0.12, 0) * CFrame.Angles(0, math.pi / 2, 0), hex("#1d3340"))
+	tackleBox(m, base * CFrame.new(-W / 2 - 0.6, 0, 1.9) * CFrame.Angles(0, -0.2, 0))
+	bucket(m, base * CFrame.new(W / 2 + 1.6, 0, 1.6))
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Locked = true
+		end
+	end
+	m.Parent = parent
+	return m
 end
 
 -- Seaport Quay (the west quay of Meridian's harbour) and Snapper Bay (Mango Key's jetty).

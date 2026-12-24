@@ -23,6 +23,7 @@ local Ui = require(script.Parent.Parent.Ui) :: any
 local Motion = require(script.Parent.Parent.Motion) :: any
 local Fishing = require(script.Parent.Parent.Fishing) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 
 local Prize = {}
 
@@ -141,7 +142,23 @@ function Prize.tiles(result: any, lvl: number): { any }
 			return nil
 		end,
 	})
-	table.insert(out, { pic = "coin", value = result.coins, weight = 1.2 })
+	-- A spot that pays more (Snapper Bay x1.25, Frostfall Pool x1.5) says so on the coins, so the
+	-- extra is plain: the coins already include it.
+	local spot = result.spot and Rules.spot(result.spot)
+	local boost = if spot and (spot.bonus or 1) > 1 then "x" .. tostring(spot.bonus) else nil
+	table.insert(out, {
+		pic = "coin",
+		value = result.coins,
+		weight = 1.2,
+		draw = if boost
+			then function(face: Frame, size: number, at: UDim2): RBXScriptConnection?
+				RewardPic.draw("coin", "🎁", face, size, at, 5)
+				local pill = Ui.new("Frame", { Name = "Boost", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(Ui.textWidth(boost, 14) + 18, 22), BackgroundColor3 = Color3.fromHex("#2fb5ff"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
+				Ui.text({ Text = boost, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = pill })
+				return nil
+			end
+			else nil,
+	})
 	if (result.xp or 0) > 0 then
 		table.insert(out, xpTile(data.xpGain(lvl, result.xp)))
 	end
@@ -295,10 +312,34 @@ function Prize.milestone(ctx: any, ms: any, done: () -> ())
 	end
 	local spot = string.match(ms.key or "", "^spot:(%w+)$")
 	local s = spot and Rules.spot(spot)
+	-- MASTER ANGLER: the aura is the hero (its orb turning, its name and luck under it).
+	local hero: any = nil
+	if ms.aura then
+		local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+		local t = RollOdds.tierOf(ms.aura, "auras")
+		hero = {
+			name = `{RollOdds.AURA_NAMES[ms.aura] or ms.aura} Aura{if t and t.luck then ` (x{t.luck} luck)` else ""}`,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local SecretPrize = require(script.Parent.SecretPrize) :: any
+				local _, conn = SecretPrize.orb(box, ms.aura, math.min(w, h) - 30, UDim2.fromScale(0.5, 0.5))
+				return conn
+			end,
+		}
+	end
+	-- With the Reel Rover in the game, the truck is the hero and the aura a tile beside the title.
+	local car = if ms.car and data.carDef(ms.car) then ms.car else nil
+	if car and ms.aura then
+		local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+		local t = RollOdds.tierOf(ms.aura, "auras")
+		table.insert(tiles, { pic = `aura:{ms.aura}`, emoji = "🌊", label = `{RollOdds.AURA_NAMES[ms.aura] or ms.aura}{if t and t.luck then ` x{t.luck}` else ""}`, weight = 1.3 })
+		hero = nil
+	end
 	return Jackpot.show(ctx, {
-		head = if s then `Every {s.name} fish!` else "100 fish caught!",
+		head = if s then `Every {s.name} fish!` elseif ms.key == "master" then "All 24 fish!" else "100 fish caught!",
 		banner = Jackpot.BANNER.gold,
-		gems = if (ms.gems or 0) > 0 then ms.gems else nil,
+		hero = hero,
+		cars = if car then { car } else nil,
+		gems = if hero == nil and car == nil and (ms.gems or 0) > 0 then ms.gems else nil,
 		tiles = tiles,
 		button = "Awesome!",
 		sound = Sfx.win,

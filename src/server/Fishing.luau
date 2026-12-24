@@ -61,6 +61,11 @@ export type Mods = {
 	spend: ((userId: number, coins: number, what: string) -> boolean)?,
 	title: (userId: number, title: string) -> (),
 	book: (userId: number, key: string) -> (),
+	-- A milestone's aura (MASTER ANGLER's), and whether they have it (nil: not known yet).
+	aura: ((userId: number, id: string) -> boolean)?,
+	hasAura: ((userId: number, id: string) -> boolean?)?,
+	-- A milestone's car (MASTER ANGLER's Reel Rover): true once they own it.
+	car: ((userId: number, id: string) -> boolean)?,
 	changed: ((userId: number) -> ())?,
 	fishing: ((userId: number, where: string?, cast: number?) -> ())?,
 	-- The Biggest Catch board: this week's key ("2026-12-21"), a player's name, and (Roblox) the
@@ -483,7 +488,7 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 		local ms = Shared.MILESTONES[i]
 		coins += ms.coins
 		gems += ms.gems
-		table.insert(won, { key = ms.key, title = ms.title, coins = ms.coins, gems = ms.gems })
+		table.insert(won, { key = ms.key, title = ms.title, coins = ms.coins, gems = ms.gems, aura = ms.aura, car = ms.car })
 	end
 	self.mods.pay(userId, coins, pay.xp, gems)
 	local cm, xm = 1, 1
@@ -495,6 +500,12 @@ function Server.land(self: Server, userId: number, ok: any): (any, string?)
 	end
 	for _, w in won do
 		self.mods.title(userId, w.title)
+		if w.aura and self.mods.aura then
+			pcall(self.mods.aura, userId, w.aura)
+		end
+		if w.car and self.mods.car then
+			pcall(self.mods.car, userId, w.car)
+		end
 	end
 	if catch.rarity ~= "junk" then
 		self.mods.book(userId, Shared.flag(catch.fish))
@@ -530,6 +541,14 @@ function Server.catchup(self: Server, userId: number, has: (title: string) -> bo
 		if rec.ms[ms.key] and not has(ms.title) then
 			self.mods.title(userId, ms.title)
 		end
+		-- (An aura only once its owner's auras are known to lack it.)
+		if rec.ms[ms.key] and ms.aura and self.mods.aura and self.mods.hasAura and self.mods.hasAura(userId, ms.aura) == false then
+			pcall(self.mods.aura, userId, ms.aura)
+		end
+		-- (The car: mods.car does nothing when it's owned, and waits while the game has no such car.)
+		if rec.ms[ms.key] and ms.car and self.mods.car then
+			pcall(self.mods.car, userId, ms.car)
+		end
 	end
 end
 
@@ -545,6 +564,9 @@ export type RobloxMods = {
 	hasTitle: (userId: number, title: string) -> boolean,
 	book: (userId: number, key: string) -> (),
 	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
+	aura: ((userId: number, id: string) -> boolean)?,
+	hasAura: ((userId: number, id: string) -> boolean?)?,
+	car: ((userId: number, id: string) -> boolean)?,
 	spend: ((userId: number, coins: number, what: string) -> boolean)?,
 }
 
@@ -619,6 +641,9 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		pay = mods.pay,
 		boost = mods.boost,
 		spend = mods.spend,
+		aura = mods.aura,
+		hasAura = mods.hasAura,
+		car = mods.car,
 		title = mods.title,
 		book = mods.book,
 		changed = function(userId: number)
