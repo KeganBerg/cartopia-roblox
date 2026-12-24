@@ -1,0 +1,269 @@
+--!strict
+-- The story's cards (shared/Story "Meridian Nights"):
+--   * the STORY card in the top-centre stack ("StoryCard", client/RacewayHud.layout): the face of
+--     whoever has the next mission, "STORY", the mission's name and GO. Once a session for each
+--     mission not yet begun, after the tutorial, away from its giver, never over a menu or a race.
+--     GO warps to Meridian City (once it's been found) and draws the GPS line to the giver
+--     (client/Story.guide). No HUD button of its own (Kegan: fewer HUD buttons).
+--   * a chapter's prize card (Popups/Jackpot) as its last mission's lines end: exactly what it
+--     gave (Chapter 1: your car in Cruz Orange, the coins and gems).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local StoryData = require(Shared:WaitForChild("Story")) :: any
+local Quests = require(Shared:WaitForChild("SideQuests")) :: any
+local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+local Game = Shared:WaitForChild("Game")
+local store = require(Game:WaitForChild("store")) :: any
+local Ui = require(script.Parent.Parent.Ui) :: any
+local Motion = require(script.Parent.Parent.Motion) :: any
+local Juice = require(script.Parent.Parent.Juice) :: any
+local RaceLock = require(script.Parent.Parent.RaceLock) :: any
+local RacewayHud = require(script.Parent.Parent.RacewayHud) :: any
+local Picking = require(script.Parent.Parent.Picking) :: any
+local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+local Thumb = require(script.Parent.Parent.Thumb) :: any
+local Kit = require(script.Parent.Kit) :: any
+local Jackpot = require(script.Parent.Jackpot) :: any
+
+local Story = {}
+
+Story.CARD_W = 420
+Story.CARD_H = 92
+Story.SHOW_FOR = 12
+Story.FIRST_AFTER = 75 -- seconds into a session before the first STORY card
+Story.AWAY = 260 -- studs: nearer the giver than this, no card (they're right there)
+
+local player = Players.LocalPlayer
+
+local function progressNow(): { [string]: number }
+	return Quests.decode(player:GetAttribute("SideQuests") :: string?)
+end
+
+local card: Frame? = nil
+local shown = 0
+
+local function closeCard()
+	if card then
+		local c = card
+		card = nil
+		c.Name = "StoryCardOut"
+		Motion.out(c)
+		RacewayHud.layout()
+	end
+end
+
+-- Whether Meridian City's been found (server/Prefs: FoundPlaces), so Warp can take you there.
+local function meridianFound(): boolean
+	local raw = player:GetAttribute("FoundPlaces")
+	if type(raw) ~= "string" then
+		return false
+	end
+	local ok, list = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(raw)
+	end)
+	return ok and type(list) == "table" and table.find(list, "meridian") ~= nil
+end
+
+local function go(ctx: any)
+	closeCard()
+	pcall(Sfx.click)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local inCity = root ~= nil and Jobs.cityAt(root.Position.X, root.Position.Z) == "meridian"
+	if not inCity and meridianFound() then
+		local Warp = require(script.Parent.Warp) :: any
+		Warp.go("place:meridian", "Meridian City")
+	elseif not inCity and ctx and ctx.toast then
+		ctx.toast("⭐ Drive the highway to Meridian City, then follow the violet line")
+	end
+	pcall(function()
+		(require(script.Parent.Parent.Story) :: any).guide()
+	end)
+end
+
+-- The STORY card for mission q.
+function Story.card(root: Instance, ctx: any, q: any): Frame?
+	if card then
+		card:Destroy()
+		card = nil
+	end
+	shown += 1
+	local mine = shown
+	local W, H = Story.CARD_W, Story.CARD_H
+	local shadow, face = Ui.shadowed({ Name = "StoryCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
+	local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
+	StoryTalk.portrait(q.giver.cast, face, H - 24, UDim2.fromOffset(12, 12), 21)
+	local x = H - 2
+	Ui.text({ Text = "STORY", TextSize = 24, TextColor3 = Color3.fromHex(StoryData.STAR), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
+	local nameL = Ui.text({ Text = q.name, TextSize = 20, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 46), Size = UDim2.new(1, -x - 120, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 14, Parent = nameL })
+	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(96, 44), ZIndex = 22, Parent = face }, "GO", "green", function()
+		go(ctx)
+	end, 22)
+	card = shadow
+	RacewayHud.layout()
+	Motion.pop(shadow)
+	pcall(Sfx.notify)
+	Juice.sparkles(face, { count = 8 })
+	task.delay(Story.SHOW_FOR, function()
+		if shown == mine and card == shadow then
+			closeCard()
+		end
+	end)
+	return shadow
+end
+
+-- What a chapter's prize card shows (the tests and the previews use it too): the hero, the tiles.
+function Story.prizeOf(n: number, level: number): (any?, { any })
+	local ch = StoryData.CHAPTERS[n]
+	if not ch then
+		return nil, {}
+	end
+	local last = nil
+	for _, q in StoryData.quests() do
+		if q.story.chapter == n then
+			last = q
+		end
+	end
+	-- (The last mission's own pay comes with the chapter's: one coins tile with both.)
+	local pay = if last then Quests.reward(last, level).coins else 0
+	local tiles: { any } = {}
+	if ch.prize.title then
+		table.insert(tiles, { pic = "title", words = ch.prize.title, weight = 1.8 })
+	end
+	table.insert(tiles, { pic = "coin", value = ch.prize.coins + pay })
+	table.insert(tiles, { pic = "bucks", value = ch.prize.gems })
+	local hero = nil
+	if ch.prize.paint then
+		local p = StoryData.paintById(ch.prize.paint)
+		hero = {
+			name = `{p.name} Paint`,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				-- Your own car in it (the one DRIVE puts you in) on a pale paint card, the colour's
+				-- swatch in its corner: it reads on the card's warm stage.
+				local s = store.useGame.getState()
+				local model = nil
+				pcall(function()
+					local uid = (require(script.Parent.Parent.GetIn) :: any).driveUid()
+					for _, c in s.cars or {} do
+						if c.uid == uid then
+							model = c.model
+						end
+					end
+				end)
+				model = model or (s.cars and s.cars[1] and s.cars[1].model)
+				local cw, chh = math.min(w, 360), h - 8
+				local panel = Ui.new("Frame", { Name = "PaintCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(cw, chh), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
+					Ui.corner(22),
+					Ui.gradient("#ffffff", "#e9eef5"),
+					Ui.stroke(4, Color3.fromHex("#ffd23f")),
+				})
+				local d = math.floor(chh * 0.34)
+				if model then
+					-- (Right of the swatch, clear of it.)
+					local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - d * 1.4 - 24, chh - 16), Color3.fromHex(p.color))
+					vp.AnchorPoint = Vector2.new(1, 0.5)
+					vp.Position = UDim2.new(1, -12, 0.5, 0)
+					vp.ZIndex = 6
+					vp.Parent = panel
+				end
+				Ui.new("Frame", { Name = "Swatch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, d * 0.5 + 16, 0.5, 0), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.fromHex(p.color), ZIndex = 7, Parent = panel }, {
+					Ui.round(),
+					Ui.stroke(4, Ui.WHITE),
+				})
+				return nil
+			end,
+		}
+	end
+	return hero, tiles
+end
+
+function Story.prize(ctx: any, n: number, done: () -> ())
+	local ch = StoryData.CHAPTERS[n]
+	local lv = 1
+	pcall(function()
+		lv = store.useGame.getState().level or 1
+	end)
+	local hero, tiles = Story.prizeOf(n, lv)
+	if not ch then
+		done()
+		return nil
+	end
+	return Jackpot.show(ctx, {
+		head = `Chapter {n} complete!`,
+		banner = Jackpot.BANNER.gold,
+		hero = hero,
+		gems = if hero then nil else ch.prize.gems,
+		tiles = tiles,
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
+function Story.start(ctx: any)
+	local root = ctx.gui and ctx.gui:FindFirstChild("Root") or ctx.gui
+	local began = os.clock()
+	local seen: { [string]: boolean } = {}
+
+	-- A chapter's last mission done: its prize card, once its people have said their lines.
+	local lastNote: any = player:GetAttribute("SideQuestNote")
+	player:GetAttributeChangedSignal("SideQuestNote"):Connect(function()
+		local raw = player:GetAttribute("SideQuestNote")
+		if raw == lastNote or type(raw) ~= "string" then
+			return
+		end
+		lastNote = raw
+		local _, id, event = string.match(raw, "^(%d+)|([^|]*)|([^|]*)|")
+		local q = id and Quests.byId[id]
+		if not q or not q.story or event ~= "finish" or not q.story.chapter then
+			return
+		end
+		local n = q.story.chapter
+		Kit.push(ctx, `storyChapter:{n}`, 6, function(done)
+			Juice.celebrate(2)
+			Story.prize(ctx, n, done)
+		end, function()
+			local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
+			return not StoryTalk.showing() and not Picking.active() and not Kit.menuOpen(ctx) and not RaceLock.active()
+		end)
+	end)
+
+	-- The STORY card: looked at every few seconds.
+	task.spawn(function()
+		while true do
+			task.wait(4)
+			if os.clock() - began < Story.FIRST_AFTER or card then
+				continue
+			end
+			local ok, err = pcall(function()
+				local s = store.useGame.getState()
+				if s.level == nil or (s.tutorial or 99) < 99 or s.visiting then
+					return
+				end
+				if player:GetAttribute("NeedsPlot") == true or RaceLock.active() or Picking.active() or Kit.menuOpen(ctx) or Kit.showing() then
+					return
+				end
+				local progress = progressNow()
+				local q = StoryData.next(progress)
+				if not q or seen[q.id] or (progress[q.id] or 0) > 0 or not Quests.offered(q, progress) then
+					return
+				end
+				local character = player.Character
+				local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hrp and Vector2.new(hrp.Position.X - q.giver.x, hrp.Position.Z - q.giver.z).Magnitude < Story.AWAY then
+					return
+				end
+				seen[q.id] = true
+				Story.card(root, ctx, q)
+			end)
+			if not ok then
+				warn("Story card:", err)
+			end
+		end
+	end)
+end
+
+return Story

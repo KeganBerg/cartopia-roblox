@@ -29,8 +29,8 @@ return function(test)
 		local none = Heists.pay(c, 0, 10)
 		assert(none.coins == 0 and none.xp == 0 and none.gems == 0, "no bags, no pay")
 		assert(Heists.pay(c, 99, 10).coins == 1200, "never more than every bag")
-		-- Only the Corner Bank Job is offered so far (built in parts).
-		assert(c.ready and not r.ready and not d.ready, "part 1: the corner bank only")
+		-- The Corner Bank Job and the Reserve are offered so far (built in parts).
+		assert(c.ready and r.ready and not d.ready, "parts 1 and 2: the corner bank and the Reserve")
 	end)
 
 	test("heists: the corner bank changes every hour, the same on every server, always a real bank", function()
@@ -430,5 +430,281 @@ return function(test)
 		assert(spot and math.abs(spot.y - 21) < 2, "on the street")
 		local _, l = Reserve.toBlock(spot.x, spot.z)
 		assert(l < -Reserve.LOT, "past the block's edge, in the street")
+	end)
+
+	---------------------------------------------------------------------------------------------
+	-- Part 2: the Meridian Reserve (its guards, cameras, the camera loop and the big vault).
+
+	test("heists: the Reserve's job spots are in the right rooms, clear of its furniture", function()
+		local s = Heists.reserveSpots(10)
+		local P = Reserve.P
+		-- The alarm panel outside the back wall by the dock; the van further out in the yard.
+		assert(s.panel.b < Reserve.L0 and s.panel.a > Reserve.DOCK.a0 and s.panel.a < Reserve.DOCK.a1, "panel by the dock")
+		assert(Heists.room(s.panel.a, s.panel.b) == nil, "nobody watches the panel")
+		-- The crew starts on the dock, beside the van.
+		assert(s.door.b > Reserve.DOCK.l0 and s.door.b < Reserve.DOCK.l1 and s.door.y == P, "start on the dock")
+		-- The drill in the offices, in front of the vault door's face; the vault door on its wall.
+		assert(Heists.room(s.drill.a, s.drill.b) == "offices", "drill in the offices")
+		assert(s.drill.b > s.face and s.drill.b - s.face < 6, "drill at the door's face")
+		assert(math.abs(s.drill.a - s.vault.a) < s.vault.r, "drill in front of the door")
+		-- The monitors in the security room; the bags in the vault, on its floor, inside its walls,
+		-- clear of the door (it swings out into the offices) and of each other.
+		assert(Heists.room(s.monitors.a, s.monitors.b) == "security", "monitors in the security room")
+		assert(#s.bags == 10, "ten bags")
+		local V = Reserve.VAULT
+		for i, g in s.bags do
+			assert(Heists.room(g.a, g.b) == "vault", `bag {i} in the vault`)
+			assert(g.a - 1.2 > V.a0 and g.a + 1.2 < V.a1 and g.b - 1.2 > V.l0 and g.b + 1.2 < V.l1, `bag {i} in a wall`)
+			assert(g.b < Reserve.VAULT_DOOR.l - 3, `bag {i} in the doorway`)
+			for j = i + 1, #s.bags do
+				local h = s.bags[j]
+				assert(math.abs(g.a - h.a) > 2.2 or math.abs(g.b - h.b) > 2.2, `bags {i} and {j} overlap`)
+			end
+		end
+		assert(s.floor == P, "the bank's floor")
+	end)
+
+	test("heists: the Reserve's guards walk their rounds, pause and turn; the cameras sweep", function()
+		local bay, off = Heists.GUARDS[1], Heists.GUARDS[2]
+		-- At the start: the first corner, facing along the first leg.
+		local a, l, f = Heists.guardAt(bay, 0)
+		assert(a == 18 and l == -38 and math.abs(f) < 1e-6, "bay guard starts at its first corner, facing +a")
+		-- Walking at its speed: 13 studs at 5 a second takes 2.6 s, then the pause.
+		a, l = Heists.guardAt(bay, 1.3)
+		assert(math.abs(a - 24.5) < 1e-6 and l == -38, "half way along the first leg")
+		a, l, f = Heists.guardAt(bay, 2.6 + 0.5)
+		assert(a == 31 and l == -38 and math.abs(f) < 1e-6, "paused at the corner, still looking on")
+		a, l, f = Heists.guardAt(bay, 2.6 + 2)
+		assert(a == 31 and math.abs(f - math.pi / 2) < 1e-6, "then turned to the next leg")
+		-- Round and round: one lap later, the same spot.
+		local lap = (13 + 29.4 + 13 + 29.4) / 5 + 4 * 2.5
+		local a1, l1 = Heists.guardAt(bay, 7.3)
+		local a2, l2 = Heists.guardAt(bay, 7.3 + lap)
+		assert(math.abs(a1 - a2) < 1e-6 and math.abs(l1 - l2) < 1e-6, "a lap")
+		-- The offices guard back and forth.
+		a, l, f = Heists.guardAt(off, 22 / 5 + 3 + 22 / 5 / 2)
+		assert(math.abs(a - 25) < 1e-6 and math.abs(math.abs(f) - math.pi) < 1e-6, "on the way back")
+		-- Every guard's route inside its room, never through the bay's furniture or the desks.
+		-- (Footprints a0, a1, l0, l1 from shared/Reserve: racks, pallet jack, mail cart, desks, chairs.)
+		local FURNITURE = {
+			{ 13, 16, -41, -31 }, { 13, 16, -27, -17 }, { 20.7, 23.3, -16.5, -11 }, { 34.2, 39, -31.8, -28.2 },
+			{ 18.5, 25.5, 8.3, 11.7 }, { 30.5, 37.5, 8.3, 11.7 }, { 20.8, 23.2, 6.2, 8.6 }, { 32.8, 35.2, 6.2, 8.6 },
+		}
+		for gi, g in Heists.GUARDS do
+			local want = Heists.room(g.route[1][1], g.route[1][2])
+			for t = 0, 120, 0.25 do
+				local ga, gl = Heists.guardAt(g, t)
+				assert(Heists.room(ga, gl) == want, `guard {gi} leaves its room at {t}`)
+				for _, fu in FURNITURE do
+					local da = math.max(fu[1] - ga, 0, ga - fu[2])
+					local dl = math.max(fu[3] - gl, 0, gl - fu[4])
+					assert(math.sqrt(da * da + dl * dl) > 1.9, `guard {gi} walks through furniture at {t}`)
+				end
+			end
+		end
+		-- The cameras: inside their rooms, sweeping aim +- sweep and back over their period.
+		for ci, c in Heists.CAMERAS do
+			assert(Heists.room(c.a, c.l) ~= nil, `camera {ci} in a room`)
+			local lo, hi = math.huge, -math.huge
+			for t = 0, c.period, 0.05 do
+				local f2 = Heists.cameraAt(c, t)
+				lo, hi = math.min(lo, f2), math.max(hi, f2)
+			end
+			assert(math.abs(lo - (c.aim - c.sweep)) < 0.01 and math.abs(hi - (c.aim + c.sweep)) < 0.01, `camera {ci} sweep`)
+			assert(math.abs(Heists.cameraAt(c, 1.3) - Heists.cameraAt(c, 1.3 + c.period)) < 1e-6, `camera {ci} period`)
+		end
+	end)
+
+	test("heists: what the Reserve's guards and cameras can see (range, cone, walls) and where's safe", function()
+		-- Straight ahead in range: seen; behind, too far, outside the cone or in another room: not.
+		assert(Heists.sees(20, -30, 0, 18, math.rad(38), 30, -30), "ahead")
+		assert(not Heists.sees(20, -30, 0, 18, math.rad(38), 10, -30), "behind")
+		assert(not Heists.sees(20, -30, 0, 18, math.rad(38), 39.5, -30) or (39.5 - 20) <= 18, "range")
+		assert(not Heists.sees(20, -30, 0, 10, math.rad(38), 30.5, -30), "too far")
+		assert(not Heists.sees(20, -30, 0, 18, math.rad(38), 25, -22), "outside the cone")
+		assert(not Heists.sees(20, -30, math.pi, 18, math.rad(38), 5, -30), "through the bay's wall into the vault")
+		-- Over two minutes: the panel, the van, the monitors, the bags and the drill spot are never in a
+		-- guard's sight; the drill spot is in the offices camera's sweep (that's what LOOP is for).
+		local s = Heists.reserveSpots(10)
+		local camSees, guardSees = false, false
+		for t = 0, 120, 0.1 do
+			for _, p in { s.panel, s.monitors, Reserve.VAN, s.bags[1], s.bags[10] } do
+				local pa, pl = p.a, p.b or p.l
+				assert(Heists.watched(t, pa, pl, false) == nil, `seen at a safe spot ({pa}, {pl}) at {t}`)
+			end
+			local by = Heists.watched(t, s.drill.a, s.drill.b, false)
+			assert(by ~= "guard", `a guard sees the drill at {t}`)
+			camSees = camSees or by == "camera"
+			assert(Heists.watched(t, s.drill.a, s.drill.b, true) == nil, "looped cameras see nothing")
+			guardSees = guardSees or Heists.watched(t, 25, -38, true) == "guard"
+		end
+		assert(camSees, "the offices camera sweeps over the drill")
+		assert(guardSees, "the bay guard sees his own aisle")
+		-- Crossing the bay from the roll-up door to the offices at a walk: some moments make it
+		-- unseen, some don't (timing it is the game).
+		local made, caught = false, false
+		for t0 = 0, 60, 0.5 do
+			local seen, t, l = 0, t0, -43
+			local spotted = false
+			while l < 0 do
+				if Heists.watched(t, 16, l, false) then
+					seen += 0.1
+				else
+					seen = math.max(0, seen - 0.2)
+				end
+				if seen >= Heists.SEEN_TIME then
+					spotted = true
+					break
+				end
+				l += 1.2
+				t += 0.1
+			end
+			made = made or not spotted
+			caught = caught or spotted
+		end
+		assert(made and caught, `crossing the bay: made it {made}, caught {caught}`)
+	end)
+
+	-- The Reserve heist up to the vault open: hack at the panel by the dock, LOOP at the monitors,
+	-- drill (cooling when it's red). Everyone stands at the van unless doing a job.
+	local function crackReserve(self, tick, c, hacker, lookout, driller)
+		local p = at(c.panel)
+		assert(Server.hackOpen(self, hacker, p), "the panel's prompt")
+		tick(Heists.HACK_MIN + 0.5, { [hacker] = p })
+		assert(Server.hack(self, hacker, p), "wires matched")
+		assert(c.hacked, "the dock's roll-up door is up")
+		local m = at(c.monitors)
+		assert(Server.loop(self, lookout, m), "cameras looped")
+		local dp = at(c.drillAt)
+		assert(Server.drillStart(self, driller, dp), "the drill set up")
+		local pos = { [lookout] = m }
+		pos[driller] = dp -- (solo: the driller's at the drill)
+		for _ = 1, 400 do
+			local ev = tick(0.2, pos)
+			assert(not has(ev, "spotted"), "nobody's seen")
+			if c.heat >= Heists.HOT then
+				assert(Server.cool(self, driller, dp), "cool")
+			end
+			if has(ev, "open") then
+				break
+			end
+		end
+		assert(c.vault == "open", "the vault opened")
+	end
+
+	test("heists: the Reserve, solo, end to end: hack, loop, drill, ten bags, drive off, three stars, paid it all", function()
+		local self, paid, tick = newServer()
+		local c = Server.plan(self, 1, "reserve", "Kegan")
+		assert(c and c.bank.site == "reserve" and c.monitors, "planned at the Reserve")
+		assert(#c.bags == 10 and #c.bagAt == 10, "ten bags")
+		-- The bags on the bank's floor (its podium), not the street.
+		assert(math.abs(c.bagAt[1].y - (Reserve.STREET_Y + Reserve.P + 0.9)) < 1e-6, "bags on the bank's floor")
+		assert(Server.roll(self, c.id), "rolled out")
+		-- The card: the Reserve, its loop clock and nobody seen.
+		local v = Server.view(self, 1)
+		assert(v.site == "reserve" and v.loopUntil == 0 and v.seen == 0 and v.seenBy == nil, "the crew card")
+		-- No LOOP from outside the security room; nor the drill before the panel.
+		assert(not Server.loop(self, 1, at(c.panel)), "loop from the dock")
+		assert(not Server.drillStart(self, 1, at(c.drillAt)), "drill before the panel")
+		crackReserve(self, tick, c, 1, 1, 1)
+		haul(self, c, 1, 10)
+		assert(c.loaded == 10 and not c.alarm, "ten in the van, quiet")
+		local away = { x = c.door.x + Heists.ROLL_OFF + 20, y = c.door.y, z = c.door.z, driving = true }
+		local ev = tick(0.4, { [1] = away })
+		assert(has(ev, "alarm") and has(ev, "wanted", 1) and has(ev, "wanted", 1).k == 3, "three stars")
+		local got = Server.escaped(self, 1, 10)
+		assert(got and got.coins == 4000 and got.xp == 160 and got.gems == 5 and got.bags == 10, "Kegan's take at level 10")
+		assert(#paid == 1 and Server.record(self, 1).done.reserve == 1, "paid once, counted")
+	end)
+
+	test("heists: the Reserve, a crew of four (hacker, lookout, driller, runner): all paid; one busted", function()
+		local self, paid, tick = newServer()
+		local c = Server.plan(self, 1, "reserve", "A")
+		for uid = 2, 4 do
+			assert(Server.join(self, uid, c.id, `P{uid}`), `join {uid}`)
+		end
+		assert(not Server.join(self, 5, c.id, "E"), "full at four")
+		assert(Server.roll(self, c.id), "rolled")
+		crackReserve(self, tick, c, 2, 3, 4)
+		haul(self, c, 1, 5)
+		haul(self, c, 2, 5)
+		assert(c.loaded == 10, "ten bags")
+		local pos = { [1] = at(c.van, true), [2] = at(c.van, true), [3] = at(c.van, true), [4] = at(c.van, true) }
+		local ev = tick(Heists.ALARM + 1, pos)
+		assert(has(ev, "alarm") and c.wanted[1] and c.wanted[4], "alarm, wanted")
+		for _, uid in { 1, 2, 3 } do
+			local got = Server.escaped(self, uid, 10)
+			assert(got and got.coins == 4000 and got.crew == 4, `{uid} gets the whole take`)
+		end
+		assert(Server.busted(self, 4), "busted")
+		assert(#paid == 3 and c.phase == "done", "three paid, over")
+	end)
+
+	test("heists: seen at the Reserve trips the alarm early (by a camera, by a guard); LOOP blinds the cameras", function()
+		-- Drilling without a loop: the offices camera sweeps over and the alarm goes.
+		local self, _, tick = newServer()
+		local c = Server.plan(self, 1, "reserve", "A")
+		Server.roll(self, c.id)
+		local p = at(c.panel)
+		Server.hackOpen(self, 1, p)
+		tick(Heists.HACK_MIN + 0.5, { [1] = p })
+		assert(Server.hack(self, 1, p), "hacked")
+		local dp = at(c.drillAt)
+		local ev = tick(20, { [1] = dp })
+		local e = has(ev, "spotted", 1)
+		assert(e and c.seenBy == "camera", "spotted by the camera")
+		assert(has(ev, "alarm") and c.alarm, "the alarm's gone early")
+		assert(Server.view(self, 1).seenBy == "camera", "the card says what saw")
+		-- No looping once the alarm's gone.
+		assert(not Server.loop(self, 1, at(c.monitors)), "too late to loop")
+
+		-- Standing in the bay guard's aisle: the guard comes round and sees.
+		self, _, tick = newServer()
+		c = Server.plan(self, 1, "reserve", "A")
+		Server.roll(self, c.id)
+		local x, z = Reserve.toWorld(25, -38)
+		local aisle = { x = x, y = Reserve.STREET_Y + Reserve.P + 3, z = z, driving = false }
+		assert(Server.loop(self, 1, at(c.monitors)), "cameras looped (so only the guard can see)")
+		ev = tick(30, { [1] = aisle })
+		assert(has(ev, "spotted", 1) and c.seenBy == "guard", "spotted by the guard")
+
+		-- Up on the roof (12 studs over the bank's floor): nobody sees through it.
+		self, _, tick = newServer()
+		c = Server.plan(self, 1, "reserve", "A")
+		Server.roll(self, c.id)
+		ev = tick(30, { [1] = { x = x, y = Reserve.STREET_Y + 40, z = z, driving = false } })
+		assert(not has(ev, "spotted") and not c.alarm, "not from the roof")
+
+		-- A glimpse isn't enough: seen for less than SEEN_TIME, then gone, isn't spotted.
+		self, _, tick = newServer()
+		c = Server.plan(self, 1, "reserve", "A")
+		Server.roll(self, c.id)
+		local van = at(c.van)
+		ev = tick(Heists.SEEN_TIME * 0.6, { [1] = aisle })
+		ev = tick(5, { [1] = van })
+		local seenNow = c.seen[1] or 0
+		assert(not c.alarm and seenNow < Heists.SEEN_TIME, "a glimpse")
+
+		-- Looped: the camera sees nothing at the drill for LOOP_TIME, then it does again.
+		self, _, tick = newServer()
+		c = Server.plan(self, 1, "reserve", "A")
+		Server.roll(self, c.id)
+		assert(not Server.loop(self, 1, { x = c.monitors.x, y = c.monitors.y, z = c.monitors.z, driving = true }), "not from a car")
+		assert(Server.loop(self, 1, at(c.monitors)), "looped")
+		assert(Server.view(self, 1).loopUntil > 0, "the loop's clock on the card")
+		ev = tick(Heists.LOOP_TIME - 2, { [1] = dp })
+		assert(not has(ev, "spotted") and not c.alarm, "looped: unseen")
+		ev = tick(20, { [1] = dp })
+		assert(has(ev, "spotted") and c.seenBy == "camera", "the loop ran out")
+	end)
+
+	test("heists: the corner bank has no guards or cameras (seen never trips it)", function()
+		local self, _, tick = newServer()
+		local c = Server.plan(self, 1, "corner", "A")
+		Server.roll(self, c.id)
+		assert(c.monitors == nil and Server.view(self, 1).seen == nil, "no loop, no eyes")
+		assert(not Server.loop(self, 1, at(c.panel)), "nothing to loop")
+		local ev = tick(30, { [1] = at(c.drillAt) })
+		assert(not has(ev, "spotted") and not c.alarm, "quiet")
 	end)
 end

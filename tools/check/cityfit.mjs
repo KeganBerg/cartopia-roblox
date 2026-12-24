@@ -127,6 +127,7 @@ const FAMILY = [
   [/^Stacker/, 'reach stacker'],
   [/^Truck/, 'box truck'],
   [/^Store/, 'cold store'],
+  [/^Cruz/, 'cruz customs'],
   [/^Buoy/, 'buoy'],
   [/^Mast(Pole|Foot|Head|Lamp)$/, 'floodlight mast'],
   [/^Quay(Weed|Wash|Stripe)$|^YardLine$/, 'quay paint'],

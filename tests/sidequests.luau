@@ -18,6 +18,9 @@ return function(test)
 				-- (The Catacombs' first level starts at Old Silas and ends in the dark: a giver, staying.)
 				assert(q.title or q.prize, `{q.id}: a secret quest needs a title or a prize`)
 				assert(not q.giver or q.stay, `{q.id}: a secret quest with a giver must end at its last spot`)
+			elseif q.story then
+				-- (The story's missions: tests/story.)
+				continue
 			else
 				side += 1
 				assert(q.giver, `{q.id}: no giver`)

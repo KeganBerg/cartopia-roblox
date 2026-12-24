@@ -130,6 +130,10 @@ return function(test)
 			assert(string.sub(pl.id, 1, 5) == "farm_" or has["place:" .. pl.id], `no page for place {pl.id}`)
 		end
 		for _, q in Quests.LIST do
+			-- (The story's missions get a chapter of their own with the story's last part.)
+			if q.story then
+				continue
+			end
 			assert(has["quest:" .. q.id], `no page for quest {q.id}`)
 		end
 		for _, k in Keys.LIST do

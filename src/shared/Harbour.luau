@@ -676,6 +676,179 @@ local function coldStore(out: { Piece }, u: number, v: number, winter: boolean)
 	end
 end
 
+-- Cruz Customs (the story missions' first chapter, shared/Story: Kegan's pick 2026-12-24): Maya
+-- Cruz's little tuning garage at the harbour's north-west corner, its two bays opening onto Laurel
+-- Ave (the block's -u street). Corrugated walls on a brick plinth, a flat roof with its parapet and
+-- the name lit along the top; the left bay's door rolled up on a lift with a car's tyres stacked by
+-- it, tool chests, a bench with a vice, a pegboard of tools, an engine on its stand and shop lamps
+-- hung on chains; the right bay's door shut. Out front: an apron with an oil stain, tyres, oil
+-- drums, an air pump and an OPEN sign.
+-- In the block's frame like the rest: u, v its middle, its front (the doors) toward -u.
+Harbour.CRUZ = { u = -146, v = 127, w = 22, d = 46, h = 14, bay = -9, shut = 11, door = 12 }
+local function cruzCustoms(out: { Piece }, winter: boolean)
+	local C = Harbour.CRUZ
+	local put = framed(out, C.u, C.v, 0)
+	local W, D, H = C.w, C.d, C.h
+	local fx = -W / 2 -- the front wall's face (x)
+	local side = "#5d6f7d" -- the corrugated siding
+	local trim = "#ff6a13" -- Cruz Orange
+	local navy = "#1c2733"
+	local DOOR, DH = C.door, 10
+	-- The plinth (brick, all round) and the floor slab (a step over the quay, inside and the apron).
+	put({ n = "CruzFloor", s = "Block", y = G + 0.2, w = W, h = 0.4, d = D, c = "#a7a39b", m = "Concrete", solid = true, lod = "both" }, 0, 0)
+	put({ n = "CruzApron", s = "Block", y = G + 0.15, w = 6, h = 0.3, d = D, c = "#b3afa6", m = "Concrete", solid = true, lod = "both" }, fx - 3, 0)
+	put({ n = "CruzStain", s = "Cylinder", y = G + 0.32, w = 0.04, h = 3.6, d = 2.6, rz = HALF_PI, c = "#5b5750", m = "SmoothPlastic", t = 0.35, lod = "fine" }, fx - 3.2, C.bay + 1.5)
+	-- The back and the two ends: siding over a brick plinth.
+	put({ n = "CruzWall", s = "Block", y = G + H / 2, w = 1, h = H, d = D, c = side, m = "CorrugatedSteel", solid = true, lod = "both" }, W / 2 - 0.5, 0)
+	for _, sd in { -1, 1 } do
+		put({ n = "CruzWall", s = "Block", y = G + H / 2, w = W, h = H, d = 1, c = side, m = "CorrugatedSteel", solid = true, lod = "both" }, 0, sd * (D / 2 - 0.5))
+		put({ n = "CruzPlinth", s = "Block", y = G + 1.2, w = W + 0.3, h = 2.4, d = 1.3, c = "#7d3a2d", m = "Brick", lod = "fine" }, 0, sd * (D / 2 - 0.5))
+		-- A row of high windows down each end.
+		for k = -1, 1 do
+			window(put, "Cruz", k * 6, G + 9.5, sd * D / 2, 3.4, 2.2, true, sd)
+		end
+	end
+	put({ n = "CruzPlinth", s = "Block", y = G + 1.2, w = 1.3, h = 2.4, d = D + 0.3, c = "#7d3a2d", m = "Brick", lod = "fine" }, W / 2 - 0.5, 0)
+	-- The front: piers between the doors, the header over them.
+	local open0, open1 = C.bay - DOOR / 2, C.bay + DOOR / 2
+	local shut0, shut1 = C.shut - DOOR / 2, C.shut + DOOR / 2
+	local piers = { { -D / 2, open0 }, { open1, shut0 }, { shut1, D / 2 } }
+	for _, p in piers do
+		local len = p[2] - p[1]
+		if len > 0.2 then
+			put({ n = "CruzPier", s = "Block", y = G + DH / 2, w = 1, h = DH, d = len, c = side, m = "CorrugatedSteel", solid = true, lod = "both" }, fx + 0.5, (p[1] + p[2]) / 2)
+			put({ n = "CruzPlinth", s = "Block", y = G + 1.2, w = 1.3, h = 2.4, d = len + 0.15, c = "#7d3a2d", m = "Brick", lod = "fine" }, fx + 0.5, (p[1] + p[2]) / 2)
+		end
+	end
+	put({ n = "CruzHeader", s = "Block", y = G + DH + (H - DH) / 2, w = 1, h = H - DH, d = D, c = side, m = "CorrugatedSteel", solid = true, lod = "both" }, fx + 0.5, 0)
+	-- Inside: a wall between the bays (the shut bay's dark behind its door).
+	put({ n = "CruzDivider", s = "Block", y = G + H / 2, w = W - 2, h = H, d = 0.8, c = "#c9c4b8", m = "Concrete", solid = true, lod = "near" }, 0.5, (open1 + shut0) / 2)
+	-- Orange door frames and a yellow-and-black kerb stripe at each door's foot.
+	for _, b in { C.bay, C.shut } do
+		for _, e in { -1, 1 } do
+			put({ n = "CruzDoorFrame", s = "Block", y = G + DH / 2, w = 0.6, h = DH, d = 0.6, c = trim, m = "Metal", lod = "fine" }, fx - 0.2, b + e * (DOOR / 2 + 0.24))
+		end
+		put({ n = "CruzDoorFrame", s = "Block", y = G + DH + 0.24, w = 0.6, h = 0.6, d = DOOR + 1.2, c = trim, m = "Metal", lod = "fine" }, fx - 0.2, b)
+		for k = 0, 5 do
+			put({ n = "CruzStripe", s = "Block", y = G + 0.42, w = 0.8, h = 0.04, d = DOOR / 6, c = if k % 2 == 0 then "#f6c445" else "#1d1f22", m = "SmoothPlastic", lod = "fine" }, fx + 0.4, b - DOOR / 2 + DOOR / 12 + k * DOOR / 6)
+		end
+		-- Its lamp over the door (lit after dark).
+		put({ n = "CruzDoorLamp", s = "Block", y = G + DH + 1.6, w = 1.2, h = 0.6, d = 1.8, c = "#fff7e0", m = "SmoothPlastic", lamp = "#fff1d0", lod = "fine" }, fx - 0.7, b)
+	end
+	-- The open bay's door, rolled up in its drum over the opening; the shut bay's door down, ribbed.
+	put({ n = "CruzDrum", s = "Cylinder", y = G + DH - 0.9, w = DOOR, h = 1.8, d = 1.8, c = "#8a949c", m = "Metal", lod = "near" }, fx + 1.6, C.bay)
+	put({ n = "CruzRollDoor", s = "Block", y = G + DH / 2, w = 0.3, h = DH, d = DOOR, c = "#c7ccd0", m = "CorrugatedSteel", solid = true, lod = "both" }, fx + 0.6, C.shut)
+	for k = 1, 9 do
+		put({ n = "CruzRib", s = "Block", y = G + k * DH / 10, w = 0.12, h = 0.14, d = DOOR - 0.2, c = "#9aa2a8", m = "Metal", lod = "fine" }, fx + 0.42, C.shut)
+	end
+	put({ n = "CruzHandle", s = "Block", y = G + 1.2, w = 0.2, h = 0.3, d = 1.6, c = "#2a2d30", m = "Metal", lod = "fine" }, fx + 0.36, C.shut)
+	-- The flat roof, its parapet and the name lit along the front.
+	put({ n = "CruzRoof", s = "Block", y = G + H + 0.25, w = W + 0.6, h = 0.5, d = D + 0.6, c = if winter then "#e8eef2" else "#4a4f55", m = if winter then "Snow" else "Concrete", solid = true, lod = "both" }, 0, 0)
+	for _, sd in { -1, 1 } do
+		put({ n = "CruzParapet", s = "Block", y = G + H + 1, w = W + 0.8, h = 1.4, d = 0.6, c = trim, m = "Metal", lod = "near" }, 0, sd * (D / 2 + 0.1))
+		put({ n = "CruzParapet", s = "Block", y = G + H + 1, w = 0.6, h = 1.4, d = D + 0.8, c = trim, m = "Metal", lod = "near" }, sd * (W / 2 + 0.1), 0)
+	end
+	put({ n = "CruzSignBoard", s = "Block", y = G + H + 3.6, w = 0.5, h = 4.4, d = 30, c = navy, m = "Metal", lod = "both" }, fx + 1.2, 0)
+	put({ n = "CruzSign", s = "Block", y = G + H + 3.6, w = 28.4, h = 3.6, d = 0.1, ry = HALF_PI, c = "#000000", t = 1, text = "CRUZ CUSTOMS", font = "LuckiestGuy", tc = trim, ts = "#3a1500", lod = "both" }, fx + 0.9, 0)
+	for _, e in { -1, 1 } do
+		put({ n = "CruzSignLeg", s = "Block", y = G + H + 1.2, w = 0.4, h = 2, d = 0.4, c = "#2a2d30", m = "Metal", lod = "fine" }, fx + 1.4, e * 12)
+	end
+	-- The front's name painted small over each door, and a wrench painted big on the end wall.
+	put({ n = "CruzBayNo", s = "Block", y = G + DH + 2.2, w = 3, h = 1.4, d = 0.1, ry = HALF_PI, c = "#000000", t = 1, text = "BAY 1", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "fine" }, fx - 0.1, C.bay - 4)
+	put({ n = "CruzBayNo", s = "Block", y = G + DH + 2.2, w = 3, h = 1.4, d = 0.1, ry = HALF_PI, c = "#000000", t = 1, text = "BAY 2", font = "LuckiestGuy", tc = "#f4f1ea", ts = "none", lod = "fine" }, fx - 0.1, C.shut - 4)
+	put({ n = "CruzMural", s = "Block", y = G + 6.4, w = 16, h = 3.4, d = 0.1, c = "#000000", t = 1, text = "CRUZ CUSTOMS", font = "LuckiestGuy", tc = trim, ts = navy, lod = "near" }, 0, -D / 2 - 0.1)
+	put({ n = "CruzMuralBand", s = "Block", y = G + 6.4, w = W - 2, h = 4.2, d = 0.1, c = navy, m = "SmoothPlastic", lod = "near" }, 0, -D / 2 - 0.05)
+
+	-- ---- Inside the open bay ----
+	local b = C.bay
+	-- Bay lines on the floor.
+	for _, e in { -1, 1 } do
+		put({ n = "CruzBayLine", s = "Block", y = G + 0.42, w = W - 4, h = 0.04, d = 0.3, c = "#f6c445", m = "SmoothPlastic", lod = "fine" }, 0, b + e * 5.2)
+	end
+	-- A two-post lift: grey posts, their arms swung in under nothing yet, the control box.
+	for _, e in { -1, 1 } do
+		local z = b + e * 4.2
+		put({ n = "CruzLiftPost", s = "Block", y = G + 0.4 + 5, w = 1, h = 10, d = 1, c = "#5a6670", m = "Metal", lod = "near" }, 0.5, z)
+		put({ n = "CruzLiftFoot", s = "Block", y = G + 0.5, w = 2, h = 0.2, d = 2, c = "#3d464d", m = "Metal", lod = "fine" }, 0.5, z)
+		put({ n = "CruzLiftCap", s = "Block", y = G + 10.6, w = 1.4, h = 0.4, d = 1.4, c = "#f6c445", m = "Metal", lod = "fine" }, 0.5, z)
+		for _, f in { -1, 1 } do
+			put({ n = "CruzLiftArm", s = "Block", y = G + 1.1, w = 3.4, h = 0.3, d = 0.4, ry = f * 0.35, c = "#f6c445", m = "Metal", lod = "fine" }, 0.5 + f * 1.8, z - e * 0.9)
+			put({ n = "CruzLiftPad", s = "Cylinder", y = G + 1.35, w = 0.2, h = 0.6, d = 0.6, rz = HALF_PI, c = "#1d1f22", m = "Rubber", lod = "fine" }, 0.5 + f * 3.3, z - e * 1.5)
+		end
+	end
+	put({ n = "CruzLiftBeam", s = "Block", y = G + 10.4, w = 0.6, h = 0.6, d = 8.4, c = "#5a6670", m = "Metal", lod = "near" }, 0.5, b)
+	put({ n = "CruzLiftBox", s = "Block", y = G + 0.4 + 4, w = 0.6, h = 1.2, d = 0.8, c = "#e9e6de", m = "SmoothPlastic", lod = "fine" }, 0.5, b - 4.2 - 1)
+	put({ n = "CruzLiftButton", s = "Cylinder", y = G + 0.4 + 4.2, w = 0.1, h = 0.3, d = 0.3, rz = HALF_PI, c = "#2e7d32", m = "Neon", lod = "fine" }, 0.5, b - 4.2 - 1.42)
+	-- Along the back wall: two red rolling tool chests, a bench with a vice and a pegboard of tools.
+	local bx = W / 2 - 1.8
+	for k, z in { b - 3.2, b + 0.4 } do
+		put({ n = "CruzChest", s = "Block", y = G + 0.4 + 2, w = 2.2, h = 3.6, d = 3.2, c = "#c62828", m = "Metal", lod = "near" }, bx, z)
+		for dr = 0, 4 do
+			put({ n = "CruzDrawer", s = "Block", y = G + 0.9 + dr * 0.7, w = 0.06, h = 0.06, d = 2.6, c = "#d7dadc", m = "Metal", lod = "fine" }, bx - 1.13, z)
+		end
+		put({ n = "CruzChestTop", s = "Block", y = G + 0.4 + 3.95, w = 2.3, h = 0.3, d = 3.3, c = "#1d1f22", m = "Rubber", lod = "fine" }, bx, z)
+		for _, e in { -1, 1 } do
+			put({ n = "CruzCaster", s = "Cylinder", y = G + 0.4 + 0.15, w = 0.3, h = 0.3, d = 0.3, c = "#1d1f22", m = "Rubber", lod = "fine" }, bx - 0.8, z + e * 1.3)
+		end
+		if k == 1 then
+			-- A spanner and a can of something left on top.
+			put({ n = "CruzSpanner", s = "Block", y = G + 0.4 + 4.15, w = 0.3, h = 0.08, d = 1.6, ry = 0.4, c = "#b8bec4", m = "Metal", lod = "fine" }, bx - 0.2, z - 0.4)
+			put({ n = "CruzCan", s = "Cylinder", y = G + 0.4 + 4.5, w = 0.7, h = 0.5, d = 0.5, rz = HALF_PI, c = "#1f5aa6", m = "Metal", lod = "fine" }, bx + 0.3, z + 0.8)
+		end
+	end
+	-- The bench: a thick wooden top on a steel frame, a vice at one end, the pegboard over it.
+	local benchZ = b + 3.8 - 0.4
+	put({ n = "CruzBench", s = "Block", y = G + 0.4 + 3.1, w = 2.4, h = 0.3, d = 3.4, c = "#9b7a52", m = "Wood", lod = "near" }, bx, benchZ + 0.6)
+	for _, e in { -1, 1 } do
+		put({ n = "CruzBenchLeg", s = "Block", y = G + 0.4 + 1.5, w = 1.8, h = 3, d = 0.25, c = "#3d464d", m = "Metal", lod = "fine" }, bx, benchZ + 0.6 + e * 1.5)
+	end
+	put({ n = "CruzVice", s = "Block", y = G + 0.4 + 3.55, w = 0.9, h = 0.6, d = 0.6, c = "#1f5aa6", m = "Metal", lod = "fine" }, bx - 0.6, benchZ + 1.8)
+	put({ n = "CruzPegboard", s = "Block", y = G + 7, w = 0.15, h = 4, d = 9, c = "#d9c9a3", m = "WoodPlanks", lod = "near" }, W / 2 - 1.08, b)
+	for k = 0, 7 do
+		local z = b - 3.8 + k * 1.1
+		local long = k % 3 == 0
+		put({ n = "CruzTool", s = "Block", y = G + 7 - (if long then 0.3 else 0.6), w = 0.12, h = if long then 2.2 else 1.4, d = 0.25, rz = 0, c = if k % 2 == 0 then "#9aa2a8" else "#c62828", m = "Metal", lod = "fine" }, W / 2 - 1.2, z)
+	end
+	-- An engine on its stand by the bench, and a trolley jack on the floor.
+	put({ n = "CruzEngineStand", s = "Block", y = G + 0.4 + 1.2, w = 0.4, h = 2.4, d = 0.4, c = "#c62828", m = "Metal", lod = "fine" }, 5.2, b - 3.4)
+	put({ n = "CruzEngineFoot", s = "Block", y = G + 0.55, w = 2.4, h = 0.3, d = 0.4, c = "#c62828", m = "Metal", lod = "fine" }, 5.2, b - 3.4)
+	put({ n = "CruzEngine", s = "Block", y = G + 0.4 + 2.8, w = 1.8, h = 1.6, d = 2.2, c = "#6d747a", m = "Metal", lod = "near" }, 5.2, b - 3.4)
+	put({ n = "CruzEngineHead", s = "Block", y = G + 0.4 + 3.75, w = 1.5, h = 0.4, d = 2.3, c = "#c62828", m = "Metal", lod = "fine" }, 5.2, b - 3.4)
+	put({ n = "CruzPulley", s = "Cylinder", y = G + 0.4 + 2.7, w = 0.25, h = 0.9, d = 0.9, c = "#2a2d30", m = "Metal", lod = "fine" }, 5.2, b - 4.6)
+	put({ n = "CruzJack", s = "Block", y = G + 0.75, w = 1.2, h = 0.7, d = 2.4, c = "#c62828", m = "Metal", lod = "fine" }, -5.4, b + 3.9)
+	put({ n = "CruzJackBar", s = "Block", y = G + 1.4, w = 0.15, h = 0.15, d = 2.6, rx = 0.5, c = "#2a2d30", m = "Metal", lod = "fine" }, -5.4, b + 5.1)
+	-- A rack of tyres against the divider, a compressor and an oil drum in the corner.
+	for k = 0, 2 do
+		put({ n = "CruzTyre", s = "Cylinder", y = G + 0.4 + 1.3, w = 1, h = 2.6, d = 2.6, rx = HALF_PI, c = "#1b1b1b", m = "Rubber", lod = "near" }, -2.5 + k * 1.15, b + 5.4)
+		put({ n = "CruzRim", s = "Cylinder", y = G + 0.4 + 1.3, w = 1.02, h = 1.3, d = 1.3, rx = HALF_PI, c = "#9aa2a8", m = "Metal", lod = "fine" }, -2.5 + k * 1.15, b + 5.4)
+	end
+	put({ n = "CruzCompressor", s = "Cylinder", y = G + 0.4 + 1, w = 3.2, h = 2, d = 2, c = "#e07b24", m = "Metal", lod = "near" }, 7.6, b + 4.6)
+	put({ n = "CruzCompressorTop", s = "Block", y = G + 0.4 + 2.3, w = 1.6, h = 0.7, d = 1.2, c = "#2a2d30", m = "Metal", lod = "fine" }, 7.6, b + 4.6)
+	put({ n = "CruzDrum", s = "Cylinder", y = G + 0.4 + 1.5, w = 3, h = 2.2, d = 2.2, rz = HALF_PI, c = "#1f5aa6", m = "Metal", lod = "near" }, 8.6, b - 5.4)
+	put({ n = "CruzDrumBand", s = "Cylinder", y = G + 0.4 + 2, w = 0.2, h = 2.25, d = 2.25, rz = HALF_PI, c = "#d7dadc", m = "Metal", lod = "fine" }, 8.6, b - 5.4)
+	-- Shop lamps hung on chains, lit warm.
+	for _, x in { -3.5, 4.5 } do
+		put({ n = "CruzLampChain", s = "Block", y = G + H - 1.2, w = 0.1, h = 2.4, d = 0.1, c = "#2a2d30", m = "Metal", lod = "fine" }, x, b)
+		put({ n = "CruzLampShade", s = "Block", y = G + H - 2.6, w = 1.2, h = 0.4, d = 4.4, c = "#2f5d7c", m = "Metal", lod = "near" }, x, b)
+		local lamp = put({ n = "CruzLampTube", s = "Block", y = G + H - 2.9, w = 0.6, h = 0.2, d = 4, c = "#fffaf0", m = "SmoothPlastic", lamp = "#fff5e0", lod = "fine" }, x, b)
+		lamp.light = { colour = "#ffe9c4", range = 18, brightness = 0.8 }
+	end
+	-- ---- Out front ----
+	-- A stack of tyres by the open bay, two oil drums and an air pump by the shut one, the OPEN sign.
+	for k = 0, 3 do
+		put({ n = "CruzStackTyre", s = "Cylinder", y = G + 0.3 + 0.5 + k * 0.95, w = 0.9, h = 2.7, d = 2.7, rz = HALF_PI, c = "#1b1b1b", m = "Rubber", lod = "near" }, fx - 2.4, -D / 2 + 2.6)
+	end
+	for k, z in { C.shut + DOOR / 2 + 2.4, C.shut + DOOR / 2 + 4.8 } do
+		put({ n = "CruzOilDrum", s = "Cylinder", y = G + 0.3 + 1.5, w = 3, h = 2.2, d = 2.2, rz = HALF_PI, c = if k == 1 then "#c62828" else "#2e7d32", m = "Metal", lod = "near" }, fx - 1.8, z)
+		put({ n = "CruzOilBand", s = "Cylinder", y = G + 0.3 + 2.2, w = 0.2, h = 2.25, d = 2.25, rz = HALF_PI, c = "#d7dadc", m = "Metal", lod = "fine" }, fx - 1.8, z)
+	end
+	put({ n = "CruzPump", s = "Block", y = G + 0.3 + 2, w = 1, h = 4, d = 1.4, c = "#c62828", m = "Metal", lod = "near" }, fx - 1.4, (open1 + shut0) / 2 + 0.6)
+	put({ n = "CruzPumpDial", s = "Cylinder", y = G + 0.3 + 3.2, w = 0.1, h = 0.8, d = 0.8, rz = HALF_PI, ry = 0, c = "#f4f1ea", m = "SmoothPlastic", lod = "fine" }, fx - 1.95, (open1 + shut0) / 2 + 0.6)
+	put({ n = "CruzPumpHose", s = "Block", y = G + 0.3 + 1.4, w = 0.18, h = 0.18, d = 1.6, rx = 0.6, c = "#1d1f22", m = "Rubber", lod = "fine" }, fx - 1.95, (open1 + shut0) / 2)
+	put({ n = "CruzOpenSign", s = "Block", y = G + 5.4, w = 0.3, h = 1.6, d = 3.6, c = navy, m = "SmoothPlastic", lod = "near" }, fx - 0.25, (open1 + shut0) / 2 + 0.6)
+	put({ n = "CruzOpenWords", s = "Block", y = G + 5.4, w = 3.2, h = 1.2, d = 0.1, ry = HALF_PI, c = "#000000", t = 1, text = "OPEN", font = "LuckiestGuy", tc = "#7cf29c", ts = "#0b3d1a", lod = "fine" }, fx - 0.42, (open1 + shut0) / 2 + 0.6)
+end
+
 -- A navigation buoy floating in the basin: a can (red) or a cone-topped (green) float, a band, a
 -- little cage with its light on top.
 local function buoy(out: { Piece }, u: number, v: number, red: boolean)
@@ -1155,6 +1328,8 @@ function Harbour.build(out: { Piece }, prop: Prop, winter: boolean)
 	harbourOffice(out, (-LOTS + B.u0) / 2, -10, winter)
 	-- The cold store at the quay's north end.
 	coldStore(out, -109, 120, winter)
+	-- Cruz Customs, Maya's garage, at the quay's north-west corner (the story missions, shared/Story).
+	cruzCustoms(out, winter)
 	do
 		-- An old ship's anchor on a stone plinth on the west quay, between the office and the hall.
 		local au, av = -LOTS + 22, 8

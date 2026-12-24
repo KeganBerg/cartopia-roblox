@@ -63,6 +63,10 @@ export type Crew = {
 	drillAt: P3,
 	bagAt: { P3 },
 	van: P3 & { r: number },
+	monitors: P3?, -- the Reserve's security screens (LOOP)
+	loopUntil: number, -- the cameras show a loop till then
+	seen: { [number]: number }, -- seconds each member's been in sight (the Reserve)
+	seenBy: string?, -- "guard" | "camera": what tripped the alarm early
 	wires: number, -- the panel's sockets' seed
 	hacked: boolean,
 	hackOpen: { [number]: number },
@@ -179,10 +183,7 @@ Server.carrying = carrying
 
 -- The bank a heist would hit now (the corner bank for "corner").
 function Server.bankFor(self: State, heist: string): any
-	if heist == "corner" then
-		return Heists.cornerBank(self.deps.now())
-	end
-	return nil
+	return Heists.site(heist, self.deps.now())
 end
 
 -- Why this player can't plan or join heist `heist` now (nil: they can).
@@ -224,7 +225,8 @@ function Server.tableInfo(self: State, uid: number, level: number): any
 		end
 		table.insert(list, {
 			id = d.id,
-			bank = if bank then bank.name else nil,
+			-- (The corner bank's shop; the Reserve is its own building, so its street instead.)
+			bank = if bank and bank.site == "reserve" then "Park Street" elseif bank then bank.name else nil,
 			nextBank = if d.id == "corner" then Heists.nextBank(t) else nil,
 			coins = take.coins,
 			xp = take.xp,
@@ -265,14 +267,14 @@ function Server.plan(self: State, uid: number, heist: string, name: string?): (C
 	self.nextId += 1
 	local now = self.deps.clock()
 	local d = Heists.BY_ID[heist]
-	local spots = Heists.spots(bank.w, d.bags)
+	local spots = Heists.spotsAt(bank, d.bags)
 	local function at(a: number, y: number, b: number): P3
 		local x, wy, z = Heists.toWorld(bank, a, y, b)
 		return { x = x, y = wy, z = z }
 	end
 	local bagAt = {}
 	for _, b in spots.bags do
-		table.insert(bagAt, at(b.a, 0.9, b.b))
+		table.insert(bagAt, at(b.a, (spots.floor or 0) + 0.9, b.b))
 	end
 	local bags = {}
 	for _ = 1, d.bags do
@@ -290,11 +292,15 @@ function Server.plan(self: State, uid: number, heist: string, name: string?): (C
 		alarm = false,
 		alarmedAt = 0,
 		bank = bank,
-		door = at(spots.door.a, 3, spots.door.b),
+		door = at(spots.door.a, (spots.door.y or 0) + 3, spots.door.b),
 		panel = at(spots.panel.a, spots.panel.y, spots.panel.b),
 		drillAt = at(spots.drill.a, spots.drill.y, spots.drill.b),
 		bagAt = bagAt,
 		van = { x = bank.cx, y = bank.cy, z = bank.cz, r = 22 },
+		monitors = if spots.monitors then at(spots.monitors.a, spots.monitors.y, spots.monitors.b) else nil,
+		loopUntil = 0,
+		seen = {},
+		seenBy = nil,
 		wires = (bank.seed * 31 + self.nextId * 7919) % 100003,
 		hacked = false,
 		hackOpen = {},
@@ -466,6 +472,18 @@ function Server.cool(self: State, uid: number, p: Pos): boolean
 	return true
 end
 
+-- LOOP at the Reserve's security screens: the cameras show a loop for a while (not once the
+-- alarm's gone). False if not here.
+function Server.loop(self: State, uid: number, p: Pos): boolean
+	local c = crewOf(self, uid)
+	local m = c and c.monitors
+	if not c or not m or not active(c, uid) or c.alarm or p.driving or dist(m, p.x, p.y, p.z) > Heists.NEAR then
+		return false
+	end
+	c.loopUntil = self.deps.clock() + Heists.LOOP_TIME
+	return true
+end
+
 -- Picks up bag k from the vault floor.
 function Server.grab(self: State, uid: number, k: number, p: Pos): boolean
 	local c = crewOf(self, uid)
@@ -558,6 +576,29 @@ function Server.step(self: State, dt: number, pos: { [number]: Pos }): { Event }
 			if k and p and p.driving then
 				c.bags[k] = { at = "vault" }
 				table.insert(events, { crew = c, what = "dropped", uid = uid, k = k })
+			end
+		end
+		-- The Reserve's guards and cameras: in sight too long, the alarm goes now.
+		if c.bank.site == "reserve" and not c.alarm then
+			local t = now - c.startedAt
+			local looped = now < c.loopUntil
+			for _, uid in c.members do
+				local p = pos[uid]
+				if p and active(c, uid) and not p.driving then
+					local a, l = Heists.blockOf(p.x, p.z)
+					local by = if p.y - c.bank.y < 12 then Heists.watched(t, a, l, looped) else nil
+					local was = c.seen[uid] or 0
+					if by then
+						c.seen[uid] = was + dt
+						if c.seen[uid] >= Heists.SEEN_TIME and now < c.alarmAt then
+							c.alarmAt = now
+							c.seenBy = by
+							table.insert(events, { crew = c, what = "spotted", uid = uid })
+						end
+					else
+						c.seen[uid] = math.max(0, was - dt * 2)
+					end
+				end
 			end
 		end
 		-- The alarm: when its clock runs out, or someone drives off from the bank.
@@ -766,6 +807,11 @@ function Server.view(self: State, uid: number): any
 		carrying = carrying(c, uid) ~= nil,
 		wanted = c.wanted[uid] == true,
 		out = c.out[uid],
+		site = c.bank.site,
+		t0 = c.startedAt,
+		loopUntil = if c.monitors then c.loopUntil else nil,
+		seen = if c.monitors then math.floor(math.min(1, (c.seen[uid] or 0) / Heists.SEEN_TIME) * 100 + 0.5) / 100 else nil,
+		seenBy = c.seenBy,
 	}
 end
 
@@ -816,7 +862,24 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 		return { x = p.X, y = p.Y, z = p.Z, driving = player:GetAttribute("Driving") == true }
 	end
 	local lastView: { [number]: string } = {}
+	-- The Meridian Reserve heist on every screen (client/ReserveHeist: the guards on their routes,
+	-- the cameras' sweep, the roll-up and vault doors, the sirens): the world's "ReserveHeist".
+	local lastSite: string? = nil
+	local function site(c: Crew)
+		if c.bank.site ~= "reserve" then
+			return
+		end
+		local raw = nil
+		if c.phase == "inside" then
+			raw = HttpService:JSONEncode({ id = c.id, t0 = c.startedAt, loop = c.loopUntil, hacked = c.hacked, vault = c.vault, alarm = c.alarm })
+		end
+		if raw ~= lastSite then
+			lastSite = raw
+			parent:SetAttribute("ReserveHeist", raw)
+		end
+	end
 	local function publish(c: Crew)
+		site(c)
 		for _, uid in c.members do
 			local player = playerOf(uid)
 			if player then
@@ -886,6 +949,15 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					publish(c)
 				end
 			end,
+			loop = function(player: Player)
+				local p = posOf(player)
+				if p and Server.loop(self, player.UserId, p) then
+					for _, m in c.members do
+						note(playerOf(m), "loop")
+					end
+					publish(c)
+				end
+			end,
 			getIn = function(player: Player)
 				if active(c, player.UserId) and not player:GetAttribute("Driving") and not carrying(c, player.UserId) then
 					Props.getIn(built[c.id], player, extra and extra.bestPI)
@@ -922,6 +994,10 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 						clearPlayer(player)
 						note(player, "disband")
 					end
+				end
+			elseif e.what == "spotted" then
+				for _, uid in c.members do
+					note(playerOf(uid), if c.seenBy == "camera" then "camera" else "guard")
 				end
 			elseif e.what == "jam" then
 				for _, uid in c.members do
@@ -973,6 +1049,10 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 					clearPlayer(player)
 				end
 			elseif e.what == "done" then
+				if c.bank.site == "reserve" and lastSite then
+					lastSite = nil
+					parent:SetAttribute("ReserveHeist", nil)
+				end
 				for _, uid in c.members do
 					local player = playerOf(uid)
 					if player then

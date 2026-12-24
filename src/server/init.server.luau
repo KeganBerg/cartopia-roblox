@@ -1966,6 +1966,17 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 	if tradeLock[player.UserId] then
 		return false, "busy"
 	end
+	-- A paint job in one of the story's own colours (Cruz Orange): the web's paintCar doesn't know
+	-- them (server/StoryPaint; open once its chapter's done).
+	if name == "paintCar" and (require(script.StoryPaint) :: any).ours(args[2]) then
+		local quests = require(ReplicatedStorage.Shared.SideQuests) :: any
+		local done, why = (require(script.StoryPaint) :: any).paint(towns, player.UserId, args[1], args[2], quests.decode(player:GetAttribute("SideQuests") :: any))
+		if done then
+			saveId(player.UserId)
+			push(player)
+		end
+		return done == true, why
+	end
 	local collecting = name == "collectAll" or name == "tapBuilding"
 	local coinsBefore = if collecting then (towns.states[player.UserId] or {}).coins else nil
 	local ran, result = pcall(towns.run, towns, player.UserId, name, table.unpack(args, 1, args.n))
@@ -2916,7 +2927,8 @@ do
 				warn(`[Cartopia] side quest car {prize.car} isn't in the game's cars`)
 			end
 			gameStore.setState(change)
-			if not prize.aura then
+			-- (A story chapter's prize has its own card: client/Popups/Story.)
+			if not prize.aura and not (quest.story and quest.prize) then
 				s.toast(`📜 {quest.name}: {Codes.describe(reward)}!`)
 			end
 		end)
@@ -2925,6 +2937,14 @@ do
 			local ev = (QuestHooks :: any).events
 			if ev then
 				pcall(ev.award, ev, userId, prize.trophy)
+			end
+		end
+		-- A story chapter's title (shared/Story: "Street Name", "King of Meridian"), worn like the
+		-- events' titles.
+		if prize.title and not bundleOnly then
+			local ev = (QuestHooks :: any).events
+			if ev then
+				pcall(ev.giveTitle, ev, userId, prize.title)
 			end
 		end
 		saveId(userId)
@@ -2944,6 +2964,8 @@ do
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
 	require(script.Phantom).start(remotes, sideQuests)
+	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
+	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
 	require(script.Bunker).start(remotes, sideQuests)
 	-- Gus's lost log pages round the sewer maze (server/SewerLog).

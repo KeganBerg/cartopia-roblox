@@ -61,6 +61,13 @@ local STATES = {
 	wires = "wires",
 	escaped = "escaped",
 	busted = "busted",
+	-- The Meridian Reserve (part 2): the plan card's tabs, the loop step, the loop clock, seen.
+	plan2 = "plan2",
+	rhack = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, t0 = now - 20, loopUntil = 0, seen = 0 }),
+	rloop = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, t0 = now - 40, loopUntil = 0, seen = 0 }),
+	rlooped = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, drill = true, progress = 0.3, heat = 0.2, t0 = now - 60, loopUntil = now + 34, seen = 0 }),
+	rseen = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, t0 = now - 50, loopUntil = 0, seen = 0.6 }),
+	rescaped = "rescaped",
 }
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
 local only = process.args[2]
@@ -89,6 +96,16 @@ for case, st in STATES do
 				heists = { { id = "corner", bank = "Rainbow Piggy Bank", nextBank = 1260, coins = 1200, xp = 80, gems = 0, wait = 0, locked = false, busy = false } },
 				lobbies = { { id = 7, heist = "corner", leader = "Sam", count = 2, max = 4, untilAt = now + 20 } },
 			})
+		elseif st == "plan2" then
+			HeistHud._planCard(ctx, {
+				heists = {
+					{ id = "corner", bank = "Rainbow Piggy Bank", nextBank = 1260, coins = 1200, xp = 80, gems = 0, wait = 0, locked = false, busy = false },
+					{ id = "reserve", bank = "Park Street", coins = 4000, xp = 160, gems = 5, wait = 0, locked = false, busy = false },
+				},
+				lobbies = {},
+			}, 2)
+		elseif st == "rescaped" then
+			HeistHud._prizeCard(ctx, { heist = "reserve", bags = 10, total = 10, coins = 4000, xp = 160, gems = 5, crew = 4, escaped = true }, function() end)
 		elseif st == "wires" then
 			HeistHud._wiresCard(ctx, 4711)
 		elseif st == "escaped" then
