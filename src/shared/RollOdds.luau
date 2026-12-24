@@ -151,6 +151,7 @@ RollOdds.AURA_NAMES = {
 	staticfield = "Static",
 	lamplight = "Lamplight",
 	taillights = "Tail Lights",
+	wayfinder = "Wayfinder",
 }
 
 -- The machine's three kinds of roll.
@@ -290,6 +291,8 @@ RollOdds.SECRET_AURAS = {
 	-- The Daily Treasure Hunt's (shared/TreasureHunt.MILESTONES: 25 chests found; Kegan approved
 	-- 2026-12-23, "Build it as planned": x1.5).
 	{ id = "golddust", name = "Gold Dust", x = 0, color = "#ffcf4a", luck = 1.5, secret = true, cars = { "golddust" } },
+	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
+	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }
 
 -- A duplicate pays back this share of the car's price (coins; gems for a car sold for gems).

@@ -566,6 +566,35 @@ Auras.LOOKS = {
 		},
 		trail = { width = 3.4, life = 1.2, colors = { "#ffffff", "#9fd3ff", "#ffd54f" } },
 	},
+	-- The Explorer's Book's (shared/ExplorerBook BOOK, Kegan's OK 2026-12-23: x2 luck while worn):
+	-- Wayfinder. A brass compass rose turning slowly at your feet, its four points glowing on your
+	-- head, gold map-dust twinkling round you and two teal routes looping round like lines drawn
+	-- on a chart.
+	wayfinder = {
+		colors = { "#fff3c4", "#3fd0c9", "#7a5a1e" },
+		blurb = "Wayfinder: a brass compass rose turning at your feet, gold map-dust and teal routes round you",
+		icon = STAR,
+		emit = {
+			{ at = V(0, 0.3, 0), tex = GLOW, rate = 2, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 5.5, 7 }, light = 0.5, colors = { "#ffe082", "#3fd0c9" }, locked = true },
+			-- The rose itself: a slow-turning star of light lying flat under you.
+			{ at = V(0, FEET + 0.12, 0), tex = STAR, rate = 1.2, life = { 1.8, 2.2 }, speed = { 0.01, 0.01 }, size = { 5.2, 5.6 }, light = 0.75, colors = { "#fff3c4", "#e3b54a" }, locked = true, flat = true, spin = 12 },
+			-- Gold map-dust, drifting up and twinkling.
+			{ at = V(0, -0.6, 0), tex = STAR, rate = 6, life = { 1.2, 1.8 }, speed = { 0.4, 1 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffd54f" } },
+			flatRing(FEET + 0.06, 2.8, { "#fff3c4", "#c9962e" }, 0.9),
+			disc({ "#3fd0c9" }, 8, 0.45),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3.1, width = 0.22, colors = { "#fff3c4", "#7a5a1e" }, spin = 0.2 },
+			{ y = FEET + 0.05, r = 1.9, width = 0.12, colors = { "#3fd0c9", "#e3b54a" }, spin = -0.35 },
+		},
+		crown = { n = 4, r = 0.8, colors = { "#fff3c4", "#3fd0c9" } },
+		orbits = {
+			{ n = 2, r = 2.6, y = 0.4, speed = 0.55, tilt = 16, emit = comet({ "#e6fffd", "#3fd0c9" }, 0.8, 0.9) },
+			{ n = 1, r = 2.1, y = -0.8, speed = -0.7, tilt = -12, emit = comet({ "#fff3c4", "#ffd54f" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 70, width = 1.2, colors = { "#fff3c4", "#3fd0c9" } } },
+		trail = { width = 3.4, life = 1.3, colors = { "#fff3c4", "#3fd0c9", "#7a5a1e" } },
+	},
 	-- The weekly events' auras (shared/EventDefs, server/Events): each week's theme gives its own
 	-- at 1,500 points. Never rolled.
 	-- Hollow Pines Funland's prize (shared/RollOdds.SECRET_AURAS: x2 luck while worn): a ring of

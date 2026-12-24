@@ -44,6 +44,7 @@ SecretPrize.EMOJI = {
 	wisp = "🕯️",
 	lamplight = "🏮",
 	taillights = "🏁",
+	wayfinder = "🧭",
 	towncrown = "👑",
 	ev_fireworks = "🎆",
 	golddust = "💰",
