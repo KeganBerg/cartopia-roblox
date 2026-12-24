@@ -428,6 +428,13 @@ local function make(p: any): BasePart
 	return part
 end
 
+-- (client/Depths builds its floors with the same parts, flames and flickering lights.)
+Catacombs.make = make
+Catacombs.flickers = flickers
+function Catacombs.setLowFx(low: boolean)
+	lowFx = low
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Each level's light: no sun this deep, the torches and candles doing the lighting.
 
@@ -1616,9 +1623,14 @@ function Catacombs.start()
 			gate(Sewer.inside(p.X, p.Y - 3, p.Z) and (p.X - g.x) ^ 2 + (p.Z - g.z) ^ 2 < GATE_NEAR * GATE_NEAR)
 			-- The levels.
 			local level = Cata.levelAt(p.X, p.Y, p.Z, here)
+			-- (Down in the Endless Depths, under level 4: client/Depths has the light and the floors.)
+			local inDepths = player:GetAttribute("InDepths") == true
+			if inDepths then
+				level = nil
+			end
 			-- (Still deep under the sewer but outside every level's box, a fall or a squeeze past
 			-- a wall: stay on the level you were on, its light and its floors, never the open sky.)
-			if level == nil and here ~= nil and p.Y < Cata.LEVELS[1].y + 20 then
+			if level == nil and here ~= nil and p.Y < Cata.LEVELS[1].y + 20 and not inDepths then
 				level = here
 			end
 			if level then

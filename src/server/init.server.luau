@@ -2941,6 +2941,59 @@ do
 	require(script.Skyframe).start(remotes, sideQuests)
 	-- Hollow Pines Funland's chest in the turning Big Wheel's gold car (server/ParkChest).
 	require(script.ParkChest).start(remotes, sideQuests)
+	-- The Endless Depths under the Catacombs' Hell Gate (server/Depths, shared/Depths): open to the
+	-- Lord of the Catacombs (cata4 done); floor coins, chests, urns.
+	do
+		local RollOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RollOdds")) :: any
+		local skins = {}
+		for _, t in RollOdds.SKIN_TIERS do
+			skins[t.id] = t.cars
+		end
+		local cata4 = 0
+		for _, q in list.LIST or {} do
+			if q.id == "cata4" then
+				cata4 = #q.steps
+			end
+		end
+		require(script.Depths).start(remotes, {
+			unlocked = function(userId: number): boolean
+				local p = sideQuests.progress[userId]
+				return p ~= nil and cata4 > 0 and (p.cata4 or 0) >= cata4
+			end,
+			pay = function(userId: number, coins: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				towns:_with(userId, function(s: any)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = 0, seq = 0 })
+				end)
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return true
+			end,
+			give = function(userId: number, loot: any): boolean
+				local r = (QuestHooks :: any).rolls
+				if not r or not r:has(userId) then
+					return false
+				end
+				if loot.potion then
+					return r:give(userId, loot.potion, 1)
+				elseif loot.aura then
+					return r:grantAura(userId, loot.aura)
+				elseif loot.skin then
+					return r.mods.grantSkin(userId, loot.skin, loot.skinTier) ~= nil
+				end
+				return false
+			end,
+			skins = skins,
+			week = function(): string
+				return (require(Game.data) :: any).weekKey(os.time() * 1000)
+			end,
+		})
+	end
 end
 
 -- Campaign bosses' cars for sale once beaten (server/RivalCars, shared/RaceUnlocks).
