@@ -210,7 +210,7 @@ end
 do
 	local x, y, z = Cata.W(4, 322.5, 12, 138.5)
 	Depths.SEAL = { x = x, y = y, z = z }
-	local bx, by, bz = Cata.W(4, 326.5, 12, 147)
+	local bx, by, bz = Cata.W(4, 326.5, 12, 145)
 	Depths.VAULT_BACK = { x = bx, y = by + 3, z = bz, yaw = math.atan2(-(x - bx), -(z - bz)) + math.pi }
 	-- The Deepest Floor board: on the wall behind the seal, facing into the vault.
 	-- (x 317: the gate's own rock stands a stud into the room there.)
