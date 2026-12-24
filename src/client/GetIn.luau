@@ -1297,6 +1297,16 @@ function GetIn.start()
 	player:GetAttributeChangedSignal("FullScreenUi"):Connect(function()
 		paintButtons()
 	end)
+	-- An island rental (server/IslandRentals) took the place of the car they got in: getting out
+	-- of it parks nothing, and nothing goes back to the traffic.
+	player:GetAttributeChangedSignal("Rental"):Connect(function()
+		if player:GetAttribute("Rental") ~= nil and riding then
+			source(riding).give(riding)
+			riding = nil
+			ridingColor = nil
+			changed()
+		end
+	end)
 	player:GetAttributeChangedSignal("Driving"):Connect(function()
 		if not driving() then
 			buttonOn = false

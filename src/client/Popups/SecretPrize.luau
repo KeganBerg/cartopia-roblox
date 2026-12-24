@@ -45,6 +45,7 @@ SecretPrize.EMOJI = {
 	lamplight = "🏮",
 	taillights = "🏁",
 	abyssal = "🕳️",
+	undertow = "🌊",
 	deepglow = "🔦",
 	eventhorizon = "🌌",
 	wayfinder = "🧭",

@@ -57,6 +57,7 @@ local CLASS_OF_BODY = {
     abysswraith = "super",
     endless = "super",
     kingsway = "sport",
+    hayloft = "muscle",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

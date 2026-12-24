@@ -195,7 +195,7 @@ local function colours(terrain: Terrain)
 	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromHex("#5a3326"))
 end
 
-function IslandServer.start(remotes: Instance, opts: { place: (Player, CFrame) -> boolean, busy: (Player) -> boolean })
+function IslandServer.start(remotes: Instance, opts: { place: (Player, CFrame) -> boolean, busy: (Player) -> boolean, unrent: ((Player) -> ())? })
 	local terrain = workspace.Terrain
 	colours(terrain)
 	-- The ground, in the background (Port Sol's first, so it's in long before anyone sails).
@@ -254,6 +254,10 @@ function IslandServer.start(remotes: Instance, opts: { place: (Player, CFrame) -
 				return nil, "can't drive here"
 			end
 		else
+			-- (An island rental stays on the island: home in their own car.)
+			if opts.unrent then
+				pcall(opts.unrent, player)
+			end
 			local a = Ferry.meridianArrive()
 			local at = Vector3.new(a.x, a.y, a.z)
 			if not opts.place(player, CFrame.lookAt(at, at + Vector3.new(a.dx, 0, a.dz))) then

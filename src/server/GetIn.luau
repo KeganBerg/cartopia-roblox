@@ -146,6 +146,12 @@ function GetIn.riding(player: Player): string?
 	return riding[player]
 end
 
+-- They're no longer in a car they got in by uid (an island rental took its place: server/
+-- IslandRentals), so getting out parks nothing.
+function GetIn.forget(player: Player)
+	riding[player] = nil
+end
+
 -- The car they're driving built again (a new paint job from a prize: shared/Story's Cruz Orange),
 -- when it's still that car.
 function GetIn.rebuild(player: Player, car: any)

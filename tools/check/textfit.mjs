@@ -259,7 +259,7 @@ export const MENUS = [
 ]
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
-export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards']
+export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace']
 
 // --menus: builds the pictures itself (two emulator runs side by side, a laptop at 1280x800 and a
 // phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.

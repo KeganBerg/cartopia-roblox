@@ -79,6 +79,7 @@ export type Mods = {
 	-- (false if they haven't enough).
 	pay: ((userId: number, coins: number, gems: number) -> boolean)?,
 	spend: ((userId: number, gems: number) -> boolean)?,
+	grantSkin: ((userId: number, skin: string) -> boolean)?, -- a paint skin into their garage
 }
 
 type Test = {
@@ -949,12 +950,15 @@ Server.WEEK_GEMS = 50 -- gems for Track of the Week
 Server.SLOTS_GEMS = 100 -- gems for three more slots
 
 -- An owed record as stored, checked: c coins and g gems waiting, day and dc (coins earned that
--- day), n races by others, wk the weeks won ({ week number }).
+-- day), n races by others, wk the weeks won ({ week number }), bp true once the Blueprint wrap
+-- (WRAP_AT races) is in their garage.
+Server.WRAP_SKIN = "blueprint"
 function Server.cleanOwed(raw: any): any
-	local o = { c = 0, g = 0, day = 0, dc = 0, n = 0, wk = {} }
+	local o = { c = 0, g = 0, day = 0, dc = 0, n = 0, wk = {}, bp = false }
 	if type(raw) ~= "table" then
 		return o
 	end
+	o.bp = raw.bp == true
 	for _, k in { "c", "g", "day", "dc", "n" } do
 		local v = raw[k]
 		if type(v) == "number" and v >= 0 and v % 1 == 0 then
@@ -1002,17 +1006,29 @@ function Server.claim(self: Server, userId: number): any
 	if not pay then
 		return nil
 	end
-	local took = { coins = 0, gems = 0 }
+	local took = { coins = 0, gems = 0, wrap = false }
+	local grant = self.mods.grantSkin
 	local o = Server.owe(self, userId, function(o: any): boolean?
 		took.coins, took.gems = o.c, o.g
-		if o.c == 0 and o.g == 0 then
+		-- (The Blueprint wrap at WRAP_AT races, given once.)
+		took.wrap = grant ~= nil and o.n >= Server.WRAP_AT and not o.bp
+		if o.c == 0 and o.g == 0 and not took.wrap then
 			return true
 		end
 		o.c, o.g = 0, 0
+		if took.wrap then
+			o.bp = true
+		end
 		return nil
 	end)
 	if not o then
 		return nil
+	end
+	if took.wrap and not (grant :: any)(userId, Server.WRAP_SKIN) then
+		took.wrap = false
+		Server.owe(self, userId, function(o2: any)
+			o2.bp = false
+		end)
 	end
 	if took.coins > 0 or took.gems > 0 then
 		if not pay(userId, took.coins, took.gems) then
@@ -1143,6 +1159,7 @@ export type RobloxMods = {
 	busy: (player: Player) -> boolean, -- in a race or a heist: no builder now
 	pay: ((userId: number, coins: number, gems: number) -> boolean)?, -- into their game (part 3)
 	spend: ((userId: number, gems: number) -> boolean)?, -- gems out (false: not enough)
+	grantSkin: ((userId: number, skin: string) -> boolean)?, -- the Blueprint wrap (part 3)
 }
 
 function Server.start(mods: RobloxMods): Server
@@ -1511,6 +1528,9 @@ function Server.start(mods: RobloxMods): Server
 		local got = self:claim(player.UserId)
 		if got and (got.coins > 0 or got.gems > 0) then
 			send(player, { op = "earned", coins = got.coins, gems = got.gems })
+		end
+		if got and got.wrap then
+			send(player, { op = "wrap", skin = Server.WRAP_SKIN })
 		end
 		showTitle(player, self:title(player.UserId))
 	end

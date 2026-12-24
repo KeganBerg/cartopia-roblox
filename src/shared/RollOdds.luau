@@ -150,6 +150,7 @@ RollOdds.AURA_NAMES = {
 	towncrown = "Town Crown",
 	carnival = "Carnival Lights",
 	tidecaller = "Tidecaller",
+	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
 	abyssal = "Abyssal",
@@ -285,6 +286,9 @@ RollOdds.SECRET_AURAS = {
 	{ id = "carnival", name = "Carnival Lights", x = 0, color = "#ffcf3a", luck = 2, secret = true, cars = { "carnival" } }, -- Hollow Pines Funland
 	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
 	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },
+	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
+	-- approved x1.5 with the fishing plan, 2026-12-24).
+	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },
 	-- The Midnight Museum's (Kegan approved 2026-12-18, "Build it as proposed": x1.85).
 	{ id = "moonlight", name = "Moonlight", x = 0, color = "#b7c9ff", luck = 1.85, secret = true, cars = { "moonlight" } },
 	-- The Phantom of the Highway's (Kegan approved 2026-12-18, "Build it as proposed": x1.75).

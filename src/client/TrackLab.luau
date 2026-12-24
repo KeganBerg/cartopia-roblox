@@ -1579,12 +1579,33 @@ local function onMessage(msg: any)
 			Sfx.stunt.perfect()
 			hudToast(`🛠️ YOUR TRACKS EARNED {table.concat(bits, "  ")}`)
 		end
+	elseif msg.op == "wrap" and type(msg.skin) == "string" then
+		-- 1,000 races on your tracks: the Blueprint wrap, its own swatch on the badge card
+		-- (server/TrackLab claim), now in the garage's Paint tab.
+		TrackLab.showWrap(msg.skin)
 	elseif msg.op == "shared" then
 		Sfx.stunt.perfect()
 		TrackLab.say(`📤 CODE {msg.code}: anyone can race it now`)
 	elseif msg.op == "closed" then
 		isOpen = false
 	end
+end
+
+-- The Blueprint wrap card (Popups/RankUp's badge card, the track theme), over the HUD.
+function TrackLab.showWrap(skin: string)
+	local pg = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	if not hud then
+		return
+	end
+	local RankUp = require(script.Parent.Popups.RankUp) :: any
+	RankUp.show({ gui = hud }, {
+		head = "WRAP UNLOCKED!",
+		theme = "track",
+		big = "1,000",
+		ribbon = "RACES ON YOUR TRACKS",
+		skin = skin,
+	}, function() end)
 end
 
 -- For the preview harness (tools/emulate/tracklab-builder.luau): a server message, the camera step,

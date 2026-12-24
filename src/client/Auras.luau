@@ -1114,6 +1114,36 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } } },
 		trail = { width = 4.2, life = 1.5, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } },
 	},
+	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
+	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
+	-- tilted rings of current, a column of sea light.
+	undertow = {
+		colors = { "#dff6ff", "#1f8fd6", "#06223d" },
+		blurb = "Undertow: a deep current turning round you, bubbles and silver fish swept up in it",
+		icon = DROP,
+		emit = {
+			-- Bubbles rising off the whirl, slow and wobbly.
+			{ at = V(0, FEET + 0.3, 0), tex = BUBBLE, rate = 12, life = { 1.6, 2.4 }, speed = { 1, 2.2 }, spread = 30, size = { 0.4, 0.18 }, accel = V(0, 1.6, 0), light = 0.6, colors = { "#ffffff", "#7fc8f0" } },
+			-- The whirl itself: a dark turning pool under you.
+			{ at = V(0, FEET + 0.08, 0), tex = WISP, rate = 2, life = { 1.4, 1.8 }, speed = { 0.01, 0.01 }, size = { 7, 9 }, light = 0.35, colors = { "#1f8fd6", "#06223d" }, locked = true, flat = true, spin = 300 },
+			-- Silver glints (small fish caught in the current).
+			{ at = V(0, 0, 0), tex = STAR, rate = 5, life = { 0.7, 1.1 }, speed = { 0.4, 1.2 }, spread = 180, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#bfe6ff" } },
+			flatRing(FEET + 0.06, 3.2, { "#dff6ff", "#1f8fd6" }, 0.8),
+			disc({ "#1f8fd6" }, 9, 0.75),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3.2, width = 0.4, colors = { "#dff6ff", "#06223d" }, spin = 1.4 },
+			{ y = -0.8, r = 2.7, width = 0.18, colors = { "#7fc8f0", "#1f8fd6" }, tilt = 18, spin = 1.8 },
+			{ y = 0.9, r = 2.3, width = 0.14, colors = { "#dff6ff", "#1f8fd6" }, tilt = -18, spin = -2.1 },
+		},
+		orbits = {
+			-- The current sweeping up round you.
+			{ n = 4, r = 2.9, y = -1.8, speed = 1.6, tilt = 14, emit = comet({ "#dff6ff", "#1f8fd6" }, 0.8, 0.9) },
+			{ n = 3, r = 2.1, y = 1, speed = 2, tilt = -14, emit = comet({ "#ffffff", "#7fc8f0" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#dff6ff", "#1f8fd6", "#06223d" } } },
+		trail = { width = 4, life = 1.4, colors = { "#dff6ff", "#1f8fd6", "#06223d" } },
+	},
 	-- The Keeper's Pipes' (Gus's lamp, shared/SideQuests "gus"): Lamplight. A warm keeper's lamp
 	-- glowing round you, embers drifting up off its wick, steam curling at your feet from the old
 	-- mains, moths of light circling, a brass ring underfoot.

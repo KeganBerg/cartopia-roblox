@@ -3330,6 +3330,22 @@ ____exports.CARS = {
         skill = "slipstream",
         likes = {"hq", "club", "glasstower"},
         colors = {"#2a1238", "#111114", "#c0c4cc"}
+    },
+    {
+        id = "hayloft",
+        name = "Hayloft Special",
+        body = "hayloft",
+        price = 550000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 132,
+        grip = 116,
+        weight = 36,
+        skill = "smooth",
+        likes = {"diner", "motel", "garage"},
+        colors = {"#8e1b1b", "#1f3d2b", "#f2e6c9"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
@@ -6855,6 +6871,15 @@ ____exports.SKINS = {
         blurb = "Courier rank 7 prize: racing stripes over amber speed streaks",
         unlock = {event = "courier"},
         swatch = "linear-gradient(90deg, transparent 0 34%, #c8160f 34% 37%, #f6efe0 37% 46%, transparent 46% 54%, #f6efe0 54% 63%, #c8160f 63% 66%, transparent 66%), repeating-linear-gradient(0deg, #ffa024 0 1px, transparent 1px 7px), #b71c1c"
+    },
+    {
+        id = "blueprint",
+        n = 42,
+        name = "Blueprint",
+        tier = "epic",
+        blurb = "Track Lab prize: 1,000 races on your tracks",
+        unlock = {event = "tracks"},
+        swatch = "linear-gradient(0deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, linear-gradient(90deg, transparent 47%, #cfe0ff 47% 53%, transparent 53%) 0 0 / 12px 12px, #10307a"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

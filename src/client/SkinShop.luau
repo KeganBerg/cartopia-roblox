@@ -33,6 +33,9 @@ local function source(d: any): { Kit.Item }
 	elseif u.event == "taxi" or u.event == "courier" then
 		-- (The taxi and courier shifts' rank 7 prizes, tools/jobskins.)
 		return { { kind = "lock", text = if u.event == "taxi" then "Taxi 7" else "Courier 7" } }
+	elseif u.event == "tracks" then
+		-- (The Track Lab's prize for 1,000 races on your tracks, server/TrackLab.)
+		return { { kind = "lock", text = "Track Lab" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end
