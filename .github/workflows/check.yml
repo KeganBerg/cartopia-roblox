@@ -6,7 +6,9 @@
 # (tools/check/signtext.mjs), furniture in shops and tower floors turned away from the people
 # using it or signs hidden behind things (tools/check/facing.mjs), menu and pop-up text touching
 # or crossing its card's edge or sitting off the middle of its button (tools/check/textfit.mjs),
-# and the tests.
+# props left as one plain placeholder box or places that lost detail (tools/check/assetdetail.mjs),
+# and the tests, with a coverage check that every game module a test can run has one
+# (tools/check/coverage.mjs).
 name: Check
 
 on:
@@ -44,6 +46,11 @@ jobs:
       - name: Asset audit (floating, flickering, hidden pieces in every place)
         run: node tools/check/assetfit.mjs
 
+      # Reads the places assetfit just dumped: no prop may be a bare placeholder box, and no place
+      # may lose detail (pieces per object, materials, colours) against its baseline.
+      - name: Asset detail (no placeholder props, no place loses detail)
+        run: node tools/check/assetdetail.mjs
+
       # Every menu, tab and pop-up card pictured on a laptop and a phone, each label measured with
       # Roblox's own font numbers against its card, button or pill (tools/check/textfit.mjs).
       - name: Text inside its cards (every menu and pop-up, laptop and phone)
@@ -55,4 +62,7 @@ jobs:
         run: node tools/check/slow-patterns.mjs
 
       - name: Test
-        run: luau tests/run.luau
+        run: luau --coverage tests/run.luau
+
+      - name: Test coverage (every game module a test can run has one)
+        run: node tools/check/coverage.mjs

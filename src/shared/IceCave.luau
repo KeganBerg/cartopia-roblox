@@ -33,6 +33,7 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local PropDetail = shared("PropDetail")
 
 local IceCave = {}
 
@@ -627,6 +628,16 @@ local function put(list: { Piece }, f: Frame?, n: string, s: string, lx: number,
 	return p
 end
 
+-- A wooden crate at (lx, ly, lz) in frame f (its middle there), turned r: planks, corner posts and
+-- braces (shared/PropDetail).
+local function crate(list: { Piece }, f: Frame?, lx: number, ly: number, lz: number, r: Mat, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+	put(list, f, "Crate", "Block", lx, ly, lz, r, w, h, d, c, "WoodPlanks", o)
+	for _, t in PropDetail.crate(w, h, d) do
+		local ax, ay, az = apply(r, t.x, t.y, t.z)
+		put(list, f, t.n, "Block", lx + ax, ly + ay, lz + az, if t.rz ~= 0 then mul(r, rotZ(t.rz)) else r, t.w, t.h, t.d, PropDetail.POST, "Wood", { fine = true })
+	end
+end
+
 -- A frame at a world point.
 local function frame(x: number, y: number, z: number, r: Mat?): Frame
 	return { x = x, y = y, z = z, r = r or ID }
@@ -1004,7 +1015,7 @@ local function buildCave(): { Piece }
 		end
 		-- Explorer's notes: a crate, a lantern, a journal on a stand.
 		local cx, cy, cz = W(h.x + 18, 0, h.z + 12)
-		put(list, nil, "Crate", "Block", cx, cy + 1.5, cz, rotY(0.3), 4, 3, 3, "#8a5a33", "WoodPlanks", { solid = true })
+		crate(list, nil, cx, cy + 1.5, cz, rotY(0.3), 4, 3, 3, "#8a5a33", { solid = true })
 		lantern(list, nil, cx, cy + 3.6, cz, rotY(0.3), 1, { colour = "#ffb04a", range = 18, brightness = 1.5 })
 		put(list, nil, "Stand", "Block", cx - 5, cy + 2, cz - 2, rotY(0.6), 0.5, 4, 0.5, "#6b4426", "Wood", { solid = true })
 		-- (A wooden board leaning back on its stand, its face turned to where you arrive.)
@@ -1471,7 +1482,7 @@ local function buildCave(): { Piece }
 				put(list, post, "Sign", "Block", -6, 5.6, 4.35, rotY(math.pi), 6.6, 2.4, 0.4, "#9a6a3c", "WoodPlanks", { text = "THE ABYSS", textFace = "Front", tc = "#2a1708" })
 				put(list, post, "Sign", "Block", -6, 3.4, 4.35, ypr(math.pi, 0, 0.05), 5.4, 1.5, 0.35, "#8a5a33", "WoodPlanks", { text = "DON'T FALL ☠", textFace = "Front", tc = "#2a1708" })
 				lantern(list, post, 8, 0.6, 3, ID, 1, { colour = "#ffb04a", range = 20, brightness = 1.4 })
-				put(list, post, "Crate", "Block", 8, 0.6, 5, rotY(0.4), 2.4, 1.2, 1.8, "#8a5a33", "WoodPlanks", {})
+				crate(list, post, 8, 0.6, 5, rotY(0.4), 2.4, 1.2, 1.8, "#8a5a33", {})
 				-- A frayed rope hanging over the edge: someone didn't make it.
 				put(list, post, "Rope", "Cylinder", 2, -4, -7.6, rotZ(math.pi / 2), 9, 0.3, 0.3, "#b08a55", "Fabric", {})
 				put(list, post, "Stake", "Cylinder", 2, 0.5, -6.8, rotZ(math.pi / 2), 1.4, 0.5, 0.5, "#6b4426", "Wood", {})
