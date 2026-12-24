@@ -177,7 +177,7 @@ local function pickaxe(out: { Piece }, f: Frame, a: number)
 	end
 end
 
-local Crystal: { [string]: any } = { level = 2, deck = "#7268b4", deckM = "Glass", beam = "#4e3a28", beamM = "WoodPlanks", fill = 1.15 }
+local Crystal: { [string]: any } = { level = 2, deck = "#7268b4", deckM = "Glass", beam = "#4e3a28", beamM = "WoodPlanks", fill = 0.85 }
 
 -- A lamp: an iron claw on the wall holding a glowing crystal.
 function Crystal.sconce(out: { Piece }, f: Frame, a: number, y: number)
@@ -385,7 +385,7 @@ local function mushroom(out: { Piece }, x: number, y: number, z: number, m: Mat,
 	putIn(out, x, y, z, m, "StalkBulb", "Ball", 0, sw * 0.4, 0, sw * 1.9, sw * 1.6, sw * 1.9, STALK_DARK, "SmoothPlastic", { fine = kind ~= "giant" })
 	-- The underside: a paler rim, the gills glowing under it.
 	disc("CapRim", h * 0.92 - ch * 0.02, ch * 0.16, w * 0.93, hue.edge, "SmoothPlastic", {})
-	disc("Gills", h * 0.92 - ch * 0.12, ch * 0.08, w * 0.8, hue.glow, "Neon", { t = 0.15, light = if light then { colour = hue.glow, range = light, brightness = 0.9 } else nil })
+	disc("Gills", h * 0.92 - ch * 0.12, ch * 0.08, w * 0.8, hue.glow, "Neon", { t = 0.15, light = if light then { colour = hue.glow, range = light, brightness = 0.6 } else nil })
 	if kind == "giant" then
 		for k = 0, 3 do
 			putIn(out, x, y, z, m, "Gill", "Block", 0, h * 0.92 - ch * 0.19, 0, w * 0.76, ch * 0.08, w * 0.02, STALK, "SmoothPlastic", { fine = true }, k * math.pi / 4)
@@ -1347,7 +1347,7 @@ local function orrery(out: { Piece }, x: number, y: number, z: number, s: number
 	end
 end
 
-local Void: { [string]: any } = { level = 2, open = true, deck = "#4f4872", deckM = "Slate", beam = "#3a3456", beamM = "Slate", fill = 1.3 }
+local Void: { [string]: any } = { level = 2, open = true, deck = "#4f4872", deckM = "Slate", beam = "#3a3456", beamM = "Slate", fill = 0.65 }
 
 -- A lamp: a star caught in a brass claw on the broken wall.
 function Void.sconce(out: { Piece }, f: Frame, a: number, y: number)
