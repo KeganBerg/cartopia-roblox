@@ -1343,13 +1343,13 @@ function Look.board(out: { Piece })
 			put(out, f, "BoardRivet", "Ball", e * (w / 2 + 0.35), cy + v * (h / 2 + 0.35), 0.82, 0.3, 0.3, 0.2, "#7a736a", "Metal", { fine = true })
 		end
 		put(out, f, "BoardBand", "Block", e * (w / 2 + 0.35), cy, 0.38, 0.8, 0.45, 0.76, "#2c2a28", "Metal", { fine = true })
-		-- The candles: an iron arm, a drip dish, three candles burning.
+		-- The candles, under its corners so they never stand in front of the words: an iron arm, a drip dish, three candles burning.
 		local cx = e * (w / 2 + 0.35)
-		put(out, f, "CandleArm", "Block", cx, cy - 2.3, 1.15, 0.18, 0.18, 1.1, "#24211e", "Metal", {})
-		put(out, f, "CandleDish", "Cylinder", cx, cy - 2.15, 1.6, 0.14, 1.1, 1.1, "#2c2a28", "Metal", { rz = HALF_PI })
+		put(out, f, "CandleArm", "Block", cx, cy - 4.35, 1.15, 0.18, 0.18, 1.1, "#24211e", "Metal", {})
+		put(out, f, "CandleDish", "Cylinder", cx, cy - 4.2, 1.6, 0.14, 1.1, 1.1, "#2c2a28", "Metal", { rz = HALF_PI })
 		for k, c in { { 0, 0, 0.9 }, { -0.3, 0.15, 0.6 }, { 0.28, 0.18, 0.45 } } do
-			put(out, f, "Candle", "Cylinder", cx + c[1], cy - 2.08 + c[3] / 2, 1.6 + c[2], c[3], 0.24, 0.24, "#d8cba8", "SmoothPlastic", { rz = HALF_PI, fine = k > 1 })
-			put(out, f, "CandleFlame", "Ball", cx + c[1], cy - 2 + c[3] + 0.12, 1.6 + c[2], 0.14, 0.28, 0.14, "#ffc46b", "Neon", { fine = k > 1, light = if k == 1 then { colour = "#ffb060", range = 9, brightness = 0.7 } else nil })
+			put(out, f, "Candle", "Cylinder", cx + c[1], cy - 4.13 + c[3] / 2, 1.6 + c[2], c[3], 0.24, 0.24, "#d8cba8", "SmoothPlastic", { rz = HALF_PI, fine = k > 1 })
+			put(out, f, "CandleFlame", "Ball", cx + c[1], cy - 4.05 + c[3] + 0.12, 1.6 + c[2], 0.14, 0.28, 0.14, "#ffc46b", "Neon", { fine = k > 1, light = if k == 1 then { colour = "#ffb060", range = 9, brightness = 0.7 } else nil })
 		end
 	end
 	Cata.skull(out, f, 0, cy + h / 2 + 0.95, 0.75, 1.3, BONE_OLD, 0, false)

@@ -793,7 +793,6 @@ function Depths.start()
 		-- Out of the Depths, back to the vault.
 		local function leave()
 			busy = true
-			clearFloor()
 			setLantern(false)
 			Cards.hideRun()
 			player:SetAttribute("InDepths", nil)
@@ -810,6 +809,8 @@ function Depths.start()
 					CheckpointWarp.place(character, CFrame.new(v.x, v.y, v.z) * CFrame.Angles(0, v.yaw, 0), nil, 4)
 				end
 			end
+			-- (Only now, with you back up: taken down first, you dropped through it.)
+			clearFloor()
 			busy = false
 		end
 

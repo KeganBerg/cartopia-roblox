@@ -146,6 +146,7 @@ export type Spec = {
 	accent: string?,
 	hero: string?,
 	heroName: string?,
+	plain: boolean?, -- pictures and amounts only: no name tag, no PI tag, no words under a picture
 }
 local function card(ctx: any, prize: Spec, done: () -> ())
 	local coins, gems = prize.coins, prize.gems
@@ -226,13 +227,15 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 	outlined(banner, head, 42, { Name = "Title", Size = UDim2.fromScale(1, 1), ZIndex = 7 })
 
 	-- The secret's name on a dark tag under the banner.
-	local qn = string.upper(prize.name)
-	local qw = math.min(W - 120, Ui.textWidth(qn, 20) + 56)
-	local tag = Ui.new("Frame", { Name = "Quest", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(qw, 34), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = face }, {
-		Ui.corner(17),
-		Ui.gradient("#2a3350", "#161c30"),
-	})
-	outlined(tag, qn, 20, { Name = "QuestName", TextColor3 = accent:Lerp(Ui.WHITE, 0.35), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+	if not prize.plain then
+		local qn = string.upper(prize.name)
+		local qw = math.min(W - 120, Ui.textWidth(qn, 20) + 56)
+		local tag = Ui.new("Frame", { Name = "Quest", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(qw, 34), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 5, Parent = face }, {
+			Ui.corner(17),
+			Ui.gradient("#2a3350", "#161c30"),
+		})
+		outlined(tag, qn, 20, { Name = "QuestName", TextColor3 = accent:Lerp(Ui.WHITE, 0.35), Size = UDim2.fromScale(1, 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+	end
 
 	-- The car itself, its real model, big in the middle of the glow.
 	local carBox = Ui.new("Frame", { Name = "Car", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 82), Size = UDim2.fromOffset(CAR_W, CAR_H), BackgroundTransparency = 1, ZIndex = 4, Parent = face })
@@ -260,18 +263,20 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		end
 		local nw = Ui.textWidth(name, nameSize)
 		local pw = Ui.textWidth(piText, 22) + 30
-		local total = nw + 14 + pw
+		local total = if prize.plain then nw else nw + 14 + pw
 		local x0 = (W - total) / 2
 		outlined(face, name, nameSize, { Name = "CarName", TextColor3 = accent, Position = UDim2.fromOffset(x0, 322), Size = UDim2.fromOffset(nw + 8, 50), TextXAlignment = Enum.TextXAlignment.Left })
-		local _, piFace = Ui.shadowed({ Name = "Pi", Position = UDim2.fromOffset(x0 + nw + 14, 334), Size = UDim2.fromOffset(pw, 32), ZIndex = 4, Parent = face }, {
-			radius = 16,
-			drop = 4,
-			color = Ui.WHITE,
-			baseColor = Color3.fromHex("#9c2c05"),
-		})
-		piFace.ZIndex = 4
-		Ui.gradient("#ff7a3d", "#e8480f").Parent = piFace
-		outlined(piFace, piText, 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
+		if not prize.plain then
+			local _, piFace = Ui.shadowed({ Name = "Pi", Position = UDim2.fromOffset(x0 + nw + 14, 334), Size = UDim2.fromOffset(pw, 32), ZIndex = 4, Parent = face }, {
+				radius = 16,
+				drop = 4,
+				color = Ui.WHITE,
+				baseColor = Color3.fromHex("#9c2c05"),
+			})
+			piFace.ZIndex = 4
+			Ui.gradient("#ff7a3d", "#e8480f").Parent = piFace
+			outlined(piFace, piText, 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
+		end
 	elseif prize.hero then
 		if prize.hero == "title" then
 			-- The title itself, as it shows over your head, big.
@@ -319,7 +324,9 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 		local tw = math.floor(unit * weight[i])
 		local t = tile(face, kind, x, ty, tw, th, accent)
 		x += tw + gap
-		local mid = UDim2.new(0.5, 0, 0, 44)
+		-- (A title or a trophy with no word under it sits in the middle of its tile.)
+		local bare = prize.plain and (kind == "title" or kind == "trophy")
+		local mid = UDim2.new(0.5, 0, 0, if bare then 58 else 44)
 		local label: string? = nil
 		if kind == "aura" then
 			local o, c = orb(t, prize.aura, pic - 4, mid)
@@ -354,13 +361,13 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 			outlined(pill, words, size, { TextColor3 = Color3.fromHex("#9be7ff"), StrokeColor = Color3.fromHex("#06202f"), Stroke = 2, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextWrapped = two, TextTruncate = if two then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd, ZIndex = 5 })
 			label = "TITLE"
 		elseif kind == "trophy" then
-			TrophyPic.draw(t, prize.trophy, 4, pic, mid, { tile = true, z = 4 })
+			TrophyPic.draw(t, prize.trophy, 4, if bare then pic + 20 else pic, mid, { tile = true, z = 4 })
 			label = "TROPHY"
 		elseif kind == "theme" then
 			CataPrize.theme(t, pic, mid)
 			label = "THEME"
 		end
-		if label then
+		if label and not bare then
 			local size = if n > 4 then 22 else 26
 			while size > 14 and Ui.textWidth(label, size) > tw - 16 do
 				size -= 1

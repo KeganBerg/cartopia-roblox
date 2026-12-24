@@ -289,7 +289,8 @@ end
 local function updateRaceBanner()
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrp then
+	-- (Nor while exploring underground: the Depths lie under the grid.)
+	if not hrp or Exploring.active() then
 		setRaceBanner(nil)
 		return
 	end
