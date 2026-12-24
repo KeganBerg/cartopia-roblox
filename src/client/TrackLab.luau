@@ -500,6 +500,7 @@ fitStep = function(cam: Camera): boolean
 	local undoB = r:FindFirstChild("Undo") :: GuiObject?
 	local chip = r:FindFirstChild("Chip") :: GuiObject?
 	if not (pill and tray and undoB and chip) or pill.AbsoluteSize.Y < 1 or tray.AbsoluteSize.X < 1 then
+		r:SetAttribute("FitWhy", `wait {pill ~= nil} {tray ~= nil} {undoB ~= nil} {chip ~= nil}`)
 		return false -- (not laid out yet: try again next frame)
 	end
 	local vp = cam.ViewportSize
@@ -509,6 +510,7 @@ fitStep = function(cam: Camera): boolean
 	local left = tray.AbsolutePosition.X + tray.AbsoluteSize.X + gap
 	local right = math.min(chip.AbsolutePosition.X, vp.X) - gap
 	if bottom - top < 40 or right - left < 40 then
+		r:SetAttribute("FitWhy", `small {math.round(top)} {math.round(bottom)} {math.round(left)} {math.round(right)}`)
 		return false
 	end
 	local o = origin()
@@ -529,6 +531,8 @@ fitStep = function(cam: Camera): boolean
 	focusZ += ((top + bottom) / 2 - (y0 + y1) / 2) * k / math.sin(PITCH)
 	local dx, dy = (right + left) / 2 - (x0 + x1) / 2, (top + bottom) / 2 - (y0 + y1) / 2
 	dist = math.clamp(dist * math.clamp(need, 0.6, 1.6), DIST_MIN, DIST_MAX)
+	-- (What the framing last saw, for a check in Studio: the open space and the track on screen.)
+	r:SetAttribute("FitWhy", `fit {fitting} need {string.format("%.3f", need)} space {math.round(left)},{math.round(top)}-{math.round(right)},{math.round(bottom)} track {math.round(x0)},{math.round(y0)}-{math.round(x1)},{math.round(y1)} dist {math.round(dist)}`)
 	return math.abs(need - 1) < 0.02 and math.abs(dx) < 3 and math.abs(dy) < 3
 end
 
@@ -1069,6 +1073,7 @@ local cardLabels: { [string]: TextLabel } = {}
 local lapStart: number? = nil
 local riding: { t: number, speed: number, foot: { number }, back: boolean, off: number, i: number }? = nil
 local thrown = false
+local flight: Vector3? = nil -- a jump's throw across the ground, held till it lands
 local boostedAt: { [number]: number } = {}
 
 local function hudRoot(): Frame?
@@ -1203,8 +1208,17 @@ end
 
 local function air(_dt: number, _throttle: number, _steer: number): number
 	if thrown then
+		-- Off a jump: hold its speed across the ground all the way over, so it lands where it was
+		-- thrown to (Studio re-check 2026-12-24: a slow car lost a fifth of it and landed short).
+		local fl = flight
+		local _, r = carParts()
+		if fl and r then
+			local v = r.AssemblyLinearVelocity
+			r.AssemblyLinearVelocity = Vector3.new(fl.X, v.Y, fl.Z)
+		end
 		return 0
 	end
+	flight = nil
 	thrown = true
 	local humanoid, r = carParts()
 	if not (humanoid and r) then
@@ -1236,6 +1250,7 @@ local function air(_dt: number, _throttle: number, _steer: number): number
 	-- (From where it actually left the lip.)
 	local up = TrackKit.jumpThrow(speed, workspace.Gravity, along)
 	r.AssemblyLinearVelocity = way * speed + Vector3.new(0, up, 0)
+	flight = way * speed
 	CarDrive.setSpeed(speed)
 	Sfx.arcade.air()
 	return 0
@@ -1244,6 +1259,7 @@ end
 local function ground(_dt: number, _throttle: number, _steer: number, speed: number): number
 	if thrown then
 		thrown = false
+		flight = nil
 		Sfx.arcade.land()
 	end
 	local humanoid, r = carParts()
@@ -1320,6 +1336,7 @@ local function endTest()
 	CarDrive.hooks = nil
 	riding = nil
 	loopOut = nil
+	flight = nil
 	local humanoid = carParts()
 	if humanoid then
 		humanoid.PlatformStand = false
