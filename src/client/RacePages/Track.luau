@@ -137,7 +137,7 @@ local function ready(api: any, info: any, t: any)
 	if t.stars then
 		table.insert(lines, `⭐ {string.format("%.1f", t.stars)}`)
 	end
-	table.insert(lines, 1, "VS 5 AI")
+	table.insert(lines, 1, "🤖 VS 5 AI")
 	local prize = if t.mine or (info.left or 0) <= 0 then nil else info.prize
 	api.start("track", { code = t.code }, {
 		title = t.name,
@@ -146,7 +146,36 @@ local function ready(api: any, info: any, t: any)
 		-- The Ready card's other side: the track's own map and who built it (client/RaceMenu).
 		chips = { if t.mine then "🛠️ YOURS" else `🛠️ {t.maker or "Player"}` },
 		draw = function(into: Frame, w: number, h: number)
-			picture(into, t.p, t.th, w, h)
+			-- Drawn to the box's real size once it's laid out (Studio play-test 2026-12-24: on a
+			-- laptop the menu's own units and the box's size differed and the map lost its sides),
+			-- and again if the screen changes.
+			local art: Frame? = nil
+			local drawnAt = Vector2.zero
+			local function paint()
+				local k = 1
+				local q: Instance? = into
+				while q do
+					local sc = q:FindFirstChildOfClass("UIScale")
+					if sc and sc.Scale > 0 then
+						k *= sc.Scale
+					end
+					q = q.Parent
+				end
+				local size = into.AbsoluteSize / k
+				local bw, bh = if size.X > 20 then size.X else w, if size.Y > 20 then size.Y else h
+				if art and (Vector2.new(bw, bh) - drawnAt).Magnitude < 2 then
+					return
+				end
+				if art then
+					art:Destroy()
+				end
+				drawnAt = Vector2.new(bw, bh)
+				local a = Ui.new("Frame", { Name = "Art", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, ZIndex = into.ZIndex, Parent = into }, { Ui.corner(12) })
+				art = a
+				picture(a, t.p, t.th, bw, bh)
+			end
+			paint()
+			into:GetPropertyChangedSignal("AbsoluteSize"):Connect(paint)
 		end,
 	})
 end
