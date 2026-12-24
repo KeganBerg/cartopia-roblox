@@ -48,7 +48,8 @@ return function(test)
 		end
 		-- Every quest with an aura is a secret with the whole bundle.
 		for _, q in Quests.LIST do
-			if q.prize and q.prize.aura then
+			-- (A story chapter's prize is its own: shared/Story.CHAPTERS, Kegan's.)
+			if q.prize and q.prize.aura and not q.story then
 				assert(q.secret and q.title and q.prize.car and q.prize.coins and q.prize.gems, `{q.id}: half a bundle`)
 			end
 		end

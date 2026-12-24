@@ -25,6 +25,7 @@ local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
+local StoryData = require(Shared:WaitForChild("Story")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
 local TownTrees = require(script.Parent.TownTrees) :: any
 local Game = Shared:WaitForChild("Game")
@@ -702,11 +703,13 @@ function SideQuests.start()
 			local built = false
 			-- (The town clock's night, for what shows only after dark: the survey's comets.)
 			local night = clock.isNight(DateTime.now().UnixTimestampMillis)
+			-- (A story mission's giver standing in for a townsperson: theirs is left out meanwhile.)
+			local covered = StoryData.covered(progress)
 			for _, pl in placed do
 				local g = pl.g
 				local step = progress[g.quest] or 0
 				local reach = if pl.giver then GIVER_DRAW else PROP_DRAW
-				local shows = QuestProps.shows(g, step) and (not g.night or night)
+				local shows = QuestProps.shows(g, step) and (not g.night or night) and not (pl.giver and covered[g.quest])
 				local want = shows and far(g.x, g.z) < reach
 				if want and pl.model and pl.redo and os.clock() > (pl.redoAt or 0) then
 					-- (A tree whose meshes weren't in yet: again, every 2 s till they are.)

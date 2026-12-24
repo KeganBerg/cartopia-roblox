@@ -32,6 +32,12 @@ StoryRace.COUNT = 3 -- seconds from RACE to GO
 StoryRace.LOST = 45 -- seconds without the next checkpoint: the race is off
 StoryRace.JUMP = 400 -- studs in one look: a warp, not driving
 StoryRace.STATE = "story" -- server/SideQuests state keys: "story.<quest id>" = 1 once won
+-- A drift duel (kind "drift"): from GO, `duration` seconds to drift longer than the rival's
+-- `target` seconds, anywhere. A drift counts while the car slides at least DRIFT_SLIP off its nose
+-- going at least DRIFT_SPEED (the server sees both: client/CarDrive turns the car to its nose and
+-- moves it along the slide, shared/Drift).
+StoryRace.DRIFT_SLIP = math.rad(9)
+StoryRace.DRIFT_SPEED = 22
 
 export type Point = { number } -- { x, y, z, dx, dz }: a checkpoint, as server/Trials sends them
 export type Race = {
@@ -49,6 +55,9 @@ export type Race = {
 	s: { number },
 	t: { number },
 	time: number, -- the rival's time (seconds)
+	kind: string, -- "race" | "drift"
+	duration: number?, -- a drift duel's clock (seconds from GO)
+	target: number?, -- seconds of drifting to beat (the rival's)
 	box: { x: number, y: number, z: number, dx: number, dz: number },
 	boxStand: { x: number, y: number, z: number, yaw: number, u: number, v: number },
 	-- Where the rival waits: on the sidewalk by the box (shared/Story's giver), and their car
@@ -102,6 +111,9 @@ local function build(o: { [string]: any }): Race
 	return {
 		id = o.id,
 		quest = o.quest,
+		kind = o.kind or "race",
+		duration = o.duration,
+		target = o.target,
 		name = o.name,
 		rival = o.rival,
 		car = o.car,
@@ -138,6 +150,24 @@ StoryRace.LIST = {
 		laps = 2,
 		start = { (U[16] + U[17]) / 2, V[8] },
 		loop = { { U[14], V[8] }, { U[14], V[9] }, { U[17], V[9] }, { U[17], V[8] } },
+	}),
+	-- Chapter 2: Jett's drift duel in the Financial district, the Kings' own streets (Bank St,
+	-- V[7]). He drives a lap round the block while you drift; out-drift his 12 seconds in 45.
+	build({
+		id = "jett2",
+		quest = "story2d",
+		kind = "drift",
+		duration = 45,
+		target = 12,
+		name = "Drift Duel",
+		rival = "jett",
+		car = "kitsune",
+		color = "#8e44ff",
+		pace = 30,
+		slack = 1.3,
+		laps = 2,
+		start = { (U[9] + U[10]) / 2, V[7] },
+		loop = { { U[9], V[7] }, { U[9], V[8] }, { U[10], V[8] }, { U[10], V[7] } },
 	}),
 } :: { Race }
 

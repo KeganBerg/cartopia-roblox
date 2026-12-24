@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StoryData = require(Shared:WaitForChild("Story")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 local Game = Shared:WaitForChild("Game")
 local store = require(Game:WaitForChild("store")) :: any
 local Ui = require(script.Parent.Parent.Ui) :: any
@@ -131,7 +132,9 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 	-- (The last mission's own pay comes with the chapter's: one coins tile with both.)
 	local pay = if last then Quests.reward(last, level).coins else 0
 	local tiles: { any } = {}
-	if ch.prize.title then
+	-- (A title with nothing bigger is the card's hero; else a wide tile.)
+	local titleHero = ch.prize.title ~= nil and not (ch.prize.paint or ch.prize.aura or ch.prize.car)
+	if ch.prize.title and not titleHero then
 		table.insert(tiles, { pic = "title", words = ch.prize.title, weight = 1.8 })
 	end
 	table.insert(tiles, { pic = "coin", value = ch.prize.coins + pay })
@@ -174,6 +177,37 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 					Ui.round(),
 					Ui.stroke(4, Ui.WHITE),
 				})
+				return nil
+			end,
+		}
+	end
+	if not hero and ch.prize.aura then
+		-- The aura itself, turning in its colours (client/Popups/SecretPrize's orb).
+		local id = ch.prize.aura
+		local name = RollOdds.AURA_NAMES[id] or id
+		hero = {
+			name = `{name} Aura`,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local SecretPrize = require(script.Parent.SecretPrize) :: any
+				local d = math.floor(math.min(w, h) * 0.86)
+				local _, conn = SecretPrize.orb(box, id, d, UDim2.fromScale(0.5, 0.5))
+				return conn
+			end,
+		}
+	end
+	if not hero and titleHero then
+		-- The title on a name plate, as it shows over your head.
+		local title = ch.prize.title :: string
+		hero = {
+			name = "New Title",
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				local cw, chh = math.min(w, 380), math.min(h - 16, 120)
+				local plate = Ui.new("Frame", { Name = "TitlePlate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(cw, chh), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
+					Ui.corner(24),
+					Ui.gradient("#3a2163", "#170d2b"),
+					Ui.stroke(4, Color3.fromHex("#ffd23f")),
+				})
+				Ui.text({ Text = string.upper(title), TextSize = math.floor(chh * 0.42), Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), TextColor3 = Color3.fromHex("#ffd23f"), Stroke = 3, ZIndex = 6, Parent = plate })
 				return nil
 			end,
 		}

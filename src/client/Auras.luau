@@ -755,6 +755,27 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.6, life = 0.9, colors = { "#ffd9a8", "#d9783a", "#6e3418" } },
 	},
+	-- The story's Chapter 3, Under the City (shared/Story): Sewer Glow. The tunnels' glowing
+	-- moss and water: soft green drips, bubbles rising off a pool of light, a slow moss ring.
+	sewerglow = {
+		colors = { "#d8ffb0", "#5ce07a", "#0f4a2a" },
+		blurb = "The tunnels' glow: green drips, rising bubbles and a pool of moss light",
+		icon = DROP,
+		emit = {
+			{ at = V(0, 3.2, 0), tex = DROP, rate = 5, life = { 0.7, 1 }, speed = { 0.1, 0.4 }, spread = 60, size = { 0.32, 0.28 }, accel = V(0, -14, 0), light = 0.6, colors = { "#e6ffc2", "#5ce07a" } },
+			{ at = V(0, FEET + 0.2, 0), tex = BUBBLE, rate = 7, life = { 1.6, 2.4 }, speed = { 0.6, 1.4 }, spread = 30, size = { 0.3, 0.45 }, accel = V(0, 1.2, 0), drag = 0.5, light = 0.5, colors = { "#d8ffb0", "#7ff0a0" } },
+			{ at = V(0, FEET + 0.3, 0), tex = SPARK, rate = 8, life = { 1.4, 2 }, speed = { 0.4, 1 }, spread = 40, size = { 0.22, 0.08 }, accel = V(0, 0.8, 0), drag = 0.6, light = 0.8, colors = { "#f2ffd8", "#6ee88a" } },
+			flatRing(FEET + 0.06, 2.3, { "#d8ffb0", "#2f9c55" }, 0.85),
+			disc({ "#3fcf6a" }, 7, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.3, width = 0.3, colors = { "#d8ffb0", "#1f7a43" }, spin = 0.15 },
+		},
+		orbits = {
+			{ n = 3, r = 2.2, y = 0.2, speed = 0.3, tilt = 10, emit = comet({ "#e6ffc2", "#5ce07a" }, 0.5, 0.8) },
+		},
+		trail = { width = 2.4, life = 0.9, colors = { "#d8ffb0", "#5ce07a", "#0f4a2a" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

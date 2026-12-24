@@ -13,6 +13,7 @@
 --                                             { op = "cp", i }            checkpoint i passed
 --                                             { op = "won", id, ms, rival } beat them (ms: your time)
 --                                             { op = "lost", id, ms?, rival } they finished first
+--                                             { op = "drift", secs }     a drift duel's drifting so far
 --                                             { op = "cancel", why }      "false" (left the box
 --                                                before GO), "car", "lost", "warp", "quit"
 --                                             { op = "no", why }          RACE that can't start one:
@@ -26,8 +27,9 @@ local StoryRace = (if env.game
 local Server = {}
 Server.__index = Server
 
-export type Car = { id: number, x: number, z: number, speed: number, driving: boolean }
-type Run = { id: string, goAt: number, next: number, x: number?, z: number?, lastAt: number, lastSeen: number? }
+-- (fx, fz: the way the car's nose points, flat; vx, vz: the way it's going.)
+export type Car = { id: number, x: number, z: number, speed: number, driving: boolean, fx: number?, fz: number?, vx: number?, vz: number? }
+type Run = { id: string, goAt: number, next: number, x: number?, z: number?, lastAt: number, lastSeen: number?, drift: number?, told: number? }
 
 function Server.new()
 	return setmetatable({ races = {} :: { [number]: Run } }, Server)
@@ -88,6 +90,21 @@ local function pass(ax: number, az: number, bx: number, bz: number, px: number, 
 	return f, math.sqrt((px - cx) ^ 2 + (pz - cz) ^ 2)
 end
 
+-- Whether a car's sliding: going fast enough, and its way of going at least DRIFT_SLIP off its nose.
+function Server.sliding(car: Car): boolean
+	if car.speed < StoryRace.DRIFT_SPEED or not car.fx or not car.vx then
+		return false
+	end
+	local fl = math.sqrt((car.fx :: number) ^ 2 + (car.fz :: number) ^ 2)
+	local vl = math.sqrt((car.vx :: number) ^ 2 + (car.vz :: number) ^ 2)
+	if fl < 1e-6 or vl < 1e-6 then
+		return false
+	end
+	local dot = ((car.fx :: number) * (car.vx :: number) + (car.fz :: number) * (car.vz :: number)) / (fl * vl)
+	-- (Going forward: a car backing up isn't drifting.)
+	return dot > 0 and dot < math.cos(StoryRace.DRIFT_SLIP)
+end
+
 -- One look at every racer's car (cars by uid; nil: no character). Returns each racer's events,
 -- and the wins as { uid, race id } (the caller marks them).
 function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [number]: { any } }, { { any } })
@@ -120,6 +137,28 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 		if (car.x - px) ^ 2 + (car.z - pz) ^ 2 > StoryRace.JUMP * StoryRace.JUMP then
 			self.races[uid] = nil
 			send(uid, { op = "cancel", why = "warp" })
+			continue
+		end
+		-- A drift duel: the seconds the server sees the car sliding, from GO, against the clock.
+		if r.kind == "drift" then
+			local dt = now - (run.lastSeen or run.goAt)
+			if Server.sliding(car) then
+				run.drift = (run.drift or 0) + math.min(dt, 0.5)
+			end
+			run.x, run.z, run.lastSeen = car.x, car.z, now
+			local secs = run.drift or 0
+			local target = r.target :: number
+			if secs >= target then
+				self.races[uid] = nil
+				send(uid, { op = "won", id = run.id, ms = math.floor(secs * 1000 + 0.5), rival = math.floor(target * 1000 + 0.5) })
+				table.insert(wins, { uid, run.id })
+			elseif now - run.goAt >= (r.duration :: number) then
+				self.races[uid] = nil
+				send(uid, { op = "lost", id = run.id, ms = math.floor(secs * 1000 + 0.5), rival = math.floor(target * 1000 + 0.5) })
+			elseif now - (run.told or 0) >= 0.5 then
+				run.told = now
+				send(uid, { op = "drift", secs = math.floor(secs * 10) / 10 })
+			end
 			continue
 		end
 		local prevAt = run.lastSeen or run.goAt
@@ -184,7 +223,8 @@ function Server.start(remotes: Instance, sideQuests: any)
 		end
 		local p = root.Position
 		local v = root.AssemblyLinearVelocity
-		return { id = player.UserId, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true }
+		local look = root.CFrame.LookVector
+		return { id = player.UserId, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true, fx = look.X, fz = look.Z, vx = v.X, vz = v.Z }
 	end
 
 	event.OnServerEvent:Connect(function(player: Player, op: any, id: any)

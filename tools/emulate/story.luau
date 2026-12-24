@@ -1,6 +1,7 @@
 --!nocheck
 -- The story's cards (shared/Story "Meridian Nights") on the HUD, for render.mjs:
---   SHOW=talk|card|prize|race|lost [WHO=maya|jett] [SIZE=WxH] lune run tools/emulate/story.luau build/place.rbxl
+--   SHOW=talk|card|prize|race|lost|drift [WHO=maya|jett|mei|sal|gus] [QUEST=id] [CH=n] [RACE=jett1|jett2]
+--   [SIZE=WxH] lune run tools/emulate/story.luau build/place.rbxl
 --   node tools/emulate/render.mjs /tmp/web build/empty.json out.png build/story-gui.json   (SIZE=...)
 -- talk: the talk card (client/StoryTalk) with WHO's face and a line; card: the STORY card
 -- (client/Popups/Story); prize: Chapter 1's prize card (Popups/Jackpot); race/lost: the result
@@ -76,7 +77,8 @@ local show = process.env.SHOW or "talk"
 if show == "talk" then
 	local StoryTalk = emu.require(client.StoryTalk)
 	local who = process.env.WHO or "maya"
-	local q = Story.byId[if who == "jett" then "story1d" else "story1a"]
+	local FIRST = { maya = "story1a", jett = "story1d", mei = "story2a", sal = "story2c", gus = "story3c" }
+	local q = Story.byId[process.env.QUEST or FIRST[who] or "story1a"]
 	local line = q.talk.start[tonumber(process.env.LINE) or 2] or q.talk.start[1]
 	StoryTalk._draw({ who = who, line = process.env.TEXT or line.line }, false)
 elseif show == "card" then
@@ -84,7 +86,7 @@ elseif show == "card" then
 	Popup.card(root, { toast = function() end }, Story.byId[process.env.QUEST or "story1a"])
 elseif show == "prize" then
 	local Popup = emu.require(client.Popups.Story)
-	Popup.prize({ gui = root, toast = function() end, open = function() end }, 1, function() end)
+	Popup.prize({ gui = root, toast = function() end, open = function() end }, tonumber(process.env.CH) or 1, function() end)
 	Emu.resumeWaits()
 	for _, d in gui:GetDescendants() do
 		if d:IsA("UIScale") and d.Parent ~= root and d.Parent.Name ~= "JackpotFit" then
@@ -93,10 +95,19 @@ elseif show == "prize" then
 	end
 elseif show == "race" or show == "lost" then
 	local SR = emu.require(SH.StoryRace)
-	local r = SR.byId.jett1
+	local r = SR.byId[process.env.RACE or "jett1"]
 	local StoryRace = emu.require(client.StoryRace)
-	local rival = math.floor(r.time * 1000)
-	StoryRace._card(show == "race", r.id, if show == "race" then rival - 6420 else rival + 3870, rival)
+	if r.kind == "drift" then
+		local rival = math.floor(r.target * 1000)
+		StoryRace._card(show == "race", r.id, if show == "race" then rival + 300 else rival - 4600, rival)
+	else
+		local rival = math.floor(r.time * 1000)
+		StoryRace._card(show == "race", r.id, if show == "race" then rival - 6420 else rival + 3870, rival)
+	end
+elseif show == "drift" then
+	local SR = emu.require(SH.StoryRace)
+	local StoryRace = emu.require(client.StoryRace)
+	StoryRace._drift(SR.byId.jett2, 7.4, 21)
 end
 fs.writeFile("build/story-gui.json", serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 print("ok " .. show)

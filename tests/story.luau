@@ -1,9 +1,11 @@
 --!nocheck
 -- Tests for the story, "Meridian Nights" (shared/Story, shared/StoryRace, server/StoryRace,
--- server/StoryPaint, Maya's garage in shared/Harbour): Chapter 1's four missions chain one after
--- another, every spot is in Meridian on its streets, Jett's race keeps to the roads and is fair (a
--- starter car driven well beats him), the server starts a race only on its step, stopped in the box,
--- and a won race finishes the mission with the chapter's prize; Cruz Orange opens with Chapter 1.
+-- server/StoryPaint, Maya's garage in shared/Harbour): the chapters' missions chain one after
+-- another, every spot is in Meridian on its streets (or in its tunnels), Jett's race keeps to the
+-- roads and is fair (a starter car driven well beats him), the server starts a race only on its
+-- step, stopped in the box, and a won race finishes the mission with the chapter's prize; the drift
+-- duel counts only real slides; the roadblocks leave a way round; the truck runs from Cruz Customs
+-- to the drain; Gus, the ledger and the way out are in open tunnel; Cruz Orange opens with Chapter 1.
 
 local Quests = require("../src/shared/SideQuests")
 local Story = require("../src/shared/Story")
@@ -15,6 +17,10 @@ local CityRoute = require("../src/shared/CityRoute")
 local Server = require("../src/server/SideQuests")
 local Races = require("../src/server/StoryRace")
 local StoryPaint = require("../src/server/StoryPaint")
+local Sewer = require("../src/shared/Sewer")
+local Chase = require("../src/shared/Chase")
+local CityStreets = require("../src/shared/CityStreets")
+local RollOdds = require("../src/shared/RollOdds")
 
 local function memoryStore()
 	local saved = {}
@@ -102,15 +108,15 @@ local function race(r, pi, slow)
 end
 
 return function(test)
-	test("story: Chapter 1's four missions, each opening once the one before is done", function()
+	test("story: the chapters' missions, four each, each opening once the one before is done", function()
 		local list = Story.quests()
-		assert(#list == 4, `{#list} missions`)
+		assert(#list == 12, `{#list} missions`)
 		local ids = {}
 		for k, q in list do
 			assert(not ids[q.id], `{q.id} twice`)
 			ids[q.id] = true
 			assert(Quests.byId[q.id] == q, `{q.id} not in the Side Quests`)
-			assert(q.story and q.story.ch == 1 and q.story.m == k, `{q.id}'s place`)
+			assert(q.story and q.story.ch == (k - 1) // 4 + 1 and q.story.m == (k - 1) % 4 + 1, `{q.id}'s place`)
 			assert(q.giver and q.giver.city and q.giver.drawn and Story.CAST[q.giver.cast], `{q.id}'s giver`)
 			assert(q.talk and #q.talk.start > 0 and #q.talk.finish > 0, `{q.id}'s lines`)
 			for _, l in q.talk.start do
@@ -124,9 +130,22 @@ return function(test)
 				assert(st.text and #st.text > 0, `{q.id} has a step with no words`)
 			end
 		end
-		local last = list[4]
-		assert(last.story.chapter == 1 and last.prize == Story.CHAPTERS[1].prize and last.stay, "Jett's race carries the chapter's prize")
-		assert(Story.CHAPTERS[1].prize.coins == 25000 and Story.CHAPTERS[1].prize.gems == 250 and Story.CHAPTERS[1].prize.paint == "cruzorange", "Kegan's Chapter 1 prize")
+		-- Each chapter's last mission carries its prize (and only that one).
+		for k, q in list do
+			local n = (k - 1) // 4 + 1
+			if k % 4 == 0 then
+				assert(q.story.chapter == n and q.prize == Story.CHAPTERS[n].prize and q.stay, `{q.id} carries Chapter {n}'s prize`)
+			else
+				assert(q.story.chapter == nil and q.prize == nil, `{q.id} has a prize`)
+			end
+		end
+		-- Kegan's prizes (2026-12-24).
+		local C = Story.CHAPTERS
+		assert(C[1].prize.coins == 25000 and C[1].prize.gems == 250 and C[1].prize.paint == "cruzorange", "Kegan's Chapter 1 prize")
+		assert(C[2].prize.coins == 50000 and C[2].prize.gems == 500 and C[2].prize.title == "Street Name", "Kegan's Chapter 2 prize")
+		assert(C[3].prize.coins == 100000 and C[3].prize.gems == 1000 and C[3].prize.aura == "sewerglow", "Kegan's Chapter 3 prize")
+		local glow = RollOdds.tierOf("sewerglow", "auras")
+		assert(glow and glow.secret and glow.luck == 1.3 and RollOdds.AURA_NAMES.sewerglow == "Sewer Glow", "Sewer Glow x1.3")
 		-- The pay: Kegan's 600 + 200 a level, like any Side Quest.
 		local pay = Quests.reward(list[1], 5)
 		assert(pay.coins == 600 + 200 * 5 and pay.bucks == nil, `pay {pay.coins}`)
@@ -134,11 +153,13 @@ return function(test)
 
 	test("story: every spot is in Meridian, Maya and Jett on the sidewalk, the timed runs fair", function()
 		for _, q in Story.quests() do
-			assert(inCity(q.giver.x, q.giver.z), `{q.id}'s giver is out of the city`)
+			assert(inCity(q.giver.x, q.giver.z) or Sewer.inside(q.giver.x, q.giver.y + 2, q.giver.z), `{q.id}'s giver is out of the city`)
 			for k, st in q.steps do
-				assert(inCity(st.x, st.z), `{q.id} step {k} is out of the city`)
+				assert(inCity(st.x, st.z) or Sewer.inside(st.x, st.y + 2, st.z), `{q.id} step {k} is out of the city`)
 				if st.timed then
-					assert(st.timed >= 30 and st.timed <= 120, `{q.id} step {k}: {st.timed} s`)
+					-- (Following the Kings' truck takes as long as its drive.)
+					local most = if st.truck then 200 else 120
+					assert(st.timed >= 30 and st.timed <= most, `{q.id} step {k}: {st.timed} s`)
 					assert(st.needs == `Leg:{q.id}` and st.late and st.restart == "giver", `{q.id} step {k}'s clock`)
 				end
 			end
@@ -226,7 +247,7 @@ return function(test)
 		assert(out[2] and out[2][1].op == "cancel" and out[2][1].why == "false", "false start")
 	end)
 
-	test("story: Chapter 1 played through on the server's rules, the prize paid once", function()
+	test("story: the chapters played through on the server's rules, each prize paid once", function()
 		local paid = {}
 		local sq = Server.new(memoryStore(), function(_, quest)
 			table.insert(paid, quest.id)
@@ -261,8 +282,8 @@ return function(test)
 			end
 			assert(p[q.id] == Quests.DONE, `{q.id} on {p[q.id]}`)
 		end
-		assert(#paid == 4 and paid[4] == "story1d", `paid {table.concat(paid, ",")}`)
-		assert(Story.chapterDone(1, p) and Story.next(p) == nil, "Chapter 1 done")
+		assert(#paid == 12 and paid[4] == "story1d" and paid[8] == "story2d" and paid[12] == "story3d", `paid {table.concat(paid, ",")}`)
+		assert(Story.chapterDone(1, p) and Story.chapterDone(2, p) and Story.chapterDone(3, p) and Story.next(p) == nil, "Chapters 1 to 3 done")
 	end)
 
 	test("story: Cruz Orange opens with Chapter 1, at the paint shop's usual price", function()
@@ -282,5 +303,144 @@ return function(test)
 		s.coins = 100
 		assert(StoryPaint.check(s, "a", job, done, data, price) == "coins", "too few coins")
 		assert(Story.paintById("cruzorange").color == "#ff6a13", "Cruz Orange")
+	end)
+	test("story: the drift duel counts only real slides, against the clock", function()
+		local r = SR.byId.jett2
+		assert(r.kind == "drift" and r.quest == "story2d" and r.target == 12 and r.duration == 45, "the duel")
+		-- A slide: going one way, nose 20 degrees off it; straight driving and backing up aren't.
+		local a = math.rad(20)
+		assert(Races.sliding({ id = 1, x = 0, z = 0, speed = 40, driving = true, fx = math.sin(a), fz = math.cos(a), vx = 0, vz = 40 }), "a slide")
+		assert(not Races.sliding({ id = 1, x = 0, z = 0, speed = 40, driving = true, fx = 0, fz = 1, vx = 0, vz = 40 }), "straight")
+		assert(not Races.sliding({ id = 1, x = 0, z = 0, speed = 10, driving = true, fx = math.sin(a), fz = math.cos(a), vx = 0, vz = 10 }), "too slow")
+		assert(not Races.sliding({ id = 1, x = 0, z = 0, speed = 40, driving = true, fx = 0, fz = -1, vx = 0, vz = 40 }), "backing up")
+		local function duel(slideEvery)
+			local srv = Races.new()
+			local b = r.box
+			local e = srv:race(1, r.id, 0, true, { id = 1, x = b.x, z = b.z, speed = 0, driving = true })
+			assert(e and e.op == "count", "the duel didn't start")
+			local got, wins = {}, {}
+			for tick = 1, 600 do
+				local now = tick * 0.1
+				local t = now - e.goAt
+				local slide = t > 0 and tick % slideEvery == 0
+				local car = { id = 1, x = b.x + math.max(0, t) * 3, z = b.z, speed = if t > 0 then 40 else 0, driving = true, fx = if slide then math.sin(a) else 0, fz = if slide then math.cos(a) else 1, vx = 0, vz = 1 }
+				local out, won = srv:step({ [1] = car }, now)
+				for _, ev in out[1] or {} do
+					if ev.op ~= "drift" then
+						table.insert(got, ev)
+					end
+				end
+				for _, w in won do
+					table.insert(wins, w)
+				end
+				if not srv:racing(1) then
+					break
+				end
+			end
+			return got, wins
+		end
+		-- Sliding most of the time beats Jett's 12 seconds; a slide now and then doesn't.
+		local got, wins = duel(1)
+		assert(#got == 1 and got[1].op == "won" and #wins == 1, `drifting: {got[1] and got[1].op}`)
+		got, wins = duel(5)
+		assert(#got == 1 and got[1].op == "lost" and #wins == 0, `barely drifting: {got[1] and got[1].op}`)
+		-- Its box is on a street and Jett on the sidewalk by it.
+		local g = r.giver
+		local gu, gv = Metro.toCity(g.x, g.z)
+		assert(offStreet(gu, gv) > Metro.KERB + 5 and offStreet(gu, gv) < 23, `Jett isn't on the sidewalk ({offStreet(gu, gv)})`)
+	end)
+
+	test("story: Sal's roadblocks leave a way round, and the clock's for the way round", function()
+		local c2 = Story.chapter2()
+		assert(#c2.fares == 3, "three fares")
+		local d = CityStreets.MERIDIAN
+		for k, f in c2.fares do
+			assert(#f.blocks >= 1, `fare {k} has no roadblock`)
+			assert(f.round >= f.direct and f.round <= f.direct * 1.5 + 200, `fare {k}: round {f.round} vs {f.direct}`)
+			-- (With its blocks shut, the way still gets there.)
+			local set = {}
+			for _, b in f.blocks do
+				set[b.key] = true
+				assert(b.half > 8 and b.half < 40, `fare {k}: a block's street half-width {b.half}`)
+			end
+			d.blocked = set
+			local from = if k == 1 then c2.rank else c2.fares[k - 1].stop
+			local ax, az = CityStreets.toLocal(d, from.x, from.z)
+			local bx, bz = CityStreets.toLocal(d, f.stop.x, f.stop.z)
+			local pts = Chase.route(d, ax, az, bx, bz)
+			d.blocked = nil
+			assert(#pts > 1, `fare {k}: no way round`)
+			for i = 2, #pts - 1 do
+				local i1, j1 = Chase.crossing(d, pts[i - 1][1], pts[i - 1][2])
+				local i2, j2 = Chase.crossing(d, pts[i][1], pts[i][2])
+				assert(not set[Chase.stretch(i1, j1, i2, j2)], `fare {k}: the way goes through a roadblock`)
+			end
+			assert(f.time >= math.ceil((14 + f.round / 34) / 5) * 5, `fare {k}: {f.time} s for {f.round} studs`)
+		end
+		-- Mei's van is outside one of the city's car parks, at the kerb; Mei on the sidewalk by it.
+		local vu, vv = Metro.toCity(c2.van.x, c2.van.z)
+		assert(offStreet(vu, vv) > 8 and offStreet(vu, vv) < Metro.KERB, `the van isn't at the kerb ({offStreet(vu, vv)})`)
+		local mu, mv = Metro.toCity(c2.meiVan.x, c2.meiVan.z)
+		assert(offStreet(mu, mv) > Metro.KERB and offStreet(mu, mv) < 23, `Mei isn't on the sidewalk ({offStreet(mu, mv)})`)
+		-- While her mission's the one to do, her own stand-in (and Sal's) leave theirs out.
+		local p = { story1a = 99, story1b = 99, story1c = 99, story1d = 99 }
+		assert(Story.covered(p).dumplings and not Story.covered(p).fares, "Mei stands in for Dumpling Dash's giver")
+		p.story2a, p.story2b = 99, 99
+		assert(Story.covered(p).fares and not Story.covered(p).dumplings, "Sal stands in for his fares' giver")
+	end)
+
+	test("story: the Kings' truck drives from Cruz Customs to the drain on the streets", function()
+		local tr = Story.truck()
+		assert(tr.time > 40 and tr.time < 170, `the truck takes {tr.time} s`)
+		for i, p in tr.path do
+			local u, v = Metro.toCity(p[1], p[2])
+			assert(offStreet(u, v) < Metro.KERB, `truck path point {i} is off the road`)
+		end
+		local m = Story.maya()
+		local a = tr.path[1]
+		assert((a[1] - m.x) ^ 2 + (a[2] - m.z) ^ 2 < 200 ^ 2, "the truck starts by Cruz Customs")
+		local e = tr.path[#tr.path]
+		local g = Sewer.GRATE
+		assert((e[1] - g.x) ^ 2 + (e[2] - g.z) ^ 2 < 200 ^ 2, "the truck stops by the drain")
+		local x0, _, z0 = Story.truckAt(0)
+		local x1, _, z1 = Story.truckAt(tr.time + 10)
+		assert((x0 - a[1]) ^ 2 + (z0 - a[2]) ^ 2 < 1 and (x1 - e[1]) ^ 2 + (z1 - e[2]) ^ 2 < 1, "truckAt runs start to end")
+		local q = Quests.byId.story3a
+		assert(q.steps[1].hidden and q.steps[1].timed >= tr.time + Story.TRUCK.ahead - 5, "a hidden stop, time to follow")
+	end)
+
+	test("story: Gus, the ledger's pages and the ladder out are in open tunnel", function()
+		local c3 = Story.chapter3()
+		local function inTunnel(st, what)
+			assert(Sewer.inside(st.x, st.y + 2, st.z), `{what} isn't in the tunnels`)
+			local i, j = Sewer.toCell(st.x, st.z)
+			local ci, cj = math.floor(i + 0.5), math.floor(j + 0.5)
+			local u, v = Sewer.cellCity(ci, cj)
+			local su, sv = Metro.toCity(st.x, st.z)
+			-- (On the walkway: off the channel's line through the cell's middle both ways.)
+			assert(math.abs(su - u) > Sewer.CHANNEL + 0.8 and math.abs(sv - v) > Sewer.CHANNEL + 0.8, `{what} stands in the water channel`)
+			assert(math.abs(su - u) < Sewer.HALF - 1 and math.abs(sv - v) < Sewer.HALF - 1, `{what} is in a wall`)
+			return ci, cj
+		end
+		local gi, gj = inTunnel(c3.gus, "Gus")
+		local cells = { [`{gi},{gj}`] = true }
+		for k, p in c3.pages do
+			local i, j = inTunnel(p.at, `page {k}`)
+			assert(not cells[`{i},{j}`], `page {k} shares a cell`)
+			cells[`{i},{j}`] = true
+		end
+		-- None by the valves, the ladders or Gus's log pages (the sewer's own quest).
+		local maze = Sewer.maze()
+		for key in cells do
+			for _, list in { maze.valves, maze.ladders } do
+				for _, c in list do
+					assert(key ~= `{c[1]},{c[2]}`, `{key} is the sewer quest's`)
+				end
+			end
+		end
+		assert(c3.floodTime >= 30 and c3.floodTime <= 90, `the flood gives {c3.floodTime} s`)
+		-- Maya by the drain, on the square.
+		local g = Sewer.GRATE
+		assert((c3.mayaDrain.x - g.x) ^ 2 + (c3.mayaDrain.z - g.z) ^ 2 < 10 ^ 2, "Maya by the drain")
 	end)
 end
