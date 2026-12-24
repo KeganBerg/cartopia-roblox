@@ -1049,6 +1049,10 @@ local function makeButtons()
 		Size = UDim2.fromOffset(LEAVE_W, 48),
 		Parent = row,
 	}, "red", function()
+		if not RaceLock.asks() then
+			RaceLock.leave()
+			return
+		end
 		-- On its own screen over the HUD and these buttons, so the card's backdrop covers them all.
 		local over = gui.Parent and gui.Parent:FindFirstChild("LeaveRace") or Ui.new("ScreenGui", {
 			Name = "LeaveRace",

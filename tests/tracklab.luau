@@ -152,4 +152,11 @@ return function(test)
 		local go, why = s:test(7, 1)
 		assert(go == nil and why == "open", tostring(why))
 	end)
+	test("tracklab: no Hub Circuit tree grows in the Lab or its forecourt", function()
+		local HC = require("../src/shared/HubCircuit")
+		local Lab = require("../src/shared/TrackLab")
+		for _, t in HC.trees() do
+			assert(not Lab.inside(t[1], t[2], 6), `tree at {t[1]}, {t[2]}`)
+		end
+	end)
 end

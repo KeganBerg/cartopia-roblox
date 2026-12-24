@@ -283,11 +283,15 @@ local function road(c: Ctx, into: Instance, segs: { { any } }, y0: number, rise:
 			bank = o.bank * math.sin(math.pi * f)
 			lift = HALF * math.abs(math.sin(bank))
 		end
-		local A = W(c, ch.a.X, ch.a.Y + 0.4 + lift, ch.a.Z)
-		local B = W(c, ch.b.X, ch.b.Y + 0.4 + lift, ch.b.Z)
+		local inGap = o.gap and ch.along0 >= o.gap[1] - 0.01 and ch.along1 <= o.gap[2] + 0.01
+		-- A jump's gap is a gravel pit down on the floor: the car flies over it from the lip to the
+		-- landing (a sloped deck there let it roll down and stop dead at the landing's foot).
+		local ay = if inGap then 0 else ch.a.Y + lift
+		local by = if inGap then 0 else ch.b.Y + lift
+		local A = W(c, ch.a.X, ay + 0.4, ch.a.Z)
+		local B = W(c, ch.b.X, by + 0.4, ch.b.Z)
 		-- (Chords round a bend a hair long, so the outer edge closes up; same colour, no seam.)
 		local extra = if ch.r then (HALF + 6) * math.abs(math.rad(if o.bank then 3 else 7.5)) + 0.4 else 0.02
-		local inGap = o.gap and ch.along0 >= o.gap[1] - 0.01 and ch.along1 <= o.gap[2] + 0.01
 		local asphalt = if inGap then GRAVEL else look.asphalt
 		local deckW = HALF * 2 + (if raised then 7 elseif bank ~= 0 then 12 else 0)
 		slab(c, into, if inGap then "Gap" else "Asphalt", A, B, deckW, thick + (if bank ~= 0 then 2 else 0), asphalt, { CanCollide = true, Material = if inGap then M.Pebble else M.SmoothPlastic }, bank, extra)

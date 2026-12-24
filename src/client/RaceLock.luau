@@ -11,6 +11,8 @@ local RaceLock = {}
 -- What's on (by the race's key), each with what leaving it does.
 local on: { [string]: () -> () } = {}
 local listeners: { () -> () } = {}
+-- Races that end with nothing lost (a Track Lab test drive): LEAVE RACE leaves straight away.
+local quiet: { [string]: boolean } = {}
 
 local function changed()
 	for _, fn in listeners do
@@ -19,12 +21,24 @@ local function changed()
 end
 
 -- The race `key` is on (leave: what LEAVE RACE does), or over (leave = nil).
-function RaceLock.set(key: string, leave: (() -> ())?)
+-- quiet: leaving it loses nothing, so LEAVE RACE doesn't ask first.
+function RaceLock.set(key: string, leave: (() -> ())?, quietLeave: boolean?)
+	quiet[key] = if leave then quietLeave == true else nil
 	if on[key] == leave then
 		return
 	end
 	on[key] = leave
 	changed()
+end
+
+-- Whether LEAVE RACE should ask first: any race on that isn't a quiet one.
+function RaceLock.asks(): boolean
+	for key in on do
+		if not quiet[key] then
+			return true
+		end
+	end
+	return false
 end
 
 function RaceLock.active(): boolean
