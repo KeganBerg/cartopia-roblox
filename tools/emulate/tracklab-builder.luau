@@ -96,6 +96,10 @@ roblox.implementMethod("Camera", "WorldToViewportPoint", function(c, p)
 	local d = math.max(-rel.Z, 0.01)
 	return roblox.Vector3.new(vs.X / 2 + rel.X / d * f, vs.Y / 2 - rel.Y / d * f, -rel.Z), rel.Z < 0
 end)
+-- (No top bar here: GUI and screen coordinates match.)
+pcall(roblox.implementMethod, "GuiService", "GetGuiInset", function()
+	return roblox.Vector2.new(0, 0), roblox.Vector2.new(0, 0)
+end)
 -- CARD: the lap card on the HUD while test driving, seen from behind the car on the grid.
 if case == "card" then
 	game.Workspace.CurrentCamera = cam

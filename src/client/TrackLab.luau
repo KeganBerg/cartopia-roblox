@@ -505,10 +505,14 @@ fitStep = function(cam: Camera): boolean
 	end
 	local vp = cam.ViewportSize
 	local gap = 12
-	local top = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + gap
-	local bottom = undoB.AbsolutePosition.Y - gap
-	local left = tray.AbsolutePosition.X + tray.AbsoluteSize.X + gap
-	local right = math.min(chip.AbsolutePosition.X, vp.X) - gap
+	-- (GUI positions count from under Roblox's top bar even with IgnoreGuiInset, but the camera's
+	-- WorldToViewportPoint counts from the top of the screen: Studio check 2026-12-24 found the
+	-- open space 58 px too high, so the top row sat under the name pill.)
+	local inset = GuiService:GetGuiInset()
+	local top = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + gap + inset.Y
+	local bottom = undoB.AbsolutePosition.Y - gap + inset.Y
+	local left = tray.AbsolutePosition.X + tray.AbsoluteSize.X + gap + inset.X
+	local right = math.min(chip.AbsolutePosition.X + inset.X, vp.X) - gap
 	if bottom - top < 40 or right - left < 40 then
 		r:SetAttribute("FitWhy", `small {math.round(top)} {math.round(bottom)} {math.round(left)} {math.round(right)}`)
 		return false
