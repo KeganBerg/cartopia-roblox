@@ -59,6 +59,7 @@ local CLASS_OF_BODY = {
     kingsway = "sport",
     hayloft = "muscle",
     reelrover = "offroad",
+    nocturne = "super",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",
