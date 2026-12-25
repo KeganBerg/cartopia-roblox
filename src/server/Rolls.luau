@@ -25,6 +25,7 @@ export type Record = {
 	potions: { [string]: number }, -- not drunk yet
 	ends: { [string]: number }, -- when a drunk timed potion runs out (os.time)
 	miracle: number, -- rolls left on a drunk Miracle Potion
+	heavenly: number, -- rolls left on a drunk Heavenly Potion
 	day: number?, -- the last day (days since the epoch) their daily Lucky Potion was given
 	best: { model: string, x: number }?, -- their rarest pull ever
 	tick: number, -- seconds played toward the next roll
@@ -119,6 +120,7 @@ function Rolls.clean(raw: any): Record
 		potions = potions,
 		ends = ends,
 		miracle = count(t.miracle, 99),
+		heavenly = count(t.heavenly, 99),
 		day = if type(t.day) == "number" then t.day else nil,
 		best = best,
 		tick = count(t.tick, RollOdds.ROLL_EVERY),
@@ -352,7 +354,7 @@ function Rolls._active(self: Rolls, rec: Record): { [string]: boolean }
 		if p.seconds then
 			on[p.id] = (rec.ends[p.id] or 0) > now
 		else
-			on[p.id] = rec.miracle > 0
+			on[p.id] = if p.id == "heavenly" then rec.heavenly > 0 else rec.miracle > 0
 		end
 	end
 	return on
@@ -419,6 +421,7 @@ function Rolls.info(self: Rolls, userId: number): any
 		potions = table.clone(rec.potions),
 		left = left,
 		miracle = rec.miracle,
+		heavenly = rec.heavenly,
 		luck = self:luckOf(userId),
 		server = if self:serverLuck() then self.serverUntil - now else nil,
 		best = rec.best,
@@ -437,6 +440,29 @@ function Rolls.info(self: Rolls, userId: number): any
 		auras = table.clone(rec.auras),
 		aura = rec.aura,
 	}
+end
+
+-- Crafts a potion from others (RollOdds.POTIONS craft: five Miracle Potions make a Heavenly
+-- Potion). Returns true, or false and why: "unknown", "none" (not enough to craft), "not loaded".
+function Rolls.craft(self: Rolls, userId: number, id: any): (boolean, string?)
+	local rec = self.records[userId]
+	if not rec then
+		return false, "not loaded"
+	end
+	local p = type(id) == "string" and RollOdds.potion(id)
+	if not p or not p.craft then
+		return false, "unknown"
+	end
+	local from, n = p.craft.from, p.craft.n
+	if (rec.potions[from] or 0) < n then
+		return false, "none"
+	end
+	rec.potions[from] -= n
+	rec.potions[p.id] = math.min((rec.potions[p.id] or 0) + 1, 9999)
+	self.dirty[userId] = true
+	self:flush(userId)
+	self.mods.changed(userId, rec)
+	return true, nil
 end
 
 -- Buys the next Lucky Dice (what = "dice") or Roll Speed upgrade (what = "speed") with coins.
@@ -496,7 +522,11 @@ function Rolls.drink(self: Rolls, userId: number, id: any): (boolean, string?)
 		local now = self.mods.now()
 		rec.ends[p.id] = math.max(rec.ends[p.id] or 0, now) + p.seconds
 	else
-		rec.miracle += p.rolls or 1
+		if p.id == "heavenly" then
+			rec.heavenly += p.rolls or 1
+		else
+			rec.miracle += p.rolls or 1
+		end
 	end
 	self.dirty[userId] = true
 	self.mods.changed(userId, rec)
@@ -567,6 +597,9 @@ function Rolls.roll(self: Rolls, userId: number, kind: any): (any, string?)
 	rec.total += 1
 	if rec.miracle > 0 then
 		rec.miracle -= 1
+	end
+	if rec.heavenly > 0 then
+		rec.heavenly -= 1
 	end
 	local shiny = RollOdds.shiny(variant)
 	local x = (if all then RollOdds.baseXAll(tier, pool) else RollOdds.baseX(tier, pool)) * (if shiny then shiny.times else 1)

@@ -8,6 +8,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local Generous = require(ReplicatedStorage.Shared.Generous) :: any
+local RollOdds = require(ReplicatedStorage.Shared.RollOdds) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Remote = require(script.Parent.Parent.Remote)
@@ -112,6 +113,52 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 			})
 		end
 	end
+	-- The Lucky Roll's upgrades (Lucky Dice, Roll Speed) open at their levels too: the card shows
+	-- the exact dice and takes them to the machine's Upgrades.
+	for _, d in RollOdds.DICE do
+		if inRange(d.level) then
+			table.insert(items, {
+				key = `d-{d.id}`,
+				name = d.name,
+				level = d.level,
+				tag = "Lucky Roll",
+				price = `$ {Ui.commas(d.price)}`,
+				art = function(size: UDim2): GuiObject
+					local f = backdrop(size)
+					local Roll = require(script.Parent.Parent.Panels.Roll) :: any
+					local art = Roll.diceArt(Color3.fromHex(d.color), 60)
+					art.Position = UDim2.fromScale(0.42, 0.5)
+					art.Parent = f
+					Ui.text({ Text = `x{d.luck}`, TextSize = 20, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.fromOffset(60, 24), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Ui.WHITE, Stroke = 2, StrokeColor = Color3.fromHex(d.color):Lerp(Ui.BLACK, 0.5), Parent = f })
+					return f
+				end,
+				go = function()
+					open("roll")
+				end,
+			})
+		end
+	end
+	for i, sp in RollOdds.SPEEDS do
+		if inRange(sp.level) then
+			local before = RollOdds.rollEvery(i - 1)
+			table.insert(items, {
+				key = `s-{i}`,
+				name = "Roll Speed",
+				level = sp.level,
+				tag = "Lucky Roll",
+				price = `$ {Ui.commas(sp.price)}`,
+				art = function(size: UDim2): GuiObject
+					local f = backdrop(size)
+					Ui.text({ Text = "⏱️", TextSize = 44, Position = UDim2.fromOffset(0, -8), Size = UDim2.fromScale(1, 1), Parent = f })
+					Ui.text({ Text = `{before}s → {sp.every}s`, TextSize = 16, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -8, 0, 20), TextColor3 = Ui.INK, Parent = f })
+					return f
+				end,
+				go = function()
+					open("roll")
+				end,
+			})
+		end
+	end
 	for _, g in data.GP_SERIES do
 		if inRange(g.unlockLevel) then
 			table.insert(items, {
@@ -154,10 +201,16 @@ local function nextUnlock(level: number): number?
 	for _, g in data.GP_SERIES do
 		see(g.unlockLevel)
 	end
+	for _, d in RollOdds.DICE do
+		see(d.level)
+	end
+	for _, sp in RollOdds.SPEEDS do
+		see(sp.level)
+	end
 	return best
 end
 
-local TAG_GO = { Car = "Showroom", ["Grand Prix"] = "Race", ["Rusty's search"] = "Rusty's" }
+local TAG_GO = { Car = "Showroom", ["Grand Prix"] = "Race", ["Rusty's search"] = "Rusty's", ["Lucky Roll"] = "Roll" }
 
 local function show(ctx: any, lu: any, done: () -> ())
 	local s = store.useGame.getState()

@@ -57,6 +57,7 @@ local LUCK_NAMES = {
 	super = "Super Potion",
 	mega = "Mega Potion",
 	miracle = "Miracle",
+	heavenly = "Heavenly",
 	bonus = "Bonus roll",
 	server = "Server luck",
 	streak = "Roll streak",
@@ -73,7 +74,8 @@ local LUCK_NAMES = {
 	dice = "Lucky Dice",
 }
 
--- A Lucky Dice, drawn: a rounded cube face in the dice's colour with five white pips.
+-- A Lucky Dice, drawn: a rounded cube face in the dice's colour with five white pips (also on
+-- the level-up card when a new dice opens: Roll.diceArt).
 local function diceArt(color: Color3, size: number): Frame
 	local face = Ui.new("Frame", { Name = "Dice", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, Rotation = -8 }, {
 		Ui.new("UICorner", { CornerRadius = UDim.new(0.24, 0) }),
@@ -432,8 +434,8 @@ function Roll.open(ctx: any): Instance
 
 	-- ── Your auras: a grid of glowing orbs; tap one you own to wear it ─────────────────────
 	local auraArt: (string, Color3, number) -> Frame
-	local auraHead = Ui.text({ Text = "✨ Auras", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 15, Size = UDim2.new(1, 0, 0, 24), Parent = list })
-	local auraCard = Ui.new("Frame", { Name = "AuraList", LayoutOrder = 16, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list }, {
+	local auraHead = Ui.text({ Text = "✨ Auras", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 16, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+	local auraCard = Ui.new("Frame", { Name = "AuraList", LayoutOrder = 17, Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, Parent = list }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, 100), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local _ = auraHead
@@ -549,7 +551,11 @@ function Roll.open(ctx: any): Instance
 	})
 	local potionCards: { [string]: any } = {}
 	local drink: (string) -> ()
+	local craft: (string) -> ()
 	for i, p in RollOdds.POTIONS do
+		if p.craft then
+			continue
+		end
 		local color = Color3.fromHex(p.color)
 		local card = Ui.new("Frame", { Name = p.id, LayoutOrder = i, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = potionRow }, { Ui.corner(14), Ui.stroke(2.5, color) })
 		local icon = Ui.text({ Name = "Icon", Text = p.icon, TextSize = 30, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 34), Parent = card })
@@ -571,8 +577,51 @@ function Roll.open(ctx: any): Instance
 		end)
 		potionCards[p.id] = { count = count, countText = countText, status = status, plain = plain, icon = icon, face = face, shadow = _s, empty = empty }
 	end
+	-- Crafting: five Miracle Potions make a Heavenly Potion (x1,000 for one roll), one wide card
+	-- under the four potions with the recipe, CRAFT and Drink.
+	local heav = RollOdds.potion("heavenly")
+	local hColor = Color3.fromHex(heav.color)
+	local craftCard = Ui.new("Frame", { Name = "Craft", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+		Ui.corner(14),
+		Ui.stroke(2.5, hColor),
+		Ui.gradient("#fff4fb", "#ffffff"),
+	})
+	craftCard:SetAttribute("Flat", true)
+	Ui.text({ Name = "Icon", Text = heav.icon, TextSize = 40, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(56, 104), Parent = craftCard })
+	local hCount = Ui.new("Frame", { Name = "Count", Position = UDim2.fromOffset(50, 10), Size = UDim2.fromOffset(30, 20), BackgroundColor3 = hColor, Visible = false, ZIndex = 3, Parent = craftCard }, { Ui.corner(10), Ui.stroke(1.5, Ui.WHITE) })
+	local hCountText = Ui.text({ Text = "", TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 3, Stroke = 1, StrokeColor = hColor:Lerp(Ui.BLACK, 0.5), Parent = hCount })
+	Ui.text({ Name = "Title", Text = heav.name, TextSize = 18, TextColor3 = hColor:Lerp(Ui.INK, 0.35), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 14), Size = UDim2.new(1, -232, 0, 22), Parent = craftCard })
+	Ui.text({ Name = "Luck", Text = `x{Ui.commas(heav.luck)}`, TextSize = 26, TextColor3 = hColor, Stroke = 1.5, StrokeColor = hColor:Lerp(Ui.BLACK, 0.45), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 38), Size = UDim2.fromOffset(110, 28), Parent = craftCard })
+	local recipe = Ui.text({ Name = "Recipe", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 70), Size = UDim2.new(1, -232, 0, 18), Parent = craftCard })
+	local craftShadow, craftFace = Ui.buy({ Name = "CraftButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(124, 36), Parent = craftCard }, "Craft", "green", function()
+		craft("heavenly")
+	end, 16)
+	local craftLocked = Ui.new("Frame", { Name = "CraftLocked", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(124, 36), BackgroundColor3 = Color3.fromHex("#e6ebf5"), Parent = craftCard }, { Ui.corner(10) })
+	Ui.text({ Text = "Craft", TextSize = 16, TextColor3 = Ui.MUTED, Size = UDim2.fromScale(1, 1), Parent = craftLocked })
+	local hDrinkShadow, hDrinkFace = Ui.buy({ Name = "Drink", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 56), Size = UDim2.fromOffset(124, 36), Parent = craftCard }, "Drink", "green", function()
+		drink("heavenly")
+	end, 16)
+	local hOn = Ui.text({ Name = "On", Text = "✅ Next roll", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = GREEN, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 56), Size = UDim2.fromOffset(124, 36), Visible = false, Parent = craftCard })
+	local _cf, _hf = craftFace, hDrinkFace
+	local function drawCraft()
+		if not info then
+			return
+		end
+		local need = heav.craft.n
+		local have = info.potions[heav.craft.from] or 0
+		local own = info.potions.heavenly or 0
+		local on = (info.heavenly or 0) > 0
+		recipe.Text = `🌟 {math.min(have, need)} / {need} Miracle Potions`
+		craftShadow.Visible = have >= need
+		craftLocked.Visible = have < need
+		hCount.Visible = own > 0
+		Ui.setText(hCountText, `x{own}`)
+		hDrinkShadow.Visible = own > 0 and not on
+		hOn.Visible = on
+	end
+
 	-- Where potions come from, and the other kinds of luck.
-	sourcesCard = Ui.new("Frame", { Name = "Sources", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromHex("#f4f7ff"), Visible = false, Parent = list }, {
+	sourcesCard = Ui.new("Frame", { Name = "Sources", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromHex("#f4f7ff"), Visible = false, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
@@ -591,7 +640,11 @@ function Roll.open(ctx: any): Instance
 		Ui.text({ Text = text, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(34, 18), Size = UDim2.new(1, -34, 0, 16), Parent = row })
 	end
 	for i, p in RollOdds.POTIONS do
-		sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""}, or 1 in {RollOdds.short(p.drop)} rolls`)
+		if p.craft then
+			sourceRow(i, p.icon, potionShort(p.name), `Craft one from {p.craft.n} Miracle Potions`)
+		else
+			sourceRow(i, p.icon, potionShort(p.name), `{POTION_FROM[p.id] or ""}, or 1 in {RollOdds.short(p.drop)} rolls`)
+		end
 	end
 	sourceRow(9, "🍀", "More luck", "Roll streaks, Golden Keys, friends or crewmates here, hub events, playing days in a row")
 	sourceRow(10, "🌱", "Rookie Luck x2", "Your first 2 hours of play")
@@ -602,11 +655,11 @@ function Roll.open(ctx: any): Instance
 	-- ── The odds table: one line a tier, the items behind "Show all" ───────────────────────
 	local showItems = false
 	local drawOdds: () -> ()
-	local itemsLabel = header(10, "📊 Odds", "👁", function()
+	local itemsLabel = header(11, "📊 Odds", "👁", function()
 		showItems = not showItems
 		drawOdds()
 	end)
-	local oddsCard = Ui.new("Frame", { Name = "OddsTable", LayoutOrder = 11, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
+	local oddsCard = Ui.new("Frame", { Name = "OddsTable", LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
@@ -671,14 +724,14 @@ function Roll.open(ctx: any): Instance
 		Parent = oddsCard,
 	})
 	-- ── This week's rarest pulls ────────────────────────────────────────────────────────────
-	Ui.text({ Text = "🏆 Top pulls this week", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 24), Parent = list })
-	local boardCard = Ui.new("Frame", { Name = "Board", LayoutOrder = 13, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
+	Ui.text({ Text = "🏆 Top pulls this week", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 13, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+	local boardCard = Ui.new("Frame", { Name = "Board", LayoutOrder = 14, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Ui.WHITE, Parent = list }, {
 		Ui.corner(14),
 		Ui.stroke(2, Ui.EDGE),
 		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local bestText = Ui.text({ Name = "Best", Text = "", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, LayoutOrder = 14, Size = UDim2.new(1, 0, 0, 18), Parent = list })
+	local bestText = Ui.text({ Name = "Best", Text = "", Body = true, TextSize = 13, TextColor3 = Ui.MUTED, LayoutOrder = 15, Size = UDim2.new(1, 0, 0, 18), Parent = list })
 
 	-- Redrawn only when the board changed (refresh runs every 10 s, also while scrolled down to it).
 	local boardSeen: string? = nil
@@ -788,6 +841,7 @@ function Roll.open(ctx: any): Instance
 		end
 		drawAuras()
 		drawUpgrades()
+		drawCraft()
 		local c = RollOdds.chancesAll(luck.total)[kind]
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
@@ -1482,6 +1536,22 @@ function Roll.open(ctx: any): Instance
 		end
 	end)
 
+	craft = function(id: string)
+		local ok, got = Remote.social("rollCraft", id, true)
+		if not alive then
+			return
+		end
+		if ok and type(got) == "table" then
+			info = got
+			draw()
+			Sfx.roll.potion()
+			Juice.confetti(nil, { count = 30, power = 0.8 })
+			setResult(`👼 Heavenly Potion crafted! Drink it for x1,000 luck on your next roll.`, true)
+		else
+			setResult(if got == "none" then "You need 5 Miracle Potions to craft one" else WHY[got] or "That didn't work. Try again.")
+		end
+	end
+
 	upgrade = function(what: string)
 		local ok, got = Remote.social("rollUpgrade", what, true)
 		if not alive then
@@ -1589,6 +1659,8 @@ end
 
 -- The 🎲 button in the top-right row, with a badge of rolls waiting. Also listens for the
 -- hub machine's prompt and the server's shout-outs.
+Roll.diceArt = diceArt
+
 function Roll.hudButton(row: Instance, ctx: any): (any) -> ()
 	local slot, face = Ui.hudTile(row, "Roll", Roll.hudOrder, "🎲", function()
 		ctx.open("roll")
