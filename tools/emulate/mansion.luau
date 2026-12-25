@@ -15,6 +15,7 @@ local process = require("@lune/process")
 
 local Mansion = require("../../src/shared/Mansion")
 local Landscape = require("../../src/shared/Landscape")
+local Rooms = require("../../src/shared/MansionRooms")
 
 local VIEW = process.env.VIEW or "front"
 local PHONE = process.env.PHONE ~= nil
@@ -28,6 +29,8 @@ local function hex(c)
 	return string.lower(string.gsub(c, "#", ""))
 end
 local I = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+-- (Tags shown only once a puzzle is solved: OPEN=1 shows them.)
+local REVEAL = { bloom = true, ghostsSeated = true, secretOpen = true, lordGhost = true }
 local function add(p)
 	if p.t == 1 and not p.text then
 		return
@@ -53,7 +56,15 @@ local function add(p)
 			if not OPEN then
 				return
 			end
-		elseif string.sub(tag, 1, 7) == "candle:" then
+		elseif string.sub(tag, 1, 7) == "candle:" or string.sub(tag, 1, 5) == "dial:" or REVEAL[tag] then
+			if not OPEN then
+				return
+			end
+		elseif string.sub(tag, -4) == "Shut" then
+			if OPEN then
+				return
+			end
+		elseif string.sub(tag, -4) == "Open" then
 			if not OPEN then
 				return
 			end
@@ -100,12 +111,32 @@ local VIEWS = {
 	tower = { W(70, 60, 120), W(P.RT.x, 55, P.RT.z), 50 },
 	roof = { W(60, 90, -120), W(-5, 50, -20), 50 },
 	far = { W(900, 120, 300), W(0, 30, 0), 30 },
+	-- Inside (the fourth number is the floor the stand-in stands on; "deep" views draw the cellar).
+	foyer = { W(14, 11, 4), W(-20, 8, -2), 75, P.FL0 },
+	foyereast = { W(-12, 12, -6), W(24, 8, 2), 75, P.FL0 },
+	foyerup = { W(-4, 11, -10), W(-20, 20, 6), 70, P.FL0 },
+	library = { W(13, 12, 14), W(-16, 6, 40), 75, P.FL0 },
+	librarywest = { W(4, 8, 30), W(-24, 8, 26), 70, P.FL0 },
+	dining = { W(12, 8, -16), W(-16, 4, -36), 70, P.FL0 },
+	passage = { W(-28, 6, 18), W(-28, 5, -18), 70, P.FL0 },
+	greenhouse = { W(-27, 9, -24), W(-50, 4, -40), 70, P.FL0 },
+	snap = { W(-38, 8.5, -33), W(-42, 9, -38), 60, P.FL0 },
+	kitchen = { W(-33, 8, 9), W(-46, 4, -10), 70, P.FL0 },
+	music = { W(12, 23, -16), W(-16, 19, -40), 70, P.FL1 },
+	nursery = { W(1, 25, -50.5), W(10, 20, -64), 75, P.FL1 },
+	attic = { W(-1, 43, 45), W(-6, 38, 10), 70, Rooms.ATTIC.y0 },
+	seance = { W(P.RT.x - 7, P.EAVE + 7, P.RT.z - 6), W(P.RT.x + 4, P.EAVE + 3, P.RT.z + 4), 75, P.EAVE },
+	cellar = { W(-38, Rooms.DEEP + 9, -30), W(-10, Rooms.DEEP + 2, 0), 70, Rooms.DEEP, true },
+	cellartop = { W(-8, Rooms.DEEP + 60, -60), W(-8, Rooms.DEEP, 0), 55, Rooms.DEEP, true },
+	garage = { W(40, Rooms.DEEP + 10, -40), W(70, Rooms.DEEP + 3, -20), 70, Rooms.DEEP, true },
 }
 local view = VIEWS[VIEW]
 assert(view, `no view {VIEW}`)
 
+local INSIDE = view[4] ~= nil
+local DEEPV = view[5] == true
 -- The ground as tiles at Landscape heights (the drive's slate darker).
-do
+if not DEEPV then
 	local at = view[2]
 	local R = if VIEW == "far" or VIEW == "hill" then 700 else 320
 	local T = if R > 400 then 8 else 4
@@ -121,8 +152,15 @@ do
 		end
 	end
 end
-for _, p in Mansion.outside() do
-	add(p)
+if not DEEPV then
+	for _, p in Mansion.outside() do
+		add(p)
+	end
+end
+if INSIDE then
+	for _, p in (if DEEPV then Rooms.deepPieces() else Rooms.pieces()) do
+		add(p)
+	end
 end
 if VIEW == "far" then
 	parts = {}
@@ -134,14 +172,17 @@ end
 do
 	local at = view[2]
 	local x, z = at[1] + 3, at[3] + 3
-	local y = Landscape.sample(x, z).h
+	local y = if INSIDE then C.y + view[4] else Landscape.sample(x, z).h
 	for _, b in { { 1, 1.6, 2, 0.8, "2f4f8a" }, { 3, 2, 2, 1, "d84a3a" }, { 4.6, 1.2, 1.2, 1.2, "f2c99a" } } do
 		table.insert(parts, { shape = "Block", size = { b[2], b[3], b[4] }, cf = { x, y + b[1], z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, color = b[5], material = "SmoothPlastic", transparency = 0 })
 	end
 end
 
 local scene = { parts = parts, lights = lights }
-if NIGHT then
+if INSIDE then
+	scene.room = { ambient = process.env.AMB or (if DEEPV then "4a4248" else "6a5e52") }
+	scene.fog = { color = "0e0c12", start = 200, ["end"] = 900 }
+elseif NIGHT then
 	scene.room = { ambient = "39405a" }
 	scene.fog = { color = "151a2a" }
 end

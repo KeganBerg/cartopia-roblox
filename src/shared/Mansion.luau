@@ -351,7 +351,7 @@ local function crest(kind: string, x: number, y: number, z: number, fx: number, 
 end
 Mansion.crestOf = crest
 
-Mansion._helpers = { part = part, block = block, wall = wall, beam = beam, bar = bar, disc = disc, ball = ball, wedge = wedge, sign = sign }
+Mansion._helpers = { part = part, block = block, wall = wall, beam = beam, bar = bar, disc = disc, ball = ball, wedge = wedge, sign = sign, facet = facet, spire = spire, crest = crest, blocker = blocker }
 
 -- A flame: a small neon heart in a soft glow (no solid shapes in fire: the Catacombs' rule).
 local function flame(x: number, y: number, z: number, s: number, lamp: boolean?, extra: { [string]: any }?)
@@ -373,6 +373,8 @@ local function candle(x: number, y: number, z: number, s: number, lit: boolean?,
 		flame(x, y + s * 1.05, z, s * 0.4, false, extra)
 	end
 end
+Mansion._helpers.flame = flame
+Mansion._helpers.candle = candle
 
 -- ---------------------------------------------------------------------------------------------
 -- The house's plan (local frame, y up from the pad's ground).
@@ -402,7 +404,11 @@ Mansion.at = at
 -- Windows: an arched sash in a stone surround, set in a wall facing (fx, fz) at (x, y, z) (its
 -- middle, on the wall's outer face). lit: the glass glows warm at night (tag "night").
 
+Mansion.WINDOWS = {} :: { { number } }
 local function window(x: number, y: number, z: number, fx: number, fz: number, w: number, h: number, kind: string?)
+	if GROUP == "out" then
+		table.insert(Mansion.WINDOWS, { x, y, z, fx, fz, w, h })
+	end
 	local yaw = facing(fx, fz)
 	local r = ry(yaw)
 	-- (Along the wall: (ax, az); out of it: (fx, fz).)
@@ -546,12 +552,21 @@ local function stoneBox(x0: number, x1: number, z0: number, z1: number, y0: numb
 end
 
 -- A band of trim round a box at y (a string course), h tall, standing out `out` studs.
-local function band(x0: number, x1: number, z0: number, z1: number, y: number, h: number, outBy: number, colour: string?)
+local function band(x0: number, x1: number, z0: number, z1: number, y: number, h: number, outBy: number, colour: string?, gap: { number }?, skipX0: boolean?)
 	local c = colour or C.trim
 	block("Band", (x0 + x1) / 2, y, z0 - outBy / 2 + 0.25, x1 - x0 + outBy * 2, h, outBy + 0.5, c, "Limestone")
 	block("Band", (x0 + x1) / 2, y, z1 + outBy / 2 - 0.25, x1 - x0 + outBy * 2, h, outBy + 0.5, c, "Limestone")
-	block("Band", x0 - outBy / 2 + 0.25, y, (z0 + z1) / 2, outBy + 0.5, h, z1 - z0, c, "Limestone")
-	block("Band", x1 + outBy / 2 - 0.25, y, (z0 + z1) / 2, outBy + 0.5, h, z1 - z0, c, "Limestone")
+	if not skipX0 then
+		block("Band", x0 - outBy / 2 + 0.25, y, (z0 + z1) / 2, outBy + 0.5, h, z1 - z0, c, "Limestone")
+	end
+	-- (The east side stops either side of the bay: the foyer runs on through it.)
+	if gap then
+		for _, seg in { { z0, gap[1] }, { gap[2], z1 } } do
+			block("Band", x1 + outBy / 2 - 0.25, y, (seg[1] + seg[2]) / 2, outBy + 0.5, h, seg[2] - seg[1], c, "Limestone")
+		end
+	else
+		block("Band", x1 + outBy / 2 - 0.25, y, (z0 + z1) / 2, outBy + 0.5, h, z1 - z0, c, "Limestone")
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -578,9 +593,9 @@ local function exterior()
 	wall("Wall", (X0 + X1) / 2, (FL0 + EAVE) / 2, Z0 + 0.5, X1 - X0 - 2, EAVE - FL0, 1, C.stone, "Brick")
 	wall("Wall", (X0 + X1) / 2, (FL0 + EAVE) / 2, Z1 - 0.5, X1 - X0 - 2, EAVE - FL0, 1, C.stone, "Brick")
 	-- Storey band, cornice with dentils, quoins.
-	band(X0, X1, Z0, Z1, FL1, 0.9, 0.7)
-	band(X0, X1, Z0, Z1, EAVE - 0.6, 1.4, 1.2)
-	band(X0, X1, Z0, Z1, EAVE - 1.6, 0.5, 0.6, C.trimDark)
+	band(X0, X1, Z0, Z1, FL1, 0.9, 0.7, nil, { BAY.z0, BAY.z1 })
+	band(X0, X1, Z0, Z1, EAVE - 0.6, 1.4, 1.2, nil, { BAY.z0, BAY.z1 })
+	band(X0, X1, Z0, Z1, EAVE - 1.6, 0.5, 0.6, C.trimDark, { BAY.z0, BAY.z1 })
 	for zz = Z0 + 1.5, Z1 - 1.5, 2.6 do
 		if zz < BAY.z0 - 0.5 or zz > BAY.z1 + 0.5 then
 			block("Dentil", X1 + 0.45, EAVE - 2.3, zz, 0.9, 0.9, 0.9, C.trim, "Limestone", nil, { fine = true })
@@ -648,8 +663,8 @@ local function exterior()
 	wall("Bay", BAY.x1 - 0.5, (FL0 + bh) / 2, -9, 1, bh - FL0, 8, C.stone, "Brick")
 	wall("Bay", BAY.x1 - 0.5, (FL0 + bh) / 2, 9, 1, bh - FL0, 8, C.stone, "Brick")
 	wall("Bay", BAY.x1 - 0.5, (FL0 + 15 + bh) / 2, 0, 1, bh - FL0 - 15, 10, C.stone, "Brick")
-	band(X1, BAY.x1, BAY.z0, BAY.z1, FL1, 0.9, 0.7)
-	band(X1, BAY.x1, BAY.z0, BAY.z1, EAVE - 0.6, 1.4, 1.2)
+	band(X1, BAY.x1, BAY.z0, BAY.z1, FL1, 0.9, 0.7, nil, nil, true)
+	band(X1, BAY.x1, BAY.z0, BAY.z1, EAVE - 0.6, 1.4, 1.2, nil, nil, true)
 	quoins(BAY.x1, BAY.z0, FL0, bh, 1, 0, 0, -1)
 	quoins(BAY.x1, BAY.z1, FL0, bh, 1, 0, 0, 1)
 	for _, wz in { -6.5, 6.5 } do
@@ -768,7 +783,12 @@ local function exterior()
 		end
 		disc("TowerPlinth", RT.x, FL0 / 2 - 0.5, RT.z, RT.r + 1.2, FL0 + 1, C.stoneDark, "Cobblestone", { solid = true })
 		for s = 1, 3 do
-			disc("TowerBand", RT.x, FL0 + ST * s, RT.z, RT.r + 0.6, 0.8, C.trim, "Limestone")
+			-- (A ring of stones, not a disc: the rooms inside are at these heights.)
+			for k = 0, segs - 1 do
+				local a = (k + 0.5) / segs * math.pi * 2
+				local w = 2 * (RT.r + 0.6) * math.sin(math.pi / segs) + 0.3
+				part("TowerBand", "Block", RT.x + math.cos(a) * (RT.r + 0.1), FL0 + ST * s, RT.z + math.sin(a) * (RT.r + 0.1), 1, 0.8, w, C.trim, "Limestone", ry(-a))
+			end
 		end
 		disc("TowerCornice", RT.x, th - 0.4, RT.z, RT.r + 1.3, 1.4, C.trim, "Limestone")
 		disc("TowerCornice", RT.x, th - 1.6, RT.z, RT.r + 0.8, 0.6, C.trimDark, "Limestone")
@@ -1479,19 +1499,26 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Building it all.
 
-local cache: { [string]: { Piece } } = {}
+-- (Made fresh each time and not kept: the whole place's pieces held all game cost every client's
+-- memory, 2026-12-18. client/Mansion builds from them and lets them go.)
 local function collect(group: string, fn: () -> ()): { Piece }
-	if cache[group] then
-		return cache[group]
-	end
 	out = {}
 	GROUP = group
+	if group == "out" then
+		table.clear(Mansion.WINDOWS)
+	end
 	fn()
 	local list = out
 	out = {}
-	cache[group] = list
 	return list
 end
+
+-- Pieces made by fn into the list for group (built once, kept).
+Mansion.collect = collect
+Mansion._helpers.window = window
+Mansion._helpers.gableRoof = gableRoof
+Mansion._helpers.roofPlane = roofPlane
+Mansion._helpers.band = band
 
 -- The grounds and the house's outside (group "out").
 function Mansion.outside(): { Piece }
