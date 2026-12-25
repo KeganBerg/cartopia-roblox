@@ -54,6 +54,14 @@ local function tagFrom(out: { Piece }, from: number, tag: string)
 	end
 end
 
+-- Every piece from index `from` on is part of the wall `key`: client/Depths fades a hall's wall, and
+-- all that hangs on it, while it stands between the camera and you.
+local function cutFrom(out: { Piece }, from: number, key: string)
+	for i = from, #out do
+		out[i].cut = key
+	end
+end
+
 -- A wall's frame: on the room's inside face, +l into the room, a along the wall; its length, and
 -- a door's `at` (world z on an x side, world x on a z side) in its a.
 local function wallFrame(rm: any, sd: string): (Frame, number, (number) -> number)
@@ -136,6 +144,7 @@ local function shell(out: { Piece }, fl: any, rm: any)
 	for _, sd in { "x0", "x1", "z0", "z1" } do
 		local f, len, toA = wallFrame(rm, sd)
 		local gaps = gapsOf(rm, sd, toA)
+		local from = #out + 1
 		table.sort(gaps, function(a, b)
 			return a[1] < b[1]
 		end)
@@ -154,6 +163,9 @@ local function shell(out: { Piece }, fl: any, rm: any)
 		seg(at, len / 2 + 2, yb, H + 2)
 		for _, g in gaps do
 			doorframe(out, th, f, g[1])
+		end
+		if Worlds[th.key] and Worlds[th.key].open then
+			cutFrom(out, from, `{rm.id}:{sd}`)
 		end
 	end
 end
@@ -252,7 +264,8 @@ local function passage(out: { Piece }, fl: any, hl: any)
 		put(out, F0, "Floor", "Block", cx, -1, cz, w, 2, d, th.floor, th.floorM, { solid = true })
 		put(out, F0, "Ceiling", "Block", cx, H + 1, cz, w, 2, d, th.ceil, th.wallM, { solid = true })
 	end
-	for _, wl in wallsOf(hl) do
+	for q, wl in wallsOf(hl) do
+		local first = #out + 1
 		local box, sd = wl.box, wl.sd
 		local f, _, toA = wallFrame(box, sd)
 		local at = box.a0
@@ -270,6 +283,7 @@ local function passage(out: { Piece }, fl: any, hl: any)
 			doorframe(out, th, f, a, true)
 		end
 		seg(at, box.a1, -2)
+		cutFrom(out, first, `{hl.id}:{q}`)
 	end
 end
 
@@ -298,17 +312,22 @@ local function halls(out: { Piece }, fl: any)
 			put(out, f, "HallFloor", "Block", 0, -1, 0, DOOR_W + 0.2, 2, 12.4, th.floor, th.floorM, { solid = true })
 			put(out, f, "HallCeil", "Block", 0, DOOR_H + 0.45, 0, DOOR_W, 0.9, 8, th.ceil, th.wallM, { solid = true })
 			for _, e in { -1, 1 } do
+				local from = #out + 1
 				put(out, f, "HallWall", "Block", e * (DOOR_W / 2 + 1), DOOR_H / 2, 0, 2, DOOR_H + 2, 8.2, th.wall, th.wallM, { solid = true })
 				put(out, f, "HallPlinth", "Block", e * (DOOR_W / 2 - 0.22), 0.4, 0, 0.36, 0.8, 8, shade(th.trim, 0.9), th.wallM, { fine = true })
+				cutFrom(out, from, `{key}:{e}`)
 			end
 			-- A rib arching over its middle and a lamp hung from it.
 			put(out, f, "HallRib", "Block", 0, DOOR_H - 0.4, 0, DOOR_W, 0.8, 1, shade(th.trim, 1.05), th.wallM, {})
 			for _, e in { -1, 1 } do
 				put(out, f, "HallRibFoot", "Block", e * (DOOR_W / 2 - 0.4), DOOR_H / 2, 0, 0.8, DOOR_H, 1, shade(th.trim, 1.05), th.wallM, {})
+				cutFrom(out, #out, `{key}:{e}`)
 			end
 			-- (Under the rib, by its post: in the middle it hung right in front of the camera as you
 			-- walked through.)
+			local lamp = #out + 1
 			Cata.lantern(out, f, DOOR_W / 2 - 1.35, 0, DOOR_H - 0.75, DOOR_H - 2.35, th.torch, 14)
+			cutFrom(out, lamp, `{key}:1`)
 		end
 	end
 end
@@ -613,8 +632,10 @@ local function dressPassage(out: { Piece }, fl: any, hl: any)
 	local SQ = Depths.SQ
 	local seed = fl.seed % 100000 + hl.id * 31
 	local first = #out + 1
-	for _, wl in wallsOf(hl) do
+	for q, wl in wallsOf(hl) do
+		local from = #out + 1
 		dressWall(out, fl, wl.box, wl.sd, wl.si)
+		cutFrom(out, from, `{hl.id}:{q}`)
 	end
 	local strips = stripsOf(hl)
 	if world and hash(seed, 1, 5) < fullness(fl) * 0.9 - 0.2 then
@@ -1564,6 +1585,7 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 			-- (On past the corner, so two walls meet there.)
 			local over = if si > 2 then 1.7 else 0.1
 			local at = -len / 2 - over
+			local from = #kept + 1
 			local seed = fl.seed % 100000 + rm.id * 31 + si
 			for q, g in gaps do
 				if g[1] - g[2] - at > 0.5 then
@@ -1574,6 +1596,7 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 			if len / 2 + over - at > 0.5 then
 				world.ruin(kept, th, f, at, len / 2 + over, y0, seed)
 			end
+			cutFrom(kept, from, `{rm.id}:{sd}`)
 			if rm.stairSide == sd then
 				-- (The stone the stair's sign is carved on stands over its arch.)
 				local x, z = Depths.doorAt(rm, sd)
@@ -1586,6 +1609,7 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 			local f, _, toA = wallFrame(wl.box, wl.sd)
 			local at, seed = wl.box.a0, fl.seed % 100000 + hl.id * 31 + q
 			local door = wl.box.doors[wl.sd]
+			local from = #kept + 1
 			if door then
 				local a = toA(door.at)
 				if a - DOOR_W / 2 - at > 0.5 then
@@ -1596,6 +1620,7 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 			if wl.box.a1 - at > 0.5 then
 				world.ruin(kept, th, f, at, wl.box.a1, -2, seed, 9)
 			end
+			cutFrom(kept, from, `{hl.id}:{q}`)
 		end
 	end
 	return kept
@@ -1630,7 +1655,11 @@ function Look.pieces(fl: any): { Piece }
 	for _, rm in fl.rooms do
 		shell(out, fl, rm)
 		for si, sd in { "x0", "x1", "z0", "z1" } do
+			local from = #out + 1
 			dressWall(out, fl, rm, sd, si)
+			if Worlds[fl.theme.key] and Worlds[fl.theme.key].open then
+				cutFrom(out, from, `{rm.id}:{sd}`)
+			end
 		end
 		dressRoom(out, fl, rm)
 		if pitRoom(rm) then

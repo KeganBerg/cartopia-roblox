@@ -808,6 +808,45 @@ return function(test)
 		end
 	end)
 
+	test("depths: in every hall the camera has room behind you whichever way you look (only walls that fade are in its way)", function()
+		-- The camera 12 studs back and a little up, from every open square of every hall, eight ways
+		-- round: the first solid, seen thing on that line that isn't part of a wall that fades
+		-- (a piece's cut) must leave it 6 studs at the least. (Straight out of a doorway counts too.)
+		local looked = 0
+		for _, w in walked do
+			local fl = w.fl
+			load(w.pieces)
+			for _, hl in fl.passages do
+				for _, sq in hl.open do
+					local x, z = D.square(hl, sq[1], sq[2])
+					for q = 0, 7 do
+						local a = q * math.pi / 4
+						local dx, dz = math.sin(a) * math.cos(0.3), math.cos(a) * math.cos(0.3)
+						looked += 1
+						for k = 1, 20 do
+							local r = k * 0.3
+							local px, py, pz = x + dx * r, Y + 4.5 + math.sin(0.3) * r, z + dz * r
+							for _, b in near(px, pz) do
+								if inside(b, px, py, pz) and (b.p.t or 0) < 0.25 and not b.p.cut then
+									error(`seed {fl.seed} floor {fl.n}: {b.p.n} {math.floor(r * 10) / 10} studs behind you in a {hl.shape} hall at {where(fl, x, z)}`, 0)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(looked > 500, `only {looked} looks`)
+		-- What fades is a hall's own (or, open to the sky, a room's): never a floor or a ceiling.
+		for _, w in walked do
+			for _, p in w.pieces do
+				if p.cut then
+					assert(p.n ~= "Floor" and p.n ~= "Ceiling" and p.n ~= "HallFloor", p.n .. " fades")
+				end
+			end
+		end
+	end)
+
 	test("depths: puzzles play to solved (levers in order, tiles, braziers, statues, block)", function()
 		for seed = 1, 40 do
 			for _, n in { 2, 4, 6, 8, 11, 14, 19, 26, 37 } do
