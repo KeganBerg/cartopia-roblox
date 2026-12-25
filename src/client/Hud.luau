@@ -810,9 +810,9 @@ function Hud.start()
 	ctx.keysClear = keysClear -- (for previews: tools/emulate/clicks.luau)
 
 	-- On a phone the row keeps three keys up and folds the rest behind a + key (Kegan picked it
-	-- 2026-12-20): the whole row ran across most of the screen's top. Tapping + drops the others
-	-- in a second row under it; it folds again after a while, or when one of them is tapped. A
-	-- red dot on + says one of the folded keys has news. Laptops keep the whole row.
+	-- 2026-12-20): the whole row ran across most of the screen's top. Tapping + shows the others
+	-- (see foldKeys). A red dot on + says one of the folded keys has news. Laptops keep the whole
+	-- row.
 	local KEEP_UP = 3
 	local moreSlot, moreFace = Ui.hudTile(rightRow, "MoreSlot", 100)
 	Ui.text({ Name = "Plus", Text = "+", TextSize = 30, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 2), Size = UDim2.fromScale(1, 1), Parent = moreFace })
@@ -822,8 +822,6 @@ function Hud.start()
 	local keysMore = Ui.new("Frame", { Name = "KeysMore", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, KEYS_Y + tile + 14), Size = UDim2.fromOffset(360, tile + 8), BackgroundTransparency = 1, Visible = false, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	-- (The folded row draws as big as the row above it.)
-	Ui.new("UIScale", { Name = "KeysFit", Scale = 1, Parent = keysMore })
 	local moreOpenedAt = 0
 	local function compactKeys(): boolean
 		return root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700
@@ -836,6 +834,11 @@ function Hud.start()
 		end
 		return false
 	end
+	-- At the phone's bigger key size a second row of six keys ran off the screen's right edge and
+	-- over the right column (Studio phone check 2026-12-25), so + now turns the row's page in
+	-- place: the next three keys take the same spot, and on the last page + reads X and turns back
+	-- to the first. It turns back by itself after a while too. (KeysMore holds the keys of the
+	-- other pages, out of sight; the page is moreSlot's "Page" attribute.)
 	local function foldKeys()
 		local keys: { GuiObject } = {}
 		for _, holder in { rightRow, keysMore } do
@@ -845,52 +848,62 @@ function Hud.start()
 				end
 			end
 		end
+		-- (The trophy pill and sound key go last: they're the least used.)
 		table.sort(keys, function(a, b)
+			local la = if a.Name == "TrophySlot" or a.Name == "SoundSlot" then 1 else 0
+			local lb = if b.Name == "TrophySlot" or b.Name == "SoundSlot" then 1 else 0
+			if la ~= lb then
+				return la < lb
+			end
 			return a.LayoutOrder < b.LayoutOrder
 		end)
 		local compact = compactKeys()
-		local up, folded, news = 0, 0, false
+		local shownKeys = 0
 		for _, k in keys do
-			-- (The trophy pill and sound key fold first: they're the least used.)
-			local stays = not compact or (k.Visible and up < KEEP_UP and k.Name ~= "TrophySlot" and k.Name ~= "SoundSlot")
-			if stays then
-				if k.Visible then
-					up += 1
-				end
-				if k.Parent ~= rightRow then
-					k.Parent = rightRow
-				end
-			else
-				if k.Visible then
-					folded += 1
-					news = news or hasNews(k)
-				end
-				if k.Parent ~= keysMore then
-					k.Parent = keysMore
-				end
+			if k.Visible then
+				shownKeys += 1
 			end
 		end
-		moreSlot.Visible = compact and folded > 0
-		moreDot.Visible = news and not keysMore.Visible
-		local k = keysFit.Scale
-		local moreFit = keysMore:FindFirstChildOfClass("UIScale")
-		if moreFit and moreFit.Scale ~= k then
-			moreFit.Scale = k
+		local pages = if compact then math.max(1, math.ceil(shownKeys / KEEP_UP)) else 1
+		local page = (moreSlot:GetAttribute("Page") or 0) :: number
+		if page >= pages or (page > 0 and os.clock() - moreOpenedAt > 6) then
+			page = 0
 		end
-		local wide = rightRow.Size.X.Offset
-		if keysMore.Size.X.Offset ~= wide then
-			keysMore.Size = UDim2.fromOffset(wide, tile + 8)
+		moreSlot:SetAttribute("Page", page)
+		local i, news = 0, false
+		for _, k in keys do
+			local onPage = not compact
+			if compact and k.Visible then
+				onPage = i // KEEP_UP == page
+				i += 1
+				if not onPage then
+					news = news or hasNews(k)
+				end
+			end
+			local holder = if onPage then rightRow else keysMore
+			if k.Parent ~= holder then
+				k.Parent = holder
+			end
 		end
-		keysMore.Position = UDim2.new(1, 0, 0, rightRow.Position.Y.Offset + math.ceil((tile + 8) * k) + 6)
-		if keysMore.Visible and (not moreSlot.Visible or os.clock() - moreOpenedAt > 6) then
+		moreSlot.Visible = pages > 1
+		local plus = moreFace:FindFirstChild("Plus") :: TextLabel?
+		if plus then
+			local want = if page == pages - 1 and pages > 1 then "X" else "+"
+			if plus.Text ~= want then
+				Ui.setText(plus, want)
+			end
+		end
+		moreDot.Visible = news
+		if keysMore.Visible then
 			keysMore.Visible = false
 		end
 	end
-	Ui.onTap(moreFace, function()
-		keysMore.Visible = not keysMore.Visible
+	ctx.turnKeys = function() -- (previews press it too: tools/emulate/clicks.luau)
+		moreSlot:SetAttribute("Page", ((moreSlot:GetAttribute("Page") or 0) :: number) + 1)
 		moreOpenedAt = os.clock()
 		foldKeys()
-	end)
+	end
+	Ui.onTap(moreFace, ctx.turnKeys)
 	ctx.foldKeys = foldKeys -- (for previews: tools/emulate/clicks.luau)
 
 	-- ── Bottom: SHOP, CARS, SOCIAL, CHAT, EDIT and RACE; Goals and Collect All on the right ───
@@ -1005,7 +1018,8 @@ function Hud.start()
 		end
 		local base = 10 + 61 + 5 + COL_GAP -- above Race
 		local rh = root.Size.Y.Offset
-		local room = if rh > 0 then rh - KEYS_BOTTOM - COL_GAP else math.huge
+		-- (A phone's keys draw 1.45x, Hud keysClear: their foot is that much lower.)
+		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.45) else 0) - COL_GAP else math.huge
 		local y = base
 		local fits = #shown
 		for i, it in shown do

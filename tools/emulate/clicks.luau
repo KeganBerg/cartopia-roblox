@@ -2786,6 +2786,22 @@ do
 			hud.ctx.foldKeys()
 		end)
 		shot("m-hud", nil, pw, ph)
+		-- (A phone's keys row turned to its next pages with +: Hud foldKeys.)
+		local more = hud.gui:FindFirstChild("MoreSlot", true)
+		if more and more.Visible then
+			for pg = 1, 2 do
+				hud.ctx.turnKeys()
+				if process.env.KEYS_DEBUG then
+					local names = {}
+					for _, c in more.Parent:GetChildren() do
+						table.insert(names, c.Name)
+					end
+					print("[keys] page", more:GetAttribute("Page"), table.concat(names, ","))
+				end
+				shot(`m-hud-page{pg + 1}`, nil, pw, ph)
+			end
+			hud.ctx.turnKeys()
+		end
 		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
 		if process.env.EXPLORE then
 			player:SetAttribute("ExploringCatacombs", true)
