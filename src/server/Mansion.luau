@@ -188,7 +188,7 @@ function Server.act(self: any, userId: number, action: string, a: any, b: any, x
 		end
 		local seating: { [string]: string } = {}
 		for seat, guest in string.gmatch(a, "(%w+)=(%w+)") do
-			seating[seat] = guest
+			seating[seat :: string] = guest :: string
 		end
 		if P.dinnerRight(seating) then
 			mark("dinner")
