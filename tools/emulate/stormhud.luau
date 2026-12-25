@@ -1,7 +1,8 @@
 --!nocheck
 -- Storm chasing on the HUD and in menus: the STORM WARNING card (SHOW=card, card0 while it's
 -- forming), the radar card (radar, radarwind right by the funnel), the PROBE and PHOTO buttons
--- (buttons), Dr. Rae's Storm Kit (kit, kit2 with the 4th probe owned), and the prize cards (hit,
+-- (buttons), Dr. Rae's Storm Kit (kit, kit2 with the 4th probe owned), her goals (goals), a
+-- milestone's card (ms, MS=chaser|witness|eye|legend), and the prize cards (hit,
 -- direct, photo, core). EF=0..5 picks the rating.
 --   SHOW=<case> lune run tools/emulate/stormhud.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/empty.json out.png build/stormhud-gui.json
@@ -118,6 +119,12 @@ elseif show == "buttons" then
 elseif show == "kit" or show == "kit2" then
 	player:SetAttribute("Storm", if show == "kit2" then "4,1,1,2,9,1,1,0,0,0,0" else "0,0,0,0,0,0,1,0,0,0,0")
 	emu.require(client.Popups.Storms).kit(ctx)
+elseif show == "goals" then
+	-- 37 hits (STORM CHASER given), four ratings seen, 12 cores.
+	player:SetAttribute("Storm", "37,5,12,20,23,0,1,0,0,0,0,1")
+	emu.require(client.Popups.Storms).goals(ctx)
+elseif show == "ms" then
+	emu.require(client.Popups.Storms).milestoneCard(ctx, process.env.MS or "chaser", function() end)
 else
 	local R = Rules.payFor(if show == "photo" then "photo" else show, EF, 3)
 	emu.require(client.Popups.Storms).prizeCard(ctx, show, EF, R, if show == "photo" then 3 else nil, function() end)
@@ -126,7 +133,7 @@ if show ~= "card" and show ~= "card0" then
 	Emu.resumeWaits()
 end
 for _, d in gui:GetDescendants() do
-	if d:IsA("UIScale") and d.Parent ~= root and d.Parent.Name ~= "JackpotFit" and d.Parent.Name ~= "StormKit" then
+	if d:IsA("UIScale") and d.Parent ~= root and d.Parent.Name ~= "JackpotFit" and d.Parent.Name ~= "StormKit" and d.Parent.Name ~= "StormGoals" then
 		d.Scale = 1
 	end
 end

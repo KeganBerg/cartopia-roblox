@@ -235,6 +235,150 @@ function Popup.prize(ctx: any, kind: string, ef: number, pay: any, stars: number
 	end, canShow(ctx))
 end
 
+-- ---- Milestones (shared/Storms.MILESTONES) ---------------------------------------------------------
+
+-- A car really in the game data (data.carDef stands in a "Coming Soon" car for any other id): the
+-- Doppler, once a publish has drawn it in.
+local function realCar(id: string?): any
+	if not id then
+		return nil
+	end
+	for _, c in data.CARS do
+		if c.id == id then
+			return c
+		end
+	end
+	return nil
+end
+
+local MILESTONE_HEAD = { chaser = "10 probe hits!", witness = "All six ratings!", eye = "25 core punches!", legend = "100 probe hits!" }
+
+local function auraHero(id: string): any
+	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+	local t = RollOdds.tierOf(id, "auras")
+	return {
+		name = `{RollOdds.AURA_NAMES[id] or id} Aura{if t and t.luck then ` (x{t.luck} luck)` else ""}`,
+		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			local _, conn = SecretPrize.orb(box, id, math.min(w, h) - 30, UDim2.fromScale(0.5, 0.5))
+			return conn
+		end,
+	}
+end
+
+-- A milestone's card: exactly what it gives. The title as a tile (as it shows over your head), the
+-- gems as the hero, or the aura's orb, or the Doppler itself springing up.
+function Popup.milestoneCard(ctx: any, key: string, done: () -> ()): Instance?
+	local m: any = nil
+	for _, x in Rules.MILESTONES do
+		if x.key == key then
+			m = x
+		end
+	end
+	if not m then
+		done()
+		return nil
+	end
+	local tiles: { any } = {}
+	if m.title then
+		table.insert(tiles, { pic = "title", words = m.title, weight = 1.8 })
+	end
+	local car = if realCar(m.car) then m.car else nil
+	local hero = if m.aura then auraHero(m.aura) else nil
+	if car or hero then
+		table.insert(tiles, { pic = "bucks", value = m.gems })
+	end
+	return Jackpot.show(ctx, {
+		head = MILESTONE_HEAD[m.key] or "Milestone!",
+		banner = Jackpot.BANNER.gold,
+		hero = hero,
+		cars = if car then { car } else nil,
+		gems = if hero == nil and car == nil then m.gems else nil,
+		tiles = tiles,
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
+function Popup.milestone(ctx: any, key: string)
+	seq += 1
+	Kit.push(ctx, `storm:ms:{key}:{seq}`, 4, function(done)
+		Juice.celebrate(2)
+		Popup.milestoneCard(ctx, key, done)
+	end, canShow(ctx))
+end
+
+-- Dr. Rae's goals: each milestone, how far you are, and exactly what it gives.
+local goals: Instance? = nil
+function Popup.goals(ctx: any)
+	if goals and goals.Parent then
+		return
+	end
+	local rec = chase().record()
+	local overlay: Instance
+	local function close()
+		if Kit.closing(overlay) then
+			return
+		end
+		Kit.dismiss(overlay)
+		goals = nil
+	end
+	overlay = Kit.overlay(ctx, false, close)
+	goals = overlay
+	local ROW = 84
+	local W, H = 520, 104 + #Rules.MILESTONES * (ROW + 8) + 66
+	local shadow, face = Ui.shadowed({ Name = "StormGoals", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient("#2f5d8a", "#132a44").Parent = face
+	talk().portrait("rae", face, 76, UDim2.fromOffset(20, 14), 46)
+	Ui.text({ Text = "STORM GOALS", TextSize = 36, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 30), Size = UDim2.new(1, -130, 0, 40), TextColor3 = ORANGE, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
+	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+	for i, m in Rules.MILESTONES do
+		local y = 100 + (i - 1) * (ROW + 8)
+		local have, need = Rules.goal(rec, m)
+		local got = bit32.band(rec.ms, m.bit) ~= 0
+		local row = Ui.new("Frame", { Name = m.key, Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, ROW), BackgroundColor3 = Color3.fromHex("#0d1b2c"), BackgroundTransparency = 0.25, ZIndex = 46, Parent = face }, { Ui.corner(16), Ui.stroke(1.5, Color3.fromHex(if got then "#ffd23f" else "#8fb3d9"), if got then 0.1 else 0.6) })
+		local tile = Ui.new("Frame", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(ROW - 18, ROW - 18), BackgroundColor3 = Color3.fromHex("#ffd23f"), ZIndex = 47, Parent = row }, { Ui.corner(12), Ui.stroke(2, INK) })
+		Ui.text({ Text = m.icon, TextSize = 32, Size = UDim2.fromScale(1, 1), ZIndex = 48, Parent = tile })
+		local wl = Ui.text({ Text = string.upper(m.words), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ROW + 2, 8), Size = UDim2.new(1, -ROW - 170, 0, 26), Stroke = 2, TextScaled = true, ZIndex = 47, Parent = row })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12, Parent = wl })
+		-- How far: a bar with "7/10" on it, or DONE.
+		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(ROW + 2, 44), Size = UDim2.new(1, -ROW - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#06101c"), ZIndex = 47, Parent = row }, { Ui.corner(13), Ui.stroke(1.5, INK) })
+		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) })
+		Ui.text({ Text = if got then "DONE" else `{have}/{need}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 49, Parent = bar })
+		-- The prize, exactly: the Doppler itself, the aura's orb, or the title; the gems under it.
+		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(152, ROW - 12), BackgroundColor3 = Color3.fromHex("#1d3654"), ZIndex = 47, Parent = row }, { Ui.corner(12) })
+		local top = Ui.new("Frame", { Name = "What", Size = UDim2.new(1, 0, 0, ROW - 40), BackgroundTransparency = 1, ZIndex = 48, Parent = prize })
+		-- (A picture on the left when there is one, its name beside it.)
+		local def = realCar(m.car)
+		local picW = 0
+		if def then
+			local Thumb = require(script.Parent.Parent.Thumb) :: any
+			local pic = Thumb.car(m.car, UDim2.fromOffset(70, ROW - 40), { color = (def.colors or { "#5b6b3a" })[1], finish = "gloss", stripe = false })
+			pic.ZIndex = 49
+			pic.Parent = top
+			picW = 70
+		elseif m.aura then
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			SecretPrize.orb(top, m.aura, ROW - 50, UDim2.fromOffset(24, (ROW - 40) / 2 + 2))
+			picW = 46
+		end
+		local name = if m.car then "Doppler truck" elseif m.aura then (RollOdds.AURA_NAMES[m.aura] or m.aura) else m.title
+		local tl = Ui.text({ Text = string.upper(name), TextSize = 17, Position = UDim2.fromOffset(picW + 4, 2), Size = UDim2.new(1, -picW - 10, 1, -2), TextColor3 = Color3.fromHex("#ffd27a"), Stroke = 2, TextScaled = true, TextWrapped = true, ZIndex = 49, Parent = top })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 10, Parent = tl })
+		Ui.text({ Text = `💎 {m.gems}`, TextSize = 18, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, 0, 0, 24), Stroke = 2, ZIndex = 49, Parent = prize })
+	end
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 44), ZIndex = 47, Parent = face }, "OK", "green", close, 22)
+	local room = ctx.gui and ctx.gui:IsA("GuiObject") and (ctx.gui :: GuiObject).Size or nil
+	if room and room.Y.Offset > 0 then
+		local sc = math.min(1, (room.Y.Offset - 24) / H, (room.X.Offset - 24) / W)
+		if sc < 1 then
+			Ui.new("UIScale", { Scale = sc, Parent = shadow })
+		end
+	end
+	Motion.pop(shadow)
+	pcall(Sfx.notify)
+end
+
 -- ---- The Storm Kit (talk to Dr. Rae) -------------------------------------------------------------
 
 local KIT_ICON = { probe4 = "📡", probe5 = "📡", radar = "🎯", plating = "🛡️" }
@@ -262,9 +406,9 @@ function Popup.kit(ctx: any)
 	Ui.gradient("#2f5d8a", "#132a44").Parent = face
 	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(W, H), Parent = shadow })
 	talk().portrait("rae", face, 76, UDim2.fromOffset(20, 18), 46)
-	Ui.text({ Text = "STORM KIT", TextSize = 36, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 22), Size = UDim2.new(1, -190, 0, 40), TextColor3 = ORANGE, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
+	Ui.text({ Text = "STORM KIT", TextSize = 36, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 22), Size = UDim2.new(1, -244, 0, 40), TextColor3 = ORANGE, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
 	-- Your probes a storm, from the kit.
-	Ui.text({ Text = `📡 {Rules.probesFor(rec.kit)} probes a storm`, TextSize = 18, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 64), Size = UDim2.new(1, -190, 0, 24), TextColor3 = Color3.fromHex("#cfe0f0"), ZIndex = 46, Parent = face })
+	Ui.text({ Text = `📡 {Rules.probesFor(rec.kit)} probes a storm`, TextSize = 18, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(112, 64), Size = UDim2.new(1, -244, 0, 24), TextColor3 = Color3.fromHex("#cfe0f0"), ZIndex = 46, Parent = face })
 	-- ❓: Dr. Rae's hello again.
 	Ui.button({ Name = "Help", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 22), Size = UDim2.fromOffset(48, 48), ZIndex = 47, Parent = face }, "white", function()
 		close()
@@ -272,6 +416,13 @@ function Popup.kit(ctx: any)
 			talk().play(Rules.HELLO)
 		end)
 	end, { text = "❓", textSize = 24, radius = 14, stroke = 2.5 })
+	-- 🏆: the storm goals (milestones) and how far you are.
+	Ui.button({ Name = "Goals", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 22), Size = UDim2.fromOffset(48, 48), ZIndex = 47, Parent = face }, "gold", function()
+		close()
+		task.delay(0.25, function()
+			Popup.goals(ctx)
+		end)
+	end, { text = "🏆", textSize = 24, radius = 14, stroke = 2.5 })
 	local coins = 0
 	pcall(function()
 		coins = store.useGame.getState().coins or 0
@@ -380,6 +531,8 @@ function Popup.start(ctx: any)
 			end
 		elseif n.kind == "core" and n.pay then
 			Popup.prize(ctx, "core", n.ef or 0, n.pay)
+		elseif n.kind == "milestone" and type(n.key) == "string" then
+			Popup.milestone(ctx, n.key)
 		end
 	end
 	Chase.onPhoto = function(r: any)
