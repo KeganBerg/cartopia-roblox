@@ -119,6 +119,12 @@
     "materials": 16,
     "colours": 185
   },
+  "desert": {
+    "bare": 0,
+    "perObject": 8.45,
+    "materials": 15,
+    "colours": 143
+  },
   "reserve": {
     "bare": 0,
     "perObject": 5.33,

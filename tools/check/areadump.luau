@@ -548,6 +548,39 @@ AREAS.island = {
 	end,
 }
 
+-- The Sundown Badlands (shared/Desert*): what client/Farmland draws there. Every shared module
+-- named Desert<Something> with a spots() is taken, so a new part of the desert is audited as soon
+-- as it's added. Ground: the desert's own (Desert.sample).
+AREAS.desert = {
+	pieces = function()
+		local Desert = emu.require(RS.Shared.Desert)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local names = {}
+		for _, m in RS.Shared:GetChildren() do
+			if m:IsA("ModuleScript") and string.match(m.Name, "^Desert%u") then
+				table.insert(names, m.Name)
+			end
+		end
+		table.sort(names)
+		local out = {}
+		for _, name in names do
+			local M = emu.require(RS.Shared[name])
+			if type(M) == "table" and type(M.spots) == "function" then
+				for _, s in M.spots("winter") do
+					local made = if s.make then s.make() else s.pieces
+					local n = #out
+					framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)
+					for i = n + 1, #out do
+						local q = out[i]
+						q.floorAt = Desert.sample(q.x, q.z).h
+					end
+				end
+			end
+		end
+		return out
+	end,
+}
+
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
 AREAS.town = {

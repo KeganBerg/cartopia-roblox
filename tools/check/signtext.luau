@@ -124,6 +124,15 @@ walk(Exchange.pieces(), "Diamond Exchange", 0)
 faceCheck(Reserve.pieces(), "Meridian Reserve")
 faceCheck(Exchange.pieces(), "Diamond Exchange")
 
+-- Cactus Junction in the Sundown Badlands (shared/DesertTown, drawn by client/Farmland): every
+-- spot's lettering, each lettered face facing out.
+local DesertTown = require("../../src/shared/DesertTown")
+for _, sp in DesertTown.spots(season) do
+	local list = if sp.make then sp.make() else sp.pieces
+	walk(list, `Cactus Junction {sp.kind}`, 0)
+	faceCheck(list, `Cactus Junction {sp.kind}`)
+end
+
 -- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")

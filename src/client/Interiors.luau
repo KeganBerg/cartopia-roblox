@@ -15,7 +15,9 @@ local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Island = require(Shared:WaitForChild("Island")) :: any
+local Desert = require(Shared:WaitForChild("Desert")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
+local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
@@ -181,6 +183,10 @@ function InteriorsClient.start()
 		for _, u in IslandTown.units() do
 			table.insert(all, u)
 		end
+		-- (Cactus Junction's in the Sundown Badlands, shared/DesertTown.)
+		for _, u in DesertTown.units() do
+			table.insert(all, u)
+		end
 		for _, u in all do
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			-- (Its middle: half its depth in from the glass.)
@@ -232,7 +238,7 @@ function InteriorsClient.start()
 				end)
 			end
 			inShop = if now then now.unit else nil
-			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) and not Island.near(p.X, p.Z) then
+			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) and not Island.near(p.X, p.Z) and not Desert.near(p.X, p.Z, 0) then
 				return
 			end
 			-- Open the nearest within reach.

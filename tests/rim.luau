@@ -115,7 +115,13 @@ return function(test)
 	end)
 
 	test("rim: everything players are sent to stands in front of the cliffs", function()
+		local Desert = require("../src/shared/Desert")
 		local function clear(what: string, x: number, z: number)
+			-- (Out past the world's edge in the Sundown Badlands: on the desert's own drivable ground.)
+			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.near(x, z, 0) then
+				assert(Desert.reachable(x, z), `{what} at {x},{z} is on the desert's high ground`)
+				return
+			end
 			assert(not Landscape.inRock(x, z, 4), `{what} at {x},{z} is in the rim's rock`)
 		end
 		for _, k in GoldenKeys.LIST do

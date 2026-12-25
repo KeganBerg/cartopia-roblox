@@ -266,4 +266,126 @@ return function(test)
 		local m = Desert.material(x, z, Desert.sample(x, z), 0.02)
 		assert(m == "Sand" or m == "Limestone", `the floor is {m}`)
 	end)
+
+	-- ---- Cactus Junction (shared/DesertTown) ------------------------------------------------------
+
+	local Town = require("../src/shared/DesertTown")
+	local Interiors = require("../src/shared/Interiors")
+	local Places = require("../src/shared/Places")
+	local SINK = 0.6
+	-- Every piece of every spot in the desert's frame: { u, v, y (its bottom, world), top, p }.
+	local function allPieces()
+		local out = {}
+		for _, sp in Town.spots("winter") do
+			local c, s = math.cos(sp.yaw), math.sin(sp.yaw)
+			for _, p in (if sp.make then sp.make() else sp.pieces) do
+				local x = sp.x + p.u * c + p.v * s
+				local z = sp.z - p.u * s + p.v * c
+				local u, v = Desert.frame(x, z)
+				-- (Across the ground: a standing cylinder's length is up.)
+				local upright = p.rz and math.abs(math.abs(p.rz) - math.pi / 2) < 0.05
+				local w = if upright then p.h else p.w
+				local th = sp.yaw + (p.ry or 0)
+				local r2 = math.sqrt(0.5)
+				local flat = w / 2 * math.abs(r2 * (math.cos(th) + math.sin(th))) + p.d / 2 * math.abs(r2 * (math.sin(th) - math.cos(th)))
+				local y = sp.y - SINK + p.y
+				local up = (if upright then p.w else p.h) / 2
+				table.insert(out, { u = u, v = v, x = x, z = z, y = y - up, top = y + up, half = flat, p = p, kind = sp.kind })
+			end
+		end
+		return out
+	end
+
+	test("desert: Cactus Junction's three walk-in shops are furnished, face the road and stand on the pad", function()
+		local units = Town.units()
+		assert(#units == 3, `{#units} walk-ins`)
+		local kinds = {}
+		for _, u in units do
+			kinds[u.kind] = true
+			assert(Interiors.KINDS[u.kind] and table.find(Interiors.ALL, u.kind), `{u.kind} isn't furnished`)
+			assert(#Interiors.unit(u.kind, u.w, u.seed) > 60, `{u.kind} is bare inside`)
+			-- Its front (-z in its frame) looks at the road: a step out of the door is nearer u = 0.
+			local du, _ = Desert.frame(u.x - math.sin(u.yaw) * 10, u.z - math.cos(u.yaw) * 10)
+			local u0, _ = Desert.frame(u.x, u.z)
+			assert(math.abs(du) < math.abs(u0), `{u.name} turns its back on the road`)
+			-- The room's floor and its depth all on Cactus Junction's level pad.
+			for _, b in { 0, Interiors.DEPTH } do
+				for _, a in { -u.w / 2, u.w / 2 } do
+					local x = u.x + math.cos(u.yaw) * a + math.sin(u.yaw) * b
+					local z = u.z - math.sin(u.yaw) * a + math.cos(u.yaw) * b
+					local g = Desert.sample(x, z).h
+					assert(math.abs(g - (u.y - 0.6)) < 0.3, `{u.name}: ground {g} under its floor {u.y}`)
+				end
+			end
+		end
+		assert(kinds.gasshop and kinds.diner and kinds.general, "the mini mart, the diner and the store")
+	end)
+
+	test("desert: nothing of Cactus Junction stands in the road or floats over the sand", function()
+		local list = allPieces()
+		assert(#list > 1500 and #list < 6000, `{#list} pieces (detailed but lean)`)
+		local J = Desert.JUNCTION
+		for _, q in list do
+			local p = q.p
+			-- The road's asphalt and shoulders are clear up to a truck's height (the arch's beams and
+			-- board are well over it).
+			if p.solid and q.v > Desert.V_TOP and q.v < Landscape.SUNDOWN_END then
+				assert(math.abs(q.u) - q.half > Landscape.SHOULDER or q.y > J.y + 16, `{q.kind} {p.n} in the road at u {q.u}`)
+			end
+		end
+		-- Every building's foot is on the ground (no gap under a wall).
+		for _, sp in Town.spots("winter") do
+			if sp.kind ~= "cacti" then
+				local g = Desert.sample(sp.x, sp.z).h
+				assert(sp.y - SINK <= g + 0.75, `{sp.kind} floats {sp.y - SINK - g} over the ground`)
+				assert(sp.y - SINK >= g - 1.5, `{sp.kind} is sunk {g - sp.y + SINK} into the ground`)
+			end
+		end
+	end)
+
+	test("desert: every Cactus Junction sign has its words, the arch reads both ways", function()
+		local words = {}
+		for _, q in allPieces() do
+			if q.p.text then
+				words[q.p.text] = true
+			end
+		end
+		for _, w in { "SUNDOWN BADLANDS", "BACK TO THE FARMS", "LAST CHANCE GAS", "MINI MART", "THE RUSTY SPUR", "PRICKLY PETE'S", "STARLITE", "VACANCY", "CACTUS JUNCTION" } do
+			assert(words[w], `no "{w}" sign`)
+		end
+		for w in words do
+			assert(not string.find(w, "\u{00B7}"), `"{w}" has a middle dot`)
+		end
+	end)
+
+	test("desert: the Sundown Badlands are on the map, in the Warp menu once found, and banner as you arrive", function()
+		local sd, cj = Places.get("sundown"), Places.get("cactusjunction")
+		assert(sd and sd.pin and sd.warp and Places.FINDABLE.sundown, "a pin and a Warp row once found")
+		assert(cj, "Cactus Junction has its banner")
+		-- The pin sits on the world map (it ends at the world's edge), on the way there.
+		assert(math.max(math.abs(sd.pinX), math.abs(sd.pinZ)) < R, "the pin is on the map")
+		local x, z = Desert.toWorld(0, Desert.JUNCTION.v)
+		local at = Places.at(x, z)
+		assert(at and at.id == "cactusjunction", `the town's banner is {at and at.id or "nothing"}`)
+		local x2, z2 = Desert.toWorld(400, 11000)
+		local at2 = Places.at(x2, z2)
+		assert(at2 and at2.id == "sundown", `the open desert's banner is {at2 and at2.id or "nothing"}`)
+		-- The Warp menu sets you down on the road, heading into town.
+		local s = Places.spot("sundown")
+		local d = Landscape.road(s.x, s.z)
+		assert(d < Landscape.ROAD_HALF, "on the road")
+		local ahead = Places.at(s.x + s.dx * 150, s.z + s.dz * 150)
+		assert(ahead and ahead.id == "cactusjunction", `150 on is {ahead and ahead.id or "nowhere"}`)
+		-- The Farm Loop's signs point the way at its corner, both ways round.
+		local Signposts = require("../src/shared/Signposts")
+		local n = 0
+		for _, sg in Signposts.all() do
+			for _, r in sg.rows do
+				if r.text == "Sundown Badlands" then
+					n += 1
+				end
+			end
+		end
+		assert(n >= 2, `{n} signs point to the desert`)
+	end)
 end

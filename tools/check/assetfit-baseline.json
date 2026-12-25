@@ -99,6 +99,11 @@
     "zfight": 41,
     "hidden": 32
   },
+  "desert": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
+  },
   "reserve": {
     "floating": 0,
     "zfight": 0,
