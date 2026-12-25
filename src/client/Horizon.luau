@@ -860,7 +860,9 @@ function Horizon.start()
 			local island = me ~= nil and me:GetAttribute("OnIsland") == true
 			local l = land
 			if l then
-				local want = if me and (me:GetAttribute("ExploringSewer") or island) then nil else workspace
+				-- (Indoors at Grimsworth Manor too: client/Mansion sets ManorIndoors; the frame cut
+				-- white sheets through its hall and library, Studio check 2026-12-25.)
+				local want = if me and (me:GetAttribute("ExploringSewer") or me:GetAttribute("ManorIndoors") or island) then nil else workspace
 				if l.Parent ~= want then
 					l.Parent = want
 				end

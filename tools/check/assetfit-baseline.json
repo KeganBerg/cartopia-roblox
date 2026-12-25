@@ -113,5 +113,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "manor": {
+    "floating": 36,
+    "zfight": 52,
+    "hidden": 175
   }
 }

@@ -138,6 +138,22 @@ local IslandTemple = (
 		else (require :: any)("./IslandTemple")
 ) :: any
 
+local Mansion = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mansion"))
+		else (require :: any)("./Mansion")
+) :: any
+local MansionRooms = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MansionRooms"))
+		else (require :: any)("./MansionRooms")
+) :: any
+local MansionPuzzles = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MansionPuzzles"))
+		else (require :: any)("./MansionPuzzles")
+) :: any
+
 local SideQuests = {}
 
 SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
@@ -1488,6 +1504,53 @@ local function build(): { Quest }
 			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
 		})
 	end
+	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
+	-- Mansion). Mortimer at the chained gates, the bent bar by the graveyard, Little Rose's grave,
+	-- the crypt's candles, the front door at midnight, then the house's nine rooms in order, the
+	-- Vanishing Cabinet and the Lord's hidden garage under the hill. Kegan's approved prize
+	-- (2026-12-25). Each step's words are what the player learns there.
+	do
+		local P, R, S = MansionPuzzles, MansionRooms, MansionRooms.SPOT
+		local Y = Mansion.CENTRE.y
+		local PL = Mansion.PLAN
+		local function step(sp: any, text: string, needs: string?, opts: { [string]: any }?): Step
+			local o = opts or {}
+			local lo, hi = o.lo or -4, o.hi or 9
+			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y + lo, sp.y + hi }, reach = o.reach or 8, needs = if needs then P.key(needs) else nil, hidden = o.hidden, text = text }
+		end
+		local m = Mansion.MORTIMER
+		local grave = Mansion.graveAt(Mansion.LEVER_GRAVE)
+		local box = Mansion.candleAt(2)
+		local deep = Y + R.DEEP
+		local car = S.car
+		table.insert(quests, {
+			id = P.QUEST,
+			name = "Grimsworth Manor",
+			secret = true,
+			steps = {
+				step(m, "Old Mortimer, at the chained gates: \"Nobody goes in. The master's orders... though the graveyard fence was never mended. The one who never grew old sleeps between the two who quarrelled.\"", nil, { reach = 12 }),
+				step(Mansion.GAP, "A bent bar in the graveyard fence! Squeeze through, and find the one who never grew old, sleeping between the two who quarrelled.", nil, { hidden = true }),
+				step(grave, "A lever under Little Rose's stone! Stone grinds on stone: the crypt is open. Light its candles in the order the gate's crests are carved.", "lever", { hidden = true }),
+				step(box, "The Front Door Key, and a page of the Lord's diary: \"The front door will open for no one but at midnight.\"", "key", { hidden = true, reach = 9 }),
+				step(S.door, "Midnight. The front door creaks open. In the Foyer the grandfather clock has stopped: set it to the hour the family sat for their portraits.", "door", { hidden = true }),
+				step(S.clock, "The clock strikes, and the Library doors unlock. A poem hangs over its fire: pull its five books, in order.", "clock", { hidden = true }),
+				step(S.bookcase, "The bookcase swings aside! The servants' passage runs to the Dining Hall, where six place cards wait for six ghosts.", "books", { hidden = true }),
+				step(S.dinner, "The ghosts take their seats, and the Greenhouse door unlocks. Find Old Silas's four seeds and plant them round the sundial.", "dinner", { hidden = true }),
+				step(S.sundial, "The sundial's flowers bloom, and the kitchen door unlocks. Down in the dark Wine Cellar, three bottles hold the rack's code.", "seeds", { hidden = true }),
+				step(S.rack, "The rack swings open on the servants' stair: the gallery gate is unlocked. Upstairs, the Music Room's music box waits.", "cellar", { hidden = true, reach = 9 }),
+				step(S.organ, "The organ's last note rings through the house, and the Nursery door clicks open.", "organ", { hidden = true }),
+				step(S.photo, "Little Rose's photo is whole again, and the attic hatch drops open. Mind the rotten boards up there.", "photo", { hidden = true }),
+				step(R.MOVES.seanceIn.from, "Across the attic! A narrow door opens into the round tower, where someone waits at a table.", "attic", { hidden = true }),
+				step(S.seance, "The spirits are answered. The Vanishing Cabinet's doors swing open... step inside.", "seance", { hidden = true }),
+				step(car, "Lord Grimsworth's secret garage! The Phantasm, his fortune and the Poltergeist aura are yours, Master of Grimsworth!", "seance", { hidden = true, reach = 12, lo = -4, hi = 12 }),
+			},
+			finish = "Secret Side Quest found!",
+			title = P.TITLE,
+			prize = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000 },
+		})
+		local _ = deep
+		local _pl = PL
+	end
 	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
 	for _, q in Story.quests() do
 		table.insert(quests, q)
@@ -1551,6 +1614,8 @@ SideQuests.LOOKS = {
 	bo = { skin = "#a1665e", shirt = "#f5f0e1", pants = "#455a64", top = "stripe", shorts = true, hair = "short", hairColour = "#e0e0e0", hat = "bucket", hatColour = "#6d8b3a", beard = "#e0e0e0", hold = "rod", pose = "hold" },
 	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
+	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
+	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).

@@ -202,6 +202,27 @@ local function holdThing(f: Folk, what: string)
 		add(part(m, Vector3.new(0.7, 0.48, 0.48), "#ff9800", Enum.PartType.Cylinder), CFrame.new(0, 0.25, 0.25) * UP)
 		add(part(m, Vector3.new(0.08, 0.7, 0.08), "#e91e63"), CFrame.new(0.1, 0.95, 0.25) * CFrame.Angles(0, 0, -0.25))
 		add(part(m, Vector3.new(0.05, 0.36, 0.36), "#7cb342", Enum.PartType.Cylinder), CFrame.new(-0.28, 0.75, 0.25) * CFrame.Angles(0, HALF_PI, 0))
+	elseif what == "lantern" then
+		-- An old storm lantern hanging from the hand by its bail: iron cap and base, a warm flame
+		-- behind smoked glass, guard wires (Mortimer's, at Grimsworth Manor's gates).
+		add(part(m, Vector3.new(0.08, 0.7, 0.08), "#2b2b2e", nil, Enum.Material.Metal), CFrame.new(0, -0.3, 0))
+		add(part(m, Vector3.new(0.3, 0.7, 0.7), "#2b2b2e", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, -0.75, 0) * UP)
+		local glass = egg(m, Vector3.new(0.75, 0.95, 0.75), "#f3d9a0", Enum.Material.Glass)
+		glass.Transparency = 0.45
+		add(glass, CFrame.new(0, -1.35, 0))
+		local flame = egg(m, Vector3.new(0.22, 0.42, 0.22), "#ffb35c", Enum.Material.Neon)
+		add(flame, CFrame.new(0, -1.38, 0))
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("#ffb35c")
+		glow.Range = 14
+		glow.Brightness = 0.9
+		glow.Shadows = false
+		glow.Parent = flame
+		for k = 0, 3 do
+			local a = k / 4 * math.pi * 2 + 0.4
+			add(part(m, Vector3.new(0.05, 0.9, 0.05), "#2b2b2e", nil, Enum.Material.Metal), CFrame.new(math.cos(a) * 0.42, -1.35, math.sin(a) * 0.42))
+		end
+		add(part(m, Vector3.new(0.3, 0.8, 0.8), "#2b2b2e", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, -1.9, 0) * UP)
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -368,7 +389,7 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		local c = if hold == "camera" or hold == "binoculars" then 0.42 else 0.3
 		local pitch = if hold == "camera" then -1.35 elseif hold == "binoculars" then -1.55 else -1.15
 		left, right = arm(c, pitch), arm(-c, pitch)
-	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" then
+	elseif hold == "pail" or hold == "shopping" or hold == "duffel" or hold == "briefcase" or hold == "lead" or hold == "lantern" then
 		right = arm(0.22, 0.05)
 	elseif hold == "canvas" then
 		right = arm(0.12, -0.15)
