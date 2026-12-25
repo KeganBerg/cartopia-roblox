@@ -190,6 +190,15 @@ Desert.MESAS = {
 	{ u = 1140, v = 10340, r = 85, h = 55 },
 	-- (The hill the Lucky Strike Mine is dug into, its face toward the railway: shared/DesertSites.)
 	{ name = "mine", u = 1600, v = 11440, r = 170, h = 62 },
+	-- (Bone Ridge, the low red ridge behind the dig site: shared/DesertPlaces.)
+	{ name = "bone", u = -1360, v = 11360, r = 75, h = 20 },
+}
+-- Level pads the places stand on (shared/DesertPlaces, DesertSites): flat at PAD_Y out to r, easing
+-- back into the floor over ease.
+Desert.PAD_Y = Desert.FLOOR_Y + 1
+Desert.PADS = {
+	dial = { u = 150, v = 11352, r = 44, ease = 40 },
+	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
 }
 -- The Bonewhite Salt Flats east of town (-u): a dead-flat white pan, a stud under the floor.
 Desert.SALT = { u = -960, v = 10490, ru = 490, rv = 290, y = 3 }
@@ -327,6 +336,12 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 		floor = lerp(floor, Desert.SALT.y, smooth(-0.15, 0.04, sl))
 	end
 	floor += Desert.dune(x, z, u, v) + Desert.mesa(x, z, u, v)
+	for _, pad in Desert.PADS do
+		local du, dv = u - pad.u, v - pad.v
+		if math.abs(du) < pad.r + pad.ease and math.abs(dv) < pad.r + pad.ease then
+			floor = lerp(Desert.PAD_Y, floor, smooth(pad.r, pad.r + pad.ease, math.sqrt(du * du + dv * dv)))
+		end
+	end
 	local cd, cdepth = Desert.canyon(u, v)
 	if cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 4 then
 		local k = smooth(Desert.CANYON_FLOOR + Desert.CANYON_WALL, Desert.CANYON_FLOOR, cd)
