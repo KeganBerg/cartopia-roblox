@@ -527,6 +527,19 @@ function Juice.holdMoney()
 		held = if last then table.clone(last) else nil
 	end
 end
+-- Holds the HUD's numbers with `amount` of `res` taken off, for a gift that's already in the
+-- store but not collected yet (the starter gift: the counter read 2,500 before COLLECT and
+-- didn't move after it, Studio check 2026-12-25). s: the store's state, for the first numbers.
+function Juice.holdMoneyLess(s: any, res: string, amount: number)
+	Juice.holdMoney()
+	if not held then
+		held = { coins = s.coins or 0, bucks = s.bucks or 0, parts = s.parts or 0 }
+	end
+	local h = held :: any
+	h[res] = math.max(0, (h[res] or 0) - amount)
+	-- (The HUD redraws from the held numbers now.)
+	released:Fire()
+end
 function Juice.releaseMoney()
 	if held then
 		held = nil

@@ -24,6 +24,7 @@ local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Exploring = require(script.Parent.Exploring)
 local Fireworks = require(script.Parent.Fireworks) :: any
+local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
 local HubEvents = {}
 
@@ -39,12 +40,20 @@ local raceBanner: Frame? = nil
 local raceLine: TextLabel? = nil
 local raceSub: TextLabel? = nil
 local lastThrow = 0
+local pillTut = false -- hidden for the tutorial
 local pillFireworks = false -- the pill is showing a New Year's fireworks show (client/Fireworks)
 
 local function root(): Instance?
 	local pg = player:FindFirstChild("PlayerGui")
 	local hud = pg and pg:FindFirstChild("Cartopia")
 	return hud and hud:FindFirstChild("Root")
+end
+
+-- New players see none of it until the tutorial's done: the GRAND PRIX: LIVE! pill and its
+-- announcements landed over the building the tutorial points at (phone play-through 2026-12-25).
+local function inTutorial(): boolean
+	local s = store.useGame.getState()
+	return s.level ~= nil and (s.tutorial or 99) < 99
 end
 
 local function safe(fn: () -> ())
@@ -150,6 +159,13 @@ local function refresh()
 	end
 	if not pill or not title or not sub or not info then
 		return
+	end
+	-- (Only on a change: Hud hides the pill under menus and while driving, and keeps what it
+	-- should be once they're gone.)
+	local tut = inTutorial()
+	if tut ~= pillTut then
+		pillTut = tut
+		pill.Visible = not tut
 	end
 	local t = workspace:GetServerTimeNow()
 	-- New Year's Eve: a fireworks show near or on takes the pill (client/Fireworks), but not from
@@ -498,7 +514,7 @@ local function onEvent(e: any)
 	end
 	if e.op == "toast" and type(e.text) == "string" then
 		-- (The Hub's news waits while exploring a secret place: client/Exploring.)
-		if Exploring.active() then
+		if Exploring.active() or inTutorial() then
 			return
 		end
 		-- "nextOf": the event that just ended; add when it's next on this player's clock.

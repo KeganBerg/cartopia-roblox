@@ -943,7 +943,9 @@ local function paintButtons()
 		end
 	end
 	if driftButton then
-		driftButton.Position = if thumb then UDim2.new(1, -(THUMB_EDGE + BOOST_BIG + 14), 1, -(THUMB_BOTTOM - 4)) else UDim2.new(1, -286, 1, -110)
+		-- (Level with BOOST's middle: its bottom sat 4 below BOOST's and the pair looked
+		-- mismatched, Studio phone check 2026-12-25.)
+		driftButton.Position = if thumb then UDim2.new(1, -(THUMB_EDGE + BOOST_BIG + 14), 1, -(THUMB_BOTTOM + math.floor((BOOST_BIG - 72) / 2))) else UDim2.new(1, -286, 1, -110)
 	end
 	if inCar or onFoot then
 		placeExitRow()

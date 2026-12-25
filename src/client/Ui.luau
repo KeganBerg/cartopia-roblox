@@ -291,11 +291,16 @@ function Ui.text(props: { [string]: any }): TextLabel
 		-- (Marked for the preview harness, tools/emulate/gui.luau, which gets no property signals.)
 		l:SetAttribute("AutoText", true)
 		local function pick()
-			l.FontFace = Ui.displayFont(if l.TextScaled then 99 else l.TextSize)
+			-- (By its designed size: Ui.crisp grows small words on phones, and that used to tip
+			-- them into Luckiest Guy, so a phone and a laptop drew the same HUD line in different
+			-- faces. Studio check 2026-12-25.)
+			local base = l:GetAttribute("CrispSize")
+			l.FontFace = Ui.displayFont(if l.TextScaled then 99 elseif type(base) == "number" then base else l.TextSize)
 		end
 		pick()
 		l:GetPropertyChangedSignal("TextSize"):Connect(pick)
 		l:GetPropertyChangedSignal("TextScaled"):Connect(pick)
+		l:GetAttributeChangedSignal("CrispSize"):Connect(pick)
 	end
 	local face: TextLabel? = nil
 	if props.Shadow then

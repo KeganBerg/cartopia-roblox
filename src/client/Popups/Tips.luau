@@ -103,6 +103,11 @@ function Tips.calm(s: any): boolean
 	if s.level == nil or (s.tutorial or 99) < 99 or s.visiting or Exploring.active() then
 		return false
 	end
+	-- Nor at the wheel: "Gems are rare..." landed in the middle of the road mid-drive (Studio
+	-- phone check 2026-12-25). It waits till they're out of the car or back over the town.
+	if game:GetService("Players").LocalPlayer:GetAttribute("Driving") == true then
+		return false
+	end
 	local ctx = ctxRef
 	if not ctx or ctx.panel() ~= nil or ctx.visiting ~= nil then
 		return false

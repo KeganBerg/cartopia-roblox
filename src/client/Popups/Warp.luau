@@ -206,7 +206,9 @@ local function friendsAway(): { any }
 	local pagesOk, pages = pcall(Players.GetFriendsAsync, Players, me.UserId)
 	if pagesOk and pages then
 		for _, f in (pages :: FriendPages):GetCurrentPage() do
-			if not seen[f.Id] and not Players:GetPlayerByUserId(f.Id) then
+			-- (Banned or deleted accounts come back named "Account Deleted": nobody to visit.)
+			local deleted = f.Username == "Account Deleted" or f.DisplayName == "Account Deleted" or (f :: any).IsBanned == true
+			if not seen[f.Id] and not deleted and not Players:GetPlayerByUserId(f.Id) then
 				table.insert(out, { id = f.Id, name = f.DisplayName or f.Username, online = false, cartopia = false })
 			end
 		end
@@ -439,7 +441,7 @@ function Warp.start(ctx: any)
 		busy = false
 	end
 
-	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string?, button: string? })
+	local function row(list: Instance, order: number, o: { name: string, line: string, userId: number?, icon: string?, onGo: () -> (), kind: string?, button: string?, here: boolean? })
 		local r = Ui.new("Frame", { Name = o.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, ROW_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 			Ui.corner(16),
 			Ui.stroke(3, Color3.fromHex("#b39ddb")),
@@ -450,7 +452,17 @@ function Warp.start(ctx: any)
 		else
 			Ui.text({ Text = o.icon or "🏠", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, o.button or "Go!", o.kind or "garage", o.onGo, 22)
+		if o.here then
+			-- Where you are already: a quiet YOU'RE HERE tag, not the list's brightest GO! (Studio
+			-- check 2026-12-25: "You're home already" still had a big green GO!).
+			local tag = Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 40), BackgroundColor3 = Color3.fromHex("#ede7f6"), Parent = r }, {
+				Ui.corner(20),
+				Ui.stroke(2.5, Color3.fromHex("#b39ddb")),
+			})
+			Ui.text({ Text = "HERE", TextSize = 20, TextColor3 = Color3.fromHex("#5e35b1"), Size = UDim2.fromScale(1, 1), Parent = tag })
+		else
+			Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(112, 50), Parent = r }, o.button or "Go!", o.kind or "garage", o.onGo, 22)
+		end
 		-- The words stop 14 short of Go! and shrink to fit that room rather than run under it
 		-- (Kegan, 2026-12-14: "Make sure text doesn't overlap buttons").
 		local nameL = Ui.text({ Name = "Name", Text = o.name, TextSize = 21, TextScaled = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(80, 12), Size = UDim2.new(1, -218, 0, 26), Parent = r })
@@ -1755,7 +1767,8 @@ function Warp.start(ctx: any)
 		end
 		Ui.text({ Name = "Ask", Text = "Where to?", TextSize = 24, TextColor3 = Color3.fromHex("#5e35b1"), LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 30), Parent = list })
 		local visiting = ctx.visiting
-		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif TownCamera.isWalking() then "Back to your town" else "You're home already", icon = "🏠", kind = "green", onGo = function()
+		local atHome = not visiting and not TownCamera.isWalking()
+		row(list, nextOrder(), { name = "My Town", line = if visiting then "Back home" elseif not atHome then "Back to your town" else "You're home already", icon = "🏠", kind = "green", here = atHome, onGo = function()
 			go("home", "your town")
 		end })
 		row(list, nextOrder(), { name = "Hub", line = "The fountain in the middle of the world", icon = "⛲", onGo = function()

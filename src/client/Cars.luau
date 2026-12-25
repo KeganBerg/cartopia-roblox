@@ -1023,7 +1023,10 @@ function Cars.open(ctx: any, tab: any): Instance
 			for i, u in data.UPGRADE_SLOTS do
 				local lvl = car.c.upgrades[u.id] or 0
 				local row = Ui.new("Frame", { Name = u.id, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 66), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = list }, { Ui.corner(14), Ui.stroke(2, Kit.CARD_EDGE) })
-				Ui.text({ Text = u.name, TextSize = 20, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 7), Size = UDim2.new(1, -170, 0, 26), ZIndex = 3, Parent = row })
+				-- (Shrinks to its room rather than run under the price: "WEIGHT REDUCTION" touched
+				-- its button on a phone, Studio check 2026-12-25.)
+				local nameL = Ui.text({ Text = u.name, TextSize = 20, TextScaled = true, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(12, 7), Size = UDim2.new(1, -176, 0, 26), ZIndex = 3, Parent = row })
+				Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 13, Parent = nameL })
 				local pips = Ui.new("Frame", { Position = UDim2.fromOffset(12, 38), Size = UDim2.fromOffset(data.MAX_UPGRADE * 26, 16), BackgroundTransparency = 1, ZIndex = 3, Parent = row }, {
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
