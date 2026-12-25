@@ -170,7 +170,7 @@ end
 RollOdds.tiersOf = tiersOf
 
 -- Luck (all multiply together, then capped).
-RollOdds.MAX_LUCK = 100
+RollOdds.MAX_LUCK = 100 -- with no Lucky Dice (see capOf)
 RollOdds.LEVEL_LUCK = 0.02 -- per level: level 10 = x1.2, level 40 = x1.8
 RollOdds.BONUS_EVERY = 10 -- every 10th roll...
 RollOdds.BONUS_LUCK = 2 -- ...is x2
@@ -183,6 +183,44 @@ RollOdds.ROLL_EVERY = 30
 RollOdds.MAX_ROLLS = 200
 -- The fastest one player can roll (the reel needs a moment; Auto Roll waits this long too).
 RollOdds.ROLL_GAP = 1.2
+
+-- Lucky Dice and Roll Speed (Kegan's luck audit, 2026-12-25: "Build it as shown"). Popular roll
+-- games grow luck in big steps as you progress; a flat x100 cap left the Divine and Ethereal cars
+-- out of reach (100,000+ hours for the Paradox). Bought in order with coins at the machine, each
+-- opening at a level:
+--   * Lucky Dice multiply all other luck, and lift the luck cap to MAX_LUCK x the dice.
+--   * Roll Speed shortens the wait for each free roll.
+-- Every 1 in X stays the same; a player under level 10 rolls exactly as before.
+RollOdds.DICE = {
+	{ id = "bronze", name = "Bronze Dice", level = 10, luck = 2, price = 50000, color = "#d9873a" },
+	{ id = "silver", name = "Silver Dice", level = 20, luck = 4, price = 250000, color = "#9fb3c8" },
+	{ id = "gold", name = "Gold Dice", level = 30, luck = 8, price = 1000000, color = "#ffb300" },
+	{ id = "diamond", name = "Diamond Dice", level = 40, luck = 15, price = 4000000, color = "#3fc7ef" },
+	{ id = "rainbow", name = "Rainbow Dice", level = 50, luck = 30, price = 12000000, color = "#ff4dff" },
+} :: { { id: string, name: string, level: number, luck: number, price: number, color: string } }
+RollOdds.SPEEDS = {
+	{ level = 10, every = 25, price = 25000 },
+	{ level = 20, every = 20, price = 100000 },
+	{ level = 30, every = 15, price = 400000 },
+	{ level = 50, every = 12, price = 1500000 },
+} :: { { level: number, every: number, price: number } }
+
+-- The luck from the dice owned (0 = none: x1).
+function RollOdds.diceLuck(n: number?): number
+	local d = RollOdds.DICE[math.clamp(math.floor(n or 0), 0, #RollOdds.DICE)]
+	return if d then d.luck else 1
+end
+
+-- The luck cap with these dice (x100 with none, x3,000 with the Rainbow Dice).
+function RollOdds.capOf(n: number?): number
+	return RollOdds.MAX_LUCK * RollOdds.diceLuck(n)
+end
+
+-- Seconds between free rolls with this many Roll Speed upgrades.
+function RollOdds.rollEvery(n: number?): number
+	local s = RollOdds.SPEEDS[math.clamp(math.floor(n or 0), 0, #RollOdds.SPEEDS)]
+	return if s then s.every else RollOdds.ROLL_EVERY
+end
 
 -- Potions. luck: the multiplier; seconds: how long one lasts (more of the same adds time);
 -- rolls: lasts this many rolls instead. drop: the chance a roll drops one (1 in drop).
@@ -368,10 +406,10 @@ end
 
 -- Every multiplier that applies to a roll, and the total (capped). bits: "level", "lucky",
 -- "super", "miracle", "bonus", "server" (only the ones that are on).
-export type Luck = { total: number, raw: number, bits: { { id: string, luck: number } } }
+export type Luck = { total: number, raw: number, cap: number, bits: { { id: string, luck: number } } }
 -- extra: { streak = rolls in a row so far, keys = Golden Keys found, keyMaster, friends = friends
 -- or crewmates in the server, event = a hub event is on, login = days in a row played }.
-export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number?, aura: string?, rookie: boolean?, session: number?, rolled: number?, collected: number? }
+export type Extra = { streak: number?, keys: number?, keyMaster: boolean?, friends: number?, event: boolean?, login: number?, aura: string?, rookie: boolean?, session: number?, rolled: number?, collected: number?, dice: number? }
 
 -- Stay Lucky's luck after `seconds` in the game this visit (+10% every 10 minutes, to x1.5).
 function RollOdds.sessionLuck(seconds: number): number
@@ -405,6 +443,7 @@ function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boo
 	add("session", RollOdds.sessionLuck(e.session or 0))
 	add("rank", RollOdds.rankLuck(e.rolled or 0))
 	add("collector", math.min(RollOdds.COLLECT_MAX, 1 + RollOdds.COLLECT_LUCK * (e.collected or 0)))
+	add("dice", RollOdds.diceLuck(e.dice))
 	local aura = if e.aura then RollOdds.tierOf(e.aura, "auras") else nil
 	add("aura", if aura then (aura :: any).luck or 1 else 1)
 	for _, p in RollOdds.POTIONS do
@@ -422,7 +461,8 @@ function RollOdds.luck(level: number, potions: { [string]: boolean }, bonus: boo
 	for _, b in bits do
 		raw *= b.luck
 	end
-	return { total = math.min(raw, RollOdds.MAX_LUCK), raw = raw, bits = bits }
+	local cap = RollOdds.capOf(e.dice)
+	return { total = math.min(raw, cap), raw = raw, cap = cap, bits = bits }
 end
 
 -- The exact chance of each tier and of each single car in it, at this luck:

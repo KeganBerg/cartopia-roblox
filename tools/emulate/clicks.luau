@@ -779,6 +779,10 @@ Emu.rollsDesk = (function()
 		shout = function() end,
 		board = function() end,
 		changed = function() end,
+		-- (Lucky Dice / Roll Speed: the harness town always has the coins.)
+		spend = function()
+			return true
+		end,
 	})
 	desk:join(1)
 	return desk
@@ -978,6 +982,9 @@ local function socialDesk(op, arg)
 			return got, why
 		elseif op == "drink" then
 			local ok, why = Emu.rollsDesk:drink(1, arg)
+			return if ok then Emu.rollsDesk:info(1) else nil, why
+		elseif op == "rollUpgrade" then
+			local ok, why = Emu.rollsDesk:upgrade(1, arg)
 			return if ok then Emu.rollsDesk:info(1) else nil, why
 		elseif op == "wear" then
 			local ok, why = Emu.rollsDesk:wear(1, arg)
@@ -3785,7 +3792,11 @@ do
 	-- A big win's full-screen card (Popups/PackOpen) waits for KEEP ROLLING before the next roll.
 	local function closePrize()
 		for _, d in hud.gui:GetDescendants() do
-			if d.Name == "Done" and d:FindFirstAncestor("PackFit") then
+			-- (Pressing one Done tears the card down, so later entries can be gone already.)
+			local ok, isDone = pcall(function()
+				return d.Name == "Done" and d:FindFirstAncestor("PackFit") ~= nil
+			end)
+			if ok and isDone then
 				local face = if d:IsA("GuiButton") then d else d:FindFirstChildWhichIsA("GuiButton", true)
 				if face then
 					signalFor(face, "Activated"):Fire()
@@ -3800,7 +3811,7 @@ do
 	closePrize()
 	local list = panel:FindFirstChild("List", true)
 	if list then
-		list.CanvasPosition = roblox.Vector2.new(0, 560)
+		list.CanvasPosition = roblox.Vector2.new(0, 772)
 	end
 	shot("panel-roll-odds", nil)
 	-- The "i" cards: where the luck comes from, and where potions come from; then all the names.
@@ -3819,6 +3830,42 @@ do
 	end
 	shot("panel-roll-info", nil)
 	assert(Emu.rollsDesk:info(1).rolls == 36, "the roll wasn't spent")
+	-- Upgrades: the Lucky Dice and Roll Speed tiles; buy the Bronze Dice (the harness town is past
+	-- level 10), on a laptop and a phone held sideways.
+	signalFor(bar:FindFirstChild("Luck", true), "Activated"):Fire()
+	signalFor(more:FindFirstChild("More"), "Activated"):Fire()
+	Emu.resumeWaits()
+	local ups = panel:FindFirstChild("Upgrades", true)
+	assert(ups and ups:FindFirstChild("dice") and ups:FindFirstChild("speed"), "no Lucky Dice / Roll Speed tiles")
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 470)
+	end
+	shot("panel-roll-upgrades", nil)
+	do
+		local buy = ups:FindFirstChild("dice"):FindFirstChild("Buy", true)
+		signalFor(if buy:IsA("GuiButton") then buy else buy:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()
+		for _ = 1, 3 do
+			Emu.resumeWaits()
+		end
+		assert(Emu.rollsDesk:info(1).dice == 1, "the Bronze Dice wasn't bought")
+		assert(math.abs(Emu.rollsDesk:luckOf(1).cap - 200) < 1e-9, "the Bronze Dice didn't lift the cap to x200")
+	end
+	if list then
+		list.CanvasPosition = roblox.Vector2.new(0, 470)
+	end
+	shot("panel-roll-upgraded", nil)
+	do
+		local rt = hud.gui:FindFirstChild("Root")
+		local was = rt.Size
+		rt.Size = roblox.UDim2.fromOffset(844, 390)
+		Emu.resumeWaits()
+		if list then
+			list.CanvasPosition = roblox.Vector2.new(0, 470)
+		end
+		shot("panel-roll-upgrades-phone", nil, 844, 390)
+		rt.Size = was
+		Emu.resumeWaits()
+	end
 	-- The Skins tab: a Legendary skin (Wyrmscale), then the Auras tab: a Galaxy, then wear Halo.
 	local RollOdds = emu.require(RS.Shared.RollOdds)
 	local function tab(id)
