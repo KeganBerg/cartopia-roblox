@@ -36,6 +36,8 @@ local TownLife = require(script.Parent.TownLife) :: any
 local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
+local BizGarage = require(script.Parent.BizGarage) :: any
+local BizDealer = require(script.Parent.BizDealer) :: any
 
 local Business = {}
 
@@ -49,7 +51,7 @@ local function myId(): number
 end
 
 -- The kinds with places in the world so far, and those in city shops (their signs repainted).
-Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner" }
+Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner", "garage", "dealer" }
 Business.SHOP_KINDS = { "cafe", "diner" }
 Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
 Business.OPEN_PROMPT = "BizOpenPrompt"
@@ -152,6 +154,30 @@ local function itemOf(kind: any, id: string): any
 		end
 	end
 	return nil
+end
+
+-- An item's picture on a tile or slot: its drawn icon (the garage's parts, client/GarageKit's) or
+-- its emoji. props as for a label (Name, Size, Position, AnchorPoint, Transparency for a faint one).
+local function itemIcon(it: any, parent: Instance, size: number, props: { [string]: any })
+	if it and it.art then
+		local GarageKit = require(script.Parent.GarageKit) :: any
+		local faint = props.TextTransparency
+		local g = GarageKit.icon(it.art, parent, size, { Name = props.Name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+		if g:IsA("ImageLabel") then
+			if faint then
+				(g :: ImageLabel).ImageTransparency = faint
+			end
+			-- (Gold Rims: the drawn rims in gold.)
+			if it.tint then
+				(g :: ImageLabel).ImageColor3 = Color3.fromHex(it.tint)
+			end
+		end
+		return
+	end
+	local p = table.clone(props)
+	p.Text = if it then it.icon else "❔"
+	p.Parent = parent
+	Ui.emojiIcon(p)
 end
 
 -- The words on a sign for a business's name, in the case the sign had (all capitals, all small,
@@ -283,6 +309,8 @@ type Place = {
 	bubble: BillboardGui?,
 	inside: { a: number, b: number, sa: number, sb: number, st: number }?, -- a cafe's counter spots
 	spa: any?, -- the car wash's spa (client/BizWash)
+	garage: any?, -- the tuning garage's lift and customer car (client/BizGarage)
+	dealer: any?, -- the dealership's floor cars and prompts (client/BizDealer)
 }
 
 local places: { Place } = {}
@@ -318,9 +346,18 @@ end
 
 -- Where the queue's k-th customer stands (in the place's frame) and their turn.
 local function queueSpot(pl: Place, k: number): (number, number, number)
-	if pl.kind.id == "wash" then
-		-- (The car paying at the kiosk.)
-		return BizSpots.WASH_CAR[1], BizSpots.WASH_CAR[2], 0
+	local row = BizSpots.ROW[pl.kind.id]
+	if pl.kind.id == "dealer" then
+		-- (The buyer at the sales desk facing it; anyone after them waiting in a row beside.)
+		local b = BizSpots.DEALER_BUYER
+		if k == 1 then
+			return b[1], b[2], math.pi
+		end
+		return b[1] + 2.6 * (k - 1), b[2] + 2.4, math.pi
+	end
+	if row then
+		-- (The car paying at the wash's kiosk, or up on the garage's lift.)
+		return row.car[1], row.car[2], 0
 	end
 	if pl.kind.id == "cart" then
 		-- The front one at the counter facing the cart; the rest in a line along the path behind
@@ -345,9 +382,10 @@ end
 
 -- Where the owner stands to serve (in the place's frame) and which way (a CFrame turn).
 local function sellerSpot(pl: Place): (number, number, number)
-	if pl.kind.id == "wash" then
-		-- (By the kiosk on its street side, facing the car at it.)
-		return BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2], math.pi
+	local row = BizSpots.ROW[pl.kind.id]
+	if row then
+		-- (By the wash's kiosk on its street side, facing the car at it; by the garage's lift.)
+		return row.stand[1], row.stand[2], math.pi
 	end
 	if pl.kind.id == "cart" then
 		return BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2], math.pi
@@ -406,6 +444,8 @@ end
 
 local function unbuild(pl: Place)
 	pl.spa = nil
+	pl.garage = nil
+	pl.dealer = nil
 	if pl.model then
 		pl.model:Destroy()
 		pl.model = nil
@@ -426,7 +466,8 @@ local function bubbleFor(pl: Place, items: { string })
 		return
 	end
 	local a, b = queueSpot(pl, 1)
-	local at = (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 else 7.2, b)
+	-- (The garage's: under the door header, in front of the car on the lift, clear of its beam.)
+	local at = if pl.kind.id == "garage" then (pl.frame :: CFrame) * CFrame.new(a, 9.4, b + 7.5) else (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 else 7.2, b)
 	local gui = pl.bubble
 	if not gui then
 		local anchor = glow(folder :: Folder, "OrderAnchor", Vector3.new(0.2, 0.2, 0.2), at, GOLD, 1)
@@ -434,6 +475,8 @@ local function bubbleFor(pl: Place, items: { string })
 		g.Name = "Order"
 		g.LightInfluence = 0
 		g.MaxDistance = 90
+		-- (Inside a building: drawn over its beams and glass.)
+		g.AlwaysOnTop = BizSpots.ROW[pl.kind.id] ~= nil and pl.kind.id ~= "wash"
 		g.Parent = anchor
 		local card = Instance.new("Frame")
 		card.Name = "Card"
@@ -464,13 +507,36 @@ local function bubbleFor(pl: Place, items: { string })
 	end
 	local g = gui :: BillboardGui
 	local icons = {}
+	local art: string? = nil
 	for _, id in items do
 		local it = itemOf(pl.kind, id)
 		table.insert(icons, if it then it.icon else "❔")
+		art = art or (it and it.art)
 	end
 	g.Size = UDim2.fromScale(1.3 * #items + 0.7, 1.7)
 	local l = g:FindFirstChild("Items", true) :: TextLabel
-	l.Text = table.concat(icons, " ")
+	-- (A garage part: its drawn picture, not the emoji.)
+	l.Text = if art then "" else table.concat(icons, " ")
+	local card = l.Parent :: Frame
+	local pic = card:FindFirstChild("Art")
+	if pic then
+		pic:Destroy()
+	end
+	if art then
+		local GarageKit = require(script.Parent.GarageKit) :: any
+		local img = GarageKit.icon(art, card, 64, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+		img.Size = UDim2.fromScale(0.62, 0.62)
+		local tinted = nil
+		for _, id in items do
+			local it = itemOf(pl.kind, id)
+			tinted = tinted or (it and it.tint)
+		end
+		if tinted and img:IsA("ImageLabel") then
+			(img :: ImageLabel).ImageColor3 = Color3.fromHex(tinted)
+		end
+		local ratio = Instance.new("UIAspectRatioConstraint")
+		ratio.Parent = img
+	end
 	;(g.Parent :: BasePart).CFrame = at
 end
 
@@ -537,6 +603,18 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 			m.Parent = folder
 			pl.model = m
 			BizWash.build(pl, info, m, Detail.low())
+		elseif pl.kind.id == "garage" then
+			local m = Instance.new("Model")
+			m.Name = "BizGarage"
+			m.Parent = folder
+			pl.model = m
+			BizGarage.build(pl, info, m, Detail.low())
+		elseif pl.kind.id == "dealer" then
+			local m = Instance.new("Model")
+			m.Name = "BizDealer"
+			m.Parent = folder
+			pl.model = m
+			BizDealer.build(pl, info, m, Detail.low())
 		else
 			local m = Instance.new("Model")
 			m.Name = "BizCafe"
@@ -601,9 +679,15 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 	-- The queue and the order over it.
 	local open = info ~= nil and info.open
 	-- (The car wash's customers are cars, at its kiosk: client/BizWash.)
-	fillQueue(pl, if open and info and pl.kind.id ~= "wash" then info.waiting else 0)
+	-- (The garage's too, on its lift; the dealership's buyers are people at its desk.)
+	fillQueue(pl, if open and info and (not BizSpots.ROW[pl.kind.id] or pl.kind.id == "dealer") then info.waiting else 0)
 	if pl.kind.id == "wash" then
 		BizWash.update(pl, info)
+	elseif pl.kind.id == "garage" then
+		BizGarage.update(pl, info)
+	elseif pl.kind.id == "dealer" then
+		local v = Business.mine()
+		BizDealer.update(pl, info, info ~= nil and info.userId == myId(), v.drive)
 	end
 	bubbleFor(pl, if open and info then info.order else {})
 	local prompt = pl.model and pl.model:FindFirstChild(Business.OPEN_PROMPT, true) :: ProximityPrompt?
@@ -755,6 +839,9 @@ local serving = false
 -- came off the green (sent with SERVE: off the green, no tip).
 local grill: { t0: number, id: string, kind: any, order: { string } }? = nil
 local grillOk: boolean? = nil
+-- The tuning garage's bolts (shared/Business.BOLT_*): the part picked, its gauge running since t0,
+-- the taps so far and how many were in the green. (Its result rides in grillOk: done or not.)
+local bolt: { t0: number, id: string, kind: any, order: { string }, taps: number, tight: { boolean } }? = nil
 
 local function placeOf(kind: string, i: number?): Place?
 	for _, pl in places do
@@ -768,6 +855,7 @@ end
 
 local drawRestock: (kind: any, own: any) -> ()
 local serve: () -> ()
+local driveTick: () -> ()
 
 -- The shop the shift is at: your own, or (helping a friend) theirs, as the server sends it.
 local function shopOf(v: any, kindId: string): any
@@ -809,6 +897,23 @@ local function drawOrder(kind: any, order: { string }?)
 		end
 		BizWash.idle(ui.card, ui.buttons)
 	end
+	if kind.id == "dealer" and order and #order > 0 then
+		-- The buyer's three clues to the car they want, and what to do now.
+		local it = itemOf(kind, order[1])
+		local clues = it and it.clues or {}
+		local CW, gap = 168, 10
+		local x0 = -(#clues * CW + (#clues - 1) * gap) / 2
+		for k, clue in clues do
+			Ui.text({ Name = `Clue{k}`, Text = clue, TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, x0 + (k - 1) * (CW + gap), 0, 4), Size = UDim2.fromOffset(CW, 36), Parent = box })
+		end
+		local d = Business.mine().drive
+		local line = if not d then "Walk to the car they want and press E"
+			elseif d.done then "Selling…"
+			elseif d.leg == 1 then "🏁 Drive to the flag down the street!"
+			else "Bring it back to the TEST DRIVE bay!"
+		Ui.text({ Name = "Do", Text = line, TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ffe27a"), Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 32), Parent = box })
+		return
+	end
 	if not order or #order == 0 then
 		local v = Business.mine()
 		local own = shopOf(v, kind.id)
@@ -824,6 +929,13 @@ local function drawOrder(kind: any, order: { string }?)
 	local W = 70
 	local gap = 10
 	local x0 = -(n * W + (n - 1) * gap) / 2
+	-- (The garage's job ticket: the part's name beside its slot, the pair centred.)
+	local named = if kind.id == "garage" and n == 1 then itemOf(kind, order[1]) else nil
+	if named then
+		local NW = 190
+		x0 = -(W + 14 + NW) / 2
+		Ui.text({ Name = "PartName", Text = named.name, TextSize = 28, Stroke = 2.5, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0 + W + 14, 0.5, 0), Size = UDim2.fromOffset(NW, 40), Parent = box })
+	end
 	-- What they asked for (small, over each slot) and what you've put in it.
 	for k, id in order do
 		local it = itemOf(kind, id)
@@ -841,15 +953,15 @@ local function drawOrder(kind: any, order: { string }?)
 		if got and got == id then
 			-- Right: the item in its slot, on green.
 			slot.BackgroundColor3 = Color3.fromHex("#d4f5c4")
-			Ui.emojiIcon({ Name = "Got", Text = if it then it.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+			itemIcon(it, slot, 52, { Name = "Got", TextSize = 44, Size = UDim2.fromScale(1, 1) })
 		elseif got then
 			-- Wrong: what you put in, on red (tap it to take it out).
 			local g = itemOf(kind, got)
 			slot.BackgroundColor3 = Color3.fromHex("#ffd3d3")
-			Ui.emojiIcon({ Name = "Got", Text = if g then g.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+			itemIcon(g, slot, 52, { Name = "Got", TextSize = 44, Size = UDim2.fromScale(1, 1) })
 		else
 			-- Still wanted: faint.
-			Ui.emojiIcon({ Name = "Want", Text = if it then it.icon else "❔", TextSize = 40, Size = UDim2.fromScale(1, 1), TextTransparency = 0.5, Parent = slot })
+			itemIcon(it, slot, 48, { Name = "Want", TextSize = 40, Size = UDim2.fromScale(1, 1), TextTransparency = 0.5 })
 		end
 		Ui.onTap(slot, function()
 			if picks[k] then
@@ -905,6 +1017,39 @@ local function stopGrill()
 	drawOrder(g.kind, g.order)
 end
 
+local drawBolt: () -> ()
+-- One tap on the bolts' gauge: a bolt tightened (in the green or not); the last one puts the part on.
+local function tighten()
+	local b = bolt
+	if not b then
+		return
+	end
+	local ok = Rules.boltTight(os.clock() - b.t0)
+	b.taps += 1
+	table.insert(b.tight, ok)
+	pcall(if ok then Sfx.click else Sfx.error)
+	if b.taps < Rules.BOLTS then
+		drawBolt()
+		return
+	end
+	bolt = nil
+	local all = true
+	for _, t in b.tight do
+		all = all and t
+	end
+	grillOk = all
+	for k, want in b.order do
+		if not picks[k] and want == b.id then
+			picks[k] = b.id
+			break
+		end
+	end
+	if ui then
+		floatText(if all then "Perfect fit!" else "A bolt's loose!", if all then "#9cff8a" else "#ffb26b")
+	end
+	drawOrder(b.kind, b.order)
+end
+
 local function tap(kind: any, id: string, order: { string }?)
 	if not order or #order == 0 or serving then
 		return
@@ -914,7 +1059,18 @@ local function tap(kind: any, id: string, order: { string }?)
 		stopGrill()
 		return
 	end
+	if bolt then
+		-- (While the bolts are going on, any tile or SERVE tightens the next one.)
+		tighten()
+		return
+	end
 	local it = itemOf(kind, id)
+	if it and it.bolt and table.find(order, id) and not table.find(picks, id) then
+		bolt = { t0 = os.clock(), id = id, kind = kind, order = order, taps = 0, tight = {} }
+		pcall(Sfx.click)
+		drawBolt()
+		return
+	end
 	if it and it.grill and table.find(order, id) and not table.find(picks, id) then
 		grill = { t0 = os.clock(), id = id, kind = kind, order = order }
 		pcall(Sfx.click)
@@ -989,6 +1145,50 @@ drawGrill = function(kind: any)
 	end)
 end
 
+-- The bolts' gauge over the order: the part, a mark sweeping to and fro, the green middle, and the
+-- four bolts (filled as they're tightened: green in the green, orange off it).
+drawBolt = function()
+	if not ui or not bolt then
+		return
+	end
+	local b = bolt :: any
+	local box = ui.order
+	for _, c in box:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local it = itemOf(b.kind, b.id)
+	Ui.text({ Name = "BoltTip", Text = "Tap in the green to tighten!", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 30), Parent = box })
+	-- The part, the gauge, then the bolts, in one row under the words.
+	local PW, W, BW = 40, 196, 4 * 26 + 3 * 5
+	local x0 = -(PW + 10 + W + 12 + BW) / 2
+	local pic = Ui.new("Frame", { Name = "Part", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0, 0, 58), Size = UDim2.fromOffset(PW, PW), BackgroundTransparency = 1, Parent = box })
+	itemIcon(it, pic, PW, { Name = "Icon", TextSize = 32, Size = UDim2.fromScale(1, 1) })
+	local bar = Ui.new("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0 + PW + 10, 0, 58), Size = UDim2.fromOffset(W, 30), BackgroundColor3 = Color3.fromHex("#263238"), Parent = box }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	local g0, g1 = Rules.BOLT_GREEN[1], Rules.BOLT_GREEN[2]
+	Ui.new("Frame", { Name = "Green", Position = UDim2.new(g0, 0, 0, 3), Size = UDim2.new(g1 - g0, 0, 1, -6), BackgroundColor3 = Color3.fromHex("#5fd35a"), Parent = bar }, { Ui.round() })
+	local mark = Ui.new("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(8, 40), BackgroundColor3 = Ui.WHITE, Parent = bar }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+	for k = 1, Rules.BOLTS do
+		local done = b.tight[k]
+		Ui.new("Frame", {
+			Name = `Bolt{k}`,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.5, x0 + PW + 10 + W + 12 + (k - 1) * 31, 0, 58),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = if done == nil then Color3.fromHex("#cfd8dc") elseif done then Color3.fromHex("#5fd35a") else Color3.fromHex("#ffa94d"),
+			Parent = box,
+		}, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	end
+	local me = bolt
+	task.spawn(function()
+		while bolt and bolt == me and mark.Parent ~= nil do
+			mark.Position = UDim2.fromScale(Rules.boltAt(os.clock() - (me :: any).t0), 0.5)
+			task.wait()
+		end
+	end)
+end
+
 -- Out of stock: a supply run (free) or a delivery, over the order; or the delivery's countdown.
 drawRestock = function(kind: any, own: any)
 	if not ui then
@@ -1051,6 +1251,18 @@ local function buildUi(kind: any)
 		return
 	end
 	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
+	if kind.id == "dealer" then
+		-- The dealership: no tiles (the cars are on the showroom floor), the X by the takings.
+		frame.Size = UDim2.fromOffset(W, 124)
+		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
+			pcall(Sfx.click)
+			task.spawn(Business.close)
+		end, { radius = 23, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
+		exitS.Parent = frame
+		Icons.draw("close", exitF, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		ui = { frame = frame, order = order, tiles = {}, status = status, earned = earned, serve = exitF :: any }
+		return
+	end
 	-- The tiles (1 to 4), SERVE and CLOSE along the foot.
 	local tiles: { [string]: GuiObject } = {}
 	local TW, gap = 84, 10
@@ -1059,7 +1271,7 @@ local function buildUi(kind: any)
 	local left = -(rowW + gap + 150) / 2
 	for k, it in kind.items do
 		local sh, face = Ui.button({ Name = `Tile{k}`, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, left + (k - 1) * (TW + gap), 1, 0), Size = UDim2.fromOffset(TW, TW + 4), Parent = frame }, "menu", nil, { radius = 20, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
-		Ui.emojiIcon({ Name = "Icon", Text = it.icon, TextSize = 48, Size = UDim2.fromScale(1, 1), Parent = face })
+		itemIcon(it, face, 58, { Name = "Icon", TextSize = 48, Size = UDim2.fromScale(1, 1) })
 		Ui.text({ Name = "Key", Text = tostring(k), TextSize = 16, Stroke = 2, StrokeColor = Color3.fromHex("#5a3300"), Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(18, 18), Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled, Parent = face })
 		Ui.onTap(face :: any, function()
 			local v = Business.mine()
@@ -1084,6 +1296,7 @@ end
 
 local function dropUi()
 	grill = nil
+	bolt = nil
 	BizWash.stop()
 	if ui then
 		ui.frame:Destroy()
@@ -1151,11 +1364,13 @@ local function paintShift()
 	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {tail}`)
 	ui.status.TextColor3 = if stock < kind.stock * Rules.LOW then Color3.fromHex("#ff8a80") else Ui.WHITE
 	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
-	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
+	local dv = v.drive
+	local dk = if dv then `:{dv.leg}{if dv.done then "d" else ""}` else ""
+	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` .. dk else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
 	if key ~= orderKey then
 		orderKey = key
 		picks = {}
-		grill, grillOk = nil, nil
+		grill, grillOk, bolt = nil, nil, nil
 		drawOrder(kind, sh.order)
 	end
 end
@@ -1168,6 +1383,10 @@ serve = function()
 	end
 	if grill then
 		stopGrill()
+		return
+	end
+	if bolt then
+		tighten()
 		return
 	end
 	if count(picks) < #sh.order then
@@ -1255,6 +1474,22 @@ function Business.treat(kind: string, i: any)
 	end
 	pcall(Sfx.coin)
 	ctxRef.toast(`{t.icon} {t.name}! {t.line}`)
+end
+
+-- The dealership's test drive in floor car `carId` (its "Test drive" prompt).
+local DRIVE_WHY = { far = "Walk back to your showroom", none = "No buyer yet", driving = "Already on a test drive", done = "Already on a test drive", busy = "Try again", closed = "Open your shift first" }
+function Business.drive(carId: any)
+	local res = Business.ask("drive", carId)
+	if not ctxRef then
+		return
+	end
+	if not res.ok then
+		ctxRef.toast(DRIVE_WHY[res.why or "busy"] or "Try again")
+		pcall(Sfx.error)
+		return
+	end
+	pcall(Sfx.click)
+	paintShift()
 end
 
 function Business.close()
@@ -1455,11 +1690,13 @@ end
 
 -- Market St Supply on its sidewalk (shared/BizSpots.depot): a pallet of produce crates, a sack
 -- trolley, stacked crates by the kerb and a framed board facing the street. Built near the camera.
-BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 } }
+BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 }, top = { -16, 3 } }
 -- (Seaport Supply's board by the kerb's middle: dock posts stand where Market Street's would.)
 BizSpots.DEPOT_PROPS_PARTS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { 1, 1.2 } }
 -- (sort "parts": Seaport Supply, Auto Row's: wash soap, wax and parts in the crates, a navy board.)
 local depotModels: { [string]: Model } = {}
+local topBoard: SurfaceGui? = nil -- the TOP BUSINESS board's words, while it's built
+local lastBoard: string? = nil
 local function buildDepot(st: any, sort: string?): Model
 	local parts = sort == "parts"
 	local frame = CFrame.new(st.x, st.y, st.z) * CFrame.Angles(0, st.yaw, 0)
@@ -1578,9 +1815,134 @@ local function buildDepot(st: any, sort: string?): Model
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
 	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	if not parts and P.top then
+		-- The TOP BUSINESS board (bragging, no prize): this week's coins taken, the top six, on a
+		-- tall framed board on two posts beside the supply board, facing the street.
+		local tb = frame * CFrame.new(P.top[1], 0, P.top[2]) * CFrame.Angles(0, math.pi, 0)
+		local TW, TH, TL = 7.6, 7.2, 1.6
+		for _, sx in { -1, 1 } do
+			piece("TopFoot", Vector3.new(1.1, 0.25, 1.1), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.125, 0), "#9a9890", Enum.Material.Concrete)
+			piece("TopPost", Vector3.new(0.34, TL + TH + 0.3, 0.34), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + (TL + TH + 0.3) / 2, 0), "#1a2a44", Enum.Material.Metal)
+			piece("TopCap", Vector3.new(0.5, 0.18, 0.5), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + TL + TH + 0.39, 0), "#0f1a2c", Enum.Material.Metal)
+		end
+		local tmid = 0.25 + TL + TH / 2
+		piece("TopFrame", Vector3.new(TW + 0.4, TH + 0.4, 0.34), tb * CFrame.new(0, tmid, 0.06), "#b8860b", Enum.Material.Metal)
+		piece("TopBack", Vector3.new(TW + 0.2, TH + 0.2, 0.2), tb * CFrame.new(0, tmid, 0.3), "#1a2a44", Enum.Material.Metal)
+		local tface = piece("TopBoard", Vector3.new(TW - 0.2, TH - 0.2, 0.06), tb * CFrame.new(0, tmid, -0.14), "#14284a", Enum.Material.SmoothPlastic)
+		tface.CastShadow = false
+		-- (The crest on top carries a trophy, both sides.)
+		local crest = piece("TopCrest", Vector3.new(2.4, 1.3, 0.3), tb * CFrame.new(0, tmid + TH / 2 + 0.75, 0.06), "#b8860b", Enum.Material.Metal)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local cg = Instance.new("SurfaceGui")
+			cg.Face = face
+			cg.CanvasSize = Vector2.new(240, 130)
+			cg.LightInfluence = 0.2
+			cg.MaxDistance = 220
+			local t = Instance.new("TextLabel")
+			t.Name = "Trophy"
+			t.BackgroundTransparency = 1
+			t.Size = UDim2.fromScale(1, 1)
+			t.Text = "🏆"
+			t.TextScaled = true
+			t.Parent = cg
+			cg.Parent = crest
+		end
+		local tg = Instance.new("SurfaceGui")
+		tg.Name = "TopRows"
+		tg.Face = Enum.NormalId.Front
+		tg.CanvasSize = Vector2.new(560, 540)
+		tg.LightInfluence = 0.2
+		tg.MaxDistance = 220
+		tg.Parent = tface
+		local function cell(parent: Instance, text: string, x: number, y: number, w: number, h: number, size: number, hex: string, align: Enum.TextXAlignment?): TextLabel
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromOffset(x, y)
+			l.Size = UDim2.fromOffset(w, h)
+			l.Text = text
+			l.TextScaled = true
+			l.FontFace = Ui.TITLE
+			l.TextColor3 = Color3.fromHex(hex)
+			l.TextXAlignment = align or Enum.TextXAlignment.Center
+			local c = Instance.new("UITextSizeConstraint")
+			c.MaxTextSize = size
+			c.Parent = l
+			local st = Instance.new("UIStroke")
+			st.Color = Color3.fromHex("#081326")
+			st.Thickness = SignText.outline(h, 5)
+			st.LineJoinMode = Enum.LineJoinMode.Round
+			st.Parent = l
+			l.Parent = parent
+			return l
+		end
+		local head = cell(tg, "TOP BUSINESS", 16, 14, 528, 78, 72, "#ffd23f")
+		SignText.centre(head, "LuckiestGuy")
+		local sub = cell(tg, "THIS WEEK", 16, 92, 528, 40, 36, "#ffffff")
+		SignText.centre(sub, "LuckiestGuy")
+		local medals = { "#ffd23f", "#d7dee6", "#e39a5a" }
+		for i = 1, Rules.BOARD_TOP do
+			local row = Instance.new("Frame")
+			row.Name = `Row{i}`
+			row.BackgroundColor3 = Color3.new(1, 1, 1)
+			row.BackgroundTransparency = if i % 2 == 1 then 0.9 else 1
+			row.BorderSizePixel = 0
+			row.Position = UDim2.fromOffset(16, 142 + (i - 1) * 64)
+			row.Size = UDim2.fromOffset(528, 60)
+			row.Visible = false
+			row.Parent = tg
+			local rc = Instance.new("UICorner")
+			rc.CornerRadius = UDim.new(0, 14)
+			rc.Parent = row
+			cell(row, tostring(i), 6, 8, 50, 44, 40, medals[i] or "#9fb2c8").Name = "Rank"
+			cell(row, "", 66, 10, 270, 40, 34, "#ffffff", Enum.TextXAlignment.Left).Name = "Who"
+			cell(row, "", 340, 10, 176, 40, 34, "#7fe0a8", Enum.TextXAlignment.Right).Name = "Coins"
+		end
+		local none = cell(tg, "Serve customers at your business to get on the board!", 40, 250, 480, 120, 34, "#cfe0f0")
+		none.Name = "Empty"
+		none.TextWrapped = true
+		topBoard = tg
+		lastBoard = nil
+	end
 	m.Parent = folder
 	return m
 end
+
+-- This week's TOP BUSINESS rows (server/Business puts them on the remotes folder as JSON).
+local function writeTopBoard()
+	local g = topBoard
+	if not g or not g.Parent then
+		return
+	end
+	local rem = ReplicatedStorage:FindFirstChild("Cartopia")
+	local raw = rem and rem:GetAttribute(Rules.BOARD_ATTR)
+	local text = if type(raw) == "string" then raw else "[]"
+	if text == lastBoard then
+		return
+	end
+	lastBoard = text
+	local ok, list = pcall(function()
+		return HttpService:JSONDecode(text)
+	end)
+	if not ok or type(list) ~= "table" then
+		list = {}
+	end
+	for i = 1, Rules.BOARD_TOP do
+		local row = g:FindFirstChild(`Row{i}`) :: Frame?
+		local e = list[i]
+		if row then
+			row.Visible = type(e) == "table"
+			if type(e) == "table" then
+				(row :: any).Who.Text = tostring(e.n or "Player");
+				(row :: any).Coins.Text = `💰 {Ui.compact(tonumber(e.c) or 0)}`
+			end
+		end
+	end
+	local none = g:FindFirstChild("Empty") :: TextLabel?
+	if none then
+		none.Visible = #list == 0
+	end
+end
+Business._writeTopBoard = writeTopBoard
 
 -- Every third of a second: the line, the card, the crates, and a stop at the kerb.
 local function runTick()
@@ -1599,6 +1961,7 @@ local function runTick()
 			end
 		end
 	end
+	writeTopBoard()
 	local v = Business.mine()
 	local CityGps = lazy("CityGps")
 	local r = v.run
@@ -1718,6 +2081,73 @@ local function runTick()
 end
 
 -- Travels to your business (on foot, by the counter) or the first FOR LEASE one of a kind.
+-- The dealership's test drive, while one's under way: the flag or the bay on the GPS, the marker,
+-- the knock check; once it's back, the sale (a car that came back without a knock earns the tip).
+local driveKey = ""
+local sold: any = nil
+local driveCard = false
+driveTick = function()
+	local v = Business.mine()
+	local d = v.drive
+	local CityGps = lazy("CityGps")
+	local _, body = drivenCar()
+	BizDealer.track(d, body)
+	local key = if d and not d.done then `{d.car}:{d.leg}` else ""
+	if key ~= driveKey then
+		driveKey = key
+		local at = d and not d.done and (if d.leg == 1 then d.far else d.back)
+		if CityGps then
+			if at then
+				local tx, tz = at[1], at[2]
+				pcall(CityGps.setWay, {
+					id = "biz:drive:" .. key,
+					name = if d.leg == 1 then "Test drive flag" else "Back to the showroom",
+					icon = "🏁",
+					kind = "business",
+					x = tx,
+					y = 0,
+					z = tz,
+					way = function(px: number, pz: number): { { number } }
+						return { { px, 0, pz }, { tx, 0, tz } }
+					end,
+					near = function(): boolean
+						return true
+					end,
+				})
+			else
+				pcall(CityGps.setWay, nil)
+			end
+		end
+		if d and not d.done and d.leg == 2 and ctxRef then
+			pcall(Sfx.click)
+		end
+		paintShift()
+	end
+	-- (Out on the road the panel steps aside: the drive's card says where to go instead.)
+	if d and not d.done then
+		if ui and ui.frame.Visible then
+			dropCard()
+		else
+			runCard(if d.leg == 1 then "🏁 Drive to the flag down the street" else "Bring it back to the TEST DRIVE bay")
+		end
+		driveCard = true
+	elseif driveCard then
+		driveCard = false
+		if not v.run then
+			dropCard()
+		end
+	end
+	-- Back on the forecourt: sell it (once).
+	if d and d.done and v.shift and v.shift.order and sold ~= d then
+		sold = d
+		picks = { d.car }
+		grillOk = BizDealer.clean()
+		serve()
+	elseif not d then
+		sold = nil
+	end
+end
+
 function Business.go(kind: string, i: number?): boolean
 	local Remote = require(script.Parent.Remote) :: any
 	local ok = Remote.social("business", { kind = kind, i = i })
@@ -1743,6 +2173,12 @@ local function animate(eye: Vector3, t: number)
 	for _, pl in places do
 		if pl.spa and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
 			BizWash.step(pl, t, dt, eye, list, cfs)
+		end
+		if pl.garage and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
+			BizGarage.step(pl, t, dt)
+		end
+		if pl.dealer and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
+			BizDealer.step(pl, t, dt)
 		end
 		if pl.hoopAt and #pl.hoop > 0 then
 			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
@@ -1796,7 +2232,7 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 	ctxRef = ctx
 	Business._view = view
 	ui, onShift, orderKey, picks = nil, nil, "", {}
-	grill, grillOk = nil, nil
+	grill, grillOk, bolt = nil, nil, nil
 	paintShift()
 	if chosen then
 		local kind = Rules.kind(view.shift.kind)
@@ -1805,6 +2241,30 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 		end
 	end
 	return ui
+end
+
+-- (The emulator's previews: the spot _scene built; the garage's bolts part way, as tapped.)
+Business._place = function(_kindId: string, _i: number): any
+	return places[1]
+end
+Business._bolt = function(id: string, tight: { boolean })
+	local v = Business._view
+	local kind = Rules.kind(v.shift.kind)
+	bolt = { t0 = os.clock(), id = id, kind = kind, order = v.shift.order, taps = 0, tight = {} }
+	for _, t in tight do
+		local b = bolt :: any
+		if b.taps + 1 >= Rules.BOLTS then
+			-- (The last tap: as tighten() ends it.)
+			bolt = nil
+			grillOk = t
+			picks[1] = id
+			drawOrder(kind, v.shift.order)
+			return
+		end
+		b.taps += 1
+		table.insert(b.tight, t)
+	end
+	drawBolt()
 end
 
 Business._depot = function(parent: Instance, sort: string?): Model
@@ -1936,6 +2396,8 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 			task.spawn(Business.help, p:GetAttribute("Owner"))
 		elseif p.Name == Business.TREAT_PROMPT then
 			task.spawn(Business.treat, kind, p:GetAttribute("Spot"))
+		elseif p.Name == BizDealer.DRIVE_PROMPT then
+			task.spawn(Business.drive, p:GetAttribute("Car"))
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -1988,6 +2450,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 		local ok, err = pcall(runTick)
 		if not ok then
 			warn("[Business] " .. tostring(err))
+		end
+		local okD, errD = pcall(driveTick)
+		if not okD then
+			warn("[Business] " .. tostring(errD))
 		end
 	end)
 	RunService.RenderStepped:Connect(function()

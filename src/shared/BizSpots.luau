@@ -154,13 +154,38 @@ BizSpots.WASH_KIOSK = { -30.5, -10 } -- the pay kiosk (the owner serves beside i
 BizSpots.WASH_STAND = { -37.6, -6.5 } -- where the owner stands, on the kiosk's street side
 BizSpots.WASH_CAR = { -35.5, -13.25 } -- the car paying at the kiosk (the order's customer)
 BizSpots.WASH_RING = { -37.6, -1.5 } -- the FOR LEASE hoop
+-- The tuning garage (client/BizGarage): two bays under one roof, doors to the street. Its customer's
+-- car stands on the lift in the left bay; the owner works beside the lift; the hoop is out front.
+BizSpots.GARAGE_STAND = { -21.5, -3 }
+BizSpots.GARAGE_CAR = { -13, -7 }
+BizSpots.GARAGE_RING = { -21.5, 13 }
+-- The dealership (client/BizDealer): a glass showroom with its four cars on the floor, the sales desk
+-- at its right end (the owner stands by it, the buyer waits in front), the hoop by its door, and the
+-- test drive's spot on the forecourt's right edge, facing the street.
+BizSpots.DEALER_STAND = { 18, -7 }
+BizSpots.DEALER_BUYER = { 18, -2 }
+BizSpots.DEALER_RING = { 12, 9 }
+BizSpots.DEALER_DRIVE = { 26, 14.5 }
+-- Where its four showroom cars stand (x, z, turn), in the order of its items: two along the back
+-- wall, one by the glass, the last on the turntable at the front.
+BizSpots.DEALER_CARS = { { -23, -13, 1.87 }, { -1, -13, 1.27 }, { -24, -1.3, 1.32 }, { -6, -1.8, 0 } }
+-- Each Auto Row business's spots, by kind: stand, car and ring as above.
+BizSpots.ROW = {
+	wash = { stand = BizSpots.WASH_STAND, car = BizSpots.WASH_CAR, ring = BizSpots.WASH_RING },
+	garage = { stand = BizSpots.GARAGE_STAND, car = BizSpots.GARAGE_CAR, ring = BizSpots.GARAGE_RING },
+	dealer = { stand = BizSpots.DEALER_STAND, car = BizSpots.DEALER_BUYER, ring = BizSpots.DEALER_RING },
+} :: { [string]: { stand: { number }, car: { number }, ring: { number } } }
 local function row(kind: string): { Spot }
 	local AutoRow = shared("AutoRow")
 	local x, y, z, yaw = AutoRow.frame(kind)
 	if not x then
 		return {}
 	end
-	local rx, rz = BizSpots.out(x, z, yaw, BizSpots.WASH_RING[1], BizSpots.WASH_RING[2])
+	local r = BizSpots.ROW[kind]
+	if not r then
+		return {}
+	end
+	local rx, rz = BizSpots.out(x, z, yaw, r.ring[1], r.ring[2])
 	return {
 		{
 			kind = kind,
@@ -171,9 +196,29 @@ local function row(kind: string): { Spot }
 			z = z,
 			yaw = yaw,
 			ring = { x = rx, z = rz, yaw = yaw },
-			seed = 7301,
+			seed = if kind == "wash" then 7301 else 7300 + #kind * 13,
 		},
 	}
+end
+
+-- The dealership's test drive at spot i: the start on its forecourt (x, z, and yaw to face the
+-- street), the far marker down the street toward the car wash, and back where it started.
+function BizSpots.driveMarks(kind: string, i: number): any
+	local s = BizSpots.get(kind, i)
+	if not s then
+		return nil
+	end
+	local AutoRow = shared("AutoRow")
+	local Business = shared("Business")
+	local lot = AutoRow.lot(kind)
+	if not lot then
+		return nil
+	end
+	local sx, sz = BizSpots.out(s.x, s.z, s.yaw, BizSpots.DEALER_DRIVE[1], BizSpots.DEALER_DRIVE[2])
+	-- (Down the suburb street toward the car wash, in its near lane: 4 past the kerb the drops use.
+	-- The street line from AutoRow put the flag on the far side's lawn. Studio play-test 2026-12-25.)
+	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, -Business.DRIVE_FAR, 37)
+	return { start = { x = sx, z = sz, yaw = s.yaw }, far = { x = fx, z = fz }, back = { x = sx, z = sz } }
 end
 
 function BizSpots.list(kind: string): { Spot }
@@ -181,7 +226,7 @@ function BizSpots.list(kind: string): { Spot }
 	if l then
 		return l
 	end
-	l = if kind == "cart" then pitches() elseif kind == "cafe" or kind == "diner" then shops(kind) elseif kind == "wash" then row(kind) else {}
+	l = if kind == "cart" then pitches() elseif kind == "cafe" or kind == "diner" then shops(kind) elseif BizSpots.ROW[kind] then row(kind) else {}
 	LISTS[kind] = l
 	return l
 end

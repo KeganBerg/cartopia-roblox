@@ -140,6 +140,7 @@ RollOdds.AURA_NAMES = {
 	owleyes = "Owl Eyes",
 	scrapsparks = "Scrap Sparks",
 	stormeye = "Eye of the Storm",
+	midas = "Midas",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -380,6 +381,9 @@ RollOdds.SECRET_AURAS = {
 	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES; Kegan approved 2026-12-25, "Build
 	-- it as planned": x1.3).
 	{ id = "stormeye", name = "Eye of the Storm", x = 0, color = "#7f9bb8", luck = 1.3, secret = true, cars = { "stormeye" } },
+	-- Owning all six businesses (shared/Business.MILESTONES; Kegan approved 2026-12-25, "Build it as
+	-- planned": x1.3).
+	{ id = "midas", name = "Midas", x = 0, color = "#ffc94a", luck = 1.3, secret = true, cars = { "midas" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

@@ -39,6 +39,7 @@ local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
 local Fishing = shared("Fishing")
 local Storms = shared("Storms")
+local Desert = shared("Desert")
 
 local Places = {}
 
@@ -148,6 +149,11 @@ local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
 local FD_ = Fishing.DECK
 local fishX, fishZ = FD_.x - FD_.out / 2, FD_.z
 
+-- Cactus Junction's middle (shared/Desert.JUNCTION), in the Sundown Badlands.
+local sdJX, sdJZ = Desert.toWorld(Desert.JUNCTION.u, Desert.JUNCTION.v)
+-- ... and the open desert's, well past the town.
+local sdX, sdZ = Desert.toWorld(0, (Desert.V_TOP + Desert.V_END) / 2 + 400)
+
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
 	-- on the hub's own).
@@ -203,6 +209,12 @@ Places.LIST = {
 	-- (Mango Key's coast spots, shared/IslandSpots, are put in just before this: inside the island,
 	-- each gets its own banner as you walk or drive in under its arch.)
 	{ id = "mangokey", name = "Mango Key", sub = "Port Sol, palm beaches and the Coast Road", icon = "🏝️", x = portX, z = portZ, warp = true, pin = true, pinX = ferryX, pinZ = ferryZ },
+	-- The Sundown Badlands, the desert past the farms' south-east corner (shared/Desert), down the
+	-- Sundown Gap's canyon road from the Farm Loop. Cactus Junction first (its own banner as you
+	-- drive onto its pad, inside the desert's); then the desert, its pin at the canyon's top where
+	-- the world map ends (the way there), a Warp row once you've been.
+	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },
+	{ id = "sundown", name = "Sundown Badlands", sub = "Red canyons, a desert town and open sand", icon = "🌵", x = sdX, z = sdZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = Landscape.REACH - 140 },
 } :: { Place }
 
 -- Mango Key's coast spots (shared/IslandSpots): a banner each, ahead of the island's own (Places.at
@@ -383,6 +395,14 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 }
 for id, t in campTests do
 	TESTS[id] = t
+end
+-- On Cactus Junction's pad (out past the world's edge: the pad is the desert's).
+TESTS.cactusjunction = function(x: number, z: number, m: number): boolean
+	return math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.junction(x, z) <= m
+end
+-- Anywhere in the Sundown Badlands: down the canyon past the world's edge, or out on the desert.
+TESTS.sundown = function(x: number, z: number, m: number): boolean
+	return Desert.near(x, z, m)
 end
 TESTS.craterrim = function(x: number, z: number, m: number): boolean
 	local P, V = Island.EMBER_PARK, Island.VOLCANO
@@ -593,6 +613,12 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		-- On Port Sol's pier, where the ferry lets you off, facing the town (shared/Ferry).
 		local a = shared("Ferry").islandArrive()
 		return { x = a.x, y = a.y, z = a.z, dx = a.dx, dz = a.dz }
+	elseif id == "sundown" then
+		-- On the Sundown Gap's road out of the canyon, 60 studs short of Cactus Junction's arch,
+		-- right-hand lane, heading in (the desert's +v).
+		local x, z = Desert.toWorld(-7, shared("DesertTown").ARCH_V - 60)
+		local R2 = math.sqrt(0.5)
+		return { x = x, y = Desert.sample(x, z).h, z = z, dx = R2, dz = R2 }
 	elseif id == "seaportfish" then
 		-- The Seaport's own way in: the quay is a short walk west of its avenue.
 		return Places.spot("seaport")
@@ -683,7 +709,7 @@ Places.SECRETS = {
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, manor = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -828,7 +854,7 @@ end
 -- through Highvale's streets and the highway) }
 -- A camp's route (camp = true) also names road: the road in from the ring road (ROADS[2..5])
 -- whose gorge meets the Farm Loop nearest its track, so only that road's signs carry it.
-function Places.routes(): { { id: string, name: string, icon: string, entry: { number }, out: { number }, via: string?, camp: boolean?, road: number? } }
+function Places.routes(): { { id: string, name: string, icon: string, entry: { number }, out: { number }, via: string?, camp: boolean?, road: number?, far: boolean? } }
 	local loop = Landscape.ROADS[Landscape.FARM_ROAD]
 	-- Highvale's way in: its avenue off the Farm Loop along x = the inner line (the loop's point
 	-- nearest it, on the city's side).
@@ -866,6 +892,13 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 		end
 		local r2 = Raceway.ROAD_IN[2] or r
 		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = { e[1], e[2] }, out = unit(r2[1] - e[1], r2[2] - e[2]) })
+	end
+	-- The Sundown Badlands: down the Sundown Gap's canyon road, off the Farm Loop's south-east
+	-- corner (Landscape.SUNDOWN_ROAD's start), straight out along the diagonal.
+	do
+		local g = Landscape.SUNDOWN_ROAD
+		-- (far: only on the Farm Loop's signs for its own turn; the signs further back are full.)
+		table.insert(out, { id = "sundown", name = "Sundown Badlands", icon = "🌵", entry = { g[1][1], g[1][2] }, out = unit(g[3][1] - g[1][1], g[3][2] - g[1][2]), far = true })
 	end
 	-- The camps: up their tracks off the Farm Loop.
 	for _, c in Landscape.CAMPS do

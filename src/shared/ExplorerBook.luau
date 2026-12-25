@@ -126,6 +126,9 @@ ExplorerBook.PAGES = {
 	place("seaport", "Seaport", "⚓", "Meridian's harbour, by the lighthouse"),
 	place("seaportfish", "Seaport Fishing", "🎣", "On the harbour's quay by the fish market"),
 	place("mangokey", "Mango Key", "🏝️", "Take the Sunbird ferry from Meridian's Seaport"),
+	-- The Sundown Badlands (shared/Desert), past the farms' south-east corner.
+	place("sundown", "Sundown Badlands", "🌵", "The canyon road off the Farm Loop's far corner, opposite Meridian"),
+	place("cactusjunction", "Cactus Junction", "⛽", "The desert town at the Sundown Gap's mouth"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),

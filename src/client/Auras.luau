@@ -879,6 +879,32 @@ Auras.LOOKS = {
 		bolts = { n = 2, r = 2.7, colors = { "#e6f6ff", "#6fb8ff" } },
 		trail = { width = 2.8, life = 1, colors = { "#c9d8ea", "#7f9bb8", "#1b2433" } },
 	},
+	-- Owning all six businesses (shared/Business.MILESTONES): Midas. Everything round you turns to
+	-- gold: gold coins tumbling down round you, a gold sheen lifting off the ground in glints, a
+	-- polished gold ring at your feet and a band of coins turning round your waist.
+	midas = {
+		colors = { "#fff6d0", "#ffc94a", "#8a5a00" },
+		blurb = "Midas: gold coins tumbling round you, a gold sheen lifting off the ground and a ring of polished gold",
+		icon = RING,
+		emit = {
+			-- Coins: little gold rings flipping over as they fall.
+			{ at = V(0, 3.6, 0), tex = RING, rate = 7, life = { 1.4, 1.8 }, speed = { 0.4, 1 }, spread = 70, size = { 0.42, 0.38 }, accel = V(0, -5, 0), drag = 0.3, spin = 260, light = 1, colors = { "#fff1b0", "#ffc94a", "#d99a00" } },
+			-- The sheen: gold glints lifting off the ground.
+			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 8, life = { 1, 1.4 }, speed = { 1, 2 }, spread = 30, size = { 0.3, 0.05 }, accel = V(0, 1.5, 0), light = 1, colors = { "#fffbe6", "#ffd54f" } },
+			{ at = V(0, 0.6, 0), tex = STAR, rate = 3, life = { 1, 1.4 }, speed = { 0.1, 0.3 }, spread = 180, size = { 0.3, 0.05 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe08a" } },
+			flatRing(FEET + 0.06, 2.6, { "#fff1b0", "#e0a800" }, 1),
+			disc({ "#ffc94a" }, 6, 0.7),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.6, width = 0.38, colors = { "#fff6d0", "#b07800" }, spin = 0.3 },
+			{ y = 0.1, r = 2.3, width = 0.12, colors = { "#ffe08a", "#8a5a00" }, tilt = 8, spin = 0.8 },
+		},
+		orbits = {
+			-- A band of coins turning round the waist.
+			{ n = 5, r = 2.3, y = 0.1, speed = 0.7, tilt = 8, emit = comet({ "#fff6d0", "#ffc94a" }, 0.55, 1) },
+		},
+		trail = { width = 2.6, life = 0.9, colors = { "#fff6d0", "#ffc94a", "#8a5a00" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {

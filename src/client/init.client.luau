@@ -160,6 +160,9 @@ require(script.StormChase).start()
 -- Mango Key, the tropical island out past Meridian: the Sunbird ferry from the Seaport and back,
 -- the moored ship at Port Sol, and the island's always-summer look while you're there (client/Island).
 require(script.Island).start()
+-- The Sundown Badlands past the farms' south-east corner: the desert's always-summer look, its
+-- warm sand and light while you're there (client/Desert).
+require(script.Desert).start()
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 -- Island Rentals in Port Sol: a free buggy, jeep or tuk-tuk while you're there (client/IslandRentals).
