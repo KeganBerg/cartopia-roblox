@@ -925,6 +925,12 @@ function Town.clear(u: number, v: number, margin: number?): boolean
 	if math.abs(u) < Landscape.SHOULDER + 8 + m then
 		return false
 	end
+	-- (Nor on the desert's roads out of town.)
+	local x, z = at(u, v)
+	local d, _, kind = Landscape.road(x, z)
+	if kind == Landscape.DESERT and d < Landscape.SHOULDER + 8 + m then
+		return false
+	end
 	for _, k in KEEP do
 		if u > k[1] - m and u < k[2] + m and v > k[3] - m and v < k[4] + m then
 			return false
@@ -992,17 +998,27 @@ local PAINT_RUN = 12
 local PAINT_UP = 0.25
 local PAINT_EDGE = Landscape.ROAD_HALF - 1.4 -- the white lines' middles, off the road's middle
 Town.PAINT_EDGE = PAINT_EDGE
-local function roadPaintSpots(out: { Spot })
-	local pts = Landscape.SUNDOWN_ROAD
-	-- (Clear of the Farm Loop's own asphalt at the start; to the road's last stretch in town.)
-	local first, last = 9, #pts - 2
-	while last > first do
-		local _, v = Desert.frame(pts[last][1], pts[last][2])
-		if v <= Landscape.SUNDOWN_END - 20 then
-			break
+-- (How near (x, z) comes to any of these roads' middles.)
+local function nearestOf(roads: { { { number } } }, x: number, z: number): number
+	local best = math.huge
+	for _, r in roads do
+		for i = 1, #r - 1 do
+			local a, b = r[i], r[i + 1]
+			if math.abs(a[1] - x) < 60 and math.abs(a[2] - z) < 60 then
+				local dx, dz = b[1] - a[1], b[2] - a[2]
+				local len2 = dx * dx + dz * dz
+				local t = if len2 > 0 then math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / len2, 0, 1) else 0
+				local px, pz = a[1] + dx * t - x, a[2] + dz * t - z
+				best = math.min(best, math.sqrt(px * px + pz * pz))
+			end
 		end
-		last -= 1
 	end
+	return best
+end
+
+-- One road's paint, its points first..last; where another road (others) joins or crosses it, its
+-- edge lines stop short so the other road's mouth stays open, and its middle line too.
+local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last: number, others: { { { number } } })
 	local i0 = first
 	while i0 < last do
 		local i1 = math.min(i0 + PAINT_RUN, last)
@@ -1021,26 +1037,59 @@ local function roadPaintSpots(out: { Spot })
 				local nx, nz = dz / len, -dx / len -- across the road
 				local ry = math.atan2(dx, dz) - yaw
 				local rx = -math.atan2(dy, len)
-				local function line(n: string, off: number, w: number, c: string)
-					local wx, wz = (p[1] + q[1]) / 2 + nx * off - ox, (p[2] + q[2]) / 2 + nz * off - oz
+				local function line(n: string, off: number, w: number, c: string, clear: number)
+					local gx, gz = (p[1] + q[1]) / 2 + nx * off, (p[2] + q[2]) / 2 + nz * off
+					if #others > 0 and nearestOf(others, gx, gz) < clear then
+						return
+					end
+					local wx, wz = gx - ox, gz - oz
 					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy
 					-- (On the ground as written, which by the world's edge eases a little off the
 					-- road's own top.)
-					local gx, gz = wx + ox, wz + oz
 					local g = if math.max(math.abs(gx), math.abs(gz)) > Landscape.REACH then Desert.sample(gx, gz).h else Landscape.sample(gx, gz).h
 					local y = g + PAINT_UP - 0.2 - oy
 					-- (A touch longer than its stretch, so the joins close where the road bends.)
 					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
 				end
-				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4")
-				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4")
+				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
+				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				if k % 2 == 0 then
-					line("RoadCentreLine", 0, 0.6, "#f2c230")
+					line("RoadCentreLine", 0, 0.6, "#f2c230", Landscape.ROAD_HALF)
 				end
 			end
 			return list
 		end })
 		i0 = i1
+	end
+end
+
+local function roadPaintSpots(out: { Spot })
+	local pts = Landscape.SUNDOWN_ROAD
+	-- (Clear of the Farm Loop's own asphalt at the start; to the road's last stretch in town.)
+	local first, last = 9, #pts - 2
+	while last > first do
+		local _, v = Desert.frame(pts[last][1], pts[last][2])
+		if v <= Landscape.SUNDOWN_END - 20 then
+			break
+		end
+		last -= 1
+	end
+	paintRoad(out, pts, first, last, {})
+	-- The desert's own roads (Landscape.DESERT_ROADS), each clear of the others where they meet.
+	local names = {}
+	for name in Landscape.DESERT_ROADS do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local others = {}
+		for _, o in names do
+			if o ~= name then
+				table.insert(others, Landscape.DESERT_ROADS[o])
+			end
+		end
+		local road = Landscape.DESERT_ROADS[name]
+		paintRoad(out, road, 1, #road, others)
 	end
 end
 

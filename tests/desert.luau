@@ -209,6 +209,11 @@ return function(test)
 				if Desert.inward(x, z) < Desert.CLIFF_RUN + Desert.APRON + 20 then
 					continue
 				end
+				-- (Not on the landforms: the mesas, the dunes, the canyon have their own test.)
+				local cd, cdepth = Desert.canyon(u, v)
+				if Desert.mesa(x, z, u, v) > 0.5 or Desert.dune(x, z, u, v) > 0.5 or (cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 8) then
+					continue
+				end
 				local h = Desert.sample(x, z).h
 				local s = math.max(math.abs(Desert.sample(x + 4, z).h - h), math.abs(Desert.sample(x, z + 4).h - h)) / 4
 				n += 1
@@ -227,6 +232,87 @@ return function(test)
 				local x, z = Desert.toWorld(J.u + du, J.v + dv)
 				assert(math.abs(Desert.sample(x, z).h - J.y) < 0.05, "the pad is level")
 			end
+		end
+	end)
+
+	test("desert: the mesas stand tall, the salt pan lies flat, the canyon cuts deep, the dunes roll", function()
+		for _, m in Desert.MESAS do
+			local x, z = Desert.toWorld(m.u, m.v)
+			local h = Desert.sample(x, z).h
+			assert(h > Desert.FLOOR_Y + m.h * 0.85, `mesa at ({m.u}, {m.v}) only {h} tall`)
+			-- Its foot is open floor again a little way out.
+			local fx, fz = Desert.toWorld(m.u - m.r * 1.12 - 90, m.v)
+			local fh = Desert.sample(fx, fz).h
+			assert(fh < Desert.FLOOR_Y + 8, `open floor past its scree ({fh} at {m.u}, {m.v})`)
+		end
+		local S = Desert.SALT
+		for _, o in { { 0, 0 }, { 0.5, 0 }, { 0, 0.5 }, { -0.5, -0.3 } } do
+			local x, z = Desert.toWorld(S.u + o[1] * S.ru, S.v + o[2] * S.rv)
+			local smp = Desert.sample(x, z)
+			if smp.road > Landscape.SHOULDER + 30 then
+				assert(math.abs(smp.h - S.y) < 0.3, `the pan at {smp.h}`)
+				assert(Desert.material(x, z, smp, 0, nil) == "Salt", "salt on the pan")
+			end
+		end
+		-- The canyon: deep in its middle, open at its two ends (ramps), its walls red rock.
+		local c = Desert.RATTLESNAKE
+		local mid = c[2]
+		local x, z = Desert.toWorld(mid[1], mid[2])
+		assert(Desert.sample(x, z).h < Desert.FLOOR_Y - Desert.CANYON_DEPTH * 0.85, "the canyon is deep")
+		for _, e in { c[1], c[#c] } do
+			local ex, ez = Desert.toWorld(e[1], e[2])
+			assert(Desert.sample(ex, ez).h > Desert.FLOOR_Y - 8, "its ends ramp up to the floor")
+		end
+		-- Down its middle, a car can drive it (no step steeper than a ramp).
+		local prev = nil
+		for t = 0, Desert.CANYON_LEN, 8 do
+			local run, at = 0, nil
+			for i = 1, #c - 1 do
+				local len = math.sqrt((c[i + 1][1] - c[i][1]) ^ 2 + (c[i + 1][2] - c[i][2]) ^ 2)
+				if t <= run + len then
+					local f = (t - run) / len
+					at = { c[i][1] + (c[i + 1][1] - c[i][1]) * f, c[i][2] + (c[i + 1][2] - c[i][2]) * f }
+					break
+				end
+				run += len
+			end
+			if at then
+				local px, pz = Desert.toWorld(at[1], at[2])
+				local h = Desert.sample(px, pz).h
+				if prev then
+					assert(math.abs(h - prev) / 8 < 0.45, `a step of {h - prev} down the canyon at {t}`)
+				end
+				prev = h
+			end
+		end
+		-- The dunes: crests and troughs.
+		local lo, hi = math.huge, -math.huge
+		for v = Desert.DUNES_V + 300, Desert.DUNES_V + 800, 10 do
+			local dx, dz = Desert.toWorld(0, v)
+			local h = Desert.sample(dx, dz).h
+			lo, hi = math.min(lo, h), math.max(hi, h)
+		end
+		assert(hi - lo > 8, `dunes only {hi - lo} high`)
+	end)
+
+	test("desert: its roads run from town to each place, level, off the mesas", function()
+		for name, road in Landscape.DESERT_ROADS do
+			assert(#road > 20, `{name} road too short`)
+			for i = 1, #road, 5 do
+				local p = road[i]
+				local d, top, kind = Landscape.road(p[1], p[2])
+				assert(d < 1 and top and (kind == Landscape.DESERT or kind == Landscape.SUNDOWN), `{name} found as a road`)
+				local smp = Desert.sample(p[1], p[2])
+				assert(math.abs(smp.h - top) < 0.6, `{name} road ground {smp.h} vs its top {top}`)
+				assert(Desert.reachable(p[1], p[2]), `{name} road out of reach at {i}`)
+				local u, v = Desert.frame(p[1], p[2])
+				assert(Desert.mesa(p[1], p[2], u, v) < 0.5, `{name} road climbs a mesa`)
+			end
+			-- Each starts in or by town (joined to the others).
+			local u0, v0 = Desert.frame(road[1][1], road[1][2])
+			local d0 = Landscape.road(road[1][1], road[1][2])
+			assert(d0 < 1, "joined")
+			assert(Desert.junction(road[1][1], road[1][2]) < 1 or v0 > Desert.JUNCTION.v, `{name} starts at ({u0}, {v0})`)
 		end
 	end)
 
@@ -332,6 +418,11 @@ return function(test)
 			if p.solid and q.v > Desert.V_TOP and q.v < Landscape.SUNDOWN_END then
 				assert(math.abs(q.u) - q.half > Landscape.SHOULDER or q.y > J.y + 16, `{q.kind} {p.n} in the road at u {q.u}`)
 			end
+			-- (And off the desert's own roads out of town.)
+			if p.solid and q.y < J.y + 16 then
+				local d, _, kind = Landscape.road(q.x, q.z)
+				assert(kind ~= Landscape.DESERT or d - q.half > Landscape.SHOULDER, `{q.kind} {p.n} in a desert road at ({q.u}, {q.v})`)
+			end
 		end
 		-- Every building's foot is on the ground (no gap under a wall).
 		for _, sp in Town.spots("winter") do
@@ -356,7 +447,7 @@ return function(test)
 					centres += 1
 				end
 				local d, _, kind = Landscape.road(q.x, q.z)
-				assert(kind == Landscape.SUNDOWN, `{p.n} off the Sundown road`)
+				assert(kind == Landscape.SUNDOWN or kind == Landscape.DESERT, `{p.n} off the desert's roads`)
 				assert(d < Landscape.ROAD_HALF, `{p.n} off the asphalt ({d})`)
 				-- (The ground as the server writes it: the world's inside its edge, the desert's past it.)
 				local g = if math.max(math.abs(q.x), math.abs(q.z)) > R then Desert.sample(q.x, q.z).h else Landscape.sample(q.x, q.z).h
