@@ -101,51 +101,73 @@ local function showCars(on, pos)
 			end
 		end
 		local p = pos + along * ((i - 2) * 14)
-		local _, size = m:GetBoundingBox()
-		m:PivotTo(CFrame.lookAt(p, p + along) * CFrame.new(0, size.Y / 2, 0))
+		m:PivotTo(CFrame.lookAt(p, p + along))
+		-- Sit the wheels on the road: lift or drop by where the bounding box's bottom lands.
+		local box, size = m:GetBoundingBox()
+		local bottom = box.Position.Y - size.Y / 2
+		m:PivotTo(m:GetPivot() + Vector3.new(0, p.Y - bottom, 0))
 		m.Parent = workspace
 		table.insert(shown, m)
 	end
 end
 
--- A long straight Meridian street (a Road part under workspace.Metro), for the cars and the wet road.
+-- An open stretch of world road near the Hub (server/World's Roads: asphalt under open sky), for
+-- the cars and the wet road. Every spot is raycast: nothing overhead of the camera or the cars, and
+-- nothing between them, or the next spot is tried.
+local rayParams = RaycastParams.new()
+rayParams.FilterDescendantsInstances = { player.Character }
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+local function open(a, b)
+	return workspace:Raycast(a, b - a, rayParams) == nil
+end
+local function spotClear(top, alongV, sideV)
+	local cam = top + sideV * 26 + Vector3.new(0, 6, 0)
+	local car = top + Vector3.new(0, 3, 0)
+	local wetCam = top + Vector3.new(0, 5, 0) - alongV * 40
+	return open(cam, cam + Vector3.new(0, 300, 0))
+		and open(car, car + Vector3.new(0, 300, 0))
+		and open(cam, car)
+		and open(wetCam, top + alongV * 160 + Vector3.new(0, 1, 0))
+end
 local function street()
-	local best, bestLen = nil, 0
-	local metro = workspace:FindFirstChild("Metro")
-	for _, d in (if metro then metro:GetChildren() else {}) do
-		if d:IsA("BasePart") and d:GetAttribute("Road") == true then
-			local len = math.max(d.Size.X, d.Size.Z)
-			if len > bestLen and math.min(d.Size.X, d.Size.Z) > 20 then
-				best, bestLen = d, len
+	local world = workspace:FindFirstChild("World")
+	local roads = world and world:FindFirstChild("Roads")
+	local list = {}
+	for _, d in (if roads then roads:GetChildren() else {}) do
+		if d:IsA("BasePart") and (d.Name == "Road" or d:GetAttribute("Road") == true) then
+			local len, wide = math.max(d.Size.X, d.Size.Z), math.min(d.Size.X, d.Size.Z)
+			local dist = Vector3.new(d.Position.X, 0, d.Position.Z).Magnitude
+			if len > 300 and wide > 8 and dist > 400 then
+				table.insert(list, { d, dist })
 			end
 		end
 	end
-	return best
-end
--- Meridian's streets are built near the camera only: go there first and let them build.
-do
-	local spot = at(mx, mz, 30)
-	local cam = workspace.CurrentCamera
-	cam.CameraType = Enum.CameraType.Scriptable
-	cam.CFrame = CFrame.lookAt(spot, at(mx2, mz2, 10))
-	cam.Focus = CFrame.new(spot)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root then
-		root.Anchored = true
-		root.CFrame = CFrame.new(spot)
+	table.sort(list, function(x, y)
+		return x[2] < y[2]
+	end)
+	for _, e in list do
+		local d = e[1]
+		local cf = d.CFrame
+		local alongV = if d.Size.X > d.Size.Z then cf.RightVector else cf.LookVector
+		local sideV = if d.Size.X > d.Size.Z then cf.LookVector else cf.RightVector
+		local half = math.max(d.Size.X, d.Size.Z) / 2 - 180
+		for _, off in { 0, -half, half } do
+			for _, sgn in { 1, -1 } do
+				local top = d.Position + alongV * off + Vector3.new(0, d.Size.Y / 2, 0)
+				if spotClear(top, alongV, sideV * sgn) then
+					return d, top, alongV, sideV * sgn
+				end
+			end
+		end
 	end
-	pcall(player.RequestStreamAroundAsync, player, spot)
-	task.wait(10)
+	return nil
 end
-local road = street()
-print("SkyShot street:", road and road:GetFullName(), road and tostring(road.Size))
+local road, top0, along0, side0 = street()
+print("SkyShot street:", road and road:GetFullName(), road and tostring(road.Size), top0 and tostring(top0))
 if road then
-	local cf = road.CFrame
-	along = if road.Size.X > road.Size.Z then cf.RightVector else cf.LookVector
-	side = if road.Size.X > road.Size.Z then cf.LookVector else cf.RightVector
-	roadTop = road.Position + Vector3.new(0, road.Size.Y / 2, 0)
+	roadTop, along, side = top0, along0, side0
 else
-	warn("SkyShot: no Meridian street found; using the street spot")
+	warn("SkyShot: no open world road found; using the street spot")
 	along = (Vector3.new(mx2, 0, mz2) - Vector3.new(mx, 0, mz)).Unit
 	side = Vector3.new(-along.Z, 0, along.X)
 	roadTop = at(mx, mz, 0)
