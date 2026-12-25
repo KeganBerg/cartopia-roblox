@@ -447,10 +447,10 @@ local function window(x: number, y: number, z: number, fx: number, fz: number, w
 	for i = 0, arcN - 1 do
 		local t = (i + 0.5) / arcN * math.pi
 		local rr = w / 2 + 0.35
-		local vx, vy, vz = o(math.cos(t) * rr, h / 2 + math.sin(t) * rr, 0.15)
-		part("Voussoir", "Block", vx, vy, vz, 0.75, w * 0.5 / arcN * 3.3, 0.9, C.trim, "Limestone", mul(r, rz(t - math.pi / 2)), { fine = true })
+		local vx, vy, vz = o(math.cos(t) * rr, h / 2 + math.sin(t) * rr, 0.18)
+		part("Voussoir", "Block", vx, vy, vz, 0.75, w * 0.5 / arcN * 3.3, 0.96, C.trim, "Limestone", mul(r, rz(t - math.pi / 2)), { fine = true })
 	end
-	local kx, ky, kz = o(0, h / 2 + w / 2 + 0.7, 0.3)
+	local kx, ky, kz = o(0, h / 2 + w / 2 + 0.73, 0.3)
 	part("Keystone", "Block", kx, ky, kz, 0.95, 1.4, 1.1, C.trimDark, "Limestone", r)
 	local sx, sy, sz = o(0, -h / 2 - 0.3, 0.45)
 	part("Sill", "Block", sx, sy, sz, w + 1.8, 0.55, 1.5, C.trim, "Limestone", r)
@@ -574,8 +574,8 @@ end
 
 local function exterior()
 	-- The plinth all round, with steps up to the porch handled below.
-	block("Plinth", (X0 + X1) / 2, FL0 / 2 - 0.5, 0, X1 - X0 + 2.4, FL0 + 1, Z1 - Z0 + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
-	block("Plinth", (BAY.x1 + X1) / 2, FL0 / 2 - 0.5, 0, BAY.x1 - X1 + 2.4, FL0 + 1, BAY.z1 - BAY.z0 + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
+	block("Plinth", (X0 + X1) / 2, FL0 / 2 - 0.525, 0, X1 - X0 + 2.4, FL0 + 0.95, Z1 - Z0 + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
+	block("Plinth", (BAY.x1 + X1) / 2, FL0 / 2 - 0.525, 0, BAY.x1 - X1 + 2.4, FL0 + 0.95, BAY.z1 - BAY.z0 + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
 	block("PlinthCap", (X0 + X1) / 2, FL0 - 0.15, Z0 - 1.1, X1 - X0 + 2.8, 0.4, 0.6, C.trim, "Limestone")
 	block("PlinthCap", (X0 + X1) / 2, FL0 - 0.15, Z1 + 1.1, X1 - X0 + 2.8, 0.4, 0.6, C.trim, "Limestone")
 	block("PlinthCap", X1 + 1.1, FL0 - 0.15, (Z0 + BAY.z0) / 2, 0.6, 0.4, BAY.z0 - Z0 + 1.2, C.trim, "Limestone")
@@ -639,7 +639,7 @@ local function exterior()
 		wall("Dormer", dx, base + 4, dz, 8, 8, 7.5, C.stone, "Brick")
 		window(dx + 4, base + 3.6, dz, 1, 0, 3, 4.2, if dz == 22 then "ghost" else nil)
 		gableRoof("DormerRoof", dx - 4, dx + 4.6, dz - 3.75, dz + 3.75, base + 8, 3.6, false, 0.6)
-		block("DormerCheek", dx, base + 0.4, dz, 8.2, 0.8, 7.9, C.trimDark, "Limestone")
+		block("DormerCheek", dx, base + 0.42, dz, 8.2, 0.8, 7.9, C.trimDark, "Limestone")
 	end
 	-- Chimneys: tall stacks with corbelled caps and clay pots.
 	for _, c in { { -14, -30 }, { -14, 30 }, { -5, -2 } } do
@@ -713,7 +713,7 @@ local function exterior()
 		end
 		part("Fanlight", "Cylinder", dx, FL0 + 13.2, 0, 0.3, 9.4, 9.4, C.glassLit, "Neon", nil, { tag = "night", t = 0.3 })
 		part("Fanlight", "Cylinder", dx + 0.1, FL0 + 13.2, 0, 0.3, 9.6, 9.6, C.glass, "Glass", nil, { t = 0.45 })
-		block("FanlightCut", dx + 0.1, FL0 + 10.4, 0, 0.6, 5.6, 10, C.stone, "Brick", nil, {})
+		block("FanlightCut", dx + 0.1, FL0 + 10.39, 0, 0.6, 5.58, 10, C.stone, "Brick", nil, {})
 		for k = 1, 5 do
 			local a = k * math.pi / 6
 			part("FanBar", "Block", dx + 0.3, FL0 + 13.2 + math.sin(a) * 2.4, math.cos(a) * 2.4, 0.2, 4.6, 0.2, C.iron, "Metal", rx(-(math.pi / 2 - a)), { fine = true })
@@ -781,7 +781,7 @@ local function exterior()
 			local w = 2 * RT.r * math.sin(math.pi / segs) + 0.4
 			part("TowerWall", "Block", RT.x + c * (RT.r - 0.5), (FL0 + th) / 2, RT.z + s * (RT.r - 0.5), 1, th - FL0, w, C.stone, "Brick", ry(-a), { solid = true })
 		end
-		disc("TowerPlinth", RT.x, FL0 / 2 - 0.5, RT.z, RT.r + 1.2, FL0 + 1, C.stoneDark, "Cobblestone", { solid = true })
+		disc("TowerPlinth", RT.x, FL0 / 2 - 0.525, RT.z, RT.r + 1.2, FL0 + 0.95, C.stoneDark, "Cobblestone", { solid = true })
 		for s = 1, 3 do
 			-- (A ring of stones, not a disc: the rooms inside are at these heights.)
 			for k = 0, segs - 1 do
@@ -827,11 +827,12 @@ local function exterior()
 		ball("FinialBall", RT.x, th + sh + 1.5, RT.z, 0.9, 0.9, 0.9, C.brass, "Metal")
 		-- The weathervane: a raven on an arrow.
 		block("VaneArrow", RT.x, th + sh + 5, RT.z, 4, 0.15, 0.15, C.iron, "Metal", 0.6)
-		part("VaneTail", "Wedge", RT.x - 1.6, th + sh + 5, RT.z - 1.1, 0.1, 1, 1.2, C.iron, "Metal", ry(0.6 + math.pi / 2))
-		ball("VaneRaven", RT.x + 0.4, th + sh + 5.7, RT.z + 0.3, 0.6, 0.8, 1.3, C.black, "SmoothPlastic", 0.6)
+		part("VaneTail", "Wedge", RT.x - 1.6, th + sh + 5, RT.z + 1.1, 0.1, 1, 1.2, C.iron, "Metal", ry(0.6 + math.pi / 2))
+		ball("VaneRaven", RT.x + 0.4, th + sh + 5.7, RT.z - 0.28, 0.6, 0.8, 1.3, C.black, "SmoothPlastic", 0.6)
 		for k = 0, 3 do
 			local a = k * math.pi / 2
 			block("VaneLetter", RT.x + math.cos(a) * 1.4, th + sh + 3.6, RT.z + math.sin(a) * 1.4, 0.5, 0.5, 0.12, C.iron, "Metal", -a + math.pi / 2, { fine = true })
+			bar("VaneArm", { RT.x, th + sh + 3.6, RT.z }, { RT.x + math.cos(a) * 1.25, th + sh + 3.6, RT.z + math.sin(a) * 1.25 }, 0.06, C.iron, "Metal")
 		end
 	end
 
@@ -841,7 +842,7 @@ local function exterior()
 		local th = FL0 + ST * 3 + 4
 		local cx, cz = (SQ.x0 + SQ.x1) / 2, (SQ.z0 + SQ.z1) / 2
 		local w = SQ.x1 - SQ.x0
-		block("TowerPlinth", cx, FL0 / 2 - 0.5, cz, w + 2.4, FL0 + 1, w + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
+		block("TowerPlinth", cx, FL0 / 2 - 0.525, cz, w + 2.4, FL0 + 0.95, w + 2.4, C.stoneDark, "Cobblestone", nil, { solid = true })
 		stoneBox(SQ.x0, SQ.x1, SQ.z0, SQ.z1, FL0, th)
 		for s = 1, 3 do
 			band(SQ.x0, SQ.x1, SQ.z0, SQ.z1, FL0 + ST * s, 0.8, 0.6)
@@ -897,7 +898,7 @@ local function exterior()
 	-- behind the hall (no windows: nobody knows it's there), and the greenhouse.
 	do
 		local K = KITCHEN
-		block("Plinth", (K.x0 + K.x1) / 2, FL0 / 2 - 0.5, (K.z0 + K.z1) / 2, K.x1 - K.x0 + 2, FL0 + 1, K.z1 - K.z0 + 2, C.stoneDark, "Cobblestone", nil, { solid = true })
+		block("Plinth", (K.x0 + K.x1) / 2, FL0 / 2 - 0.525, (K.z0 + K.z1) / 2, K.x1 - K.x0 + 2, FL0 + 0.95, K.z1 - K.z0 + 2, C.stoneDark, "Cobblestone", nil, { solid = true })
 		stoneBox(K.x0, K.x1, K.z0, K.z1, FL0, FL1, C.stoneDark)
 		band(K.x0, K.x1, K.z0, K.z1, FL1 - 0.5, 1, 0.8)
 		gableRoof("KitchenRoof", K.x0, K.x1, K.z0, K.z1, FL1, 9, false, 1.2)
@@ -905,7 +906,7 @@ local function exterior()
 			window(K.x0, FL0 + 7, kz, -1, 0, 3.6, 6, if kz > 0 then "lit" else nil)
 		end
 		window((K.x0 + K.x1) / 2, FL0 + 7, K.z1, 0, 1, 3.6, 6, nil)
-		wall("Chimney", K.x0 + 4, FL1 + 9, 2, 4, 18, 4, C.stoneDark, "Brick")
+		wall("Chimney", K.x0 + 4, FL1 + 9.3, 2, 4, 17.4, 4, C.stoneDark, "Brick")
 		block("ChimneyCap", K.x0 + 4, FL1 + 18.3, 2, 5, 0.7, 5, C.trim, "Limestone")
 		disc("ChimneyPot", K.x0 + 4, FL1 + 19.6, 2, 0.8, 2, "#7a4a3a", "Brick")
 		-- The back door (servants'), a water butt, a coal chute.
@@ -1208,7 +1209,7 @@ local function grounds()
 		-- The bench by the fountain, its slats warped.
 		local bx, bz = 70, -30
 		for _, sgn in { -1, 1 } do
-			block("BenchLeg", bx, 1, bz + sgn * 2.6, 1.2, 2, 0.3, C.iron, "Metal")
+			block("BenchLeg", bx, 1.25, bz + sgn * 2.6, 1.2, 2.5, 0.3, C.iron, "Metal")
 			block("BenchArm", bx - 0.1, 2.6, bz + sgn * 2.8, 1.6, 0.25, 0.3, C.iron, "Metal", nil, { fine = true })
 		end
 		for k = 0, 3 do
@@ -1216,6 +1217,9 @@ local function grounds()
 		end
 		for k = 0, 2 do
 			part("BenchBack", "Block", bx - 0.7, 3 + k * 0.6, bz, 0.18, 0.35, 5.8, C.oakLight, "Wood", rz(-0.15))
+		end
+		for _, sgn in { -1, 1 } do
+			bar("BenchBackPost", { bx - 0.8, 2.1, bz + sgn * 2.6 }, { bx - 0.8, 4.4, bz + sgn * 2.6 }, 0.08, C.iron, "Metal")
 		end
 	end
 

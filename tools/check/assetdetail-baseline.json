@@ -130,5 +130,11 @@
     "perObject": 6.03,
     "materials": 12,
     "colours": 70
+  },
+  "manor": {
+    "bare": 0,
+    "perObject": 20.14,
+    "materials": 20,
+    "colours": 231
   }
 }

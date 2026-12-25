@@ -440,7 +440,7 @@ local function ceiling(b: Box, y: number, c: string, beams: boolean, alongX: boo
 end
 
 -- The inner side of an outer window (on the wall's inner face): a moonlit pane in a frame, curtains.
-local function innerWindow(x: number, y: number, z: number, fx: number, fz: number, w: number, h: number, curtain: string)
+local function innerWindow(x: number, y: number, z: number, fx: number, fz: number, w: number, h: number, curtain: string, top: number?)
 	-- (x, y, z) on the outer face; the inner face is 1 stud in, the window looks back out.
 	local ix, iz = x - fx * 1.0, z - fz * 1.0
 	local yaw = facing(-fx, -fz)
@@ -459,7 +459,7 @@ local function innerWindow(x: number, y: number, z: number, fx: number, fz: numb
 		part("InnerSash", "Block", sx, sy, sz, w, 0.2, 0.1, C.oakDark, "Wood", ry(yaw), { fine = true })
 	end
 	for _, sgn in { -1, 1 } do
-		local jx, jy, jz = o(sgn * (w / 2 + 0.25), 0, 0.2)
+		local jx, jy, jz = o(sgn * (w / 2 + 0.25), 0, 0.22)
 		part("InnerFrame", "Block", jx, jy, jz, 0.5, h + 0.3, 0.4, C.cream, "Wood", ry(yaw))
 		-- Heavy curtains tied back.
 		local cx, cy, cz = o(sgn * (w / 2 + 0.9), 0.4, 0.5)
@@ -469,9 +469,17 @@ local function innerWindow(x: number, y: number, z: number, fx: number, fz: numb
 	end
 	local sx, sy, sz = o(0, -h / 2 - 0.25, 0.45)
 	part("InnerSill", "Block", sx, sy, sz, w + 1.2, 0.3, 0.9, C.cream, "Wood", ry(yaw))
-	local px, py, pz = o(0, h / 2 + w / 2 + 0.9, 0.35)
+	-- (The pole rides over the arch, but stays under a low ceiling.)
+	local poleUp = math.min(h / 2 + w / 2 + 0.9, (top or math.huge) - y - 0.75)
+	local px, py, pz = o(0, poleUp, 0.35)
 	part("CurtainPole", "Cylinder", px, py, pz, w + 3.2, 0.25, 0.25, C.brass, "Metal", ry(yaw), { fine = true })
-	local vx, vy, vz = o(0, h / 2 + w / 2 + 0.6, 0.55)
+	for _, sgn in { -1, 1 } do
+		-- (Brass brackets from the wall to the pole's ends.)
+		local b0x, b0y, b0z = o(sgn * (w / 2 + 1.3), poleUp, -0.35)
+		local b1x, b1y, b1z = o(sgn * (w / 2 + 1.3), poleUp, 0.4)
+		bar("CurtainBracket", { b0x, b0y, b0z }, { b1x, b1y, b1z }, 0.08, C.brass, "Metal")
+	end
+	local vx, vy, vz = o(0, poleUp - 0.3, 0.55)
 	part("Pelmet", "Block", vx, vy, vz, w + 3, 0.9, 0.2, curtain, "Fabric", ry(yaw))
 end
 
@@ -485,7 +493,7 @@ local function windowsIn(b: Box, curtain: string)
 			if math.abs(fx) > 0.99 or math.abs(fz) > 0.99 then
 				local onSide = (fx > 0.9 and math.abs(ix - b.x1) < 0.2) or (fx < -0.9 and math.abs(ix - b.x0) < 0.2) or (fz > 0.9 and math.abs(iz - b.z1) < 0.2) or (fz < -0.9 and math.abs(iz - b.z0) < 0.2)
 				if onSide then
-					innerWindow(x, y, z, fx, fz, w, h, curtain)
+					innerWindow(x, y, z, fx, fz, w, h, curtain, b.y1)
 				end
 			end
 		end
@@ -552,7 +560,7 @@ local function portrait(x: number, y: number, z: number, fx: number, fz: number,
 		part("PaintedMantel", "Block", ksx, ksy, ksz, 1.8, 0.25, 0.04, "#5a3a22", "SmoothPlastic", ry(yaw), { fine = true })
 	end
 	-- The brass plate under it.
-	local px, py, pz = o(0, -Hh / 2 - 1.1, 0.12)
+	local px, py, pz = o(0, -Hh / 2 - 1.1, 0.32)
 	part("PortraitPlate", "Block", px, py, pz, 4.6, 1.1, 0.12, C.brass, "Metal", ry(yaw), { text = plate, textFace = "Front", tc = C.ink, font = "serif" })
 end
 
@@ -565,7 +573,7 @@ local function bookcase(x: number, y: number, z: number, fx: number, fz: number,
 	local function o(a: number, up: number, out: number): (number, number, number)
 		return off(x, y, z, fx, fz, a, up, out)
 	end
-	local bx, by, bz = o(0, h / 2, 0.15)
+	local bx, by, bz = o(0, h / 2, 0.17)
 	part("CaseBack", "Block", bx, by, bz, w, h, 0.3, OAK_D, "Wood", ry(yaw))
 	for _, a in { -1, 1 } do
 		local sx, sy, sz = o(a * (w / 2 - 0.2), h / 2, d / 2)
@@ -1189,6 +1197,14 @@ Rooms.SNAPPERS = {
 	{ x = -42, z = -39, fx = 0, fz = 1, seed = "white" },
 }
 Rooms.SNAP_REACH = 4.2 -- studs from a plant's head that a lunge catches
+-- The underside of the glasshouse's barrel roof at a z (local), where the ribs are.
+function Rooms.glassRoofAt(z: number): number
+	local GH = Mansion.PLAN.GLASSHOUSE
+	local R = (GH.z1 - GH.z0) / 2
+	local t = math.clamp((z - (GH.z0 + GH.z1) / 2) / R, -1, 1)
+	return FL0 + 12 + math.sqrt(1 - t * t) * R * 0.6
+end
+
 local function greenhouse()
 	local G = Rooms.GREENHOUSE
 	part("Floor", "Block", (G.x0 + G.x1) / 2, FL0 - 0.25, (G.z0 + G.z1) / 2, G.x1 - G.x0, 0.5, G.z1 - G.z0, "#7a6a5a", "Brick", nil, { solid = true })
@@ -1224,11 +1240,14 @@ local function greenhouse()
 	end
 	-- Vines hanging from the ribs.
 	for k = 0, 10 do
-		local x = G.x0 + 2 + k * 2.8
+		-- (From a rib: the ribs stand every eighth of the glasshouse's length.)
+		local GH = Mansion.PLAN.GLASSHOUSE
+		local x = GH.x0 + (1 + k % 7) * (GH.x1 - GH.x0) / 8
 		local z = -34 + (hash(k, 9, 6) - 0.5) * 16
 		local len = 3 + hash(k, 8, 6) * 5
-		bar("Vine", { x, FL0 + 15, z }, { x + 0.3, FL0 + 15 - len, z + 0.2 }, 0.08, C.leafDark, "Grass", { fine = k % 2 == 1 })
-		ball("VineLeaf", x + 0.3, FL0 + 15 - len, z + 0.2, 0.6, 0.4, 0.6, C.leaf, "Grass", nil, { fine = true })
+		local top = Rooms.glassRoofAt(z) - 0.1
+		bar("Vine", { x, top, z }, { x + 0.3, top - len, z + 0.2 }, 0.08, C.leafDark, "Grass", { fine = k % 2 == 1 })
+		ball("VineLeaf", x + 0.3, top - len, z + 0.2, 0.6, 0.4, 0.6, C.leaf, "Grass", nil, { fine = true })
 	end
 	-- The snapping plants (their heads move: tag "snap:<k>"; the stems and pots stay) and the seed
 	-- in a little pot behind each (tag "seed:<colour>").
@@ -1257,7 +1276,7 @@ local function greenhouse()
 			local Bx, By, Bz = -Fx, -Fy, -Fz
 			local Rx, Ry, Rz = Uy * Bz - Uz * By, Uz * Bx - Ux * Bz, Ux * By - Uy * Bx
 			local rot = { Rx, Ux, Bx, Ry, Uy, By, Rz, Uz, Bz }
-			local cx, cy, cz = hx + Fx * 1.25, hy + Fy * 1.25 + sign * 0.15, hz + Fz * 1.25
+			local cx, cy, cz = hx + Fx * 1.05, hy + Fy * 1.05 + sign * 0.15, hz + Fz * 1.05
 			part("SnapJaw", "Ball", cx, cy, cz, 2.5, 0.7, 2.6, "#4a8a2a", "Grass", rot, { tag = tag })
 			part("SnapJawBlush", "Ball", cx - Ux * sign * 0.06, cy - Uy * sign * 0.06, cz - Uz * sign * 0.06, 2.3, 0.62, 2.4, "#7a9a2a", "Grass", rot, { tag = tag, fine = true })
 			part("SnapMouth", "Ball", cx - Ux * sign * 0.2, cy - Uy * sign * 0.2, cz - Uz * sign * 0.2, 2.1, 0.4, 2.2, "#a8202a", "SmoothPlastic", rot, { tag = tag })
@@ -1366,6 +1385,11 @@ local function kitchen()
 		part("Pan", "Cylinder", K.x1 - 0.5, FL0 + 7.4, z, 0.15, 1.6 - k * 0.1, 1.6 - k * 0.1, "#b06a3a", "Metal", nil, nil)
 		bar("PanHandle", { K.x1 - 0.5, FL0 + 8.2, z }, { K.x1 - 0.5, FL0 + 9.0, z }, 0.08, "#8a4a2a", "Metal", { fine = true })
 	end
+	-- (Bunches of herbs drying from a rail on two iron hangers off the ceiling.)
+	block("HerbRail", K.x0 + 9.6, FL1 - 0.95, -6, 13.6, 0.18, 0.18, C.iron, "Metal")
+	for _, hx in { K.x0 + 3.2, K.x0 + 16 } do
+		bar("HerbHanger", { hx, FL1, -6 }, { hx, FL1 - 1, -6 }, 0.06, C.iron, "Metal")
+	end
 	for k = 0, 7 do
 		local x = K.x0 + 4 + k * 1.6
 		bar("Herb", { x, FL1 - 1, -6 }, { x, FL1 - 2.6, -6 }, 0.04, "#7a6a3a", "Grass", { fine = true })
@@ -1391,7 +1415,7 @@ local function kitchen()
 	for row = 0, 2 do
 		block("DresserShelf", drx, FL0 + 4.6 + row * 1.8, K.z1 - 0.8, 6, 0.15, 0.9, OAK, "Wood")
 		for k = 0, 4 do
-			part("Plate", "Cylinder", drx - 2.3 + k * 1.15, FL0 + 5.3 + row * 1.8, K.z1 - 0.65, 0.1, 1.05, 1.05, if row == 1 then "#3a5a8a" else C.white, "SmoothPlastic", ry(HALF_PI), { fine = k % 2 == 1 })
+			part("Plate", "Cylinder", drx - 2.3 + k * 1.15, FL0 + 5.3 + row * 1.8, K.z1 - 0.76, 0.1, 1.05, 1.05, if row == 1 then "#3a5a8a" else C.white, "SmoothPlastic", ry(HALF_PI), { fine = k % 2 == 1 })
 		end
 	end
 	-- The sink against the east wall.
@@ -1460,7 +1484,7 @@ local function music()
 		oblock("OrganBlack", 3.75, FL1 + 3.62, -2.8 + k * 0.42, 0.7, 0.15, 0.2, C.black, "SmoothPlastic", { fine = true })
 	end
 	oblock("OrganKeys", 3.4, FL1 + 3.9, 0, 1.1, 0.25, 6, C.white, "SmoothPlastic", { fine = true })
-	oblock("OrganMusicDesk", 3.1, FL1 + 5, 0, 0.2, 1.4, 3, OAK, "Wood")
+	oblock("OrganMusicDesk", 3.15, FL1 + 5, 0, 0.2, 1.4, 3, OAK, "Wood")
 	for k = 0, 7 do
 		disc("OrganStop", ocx - 3 + k * 0.85, FL1 + 4.6 + (k % 2) * 0.5, M.z1 - 3.25, 0.18, 0.4, C.cream, "SmoothPlastic", { fine = true })
 	end
@@ -1509,6 +1533,9 @@ local function music()
 		leg(px + l[1], FL1, pz + l[2], 2.8, 0.5, C.black)
 	end
 	block("PianoStool", px, FL1 + 1.4, pz - 5, 2, 0.5, 1.2, C.black, "SmoothPlastic")
+	for _, l in { { -0.8, -0.4 }, { 0.8, -0.4 }, { -0.8, 0.4 }, { 0.8, 0.4 } } do
+		leg(px + l[1], FL1, pz - 5 + l[2], 1.15, 0.2, C.black)
+	end
 	-- The harp.
 	local hx, hz = -19, -43
 	bar("HarpPillar", { hx, FL1, hz }, { hx, FL1 + 6.5, hz }, 0.25, C.gold, "Metal")
@@ -1524,8 +1551,11 @@ local function music()
 	chair(-10, FL1, -26, 0.7, -0.7, OAK_D, "#2a3a5a")
 	chair(8, FL1, -28, -1, 0, OAK_D, "#2a3a5a")
 	for _, ms in { { -4, -34 }, { 6, -32 } } do
-		bar("StandPole", { ms[1], FL1, ms[2] }, { ms[1], FL1 + 4, ms[2] }, 0.06, C.black, "Metal")
-		part("StandDesk", "Block", ms[1], FL1 + 4.4, ms[2], 1.6, 1.2, 0.08, C.black, "Metal", rx(-0.4))
+		bar("StandPole", { ms[1], FL1, ms[2] }, { ms[1], FL1 + 4.38, ms[2] }, 0.06, C.black, "Metal")
+		part("StandBoard", "Block", ms[1], FL1 + 4.4, ms[2], 1.6, 1.2, 0.08, C.black, "Metal", rx(-0.4))
+		-- (A lip to hold the music, and a page of it, yellowed.)
+		part("StandLip", "Block", ms[1], FL1 + 3.86, ms[2] + 0.28, 1.6, 0.1, 0.2, C.black, "Metal", rx(-0.4), { fine = true })
+		part("StandSheet", "Block", ms[1], FL1 + 4.44, ms[2] + 0.05, 1.1, 0.95, 0.02, "#e8dcc0", "SmoothPlastic", rx(-0.4))
 		for k = 0, 2 do
 			local a = k / 3 * math.pi * 2
 			bar("StandFoot", { ms[1], FL1 + 0.6, ms[2] }, { ms[1] + math.cos(a) * 0.8, FL1, ms[2] + math.sin(a) * 0.8 }, 0.05, C.black, "Metal", { fine = true })
@@ -1733,6 +1763,10 @@ local function attic()
 		local tag = if b.kind == "rot" then `rot:{i}` else nil
 		local c = if b.kind == "rot" then "#5a4a3a" elseif b.kind == "beam" then "#4a3a2e" else "#6a5440"
 		block("Board", b.x, ATTIC_Y - 0.2, b.z, b.w, 0.4, b.d, c, "WoodPlanks", nil, { solid = true, tag = tag })
+		-- (An old post under each end, down to the lath: it stays when a rotten board goes.)
+		for _, e in { -1, 1 } do
+			block("Cleat", b.x, EAVE + 3.3, b.z + e * (b.d / 2 - 0.35), 0.6, 4.6, 0.6, "#3a2c22", "Wood")
+		end
 		if b.kind == "rot" then
 			-- Cracks and a mouldy stain: these look bad (fair warning).
 			part("BoardCrack", "Block", b.x, ATTIC_Y + 0.01, b.z, 0.12, 0.02, b.d * 0.8, "#2a2018", "SmoothPlastic", ry(0.4 + i), { tag = tag })
@@ -1752,9 +1786,10 @@ local function attic()
 	block("TrunkLid", -9, ATTIC_Y + 1.95, -45.5, 3.1, 0.3, 1.9, "#6a4a2a", "Wood")
 	sheeted(-1, ATTIC_Y, -45, 2, 4.5, 0.8, 0)
 	ball("DressForm", 0.5, ATTIC_Y + 4, -42, 1.4, 2, 1, "#c8b8a0", "Fabric")
-	bar("DressFormPole", { 0.5, ATTIC_Y, -42 }, { 0.5, ATTIC_Y + 3, -42 }, 0.1, OAK_D, "Wood")
-	for k, p in ipairs({ { -5, -40.5 }, { -3, 1.5 }, { -6, 39 } }) do
-		bar("LanternHook", { p[1], ATTIC_Y + 7, p[2] }, { p[1], ATTIC_Y + 5.6, p[2] }, 0.05, C.iron, "Metal")
+	bar("DressFormPole", { 0.5, ATTIC_Y, -42 }, { 0.5, ATTIC_Y + 3.6, -42 }, 0.1, OAK_D, "Wood")
+	for k, p in ipairs({ { -5, -40.5 }, { -5, 1.5 }, { -5, 37 } }) do
+		-- (On a long chain from the ridge beam.)
+		bar("LanternHook", { p[1], PL.TOP - 1.7, p[2] }, { p[1], ATTIC_Y + 5.6, p[2] }, 0.05, C.iron, "Metal")
 		-- (A hurricane lantern: base, glass, a small flame inside, iron guard wires, a cap and ring.)
 		local lx, lz = p[1], p[2]
 		disc("LanternBase", lx, ATTIC_Y + 4.45, lz, 0.45, 0.3, C.iron, "Metal")
@@ -1980,10 +2015,11 @@ local function cellar()
 			local ox, oz = if alongX then 0 else side * 0.65, if alongX then side * 0.65 else 0
 			part("RackFace", "Block", x + ox, y + 3.6, z + oz, if alongX then len - 0.6 else 0.12, 6, if alongX then 0.12 else len - 0.6, "#3a2a20", "Wood")
 			for row = 0, 4 do
-				local n = math.floor((len - 1) / 0.9)
+				-- (Clear of the rack's ends, where a crossing wall meets it.)
+				local n = math.floor((len - 2.2) / 0.9)
 				for k = 0, n - 1 do
 					if hash(x + k, z + row, side) > 0.25 then
-						local a = -(len - 1) / 2 + (k + 0.5) * (len - 1) / n
+						local a = -(len - 2.2) / 2 + (k + 0.5) * (len - 2.2) / n
 						local bx, bz = x + ox * 1.08 + (if alongX then a else 0), z + oz * 1.08 + (if alongX then 0 else a)
 						part("BottleEnd", "Cylinder", bx, y + 1.2 + row * 1.15, bz, 0.1, 0.5, 0.5, if hash(k, row, x) > 0.5 then "#2a3a22" else "#3a1a1e", "Glass", if alongX then ry(HALF_PI) else nil, { fine = true })
 					end
@@ -2040,7 +2076,7 @@ local function cellar()
 		part("LockDial", "Cylinder", rx3 - 1.2 + k * 1.2, y + 4, B.z1 - 1.4, 0.3, 0.9, 0.9, C.brass, "Metal", ry(HALF_PI), { tag = "rackShut" })
 	end
 	sign("RackNote", rx3, y + 6.2, B.z1 - 1.35, 4, 1.6, 0, -1, P.RACK_NOTE, C.paper, C.ink, { font = "hand", tag = "rackShut" })
-	block("StairDark", rx3, y + h / 2, B.z1 - 0.4, 4.4, h - 1, 0.2, "#08070a", "SmoothPlastic", nil, { tag = "rackOpen" })
+	block("StairDark", rx3, y + h / 2, B.z1 - 0.45, 4.4, h - 1, 0.2, "#08070a", "SmoothPlastic", nil, { tag = "rackOpen" })
 	S.rack = spot(rx3, y, rz3 + 2)
 	move("galleryUp", spot(rx3, y, rz3 + 2.5), spot(-19, FL1, 0, HALF_PI), "cellar", "Climb the stair", "Servants' stair", "A great rack of wine blocks the way. Three dials on it...", "Up the servants' stair... onto the gallery over the Foyer.")
 end
@@ -2101,9 +2137,12 @@ local function garage()
 	ball("FuelGlobe", 90, y + 6.6, -14, 1.4, 1.4, 1.4, C.glassLit, "Neon", nil, { t = 0.3 })
 	bar("FuelHose", { 90.8, y + 4, -14 }, { 91.6, y + 1, -12.6 }, 0.12, C.black, "Rubber")
 	-- Trophies on a shelf.
-	block("TrophyShelf", 41, y + 5, -40, 1.2, 0.3, 6, OAK, "Wood")
+	block("TrophyShelf", Gb.x0 + 0.6, y + 5, -40, 1.2, 0.3, 6, OAK, "Wood")
+	for _, bz in { -42.4, -37.6 } do
+		part("ShelfBracket", "Wedge", Gb.x0 + 0.45, y + 4.45, bz, 0.15, 0.8, 0.8, C.iron, "Metal", ry(-HALF_PI), { fine = true })
+	end
 	for k = 0, 2 do
-		disc("Trophy", 41, y + 5.9 + k * 0.1, -42 + k * 2, 0.4, 1.4 + k * 0.2, C.gold, "Metal")
+		disc("Trophy", Gb.x0 + 0.6, y + 5.9 + k * 0.1, -42 + k * 2, 0.4, 1.4 + k * 0.2, C.gold, "Metal")
 	end
 	-- Two older cars under sheets.
 	sheetedCar(47, y, -34, 1, 0)
