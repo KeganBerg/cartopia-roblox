@@ -55,7 +55,7 @@ Derby.CELL = { x0 = -2075, x1 = -1380, z0 = -2075, z1 = -725 } -- the derby's sh
 Derby.TRUCKS = {
 	{ kind = "tow", u = -46, v = 214, yaw = math.pi },
 	{ kind = "ambulance", u = 48, v = 210, yaw = math.pi },
-	{ kind = "water", u = -102, v = 178, yaw = math.pi / 2 },
+	{ kind = "water", u = -104, v = 222, yaw = math.pi / 2 },
 }
 -- Crash Callahan, the promoter, by the arch (facing the drive: +v).
 Derby.NPC = { u = 24, v = 176 }
@@ -571,7 +571,7 @@ function Derby.build(parent: Instance): Model
 				local nu, nv = dv / len, -du / len
 				for _, side in { -3.4, 3.4 } do
 					if (i + ring) % 7 ~= 0 then
-						part(bowl, "Rut", Vector3.new(1.4, 0.04, len + 0.4), at((u0 + u1) / 2 + nu * side, P + 0.02 * ring, (v0 + v1) / 2 + nv * side, yaw), MUD_WET, { Material = M.Mud, CanCollide = false, CanQuery = false, Transparency = 0.35 })
+						part(bowl, "Rut", Vector3.new(1.4, 0.04, len + 0.4), at((u0 + u1) / 2 + nu * side, P + 0.075 + 0.017 * ring, (v0 + v1) / 2 + nv * side, yaw), MUD_WET, { Material = M.Mud, CanCollide = false, CanQuery = false, Transparency = 0.35 })
 					end
 				end
 			end
@@ -905,7 +905,9 @@ function Derby.build(parent: Instance): Model
 		for _, k in { -1, 1 } do
 			for r = 0, 2 do
 				local cf = at(su + k * (SW / 2 + 5), Hs + 3 + r * 5.6, sv)
-				part(screen, "Speaker", Vector3.new(5, 5.2, 4), cf, DARK, { Material = M.Metal })
+				part(screen, "Speaker", Vector3.new(5, 5.6, 4), cf, DARK, { Material = M.Metal })
+				-- (Hung off the screen's box on a bracket.)
+				part(screen, "SpeakerArm", Vector3.new(1.6, 0.8, 1.2), at(su + k * (SW / 2 + 1.85), Hs + 3 + r * 5.6 + 1.6, sv - 0.4), STEEL, { Material = M.Metal })
 				cyl(screen, "Cone", 0.2, 3.4, cf * CFrame.new(0, 0, 2.05) * CFrame.Angles(0, math.pi / 2, 0), hexc("#3d4249"), { CanCollide = false })
 			end
 		end
@@ -959,7 +961,7 @@ function Derby.build(parent: Instance): Model
 			local u = side * half
 			part(pits, "ArchFoot", Vector3.new(4, 1, 4), at(u, 0.5, av), CONCRETE, { Material = M.Concrete })
 			for _, k in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
-				part(pits, "ArchLeg", Vector3.new(0.4, H, 0.4), at(u + k[1] * 1.1, H / 2 + 1, av + k[2] * 1.1), RED, { Material = M.Metal })
+				part(pits, "ArchLeg", Vector3.new(0.4, H + 2.4, 0.4), at(u + k[1] * 1.1, (H + 2.4) / 2 + 1, av + k[2] * 1.1), RED, { Material = M.Metal })
 			end
 			for h = 1, H - 3, 3 do
 				beam(pits, "ArchBrace", W(u - 1.1, h, av - 1.1), W(u + 1.1, h + 3, av - 1.1), 0.18, RED, { Material = M.Metal })
@@ -1087,6 +1089,7 @@ function Derby.build(parent: Instance): Model
 		for _, sx in { -1, 1 } do
 			part(into, "SideWindow", Vector3.new(0.2, 2.2, 3.4), base * CFrame.new(sx * (half + 0.02), rideY + 6, cz + 1.4), DARK, { Material = M.Glass, Transparency = 0.15, CanCollide = false })
 			part(into, "Mirror", Vector3.new(0.3, 1.4, 0.8), base * CFrame.new(sx * (half + 0.9), rideY + 5.4, cz + 3.2), DARK)
+			part(into, "MirrorArm", Vector3.new(0.95, 0.2, 0.2), base * CFrame.new(sx * (half + 0.42), rideY + 5.4, cz + 3.2), GALV, { Material = M.Metal })
 			part(into, "Headlight", Vector3.new(1.4, 1, 0.2), base * CFrame.new(sx * (half - 1.4), rideY + 2.6, cz + 4.04), hexc("#fff8e1"), { Material = M.Neon, CanCollide = false })
 			part(into, "Step", Vector3.new(0.9, 0.3, 2), base * CFrame.new(sx * (half + 0.3), rideY + 1.4, cz + 1), GALV, { Material = M.DiamondPlate })
 		end
@@ -1115,9 +1118,9 @@ function Derby.build(parent: Instance): Model
 			part(into, "Box", Vector3.new(half * 2 + 0.6, 8, bl), base * CFrame.new(0, rideY + 5.4, bz), WHITE, { Material = M.SmoothPlastic })
 			for _, sx in { -1, 1 } do
 				part(into, "Stripe", Vector3.new(0.1, 1.2, bl), base * CFrame.new(sx * (half + 0.36), rideY + 4.2, bz), RED, { CanCollide = false })
-				local panel = part(into, "Cross", Vector3.new(0.1, 3.6, 3.6), base * CFrame.new(sx * (half + 0.36), rideY + 6.8, bz), WHITE, { CanCollide = false })
-				part(into, "CrossA", Vector3.new(0.12, 3, 1), panel.CFrame, RED, { CanCollide = false })
-				part(into, "CrossB", Vector3.new(0.12, 1, 3), panel.CFrame, RED, { CanCollide = false })
+				local panel = part(into, "Cross", Vector3.new(0.1, 2.8, 2.8), base * CFrame.new(sx * (half + 0.36), rideY + 6.2, bz), WHITE, { CanCollide = false })
+				part(into, "CrossA", Vector3.new(0.06, 2.3, 0.8), panel.CFrame * CFrame.new(sx * 0.08, 0, 0), RED, { CanCollide = false })
+				part(into, "CrossB", Vector3.new(0.06, 0.8, 2.3), panel.CFrame * CFrame.new(sx * 0.085, 0, 0), RED, { CanCollide = false })
 			end
 			for _, sx in { -1, 1 } do
 				part(into, "Beacon", Vector3.new(1, 0.7, 1), base * CFrame.new(sx * (half - 0.6), rideY + 9.75, back + bl - 0.8), hexc("#2979ff"), { Material = M.Neon, CanCollide = false })
@@ -1136,10 +1139,13 @@ function Derby.build(parent: Instance): Model
 				cyl(into, "TankBand", 0.4, 7.8, base * CFrame.new(0, rideY + 6, back + 2 + k * (tl - 2) / 3) * CFrame.Angles(0, math.pi / 2, 0), GALV, { Material = M.Metal, CanCollide = false })
 			end
 			part(into, "SprayBar", Vector3.new(half * 2 + 1, 0.5, 0.5), base * CFrame.new(0, rideY + 2.2, back - 0.6), GALV, { Material = M.Metal })
+			for _, sx in { -1, 1 } do
+				part(into, "SprayArm", Vector3.new(0.4, 0.4, 2.4), base * CFrame.new(sx * 2.4, rideY + 2.4, back + 0.4), GALV, { Material = M.Metal })
+			end
 			for k = -3, 3 do
 				part(into, "Nozzle", Vector3.new(0.3, 0.5, 0.3), base * CFrame.new(k * 1.3, rideY + 1.8, back - 0.6), DARK, { CanCollide = false })
 			end
-			part(into, "Ladder", Vector3.new(1, 6, 0.2), base * CFrame.new(half - 1, rideY + 5.6, back - 0.1), GALV, { Material = M.Metal })
+			part(into, "Ladder", Vector3.new(1, 6, 0.2), base * CFrame.new(half - 1.6, rideY + 5.6, back + 0.9), GALV, { Material = M.Metal })
 			local tag = part(into, "TankSign", Vector3.new(0.1, 1.6, 10), base * CFrame.new(3.85, rideY + 6, tz), body, { CanCollide = false })
 			sign(tag, Enum.NormalId.Right, "WATER", Vector2.new(400, 64), WHITE)
 		end
@@ -1198,7 +1204,7 @@ function Derby.build(parent: Instance): Model
 		local sub = part(park, "PylonSub", Vector3.new(20, 4, 1.0), at(pu, 15.8, pv), YELLOW, { Material = M.Metal })
 		sign(sub, Enum.NormalId.Back, "DEMOLITION DERBY", Vector2.new(620, 110), DARK)
 		sign(sub, Enum.NormalId.Front, "DEMOLITION DERBY", Vector2.new(620, 110), DARK)
-		part(park, "PylonTrim", Vector3.new(21, 0.6, 1.6), at(pu, 28.2, pv), DARK, { Material = M.Metal })
+		part(park, "PylonTrim", Vector3.new(21, 0.6, 1.8), at(pu, 28.2, pv), DARK, { Material = M.Metal })
 		-- The crushed car on top (flattened, tilted).
 		local cc = at(pu, 30.4, pv) * CFrame.Angles(0, 0.2, math.rad(-6))
 		part(park, "PylonCar", Vector3.new(14, 2.6, 6.4), cc, hexc("#2e7d32"), { Material = M.Metal })
@@ -1217,8 +1223,8 @@ function Derby.build(parent: Instance): Model
 		local BODY, TRIM = hexc("#d32f2f"), hexc("#ffeb3b")
 		part(detail, "TruckBody", Vector3.new(9, 9, 24), base * CFrame.new(0, 6, 0), BODY, { Material = M.Metal })
 		part(detail, "TruckCab", Vector3.new(9, 6.4, 6), base * CFrame.new(0, 4.6, 15), BODY, { Material = M.Metal })
-		part(detail, "TruckGlass", Vector3.new(8, 2.8, 0.2), base * CFrame.new(0, 6.4, 18.02), DARK, { Material = M.Glass, CanCollide = false })
-		part(detail, "TruckStripe", Vector3.new(9.06, 1.2, 24), base * CFrame.new(0, 3.2, 0), TRIM, { CanCollide = false })
+		part(detail, "TruckGlass", Vector3.new(8, 2.6, 0.2), base * CFrame.new(0, 6.4, 18.02), DARK, { Material = M.Glass, CanCollide = false })
+		part(detail, "TruckStripe", Vector3.new(9.06, 1.2, 24.06), base * CFrame.new(0, 3.2, 0), TRIM, { CanCollide = false })
 		for _, z in { -8, 8, 15 } do
 			for _, sx in { -1, 1 } do
 				cyl(detail, "TruckWheel", 1.4, 3.6, base * CFrame.new(sx * 4, 1.8, z), TYRE, { Material = M.Rubber })
@@ -1246,6 +1252,9 @@ function Derby.build(parent: Instance): Model
 			part(detail, "TableTop", Vector3.new(5, 0.4, 9), tc * CFrame.new(0, 3.2, 0), hexc("#8d6e63"), { Material = M.WoodPlanks })
 			for _, sx in { -1, 1 } do
 				part(detail, "TableSeat", Vector3.new(1.6, 0.3, 9), tc * CFrame.new(sx * 4.2, 1.9, 0), hexc("#8d6e63"), { Material = M.WoodPlanks })
+				for _, sz in { -3.6, 3.6 } do
+					part(detail, "SeatLeg", Vector3.new(0.35, 1.75, 0.35), tc * CFrame.new(sx * 4.2, 0.875, sz), hexc("#5d4037"))
+				end
 				part(detail, "TableLeg", Vector3.new(0.4, 3, 0.4), tc * CFrame.new(sx * 1.6, 1.5, 3.6), hexc("#5d4037"))
 				part(detail, "TableLeg", Vector3.new(0.4, 3, 0.4), tc * CFrame.new(sx * 1.6, 1.5, -3.6), hexc("#5d4037"))
 			end
@@ -1283,7 +1292,9 @@ function Derby.build(parent: Instance): Model
 		for _, k in { -1, 1 } do
 			part(yard, "GatePillar", Vector3.new(2, 14, 2), at(k * 61, 7, YD.v1), RUST, { Material = M.CorrodedMetal })
 		end
-		local sb = part(yard, "YardSign", Vector3.new(30, 4, 0.5), at(0, 13, YD.v1 - 0.6), RUST_DARK, { Material = M.CorrodedMetal })
+		-- A beam across the pillars' tops, the sign hung under it.
+		part(yard, "GateBeam", Vector3.new(124, 1, 1), at(0, 14.5, YD.v1), RUST, { Material = M.CorrodedMetal })
+		local sb = part(yard, "YardSign", Vector3.new(30, 4, 0.5), at(0, 12, YD.v1 - 0.6), RUST_DARK, { Material = M.CorrodedMetal })
 		_ = sb
 	end
 	-- Crushed-car stacks: flattened car blocks, each a body, a darker window band and wheel stubs.
@@ -1294,7 +1305,7 @@ function Derby.build(parent: Instance): Model
 		part(yard, "CrushedGlass", Vector3.new(7.26, 0.7, 6), cf * CFrame.new(0, 0.6, -0.8), hexc("#30383f"), { CanCollide = false })
 		part(yard, "CrushedRust", Vector3.new(7.28, 0.6, 3.8), cf * CFrame.new(0, -0.7, 4.4), RUST_DARK, { Material = M.CorrodedMetal, CanCollide = false })
 		for _, z in { -5, 5 } do
-			part(yard, "CrushedWheel", Vector3.new(7.3, 1.2, 2.2), cf * CFrame.new(0, -0.6, z), TYRE, { Material = M.Rubber, CanCollide = false })
+			part(yard, "CrushedWheel", Vector3.new(7.3, 1.2, 2.2), cf * CFrame.new(0, -0.75, z), TYRE, { Material = M.Rubber, CanCollide = false })
 		end
 	end
 	do
@@ -1397,7 +1408,7 @@ function Derby.build(parent: Instance): Model
 			part(yard, "Hazard", Vector3.new(1.8, 2.42, 0.1), base * CFrame.new(-6.3 + k * 1.8, 18.6, 11.52) * CFrame.Angles(0, 0, math.rad(35)), if k % 2 == 0 then DARK else YELLOW, { CanCollide = false })
 		end
 		-- The half-crushed car under the plate.
-		local cc = base * CFrame.new(0, 4.5, 0)
+		local cc = base * CFrame.new(0, 3.6, 0)
 		part(yard, "CrushCar", Vector3.new(7, 2.4, 15), cc, hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
 		part(yard, "CrushCab", Vector3.new(6.4, 1.2, 6.6), cc * CFrame.new(0, 1.8, -0.6), hexc("#c62828"):Lerp(RUST, 0.2), { Material = M.CorrodedMetal })
 		part(yard, "ControlBox", Vector3.new(2.6, 4, 1.6), base * CFrame.new(9.4, 2, 6), hexc("#455a64"), { Material = M.Metal })

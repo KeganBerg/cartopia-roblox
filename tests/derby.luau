@@ -1,0 +1,141 @@
+--!nocheck
+-- Tests for Scrapyard Bowl: shared/Derby (its layout) and shared/DerbyRules (damage, the order at
+-- the end, pay: Kegan's approved prizes, 2026-12-25).
+
+local Derby = require("../src/shared/Derby")
+local Rules = require("../src/shared/DerbyRules")
+local World = require("../src/server/World")
+local TownSquare = require("../src/shared/TownSquare")
+local Dragway = require("../src/shared/Dragway")
+
+local function expectEq(a, b, what)
+	if a ~= b then
+		error(`{what}: expected {tostring(b)}, got {tostring(a)}`, 2)
+	end
+end
+local function expect(cond, what)
+	if not cond then
+		error(what, 2)
+	end
+end
+
+return function(test)
+	test("derby: the bowl sits inside its spare cell, clear of the roads round it", function()
+		expectEq(TownSquare.spare(-1, -1), true, "cell (-1, -1) is spare")
+		local half = World.PITCH / 2
+		local cx, cz = World.PITCH * -1, World.PITCH * -1
+		for _, h in Derby.holes() do
+			expect(h[1] >= cx - half and h[2] <= cx + half and h[3] >= cz - half and h[4] <= cz + half, "a hole leaves the cell")
+		end
+		local C = Derby.CELL
+		expect(C.x0 >= cx - half and C.x1 <= cx + half and C.z0 >= cz - half, "the derby's share leaves the cell")
+		-- The ring road the drive leaves is the Dragway's too.
+		expectEq(Derby.ROAD_LINE, Dragway.ROAD_LINE, "the same ring road")
+	end)
+
+	test("derby: the eight starting spots are well inside the arena and apart", function()
+		local s = Derby.slots()
+		expectEq(#s, Rules.CARS, "a spot for every car")
+		for i, a in s do
+			local u, v = Derby.toLocal(a[1], a[2])
+			expect(Derby.inset(u, v) >= 16, `spot {i} is near the barrier`)
+			expect(not Derby.inWallow(a[1], a[2]), `spot {i} is in the mud`)
+			expect(math.abs(math.sqrt(a[3] ^ 2 + a[4] ^ 2) - 1) < 1e-6, `spot {i} faces a unit way`)
+			for j, b in s do
+				if i < j then
+					expect(math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2) > 34, `spots {i} and {j} overlap`)
+				end
+			end
+		end
+	end)
+
+	test("derby: the pad, the exits and the warp spot are where they should be", function()
+		local px, pz = Derby.toWorld(0, (Derby.PAD.v0 + Derby.PAD.v1) / 2)
+		expect(Derby.onPad(px, pz), "the pad's middle is on the pad")
+		expect(not Derby.inArena(px, pz, -4), "the pad is outside the barrier")
+		for k = 1, 8 do
+			local x, z = Derby.exitSpot(k)
+			expect(not Derby.onPad(x, z), `exit {k} is on the pad (it'd join again)`)
+			expect(not Derby.inArena(x, z, -20), `exit {k} is in the arena`)
+			expect(Derby.covers(x, z, 0), `exit {k} is off the venue`)
+		end
+		local w = Derby.warpSpot()
+		expect(Derby.covers(w.x, w.z, 0) and not Derby.onPad(w.x, w.z), "the warp spot")
+		expect(Derby.inWallow(Derby.CX, Derby.CZ), "the wallow's in the middle")
+	end)
+
+	test("derby: where a car's hit", function()
+		-- A car at the origin facing +z: hit at its nose, tail, and each side.
+		expectEq(Rules.zone(0, 0, 0, 1, 13, 6, 0, 13), "front", "nose")
+		expectEq(Rules.zone(0, 0, 0, 1, 13, 6, 0, -13), "rear", "tail")
+		-- Its right (facing +z): (fz, -fx) = (1, 0)... +x.
+		expectEq(Rules.zone(0, 0, 0, 1, 13, 6, 6, 0), "right", "right door")
+		expectEq(Rules.zone(0, 0, 0, 1, 13, 6, -6, 0), "left", "left door")
+	end)
+
+	test("derby: damage: nudges are free, doors hurt most, one hit takes at most 40", function()
+		expectEq(Rules.damage(Rules.NUDGE, "left"), 0, "a nudge")
+		expect(Rules.damage(40, "left") > Rules.damage(40, "front"), "a door takes more than the front")
+		expect(Rules.damage(40, "rear") > Rules.damage(40, "front"), "the back takes more than the front")
+		expectEq(Rules.damage(Rules.FAST - 1, "left"), Rules.MAX_HIT, "the cap")
+		expectEq(Rules.damage(Rules.FAST + 1, "left"), 0, "a speed no derby car can reach isn't believed")
+		-- A head-on at full speed both ways (two cars' top speeds closing) is believed.
+		expect(Rules.damage(Rules.TOP * 2, "front") > 0, "full-speed head-on")
+		expectEq(Rules.stage(100), 0, "fresh")
+		expectEq(Rules.stage(99), 1, "scratched")
+		expectEq(Rules.stage(60), 2, "dented")
+		expectEq(Rules.stage(30), 3, "crumpled")
+		expectEq(Rules.stage(10), 4, "smoking")
+		expectEq(Rules.stage(0), 5, "wrecked")
+		expect(Rules.power(1) < Rules.power(0), "a crumpled front is slower")
+		expectEq(Rules.pull(0.2, 1, 0), 0, "a little front damage doesn't pull")
+		expect(Rules.pull(1, 0.8, 0) < 0 and Rules.pull(1, 0, 0.8) > 0, "the pull goes to the hurt side")
+	end)
+
+	test("derby: pay is Kegan's approved prizes", function()
+		local p = Rules.payFor(true, 0, 0, false, true)
+		expectEq(p.coins, 200, "finish coins")
+		expectEq(p.xp, 10, "finish XP")
+		p = Rules.payFor(true, 1, 2, true, true)
+		expectEq(p.coins, 200 + 400 + 400 + 1600, "a win against players with three wrecks")
+		expectEq(p.xp, 10 + 20 + 20 + 80, "its XP")
+		expectEq(p.gems, 5, "its gems")
+		p = Rules.payFor(true, 0, 3, true, false)
+		expectEq(p.coins, 200 + 600 + 800, "a win against only the Scrap Crew")
+		expectEq(p.gems, 0, "no gems against only the Scrap Crew")
+		p = Rules.payFor(false, 1, 0, false, true)
+		expectEq(p.coins, 400, "left mid-match: their wreck still pays, no finish")
+	end)
+
+	test("derby: the order at the end", function()
+		local o = Rules.order({
+			{ id = "a", health = 0, out = 50, lastHit = 10, wrecks = 0, dealt = 0 },
+			{ id = "b", health = 40, wrecks = 0, dealt = 0 },
+			{ id = "c", health = 70, wrecks = 0, dealt = 0 },
+			{ id = "d", health = 0, out = 50, lastHit = 30, wrecks = 1, dealt = 0 },
+			{ id = "e", health = 0, out = 20, lastHit = 0, wrecks = 0, dealt = 0 },
+		})
+		local ids = {}
+		for _, c in o do
+			table.insert(ids, c.id)
+		end
+		expectEq(table.concat(ids, ","), "c,b,d,a,e", "running by health, then the last out (bigger last hit first)")
+	end)
+
+	test("derby: the Scrap Crew and the picks", function()
+		expectEq(#Rules.CREW, Rules.CARS, "a crew car for every spot")
+		local nums, names = {}, {}
+		for _, c in Rules.CREW do
+			expect(not nums[c.number] and not names[c.name], "crew numbers and names are unique")
+			nums[c.number], names[c.name] = true, true
+			expect(Rules.validKind(c.kind), `{c.name}'s kind`)
+			expect(Rules.validNumber(c.number), `{c.name}'s number`)
+		end
+		for _, uid in { 1, 99, 122354997, 1335440123 } do
+			expect(Rules.validNumber(Rules.defaultNumber(uid)), "a default number")
+			expect(Rules.validKind(Rules.defaultKind(uid)), "a default kind")
+		end
+		expect(not Rules.validNumber(0) and not Rules.validNumber(100) and not Rules.validNumber(2.5), "bad numbers")
+		expect(not Rules.validKind("tank"), "bad kind")
+	end)
+end

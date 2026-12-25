@@ -423,7 +423,7 @@ function Derby.showResult(e: any)
 	local shadow, face = Ui.shadowed({ Name = "DerbyResult", ZIndex = 50, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = parent }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient(Derby.RUST[1], Derby.RUST[2]).Parent = face
 	Ui.text({ Text = "DEMOLITION DERBY", TextSize = 20, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 24), TextColor3 = AMBER, Stroke = 1.5, ZIndex = 51, Parent = face })
-	local head = Ui.text({ Text = if won then "LAST ONE RUNNING!" else placeWord(tonumber(e.place) or 8), TextSize = 42, Position = UDim2.fromOffset(10, 40), Size = UDim2.new(1, -20, 0, 50), TextScaled = true, TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, ZIndex = 51, Parent = face })
+	local head = Ui.text({ Text = if won then "LAST ONE RUNNING!" else placeWord(tonumber(e.place) or 8), TextSize = 42, Position = UDim2.fromOffset(10, 46), Size = UDim2.new(1, -20, 0, 46), TextScaled = true, TextColor3 = if won then Color3.fromHex("#7CFC6A") else Ui.WHITE, Stroke = 3, Shadow = 5, ZIndex = 51, Parent = face })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 42, MinTextSize = 24, Parent = head })
 	-- The top three: place, chip, name, wrecks.
 	local rows = Ui.new("Frame", { Position = UDim2.fromOffset(24, 100), Size = UDim2.new(1, -48, 0, 132), BackgroundTransparency = 1, ZIndex = 51, Parent = face })

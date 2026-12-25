@@ -105,7 +105,8 @@ local event: RemoteEvent
 local poseEvent: UnreliableRemoteEvent
 local opts: Opts
 local picks: { [number]: { number: number?, kind: string?, seen: boolean? } } = {}
-local paidFor: { [string]: number } = {} -- "killer:victim" -> when a player wreck was last paid
+local paidFor: { [string]: number } = {}
+local lastPos: { [string]: Vector3 } = {} -- "killer:victim" -> when a player wreck was last paid
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -258,9 +259,21 @@ local function giveBack(c: Car)
 		return
 	end
 	player:SetAttribute("Derby", nil)
-	exitCount += 1
-	local x, z, fx, fz = Derby.exitSpot(exitCount)
-	pcall(putAt, player, x, z, fx, fz)
+	local character = player.Character
+	local car = character and character:FindFirstChild("Car")
+	if not (car and car:GetAttribute("Derby")) then
+		-- (Already out of the loaner: warped away in their own car, say. Nothing to hand back.)
+		event:FireClient(player, { op = "left" })
+		return
+	end
+	local root = rootOf(player)
+	local near = root ~= nil and Derby.covers(root.Position.X, root.Position.Z, 60)
+	if near then
+		-- On the drive out of the pits; somewhere else (moved off by something), right there.
+		exitCount += 1
+		local x, z, fx, fz = Derby.exitSpot(exitCount)
+		pcall(putAt, player, x, z, fx, fz)
+	end
 	local own = nil
 	pcall(function()
 		own = opts.ownCar(player, c.ownUid)
@@ -286,7 +299,7 @@ function Server.join(player: Player): (boolean, string?)
 	if carOf(player) then
 		return false, "in"
 	end
-	if state.phase ~= "idle" and state.phase ~= "lobby" then
+	if state.phase ~= "idle" and state.phase ~= "lobby" and state.phase ~= "results" then
 		return false, "running"
 	end
 	if #players() >= Rules.CARS then
@@ -323,7 +336,7 @@ function Server.join(player: Player): (boolean, string?)
 	opts.drive(player, loaner())
 	player:SetAttribute("Derby", c.id)
 	event:FireClient(player, { op = "joined", x = s[1], z = s[2], fx = s[3], fz = s[4], id = c.id })
-	if state.phase == "idle" then
+	if state.phase == "idle" or state.phase == "results" then
 		setPhase("lobby", now() + Rules.LOBBY)
 	elseif #players() >= Rules.CARS then
 		setPhase("lobby", math.min(state.untilAt, now() + 3))
@@ -391,7 +404,13 @@ function Server.leave(player: Player, reason: string?)
 		if i then
 			table.remove(state.order, i)
 		end
-		if #players() == 0 and state.phase == "lobby" then
+		if #players() == 0 and (state.phase == "lobby" or state.phase == "lights") then
+			-- Nobody left to play: the Scrap Crew go home too.
+			for _, other in state.cars do
+				other.cfg:Destroy()
+			end
+			state.cars = {}
+			state.order = {}
 			setPhase("idle", 0)
 		end
 	end
@@ -554,17 +573,17 @@ end
 
 -- ── Hits ────────────────────────────────────────────────────────────────────────────────────────
 
-local function boxOf(c: Car): any
-	return Crash.box(c.x, c.z, math.sin(c.yaw), math.cos(c.yaw), Server.HL, Server.HW)
-end
-
 local function hurtSide(c: Car, zone: string, dmg: number)
 	local h = c.hurt :: any
 	h[zone] = math.min(1, (h[zone] or 0) + dmg / 45)
 end
 
 local function collide(a: Car, b: Car, t: number)
-	local ba, bb = boxOf(a), boxOf(b)
+	-- (Two players: their screens push them apart as they touch, so the server, a moment behind,
+	-- may never see their boxes cross; a little slack round each catches the touch.)
+	local slack = if a.player and b.player then 0.8 else 0
+	local ba = Crash.box(a.x, a.z, math.sin(a.yaw), math.cos(a.yaw), Server.HL + slack, Server.HW + slack)
+	local bb = Crash.box(b.x, b.z, math.sin(b.yaw), math.cos(b.yaw), Server.HL + slack, Server.HW + slack)
 	local hit = Crash.hit(ba, bb)
 	if not hit then
 		return
@@ -695,16 +714,20 @@ local function finish()
 			pcall(giveBack, c)
 		end
 	end
+	-- (Cleared now, so AGAIN during the results starts the next lobby clean; the old cars'
+	-- Configurations go a moment later, once every screen has the result.)
+	local old = {}
+	for _, c in state.cars do
+		table.insert(old, c.cfg)
+	end
+	state.cars = {}
+	state.order = {}
+	state.pairs = {}
+	table.clear(lastPos)
 	task.delay(1.2, function()
-		for _, id in state.order do
-			local c = state.cars[id]
-			if c then
-				c.cfg:Destroy()
-			end
+		for _, cfg in old do
+			cfg:Destroy()
 		end
-		table.clear(state.cars)
-		table.clear(state.order)
-		table.clear(state.pairs)
 	end)
 end
 
@@ -726,8 +749,6 @@ local function go()
 	event:FireAllClients({ op = "go" })
 end
 
-local lastPos: { [string]: Vector3 } = {}
-
 local function tick(dt: number)
 	local t = now()
 	-- Players' cars: where they are, from their avatars; gone, out of their car or out of the
@@ -736,7 +757,8 @@ local function tick(dt: number)
 		local player = c.player :: Player
 		local root = rootOf(player)
 		local character = player.Character
-		if not player.Parent or not root or not character or not character:FindFirstChild("Car") then
+		local car = character and character:FindFirstChild("Car")
+		if not player.Parent or not root or not character or not car or not car:GetAttribute("Derby") then
 			Server.leave(player, if player.Parent then nil else "gone")
 			continue
 		end
