@@ -1114,6 +1114,38 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } } },
 		trail = { width = 4.2, life = 1.5, colors = { "#e8fbff", "#2ec4c4", "#0b3a5a" } },
 	},
+	-- The Temple of the Sun's (Mango Key's Sun Vault): Solar Flare. A blazing sun disc rising behind
+	-- you with its rays turning, flares looping up off it and falling back, embers and heat rising
+	-- off a ring of fire at your feet, a crown of sun rays, a column of sunlight.
+	solarflare = {
+		colors = { "#fff6c2", "#ffb21a", "#c2410c" },
+		blurb = "Solar Flare: the temple's sun blazing behind you, flares looping off it and embers rising",
+		icon = STAR,
+		emit = {
+			-- The sun behind you: a white-hot core, its glow and its turning rays.
+			{ at = V(0, 3, 1.6), tex = GLOW, rate = 2, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 3, 3.2 }, light = 0.55, colors = { "#ffd34d", "#ff8a1f" }, locked = true },
+			{ at = V(0, 3, 1.7), tex = STAR, rate = 1.5, life = { 1.6, 2 }, speed = { 0, 0 }, size = { 7, 7.6 }, spin = 14, light = 0.7, colors = { "#ffb21a", "#c2410c" }, locked = true },
+			{ at = V(0, 3, 1.65), tex = RING, rate = 1.5, life = { 1.2, 1.4 }, speed = { 0, 0 }, size = { 4.4, 4.6 }, light = 0.9, colors = { "#fff6c2", "#ff9a1f" }, locked = true },
+			-- Embers rising off you and heat shimmering up.
+			{ at = V(0, FEET + 0.3, 0), tex = EMBER, rate = 12, life = { 1.2, 1.8 }, speed = { 1.5, 3 }, spread = 30, size = { 0.35, 0.1 }, accel = V(0, 1.5, 0), light = 1, colors = { "#fff6c2", "#ffb21a", "#c2410c" } },
+			{ at = V(0, -1.6, 0), tex = FIRE, rate = 6, life = { 0.5, 0.8 }, speed = { 1.5, 2.5 }, spread = 20, size = { 1.2, 0.2 }, light = 0.7, colors = { "#ffe27a", "#ff7a1a", "#c2410c" } },
+			flatRing(FEET + 0.06, 3, { "#fff6c2", "#ff9a1f" }, 1),
+			disc({ "#ff9a1f" }, 8, 0.6),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.4, colors = { "#fff6c2", "#c2410c" }, spin = 0.8 },
+			{ y = -0.6, r = 2.5, width = 0.16, colors = { "#ffe27a", "#ff7a1a" }, tilt = 70, spin = 1.6 },
+			{ y = -0.6, r = 2.5, width = 0.16, colors = { "#ffe27a", "#ff7a1a" }, tilt = -70, spin = -1.6 },
+		},
+		crown = { n = 7, r = 0.9, colors = { "#fff6c2", "#ffb21a" } },
+		orbits = {
+			-- Solar flares: bright loops thrown up round you on steep, crossing paths.
+			{ n = 2, r = 2.6, y = 0.4, speed = 1.3, tilt = 60, emit = comet({ "#fff6c2", "#ff9a1f" }, 1.1, 1) },
+			{ n = 2, r = 2.6, y = 0.4, speed = -1.1, tilt = -60, emit = comet({ "#ffe27a", "#ff5a1a" }, 1, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffe27a", "#ffb21a", "#c2410c" } } },
+		trail = { width = 4.2, life = 1.4, colors = { "#fff6c2", "#ffb21a", "#c2410c" } },
+	},
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.

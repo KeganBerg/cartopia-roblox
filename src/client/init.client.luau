@@ -162,6 +162,10 @@ require(script.Zipline).start()
 require(script.IslandQuests).start()
 -- Mango Key's 30 seashells and the 🐚 counter while on the island (client/IslandShells).
 require(script.IslandShells).start()
+
+-- Mango Key's secret Temple of the Sun: Old Kimo, the masks, the altar, the Ember Shaft, the Sun Vault
+-- (client/IslandTemple).
+require(script.IslandTemple).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 -- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).

@@ -78,6 +78,12 @@ export const ROLL_CARS = [
     power: 104, grip: 98, weight: 26, skill: 'freeze', likes: ['hq', 'glasstower', 'haunted'], colors: ['#eceff1', '#00e5ff', '#212121'],
     shape: { len: 1.4, wid: 0.8, body: 0.2, lift: 0.07, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.09, taper: 0.5, hood: 0, wheel: 0.145, drop: 0.02, nose: 0.07 },
   },
+  // The Temple of the Sun's prize on Mango Key (Roblox only; look and 750,000 value OK'd by Kegan 2026-12-25).
+  {
+    id: 'sunscale', name: 'Sunscale', body: 'sunscale', geo: 'sunscaleGeo', cls: 'super', price: 750000, unlockLevel: 1, event: true,
+    power: 151, grip: 123, weight: 18, skill: 'nitro', likes: ['glasstower', 'club', 'diner'], colors: ['#e8a917', '#1a1208', '#ff7a1a'],
+    shape: { len: 1.48, wid: 0.86, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.1, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
   // The December event car (Roblox only): the Void Crown Championship's 10,000-point prize
   // (shared/EventDefs.MONTH.car). Never rolled, sold or in a crate (not in RollOdds' pools).
   {

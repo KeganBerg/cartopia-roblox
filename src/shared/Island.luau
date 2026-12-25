@@ -697,6 +697,23 @@ function Island.parkLocal(x: number, z: number): (number, number)
 	return dx * c - dz * sn, dx * sn + dz * c
 end
 
+-- The Temple of the Sun's door (shared/IslandTemple): a shrine in the crater's slope 50 studs out
+-- from its middle, toward the Sun Altar on the rim (the car park's u 31, v -27), steps climbing
+-- from it to the terrace. Its way: (dx, dz) out from the crater's middle. (Here so the ground can
+-- cut the stairway's trench: sample.)
+do
+	local P = Island.EMBER_PARK
+	local V = Island.VOLCANO
+	local c, sn = math.cos(P.yaw), math.sin(P.yaw)
+	local ax, az = P.x + 31 * c + -27 * sn, P.z - 31 * sn + -27 * c
+	local dx, dz = ax - V.x, az - V.z
+	local m = math.sqrt(dx * dx + dz * dz)
+	Island.TEMPLE_DOOR = { ax = ax, az = az, dx = dx / m, dz = dz / m, r = 50, front = 54.5, top = 214.2 }
+end
+-- The stairway's line: its floor height r studs out (nil until first asked: the slope uncut).
+local templeLine: { y0: number, k: number, r1: number }? = nil
+local templeBusy = false
+
 local emberBuckets: { [number]: { number } } = {}
 for k, p in Island.EMBER_ROAD do
 	local key = bkey(math.floor(p.x / CELL), math.floor(p.z / CELL))
@@ -1212,6 +1229,37 @@ function Island.sample(x: number, z: number): Sample
 				if cut < h - 0.01 then
 					h = cut
 					mat = "Rock"
+				end
+			end
+		end
+	end
+	-- The Sun Door's stairway (shared/IslandTemple): a shallow trench up the slope from the shrine's
+	-- door to the terrace, so its stone steps stand clear of the ground.
+	if not templeBusy then
+		local T = Island.TEMPLE_DOOR
+		local V = Island.VOLCANO
+		local ox, oz = x - V.x, z - V.z
+		local r = ox * T.dx + oz * T.dz
+		local across = math.abs(ox * T.dz - oz * T.dx)
+		if r > T.front - 2 and r < T.front + 18 and across < 9 then
+			if not templeLine then
+				templeBusy = true
+				local fx, fz = V.x + T.dx * T.front, V.z + T.dz * T.front
+				local y0 = Island.sample(fx, fz).h
+				templeBusy = false
+				local k = 0.85
+				templeLine = { y0 = y0, k = k, r1 = T.front + (T.top - y0) / k }
+			end
+			local L = templeLine :: any
+			if r < L.r1 + 1 then
+				local floor = L.y0 + math.max(0, r - T.front) * L.k - 1.6
+				local w = 1 - smooth(4, 8.5, across)
+				w *= smooth(T.front - 2, T.front - 0.5, r) * (1 - smooth(L.r1 - 1, L.r1 + 1, r))
+				if floor < h and w > 0 then
+					h = lerp(h, floor, w)
+					if w > 0.5 then
+						mat = "Rock"
+					end
 				end
 			end
 		end
