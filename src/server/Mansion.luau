@@ -91,31 +91,8 @@ function Server.encode(self: any, userId: number): string?
 	return `r={P.reached(st)};{P.encode(m.prog)};s={table.concat(seeds, ",")};d={table.concat(planted, ",")}`
 end
 
-local function decodeList(text: string?, pattern: string): { string }
-	local out = {}
-	for v in string.gmatch(text or "", pattern) do
-		table.insert(out, v)
-	end
-	return out
-end
--- The other way (client/Mansion reads the attribute with this).
-function Server.decode(text: string?): any
-	local t = text or ""
-	local out: any = P.decode(t)
-	out.reached = tonumber(string.match(t, "^r=(%d+)") or "") or 0
-	out.seeds = {}
-	for _, c in decodeList(string.match(t, ";s=([%a,]*)"), "%a+") do
-		out.seeds[c] = true
-	end
-	out.planted = {}
-	for _, pair in decodeList(string.match(t, ";d=([%a:,]*)"), "[%a]+:[%a]+") do
-		local d, c = string.match(pair, "(%a+):(%a+)")
-		if d and c then
-			out.planted[d] = c
-		end
-	end
-	return out
-end
+-- The other way (client/Mansion reads the attribute with shared/MansionPuzzles decodeAttr).
+Server.decode = P.decodeAttr
 
 -- An action from the player whose character's middle is at (x, y, z). Returns the result word for
 -- their client (the sound and the toast), and an extra (the tune, the board, the question), or nil

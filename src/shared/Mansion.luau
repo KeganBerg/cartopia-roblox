@@ -1322,7 +1322,7 @@ end
 -- The crypt's four coffins, their crests, and the gate piers' order (top to bottom, the left pier
 -- (north, z +) then the right): light the candles by each coffin in that order.
 Mansion.CRESTS = { "Raven", "Rose", "Key", "Moon" }
-Mansion.CREST_ICON = { Raven = "🐦‍⬛", Rose = "🌹", Key = "🗝", Moon = "🌙" }
+Mansion.CREST_ICON = { Raven = "🐦", Rose = "🌹", Key = "🔑", Moon = "🌙" }
 Mansion.CRYPT_ORDER = { 4, 1, 3, 2 } -- Moon, Raven, Key, Rose (as carved on the piers)
 -- Each coffin's middle (local), along the crypt's back and sides.
 local COFFINS = {

@@ -175,6 +175,9 @@ require(script.IslandShells).start()
 -- Mango Key's secret Temple of the Sun: Old Kimo, the masks, the altar, the Ember Shaft, the Sun Vault
 -- (client/IslandTemple).
 require(script.IslandTemple).start()
+-- Grimsworth Manor in the west hills: Old Mortimer, the graveyard, the house's puzzles, the cellar, the
+-- secret garage (client/Mansion).
+require(script.Mansion).start()
 require(script.TownSquare).start()
 require(script.GetIn).start()
 -- Roblox's touch thumbstick and jump button step aside while any menu is open (MenuTouch).

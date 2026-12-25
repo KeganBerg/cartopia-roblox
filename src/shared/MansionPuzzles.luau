@@ -280,8 +280,10 @@ end
 -- The music box's eight symbols, and the organ keys they mean (the four torn pieces of the sheet
 -- music about the room each give two).
 P.SYMBOLS = { "moon", "raven", "rose", "key", "star", "skull", "candle", "eye" }
-P.SYMBOL_ICONS = { moon = "🌙", raven = "🐦‍⬛", rose = "🌹", key = "🗝", star = "⭐", skull = "💀", candle = "🕯", eye = "👁" }
+-- (Emoji every Roblox client draws: no newer joined ones like the black bird.)
+P.SYMBOL_ICONS = { moon = "🌙", raven = "🐦", rose = "🌹", key = "🔑", star = "⭐", skull = "💀", candle = "🕯️", eye = "👀" }
 P.NOTES = { "C", "D", "E", "F", "G", "A", "B", "C2" }
+P.NOTE_NAMES = { C = "C", D = "D", E = "E", F = "F", G = "G", A = "A", B = "B", C2 = "High C" }
 P.SHEET = { moon = "E", raven = "C", rose = "A", key = "G", star = "C2", skull = "D", candle = "B", eye = "F" }
 P.SHEET_PIECES = { { "moon", "raven" }, { "rose", "key" }, { "star", "skull" }, { "candle", "eye" } }
 P.TUNE_LEN = 6
@@ -472,6 +474,27 @@ function P.decode(text: string?): Progress
 	end
 	p.answered = tonumber(string.match(t, "a=(%d+)") or "") or 0
 	return p
+end
+
+-- The player's "Mansion" attribute (server/Mansion encode): how many puzzles in a row are done,
+-- their Progress, the seeds in hand and planted. "r=3;c=0;b=0;t=;p=123456780;q=;a=0;s=red;d=east:red"
+function P.decodeAttr(text: string?): any
+	local t = text or ""
+	local out: any = P.decode(t)
+	out.reached = tonumber(string.match(t, "^r=(%d+)") or "") or 0
+	out.seeds = {}
+	for c in string.gmatch(string.match(t, ";s=([%a,]*)") or "", "%a+") do
+		if P.SEED_COLOURS[c] then
+			out.seeds[c] = true
+		end
+	end
+	out.planted = {}
+	for d, c in string.gmatch(string.match(t, ";d=([%a:,]*)") or "", "(%a+):(%a+)") do
+		if P.SUNDIAL[d] and P.SEED_COLOURS[c] then
+			out.planted[d] = c
+		end
+	end
+	return out
 end
 
 return P

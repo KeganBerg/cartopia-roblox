@@ -1535,7 +1535,7 @@ local function music()
 	local spots = { { px + 1.6, FL1 + 3.95, pz - 1.5 }, { hx + 1.2, FL1 + 0.55, hz - 0.8 }, { 8, FL1 + 2.7, -28 }, { -4, FL1 + 4.5, -34 + 0.1 } }
 	for k, sp in spots do
 		local pair = P.SHEET_PIECES[k]
-		local text = `{P.SYMBOL_ICONS[pair[1]]} = {P.SHEET[pair[1]]}\n{P.SYMBOL_ICONS[pair[2]]} = {P.SHEET[pair[2]]}`
+		local text = `{P.SYMBOL_ICONS[pair[1]]} = {P.NOTE_NAMES[P.SHEET[pair[1]]]}\n{P.SYMBOL_ICONS[pair[2]]} = {P.NOTE_NAMES[P.SHEET[pair[2]]]}`
 		part("SheetPiece", "Block", sp[1], sp[2], sp[3], 1.4, 0.05, 1.1, C.paper, "SmoothPlastic", ry(0.3 * k), { text = text, textFace = "Top", tc = C.ink, font = "hand" })
 		local wx, wy, wz = Mansion.W(sp[1], sp[2], sp[3])
 		table.insert(Rooms.SHEET_AT, { x = wx, y = wy, z = wz })
