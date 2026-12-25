@@ -777,13 +777,14 @@ function Hud.start()
 		if rightRow.Size.X.Offset ~= wide then
 			rightRow.Size = UDim2.fromOffset(wide, tile + 8)
 		end
-		local fit, y = big, KEYS_Y
+		-- (6 lower on a phone: the bigger keys' badges touched the fuel line, Studio check.)
+		local fit, y = big, KEYS_Y + (if big > 1 then 6 else 0)
 		if goalShadow.Visible and center.Visible and natural > 0 then
 			local room = rowRight - (trackerRight + KEYS_GAP)
 			if room < natural * big then
 				fit = room / natural
 				if fit < KEYS_MIN then
-					fit, y = big, math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
+					fit, y = big, math.max(y, math.ceil(trackerBottom + KEYS_GAP - 4))
 				end
 			end
 		end
@@ -1019,7 +1020,7 @@ function Hud.start()
 		local base = 10 + 61 + 5 + COL_GAP -- above Race
 		local rh = root.Size.Y.Offset
 		-- (A phone's keys draw 1.45x, Hud keysClear: their foot is that much lower.)
-		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.45) else 0) - COL_GAP else math.huge
+		local room = if rh > 0 then rh - KEYS_BOTTOM - (if rh < 700 then math.ceil((Ui.HUD_TILE + 8) * 0.45) + 6 else 0) - COL_GAP else math.huge
 		local y = base
 		local fits = #shown
 		for i, it in shown do
