@@ -138,6 +138,7 @@ RollOdds.AURA_NAMES = {
 	sewerglow = "Sewer Glow",
 	kingscrown = "Crown",
 	owleyes = "Owl Eyes",
+	scrapsparks = "Scrap Sparks",
 	stormeye = "Eye of the Storm",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
@@ -370,6 +371,9 @@ RollOdds.SECRET_AURAS = {
 	-- After Dark's Feared rank (shared/AfterDark.RANKS; Kegan approved 2026-12-24, "Build it as
 	-- shown": x1.3).
 	{ id = "owleyes", name = "Owl Eyes", x = 0, color = "#ffb020", luck = 1.3, secret = true, cars = { "owleyes" } },
+	-- The Scrapyard Bowl's 50 derby wins (shared/DerbyRules.MILESTONES; Kegan approved 2026-12-25,
+	-- "Build it as shown": x1.3).
+	{ id = "scrapsparks", name = "Scrap Sparks", x = 0, color = "#ff8a1a", luck = 1.3, secret = true, cars = { "scrapsparks" } },
 	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES; Kegan approved 2026-12-25, "Build
 	-- it as planned": x1.3).
 	{ id = "stormeye", name = "Eye of the Storm", x = 0, color = "#7f9bb8", luck = 1.3, secret = true, cars = { "stormeye" } },

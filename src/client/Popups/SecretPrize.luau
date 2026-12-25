@@ -56,6 +56,7 @@ SecretPrize.EMOJI = {
 	sewerglow = "🫧",
 	kingscrown = "👑",
 	owleyes = "🦉",
+	scrapsparks = "✨",
 	stormeye = "🌀",
 } :: { [string]: string }
 
@@ -99,6 +100,21 @@ local function orb(parent: Instance, id: string, size: number, at: UDim2): (Fram
 			Ui.new("Frame", { Name = "Pupil", AnchorPoint = half, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.44, 0.44), BackgroundColor3 = Color3.fromHex("#0b0b10"), ZIndex = 3, Parent = eye }, { Ui.round() })
 			Ui.new("Frame", { Name = "Glint", AnchorPoint = half, Position = UDim2.fromScale(0.36, 0.34), Size = UDim2.fromScale(0.16, 0.16), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = eye }, { Ui.round() })
 		end
+	elseif id == "scrapsparks" then
+		-- Scrap Sparks (the Scrapyard Bowl's 50 wins): a dark steel disc, a white-hot spot in the
+		-- middle and orange sparks bursting out of it.
+		local half = Vector2.new(0.5, 0.5)
+		Ui.new("Frame", { Name = "Steel", AnchorPoint = half, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86), BackgroundColor3 = Color3.fromHex("#2b2f36"), Parent = core }, { Ui.round() })
+		for k = 0, 7 do
+			local long = if k % 2 == 0 then 0.36 else 0.24
+			local a = k * 45 + 12
+			local rad = math.rad(a)
+			Ui.new("Frame", { Name = "Spark", AnchorPoint = half, Position = UDim2.fromScale(0.5 + math.cos(rad) * long * 0.55, 0.5 + math.sin(rad) * long * 0.55), Size = UDim2.fromScale(long, 0.05), Rotation = a, BackgroundColor3 = Color3.fromHex(if k % 2 == 0 then "#ffb347" else "#ffe08a"), ZIndex = 2, Parent = core }, { Ui.round() })
+		end
+		Ui.new("Frame", { Name = "Hot", AnchorPoint = half, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.26, 0.26), BackgroundColor3 = Color3.fromHex("#fff3c4"), ZIndex = 3, Parent = core }, {
+			Ui.round(),
+			Ui.stroke(math.max(1, size * 0.03), Color3.fromHex("#ff8a1a")),
+		})
 	elseif pic and pic.id ~= 0 then
 		local img = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Parent = core }) :: ImageLabel
 		if pic.grid then

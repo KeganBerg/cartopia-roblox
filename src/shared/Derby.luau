@@ -59,6 +59,8 @@ Derby.TRUCKS = {
 }
 -- Crash Callahan, the promoter, by the arch (facing the drive: +v).
 Derby.NPC = { u = 24, v = 176 }
+-- The weekly MOST WRECKS board, across the drive from him (facing the drive in: +v).
+Derby.BOARD = { u = -28, v = 184 }
 
 -- Frame (u, v) -> world (x, z), and back.
 function Derby.toWorld(u: number, v: number): (number, number)
@@ -762,9 +764,20 @@ function Derby.build(parent: Instance): Model
 				part(stands, "FlagPole", Vector3.new(0.5, 14, 0.5), at(st.u1 - dir * 0.7, topY + 7, v), GALV, { Material = M.Metal })
 				part(stands, "BackFlag", Vector3.new(0.08, 3, 4.6), at(st.u1 - dir * 0.7, topY + 12.4, v + 2.5), if k % 2 == 0 then RED else YELLOW, { CanCollide = false })
 			end
-			-- A banner along the front wall.
-			local b = slab(stands, "StandBanner", st.u0 - dir * 0.75, st.u0 - dir * 0.65, st.v0 + 20, st.v1 - 20, 0.4, 3, NAVY) :: BasePart
-			sign(b, if dir > 0 then Enum.NormalId.Left else Enum.NormalId.Right, "LAST CAR RUNNING WINS", Vector2.new(1600, 64), YELLOW)
+			-- A banner on the arena fence, just over the barrier's cap, facing the cars (down at the
+			-- stand's own front wall the barrier hid it from everyone).
+			-- Three lengths with gaps, each canvas the banner's own shape so the words aren't stretched.
+			local fu = dir * (S.AU + S.WALLAT)
+			local bv0, bv1, gap = st.v0 + 20, st.v1 - 20, 8
+			local seg = (bv1 - bv0 - 2 * gap) / 3
+			for k = 0, 2 do
+				local s0 = bv0 + k * (seg + gap)
+				local b = slab(stands, "StandBanner", fu - dir * 0.36, fu - dir * 0.26, s0, s0 + seg, 4.85, 7.45, NAVY) :: BasePart
+				for _, yy in { 4.95, 7.35 } do
+					slab(stands, "StandBannerHem", fu - dir * 0.4, fu - dir * 0.22, s0, s0 + seg, yy - 0.12, yy + 0.12, YELLOW)
+				end
+				sign(b, if dir > 0 then Enum.NormalId.Left else Enum.NormalId.Right, "LAST CAR RUNNING WINS", Vector2.new(math.floor(seg / 2.6 * 64), 64), YELLOW)
+			end
 			return
 		end
 		-- The roof on its columns, cantilevered out over the seats; the fascia with the name.
@@ -781,7 +794,7 @@ function Derby.build(parent: Instance): Model
 		for k = 0, 1 do
 			local v0 = st.v0 + 8 + k * (len / 2)
 			local b = part(stands, "Fascia", Vector3.new(0.4, 4.4, len / 2 - 16), at(st.u0 - dir * 9.25, roofY - 1, v0 + (len / 2 - 16) / 2), NAVY)
-			sign(b, if dir > 0 then Enum.NormalId.Left else Enum.NormalId.Right, if k == 0 then "SCRAPYARD BOWL" else "DEMOLITION DERBY", Vector2.new(820, 72), YELLOW)
+			sign(b, if dir > 0 then Enum.NormalId.Left else Enum.NormalId.Right, if k == 0 then "SCRAPYARD BOWL" else "DEMOLITION DERBY", Vector2.new(math.floor((len / 2 - 16) / 4.4 * 72), 72), YELLOW)
 		end
 		-- The announcer's booth on the back walk's middle: glass front, desk, the PA horns.
 		do
@@ -993,6 +1006,49 @@ function Derby.build(parent: Instance): Model
 			end
 		end
 	end
+	-- The MOST WRECKS board by the pits (this week's top wreckers, client/Derby writes the rows on
+	-- its "WreckRows" face): a riveted steel board on two I-beam legs, a red header, a crushed hubcap
+	-- and two lamp hoods over it, facing the drive in (+v).
+	do
+		local bu, bv = S.BOARD.u, S.BOARD.v
+		local BW, BH, by = 15, 11, 9.5
+		for _, side in { -1, 1 } do
+			local lu = bu + side * (BW / 2 - 1.2)
+			part(pits, "BoardFoot", Vector3.new(2.6, 0.8, 2.6), at(lu, 0.4, bv), CONCRETE, { Material = M.Concrete })
+			part(pits, "BoardLeg", Vector3.new(0.9, by + BH / 2, 0.35), at(lu, (by + BH / 2) / 2 + 0.8, bv - 0.2), STEEL, { Material = M.Metal })
+			for _, dz in { -0.5, 0.1 } do
+				part(pits, "BoardFlange", Vector3.new(1.3, by + BH / 2, 0.14), at(lu, (by + BH / 2) / 2 + 0.8, bv + dz), STEEL, { Material = M.Metal })
+			end
+			-- A lamp hood over each top corner, bent out on an arm.
+			local arm = part(pits, "BoardLampArm", Vector3.new(0.2, 0.2, 2), at(lu, by + BH / 2 + 1.2, bv + 0.9), DARK, { Material = M.Metal })
+			_ = arm
+			part(pits, "BoardLampHood", Vector3.new(1.4, 0.5, 0.9), at(lu, by + BH / 2 + 1.0, bv + 1.9, 0) * CFrame.Angles(math.rad(-25), 0, 0), DARK, { Material = M.Metal })
+			part(pits, "BoardLamp", Vector3.new(1.1, 0.1, 0.6), at(lu, by + BH / 2 + 0.72, bv + 2.0, 0) * CFrame.Angles(math.rad(-25), 0, 0), hexc("#fff1c4"), { Material = M.Neon, CanCollide = false })
+		end
+		local back = part(pits, "BoardBack", Vector3.new(BW, BH, 0.4), at(bu, by, bv + 0.3), hexc("#2b2f36"), { Material = M.Metal })
+		_ = back
+		local face = part(pits, "WreckRows", Vector3.new(BW - 1, BH - 3.2, 0.12), at(bu, by - 1.2, bv + 0.56), hexc("#101317"), { Material = M.SmoothPlastic })
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Rows"
+		gui.Face = Enum.NormalId.Back
+		gui.CanvasSize = Vector2.new(560, 300)
+		gui.LightInfluence = 0
+		gui.Parent = face
+		local header = part(pits, "BoardHeader", Vector3.new(BW - 0.6, 2.4, 0.3), at(bu, by + BH / 2 - 1.5, bv + 0.6), RED, { Material = M.Metal })
+		sign(header, Enum.NormalId.Back, "MOST WRECKS THIS WEEK", Vector2.new(620, 100), WHITE, true)
+		part(pits, "BoardTrim", Vector3.new(BW + 0.4, 0.5, 1.0), at(bu, by + BH / 2 + 0.1, bv + 0.3), DARK, { Material = M.Metal })
+		part(pits, "BoardTrim", Vector3.new(BW + 0.4, 0.5, 1.0), at(bu, by - BH / 2 - 0.1, bv + 0.3), DARK, { Material = M.Metal })
+		-- Rivets round the edge.
+		for k = 0, 14 do
+			local uu = bu - BW / 2 + 0.5 + k * ((BW - 1) / 14)
+			for _, yy in { by + BH / 2 - 0.35, by - BH / 2 + 0.35 } do
+				part(pits, "BoardRivet", Vector3.new(0.18, 0.18, 0.1), at(uu, yy, bv + 0.55), GALV, { Material = M.Metal, CanCollide = false })
+			end
+		end
+		-- A crushed hubcap bolted on top in the middle, the bowl's badge.
+		cyl(pits, "BoardHubcap", 0.3, 2.4, at(bu, by + BH / 2 + 1.5, bv + 0.4) * CFrame.Angles(0, math.rad(90), math.rad(8)), hexc("#c9ced6"), { Material = M.Metal })
+		cyl(pits, "BoardHubcapNut", 0.36, 0.7, at(bu, by + BH / 2 + 1.5, bv + 0.42) * CFrame.Angles(0, math.rad(90), math.rad(8)), DARK, { Material = M.Metal })
+	end
 	-- The two sheds: corrugated walls, open fronts toward the drive, a workbench, tools, tyres.
 	local function shed(cu: number, cv: number, dir: number, name: string, colour: Color3)
 		-- dir: +1 opens toward +u (the shed on the -u side), -1 toward -u.
@@ -1193,18 +1249,25 @@ function Derby.build(parent: Instance): Model
 	do
 		local pu, pv = 30, 436
 		for _, k in { -1, 1 } do
-			part(park, "PylonLeg", Vector3.new(1.6, 30, 1.6), at(pu + k * 7, 15, pv), STEEL, { Material = M.Metal })
+			-- (Out past the boards' ends, so neither face has a leg across its words.)
+			part(park, "PylonLeg", Vector3.new(1.6, 30, 1.6), at(pu + k * 10.9, 15, pv), STEEL, { Material = M.Metal })
 		end
-		part(park, "PylonFoot", Vector3.new(20, 1.4, 5), at(pu, 0.7, pv), CONCRETE, { Material = M.Concrete })
+		part(park, "PylonFoot", Vector3.new(25, 1.4, 5), at(pu, 0.7, pv), CONCRETE, { Material = M.Concrete })
 		local face = part(park, "PylonBoard", Vector3.new(20, 10, 1.2), at(pu, 23, pv), RED, { Material = M.Metal })
-		sign(face, Enum.NormalId.Back, "SCRAPYARD BOWL", Vector2.new(620, 300), WHITE, true)
+		sign(face, Enum.NormalId.Back, "SCRAPYARD\nBOWL", Vector2.new(620, 300), WHITE, true)
 		local face2 = part(park, "PylonBoard", Vector3.new(20, 10, 1.2), at(pu, 23, pv - 0.01), RED, { Material = M.Metal })
 		_ = face2
-		sign(face2, Enum.NormalId.Front, "SCRAPYARD BOWL", Vector2.new(620, 300), WHITE, true)
+		sign(face2, Enum.NormalId.Front, "SCRAPYARD\nBOWL", Vector2.new(620, 300), WHITE, true)
 		local sub = part(park, "PylonSub", Vector3.new(20, 4, 1.0), at(pu, 15.8, pv), YELLOW, { Material = M.Metal })
-		sign(sub, Enum.NormalId.Back, "DEMOLITION DERBY", Vector2.new(620, 110), DARK)
-		sign(sub, Enum.NormalId.Front, "DEMOLITION DERBY", Vector2.new(620, 110), DARK)
-		part(park, "PylonTrim", Vector3.new(21, 0.6, 1.8), at(pu, 28.2, pv), DARK, { Material = M.Metal })
+		sign(sub, Enum.NormalId.Back, "DEMOLITION DERBY", Vector2.new(620, 124), DARK)
+		sign(sub, Enum.NormalId.Front, "DEMOLITION DERBY", Vector2.new(620, 124), DARK)
+		part(park, "PylonTrim", Vector3.new(24.2, 0.6, 1.8), at(pu, 28.2, pv), DARK, { Material = M.Metal })
+		-- Brackets bolting each board's ends to the legs.
+		for _, k in { -1, 1 } do
+			for _, y in { 19.5, 26.5, 15.8 } do
+				part(park, "PylonBracket", Vector3.new(1.4, 0.5, 0.5), at(pu + k * 10.4, y, pv), GALV, { Material = M.Metal })
+			end
+		end
 		-- The crushed car on top (flattened, tilted).
 		local cc = at(pu, 30.4, pv) * CFrame.Angles(0, 0.2, math.rad(-6))
 		part(park, "PylonCar", Vector3.new(14, 2.6, 6.4), cc, hexc("#2e7d32"), { Material = M.Metal })
@@ -1233,12 +1296,13 @@ function Derby.build(parent: Instance): Model
 		-- The hatch on its -u side, the counter, the awning and the menu.
 		part(detail, "Hatch", Vector3.new(0.2, 4, 12), base * CFrame.new(-4.52, 7, 0), hexc("#263238"), { CanCollide = false })
 		part(detail, "Counter", Vector3.new(2, 0.4, 12.6), base * CFrame.new(-5.4, 5, 0), GALV, { Material = M.Metal })
-		local aw = base * CFrame.new(-7.2, 10.6, 0) * CFrame.Angles(0, 0, math.rad(-18))
+		local aw = base * CFrame.new(-7.2, 9.5, 0) * CFrame.Angles(0, 0, math.rad(-18))
 		for k = 0, 5 do
 			part(detail, "Awning", Vector3.new(6, 0.2, 2.2), aw * CFrame.new(0, 0, -5.5 + k * 2.2), if k % 2 == 0 then TRIM else WHITE, { Material = M.Fabric, CanCollide = false })
 		end
 		local menu = part(detail, "Menu", Vector3.new(0.2, 3, 4.6), base * CFrame.new(-4.56, 7.4, -8.6), hexc("#212121"), { CanCollide = false })
-		sign(menu, Enum.NormalId.Left, "HOT DOGS", Vector2.new(260, 160), TRIM)
+		sign(menu, Enum.NormalId.Left, "HOT\nDOGS", Vector2.new(260, 170), TRIM)
+		part(detail, "MenuFrame", Vector3.new(0.2, 3.3, 4.9), base * CFrame.new(-4.48, 7.4, -8.6), TRIM, { CanCollide = false })
 		local nameBoard = part(detail, "TruckName", Vector3.new(0.2, 2.6, 20), base * CFrame.new(-4.56, 11.8, 0), BODY, { CanCollide = false })
 		sign(nameBoard, Enum.NormalId.Left, "PITSTOP DOGS", Vector2.new(800, 104), TRIM, true)
 		-- The big hot dog on the roof.

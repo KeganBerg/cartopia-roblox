@@ -2472,6 +2472,79 @@ do
 			local ok, m = pcall(boosts.mult, boosts, userId, kind :: any)
 			return if ok and type(m) == "number" then m else 1
 		end,
+		-- Career milestones (shared/DerbyRules.MILESTONES): titles into the events' list, the Scrap
+		-- Sparks aura (Lucky Roll's auras record), the Ironjaw into their garage.
+		title = function(userId: number, title: string)
+			local ev = (QuestHooks :: any).events
+			if ev and ev.recs[userId] and not table.find(ev.recs[userId].titles, title) then
+				ev:giveTitle(userId, title)
+			end
+		end,
+		hasTitle = function(userId: number, title: string): boolean
+			local ev = (QuestHooks :: any).events
+			local rec = ev and ev.recs[userId]
+			-- (Not loaded: say yes, so nothing is given twice; the next visit tries again.)
+			return rec == nil or table.find(rec.titles, title) ~= nil
+		end,
+		aura = function(userId: number, id: string): boolean
+			local r = (QuestHooks :: any).rolls
+			return r ~= nil and r:grantAura(userId, id)
+		end,
+		hasAura = function(userId: number, id: string): boolean?
+			local r = (QuestHooks :: any).rolls
+			local rec = r and r.records[userId]
+			return if rec then (rec.auras[id] or 0) > 0 else nil
+		end,
+		-- (Owned already: true. No such car in the game data yet: false, and catch-up tries again
+		-- next visit.)
+		car = function(userId: number, id: string): boolean
+			local data = require(Game.data) :: any
+			local gameStore = require(Game.store).useGame
+			-- (Only a car really in the game data: carDef stands in "Coming Soon" for any id.)
+			local def: any = nil
+			for _, c in data.CARS do
+				if c.id == id then
+					def = c
+				end
+			end
+			if not towns:isOpen(userId) or not def then
+				return false
+			end
+			local ok, got = pcall(towns._with, towns, userId, function(st: any): any
+				for _, c in st.cars or {} do
+					if c.model == id then
+						return "owned"
+					end
+				end
+				local cars = table.clone(st.cars or {})
+				local uid = "s" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+				table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#b71c1c" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+				gameStore.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
+				st.toast(`🚗 New car: {def.name}!`)
+				return "new"
+			end)
+			if not ok then
+				warn(`[Cartopia] derby car: {got}`)
+				return false
+			end
+			if got == "new" then
+				saveId(userId)
+				local p = Players:GetPlayerByUserId(userId)
+				if p then
+					push(p, true)
+				end
+			end
+			return true
+		end,
+		-- The weekly Most Wrecks board (shared/EventDefs weeks: Monday 00:00 UTC).
+		week = function(): string
+			local EventDefs = require(ReplicatedStorage.Shared:WaitForChild("EventDefs")) :: any
+			return EventDefs.weekKey(os.time())
+		end,
+		boardStore = function(week: string): any
+			return DataStoreService:GetOrderedDataStore(`DerbyWrecks_{week}`)
+		end,
+		names = DataStoreService:GetDataStore("DerbyWrecksInfo_v1"),
 	})
 	if okD then
 		GetIn.racing = function(player: Player): boolean

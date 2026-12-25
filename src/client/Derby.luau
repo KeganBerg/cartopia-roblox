@@ -256,11 +256,106 @@ local function drawScreen(ph: string, left: number, list: { Configuration })
 	end
 end
 
+-- The MOST WRECKS board by the pits: this week's top wreckers from the remotes folder's
+-- "DerbyBoard" attribute (server/Derby, every minute), drawn as rank, name and wreck count.
+local board = { gui = nil :: SurfaceGui?, raw = nil :: string?, rows = {} :: { any } }
+local BOARD_INK = Color3.fromRGB(255, 244, 222)
+local BOARD_GOLD = Color3.fromRGB(255, 196, 64)
+local function boardRow(gui: SurfaceGui, i: number): any
+	local h = 1 / 8
+	local row = Instance.new("Frame")
+	row.Name = "Row" .. i
+	row.BackgroundColor3 = if i % 2 == 1 then Color3.fromRGB(32, 36, 42) else Color3.fromRGB(22, 25, 30)
+	row.BackgroundTransparency = 0
+	row.BorderSizePixel = 0
+	row.Size = UDim2.new(0.94, 0, h, -4)
+	row.Position = UDim2.new(0.03, 0, (i - 1) * h, 2)
+	row.Parent = gui
+	local function label(name: string, x: number, w: number, align: Enum.TextXAlignment, font: Enum.Font, colour: Color3): TextLabel
+		local t = Instance.new("TextLabel")
+		t.Name = name
+		t.BackgroundTransparency = 1
+		t.Position = UDim2.fromScale(x, 0.1)
+		t.Size = UDim2.fromScale(w, 0.8)
+		t.TextScaled = true
+		t.TextXAlignment = align
+		t.Font = font
+		t.TextColor3 = colour
+		t.Text = ""
+		t.Parent = row
+		return t
+	end
+	return {
+		frame = row,
+		rank = label("Rank", 0.02, 0.1, Enum.TextXAlignment.Center, Enum.Font.LuckiestGuy, BOARD_GOLD),
+		name = label("Name", 0.15, 0.6, Enum.TextXAlignment.Left, Enum.Font.BuilderSansBold, BOARD_INK),
+		wrecks = label("Wrecks", 0.74, 0.22, Enum.TextXAlignment.Right, Enum.Font.LuckiestGuy, BOARD_GOLD),
+	}
+end
+function Derby._fillBoard(gui: SurfaceGui, raw: string?)
+	local list: any = nil
+	if raw and raw ~= "" then
+		local ok, v = pcall(function()
+			return game:GetService("HttpService"):JSONDecode(raw)
+		end)
+		list = if ok and type(v) == "table" then v else nil
+	end
+	if board.gui ~= gui then
+		board.gui = gui
+		board.rows = {}
+		for i = 1, 8 do
+			board.rows[i] = boardRow(gui, i)
+		end
+		local empty = Instance.new("TextLabel")
+		empty.Name = "Empty"
+		empty.BackgroundTransparency = 1
+		empty.Size = UDim2.fromScale(0.86, 0.3)
+		empty.Position = UDim2.fromScale(0.07, 0.35)
+		empty.TextScaled = true
+		empty.Font = Enum.Font.LuckiestGuy
+		empty.TextColor3 = BOARD_GOLD
+		empty.Text = "WRECK A CAR TO GET ON THE BOARD!"
+		empty.Parent = gui
+	end
+	local n = if list then math.min(#list, 8) else 0
+	for i = 1, 8 do
+		local r = board.rows[i]
+		local e = list and list[i]
+		r.frame.Visible = i <= n
+		if i <= n and type(e) == "table" then
+			r.rank.Text = tostring(i)
+			r.name.Text = tostring(e.n or "Driver")
+			r.wrecks.Text = "💥 " .. tostring(math.floor(tonumber(e.w) or 0))
+		end
+	end
+	local empty = gui:FindFirstChild("Empty") :: TextLabel?
+	if empty then
+		empty.Visible = n == 0
+	end
+end
+local function drawBoard()
+	local m = world.model
+	local face = m and m:FindFirstChild("WreckRows", true)
+	local gui = face and face:FindFirstChild("Rows") :: SurfaceGui?
+	if not gui then
+		return
+	end
+	local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
+	local raw = remotes and remotes:GetAttribute("DerbyBoard")
+	raw = if type(raw) == "string" then raw else nil
+	if gui == board.gui and raw == board.raw then
+		return
+	end
+	board.raw = raw
+	Derby._fillBoard(gui, raw)
+end
+
 local function drawWorld(ph: string, untilAt: number, dt: number)
 	if not findWorld() then
 		return
 	end
 	local t = workspace:GetServerTimeNow()
+	drawBoard()
 	-- The boom: up while drivers can join, down for the match (eased).
 	local want = if ph == "lights" or ph == "match" then 0 else 1
 	world.lift += (want - world.lift) * math.min(1, dt * 2.5)
@@ -618,6 +713,11 @@ local function onEvent(e: any)
 		end
 	elseif e.op == "left" then
 		reset()
+	elseif e.op == "milestone" then
+		-- A career milestone reached (shared/DerbyRules.MILESTONES): its card (Popups/Derby).
+		if Derby.onMilestone and type(e.key) == "string" then
+			pcall(Derby.onMilestone :: (string) -> (), e.key)
+		end
 	elseif e.op == "result" then
 		lastResult = e
 		reset()

@@ -7,7 +7,9 @@
 --   * arriving: the SCRAPYARD BOWL arrival title (client/PlaceBanner, from shared/Places), and the
 --     first time ever, Crash Callahan's rules card (once seen, server/Derby remembers).
 --   * talking to Crash Callahan (E): the rules card again: what to do, what you win, and your
---     number (1 to 99) and car (sedan, wagon, pickup, hatch) for your next match.
+--     number (1 to 99) and car (sedan, wagon, pickup, hatch) for your next match. Its 🏆 opens
+--     DERBY GOALS: each career milestone, how far you are, and exactly what it gives.
+--   * a milestone reached (server/Derby): its prize card, after the match's result card.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +28,8 @@ local Picking = require(script.Parent.Parent.Picking) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Kit = require(script.Parent.Kit) :: any
+local Jackpot = require(script.Parent.Jackpot) :: any
+local data = require(Game:WaitForChild("data")) :: any
 
 local Popup = {}
 
@@ -39,6 +43,8 @@ Popup.AWAY = 700 -- studs from the bowl: nearer than this, no card (you're there
 local AMBER = Color3.fromHex("#ffb300")
 local RUST = { "#4a3428", "#1d1410" }
 local player = Players.LocalPlayer
+local INK = Color3.fromHex("#1b1b1b")
+local seq = 0
 
 local function client(): any
 	return require(script.Parent.Parent.Derby) :: any
@@ -270,6 +276,165 @@ function Popup.callahan(ctx: any, first: boolean?)
 		stepKind(1)
 	end, 20)
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(170, 44), ZIndex = 47, Parent = face }, "GOT IT", "green", close, 22)
+	-- 🏆: the derby goals (career milestones) and how far you are.
+	Ui.button({ Name = "Goals", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(48, 48), ZIndex = 47, Parent = face }, "white", function()
+		close()
+		task.delay(0.25, function()
+			Popup.goals(ctx)
+		end)
+	end, { text = "🏆", textSize = 24, radius = 14, stroke = 2.5 })
+	Motion.pop(shadow)
+	pcall(Sfx.notify)
+end
+
+-- ---- Career milestones (shared/DerbyRules.MILESTONES) ---------------------------------------------
+
+-- Their career as server/Derby last showed it (player attributes).
+local function career(): any
+	return Rules.career({ wins = player:GetAttribute("DerbyWins"), wrecks = player:GetAttribute("DerbyWrecks"), ms = player:GetAttribute("DerbyMs") })
+end
+
+-- A car really in the game data (data.carDef stands in a "Coming Soon" car for any other id): the
+-- Ironjaw, once a publish has drawn it in.
+local function realCar(id: string?): any
+	if not id then
+		return nil
+	end
+	for _, c in data.CARS do
+		if c.id == id then
+			return c
+		end
+	end
+	return nil
+end
+
+local MILESTONE_HEAD = { demolisher = "25 wrecks!", lastone = "10 derby wins!", sparks = "50 derby wins!", legend = "100 derby wins!" }
+
+local function auraHero(id: string): any
+	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+	local t = RollOdds.tierOf(id, "auras")
+	return {
+		name = `{RollOdds.AURA_NAMES[id] or id} Aura{if t and t.luck then ` (x{t.luck} luck)` else ""}`,
+		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			local _, conn = SecretPrize.orb(box, id, math.min(w, h) - 30, UDim2.fromScale(0.5, 0.5))
+			return conn
+		end,
+	}
+end
+
+-- A milestone's card: exactly what it gives. The title as a tile (as it shows over your head), the
+-- gems as the hero, or the aura's orb, or the Ironjaw itself.
+function Popup.milestoneCard(ctx: any, key: string, done: () -> ()): Instance?
+	local m: any = nil
+	for _, x in Rules.MILESTONES do
+		if x.key == key then
+			m = x
+		end
+	end
+	if not m then
+		done()
+		return nil
+	end
+	local tiles: { any } = {}
+	if m.title then
+		table.insert(tiles, { pic = "title", words = m.title, weight = 1.8 })
+	end
+	local car = if realCar(m.car) then m.car else nil
+	local hero = if m.aura then auraHero(m.aura) else nil
+	if car or hero then
+		table.insert(tiles, { pic = "bucks", value = m.gems })
+	end
+	return Jackpot.show(ctx, {
+		head = MILESTONE_HEAD[m.key] or "Milestone!",
+		banner = Jackpot.BANNER.gold,
+		hero = hero,
+		cars = if car then { car } else nil,
+		gems = if hero == nil and car == nil then m.gems else nil,
+		tiles = tiles,
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
+function Popup.milestone(ctx: any, key: string)
+	seq += 1
+	Kit.push(ctx, `derby:ms:{key}:{seq}`, 4, function(done)
+		Juice.celebrate(2)
+		Popup.milestoneCard(ctx, key, done)
+	end, function(): boolean
+		return not Picking.active() and not Kit.menuOpen(ctx) and player:GetAttribute("InDerby") ~= true
+	end)
+end
+
+-- DERBY GOALS: each milestone, how far you are, and exactly what it gives.
+local goalsCard: Instance? = nil
+function Popup.goals(ctx: any)
+	if goalsCard and goalsCard.Parent then
+		return
+	end
+	local rec = career()
+	local overlay: Instance
+	local function close()
+		if Kit.closing(overlay) then
+			return
+		end
+		Kit.dismiss(overlay)
+		goalsCard = nil
+	end
+	overlay = Kit.overlay(ctx, false, close)
+	goalsCard = overlay
+	local ROW = 84
+	local W, H = 520, 96 + #Rules.MILESTONES * (ROW + 8) + 66
+	local shadow, face = Ui.shadowed({ Name = "DerbyGoals", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient(RUST[1], RUST[2]).Parent = face
+	Ui.text({ Text = "DERBY GOALS", TextSize = 36, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), TextColor3 = AMBER, Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
+	local stats = `🏁 {rec.wins} wins   💥 {rec.wrecks} wrecks`
+	Ui.text({ Text = stats, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), TextColor3 = Color3.fromHex("#f0dcc8"), ZIndex = 46, Parent = face })
+	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+	for i, m in Rules.MILESTONES do
+		local y = 92 + (i - 1) * (ROW + 8)
+		local have, need = Rules.goal(rec, m)
+		local got = bit32.band(rec.ms, m.bit) ~= 0
+		local row = Ui.new("Frame", { Name = m.key, Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, ROW), BackgroundColor3 = Color3.fromHex("#140d09"), BackgroundTransparency = 0.25, ZIndex = 46, Parent = face }, { Ui.corner(16), Ui.stroke(1.5, Color3.fromHex(if got then "#ffd23f" else "#c9a27e"), if got then 0.1 else 0.6) })
+		local tile = Ui.new("Frame", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(ROW - 18, ROW - 18), BackgroundColor3 = Color3.fromHex("#ffb300"), ZIndex = 47, Parent = row }, { Ui.corner(12), Ui.stroke(2, INK) })
+		Ui.text({ Text = m.icon, TextSize = 32, Size = UDim2.fromScale(1, 1), ZIndex = 48, Parent = tile })
+		local wl = Ui.text({ Text = string.upper(m.words), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ROW + 2, 8), Size = UDim2.new(1, -ROW - 170, 0, 26), Stroke = 2, TextScaled = true, ZIndex = 47, Parent = row })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 12, Parent = wl })
+		-- How far: a bar with "7/10" on it, or DONE.
+		local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.fromOffset(ROW + 2, 44), Size = UDim2.new(1, -ROW - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#0a0604"), ZIndex = 47, Parent = row }, { Ui.corner(13), Ui.stroke(1.5, INK) })
+		Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if got then "#ffd23f" else "#4fd08a"), ZIndex = 48, Parent = bar }, { Ui.corner(13) })
+		Ui.text({ Text = if got then "DONE" else `{have}/{need}`, TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 2, ZIndex = 49, Parent = bar })
+		-- The prize, exactly: the Ironjaw itself, the aura's orb, or the title; the gems under it.
+		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(152, ROW - 12), BackgroundColor3 = Color3.fromHex("#3a2a20"), ZIndex = 47, Parent = row }, { Ui.corner(12) })
+		local top = Ui.new("Frame", { Name = "What", Size = UDim2.new(1, 0, 0, ROW - 40), BackgroundTransparency = 1, ZIndex = 48, Parent = prize })
+		-- (A picture on the left when there is one, its name beside it.)
+		local def = realCar(m.car)
+		local picW = 0
+		if def then
+			local Thumb = require(script.Parent.Parent.Thumb) :: any
+			local pic = Thumb.car(m.car, UDim2.fromOffset(70, ROW - 40), { color = (def.colors or { "#b71c1c" })[1], finish = "gloss", stripe = false })
+			pic.ZIndex = 49
+			pic.Parent = top
+			picW = 70
+		elseif m.aura then
+			local SecretPrize = require(script.Parent.SecretPrize) :: any
+			SecretPrize.orb(top, m.aura, ROW - 50, UDim2.fromOffset(24, (ROW - 40) / 2 + 2))
+			picW = 46
+		end
+		local name = if m.car then "Ironjaw" elseif m.aura then (RollOdds.AURA_NAMES[m.aura] or m.aura) else m.title
+		local tl = Ui.text({ Text = string.upper(name), TextSize = 17, Position = UDim2.fromOffset(picW + 4, 2), Size = UDim2.new(1, -picW - 10, 1, -2), TextColor3 = Color3.fromHex("#ffd27a"), Stroke = 2, TextScaled = true, TextWrapped = true, ZIndex = 49, Parent = top })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 10, Parent = tl })
+		Ui.text({ Text = `💎 {m.gems}`, TextSize = 18, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, 0, 0, 24), Stroke = 2, ZIndex = 49, Parent = prize })
+	end
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 44), ZIndex = 47, Parent = face }, "OK", "green", close, 22)
+	local room = ctx.gui and ctx.gui:IsA("GuiObject") and (ctx.gui :: GuiObject).Size or nil
+	if room and room.Y.Offset > 0 then
+		local sc = math.min(1, (room.Y.Offset - 24) / H, (room.X.Offset - 24) / W)
+		if sc < 1 then
+			Ui.new("UIScale", { Scale = sc, Parent = shadow })
+		end
+	end
 	Motion.pop(shadow)
 	pcall(Sfx.notify)
 end
@@ -283,6 +448,9 @@ function Popup.start(ctx: any)
 	local Derby = client()
 	Derby.start()
 	life.start()
+	Derby.onMilestone = function(key: string)
+		Popup.milestone(ctx, key)
+	end
 	life.onCallahan = function()
 		if not Kit.menuOpen(ctx) and not RaceLock.active() then
 			Popup.callahan(ctx, player:GetAttribute("DerbySeen") ~= true)

@@ -264,4 +264,54 @@ function Rules.order(cars: { any }): { any }
 	return list
 end
 
+-- ── Career milestones (once each; Kegan's approved plan, 2026-12-25) ──────────────────────────
+-- 25 wrecks: DEMOLISHER and 50 gems. 10 wins: LAST ONE RUNNING and 100 gems. 50 wins: the Scrap
+-- Sparks aura (x1.3 luck, shared/RollOdds) and 250 gems. 100 wins: the Ironjaw (tools/rollcars;
+-- until a publish puts it in the game data, catch-up gives it later), DERBY LEGEND and 500 gems.
+-- Wrecks are the ones that pay (Rules.REPAY: the same player once in 10 minutes), wins any match won.
+export type Career = { wins: number, wrecks: number, ms: number }
+export type Milestone = { key: string, bit: number, wins: number?, wrecks: number?, title: string?, gems: number, aura: string?, car: string?, icon: string, words: string }
+Rules.MILESTONES = {
+	{ key = "demolisher", bit = 1, wrecks = 25, title = "Demolisher", gems = 50, icon = "💥", words = "Wreck 25 cars" },
+	{ key = "lastone", bit = 2, wins = 10, title = "Last One Running", gems = 100, icon = "🏁", words = "Win 10 derbies" },
+	{ key = "sparks", bit = 4, wins = 50, aura = "scrapsparks", gems = 250, icon = "🔥", words = "Win 50 derbies" },
+	{ key = "legend", bit = 8, wins = 100, title = "Derby Legend", gems = 500, car = "ironjaw", icon = "🏆", words = "Win 100 derbies" },
+} :: { Milestone }
+
+function Rules.career(raw: any): Career
+	local r = if type(raw) == "table" then raw else {}
+	local function n(v: any): number
+		return if type(v) == "number" and v == v and v >= 0 then math.floor(v) else 0
+	end
+	return { wins = n(r.wins), wrecks = n(r.wrecks), ms = n(r.ms) }
+end
+
+-- How far a career is toward a milestone: (have, need).
+function Rules.goal(c: Career, m: Milestone): (number, number)
+	if m.wins then
+		return math.min(c.wins, m.wins), m.wins
+	end
+	local need = m.wrecks or 1
+	return math.min(c.wrecks, need), need
+end
+
+-- Milestones this career has reached and not been given (their indexes in MILESTONES).
+function Rules.due(c: Career): { number }
+	local out = {}
+	for i, m in Rules.MILESTONES do
+		if bit32.band(c.ms, m.bit) == 0 then
+			local have, need = Rules.goal(c, m)
+			if have >= need then
+				table.insert(out, i)
+			end
+		end
+	end
+	return out
+end
+
+-- The weekly Most Wrecks board at the pits (bragging only, no prize): each player's wrecks this
+-- week (Monday to Monday, UTC), most first.
+Rules.BOARD_TOP = 8
+Rules.BOARD_ATTR = "DerbyBoard" -- the rows, as JSON, on the remotes folder (server/Derby)
+
 return Rules

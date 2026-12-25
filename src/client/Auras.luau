@@ -821,6 +821,34 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.6, life = 0.9, colors = { "#ffe2a0", "#29d8ff", "#0f1424" } },
 	},
+	-- The Scrapyard Bowl's 50 derby wins (shared/DerbyRules.MILESTONES): Scrap Sparks. A welder's
+	-- shower round you: hot orange sparks spitting off at the knees and falling, a white-hot glow at
+	-- the feet, scraps of steel turning round you and a molten ring on the ground.
+	scrapsparks = {
+		colors = { "#fff3c4", "#ff8a1a", "#2b2f36" },
+		blurb = "Scrap Sparks: a welder's shower of hot sparks, scraps of steel turning round you and a molten ring",
+		icon = SPARK,
+		emit = {
+			-- The shower: bright sparks thrown out and falling.
+			{ at = V(0, 0.4, 0), tex = SPARK, rate = 18, life = { 0.5, 0.8 }, speed = { 4, 7 }, spread = 70, size = { 0.28, 0.04 }, accel = V(0, -18, 0), drag = 0.4, light = 1, colors = { "#fffbe6", "#ffc04d", "#ff6a00" } },
+			-- Embers drifting up off the hot ring.
+			{ at = V(0, FEET + 0.2, 0), tex = SPARK, rate = 6, life = { 1, 1.4 }, speed = { 0.6, 1.4 }, spread = 40, size = { 0.18, 0.05 }, sizeKeys = TWINKLE, accel = V(0, 2, 0), light = 1, colors = { "#ffe08a", "#ff8a1a" } },
+			-- A little grey smoke off the metal.
+			{ at = V(0, FEET + 0.3, 0), tex = SMOKE, rate = 2, life = { 1.6, 2.2 }, speed = { 0.4, 0.8 }, spread = 30, size = { 1.2, 2.4 }, accel = V(0, 1, 0), light = 0.3, colors = { "#8a8f96", "#3a3f47" } },
+			flatRing(FEET + 0.06, 2.6, { "#ffb347", "#ff4a00" }, 1),
+			disc({ "#ff8a1a" }, 5, 0.7),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.6, width = 0.3, colors = { "#fff1c4", "#ff6a00" }, spin = 0.6 },
+			{ y = 0.6, r = 2.4, width = 0.12, colors = { "#c9ced6", "#4a4f57" }, tilt = 14, spin = -1 },
+		},
+		orbits = {
+			-- Scraps of steel turning round you, glinting.
+			{ n = 3, r = 2.3, y = -0.8, speed = 0.9, tilt = 12, emit = comet({ "#e6e9ee", "#7a808a" }, 0.6, 0.6) },
+			{ n = 2, r = 2.8, y = 1.2, speed = -1.2, tilt = -10, emit = comet({ "#fff1c4", "#ff8a1a" }, 0.5, 1) },
+		},
+		trail = { width = 2.6, life = 0.8, colors = { "#fff1c4", "#ff8a1a", "#2b2f36" } },
+	},
 	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES): Eye of the Storm. A storm wall
 	-- turning round you: grey cloud wisps spiralling up, rain swept round, small blue lightning
 	-- flickering in the wall, and calm golden light at its heart.

@@ -54,6 +54,17 @@ export type Opts = {
 	-- Their 2x Coins / 2x XP boost (server/Boosts doubles what pay lands), so the result card
 	-- shows what they really got.
 	boost: ((userId: number, kind: string) -> number)?,
+	-- Career milestones (shared/DerbyRules.MILESTONES): a title into the events' list (and whether
+	-- they have it), an aura (and whether they have it: nil, not known yet), a car into their garage
+	-- (true once they own it). The weekly Most Wrecks board's stores and week.
+	title: ((userId: number, title: string) -> ())?,
+	hasTitle: ((userId: number, title: string) -> boolean)?,
+	aura: ((userId: number, id: string) -> boolean)?,
+	hasAura: ((userId: number, id: string) -> boolean?)?,
+	car: ((userId: number, id: string) -> boolean)?,
+	week: (() -> string)?,
+	boardStore: ((week: string) -> any)?, -- an OrderedDataStore of this week's wrecks
+	names: any?, -- a DataStore of board names ("<week>_<userId>")
 }
 
 type Car = {
@@ -111,6 +122,8 @@ local opts: Opts
 local picks: { [number]: { number: number?, kind: string?, seen: boolean? } } = {}
 local paidFor: { [string]: number } = {}
 local lastPos: { [string]: Vector3 } = {} -- "killer:victim" -> when a player wreck was last paid
+
+local careers: { [number]: any } = {} -- userId -> Rules.Career (as last loaded or saved)
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -387,6 +400,172 @@ local function payWrecks(c: Car): (number, number)
 	return pl, crew
 end
 
+-- ── Career (wins, wrecks, milestones) and the weekly board ────────────────────────────────────
+
+local function showCareer(player: Player)
+	local c = careers[player.UserId]
+	if c then
+		player:SetAttribute("DerbyWins", c.wins)
+		player:SetAttribute("DerbyWrecks", c.wrecks)
+		player:SetAttribute("DerbyMs", c.ms)
+	end
+end
+
+-- Gives what milestones won (indexes in MILESTONES): their gems, titles, aura and car, and a card
+-- for each.
+local function award(player: Player, won: { number })
+	if #won == 0 then
+		return
+	end
+	local userId = player.UserId
+	local gems = 0
+	for _, k in won do
+		gems += Rules.MILESTONES[k].gems
+	end
+	if gems > 0 then
+		task.spawn(function()
+			for _ = 1, 3 do
+				if opts.pay(userId, { coins = 0, xp = 0, gems = gems }) then
+					return
+				end
+				task.wait(2)
+			end
+		end)
+	end
+	for _, k in won do
+		local m = Rules.MILESTONES[k]
+		if m.title and opts.title then
+			pcall(opts.title, userId, m.title)
+		end
+		if m.aura and opts.aura then
+			pcall(opts.aura, userId, m.aura)
+		end
+		if m.car and opts.car then
+			pcall(opts.car, userId, m.car)
+		end
+		if player.Parent then
+			event:FireClient(player, { op = "milestone", key = m.key })
+		end
+	end
+end
+Server._award = award
+
+-- Hands over what milestones marked in their career didn't manage to give (a title before the
+-- events loaded, the aura, the Ironjaw before a publish put it in the game data).
+local function catchup(player: Player)
+	local c = careers[player.UserId]
+	if not c then
+		return
+	end
+	local userId = player.UserId
+	for _, m in Rules.MILESTONES do
+		if bit32.band(c.ms, m.bit) == 0 then
+			continue
+		end
+		if m.title and opts.title and opts.hasTitle and not opts.hasTitle(userId, m.title) then
+			pcall(opts.title, userId, m.title)
+		end
+		if m.aura and opts.aura and opts.hasAura and opts.hasAura(userId, m.aura) == false then
+			pcall(opts.aura, userId, m.aura)
+		end
+		if m.car and opts.car then
+			pcall(opts.car, userId, m.car)
+		end
+	end
+end
+
+local function loadCareer(player: Player)
+	local s = opts.store
+	local raw: any = nil
+	if s then
+		for _ = 1, 3 do
+			local ok, v = pcall(function()
+				return s:GetAsync(`c{player.UserId}`)
+			end)
+			if ok then
+				raw = v
+				break
+			end
+			task.wait(3)
+		end
+	end
+	careers[player.UserId] = Rules.career(raw)
+	showCareer(player)
+	task.delay(10, function()
+		if player.Parent then
+			catchup(player)
+		end
+	end)
+end
+
+-- This week's wrecks onto the Most Wrecks board.
+local function brag(player: Player, wrecks: number)
+	if wrecks <= 0 or not opts.boardStore or not opts.week then
+		return
+	end
+	local week = opts.week()
+	task.spawn(function()
+		pcall(function()
+			opts.boardStore(week):IncrementAsync(tostring(player.UserId), wrecks)
+		end)
+		if opts.names then
+			pcall(function()
+				opts.names:SetAsync(`{week}_{player.UserId}`, player.DisplayName)
+			end)
+		end
+	end)
+end
+
+-- A match done (or left) with `wrecks` paid wrecks, won or not: counted into their career, and
+-- any milestone it reaches marked in the same save and handed over.
+local function record(player: Player, won: boolean, wrecks: number)
+	if not won and wrecks <= 0 then
+		return
+	end
+	brag(player, wrecks)
+	local userId = player.UserId
+	task.spawn(function()
+		local reached: { number } = {}
+		local saved: any = nil
+		local function move(old: any): any
+			local c = Rules.career(old)
+			c.wins += if won then 1 else 0
+			c.wrecks += wrecks
+			reached = Rules.due(c)
+			for _, k in reached do
+				c.ms = bit32.bor(c.ms, Rules.MILESTONES[k].bit)
+			end
+			saved = c
+			return c
+		end
+		local s = opts.store
+		if s then
+			local ok = false
+			for _ = 1, 3 do
+				ok = pcall(function()
+					s:UpdateAsync(`c{userId}`, move)
+				end)
+				if ok then
+					break
+				end
+				task.wait(2)
+			end
+			if not ok then
+				return
+			end
+		else
+			-- (No store, as in a test: this server's own count.)
+			careers[userId] = move(careers[userId])
+		end
+		careers[userId] = saved
+		if player.Parent then
+			showCareer(player)
+			award(player, reached)
+		end
+	end)
+end
+Server._record = record
+
 function Server.leave(player: Player, reason: string?)
 	local c = carOf(player)
 	if not c then
@@ -400,6 +579,7 @@ function Server.leave(player: Player, reason: string?)
 		if pay.coins > 0 then
 			task.spawn(opts.pay, player.UserId, pay)
 		end
+		record(player, false, pl + crew)
 	end
 	c.left = true
 	if state.phase == "lobby" or state.phase == "lights" or state.phase == "idle" then
@@ -719,6 +899,10 @@ local function finish()
 				shown.xp = math.floor(pay.xp * opts.boost(player.UserId, "xp"))
 			end
 			event:FireClient(player, { op = "result", order = top, place = place, cars = #order, won = won, wrecks = c.wrecks, pay = shown, versus = state.versus })
+			-- (After the result, so its milestone cards come behind the result card.)
+			task.delay(0.6, function()
+				record(player, won, pl + crew)
+			end)
 		end
 	end
 	setPhase("results", t + Rules.RESULTS)
@@ -978,13 +1162,51 @@ function Server.start(remotes: Instance, o: Opts)
 	end)
 	Players.PlayerAdded:Connect(function(p)
 		task.spawn(loadPicks, p)
+		task.spawn(loadCareer, p)
 	end)
 	for _, p in Players:GetPlayers() do
 		task.spawn(loadPicks, p)
+		task.spawn(loadCareer, p)
+	end
+	-- The Most Wrecks board's rows for every client (client/Derby writes them on the board), looked
+	-- up each minute.
+	if opts.boardStore and opts.week then
+		task.spawn(function()
+			local HttpService = game:GetService("HttpService")
+			while true do
+				local week = opts.week()
+				local ok, page = pcall(function()
+					return opts.boardStore(week):GetSortedAsync(false, Rules.BOARD_TOP):GetCurrentPage()
+				end)
+				if ok and type(page) == "table" then
+					local rows = {}
+					for _, e in page do
+						local id = tonumber(e.key)
+						if id and type(e.value) == "number" and e.value > 0 then
+							local name: any = nil
+							local p = Players:GetPlayerByUserId(id)
+							if p then
+								name = p.DisplayName
+							elseif opts.names then
+								pcall(function()
+									name = opts.names:GetAsync(`{week}_{id}`)
+								end)
+							end
+							table.insert(rows, { n = if type(name) == "string" then name else "Driver", w = e.value })
+						end
+					end
+					pcall(function()
+						event.Parent:SetAttribute(Rules.BOARD_ATTR, HttpService:JSONEncode(rows))
+					end)
+				end
+				task.wait(60)
+			end
+		end)
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		Server.leave(p, "gone")
 		picks[p.UserId] = nil
+		careers[p.UserId] = nil
 		lastAsk[p] = nil
 		whyAt[p] = nil
 	end)
