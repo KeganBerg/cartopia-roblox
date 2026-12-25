@@ -57,7 +57,20 @@ if case == "depot" then
 	part(Vector3.new(16, 9, 0.3), CFrame.new(0, 5, -5.4), "#9fd3e8", Enum.Material.SmoothPlastic)
 	from = Vector3.new(4, 9, 26)
 	at = Vector3.new(1, 2.5, 0)
+	if process.env.TOP then
+		-- The TOP BUSINESS board's rows (TOP=0: no one yet this week).
+		local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia") or Instance.new("Folder")
+		rem.Name = "Cartopia"
+		rem.Parent = game:GetService("ReplicatedStorage")
+		local rows = { { n = "TurboTessa", c = 412800 }, { n = "kbergy", c = 288150 }, { n = "NoodleKing_77", c = 201400 }, { n = "Mo", c = 96300 }, { n = "SpeedyShopkeeperXL", c = 41250 }, { n = "bean", c = 9800 } }
+		rem:SetAttribute("BizBoard", if process.env.TOP == "0" then "[]" else game:GetService("HttpService"):JSONEncode(rows))
+		from = Vector3.new(-10, 7.5, 20)
+		at = Vector3.new(-14, 5, 0)
+	end
 	Business._depot(folder, process.env.SORT)
+	if process.env.TOP then
+		Business._writeTopBoard()
+	end
 elseif case == "garage" or case == "garagelease" or case == "garagelift" then
 	-- The tuning garage's lot on Auto Row, as the car wash's.
 	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)
@@ -79,6 +92,19 @@ elseif case == "garage" or case == "garagelease" or case == "garagelift" then
 			BizGarage.step(pl, 0, 0.1)
 		end
 	end
+elseif case == "dealer" or case == "dealerlease" then
+	-- The dealership's lot on Auto Row, as the garage's.
+	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.2, 46), CFrame.new(0, 0.1, 3), "#b9b2a6", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.3, 10), CFrame.new(0, 0.15, 30), "#c9c3b8", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.2, 22), CFrame.new(0, 0.1, 46), "#3b3d42", Enum.Material.Asphalt)
+	if case == "dealer" then
+		board:SetAttribute("dealer_1", "99|2|1|2|hyper|4|Prestige Motors")
+	end
+	local frame = CFrame.new(0, 0.2, 0)
+	from = Vector3.new(tonumber(process.env.EX) or 26, tonumber(process.env.EY) or 26, tonumber(process.env.EZ) or 66)
+	at = Vector3.new(tonumber(process.env.AX) or -4, tonumber(process.env.AY) or 6, tonumber(process.env.AZ) or -4)
+	Business._scene(folder, "dealer", 1, frame, from)
 elseif case == "wash" or case == "washlease" then
 	-- The car wash's lot on Auto Row: paved, the sidewalk and the suburb street in front (+z).
 	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)

@@ -26,10 +26,12 @@ Business.STORE = "Business_v1"
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
 -- (part 2). items: the order tiles, as { id, emoji, name }.
-export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, tint: string?, mod: string? }
+export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, tint: string?, mod: string?, car: string?, paint: string?, price: number?, clues: { string }? }
 -- grill: cooked on the grill first (the diner's patty). bolt: bolted on with timed taps first (the
 -- tuning garage's parts). art: a drawn icon (client/GarageKit) for its tile instead of the emoji.
 -- mod: the car mod it fits (shared/Game/data's mods), shown on the customer's car once it's done.
+-- car, paint, clues: a dealership's showroom car (its game car id, its paint, and what a buyer who
+-- wants it asks for).
 export type Kind = {
 	id: string,
 	name: string,
@@ -186,9 +188,19 @@ Business.KINDS = {
 		xp = 550,
 		hourly = 26000,
 		stock = 20,
-		open = false,
+		open = true,
 		place = "row",
-		items = {},
+		-- (The four cars on the showroom floor, real game cars in their showroom paint. A buyer asks
+		-- for one by its kind, colour and price; walk to it, press E and take them on the test drive
+		-- (server/Business). Its shortest honest drive and the extra seconds of whole tip it takes.)
+		items = {
+			{ id = "vette", icon = "🚗", name = "Liberty Sidewinder", car = "vette", price = 44000, paint = "#d32f2f", clues = { "🏁 Sporty", "🎨 Red", "💰 Under 50K" } },
+			{ id = "hellcat", icon = "🚗", name = "Liberty Hellhound 707", car = "hellcat", price = 68000, paint = "#2e7d32", clues = { "💪 Muscle", "🎨 Green", "💰 Under 100K" } },
+			{ id = "gtr", icon = "🚗", name = "Kazumi Ronin GT", car = "gtr", price = 110000, paint = "#1e5bd8", clues = { "⚡ Fast", "🎨 Blue", "💰 Under 150K" } },
+			{ id = "hyper", icon = "🚗", name = "Veloce Hyperion", car = "hyper", price = 250000, paint = "#ffc107", clues = { "🚀 Fastest", "🎨 Yellow", "💰 Under 300K" } },
+		},
+		least = 25,
+		slack = 40,
 		most = 1,
 		icon = "🚗",
 		color = "#ffca28",
@@ -240,6 +252,8 @@ Business.TREATS = {
 	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
 	-- (Kept till it's used: server/Business fixes their next flat tyre in My Town for free.)
 	garage = { icon = "🔧", name = "Tyre Fix", line = "Your next flat tyre in My Town is fixed free", effect = "TyreFix", time = 0 },
+	-- (A spin in one of the showroom's cars, down Auto Row and back: server/Business.)
+	dealer = { icon = "🚗", name = "Test Drive", line = "Take a showroom car down the street and back", effect = "TestDrive", time = 0 },
 } :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
 Business.SNACK = 1.1 -- sprint speed while a Snack lasts
 
@@ -410,6 +424,13 @@ function Business.boltTight(t: number): boolean
 	return f >= Business.BOLT_GREEN[1] and f <= Business.BOLT_GREEN[2]
 end
 
+-- The dealership's test drive (server/Business): out of the showroom's forecourt, down the street to
+-- the far marker DRIVE_FAR studs along it, and back onto the forecourt, within DRIVE_TIME seconds.
+-- A drive with no bumps on the way (the screen tells) is the whole tip.
+Business.DRIVE_FAR = 200
+Business.DRIVE_REACH = 30 -- studs from a marker that counts as there
+Business.DRIVE_TIME = 180
+
 -- Do these picks match the order (the same items, any order)?
 function Business.matches(order: { string }, picks: any): boolean
 	if type(picks) ~= "table" or #picks ~= #order or #picks > 6 then
@@ -544,10 +565,13 @@ export type Record = {
 	treatDay: number?, -- the day (since 1970) visitors' treats were last counted for
 	treats: number?, -- visitors' treats paid for that day
 	tyre: boolean?, -- a Tyre Fix bought at a tuning garage, not used yet
+	ms: number, -- the milestones given (MILESTONES[i].bit)
+	week: string?, -- the week weekTaken counts for (the TOP BUSINESS board)
+	weekTaken: number?, -- coins taken at all their businesses that week
 }
 
 function Business.fresh(): Record
-	return { owned = {}, served = 0, taken = 0 }
+	return { owned = {}, served = 0, taken = 0, ms = 0 }
 end
 
 function Business.newShop(kind: Kind, player: string, now: number): Shop
@@ -576,6 +600,11 @@ function Business.decode(raw: any, now: number): Record
 	if raw.tyre == true then
 		r.tyre = true
 	end
+	r.ms = num(raw.ms, 0, 1023, 0)
+	if type(raw.week) == "string" then
+		r.week = raw.week
+		r.weekTaken = num(raw.weekTaken, 0, 1e15, 0)
+	end
 	if type(raw.owned) == "table" then
 		for id, s in raw.owned do
 			local kind = Business.kind(id)
@@ -602,6 +631,58 @@ function Business.decode(raw: any, now: number): Record
 	end
 	return r
 end
+
+-- ---- Milestones (by coins taken at all their businesses; plan approved 2026-12-25) ----------------
+
+export type Milestone = { key: string, bit: number, icon: string, words: string, served: number?, taken: number?, fiveStar: boolean?, all: boolean?, title: string?, coins: number, gems: number, aura: string?, car: string? }
+
+Business.MILESTONES = {
+	{ key = "first", bit = 1, icon = "🛎️", words = "Serve your first customer", served = 1, title = "Shopkeeper", coins = 0, gems = 0 },
+	{ key = "taken250", bit = 2, icon = "💰", words = "Take 250,000 coins", taken = 250000, coins = 25000, gems = 50 },
+	{ key = "fivestar", bit = 4, icon = "⭐", words = "Get 5 stars at a business", fiveStar = true, title = "Five Star", coins = 0, gems = 100 },
+	{ key = "taken1m", bit = 8, icon = "💰", words = "Take 1,000,000 coins", taken = 1000000, coins = 100000, gems = 150 },
+	{ key = "tycoon", bit = 16, icon = "🏙️", words = "Own all six businesses", all = true, title = "Tycoon", aura = "midas", coins = 0, gems = 300 },
+	{ key = "magnate", bit = 32, icon = "🏆", words = "Take 2,500,000 coins", taken = 2500000, title = "Magnate", car = "magnate", coins = 0, gems = 500 },
+} :: { Milestone }
+
+-- The best stars any of their businesses shows now.
+function Business.bestStars(r: Record): number
+	local best = 0
+	for _, s in r.owned do
+		best = math.max(best, Business.stars(s.recent, s.decor))
+	end
+	return best
+end
+
+-- How far a record is toward a milestone: (have, need).
+function Business.goal(r: Record, m: Milestone): (number, number)
+	if m.served then
+		return math.min(r.served, m.served), m.served
+	elseif m.taken then
+		return math.min(r.taken, m.taken), m.taken
+	elseif m.fiveStar then
+		return math.min(Business.bestStars(r), 5), 5
+	elseif m.all then
+		return math.min(Business.count(r), #Business.KINDS), #Business.KINDS
+	end
+	return 0, 1
+end
+
+-- The milestones a record has reached (bits), given or not.
+function Business.reached(r: Record): number
+	local bits = 0
+	for _, m in Business.MILESTONES do
+		local have, need = Business.goal(r, m)
+		if have >= need then
+			bits = bit32.bor(bits, m.bit)
+		end
+	end
+	return bits
+end
+
+-- The TOP BUSINESS board by the Market Street depot (bragging only, no prize): coins taken this week.
+Business.BOARD_TOP = 6
+Business.BOARD_ATTR = "BizBoard" -- the rows, as JSON, on the remotes folder (server/Business)
 
 -- How many businesses a record owns.
 function Business.count(r: Record): number

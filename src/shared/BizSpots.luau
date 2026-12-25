@@ -159,10 +159,21 @@ BizSpots.WASH_RING = { -37.6, -1.5 } -- the FOR LEASE hoop
 BizSpots.GARAGE_STAND = { -21.5, -3 }
 BizSpots.GARAGE_CAR = { -13, -7 }
 BizSpots.GARAGE_RING = { -21.5, 13 }
+-- The dealership (client/BizDealer): a glass showroom with its four cars on the floor, the sales desk
+-- at its right end (the owner stands by it, the buyer waits in front), the hoop by its door, and the
+-- test drive's spot on the forecourt's right edge, facing the street.
+BizSpots.DEALER_STAND = { 18, -7 }
+BizSpots.DEALER_BUYER = { 18, -2 }
+BizSpots.DEALER_RING = { 12, 9 }
+BizSpots.DEALER_DRIVE = { 26, 14.5 }
+-- Where its four showroom cars stand (x, z, turn), in the order of its items: two along the back
+-- wall, one by the glass, the last on the turntable at the front.
+BizSpots.DEALER_CARS = { { -23, -13, 1.87 }, { -1, -13, 1.27 }, { -24, -1.3, 1.32 }, { -6, -1.8, 0 } }
 -- Each Auto Row business's spots, by kind: stand, car and ring as above.
 BizSpots.ROW = {
 	wash = { stand = BizSpots.WASH_STAND, car = BizSpots.WASH_CAR, ring = BizSpots.WASH_RING },
 	garage = { stand = BizSpots.GARAGE_STAND, car = BizSpots.GARAGE_CAR, ring = BizSpots.GARAGE_RING },
+	dealer = { stand = BizSpots.DEALER_STAND, car = BizSpots.DEALER_BUYER, ring = BizSpots.DEALER_RING },
 } :: { [string]: { stand: { number }, car: { number }, ring: { number } } }
 local function row(kind: string): { Spot }
 	local AutoRow = shared("AutoRow")
@@ -188,6 +199,26 @@ local function row(kind: string): { Spot }
 			seed = if kind == "wash" then 7301 else 7300 + #kind * 13,
 		},
 	}
+end
+
+-- The dealership's test drive at spot i: the start on its forecourt (x, z, and yaw to face the
+-- street), the far marker down the street toward the car wash, and back where it started.
+function BizSpots.driveMarks(kind: string, i: number): any
+	local s = BizSpots.get(kind, i)
+	if not s then
+		return nil
+	end
+	local AutoRow = shared("AutoRow")
+	local Business = shared("Business")
+	local lot = AutoRow.lot(kind)
+	if not lot then
+		return nil
+	end
+	local sx, sz = BizSpots.out(s.x, s.z, s.yaw, BizSpots.DEALER_DRIVE[1], BizSpots.DEALER_DRIVE[2])
+	-- (Down the suburb street toward the car wash, in its near lane: 4 past the kerb the drops use.
+	-- The street line from AutoRow put the flag on the far side's lawn. Studio play-test 2026-12-25.)
+	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, -Business.DRIVE_FAR, 37)
+	return { start = { x = sx, z = sz, yaw = s.yaw }, far = { x = fx, z = fz }, back = { x = sx, z = sz } }
 end
 
 function BizSpots.list(kind: string): { Spot }

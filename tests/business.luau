@@ -103,7 +103,7 @@ return function(test)
 		end
 		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
 		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open and Rules.BY_ID.garage.open, "the cart, the cafe, the car wash, the diner and the garage are sold")
-		assert(not Rules.BY_ID.dealer.open, "the dealership comes later")
+		assert(Rules.BY_ID.dealer.open and Rules.BY_ID.garage.open, "all six are sold")
 		for _, id in { "cart", "cafe", "diner" } do
 			local k = Rules.BY_ID[id]
 			assert(#k.items == 4, `{id} has four order tiles`)
@@ -244,7 +244,7 @@ return function(test)
 		assert(why == "have", "one each")
 		t.now += 1
 		_, why = t.server:buy(1, "dealer")
-		assert(why == "soon", "not sold yet")
+		assert(why == "level", "the dealership needs level 30")
 		t.level = 6
 		t.coins = 100
 		t.now += 1
@@ -649,6 +649,144 @@ return function(test)
 		assert(r and r.share == 1 and r.coins == math.floor(g.pay * 1.5 + 0.5), "all four tight, quick: the whole tip")
 	end)
 
+	test("business: the dealership: 1.5M coins or 6,000 gems, given back if the pitch is gone", function()
+		local t = make()
+		local gems = 7000
+		t.server.mods.spendGems = function(_, n)
+			if gems < n then
+				return false
+			end
+			gems -= n
+			return true
+		end
+		local i = t.server:buy(1, "dealer", true)
+		assert(i == 1 and gems == 1000 and t.spent == 0, "paid in gems, no coins")
+		t.server:load(2)
+		t.now += 1
+		local _, why = t.server:buy(2, "dealer", true)
+		assert(why == "gems" or why == "full", "short of gems or no lot")
+		local t2 = make()
+		local j = t2.server:buy(1, "dealer")
+		assert(j == 1 and t2.spent == 1500000, "or 1.5M coins")
+	end)
+
+	test("business: the dealership's test drive: out to the far marker, back, then sell", function()
+		local t = make()
+		local cars = {}
+		local inCar = false
+		t.server.mods.testDrive = function(id, car, paint, x, z, yaw)
+			table.insert(cars, { id = id, car = car, paint = paint })
+			inCar = true
+			return true
+		end
+		t.server.mods.endDrive = function()
+			inCar = false
+		end
+		t.server.mods.testing = function()
+			return inCar
+		end
+		t.server:buy(1, "dealer")
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		assert(t.server:open(1, "dealer"), "opened at the desk")
+		t.now += 600
+		t.server:step(1)
+		local sh = t.server:shift(1)
+		sh.orderAt = t.now
+		local want = sh.order[1]
+		assert(want, "a buyer wants a car")
+		t.now += 30
+		local _, why = t.server:serve(1, { want }, true)
+		assert(why == "drive", "no sale without the test drive: " .. tostring(why))
+		t.now += 1
+		assert(t.server:drive(1, want), "in the showroom car")
+		assert(cars[1].car == Rules.BY_ID.dealer.items[1].car or #cars == 1, "built from the item")
+		local marks = BizSpots.driveMarks("dealer", 1)
+		assert(marks and marks.far and marks.back, "its markers")
+		t.now += 1
+		_, why = t.server:drive(1, want)
+		assert(why == "driving", "one at a time")
+		-- (Away from the desk while out on the drive doesn't close the shift.)
+		t.feet = V(marks.far.x, marks.far.z)
+		t.now += 40
+		t.server:step(1)
+		assert(t.server:shift(1), "still open")
+		t.server:driveTick()
+		assert(t.server:view(1).drive.leg == 2, "the far marker")
+		t.feet = V(marks.back.x, marks.back.z)
+		t.server:driveTick()
+		local v = t.server:view(1).drive
+		assert(v.done and not inCar, "back: done, car handed back")
+		local r = t.server:serve(1, { "nothing" }, true)
+		assert(r and r.right, "sold the car that was driven")
+		assert(t.server:view(1).drive == nil, "the drive's over")
+	end)
+
+	test("business: a test drive ends if they get out or run out of time", function()
+		local t = make()
+		local inCar = false
+		t.server.mods.testDrive = function()
+			inCar = true
+			return true
+		end
+		t.server.mods.endDrive = function()
+			inCar = false
+		end
+		t.server.mods.testing = function()
+			return inCar
+		end
+		t.server:buy(1, "dealer")
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		t.server:open(1, "dealer")
+		t.now += 600
+		t.server:step(1)
+		local want = t.server:shift(1).order[1]
+		t.now += 1
+		assert(t.server:drive(1, want))
+		inCar = false
+		for _ = 1, 7 do
+			t.server:driveTick()
+		end
+		assert(t.server:view(1).drive == nil, "got out: over")
+		t.now += 2
+		assert(t.server:drive(1, want))
+		t.now += Rules.DRIVE_TIME + 1
+		t.server:driveTick()
+		assert(t.server:view(1).drive == nil and not inCar, "out of time: over, handed back")
+	end)
+
+	test("business: a Test Drive treat: a visitor takes a showroom car round", function()
+		local t = make()
+		local got
+		t.server.mods.testDrive = function(id, car)
+			got = { id = id, car = car }
+			return true
+		end
+		t.server.mods.endDrive = function() end
+		t.server.mods.testing = function()
+			return true
+		end
+		t.server:buy(1, "dealer")
+		t.server:load(2)
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		t.server:open(1, "dealer")
+		t.now += 1
+		local r = t.server:treat(2, "dealer", 1)
+		assert(r and r.paid and got and got.id == 2 and got.car, "in a showroom car")
+		assert(t.server:view(2).drive.treat, "theirs to drive")
+		local marks = BizSpots.driveMarks("dealer", 1)
+		t.feetOf = { [2] = V(marks.far.x, marks.far.z) }
+		t.server:driveTick()
+		t.feetOf = { [2] = V(marks.back.x, marks.back.z) }
+		t.server:driveTick()
+		assert(t.server:view(2) == nil or t.server:view(2).drive == nil, "round and back: over")
+	end)
+
 	test("business: a Tyre Fix waits for a flat tyre, then mends it once", function()
 		local t = make()
 		local flats = 0
@@ -683,5 +821,146 @@ return function(test)
 		local x, z = Server.arrive("wash", 1)
 		local ox, oz = Server.openAt("wash", 1)
 		assert(x and math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2) < Server.OPEN_REACH, "open the shift where you land")
+	end)
+	test("business: milestones: the first customer, coins taken, owning all six", function()
+		local t = make()
+		t.titles, t.auras, t.cars, t.quests = {}, {}, {}, {}
+		local mods = t.server.mods
+		mods.title = function(id, title)
+			table.insert(t.titles, title)
+		end
+		mods.aura = function(id, aura)
+			table.insert(t.auras, aura)
+		end
+		mods.car = function(id, car)
+			table.insert(t.cars, car)
+		end
+		mods.quest = function(id, stat, n)
+			t.quests[stat] = (t.quests[stat] or 0) + (n or 1)
+		end
+		mods.questSet = function(id, stat, n)
+			t.quests[stat] = n
+		end
+		t.server:buy(1, "cart")
+		assert(t.quests.bizOwned == 1, "the goals know they own a business")
+		t.now += 1
+		t.server:open(1, "cart")
+		t.now += 3
+		local o = t.server:shift(1).order
+		t.paid = {}
+		assert(t.server:serve(1, o), "served")
+		assert(t.titles[1] == "Shopkeeper", "first customer: SHOPKEEPER")
+		assert(bit32.band(t.server.recs[1].ms, 1) ~= 0, "marked in the record")
+		assert((t.quests.bizCoins or 0) > 0, "the daily goal counts coins taken")
+		local view = t.server:view(1)
+		assert(view.ms == 1, "the view carries the milestones")
+		-- Marked once: a second serve gives no second title.
+		t.now += 30
+		local o2 = t.server:shift(1).order
+		if o2 then
+			t.server:serve(1, o2)
+		end
+		assert(#t.titles == 1, "given once")
+		-- 250K taken: 25K coins and 50 gems, straight from the record (as a long week would).
+		t.server.recs[1].taken = 250000
+		t.paid = {}
+		assert(t.server:milestones(1) == 2, "250K reached")
+		assert(t.paid[1].coins == 25000 and t.paid[1].gems == 50, "25K coins + 50 gems")
+		assert(t.server:milestones(1) == 0, "not twice")
+		-- 2.5M: 1M and the Magnate together.
+		t.server.recs[1].taken = 2600000
+		t.paid = {}
+		assert(t.server:milestones(1) == 8 + 32, "1M and 2.5M")
+		assert(t.paid[1].coins == 100000 and t.paid[1].gems == 650, "100K coins, 150 + 500 gems")
+		assert(t.cars[1] == "magnate" and t.titles[#t.titles] == "Magnate", "the limo and MAGNATE")
+		-- Own all six: TYCOON and the Midas aura.
+		for _, k in Rules.KINDS do
+			t.server.recs[1].owned[k.id] = t.server.recs[1].owned[k.id] or Rules.newShop(k, "Kbergy", t.now)
+		end
+		assert(t.server:milestones(1) == 16, "all six")
+		assert(t.auras[1] == "midas", "the Midas aura")
+		-- A rejoin: catchup gives the car and titles again only where missing.
+		mods.hasTitle = function(id, title)
+			return title ~= "Tycoon"
+		end
+		mods.hasAura = function()
+			return true
+		end
+		local before = #t.titles
+		t.server:catchup(1)
+		assert(#t.titles == before + 1 and t.titles[#t.titles] == "Tycoon", "only the missing title")
+		assert(#t.auras == 1, "the aura they have isn't given again")
+	end)
+
+	test("business: five stars at any business gives FIVE STAR", function()
+		local r = Rules.fresh()
+		r.owned.cart = Rules.newShop(Rules.BY_ID.cart, "K", 0)
+		r.owned.cart.decor = 2
+		r.owned.cart.recent = string.rep("5", 50)
+		local have, need = Rules.goal(r, Rules.MILESTONES[3])
+		assert(Rules.MILESTONES[3].key == "fivestar" and have == 5 and need == 5, "five of five")
+		assert(bit32.band(Rules.reached(r), 4) ~= 0, "reached")
+		r.owned.cart.decor = 0
+		assert(bit32.band(Rules.reached(r), 4) == 0, "DECOR 0 caps it at 3")
+	end)
+
+	test("business: milestone numbers are the plan's", function()
+		local want = {
+			first = { coins = 0, gems = 0, title = "Shopkeeper" },
+			taken250 = { coins = 25000, gems = 50 },
+			fivestar = { coins = 0, gems = 100, title = "Five Star" },
+			taken1m = { coins = 100000, gems = 150 },
+			tycoon = { coins = 0, gems = 300, title = "Tycoon", aura = "midas" },
+			magnate = { coins = 0, gems = 500, title = "Magnate", car = "magnate", taken = 2500000 },
+		}
+		for _, m in Rules.MILESTONES do
+			local w = want[m.key]
+			assert(w and m.coins == w.coins and m.gems == w.gems and m.title == w.title and m.aura == w.aura and m.car == w.car, `{m.key} matches the plan`)
+		end
+		local RollOdds = require("../src/shared/RollOdds")
+		local t = RollOdds.tierOf("midas", "auras")
+		assert(t and t.luck == 1.3 and t.secret, "Midas is a secret x1.3 aura")
+	end)
+
+	test("business: the TOP BUSINESS board counts this week's coins", function()
+		local t = make()
+		t.weekKey = "2026-W52"
+		t.brags = {}
+		t.server.mods.week = function()
+			return t.weekKey
+		end
+		t.server.mods.brag = function(week, id, coins, name)
+			t.brags[#t.brags + 1] = { week = week, id = id, coins = coins, name = name }
+		end
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.server:open(1, "cart")
+		t.now += 3
+		t.server:serve(1, t.server:shift(1).order)
+		local rec = t.server.recs[1]
+		assert(rec.week == "2026-W52" and (rec.weekTaken or 0) > 0, "this week's coins")
+		t.server:brags()
+		assert(#t.brags == 1 and t.brags[1].coins == rec.weekTaken and t.brags[1].name == "Kbergy", "sent to the board")
+		t.server:brags()
+		assert(#t.brags == 1, "nothing new, nothing sent")
+		-- A new week starts from 0.
+		local first = rec.weekTaken
+		t.weekKey = "2027-W01"
+		t.now += 30
+		local o = t.server:shift(1).order
+		if o then
+			t.server:serve(1, o)
+			assert(t.server.recs[1].week == "2027-W01" and t.server.recs[1].weekTaken <= first + 1000, "the new week counts afresh")
+		end
+	end)
+	test("business: arriving at an Auto Row business puts you where its shift opens", function()
+		for _, kind in { "wash", "garage", "dealer" } do
+			local x, z, fx, fz = Server.arrive(kind, 1)
+			local ox, oz, reach = Server.openAt(kind, 1)
+			assert(x and ox, `{kind} has a spot`)
+			local d = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
+			assert(d <= reach - 3, `{kind}: {d} studs from the open spot (reach {reach})`)
+			assert(fx == ox and fz == oz, `{kind}: facing it`)
+		end
 	end)
 end

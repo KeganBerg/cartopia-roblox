@@ -201,6 +201,9 @@ local function goTo(ctx: any, stat: string, def: string?)
 		local rec = Rules.decode(Players.LocalPlayer:GetAttribute("Fish"))
 		local hasRod = rec ~= nil and rec.rods.starter == true
 		warpThen(ctx, "place:fishing", "Lakeside Fishing", if hasRod then "🎣 Stand on a glowing ring and press Fish!" else "🎣 Get a free rod from Old Pete, then stand on a glowing ring and press Fish!")
+	elseif stat == "bizCoins" or stat == "supplyRuns" then
+		-- (Your businesses: the menu's GO walks you to one.)
+		ctx.open("business")
 	elseif stat == "hubEvents" then
 		warpThen(ctx, "hub", "the Hub", "🎉 Hub events every hour: Car Meet at :00, Grand Prix at :20, Snowball Fight at :40.")
 	else
