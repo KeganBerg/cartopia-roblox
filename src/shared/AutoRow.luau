@@ -35,11 +35,12 @@ AutoRow.Y = Metro.Y - 0.5
 export type Lot = { id: string, u: number, along: number, deep: number }
 
 -- The car wash: client/Centres/CarSpa's express tunnel and vacuum bays on a 2 x 2 lot (80 x 40).
--- The tuning garage (client/BizGarage) the next lot along, the same size. (The dealership takes the
--- one after.)
+-- The tuning garage (client/BizGarage) the next lot along, the same size, and the dealership
+-- (client/BizDealer) the one after.
 local LOTS: { Lot } = {
 	{ id = "wash", u = 296, along = 40, deep = 20 },
 	{ id = "garage", u = 384, along = 40, deep = 20 },
+	{ id = "dealer", u = 472, along = 40, deep = 20 },
 }
 AutoRow.WASH_SX, AutoRow.WASH_SZ = 2, 2 -- CarSpa's sx, sz for the wash lot
 

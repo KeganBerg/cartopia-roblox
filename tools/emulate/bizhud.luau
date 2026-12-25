@@ -9,7 +9,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
-local Instance, Vector2, UDim2 = roblox.Instance, roblox.Vector2, roblox.UDim2
+local Instance, Vector2, UDim2, Color3 = roblox.Instance, roblox.Vector2, roblox.UDim2, roblox.Color3
 local Emu = require("./roblox")
 local Gui = require("./gui")
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
@@ -70,8 +70,21 @@ local CASES = {
 	garagewait = { view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 0, served = 3, earned = 4900 } } },
 	garagebolt = { bolt = "rims", view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
 	garagefit = { bolt4 = true, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	dealer = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, shift = { kind = "dealer", waiting = 2, order = { "hyper" }, served = 3, earned = 14800 } } },
+	dealerdrive = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "hyper", leg = 1, done = false }, shift = { kind = "dealer", waiting = 2, order = { "hyper" }, served = 3, earned = 14800 } } },
+	dealerback = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "hellcat", leg = 2, done = false }, shift = { kind = "dealer", waiting = 1, order = { "hellcat" }, served = 3, earned = 14800 } } },
+	list6 = { menu = true, level = 35, scroll = true, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	leasegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { cart = shop() } } },
 	managegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) } } },
+	goals = { menu = true, level = 35, arg = { view = "goals" }, view = { owned = { cart = shop(), cafe = shop({ name = "Bean There", color = 6, stars = 5 }), wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, served = 840, taken = 612000, ms = 1 + 2 + 4 } },
+	goals0 = { menu = true, level = 2, arg = { view = "goals" }, view = { owned = {}, served = 0, taken = 0, ms = 0 } },
+	msfirst = { ms = "first", view = { owned = {} } },
+	ms250 = { ms = "taken250", view = { owned = {} } },
+	msfive = { ms = "fivestar", view = { owned = {} } },
+	mstycoon = { ms = "tycoon", view = { owned = {} } },
+	msmagnate = { ms = "magnate", view = { owned = {} } },
+	topboard = { board = true, view = { owned = {} } },
+	topboard0 = { board = true, empty = true, view = { owned = {} } },
 	list5 = { menu = true, level = 25, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
@@ -102,12 +115,41 @@ for case, c in CASES do
 		pcall(function()
 			store.useGame.setState({ level = c.level or 9 })
 		end)
-		if c.run then
+		if c.ms then
+			Business._view = c.view
+			local Pop = emu.require(client.Popups.Business)
+			Pop.milestoneCard(ctx, c.ms, function() end)
+		elseif c.board then
+			-- The TOP BUSINESS board's face, flat on the screen at its canvas size.
+			local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia") or Instance.new("Folder")
+			rem.Name = "Cartopia"
+			rem.Parent = game:GetService("ReplicatedStorage")
+			local rows = { { n = "TurboTessa", c = 412800 }, { n = "kbergy", c = 288150 }, { n = "NoodleKing_77", c = 201400 }, { n = "Mo", c = 96300 }, { n = "SpeedyShopkeeperXL", c = 41250 }, { n = "bean", c = 9800 } }
+			rem:SetAttribute("BizBoard", if c.empty then "[]" else serde.encode("json", rows))
+			local holder = Instance.new("Folder")
+			local m = Business._depot(holder, nil)
+			Business._writeTopBoard()
+			local face = m:FindFirstChild("TopBoard") :: any
+			local sg = face and face:FindFirstChild("TopRows")
+			local board = Ui.new("Frame", { Name = "Board", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 540), BackgroundColor3 = Color3.fromHex("#14284a"), Parent = root })
+			if sg then
+				for _, ch in sg:GetChildren() do
+					ch.Parent = board
+				end
+			end
+		elseif c.run then
 			Business._view = c.view
 			Business._runCard(c.run)
 		elseif c.menu then
 			Business._view = c.view
 			Panel.open(ctx, c.arg)
+			if c.scroll then
+				-- (Scrolled to its far end: the last cards.)
+				local row = root:FindFirstChild("Row", true) :: ScrollingFrame?
+				if row then
+					row.CanvasPosition = Vector2.new(row.CanvasSize.X.Offset - 820, 0)
+				end
+			end
 		else
 			Business._view = nil
 			Business._preview(ctx, c.view, c.picks)

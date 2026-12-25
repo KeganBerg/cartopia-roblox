@@ -210,55 +210,139 @@ end
 -- ---- Last Chance Gas -------------------------------------------------------------------------
 
 -- Its frame: the mini mart's glass middle (u, v), facing the road (+z in = away from it).
-Town.GAS = { u = -96, v = 9432, w = 30, canopyU = -52, canopyHalfV = 26, canopyHalfU = 18 }
+Town.GAS = { u = -92, v = 9433, w = 44, canopyU = -50, canopyHalfV = 28, canopyHalfU = 18 }
 -- The forecourt: from the road's verge to the mini mart, along the road this far.
 local GAS_V0, GAS_V1 = 9384, 9482
+local GAS_RED, GAS_CREAM, GAS_SUN, GAS_DARK = "#c8372d", "#fff3c4", "#ffc23a", "#2b2f33"
+
+-- Last Chance Gas's sign: a setting sun, its lower half cut by three stripes, on a disc, in a
+-- plane facing -z (s = -1) or +z (s = 1) at (a, y, b), r across. `bg` is the colour behind it.
+local function sunsetLogo(out: { Piece }, a: number, y: number, b: number, r: number, s: number, bg: string)
+	box(out, "LogoRing", "Cylinder", a, y, b, 0.2, r * 2.3, r * 2.3, GAS_CREAM, "SmoothPlastic", { lod = "near", ry = HALF_PI })
+	box(out, "LogoBack", "Cylinder", a, y, b + s * 0.06, 0.2, r * 2.05, r * 2.05, bg, "SmoothPlastic", { lod = "near", ry = HALF_PI })
+	box(out, "LogoSun", "Cylinder", a, y + r * 0.12, b + s * 0.12, 0.2, r * 1.5, r * 1.5, GAS_SUN, "Neon", { lod = "near", ry = HALF_PI, glow = true })
+	for k, h in { 0.12, 0.42, 0.68 } do
+		local cut = 0.12 + 0.07 * k
+		box(out, "LogoStripe", "Block", a, y - r * h, b + s * 0.2, r * 1.7, r * cut, 0.1, bg, "SmoothPlastic", { lod = "fine" })
+	end
+end
+
+-- A pump at (a, b) on an island whose top is y0: a white cabinet with a red skirt, the grey head
+-- with its screen, card reader, keypad and grade buttons both sides, a lit red top with the name
+-- and the pump's number on it, a nozzle holstered on each face and its hose looping to the ground.
+local function gasPump(out: { Piece }, a: number, y0: number, b: number, num: number)
+	box(out, "PumpPlinth", "Block", a, y0 + 0.25, b, 4.2, 0.5, 2.8, "#8e8a84", "Concrete", { lod = "near" })
+	box(out, "Pump", "Block", a, y0 + 2.2, b, 3.6, 3.4, 2.2, "#f4f4f4", "Metal", { lod = "both", solid = true })
+	box(out, "PumpSkirt", "Block", a, y0 + 0.85, b, 3.7, 0.7, 2.3, GAS_RED, "Metal", { lod = "near" })
+	box(out, "PumpHead", "Block", a, y0 + 5.5, b, 3.5, 3.2, 2, "#e3e6e9", "Metal", { lod = "both", solid = true })
+	box(out, "PumpTop", "Block", a, y0 + 7.65, b, 3.9, 1.1, 2.5, GAS_RED, "SmoothPlastic", { lod = "both" })
+	box(out, "PumpTopLight", "Block", a, y0 + 7.0, b, 3.8, 0.2, 2.45, GAS_CREAM, "Neon", { lod = "fine" })
+	box(out, "PumpTopCap", "Block", a, y0 + 8.25, b, 4, 0.12, 2.6, "#f4f4f4", "Metal", { lod = "fine" })
+	-- Its number, standing on its top, read from both lanes.
+	box(out, "PumpNumber", "Block", a, y0 + 9.0, b, 1.3, 1.3, 0.3, GAS_SUN, "SmoothPlastic", { lod = "near", text = tostring(num), tc = "#4a2d1a", font = "LuckiestGuy", noFrame = true })
+	box(out, "PumpNumber", "Block", a, y0 + 9.0, b, 1.3, 1.3, 0.3, GAS_SUN, "SmoothPlastic", { lod = "near", text = tostring(num), tc = "#4a2d1a", font = "LuckiestGuy", noFrame = true, ry = math.pi })
+	for _, s in { -1, 1 } do
+		local f = b + s * 1.0
+		local ry = if s < 0 then nil else math.pi
+		box(out, "PumpName", "Block", a, y0 + 7.65, b + s * 1.27, 3.4, 0.7, 0.06, GAS_RED, "SmoothPlastic", { lod = "fine", text = "LAST CHANCE", tc = GAS_CREAM, font = "LuckiestGuy", noFrame = true, ry = ry })
+		box(out, "PumpBezel", "Block", a, y0 + 6.0, f + s * 0.04, 2.6, 1.6, 0.08, "#1b1d1f", "SmoothPlastic", { lod = "near" })
+		box(out, "PumpScreen", "Block", a, y0 + 6.0, f + s * 0.09, 2.2, 1.15, 0.04, "#1f4d39", "Neon", { lod = "near", text = "FILL UP", tc = "#b6ffc8", font = "LuckiestGuy", noFrame = true, glow = true, ry = ry })
+		box(out, "CardReader", "Block", a - 0.9, y0 + 4.5, f + s * 0.12, 0.9, 1, 0.24, GAS_DARK, "Metal", { lod = "fine" })
+		box(out, "CardSlot", "Block", a - 0.9, y0 + 4.75, f + s * 0.25, 0.6, 0.08, 0.04, "#7cff9c", "Neon", { lod = "fine" })
+		box(out, "Keypad", "Block", a + 0.45, y0 + 4.5, f + s * 0.06, 1, 1, 0.12, "#c9ced3", "DiamondPlate", { lod = "fine" })
+		for k, c in { "#fdd835", "#43a047", "#e53935" } do
+			box(out, "GradeButton", "Block", a - 1.2 + k * 0.6, y0 + 3.2, f + s * 0.12, 0.5, 0.5, 0.14, c, "SmoothPlastic", { lod = "fine" })
+		end
+		box(out, "PumpBand", "Block", a, y0 + 2.4, f + s * 0.12, 3.62, 0.35, 0.04, GAS_RED, "SmoothPlastic", { lod = "fine" })
+		box(out, "PumpGrade", "Block", a, y0 + 1.75, f + s * 0.12, 2.6, 0.7, 0.04, "#ffffff", "SmoothPlastic", { lod = "fine", text = "UNLEADED", tc = GAS_RED, font = "LuckiestGuy", noFrame = true, ry = ry })
+		-- The holster on its corner, the nozzle in it, its hose down to a loop and back to the base.
+		local ha = a + 1.45
+		box(out, "Holster", "Block", ha, y0 + 4.4, f + s * 0.25, 0.55, 1.3, 0.4, "#1b1d1f", "Metal", { lod = "fine" })
+		box(out, "NozzleGrip", "Block", ha, y0 + 4.7, f + s * 0.55, 0.38, 1.1, 0.42, "#1b1d1f", "Rubber", { lod = "near" })
+		rod(out, "NozzleSpout", { ha, y0 + 5.15, f + s * 0.7 }, { ha, y0 + 4.55, f + s * 1.25 }, 0.18, "#b8bdc2", "Metal", { lod = "fine" })
+		rod(out, "PumpHose", { ha, y0 + 4.15, f + s * 0.6 }, { ha + 0.35, y0 + 1.1, f + s * 1.15 }, 0.24, "#1b1d1f", "Rubber", { lod = "fine" })
+		rod(out, "PumpHose", { ha + 0.35, y0 + 1.1, f + s * 1.15 }, { ha + 0.3, y0 + 3.4, f + s * 0.12 }, 0.24, "#1b1d1f", "Rubber", { lod = "fine" })
+	end
+end
 
 local function gasPieces(): { Piece }
 	local out: { Piece } = {}
 	local G = Town.GAS
-	-- In the mini mart's frame: a across (along the road, -v), b in from its glass (away from the
-	-- road, -u), y up from the forecourt's top.
+	-- In the mini mart's frame: a across (along the road), b in from its glass (away from the road,
+	-- -u), y up from its floor (the forecourt's top is FY).
 	local W = G.w
-	local y0 = 0
+	local FY = -0.4
 	local function put(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
 		return box(out, n, s, a, y, b, w, h, d, c, m, extra)
 	end
 	local H = 16.4
-	local wall, trim, red = "#e9dcc4", "#ffffff", "#c8372d"
+	local wall, trim, red = "#e9dcc4", "#ffffff", GAS_RED
+	local stone = "#c9a27a"
 	local D2 = DEPTH / 2
-	-- The mini mart: adobe-plastered walls, its glass front, a red band and the sign over the door.
+	local g0, g1 = 3.5, W / 2 - 1.4
+	-- The mini mart: adobe-plastered walls, its glass front on a sandstone base, a red fascia with
+	-- the sign and the sunset, a parapet cap, lamps over the sign.
 	for _, sx in { -1, 1 } do
 		put("MartWall", "Block", sx * (W / 2 + 0.5), H / 2 + 1, DEPTH / 2 + 0.3, 1, H + 2, DEPTH + 1.4, wall, "Plaster", { lod = "both", solid = true })
+		put("WallBase", "Block", sx * (W / 2 + 0.55), 1.1, DEPTH / 2 + 0.3, 1.2, 2.2, DEPTH + 1.5, stone, "Sandstone", { lod = "near" })
 		put("Pilaster", "Block", sx * (W / 2 - 0.7), H / 2, -0.3, 1.4, H, 1, red, "Plaster", { lod = "both", solid = true })
-		local g0, g1 = 3.5, W / 2 - 1.4
-		put("Riser", "Block", sx * (g0 + g1) / 2, 1.1, -0.2, g1 - g0, 2.2, 0.6, red, "Plaster", { lod = "near", solid = true })
-		put("ShopGlass", "Block", sx * (g0 + g1) / 2, 7.2, -0.1, g1 - g0, 10, 0.3, "#a9d7e6", "Glass", { lod = "both", t = 0.55, solid = true })
-		put("Mullion", "Block", sx * (g0 + g1) / 2, 7.2, -0.25, 0.35, 10, 0.4, "#5b5b5b", "Metal", { lod = "near" })
-		put("GlassHead", "Block", sx * (g0 + g1) / 2, 12.35, -0.3, g1 - g0, 0.5, 0.6, "#5b5b5b", "Metal", { lod = "near" })
-		put("DoorPost", "Block", sx * 3.2, 6, -0.3, 0.5, 12, 0.8, "#5b5b5b", "Metal", { lod = "near" })
-		-- Posters in the windows.
-		put("WindowPoster", "Block", sx * (g1 - 2.4), 8.4, -0.32, 3, 3.8, 0.06, if sx < 0 then "#fdd835" else "#4fc3f7", "SmoothPlastic", { lod = "fine", text = if sx < 0 then "ICE" else "COLD POP", tc = "#c8372d", font = "LuckiestGuy" })
+		put("PilasterBase", "Block", sx * (W / 2 - 0.7), 1.1, -0.35, 1.6, 2.2, 1.2, stone, "Sandstone", { lod = "near" })
+		put("Riser", "Block", sx * (g0 + g1) / 2, 1.1, -0.2, g1 - g0, 2.2, 0.6, stone, "Sandstone", { lod = "near", solid = true })
+		put("RiserCap", "Block", sx * (g0 + g1) / 2, 2.3, -0.3, g1 - g0, 0.25, 0.9, "#e0c9a6", "Sandstone", { lod = "fine" })
+		put("ShopGlass", "Block", sx * (g0 + g1) / 2, 7.3, -0.1, g1 - g0, 9.8, 0.3, "#cfeef7", "Glass", { lod = "both", t = 0.7, solid = true })
+		for k = 1, 2 do
+			put("Mullion", "Block", sx * (g0 + k * (g1 - g0) / 3), 7.3, -0.25, 0.35, 9.8, 0.4, "#4a4f55", "Metal", { lod = "near" })
+		end
+		put("GlassHead", "Block", sx * (g0 + g1) / 2, 12.35, -0.3, g1 - g0, 0.5, 0.6, "#4a4f55", "Metal", { lod = "near" })
+		put("DoorPost", "Block", sx * 3.2, 6, -0.3, 0.5, 12, 0.8, "#4a4f55", "Metal", { lod = "near" })
+		-- The sliding glass doors, open, each slid back over the window beside it, a pull bar on each.
+		put("DoorLeaf", "Block", sx * 4.9, 6, -0.45, 2.9, 11.4, 0.16, "#cfeef7", "Glass", { lod = "near", t = 0.6 })
+		put("DoorLeafEdge", "Block", sx * 3.55, 6, -0.45, 0.2, 11.4, 0.22, "#4a4f55", "Metal", { lod = "fine" })
+		put("PullBar", "Block", sx * 3.9, 5, -0.68, 0.2, 2.4, 0.2, "#b8bdc2", "Metal", { lod = "fine" })
+		-- The striped awning over each window: canvas strips on a slope, their scalloped valance.
+		local n = math.floor((g1 - g0) / 2)
+		local sw = (g1 - g0) / n
+		for k = 0, n - 1 do
+			local a = sx * (g0 + (k + 0.5) * sw)
+			local c = if k % 2 == 0 then red else GAS_CREAM
+			span(out, "Awning", "Block", { a, 12.9, -0.6 }, { a, 11.1, -5.1 }, sw + 0.02, 0.2, c, "Fabric", { lod = if k % 2 == 0 then "both" else "near" })
+			put("AwningValance", "Block", a, 10.6, -5.15, sw, 1, 0.12, c, "Fabric", { lod = "fine" })
+		end
+		for _, e in { g0, g1 } do
+			rod(out, "AwningArm", { sx * e, 9.2, -0.4 }, { sx * e, 11.1, -5 }, 0.2, "#4a4f55", "Metal", { lod = "fine" })
+		end
+		-- Posters in the windows, under the awning.
+		put("WindowPoster", "Block", sx * (g1 - 3), 6.6, -0.32, 3.4, 4, 0.06, if sx < 0 then "#fdd835" else "#4fc3f7", "SmoothPlastic", { lod = "fine", text = if sx < 0 then "ICE" else "COLD POP", tc = red, font = "LuckiestGuy" })
 	end
 	put("MartBack", "Block", 0, H / 2 + 1, DEPTH + 0.5, W + 2, H + 2, 1, wall, "Plaster", { lod = "both", solid = true })
-	put("Transom", "Block", 0, 11.2, -0.1, 6, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
-	put("DoorHead", "Block", 0, 12.35, -0.3, 6.9, 0.5, 0.6, "#5b5b5b", "Metal", { lod = "near" })
+	put("Transom", "Block", 0, 11.2, -0.1, 6, 2, 0.3, "#cfeef7", "Glass", { lod = "near", t = 0.6 })
+	put("DoorHead", "Block", 0, 12.35, -0.3, 6.9, 0.5, 0.6, "#4a4f55", "Metal", { lod = "near" })
 	put("Fascia", "Block", 0, 14.6, -0.3, W + 2.4, 3.6, 1, red, "Plaster", { lod = "both", solid = true })
 	put("FasciaBand", "Block", 0, 12.9, -0.85, W + 2.2, 0.4, 0.2, trim, "SmoothPlastic", { lod = "near" })
+	put("FasciaBand", "Block", 0, 16.3, -0.85, W + 2.2, 0.3, 0.2, GAS_SUN, "SmoothPlastic", { lod = "near" })
 	put("Parapet", "Block", 0, H + 1.6, -0.2, W + 2.4, 1.2, 1.2, wall, "Plaster", { lod = "both" })
+	put("ParapetCap", "Block", 0, H + 2.3, -0.2, W + 2.8, 0.3, 1.6, "#e0c9a6", "Sandstone", { lod = "near" })
 	put("Roof", "Block", 0, H + 0.6, DEPTH / 2, W + 1.6, 0.8, DEPTH + 1, "#8f8577", "Concrete", { lod = "both", solid = true })
-	put("ShopSign", "Block", 0, 14.6, -0.95, math.min(W - 4, 22), 2.8, 0.3, "#fff6e0", "SmoothPlastic", { lod = "near", text = "MINI MART", tc = "#c8372d", font = "LuckiestGuy", glow = true })
+	put("ShopSign", "Block", 3, 14.6, -0.95, 20, 2.8, 0.3, "#fff6e0", "SmoothPlastic", { lod = "near", text = "MINI MART", tc = red, font = "LuckiestGuy", glow = true })
+	sunsetLogo(out, -12, 14.6, -0.85, 1.25, -1, red)
+	for _, a in { -12, -3, 9 } do
+		rod(out, "LampArm", { a, 17.2, -0.8 }, { a, 17.9, -2.4 }, 0.2, "#2b2f33", "Metal", { lod = "fine" })
+		box(out, "LampShade", "Cylinder", a, 17.6, -2.6, 0.7, 1.4, 1.4, red, "Metal", { lod = "fine", rz = HALF_PI })
+		box(out, "LampBulb", "Ball", a, 17.2, -2.6, 0.6, 0.6, 0.6, "#fff1cc", "Neon", { lod = "fine" })
+	end
 	-- On the roof: an air conditioner and a vent.
 	put("AirCon", "Block", -W / 4, H + 2.2, DEPTH * 0.6, 4, 2.4, 3, "#bdbdbd", "Metal", { lod = "near" })
 	put("AirConGrille", "Block", -W / 4, H + 2.2, DEPTH * 0.6 - 1.55, 3.4, 1.8, 0.1, "#757575", "DiamondPlate", { lod = "fine" })
 	post(out, "RoofVent", W / 4, H + 1, DEPTH * 0.7, 1.6, 1, "#9e9e9e", "Metal", { lod = "fine" })
-	-- A step down from the door to the forecourt (its top 0.4 under the floor).
-	put("MartStoop", "Block", 0, -0.2, -2, W + 2, 0.4, 4, "#d9d2c3", "Concrete", { lod = "near", solid = true })
+	-- A step down from the door to the forecourt (its top 0.4 over the forecourt), a mat at the door.
+	put("MartStoop", "Block", 0, -0.2, -2, W + 2, 0.4, 4, "#ddd6c7", "Concrete", { lod = "near", solid = true })
+	put("StoopEdge", "Block", 0, 0.02, -3.85, W + 2, 0.04, 0.3, "#fdd835", "Concrete", { lod = "fine" })
+	put("DoorMat", "Block", 0, 0.03, -1.4, 5, 0.06, 2.4, "#3b3f45", "Fabric", { lod = "fine" })
 	-- The side the road comes from: a painted advert across the wall.
-	put("WallAd", "Block", -(W / 2 + 1.1), 10, D2, 0.2, 5.6, 20, "#c8372d", "SmoothPlastic", { lod = "near" })
-	put("WallAdWords", "Block", -(W / 2 + 1.25), 10.4, D2, 18.4, 3.2, 0.1, "#c8372d", "SmoothPlastic", { lod = "near", ry = HALF_PI, text = "COLD POP AND ICE", tc = "#fff3c4", font = "LuckiestGuy", noFrame = true })
-	put("WallAdStripe", "Block", -(W / 2 + 1.2), 7.7, D2, 0.1, 0.5, 20, "#fff3c4", "SmoothPlastic", { lod = "fine" })
-	-- Round the back: a steel door with its lamp, a dumpster, gas cylinders in a cage, a pipe.
+	put("WallAd", "Block", -(W / 2 + 1.1), 10, D2, 0.2, 5.6, 20, red, "SmoothPlastic", { lod = "near" })
+	put("WallAdWords", "Block", -(W / 2 + 1.25), 10.4, D2, 18.4, 3.2, 0.1, red, "SmoothPlastic", { lod = "near", ry = HALF_PI, text = "COLD POP AND ICE", tc = GAS_CREAM, font = "LuckiestGuy", noFrame = true })
+	put("WallAdStripe", "Block", -(W / 2 + 1.2), 7.7, D2, 0.1, 0.5, 20, GAS_CREAM, "SmoothPlastic", { lod = "fine" })
+	-- Round the back: a steel door with its lamp, a dumpster, gas cylinders in a cage, vent pipes.
 	put("BackDoor", "Block", W / 4, 3.8, DEPTH + 1.05, 3.6, 7.6, 0.2, "#7d858c", "Metal", { lod = "near" })
 	put("BackLamp", "Block", W / 4, 8.6, DEPTH + 1.3, 1, 0.8, 0.6, "#ffe9b0", "SmoothPlastic", { lod = "fine", lamp = "#ffd27a" })
 	put("Dumpster", "Block", -W / 4, 2, DEPTH + 4, 7, 4.6, 4, "#2e6b3a", "Metal", { lod = "near", solid = true })
@@ -270,20 +354,39 @@ local function gasPieces(): { Piece }
 	for k = 0, 2 do
 		post(out, "GasBottle", W / 2 - 4.3 + k * 1.3, -0.4, DEPTH + 3, 4, 1.1, "#e8eef2", "Metal", { lod = "fine" })
 	end
-	rod(out, "WallPipe", { W / 2 + 1, 0, DEPTH - 4 }, { W / 2 + 1, H + 1, DEPTH - 4 }, 0.5, "#8d8d86", "Metal", { lod = "fine" })
-	-- A payphone on the wall by the door.
-	put("PhoneBox", "Block", -W / 2 + 6.4, 5.4, -0.55, 1.6, 2.4, 0.5, "#1e5fa8", "Metal", { lod = "near" })
-	put("PhoneHood", "Block", -W / 2 + 6.4, 7.2, -0.9, 2.6, 0.4, 1.4, "#1e5fa8", "Metal", { lod = "fine" })
-	put("PhoneSet", "Block", -W / 2 + 6.4, 5.6, -0.86, 0.5, 1.4, 0.2, "#1a1a1a", "SmoothPlastic", { lod = "fine" })
-	-- Out front: an ice chest, a rack of oil cans, a stack of tyres, an air pump, a bin.
-	local fy = y0
-	put("IceChest", "Block", -W / 2 + 3, fy + 2, -2.4, 4.4, 4, 2.6, "#f4f6f8", "Metal", { lod = "near", solid = true })
-	put("IceLabel", "Block", -W / 2 + 3, fy + 2.6, -3.75, 3.6, 1.4, 0.06, "#29b6f6", "SmoothPlastic", { lod = "near", text = "ICE", tc = "#ffffff", font = "LuckiestGuy" })
-	put("IceLid", "Block", -W / 2 + 3, fy + 4.1, -2.4, 4.6, 0.3, 2.8, "#d7dde2", "Metal", { lod = "fine" })
+	for k = 0, 1 do
+		rod(out, "VentPipe", { W / 2 + 1.1, 0, DEPTH - 4 - k * 1.4 }, { W / 2 + 1.1, H + 4 + k, DEPTH - 4 - k * 1.4 }, 0.5, "#8d8d86", "Metal", { lod = "fine" })
+		box(out, "VentCap", "Cylinder", W / 2 + 1.1, H + 4.2 + k, DEPTH - 4 - k * 1.4, 0.4, 0.9, 0.9, "#6d6d68", "Metal", { lod = "fine", rz = HALF_PI })
+	end
+	-- A payphone on the wall by the door, a bench, a newspaper box.
+	put("PhoneBox", "Block", -14, 5.4, -0.55, 1.6, 2.4, 0.5, "#1e5fa8", "Metal", { lod = "near" })
+	put("PhoneHood", "Block", -14, 7.2, -0.9, 2.6, 0.4, 1.4, "#1e5fa8", "Metal", { lod = "fine" })
+	put("PhoneSet", "Block", -14, 5.6, -0.86, 0.5, 1.4, 0.2, "#1a1a1a", "SmoothPlastic", { lod = "fine" })
+	for k = 0, 2 do
+		put("BenchSlat", "Block", -10, 1.7, -2.2 - k * 0.55, 6, 0.2, 0.45, "#8b6a45", "Wood", { lod = if k == 1 then "near" else "fine" })
+	end
+	put("BenchBack", "Block", -10, 2.9, -1.45, 6, 1.2, 0.2, "#8b6a45", "Wood", { lod = "fine" })
+	for _, e in { -2.6, 2.6 } do
+		put("BenchUpright", "Block", -10 + e, 2.5, -1.45, 0.3, 2, 0.3, "#2b2f33", "Metal", { lod = "fine" })
+	end
+	for _, e in { -2.6, 2.6 } do
+		put("BenchLeg", "Block", -10 + e, 0.8, -2.2, 0.3, 1.6, 1.8, "#2b2f33", "Metal", { lod = "fine" })
+	end
+	put("NewsBox", "Block", 8.5, 1.9, -2.6, 2, 3.8, 1.8, "#1e5fa8", "Metal", { lod = "near", solid = true })
+	put("NewsWindow", "Block", 8.5, 2.6, -3.52, 1.5, 1.2, 0.06, "#e9eef2", "Glass", { lod = "fine", text = "DESERT NEWS", tc = "#1b1d1f", font = "LuckiestGuy", noFrame = true })
+	-- Out front: the ice merchandiser, a rack of oil cans, a stack of tyres, an air pump, a planter.
+	local fy = 0
+	put("IceChest", "Block", -W / 2 + 3.4, fy + 2.3, -2.2, 5.2, 4.6, 2.8, "#f4f6f8", "Metal", { lod = "near", solid = true })
+	put("IceSplit", "Block", -W / 2 + 3.4, fy + 2.3, -3.62, 0.08, 4.2, 0.04, "#aab2b9", "Metal", { lod = "fine" })
+	for _, e in { -0.5, 0.5 } do
+		put("IceHandle", "Block", -W / 2 + 3.4 + e, fy + 2.4, -3.68, 0.15, 1.2, 0.1, "#8a939b", "Metal", { lod = "fine" })
+	end
+	put("IceLabel", "Block", -W / 2 + 3.4, fy + 3.8, -3.65, 4.4, 1.2, 0.06, "#29b6f6", "SmoothPlastic", { lod = "near", text = "ICE", tc = "#ffffff", font = "LuckiestGuy" })
+	put("IceLid", "Block", -W / 2 + 3.4, fy + 4.75, -2.2, 5.4, 0.3, 3, "#d7dde2", "Metal", { lod = "fine" })
 	put("CanRack", "Block", W / 2 - 3.6, fy + 2.4, -1.6, 4, 4.8, 1.4, "#3a3a3a", "Metal", { lod = "near", solid = true })
 	for row = 0, 2 do
 		for k = 0, 3 do
-			put("OilCan", "Block", W / 2 - 5 + k * 0.95, fy + 0.9 + row * 1.55, -2.3, 0.7, 1.1, 0.4, ({ "#fdd835", "#1e88e5", "#c8372d" })[row + 1], "SmoothPlastic", { lod = "fine" })
+			put("OilCan", "Block", W / 2 - 5 + k * 0.95, fy + 0.9 + row * 1.55, -2.3, 0.7, 1.1, 0.4, ({ "#fdd835", "#1e88e5", red })[row + 1], "SmoothPlastic", { lod = "fine" })
 		end
 	end
 	for k = 0, 3 do
@@ -293,6 +396,35 @@ local function gasPieces(): { Piece }
 	put("AirPumpTop", "Block", -W / 2 - 3, fy + 4.7, -3, 1.9, 0.6, 1.5, "#ffffff", "Metal", { lod = "fine" })
 	put("AirLabel", "Block", -W / 2 - 3, fy + 3.2, -3.65, 1.2, 1.2, 0.06, "#ffffff", "SmoothPlastic", { lod = "fine", text = "AIR", tc = "#2e7d32", font = "LuckiestGuy", noFrame = true })
 	rod(out, "AirHose", { -W / 2 - 3, fy + 2, -3.7 }, { -W / 2 - 2.2, fy + 0.4, -4.6 }, 0.25, "#1e1e1e", "Rubber", { lod = "fine" })
+	put("Planter", "Block", W / 2 + 3, FY + 1.2, -2.6, 3.4, 2.4, 3.4, stone, "Sandstone", { lod = "near", solid = true })
+	put("PlanterSoil", "Block", W / 2 + 3, FY + 2.42, -2.6, 2.8, 0.1, 2.8, "#8a5a3a", "Sand", { lod = "fine" })
+	Town.barrelCactus(out, W / 2 + 3, FY + 2.4, -2.6, 4)
+	-- Painted on the forecourt: two parking bays each side of the door, their wheel stops, the
+	-- concrete's joints, a drain, the buried tanks' fill caps.
+	for _, sx in { -1, 1 } do
+		for k = 0, 2 do
+			put("BayLine", "Block", sx * (6 + k * 10), FY + 0.02, -12, 0.35, 0.04, 14, "#f4f1ea", "SmoothPlastic", { lod = "near" })
+		end
+		for k = 0, 1 do
+			put("WheelStop", "Block", sx * (11 + k * 10), FY + 0.3, -6.4, 6, 0.6, 0.9, "#fdd835", "Concrete", { lod = "near" })
+		end
+	end
+	for _, b in { -20, -38, -56 } do
+		put("Joint", "Block", 0, FY + 0.01, b, 96, 0.03, 0.25, "#a9a294", "SmoothPlastic", { lod = "fine" })
+	end
+	for _, a in { -32, -16, 16, 32 } do
+		put("Joint", "Block", a, FY + 0.01, -46.5, 0.25, 0.03, 53, "#a9a294", "SmoothPlastic", { lod = "fine" })
+	end
+	put("Drain", "Block", 0, FY + 0.02, -21.5, 4, 0.05, 1.4, "#3a3f45", "DiamondPlate", { lod = "fine" })
+	for k = 0, 3 do
+		local a, b = 38 + (k % 2) * 3, -10 - math.floor(k / 2) * 3
+		put("TankRim", "Cylinder", a, FY + 0.03, b, 0.06, 2, 2, ({ "#fdd835", "#43a047", "#e53935", "#1e88e5" })[k + 1], "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+		put("TankCap", "Cylinder", a, FY + 0.06, b, 0.08, 1.5, 1.5, "#8a939b", "DiamondPlate", { lod = "fine", rz = HALF_PI })
+	end
+	-- Kerbs down the forecourt's two sides.
+	for _, sx in { -1, 1 } do
+		put("ForecourtKerb", "Block", sx * 49.4, FY + 0.3, -36, 0.8, 0.6, 72, "#e2dccf", "Concrete", { lod = "near" })
+	end
 	return out
 end
 
@@ -303,73 +435,121 @@ local function canopyPieces(): { Piece }
 	local G = Town.GAS
 	local HV, HU = G.canopyHalfV, G.canopyHalfU
 	local top = 17
-	local red, white = "#c8372d", "#ffffff"
-	-- Four steel columns on plinths, the canopy's deck, its striped fascia all round, lights under it.
-	for _, a in { -HV + 4, HV - 4 } do
+	local red, white = GAS_RED, "#ffffff"
+	-- Four steel columns on plinths: red-clad at the foot, a yellow guard round each plinth.
+	for _, a in { -HV + 5, HV - 5 } do
 		for _, b in { -HU + 4, HU - 4 } do
-			box(out, "CanopyPlinth", "Block", a, 0.6, b, 2, 1.2, 2, "#d9d4c8", "Concrete", { lod = "near", solid = true })
-			box(out, "CanopyColumn", "Block", a, top / 2, b, 1.2, top, 1.2, "#f2f2f2", "Metal", { lod = "both", solid = true })
+			box(out, "CanopyPlinth", "Block", a, 0.6, b, 2.6, 1.2, 2.6, "#d9d4c8", "Concrete", { lod = "near", solid = true })
+			box(out, "PlinthBand", "Block", a, 0.9, b, 2.7, 0.4, 2.7, "#fdd835", "SmoothPlastic", { lod = "fine" })
+			box(out, "CanopyColumn", "Block", a, top / 2, b, 1.6, top, 1.6, "#f2f2f2", "Metal", { lod = "both", solid = true })
+			box(out, "ColumnClad", "Block", a, 2.8, b, 1.8, 3.2, 1.8, red, "Metal", { lod = "near" })
+			box(out, "ColumnBand", "Block", a, 4.5, b, 1.85, 0.25, 1.85, white, "Metal", { lod = "fine" })
 		end
 	end
-	box(out, "CanopyDeck", "Block", 0, top + 0.6, 0, HV * 2, 1.2, HU * 2, "#efefef", "Metal", { lod = "both", solid = true })
+	-- The deck, its fascia all round: a white cap, the red band, a yellow line under it.
+	box(out, "CanopyDeck", "Block", 0, top + 0.8, 0, HV * 2, 1.6, HU * 2, "#efefef", "Metal", { lod = "both", solid = true })
 	for _, e in { -1, 1 } do
-		box(out, "CanopyFascia", "Block", 0, top + 1.6, e * (HU + 0.35), HV * 2 + 1.4, 3.2, 0.7, red, "SmoothPlastic", { lod = "both" })
-		box(out, "CanopyStripe", "Block", 0, top + 0.5, e * (HU + 0.75), HV * 2 + 1.5, 0.5, 0.15, white, "SmoothPlastic", { lod = "near" })
-		box(out, "CanopyFascia", "Block", e * (HV + 0.35), top + 1.6, 0, 0.7, 3.2, HU * 2, red, "SmoothPlastic", { lod = "both" })
-		box(out, "CanopyStripe", "Block", e * (HV + 0.75), top + 0.5, 0, 0.15, 0.5, HU * 2 + 0.1, white, "SmoothPlastic", { lod = "near" })
+		box(out, "CanopyFascia", "Block", 0, top + 1.8, e * (HU + 0.35), HV * 2 + 1.4, 3.6, 0.7, red, "SmoothPlastic", { lod = "both" })
+		box(out, "FasciaCap", "Block", 0, top + 3.75, e * (HU + 0.35), HV * 2 + 1.6, 0.3, 0.9, white, "SmoothPlastic", { lod = "near" })
+		box(out, "CanopyStripe", "Block", 0, top + 0.15, e * (HU + 0.79), HV * 2 + 1.5, 0.3, 0.12, GAS_SUN, "SmoothPlastic", { lod = "near" })
+		box(out, "CanopyFascia", "Block", e * (HV + 0.35), top + 1.8, 0, 0.7, 3.6, HU * 2, red, "SmoothPlastic", { lod = "both" })
+		box(out, "FasciaCap", "Block", e * (HV + 0.35), top + 3.75, 0, 0.9, 0.3, HU * 2 + 0.2, white, "SmoothPlastic", { lod = "near" })
+		box(out, "CanopyStripe", "Block", e * (HV + 0.79), top + 0.15, 0, 0.12, 0.3, HU * 2 + 0.1, GAS_SUN, "SmoothPlastic", { lod = "near" })
 	end
-	-- Its name on the road side, and on the far side (seen from the mini mart).
-	box(out, "CanopySign", "Block", 0, top + 1.6, -HU - 0.9, 30, 2.6, 0.3, red, "SmoothPlastic", { lod = "near", text = "LAST CHANCE GAS", tc = "#fff3c4", font = "LuckiestGuy", glow = true, noFrame = true })
-	box(out, "CanopySign", "Block", 0, top + 1.6, HU + 0.9, 30, 2.6, 0.3, red, "SmoothPlastic", { lod = "near", text = "LAST CHANCE GAS", tc = "#fff3c4", font = "LuckiestGuy", glow = true, noFrame = true, ry = math.pi })
-	for _, a in { -HV / 2, 0, HV / 2 } do
-		for _, b in { -HU / 2, HU / 2 } do
-			box(out, "CanopyLight", "Block", a, top - 0.1, b, 3, 0.2, 1.4, "#fff9e6", "SmoothPlastic", { lod = "near", lamp = "#fff1cc" })
+	-- Its name and the sunset on the road side, and on the far side (seen from the mini mart).
+	for _, s in { -1, 1 } do
+		box(out, "CanopySign", "Block", 0, top + 1.8, s * (HU + 0.8), 30, 2.8, 0.2, red, "SmoothPlastic", { lod = "near", text = "LAST CHANCE GAS", tc = GAS_CREAM, font = "LuckiestGuy", glow = true, noFrame = true, ry = if s > 0 then math.pi else nil })
+		for _, a in { -HV + 4, HV - 4 } do
+			sunsetLogo(out, a, top + 1.8, s * (HU + 0.75), 1.3, s, red)
 		end
 	end
-	-- Two pump islands along the road, two pumps on each.
+	-- Under it: soffit panels' ribs, and a downlight over every lane, a few of them real lights.
+	for k = 1, math.floor(HU * 2 / 3) - 1 do
+		box(out, "SoffitRib", "Block", 0, top - 0.05, -HU + k * 3, HV * 2 - 0.2, 0.1, 0.25, "#d4d7da", "Metal", { lod = "fine" })
+	end
+	for i, a in { -HV + 9, -HV / 3 + 1, HV / 3 - 1, HV - 9 } do
+		for j, b in { -HU + 6, -4, 4, HU - 6 } do
+			box(out, "DownlightRim", "Block", a, top - 0.1, b, 2.6, 0.12, 2.6, "#8a939b", "Metal", { lod = "near" })
+			box(out, "Downlight", "Block", a, top - 0.18, b, 2, 0.06, 2, "#fffaf0", "Neon", { lod = "near", glow = true, lamp = if (i + j) % 3 == 0 then "#fff1cc" else nil })
+		end
+	end
+	-- Two pump islands along the road, two pumps on each: round-ended, the kerb striped, a guard
+	-- hoop at each end, a bin and a towel post between the pumps.
+	local num = 0
 	for _, b in { -HU / 2 + 1, HU / 2 - 1 } do
-		box(out, "PumpIsland", "Block", 0, 0.5, b, 26, 1, 4, "#d9d4c8", "Concrete", { lod = "both", solid = true })
-		box(out, "IslandKerb", "Block", 0, 0.4, b, 26.4, 0.8, 4.4, "#fdd835", "Concrete", { lod = "near" })
+		box(out, "PumpIsland", "Block", 0, 0.5, b, 26, 1, 4.4, "#d9d4c8", "Concrete", { lod = "both", solid = true })
 		for _, e in { -1, 1 } do
-			box(out, "Bollard", "Cylinder", e * 13.6, 2, b, 4, 0.9, 0.9, "#fdd835", "Metal", { lod = "near", rz = HALF_PI, solid = true })
+			box(out, "IslandEnd", "Cylinder", e * 13, 0.5, b, 1, 4.4, 4.4, "#d9d4c8", "Concrete", { lod = "near", rz = HALF_PI, solid = true })
+			box(out, "IslandEndBand", "Cylinder", e * 13, 0.4, b, 0.8, 4.6, 4.6, "#fdd835", "Concrete", { lod = "fine", rz = HALF_PI })
 		end
-		for _, a in { -6, 6 } do
-			-- A pump: its cabinet, a lit display, a red top with the price strip, nozzles both sides.
-			box(out, "Pump", "Block", a, 4.2, b, 3.4, 6.4, 2.2, "#f4f4f4", "Metal", { lod = "both", solid = true })
-			box(out, "PumpTop", "Block", a, 7.9, b, 3.6, 1.2, 2.4, "#c8372d", "SmoothPlastic", { lod = "near" })
-			box(out, "PumpBase", "Block", a, 1.3, b, 3.8, 0.6, 2.6, "#3a3a3a", "Metal", { lod = "near" })
-			for _, s in { -1, 1 } do
-				box(out, "PumpDisplay", "Block", a, 5.8, b + s * 1.13, 2.2, 1.4, 0.06, "#0f2a1a", "SmoothPlastic", { lod = "near" })
-				box(out, "PumpDigits", "Block", a, 5.8, b + s * 1.17, 1.8, 0.6, 0.04, "#7cff9c", "Neon", { lod = "fine" })
-				box(out, "PumpPanel", "Block", a, 3.6, b + s * 1.13, 2.6, 2, 0.06, "#c8372d", "SmoothPlastic", { lod = "fine" })
-				box(out, "Nozzle", "Block", a + 1.25, 4.3, b + s * 1.35, 0.5, 1.4, 0.5, "#1e1e1e", "Metal", { lod = "fine" })
-				rod(out, "PumpHose", { a + 1.25, 3.6, b + s * 1.4 }, { a + 1.9, 1.6, b + s * 1.9 }, 0.22, "#1e1e1e", "Rubber", { lod = "fine" })
+		box(out, "IslandKerb", "Block", 0, 0.4, b, 26.2, 0.8, 4.6, "#fdd835", "Concrete", { lod = "near" })
+		for _, s in { -1, 1 } do
+			for k = 0, 5 do
+				box(out, "KerbStripe", "Block", -11 + k * 4.4, 0.4, b + s * 2.31, 1.6, 0.8, 0.05, "#1b1d1f", "SmoothPlastic", { lod = "fine" })
 			end
 		end
-		-- A squeegee bucket and a bin at each island's ends.
-		box(out, "Squeegee", "Cylinder", -10, 1.8, b, 1.6, 1.3, 1.3, "#1e88e5", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
-		box(out, "IslandBin", "Cylinder", 10, 2.3, b, 2.4, 1.6, 1.6, "#5d6b74", "Metal", { lod = "near", rz = HALF_PI })
+		for _, e in { -1, 1 } do
+			for _, s in { -1, 1 } do
+				post(out, "GuardPost", e * 15.2, 0, b + s * 1.3, 3.6, 0.5, "#fdd835", "Metal", { lod = "near", solid = true })
+			end
+			rod(out, "GuardTop", { e * 15.2, 3.6, b - 1.3 }, { e * 15.2, 3.6, b + 1.3 }, 0.5, "#fdd835", "Metal", { lod = "near" })
+		end
+		for _, a in { -6, 6 } do
+			num += 1
+			gasPump(out, a, 1, b, num)
+		end
+		box(out, "IslandBin", "Cylinder", -0.9, 2.3, b, 2.6, 1.5, 1.5, "#2e6b3a", "Metal", { lod = "near", rz = HALF_PI })
+		box(out, "BinLid", "Cylinder", -0.9, 3.7, b, 0.3, 1.7, 1.7, "#24552e", "Metal", { lod = "fine", rz = HALF_PI })
+		post(out, "TowelPost", 1.1, 1, b, 3.4, 0.25, "#8a939b", "Metal", { lod = "fine" })
+		box(out, "TowelBox", "Block", 1.1, 4.6, b, 1.1, 1.3, 0.9, "#1e88e5", "SmoothPlastic", { lod = "fine" })
+		box(out, "Squeegee", "Cylinder", 1.1, 1.8, b + 1.1, 1.6, 1.2, 1.2, "#1e88e5", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+		rod(out, "SqueegeeStick", { 1.1, 1.8, b + 1.1 }, { 1.5, 4, b + 1.4 }, 0.16, "#2b2f33", "Metal", { lod = "fine" })
+		-- Oil stains on the lanes beside the pumps.
+		for _, a in { -6, 6 } do
+			for _, s in { -1, 1 } do
+				box(out, "OilStain", "Cylinder", a - 1.5, 0.02, b + s * 5, 0.04, 2.4 + (a + s + 8) % 3 * 0.5, 2.4 + (a + s + 8) % 3 * 0.5, "#6e665c", "SmoothPlastic", { lod = "fine", rz = HALF_PI, t = 0.55 })
+			end
+		end
 	end
 	return out
 end
 
--- The pylon by the road: a tall red sign on two posts, the name lit, a smaller board under it.
+-- The pylon by the road: a tall red sign on two posts on a sandstone base, the sunset on top,
+-- the name lit, what's sold on boards under it, the old joke on a board hung below.
 local function pylonPieces(): { Piece }
 	local out: { Piece } = {}
 	for _, a in { -3.4, 3.4 } do
 		box(out, "PylonPost", "Block", a, 12.8, 0, 1, 25.6, 1, "#8a8f94", "Metal", { lod = "both", solid = true })
 	end
-	box(out, "PylonFoot", "Block", 0, 0.7, 0, 10, 1.4, 2.6, "#d9d4c8", "Concrete", { lod = "near", solid = true })
-	box(out, "PylonBoard", "Block", 0, 22, 0, 13, 7, 1.2, "#c8372d", "SmoothPlastic", { lod = "both" })
-	box(out, "PylonSign", "Block", 0, 22.6, -0.7, 11.6, 3.4, 0.2, "#c8372d", "SmoothPlastic", { lod = "near", text = "LAST CHANCE", tc = "#fff3c4", font = "LuckiestGuy", glow = true, noFrame = true })
-	box(out, "PylonSign", "Block", 0, 22.6, 0.7, 11.6, 3.4, 0.2, "#c8372d", "SmoothPlastic", { lod = "near", text = "LAST CHANCE", tc = "#fff3c4", font = "LuckiestGuy", glow = true, noFrame = true, ry = math.pi })
-	box(out, "PylonGas", "Block", 0, 19.6, -0.7, 6, 1.6, 0.2, "#fff3c4", "SmoothPlastic", { lod = "near", text = "GAS", tc = "#c8372d", font = "LuckiestGuy", glow = true, noFrame = true })
-	box(out, "PylonGas", "Block", 0, 19.6, 0.7, 6, 1.6, 0.2, "#fff3c4", "SmoothPlastic", { lod = "near", text = "GAS", tc = "#c8372d", font = "LuckiestGuy", glow = true, noFrame = true, ry = math.pi })
-	box(out, "PylonRim", "Block", 0, 25.75, 0, 13.6, 0.5, 1.6, "#fff3c4", "SmoothPlastic", { lod = "near" })
-	box(out, "PylonRim", "Block", 0, 18.25, 0, 13.6, 0.5, 1.6, "#fff3c4", "SmoothPlastic", { lod = "near" })
-	-- The board under it: the joke every desert gas station tells.
-	box(out, "PylonNote", "Block", 0, 14.4, -0.4, 11, 2.6, 0.4, "#fff6e0", "Wood", { lod = "near", text = "NEXT GAS: NOWHERE", tc = "#4a2d1a", font = "LuckiestGuy" })
-	box(out, "PylonNote", "Block", 0, 14.4, 0.4, 11, 2.6, 0.4, "#fff6e0", "Wood", { lod = "near", text = "NEXT GAS: NOWHERE", tc = "#4a2d1a", font = "LuckiestGuy", ry = math.pi })
+	box(out, "PylonFoot", "Block", 0, 1.3, 0, 11, 2.6, 3.2, "#c9a27a", "Sandstone", { lod = "near", solid = true })
+	box(out, "PylonFootCap", "Block", 0, 2.75, 0, 11.6, 0.3, 3.6, "#e0c9a6", "Sandstone", { lod = "fine" })
+	box(out, "PylonBoard", "Block", 0, 22, 0, 13, 7, 1.2, GAS_RED, "SmoothPlastic", { lod = "both" })
+	for _, s in { -1, 1 } do
+		local ry = if s > 0 then math.pi else nil
+		box(out, "PylonSign", "Block", 0, 23.2, s * 0.7, 11.6, 3.2, 0.2, GAS_RED, "SmoothPlastic", { lod = "near", text = "LAST CHANCE", tc = GAS_CREAM, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
+		box(out, "PylonGas", "Block", 0, 20.1, s * 0.7, 6, 1.8, 0.2, GAS_CREAM, "SmoothPlastic", { lod = "near", text = "GAS", tc = GAS_RED, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
+		sunsetLogo(out, 0, 28.6, s * 0.2, 2.2, s, GAS_RED)
+		for k, w in { "UNLEADED", "DIESEL", "ICE AND SNACKS" } do
+			box(out, "PylonLine", "Block", 0, 17.1 - (k - 1) * 1.9, s * 0.45, 11.4, 1.6, 0.2, "#ffffff", "SmoothPlastic", { lod = "near", text = w, tc = GAS_RED, font = "LuckiestGuy", noFrame = true, ry = ry })
+		end
+	end
+	box(out, "PylonLines", "Block", 0, 15.2, 0, 12, 6, 0.7, "#2b2f33", "Metal", { lod = "both" })
+	box(out, "PylonRim", "Block", 0, 25.75, 0, 13.6, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
+	box(out, "PylonRim", "Block", 0, 18.25, 0, 13.6, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
+	post(out, "LogoMast", 0, 25.9, 0, 0.8, 0.8, "#8a8f94", "Metal", { lod = "fine" })
+	-- The board hung under it on two chains: the joke every desert gas station tells.
+	for _, a in { -4.2, 4.2 } do
+		box(out, "NoteChain", "Block", a, 11.2, 0, 0.15, 1.6, 0.15, "#4a4f55", "Metal", { lod = "fine" })
+	end
+	box(out, "PylonNoteFrame", "Block", 0, 9, 0, 11.4, 3, 0.4, "#5a4632", "Wood", { lod = "near" })
+	for _, s in { -1, 1 } do
+		box(out, "PylonNote", "Block", 0, 9, s * 0.25, 10.6, 2.3, 0.1, "#fff6e0", "Wood", { lod = "near", text = "NEXT GAS: NOWHERE", tc = "#4a2d1a", font = "LuckiestGuy", noFrame = true, ry = if s > 0 then math.pi else nil })
+	end
+	box(out, "NoteBar", "Block", 0, 12, 0, 9.8, 0.3, 0.3, "#4a4f55", "Metal", { lod = "fine" })
+	-- Cacti round its foot.
+	Town.barrelCactus(out, -6.8, 0, 1.6, 11)
+	Town.pricklyPear(out, 6.6, 0, -1.4, 12)
+	Town.barrelCactus(out, 7, 0, 2, 13)
 	return out
 end
 

@@ -764,6 +764,8 @@ Places.RUMOURS = {
 	{ id = "gus", icon = "🔧", text = "Water Works men say a warm draft blows from a vent at the sewer maze's far corner" },
 	-- (Mango Key's Temple of the Sun, shared/IslandTemple: Old Kimo on Port Sol's pier starts it.)
 	{ id = "temple", icon = "☀️", text = "An old fisherman on Port Sol's pier mumbles about a temple in the volcano" },
+	-- (Grimsworth Manor on its hill in the west, shared/Mansion: Old Mortimer at the gates starts it.)
+	{ id = "manor", icon = "🕯️", text = "Country folk say a candle burns at midnight in the old manor on the western hills" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -781,13 +783,14 @@ Places.SECRETS = {
 	{ id = "museum", name = "The Midnight Museum", sub = "The Meridian Museum's plaza in the old town", icon = "🖼️" },
 	{ id = "bunker", name = "Bunker 9", sub = "The boathouse on Gull Island, out in the lake", icon = "📻" },
 	{ id = "temple", name = "Temple of the Sun", sub = "The Sun Altar on Mount Ember's rim", icon = "☀️" },
+	{ id = "manor", name = "Grimsworth Manor", sub = "The chained gates on the western hills", icon = "🕯️" },
 	-- (Opens with the Catacombs conquered: server/Depths pins it. deep: far underground, so the
 	-- client takes you there, client/Catacombs' move.)
 	{ id = "depths", name = "The Endless Depths", sub = "The seal in the Hell Gate's vault", icon = "🔥", deep = true },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -818,6 +821,9 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 		-- (Found once you're down the Sun Door, in the Ember Shaft or the Sun Vault.)
 		local T = shared("IslandTemple")
 		return T.inShaft(x, y, z) or T.inVault(x, y, z)
+	elseif id == "manor" then
+		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
+		return shared("MansionRooms").indoors(x, y, z)
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -897,6 +903,10 @@ function Places.secretSpot(id: string): { [string]: number }?
 		local T = shared("IslandTemple")
 		local o = T.RIM_OUT
 		return { x = o.x, y = o.y - 3, z = o.z, lx = T.ALTAR.x, lz = T.ALTAR.z }
+	elseif id == "manor" then
+		-- Outside the chained gates, by Old Mortimer, facing the house.
+		local g = shared("Mansion").GATE_SPOT
+		return { x = g.x, y = g.y, z = g.z, lx = g.lx, lz = g.lz }
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT

@@ -3328,6 +3328,14 @@ do
 			warn(`Island temple: {errT}`)
 		end
 	end
+	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
+	-- (its quest "manor" pays the prize).
+	do
+		local okM, errM = pcall((require(script.Mansion) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okM then
+			warn(`Mansion: {errM}`)
+		end
+	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
 	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
@@ -5026,6 +5034,138 @@ do
 				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
 			end,
 			spend = spendCoins,
+			-- Daily and Weekly Goals' stats (shared/WorldQuests: bizCoins, supplyRuns, bizOwned).
+			quest = function(userId: number, stat: string, n: number)
+				QuestHooks.count(userId, stat, n)
+			end,
+			questSet = function(userId: number, stat: string, v: number)
+				QuestHooks.set(userId, stat, v)
+			end,
+			-- Milestones (shared/Business.MILESTONES): titles, the Midas aura, the Magnate.
+			title = function(userId: number, title: string)
+				local ev = (QuestHooks :: any).events
+				if ev and ev.recs[userId] and not table.find(ev.recs[userId].titles, title) then
+					ev:giveTitle(userId, title)
+				end
+			end,
+			hasTitle = function(userId: number, title: string): boolean
+				local ev = (QuestHooks :: any).events
+				local rec = ev and ev.recs[userId]
+				-- (Not loaded: say yes, so nothing is given twice; the next visit tries again.)
+				return rec == nil or table.find(rec.titles, title) ~= nil
+			end,
+			aura = function(userId: number, id: string): boolean
+				return rolls ~= nil and rolls:grantAura(userId, id)
+			end,
+			hasAura = function(userId: number, id: string): boolean?
+				local rec = rolls and rolls.records[userId]
+				return if rec then (rec.auras[id] or 0) > 0 else nil
+			end,
+			-- (Owned already: true. Not in the game data yet: false, and catch-up tries again.)
+			car = function(userId: number, id: string): boolean
+				local data = require(Game.data) :: any
+				local gameStore = require(Game.store).useGame
+				local def: any = nil
+				for _, c in data.CARS do
+					if c.id == id then
+						def = c
+					end
+				end
+				if not towns:isOpen(userId) or not def then
+					return false
+				end
+				local ok, got = pcall(towns._with, towns, userId, function(st: any): any
+					for _, c in st.cars or {} do
+						if c.model == id then
+							return "owned"
+						end
+					end
+					local cars = table.clone(st.cars or {})
+					local uid = "s" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#111215" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
+					st.toast(`🚗 New car: {def.name}!`)
+					return "new"
+				end)
+				if not ok then
+					warn(`[Cartopia] business car: {got}`)
+					return false
+				end
+				if got == "new" then
+					saveId(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					if p then
+						push(p, true)
+					end
+				end
+				return true
+			end,
+			-- The dealership's other price: gems, or the Bank's "need more" card.
+			spendGems = function(userId: number, gems: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local gameStore = require(Game.store).useGame
+				local ok, paid = pcall(towns._with, towns, userId, function(s: any): boolean
+					if (s.bucks or 0) < gems then
+						s.showNeed("bucks", gems - (s.bucks or 0), what)
+						return false
+					end
+					gameStore.setState({ bucks = s.bucks - gems, updatedAt = DateTime.now().UnixTimestampMillis })
+					return true
+				end)
+				paid = ok and paid == true
+				if paid then
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return paid
+			end,
+			-- The dealership's test drive: a showroom car in its showroom paint, sat in at (x, z) facing
+			-- yaw (built like an Island Rental, so it's never in their garage), and handed back after.
+			testDrive = function(userId: number, car: string, paint: string, x: number, z: number, yaw: number): boolean
+				local player = Players:GetPlayerByUserId(userId)
+				if not player or GetIn.racing(player) then
+					return false
+				end
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not (character and humanoid and root) then
+					return false
+				end
+				local m = GetIn.build({ model = car, color = paint })
+				if not m then
+					return false
+				end
+				m:SetAttribute("TestDrive", car)
+				local ray = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0))
+				local y = if ray then ray.Position.Y else root.Position.Y
+				local up = humanoid.HipHeight + root.Size.Y / 2
+				root.AssemblyLinearVelocity = Vector3.zero
+				local at = Vector3.new(x, y + up + 0.3, z)
+				character:PivotTo(CFrame.lookAt(at, at + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
+				GetIn.forget(player)
+				Drive.set(player, m)
+				player:SetAttribute("TestDrive", car)
+				return true
+			end,
+			endDrive = function(userId: number)
+				local player = Players:GetPlayerByUserId(userId)
+				if not player then
+					return
+				end
+				player:SetAttribute("TestDrive", nil)
+				local character = player.Character
+				local c = character and character:FindFirstChild("Car")
+				if c and c:GetAttribute("TestDrive") then
+					-- (Out of the showroom car and on foot by the forecourt.)
+					Drive.set(player, false)
+				end
+			end,
 			-- A Tyre Fix (the tuning garage's treat): mends one flat tyre in their town, free. True if
 			-- it found one.
 			fixFlat = function(userId: number): boolean

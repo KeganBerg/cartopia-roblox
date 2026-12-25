@@ -38,6 +38,8 @@ local Server = {}
 Server.__index = Server
 
 Server.REMOTE = "Biz"
+Server.BOARD = "TopBusiness" -- the TOP BUSINESS board's stores (Server.roblox)
+Server.BOARD_INFO = "TopBusinessInfo_v1"
 Server.GAP = 0.2 -- seconds between two asks by one player (serving is quicker than any order)
 Server.SAVE_EVERY = 60 -- seconds between saves of a running business's counts
 Server.OPEN_REACH = 14 -- how near a cart's seller spot you must stand to open it
@@ -63,6 +65,25 @@ export type Mods = {
 	served: ((userId: number, kind: string, coins: number, xp: number, share: number) -> ())?,
 	treat: ((userId: number, effect: string, seconds: number) -> ())?, -- a visitor's treat takes effect
 	fixFlat: ((userId: number) -> boolean)?, -- a Tyre Fix: mends a flat tyre in their town, if there is one
+	spendGems: ((userId: number, gems: number, what: string) -> boolean)?, -- the dealership's other price
+	-- The dealership's test drive: the player put in a showroom car at (x, z) facing yaw; and
+	-- handed back (their own car, or on foot). (Nil: no test drives here, the tests.)
+	testDrive: ((userId: number, car: string, paint: string, x: number, z: number, yaw: number) -> boolean)?,
+	endDrive: ((userId: number) -> ())?,
+	testing: ((userId: number) -> boolean)?, -- still in the showroom car (nil: seated counts)
+	-- Daily and Weekly Goals' stats (shared/WorldQuests): counted, or set.
+	quest: ((userId: number, stat: string, n: number) -> ())?,
+	questSet: ((userId: number, stat: string, v: number) -> ())?,
+	-- Milestones: a title, the Midas aura and the Magnate (whether they have them: nil, not known).
+	title: ((userId: number, title: string) -> ())?,
+	hasTitle: ((userId: number, title: string) -> boolean)?,
+	aura: ((userId: number, id: string) -> boolean)?,
+	hasAura: ((userId: number, id: string) -> boolean?)?,
+	car: ((userId: number, id: string) -> boolean)?,
+	-- The TOP BUSINESS board: this week's key, a player's total going on it, and the top rows.
+	week: (() -> string)?,
+	brag: ((week: string, userId: number, coins: number, name: string) -> ())?,
+	top: ((week: string, n: number) -> { any }?)?,
 }
 
 type Shift = {
@@ -96,7 +117,7 @@ export type Server = typeof(setmetatable(
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {} }, Server) :: any
+	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {}, drives = {}, bragDue = {} }, Server) :: any
 end
 
 local function keyOf(userId: number): string
@@ -151,6 +172,27 @@ end
 local function showSpot(self: Server, kind: string, i: number?)
 	if i and self.mods.spot then
 		self.mods.spot(kind, i, self:spotInfo(kind, i))
+	end
+end
+
+local function weekOf(self: Server): string
+	return if self.mods.week then (self.mods.week :: any)() else "always"
+end
+
+-- Coins taken at their businesses this week (the board's), and the goals' stat.
+local function takeCoins(self: Server, userId: number, coins: number)
+	local rec = self.recs[userId]
+	if not rec or coins <= 0 then
+		return
+	end
+	local week = weekOf(self)
+	if rec.week ~= week then
+		rec.week, rec.weekTaken = week, 0
+	end
+	rec.weekTaken = (rec.weekTaken or 0) + coins
+	self.bragDue[userId] = true
+	if self.mods.quest then
+		pcall(self.mods.quest :: any, userId, "bizCoins", coins)
 	end
 end
 
@@ -227,6 +269,11 @@ function Server.save(self: Server, userId: number): boolean
 		end
 		r.served = math.max(r.served, rec.served)
 		r.taken = math.max(r.taken, rec.taken)
+		r.ms = bit32.bor(r.ms or 0, rec.ms or 0)
+		if rec.week then
+			r.weekTaken = if r.week == rec.week then math.max(r.weekTaken or 0, rec.weekTaken or 0) else rec.weekTaken
+			r.week = rec.week
+		end
 		if rec.treatDay and (r.treatDay or 0) <= rec.treatDay then
 			r.treatDay, r.treats = rec.treatDay, math.max(if r.treatDay == rec.treatDay then r.treats or 0 else 0, rec.treats or 0)
 		end
@@ -257,6 +304,11 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 		end
 		r.served = math.max(r.served, rec.served)
 		r.taken = math.max(r.taken, rec.taken)
+		r.ms = bit32.bor(r.ms or 0, rec.ms or 0)
+		if rec.week then
+			r.weekTaken = if r.week == rec.week then math.max(r.weekTaken or 0, rec.weekTaken or 0) else rec.weekTaken
+			r.week = rec.week
+		end
 		if rec.treatDay and (r.treatDay or 0) <= rec.treatDay then
 			r.treatDay, r.treats = rec.treatDay, math.max(if r.treatDay == rec.treatDay then r.treats or 0 else 0, rec.treats or 0)
 		end
@@ -275,6 +327,7 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 end
 
 function Server.forget(self: Server, userId: number)
+	self.drives[userId] = nil
 	if self.helping[userId] then
 		self:leave(userId)
 	end
@@ -303,7 +356,7 @@ end
 
 -- Buys a business (coins). Returns its spot, or nil and why ("level", "have", "soon", "full",
 -- "coins", "busy").
-function Server.buy(self: Server, userId: number, kindId: any): (number?, string?)
+function Server.buy(self: Server, userId: number, kindId: any, withGems: any): (number?, string?)
 	if tooSoon(self, userId) then
 		return nil, "slow down"
 	end
@@ -328,7 +381,14 @@ function Server.buy(self: Server, userId: number, kindId: any): (number?, string
 	if not i then
 		return nil, "full"
 	end
-	if not self.mods.spend(userId, kind.price, kind.name) then
+	-- (The dealership can be paid for in gems instead.)
+	local gems = if withGems == true and kind.gems and self.mods.spendGems then kind.gems else nil
+	if gems then
+		if not (self.mods.spendGems :: any)(userId, gems, kind.name) then
+			self.spots[kind.id][i] = nil
+			return nil, "gems"
+		end
+	elseif not self.mods.spend(userId, kind.price, kind.name) then
 		self.spots[kind.id][i] = nil
 		return nil, "coins"
 	end
@@ -342,13 +402,21 @@ function Server.buy(self: Server, userId: number, kindId: any): (number?, string
 		return true
 	end)
 	if not ok then
-		-- (Never paid for and lost: the coins go back.)
-		self.mods.pay(userId, kind.price, 0, 0)
+		-- (Never paid for and lost: the coins (or gems) go back.)
+		if gems then
+			self.mods.pay(userId, 0, 0, gems)
+		else
+			self.mods.pay(userId, kind.price, 0, 0)
+		end
 		self.spots[kind.id][i] = nil
 		return nil, "busy"
 	end
 	tell(self, userId)
 	showSpot(self, kind.id, i)
+	if self.mods.questSet then
+		pcall(self.mods.questSet :: any, userId, "bizOwned", Rules.count(self.recs[userId]))
+	end
+	Server.milestones(self, userId)
 	return i, nil
 end
 
@@ -591,6 +659,9 @@ function Server.supply(self: Server, userId: number, kindId: any, step: any): (a
 		shop.due = nil
 		self.dirty[userId] = true
 		self.mods.pay(userId, 0, Rules.SUPPLY_XP, 0)
+		if self.mods.quest then
+			pcall(self.mods.quest :: any, userId, "supplyRuns", 1)
+		end
 		self:save(userId)
 		tell(self, userId)
 		if self.shifts[userId] then
@@ -637,6 +708,8 @@ function Server.collect(self: Server, userId: number, kindId: any): (number?, st
 		return nil, if coins <= 0 then "empty" else "busy"
 	end
 	self.mods.pay(userId, coins, 0, 0)
+	takeCoins(self, userId, coins)
+	Server.milestones(self, userId)
 	tell(self, userId)
 	return coins, nil
 end
@@ -712,6 +785,11 @@ function Server.close(self: Server, userId: number): any
 		return { served = 0, earned = 0 }
 	end
 	self.shifts[userId] = nil
+	-- (A test drive under way goes on to its end; a finished one with nobody to sell to is dropped.)
+	local d = self.drives[userId]
+	if d and d.done then
+		self.drives[userId] = nil
+	end
 	-- (Its friends are off too.)
 	for helper in sh.crew or {} do
 		self.helping[helper] = nil
@@ -798,6 +876,9 @@ function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, 
 	if not ownerId or ownerId == userId then
 		return nil, "none"
 	end
+	if t.effect == "TestDrive" and (self.drives[userId] or not self.mods.testDrive) then
+		return nil, "busy"
+	end
 	local sh = self.shifts[ownerId]
 	if not sh or sh.kind ~= kind.id then
 		return nil, "closed"
@@ -839,6 +920,10 @@ function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, 
 				self.recs[userId].tyre = true
 			end
 		end
+	elseif t.effect == "TestDrive" then
+		-- (A showroom car of the dice's choosing, from the owner's forecourt; nothing to win.)
+		local it = kind.items[1 + math.floor(self.mods.random() * #kind.items) % #kind.items]
+		Server.startDrive(self, userId, kind.id, i, it, true)
 	elseif self.mods.treat then
 		self.mods.treat(userId, t.effect, t.time)
 	end
@@ -856,6 +941,216 @@ local function needsGrill(kind: Rules.Kind, order: { string }): boolean
 		end
 	end
 	return false
+end
+
+-- ---- Milestones and the TOP BUSINESS board --------------------------------------------------------
+
+-- Gives what milestones (bits) won: their coins and gems, titles, aura and car. (The card is the
+-- client's, when its view's ms gains the bit.)
+local function award(self: Server, userId: number, bits: number)
+	local coins, gems = 0, 0
+	for _, m in Rules.MILESTONES do
+		if bit32.band(bits, m.bit) ~= 0 then
+			coins += m.coins
+			gems += m.gems
+			if m.title and self.mods.title then
+				pcall(self.mods.title :: any, userId, m.title)
+			end
+			if m.aura and self.mods.aura then
+				pcall(self.mods.aura :: any, userId, m.aura)
+			end
+			if m.car and self.mods.car then
+				pcall(self.mods.car :: any, userId, m.car)
+			end
+		end
+	end
+	if coins > 0 or gems > 0 then
+		self.mods.pay(userId, coins, 0, gems)
+	end
+end
+
+-- Marks and gives any milestone newly reached (store first, so it's given once). Returns the bits.
+function Server.milestones(self: Server, userId: number): number
+	local rec = self.recs[userId]
+	if not rec or bit32.band(Rules.reached(rec), bit32.bnot(rec.ms or 0)) == 0 then
+		return 0
+	end
+	local won = 0
+	local ok = change(self, userId, function(r: any): boolean
+		won = bit32.band(Rules.reached(r), bit32.bnot(r.ms or 0))
+		if won == 0 then
+			return false
+		end
+		r.ms = bit32.bor(r.ms or 0, won)
+		return true
+	end)
+	if not ok or won == 0 then
+		return 0
+	end
+	award(self, userId, won)
+	tell(self, userId)
+	return won
+end
+
+-- Hands over what milestones already marked didn't manage to give (a title before the events
+-- loaded, the aura, the Magnate before a publish put it in the game). Safe to call again.
+function Server.catchup(self: Server, userId: number)
+	local rec = self.recs[userId]
+	if not rec then
+		return
+	end
+	for _, m in Rules.MILESTONES do
+		if bit32.band(rec.ms or 0, m.bit) == 0 then
+			continue
+		end
+		if m.title and self.mods.title and self.mods.hasTitle and not (self.mods.hasTitle :: any)(userId, m.title) then
+			pcall(self.mods.title :: any, userId, m.title)
+		end
+		if m.aura and self.mods.aura and self.mods.hasAura and (self.mods.hasAura :: any)(userId, m.aura) == false then
+			pcall(self.mods.aura :: any, userId, m.aura)
+		end
+		if m.car and self.mods.car then
+			pcall(self.mods.car :: any, userId, m.car)
+		end
+	end
+end
+
+-- This week's totals that moved on go to the board's store.
+function Server.brags(self: Server)
+	local week = weekOf(self)
+	for userId in self.bragDue do
+		self.bragDue[userId] = nil
+		local rec = self.recs[userId]
+		if rec and rec.week == week and (rec.weekTaken or 0) > 0 and self.mods.brag then
+			pcall(self.mods.brag :: any, week, userId, rec.weekTaken, if self.mods.who then self.mods.who(userId) else `Player {userId}`)
+		end
+	end
+end
+
+-- The board's rows: this week's most coins taken, most first (BOARD_TOP rows at most).
+function Server.board(self: Server): { any }
+	local week = weekOf(self)
+	if self.mods.top then
+		local rows = (self.mods.top :: any)(week, Rules.BOARD_TOP)
+		if rows then
+			return rows
+		end
+	end
+	local list = {}
+	for userId, rec in self.recs do
+		if rec.week == week and (rec.weekTaken or 0) > 0 then
+			table.insert(list, { id = userId, name = if self.mods.who then self.mods.who(userId) else `Player {userId}`, coins = rec.weekTaken })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.coins > b.coins
+	end)
+	while #list > Rules.BOARD_TOP do
+		table.remove(list)
+	end
+	return list
+end
+
+-- ---- The dealership's test drive -----------------------------------------------------------------
+
+-- Puts a player in a showroom car on the forecourt of dealership spot i and starts the drive's
+-- clock. treat: a visitor's spin (no order to sell). True if they're in the car.
+function Server.startDrive(self: Server, userId: number, kindId: string, i: number, it: any, treat: boolean): boolean
+	local marks = BizSpots.driveMarks(kindId, i)
+	if not marks or not self.mods.testDrive or self.drives[userId] then
+		return false
+	end
+	if not self.mods.testDrive(userId, it.car, it.paint or "#ffffff", marks.start.x, marks.start.z, marks.start.yaw) then
+		return false
+	end
+	self.drives[userId] = { kind = kindId, spot = i, car = it.id, t0 = self.mods.now(), leg = 1, done = false, treat = treat, out = 0 }
+	tell(self, userId)
+	return true
+end
+
+-- The owner takes the buyer on a test drive in showroom car `carId` (standing at the showroom, the
+-- shift open, a buyer waiting). True, or nil and why.
+function Server.drive(self: Server, userId: number, carId: any): (boolean?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local sh = self.shifts[userId]
+	if not sh or self.helping[userId] then
+		return nil, "closed"
+	end
+	local kind = Rules.kind(sh.kind) :: Rules.Kind
+	if not sh.order then
+		return nil, "none"
+	end
+	local it = nil
+	for _, x in kind.items do
+		if x.id == carId and x.car then
+			it = x
+		end
+	end
+	if not it then
+		return nil, "none"
+	end
+	local d = self.drives[userId]
+	if d then
+		return nil, if d.done then "done" else "driving"
+	end
+	local i = self:spotOf(userId, kind.id)
+	local x, z = Server.openAt(kind.id, i :: number)
+	local pos = self.mods.feet(userId)
+	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY then
+		return nil, "far"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "busy"
+	end
+	if not Server.startDrive(self, userId, kind.id, i :: number, it, false) then
+		return nil, "busy"
+	end
+	return true, nil
+end
+
+-- Every test drive moved on: the far marker, then back on the forecourt (done: the car's handed
+-- back, and the owner can sell it). Out of the car for a few seconds or out of time: it's over.
+function Server.driveTick(self: Server)
+	local now = self.mods.now()
+	for userId, d in self.drives do
+		if d.done then
+			continue
+		end
+		local marks = BizSpots.driveMarks(d.kind, d.spot)
+		local pos, seated = self.mods.feet(userId)
+		if self.mods.testing then
+			seated = self.mods.testing(userId)
+		end
+		local over = not marks or not pos or now - d.t0 > Rules.DRIVE_TIME
+		if not over and not seated then
+			d.out += 1
+			over = d.out > 6
+		else
+			d.out = 0
+		end
+		if over then
+			self.drives[userId] = nil
+			if self.mods.endDrive then
+				pcall(self.mods.endDrive, userId)
+			end
+			tell(self, userId)
+		elseif d.leg == 1 and flat(pos, marks.far.x, marks.far.z) <= Rules.DRIVE_REACH then
+			d.leg = 2
+			tell(self, userId)
+		elseif d.leg == 2 and flat(pos, marks.back.x, marks.back.z) <= Rules.DRIVE_REACH then
+			if self.mods.endDrive then
+				pcall(self.mods.endDrive, userId)
+			end
+			if d.treat or not self.shifts[userId] then
+				self.drives[userId] = nil
+			else
+				d.done = true
+			end
+			tell(self, userId)
+		end
+	end
 end
 
 -- Tyre Fixes waiting for a flat tyre: any that finds one mends it, and is used up.
@@ -913,7 +1208,9 @@ function Server.step(self: Server, userId: number): boolean
 		x, z = Server.openAt(sh.kind, i)
 	end
 	local pos = self.mods.feet(userId)
-	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY then
+	-- (Out on the dealership's test drive isn't walking off.)
+	local driving = self.drives[userId] ~= nil
+	if not driving and (not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY) then
 		sh.away = sh.away or now
 		if now - (sh.away :: number) >= Rules.AWAY_FOR then
 			self:close(userId)
@@ -999,10 +1296,19 @@ function Server.serve(self: Server, who: number, picks: any, done: any): (any, s
 	if not self.mods.ready(who) then
 		return nil, "busy"
 	end
+	-- (The dealership: only once the test drive's done, and only the car that was driven.)
+	local drove = self.drives[userId]
+	if kind.id == "dealer" then
+		if who ~= userId or not drove or not drove.done then
+			return nil, "drive"
+		end
+		picks = { drove.car }
+		self.drives[userId] = nil
+	end
 	local right = Rules.matches(order, picks)
 	local share = Rules.tipShare(took, #order, shop.kitchen, right, kind)
-	-- (Off the grill's green: served, but no tip.)
-	if needsGrill(kind, order) and done ~= true then
+	-- (Off the grill's green, or a test drive that came back with a knock: served, but no tip.)
+	if (needsGrill(kind, order) or kind.id == "dealer") and done ~= true then
 		share = 0
 	end
 	local fresh = shop.fresh > 0
@@ -1043,6 +1349,8 @@ function Server.serve(self: Server, who: number, picks: any, done: any): (any, s
 	if self.mods.served then
 		self.mods.served(who, sh.kind, coins * cm, xp * xm, share)
 	end
+	takeCoins(self, userId, coins)
+	Server.milestones(self, userId)
 	-- (The next customer steps up.)
 	self:step(userId)
 	if (self.saved[userId] or 0) + Server.SAVE_EVERY < now then
@@ -1058,12 +1366,12 @@ end
 -- stars, upgrades, till, and the shift running.
 function Server.view(self: Server, userId: number): any
 	local rec = self.recs[userId]
-	if not rec and not self.helping[userId] then
+	if not rec and not self.helping[userId] and not self.drives[userId] then
 		return nil
 	end
 	rec = rec or Rules.fresh()
 	local now = clock(self)
-	local out: any = { owned = {}, served = rec.served, taken = rec.taken }
+	local out: any = { owned = {}, served = rec.served, taken = rec.taken, ms = rec.ms or 0 }
 	for id, s in rec.owned do
 		local kind = Rules.kind(id) :: Rules.Kind
 		out.owned[id] = {
@@ -1098,6 +1406,12 @@ function Server.view(self: Server, userId: number): any
 		end
 		out.shift = { kind = sh.kind, waiting = sh.waiting, order = sh.order, served = sh.served, earned = sh.earned, away = sh.away ~= nil, crew = crew }
 	end
+	local d = self.drives[userId]
+	if d then
+		-- (The test drive: which car, which leg, done, and where the markers are.)
+		local marks = BizSpots.driveMarks(d.kind, d.spot)
+		out.drive = { car = d.car, leg = d.leg, done = d.done, treat = d.treat, left = math.max(0, Rules.DRIVE_TIME - (self.mods.now() - d.t0)), far = marks and { marks.far.x, marks.far.z }, back = marks and { marks.back.x, marks.back.z } }
+	end
 	if sh and self.news[userId] then
 		out.shift.treat = self.news[userId]
 	end
@@ -1114,6 +1428,7 @@ end
 
 -- Where to arrive when you travel to a spot (the Warp menu's MY BUSINESS): (x, z) on foot just
 -- in front of it, and the point to face.
+Server.ARRIVE_NEAR = 7
 function Server.arrive(kind: string, i: number): (number?, number?, number?, number?)
 	local s = BizSpots.get(kind, i)
 	if not s then
@@ -1126,8 +1441,13 @@ function Server.arrive(kind: string, i: number): (number?, number?, number?, num
 	if BizSpots.ROW[kind] and s.ring then
 		-- (Auto Row: at its hoop, a step from where the shift opens (the wash's kiosk, the garage's
 		-- lift), facing it.)
+		-- (At most ARRIVE_NEAR from it on the way to the hoop: the garage's and dealership's hoops
+		-- stand 16-17 studs off, past where a shift opens. Studio play-test 2026-12-25.)
 		local fx, fz = Server.openAt(kind, i)
-		return s.ring.x, s.ring.z, fx, fz
+		local dx, dz = s.ring.x - (fx :: number), s.ring.z - (fz :: number)
+		local d = math.sqrt(dx * dx + dz * dz)
+		local k = if d > Server.ARRIVE_NEAR then Server.ARRIVE_NEAR / d else 1
+		return (fx :: number) + dx * k, (fz :: number) + dz * k, fx, fz
 	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, -7)
 	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, 0, 5)
@@ -1167,6 +1487,8 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 	board.Name = "BizSpots"
 	board.Parent = ReplicatedStorage
 	local rng = Random.new()
+	local boardCache: { week: string, at: number, rows: { any } }? = nil
+	local names: { [string]: boolean } = {}
 	local self: Server
 	local function player(userId: number): Player?
 		return Players:GetPlayerByUserId(userId)
@@ -1207,6 +1529,67 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		spend = mods.spend,
 		treat = mods.treat,
 		fixFlat = mods.fixFlat,
+		spendGems = mods.spendGems,
+		testDrive = mods.testDrive,
+		endDrive = mods.endDrive,
+		quest = mods.quest,
+		questSet = mods.questSet,
+		title = mods.title,
+		hasTitle = mods.hasTitle,
+		aura = mods.aura,
+		hasAura = mods.hasAura,
+		car = mods.car,
+		week = function(): string
+			local EventDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EventDefs")) :: any
+			return EventDefs.weekKey(os.time())
+		end,
+		-- (OrderedDataStore "<BOARD>_<week>": coins taken this week, most first; BOARD_INFO
+		-- "<week>_<id>" = their name.)
+		brag = function(week: string, userId: number, coins: number, name: string)
+			task.spawn(function()
+				pcall(function()
+					DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):SetAsync(tostring(userId), math.floor(coins))
+				end)
+				if not names[`{week}_{userId}`] then
+					names[`{week}_{userId}`] = true
+					pcall(function()
+						DataStoreService:GetDataStore(Server.BOARD_INFO):SetAsync(`{week}_{userId}`, { n = name })
+					end)
+				end
+				boardCache = nil
+			end)
+		end,
+		top = function(week: string, n: number): { any }?
+			local c = boardCache
+			if c and c.week == week and os.clock() - c.at < 60 then
+				return c.rows
+			end
+			local ok, page = pcall(function()
+				return DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):GetSortedAsync(false, n):GetCurrentPage()
+			end)
+			if not ok or type(page) ~= "table" then
+				return if c then c.rows else nil
+			end
+			local rows = {}
+			for _, e in page do
+				local id = tonumber(e.key)
+				if not id or type(e.value) ~= "number" then
+					continue
+				end
+				local info: any = nil
+				pcall(function()
+					info = DataStoreService:GetDataStore(Server.BOARD_INFO):GetAsync(`{week}_{id}`)
+				end)
+				table.insert(rows, { id = id, name = if type(info) == "table" then tostring(info.n or "Owner") else "Owner", coins = e.value })
+			end
+			boardCache = { week = week, at = os.clock(), rows = rows }
+			return rows
+		end,
+		testing = function(userId: number): boolean
+			local p = player(userId)
+			local c = p and p.Character and p.Character:FindFirstChild("Car")
+			return c ~= nil and c:GetAttribute("TestDrive") ~= nil
+		end,
 		hour = mods.hour,
 		boost = mods.boost,
 		feet = function(userId: number): (any, boolean)
@@ -1250,7 +1633,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		local id = p.UserId
 		local result: any, why: string? = nil, nil
 		if op == "buy" then
-			result, why = self:buy(id, a)
+			result, why = self:buy(id, a, b)
 		elseif op == "name" then
 			result, why = self:name(id, a, b, c)
 		elseif op == "upgrade" then
@@ -1265,6 +1648,8 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			result = if self.helping[id] then self:leave(id) else self:close(id)
 		elseif op == "help" then
 			result, why = self:help(id, a)
+		elseif op == "drive" then
+			result, why = self:drive(id, a)
 		elseif op == "treat" then
 			result, why = self:treat(id, a, b)
 		elseif op == "serve" then
@@ -1302,6 +1687,26 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 				pcall(Server.tyres, self)
 			end
 			if tick % 120 == 0 then
+				-- (The board: this minute's totals to its store, its rows for every screen.)
+				task.spawn(function()
+					pcall(Server.brags, self)
+					local ok, rows = pcall(Server.board, self)
+					if ok then
+						local out = {}
+						for k, r in rows do
+							out[k] = { n = r.name, c = r.coins }
+						end
+						pcall(function()
+							remotes:SetAttribute(Rules.BOARD_ATTR, HttpService:JSONEncode(out))
+						end)
+					end
+				end)
+			end
+			local okD, errD = pcall(Server.driveTick, self)
+			if not okD then
+				warn("[Business] drives: " .. tostring(errD))
+			end
+			if tick % 120 == 0 then
 				for userId in self.recs do
 					if self.dirty[userId] and not self.shifts[userId] then
 						task.spawn(Server.save, self, userId)
@@ -1322,6 +1727,23 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			end
 			if p.Parent then
 				self.mods.changed(p.UserId)
+			end
+			-- Once their town (and titles) are in: milestones reached before they came in or
+			-- before this update, what earlier ones didn't manage to give, and the goals' stat.
+			for _ = 1, 30 do
+				if not p.Parent or (self.recs[p.UserId] and self.mods.ready(p.UserId)) then
+					break
+				end
+				task.wait(2)
+			end
+			task.wait(5)
+			local rec = self.recs[p.UserId]
+			if p.Parent and rec and self.mods.ready(p.UserId) then
+				pcall(Server.milestones, self, p.UserId)
+				pcall(Server.catchup, self, p.UserId)
+				if self.mods.questSet and Rules.count(rec) > 0 then
+					pcall(self.mods.questSet :: any, p.UserId, "bizOwned", Rules.count(rec))
+				end
 			end
 		end)
 	end

@@ -37,6 +37,7 @@ local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
 local BizGarage = require(script.Parent.BizGarage) :: any
+local BizDealer = require(script.Parent.BizDealer) :: any
 
 local Business = {}
 
@@ -50,7 +51,7 @@ local function myId(): number
 end
 
 -- The kinds with places in the world so far, and those in city shops (their signs repainted).
-Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner", "garage" }
+Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner", "garage", "dealer" }
 Business.SHOP_KINDS = { "cafe", "diner" }
 Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
 Business.OPEN_PROMPT = "BizOpenPrompt"
@@ -309,6 +310,7 @@ type Place = {
 	inside: { a: number, b: number, sa: number, sb: number, st: number }?, -- a cafe's counter spots
 	spa: any?, -- the car wash's spa (client/BizWash)
 	garage: any?, -- the tuning garage's lift and customer car (client/BizGarage)
+	dealer: any?, -- the dealership's floor cars and prompts (client/BizDealer)
 }
 
 local places: { Place } = {}
@@ -345,6 +347,14 @@ end
 -- Where the queue's k-th customer stands (in the place's frame) and their turn.
 local function queueSpot(pl: Place, k: number): (number, number, number)
 	local row = BizSpots.ROW[pl.kind.id]
+	if pl.kind.id == "dealer" then
+		-- (The buyer at the sales desk facing it; anyone after them waiting in a row beside.)
+		local b = BizSpots.DEALER_BUYER
+		if k == 1 then
+			return b[1], b[2], math.pi
+		end
+		return b[1] + 2.6 * (k - 1), b[2] + 2.4, math.pi
+	end
 	if row then
 		-- (The car paying at the wash's kiosk, or up on the garage's lift.)
 		return row.car[1], row.car[2], 0
@@ -435,6 +445,7 @@ end
 local function unbuild(pl: Place)
 	pl.spa = nil
 	pl.garage = nil
+	pl.dealer = nil
 	if pl.model then
 		pl.model:Destroy()
 		pl.model = nil
@@ -598,6 +609,12 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 			m.Parent = folder
 			pl.model = m
 			BizGarage.build(pl, info, m, Detail.low())
+		elseif pl.kind.id == "dealer" then
+			local m = Instance.new("Model")
+			m.Name = "BizDealer"
+			m.Parent = folder
+			pl.model = m
+			BizDealer.build(pl, info, m, Detail.low())
 		else
 			local m = Instance.new("Model")
 			m.Name = "BizCafe"
@@ -662,11 +679,15 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 	-- The queue and the order over it.
 	local open = info ~= nil and info.open
 	-- (The car wash's customers are cars, at its kiosk: client/BizWash.)
-	fillQueue(pl, if open and info and not BizSpots.ROW[pl.kind.id] then info.waiting else 0)
+	-- (The garage's too, on its lift; the dealership's buyers are people at its desk.)
+	fillQueue(pl, if open and info and (not BizSpots.ROW[pl.kind.id] or pl.kind.id == "dealer") then info.waiting else 0)
 	if pl.kind.id == "wash" then
 		BizWash.update(pl, info)
 	elseif pl.kind.id == "garage" then
 		BizGarage.update(pl, info)
+	elseif pl.kind.id == "dealer" then
+		local v = Business.mine()
+		BizDealer.update(pl, info, info ~= nil and info.userId == myId(), v.drive)
 	end
 	bubbleFor(pl, if open and info then info.order else {})
 	local prompt = pl.model and pl.model:FindFirstChild(Business.OPEN_PROMPT, true) :: ProximityPrompt?
@@ -834,6 +855,7 @@ end
 
 local drawRestock: (kind: any, own: any) -> ()
 local serve: () -> ()
+local driveTick: () -> ()
 
 -- The shop the shift is at: your own, or (helping a friend) theirs, as the server sends it.
 local function shopOf(v: any, kindId: string): any
@@ -874,6 +896,23 @@ local function drawOrder(kind: any, order: { string }?)
 			return
 		end
 		BizWash.idle(ui.card, ui.buttons)
+	end
+	if kind.id == "dealer" and order and #order > 0 then
+		-- The buyer's three clues to the car they want, and what to do now.
+		local it = itemOf(kind, order[1])
+		local clues = it and it.clues or {}
+		local CW, gap = 168, 10
+		local x0 = -(#clues * CW + (#clues - 1) * gap) / 2
+		for k, clue in clues do
+			Ui.text({ Name = `Clue{k}`, Text = clue, TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, x0 + (k - 1) * (CW + gap), 0, 4), Size = UDim2.fromOffset(CW, 36), Parent = box })
+		end
+		local d = Business.mine().drive
+		local line = if not d then "Walk to the car they want and press E"
+			elseif d.done then "Selling…"
+			elseif d.leg == 1 then "🏁 Drive to the flag down the street!"
+			else "Bring it back to the TEST DRIVE bay!"
+		Ui.text({ Name = "Do", Text = line, TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ffe27a"), Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 32), Parent = box })
+		return
 	end
 	if not order or #order == 0 then
 		local v = Business.mine()
@@ -1201,17 +1240,31 @@ local function buildUi(kind: any)
 		-- by the takings.
 		local CW, BW, G = 400, 150, 10
 		local x0 = -(CW + G + BW) / 2
-		local card, buttons = BizWash.panel(frame, x0, 36, CW, 178, x0 + CW + G, BW)
-		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
+		-- (The card and buttons sit under the X with room: it overlapped RINSE's top. UI audit.)
+		frame.Size = UDim2.fromOffset(W, 232)
+		local card, buttons = BizWash.panel(frame, x0, 46, CW, 178, x0 + CW + G, BW)
+		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 18), Size = UDim2.fromOffset(42, 42) }, "red", function()
+			pcall(Sfx.click)
+			task.spawn(Business.close)
+		end, { radius = 21, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
+		exitS.Parent = frame
+		Icons.draw("close", exitF, 18, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		ui = { frame = frame, order = card:FindFirstChild("Order") :: Frame, tiles = {}, status = status, earned = earned, serve = exitF :: any, card = card, buttons = buttons }
+		return
+	end
+	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
+	if kind.id == "dealer" then
+		-- The dealership: no tiles (the cars are on the showroom floor), the X by the takings.
+		frame.Size = UDim2.fromOffset(W, 124)
+		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
 			pcall(Sfx.click)
 			task.spawn(Business.close)
 		end, { radius = 23, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
 		exitS.Parent = frame
 		Icons.draw("close", exitF, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		ui = { frame = frame, order = card:FindFirstChild("Order") :: Frame, tiles = {}, status = status, earned = earned, serve = exitF :: any, card = card, buttons = buttons }
+		ui = { frame = frame, order = order, tiles = {}, status = status, earned = earned, serve = exitF :: any }
 		return
 	end
-	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
 	-- The tiles (1 to 4), SERVE and CLOSE along the foot.
 	local tiles: { [string]: GuiObject } = {}
 	local TW, gap = 84, 10
@@ -1313,7 +1366,9 @@ local function paintShift()
 	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {tail}`)
 	ui.status.TextColor3 = if stock < kind.stock * Rules.LOW then Color3.fromHex("#ff8a80") else Ui.WHITE
 	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
-	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
+	local dv = v.drive
+	local dk = if dv then `:{dv.leg}{if dv.done then "d" else ""}` else ""
+	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` .. dk else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
 	if key ~= orderKey then
 		orderKey = key
 		picks = {}
@@ -1421,6 +1476,22 @@ function Business.treat(kind: string, i: any)
 	end
 	pcall(Sfx.coin)
 	ctxRef.toast(`{t.icon} {t.name}! {t.line}`)
+end
+
+-- The dealership's test drive in floor car `carId` (its "Test drive" prompt).
+local DRIVE_WHY = { far = "Walk back to your showroom", none = "No buyer yet", driving = "Already on a test drive", done = "Already on a test drive", busy = "Try again", closed = "Open your shift first" }
+function Business.drive(carId: any)
+	local res = Business.ask("drive", carId)
+	if not ctxRef then
+		return
+	end
+	if not res.ok then
+		ctxRef.toast(DRIVE_WHY[res.why or "busy"] or "Try again")
+		pcall(Sfx.error)
+		return
+	end
+	pcall(Sfx.click)
+	paintShift()
 end
 
 function Business.close()
@@ -1621,11 +1692,13 @@ end
 
 -- Market St Supply on its sidewalk (shared/BizSpots.depot): a pallet of produce crates, a sack
 -- trolley, stacked crates by the kerb and a framed board facing the street. Built near the camera.
-BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 } }
+BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 }, top = { -16, 3 } }
 -- (Seaport Supply's board by the kerb's middle: dock posts stand where Market Street's would.)
 BizSpots.DEPOT_PROPS_PARTS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { 1, 1.2 } }
 -- (sort "parts": Seaport Supply, Auto Row's: wash soap, wax and parts in the crates, a navy board.)
 local depotModels: { [string]: Model } = {}
+local topBoard: SurfaceGui? = nil -- the TOP BUSINESS board's words, while it's built
+local lastBoard: string? = nil
 local function buildDepot(st: any, sort: string?): Model
 	local parts = sort == "parts"
 	local frame = CFrame.new(st.x, st.y, st.z) * CFrame.Angles(0, st.yaw, 0)
@@ -1744,9 +1817,134 @@ local function buildDepot(st: any, sort: string?): Model
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
 	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	if not parts and P.top then
+		-- The TOP BUSINESS board (bragging, no prize): this week's coins taken, the top six, on a
+		-- tall framed board on two posts beside the supply board, facing the street.
+		local tb = frame * CFrame.new(P.top[1], 0, P.top[2]) * CFrame.Angles(0, math.pi, 0)
+		local TW, TH, TL = 7.6, 7.2, 1.6
+		for _, sx in { -1, 1 } do
+			piece("TopFoot", Vector3.new(1.1, 0.25, 1.1), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.125, 0), "#9a9890", Enum.Material.Concrete)
+			piece("TopPost", Vector3.new(0.34, TL + TH + 0.3, 0.34), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + (TL + TH + 0.3) / 2, 0), "#1a2a44", Enum.Material.Metal)
+			piece("TopCap", Vector3.new(0.5, 0.18, 0.5), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + TL + TH + 0.39, 0), "#0f1a2c", Enum.Material.Metal)
+		end
+		local tmid = 0.25 + TL + TH / 2
+		piece("TopFrame", Vector3.new(TW + 0.4, TH + 0.4, 0.34), tb * CFrame.new(0, tmid, 0.06), "#b8860b", Enum.Material.Metal)
+		piece("TopBack", Vector3.new(TW + 0.2, TH + 0.2, 0.2), tb * CFrame.new(0, tmid, 0.3), "#1a2a44", Enum.Material.Metal)
+		local tface = piece("TopBoard", Vector3.new(TW - 0.2, TH - 0.2, 0.06), tb * CFrame.new(0, tmid, -0.14), "#14284a", Enum.Material.SmoothPlastic)
+		tface.CastShadow = false
+		-- (The crest on top carries a trophy, both sides.)
+		local crest = piece("TopCrest", Vector3.new(2.4, 1.3, 0.3), tb * CFrame.new(0, tmid + TH / 2 + 0.75, 0.06), "#b8860b", Enum.Material.Metal)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local cg = Instance.new("SurfaceGui")
+			cg.Face = face
+			cg.CanvasSize = Vector2.new(240, 130)
+			cg.LightInfluence = 0.2
+			cg.MaxDistance = 220
+			local t = Instance.new("TextLabel")
+			t.Name = "Trophy"
+			t.BackgroundTransparency = 1
+			t.Size = UDim2.fromScale(1, 1)
+			t.Text = "🏆"
+			t.TextScaled = true
+			t.Parent = cg
+			cg.Parent = crest
+		end
+		local tg = Instance.new("SurfaceGui")
+		tg.Name = "TopRows"
+		tg.Face = Enum.NormalId.Front
+		tg.CanvasSize = Vector2.new(560, 540)
+		tg.LightInfluence = 0.2
+		tg.MaxDistance = 220
+		tg.Parent = tface
+		local function cell(parent: Instance, text: string, x: number, y: number, w: number, h: number, size: number, hex: string, align: Enum.TextXAlignment?): TextLabel
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromOffset(x, y)
+			l.Size = UDim2.fromOffset(w, h)
+			l.Text = text
+			l.TextScaled = true
+			l.FontFace = Ui.TITLE
+			l.TextColor3 = Color3.fromHex(hex)
+			l.TextXAlignment = align or Enum.TextXAlignment.Center
+			local c = Instance.new("UITextSizeConstraint")
+			c.MaxTextSize = size
+			c.Parent = l
+			local st = Instance.new("UIStroke")
+			st.Color = Color3.fromHex("#081326")
+			st.Thickness = SignText.outline(h, 5)
+			st.LineJoinMode = Enum.LineJoinMode.Round
+			st.Parent = l
+			l.Parent = parent
+			return l
+		end
+		local head = cell(tg, "TOP BUSINESS", 16, 14, 528, 78, 72, "#ffd23f")
+		SignText.centre(head, "LuckiestGuy")
+		local sub = cell(tg, "THIS WEEK", 16, 92, 528, 40, 36, "#ffffff")
+		SignText.centre(sub, "LuckiestGuy")
+		local medals = { "#ffd23f", "#d7dee6", "#e39a5a" }
+		for i = 1, Rules.BOARD_TOP do
+			local row = Instance.new("Frame")
+			row.Name = `Row{i}`
+			row.BackgroundColor3 = Color3.new(1, 1, 1)
+			row.BackgroundTransparency = if i % 2 == 1 then 0.9 else 1
+			row.BorderSizePixel = 0
+			row.Position = UDim2.fromOffset(16, 142 + (i - 1) * 64)
+			row.Size = UDim2.fromOffset(528, 60)
+			row.Visible = false
+			row.Parent = tg
+			local rc = Instance.new("UICorner")
+			rc.CornerRadius = UDim.new(0, 14)
+			rc.Parent = row
+			cell(row, tostring(i), 6, 8, 50, 44, 40, medals[i] or "#9fb2c8").Name = "Rank"
+			cell(row, "", 66, 10, 270, 40, 34, "#ffffff", Enum.TextXAlignment.Left).Name = "Who"
+			cell(row, "", 340, 10, 176, 40, 34, "#7fe0a8", Enum.TextXAlignment.Right).Name = "Coins"
+		end
+		local none = cell(tg, "Serve customers at your business to get on the board!", 40, 250, 480, 120, 34, "#cfe0f0")
+		none.Name = "Empty"
+		none.TextWrapped = true
+		topBoard = tg
+		lastBoard = nil
+	end
 	m.Parent = folder
 	return m
 end
+
+-- This week's TOP BUSINESS rows (server/Business puts them on the remotes folder as JSON).
+local function writeTopBoard()
+	local g = topBoard
+	if not g or not g.Parent then
+		return
+	end
+	local rem = ReplicatedStorage:FindFirstChild("Cartopia")
+	local raw = rem and rem:GetAttribute(Rules.BOARD_ATTR)
+	local text = if type(raw) == "string" then raw else "[]"
+	if text == lastBoard then
+		return
+	end
+	lastBoard = text
+	local ok, list = pcall(function()
+		return HttpService:JSONDecode(text)
+	end)
+	if not ok or type(list) ~= "table" then
+		list = {}
+	end
+	for i = 1, Rules.BOARD_TOP do
+		local row = g:FindFirstChild(`Row{i}`) :: Frame?
+		local e = list[i]
+		if row then
+			row.Visible = type(e) == "table"
+			if type(e) == "table" then
+				(row :: any).Who.Text = tostring(e.n or "Player");
+				(row :: any).Coins.Text = `💰 {Ui.compact(tonumber(e.c) or 0)}`
+			end
+		end
+	end
+	local none = g:FindFirstChild("Empty") :: TextLabel?
+	if none then
+		none.Visible = #list == 0
+	end
+end
+Business._writeTopBoard = writeTopBoard
 
 -- Every third of a second: the line, the card, the crates, and a stop at the kerb.
 local function runTick()
@@ -1765,6 +1963,7 @@ local function runTick()
 			end
 		end
 	end
+	writeTopBoard()
 	local v = Business.mine()
 	local CityGps = lazy("CityGps")
 	local r = v.run
@@ -1884,6 +2083,73 @@ local function runTick()
 end
 
 -- Travels to your business (on foot, by the counter) or the first FOR LEASE one of a kind.
+-- The dealership's test drive, while one's under way: the flag or the bay on the GPS, the marker,
+-- the knock check; once it's back, the sale (a car that came back without a knock earns the tip).
+local driveKey = ""
+local sold: any = nil
+local driveCard = false
+driveTick = function()
+	local v = Business.mine()
+	local d = v.drive
+	local CityGps = lazy("CityGps")
+	local _, body = drivenCar()
+	BizDealer.track(d, body)
+	local key = if d and not d.done then `{d.car}:{d.leg}` else ""
+	if key ~= driveKey then
+		driveKey = key
+		local at = d and not d.done and (if d.leg == 1 then d.far else d.back)
+		if CityGps then
+			if at then
+				local tx, tz = at[1], at[2]
+				pcall(CityGps.setWay, {
+					id = "biz:drive:" .. key,
+					name = if d.leg == 1 then "Test drive flag" else "Back to the showroom",
+					icon = "🏁",
+					kind = "business",
+					x = tx,
+					y = 0,
+					z = tz,
+					way = function(px: number, pz: number): { { number } }
+						return { { px, 0, pz }, { tx, 0, tz } }
+					end,
+					near = function(): boolean
+						return true
+					end,
+				})
+			else
+				pcall(CityGps.setWay, nil)
+			end
+		end
+		if d and not d.done and d.leg == 2 and ctxRef then
+			pcall(Sfx.click)
+		end
+		paintShift()
+	end
+	-- (Out on the road the panel steps aside: the drive's card says where to go instead.)
+	if d and not d.done then
+		if ui and ui.frame.Visible then
+			dropCard()
+		else
+			runCard(if d.leg == 1 then "🏁 Drive to the flag down the street" else "Bring it back to the TEST DRIVE bay")
+		end
+		driveCard = true
+	elseif driveCard then
+		driveCard = false
+		if not v.run then
+			dropCard()
+		end
+	end
+	-- Back on the forecourt: sell it (once).
+	if d and d.done and v.shift and v.shift.order and sold ~= d then
+		sold = d
+		picks = { d.car }
+		grillOk = BizDealer.clean()
+		serve()
+	elseif not d then
+		sold = nil
+	end
+end
+
 function Business.go(kind: string, i: number?): boolean
 	local Remote = require(script.Parent.Remote) :: any
 	local ok = Remote.social("business", { kind = kind, i = i })
@@ -1912,6 +2178,9 @@ local function animate(eye: Vector3, t: number)
 		end
 		if pl.garage and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
 			BizGarage.step(pl, t, dt)
+		end
+		if pl.dealer and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
+			BizDealer.step(pl, t, dt)
 		end
 		if pl.hoopAt and #pl.hoop > 0 then
 			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
@@ -2129,6 +2398,8 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 			task.spawn(Business.help, p:GetAttribute("Owner"))
 		elseif p.Name == Business.TREAT_PROMPT then
 			task.spawn(Business.treat, kind, p:GetAttribute("Spot"))
+		elseif p.Name == BizDealer.DRIVE_PROMPT then
+			task.spawn(Business.drive, p:GetAttribute("Car"))
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -2181,6 +2452,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 		local ok, err = pcall(runTick)
 		if not ok then
 			warn("[Business] " .. tostring(err))
+		end
+		local okD, errD = pcall(driveTick)
+		if not okD then
+			warn("[Business] " .. tostring(errD))
 		end
 	end)
 	RunService.RenderStepped:Connect(function()

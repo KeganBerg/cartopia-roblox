@@ -3442,6 +3442,38 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"diner", "motel", "market"},
         colors = {"#b71c1c", "#3a3f47", "#d4a017"}
+    },
+    {
+        id = "phantasm",
+        name = "Phantasm",
+        body = "phantasm",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 158,
+        grip = 130,
+        weight = 20,
+        skill = "smooth",
+        likes = {"haunted", "library", "cinema"},
+        colors = {"#f2efe6", "#c9d4dc", "#bfe9ff"}
+    },
+    {
+        id = "magnate",
+        name = "Magnate",
+        body = "magnate",
+        price = 650000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 146,
+        grip = 112,
+        weight = 64,
+        skill = "smooth",
+        likes = {"hq", "glasstower", "club"},
+        colors = {"#111215", "#f4f1e8", "#4a0e1e"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}

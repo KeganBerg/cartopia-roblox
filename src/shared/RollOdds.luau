@@ -140,6 +140,7 @@ RollOdds.AURA_NAMES = {
 	owleyes = "Owl Eyes",
 	scrapsparks = "Scrap Sparks",
 	stormeye = "Eye of the Storm",
+	midas = "Midas",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -153,6 +154,7 @@ RollOdds.AURA_NAMES = {
 	carnival = "Carnival Lights",
 	tidecaller = "Tidecaller",
 	solarflare = "Solar Flare",
+	poltergeist = "Poltergeist",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -337,6 +339,8 @@ RollOdds.SECRET_AURAS = {
 	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
 	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },
 	{ id = "solarflare", name = "Solar Flare", x = 0, color = "#ffb21a", luck = 1.7, secret = true, cars = { "solarflare" } },
+	-- Grimsworth Manor's (Kegan approved the plan 2026-12-25, "Build it as planned": x2).
+	{ id = "poltergeist", name = "Poltergeist", x = 0, color = "#b99cff", luck = 2, secret = true, cars = { "poltergeist" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },
@@ -377,6 +381,9 @@ RollOdds.SECRET_AURAS = {
 	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES; Kegan approved 2026-12-25, "Build
 	-- it as planned": x1.3).
 	{ id = "stormeye", name = "Eye of the Storm", x = 0, color = "#7f9bb8", luck = 1.3, secret = true, cars = { "stormeye" } },
+	-- Owning all six businesses (shared/Business.MILESTONES; Kegan approved 2026-12-25, "Build it as
+	-- planned": x1.3).
+	{ id = "midas", name = "Midas", x = 0, color = "#ffc94a", luck = 1.3, secret = true, cars = { "midas" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

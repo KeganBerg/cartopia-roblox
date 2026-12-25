@@ -879,6 +879,32 @@ Auras.LOOKS = {
 		bolts = { n = 2, r = 2.7, colors = { "#e6f6ff", "#6fb8ff" } },
 		trail = { width = 2.8, life = 1, colors = { "#c9d8ea", "#7f9bb8", "#1b2433" } },
 	},
+	-- Owning all six businesses (shared/Business.MILESTONES): Midas. Everything round you turns to
+	-- gold: gold coins tumbling down round you, a gold sheen lifting off the ground in glints, a
+	-- polished gold ring at your feet and a band of coins turning round your waist.
+	midas = {
+		colors = { "#fff6d0", "#ffc94a", "#8a5a00" },
+		blurb = "Midas: gold coins tumbling round you, a gold sheen lifting off the ground and a ring of polished gold",
+		icon = RING,
+		emit = {
+			-- Coins: little gold rings flipping over as they fall.
+			{ at = V(0, 3.6, 0), tex = RING, rate = 7, life = { 1.4, 1.8 }, speed = { 0.4, 1 }, spread = 70, size = { 0.42, 0.38 }, accel = V(0, -5, 0), drag = 0.3, spin = 260, light = 1, colors = { "#fff1b0", "#ffc94a", "#d99a00" } },
+			-- The sheen: gold glints lifting off the ground.
+			{ at = V(0, FEET + 0.2, 0), tex = SHARD, rate = 8, life = { 1, 1.4 }, speed = { 1, 2 }, spread = 30, size = { 0.3, 0.05 }, accel = V(0, 1.5, 0), light = 1, colors = { "#fffbe6", "#ffd54f" } },
+			{ at = V(0, 0.6, 0), tex = STAR, rate = 3, life = { 1, 1.4 }, speed = { 0.1, 0.3 }, spread = 180, size = { 0.3, 0.05 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffe08a" } },
+			flatRing(FEET + 0.06, 2.6, { "#fff1b0", "#e0a800" }, 1),
+			disc({ "#ffc94a" }, 6, 0.7),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.6, width = 0.38, colors = { "#fff6d0", "#b07800" }, spin = 0.3 },
+			{ y = 0.1, r = 2.3, width = 0.12, colors = { "#ffe08a", "#8a5a00" }, tilt = 8, spin = 0.8 },
+		},
+		orbits = {
+			-- A band of coins turning round the waist.
+			{ n = 5, r = 2.3, y = 0.1, speed = 0.7, tilt = 8, emit = comet({ "#fff6d0", "#ffc94a" }, 0.55, 1) },
+		},
+		trail = { width = 2.6, life = 0.9, colors = { "#fff6d0", "#ffc94a", "#8a5a00" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {
@@ -1203,6 +1229,49 @@ Auras.LOOKS = {
 		},
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffe27a", "#ffb21a", "#c2410c" } } },
 		trail = { width = 4.2, life = 1.4, colors = { "#fff6c2", "#ffb21a", "#c2410c" } },
+	},
+	-- Grimsworth Manor's (the secret garage under the hill): Poltergeist. Candles floating round you
+	-- on their own, their little flames bobbing; a violet haunting mist curling up off you; debris
+	-- tossed round on crossing, tilted paths; a cold ring of ghost light at your feet that flickers.
+	poltergeist = {
+		colors = { "#f6eeff", "#b99cff", "#2a1640" },
+		blurb = "Poltergeist: candles floating round you on their own, a violet mist curling up and things flung about",
+		icon = WISP,
+		emit = {
+			-- The haunting mist: violet wisps curling up and away, and a pale glow round you.
+			{ at = V(0, -0.8, 0), tex = WISP, rate = 6, life = { 1.4, 1.9 }, speed = { 0.8, 1.6 }, spread = 60, size = { 1.4, 2.6 }, accel = V(0, 1.2, 0), spin = 140, drag = 1.2, light = 0.5, colors = { "#f6eeff", "#b99cff" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.35, colors = { "#b99cff" }, locked = true },
+			-- Cold mist pooling at your feet, turning against the wisps.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6.5, 8 }, light = 0.3, colors = { "#e8dcff", "#7a5ad6" }, locked = true, flat = true, spin = -140 },
+			-- Ghost lights blinking on and off round you.
+			{ at = V(0, 0.2, 0), tex = STAR, rate = 4, life = { 0.8, 1.2 }, speed = { 0.3, 0.9 }, spread = 180, size = { 0.4, 0.4 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#d8c4ff" } },
+			flatRing(FEET + 0.06, 3, { "#f6eeff", "#b99cff" }, 0.85),
+			disc({ "#7a5ad6" }, 8, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.32, colors = { "#f6eeff", "#2a1640" }, spin = -0.7 },
+			{ y = -0.5, r = 2.5, width = 0.12, colors = { "#e8dcff", "#7a5ad6" }, tilt = 24, spin = 1.2 },
+			{ y = 0.6, r = 2.2, width = 0.1, colors = { "#e8dcff", "#7a5ad6" }, tilt = -30, spin = -1.5 },
+		},
+		orbits = {
+			-- The floating candles: warm little flames over a halo, drifting round you slowly.
+			{
+				n = 3,
+				r = 2.3,
+				y = 0.9,
+				speed = 0.6,
+				tilt = 6,
+				emit = {
+					{ at = V(0, 0.15, 0), tex = FIRE, rate = 14, life = { 0.25, 0.35 }, speed = { 0.4, 0.7 }, spread = 8, size = { 0.5, 0.08 }, light = 1, colors = { "#fff2b8", "#ff9a3a" } },
+					{ at = V(0, 0.1, 0), tex = GLOW, rate = 8, life = { 0.2, 0.25 }, speed = { 0, 0 }, size = { 1.1, 0.9 }, light = 0.6, colors = { "#ffcf7a" } },
+				},
+			},
+			-- Things flung round the room on crossing, tilted paths.
+			{ n = 2, r = 2.8, y = 0, speed = 1.7, tilt = 55, emit = comet({ "#f6eeff", "#b99cff" }, 0.8, 0.9) },
+			{ n = 1, r = 2.6, y = 0.3, speed = -1.4, tilt = -50, emit = comet({ "#e8dcff", "#9a7aff" }, 0.7, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f6eeff", "#b99cff", "#2a1640" } } },
+		trail = { width = 4, life = 1.6, colors = { "#f6eeff", "#b99cff", "#2a1640" } },
 	},
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
