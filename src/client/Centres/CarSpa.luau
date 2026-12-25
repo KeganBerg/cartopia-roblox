@@ -18,12 +18,14 @@
 
 local CentreLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CentreLayout")) :: any
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local SignText = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")) :: any
 
 local CarSpa = {}
 
 local NAME = "BUBBLE SPA"
 -- What its signs say and in which colours (an Auto Row car wash: its owner's business name).
-type Name = { text: string, bg: string, fg: string, sub: string? }
+-- (stroke: a business's own spa, client/BizWash: its name on a framed board, outlined in this.)
+type Name = { text: string, bg: string, fg: string, sub: string?, stroke: string? }
 local BLUE = "#0288d1"
 local SKY = "#4fc3f7"
 local PINK = "#ec407a"
@@ -96,6 +98,43 @@ local function sign(b: Kit.Builder, text: string, x: number, y: number, z: numbe
 	return p
 end
 
+-- A business's name board: the same board in a frame of its outline colour, the words outlined,
+-- kept off the edges and centred for Luckiest Guy's high capitals (shared/SignText).
+local function nameSign(b: Kit.Builder, name: Name, x: number, y: number, z: number, w: number, h: number)
+	if not name.stroke then
+		return sign(b, name.text, x, y, z, w, h, name.bg, name.fg)
+	end
+	local rim = math.min(w, h) * 0.08
+	b:box(x, y, z - 0.012, w + rim * 2, h + rim * 2, 0.02, name.stroke, Enum.Material.Metal)
+	local p = Kit.part(b.folder, nil, Vector3.new(w, h, 0.02) * Kit.S, b:at(x, y, z), name.bg)
+	p.Name = "BizSign"
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	local wPx, hPx = w * Kit.S * 40, h * Kit.S * 40
+	local stroke = SignText.outline(hPx, 4)
+	local label = Instance.new("TextLabel")
+	label.Name = "Name"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.fromHex(name.fg)
+	label.Text = name.text
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	local line = Instance.new("UIStroke")
+	line.Color = Color3.fromHex(name.stroke)
+	line.Thickness = stroke
+	line.LineJoinMode = Enum.LineJoinMode.Round
+	line.Parent = label
+	SignText.pad(label, wPx, hPx, nil, stroke)
+	label.Parent = gui
+	gui.Parent = p
+	SignText.centre(label, "LuckiestGuy")
+	return p
+end
+
 -- One express tunnel (WashCenter.tsx Tunnel), on its own frame: a long glass-fronted hall under an
 -- arched blue roof, the kiosk and gate at the way in, blowers at the way out. `door`: x of the
 -- glass doors in its front wall. Returns what moves: the brushes, the gate, the roof's bubbles.
@@ -165,7 +204,17 @@ local function tunnel(b: Kit.Builder, x0: number, x1: number, level: number, roo
 		end
 	end
 	-- (A little further forward than the web's, to stand clear of the slatted arch.)
-	sign(b, name.text, cx, H + d * 0.36, d * 0.36, math.min(2.2, len * 0.42), math.min(2.2, len * 0.42) / 4, name.bg, name.fg)
+	local sw = math.min(2.2, len * 0.42)
+	if name.stroke then
+		-- (A business's name stands clear of the roof on two posts, so it reads from the street.)
+		local sy = H + d * 0.36 + sw / 4 * 0.75
+		for _, side in { -1, 1 } do
+			b:box(cx + side * sw * 0.32, (H + sy) / 2, d * 0.36 - 0.03, 0.05, sy - H, 0.05, "#37474f", Enum.Material.Metal)
+		end
+		nameSign(b, name, cx, sy, d * 0.36, sw, sw / 4)
+	else
+		sign(b, name.text, cx, H + d * 0.36, d * 0.36, sw, sw / 4, name.bg, name.fg)
+	end
 	-- Inside: the brushes (spun by the life, CarSpa.step), a pair at the sides and one over the top,
 	-- each a coloured roller with a fringe of flaps round it; and suds heaped along the walls.
 	local brushes: { Brush } = {}
@@ -256,13 +305,25 @@ local function pylon(b: Kit.Builder, x: number, z: number, level: number, name: 
 	local w = 1.1
 	Kit.solid(b:box(x, (h - 0.01) / 2, z, 0.1, h - 0.01, 0.09, "#90a4ae"))
 	b:box(x, 0.12, z, 0.5, 0.24, 0.3, BLUE)
-	b:box(x, h - 0.2, z, w + 0.1, 0.4, 0.1, name.bg)
-	sign(b, name.text, x, h - 0.2, z + 0.06, w, 0.3, name.bg, name.fg)
+	b:box(x, h - 0.2, z, w + 0.1, 0.4, 0.1, name.stroke or name.bg)
+	nameSign(b, name, x, h - 0.2, z + 0.06, w, 0.3)
 	b:box(x, h - 0.66, z, w * 0.8, 0.4, 0.08, "#263238")
-	sign(b, name.sub or "WASH $5", x, h - 0.66, z + 0.05, w * 0.72, 0.32, "#263238", "#4fc3f7")
+	if name.stroke then
+		nameSign(b, { text = name.sub or "WASH $5", bg = "#263238", fg = "#4fc3f7", stroke = "#0b1418" }, x, h - 0.66, z + 0.05, w * 0.72, 0.32)
+	else
+		sign(b, name.sub or "WASH $5", x, h - 0.66, z + 0.05, w * 0.72, 0.32, "#263238", "#4fc3f7")
+	end
 	local bubble = b:ball(x, h + 0.32, z, 0.3, "#b3e5fc")
 	bubble.Material = Enum.Material.Glass
 	bubble.Transparency = 0.15
+	if name.stroke then
+		-- (A business's: two small bubbles rising off one side of the big one.)
+		for _, at in { { 0.36, 0.2, 0.1 }, { 0.5, 0.48, 0.065 } } do
+			local small = b:ball(x + at[1], h + at[2], z + 0.04, at[3], "#e1f5fe")
+			small.Material = Enum.Material.Glass
+			small.Transparency = 0.2
+		end
+	end
 	b:cyl(x, h + 0.02, z, 0.12, 0.04, if level >= 10 then GOLD else BLUE)
 end
 
