@@ -110,7 +110,30 @@ local function goToday(ctx: any, id: string)
 end
 
 function Login.open(ctx: any, arg: any?): Instance
-	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "Daily Rewards", { width = 800, height = 590, onClose = ctx.close })
+	local overlay, sheet, panelBody, extras = Ui.panel(ctx.gui, "Daily Rewards", { width = 800, height = 590, onClose = ctx.close })
+	-- Everything sits in one frame laid out for a body DESIGN_H tall, shrunk evenly when the sheet
+	-- is shorter: on a phone under Roblox's top bar the TODAY row ran over the cards' hanging ticks
+	-- and countdown (Studio check 2026-12-25). (Measured with a 100-unit probe, not by adding up
+	-- UIScales, which goes wrong live.)
+	local DESIGN_H = 466
+	local body = Ui.new("Frame", { Name = "Fit", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = panelBody })
+	body:SetAttribute("Flat", true)
+	local fitScale = Ui.new("UIScale", { Parent = body })
+	local probe = Ui.new("Frame", { Name = "Probe", BackgroundTransparency = 1, Size = UDim2.fromOffset(100, 100), Parent = panelBody })
+	local function refit()
+		local unit = probe.AbsoluteSize.Y / 100
+		local abs = panelBody.AbsoluteSize
+		if unit <= 0 or abs.Y <= 0 then
+			return
+		end
+		local w, h = abs.X / unit, abs.Y / unit
+		local k = math.min(1, h / DESIGN_H)
+		fitScale.Scale = k
+		body.Size = if k < 1 then UDim2.fromOffset(w / k, h / k) else UDim2.fromScale(1, 1)
+	end
+	panelBody:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	probe:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	task.defer(refit)
 	local _ = sheet
 	-- The Daily Treasure Hunt's map (client/Panels/Hunt; Kegan, 2026-12-23: opened from a menu
 	-- already there, no new HUD key), shining while today's chest is still in the ground.

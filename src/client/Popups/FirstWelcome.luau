@@ -46,6 +46,27 @@ function FirstWelcome.due(s: any): boolean
 	return not Prefs.seen(FirstWelcome.KEY)
 end
 
+-- The coin counter held without the starter gift until COLLECT: from the moment a brand new town
+-- shows, not just once the card is up (the counter read 2,500 under the first tutorial step,
+-- then dropped to 0 for the card, Studio check 2026-12-25). Once only; released by the card.
+local giftHeld = false
+local shownOnce = false -- the card has opened (it releases the counter itself)
+function FirstWelcome.holdGift(s: any)
+	if giftHeld then
+		return
+	end
+	local coins = (store.starterTown() :: any).coins or 0
+	if coins > 0 then
+		giftHeld = true
+		Juice.holdMoneyLess(s, "coins", coins)
+	end
+end
+local function letGo()
+	if giftHeld then
+		Juice.releaseMoney()
+	end
+end
+
 local function show(ctx: any, done: () -> ())
 	local s = store.useGame.getState()
 	Prefs.seeTip(FirstWelcome.KEY)
@@ -87,7 +108,7 @@ local function show(ctx: any, done: () -> ())
 	end
 	overlay = Kit.overlay(ctx, true)
 	if coins > 0 then
-		Juice.holdMoneyLess(s, "coins", coins)
+		FirstWelcome.holdGift(s)
 		-- (However the card goes, the counter never stays held.)
 		overlay.Destroying:Connect(function()
 			task.delay(1.2, Juice.releaseMoney)
@@ -258,14 +279,27 @@ FirstWelcome.show = show
 
 function FirstWelcome.start(ctx: any)
 	local function look()
-		if not FirstWelcome.due(store.useGame.getState()) then
+		local s = store.useGame.getState()
+		-- A brand new town whose welcome may still come (settings not in yet, or not seen).
+		local stats = s.stats or {}
+		local fresh = s.level ~= nil and not s.visiting and s.tutorial == 0 and (stats.jobs or 0) == 0 and (stats.races or 0) == 0
+		if fresh and Remote.last ~= nil and (not Prefs.loaded or not Prefs.seen(FirstWelcome.KEY)) then
+			FirstWelcome.holdGift(s)
+		elseif giftHeld and (not fresh or (Prefs.loaded and Prefs.seen(FirstWelcome.KEY))) and not shownOnce then
+			-- (Not a first welcome after all.)
+			giftHeld = false
+			Juice.releaseMoney()
+		end
+		if not FirstWelcome.due(s) then
 			return
 		end
 		Kit.push(ctx, "firstWelcome", 0, function(done)
 			if not FirstWelcome.due(store.useGame.getState()) then
+				letGo()
 				done()
 				return
 			end
+			shownOnce = true
 			show(ctx, done)
 		end, function()
 			-- Once the plot is picked and the town is in, never over a menu or edit mode.

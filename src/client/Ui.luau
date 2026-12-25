@@ -966,7 +966,18 @@ function Ui.roundTop(head: GuiObject, radius: number, from: string, to: string)
 	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(a:Lerp(b, 0.5), b), Parent = fill })
 end
 
+-- Set by client/Hud: where news toasts go that other modules drop straight into the HUD's Toasts
+-- list (a tourist bus, the Hub's events). Hud holds them while a menu or pop-up covers the screen:
+-- one sat over Daily Rewards' CLAIM and Lucky Roll's meter (Studio check 2026-12-25). Hud's own
+-- toasts (menu feedback) come through with Ui.inHud set and are drawn here as before.
+Ui.newsToast = nil :: ((text: string) -> boolean)?
+Ui.inHud = false
+
 function Ui.toast(parent: Instance, text: string, order: number): Frame
+	if not Ui.inHud and Ui.newsToast and parent.Name == "Toasts" and (Ui.newsToast :: any)(text) then
+		-- (Held for later: callers get a frame that's never shown, for their Motion.out.)
+		return Instance.new("Frame")
+	end
 	-- A ✓ in the words is drawn as the game's own tick after them, centred on the line: the
 	-- title font has no ✓, so Roblox drew a fallback one off the line ("Checkpoint ✓", Kegan
 	-- 2026-12-21: "Check mark is misaligned").
