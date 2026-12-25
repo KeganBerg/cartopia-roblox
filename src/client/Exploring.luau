@@ -10,8 +10,9 @@ local Exploring = {}
 
 -- (FishingNow: client/Fishing, while the rod is out: its one big button takes the screen's foot.
 -- TrackTesting: client/TrackLab, a test drive on your own track: only its lap card and LEAVE RACE.
+-- InDerby: client/Derby, in a demolition derby match: only its card and LEAVE RACE.
 -- BizShift: client/Business, on shift at your own business: its panel takes the screen's foot.)
-Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "BizShift" }
+Exploring.ATTRS = { "ExploringSewer", "ExploringIceCave", "ExploringCatacombs", "ExploringDepths", "FishingNow", "TrackTesting", "InDerby", "BizShift" }
 
 function Exploring.active(): boolean
 	local player = Players.LocalPlayer

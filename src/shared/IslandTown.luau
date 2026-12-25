@@ -379,7 +379,14 @@ local function streetSpot(s0: number, s1: number): Spot
 				local ls = first
 				while ls < s1 do
 					local inSquare = side == 1 and math.abs(ls) < SQUARE
-					if not inSquare and math.abs(ls) <= 168 then
+					-- (No lamp right in front of a shop's middle, where it would stand over its sign.)
+					local overSign = false
+					for _, shop in Town.SHOPS do
+						if shop.side == side and math.abs(shop.s - ls) < 6 then
+							overSign = true
+						end
+					end
+					if not inSquare and math.abs(ls) <= 168 and not overSign then
 						local lx, lz, _, _, nx, nz = at(ls, side * (HALF + 2))
 						Kit.lamp(out, lx - cx, FLOOR, lz - cz, math.atan2(-nx * side, -nz * side))
 						local px, pz = at(ls + 12, side * (HALF + 2.8))

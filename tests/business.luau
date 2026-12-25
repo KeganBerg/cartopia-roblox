@@ -135,7 +135,7 @@ return function(test)
 		assert(math.abs(Rules.tipShare(least + 9, 2, 0, true) - 0.5) < 1e-9, "halfway: half the tip")
 		assert(Rules.tipShare(least + 20, 2, 0, true) == 0, "slow: none")
 		assert(math.abs(Rules.least(2, 5) - least * 0.6) < 1e-9, "KITCHEN 5 is 40% quicker")
-		assert(Rules.rate(1, true) == 5 and Rules.rate(0.5, true) == 4 and Rules.rate(0.1, true) == 3 and Rules.rate(0, true) == 2 and Rules.rate(1, false) == 1, "each order's stars")
+		assert(Rules.rate(1, true) == 5 and Rules.rate(0.5, true) == 4 and Rules.rate(0.1, true) == 3 and Rules.rate(0, true) == 3 and Rules.rate(1, false) == 1, "each order's stars")
 	end)
 
 	test("business: stars from the last 50 orders, capped by decor", function()

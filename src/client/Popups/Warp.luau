@@ -771,6 +771,15 @@ function Warp.start(ctx: any)
 				table.insert(quests, { id = "afterdark", icon = "🌙", x = spot.x, z = spot.z, words = `🌙 After Dark tonight: {spot.name}` })
 			end
 		end)
+		-- The storm (shared/Storms): a 🌪️ where the funnel is (or will touch down), only while it's on.
+		pcall(function()
+			local Storms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Storms")) :: any
+			local st = Storms.at(workspace:GetServerTimeNow())
+			if st.phase ~= "calm" then
+				local words = if st.phase == "form" then `🌪️ {st.storm.rating.name} tornado touching down` else `🌪️ {st.storm.rating.name} tornado on the ground`
+				table.insert(quests, { id = "storm", icon = "🌪️", x = st.x, z = st.z, words = words })
+			end
+		end)
 		-- The secrets under way: a soft purple circle round where the next clue is (shared/SideQuests
 		-- searchArea: set off from the spot, so it's a place to search, not a pin), only once that
 		-- secret's started. Its 🔍 badge says the last clue again. Under the pins; drawn to the world's

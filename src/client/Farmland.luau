@@ -46,6 +46,8 @@ local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
 local BarnSheds = require(Shared:WaitForChild("BarnSheds")) :: any
 local BarnShed = require(Shared:WaitForChild("BarnShed")) :: any
+local Storms = require(Shared:WaitForChild("Storms")) :: any
+local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
@@ -133,6 +135,12 @@ type Farm = {
 -- Told each time a tagged farm's (or barn find shed's) near, fine or mid pieces have been built
 -- (client/BarnFinds shuts the week's barn doors in them): (tag, lod, model, frame).
 Farmland.built = nil :: ((tag: string, lod: string, model: Model, frame: CFrame) -> ())?
+-- And everyone else who wants to hear it (client/StormWreck tears a storm-hit farm's pieces away
+-- as they're built): Farmland.onBuilt(fn).
+local listeners: { (tag: string, lod: string, model: Model, frame: CFrame) -> () } = {}
+function Farmland.onBuilt(fn: (tag: string, lod: string, model: Model, frame: CFrame) -> ())
+	table.insert(listeners, fn)
+end
 -- Each tagged farm's pieces as they stand now, by lod (a dropped model has no Parent), and its frame.
 Farmland.live = {} :: { [string]: { frame: CFrame, near: Model?, fine: Model?, mid: Model? } }
 
@@ -458,6 +466,9 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 		if Farmland.built then
 			task.spawn(pcall, Farmland.built, f.tag, lod, m, f.frame)
 		end
+		for _, fn in listeners do
+			task.spawn(pcall, fn, f.tag, lod, m, f.frame)
+		end
 	end
 	if #spots > 0 then
 		InsidePeople.fill(m, f.frame, spots, math.floor(f.at.X * 7 + f.at.Z * 13) % 100000)
@@ -585,6 +596,29 @@ function Farmland.start()
 					moving = {},
 				})
 			end
+		end
+		-- Dr. Rae's Storm Center by the Farm Loop (shared/StormCenter on its level lot,
+		-- Landscape.STORM), drawn like a camp; tagged so client/Storms writes on its board.
+		do
+			local C = Storms.CENTER
+			local at = Vector3.new(C.x, C.y, C.z)
+			local frame = CFrame.fromMatrix(at, Vector3.new(C.ax, 0, C.az), Vector3.yAxis)
+			table.insert(farms, {
+				at = at,
+				frame = frame,
+				make = function()
+					return StormCenter.pieces(Catalog.SEASON, function(u: number, v: number): number
+						local p = frame * Vector3.new(u, 0, v)
+						return Landscape.sample(p.X, p.Z).h - C.y
+					end)
+				end,
+				blades = {},
+				moving = {},
+				tag = "stormcenter",
+				midAt = math.huge,
+				outMid = math.huge,
+				footing = true,
+			})
 		end
 		-- Downtown Highvale's buildings and blocks.
 		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do

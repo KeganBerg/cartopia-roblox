@@ -59,9 +59,9 @@ local SHAFT_LIGHT = {
 local VAULT_LIGHT = {
 	ambient = Color3.fromHex("#9a8466"),
 	brightness = 0,
-	exposure = 0.3,
-	bloom = 0.4,
-	threshold = 1.35,
+	exposure = -0.15, -- (its sun, sconces and gold glare white any brighter: Studio, 2026-12-25)
+	bloom = 0.25,
+	threshold = 1.5,
 	saturation = 0.1,
 	contrast = 0.06,
 	fog = Color3.fromHex("#2a2014"),
@@ -393,6 +393,15 @@ function ClientTemple.start()
 			local lt = Temple.LIGHT_DOWN
 			prompt(anchor(m, "LightDown", lt.x, lt.y, lt.z), "Climb down", "Lighthouse", 8).Triggered:Connect(function()
 				move(Temple.LIGHT_FOOT, "#000000")
+			end)
+			-- Old Margaret's wreck: row out from the beach, and back.
+			local rb = Temple.ROW_BEACH
+			prompt(anchor(m, "RowOut", rb.x, rb.y + 1.5, rb.z), "Row out", "Old Margaret's wreck", 10).Triggered:Connect(function()
+				move(Temple.ROW_ARRIVE, "#e8f6fb", "Row, row... aboard Old Margaret! 🚣")
+			end)
+			local rk = Temple.ROW_BACK
+			prompt(anchor(m, "RowBack", rk.x, rk.y, rk.z), "Row back", "Rowboat", 9).Triggered:Connect(function()
+				move(Temple.ROW_SHORE, "#e8f6fb")
 			end)
 			-- The altar: its pedestals' masks (shown as they're set), and its prompt.
 			local A = Temple.ALTAR

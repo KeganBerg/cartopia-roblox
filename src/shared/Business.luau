@@ -235,14 +235,13 @@ function Business.rate(share: number, right: boolean): number
 	if not right then
 		return 1
 	end
+	-- (A right order is never under 3 stars, however slow: only wrong ones pull the rating down.)
 	if share >= 0.7 then
 		return 5
-	elseif share >= 0.4 then
+	elseif share >= 0.3 then
 		return 4
-	elseif share > 0 then
-		return 3
 	end
-	return 2
+	return 3
 end
 
 -- ---- Stars -------------------------------------------------------------------------------------

@@ -208,20 +208,20 @@ local function entrance(out: Out)
 	local p = pts[3]
 	local half = Island.EMBER.half
 	-- Beside the spur's first stretch, on its left as you turn in, facing the Coast Road.
-	local sx, sz = p.x - p.nx * (half + 6), p.z - p.nz * (half + 6)
+	local sx, sz = p.x - p.nx * (half + 9.5), p.z - p.nz * (half + 9.5)
 	-- (nx points downhill / away from the volcano: on the spur that's sideways; pick the side
 	-- clear of the Coast Road's verge.)
 	local g = Island.sample(sx, sz).h
 	local ry = math.atan2(p.tx, p.tz)
 	local su, sv = math.cos(ry), -math.sin(ry) -- along the board
-	for _, e in { -4.6, 4.6 } do
+	for _, e in { -6.1, 6.1 } do -- (just past the board's ends, clear of its words)
 		Kit.post(out, "SignPost", sx + su * e, g - 1, sz + sv * e, 11, 0.9, WOOD_DARK, "Wood", { lod = "both", solid = true })
 	end
 	local b = Kit.box(out, "EmberSign", "Block", sx, g + 7.6, sz, 11, 3.2, 0.5, "#f1dfb8", "Wood", { lod = "both", ry = ry })
 	b.text, b.tc, b.ts, b.font, b.both = "MOUNT EMBER", "#7a2e12", "none", "LuckiestGuy", false
 	local s2 = Kit.box(out, "EmberSignSub", "Block", sx, g + 5, sz, 8.4, 1.8, 0.4, "#c0441c", "Wood", { lod = "near", ry = ry })
 	s2.text, s2.tc, s2.ts, s2.font, s2.both = "CRATER RIM ^", "#fff3e0", "none", "LuckiestGuy", false
-	Kit.box(out, "EmberSignCap", "Block", sx, g + 9.5, sz, 12, 0.5, 1, WOOD_DARK, "Wood", { lod = "near", ry = ry })
+	Kit.box(out, "EmberSignCap", "Block", sx, g + 9.5, sz, 13.8, 0.5, 1, WOOD_DARK, "Wood", { lod = "near", ry = ry })
 	-- A pair of lava-rock cairns either side of the turn.
 	for _, side in { -1, 1 } do
 		local q = pts[2]

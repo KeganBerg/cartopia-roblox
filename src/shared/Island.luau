@@ -689,6 +689,50 @@ do
 	}
 end
 
+-- A ground column's top h at (x, z) kept under Mount Ember's road: flat under it, then a bank no
+-- steeper than 1 in 1 from just past its edge. server/Island fills the ground in between samples
+-- 8 studs apart, which would otherwise lift columns through the road where the slope beside it
+-- climbs fast (its hairpins); tests/island checks the surface Roblox draws from them stays under.
+function Island.underEmber(x: number, z: number, h: number): number
+	local reach = Island.EMBER.half + 4
+	local em = Island.ember(x, z, reach)
+	if #em > 0 and em[1].d < reach then
+		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - Island.EMBER.half - 1))
+	end
+	return h
+end
+
+-- The ground's top at (x, z) as Roblox draws it: server/Island works the shape out every 8 studs,
+-- fills 4-stud columns in between (kept under Mount Ember's road: Island.underEmber), and Roblox
+-- draws the surface between the columns' middles. On a steep or curved slope that can sit a stud
+-- or more off Island.sample: anything small laid on the ground there (stones) uses this instead.
+function Island.drawnHeight(x: number, z: number): number
+	local function S(ix: number, iz: number): number
+		return Island.sample(ix * 8, iz * 8).h
+	end
+	local cache: { [number]: number } = {}
+	local function column(i: number, j: number): number
+		local key = i * 100003 + j
+		local got = cache[key]
+		if got then
+			return got
+		end
+		local cx, cz = i * 4 + 2, j * 4 + 2
+		local fx, fz = cx / 8, cz / 8
+		local ix, iz = math.floor(fx), math.floor(fz)
+		local tx, tz = fx - ix, fz - iz
+		local a, b, c, d = S(ix, iz), S(ix + 1, iz), S(ix, iz + 1), S(ix + 1, iz + 1)
+		local h = Island.underEmber(cx, cz, a + (b - a) * tx + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz)
+		cache[key] = h
+		return h
+	end
+	local fx, fz = (x - 2) / 4, (z - 2) / 4
+	local ix, iz = math.floor(fx), math.floor(fz)
+	local tx, tz = fx - ix, fz - iz
+	local a, b, c, d = column(ix, iz), column(ix + 1, iz), column(ix, iz + 1), column(ix + 1, iz + 1)
+	return a + (b - a) * tx + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz
+end
+
 -- (x, z) in the car park's frame: u across (+ downhill... its own +x), v along from its middle.
 function Island.parkLocal(x: number, z: number): (number, number)
 	local P = Island.EMBER_PARK
@@ -1241,7 +1285,7 @@ function Island.sample(x: number, z: number): Sample
 		local ox, oz = x - V.x, z - V.z
 		local r = ox * T.dx + oz * T.dz
 		local across = math.abs(ox * T.dz - oz * T.dx)
-		if r > T.front - 2 and r < T.front + 18 and across < 9 then
+		if r > T.front - 2 and r < T.front + 18 and across < 16 then
 			if not templeLine then
 				templeBusy = true
 				local fx, fz = V.x + T.dx * T.front, V.z + T.dz * T.front
@@ -1253,7 +1297,7 @@ function Island.sample(x: number, z: number): Sample
 			local L = templeLine :: any
 			if r < L.r1 + 1 then
 				local floor = L.y0 + math.max(0, r - T.front) * L.k - 1.6
-				local w = 1 - smooth(4, 8.5, across)
+				local w = 1 - smooth(8, 14, across) -- (wide enough for the side walls and the guardians by the door)
 				w *= smooth(T.front - 2, T.front - 0.5, r) * (1 - smooth(L.r1 - 1, L.r1 + 1, r))
 				if floor < h and w > 0 then
 					h = lerp(h, floor, w)

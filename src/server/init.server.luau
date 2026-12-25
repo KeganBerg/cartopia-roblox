@@ -2415,6 +2415,73 @@ do
 	G.rentalOpts = rentalOpts
 end
 
+-- Scrapyard Bowl, the demolition derby (server/Derby, shared/Derby, shared/DerbyRules: Kegan's plan
+-- and prizes, 2026-12-25): matches on the glowing pad in the pits, in a loaner derby car; their own
+-- car comes back at the end. Nobody gets out (or warps) mid-match but by LEAVE.
+do
+	local DerbyServer = require(script.Derby) :: any
+	local racingBefore = GetIn.racing
+	local okD, errD = pcall(DerbyServer.start, remotes, {
+		ownCar = function(player: Player, uid: string?): Model?
+			return carFor(player, uid)
+		end,
+		drive = function(player: Player, model: any)
+			Drive.set(player, model)
+		end,
+		forget = function(player: Player)
+			GetIn.forget(player)
+		end,
+		driven = function(player: Player): string?
+			return GetIn.driven(player)
+		end,
+		busy = function(player: Player): boolean
+			return racingBefore(player)
+		end,
+		colour = function(player: Player): string
+			local save = towns:save(player.UserId)
+			local uid = GetIn.driven(player)
+			local pick = nil
+			for _, c in save.cars or {} do
+				if c.uid == uid then
+					pick = c
+				end
+			end
+			pick = pick or raceCar.raceCarOf(save.cars or {}, save.raceCar)
+			local col = pick and pick.color
+			return if type(col) == "string" and string.match(col, "^#%x%x%x%x%x%x$") then col else "#e53935"
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local okPay = pcall(towns._with, towns, userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+			end)
+			if not okPay then
+				return false
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+		store = DataStoreService:GetDataStore("Derby_v1"),
+		boost = function(userId: number, kind: string): number
+			local ok, m = pcall(boosts.mult, boosts, userId, kind :: any)
+			return if ok and type(m) == "number" then m else 1
+		end,
+	})
+	if okD then
+		GetIn.racing = function(player: Player): boolean
+			return racingBefore(player) or DerbyServer.inMatch(player)
+		end
+	else
+		warn(`Derby: {errD}`)
+	end
+end
+
 local function startDriving(player: Player, uid: string?)
 	if not Drive.isDriving(player) then
 		Drive.set(player, carFor(player, uid))
@@ -4569,6 +4636,59 @@ do
 			return (require(ReplicatedStorage.Shared:WaitForChild("GoldenKeys")) :: any).decode(text)
 		end,
 	})
+	-- Storm chasing (server/Storms, rules and Kegan's approved pay in shared/Storms): probe hits,
+	-- photos and core punches paid into the town (visitorPrize: coins, XP and gems with the
+	-- coins-earned stat), the Storm Kit bought with coins.
+	do
+		require(script.Storms).roblox(remotes, {
+			pay = function(userId: number, coins: number, xp: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					-- (No toast: the storm's cards show exactly what was paid.)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = xp, seq = 0 })
+				end)
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return ok
+			end,
+			spend = function(userId: number, coins: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local paid = false
+				pcall(towns._with, towns, userId, function(s: any)
+					if (s.coins or 0) < coins then
+						s.showNeed("coins", coins - (s.coins or 0), what)
+						return
+					end
+					local gstore = require(Game:WaitForChild("store")) :: any
+					gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
+					paid = true
+				end)
+				if paid then
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, paid)
+				end
+				return paid
+			end,
+			boost = function(userId: number, kind: string): number
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				return if ok and type(m) == "number" then m else 1
+			end,
+			-- A job shift or a heist under way: no probes and no core punch.
+			busy = function(player: Player): boolean
+				return player:GetAttribute("JobKind") ~= nil or player:GetAttribute("Heist") ~= nil
+			end,
+		})
+	end
 	-- Fishing (server/Fishing, rules and Kegan's prizes in shared/Fishing): each catch's coins, XP
 	-- and gems into the town (visitorPrize: one change with the coins-earned stat), milestone titles
 	-- in the events' list, each new fish's Explorer's Book page (a free Fish Book chapter: no coins).
@@ -5335,6 +5455,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					return nil, "meet closed"
 				end
 			end
+			if arg == "storm" then
+				-- The tornado on now (the STORM WARNING card's GO, shared/Storms): on the Farm Loop
+				-- behind it, in your car facing its way; only while one's on.
+				local StormRules = require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any
+				spot = StormRules.chaseSpot(workspace:GetServerTimeNow())
+				if not spot then
+					return nil, "no storm"
+				end
+			end
 			if not spot then
 				return nil, "no such place"
 			end
@@ -5342,7 +5471,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- (Meridian Arena opens with Meridian. The After Dark meet's GO always takes you: its card
 			-- is how a new player finds it, and nothing else on the card says where Meridian is;
 			-- play-test 2026-12-24.)
-			local gate = if arg == "afterdark" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			local gate = if arg == "afterdark" or arg == "storm" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end
@@ -5658,6 +5787,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why
+		elseif op == "rollCraft" then
+			-- Five Miracle Potions into a Heavenly Potion (arg: the potion to craft).
+			local ok, why = rolls:craft(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "rollUpgrade" then
 			-- Lucky Dice / Roll Speed at the Lucky Roll (arg "dice" or "speed").
 			local ok, why = rolls:upgrade(player.UserId, arg)

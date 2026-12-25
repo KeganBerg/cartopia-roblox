@@ -650,8 +650,13 @@ function Server.serve(self: Server, userId: number, picks: any): (any, string?)
 	local stars = Rules.rate(share, right)
 	sh.order = nil
 	sh.waiting = math.max(0, sh.waiting - 1)
+	-- (What lands, with any 2x boost: the shift's tally shows that; the milestones count base pay.)
+	local cm, xm = 1, 1
+	if self.mods.boost then
+		cm, xm = self.mods.boost(userId, "coins") or 1, self.mods.boost(userId, "xp") or 1
+	end
 	sh.served += 1
-	sh.earned += coins
+	sh.earned += coins * cm
 	shop.recent = Rules.remember(shop.recent, stars)
 	shop.served += 1
 	shop.taken += coins
@@ -659,11 +664,6 @@ function Server.serve(self: Server, userId: number, picks: any): (any, string?)
 	rec.taken += coins
 	self.dirty[userId] = true
 	self.mods.pay(userId, coins, xp, 0)
-	-- (What landed, with any 2x boost.)
-	local cm, xm = 1, 1
-	if self.mods.boost then
-		cm, xm = self.mods.boost(userId, "coins") or 1, self.mods.boost(userId, "xp") or 1
-	end
 	if self.mods.served then
 		self.mods.served(userId, sh.kind, coins * cm, xp * xm, share)
 	end

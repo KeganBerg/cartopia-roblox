@@ -1094,6 +1094,51 @@ do
 	PARK.track[2] = z
 end
 Landscape.PARK_TRACK_HALF = 6
+
+-- The Storm Center (storm chasing, 2026-12-25: shared/Storms, shared/StormCenter builds it): a level
+-- lot beside the Farm Loop's east side, just south of where the east gorge road meets it, at the
+-- road's own height so its drive runs straight off the verge. A frame like a farm's: (ax, az) along
+-- the road (heading +z), (ox, oz) away from it into the country; w along, d deep, its middle gap
+-- studs from the road's middle. The land eases into it over STORM_EASE (never into the road).
+local STORM_EASE = 24
+local STORM = { w = 84, d = 60, gap = 50, x = 0, z = 0, y = 0, ax = 0, az = 1, ox = -1, oz = 0, roadX = 0, roadZ = 0 }
+Landscape.STORM = STORM
+do
+	local loop = Landscape.ROADS[6]
+	local want = 1955 -- where along the loop's east side
+	local best, bi = math.huge, 1
+	for k, p in loop do
+		if p[1] > 4000 and math.abs(p[2] - want) < best then
+			best, bi = math.abs(p[2] - want), k
+		end
+	end
+	local a, b = loop[math.max(1, bi - 3)], loop[math.min(#loop, bi + 3)]
+	local tx, tz = b[1] - a[1], b[2] - a[2]
+	local len = math.sqrt(tx * tx + tz * tz)
+	tx, tz = tx / len, tz / len
+	if tz < 0 then
+		tx, tz = -tx, -tz
+	end
+	local p = loop[bi]
+	STORM.ax, STORM.az = tx, tz
+	-- (Right-handed like a farm's frame: CFrame.fromMatrix(at, (ax, 0, az), up) has its +Z along
+	-- (-az, ax): away from the road, here.)
+	STORM.ox, STORM.oz = -tz, tx
+	STORM.x, STORM.z = p[1] + STORM.ox * STORM.gap, p[2] + STORM.oz * STORM.gap
+	STORM.roadX, STORM.roadZ = p[1], p[2]
+	local _, top = Landscape.road(p[1], p[2])
+	STORM.y = top or natural(p[1], p[2])
+end
+-- How far (x, z) is outside the Storm Center's lot (0 inside; huge well away).
+function Landscape.stormLot(x: number, z: number): number
+	local dx, dz = x - STORM.x, z - STORM.z
+	if math.abs(dx) > 120 or math.abs(dz) > 120 then
+		return math.huge
+	end
+	local du = math.max(0, math.abs(dx * STORM.ax + dz * STORM.az) - STORM.w / 2)
+	local dv = math.max(0, math.abs(dx * STORM.ox + dz * STORM.oz) - STORM.d / 2)
+	return math.sqrt(du * du + dv * dv)
+end
 -- How far (x, z) is from the middle of the park's track (huge far from it).
 function Landscape.parkTrack(x: number, z: number): number
 	local t = PARK.track
@@ -1127,6 +1172,12 @@ function Landscape.sample(x: number, z: number): Sample
 			blend = lerp(math.min(10 + diff * 0.55, 260), blend, smooth(20, 160, fromPortal(x, z)))
 		end
 		h = lerp(bed, h, smooth(BED, BED + blend, d))
+	end
+	-- The Storm Center's level lot (Landscape.STORM), easing into the land round it (the road and
+	-- its verge left as they are).
+	local sl = Landscape.stormLot(x, z)
+	if sl < STORM_EASE then
+		h = lerp(h, STORM.y, (1 - smooth(0, STORM_EASE, sl)) * smooth(Landscape.SHOULDER, Landscape.SHOULDER + 2, d))
 	end
 	-- And the rim rises over it all at the world's edge, its scree merging into the fields (kept
 	-- off the roads' verges and the farms' yards; its cliffs stand far from both).

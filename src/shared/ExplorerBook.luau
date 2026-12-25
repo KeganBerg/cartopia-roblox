@@ -111,6 +111,7 @@ ExplorerBook.PAGES = {
 	-- ── Places (shared/Places.LIST): found by driving or walking in ──────────────────────────────
 	place("motorrow", "Motor Row", "🚗", "Car shops on the road west out of the Hub"),
 	place("dragway", "The Dragway", "🏁", "A drag strip off the Hub's north-east corner"),
+	place("derby", "Scrapyard Bowl", "💥", "A demolition derby past Motor Row"),
 	place("hubcircuit", "The Hub Circuit", "🏁", "A race track off the Hub's south-west corner"),
 	place("tracklab", "Track Lab", "🛠️", "A workshop by the Hub Circuit's pits"),
 	place("raceway", "Cartopia Raceway", "🏟️", "A walled stadium in downtown Meridian"),
@@ -145,6 +146,7 @@ ExplorerBook.PAGES = {
 	place("mangroves", "The Mangroves", "🦀", "A boardwalk off the beach on Mango Key's north-east shore"),
 	place("coralreef", "Coral Reef", "🐠", "Follow the buoys out from the mangroves to the old wreck"),
 	place("fishing", "Lakeside Fishing", "🎣", "A fishing deck on the long bridge over the lake"),
+	place("stormcenter", "Storm Center", "🌪️", "A blue barn lab with a radar dome on the Farm Loop"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),
 	place("roadside", "Meridian Roadside Stop", "⛽", "Gas, food and a bed outside the city"),
