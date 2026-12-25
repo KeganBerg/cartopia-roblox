@@ -165,7 +165,7 @@ BizSpots.GARAGE_RING = { -21.5, 13 }
 BizSpots.DEALER_STAND = { 18, -7 }
 BizSpots.DEALER_BUYER = { 18, -2 }
 BizSpots.DEALER_RING = { 12, 9 }
-BizSpots.DEALER_DRIVE = { 31, 9 }
+BizSpots.DEALER_DRIVE = { 26, 14.5 }
 -- Where its four showroom cars stand (x, z, turn), in the order of its items: two along the back
 -- wall, one by the glass, the last on the turntable at the front.
 BizSpots.DEALER_CARS = { { -23, -13, 1.87 }, { -1, -13, 1.27 }, { -24, -1.3, 1.32 }, { -6, -1.8, 0 } }
@@ -215,9 +215,9 @@ function BizSpots.driveMarks(kind: string, i: number): any
 		return nil
 	end
 	local sx, sz = BizSpots.out(s.x, s.z, s.yaw, BizSpots.DEALER_DRIVE[1], BizSpots.DEALER_DRIVE[2])
-	local u, _ = AutoRow.middle(lot)
-	local street = Metro.V0 - Metro.EDGE - AutoRow.STREET
-	local fx, fz = Metro.toWorld(u - Business.DRIVE_FAR, street)
+	-- (Down the suburb street toward the car wash, in its near lane: 4 past the kerb the drops use.
+	-- The street line from AutoRow put the flag on the far side's lawn. Studio play-test 2026-12-25.)
+	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, -Business.DRIVE_FAR, 37)
 	return { start = { x = sx, z = sz, yaw = s.yaw }, far = { x = fx, z = fz }, back = { x = sx, z = sz } }
 end
 

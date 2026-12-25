@@ -953,4 +953,14 @@ return function(test)
 			assert(t.server.recs[1].week == "2027-W01" and t.server.recs[1].weekTaken <= first + 1000, "the new week counts afresh")
 		end
 	end)
+	test("business: arriving at an Auto Row business puts you where its shift opens", function()
+		for _, kind in { "wash", "garage", "dealer" } do
+			local x, z, fx, fz = Server.arrive(kind, 1)
+			local ox, oz, reach = Server.openAt(kind, 1)
+			assert(x and ox, `{kind} has a spot`)
+			local d = math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2)
+			assert(d <= reach - 3, `{kind}: {d} studs from the open spot (reach {reach})`)
+			assert(fx == ox and fz == oz, `{kind}: facing it`)
+		end
+	end)
 end

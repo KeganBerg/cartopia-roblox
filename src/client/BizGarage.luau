@@ -100,18 +100,21 @@ local function rod(c: Ctx, name: string, a: Vector3, b: Vector3, dia: number, he
 end
 
 -- The words on a framed board facing the street (+z): Luckiest Guy, centred, a round outline.
-local function board(c: Ctx, name: string, x: number, y: number, z: number, w: number, h: number, text: string, bg: string, fg: string, edge: string)
+-- (opts.back: facing back from the street (-z) instead; opts.pps: sharper words on a small board.)
+local function board(c: Ctx, name: string, x: number, y: number, z: number, w: number, h: number, text: string, bg: string, fg: string, edge: string, opts: { back: boolean?, pps: number? }?)
+	local o = opts or {}
+	local pps = o.pps or 40
 	local rim = math.min(w, h) * 0.08
-	box(c, name .. "Frame", x, y, z - 0.18, w + rim * 2, h + rim * 2, 0.3, edge, Enum.Material.Metal)
+	box(c, name .. "Frame", x, y, if o.back then z + 0.18 else z - 0.18, w + rim * 2, h + rim * 2, 0.3, edge, Enum.Material.Metal)
 	local p = box(c, name, x, y, z, w, h, 0.12, bg)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
+	gui.PixelsPerStud = pps
 	gui.LightInfluence = 0
 	-- (Front is the part's own -z: turn it to face the street.)
-	p.CFrame = c.frame * CFrame.new(x, y, z) * CFrame.Angles(0, math.pi, 0)
-	local wPx, hPx = w * 40, h * 40
+	p.CFrame = c.frame * CFrame.new(x, y, z) * (if o.back then CFrame.identity else CFrame.Angles(0, math.pi, 0))
+	local wPx, hPx = w * pps, h * pps
 	local stroke = SignText.outline(hPx, 6)
 	local label = Instance.new("TextLabel")
 	label.Name = "Words"

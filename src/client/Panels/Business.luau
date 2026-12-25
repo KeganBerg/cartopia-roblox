@@ -485,7 +485,7 @@ function Panel.open(ctx: any, arg: any): Instance
 				(l :: TextLabel).Text = if view == "goals" then "◀ BACK" else "🏆 GOALS"
 			end
 		end
-		local _, f = Ui.button({ Name = "Goals", LayoutOrder = 1, Size = UDim2.fromOffset(150, 40), Parent = extras }, "gold", function()
+		local _, f = Ui.button({ Name = "Goals", LayoutOrder = 1, Size = UDim2.fromOffset(150, 40), Parent = extras }, "white", function()
 			pcall(Sfx.click)
 			view = if view == "goals" then "list" else "goals"
 			label()

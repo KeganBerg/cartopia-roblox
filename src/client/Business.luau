@@ -1830,7 +1830,23 @@ local function buildDepot(st: any, sort: string?): Model
 		piece("TopBack", Vector3.new(TW + 0.2, TH + 0.2, 0.2), tb * CFrame.new(0, tmid, 0.3), "#1a2a44", Enum.Material.Metal)
 		local tface = piece("TopBoard", Vector3.new(TW - 0.2, TH - 0.2, 0.06), tb * CFrame.new(0, tmid, -0.14), "#14284a", Enum.Material.SmoothPlastic)
 		tface.CastShadow = false
-		piece("TopCrest", Vector3.new(2.4, 0.9, 0.3), tb * CFrame.new(0, tmid + TH / 2 + 0.55, 0.06), "#b8860b", Enum.Material.Metal)
+		-- (The crest on top carries a trophy, both sides.)
+		local crest = piece("TopCrest", Vector3.new(2.4, 1.3, 0.3), tb * CFrame.new(0, tmid + TH / 2 + 0.75, 0.06), "#b8860b", Enum.Material.Metal)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local cg = Instance.new("SurfaceGui")
+			cg.Face = face
+			cg.CanvasSize = Vector2.new(240, 130)
+			cg.LightInfluence = 0.2
+			cg.MaxDistance = 220
+			local t = Instance.new("TextLabel")
+			t.Name = "Trophy"
+			t.BackgroundTransparency = 1
+			t.Size = UDim2.fromScale(1, 1)
+			t.Text = "🏆"
+			t.TextScaled = true
+			t.Parent = cg
+			cg.Parent = crest
+		end
 		local tg = Instance.new("SurfaceGui")
 		tg.Name = "TopRows"
 		tg.Face = Enum.NormalId.Front

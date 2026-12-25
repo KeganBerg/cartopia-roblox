@@ -63,8 +63,9 @@ local function shell(c: Ctx, name: any)
 	box(c, "FeatureLine", -8, 3.85, BACK + 0.62, 40, 0.3, 0.05, GOLD, Enum.Material.Neon)
 	for _, sd in { -1, 1 } do
 		wall(c, "SideWall", sd * W, H / 2, BACK + 6, 1, H, 12, WHITE)
-		local g = box(c, "SideGlass", sd * W, 7, (BACK + 12 + FRONT) / 2, 0.3, 12, FRONT - BACK - 12, "#a9d8f0", Enum.Material.Glass)
-		g.Transparency = 0.6
+		local g = box(c, "SideGlass", sd * W, 7, (BACK + 12 + FRONT) / 2, 0.3, 12, FRONT - BACK - 12, "#a9d8f0", Enum.Material.SmoothPlastic)
+		g.Transparency = 0.62
+		g.Reflectance = 0.12
 		g.CanCollide = true
 		box(c, "SideTop", sd * W, H - 1, (BACK + 12 + FRONT) / 2, 1, 2, FRONT - BACK - 12, NAVY, Enum.Material.Metal)
 		box(c, "SideSill", sd * W, 0.6, (BACK + 12 + FRONT) / 2, 1, 1.2, FRONT - BACK - 12, NAVY, Enum.Material.Metal)
@@ -79,14 +80,18 @@ local function shell(c: Ctx, name: any)
 		if a == DOOR[1] then
 			-- The doorway: sliding glass leaves drawn back to each side, a mat on the floor.
 			for _, sd in { -1, 1 } do
-				local leaf = box(c, "DoorLeaf", (a + b) / 2 + sd * 2.6, 5.6, FRONT - 0.5, 1.6, 10.6, 0.2, "#bfe6f7", Enum.Material.Glass)
+				local leaf = box(c, "DoorLeaf", (a + b) / 2 + sd * 2.6, 5.6, FRONT - 0.5, 1.6, 10.6, 0.2, "#bfe6f7", Enum.Material.SmoothPlastic)
 				leaf.Transparency = 0.5
+				leaf.Reflectance = 0.12
 			end
 			box(c, "DoorTrack", (a + b) / 2, 11.1, FRONT, b - a, 0.5, 0.9, STEEL, Enum.Material.Metal)
 			box(c, "DoorMat", (a + b) / 2, 0.33, FRONT - 1.6, b - a - 1.2, 0.04, 2.4, "#37474f", Enum.Material.Fabric)
 		else
-			local g = box(c, "FrontGlass", (a + b) / 2, 6.3, FRONT, b - a - 1.2, 11.4, 0.3, "#a9d8f0", Enum.Material.Glass)
+			-- (SmoothPlastic, not Glass: Roblox draws no sign words behind Glass, so the price tags
+			-- read blank from the forecourt. Studio play-test 2026-12-25.)
+			local g = box(c, "FrontGlass", (a + b) / 2, 6.3, FRONT, b - a - 1.2, 11.4, 0.3, "#a9d8f0", Enum.Material.SmoothPlastic)
 			g.Transparency = 0.62
+			g.Reflectance = 0.12
 			g.CanCollide = true
 			box(c, "Transom", (a + b) / 2, 12.2, FRONT, b - a - 1.2, 0.35, 0.5, STEEL, Enum.Material.Metal)
 			box(c, "GlassFoot", (a + b) / 2, 0.55, FRONT, b - a - 1.2, 0.5, 0.5, STEEL, Enum.Material.Metal)
@@ -188,7 +193,7 @@ local function plinth(c: Ctx, x: number, z: number, yaw: number, turn: boolean, 
 	local sx = if turn then x + 8 else x + 3.6
 	local sz = if turn then z + 2.2 else z + 6.6
 	box(c, "TagPost", sx, 1.6, sz, 0.25, 3.2, 0.25, STEEL, Enum.Material.Metal)
-	board(c, "PriceTag", sx, 3.6, sz + 0.2, 3.2, 1.3, text, WHITE, NAVY, "#0e1620")
+	board(c, "PriceTag", sx, 3.6, sz + 0.2, 3.2, 1.3, text, WHITE, NAVY, "#0e1620", { pps = 90 })
 end
 
 -- The forecourt: everyday cars for sale under bunting, the TEST DRIVE bay, the pylon, planters.
@@ -213,6 +218,32 @@ local function forecourt(c: Ctx, name: any, seed: number)
 		banner.Color = Color3.fromHex(name.bg)
 		box(c, "FeatherEdge", x + 1.95, 7.6, 21.5, 0.2, 8, 0.1, GOLD, Enum.Material.Fabric)
 		box(c, "FeatherTop", x + 1, 11.7, 21.5, 1.8, 0.2, 0.1, GOLD, Enum.Material.Fabric)
+		-- (Printed both sides: SALE down the flag in gold.)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local g = Instance.new("SurfaceGui")
+			g.Face = face
+			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			g.PixelsPerStud = 40
+			g.LightInfluence = 0.3
+			local l = Instance.new("TextLabel")
+			l.Name = "Words"
+			l.AnchorPoint = Vector2.new(0.5, 0.5)
+			l.Position = UDim2.fromScale(0.5, 0.5)
+			l.Size = UDim2.fromOffset(290, 64)
+			l.Rotation = -90
+			l.BackgroundTransparency = 1
+			l.Text = "SALE"
+			l.TextScaled = true
+			l.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+			l.TextColor3 = Color3.fromHex(GOLD)
+			local st = Instance.new("UIStroke")
+			st.Color = Color3.fromHex("#0e1620")
+			st.Thickness = 3
+			st.LineJoinMode = Enum.LineJoinMode.Round
+			st.Parent = l
+			l.Parent = g
+			g.Parent = banner
+		end
 	end
 	-- The TEST DRIVE bay: a chequered start line, yellow lines and its sign.
 	local tx, tz = BizSpots.DEALER_DRIVE[1], BizSpots.DEALER_DRIVE[2]
@@ -228,8 +259,10 @@ local function forecourt(c: Ctx, name: any, seed: number)
 			end
 		end
 	end
+	-- (Its sign reads both ways: to the street, and to the driver sitting in the bay.)
 	box(c, "DrivePost", tx + 5.6, 3, tz - 3, 0.3, 6, 0.3, NAVY, Enum.Material.Metal)
-	board(c, "DriveSign", tx + 5.6, 6.6, tz - 2.8, 5.6, 1.8, "TEST DRIVE", "#111111", "#ffffff", "#000000")
+	board(c, "DriveSign", tx + 5.6, 6.6, tz - 2.65, 5.6, 1.8, "TEST DRIVE", "#111111", "#ffffff", "#000000")
+	board(c, "DriveSignBack", tx + 5.6, 6.6, tz - 3.35, 5.6, 1.8, "TEST DRIVE", "#111111", "#ffffff", "#000000", { back = true })
 	-- The pylon at the street corner: the name over CAR DEALERSHIP.
 	local px, pz = -36, 17
 	box(c, "PylonFoot", px, 0.6, pz, 3.6, 1.2, 3.6, "#8d9599", Enum.Material.Granite)
@@ -237,11 +270,13 @@ local function forecourt(c: Ctx, name: any, seed: number)
 	for _, y in { 1.8, 5 } do
 		box(c, "PylonCollar", px, y, pz, 1.8, 0.4, 1.8, "#0e1620", Enum.Material.Metal)
 	end
-	board(c, "PylonName", px, 19.5, pz + 0.5, 9.4, 3.8, name.text, name.bg, name.fg, name.edge)
-	board(c, "PylonSub", px, 15, pz + 0.5, 8.6, 2.4, "CAR DEALERSHIP", NAVY, GOLD, "#0e1620")
+	-- (In front of the pole, its frame's back clear of the pole's face: the pole cut through the
+	-- words at 0.5. Studio play-test 2026-12-25.)
+	board(c, "PylonName", px, 19.5, pz + 1.1, 9.4, 3.8, name.text, name.bg, name.fg, name.edge)
+	board(c, "PylonSub", px, 15, pz + 1.1, 8.6, 2.4, "CAR DEALERSHIP", NAVY, GOLD, "#0e1620")
 	for _, sd in { -1, 1 } do
-		box(c, "PylonLampArm", px + sd * 3.2, 22.3, pz + 1.3, 0.2, 0.2, 1.4, "#263238", Enum.Material.Metal)
-		local lamp = box(c, "PylonLamp", px + sd * 3.2, 22.1, pz + 2, 1.2, 0.35, 0.5, "#fff3c4", Enum.Material.Neon)
+		box(c, "PylonLampArm", px + sd * 3.2, 22.3, pz + 1.9, 0.2, 0.2, 1.4, "#263238", Enum.Material.Metal)
+		local lamp = box(c, "PylonLamp", px + sd * 3.2, 22.1, pz + 2.6, 1.2, 0.35, 0.5, "#fff3c4", Enum.Material.Neon)
 		local light = Instance.new("SpotLight")
 		light.Face = Enum.NormalId.Bottom
 		light.Range = 8

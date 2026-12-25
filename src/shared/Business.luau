@@ -195,7 +195,7 @@ Business.KINDS = {
 		-- (server/Business). Its shortest honest drive and the extra seconds of whole tip it takes.)
 		items = {
 			{ id = "vette", icon = "🚗", name = "Liberty Sidewinder", car = "vette", price = 44000, paint = "#d32f2f", clues = { "🏁 Sporty", "🎨 Red", "💰 Under 50K" } },
-			{ id = "tusker", icon = "🚗", name = "Kodiak Tusker Scout", car = "tusker", price = 85000, paint = "#2e7d32", clues = { "⛰️ Off-road", "🎨 Green", "💰 Under 100K" } },
+			{ id = "hellcat", icon = "🚗", name = "Liberty Hellhound 707", car = "hellcat", price = 68000, paint = "#2e7d32", clues = { "💪 Muscle", "🎨 Green", "💰 Under 100K" } },
 			{ id = "gtr", icon = "🚗", name = "Kazumi Ronin GT", car = "gtr", price = 110000, paint = "#1e5bd8", clues = { "⚡ Fast", "🎨 Blue", "💰 Under 150K" } },
 			{ id = "hyper", icon = "🚗", name = "Veloce Hyperion", car = "hyper", price = 250000, paint = "#ffc107", clues = { "🚀 Fastest", "🎨 Yellow", "💰 Under 300K" } },
 		},

@@ -1428,6 +1428,7 @@ end
 
 -- Where to arrive when you travel to a spot (the Warp menu's MY BUSINESS): (x, z) on foot just
 -- in front of it, and the point to face.
+Server.ARRIVE_NEAR = 7
 function Server.arrive(kind: string, i: number): (number?, number?, number?, number?)
 	local s = BizSpots.get(kind, i)
 	if not s then
@@ -1440,8 +1441,13 @@ function Server.arrive(kind: string, i: number): (number?, number?, number?, num
 	if BizSpots.ROW[kind] and s.ring then
 		-- (Auto Row: at its hoop, a step from where the shift opens (the wash's kiosk, the garage's
 		-- lift), facing it.)
+		-- (At most ARRIVE_NEAR from it on the way to the hoop: the garage's and dealership's hoops
+		-- stand 16-17 studs off, past where a shift opens. Studio play-test 2026-12-25.)
 		local fx, fz = Server.openAt(kind, i)
-		return s.ring.x, s.ring.z, fx, fz
+		local dx, dz = s.ring.x - (fx :: number), s.ring.z - (fz :: number)
+		local d = math.sqrt(dx * dx + dz * dz)
+		local k = if d > Server.ARRIVE_NEAR then Server.ARRIVE_NEAR / d else 1
+		return (fx :: number) + dx * k, (fz :: number) + dz * k, fx, fz
 	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, -7)
 	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, 0, 5)
