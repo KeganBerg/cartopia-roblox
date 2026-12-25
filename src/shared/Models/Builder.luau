@@ -697,9 +697,10 @@ local function packsOf(car: string): { number }
 	end
 	local seen: { [number]: boolean } = {}
 	local assets: { number } = {}
-	local mods, panels = `mod:{car}:`, `panel:{car}:`
+	-- (And a Sparkplug Customs base car's fronts and backs, "kit:<car>:", in the same packs.)
+	local mods, panels, kits = `mod:{car}:`, `panel:{car}:`, `kit:{car}:`
 	for name, parts in Catalog.MODELS do
-		if name:sub(1, #mods) == mods or name:sub(1, #panels) == panels then
+		if name:sub(1, #mods) == mods or name:sub(1, #panels) == panels or name:sub(1, #kits) == kits then
 			for _, p in parts do
 				local m = p[1] == "m" and Meshes.MESHES[p[13]]
 				if m and m.asset ~= 0 and not seen[m.asset] then

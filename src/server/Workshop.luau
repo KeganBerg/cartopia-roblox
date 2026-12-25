@@ -196,7 +196,14 @@ function Server.build(self: any, userId: number, raw: any, uid: any): (any?, str
 		name = f
 	end
 	b.name = name
-	local cost = W.cost(b, r.shelf) + (if old and renamed then W.RENAME else 0)
+	-- (On a refit, the parts already on the car are free as well as the shelf's.)
+	local shelf = table.clone(r.shelf)
+	if old then
+		for _, k in W.parts(old.build) do
+			shelf[k] = true
+		end
+	end
+	local cost = W.cost(b, shelf) + (if old and renamed then W.RENAME else 0)
 	-- A new build's number first (nothing paid if there's none to be had).
 	local serial = if old then old.build.serial else self.mods.serial()
 	if not serial then

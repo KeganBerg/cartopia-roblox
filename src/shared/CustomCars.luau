@@ -140,6 +140,19 @@ local function draw(model: string, b: any)
 	end
 end
 
+-- A drawing of a build that isn't a car yet (the builder's picture of it and its choices):
+-- "cwp:<base>:<front>:<back>", drawn once. Returns its name (nil: no such drawing).
+function CustomCars.preview(b: any): string?
+	if not Catalog or Workshop.check(b) then
+		return nil
+	end
+	local name = `cwp:{Workshop.base(b)}:{b.front}:{b.back}`
+	if not Catalog.MODELS[name] then
+		draw(name, b)
+	end
+	return if Catalog.MODELS[name] then name else nil
+end
+
 -- Registers (or updates) a build as its own car. Returns its model id.
 function CustomCars.register(b: any): string?
 	local clean = Workshop.clean(b)

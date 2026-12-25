@@ -61,6 +61,34 @@ require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 -- Sparkplug Customs builds (shared/CustomCars): data.carDef knows each "cw:<n>" car before any town loads.
 -- (Not a local: this chunk is at Luau's 200-local limit.)
 ;(require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any).install(require(Game.data), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
+-- Each build's base car's front and back meshes load for everyone, and the build joins the model
+-- library (the garage's and menus' pictures of it), replacing its old self after a refit.
+;(require(ReplicatedStorage.Shared.CustomCars) :: any).onChange(function(model: string)
+	local CC = require(ReplicatedStorage.Shared.CustomCars) :: any
+	local W = require(ReplicatedStorage.Shared:WaitForChild("Workshop")) :: any
+	local B = require(ReplicatedStorage.Shared.Models.Builder) :: any
+	local b = CC.build(model)
+	if not b then
+		return
+	end
+	pcall(B.loadFor, W.base(b), 30)
+	local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
+	if not lib then
+		return
+	end
+	for _, pair in { { "Cars", model }, { "Stripes", `stripe:{model}` } } do
+		local folder = lib:FindFirstChild(pair[1])
+		local m = folder and B.build(pair[2], if pair[1] == "Cars" then Color3.fromHex(b.color or W.COLORS[1]) else nil)
+		if folder and m then
+			local old = folder:FindFirstChild(model)
+			m.Name = model
+			m.Parent = folder
+			if old then
+				old:Destroy()
+			end
+		end
+	end
+end)
 
 -- Millisecond clock, so day keys, seasons and events match the web game to the second.
 local function now(): number
@@ -5333,6 +5361,11 @@ do
 							n.color = build.color or n.color
 							cars[i] = n
 							gameStore.setState({ cars = cars, updatedAt = now() })
+							-- (The car they're sat in on the lift comes out refitted.)
+							local player = Players:GetPlayerByUserId(userId)
+							if player then
+								task.delay(0.2, GetIn.rebuild, player, n)
+							end
 							return true
 						end
 					end
