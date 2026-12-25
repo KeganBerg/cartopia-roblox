@@ -355,6 +355,28 @@ local function insides(c: Ctx)
 	end
 end
 
+-- A planter from (x0, z0) to (x1, z1) along the lot's x or z: kerb, soil, hedge, blooms.
+local function planterOf(c: Ctx, rng: Random, x0: number, z0: number, x1: number, z1: number)
+	local len = math.max(math.abs(x1 - x0), math.abs(z1 - z0))
+	local alongX = math.abs(x1 - x0) > math.abs(z1 - z0)
+	local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+	local w, d = if alongX then len else 2.4, if alongX then 2.4 else len
+	local kerb = box(c, "PlanterKerb", mx, 0.6, mz, w, 1.2, d, "#bdbdbd", Enum.Material.Concrete)
+	kerb.CanCollide = true
+	box(c, "PlanterSoil", mx, 1.25, mz, w - 0.4, 0.1, d - 0.4, "#4e342e", Enum.Material.Ground)
+	local n = math.floor(len / 3)
+	for k = 0, n - 1 do
+		local t = (k + 0.5) / n
+		local x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+		local hh = 1.4 + rng:NextNumber() * 0.5
+		local hedge = box(c, "Hedge", x, 1.3 + hh / 2, z, if alongX then 2.6 else 1.8, hh, if alongX then 1.8 else 2.6, "#2f6b2a", Enum.Material.Grass)
+		hedge.Color = Color3.fromHex(({ "#2f6b2a", "#367a2f", "#2b6226" })[k % 3 + 1])
+		if k % 2 == 0 then
+			part(c, "Bloom", Vector3.new(0.6, 0.6, 0.6), CFrame.new(x + rng:NextNumber() - 0.5, 1.3 + hh + 0.2, z + rng:NextNumber() - 0.5), ({ "#f06292", "#ffd54f", "#fafafa" })[k % 3 + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		end
+	end
+end
+
 -- The forecourt: the pylon sign at the street corner and planters along the lot's edges.
 local function forecourt(c: Ctx, name: any)
 	local px, pz = -33, 16.5
@@ -379,24 +401,7 @@ local function forecourt(c: Ctx, name: any)
 	-- Planters along the back and sides (kerb, soil, hedge, blooms), clear of the way in.
 	local rng = Random.new(4417)
 	local function planter(x0: number, z0: number, x1: number, z1: number)
-		local len = math.max(math.abs(x1 - x0), math.abs(z1 - z0))
-		local alongX = math.abs(x1 - x0) > math.abs(z1 - z0)
-		local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-		local w, d = if alongX then len else 2.4, if alongX then 2.4 else len
-		local kerb = box(c, "PlanterKerb", mx, 0.6, mz, w, 1.2, d, "#bdbdbd", Enum.Material.Concrete)
-		kerb.CanCollide = true
-		box(c, "PlanterSoil", mx, 1.25, mz, w - 0.4, 0.1, d - 0.4, "#4e342e", Enum.Material.Ground)
-		local n = math.floor(len / 3)
-		for k = 0, n - 1 do
-			local t = (k + 0.5) / n
-			local x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
-			local hh = 1.4 + rng:NextNumber() * 0.5
-			local hedge = box(c, "Hedge", x, 1.3 + hh / 2, z, if alongX then 2.6 else 1.8, hh, if alongX then 1.8 else 2.6, "#2f6b2a", Enum.Material.Grass)
-			hedge.Color = Color3.fromHex(({ "#2f6b2a", "#367a2f", "#2b6226" })[k % 3 + 1])
-			if k % 2 == 0 then
-				part(c, "Bloom", Vector3.new(0.6, 0.6, 0.6), CFrame.new(x + rng:NextNumber() - 0.5, 1.3 + hh + 0.2, z + rng:NextNumber() - 0.5), ({ "#f06292", "#ffd54f", "#fafafa" })[k % 3 + 1], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-			end
-		end
+		planterOf(c, rng, x0, z0, x1, z1)
 	end
 	planter(-38.5, -19.2, 38.5, -19.2)
 	planter(-38.6, -16, -38.6, 8)
@@ -459,6 +464,9 @@ local function fitMod(g: any, mod: string)
 end
 
 -- ---- What client/Business calls --------------------------------------------------------------------
+
+-- The building blocks, shared with the dealership next door (client/BizDealer).
+BizGarage.kit = { part = part, box = box, wall = wall, drum = drum, rod = rod, board = board, nameOf = nameOf, planter = planterOf, prepare = prepare }
 
 function BizGarage.build(pl: any, info: any, parent: Instance, small: boolean)
 	local c: Ctx = { frame = pl.frame, parent = parent, small = small }

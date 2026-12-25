@@ -24,6 +24,7 @@ local player = Players.LocalPlayer
 
 local WHY = {
 	coins = nil, -- (the server opens the game's "need more coins" card)
+	gems = nil, -- (and the "need more gems" card)
 	level = "Level up to unlock it",
 	full = "Every spot is taken in this server",
 	filter = "That name isn't allowed",
@@ -94,7 +95,7 @@ function Panel.open(ctx: any, arg: any): Instance
 				local why = WHY[res.why]
 				if why then
 					ctx.toast(why)
-				elseif res.why ~= "coins" then
+				elseif res.why ~= "coins" and res.why ~= "gems" then
 					ctx.toast("Try again")
 				end
 				pcall(Sfx.error)
@@ -141,17 +142,20 @@ function Panel.open(ctx: any, arg: any): Instance
 			local size = if n > 4 then UDim2.new(0, CW, 1, -4) else UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4)
 			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = at, Size = size, Parent = row }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
 			-- The picture: its icon big on its colour.
-			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 170), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
-			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
+			-- (In the scrolling row the picture is shorter: the dealership's card stacks two prices.)
+			local PH = if n > 4 then 128 else 170
+			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, PH), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
+			local top = PH + 26
+			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = if n > 4 then 80 else 96, Size = UDim2.fromScale(1, 1), Parent = tile })
 			if own then
-				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 50) }, nameW - 36)
-				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, 256), Size = UDim2.new(1, -24, 0, 34), Parent = card })
+				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, top), Size = UDim2.new(1, -24, 0, 50) }, nameW - 36)
+				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, top + 60), Size = UDim2.new(1, -24, 0, 34), Parent = card })
 			else
 				local words = string.upper(k.name)
 				local ts = Ui.fitSize(words, 26, nameW - 14, 18)
-				Ui.text({ Name = "Name", Text = words, TextSize = ts, FontFace = Ui.displayFont(ts), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
+				Ui.text({ Name = "Name", Text = words, TextSize = ts, FontFace = Ui.displayFont(ts), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, top), Size = UDim2.new(1, -24, 0, 40), Parent = card })
 				local earn = `💰 {Business.commas(k.hourly)} AN HOUR`
-				Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 20, nameW - 12, 15, Ui.HEAVY_ENUM), Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
+				Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 20, nameW - 12, 15, Ui.HEAVY_ENUM), Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, top + 44), Size = UDim2.new(1, -24, 0, 32), Parent = card })
 			end
 			local btnProps = { Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 64), Parent = card }
 			if own then
@@ -164,6 +168,18 @@ function Panel.open(ctx: any, arg: any): Instance
 				Ui.buy(btnProps, `🔒 LEVEL {k.level}`, "grey", function()
 					ctx.toast(`Reach level {k.level} to unlock the {k.name}`)
 				end, 26)
+			elseif k.gems then
+				-- (The dealership: coins or gems, the two buttons stacked at the card's foot.)
+				local function bought()
+					pcall(Sfx.buy)
+					view, focus = "name", k.id
+				end
+				Ui.buy({ Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -64), Size = UDim2.new(1, -40, 0, 44), Parent = card }, `💰 {Business.commas(k.price)}`, "green", function()
+					ask("buy", k.id, nil, nil, bought)
+				end, 22)
+				Ui.buy({ Name = "ActionGems", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -40, 0, 44), Parent = card }, `💎 {Business.commas(k.gems)}`, "gem", function()
+					ask("buy", k.id, true, nil, bought)
+				end, 22)
 			else
 				Ui.buy(btnProps, `💰 {Business.commas(k.price)}`, "green", function()
 					ask("buy", k.id, nil, nil, function()

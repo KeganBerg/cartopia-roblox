@@ -5026,6 +5026,72 @@ do
 				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
 			end,
 			spend = spendCoins,
+			-- The dealership's other price: gems, or the Bank's "need more" card.
+			spendGems = function(userId: number, gems: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local gameStore = require(Game.store).useGame
+				local ok, paid = pcall(towns._with, towns, userId, function(s: any): boolean
+					if (s.bucks or 0) < gems then
+						s.showNeed("bucks", gems - (s.bucks or 0), what)
+						return false
+					end
+					gameStore.setState({ bucks = s.bucks - gems, updatedAt = DateTime.now().UnixTimestampMillis })
+					return true
+				end)
+				paid = ok and paid == true
+				if paid then
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return paid
+			end,
+			-- The dealership's test drive: a showroom car in its showroom paint, sat in at (x, z) facing
+			-- yaw (built like an Island Rental, so it's never in their garage), and handed back after.
+			testDrive = function(userId: number, car: string, paint: string, x: number, z: number, yaw: number): boolean
+				local player = Players:GetPlayerByUserId(userId)
+				if not player or GetIn.racing(player) then
+					return false
+				end
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not (character and humanoid and root) then
+					return false
+				end
+				local m = GetIn.build({ model = car, color = paint })
+				if not m then
+					return false
+				end
+				m:SetAttribute("TestDrive", car)
+				local ray = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0))
+				local y = if ray then ray.Position.Y else root.Position.Y
+				local up = humanoid.HipHeight + root.Size.Y / 2
+				root.AssemblyLinearVelocity = Vector3.zero
+				local at = Vector3.new(x, y + up + 0.3, z)
+				character:PivotTo(CFrame.lookAt(at, at + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
+				GetIn.forget(player)
+				Drive.set(player, m)
+				player:SetAttribute("TestDrive", car)
+				return true
+			end,
+			endDrive = function(userId: number)
+				local player = Players:GetPlayerByUserId(userId)
+				if not player then
+					return
+				end
+				player:SetAttribute("TestDrive", nil)
+				local character = player.Character
+				local c = character and character:FindFirstChild("Car")
+				if c and c:GetAttribute("TestDrive") then
+					-- (Out of the showroom car and on foot by the forecourt.)
+					Drive.set(player, false)
+				end
+			end,
 			-- A Tyre Fix (the tuning garage's treat): mends one flat tyre in their town, free. True if
 			-- it found one.
 			fixFlat = function(userId: number): boolean

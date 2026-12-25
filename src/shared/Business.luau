@@ -26,10 +26,12 @@ Business.STORE = "Business_v1"
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
 -- (part 2). items: the order tiles, as { id, emoji, name }.
-export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, mod: string? }
+export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, mod: string?, car: string?, paint: string?, price: number?, clues: { string }? }
 -- grill: cooked on the grill first (the diner's patty). bolt: bolted on with timed taps first (the
 -- tuning garage's parts). art: a drawn icon (client/GarageKit) for its tile instead of the emoji.
 -- mod: the car mod it fits (shared/Game/data's mods), shown on the customer's car once it's done.
+-- car, paint, clues: a dealership's showroom car (its game car id, its paint, and what a buyer who
+-- wants it asks for).
 export type Kind = {
 	id: string,
 	name: string,
@@ -186,9 +188,19 @@ Business.KINDS = {
 		xp = 550,
 		hourly = 26000,
 		stock = 20,
-		open = false,
+		open = true,
 		place = "row",
-		items = {},
+		-- (The four cars on the showroom floor, real game cars in their showroom paint. A buyer asks
+		-- for one by its kind, colour and price; walk to it, press E and take them on the test drive
+		-- (server/Business). Its shortest honest drive and the extra seconds of whole tip it takes.)
+		items = {
+			{ id = "vette", icon = "🚗", name = "Liberty Sidewinder", car = "vette", price = 44000, paint = "#d32f2f", clues = { "🏁 Sporty", "🎨 Red", "💰 Under 50K" } },
+			{ id = "tusker", icon = "🚗", name = "Kodiak Tusker Scout", car = "tusker", price = 85000, paint = "#2e7d32", clues = { "⛰️ Off-road", "🎨 Green", "💰 Under 100K" } },
+			{ id = "gtr", icon = "🚗", name = "Kazumi Ronin GT", car = "gtr", price = 110000, paint = "#1e5bd8", clues = { "⚡ Fast", "🎨 Blue", "💰 Under 150K" } },
+			{ id = "hyper", icon = "🚗", name = "Veloce Hyperion", car = "hyper", price = 250000, paint = "#ffc107", clues = { "🚀 Fastest", "🎨 Yellow", "💰 Under 300K" } },
+		},
+		least = 25,
+		slack = 40,
 		most = 1,
 		icon = "🚗",
 		color = "#ffca28",
@@ -240,6 +252,8 @@ Business.TREATS = {
 	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
 	-- (Kept till it's used: server/Business fixes their next flat tyre in My Town for free.)
 	garage = { icon = "🔧", name = "Tyre Fix", line = "Your next flat tyre in My Town is fixed free", effect = "TyreFix", time = 0 },
+	-- (A spin in one of the showroom's cars, down Auto Row and back: server/Business.)
+	dealer = { icon = "🚗", name = "Test Drive", line = "Take a showroom car down the street and back", effect = "TestDrive", time = 0 },
 } :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
 Business.SNACK = 1.1 -- sprint speed while a Snack lasts
 
@@ -409,6 +423,13 @@ function Business.boltTight(t: number): boolean
 	local f = Business.boltAt(t)
 	return f >= Business.BOLT_GREEN[1] and f <= Business.BOLT_GREEN[2]
 end
+
+-- The dealership's test drive (server/Business): out of the showroom's forecourt, down the street to
+-- the far marker DRIVE_FAR studs along it, and back onto the forecourt, within DRIVE_TIME seconds.
+-- A drive with no bumps on the way (the screen tells) is the whole tip.
+Business.DRIVE_FAR = 200
+Business.DRIVE_REACH = 30 -- studs from a marker that counts as there
+Business.DRIVE_TIME = 180
 
 -- Do these picks match the order (the same items, any order)?
 function Business.matches(order: { string }, picks: any): boolean

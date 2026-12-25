@@ -79,6 +79,19 @@ elseif case == "garage" or case == "garagelease" or case == "garagelift" then
 			BizGarage.step(pl, 0, 0.1)
 		end
 	end
+elseif case == "dealer" or case == "dealerlease" then
+	-- The dealership's lot on Auto Row, as the garage's.
+	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.2, 46), CFrame.new(0, 0.1, 3), "#b9b2a6", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.3, 10), CFrame.new(0, 0.15, 30), "#c9c3b8", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.2, 22), CFrame.new(0, 0.1, 46), "#3b3d42", Enum.Material.Asphalt)
+	if case == "dealer" then
+		board:SetAttribute("dealer_1", "99|2|1|2|hyper|4|Prestige Motors")
+	end
+	local frame = CFrame.new(0, 0.2, 0)
+	from = Vector3.new(tonumber(process.env.EX) or 26, tonumber(process.env.EY) or 26, tonumber(process.env.EZ) or 66)
+	at = Vector3.new(tonumber(process.env.AX) or -4, tonumber(process.env.AY) or 6, tonumber(process.env.AZ) or -4)
+	Business._scene(folder, "dealer", 1, frame, from)
 elseif case == "wash" or case == "washlease" then
 	-- The car wash's lot on Auto Row: paved, the sidewalk and the suburb street in front (+z).
 	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)

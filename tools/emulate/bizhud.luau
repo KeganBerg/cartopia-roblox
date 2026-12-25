@@ -70,6 +70,10 @@ local CASES = {
 	garagewait = { view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 0, served = 3, earned = 4900 } } },
 	garagebolt = { bolt = "rims", view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
 	garagefit = { bolt4 = true, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	dealer = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, shift = { kind = "dealer", waiting = 2, order = { "hyper" }, served = 3, earned = 14800 } } },
+	dealerdrive = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "hyper", leg = 1, done = false }, shift = { kind = "dealer", waiting = 2, order = { "hyper" }, served = 3, earned = 14800 } } },
+	dealerback = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "tusker", leg = 2, done = false }, shift = { kind = "dealer", waiting = 1, order = { "tusker" }, served = 3, earned = 14800 } } },
+	list6 = { menu = true, level = 35, scroll = true, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list5 = { menu = true, level = 25, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
@@ -106,6 +110,13 @@ for case, c in CASES do
 		elseif c.menu then
 			Business._view = c.view
 			Panel.open(ctx, c.arg)
+			if c.scroll then
+				-- (Scrolled to its far end: the last cards.)
+				local row = root:FindFirstChild("Row", true) :: ScrollingFrame?
+				if row then
+					row.CanvasPosition = Vector2.new(row.CanvasSize.X.Offset - 820, 0)
+				end
+			end
 		else
 			Business._view = nil
 			Business._preview(ctx, c.view, c.picks)

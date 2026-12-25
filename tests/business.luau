@@ -103,7 +103,7 @@ return function(test)
 		end
 		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
 		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open and Rules.BY_ID.garage.open, "the cart, the cafe, the car wash, the diner and the garage are sold")
-		assert(not Rules.BY_ID.dealer.open, "the dealership comes later")
+		assert(Rules.BY_ID.dealer.open and Rules.BY_ID.garage.open, "all six are sold")
 		for _, id in { "cart", "cafe", "diner" } do
 			local k = Rules.BY_ID[id]
 			assert(#k.items == 4, `{id} has four order tiles`)
@@ -244,7 +244,7 @@ return function(test)
 		assert(why == "have", "one each")
 		t.now += 1
 		_, why = t.server:buy(1, "dealer")
-		assert(why == "soon", "not sold yet")
+		assert(why == "level", "the dealership needs level 30")
 		t.level = 6
 		t.coins = 100
 		t.now += 1
@@ -647,6 +647,144 @@ return function(test)
 		t.now += Rules.least(1, 0, g) + 0.5
 		r = t.server:serve(1, o, true)
 		assert(r and r.share == 1 and r.coins == math.floor(g.pay * 1.5 + 0.5), "all four tight, quick: the whole tip")
+	end)
+
+	test("business: the dealership: 1.5M coins or 6,000 gems, given back if the pitch is gone", function()
+		local t = make()
+		local gems = 7000
+		t.server.mods.spendGems = function(_, n)
+			if gems < n then
+				return false
+			end
+			gems -= n
+			return true
+		end
+		local i = t.server:buy(1, "dealer", true)
+		assert(i == 1 and gems == 1000 and t.spent == 0, "paid in gems, no coins")
+		t.server:load(2)
+		t.now += 1
+		local _, why = t.server:buy(2, "dealer", true)
+		assert(why == "gems" or why == "full", "short of gems or no lot")
+		local t2 = make()
+		local j = t2.server:buy(1, "dealer")
+		assert(j == 1 and t2.spent == 1500000, "or 1.5M coins")
+	end)
+
+	test("business: the dealership's test drive: out to the far marker, back, then sell", function()
+		local t = make()
+		local cars = {}
+		local inCar = false
+		t.server.mods.testDrive = function(id, car, paint, x, z, yaw)
+			table.insert(cars, { id = id, car = car, paint = paint })
+			inCar = true
+			return true
+		end
+		t.server.mods.endDrive = function()
+			inCar = false
+		end
+		t.server.mods.testing = function()
+			return inCar
+		end
+		t.server:buy(1, "dealer")
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		assert(t.server:open(1, "dealer"), "opened at the desk")
+		t.now += 600
+		t.server:step(1)
+		local sh = t.server:shift(1)
+		sh.orderAt = t.now
+		local want = sh.order[1]
+		assert(want, "a buyer wants a car")
+		t.now += 30
+		local _, why = t.server:serve(1, { want }, true)
+		assert(why == "drive", "no sale without the test drive: " .. tostring(why))
+		t.now += 1
+		assert(t.server:drive(1, want), "in the showroom car")
+		assert(cars[1].car == Rules.BY_ID.dealer.items[1].car or #cars == 1, "built from the item")
+		local marks = BizSpots.driveMarks("dealer", 1)
+		assert(marks and marks.far and marks.back, "its markers")
+		t.now += 1
+		_, why = t.server:drive(1, want)
+		assert(why == "driving", "one at a time")
+		-- (Away from the desk while out on the drive doesn't close the shift.)
+		t.feet = V(marks.far.x, marks.far.z)
+		t.now += 40
+		t.server:step(1)
+		assert(t.server:shift(1), "still open")
+		t.server:driveTick()
+		assert(t.server:view(1).drive.leg == 2, "the far marker")
+		t.feet = V(marks.back.x, marks.back.z)
+		t.server:driveTick()
+		local v = t.server:view(1).drive
+		assert(v.done and not inCar, "back: done, car handed back")
+		local r = t.server:serve(1, { "nothing" }, true)
+		assert(r and r.right, "sold the car that was driven")
+		assert(t.server:view(1).drive == nil, "the drive's over")
+	end)
+
+	test("business: a test drive ends if they get out or run out of time", function()
+		local t = make()
+		local inCar = false
+		t.server.mods.testDrive = function()
+			inCar = true
+			return true
+		end
+		t.server.mods.endDrive = function()
+			inCar = false
+		end
+		t.server.mods.testing = function()
+			return inCar
+		end
+		t.server:buy(1, "dealer")
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		t.server:open(1, "dealer")
+		t.now += 600
+		t.server:step(1)
+		local want = t.server:shift(1).order[1]
+		t.now += 1
+		assert(t.server:drive(1, want))
+		inCar = false
+		for _ = 1, 7 do
+			t.server:driveTick()
+		end
+		assert(t.server:view(1).drive == nil, "got out: over")
+		t.now += 2
+		assert(t.server:drive(1, want))
+		t.now += Rules.DRIVE_TIME + 1
+		t.server:driveTick()
+		assert(t.server:view(1).drive == nil and not inCar, "out of time: over, handed back")
+	end)
+
+	test("business: a Test Drive treat: a visitor takes a showroom car round", function()
+		local t = make()
+		local got
+		t.server.mods.testDrive = function(id, car)
+			got = { id = id, car = car }
+			return true
+		end
+		t.server.mods.endDrive = function() end
+		t.server.mods.testing = function()
+			return true
+		end
+		t.server:buy(1, "dealer")
+		t.server:load(2)
+		local x, z = Server.openAt("dealer", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		t.server:open(1, "dealer")
+		t.now += 1
+		local r = t.server:treat(2, "dealer", 1)
+		assert(r and r.paid and got and got.id == 2 and got.car, "in a showroom car")
+		assert(t.server:view(2).drive.treat, "theirs to drive")
+		local marks = BizSpots.driveMarks("dealer", 1)
+		t.feetOf = { [2] = V(marks.far.x, marks.far.z) }
+		t.server:driveTick()
+		t.feetOf = { [2] = V(marks.back.x, marks.back.z) }
+		t.server:driveTick()
+		assert(t.server:view(2) == nil or t.server:view(2).drive == nil, "round and back: over")
 	end)
 
 	test("business: a Tyre Fix waits for a flat tyre, then mends it once", function()

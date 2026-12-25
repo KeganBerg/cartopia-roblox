@@ -63,6 +63,12 @@ export type Mods = {
 	served: ((userId: number, kind: string, coins: number, xp: number, share: number) -> ())?,
 	treat: ((userId: number, effect: string, seconds: number) -> ())?, -- a visitor's treat takes effect
 	fixFlat: ((userId: number) -> boolean)?, -- a Tyre Fix: mends a flat tyre in their town, if there is one
+	spendGems: ((userId: number, gems: number, what: string) -> boolean)?, -- the dealership's other price
+	-- The dealership's test drive: the player put in a showroom car at (x, z) facing yaw; and
+	-- handed back (their own car, or on foot). (Nil: no test drives here, the tests.)
+	testDrive: ((userId: number, car: string, paint: string, x: number, z: number, yaw: number) -> boolean)?,
+	endDrive: ((userId: number) -> ())?,
+	testing: ((userId: number) -> boolean)?, -- still in the showroom car (nil: seated counts)
 }
 
 type Shift = {
@@ -96,7 +102,7 @@ export type Server = typeof(setmetatable(
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {} }, Server) :: any
+	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {}, drives = {} }, Server) :: any
 end
 
 local function keyOf(userId: number): string
@@ -275,6 +281,7 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 end
 
 function Server.forget(self: Server, userId: number)
+	self.drives[userId] = nil
 	if self.helping[userId] then
 		self:leave(userId)
 	end
@@ -303,7 +310,7 @@ end
 
 -- Buys a business (coins). Returns its spot, or nil and why ("level", "have", "soon", "full",
 -- "coins", "busy").
-function Server.buy(self: Server, userId: number, kindId: any): (number?, string?)
+function Server.buy(self: Server, userId: number, kindId: any, withGems: any): (number?, string?)
 	if tooSoon(self, userId) then
 		return nil, "slow down"
 	end
@@ -328,7 +335,14 @@ function Server.buy(self: Server, userId: number, kindId: any): (number?, string
 	if not i then
 		return nil, "full"
 	end
-	if not self.mods.spend(userId, kind.price, kind.name) then
+	-- (The dealership can be paid for in gems instead.)
+	local gems = if withGems == true and kind.gems and self.mods.spendGems then kind.gems else nil
+	if gems then
+		if not (self.mods.spendGems :: any)(userId, gems, kind.name) then
+			self.spots[kind.id][i] = nil
+			return nil, "gems"
+		end
+	elseif not self.mods.spend(userId, kind.price, kind.name) then
 		self.spots[kind.id][i] = nil
 		return nil, "coins"
 	end
@@ -342,8 +356,12 @@ function Server.buy(self: Server, userId: number, kindId: any): (number?, string
 		return true
 	end)
 	if not ok then
-		-- (Never paid for and lost: the coins go back.)
-		self.mods.pay(userId, kind.price, 0, 0)
+		-- (Never paid for and lost: the coins (or gems) go back.)
+		if gems then
+			self.mods.pay(userId, 0, 0, gems)
+		else
+			self.mods.pay(userId, kind.price, 0, 0)
+		end
 		self.spots[kind.id][i] = nil
 		return nil, "busy"
 	end
@@ -712,6 +730,11 @@ function Server.close(self: Server, userId: number): any
 		return { served = 0, earned = 0 }
 	end
 	self.shifts[userId] = nil
+	-- (A test drive under way goes on to its end; a finished one with nobody to sell to is dropped.)
+	local d = self.drives[userId]
+	if d and d.done then
+		self.drives[userId] = nil
+	end
 	-- (Its friends are off too.)
 	for helper in sh.crew or {} do
 		self.helping[helper] = nil
@@ -798,6 +821,9 @@ function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, 
 	if not ownerId or ownerId == userId then
 		return nil, "none"
 	end
+	if t.effect == "TestDrive" and (self.drives[userId] or not self.mods.testDrive) then
+		return nil, "busy"
+	end
 	local sh = self.shifts[ownerId]
 	if not sh or sh.kind ~= kind.id then
 		return nil, "closed"
@@ -839,6 +865,10 @@ function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, 
 				self.recs[userId].tyre = true
 			end
 		end
+	elseif t.effect == "TestDrive" then
+		-- (A showroom car of the dice's choosing, from the owner's forecourt; nothing to win.)
+		local it = kind.items[1 + math.floor(self.mods.random() * #kind.items) % #kind.items]
+		Server.startDrive(self, userId, kind.id, i, it, true)
 	elseif self.mods.treat then
 		self.mods.treat(userId, t.effect, t.time)
 	end
@@ -856,6 +886,108 @@ local function needsGrill(kind: Rules.Kind, order: { string }): boolean
 		end
 	end
 	return false
+end
+
+-- ---- The dealership's test drive -----------------------------------------------------------------
+
+-- Puts a player in a showroom car on the forecourt of dealership spot i and starts the drive's
+-- clock. treat: a visitor's spin (no order to sell). True if they're in the car.
+function Server.startDrive(self: Server, userId: number, kindId: string, i: number, it: any, treat: boolean): boolean
+	local marks = BizSpots.driveMarks(kindId, i)
+	if not marks or not self.mods.testDrive or self.drives[userId] then
+		return false
+	end
+	if not self.mods.testDrive(userId, it.car, it.paint or "#ffffff", marks.start.x, marks.start.z, marks.start.yaw) then
+		return false
+	end
+	self.drives[userId] = { kind = kindId, spot = i, car = it.id, t0 = self.mods.now(), leg = 1, done = false, treat = treat, out = 0 }
+	tell(self, userId)
+	return true
+end
+
+-- The owner takes the buyer on a test drive in showroom car `carId` (standing at the showroom, the
+-- shift open, a buyer waiting). True, or nil and why.
+function Server.drive(self: Server, userId: number, carId: any): (boolean?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local sh = self.shifts[userId]
+	if not sh or self.helping[userId] then
+		return nil, "closed"
+	end
+	local kind = Rules.kind(sh.kind) :: Rules.Kind
+	if not sh.order then
+		return nil, "none"
+	end
+	local it = nil
+	for _, x in kind.items do
+		if x.id == carId and x.car then
+			it = x
+		end
+	end
+	if not it then
+		return nil, "none"
+	end
+	local d = self.drives[userId]
+	if d then
+		return nil, if d.done then "done" else "driving"
+	end
+	local i = self:spotOf(userId, kind.id)
+	local x, z = Server.openAt(kind.id, i :: number)
+	local pos = self.mods.feet(userId)
+	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY then
+		return nil, "far"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "busy"
+	end
+	if not Server.startDrive(self, userId, kind.id, i :: number, it, false) then
+		return nil, "busy"
+	end
+	return true, nil
+end
+
+-- Every test drive moved on: the far marker, then back on the forecourt (done: the car's handed
+-- back, and the owner can sell it). Out of the car for a few seconds or out of time: it's over.
+function Server.driveTick(self: Server)
+	local now = self.mods.now()
+	for userId, d in self.drives do
+		if d.done then
+			continue
+		end
+		local marks = BizSpots.driveMarks(d.kind, d.spot)
+		local pos, seated = self.mods.feet(userId)
+		if self.mods.testing then
+			seated = self.mods.testing(userId)
+		end
+		local over = not marks or not pos or now - d.t0 > Rules.DRIVE_TIME
+		if not over and not seated then
+			d.out += 1
+			over = d.out > 6
+		else
+			d.out = 0
+		end
+		if over then
+			self.drives[userId] = nil
+			if self.mods.endDrive then
+				pcall(self.mods.endDrive, userId)
+			end
+			tell(self, userId)
+		elseif d.leg == 1 and flat(pos, marks.far.x, marks.far.z) <= Rules.DRIVE_REACH then
+			d.leg = 2
+			tell(self, userId)
+		elseif d.leg == 2 and flat(pos, marks.back.x, marks.back.z) <= Rules.DRIVE_REACH then
+			if self.mods.endDrive then
+				pcall(self.mods.endDrive, userId)
+			end
+			if d.treat or not self.shifts[userId] then
+				self.drives[userId] = nil
+			else
+				d.done = true
+			end
+			tell(self, userId)
+		end
+	end
 end
 
 -- Tyre Fixes waiting for a flat tyre: any that finds one mends it, and is used up.
@@ -913,7 +1045,9 @@ function Server.step(self: Server, userId: number): boolean
 		x, z = Server.openAt(sh.kind, i)
 	end
 	local pos = self.mods.feet(userId)
-	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY then
+	-- (Out on the dealership's test drive isn't walking off.)
+	local driving = self.drives[userId] ~= nil
+	if not driving and (not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY) then
 		sh.away = sh.away or now
 		if now - (sh.away :: number) >= Rules.AWAY_FOR then
 			self:close(userId)
@@ -999,10 +1133,19 @@ function Server.serve(self: Server, who: number, picks: any, done: any): (any, s
 	if not self.mods.ready(who) then
 		return nil, "busy"
 	end
+	-- (The dealership: only once the test drive's done, and only the car that was driven.)
+	local drove = self.drives[userId]
+	if kind.id == "dealer" then
+		if who ~= userId or not drove or not drove.done then
+			return nil, "drive"
+		end
+		picks = { drove.car }
+		self.drives[userId] = nil
+	end
 	local right = Rules.matches(order, picks)
 	local share = Rules.tipShare(took, #order, shop.kitchen, right, kind)
-	-- (Off the grill's green: served, but no tip.)
-	if needsGrill(kind, order) and done ~= true then
+	-- (Off the grill's green, or a test drive that came back with a knock: served, but no tip.)
+	if (needsGrill(kind, order) or kind.id == "dealer") and done ~= true then
 		share = 0
 	end
 	local fresh = shop.fresh > 0
@@ -1058,7 +1201,7 @@ end
 -- stars, upgrades, till, and the shift running.
 function Server.view(self: Server, userId: number): any
 	local rec = self.recs[userId]
-	if not rec and not self.helping[userId] then
+	if not rec and not self.helping[userId] and not self.drives[userId] then
 		return nil
 	end
 	rec = rec or Rules.fresh()
@@ -1097,6 +1240,12 @@ function Server.view(self: Server, userId: number): any
 			crew += 1
 		end
 		out.shift = { kind = sh.kind, waiting = sh.waiting, order = sh.order, served = sh.served, earned = sh.earned, away = sh.away ~= nil, crew = crew }
+	end
+	local d = self.drives[userId]
+	if d then
+		-- (The test drive: which car, which leg, done, and where the markers are.)
+		local marks = BizSpots.driveMarks(d.kind, d.spot)
+		out.drive = { car = d.car, leg = d.leg, done = d.done, treat = d.treat, left = math.max(0, Rules.DRIVE_TIME - (self.mods.now() - d.t0)), far = marks and { marks.far.x, marks.far.z }, back = marks and { marks.back.x, marks.back.z } }
 	end
 	if sh and self.news[userId] then
 		out.shift.treat = self.news[userId]
@@ -1207,6 +1356,14 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		spend = mods.spend,
 		treat = mods.treat,
 		fixFlat = mods.fixFlat,
+		spendGems = mods.spendGems,
+		testDrive = mods.testDrive,
+		endDrive = mods.endDrive,
+		testing = function(userId: number): boolean
+			local p = player(userId)
+			local c = p and p.Character and p.Character:FindFirstChild("Car")
+			return c ~= nil and c:GetAttribute("TestDrive") ~= nil
+		end,
 		hour = mods.hour,
 		boost = mods.boost,
 		feet = function(userId: number): (any, boolean)
@@ -1250,7 +1407,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		local id = p.UserId
 		local result: any, why: string? = nil, nil
 		if op == "buy" then
-			result, why = self:buy(id, a)
+			result, why = self:buy(id, a, b)
 		elseif op == "name" then
 			result, why = self:name(id, a, b, c)
 		elseif op == "upgrade" then
@@ -1265,6 +1422,8 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			result = if self.helping[id] then self:leave(id) else self:close(id)
 		elseif op == "help" then
 			result, why = self:help(id, a)
+		elseif op == "drive" then
+			result, why = self:drive(id, a)
 		elseif op == "treat" then
 			result, why = self:treat(id, a, b)
 		elseif op == "serve" then
@@ -1300,6 +1459,10 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			end
 			if tick % 40 == 0 then
 				pcall(Server.tyres, self)
+			end
+			local okD, errD = pcall(Server.driveTick, self)
+			if not okD then
+				warn("[Business] drives: " .. tostring(errD))
 			end
 			if tick % 120 == 0 then
 				for userId in self.recs do
