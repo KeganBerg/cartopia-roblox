@@ -454,8 +454,11 @@ local function stand(out: { Piece }, people: { { any } }, u: number, v: number, 
 	-- (lift: a deck's snow it stands up out of (the rooftop's in winter: shared/Garage), so the
 	-- turntable's a little higher there, its base reaching down to the deck.)
 	local up = lift or 0
-	put({ n = "OwlStandRim", s = "Cylinder", y = (0.14 + up) / 2, w = 0.14 + up, h = 2 * r + 0.8, d = 2 * r + 0.8, rz = HALF_PI, c = AfterDark.CYAN, m = "Neon" }, 0, 0)
-	put({ n = "OwlStand", s = "Cylinder", y = (0.26 + up) / 2 + 0.005, w = 0.26 + up, h = 2 * r, d = 2 * r, rz = HALF_PI, c = "#16171d", m = "DiamondPlate" }, 0, 0)
+	-- (Solid: a car drives up onto it and stands on its top. Lifted, the rim is a step half way
+	-- up, so it's two kerb-high steps, not one tall one; play-test 2026-12-25: the car sank in.)
+	local rimH = 0.14 + up * 0.5
+	put({ n = "OwlStandRim", s = "Cylinder", y = rimH / 2, w = rimH, h = 2 * r + 0.8, d = 2 * r + 0.8, rz = HALF_PI, c = AfterDark.CYAN, m = "Neon", solid = true }, 0, 0)
+	put({ n = "OwlStand", s = "Cylinder", y = (0.26 + up) / 2 + 0.005, w = 0.26 + up, h = 2 * r, d = 2 * r, rz = HALF_PI, c = "#16171d", m = "DiamondPlate", solid = true }, 0, 0)
 	-- (The turntable's spokes and its pink ring, lying flat on top.)
 	for i = 0, 5 do
 		put({ n = "OwlStandSpoke", s = "Block", y = up + 0.27, w = 0.35, h = 0.02, d = 2 * r - 1.2, ry = i * math.pi / 6, c = "#2a2d38", m = "Metal", lod = "fine" }, 0, 0)

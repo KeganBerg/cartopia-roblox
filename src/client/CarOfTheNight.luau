@@ -165,7 +165,7 @@ local function buildStand(meet: any, spot: any): Stand
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "OnShow"
 	tag.Size = UDim2.fromScale(12, 3.4)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, 9.5, 0)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
 	tag.LightInfluence = 0
 	tag.MaxDistance = 160
 	tag.Enabled = false
@@ -301,7 +301,9 @@ local function stepShow(dt: number)
 	local canShow = on and not live and mine == nil and onIt(s.spot, root)
 	s.prompt.ActionText = if canShow then "Put on show" else "Car of the Night"
 	s.prompt.Enabled = mine == nil
-	s.tag.Enabled = live
+	-- (Not on your own screen: the show camera looks up at the car and it sat over the top of the
+	-- screen, under the quest pills; play-test 2026-12-25. Everyone else sees it.)
+	s.tag.Enabled = live and mine == nil and not (type(sh) == "table" and sh.uid == player.UserId)
 	if live then
 		local t = COTN.SPIN - (sh.ends - now)
 		local turn = CarOfTheNight.turnAt(t)
