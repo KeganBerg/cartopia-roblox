@@ -947,7 +947,8 @@ local function buildUi(kind: any)
 		serve()
 	end, { radius = 22, stroke = 3, drop = 5, strokeColor = Color3.fromHex("#1d6b22"), text = "SERVE", textSize = 30, textStroke = 3, textStrokeColor = Color3.fromHex("#0f2a12") })
 	-- Close the shift.
-	local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 36), Size = UDim2.fromOffset(56, 56) }, "red", function()
+	-- (Its right edge on SERVE's, its middle on the order row's.)
+	local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, (rowW + gap + 150) / 2, 0, 36 + 42), Size = UDim2.fromOffset(56, 56) }, "red", function()
 		pcall(Sfx.click)
 		task.spawn(Business.close)
 	end, { radius = 28, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
@@ -1000,7 +1001,7 @@ local function paintShift()
 		dropUi()
 		onShift = sh.kind
 		picks = {}
-		orderKey = ""
+		orderKey = "-" -- (never a real key: the first paint always draws the order row)
 		buildUi(kind)
 		player:SetAttribute(Business.ATTR, true)
 	end

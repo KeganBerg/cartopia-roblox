@@ -747,6 +747,7 @@ export type Record = {
 	used: number, -- probes dropped in it
 	photo: number, -- the best photo's stars paid in it
 	core: boolean, -- its core punch paid
+	ms: number, -- the milestones given (MILESTONES[i].bit)
 }
 
 function Storms.clean(raw: any): Record
@@ -766,6 +767,7 @@ function Storms.clean(raw: any): Record
 		used = n(r.used),
 		photo = n(r.photo),
 		core = r.core == true,
+		ms = n(r.ms),
 	}
 end
 
@@ -778,7 +780,7 @@ function Storms.onStorm(r: Record, i: number): Record
 end
 
 function Storms.encode(r: Record): string
-	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0 }, ",")
+	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0, r.ms }, ",")
 end
 
 function Storms.decode(s: any): Record
@@ -790,7 +792,56 @@ function Storms.decode(s: any): Record
 	for part in string.gmatch(s, "[^,]+") do
 		table.insert(v, tonumber(part) or 0)
 	end
-	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1 })
+	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1, ms = v[12] })
+end
+
+-- ---- Milestones (once each; Kegan's approved plan, 2026-12-25) -----------------------------------
+-- 10 probe hits: STORM CHASER and 50 gems. Scoring at all six ratings (a hit, a photo or a core punch
+-- in an EF0 to an EF5 storm): EF5 WITNESS and 100 gems. 25 core punches: the Eye of the Storm aura
+-- (x1.3 luck, shared/RollOdds) and 250 gems. 100 probe hits: the Doppler truck (tools/rollcars; until
+-- a publish puts it in the game data, catch-up gives it later), TORNADO LEGEND and 500 gems.
+export type Milestone = { key: string, bit: number, hits: number?, cores: number?, seenAll: boolean?, title: string?, gems: number, aura: string?, car: string?, icon: string, words: string }
+Storms.MILESTONES = {
+	{ key = "chaser", bit = 1, hits = 10, title = "Storm Chaser", gems = 50, icon = "📡", words = "10 probe hits" },
+	{ key = "witness", bit = 2, seenAll = true, title = "EF5 Witness", gems = 100, icon = "🌪️", words = "Score in all six ratings" },
+	{ key = "eye", bit = 4, cores = 25, aura = "stormeye", gems = 250, icon = "🌀", words = "25 core punches" },
+	{ key = "legend", bit = 8, hits = 100, title = "Tornado Legend", gems = 500, car = "doppler", icon = "🏆", words = "100 probe hits" },
+} :: { Milestone }
+Storms.ALL_SEEN = 63 -- seen bits 0..5
+
+-- The weekly Closest Probe board at the Storm Center (bragging only, no prize): each player's
+-- closest probe hit this week (how near the funnel's middle passed it), closest first.
+Storms.BOARD_TOP = 6
+Storms.BOARD_ATTR = "StormBoard" -- the rows, as JSON, on the remotes folder (server/Storms)
+
+-- How far a record is toward a milestone: (have, need).
+function Storms.goal(r: Record, m: Milestone): (number, number)
+	if m.hits then
+		return math.min(r.hits, m.hits), m.hits
+	elseif m.cores then
+		return math.min(r.cores, m.cores), m.cores
+	end
+	local n = 0
+	for ef = 0, 5 do
+		if bit32.band(r.seen, 2 ^ ef) ~= 0 then
+			n += 1
+		end
+	end
+	return n, 6
+end
+
+-- Milestones this record has reached and not been given (their indexes in MILESTONES).
+function Storms.due(r: Record): { number }
+	local out = {}
+	for i, m in Storms.MILESTONES do
+		if bit32.band(r.ms, m.bit) == 0 then
+			local have, need = Storms.goal(r, m)
+			if have >= need then
+				table.insert(out, i)
+			end
+		end
+	end
+	return out
 end
 
 -- Dr. Rae's hello the first time you come by (and again whenever you talk to her).
@@ -799,6 +850,7 @@ Storms.HELLO = {
 	{ who = "rae", line = "Get close and press PROBE to drop a probe in its path. It pays if the tornado passes within 60 studs." },
 	{ who = "rae", line = "Press PHOTO for a storm shot: closer and dead centre gets 3 stars." },
 	{ who = "rae", line = "Brave? Drive the ring round the funnel for 5 seconds. That's a core punch: coins and gems." },
+	{ who = "rae", line = "Chase enough storms and you'll earn titles, gems, an aura and my Doppler truck. Tap 🏆 on my kit to see them." },
 }
 
 -- ---- Getting there (the warning card's GO) -------------------------------------------------------

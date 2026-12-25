@@ -108,10 +108,11 @@ function Panel.open(ctx: any, arg: any): Instance
 		local mine = Business.mine()
 		local lv = level()
 		local gap = 18
-		local W = (780 - 48 - gap * (#kinds - 1)) / #kinds
+		-- (Shares of the body's own width, so the row reaches both its edges on every screen.)
+		local n = #kinds
 		for i, k in kinds do
 			local own = mine.owned[k.id]
-			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset((i - 1) * (W + gap), 0), Size = UDim2.new(0, W, 1, -4), Parent = content }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
+			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.new((i - 1) / n, (i - 1) * gap / n, 0, 0), Size = UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4), Parent = content }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
 			-- The picture: its icon big on its colour.
 			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 170), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
 			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
@@ -167,21 +168,20 @@ function Panel.open(ctx: any, arg: any): Instance
 			view = "name"
 			render()
 		end, 20)
-		Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 24, Position = UDim2.fromOffset(544, 0), Size = UDim2.new(1, -544, 0, 60), Parent = content })
+		Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 24, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(544, 0), Size = UDim2.new(1, -548, 0, 60), Parent = content })
 		-- The three upgrades.
 		local gap = 14
-		local TW = (780 - 48 - gap * 2) / 3
 		for i, t in Rules.TRACKS do
 			local lvl = own[t.id] or 0
 			local cost = Rules.upgradeCost(k, lvl)
-			local tile = Ui.new("Frame", { Name = `Up{t.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset((i - 1) * (TW + gap), 74), Size = UDim2.new(0, TW, 1, -74 - 92 - 14), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
+			local tile = Ui.new("Frame", { Name = `Up{t.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, 74), Size = UDim2.new(1 / 3, -gap * 2 / 3, 1, -74 - 92 - 14), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
 			Ui.text({ Name = "Track", Text = `{t.icon} {t.name}`, TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(1, -16, 0, 34), Parent = tile })
 			Ui.text({ Name = "Does", Text = TRACK_WORDS[t.id], TextSize = 18, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 24), Parent = tile })
 			-- Its five levels as pips.
 			local pipW, pipGap = 26, 8
-			local px = (TW - (Rules.LEVELS * pipW + (Rules.LEVELS - 1) * pipGap)) / 2
+			local pipsW = Rules.LEVELS * pipW + (Rules.LEVELS - 1) * pipGap
 			for p = 1, Rules.LEVELS do
-				Ui.new("Frame", { Name = `Pip{p}`, BackgroundColor3 = if p <= lvl then Color3.fromHex(t.color) else Color3.fromHex("#dfe6ef"), Position = UDim2.fromOffset(px + (p - 1) * (pipW + pipGap), 82), Size = UDim2.fromOffset(pipW, 18), Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+				Ui.new("Frame", { Name = `Pip{p}`, BackgroundColor3 = if p <= lvl then Color3.fromHex(t.color) else Color3.fromHex("#dfe6ef"), Position = UDim2.new(0.5, -pipsW / 2 + (p - 1) * (pipW + pipGap), 0, 82), Size = UDim2.fromOffset(pipW, 18), Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 			end
 			local bp = { Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -28, 0, 58), Parent = tile }
 			if cost then
@@ -198,7 +198,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		local bar = Ui.new("Frame", { Name = "Staff", BackgroundColor3 = Ui.WHITE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 92), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
 		if own.manager then
 			Ui.text({ Name = "Till", Text = `👔 TILL  💰 {Business.commas(own.till or 0)}`, TextSize = 26, TextColor3 = Ui.INK, FontFace = Ui.displayFont(26), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -420, 1, 0), Parent = bar })
-			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -206, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "COLLECT", "green", function()
+			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -210, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "COLLECT", "green", function()
 				ask("collect", k.id, nil, nil, function(coins: any)
 					pcall(Sfx.coin)
 					ctx.toast(`💰 +{Business.commas(tonumber(coins) or 0)}`)
@@ -207,13 +207,13 @@ function Panel.open(ctx: any, arg: any): Instance
 		else
 			Ui.text({ Name = "Hire", Text = "👔 MANAGER", TextSize = 26, TextColor3 = Ui.INK, FontFace = Ui.displayFont(26), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -420, 0, 34), Parent = bar })
 			Ui.text({ Name = "Does", Text = "EARNS WHILE YOU'RE AWAY", TextSize = 18, Body = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 48), Size = UDim2.new(1, -420, 0, 26), Parent = bar })
-			Ui.buy({ Name = "HireBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -206, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, `💰 {Business.commas(Rules.managerCost(k))}`, "green", function()
+			Ui.buy({ Name = "HireBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -210, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, `💰 {Business.commas(Rules.managerCost(k))}`, "green", function()
 				ask("hire", k.id, nil, nil, function()
 					pcall(Sfx.reward)
 				end)
 			end, 24)
 		end
-		Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "📍 GO", "garage", function()
+		Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "📍 GO", "garage", function()
 			ctx.close()
 			task.spawn(function()
 				if not Business.go(k.id) then
@@ -265,9 +265,9 @@ function Panel.open(ctx: any, arg: any): Instance
 		end)
 		-- The eight colours.
 		local D, g = 50, 14
-		local x0 = (780 - 48 - (#Rules.COLORS * D + (#Rules.COLORS - 1) * g)) / 2
+		local rowW = #Rules.COLORS * D + (#Rules.COLORS - 1) * g
 		for i, c in Rules.COLORS do
-			local sw = Ui.new("TextButton", { Name = `Color{i}`, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromHex(c.bg), Position = UDim2.fromOffset(x0 + (i - 1) * (D + g), 224), Size = UDim2.fromOffset(D, D), Parent = content }, { Ui.round(), Ui.stroke(if i == nameColor then 5 else 3, if i == nameColor then Ui.WHITE else Ui.LINE) })
+			local sw = Ui.new("TextButton", { Name = `Color{i}`, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromHex(c.bg), Position = UDim2.new(0.5, -rowW / 2 + (i - 1) * (D + g), 0, 224), Size = UDim2.fromOffset(D, D), Parent = content }, { Ui.round(), Ui.stroke(if i == nameColor then 5 else 3, if i == nameColor then Ui.WHITE else Ui.LINE) })
 			if i == nameColor then
 				Ui.new("Frame", { Name = "Ring", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 10, 1, 10), Parent = sw }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
 			end
@@ -278,7 +278,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			end)
 		end
 		local free = not own.named
-		Ui.buy({ Name = "Save", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(300, 66), Parent = content }, if free then "SAVE  FREE" else `SAVE  💰 {Business.commas(Rules.RENAME)}`, "green", function()
+		Ui.buy({ Name = "Save", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(300, 66), Parent = content }, if free then "SAVE FREE" else `SAVE 💰 {Business.commas(Rules.RENAME)}`, "green", function()
 			local clean = Rules.cleanName(input.Text)
 			if not clean then
 				ctx.toast(WHY.name :: string)
