@@ -38,6 +38,7 @@ local IslandEmber = require(Shared:WaitForChild("IslandEmber")) :: any
 local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
+local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
@@ -218,6 +219,31 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		-- A street lamp's glass: lit at night in this colour (client/WindowLights).
 		part:SetAttribute("Night", p.lamp)
 		part:AddTag("Lantern")
+	end
+	if p.light then
+		-- A lamp that lights its surroundings (the Temple of the Sun's lanterns, braziers and lava).
+		local l = Instance.new("PointLight")
+		l.Range = p.light.range
+		l.Brightness = p.light.brightness
+		l.Color = Color3.fromHex(p.light.colour)
+		l.Shadows = false
+		l.Parent = part
+	end
+	if p.fire then
+		-- Soft flames licking up off it (a brazier's fire).
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Flames"
+		e.Texture = "rbxasset://textures/particles/fire_main.dds"
+		e.Color = ColorSequence.new(Color3.fromHex("#ffd27a"), Color3.fromHex("#ff5a1f"))
+		e.LightEmission = 0.8
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new(1.2, 0.3)
+		e.Lifetime = NumberRange.new(0.5, 0.8)
+		e.Rate = 14
+		e.Speed = NumberRange.new(2, 3.5)
+		e.SpreadAngle = Vector2.new(12, 12)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Parent = part
 	end
 	if p.clock then
 		-- A street clock's face: client/StreetClocks draws the dial and runs the hands.
@@ -623,8 +649,9 @@ function Farmland.start()
 		-- Beach, Turtle Beach, the Sea Stacks, Lighthouse Point, Snapper Bay, Coral Sands, Surf Point), and
 		-- Mount Ember (its switchback road, car park, observatory, lava lake, lava tubes), the jungle
 		-- (shared/IslandJungle), the airstrip and seaplane jetty (shared/IslandSites) and the open land's shrubs, agaves, young palms and boulders (shared/IslandCover), the races' start arches and
-		-- best-time boards (shared/IslandRaces) and the Island Rentals stand (shared/IslandRentals).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots() } do
+		-- best-time boards (shared/IslandRaces), the Island Rentals stand (shared/IslandRentals) and the
+		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

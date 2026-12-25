@@ -3362,6 +3362,22 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"market", "diner", "motel"},
         colors = {"#1f6fa8", "#f4f1e8", "#0f3b5c"}
+    },
+    {
+        id = "nocturne",
+        name = "Nocturne",
+        body = "nocturne",
+        price = 650000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 145,
+        grip = 124,
+        weight = 26,
+        skill = "nitro",
+        likes = {"club", "diner", "cinema"},
+        colors = {"#141a3a", "#9b5cff", "#29d8ff"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
