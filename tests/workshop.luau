@@ -366,6 +366,18 @@ return function(test)
 		expectEq(#shaky.cars, 0, "no car")
 	end)
 
+	test("workshop: a garage spoiler and a back piece don't go together", function()
+		local t = make()
+		local r = t.server:build(1, build())
+		t.cars[1].mods = { "gtwing" }
+		t.now += 1
+		local _, why = t.server:build(1, build({ back = "wing" }), r.uid)
+		expectEq(why, "spoiler", "take the spoiler off first")
+		t.now += 1
+		expect(t.server:build(1, build({ engine = "turbo4" }), r.uid), "other refits are fine")
+		expect(W.spoilered({ "gtwing" }) and not W.spoilered({ "chrome" }) and not W.spoilered(nil), "spoiler mods")
+	end)
+
 	test("workshop: scrapping keeps the parts; slots cost coins then gems", function()
 		local t = make()
 		local r = t.server:build(1, build({ engine = "turbo4" }))

@@ -368,6 +368,33 @@ function Workshop.def(b: Build, base: any?): any
 	return def
 end
 
+-- The garage's spoiler mods (data.MODS slot "spoiler"; a build's back piece takes their place).
+-- (Read from the game data in the game; plain Luau tests have these.)
+Workshop.SPOILERS = { ducktail = true, gtwing = true, attackwing = true, swanneck = true, skydeck = true }
+local spoilersRead = false
+function Workshop.spoilered(mods: any): boolean
+	local env = (getfenv(1) :: any)
+	if not spoilersRead and env.game then
+		spoilersRead = true
+		pcall(function()
+			local data = require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
+			local set = {}
+			for _, m in data.MODS do
+				if m.slot == "spoiler" then
+					set[m.id] = true
+				end
+			end
+			Workshop.SPOILERS = set
+		end)
+	end
+	for _, id in (if type(mods) == "table" then mods else {}) do
+		if Workshop.SPOILERS[id] then
+			return true
+		end
+	end
+	return false
+end
+
 -- A player's record in STORE, cleaned: shelf (bought parts), slots, bodies built, prizes paid.
 function Workshop.cleanRecord(raw: any): any
 	local r = { shelf = {}, slots = 1, built = {}, paid = {}, wins = {} }

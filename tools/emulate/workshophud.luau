@@ -2,7 +2,7 @@
 -- The Sparkplug Customs builder (client/Panels/Workshop) on a laptop and a phone on its side, at
 -- each step, for a new build and a refit:
 --   lune run tools/emulate/workshophud.luau build/place.rbxl
---   node tools/emulate/render.mjs <web> build/blank-cam.json out.png build/workshop-<case>-<laptop|phone>-gui.json
+--   node tools/emulate/render.mjs <web> build/blank-cam.json out.png build/workshophud-<case>-<laptop|phone>-gui.json
 -- (The workshop's cars draw only where Catalog has them: after a publish's model build, or in a
 -- copy where tools/models/build.mjs --json converted their export.)
 local fs = require("@lune/fs")
@@ -72,7 +72,7 @@ for case, c in CASES do
 		Panel.open(ctx, { uid = c.uid })
 		Emu.resumeWaits()
 		Emu.resumeWaits()
-		fs.writeFile(`build/workshop-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+		fs.writeFile(`build/workshophud-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 		gui:Destroy()
 		Emu.resumeWaits()
 	end

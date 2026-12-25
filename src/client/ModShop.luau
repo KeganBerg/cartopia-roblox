@@ -130,10 +130,20 @@ function ModShop.draw(parent: Instance, ctx: any, car: any, trying: string?, set
 	Kit.header(body, 2, info.name)
 
 	local list = {}
+	-- (A Sparkplug Customs build with a ducktail, light bar or wing on its back has its spoiler
+	-- already: shared/Workshop. Its Clean back takes one.)
+	local backed = false
+	if def.custom and slot == "spoiler" then
+		local cc = (require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("CustomCars")) :: any).build(car.model)
+		backed = cc ~= nil and cc.back ~= "clean"
+	end
 	for _, m in data.MODS do
-		if m.slot == slot and data.modFits(m, def.body) then
+		if m.slot == slot and data.modFits(m, def.body) and not backed then
 			table.insert(list, m)
 		end
+	end
+	if backed then
+		Ui.text({ Name = "Backed", Text = "This build's back is its spoiler. Fit the Clean back at Sparkplug Customs to add one here.", Body = true, Weight = "heavy", TextSize = 17, TextWrapped = true, TextColor3 = LINE, LayoutOrder = 10, Size = UDim2.new(1, -8, 0, 64), ZIndex = 3, Parent = body })
 	end
 	table.sort(list, byPrice)
 	for i, m in list do

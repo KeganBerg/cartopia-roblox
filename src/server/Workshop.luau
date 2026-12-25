@@ -130,7 +130,7 @@ function Server.mine(self: any, userId: number): { any }
 		-- (The car's own copy of its build, else the record's.)
 		local b = serial and (W.clean(c.build) or (r and r.cars[tostring(serial)]))
 		if b and b.serial == serial then
-			table.insert(out, { uid = c.uid, model = c.model, build = b })
+			table.insert(out, { uid = c.uid, model = c.model, build = b, mods = if type(c.mods) == "table" then c.mods else nil })
 		end
 	end
 	table.sort(out, function(a, b)
@@ -180,6 +180,10 @@ function Server.build(self: any, userId: number, raw: any, uid: any): (any?, str
 		end
 	elseif #mine >= r.slots then
 		return nil, "slots"
+	end
+	-- A spoiler fitted in the garage and a ducktail, light bar or wing on the back don't go together.
+	if old and b.back ~= "clean" and W.spoilered(old.mods) then
+		return nil, "spoiler"
 	end
 	-- The name: typed for a new build, kept on a refit unless changed (a rename costs).
 	local name = W.cleanName(b.name)

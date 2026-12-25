@@ -47,6 +47,7 @@ local WHY: { [string]: string? } = {
 	none = "That car isn't yours",
 	busy = "Try again in a moment",
 	["slow down"] = "Try again in a moment",
+	spoiler = "Take the spoiler off in the garage first",
 }
 
 -- Where the camera looks from for each step (the car's front faces +z in its drawing).
@@ -129,7 +130,7 @@ end
 -- A weight: a purple plate marked KG, drawn (no icon for it in the sheet).
 local function weightIcon(parent: Instance, size: number): Frame
 	local f = Ui.new("Frame", { Name = "Weight", BackgroundColor3 = Color3.fromHex("#b07cff"), Size = UDim2.fromOffset(size, size), ZIndex = 25, Parent = parent }, { Ui.corner(size * 0.28), Ui.stroke(2, Color3.fromHex("#2a1757")) })
-	Ui.text({ Name = "Kg", Text = "KG", TextSize = math.floor(size * 0.5), Stroke = 1.5, StrokeColor = Color3.fromHex("#2a1757"), Size = UDim2.fromScale(1, 1), ZIndex = 26, Parent = f })
+	Ui.text({ Name = "Kg", Text = "KG", TextSize = math.floor(size * 0.4), Stroke = 1.5, StrokeColor = Color3.fromHex("#2a1757"), Size = UDim2.fromScale(1, 1), ZIndex = 26, Parent = f })
 	return f
 end
 
@@ -329,7 +330,7 @@ function Panel.open(ctx: any, arg: any): Instance
 		elseif i == 2 then
 			Icons.picture("tires", holder, 24).ZIndex = 24
 		else
-			weightIcon(holder, 22).Position = UDim2.fromOffset(1, 2)
+			weightIcon(holder, 24).Position = UDim2.fromOffset(0, 1)
 		end
 		local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 36, 0.5, 0), Size = UDim2.new(1, -36, 0, 12), BackgroundColor3 = NAVY_DEEP, ZIndex = 23, Parent = holder }, { Ui.round() })
 		table.insert(bars, Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex(BAR_COLORS[i]), ZIndex = 24, Parent = track }, { Ui.round() }))
@@ -400,10 +401,17 @@ function Panel.open(ctx: any, arg: any): Instance
 				table.insert(out, { key = `front:{id}`, label = string.upper(W.FRONTS[id].name), picked = b.front == id, build = t, yaw = math.rad(30), zoom = 0.72, aim = 0.55 })
 			end
 		elseif name == "BACK" then
+			-- (A spoiler fitted in the garage stands in for these: only the Clean back goes with it.)
+			local spoiler = false
+			for _, c in (view and view.cars) or {} do
+				if c.uid == editing and W.spoilered(c.mods) then
+					spoiler = true
+				end
+			end
 			for _, p in W.BACKS do
 				local t = copy(b)
 				t.back = p.id
-				table.insert(out, { key = `back:{p.id}`, label = string.upper(p.name), picked = b.back == p.id, build = t, yaw = math.rad(180 + 30), zoom = 0.78, aim = -0.5 })
+				table.insert(out, { key = `back:{p.id}`, label = string.upper(p.name), picked = b.back == p.id, build = t, yaw = math.rad(180 + 30), zoom = 0.78, aim = -0.5, blocked = spoiler and p.id ~= "clean" })
 			end
 		elseif name == "ROOF" then
 			for _, r in body.roofs do
@@ -431,7 +439,7 @@ function Panel.open(ctx: any, arg: any): Instance
 	local function tile(c: any, order: number)
 		local price, lv = W.part(c.key)
 		local have = owned(c.key)
-		local locked = (lv or 1) > level()
+		local locked = (lv or 1) > level() or c.blocked == true
 		local edge = if c.picked then GREEN else CARD_EDGE
 		local t = Ui.new("TextButton", { Name = c.key, Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.fromOffset(tileW, tileH), BackgroundColor3 = CARD, ZIndex = 23, Parent = shelf }, { Ui.corner(14), Ui.stroke(if c.picked then 4 else 3, edge) })
 		local foot = 34
@@ -439,13 +447,13 @@ function Panel.open(ctx: any, arg: any): Instance
 			local vp = viewport({ Name = "Pic", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -foot - 26), ZIndex = 24, Parent = t })
 			picture(vp, c.build, c.yaw, c.zoom, c.aim)
 		else
-			local holder = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 44), ZIndex = 24, Parent = t })
-			local icon: GuiObject = if c.icon == "weight" then weightIcon(holder, 38) else Icons.picture(c.icon, holder, 42)
+			local holder = Ui.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 34), ZIndex = 24, Parent = t })
+			local icon: GuiObject = if c.icon == "weight" then weightIcon(holder, 32) else Icons.picture(c.icon, holder, 34)
 			icon.AnchorPoint = Vector2.new(0.5, 0)
 			icon.Position = UDim2.new(0.5, 0, 0, 0)
 			icon.ZIndex = 25
 			local words = if c.stat == 0 then "STOCK" elseif c.stat > 0 then (if c.icon == "bolt" then tostring(c.stat) else `+{c.stat}`) else tostring(c.stat)
-			Ui.text({ Name = "Stat", Text = words, TextSize = 24, Stroke = 2, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 28), ZIndex = 25, Parent = t })
+			Ui.text({ Name = "Stat", Text = words, TextSize = 22, Stroke = 2, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 45), Size = UDim2.new(1, 0, 0, 24), ZIndex = 25, Parent = t })
 		end
 		Ui.text({ Name = "Name", Text = c.label, TextSize = Ui.fitSize(c.label, 18, tileW - 14, 12), Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -foot - 2), Size = UDim2.new(1, -10, 0, 22), ZIndex = 25, Parent = t })
 		-- The foot: the price, OWNED or FREE, or the level it unlocks at.
@@ -453,7 +461,9 @@ function Panel.open(ctx: any, arg: any): Instance
 		local row = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 25, Parent = footBar }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		if locked then
+		if c.blocked then
+			Ui.text({ Text = "SPOILER ON", TextSize = 17, TextColor3 = GOLD, Stroke = 2, StrokeColor = Ui.LINE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, foot), ZIndex = 26, Parent = row })
+		elseif locked then
 			local lock = Icons.picture("lock", row, 20)
 			lock.LayoutOrder = 1
 			lock.ZIndex = 26
@@ -476,7 +486,10 @@ function Panel.open(ctx: any, arg: any): Instance
 			ck.ZIndex = 27
 		end
 		Ui.onTap(t, function()
-			if locked then
+			if c.blocked then
+				say(WHY.spoiler :: string)
+				return
+			elseif locked then
 				say(`Unlocks at level {lv}`)
 				return
 			end
