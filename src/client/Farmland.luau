@@ -338,6 +338,15 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 			gui.Parent = part
 		end
 	end
+	if p.biz then
+		-- A shop's name (shared/Storefront): a player's own business shows their name instead
+		-- (client/Business finds it by this tag).
+		part:SetAttribute("Biz", p.biz)
+		if p.bizTall then
+			part:SetAttribute("BizTall", true)
+		end
+		part:AddTag("BizSign")
+	end
 	return part, cf
 end
 

@@ -1,0 +1,163 @@
+--!strict
+-- Where the businesses stand (shared/Business): the Hot Dog Carts' pitches, one in each of
+-- Meridian's parks on the path in from the east, and the Corner Cafes, the cafes nearest the
+-- middle of the city that have no flat over them (so the FOR LEASE hoop has the sidewalk by the
+-- door to itself). Each server hands them out in order: the first player to buy a cart gets the
+-- first pitch free in that server, and so on (server/Business); the same business keeps its name,
+-- upgrades and stars wherever it stands.
+--
+-- Plain arithmetic, the same on the server and every client. Worked out on first use, not at
+-- require (no whole-city lists kept from the start: Kegan's phones' memory).
+--
+--   BizSpots.list(kind)   { Spot } for "cart" or "cafe", in hand-out order
+--   BizSpots.get(kind, i) one of them
+--   Spot = { kind, i, key, x, y, z, yaw (the front's frame: -z out to the street for a shop; for
+--          a cart, its length along x and customers on +z), ring = { x, z, yaw } (the FOR LEASE
+--          hoop), seed (a shop's: shared/Interiors' seed), shop (a shop's unit: kind, w, sign) }
+
+local roblox: any = (getfenv(1) :: any).game
+local function shared(name: string): any
+	return if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name))
+		else (require :: any)("./" .. name)
+end
+
+local Metro = shared("Metro")
+
+local BizSpots = {}
+
+BizSpots.CAFES = 12 -- cafes on the list
+BizSpots.PITCH = { 52, 0 } -- a cart's pitch in its park's frame (on the east path, past the lamps)
+BizSpots.RING_R = 2.8 -- the hoop's radius (as the homes' rings, client/HomeRings)
+
+export type Spot = {
+	kind: string,
+	i: number,
+	key: string,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	ring: { x: number, z: number, yaw: number },
+	seed: number,
+	shop: { [string]: any }?,
+}
+
+local LISTS: { [string]: { Spot } } = {}
+
+-- World (x, z) of (a, b) in a frame at (x, z) turned yaw (CFrame.Angles(0, yaw, 0)'s turn).
+function BizSpots.out(x: number, z: number, yaw: number, a: number, b: number): (number, number)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	return x + a * c + b * s, z - a * s + b * c
+end
+
+-- A cart's people, in the cart's frame (x along it, +z its customers' side; shared/Vendors' cart
+-- turned to face +z): where its seller stands and where the queue's first customer waits.
+BizSpots.CART_SELLER = { 0.4, -2.5 }
+BizSpots.CART_FRONT = { -1.2, 2.9 }
+BizSpots.CART_QUEUE_STEP = { -2.6, 0 } -- each customer after the first, this much further back
+
+local function pitches(): { Spot }
+	local out: { Spot } = {}
+	local parks = {}
+	for _, b in Metro.mapBlocks() do
+		if b.park and not b.arena then
+			table.insert(parks, b)
+		end
+	end
+	-- (Steady order: by street, then avenue.)
+	table.sort(parks, function(a, b)
+		if a.j ~= b.j then
+			return a.j < b.j
+		end
+		return a.i < b.i
+	end)
+	for i, b in parks do
+		local u, v = b.u + BizSpots.PITCH[1], b.v + BizSpots.PITCH[2]
+		local x, z = Metro.toWorld(u, v)
+		-- The cart's length along the path (city +u), its customers on the path's +v side; the hoop
+		-- where the first customer would stand.
+		local yaw = Metro.YAW
+		local rx, rz = Metro.toWorld(u + BizSpots.CART_FRONT[1], v + BizSpots.CART_FRONT[2] + 1.6)
+		table.insert(out, {
+			kind = "cart",
+			i = i,
+			key = `p:{b.i},{b.j}`,
+			x = x,
+			y = Metro.Y,
+			z = z,
+			yaw = yaw,
+			ring = { x = rx, z = rz, yaw = yaw },
+			seed = b.i * 100 + b.j,
+		})
+	end
+	return out
+end
+
+local CAFE_KINDS = { bagels = true, juice = true, tea = true }
+
+local function cafes(): { Spot }
+	local Businesses = shared("Businesses")
+	local Storefront = shared("Storefront")
+	local flats: { [string]: boolean } = {}
+	for _, f in Businesses.flats() do
+		flats[f.key] = true
+	end
+	local cx, cz = Metro.toWorld(0, (Metro.V0 + Metro.V1) / 2)
+	local list = {}
+	for _, u in Metro.units() do
+		local key = `m:{u.seed}`
+		-- (Not a market front: its awning hangs low over the sidewalk.)
+		if CAFE_KINDS[u.kind] and not flats[key] and u.w >= 22 and u.w <= 50 and Storefront.style(u.kind, u.seed, u.district) ~= "market" then
+			table.insert(list, { d = (u.x - cx) ^ 2 + (u.z - cz) ^ 2, u = u, key = key })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.d < b.d
+	end)
+	local out: { Spot } = {}
+	for i = 1, math.min(BizSpots.CAFES, #list) do
+		local u = list[i].u
+		-- The hoop: on the sidewalk to one side of the door (the door is the front's middle).
+		local px, pz = BizSpots.out(u.x, u.z, u.yaw, BizSpots.RING_AT[list[i].key] or BizSpots.RING_A, -4.5)
+		table.insert(out, {
+			kind = "cafe",
+			i = i,
+			key = list[i].key,
+			x = u.x,
+			y = u.y,
+			z = u.z,
+			yaw = u.yaw,
+			ring = { x = px, z = pz, yaw = u.yaw },
+			seed = u.seed,
+			shop = { kind = u.kind, w = u.w, sign = u.sign, name = u.name },
+		})
+	end
+	return out
+end
+
+-- Where along its front a cafe's hoop stands (studs from the door, + to the right as you face
+-- it from the street... the front's own +x): near its end unless something on the sidewalk is in
+-- the way there (tools/check/cityfit checks every hoop and says where's clear).
+BizSpots.RING_AT = { ["m:521226"] = -6.5, ["m:468118"] = -6.5, ["m:415526"] = -13.55 } :: { [string]: number }
+BizSpots.RING_A = 6.5 -- (beside the door, clear of the piers at the front's ends)
+
+function BizSpots.list(kind: string): { Spot }
+	local l = LISTS[kind]
+	if l then
+		return l
+	end
+	l = if kind == "cart" then pitches() elseif kind == "cafe" then cafes() else {}
+	LISTS[kind] = l
+	return l
+end
+
+function BizSpots.get(kind: string, i: any): Spot?
+	if type(i) ~= "number" then
+		return nil
+	end
+	return BizSpots.list(kind)[i]
+end
+
+
+return BizSpots

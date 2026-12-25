@@ -1,0 +1,1131 @@
+--!strict
+-- Run your own business on the screen (rules shared/Business, where each stands shared/BizSpots,
+-- the server server/Business, the menu client/Panels/Business). Started by client/Popups/Business.
+--
+--   • Every Hot Dog Cart pitch has its cart in the park: one nobody has leased says FOR LEASE on
+--     its board, with a gold hoop in front (E or step in: the BUSINESSES menu on that business).
+--     A player's cart carries their business's name in their sign's colours.
+--   • Every Corner Cafe on the list nobody has leased has the hoop on the sidewalk by its door. A
+--     player's cafe shows their name on its sign outside (client/Farmland tags those parts
+--     "BizSign") and on the board inside.
+--   • A business that's open has its queue: up to four customers, the front one with a bubble
+--     over their head showing their order. Everyone sees them (the "BizSpots" folder).
+--   • Your own: OPEN SHIFT (E) at the counter. On shift the panel at the screen's foot shows the
+--     order, the item tiles (1 to 4 on a keyboard) and SERVE (Space); the town's buttons step aside
+--     (client/Exploring, attribute "BizShift").
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Rules = require(Shared:WaitForChild("Business")) :: any
+local BizSpots = require(Shared:WaitForChild("BizSpots")) :: any
+local Vendors = require(Shared:WaitForChild("Vendors")) :: any
+local Interiors = require(Shared:WaitForChild("Interiors")) :: any
+
+local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Icons) :: any
+local Detail = require(script.Parent.Detail)
+local TownLife = require(script.Parent.TownLife) :: any
+local InsidePeople = require(script.Parent.InsidePeople) :: any
+local Sfx = require(script.Parent.Sounds.Sfx) :: any
+
+local Business = {}
+
+local player = Players.LocalPlayer
+
+local function myId(): number
+	local ok, id = pcall(function()
+		return player.UserId
+	end)
+	return if ok then id else 0
+end
+
+Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
+Business.OPEN_PROMPT = "BizOpenPrompt"
+Business.LEASE_PROMPT = "BizLeasePrompt"
+
+local R = BizSpots.RING_R
+local HOOP_Y = R + 1
+local SEGS = 28
+local NEAR, NEAR_LOW = 260, 170 -- carts, hoops and queues are built this close to the camera
+local POSE_NEAR = 110 -- queues posed this close
+local GOLD = Color3.fromHex("#ffd54f")
+local CYAN = Color3.fromHex("#4dd0e1")
+
+-- ---- Talking to the server ---------------------------------------------------------------------
+
+local remote: RemoteFunction? = nil
+function Business.ask(op: string, a: any?, b: any?, c: any?): any
+	if not remote then
+		local folder = ReplicatedStorage:FindFirstChild("Cartopia")
+		remote = folder and folder:FindFirstChild("Biz") :: RemoteFunction?
+	end
+	if not remote then
+		return { ok = false, why = "busy" }
+	end
+	local ok, res = pcall(function()
+		return (remote :: RemoteFunction):InvokeServer(op, a, b, c)
+	end)
+	return if ok and type(res) == "table" then res else { ok = false, why = "busy" }
+end
+
+-- Your own businesses, as the server last said (server/Business.view): { owned = { [kind] = {
+-- name, color, named, kitchen, menu, decor, manager, till, stars, served, taken, spot } }, shift? }.
+Business._view = nil :: any -- (the emulator's previews: a record to show instead)
+function Business.mine(): any
+	if Business._view then
+		return Business._view
+	end
+	local raw = player:GetAttribute("Biz")
+	if type(raw) == "string" then
+		local ok, v = pcall(function()
+			return HttpService:JSONDecode(raw)
+		end)
+		if ok and type(v) == "table" then
+			v.owned = v.owned or {}
+			return v
+		end
+	end
+	return { owned = {} }
+end
+
+-- A spot's state from its attribute (server/Business.spotInfo): nil for FOR LEASE.
+export type Info = { userId: number, color: number, open: boolean, waiting: number, order: { string }, stars: number, name: string }
+function Business.info(kind: string, i: number): Info?
+	local folder = ReplicatedStorage:FindFirstChild("BizSpots")
+	local raw = folder and folder:GetAttribute(`{kind}_{i}`)
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local uid, col, open, waiting, order, stars, name = string.match(raw, "^(%d+)|(%d+)|(%d)|(%d+)|([^|]*)|(%d)|(.*)$")
+	if not uid then
+		return nil
+	end
+	local items = {}
+	for id in string.gmatch(order :: string, "[^,]+") do
+		table.insert(items, id)
+	end
+	return { userId = tonumber(uid) :: number, color = tonumber(col) :: number, open = open == "1", waiting = tonumber(waiting) :: number, order = items, stars = tonumber(stars) :: number, name = name :: string }
+end
+
+-- The first FOR LEASE spot of a kind in this server (for the menu's FIND button).
+function Business.freeSpot(kind: string): number?
+	for i = 1, #BizSpots.list(kind) do
+		if not Business.info(kind, i) then
+			return i
+		end
+	end
+	return nil
+end
+
+local function itemOf(kind: any, id: string): any
+	for _, it in kind.items do
+		if it.id == id then
+			return it
+		end
+	end
+	return nil
+end
+
+-- The words on a sign for a business's name, in the case the sign had (all capitals, all small,
+-- or as typed).
+local function cased(original: string, name: string): string
+	if string.upper(original) == original then
+		return string.upper(name)
+	elseif string.lower(original) == original then
+		return string.lower(name)
+	end
+	return name
+end
+
+-- ---- Parts -------------------------------------------------------------------------------------
+
+local function glow(parent: Instance, name: string, size: Vector3, cf: CFrame, colour: Color3, t: number, shape: Enum.PartType?): BasePart
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = colour
+	p.Transparency = t
+	p.Size = size
+	if shape then
+		p.Shape = shape
+	end
+	p.CFrame = cf
+	p.Parent = parent
+	return p
+end
+
+local folder: Folder? = nil
+
+local function groundAt(x: number, z: number, near: number): number?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = {}
+	if folder then
+		table.insert(skip, folder)
+	end
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(skip, pl.Character)
+		end
+	end
+	params.FilterDescendantsInstances = skip
+	local ok, hit = pcall(function()
+		return workspace:Raycast(Vector3.new(x, near + 12, z), Vector3.new(0, -30, 0), params)
+	end)
+	return if ok and hit then hit.Position.Y else nil
+end
+
+-- A FOR LEASE hoop: a glowing pad, a gold hoop turning over it and a sign (as the homes' rings,
+-- client/HomeRings), with E to open the menu on that business.
+local function hoop(parent: Instance, cf: CFrame, kind: any, signY: number?): { BasePart }
+	local flat = CFrame.Angles(0, 0, math.pi / 2)
+	glow(parent, "PadGlow", Vector3.new(0.06, R * 2, R * 2), cf * CFrame.new(0, 0.05, 0) * flat, CYAN, 0.55, Enum.PartType.Cylinder)
+	local seg = 2 * math.pi * R / SEGS + 0.12
+	for k = 0, SEGS - 1 do
+		local a = (k + 0.5) / SEGS * 2 * math.pi
+		glow(parent, "PadRim", Vector3.new(seg, 0.12, 0.35), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.1, -R), GOLD, 0.1)
+	end
+	local list = {}
+	for k = 0, SEGS - 1 do
+		local p = glow(parent, "Hoop", Vector3.new(seg, 0.38, 0.38), cf, GOLD, 0.05)
+		p:SetAttribute("A", (k + 0.5) / SEGS * 2 * math.pi)
+		table.insert(list, p)
+	end
+	local anchor = glow(parent, "SignAnchor", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, signY or (HOOP_Y + R + 2.4), 0), GOLD, 1)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "ForLease"
+	gui.Size = UDim2.fromScale(10, 3.4)
+	gui.LightInfluence = 0
+	gui.MaxDistance = 150
+	gui.Parent = anchor
+	local function line(text: string, y: number, h: number, colour: Color3, font: Enum.Font)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromScale(0, y)
+		l.Size = UDim2.fromScale(1, h)
+		l.Font = font
+		l.TextScaled = true
+		l.Text = text
+		l.TextColor3 = colour
+		l.TextStrokeColor3 = Color3.fromHex("#0d1b2a")
+		l.TextStrokeTransparency = 0
+		l.Parent = gui
+	end
+	line("FOR LEASE", 0, 0.58, GOLD, Enum.Font.LuckiestGuy)
+	line(`{kind.icon} {string.upper(kind.name)}`, 0.6, 0.4, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = Business.LEASE_PROMPT
+	prompt.ActionText = "Lease"
+	prompt.ObjectText = kind.name
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", kind.id)
+	local pad = glow(parent, "PromptAnchor", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, 3, 0), GOLD, 1)
+	prompt.Parent = pad
+	return list
+end
+
+-- ---- The spots ---------------------------------------------------------------------------------
+
+type Fig = { fig: any, phase: number, shown: boolean }
+type Place = {
+	kind: any,
+	spot: any,
+	frame: CFrame?, -- on the ground, once found (a cart's: x along it, +z its customers' side)
+	model: Model?,
+	hoop: { BasePart },
+	hoopAt: CFrame?,
+	said: string?, -- what it was built for (rebuilt when it changes)
+	people: { Fig },
+	bubble: BillboardGui?,
+	inside: { a: number, b: number, sa: number, sb: number, st: number }?, -- a cafe's counter spots
+}
+
+local places: { Place } = {}
+
+-- A cafe's counter: where its staff stand and where the queue's front customer waits.
+local function counterOf(pl: Place): any
+	if pl.inside then
+		return pl.inside
+	end
+	local shop = pl.spot.shop
+	local ok, _, spots = pcall(Interiors.unit, shop.kind, shop.w, pl.spot.seed, nil)
+	local staff, front = nil, nil
+	if ok and spots then
+		for _, sp in spots do
+			if sp.role == "staff" then
+				staff = sp
+				break
+			end
+		end
+		if staff then
+			for _, sp in spots do
+				if sp.role ~= "staff" and not sp.seat and math.abs(sp.b - (staff.b - 5)) < 0.05 and math.abs(sp.a - staff.a) < 0.7 then
+					front = sp
+					break
+				end
+			end
+		end
+	end
+	local sa, sb, st = if staff then staff.a else 0, if staff then staff.b else 20, if staff then staff.turn else math.pi
+	pl.inside = { a = if front then front.a else sa, b = if front then front.b else sb - 5, sa = sa, sb = sb, st = st }
+	return pl.inside
+end
+
+-- Where the queue's k-th customer stands (in the place's frame) and their turn.
+local function queueSpot(pl: Place, k: number): (number, number, number)
+	if pl.kind.id == "cart" then
+		-- The front one at the counter facing the cart; the rest in a line along the path behind
+		-- them, each facing the front.
+		local f = BizSpots.CART_FRONT
+		if k == 1 then
+			return f[1], f[2], math.pi
+		end
+		local st = BizSpots.CART_QUEUE_STEP
+		return f[1] + st[1] * (k - 1), f[2] + 0.7 + st[2] * (k - 1), math.pi / 2
+	end
+	local c = counterOf(pl)
+	-- In a line from the counter back toward the door, turning along the glass if it reaches it.
+	local b = c.b - 2.6 * (k - 1)
+	local a = c.a
+	if b < 3 then
+		a += 2.4 * (if c.a > 0 then -1 else 1)
+		b = 3
+	end
+	return a, b, 0
+end
+
+-- Where the owner stands to serve (in the place's frame) and which way (a CFrame turn).
+local function sellerSpot(pl: Place): (number, number, number)
+	if pl.kind.id == "cart" then
+		return BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2], math.pi
+	end
+	local c = counterOf(pl)
+	return c.sa, c.sb, c.st
+end
+
+local function shopFrame(pl: Place): CFrame
+	local s = pl.spot
+	return CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.yaw, 0)
+end
+
+-- The cart's pieces as parts (shared/Vendors' cart with this business's sign).
+local function buildCart(pl: Place, info: Info?)
+	local Farmland = require(script.Parent.Farmland) :: any
+	local m = Instance.new("Model")
+	m.Name = "BizCart"
+	local own
+	if info then
+		local c = Rules.COLORS[info.color] or Rules.COLORS[1]
+		own = { text = string.upper(info.name), bg = c.bg, tc = c.tc, ts = c.ts }
+	else
+		own = { text = "FOR LEASE", bg = "#c62828", tc = "#ffd54f", ts = "#5a0f0f" }
+	end
+	local pieces = {}
+	local winter = false
+	pcall(function()
+		winter = (require(Shared:WaitForChild("Catalog")) :: any).SEASON == "winter"
+	end)
+	Vendors.cart(pieces, "hotdog", 0, 0, 0, 0, winter, nil, own)
+	for _, p in pieces do
+		if p.w > 0 then
+			local ok, part = pcall(Farmland.make, p, pl.frame :: CFrame)
+			if ok and part then
+				part.Parent = m
+			end
+		end
+	end
+	m.Parent = folder
+	pl.model = m
+end
+
+local function dropPeople(pl: Place)
+	for _, f in pl.people do
+		pcall(function()
+			f.fig.model:Destroy()
+		end)
+	end
+	pl.people = {}
+	if pl.bubble then
+		pl.bubble.Parent:Destroy()
+		pl.bubble = nil
+	end
+end
+
+local function unbuild(pl: Place)
+	if pl.model then
+		pl.model:Destroy()
+		pl.model = nil
+	end
+	pl.hoop = {}
+	pl.hoopAt = nil
+	pl.said = nil
+	dropPeople(pl)
+end
+
+-- The front customer's bubble: what they're ordering.
+local function bubbleFor(pl: Place, items: { string })
+	if #items == 0 then
+		if pl.bubble then
+			pl.bubble.Parent:Destroy()
+			pl.bubble = nil
+		end
+		return
+	end
+	local a, b = queueSpot(pl, 1)
+	local at = (pl.frame :: CFrame) * CFrame.new(a, 7.2, b)
+	local gui = pl.bubble
+	if not gui then
+		local anchor = glow(folder :: Folder, "OrderAnchor", Vector3.new(0.2, 0.2, 0.2), at, GOLD, 1)
+		local g = Instance.new("BillboardGui")
+		g.Name = "Order"
+		g.LightInfluence = 0
+		g.MaxDistance = 90
+		g.Parent = anchor
+		local card = Instance.new("Frame")
+		card.Name = "Card"
+		card.Size = UDim2.fromScale(1, 1)
+		card.BackgroundColor3 = Color3.new(1, 1, 1)
+		card.Parent = g
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.3, 0)
+		corner.Parent = card
+		local st = Instance.new("UIStroke")
+		st.Thickness = 2
+		st.Color = Color3.fromHex("#14213d")
+		st.Parent = card
+		local l = Instance.new("TextLabel")
+		l.Name = "Items"
+		l.Text = "" -- (the order's icons, set below)
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.TextScaled = true
+		l.Font = Enum.Font.BuilderSansBold
+		l.Parent = card
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
+		pad.Parent = l
+		pl.bubble = g
+		gui = g
+	end
+	local g = gui :: BillboardGui
+	local icons = {}
+	for _, id in items do
+		local it = itemOf(pl.kind, id)
+		table.insert(icons, if it then it.icon else "❔")
+	end
+	g.Size = UDim2.fromScale(1.3 * #items + 0.7, 1.7)
+	local l = g:FindFirstChild("Items", true) :: TextLabel
+	l.Text = table.concat(icons, " ")
+	;(g.Parent :: BasePart).CFrame = at
+end
+
+-- The queue's customers: as many figures as are waiting (drawn as the townspeople).
+local function fillQueue(pl: Place, waiting: number)
+	waiting = math.clamp(waiting, 0, Rules.QUEUE)
+	while #pl.people > waiting do
+		local f = table.remove(pl.people, 1) :: Fig
+		pcall(function()
+			f.fig.model:Destroy()
+		end)
+	end
+	while #pl.people < waiting do
+		local n = #pl.people + 1
+		local p = TownLife.person(`biz:{pl.kind.id}:{pl.spot.i}:{os.clock()}:{n}`, "", { 0, 0 })
+		if p.type == "dog" or p.type == "jogger" then
+			p.type = "walker"
+		end
+		local fig = TownLife.figure(p, pl.model or folder)
+		for _, x in fig.model:GetDescendants() do
+			if x:IsA("BasePart") then
+				x.CanCollide = false
+				x.CanTouch = false
+				x.CanQuery = false
+				x.CastShadow = false
+			end
+		end
+		table.insert(pl.people, { fig = fig, phase = math.random() * 20, shown = true })
+	end
+end
+
+-- Builds, refreshes or drops one spot's things for where the camera is.
+local function refresh(pl: Place, eye: Vector3, reach: number)
+	local s = pl.spot
+	local near = (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude < reach
+	if not near then
+		if pl.model or #pl.hoop > 0 then
+			unbuild(pl)
+		end
+		return
+	end
+	local info = Business.info(pl.kind.id, s.i)
+	if not pl.frame then
+		-- (On the ground under it, once the city is built there.)
+		if pl.kind.id == "cart" then
+			local y = groundAt(s.x, s.z, s.y + 6)
+			if not y then
+				return
+			end
+			pl.frame = CFrame.new(s.x, y, s.z) * CFrame.Angles(0, s.yaw, 0)
+		else
+			pl.frame = shopFrame(pl)
+		end
+	end
+	local said = if info then `{info.userId}|{info.color}|{info.name}` else "lease"
+	if said ~= pl.said then
+		unbuild(pl)
+		pl.said = said
+		if pl.kind.id == "cart" then
+			buildCart(pl, info)
+		else
+			local m = Instance.new("Model")
+			m.Name = "BizCafe"
+			m.Parent = folder
+			pl.model = m
+		end
+		if not info and pl.model then
+			-- FOR LEASE: the hoop where the first customer would stand (a cart's) or by the door.
+			local rx, rz = s.ring.x, s.ring.z
+			if pl.kind.id == "cart" then
+				local p = (pl.frame :: CFrame) * CFrame.new(BizSpots.CART_FRONT[1], 0, BizSpots.CART_FRONT[2] + 1.6)
+				rx, rz = p.X, p.Z
+			end
+			local y = groundAt(rx, rz, (pl.frame :: CFrame).Position.Y + 2) or (pl.frame :: CFrame).Position.Y
+			pl.hoopAt = CFrame.new(rx, y, rz) * CFrame.Angles(0, s.ring.yaw, 0)
+			-- (A cart's sign over its umbrella.)
+			pl.hoop = hoop(pl.model :: Model, pl.hoopAt :: CFrame, pl.kind, if pl.kind.id == "cart" then 11.6 else nil)
+		end
+		if info and info.userId == myId() and pl.model then
+			-- Your own: OPEN SHIFT at the counter.
+			local a, b = sellerSpot(pl)
+			local anchor = glow(pl.model :: Model, "OpenAnchor", Vector3.new(0.2, 0.2, 0.2), (pl.frame :: CFrame) * CFrame.new(a, 3, b), GOLD, 1)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = Business.OPEN_PROMPT
+			prompt.ActionText = "Open shift"
+			prompt.ObjectText = info.name
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = if pl.kind.id == "cart" then 9 else 12
+			prompt.RequiresLineOfSight = false
+			prompt:SetAttribute("Kind", pl.kind.id)
+			prompt.Parent = anchor
+		end
+	end
+	-- The queue and the order over it.
+	local open = info ~= nil and info.open
+	fillQueue(pl, if open and info then info.waiting else 0)
+	bubbleFor(pl, if open and info then info.order else {})
+	local prompt = pl.model and pl.model:FindFirstChild(Business.OPEN_PROMPT, true) :: ProximityPrompt?
+	if prompt then
+		prompt.Enabled = not open
+	end
+end
+
+-- ---- Signs on shops ----------------------------------------------------------------------------
+
+-- Which cafes are someone's (by seed): their name and colour.
+local owners: { [number]: { name: string, color: number, open: boolean } } = {}
+
+local function paintSign(part: Instance)
+	local seed = part:GetAttribute("Biz")
+	if type(seed) ~= "number" then
+		return
+	end
+	local o = owners[seed]
+	for _, l in part:GetDescendants() do
+		if l:IsA("TextLabel") then
+			local orig = l:GetAttribute("BizText")
+			if o then
+				if orig == nil then
+					l:SetAttribute("BizText", l.Text)
+					l:SetAttribute("BizTc", l.TextColor3:ToHex())
+					orig = l.Text
+				end
+				local c = Rules.COLORS[o.color] or Rules.COLORS[1]
+				local name = cased(orig :: string, o.name)
+				if part:GetAttribute("BizTall") then
+					local letters = {}
+					for ch in string.gmatch(string.gsub(string.upper(o.name), "[^%w]", ""), ".") do
+						table.insert(letters, ch)
+					end
+					name = table.concat(letters, "\n")
+				end
+				l.Text = name
+				l.TextColor3 = Color3.fromHex(c.tc)
+				local st = l:FindFirstChildOfClass("UIStroke")
+				if st then
+					st.Color = Color3.fromHex(c.ts)
+				end
+			elseif orig ~= nil then
+				l.Text = orig :: string
+				local tc = l:GetAttribute("BizTc")
+				if type(tc) == "string" then
+					l.TextColor3 = Color3.fromHex(tc)
+				end
+				l:SetAttribute("BizText", nil)
+				l:SetAttribute("BizTc", nil)
+			end
+		end
+	end
+end
+
+-- A shop's insides (client/Interiors, "ShopInsides"): its board's name, and its staff stepping out
+-- while its owner serves.
+local function paintInside(m: Instance)
+	local seed = m:GetAttribute("Seed")
+	if type(seed) ~= "number" then
+		return
+	end
+	local o = owners[seed]
+	for _, p in m:GetChildren() do
+		if p.Name == "NameSign" then
+			p:SetAttribute("Biz", seed)
+			paintSign(p)
+		end
+	end
+	InsidePeople.away[m] = if o and o.open then true else nil
+end
+
+local function repaint()
+	local fresh: { [number]: any } = {}
+	for i, s in BizSpots.list("cafe") do
+		local info = Business.info("cafe", i)
+		if info then
+			fresh[s.seed] = { name = info.name, color = info.color, open = info.open }
+		end
+	end
+	local changed: { [number]: boolean } = {}
+	for seed, o in fresh do
+		local was = owners[seed]
+		if not was or was.name ~= o.name or was.color ~= o.color or was.open ~= o.open then
+			changed[seed] = true
+		end
+	end
+	for seed in owners do
+		if not fresh[seed] then
+			changed[seed] = true
+		end
+	end
+	owners = fresh
+	if next(changed) == nil then
+		return
+	end
+	for _, part in CollectionService:GetTagged("BizSign") do
+		if changed[part:GetAttribute("Biz") :: any] then
+			paintSign(part)
+		end
+	end
+	local insides = workspace:FindFirstChild("ShopInsides")
+	if insides then
+		for _, m in insides:GetChildren() do
+			if changed[m:GetAttribute("Seed") :: any] then
+				paintInside(m)
+			end
+		end
+	end
+end
+
+-- ---- Your shift --------------------------------------------------------------------------------
+
+type Ui = { frame: Frame, order: Frame, tiles: { [string]: GuiObject }, status: TextLabel, earned: TextLabel, serve: TextButton }
+local ui: Ui? = nil
+local ctxRef: any = nil
+local picks: { [number]: string } = {} -- what's in each slot of the order (by slot)
+
+local function count(t: { [number]: string }): number
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+
+local function pickList(): { string }
+	local out = {}
+	for _, id in picks do
+		table.insert(out, id)
+	end
+	return out
+end
+local onShift: string? = nil
+local orderKey = ""
+local serving = false
+
+local function placeOf(kind: string, i: number?): Place?
+	for _, pl in places do
+		if pl.kind.id == kind and pl.spot.i == i then
+			return pl
+		end
+	end
+	return nil
+end
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	while true do
+		local k
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			return s
+		end
+	end
+end
+Business.commas = commas
+
+-- The order's slots: each item asked for, filled in as you tap tiles.
+local function drawOrder(kind: any, order: { string }?)
+	if not ui then
+		return
+	end
+	local box = ui.order
+	for _, c in box:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	if not order or #order == 0 then
+		Ui.text({ Name = "Wait", Text = "Waiting for customers…", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		return
+	end
+	local n = #order
+	local W = 70
+	local gap = 10
+	local x0 = -(n * W + (n - 1) * gap) / 2
+	-- What they asked for (small, over each slot) and what you've put in it.
+	for k, id in order do
+		local it = itemOf(kind, id)
+		local slot = Ui.new("TextButton", {
+			Name = `Slot{k}`,
+			Text = "",
+			AutoButtonColor = false,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.5, x0 + (k - 1) * (W + gap), 0.5, 0),
+			Size = UDim2.fromOffset(W, W),
+			BackgroundColor3 = Ui.WHITE,
+			Parent = box,
+		}, { Ui.corner(18), Ui.stroke(3, Ui.LINE) })
+		local got = picks[k]
+		if got and got == id then
+			-- Right: the item in its slot, on green.
+			slot.BackgroundColor3 = Color3.fromHex("#d4f5c4")
+			Ui.emojiIcon({ Name = "Got", Text = if it then it.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+		elseif got then
+			-- Wrong: what you put in, on red (tap it to take it out).
+			local g = itemOf(kind, got)
+			slot.BackgroundColor3 = Color3.fromHex("#ffd3d3")
+			Ui.emojiIcon({ Name = "Got", Text = if g then g.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+		else
+			-- Still wanted: faint.
+			Ui.emojiIcon({ Name = "Want", Text = if it then it.icon else "❔", TextSize = 40, Size = UDim2.fromScale(1, 1), TextTransparency = 0.5, Parent = slot })
+		end
+		Ui.onTap(slot, function()
+			if picks[k] then
+				picks[k] = nil
+				pcall(Sfx.click)
+				drawOrder(kind, order)
+			end
+		end)
+	end
+end
+
+local function floatText(text: string, colour: string)
+	if not ui then
+		return
+	end
+	local l = Ui.text({ Name = "Float", Text = text, TextSize = 34, Stroke = 3, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex(colour), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(360, 44), Parent = ui.frame })
+	task.spawn(function()
+		for f = 1, 30 do
+			l.Position = UDim2.new(0.5, 0, 0, -6 - f * 1.6)
+			l.TextTransparency = math.max(0, (f - 18) / 12)
+			local st = l:FindFirstChildOfClass("UIStroke")
+			if st then
+				st.Transparency = l.TextTransparency
+			end
+			task.wait(1 / 30)
+		end
+		l:Destroy()
+	end)
+end
+
+local serve: () -> ()
+
+local function tap(kind: any, id: string, order: { string }?)
+	if not order or #order == 0 or serving then
+		return
+	end
+	if count(picks) >= #order then
+		return
+	end
+	-- Into the first empty slot that wants it, else the first empty one (a wrong item).
+	local into: number? = nil
+	for k, want in order do
+		if not picks[k] and want == id then
+			into = k
+			break
+		end
+	end
+	if not into then
+		for k = 1, #order do
+			if not picks[k] then
+				into = k
+				break
+			end
+		end
+	end
+	if not into then
+		return
+	end
+	picks[into] = id
+	pcall(if order[into] == id then Sfx.click else Sfx.error)
+	drawOrder(kind, order)
+end
+
+local function buildUi(kind: any)
+	local root = ctxRef.gui
+	local W = 600
+	local frame = Ui.new("Frame", { Name = "BizPanel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(W, 222), BackgroundTransparency = 1, Parent = root })
+	-- Waiting customers and the shift's coins, over the order.
+	local status = Ui.text({ Name = "Status", Text = "", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(0.5, -10, 0, 32), TextXAlignment = Enum.TextXAlignment.Right, Parent = frame })
+	local earned = Ui.text({ Name = "Earned", Text = "", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ffe27a"), Position = UDim2.new(0.5, 10, 0, 0), Size = UDim2.new(0.5, -10, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
+	-- The tiles (1 to 4), SERVE and CLOSE along the foot.
+	local tiles: { [string]: GuiObject } = {}
+	local TW, gap = 84, 10
+	local n = #kind.items
+	local rowW = n * TW + (n - 1) * gap
+	local left = -(rowW + gap + 150) / 2
+	for k, it in kind.items do
+		local sh, face = Ui.button({ Name = `Tile{k}`, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, left + (k - 1) * (TW + gap), 1, 0), Size = UDim2.fromOffset(TW, TW + 4), Parent = frame }, "menu", nil, { radius = 20, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
+		Ui.emojiIcon({ Name = "Icon", Text = it.icon, TextSize = 48, Size = UDim2.fromScale(1, 1), Parent = face })
+		Ui.text({ Name = "Key", Text = tostring(k), TextSize = 16, Stroke = 2, StrokeColor = Color3.fromHex("#5a3300"), Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(18, 18), Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled, Parent = face })
+		Ui.onTap(face :: any, function()
+			local v = Business.mine()
+			tap(kind, it.id, v.shift and v.shift.order)
+		end)
+		tiles[it.id] = sh
+	end
+	local serveS, serveF = Ui.button({ Name = "Serve", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, left + rowW + gap, 1, 0), Size = UDim2.fromOffset(150, TW + 4), Parent = frame }, "green", function()
+		serve()
+	end, { radius = 22, stroke = 3, drop = 5, strokeColor = Color3.fromHex("#1d6b22"), text = "SERVE", textSize = 30, textStroke = 3, textStrokeColor = Color3.fromHex("#0f2a12") })
+	-- Close the shift.
+	local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 36), Size = UDim2.fromOffset(56, 56) }, "red", function()
+		pcall(Sfx.click)
+		task.spawn(Business.close)
+	end, { radius = 28, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
+	exitS.Parent = frame
+	Icons.draw("close", exitF, 24, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	ui = { frame = frame, order = order, tiles = tiles, status = status, earned = earned, serve = serveF :: any }
+	local _ = serveS
+end
+
+local function dropUi()
+	if ui then
+		ui.frame:Destroy()
+		ui = nil
+	end
+end
+
+local function stars(n: number): string
+	return string.rep("⭐", math.clamp(n, 1, 5))
+end
+Business.stars = stars
+
+-- The panel's words and slots for the shift as it is now.
+local function paintShift()
+	local v = Business.mine()
+	local sh = v.shift
+	if not sh then
+		if onShift then
+			onShift = nil
+			picks = {}
+			orderKey = ""
+			dropUi()
+			player:SetAttribute(Business.ATTR, nil)
+		end
+		return
+	end
+	local kind = Rules.kind(sh.kind)
+	if not kind then
+		return
+	end
+	if onShift ~= sh.kind then
+		dropUi()
+		onShift = sh.kind
+		picks = {}
+		orderKey = ""
+		buildUi(kind)
+		player:SetAttribute(Business.ATTR, true)
+	end
+	if not ui then
+		return
+	end
+	local own = v.owned[sh.kind]
+	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   {stars(own and own.stars or 3)}`)
+	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
+	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else ""
+	if key ~= orderKey then
+		orderKey = key
+		picks = {}
+		drawOrder(kind, sh.order)
+	end
+end
+
+serve = function()
+	local v = Business.mine()
+	local sh = v.shift
+	if serving or not sh or not sh.order then
+		return
+	end
+	if count(picks) < #sh.order then
+		pcall(Sfx.error)
+		return
+	end
+	serving = true
+	task.spawn(function()
+		local res = Business.ask("serve", pickList())
+		if not res.ok and res.why == "quick" then
+			task.wait(0.4)
+			res = Business.ask("serve", pickList())
+		end
+		serving = false
+		if res.ok and type(res.data) == "table" then
+			local r = res.data
+			if r.right then
+				pcall(Sfx.coin)
+				floatText(if r.share >= 0.7 then `+{commas(r.coins)} 💰  BIG TIP!` elseif r.share > 0 then `+{commas(r.coins)} 💰  TIP!` else `+{commas(r.coins)} 💰`, "#ffe27a")
+			else
+				pcall(Sfx.error)
+				floatText(`Wrong order!  +{commas(r.coins)} 💰`, "#ff8a80")
+			end
+			picks = {}
+		end
+		paintShift()
+	end)
+end
+
+-- Opens the shift at your business: you step behind the counter.
+function Business.open(kind: string)
+	local v = Business.mine()
+	local own = v.owned[kind]
+	local pl = own and placeOf(kind, own.spot)
+	local res = Business.ask("open", kind)
+	if not res.ok then
+		if ctxRef then
+			ctxRef.toast(if res.why == "far" then "Stand at your counter to open" elseif res.why == "full" then "No free spot in this server" else "Try again")
+		end
+		return
+	end
+	if pl and pl.frame then
+		local a, b, turn = sellerSpot(pl)
+		local c = player.Character
+		if c then
+			local at = (pl.frame :: CFrame) * CFrame.new(a, 3.2, b) * CFrame.Angles(0, turn + (if kind == "cart" then 0 else math.pi), 0)
+			c:PivotTo(at)
+		end
+	end
+	pcall(Sfx.equip)
+end
+
+function Business.close()
+	local res = Business.ask("close")
+	if res.ok and type(res.data) == "table" and ctxRef and (res.data.served or 0) > 0 then
+		ctxRef.toast(`Shift over! {res.data.served} served, 💰 {commas(res.data.earned or 0)}`)
+	end
+	paintShift()
+end
+
+-- Travels to your business (on foot, by the counter) or the first FOR LEASE one of a kind.
+function Business.go(kind: string, i: number?): boolean
+	local Remote = require(script.Parent.Remote) :: any
+	local ok = Remote.social("business", { kind = kind, i = i })
+	if ok == true then
+		if ctxRef and ctxRef.setVisit then
+			pcall(ctxRef.setVisit, nil)
+		end
+		local TownCamera = require(script.Parent.TownCamera) :: any
+		if not TownCamera.isWalking() then
+			TownCamera.setWalking(true, true)
+		end
+	end
+	return ok == true
+end
+
+-- The hoops turning and the queues standing about (every frame, near the camera).
+local function animate(eye: Vector3, t: number)
+	local list: { BasePart } = {}
+	local cfs: { CFrame } = {}
+	for _, pl in places do
+		if pl.hoopAt and #pl.hoop > 0 then
+			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
+			for _, p in pl.hoop do
+				p.CFrame = turn * CFrame.Angles(0, 0, p:GetAttribute("A") :: number) * CFrame.new(0, R, 0)
+			end
+		end
+		if #pl.people > 0 and pl.frame then
+			local near = ((pl.frame :: CFrame).Position - eye).Magnitude < POSE_NEAR
+			for k, w in pl.people do
+				if near then
+					local a, b, turn = queueSpot(pl, k)
+					local base = (pl.frame :: CFrame) * CFrame.new(a, 0, b) * CFrame.Angles(0, turn, 0)
+					local ph = t + w.phase
+					local reach = math.max(0, math.sin(ph * 0.5)) ^ 8 * 0.6
+					TownLife.pose(w.fig, base, {
+						hip = TownLife.LEG,
+						lean = 0,
+						twist = 0,
+						nod = 0,
+						look = math.sin(ph * 0.45) * 0.35,
+						legs = { { 0, 0 }, { 0, 0 } },
+						arms = { CFrame.Angles(0, 0, -0.1), CFrame.Angles(-reach, 0, 0) * CFrame.Angles(0, 0, 0.1) },
+					}, eye, list, cfs)
+					w.shown = true
+				elseif w.shown then
+					TownLife.hideFigure(w.fig, list, cfs)
+					w.shown = false
+				end
+			end
+		end
+	end
+	if #list > 0 then
+		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- (The emulator's previews: one spot built at a frame, its queue posed, for a camera at eye.)
+function Business._scene(parent: Instance, kindId: string, i: number, frame: CFrame, eye: Vector3)
+	folder = parent :: any
+	local kind = Rules.kind(kindId)
+	local pl: Place = { kind = kind, spot = BizSpots.get(kindId, i), hoop = {}, people = {}, frame = frame }
+	places = { pl }
+	refresh(pl, eye, 1e9)
+	animate(eye, 1.3)
+	return pl
+end
+
+-- (The emulator's previews: the shift panel for a record, without the world.)
+function Business._preview(ctx: any, view: any, chosen: { string }?)
+	ctxRef = ctx
+	Business._view = view
+	ui, onShift, orderKey, picks = nil, nil, "", {}
+	paintShift()
+	if chosen then
+		local kind = Rules.kind(view.shift.kind)
+		for _, id in chosen do
+			tap(kind, id, view.shift.order)
+		end
+	end
+	return ui
+end
+
+-- ---- Start -------------------------------------------------------------------------------------
+
+function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
+	ctxRef = ctx
+	local f = Instance.new("Folder")
+	f.Name = "Businesses"
+	f.Parent = workspace
+	folder = f
+	for _, id in { "cart", "cafe" } do
+		local kind = Rules.kind(id)
+		for _, s in BizSpots.list(id) do
+			table.insert(places, { kind = kind, spot = s, hoop = {}, people = {} })
+		end
+	end
+	-- Everyone's spots, as they change.
+	local board = ReplicatedStorage:WaitForChild("BizSpots", math.huge)
+	local dirty = true
+	board.AttributeChanged:Connect(function()
+		dirty = true
+	end)
+	player:GetAttributeChangedSignal("Biz"):Connect(paintShift)
+	-- Shop signs and insides as they're built.
+	CollectionService:GetInstanceAddedSignal("BizSign"):Connect(function(part: Instance)
+		if owners[part:GetAttribute("Biz") :: any] then
+			paintSign(part)
+		end
+	end)
+	task.spawn(function()
+		local insides = workspace:WaitForChild("ShopInsides", math.huge)
+		insides.ChildAdded:Connect(function(m: Instance)
+			task.defer(paintInside, m)
+		end)
+	end)
+	ProximityPromptService.PromptTriggered:Connect(function(p: ProximityPrompt)
+		local kind = p:GetAttribute("Kind")
+		if type(kind) ~= "string" then
+			return
+		end
+		if p.Name == Business.LEASE_PROMPT then
+			on.menu(kind)
+		elseif p.Name == Business.OPEN_PROMPT then
+			task.spawn(Business.open, kind)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or not onShift then
+			return
+		end
+		local kind = Rules.kind(onShift)
+		local v = Business.mine()
+		local n = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 } :: any)[input.KeyCode]
+		if n and kind and kind.items[n] then
+			tap(kind, kind.items[n].id, v.shift and v.shift.order)
+		elseif input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return then
+			serve()
+		end
+	end)
+	player.CharacterRemoving:Connect(function()
+		if onShift then
+			task.spawn(Business.close)
+		end
+	end)
+	-- Near the camera: build what's close, every third of a second.
+	local last = 0
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if now - last < 0.33 then
+			return
+		end
+		last = now
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		if dirty then
+			dirty = false
+			repaint()
+		end
+		local eye = cam.CFrame.Position
+		local reach = if Detail.low() then NEAR_LOW else NEAR
+		for _, pl in places do
+			local ok, err = pcall(refresh, pl, eye, reach)
+			if not ok then
+				warn("[Business] " .. tostring(err))
+			end
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		local cam = workspace.CurrentCamera
+		if cam then
+			animate(cam.CFrame.Position, os.clock())
+		end
+	end)
+	paintShift()
+end
+
+return Business

@@ -59,6 +59,16 @@ end
 Tips.TIPS = {
 	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end, done = function() return TownCamera.isWalking() end },
 	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end, done = function() return Warp.used == true end },
+	-- Run your own business (client/Business): the first time they're in Meridian City.
+	{ id = "business", icon = "🌭", text = "Run your own business! Look for FOR LEASE signs round the city.", target = "warp", when = function()
+		local c = Players.LocalPlayer.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return false
+		end
+		local Metro = require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any
+		return Metro.inside(root.Position.X, root.Position.Z, 0) == true
+	end, go = function(ctx) ctx.open("business") end },
 	{ id = "gems", icon = "💎", text = "Gems are rare. Use them to skip waits, refill fuel and open Gold crates.", target = "gems", when = function() return true end },
 	{ id = "goals", icon = "📋", text = "Not sure what to do next? Goals show the way and pay coins.", target = "goals", when = function(s) return stat(s, "jobs") >= 8 end },
 	{ id = "garage", icon = "🔧", text = "Upgrade your car under CARS to win more races.", target = "cars", when = function(s) return stat(s, "races") >= 1 and stat(s, "upgrades") == 0 end, go = function(ctx) ctx.open("garage") end },

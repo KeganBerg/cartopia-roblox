@@ -1,0 +1,912 @@
+--!strict
+-- Run your own business on the server (rules and Kegan's numbers in shared/Business; where each
+-- one stands shared/BizSpots; the screen client/Business, the menu client/Panels/Business).
+--
+-- Everything that pays is decided here, never on a screen: the screen asks (RemoteFunction "Biz"
+-- in the Cartopia remotes folder) and the server checks each step against its own clock.
+--
+--   "buy", kind            pay the price (level high enough): it's yours, standing at the first
+--                          free spot of its kind in this server.
+--   "name", kind, s, c     its sign's name (Roblox's text filter) and colour: free the first
+--                          time, RENAME coins after.
+--   "open", kind           at your business, on foot: the shift starts. Customers queue up (one
+--                          every Business.gap seconds, up to QUEUE), the front one with an order.
+--   "serve", picks         the front customer's order: right or wrong, no sooner than the
+--                          order's least time. Pays its coins (and the tip) and XP.
+--   "close"                the shift ends (and by itself AWAY_FOR seconds after you walk off).
+--   "upgrade", kind, track KITCHEN / MENU / DECOR, one level.
+--   "hire", kind           a manager: the till fills while you're away.
+--   "collect", kind        empty the till.
+--
+-- Each player's businesses are in the "Business_v1" DataStore under "u_<user id>". Their own
+-- screen reads them in their "Biz" attribute; every screen reads each spot's sign, owner and queue
+-- in the "BizSpots" folder's attributes (one per spot, "<kind>_<i>"). Orders don't write the store
+-- each time: the coins go straight into the town (saved with it), and the business's own counts
+-- follow within a minute, or when the shift ends or they leave. Without DataStores (tests, the
+-- emulator) it all lives in memory.
+
+local roblox: any = (getfenv(1) :: any).game
+local function shared(name: string): any
+	return if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild(name))
+		else (require :: any)("../shared/" .. name)
+end
+local Rules = shared("Business")
+local BizSpots = shared("BizSpots")
+
+local Server = {}
+Server.__index = Server
+
+Server.REMOTE = "Biz"
+Server.GAP = 0.2 -- seconds between two asks by one player (serving is quicker than any order)
+Server.SAVE_EVERY = 60 -- seconds between saves of a running business's counts
+Server.OPEN_REACH = 14 -- how near a cart's seller spot you must stand to open it
+Server.SHOP_REACH = 22 -- ... and a shop's middle
+
+export type Mods = {
+	now: () -> number, -- seconds, with fractions
+	clock: (() -> number)?, -- seconds since 1970 (the till's), defaults to now
+	random: () -> number,
+	read: (key: string) -> any, -- nil for none, false if the store failed
+	update: (key: string, fn: (old: any) -> any) -> boolean, -- false if the store failed
+	ready: (userId: number) -> boolean, -- their town is open (so they can be paid)
+	feet: (userId: number) -> (any, boolean), -- where they stand (X, Z), and seated or driving
+	level: (userId: number) -> number,
+	pay: (userId: number, coins: number, xp: number, gems: number) -> boolean,
+	spend: (userId: number, coins: number, what: string) -> boolean,
+	hour: () -> number, -- the game's clock, 0 to 24 (rush hours)
+	who: ((userId: number) -> string)?, -- a player's name (the first name on their sign)
+	filter: ((userId: number, text: string) -> string?)?, -- Roblox's text filter (nil: failed)
+	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
+	changed: ((userId: number) -> ())?, -- their record or shift moved on
+	spot: ((kind: string, i: number, info: string?) -> ())?, -- a spot's sign, owner and queue
+	served: ((userId: number, kind: string, coins: number, xp: number, share: number) -> ())?,
+}
+
+type Shift = {
+	kind: string,
+	last: number,
+	credit: number,
+	waiting: number,
+	order: { string }?,
+	orderAt: number,
+	away: number?, -- when they walked off
+	served: number,
+	earned: number,
+}
+
+export type Server = typeof(setmetatable(
+	{} :: {
+		mods: Mods,
+		recs: { [number]: any },
+		last: { [number]: number },
+		shifts: { [number]: Shift },
+		queues: { [number]: { [string]: { credit: number, waiting: number } } },
+		spots: { [string]: { [number]: number } }, -- kind -> spot -> userId
+		dirty: { [number]: boolean },
+		saved: { [number]: number },
+	},
+	Server
+))
+
+function Server.new(mods: Mods): Server
+	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {} }, Server) :: any
+end
+
+local function keyOf(userId: number): string
+	return `u_{userId}`
+end
+
+local function clock(self: Server): number
+	return if self.mods.clock then self.mods.clock() else self.mods.now()
+end
+
+local function flat(a: any, x: number, z: number): number
+	local dx, dz = a.X - x, a.Z - z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function tooSoon(self: Server, userId: number): boolean
+	local t = self.mods.now()
+	if self.last[userId] and t - self.last[userId] < Server.GAP then
+		return true
+	end
+	self.last[userId] = t
+	return false
+end
+
+-- ---- Spots -------------------------------------------------------------------------------------
+
+-- Which spot of a kind this player's business stands at in this server (nil: none yet).
+function Server.spotOf(self: Server, userId: number, kind: string): number?
+	for i, id in self.spots[kind] or {} do
+		if id == userId then
+			return i
+		end
+	end
+	return nil
+end
+
+-- What a spot's attribute says: "<userId>|<colour>|<open>|<waiting>|<order>|<stars>|<name>"
+-- (order: its item ids joined by commas). nil: free (FOR LEASE).
+function Server.spotInfo(self: Server, kind: string, i: number): string?
+	local userId = (self.spots[kind] or {})[i]
+	local rec = userId and self.recs[userId]
+	local shop = rec and rec.owned[kind]
+	if not userId or not shop then
+		return nil
+	end
+	local sh = self.shifts[userId]
+	local open = sh ~= nil and sh.kind == kind
+	local stars = Rules.stars(shop.recent, shop.decor)
+	return `{userId}|{shop.color}|{if open then 1 else 0}|{if open then sh.waiting else 0}|{if open and sh.order then table.concat(sh.order, ",") else ""}|{stars}|{shop.name}`
+end
+
+local function showSpot(self: Server, kind: string, i: number?)
+	if i and self.mods.spot then
+		self.mods.spot(kind, i, self:spotInfo(kind, i))
+	end
+end
+
+local function tell(self: Server, userId: number)
+	if self.mods.changed then
+		self.mods.changed(userId)
+	end
+end
+
+-- Gives this player's business of a kind a spot (the first free one) if it has none. Returns it.
+local function place(self: Server, userId: number, kind: string): number?
+	local have = self:spotOf(userId, kind)
+	if have then
+		return have
+	end
+	self.spots[kind] = self.spots[kind] or {}
+	for i = 1, #BizSpots.list(kind) do
+		if self.spots[kind][i] == nil then
+			self.spots[kind][i] = userId
+			return i
+		end
+	end
+	return nil
+end
+
+-- Reads the player's record (once per visit) and stands their businesses. False if the store failed.
+function Server.load(self: Server, userId: number): boolean
+	if self.recs[userId] then
+		return true
+	end
+	local raw = self.mods.read(keyOf(userId))
+	if raw == false then
+		return false
+	end
+	self.recs[userId] = Rules.decode(raw, clock(self))
+	for kind in self.recs[userId].owned do
+		showSpot(self, kind, place(self, userId, kind))
+	end
+	return true
+end
+
+function Server.record(self: Server, userId: number): any
+	return self.recs[userId]
+end
+
+function Server.shift(self: Server, userId: number): Shift?
+	return self.shifts[userId]
+end
+
+-- Writes a record's counts (stars, orders, coins taken) to the store.
+function Server.save(self: Server, userId: number): boolean
+	local rec = self.recs[userId]
+	if not rec or not self.dirty[userId] then
+		return true
+	end
+	local ok = self.mods.update(keyOf(userId), function(old: any): any
+		-- (The purchases are already in the store: only the counts move on here, never back.)
+		local r = Rules.decode(old, clock(self))
+		for kind, mine in rec.owned do
+			local s = r.owned[kind]
+			if s then
+				s.recent = mine.recent
+				s.served = math.max(s.served, mine.served)
+				s.taken = math.max(s.taken, mine.taken)
+			end
+		end
+		r.served = math.max(r.served, rec.served)
+		r.taken = math.max(r.taken, rec.taken)
+		return r
+	end)
+	if ok then
+		self.dirty[userId] = nil
+		self.saved[userId] = self.mods.now()
+	end
+	return ok
+end
+
+-- A purchase: the record moved on in the store first (UpdateAsync), then here.
+local function change(self: Server, userId: number, fn: (r: any) -> boolean): boolean
+	local rec = self.recs[userId]
+	local got: any = nil
+	local ok = self.mods.update(keyOf(userId), function(old: any): any
+		local r = Rules.decode(old, clock(self))
+		-- (Counts this server has and the store hasn't yet.)
+		for kind, mine in rec.owned do
+			local s = r.owned[kind]
+			if s then
+				s.recent = mine.recent
+				s.served = math.max(s.served, mine.served)
+				s.taken = math.max(s.taken, mine.taken)
+			end
+		end
+		r.served = math.max(r.served, rec.served)
+		r.taken = math.max(r.taken, rec.taken)
+		if not fn(r) then
+			return nil
+		end
+		got = r
+		return r
+	end)
+	if not ok or not got then
+		return false
+	end
+	self.recs[userId] = got
+	self.dirty[userId] = nil
+	return true
+end
+
+function Server.forget(self: Server, userId: number)
+	if self.shifts[userId] then
+		self:close(userId)
+	end
+	self:save(userId)
+	for kind, list in self.spots do
+		for i, id in list do
+			if id == userId then
+				list[i] = nil
+				showSpot(self, kind, i)
+			end
+		end
+	end
+	self.recs[userId] = nil
+	self.last[userId] = nil
+	self.queues[userId] = nil
+	self.dirty[userId] = nil
+	self.saved[userId] = nil
+end
+
+-- ---- Buying ------------------------------------------------------------------------------------
+
+-- Buys a business (coins). Returns its spot, or nil and why ("level", "have", "soon", "full",
+-- "coins", "busy").
+function Server.buy(self: Server, userId: number, kindId: any): (number?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind then
+		return nil, "no business"
+	end
+	if not kind.open then
+		return nil, "soon"
+	end
+	if not self:load(userId) then
+		return nil, "busy"
+	end
+	local rec = self.recs[userId]
+	if rec.owned[kind.id] then
+		return nil, "have"
+	end
+	if self.mods.level(userId) < kind.level then
+		return nil, "level"
+	end
+	local i = place(self, userId, kind.id)
+	if not i then
+		return nil, "full"
+	end
+	if not self.mods.spend(userId, kind.price, kind.name) then
+		self.spots[kind.id][i] = nil
+		return nil, "coins"
+	end
+	local who = if self.mods.who then self.mods.who(userId) else ""
+	local now = clock(self)
+	local ok = change(self, userId, function(r: any): boolean
+		if r.owned[kind.id] then
+			return false
+		end
+		r.owned[kind.id] = Rules.newShop(kind, who, now)
+		return true
+	end)
+	if not ok then
+		-- (Never paid for and lost: the coins go back.)
+		self.mods.pay(userId, kind.price, 0, 0)
+		self.spots[kind.id][i] = nil
+		return nil, "busy"
+	end
+	tell(self, userId)
+	showSpot(self, kind.id, i)
+	return i, nil
+end
+
+-- Names a business and picks its sign's colour. Free the first time; RENAME coins after. Returns
+-- the name as the sign shows it, or nil and why ("name", "filter", "coins", "busy").
+function Server.name(self: Server, userId: number, kindId: any, text: any, color: any): (string?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	if not shop then
+		return nil, "none"
+	end
+	local name = Rules.cleanName(text)
+	local c = if type(color) == "number" and Rules.COLORS[color] and math.floor(color) == color then color else nil
+	if not name or not c then
+		return nil, "name"
+	end
+	if self.mods.filter then
+		local f = self.mods.filter(userId, name)
+		-- (Roblox blanks out what it won't allow with #: that won't do on a sign.)
+		if not f or string.find(f, "#") then
+			return nil, "filter"
+		end
+		name = f
+	end
+	local cost = if shop.named then Rules.RENAME else 0
+	if cost > 0 and not self.mods.spend(userId, cost, "New sign") then
+		return nil, "coins"
+	end
+	local ok = change(self, userId, function(r: any): boolean
+		local s = r.owned[kind.id]
+		if not s then
+			return false
+		end
+		s.name, s.color, s.named = name, c, true
+		return true
+	end)
+	if not ok then
+		if cost > 0 then
+			self.mods.pay(userId, cost, 0, 0)
+		end
+		return nil, "busy"
+	end
+	tell(self, userId)
+	showSpot(self, kind.id, self:spotOf(userId, kind.id))
+	return name, nil
+end
+
+-- One level of KITCHEN, MENU or DECOR. Returns the new level, or nil and why.
+function Server.upgrade(self: Server, userId: number, kindId: any, track: any): (number?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or (track ~= "kitchen" and track ~= "menu" and track ~= "decor") or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	if not shop then
+		return nil, "none"
+	end
+	local level = shop[track]
+	local cost = Rules.upgradeCost(kind, level)
+	if not cost then
+		return nil, "max"
+	end
+	if not self.mods.spend(userId, cost, `{kind.name} {string.upper(track)}`) then
+		return nil, "coins"
+	end
+	local ok = change(self, userId, function(r: any): boolean
+		local s = r.owned[kind.id]
+		if not s or s[track] ~= level then
+			return false
+		end
+		s[track] = level + 1
+		return true
+	end)
+	if not ok then
+		self.mods.pay(userId, cost, 0, 0)
+		return nil, "busy"
+	end
+	tell(self, userId)
+	showSpot(self, kind.id, self:spotOf(userId, kind.id))
+	return level + 1, nil
+end
+
+-- Hires a manager. Returns true, or nil and why.
+function Server.hire(self: Server, userId: number, kindId: any): (boolean?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	if not shop then
+		return nil, "none"
+	end
+	if shop.manager then
+		return nil, "have"
+	end
+	local cost = Rules.managerCost(kind)
+	if not self.mods.spend(userId, cost, `{kind.name} manager`) then
+		return nil, "coins"
+	end
+	local now = clock(self)
+	local ok = change(self, userId, function(r: any): boolean
+		local s = r.owned[kind.id]
+		if not s or s.manager then
+			return false
+		end
+		s.manager, s.till = true, now
+		return true
+	end)
+	if not ok then
+		self.mods.pay(userId, cost, 0, 0)
+		return nil, "busy"
+	end
+	tell(self, userId)
+	return true, nil
+end
+
+-- Empties a manager's till into the town. Returns the coins, or nil and why.
+function Server.collect(self: Server, userId: number, kindId: any): (number?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	if not shop or not shop.manager then
+		return nil, "none"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "busy"
+	end
+	local now = clock(self)
+	local coins = 0
+	local ok = change(self, userId, function(r: any): boolean
+		local s = r.owned[kind.id]
+		if not s or not s.manager then
+			return false
+		end
+		coins = Rules.till(kind, now - s.till)
+		if coins <= 0 then
+			return false
+		end
+		s.till = now
+		s.taken += coins
+		r.taken += coins
+		return true
+	end)
+	if not ok then
+		return nil, if coins <= 0 then "empty" else "busy"
+	end
+	self.mods.pay(userId, coins, 0, 0)
+	tell(self, userId)
+	return coins, nil
+end
+
+-- ---- Shifts ------------------------------------------------------------------------------------
+
+-- Where to stand to open a spot: (x, z) and how near.
+function Server.openAt(kind: string, i: number): (number?, number?, number)
+	local s = BizSpots.get(kind, i)
+	if not s then
+		return nil, nil, 0
+	end
+	if kind == "cart" then
+		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2])
+		return x, z, Server.OPEN_REACH
+	end
+	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 15)
+	return x, z, Server.SHOP_REACH
+end
+
+-- Opens a shift at your business (on foot, standing at it). Returns true, or nil and why.
+function Server.open(self: Server, userId: number, kindId: any): (boolean?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	if not self.recs[userId].owned[kind.id] then
+		return nil, "none"
+	end
+	local i = self:spotOf(userId, kind.id)
+	if not i then
+		return nil, "full"
+	end
+	local x, z, reach = Server.openAt(kind.id, i)
+	local pos, seated = self.mods.feet(userId)
+	if not pos or not x or seated or flat(pos, x :: number, z :: number) > reach then
+		return nil, "far"
+	end
+	local old = self.shifts[userId]
+	if old and old.kind == kind.id then
+		return true, nil
+	end
+	if old then
+		self:close(userId)
+	end
+	-- (The queue keeps from one shift to the next in a visit: closing and opening again brings no
+	-- one new. The first shift of a visit opens with one customer at the counter.)
+	self.queues[userId] = self.queues[userId] or {}
+	local q = self.queues[userId][kind.id] or { credit = 0, waiting = 1 }
+	local now = self.mods.now()
+	self.shifts[userId] = { kind = kind.id, last = now, credit = q.credit, waiting = q.waiting, order = nil, orderAt = now, away = nil, served = 0, earned = 0 }
+	self:step(userId)
+	tell(self, userId)
+	showSpot(self, kind.id, i)
+	return true, nil
+end
+
+-- Ends the shift. Returns what it earned: { served, earned }.
+function Server.close(self: Server, userId: number): any
+	local sh = self.shifts[userId]
+	if not sh then
+		return { served = 0, earned = 0 }
+	end
+	self.shifts[userId] = nil
+	self.queues[userId] = self.queues[userId] or {}
+	self.queues[userId][sh.kind] = { credit = sh.credit, waiting = sh.waiting }
+	self:save(userId)
+	tell(self, userId)
+	showSpot(self, sh.kind, self:spotOf(userId, sh.kind))
+	return { served = sh.served, earned = sh.earned }
+end
+
+-- Moves a shift on to now: customers arrive, the front one orders, and a shift whose owner walked
+-- off closes. Returns whether anything a screen shows changed.
+function Server.step(self: Server, userId: number): boolean
+	local sh = self.shifts[userId]
+	local rec = self.recs[userId]
+	if not sh or not rec then
+		return false
+	end
+	local kind = Rules.kind(sh.kind) :: Rules.Kind
+	local shop = rec.owned[sh.kind]
+	if not shop then
+		self.shifts[userId] = nil
+		return true
+	end
+	local now = self.mods.now()
+	local dt = math.max(0, now - sh.last)
+	sh.last = now
+	local changed = false
+	-- (Walked off: closes AWAY_FOR seconds later, unless they come back.)
+	local i = self:spotOf(userId, sh.kind)
+	local x, z
+	if i then
+		x, z = Server.openAt(sh.kind, i)
+	end
+	local pos = self.mods.feet(userId)
+	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.AWAY then
+		sh.away = sh.away or now
+		if now - (sh.away :: number) >= Rules.AWAY_FOR then
+			self:close(userId)
+			return true
+		end
+	else
+		sh.away = nil
+	end
+	if sh.waiting < Rules.QUEUE then
+		local stars = Rules.stars(shop.recent, shop.decor)
+		local gap = Rules.gap(kind, shop.decor, stars, Rules.rush(self.mods.hour()))
+		sh.credit += dt / gap
+		while sh.credit >= 1 and sh.waiting < Rules.QUEUE do
+			sh.waiting += 1
+			sh.credit -= 1
+			changed = true
+		end
+	end
+	if sh.waiting >= Rules.QUEUE then
+		sh.credit = 0
+	end
+	if sh.waiting > 0 and not sh.order then
+		sh.order = Rules.order(kind, self.mods.random)
+		sh.orderAt = now
+		changed = true
+	end
+	if changed then
+		showSpot(self, sh.kind, i)
+	end
+	return changed
+end
+
+-- Serves the front customer. Returns { coins, xp, share (of the tip), right, stars } or nil and
+-- why ("closed", "none", "quick").
+function Server.serve(self: Server, userId: number, picks: any): (any, string?)
+	local sh = self.shifts[userId]
+	if not sh then
+		return nil, "closed"
+	end
+	self:step(userId)
+	sh = self.shifts[userId]
+	if not sh or not sh.order then
+		return nil, if sh then "none" else "closed"
+	end
+	local rec = self.recs[userId]
+	local kind = Rules.kind(sh.kind) :: Rules.Kind
+	local shop = rec.owned[sh.kind]
+	local order = sh.order :: { string }
+	local now = self.mods.now()
+	local took = now - sh.orderAt
+	if took < Rules.least(#order, shop.kitchen) then
+		return nil, "quick"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "busy"
+	end
+	local right = Rules.matches(order, picks)
+	local share = Rules.tipShare(took, #order, shop.kitchen, right)
+	local coins, xp = Rules.pay(kind, shop.menu, share)
+	local stars = Rules.rate(share, right)
+	sh.order = nil
+	sh.waiting = math.max(0, sh.waiting - 1)
+	sh.served += 1
+	sh.earned += coins
+	shop.recent = Rules.remember(shop.recent, stars)
+	shop.served += 1
+	shop.taken += coins
+	rec.served += 1
+	rec.taken += coins
+	self.dirty[userId] = true
+	self.mods.pay(userId, coins, xp, 0)
+	-- (What landed, with any 2x boost.)
+	local cm, xm = 1, 1
+	if self.mods.boost then
+		cm, xm = self.mods.boost(userId, "coins") or 1, self.mods.boost(userId, "xp") or 1
+	end
+	if self.mods.served then
+		self.mods.served(userId, sh.kind, coins * cm, xp * xm, share)
+	end
+	-- (The next customer steps up.)
+	self:step(userId)
+	if (self.saved[userId] or 0) + Server.SAVE_EVERY < now then
+		self.saved[userId] = now
+		self:save(userId)
+	end
+	tell(self, userId)
+	showSpot(self, sh.kind, self:spotOf(userId, sh.kind))
+	return { coins = coins * cm, xp = xp * xm, share = share, right = right, stars = Rules.stars(shop.recent, shop.decor) }, nil
+end
+
+-- What a player's own screen gets (their "Biz" attribute): each business they own with its spot,
+-- stars, upgrades, till, and the shift running.
+function Server.view(self: Server, userId: number): any
+	local rec = self.recs[userId]
+	if not rec then
+		return nil
+	end
+	local now = clock(self)
+	local out: any = { owned = {}, served = rec.served, taken = rec.taken }
+	for id, s in rec.owned do
+		local kind = Rules.kind(id) :: Rules.Kind
+		out.owned[id] = {
+			name = s.name,
+			color = s.color,
+			named = s.named,
+			kitchen = s.kitchen,
+			menu = s.menu,
+			decor = s.decor,
+			manager = s.manager,
+			till = if s.manager then Rules.till(kind, now - s.till) else 0,
+			stars = Rules.stars(s.recent, s.decor),
+			served = s.served,
+			taken = s.taken,
+			spot = self:spotOf(userId, id),
+		}
+	end
+	local sh = self.shifts[userId]
+	if sh then
+		out.shift = { kind = sh.kind, waiting = sh.waiting, order = sh.order, served = sh.served, earned = sh.earned, away = sh.away ~= nil }
+	end
+	return out
+end
+
+-- Where to arrive when you travel to a spot (the Warp menu's MY BUSINESS): (x, z) on foot just
+-- in front of it, and the point to face.
+function Server.arrive(kind: string, i: number): (number?, number?, number?, number?)
+	local s = BizSpots.get(kind, i)
+	if not s then
+		return nil, nil, nil, nil
+	end
+	if kind == "cart" then
+		local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 11)
+		return x, z, s.x, s.z
+	end
+	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, -7)
+	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, 0, 5)
+	return x, z, fx, fz
+end
+
+-- The running server (server/init's Warp travel asks it where your business is).
+Server.live = nil :: Server?
+
+-- ---- On Roblox ---------------------------------------------------------------------------------
+
+export type RobloxMods = {
+	ready: (userId: number) -> boolean,
+	level: (userId: number) -> number,
+	pay: (userId: number, coins: number, xp: number, gems: number) -> boolean,
+	spend: (userId: number, coins: number, what: string) -> boolean,
+	hour: () -> number,
+	boost: ((userId: number, kind: "coins" | "xp") -> number)?,
+}
+
+function Server.roblox(remotes: Instance, mods: RobloxMods): Server
+	local Players = game:GetService("Players")
+	local DataStoreService = game:GetService("DataStoreService")
+	local HttpService = game:GetService("HttpService")
+	local TextService = game:GetService("TextService")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local store: any = nil
+	pcall(function()
+		store = DataStoreService:GetDataStore(Rules.STORE)
+	end)
+	local memory: { [string]: any } = {}
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = Server.REMOTE
+	remote.Parent = remotes
+	-- Every spot's sign, owner and queue, for every screen.
+	local board = Instance.new("Folder")
+	board.Name = "BizSpots"
+	board.Parent = ReplicatedStorage
+	local rng = Random.new()
+	local self: Server
+	local function player(userId: number): Player?
+		return Players:GetPlayerByUserId(userId)
+	end
+	self = Server.new({
+		now = os.clock,
+		clock = os.time,
+		random = function(): number
+			return rng:NextNumber()
+		end,
+		read = function(key: string): any
+			if not store then
+				return memory[key]
+			end
+			local ok, v = pcall(function()
+				return store:GetAsync(key)
+			end)
+			if not ok then
+				return false
+			end
+			return v
+		end,
+		update = function(key: string, fn: (any) -> any): boolean
+			if not store then
+				local v = fn(memory[key])
+				if v ~= nil then
+					memory[key] = v
+				end
+				return true
+			end
+			return (pcall(function()
+				store:UpdateAsync(key, fn)
+			end))
+		end,
+		ready = mods.ready,
+		level = mods.level,
+		pay = mods.pay,
+		spend = mods.spend,
+		hour = mods.hour,
+		boost = mods.boost,
+		feet = function(userId: number): (any, boolean)
+			local p = player(userId)
+			local character = p and p.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hum = character and character:FindFirstChildOfClass("Humanoid")
+			if not p or not root or not hum then
+				return nil, false
+			end
+			local seated = hum.SeatPart ~= nil or p:GetAttribute("Driving") == true
+			return root.Position, seated
+		end,
+		who = function(userId: number): string
+			local p = player(userId)
+			return if p then p.DisplayName else ""
+		end,
+		filter = function(userId: number, text: string): string?
+			local ok, out = pcall(function()
+				local r = TextService:FilterStringAsync(text, userId, Enum.TextFilterContext.PublicChat)
+				return r:GetNonChatStringForBroadcastAsync()
+			end)
+			return if ok and type(out) == "string" then out else nil
+		end,
+		changed = function(userId: number)
+			local p = player(userId)
+			local v = self:view(userId)
+			if p and v then
+				p:SetAttribute("Biz", HttpService:JSONEncode(v))
+			end
+		end,
+		spot = function(kind: string, i: number, info: string?)
+			board:SetAttribute(`{kind}_{i}`, info)
+		end,
+	})
+
+	remote.OnServerInvoke = function(p: Player, op: any, a: any, b: any, c: any): any
+		local id = p.UserId
+		local result: any, why: string? = nil, nil
+		if op == "buy" then
+			result, why = self:buy(id, a)
+		elseif op == "name" then
+			result, why = self:name(id, a, b, c)
+		elseif op == "upgrade" then
+			result, why = self:upgrade(id, a, b)
+		elseif op == "hire" then
+			result, why = self:hire(id, a)
+		elseif op == "collect" then
+			result, why = self:collect(id, a)
+		elseif op == "open" then
+			result, why = self:open(id, a)
+		elseif op == "close" then
+			result = self:close(id)
+		elseif op == "serve" then
+			result, why = self:serve(id, a)
+		end
+		return { ok = result ~= nil, data = result, why = why }
+	end
+
+	-- Every shift moves on twice a second; the till and stars on each owner's screen each minute.
+	task.spawn(function()
+		local tick = 0
+		while true do
+			task.wait(0.5)
+			tick += 1
+			for userId in self.shifts do
+				local ok, moved = pcall(Server.step, self, userId)
+				if ok and moved then
+					self.mods.changed(userId)
+				end
+			end
+			if tick % 120 == 0 then
+				for userId in self.recs do
+					if self.dirty[userId] and not self.shifts[userId] then
+						task.spawn(Server.save, self, userId)
+					end
+					self.mods.changed(userId)
+				end
+			end
+		end
+	end)
+
+	local function join(p: Player)
+		task.spawn(function()
+			for _ = 1, 5 do
+				if self:load(p.UserId) then
+					break
+				end
+				task.wait(3)
+			end
+			if p.Parent then
+				self.mods.changed(p.UserId)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(join)
+	for _, p in Players:GetPlayers() do
+		join(p)
+	end
+	Players.PlayerRemoving:Connect(function(p: Player)
+		self:forget(p.UserId)
+	end)
+	Server.live = self
+	game:BindToClose(function()
+		for userId in self.recs do
+			pcall(Server.save, self, userId)
+		end
+	end)
+	return self
+end
+
+return Server
