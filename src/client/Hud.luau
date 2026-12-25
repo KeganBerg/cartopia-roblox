@@ -313,7 +313,13 @@ function Hud.start()
 			Motion.out(table.remove(shown, 1).frame)
 		end
 		Hud.placeToasts()
-		local t = Ui.toast(toasts, text, n)
+		Ui.inHud = true
+		local ok, t = pcall(Ui.toast, toasts, text, n)
+		Ui.inHud = false
+		if not ok then
+			warn(t)
+			return
+		end
 		table.insert(shown, { frame = t, text = text, n = n })
 		task.delay(3.5, function()
 			for i, e in shown do
@@ -394,6 +400,23 @@ function Hud.start()
 	-- Other screens open menus too (the town squares' Crate Carousel, client/TownSquare).
 	Hud.open = ctx.open
 	Hud.toast = toast
+	-- News toasts other modules drop straight into Toasts wait while any menu or pop-up is up
+	-- (they're the town's and world's news, not the menu's answers), then show as ours.
+	Ui.newsToast = function(text: string): boolean
+		if root:FindFirstChild("Panel") == nil and not MenuTouch.open() then
+			return false
+		end
+		task.spawn(function()
+			local at = os.clock()
+			while root:FindFirstChild("Panel") ~= nil or MenuTouch.open() do
+				task.wait(0.25)
+			end
+			if os.clock() - at <= 15 then
+				toast(text)
+			end
+		end)
+		return true
+	end
 
 	-- ── Top left: the speedometer (Menu button) and the counters ──────────────────────────────
 	local speedo = Ui.new("TextButton", { Name = "Speedo", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 100), Parent = left })
@@ -670,7 +693,9 @@ function Hud.start()
 		openPanel("need", { res = "fuel", missing = 0 })
 	end)
 	fuelButton:SetAttribute("Tut", "fuel")
-	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Shadow = 2, Parent = right })
+	-- (An outline as well as the shadow: the plain bold line was hard to read over snow on a
+	-- phone, Studio check 2026-12-25.)
+	local fuelSub = Ui.text({ Name = "FuelSub", Text = "", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 28), Size = UDim2.fromOffset(260, 16), TextXAlignment = Enum.TextXAlignment.Right, Stroke = 1.5, Shadow = 2, Parent = right })
 	TapTip.mark(fuelSub, "Fuel refill rate: faster at levels 15, 30, 50 and 75")
 	local rightRow = Ui.new("Frame", { Name = "Keys", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 48), Size = UDim2.fromOffset(360, Ui.HUD_TILE + 8), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
