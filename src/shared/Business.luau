@@ -26,7 +26,7 @@ Business.STORE = "Business_v1"
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
 -- (part 2). items: the order tiles, as { id, emoji, name }.
-export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, mod: string?, car: string?, paint: string?, price: number?, clues: { string }? }
+export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, tint: string?, mod: string?, car: string?, paint: string?, price: number?, clues: { string }? }
 -- grill: cooked on the grill first (the diner's patty). bolt: bolted on with timed taps first (the
 -- tuning garage's parts). art: a drawn icon (client/GarageKit) for its tile instead of the emoji.
 -- mod: the car mod it fits (shared/Game/data's mods), shown on the customer's car once it's done.
@@ -166,7 +166,7 @@ Business.KINDS = {
 		-- seconds of whole tip the bolts need.)
 		items = {
 			{ id = "wing", icon = "🔧", name = "GT Wing", bolt = true, art = "mods", mod = "gtwing" },
-			{ id = "rims", icon = "🔧", name = "Gold Rims", bolt = true, art = "rims", mod = "goldmesh" },
+			{ id = "rims", icon = "🔧", name = "Gold Rims", bolt = true, art = "rims", tint = "#ffd54f", mod = "goldmesh" },
 			{ id = "pipes", icon = "🔧", name = "Twin Pipes", bolt = true, art = "exhaust", mod = "twintips" },
 			{ id = "lamps", icon = "🔧", name = "Fog Lamps", bolt = true, art = "lights", mod = "foglamps" },
 		},
@@ -174,8 +174,8 @@ Business.KINDS = {
 		slack = 6,
 		most = 1,
 		icon = "🔧",
-		color = "#78909c",
-		dark = "#37474f",
+		color = "#7e57c2",
+		dark = "#4527a0",
 	},
 	{
 		id = "dealer",
@@ -459,6 +459,12 @@ Business.TRACKS = {
 	{ id = "kitchen", name = "KITCHEN", icon = "⚡", color = "#ffb300" },
 	{ id = "menu", name = "MENU", icon = "💰", color = "#43a047" },
 	{ id = "decor", name = "DECOR", icon = "⭐", color = "#8e24aa" },
+}
+-- (A car business's upgrades by their own names: its name and what it does, in place of KITCHEN's.)
+Business.TRACK_NAMES = {
+	wash = { kitchen = { "EQUIPMENT", "FASTER WASHES" }, menu = { "PRICES" } },
+	garage = { kitchen = { "TOOLS", "FASTER JOBS" }, menu = { "PRICES" } },
+	dealer = { kitchen = { "STAFF", "FASTER SALES" }, menu = { "PRICES" }, decor = { "SHOWROOM", "MORE BUYERS" } },
 }
 Business.LEVELS = 5
 -- Each level's cost, a share of the business's price (5%, 10%, 15%, 25%, 40%).

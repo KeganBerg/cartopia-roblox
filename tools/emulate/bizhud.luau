@@ -74,6 +74,8 @@ local CASES = {
 	dealerdrive = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "hyper", leg = 1, done = false }, shift = { kind = "dealer", waiting = 2, order = { "hyper" }, served = 3, earned = 14800 } } },
 	dealerback = { view = { owned = { dealer = shop({ name = "PRESTIGE MOTORS", color = 2 }) }, drive = { car = "tusker", leg = 2, done = false }, shift = { kind = "dealer", waiting = 1, order = { "tusker" }, served = 3, earned = 14800 } } },
 	list6 = { menu = true, level = 35, scroll = true, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
+	leasegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { cart = shop() } } },
+	managegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) } } },
 	list5 = { menu = true, level = 25, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },

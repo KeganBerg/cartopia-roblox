@@ -134,6 +134,16 @@ function Panel.open(ctx: any, arg: any): Instance
 				Parent = content,
 			})
 			row = scroll
+			-- (Opened at a FOR LEASE hoop: that business's card in the middle of the row.)
+			local want = type(arg) == "table" and arg.kind
+			for i, k in kinds do
+				if k.id == want then
+					-- (The row shows the body's width: PANEL_W less the panel's padding.)
+					local view = PANEL_W - 102
+					local x = (i - 1) * (CW + gap) + CW / 2 - view / 2
+					scroll.CanvasPosition = Vector2.new(math.clamp(x, 0, math.max(0, n * CW + (n - 1) * gap - view)), 0)
+				end
+			end
 		end
 		local nameW = if n > 4 then CW - 24 else (PANEL_W - 102 - gap * (n - 1)) / n - 24
 		for i, k in kinds do
@@ -221,8 +231,9 @@ function Panel.open(ctx: any, arg: any): Instance
 			local lvl = own[t.id] or 0
 			local cost = Rules.upgradeCost(k, lvl)
 			local tile = Ui.new("Frame", { Name = `Up{t.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.new((i - 1) / 3, (i - 1) * gap / 3, 0, 74), Size = UDim2.new(1 / 3, -gap * 2 / 3, 1, -74 - 92 - 14), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
-			Ui.text({ Name = "Track", Text = `{t.icon} {t.name}`, TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(1, -16, 0, 34), Parent = tile })
-			Ui.text({ Name = "Does", Text = TRACK_WORDS[t.id], TextSize = 18, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 24), Parent = tile })
+			local named = (Rules.TRACK_NAMES[k.id] or {})[t.id] or {}
+			Ui.text({ Name = "Track", Text = `{t.icon} {named[1] or t.name}`, TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(1, -16, 0, 34), Parent = tile })
+			Ui.text({ Name = "Does", Text = named[2] or TRACK_WORDS[t.id], TextSize = 18, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 24), Parent = tile })
 			-- Its five levels as pips.
 			local pipW, pipGap = 26, 8
 			local pipsW = Rules.LEVELS * pipW + (Rules.LEVELS - 1) * pipGap
