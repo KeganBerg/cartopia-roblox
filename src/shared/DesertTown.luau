@@ -1047,6 +1047,11 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					-- (On the ground as written, which by the world's edge eases a little off the
 					-- road's own top.)
 					local g = if math.max(math.abs(gx), math.abs(gz)) > Landscape.REACH then Desert.sample(gx, gz).h else Landscape.sample(gx, gz).h
+					-- (Over the Coyote gorge the road is the bridge's deck: on it, not down there.)
+					local top = (p[3] + q[3]) / 2
+					if g < top - 1 then
+						g = top + 0.2
+					end
 					local y = g + PAINT_UP - 0.2 - oy
 					-- (A touch longer than its stretch, so the joins close where the road bends.)
 					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })

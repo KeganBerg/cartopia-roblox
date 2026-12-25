@@ -188,6 +188,8 @@ Desert.MESAS = {
 	{ u = 920, v = 10080, r = 120, h = 85 },
 	{ u = 1500, v = 10250, r = 95, h = 60 },
 	{ u = 1140, v = 10340, r = 85, h = 55 },
+	-- (The hill the Lucky Strike Mine is dug into, its face toward the railway: shared/DesertSites.)
+	{ name = "mine", u = 1600, v = 11440, r = 170, h = 62 },
 }
 -- The Bonewhite Salt Flats east of town (-u): a dead-flat white pan, a stud under the floor.
 Desert.SALT = { u = -960, v = 10490, ru = 490, rv = 290, y = 3 }
@@ -263,6 +265,40 @@ function Desert.canyon(u: number, v: number): (number, number, number)
 	return best, depth, along
 end
 
+-- The Coyote gorge across the middle of the desert: a narrow dry gorge, sheer and deep, open at its
+-- ends into the floor. The Hoodoo Road crosses it on a bridge, the old railway on the Coyote
+-- Trestle (shared/DesertSites).
+Desert.COYOTE = { { 700, 10945 }, { 300, 10985 }, { 85, 11030 }, { -360, 11090 } }
+Desert.GORGE_FLOOR = 20
+Desert.GORGE_WALL = 9
+Desert.GORGE_DEPTH = 46
+Desert.GORGE_END = 130 -- it shallows out over this far at each end
+
+local function along(c: { { number } }, u: number, v: number): (number, number, number)
+	local best, at, run = math.huge, 0, 0
+	for i = 1, #c - 1 do
+		local a, b = c[i], c[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(du * du + dv * dv)
+		local t = math.clamp(((u - a[1]) * du + (v - a[2]) * dv) / (len * len), 0, 1)
+		local pu, pv = a[1] + du * t - u, a[2] + dv * t - v
+		local d = math.sqrt(pu * pu + pv * pv)
+		if d < best then
+			best, at = d, run + t * len
+		end
+		run += len
+	end
+	return best, at, run
+end
+Desert.alongLine = along
+
+-- The gorge at (u, v): how far its middle is, how deep it cuts there.
+function Desert.gorge(u: number, v: number): (number, number)
+	local d, at, len = along(Desert.COYOTE, u, v)
+	local E = Desert.GORGE_END
+	return d, Desert.GORGE_DEPTH * smooth(0, E, at) * smooth(len, len - E, at)
+end
+
 -- The Dune Sea's sand at (u, v) over the floor (0 short of it).
 function Desert.dune(x: number, z: number, u: number, v: number): number
 	local w = smooth(Desert.DUNES_V - 60, Desert.DUNES_V + 220, v)
@@ -309,6 +345,13 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 		local diff = math.abs(floor - top)
 		floor = lerp(top, floor, smooth(BED, BED + math.min(40 + diff * 1.3, 260), d))
 	end
+	-- The Coyote gorge, cut after the roads: under the Hoodoo Road's bridge it stays open.
+	local gd, gdepth = Desert.gorge(u, v)
+	if gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 4 then
+		local k = smooth(Desert.GORGE_FLOOR + Desert.GORGE_WALL, Desert.GORGE_FLOOR, gd)
+		k = 0.8 * k + 0.2 * math.floor(k * 5 + 0.5) / 5
+		floor = lerp(floor, Desert.FLOOR_Y - gdepth + 1.5 * (fbm(x / 40, z / 40, 528, 2) - 0.5), k)
+	end
 	-- The cliffs round it, and the high ground behind them.
 	local din = Desert.inward(x, z)
 	local foot = Desert.CLIFF_RUN
@@ -346,6 +389,10 @@ end
 -- What the ground's top at (x, z) is made of (s from Desert.sample, slope rise over run): the roads'
 -- asphalt and verges, sand with patches of pale hardpan on the floor, red rock in the cliffs.
 function Desert.material(x: number, z: number, s: { h: number, road: number }, slope: number, season: string?): string
+	-- (Down in the gorge under the bridge: its own rock and sand, not the road's.)
+	if s.h < Desert.FLOOR_Y - 4 and s.road < Landscape.SHOULDER then
+		return if slope > 0.4 then Landscape.redRock(x, s.h, z, slope) else "Sand"
+	end
 	if s.road < Landscape.ROAD_HALF then
 		return "Asphalt"
 	end

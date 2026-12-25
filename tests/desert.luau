@@ -4,6 +4,7 @@
 -- the canyon's walls, the invisible walls round it all, and the desert's ground.
 local Landscape = require("../src/shared/Landscape")
 local Desert = require("../src/shared/Desert")
+local Sites = require("../src/shared/DesertSites")
 
 return function(test)
 	local R = Landscape.REACH
@@ -211,7 +212,8 @@ return function(test)
 				end
 				-- (Not on the landforms: the mesas, the dunes, the canyon have their own test.)
 				local cd, cdepth = Desert.canyon(u, v)
-				if Desert.mesa(x, z, u, v) > 0.5 or Desert.dune(x, z, u, v) > 0.5 or (cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 8) then
+				local gd, gdepth = Desert.gorge(u, v)
+				if Desert.mesa(x, z, u, v) > 0.5 or Desert.dune(x, z, u, v) > 0.5 or (cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 8) or (gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 8) then
 					continue
 				end
 				local h = Desert.sample(x, z).h
@@ -303,9 +305,17 @@ return function(test)
 				local d, top, kind = Landscape.road(p[1], p[2])
 				assert(d < 1 and top and (kind == Landscape.DESERT or kind == Landscape.SUNDOWN), `{name} found as a road`)
 				local smp = Desert.sample(p[1], p[2])
+				local u, v = Desert.frame(p[1], p[2])
+				local gd, gdepth = Desert.gorge(u, v)
+				if gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 4 then
+					-- (Over the Coyote gorge: on the bridge's deck, shared/DesertSites.)
+					local B = Sites.BRIDGE
+					local along = (p[1] - B.x) * B.dx + (p[2] - B.z) * B.dz
+					assert(name == "hoodoo" and math.abs(along) < Sites.BRIDGE_LEN / 2 - 4, `{name} road drops into the gorge`)
+					continue
+				end
 				assert(math.abs(smp.h - top) < 0.6, `{name} road ground {smp.h} vs its top {top}`)
 				assert(Desert.reachable(p[1], p[2]), `{name} road out of reach at {i}`)
-				local u, v = Desert.frame(p[1], p[2])
 				assert(Desert.mesa(p[1], p[2], u, v) < 0.5, `{name} road climbs a mesa`)
 			end
 			-- Each starts in or by town (joined to the others).
@@ -451,6 +461,9 @@ return function(test)
 				assert(d < Landscape.ROAD_HALF, `{p.n} off the asphalt ({d})`)
 				-- (The ground as the server writes it: the world's inside its edge, the desert's past it.)
 				local g = if math.max(math.abs(q.x), math.abs(q.z)) > R then Desert.sample(q.x, q.z).h else Landscape.sample(q.x, q.z).h
+				if g < 0 then
+					g = Sites.BRIDGE_TOP -- (on the bridge's deck over the gorge)
+				end
 				assert(q.top > g + 0.1 and q.top < g + 0.45, `{p.n} top {q.top - g} over the road`)
 				assert(not p.solid, "paint never blocks a car")
 				local _, v = Desert.frame(q.x, q.z)
