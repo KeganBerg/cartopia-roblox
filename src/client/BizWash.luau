@@ -30,16 +30,79 @@ local LEVEL = 9 -- the spa's look (CarSpa: its pylon's height, the roof flag)
 -- ---- The world ---------------------------------------------------------------------------------
 
 -- The signs' words and colours: the business's name in its sign colours, or FOR LEASE.
-local function nameOf(info: any): { text: string, bg: string, fg: string, sub: string }
+local function nameOf(info: any): { text: string, bg: string, fg: string, sub: string, stroke: string }
 	if info then
 		local c = Rules.COLORS[info.color] or Rules.COLORS[1]
-		return { text = string.upper(info.name), bg = c.bg, fg = c.tc, sub = "CAR WASH" }
+		return { text = string.upper(info.name), bg = c.bg, fg = c.tc, sub = "CAR WASH", stroke = c.ts }
 	end
-	return { text = "FOR LEASE", bg = "#c62828", fg = "#ffd54f", sub = "CAR WASH" }
+	return { text = "FOR LEASE", bg = "#c62828", fg = "#ffd54f", sub = "CAR WASH", stroke = "#5a0f0f" }
 end
 
 -- Builds the spa on the lot (pl.frame) into `parent`.
+-- The lot's own dressing round the spa: a raised planter along its back and down both sides
+-- (kerb, soil, a clipped hedge in uneven lengths, flowers on top), stopping short of the front so
+-- the way in from the street stays open.
+local HEDGE = { "#2f6b2a", "#367a2f", "#2b6226" }
+local BLOOM = { "#f06292", "#ffd54f", "#fafafa", "#ba68c8" }
+local function dress(frame: CFrame, parent: Instance, small: boolean, seed: number)
+	local m = Instance.new("Model")
+	m.Name = "LotPlanters"
+	local rng = Random.new(seed)
+	local function piece(name: string, size: Vector3, at: CFrame, hex: string, mat: Enum.Material, shape: Enum.PartType?): BasePart
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = at
+		p.Color = Color3.fromHex(hex)
+		p.Material = mat
+		p.Anchored = true
+		p.CanCollide = name == "PlanterKerb"
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = name ~= "Bloom"
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = m
+		return p
+	end
+	-- (Each run: from (x0, z0) to (x1, z1) in the lot's frame, the planter 2.6 across.)
+	local function run(x0: number, z0: number, x1: number, z1: number)
+		local dx, dz = x1 - x0, z1 - z0
+		local len = math.sqrt(dx * dx + dz * dz)
+		local turn = CFrame.Angles(0, math.atan2(dx, dz), 0)
+		local mid = frame * CFrame.new((x0 + x1) / 2, 0, (z0 + z1) / 2) * turn
+		piece("PlanterKerb", Vector3.new(2.6, 0.7, len + 2.6), mid * CFrame.new(0, 0.35, 0), "#bdb6aa", Enum.Material.Concrete)
+		piece("PlanterSoil", Vector3.new(2.1, 0.1, len + 2.1), mid * CFrame.new(0, 0.72, 0), "#5b3d26", Enum.Material.Ground)
+		local at = -len / 2
+		local k = 0
+		while at < len / 2 - 0.5 do
+			local seg = math.min(len / 2 - at, 3.5 + rng:NextNumber() * 3)
+			local h = 1.5 + rng:NextNumber() * 0.5
+			local c = mid * CFrame.new(0, 0.77 + h / 2, at + seg / 2)
+			k += 1
+			piece("Hedge", Vector3.new(1.8, h, seg - 0.15), c, HEDGE[(k - 1) % #HEDGE + 1], Enum.Material.Grass)
+			if not small then
+				-- (Flowers along its top, a few to each length.)
+				for _ = 1, math.floor(seg / 1.6) do
+					local fz = (rng:NextNumber() - 0.5) * (seg - 0.8)
+					local fx = (rng:NextNumber() - 0.5) * 1.2
+					local d = 0.35 + rng:NextNumber() * 0.2
+					piece("Bloom", Vector3.new(d, d, d), c * CFrame.new(fx, h / 2 + d * 0.25, fz), BLOOM[rng:NextInteger(1, #BLOOM)], Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+				end
+			end
+			at += seg
+		end
+	end
+	-- (The lot is paved 46 out to each side and 20 back from its middle; the spa takes 40 and 18.)
+	run(-44.2, -19.2, 44.2, -19.2)
+	run(-44.2, -16.5, -44.2, 6)
+	run(44.2, -16.5, 44.2, 6)
+	m.Parent = parent
+end
+
 function BizWash.build(pl: any, info: any, parent: Instance, small: boolean)
+	pcall(dress, pl.frame, parent, small, pl.spot.seed or 1)
 	local ok, spa = pcall(CarSpa.new, parent, pl.frame, AutoRow.WASH_SX, AutoRow.WASH_SZ, LEVEL, small, pl.spot.seed, nameOf(info))
 	if ok then
 		pl.spa = spa
