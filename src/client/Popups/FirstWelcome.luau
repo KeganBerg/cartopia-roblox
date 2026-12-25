@@ -61,17 +61,23 @@ local function show(ctx: any, done: () -> ())
 			return
 		end
 		leaving = true
-		-- The starter coins burst into the counter (they're already in it: this shows where they went).
+		-- The starter coins burst into the counter, which counts them in as they land (it was held
+		-- without them while the card was up).
 		if from and coins > 0 then
 			Fly.from(ctx, from, { coins = coins })
 			local target = ctx.flyTarget and ctx.flyTarget("coins")
 			if target then
 				task.delay(0.95, function()
+					Juice.releaseMoney()
 					Juice.sparkles(target, { count = 10 })
 					UIMotion.bump(target)
 					Sfx.coins(coins)
 				end)
+			else
+				Juice.releaseMoney()
 			end
+		else
+			Juice.releaseMoney()
 		end
 		local at = if from then Juice.centerOf(from) else nil
 		Juice.confetti(at, { count = 44, power = 1 })
@@ -80,6 +86,13 @@ local function show(ctx: any, done: () -> ())
 		done()
 	end
 	overlay = Kit.overlay(ctx, true)
+	if coins > 0 then
+		Juice.holdMoneyLess(s, "coins", coins)
+		-- (However the card goes, the counter never stays held.)
+		overlay.Destroying:Connect(function()
+			task.delay(1.2, Juice.releaseMoney)
+		end)
+	end
 	local shadow, face = Kit.card(overlay, W, H, 10)
 	card = face :: any
 	local _ = shadow

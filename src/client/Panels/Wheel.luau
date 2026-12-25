@@ -716,7 +716,9 @@ function Wheel.open(ctx: any): Instance
 		local vp = cam.ViewportSize
 		local _, isWide = shop.camera(vp)
 		wide = isWide
-		shop.setWide(wide)
+		-- (The neon DAILY SPIN sign only where it clears Roblox's top bar: a phone on its side
+		-- counts as wide, and there the bar cut the sign in half, Studio check 2026-12-25.)
+		shop.setWide(wide and vp.Y >= 560)
 		Ui.setTextSize(title, if vp.Y < 500 then 16 elseif vp.X >= 900 then 24 else 20)
 		-- (The cards pack to the screen, so the dock is rebuilt for each new size.)
 		if phase ~= "won" or dock == nil then

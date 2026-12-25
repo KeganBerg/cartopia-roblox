@@ -215,10 +215,15 @@ end)
 
 stepDone("streamed")
 -- 5. Every mesh, texture and picture in them, downloaded together.
-local function contentOf(root: Instance?, into: { [string]: boolean })
+-- One instance for each new mesh, texture or picture under root. Instances, not id strings:
+-- PreloadAsync takes a bare id string for a picture, so every mesh id handed over as a string
+-- failed ("Asset type does not match requested type", ~110 warnings on join, Studio check
+-- 2026-12-25) and the town's meshes weren't fetched here at all.
+local function contentOf(root: Instance?, seen: { [string]: boolean }, into: { Instance }): number
 	if not root then
-		return
+		return 0
 	end
+	local n = 0
 	for _, d in root:GetDescendants() do
 		local ids: { string } = {}
 		if d:IsA("MeshPart") then
@@ -230,21 +235,23 @@ local function contentOf(root: Instance?, into: { [string]: boolean })
 		elseif d:IsA("SpecialMesh") then
 			ids = { d.MeshId, d.TextureId }
 		end
+		local new = false
 		for _, id in ids do
-			if id ~= "" then
-				into[id] = true
+			if id ~= "" and not seen[id] then
+				seen[id] = true
+				n += 1
+				new = true
 			end
 		end
+		if new then
+			table.insert(into, d)
+		end
 	end
+	return n
 end
-local wanted: { [string]: boolean } = {}
-contentOf(myTown(), wanted)
-contentOf(workspace:FindFirstChild("Countryside"), wanted)
-contentOf(playerGui, wanted)
-local list: { string } = {}
-for id in wanted do
-	table.insert(list, id)
-end
+local seenIds: { [string]: boolean } = {}
+local list: { Instance } = {}
+local idCount = contentOf(myTown(), seenIds, list) + contentOf(workspace:FindFirstChild("Countryside"), seenIds, list) + contentOf(playerGui, seenIds, list)
 local total, done = #list, 0
 screen:set(LABEL, 0.6)
 if total > 0 then
@@ -259,9 +266,10 @@ if total > 0 then
 		if #batch > 0 then
 			running += 1
 			task.spawn(function()
+				-- (Called once per id fetched, a mesh's and its texture's each.)
 				pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function()
-					done += 1
-					screen:set(LABEL, 0.6 + 0.38 * done / total)
+					done = math.min(done + 1, idCount)
+					screen:set(LABEL, 0.6 + 0.38 * done / math.max(1, idCount))
 				end)
 				running -= 1
 			end)

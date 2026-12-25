@@ -210,6 +210,13 @@ function Hud.start()
 	local holding = false
 	local toast: (string) -> ()
 	local function covered(): boolean
+		-- (Daily Rewards and the Advent Calendar keep their big button at the foot, where a menu's
+		-- toasts go: a street racer's news sat over CLAIM, Studio phone check 2026-12-25. Toasts
+		-- wait for them as for a pop-up.)
+		local menu = root:GetAttribute("MenuName")
+		if menu == "login" or menu == "advent" then
+			return true
+		end
 		return root:FindFirstChild("Panel") == nil and MenuTouch.open()
 	end
 	local function hold(text: string)
@@ -273,6 +280,20 @@ function Hud.start()
 	function toast(text: string)
 		-- No "·" separators on screen (Kegan's rule): the web store's toasts use them ("4 collected · +320 coins").
 		text = (string.gsub(text, " · ", ", "))
+		-- The game's one-time "Tip: ..." lines wait for the tutorial to end: the busy-shop tip
+		-- landed beside the tutorial's own card, two instructions at once (phone play-through
+		-- 2026-12-25).
+		if string.sub(text, 1, 4) == "Tip:" and (store.useGame.getState().tutorial or 99) < 99 then
+			task.spawn(function()
+				local deadline = os.clock() + 600
+				while (store.useGame.getState().tutorial or 99) < 99 and os.clock() < deadline do
+					task.wait(1)
+				end
+				task.wait(2)
+				toast(text)
+			end)
+			return
+		end
 		if covered() then
 			hold(text)
 			return
@@ -330,6 +351,7 @@ function Hud.start()
 	end
 	local function close(instant: boolean?)
 		current = nil
+		root:SetAttribute("MenuName", nil)
 		if open then
 			local o = open
 			open = nil
@@ -1265,8 +1287,11 @@ function Hud.start()
 		elseif PANELS[panel] then
 			open = PANELS[panel].open(ctx, arg)
 		else
-			toast("That screen is coming to Roblox soon")
+			-- (No placeholder words for players: a menu name nothing draws only goes to the log.)
+			warn("[Cartopia] no menu called", panel)
+			current = nil
 		end
+		root:SetAttribute("MenuName", current)
 		Motion.swapping = false
 		coverHud()
 	end
@@ -1354,7 +1379,9 @@ function Hud.start()
 			Ui.setText(fuelSub, `Fuel full, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		else
 			local wait = math.max(0, TownFuel.regenSeconds(s) - math.floor((now() - s.fuelUpdatedAt) / 1000))
-			Ui.setText(fuelSub, `+1 fuel in {math.ceil(wait)}s, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
+			-- (A clock, not "21s": in the HUD's font the s read as a 5, "in 215", Studio check 2026-12-25.)
+			local secs = math.ceil(wait)
+			Ui.setText(fuelSub, `+1 fuel in {secs // 60}:{string.format("%02d", secs % 60)}, {TownFuel.rateText(TownFuel.perMin(s))}/min`)
 		end
 		setPill(trophyText, Ui.compact(s.trophies or 0))
 		for _, f in panelButtons do

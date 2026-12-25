@@ -3764,6 +3764,27 @@ do
 	hud.openPanel("roll")
 	Emu.resumeWaits()
 	shot("panel-roll", nil)
+	-- The menu on a phone on its side (844x390 is 1279x591 of the HUD's units at 0.66): ROLL and
+	-- AUTO above the sheet's fold, the reel filling the stage either side of the window.
+	do
+		local only = process.env.SHOTS_ONLY or ""
+		if SHOTS or only:sub(1, 15) == "panel-roll-phon" then
+			local rt = hud.gui:FindFirstChild("Root")
+			local sc = rt:FindFirstChildOfClass("UIScale")
+			local was, wasS = rt.Size, sc.Scale
+			rt.Size = roblox.UDim2.fromOffset(1279, 591)
+			sc.Scale = 0.66
+			hud.ctx.close()
+			hud.openPanel("roll")
+			Emu.resumeWaits()
+			shot("panel-roll-phone", nil, 844, 390)
+			rt.Size = was
+			sc.Scale = wasS
+			hud.ctx.close()
+			hud.openPanel("roll")
+			Emu.resumeWaits()
+		end
+	end
 	local panel = hud.root:FindFirstChild("Panel")
 	local drink = panel:FindFirstChild("lucky", true):FindFirstChild("Drink", true)
 	signalFor(if drink:IsA("GuiButton") then drink else drink:FindFirstChildWhichIsA("GuiButton", true), "Activated"):Fire()

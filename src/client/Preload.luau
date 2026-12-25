@@ -11,9 +11,15 @@ local Preload = {}
 
 local BATCHES = 8
 
--- The content ids under each root (meshes, textures, decals, pictures).
-function Preload.ids(roots: { Instance? }): { string }
-	local wanted: { [string]: boolean } = {}
+-- What to fetch under each root: one instance for each new mesh, texture or picture (meshes,
+-- textures, decals, pictures), and how many different ids that is. Instances, not id strings:
+-- PreloadAsync takes a bare id string for a picture, so every mesh id handed over as a string
+-- failed ("Asset type does not match requested type", ~110 warnings on join, Studio check
+-- 2026-12-25) and those meshes weren't fetched early at all.
+function Preload.ids(roots: { Instance? }): ({ Instance }, number)
+	local seen: { [string]: boolean } = {}
+	local list: { Instance } = {}
+	local n = 0
 	for _, root in roots do
 		if root then
 			for _, d in root:GetDescendants() do
@@ -27,25 +33,27 @@ function Preload.ids(roots: { Instance? }): { string }
 				elseif d:IsA("SpecialMesh") then
 					ids = { d.MeshId, d.TextureId }
 				end
+				local new = false
 				for _, id in ids do
-					if id ~= "" then
-						wanted[id] = true
+					if id ~= "" and not seen[id] then
+						seen[id] = true
+						n += 1
+						new = true
 					end
+				end
+				if new then
+					table.insert(list, d)
 				end
 			end
 		end
 	end
-	local list: { string } = {}
-	for id in wanted do
-		table.insert(list, id)
-	end
-	return list
+	return list, n
 end
 
 -- Fetches them; returns once all are in or after `secs` seconds, whichever is first.
 -- progress(done, total) is called as each one comes in.
 function Preload.run(roots: { Instance? }, secs: number, progress: ((number, number) -> ())?)
-	local list = Preload.ids(roots)
+	local list, ids = Preload.ids(roots)
 	local total, done, running = #list, 0, 0
 	if total == 0 then
 		return
@@ -58,10 +66,11 @@ function Preload.run(roots: { Instance? }, secs: number, progress: ((number, num
 		if #batch > 0 then
 			running += 1
 			task.spawn(function()
+				-- (Called once per id fetched, a mesh's and its texture's each.)
 				pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function()
-					done += 1
+					done = math.min(done + 1, ids)
 					if progress then
-						progress(done, total)
+						progress(done, ids)
 					end
 				end)
 				running -= 1

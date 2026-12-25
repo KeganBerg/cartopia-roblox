@@ -215,7 +215,10 @@ end
 -- The reel's tiles: their size, the step from one to the next, how many, and which one the pull is.
 local TILE = 100
 local STEP = TILE + 10
-local REEL_TILES = 16
+-- (Enough either side of the window to fill a phone's wider stage: 4 tiles left of it at rest,
+-- 5 right of the pull. With 2 the stage's left side stood empty, Studio check 2026-12-25.)
+local REST = 5
+local REEL_TILES = 18
 local REEL_WIN = 13
 
 -- "1 in 25M" / "77%": a chance in few characters (the odds table and reel).
@@ -332,20 +335,27 @@ function Roll.open(ctx: any): Instance
 	end
 
 	-- ── Rolls, luck and the buttons ─────────────────────────────────────────────────────────
+	-- On a phone the sheet is short and ROLL and AUTO sat below its fold (Studio check
+	-- 2026-12-25): there they lead the bar, right under the stage, and the rolls, luck and Lucky
+	-- Meter move down under them. (BTN_Y: the buttons' row; DROP: how far the rest moves.)
+	local hudScale = ctx.gui:FindFirstChildOfClass("UIScale")
+	local phone = hudScale ~= nil and hudScale.Scale < 0.8
+	local BTN_Y = if phone then 8 else 104
+	local DROP = if phone then 52 else 0
 	local bar = Ui.new("Frame", { Name = "Bar", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 240), BackgroundColor3 = Ui.WHITE, Parent = list }, { Ui.corner(14), Ui.stroke(2, Ui.EDGE) })
-	local rollsText = Ui.text({ Name = "Rolls", Text = "🎲 …", TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, -14, 0, 26), Parent = bar })
-	local nextText = Ui.text({ Name = "Next", Text = "", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(0.6, -14, 0, 16), Parent = bar })
+	local rollsText = Ui.text({ Name = "Rolls", Text = "🎲 …", TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8 + DROP), Size = UDim2.new(0.5, -14, 0, 26), Parent = bar })
+	local nextText = Ui.text({ Name = "Next", Text = "", Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 34 + DROP), Size = UDim2.new(0.6, -14, 0, 16), Parent = bar })
 	-- The luck chip: tap it to see where the luck comes from.
-	local luckChip = Ui.new("TextButton", { Name = "Luck", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(188, 40), BackgroundColor3 = Color3.fromHex("#3cc85a"), Parent = bar }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#1d6b22")) })
+	local luckChip = Ui.new("TextButton", { Name = "Luck", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8 + DROP), Size = UDim2.fromOffset(188, 40), BackgroundColor3 = Color3.fromHex("#3cc85a"), Parent = bar }, { Ui.corner(12), Ui.stroke(2, Color3.fromHex("#1d6b22")) })
 	local luckText = Ui.text({ Name = "Text", Text = "🍀 Luck x1", TextSize = 20, TextScaled = true, Position = UDim2.fromOffset(8, 7), Size = UDim2.new(1, -44, 1, -14), Stroke = 1.2, StrokeColor = Color3.fromHex("#0f2a12"), Parent = luckChip })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 20, Parent = luckText })
 	local luckInfo = Ui.new("Frame", { Name = "Info", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -7, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.15, Parent = luckChip }, { Ui.round() })
 	local luckInfoText = Ui.text({ Text = "i", TextSize = 16, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = luckInfo })
 
 	-- The Lucky Meter: fills with each roll that isn't Epic or rarer; full = the next one is.
-	local meterLabel = Ui.text({ Name = "MeterLabel", Text = "🔮 Lucky Meter", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 56), Size = UDim2.new(0.7, -14, 0, 18), Parent = bar })
-	local meterCount = Ui.text({ Name = "MeterCount", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#7b2fd0"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 56), Size = UDim2.new(0.3, 0, 0, 18), Parent = bar })
-	local meter = Ui.new("Frame", { Name = "Meter", Position = UDim2.fromOffset(14, 78), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = Color3.fromHex("#ece4fb"), Parent = bar }, { Ui.corner(7), Ui.stroke(1.5, Color3.fromHex("#d3c2f2")) })
+	local meterLabel = Ui.text({ Name = "MeterLabel", Text = "🔮 Lucky Meter", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 56 + DROP), Size = UDim2.new(0.7, -14, 0, 18), Parent = bar })
+	local meterCount = Ui.text({ Name = "MeterCount", Text = "", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Color3.fromHex("#7b2fd0"), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 56 + DROP), Size = UDim2.new(0.3, 0, 0, 18), Parent = bar })
+	local meter = Ui.new("Frame", { Name = "Meter", Position = UDim2.fromOffset(14, 78 + DROP), Size = UDim2.new(1, -28, 0, 14), BackgroundColor3 = Color3.fromHex("#ece4fb"), Parent = bar }, { Ui.corner(7), Ui.stroke(1.5, Color3.fromHex("#d3c2f2")) })
 	local meterFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#a64dff"), Parent = meter }, { Ui.corner(7) })
 
 	-- The Luck Rank (more luck every 100 rolls, kept) and the Gold Meter (a Legendary car), under
@@ -361,13 +371,13 @@ function Roll.open(ctx: any): Instance
 	local goldLabel, goldCount, goldFill = barRow(198, "GoldMeter", "#ffb300", "#fff3d6", "#f2d48a", "#a86f00")
 
 	local doRoll: () -> ()
-	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, 104), Size = UDim2.new(0.62, -26, 0, 44), Parent = bar }, "green", function()
+	local rollShadow, rollFace = Ui.button({ Name = "RollButton", Position = UDim2.fromOffset(12, BTN_Y), Size = UDim2.new(0.62, -26, 0, 44), Parent = bar }, "green", function()
 		if not auto then
 			task.spawn(doRoll)
 		end
 	end, { text = "ROLL", textSize = 24, textShadow = 1.5, radius = 12 })
 	local _ = rollShadow
-	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 104), Size = UDim2.new(0.38, -12, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
+	local autoShadow, autoFace = Ui.button({ Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, BTN_Y), Size = UDim2.new(0.38, -12, 0, 44), Parent = bar }, "navy", nil, { text = "AUTO: OFF", textSize = 17, textShadow = 1.5, radius = 12 })
 	local _2 = autoShadow
 	-- A shine sweeps across ROLL now and then (the word stays still: it breathed on top of the
 	-- press and hover grow, and wobbled); the gold window glows in and out.
@@ -1136,7 +1146,7 @@ function Roll.open(ctx: any): Instance
 	local tiles: { any } = {}
 	local reelItems: { any } = {}
 	local reelKind = ""
-	local centre = 3
+	local centre = REST
 	local function fillStrip(what: string, items: { any })
 		for i, it in items do
 			local tile = tiles[i]
@@ -1144,8 +1154,9 @@ function Roll.open(ctx: any): Instance
 				local f = Ui.new("Frame", { Name = `Tile{i}`, Position = UDim2.fromOffset((i - 1) * STEP, 0), Size = UDim2.fromOffset(TILE, TILE), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.82, ZIndex = 2, Parent = strip }, { Ui.corner(14) })
 				local stroke = Ui.stroke(2.5, Ui.WHITE)
 				stroke.Parent = f
-				-- The tier's colour as a pill along the bottom, with the item's "1 in X" on it.
-				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = f }, { Ui.corner(11) })
+				-- The tier's colour as a pill along the bottom, with the item's "1 in X" on it (6 short
+				-- of the tile: at 10 short "1 in 2.5K" came within 2.4px of its ends).
+				local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -6, 0, 22), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = f }, { Ui.corner(11) })
 				-- (Ui.text lifts Luckiest Guy's high capitals to the middle itself: no extra drop.)
 				local odds = Ui.text({ Name = "Odds", Text = "", TextSize = 16, Stroke = 1.5, StrokeColor = Ui.BLACK, StrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = band })
 				tile = { frame = f, stroke = stroke, band = band, odds = odds }
@@ -1201,7 +1212,7 @@ function Roll.open(ctx: any): Instance
 		end
 		rarityBg:hide()
 		fillStrip("all", randomItems())
-		centre = 3
+		centre = REST
 		placeStrip(centre)
 		reel.Visible = true
 		window.Visible = true
@@ -1269,9 +1280,9 @@ function Roll.open(ctx: any): Instance
 		oddsLabel.Text = ""
 		-- A fresh strip with the pull on its tile; the tiles in the window now stay where they are.
 		local items = randomItems(what)
-		local from = 3
+		local from = REST
 		if reelKind == "all" then
-			for d = -2, 2 do
+			for d = -4, 4 do
 				local it = reelItems[centre + d]
 				if it then
 					items[from + d] = it
