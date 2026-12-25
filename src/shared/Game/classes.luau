@@ -30,6 +30,7 @@ local CLASS_OF_BODY = {
     singularity = "super",
     paradox = "super",
     sunscale = "super",
+    dunerunner = "offroad",
     monarch = "super",
     hearse = "muscle",
     hellhound = "super",
