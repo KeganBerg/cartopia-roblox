@@ -276,6 +276,42 @@ function BizSpots.depots(): { { stop: any, sort: string } }
 	return out
 end
 
+-- Auto Row's way in and out of the city, for the GPS line: the city's gate street just past the lot
+-- (every avenue runs out through the front wall, Metro.GATES). `gate`: a kerb on it just inside the
+-- city (a Jobs stop's shape, for Jobs.way); `leg`: world points from there out to the suburb street
+-- and along it to the lot's kerb.
+function BizSpots.rowLeg(kind: string): (any, { { number } })
+	local AutoRow = shared("AutoRow")
+	local CityStreets = shared("CityStreets")
+	local Jobs = shared("Jobs")
+	local l = AutoRow.lot(kind)
+	local drop = BizSpots.drop(kind, 1)
+	if not l or not drop then
+		return nil, {}
+	end
+	local gu = math.huge
+	for _, u in Metro.U_LINES do
+		if u > l.u + l.along and u < gu then
+			gu = u
+		end
+	end
+	local d = CityStreets.MERIDIAN
+	local inV = Metro.V0 + 30
+	local half = CityStreets.halfAt(d, "z", gu, inV)
+	local kx, kz = gu - (half - Jobs.KERB_IN), inV
+	local cx, cz = CityStreets.toWorld(d, kx, kz)
+	local gate = { key = `gate:{kind}`, name = "", kind = "gate", city = "meridian", x = cx, y = d.y, z = cz, yaw = 0, cx = cx, cy = d.y, cz = cz, lx = kx, lz = kz }
+	local y = AutoRow.Y
+	local street = Metro.V0 - Metro.EDGE - AutoRow.STREET - 5
+	local leg = {}
+	for _, p in { { kx, Metro.V0 - Metro.EDGE }, { kx, street + 12 }, { kx - 12, street }, { l.u + 20, street } } do
+		local x, z = Metro.toWorld(p[1], p[2])
+		table.insert(leg, { x, y, z })
+	end
+	table.insert(leg, { drop.cx, y, drop.cz })
+	return gate, leg
+end
+
 BizSpots.LOAD_REACH = 24 -- studs from the kerb spot the car must stop to load or unload
 
 local DROPS: { [string]: any } = {}

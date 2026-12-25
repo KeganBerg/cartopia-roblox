@@ -57,6 +57,11 @@ local CASES = {
 	dinerlow = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4, stock = 3 }) }, shift = { kind = "diner", waiting = 0, served = 37, earned = 7400 } } },
 	due = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0, due = 60 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
 	runcard = { run = "Drive back to KBERGY'S DOGS", view = { owned = { cart = shop() } } },
+	washwait = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 0, served = 2, earned = 1300 } } },
+	wash = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 2, earned = 1300 } } },
+	washrub = { wash = { 2 }, view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 2, earned = 1300 } } },
+	washdry = { wash = { 5, "dry" }, view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 2, order = { "wash" }, served = 6, earned = 4200 } } },
+	washlow = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3, stock = 2 }) }, shift = { kind = "wash", waiting = 0, served = 18, earned = 11800 } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
 	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
@@ -95,6 +100,10 @@ for case, c in CASES do
 		else
 			Business._view = nil
 			Business._preview(ctx, c.view, c.picks)
+			if c.wash then
+				local BizWash = emu.require(client.BizWash)
+				BizWash._advance(c.wash[1], c.wash[2])
+			end
 		end
 		Emu.resumeWaits()
 		fs.writeFile(`build/bizhud-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))

@@ -157,14 +157,15 @@ end)() do
 	table.insert(rings, { key = `{s.kind} {s.key}`, x = s.ring.x, y = s.y, z = s.ring.z, yaw = s.yaw, r = BizSpots.RING_R, tries = tries })
 end
 -- Market St Supply's props on its sidewalk (client/Business buildDepot: BizSpots.DEPOT_PROPS there).
-do
-	local d = BizSpots.depot()
+-- (And Seaport Supply's, Auto Row's parts depot.)
+for _, dd in BizSpots.depots() do
+	local d = dd.stop
 	local props = { pallet = { 7.5, 0.6, 2.3 }, stack = { 11, 0.4, 2.2 }, board = { -7.5, 1.2, 3.4 } }
 	for name, p in props do
 		local c, sn = math.cos(d.yaw), math.sin(d.yaw)
 		local x = d.x + p[1] * c + p[2] * sn
 		local z = d.z - p[1] * sn + p[2] * c
-		table.insert(rings, { key = `depot {name}`, x = x, y = d.y, z = z, yaw = d.yaw, r = p[3], tries = {} })
+		table.insert(rings, { key = `{dd.sort} depot {name}`, x = x, y = d.y, z = z, yaw = d.yaw, r = p[3], tries = {} })
 	end
 end
 for _, s in BizSpots.list("cart") do

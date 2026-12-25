@@ -618,7 +618,7 @@ local function paved(u: number, v: number): boolean
 	-- Auto Row's lots, paved right out to the sidewalk.
 	for _, a in AutoRow.lots() do
 		local mu, mv = AutoRow.middle(a)
-		if math.abs(u - mu) <= a.along and v >= mv - a.deep and v <= mv + a.deep + AutoRow.SET_BACK - MetroEdge.WALK then
+		if math.abs(u - mu) <= a.along + 6 and v >= mv - a.deep and v <= mv + a.deep + AutoRow.SET_BACK - MetroEdge.WALK then
 			return true
 		end
 	end

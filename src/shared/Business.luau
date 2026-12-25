@@ -113,7 +113,7 @@ Business.KINDS = {
 		-- (One job a car: rub the dirt off, RINSE, hold DRY: client/BizWash. Its shortest honest
 		-- run and the extra seconds of whole tip that longer game needs.)
 		items = { { id = "wash", icon = "🫧", name = "Wash" } },
-		least = 7,
+		least = 4,
 		slack = 8,
 		most = 1,
 		icon = "🫧",
