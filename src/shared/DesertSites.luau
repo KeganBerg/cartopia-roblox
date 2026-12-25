@@ -27,7 +27,7 @@ type Spot = { [string]: any }
 
 local HALF_PI = math.pi / 2
 local SINK = 0.6 -- (client/Farmland sets each spot this far into the ground: FarmProps.SINK)
-local box, post, span = Kit.box, Kit.post, Kit.span
+local box, post, span, rod = Kit.box, Kit.post, Kit.span, Kit.rod
 local R2 = math.sqrt(0.5)
 
 -- The ground's top at world (x, z), as the server writes it (the world's inside its edge).
@@ -170,7 +170,7 @@ end
 -- From the Lucky Strike Mine's yard, round across the Coyote Trestle, east past the salt flats into
 -- the far cliffs. (u, v) control points (the first and last only steer).
 Sites.RAIL_WAY = {
-	{ 1520, 11400 }, { 1440, 11395 }, { 1140, 11370 }, { 800, 11290 }, { 440, 11170 }, { 300, 11070 },
+	{ 1452, 11401 }, { 1437, 11397 }, { 1400, 11387 }, { 1340, 11372 }, { 1140, 11350 }, { 800, 11290 }, { 440, 11170 }, { 300, 11070 },
 	{ 300, 10985 }, { 310, 10900 }, { 100, 10875 }, { -300, 10860 }, { -700, 10880 }, { -1200, 10820 },
 	{ -1600, 10765 }, { -1700, 10752 },
 }
@@ -433,6 +433,197 @@ local function trainPieces(): { Piece }
 	return out
 end
 
+-- ---- The Lucky Strike Mine ---------------------------------------------------------------------
+
+-- Its yard on a level pad at the railway's end (Desert.PADS.mine), the portal in the hill's face
+-- behind: found by walking from the yard toward the hill until the ground climbs.
+local function minePortal(): { number }
+	local P = Desert.PADS.mine
+	local hill
+	for _, m in Desert.MESAS do
+		if m.name == "mine" then
+			hill = m
+		end
+	end
+	local du, dv = hill.u - P.u, hill.v - P.v
+	local l = math.sqrt(du * du + dv * dv)
+	du, dv = du / l, dv / l
+	local d = 0
+	while d < 200 do
+		local x, z = at(P.u + du * d, P.v + dv * d)
+		if ground(x, z) > Desert.PAD_Y + 2.5 then
+			break
+		end
+		d += 1
+	end
+	return { P.u + du * d, P.v + dv * d, du, dv }
+end
+Sites.MINE = minePortal()
+
+local function minePieces(): { Piece }
+	local out: { Piece } = {}
+	-- (+z into the hill; local 0 at the foot of its face, on the yard's level. The adit's timber
+	-- sets stand out from the face toward the yard, -z, so it reads from the road.)
+	local WOOD, WOOD_DARK, WOOD_OLD = "#6f5640", "#4c3a2a", "#8a7256"
+	local ROCK = "#9a5a3a"
+	-- The black mouth running into the hill.
+	box(out, "MineMouth", "Block", 0, 5.6, 7, 9.6, 11.2, 18, "#0b0908", "SmoothPlastic", { lod = "both" })
+	-- Three timber sets, each two posts, a cap and knee braces; plank lagging over and between.
+	for k, z in { -1, -5.5, -10 } do
+		local c = if k == 3 then WOOD else WOOD_DARK
+		for _, sx in { -1, 1 } do
+			box(out, "MinePost", "Block", sx * 5.6, 6, z, 1.6, 12, 1.6, c, "Wood", { lod = "both", solid = true })
+			span(out, "MineBrace", "Block", { sx * 5.6, 9.2, z }, { sx * 3.6, 11.9, z }, 0.7, 0.7, c, "Wood", { lod = "near" })
+			box(out, "PostFoot", "Block", sx * 5.6, 0.3, z, 2.2, 0.6, 2.2, "#6e665c", "Slate", { lod = "fine" })
+		end
+		box(out, "MineCap", "Block", 0, 12.8, z, 13.4, 1.6, 1.8, c, "Wood", { lod = "both", solid = true })
+	end
+	box(out, "MineLagging", "Block", 0, 13.85, -5.5, 13.2, 0.5, 10.4, WOOD_OLD, "WoodPlanks", { lod = "both" })
+	for _, sx in { -1, 1 } do
+		for k = 0, 3 do
+			box(out, "SideLagging", "Block", sx * 6.25, 1.6 + k * 3, -5.5, 0.4, 2.4, 9, if k % 2 == 0 then WOOD_OLD else "#7d654b", "WoodPlanks", { lod = if k % 2 == 0 then "near" else "fine" })
+		end
+	end
+	-- Rocks heaped round the adit where it meets the cliff.
+	for k, r in { { -8.6, 2.4, -1, 5 }, { 8.4, 2, -2, 4.4 }, { -9.4, 5.6, 1.4, 4 }, { 9.2, 6, 1.2, 4.6 }, { -7, 1.2, -7, 2.6 }, { 7.4, 1, -9, 2.2 }, { 0, 15.4, 0.6, 4.4 } } do
+		box(out, "MineRock", "Ball", r[1], r[2], r[3], r[4], r[4], r[4], if k % 2 == 0 then ROCK else "#8a4f33", "Slate", { lod = if k < 5 then "both" else "near", solid = true })
+	end
+	-- Its name board over the front set on two short posts, a lantern each side of the mouth, a
+	-- string of lamps across it.
+	for _, sx in { -1, 1 } do
+		post(out, "MineSignPost", sx * 4.4, 13.6, -10.2, 3.4, 0.5, WOOD_DARK, "Wood", { lod = "near" })
+		box(out, "MineLanternArm", "Block", sx * 6.6, 10, -10.6, 1.4, 0.3, 0.3, WOOD_DARK, "Wood", { lod = "fine" })
+		box(out, "MineLanternCap", "Block", sx * 7.1, 9.6, -10.6, 0.9, 0.25, 0.9, "#2b2b2b", "Metal", { lod = "fine" })
+		box(out, "MineLantern", "Block", sx * 7.1, 8.9, -10.6, 0.7, 1.1, 0.7, "#ffcf6e", "Neon", { lod = "near", glow = true })
+	end
+	box(out, "MineSign", "Block", 0, 16.1, -10.4, 14, 3, 0.4, "#2b1d14", "Wood", { lod = "near", text = "LUCKY STRIKE MINE", tc = "#f3d27a", font = "LuckiestGuy", frameEnds = false })
+	rod(out, "LampLine", { -5.2, 11.6, -10.9 }, { 5.2, 11.6, -10.9 }, 0.08, "#2b2b2b", "Metal", { lod = "fine" })
+	for k = -1, 1 do
+		box(out, "LineLamp", "Ball", k * 3, 11.1, -10.9, 0.6, 0.6, 0.6, "#ffd27a", "Neon", { lod = "fine" })
+	end
+	-- (The railway itself runs in out of the mouth: Sites.RAIL ends in here.) A buffer stop
+	-- deep inside, just seen in the dark.
+	box(out, "BufferStop", "Block", 0, 1.6, 9, GAUGE + 2, 1.4, 1, "#8a2a1e", "Wood", { lod = "near" })
+	-- The ore cart on them, heaped with ore and one gold nugget, and the points lever beside.
+	local cz = -15
+	box(out, "OreCart", "Block", 0, 3.1, cz, 5, 3, 6, "#5d4a3a", "Metal", { lod = "both", solid = true })
+	box(out, "OreCartRim", "Block", 0, 4.7, cz, 5.4, 0.3, 6.4, "#3b2f26", "Metal", { lod = "near" })
+	for _, sz in { -1, 1 } do
+		box(out, "OreCartBand", "Block", 0, 3.1, cz + sz * 1.6, 5.1, 3.1, 0.3, "#3b2f26", "Metal", { lod = "fine" })
+	end
+	box(out, "Ore", "Block", 0, 4.6, cz, 4.4, 0.6, 5.4, "#7d6a5a", "Slate", { lod = "near" })
+	for k = 0, 5 do
+		box(out, "OreLump", "Ball", -1.6 + (k % 3) * 1.6, 5.1, cz - 1.2 + math.floor(k / 3) * 2.4, 1.1, 1.1, 1.1, if k == 4 then "#d8b04a" else "#6e5d50", if k == 4 then "Metal" else "Slate", { lod = "fine" })
+	end
+	for _, sx in { -1, 1 } do
+		for _, wz in { cz - 2, cz + 2 } do
+			box(out, "OreCartWheel", "Cylinder", sx * GAUGE / 2, 1.1, wz, 0.4, 1.8, 1.8, "#2b2523", "Metal", { lod = "near" })
+		end
+	end
+	box(out, "LeverBase", "Block", GAUGE / 2 + 3, 0.5, -21, 1.6, 1, 1.6, "#4a4542", "Metal", { lod = "near", solid = true })
+	span(out, "Lever", "Block", { GAUGE / 2 + 3, 1, -21 }, { GAUGE / 2 + 3.8, 4.4, -21.6 }, 0.35, 0.35, "#8a2a1e", "Metal", { lod = "near" })
+	box(out, "LeverGrip", "Ball", GAUGE / 2 + 3.85, 4.6, -21.65, 0.7, 0.7, 0.7, "#2b2523", "Rubber", { lod = "fine" })
+	-- The ore bin on its trestle: four posts, the hopper, a chute sloping down to a cart's height.
+	local bx, bz = 15, -9
+	for _, a in { -2.6, 2.6 } do
+		for _, b in { -2.6, 2.6 } do
+			box(out, "BinPost", "Block", bx + a, 4.5, bz + b, 0.9, 9, 0.9, WOOD_DARK, "Wood", { lod = "near", solid = true })
+		end
+		span(out, "BinBrace", "Block", { bx + a, 0.6, bz - 2.6 }, { bx + a, 8, bz + 2.6 }, 0.4, 0.4, WOOD_DARK, "Wood", { lod = "fine" })
+	end
+	box(out, "OreBin", "Block", bx, 11, bz, 6.4, 4, 6.4, WOOD_OLD, "WoodPlanks", { lod = "both", solid = true })
+	box(out, "BinRim", "Block", bx, 13.1, bz, 6.8, 0.3, 6.8, WOOD_DARK, "Wood", { lod = "fine" })
+	box(out, "BinOre", "Block", bx, 12.9, bz, 6, 0.3, 6, "#7d6a5a", "Slate", { lod = "fine" })
+	span(out, "Chute", "Block", { bx - 3.2, 9.4, bz }, { bx - 7.4, 6.4, bz - 3 }, 2.4, 0.3, WOOD_OLD, "WoodPlanks", { lod = "near" })
+	for k = 0, 3 do
+		box(out, "SpoilRock", "Ball", bx - 1 + k * 1.3, 0.8, bz - 6 + (k % 2), 1.6 + (k % 2) * 0.6, 1.6 + (k % 2) * 0.6, 1.6 + (k % 2) * 0.6, "#7d6a5a", "Slate", { lod = "fine" })
+	end
+	-- The tin shack: plank walls on a sill, a sloped tin roof with eaves, a framed door, a window
+	-- with shutters, a stovepipe with its cap, a bench by the door.
+	local sx0, sz0 = -16, -14
+	box(out, "ShackSill", "Block", sx0, 0.3, sz0, 9, 0.6, 10, WOOD_DARK, "Wood", { lod = "near", solid = true })
+	box(out, "Shack", "Block", sx0, 4.3, sz0, 8, 7.4, 9, "#7d6a55", "WoodPlanks", { lod = "both", solid = true })
+	for _, a in { -1, 1 } do
+		for _, b in { -1, 1 } do
+			box(out, "ShackCorner", "Block", sx0 + a * 4, 4.3, sz0 + b * 4.5, 0.5, 7.4, 0.5, WOOD_DARK, "Wood", { lod = "fine" })
+		end
+	end
+	box(out, "ShackRoof", "Block", sx0, 8.6, sz0, 10, 0.4, 11, "#8d8b86", "CorrugatedPlate", { lod = "both", rz = 0.12 })
+	box(out, "ShackDoor", "Block", sx0 + 4.06, 3.6, sz0 - 2, 0.12, 6.2, 3, "#4c3a2a", "WoodPlanks", { lod = "near" })
+	box(out, "DoorFrame", "Block", sx0 + 4.1, 6.85, sz0 - 2, 0.2, 0.4, 3.6, WOOD_DARK, "Wood", { lod = "fine" })
+	box(out, "DoorKnob", "Ball", sx0 + 4.2, 3.6, sz0 - 0.9, 0.3, 0.3, 0.3, "#b08d3c", "Metal", { lod = "fine" })
+	box(out, "ShackWindow", "Block", sx0 + 4.04, 5, sz0 + 2.2, 0.06, 2, 2.4, "#1d1814", "Glass", { lod = "near" })
+	for _, b in { -1, 1 } do
+		box(out, "Shutter", "Block", sx0 + 4.12, 5, sz0 + 2.2 + b * 1.9, 0.12, 2.2, 1.2, "#5e6e4a", "WoodPlanks", { lod = "fine" })
+	end
+	post(out, "Stovepipe", sx0 - 2.4, 8.6, sz0 + 2, 3, 0.7, "#3a3a3a", "Metal", { lod = "near" })
+	box(out, "PipeCap", "Block", sx0 - 2.4, 11.8, sz0 + 2, 1.2, 0.2, 1.2, "#2b2b2b", "Metal", { lod = "fine" })
+	box(out, "ShackBench", "Block", sx0 + 5.2, 1.4, sz0 + 1.6, 1.4, 0.3, 3.6, WOOD_OLD, "Wood", { lod = "fine" })
+	for _, b in { -1.4, 1.4 } do
+		box(out, "BenchLeg", "Block", sx0 + 5.2, 0.6, sz0 + 1.6 + b, 1.2, 1.2, 0.3, WOOD_DARK, "Wood", { lod = "fine" })
+	end
+	-- Crates of dynamite, a barrel of water, a wheelbarrow, picks and a shovel against the shack.
+	for k = 0, 1 do
+		box(out, "DynamiteCrate", "Block", 9 + k * 0.2, 1 + k * 2, -15, 3, 2, 2.2, "#a8834f", "WoodPlanks", { lod = "near", solid = true, text = if k == 1 then "TNT" else nil, tc = "#b8322a", font = "LuckiestGuy", noFrame = true })
+	end
+	box(out, "WaterBarrel", "Cylinder", -9, 1.8, -24, 3.6, 2.6, 2.6, "#6b543d", "WoodPlanks", { lod = "near", rz = HALF_PI, solid = true })
+	for _, y in { 0.6, 3 } do
+		box(out, "BarrelHoop", "Cylinder", -9, y, -24, 0.25, 2.7, 2.7, "#3a3a3a", "Metal", { lod = "fine", rz = HALF_PI })
+	end
+	box(out, "Barrow", "Block", 9.5, 1.6, -22, 2.6, 1.2, 3.4, "#5d6b74", "Metal", { lod = "near", rx = 0.12 })
+	box(out, "BarrowWheel", "Cylinder", 9.5, 0.8, -24, 0.4, 1.6, 1.6, "#2b2523", "Rubber", { lod = "fine" })
+	for _, a in { -0.9, 0.9 } do
+		span(out, "BarrowHandle", "Block", { 9.5 + a, 1.8, -20.4 }, { 9.5 + a, 1.4, -18.4 }, 0.25, 0.25, WOOD, "Wood", { lod = "fine" })
+	end
+	for k = 0, 1 do
+		span(out, "PickHandle", "Block", { sx0 + 4.4 + k * 0.1, 0.1, sz0 - 5 + k * 1.4 }, { sx0 + 4.3, 4.6, sz0 - 5.3 + k * 1.4 }, 0.3, 0.3, "#8b6a45", "Wood", { lod = "fine" })
+		box(out, "PickHead", "Block", sx0 + 4.55, 4.6, sz0 - 5.3 + k * 1.4, 0.3, 0.3, 2.2, "#4a4542", "Metal", { lod = "fine" })
+	end
+	return out
+end
+
+-- ---- Signposts at the desert roads' forks --------------------------------------------------------
+
+-- Each: where it stands (u, v), and its arms: words and the (u, v) they point toward.
+Sites.FINGERPOSTS = {
+	{ u = -26, v = 9850, arms = { { "GULCH CITY", 240, 10330 }, { "SALT FLATS", -560, 10080 }, { "REDROCK MESAS", 420, 9930 } } },
+	{ u = 196, v = 10350, arms = { { "GULCH CITY", 700, 10580 }, { "HOODOO VALLEY", 150, 10850 }, { "CACTUS JUNCTION", 0, 9900 } } },
+	{ u = -600, v = 10140, arms = { { "BONE RIDGE", -1240, 11180 }, { "CACTUS JUNCTION", 0, 9890 } } },
+}
+local function fingerpostPieces(fp: { [string]: any }, yaw: number): { Piece }
+	local out: { Piece } = {}
+	local WOOD = "#6b5238"
+	post(out, "FingerPost", 0, -1, 0, 4 + #fp.arms * 2.6 + 2.4, 0.9, WOOD, "Wood", { lod = "both", solid = true })
+	box(out, "FingerCap", "Block", 0, 4 + #fp.arms * 2.6 + 1.6, 0, 1.4, 0.4, 1.4, "#4c3a2a", "Wood", { lod = "near" })
+	-- A cairn of red stones round its foot.
+	for k = 0, 4 do
+		local ang = k * 1.26
+		local r = 1.3 + (k % 2) * 0.5
+		box(out, "CairnStone", "Ball", math.sin(ang) * 1.1, 0.3 + (k % 2) * 0.2, math.cos(ang) * 1.1, r, r, r, if k % 2 == 0 then "#9a5a3a" else "#b07048", "Slate", { lod = if k < 3 then "near" else "fine" })
+	end
+	box(out, "CairnTop", "Ball", 0.3, 1.2, -0.2, 1.1, 1.1, 1.1, "#8a4f33", "Slate", { lod = "fine" })
+	for k, arm in fp.arms do
+		local x, z = at(fp.u, fp.v)
+		local tx, tz = at(arm[2], arm[3])
+		-- (The arm's way in the spot's frame: world angle less the spot's turn.)
+		local a = math.atan2(tx - x, tz - z) - yaw
+		local y = 4 + (k - 1) * 2.6
+		local len = 5 + #arm[1] * 0.62
+		local ca, sa = math.cos(a), math.sin(a)
+		-- (Its length along the way it points: local +x of the board turned to (sin a, cos a).)
+		local mid = len / 2 + 0.5
+		local board = box(out, "FingerBoard", "Block", sa * mid, y, ca * mid, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm[1], tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
+		board.ry = a - HALF_PI
+		-- The pointed end, and the words again on the back.
+		local tip = box(out, "FingerTip", "Block", sa * (len + 0.5), y, ca * (len + 0.5), 1.35, 1.35, 0.35, "#7a4a2a", "Wood", { lod = "near" })
+		tip.ry = a - HALF_PI
+		tip.rz = math.pi / 4
+		local back = box(out, "FingerBoard", "Block", sa * mid - ca * 0.36, y, ca * mid + sa * 0.36, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm[1], tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
+		back.ry = a + HALF_PI
+	end
+	return out
+end
+
 -- ---- The spots --------------------------------------------------------------------------------
 
 function Sites.spots(): { Spot }
@@ -449,6 +640,20 @@ function Sites.spots(): { Spot }
 		local yaw = math.atan2(b[1] - a[1], b[2] - a[2])
 		table.insert(out, { x = mx, y = Desert.FLOOR_Y + SINK, z = mz, yaw = yaw, kind = "trestle", make = trestlePieces })
 		table.insert(out, { x = mx, y = TRESTLE_TOP + SINK, z = mz, yaw = yaw, kind = "train", make = trainPieces })
+	end
+	-- The Lucky Strike Mine's portal, yard and shack, facing out of its hill.
+	do
+		local M = Sites.MINE
+		local x, z = at(M[1], M[2])
+		local yaw = math.atan2((M[3] + M[4]) * R2, (M[4] - M[3]) * R2)
+		table.insert(out, { x = x, y = Desert.PAD_Y + SINK, z = z, yaw = yaw, kind = "mine", make = minePieces })
+	end
+	-- The fork signposts.
+	for _, fp in Sites.FINGERPOSTS do
+		local x, z = at(fp.u, fp.v)
+		table.insert(out, { x = x, y = ground(x, z) + SINK, z = z, yaw = 0, kind = "fingerpost", make = function()
+			return fingerpostPieces(fp, 0)
+		end })
 	end
 	return Kit.dressSpots(out)
 end
