@@ -125,3 +125,35 @@ for i = 1, 8 do
 	cam(`car{i}`, w(u + 15, 7, 120), w(u, 3.5, 100), 50)
 	cam(`car{i}b`, w(u - 16, 8, 82), w(u, 3.5, 100), 50)
 end
+
+-- SIGNS=1: a camera square in front of every sign's face in the bowl (build/derby-sign<k>-cam.json),
+-- for the signage audit; prints each sign's words.
+if process.env.SIGNS then
+	local k = 0
+	local NORMAL = { Front = Vector3.new(0, 0, -1), Back = Vector3.new(0, 0, 1), Left = Vector3.new(-1, 0, 0), Right = Vector3.new(1, 0, 0), Top = Vector3.new(0, 1, 0), Bottom = Vector3.new(0, -1, 0) }
+	for _, d in game.Workspace:GetDescendants() do
+		if d:IsA("SurfaceGui") and d.Parent and d.Parent:IsA("BasePart") then
+			local p = d.Parent
+			local c = p.CFrame.Position
+			if c.X > -2300 and c.X < -500 and c.Z > -2300 and c.Z < -400 then
+				local t = d:FindFirstChildOfClass("TextLabel")
+				local face = tostring(d.Face):match("(%a+)$")
+				local n = p.CFrame:VectorToWorldSpace(NORMAL[face] or Vector3.new(0, 0, 1))
+				local sz = p.Size
+				local span = math.max(sz.X, sz.Y, sz.Z)
+				k += 1
+				local from = c + n * (span * 0.95 + 3) + Vector3.new(0, 0.5, 0)
+				cam("sign" .. k, from, c, 55)
+				-- The face's width / height against the canvas's: a mismatch stretches the words.
+				local fw, fh = sz.X, sz.Y
+				if face == "Left" or face == "Right" then
+					fw = sz.Z
+				elseif face == "Top" or face == "Bottom" then
+					fw, fh = sz.X, sz.Z
+				end
+				local stretch = (fw / fh) / (d.CanvasSize.X / d.CanvasSize.Y)
+				print(`sign{k} {p.Name} {face} "{t and t.Text or ""}" at {math.floor(c.X)},{math.floor(c.Y)},{math.floor(c.Z)} stretch {string.format("%.2f", stretch)}`)
+			end
+		end
+	end
+end
