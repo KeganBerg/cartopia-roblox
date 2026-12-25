@@ -319,6 +319,14 @@ export const ROLL_CARS = [
     power: 145, grip: 124, weight: 26, skill: 'nitro', likes: ['club', 'diner', 'cinema'], colors: ['#141a3a', '#9b5cff', '#29d8ff'],
     shape: { len: 1.44, wid: 0.86, body: 0.2, lift: 0.064, cabinLen: 0.56, cabinH: 0.12, cabinZ: -0.05, taper: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.05 },
   },
+  // Storm chasing's TORNADO LEGEND prize, 100 probe hits (Roblox only, shared/Storms; Kegan's
+  // approved plan 2026-12-25, model shown to him before it goes in): the Doppler, an olive armoured
+  // storm-interceptor pickup with a roof radar dome. PI 130. Never rolled, sold or in a crate.
+  {
+    id: 'doppler', name: 'Doppler', body: 'doppler', geo: 'dopplerGeo', cls: 'offroad', price: 600000, unlockLevel: 1, event: true,
+    power: 147, grip: 120, weight: 46, skill: 'torque', likes: ['market', 'diner', 'motel'], colors: ['#5b6b3a', '#f4f1e8', '#2d3520'],
+    shape: { len: 1.5, wid: 0.82, body: 0.22, lift: 0.16, cabinLen: 0.42, cabinH: 0.18, cabinZ: 0.06, taper: 0.9, hood: 0, wheel: 0.19, drop: 0, nose: 0.03, tyre: 0.16 },
+  },
 
   // The Scrapyard Bowl's DERBY LEGEND prize, 100 derby wins (Roblox only, shared/DerbyRules; Kegan's
   // approved plan 2026-12-25, model shown to him before it goes in): the Ironjaw, a long old derby

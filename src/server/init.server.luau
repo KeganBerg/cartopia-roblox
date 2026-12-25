@@ -4791,6 +4791,67 @@ do
 			busy = function(player: Player): boolean
 				return player:GetAttribute("JobKind") ~= nil or player:GetAttribute("Heist") ~= nil
 			end,
+			-- Milestones (shared/Storms.MILESTONES): titles into the events' list, the Eye of the
+			-- Storm aura (Lucky Roll's auras record), the Doppler into their garage.
+			title = function(userId: number, title: string)
+				local ev = events.recs[userId]
+				if ev and not table.find(ev.titles, title) then
+					events:giveTitle(userId, title)
+				end
+			end,
+			hasTitle = function(userId: number, title: string): boolean
+				local ev = events.recs[userId]
+				-- (Not loaded: say yes, so nothing is given twice; the next visit tries again.)
+				return ev == nil or table.find(ev.titles, title) ~= nil
+			end,
+			aura = function(userId: number, id: string): boolean
+				return rolls:grantAura(userId, id)
+			end,
+			hasAura = function(userId: number, id: string): boolean?
+				local rec = rolls.records[userId]
+				return if rec then (rec.auras[id] or 0) > 0 else nil
+			end,
+			-- (Owned already: nothing. No such car in the game data yet: false, and catch-up tries
+			-- again next visit.)
+			car = function(userId: number, id: string): boolean
+				local data = require(Game.data) :: any
+				local gameStore = require(Game.store).useGame
+				-- (Only a car really in the game data: carDef stands in "Coming Soon" for any id.)
+				local def: any = nil
+				for _, c in data.CARS do
+					if c.id == id then
+						def = c
+					end
+				end
+				if not towns:isOpen(userId) or not def then
+					return false
+				end
+				local ok, got = pcall(towns._with, towns, userId, function(s: any): any
+					for _, c in s.cars or {} do
+						if c.model == id then
+							return "owned"
+						end
+					end
+					local cars = table.clone(s.cars or {})
+					local uid = "s" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = id, color = (def.colors or { "#5b6b3a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
+					s.toast(`🚗 New car: {def.name}!`)
+					return "new"
+				end)
+				if not ok then
+					warn(`[Cartopia] storm car: {got}`)
+					return false
+				end
+				if got == "new" then
+					saveId(userId)
+					local p = Players:GetPlayerByUserId(userId)
+					if p then
+						push(p, true)
+					end
+				end
+				return true
+			end,
 		})
 	end
 	-- Fishing (server/Fishing, rules and Kegan's prizes in shared/Fishing): each catch's coins, XP
@@ -4965,6 +5026,13 @@ do
 				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
 			end,
 			spend = spendCoins,
+			-- (A visitor's treat: a Snack's sprint is read by client/GetIn; a Shine sparkles on their car.)
+			treat = function(userId: number, effect: string, seconds: number)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					player:SetAttribute(effect, os.time() + seconds)
+				end
+			end,
 			boost = function(userId: number, kind: "coins" | "xp"): number
 				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1

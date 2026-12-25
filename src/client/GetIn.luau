@@ -64,6 +64,7 @@ local player = Players.LocalPlayer
 
 local WALK = 16
 local SPRINT = 26
+local SNACK = (require(Shared:WaitForChild("Business")) :: any).SNACK -- sprint while a business treat's Snack lasts
 local REACH = 14 -- how close to a car the prompt shows
 local HIDDEN = CFrame.new(0, -10000, 0)
 
@@ -125,7 +126,10 @@ local function applySpeed()
 		return
 	end
 	if TownCamera.isWalking() then
-		humanoid.WalkSpeed = (if boosting() then SPRINT else WALK) * GetIn.speedScale
+		-- (A business treat's Snack: +10% sprint while it lasts, its end time in the "Snack" attribute.)
+		local snack = player:GetAttribute("Snack")
+		local fed = type(snack) == "number" and snack > workspace:GetServerTimeNow()
+		humanoid.WalkSpeed = (if boosting() then SPRINT * (if fed then SNACK else 1) else WALK) * GetIn.speedScale
 	end
 end
 
@@ -1354,6 +1358,14 @@ function GetIn.start()
 		end
 		applySpeed()
 		paintButtons()
+	end)
+	-- (A business treat's Snack starts, and later ends: the sprint follows.)
+	player:GetAttributeChangedSignal("Snack"):Connect(function()
+		applySpeed()
+		local snack = player:GetAttribute("Snack")
+		if type(snack) == "number" then
+			task.delay(math.max(0, snack - workspace:GetServerTimeNow()) + 0.5, applySpeed)
+		end
 	end)
 	player.CharacterAdded:Connect(function(character: Model)
 		character:WaitForChild("Humanoid", 10)

@@ -38,7 +38,7 @@ local Panel = emu.require(client.Panels.Business)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 
 local function shop(over)
-	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1 }
+	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1, stock = 24, fresh = 0 }
 	for k, v in over or {} do
 		s[k] = v
 	end
@@ -50,6 +50,22 @@ local CASES = {
 	cafe = { view = { owned = { cafe = shop({ name = "Bean There", color = 6 }) }, shift = { kind = "cafe", waiting = 4, order = { "boba", "coffee", "croissant" }, served = 2, earned = 250 } }, picks = { "coffee", "boba", "cookie" } },
 	wait = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 0, served = 0, earned = 0 } } },
 	away = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 4, order = { "fries" }, served = 3, earned = 210, away = true } } },
+	diner = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4 }) }, shift = { kind = "diner", waiting = 2, order = { "burger", "chips", "shake" }, served = 5, earned = 1250 } }, picks = { "chips", "shake" } },
+	grill = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4 }) }, shift = { kind = "diner", waiting = 2, order = { "burger", "salad" }, served = 5, earned = 1250 } }, picks = { "burger" } },
+	low = { view = { owned = { cart = shop({ stock = 4 }) }, shift = { kind = "cart", waiting = 0, served = 12, earned = 900 } } },
+	out = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
+	dinerlow = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4, stock = 3 }) }, shift = { kind = "diner", waiting = 0, served = 37, earned = 7400 } } },
+	due = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0, due = 60 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
+	runcard = { run = "Drive back to KBERGY'S DOGS", view = { owned = { cart = shop() } } },
+	washwait = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 0, served = 2, earned = 1300 } } },
+	wash = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 2, earned = 1300 } } },
+	washrub = { wash = { 2 }, view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 2, earned = 1300 } } },
+	washdry = { wash = { 5, "dry" }, view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3 }) }, shift = { kind = "wash", waiting = 2, order = { "wash" }, served = 6, earned = 4200 } } },
+	crew = { view = { owned = { cafe = shop({ name = "Bean There", color = 6 }) }, shift = { kind = "cafe", waiting = 4, order = { "boba", "coffee" }, served = 9, earned = 1450, crew = 2 } }, picks = { "coffee" } },
+	help = { view = { owned = {}, shift = { kind = "diner", waiting = 3, order = { "burger", "shake" }, served = 11, earned = 600, helping = 5, owner = "THE BIGGEST GRILLS", spot = 1, stock = 3, kitchen = 1 } }, picks = { "shake" } },
+	helpwash = { view = { owned = {}, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 4, earned = 1500, helping = 5, owner = "SUDS AND DUDS", spot = 1, stock = 2, kitchen = 0 } } },
+	helpwait = { view = { owned = {}, shift = { kind = "cafe", waiting = 0, served = 11, earned = 600, helping = 5, owner = "Bean There", spot = 1, stock = 2, kitchen = 0 } } },
+	washlow = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3, stock = 2 }) }, shift = { kind = "wash", waiting = 0, served = 18, earned = 11800 } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
 	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
@@ -79,12 +95,19 @@ for case, c in CASES do
 		pcall(function()
 			store.useGame.setState({ level = c.level or 9 })
 		end)
-		if c.menu then
+		if c.run then
+			Business._view = c.view
+			Business._runCard(c.run)
+		elseif c.menu then
 			Business._view = c.view
 			Panel.open(ctx, c.arg)
 		else
 			Business._view = nil
 			Business._preview(ctx, c.view, c.picks)
+			if c.wash then
+				local BizWash = emu.require(client.BizWash)
+				BizWash._advance(c.wash[1], c.wash[2])
+			end
 		end
 		Emu.resumeWaits()
 		fs.writeFile(`build/bizhud-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))

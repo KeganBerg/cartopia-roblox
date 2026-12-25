@@ -62,6 +62,7 @@ local CLASS_OF_BODY = {
     hayloft = "muscle",
     reelrover = "offroad",
     nocturne = "super",
+    doppler = "offroad",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

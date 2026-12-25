@@ -259,7 +259,8 @@ local function flash(s: Stand)
 	p.CFrame = s.frame * CFrame.new(math.sin(a) * r, 5 + math.random() * 1.2, math.cos(a) * r)
 	local l = Instance.new("PointLight")
 	l.Color = p.Color
-	l.Range = 16
+	-- (Soft and short, kept off the car: a bright one washed its paint out.)
+	l.Range = 9
 	l.Brightness = 0
 	l.Shadows = false
 	l.Parent = p
@@ -270,7 +271,7 @@ local function flash(s: Stand)
 			local k = (os.clock() - t0) / 0.32
 			-- (Up fast, down soft: a flash, never a hard blink.)
 			local b = if k < 0.2 then k / 0.2 else (1 - (k - 0.2) / 0.8) ^ 2
-			l.Brightness = 2.2 * b
+			l.Brightness = 1.1 * b
 			p.Transparency = 1 - b
 			RunService.Heartbeat:Wait()
 		end

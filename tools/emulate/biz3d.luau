@@ -45,17 +45,50 @@ local function part(size, at, hex, mat)
 	p.Parent = folder
 	return p
 end
--- The park: lawn, the east path (12 wide along x) and a lamp post either side.
-part(Vector3.new(80, 1, 60), CFrame.new(0, -0.5, 0), "#5d8f3a", Enum.Material.Grass)
-part(Vector3.new(80, 0.4, 12), CFrame.new(0, 0.2, 0), "#cfc8bd", Enum.Material.Pavement)
-local frame = CFrame.new(0, 0.4, 0)
 local cam = Instance.new("Camera")
+cam.ViewportSize = Vector2.new(1280, 800)
 game.Workspace.CurrentCamera = cam
-local from = Vector3.new(9, 7.5, 19)
-local at = Vector3.new(-1.5, 3.2, 0)
+local from, at
+if case == "depot" then
+	-- Market St Supply: the sidewalk (the street at +z), the deli's front behind, the road.
+	part(Vector3.new(60, 0.6, 16), CFrame.new(0, -0.3, 0), "#b9b2a6", Enum.Material.Concrete)
+	part(Vector3.new(60, 0.4, 20), CFrame.new(0, -0.6, 18), "#3b3d42", Enum.Material.Concrete)
+	part(Vector3.new(60, 24, 1), CFrame.new(0, 12, -6), "#a0522d", Enum.Material.SmoothPlastic)
+	part(Vector3.new(16, 9, 0.3), CFrame.new(0, 5, -5.4), "#9fd3e8", Enum.Material.SmoothPlastic)
+	from = Vector3.new(4, 9, 26)
+	at = Vector3.new(1, 2.5, 0)
+	Business._depot(folder, process.env.SORT)
+elseif case == "wash" or case == "washlease" then
+	-- The car wash's lot on Auto Row: paved, the sidewalk and the suburb street in front (+z).
+	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.2, 46), CFrame.new(0, 0.1, 3), "#b9b2a6", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.3, 10), CFrame.new(0, 0.15, 30), "#c9c3b8", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.2, 22), CFrame.new(0, 0.1, 46), "#3b3d42", Enum.Material.Asphalt)
+	if case == "wash" then
+		board:SetAttribute("wash_1", "99|3|1|1|wash|4|Suds and Duds")
+	end
+	local frame = CFrame.new(0, 0.2, 0)
+	from = Vector3.new(tonumber(process.env.EX) or 30, tonumber(process.env.EY) or 34, tonumber(process.env.EZ) or 78)
+	at = Vector3.new(tonumber(process.env.AX) or -4, 4, tonumber(process.env.AZ) or -6)
+	Business._scene(folder, "wash", 1, frame, from)
+	if process.env.MARKS then
+		-- (Where the owner stands, the hoop and the paying car, for a check from above.)
+		local BS = emu.require(RS.Shared.BizSpots)
+		part(Vector3.new(2, 5, 2), CFrame.new(BS.WASH_STAND[1], 2.7, BS.WASH_STAND[2]), "#1e88e5")
+		part(Vector3.new(5.6, 0.4, 5.6), CFrame.new(BS.WASH_RING[1], 0.4, BS.WASH_RING[2]), "#ffd54f")
+		part(Vector3.new(6, 4, 13), CFrame.new(BS.WASH_CAR[1], 2.2, BS.WASH_CAR[2]) * CFrame.Angles(0, math.pi / 2, 0), "#e53935")
+	end
+else
+	-- The park: lawn, the east path (12 wide along x) and a lamp post either side.
+	part(Vector3.new(80, 1, 60), CFrame.new(0, -0.5, 0), "#5d8f3a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.4, 12), CFrame.new(0, 0.2, 0), "#cfc8bd", Enum.Material.Pavement)
+	local frame = CFrame.new(0, 0.4, 0)
+	from = Vector3.new(9, 7.5, 19)
+	at = Vector3.new(-1.5, 3.2, 0)
+	Business._scene(folder, "cart", 1, frame, from)
+end
 cam.CFrame = CFrame.lookAt(from, at)
 cam.ViewportSize = Vector2.new(1280, 800)
-Business._scene(folder, "cart", 1, frame, from)
 -- (The boards as the emulator draws them: on the screen's layer, sized in pixels for this camera.)
 local gui = Instance.new("ScreenGui")
 gui.Parent = player.PlayerGui
@@ -71,7 +104,8 @@ for _, b in folder:GetDescendants() do
 end
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
-	if d:IsA("BasePart") and d.Transparency < 1 then
+	-- (render.mjs hangs on cylinders: left out of the picture.)
+	if d:IsA("BasePart") and d.Transparency < 1 and not (d:IsA("Part") and d.Shape == Enum.PartType.Cylinder) then
 		table.insert(parts, Gui.partOf(d))
 	end
 end

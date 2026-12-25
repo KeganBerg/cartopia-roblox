@@ -481,7 +481,7 @@ local function stand(out: { Piece }, people: { { any } }, u: number, v: number, 
 		local lu = sd * (sw / 2 - 0.8)
 		put({ n = "OwlLampYoke", s = "Block", y = sy + sh / 2 + 0.55, w = 0.18, h = 0.9, d = 1.0, c = "#2b2f36", m = "Metal", lod = "fine" }, lu, sv)
 		put({ n = "OwlLampCan", s = "Cylinder", y = sy + sh / 2 + 0.9, w = 1.4, h = 1.0, d = 1.0, ry = HALF_PI + sd * 0.4, rz = -0.6, c = "#1c1f24", m = "Metal" }, lu, sv - 0.3)
-		put({ n = "OwlLampLens", s = "Cylinder", y = sy + sh / 2 + 0.55, w = 0.12, h = 0.85, d = 0.85, ry = HALF_PI + sd * 0.4, rz = -0.6, c = "#fff4d8", m = "Neon", spot = "#fff4d8" }, lu - sd * 0.25, sv - 0.95)
+		put({ n = "OwlLampLens", s = "Cylinder", y = sy + sh / 2 + 0.55, w = 0.12, h = 0.85, d = 0.85, ry = HALF_PI + sd * 0.4, rz = -0.6, c = "#fff4d8", m = "Neon", spot = "#fff4d8", soft = true }, lu - sd * 0.25, sv - 0.95)
 	end
 end
 

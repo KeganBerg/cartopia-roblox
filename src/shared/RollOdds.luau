@@ -139,6 +139,7 @@ RollOdds.AURA_NAMES = {
 	kingscrown = "Crown",
 	owleyes = "Owl Eyes",
 	scrapsparks = "Scrap Sparks",
+	stormeye = "Eye of the Storm",
 	streakflame = "Streak Flame",
 	hellfire = "Hellfire",
 	toxic = "Toxic",
@@ -373,6 +374,9 @@ RollOdds.SECRET_AURAS = {
 	-- The Scrapyard Bowl's 50 derby wins (shared/DerbyRules.MILESTONES; Kegan approved 2026-12-25,
 	-- "Build it as shown": x1.3).
 	{ id = "scrapsparks", name = "Scrap Sparks", x = 0, color = "#ff8a1a", luck = 1.3, secret = true, cars = { "scrapsparks" } },
+	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES; Kegan approved 2026-12-25, "Build
+	-- it as planned": x1.3).
+	{ id = "stormeye", name = "Eye of the Storm", x = 0, color = "#7f9bb8", luck = 1.3, secret = true, cars = { "stormeye" } },
 	-- The Explorer's Book's, for every page (shared/ExplorerBook BOOK; Kegan's OK 2026-12-23: x2).
 	{ id = "wayfinder", name = "Wayfinder", x = 0, color = "#3fd0c9", luck = 2, secret = true, cars = { "wayfinder" } },
 } :: { any }

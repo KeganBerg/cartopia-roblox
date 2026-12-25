@@ -26,7 +26,7 @@ Business.STORE = "Business_v1"
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
 -- (part 2). items: the order tiles, as { id, emoji, name }.
-export type Item = { id: string, icon: string, name: string }
+export type Item = { id: string, icon: string, name: string, grill: boolean? } -- grill: cooked on the grill first (the diner's patty)
 export type Kind = {
 	id: string,
 	name: string,
@@ -43,6 +43,8 @@ export type Kind = {
 	shops: { string }?, -- the shop kinds it can take (shared/Interiors)
 	items: { Item },
 	most: number, -- the most items in one order
+	least: number?, -- its own shortest honest order (seconds), for a mini-game
+	slack: number?, -- seconds more of the whole tip than the usual
 	icon: string,
 	color: string,
 	dark: string,
@@ -87,7 +89,7 @@ Business.KINDS = {
 		shops = { "bagels", "juice", "tea" },
 		items = {
 			{ id = "coffee", icon = "☕", name = "Coffee" },
-			{ id = "boba", icon = "🧋", name = "Bubble Tea" },
+			{ id = "boba", icon = "🥤", name = "Bubble Tea" },
 			{ id = "croissant", icon = "🥐", name = "Croissant" },
 			{ id = "cookie", icon = "🍪", name = "Cookie" },
 		},
@@ -105,12 +107,16 @@ Business.KINDS = {
 		pay = 500,
 		xp = 60,
 		hourly = 15000,
-		stock = 30,
-		open = false,
+		stock = 20,
+		open = true,
 		place = "row",
-		items = {},
+		-- (One job a car: rub the dirt off, RINSE, hold DRY: client/BizWash. Its shortest honest
+		-- run and the extra seconds of whole tip that longer game needs.)
+		items = { { id = "wash", icon = "🧽", name = "Wash" } },
+		least = 4,
+		slack = 8,
 		most = 1,
-		icon = "🫧",
+		icon = "🧽",
 		color = "#29b6f6",
 		dark = "#0277bd",
 	},
@@ -124,10 +130,15 @@ Business.KINDS = {
 		xp = 25,
 		hourly = 18000,
 		stock = 40,
-		open = false,
+		open = true,
 		place = "shop",
 		shops = { "burgers", "deli", "ramen", "sushi", "bistro", "dimsum", "chowder" },
-		items = {},
+		items = {
+			{ id = "burger", icon = "🍔", name = "Burger", grill = true },
+			{ id = "chips", icon = "🍟", name = "Fries" },
+			{ id = "salad", icon = "🥗", name = "Salad" },
+			{ id = "shake", icon = "🥤", name = "Milkshake" },
+		},
 		most = 3,
 		icon = "🍔",
 		color = "#ef5350",
@@ -192,6 +203,31 @@ Business.RUSH_HOURS = { { 7, 9 }, { 12, 14 }, { 17, 19 } }
 Business.AWAY = 80 -- studs from your business ...
 Business.AWAY_FOR = 30 -- ... for this many seconds, and the shift closes itself
 
+-- Friends on shift (part 2): up to HELPERS other players join an open shift at the counter. Each
+-- order pays whoever served it; the owner gets HELP_BONUS of a helper's coins on top, from the game.
+-- More hands bring more customers: CREW[n] times as many with n working.
+Business.HELPERS = 2
+Business.HELP_BONUS = 0.1
+Business.CREW = { 1, 1.6, 2 }
+Business.HELP_REACH = 26 -- studs from the counter a helper must stand to join (and stays within AWAY)
+function Business.crew(n: number): number
+	return Business.CREW[math.clamp(n, 1, #Business.CREW)]
+end
+
+-- Visitor treats (part 2): anyone may buy a treat at an open business that isn't theirs. The owner
+-- is paid the same from the game, for up to TREATS_DAY a day; no coins pass between players.
+Business.TREAT = 250
+Business.TREATS_DAY = 20
+Business.TREAT_REACH = 30 -- studs from the counter to buy one
+-- What each business's treat is: its icon, what the card says, the effect and how long (seconds).
+Business.TREATS = {
+	cart = { icon = "🌭", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	cafe = { icon = "🥐", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	diner = { icon = "🍔", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
+} :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
+Business.SNACK = 1.1 -- sprint speed while a Snack lasts
+
 -- Is it a rush hour at this hour of the game's day (0 to 24)?
 function Business.rush(hour: number): boolean
 	for _, r in Business.RUSH_HOURS do
@@ -204,30 +240,50 @@ end
 
 -- The least time an order of n items can be served in (a screen can't serve faster than this),
 -- less 8% for each KITCHEN level.
-function Business.least(n: number, kitchen: number): number
-	return (0.6 + 0.35 * n) * (1 - 0.08 * math.clamp(kitchen, 0, 5))
+-- (A kind with its own `least`: its mini-game's shortest honest run, as at the car wash.)
+function Business.least(n: number, kitchen: number, kind: any?): number
+	local base = if kind and kind.least then kind.least else 0.6 + 0.35 * n
+	return base * (1 - 0.08 * math.clamp(kitchen, 0, 5))
 end
 
 -- How much of the tip an order earns, served `took` seconds after it was given.
-function Business.tipShare(took: number, n: number, kitchen: number, right: boolean): number
+-- (A kind's `slack`: seconds more of the whole tip, for a longer mini-game.)
+function Business.tipShare(took: number, n: number, kitchen: number, right: boolean, kind: any?): number
 	if not right then
 		return 0
 	end
-	local over = took - Business.least(n, kitchen)
-	if over <= Business.TIP_FULL then
+	local slack = if kind and kind.slack then kind.slack else 0
+	local over = took - Business.least(n, kitchen, kind)
+	if over <= Business.TIP_FULL + slack then
 		return 1
 	end
-	if over >= Business.TIP_NONE then
+	if over >= Business.TIP_NONE + slack then
 		return 0
 	end
-	return 1 - (over - Business.TIP_FULL) / (Business.TIP_NONE - Business.TIP_FULL)
+	return 1 - (over - Business.TIP_FULL - slack) / (Business.TIP_NONE - Business.TIP_FULL)
 end
 
 -- One order's pay: coins (base pay, +10% a MENU level, plus the tip) and XP.
-function Business.pay(kind: Kind, menu: number, share: number): (number, number)
-	local base = kind.pay * (1 + 0.1 * math.clamp(menu, 0, 5))
+function Business.pay(kind: Kind, menu: number, share: number, fresh: boolean?): (number, number)
+	local base = kind.pay * (1 + 0.1 * math.clamp(menu, 0, 5) + (if fresh then Business.FRESH_PAY else 0))
 	local coins = math.floor(base * (1 + Business.TIP * math.clamp(share, 0, 1)) + 0.5)
 	return coins, kind.xp
+end
+
+-- ---- Stock (part 2) ------------------------------------------------------------------------------
+-- Every order uses one unit; with none left no one new comes in. A full load: kind.stock. Refill
+-- by a supply run (free: drive to the depot, load, drive back; + SUPPLY_XP and FRESH STOCK, +10% pay
+-- on the next FRESH orders) or a delivery (DELIVER_SHARE of what the load sells for, there in
+-- DELIVER_TIME seconds).
+Business.FRESH = 20
+Business.FRESH_PAY = 0.1
+Business.SUPPLY_XP = 25
+Business.DELIVER_SHARE = 0.15
+Business.DELIVER_TIME = 90
+Business.LOW = 0.2 -- the stock bar turns red under this share of a load
+
+function Business.deliverCost(kind: Kind): number
+	return math.floor(kind.stock * kind.pay * Business.DELIVER_SHARE + 0.5)
 end
 
 -- An order's stars for the record (5 quick and right, down to 1 wrong).
@@ -287,16 +343,41 @@ function Business.gap(kind: Kind, decor: number, stars: number, rush: boolean): 
 end
 
 -- An order: 1 to `most` items, picked from the kind's tiles (dice: () -> 0..1).
+-- A kind with a grill item (the diner): every order is one off the grill and 1 to most - 1 sides.
 function Business.order(kind: Kind, dice: () -> number): { string }
-	local n = 1 + math.floor(dice() * kind.most)
-	n = math.clamp(n, 1, kind.most)
+	local grill, sides = nil, {}
+	for _, it in kind.items do
+		if it.grill then
+			grill = grill or it
+		else
+			table.insert(sides, it)
+		end
+	end
 	local out = {}
-	for _ = 1, n do
-		local it = kind.items[1 + math.floor(dice() * #kind.items) % #kind.items]
-		table.insert(out, it.id)
+	if grill and #sides > 0 then
+		table.insert(out, grill.id)
+		local n = math.clamp(1 + math.floor(dice() * (kind.most - 1)), 1, kind.most - 1)
+		for _ = 1, n do
+			table.insert(out, sides[1 + math.floor(dice() * #sides) % #sides].id)
+		end
+	else
+		local n = math.clamp(1 + math.floor(dice() * kind.most), 1, kind.most)
+		for _ = 1, n do
+			table.insert(out, kind.items[1 + math.floor(dice() * #kind.items) % #kind.items].id)
+		end
 	end
 	table.sort(out)
 	return out
+end
+
+-- The grill's timing bar (client/Business: the diner's patty): it fills over GRILL_TIME seconds and
+-- the patty's done when tapped with the bar in GRILL_GREEN (shares of the bar). Off the green it's
+-- served anyway but the tip's lost (the server only hears whether it was done).
+Business.GRILL_TIME = 2.4
+Business.GRILL_GREEN = { 0.62, 0.86 }
+function Business.grillDone(t: number): boolean
+	local f = t / Business.GRILL_TIME
+	return f >= Business.GRILL_GREEN[1] and f <= Business.GRILL_GREEN[2]
 end
 
 -- Do these picks match the order (the same items, any order)?
@@ -416,15 +497,24 @@ export type Shop = {
 	served: number,
 	taken: number,
 	named: boolean, -- given its name yet (the first is free)
+	stock: number, -- orders left in the load
+	fresh: number, -- FRESH STOCK orders left (+10% pay)
+	due: number?, -- when an ordered delivery arrives (seconds)
 }
-export type Record = { owned: { [string]: Shop }, served: number, taken: number }
+export type Record = {
+	owned: { [string]: Shop },
+	served: number,
+	taken: number,
+	treatDay: number?, -- the day (since 1970) visitors' treats were last counted for
+	treats: number?, -- visitors' treats paid for that day
+}
 
 function Business.fresh(): Record
 	return { owned = {}, served = 0, taken = 0 }
 end
 
 function Business.newShop(kind: Kind, player: string, now: number): Shop
-	return { name = Business.defaultName(kind, player), color = 1, kitchen = 0, menu = 0, decor = 0, manager = false, till = now, recent = "", served = 0, taken = 0, named = false }
+	return { name = Business.defaultName(kind, player), color = 1, kitchen = 0, menu = 0, decor = 0, manager = false, till = now, recent = "", served = 0, taken = 0, named = false, stock = kind.stock, fresh = 0, due = nil }
 end
 
 local function num(x: any, lo: number, hi: number, def: number): number
@@ -442,6 +532,10 @@ function Business.decode(raw: any, now: number): Record
 	end
 	r.served = num(raw.served, 0, 1e12, 0)
 	r.taken = num(raw.taken, 0, 1e15, 0)
+	if type(raw.treatDay) == "number" then
+		r.treatDay = math.floor(raw.treatDay)
+		r.treats = num(raw.treats, 0, Business.TREATS_DAY, 0)
+	end
 	if type(raw.owned) == "table" then
 		for id, s in raw.owned do
 			local kind = Business.kind(id)
@@ -458,6 +552,10 @@ function Business.decode(raw: any, now: number): Record
 					served = num(s.served, 0, 1e12, 0),
 					taken = num(s.taken, 0, 1e15, 0),
 					named = s.named == true,
+					-- (Shops bought before stock came in start with a full load.)
+					stock = num(s.stock, 0, kind.stock, kind.stock),
+					fresh = num(s.fresh, 0, Business.FRESH, 0),
+					due = if type(s.due) == "number" then s.due else nil,
 				}
 			end
 		end

@@ -526,6 +526,9 @@ end
 local rae: any = nil
 local raePrompt: ProximityPrompt? = nil
 local screens: { [Model]: { a: TextLabel, b: TextLabel, c: TextLabel } } = setmetatable({}, { __mode = "k" }) :: any
+-- The CLOSEST PROBE board's rows (name, distance, rating) and the empty-week line, per model.
+type ProbeRow = { frame: Frame, rank: TextLabel, name: TextLabel, ef: TextLabel, d: TextLabel }
+local probeScreens: { [Model]: { rows: { ProbeRow }, empty: TextLabel, last: string? } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function label(parent: Instance, y0: number, h: number, size: number): TextLabel
 	local l = Instance.new("TextLabel")
@@ -568,6 +571,96 @@ local function dressBoard(model: Model)
 	local c = label(gui, 0.78, 0.2, px * 0.2)
 	gui.Parent = screen
 	screens[model] = { a = a, b = b, c = c }
+	-- The CLOSEST PROBE board beside the drive: up to BOARD_TOP rows.
+	local ps = model:FindFirstChild("ProbeScreen") :: BasePart?
+	if ps then
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 24
+		g.LightInfluence = 0
+		g.Brightness = 1.6
+		local n = Rules.BOARD_TOP
+		local rowH = 1 / n
+		local tall = ps.Size.Y * 24 * rowH
+		local rows: { ProbeRow } = {}
+		for i = 1, n do
+			local f = Instance.new("Frame")
+			f.BackgroundTransparency = if i % 2 == 0 then 0.9 else 1
+			f.BackgroundColor3 = Color3.new(1, 1, 1)
+			f.BorderSizePixel = 0
+			f.Position = UDim2.fromScale(0, (i - 1) * rowH)
+			f.Size = UDim2.fromScale(1, rowH)
+			f.Visible = false
+			f.Parent = g
+			local function cell(x: number, w: number, align: Enum.TextXAlignment, color: Color3): TextLabel
+				local l = Instance.new("TextLabel")
+				l.BackgroundTransparency = 1
+				l.Position = UDim2.fromScale(x, 0.1)
+				l.Size = UDim2.fromScale(w, 0.8)
+				l.TextScaled = true
+				l.TextXAlignment = align
+				l.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+				l.TextColor3 = color
+				l.Text = ""
+				local st = Instance.new("UIStroke")
+				st.Thickness = SignText.outline(tall * 0.8, 4)
+				st.Color = Color3.fromHex("#0d1b2a")
+				st.Parent = l
+				l.Parent = f
+				return l
+			end
+			local medal = if i == 1 then "#ffd23f" elseif i == 2 then "#d7dee6" elseif i == 3 then "#e39a5a" else "#9fb2c8"
+			rows[i] = {
+				frame = f,
+				rank = cell(0.03, 0.08, Enum.TextXAlignment.Center, Color3.fromHex(medal)),
+				name = cell(0.13, 0.5, Enum.TextXAlignment.Left, Color3.new(1, 1, 1)),
+				ef = cell(0.6, 0.12, Enum.TextXAlignment.Center, Color3.new(1, 1, 1)),
+				d = cell(0.73, 0.24, Enum.TextXAlignment.Right, Color3.fromHex("#7fe0a8")),
+			}
+			rows[i].rank.Text = tostring(i)
+		end
+		local empty = label(g, 0.3, 0.4, ps.Size.Y * 24 * 0.4)
+		empty.Text = "No hits yet this week"
+		g.Parent = ps
+		probeScreens[model] = { rows = rows, empty = empty }
+	end
+end
+
+-- The CLOSEST PROBE board: this week's rows from the server (server/Storms puts them on the remotes
+-- folder as JSON once a minute).
+local function writeProbeBoards()
+	local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia")
+	local raw = rem and rem:GetAttribute(Rules.BOARD_ATTR)
+	local text = if type(raw) == "string" then raw else "[]"
+	for model, b in probeScreens do
+		if not model.Parent then
+			probeScreens[model] = nil
+			continue
+		end
+		if b.last == text then
+			continue
+		end
+		b.last = text
+		local ok, list = pcall(function()
+			return game:GetService("HttpService"):JSONDecode(text)
+		end)
+		if not ok or type(list) ~= "table" then
+			list = {}
+		end
+		for i, row in b.rows do
+			local e = list[i]
+			row.frame.Visible = type(e) == "table"
+			if type(e) == "table" then
+				local rating = Rules.RATINGS[math.clamp(tonumber(e.ef) or 0, 0, 5) + 1]
+				row.name.Text = tostring(e.n or "Chaser")
+				row.ef.Text = rating.name
+				row.ef.TextColor3 = Color3.fromHex(rating.color)
+				row.d.Text = string.format("%.1f studs", tonumber(e.d) or 0)
+			end
+		end
+		b.empty.Visible = #list == 0
+	end
 end
 
 local function writeBoards(t: number)
@@ -654,6 +747,7 @@ function Storms.start()
 			if clock - lastBoard > 0.5 then
 				lastBoard = clock
 				pcall(writeBoards, t)
+				pcall(writeProbeBoards)
 			end
 		end)
 	end)

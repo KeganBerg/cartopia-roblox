@@ -7,6 +7,7 @@
 -- photos and core punches exactly once, never in a race or from too far, with a store that fails.
 
 local Rules = require("../src/shared/Storms")
+local RollOdds = require("../src/shared/RollOdds")
 local StormCenter = require("../src/shared/StormCenter")
 local Landscape = require("../src/shared/Landscape")
 local Places = require("../src/shared/Places")
@@ -257,7 +258,7 @@ return function(test)
 	end)
 
 	test("storms: a record survives its attribute and a new storm starts fresh", function()
-		local r = Rules.clean({ hits = 4, directs = 1, cores = 2, photos = 3, seen = 5, kit = 3, hello = true, storm = 9, used = 2, photo = 3, core = true })
+		local r = Rules.clean({ hits = 4, directs = 1, cores = 2, photos = 3, seen = 5, kit = 3, hello = true, storm = 9, used = 2, photo = 3, core = true, ms = 5 })
 		local back = Rules.decode(Rules.encode(r))
 		for k, v in r do
 			assert(back[k] == v, k)
@@ -470,4 +471,119 @@ return function(test)
 		local r2, why2 = t2.server:probe(1)
 		assert(not r2 and why2 == "not loaded")
 	end)
+
+	test("milestones: Kegan's four, reached once each, in order", function()
+		local by = {}
+		for _, m in Rules.MILESTONES do
+			by[m.key] = m
+		end
+		assert(by.chaser.hits == 10 and by.chaser.title == "Storm Chaser" and by.chaser.gems == 50)
+		assert(by.witness.seenAll and by.witness.title == "EF5 Witness" and by.witness.gems == 100)
+		assert(by.eye.cores == 25 and by.eye.aura == "stormeye" and by.eye.gems == 250)
+		assert(by.legend.hits == 100 and by.legend.title == "Tornado Legend" and by.legend.gems == 500 and by.legend.car == "doppler")
+		local aura = RollOdds.tierOf("stormeye", "auras")
+		assert(aura and aura.secret and aura.luck == 1.3 and RollOdds.AURA_NAMES.stormeye == "Eye of the Storm", "Eye of the Storm x1.3")
+		local r = Rules.clean({ hits = 9, cores = 24, seen = 31 })
+		assert(#Rules.due(r) == 0)
+		r.hits = 10
+		local due = Rules.due(r)
+		assert(#due == 1 and Rules.MILESTONES[due[1]].key == "chaser")
+		r.ms = 1
+		r.seen = Rules.ALL_SEEN
+		r.cores = 25
+		r.hits = 100
+		local have, need = Rules.goal(r, by.witness)
+		assert(have == 6 and need == 6)
+		assert(#Rules.due(r) == 3)
+		r.ms = 15
+		assert(#Rules.due(r) == 0)
+	end)
+
+	test("server: the 10th hit gives STORM CHASER and 50 gems once, after the hit's card", function()
+		local t = make()
+		local titles, auras, cars = {}, {}, {}
+		t.server.mods.title = function(_, title)
+			table.insert(titles, title)
+		end
+		t.server.mods.aura = function(_, id)
+			table.insert(auras, id)
+			return true
+		end
+		t.server.mods.car = function(_, id)
+			table.insert(cars, id)
+			return true
+		end
+		t.store.u_1 = { hits = 9 }
+		t.server:load(1)
+		local i = FIRST + 7
+		local s, tt = downAt(i)
+		t.now = tt
+		local x, z = Rules.pathAt(s, Rules.progress(s, tt + 20))
+		t.pos = V(x, 0, z)
+		local r = t.server:probe(1)
+		t.now = r.at + 0.1
+		t.run()
+		assert(#titles == 1 and titles[1] == "Storm Chaser", "title")
+		assert(#t.paid == 2 and t.paid[2].gems == 50 and t.paid[2].coins == 0, "50 gems")
+		assert(t.told[1].kind == "probe" and t.told[2].kind == "milestone" and t.told[2].key == "chaser", "cards in order")
+		assert(bit32.band(t.server:record(1).ms, 1) ~= 0)
+		-- The next hit gives nothing more.
+		t.server.last[1] = nil
+		local r2 = t.server:probe(1)
+		t.now = r2.at + 0.1
+		t.run()
+		assert(#titles == 1 and #t.paid == 3)
+		assert(#auras == 0 and #cars == 0)
+	end)
+
+	test("server: catch-up hands over a milestone's title, aura and car it couldn't give", function()
+		local t = make()
+		local titles, auras, cars = {}, {}, {}
+		t.server.mods.title = function(_, title)
+			table.insert(titles, title)
+		end
+		t.server.mods.aura = function(_, id)
+			table.insert(auras, id)
+			return true
+		end
+		t.server.mods.hasAura = function()
+			return false
+		end
+		t.server.mods.car = function(_, id)
+			table.insert(cars, id)
+			return true
+		end
+		t.store.u_1 = { hits = 100, cores = 25, ms = 13 }
+		t.server:load(1)
+		t.server:catchup(1, function(title)
+			return title == "Storm Chaser"
+		end)
+		assert(#titles == 1 and titles[1] == "Tornado Legend")
+		assert(#auras == 1 and auras[1] == "stormeye")
+		assert(#cars == 1 and cars[1] == "doppler")
+	end)
+
+	test("server: the Closest Probe board keeps each player's closest hit this week", function()
+		local t = make()
+		local week = "w1"
+		t.server.mods.week = function()
+			return week
+		end
+		t.server.mods.name = function(id)
+			return `P{id}`
+		end
+		t.server:brag(1, 12.34, 2)
+		t.server:brag(2, 3.06, 4)
+		t.server:brag(1, 20, 1) -- worse: kept at 12.3
+		local rows = t.server:closest()
+		assert(#rows == 2 and rows[1].id == 2 and rows[1].d == 3.1 and rows[1].ef == 4)
+		assert(rows[2].d == 12.3 and rows[2].name == "P1")
+		for k = 3, 10 do
+			t.server:brag(k, 30 + k, 0)
+		end
+		assert(#t.server:closest() == Rules.BOARD_TOP)
+		week = "w2"
+		assert(#t.server:closest() == 0, "a new week starts empty")
+	end)
+
 end

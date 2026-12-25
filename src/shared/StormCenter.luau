@@ -48,6 +48,9 @@ StormCenter.LAB = { u = -18, v = 18, w = 40, d = 20, h = 14, rise = 6, door = { 
 StormCenter.TOWER = { u = 27, v = 16 } -- the radar tower
 StormCenter.MAST = { u = 37, v = -10 } -- the weather mast
 StormCenter.BOARD = { u = 26, v = -23, w = 18, h = 9, y = 9 } -- the NEXT TORNADO board (its screen's middle)
+-- The weekly CLOSEST PROBE board (shared/Storms.BOARD_TOP rows; client/Storms writes them), by the
+-- drive, facing it (-u): u, v its screen's middle, w along v.
+StormCenter.PROBE_BOARD = { u = 13, v = -14, w = 14, h = 9, y = 8 }
 StormCenter.VANS = { { u = -36, v = -12 }, { u = -24, v = -12 } }
 StormCenter.ENTRY = { u = 0, w = 20 } -- the drive in from the road
 
@@ -601,6 +604,34 @@ function StormCenter.pieces(season: string?, ground: ((u: number, v: number) -> 
 	-- Little hazard stripes along its foot.
 	for k = 0, 8 do
 		add(out, "Hazard", "Block", B.u - B.w / 2 + 1 + k * 2, T + B.y - B.h / 2 - 0.55, B.v - 0.2, 1, 0.5, 0.08, if k % 2 == 0 then "#f2c230" else INK, { m = "SmoothPlastic" })
+	end
+
+	-- ---- The CLOSEST PROBE board by the drive, facing it ----
+	-- (Built facing -v as the NEXT TORNADO board, then turned a quarter round to face -u.)
+	do
+		local P = StormCenter.PROBE_BOARD
+		local tmp: { Piece } = {}
+		for _, s in { -1, 1 } do
+			add(tmp, "BoardPost", "Block", s * (P.w / 2 - 1.5), T + (P.y - P.h / 2) / 2 + 0.5, 0.5, 0.7, P.y - P.h / 2 + 0.6, 0.7, STEEL_DARK, { m = "Metal", solid = true })
+			add(tmp, "PostFoot", "Block", s * (P.w / 2 - 1.5), T + 0.3, 0.5, 1.6, 0.6, 1.6, CONCRETE, { m = "Concrete" })
+		end
+		add(tmp, "BoardBack", "Block", 0, T + P.y, 0.3, P.w + 1, P.h + 1.6, 0.6, INK, { m = "SmoothPlastic", solid = true, lod = "both" })
+		add(tmp, "BoardFrame", "Block", 0, T + P.y, -0.05, P.w + 1.2, P.h + 1.8, 0.2, ORANGE, { m = "SmoothPlastic" })
+		add(tmp, "BoardHead", "Block", 0, T + P.y + P.h / 2 - 0.2, -0.18, P.w, 1.7, 0.08, INK, { m = "SmoothPlastic", text = "CLOSEST PROBE", tc = "#ffd27a", pad = 0.08 })
+		-- The week's rows (client/Storms writes them on it: a part of its own name).
+		add(tmp, "ProbeScreen", "Block", 0, T + P.y - 0.9, -0.17, P.w, P.h - 1.9, 0.06, "#0e1a24", { m = "SmoothPlastic" })
+		-- A probe pod painted on the back, yellow and black, so the board reads from the lot too.
+		add(tmp, "BackBand", "Block", 0, T + P.y, 0.63, P.w - 2, 1.2, 0.06, "#f2c230", { m = "SmoothPlastic" })
+		for k = 0, 6 do
+			add(tmp, "Hazard", "Block", -P.w / 2 + 1 + k * 2, T + P.y - P.h / 2 - 0.55, -0.2, 1, 0.5, 0.08, if k % 2 == 0 then "#f2c230" else INK, { m = "SmoothPlastic" })
+		end
+		-- Turned: the board's across (x) runs along v, its front (-z) faces -u.
+		for _, p in tmp do
+			local a, n = p.u, p.v
+			p.u, p.v = P.u + n, P.v - a
+			p.ry = math.pi / 2
+			table.insert(out, p)
+		end
 	end
 
 	-- ---- The road sign at the drive (both sides) ----

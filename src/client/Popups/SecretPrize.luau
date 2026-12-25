@@ -57,6 +57,7 @@ SecretPrize.EMOJI = {
 	kingscrown = "👑",
 	owleyes = "🦉",
 	scrapsparks = "✨",
+	stormeye = "🌀",
 } :: { [string]: string }
 
 -- The aura's orb: a disc in its colours whose light turns, its picture (or emoji) in the middle.
