@@ -29,8 +29,9 @@ return function(test)
 			-- At the edge, down where the far land carries on.
 			local ex, ez = dx / m * (Landscape.REACH - 1), dz / m * (Landscape.REACH - 1)
 			local e = Landscape.sample(ex, ez)
-			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.)
-			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END then
+			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.
+			-- So too by the +x/+z corner, into the Sundown Badlands' high ground, shared/Desert.)
+			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END then
 				assert(e.h < 2 and e.h > -20, `edge at {ex},{ez} is {e.h}`)
 			end
 		end

@@ -39,6 +39,7 @@ local IslandJungle = require(Shared:WaitForChild("IslandJungle")) :: any
 local IslandCover = require(Shared:WaitForChild("IslandCover")) :: any
 local IslandSites = require(Shared:WaitForChild("IslandSites")) :: any
 local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
+local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
@@ -660,7 +661,9 @@ function Farmland.start()
 		-- (shared/IslandJungle), the airstrip and seaplane jetty (shared/IslandSites) and the open land's shrubs, agaves, young palms and boulders (shared/IslandCover), the races' start arches and
 		-- best-time boards (shared/IslandRaces), the Island Rentals stand (shared/IslandRentals) and the
 		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots() } do
+		-- Then the Sundown Badlands: Cactus Junction (shared/DesertTown: the gas station, the Rusty Spur,
+		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON) } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
