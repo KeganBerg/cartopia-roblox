@@ -1827,24 +1827,26 @@ local function shineOn(car: Model)
 	shining[car] = true
 	local box, size = car:GetBoundingBox()
 	local rel = body.CFrame:ToObjectSpace(box)
-	for k, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+	-- (Six along the roof's edges, locked to the car so they ride with it.)
+	for k, c in { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } } do
 		local a = Instance.new("Attachment")
 		a.Name = SHINE
-		a.CFrame = rel * CFrame.new(c[1] * size.X * 0.32, size.Y * 0.15, c[2] * size.Z * 0.32)
+		a.CFrame = rel * CFrame.new(c[1] * size.X * 0.4, size.Y * 0.3, c[2] * size.Z * 0.38)
 		local e = Instance.new("ParticleEmitter")
 		e.Name = `Sparkle{k}`
 		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		e.Color = ColorSequence.new(Color3.fromHex("#fffbe8"), Color3.fromHex("#bfe9ff"))
-		e.LightEmission = 0.6
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.25), NumberSequenceKeypoint.new(1, 1) })
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.4, 0.55), NumberSequenceKeypoint.new(1, 0.1) })
-		e.Lifetime = NumberRange.new(0.8, 1.4)
-		e.Rate = 3
-		e.Speed = NumberRange.new(0.4, 1.2)
+		e.LightEmission = 0.8
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.35, 1.3), NumberSequenceKeypoint.new(1, 0.3) })
+		e.Lifetime = NumberRange.new(0.9, 1.5)
+		e.Rate = 6
+		e.Speed = NumberRange.new(0.6, 1.8)
 		e.SpreadAngle = Vector2.new(180, 180)
 		e.Rotation = NumberRange.new(0, 360)
-		e.RotSpeed = NumberRange.new(-40, 40)
+		e.RotSpeed = NumberRange.new(-60, 60)
 		e.Drag = 1.5
+		e.LockedToPart = true
 		e.Parent = a
 		a.Parent = body
 	end

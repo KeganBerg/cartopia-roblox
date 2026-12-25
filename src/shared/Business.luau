@@ -89,7 +89,7 @@ Business.KINDS = {
 		shops = { "bagels", "juice", "tea" },
 		items = {
 			{ id = "coffee", icon = "☕", name = "Coffee" },
-			{ id = "boba", icon = "🧋", name = "Bubble Tea" },
+			{ id = "boba", icon = "🥤", name = "Bubble Tea" },
 			{ id = "croissant", icon = "🥐", name = "Croissant" },
 			{ id = "cookie", icon = "🍪", name = "Cookie" },
 		},
@@ -112,11 +112,11 @@ Business.KINDS = {
 		place = "row",
 		-- (One job a car: rub the dirt off, RINSE, hold DRY: client/BizWash. Its shortest honest
 		-- run and the extra seconds of whole tip that longer game needs.)
-		items = { { id = "wash", icon = "🫧", name = "Wash" } },
+		items = { { id = "wash", icon = "🧽", name = "Wash" } },
 		least = 4,
 		slack = 8,
 		most = 1,
-		icon = "🫧",
+		icon = "🧽",
 		color = "#29b6f6",
 		dark = "#0277bd",
 	},
