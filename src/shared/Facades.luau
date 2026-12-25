@@ -75,7 +75,9 @@ Facades.STYLES = {
 } :: { Style }
 
 -- Rooms by day, through the glass.
-local ROOMS = { "#1f2a33", "#26303a", "#2e2a26", "#1c2630", "#33302b", "#232b2e" }
+-- (A touch lighter and warmer since the rooms got depth: behind the blue glass the old ones read as
+-- near-black blue-grey holes by day in Studio.)
+local ROOMS = { "#2f353b", "#373c42", "#3d3731", "#2d343a", "#403a33", "#33393c" }
 local BLINDS = { "#ece7dc", "#dcdfe1", "#e9dfc9" }
 local CURTAINS = { "#8e3b46", "#3e5c76", "#c9a66b", "#6b7f5a", "#efe6d2", "#7a5c8e", "#b8b2a6" }
 
@@ -396,9 +398,11 @@ function Facades.furnish(f: Face, ci: number, cj: number, low: boolean?): { Piec
 					add("ChairBack", mid - 1.4, 2.4, BACK + 2.1, 1.2, 1.8, 0.25, pick(SEAT, h1))
 					add("ChairBack", mid + 1.4, 2.4, BACK + 2.1, 1.2, 1.8, 0.25, pick(SEAT, h1))
 				else
-					-- A whiteboard on the back wall, a lamp's glow on it at night.
-					add("Whiteboard", mid, 4.2, BACK + 0.05, 3.8, 2.3, 0.1, "#f2f3f0", "#fff6e0")
+					-- A framed whiteboard on the back wall over a low cabinet. (Off-white in a grey
+					-- aluminium frame: a bare bright panel read as a hole in the wall.)
 					add("Credenza", mid, 0.9, BACK + 0.5, 3.4, 1.8, 0.9, pick(WOOD, h2))
+					add("BoardFrame", mid, 4.2, BACK + 0.05, 4.0, 2.5, 0.1, "#8d949a", nil, "Metal")
+					add("Whiteboard", mid, 4.2, BACK + 0.11, 3.6, 2.1, 0.06, "#cfd3d1")
 				end
 			else
 				if h1 < 0.3 then
