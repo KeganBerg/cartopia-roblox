@@ -769,6 +769,15 @@ local function tick(dt: number)
 		end
 		return
 	elseif state.phase == "lights" then
+		-- (The Scrap Crew on their spots, for every screen to draw while the lights count down.)
+		local poses = {}
+		for _, id in state.order do
+			local c = state.cars[id]
+			if c and not c.player then
+				table.insert(poses, { id, math.floor(c.x * 10) / 10, math.floor(c.z * 10) / 10, math.floor(c.yaw * 1000) / 1000, 0 })
+			end
+		end
+		poseEvent:FireAllClients(t, poses)
 		if t >= state.untilAt then
 			go()
 		end
