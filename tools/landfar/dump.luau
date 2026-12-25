@@ -10,6 +10,7 @@
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Desert = require("../../src/shared/Desert")
+local GroundBlend = require("../../src/shared/GroundBlend")
 local Metro = require("../../src/shared/Metro")
 local FarmProps = require("../../src/shared/FarmProps")
 local Tunnel = require("./tunnel")
@@ -327,7 +328,7 @@ do
 					local pz = z + (b - 1) * DSTEP / 3
 					local ps = at(px, pz)
 					low = math.min(low, ps.h)
-					local mat = if Desert.inside(px, pz) then Desert.material(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
+					local mat = if Desert.inside(px, pz) then GroundBlend.desert(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
 					local c = COLOURS[mat] or meadow
 					sum[1] += c[1]
 					sum[2] += c[2]
