@@ -41,6 +41,8 @@ local W, H = 332, 132
 local PAD = 12
 local BTN = 30
 -- (The buttons' boxes: their raised faces sit their drop (3) above, so the faces centre on the badge.)
+local STAR, STAR_GAP = 16, 8
+local STARS_W = 5 * STAR
 local BTN_Y = 9 + (32 - BTN) // 2 + 3
 local INK = Color3.fromHex("#10131c")
 local GOLD = Color3.fromHex("#ffd23f")
@@ -259,14 +261,14 @@ local function build(root: Instance): Card
 	local shadow, face = Ui.shadowed({ Name = "JobCard", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), Visible = false, ZIndex = 20, Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
 	face.ClipsDescendants = true
 	-- The cab's checker band along the bottom edge.
-	local band = Ui.new("Frame", { Name = "Checker", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = YELLOW, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 21, Parent = face })
+	local band = Ui.new("Frame", { Name = "Checker", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = YELLOW, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 21, Parent = face })
 	for i = 0, 40 do
 		if i % 2 == 0 then
-			Ui.new("Frame", { Position = UDim2.fromOffset(i * 9, 0), Size = UDim2.fromOffset(9, 7), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 22, Parent = band })
+			Ui.new("Frame", { Position = UDim2.fromOffset(i * 9, 0), Size = UDim2.fromOffset(9, 5), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 22, Parent = band })
 		end
 	end
 	-- (A courier's: post-office red and white stripes, slanted.)
-	local stripes = Ui.new("Frame", { Name = "Stripes", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ClipsDescendants = true, Visible = false, ZIndex = 21, Parent = face })
+	local stripes = Ui.new("Frame", { Name = "Stripes", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ClipsDescendants = true, Visible = false, ZIndex = 21, Parent = face })
 	for i = 0, 24 do
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(i * 16, 3), Size = UDim2.fromOffset(8, 20), Rotation = 35, BackgroundColor3 = POST, BorderSizePixel = 0, ZIndex = 22, Parent = stripes })
 	end
@@ -288,13 +290,14 @@ local function build(root: Instance): Card
 	})
 	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, ZIndex = 23, Parent = meter }, { Ui.round() })
 	local fillGrad = Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#7dffb0"), Color3.fromHex("#22b45a")), Parent = fill })
-	local time = Ui.text({ Name = "Time", Text = "", TextSize = 16, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 1, 0), ZIndex = 24, Parent = meter })
+	local time = Ui.text({ Name = "Time", Text = "", TextSize = 16, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), ZIndex = 24, Parent = meter })
 	local stars = Ui.text({ Name = "Stars", Text = "", TextSize = 17, Body = true, Weight = "heavy", TextColor3 = GOLD, Stroke = 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -10, 1, 0), ZIndex = 24, Parent = meter })
 	-- The stars: five, gold when lit, slate when not (as the police chase's).
-	local starRow = Ui.new("Frame", { Name = "StarRow", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(5 * 17 + 10, 18), BackgroundColor3 = Color3.fromHex("#0b1226"), BackgroundTransparency = 0.15, ZIndex = 24, Parent = meter }, { Ui.round() })
+	-- (On the card between the meter and the pay, not over the meter: one thing per spot.)
+	local starRow = Ui.new("Frame", { Name = "StarRow", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(0, 94 + 12), Size = UDim2.fromOffset(STARS_W, 20), BackgroundTransparency = 1, ZIndex = 24, Parent = face })
 	local starLabels = {}
 	for i = 1, 5 do
-		starLabels[i] = Ui.text({ Name = `Star{i}`, Text = "★", TextSize = 17, Body = true, Weight = "heavy", TextColor3 = GOLD, Position = UDim2.fromOffset(5 + (i - 1) * 17, 0), Size = UDim2.fromOffset(17, 18), ZIndex = 25, Parent = starRow })
+		starLabels[i] = Ui.text({ Name = `Star{i}`, Text = "★", TextSize = 18, Body = true, Weight = "heavy", TextColor3 = GOLD, Stroke = 2, StrokeColor = INK, Position = UDim2.fromOffset((i - 1) * STAR, 0), Size = UDim2.fromOffset(STAR, 20), ZIndex = 25, Parent = starRow })
 	end
 	local pay, pface = Ui.shadowed({ Name = "Pay", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -PAD, 0, 94), Size = UDim2.fromOffset(payW, 24), ZIndex = 22, Parent = face }, { radius = 12, stroke = 2, drop = 2, color = Color3.fromHex("#2fae58") })
 	Ui.gradient("#3fc46a", "#23924a").Parent = pface
@@ -327,21 +330,35 @@ local function build(root: Instance): Card
 	}
 end
 
+-- The bottom row, left to right: the meter, the stars (when shown), the pay (when shown).
+local function relayout(c: Card)
+	local right = PAD
+	if c.pay.Visible then
+		right += c.pay.Size.X.Offset + STAR_GAP
+	end
+	if c.starRow.Visible then
+		c.starRow.Position = UDim2.new(1, -(right + STARS_W), 0, c.pay.Position.Y.Offset + 12)
+		right += STARS_W + STAR_GAP
+	end
+	c.meter.Size = UDim2.new(1, -(PAD + right), 0, 24)
+end
+
 -- Sets the pay chip's words and fits it to them.
 local function setPay(c: Card, text: string)
 	if c.payText.Text ~= text then
 		c.payText.Text = text
 		local w = math.clamp(Ui.textWidth(text, 16) + 22, 84, 150)
 		c.pay.Size = UDim2.fromOffset(w, 24)
-		c.meter.Size = UDim2.new(1, -(PAD * 2 + w + 8), 0, 24)
 	end
+	relayout(c)
 end
 
 -- The five stars lit to n (nil: hidden, the words label shows instead).
 local function setStars(c: Card, n: number?)
-	c.starRow.Visible = n ~= nil
-	-- (The words stop short of the stars; with none they have the whole meter.)
-	c.time.Size = if n then UDim2.new(1, -(10 + 5 * 17 + 10 + 3 + 6), 1, 0) else UDim2.new(1, -20, 1, 0)
+	if c.starRow.Visible ~= (n ~= nil) then
+		c.starRow.Visible = n ~= nil
+		relayout(c)
+	end
 	if n then
 		c.stars.Text = ""
 		for i, l in c.starLabels do
@@ -365,6 +382,7 @@ local function setTall(c: Card, tall: boolean)
 	c.say.TextYAlignment = Enum.TextYAlignment.Top
 	c.meter.Position = UDim2.fromOffset(PAD, 94 + extra)
 	c.pay.Position = UDim2.new(1, -PAD, 0, 94 + extra)
+	relayout(c)
 end
 
 -- Shows or hides the pay chip (the meter takes the whole row without it).
@@ -376,7 +394,7 @@ local function showPay(c: Card, on: boolean)
 			c.payText.Text = ""
 			setPay(c, text)
 		else
-			c.meter.Size = UDim2.new(1, -PAD * 2, 0, 24)
+			relayout(c)
 		end
 	end
 end
@@ -619,7 +637,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local made = #(j.done or {})
 			if j.phase == "pickup" then
 				local where = if t then t.name else "the pickup"
-				c.line.Text = if j.twist == "freight" then `⚓ Pick up at the harbour: {where}` elseif j.twist == "farm" then `🚜 Pick up at {where}` else `📍 Pick up at {where}`
+				c.line.Text = if j.twist == "freight" then `Pick up at the harbour: {where}` else `Pick up at {where}`
 				c.say.Text = if saying and now < sayUntil then saying else `{j.item or kind.name}: {kind.line}`
 				c.time.Text = if (j.streak or 0) > 0 then `🔥 {j.streak} in a row` else "Drive through the ring"
 				setStars(c, nil)
@@ -634,9 +652,9 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local starsNow = Jobs.stars(math.max(0, took), j.limit or 60, j.bumps or 0)
 			if j.any then
 				-- (The count goes on the line under it: both on one line ran past the card.)
-				c.line.Text = `📦 Next: {if t then t.name else "any drop"}`
+				c.line.Text = `Next: {if t then t.name else "any drop"}`
 			else
-				c.line.Text = `🏁 To {if t then t.name else "the door"}`
+				c.line.Text = `To {if t then t.name else "the door"}`
 			end
 			local heat = if j.twist == "food" then Courier.heat(math.max(0, took), j.limit or 60) else nil
 			if saying and now < sayUntil then
@@ -700,7 +718,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		c.name.Text = string.upper(r.name)
 		local dailyTag = if j.daily then "  2x" else ""
 		if j.phase == "pickup" then
-			c.line.Text = `📍 Pick up at {if t then t.name else "the kerb"}`
+			c.line.Text = `Pick up at {if t then t.name else "the kerb"}`
 			c.say.Text = if saying and now < sayUntil then saying elseif twist.id ~= "regular" then `{twist.name}: {twist.line}` else "Pull up in the yellow ring"
 			c.time.Text = if (j.streak or 0) > 0 then `🔥 {j.streak} in a row` else "Waiting for you"
 			setStars(c, nil)
@@ -718,9 +736,9 @@ function TaxiHud.make(root: Instance, ctx: any): any
 		if j.twist == "follow" then
 			c.line.Text = "👀 Follow that car! Don't lose it"
 		elseif j.twist == "group" then
-			c.line.Text = `{if last then "🏁" else "📍"} Stop {j.k} of {#j.to}: {if t then t.name else ""}`
+			c.line.Text = `Stop {j.k} of {#j.to}: {if t then t.name else ""}`
 		else
-			c.line.Text = `🏁 To {if t then t.name else "the stop"}`
+			c.line.Text = `To {if t then t.name else "the stop"}`
 		end
 		if saying and now < sayUntil then
 			c.say.Text = saying
