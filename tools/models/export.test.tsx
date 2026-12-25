@@ -1389,7 +1389,7 @@ it('exports every building and car', async () => {
     }
     const THREE = await import('three')
     type EdgeGrid = { step: number; x0: number; z0: number; nx: number; nz: number; h: (number | null)[]; c: number[]; lots: [number, number, number, number, number, number, number, number, number, number, number][]; look: Record<string, [string, string]> }
-    const d = JSON.parse(raw) as { step: number; x0: number; n: number; pure: Record<string, number>; h: (number | null)[]; c: number[]; lid?: [number, number, number, number, number, number][]; bare?: Record<string, number>; trees: [number, number, number, string, number][]; edge?: EdgeGrid }
+    const d = JSON.parse(raw) as { step: number; x0: number; n: number; pure: Record<string, number>; h: (number | null)[]; c: number[]; lid?: [number, number, number, number, number, number][]; bare?: Record<string, number>; trees: [number, number, number, string, number][]; edge?: EdgeGrid; desert?: Omit<EdgeGrid, 'lots' | 'look'> }
     // Each facet's colour snaps to the nearest of the land's pure colours or an even mix of two
     // (build.mjs keeps these exactly for this model), so a slope keeps to a few clean shades.
     const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]
@@ -1403,7 +1403,7 @@ it('exports every building and car', async () => {
       }
     }
     // (Mixes only of what meets on the land: a short list keeps the far copy to few parts.)
-    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground']]
+    const MIXES = [['Grass', 'Ground'], ['Grass', 'Rock'], ['Ground', 'Rock'], ['Rock', 'Snow'], ['Grass', 'Snow'], ['Ground', 'Snow'], ['Grass', 'Sand'], ['Sand', 'Water'], ['Grass', 'Asphalt'], ['Grass', 'Pavement'], ['Grass', 'LeafyGrass'], ['Ground', 'Mud'], ['Snow', 'Mud'], ['LeafyGrass', 'Ground'], ['Sand', 'Sandstone'], ['Sandstone', 'Limestone'], ['Sand', 'Limestone'], ['Sandstone', 'Rock'], ['Sandstone', 'Grass'], ['Sand', 'Asphalt']]
     for (const c of Object.values(d.pure)) addTone(rgb(c))
     for (const [a, b] of MIXES) {
       if (d.pure[a] !== undefined && d.pure[b] !== undefined) addTone(rgb(d.pure[a]).map((x, i) => (x + rgb(d.pure[b])[i]) / 2))
@@ -1515,6 +1515,30 @@ it('exports every building and car', async () => {
         quad([P(A, H, -D), P(-A, H, -D), P(-A, H + R, 0), P(A, H + R, 0)], roof)
         vert(...P(A, H, D), roof); vert(...P(A, H, -D), roof); vert(...P(A, H + R, 0), roof)
         vert(...P(-A, H, -D), roof); vert(...P(-A, H, D), roof); vert(...P(-A, H + R, 0), roof)
+      }
+    }
+    // The Sundown Badlands (shared/Desert, its own grid in the dump): the same, no buildings.
+    if (d.desert) {
+      const e = d.desert
+      const EN = e.nx + 1
+      for (let j = 0; j < e.nz; j++) {
+        for (let i = 0; i < e.nx; i++) {
+          const k = [j * EN + i, j * EN + i + 1, (j + 1) * EN + i, (j + 1) * EN + i + 1]
+          if (k.some((q) => e.h[q] === null)) continue
+          const at = (q: number) => [e.x0 + (q % EN) * e.step, (e.h[q] as number) - SINK, e.z0 + Math.floor(q / EN) * e.step] as const
+          const [a, b, c2, f] = k
+          const tris = Math.abs((e.h[a] as number) - (e.h[f] as number)) <= Math.abs((e.h[b] as number) - (e.h[c2] as number)) ? [[a, c2, f], [a, f, b]] : [[a, c2, b], [b, c2, f]]
+          for (const t of tris) {
+            let r = 0, g = 0, bl = 0
+            for (const q of t) {
+              r += (e.c[q] >> 16) & 255
+              g += (e.c[q] >> 8) & 255
+              bl += e.c[q] & 255
+            }
+            const avg = snap((Math.round(r / 3) << 16) | (Math.round(g / 3) << 8) | Math.round(bl / 3))
+            for (const q of t) vert(...at(q), avg)
+          }
+        }
       }
     }
     // The trees: a pine as a cone, an oak as a double cone (its canopy is bare in winter: left out),
@@ -1708,6 +1732,7 @@ it('exports every building and car', async () => {
         // SINK_EASE; trees and small things standing in it go too (they'd stand up through the
         // streets). Without this the hills (40-170 studs) stood up through the city.
         const cityArgs = process.env.RBX_CITY?.split(',').map(Number)
+        const desertArgs = process.env.RBX_DESERT?.split(',').map(Number)
         const SINK_EASE = 80 // web units (800 studs)
         const zonesOf = (x: number, z: number): { d: number; to: number }[] => {
           if (!cityArgs) return []
@@ -1721,7 +1746,16 @@ it('exports every building and car', async () => {
           // simplified far copy can't fold it up over the highway (a narrow trench here once showed
           // as a grey ridge across the road, 2026-12-14). The highway, on u = 0 out to Highvale,
           // is inside it.)
-          return [{ d: box(u0 - 40 - out, u1 + 40 + out, v0 - 40 - out, v1 + 40 + out), to: -3 }]
+          const zones = [{ d: box(u0 - 40 - out, u1 + 40 + out, v0 - 40 - out, v1 + 40 + out), to: -3 }]
+          // The Sundown Badlands (RBX_DESERT, from shared/Desert: its box past the +x/+z corner, in
+          // its own frame turned a quarter of a right angle, in studs): pressed down the same, under
+          // its floor and the high ground round it.
+          if (desertArgs) {
+            const [du0, du1, dv0, dv1] = desertArgs
+            const du = (X - Z) * Math.SQRT1_2, dv = (X + Z) * Math.SQRT1_2
+            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3 })
+          }
+          return zones
         }
         const sink = (x: number, z: number, y: number): number => {
           for (const s of zonesOf(x, z)) {

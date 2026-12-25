@@ -190,7 +190,7 @@ local function northernLights(t: number, n: number, w: any, walking: boolean)
 		auroraHour = extras.auroraHour(localDate())
 	end
 	local o = auroraHour * n * (if extras.skyPins:has("aurora") then 1 else extras.skyClear(w))
-	if DayNight.tropic then
+	if DayNight.tropic or DayNight.desert then
 		o = 0 -- (no northern lights over Mango Key or the ferry ride there: client/Island)
 	end
 	local pic = image(SkyImages.aurora, true)
@@ -646,7 +646,7 @@ local function seasonFliers(t: number, n: number, w: any, walking: boolean)
 		return
 	end
 	local fx = s.fx
-	local on = not (n > 0.5 or w.rain > 0.15 or DayNight.tropic) -- (none on Mango Key's always-summer)
+	local on = not (n > 0.5 or w.rain > 0.15 or DayNight.tropic or DayNight.desert) -- (none on Mango Key's or the desert's always-summer)
 	-- Sized to read from the town view; on foot leaves and petals shrink (snow stays a few dots).
 	if s.walking ~= walking then
 		s.walking = walking

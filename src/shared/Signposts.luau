@@ -136,11 +136,11 @@ function Signposts.all(): { Sign }
 	local HALF = Landscape.ROAD_HALF
 
 	-- Everything out past the mountains, straight on.
-	-- (A camp only on its own road's signs: Places.routes' road.)
+	-- (A camp only on its own road's signs: Places.routes' road. A far place only on its own turn's.)
 	local function ahead(k: number): { Row }
 		local rows: { Row } = {}
 		for _, r in routes do
-			if not r.camp or r.road == k then
+			if (not r.camp or r.road == k) and not r.far then
 				table.insert(rows, { icon = r.icon, text = r.name, arrow = 0 })
 			end
 		end
@@ -167,7 +167,7 @@ function Signposts.all(): { Sign }
 		local i = nearestOnLoop(last[1], last[2])
 		local rows: { Row } = {}
 		for _, r in routes do
-			if r.camp and r.road ~= k - Landscape.FARM_ROAD + 1 then
+			if (r.camp and r.road ~= k - Landscape.FARM_ROAD + 1) or r.far then
 				continue
 			end
 			local j = nearestOnLoop(r.entry[1], r.entry[2])

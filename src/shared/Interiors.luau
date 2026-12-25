@@ -71,6 +71,10 @@ Interiors.KINDS = {
 	souvenir = { label = "SOUVENIRS", awning = "#ec407a", floor = "#d9c7a5", wall = "#fdf1f5" },
 	tackle = { label = "BAIT AND TACKLE", awning = "#2e7d32", floor = "#9c8466", wall = "#eef3e6" },
 	post = { label = "POST OFFICE", awning = "#c62828", floor = "#d7ccc8", wall = "#f6efe3" },
+	-- (Cactus Junction's own, shared/DesertTown: placed there, never picked at random.)
+	gasshop = { label = "MINI MART", awning = "#c8372d", floor = "#d9d2c3", wall = "#f3ece0" },
+	diner = { label = "DINER", awning = "#c62828", floor = "#efe6d2", wall = "#fbefdc" },
+	general = { label = "GENERAL STORE", awning = "#2f5d34", floor = "#8d6e4f", wall = "#e8d6b6" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -95,7 +99,7 @@ table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
 table.insert(Interiors.ALL, "fish")
 table.insert(Interiors.ALL, "chowder")
-for _, k in { "surf", "rentals", "souvenir", "tackle", "post" } do
+for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general" } do
 	table.insert(Interiors.ALL, k)
 end
 
@@ -2851,6 +2855,262 @@ MORE.post = function(kit)
 	for k = 0, 1 do
 		pendant(kit, -W / 6 + k * W / 3, 12, "#c62828", 3)
 	end
+end
+
+-- ---- Cactus Junction's own (shared/DesertTown: placed there, never picked at random) -----------
+
+local CANDY = { "#e53935", "#fdd835", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#f4f1ea" }
+
+-- Last Chance Gas's mini mart: drinks coolers across the back, two snack aisles, the counter by
+-- the door with a hot dog roller and a slushie machine, a coffee station, a rack of maps.
+FIT.gasshop = function(kit)
+	local W, D = kit.W, kit.D
+	-- Coolers across the back wall, glass doors, bottles on their shelves.
+	local cw = math.min(W - 8, 20)
+	local n = math.max(2, math.floor(cw / 4))
+	for i = 0, n - 1 do
+		local a = -cw / 2 + (i + 0.5) * cw / n
+		cabinet(kit, a, cw / n, 8, 2.6, "#eceff1")
+		coolerShelves(kit, a, cw / n, 2.6, { 2.2, 4.2, 6.2 })
+		for _, y in { 2.2, 4.2, 6.2 } do
+			for k = 0, 2 do
+				kit:pole("Bottle", a - cw / n / 2 + 0.9 + k * (cw / n - 1.8) / 2, y, D - 2.2, 1.2, 0.5, CANDY[(i * 3 + k + math.floor(y)) % #CANDY + 1], "SmoothPlastic")
+			end
+		end
+		kit:box("CoolerDoor", a, 0.5, D - 0.6 - 2.6 - 0.05, cw / n - 0.3, 7, 0.1, "#cfe8ee", "Glass").t = 0.6
+		kit:box("CoolerHandle", a + cw / n / 2 - 0.7, 3.4, D - 3.4, 0.15, 2.2, 0.2, "#9e9e9e", "Metal")
+	end
+	board(kit, 0, 9.4, math.min(W - 8, 14), 1.9, "#c8372d", "ICE COLD")
+	-- Two snack aisles down the middle (gondolas: shelves both sides, bags and boxes on them).
+	for _, a in { -W / 4 - 1, W / 4 + 1 } do
+		kit:box("Gondola", a, 0, 15, 1.2, 5.6, 12, "#f4f4f4", "Metal", true)
+		for _, s in { -1, 1 } do
+			for lvl = 0, 2 do
+				local y = 0.6 + lvl * 1.8
+				kit:box("GondolaShelf", a + s * 1.1, y, 15, 1, 0.15, 12, "#d7dde2", "Metal")
+				-- (Each shelf its own goods, faced to the aisle: cans along the bottom, chip bags with
+				-- their crimped tops and labels in the middle, cereal-style boxes up top.)
+				local face = a + s * 1.6
+				for k = 0, 6 do
+					local col = CANDY[(k + lvl * 3 + (if s > 0 then 2 else 0)) % #CANDY + 1]
+					local b = 9.8 + k * 1.75
+					if lvl == 0 then
+						for _, e in { -0.38, 0.38 } do
+							kit:pole("SnackCan", a + s * 1.2, y + 0.15, b + e, 0.95, 0.62, col, "Metal")
+						end
+					elseif lvl == 1 then
+						local p = kit:box("SnackBag", a + s * 1.15, y + 0.15, b, 0.6, 1.25, 1.3, col, "SmoothPlastic")
+						p.ry = (k % 2) * 0.08
+						kit:box("SnackCrimp", a + s * 1.15, y + 1.4, b, 0.25, 0.12, 1.3, col, "SmoothPlastic")
+						kit:box("SnackLabel", face - s * 0.13, y + 0.5, b, 0.04, 0.55, 0.8, "#fff8e1", "SmoothPlastic")
+					else
+						kit:box("SnackBox", a + s * 1.15, y + 0.15, b, 0.7, 1.55, 1.2, col, "SmoothPlastic")
+						kit:box("SnackLabel", face - s * 0.08, y + 0.75, b, 0.04, 0.5, 0.9, "#fff8e1", "SmoothPlastic")
+						kit:box("SnackBand", face - s * 0.08, y + 0.3, b, 0.04, 0.2, 1.2, "#3e2723", "SmoothPlastic")
+					end
+				end
+			end
+		end
+		kit:box("GondolaTop", a, 5.6, 15, 1.4, 0.4, 12.2, "#c8372d", "SmoothPlastic")
+	end
+	-- The counter by the door on the right, the till facing the room.
+	counter(kit, W / 2 - 6, 6, 8, "#e9dcc4", "#c8372d")
+	-- A hot dog roller and a slushie machine on its other end.
+	kit:box("Roller", W / 2 - 8.6, 3.7, 5.8, 2, 0.6, 1.4, "#b0b6bc", "Metal")
+	for k = 0, 3 do
+		kit:rod("HotDog", W / 2 - 8.6, 4.4, 5.3 + k * 0.33, 1.6, 0.26, "#c0683a", "SmoothPlastic")
+	end
+	kit:box("SlushBase", W / 2 - 3.2, 3.7, 6.6, 2.6, 0.8, 1.4, "#424242", "Metal")
+	for _, e in { -0.65, 0.65 } do
+		kit:box("SlushTank", W / 2 - 3.2 + e, 4.5, 6.6, 1.1, 1.8, 1.2, if e < 0 then "#e53935" else "#1e88e5", "Glass").t = 0.25
+	end
+	-- The coffee station on the left wall: pots on warmers, cups stacked.
+	kit:box("CoffeeBar", -W / 2 + 1.8, 0, 7, 2.6, 3.4, 6, "#5d4037", "Wood", true)
+	kit:box("CoffeeTop", -W / 2 + 1.8, 3.4, 7, 2.8, 0.2, 6.2, "#e9dcc4", "Marble")
+	for k = 0, 1 do
+		kit:box("Warmer", -W / 2 + 1.8, 3.6, 5.6 + k * 1.8, 1.2, 0.2, 1.2, "#212121", "Metal")
+		kit:pole("CoffeePot", -W / 2 + 1.8, 3.8, 5.6 + k * 1.8, 1.1, 0.9, "#cfd8dc", "Glass").t = 0.3
+		kit:pole("CoffeeIn", -W / 2 + 1.8, 3.8, 5.6 + k * 1.8, 0.6, 0.8, "#3e2723")
+	end
+	kit:pole("Cups", -W / 2 + 1.8, 3.6, 9.2, 2, 0.8, "#fafafa", "SmoothPlastic")
+	poster(kit, -1, 7, 6.4, 5, 2.2, "#3e2723", "HOT COFFEE")
+end
+
+MORE.gasshop = function(kit)
+	local W, D = kit.W, kit.D
+	-- A rack of road maps by the door, a jerky jar on the counter, a mop bucket, a clock, lamps.
+	kit:box("MapRack", -W / 2 + 2, 0, 13, 1.4, 5, 2.6, "#8d6e63", "Wood", true)
+	for k = 0, 3 do
+		kit:box("RoadMap", -W / 2 + 2.75, 1 + k * 1.05, 13, 0.08, 0.9, 2, CANDY[(k * 2) % #CANDY + 1], "SmoothPlastic")
+	end
+	kit:pole("JerkyJar", W / 2 - 4.4, 3.7, 5.6, 1.3, 1, "#cfe8ee", "Glass").t = 0.3
+	kit:pole("Jerky", W / 2 - 4.4, 3.75, 5.6, 0.9, 0.8, "#6d3b22", "SmoothPlastic")
+	kit:pole("MopBucket", -W / 2 + 2, 0, D - 6, 1.4, 1.6, "#fdd835", "SmoothPlastic")
+	kit:rod("Mop", -W / 2 + 2.2, 3.4, D - 6, 4.6, 0.15, "#8d6e63", "Wood").rz = 1.3
+	kit:rod("Clock", 0, 12.2, D - 0.7, 0.2, 1.8, "#fafafa", "SmoothPlastic").ry = HALF_PI
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 13, "#c8372d", 2)
+	end
+end
+
+local DINER = { red = "#c62828", cream = "#fff3e0", chrome = "#cfd8dc", teal = "#26a69a" }
+
+-- The Rusty Spur: a chrome-edged counter with spinning stools, booths down the window side, the
+-- kitchen's pass window behind, a pie case, a jukebox, chequered floor squares.
+FIT.diner = function(kit)
+	local W, D = kit.W, kit.D
+	-- Chequered tiles over the floor's middle.
+	for i = -4, 3 do
+		for j = 0, 5 do
+			if (i + j) % 2 == 0 then
+				kit:box("FloorTile", i * 2.4 + 1.2, 0.08, 9 + j * 2.4, 2.4, 0.04, 2.4, "#212121", "SmoothPlastic")
+			end
+		end
+	end
+	-- The counter along the back, chrome-edged, stools in front of it.
+	local cl = math.min(W - 10, 26)
+	kit:box("Counter", 0, 0, D - 8, cl, 3.4, 2.4, DINER.red, "SmoothPlastic", true)
+	kit:box("CounterTop", 0, 3.4, D - 8, cl + 0.4, 0.3, 2.8, DINER.cream, "Marble")
+	kit:box("CounterTrim", 0, 3.2, D - 9.42, cl + 0.4, 0.25, 0.1, DINER.chrome, "Metal")
+	kit:box("CounterKick", 0, 0, D - 9.25, cl, 0.5, 0.1, DINER.chrome, "Metal")
+	local stools = math.floor(cl / 3)
+	for k = 0, stools - 1 do
+		local a = -cl / 2 + 1.5 + k * (cl - 3) / math.max(1, stools - 1)
+		kit:pole("StoolLeg", a, 0, D - 11, 2.4, 0.3, DINER.chrome, "Metal")
+		kit:pole("StoolSeat", a, 2.4, D - 11, 0.4, 1.5, DINER.red, "Leather")
+		kit:spot(a, D - 11, 0, 1, 2.8)
+	end
+	-- Plates and mugs on the counter.
+	for k = 0, 2 do
+		local a = -cl / 2 + 3 + k * 6
+		kit:pole("Plate", a, 3.7, D - 8.4, 0.1, 1.4, "#fafafa", "SmoothPlastic")
+		kit:pole("Mug", a + 1.1, 3.7, D - 8.4, 0.7, 0.5, "#fafafa", "SmoothPlastic")
+	end
+	-- The pie case at the counter's end: a glass dome over three pies on a stand.
+	kit:pole("PieStand", cl / 2 - 2, 3.7, D - 8, 0.3, 2.4, DINER.chrome, "Metal")
+	for k = 0, 2 do
+		kit:pole("Pie", cl / 2 - 2.6 + k * 0.6, 4 + k * 0.1, D - 8 + (k - 1) * 0.5, 0.35, 1, if k == 1 then "#7b1f2a" else "#d9a066", "SmoothPlastic")
+	end
+	kit:ball("PieDome", cl / 2 - 2, 4.1, D - 8, 2.2, "#e3f2fd", "Glass").t = 0.6
+	-- The kitchen pass in the back wall: a steel shelf, an order wheel, a bell.
+	kit:box("PassWall", 0, 4.6, D - 0.6, 10, 3, 0.4, "#9e9e9e", "Metal")
+	kit:box("PassShelf", 0, 4.45, D - 1.2, 10, 0.2, 1.2, DINER.chrome, "Metal")
+	kit:box("PassDark", 0, 4.8, D - 0.38, 9.6, 2.6, 0.06, "#263238", "SmoothPlastic")
+	kit:rod("OrderWheel", -3, 7.3, D - 1.2, 3, 0.2, DINER.chrome, "Metal")
+	for k = 0, 3 do
+		kit:box("OrderSlip", -4.2 + k * 0.8, 6.6, D - 1.25, 0.6, 1, 0.04, "#fff8e1", "SmoothPlastic")
+	end
+	kit:ball("Bell", 3, 4.95, D - 1.4, 0.6, "#c9a227", "Metal")
+	board(kit, 0, 9.6, math.min(W - 10, 16), 2.2, DINER.red, "PIE   COFFEE   CHILI")
+	-- Booths down both sides by the glass.
+	for _, side in { -1, 1 } do
+		for k = 0, 1 do
+			local b = 6 + k * 7
+			local a = side * (W / 2 - 3.4)
+			kit:box("BoothTable", a, 2.5, b, 3.8, 0.25, 3, DINER.cream, "SmoothPlastic", true)
+			kit:pole("BoothLeg", a, 0, b, 2.5, 0.4, DINER.chrome, "Metal")
+			kit:box("TableEdge", a, 2.45, b, 4, 0.12, 3.2, DINER.chrome, "Metal")
+			for _, s in { -1, 1 } do
+				kit:box("BoothSeat", a, 0, b + s * 2.6, 4.4, 1.8, 1.8, DINER.red, "Leather", true)
+				kit:box("BoothBack", a, 1.8, b + s * 3.3, 4.4, 2.8, 0.5, DINER.red, "Leather")
+				kit:box("BoothPiping", a, 4.55, b + s * 3.3, 4.5, 0.15, 0.6, DINER.cream, "Leather")
+				kit:spot(a, b + s * 2.6, 0, -s, 1.9)
+			end
+			kit:box("Napkins", a - 0.8, 2.75, b, 0.6, 0.7, 0.4, DINER.chrome, "Metal")
+			kit:pole("Ketchup", a + 0.8, 2.75, b, 0.9, 0.35, "#c62828", "SmoothPlastic")
+		end
+	end
+end
+
+MORE.diner = function(kit)
+	local W, D = kit.W, kit.D
+	-- A jukebox in the corner, glowing; a neon clock; a coat stand; pendant lamps over the counter.
+	local ja = -W / 2 + 2.4
+	kit:box("Jukebox", ja, 0, D - 3, 3, 5, 2, "#8d1e1e", "Wood", true)
+	kit:ball("JukeTop", ja, 5, D - 3, 3, "#ffb74d", "Neon").h = 1.6
+	kit:box("JukeGlass", ja, 2.6, D - 4.02, 2.2, 1.6, 0.06, "#ffe0b2", "Neon")
+	for k = 0, 2 do
+		kit:box("JukeStripe", ja - 1 + k, 0.4, D - 4.02, 0.2, 2, 0.06, CANDY[k + 1], "Neon")
+	end
+	kit:rod("NeonClock", W / 2 - 6, 12, D - 0.7, 0.2, 2.4, "#fafafa", "SmoothPlastic").ry = HALF_PI
+	kit:rod("ClockRing", W / 2 - 6, 12, D - 0.62, 0.1, 2.8, "#ff4081", "Neon").ry = HALF_PI
+	kit:pole("CoatStand", W / 2 - 2, 0, D - 3, 6, 0.3, "#3e2723", "Wood")
+	kit:ball("Hat", W / 2 - 2, 6.1, D - 3, 1.2, "#6d4c41", "Fabric")
+	for k = 0, 2 do
+		pendant(kit, -8 + k * 8, D - 8, DINER.red, 3.5)
+	end
+end
+
+local GOODS = { "#a1887f", "#8d6e63", "#c8a870", "#6d4c41", "#d7ccc8", "#795548" }
+
+-- Prickly Pete's: a general store of plank shelves, sacks and barrels, rope and lanterns, a saddle
+-- on a stand, pickaxes and a gold pan, the counter with candy jars and brass scales.
+FIT.general = function(kit)
+	local W, D = kit.W, kit.D
+	-- Plank shelves down both side walls: jars, tins and folded blankets.
+	shelves(kit, "left", 6, D - 4, 4, "#8d6e63", function(k2, a, y, b, i)
+		if i % 3 == 0 then
+			k2:box("Blanket", a, y, b, 1.4, 0.7, 1.1, CANDY[i % #CANDY + 1], "Fabric")
+		else
+			k2:pole("Tin", a, y, b, 0.9, 0.7, GOODS[i % #GOODS + 1], "Metal")
+		end
+	end, 1.3)
+	shelves(kit, "right", 12, D - 4, 4, "#8d6e63", function(k2, a, y, b, i)
+		k2:pole("Jar", a, y, b, 1.1, 0.8, "#d9ead3", "Glass").t = 0.3
+		k2:ball("JarGoods", a, y + 0.45, b, 0.55, CANDY[(i + 2) % #CANDY + 1], "SmoothPlastic")
+	end, 1.3)
+	-- The counter across the back: candy jars and the brass scales on it.
+	local cl = math.min(W - 10, 14)
+	counter(kit, 0, D - 7, cl, "#c8a870", "#5b3a22")
+	for k = 0, 2 do
+		kit:pole("CandyJar", -cl / 2 + 1.6 + k * 1.3, 3.7, D - 7.3, 1.4, 1, "#e3f2fd", "Glass").t = 0.35
+		kit:pole("Candy", -cl / 2 + 1.6 + k * 1.3, 3.75, D - 7.3, 0.9, 0.9, CANDY[k * 2 + 1], "SmoothPlastic")
+	end
+	kit:pole("ScalePost", 1.5, 3.7, D - 7.3, 1.6, 0.2, "#c9a227", "Metal")
+	kit:rod("ScaleBeam", 1.5, 5.3, D - 7.3, 2.6, 0.12, "#c9a227", "Metal")
+	for _, e in { -1.2, 1.2 } do
+		kit:pole("ScalePan", 1.5 + e, 4.4, D - 7.3, 0.1, 1, "#c9a227", "Metal")
+		kit:pole("ScaleChain", 1.5 + e, 4.45, D - 7.3, 0.88, 0.08, "#c9a227", "Metal")
+	end
+	-- Pickaxes, shovels and a gold pan hung on the back wall, a lantern each side.
+	for k = 0, 2 do
+		local a = -5.6 + k * 2.8
+		local h = kit:rod("ToolHandle", a, 7.2, D - 0.8, 4.4, 0.25, "#8d6e63", "Wood")
+		h.rz = HALF_PI
+		if k == 1 then
+			kit:box("ShovelBlade", a, 3.9, D - 0.8, 1.4, 1.6, 0.15, "#757575", "Metal")
+		else
+			kit:box("PickHead", a, 9.2, D - 0.8, 1.9, 0.4, 0.3, "#616161", "Metal")
+		end
+	end
+	kit:rod("GoldPan", 4, 7.6, D - 0.75, 0.25, 2.4, "#9e9e9e", "Metal").ry = HALF_PI
+	board(kit, 0, 10.8, math.min(W - 10, 14), 2.2, "#2f5d34", "SUPPLIES   CANDY   TOOLS")
+end
+
+MORE.general = function(kit)
+	local W, D = kit.W, kit.D
+	-- Barrels and flour sacks in the middle, a saddle on a stand, coiled rope, hanging lanterns.
+	for k = 0, 1 do
+		kit:pole("Barrel", -3 + k * 3.2, 0.08, 12, 3.4, 2.4, "#7a5a3a", "WoodPlanks", true)
+		kit:pole("BarrelHoop", -3 + k * 3.2, 0.7, 12, 0.25, 2.5, "#424242", "Metal")
+		kit:pole("BarrelHoop", -3 + k * 3.2, 2.7, 12, 0.25, 2.5, "#424242", "Metal")
+	end
+	kit:pole("Apples", -3, 3.48, 12, 0.5, 2, "#c62828", "SmoothPlastic")
+	for k = 0, 2 do
+		local p = kit:box("FlourSack", 3 + (k % 2) * 1.2, 0.08 + math.floor(k / 2) * 1.2, 16, 1.6, 1.4, 1.1, "#efe6d2", "Fabric")
+		p.ry = k * 0.2
+	end
+	kit:box("SaddleStand", -W / 2 + 4, 0, 7, 0.8, 3.4, 3, "#5d4037", "Wood", true)
+	kit:box("Saddle", -W / 2 + 4, 3.4, 7, 1.8, 0.9, 2.6, "#8d4e2a", "Leather")
+	kit:box("SaddleHorn", -W / 2 + 4, 4.3, 6.1, 0.4, 0.6, 0.4, "#6d3b22", "Leather")
+	kit:pole("RopeCoil", W / 2 - 3, 0.08, 6, 0.6, 2, "#c9a46a", "Fabric")
+	kit:pole("RopeCoil", W / 2 - 3, 0.68, 6, 0.5, 1.8, "#bf9a5e", "Fabric")
+	for k = 0, 1 do
+		cord(kit, -W / 6 + k * W / 3, 11.6, 9 + k * 8)
+		kit:box("Lantern", -W / 6 + k * W / 3, 10.4, 9 + k * 8, 0.9, 1.2, 0.9, "#ffe3a3", "Neon")
+		kit:box("LanternCap", -W / 6 + k * W / 3, 11.6, 9 + k * 8, 1.1, 0.3, 1.1, "#2b2b2b", "Metal")
+	end
+	plant(kit, -W / 2 + 2.2, D - 3, 1)
 end
 
 -- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
