@@ -16,9 +16,16 @@
 --   frames   a thinner frame layer behind the wall, showing as a rim round each opening; a mullion
 --            down each window and, in some styles, a transom across it; sills under them
 --   glass    one tinted, reflective, see-through pane over the whole chunk, behind the frames
---   rooms    a backing behind each window: the room, dark by day, about half lit at night (warm
---            or cool white, as the web's lit windows); blinds part-way down or curtains drawn to
---            the sides in some, the same ones every visit
+--   rooms    a real room behind each window, ROOM deep (interior mapping: the towers can't be
+--            walked into, so each window opens on a room with depth that shifts as you pass):
+--            its back wall, side walls, floor and ceiling with a ceiling lamp, dark by day, about
+--            half lit at night (warm or cool white, as the web's lit windows; the back wall and
+--            ceiling glow); blinds part-way down or curtains drawn to the sides in some, the same
+--            ones every visit
+--   contents what's in each room (Facades.furnish: desks, cabinets and plants in offices; sofas,
+--            shelves, beds and TVs in flats), built only for the chunks nearest the player
+-- The whole wall (piers, spandrels) stands PROUD of the tower's face, with the rooms in its depth:
+-- a solid tower can't be hollowed, so the rooms are set into a thicker skin on its face instead.
 -- Plain arithmetic, so tests can count it.
 
 local Facades = {}
@@ -28,8 +35,12 @@ local Facades = {}
 Facades.CELL = 14
 -- Windows across and floors up in one chunk.
 Facades.CHUNK = 4
--- How far the wall stands proud of the face; the frames' depth.
+-- The reveal: how far the wall stands proud of the glass's frames.
 Facades.DEPTH = 1.2
+-- How deep each window's room is, behind its frames.
+Facades.ROOM = 2.8
+-- How far the whole wall stands proud of the tower's face: the rooms, then the reveal.
+Facades.PROUD = Facades.ROOM + Facades.DEPTH
 local FRAME = 0.75
 local RIM = 0.45 -- the frame's rim showing round an opening
 -- The opening in its cell, as the picture draws it (towerTex: 3..13 of 16 across, 1..6 of 8 up).
@@ -64,9 +75,26 @@ Facades.STYLES = {
 } :: { Style }
 
 -- Rooms by day, through the glass.
-local ROOMS = { "#1f2a33", "#26303a", "#2e2a26", "#1c2630", "#33302b", "#232b2e" }
+-- (A touch lighter and warmer since the rooms got depth: behind the blue glass the old ones read as
+-- near-black blue-grey holes by day in Studio.)
+local ROOMS = { "#2f353b", "#373c42", "#3d3731", "#2d343a", "#403a33", "#33393c" }
 local BLINDS = { "#ece7dc", "#dcdfe1", "#e9dfc9" }
 local CURTAINS = { "#8e3b46", "#3e5c76", "#c9a66b", "#6b7f5a", "#efe6d2", "#7a5c8e", "#b8b2a6" }
+
+-- The rooms' linings by day (side walls, ceiling, floor), by building style: offices grey with
+-- carpet, flats and classic warm with wood floors, bronze dim.
+type Lining = { wall: string, ceiling: string, floor: { string } }
+local LININGS: { [string]: Lining } = {
+	office = { wall = "#7a8187", ceiling = "#959ba1", floor = { "#3d4349", "#46484c", "#383e45" } },
+	flats = { wall = "#94877a", ceiling = "#a89d90", floor = { "#5e4532", "#6b513b", "#54402f" } },
+	classic = { wall = "#7d7262", ceiling = "#93897a", floor = { "#4f3828", "#5a4231", "#47362a" } },
+	bronze = { wall = "#635c53", ceiling = "#7a7268", floor = { "#3a332d", "#423a33", "#35302b" } },
+}
+-- A lit room's ceiling glows dimmer than its back wall (the lamp's light falling on it).
+local CEILING_LIT = { [true] = "#c9a96e", [false] = "#a9b9c9" }
+-- ... and its floor dimmer still.
+local FLOOR_LIT = { [true] = "#7a6243", [false] = "#66717d" }
+local LAMP = "#e6e9ec"
 
 local function hash(a: number, b: number): number
 	local n = bit32.bxor(math.floor(a) * 73856093 % 4294967296, math.floor(b) * 19349663 % 4294967296)
@@ -168,24 +196,29 @@ export type Piece = {
 	t: number?, -- transparency
 	r: number?, -- reflectance
 	shadow: boolean?,
+	s: string?, -- shape: "Ball" (else a block)
 	lit: string?, -- rooms and blinds: the colour they glow at night (Neon), if they're lit
 	on: number?, -- ... and when in the evening they come on (Facades.dusk: 0 first .. 1 last)
 }
 
--- The pieces of one chunk (ci across, cj up, from 0), in the face's frame.
-function Facades.chunk(f: Face, ci: number, cj: number): { Piece }
+-- The pieces of one chunk (ci across, cj up, from 0), in the face's frame. low (phones and low
+-- graphics, client/Detail): the rooms without their ceiling lamps, and one floor along each row
+-- (seen from the street a room's floor hardly shows), about a quarter fewer parts.
+function Facades.chunk(f: Face, ci: number, cj: number, low: boolean?): { Piece }
 	local out: { Piece } = {}
 	local s = f.style
-	local C, D = Facades.CHUNK, Facades.DEPTH
+	local C, D, R = Facades.CHUNK, Facades.DEPTH, Facades.ROOM
+	local P = R + D -- the wall's front
 	local cu, cv = f.cu, f.cv
 	local i0, j0 = ci * C, cj * C
 	local i1, j1 = math.min(i0 + C, f.nU) - 1, math.min(j0 + C, f.nV) - 1
 	local x0, x1, y0, y1 = Facades.rect(f, ci, cj)
 	local wallM = if s.stone then "Concrete" else nil
 	local frameM = if s.metal then "Metal" else nil
+	local lining = LININGS[s.name] or LININGS.office
 	-- (The face's end piers wrap round its corner.)
-	local wrapL = if i0 == 0 then D else 0
-	local wrapR = if i1 == f.nU - 1 then D else 0
+	local wrapL = if i0 == 0 then P else 0
+	local wrapR = if i1 == f.nU - 1 then P else 0
 	local function ox(i: number): (number, number)
 		local l = -f.w / 2 + i * cu
 		return l + Facades.LEFT * cu, l + Facades.RIGHT * cu
@@ -196,44 +229,61 @@ function Facades.chunk(f: Face, ci: number, cj: number): { Piece }
 	local function add(p: Piece)
 		table.insert(out, p)
 	end
+	-- The rooms' linings sit between the tower's face and the frames (a little clear of both).
+	local LZ0, LZ1 = 0.05, R - 0.05
+	local LZ, LD = (LZ0 + LZ1) / 2, LZ1 - LZ0
+	local SKIN = 0.12 -- how far a lining stands into its opening from the wall it covers
 
 	-- The glass over the whole chunk, between the rooms and the frames.
-	add({ n = "Glass", x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = 0.5, w = x1 - x0, h = y1 - y0, d = 0.1, c = s.glass, t = 0.42, r = 0.32 })
+	add({ n = "Glass", x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = R + 0.5, w = x1 - x0, h = y1 - y0, d = 0.1, c = s.glass, t = 0.42, r = 0.32 })
 
-	-- Piers: from the chunk's left edge to the first opening, between openings, to its right edge.
+	-- Piers: from the chunk's left edge to the first opening, between openings, to its right edge,
+	-- solid from the tower's face to the wall's front.
 	for i = i0, i1 + 1 do
 		local a = if i == i0 then x0 - wrapL else select(2, ox(i - 1))
 		local b = if i == i1 + 1 then x1 + wrapR else (ox(i))
-		add({ n = "Pier", x = (a + b) / 2, y = (y0 + y1) / 2, z = D / 2, w = b - a, h = y1 - y0, d = D, c = f.wall, m = wallM })
-		-- The frame layer behind it, a rim wider into each opening it borders.
+		add({ n = "Pier", x = (a + b) / 2, y = (y0 + y1) / 2, z = P / 2, w = b - a, h = y1 - y0, d = P, c = f.wall, m = wallM })
+		-- The frame layer in front of the rooms, a rim wider into each opening it borders.
 		-- (Never past the face's corner: there it'd show through the wrapped pier's end.)
 		local fa = if i == i0 then x0 else a - RIM
 		local fb = if i == i1 + 1 then x1 else b + RIM
-		add({ n = "Frame", x = (fa + fb) / 2, y = (y0 + y1) / 2, z = FRAME / 2, w = fb - fa, h = y1 - y0, d = FRAME, c = s.frame, m = frameM })
+		add({ n = "Frame", x = (fa + fb) / 2, y = (y0 + y1) / 2, z = R + FRAME / 2, w = fb - fa, h = y1 - y0, d = FRAME, c = s.frame, m = frameM })
+		-- The rooms' side walls: one lining down the pier's sides that face openings.
+		local la = if i == i0 then b - 0.3 else a - SKIN
+		local lb = if i == i1 + 1 then a + 0.3 else b + SKIN
+		add({ n = "RoomWall", x = (la + lb) / 2, y = (y0 + y1) / 2, z = LZ, w = lb - la, h = y1 - y0, d = LD, c = lining.wall })
 	end
 	-- Spandrels: from the chunk's foot to the first floor's opening, between floors, to its top.
 	for j = j0, j1 + 1 do
 		local a = if j == j0 then y0 else select(2, oy(j - 1))
 		local b = if j == j1 + 1 then y1 else (oy(j))
-		add({ n = "Spandrel", x = (x0 - wrapL + x1 + wrapR) / 2, y = (a + b) / 2, z = D / 2, w = x1 - x0 + wrapL + wrapR, h = b - a, d = D, c = f.wall, m = wallM, shadow = true })
+		add({ n = "Spandrel", x = (x0 - wrapL + x1 + wrapR) / 2, y = (a + b) / 2, z = P / 2, w = x1 - x0 + wrapL + wrapR, h = b - a, d = P, c = f.wall, m = wallM, shadow = true })
 		local fa = if j == j0 then a else a - RIM
 		local fb = if j == j1 + 1 then b else b + RIM
-		add({ n = "Frame", x = (x0 + x1) / 2, y = (fa + fb) / 2, z = FRAME / 2, w = x1 - x0, h = fb - fa, d = FRAME, c = s.frame, m = frameM })
+		add({ n = "Frame", x = (x0 + x1) / 2, y = (fa + fb) / 2, z = R + FRAME / 2, w = x1 - x0, h = fb - fa, d = FRAME, c = s.frame, m = frameM })
+	end
+	if low then
+		-- One floor along each row of rooms (its ends hidden in the piers).
+		for j = j0, j1 do
+			local lo = oy(j)
+			local fl = lining.floor[1 + math.floor(hash(f.seed * 7 + j, 31) * #lining.floor)]
+			add({ n = "RoomFloor", x = (x0 + x1) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = x1 - x0, h = 0.3 + SKIN, d = LD, c = fl })
+		end
 	end
 	-- A mullion down the middle of each column of windows (hidden in the spandrels between floors).
 	for i = i0, i1 do
 		local a, b = ox(i)
-		add({ n = "Mullion", x = (a + b) / 2, y = (y0 + y1) / 2, z = 0.45, w = 0.4, h = y1 - y0, d = 0.9, c = s.frame, m = frameM })
+		add({ n = "Mullion", x = (a + b) / 2, y = (y0 + y1) / 2, z = R + 0.45, w = 0.4, h = y1 - y0, d = 0.9, c = s.frame, m = frameM })
 	end
 	for j = j0, j1 do
 		local a, b = oy(j)
 		if s.transom then
 			-- A transom a third of the way down: a fanlight over the two lower panes.
-			add({ n = "Transom", x = (x0 + x1) / 2, y = b - (b - a) * 0.3, z = 0.45, w = x1 - x0, h = 0.4, d = 0.9, c = s.frame, m = frameM })
+			add({ n = "Transom", x = (x0 + x1) / 2, y = b - (b - a) * 0.3, z = R + 0.45, w = x1 - x0, h = 0.4, d = 0.9, c = s.frame, m = frameM })
 		end
 		if s.sill then
 			-- A sill under the floor's windows, standing out past the wall.
-			add({ n = "Sill", x = (x0 - wrapL + x1 + wrapR) / 2, y = a - 0.35, z = (D + 0.7) / 2, w = x1 - x0 + wrapL + wrapR, h = 0.7, d = D + 0.7, c = s.sill :: string, m = "Concrete", shadow = true })
+			add({ n = "Sill", x = (x0 - wrapL + x1 + wrapR) / 2, y = a - 0.35, z = (P + 0.7) / 2, w = x1 - x0 + wrapL + wrapR, h = 0.7, d = P + 0.7, c = s.sill :: string, m = "Concrete", shadow = true })
 		end
 	end
 	-- The rooms, and what hangs in their windows.
@@ -247,20 +297,138 @@ function Facades.chunk(f: Face, ci: number, cj: number): { Piece }
 			local on = if lit then Facades.dusk(f, i, j) else nil
 			local k = hash(f.seed * 17 + i * 3, j * 13 + 5)
 			local room = ROOMS[1 + math.floor(hash(f.seed + i, j) * #ROOMS)]
-			add({ n = "Room", x = (a + b) / 2, y = (lo + hi) / 2, z = 0.18, w = ow, h = oh, d = 0.3, c = room, lit = lit, on = on })
+			-- Its back wall (glowing when lit), its ceiling, and the lamp in the ceiling.
+			add({ n = "Room", x = (a + b) / 2, y = (lo + hi) / 2, z = 0.12, w = ow, h = oh, d = 0.2, c = room, lit = lit, on = on })
+			add({ n = "RoomCeiling", x = (a + b) / 2, y = hi + 0.15 - SKIN / 2, z = LZ, w = ow, h = 0.3 + SKIN, d = LD, c = lining.ceiling, lit = if lit then CEILING_LIT[lit == Facades.WARM] else nil, on = on })
+			if not low then
+				local fl = lining.floor[1 + math.floor(hash(f.seed * 7 + j, i * 31) * #lining.floor)]
+				add({ n = "RoomFloor", x = (a + b) / 2, y = lo - 0.15 + SKIN / 2, z = LZ, w = ow, h = 0.3 + SKIN, d = LD, c = fl, lit = if lit then FLOOR_LIT[lit == Facades.WARM] else nil, on = on })
+				add({ n = "RoomLamp", x = (a + b) / 2, y = hi - SKIN - 0.06, z = R * 0.45, w = ow * 0.42, h = 0.12, d = R * 0.32, c = LAMP, lit = lit, on = on })
+			end
 			if k < s.blinds then
 				-- Blinds part-way down.
 				local down = 0.25 + 0.75 * hash(f.seed + i * 5, j * 3 + 1)
 				local bh = oh * down
-				add({ n = "Blind", x = (a + b) / 2, y = hi - bh / 2, z = 0.38, w = ow - 0.2, h = bh, d = 0.06, c = BLINDS[1 + math.floor(k * 97) % #BLINDS], lit = if lit then Facades.BLIND_LIT else nil, on = on })
+				add({ n = "Blind", x = (a + b) / 2, y = hi - bh / 2, z = R + 0.38, w = ow - 0.2, h = bh, d = 0.06, c = BLINDS[1 + math.floor(k * 97) % #BLINDS], lit = if lit then Facades.BLIND_LIT else nil, on = on })
 			elseif k < s.blinds + s.curtains then
 				-- Curtains drawn to the sides (now and then only one).
 				local cw = ow * (0.18 + 0.12 * hash(f.seed + i, j * 11))
 				local colour = CURTAINS[1 + math.floor(hash(f.seed * 3, i * 5 + j) * #CURTAINS)]
 				local both = hash(f.seed + j, i * 7) < 0.75
-				add({ n = "Curtain", x = a + cw / 2, y = (lo + hi) / 2, z = 0.38, w = cw, h = oh - 0.2, d = 0.08, c = colour, m = "Fabric" })
+				add({ n = "Curtain", x = a + cw / 2, y = (lo + hi) / 2, z = R + 0.38, w = cw, h = oh - 0.2, d = 0.08, c = colour, m = "Fabric" })
 				if both then
-					add({ n = "Curtain", x = b - cw / 2, y = (lo + hi) / 2, z = 0.38, w = cw, h = oh - 0.2, d = 0.08, c = colour, m = "Fabric" })
+					add({ n = "Curtain", x = b - cw / 2, y = (lo + hi) / 2, z = R + 0.38, w = cw, h = oh - 0.2, d = 0.08, c = colour, m = "Fabric" })
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- ---- What's in the rooms --------------------------------------------------------------------------
+
+local WOOD = { "#8a6a4a", "#6e5038", "#a68462", "#5a4434" }
+local DESK = { "#d9d6cf", "#a68462", "#3b3f44", "#c9c2b4" }
+local SEAT = { "#2b2f35", "#3c4a5c", "#5c3b3b", "#2f4a3c" }
+local SOFA = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#4a4f63", "#7a5c8e" }
+local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
+local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84" }
+local SHADE = "#efe3c8"
+local SCREEN = "#1b2228"
+
+-- The contents of one chunk's rooms (ci across, cj up), in the face's frame: a few pieces each, set
+-- on the room's floor between its back wall and the frames, picked steadily per window by the
+-- building's style (offices: desks, cabinets, meeting tables, whiteboards; flats and classic:
+-- sofas, shelves, beds, TVs). Lamps and screens glow in the lit rooms at night. low: only each
+-- room's two main pieces (each room's are listed most telling first).
+function Facades.furnish(f: Face, ci: number, cj: number, low: boolean?): { Piece }
+	local out: { Piece } = {}
+	local C, R = Facades.CHUNK, Facades.ROOM
+	local cu, cv = f.cu, f.cv
+	local i0, j0 = ci * C, cj * C
+	local i1, j1 = math.min(i0 + C, f.nU) - 1, math.min(j0 + C, f.nV) - 1
+	local office = f.style.name == "office" or f.style.name == "bronze"
+	local BACK = 0.22 -- the back wall's face
+	for i = i0, i1 do
+		local l = -f.w / 2 + i * cu
+		local a, b = l + Facades.LEFT * cu, l + Facades.RIGHT * cu
+		local ow = b - a
+		for j = j0, j1 do
+			local lo = j * cv + Facades.BOTTOM * cv
+			local oh = (Facades.TOP - Facades.BOTTOM) * cv
+			local lit = Facades.lit(f, i, j)
+			local on = if lit then Facades.dusk(f, i, j) else nil
+			local h1 = hash(f.seed * 23 + i * 7, j * 17 + 3)
+			local h2 = hash(f.seed * 5 + j * 11, i * 29 + 7)
+			-- (Off to one side of the window or the other, so rooms side by side don't match.)
+			local side = if h2 < 0.5 then -1 else 1
+			local mid = (a + b) / 2 + side * ow * 0.12
+			local count = 0
+			local function add(n: string, x: number, y: number, z: number, w: number, h: number, d: number, c: string, glow: string?, m: string?, shape: string?)
+				count += 1
+				if low and count > 2 then
+					return
+				end
+				-- (Kept inside the room: its floor, ceiling and walls.)
+				w = math.min(w, ow - 0.4)
+				h = math.min(h, oh - 0.4)
+				x = math.clamp(x, a + 0.2 + w / 2, b - 0.2 - w / 2)
+				table.insert(out, { n = n, x = x, y = lo + y, z = z, w = w, h = h, d = d, c = c, lit = if glow and lit then glow else nil, on = if glow and lit then on else nil, m = m, s = shape })
+			end
+			local function pick(list: { string }, h: number): string
+				return list[1 + math.floor(h * 997) % #list]
+			end
+			if office then
+				if h1 < 0.4 then
+					-- A desk against the back wall with a screen on it, its chair in front.
+					local top = 2.4
+					add("Desk", mid, top - 0.12, BACK + 0.7, 3.6, 0.24, 1.3, pick(DESK, h2))
+					add("Screen", mid, top + 0.65, BACK + 0.45, 1.8, 1.1, 0.14, SCREEN, "#9fd2ff")
+					add("DeskPanel", mid, (top - 0.24) / 2, BACK + 0.12, 3.4, top - 0.24, 0.16, pick(DESK, h2))
+					add("ChairBack", mid + side * 0.3, 2.3, BACK + 1.85, 1.4, 1.9, 0.25, pick(SEAT, h1))
+				elseif h1 < 0.62 then
+					-- A plant and filing cabinets.
+					add("Pot", mid + side * 1.6, 0.5, BACK + 0.6, 1.0, 1.0, 1.0, "#c7b8a3")
+					add("Leaves", mid + side * 1.6, 1.9, BACK + 0.6, 1.8, 1.8, 1.8, pick(LEAF, h2), nil, "Grass", "Ball")
+					add("Cabinet", mid - side * 1.2, 2.2, BACK + 0.5, 2.0, 4.4, 1.0, "#8d949a", nil, "Metal")
+					add("Leaves", mid + side * 1.45, 2.9, BACK + 0.7, 1.3, 1.3, 1.3, pick(LEAF, h1), nil, "Grass", "Ball")
+				elseif h1 < 0.82 then
+					-- A meeting table with chairs either side.
+					add("Table", mid, 2.3, BACK + 1.1, 4.4, 0.24, 1.6, pick(WOOD, h2))
+					add("ChairBack", mid - 1.4, 2.4, BACK + 2.1, 1.2, 1.8, 0.25, pick(SEAT, h1))
+					add("ChairBack", mid + 1.4, 2.4, BACK + 2.1, 1.2, 1.8, 0.25, pick(SEAT, h1))
+				else
+					-- A framed whiteboard on the back wall over a low cabinet. (Off-white in a grey
+					-- aluminium frame: a bare bright panel read as a hole in the wall.)
+					add("Credenza", mid, 0.9, BACK + 0.5, 3.4, 1.8, 0.9, pick(WOOD, h2))
+					add("BoardFrame", mid, 4.2, BACK + 0.05, 4.0, 2.5, 0.1, "#8d949a", nil, "Metal")
+					add("Whiteboard", mid, 4.2, BACK + 0.11, 3.6, 2.1, 0.06, "#cfd3d1")
+				end
+			else
+				if h1 < 0.3 then
+					-- A sofa against the back wall, a floor lamp beside it.
+					local c = pick(SOFA, h2)
+					add("Sofa", mid, 0.6, BACK + 0.85, 4.2, 1.2, 1.4, c, nil, "Fabric")
+					add("SofaBack", mid, 1.45, BACK + 0.25, 4.2, 1.7, 0.4, c, nil, "Fabric")
+					add("Art", mid, 4.6, BACK + 0.04, 2.2, 1.5, 0.08, pick(ART, h1))
+					add("LampShade", mid + side * 2.8, 4.1, BACK + 0.6, 0.9, 0.8, 0.9, SHADE, "#ffd88a")
+				elseif h1 < 0.52 then
+					-- A bookshelf, full, and a picture.
+					add("Shelf", mid - side * 0.9, 2.6, BACK + 0.45, 2.8, 5.2, 0.8, pick(WOOD, h2))
+					add("Books", mid - side * 0.9, 2.9, BACK + 0.8, 2.4, 3.8, 0.12, pick(ART, h2))
+					add("Art", mid + side * 1.9, 4.2, BACK + 0.04, 1.3, 1.7, 0.08, pick(ART, h1))
+				elseif h1 < 0.72 then
+					-- A bed with its headboard to the back wall, a bedside lamp.
+					local c = pick(SOFA, h1)
+					add("Headboard", mid, 1.3, BACK + 0.15, 4.0, 2.6, 0.3, pick(WOOD, h2))
+					add("Bed", mid, 0.55, BACK + 1.3, 4.0, 1.1, R - BACK - 0.9, c, nil, "Fabric")
+					add("LampShade", mid + side * 2.6, 1.9, BACK + 0.4, 0.7, 0.6, 0.7, SHADE, "#ffd88a")
+				else
+					-- A TV on a low unit, a plant.
+					add("TvUnit", mid, 0.6, BACK + 0.5, 3.6, 1.2, 1.0, pick(WOOD, h2))
+					add("Tv", mid, 2.3, BACK + 0.18, 3.0, 1.7, 0.14, SCREEN, "#8fb8ff")
+					add("Pot", mid + side * 2.6, 0.45, BACK + 0.6, 0.9, 0.9, 0.9, "#c7b8a3")
+					add("Leaves", mid + side * 2.6, 1.6, BACK + 0.6, 1.5, 1.5, 1.5, pick(LEAF, h1), nil, "Grass", "Ball")
 				end
 			end
 		end
