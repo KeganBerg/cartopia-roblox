@@ -21,6 +21,7 @@ local TownSquare = require(Shared:WaitForChild("TownSquare")) :: any
 local TownLink = require(Shared:WaitForChild("TownLink")) :: any
 local StuntPark = require(Shared:WaitForChild("StuntPark")) :: any
 local Dragway = require(Shared:WaitForChild("Dragway")) :: any
+local Derby = require(Shared:WaitForChild("Derby")) :: any
 local HubCircuit = require(Shared:WaitForChild("HubCircuit")) :: any
 local SoccerField = require(Shared:WaitForChild("SoccerField")) :: any
 local MotorRow = require(Shared:WaitForChild("MotorRow")) :: any
@@ -76,6 +77,7 @@ local function blocked(x: number, z: number, pad: number): boolean
 		or TownLink.covers(x, z, pad)
 		or StuntPark.inside(x, z, pad)
 		or Dragway.covers(x, z, pad)
+		or Derby.covers(x, z, pad)
 		or HubCircuit.covers(x, z, pad)
 		or SoccerField.covers(x, z, pad)
 		or MotorRow.inside(x, z, pad)

@@ -58,6 +58,11 @@ local HubEvents = if roblox
 local Dragway = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Dragway")) :: any
 	else (require :: any)("../shared/Dragway")
+-- Scrapyard Bowl, the demolition derby, in the spare cell off the hub's -x, -z corner (Roblox only:
+-- built from parts; its layout is plain numbers).
+local Derby = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Derby")) :: any
+	else (require :: any)("../shared/Derby")
 -- The Hub Circuit in the spare cell off the hub's -x, +z corner (Roblox only: built from parts;
 -- its layout is plain numbers).
 local HubCircuit = if roblox
@@ -327,7 +332,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 		if c[1] == -1 and c[2] == 1 then
 			continue
 		end
-		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz + verge, if c[1] == 1 and c[2] == -1 then Dragway.holes() else {})
+		-- (And Scrapyard Bowl's, shared/Derby, in the -x, -z one.)
+		local cellHoles = if c[1] == 1 and c[2] == -1 then Dragway.holes() elseif c[1] == -1 and c[2] == -1 then Derby.holes() else {}
+		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz + verge, cellHoles)
 	end
 	-- Round the hub's square, between its four spokes.
 	local lotHoles = if HubEvents then HubEvents.holes() else {}
@@ -449,6 +456,13 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 				local pieces = math.ceil((b - a) / TILE)
 				-- (The ring road's -z kerb opens where the Dragway's drives meet it, shared/Dragway.)
 				local gaps = if alongX and at == Dragway.ROAD_LINE then Dragway.kerbGaps() else nil
+				-- (And where Scrapyard Bowl's drive meets it, shared/Derby: the same line.)
+				if alongX and at == Derby.ROAD_LINE then
+					gaps = table.clone(gaps or {})
+					for _, g in Derby.kerbGaps() do
+						table.insert(gaps, g)
+					end
+				end
 				-- (And its +z kerb where the Hub Circuit's way in leaves it, shared/HubCircuit.)
 				if alongX and at == HubCircuit.ROAD_LINE then
 					gaps = HubCircuit.kerbGaps()
@@ -595,6 +609,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- are run by server/Dragway).
 	if roblox then
 		Dragway.build(root)
+	end
+	-- Scrapyard Bowl, the demolition derby, off the hub's -x, -z corner (shared/Derby; its matches
+	-- are run by server/Derby).
+	if roblox then
+		Derby.build(root)
 	end
 	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit; its Grand
 	-- Prix grid is run by server/HubEvents).
