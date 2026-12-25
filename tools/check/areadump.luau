@@ -548,6 +548,26 @@ AREAS.island = {
 	end,
 }
 
+-- Grimsworth Manor (shared/Mansion, shared/MansionRooms): the grounds, graveyard, crypt and the
+-- house's outside, every room, and the cellar and garage under the hill. Ground: the hills' own
+-- (the manor's pad), the deep rooms' floor down there.
+AREAS.manor = {
+	pieces = function()
+		local Mansion = emu.require(RS.Shared.Mansion)
+		local Rooms = emu.require(RS.Shared.MansionRooms)
+		local Landscape = emu.require(RS.Shared.Landscape)
+		local _, deepY = Mansion.W(0, Rooms.DEEP, 0)
+		local out = {}
+		for _, list in { Mansion.outside(), Rooms.pieces(), Rooms.deepPieces() } do
+			for _, p in list do
+				p.floorAt = if Rooms.deep(p.x, p.y, p.z) then deepY else Landscape.sample(p.x, p.z).h
+				table.insert(out, p)
+			end
+		end
+		return out
+	end,
+}
+
 -- The Sundown Badlands (shared/Desert*): what client/Farmland draws there. Every shared module
 -- named Desert<Something> with a spots() is taken, so a new part of the desert is audited as soon
 -- as it's added. Ground: the desert's own (Desert.sample).

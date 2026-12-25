@@ -79,12 +79,12 @@ local function prizePic(m: any, box: Frame)
 		c.Position = UDim2.new(0, 8, 0.5, 2)
 		picW = 46
 	end
-	local name = if m.car then "Magnate limo" elseif m.aura then `{RollOdds.AURA_NAMES[m.aura] or m.aura} aura` elseif (m.coins or 0) > 0 then Ui.compact(m.coins) else (m.title or "")
+	local name = if m.car then "Magnate limo" elseif m.aura then (RollOdds.AURA_NAMES[m.aura] or m.aura) elseif (m.coins or 0) > 0 then Ui.compact(m.coins) else (m.title or "")
 	if m.title and not m.car and not m.aura and (m.coins or 0) == 0 then
 		name = m.title
 	end
 	local words = string.upper(name)
-	Ui.text({ Name = "Name", Text = words, TextSize = Ui.fitSize(words, 18, 148 - picW - 16, 11), TextColor3 = Color3.fromHex("#ffb020"), Stroke = 2, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(picW + 4, 2), Size = UDim2.new(1, -picW - 8, 1, -2), Parent = top })
+	Ui.text({ Name = "Name", Text = words, TextSize = Ui.fitSize(words, 20, 148 - picW - 24, 11), TextColor3 = Color3.fromHex("#ffb020"), Stroke = 2, StrokeColor = Ui.LINE, TextXAlignment = if picW > 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, Position = UDim2.fromOffset(if picW > 0 then picW + 8 else 4, 2), Size = UDim2.new(1, if picW > 0 then -picW - 14 else -8, 1, -2), Parent = top })
 	if (m.gems or 0) <= 0 then
 		top.Size = UDim2.fromScale(1, 1)
 		return
@@ -100,7 +100,7 @@ local function signBoard(parent: Instance, name: string, color: number, props: {
 	end
 	-- (Long names step down to fit the board: `fit` is its width for words, on a laptop.)
 	local words = string.upper(name)
-	Ui.text({ Name = "Name", Text = words, TextSize = if fit then Ui.fitSize(words, 26, fit, 16) else 26, TextColor3 = Color3.fromHex(c.tc), Stroke = 2.5, StrokeColor = Color3.fromHex(c.ts), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = board })
+	Ui.text({ Name = "Name", Text = words, TextSize = if fit then Ui.fitSize(words, 26, fit, 11) else 26, TextColor3 = Color3.fromHex(c.tc), Stroke = 2.5, StrokeColor = Color3.fromHex(c.ts), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = board })
 	return board
 end
 
@@ -156,57 +156,107 @@ function Panel.open(ctx: any, arg: any): Instance
 		local mine = Business.mine()
 		local lv = level()
 		local gap = 18
-		-- Up to four: shares of the body's own width, so the row reaches both its edges on every
-		-- screen. More: cards of a set width in a row that scrolls sideways, the next one peeking in
-		-- at the right edge to show there's more.
 		local n = #kinds
-		local CW = 200
-		local row: GuiObject = content
+		local function buyIt(k: any, gems: boolean?)
+			ask("buy", k.id, gems, nil, function()
+				pcall(Sfx.buy)
+				-- (Straight to its sign: name it, free.)
+				view, focus = "name", k.id
+			end)
+		end
 		if n > 4 then
-			local scroll = Ui.new("ScrollingFrame", {
-				Name = "Row",
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Size = UDim2.fromScale(1, 1),
-				CanvasSize = UDim2.fromOffset(n * CW + (n - 1) * gap, 0),
-				ScrollingDirection = Enum.ScrollingDirection.X,
-				ScrollBarThickness = 0,
-				ElasticBehavior = Enum.ElasticBehavior.Always,
-				Parent = content,
-			})
-			row = scroll
-			-- (Opened at a FOR LEASE hoop: that business's card in the middle of the row.)
-			local want = type(arg) == "table" and arg.kind
+			-- All six at once, no scrolling (Kegan's UI audit, 2026-12-25: the scrolling row hid the
+			-- fifth and sixth with no sign there were more): three across, two down, each card its
+			-- picture beside its name, what it earns (or its stars) under, and its button at the foot.
+			local cols, rows, g = 3, math.ceil(n / 3), 14
 			for i, k in kinds do
-				if k.id == want then
-					-- (The row shows the body's width: PANEL_W less the panel's padding.)
-					local view = PANEL_W - 102
-					local x = (i - 1) * (CW + gap) + CW / 2 - view / 2
-					scroll.CanvasPosition = Vector2.new(math.clamp(x, 0, math.max(0, n * CW + (n - 1) * gap - view)), 0)
+				local own = mine.owned[k.id]
+				local col, rw = (i - 1) % cols, math.floor((i - 1) / cols)
+				local card = Ui.new("Frame", {
+					Name = `Card{k.id}`,
+					BackgroundColor3 = Ui.WHITE,
+					Position = UDim2.new(col / cols, col * g / cols, rw / rows, rw * g / rows),
+					Size = UDim2.new(1 / cols, -g * (cols - 1) / cols, 1 / rows, -g * (rows - 1) / rows - 4),
+					Parent = content,
+				}, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
+				local PIC = 84
+				local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(PIC, PIC), Parent = card }, { Ui.corner(14), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
+				Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 54, Size = UDim2.fromScale(1, 1), Parent = tile })
+				-- (The card's own width for words, on a laptop: the body's third less the picture.)
+				local cardW = (PANEL_W - 102 - g * (cols - 1)) / cols
+				local wordsW = cardW - PIC - 36
+				if own then
+					signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(PIC + 22, 14), Size = UDim2.new(1, -PIC - 34, 0, 46) }, wordsW - 22)
+					Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 22, Position = UDim2.fromOffset(PIC + 22, 64), Size = UDim2.new(1, -PIC - 34, 0, 30), Parent = card })
+				else
+					-- (Its name on up to two lines, beside the picture.)
+					local words = string.upper(k.name)
+					local a, b = string.match(words, "^(%S+) (.+)$")
+					local one = Ui.fitSize(words, 24, wordsW, 10)
+					local text, ts = words, one
+					if one < 20 and a and b then
+						local two = math.min(Ui.fitSize(a, 24, wordsW, 10), Ui.fitSize(b, 24, wordsW, 10))
+						if two > one then
+							text, ts = a .. "\n" .. b, two
+						end
+					end
+					Ui.text({ Name = "Name", Text = text, TextSize = ts, FontFace = Ui.displayFont(ts), TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(PIC + 24, 12), Size = UDim2.new(1, -PIC - 36, 0, 48), Parent = card })
+					-- (What it earns, under its name.)
+					local earn = `💰 {Ui.compact(k.hourly)} AN HOUR`
+					Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 18, wordsW, 11, Ui.HEAVY_ENUM), Body = true, Weight = "heavy", TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(PIC + 24, 62), Size = UDim2.new(1, -PIC - 36, 0, 26), Parent = card })
+				end
+				local foot = { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -24, 0, 46), Parent = card }
+				if own then
+					foot.Name = "Action"
+					Ui.buy(foot, "MANAGE", "garage", function()
+						pcall(Sfx.click)
+						view, focus = "manage", k.id
+						render()
+					end, 22)
+				elseif lv < k.level then
+					foot.Name = "Action"
+					Ui.buy(foot, `🔒 LEVEL {k.level}`, "grey", function()
+						ctx.toast(`Reach level {k.level} to unlock the {k.name}`)
+					end, 20)
+				elseif k.gems then
+					-- (The dealership: coins or gems, side by side.)
+					Ui.buy({ Name = "Action", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(0.5, -17, 0, 46), Parent = card }, `💰 {Ui.compact(k.price)}`, "green", function()
+						buyIt(k)
+					end, 20)
+					Ui.buy({ Name = "ActionGems", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.new(0.5, -17, 0, 46), Parent = card }, `💎 {Business.commas(k.gems)}`, "gem", function()
+						buyIt(k, true)
+					end, 20)
+				else
+					foot.Name = "Action"
+					Ui.buy(foot, `💰 {Business.commas(k.price)}`, "green", function()
+						buyIt(k)
+					end, 22)
 				end
 			end
+			return
 		end
-		local nameW = if n > 4 then CW - 24 else (PANEL_W - 102 - gap * (n - 1)) / n - 24
+		-- Up to four: shares of the body's own width, so the row reaches both its edges on every screen.
+		local row: GuiObject = content
+		local nameW = (PANEL_W - 102 - gap * (n - 1)) / n - 24
 		for i, k in kinds do
 			local own = mine.owned[k.id]
-			local at = if n > 4 then UDim2.fromOffset((i - 1) * (CW + gap), 0) else UDim2.new((i - 1) / n, (i - 1) * gap / n, 0, 0)
-			local size = if n > 4 then UDim2.new(0, CW, 1, -4) else UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4)
+			local at = UDim2.new((i - 1) / n, (i - 1) * gap / n, 0, 0)
+			local size = UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4)
 			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = at, Size = size, Parent = row }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
 			-- The picture: its icon big on its colour.
-			-- (In the scrolling row the picture is shorter: the dealership's card stacks two prices.)
-			local PH = if n > 4 then 128 else 170
+			local PH = 170
 			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, PH), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
 			local top = PH + 26
-			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = if n > 4 then 80 else 96, Size = UDim2.fromScale(1, 1), Parent = tile })
+			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
 			if own then
 				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, top), Size = UDim2.new(1, -24, 0, 50) }, nameW - 36)
 				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, top + 60), Size = UDim2.new(1, -24, 0, 34), Parent = card })
 			else
 				local words = string.upper(k.name)
-				local ts = Ui.fitSize(words, 26, nameW - 14, 18)
+				local ts = Ui.fitSize(words, 26, nameW - 14, 14)
 				Ui.text({ Name = "Name", Text = words, TextSize = ts, FontFace = Ui.displayFont(ts), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, top), Size = UDim2.new(1, -24, 0, 40), Parent = card })
 				local earn = `💰 {Business.commas(k.hourly)} AN HOUR`
-				Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 20, nameW - 12, 15, Ui.HEAVY_ENUM), Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, top + 44), Size = UDim2.new(1, -24, 0, 32), Parent = card })
+				Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 20, nameW - 12, 13, Ui.HEAVY_ENUM), Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, top + 44), Size = UDim2.new(1, -24, 0, 32), Parent = card })
 			end
 			local btnProps = { Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 64), Parent = card }
 			if own then
@@ -218,26 +268,10 @@ function Panel.open(ctx: any, arg: any): Instance
 			elseif lv < k.level then
 				Ui.buy(btnProps, `🔒 LEVEL {k.level}`, "grey", function()
 					ctx.toast(`Reach level {k.level} to unlock the {k.name}`)
-				end, 26)
-			elseif k.gems then
-				-- (The dealership: coins or gems, the two buttons stacked at the card's foot.)
-				local function bought()
-					pcall(Sfx.buy)
-					view, focus = "name", k.id
-				end
-				Ui.buy({ Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -64), Size = UDim2.new(1, -40, 0, 44), Parent = card }, `💰 {Business.commas(k.price)}`, "green", function()
-					ask("buy", k.id, nil, nil, bought)
-				end, 22)
-				Ui.buy({ Name = "ActionGems", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -40, 0, 44), Parent = card }, `💎 {Business.commas(k.gems)}`, "gem", function()
-					ask("buy", k.id, true, nil, bought)
-				end, 22)
+				end, 24)
 			else
 				Ui.buy(btnProps, `💰 {Business.commas(k.price)}`, "green", function()
-					ask("buy", k.id, nil, nil, function()
-						pcall(Sfx.buy)
-						-- (Straight to its sign: name it, free.)
-						view, focus = "name", k.id
-					end)
+					buyIt(k)
 				end, 28)
 			end
 		end
@@ -406,6 +440,11 @@ function Panel.open(ctx: any, arg: any): Instance
 		local got = rec.ms or 0
 		local gap = 12
 		local cols, rows = 2, math.ceil(#Rules.MILESTONES / 2)
+		local wordSize = 22
+		local wordsW = (PANEL_W - 102 - gap) / cols - 84 - 170 - 4
+		for _, m in Rules.MILESTONES do
+			wordSize = math.min(wordSize, Ui.fitSize(string.upper(m.words), 22, wordsW, 12, Ui.HEAVY_ENUM))
+		end
 		for i, m in Rules.MILESTONES do
 			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
 			local done = bit32.band(got, m.bit) ~= 0
@@ -420,8 +459,8 @@ function Panel.open(ctx: any, arg: any): Instance
 			local ic = Ui.new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Color3.fromHex("#ffd23f"), Parent = tile }, { Ui.corner(14), Ui.stroke(2.5, Ui.LINE) })
 			Ui.emojiIcon({ Name = "Pic", Text = m.icon, TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = ic })
 			local words = string.upper(m.words)
-			local wl = Ui.text({ Name = "Words", Text = words, TextSize = 20, TextScaled = true, Body = true, Weight = "heavy", TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 84, 0.5, -30), Size = UDim2.new(1, -84 - 170, 0, 26), Parent = tile })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 11, Parent = wl })
+			-- (One size for every row: the size the longest fits, on a laptop.)
+			Ui.text({ Name = "Words", Text = words, TextSize = wordSize, Body = true, Weight = "heavy", TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 84, 0.5, -30), Size = UDim2.new(1, -84 - 170, 0, 26), Parent = tile })
 			local have, need = 0, 1
 			if m.served then
 				have, need = math.min(r.served, m.served), m.served

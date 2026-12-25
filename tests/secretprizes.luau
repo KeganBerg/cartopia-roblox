@@ -29,6 +29,8 @@ local WANT = {
 	gus = { car = "gusher", aura = "lamplight", coins = 175000, gems = 1750, luck = 1.5 },
 	-- The Midnight Run (Kegan picked the small secret bundle, 2026-12-21 18:23 UTC).
 	midnight = { car = "nightrunner", aura = "taillights", coins = 150000, gems = 1500, luck = 1.5 },
+	-- Grimsworth Manor (Kegan's "Build it as planned", 2026-12-25 17:25 UTC).
+	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 }
 
 return function(test)
