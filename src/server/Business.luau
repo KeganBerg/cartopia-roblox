@@ -85,12 +85,13 @@ export type Server = typeof(setmetatable(
 		spots: { [string]: { [number]: number } }, -- kind -> spot -> userId
 		dirty: { [number]: boolean },
 		saved: { [number]: number },
+		runs: { [number]: { kind: string, loaded: number? } }, -- supply runs under way
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {} }, Server) :: any
+	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {} }, Server) :: any
 end
 
 local function keyOf(userId: number): string
@@ -209,6 +210,7 @@ function Server.save(self: Server, userId: number): boolean
 				s.recent = mine.recent
 				s.served = math.max(s.served, mine.served)
 				s.taken = math.max(s.taken, mine.taken)
+				s.stock, s.fresh, s.due = mine.stock, mine.fresh, mine.due
 			end
 		end
 		r.served = math.max(r.served, rec.served)
@@ -235,6 +237,7 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 				s.recent = mine.recent
 				s.served = math.max(s.served, mine.served)
 				s.taken = math.max(s.taken, mine.taken)
+				s.stock, s.fresh, s.due = mine.stock, mine.fresh, mine.due
 			end
 		end
 		r.served = math.max(r.served, rec.served)
@@ -267,6 +270,7 @@ function Server.forget(self: Server, userId: number)
 		end
 	end
 	self.recs[userId] = nil
+	self.runs[userId] = nil
 	self.last[userId] = nil
 	self.queues[userId] = nil
 	self.dirty[userId] = nil
@@ -451,6 +455,130 @@ function Server.hire(self: Server, userId: number, kindId: any): (boolean?, stri
 	return true, nil
 end
 
+-- Orders a delivery of a full load (DELIVER_SHARE of what it sells for), landing DELIVER_TIME
+-- seconds from now. Returns the seconds, or nil and why.
+function Server.deliver(self: Server, userId: number, kindId: any): (number?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	if not shop then
+		return nil, "none"
+	end
+	if shop.due then
+		return nil, "coming"
+	end
+	if shop.stock >= kind.stock then
+		return nil, "full"
+	end
+	local run = self.runs[userId]
+	if run and run.kind == kind.id then
+		return nil, "running"
+	end
+	local cost = Rules.deliverCost(kind)
+	if not self.mods.spend(userId, cost, `{kind.name} delivery`) then
+		return nil, "coins"
+	end
+	local due = self.mods.now() + Rules.DELIVER_TIME
+	local ok = change(self, userId, function(r: any): boolean
+		local s = r.owned[kind.id]
+		if not s or s.due then
+			return false
+		end
+		s.due = due
+		return true
+	end)
+	if not ok then
+		self.mods.pay(userId, cost, 0, 0)
+		return nil, "busy"
+	end
+	tell(self, userId)
+	return Rules.DELIVER_TIME, nil
+end
+
+-- A supply run: "start" (the depot and the drop, for the GPS), "load" (the car stopped at the
+-- depot's kerb), "unload" (stopped at the business's kerb: a full load, FRESH STOCK and the XP),
+-- "cancel". Returns the run's state, or nil and why.
+Server.RUN_LEAST = 15 -- seconds at the least from loading to unloading (a real drive)
+function Server.supply(self: Server, userId: number, kindId: any, step: any): (any, string?)
+	local kind = Rules.kind(kindId)
+	if not kind or not self:load(userId) then
+		return nil, "busy"
+	end
+	local shop = self.recs[userId].owned[kind.id]
+	local i = self:spotOf(userId, kind.id)
+	if not shop or not i then
+		return nil, "none"
+	end
+	local run = self.runs[userId]
+	local now = self.mods.now()
+	local depot = BizSpots.depot()
+	local drop = BizSpots.drop(kind.id, i)
+	if not depot or not drop then
+		return nil, "busy"
+	end
+	local function near(st: any): boolean
+		local pos, seated = self.mods.feet(userId)
+		return pos ~= nil and seated == true and flat(pos, st.cx, st.cz) <= BizSpots.LOAD_REACH
+	end
+	if step == "cancel" then
+		self.runs[userId] = nil
+		tell(self, userId)
+		return { kind = kind.id, step = "off" }, nil
+	elseif step == "start" then
+		if shop.stock >= kind.stock then
+			return nil, "full"
+		end
+		if shop.due then
+			return nil, "coming"
+		end
+		self.runs[userId] = { kind = kind.id, loaded = nil }
+		tell(self, userId)
+		return { kind = kind.id, step = "depot" }, nil
+	end
+	if not run or run.kind ~= kind.id then
+		return nil, "none"
+	end
+	if step == "load" then
+		if run.loaded then
+			return { kind = kind.id, step = "drop" }, nil
+		end
+		if not near(depot) then
+			return nil, "far"
+		end
+		run.loaded = now
+		tell(self, userId)
+		return { kind = kind.id, step = "drop" }, nil
+	elseif step == "unload" then
+		if not run.loaded then
+			return nil, "empty"
+		end
+		if now - run.loaded < Server.RUN_LEAST then
+			return nil, "quick"
+		end
+		if not near(drop) then
+			return nil, "far"
+		end
+		self.runs[userId] = nil
+		shop.stock = kind.stock
+		shop.fresh = Rules.FRESH
+		shop.due = nil
+		self.dirty[userId] = true
+		self.mods.pay(userId, 0, Rules.SUPPLY_XP, 0)
+		self:save(userId)
+		tell(self, userId)
+		if self.shifts[userId] then
+			showSpot(self, kind.id, i)
+		end
+		return { kind = kind.id, step = "done", xp = Rules.SUPPLY_XP }, nil
+	end
+	return nil, "busy"
+end
+
 -- Empties a manager's till into the town. Returns the coins, or nil and why.
 function Server.collect(self: Server, userId: number, kindId: any): (number?, string?)
 	if tooSoon(self, userId) then
@@ -562,6 +690,29 @@ function Server.close(self: Server, userId: number): any
 	return { served = sh.served, earned = sh.earned }
 end
 
+local function needsGrill(kind: Rules.Kind, order: { string }): boolean
+	for _, it in kind.items do
+		if it.grill and table.find(order, it.id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- A delivery that's due lands. Returns whether it did.
+local function landed(self: Server, userId: number, kindId: string): boolean
+	local rec = self.recs[userId]
+	local shop = rec and rec.owned[kindId]
+	local kind = Rules.kind(kindId)
+	if shop and kind and shop.due and self.mods.now() >= shop.due then
+		shop.due = nil
+		shop.stock = kind.stock
+		self.dirty[userId] = true
+		return true
+	end
+	return false
+end
+
 -- Moves a shift on to now: customers arrive, the front one orders, and a shift whose owner walked
 -- off closes. Returns whether anything a screen shows changed.
 function Server.step(self: Server, userId: number): boolean
@@ -596,18 +747,27 @@ function Server.step(self: Server, userId: number): boolean
 	else
 		sh.away = nil
 	end
-	if sh.waiting < Rules.QUEUE then
+	if landed(self, userId, sh.kind) then
+		changed = true
+		tell(self, userId)
+	end
+	-- (No one new comes in for what isn't in stock: those waiting can still be served.)
+	if sh.waiting < Rules.QUEUE and sh.waiting < shop.stock then
 		local stars = Rules.stars(shop.recent, shop.decor)
 		local gap = Rules.gap(kind, shop.decor, stars, Rules.rush(self.mods.hour()))
 		sh.credit += dt / gap
-		while sh.credit >= 1 and sh.waiting < Rules.QUEUE do
+		while sh.credit >= 1 and sh.waiting < Rules.QUEUE and sh.waiting < shop.stock do
 			sh.waiting += 1
 			sh.credit -= 1
 			changed = true
 		end
 	end
-	if sh.waiting >= Rules.QUEUE then
+	if sh.waiting >= Rules.QUEUE or sh.waiting >= shop.stock then
 		sh.credit = 0
+	end
+	if sh.waiting > shop.stock then
+		sh.waiting = shop.stock
+		changed = true
 	end
 	if sh.waiting > 0 and not sh.order then
 		sh.order = Rules.order(kind, self.mods.random)
@@ -622,7 +782,7 @@ end
 
 -- Serves the front customer. Returns { coins, xp, share (of the tip), right, stars } or nil and
 -- why ("closed", "none", "quick").
-function Server.serve(self: Server, userId: number, picks: any): (any, string?)
+function Server.serve(self: Server, userId: number, picks: any, done: any): (any, string?)
 	local sh = self.shifts[userId]
 	if not sh then
 		return nil, "closed"
@@ -646,7 +806,16 @@ function Server.serve(self: Server, userId: number, picks: any): (any, string?)
 	end
 	local right = Rules.matches(order, picks)
 	local share = Rules.tipShare(took, #order, shop.kitchen, right)
-	local coins, xp = Rules.pay(kind, shop.menu, share)
+	-- (Off the grill's green: served, but no tip.)
+	if needsGrill(kind, order) and done ~= true then
+		share = 0
+	end
+	local fresh = shop.fresh > 0
+	local coins, xp = Rules.pay(kind, shop.menu, share, fresh)
+	shop.stock = math.max(0, shop.stock - 1)
+	if fresh then
+		shop.fresh -= 1
+	end
 	local stars = Rules.rate(share, right)
 	sh.order = nil
 	sh.waiting = math.max(0, sh.waiting - 1)
@@ -675,7 +844,7 @@ function Server.serve(self: Server, userId: number, picks: any): (any, string?)
 	end
 	tell(self, userId)
 	showSpot(self, sh.kind, self:spotOf(userId, sh.kind))
-	return { coins = coins * cm, xp = xp * xm, share = share, right = right, stars = Rules.stars(shop.recent, shop.decor) }, nil
+	return { coins = coins * cm, xp = xp * xm, share = share, right = right, fresh = fresh, stars = Rules.stars(shop.recent, shop.decor) }, nil
 end
 
 -- What a player's own screen gets (their "Biz" attribute): each business they own with its spot,
@@ -702,7 +871,16 @@ function Server.view(self: Server, userId: number): any
 			served = s.served,
 			taken = s.taken,
 			spot = self:spotOf(userId, id),
+			stock = s.stock,
+			fresh = s.fresh,
+			due = if s.due then math.max(0, math.ceil(s.due - self.mods.now())) else nil,
 		}
+	end
+	local run = self.runs[userId]
+	if run then
+		local i = self:spotOf(userId, run.kind)
+		local depot, drop = BizSpots.depot(), i and BizSpots.drop(run.kind, i)
+		out.run = { kind = run.kind, loaded = run.loaded ~= nil, depot = depot and depot.key, drop = drop and drop.key }
 	end
 	local sh = self.shifts[userId]
 	if sh then
@@ -852,7 +1030,11 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		elseif op == "close" then
 			result = self:close(id)
 		elseif op == "serve" then
-			result, why = self:serve(id, a)
+			result, why = self:serve(id, a, b)
+		elseif op == "deliver" then
+			result, why = self:deliver(id, a)
+		elseif op == "supply" then
+			result, why = self:supply(id, a, b)
 		end
 		return { ok = result ~= nil, data = result, why = why }
 	end
@@ -867,6 +1049,15 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 				local ok, moved = pcall(Server.step, self, userId)
 				if ok and moved then
 					self.mods.changed(userId)
+				end
+			end
+			if tick % 4 == 0 then
+				for userId, rec in self.recs do
+					for id in rec.owned do
+						if landed(self, userId, id) then
+							self.mods.changed(userId)
+						end
+					end
 				end
 			end
 			if tick % 120 == 0 then

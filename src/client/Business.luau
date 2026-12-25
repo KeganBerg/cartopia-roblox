@@ -46,6 +46,9 @@ local function myId(): number
 	return if ok then id else 0
 end
 
+-- The kinds with places in the world so far, and those in city shops (their signs repainted).
+Business.KINDS_BUILT = { "cart", "cafe", "diner" }
+Business.SHOP_KINDS = { "cafe", "diner" }
 Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
 Business.OPEN_PROMPT = "BizOpenPrompt"
 Business.LEASE_PROMPT = "BizLeasePrompt"
@@ -608,10 +611,12 @@ end
 
 local function repaint()
 	local fresh: { [number]: any } = {}
-	for i, s in BizSpots.list("cafe") do
-		local info = Business.info("cafe", i)
-		if info then
-			fresh[s.seed] = { name = info.name, color = info.color, open = info.open }
+	for _, id in Business.SHOP_KINDS do
+		for i, s in BizSpots.list(id) do
+			local info = Business.info(id, i)
+			if info then
+				fresh[s.seed] = { name = info.name, color = info.color, open = info.open }
+			end
 		end
 	end
 	local changed: { [number]: boolean } = {}
@@ -670,6 +675,10 @@ end
 local onShift: string? = nil
 local orderKey = ""
 local serving = false
+-- The diner's grill (shared/Business.GRILL_*): the patty's bar running since t0, then whether it
+-- came off the green (sent with SERVE: off the green, no tip).
+local grill: { t0: number, id: string, kind: any, order: { string } }? = nil
+local grillOk: boolean? = nil
 
 local function placeOf(kind: string, i: number?): Place?
 	for _, pl in places do
@@ -692,6 +701,8 @@ local function commas(n: number): string
 end
 Business.commas = commas
 
+local drawRestock: (kind: any, own: any) -> ()
+
 -- The order's slots: each item asked for, filled in as you tap tiles.
 local function drawOrder(kind: any, order: { string }?)
 	if not ui then
@@ -704,7 +715,13 @@ local function drawOrder(kind: any, order: { string }?)
 		end
 	end
 	if not order or #order == 0 then
-		Ui.text({ Name = "Wait", Text = "Waiting for customers…", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		local v = Business.mine()
+		local own = v.owned[kind.id]
+		if own and (own.stock or kind.stock) < kind.stock * Rules.LOW then
+			drawRestock(kind, own)
+		else
+			Ui.text({ Name = "Wait", Text = "Waiting for customers…", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		end
 		return
 	end
 	local n = #order
@@ -769,8 +786,43 @@ end
 
 local serve: () -> ()
 
+local drawGrill: (kind: any) -> ()
+local function stopGrill()
+	local g = grill
+	if not g then
+		return
+	end
+	grill = nil
+	local ok = Rules.grillDone(os.clock() - g.t0)
+	grillOk = ok
+	-- Into its slot, done or not (off the green it still goes out, without the tip).
+	for k, want in g.order do
+		if not picks[k] and want == g.id then
+			picks[k] = g.id
+			break
+		end
+	end
+	pcall(if ok then Sfx.click else Sfx.error)
+	if ui then
+		floatText(if ok then "Perfect patty!" else "Overcooked!", if ok then "#9cff8a" else "#ffb26b")
+	end
+	drawOrder(g.kind, g.order)
+end
+
 local function tap(kind: any, id: string, order: { string }?)
 	if not order or #order == 0 or serving then
+		return
+	end
+	if grill then
+		-- (While the patty's on, any tile or SERVE takes it off.)
+		stopGrill()
+		return
+	end
+	local it = itemOf(kind, id)
+	if it and it.grill and table.find(order, id) and not table.find(picks, id) then
+		grill = { t0 = os.clock(), id = id, kind = kind, order = order }
+		pcall(Sfx.click)
+		drawGrill(kind)
 		return
 	end
 	if count(picks) >= #order then
@@ -798,6 +850,73 @@ local function tap(kind: any, id: string, order: { string }?)
 	picks[into] = id
 	pcall(if order[into] == id then Sfx.click else Sfx.error)
 	drawOrder(kind, order)
+end
+
+-- The grill's bar over the order: fills left to right; take the patty off in the green.
+drawGrill = function(kind: any)
+	if not ui then
+		return
+	end
+	local box = ui.order
+	for _, c in box:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local it = nil
+	for _, x in kind.items do
+		if x.grill then
+			it = x
+		end
+	end
+	Ui.text({ Name = "GrillTip", Text = `{if it then it.icon else ""}  Tap again when it's green!`, TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 30), Parent = box })
+	local W = 380
+	local bar = Ui.new("Frame", { Name = "Grill", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(W, 30), BackgroundColor3 = Color3.fromHex("#2b1d14"), Parent = box }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	local g0, g1 = Rules.GRILL_GREEN[1], Rules.GRILL_GREEN[2]
+	Ui.new("Frame", { Name = "Green", Position = UDim2.new(g0, 0, 0, 3), Size = UDim2.new(g1 - g0, 0, 1, -6), BackgroundColor3 = Color3.fromHex("#5fd35a"), Parent = bar }, { Ui.round() })
+	local fill = Ui.new("Frame", { Name = "Heat", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(0, 0, 1, -6), BackgroundColor3 = Color3.fromHex("#ff9a3c"), BackgroundTransparency = 0.35, Parent = bar }, { Ui.round() })
+	local mark = Ui.new("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(8, 40), BackgroundColor3 = Ui.WHITE, Parent = bar }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+	local me = grill
+	task.spawn(function()
+		while grill and grill == me and mark.Parent ~= nil do
+			local f = (os.clock() - (me :: any).t0) / Rules.GRILL_TIME
+			if f >= 1.15 then
+				-- Left on too long: off it comes, burnt.
+				stopGrill()
+				break
+			end
+			local k = math.clamp(f, 0, 1)
+			mark.Position = UDim2.fromScale(k, 0.5)
+			fill.Size = UDim2.new(k, -6 * k, 1, -6)
+			task.wait()
+		end
+	end)
+end
+
+-- Out of stock: a supply run (free) or a delivery, over the order; or the delivery's countdown.
+drawRestock = function(kind: any, own: any)
+	if not ui then
+		return
+	end
+	local box = ui.order
+	local v = Business.mine()
+	if own.due then
+		Ui.text({ Name = "Due", Text = `🚚  Delivery on its way!`, TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		return
+	end
+	if v.run and v.run.kind == kind.id then
+		Ui.text({ Name = "Run", Text = if v.run.loaded then "📦  Drive the stock back!" else "🚚  Drive to Market St Supply!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		return
+	end
+	Ui.text({ Name = "Out", Text = if (own.stock or 0) <= 0 then "Out of stock!" else "Running low on stock!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ff8a80"), Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 30), Parent = box })
+	local runS = Ui.button({ Name = "SupplyRun", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -8, 0, 34), Size = UDim2.fromOffset(210, 48), Parent = box }, "green", function()
+		task.spawn(Business.restock, kind.id, "run")
+	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#1d6b22"), text = "🚚 SUPPLY RUN", textSize = 22, textStroke = 2.5, textStrokeColor = Color3.fromHex("#0f2a12") })
+	local delS = Ui.button({ Name = "Deliver", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, 8, 0, 34), Size = UDim2.fromOffset(210, 48), Parent = box }, "menu", function()
+		task.spawn(Business.restock, kind.id, "deliver")
+	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00"), text = `DELIVER 💰 {commas(Rules.deliverCost(kind))}`, textSize = 22, textStroke = 2.5, textStrokeColor = Color3.fromHex("#5a3300") })
+	local _ = runS
+	local _d = delS
 end
 
 local function buildUi(kind: any)
@@ -839,6 +958,7 @@ local function buildUi(kind: any)
 end
 
 local function dropUi()
+	grill = nil
 	if ui then
 		ui.frame:Destroy()
 		ui = nil
@@ -888,12 +1008,15 @@ local function paintShift()
 		return
 	end
 	local own = v.owned[sh.kind]
-	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   {stars(own and own.stars or 3)}`)
+	local stock = own and own.stock or kind.stock
+	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {stars(own and own.stars or 3)}`)
+	ui.status.TextColor3 = if stock < kind.stock * Rules.LOW then Color3.fromHex("#ff8a80") else Ui.WHITE
 	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
-	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else ""
+	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
 	if key ~= orderKey then
 		orderKey = key
 		picks = {}
+		grill, grillOk = nil, nil
 		drawOrder(kind, sh.order)
 	end
 end
@@ -904,23 +1027,29 @@ serve = function()
 	if serving or not sh or not sh.order then
 		return
 	end
+	if grill then
+		stopGrill()
+		return
+	end
 	if count(picks) < #sh.order then
 		pcall(Sfx.error)
 		return
 	end
 	serving = true
 	task.spawn(function()
-		local res = Business.ask("serve", pickList())
+		local done = grillOk == true
+		local res = Business.ask("serve", pickList(), done)
 		if not res.ok and res.why == "quick" then
 			task.wait(0.4)
-			res = Business.ask("serve", pickList())
+			res = Business.ask("serve", pickList(), done)
 		end
+		grillOk = nil
 		serving = false
 		if res.ok and type(res.data) == "table" then
 			local r = res.data
 			if r.right then
 				pcall(Sfx.coin)
-				floatText(if r.share >= 0.7 then `+{commas(r.coins)} 💰  BIG TIP!` elseif r.share > 0 then `+{commas(r.coins)} 💰  TIP!` else `+{commas(r.coins)} 💰`, "#ffe27a")
+				floatText(if r.share >= 0.7 then `+{commas(r.coins)} 💰  BIG TIP!` elseif r.share > 0 then `+{commas(r.coins)} 💰  TIP!` elseif r.fresh then `+{commas(r.coins)} 💰  FRESH!` else `+{commas(r.coins)} 💰`, "#ffe27a")
 			else
 				pcall(Sfx.error)
 				floatText(`Wrong order!  +{commas(r.coins)} 💰`, "#ff8a80")
@@ -960,6 +1089,372 @@ function Business.close()
 		lastShift = { served = res.data.served, earned = res.data.earned }
 	end
 	paintShift()
+end
+
+-- ---- Restocking (part 2) ------------------------------------------------------------------------
+-- A delivery (paid, lands in DELIVER_TIME) or a supply run: the GPS line to Market St Supply, stop
+-- the car at its kerb to load (crates on your roof), then the line back to your business's kerb.
+local RESTOCK_WHY = {
+	full = "Already fully stocked",
+	coming = "A delivery's already on its way",
+	coins = "Not enough coins",
+	running = "You're on a supply run",
+	far = "Stop your car at the glowing spot",
+	quick = "Drive the stock back first",
+	empty = "Load up at Market St Supply first",
+	none = "Try again",
+	busy = "Try again",
+}
+
+function Business.restock(kind: string, how: string)
+	local res = if how == "deliver" then Business.ask("deliver", kind) else Business.ask("supply", kind, "start")
+	if not ctxRef then
+		return
+	end
+	if not res.ok then
+		ctxRef.toast(RESTOCK_WHY[res.why or "busy"] or "Try again")
+		pcall(Sfx.error)
+		return
+	end
+	pcall(Sfx.equip)
+	ctxRef.toast(if how == "deliver" then `🚚 Delivery on its way! There in {Rules.DELIVER_TIME} seconds` else "🚚 Drive to Market St Supply: follow the purple line")
+end
+
+type Run = { key: string, card: Frame?, text: TextLabel?, crates: Model?, held: number?, asking: boolean }
+local run: Run = { key = "", asking = false }
+
+local function lazy(name: string): any
+	local ok, m = pcall(function()
+		return require(script.Parent:WaitForChild(name, 5)) :: any
+	end)
+	return if ok then m else nil
+end
+
+local function hudRoot(): Instance?
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	return hud and hud:FindFirstChild("Root")
+end
+
+-- The run's card in the top-centre stack: where to drive, and a cross to call it off.
+local function runCard(text: string)
+	local Hud = lazy("RacewayHud")
+	if run.card and run.text then
+		Ui.setText(run.text, text)
+		return
+	end
+	local root = hudRoot()
+	if not root then
+		return
+	end
+	local shadow, face = Ui.shadowed({ Name = "SupplyCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(420, 64), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
+	Ui.emojiIcon({ Name = "Icon", Text = "🚚", TextSize = 34, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(48, 64), ZIndex = 21, Parent = face })
+	local label = Ui.text({ Name = "Where", Text = text, TextSize = 22, Stroke = 2.5, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -124, 1, 0), ZIndex = 21, Parent = face })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 14, Parent = label })
+	label.TextScaled = true
+	local xS, xF = Ui.button({ Name = "Cancel", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(40, 40), ZIndex = 22, Parent = face }, "red", function()
+		pcall(Sfx.click)
+		local v = Business.mine()
+		if v.run then
+			task.spawn(Business.ask, "supply", v.run.kind, "cancel")
+		end
+	end, { radius = 20, stroke = 2.5, drop = 3, strokeColor = Color3.fromHex("#8a1020") })
+	Icons.draw("close", xF, 18, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local _ = xS
+	run.card, run.text = shadow, label
+	if Hud then
+		pcall(Hud.layout)
+	end
+end
+
+local function dropCard()
+	if run.card then
+		run.card:Destroy()
+		run.card, run.text = nil, nil
+		local Hud = lazy("RacewayHud")
+		if Hud then
+			pcall(Hud.layout)
+		end
+	end
+end
+
+-- Food crates strapped to your car's roof while it carries the load (only you see them).
+local CRATE = { Color3.fromHex("#a8743f"), Color3.fromHex("#93622f") }
+local PRODUCE = { "#e74c3c", "#f39c12", "#7bc043", "#f1c40f" }
+local function strapCrates(car: Model)
+	if run.crates then
+		return
+	end
+	local cf, size = car:GetBoundingBox()
+	local m = Instance.new("Model")
+	m.Name = "SupplyCrates"
+	-- (Along the car: its bounding box's longer side.)
+	local turn = if size.X > size.Z then CFrame.Angles(0, math.pi / 2, 0) else CFrame.new()
+	local base = cf * CFrame.new(0, size.Y / 2 + 0.05, 0) * turn
+	local anchor: BasePart? = nil
+	local seat = (player.Character and player.Character:FindFirstChildOfClass("Humanoid") :: Humanoid?)
+	local root = seat and seat.SeatPart and (seat.SeatPart :: BasePart).AssemblyRootPart
+	local function piece(name: string, sz: Vector3, at: CFrame, colour: Color3, mat: Enum.Material?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sz
+		p.CFrame = base * at
+		p.Color = colour
+		p.Material = mat or Enum.Material.WoodPlanks
+		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
+		p.Anchored = false
+		p.Parent = m
+		if root then
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = root, p
+			w.Parent = p
+		end
+		anchor = anchor or p
+		return p
+	end
+	-- Two rails, three crates with their slats, fruit showing over the tops, two straps.
+	for _, x in { -1.6, 1.6 } do
+		piece("Rail", Vector3.new(0.25, 0.25, 4.2), CFrame.new(x, 0.12, 0), Color3.fromHex("#2b2f36"), Enum.Material.Metal)
+	end
+	for k, z in { -1.3, 1.3 } do
+		piece("Crate", Vector3.new(2.6, 1.3, 2.2), CFrame.new(0, 0.9, z), CRATE[k])
+		for _, y in { 0.55, 1.2 } do
+			piece("Slat", Vector3.new(2.7, 0.18, 2.3), CFrame.new(0, y, z), CRATE[3 - k])
+		end
+		for f = 0, 3 do
+			local ball = piece("Fruit", Vector3.new(0.6, 0.6, 0.6), CFrame.new(-0.8 + f * 0.55, 1.62, z + (f % 2) * 0.5 - 0.25), Color3.fromHex(PRODUCE[(f + k) % #PRODUCE + 1]), Enum.Material.SmoothPlastic)
+			ball.Shape = Enum.PartType.Ball
+		end
+	end
+	piece("Crate", Vector3.new(2.2, 1.1, 2.0), CFrame.new(0, 2.15, 0), CRATE[1])
+	for _, z in { -1.3, 1.3 } do
+		piece("Strap", Vector3.new(2.8, 0.12, 0.3), CFrame.new(0, 2.25, z * 0.6), Color3.fromHex("#e8572e"), Enum.Material.Fabric)
+	end
+	if anchor then
+		m.PrimaryPart = anchor
+	end
+	m.Parent = car
+	run.crates = m
+end
+
+local function unstrap()
+	if run.crates then
+		run.crates:Destroy()
+		run.crates = nil
+	end
+end
+
+-- Market St Supply on its sidewalk (shared/BizSpots.depot): a pallet of produce crates, a sack
+-- trolley, stacked crates by the kerb and a framed board facing the street. Built near the camera.
+BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 } }
+local depotModel: Model? = nil
+local function buildDepot(st: any): Model
+	local frame = CFrame.new(st.x, st.y, st.z) * CFrame.Angles(0, st.yaw, 0)
+	local m = Instance.new("Model")
+	m.Name = "MarketStSupply"
+	local function piece(name: string, sz: Vector3, at: CFrame, hex: string, mat: Enum.Material?): BasePart
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sz
+		p.CFrame = at
+		p.Color = Color3.fromHex(hex)
+		p.Material = mat or Enum.Material.WoodPlanks
+		p.Anchored = true
+		p.CanCollide = name == "Pallet" or name == "Crate"
+		p.CanQuery, p.CanTouch = false, false
+		p.Parent = m
+		return p
+	end
+	-- A crate: slatted sides, corner posts, produce heaped on top.
+	local fruitSets = { { "#e74c3c", "#c0392b" }, { "#f39c12", "#e67e22" }, { "#7bc043", "#5a9e2f" }, { "#f1c40f", "#e1b12c" } }
+	local function crate(at: CFrame, k: number, full: boolean)
+		piece("Crate", Vector3.new(2.4, 1.5, 1.8), at * CFrame.new(0, 0.75, 0), "#b07a45")
+		for _, y in { 0.35, 0.8, 1.25 } do
+			piece("Slat", Vector3.new(2.5, 0.2, 1.9), at * CFrame.new(0, y, 0), "#946234")
+		end
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				piece("Post", Vector3.new(0.22, 1.56, 0.22), at * CFrame.new(sx * 1.16, 0.78, sz * 0.86), "#7a4f27")
+			end
+		end
+		if full then
+			local set = fruitSets[(k - 1) % #fruitSets + 1]
+			for f = 0, 5 do
+				local b = piece("Fruit", Vector3.new(0.62, 0.62, 0.62), at * CFrame.new(-0.75 + (f % 3) * 0.75, 1.6 + (if f >= 3 then 0.12 else 0), -0.35 + math.floor(f / 3) * 0.7), set[f % 2 + 1], Enum.Material.SmoothPlastic)
+				b.Shape = Enum.PartType.Ball
+			end
+		end
+	end
+	-- The pallet: three bearers, the deck boards, four crates on it.
+	local P = BizSpots.DEPOT_PROPS
+	local pal = frame * CFrame.new(P.pallet[1], 0, P.pallet[2])
+	for _, x in { -1.6, 0, 1.6 } do
+		piece("Bearer", Vector3.new(0.5, 0.4, 3.4), pal * CFrame.new(x, 0.2, 0), "#8c6239")
+	end
+	for z = -1.4, 1.41, 0.7 do
+		piece("Pallet", Vector3.new(3.8, 0.14, 0.55), pal * CFrame.new(0, 0.47, z), "#c49a6c")
+	end
+	crate(pal * CFrame.new(-0.9, 0.54, -0.65), 1, true)
+	crate(pal * CFrame.new(-0.9, 0.54, 0.65) * CFrame.Angles(0, math.pi, 0), 2, true)
+	crate(pal * CFrame.new(0.95, 0.54, 0) * CFrame.Angles(0, math.pi / 2, 0), 3, false)
+	crate(pal * CFrame.new(0.95, 2.1, 0) * CFrame.Angles(0, math.pi / 2, 0), 4, true)
+	-- A stack of empties by the kerb, and the sack trolley leaning on it.
+	local stk = frame * CFrame.new(P.stack[1], 0, P.stack[2]) * CFrame.Angles(0, 0.2, 0)
+	crate(stk, 1, false)
+	crate(stk * CFrame.new(0, 1.56, 0) * CFrame.Angles(0, 0.15, 0), 2, true)
+	local tr = stk * CFrame.new(1.9, 0, 0.2) * CFrame.Angles(0, -0.3, 0)
+	for _, sx in { -1, 1 } do
+		piece("TrolleyRail", Vector3.new(0.14, 3.4, 0.14), tr * CFrame.new(sx * 0.6, 1.75, 0.35) * CFrame.Angles(-0.18, 0, 0), "#d83a2e", Enum.Material.Metal)
+		local w = piece("Wheel", Vector3.new(0.3, 0.9, 0.9), tr * CFrame.new(sx * 0.75, 0.45, 0.05), "#1b1b1b", Enum.Material.Rubber)
+		w.Shape = Enum.PartType.Cylinder
+	end
+	piece("TrolleyToe", Vector3.new(1.4, 0.1, 0.7), tr * CFrame.new(0, 0.12, -0.25), "#9aa0a6", Enum.Material.Metal)
+	piece("TrolleyBar", Vector3.new(1.3, 0.14, 0.14), tr * CFrame.new(0, 3.3, 0.95), "#d83a2e", Enum.Material.Metal)
+	-- The board: on two posts, framed, its words facing the street (a part's front is its -Z).
+	local bd = frame * CFrame.new(P.board[1], 0, P.board[2]) * CFrame.Angles(0, math.pi, 0)
+	local W, H, LIFT = 6.2, 3.4, 2.2
+	for _, sx in { -1, 1 } do
+		piece("BoardFoot", Vector3.new(1, 0.25, 1), bd * CFrame.new(sx * (W / 2 + 0.2), 0.125, 0), "#9a9890", Enum.Material.Concrete)
+		piece("BoardPost", Vector3.new(0.3, LIFT + H + 0.2, 0.3), bd * CFrame.new(sx * (W / 2 + 0.2), 0.25 + (LIFT + H + 0.2) / 2, 0), "#2f3a33", Enum.Material.Metal)
+		piece("BoardCap", Vector3.new(0.44, 0.16, 0.44), bd * CFrame.new(sx * (W / 2 + 0.2), 0.25 + LIFT + H + 0.28, 0), "#1c2420", Enum.Material.Metal)
+	end
+	local mid = 0.25 + LIFT + H / 2
+	piece("BoardFrame", Vector3.new(W + 0.3, H + 0.3, 0.3), bd * CFrame.new(0, mid, 0.06), "#1f4d2e", Enum.Material.Metal)
+	local face = piece("Board", Vector3.new(W - 0.2, H - 0.2, 0.06), bd * CFrame.new(0, mid, -0.12), "#2e7d47", Enum.Material.SmoothPlastic)
+	face.CastShadow = false
+	piece("Awning", Vector3.new(W + 0.7, 0.18, 0.9), bd * CFrame.new(0, mid + H / 2 + 0.3, -0.2) * CFrame.Angles(0.25, 0, 0), "#f2f2ea", Enum.Material.Fabric)
+	local g = Instance.new("SurfaceGui")
+	g.Name = "Words"
+	g.Face = Enum.NormalId.Front
+	g.CanvasSize = Vector2.new(560, 300)
+	g.LightInfluence = 0.2
+	g.MaxDistance = 220
+	g.Parent = face
+	local function words(text: string, y: number, h: number, size: number, hex: string)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromOffset(16, y)
+		l.Size = UDim2.new(1, -32, 0, h)
+		l.Text = text
+		l.TextScaled = true
+		l.FontFace = Ui.TITLE
+		l.TextColor3 = Color3.fromHex(hex)
+		l.TextStrokeColor3 = Color3.fromHex("#0d2414")
+		l.TextStrokeTransparency = 0
+		local c = Instance.new("UITextSizeConstraint")
+		c.MaxTextSize = size
+		c.Parent = l
+		l.Parent = g
+	end
+	words("MARKET ST", 24, 110, 104, "#ffffff")
+	words("SUPPLY", 132, 110, 104, "#ffe27a")
+	words("🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	m.Parent = folder
+	return m
+end
+
+-- Every third of a second: the line, the card, the crates, and a stop at the kerb.
+local function runTick()
+	local depot = BizSpots.depot()
+	local cam = workspace.CurrentCamera
+	if depot and cam then
+		local e = cam.CFrame.Position
+		local near = (e.X - depot.x) ^ 2 + (e.Z - depot.z) ^ 2 < (if Detail.low() then NEAR_LOW else NEAR) ^ 2
+		if near and not depotModel then
+			depotModel = buildDepot(depot)
+		elseif not near and depotModel then
+			depotModel:Destroy()
+			depotModel = nil
+		end
+	end
+	local v = Business.mine()
+	local CityGps = lazy("CityGps")
+	local r = v.run
+	if not r then
+		if run.key ~= "" then
+			run.key = ""
+			if CityGps then
+				pcall(CityGps.setWay, nil)
+			end
+			dropCard()
+			unstrap()
+		end
+		return
+	end
+	local Jobs = require(Shared:WaitForChild("Jobs")) :: any
+	local stopKey = if r.loaded then r.drop else r.depot
+	local st = stopKey and Jobs.stop(stopKey)
+	if not st then
+		return
+	end
+	local own = v.owned[r.kind]
+	local name = if r.loaded then (if own then own.name else "your business") else "Market St Supply"
+	local key = `{r.kind}:{stopKey}`
+	if key ~= run.key then
+		run.key = key
+		run.held = nil
+		if CityGps then
+			pcall(CityGps.setWay, {
+				id = "biz:" .. key,
+				name = name,
+				icon = if r.loaded then (Rules.kind(r.kind) or {}).icon or "📦" else "📦",
+				kind = "business",
+				x = st.cx,
+				y = st.cy,
+				z = st.cz,
+				way = function(px: number, pz: number): { { number } }
+					return Jobs.way(px, pz, st)
+				end,
+				near = function(at: Vector3): boolean
+					return Jobs.cityAt(at.X, at.Z) ~= nil
+				end,
+			})
+		end
+	end
+	runCard(if r.loaded then `Drive back to {name}` else "Drive to Market St Supply")
+	-- Stopped at the kerb in a car: load or unload.
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	local car = seat and seat:FindFirstAncestorOfClass("Model")
+	if r.loaded and car then
+		strapCrates(car)
+	elseif not r.loaded then
+		unstrap()
+	end
+	if not seat or run.asking then
+		run.held = nil
+		return
+	end
+	local p = (seat :: BasePart).Position
+	local slow = (seat :: BasePart).AssemblyLinearVelocity.Magnitude < Jobs.SLOW
+	if math.sqrt((p.X - st.cx) ^ 2 + (p.Z - st.cz) ^ 2) <= BizSpots.LOAD_REACH and slow then
+		run.held = run.held or os.clock()
+		if os.clock() - (run.held :: number) >= Jobs.HOLD then
+			run.asking = true
+			run.held = nil
+			task.spawn(function()
+				local res = Business.ask("supply", r.kind, if r.loaded then "unload" else "load")
+				run.asking = false
+				if not ctxRef then
+					return
+				end
+				if res.ok and type(res.data) == "table" then
+					if res.data.step == "done" then
+						pcall(Sfx.coin)
+						ctxRef.toast(`📦 FRESH STOCK! +{res.data.xp or Rules.SUPPLY_XP} XP, +10% pay on the next {Rules.FRESH} orders`)
+					elseif res.data.step == "drop" then
+						pcall(Sfx.equip)
+						ctxRef.toast("📦 Loaded! Drive it back")
+					end
+				elseif res.why == "quick" or res.why == "far" then
+					-- (Not yet: try again on the next stop.)
+					run.held = nil
+				end
+			end)
+		end
+	else
+		run.held = nil
+	end
 end
 
 -- Travels to your business (on foot, by the counter) or the first FOR LEASE one of a kind.
@@ -1035,6 +1530,7 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 	ctxRef = ctx
 	Business._view = view
 	ui, onShift, orderKey, picks = nil, nil, "", {}
+	grill, grillOk = nil, nil
 	paintShift()
 	if chosen then
 		local kind = Rules.kind(view.shift.kind)
@@ -1045,6 +1541,18 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 	return ui
 end
 
+Business._depot = function(parent: Instance): Model
+	local m = buildDepot({ x = 0, y = 0, z = 0, yaw = 0 })
+	m.Parent = parent
+	return m
+end
+
+Business._runCard = function(text: string)
+	run.card, run.text = nil, nil
+	runCard(text)
+	return run.card
+end
+
 -- ---- Start -------------------------------------------------------------------------------------
 
 function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
@@ -1053,7 +1561,7 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 	f.Name = "Businesses"
 	f.Parent = workspace
 	folder = f
-	for _, id in { "cart", "cafe" } do
+	for _, id in Business.KINDS_BUILT do
 		local kind = Rules.kind(id)
 		for _, s in BizSpots.list(id) do
 			table.insert(places, { kind = kind, spot = s, hoop = {}, people = {} })
@@ -1130,6 +1638,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 			if not ok then
 				warn("[Business] " .. tostring(err))
 			end
+		end
+		local ok, err = pcall(runTick)
+		if not ok then
+			warn("[Business] " .. tostring(err))
 		end
 	end)
 	RunService.RenderStepped:Connect(function()

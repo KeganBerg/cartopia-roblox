@@ -1789,14 +1789,14 @@ function Warp.start(ctx: any)
 		end)
 		local bizKind: string? = nil
 		if bizOk then
-			for _, id in { "cafe", "cart" } do
+			for _, id in { "diner", "cafe", "cart" } do
 				if Biz.mine().owned[id] then
 					bizKind = id
 					break
 				end
 			end
 		end
-		row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart or a cafe", icon = if bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
+		row(list, nextOrder(), { name = if bizKind then "My Business" else "Run a Business", line = if bizKind then "Open a shift and serve customers" else "Lease a hot dog cart, a cafe or a diner", icon = if bizKind == "diner" then "🍔" elseif bizKind == "cafe" then "☕" else "🌭", kind = if bizKind then "green" else nil, onGo = function()
 			close()
 			if bizKind then
 				task.spawn(Biz.go, bizKind)
