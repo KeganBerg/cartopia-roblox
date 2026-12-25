@@ -417,7 +417,7 @@ function Popup.kit(ctx: any)
 		end)
 	end, { text = "❓", textSize = 24, radius = 14, stroke = 2.5 })
 	-- 🏆: the storm goals (milestones) and how far you are.
-	Ui.button({ Name = "Goals", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 22), Size = UDim2.fromOffset(48, 48), ZIndex = 47, Parent = face }, "gold", function()
+	Ui.button({ Name = "Goals", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 22), Size = UDim2.fromOffset(48, 48), ZIndex = 47, Parent = face }, "white", function()
 		close()
 		task.delay(0.25, function()
 			Popup.goals(ctx)
