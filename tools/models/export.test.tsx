@@ -1875,7 +1875,13 @@ it('exports every building and car', async () => {
         const cityArgs = process.env.RBX_CITY?.split(',').map(Number)
         const desertArgs = process.env.RBX_DESERT?.split(',').map(Number)
         const SINK_EASE = 80 // web units (800 studs)
-        const zonesOf = (x: number, z: number): { d: number; to: number }[] => {
+        // Past the desert the web land's outer ring rose 4,000 studs only ~4,500 out from its floor: a
+        // pale wall filling the sky over its cliffs (Studio, 2026-12-25). Round the desert ("wide")
+        // the land is pressed to DESERT_LOW of its height at SINK_EASE out, easing back to full height
+        // at DESERT_EASE, so the ring reads as a far range over the cliffs.
+        const DESERT_EASE = 700 // web units (7,000 studs)
+        const DESERT_LOW = 0.08
+        const zonesOf = (x: number, z: number): { d: number; to: number; wide?: boolean }[] => {
           if (!cityArgs) return []
           const [yaw, u0, u1, v0, v1, , , out] = cityArgs
           const X = x * 10, Z = z * 10
@@ -1894,15 +1900,16 @@ it('exports every building and car', async () => {
           if (desertArgs) {
             const [du0, du1, dv0, dv1] = desertArgs
             const du = (X - Z) * Math.SQRT1_2, dv = (X + Z) * Math.SQRT1_2
-            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3 })
+            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3, wide: true })
           }
           return zones
         }
         const sink = (x: number, z: number, y: number): number => {
+          const ease = (t: number) => t * t * (3 - 2 * t)
           for (const s of zonesOf(x, z)) {
-            if (y <= s.to || s.d >= SINK_EASE) continue
-            const t = s.d / SINK_EASE
-            y = s.to + (y - s.to) * t * t * (3 - 2 * t)
+            if (y <= s.to || s.d >= (s.wide ? DESERT_EASE : SINK_EASE)) continue
+            const k = !s.wide ? ease(s.d / SINK_EASE) : s.d < SINK_EASE ? DESERT_LOW * ease(s.d / SINK_EASE) : DESERT_LOW + (1 - DESERT_LOW) * ease((s.d - SINK_EASE) / (DESERT_EASE - SINK_EASE))
+            y = s.to + (y - s.to) * k
           }
           return y
         }

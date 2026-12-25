@@ -14,6 +14,7 @@ local GroundBlend = require("../../src/shared/GroundBlend")
 local Metro = require("../../src/shared/Metro")
 local FarmProps = require("../../src/shared/FarmProps")
 local Tunnel = require("./tunnel")
+local RoadLook = require("../../src/shared/RoadLook")
 
 local args = { ... }
 local season = args[1] or "summer"
@@ -33,7 +34,7 @@ local CROP = { spring = "#9ccc65", summer = "#d8bd62", fall = "#c99a4c", winter 
 local COLOURS: { [string]: { number } } = {
 	Grass = meadow,
 	Ground = mix(meadow, hex("#6d5a45"), 0.55),
-	Asphalt = hex("#8a9097"),
+	Asphalt = hex(RoadLook.TERRAIN_HEX), -- (the Terrain's own road colour: it was #8a9097 here, darker than the roads)
 	Pavement = hex("#d6d2c8"),
 	Rock = hex(if season == "winter" then "#a4a6ab" else "#8a8580"),
 	Slate = hex(if season == "winter" then "#868a90" else "#6e6b68"),

@@ -50,15 +50,21 @@ function GroundBlend.desert(x: number, z: number, s: { h: number, road: number }
 	end
 	local lift = s.h - Desert.FLOOR_Y
 	-- (Desert.material's red rock: where slope > 0.4 or it's 30 over the floor; not the hardpan.)
-	if ROCK[m] and (slope > 0.4 or lift > 30) and slope < 0.95 and lift < 45 then
-		-- The foot of the red rock: sand drifted up over it, deepest where it's lowest and gentlest.
-		local deep = (1 - smooth(0.4, 0.95, slope)) * (1 - smooth(8, 45, lift))
-		return if patch < 0.2 + 0.55 * deep then "Sand" else m
+	local rock = ROCK[m] and (slope > 0.4 or lift > 30)
+	-- The foot of the red rock: an apron of drifted sand up over it to a wavy line, its top frayed.
+	local line = 5 + 12 * fbm(x / 45, z / 45, 522, 2)
+	if rock and slope < 1.3 and lift < line + 3 then
+		return if lift < line - 3 or patch < 0.5 + (line - lift) / 6 * 0.5 then "Sand" else m
+	end
+	if m == "Sand" and lift > line + 6 and slope > 0.3 and fbm(x / 60, z / 60, 523, 2) < 0.62 then
+		-- Up on the cliffs, no lone voxels of sand on their ledges (they read as yellow specks over the
+		-- red rock, Studio 2026-12-25): only broad drifts.
+		return "Sandstone"
 	end
 	if m == "Sand" and slope > 0.2 then
 		-- Below the cliffs: flecks of fallen scree out on the sand as the ground starts to rise.
 		local t = smooth(0.2, 0.4, slope)
-		return if fbm(x / 6, z / 6, 521, 2) > 0.8 - 0.22 * t then "Sandstone" else m
+		return if fbm(x / 12, z / 12, 521, 2) > 0.8 - 0.18 * t then "Sandstone" else m
 	end
 	if m == "Limestone" or m == "Sand" then
 		-- The hardpan's edge (Desert.material: a broad patch where fbm(x/180) > 0.6): ragged, with
