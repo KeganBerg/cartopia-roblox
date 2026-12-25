@@ -347,6 +347,11 @@ function Story.start(ctx: any)
 				if player:GetAttribute("NeedsPlot") == true or RaceLock.active() or Picking.active() or Kit.menuOpen(ctx) or Kit.showing() then
 					return
 				end
+				-- One card at a time: a tip card (Popups/Tips, "Hop in your car" first) goes before it.
+				local Tips = require(script.Parent.Tips) :: any
+				if Tips.current() ~= nil then
+					return
+				end
 				local progress = progressNow()
 				local q = StoryData.next(progress)
 				if not q or seen[q.id] or (progress[q.id] or 0) > 0 or not Quests.offered(q, progress) then

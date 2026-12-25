@@ -118,6 +118,13 @@ function Tips.calm(s: any): boolean
 	if ctx.gui:FindFirstChild("Popup") or ctx.gui:FindFirstChild("FlashWarning") or ctx.gui:FindFirstChild("Tutorial") then
 		return false
 	end
+	-- One card at a time: while the STORY card (Popups/Story) is up, the tip waits its turn. Right
+	-- after the tutorial the two landed together and filled the middle of a phone (Studio phone
+	-- check 2026-12-25).
+	local storyRoot = ctx.gui:FindFirstChild("Root") or ctx.gui
+	if storyRoot:FindFirstChild("StoryCard") then
+		return false
+	end
 	return not Picking.active()
 end
 
