@@ -205,10 +205,11 @@ end
 
 local function entrance(out: Out)
 	local pts = Island.EMBER_ROAD
-	local p = pts[3]
+	local p = pts[1]
 	local half = Island.EMBER.half
-	-- Beside the spur's first stretch, on its left as you turn in, facing the Coast Road.
-	local sx, sz = p.x - p.nx * (half + 6), p.z - p.nz * (half + 6)
+	-- Beside the spur's mouth, on its left as you turn in, facing the Coast Road (back from the
+	-- Hillclimb's start arch further up, so the two don't crowd each other).
+	local sx, sz = p.x - p.nx * (half + 9), p.z - p.nz * (half + 9)
 	-- (nx points downhill / away from the volcano: on the spur that's sideways; pick the side
 	-- clear of the Coast Road's verge.)
 	local g = Island.sample(sx, sz).h

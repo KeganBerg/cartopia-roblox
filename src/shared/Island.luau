@@ -689,6 +689,19 @@ do
 	}
 end
 
+-- A ground column's top h at (x, z) kept under Mount Ember's road: flat under it, then a bank no
+-- steeper than 1 in 1 from just past its edge. server/Island fills the ground in between samples
+-- 8 studs apart, which would otherwise lift columns through the road where the slope beside it
+-- climbs fast (its hairpins); tests/island checks the surface Roblox draws from them stays under.
+function Island.underEmber(x: number, z: number, h: number): number
+	local reach = Island.EMBER.half + 4
+	local em = Island.ember(x, z, reach)
+	if #em > 0 and em[1].d < reach then
+		return math.min(h, em[1].y - Island.SLAB + 0.3 + math.max(0, em[1].d - Island.EMBER.half - 1))
+	end
+	return h
+end
+
 -- (x, z) in the car park's frame: u across (+ downhill... its own +x), v along from its middle.
 function Island.parkLocal(x: number, z: number): (number, number)
 	local P = Island.EMBER_PARK

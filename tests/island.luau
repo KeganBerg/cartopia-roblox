@@ -592,6 +592,48 @@ return function(test)
 		end
 	end)
 
+	test("island: no ground pokes up through Mount Ember's road where Roblox draws it between samples", function()
+		-- As server/Island: samples every 8 studs, 4-stud columns filled in between them and kept
+		-- under the road (Island.underEmber); Roblox draws the surface between column middles.
+		local half = Island.EMBER.half
+		local cache: { [string]: number } = {}
+		local function S(ix: number, iz: number): number
+			local key = `{ix},{iz}`
+			local v = cache[key]
+			if not v then
+				v = Island.sample(ix * 8, iz * 8).h
+				cache[key] = v
+			end
+			return v
+		end
+		local function column(i: number, j: number): number
+			local x, z = i * 4 + 2, j * 4 + 2
+			local fx, fz = x / 8, z / 8
+			local ix, iz = math.floor(fx), math.floor(fz)
+			local tx, tz = fx - ix, fz - iz
+			local a, b, c, d = S(ix, iz), S(ix + 1, iz), S(ix, iz + 1), S(ix + 1, iz + 1)
+			local h = a + (b - a) * tx + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz
+			return Island.underEmber(x, z, h)
+		end
+		local function surface(x: number, z: number): number
+			local fx, fz = (x - 2) / 4, (z - 2) / 4
+			local ix, iz = math.floor(fx), math.floor(fz)
+			local tx, tz = fx - ix, fz - iz
+			local a, b, c, d = column(ix, iz), column(ix + 1, iz), column(ix, iz + 1), column(ix + 1, iz + 1)
+			return a + (b - a) * tx + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz
+		end
+		for k, p in Island.EMBER_ROAD do
+			for s = -half + 0.5, half - 0.5, 1 do
+				local x, z = p.x + p.nx * s, p.z + p.nz * s
+				local em = Island.ember(x, z, 40)
+				if #em > 0 and em[1].d < half then
+					local over = surface(x, z) - em[1].y
+					assert(over < -0.1, `ground {over} over Mount Ember's road at point {k} ({x}, {z})`)
+				end
+			end
+		end
+	end)
+
 	test("island: Mount Ember is detailed: barriers, chevrons, the sign, car park, platform, observatory, lava, tubes", function()
 		local count: { [string]: number } = {}
 		local kinds: { [string]: number } = {}
