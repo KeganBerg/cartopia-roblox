@@ -160,7 +160,8 @@ end
 -- (And Seaport Supply's, Auto Row's parts depot.)
 for _, dd in BizSpots.depots() do
 	local d = dd.stop
-	local props = { pallet = { 7.5, 0.6, 2.3 }, stack = { 11, 0.4, 2.2 }, board = { -7.5, 1.2, 3.4 } }
+	-- (BizSpots.DEPOT_PROPS_PARTS: Seaport Supply's board by the kerb's middle.)
+	local props = { pallet = { 7.5, 0.6, 2.3 }, stack = { 11, 0.4, 2.2 }, board = { if dd.sort == "parts" then 1 else -7.5, 1.2, 3.4 } }
 	for name, p in props do
 		local c, sn = math.cos(d.yaw), math.sin(d.yaw)
 		local x = d.x + p[1] * c + p[2] * sn

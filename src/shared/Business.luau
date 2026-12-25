@@ -203,6 +203,31 @@ Business.RUSH_HOURS = { { 7, 9 }, { 12, 14 }, { 17, 19 } }
 Business.AWAY = 80 -- studs from your business ...
 Business.AWAY_FOR = 30 -- ... for this many seconds, and the shift closes itself
 
+-- Friends on shift (part 2): up to HELPERS other players join an open shift at the counter. Each
+-- order pays whoever served it; the owner gets HELP_BONUS of a helper's coins on top, from the game.
+-- More hands bring more customers: CREW[n] times as many with n working.
+Business.HELPERS = 2
+Business.HELP_BONUS = 0.1
+Business.CREW = { 1, 1.6, 2 }
+Business.HELP_REACH = 26 -- studs from the counter a helper must stand to join (and stays within AWAY)
+function Business.crew(n: number): number
+	return Business.CREW[math.clamp(n, 1, #Business.CREW)]
+end
+
+-- Visitor treats (part 2): anyone may buy a treat at an open business that isn't theirs. The owner
+-- is paid the same from the game, for up to TREATS_DAY a day; no coins pass between players.
+Business.TREAT = 250
+Business.TREATS_DAY = 20
+Business.TREAT_REACH = 30 -- studs from the counter to buy one
+-- What each business's treat is: its icon, what the card says, the effect and how long (seconds).
+Business.TREATS = {
+	cart = { icon = "🌭", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	cafe = { icon = "🥐", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	diner = { icon = "🍔", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
+	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
+} :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
+Business.SNACK = 1.1 -- sprint speed while a Snack lasts
+
 -- Is it a rush hour at this hour of the game's day (0 to 24)?
 function Business.rush(hour: number): boolean
 	for _, r in Business.RUSH_HOURS do
@@ -476,7 +501,13 @@ export type Shop = {
 	fresh: number, -- FRESH STOCK orders left (+10% pay)
 	due: number?, -- when an ordered delivery arrives (seconds)
 }
-export type Record = { owned: { [string]: Shop }, served: number, taken: number }
+export type Record = {
+	owned: { [string]: Shop },
+	served: number,
+	taken: number,
+	treatDay: number?, -- the day (since 1970) visitors' treats were last counted for
+	treats: number?, -- visitors' treats paid for that day
+}
 
 function Business.fresh(): Record
 	return { owned = {}, served = 0, taken = 0 }
@@ -501,6 +532,10 @@ function Business.decode(raw: any, now: number): Record
 	end
 	r.served = num(raw.served, 0, 1e12, 0)
 	r.taken = num(raw.taken, 0, 1e15, 0)
+	if type(raw.treatDay) == "number" then
+		r.treatDay = math.floor(raw.treatDay)
+		r.treats = num(raw.treats, 0, Business.TREATS_DAY, 0)
+	end
 	if type(raw.owned) == "table" then
 		for id, s in raw.owned do
 			local kind = Business.kind(id)
