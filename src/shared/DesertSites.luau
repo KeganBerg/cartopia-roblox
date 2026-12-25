@@ -571,6 +571,9 @@ local function minePieces(): { Piece }
 	post(out, "Stovepipe", sx0 - 2.4, 8.6, sz0 + 2, 3, 0.7, "#3a3a3a", "Metal", { lod = "near" })
 	box(out, "PipeCap", "Block", sx0 - 2.4, 11.8, sz0 + 2, 1.2, 0.2, 1.2, "#2b2b2b", "Metal", { lod = "fine" })
 	box(out, "ShackBench", "Block", sx0 + 5.2, 1.4, sz0 + 1.6, 1.4, 0.3, 3.6, WOOD_OLD, "Wood", { lod = "fine" })
+	for _, dz in { -1.4, 1.4 } do
+		box(out, "ShackBenchLeg", "Block", sx0 + 5.2, 0.625, sz0 + 1.6 + dz, 1.1, 1.25, 0.3, WOOD_OLD, "Wood", { lod = "fine" })
+	end
 	for _, b in { -1.4, 1.4 } do
 		box(out, "BenchLeg", "Block", sx0 + 5.2, 0.6, sz0 + 1.6 + b, 1.2, 1.2, 0.3, WOOD_DARK, "Wood", { lod = "fine" })
 	end
@@ -598,9 +601,9 @@ end
 
 -- Each: where it stands (u, v), and its arms: words and the (u, v) they point toward.
 Sites.FINGERPOSTS = {
-	{ u = -26, v = 9850, arms = { { "GULCH CITY", 240, 10330 }, { "SALT FLATS", -560, 10080 }, { "REDROCK MESAS", 420, 9930 } } },
-	{ u = 196, v = 10350, arms = { { "GULCH CITY", 700, 10580 }, { "HOODOO VALLEY", 150, 10850 }, { "CACTUS JUNCTION", 0, 9900 } } },
-	{ u = -600, v = 10140, arms = { { "BONE RIDGE", -1240, 11180 }, { "CACTUS JUNCTION", 0, 9890 } } },
+	{ u = -26, v = 9850, arms = { { name = "GULCH CITY", u = 240, v = 10330 }, { name = "SALT FLATS", u = -560, v = 10080 }, { name = "REDROCK MESAS", u = 420, v = 9930 } } },
+	{ u = 196, v = 10350, arms = { { name = "GULCH CITY", u = 700, v = 10580 }, { name = "HOODOO VALLEY", u = 150, v = 10850 }, { name = "CACTUS JUNCTION", u = 0, v = 9900 } } },
+	{ u = -600, v = 10140, arms = { { name = "BONE RIDGE", u = -1240, v = 11180 }, { name = "CACTUS JUNCTION", u = 0, v = 9890 } } },
 }
 local function fingerpostPieces(fp: { [string]: any }, yaw: number): { Piece }
 	local out: { Piece } = {}
@@ -616,21 +619,21 @@ local function fingerpostPieces(fp: { [string]: any }, yaw: number): { Piece }
 	box(out, "CairnTop", "Ball", 0.3, 1.2, -0.2, 1.1, 1.1, 1.1, "#8a4f33", "Slate", { lod = "fine" })
 	for k, arm in fp.arms do
 		local x, z = at(fp.u, fp.v)
-		local tx, tz = at(arm[2], arm[3])
+		local tx, tz = at(arm.u, arm.v)
 		-- (The arm's way in the spot's frame: world angle less the spot's turn.)
 		local a = math.atan2(tx - x, tz - z) - yaw
 		local y = 4 + (k - 1) * 2.6
-		local len = 5 + #arm[1] * 0.62
+		local len = 5 + #arm.name * 0.62
 		local ca, sa = math.cos(a), math.sin(a)
 		-- (Its length along the way it points: local +x of the board turned to (sin a, cos a).)
 		local mid = len / 2 + 0.5
-		local board = box(out, "FingerBoard", "Block", sa * mid, y, ca * mid, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm[1], tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
+		local board = box(out, "FingerBoard", "Block", sa * mid, y, ca * mid, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm.name, tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
 		board.ry = a - HALF_PI
 		-- The pointed end, and the words again on the back.
 		local tip = box(out, "FingerTip", "Block", sa * (len + 0.5), y, ca * (len + 0.5), 1.35, 1.35, 0.35, "#7a4a2a", "Wood", { lod = "near" })
 		tip.ry = a - HALF_PI
 		tip.rz = math.pi / 4
-		local back = box(out, "FingerBoard", "Block", sa * mid - ca * 0.36, y, ca * mid + sa * 0.36, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm[1], tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
+		local back = box(out, "FingerBoard", "Block", sa * mid - ca * 0.36, y, ca * mid + sa * 0.36, len, 1.9, 0.35, "#7a4a2a", "Wood", { lod = "near", text = arm.name, tc = "#fff3c4", font = "LuckiestGuy", frameEnds = false })
 		back.ry = a + HALF_PI
 	end
 	return out

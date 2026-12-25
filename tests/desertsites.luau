@@ -54,7 +54,7 @@ return function(test)
 				end
 			end
 			for _, arm in Sites.FINGERPOSTS[i].arms do
-				assert(words[arm[1]] == 2, `{arm[1]}: lettered both sides`)
+				assert(words[arm.name] == 2, `{arm.name}: lettered both sides`)
 			end
 		end
 	end)

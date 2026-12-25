@@ -423,6 +423,56 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 			end
 		end
 	end
+	-- Board-and-batten: battens down the front between the openings, the false front, the sides
+	-- and the back, corner boards, a sill beam along the foot, and a stovepipe on some roofs.
+	local BC = trim
+	local function clearOfOpenings(x: number): boolean
+		if math.abs(x) < door / 2 + 0.7 then
+			return false
+		end
+		local wx = door / 2 + (W / 2 - door / 2) / 2
+		return math.abs(math.abs(x) - wx) > 2.5
+	end
+	local nb = math.floor((W - 2) / 2.4)
+	for k = 0, nb do
+		local x = -W / 2 + 1 + k * (W - 2) / nb
+		if not brick then
+		if clearOfOpenings(x) then
+			box(out, "GhostBatten", "Block", x, H / 2, -0.5, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
+		end
+		box(out, "GhostBatten", "Block", x, (H + FT) / 2 - 0.3, -0.5, 0.3, FT - H - 1.2, 0.2, BC, "Wood", { lod = "fine" })
+		box(out, "GhostBatten", "Block", x, H / 2, D + 0.1, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
+		end
+	end
+	local ns = math.floor(D / 2.6)
+	for _, sx in { -1, 1 } do
+		box(out, "GhostCornerBoard", "Block", sx * (W / 2 + 0.05), FT / 2, -0.45, 0.6, FT, 0.3, BC, "Wood", { lod = "near" })
+		box(out, "GhostCornerBoard", "Block", sx * (W / 2 + 0.05), H / 2, D - 0.15, 0.3, H, 0.6, BC, "Wood", { lod = "near" })
+		for k = 1, ns - 1 do
+			local z = k * D / ns
+			if not brick and math.abs(z - D / 2) > 2.6 then
+				box(out, "GhostBatten", "Block", sx * (W / 2 + 0.1), H / 2, z, 0.2, H - 0.6, 0.3, BC, "Wood", { lod = "fine" })
+			end
+		end
+		-- A side window each storey, boarded over.
+		for st = 0, storeys - 1 do
+			local wy = 5.6 + st * 11
+			box(out, "GhostWindow", "Block", sx * (W / 2 + 0.03), wy, D / 2, 0.06, 3.6, 3, DARK, "Glass", { lod = "near" })
+			box(out, "GhostSill", "Block", sx * (W / 2 + 0.2), wy - 2, D / 2, 0.4, 0.35, 3.8, BC, "Wood", { lod = "fine" })
+			for b = -1, 1 do
+				box(out, "BoardUp", "Block", sx * (W / 2 + 0.16), wy + b * 1.15, D / 2, 0.15, 0.7, 3.6, "#a08c72", "Wood", { lod = "near", rx = 0.06 * b * (if hash(seed, st + b, 805) > 0.5 then 1 else -1) })
+			end
+		end
+		box(out, "GhostSillBeam", "Block", sx * (W / 2 + 0.15), 0.35, D / 2, 0.5, 0.7, D, "#4f4338", "Wood", { lod = "near" })
+	end
+	box(out, "GhostSillBeam", "Block", 0, 0.35, D + 0.25, W, 0.7, 0.5, "#4f4338", "Wood", { lod = "near" })
+	-- The back door, nailed shut.
+	box(out, "GhostBackDoor", "Block", W / 4, 4, D + 0.3, 3.6, 7.4, 0.2, "#6a5644", "WoodPlanks", { lod = "near" })
+	span(out, "BoardUp", "Block", { W / 4 - 1.7, 1.2, D + 0.48 }, { W / 4 + 1.7, 6.8, D + 0.48 }, 0.6, 0.15, "#a08c72", "Wood", { lod = "fine" })
+	if hash(seed, 4, 804) > 0.4 then
+		post(out, "GhostStovepipe", -W / 4, H + 0.6, D * 0.7, 4.2, 0.7, "#3d3a37", "Metal", { lod = "near" })
+		box(out, "GhostPipeCap", "Cylinder", -W / 4, H + 5, D * 0.7, 0.3, 1.3, 1.3, "#3d3a37", "Metal", { lod = "fine", rz = HALF_PI })
+	end
 	-- The roof behind the false front (a hole torn in one side on some), its back edge.
 	local holed = hash(seed, 1, 804) > 0.5
 	if holed then
@@ -455,6 +505,20 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 	local roof = box(out, "GhostPorchRoof", "Block", 0, 10.4, -PD / 2 - 0.5, W + 0.6, 0.4, PD, "#6a5c4e", "CorrugatedPlate", { lod = "both", rx = 0.08 })
 	if sag then
 		roof.rz = 0.07
+	end
+	-- A hitching rail at the walk's edge, a dry water trough by some.
+	local hx = if seed % 2 == 0 then -W / 4 else W / 4
+	for _, dx in { -2.2, 2.2 } do
+		post(out, "HitchPost", hx + dx, 0, -PD - 2, 3.4, 0.4, "#5a4632", "Wood", { lod = "near" })
+	end
+	box(out, "HitchRail", "Cylinder", hx, 3.1, -PD - 2, 5.2, 0.3, 0.3, "#6b543d", "Wood", { lod = "near" })
+	if hash(seed, 5, 804) > 0.45 then
+		box(out, "TroughBody", "Block", -hx, 0.6, -PD - 2, 4.4, 1.2, 1.6, "#6b543d", "WoodPlanks", { lod = "near" })
+		for _, sz in { -1, 1 } do
+			box(out, "TroughSide", "Block", -hx, 1.5, -PD - 2 + sz * 0.675, 4.4, 0.6, 0.25, "#6b543d", "WoodPlanks", { lod = "near" })
+			box(out, "TroughEnd", "Block", -hx + sz * 2.075, 1.5, -PD - 2, 0.25, 0.6, 1.1, "#5a4632", "WoodPlanks", { lod = "near" })
+		end
+		box(out, "TroughDust", "Block", -hx, 1.25, -PD - 2, 3.8, 0.1, 1.0, "#c9b48a", "Sand", { lod = "fine" })
 	end
 	-- The kind's own touches.
 	if h.kind == "saloon" then
