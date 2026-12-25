@@ -111,6 +111,17 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- The shell: walls, floor, ceiling, doorframes.
 
+-- A stone frame round a doorway in a wall, on its inside face: jambs, a lintel, its keystone.
+local function doorframe(out: { Piece }, th: any, f: Frame, a: number, hall: boolean?)
+	local trim = shade(th.trim, 1.08)
+	for _, e in { -1, 1 } do
+		put(out, f, "DoorJamb", "Block", a + e * (DOOR_W / 2 + 0.55), DOOR_H / 2, 0.3, 1.1, DOOR_H, 0.6, trim, th.wallM, { solid = true })
+		put(out, f, "JambBase", "Block", a + e * (DOOR_W / 2 + 0.55), 0.5, 0.4, 1.5, 1, 0.8, shade(trim, 0.9), th.wallM, { fine = hall })
+	end
+	put(out, f, "Lintel", "Block", a, DOOR_H + 0.5, 0.3, DOOR_W + 2.6, 1, 0.6, trim, th.wallM, {})
+	put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.48, 1.3, 1.5, 0.86, shade(trim, 1.12), th.wallM, {})
+end
+
 local function shell(out: { Piece }, fl: any, rm: any)
 	local th = fl.theme
 	local pit = pitRoom(rm) or rm.kind == "guardian"
@@ -141,25 +152,134 @@ local function shell(out: { Piece }, fl: any, rm: any)
 			at = g[1] + g[2]
 		end
 		seg(at, len / 2 + 2, yb, H + 2)
-		-- A stone frame round each doorway on this face: jambs, a lintel, its keystone.
 		for _, g in gaps do
-			local a = g[1]
-			local trim = shade(th.trim, 1.08)
-			for _, e in { -1, 1 } do
-				put(out, f, "DoorJamb", "Block", a + e * (DOOR_W / 2 + 0.55), DOOR_H / 2, 0.3, 1.1, DOOR_H, 0.6, trim, th.wallM, { solid = true })
-				put(out, f, "JambBase", "Block", a + e * (DOOR_W / 2 + 0.55), 0.5, 0.4, 1.5, 1, 0.8, shade(trim, 0.9), th.wallM, {})
-			end
-			put(out, f, "Lintel", "Block", a, DOOR_H + 0.5, 0.3, DOOR_W + 2.6, 1, 0.6, trim, th.wallM, {})
-			put(out, f, "Keystone", "Block", a, DOOR_H + 0.7, 0.48, 1.3, 1.5, 0.86, shade(trim, 1.12), th.wallM, {})
+			doorframe(out, th, f, g[1])
 		end
 	end
 end
 
--- The halls between neighbouring rooms (a short passage through the 12 studs between walls).
+-- A hall's walls: one for each run of its open squares along a side, as { box, sd, a0, a1 }. The box
+-- stands in for a room of that run (wallFrame, dressWall and the rest take it as one); a0..a1 how
+-- far the stone goes along it, past a corner that turns away behind it and short of one that turns
+-- toward it (the other wall's end is there).
+local function wallsOf(hl: any): { any }
+	local SQ = Depths.SQ
+	local open = {}
+	for _, sq in hl.open do
+		open[sq[1] * 10 + sq[2]] = true
+	end
+	local out = {}
+	for si, sd in { "x0", "x1", "z0", "z1" } do
+		local s = Depths.STEP[sd]
+		local alongX = s[1] == 0
+		for line = 0, 2 do
+			local from: number? = nil
+			for k = 0, 3 do
+				local i, j = if alongX then k else line, if alongX then line else k
+				local wall = k < 3 and open[i * 10 + j] and not open[(i + s[1]) * 10 + j + s[2]]
+				if wall and not from then
+					from = k
+				elseif not wall and from then
+					local i0, j0 = if alongX then from else line, if alongX then line else from
+					local i1, j1 = if alongX then k - 1 else line, if alongX then line else k - 1
+					local box: any = { hall = true, id = hl.id * 10 + si, kind = hl.kind, doors = {} }
+					box.x0, box.x1 = hl.x0 + i0 * SQ, hl.x0 + (i1 + 1) * SQ
+					box.z0, box.z1 = hl.z0 + j0 * SQ, hl.z0 + (j1 + 1) * SQ
+					box.cx, box.cz = (box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2
+					-- (A doorway of the hall's is in the middle square of its outer side.)
+					if hl.doors[sd] and line == (if s[1] + s[2] > 0 then 2 else 0) and from <= 1 and k > 1 then
+						box.doors[sd] = hl.doors[sd]
+					end
+					-- (Open past its end: the corner there stands out into the hall.)
+					local function past(at: number): number
+						local oi, oj = if alongX then at else line, if alongX then line else at
+						local stands = at >= 0 and at < 3 and open[oi * 10 + oj]
+						return if alongX then 0 elseif stands then -2 else 2
+					end
+					local half = (k - from) * SQ / 2
+					-- (a runs along +x or -x, +z or -z, by the side: DepthsLook's wallFrame.)
+					local flip = sd == "x0" or sd == "z1"
+					box.a0 = -half - past(if flip then k else from - 1)
+					box.a1 = half + past(if flip then from - 1 else k)
+					table.insert(out, { box = box, sd = sd, si = si, long = k - from })
+					from = nil
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- The hall's open squares in as few strips as they go: { x0, x1, z0, z1 }.
+local function stripsOf(hl: any): { any }
+	local SQ = Depths.SQ
+	local left = {}
+	for _, sq in hl.open do
+		left[sq[1] * 10 + sq[2]] = true
+	end
+	local out = {}
+	while next(left) ~= nil do
+		local best, size: any = nil, 0
+		for i = 0, 2 do
+			for j = 0, 2 do
+				for _, alongX in { true, false } do
+					local n = 0
+					while n < 3 and left[(if alongX then i + n else i) * 10 + (if alongX then j else j + n)] do
+						n += 1
+					end
+					if n > size then
+						best, size = { i, j, if alongX then i + n else i + 1, if alongX then j + 1 else j + n }, n
+					end
+				end
+			end
+		end
+		for i = best[1], best[3] - 1 do
+			for j = best[2], best[4] - 1 do
+				left[i * 10 + j] = nil
+			end
+		end
+		table.insert(out, { x0 = hl.x0 + best[1] * SQ, x1 = hl.x0 + best[3] * SQ, z0 = hl.z0 + best[2] * SQ, z1 = hl.z0 + best[4] * SQ })
+	end
+	return out
+end
+
+-- A winding hall or a dead end (shared/DepthsMaze): 12 studs wide, as tall as the rooms.
+local function passage(out: { Piece }, fl: any, hl: any)
+	local th = fl.theme
+	for _, st in stripsOf(hl) do
+		local w, d = st.x1 - st.x0, st.z1 - st.z0
+		local cx, cz = (st.x0 + st.x1) / 2, (st.z0 + st.z1) / 2
+		put(out, F0, "Floor", "Block", cx, -1, cz, w, 2, d, th.floor, th.floorM, { solid = true })
+		put(out, F0, "Ceiling", "Block", cx, H + 1, cz, w, 2, d, th.ceil, th.wallM, { solid = true })
+	end
+	for _, wl in wallsOf(hl) do
+		local box, sd = wl.box, wl.sd
+		local f, _, toA = wallFrame(box, sd)
+		local at = box.a0
+		local door = box.doors[sd]
+		local function seg(a0: number, a1: number, y0: number)
+			if a1 - a0 > 0.05 then
+				put(out, f, "Wall", "Block", (a0 + a1) / 2, (y0 + H + 0.6) / 2, -1, a1 - a0, H + 0.6 - y0, 2, th.wall, th.wallM, { solid = true })
+			end
+		end
+		if door then
+			local a = toA(door.at)
+			seg(at, a - DOOR_W / 2, -2)
+			seg(a - DOOR_W / 2, a + DOOR_W / 2, DOOR_H)
+			at = a + DOOR_W / 2
+			doorframe(out, th, f, a, true)
+		end
+		seg(at, box.a1, -2)
+	end
+end
+
+-- The doorways between neighbouring rooms and halls (a short passage through the 12 studs between walls).
 local function halls(out: { Piece }, fl: any)
 	local th = fl.theme
 	local done: { [string]: boolean } = {}
-	for _, rm in fl.rooms do
+	local all = table.clone(fl.rooms)
+	table.move(fl.passages, 1, #fl.passages, #all + 1, all)
+	for _, rm in all do
 		for _, sd in { "x0", "x1", "z0", "z1" } do
 			local d = rm.doors[sd]
 			if not d then
@@ -212,13 +332,16 @@ end
 
 -- How much of a world's own dressing a floor gets: all of it up to 7 rooms, thinning after.
 local function fullness(fl: any): number
-	return math.clamp((13.5 - #fl.rooms) / 6, 0.25, 1)
+	return math.clamp((13.5 - #fl.rooms - #fl.passages * 0.33) / 6, 0.25, 1)
 end
 
+local BANDS: { [string]: boolean } = { Frieze = true, FriezeLine = true, FriezeWave = true, WallPlate = true, WallBand = true, Rivet = true }
 local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: number)
 	local th = fl.theme
 	local f, len, toA = wallFrame(rm, sd)
 	local gaps = gapsOf(rm, sd, toA, true)
+	-- (A winding hall is narrow: what's on its walls hangs clear of the floor, as over a pit.)
+	local hall = rm.hall == true
 	local pit = pitRoom(rm)
 	local seed = fl.seed % 100000 + rm.id * 13 + si
 	local function clear(a: number, half: number): boolean
@@ -271,14 +394,17 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 			Cata.boneWall(out, g, rl, 9.4, seed * 7 + k, rl > 9 and (seed + k) % 2 == 0)
 		end
 	else
-		if not pit and not world then
+		if not pit and (hall or not world) then
 			-- A plinth along the foot, in runs between the doors.
 			for _, r in runs do
+				if r[2] - r[1] < 0.5 then
+					continue
+				end
 				put(out, f, "Plinth", "Block", (r[1] + r[2]) / 2, 0.45, 0.2, r[2] - r[1], 0.9, 0.4, shade(th.trim, 0.9), th.wallM, { fine = r[2] - r[1] < 8 })
 			end
 		end
 		-- Pilasters with a capital and a base.
-		local n = math.max(2, math.floor(len / 11))
+		local n = if hall then math.round(len / 12) else math.max(2, math.floor(len / 11))
 		for k = 1, n - 1 do
 			local pa = -len / 2 + k * len / n
 			if not clear(pa, 1.3) then
@@ -300,8 +426,20 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 				continue
 			end
 			local r = hash(seed, k, 1)
+			if hall and hash(seed, k, 15) > 0.2 + 0.45 * fullness(fl) then
+				continue -- (Bare stone between: a hall is seen in passing, and there are many.)
+			end
 			if world then
-				world.wall(out, th, f, ma, r, pit, seed * 5 + k, hash(seed, k, 9) > fullness(fl), ta - ma)
+				local from = #out + 1
+				world.wall(out, th, f, ma, if hall then 0.38 + 0.62 * r else r, pit or hall, seed * 5 + k, hash(seed, k, 9) > fullness(fl), ta - ma)
+				if hall then
+					-- (The bands that run on from bay to bay round a room would stop short here.)
+					for q = #out, from, -1 do
+						if BANDS[out[q].n] then
+							table.remove(out, q)
+						end
+					end
+				end
 			elseif key == "crypt" then
 				if r < 0.5 then
 					-- Burial niches: dark recesses, a skull and bones on each sill.
@@ -343,7 +481,7 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 					end
 				elseif r < 0.75 then
 					Cata.banner(out, f, ma, 11.5, 2.6, 5.2, if r < 0.65 then "#5a1a1a" else "#2a2f4a", seed + k)
-				elseif not pit then
+				elseif not pit and not hall then
 					Cata.weaponRack(out, f, ma, 0.5)
 				end
 			else
@@ -362,7 +500,8 @@ local function dressWall(out: { Piece }, fl: any, rm: any, sd: string, si: numbe
 		end
 	end
 	-- One torch on each wall (the other end on the facing wall), over whatever is below it.
-	if fl.twist ~= "darkness" or rm.kind == "start" then
+	-- (In a hall only on its longer walls: every doorway has a lantern.)
+	if (fl.twist ~= "darkness" or rm.kind == "start") and (not hall or len > 13) then
 		if clear(ta, 1) then
 			torchAt(out, fl, f, ta, 10.6)
 		end
@@ -460,6 +599,104 @@ local function dressRoom(out: { Piece }, fl: any, rm: any)
 			Cata.bone(out, cf, (r - 0.5) * 2, 0.15, 0.6, 2.2, r * 3, BONE_OLD, true)
 			if r > 0.6 then
 				Cata.skull(out, cf, -0.6, 0.45, -0.5, 0.8, BONE_OLD, r * 5, true)
+			end
+		end
+	end
+end
+
+-- A hall's dressing: its walls as the rooms' are, beams over it, the floor's seams, something small
+-- in the corners it turns round, and one soft light.
+local function dressPassage(out: { Piece }, fl: any, hl: any)
+	local th = fl.theme
+	local key = th.key
+	local world = Worlds[key]
+	local SQ = Depths.SQ
+	local seed = fl.seed % 100000 + hl.id * 31
+	local first = #out + 1
+	for _, wl in wallsOf(hl) do
+		dressWall(out, fl, wl.box, wl.sd, wl.si)
+	end
+	local strips = stripsOf(hl)
+	if world and hash(seed, 1, 5) < fullness(fl) * 0.9 - 0.2 then
+		world.ceiling(out, th, { x0 = strips[1].x0, x1 = strips[1].x1, z0 = strips[1].z0, z1 = strips[1].z1, kind = hl.kind }, seed, H, Y, 0.3)
+	end
+	local open = {}
+	for _, sq in hl.open do
+		open[sq[1] * 10 + sq[2]] = true
+	end
+	local bc = if key == "dungeon" then "#3b2a1c" elseif world then world.beam else shade(th.trim, 1.05)
+	local bm = if key == "dungeon" then "WoodPlanks" elseif world then world.beamM else th.wallM
+	for _, st in strips do
+		local w, d = st.x1 - st.x0, st.z1 - st.z0
+		local cx, cz = (st.x0 + st.x1) / 2, (st.z0 + st.z1) / 2
+		local alongX = w > d
+		local run = math.max(w, d)
+		-- (One across the middle of each square.)
+		for k = 0, math.round(run / SQ) - 1 do
+			local t = (if alongX then st.x0 else st.z0) + (k + 0.5) * SQ
+			if alongX then
+				put(out, F0, "Beam", "Block", t, H - 0.6, cz, 1.2, 1.2, d, bc, bm, {})
+			else
+				put(out, F0, "Beam", "Block", cx, H - 0.6, t, w, 1.2, 1.2, bc, bm, {})
+			end
+		end
+		for k = 1, math.round(w / 4) - 1 do
+			put(out, F0, "Seam", "Block", st.x0 + k * 4, 0.01, cz, 0.12, 0.02, d, "#24211d", "SmoothPlastic", { fine = true })
+		end
+		for k = 1, math.round(d / 4) - 1 do
+			put(out, F0, "Seam", "Block", cx, 0.01, st.z0 + k * 4, w, 0.02, 0.12, "#24211d", "SmoothPlastic", { fine = true })
+		end
+	end
+	if fl.twist ~= "darkness" then
+		-- (Over the hall's middle, or a ring's side: its first strip.)
+		local sq = hl.open[math.ceil(#hl.open / 2)]
+		local x, z = Depths.square(hl, sq[1], sq[2])
+		put(out, F0, "RoomFill", "Block", x, 9, z, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = th.fill, range = if world then world.fillRange or 24 else 24, brightness = if world then world.fill elseif key == "bone" then 0.6 else 0.8 } })
+	end
+	-- The outside corners.
+	local made = 0
+	for q, sq in hl.open do
+		for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+			local i, j = sq[1], sq[2]
+			if open[(i + c[1]) * 10 + j] or open[i * 10 + j + c[2]] or made >= 2 then
+				continue
+			end
+			local x, z = Depths.square(hl, i, j)
+			x, z = x + c[1] * (SQ / 2 - 2.6), z + c[2] * (SQ / 2 - 2.6)
+			local taken = false
+			for _, u in fl.urns do
+				taken = taken or (u.x - x) ^ 2 + (u.z - z) ^ 2 < 16
+			end
+			for _, u in fl.chests do
+				taken = taken or (u.x - x) ^ 2 + (u.z - z) ^ 2 < 36
+			end
+			-- (Nor in a doorway: only its own square's sides matter, and they're walls.)
+			local r = hash(seed, q * 4 + c[1] + 2 * c[2], 31)
+			if taken or r > 0.25 + 0.5 * fullness(fl) then
+				continue
+			end
+			made += 1
+			if world then
+				world.corner(out, th, x, Y, z, -0.707 * c[1], -0.707 * c[2], r / (0.25 + 0.5 * fullness(fl)), seed * 7 + q, true)
+			else
+				local cf = frame(x, Y, z, 0)
+				Cata.rubble(out, cf, 0, 0, seed * 7 + q, 3, shade(th.wall, 1.1))
+				Cata.bone(out, cf, (r - 0.5) * 2, 0.15, 0.6, 2.2, r * 3, BONE_OLD, true)
+				if r > 0.5 then
+					Cata.skull(out, cf, -0.6, 0.45, -0.5, 0.8, BONE_OLD, r * 5, true)
+				end
+			end
+		end
+	end
+	-- (Lit by its doorways' lanterns, its torches and the one soft light: crystals and gems on the
+	-- walls only glow, or a deep floor would hold more lamps than a phone should light.)
+	local lamps = 0
+	for q = first, #out do
+		local p = out[q]
+		if p.light and p.n ~= "RoomFill" then
+			lamps += 1
+			if lamps > (if #fl.rooms < 9 then 3 else 1) then
+				p.light = nil
 			end
 		end
 	end
@@ -1299,7 +1536,7 @@ end
 -- A world open to the sky: its ceilings, halls and the walls' tops still stop you but aren't seen
 -- (clear and solid), the walls left standing as ruins; nothing hangs from a ceiling that isn't there.
 local UNSEEN = { Ceiling = true, HallCeil = true, HallWall = true, PitFloor = true, Wall = true }
-local GONE = { Beam = true, CeilHole = true, CeilCrack = true, Soot = true }
+local GONE: { [string]: boolean } = { Beam = true, CeilHole = true, CeilCrack = true, Soot = true }
 local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 	local th = fl.theme
 	local kept: { Piece } = {}
@@ -1341,6 +1578,23 @@ local function openUp(out: { Piece }, fl: any, world: any): { Piece }
 				-- (The stone the stair's sign is carved on stands over its arch.)
 				local x, z = Depths.doorAt(rm, sd)
 				put(kept, f, "StairGable", "Block", toA(if sd == "x0" or sd == "x1" then z else x), (DOOR_H + 14.4) / 2, -1, DOOR_W + 1.4, 14.4 - DOOR_H, 1.8, th.wall, th.wallM, {})
+			end
+		end
+	end
+	for _, hl in fl.passages do
+		for q, wl in wallsOf(hl) do
+			local f, _, toA = wallFrame(wl.box, wl.sd)
+			local at, seed = wl.box.a0, fl.seed % 100000 + hl.id * 31 + q
+			local door = wl.box.doors[wl.sd]
+			if door then
+				local a = toA(door.at)
+				if a - DOOR_W / 2 - at > 0.5 then
+					world.ruin(kept, th, f, at, a - DOOR_W / 2, -2, seed + 7, 9)
+				end
+				at = a + DOOR_W / 2
+			end
+			if wl.box.a1 - at > 0.5 then
+				world.ruin(kept, th, f, at, wl.box.a1, -2, seed, 9)
 			end
 		end
 	end
@@ -1432,6 +1686,13 @@ function Look.pieces(fl: any): { Piece }
 		end
 	end
 	halls(out, fl)
+	for _, hl in fl.passages do
+		passage(out, fl, hl)
+		dressPassage(out, fl, hl)
+		if hl.chest then
+			lootRoom(out, fl, hl)
+		end
+	end
 	for _, sp in fl.spikes do
 		spikePlate(out, sp)
 	end
