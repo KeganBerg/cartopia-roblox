@@ -15,6 +15,11 @@
 -- While the camera or the player is inside a tower (its walk-in floors, shared/Floors), none of that
 -- tower's chunks are drawn, so the view out is clear.
 --
+-- Each window opens on a real room (interior mapping: these towers can't be walked into), with its
+-- walls, floor, ceiling and lamp in the wall's depth; the chunks nearest the player also get the
+-- rooms' contents (shared/Facades.furnish: desks and cabinets, sofas, beds and TVs), built within
+-- NEAR and dropped past NEAR_OUT, so only the rooms you could make out hold furniture.
+--
 -- After dark about half the rooms glow (Neon, warm or cool white, the web's lit windows), with
 -- their blinds lit through; the same rooms every night, coming on one by one through the dusk.
 -- They're the very windows the lit-window picture shows (shared/Facades.lit), and every face near
@@ -46,6 +51,9 @@ local TAG = "Facade"
 local REACH, OUT, MAX = 210, 245, 64
 -- Phones and low graphics settings: fewer, closer.
 local REACH_LOW, OUT_LOW, MAX_LOW = 140, 170, 26
+-- The rooms' contents: built for chunks within NEAR of the camera's focus, kept until NEAR_OUT.
+local NEAR, NEAR_OUT = 100, 120
+local NEAR_LOW, NEAR_OUT_LOW = 70, 85
 -- How often the wanted chunks are worked out (seconds), and how long of each frame may go on
 -- building them.
 local EVERY = 0.2
@@ -62,6 +70,7 @@ type FaceRec = {
 	frame: CFrame, -- the face's foot in its middle, x across, y up, z out
 	f: any, -- shared/Facades.Face
 	built: { [number]: Chunk },
+	rich: { [number]: Chunk }, -- the rooms' contents, for the chunks nearest
 	hidden: { [number]: boolean },
 	glow: SurfaceGui?, -- its lit-window picture after dark, while near (none if client/Horizon draws it)
 	far: boolean?, -- client/Horizon draws this face's lit windows itself
@@ -206,11 +215,20 @@ local function dropFace(fr: FaceRec, key: number?, soft: boolean?)
 			drop(c)
 			fr.built[key] = nil
 		end
+		local r = fr.rich[key]
+		if r then
+			drop(r)
+			fr.rich[key] = nil
+		end
 		return
 	end
 	for k, c in fr.built do
 		drop(c)
 		fr.built[k] = nil
+	end
+	for k, r in fr.rich do
+		drop(r)
+		fr.rich[k] = nil
 	end
 end
 
@@ -228,7 +246,7 @@ local function add(inst: Instance)
 	for k, face in SIDES do
 		local frame, across = faceFrame(part, face)
 		local f = Shape.face(across, part.Size.Y, wall, seed * 4 + k, style)
-		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, hidden = {} })
+		table.insert(e.faces, { part = part, face = face, frame = frame, f = f, built = {}, rich = {}, hidden = {} })
 	end
 	entries[part] = e
 end
@@ -278,6 +296,8 @@ local function material(name: string?): Enum.Material
 		return Enum.Material.Concrete
 	elseif name == "Fabric" then
 		return Enum.Material.Fabric
+	elseif name == "Grass" then
+		return Enum.Material.Grass
 	end
 	return Enum.Material.SmoothPlastic
 end
@@ -296,13 +316,18 @@ local function light(l: Light, on: boolean)
 	end
 end
 
+local function lowGraphics(): boolean
+	return Detail.low()
+end
+
 local folder: Folder? = nil
 
-local function build(fr: FaceRec, ci: number, cj: number): Chunk
+local function build(fr: FaceRec, ci: number, cj: number, contents: boolean?): Chunk
 	local model = Instance.new("Model")
-	model.Name = "Windows"
+	model.Name = if contents then "Rooms" else "Windows"
 	local lights = {}
-	for _, p in Shape.chunk(fr.f, ci, cj) do
+	local low = lowGraphics()
+	for _, p in (if contents then Shape.furnish(fr.f, ci, cj, low) else Shape.chunk(fr.f, ci, cj, low)) do
 		local part = template:Clone()
 		part.Name = p.n
 		part.Size = Vector3.new(p.w, p.h, p.d)
@@ -317,6 +342,9 @@ local function build(fr: FaceRec, ci: number, cj: number): Chunk
 		end
 		if p.shadow then
 			part.CastShadow = true
+		end
+		if p.s == "Ball" then
+			part.Shape = Enum.PartType.Ball
 		end
 		if p.lit then
 			local l: Light = { part = part :: BasePart, day = part.Color, mat = part.Material, glow = colour(p.lit), on = p.on or 0.5, lit = false }
@@ -337,11 +365,8 @@ local function inside(part: BasePart, at: Vector3, margin: number): boolean
 	return math.abs(q.X) < s.X / 2 + margin and math.abs(q.Y) < s.Y / 2 + margin and math.abs(q.Z) < s.Z / 2 + margin
 end
 
-local function lowGraphics(): boolean
-	return Detail.low()
-end
 
-type Want = { fr: FaceRec, key: number, ci: number, cj: number, d: number }
+type Want = { fr: FaceRec, key: number, ci: number, cj: number, d: number, rich: boolean? }
 
 -- What should be built now, nearest first (at most max of them), measured from `from`: the
 -- camera's focus (the player or their car), not the camera itself, which swings round them when
@@ -516,6 +541,11 @@ function Facades.start()
 								light(l, FadeIn.lit(l.on, night))
 							end
 						end
+						for _, c in fr.rich do
+							for _, l in c.lights do
+								light(l, FadeIn.lit(l.on, night))
+							end
+						end
 					end
 				end
 			end
@@ -542,15 +572,29 @@ function Facades.start()
 				from = cam.CFrame.Position
 			end
 			local want = wanted(cam.CFrame.Position, from, if root then root.Position else nil, if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX)
-			-- Drop what's no longer wanted; queue what's missing, nearest first.
+			local near, nearOut = if low then NEAR_LOW else NEAR, if low then NEAR_OUT_LOW else NEAR_OUT
+			-- Drop what's no longer wanted; queue what's missing, nearest first (the rooms'
+			-- contents after every wall that's wanted).
 			local keep: { [FaceRec]: { [number]: boolean } } = {}
 			table.clear(queue)
+			local fill: { Want } = {}
 			for _, w in want do
 				keep[w.fr] = keep[w.fr] or {}
 				keep[w.fr][w.key] = true
 				if not w.fr.built[w.key] then
 					table.insert(queue, w)
 				end
+				local r = w.fr.rich[w.key]
+				if r and w.d > nearOut then
+					-- (Walked away from: its walls stay, its contents dissolve.)
+					FadeIn.out(r.model)
+					w.fr.rich[w.key] = nil
+				elseif not r and w.d < near then
+					table.insert(fill, { fr = w.fr, key = w.key, ci = w.ci, cj = w.cj, d = w.d, rich = true })
+				end
+			end
+			for _, w in fill do
+				table.insert(queue, w)
 			end
 			for _, e in entries do
 				for _, fr in e.faces do
@@ -570,8 +614,15 @@ function Facades.start()
 		while #queue > 0 and os.clock() - start < BUDGET do
 			local w = table.remove(queue, 1) :: Want
 			local e = entries[w.fr.part]
-			if e and table.find(e.faces, w.fr) and not w.fr.built[w.key] then
-				w.fr.built[w.key] = build(w.fr, w.ci, w.cj)
+			if e and table.find(e.faces, w.fr) then
+				if w.rich then
+					-- (Only once its walls stand.)
+					if w.fr.built[w.key] and not w.fr.rich[w.key] then
+						w.fr.rich[w.key] = build(w.fr, w.ci, w.cj, true)
+					end
+				elseif not w.fr.built[w.key] then
+					w.fr.built[w.key] = build(w.fr, w.ci, w.cj)
+				end
 			end
 		end
 	end)
