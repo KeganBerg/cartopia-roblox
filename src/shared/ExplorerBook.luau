@@ -145,6 +145,7 @@ ExplorerBook.PAGES = {
 	place("mangroves", "The Mangroves", "🦀", "A boardwalk off the beach on Mango Key's north-east shore"),
 	place("coralreef", "Coral Reef", "🐠", "Follow the buoys out from the mangroves to the old wreck"),
 	place("fishing", "Lakeside Fishing", "🎣", "A fishing deck on the long bridge over the lake"),
+	place("stormcenter", "Storm Center", "🌪️", "A blue barn lab with a radar dome on the Farm Loop"),
 	place("highvale", "Downtown Highvale", "🏬", "The towers on the road to Meridian"),
 	place("suburbs", "Meridian Suburbs", "🏡", "Quiet streets round the big city"),
 	place("roadside", "Meridian Roadside Stop", "⛽", "Gas, food and a bed outside the city"),

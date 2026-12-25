@@ -148,6 +148,13 @@ require(script.AfterDarkFlyers).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()
+-- Storm chasing: the tornado every 15 minutes in the farmland ring, its cloud, lightning and rain,
+-- and the Storm Center with Dr. Rae (client/Storms, shared/Storms); the farms it tears apart and
+-- puts back 15 minutes after (client/StormWreck); probes, photos and the wind (client/StormChase).
+-- Its cards: Popups/Storms.
+require(script.Storms).start()
+require(script.StormWreck).start()
+require(script.StormChase).start()
 -- Mango Key, the tropical island out past Meridian: the Sunbird ferry from the Seaport and back,
 -- the moored ship at Port Sol, and the island's always-summer look while you're there (client/Island).
 require(script.Island).start()

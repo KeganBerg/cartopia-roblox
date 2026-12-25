@@ -103,5 +103,10 @@
     "floating": 0,
     "zfight": 0,
     "hidden": 0
+  },
+  "stormcenter": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

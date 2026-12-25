@@ -387,6 +387,30 @@ AREAS.country = {
 	end,
 }
 
+-- Dr. Rae's Storm Center on the Farm Loop (shared/StormCenter), in winter, on its level lot as
+-- client/Farmland draws it (its frame: u along the road, v into the country).
+AREAS.stormcenter = {
+	pieces = function()
+		local Storms = emu.require(RS.Shared.Storms)
+		local StormCenter = emu.require(RS.Shared.StormCenter)
+		local C = Storms.CENTER
+		local yaw = math.atan2(-C.az, C.ax)
+		local near = {}
+		for _, p in StormCenter.pieces("winter", function(u, v)
+			local x, z = C.x + C.ax * u - C.az * v, C.z + C.az * u + C.ax * v
+			return Landscape.sample(x, z).h - C.y
+		end) do
+			-- (Its far-off stand-ins, "mid", are never drawn with the near pieces.)
+			if p.lod ~= "mid" then
+				table.insert(near, p)
+			end
+		end
+		local out = {}
+		framed(near, out, C.x, C.y, C.z, yaw)
+		return out
+	end,
+}
+
 -- The shared world the server builds (server/World): the Hub plaza and its booths, the world
 -- roads, signposts, plot fences and meadow, the stunt park, Motor Row, the Raceway.
 AREAS.world = {
