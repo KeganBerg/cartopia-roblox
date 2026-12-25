@@ -93,6 +93,8 @@ local function chunk(terrain: Terrain, x0: number, z0: number)
 		local tr, fr, mr, wr = {}, {}, {}, {}
 		for v = 0, CHUNK - 1 do
 			local h = H[u + 2][v + 2]
+			-- (Filling in between samples can lift a column over Mount Ember's road at its hairpins.)
+			h = Island.underEmber(x0 + u * V + V / 2, z0 + v * V + V / 2, h)
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
 			local low = math.min(h, l, r, dn, up) - 12
 			local m = MATERIALS[materialAt(u, v)] or Enum.Material.Grass

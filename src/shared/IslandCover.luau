@@ -76,6 +76,16 @@ local function ground(x: number, z: number, room: number): Ground?
 end
 Cover.ground = ground
 
+-- The open places that read bare from the road (the airfield, the plantation, the Buggy Dunes and the
+-- reef's shore): more plants round them. Play-test, 2026-12-24.
+local function openPlace(x: number, z: number): boolean
+	if Island.airstrip(x, z) < 90 or Island.plantation(x, z) < 70 or Island.inDunes(x, z, 60) then
+		return true
+	end
+	local ru, rv = Island.frameLocal(Island.REEF_FRAME, x, z)
+	return math.abs(ru) < 170 and rv > 60 and rv < 160
+end
+
 -- The coast's palms (shared/IslandCoast) by 40-stud square, for what lies under them and to keep the
 -- plants off their trunks.
 local PALM_SQ = 40
@@ -225,7 +235,9 @@ local function coconuts(out: Out, x: number, z: number, seed: number, n: number)
 end
 
 local function stone(out: Out, g: Ground, seed: number, colours: { string }, size: number)
-	box(out, "Stone", "Egg", g.x, g.y + size * 0.08, g.z, size * 1.3, size * 0.65, size, colours[seed % #colours + 1], "Slate", { ry = hash(seed, 2) * math.pi, rz = (hash(seed, 3) - 0.5) * 0.3 })
+	-- (On the ground as Roblox draws it, which on the volcano's steep slopes sits off Island.sample.)
+	local y = Island.drawnHeight(g.x, g.z)
+	box(out, "Stone", "Egg", g.x, y + size * 0.08, g.z, size * 1.3, size * 0.65, size, colours[seed % #colours + 1], "Slate", { ry = hash(seed, 2) * math.pi, rz = (hash(seed, 3) - 0.5) * 0.3 })
 end
 
 local function shell(out: Out, g: Ground, seed: number)
@@ -393,6 +405,25 @@ function Cover.cell(ix: number, iz: number): Out
 			end
 		end
 	end
+	-- 8. Round the open places: more flowers, leafy rosettes and heliconias on their grass.
+	if openPlace(x0 + C / 2, z0 + C / 2) then
+		for k = 171, 178 do
+			local g = spot(k, 1)
+			if g and (g.mat == "Grass" or g.mat == "LeafyGrass") then
+				if k % 3 == 0 then
+					rosette(out, g, seed * 5 + k)
+				else
+					flowers(out, g, seed * 7 + k)
+				end
+			end
+		end
+		for k = 181, 182 do
+			local g = spot(k, 2)
+			if g and (g.mat == "Grass" or g.mat == "LeafyGrass") and offPalms(g.x, g.z, 3) then
+				heliconia(out, g, seed + k)
+			end
+		end
+	end
 	-- 7. Under the jungle: leaf litter and mushrooms.
 	for k = 161, 164 do
 		local g = spot(k, 2)
@@ -498,9 +529,9 @@ local function boulder(out: Out, x: number, g: number, z: number, seed: number)
 	local size = 4 + 4 * hash(seed, 1)
 	local turn = hash(seed, 2) * math.pi
 	local tilt = (hash(seed, 3) - 0.5) * 0.3
-	local low = g
+	local low = math.min(g, Island.drawnHeight(x, z))
 	for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
-		low = math.min(low, Island.sample(x + o[1] * size * 0.6, z + o[2] * size * 0.6).h)
+		low = math.min(low, Island.drawnHeight(x + o[1] * size * 0.6, z + o[2] * size * 0.6))
 	end
 	local col = STONE[seed % #STONE + 1]
 	box(out, "Boulder", "Block", x, low + size * 0.12, z, size, size * 0.85, size * 0.9, col, "Slate", { lod = "both", solid = true, ry = turn, rz = 0.6 + tilt, rx = 0.5 - tilt })

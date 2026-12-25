@@ -433,6 +433,31 @@ return function(test)
 		assert(math.abs(Island.sample(A.x, A.z).h - A.y) < 1.5, "the altar floats or is buried")
 	end)
 
+	test("temple: a rowboat on the beach rows out to Old Margaret's deck by the Moon Mask, and back", function()
+		local B, S, A, K, M = Temple.ROW_BEACH, Temple.ROW_SHORE, Temple.ROW_ARRIVE, Temple.ROW_BACK, Temple.ROW_MOORED
+		assert(B.y > Island.WATER + 0.3, `the beach rowboat sits in the sea ({B.y})`)
+		assert(S.y - 3 > Island.WATER + 0.3, "you land back on the beach in the sea")
+		assert((S.x - B.x) ^ 2 + (S.z - B.z) ^ 2 < 10 ^ 2, "you land back far from the rowboat")
+		local moon = Temple.SPOTS.moon
+		local d = math.sqrt((A.x - moon.x) ^ 2 + (A.z - moon.z) ^ 2)
+		assert(d < 14, `you arrive {d} from the Moon Mask`)
+		assert(math.sqrt((K.x - A.x) ^ 2 + (K.z - A.z) ^ 2) < 8, "the row back prompt is out of reach of where you land")
+		assert(math.sqrt((K.x - M.x) ^ 2 + (K.z - M.z) ^ 2) < 6, "the row back prompt is far from the moored boat")
+		local kinds = {}
+		for _, sp in Temple.spots() do
+			kinds[sp.kind] = sp
+		end
+		assert(kinds.templerow and kinds.templemoored, "the rowboats aren't drawn")
+		local n, sign = 0, false
+		for _, p in kinds.templerow.make() do
+			n += 1
+			if p.n == "RowSign" then
+				sign = p.text == "TO THE WRECK"
+			end
+		end
+		assert(n >= 20 and sign, `the beach rowboat has {n} pieces and no sign`)
+	end)
+
 	test("temple: a rumour, a findable secret, its Warp spot on the rim, a page in the Explorer's Book", function()
 		local rumour = false
 		for _, r in Places.RUMOURS do

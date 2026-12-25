@@ -152,6 +152,30 @@ do
 	Temple.LIGHT_DOWN = { x = tx, y = GALLERY + 3, z = tz }
 end
 
+-- Old Margaret's wreck is a long swim out: a rowboat on the beach straight in from her (E rows out
+-- to her deck), and one tied up alongside her (E rows back). The reef's frame: u along the shore,
+-- v out to sea; her middle at (30, 330), the waterline about v 155.
+do
+	local F = Island.REEF_FRAME
+	local W = Island.REEF.wreck
+	local function at(u: number, v: number): (number, number)
+		return Island.frameWorld(F, u, v)
+	end
+	local sx, sz = at(W.u, W.v)
+	local bx, bz = at(W.u, 146)
+	local seaYaw = math.atan2(sx - bx, sz - bz)
+	local g = Island.sample(bx, bz).h
+	Temple.ROW_BEACH = { x = bx, y = g + 0.1, z = bz, yaw = seaYaw }
+	local ax, az = at(W.u, 140)
+	Temple.ROW_SHORE = { x = ax, y = Island.sample(ax, az).h + 3, z = az, yaw = seaYaw }
+	local mx, mz = at(W.u, W.v - 11)
+	Temple.ROW_MOORED = { x = mx, y = 0, z = mz, yaw = seaYaw + 0.25 }
+	local px, pz = at(W.u, W.v - 6.5)
+	Temple.ROW_BACK = { x = px, y = 1.5, z = pz }
+	local dx, dz = at(W.u, W.v - 3)
+	Temple.ROW_ARRIVE = { x = dx, y = 2.6, z = dz, yaw = seaYaw }
+end
+
 -- The sea stack: the first (nearest the beach) of the Sea Stacks' five.
 local STACK_U, STACK_V, STACK_TOP = -52, 215, 34.0
 Temple.STACK = (function(): P3
@@ -333,7 +357,7 @@ end
 -- Near enough to build (client/IslandTemple: its prompts and masks).
 function Temple.near(x: number, z: number, r: number?): boolean
 	local R = r or 400
-	for _, p in { Temple.KIMO, Temple.FALLS_PROMPT, Temple.LIGHT_DOOR, Temple.STACK, Temple.ALTAR, Temple.SPOTS.dusk, Temple.SPOTS.moon } do
+	for _, p in { Temple.KIMO, Temple.FALLS_PROMPT, Temple.LIGHT_DOOR, Temple.STACK, Temple.ALTAR, Temple.SPOTS.dusk, Temple.SPOTS.moon, Temple.ROW_BEACH } do
 		if (x - p.x) ^ 2 + (z - p.z) ^ 2 < R * R then
 			return true
 		end
@@ -657,7 +681,8 @@ local function cavePieces(): Out
 		local sd = if k == 1 or k == 2 then 1 else -1 -- (the rowboat lies on the +u side at the far end)
 		local v = -C.len + 4 + k * 6.5
 		local u = sd * (C.half - 5.6 + hash(k, 130) * 0.3)
-		cb("ShroomPad", "Block", u, y0 + 0.04, v, 1.6, 0.08, 2.2, MOSS, "Grass", { lod = "fine", ry = hash(k, 133) - 0.5 })
+		cb("ShroomPad", "Cylinder", u, y0 + 0.04, v, 0.08, 2.4, 2.4, "#3f5f2e", "Grass", { lod = "fine", rz = HALF_PI })
+		cb("ShroomMoss", "Cylinder", u + 0.5, y0 + 0.05, v - 0.7, 0.1, 1.2, 1.2, "#4a6e34", "Grass", { lod = "fine", rz = HALF_PI })
 		for j = 0, 3 do
 			local mu, mv = u + (hash(k * 4 + j, 131) - 0.5) * 0.8, v + (j - 1.5) * 0.5
 			local st = 0.3 + hash(k * 4 + j, 132) * 0.5
@@ -861,9 +886,80 @@ local function altarPieces(): Out
 	end
 	-- A sign (the game's style): the altar's name.
 	local sx, sz = at(-9.5, 4.5)
-	local sign = wbox(out, ox, oz, "AltarSign", "Block", sx, y + 3.2, sz, 4.6, 1.6, 0.3, "#5e3b1d", "Wood", { lod = "near", ry = A.yaw })
+	-- (On the ground where it stands, which rises off the terrace there.)
+	local sy = math.max(y, Island.sample(sx, sz).h, Island.drawnHeight(sx, sz))
+	local sign = wbox(out, ox, oz, "AltarSign", "Block", sx, sy + 3.2, sz, 4.6, 1.6, 0.3, "#5e3b1d", "Wood", { lod = "near", ry = A.yaw })
 	sign.text, sign.tc, sign.ts, sign.font, sign.both = "SUN ALTAR", "#ffd27a", "none", "LuckiestGuy", true
-	Kit.post(out, "AltarSignPost", sx - ox, y, sz - oz, 2.4, 0.3, "#3e2a1a", "Wood", { lod = "near" })
+	Kit.post(out, "AltarSignPost", sx - ox, sy - 0.6, sz - oz, 3, 0.3, "#3e2a1a", "Wood", { lod = "near" })
+	return out
+end
+
+-- A wooden rowboat at (x, y, z) (y its keel's bottom), its bow toward yaw, oars shipped across it;
+-- its pieces touch (one object). `sign`: a little board on a post beside it saying where it goes.
+local function rowboat(out: Out, x: number, y: number, z: number, yaw: number, sign: string?)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	local function at(u: number, v: number): (number, number)
+		return x + u * c + v * s, z - u * s + v * c
+	end
+	local HULL, DARK, SEAT = "#8a5a33", "#5e3c22", "#b0855a"
+	local function pb(n: string, sh: string, u: number, py: number, v: number, w: number, h: number, d: number, col: string, m: string, extra: { [string]: any }?): Piece
+		local bx, bz = at(u, v)
+		local p = box(out, n, sh, bx, py, bz, w, h, d, col, m, extra)
+		p.ry = yaw + (p.ry or 0)
+		p.lod = p.lod or "near"
+		return p
+	end
+	pb("BoatBottom", "Block", 0, y + 0.2, -0.3, 2.2, 0.4, 5.4, DARK, "WoodPlanks", { solid = true })
+	for _, e in { -1, 1 } do
+		local side = pb("BoatSide", "Block", e * 1.2, y + 0.75, -0.3, 0.3, 1.1, 5.6, HULL, "WoodPlanks", { solid = true })
+		side.rz = e * 0.18
+		pb("BoatRail", "Block", e * 1.3, y + 1.35, -0.3, 0.4, 0.18, 5.6, DARK, "Wood")
+		pb("BoatStrake", "Block", e * 1.33, y + 0.85, -0.3, 0.06, 0.14, 5.4, "#f2e6c9", "SmoothPlastic", { lod = "fine" })
+	end
+	-- (The bow: two wedges on their sides meeting in a point.)
+	for _, e in { -1, 1 } do
+		pb("BoatBow", "Wedge", e * 0.675, y + 0.8, 3.15, 1.2, 1.35, 1.6, HULL, "WoodPlanks", { solid = true, rz = e * math.pi / 2 })
+	end
+	pb("BoatStern", "Block", 0, y + 0.8, -3.1, 2.6, 1.2, 0.3, DARK, "WoodPlanks", { solid = true })
+	for _, v in { -1.9, 0.2, 1.9 } do
+		pb("BoatSeat", "Block", 0, y + 1.0, v, 2.3, 0.15, 0.6, SEAT, "WoodPlanks")
+	end
+	for _, e in { -1, 1 } do
+		pb("Oarlock", "Block", e * 1.3, y + 1.55, 0.2, 0.2, 0.3, 0.2, "#3a3532", "Metal", { lod = "fine" })
+		local oar = pb("Oar", "Block", e * 0.5, y + 1.2, 0.2, 0.16, 0.12, 5.2, "#c9a46a", "Wood")
+		oar.ry = yaw + e * 0.12
+		pb("OarBlade", "Block", e * 0.5 + e * 0.3, y + 1.2, -2.5, 0.5, 0.08, 1.1, "#c9a46a", "Wood", { ry = e * 0.12 })
+	end
+	pb("BoatRope", "Cylinder", 0, y + 1.1, 2.6, 0.25, 0.6, 0.6, "#c2a878", "Fabric", { rz = math.pi / 2, lod = "fine" })
+	if sign then
+		local sx, sz = at(-3.2, 2.2)
+		Kit.post(out, "RowSignPost", sx, y - 1, sz, 4.6, 0.3, "#3e2a1a", "Wood", { lod = "near", solid = true })
+		local b = box(out, "RowSign", "Block", sx, y + 3, sz, 4.4, 1.4, 0.25, "#5e3b1d", "Wood", { lod = "near" })
+		b.ry = yaw -- (its words face up the beach)
+		b.text, b.tc, b.ts, b.font, b.both = sign, "#ffd27a", "none", "LuckiestGuy", true
+	end
+end
+
+local function rowPieces(): Out
+	local out: Out = {}
+	local B = Temple.ROW_BEACH
+	rowboat(out, 0, B.y, 0, B.yaw, "TO THE WRECK")
+	return out
+end
+
+-- (The one at the wreck floats, its keel under the waterline.)
+local function mooredPieces(): Out
+	local out: Out = {}
+	local M, A, moon = Temple.ROW_MOORED, Temple.ROW_ARRIVE, Temple.SPOTS.moon
+	rowboat(out, 0, -0.6, 0, M.yaw)
+	-- Old Margaret's hull lets you through (it's only to look at), and her deck here is awash: an
+	-- unseen floor just over the water from where you climb aboard to the Moon Mask, so you stand
+	-- on her deck instead of swimming.
+	local dx, dz = moon.x - A.x, moon.z - A.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	local cx, cz = (A.x + moon.x) / 2, (A.z + moon.z) / 2
+	local floor = box(out, "WreckDeckFloor", "Block", cx - M.x, -0.05, cz - M.z, 7, 0.4, len + 7, "#8a7358", "WoodPlanks", { t = 1, solid = true, lod = "near" })
+	floor.ry = math.atan2(dx, dz)
 	return out
 end
 
@@ -1022,9 +1118,22 @@ local function shaftPieces(): Out
 			-- (Open where the Sun Vault's gate and front wall are: wall only above and below it.)
 			local da = math.abs(((a - VW.a + math.pi) % (2 * math.pi)) - math.pi)
 			if da < 0.56 and hi > VW.y - 2 and lo < VW.y + VW.high + 3 then
-				for _, span in { { lo, VW.y - 2 }, { VW.y + VW.high + 3, hi } } do
+				for _, span in { { lo, VW.y - 2 }, { VW.y + VW.high, hi } } do
 					if span[2] - span[1] > 0.5 then
 						box(out, "ShaftWall", "Block", math.sin(a) * r, (span[1] + span[2]) / 2, math.cos(a) * r, w, span[2] - span[1], 4, col, "Basalt", { lod = "near", solid = true, ry = a })
+					end
+				end
+				-- (Where this slab reaches past the vault's front wall, wall in that part at the
+				-- vault's height too, in narrow pieces, so no gap shows the sky beside the vault.)
+				local front = math.atan2(VW.half + 2, SH.r + 1) -- (the vault's front wall's half-width)
+				local half = w / 2 / r
+				local y0, y1 = math.max(lo, VW.y - 2), math.min(hi, VW.y + VW.high)
+				local n = 4
+				for j = 0, n - 1 do
+					local b = a - half + (j + 0.5) * (2 * half / n)
+					local db = math.abs(((b - VW.a + math.pi) % (2 * math.pi)) - math.pi)
+					if db + half / n > front + 0.02 and y1 - y0 > 0.5 then
+						box(out, "ShaftWall", "Block", math.sin(b) * r, (y0 + y1) / 2, math.cos(b) * r, w / n + 0.2, y1 - y0, 4, col, "Basalt", { lod = "near", solid = true, ry = b })
 					end
 				end
 				continue
@@ -1268,6 +1377,10 @@ function Temple.spots(): { { [string]: any } }
 	table.insert(out, spotAt(SH.x, SH.z, "templeshaft", shaftPieces))
 	local W = Temple.VAULT
 	table.insert(out, spotAt(W.x, W.z, "templevault", vaultPieces))
+	local B = Temple.ROW_BEACH
+	table.insert(out, spotAt(B.x, B.z, "templerow", rowPieces))
+	local M = Temple.ROW_MOORED
+	table.insert(out, spotAt(M.x, M.z, "templemoored", mooredPieces))
 	return Kit.dressSpots(out)
 end
 
