@@ -633,7 +633,8 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local left = (j.limit or 60) - took
 			local starsNow = Jobs.stars(math.max(0, took), j.limit or 60, j.bumps or 0)
 			if j.any then
-				c.line.Text = `📦 {made} of {#j.to} dropped. Next: {if t then t.name else ""}`
+				-- (The count goes on the line under it: both on one line ran past the card.)
+				c.line.Text = `📦 Next: {if t then t.name else "any drop"}`
 			else
 				c.line.Text = `🏁 To {if t then t.name else "the door"}`
 			end
@@ -642,6 +643,8 @@ function TaxiHud.make(root: Instance, ctx: any): any
 				c.say.Text = saying
 			elseif heat then
 				c.say.Text = `{if heat > 0.66 then "🔥 Piping hot" elseif heat > 0.33 then "♨️ Still warm" else "🧊 Going cold"}: {j.item or ""}`
+			elseif j.any then
+				c.say.Text = `{made} of {#j.to} dropped, any order`
 			elseif j.twist == "fragile" then
 				c.say.Text = `{j.item or "Fragile"}: {j.bumps or 0} of {Courier.CRACKS} cracks`
 			else
