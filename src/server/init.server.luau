@@ -3328,6 +3328,14 @@ do
 			warn(`Island temple: {errT}`)
 		end
 	end
+	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
+	-- (its quest "manor" pays the prize).
+	do
+		local okM, errM = pcall((require(script.Mansion) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okM then
+			warn(`Mansion: {errM}`)
+		end
+	end
 	-- The story's races against the Chrome Kings (server/StoryRace, shared/Story).
 	require(script.StoryRace).start(remotes, sideQuests)
 	-- Bunker 9's masts, hatch, generator, wiring, command door and launch keys (server/Bunker).
