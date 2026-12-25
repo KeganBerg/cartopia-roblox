@@ -451,7 +451,7 @@ return function(test)
 		assert(a.kind == "auras" and a.model == "genesis" and a.count == 1, "rand 0 is Genesis")
 		assert(f.rolls:info(1).aura == "genesis", "first aura worn")
 		f.rolls.serverUntil = 0 -- (Genesis's shout-out turned on server luck)
-		assert(math.abs(core(f.rolls, 1) - base * 1.5) < 0.01, "genesis adds 50%")
+		assert(math.abs(core(f.rolls, 1) - base * 100) < 0.01, "genesis is x100")
 		f.rolls.last[1] = nil
 		local b = f.rolls:roll(1, "auras")
 		assert(b.dupe and b.count == 2, "second Genesis counted")

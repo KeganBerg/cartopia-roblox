@@ -150,7 +150,10 @@ local function unlocksBetween(from: number, to: number, rusty: boolean, open: (s
 				art = function(size: UDim2): GuiObject
 					local f = backdrop(size)
 					Ui.text({ Text = "⏱️", TextSize = 44, Position = UDim2.fromOffset(0, -8), Size = UDim2.fromScale(1, 1), Parent = f })
-					Ui.text({ Text = `{before}s → {sp.every}s`, TextSize = 16, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -8, 0, 20), TextColor3 = Ui.INK, Parent = f })
+					local row = (require(script.Parent.Parent.Panels.Roll) :: any).stepValue(`{before}s`, `{sp.every}s`, 22, 20)
+					row.AnchorPoint = Vector2.new(0.5, 1)
+					row.Position = UDim2.new(0.5, 0, 1, -4)
+					row.Parent = f
 					return f
 				end,
 				go = function()

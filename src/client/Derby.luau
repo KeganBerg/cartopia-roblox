@@ -584,10 +584,10 @@ local function onEvent(e: any)
 		local near = cam and (cam.CFrame.Position - Vector3.new(e.x, cam.CFrame.Position.Y, e.z)).Magnitude < 400
 		if near then
 			burst(e.x, e.z, big)
-			for _, pair in { { e.a, e.za, e.cb }, { e.b, e.zb, e.ca } } do
+			for _, pair in { { e.a, e.za, e.cb, e.ua, e.va }, { e.b, e.zb, e.ca, e.ub, e.vb } } do
 				local car = DerbyCars.carOf(pair[1])
 				if car then
-					pcall(DerbyCars.smear, car, pair[2], pair[3])
+					pcall(DerbyCars.smear, car, pair[2], pair[3], tonumber(pair[4]), tonumber(pair[5]))
 				end
 			end
 		end

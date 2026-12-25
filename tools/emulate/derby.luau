@@ -108,6 +108,15 @@ cam("row", w(-10, 16, 62), w(-10, 3, 100), 60)
 cam("rowside", w(60, 10, 96), w(-20, 3, 100), 50)
 cam("closeA", w(-48, 9, 84), w(-60, 3, 100), 55)
 cam("closeB", w(28, 9, 84), w(14, 3, 100), 55)
+-- (CARS=3) The one dented car: its hit side, its front corner, its other side, from above.
+do
+	local x, z = Derby.toWorld(0, 100)
+	local c = Vector3.new(x, Derby.TOP + 3, z)
+	cam("dent1", c + Vector3.new(20, 4, 4), c + Vector3.new(0, 0, 3), 50)
+	cam("dent2", c + Vector3.new(12, 5, -22), c + Vector3.new(2, 0, -10), 50)
+	cam("dent3", c + Vector3.new(-20, 4, 0), c, 55)
+	cam("dent4", c + Vector3.new(14, 18, 10), c, 55)
+end
 for i = 1, 8 do
 	local u = -84 + i * 19
 	cam(`car{i}`, w(u + 15, 7, 120), w(u, 3.5, 100), 50)

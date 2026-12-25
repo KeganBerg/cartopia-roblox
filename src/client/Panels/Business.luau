@@ -1,0 +1,326 @@
+--!strict
+-- The BUSINESSES menu (Kegan approved the plan 2026-12-25): the ladder's businesses side by side
+-- (shared/Business), each with BUY (its price), the level it unlocks at, or MANAGE once it's yours.
+-- MANAGE: its sign (RENAME: name and colour), stars, the three upgrades (KITCHEN, MENU, DECOR)
+-- with their next level's price, the manager (hire, then the till to collect) and GO (on foot to
+-- it). Opened by the FOR LEASE hoops (client/Business), the Warp menu's MY BUSINESS row and the
+-- first-visit tip. arg: { kind = "cart" | "cafe" }? opens on that business.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ui = require(script.Parent.Parent.Ui)
+local Icons = require(script.Parent.Parent.Icons) :: any
+local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+local Business = require(script.Parent.Parent.Business) :: any
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Rules = require(Shared:WaitForChild("Business")) :: any
+
+local Panel = {}
+Panel.id = "business"
+
+local player = Players.LocalPlayer
+
+local WHY = {
+	coins = nil, -- (the server opens the game's "need more coins" card)
+	level = "Level up to unlock it",
+	full = "Every spot is taken in this server",
+	filter = "That name isn't allowed",
+	name = "Use letters and numbers, up to 18",
+	have = "You already own it",
+	far = "Stand at your counter to open",
+	taken = "Someone just leased it",
+	empty = "The till is empty",
+	max = "Already at the top level",
+} :: { [string]: string? }
+
+-- What each upgrade does, in a few words.
+local TRACK_WORDS = { kitchen = "FASTER ORDERS", menu = "+10% PAY", decor = "MORE CUSTOMERS" }
+
+local function level(): number
+	local lv = 1
+	pcall(function()
+		local store = require(Shared:WaitForChild("Game"):WaitForChild("store")) :: any
+		lv = store.useGame.getState().level or 1
+	end)
+	return lv
+end
+
+-- The business's sign as a board: its name on its colour.
+local function signBoard(parent: Instance, name: string, color: number, props: { [string]: any }): Frame
+	local c = Rules.COLORS[color] or Rules.COLORS[1]
+	local board = Ui.new("Frame", { Name = "Sign", BackgroundColor3 = Color3.fromHex(c.bg), Parent = parent }, { Ui.corner(14), Ui.stroke(3, Ui.LINE) })
+	for k, v in props do
+		(board :: any)[k] = v
+	end
+	Ui.text({ Name = "Name", Text = string.upper(name), TextSize = 26, TextColor3 = Color3.fromHex(c.tc), Stroke = 2.5, StrokeColor = Color3.fromHex(c.ts), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = board })
+	return board
+end
+
+function Panel.open(ctx: any, arg: any): Instance
+	local overlay, _, body = Ui.panel(ctx.gui, "BUSINESSES", { width = 780, height = 470, onClose = ctx.close })
+	local content = Ui.new("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
+	local view = "list"
+	local focus: string? = nil
+	if type(arg) == "table" and Rules.kind(arg.kind) and Business.mine().owned[arg.kind] then
+		view, focus = if arg.view == "name" then "name" else "manage", arg.kind
+	end
+	local busy = false
+	local render: () -> ()
+
+	local function ask(op: string, a: any?, b: any?, c: any?, done: ((data: any) -> ())?)
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local res = Business.ask(op, a, b, c)
+			busy = false
+			if not overlay.Parent then
+				return
+			end
+			if res.ok then
+				if done then
+					done(res.data)
+				end
+			else
+				local why = WHY[res.why]
+				if why then
+					ctx.toast(why)
+				elseif res.why ~= "coins" then
+					ctx.toast("Try again")
+				end
+				pcall(Sfx.error)
+			end
+			render()
+		end)
+	end
+
+	-- ---- The ladder: one card per business on sale ----
+	local function listView()
+		local kinds = {}
+		for _, k in Rules.KINDS do
+			if k.open then
+				table.insert(kinds, k)
+			end
+		end
+		local mine = Business.mine()
+		local lv = level()
+		local gap = 18
+		local W = (780 - 48 - gap * (#kinds - 1)) / #kinds
+		for i, k in kinds do
+			local own = mine.owned[k.id]
+			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset((i - 1) * (W + gap), 0), Size = UDim2.new(0, W, 1, -4), Parent = content }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
+			-- The picture: its icon big on its colour.
+			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 170), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
+			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
+			if own then
+				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(20, 196), Size = UDim2.new(1, -40, 0, 50) })
+				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, 256), Size = UDim2.new(1, -24, 0, 34), Parent = card })
+			else
+				Ui.text({ Name = "Name", Text = string.upper(k.name), TextSize = 30, FontFace = Ui.displayFont(30), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
+				Ui.text({ Name = "Earn", Text = `💰 {Business.commas(k.hourly)} AN HOUR`, TextSize = 22, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
+			end
+			local btnProps = { Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 64), Parent = card }
+			if own then
+				Ui.buy(btnProps, "MANAGE", "garage", function()
+					pcall(Sfx.click)
+					view, focus = "manage", k.id
+					render()
+				end, 26)
+			elseif lv < k.level then
+				Ui.buy(btnProps, `🔒 LEVEL {k.level}`, "grey", function()
+					ctx.toast(`Reach level {k.level} to unlock the {k.name}`)
+				end, 26)
+			else
+				Ui.buy(btnProps, `💰 {Business.commas(k.price)}`, "green", function()
+					ask("buy", k.id, nil, nil, function()
+						pcall(Sfx.buy)
+						-- (Straight to its sign: name it, free.)
+						view, focus = "name", k.id
+					end)
+				end, 28)
+			end
+		end
+	end
+
+	-- ---- One business: sign, stars, upgrades, manager, GO ----
+	local function manageView(kindId: string)
+		local k = Rules.kind(kindId)
+		local own = Business.mine().owned[kindId]
+		if not k or not own then
+			view = "list"
+			listView()
+			return
+		end
+		-- The top row: back, the sign (tap to rename), stars, GO.
+		local _, backFace = Ui.button({ Name = "Back", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(60, 60), Parent = content }, "menu", function()
+			pcall(Sfx.click)
+			view = "list"
+			render()
+		end, { radius = 18, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
+		Icons.draw("back", backFace, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		signBoard(content, own.name, own.color, { Position = UDim2.fromOffset(74, 0), Size = UDim2.fromOffset(330, 60) })
+		Ui.buy({ Name = "Rename", Position = UDim2.fromOffset(414, 2), Size = UDim2.fromOffset(120, 56), Parent = content }, "RENAME", "garage", function()
+			pcall(Sfx.click)
+			view = "name"
+			render()
+		end, 20)
+		Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 24, Position = UDim2.fromOffset(544, 0), Size = UDim2.new(1, -544, 0, 60), Parent = content })
+		-- The three upgrades.
+		local gap = 14
+		local TW = (780 - 48 - gap * 2) / 3
+		for i, t in Rules.TRACKS do
+			local lvl = own[t.id] or 0
+			local cost = Rules.upgradeCost(k, lvl)
+			local tile = Ui.new("Frame", { Name = `Up{t.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset((i - 1) * (TW + gap), 74), Size = UDim2.new(0, TW, 1, -74 - 92 - 14), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
+			Ui.text({ Name = "Track", Text = `{t.icon} {t.name}`, TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(1, -16, 0, 34), Parent = tile })
+			Ui.text({ Name = "Does", Text = TRACK_WORDS[t.id], TextSize = 18, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 24), Parent = tile })
+			-- Its five levels as pips.
+			local pipW, pipGap = 26, 8
+			local px = (TW - (Rules.LEVELS * pipW + (Rules.LEVELS - 1) * pipGap)) / 2
+			for p = 1, Rules.LEVELS do
+				Ui.new("Frame", { Name = `Pip{p}`, BackgroundColor3 = if p <= lvl then Color3.fromHex(t.color) else Color3.fromHex("#dfe6ef"), Position = UDim2.fromOffset(px + (p - 1) * (pipW + pipGap), 82), Size = UDim2.fromOffset(pipW, 18), Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+			end
+			local bp = { Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -28, 0, 58), Parent = tile }
+			if cost then
+				Ui.buy(bp, `💰 {Business.commas(cost)}`, "green", function()
+					ask("upgrade", k.id, t.id, nil, function()
+						pcall(Sfx.reward)
+					end)
+				end, 24)
+			else
+				Ui.buy(bp, "MAX", "grey", nil, 24)
+			end
+		end
+		-- The manager and the till; GO.
+		local bar = Ui.new("Frame", { Name = "Staff", BackgroundColor3 = Ui.WHITE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 92), Parent = content }, { Ui.corner(18), Ui.stroke(3, Ui.EDGE) })
+		if own.manager then
+			Ui.text({ Name = "Till", Text = `👔 TILL  💰 {Business.commas(own.till or 0)}`, TextSize = 26, TextColor3 = Ui.INK, FontFace = Ui.displayFont(26), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -420, 1, 0), Parent = bar })
+			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -206, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "COLLECT", "green", function()
+				ask("collect", k.id, nil, nil, function(coins: any)
+					pcall(Sfx.coin)
+					ctx.toast(`💰 +{Business.commas(tonumber(coins) or 0)}`)
+				end)
+			end, 24)
+		else
+			Ui.text({ Name = "Hire", Text = "👔 MANAGER", TextSize = 26, TextColor3 = Ui.INK, FontFace = Ui.displayFont(26), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -420, 0, 34), Parent = bar })
+			Ui.text({ Name = "Does", Text = "EARNS WHILE YOU'RE AWAY", TextSize = 18, Body = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 48), Size = UDim2.new(1, -420, 0, 26), Parent = bar })
+			Ui.buy({ Name = "HireBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -206, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, `💰 {Business.commas(Rules.managerCost(k))}`, "green", function()
+				ask("hire", k.id, nil, nil, function()
+					pcall(Sfx.reward)
+				end)
+			end, 24)
+		end
+		Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, "📍 GO", "garage", function()
+			ctx.close()
+			task.spawn(function()
+				if not Business.go(k.id) then
+					ctx.toast(if own.spot then "Try again" else WHY.full :: string)
+				end
+			end)
+		end, 24)
+	end
+
+	-- ---- The sign: name and colour ----
+	local nameText: string? = nil
+	local nameColor: number? = nil
+	local function nameView(kindId: string)
+		local k = Rules.kind(kindId)
+		local own = Business.mine().owned[kindId]
+		if not k or not own then
+			view = "list"
+			listView()
+			return
+		end
+		nameText = nameText or own.name
+		nameColor = nameColor or own.color
+		Ui.text({ Name = "Ask", Text = `NAME YOUR {string.upper(k.short)}`, TextSize = 30, FontFace = Ui.displayFont(30), TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 40), Parent = content })
+		local preview = signBoard(content, nameText :: string, nameColor :: number, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(460, 84) })
+		local input = Ui.new("TextBox", {
+			Name = "NameBox",
+			PlaceholderText = "Type a name",
+			Text = nameText,
+			ClearTextOnFocus = false,
+			FontFace = Ui.BODY,
+			TextSize = 26,
+			TextColor3 = Ui.INK,
+			PlaceholderColor3 = Color3.fromHex("#8aa0b8"),
+			BackgroundColor3 = Color3.fromHex("#eaf1fb"),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 150),
+			Size = UDim2.fromOffset(460, 58),
+			Parent = content,
+		}, { Ui.corner(14), Ui.stroke(3, Ui.EDGE), Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) }) :: TextBox
+		input:GetPropertyChangedSignal("Text"):Connect(function()
+			if #input.Text > Rules.NAME_MAX then
+				input.Text = string.sub(input.Text, 1, Rules.NAME_MAX)
+			end
+			nameText = input.Text
+			local l = preview:FindFirstChild("Name") :: TextLabel?
+			if l then
+				Ui.setText(l, string.upper(input.Text))
+			end
+		end)
+		-- The eight colours.
+		local D, g = 50, 14
+		local x0 = (780 - 48 - (#Rules.COLORS * D + (#Rules.COLORS - 1) * g)) / 2
+		for i, c in Rules.COLORS do
+			local sw = Ui.new("TextButton", { Name = `Color{i}`, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromHex(c.bg), Position = UDim2.fromOffset(x0 + (i - 1) * (D + g), 224), Size = UDim2.fromOffset(D, D), Parent = content }, { Ui.round(), Ui.stroke(if i == nameColor then 5 else 3, if i == nameColor then Ui.WHITE else Ui.LINE) })
+			if i == nameColor then
+				Ui.new("Frame", { Name = "Ring", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 10, 1, 10), Parent = sw }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+			end
+			Ui.onTap(sw, function()
+				pcall(Sfx.click)
+				nameColor = i
+				render()
+			end)
+		end
+		local free = not own.named
+		Ui.buy({ Name = "Save", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(300, 66), Parent = content }, if free then "SAVE  FREE" else `SAVE  💰 {Business.commas(Rules.RENAME)}`, "green", function()
+			local clean = Rules.cleanName(input.Text)
+			if not clean then
+				ctx.toast(WHY.name :: string)
+				pcall(Sfx.error)
+				return
+			end
+			if clean == own.name and nameColor == own.color then
+				view = "manage"
+				render()
+				return
+			end
+			ask("name", k.id, clean, nameColor, function()
+				pcall(Sfx.reward)
+				nameText, nameColor = nil, nil
+				view = "manage"
+			end)
+		end, 26)
+	end
+
+	function render()
+		for _, c in content:GetChildren() do
+			c:Destroy()
+		end
+		if view == "manage" and focus then
+			manageView(focus)
+		elseif view == "name" and focus then
+			nameView(focus)
+		else
+			listView()
+		end
+	end
+	local conn = player:GetAttributeChangedSignal("Biz"):Connect(function()
+		-- (Not while typing a name: it would clear the box.)
+		if overlay.Parent and not busy and view ~= "name" then
+			render()
+		end
+	end)
+	overlay.Destroying:Connect(function()
+		conn:Disconnect()
+	end)
+	render()
+	return overlay
+end
+
+return Panel

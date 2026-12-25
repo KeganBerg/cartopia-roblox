@@ -134,6 +134,26 @@ for _, t in towers do
 	table.insert(rings, { key = t.key, x = x, y = y, z = z, yaw = yaw, r = HomeTowers.RING_R, tries = tries })
 end
 
+-- The businesses' FOR LEASE hoops (client/Business, shared/BizSpots): each cafe's by its door, each
+-- cart pitch's hoop and the cart itself, checked as the homes' rings are.
+local BizSpots = require("../../src/shared/BizSpots")
+for _, s in BizSpots.list("cafe") do
+	local tries = {}
+	local half = s.shop.w / 2 - 3
+	for a = -half, half, 2 do
+		if math.abs(a) >= 4 then
+			local tx, tz = BizSpots.out(s.x, s.z, s.yaw, a, -4.5)
+			table.insert(tries, { a = a, x = tx, z = tz })
+		end
+	end
+	table.insert(rings, { key = `cafe {s.key}`, x = s.ring.x, y = s.y, z = s.ring.z, yaw = s.yaw, r = BizSpots.RING_R, tries = tries })
+end
+for _, s in BizSpots.list("cart") do
+	local y = Metro.Y + 1.5
+	table.insert(rings, { key = `cart hoop {s.key}`, x = s.ring.x, y = y, z = s.ring.z, yaw = s.yaw, r = BizSpots.RING_R, tries = {} })
+	table.insert(rings, { key = `cart {s.key}`, x = s.x, y = y, z = s.z, yaw = s.yaw, r = 3.2, tries = {} })
+end
+
 print(enc({
 	rooms = rooms,
 	homeRings = rings,

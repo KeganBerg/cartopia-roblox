@@ -824,7 +824,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 	-- (Stone carries its letters on the entablature, which stands further out.)
 	local front = if style == "stone" then -3 else -fasciaOut - 0.2
 	-- The lettering on the fascia, in the style's way (see Storefront.sign).
-	put({ n = "ShopSign", s = "Block", y = floor + TOP + 2.05, w = signW, h = (H - TOP) - 0.9, d = 0.3, c = sign.plate or fasciaC, m = sign.plateM, t = if sign.plate then nil else 1, text = name, font = sign.font, tc = sign.tc, ts = sign.ts, glow = sign.glow, pad = sign.pad }, 0, front)
+	put({ n = "ShopSign", s = "Block", y = floor + TOP + 2.05, w = signW, h = (H - TOP) - 0.9, d = 0.3, c = sign.plate or fasciaC, m = sign.plateM, t = if sign.plate then nil else 1, text = name, font = sign.font, tc = sign.tc, ts = sign.ts, glow = sign.glow, pad = sign.pad, biz = seed }, 0, front)
 	if sign.blade then
 		-- A sign hung out over the sidewalk on an iron bracket, readable both ways along it.
 		local side = if hash(seed, 40) < 0.5 then -1 else 1
@@ -879,9 +879,9 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 			slope("Awning", inner - 0.6, 5, canvas[1], canvas[2], 0.9)
 		end
 	elseif style == "timber" then
-		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8, { text = name, font = "Garamond", tc = canvas[2], ts = "none", pad = 0.08 })
+		slope("Awning", inner - 0.6, 4.6, canvas[1], nil, 0.8, { text = name, font = "Garamond", tc = canvas[2], ts = "none", pad = 0.08, biz = seed })
 	elseif style == "market" then
-		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1, { text = name, font = sign.font, tc = canvas[2], ts = "none", pad = 0.06 })
+		slope("Awning", W - 0.4, 6.4, canvas[1], canvas[2], 1.1, { text = name, font = sign.font, tc = canvas[2], ts = "none", pad = 0.06, biz = seed })
 		box("ShutterBox", 0, TOP - 0.2, -0.7, inner, 1.4, 1.4, "#9e9e9e", "Metal")
 		-- Produce on stands either side of the door.
 		for _, sd in { -1, 1 } do
@@ -1002,7 +1002,7 @@ function Storefront.front(out: { Piece }, u: Unit, floor: number)
 				box("TallBracket", a, by, -1.3, 0.25, 0.25, 2.6, "#1b1b1b", "Metal", { lod = "fine" })
 			end
 			put({ n = "TallSignRim", s = "Block", y = floor + y0 + tallH / 2, w = 2.9, h = tallH + 0.4, d = 0.3, ry = math.pi / 2, c = GOLD, m = "Metal", lod = "fine" }, a, -3.1)
-			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06 }, a, -3.1)
+			put({ n = "TallSign", s = "Block", y = floor + y0 + tallH / 2, w = 2.5, h = tallH, d = 0.5, ry = math.pi / 2, c = sign.plate, m = "SmoothPlastic", text = table.concat(letters, "\n"), font = sign.font, tc = sign.tc, ts = sign.ts, both = true, glow = true, pad = 0.06, biz = seed, bizTall = true }, a, -3.1)
 		end
 	elseif style == "boutique" then
 		slope("Awning", math.min(inner - 0.6, 14), 3.6, pick({ "#f8bbd0", "#d1c4e9", "#b2dfdb", "#fff9c4" }, seed, 10), "#ffffff", 0.7)
