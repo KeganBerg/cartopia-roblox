@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Horizon = require(script.Parent.Horizon)
 local ClockShift = require(script.Parent.ClockShift)
 
@@ -46,6 +47,7 @@ type Key = {
 	highlights: Vector3,
 	bloom: number,
 	threshold: number,
+	spec: number,
 }
 
 local function key(k: { [string]: any }): Key
@@ -63,19 +65,20 @@ local function key(k: { [string]: any }): Key
 		highlights = Vector3.new(k.highlights[1], k.highlights[2], k.highlights[3]),
 		bloom = k.bloom,
 		threshold = k.threshold,
+		spec = k.spec,
 	}
 end
 
 -- look.ts DAY, DUSK and NIGHT (the town's keys).
-local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, highlights = { 0.05, 0.022, -0.02 }, bloom = 0.32, threshold = 0.95 })
+local DAY = key({ sun = "#ffd9a2", sunIntensity = 1.8, sky = "#cfd2ea", ground = "#b09868", hemi = 0.74, env = 0.4, exposure = 0.94, contrast = 1.01, saturation = 0.96, vibrance = 0.12, highlights = { 0.05, 0.022, -0.02 }, bloom = 0.32, threshold = 0.95, spec = 0.8 })
 -- DUSK is a notch softer than the web's for Roblox (sun #ff9a50 at 1.85, bloom 0.85): its strong
 -- orange sun and glow washed the whole view gold and turned light ground near white.
-local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, highlights = { 0.05, 0.02, -0.025 }, bloom = 0.5, threshold = 0.85 })
+local DUSK = key({ sun = "#ffb478", sunIntensity = 1.5, sky = "#b890c8", ground = "#74563e", hemi = 0.52, env = 0.3, exposure = 0.93, contrast = 1.07, saturation = 1.0, vibrance = 0.12, highlights = { 0.05, 0.02, -0.025 }, bloom = 0.5, threshold = 0.85, spec = 0.7 })
 -- NIGHT is lifted for Roblox: at the web's own numbers (moon 0.38, saturation 0.6) Roblox's light
 -- left the town near black for the nine minutes of every twenty that are night, and a winter
 -- blizzard on top blacked it out. The moon here is brighter and the colour stays, so the town
 -- still reads as night (blue light, lamps glowing) but you can see it.
-local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 0.9, threshold = 0.75 })
+local NIGHT = key({ sun = "#a4a8f0", sunIntensity = 0.95, sky = "#7478c8", ground = "#3a3450", hemi = 0.62, env = 0.25, exposure = 1.1, contrast = 1.05, saturation = 0.8, vibrance = 0.05, highlights = { 0.09, 0.04, -0.03 }, bloom = 0.9, threshold = 0.75, spec = 0.35 })
 
 -- look.ts SEASON_NUDGE: the season's sun colour and how strongly it shows by day.
 local NUDGE = {
@@ -103,6 +106,7 @@ local function lerp(a: Key, b: Key, t: number): Key
 		highlights = a.highlights:Lerp(b.highlights, t),
 		bloom = n(a.bloom, b.bloom),
 		threshold = n(a.threshold, b.threshold),
+		spec = n(a.spec, b.spec),
 	}
 end
 
@@ -131,6 +135,83 @@ local function effect<T>(class: string, name: string): T
 	return e :: any
 end
 
+-- ---------- The air (Rayleigh-style sky colour) ----------
+-- Real air scatters blue light most (Rayleigh scattering): far hills and the city's skyline fade
+-- towards a soft blue by day, and when the sun is low its light crosses so much air that only the
+-- warm colours are left: orange round the sun, a dusky violet away from it. Roblox's Atmosphere
+-- does the sums for us if it's given the right colours: Color is the air's own colour (and the
+-- glow round the sun with Glare), Decay the colour far things fade to away from the sun.
+-- Night keeps the air as it was (the baked sky's own colour, Haze 0.5, no glare): clear, and
+-- never the grey-white wash a hazy night gave.
+DayNight.AIR = {
+	-- By day: a clean sky blue in the distance, the near air only a touch paler than the sky's
+	-- horizon colour (so close things keep their colour).
+	day = { color = Color3.fromHex("#e4ecf7"), colorMix = 0.2, decay = Color3.fromHex("#7a9fd0"), decayMix = 0.45, haze = 0.9, glare = 0.12, offset = 0.2 },
+	-- Golden hour: orange round the sun, dusky violet-blue on the far side, more haze low down.
+	dusk = { color = Color3.fromHex("#ffb27c"), colorMix = 0.55, decay = Color3.fromHex("#6e5f9e"), decayMix = 0.45, haze = 1.5, glare = 0.5, offset = 0.25 },
+	-- Sundown Badlands: dust in the air, a warm sandy haze and a bigger glow round the sun.
+	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.5, decay = Color3.fromHex("#cfa77c"), decayMix = 0.5, haze = 0.6, glare = 0.2, density = 1.35 },
+	-- Meridian: a city's air carries a little more haze than the countryside's.
+	city = { density = 1.2 },
+	density = 0.08,
+}
+
+-- How much the camera is in the desert or the city, eased over a couple of seconds so the air
+-- never switches at a line.
+local placeW = { desert = 0, city = 0, at = 0 }
+local CITY_PAD = 400
+type Place = { desert: number, city: number }
+local function place(cam: Camera?): Place
+	local now = os.clock()
+	local dt = math.clamp(now - placeW.at, 0, 0.5)
+	placeW.at = now
+	local inCity = false
+	if cam then
+		local p = cam.Focus.Position
+		local u, v = Metro.toCity(p.X, p.Z)
+		inCity = u > Metro.U0 - CITY_PAD and u < Metro.U1 + CITY_PAD and v > Metro.V0 - CITY_PAD and v < Metro.V1 + CITY_PAD
+	end
+	local k = 1 - math.exp(-dt / 1.2)
+	placeW.desert += ((if DayNight.desert then 1 else 0) - placeW.desert) * k
+	placeW.city += ((if inCity then 1 else 0) - placeW.city) * k
+	return placeW
+end
+
+export type Air = { density: number, offset: number, color: Color3, decay: Color3, glare: number, haze: number }
+
+-- The air at `phase` of the day: `sky` and `ground` are the baked sky's horizon colour (the far
+-- land's colour at night), `at` how far into the desert and the city the camera is.
+function DayNight.air(phase: number, sky: Color3, ground: Color3, at: Place?): Air
+	local A = DayNight.AIR
+	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
+	local lit = 1 - night
+	local D, K = A.day, A.dusk
+	-- Night (as before), then day by how far out of the night, then golden hour on top.
+	local color = sky:Lerp(sky:Lerp(D.color, D.colorMix), lit)
+	local decay = ground:Lerp(sky:Lerp(D.decay, D.decayMix), lit)
+	local hz = 0.5 + (D.haze - 0.5) * lit
+	local glare = D.glare * lit
+	local offset = D.offset * lit
+	color = color:Lerp(sky:Lerp(K.color, K.colorMix), dusk)
+	decay = decay:Lerp(sky:Lerp(K.decay, K.decayMix), dusk)
+	hz += (K.haze - hz) * dusk
+	glare += (K.glare - glare) * dusk
+	offset += (K.offset - offset) * dusk
+	local density = A.density
+	if at then
+		-- Places weigh in by day; by night only a little, so the night stays clear.
+		local dw = at.desert * (1 - 0.7 * night)
+		local E = A.desert
+		color = color:Lerp(E.color, E.colorMix * dw)
+		decay = decay:Lerp(E.decay, E.decayMix * dw)
+		hz += E.haze * dw
+		glare += E.glare * dw
+		density *= 1 + (E.density - 1) * dw
+		density *= 1 + (A.city.density - 1) * at.city * lit
+	end
+	return { density = density, offset = offset, color = color, decay = decay, glare = glare, haze = hz }
+end
+
 local function apply(now: number)
 	local phase = clock.dayPhase(now)
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
@@ -156,7 +237,10 @@ local function apply(now: number)
 	Lighting.OutdoorAmbient = look.sky:Lerp(look.ground, 0.35):Lerp(Color3.new(0, 0, 0), 1 - math.clamp(look.hemi + 0.35, 0, 1))
 	Lighting.Ambient = Lighting.OutdoorAmbient:Lerp(Color3.new(0, 0, 0), 0.5 - 0.15 * night)
 	Lighting.EnvironmentDiffuseScale = look.env
-	Lighting.EnvironmentSpecularScale = look.env
+	-- Sky reflections (image based lighting): Roblox lights shiny surfaces from the skybox, so car
+	-- paint, chrome and glass pick up the blue sky by day and the sunset's colours at dusk. Stronger
+	-- than the diffuse light from the sky (which stays at env: more of it washed the town out).
+	Lighting.EnvironmentSpecularScale = look.spec
 	Lighting.ExposureCompensation = math.log(look.exposure, 2)
 
 	local grade = effect("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
@@ -252,12 +336,13 @@ local function apply(now: number)
 	-- same as over a town.
 	local cam = workspace.CurrentCamera
 	local height = if cam then cam.CFrame.Position.Y else 0
-	air.Density = 0.08 * math.clamp(450 / math.max(height, 1), 0.08, 1)
-	air.Offset = 0
-	air.Color = haze or look.sky
-	air.Decay = haze or look.ground
-	air.Glare = dusk * 0.3
-	air.Haze = 0.5 + dusk * 0.5
+	local air0 = DayNight.air(phase, haze or look.sky, haze or look.ground, place(cam))
+	air.Density = air0.density * math.clamp(450 / math.max(height, 1), 0.08, 1)
+	air.Offset = air0.offset
+	air.Color = air0.color
+	air.Decay = air0.decay
+	air.Glare = air0.glare
+	air.Haze = air0.haze
 end
 
 function DayNight.start()
