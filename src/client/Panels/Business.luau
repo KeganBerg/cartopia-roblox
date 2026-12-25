@@ -64,11 +64,16 @@ local function prizePic(m: any, box: Frame)
 	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 	if def then
 		local Thumb = require(script.Parent.Parent.Thumb) :: any
-		local pic = Thumb.car(m.car, UDim2.fromOffset(72, 44), { color = (def.colors or { "#1b1b1f" })[1], finish = "gloss", stripe = false })
-		pic.AnchorPoint = Vector2.new(0, 0.5)
-		pic.Position = UDim2.new(0, 4, 0.5, 2)
+		-- (The limo itself, big and centred: its picture says what it is, and its name beside it
+		-- had no room once the car was in the game.)
+		local pic = Thumb.car(m.car, UDim2.fromOffset(120, 52), { color = (def.colors or { "#1b1b1f" })[1], finish = "gloss", stripe = false })
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.new(0.5, 0, 0.5, 2)
 		pic.Parent = top
-		picW = 76
+		if (m.gems or 0) > 0 then
+			Ui.text({ Name = "Gems", Text = `💎 {m.gems}`, TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, 0, 0, 24), Parent = box })
+		end
+		return
 	elseif m.aura then
 		local SecretPrize = require(Popups.SecretPrize) :: any
 		SecretPrize.orb(top, m.aura, 40, UDim2.new(0, 26, 0.5, 2))
