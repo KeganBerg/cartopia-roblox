@@ -144,7 +144,8 @@ if process.env.SHOWCAR then
 		s.tag.Enabled = true
 		s.tagName.Text = "kbergy"
 	end)
-	for k = 1, 2 do
+	-- (A flash only lasts a blink in the game: FLASH=1 freezes two mid-blink.)
+	for k = 1, if process.env.FLASH then 2 else 0 do
 		local a = k * 2.4
 		local p = Instance.new("Part")
 		p.Anchored = true

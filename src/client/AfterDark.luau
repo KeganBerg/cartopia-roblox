@@ -110,13 +110,15 @@ local showCar = AfterDark.showCar
 
 -- The lamps on the towers: a SpotLight out of each lens (its face toward the meet), their
 -- brightness breathing gently with the beat (no hard flashes: Kegan's rule).
-local function lightLens(part: BasePart, colour: string)
+-- soft: Car of the Night's two lamps over the turntable, gentle and steady so the car under them
+-- keeps its own paint (Kegan 2026-12-25: the car on it looked washed out).
+local function lightLens(part: BasePart, colour: string, soft: boolean?)
 	local s = Instance.new("SpotLight")
 	s.Face = Enum.NormalId.Right
 	s.Color = Color3.fromHex(colour)
-	s.Range = 60
-	s.Angle = 55
-	s.Brightness = 2.4
+	s.Range = if soft then 24 else 60
+	s.Angle = if soft then 40 else 55
+	s.Brightness = if soft then 0.9 else 2.4
 	s.Shadows = false
 	s.Parent = part
 	-- (A soft beam out of the lens: a Beam from the lens to a point down the light's way.)
@@ -131,7 +133,7 @@ local function lightLens(part: BasePart, colour: string)
 	b.Color = ColorSequence.new(Color3.fromHex(colour))
 	b.LightEmission = 1
 	b.LightInfluence = 0
-	b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.62), NumberSequenceKeypoint.new(1, 1) })
+	b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if soft then 0.8 else 0.62), NumberSequenceKeypoint.new(1, 1) })
 	b.Width0, b.Width1 = 1.1, 9
 	b.FaceCamera = true
 	b.Segments = 1
@@ -173,9 +175,10 @@ function AfterDark.build(spot: any, parent: Instance, opts: { [string]: any }?):
 		local part = Farmland.make(p, frame) :: BasePart
 		part.CastShadow = false
 		if p.spot then
-			lightLens(part, p.spot)
+			lightLens(part, p.spot, p.soft)
 			local s = part:FindFirstChildOfClass("SpotLight")
-			if s then
+			-- (The soft ones keep steady: no beat, no raid colours.)
+			if s and not p.soft then
 				table.insert(lamps, s)
 			end
 		elseif p.n == "OwlNeon" and not phone and neonLit < 8 then
