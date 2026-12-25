@@ -518,6 +518,10 @@ local function back(out: { Piece })
 		add(out, "VaultGate", "Block", (C.gate0 + C.gate1) / 2, y, C.l1 + 0.6, gw, 0.5, 0.5, STEEL, { m = "Metal", tag = "gate", solid = true })
 	end
 	add(out, "VaultGate", "Block", (C.gate0 + C.gate1) / 2, P + 4.2, C.l1 + 0.9, 2, 2, 0.2, GOLD, { m = "Metal", tag = "gate" })
+	-- (Its lock: a steel rim, a turning handle and a keyhole on the plate, toward the room.)
+	add(out, "VaultGate", "Cylinder", (C.gate0 + C.gate1) / 2, P + 4.4, C.l1 + 1.05, 0.12, 1.2, 1.2, STEEL_L, { m = "Metal", tag = "gate", ry = HALF_PI })
+	add(out, "VaultGate", "Block", (C.gate0 + C.gate1) / 2, P + 4.4, C.l1 + 1.15, 0.9, 0.18, 0.12, STEEL, { m = "Metal", tag = "gate" })
+	add(out, "VaultGate", "Block", (C.gate0 + C.gate1) / 2, P + 3.55, C.l1 + 1.03, 0.14, 0.34, 0.06, "#1b1b1b", { m = "Metal", tag = "gate" })
 	-- Shelves along the back with trays of stones.
 	for k = 0, 3 do
 		local a = -56 + k * 11
