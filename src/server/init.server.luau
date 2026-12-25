@@ -2468,6 +2468,10 @@ do
 			return true
 		end,
 		store = DataStoreService:GetDataStore("Derby_v1"),
+		boost = function(userId: number, kind: string): number
+			local ok, m = pcall(boosts.mult, boosts, userId, kind :: any)
+			return if ok and type(m) == "number" then m else 1
+		end,
 	})
 	if okD then
 		GetIn.racing = function(player: Player): boolean

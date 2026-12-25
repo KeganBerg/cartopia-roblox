@@ -51,6 +51,9 @@ export type Opts = {
 	colour: (player: Player) -> string,
 	pay: (userId: number, p: { coins: number, xp: number, gems: number }) -> boolean,
 	store: any?, -- a DataStore for picks and the rules card (number, kind, seen)
+	-- Their 2x Coins / 2x XP boost (server/Boosts doubles what pay lands), so the result card
+	-- shows what they really got.
+	boost: ((userId: number, kind: string) -> number)?,
 }
 
 type Car = {
@@ -702,7 +705,12 @@ local function finish()
 					task.wait(2)
 				end
 			end)
-			event:FireClient(player, { op = "result", order = top, place = place, cars = #order, won = won, wrecks = c.wrecks, pay = pay, versus = state.versus })
+			local shown = { coins = pay.coins, xp = pay.xp, gems = pay.gems }
+			if opts.boost then
+				shown.coins = math.floor(pay.coins * opts.boost(player.UserId, "coins"))
+				shown.xp = math.floor(pay.xp * opts.boost(player.UserId, "xp"))
+			end
+			event:FireClient(player, { op = "result", order = top, place = place, cars = #order, won = won, wrecks = c.wrecks, pay = shown, versus = state.versus })
 		end
 	end
 	setPhase("results", t + Rules.RESULTS)

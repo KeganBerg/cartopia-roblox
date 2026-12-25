@@ -185,7 +185,7 @@ function Popup.callahan(ctx: any, first: boolean?)
 	end
 	-- What a win pays, exactly.
 	local winRow = Ui.new("Frame", { Position = UDim2.fromOffset(20, 194), Size = UDim2.new(1, -40, 0, 40), BackgroundTransparency = 1, ZIndex = 46, Parent = face })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = winRow })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = winRow })
 	local W1 = Rules.PAY.win
 	local function amount(kindPicName: string, v: number, order: number, colour: string)
 		local pic = Ui.new("Frame", { Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 47, Parent = winRow })
@@ -269,7 +269,7 @@ function Popup.callahan(ctx: any, first: boolean?)
 	Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0, 66), Size = UDim2.fromOffset(34, 40), ZIndex = 48, Parent = kindBox }, ">", "navy", function()
 		stepKind(1)
 	end, 20)
-	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(170, 44), ZIndex = 47, Parent = face }, "LET'S GO", "green", close, 22)
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(170, 44), ZIndex = 47, Parent = face }, "GOT IT", "green", close, 22)
 	Motion.pop(shadow)
 	pcall(Sfx.notify)
 end

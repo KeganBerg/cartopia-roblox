@@ -187,7 +187,7 @@ function Derby._screenFace(parent: Instance): any
 	local big = Ui.text({ Text = "JOIN ON THE GLOWING PAD", TextSize = 92, Position = UDim2.fromOffset(20, 120), Size = UDim2.new(1, -40, 0, 140), TextScaled = true, TextColor3 = Ui.WHITE, Stroke = 4, Parent = bg })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 120, MinTextSize = 40, Parent = big })
 	local row = Ui.new("Frame", { Position = UDim2.fromOffset(20, 300), Size = UDim2.new(1, -40, 0, 100), BackgroundTransparency = 1, Parent = bg })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), Parent = row })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), Parent = row })
 	return { gui = gui, title = title, big = big, row = row, sig = "" }
 end
 
@@ -314,7 +314,7 @@ local function openHud()
 	local title = Ui.text({ Text = "DEMOLITION DERBY", TextSize = 22, Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -120, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = AMBER, Stroke = 1.5, ZIndex = 41, Parent = face })
 	local timer = Ui.text({ Text = "", TextSize = 28, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 6), Size = UDim2.fromOffset(100, 32), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Ui.WHITE, Stroke = 2, ZIndex = 41, Parent = face })
 	local row = Ui.new("Frame", { Name = "Chips", Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 0, 36), BackgroundTransparency = 1, ZIndex = 41, Parent = face })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = row })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = row })
 	-- Your car: your number and your health on a bar (green to amber to red).
 	local num = Ui.new("Frame", { Position = UDim2.fromOffset(16, 90), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = AMBER, ZIndex = 41, Parent = face }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
 	local numL = Ui.text({ Text = "", TextSize = 20, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.WHITE, Stroke = 1.5, ZIndex = 42, Parent = num })
@@ -441,7 +441,7 @@ function Derby.showResult(e: any)
 	-- Exactly what it paid: coins, XP, gems (a win against other players).
 	local pay = e.pay or {}
 	local line = Ui.new("Frame", { Position = UDim2.fromOffset(20, 244), Size = UDim2.new(1, -40, 0, 44), BackgroundTransparency = 1, ZIndex = 51, Parent = face })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = line })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = line })
 	local function amount(kind: string, v: number, order: number, colour: string)
 		local pic = Ui.new("Frame", { Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 52, Parent = line })
 		RewardPic.draw(kind, if kind == "coin" then "💰" else "💎", pic, 36, UDim2.fromScale(0.5, 0.5), 52)
@@ -487,6 +487,7 @@ local function reset()
 	CarDrive.derbyScale = 1
 	CarDrive.pull = 0
 	RaceLock.set("derby", nil)
+	player:SetAttribute("InDerby", nil)
 	mine = nil
 	closeHud()
 end
@@ -561,6 +562,9 @@ local function onEvent(e: any)
 		local at = Vector3.new(e.x, DerbyData.TOP + 3, e.z)
 		placeWhenReady(CFrame.lookAt(at, at + Vector3.new(e.fx, 0, e.fz)))
 		CarDrive.held = true
+		-- (A clean screen in the match: the town's buttons step aside, pop-ups and tips wait:
+		-- client/Exploring, Popups/Kit.)
+		player:SetAttribute("InDerby", true)
 		RaceLock.set("derby", function()
 			Derby.send({ op = "leave" })
 		end)
