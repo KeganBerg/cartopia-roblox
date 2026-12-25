@@ -45,17 +45,29 @@ local function part(size, at, hex, mat)
 	p.Parent = folder
 	return p
 end
--- The park: lawn, the east path (12 wide along x) and a lamp post either side.
-part(Vector3.new(80, 1, 60), CFrame.new(0, -0.5, 0), "#5d8f3a", Enum.Material.Grass)
-part(Vector3.new(80, 0.4, 12), CFrame.new(0, 0.2, 0), "#cfc8bd", Enum.Material.Pavement)
-local frame = CFrame.new(0, 0.4, 0)
 local cam = Instance.new("Camera")
 game.Workspace.CurrentCamera = cam
-local from = Vector3.new(9, 7.5, 19)
-local at = Vector3.new(-1.5, 3.2, 0)
+local from, at
+if case == "depot" then
+	-- Market St Supply: the sidewalk (the street at +z), the deli's front behind, the road.
+	part(Vector3.new(60, 0.6, 16), CFrame.new(0, -0.3, 0), "#b9b2a6", Enum.Material.Concrete)
+	part(Vector3.new(60, 0.4, 20), CFrame.new(0, -0.6, 18), "#3b3d42", Enum.Material.Concrete)
+	part(Vector3.new(60, 24, 1), CFrame.new(0, 12, -6), "#a0522d", Enum.Material.SmoothPlastic)
+	part(Vector3.new(16, 9, 0.3), CFrame.new(0, 5, -5.4), "#9fd3e8", Enum.Material.SmoothPlastic)
+	from = Vector3.new(4, 9, 26)
+	at = Vector3.new(1, 2.5, 0)
+	Business._depot(folder)
+else
+	-- The park: lawn, the east path (12 wide along x) and a lamp post either side.
+	part(Vector3.new(80, 1, 60), CFrame.new(0, -0.5, 0), "#5d8f3a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.4, 12), CFrame.new(0, 0.2, 0), "#cfc8bd", Enum.Material.Pavement)
+	local frame = CFrame.new(0, 0.4, 0)
+	from = Vector3.new(9, 7.5, 19)
+	at = Vector3.new(-1.5, 3.2, 0)
+	Business._scene(folder, "cart", 1, frame, from)
+end
 cam.CFrame = CFrame.lookAt(from, at)
 cam.ViewportSize = Vector2.new(1280, 800)
-Business._scene(folder, "cart", 1, frame, from)
 -- (The boards as the emulator draws them: on the screen's layer, sized in pixels for this camera.)
 local gui = Instance.new("ScreenGui")
 gui.Parent = player.PlayerGui

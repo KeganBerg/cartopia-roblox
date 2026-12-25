@@ -137,7 +137,15 @@ end
 -- The businesses' FOR LEASE hoops (client/Business, shared/BizSpots): each cafe's by its door, each
 -- cart pitch's hoop and the cart itself, checked as the homes' rings are.
 local BizSpots = require("../../src/shared/BizSpots")
-for _, s in BizSpots.list("cafe") do
+for _, s in (function()
+	local all = {}
+	for _, kind in { "cafe", "diner" } do
+		for _, x in BizSpots.list(kind) do
+			table.insert(all, x)
+		end
+	end
+	return all
+end)() do
 	local tries = {}
 	local half = s.shop.w / 2 - 3
 	for a = -half, half, 2 do
@@ -146,7 +154,18 @@ for _, s in BizSpots.list("cafe") do
 			table.insert(tries, { a = a, x = tx, z = tz })
 		end
 	end
-	table.insert(rings, { key = `cafe {s.key}`, x = s.ring.x, y = s.y, z = s.ring.z, yaw = s.yaw, r = BizSpots.RING_R, tries = tries })
+	table.insert(rings, { key = `{s.kind} {s.key}`, x = s.ring.x, y = s.y, z = s.ring.z, yaw = s.yaw, r = BizSpots.RING_R, tries = tries })
+end
+-- Market St Supply's props on its sidewalk (client/Business buildDepot: BizSpots.DEPOT_PROPS there).
+do
+	local d = BizSpots.depot()
+	local props = { pallet = { 7.5, 0.6, 2.3 }, stack = { 11, 0.4, 2.2 }, board = { -7.5, 1.2, 3.4 } }
+	for name, p in props do
+		local c, sn = math.cos(d.yaw), math.sin(d.yaw)
+		local x = d.x + p[1] * c + p[2] * sn
+		local z = d.z - p[1] * sn + p[2] * c
+		table.insert(rings, { key = `depot {name}`, x = x, y = d.y, z = z, yaw = d.yaw, r = p[3], tries = {} })
+	end
 end
 for _, s in BizSpots.list("cart") do
 	local y = Metro.Y + 1.5

@@ -94,9 +94,14 @@ local function pitches(): { Spot }
 	return out
 end
 
-local CAFE_KINDS = { bagels = true, juice = true, tea = true }
-
-local function cafes(): { Spot }
+-- The 12 shops of a "shop" business (the cafe: bagels, juice, tea; the diner: burgers, deli, ramen,
+-- ...) nearest the city's middle: no flats over them (homes), not a market front.
+local function shops(kindId: string): { Spot }
+	local Business = shared("Business")
+	local kinds: { [string]: boolean } = {}
+	for _, k in (Business.kind(kindId) :: any).shops do
+		kinds[k] = true
+	end
 	local Businesses = shared("Businesses")
 	local Storefront = shared("Storefront")
 	local flats: { [string]: boolean } = {}
@@ -108,7 +113,7 @@ local function cafes(): { Spot }
 	for _, u in Metro.units() do
 		local key = `m:{u.seed}`
 		-- (Not a market front: its awning hangs low over the sidewalk.)
-		if CAFE_KINDS[u.kind] and not flats[key] and u.w >= 22 and u.w <= 50 and Storefront.style(u.kind, u.seed, u.district) ~= "market" then
+		if kinds[u.kind] and not flats[key] and u.w >= 22 and u.w <= 50 and Storefront.style(u.kind, u.seed, u.district) ~= "market" then
 			table.insert(list, { d = (u.x - cx) ^ 2 + (u.z - cz) ^ 2, u = u, key = key })
 		end
 	end
@@ -121,7 +126,7 @@ local function cafes(): { Spot }
 		-- The hoop: on the sidewalk to one side of the door (the door is the front's middle).
 		local px, pz = BizSpots.out(u.x, u.z, u.yaw, BizSpots.RING_AT[list[i].key] or BizSpots.RING_A, -4.5)
 		table.insert(out, {
-			kind = "cafe",
+			kind = kindId,
 			i = i,
 			key = list[i].key,
 			x = u.x,
@@ -147,7 +152,7 @@ function BizSpots.list(kind: string): { Spot }
 	if l then
 		return l
 	end
-	l = if kind == "cart" then pitches() elseif kind == "cafe" then cafes() else {}
+	l = if kind == "cart" then pitches() elseif kind == "cafe" or kind == "diner" then shops(kind) else {}
 	LISTS[kind] = l
 	return l
 end
@@ -159,5 +164,114 @@ function BizSpots.get(kind: string, i: any): Spot?
 	return BizSpots.list(kind)[i]
 end
 
+
+-- ---- Supply runs (part 2) -----------------------------------------------------------------------
+-- The food depot, Market Street Supply: the Market Street deli nearest the street's middle (a taxi
+-- stop, shared/Jobs: its kerb is where the car pulls up to load). Its crates and sign stand on its
+-- sidewalk (client/Business). And where each business's load is dropped: a shop's own kerb, a
+-- cart's the stop nearest its pitch.
+local DEPOT: any = nil
+function BizSpots.depot(): any
+	if DEPOT then
+		return DEPOT
+	end
+	local Jobs = shared("Jobs")
+	local line = Metro.V_LINES[Metro.MARKET]
+	local best, bd = nil, math.huge
+	for _, st in Jobs.stops() do
+		if st.city == "meridian" and st.district == "market" and st.kind == "deli" then
+			local u, v = Metro.toCity(st.cx, st.cz)
+			local mid = (Metro.U_LINES[Metro.MARKET_FROM] + Metro.U_LINES[Metro.MARKET_TO]) / 2
+			local d = math.abs(v - line) * 4 + math.abs(u - mid)
+			if d < bd then
+				best, bd = st, d
+			end
+		end
+	end
+	DEPOT = best
+	return best
+end
+
+BizSpots.LOAD_REACH = 24 -- studs from the kerb spot the car must stop to load or unload
+
+local DROPS: { [string]: any } = {}
+-- A kerb stop right outside a shop the taxi stops leave out (by a crossing, on an outer street):
+-- the street its door is on, the kerb in front of the door, kept back from the crossing a little.
+-- Same shape as a Jobs stop, so the GPS line and the load check treat it alike.
+BizSpots.CROSS_BACK = 24
+function BizSpots.kerb(s: Spot): any
+	local Jobs = shared("Jobs")
+	local CityStreets = shared("CityStreets")
+	local d = CityStreets.MERIDIAN
+	local lx, lz = CityStreets.toLocal(d, s.x, s.z)
+	local function nearest(list: { number }, v: number): number
+		local best, bi = math.huge, 1
+		for i, l in list do
+			if math.abs(l - v) < best then
+				best, bi = math.abs(l - v), i
+			end
+		end
+		return bi
+	end
+	local xi, zj = nearest(d.xs, lx), nearest(d.zs, lz)
+	-- (Both streets by the shop: the kerb nearer its door wins, so a corner shop gets the street
+	-- its door faces.)
+	local ox, oz = -math.sin(s.yaw), -math.cos(s.yaw)
+	local doorX, doorZ = s.x + ox * Jobs.OUT, s.z + oz * Jobs.OUT
+	local best, kx, kz = math.huge, 0, 0
+	for _, alongZ in { true, false } do
+		local line = if alongZ then d.xs[xi] else d.zs[zj]
+		local sAt = if alongZ then lz else lx
+		local cross = if alongZ then d.zs[zj] else d.xs[xi]
+		if math.abs(sAt - cross) < BizSpots.CROSS_BACK then
+			sAt = cross + (if sAt >= cross then 1 else -1) * BizSpots.CROSS_BACK
+		end
+		local along = if alongZ then "z" else "x"
+		local side = if (if alongZ then lx else lz) >= line then 1 else -1
+		local half = CityStreets.halfAt(d, along, line, sAt)
+		local ax, az
+		if alongZ then
+			ax, az = line + side * (half - Jobs.KERB_IN), sAt
+		else
+			ax, az = sAt, line + side * (half - Jobs.KERB_IN)
+		end
+		local wx, wz = CityStreets.toWorld(d, ax, az)
+		local dd = (wx - doorX) ^ 2 + (wz - doorZ) ^ 2
+		if dd < best then
+			best, kx, kz = dd, ax, az
+		end
+	end
+	local cx, cz = CityStreets.toWorld(d, kx, kz)
+	return {
+		key = s.key,
+		name = s.shop and s.shop.name or "",
+		kind = s.shop and s.shop.kind or "",
+		city = "meridian",
+		x = s.x + ox * Jobs.OUT,
+		y = s.y,
+		z = s.z + oz * Jobs.OUT,
+		yaw = math.atan2(ox, oz),
+		cx = cx,
+		cy = d.y,
+		cz = cz,
+		lx = kx,
+		lz = kz,
+	}
+end
+
+function BizSpots.drop(kind: string, i: number): any
+	local s = BizSpots.get(kind, i)
+	if not s then
+		return nil
+	end
+	local key = `{kind}_{i}`
+	if DROPS[key] then
+		return DROPS[key]
+	end
+	local Jobs = shared("Jobs")
+	local st = Jobs.stop(s.key) or BizSpots.kerb(s)
+	DROPS[key] = st
+	return st
+end
 
 return BizSpots

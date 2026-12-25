@@ -38,7 +38,7 @@ local Panel = emu.require(client.Panels.Business)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 
 local function shop(over)
-	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1 }
+	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1, stock = 24, fresh = 0 }
 	for k, v in over or {} do
 		s[k] = v
 	end
@@ -50,6 +50,13 @@ local CASES = {
 	cafe = { view = { owned = { cafe = shop({ name = "Bean There", color = 6 }) }, shift = { kind = "cafe", waiting = 4, order = { "boba", "coffee", "croissant" }, served = 2, earned = 250 } }, picks = { "coffee", "boba", "cookie" } },
 	wait = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 0, served = 0, earned = 0 } } },
 	away = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 4, order = { "fries" }, served = 3, earned = 210, away = true } } },
+	diner = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4 }) }, shift = { kind = "diner", waiting = 2, order = { "burger", "chips", "shake" }, served = 5, earned = 1250 } }, picks = { "chips", "shake" } },
+	grill = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4 }) }, shift = { kind = "diner", waiting = 2, order = { "burger", "salad" }, served = 5, earned = 1250 } }, picks = { "burger" } },
+	low = { view = { owned = { cart = shop({ stock = 4 }) }, shift = { kind = "cart", waiting = 0, served = 12, earned = 900 } } },
+	out = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
+	dinerlow = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4, stock = 3 }) }, shift = { kind = "diner", waiting = 0, served = 37, earned = 7400 } } },
+	due = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0, due = 60 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
+	runcard = { run = "Drive back to KBERGY'S DOGS", view = { owned = { cart = shop() } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
 	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
@@ -79,7 +86,10 @@ for case, c in CASES do
 		pcall(function()
 			store.useGame.setState({ level = c.level or 9 })
 		end)
-		if c.menu then
+		if c.run then
+			Business._view = c.view
+			Business._runCard(c.run)
+		elseif c.menu then
 			Business._view = c.view
 			Panel.open(ctx, c.arg)
 		else
