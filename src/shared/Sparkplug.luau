@@ -39,7 +39,7 @@ Sparkplug.OFFICE = { x0 = 22, x1 = 74 }
 Sparkplug.APRON = 104
 Sparkplug.DRIVE = 70 -- half the opening in the road's kerb
 -- The pylon sign at the way in (frame x, z).
-Sparkplug.PYLON = { x = -96, z = -128 }
+Sparkplug.PYLON = { x = -124, z = -122 }
 
 -- Frame (x, z) -> world (x, z).
 function Sparkplug.toWorld(x: number, z: number): (number, number)
@@ -107,7 +107,7 @@ function Sparkplug.covers(x: number, z: number, margin: number?): boolean
 	end
 	-- (The pylon at the way in.)
 	local px, pz = Sparkplug.toWorld(Sparkplug.PYLON.x, Sparkplug.PYLON.z)
-	return math.abs(x - px) <= 8 + m and math.abs(z - pz) <= 8 + m
+	return math.abs(x - px) <= 15 + m and math.abs(z - pz) <= 5 + m
 end
 
 -- The opening in the ring road's +z kerb: { side, x0, x1 } (server/World road()).
@@ -279,12 +279,15 @@ function Sparkplug.build(parent: Instance): Model
 			end
 		end
 		-- An arrow pointing in: shaft and head.
-		box(apron, "Arrow", Vector3.new(2.4, 0.1, 10), bx, T + 0.05, S.FRONT - 30, LINE, { CanCollide = false })
+		-- (The head's two bars meet at its tip, toward the shop.)
+		box(apron, "Arrow", Vector3.new(2.4, 0.1, 12), bx, T + 0.05, S.FRONT - 29, LINE, { CanCollide = false })
+		local tipZ, lean = S.FRONT - 19.5, math.rad(42)
 		for _, side in { -1, 1 } do
-			box(apron, "ArrowHead", Vector3.new(2.2, 0.1, 7), bx + side * 2, T + 0.05, S.FRONT - 22.5, LINE, { CanCollide = false }, CFrame.Angles(0, side * math.rad(40), 0))
+			local half = 3.6
+			box(apron, "ArrowHead", Vector3.new(2.2, 0.1, 2 * half), bx + side * half * math.sin(lean), T + 0.05, tipZ - half * math.cos(lean), LINE, { CanCollide = false }, CFrame.Angles(0, -side * lean, 0))
 		end
 		-- The bay's number on the asphalt.
-		local num = box(apron, "BayNumber", Vector3.new(9, 0.1, 9), bx, T + 0.06, S.FRONT - 46, ASPHALT, { CanCollide = false, Transparency = 1 })
+		local num = box(apron, "BayNumber", Vector3.new(9, 0.1, 9), bx, T + 0.06, S.FRONT - 46, ASPHALT, { CanCollide = false, Material = M.Asphalt })
 		words(num, tostring(i), YELLOW, IRON, LUCKIEST, Enum.NormalId.Top)
 	end
 	-- Parking bays along the apron's sides (for people walking in).
@@ -319,6 +322,18 @@ function Sparkplug.build(parent: Instance): Model
 		box(shop, "PierCap", Vector3.new(5, 1, 5), side * (H - 1), T + HT + 3.5, FZ + 1, GOLD, { Material = M.Metal })
 	end
 	box(shop, "BackPlinth", Vector3.new(2 * H, 2.4, 2.4), 0, T + 1.2, BZ - 1, BRICK_DARK, { Material = M.Brick })
+	-- A light ceiling under the roof (the bay lights hang from it).
+	box(shop, "Ceiling", Vector3.new(2 * H - 4, 0.2, BZ - FZ - 4), 0, T + HT - 0.1, (FZ + BZ) / 2 + 1, Color3.fromHex("#e9e4d8"), { Material = M.SmoothPlastic })
+	-- High windows along each side wall, in cream frames with sills.
+	for _, side in { -1, 1 } do
+		for k = -1, 1 do
+			local wz = (FZ + BZ) / 2 + k * 18
+			box(shop, "SideWindowFrame", Vector3.new(2.6, 7.4, 12.4), side * (H - 1), T + 17, wz, CREAM, { Material = M.Concrete })
+			box(shop, "SideWindow", Vector3.new(2.8, 6, 11), side * (H - 1), T + 17, wz, GLASS, { Material = M.Glass, Transparency = 0.35 })
+			box(shop, "SideWindowBar", Vector3.new(2.9, 6, 0.5), side * (H - 1), T + 17, wz, CREAM, { Material = M.Concrete })
+			box(shop, "SideWindowSill", Vector3.new(3.4, 0.6, 13.2), side * (H - 1), T + 13.1, wz, CREAM, { Material = M.Concrete })
+		end
+	end
 	-- The roof: a slab with a cream parapet and a navy cornice along the front.
 	box(shop, "Roof", Vector3.new(2 * H, 1.4, BZ - FZ), 0, T + HT + 0.7, (FZ + BZ) / 2, STEEL_DARK, { Material = M.Metal, CastShadow = true })
 	box(shop, "Parapet", Vector3.new(2 * H + 2, 2.4, 1.6), 0, T + HT + 2.6, BZ - 0.8, CREAM, { Material = M.Concrete })
@@ -353,13 +368,6 @@ function Sparkplug.build(parent: Instance): Model
 		bar(shop, "DoorRoll", 2.6, S.BAY_W, bx, T + DH - 1.4, FZ + 2.6, STEEL, false, { Material = M.DiamondPlate })
 		for _, side in { -1, 1 } do
 			box(shop, "DoorTrack", Vector3.new(0.6, DH - 2, 0.8), bx + side * (half - 0.3), T + (DH - 2) / 2, FZ + 2.6, STEEL_DARK, { Material = M.Metal })
-		end
-		-- The number over the door, on a round gold badge.
-		local badge = drum(shop, "BayBadge", 5, 0.6, bx, T + DH + 4.8, FZ - 0.4, GOLD, { Material = M.Metal })
-		badge.CFrame = F * CFrame.new(bx, T + DH + 4.8, FZ - 0.4) * CFrame.Angles(0, math.pi / 2, 0)
-		if bx < -14 - nameW / 2 or bx > -14 + nameW / 2 then
-			local plate = box(shop, "BayNumberPlate", Vector3.new(3.6, 3.6, 0.2), bx, T + DH + 4.8, FZ - 0.8, GOLD, { Transparency = 1, CanCollide = false })
-			words(plate, tostring(i), NAVY, WHITE)
 		end
 		-- The lift: a steel pad with hazard edges, two red posts and their arms.
 		local lz = S.LIFT_Z
@@ -432,7 +440,8 @@ function Sparkplug.build(parent: Instance): Model
 	for row = 0, 2 do
 		for k = 0, 5 do
 			local t = drum(detail, "WallTyre", 3.6, 1.2, O.x0 + 6 + k * 4.4, T + 6 + row * 4, BZ - 3.4, TYRE, { Material = M.Rubber })
-			t.CFrame = F * CFrame.new(O.x0 + 6 + k * 4.4, T + 6 + row * 4, BZ - 3.4) * CFrame.Angles(0, math.pi / 2, 0) * UP
+			-- (Facing out of the wall: the cylinder's axis along z.)
+			t.CFrame = F * CFrame.new(O.x0 + 6 + k * 4.4, T + 6 + row * 4, BZ - 3.4) * CFrame.Angles(0, math.pi / 2, 0)
 			drum(detail, "WallRim", 2, 1.3, O.x0 + 6 + k * 4.4, T + 6 + row * 4, BZ - 3.4, STEEL, { Material = M.Metal }).CFrame = t.CFrame
 		end
 	end
@@ -468,9 +477,9 @@ function Sparkplug.build(parent: Instance): Model
 		seg("Terminal", 1.4, 2.4, 25.5, STEEL, M.Metal)
 		seg("TerminalCap", 2.2, 0.8, 24.2, STEEL, M.Metal)
 		for k = 0, 4 do
-			seg("Rib", 4.4, 0.6, 15 + k * 1.8, CERAMIC, M.Ceramic)
+			seg("Rib", 4.4, 0.6, 15 + k * 1.8, CERAMIC, M.SmoothPlastic)
 		end
-		seg("Insulator", 3.6, 12, 18, CERAMIC, M.Ceramic)
+		seg("Insulator", 3.6, 12, 18, CERAMIC, M.SmoothPlastic)
 		local nut = box(plug, "HexNut", Vector3.new(6.4, 3.4, 6.4), px, base, pz, STEEL, { Material = M.Metal, CastShadow = true })
 		nut.CFrame = F * CFrame.new(px, base + 4, pz) * tilt * CFrame.new(0, 10.4, 0)
 		local nut2 = box(plug, "HexNut", Vector3.new(6.4, 3.4, 6.4), px, base, pz, STEEL, { Material = M.Metal })
@@ -486,6 +495,19 @@ function Sparkplug.build(parent: Instance): Model
 		light(spark, 18, Color3.fromHex("#ffd36b"), 1)
 		-- A ring of small cyan neon round its base: the shop's glow at night.
 		bar(plug, "CradleNeon", 0.4, 12, px, base + 1.3, pz - 3.1, CYAN, false, { Material = M.Neon, CanCollide = false })
+	end
+	-- On the roof: two humming boxes with fan grilles, vent pipes and a low service ladder rail.
+	for k, ux in { -54, -10 } do
+		local uz = 12 + k * 2
+		box(shop, "RoofUnit", Vector3.new(10, 4.6, 7), ux, T + HT + 1.4 + 2.3, uz, Color3.fromHex("#c3c9cf"), { Material = M.Metal, CastShadow = true })
+		box(shop, "RoofUnitBase", Vector3.new(11, 0.6, 8), ux, T + HT + 1.7, uz, IRON, { Material = M.Metal })
+		local fan = drum(shop, "RoofFan", 5, 0.4, ux, T + HT + 6, uz, STEEL_DARK, { Material = M.Metal })
+		local _ = fan
+		box(shop, "RoofGrille", Vector3.new(9.6, 3, 0.2), ux, T + HT + 3.6, uz - 3.55, STEEL_DARK, { Material = M.DiamondPlate })
+	end
+	for _, vx in { -30, 18 } do
+		drum(shop, "VentPipe", 1.4, 4, vx, T + HT + 1.4, 22, STEEL, { Material = M.Metal })
+		drum(shop, "VentCap", 2.2, 0.6, vx, T + HT + 5.4, 22, STEEL_DARK, { Material = M.Metal })
 	end
 	-- Floodlights over the apron from the front pillars (soft, steady).
 	for _, px in { -H + 2, 20 } do
@@ -504,37 +526,51 @@ function Sparkplug.build(parent: Instance): Model
 		local _ = d
 	end
 	do
-		local board = box(detail, "SandwichBoard", Vector3.new(5, 6.4, 0.4), 30, T + 3.2, FZ - 10, NAVY, { Material = M.Wood }, CFrame.Angles(math.rad(-10), 0, 0))
-		words(board, "BUILD YOUR OWN CAR", GOLD, IRON)
-		box(detail, "SandwichBack", Vector3.new(5, 6.4, 0.4), 30, T + 3.2, FZ - 8.8, NAVY, { Material = M.Wood }, CFrame.Angles(math.rad(10), 0, 0))
+		local board = box(detail, "SandwichBoard", Vector3.new(6, 5.4, 0.4), 30, T + 2.7, FZ - 10, NAVY, { Material = M.Wood }, CFrame.Angles(math.rad(-10), 0, 0))
+		words(board, "BUILD\nYOUR OWN\nCAR", GOLD, IRON)
+		box(detail, "SandwichFrame", Vector3.new(6.4, 5.8, 0.3), 30, T + 2.7, FZ - 9.75, GOLD, { Material = M.Wood }, CFrame.Angles(math.rad(-10), 0, 0))
+		box(detail, "SandwichBack", Vector3.new(6, 5.4, 0.4), 30, T + 2.7, FZ - 8.6, NAVY, { Material = M.Wood }, CFrame.Angles(math.rad(10), 0, 0))
 	end
 
 	-- ── The pylon sign at the way in ──
 	do
 		local P = S.PYLON
 		local base = T
-		box(m, "PylonFoot", Vector3.new(9, 2, 9), P.x, base + 1, P.z, BRICK_DARK, { Material = M.Brick })
-		box(m, "PylonPost", Vector3.new(3, 30, 3), P.x, base + 17, P.z, NAVY, { Material = M.Metal })
+		-- Two posts either side of the boards, on a brick footing with a planter.
+		box(m, "PylonFoot", Vector3.new(26, 2, 6), P.x, base + 1, P.z, BRICK_DARK, { Material = M.Brick })
+		box(m, "PylonSoil", Vector3.new(25, 0.3, 5), P.x, base + 2.15, P.z, SOIL, { Material = M.Ground })
+		for k = -2, 2 do
+			if k ~= 0 then
+				ball(detail, "PylonShrub", 3.4, P.x + k * 5, base + 3.2, P.z, LEAF, { Material = M.Grass, CanCollide = false })
+			end
+		end
+		for _, side in { -1, 1 } do
+			box(m, "PylonPost", Vector3.new(1.8, 30, 1.8), P.x + side * 12.6, base + 17, P.z, NAVY, { Material = M.Metal, CastShadow = true })
+			box(m, "PylonPostCap", Vector3.new(2.4, 0.8, 2.4), P.x + side * 12.6, base + 32.4, P.z, GOLD, { Material = M.Metal })
+		end
+		box(m, "PylonTopBar", Vector3.new(27, 1.2, 1.4), P.x, base + 31.4, P.z, NAVY, { Material = M.Metal })
 		-- The board: a plug-shaped top (white with a gold band) over the name board.
 		local board = box(m, "PylonBoard", Vector3.new(22, 9, 1.4), P.x, base + 26, P.z, NAVY, { Material = M.Metal, CastShadow = true })
 		words(board, "SPARKPLUG CUSTOMS", WHITE, IRON)
 		local back = box(m, "PylonBoardBack", Vector3.new(22, 9, 0.2), P.x, base + 26, P.z + 0.8, NAVY, { Transparency = 1, CanCollide = false })
 		words(back, "SPARKPLUG CUSTOMS", WHITE, IRON, LUCKIEST, Enum.NormalId.Back)
 		box(m, "PylonFrame", Vector3.new(23.4, 10.4, 1), P.x, base + 26, P.z + 0.3, GOLD, { Material = M.Metal })
+		box(m, "PylonSubBar", Vector3.new(27, 0.8, 1), P.x, base + 21.6, P.z, NAVY, { Material = M.Metal })
 		local sub = box(m, "PylonSub", Vector3.new(18, 3.4, 1.2), P.x, base + 19.6, P.z, ORANGE, { Material = M.Metal })
 		words(sub, "BUILD YOUR OWN CAR", WHITE, IRON)
 		local subBack = box(m, "PylonSubBack", Vector3.new(18, 3.4, 0.2), P.x, base + 19.6, P.z + 0.7, ORANGE, { Transparency = 1, CanCollide = false })
 		words(subBack, "BUILD YOUR OWN CAR", WHITE, IRON, LUCKIEST, Enum.NormalId.Back)
 		-- The plug on top: insulator, nut and a glowing spark.
-		drum(m, "PylonInsulator", 3, 5, P.x, base + 31.2, P.z, CERAMIC, { Material = M.Ceramic })
-		box(m, "PylonNut", Vector3.new(4.4, 1.6, 4.4), P.x, base + 31.2, P.z, STEEL, { Material = M.Metal })
-		drum(m, "PylonTerminal", 1.2, 1.6, P.x, base + 36.2, P.z, STEEL, { Material = M.Metal })
-		local spark = ball(m, "PylonSpark", 1.8, P.x, base + 38.4, P.z, GOLD, { Material = M.Neon, CanCollide = false })
+		box(m, "PylonNut", Vector3.new(4.4, 1.6, 4.4), P.x, base + 32.8, P.z, STEEL, { Material = M.Metal })
+		drum(m, "PylonInsulator", 3, 5, P.x, base + 33.6, P.z, CERAMIC, { Material = M.SmoothPlastic })
+		drum(m, "PylonTerminal", 1.2, 1.6, P.x, base + 38.6, P.z, STEEL, { Material = M.Metal })
+		local spark = ball(m, "PylonSpark", 1.8, P.x, base + 40.8, P.z, GOLD, { Material = M.Neon, CanCollide = false })
 		light(spark, 16, Color3.fromHex("#ffd36b"), 0.8)
 	end
 	-- (Lamps on the apron's front corners, so the way in reads at night.)
 	for _, side in { -1, 1 } do
-		local lx, lz = side * (S.APRON - 4), kerbZ + 8
+		-- (The -x one further in, clear of the pylon at the way in.)
+		local lx, lz = side * (S.APRON - 4), kerbZ + (if side < 0 then 64 else 8)
 		box(detail, "LampFoot", Vector3.new(3, 1.2, 3), lx, T + 0.6, lz, NAVY, { Material = M.Metal })
 		bar(detail, "LampPost", 1, 16, lx, T + 8, lz, NAVY, false, { Material = M.Metal }).CFrame = F * CFrame.new(lx, T + 8, lz) * UP
 		local lantern = box(detail, "Lantern", Vector3.new(2.4, 2.6, 2.4), lx, T + 16.6, lz, Color3.fromHex("#ffd98a"), { Material = M.Neon, CanCollide = false })
