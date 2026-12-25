@@ -2900,6 +2900,22 @@ ____exports.CARS = {
         colors = {"#e8a917", "#1a1208", "#ff7a1a"}
     },
     {
+        id = "dunerunner",
+        name = "Dune Runner",
+        body = "dunerunner",
+        price = 480000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 120,
+        grip = 110,
+        weight = 30,
+        skill = "launch",
+        likes = {"tires", "waterpark", "tacos"},
+        colors = {"#ff7a1a", "#1fb5a8", "#ffd23f"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",

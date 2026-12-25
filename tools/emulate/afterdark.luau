@@ -119,6 +119,48 @@ for i = 1, 3 do
 end
 game.Workspace:SetAttribute("AfterDarkBoard", '{"night":1,"rows":[["NightRider",1460],["kbergy",1120],["DriftQueen",890]]}')
 pcall(Battle._scene, spot, tonumber(process.env.OWL or "1"))
+-- Car of the Night (SHOWCAR=1): a car on show on the turntable, the crowd round it cheering and a
+-- couple of camera flashes.
+if process.env.SHOWCAR then
+	local COTN = emu.require(RS.Shared.CarOfTheNight)
+	local sx, sz, sy = COTN.standAt(spot, AD.layout(spot))
+	local st = AD.layout(spot).stand
+	local car = Builder.build(process.env.CAR or "kaze", Color3.fromHex(process.env.PAINT or "#e53935"))
+	if car then
+		car:PivotTo(CFrame.new(sx, sy, sz) * CFrame.Angles(0, spot.yaw + st.turn + 0.9, 0))
+		car.Parent = game.Workspace
+	end
+	local at = Vector3.new(sx, sy + 2.5, sz)
+	for _, f in meet.folk do
+		local d = f.base.Position - Vector3.new(sx, sy, sz)
+		if math.sqrt(d.X * d.X + d.Z * d.Z) < AD.STAND_R + 14 then
+			f.cheer = at
+		end
+	end
+	Meet.step(meet, 1.37, nil, phone)
+	local Show = emu.require(Client.CarOfTheNight)
+	pcall(function()
+		local s = Show._stand(meet)
+		s.tag.Enabled = true
+		s.tagName.Text = "kbergy"
+	end)
+	for k = 1, 2 do
+		local a = k * 2.4
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Shape = Enum.PartType.Ball
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromHex("#fff8ec")
+		p.Size = Vector3.new(0.35, 0.35, 0.35)
+		p.CFrame = CFrame.new(sx, sy, sz) * CFrame.Angles(0, spot.yaw + st.turn, 0) * CFrame.new(math.sin(a) * 12.4, 5.6, math.cos(a) * 12.4)
+		local l = Instance.new("PointLight")
+		l.Color = p.Color
+		l.Range = 16
+		l.Brightness = 2
+		l.Parent = p
+		p.Parent = game.Workspace
+	end
+end
 -- The rival who's up waiting beside the box (client/AfterDarkRace; RIVAL=1..6), and the flyer
 -- walls (client/AfterDarkFlyers).
 local ADR = emu.require(RS.Shared.AfterDarkRace)
@@ -251,6 +293,16 @@ local function cam(name, from, at, fov)
 	fs.writeFile(`build/afterdark-{which}-{name}-cam.json`, serde.encode("json", { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = fov or 60, far = 6000, near = 1 }))
 end
 local lay = AD.layout(spot)
+-- Car of the Night's stand, from the crowd's side (its sign behind it), and close up.
+do
+	local st = lay.stand
+	local function S(lu, y, lv)
+		local c, n = math.cos(st.turn), math.sin(st.turn)
+		return W(st.u + lu * c + lv * n, y, st.v - lu * n + lv * c)
+	end
+	cam("stand", S(-6, 8, -24), S(0, 3, 2), 60)
+	cam("standclose", S(6, 5, -13), S(0, 1, 0), 60)
+end
 -- (The way in: from -v at the rooftop and the docks, from +v (the frontage road) at the diner.)
 local IN = if which == "diner" then -1 else 1
 cam("over", W(0, 70, -110 * IN), W(0, 0, 10 * IN), 55)

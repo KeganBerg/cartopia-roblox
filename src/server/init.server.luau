@@ -3573,27 +3573,30 @@ do
 			end
 		end
 	end
+	-- (Coins, XP and gems into the town: After Dark's prizes and Car of the Night's share it.)
+	local function nightPay(userId: number, p: any): boolean
+		if not towns:isOpen(userId) then
+			return false
+		end
+		local okPay = pcall(towns._with, towns, userId, function(s: any)
+			s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+		end)
+		if not okPay then
+			return false
+		end
+		saveId(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			push(player, true)
+		end
+		return true
+	end
+	local function nightPlain(name: string): any
+		return DataStoreService:GetDataStore(name)
+	end
 	require(script.AfterDark).start(remotes, {
-		plain = function(name: string): any
-			return DataStoreService:GetDataStore(name)
-		end,
-		pay = function(userId: number, p: any): boolean
-			if not towns:isOpen(userId) then
-				return false
-			end
-			local okPay = pcall(towns._with, towns, userId, function(s: any)
-				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
-			end)
-			if not okPay then
-				return false
-			end
-			saveId(userId)
-			local player = Players:GetPlayerByUserId(userId)
-			if player then
-				push(player, true)
-			end
-			return true
-		end,
+		plain = nightPlain,
+		pay = nightPay,
 		-- A rank's prize (shared/AfterDark.RANKS): the title into the events' record, the aura into
 		-- Lucky Roll's (worn at once), then the gems, and the glow or the paint on the car they're
 		-- driving (else their race car), free, in one go. False (tried again) if any isn't loaded.
@@ -3672,6 +3675,34 @@ do
 			return true
 		end,
 	})
+	-- Car of the Night at the meet (server/CarOfTheNight, Kegan's prizes 2026-12-25): the show pay
+	-- and the win's coins, XP and gems as above, SHOWSTOPPER into the events' titles.
+	require(script.CarOfTheNight).start(remotes, {
+		plain = nightPlain,
+		pay = nightPay,
+		title = function(userId: number, name: string): boolean
+			local ev = (QuestHooks :: any).events
+			if not ev or not ev:loaded(userId) then
+				return false
+			end
+			return ev:giveTitle(userId, name) == true
+		end,
+	}, function(player: Player): (string?, string?)
+		-- The car they're driving: its model, and its paint from their save.
+		local m = player.Character and player.Character:FindFirstChild("Car")
+		local model = m and m:GetAttribute("Model")
+		local uid = m and m:GetAttribute("CarUid")
+		local color = nil
+		local st = towns.states and towns.states[player.UserId]
+		if st and uid then
+			for _, c in st.cars or {} do
+				if c.uid == uid then
+					color = c.color
+				end
+			end
+		end
+		return if type(model) == "string" then model else nil, if type(color) == "string" then color else nil
+	end)
 end
 
 -- Taxi shifts in Meridian and Highvale (server/Jobs, shared/Jobs; client/Taxi draws them): hands
