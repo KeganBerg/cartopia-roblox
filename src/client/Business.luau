@@ -1957,6 +1957,7 @@ end
 -- the knock check; once it's back, the sale (a car that came back without a knock earns the tip).
 local driveKey = ""
 local sold: any = nil
+local driveCard = false
 driveTick = function()
 	local v = Business.mine()
 	local d = v.drive
@@ -1993,6 +1994,20 @@ driveTick = function()
 			pcall(Sfx.click)
 		end
 		paintShift()
+	end
+	-- (Out on the road the panel steps aside: the drive's card says where to go instead.)
+	if d and not d.done then
+		if ui and ui.frame.Visible then
+			dropCard()
+		else
+			runCard(if d.leg == 1 then "🏁 Drive to the flag down the street" else "Bring it back to the TEST DRIVE bay")
+		end
+		driveCard = true
+	elseif driveCard then
+		driveCard = false
+		if not v.run then
+			dropCard()
+		end
 	end
 	-- Back on the forecourt: sell it (once).
 	if d and d.done and v.shift and v.shift.order and sold ~= d then

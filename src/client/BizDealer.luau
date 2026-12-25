@@ -193,10 +193,10 @@ end
 
 -- The forecourt: everyday cars for sale under bunting, the TEST DRIVE bay, the pylon, planters.
 local function forecourt(c: Ctx, name: any, seed: number)
-	-- The forecourt's cars in a row facing the street, nosed in under strings of flags.
+	-- The forecourt's cars in a row facing the street, clear of the way to the door.
 	local cars = {}
-	for k = 0, 3 do
-		local x = -26 + k * 10
+	for k = 0, 2 do
+		local x = -27 + k * 10
 		box(c, "LotBay", x - 4.6, 0.06, 13.2, 0.3, 0.04, 9, "#fafafa")
 		local car = Kit.car(c.parent, seed * 13 + k * 5 + 1)
 		if car then
@@ -204,18 +204,15 @@ local function forecourt(c: Ctx, name: any, seed: number)
 			table.insert(cars, car)
 		end
 	end
-	box(c, "LotBay", 13.4, 0.06, 13.2, 0.3, 0.04, 9, "#fafafa")
-	-- (The bunting: two poles and a string of pennants between them, in the sign's colours.)
-	for _, x in { -32, 16 } do
-		drum(c, "FlagPole", x, 5, 22, 0.35, 10, STEEL, Enum.Material.Metal)
-		part(c, "PoleTop", Vector3.new(0.6, 0.6, 0.6), CFrame.new(x, 10.2, 22), GOLD, Enum.Material.Metal, Enum.PartType.Ball)
-	end
-	local flags = { name.bg, GOLD, WHITE, "#d32f2f", "#1e5bd8" }
-	for k = 0, 23 do
-		local t = (k + 0.5) / 24
-		local x = -32 + 48 * t
-		local sag = 9.6 - math.sin(t * math.pi) * 1.6
-		part(c, "Pennant", Vector3.new(1.2, 1.3, 0.05), CFrame.new(x, sag - 0.7, 22) * CFrame.Angles(0, 0, math.pi / 4), flags[k % #flags + 1])
+	box(c, "LotBay", 2.4, 0.06, 13.2, 0.3, 0.04, 9, "#fafafa")
+	-- (Feather flags at the forecourt's corners, in the sign's colours with a gold edge.)
+	for _, x in { -33, 9 } do
+		drum(c, "FlagPole", x, 6, 21.5, 0.3, 12, STEEL, Enum.Material.Metal)
+		box(c, "FlagFoot", x, 0.25, 21.5, 1.6, 0.5, 1.6, "#455a64", Enum.Material.Metal)
+		local banner = box(c, "Feather", x + 1, 7.6, 21.5, 1.8, 8, 0.08, name.bg, Enum.Material.Fabric)
+		banner.Color = Color3.fromHex(name.bg)
+		box(c, "FeatherEdge", x + 1.95, 7.6, 21.5, 0.2, 8, 0.1, GOLD, Enum.Material.Fabric)
+		box(c, "FeatherTop", x + 1, 11.7, 21.5, 1.8, 0.2, 0.1, GOLD, Enum.Material.Fabric)
 	end
 	-- The TEST DRIVE bay: a chequered start line, yellow lines and its sign.
 	local tx, tz = BizSpots.DEALER_DRIVE[1], BizSpots.DEALER_DRIVE[2]
