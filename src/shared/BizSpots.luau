@@ -154,13 +154,27 @@ BizSpots.WASH_KIOSK = { -30.5, -10 } -- the pay kiosk (the owner serves beside i
 BizSpots.WASH_STAND = { -37.6, -6.5 } -- where the owner stands, on the kiosk's street side
 BizSpots.WASH_CAR = { -35.5, -13.25 } -- the car paying at the kiosk (the order's customer)
 BizSpots.WASH_RING = { -37.6, -1.5 } -- the FOR LEASE hoop
+-- The tuning garage (client/BizGarage): two bays under one roof, doors to the street. Its customer's
+-- car stands on the lift in the left bay; the owner works beside the lift; the hoop is out front.
+BizSpots.GARAGE_STAND = { -21.5, -3 }
+BizSpots.GARAGE_CAR = { -13, -7 }
+BizSpots.GARAGE_RING = { -21.5, 13 }
+-- Each Auto Row business's spots, by kind: stand, car and ring as above.
+BizSpots.ROW = {
+	wash = { stand = BizSpots.WASH_STAND, car = BizSpots.WASH_CAR, ring = BizSpots.WASH_RING },
+	garage = { stand = BizSpots.GARAGE_STAND, car = BizSpots.GARAGE_CAR, ring = BizSpots.GARAGE_RING },
+} :: { [string]: { stand: { number }, car: { number }, ring: { number } } }
 local function row(kind: string): { Spot }
 	local AutoRow = shared("AutoRow")
 	local x, y, z, yaw = AutoRow.frame(kind)
 	if not x then
 		return {}
 	end
-	local rx, rz = BizSpots.out(x, z, yaw, BizSpots.WASH_RING[1], BizSpots.WASH_RING[2])
+	local r = BizSpots.ROW[kind]
+	if not r then
+		return {}
+	end
+	local rx, rz = BizSpots.out(x, z, yaw, r.ring[1], r.ring[2])
 	return {
 		{
 			kind = kind,
@@ -171,7 +185,7 @@ local function row(kind: string): { Spot }
 			z = z,
 			yaw = yaw,
 			ring = { x = rx, z = rz, yaw = yaw },
-			seed = 7301,
+			seed = if kind == "wash" then 7301 else 7300 + #kind * 13,
 		},
 	}
 end
@@ -181,7 +195,7 @@ function BizSpots.list(kind: string): { Spot }
 	if l then
 		return l
 	end
-	l = if kind == "cart" then pitches() elseif kind == "cafe" or kind == "diner" then shops(kind) elseif kind == "wash" then row(kind) else {}
+	l = if kind == "cart" then pitches() elseif kind == "cafe" or kind == "diner" then shops(kind) elseif BizSpots.ROW[kind] then row(kind) else {}
 	LISTS[kind] = l
 	return l
 end

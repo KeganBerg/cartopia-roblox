@@ -66,6 +66,11 @@ local CASES = {
 	helpwash = { view = { owned = {}, shift = { kind = "wash", waiting = 1, order = { "wash" }, served = 4, earned = 1500, helping = 5, owner = "SUDS AND DUDS", spot = 1, stock = 2, kitchen = 0 } } },
 	helpwait = { view = { owned = {}, shift = { kind = "cafe", waiting = 0, served = 11, earned = 600, helping = 5, owner = "Bean There", spot = 1, stock = 2, kitchen = 0 } } },
 	washlow = { view = { owned = { wash = shop({ name = "SUDS AND DUDS", color = 3, stock = 2 }) }, shift = { kind = "wash", waiting = 0, served = 18, earned = 11800 } } },
+	garage = { view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	garagewait = { view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 0, served = 3, earned = 4900 } } },
+	garagebolt = { bolt = "rims", view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	garagefit = { bolt4 = true, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	list5 = { menu = true, level = 25, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },
 	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
@@ -104,6 +109,12 @@ for case, c in CASES do
 		else
 			Business._view = nil
 			Business._preview(ctx, c.view, c.picks)
+			if c.bolt then
+				-- (Two bolts in, one in the green.)
+				Business._bolt(c.bolt, { true, false })
+			elseif c.bolt4 then
+				Business._bolt("rims", { true, true, true, true })
+			end
 			if c.wash then
 				local BizWash = emu.require(client.BizWash)
 				BizWash._advance(c.wash[1], c.wash[2])

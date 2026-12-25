@@ -36,6 +36,7 @@ local TownLife = require(script.Parent.TownLife) :: any
 local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local BizWash = require(script.Parent.BizWash) :: any
+local BizGarage = require(script.Parent.BizGarage) :: any
 
 local Business = {}
 
@@ -49,7 +50,7 @@ local function myId(): number
 end
 
 -- The kinds with places in the world so far, and those in city shops (their signs repainted).
-Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner" }
+Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner", "garage" }
 Business.SHOP_KINDS = { "cafe", "diner" }
 Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
 Business.OPEN_PROMPT = "BizOpenPrompt"
@@ -152,6 +153,24 @@ local function itemOf(kind: any, id: string): any
 		end
 	end
 	return nil
+end
+
+-- An item's picture on a tile or slot: its drawn icon (the garage's parts, client/GarageKit's) or
+-- its emoji. props as for a label (Name, Size, Position, AnchorPoint, Transparency for a faint one).
+local function itemIcon(it: any, parent: Instance, size: number, props: { [string]: any })
+	if it and it.art then
+		local GarageKit = require(script.Parent.GarageKit) :: any
+		local faint = props.TextTransparency
+		local g = GarageKit.icon(it.art, parent, size, { Name = props.Name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+		if faint and g:IsA("ImageLabel") then
+			(g :: ImageLabel).ImageTransparency = faint
+		end
+		return
+	end
+	local p = table.clone(props)
+	p.Text = if it then it.icon else "❔"
+	p.Parent = parent
+	Ui.emojiIcon(p)
 end
 
 -- The words on a sign for a business's name, in the case the sign had (all capitals, all small,
@@ -283,6 +302,7 @@ type Place = {
 	bubble: BillboardGui?,
 	inside: { a: number, b: number, sa: number, sb: number, st: number }?, -- a cafe's counter spots
 	spa: any?, -- the car wash's spa (client/BizWash)
+	garage: any?, -- the tuning garage's lift and customer car (client/BizGarage)
 }
 
 local places: { Place } = {}
@@ -318,9 +338,10 @@ end
 
 -- Where the queue's k-th customer stands (in the place's frame) and their turn.
 local function queueSpot(pl: Place, k: number): (number, number, number)
-	if pl.kind.id == "wash" then
-		-- (The car paying at the kiosk.)
-		return BizSpots.WASH_CAR[1], BizSpots.WASH_CAR[2], 0
+	local row = BizSpots.ROW[pl.kind.id]
+	if row then
+		-- (The car paying at the wash's kiosk, or up on the garage's lift.)
+		return row.car[1], row.car[2], 0
 	end
 	if pl.kind.id == "cart" then
 		-- The front one at the counter facing the cart; the rest in a line along the path behind
@@ -345,9 +366,10 @@ end
 
 -- Where the owner stands to serve (in the place's frame) and which way (a CFrame turn).
 local function sellerSpot(pl: Place): (number, number, number)
-	if pl.kind.id == "wash" then
-		-- (By the kiosk on its street side, facing the car at it.)
-		return BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2], math.pi
+	local row = BizSpots.ROW[pl.kind.id]
+	if row then
+		-- (By the wash's kiosk on its street side, facing the car at it; by the garage's lift.)
+		return row.stand[1], row.stand[2], math.pi
 	end
 	if pl.kind.id == "cart" then
 		return BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2], math.pi
@@ -406,6 +428,7 @@ end
 
 local function unbuild(pl: Place)
 	pl.spa = nil
+	pl.garage = nil
 	if pl.model then
 		pl.model:Destroy()
 		pl.model = nil
@@ -426,7 +449,7 @@ local function bubbleFor(pl: Place, items: { string })
 		return
 	end
 	local a, b = queueSpot(pl, 1)
-	local at = (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 else 7.2, b)
+	local at = (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 elseif pl.kind.id == "garage" then 12.8 else 7.2, b)
 	local gui = pl.bubble
 	if not gui then
 		local anchor = glow(folder :: Folder, "OrderAnchor", Vector3.new(0.2, 0.2, 0.2), at, GOLD, 1)
@@ -464,13 +487,28 @@ local function bubbleFor(pl: Place, items: { string })
 	end
 	local g = gui :: BillboardGui
 	local icons = {}
+	local art: string? = nil
 	for _, id in items do
 		local it = itemOf(pl.kind, id)
 		table.insert(icons, if it then it.icon else "❔")
+		art = art or (it and it.art)
 	end
 	g.Size = UDim2.fromScale(1.3 * #items + 0.7, 1.7)
 	local l = g:FindFirstChild("Items", true) :: TextLabel
-	l.Text = table.concat(icons, " ")
+	-- (A garage part: its drawn picture, not the emoji.)
+	l.Text = if art then "" else table.concat(icons, " ")
+	local card = l.Parent :: Frame
+	local pic = card:FindFirstChild("Art")
+	if pic then
+		pic:Destroy()
+	end
+	if art then
+		local GarageKit = require(script.Parent.GarageKit) :: any
+		local img = GarageKit.icon(art, card, 64, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+		img.Size = UDim2.fromScale(0.62, 0.62)
+		local ratio = Instance.new("UIAspectRatioConstraint")
+		ratio.Parent = img
+	end
 	;(g.Parent :: BasePart).CFrame = at
 end
 
@@ -537,6 +575,12 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 			m.Parent = folder
 			pl.model = m
 			BizWash.build(pl, info, m, Detail.low())
+		elseif pl.kind.id == "garage" then
+			local m = Instance.new("Model")
+			m.Name = "BizGarage"
+			m.Parent = folder
+			pl.model = m
+			BizGarage.build(pl, info, m, Detail.low())
 		else
 			local m = Instance.new("Model")
 			m.Name = "BizCafe"
@@ -601,9 +645,11 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 	-- The queue and the order over it.
 	local open = info ~= nil and info.open
 	-- (The car wash's customers are cars, at its kiosk: client/BizWash.)
-	fillQueue(pl, if open and info and pl.kind.id ~= "wash" then info.waiting else 0)
+	fillQueue(pl, if open and info and not BizSpots.ROW[pl.kind.id] then info.waiting else 0)
 	if pl.kind.id == "wash" then
 		BizWash.update(pl, info)
+	elseif pl.kind.id == "garage" then
+		BizGarage.update(pl, info)
 	end
 	bubbleFor(pl, if open and info then info.order else {})
 	local prompt = pl.model and pl.model:FindFirstChild(Business.OPEN_PROMPT, true) :: ProximityPrompt?
@@ -755,6 +801,9 @@ local serving = false
 -- came off the green (sent with SERVE: off the green, no tip).
 local grill: { t0: number, id: string, kind: any, order: { string } }? = nil
 local grillOk: boolean? = nil
+-- The tuning garage's bolts (shared/Business.BOLT_*): the part picked, its gauge running since t0,
+-- the taps so far and how many were in the green. (Its result rides in grillOk: done or not.)
+local bolt: { t0: number, id: string, kind: any, order: { string }, taps: number, tight: { boolean } }? = nil
 
 local function placeOf(kind: string, i: number?): Place?
 	for _, pl in places do
@@ -824,6 +873,13 @@ local function drawOrder(kind: any, order: { string }?)
 	local W = 70
 	local gap = 10
 	local x0 = -(n * W + (n - 1) * gap) / 2
+	-- (The garage's job ticket: the part's name beside its slot, the pair centred.)
+	local named = if kind.id == "garage" and n == 1 then itemOf(kind, order[1]) else nil
+	if named then
+		local NW = 190
+		x0 = -(W + 14 + NW) / 2
+		Ui.text({ Name = "PartName", Text = named.name, TextSize = 28, Stroke = 2.5, StrokeColor = Ui.LINE, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0 + W + 14, 0.5, 0), Size = UDim2.fromOffset(NW, 40), Parent = box })
+	end
 	-- What they asked for (small, over each slot) and what you've put in it.
 	for k, id in order do
 		local it = itemOf(kind, id)
@@ -841,15 +897,15 @@ local function drawOrder(kind: any, order: { string }?)
 		if got and got == id then
 			-- Right: the item in its slot, on green.
 			slot.BackgroundColor3 = Color3.fromHex("#d4f5c4")
-			Ui.emojiIcon({ Name = "Got", Text = if it then it.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+			itemIcon(it, slot, 52, { Name = "Got", TextSize = 44, Size = UDim2.fromScale(1, 1) })
 		elseif got then
 			-- Wrong: what you put in, on red (tap it to take it out).
 			local g = itemOf(kind, got)
 			slot.BackgroundColor3 = Color3.fromHex("#ffd3d3")
-			Ui.emojiIcon({ Name = "Got", Text = if g then g.icon else "❔", TextSize = 44, Size = UDim2.fromScale(1, 1), Parent = slot })
+			itemIcon(g, slot, 52, { Name = "Got", TextSize = 44, Size = UDim2.fromScale(1, 1) })
 		else
 			-- Still wanted: faint.
-			Ui.emojiIcon({ Name = "Want", Text = if it then it.icon else "❔", TextSize = 40, Size = UDim2.fromScale(1, 1), TextTransparency = 0.5, Parent = slot })
+			itemIcon(it, slot, 48, { Name = "Want", TextSize = 40, Size = UDim2.fromScale(1, 1), TextTransparency = 0.5 })
 		end
 		Ui.onTap(slot, function()
 			if picks[k] then
@@ -905,6 +961,39 @@ local function stopGrill()
 	drawOrder(g.kind, g.order)
 end
 
+local drawBolt: () -> ()
+-- One tap on the bolts' gauge: a bolt tightened (in the green or not); the last one puts the part on.
+local function tighten()
+	local b = bolt
+	if not b then
+		return
+	end
+	local ok = Rules.boltTight(os.clock() - b.t0)
+	b.taps += 1
+	table.insert(b.tight, ok)
+	pcall(if ok then Sfx.click else Sfx.error)
+	if b.taps < Rules.BOLTS then
+		drawBolt()
+		return
+	end
+	bolt = nil
+	local all = true
+	for _, t in b.tight do
+		all = all and t
+	end
+	grillOk = all
+	for k, want in b.order do
+		if not picks[k] and want == b.id then
+			picks[k] = b.id
+			break
+		end
+	end
+	if ui then
+		floatText(if all then "Perfect fit!" else "A bolt's loose!", if all then "#9cff8a" else "#ffb26b")
+	end
+	drawOrder(b.kind, b.order)
+end
+
 local function tap(kind: any, id: string, order: { string }?)
 	if not order or #order == 0 or serving then
 		return
@@ -914,7 +1003,18 @@ local function tap(kind: any, id: string, order: { string }?)
 		stopGrill()
 		return
 	end
+	if bolt then
+		-- (While the bolts are going on, any tile or SERVE tightens the next one.)
+		tighten()
+		return
+	end
 	local it = itemOf(kind, id)
+	if it and it.bolt and table.find(order, id) and not table.find(picks, id) then
+		bolt = { t0 = os.clock(), id = id, kind = kind, order = order, taps = 0, tight = {} }
+		pcall(Sfx.click)
+		drawBolt()
+		return
+	end
 	if it and it.grill and table.find(order, id) and not table.find(picks, id) then
 		grill = { t0 = os.clock(), id = id, kind = kind, order = order }
 		pcall(Sfx.click)
@@ -984,6 +1084,50 @@ drawGrill = function(kind: any)
 			local k = math.clamp(f, 0, 1)
 			mark.Position = UDim2.fromScale(k, 0.5)
 			fill.Size = UDim2.new(k, -6 * k, 1, -6)
+			task.wait()
+		end
+	end)
+end
+
+-- The bolts' gauge over the order: the part, a mark sweeping to and fro, the green middle, and the
+-- four bolts (filled as they're tightened: green in the green, orange off it).
+drawBolt = function()
+	if not ui or not bolt then
+		return
+	end
+	local b = bolt :: any
+	local box = ui.order
+	for _, c in box:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local it = itemOf(b.kind, b.id)
+	Ui.text({ Name = "BoltTip", Text = "Tap in the green to tighten!", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 30), Parent = box })
+	-- The part, the gauge, then the bolts, in one row under the words.
+	local PW, W, BW = 40, 196, 4 * 26 + 3 * 5
+	local x0 = -(PW + 10 + W + 12 + BW) / 2
+	local pic = Ui.new("Frame", { Name = "Part", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0, 0, 58), Size = UDim2.fromOffset(PW, PW), BackgroundTransparency = 1, Parent = box })
+	itemIcon(it, pic, PW, { Name = "Icon", TextSize = 32, Size = UDim2.fromScale(1, 1) })
+	local bar = Ui.new("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x0 + PW + 10, 0, 58), Size = UDim2.fromOffset(W, 30), BackgroundColor3 = Color3.fromHex("#263238"), Parent = box }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	local g0, g1 = Rules.BOLT_GREEN[1], Rules.BOLT_GREEN[2]
+	Ui.new("Frame", { Name = "Green", Position = UDim2.new(g0, 0, 0, 3), Size = UDim2.new(g1 - g0, 0, 1, -6), BackgroundColor3 = Color3.fromHex("#5fd35a"), Parent = bar }, { Ui.round() })
+	local mark = Ui.new("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(8, 40), BackgroundColor3 = Ui.WHITE, Parent = bar }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+	for k = 1, Rules.BOLTS do
+		local done = b.tight[k]
+		Ui.new("Frame", {
+			Name = `Bolt{k}`,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.5, x0 + PW + 10 + W + 12 + (k - 1) * 31, 0, 58),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = if done == nil then Color3.fromHex("#cfd8dc") elseif done then Color3.fromHex("#5fd35a") else Color3.fromHex("#ffa94d"),
+			Parent = box,
+		}, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+	end
+	local me = bolt
+	task.spawn(function()
+		while bolt and bolt == me and mark.Parent ~= nil do
+			mark.Position = UDim2.fromScale(Rules.boltAt(os.clock() - (me :: any).t0), 0.5)
 			task.wait()
 		end
 	end)
@@ -1059,7 +1203,7 @@ local function buildUi(kind: any)
 	local left = -(rowW + gap + 150) / 2
 	for k, it in kind.items do
 		local sh, face = Ui.button({ Name = `Tile{k}`, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, left + (k - 1) * (TW + gap), 1, 0), Size = UDim2.fromOffset(TW, TW + 4), Parent = frame }, "menu", nil, { radius = 20, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
-		Ui.emojiIcon({ Name = "Icon", Text = it.icon, TextSize = 48, Size = UDim2.fromScale(1, 1), Parent = face })
+		itemIcon(it, face, 58, { Name = "Icon", TextSize = 48, Size = UDim2.fromScale(1, 1) })
 		Ui.text({ Name = "Key", Text = tostring(k), TextSize = 16, Stroke = 2, StrokeColor = Color3.fromHex("#5a3300"), Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(18, 18), Visible = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled, Parent = face })
 		Ui.onTap(face :: any, function()
 			local v = Business.mine()
@@ -1084,6 +1228,7 @@ end
 
 local function dropUi()
 	grill = nil
+	bolt = nil
 	BizWash.stop()
 	if ui then
 		ui.frame:Destroy()
@@ -1155,7 +1300,7 @@ local function paintShift()
 	if key ~= orderKey then
 		orderKey = key
 		picks = {}
-		grill, grillOk = nil, nil
+		grill, grillOk, bolt = nil, nil, nil
 		drawOrder(kind, sh.order)
 	end
 end
@@ -1168,6 +1313,10 @@ serve = function()
 	end
 	if grill then
 		stopGrill()
+		return
+	end
+	if bolt then
+		tighten()
 		return
 	end
 	if count(picks) < #sh.order then
@@ -1744,6 +1893,9 @@ local function animate(eye: Vector3, t: number)
 		if pl.spa and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
 			BizWash.step(pl, t, dt, eye, list, cfs)
 		end
+		if pl.garage and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
+			BizGarage.step(pl, t, dt)
+		end
 		if pl.hoopAt and #pl.hoop > 0 then
 			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
 			for _, p in pl.hoop do
@@ -1796,7 +1948,7 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 	ctxRef = ctx
 	Business._view = view
 	ui, onShift, orderKey, picks = nil, nil, "", {}
-	grill, grillOk = nil, nil
+	grill, grillOk, bolt = nil, nil, nil
 	paintShift()
 	if chosen then
 		local kind = Rules.kind(view.shift.kind)
@@ -1805,6 +1957,30 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 		end
 	end
 	return ui
+end
+
+-- (The emulator's previews: the spot _scene built; the garage's bolts part way, as tapped.)
+Business._place = function(_kindId: string, _i: number): any
+	return places[1]
+end
+Business._bolt = function(id: string, tight: { boolean })
+	local v = Business._view
+	local kind = Rules.kind(v.shift.kind)
+	bolt = { t0 = os.clock(), id = id, kind = kind, order = v.shift.order, taps = 0, tight = {} }
+	for _, t in tight do
+		local b = bolt :: any
+		if b.taps + 1 >= Rules.BOLTS then
+			-- (The last tap: as tighten() ends it.)
+			bolt = nil
+			grillOk = t
+			picks[1] = id
+			drawOrder(kind, v.shift.order)
+			return
+		end
+		b.taps += 1
+		table.insert(b.tight, t)
+	end
+	drawBolt()
 end
 
 Business._depot = function(parent: Instance, sort: string?): Model

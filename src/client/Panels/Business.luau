@@ -114,20 +114,44 @@ function Panel.open(ctx: any, arg: any): Instance
 		local mine = Business.mine()
 		local lv = level()
 		local gap = 18
-		-- (Shares of the body's own width, so the row reaches both its edges on every screen.)
+		-- Up to four: shares of the body's own width, so the row reaches both its edges on every
+		-- screen. More: cards of a set width in a row that scrolls sideways, the next one peeking in
+		-- at the right edge to show there's more.
 		local n = #kinds
+		local CW = 200
+		local row: GuiObject = content
+		if n > 4 then
+			local scroll = Ui.new("ScrollingFrame", {
+				Name = "Row",
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.fromScale(1, 1),
+				CanvasSize = UDim2.fromOffset(n * CW + (n - 1) * gap, 0),
+				ScrollingDirection = Enum.ScrollingDirection.X,
+				ScrollBarThickness = 0,
+				ElasticBehavior = Enum.ElasticBehavior.Always,
+				Parent = content,
+			})
+			row = scroll
+		end
+		local nameW = if n > 4 then CW - 24 else (PANEL_W - 102 - gap * (n - 1)) / n - 24
 		for i, k in kinds do
 			local own = mine.owned[k.id]
-			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = UDim2.new((i - 1) / n, (i - 1) * gap / n, 0, 0), Size = UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4), Parent = content }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
+			local at = if n > 4 then UDim2.fromOffset((i - 1) * (CW + gap), 0) else UDim2.new((i - 1) / n, (i - 1) * gap / n, 0, 0)
+			local size = if n > 4 then UDim2.new(0, CW, 1, -4) else UDim2.new(1 / n, -gap * (n - 1) / n, 1, -4)
+			local card = Ui.new("Frame", { Name = `Card{k.id}`, BackgroundColor3 = Ui.WHITE, Position = at, Size = size, Parent = row }, { Ui.corner(20), Ui.stroke(3, Ui.EDGE) })
 			-- The picture: its icon big on its colour.
 			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 170), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
 			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
 			if own then
-				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 50) }, (PANEL_W - 102 - gap * (n - 1)) / n - 24 - 36)
+				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 50) }, nameW - 36)
 				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, 256), Size = UDim2.new(1, -24, 0, 34), Parent = card })
 			else
-				Ui.text({ Name = "Name", Text = string.upper(k.name), TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
-				Ui.text({ Name = "Earn", Text = `💰 {Business.commas(k.hourly)} AN HOUR`, TextSize = 20, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
+				local words = string.upper(k.name)
+				local ts = Ui.fitSize(words, 26, nameW - 14, 18)
+				Ui.text({ Name = "Name", Text = words, TextSize = ts, FontFace = Ui.displayFont(ts), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
+				local earn = `💰 {Business.commas(k.hourly)} AN HOUR`
+				Ui.text({ Name = "Earn", Text = earn, TextSize = Ui.fitSize(earn, 20, nameW - 12, 15, Ui.HEAVY_ENUM), Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
 			end
 			local btnProps = { Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 64), Parent = card }
 			if own then
