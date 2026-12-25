@@ -749,6 +749,10 @@ function Hud.start()
 	-- up in its place by the fuel bar and shrinks just enough to fit (Kegan: "I want them to fit
 	-- up here"); only on a screen too narrow for even KEYS_MIN does it drop under the tracker.
 	local KEYS_Y, KEYS_GAP, KEYS_MIN = 48, 12, 0.7
+	-- On a phone the keys draw bigger (about as big as the right column's buttons): at the HUD's
+	-- size they were 25 points, small to tap (Studio phone check 2026-12-25). The row's box keeps
+	-- its 360-wide footprint, so the top-centre stack keeps its room.
+	-- (No new locals here: Hud's start function is at Luau's 200-local limit.)
 	local keysFit = Ui.new("UIScale", { Name = "KeysFit", Scale = 1, Parent = rightRow })
 	local function keysClear()
 		local list = rightRow:FindFirstChildOfClass("UIListLayout")
@@ -768,13 +772,18 @@ function Hud.start()
 		local natural = content.X / s / keysFit.Scale
 		local trackerRight = (goalShadow.AbsolutePosition.X + goalShadow.AbsoluteSize.X) / s
 		local trackerBottom = (goalShadow.AbsolutePosition.Y - right.AbsolutePosition.Y + goalShadow.AbsoluteSize.Y) / s
-		local fit, y = 1, KEYS_Y
+		local big = if root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700 then 1.45 else 1
+		local wide = math.floor(360 / big)
+		if rightRow.Size.X.Offset ~= wide then
+			rightRow.Size = UDim2.fromOffset(wide, tile + 8)
+		end
+		local fit, y = big, KEYS_Y
 		if goalShadow.Visible and center.Visible and natural > 0 then
 			local room = rowRight - (trackerRight + KEYS_GAP)
-			if room < natural then
+			if room < natural * big then
 				fit = room / natural
 				if fit < KEYS_MIN then
-					fit, y = 1, math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
+					fit, y = big, math.max(KEYS_Y, math.ceil(trackerBottom + KEYS_GAP - 4))
 				end
 			end
 		end
@@ -813,6 +822,8 @@ function Hud.start()
 	local keysMore = Ui.new("Frame", { Name = "KeysMore", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, KEYS_Y + tile + 14), Size = UDim2.fromOffset(360, tile + 8), BackgroundTransparency = 1, Visible = false, Parent = right }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- (The folded row draws as big as the row above it.)
+	Ui.new("UIScale", { Name = "KeysFit", Scale = 1, Parent = keysMore })
 	local moreOpenedAt = 0
 	local function compactKeys(): boolean
 		return root.Size.Y.Offset > 0 and root.Size.Y.Offset < 700
@@ -861,7 +872,16 @@ function Hud.start()
 		end
 		moreSlot.Visible = compact and folded > 0
 		moreDot.Visible = news and not keysMore.Visible
-		keysMore.Position = UDim2.new(1, 0, 0, rightRow.Position.Y.Offset + tile + 14)
+		local k = keysFit.Scale
+		local moreFit = keysMore:FindFirstChildOfClass("UIScale")
+		if moreFit and moreFit.Scale ~= k then
+			moreFit.Scale = k
+		end
+		local wide = rightRow.Size.X.Offset
+		if keysMore.Size.X.Offset ~= wide then
+			keysMore.Size = UDim2.fromOffset(wide, tile + 8)
+		end
+		keysMore.Position = UDim2.new(1, 0, 0, rightRow.Position.Y.Offset + math.ceil((tile + 8) * k) + 6)
 		if keysMore.Visible and (not moreSlot.Visible or os.clock() - moreOpenedAt > 6) then
 			keysMore.Visible = false
 		end

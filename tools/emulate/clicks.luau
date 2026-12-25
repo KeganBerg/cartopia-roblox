@@ -2758,6 +2758,33 @@ do
 			root.Size = roblox.UDim2.fromOffset(591, 1279)
 			root:FindFirstChildOfClass("UIScale").Scale = 0.66
 		end
+		-- The keys row sizes itself (Hud keysClear: bigger on a phone): give it the laid-out sizes
+		-- it reads, as the TOP_SHOTS pictures do.
+		pcall(function()
+			local Gui = require("./gui")
+			local rel = {}
+			Gui.onNode = function(g, n)
+				rel[g] = n
+			end
+			Gui.dump(hud.gui, pw or 1280, ph or 800)
+			Gui.onNode = nil
+			for g, n in rel do
+				g.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+				g.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+			end
+			local keys = hud.gui:FindFirstChild("Keys", true)
+			local list = keys:FindFirstChildOfClass("UIListLayout")
+			local w, n = 0, 0
+			for _, k in keys:GetChildren() do
+				if k:IsA("GuiObject") and k.Visible then
+					w += k.AbsoluteSize.X
+					n += 1
+				end
+			end
+			list.AbsoluteContentSize = roblox.Vector2.new(w + math.max(0, n - 1) * list.Padding.Offset * hud.gui.Root.UIScale.Scale, 0)
+			hud.ctx.keysClear()
+			hud.ctx.foldKeys()
+		end)
 		shot("m-hud", nil, pw, ph)
 		-- (EXPLORE=1: the HUD as it is inside a secret place, client/Hud EXPLORE_HIDE.)
 		if process.env.EXPLORE then

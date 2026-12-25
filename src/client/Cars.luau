@@ -972,10 +972,15 @@ function Cars.open(ctx: any, tab: any): Instance
 		TapTip.hold(showFace, if onShow then "On show in your town" else "Show it off in your town")
 		-- On foot out in the world: DRIVE brings this car to the road beside you and sits you in it
 		-- (client/GetIn.spawn), RECALL the one you got out of. Under the turntable, big and green.
+		-- SELL sits beside it (white, red words): it was the last row of the Upgrades list, out of
+		-- sight under five cards on a phone (Studio phone check 2026-12-25).
 		local call = GetIn.stateOf(car.c.uid)
-		if call == "spawn" or call == "recall" then
+		local hasCall = call == "spawn" or call == "recall"
+		local SELL_W = 180
+		if hasCall then
 			local uid = car.c.uid
-			local _, callFace = Kit.button({ Name = "CallCar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -70, 1, -22), Size = UDim2.fromOffset(230, 58), Parent = content }, "green", { { kind = "car" }, { text = if call == "recall" then "RECALL" else "DRIVE" } }, function()
+			local callX = if car.d.bucks then -70 else -70 - (SELL_W + 12) / 2
+			local _, callFace = Kit.button({ Name = "CallCar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, callX, 1, -22), Size = UDim2.fromOffset(230, 58), Parent = content }, "green", { { kind = "car" }, { text = if call == "recall" then "RECALL" else "DRIVE" } }, function()
 				task.spawn(function()
 					if GetIn.spawn(uid) then
 						ctx.close()
@@ -983,6 +988,42 @@ function Cars.open(ctx: any, tab: any): Instance
 				end)
 			end, 26)
 			TapTip.hold(callFace, if call == "recall" then "Bring it back to you" else "Bring it to you")
+		end
+		if not car.d.bucks then
+			local value = math.floor(car.d.price * 0.5)
+			local sellX = if hasCall then -70 + (230 + 12) / 2 else -70
+			local _, sellFace = Kit.button({ Name = "Sell", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, sellX, 1, -22), Size = UDim2.fromOffset(SELL_W, 58), Parent = content }, "white", { { text = "SELL" }, { kind = "coin", text = Ui.commas(value) } }, function()
+				local uid, c, d = car.c.uid, car.c, car.d
+				-- "Sell this car?" first (Confirm, Settings > Ask first > Selling a car), as the web.
+				Confirm.ask(overlay, {
+					pref = "askSell",
+					icon = "💰",
+					title = "Sell this car?",
+					ok = `Sell for {Ui.commas(value)}`,
+					bodyHeight = 64,
+					body = function(box: Frame)
+						local thumb = Thumb.car(c.model, UDim2.fromOffset(84, 44), { color = c.color, finish = c.finish, stripe = c.stripe }, nil, c.mods, c.panels)
+						thumb.Position = UDim2.fromOffset(0, 0)
+						thumb.ZIndex = 41
+						thumb.Parent = box
+						Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 0), Size = UDim2.new(1, -94, 1, 0), ZIndex = 41, Parent = box })
+					end,
+					onOk = function()
+						Remote.act("sellCar", uid)
+						selected = nil
+						render()
+					end,
+				})
+			end, 20)
+			TapTip.hold(sellFace, "Sell this car for coins")
+			local label = sellFace:FindFirstChild("Line")
+			if label then
+				for _, t in label:GetChildren() do
+					if t:IsA("TextLabel") then
+						t.TextColor3 = Color3.fromHex("#c62828")
+					end
+				end
+			end
 		end
 
 		-- The tabs: the game's own drawn icons (emoji like the wing for Mods didn't exist on every
@@ -1048,41 +1089,6 @@ function Cars.open(ctx: any, tab: any): Instance
 					f.ZIndex = 3
 				else
 					Kit.chip(row, { { kind = "check", text = "MAX" } }, "#e8f5e9", "#2e7d32", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0) }, 18)
-				end
-			end
-			if not car.d.bucks then
-				local value = math.floor(car.d.price * 0.5)
-				local _, sellFace = Kit.button({ Name = "Sell", LayoutOrder = 50, Size = UDim2.fromOffset(190, 42), Parent = list }, "white", { { text = "SELL" }, { kind = "coin", text = Ui.commas(value) } }, function()
-					local uid, c, d = car.c.uid, car.c, car.d
-					-- "Sell this car?" first (Confirm, Settings > Ask first > Selling a car), as the web.
-					Confirm.ask(overlay, {
-						pref = "askSell",
-						icon = "💰",
-						title = "Sell this car?",
-						ok = `Sell · ${Ui.commas(value)}`,
-						bodyHeight = 64,
-						body = function(box: Frame)
-							local thumb = Thumb.car(c.model, UDim2.fromOffset(84, 44), { color = c.color, finish = c.finish, stripe = c.stripe }, nil, c.mods, c.panels)
-							thumb.Position = UDim2.fromOffset(0, 0)
-							thumb.ZIndex = 41
-							thumb.Parent = box
-							Ui.text({ Text = d.name, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(94, 0), Size = UDim2.new(1, -94, 1, 0), ZIndex = 41, Parent = box })
-						end,
-						onOk = function()
-							Remote.act("sellCar", uid)
-							selected = nil
-							render()
-						end,
-					})
-				end, 16)
-				sellFace.ZIndex = 3
-				local label = sellFace:FindFirstChild("Line")
-				if label then
-					for _, t in label:GetChildren() do
-						if t:IsA("TextLabel") then
-							t.TextColor3 = Color3.fromHex("#c62828")
-						end
-					end
 				end
 			end
 			Ui.new("Frame", { LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 6), BackgroundTransparency = 1, Parent = list })
