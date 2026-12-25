@@ -64,6 +64,7 @@ local CLASS_OF_BODY = {
     nocturne = "super",
     doppler = "offroad",
     ironjaw = "muscle",
+    phantasm = "super",
     magnate = "sport",
     compact = "compact",
     sedan = "compact",

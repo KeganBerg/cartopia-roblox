@@ -3444,6 +3444,22 @@ ____exports.CARS = {
         colors = {"#b71c1c", "#3a3f47", "#d4a017"}
     },
     {
+        id = "phantasm",
+        name = "Phantasm",
+        body = "phantasm",
+        price = 900000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 158,
+        grip = 130,
+        weight = 20,
+        skill = "smooth",
+        likes = {"haunted", "library", "cinema"},
+        colors = {"#f2efe6", "#c9d4dc", "#bfe9ff"}
+    },
+    {
         id = "magnate",
         name = "Magnate",
         body = "magnate",
