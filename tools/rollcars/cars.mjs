@@ -320,4 +320,13 @@ export const ROLL_CARS = [
     shape: { len: 1.44, wid: 0.86, body: 0.2, lift: 0.064, cabinLen: 0.56, cabinH: 0.12, cabinZ: -0.05, taper: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.05 },
   },
 
+  // The Scrapyard Bowl's DERBY LEGEND prize, 100 derby wins (Roblox only, shared/DerbyRules; Kegan's
+  // approved plan 2026-12-25, model shown to him before it goes in): the Ironjaw, a long old derby
+  // sedan with a toothed steel jaw on the nose and its motor through the hood. PI 128. Never
+  // rolled, sold or in a crate.
+  {
+    id: 'ironjaw', name: 'Ironjaw', body: 'ironjaw', geo: 'ironjawGeo', cls: 'muscle', price: 580000, unlockLevel: 1, event: true,
+    power: 146, grip: 120, weight: 58, skill: 'torque', likes: ['diner', 'motel', 'market'], colors: ['#b71c1c', '#3a3f47', '#d4a017'],
+    shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.1, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.04, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
+  },
 ]

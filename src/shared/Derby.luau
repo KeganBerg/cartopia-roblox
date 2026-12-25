@@ -59,6 +59,8 @@ Derby.TRUCKS = {
 }
 -- Crash Callahan, the promoter, by the arch (facing the drive: +v).
 Derby.NPC = { u = 24, v = 176 }
+-- The weekly MOST WRECKS board, across the drive from him (facing the drive in: +v).
+Derby.BOARD = { u = -28, v = 184 }
 
 -- Frame (u, v) -> world (x, z), and back.
 function Derby.toWorld(u: number, v: number): (number, number)
@@ -992,6 +994,49 @@ function Derby.build(parent: Instance): Model
 				end
 			end
 		end
+	end
+	-- The MOST WRECKS board by the pits (this week's top wreckers, client/Derby writes the rows on
+	-- its "WreckRows" face): a riveted steel board on two I-beam legs, a red header, a crushed hubcap
+	-- and two lamp hoods over it, facing the drive in (+v).
+	do
+		local bu, bv = S.BOARD.u, S.BOARD.v
+		local BW, BH, by = 15, 11, 9.5
+		for _, side in { -1, 1 } do
+			local lu = bu + side * (BW / 2 - 1.2)
+			part(pits, "BoardFoot", Vector3.new(2.6, 0.8, 2.6), at(lu, 0.4, bv), CONCRETE, { Material = M.Concrete })
+			part(pits, "BoardLeg", Vector3.new(0.9, by + BH / 2, 0.35), at(lu, (by + BH / 2) / 2 + 0.8, bv - 0.2), STEEL, { Material = M.Metal })
+			for _, dz in { -0.5, 0.1 } do
+				part(pits, "BoardFlange", Vector3.new(1.3, by + BH / 2, 0.14), at(lu, (by + BH / 2) / 2 + 0.8, bv + dz), STEEL, { Material = M.Metal })
+			end
+			-- A lamp hood over each top corner, bent out on an arm.
+			local arm = part(pits, "BoardLampArm", Vector3.new(0.2, 0.2, 2), at(lu, by + BH / 2 + 1.2, bv + 0.9), DARK, { Material = M.Metal })
+			_ = arm
+			part(pits, "BoardLampHood", Vector3.new(1.4, 0.5, 0.9), at(lu, by + BH / 2 + 1.0, bv + 1.9, 0) * CFrame.Angles(math.rad(-25), 0, 0), DARK, { Material = M.Metal })
+			part(pits, "BoardLamp", Vector3.new(1.1, 0.1, 0.6), at(lu, by + BH / 2 + 0.72, bv + 2.0, 0) * CFrame.Angles(math.rad(-25), 0, 0), hexc("#fff1c4"), { Material = M.Neon, CanCollide = false })
+		end
+		local back = part(pits, "BoardBack", Vector3.new(BW, BH, 0.4), at(bu, by, bv + 0.3), hexc("#2b2f36"), { Material = M.Metal })
+		_ = back
+		local face = part(pits, "WreckRows", Vector3.new(BW - 1, BH - 3.2, 0.12), at(bu, by - 1.2, bv + 0.56), hexc("#101317"), { Material = M.SmoothPlastic })
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Rows"
+		gui.Face = Enum.NormalId.Back
+		gui.CanvasSize = Vector2.new(560, 300)
+		gui.LightInfluence = 0
+		gui.Parent = face
+		local header = part(pits, "BoardHeader", Vector3.new(BW - 0.6, 2.4, 0.3), at(bu, by + BH / 2 - 1.5, bv + 0.6), RED, { Material = M.Metal })
+		sign(header, Enum.NormalId.Back, "MOST WRECKS THIS WEEK", Vector2.new(620, 100), WHITE, true)
+		part(pits, "BoardTrim", Vector3.new(BW + 0.4, 0.5, 1.0), at(bu, by + BH / 2 + 0.1, bv + 0.3), DARK, { Material = M.Metal })
+		part(pits, "BoardTrim", Vector3.new(BW + 0.4, 0.5, 1.0), at(bu, by - BH / 2 - 0.1, bv + 0.3), DARK, { Material = M.Metal })
+		-- Rivets round the edge.
+		for k = 0, 14 do
+			local uu = bu - BW / 2 + 0.5 + k * ((BW - 1) / 14)
+			for _, yy in { by + BH / 2 - 0.35, by - BH / 2 + 0.35 } do
+				part(pits, "BoardRivet", Vector3.new(0.18, 0.18, 0.1), at(uu, yy, bv + 0.55), GALV, { Material = M.Metal, CanCollide = false })
+			end
+		end
+		-- A crushed hubcap bolted on top in the middle, the bowl's badge.
+		cyl(pits, "BoardHubcap", 0.3, 2.4, at(bu, by + BH / 2 + 1.5, bv + 0.4) * CFrame.Angles(0, math.rad(90), math.rad(8)), hexc("#c9ced6"), { Material = M.Metal })
+		cyl(pits, "BoardHubcapNut", 0.36, 0.7, at(bu, by + BH / 2 + 1.5, bv + 0.42) * CFrame.Angles(0, math.rad(90), math.rad(8)), DARK, { Material = M.Metal })
 	end
 	-- The two sheds: corrugated walls, open fronts toward the drive, a workbench, tools, tyres.
 	local function shed(cu: number, cv: number, dir: number, name: string, colour: Color3)

@@ -2,7 +2,9 @@
 -- Scrapyard Bowl on the HUD and in menus: the DERBY STARTING card (SHOW=card), the driver's card
 -- in the lobby (lobby), at the lights (lights), in the match (hud, hit = with BIG HIT!), the
 -- result cards (won = beat other players, third, crew = won against the Scrap Crew only), Crash
--- Callahan's rules card (rules) and the big screen's face (screen, screenlobby, screenwin).
+-- Callahan's rules card (rules), the big screen's face (screen, screenlobby, screenwin), the
+-- DERBY GOALS panel (goals), a milestone card (ms, MS=demolisher|lastone|sparks|legend) and the
+-- Most Wrecks board's face (board, board0 = no rows yet).
 --   SHOW=<case> lune run tools/emulate/derbyhud.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/empty.json out.png build/derbyhud-gui.json
 --   (SIZE=844x390 for a phone on its side)
@@ -136,6 +138,23 @@ elseif show == "rules" then
 	player:SetAttribute("DerbyNumber", 27)
 	player:SetAttribute("DerbyKind", "wagon")
 	emu.require(client.Popups.Derby).callahan(ctx, true)
+elseif show == "goals" then
+	player:SetAttribute("DerbyWins", 12)
+	player:SetAttribute("DerbyWrecks", 31)
+	player:SetAttribute("DerbyMs", 3)
+	emu.require(client.Popups.Derby).goals(ctx)
+elseif show == "ms" then
+	emu.require(client.Popups.Derby).milestoneCard(ctx, process.env.MS or "demolisher", function() end)
+elseif show == "board" or show == "board0" then
+	-- The Most Wrecks board's face (560 x 300), as on the board by the pits.
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromOffset(560, 300)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.BackgroundColor3 = roblox.Color3.fromRGB(16, 19, 23)
+	f.Parent = root
+	local rows = { { n = "SpeedyMcSpeedface", w = 142 }, { n = "Rosa", w = 97 }, { n = "Max", w = 61 }, { n = "xX_CrashKing_Xx", w = 44 }, { n = "Bea", w = 30 }, { n = "TurboTom", w = 22 }, { n = "Lou", w = 9 }, { n = "Pip", w = 3 } }
+	Derby._fillBoard(f, if show == "board" then game:GetService("HttpService"):JSONEncode(rows) else nil)
 elseif string.sub(show, 1, 6) == "screen" then
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromOffset(880, 440)

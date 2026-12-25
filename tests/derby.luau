@@ -174,4 +174,57 @@ return function(test)
 		expect(#dents <= Rules.DENTS, "capped")
 		expectEq(#Rules.decodeDents(nil), 0, "no attribute")
 	end)
+	test("derby: milestones are Kegan's approved prizes, given once each", function()
+		local by = {}
+		for _, m in Rules.MILESTONES do
+			by[m.key] = m
+		end
+		expectEq(by.demolisher.wrecks, 25, "Demolisher at 25 wrecks")
+		expectEq(by.demolisher.gems, 50, "Demolisher 50 gems")
+		expectEq(by.demolisher.title, "Demolisher", "Demolisher title")
+		expectEq(by.lastone.wins, 10, "Last One Running at 10 wins")
+		expectEq(by.lastone.gems, 100, "100 gems")
+		expectEq(by.lastone.title, "Last One Running", "its title")
+		expectEq(by.sparks.wins, 50, "Scrap Sparks at 50 wins")
+		expectEq(by.sparks.gems, 250, "250 gems")
+		expectEq(by.sparks.aura, "scrapsparks", "the aura")
+		expectEq(by.legend.wins, 100, "Derby Legend at 100 wins")
+		expectEq(by.legend.gems, 500, "500 gems")
+		expectEq(by.legend.car, "ironjaw", "the Ironjaw")
+		expectEq(by.legend.title, "Derby Legend", "its title")
+		-- Each its own bit.
+		local bits = 0
+		for _, m in Rules.MILESTONES do
+			expectEq(bit32.band(bits, m.bit), 0, "bits apart")
+			bits = bit32.bor(bits, m.bit)
+		end
+		-- Due once reached, not again once marked.
+		local c = Rules.career({ wins = 10, wrecks = 24, ms = 0 })
+		local due = Rules.due(c)
+		expectEq(#due, 1, "only Last One Running")
+		expectEq(Rules.MILESTONES[due[1]].key, "lastone", "lastone due")
+		c.ms = by.lastone.bit
+		c.wrecks = 25
+		due = Rules.due(c)
+		expectEq(#due, 1, "now Demolisher")
+		expectEq(Rules.MILESTONES[due[1]].key, "demolisher", "demolisher due")
+		local have, need = Rules.goal(Rules.career({ wins = 120 }), by.legend)
+		expectEq(have, 100, "capped at the need")
+		expectEq(need, 100, "need")
+		-- Junk in a save reads as nothing.
+		local junk = Rules.career({ wins = -3, wrecks = "x", ms = 0 / 0 })
+		expectEq(junk.wins + junk.wrecks + junk.ms, 0, "junk is zero")
+	end)
+	test("derby: the Scrap Sparks aura is a secret x1.3", function()
+		local RollOdds = require("../src/shared/RollOdds")
+		local found = nil
+		for _, a in RollOdds.SECRET_AURAS do
+			if a.id == "scrapsparks" then
+				found = a
+			end
+		end
+		expect(found ~= nil, "in the secret auras")
+		expectEq(found.luck, 1.3, "x1.3 luck")
+		expectEq(RollOdds.AURA_NAMES.scrapsparks, "Scrap Sparks", "its name")
+	end)
 end

@@ -91,6 +91,9 @@ cam("aerial", w(150, 170, 330), w(0, 0, -60), 55)
 cam("top", w(0, 900, 0), w(0, 0, -1), 60)
 -- On the drive in, the pylon and the pits ahead.
 cam("drive", w(-7, 7, 470), w(0, 10, 200), 70)
+-- The Most Wrecks board across the drive from Callahan, and from further back.
+cam("board", w(-28, 8, 204), w(-28, 9, 184), 60)
+cam("boardwide", w(-4, 9, 236), w(-28, 8, 180), 65)
 -- In the pits, the arch and the pad.
 cam("pits", w(-30, 8, 232), w(0, 10, 140), 70)
 -- From the west stand's top, over the arena.
