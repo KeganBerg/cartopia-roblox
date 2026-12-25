@@ -774,7 +774,7 @@ function Derby.build(parent: Instance): Model
 				local s0 = bv0 + k * (seg + gap)
 				local b = slab(stands, "StandBanner", fu - dir * 0.36, fu - dir * 0.26, s0, s0 + seg, 4.85, 7.45, NAVY) :: BasePart
 				for _, yy in { 4.95, 7.35 } do
-					slab(stands, "StandBannerHem", fu - dir * 0.4, fu - dir * 0.22, s0, s0 + seg, yy - 0.1, yy + 0.1, YELLOW)
+					slab(stands, "StandBannerHem", fu - dir * 0.4, fu - dir * 0.22, s0, s0 + seg, yy - 0.12, yy + 0.12, YELLOW)
 				end
 				sign(b, if dir > 0 then Enum.NormalId.Left else Enum.NormalId.Right, "LAST CAR RUNNING WINS", Vector2.new(math.floor(seg / 2.6 * 64), 64), YELLOW)
 			end
@@ -1261,7 +1261,7 @@ function Derby.build(parent: Instance): Model
 		local sub = part(park, "PylonSub", Vector3.new(20, 4, 1.0), at(pu, 15.8, pv), YELLOW, { Material = M.Metal })
 		sign(sub, Enum.NormalId.Back, "DEMOLITION DERBY", Vector2.new(620, 124), DARK)
 		sign(sub, Enum.NormalId.Front, "DEMOLITION DERBY", Vector2.new(620, 124), DARK)
-		part(park, "PylonTrim", Vector3.new(23.4, 0.6, 1.8), at(pu, 28.2, pv), DARK, { Material = M.Metal })
+		part(park, "PylonTrim", Vector3.new(24.2, 0.6, 1.8), at(pu, 28.2, pv), DARK, { Material = M.Metal })
 		-- Brackets bolting each board's ends to the legs.
 		for _, k in { -1, 1 } do
 			for _, y in { 19.5, 26.5, 15.8 } do
