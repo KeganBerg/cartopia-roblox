@@ -68,22 +68,22 @@ local GLASS_LIGHT = {
 }
 -- The cellar: near black. Your lantern and the cook's do the lighting.
 local CELLAR_LIGHT = {
-	ambient = Color3.fromHex("#141216"),
+	ambient = Color3.fromHex("#262028"),
 	brightness = 0,
-	exposure = -0.2,
+	exposure = -0.05,
 	bloom = 0.4,
 	threshold = 1.3,
 	saturation = -0.1,
 	contrast = 0.1,
-	fog = Color3.fromHex("#050407"),
-	fogStart = 20,
-	fogEnd = 90,
+	fog = Color3.fromHex("#0a080c"),
+	fogStart = 30,
+	fogEnd = 120,
 }
 -- The attic and the tower: dark under the slates, lanterns between.
 local ATTIC_LIGHT = {
-	ambient = Color3.fromHex("#3a3028"),
+	ambient = Color3.fromHex("#4e4236"),
 	brightness = 0,
-	exposure = -0.15,
+	exposure = -0.05,
 	bloom = 0.35,
 	threshold = 1.4,
 	saturation = -0.05,
@@ -402,6 +402,30 @@ function ClientMansion.start()
 				fn(t)
 			end
 		end
+		-- Turns a tag's parts together round the upright through their middle (each part keeps its
+		-- place on the whole: turning each round its own axis stood the turntable's disc on edge,
+		-- Studio check 2026-12-25).
+		local axes: { [any]: Vector3 } = {}
+		local function spinAbout(group: Group, tag: string, a: number)
+			local list = (group.tags[tag] or {}) :: { Tagged }
+			if #list == 0 then
+				return
+			end
+			local key = list[1].part
+			local mid = axes[key]
+			if not mid then
+				local sum = Vector3.zero
+				for _, t in list do
+					sum += t.cf.Position
+				end
+				mid = sum / #list
+				axes[key] = mid
+			end
+			local turn = CFrame.new(mid) * CFrame.Angles(0, a, 0) * CFrame.new(-mid)
+			for _, t in list do
+				t.part.CFrame = turn * t.cf
+			end
+		end
 		-- Shows or hides a tag's parts in every built group.
 		local function show(tag: string, on: boolean)
 			for _, g in groups do
@@ -707,7 +731,9 @@ function ClientMansion.start()
 		local function addMortimer(parent: Instance)
 			pcall(function()
 				local m = Mansion.MORTIMER
-				local f = QuestFolk.build("mortimer", Quests.LOOKS.mortimer, CFrame.new(m.x, m.y, m.z) * CFrame.Angles(0, -math.pi / 2, 0), parent)
+				local f = QuestFolk.build("mortimer", Quests.LOOKS.mortimer, CFrame.new(m.x, m.y, m.z) * CFrame.Angles(0, math.pi / 2, 0), parent)
+				-- (QuestFolk's front is +z: turned a quarter, he faces +x, down the drive to whoever
+				-- comes up it, not the gate behind him.)
 				mortimer = f
 				nameTag(parent, f.head, "Old Mortimer")
 				local talk = prompt(f.head, "Talk", "Old Mortimer", 10)
@@ -1005,7 +1031,10 @@ function ClientMansion.start()
 		RunService.Heartbeat:Connect(function(dt)
 			spin += dt
 			if mortimer then
-				pcall(QuestFolk.update, mortimer, spin, nil)
+				local ch = player.Character
+				local hrp = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+				-- (He turns his head to whoever's near.)
+				pcall(QuestFolk.update, mortimer, spin, if hrp then hrp.Position else nil)
 			end
 			local inn = groups["in"]
 			local deep = groups.deep
@@ -1026,9 +1055,7 @@ function ClientMansion.start()
 					end)
 				end
 				-- The music box's dancer turns, the cradle rocks, the bells now and then.
-				each(inn, "dancer", function(t)
-					t.part.CFrame = t.cf * CFrame.Angles(0, spin * 2, 0)
-				end)
+				spinAbout(inn, "dancer", spin * 2)
 				each(inn, "cradle", function(t)
 					t.part.CFrame = t.cf * CFrame.Angles(0, 0, math.sin(spin * 1.4) * 0.08)
 				end)
@@ -1040,9 +1067,8 @@ function ClientMansion.start()
 				end)
 			end
 			if deep then
-				each(deep, "turntable", function(t)
-					t.part.CFrame = t.cf * CFrame.Angles(0, spin * 0.15, 0)
-				end)
+				spinAbout(deep, "turntable", spin * 0.15)
+				spinAbout(deep, "carSheet", spin * 0.15)
 				if car and car.Parent then
 					local c = Rooms.SPOT.car
 					car:PivotTo(CFrame.new(c.x, c.y + 0.6, c.z) * CFrame.Angles(0, spin * 0.15, 0))
@@ -1168,13 +1194,14 @@ function ClientMansion.start()
 			local p = root.Position
 			local room = Rooms.roomAt(p.X, p.Y, p.Z)
 			-- The lantern.
-			if room == "CELLAR" then
+			-- (In the cellar and the attic: the walk showed both too dark to see the way ahead.)
+			if room == "CELLAR" or room == "ATTIC" then
 				if not lantern or lantern.Parent ~= root then
 					local l = Instance.new("PointLight")
 					l.Name = "MansionLantern"
 					l.Color = Color3.fromHex("#ffcf8a")
-					l.Range = 18
-					l.Brightness = 1.3
+					l.Range = 26
+					l.Brightness = 1.6
 					l.Shadows = true
 					l.Parent = root
 					lantern = l
@@ -1287,6 +1314,10 @@ function ClientMansion.start()
 			end
 			-- The rooms, once inside the fence (or on its way in).
 			local inFence = Mansion.inside(p.X, p.Z, 12)
+			-- (Exploring a secret: the town's buttons and "MY TOWN" step aside, as in the sewer.)
+			if (player:GetAttribute("ExploringManor") == true) ~= inFence then
+				player:SetAttribute("ExploringManor", inFence or nil)
+			end
 			if inFence then
 				if not groups["in"] and not building["in"] then
 					task.spawn(build, "in", Rooms.pieces())
@@ -1317,6 +1348,12 @@ function ClientMansion.start()
 			end
 			-- The light and the banners.
 			local room = Rooms.roomAt(p.X, p.Y, p.Z)
+			-- (Indoors, client/Horizon takes the far land away: its flat frame lies through the
+			-- house's floors out here by the world's edge, Studio check 2026-12-25.)
+			local indoors = room ~= nil or isDeep
+			if (player:GetAttribute("ManorIndoors") == true) ~= indoors then
+				player:SetAttribute("ManorIndoors", indoors or nil)
+			end
 			if room ~= where then
 				where = room
 				DayNight.setIndoor(if room then (LIGHTS[room] or HOUSE_LIGHT) else nil)

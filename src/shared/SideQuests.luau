@@ -1615,7 +1615,7 @@ SideQuests.LOOKS = {
 	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
-	mortimer = { skin = "#e8c8a8", shirt = "#4a4438", pants = "#2e2a26", top = "jacket", coat = "#3a3630", hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
+	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).

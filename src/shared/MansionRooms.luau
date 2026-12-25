@@ -449,9 +449,9 @@ local function innerWindow(x: number, y: number, z: number, fx: number, fz: numb
 		return ix + ax * a - fx * (out + 0.35), y + up, iz + az * a - fz * (out + 0.35)
 	end
 	local gx, gy, gz = o(0, 0, 0.04)
-	part("InnerPane", "Block", gx, gy, gz, w, h, 0.06, "#6f86ad", "Neon", ry(yaw), { t = 0.55 })
+	part("InnerPane", "Block", gx, gy, gz, w, h, 0.06, "#46587a", "Neon", ry(yaw), { t = 0.55 })
 	local agx, agy, agz = o(0, h / 2, 0.04)
-	part("InnerPane", "Cylinder", agx, agy, agz, 0.06, w, w, "#6f86ad", "Neon", mul(ry(yaw), ry(HALF_PI)), { t = 0.55 })
+	part("InnerPane", "Cylinder", agx, agy, agz, 0.06, w, w, "#46587a", "Neon", mul(ry(yaw), ry(HALF_PI)), { t = 0.55 })
 	local mx, my, mz = o(0, w / 8, 0.1)
 	part("InnerSash", "Block", mx, my, mz, 0.2, h + w / 4, 0.1, C.oakDark, "Wood", ry(yaw), { fine = true })
 	for _, k in { -0.18, 0.2 } do
@@ -513,7 +513,16 @@ local function portrait(x: number, y: number, z: number, fx: number, fz: number,
 	local ix, iy, iz = o(0, 0, 0.32)
 	part("PortraitInner", "Block", ix, iy, iz, W + 0.3, Hh + 0.3, 0.06, "#8a6a2a", "Metal", ry(yaw), { fine = true })
 	local cx, cy, cz = o(0, 0, 0.36)
-	part("Canvas", "Block", cx, cy, cz, W, Hh, 0.05, "#2a2430", "SmoothPlastic", ry(yaw))
+	part("Canvas", "Block", cx, cy, cz, W, Hh, 0.05, "#463a2c", "SmoothPlastic", ry(yaw))
+	-- (Painted in layers: a warm glow behind the head, a red wingback chair, a drape in the corner.)
+	local gx2, gy2, gz2 = o(-0.3, 0.5, 0.39)
+	part("PaintGlow", "Ball", gx2, gy2, gz2, 3.4, 3.8, 0.02, "#7a6248", "SmoothPlastic", ry(yaw), { fine = true })
+	local chx, chy, chz = o(-0.3, -0.5, 0.415)
+	part("PaintChair", "Block", chx, chy, chz, 3.2, 2.6, 0.02, "#5e3a2a", "SmoothPlastic", ry(yaw))
+	local cbx, cby, cbz = o(-0.3, 0.8, 0.415)
+	part("PaintChair", "Cylinder", cbx, cby, cbz, 0.02, 3.2, 3.2, "#5e3a2a", "SmoothPlastic", mul(ry(yaw), ry(HALF_PI)), { fine = true })
+	local drx, dry, drz = o(-1.75, 1.6, 0.39)
+	part("PaintDrape", "Block", drx, dry, drz, 1.2, 2.6, 0.02, "#6a2a1e", "SmoothPlastic", mul(ry(yaw), rz(0.25)), { fine = true })
 	-- The sitter: shoulders, neck, head, hair.
 	local bx, by, bz = o(-0.3, -1.6, 0.4)
 	part("Sitter", "Ball", bx, by, bz, 3, 2.6, 0.08, sitter.dress, "SmoothPlastic", ry(yaw))
@@ -529,11 +538,21 @@ local function portrait(x: number, y: number, z: number, fx: number, fz: number,
 		local bx2, by2, bz2 = o(-0.3, 1.25, 0.45)
 		part("SitterHat", "Block", bx2, by2, bz2, 1.7, 0.15, 0.05, sitter.hat, "SmoothPlastic", ry(yaw))
 	end
-	-- Eyes, and a mouth.
+	-- Eyes, a nose, a mouth; a white collar and dark lapels at the throat.
 	for _, a in { -0.25, 0.25 } do
 		local ex, ey, ez = o(-0.3 + a, 0.7, 0.48)
 		part("SitterEye", "Block", ex, ey, ez, 0.16, 0.1, 0.03, "#1a1418", "SmoothPlastic", ry(yaw), { fine = true })
+		local wx, wy, wz = o(-0.3 + a, 0.86, 0.48)
+		part("SitterBrow", "Block", wx, wy, wz, 0.24, 0.05, 0.03, sitter.hair, "SmoothPlastic", ry(yaw), { fine = true })
+		local lx, ly, lz = o(-0.3 + a * 1.4, -0.95, 0.46)
+		part(if sitter.lapels == false then "SitterSash" else "SitterLapel", "Block", lx, ly, lz, 0.4, 1.3, 0.02, if sitter.lapels == false then "#c86a8a" else "#1e1a20", "SmoothPlastic", mul(ry(yaw), rz(a * 1.3)), { fine = true })
+		local qx, qy, qz = o(-0.3 + a * 0.6, -0.5, 0.465)
+		part("SitterCollar", "Block", qx, qy, qz, 0.22, 0.5, 0.02, "#efe8da", "SmoothPlastic", mul(ry(yaw), rz(-a * 2)), { fine = true })
 	end
+	local nx2, ny2, nz2 = o(-0.3, 0.48, 0.475)
+	part("SitterNose", "Block", nx2, ny2, nz2, 0.1, 0.28, 0.02, "#b8866a", "SmoothPlastic", ry(yaw), { fine = true })
+	local mx2, my2, mz2 = o(-0.3, 0.2, 0.475)
+	part("SitterMouth", "Block", mx2, my2, mz2, 0.36, 0.06, 0.02, "#8a3a3a", "SmoothPlastic", ry(yaw), { fine = true })
 	if scratched then
 		-- The face scratched out: three gouges across it.
 		for k = -1, 1 do
@@ -559,6 +578,19 @@ local function portrait(x: number, y: number, z: number, fx: number, fz: number,
 		local ksx, ksy, ksz = o(1.35, 0.1, 0.42)
 		part("PaintedMantel", "Block", ksx, ksy, ksz, 1.8, 0.25, 0.04, "#5a3a22", "SmoothPlastic", ry(yaw), { fine = true })
 	end
+	-- Gilt rosettes at the frame's corners, a brass picture lamp over it.
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			local rx2, ry2, rz2 = o(sx * (W / 2 + 0.45), sy * (Hh / 2 + 0.45), 0.32)
+			part("FrameRosette", "Ball", rx2, ry2, rz2, 0.55, 0.55, 0.3, C.gold, "Metal", ry(yaw), { fine = true })
+		end
+	end
+	local lmx, lmy, lmz = o(0, Hh / 2 + 0.75, 0.6)
+	part("PictureLamp", "Cylinder", lmx, lmy, lmz, 2.6, 0.32, 0.32, C.brass, "Metal", ry(yaw))
+	local lgx, lgy, lgz = o(0, Hh / 2 + 0.6, 0.66)
+	part("PictureLampGlow", "Block", lgx, lgy, lgz, 2.3, 0.08, 0.1, "#fff0c8", "Neon", ry(yaw), { t = 0.2, light = { range = 9, brightness = 0.7, colour = "#fff0c8" } })
+	local lax, lay, laz = o(0, Hh / 2 + 0.75, 0.3)
+	part("PictureLampArm", "Block", lax, lay, laz, 0.12, 0.12, 0.6, C.brass, "Metal", ry(yaw), { fine = true })
 	-- The brass plate under it.
 	local px, py, pz = o(0, -Hh / 2 - 1.1, 0.32)
 	part("PortraitPlate", "Block", px, py, pz, 4.6, 1.1, 0.12, C.brass, "Metal", ry(yaw), { text = plate, textFace = "Front", tc = C.ink, font = "serif" })
@@ -837,10 +869,10 @@ end
 -- The Foyer.
 
 local SITTERS = {
-	isadora = { dress = "#5a2a4a", skin = "#efd4bc", hair = "#3a2418", hat = "#2a1a2a" },
-	edgar = { dress = "#2a3a2a", skin = "#e6c8aa", hair = "#8a8a8a" },
-	rose = { dress = "#e8c8d8", skin = "#f4dcc8", hair = "#c89a4a" },
-	cornelius = { dress = "#1a1a22", skin = "#ecd0b4", hair = "#1a1418", hat = "#141418" },
+	isadora = { dress = "#8a3a6a", skin = "#efd4bc", hair = "#3a2418", hat = "#2a1a2a" },
+	edgar = { dress = "#3e6a4a", skin = "#e6c8aa", hair = "#8a8a8a" },
+	rose = { dress = "#e8c8d8", skin = "#f4dcc8", hair = "#c89a4a", lapels = false },
+	cornelius = { dress = "#3a3060", skin = "#ecd0b4", hair = "#1a1418", hat = "#141418" },
 }
 
 local function foyer()
@@ -1393,7 +1425,11 @@ local function kitchen()
 	for k = 0, 7 do
 		local x = K.x0 + 4 + k * 1.6
 		bar("Herb", { x, FL1 - 1, -6 }, { x, FL1 - 2.6, -6 }, 0.04, "#7a6a3a", "Grass", { fine = true })
-		ball("HerbBunch", x, FL1 - 2.8, -6, 0.6, 0.9, 0.6, if k % 2 == 0 then "#6a7a3a" else "#8a7a4a", "Grass")
+		ball("HerbBunch", x, FL1 - 2.8, -6, 0.6, 0.9, 0.6, if k % 2 == 0 then "#6f8a3e" else "#9a8a52", "Grass")
+		-- (Sprigs fanning out of each bunch.)
+		for j = -1, 1 do
+			bar("HerbSprig", { x, FL1 - 2.6, -6 }, { x + j * 0.35, FL1 - 3.5, -6 + (j == 0 and 0.25 or 0) }, 0.07, if k % 2 == 0 then "#5e7a34" else "#8a7a44", "Grass", { fine = j ~= 0 })
+		end
 	end
 	-- The big scrubbed table with a page of the diary, stools, a dresser of plates, a sink.
 	tableAt(-40, FL0, 0, 8, 3.6, 3.2, "#b8a080")
@@ -1423,6 +1459,11 @@ local function kitchen()
 	block("SinkStand", K.x1 - 1.2, FL0 + 1, 4, 2, 2, 3.6, OAK_D, "Wood")
 	bar("Pump", { K.x1 - 0.5, FL0 + 3.2, 4 }, { K.x1 - 0.5, FL0 + 5, 4 }, 0.2, C.iron, "Metal")
 	beam("PumpHandle", { K.x1 - 0.5, FL0 + 5, 4 }, { K.x1 - 1.6, FL0 + 5.8, 4 }, 0.15, 0.15, C.iron, "Metal")
+	-- (A cast-iron hand pump: its foot, cap, spout over the basin, a wooden grip on the handle.)
+	disc("PumpFoot", K.x1 - 0.5, FL0 + 3.3, 4, 0.4, 0.2, C.iron, "Metal")
+	ball("PumpCap", K.x1 - 0.5, FL0 + 5.05, 4, 0.36, 0.3, 0.36, C.iron, "Metal")
+	bar("PumpSpout", { K.x1 - 0.5, FL0 + 4.3, 4 }, { K.x1 - 1.35, FL0 + 4.05, 4 }, 0.11, C.iron, "Metal")
+	ball("PumpGrip", K.x1 - 1.6, FL0 + 5.8, 4, 0.26, 0.26, 0.5, OAK_D, "Wood")
 	-- Barrels, sacks of flour.
 	for k, p in ipairs({ { -47.5, -13 }, { -45.4, -13.6 }, { -47.6, -10.8 } }) do
 		disc("Barrel", p[1], FL0 + 1.6, p[2], 1, 3.2, OAK, "Wood")
@@ -1746,7 +1787,17 @@ local function attic()
 	end
 	block("RidgeBeam", -5, PL.TOP - 1.2, 0, 1, 1.2, A.z1 - A.z0, "#3a2c22", "Wood")
 	for z = A.z0 + 3, A.z1 - 3, 6 do
-		bar("KingPost", { -5, ATTIC_Y, z }, { -5, PL.TOP - 1.4, z }, 0.4, "#3a2c22", "Wood", { fine = math.floor(z) % 12 ~= 3 })
+		-- (Not where the boards' course passes: a post through the path read as a rope through
+		-- you, Studio check 2026-12-25. Each stands down on its joist below the boards.)
+		local inPath = false
+		for _, b in Rooms.ATTIC_COURSE do
+			if math.abs(b.x + 5) < b.w / 2 + 1.5 and math.abs(b.z - z) < b.d / 2 + 1.5 then
+				inPath = true
+			end
+		end
+		if not inPath then
+			bar("KingPost", { -5, EAVE + 1, z }, { -5, PL.TOP - 1.4, z }, 0.4, "#3a2c22", "Wood", { fine = math.floor(z) % 12 ~= 3 })
+		end
 		for _, side in { -1, 1 } do
 			beam("Rafter", { -5 + side * 21.4, EAVE + 0.4, z }, { -5, PL.TOP - 0.8, z }, 0.6, 0.8, "#3a2c22", "Wood")
 		end
@@ -1788,19 +1839,19 @@ local function attic()
 	ball("DressForm", 0.5, ATTIC_Y + 4, -42, 1.4, 2, 1, "#c8b8a0", "Fabric")
 	bar("DressFormPole", { 0.5, ATTIC_Y, -42 }, { 0.5, ATTIC_Y + 3.6, -42 }, 0.1, OAK_D, "Wood")
 	for k, p in ipairs({ { -5, -40.5 }, { -5, 1.5 }, { -5, 37 } }) do
-		-- (On a long chain from the ridge beam.)
-		bar("LanternHook", { p[1], PL.TOP - 1.7, p[2] }, { p[1], ATTIC_Y + 5.6, p[2] }, 0.05, C.iron, "Metal")
+		-- (On a chain from the ridge beam, hung well over head height.)
+		bar("LanternHook", { p[1], PL.TOP - 1.7, p[2] }, { p[1], ATTIC_Y + 8.6, p[2] }, 0.05, C.iron, "Metal")
 		-- (A hurricane lantern: base, glass, a small flame inside, iron guard wires, a cap and ring.)
 		local lx, lz = p[1], p[2]
-		disc("LanternBase", lx, ATTIC_Y + 4.45, lz, 0.45, 0.3, C.iron, "Metal")
-		ball("LanternGlass", lx, ATTIC_Y + 5.0, lz, 0.75, 0.95, 0.75, "#f6e2b0", "Glass", nil, { t = 0.45 })
-		ball("LanternFlame", lx, ATTIC_Y + 4.95, lz, 0.22, 0.42, 0.22, C.glow, "Neon", nil, { tag = if k == 2 then "flicker" else nil, light = { range = 18, brightness = 0.8, colour = C.glow } })
+		disc("LanternBase", lx, ATTIC_Y + 7.45, lz, 0.45, 0.3, C.iron, "Metal")
+		ball("LanternGlass", lx, ATTIC_Y + 8, lz, 0.75, 0.95, 0.75, "#f6e2b0", "Glass", nil, { t = 0.45 })
+		ball("LanternFlame", lx, ATTIC_Y + 7.95, lz, 0.22, 0.42, 0.22, C.glow, "Neon", nil, { tag = if k == 2 then "flicker" else nil, light = { range = 18, brightness = 0.8, colour = C.glow } })
 		for j = 0, 3 do
 			local a = j / 4 * math.pi * 2 + 0.4
-			bar("LanternGuard", { lx + math.cos(a) * 0.42, ATTIC_Y + 4.55, lz + math.sin(a) * 0.42 }, { lx + math.cos(a) * 0.42, ATTIC_Y + 5.45, lz + math.sin(a) * 0.42 }, 0.03, C.iron, "Metal", { fine = true })
+			bar("LanternGuard", { lx + math.cos(a) * 0.42, ATTIC_Y + 7.55, lz + math.sin(a) * 0.42 }, { lx + math.cos(a) * 0.42, ATTIC_Y + 8.45, lz + math.sin(a) * 0.42 }, 0.03, C.iron, "Metal", { fine = true })
 		end
-		disc("LanternCap", lx, ATTIC_Y + 5.55, lz, 0.4, 0.25, C.iron, "Metal")
-		part("LanternRing", "Cylinder", lx, ATTIC_Y + 5.85, lz, 0.05, 0.4, 0.4, C.iron, "Metal", nil, { fine = true })
+		disc("LanternCap", lx, ATTIC_Y + 8.55, lz, 0.4, 0.25, C.iron, "Metal")
+		part("LanternRing", "Cylinder", lx, ATTIC_Y + 8.85, lz, 0.05, 0.4, 0.4, C.iron, "Metal", nil, { fine = true })
 	end
 	-- The checkpoint landing's rocking chair and a portrait facing the wall.
 	chair(1, ATTIC_Y, 0, -0.7, -0.7, OAK_D, "#4a3a3a")

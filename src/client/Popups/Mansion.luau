@@ -76,6 +76,22 @@ local function card(ctx: any, remote: RemoteEvent?, w: number, h: number, title:
 			done()
 		end
 	end
+	-- (Walk away from it and the card puts itself away: it stayed up outside the house in the
+	-- Studio walk, 2026-12-25.)
+	local function rootPos(): Vector3?
+		local ch = Players.LocalPlayer and Players.LocalPlayer.Character
+		local r = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+		return if r then r.Position else nil
+	end
+	local from = rootPos()
+	if from then
+		table.insert(conns, game:GetService("RunService").Heartbeat:Connect(function()
+			local now = rootPos()
+			if now and (now - (from :: Vector3)).Magnitude > 18 then
+				close()
+			end
+		end))
+	end
 	c = {
 		face = face,
 		line = line,
@@ -132,7 +148,7 @@ end
 -- ---- The foyer clock ---------------------------------------------------------------------------
 
 function Popup.clockCard(ctx: any, remote: RemoteEvent?)
-	local W, H = 540, 470
+	local W, H = 540, 440
 	local c = card(ctx, remote, W, H, "The Grandfather Clock", "Set it to the hour the family sat.")
 	local h, m = 12, 0
 	-- The dial: brass ring, paper face, twelve marks, two hands.

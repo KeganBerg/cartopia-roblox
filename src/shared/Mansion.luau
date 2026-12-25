@@ -1315,7 +1315,7 @@ Mansion.RIDDLE = "The one who never grew old sleeps between the two who quarrell
 -- Where a grave's headstone stands (local x, z) and which way its words face.
 function Mansion.gravePos(g: { any }): (number, number)
 	local row, col = g[1], g[2]
-	return YARD.x1 - 6 - (col - 1) * 8.6, YARD.z0 + 4 + (row - 1) * 7.6
+	return YARD.x1 - 6 - (col - 1) * 8.6, YARD.z0 + 4 + (row - 1) * 8.2
 end
 function Mansion.graveAt(k: number): { x: number, y: number, z: number }
 	local x, z = Mansion.gravePos(Mansion.GRAVES[k])
@@ -1353,7 +1353,7 @@ local function headstone(k: number)
 	local stoneC = if hash(x, z, 9) > 0.5 then C.grave else C.graveDark
 	if kind == "round" or kind == "angel" then
 		part("Headstone", "Block", x, 2.1, z, 3.4, 4.2, 0.8, stoneC, "Limestone", r, { text = text, textFace = "Front", tc = "#2a2630", font = "serif", solid = true })
-		part("HeadstoneTop", "Cylinder", x, 4.2, z, 0.8, 3.4, 3.4, stoneC, "Limestone", mul(r, ry(math.pi / 2)))
+		part("HeadstoneTop", "Cylinder", x, 4.2, z, 0.74, 3.4, 3.4, stoneC, "Limestone", mul(r, ry(math.pi / 2)))
 		if kind == "angel" then
 			-- A little angel kneeling on top.
 			ball("StoneAngel", x, 6.2, z, 0.9, 1.6, 0.8, stoneC, "Limestone")
@@ -1375,9 +1375,11 @@ local function headstone(k: number)
 		part("Headstone", "Block", x, 1.2, z, 3.6, 2.4, 0.9, stoneC, "Limestone", r, { text = text, textFace = "Front", tc = "#2a2630", font = "serif", solid = true })
 	end
 	-- The plot: a low kerb, the mound and its snow, moss on the stone.
-	block("GraveKerb", x, 0.15, z + 2.6, 3.8, 0.4, 0.4, C.stoneLight, "Limestone", nil, { fine = true })
-	block("GraveMound", x, 0.05, z + 4.6, 3.2, 0.5, 4, "#4e4438", "Ground")
-	block("GraveSnow", x, 0.35, z + 4.6, 3, 0.15, 3.8, C.snow, "Snow", nil, { tag = "winter" })
+	-- (Each plot kept short, with a clear walk before the next row's stone: Studio check 2026-12-25.)
+	local back = if kind == "obelisk" then 1.5 else 0.6
+	block("GraveKerb", x, 0.15, z + back + 0.2, 3.8, 0.4, 0.4, C.stoneLight, "Limestone", nil, { fine = true })
+	block("GraveMound", x, 0.05, z + back + 2.1, 3.2, 0.5, 3.4, "#4e4438", "Ground")
+	block("GraveSnow", x, 0.35, z + back + 2.1, 3, 0.15, 3.2, C.snow, "Snow", nil, { tag = "winter" })
 	ball("StoneMoss", x + (hash(x, z, 1) - 0.5) * 2, 0.5, z - 0.4, 1.2, 0.6, 0.4, C.moss, "Grass", nil, { fine = true })
 	-- Little Rose's stone: a grave lantern and wilted flowers (and the lever, client/Mansion).
 	if k == Mansion.LEVER_GRAVE then
@@ -1398,8 +1400,8 @@ local function graveyard()
 		block("YardWall", (x0 + x1) / 2, 1.2, (z0 + z1) / 2, len, 2.4, 1.2, C.stoneDark, "Cobblestone", yaw, { solid = true })
 		block("YardWallCap", (x0 + x1) / 2, 2.55, (z0 + z1) / 2, len + 0.4, 0.4, 1.6, C.trim, "Limestone", yaw)
 	end
-	lowWall(Y.x0, Y.z0, (Y.x0 + Y.x1) / 2 - 3.5, Y.z0)
-	lowWall((Y.x0 + Y.x1) / 2 + 3.5, Y.z0, Y.x1, Y.z0)
+	lowWall(Y.x0, Y.z0, (Y.x0 + Y.x1) / 2 - 4.4, Y.z0)
+	lowWall((Y.x0 + Y.x1) / 2 + 4.4, Y.z0, Y.x1, Y.z0)
 	lowWall(Y.x0, Y.z0, Y.x0, Y.z1)
 	lowWall(Y.x1, Y.z0, Y.x1, Y.z1)
 	-- The lych-gate: a little roofed gateway of oak.
