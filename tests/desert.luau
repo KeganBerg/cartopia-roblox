@@ -498,9 +498,22 @@ return function(test)
 		local x, z = Desert.toWorld(0, Desert.JUNCTION.v)
 		local at = Places.at(x, z)
 		assert(at and at.id == "cactusjunction", `the town's banner is {at and at.id or "nothing"}`)
-		local x2, z2 = Desert.toWorld(400, 11000)
+		local x2, z2 = Desert.toWorld(-250, 10400)
 		local at2 = Places.at(x2, z2)
 		assert(at2 and at2.id == "sundown", `the open desert's banner is {at2 and at2.id or "nothing"}`)
+		-- Each of the desert's places banners at its own middle, and has its Explorer's Book page.
+		local Book = require("../src/shared/ExplorerBook")
+		for _, id in { "gulchcity", "luckystrike", "hoodoovalley", "boneridge", "coyotegorge", "rattlesnake", "saltflats", "redrockmesas", "dunesea" } do
+			local p = Places.get(id)
+			assert(p and not p.warp and not p.pin, `{id}: a banner only`)
+			local here = Places.at(p.x, p.z)
+			assert(here and here.id == id, `{id}'s middle banners as {here and here.id or "nothing"}`)
+			local found = false
+			for _, pg in Book.PAGES do
+				found = found or pg.id == "place:" .. id
+			end
+			assert(found, `{id} has no Explorer's Book page`)
+		end
 		-- The Warp menu sets you down on the road, heading into town.
 		local s = Places.spot("sundown")
 		local d = Landscape.road(s.x, s.z)

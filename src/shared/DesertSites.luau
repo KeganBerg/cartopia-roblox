@@ -170,7 +170,7 @@ end
 -- From the Lucky Strike Mine's yard, round across the Coyote Trestle, east past the salt flats into
 -- the far cliffs. (u, v) control points (the first and last only steer).
 Sites.RAIL_WAY = {
-	{ 1452, 11401 }, { 1437, 11397 }, { 1400, 11387 }, { 1340, 11372 }, { 1140, 11350 }, { 800, 11290 }, { 440, 11170 }, { 300, 11070 },
+	{ 1466, 11405 }, { 1452, 11401 }, { 1437, 11397 }, { 1400, 11387 }, { 1340, 11372 }, { 1140, 11350 }, { 800, 11290 }, { 440, 11170 }, { 300, 11070 },
 	{ 300, 10985 }, { 310, 10900 }, { 100, 10875 }, { -300, 10860 }, { -700, 10880 }, { -1200, 10820 },
 	{ -1600, 10765 }, { -1700, 10752 },
 }
@@ -503,7 +503,7 @@ local function minePieces(): { Piece }
 	end
 	-- (The railway itself runs in out of the mouth: Sites.RAIL ends in here.) A buffer stop
 	-- deep inside, just seen in the dark.
-	box(out, "BufferStop", "Block", 0, 1.6, 9, GAUGE + 2, 1.4, 1, "#8a2a1e", "Wood", { lod = "near" })
+	box(out, "BufferStop", "Block", 0, 1.6, 15.5, GAUGE + 2, 1.4, 1, "#8a2a1e", "Wood", { lod = "near" })
 	-- The ore cart on them, heaped with ore and one gold nugget, and the points lever beside.
 	local cz = -15
 	box(out, "OreCart", "Block", 0, 3.1, cz, 5, 3, 6, "#5d4a3a", "Metal", { lod = "both", solid = true })
