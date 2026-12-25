@@ -122,7 +122,23 @@ local function street()
 	end
 	return best
 end
+-- Meridian's streets are built near the camera only: go there first and let them build.
+do
+	local spot = at(mx, mz, 30)
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame = CFrame.lookAt(spot, at(mx2, mz2, 10))
+	cam.Focus = CFrame.new(spot)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.Anchored = true
+		root.CFrame = CFrame.new(spot)
+	end
+	pcall(player.RequestStreamAroundAsync, player, spot)
+	task.wait(10)
+end
 local road = street()
+print("SkyShot street:", road and road:GetFullName(), road and tostring(road.Size))
 if road then
 	local cf = road.CFrame
 	along = if road.Size.X > road.Size.Z then cf.RightVector else cf.LookVector
@@ -136,6 +152,21 @@ else
 end
 local carsAt = roadTop
 local hub = at(0, 0, 0)
+-- Lifts a far view's camera until nothing stands within 900 studs in front of it (hills, rim
+-- cliffs, gully walls), so the far land is really in frame.
+local function clear(from, to)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { player.Character }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	for _ = 1, 12 do
+		local dir = (to - from).Unit * 900
+		if not workspace:Raycast(from, dir, params) then
+			break
+		end
+		from += Vector3.new(0, 80, 0)
+	end
+	return from
+end
 local function high(x, z, up)
 	return Vector3.new(x, math.max(ground(x, z), 20) + up, z)
 end
@@ -144,15 +175,15 @@ local L = {
 	{ "hub-sunset", "sunset", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
 	{ "hub-night", "night", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
 	-- Up high, so the view clears the near hills and looks out over the far land.
-	{ "farhills-noon", "noon", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
-	{ "farhills-sunset", "sunset", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
-	{ "farhills-night", "night", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
-	{ "skyline-noon", "noon", Vector3.new(sx, 260, sz), Vector3.new(cx, 300, cz) },
-	{ "skyline-sunset", "sunset", Vector3.new(sx, 260, sz), Vector3.new(cx, 300, cz) },
+	{ "farhills-noon", "noon", clear(high(3600, 1100, 120), Vector3.new(9500, 450, 2900)), Vector3.new(9500, 450, 2900) },
+	{ "farhills-sunset", "sunset", clear(high(3600, 1100, 120), Vector3.new(9500, 450, 2900)), Vector3.new(9500, 450, 2900) },
+	{ "farhills-night", "night", clear(high(3600, 1100, 120), Vector3.new(9500, 450, 2900)), Vector3.new(9500, 450, 2900) },
+	{ "skyline-noon", "noon", clear(high(sx, sz, 40), Vector3.new(cx, 300, cz)), Vector3.new(cx, 300, cz) },
+	{ "skyline-sunset", "sunset", clear(high(sx, sz, 40), Vector3.new(cx, 300, cz)), Vector3.new(cx, 300, cz) },
 	{ "meridian-street-noon", "noon", roadTop + Vector3.new(0, 9, 0) - along * 120, roadTop + Vector3.new(0, 30, 0) + along * 400 },
 	{ "meridian-street-night", "night", roadTop + Vector3.new(0, 9, 0) - along * 120, roadTop + Vector3.new(0, 30, 0) + along * 400 },
-	{ "desert-noon", "noon", high(dx, dz, 160), high(dx2, dz2, 120) },
-	{ "desert-sunset", "sunset", high(dx, dz, 160), high(dx2, dz2, 120) },
+	{ "desert-noon", "noon", clear(high(dx, dz, 40), high(dx2, dz2, 120)), high(dx2, dz2, 120) },
+	{ "desert-sunset", "sunset", clear(high(dx, dz, 40), high(dx2, dz2, 120)), high(dx2, dz2, 120) },
 	{ "cars-noon", "noon", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
 	{ "cars-sunset", "sunset", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
 	{ "cars-night", "night", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
@@ -182,8 +213,9 @@ local function go(i)
 		root.Anchored = true
 		root.CFrame = CFrame.new(from - Vector3.new(0, 4, 0))
 	end
-	player:RequestStreamAroundAsync(from)
+	pcall(player.RequestStreamAroundAsync, player, from)
 	showCars(v.cars == true, carsAt)
+	print(("SkyShot %d %s camera %s -> %s"):format(i, name, tostring(from), tostring(to)))
 	return name
 end
 
