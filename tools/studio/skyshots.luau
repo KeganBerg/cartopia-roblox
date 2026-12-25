@@ -62,6 +62,7 @@ local cx, cz = Metro.toWorld(0, 11200)
 local dx, dz = Desert.toWorld(0, 9300)
 local dx2, dz2 = Desert.toWorld(400, 11000)
 
+local roadTop, along, side
 local shown = {}
 local function showCars(on, pos)
 	for _, m in shown do
@@ -99,31 +100,64 @@ local function showCars(on, pos)
 				end
 			end
 		end
-		m:PivotTo(CFrame.new(pos + Vector3.new((i - 2) * 12, 0, 0)) * CFrame.Angles(0, math.rad(35), 0))
+		local p = pos + along * ((i - 2) * 14)
+		local _, size = m:GetBoundingBox()
+		m:PivotTo(CFrame.lookAt(p, p + along) * CFrame.new(0, size.Y / 2, 0))
 		m.Parent = workspace
 		table.insert(shown, m)
 	end
 end
 
+-- A long straight Meridian street (a Road part under workspace.Metro), for the cars and the wet road.
+local function street()
+	local best, bestLen = nil, 0
+	local metro = workspace:FindFirstChild("Metro")
+	for _, d in (if metro then metro:GetChildren() else {}) do
+		if d:IsA("BasePart") and d:GetAttribute("Road") == true then
+			local len = math.max(d.Size.X, d.Size.Z)
+			if len > bestLen and math.min(d.Size.X, d.Size.Z) > 20 then
+				best, bestLen = d, len
+			end
+		end
+	end
+	return best
+end
+local road = street()
+if road then
+	local cf = road.CFrame
+	along = if road.Size.X > road.Size.Z then cf.RightVector else cf.LookVector
+	side = if road.Size.X > road.Size.Z then cf.LookVector else cf.RightVector
+	roadTop = road.Position + Vector3.new(0, road.Size.Y / 2, 0)
+else
+	warn("SkyShot: no Meridian street found; using the street spot")
+	along = (Vector3.new(mx2, 0, mz2) - Vector3.new(mx, 0, mz)).Unit
+	side = Vector3.new(-along.Z, 0, along.X)
+	roadTop = at(mx, mz, 0)
+end
+local carsAt = roadTop
 local hub = at(0, 0, 0)
+local function high(x, z, up)
+	return Vector3.new(x, math.max(ground(x, z), 20) + up, z)
+end
 local L = {
 	{ "hub-noon", "noon", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
 	{ "hub-sunset", "sunset", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
 	{ "hub-night", "night", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
-	{ "farhills-noon", "noon", at(3900, 1200, 60), at(9000, 2600, 500) },
-	{ "farhills-sunset", "sunset", at(3900, 1200, 60), at(9000, 2600, 500) },
-	{ "farhills-night", "night", at(3900, 1200, 60), at(9000, 2600, 500) },
-	{ "skyline-noon", "noon", at(sx, sz, 40), Vector3.new(cx, 350, cz) },
-	{ "skyline-sunset", "sunset", at(sx, sz, 40), Vector3.new(cx, 350, cz) },
-	{ "meridian-street-noon", "noon", at(mx, mz, 9), at(mx2, mz2, 25) },
-	{ "meridian-street-night", "night", at(mx, mz, 9), at(mx2, mz2, 25) },
-	{ "desert-noon", "noon", at(dx, dz, 30), at(dx2, dz2, 60) },
-	{ "desert-sunset", "sunset", at(dx, dz, 30), at(dx2, dz2, 60) },
-	{ "cars-noon", "noon", hub + Vector3.new(30, 7, 34), hub + Vector3.new(30, 2, 0), cars = true },
-	{ "cars-sunset", "sunset", hub + Vector3.new(30, 7, 34), hub + Vector3.new(30, 2, 0), cars = true },
-	{ "cars-night", "night", hub + Vector3.new(30, 7, 34), hub + Vector3.new(30, 2, 0), cars = true },
-	{ "wetroad-noon", "noon", at(mx, mz, 6), at(mx2, mz2, 2), weather = "clearing" },
-	{ "wetroad-sunset", "sunset", at(mx, mz, 6), at(mx2, mz2, 2), weather = "clearing" },
+	-- Up high, so the view clears the near hills and looks out over the far land.
+	{ "farhills-noon", "noon", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
+	{ "farhills-sunset", "sunset", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
+	{ "farhills-night", "night", high(3600, 1100, 320), Vector3.new(9500, 450, 2900) },
+	{ "skyline-noon", "noon", Vector3.new(sx, 260, sz), Vector3.new(cx, 300, cz) },
+	{ "skyline-sunset", "sunset", Vector3.new(sx, 260, sz), Vector3.new(cx, 300, cz) },
+	{ "meridian-street-noon", "noon", roadTop + Vector3.new(0, 9, 0) - along * 120, roadTop + Vector3.new(0, 30, 0) + along * 400 },
+	{ "meridian-street-night", "night", roadTop + Vector3.new(0, 9, 0) - along * 120, roadTop + Vector3.new(0, 30, 0) + along * 400 },
+	{ "desert-noon", "noon", high(dx, dz, 160), high(dx2, dz2, 120) },
+	{ "desert-sunset", "sunset", high(dx, dz, 160), high(dx2, dz2, 120) },
+	{ "cars-noon", "noon", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
+	{ "cars-sunset", "sunset", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
+	{ "cars-night", "night", carsAt + side * 26 + Vector3.new(0, 6, 0), carsAt + Vector3.new(0, 2, 0), cars = true },
+	{ "wetroad-noon", "noon", roadTop + Vector3.new(0, 5, 0) - along * 40, roadTop + along * 160, weather = "clearing" },
+	{ "wetroad-sunset", "sunset", roadTop + Vector3.new(0, 5, 0) - along * 40, roadTop + along * 160, weather = "clearing" },
 }
 
 local held = nil
@@ -149,7 +183,7 @@ local function go(i)
 		root.CFrame = CFrame.new(from - Vector3.new(0, 4, 0))
 	end
 	player:RequestStreamAroundAsync(from)
-	showCars(v.cars == true, hub + Vector3.new(30, 0, 0) + Vector3.new(0, ground(30, 0) - hub.Y + 2.2, 0))
+	showCars(v.cars == true, carsAt)
 	return name
 end
 

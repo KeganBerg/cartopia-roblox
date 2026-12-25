@@ -146,11 +146,13 @@ end
 DayNight.AIR = {
 	-- By day: a clean sky blue in the distance, the near air only a touch paler than the sky's
 	-- horizon colour (so close things keep their colour).
-	day = { color = Color3.fromHex("#e4ecf7"), colorMix = 0.2, decay = Color3.fromHex("#7a9fd0"), decayMix = 0.45, haze = 0.9, glare = 0.12, offset = 0.2 },
+	-- (Studio check 2026-12-25: at 0.2/0.45 the sky between Meridian's towers still read beige.)
+	day = { color = Color3.fromHex("#d6e4f6"), colorMix = 0.3, decay = Color3.fromHex("#7a9fd0"), decayMix = 0.6, haze = 0.8, glare = 0.12, offset = 0.2 },
 	-- Golden hour: orange round the sun, dusky violet-blue on the far side, more haze low down.
 	dusk = { color = Color3.fromHex("#ffb27c"), colorMix = 0.55, decay = Color3.fromHex("#6e5f9e"), decayMix = 0.45, haze = 1.5, glare = 0.5, offset = 0.25 },
 	-- Sundown Badlands: dust in the air, a warm sandy haze and a bigger glow round the sun.
-	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.5, decay = Color3.fromHex("#cfa77c"), decayMix = 0.5, haze = 0.6, glare = 0.2, density = 1.35 },
+	-- (Studio check: haze +0.6 and density x1.35 washed the canyon out.)
+	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.35, decay = Color3.fromHex("#cfa77c"), decayMix = 0.4, haze = 0.3, glare = 0.2, density = 1.12 },
 	-- Meridian: a city's air carries a little more haze than the countryside's.
 	city = { density = 1.2 },
 	density = 0.08,
