@@ -58,6 +58,27 @@ if case == "depot" then
 	from = Vector3.new(4, 9, 26)
 	at = Vector3.new(1, 2.5, 0)
 	Business._depot(folder, process.env.SORT)
+elseif case == "garage" or case == "garagelease" or case == "garagelift" then
+	-- The tuning garage's lot on Auto Row, as the car wash's.
+	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)
+	part(Vector3.new(80, 0.2, 46), CFrame.new(0, 0.1, 3), "#b9b2a6", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.3, 10), CFrame.new(0, 0.15, 30), "#c9c3b8", Enum.Material.Pavement)
+	part(Vector3.new(120, 0.2, 22), CFrame.new(0, 0.1, 46), "#3b3d42", Enum.Material.Asphalt)
+	if case ~= "garagelease" then
+		board:SetAttribute("garage_1", "99|5|1|1|wing|4|Torque Town")
+	end
+	local frame = CFrame.new(0, 0.2, 0)
+	from = Vector3.new(tonumber(process.env.EX) or 26, tonumber(process.env.EY) or 26, tonumber(process.env.EZ) or 62)
+	at = Vector3.new(tonumber(process.env.AX) or -4, tonumber(process.env.AY) or 6, tonumber(process.env.AZ) or -6)
+	Business._scene(folder, "garage", 1, frame, from)
+	if case == "garagelift" then
+		-- (The customer's car up on the lift, a few seconds into its job.)
+		local BizGarage = emu.require(client.BizGarage)
+		local pl = Business._place("garage", 1)
+		for _ = 1, 60 do
+			BizGarage.step(pl, 0, 0.1)
+		end
+	end
 elseif case == "wash" or case == "washlease" then
 	-- The car wash's lot on Auto Row: paved, the sidewalk and the suburb street in front (+z).
 	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)

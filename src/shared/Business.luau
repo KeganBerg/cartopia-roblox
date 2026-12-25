@@ -26,7 +26,10 @@ Business.STORE = "Business_v1"
 -- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
 -- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
 -- (part 2). items: the order tiles, as { id, emoji, name }.
-export type Item = { id: string, icon: string, name: string, grill: boolean? } -- grill: cooked on the grill first (the diner's patty)
+export type Item = { id: string, icon: string, name: string, grill: boolean?, bolt: boolean?, art: string?, tint: string?, mod: string? }
+-- grill: cooked on the grill first (the diner's patty). bolt: bolted on with timed taps first (the
+-- tuning garage's parts). art: a drawn icon (client/GarageKit) for its tile instead of the emoji.
+-- mod: the car mod it fits (shared/Game/data's mods), shown on the customer's car once it's done.
 export type Kind = {
 	id: string,
 	name: string,
@@ -154,13 +157,23 @@ Business.KINDS = {
 		xp = 140,
 		hourly = 22000,
 		stock = 20,
-		open = false,
+		open = true,
 		place = "row",
-		items = {},
+		-- (One car a job: its ticket names a part; pick it off the rack, then tighten its four
+		-- bolts with taps in the green (client/Business). Its shortest honest run and the extra
+		-- seconds of whole tip the bolts need.)
+		items = {
+			{ id = "wing", icon = "🔧", name = "GT Wing", bolt = true, art = "mods", mod = "gtwing" },
+			{ id = "rims", icon = "🔧", name = "Gold Rims", bolt = true, art = "rims", tint = "#ffd54f", mod = "goldmesh" },
+			{ id = "pipes", icon = "🔧", name = "Twin Pipes", bolt = true, art = "exhaust", mod = "twintips" },
+			{ id = "lamps", icon = "🔧", name = "Fog Lamps", bolt = true, art = "lights", mod = "foglamps" },
+		},
+		least = 3,
+		slack = 6,
 		most = 1,
 		icon = "🔧",
-		color = "#78909c",
-		dark = "#37474f",
+		color = "#7e57c2",
+		dark = "#4527a0",
 	},
 	{
 		id = "dealer",
@@ -225,6 +238,8 @@ Business.TREATS = {
 	cafe = { icon = "🥐", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
 	diner = { icon = "🍔", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
 	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
+	-- (Kept till it's used: server/Business fixes their next flat tyre in My Town for free.)
+	garage = { icon = "🔧", name = "Tyre Fix", line = "Your next flat tyre in My Town is fixed free", effect = "TyreFix", time = 0 },
 } :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
 Business.SNACK = 1.1 -- sprint speed while a Snack lasts
 
@@ -380,6 +395,21 @@ function Business.grillDone(t: number): boolean
 	return f >= Business.GRILL_GREEN[1] and f <= Business.GRILL_GREEN[2]
 end
 
+-- The tuning garage's bolts (client/Business): a mark sweeps to and fro across a gauge, once each
+-- way in BOLT_SWEEP seconds; each tap in BOLT_GREEN (shares of the gauge) tightens one bolt. All
+-- BOLTS tight in the green: the whole tip (the server only hears whether they all were).
+Business.BOLTS = 4
+Business.BOLT_SWEEP = 0.9
+Business.BOLT_GREEN = { 0.38, 0.62 }
+function Business.boltAt(t: number): number
+	local f = (t / Business.BOLT_SWEEP) % 2
+	return if f <= 1 then f else 2 - f
+end
+function Business.boltTight(t: number): boolean
+	local f = Business.boltAt(t)
+	return f >= Business.BOLT_GREEN[1] and f <= Business.BOLT_GREEN[2]
+end
+
 -- Do these picks match the order (the same items, any order)?
 function Business.matches(order: { string }, picks: any): boolean
 	if type(picks) ~= "table" or #picks ~= #order or #picks > 6 then
@@ -408,6 +438,12 @@ Business.TRACKS = {
 	{ id = "kitchen", name = "KITCHEN", icon = "⚡", color = "#ffb300" },
 	{ id = "menu", name = "MENU", icon = "💰", color = "#43a047" },
 	{ id = "decor", name = "DECOR", icon = "⭐", color = "#8e24aa" },
+}
+-- (A car business's upgrades by their own names: its name and what it does, in place of KITCHEN's.)
+Business.TRACK_NAMES = {
+	wash = { kitchen = { "EQUIPMENT", "FASTER WASHES" }, menu = { "PRICES" } },
+	garage = { kitchen = { "TOOLS", "FASTER JOBS" }, menu = { "PRICES" } },
+	dealer = { kitchen = { "STAFF", "FASTER SALES" }, menu = { "PRICES" }, decor = { "SHOWROOM", "MORE BUYERS" } },
 }
 Business.LEVELS = 5
 -- Each level's cost, a share of the business's price (5%, 10%, 15%, 25%, 40%).
@@ -507,6 +543,7 @@ export type Record = {
 	taken: number,
 	treatDay: number?, -- the day (since 1970) visitors' treats were last counted for
 	treats: number?, -- visitors' treats paid for that day
+	tyre: boolean?, -- a Tyre Fix bought at a tuning garage, not used yet
 }
 
 function Business.fresh(): Record
@@ -535,6 +572,9 @@ function Business.decode(raw: any, now: number): Record
 	if type(raw.treatDay) == "number" then
 		r.treatDay = math.floor(raw.treatDay)
 		r.treats = num(raw.treats, 0, Business.TREATS_DAY, 0)
+	end
+	if raw.tyre == true then
+		r.tyre = true
 	end
 	if type(raw.owned) == "table" then
 		for id, s in raw.owned do

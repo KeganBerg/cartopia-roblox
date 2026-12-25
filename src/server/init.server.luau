@@ -5026,6 +5026,44 @@ do
 				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
 			end,
 			spend = spendCoins,
+			-- A Tyre Fix (the tuning garage's treat): mends one flat tyre in their town, free. True if
+			-- it found one.
+			fixFlat = function(userId: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local data = require(Game.data) :: any
+				local ok, fixed = pcall(towns._with, towns, userId, function(s: any): boolean
+					for _, c in s.cars or {} do
+						if c.flat then
+							local cars = {}
+							for _, o in s.cars do
+								if o == c then
+									local n = table.clone(o)
+									n.flat = false
+									table.insert(cars, n)
+								else
+									table.insert(cars, o)
+								end
+							end
+							local gstore = require(Game:WaitForChild("store")) :: any
+							gstore.useGame.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
+							s.toast(`🔧 Tyre Fix used: your {data.carDef(c.model).name} is back on the road!`)
+							return true
+						end
+					end
+					return false
+				end)
+				if ok and fixed then
+					saveId(userId)
+					local player = Players:GetPlayerByUserId(userId)
+					if player then
+						push(player, true)
+					end
+					return true
+				end
+				return false
+			end,
 			-- (A visitor's treat: a Snack's sprint is read by client/GetIn; a Shine sparkles on their car.)
 			treat = function(userId: number, effect: string, seconds: number)
 				local player = Players:GetPlayerByUserId(userId)

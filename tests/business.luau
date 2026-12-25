@@ -102,8 +102,8 @@ return function(test)
 			assert(k.id == w[1] and k.level == w[2] and k.price == w[3] and k.pay == w[4] and k.xp == w[5] and k.hourly == w[6], `{w[1]} matches the table`)
 		end
 		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
-		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open, "the cart, the cafe, the car wash and the diner are sold")
-		assert(not Rules.BY_ID.garage.open and not Rules.BY_ID.dealer.open, "the rest come later")
+		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open and Rules.BY_ID.garage.open, "the cart, the cafe, the car wash, the diner and the garage are sold")
+		assert(not Rules.BY_ID.dealer.open, "the dealership comes later")
 		for _, id in { "cart", "cafe", "diner" } do
 			local k = Rules.BY_ID[id]
 			assert(#k.items == 4, `{id} has four order tiles`)
@@ -243,7 +243,7 @@ return function(test)
 		_, why = t.server:buy(1, "cart")
 		assert(why == "have", "one each")
 		t.now += 1
-		_, why = t.server:buy(1, "garage")
+		_, why = t.server:buy(1, "dealer")
 		assert(why == "soon", "not sold yet")
 		t.level = 6
 		t.coins = 100
@@ -614,6 +614,69 @@ return function(test)
 		t.now += 1
 		_, why = t.server:treat(2, "cart", 1)
 		assert(why == "coins", "needs the coins")
+	end)
+
+	test("business: the tuning garage: a part a car, four bolts in the green for the tip", function()
+		local g = Rules.BY_ID.garage
+		assert(#g.items == 4 and g.most == 1, "four parts, one a car")
+		for _, it in g.items do
+			assert(it.bolt and it.art and it.mod, "each part is bolted on, drawn, and a real car mod")
+		end
+		assert(BizSpots.get("garage", 1), "its lot on Auto Row")
+		-- The gauge: a sweep each way, green in the middle.
+		assert(Rules.boltAt(0) == 0 and math.abs(Rules.boltAt(Rules.BOLT_SWEEP) - 1) < 1e-9 and math.abs(Rules.boltAt(Rules.BOLT_SWEEP * 1.5) - 0.5) < 1e-9, "to and fro")
+		assert(Rules.boltTight(Rules.BOLT_SWEEP * 0.5) and not Rules.boltTight(0.05), "tight in the green only")
+		local t = make()
+		t.server:buy(1, "garage")
+		local x, z = Server.openAt("garage", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		assert(t.server:open(1, "garage"), "opened at the lift")
+		t.now += 600
+		t.server:step(1)
+		local o = table.clone(t.server:shift(1).order)
+		assert(#o == 1, "one part")
+		t.now += Rules.least(1, 0, g) + 0.5
+		local r = t.server:serve(1, o, false)
+		assert(r and r.right and r.share == 0 and r.coins == g.pay, "a loose bolt: base pay")
+		t.now += 600
+		t.server:step(1)
+		-- (A fresh order, given now.)
+		t.server:shift(1).orderAt = t.now
+		o = table.clone(t.server:shift(1).order)
+		t.now += Rules.least(1, 0, g) + 0.5
+		r = t.server:serve(1, o, true)
+		assert(r and r.share == 1 and r.coins == math.floor(g.pay * 1.5 + 0.5), "all four tight, quick: the whole tip")
+	end)
+
+	test("business: a Tyre Fix waits for a flat tyre, then mends it once", function()
+		local t = make()
+		local flats = 0
+		t.server.mods.fixFlat = function(id)
+			if id == 2 and flats > 0 then
+				flats -= 1
+				return true
+			end
+			return false
+		end
+		t.server:buy(1, "garage")
+		t.server:load(2)
+		local x, z = Server.openAt("garage", 1)
+		t.feet = V(x, z)
+		t.now += 1
+		t.server:open(1, "garage")
+		t.now += 1
+		local r = t.server:treat(2, "garage", 1)
+		assert(r and r.paid, "bought")
+		assert(t.server:record(2).tyre and t.store.u_2.tyre, "no flat yet: kept, and saved")
+		t.server:tyres()
+		assert(t.server:record(2).tyre, "still waiting")
+		flats = 1
+		t.server:tyres()
+		assert(not t.server:record(2).tyre and t.store.u_2.tyre == nil, "used on the flat")
+		flats = 1
+		t.server:tyres()
+		assert(flats == 1, "only once")
 	end)
 
 	test("business: travel to the car wash lands within reach of its kiosk", function()

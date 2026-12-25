@@ -62,6 +62,7 @@ export type Mods = {
 	spot: ((kind: string, i: number, info: string?) -> ())?, -- a spot's sign, owner and queue
 	served: ((userId: number, kind: string, coins: number, xp: number, share: number) -> ())?,
 	treat: ((userId: number, effect: string, seconds: number) -> ())?, -- a visitor's treat takes effect
+	fixFlat: ((userId: number) -> boolean)?, -- a Tyre Fix: mends a flat tyre in their town, if there is one
 }
 
 type Shift = {
@@ -652,8 +653,9 @@ function Server.openAt(kind: string, i: number): (number?, number?, number)
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2])
 		return x, z, Server.OPEN_REACH
 	end
-	if kind == "wash" then
-		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2])
+	local row = BizSpots.ROW[kind]
+	if row then
+		local x, z = BizSpots.out(s.x, s.z, s.yaw, row.stand[1], row.stand[2])
 		return x, z, Server.OPEN_REACH
 	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 15)
@@ -827,7 +829,17 @@ function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, 
 			self.dirty[ownerId] = true
 		end
 	end
-	if self.mods.treat then
+	if t.effect == "TyreFix" then
+		-- (Kept on their record till a flat tyre comes along: Server.tyres.)
+		if not (self.mods.fixFlat and self.mods.fixFlat(userId)) and self.recs[userId] then
+			if change(self, userId, function(r: any): boolean
+				r.tyre = true
+				return true
+			end) then
+				self.recs[userId].tyre = true
+			end
+		end
+	elseif self.mods.treat then
 		self.mods.treat(userId, t.effect, t.time)
 	end
 	-- (The owner's screen says who bought one.)
@@ -839,11 +851,27 @@ end
 
 local function needsGrill(kind: Rules.Kind, order: { string }): boolean
 	for _, it in kind.items do
-		if it.grill and table.find(order, it.id) then
+		if (it.grill or it.bolt) and table.find(order, it.id) then
 			return true
 		end
 	end
 	return false
+end
+
+-- Tyre Fixes waiting for a flat tyre: any that finds one mends it, and is used up.
+function Server.tyres(self: Server)
+	if not self.mods.fixFlat then
+		return
+	end
+	for userId, rec in self.recs do
+		if rec.tyre and self.mods.fixFlat(userId) then
+			rec.tyre = nil
+			change(self, userId, function(r: any): boolean
+				r.tyre = nil
+				return true
+			end)
+		end
+	end
 end
 
 -- A delivery that's due lands. Returns whether it did.
@@ -1095,8 +1123,9 @@ function Server.arrive(kind: string, i: number): (number?, number?, number?, num
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 11)
 		return x, z, s.x, s.z
 	end
-	if kind == "wash" and s.ring then
-		-- (The car wash: at its hoop, a step from the kiosk where the shift opens, facing it.)
+	if BizSpots.ROW[kind] and s.ring then
+		-- (Auto Row: at its hoop, a step from where the shift opens (the wash's kiosk, the garage's
+		-- lift), facing it.)
 		local fx, fz = Server.openAt(kind, i)
 		return s.ring.x, s.ring.z, fx, fz
 	end
@@ -1177,6 +1206,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		pay = mods.pay,
 		spend = mods.spend,
 		treat = mods.treat,
+		fixFlat = mods.fixFlat,
 		hour = mods.hour,
 		boost = mods.boost,
 		feet = function(userId: number): (any, boolean)
@@ -1267,6 +1297,9 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 						end
 					end
 				end
+			end
+			if tick % 40 == 0 then
+				pcall(Server.tyres, self)
 			end
 			if tick % 120 == 0 then
 				for userId in self.recs do
