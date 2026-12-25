@@ -51,14 +51,14 @@ local function make(opts)
 		ready = function()
 			return t.ready
 		end,
-		feet = function()
-			return t.feet, t.seated
+		feet = function(id)
+			return (t.feetOf and t.feetOf[id]) or t.feet, t.seated
 		end,
 		level = function()
 			return t.level
 		end,
-		pay = function(_, coins, xp, gems)
-			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
+		pay = function(id, coins, xp, gems)
+			table.insert(t.paid, { coins = coins, xp = xp, gems = gems, id = id })
 			return true
 		end,
 		spend = function(_, coins)
@@ -71,6 +71,9 @@ local function make(opts)
 		end,
 		hour = function()
 			return t.hour
+		end,
+		treat = function(id, effect, secs)
+			t.treated = { id = id, effect = effect, secs = secs }
 		end,
 		who = function()
 			return "Kbergy"
@@ -99,8 +102,8 @@ return function(test)
 			assert(k.id == w[1] and k.level == w[2] and k.price == w[3] and k.pay == w[4] and k.xp == w[5] and k.hourly == w[6], `{w[1]} matches the table`)
 		end
 		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
-		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open, "the cart, the cafe and the diner are sold")
-		assert(not Rules.BY_ID.wash.open and not Rules.BY_ID.dealer.open, "the rest come later")
+		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open, "the cart, the cafe, the car wash and the diner are sold")
+		assert(not Rules.BY_ID.garage.open and not Rules.BY_ID.dealer.open, "the rest come later")
 		for _, id in { "cart", "cafe", "diner" } do
 			local k = Rules.BY_ID[id]
 			assert(#k.items == 4, `{id} has four order tiles`)
@@ -240,7 +243,7 @@ return function(test)
 		_, why = t.server:buy(1, "cart")
 		assert(why == "have", "one each")
 		t.now += 1
-		_, why = t.server:buy(1, "wash")
+		_, why = t.server:buy(1, "garage")
 		assert(why == "soon", "not sold yet")
 		t.level = 6
 		t.coins = 100
@@ -506,5 +509,116 @@ return function(test)
 		local v = t.server:view(1)
 		assert(v.owned.cart and v.owned.cart.spot == 1 and v.owned.cart.stars == 3, "its spot and stars")
 		assert(v.shift and v.shift.kind == "cart" and v.shift.order, "the shift and its order")
+	end)
+
+	test("business: friends on shift: up to 2, more customers, each paid, owner's 10%", function()
+		local cart = Rules.BY_ID.cart
+		assert(Rules.HELPERS == 2 and Rules.HELP_BONUS == 0.1, "2 friends, 10% to the owner")
+		assert(Rules.crew(1) == 1 and Rules.crew(2) == 1.6 and Rules.crew(3) == 2, "1.6 times with 2 working, 2 times with 3")
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		local _, why = t.server:help(2, 1)
+		assert(why == "closed", "nothing to join while it's closed")
+		t.server:open(1, "cart")
+		t.now += 1
+		assert(t.server:help(1, 1) == nil, "not on your own")
+		local far = V(0, 0)
+		t.feetOf = { [2] = far }
+		t.now += 1
+		_, why = t.server:help(2, 1)
+		assert(why == "far", "at the counter")
+		t.feetOf = {}
+		t.now += 1
+		assert(t.server:help(2, 1) == true, "joined")
+		t.now += 1
+		assert(t.server:help(3, 1) == true, "a second friend")
+		t.now += 1
+		_, why = t.server:help(4, 1)
+		assert(why == "crew full", "no third")
+		assert(t.server:view(1).shift.crew == 2, "the owner sees 2 friends")
+		local hv = t.server:view(2)
+		assert(hv and hv.shift and hv.shift.helping == 1 and hv.shift.kind == "cart" and hv.shift.spot == 1, "the friend sees the owner's shift")
+		-- Customers twice as often with three working.
+		local sh = t.server:shift(1)
+		sh.waiting, sh.order, sh.credit = 0, nil, 0
+		sh.last = t.now
+		local g = Rules.gap(cart, 0, 3, false)
+		t.now += g / 2 + 0.01
+		t.server:step(1)
+		assert(sh.waiting == 1, "a customer in half the time")
+		-- A friend serves: they're paid, the owner gets 10% on top from the game.
+		t.now += 30
+		t.server:step(1)
+		local order = table.clone(sh.order)
+		local before = #t.paid
+		local r = t.server:serve(2, order)
+		assert(r and r.coins > 0, "served by the friend")
+		local mine, bonus = t.paid[before + 1], t.paid[before + 2]
+		assert(mine.id == 2 and mine.coins == r.coins, "the friend is paid for it")
+		assert(bonus.id == 1 and bonus.coins == math.floor(r.coins * 0.1 + 0.5) and bonus.xp == 0, "the owner's 10%")
+		assert(t.server:record(1).owned.cart.served == 1, "counts at the owner's business")
+		assert(t.server:view(2).shift.earned == r.coins, "the friend's own tally")
+		-- Leaving, and walking off.
+		t.server:leave(3)
+		assert(t.server:view(1).shift.crew == 1, "one friend left")
+		t.feetOf = { [2] = far }
+		t.server:step(1)
+		assert(t.server:view(1).shift.crew == 0 and not (t.server:view(2) or {}).shift, "walked off: off the shift")
+		t.feetOf = {}
+		t.now += 1
+		t.server:help(2, 1)
+		t.server:close(1)
+		assert(not (t.server:view(2) or {}).shift, "the owner closes: everyone's off")
+		local _, w2 = t.server:serve(2, order)
+		assert(w2 == "closed", "nothing to serve")
+	end)
+
+	test("business: visitors buy treats, the owner is paid by the game up to 20 a day", function()
+		assert(Rules.TREAT == 250 and Rules.TREATS_DAY == 20, "250 coins, 20 a day")
+		assert(Rules.TREATS.cart.effect == "Snack" and Rules.TREATS.cart.time == 600, "a Snack lasts 10 minutes")
+		assert(Rules.TREATS.wash.effect == "Shine" and Rules.TREATS.wash.time == 1800, "a Shine lasts 30 minutes")
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		local _, why = t.server:treat(2, "cart", 1)
+		assert(why == "closed", "only while it's open")
+		t.server:open(1, "cart")
+		t.now += 1
+		_, why = t.server:treat(1, "cart", 1)
+		assert(why == "none", "not at your own")
+		local before = #t.paid
+		local spent = t.spent
+		local r = t.server:treat(2, "cart", 1)
+		assert(r and r.paid, "bought")
+		assert(t.spent - spent == 250, "the visitor pays 250")
+		assert(t.paid[before + 1].id == 1 and t.paid[before + 1].coins == 250, "the owner gets 250 from the game")
+		assert(t.treated.id == 2 and t.treated.effect == "Snack" and t.treated.secs == 600, "the visitor's Snack")
+		local n = t.server:view(1).shift.treat
+		assert(n and n.n == 1 and n.who == "Kbergy" and n.paid, "the owner's screen hears of it")
+		for _ = 2, 20 do
+			t.now += 1
+			t.server:treat(2, "cart", 1)
+		end
+		t.now += 1
+		before = #t.paid
+		r = t.server:treat(2, "cart", 1)
+		assert(r and not r.paid and #t.paid == before, "the 21st that day pays the owner nothing")
+		t.server:save(1)
+		assert(t.store.u_1.treats == 20, "the day's count is saved")
+		t.wall += 86400
+		t.now += 1
+		r = t.server:treat(2, "cart", 1)
+		assert(r and r.paid, "a new day")
+		t.coins = 0
+		t.now += 1
+		_, why = t.server:treat(2, "cart", 1)
+		assert(why == "coins", "needs the coins")
+	end)
+
+	test("business: travel to the car wash lands within reach of its kiosk", function()
+		local x, z = Server.arrive("wash", 1)
+		local ox, oz = Server.openAt("wash", 1)
+		assert(x and math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2) < Server.OPEN_REACH, "open the shift where you land")
 	end)
 end

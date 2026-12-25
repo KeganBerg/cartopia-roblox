@@ -48,18 +48,24 @@ local function level(): number
 end
 
 -- The business's sign as a board: its name on its colour.
-local function signBoard(parent: Instance, name: string, color: number, props: { [string]: any }): Frame
+-- (Wide enough for four cards in a row: the cart, cafe, car wash and diner. The body inside is
+-- 102 narrower on a laptop.)
+local PANEL_W = 940
+
+local function signBoard(parent: Instance, name: string, color: number, props: { [string]: any }, fit: number?): Frame
 	local c = Rules.COLORS[color] or Rules.COLORS[1]
 	local board = Ui.new("Frame", { Name = "Sign", BackgroundColor3 = Color3.fromHex(c.bg), Parent = parent }, { Ui.corner(14), Ui.stroke(3, Ui.LINE) })
 	for k, v in props do
 		(board :: any)[k] = v
 	end
-	Ui.text({ Name = "Name", Text = string.upper(name), TextSize = 26, TextColor3 = Color3.fromHex(c.tc), Stroke = 2.5, StrokeColor = Color3.fromHex(c.ts), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = board })
+	-- (Long names step down to fit the board: `fit` is its width for words, on a laptop.)
+	local words = string.upper(name)
+	Ui.text({ Name = "Name", Text = words, TextSize = if fit then Ui.fitSize(words, 26, fit, 16) else 26, TextColor3 = Color3.fromHex(c.tc), Stroke = 2.5, StrokeColor = Color3.fromHex(c.ts), Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = board })
 	return board
 end
 
 function Panel.open(ctx: any, arg: any): Instance
-	local overlay, _, body = Ui.panel(ctx.gui, "BUSINESSES", { width = 780, height = 470, onClose = ctx.close })
+	local overlay, _, body = Ui.panel(ctx.gui, "BUSINESSES", { width = PANEL_W, height = 470, onClose = ctx.close })
 	local content = Ui.new("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
 	local view = "list"
 	local focus: string? = nil
@@ -117,11 +123,11 @@ function Panel.open(ctx: any, arg: any): Instance
 			local tile = Ui.new("Frame", { Name = "Picture", BackgroundColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 170), Parent = card }, { Ui.corner(16), Ui.gradient(k.color, k.dark), Ui.stroke(3, Ui.LINE) })
 			Ui.emojiIcon({ Name = "Icon", Text = k.icon, TextSize = 96, Size = UDim2.fromScale(1, 1), Parent = tile })
 			if own then
-				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(20, 196), Size = UDim2.new(1, -40, 0, 50) })
+				signBoard(card, own.name, own.color, { Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 50) }, (PANEL_W - 102 - gap * (n - 1)) / n - 24 - 36)
 				Ui.text({ Name = "Stars", Text = Business.stars(own.stars or 3), TextSize = 26, Position = UDim2.fromOffset(12, 256), Size = UDim2.new(1, -24, 0, 34), Parent = card })
 			else
-				Ui.text({ Name = "Name", Text = string.upper(k.name), TextSize = 30, FontFace = Ui.displayFont(30), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
-				Ui.text({ Name = "Earn", Text = `💰 {Business.commas(k.hourly)} AN HOUR`, TextSize = 22, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
+				Ui.text({ Name = "Name", Text = string.upper(k.name), TextSize = 26, FontFace = Ui.displayFont(26), TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 40), Parent = card })
+				Ui.text({ Name = "Earn", Text = `💰 {Business.commas(k.hourly)} AN HOUR`, TextSize = 20, Body = true, TextColor3 = Ui.INK, Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Parent = card })
 			end
 			local btnProps = { Name = "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 64), Parent = card }
 			if own then
@@ -162,7 +168,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			render()
 		end, { radius = 18, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00") })
 		Icons.draw("back", backFace, 26, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		signBoard(content, own.name, own.color, { Position = UDim2.fromOffset(74, 0), Size = UDim2.fromOffset(330, 60) })
+		signBoard(content, own.name, own.color, { Position = UDim2.fromOffset(74, 0), Size = UDim2.fromOffset(330, 60) }, 310)
 		Ui.buy({ Name = "Rename", Position = UDim2.fromOffset(414, 2), Size = UDim2.fromOffset(120, 56), Parent = content }, "RENAME", "garage", function()
 			pcall(Sfx.click)
 			view = "name"

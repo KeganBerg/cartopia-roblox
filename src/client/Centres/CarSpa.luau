@@ -22,6 +22,8 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 local CarSpa = {}
 
 local NAME = "BUBBLE SPA"
+-- What its signs say and in which colours (an Auto Row car wash: its owner's business name).
+type Name = { text: string, bg: string, fg: string, sub: string? }
 local BLUE = "#0288d1"
 local SKY = "#4fc3f7"
 local PINK = "#ec407a"
@@ -97,7 +99,7 @@ end
 -- One express tunnel (WashCenter.tsx Tunnel), on its own frame: a long glass-fronted hall under an
 -- arched blue roof, the kiosk and gate at the way in, blowers at the way out. `door`: x of the
 -- glass doors in its front wall. Returns what moves: the brushes, the gate, the roof's bubbles.
-local function tunnel(b: Kit.Builder, x0: number, x1: number, level: number, room: number, door: number?, small: boolean): ({ Brush }, BasePart, CFrame, { Bubble })
+local function tunnel(b: Kit.Builder, x0: number, x1: number, level: number, room: number, door: number?, small: boolean, name: Name): ({ Brush }, BasePart, CFrame, { Bubble })
 	local len = x1 - x0
 	local cx = (x0 + x1) / 2
 	local d = CentreLayout.TUNNEL_D
@@ -163,7 +165,7 @@ local function tunnel(b: Kit.Builder, x0: number, x1: number, level: number, roo
 		end
 	end
 	-- (A little further forward than the web's, to stand clear of the slatted arch.)
-	sign(b, NAME, cx, H + d * 0.36, d * 0.36, math.min(2.2, len * 0.42), math.min(2.2, len * 0.42) / 4, PINK, "#ffffff")
+	sign(b, name.text, cx, H + d * 0.36, d * 0.36, math.min(2.2, len * 0.42), math.min(2.2, len * 0.42) / 4, name.bg, name.fg)
 	-- Inside: the brushes (spun by the life, CarSpa.step), a pair at the sides and one over the top,
 	-- each a coloured roller with a fringe of flaps round it; and suds heaped along the walls.
 	local brushes: { Brush } = {}
@@ -249,15 +251,15 @@ local function vacBay(b: Kit.Builder, n: number, small: boolean)
 end
 
 -- The roadside sign: the name, a bubble on top and the price board.
-local function pylon(b: Kit.Builder, x: number, z: number, level: number)
+local function pylon(b: Kit.Builder, x: number, z: number, level: number, name: Name)
 	local h = 2.6 + (level - 7) * 0.12
 	local w = 1.1
 	Kit.solid(b:box(x, (h - 0.01) / 2, z, 0.1, h - 0.01, 0.09, "#90a4ae"))
 	b:box(x, 0.12, z, 0.5, 0.24, 0.3, BLUE)
-	b:box(x, h - 0.2, z, w + 0.1, 0.4, 0.1, PINK)
-	sign(b, NAME, x, h - 0.2, z + 0.06, w, 0.3, PINK, "#ffffff")
+	b:box(x, h - 0.2, z, w + 0.1, 0.4, 0.1, name.bg)
+	sign(b, name.text, x, h - 0.2, z + 0.06, w, 0.3, name.bg, name.fg)
 	b:box(x, h - 0.66, z, w * 0.8, 0.4, 0.08, "#263238")
-	sign(b, "WASH $5", x, h - 0.66, z + 0.05, w * 0.72, 0.32, "#263238", "#4fc3f7")
+	sign(b, name.sub or "WASH $5", x, h - 0.66, z + 0.05, w * 0.72, 0.32, "#263238", "#4fc3f7")
 	local bubble = b:ball(x, h + 0.32, z, 0.3, "#b3e5fc")
 	bubble.Material = Enum.Material.Glass
 	bubble.Transparency = 0.15
@@ -271,7 +273,17 @@ local function stepTunnel(u: Tunnel, time: number, dt: number, list: { BasePart 
 	-- A new car shows up at the kiosk once the last one's well on its way in.
 	u.wait -= dt
 	local last = u.queue[#u.queue]
-	if u.wait <= 0 and #u.free > 0 and (not last or last.x > u.kiosk + SPACING + 0.5) then
+	-- (Held for a business shift, client/Business: a car only comes when there's an order, and
+	-- waits at the kiosk until it's been washed.)
+	local hold = (u :: any).hold == true
+	local paying = false
+	for _, c in u.queue do
+		if c.phase == "pay" then
+			paying = true
+		end
+	end
+	local come = not hold or ((u :: any).want == true and not paying)
+	if come and u.wait <= 0 and #u.free > 0 and (not last or last.x > u.kiosk + SPACING + 0.5) then
 		local car = table.remove(u.free, math.random(1, #u.free)) :: Kit.Car
 		table.insert(u.queue, { car = car, x = u.kiosk, phase = "pay", t = 0, foam = table.remove(u.foams) :: { BasePart } })
 		u.wait = 1 + math.random() * 5
@@ -286,10 +298,11 @@ local function stepTunnel(u: Tunnel, time: number, dt: number, list: { BasePart 
 		if c.phase == "pay" then
 			show = math.min(1, c.t / GROW)
 			-- Paid: the gate lifts, and in it goes.
-			if c.t > PAY then
+			if c.t > PAY and (not hold or (u :: any).go == true) then
 				gate = true
 				if u.gateUp > 0.9 then
 					c.phase, c.t = "wash", 0
+					;(u :: any).go = false
 				end
 			end
 		elseif c.phase == "wash" then
@@ -370,7 +383,8 @@ end
 
 -- Builds the spa for one block (or one half of a 2x4) at `frame`, the block's middle on the ground
 -- facing its road, grown `sx` x `sz` from the wash's own lot. `seed` varies the cars and people.
-function CarSpa.new(parent: Instance, frame: CFrame, sx: number, sz: number, level: number, small: boolean, seed: number): Spa
+function CarSpa.new(parent: Instance, frame: CFrame, sx: number, sz: number, level: number, small: boolean, seed: number, name: Name?): Spa
+	local label: Name = name or { text = NAME, bg = PINK, fg = "#ffffff" }
 	local folder = Instance.new("Folder")
 	folder.Name = "CarSpa"
 	local t = CentreLayout.wash(sx, sz)
@@ -384,7 +398,7 @@ function CarSpa.new(parent: Instance, frame: CFrame, sx: number, sz: number, lev
 		local tf = frame * CFrame.new(0, 0, u.z * Kit.S)
 		local tb = Kit.builder(folder, tf)
 		local room = t.L / 2 - u.x1
-		local brushes, gate, hinge, bubbles = tunnel(tb, u.x0, u.x1, level, room, if i == #t.tunnels then dx else nil, small)
+		local brushes, gate, hinge, bubbles = tunnel(tb, u.x0, u.x1, level, room, if i == #t.tunnels then dx else nil, small, label)
 		for _, bb in bubbles do
 			table.insert(allBubbles, bb)
 		end
@@ -451,7 +465,7 @@ function CarSpa.new(parent: Instance, frame: CFrame, sx: number, sz: number, lev
 		end
 		table.insert(vacuumers, { who = Kit.person(folder, `spa-vac-{seed}-{i}`), x = x, z = z, face = face, phase = i * 2.1 })
 	end
-	pylon(b, t.pylon[1], t.pylon[2], level)
+	pylon(b, t.pylon[1], t.pylon[2], level, label)
 	-- Customers walking in off the street up the clear column to the glass doors, to watch.
 	local walkers: { Walker } = {}
 	local front = t.tunnels[#t.tunnels]
@@ -517,6 +531,33 @@ function CarSpa.step(self: Spa, time: number, dt: number, eye: Vector3?, list: {
 		-- Facing the doors going in (-z), the street coming out.
 		Kit.drawPerson(w.who, self.frame, w.x, w.z0 - w.s, if w.dir > 0 then math.pi else 0, state, moved, time, eye, list, cfs)
 	end
+end
+
+-- A business shift at the front tunnel (client/Business): `on` holds each car at the kiosk until
+-- it's washed; `want` says a customer's waiting (a car comes up to the kiosk for them).
+function CarSpa.hold(self: Spa, on: boolean, want: boolean)
+	local u = self.tunnels[#self.tunnels] :: any
+	u.hold, u.want = on, want
+	if not on then
+		u.go = false
+	end
+end
+
+-- The car at the kiosk is done: the gate lifts and in it goes.
+function CarSpa.release(self: Spa)
+	local u = self.tunnels[#self.tunnels] :: any
+	u.go = true
+end
+
+-- The car waiting at the kiosk (the shift's customer), if it's there yet.
+function CarSpa.customer(self: Spa): Kit.Car?
+	local u = self.tunnels[#self.tunnels]
+	for _, c in u.queue do
+		if c.phase == "pay" and c.t >= GROW then
+			return c.car
+		end
+	end
+	return nil
 end
 
 function CarSpa.refresh(self: Spa, eye: Vector3?)

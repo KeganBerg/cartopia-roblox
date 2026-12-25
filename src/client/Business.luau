@@ -34,6 +34,7 @@ local Detail = require(script.Parent.Detail)
 local TownLife = require(script.Parent.TownLife) :: any
 local InsidePeople = require(script.Parent.InsidePeople) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local BizWash = require(script.Parent.BizWash) :: any
 
 local Business = {}
 
@@ -47,11 +48,13 @@ local function myId(): number
 end
 
 -- The kinds with places in the world so far, and those in city shops (their signs repainted).
-Business.KINDS_BUILT = { "cart", "cafe", "diner" }
+Business.KINDS_BUILT = { "cart", "cafe", "wash", "diner" }
 Business.SHOP_KINDS = { "cafe", "diner" }
 Business.ATTR = "BizShift" -- set while you're on shift (client/Exploring: the town's buttons step aside)
 Business.OPEN_PROMPT = "BizOpenPrompt"
 Business.LEASE_PROMPT = "BizLeasePrompt"
+Business.HELP_PROMPT = "BizHelpPrompt" -- someone else's open business: join their shift
+Business.TREAT_PROMPT = "BizTreatPrompt" -- ... or buy a treat there
 
 local R = BizSpots.RING_R
 local HOOP_Y = R + 1
@@ -126,6 +129,20 @@ function Business.freeSpot(kind: string): number?
 	end
 	return nil
 end
+
+local onShift: string? = nil
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	while true do
+		local k
+		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then
+			return s
+		end
+	end
+end
+Business.commas = commas
 
 local function itemOf(kind: any, id: string): any
 	for _, it in kind.items do
@@ -261,6 +278,7 @@ type Place = {
 	people: { Fig },
 	bubble: BillboardGui?,
 	inside: { a: number, b: number, sa: number, sb: number, st: number }?, -- a cafe's counter spots
+	spa: any?, -- the car wash's spa (client/BizWash)
 }
 
 local places: { Place } = {}
@@ -296,6 +314,10 @@ end
 
 -- Where the queue's k-th customer stands (in the place's frame) and their turn.
 local function queueSpot(pl: Place, k: number): (number, number, number)
+	if pl.kind.id == "wash" then
+		-- (The car paying at the kiosk.)
+		return BizSpots.WASH_CAR[1], BizSpots.WASH_CAR[2], 0
+	end
 	if pl.kind.id == "cart" then
 		-- The front one at the counter facing the cart; the rest in a line along the path behind
 		-- them, each facing the front.
@@ -319,6 +341,10 @@ end
 
 -- Where the owner stands to serve (in the place's frame) and which way (a CFrame turn).
 local function sellerSpot(pl: Place): (number, number, number)
+	if pl.kind.id == "wash" then
+		-- (By the kiosk on its street side, facing the car at it.)
+		return BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2], math.pi
+	end
 	if pl.kind.id == "cart" then
 		return BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2], math.pi
 	end
@@ -375,6 +401,7 @@ local function dropPeople(pl: Place)
 end
 
 local function unbuild(pl: Place)
+	pl.spa = nil
 	if pl.model then
 		pl.model:Destroy()
 		pl.model = nil
@@ -395,7 +422,7 @@ local function bubbleFor(pl: Place, items: { string })
 		return
 	end
 	local a, b = queueSpot(pl, 1)
-	local at = (pl.frame :: CFrame) * CFrame.new(a, 7.2, b)
+	local at = (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 else 7.2, b)
 	local gui = pl.bubble
 	if not gui then
 		local anchor = glow(folder :: Folder, "OrderAnchor", Vector3.new(0.2, 0.2, 0.2), at, GOLD, 1)
@@ -500,6 +527,12 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 		pl.said = said
 		if pl.kind.id == "cart" then
 			buildCart(pl, info)
+		elseif pl.kind.id == "wash" then
+			local m = Instance.new("Model")
+			m.Name = "BizWash"
+			m.Parent = folder
+			pl.model = m
+			BizWash.build(pl, info, m, Detail.low())
 		else
 			local m = Instance.new("Model")
 			m.Name = "BizCafe"
@@ -532,15 +565,55 @@ local function refresh(pl: Place, eye: Vector3, reach: number)
 			prompt.RequiresLineOfSight = false
 			prompt:SetAttribute("Kind", pl.kind.id)
 			prompt.Parent = anchor
+		elseif info and pl.model then
+			-- Someone else's: while it's open, help out on their shift (E) or buy a treat (F).
+			local a, b = sellerSpot(pl)
+			local anchor = glow(pl.model :: Model, "VisitAnchor", Vector3.new(0.2, 0.2, 0.2), (pl.frame :: CFrame) * CFrame.new(a, 3, b), GOLD, 1)
+			local t = Rules.TREATS[pl.kind.id]
+			local reach = if pl.kind.id == "cart" then 9 else 12
+			local function add(name: string, action: string, object: string, key: Enum.KeyCode, pad: Enum.KeyCode, order: number)
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.Name = name
+				prompt.ActionText = action
+				prompt.ObjectText = object
+				prompt.KeyboardKeyCode = key
+				prompt.GamepadKeyCode = pad
+				prompt.HoldDuration = 0
+				prompt.MaxActivationDistance = reach
+				prompt.RequiresLineOfSight = false
+				prompt.UIOffset = Vector2.new(0, order * 72)
+				prompt.Enabled = false
+				prompt:SetAttribute("Kind", pl.kind.id)
+				prompt:SetAttribute("Spot", s.i)
+				prompt:SetAttribute("Owner", info.userId)
+				prompt.Parent = anchor
+			end
+			add(Business.HELP_PROMPT, "Help out", info.name, Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0)
+			if t then
+				add(Business.TREAT_PROMPT, `Buy {t.icon} {t.name}`, `💰 {commas(Rules.TREAT)}`, Enum.KeyCode.F, Enum.KeyCode.ButtonY, 1)
+			end
 		end
 	end
 	-- The queue and the order over it.
 	local open = info ~= nil and info.open
-	fillQueue(pl, if open and info then info.waiting else 0)
+	-- (The car wash's customers are cars, at its kiosk: client/BizWash.)
+	fillQueue(pl, if open and info and pl.kind.id ~= "wash" then info.waiting else 0)
+	if pl.kind.id == "wash" then
+		BizWash.update(pl, info)
+	end
 	bubbleFor(pl, if open and info then info.order else {})
 	local prompt = pl.model and pl.model:FindFirstChild(Business.OPEN_PROMPT, true) :: ProximityPrompt?
 	if prompt then
 		prompt.Enabled = not open
+	end
+	-- (Visitors' prompts only while it's open, and not while you're on a shift yourself.)
+	local visit = pl.model and pl.model:FindFirstChild("VisitAnchor")
+	if visit then
+		for _, p in visit:GetChildren() do
+			if p:IsA("ProximityPrompt") then
+				p.Enabled = open and not onShift
+			end
+		end
 	end
 end
 
@@ -652,7 +725,7 @@ end
 
 -- ---- Your shift --------------------------------------------------------------------------------
 
-type Ui = { frame: Frame, order: Frame, tiles: { [string]: GuiObject }, status: TextLabel, earned: TextLabel, serve: TextButton }
+type Ui = { frame: Frame, order: Frame, tiles: { [string]: GuiObject }, status: TextLabel, earned: TextLabel, serve: TextButton, card: Frame?, buttons: Frame? }
 local ui: Ui? = nil
 local ctxRef: any = nil
 local picks: { [number]: string } = {} -- what's in each slot of the order (by slot)
@@ -672,7 +745,6 @@ local function pickList(): { string }
 	end
 	return out
 end
-local onShift: string? = nil
 local orderKey = ""
 local serving = false
 -- The diner's grill (shared/Business.GRILL_*): the patty's bar running since t0, then whether it
@@ -689,19 +761,24 @@ local function placeOf(kind: string, i: number?): Place?
 	return nil
 end
 
-local function commas(n: number): string
-	local s = tostring(math.floor(n))
-	while true do
-		local k
-		s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
-		if k == 0 then
-			return s
-		end
-	end
-end
-Business.commas = commas
 
 local drawRestock: (kind: any, own: any) -> ()
+local serve: () -> ()
+
+-- The shop the shift is at: your own, or (helping a friend) theirs, as the server sends it.
+local function shopOf(v: any, kindId: string): any
+	local sh = v.shift
+	if sh and sh.helping then
+		return { stock = sh.stock, kitchen = sh.kitchen or 0, spot = sh.spot, name = sh.owner, helping = true }
+	end
+	return v.owned[kindId]
+end
+
+-- Where a business's load comes from (shared/BizSpots.depot): food from Market Street, Auto Row's
+-- from the Seaport.
+local function depotName(kind: string): string
+	return if BizSpots.usesParts(kind) then "Seaport Supply" else "Market St Supply"
+end
 
 -- The order's slots: each item asked for, filled in as you tap tiles.
 local function drawOrder(kind: any, order: { string }?)
@@ -714,10 +791,25 @@ local function drawOrder(kind: any, order: { string }?)
 			c:Destroy()
 		end
 	end
+	if kind.id == "wash" and ui.card and ui.buttons then
+		if order and #order > 0 then
+			-- A car to wash: its job on the card (served once it's clean and dry).
+			local v = Business.mine()
+			local own = shopOf(v, kind.id)
+			local mine = own and placeOf(kind.id, own.spot)
+			BizWash.start(ui.card, ui.buttons, mine and BizWash.car(mine), own and own.kitchen or 0, function()
+				picks = { "wash" }
+				serve()
+			end)
+			return
+		end
+		BizWash.idle(ui.card, ui.buttons)
+	end
 	if not order or #order == 0 then
 		local v = Business.mine()
-		local own = v.owned[kind.id]
-		if own and (own.stock or kind.stock) < kind.stock * Rules.LOW then
+		local own = shopOf(v, kind.id)
+		-- (Restocking is the owner's: a friend helping just waits.)
+		if own and not own.helping and (own.stock or kind.stock) < kind.stock * Rules.LOW then
 			drawRestock(kind, own)
 		else
 			Ui.text({ Name = "Wait", Text = "Waiting for customers…", TextSize = 24, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
@@ -783,8 +875,6 @@ local function floatText(text: string, colour: string)
 		l:Destroy()
 	end)
 end
-
-local serve: () -> ()
 
 local drawGrill: (kind: any) -> ()
 local function stopGrill()
@@ -907,7 +997,7 @@ drawRestock = function(kind: any, own: any)
 		return
 	end
 	if v.run and v.run.kind == kind.id then
-		Ui.text({ Name = "Run", Text = if v.run.loaded then "📦  Drive the stock back!" else "🚚  Drive to Market St Supply!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
+		Ui.text({ Name = "Run", Text = if v.run.loaded then "📦  Drive the stock back!" else `🚚  Drive to {depotName(kind.id)}!`, TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
 		return
 	end
 	-- (The two buttons share the row left of the close button, clear of it by the tiles' gap.)
@@ -915,14 +1005,19 @@ drawRestock = function(kind: any, own: any)
 	local n = #kind.items
 	local half = (n * TW + (n - 1) * gap + gap + 150) / 2
 	local spanL, spanR = -half, half - 56 - gap
+	-- (The car wash: across its car's card, the pair in its middle.)
+	local top = 0
+	if kind.id == "wash" then
+		spanL, spanR, top = -186, 186, 44
+	end
 	local bw = math.min(210, (spanR - spanL - 12) / 2)
 	local mid = (spanL + spanR) / 2
-	local ts = if bw < 200 then 20 else 22
-	Ui.text({ Name = "Out", Text = if (own.stock or 0) <= 0 then "Out of stock!" else "Running low on stock!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ff8a80"), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, mid, 0, 0), Size = UDim2.new(0, spanR - spanL, 0, 30), Parent = box })
-	local runS = Ui.button({ Name = "SupplyRun", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, mid - 6, 0, 34), Size = UDim2.fromOffset(bw, 48), Parent = box }, "green", function()
+	local ts = if bw < 186 then 19 elseif bw < 200 then 20 else 22
+	Ui.text({ Name = "Out", Text = if (own.stock or 0) <= 0 then "Out of stock!" else "Running low on stock!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ff8a80"), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, mid, 0, top), Size = UDim2.new(0, spanR - spanL, 0, 30), Parent = box })
+	local runS = Ui.button({ Name = "SupplyRun", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, mid - 6, 0, top + 38), Size = UDim2.fromOffset(bw, 48), Parent = box }, "green", function()
 		task.spawn(Business.restock, kind.id, "run")
 	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#1d6b22"), text = "🚚 SUPPLY RUN", textSize = ts, textStroke = 2.5, textStrokeColor = Color3.fromHex("#0f2a12") })
-	local delS = Ui.button({ Name = "Deliver", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, mid + 6, 0, 34), Size = UDim2.fromOffset(bw, 48), Parent = box }, "menu", function()
+	local delS = Ui.button({ Name = "Deliver", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, mid + 6, 0, top + 38), Size = UDim2.fromOffset(bw, 48), Parent = box }, "menu", function()
 		task.spawn(Business.restock, kind.id, "deliver")
 	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00"), text = `DELIVER 💰 {commas(Rules.deliverCost(kind))}`, textSize = ts, textStroke = 2.5, textStrokeColor = Color3.fromHex("#5a3300") })
 	local _ = runS
@@ -936,6 +1031,21 @@ local function buildUi(kind: any)
 	-- Waiting customers and the shift's coins, over the order.
 	local status = Ui.text({ Name = "Status", Text = "", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(0.5, -10, 0, 32), TextXAlignment = Enum.TextXAlignment.Right, Parent = frame })
 	local earned = Ui.text({ Name = "Earned", Text = "", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ffe27a"), Position = UDim2.new(0.5, 10, 0, 0), Size = UDim2.new(0.5, -10, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	if kind.id == "wash" then
+		-- The car wash: the car's card (its job, client/BizWash), RINSE and DRY beside it, the X up
+		-- by the takings.
+		local CW, BW, G = 400, 150, 10
+		local x0 = -(CW + G + BW) / 2
+		local card, buttons = BizWash.panel(frame, x0, 36, CW, 178, x0 + CW + G, BW)
+		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
+			pcall(Sfx.click)
+			task.spawn(Business.close)
+		end, { radius = 23, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
+		exitS.Parent = frame
+		Icons.draw("close", exitF, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		ui = { frame = frame, order = card:FindFirstChild("Order") :: Frame, tiles = {}, status = status, earned = earned, serve = exitF :: any, card = card, buttons = buttons }
+		return
+	end
 	local order = Ui.new("Frame", { Name = "Order", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Parent = frame })
 	-- The tiles (1 to 4), SERVE and CLOSE along the foot.
 	local tiles: { [string]: GuiObject } = {}
@@ -970,6 +1080,7 @@ end
 
 local function dropUi()
 	grill = nil
+	BizWash.stop()
 	if ui then
 		ui.frame:Destroy()
 		ui = nil
@@ -983,6 +1094,7 @@ Business.stars = stars
 
 -- The panel's words and slots for the shift as it is now.
 local lastShift: any = nil -- (the shift as last painted: its tally for the "Shift over!" toast)
+local treatN: number? = nil -- (the visitors' treats seen so far this shift, so each new one is told)
 local function paintShift()
 	local v = Business.mine()
 	local sh = v.shift
@@ -991,9 +1103,12 @@ local function paintShift()
 			-- However it ended (the X, or walking away), say what it made.
 			local last = lastShift
 			lastShift = nil
-			if last and (last.served or 0) > 0 and ctxRef then
+			if last and last.helping and (last.earned or 0) > 0 and ctxRef then
+				ctxRef.toast(`Thanks for helping! 💰 {commas(last.earned)}`)
+			elseif last and not last.helping and (last.served or 0) > 0 and ctxRef then
 				ctxRef.toast(`Shift over! {last.served} served, 💰 {commas(last.earned or 0)}`)
 			end
+			treatN = nil
 			onShift = nil
 			picks = {}
 			orderKey = ""
@@ -1006,7 +1121,14 @@ local function paintShift()
 	if not kind then
 		return
 	end
-	lastShift = { served = sh.served, earned = sh.earned }
+	lastShift = { served = sh.served, earned = sh.earned, helping = sh.helping ~= nil }
+	-- (A visitor bought a treat here: who, and the owner's pay for it.)
+	local tr = sh.treat
+	if tr and treatN and tr.n ~= treatN and ctxRef then
+		pcall(Sfx.coin)
+		ctxRef.toast(if tr.paid then `{tr.who} bought a treat! +💰 {commas(Rules.TREAT)}` else `{tr.who} bought a treat!`)
+	end
+	treatN = if tr then tr.n else 0
 	if onShift ~= sh.kind then
 		dropUi()
 		onShift = sh.kind
@@ -1018,9 +1140,11 @@ local function paintShift()
 	if not ui then
 		return
 	end
-	local own = v.owned[sh.kind]
+	local own = shopOf(v, sh.kind)
 	local stock = own and own.stock or kind.stock
-	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {stars(own and own.stars or 3)}`)
+	-- (Helping: whose shop it is, in place of its stars. Friends on yours: how many of you.)
+	local tail = if sh.helping then `🤝 {sh.owner or ""}` else stars(own and own.stars or 3) .. (if (sh.crew or 0) > 0 then `   👥 {sh.crew + 1}` else "")
+	Ui.setText(ui.status, if sh.away then "Come back to serve!" else `🧍 {sh.waiting}   📦 {stock}   {tail}`)
 	ui.status.TextColor3 = if stock < kind.stock * Rules.LOW then Color3.fromHex("#ff8a80") else Ui.WHITE
 	Ui.setText(ui.earned, `💰 {commas(sh.earned or 0)}`)
 	local key = if sh.order then table.concat(sh.order, ",") .. `:{sh.served}` else `none:{stock}:{own and own.due and 1 or 0}:{if v.run then (if v.run.loaded then 2 else 1) else 0}`
@@ -1094,6 +1218,41 @@ function Business.open(kind: string)
 	pcall(Sfx.equip)
 end
 
+-- Joins a friend's open shift at their counter: their customers, your pay.
+local HELP_WHY = { far = "Walk up to the counter", ["crew full"] = "Their crew is full", closed = "They just closed", none = "Try again", busy = "Try again" }
+function Business.help(ownerId: any)
+	local res = Business.ask("help", ownerId)
+	if not res.ok then
+		if ctxRef then
+			ctxRef.toast(HELP_WHY[res.why or "busy"] or "Try again")
+		end
+		pcall(Sfx.error)
+		return
+	end
+	pcall(Sfx.equip)
+end
+
+-- Buys a treat at someone else's open business (the owner is paid the same by the game).
+local TREAT_WHY = { far = "Walk up to the counter", closed = "They just closed", coins = "", none = "Try again", busy = "Try again" }
+function Business.treat(kind: string, i: any)
+	local res = Business.ask("treat", kind, i)
+	local t = Rules.TREATS[kind]
+	if not ctxRef or not t then
+		return
+	end
+	if not res.ok then
+		-- (Short of coins: the game's own "need more coins" card has said so.)
+		local why = TREAT_WHY[res.why or "busy"] or "Try again"
+		if why ~= "" then
+			ctxRef.toast(why)
+		end
+		pcall(Sfx.error)
+		return
+	end
+	pcall(Sfx.coin)
+	ctxRef.toast(`{t.icon} {t.name}! {t.line}`)
+end
+
 function Business.close()
 	local res = Business.ask("close")
 	if res.ok and type(res.data) == "table" and lastShift then
@@ -1112,7 +1271,7 @@ local RESTOCK_WHY = {
 	running = "You're on a supply run",
 	far = "Stop your car at the glowing spot",
 	quick = "Drive the stock back first",
-	empty = "Load up at Market St Supply first",
+	empty = "Load up at the supply depot first",
 	none = "Try again",
 	busy = "Try again",
 }
@@ -1293,11 +1452,15 @@ end
 -- Market St Supply on its sidewalk (shared/BizSpots.depot): a pallet of produce crates, a sack
 -- trolley, stacked crates by the kerb and a framed board facing the street. Built near the camera.
 BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 } }
-local depotModel: Model? = nil
-local function buildDepot(st: any): Model
+-- (Seaport Supply's board by the kerb's middle: dock posts stand where Market Street's would.)
+BizSpots.DEPOT_PROPS_PARTS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { 1, 1.2 } }
+-- (sort "parts": Seaport Supply, Auto Row's: wash soap, wax and parts in the crates, a navy board.)
+local depotModels: { [string]: Model } = {}
+local function buildDepot(st: any, sort: string?): Model
+	local parts = sort == "parts"
 	local frame = CFrame.new(st.x, st.y, st.z) * CFrame.Angles(0, st.yaw, 0)
 	local m = Instance.new("Model")
-	m.Name = "MarketStSupply"
+	m.Name = if parts then "SeaportSupply" else "MarketStSupply"
 	local function piece(name: string, sz: Vector3, at: CFrame, hex: string, mat: Enum.Material?): BasePart
 		local p = Instance.new("Part")
 		p.Name = name
@@ -1323,7 +1486,16 @@ local function buildDepot(st: any): Model
 				piece("Post", Vector3.new(0.22, 1.56, 0.22), at * CFrame.new(sx * 1.16, 0.78, sz * 0.86), "#7a4f27")
 			end
 		end
-		if full then
+		if full and parts then
+			-- Jugs of wash soap and wax, capped, in rows.
+			local jugs = { "#29b6f6", "#ec407a", "#ffca28", "#66bb6a" }
+			for f = 0, 5 do
+				local c = jugs[(k + f) % #jugs + 1]
+				local jat = at * CFrame.new(-0.75 + (f % 3) * 0.75, 1.55, -0.35 + math.floor(f / 3) * 0.7)
+				piece("Jug", Vector3.new(0.55, 0.8, 0.45), jat * CFrame.new(0, 0.1, 0), c, Enum.Material.SmoothPlastic)
+				piece("JugCap", Vector3.new(0.22, 0.16, 0.22), jat * CFrame.new(0.1, 0.58, 0), "#f5f5f5", Enum.Material.SmoothPlastic)
+			end
+		elseif full then
 			local set = fruitSets[(k - 1) % #fruitSets + 1]
 			for f = 0, 5 do
 				local b = piece("Fruit", Vector3.new(0.62, 0.62, 0.62), at * CFrame.new(-0.75 + (f % 3) * 0.75, 1.6 + (if f >= 3 then 0.12 else 0), -0.35 + math.floor(f / 3) * 0.7), set[f % 2 + 1], Enum.Material.SmoothPlastic)
@@ -1332,7 +1504,7 @@ local function buildDepot(st: any): Model
 		end
 	end
 	-- The pallet: three bearers, the deck boards, four crates on it.
-	local P = BizSpots.DEPOT_PROPS
+	local P = if sort == "parts" then BizSpots.DEPOT_PROPS_PARTS else BizSpots.DEPOT_PROPS
 	local pal = frame * CFrame.new(P.pallet[1], 0, P.pallet[2])
 	for _, x in { -1.6, 0, 1.6 } do
 		piece("Bearer", Vector3.new(0.5, 0.4, 3.4), pal * CFrame.new(x, 0.2, 0), "#8c6239")
@@ -1365,8 +1537,8 @@ local function buildDepot(st: any): Model
 		piece("BoardCap", Vector3.new(0.44, 0.16, 0.44), bd * CFrame.new(sx * (W / 2 + 0.2), 0.25 + LIFT + H + 0.28, 0), "#1c2420", Enum.Material.Metal)
 	end
 	local mid = 0.25 + LIFT + H / 2
-	piece("BoardFrame", Vector3.new(W + 0.3, H + 0.3, 0.3), bd * CFrame.new(0, mid, 0.06), "#1f4d2e", Enum.Material.Metal)
-	local face = piece("Board", Vector3.new(W - 0.2, H - 0.2, 0.06), bd * CFrame.new(0, mid, -0.12), "#2e7d47", Enum.Material.SmoothPlastic)
+	piece("BoardFrame", Vector3.new(W + 0.3, H + 0.3, 0.3), bd * CFrame.new(0, mid, 0.06), if parts then "#102347" else "#1f4d2e", Enum.Material.Metal)
+	local face = piece("Board", Vector3.new(W - 0.2, H - 0.2, 0.06), bd * CFrame.new(0, mid, -0.12), if parts then "#1d4f8f" else "#2e7d47", Enum.Material.SmoothPlastic)
 	face.CastShadow = false
 	piece("Awning", Vector3.new(W + 0.7, 0.18, 0.9), bd * CFrame.new(0, mid + H / 2 + 0.3, -0.2) * CFrame.Angles(0.25, 0, 0), "#f2f2ea", Enum.Material.Fabric)
 	local g = Instance.new("SurfaceGui")
@@ -1385,32 +1557,35 @@ local function buildDepot(st: any): Model
 		l.TextScaled = true
 		l.FontFace = Ui.TITLE
 		l.TextColor3 = Color3.fromHex(hex)
-		l.TextStrokeColor3 = Color3.fromHex("#0d2414")
+		l.TextStrokeColor3 = Color3.fromHex(if parts then "#0b1a33" else "#0d2414")
 		l.TextStrokeTransparency = 0
 		local c = Instance.new("UITextSizeConstraint")
 		c.MaxTextSize = size
 		c.Parent = l
 		l.Parent = g
 	end
-	words("MARKET ST", 24, 110, 104, "#ffffff")
+	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
-	words("🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
 	m.Parent = folder
 	return m
 end
 
 -- Every third of a second: the line, the card, the crates, and a stop at the kerb.
 local function runTick()
-	local depot = BizSpots.depot()
 	local cam = workspace.CurrentCamera
-	if depot and cam then
-		local e = cam.CFrame.Position
-		local near = (e.X - depot.x) ^ 2 + (e.Z - depot.z) ^ 2 < (if Detail.low() then NEAR_LOW else NEAR) ^ 2
-		if near and not depotModel then
-			depotModel = buildDepot(depot)
-		elseif not near and depotModel then
-			depotModel:Destroy()
-			depotModel = nil
+	for _, d in BizSpots.depots() do
+		local depot = d.stop
+		if cam then
+			local e = cam.CFrame.Position
+			local near = (e.X - depot.x) ^ 2 + (e.Z - depot.z) ^ 2 < (if Detail.low() then NEAR_LOW else NEAR) ^ 2
+			local have = depotModels[d.sort]
+			if near and not have then
+				depotModels[d.sort] = buildDepot(depot, d.sort)
+			elseif not near and have then
+				have:Destroy()
+				depotModels[d.sort] = nil
+			end
 		end
 	end
 	local v = Business.mine()
@@ -1435,7 +1610,7 @@ local function runTick()
 		return
 	end
 	local own = v.owned[r.kind]
-	local name = if r.loaded then (if own then own.name else "your business") else "Market St Supply"
+	local name = if r.loaded then (if own then own.name else "your business") else depotName(r.kind)
 	local key = `{r.kind}:{stopKey}`
 	if key ~= run.key then
 		run.key = key
@@ -1450,10 +1625,33 @@ local function runTick()
 				y = st.cy,
 				z = st.cz,
 				way = function(px: number, pz: number): { { number } }
-					return Jobs.way(px, pz, st)
+					if not BizSpots.usesParts(r.kind) then
+						return Jobs.way(px, pz, st)
+					end
+					-- (Auto Row is out past the city's front wall: through the gate street by it.)
+					local gate, leg = BizSpots.rowLeg(r.kind)
+					local inCity = Jobs.cityAt(px, pz) == "meridian"
+					if r.loaded then
+						local out = if inCity and gate then Jobs.way(px, pz, gate) else { { px, (leg[1] or { 0, 0, 0 })[2], pz } }
+						for _, p in leg do
+							table.insert(out, p)
+						end
+						return out
+					end
+					if inCity or not gate then
+						return Jobs.way(px, pz, st)
+					end
+					local out = { { px, leg[#leg][2], pz } }
+					for k = #leg - 1, 1, -1 do
+						table.insert(out, leg[k])
+					end
+					for _, p in Jobs.way(gate.cx, gate.cz, st) do
+						table.insert(out, p)
+					end
+					return out
 				end,
 				near = function(at: Vector3): boolean
-					return Jobs.cityAt(at.X, at.Z) ~= nil
+					return Jobs.cityAt(at.X, at.Z) ~= nil or BizSpots.usesParts(r.kind)
 				end,
 			})
 		end
@@ -1463,7 +1661,7 @@ local function runTick()
 	if ui and ui.frame.Visible then
 		dropCard()
 	else
-		runCard(if r.loaded then `Drive back to {name}` else "Drive to Market St Supply")
+		runCard(if r.loaded then `Drive back to {name}` else `Drive to {name}`)
 	end
 	-- Stopped at the kerb in a car: load or unload.
 	local car, seat = drivenCar()
@@ -1525,10 +1723,16 @@ function Business.go(kind: string, i: number?): boolean
 end
 
 -- The hoops turning and the queues standing about (every frame, near the camera).
+local lastT: number? = nil
 local function animate(eye: Vector3, t: number)
 	local list: { BasePart } = {}
 	local cfs: { CFrame } = {}
+	local dt = math.clamp(t - (lastT or t), 0, 0.1)
+	lastT = t
 	for _, pl in places do
+		if pl.spa and pl.frame and ((pl.frame :: CFrame).Position - eye).Magnitude < NEAR then
+			BizWash.step(pl, t, dt, eye, list, cfs)
+		end
 		if pl.hoopAt and #pl.hoop > 0 then
 			local turn = (pl.hoopAt :: CFrame) * CFrame.new(0, HOOP_Y, 0) * CFrame.Angles(0, t * 0.6 + pl.spot.i, 0)
 			for _, p in pl.hoop do
@@ -1592,8 +1796,8 @@ function Business._preview(ctx: any, view: any, chosen: { string }?)
 	return ui
 end
 
-Business._depot = function(parent: Instance): Model
-	local m = buildDepot({ x = 0, y = 0, z = 0, yaw = 0 })
+Business._depot = function(parent: Instance, sort: string?): Model
+	local m = buildDepot({ x = 0, y = 0, z = 0, yaw = 0 }, sort)
 	m.Parent = parent
 	return m
 end
@@ -1605,6 +1809,77 @@ Business._runCard = function(text: string)
 end
 
 -- ---- Start -------------------------------------------------------------------------------------
+
+-- ---- Visitors' treats: a car wash's Shine ------------------------------------------------------
+-- Soft sparkles round the car of anyone whose "Shine" attribute (its end, server time) is still to
+-- come. They go on the car each player drives (character.Car: client/CarDrive copies them onto your
+-- own drawn car, but not their removal, so that copy's are taken off too).
+local SHINE = "ShineFx"
+local shining: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function shineOn(car: Model)
+	if shining[car] then
+		return
+	end
+	local body = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart", true)
+	if not body then
+		return
+	end
+	shining[car] = true
+	local box, size = car:GetBoundingBox()
+	local rel = body.CFrame:ToObjectSpace(box)
+	-- (Six along the roof's edges, locked to the car so they ride with it.)
+	for k, c in { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } } do
+		local a = Instance.new("Attachment")
+		a.Name = SHINE
+		a.CFrame = rel * CFrame.new(c[1] * size.X * 0.4, size.Y * 0.3, c[2] * size.Z * 0.38)
+		local e = Instance.new("ParticleEmitter")
+		e.Name = `Sparkle{k}`
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromHex("#fffbe8"), Color3.fromHex("#bfe9ff"))
+		e.LightEmission = 0.8
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.35, 1.3), NumberSequenceKeypoint.new(1, 0.3) })
+		e.Lifetime = NumberRange.new(0.9, 1.5)
+		e.Rate = 6
+		e.Speed = NumberRange.new(0.6, 1.8)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-60, 60)
+		e.Drag = 1.5
+		e.LockedToPart = true
+		e.Parent = a
+		a.Parent = body
+	end
+end
+local function shineOff(car: Instance?)
+	if not car then
+		return
+	end
+	for _, d in car:GetDescendants() do
+		if d.Name == SHINE and d:IsA("Attachment") then
+			d:Destroy()
+		end
+	end
+end
+local function shineTick()
+	local now = workspace:GetServerTimeNow()
+	for _, p in Players:GetPlayers() do
+		local car = p.Character and p.Character:FindFirstChild("Car")
+		local t = p:GetAttribute("Shine")
+		local on = type(t) == "number" and t > now
+		if car and car:IsA("Model") then
+			if on then
+				shineOn(car)
+			elseif shining[car] then
+				shining[car] = nil
+				shineOff(car)
+				if p == player then
+					shineOff(workspace:FindFirstChild("DrivenCar"))
+				end
+			end
+		end
+	end
+end
 
 function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 	ctxRef = ctx
@@ -1646,6 +1921,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 			on.menu(kind)
 		elseif p.Name == Business.OPEN_PROMPT then
 			task.spawn(Business.open, kind)
+		elseif p.Name == Business.HELP_PROMPT then
+			task.spawn(Business.help, p:GetAttribute("Owner"))
+		elseif p.Name == Business.TREAT_PROMPT then
+			task.spawn(Business.treat, kind, p:GetAttribute("Spot"))
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -1690,6 +1969,7 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 				warn("[Business] " .. tostring(err))
 			end
 		end
+		pcall(shineTick)
 		-- (Driving off mid-shift: the panel steps aside so it doesn't cover the road.)
 		if ui then
 			ui.frame.Visible = player:GetAttribute("Driving") ~= true

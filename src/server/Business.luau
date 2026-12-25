@@ -61,6 +61,7 @@ export type Mods = {
 	changed: ((userId: number) -> ())?, -- their record or shift moved on
 	spot: ((kind: string, i: number, info: string?) -> ())?, -- a spot's sign, owner and queue
 	served: ((userId: number, kind: string, coins: number, xp: number, share: number) -> ())?,
+	treat: ((userId: number, effect: string, seconds: number) -> ())?, -- a visitor's treat takes effect
 }
 
 type Shift = {
@@ -73,6 +74,7 @@ type Shift = {
 	away: number?, -- when they walked off
 	served: number,
 	earned: number,
+	crew: { [number]: number }?, -- friends helping: their user ids -> what they've made on it
 }
 
 export type Server = typeof(setmetatable(
@@ -86,12 +88,14 @@ export type Server = typeof(setmetatable(
 		dirty: { [number]: boolean },
 		saved: { [number]: number },
 		runs: { [number]: { kind: string, loaded: number? } }, -- supply runs under way
+		helping: { [number]: number }, -- a helper's id -> the owner whose shift they're on
+		news: { [number]: { who: string, n: number, paid: boolean } }, -- the last visitor's treat at each owner's
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {} }, Server) :: any
+	return setmetatable({ mods = mods, recs = {}, last = {}, shifts = {}, queues = {}, spots = {}, dirty = {}, saved = {}, runs = {}, helping = {}, news = {} }, Server) :: any
 end
 
 local function keyOf(userId: number): string
@@ -152,6 +156,13 @@ end
 local function tell(self: Server, userId: number)
 	if self.mods.changed then
 		self.mods.changed(userId)
+		-- (Friends on this shift see it move on too.)
+		local sh = self.shifts[userId]
+		if sh and sh.crew then
+			for helper in sh.crew do
+				self.mods.changed(helper)
+			end
+		end
 	end
 end
 
@@ -215,6 +226,9 @@ function Server.save(self: Server, userId: number): boolean
 		end
 		r.served = math.max(r.served, rec.served)
 		r.taken = math.max(r.taken, rec.taken)
+		if rec.treatDay and (r.treatDay or 0) <= rec.treatDay then
+			r.treatDay, r.treats = rec.treatDay, math.max(if r.treatDay == rec.treatDay then r.treats or 0 else 0, rec.treats or 0)
+		end
 		return r
 	end)
 	if ok then
@@ -242,6 +256,9 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 		end
 		r.served = math.max(r.served, rec.served)
 		r.taken = math.max(r.taken, rec.taken)
+		if rec.treatDay and (r.treatDay or 0) <= rec.treatDay then
+			r.treatDay, r.treats = rec.treatDay, math.max(if r.treatDay == rec.treatDay then r.treats or 0 else 0, rec.treats or 0)
+		end
 		if not fn(r) then
 			return nil
 		end
@@ -257,6 +274,9 @@ local function change(self: Server, userId: number, fn: (r: any) -> boolean): bo
 end
 
 function Server.forget(self: Server, userId: number)
+	if self.helping[userId] then
+		self:leave(userId)
+	end
 	if self.shifts[userId] then
 		self:close(userId)
 	end
@@ -273,6 +293,7 @@ function Server.forget(self: Server, userId: number)
 	self.runs[userId] = nil
 	self.last[userId] = nil
 	self.queues[userId] = nil
+	self.news[userId] = nil
 	self.dirty[userId] = nil
 	self.saved[userId] = nil
 end
@@ -516,7 +537,7 @@ function Server.supply(self: Server, userId: number, kindId: any, step: any): (a
 	end
 	local run = self.runs[userId]
 	local now = self.mods.now()
-	local depot = BizSpots.depot()
+	local depot = BizSpots.depot(kind.id)
 	local drop = BizSpots.drop(kind.id, i)
 	if not depot or not drop then
 		return nil, "busy"
@@ -631,6 +652,10 @@ function Server.openAt(kind: string, i: number): (number?, number?, number)
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2])
 		return x, z, Server.OPEN_REACH
 	end
+	if kind == "wash" then
+		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2])
+		return x, z, Server.OPEN_REACH
+	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 15)
 	return x, z, Server.SHOP_REACH
 end
@@ -655,6 +680,9 @@ function Server.open(self: Server, userId: number, kindId: any): (boolean?, stri
 	local pos, seated = self.mods.feet(userId)
 	if not pos or not x or seated or flat(pos, x :: number, z :: number) > reach then
 		return nil, "far"
+	end
+	if self.helping[userId] then
+		self:leave(userId)
 	end
 	local old = self.shifts[userId]
 	if old and old.kind == kind.id then
@@ -682,12 +710,131 @@ function Server.close(self: Server, userId: number): any
 		return { served = 0, earned = 0 }
 	end
 	self.shifts[userId] = nil
+	-- (Its friends are off too.)
+	for helper in sh.crew or {} do
+		self.helping[helper] = nil
+		tell(self, helper)
+	end
 	self.queues[userId] = self.queues[userId] or {}
 	self.queues[userId][sh.kind] = { credit = sh.credit, waiting = sh.waiting }
 	self:save(userId)
 	tell(self, userId)
 	showSpot(self, sh.kind, self:spotOf(userId, sh.kind))
 	return { served = sh.served, earned = sh.earned }
+end
+
+-- Joins a friend's open shift (standing at their counter). Returns true, or nil and why.
+function Server.help(self: Server, userId: number, ownerId: any): (boolean?, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	if type(ownerId) ~= "number" or ownerId == userId then
+		return nil, "none"
+	end
+	local sh = self.shifts[ownerId]
+	if not sh then
+		return nil, "closed"
+	end
+	if self.helping[userId] == ownerId then
+		return true, nil
+	end
+	local n = 0
+	for _ in sh.crew or {} do
+		n += 1
+	end
+	if n >= Rules.HELPERS then
+		return nil, "crew full"
+	end
+	local i = self:spotOf(ownerId, sh.kind)
+	local x, z
+	if i then
+		x, z = Server.openAt(sh.kind, i)
+	end
+	local pos, seated = self.mods.feet(userId)
+	if not pos or not x or seated or flat(pos, x :: number, z :: number) > Rules.HELP_REACH then
+		return nil, "far"
+	end
+	-- (Off any shift of their own, or any other friend's, first.)
+	if self.shifts[userId] then
+		self:close(userId)
+	end
+	if self.helping[userId] then
+		self:leave(userId)
+	end
+	sh.crew = sh.crew or {}
+	;(sh.crew :: any)[userId] = 0
+	self.helping[userId] = ownerId
+	tell(self, ownerId)
+	return true, nil
+end
+
+-- Steps off a friend's shift.
+function Server.leave(self: Server, userId: number): any
+	local ownerId = self.helping[userId]
+	self.helping[userId] = nil
+	local sh = ownerId and self.shifts[ownerId]
+	if sh and sh.crew then
+		sh.crew[userId] = nil
+		tell(self, ownerId :: number)
+	end
+	tell(self, userId)
+	return { served = 0, earned = 0 }
+end
+
+-- Buys a visitor's treat at someone's open business (standing at it). The owner is paid the same
+-- from the game, up to TREATS_DAY a day. Returns { treat, paid }, or nil and why.
+function Server.treat(self: Server, userId: number, kindId: any, i: any): (any, string?)
+	if tooSoon(self, userId) then
+		return nil, "slow down"
+	end
+	local kind = Rules.kind(kindId)
+	local t = kind and Rules.TREATS[kind.id]
+	if not kind or not t or type(i) ~= "number" then
+		return nil, "none"
+	end
+	local ownerId = self.spots[kind.id] and self.spots[kind.id][i]
+	if not ownerId or ownerId == userId then
+		return nil, "none"
+	end
+	local sh = self.shifts[ownerId]
+	if not sh or sh.kind ~= kind.id then
+		return nil, "closed"
+	end
+	local x, z = Server.openAt(kind.id, i)
+	local pos = self.mods.feet(userId)
+	if not pos or not x or flat(pos, x :: number, z :: number) > Rules.TREAT_REACH then
+		return nil, "far"
+	end
+	if not self.mods.ready(userId) then
+		return nil, "busy"
+	end
+	if not self.mods.spend(userId, Rules.TREAT, "business treat") then
+		return nil, "coins"
+	end
+	-- (The owner's pay, from the game, counted per day.)
+	local rec = self.recs[ownerId]
+	local day = math.floor(clock(self) / 86400)
+	local paid = false
+	if rec then
+		if rec.treatDay ~= day then
+			rec.treatDay, rec.treats = day, 0
+		end
+		if (rec.treats or 0) < Rules.TREATS_DAY then
+			rec.treats = (rec.treats or 0) + 1
+			paid = true
+			self.mods.pay(ownerId, Rules.TREAT, 0, 0)
+			sh.earned += Rules.TREAT
+			self.dirty[ownerId] = true
+		end
+	end
+	if self.mods.treat then
+		self.mods.treat(userId, t.effect, t.time)
+	end
+	-- (The owner's screen says who bought one.)
+	local old = self.news[ownerId]
+	self.news[ownerId] = { who = if self.mods.who then self.mods.who(userId) else "", n = (if old then old.n else 0) + 1, paid = paid }
+	tell(self, ownerId)
+	return { treat = kind.id, paid = paid }, nil
 end
 
 local function needsGrill(kind: Rules.Kind, order: { string }): boolean
@@ -751,10 +898,25 @@ function Server.step(self: Server, userId: number): boolean
 		changed = true
 		tell(self, userId)
 	end
+	-- (A friend who walks off is off the shift.)
+	local workers = 1
+	for helper in sh.crew or {} do
+		local hp = self.mods.feet(helper)
+		if not hp or not x or flat(hp, x :: number, z :: number) > Rules.AWAY or self.helping[helper] ~= userId then
+			(sh.crew :: any)[helper] = nil
+			if self.helping[helper] == userId then
+				self.helping[helper] = nil
+			end
+			tell(self, helper)
+			changed = true
+		else
+			workers += 1
+		end
+	end
 	-- (No one new comes in for what isn't in stock: those waiting can still be served.)
 	if sh.waiting < Rules.QUEUE and sh.waiting < shop.stock then
 		local stars = Rules.stars(shop.recent, shop.decor)
-		local gap = Rules.gap(kind, shop.decor, stars, Rules.rush(self.mods.hour()))
+		local gap = Rules.gap(kind, shop.decor, stars, Rules.rush(self.mods.hour())) / Rules.crew(workers)
 		sh.credit += dt / gap
 		while sh.credit >= 1 and sh.waiting < Rules.QUEUE and sh.waiting < shop.stock do
 			sh.waiting += 1
@@ -782,13 +944,18 @@ end
 
 -- Serves the front customer. Returns { coins, xp, share (of the tip), right, stars } or nil and
 -- why ("closed", "none", "quick").
-function Server.serve(self: Server, userId: number, picks: any, done: any): (any, string?)
+function Server.serve(self: Server, who: number, picks: any, done: any): (any, string?)
+	-- (A friend on someone's shift serves that shift's customer, and is paid for it.)
+	local userId = self.helping[who] or who
 	local sh = self.shifts[userId]
 	if not sh then
 		return nil, "closed"
 	end
 	self:step(userId)
 	sh = self.shifts[userId]
+	if who ~= userId and not (sh and sh.crew and sh.crew[who]) then
+		return nil, "closed"
+	end
 	if not sh or not sh.order then
 		return nil, if sh then "none" else "closed"
 	end
@@ -798,14 +965,14 @@ function Server.serve(self: Server, userId: number, picks: any, done: any): (any
 	local order = sh.order :: { string }
 	local now = self.mods.now()
 	local took = now - sh.orderAt
-	if took < Rules.least(#order, shop.kitchen) then
+	if took < Rules.least(#order, shop.kitchen, kind) then
 		return nil, "quick"
 	end
-	if not self.mods.ready(userId) then
+	if not self.mods.ready(who) then
 		return nil, "busy"
 	end
 	local right = Rules.matches(order, picks)
-	local share = Rules.tipShare(took, #order, shop.kitchen, right)
+	local share = Rules.tipShare(took, #order, shop.kitchen, right, kind)
 	-- (Off the grill's green: served, but no tip.)
 	if needsGrill(kind, order) and done ~= true then
 		share = 0
@@ -822,19 +989,31 @@ function Server.serve(self: Server, userId: number, picks: any, done: any): (any
 	-- (What lands, with any 2x boost: the shift's tally shows that; the milestones count base pay.)
 	local cm, xm = 1, 1
 	if self.mods.boost then
-		cm, xm = self.mods.boost(userId, "coins") or 1, self.mods.boost(userId, "xp") or 1
+		cm, xm = self.mods.boost(who, "coins") or 1, self.mods.boost(who, "xp") or 1
 	end
 	sh.served += 1
-	sh.earned += coins * cm
+	if who == userId then
+		sh.earned += coins * cm
+	elseif sh.crew then
+		sh.crew[who] = (sh.crew[who] or 0) + coins * cm
+	end
 	shop.recent = Rules.remember(shop.recent, stars)
 	shop.served += 1
 	shop.taken += coins
 	rec.served += 1
 	rec.taken += coins
 	self.dirty[userId] = true
-	self.mods.pay(userId, coins, xp, 0)
+	self.mods.pay(who, coins, xp, 0)
+	if who ~= userId then
+		-- (The owner's share of a friend's order, from the game.)
+		local bonus = math.floor(coins * Rules.HELP_BONUS + 0.5)
+		if bonus > 0 then
+			self.mods.pay(userId, bonus, 0, 0)
+			sh.earned += bonus
+		end
+	end
 	if self.mods.served then
-		self.mods.served(userId, sh.kind, coins * cm, xp * xm, share)
+		self.mods.served(who, sh.kind, coins * cm, xp * xm, share)
 	end
 	-- (The next customer steps up.)
 	self:step(userId)
@@ -851,9 +1030,10 @@ end
 -- stars, upgrades, till, and the shift running.
 function Server.view(self: Server, userId: number): any
 	local rec = self.recs[userId]
-	if not rec then
+	if not rec and not self.helping[userId] then
 		return nil
 	end
+	rec = rec or Rules.fresh()
 	local now = clock(self)
 	local out: any = { owned = {}, served = rec.served, taken = rec.taken }
 	for id, s in rec.owned do
@@ -879,12 +1059,27 @@ function Server.view(self: Server, userId: number): any
 	local run = self.runs[userId]
 	if run then
 		local i = self:spotOf(userId, run.kind)
-		local depot, drop = BizSpots.depot(), i and BizSpots.drop(run.kind, i)
+		local depot, drop = BizSpots.depot(run.kind), i and BizSpots.drop(run.kind, i)
 		out.run = { kind = run.kind, loaded = run.loaded ~= nil, depot = depot and depot.key, drop = drop and drop.key, spot = i }
 	end
 	local sh = self.shifts[userId]
 	if sh then
-		out.shift = { kind = sh.kind, waiting = sh.waiting, order = sh.order, served = sh.served, earned = sh.earned, away = sh.away ~= nil }
+		local crew = 0
+		for _ in sh.crew or {} do
+			crew += 1
+		end
+		out.shift = { kind = sh.kind, waiting = sh.waiting, order = sh.order, served = sh.served, earned = sh.earned, away = sh.away ~= nil, crew = crew }
+	end
+	if sh and self.news[userId] then
+		out.shift.treat = self.news[userId]
+	end
+	-- (On a friend's shift: theirs, with whose it is and where.)
+	local ownerId = self.helping[userId]
+	local osh = ownerId and self.shifts[ownerId]
+	if osh then
+		local orec = self.recs[ownerId :: number]
+		local oshop = orec and orec.owned[osh.kind]
+		out.shift = { kind = osh.kind, waiting = osh.waiting, order = osh.order, served = osh.served, earned = if osh.crew then osh.crew[userId] or 0 else 0, away = false, helping = ownerId, owner = if oshop then oshop.name else "", spot = self:spotOf(ownerId :: number, osh.kind), stock = if oshop then oshop.stock else nil, kitchen = if oshop then oshop.kitchen else 0 }
 	end
 	return out
 end
@@ -899,6 +1094,11 @@ function Server.arrive(kind: string, i: number): (number?, number?, number?, num
 	if kind == "cart" then
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 11)
 		return x, z, s.x, s.z
+	end
+	if kind == "wash" and s.ring then
+		-- (The car wash: at its hoop, a step from the kiosk where the shift opens, facing it.)
+		local fx, fz = Server.openAt(kind, i)
+		return s.ring.x, s.ring.z, fx, fz
 	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, -7)
 	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, 0, 5)
@@ -976,6 +1176,7 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		level = mods.level,
 		pay = mods.pay,
 		spend = mods.spend,
+		treat = mods.treat,
 		hour = mods.hour,
 		boost = mods.boost,
 		feet = function(userId: number): (any, boolean)
@@ -1005,6 +1206,9 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 			local v = self:view(userId)
 			if p and v then
 				p:SetAttribute("Biz", HttpService:JSONEncode(v))
+			elseif p and string.find(tostring(p:GetAttribute("Biz") or ""), '"helping"', 1, true) then
+				-- (Off a friend's shift before their own record loaded: nothing to show.)
+				p:SetAttribute("Biz", nil)
 			end
 		end,
 		spot = function(kind: string, i: number, info: string?)
@@ -1028,7 +1232,11 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		elseif op == "open" then
 			result, why = self:open(id, a)
 		elseif op == "close" then
-			result = self:close(id)
+			result = if self.helping[id] then self:leave(id) else self:close(id)
+		elseif op == "help" then
+			result, why = self:help(id, a)
+		elseif op == "treat" then
+			result, why = self:treat(id, a, b)
 		elseif op == "serve" then
 			result, why = self:serve(id, a, b)
 		elseif op == "deliver" then

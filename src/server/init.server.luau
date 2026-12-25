@@ -4953,6 +4953,13 @@ do
 				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
 			end,
 			spend = spendCoins,
+			-- (A visitor's treat: a Snack's sprint is read by client/GetIn; a Shine sparkles on their car.)
+			treat = function(userId: number, effect: string, seconds: number)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					player:SetAttribute(effect, os.time() + seconds)
+				end
+			end,
 			boost = function(userId: number, kind: "coins" | "xp"): number
 				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
