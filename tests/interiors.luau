@@ -11,7 +11,10 @@ return function(test)
 			for _, W in { 22, 30, 46, 60, 100 } do
 				local pieces = Interiors.unit(kind, W, 12345)
 				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
-				assert(#pieces < 450, `{kind} at {W} wide has {#pieces} pieces`)
+				-- (Cactus Junction's three are each built once, in one place, so they may carry more
+				-- detail than the shop kinds repeated down every Meridian street.)
+				local limit = if kind == "gasshop" or kind == "diner" or kind == "general" then 800 else 450
+				assert(#pieces < limit, `{kind} at {W} wide has {#pieces} pieces`)
 				for _, p in pieces do
 					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: {p.n} has no size`)
 					-- Inside the shop: between its side walls, behind the glass, under the ceiling.
