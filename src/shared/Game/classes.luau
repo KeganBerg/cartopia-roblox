@@ -63,6 +63,7 @@ local CLASS_OF_BODY = {
     reelrover = "offroad",
     nocturne = "super",
     doppler = "offroad",
+    ironjaw = "muscle",
     compact = "compact",
     sedan = "compact",
     hatch = "compact",

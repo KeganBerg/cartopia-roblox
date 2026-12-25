@@ -3426,6 +3426,22 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"market", "diner", "motel"},
         colors = {"#5b6b3a", "#f4f1e8", "#2d3520"}
+    },
+    {
+        id = "ironjaw",
+        name = "Ironjaw",
+        body = "ironjaw",
+        price = 580000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 146,
+        grip = 120,
+        weight = 58,
+        skill = "torque",
+        likes = {"diner", "motel", "market"},
+        colors = {"#b71c1c", "#3a3f47", "#d4a017"}
     }
 }
 ____exports.RARITY = {common = {name = "Common", weight = 60, minutes = 5, scrapParts = 3}, scarce = {name = "Scarce", weight = 30, minutes = 30, scrapParts = 6}, rare = {name = "Rare", weight = 10, minutes = 120, scrapParts = 12}}
