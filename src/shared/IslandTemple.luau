@@ -681,7 +681,8 @@ local function cavePieces(): Out
 		local sd = if k == 1 or k == 2 then 1 else -1 -- (the rowboat lies on the +u side at the far end)
 		local v = -C.len + 4 + k * 6.5
 		local u = sd * (C.half - 5.6 + hash(k, 130) * 0.3)
-		cb("ShroomPad", "Block", u, y0 + 0.04, v, 1.6, 0.08, 2.2, MOSS, "Grass", { lod = "fine", ry = hash(k, 133) - 0.5 })
+		cb("ShroomPad", "Cylinder", u, y0 + 0.04, v, 0.08, 2.4, 2.4, "#3f5f2e", "Grass", { lod = "fine", rz = HALF_PI })
+		cb("ShroomMoss", "Cylinder", u + 0.5, y0 + 0.05, v - 0.7, 0.1, 1.2, 1.2, "#4a6e34", "Grass", { lod = "fine", rz = HALF_PI })
 		for j = 0, 3 do
 			local mu, mv = u + (hash(k * 4 + j, 131) - 0.5) * 0.8, v + (j - 1.5) * 0.5
 			local st = 0.3 + hash(k * 4 + j, 132) * 0.5
@@ -885,9 +886,11 @@ local function altarPieces(): Out
 	end
 	-- A sign (the game's style): the altar's name.
 	local sx, sz = at(-9.5, 4.5)
-	local sign = wbox(out, ox, oz, "AltarSign", "Block", sx, y + 3.2, sz, 4.6, 1.6, 0.3, "#5e3b1d", "Wood", { lod = "near", ry = A.yaw })
+	-- (On the ground where it stands, which rises off the terrace there.)
+	local sy = math.max(y, Island.sample(sx, sz).h, Island.drawnHeight(sx, sz))
+	local sign = wbox(out, ox, oz, "AltarSign", "Block", sx, sy + 3.2, sz, 4.6, 1.6, 0.3, "#5e3b1d", "Wood", { lod = "near", ry = A.yaw })
 	sign.text, sign.tc, sign.ts, sign.font, sign.both = "SUN ALTAR", "#ffd27a", "none", "LuckiestGuy", true
-	Kit.post(out, "AltarSignPost", sx - ox, y, sz - oz, 2.4, 0.3, "#3e2a1a", "Wood", { lod = "near" })
+	Kit.post(out, "AltarSignPost", sx - ox, sy - 0.6, sz - oz, 3, 0.3, "#3e2a1a", "Wood", { lod = "near" })
 	return out
 end
 
@@ -947,7 +950,16 @@ end
 -- (The one at the wreck floats, its keel under the waterline.)
 local function mooredPieces(): Out
 	local out: Out = {}
-	rowboat(out, 0, -0.6, 0, Temple.ROW_MOORED.yaw)
+	local M, A, moon = Temple.ROW_MOORED, Temple.ROW_ARRIVE, Temple.SPOTS.moon
+	rowboat(out, 0, -0.6, 0, M.yaw)
+	-- Old Margaret's hull lets you through (it's only to look at), and her deck here is awash: an
+	-- unseen floor just over the water from where you climb aboard to the Moon Mask, so you stand
+	-- on her deck instead of swimming.
+	local dx, dz = moon.x - A.x, moon.z - A.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	local cx, cz = (A.x + moon.x) / 2, (A.z + moon.z) / 2
+	local floor = box(out, "WreckDeckFloor", "Block", cx - M.x, -0.05, cz - M.z, 7, 0.4, len + 7, "#8a7358", "WoodPlanks", { t = 1, solid = true, lod = "near" })
+	floor.ry = math.atan2(dx, dz)
 	return out
 end
 
@@ -1106,9 +1118,22 @@ local function shaftPieces(): Out
 			-- (Open where the Sun Vault's gate and front wall are: wall only above and below it.)
 			local da = math.abs(((a - VW.a + math.pi) % (2 * math.pi)) - math.pi)
 			if da < 0.56 and hi > VW.y - 2 and lo < VW.y + VW.high + 3 then
-				for _, span in { { lo, VW.y - 2 }, { VW.y + VW.high + 3, hi } } do
+				for _, span in { { lo, VW.y - 2 }, { VW.y + VW.high, hi } } do
 					if span[2] - span[1] > 0.5 then
 						box(out, "ShaftWall", "Block", math.sin(a) * r, (span[1] + span[2]) / 2, math.cos(a) * r, w, span[2] - span[1], 4, col, "Basalt", { lod = "near", solid = true, ry = a })
+					end
+				end
+				-- (Where this slab reaches past the vault's front wall, wall in that part at the
+				-- vault's height too, in narrow pieces, so no gap shows the sky beside the vault.)
+				local front = math.atan2(VW.half + 2, SH.r + 1) -- (the vault's front wall's half-width)
+				local half = w / 2 / r
+				local y0, y1 = math.max(lo, VW.y - 2), math.min(hi, VW.y + VW.high)
+				local n = 4
+				for j = 0, n - 1 do
+					local b = a - half + (j + 0.5) * (2 * half / n)
+					local db = math.abs(((b - VW.a + math.pi) % (2 * math.pi)) - math.pi)
+					if db + half / n > front + 0.02 and y1 - y0 > 0.5 then
+						box(out, "ShaftWall", "Block", math.sin(b) * r, (y0 + y1) / 2, math.cos(b) * r, w / n + 0.2, y1 - y0, 4, col, "Basalt", { lod = "near", solid = true, ry = b })
 					end
 				end
 				continue

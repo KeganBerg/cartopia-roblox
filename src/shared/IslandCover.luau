@@ -235,7 +235,9 @@ local function coconuts(out: Out, x: number, z: number, seed: number, n: number)
 end
 
 local function stone(out: Out, g: Ground, seed: number, colours: { string }, size: number)
-	box(out, "Stone", "Egg", g.x, g.y + size * 0.08, g.z, size * 1.3, size * 0.65, size, colours[seed % #colours + 1], "Slate", { ry = hash(seed, 2) * math.pi, rz = (hash(seed, 3) - 0.5) * 0.3 })
+	-- (On the ground as Roblox draws it, which on the volcano's steep slopes sits off Island.sample.)
+	local y = Island.drawnHeight(g.x, g.z)
+	box(out, "Stone", "Egg", g.x, y + size * 0.08, g.z, size * 1.3, size * 0.65, size, colours[seed % #colours + 1], "Slate", { ry = hash(seed, 2) * math.pi, rz = (hash(seed, 3) - 0.5) * 0.3 })
 end
 
 local function shell(out: Out, g: Ground, seed: number)
@@ -527,9 +529,9 @@ local function boulder(out: Out, x: number, g: number, z: number, seed: number)
 	local size = 4 + 4 * hash(seed, 1)
 	local turn = hash(seed, 2) * math.pi
 	local tilt = (hash(seed, 3) - 0.5) * 0.3
-	local low = g
+	local low = math.min(g, Island.drawnHeight(x, z))
 	for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
-		low = math.min(low, Island.sample(x + o[1] * size * 0.6, z + o[2] * size * 0.6).h)
+		low = math.min(low, Island.drawnHeight(x + o[1] * size * 0.6, z + o[2] * size * 0.6))
 	end
 	local col = STONE[seed % #STONE + 1]
 	box(out, "Boulder", "Block", x, low + size * 0.12, z, size, size * 0.85, size * 0.9, col, "Slate", { lod = "both", solid = true, ry = turn, rz = 0.6 + tilt, rx = 0.5 - tilt })
