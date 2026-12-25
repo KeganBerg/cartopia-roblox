@@ -92,6 +92,32 @@ function Flyers.wall(parent: Instance, w: { number }, seed: number): Model
 	glow.Brightness = 0.35
 	glow.Shadows = false
 	glow.Parent = tube
+	-- Concrete piers at the ends, a darker band of street grime along the foot, the form-work
+	-- seams of the pour between the flyers.
+	for _, sd in { -1, 1 } do
+		part(m, "FlyerWallPier", Vector3.new(0.6, WALL_H, WALL_D + 0.3), cf * CFrame.new(sd * (WALL_W / 2 - 0.3), WALL_H / 2, 0), "#827c72", Enum.Material.Concrete)
+		part(m, "FlyerWallSeam", Vector3.new(0.08, WALL_H - 1.4, 0.04), cf * CFrame.new(sd * (POSTER_W / 2 + 0.3), WALL_H / 2 + 0.2, WALL_D / 2 + 0.01), "#6f6a62", Enum.Material.Concrete)
+	end
+	part(m, "FlyerWallGrime", Vector3.new(WALL_W - 1.2, 0.9, 0.04), cf * CFrame.new(0, 0.95, WALL_D / 2 + 0.01), "#6b665e", Enum.Material.Concrete)
+	-- A cyan neon tube low along the face too, washing the sidewalk at its foot (the meet's colours).
+	local low = part(m, "FlyerNeonLow", Vector3.new(WALL_W - 2, 0.14, 0.14), cf * CFrame.new(0, 0.75, WALL_D / 2 + 0.25), AD.CYAN, Enum.Material.Neon)
+	for _, sd in { -1, 1 } do
+		part(m, "FlyerNeonBracket", Vector3.new(0.1, 0.1, 0.28), cf * CFrame.new(sd * (WALL_W / 2 - 1.6), 0.75, WALL_D / 2 + 0.12), "#2a2f3a", Enum.Material.Metal)
+	end
+	local wash = Instance.new("PointLight")
+	wash.Color = low.Color
+	wash.Range = 5
+	wash.Brightness = 0.3
+	wash.Shadows = false
+	wash.Parent = low
+	-- Older flyers under the new ones, torn and faded (the wall's been posted for years).
+	local OLD = { "#bfae92", "#8e9fb2", "#b08ba0", "#a9b38c" }
+	for k = 1, 4 do
+		local u = (k - 2.5) * 2.9 + ((seed + k) % 3 - 1) * 0.3
+		local h = 2.2 + ((seed * 3 + k) % 3) * 0.4
+		local old = part(m, "FlyerOld", Vector3.new(2.3, h, 0.02), cf * CFrame.new(u, 3.2 + (k % 2) * 0.9, WALL_D / 2 + 0.012) * CFrame.Angles(0, 0, math.rad(((seed + k * 3) % 5 - 2) * 2.5)), OLD[(seed + k) % #OLD + 1], Enum.Material.SmoothPlastic)
+		old.Transparency = 0.2
+	end
 	for k = 1, 3 do
 		local u = (k - 2) * (POSTER_W + 0.6)
 		local tilt = math.rad(((seed * 7 + k * 5) % 7 - 3) * 1.1)
