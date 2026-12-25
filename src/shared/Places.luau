@@ -37,6 +37,7 @@ local Harbour = shared("Harbour")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
 local Fishing = shared("Fishing")
+local Storms = shared("Storms")
 
 local Places = {}
 
@@ -189,6 +190,9 @@ Places.LIST = {
 	-- Lakeside Fishing, the deck off the lake bridge where Old Pete gives out free rods
 	-- (shared/Fishing): a banner as you walk on or drive past on the bridge, a pin and a Warp row.
 	{ id = "fishing", name = "Lakeside Fishing", sub = "Get a free rod from Old Pete and catch fish", icon = "🎣", x = fishX, z = fishZ, warp = true, pin = true },
+	-- The Storm Center, Dr. Rae's tornado lab on the Farm Loop's east side (shared/Storms,
+	-- shared/StormCenter): a banner as you drive onto its lot, a pin and a Warp row.
+	{ id = "stormcenter", name = "Storm Center", sub = "Chase tornadoes with Dr. Rae", icon = "🌪️", x = Storms.CENTER.x, z = Storms.CENTER.z, warp = true, pin = true },
 	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
 	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
 	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
@@ -356,6 +360,10 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	fishing = function(x, z, m)
 		local B = Landscape.BRIDGE
 		return x >= FD_.x - FD_.out - 2 - m and x <= B.x + Landscape.ROAD_HALF + 5 + m and math.abs(z - FD_.z) <= FD_.len / 2 + 25 + m
+	end,
+	-- On the Storm Center's lot or its drive.
+	stormcenter = function(x, z, m)
+		return Landscape.stormLot(x, z) <= 4 + m
 	end,
 	-- On the island or its beach (out to the sand's edge in the water), not out at sea.
 	mangokey = function(x, z, m)
@@ -582,6 +590,13 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 	elseif id == "fishing" then
 		-- On the bridge, in the lane by the deck, 80 studs short of it, heading for it.
 		return { x = Landscape.BRIDGE.x - 7, y = FD_.top, z = FD_.z - 80, dx = 0, dz = 1 }
+	elseif id == "stormcenter" then
+		-- On the Farm Loop, in the lane by the Storm Center, 90 studs short of its drive, heading
+		-- for it (the lot on the right).
+		local C = Storms.CENTER
+		local x, z = C.roadX - C.ax * 90 - C.az * 7, C.roadZ - C.az * 90 + C.ax * 7
+		local _, top = Landscape.road(x, z)
+		return { x = x, y = top or Landscape.sample(x, z).h, z = z, dx = C.ax, dz = C.az }
 	elseif id == "highvale" then
 		-- On the avenue in from the Farm Loop (x = the grid's inner line), just short of the first
 		-- crossing, right-hand lane, heading in (-z).

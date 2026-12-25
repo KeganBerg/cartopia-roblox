@@ -124,5 +124,11 @@
     "perObject": 5.33,
     "materials": 24,
     "colours": 154
+  },
+  "stormcenter": {
+    "bare": 0,
+    "perObject": 6.03,
+    "materials": 12,
+    "colours": 70
   }
 }
