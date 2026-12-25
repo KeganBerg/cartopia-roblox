@@ -121,7 +121,7 @@ local function nameSign(b: Kit.Builder, name: Name, x: number, y: number, z: num
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.fromHex(name.fg)
 	label.Text = name.text
-	label.Font = Enum.Font.LuckiestGuy
+	label.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
 	label.TextScaled = true
 	local line = Instance.new("UIStroke")
 	line.Color = Color3.fromHex(name.stroke)
@@ -312,6 +312,21 @@ local function pylon(b: Kit.Builder, x: number, z: number, level: number, name: 
 		nameSign(b, { text = name.sub or "WASH $5", bg = "#263238", fg = "#4fc3f7", stroke = "#0b1418" }, x, h - 0.66, z + 0.05, w * 0.72, 0.32)
 	else
 		sign(b, name.sub or "WASH $5", x, h - 0.66, z + 0.05, w * 0.72, 0.32, "#263238", "#4fc3f7")
+	end
+	if name.stroke then
+		-- (A business's pylon, dressed: a stepped concrete footing, collars up the pole and two
+		-- lamps on arms lighting its boards from below.)
+		b:box(x, 0.03, z, 0.62, 0.06, 0.42, "#b0aaa0", Enum.Material.Concrete)
+		for _, y in { 0.6, 1.3, h - 0.95 } do
+			b:box(x, y, z, 0.14, 0.04, 0.13, "#607d8b", Enum.Material.Metal)
+		end
+		for _, side in { -1, 1 } do
+			local ax = x + side * 0.22
+			b:box(x + side * 0.11, h - 0.98, z + 0.1, 0.22, 0.025, 0.025, "#37474f", Enum.Material.Metal)
+			b:box(ax, h - 0.96, z + 0.16, 0.06, 0.05, 0.1, "#263238", Enum.Material.Metal)
+			local glass = b:box(ax, h - 0.935, z + 0.2, 0.05, 0.02, 0.02, LIT, Enum.Material.Neon)
+			glass.CastShadow = false
+		end
 	end
 	local bubble = b:ball(x, h + 0.32, z, 0.3, "#b3e5fc")
 	bubble.Material = Enum.Material.Glass

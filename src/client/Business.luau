@@ -25,6 +25,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Business")) :: any
 local BizSpots = require(Shared:WaitForChild("BizSpots")) :: any
+local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Vendors = require(Shared:WaitForChild("Vendors")) :: any
 local Interiors = require(Shared:WaitForChild("Interiors")) :: any
 
@@ -235,21 +236,24 @@ local function hoop(parent: Instance, cf: CFrame, kind: any, signY: number?): { 
 		gui.MaxDistance = 90
 	end
 	gui.Parent = anchor
-	local function line(text: string, y: number, h: number, colour: Color3, font: Enum.Font)
+	local function line(text: string, y: number, h: number, colour: Color3, font: Font)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
 		l.Position = UDim2.fromScale(0, y)
 		l.Size = UDim2.fromScale(1, h)
-		l.Font = font
+		l.FontFace = font
 		l.TextScaled = true
 		l.Text = text
 		l.TextColor3 = colour
 		l.TextStrokeColor3 = Color3.fromHex("#0d1b2a")
 		l.TextStrokeTransparency = 0
 		l.Parent = gui
+		if font == Ui.TITLE then
+			SignText.centre(l, "LuckiestGuy")
+		end
 	end
-	line("FOR LEASE", 0, 0.58, GOLD, Enum.Font.LuckiestGuy)
-	line(`{kind.icon} {string.upper(kind.name)}`, 0.6, 0.4, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold)
+	line("FOR LEASE", 0, 0.58, GOLD, Ui.TITLE)
+	line(`{kind.icon} {string.upper(kind.name)}`, 0.6, 0.4, Color3.new(1, 1, 1), Ui.BODY)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = Business.LEASE_PROMPT
 	prompt.ActionText = "Lease"
@@ -1557,12 +1561,19 @@ local function buildDepot(st: any, sort: string?): Model
 		l.TextScaled = true
 		l.FontFace = Ui.TITLE
 		l.TextColor3 = Color3.fromHex(hex)
-		l.TextStrokeColor3 = Color3.fromHex(if parts then "#0b1a33" else "#0d2414")
-		l.TextStrokeTransparency = 0
 		local c = Instance.new("UITextSizeConstraint")
 		c.MaxTextSize = size
 		c.Parent = l
+		-- (A real outline, as the game's other boards, and Luckiest Guy's high capitals centred.)
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.fromHex(if parts then "#0b1a33" else "#0d2414")
+		st.Thickness = SignText.outline(h, 6)
+		st.LineJoinMode = Enum.LineJoinMode.Round
+		st.Parent = l
 		l.Parent = g
+		if not string.find(text, "[\128-\255]") then
+			SignText.centre(l, "LuckiestGuy")
+		end
 	end
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
