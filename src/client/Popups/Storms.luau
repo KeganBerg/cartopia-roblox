@@ -438,7 +438,7 @@ function Popup.start(ctx: any)
 				if d <= Chase.RADAR_NEAR + 200 or Chase.busy() then
 					return
 				end
-				if player:GetAttribute("NeedsPlot") == true or Picking.active() or Kit.menuOpen(ctx) or Kit.showing() or talk().showing() then
+				if player:GetAttribute("NeedsPlot") == true or Picking.active() or Kit.menuOpen(ctx) or talk().showing() then
 					return
 				end
 				carded[st.i] = true

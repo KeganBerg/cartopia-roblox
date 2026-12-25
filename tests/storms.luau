@@ -211,6 +211,11 @@ return function(test)
 		assert(signs >= 3, "no signs")
 		local x, y, z = StormCenter.rae()
 		assert(Rules.atCenter(x, z) and y ~= nil)
+		-- No telephone pole on the lot (one stood in front of the board: play-test 2026-12-25).
+		local FarmProps = require("../src/shared/FarmProps")
+		for _, p in FarmProps.poles(Landscape) do
+			assert(Landscape.stormLot(p.x, p.z) > 4, "a pole on the Storm Center's lot")
+		end
 		-- The places list finds it, on the road by its drive.
 		local sp = Places.spot("stormcenter")
 		assert(sp and Landscape.stormLot(sp.x, sp.z) < 150, "places spot far from the lot")

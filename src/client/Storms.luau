@@ -99,7 +99,7 @@ end
 
 -- ---- The pieces of the storm (made once, shown while one's on) -----------------------------------
 
-type Ring = { part: Part, e: ParticleEmitter, k: number, spin: number }
+type Ring = { part: Part, e: ParticleEmitter, k: number, spin: number, day: Color3, nightLit: number }
 type Kit = {
 	folder: Folder,
 	cloud: { { part: Part, off: Vector3, size: Vector3, base: Color3, spin: number } },
@@ -196,7 +196,7 @@ local function build(): Kit
 		e.Transparency = seq({ { 0, 1 }, { 0.15, 0.3 }, { 0.7, 0.45 }, { 1, 1 } })
 		e.Enabled = false
 		e.Parent = part
-		table.insert(rings, { part = part, e = e, k = k, spin = 2.6 - 1.6 * k })
+		table.insert(rings, { part = part, e = e, k = k, spin = 2.6 - 1.6 * k, day = c, nightLit = -1 })
 	end
 	-- The dust skirt round its foot.
 	local dust = carrier("Dust", Vector3.new(40, 6, 40), folder)
@@ -423,7 +423,18 @@ local function step(k: Kit, t: number, clock: number)
 	local down = w > 0.5
 	local H = CLOUD_BASE - 20
 	local rope = if st.phase == "rope" then st.k else 0
+	-- By night the funnel would vanish into the dark sky: it's drawn paler and lit less by the
+	-- (dark) sun, as if by the storm's own lightning glow, so it still reads as a funnel.
+	local hour = Lighting.ClockTime
+	local night = math.max(1 - smooth(5.5, 7, hour), smooth(17.5, 19, hour))
+	local nightStep = math.floor(night * 10 + 0.5) / 10
 	for _, r in k.rings do
+		if r.nightLit ~= nightStep then
+			r.nightLit = nightStep
+			r.e.LightInfluence = 1 - 0.8 * nightStep
+			local c = r.day:Lerp(Color3.fromHex("#8d96a1"), 0.55 * nightStep)
+			r.e.Color = ColorSequence.new(c, c:Lerp(Color3.fromHex("#9aa3ad"), 0.4))
+		end
 		if not down then
 			r.e.Enabled = false
 			continue
