@@ -44,6 +44,11 @@ export type Hooks = {
 CarDrive.hooks = nil :: Hooks?
 -- Held on a race's grid until GO (client/LapRun): no throttle, the car stays put.
 CarDrive.held = false
+-- Car of the Night's show (client/CarOfTheNight): while held, the car's turned to spinYaw (the
+-- turntable turning it), and the camera blends (showBlend 0 to 1) to showCam.
+CarDrive.spinYaw = nil :: number?
+CarDrive.showCam = nil :: CFrame?
+CarDrive.showBlend = 0
 -- The top speed's share while towing (client/BarnFinds sets shared/BarnFinds.TOW_SPEED; 1 otherwise).
 CarDrive.speedScale = 1
 -- In a demolition derby (client/Derby): the top speed's share as the car's front is hurt (and in
@@ -429,6 +434,10 @@ local function physicsStep(dt: number)
 	if out.Magnitude > 3 then
 		out = out.Unit * 3
 	end
+	if CarDrive.held and CarDrive.spinYaw then
+		yaw = CarDrive.spinYaw :: number
+		camYaw = yaw
+	end
 	root.CFrame = CFrame.new(root.Position + out) * CFrame.Angles(0, yaw, 0)
 	stepX, stepZ = 0, 0
 	root.AssemblyAngularVelocity = Vector3.zero
@@ -546,6 +555,10 @@ local function renderStep(dt: number)
 	fov += (wantFov - fov) * (1 - math.exp(-4 * dt))
 	cam.FieldOfView = fov
 	cam.CFrame = CFrame.lookAt(want, look)
+	local show = CarDrive.showCam
+	if show and CarDrive.showBlend > 0 then
+		cam.CFrame = cam.CFrame:Lerp(show, math.clamp(CarDrive.showBlend, 0, 1))
+	end
 	if shaking > 0.01 then
 		-- A crash's jolt, settling fast.
 		local t = os.clock() * 38

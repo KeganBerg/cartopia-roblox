@@ -145,6 +145,8 @@ require(script.AfterDarkRace).start()
 require(script.AfterDarkRaid).start()
 -- And its flyers on the walls by each spot (client/AfterDarkFlyers).
 require(script.AfterDarkFlyers).start()
+-- And Car of the Night: the turntable, a car on show, the crowd cheering (client/CarOfTheNight).
+require(script.CarOfTheNight).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()

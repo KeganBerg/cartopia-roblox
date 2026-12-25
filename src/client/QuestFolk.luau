@@ -388,6 +388,21 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		nod = -0.12 + math.sin(ph * 4) * 0.05
 	end
 	local hip, legs = LEG + breathe, { { 0, 0 }, { 0, 0 } }
+	-- Cheering (cheer: a point they cheer at, client/CarOfTheNight's car on show): turned to it,
+	-- both arms pumping overhead (a camera held up to it instead), a little bounce.
+	local at = (f :: any).cheer :: Vector3?
+	if at and f.look.pose ~= "sleep" then
+		local rel = f.base:PointToObjectSpace(at)
+		look = math.clamp(math.atan2(rel.X, rel.Z), -1, 1)
+		nod = -0.12
+		local pump = math.sin(ph * 7) * 0.22
+		if hold == "camera" then
+			left, right = arm(0.42, -1.55), arm(-0.42, -1.55)
+		else
+			left, right = arm(-2.55 - pump, -0.15), arm(2.55 + pump, -0.15)
+		end
+		hip += math.max(0, math.sin(ph * 7)) * 0.012
+	end
 	if f.look.pose == "sleep" then
 		-- Asleep in a chair: sat (thighs forward, shins down), arms folded over his middle, chin
 		-- on his chest, rising and falling slowly as he snores.

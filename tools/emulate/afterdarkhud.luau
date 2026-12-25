@@ -30,7 +30,7 @@ for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink", "
 	r.Name = n
 	r.Parent = remotes
 end
-for _, n in { "Town", "Kart", "LevelPicture", "StoryRace", "AfterDark", "AfterDarkRace" } do
+for _, n in { "Town", "Kart", "LevelPicture", "StoryRace", "AfterDark", "AfterDarkRace", "CarOfTheNight" } do
 	local r = Instance.new("RemoteEvent")
 	r.Name = n
 	r.Parent = remotes
@@ -135,6 +135,24 @@ elseif show == "rwon" or show == "ragain" or show == "rfun" or show == "rlost" o
 	emu.require(client.AfterDarkRace)._card(e)
 elseif show == "nova" then
 	emu.require(client.Popups.AfterDark).nova(ctx, function() end)
+elseif show == "cotn" or show == "cotn0" or show == "cotnwon" or show == "cotnstop" then
+	-- Car of the Night: its card (cotn with tonight's cars, cotn0 with none yet) and the winner's
+	-- card (cotnwon; cotnstop on the fifth win, with SHOWSTOPPER).
+	local Popup = emu.require(client.Popups.CarOfTheNight)
+	player.UserId = 7
+	if show == "cotn" then
+		Popup.card(ctx, { rows = {
+			{ 3, "SpeedyMcSpeedface", "kaze", "#e53935", 4 },
+			{ 7, "kbergy", "kaze", "#1e88e5", 2 },
+			{ 9, "Rosa", "kaze", "#ffb020", 2 },
+			{ 11, "NightRider_2009", "kaze", "#8e24aa", 0 },
+			{ 12, "Ola", "kaze", "#43a047", 0 },
+		} }, if process.env.VOTED then 9 else nil)
+	elseif show == "cotn0" then
+		Popup.card(ctx, { rows = {} })
+	else
+		Popup.won(ctx, { coins = 1500, xp = 100, gems = 50, wins = if show == "cotnstop" then 5 else 1, stopper = show == "cotnstop", model = "kaze", color = "#1e88e5" }, function() end)
+	end
 elseif show == "flyer" or show == "flyert" then
 	local face = Instance.new("Frame")
 	face.Size = UDim2.fromOffset(300, 400)
