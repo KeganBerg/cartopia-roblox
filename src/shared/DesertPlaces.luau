@@ -226,6 +226,9 @@ local function lookoutPieces(): { Piece }
 	-- The name board on the front rail.
 	local name = box(out, "LookoutName", "Block", 0, U + 5.4, S / 2 - 0.7, 12, 2.4, 0.4, "#3b2416", "Wood", { lod = "near", text = "EAGLE MESA", tc = "#f3d27a", font = "LuckiestGuy", frameEnds = false })
 	name.ry = math.pi -- (read from out front, +z)
+	for _, sx in { -1, 1 } do
+		box(out, "LookoutNamePost", "Block", sx * 5, U + 2.1, S / 2 - 0.7, 0.4, 4.4, 0.4, "#3b2416", "Wood", { lod = "near" })
+	end
 	return out
 end
 
@@ -276,7 +279,7 @@ local function digPieces(): { Piece }
 		box(out, "DinoEye", "Ball", -10.6, 1.2, s * 0.85, 0.7, 0.7, 0.2, "#3b2a1e", "SmoothPlastic", { lod = "fine" })
 	end
 	for k = 0, 4 do
-		box(out, "DinoTooth", "Block", -12.6 + k * 0.5, 0.55, 0.75, 0.15, 0.4, 0.1, "#fff8e6", "SmoothPlastic", { lod = "fine" })
+		box(out, "DinoTooth", "Block", -12.6 + k * 0.5, 0.55, 0.95, 0.15, 0.4, 0.1, "#fff8e6", "SmoothPlastic", { lod = "fine" })
 	end
 	-- Legs: thigh bones and feet poking out of the floor.
 	for _, lg in { { -2, 1 }, { -2, -1 }, { 6, 1 }, { 6, -1 } } do
@@ -290,8 +293,11 @@ local function digPieces(): { Piece }
 	post(out, "DigBucket", -4, -0.1, 5.5, 1.3, 1.2, "#e0a43a", "SmoothPlastic", { lod = "near" })
 	box(out, "KneelPad", "Block", 0, -0.05, 4.8, 1.6, 0.2, 1, "#3a6d8a", "Fabric", { lod = "fine" })
 	-- The sieve on its legs and a wheelbarrow beside the grid.
-	box(out, "Sieve", "Block", GW / 2 + 5, 2.8, -3, 3.2, 0.4, 2.4, "#7a5d43", "Wood", { lod = "near", rz = 0.12 })
-	box(out, "SieveMesh", "Block", GW / 2 + 5, 2.95, -3, 2.8, 0.05, 2, "#8a8a8a", "Metal", { lod = "fine", rz = 0.12 })
+	for _, e in { -1, 1 } do
+		box(out, "Sieve", "Block", GW / 2 + 5, 2.8, -3 + e * 1.08, 3.2, 0.4, 0.25, "#7a5d43", "Wood", { lod = "near", rz = 0.12 })
+		box(out, "SieveEnd", "Block", GW / 2 + 5 + e * 1.47 * math.cos(0.12), 2.8 + e * 1.47 * math.sin(0.12), -3, 0.25, 0.4, 1.9, "#7a5d43", "Wood", { lod = "near", rz = 0.12 })
+	end
+	box(out, "SieveMesh", "Block", GW / 2 + 5, 2.75, -3, 2.7, 0.05, 1.95, "#8a8a8a", "Metal", { lod = "fine", rz = 0.12 })
 	for _, a in { -1, 1 } do
 		for _, b in { -1, 1 } do
 			span(out, "SieveLeg", "Block", { GW / 2 + 5 + a * 1.4, 2.6 + a * 0.18, -3 + b * 1 }, { GW / 2 + 5 + a * 1.6, -0.6, -3 + b * 1.2 }, 0.25, 0.25, "#5a4030", "Wood", { lod = "near" })
@@ -341,7 +347,7 @@ local function digPieces(): { Piece }
 	box(out, "WorkLampGlass", "Block", GW / 2 + 0.2, 8.0, -GD / 2 + 0.31, 1.3, 0.9, 0.05, "#fff3c8", "Neon", { lod = "fine", rx = 0.5 })
 	-- The sign at the way in from the road.
 	for _, s in { -1, 1 } do
-		post(out, "DigSignPost", s * 5, -0.8, GD / 2 + 7, 7.6, 0.6, "#6b5238", "Wood", { lod = "near", solid = true })
+		post(out, "DigSignPost", s * 5, -0.8, GD / 2 + 7 - 0.45, 7.6, 0.6, "#6b5238", "Wood", { lod = "near", solid = true })
 	end
 	local sign = box(out, "DigSign", "Block", 0, 5.4, GD / 2 + 7, 10.8, 2.8, 0.4, "#f3e3c2", "Wood", { lod = "near", text = "BONE RIDGE DIG SITE", tc = "#3b2416", font = "LuckiestGuy", frameEnds = false })
 	sign.ry = math.pi -- (read from the road, +z)
@@ -394,9 +400,9 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 	-- The dark doorway (the room inside is bare and dark), its frame.
 	box(out, "GhostDoorway", "Block", 0, dh / 2, 0.5, door, dh, 0.2, DARK, "SmoothPlastic", { lod = "near" })
 	for _, sx in { -1, 1 } do
-		box(out, "GhostDoorPost", "Block", sx * (door / 2 + 0.25), dh / 2, -0.5, 0.5, dh, 0.4, trim, "Wood", { lod = "near" })
+		box(out, "GhostDoorPost", "Block", sx * (door / 2 + 0.2), dh / 2, -0.5, 0.5, dh, 0.4, trim, "Wood", { lod = "near" })
 	end
-	box(out, "GhostDoorHead", "Block", 0, dh + 0.25, -0.5, door + 1, 0.5, 0.4, trim, "Wood", { lod = "near" })
+	box(out, "GhostDoorHead", "Block", 0, dh + 0.32, -0.5, door + 1, 0.5, 0.4, trim, "Wood", { lod = "near" })
 	-- The windows: dark panes, frames, some boarded over with crossed planks, the bank's barred.
 	for st = 0, storeys - 1 do
 		local wy = 5.6 + st * 11
@@ -420,13 +426,13 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 	-- The roof behind the false front (a hole torn in one side on some), its back edge.
 	local holed = hash(seed, 1, 804) > 0.5
 	if holed then
-		box(out, "GhostRoof", "Block", -W / 4, H + 0.6, D / 2, W / 2, 0.4, D, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
-		box(out, "GhostRoof", "Block", W / 4, H + 0.6, D * 0.75, W / 2, 0.4, D / 2, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
+		box(out, "GhostRoof", "Block", -W / 4 - 0.2, H + 0.6, D / 2, W / 2 + 0.4, 0.4, D, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
+		box(out, "GhostRoof", "Block", W / 4 + 0.2, H + 0.6, D * 0.75, W / 2 + 0.4, 0.4, D / 2, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
 		for k = 0, 2 do
 			box(out, "RoofRafter", "Block", W / 4 - 3 + k * 3, H + 0.2, D * 0.3, 0.4, 0.5, D * 0.55, "#4f4338", "Wood", { lod = "near" })
 		end
 	else
-		box(out, "GhostRoof", "Block", 0, H + 0.6, D / 2, W, 0.4, D, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
+		box(out, "GhostRoof", "Block", 0, H + 0.6, D / 2, W + 0.8, 0.4, D, "#5f5246", "WoodPlanks", { lod = "both", rx = -0.06 })
 	end
 	-- Its name board on the false front: faded, one or two hanging askew.
 	local askew = hash(seed, 2, 804) > 0.6
@@ -446,7 +452,7 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 			post(out, "GhostPorchPost", sx * (W / 2 - 0.6), 0.8, -PD + 0.2, 9.4, 0.6, trim, "Wood", { lod = "near" })
 		end
 	end
-	local roof = box(out, "GhostPorchRoof", "Block", 0, 10.4, -PD / 2, W, 0.4, PD + 0.6, "#6a5c4e", "CorrugatedPlate", { lod = "both", rx = 0.08 })
+	local roof = box(out, "GhostPorchRoof", "Block", 0, 10.4, -PD / 2 - 0.5, W + 0.6, 0.4, PD, "#6a5c4e", "CorrugatedPlate", { lod = "both", rx = 0.08 })
 	if sag then
 		roof.rz = 0.07
 	end
@@ -523,12 +529,13 @@ local function churchPieces(): { Piece }
 		end
 	end
 	box(out, "BelfryRoof", "Block", 0, H + 15.6, 2.6, 5.8, 0.5, 5.8, "#5c4a3c", "WoodPlanks", { lod = "both" })
-	post(out, "Bell", 0, H + 12, 2.6, 2, 1.8, "#8a6a2a", "Metal", { lod = "near" })
+	post(out, "Bell", 0, H + 11.8, 2.6, 2, 1.8, "#8a6a2a", "Metal", { lod = "near" })
+	box(out, "BellHanger", "Block", 0, H + 14.6, 2.6, 0.3, 1.7, 0.3, "#3a3a3a", "Metal", { lod = "fine" })
 	for k = 0, 2 do
 		box(out, "Spire", "Block", 0, H + 16.6 + k * 1.6, 2.6, 4.2 - k * 1.3, 1.6, 4.2 - k * 1.3, "#5c4a3c", "WoodPlanks", { lod = "both" })
 	end
-	box(out, "Cross", "Block", 0, H + 23.4, 2.6, 0.4, 3.6, 0.4, "#3b2f26", "Wood", { lod = "near" })
-	box(out, "Cross", "Block", 0, H + 24.2, 2.6, 2, 0.4, 0.4, "#3b2f26", "Wood", { lod = "near" })
+	box(out, "Cross", "Block", 0, H + 22.4, 2.6, 0.4, 3.6, 0.4, "#3b2f26", "Wood", { lod = "near" })
+	box(out, "Cross", "Block", 0, H + 23.2, 2.6, 2, 0.4, 0.4, "#3b2f26", "Wood", { lod = "near" })
 	-- Steps up to the door, a fence round the yard with gaps, three graves.
 	for k = 0, 1 do
 		box(out, "ChurchStep", "Block", 0, 0.3 + k * 0.4, -1.4 - (1 - k) * 1.2, 6, 0.8 + k * 0.8 - k * 0.4, 1.2, trim, "WoodPlanks", { lod = "near", solid = true })

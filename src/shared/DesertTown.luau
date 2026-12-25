@@ -1018,6 +1018,21 @@ end
 
 -- One road's paint, its points first..last; where another road (others) joins or crosses it, its
 -- edge lines stop short so the other road's mouth stays open, and its middle line too.
+-- Where the railway crosses the desert's roads (shared/DesertSites' level crossings), found once.
+local crossings: { { number } }? = nil
+function Town.railCrossings(): { { number } }
+	if not crossings then
+		local list = {}
+		for _, p in shared("DesertSites").RAIL do
+			if Landscape.road(p[1], p[2]) < Landscape.SHOULDER + 2 then
+				table.insert(list, { p[1], p[2] })
+			end
+		end
+		crossings = list
+	end
+	return crossings :: { { number } }
+end
+
 local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last: number, others: { { { number } } })
 	local i0 = first
 	while i0 < last do
@@ -1041,6 +1056,12 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local gx, gz = (p[1] + q[1]) / 2 + nx * off, (p[2] + q[2]) / 2 + nz * off
 					if #others > 0 and nearestOf(others, gx, gz) < clear then
 						return
+					end
+					-- (None over the railway's level crossings: its planks are there.)
+					for _, c in Town.railCrossings() do
+						if (gx - c[1]) ^ 2 + (gz - c[2]) ^ 2 < 64 then
+							return
+						end
 					end
 					local wx, wz = gx - ox, gz - oz
 					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy

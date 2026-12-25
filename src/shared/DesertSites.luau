@@ -105,7 +105,7 @@ local function bridgePieces(): { Piece }
 		box(out, "BridgeGirder", "Block", sx * (W / 2 - 5), T - 4.5, 0, 1.4, 5, L - 4, RUST_DARK, "Metal", { lod = "both" })
 		box(out, "BridgeFlange", "Block", sx * (W / 2 - 5), T - 7.1, 0, 3, 0.4, L - 4, RUST_DARK, "Metal", { lod = "near" })
 	end
-	for z = -L / 2 + 6, L / 2 - 6, 8 do
+	for z = -L / 2 + 14, L / 2 - 14, 8 do
 		box(out, "BridgeFloorBeam", "Block", 0, T - 3.6, z, W - 10, 1.2, 1, RUST_DARK, "Metal", { lod = "near" })
 	end
 	-- The through truss each side: top chord, posts, diagonals, the portals' slanted end posts.
@@ -139,6 +139,9 @@ local function bridgePieces(): { Piece }
 		end
 		-- A guard rail along the kerb inside the truss.
 		box(out, "BridgeRail", "Block", sx * (W / 2 - 1.2), T + 2.2, 0, 0.4, 0.6, L - 2, "#b9b2a6", "Metal", { lod = "near" })
+		for z = -L / 2 + 4, L / 2 - 4, 8 do
+			box(out, "RailPost", "Block", sx * (W / 2 - 1.2), T + 1.35, z, 0.35, 1.1, 0.35, "#b9b2a6", "Metal", { lod = "fine" })
+		end
 	end
 	-- Lateral struts across the top, and the portals' bracing with their names.
 	for k = 1, panels - 1 do
@@ -155,9 +158,9 @@ local function bridgePieces(): { Piece }
 		if e > 0 then
 			p.ry = math.pi -- (its words face the drivers coming from this end)
 		end
-		box(out, "BridgeNameBar", "Block", 0, T + H - 1.05, z - e * 0.7, 18.6, 0.5, 0.5, RUST_DARK, "Metal", { lod = "near" })
+		box(out, "BridgeNameBar", "Block", 0, T + H - 1.05, z - e * 0.7, W + 0.4, 0.5, 0.5, RUST_DARK, "Metal", { lod = "near" })
 		-- The abutment: a concrete block in the gorge's lip, wing walls out along its edge.
-		box(out, "Abutment", "Block", 0, T - 6, e * (L / 2 - 6), W + 2, 12, 12, CONCRETE, "Concrete", { lod = "both", solid = true })
+		box(out, "Abutment", "Block", 0, T - 6.1, e * (L / 2 - 5.9), W + 2, 12, 12, CONCRETE, "Concrete", { lod = "both", solid = true })
 		for _, sx in { -1, 1 } do
 			box(out, "WingWall", "Block", sx * (W / 2 + 1.5), T - 2, e * (L / 2 - 3), 3, 5, 18, CONCRETE, "Concrete", { lod = "near", solid = true })
 		end
@@ -254,10 +257,14 @@ local function railSpots(out: { Spot })
 				end
 				if crossing then
 					-- The level crossing's planks between and beside the rails, flush with the road.
-					local cx, cz = loc((p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
 					local y = (ty0 + ty1) / 2
-					local plank = box(list, "CrossingPlank", "Block", cx, y - 0.3, cz, GAUGE + 4, 0.6, len + 0.2, "#7a6650", "WoodPlanks", { lod = "near" })
-					plank.ry = math.atan2(dx, dz) - yaw
+					-- (Three strips: between the rails and outside each, the rails' heads just proud.)
+					local ux, uz = dz / len, -dx / len
+					for _, off in { { 0, GAUGE - 1 }, { -(GAUGE / 2 + 1.25), 1.5 }, { GAUGE / 2 + 1.25, 1.5 } } do
+						local px, pz = loc((p[1] + q[1]) / 2 + ux * off[1], (p[2] + q[2]) / 2 + uz * off[1])
+						local plank = box(list, "CrossingPlank", "Block", px, y - 0.36, pz, off[2], 0.6, len + 0.2, "#7a6650", "WoodPlanks", { lod = "near" })
+						plank.ry = math.atan2(dx, dz) - yaw
+					end
 				elseif not on then
 					local cx, cz = loc((p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
 					local y = (ty0 + ty1) / 2
@@ -389,7 +396,7 @@ end
 local function tender(out: { Piece }, z0: number, y0: number)
 	box(out, "TenderFrame", "Block", 0, y0 + 2.4, z0 + 6, 6, 1, 12, IRON_DARK, "Metal", { lod = "both", solid = true })
 	box(out, "TenderTank", "Block", 0, y0 + 5.8, z0 + 6, 7, 5.8, 11.6, "#4a2a20", "Metal", { lod = "both", solid = true })
-	box(out, "TenderCoal", "Block", 0, y0 + 8.8, z0 + 7.5, 6.2, 0.6, 7, "#1b1918", "Slate", { lod = "near" })
+	box(out, "TenderCoal", "Block", 0, y0 + 9.0, z0 + 7.5, 6.2, 0.6, 7, "#1b1918", "Slate", { lod = "near" })
 	box(out, "TenderLip", "Block", 0, y0 + 8.9, z0 + 6, 7.2, 0.4, 11.8, IRON_DARK, "Metal", { lod = "near" })
 	for _, s in { -1, 1 } do
 		for _, wz in { z0 + 2.5, z0 + 4.8, z0 + 7.2, z0 + 9.5 } do
@@ -467,7 +474,12 @@ local function minePieces(): { Piece }
 	local WOOD, WOOD_DARK, WOOD_OLD = "#6f5640", "#4c3a2a", "#8a7256"
 	local ROCK = "#9a5a3a"
 	-- The black mouth running into the hill.
-	box(out, "MineMouth", "Block", 0, 5.6, 7, 9.6, 11.2, 18, "#0b0908", "SmoothPlastic", { lod = "both" })
+	-- (Hollow, so the rails and the buffer stop show going in: dark walls, roof and back.)
+	box(out, "MineMouth", "Block", 0, 5.6, 16.2, 9.6, 11.2, 0.4, "#0b0908", "SmoothPlastic", { lod = "both" })
+	for _, sx in { -1, 1 } do
+		box(out, "MineMouthSide", "Block", sx * 4.6, 5.6, 7, 0.4, 11.2, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
+	end
+	box(out, "MineMouthRoof", "Block", 0, 11, 7, 9.6, 0.4, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
 	-- Three timber sets, each two posts, a cap and knee braces; plank lagging over and between.
 	for k, z in { -1, -5.5, -10 } do
 		local c = if k == 3 then WOOD else WOOD_DARK
