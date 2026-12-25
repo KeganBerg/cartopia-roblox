@@ -1280,6 +1280,13 @@ local function unstrap()
 	if run.crates then
 		run.crates:Destroy()
 		run.crates = nil
+		-- (The car you see is client/CarDrive's copy, workspace.DrivenCar, which picks up parts
+		-- added to the car but not ones taken off: the copied crates go too.)
+		local shown = workspace:FindFirstChild("DrivenCar")
+		local copied = shown and shown:FindFirstChild("SupplyCrates", true)
+		if copied then
+			copied:Destroy()
+		end
 	end
 end
 
