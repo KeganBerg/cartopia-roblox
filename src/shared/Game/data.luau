@@ -2884,6 +2884,22 @@ ____exports.CARS = {
         colors = {"#eceff1", "#00e5ff", "#212121"}
     },
     {
+        id = "sunscale",
+        name = "Sunscale",
+        body = "sunscale",
+        price = 750000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 151,
+        grip = 123,
+        weight = 18,
+        skill = "nitro",
+        likes = {"glasstower", "club", "diner"},
+        colors = {"#e8a917", "#1a1208", "#ff7a1a"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",
