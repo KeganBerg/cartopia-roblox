@@ -5373,7 +5373,19 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "finish race"
 			end
 			local i = live:spotOf(player.UserId, arg.kind)
-			if not i then
+			if not i and arg.i == nil then
+				-- (No spot named: the first FOR LEASE one of that kind.)
+				local BizSpots = require(ReplicatedStorage.Shared:WaitForChild("BizSpots")) :: any
+				for k = 1, #BizSpots.list(arg.kind) do
+					if live:spotInfo(arg.kind, k) == nil then
+						i = k
+						break
+					end
+				end
+				if not i then
+					return nil, "taken"
+				end
+			elseif not i then
 				if type(arg.i) ~= "number" or live:spotInfo(arg.kind, arg.i) ~= nil then
 					return nil, "taken"
 				end

@@ -209,6 +209,11 @@ local function hoop(parent: Instance, cf: CFrame, kind: any, signY: number?): { 
 	gui.Size = UDim2.fromScale(10, 3.4)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 150
+	if kind.id ~= "cart" then
+		-- (A cafe's hoop stands under its shopfront's awning: drawn over it, and only near.)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 90
+	end
 	gui.Parent = anchor
 	local function line(text: string, y: number, h: number, colour: Color3, font: Enum.Font)
 		local l = Instance.new("TextLabel")
@@ -338,7 +343,7 @@ local function buildCart(pl: Place, info: Info?)
 	local pieces = {}
 	local winter = false
 	pcall(function()
-		winter = (require(Shared:WaitForChild("Catalog")) :: any).SEASON == "winter"
+		winter = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any).SEASON == "winter"
 	end)
 	Vendors.cart(pieces, "hotdog", 0, 0, 0, 0, winter, nil, own)
 	for _, p in pieces do
@@ -846,11 +851,18 @@ end
 Business.stars = stars
 
 -- The panel's words and slots for the shift as it is now.
+local lastShift: any = nil -- (the shift as last painted: its tally for the "Shift over!" toast)
 local function paintShift()
 	local v = Business.mine()
 	local sh = v.shift
 	if not sh then
 		if onShift then
+			-- However it ended (the X, or walking away), say what it made.
+			local last = lastShift
+			lastShift = nil
+			if last and (last.served or 0) > 0 and ctxRef then
+				ctxRef.toast(`Shift over! {last.served} served, 💰 {commas(last.earned or 0)}`)
+			end
 			onShift = nil
 			picks = {}
 			orderKey = ""
@@ -863,6 +875,7 @@ local function paintShift()
 	if not kind then
 		return
 	end
+	lastShift = { served = sh.served, earned = sh.earned }
 	if onShift ~= sh.kind then
 		dropUi()
 		onShift = sh.kind
@@ -943,8 +956,8 @@ end
 
 function Business.close()
 	local res = Business.ask("close")
-	if res.ok and type(res.data) == "table" and ctxRef and (res.data.served or 0) > 0 then
-		ctxRef.toast(`Shift over! {res.data.served} served, 💰 {commas(res.data.earned or 0)}`)
+	if res.ok and type(res.data) == "table" and lastShift then
+		lastShift = { served = res.data.served, earned = res.data.earned }
 	end
 	paintShift()
 end
