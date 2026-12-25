@@ -63,6 +63,11 @@ local Dragway = if roblox
 local Derby = if roblox
 	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Derby")) :: any
 	else (require :: any)("../shared/Derby")
+-- Sparkplug Customs, the build-your-own car workshop, in the spare cell off the hub's +x, +z
+-- corner (Roblox only: built from parts; its layout is plain numbers).
+local Sparkplug = if roblox
+	then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sparkplug")) :: any
+	else (require :: any)("../shared/Sparkplug")
 -- The Hub Circuit in the spare cell off the hub's -x, +z corner (Roblox only: built from parts;
 -- its layout is plain numbers).
 local HubCircuit = if roblox
@@ -338,7 +343,8 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			continue
 		end
 		-- (And Scrapyard Bowl's, shared/Derby, in the -x, -z one.)
-		local cellHoles = if c[1] == 1 and c[2] == -1 then Dragway.holes() elseif c[1] == -1 and c[2] == -1 then Derby.holes() else {}
+		-- (And Sparkplug Customs', shared/Sparkplug, in the +x, +z one.)
+		local cellHoles = if c[1] == 1 and c[2] == -1 then Dragway.holes() elseif c[1] == -1 and c[2] == -1 then Derby.holes() elseif c[1] == 1 and c[2] == 1 then Sparkplug.holes() else {}
 		fillMinus(ground, cx - verge, cx + verge, cz - verge, cz + verge, cellHoles)
 	end
 	-- Round the hub's square, between its four spokes.
@@ -471,6 +477,13 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 				-- (And its +z kerb where the Hub Circuit's way in leaves it, shared/HubCircuit.)
 				if alongX and at == HubCircuit.ROAD_LINE then
 					gaps = HubCircuit.kerbGaps()
+				end
+				-- (And the same kerb where Sparkplug Customs' apron meets it, shared/Sparkplug.)
+				if alongX and at == Sparkplug.ROAD_LINE then
+					gaps = table.clone(gaps or {})
+					for _, g in Sparkplug.kerbGaps() do
+						table.insert(gaps, g)
+					end
 				end
 				for q = 0, pieces - 1 do
 					road(a + (b - a) * q / pieces, a + (b - a) * (q + 1) / pieces, at, alongX, gaps)
@@ -619,6 +632,11 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- are run by server/Derby).
 	if roblox then
 		Derby.build(root)
+	end
+	-- Sparkplug Customs in the spare land off the hub's +x, +z corner (shared/Sparkplug; its
+	-- builder is client/Workshop, its sales server/Workshop).
+	if roblox then
+		Sparkplug.build(root)
 	end
 	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit; its Grand
 	-- Prix grid is run by server/HubEvents).

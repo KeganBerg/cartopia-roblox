@@ -31,6 +31,7 @@ local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
 local Derby = shared("Derby")
+local Sparkplug = shared("Sparkplug")
 local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
 local TrackLab = shared("TrackLab")
@@ -162,6 +163,8 @@ Places.LIST = {
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
 	-- Scrapyard Bowl, the demolition derby off the hub's -x, -z corner (shared/Derby): the same.
 	{ id = "derby", name = Derby.NAME, sub = "Demolition derby: drive onto the glowing pad to join", icon = "💥", x = Derby.CX, z = Derby.CZ, warp = true, pin = false },
+	-- Sparkplug Customs, the build-your-own car workshop off the hub's +x, +z corner (shared/Sparkplug): the same.
+	{ id = "sparkplug", name = Sparkplug.NAME, sub = "Build your own car: drive onto a lift and press G", icon = "🔧", x = Sparkplug.CX, z = Sparkplug.CZ, warp = true, pin = false },
 	-- The Track Lab, the workshop in the Hub Circuit's infield beside the pits where players build
 	-- their own race tracks (shared/TrackLab): first, as it's inside the circuit's cell.
 	{ id = "tracklab", name = TrackLab.NAME, sub = "Build your own race track at the blueprint table", icon = "🛠️", x = TrackLab.CX, z = TrackLab.CZ, warp = true, pin = false },
@@ -347,6 +350,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	derby = function(x, z, m)
 		return Derby.covers(x, z, m)
 	end,
+	sparkplug = function(x, z, m)
+		return Sparkplug.covers(x, z, m)
+	end,
 	tracklab = function(x, z, m)
 		return TrackLab.inside(x, z, m)
 	end,
@@ -519,6 +525,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 	elseif id == "derby" then
 		-- On the drive in from the ring road, facing the pits: drive on onto the glowing pad.
 		return Derby.warpSpot()
+	elseif id == "sparkplug" then
+		-- On the apron, facing the middle bay: drive on onto its lift.
+		return Sparkplug.warpSpot()
 	elseif id == "tracklab" then
 		-- On the paddock in front of its forecourt, nose to the door: park and walk in.
 		return TrackLab.arrive()

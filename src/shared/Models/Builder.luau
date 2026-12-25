@@ -1032,6 +1032,20 @@ local function template(name: string): Model?
 	return model
 end
 
+-- Drops a model's kept template, so its next build reads its parts again (a Sparkplug Customs
+-- build refitted under the same name, shared/CustomCars). Its mods and panels go too.
+function Builder.forget(name: string)
+	templates[name] = nil
+	boxed[name] = nil
+	local prefix = `:{name}:`
+	for k in templates do
+		if string.find(k, prefix, 1, true) then
+			templates[k] = nil
+		end
+	end
+	modPacks[name] = nil
+end
+
 -- A new copy of a model, centred on its lot at the origin. paint recolours a car's body.
 function Builder.build(name: string, paint: Color3?): Model?
 	local t = template(name)

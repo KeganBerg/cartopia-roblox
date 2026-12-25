@@ -58,6 +58,9 @@ Generous.apply()
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
+-- Sparkplug Customs builds (shared/CustomCars): data.carDef knows each "cw:<n>" car before any town loads.
+-- (Not a local: this chunk is at Luau's 200-local limit.)
+;(require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any).install(require(Game.data), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
 
 -- Millisecond clock, so day keys, seasons and events match the web game to the second.
 local function now(): number
@@ -1804,6 +1807,8 @@ local function joinPlayer(player: Player)
 	end
 	showBoosts(player)
 	local newPlayer = data == nil
+	-- (Their Sparkplug Customs builds first, so those cars draw as the town opens.)
+	pcall((require(ReplicatedStorage.Shared.CustomCars) :: any).fromSave, data, true)
 	local opened, openErr = pcall(towns.open, towns, player.UserId, data)
 	if not opened then
 		-- Their save couldn't be opened: let the lock go without writing anything (their save stays
@@ -2789,6 +2794,7 @@ local function visitAway(player: Player, userId: number): (any?, string?)
 			if evict then
 				clearAway(i)
 			end
+			pcall((require(ReplicatedStorage.Shared.CustomCars) :: any).fromSave, save, true)
 			local okOpen, err = pcall(towns.open, towns, userId, save)
 			if not okOpen then
 				warn(`[Cartopia] away town {userId}: {err}`)
@@ -5235,6 +5241,159 @@ do
 					push(player, true)
 				end
 				return ok
+			end,
+		})
+	end
+	-- Sparkplug Customs, build your own car (server/Workshop; rules and Kegan's prices in
+	-- shared/Workshop): parts paid for out of the town, the built car into its garage like any car,
+	-- carrying its build (CustomCars draws it from that the moment the town opens).
+	do
+		local Sparkplug = require(ReplicatedStorage.Shared:WaitForChild("Sparkplug")) :: any
+		local gameStore = require(Game.store).useGame
+		local function after(userId: number, changed: boolean)
+			if changed then
+				saveId(userId)
+			end
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+		end
+		-- Changes the town (fn calls setState itself and returns its answer, nil for no change).
+		local function withTown(userId: number, fn: (s: any) -> any): any
+			if not towns:isOpen(userId) then
+				return nil
+			end
+			local ok, got = pcall(towns._with, towns, userId, fn)
+			if not ok then
+				warn(`[Cartopia] workshop: {got}`)
+				return nil
+			end
+			after(userId, got ~= nil)
+			return got
+		end
+		local function now(): number
+			return DateTime.now().UnixTimestampMillis
+		end
+		require(script.Workshop).roblox(remotes, {
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId)
+			end,
+			level = function(userId: number): number
+				return tonumber(towns:save(userId).level) or 1
+			end,
+			spend = function(userId: number, coins: number, what: string): boolean
+				if coins <= 0 then
+					return true
+				end
+				return withTown(userId, function(s: any): any
+					if (s.coins or 0) < coins then
+						s.showNeed("coins", coins - (s.coins or 0), what)
+						return nil
+					end
+					gameStore.setState({ coins = s.coins - coins, updatedAt = now() })
+					return true
+				end) == true
+			end,
+			spendGems = function(userId: number, gems: number, what: string): boolean
+				return withTown(userId, function(s: any): any
+					if (s.bucks or 0) < gems then
+						s.showNeed("bucks", gems - (s.bucks or 0), what)
+						return nil
+					end
+					gameStore.setState({ bucks = s.bucks - gems, updatedAt = now() })
+					return true
+				end) == true
+			end,
+			-- (Paid, then the store or the garage failed: it all goes back.)
+			refund = function(userId: number, coins: number, gems: number)
+				withTown(userId, function(s: any): any
+					gameStore.setState({ coins = (s.coins or 0) + coins, bucks = (s.bucks or 0) + gems, updatedAt = now() })
+					return true
+				end)
+			end,
+			addCar = function(userId: number, model: string, color: string, build: any): string?
+				local data = require(Game.data) :: any
+				return withTown(userId, function(s: any): any
+					local cars = table.clone(s.cars or {})
+					local uid = "s" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = model, color = color, build = build, upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					gameStore.setState({ cars = cars, updatedAt = now() })
+					s.toast(`🚗 New car: {data.carDef(model).name}!`)
+					return uid
+				end)
+			end,
+			setBuild = function(userId: number, uid: string, build: any): boolean
+				return withTown(userId, function(s: any): any
+					local cars = table.clone(s.cars or {})
+					for i, c in cars do
+						if c.uid == uid then
+							local n = table.clone(c)
+							n.build = build
+							n.color = build.color or n.color
+							cars[i] = n
+							gameStore.setState({ cars = cars, updatedAt = now() })
+							return true
+						end
+					end
+					return nil
+				end) == true
+			end,
+			-- Scrapping: as the garage's SELL takes a car out (off its building, the showcase and the
+			-- race slot), without the coins. Never their last car.
+			dropCar = function(userId: number, uid: string): boolean
+				return withTown(userId, function(s: any): any
+					local cars = {}
+					local found = false
+					for _, c in s.cars or {} do
+						if c.uid == uid then
+							found = true
+						else
+							table.insert(cars, c)
+						end
+					end
+					if not found or #cars < 1 then
+						return nil
+					end
+					local buildings = {}
+					for _, b in s.buildings or {} do
+						if b.car == uid then
+							local n = table.clone(b)
+							n.car = nil
+							table.insert(buildings, n)
+						else
+							table.insert(buildings, b)
+						end
+					end
+					local showcase = {}
+					for _, u in s.showcase or {} do
+						if u ~= uid then
+							table.insert(showcase, u)
+						end
+					end
+					-- (__obj: so the cleared keys clear, as the web's spreads do.)
+					local js = require(Game:WaitForChild("__js")) :: any
+					local race = if s.raceCar == uid then nil else s.raceCar
+					gameStore.setState(js.__obj(nil, "cars", cars, "buildings", buildings, "showcase", showcase, "selectedCar", nil, "raceCar", race, "updatedAt", now()))
+					return true
+				end) == true
+			end,
+			cars = function(userId: number): { any }
+				if not towns:isOpen(userId) then
+					return {}
+				end
+				return towns:save(userId).cars or {}
+			end,
+			near = function(userId: number): boolean
+				local player = Players:GetPlayerByUserId(userId)
+				local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				return root ~= nil and Sparkplug.near(root.Position.X, root.Position.Z)
+			end,
+			changed = function(userId: number)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
 			end,
 		})
 	end

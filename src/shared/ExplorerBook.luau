@@ -112,6 +112,7 @@ ExplorerBook.PAGES = {
 	place("motorrow", "Motor Row", "🚗", "Car shops on the road west out of the Hub"),
 	place("dragway", "The Dragway", "🏁", "A drag strip off the Hub's north-east corner"),
 	place("derby", "Scrapyard Bowl", "💥", "A demolition derby past Motor Row"),
+	place("sparkplug", "Sparkplug Customs", "🔧", "A car workshop past the Hub's Car Meet lot"),
 	place("hubcircuit", "The Hub Circuit", "🏁", "A race track off the Hub's south-west corner"),
 	place("tracklab", "Track Lab", "🛠️", "A workshop by the Hub Circuit's pits"),
 	place("raceway", "Cartopia Raceway", "🏟️", "A walled stadium in downtown Meridian"),
