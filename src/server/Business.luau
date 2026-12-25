@@ -880,7 +880,7 @@ function Server.view(self: Server, userId: number): any
 	if run then
 		local i = self:spotOf(userId, run.kind)
 		local depot, drop = BizSpots.depot(), i and BizSpots.drop(run.kind, i)
-		out.run = { kind = run.kind, loaded = run.loaded ~= nil, depot = depot and depot.key, drop = drop and drop.key }
+		out.run = { kind = run.kind, loaded = run.loaded ~= nil, depot = depot and depot.key, drop = drop and drop.key, spot = i }
 	end
 	local sh = self.shifts[userId]
 	if sh then

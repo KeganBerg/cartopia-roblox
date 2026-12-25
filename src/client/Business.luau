@@ -793,7 +793,9 @@ local function stopGrill()
 		return
 	end
 	grill = nil
-	local ok = Rules.grillDone(os.clock() - g.t0)
+	local held = os.clock() - g.t0
+	local ok = Rules.grillDone(held)
+	local early = held / Rules.GRILL_TIME < Rules.GRILL_GREEN[1]
 	grillOk = ok
 	-- Into its slot, done or not (off the green it still goes out, without the tip).
 	for k, want in g.order do
@@ -804,7 +806,7 @@ local function stopGrill()
 	end
 	pcall(if ok then Sfx.click else Sfx.error)
 	if ui then
-		floatText(if ok then "Perfect patty!" else "Overcooked!", if ok then "#9cff8a" else "#ffb26b")
+		floatText(if ok then "Perfect patty!" elseif early then "Undercooked!" else "Overcooked!", if ok then "#9cff8a" else "#ffb26b")
 	end
 	drawOrder(g.kind, g.order)
 end
@@ -908,13 +910,21 @@ drawRestock = function(kind: any, own: any)
 		Ui.text({ Name = "Run", Text = if v.run.loaded then "📦  Drive the stock back!" else "🚚  Drive to Market St Supply!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = box })
 		return
 	end
-	Ui.text({ Name = "Out", Text = if (own.stock or 0) <= 0 then "Out of stock!" else "Running low on stock!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ff8a80"), Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 30), Parent = box })
-	local runS = Ui.button({ Name = "SupplyRun", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -8, 0, 34), Size = UDim2.fromOffset(210, 48), Parent = box }, "green", function()
+	-- (The two buttons share the row left of the close button, clear of it by the tiles' gap.)
+	local TW, gap = 84, 10
+	local n = #kind.items
+	local half = (n * TW + (n - 1) * gap + gap + 150) / 2
+	local spanL, spanR = -half, half - 56 - gap
+	local bw = math.min(210, (spanR - spanL - 12) / 2)
+	local mid = (spanL + spanR) / 2
+	local ts = if bw < 200 then 20 else 22
+	Ui.text({ Name = "Out", Text = if (own.stock or 0) <= 0 then "Out of stock!" else "Running low on stock!", TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, TextColor3 = Color3.fromHex("#ff8a80"), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, mid, 0, 0), Size = UDim2.new(0, spanR - spanL, 0, 30), Parent = box })
+	local runS = Ui.button({ Name = "SupplyRun", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, mid - 6, 0, 34), Size = UDim2.fromOffset(bw, 48), Parent = box }, "green", function()
 		task.spawn(Business.restock, kind.id, "run")
-	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#1d6b22"), text = "🚚 SUPPLY RUN", textSize = 22, textStroke = 2.5, textStrokeColor = Color3.fromHex("#0f2a12") })
-	local delS = Ui.button({ Name = "Deliver", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, 8, 0, 34), Size = UDim2.fromOffset(210, 48), Parent = box }, "menu", function()
+	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#1d6b22"), text = "🚚 SUPPLY RUN", textSize = ts, textStroke = 2.5, textStrokeColor = Color3.fromHex("#0f2a12") })
+	local delS = Ui.button({ Name = "Deliver", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, mid + 6, 0, 34), Size = UDim2.fromOffset(bw, 48), Parent = box }, "menu", function()
 		task.spawn(Business.restock, kind.id, "deliver")
-	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00"), text = `DELIVER 💰 {commas(Rules.deliverCost(kind))}`, textSize = 22, textStroke = 2.5, textStrokeColor = Color3.fromHex("#5a3300") })
+	end, { radius = 16, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#9a5a00"), text = `DELIVER 💰 {commas(Rules.deliverCost(kind))}`, textSize = ts, textStroke = 2.5, textStrokeColor = Color3.fromHex("#5a3300") })
 	local _ = runS
 	local _d = delS
 end
@@ -1117,8 +1127,8 @@ function Business.restock(kind: string, how: string)
 		pcall(Sfx.error)
 		return
 	end
+	-- (No toast: the panel's order row says it at once, where a toast would cover the bubbles.)
 	pcall(Sfx.equip)
-	ctxRef.toast(if how == "deliver" then `🚚 Delivery on its way! There in {Rules.DELIVER_TIME} seconds` else "🚚 Drive to Market St Supply: follow the purple line")
 end
 
 type Run = { key: string, card: Frame?, text: TextLabel?, crates: Model?, held: number?, asking: boolean }
@@ -1182,6 +1192,34 @@ end
 -- Food crates strapped to your car's roof while it carries the load (only you see them).
 local CRATE = { Color3.fromHex("#a8743f"), Color3.fromHex("#93622f") }
 local PRODUCE = { "#e74c3c", "#f39c12", "#7bc043", "#f1c40f" }
+-- The car the player drives and a part of it to measure from. Cars ride inside the character
+-- (character.Car, "Driving" attribute), so Humanoid.SeatPart is nil while driving.
+local function drivenCar(): (Model?, BasePart?)
+	local character = player.Character
+	if not character then
+		return nil, nil
+	end
+	local car = character:FindFirstChild("Car")
+	if car and car:IsA("Model") then
+		local body = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart", true)
+		if body then
+			return car, body
+		end
+	end
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	if seat then
+		return seat:FindFirstAncestorOfClass("Model"), seat
+	end
+	if player:GetAttribute("Driving") == true then
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			return nil, root
+		end
+	end
+	return nil, nil
+end
+
 local function strapCrates(car: Model)
 	if run.crates then
 		return
@@ -1193,8 +1231,8 @@ local function strapCrates(car: Model)
 	local turn = if size.X > size.Z then CFrame.Angles(0, math.pi / 2, 0) else CFrame.new()
 	local base = cf * CFrame.new(0, size.Y / 2 + 0.05, 0) * turn
 	local anchor: BasePart? = nil
-	local seat = (player.Character and player.Character:FindFirstChildOfClass("Humanoid") :: Humanoid?)
-	local root = seat and seat.SeatPart and (seat.SeatPart :: BasePart).AssemblyRootPart
+	local _, body = drivenCar()
+	local root = body and body.AssemblyRootPart
 	local function piece(name: string, sz: Vector3, at: CFrame, colour: Color3, mat: Enum.Material?)
 		local p = Instance.new("Part")
 		p.Name = name
@@ -1384,7 +1422,8 @@ local function runTick()
 	end
 	local Jobs = require(Shared:WaitForChild("Jobs")) :: any
 	local stopKey = if r.loaded then r.drop else r.depot
-	local st = stopKey and Jobs.stop(stopKey)
+	-- (The drop is the shop's own kerb, made by BizSpots when the taxi stops have none.)
+	local st = if r.loaded then (r.spot and BizSpots.drop(r.kind, r.spot)) else (stopKey and Jobs.stop(stopKey))
 	if not st then
 		return
 	end
@@ -1412,11 +1451,15 @@ local function runTick()
 			})
 		end
 	end
-	runCard(if r.loaded then `Drive back to {name}` else "Drive to Market St Supply")
+	-- (At the counter the shift panel already says where to go, and the card would sit over the
+	-- customers' order bubbles: it shows once the panel's away.)
+	if ui and ui.frame.Visible then
+		dropCard()
+	else
+		runCard(if r.loaded then `Drive back to {name}` else "Drive to Market St Supply")
+	end
 	-- Stopped at the kerb in a car: load or unload.
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	local seat = hum and hum.SeatPart
-	local car = seat and seat:FindFirstAncestorOfClass("Model")
+	local car, seat = drivenCar()
 	if r.loaded and car then
 		strapCrates(car)
 	elseif not r.loaded then
@@ -1639,6 +1682,10 @@ function Business.start(ctx: any, on: { menu: (kind: string?) -> () })
 			if not ok then
 				warn("[Business] " .. tostring(err))
 			end
+		end
+		-- (Driving off mid-shift: the panel steps aside so it doesn't cover the road.)
+		if ui then
+			ui.frame.Visible = player:GetAttribute("Driving") ~= true
 		end
 		local ok, err = pcall(runTick)
 		if not ok then

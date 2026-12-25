@@ -54,6 +54,7 @@ local CASES = {
 	grill = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4 }) }, shift = { kind = "diner", waiting = 2, order = { "burger", "salad" }, served = 5, earned = 1250 } }, picks = { "burger" } },
 	low = { view = { owned = { cart = shop({ stock = 4 }) }, shift = { kind = "cart", waiting = 0, served = 12, earned = 900 } } },
 	out = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
+	dinerlow = { view = { owned = { diner = shop({ name = "GRILL AND CHILL", color = 4, stock = 3 }) }, shift = { kind = "diner", waiting = 0, served = 37, earned = 7400 } } },
 	due = { view = { owned = { cafe = shop({ name = "Bean There", color = 6, stock = 0, due = 60 }) }, shift = { kind = "cafe", waiting = 0, served = 40, earned = 5200 } } },
 	runcard = { run = "Drive back to KBERGY'S DOGS", view = { owned = { cart = shop() } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },

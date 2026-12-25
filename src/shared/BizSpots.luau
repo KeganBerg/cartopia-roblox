@@ -195,6 +195,70 @@ end
 BizSpots.LOAD_REACH = 24 -- studs from the kerb spot the car must stop to load or unload
 
 local DROPS: { [string]: any } = {}
+-- A kerb stop right outside a shop the taxi stops leave out (by a crossing, on an outer street):
+-- the street its door is on, the kerb in front of the door, kept back from the crossing a little.
+-- Same shape as a Jobs stop, so the GPS line and the load check treat it alike.
+BizSpots.CROSS_BACK = 24
+function BizSpots.kerb(s: Spot): any
+	local Jobs = shared("Jobs")
+	local CityStreets = shared("CityStreets")
+	local d = CityStreets.MERIDIAN
+	local lx, lz = CityStreets.toLocal(d, s.x, s.z)
+	local function nearest(list: { number }, v: number): number
+		local best, bi = math.huge, 1
+		for i, l in list do
+			if math.abs(l - v) < best then
+				best, bi = math.abs(l - v), i
+			end
+		end
+		return bi
+	end
+	local xi, zj = nearest(d.xs, lx), nearest(d.zs, lz)
+	-- (Both streets by the shop: the kerb nearer its door wins, so a corner shop gets the street
+	-- its door faces.)
+	local ox, oz = -math.sin(s.yaw), -math.cos(s.yaw)
+	local doorX, doorZ = s.x + ox * Jobs.OUT, s.z + oz * Jobs.OUT
+	local best, kx, kz = math.huge, 0, 0
+	for _, alongZ in { true, false } do
+		local line = if alongZ then d.xs[xi] else d.zs[zj]
+		local sAt = if alongZ then lz else lx
+		local cross = if alongZ then d.zs[zj] else d.xs[xi]
+		if math.abs(sAt - cross) < BizSpots.CROSS_BACK then
+			sAt = cross + (if sAt >= cross then 1 else -1) * BizSpots.CROSS_BACK
+		end
+		local along = if alongZ then "z" else "x"
+		local side = if (if alongZ then lx else lz) >= line then 1 else -1
+		local half = CityStreets.halfAt(d, along, line, sAt)
+		local ax, az
+		if alongZ then
+			ax, az = line + side * (half - Jobs.KERB_IN), sAt
+		else
+			ax, az = sAt, line + side * (half - Jobs.KERB_IN)
+		end
+		local wx, wz = CityStreets.toWorld(d, ax, az)
+		local dd = (wx - doorX) ^ 2 + (wz - doorZ) ^ 2
+		if dd < best then
+			best, kx, kz = dd, ax, az
+		end
+	end
+	local cx, cz = CityStreets.toWorld(d, kx, kz)
+	return {
+		key = s.key,
+		name = s.shop and s.shop.name or "",
+		kind = s.shop and s.shop.kind or "",
+		city = "meridian",
+		x = s.x + ox * Jobs.OUT,
+		y = s.y,
+		z = s.z + oz * Jobs.OUT,
+		yaw = math.atan2(ox, oz),
+		cx = cx,
+		cy = d.y,
+		cz = cz,
+		lx = kx,
+		lz = kz,
+	}
+end
+
 function BizSpots.drop(kind: string, i: number): any
 	local s = BizSpots.get(kind, i)
 	if not s then
@@ -205,18 +269,7 @@ function BizSpots.drop(kind: string, i: number): any
 		return DROPS[key]
 	end
 	local Jobs = shared("Jobs")
-	local st = Jobs.stop(s.key)
-	if not st then
-		local bd = math.huge
-		for _, o in Jobs.stops() do
-			if o.city == "meridian" then
-				local d = (o.cx - s.x) ^ 2 + (o.cz - s.z) ^ 2
-				if d < bd then
-					st, bd = o, d
-				end
-			end
-		end
-	end
+	local st = Jobs.stop(s.key) or BizSpots.kerb(s)
 	DROPS[key] = st
 	return st
 end
