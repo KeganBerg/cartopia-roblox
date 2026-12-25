@@ -76,6 +76,16 @@ local function ground(x: number, z: number, room: number): Ground?
 end
 Cover.ground = ground
 
+-- The open places that read bare from the road (the airfield, the plantation, the Buggy Dunes and the
+-- reef's shore): more plants round them. Play-test, 2026-12-24.
+local function openPlace(x: number, z: number): boolean
+	if Island.airstrip(x, z) < 90 or Island.plantation(x, z) < 70 or Island.inDunes(x, z, 60) then
+		return true
+	end
+	local ru, rv = Island.frameLocal(Island.REEF_FRAME, x, z)
+	return math.abs(ru) < 170 and rv > 60 and rv < 160
+end
+
 -- The coast's palms (shared/IslandCoast) by 40-stud square, for what lies under them and to keep the
 -- plants off their trunks.
 local PALM_SQ = 40
@@ -390,6 +400,25 @@ function Cover.cell(ix: number, iz: number): Out
 				shell(out, g, s)
 			elseif k % 4 == 0 and offPalms(g.x, g.z, 3) then
 				driftwood(out, g, s)
+			end
+		end
+	end
+	-- 8. Round the open places: more flowers, leafy rosettes and heliconias on their grass.
+	if openPlace(x0 + C / 2, z0 + C / 2) then
+		for k = 171, 178 do
+			local g = spot(k, 1)
+			if g and (g.mat == "Grass" or g.mat == "LeafyGrass") then
+				if k % 3 == 0 then
+					rosette(out, g, seed * 5 + k)
+				else
+					flowers(out, g, seed * 7 + k)
+				end
+			end
+		end
+		for k = 181, 182 do
+			local g = spot(k, 2)
+			if g and (g.mat == "Grass" or g.mat == "LeafyGrass") and offPalms(g.x, g.z, 3) then
+				heliconia(out, g, seed + k)
 			end
 		end
 	end
