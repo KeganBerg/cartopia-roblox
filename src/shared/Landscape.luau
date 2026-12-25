@@ -1095,6 +1095,127 @@ do
 end
 Landscape.PARK_TRACK_HALF = 6
 
+-- Grimsworth Manor, the haunted mansion (shared/Mansion builds it): a level pad cut into the top
+-- of the big hill in the west hills, a rounded square half studs across each way (its corners
+-- rounded to corner) at y, easing into the slopes round it over `ease`; and a winding gravel
+-- carriage drive up the hill's east face from the Country Loop to its gate, in hairpins so it
+-- never climbs steeper than about 1 in 10 (cars driven as avatars climb it: server/Drive).
+local MANOR = { x = -4290, z = 2420, y = 150, half = 112, corner = 34, ease = 70 }
+Landscape.MANOR = MANOR
+Landscape.DRIVE_HALF = 7 -- the drive is 14 studs across (gravel), with a 3-stud grass verge
+local DRIVE_BED = 10 -- land this close to the drive's middle lies at its level
+do
+	-- (It leaves the loop's middle line, found by walking east from the first bend.)
+	local sx = -4000
+	while sx < -3800 and (Landscape.road(sx, 2560)) > 1 do
+		sx += 1
+	end
+	local gate = MANOR.x + MANOR.half -- the pad's east edge (the gate stands just inside it)
+	-- Straight lines between hairpins (each a half circle of radius TURN round its middle).
+	local TURN = 40
+	local legs: { { number } } = {
+		{ sx, 2560 },
+		{ -3975, 2560 },
+		{ -3990, 2545 },
+		{ -3990, 2200 },
+		"turn" :: any,
+		{ -4070, 2200 },
+		{ -4070, 2690 },
+		"turn" :: any,
+		{ -4150, 2690 },
+		{ -4150, 2440 },
+		{ -4170, 2420 },
+		{ gate, 2420 },
+	}
+	local pts: { { number } } = {}
+	for i, p in legs do
+		if p == ("turn" :: any) then
+			-- A hairpin from the point before to the point after (both on the circle).
+			local a, b = legs[i - 1] :: any, legs[i + 1] :: any
+			local cx, cz = (a[1] + b[1]) / 2, a[2]
+			local dir = if a[2] < 2400 then -1 else 1 -- round the bottom (south) or the top (north)
+			for k = 1, 11 do
+				local t = math.pi * k / 12
+				table.insert(pts, { cx + (a[1] - cx) * math.cos(t), cz + dir * TURN * math.sin(t) })
+			end
+		else
+			table.insert(pts, { p[1], p[2] })
+		end
+	end
+	-- Its top: level off the loop, an even climb, level again by the gate.
+	local along = { 0 }
+	for i = 2, #pts do
+		along[i] = along[i - 1] + math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
+	end
+	local len = along[#along]
+	local _, top0 = Landscape.road(sx, 2560)
+	local y0 = top0 or ROAD0
+	for i, p in pts do
+		-- (Level for its first and last stretch; an even climb between, about 1 in 10.)
+		local f = math.clamp((along[i] - 25) / (len - 60), 0, 1)
+		p[3] = y0 + (MANOR.y - y0) * f
+	end
+	MANOR.drive = pts
+	MANOR.driveLen = len
+	MANOR.gate = { x = gate, z = 2420 }
+end
+
+-- How far (x, z) is outside the manor's pad (0 on it; huge well away).
+function Landscape.manorPad(x: number, z: number): number
+	local M = MANOR
+	local dx, dz = math.abs(x - M.x), math.abs(z - M.z)
+	local reach = M.half + M.ease + 40
+	if dx > reach or dz > reach then
+		return math.huge
+	end
+	local inner = M.half - M.corner
+	local qx, qz = math.max(0, dx - inner), math.max(0, dz - inner)
+	return math.max(0, math.sqrt(qx * qx + qz * qz) - M.corner)
+end
+
+-- The manor's drive near (x, z): how far its middle is (huge far away) and its top there, the
+-- tops of the stretches round it blended by nearness (so the bank between two hairpin legs runs
+-- smoothly from one's level to the other's, not in a step).
+function Landscape.manorDrive(x: number, z: number): (number, number?)
+	if x > -3740 or x < -4350 or z < 1990 or z > 2900 then
+		return math.huge, nil
+	end
+	local pts = MANOR.drive
+	-- The nearest stretch, and the nearest one that isn't next to it along the drive (the hairpin
+	-- leg beside it); between them the tops run evenly from one's bed to the other's.
+	local d1, i1, top1 = math.huge, 0, 0
+	local near: { { number } } = {}
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local len2 = dx * dx + dz * dz
+		local t = if len2 > 0 then math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / len2, 0, 1) else 0
+		local px, pz = a[1] + dx * t - x, a[2] + dz * t - z
+		local d = math.sqrt(px * px + pz * pz)
+		local top = a[3] + (b[3] - a[3]) * t
+		near[i] = { d, top, px, pz }
+		if d < d1 then
+			d1, i1, top1 = d, i, top
+		end
+	end
+	if d1 > 140 then
+		return d1, nil
+	end
+	local d2, top2 = math.huge, top1
+	local n1 = near[i1]
+	for i, q in near do
+		-- (Only a leg on the far side: between the two, not out past the nearer one.)
+		if math.abs(i - i1) > 3 and q[1] < d2 and q[3] * n1[3] + q[4] * n1[4] < 0 then
+			d2, top2 = q[1], q[2]
+		end
+	end
+	local e1, e2 = math.max(0, d1 - DRIVE_BED), math.max(0, d2 - DRIVE_BED)
+	if d2 > 140 or e1 + e2 <= 0 then
+		return d1, top1
+	end
+	return d1, (top1 * e2 + top2 * e1) / (e1 + e2)
+end
+
 -- The Storm Center (storm chasing, 2026-12-25: shared/Storms, shared/StormCenter builds it): a level
 -- lot beside the Farm Loop's east side, just south of where the east gorge road meets it, at the
 -- road's own height so its drive runs straight off the verge. A frame like a farm's: (ax, az) along
@@ -1212,6 +1333,19 @@ function Landscape.sample(x: number, z: number): Sample
 		local pd = math.sqrt(pdx * pdx + pdz * pdz) - pk.r
 		if pd < pk.ease then
 			h = lerp(pk.y, h, smooth(0, pk.ease, pd))
+		end
+	end
+	-- Grimsworth Manor's level pad on its hilltop, and its carriage drive up the hill (cut into the
+	-- slope, banked between the hairpins).
+	local mp = Landscape.manorPad(x, z)
+	if mp < MANOR.ease then
+		h = lerp(MANOR.y, h, smooth(0, MANOR.ease, mp))
+	end
+	local md, mtop = Landscape.manorDrive(x, z)
+	if mtop then
+		local blend = math.min(30 + math.abs(h - mtop) * 1.2, 125)
+		if md < DRIVE_BED + blend then
+			h = lerp(mtop, h, smooth(DRIVE_BED, DRIVE_BED + blend, md))
 		end
 	end
 	-- The shipwreck cove on the lake's east shore (Landscape.coveCut): a sandy beach under a cliff.
@@ -1563,6 +1697,10 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		-- (The theme park's old track: bare earth, grass creeping in at its edges.)
 		return "Ground"
 	end
+	if (Landscape.manorDrive(x, z)) < Landscape.DRIVE_HALF then
+		-- (Grimsworth Manor's gravel drive, kept clear in winter: it shows the way up.)
+		return "Slate"
+	end
 	if Landscape.cityDistance(x, z) <= 0 then
 		return "Pavement"
 	end
@@ -1650,6 +1788,10 @@ end
 -- Whether (x, z) is in a clearing, or within margin studs of one.
 function Landscape.clearing(x: number, z: number, margin: number?): boolean
 	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF + (margin or 0) then
+		return true
+	end
+	-- (Grimsworth Manor's pad and its drive, verges and all.)
+	if Landscape.manorPad(x, z) < 4 + (margin or 0) or (Landscape.manorDrive(x, z)) < Landscape.DRIVE_HALF + 4 + (margin or 0) then
 		return true
 	end
 	for _, c in Landscape.CLEARINGS do
