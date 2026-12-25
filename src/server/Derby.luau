@@ -74,6 +74,7 @@ type Car = {
 	speed: number,
 	health: number,
 	hurt: { front: number, rear: number, left: number, right: number },
+	dents: { { number } }?,
 	lastBy: string?,
 	lastAt: number,
 	lastHit: number, -- the damage it did in its last hit (two wrecked at once: the bigger hit wins)
@@ -158,6 +159,7 @@ local function sync(c: Car)
 	g:SetAttribute("Rear", math.floor(c.hurt.rear * 100) / 100)
 	g:SetAttribute("Left", math.floor(c.hurt.left * 100) / 100)
 	g:SetAttribute("Right", math.floor(c.hurt.right * 100) / 100)
+	g:SetAttribute("Dents", Rules.encodeDents(c.dents or {}))
 	g:SetAttribute("Wrecks", c.wrecks)
 	g:SetAttribute("Out", c.out ~= nil)
 end
@@ -189,6 +191,7 @@ local function newCar(id: string, spec: any, player: Player?): Car
 		speed = 0,
 		health = 100,
 		hurt = { front = 0, rear = 0, left = 0, right = 0 },
+		dents = {},
 		lastBy = nil,
 		lastAt = -math.huge,
 		lastHit = 0,
@@ -633,12 +636,17 @@ local function collide(a: Car, b: Car, t: number)
 	if da <= 0 and db <= 0 then
 		return
 	end
-	local function take(c: Car, by: Car, d: number, zone: string)
+	-- Where on each car the hit landed (its own frame), for the dents.
+	local ax, az = Rules.spot(a.x, a.z, math.sin(a.yaw), math.cos(a.yaw), Server.HL, Server.HW, hit.px, hit.pz)
+	local bx, bz = Rules.spot(b.x, b.z, math.sin(b.yaw), math.cos(b.yaw), Server.HL, Server.HW, hit.px, hit.pz)
+	local function take(c: Car, by: Car, d: number, zone: string, lx: number, lz: number)
 		if d <= 0 then
 			return
 		end
 		c.health -= d
 		hurtSide(c, zone, d)
+		c.dents = c.dents or {}
+		Rules.addDent(c.dents, lx, lz, d)
 		c.quietFrom = t
 		if alive(by) then
 			c.lastBy = by.id
@@ -648,11 +656,11 @@ local function collide(a: Car, b: Car, t: number)
 			by.quietFrom = t
 		end
 	end
-	take(a, b, da, za)
-	take(b, a, db, zb)
+	take(a, b, da, za, ax, az)
+	take(b, a, db, zb, bx, bz)
 	sync(a)
 	sync(b)
-	event:FireAllClients({ op = "hit", a = a.id, b = b.id, za = za, zb = zb, da = math.floor(da), db = math.floor(db), ca = a.color, cb = b.color, x = hit.px, z = hit.pz })
+	event:FireAllClients({ op = "hit", a = a.id, b = b.id, za = za, zb = zb, da = math.floor(da), db = math.floor(db), ca = a.color, cb = b.color, x = hit.px, z = hit.pz, ua = ax, va = az, ub = bx, vb = bz })
 	for _, c in { a, b } do
 		if alive(c) and c.health <= 0 then
 			wreck(c, t)

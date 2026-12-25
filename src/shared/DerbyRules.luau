@@ -44,6 +44,89 @@ function Rules.zone(x: number, z: number, fx: number, fz: number, hl: number, hw
 	return if across >= 0 then "right" else "left"
 end
 
+-- ── Where on the car a hit lands ───────────────────────────────────────────────────────────────
+-- In the car's own frame (client/DerbyCars builds it this way): +z is the nose, +x the left side.
+-- The point's put on the car's outline (a hit point can be a little inside the box).
+function Rules.spot(x: number, z: number, fx: number, fz: number, hl: number, hw: number, px: number, pz: number): (number, number)
+	local dx, dz = px - x, pz - z
+	local along = dx * fx + dz * fz
+	local across = dx * fz - dz * fx
+	local lx, lz = -across, along
+	local k = math.max(math.abs(lx) / hw, math.abs(lz) / hl, 1e-6)
+	return lx / k, lz / k
+end
+
+Rules.DENTS = 12 -- the most dents a car keeps (then a new hit deepens the nearest)
+Rules.DENT_JOIN = 2.5 -- studs: a hit this close to a dent deepens it instead of making a new one
+Rules.DENT_REACH = 3.6 -- studs: how far round a dent the body's pushed in
+
+-- Adds a hit of `dmg` health at (lx, lz) to a car's dents: { { x, z, amt } }, amt 0..1.
+function Rules.addDent(dents: { { number } }, lx: number, lz: number, dmg: number)
+	local amt = math.clamp(dmg / 28, 0.08, 1)
+	local best, bestD = nil, math.huge
+	for _, d in dents do
+		local dist = math.sqrt((d[1] - lx) ^ 2 + (d[2] - lz) ^ 2)
+		if dist < bestD then
+			best, bestD = d, dist
+		end
+	end
+	if best and (bestD <= Rules.DENT_JOIN or #dents >= Rules.DENTS) then
+		local w = best[3] / (best[3] + amt)
+		if bestD <= Rules.DENT_JOIN then
+			best[1] = best[1] * w + lx * (1 - w)
+			best[2] = best[2] * w + lz * (1 - w)
+		end
+		best[3] = math.min(1, best[3] + amt)
+		return
+	end
+	table.insert(dents, { lx, lz, amt })
+end
+
+-- Dents to an attribute and back: "x,z,amt;x,z,amt".
+function Rules.encodeDents(dents: { { number } }): string
+	local parts = {}
+	for _, d in dents do
+		table.insert(parts, string.format("%.1f,%.1f,%.2f", d[1], d[2], d[3]))
+	end
+	return table.concat(parts, ";")
+end
+
+function Rules.decodeDents(s: any): { { number } }
+	local out = {}
+	if type(s) ~= "string" then
+		return out
+	end
+	for x, z, a in string.gmatch(s, "([%-%d.]+),([%-%d.]+),([%-%d.]+)") do
+		local nx, nz, na = tonumber(x), tonumber(z), tonumber(a)
+		if nx and nz and na then
+			table.insert(out, { nx, nz, math.clamp(na, 0, 1) })
+		end
+	end
+	return out
+end
+
+-- How pushed in a piece of body is (0..1) from the dents near it: the piece's footprint seen from
+-- above is the box x0..x1, z0..z1. Also says where along the piece the dents are (-1..1 of the
+-- piece's long side), so it can lean in on that end.
+function Rules.dentAt(dents: { { number } }, x0: number, x1: number, z0: number, z1: number): (number, number)
+	local hurt, wsum, lean = 0, 0, 0
+	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+	local alongZ = (z1 - z0) >= (x1 - x0)
+	local half = math.max(0.5, if alongZ then (z1 - z0) / 2 else (x1 - x0) / 2)
+	for _, d in dents do
+		local ex = math.max(x0 - d[1], 0, d[1] - x1)
+		local ez = math.max(z0 - d[2], 0, d[2] - z1)
+		local dist = math.sqrt(ex * ex + ez * ez)
+		local f = d[3] * math.clamp(1 - dist / Rules.DENT_REACH, 0, 1)
+		if f > 0 then
+			hurt = 1 - (1 - hurt) * (1 - f)
+			wsum += f
+			lean += f * math.clamp(((if alongZ then d[2] - cz else d[1] - cx)) / half, -1, 1)
+		end
+	end
+	return hurt, if wsum > 0 then lean / wsum else 0
+end
+
 -- The damage one hit does to a car hit in `zone` at closing speed `closing`.
 function Rules.damage(closing: number, zone: string): number
 	if closing <= Rules.NUDGE or closing > Rules.FAST then

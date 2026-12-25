@@ -444,7 +444,7 @@ function DerbyCars.build(spec: { id: string, kind: string, color: string, number
 		fine = false,
 		drawn = {},
 		fx = {},
-		state = { health = 100, front = 0, rear = 0, left = 0, right = 0 },
+		state = { health = 100, front = 0, rear = 0, left = 0, right = 0, dents = {} },
 		seed = hashOf(spec.id),
 		spin = 0,
 		smears = {},
@@ -463,6 +463,40 @@ local function zoneHurt(car: Car, d: Def): number
 		v = math.max(v, s[z] or 0)
 	end
 	return v
+end
+
+-- A piece's footprint seen from above (in the car's frame): x0, x1, z0, z1.
+local function footprint(d: Def): (number, number, number, number)
+	local p, h = d.cf.Position, d.size / 2
+	local r, u, b = d.cf.RightVector, d.cf.UpVector, -d.cf.LookVector
+	local ex = math.abs(r.X) * h.X + math.abs(u.X) * h.Y + math.abs(b.X) * h.Z
+	local ez = math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(b.Z) * h.Z
+	return p.X - ex, p.X + ex, p.Z - ez, p.Z + ez
+end
+
+-- How hurt a piece is where it is: from the dents near it (the hits land where they land), with a
+-- little of its side's overall damage. Also where along the piece the dents are (-1..1).
+local function localHurt(car: Car, d: Def): (number, number)
+	local dents = (car.state :: any).dents
+	if not dents or #dents == 0 then
+		return zoneHurt(car, d), 0
+	end
+	local x0, x1, z0, z1 = footprint(d)
+	local hurt, lean = Rules.dentAt(dents, x0, x1, z0, z1)
+	-- (Hits land at bumper height: the roof and what's on it only feel the big ones, the hood and
+	-- trunk tops less than the sides.)
+	if d.cf.Position.Y > BELT + 1 then
+		hurt *= 0.35
+	elseif d.normal and math.abs((d.normal :: Vector3).Y) > 0.5 then
+		hurt *= 0.6
+	end
+	return math.max(hurt, zoneHurt(car, d) * 0.08), lean
+end
+
+-- Turns a dent point from the server's box onto this car's outline.
+local function onOutline(x: number, z: number): (number, number)
+	local k = math.max(math.abs(x) / DerbyCars.HW, math.abs(z) / DerbyCars.HL, 1e-6)
+	return x / k, z / k
 end
 
 -- A small piece stuck on a panel (a scratch, a chip, a crease, mud, a smear), welded to it so it
@@ -517,7 +551,38 @@ local function markPanel(car: Car, i: number, hurt: number, stage: number)
 	local rnd = rngFor(car.seed + i * 97 + stage * 13)
 	local face, a, b = faceOf(d)
 	local top = math.abs((d.normal :: Vector3).Y) > 0.5
+	-- Near the dents when there are some (the scrapes are where the hits were), else anywhere.
+	local focus: { number }? = nil
+	local dents = (car.state :: any).dents
+	if dents and #dents > 0 then
+		local x0, x1, z0, z1 = footprint(d)
+		local best, bestF = nil, 0
+		for _, dn in dents do
+			local ex = math.max(x0 - dn[1], 0, dn[1] - x1)
+			local ez = math.max(z0 - dn[2], 0, dn[2] - z1)
+			local f = dn[3] * (1 - math.sqrt(ex * ex + ez * ez) / Rules.DENT_REACH)
+			if f > bestF then
+				best, bestF = dn, f
+			end
+		end
+		if best then
+			local lp = d.cf:PointToObjectSpace(Vector3.new(best[1], SILL + 1.3, best[2]))
+			local n = d.normal :: Vector3
+			if top then
+				focus = { lp.X / a + 0.5, lp.Z / b + 0.5 }
+			elseif math.abs(n.X) > 0.5 then
+				focus = { lp.Z / a + 0.5, lp.Y / b + 0.5 }
+			else
+				focus = { lp.X / a + 0.5, lp.Y / b + 0.5 }
+			end
+		end
+	end
 	local function at(fa: number, fb: number, turn: number): CFrame
+		if focus then
+			local f = focus :: { number }
+			fa = math.clamp(f[1] + (fa - 0.5) * math.min(1, 3.2 / a), 0.05, 0.95)
+			fb = math.clamp(f[2] + (fb - 0.5) * math.min(1, 2.4 / b), 0.05, 0.95)
+		end
 		if top then
 			return face * CFrame.new((fa - 0.5) * a * 0.85, 0, (fb - 0.5) * b * 0.85) * CFrame.Angles(0, turn, 0)
 		end
@@ -634,6 +699,131 @@ local function emitter(car: Car, key: string, at: Vector3, colour: Color3, textu
 	car.fx[key] = a
 end
 
+-- The paint panel nearest a point on the car's outline (in the car's frame), and where on its
+-- outside face that point is: a CFrame on the face (x out of the panel) for marks to sit at.
+-- (Which way is out of a side or end face, along the face's own x.)
+local function outward(d: Def): number
+	local n = d.normal :: Vector3
+	return if math.abs(n.X) > 0.5 then math.sign(n.X) else -math.sign(n.Z)
+end
+local HIT_Y = SILL + 1.3 -- how high the hits land (bumper and door bottoms)
+local function panelAt(car: Car, x: number, z: number): (number?, CFrame?, boolean?, { number }?)
+	local best, bestD = nil, 1.6
+	for i, d in car.defs do
+		if d.normal and d.role == "paint" and d.cf.Position.Y < BELT + 1 and car.parts[i].Transparency < 1 then
+			local x0, x1, z0, z1 = footprint(d)
+			local dist = math.sqrt(math.max(x0 - x, 0, x - x1) ^ 2 + math.max(z0 - z, 0, z - z1) ^ 2)
+			-- (Side panels beat the hood for a hit at bumper height.)
+			if math.abs((d.normal :: Vector3).Y) > 0.5 then
+				dist += 0.8
+			end
+			if dist < bestD then
+				best, bestD = i, dist
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local d = car.defs[best]
+	local face, a, b = faceOf(d)
+	local p = d.cf:PointToObjectSpace(Vector3.new(x, HIT_Y, z))
+	local top = math.abs((d.normal :: Vector3).Y) > 0.5
+	if top then
+		local cx, cz = math.clamp(p.X, -a / 2 + 0.5, a / 2 - 0.5), math.clamp(p.Z, -b / 2 + 0.5, b / 2 - 0.5)
+		-- (room: how far the marks may run each way and still be on the panel: du lo, hi, dv lo, hi)
+		return best, face * CFrame.new(cx, 0, cz), true, { -b / 2 - cz + 0.15, b / 2 - cz - 0.15, -a / 2 - cx + 0.15, a / 2 - cx - 0.15 }
+	end
+	local along = if math.abs((d.normal :: Vector3).X) > 0.5 then p.Z else p.X
+	local cy, cu = math.clamp(p.Y, -b / 2 + 0.45, b / 2 - 0.45), math.clamp(along, -a / 2 + 0.45, a / 2 - 0.45)
+	return best, face * CFrame.new(0, cy, cu), false, { -a / 2 - cu + 0.15, a / 2 - cu - 0.15, -b / 2 - cy + 0.15, b / 2 - cy - 0.15 }
+end
+
+-- Each dent drawn where its hit landed: a pushed-in hollow (dark below, a bright crease above),
+-- folds running out of it, paint scraped to bare metal round it, and a split in the worst ones.
+-- Drawn again, bigger, as a dent deepens.
+local function dentMarks(car: Car)
+	local c = car :: any
+	c.dentParts = c.dentParts or {}
+	for k, dent in (car.state :: any).dents or {} do
+		local amt = dent[3]
+		local bucket = math.floor(amt * 4)
+		local key = `dent{k}`
+		if car.drawn[key] == bucket then
+			continue
+		end
+		car.drawn[key] = bucket
+		for _, old in c.dentParts[k] or {} do
+			old:Destroy()
+		end
+		local made = {}
+		c.dentParts[k] = made
+		local i, at, top, room = panelAt(car, dent[1], dent[2])
+		if not i or not at or not room then
+			continue
+		end
+		local rm = room :: { number }
+		local on = car.parts[i]
+		local rnd = rngFor(car.seed + k * 211 + bucket)
+		local r = math.min(0.6 + amt * 1.5, (rm[2] - rm[1]) * 0.45, (rm[4] - rm[3]) * 0.6)
+		local function flat(w: number, len: number): Vector3
+			return if top then Vector3.new(w, 0.04, len) else Vector3.new(0.04, w, len)
+		end
+		local function spot(du: number, dv: number, turn: number, lift: number?): CFrame
+			-- du along the face's long way, dv across it (up the side); lift off the face. Kept on
+			-- the panel.
+			local l = lift or 0
+			du, dv = math.clamp(du, rm[1], rm[2]), math.clamp(dv, rm[3], rm[4])
+			if top then
+				return at * CFrame.new(dv, l, du) * CFrame.Angles(0, turn, 0)
+			end
+			return at * CFrame.new(l * outward(car.defs[i]), dv, du) * CFrame.Angles(turn, 0, 0)
+		end
+		-- The hollow: crumpled metal, small plates of the panel's paint each tipped a different way
+		-- (so the light catches them unevenly), darker toward the middle where it's pushed in most.
+		local function plate(w: number, h: number, du: number, dv: number, ta: number, tb: number, colour: Color3)
+			local rel = spot(du, dv, 0, -0.05)
+			local size = if top then Vector3.new(h, 0.12, w) else Vector3.new(0.12, h, w)
+			rel = rel * (if top then CFrame.Angles(ta, 0, tb) else CFrame.Angles(0, ta, tb))
+			table.insert(made, stick(car, on, size, rel, colour, 0))
+		end
+		local ring = 4 + math.floor(amt * 3)
+		for f = 1, ring do
+			local ang = (f / ring) * math.pi * 2 + (rnd() - 0.5) * 0.5
+			local dist = r * (0.45 + rnd() * 0.2)
+			local tip = math.rad(6 + amt * 10)
+			-- (Each plate leans in toward the middle.)
+			local o = if top then 1 else outward(car.defs[i])
+			local ta, tb = math.cos(ang) * tip * o, -math.sin(ang) * tip * o
+			if top then
+				ta, tb = -math.cos(ang) * tip, math.sin(ang) * tip
+			end
+			local shade = if math.sin(ang) > 0.2 then car.paint:Lerp(Color3.new(1, 1, 1), 0.1 + rnd() * 0.08) else car.paint:Lerp(DARK, 0.12 + rnd() * 0.14)
+			plate(r * (0.6 + rnd() * 0.25), r * (0.45 + rnd() * 0.2), math.cos(ang) * dist, math.sin(ang) * dist * 0.75, ta, tb, shade)
+		end
+		plate(r * 0.7, r * 0.5, 0, -r * 0.05, (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.2, car.paint:Lerp(DARK, 0.38))
+		table.insert(made, stick(car, on, flat(0.1, r * 1.3), spot(0, r * 0.55, 0, 0.07), car.paint:Lerp(Color3.new(1, 1, 1), 0.45), 0.25))
+		-- Folds running out of the hollow.
+		for f = 1, 3 + math.floor(amt * 3) do
+			local ang = (f / (3 + math.floor(amt * 3))) * math.pi * 2 + (rnd() - 0.5) * 0.6
+			local len = r * (0.3 + rnd() * 0.3)
+			local du, dv = math.cos(ang) * (r * 0.75 + len / 2), math.sin(ang) * (r * 0.75 + len / 2) * 0.75
+			table.insert(made, stick(car, on, flat(0.07, len), spot(du, dv, if top then ang else -ang, 0.08), car.paint:Lerp(DARK, 0.45), 0.35))
+		end
+		-- Paint scraped off, the way the other car slid.
+		for _ = 1, 2 + math.floor(amt * 4) do
+			table.insert(made, stick(car, on, flat(0.07 + rnd() * 0.05, 0.6 + rnd() * r * 1.1), spot((rnd() - 0.5) * r * 2, (rnd() - 0.5) * r * 1.1, (rnd() - 0.5) * 0.3, 0.09), BARE, 0.05))
+		end
+		for _ = 1, 1 + math.floor(amt * 3) do
+			table.insert(made, stick(car, on, flat(0.18 + rnd() * 0.15, 0.22 + rnd() * 0.25), spot((rnd() - 0.5) * r * 2, (rnd() - 0.5) * r * 1.2, rnd() * 3, 0.1), PRIMER, 0))
+		end
+		-- A split in the metal on the deepest.
+		if amt >= 0.6 then
+			table.insert(made, stick(car, on, flat(0.12, r * 0.8), spot(0, -r * 0.1, (rnd() - 0.5) * 0.5, 0.11), hexc("#15171a"), 0))
+		end
+	end
+end
+
 -- Turns a part about a point (in the car's frame) by `rot`, from its base place.
 local function turned(base: CFrame, hinge: Vector3, rot: CFrame): CFrame
 	return CFrame.new(hinge) * rot * CFrame.new(-hinge) * base
@@ -641,7 +831,13 @@ end
 
 -- Puts the car's looks to its state: { health, front, rear, left, right }. Safe to call again
 -- with the same state (nothing moves twice: every weld is worked out from its base place).
-function DerbyCars.apply(car: Car, state: { health: number, front: number, rear: number, left: number, right: number })
+function DerbyCars.apply(car: Car, state: { health: number, front: number, rear: number, left: number, right: number, dents: { { number } }? })
+	local dents = {}
+	for _, d in state.dents or {} do
+		local x, z = onOutline(d[1], d[2])
+		table.insert(dents, { x, z, d[3] })
+	end
+	state.dents = dents
 	car.state = state
 	local stage = Rules.stage(state.health)
 	local K = KIND[car.kind]
@@ -660,14 +856,26 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 	for i, d in car.defs do
 		local cf = car.base[i]
 		local tag = d.tag
-		local hurt = zoneHurt(car, d)
+		local hurt, lean = localHurt(car, d)
 		local isWheel = tag == "wheel" or tag == "hubcap"
-		-- Dents: panels pushed in against their outside, a little twisted.
-		if d.normal and stage >= 2 and hurt > 0.05 then
+		-- Dents: a panel's pushed in where it was hit, deepest at that end, so one hit on the back
+		-- door leaves the front door straight.
+		if d.normal and hurt > 0.06 then
 			local n = d.normal :: Vector3
-			local depth = math.min(0.38, 0.42 * hurt)
-			local tw = (rnd() - 0.5) * math.rad(7) * hurt
-			cf = cf * CFrame.new(-n * depth) * CFrame.Angles(if math.abs(n.X) > 0.5 then 0 else tw, if math.abs(n.X) > 0.5 then tw else 0, 0)
+			local depth = math.min(0.5, 0.55 * hurt)
+			local x0, x1, z0, z1 = footprint(d)
+			local half = math.max(0.5, math.max(x1 - x0, z1 - z0) / 2)
+			local tilt = depth * 0.5 * lean / half
+			local tw = (rnd() - 0.5) * math.rad(4) * hurt
+			local rot
+			if math.abs(n.X) > 0.5 then
+				rot = CFrame.Angles(tw, -n.X * tilt, 0)
+			elseif math.abs(n.Z) > 0.5 then
+				rot = CFrame.Angles(tw, n.Z * tilt, 0)
+			else
+				rot = CFrame.Angles(0, 0, -tilt) * CFrame.Angles(tw, 0, 0)
+			end
+			cf = cf * CFrame.new(-n * depth * 0.5) * rot
 		end
 		-- The front folding back.
 		if fold > 0 then
@@ -786,18 +994,19 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 				car.fx.Flame = nil
 			end
 		end
+		-- The dents themselves, right where each hit landed.
+		dentMarks(car)
 		-- The marks on each panel, step by step.
 		if stage >= 1 then
 			mud(car)
 		end
 		for i, d in car.defs do
 			if d.normal then
-				local hurt = zoneHurt(car, d)
-				local overall = math.clamp((100 - state.health) / 60, 0, 1)
-				if stage >= 1 and (hurt > 0.02 or overall > 0.3) then
-					markPanel(car, i, math.max(hurt, overall * 0.5), 1)
+				local hurt = localHurt(car, d)
+				if hurt > 0.08 then
+					markPanel(car, i, hurt, 1)
 				end
-				if stage >= 2 and hurt > 0.15 then
+				if hurt > 0.3 then
 					markPanel(car, i, hurt, 2)
 				end
 				if stage >= 4 and d.role == "paint" then
@@ -810,9 +1019,26 @@ function DerbyCars.apply(car: Car, state: { health: number, front: number, rear:
 end
 
 -- The other car's paint smeared where a hit landed: zone, colour (hex).
-function DerbyCars.smear(car: Car, zone: string, colour: string)
+function DerbyCars.smear(car: Car, zone: string, colour: string, x: number?, z: number?)
 	if not car.fine or #car.smears > 10 then
 		return
+	end
+	-- Where the hit landed, when that's known: the other car's paint right there.
+	if x and z then
+		local ox, oz = onOutline(x, z)
+		local i, at, top = panelAt(car, ox, oz)
+		if i and at then
+			local rnd = rngFor(car.seed + #car.smears * 71 + 5)
+			for _ = 1, 3 do
+				local len = 1.2 + rnd() * 1.6
+				local off = CFrame.new(0, (rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.2)
+				local rel = if top then at * CFrame.new((rnd() - 0.5) * 0.7, 0.12, (rnd() - 0.5) * 1.2) * CFrame.Angles(0, (rnd() - 0.5) * 0.4, 0) else at * off * CFrame.new(0.12 * outward(car.defs[i]), 0, 0) * CFrame.Angles((rnd() - 0.5) * 0.4, 0, 0)
+				local size = if top then Vector3.new(0.12 + rnd() * 0.14, 0.04, len) else Vector3.new(0.04, 0.12 + rnd() * 0.14, len)
+				stick(car, car.parts[i], size, rel, Color3.fromHex(colour), 0.2)
+			end
+			table.insert(car.smears, { zone, colour })
+			return
+		end
 	end
 	local list = {}
 	for i, d in car.defs do
@@ -926,12 +1152,12 @@ function DerbyCars.crewPose(id: string): (number?, number?, number?, number?)
 	return a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, a[4] + dy * f, a[5] + (b[5] - a[5]) * f
 end
 
-local function specState(c: Configuration): { health: number, front: number, rear: number, left: number, right: number }
+local function specState(c: Configuration): { health: number, front: number, rear: number, left: number, right: number, dents: { { number } } }
 	local function n(k: string, d: number): number
 		local v = c:GetAttribute(k)
 		return if type(v) == "number" then v else d
 	end
-	return { health = n("Health", 100), front = n("Front", 0), rear = n("Rear", 0), left = n("Left", 0), right = n("Right", 0) }
+	return { health = n("Health", 100), front = n("Front", 0), rear = n("Rear", 0), left = n("Left", 0), right = n("Right", 0), dents = Rules.decodeDents(c:GetAttribute("Dents")) }
 end
 
 -- Where a car in the match is now: its ground CFrame (nose along the look) and speed.
@@ -1031,7 +1257,7 @@ local function step(dt: number)
 		if car and cf then
 			local fine = (cf.Position - eye).Magnitude < fineReach
 			local st = specState(l.spec)
-			local sig = `{math.floor(st.health)}|{math.floor(st.front * 20)}|{math.floor(st.rear * 20)}|{math.floor(st.left * 20)}|{math.floor(st.right * 20)}|{fine}`
+			local sig = `{tostring(l.spec:GetAttribute("Dents") or "")}|{math.floor(st.health)}|{math.floor(st.front * 20)}|{math.floor(st.rear * 20)}|{math.floor(st.left * 20)}|{math.floor(st.right * 20)}|{fine}`
 			if fine ~= car.fine then
 				car.fine = fine
 				if not fine then
@@ -1093,15 +1319,29 @@ function DerbyCars._preview(which: number?): Folder
 	f.Name = "DerbyCarsPreview"
 	f.Parent = workspace
 	local spots = Derby.slots()
+	if which == 3 then
+		-- One car alone by the gate, hit hard on its driver's side back door and its front corner:
+		-- the close-ups (tools/emulate/derby.luau CARS=3, cams dent1..dent4).
+		local x, z = Derby.toWorld(0, 100)
+		local at = Vector3.new(x, Derby.TOP, z)
+		local car = DerbyCars.build({ id = "dent", kind = "sedan", color = "#e53935", number = 7 }, CFrame.lookAt(at, at + Vector3.new(0, 0, -1)), f)
+		car.fine = true
+		local dents = { { 6.1, -3.5, 0.8 }, { 3.6, 13.6, 0.55 }, { -6.1, 9, 0.3 } }
+		DerbyCars.apply(car, { health = 62, front = 0.3, rear = 0, left = 0.6, right = 0.1, dents = dents })
+		DerbyCars.smear(car, "left", "#1e88e5", 6.1, -3.5)
+		DerbyCars.smear(car, "front", "#fdd835", 3.6, 13.6)
+		DerbyCars.settle(car)
+		return f
+	end
 	local looks = {
 		{ kind = "sedan", color = "#e53935", number = 7, health = 100, d = { 0, 0, 0, 0 } },
-		{ kind = "wagon", color = "#8e24aa", number = 13, health = 90, d = { 0.1, 0, 0.3, 0 } },
-		{ kind = "pickup", color = "#fb8c00", number = 31, health = 66, d = { 0.4, 0.2, 0.6, 0.1 } },
-		{ kind = "hatch", color = "#43a047", number = 22, health = 40, d = { 0.8, 0.3, 0.2, 0.7 } },
-		{ kind = "sedan", color = "#1e88e5", number = 44, health = 15, d = { 0.9, 0.5, 0.8, 0.4 } },
-		{ kind = "pickup", color = "#fdd835", number = 58, health = 0, d = { 1, 0.6, 0.9, 0.5 } },
+		{ kind = "wagon", color = "#8e24aa", number = 13, health = 90, d = { 0.1, 0, 0.3, 0 }, dents = { { 6.1, -3, 0.35 } } },
+		{ kind = "pickup", color = "#fb8c00", number = 31, health = 66, d = { 0.4, 0.2, 0.6, 0.1 }, dents = { { 6.1, -4, 0.7 }, { 2, 13.6, 0.4 } } },
+		{ kind = "hatch", color = "#43a047", number = 22, health = 40, d = { 0.8, 0.3, 0.2, 0.7 }, dents = { { 4.5, 13.6, 0.9 }, { -6.1, 6, 0.8 }, { -6.1, -8, 0.5 } } },
+		{ kind = "sedan", color = "#1e88e5", number = 44, health = 15, d = { 0.9, 0.5, 0.8, 0.4 }, dents = { { 0, 13.6, 1 }, { 6.1, 1, 0.9 }, { 6.1, -9, 0.6 }, { -6.1, 3, 0.5 }, { -2, -13.6, 0.6 } } },
+		{ kind = "pickup", color = "#fdd835", number = 58, health = 0, d = { 1, 0.6, 0.9, 0.5 }, dents = { { -3, 13.6, 1 }, { 6.1, 4, 1 }, { 6.1, -5, 0.8 }, { -6.1, -2, 0.7 }, { 3, -13.6, 0.7 } } },
 		{ kind = "wagon", color = "#00acc1", number = 66, health = 100, d = { 0, 0, 0, 0 } },
-		{ kind = "hatch", color = "#ffffff", number = 89, health = 80, d = { 0.2, 0, 0, 0.3 } },
+		{ kind = "hatch", color = "#ffffff", number = 89, health = 80, d = { 0.2, 0, 0, 0.3 }, dents = { { 6.1, 9.5, 0.5 } } },
 	}
 	for i, lk in looks do
 		local s = spots[i]
@@ -1115,10 +1355,10 @@ function DerbyCars._preview(which: number?): Folder
 		end
 		local car = DerbyCars.build({ id = `p{i}`, kind = lk.kind, color = lk.color, number = lk.number }, cf, f)
 		car.fine = true
-		DerbyCars.apply(car, { health = lk.health, front = lk.d[1], rear = lk.d[2], left = lk.d[3], right = lk.d[4] })
-		if lk.health < 90 then
-			DerbyCars.smear(car, "left", "#1e88e5")
-			DerbyCars.smear(car, "front", "#fdd835")
+		local dents = (lk :: any).dents or {}
+		DerbyCars.apply(car, { health = lk.health, front = lk.d[1], rear = lk.d[2], left = lk.d[3], right = lk.d[4], dents = dents })
+		for k, d in dents do
+			DerbyCars.smear(car, "left", if k % 2 == 0 then "#1e88e5" else "#fdd835", d[1], d[2])
 		end
 		DerbyCars.settle(car)
 	end
