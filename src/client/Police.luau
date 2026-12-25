@@ -171,8 +171,9 @@ local function allowed(root: BasePart?): boolean
 	if not root or not Prefs.get().chases or RaceLock.active() then
 		return false
 	end
-	-- (An After Dark drift battle, and a few seconds after: client/AfterDarkBattle.)
-	if me:GetAttribute("AfterDarkBattle") == true then
+	-- (An After Dark drift battle, and a few seconds after: client/AfterDarkBattle; or one of its
+	-- rival races, server/AfterDark.)
+	if me:GetAttribute("AfterDarkBattle") == true or me:GetAttribute("AfterDarkRacing") == true then
 		return false
 	end
 	local leg = me:GetAttribute("QuestLeg")
@@ -1360,6 +1361,29 @@ end
 -- A note from the server for the HUD ("wanted": can't go on duty wanted; "left": off duty, out
 -- of the city). client/Popups/CopHud sets it.
 Police.onNote = nil :: ((string) -> ())?
+
+-- The After Dark meet's dawn raid (client/AfterDarkRaid): still at the meet in your car when the
+-- cops arrive, a one-star chase starts, as if they'd seen a crime (the same stars, cops, escapes
+-- and bounty as any chase; nothing if chases are off in Settings or the police don't reach here).
+-- True if it started.
+function Police.raid(): boolean
+	local root, driving = where()
+	if not root or not driving or not allowed(root) or onDuty() or state.stars > 0 then
+		return false
+	end
+	if not CityStreets.at(root.Position.X, root.Position.Z, Chase.GIVE_UP) then
+		return false
+	end
+	lastCrime = clockNow()
+	setStars(1)
+	return true
+end
+
+-- Whether a chase could start here now (the raid's warnings only show where it could).
+function Police.allowedHere(): boolean
+	local root = where()
+	return root ~= nil and allowed(root) and not onDuty() and CityStreets.at(root.Position.X, root.Position.Z, Chase.GIVE_UP) ~= nil
+end
 
 -- Clears a shown result (client/Popups/Chase showed it).
 function Police.seen()

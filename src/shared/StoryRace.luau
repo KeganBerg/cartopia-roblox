@@ -123,7 +123,9 @@ local function build(o: { [string]: any }): Race
 	local giver = { x = gx, y = gy + 0.4, z = gz, yaw = math.atan2(-rx, -rz), u = gu, v = gv, reach = 30 }
 	-- (Jett's car: in the next lane, a car's width clear of yours in the box.)
 	local carSide = o.carSide or 13
-	local cx, cz = a[1] - rx * carSide + dx * 2, a[2] - rz * carSide + dz * 2
+	-- (o.carAlong: how far ahead of the box's middle it waits; behind it, negative.)
+	local carAlong = o.carAlong or 2
+	local cx, cz = a[1] - rx * carSide + dx * carAlong, a[2] - rz * carSide + dz * carAlong
 	return {
 		id = o.id,
 		quest = o.quest,
@@ -330,6 +332,9 @@ StoryRace.LIST = {
 		loop = { { U[7], V[5] }, { U[7], V[6] }, { U[9], V[6] }, { U[9], V[5] } },
 	}),
 } :: { Race }
+
+-- (shared/AfterDarkRace builds its rival races the same way.)
+StoryRace.build = build
 
 StoryRace.byId = {} :: { [string]: Race }
 for _, r in StoryRace.LIST do

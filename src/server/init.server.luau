@@ -3530,9 +3530,15 @@ do
 		-- A rank's prize (shared/AfterDark.RANKS): the title into the events' record, the aura into
 		-- Lucky Roll's (worn at once), then the gems, and the glow or the paint on the car they're
 		-- driving (else their race car), free, in one go. False (tried again) if any isn't loaded.
+		-- Nova's (shared/AfterDarkRace.NOVA_PRIZE): the Nocturne into their garage too, once the
+		-- game has its model (tools/rollcars), with the title and the gems.
 		prize = function(userId: number, prize: any): boolean
 			local r, ev = (QuestHooks :: any).rolls, (QuestHooks :: any).events
 			if not r or not ev or not towns:isOpen(userId) or not ev:loaded(userId) or not r:has(userId) then
+				return false
+			end
+			local carDef = prize.car and data.carDef(prize.car)
+			if prize.car and not carDef then
 				return false
 			end
 			if prize.aura and (r.records[userId].auras[prize.aura] or 0) <= 0 then
@@ -3553,6 +3559,12 @@ do
 			local paint = prize.paint and (require(ReplicatedStorage.Shared.Story) :: any).paintById(prize.paint)
 			local okPay, err = pcall(towns._with, towns, userId, function(s: any)
 				local change: { [string]: any } = { updatedAt = os.time() * 1000, bucks = (s.bucks or 0) + (prize.gems or 0) }
+				if carDef then
+					local cars = table.clone(s.cars or {})
+					local uid = "c" .. string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 14))
+					table.insert(cars, { uid = uid, model = prize.car, color = (carDef.colors or { "#141a3a" })[1], upgrades = { engine = 0, turbo = 0, tires = 0, weight = 0 } })
+					change.cars = cars
+				end
 				if paint then
 					onTheirCar(userId, s, change, function(n: any): boolean
 						n.color = paint.color

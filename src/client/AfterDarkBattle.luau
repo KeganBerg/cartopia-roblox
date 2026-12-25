@@ -149,6 +149,16 @@ local function buildSign(parent: Instance, spot: any): Frame?
 	-- Neon edges, cyan and pink, as the meet's.
 	plain(parent, "OwlSignNeon", Vector3.new(W + 0.3, 0.18, 0.18), face * CFrame.new(0, LEG + H + 0.05, -0.15), AD.CYAN, Enum.Material.Neon)
 	plain(parent, "OwlSignNeon", Vector3.new(W + 0.3, 0.18, 0.18), face * CFrame.new(0, LEG - 0.05, -0.15), AD.PINK, Enum.Material.Neon)
+	-- A stack of old tyres either side of the sign, a neon ring glowing in the top one's middle.
+	local UP = CFrame.Angles(0, 0, math.pi / 2)
+	for _, sd in { -1, 1 } do
+		local at = face * CFrame.new(sd * (W / 2 + 1.7), 0, 0.35)
+		for k = 0, 2 do
+			plain(parent, "OwlTyre", Vector3.new(0.72, 2.3, 2.3), at * CFrame.new(0, 0.36 + k * 0.74, 0) * CFrame.Angles(0, k * 0.7, 0) * UP, "#16171b", Enum.Material.Rubber).Shape = Enum.PartType.Cylinder
+		end
+		plain(parent, "OwlTyreNeon", Vector3.new(0.06, 1.5, 1.5), at * CFrame.new(0, 2.23, 0) * UP, if sd > 0 then AD.CYAN else AD.PINK, Enum.Material.Neon).Shape = Enum.PartType.Cylinder
+		plain(parent, "OwlTyreHole", Vector3.new(0.06, 1.2, 1.2), at * CFrame.new(0, 2.26, 0) * UP, "#08080a", Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
+	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "OwlSignGui"
 	gui.Face = Enum.NormalId.Front
@@ -165,7 +175,7 @@ function signFace(gui: Instance): Frame
 	local bg = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(AD.INK), Parent = gui })
 	Ui.gradient("#1a2340", "#0b0f1c").Parent = bg
 	Ui.text({ Text = "DRIFT BATTLE", TextSize = 64, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 70), TextColor3 = CYAN, Stroke = 3, Parent = bg })
-	Ui.text({ Text = "Stop in the box to battle", TextSize = 30, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Body = true, Weight = "heavy", Parent = bg })
+	Ui.text({ Text = "Stop in the box to drift or race", TextSize = 30, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Body = true, Weight = "heavy", Parent = bg })
 	-- (A soft pink rule, fading out at both ends.)
 	local rule = Ui.new("Frame", { Position = UDim2.new(0.08, 0, 0, 142), Size = UDim2.new(0.84, 0, 0, 3), BackgroundColor3 = Color3.fromHex(AD.PINK), Parent = bg })
 	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.25), NumberSequenceKeypoint.new(0.75, 0.25), NumberSequenceKeypoint.new(1, 1) }), Parent = rule })
@@ -196,6 +206,53 @@ local function buildBox(parent: Instance, spot: any)
 	g.MaxDistance = 300
 	g.Parent = paint
 	Ui.text({ Text = "DRIFT", TextSize = 150, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, TextTransparency = 0.15, Rotation = 180, Parent = g })
+	-- Rubber on the road: a drifter's donut ahead of the box and a long arc swept out behind it.
+	local function arc(cu: number, cv: number, r: number, a0: number, a1: number)
+		local n = math.max(4, math.floor(math.abs(a1 - a0) * r / 1.6))
+		for i = 0, n - 1 do
+			local a, b2 = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+			local p0 = Vector3.new(cu + math.cos(a) * r, 0, cv + math.sin(a) * r)
+			local p1 = Vector3.new(cu + math.cos(b2) * r, 0, cv + math.sin(b2) * r)
+			local mark = plain(parent, "OwlSkid", Vector3.new(0.55, 0.02, (p1 - p0).Magnitude + 0.1), cf * CFrame.lookAt((p0 + p1) / 2 + Vector3.new(0, -0.03, 0), (p1 + Vector3.new(0, -0.03, 0))), "#101013")
+			mark.Transparency = 0.4
+		end
+	end
+	for _, r in { 4.3, 5.9 } do
+		arc(0.5, -long - 7, r, 0.3, 0.3 + math.pi * 1.6)
+	end
+	for _, r in { 9, 10.6 } do
+		arc(half + 4, long + 2, r, math.pi * 0.95, math.pi * 1.35)
+	end
+	-- Neon traffic cones at the box's four corners: orange cones on a black foot, a glowing band
+	-- round each.
+	local UP = CFrame.Angles(0, 0, math.pi / 2)
+	for _, c in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local at = cf * CFrame.new(c[1] * (half + 1.1), -0.06, c[2] * (long + 1.1))
+		plain(parent, "OwlCone", Vector3.new(1.5, 0.16, 1.5), at * CFrame.new(0, 0.08, 0), "#141418")
+		for k, rad in { 1.05, 0.8, 0.55, 0.32 } do
+			local mat = if k == 2 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			local col = if k == 2 then AD.CYAN else "#ff6a1a"
+			plain(parent, "OwlCone", Vector3.new(0.5, rad, rad), at * CFrame.new(0, 0.16 + 0.25 + (k - 1) * 0.5, 0) * UP, col, mat).Shape = Enum.PartType.Cylinder
+		end
+	end
+	-- A start light tree at the box's front, on the kerb side, its lamps facing back into the box:
+	-- red, amber, green (lit).
+	local right = cf.RightVector
+	local side = if (Vector3.new(b.sx - b.x, 0, b.sz - b.z)):Dot(right) > 0 then 1 else -1
+	local tree = cf * CFrame.new(side * (half + 1.5), -0.06, -long - 1.5)
+	plain(parent, "OwlTreeFoot", Vector3.new(1.2, 0.2, 1.2), tree * CFrame.new(0, 0.1, 0), "#2a3142", Enum.Material.Metal)
+	plain(parent, "OwlTreePole", Vector3.new(0.3, 6, 0.3), tree * CFrame.new(0, 3, 0), "#1b2030", Enum.Material.Metal)
+	plain(parent, "OwlTreeHead", Vector3.new(1.1, 3.1, 0.7), tree * CFrame.new(0, 6.9, 0), "#121620", Enum.Material.Metal)
+	plain(parent, "OwlTreeCap", Vector3.new(1.3, 0.12, 0.9), tree * CFrame.new(0, 8.5, 0), AD.PINK, Enum.Material.Neon)
+	for k, col in { "#ff3b4a", AD.AMBER, "#36ff8a" } do
+		local lit = k == 3
+		local lens = plain(parent, "OwlTreeLamp", Vector3.new(0.1, 0.72, 0.72), tree * CFrame.new(0, 7.9 - (k - 1) * 0.95, 0.36) * CFrame.Angles(0, math.pi / 2, 0), col, if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic)
+		lens.Shape = Enum.PartType.Cylinder
+		if not lit then
+			lens.Color = lens.Color:Lerp(Color3.new(0, 0, 0), 0.6)
+		end
+		plain(parent, "OwlTreeHood", Vector3.new(0.9, 0.08, 0.35), tree * CFrame.new(0, 8.28 - (k - 1) * 0.95, 0.52), "#121620", Enum.Material.Metal)
+	end
 	local label = plain(parent, "OwlBoxLabel", Vector3.new(1, 1, 1), cf * CFrame.new(0, 6, 0), "#000000")
 	label.Transparency = 1
 	local bb = Instance.new("BillboardGui")
@@ -205,7 +262,7 @@ local function buildBox(parent: Instance, spot: any)
 	bb.Name = "OwlBoxBillboard"
 	bb.Adornee = label
 	bb.Parent = label
-	Ui.text({ Text = "STOP HERE\nDRIFT BATTLE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
+	Ui.text({ Text = "STOP HERE\nDRIFT OR RACE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
 end
 
 -- Where the Night Owl waits: just past the box, in its lane, facing the same way.
@@ -577,6 +634,11 @@ function Battle.start()
 			end
 			local wins = player:GetAttribute("AfterDarkWins")
 			setOwl(spot, math.clamp((if type(wins) == "number" then wins else 0) + 1, 1, #AD.OWLS))
+			-- (Out of the road while a rival race is on: it sets off through where they wait.)
+			if scene and scene.car then
+				local racing = (require(script.Parent.AfterDarkRace) :: any).active()
+				scene.car.Parent = if racing then nil else scene.model
+			end
 		end)
 		if not ok then
 			warn("AfterDark box:", err)

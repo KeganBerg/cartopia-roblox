@@ -345,6 +345,18 @@ local function drillModel(at: (number, number, number) -> CFrame, spots: any): (
 	end
 	local body = part(drill, "Body", "Cylinder", Vector3.new(2.6, 1.3, 1.3), bodyCf * CFrame.Angles(0, HALF_PI, 0), "#f2f2f2", Enum.Material.Metal)
 	part(drill, "Motor", "Block", Vector3.new(1.1, 1.0, 1.4), bodyCf * CFrame.new(0, 0.85, -0.3), "#e0a526", Enum.Material.Metal)
+	-- The motor's cooling fins, its dark end caps, a red switch and the power lead off its back.
+	for k = -2, 2 do
+		part(drill, "MotorFin", "Block", Vector3.new(1.2, 0.12, 0.1), bodyCf * CFrame.new(0, 1.38, -0.3 + k * 0.28), "#2b2f33", Enum.Material.Metal)
+	end
+	for _, z in { -1.02, 0.42 } do
+		part(drill, "MotorCap", "Block", Vector3.new(1.18, 1.08, 0.1), bodyCf * CFrame.new(0, 0.85, z), "#2b2f33", Enum.Material.Metal)
+	end
+	part(drill, "Switch", "Block", Vector3.new(0.3, 0.22, 0.3), bodyCf * CFrame.new(-0.6, 0.95, -0.6), "#d32f2f", Enum.Material.SmoothPlastic)
+	part(drill, "Lead", "Cylinder", Vector3.new(1.4, 0.16, 0.16), bodyCf * CFrame.new(0, 0.6, 1.1) * CFrame.Angles(0, HALF_PI, 0.5), "#1b1d20", Enum.Material.Rubber)
+	for _, z in { -1.1, 1.1 } do
+		part(drill, "BodyBand", "Cylinder", Vector3.new(0.16, 1.38, 1.38), bodyCf * CFrame.new(0, 0, z) * CFrame.Angles(0, HALF_PI, 0), "#2b2f33", Enum.Material.Metal)
+	end
 	part(drill, "Handle", "Block", Vector3.new(0.3, 0.9, 0.3), bodyCf * CFrame.new(0.9, 0.2, -0.9), "#212121", Enum.Material.Rubber)
 	-- (From the body's front to the door's face.)
 	local bitLen = math.max(0.5, math.abs(face - D0.b) - 1.3)

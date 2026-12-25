@@ -154,7 +154,7 @@ local function planCard(ctx: any, info: any, pick: number?)
 		for i = 1, n do
 			local e = list[i]
 			local ed = Heists.BY_ID[e.id]
-			local short = if e.id == "corner" then (if n > 2 then "CORNER" else "CORNER BANK")
+			local short = if e.id == "corner" then "CORNER"
 				elseif e.id == "reserve" then "RESERVE"
 				elseif e.id == "diamond" then "DIAMONDS"
 				else string.upper(ed.name)
@@ -506,12 +506,18 @@ function HeistHud.make(root: Instance, ctx: any): any
 		c.stopText.TextSize = if asking then 15 else 16
 		local nameX = PAD + 32 + 8
 		c.name.Size = UDim2.new(1, -(nameX + PAD + leaveW + 8), 0, 32)
+		-- (A long bank's name shrinks to fit beside LEAVE? rather than run under it or lose its end.)
+		local nameW = W - (nameX + PAD + leaveW + 8)
+		local function setName(text: string)
+			c.name.Text = text
+			c.name.TextSize = Ui.fitSize(text, 22, nameW - 4, 14)
+		end
 		local t = now()
 		local d = Heists.BY_ID[v.heist]
 		-- The lobby: seats, the countdown, START for the planner.
 		if v.phase == "lobby" then
 			c.icon.Text = d and d.icon or "🏦"
-			c.name.Text = string.upper(d and d.name or "Heist")
+			setName(string.upper(d and d.name or "Heist"))
 			c.seats.Visible = true
 			c.line.Visible = false
 			for i, dot in c.seatDots do
@@ -544,7 +550,7 @@ function HeistHud.make(root: Instance, ctx: any): any
 		c.seats.Visible = false
 		c.line.Visible = true
 		c.icon.Text = d and d.icon or "🏦"
-		c.name.Text = string.upper(v.bank or "")
+		setName(string.upper(v.bank or ""))
 		setChip(c, `💰 {v.loaded or 0}/{v.bags or 0}`)
 		goAction = nil
 		setGo(c, nil)

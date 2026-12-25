@@ -139,6 +139,12 @@ require(script.StoryRace).start()
 require(script.AfterDark).start()
 -- Its drift battles: the drift box, the Night Owl on your tail, the score (client/AfterDarkBattle).
 require(script.AfterDarkBattle).start()
+-- And its rival races: the Night Owls and Nova from the drift box (client/AfterDarkRace).
+require(script.AfterDarkRace).start()
+-- And its dawn raid: sirens in the meet's last minute, the cops at dawn (client/AfterDarkRaid).
+require(script.AfterDarkRaid).start()
+-- And its flyers on the walls by each spot (client/AfterDarkFlyers).
+require(script.AfterDarkFlyers).start()
 -- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
 -- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
 require(script.Bunker).start()

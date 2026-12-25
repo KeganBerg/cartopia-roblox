@@ -10,8 +10,10 @@
 --   diner  THE DINER    the roadside diner's car park off the highway (the plan's underpass: the
 --                       highway runs at ground level, so there's nothing to meet under; the
 --                       coordinator picked the diner instead, 2026-12-24)
--- The meet packs up at dawn. Found by the AFTER DARK card (GO: GPS line or warp), the 🌙 on the
--- maps and the arrival banner.
+-- The meet packs up at dawn, the police raiding it in its last minute (client/AfterDarkRaid).
+-- Found by the AFTER DARK card (GO: GPS line or warp), the 🌙 on the maps, the flyer walls by each
+-- spot (client/AfterDarkFlyers) and the arrival banner. From its drift box: drift battles (client/
+-- AfterDarkBattle) and races against the five Night Owls, then Nova (shared/AfterDarkRace).
 --
 -- Each spot is dressed in its own frame (u across, v along, y up from the meet's ground): neon
 -- strips, light towers, a banner gantry with the Night Owls' sign, a DJ's camper with its speaker
@@ -333,6 +335,12 @@ local function gantry(out: { Piece }, u: number, v: number, turn: number, span: 
 			y += 1.8
 		end
 		put({ n = "OwlGantryFoot", s = "Block", y = 0.2, w = 2.8, h = 0.4, d = 2.8, c = "#3a3f47", m = "Metal", solid = true }, tu, 0)
+		-- A stack of old tyres beside each tower, a neon ring glowing in the top one.
+		for k = 0, 2 do
+			put({ n = "OwlTyre", s = "Cylinder", y = 0.37 + k * 0.74, w = 0.72, h = 2.3, d = 2.3, rz = HALF_PI, c = "#16171b", m = "Rubber", solid = k == 0 }, tu + sd * 3.3, 0)
+		end
+		put({ n = "OwlTyreNeon", s = "Cylinder", y = 2.23, w = 0.06, h = 1.5, d = 1.5, rz = HALF_PI, c = if sd > 0 then AfterDark.CYAN else AfterDark.PINK, m = "Neon" }, tu + sd * 3.3, 0)
+		put({ n = "OwlTyreHole", s = "Cylinder", y = 2.26, w = 0.06, h = 1.2, d = 1.2, rz = HALF_PI, c = "#08080a", m = "SmoothPlastic", lod = "fine" }, tu + sd * 3.3, 0)
 	end
 	-- The beam: a box truss across the top.
 	for _, c in { { -0.7, h }, { 0.7, h }, { -0.7, h + 1.4 }, { 0.7, h + 1.4 } } do
@@ -382,6 +390,9 @@ local function djBooth(out: { Piece }, u: number, v: number, turn: number)
 		put({ n = "OwlCanopyPole", s = "Cylinder", y = 4.1, w = 8.2, h = 0.2, d = 0.2, rz = HALF_PI, c = "#9aa1a8", m = "Metal" }, c[1], c[2])
 	end
 	put({ n = "OwlCanopy", s = "Block", y = 8.3, w = 7.8, h = 0.25, d = 5.4, c = "#16161c", m = "Fabric" }, 0, 0)
+	-- (Neon along the canopy's front edge and low across the table's cloth.)
+	put({ n = "OwlCanopyNeon", s = "Block", y = 7.5, w = 7.6, h = 0.16, d = 0.16, c = AfterDark.PINK, m = "Neon" }, 0, -2.82)
+	put({ n = "OwlDjNeon", s = "Block", y = 0.35, w = 5.0, h = 0.14, d = 0.14, c = AfterDark.CYAN, m = "Neon" }, 0, -1.72)
 	put({ n = "OwlCanopyValance", s = "Block", y = 7.9, w = 7.8, h = 0.7, d = 0.08, c = AfterDark.CYAN, m = "Fabric", text = AfterDark.CREW, font = "GothamBold", tc = AfterDark.INK, ts = "none", pad = 0.12 }, 0, -2.73)
 	-- The table and its cloth.
 	put({ n = "OwlDjTable", s = "Block", y = 3.0, w = 5.2, h = 0.2, d = 2, c = "#2b2f36", m = "Metal", solid = true }, 0, -0.6)
@@ -521,11 +532,11 @@ AfterDark.CAST = {
 }
 
 -- What Nova says the first time you roll into a meet: who they are, what to do, what you win.
--- (Only what's in the game now: the rivals' races and Nova's own come with the next part.)
 AfterDark.HELLO = {
 	{ who = "nova", line = "Welcome to After Dark. I'm Nova. We're the Night Owls." },
 	{ who = "nova", line = "We meet somewhere new every night. Find us after dark." },
-	{ who = "nova", line = "Stop in the DRIFT box out front. Outdrift my crew for coins and Street Rep." },
+	{ who = "nova", line = "Stop in the box out front. Outdrift my crew, or race them through the city." },
+	{ who = "nova", line = "Beat all five Owls and I'll race you myself. Win, and my Nocturne is yours." },
 	{ who = "nova", line = "Earn Rep to rank up. Every rank pays: gems, a title, glow, paint, an aura." },
 }
 
@@ -779,6 +790,40 @@ for _, sp in AfterDark.SPOTS do
 	(sp :: any).box = boxFor(sp)
 end
 
+-- ---- The flyers ---------------------------------------------------------------------------------
+-- Two fly-posting walls by each spot's drift box, on its sign's side of the street at the back of
+-- the sidewalk (the diner's: on the frontage road's verge), facing the street; client/
+-- AfterDarkFlyers pastes the flyers on them. FLYERS: how far along the street from the box's
+-- middle (the way it points), clear of the car park's entrance, the harbour's gate and the
+-- suburb street.
+AfterDark.FLYERS = { roof = { 62, 112 }, docks = { 58, 98 }, diner = { -50, 62 } }
+AfterDark.FLYER_BACK = 23 -- city: street middle to the wall's middle (the lots start at 27)
+AfterDark.FLYER_VERGE = 19 -- the diner: frontage road middle to the wall's middle
+-- { { x, y, z, nx, nz } }: each wall's foot (its middle) and the way its face looks.
+function AfterDark.flyers(s: any): { { number } }
+	local b = s.box
+	local out = {}
+	-- (The sign's side: from the box's middle toward its sign, square to the street.)
+	local rx, rz = -b.dz, b.dx
+	local side = if (b.sx - b.x) * rx + (b.sz - b.z) * rz > 0 then 1 else -1
+	rx, rz = rx * side, rz * side
+	for _, along in AfterDark.FLYERS[s.id] do
+		local cx, cz = b.x + b.dx * along, b.z + b.dz * along
+		local x, z, y
+		if s.id == "diner" then
+			x, z = cx + rx * AfterDark.FLYER_VERGE, cz + rz * AfterDark.FLYER_VERGE
+			y = MetroEdge.sample(x, z).h
+		else
+			-- (The box's middle is 6 off the street's middle, toward the sign.)
+			local off = AfterDark.FLYER_BACK - 6
+			x, z = cx + rx * off, cz + rz * off
+			y = Metro.Y + 0.3
+		end
+		table.insert(out, { x, y, z, -rx, -rz })
+	end
+	return out
+end
+
 -- Whether (x, z) is in a spot's drift box (a little slack round its lines).
 function AfterDark.inBox(s: any, x: number, z: number): boolean
 	local b = s.box
@@ -857,7 +902,9 @@ function AfterDark.rankFill(rep: number): number
 end
 
 -- A player's record (server/AfterDark keeps it): Nova's hello heard, Rep, ranks paid, tonight's
--- night number and drift wins in it, their best drift ever.
+-- night number and drift wins in it, their best drift ever; the rival races (shared/
+-- AfterDarkRace): Night Owls beaten (in order), Nova beaten and her prize paid, the Owls paid again
+-- on night rnight (bits), the last rival raced.
 function AfterDark.clean(raw: any): any
 	local r = if type(raw) == "table" then raw else {}
 	local function num(v: any): number
@@ -870,6 +917,12 @@ function AfterDark.clean(raw: any): any
 		night = num(r.night),
 		wins = num(r.wins),
 		best = num(r.best),
+		beat = math.min(num(r.beat), #AfterDark.OWLS),
+		nova = r.nova == true,
+		novaPaid = r.novaPaid == true,
+		rnight = num(r.rnight),
+		rpaid = num(r.rpaid) % 64,
+		last = math.min(num(r.last), #AfterDark.OWLS + 1),
 	}
 end
 

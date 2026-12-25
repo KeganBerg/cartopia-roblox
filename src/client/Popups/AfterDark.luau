@@ -10,13 +10,15 @@
 --     ever, Nova's hello on the story's talk card (who they are, what to do, what you win).
 --   * talking to Nova (E): your Street Rep card: your rank, the bar to the next one and exactly
 --     what it pays.
---   * a rank's prize card (Popups/Jackpot) the moment it goes in: the exact item.
+--   * a rank's prize card (Popups/Jackpot) the moment it goes in: the exact item; and beating
+--     Nova's (the Nocturne itself, the title and the gems).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AD = require(Shared:WaitForChild("AfterDark")) :: any
+local ADR = require(Shared:WaitForChild("AfterDarkRace")) :: any
 local Jobs = require(Shared:WaitForChild("Jobs")) :: any
 local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
 local StoryData = require(Shared:WaitForChild("Story")) :: any
@@ -290,6 +292,56 @@ function Popup.prize(ctx: any, n: number, done: () -> ())
 	}, done)
 end
 
+-- What Nova's prize card shows (the previews use it too): the Nocturne in its own paint on a pale
+-- stage, the title and the gems beside it.
+function Popup.novaOf(): (any, { any })
+	local p = ADR.NOVA_PRIZE
+	local model = p.car
+	local name = ADR.CAR_NAME
+	local color = ADR.NOVA.paint
+	pcall(function()
+		local def = (require(Game:WaitForChild("data")) :: any).carDef(model)
+		if def then
+			name = def.name or name
+			color = (def.colors or {})[1] or color
+		end
+	end)
+	local hero = {
+		name = name,
+		draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+			local cw, chh = math.min(w, 420), h - 8
+			local panel = Ui.new("Frame", { Name = "CarCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(cw, chh), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = box }, {
+				Ui.corner(22),
+				Ui.gradient("#ffffff", "#e9eef5"),
+				Ui.stroke(4, Color3.fromHex("#ffd23f")),
+			})
+			local vp = Thumb.new("Cars", model, UDim2.fromOffset(cw - 24, chh - 16), Color3.fromHex(color))
+			vp.AnchorPoint = Vector2.new(0.5, 0.5)
+			vp.Position = UDim2.fromScale(0.5, 0.5)
+			vp.ZIndex = 6
+			vp.Parent = panel
+			return nil
+		end,
+	}
+	local tiles = {
+		{ pic = "title", words = p.title, weight = 1.8 },
+		{ pic = "bucks", value = p.gems },
+	}
+	return hero, tiles
+end
+
+function Popup.nova(ctx: any, done: () -> ())
+	local hero, tiles = Popup.novaOf()
+	return Jackpot.show(ctx, {
+		head = "You beat Nova!",
+		banner = Jackpot.BANNER.gold,
+		hero = hero,
+		tiles = tiles,
+		button = "Awesome!",
+		sound = Sfx.win,
+	}, done)
+end
+
 -- ---- The Street Rep card (talk to Nova) ---------------------------------------------------------
 
 -- The words for a rank's prize: "Owl Violet underglow", "Night Owl title".
@@ -326,7 +378,7 @@ function Popup.rep(ctx: any)
 	end
 	overlay = Kit.overlay(ctx, false, close)
 	repCard = overlay
-	local W, H = 460, 330
+	local W, H = 460, 360
 	local shadow, face = Ui.shadowed({ Name = "AfterDarkRep", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#1a2a4a", "#0b0f1c").Parent = face
 	local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
@@ -355,6 +407,17 @@ function Popup.rep(ctx: any)
 	-- Tonight's paid wins.
 	local paid = math.min(wins, AD.PAID_A_NIGHT)
 	Ui.text({ Text = `Paid drift wins tonight: {paid} of {AD.PAID_A_NIGHT}`, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 236), Size = UDim2.new(1, -40, 0, 24), TextColor3 = Color3.fromHex("#ffd23f"), ZIndex = 46, Parent = face })
+	-- Who you race next from the box (shared/AfterDarkRace: the Owls in order, then Nova).
+	local up = player:GetAttribute("AfterDarkUp")
+	local rv = ADR.RIVALS[if type(up) == "number" then up else 1]
+	local beat = player:GetAttribute("AfterDarkBeat")
+	local nextWords = if rv.id == "nova" and player:GetAttribute("AfterDarkNova") ~= true
+		then `Next race: NOVA, for the {ADR.CAR_NAME}!`
+		else `Next race: {string.upper(rv.name)}`
+	if type(beat) == "number" and beat < #AD.OWLS then
+		nextWords = `{nextWords}  ({beat} of {#AD.OWLS} Owls beaten)`
+	end
+	Ui.text({ Text = nextWords, TextSize = 18, Body = true, Weight = "heavy", Position = UDim2.fromOffset(20, 262), Size = UDim2.new(1, -40, 0, 24), TextColor3 = CYAN, ZIndex = 46, Parent = face })
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 44), ZIndex = 47, Parent = face }, "OK", "green", close, 22)
 	Motion.pop(shadow)
 	pcall(Sfx.notify)
@@ -374,13 +437,23 @@ function Popup.start(ctx: any)
 		end
 	end
 	local Battle = require(script.Parent.Parent.AfterDarkBattle) :: any
+	local Race = require(script.Parent.Parent.AfterDarkRace) :: any
+	Race.onNova = function()
+		Kit.push(ctx, "afterDarkNova", 7, function(done)
+			Juice.celebrate(3)
+			Popup.nova(ctx, done)
+		end, function()
+			local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
+			return not StoryTalk.showing() and not Picking.active() and not Kit.menuOpen(ctx) and not RaceLock.active() and not Battle.active() and not Race.active()
+		end)
+	end
 	Battle.onRank = function(n: number)
 		Kit.push(ctx, `afterDarkRank:{n}`, 6, function(done)
 			Juice.celebrate(2)
 			Popup.prize(ctx, n, done)
 		end, function()
 			local StoryTalk = require(script.Parent.Parent.StoryTalk) :: any
-			return not StoryTalk.showing() and not Picking.active() and not Kit.menuOpen(ctx) and not RaceLock.active() and not Battle.active()
+			return not StoryTalk.showing() and not Picking.active() and not Kit.menuOpen(ctx) and not RaceLock.active() and not Battle.active() and not Race.active()
 		end)
 	end
 
@@ -429,7 +502,7 @@ function Popup.start(ctx: any)
 				if carded[night] or card or os.clock() - began < Popup.FIRST_AFTER then
 					return
 				end
-				if d < spot.reach + Popup.AWAY or Battle.active() then
+				if d < spot.reach + Popup.AWAY or Battle.active() or Race.active() then
 					return
 				end
 				if player:GetAttribute("NeedsPlot") == true or RaceLock.active() or Picking.active() or Kit.menuOpen(ctx) or Kit.showing() or player:GetAttribute("Racing") == true then

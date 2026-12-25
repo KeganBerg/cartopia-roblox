@@ -119,6 +119,29 @@ for i = 1, 3 do
 end
 game.Workspace:SetAttribute("AfterDarkBoard", '{"night":1,"rows":[["NightRider",1460],["kbergy",1120],["DriftQueen",890]]}')
 pcall(Battle._scene, spot, tonumber(process.env.OWL or "1"))
+-- The rival who's up waiting beside the box (client/AfterDarkRace; RIVAL=1..6), and the flyer
+-- walls (client/AfterDarkFlyers).
+local ADR = emu.require(RS.Shared.AfterDarkRace)
+local Race = emu.require(Client.AfterDarkRace)
+local Flyers = emu.require(Client.AfterDarkFlyers)
+local rivalIx = tonumber(process.env.RIVAL or "1")
+local okCar, carErr = pcall(Race._car, ADR.id(spot, rivalIx))
+if not okCar then
+	print("rival car:", carErr)
+end
+local flyerFolder = Instance.new("Folder")
+flyerFolder.Name = "Flyers"
+flyerFolder.Parent = game.Workspace
+for k, w in AD.flyers(spot) do
+	local m = Flyers.wall(flyerFolder, w, k)
+	if process.env.TONIGHT then
+		for _, d in m:GetDescendants() do
+			if d:IsA("Frame") and d.Name == "Tonight" then
+				d.Visible = true
+			end
+		end
+	end
+end
 
 -- What the meet's things run into in the surroundings (boxes round each part in the spot's frame,
 -- which the city's pieces line up with; the ground and anything flat on it left out).
@@ -143,17 +166,30 @@ if process.env.CLASH then
 	for _, d in ground:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 1 then
 			local lo, hi = box(d)
-			if hi.Y > floor and (hi - lo).Magnitude < 400 and math.abs((lo.X + hi.X) / 2) < 200 and math.abs((lo.Z + hi.Z) / 2) < 200 then
+			if hi.Y > floor and (hi - lo).Magnitude < 400 and math.abs((lo.X + hi.X) / 2) < 380 and math.abs((lo.Z + hi.Z) / 2) < 380 then
 				table.insert(env, { d, lo, hi })
 			end
 		end
 	end
 	local seen = {}
-	for _, d in meet.model:GetDescendants() do
+	local mine = meet.model:GetDescendants()
+	for _, d in flyerFolder:GetDescendants() do
+		table.insert(mine, d)
+	end
+	for _, d in game.Workspace:FindFirstChild("AfterDarkRace") and game.Workspace.AfterDarkRace:GetDescendants() or {} do
+		table.insert(mine, d)
+	end
+	-- (The drift box, its sign and their props.)
+	for _, d in game.Workspace:FindFirstChild("AfterDarkBattle") and game.Workspace.AfterDarkBattle:GetDescendants() or {} do
+		if d.Name ~= "OwlSkid" and d.Name ~= "OwlBoxLine" then
+			table.insert(mine, d)
+		end
+	end
+	for _, d in mine do
 		-- A car's own parts (its emulator Hit is a world-axis box, too big when turned).
 		local car = d:FindFirstAncestorOfClass("Model")
 		local isCar = car and car ~= meet.model and car.Parent ~= nil and d.Name ~= "Hit" and d.Name ~= "Underglow"
-		if d:IsA("BasePart") and d.Transparency < 1 and (isCar or d.Name:sub(1, 3) == "Owl") then
+		if d:IsA("BasePart") and d.Transparency < 1 and (isCar or d.Name:sub(1, 3) == "Owl" or d.Name:sub(1, 5) == "Flyer") then
 			local lo, hi = box(d)
 			lo = lo + Vector3.new(0.3, 0.3, 0.3)
 			hi = hi - Vector3.new(0.3, 0.3, 0.3)
@@ -227,6 +263,14 @@ local b = spot.box
 local back = Vector3.new(b.x - b.dx * 40, b.y + 9, b.z - b.dz * 40)
 cam("box", back, Vector3.new(b.x + b.dx * 10, b.y + 2, b.z + b.dz * 10), 65)
 cam("sign", Vector3.new(b.x, b.y + 7, b.z), Vector3.new(b.sx, b.y + 7, b.sz), 60)
+-- Each flyer wall, from the street in front of it; the rival beside the box.
+for k, w in AD.flyers(spot) do
+	local at = Vector3.new(w[1], w[2] + 3.6, w[3])
+	cam(`flyer{k}`, at + Vector3.new(w[4] * 16 - w[5] * 6, 2, w[5] * 16 + w[4] * 6), at, 55)
+end
+local rr = ADR.byId[ADR.id(spot, rivalIx)]
+local cpos = Vector3.new(rr.carAt.x, rr.carAt.y, rr.carAt.z)
+cam("rival", Vector3.new(b.x - b.dx * 26 + (b.x - cpos.X) * 0.6, b.y + 6, b.z - b.dz * 26 + (b.z - cpos.Z) * 0.6), cpos + Vector3.new(b.dx * 6, 2, b.dz * 6), 60)
 -- From the box toward the meet: how it looks arriving.
 cam("arrive", Vector3.new(spot.warp.x, spot.warp.y + 8, spot.warp.z), MID + Vector3.new(0, 10, 0), 65)
 print("cameras written")
