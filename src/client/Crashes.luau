@@ -98,7 +98,8 @@ local lastSound = 0
 local function measure(model: Model, f: CFrame): Shape?
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 then
+		-- (A derby car's box is unseen, server/Derby: its looks are drawn by client/DerbyCars.)
+		if d:IsA("BasePart") and (d.Transparency < 1 or d:GetAttribute("CrashBox") == true) then
 			local h = d.Size / 2
 			for _, s in { Vector3.new(1, 1, 1), Vector3.new(-1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1) } do
 				local p = f:PointToObjectSpace(d.CFrame * (h * s))

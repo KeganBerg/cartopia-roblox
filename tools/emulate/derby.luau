@@ -103,3 +103,13 @@ cam("west", w(40, 8, 20), w(-110, 14, -10), 70)
 cam("yard", w(-20, 30, -150), w(10, 0, -270), 65)
 -- From the ring road.
 cam("road", w(60, 18, 520), w(0, 12, 300), 60)
+-- CARS=2: the eight cars in a row by the gate: their fronts, and their driver's sides.
+cam("row", w(-10, 16, 62), w(-10, 3, 100), 60)
+cam("rowside", w(60, 10, 96), w(-20, 3, 100), 50)
+cam("closeA", w(-48, 9, 84), w(-60, 3, 100), 55)
+cam("closeB", w(28, 9, 84), w(14, 3, 100), 55)
+for i = 1, 8 do
+	local u = -84 + i * 19
+	cam(`car{i}`, w(u + 15, 7, 120), w(u, 3.5, 100), 50)
+	cam(`car{i}b`, w(u - 16, 8, 82), w(u, 3.5, 100), 50)
+end
