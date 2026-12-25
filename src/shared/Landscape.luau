@@ -1345,7 +1345,10 @@ function Landscape.sample(x: number, z: number): Sample
 	if mtop then
 		local blend = math.min(30 + math.abs(h - mtop) * 1.2, 125)
 		if md < DRIVE_BED + blend then
-			h = lerp(mtop, h, smooth(DRIVE_BED, DRIVE_BED + blend, md))
+			-- (Never lifting or cutting a world road's bed: by the Country Loop the drive's bank
+			-- gives way to the loop's own.)
+			local keep = if top then smooth(BED, BED + 40, d) else 1
+			h = lerp(h, lerp(mtop, h, smooth(DRIVE_BED, DRIVE_BED + blend, md)), keep)
 		end
 	end
 	-- The shipwreck cove on the lake's east shore (Landscape.coveCut): a sandy beach under a cliff.

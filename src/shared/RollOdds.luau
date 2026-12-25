@@ -153,6 +153,7 @@ RollOdds.AURA_NAMES = {
 	carnival = "Carnival Lights",
 	tidecaller = "Tidecaller",
 	solarflare = "Solar Flare",
+	poltergeist = "Poltergeist",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -337,6 +338,8 @@ RollOdds.SECRET_AURAS = {
 	-- The Shipwreck Cove's (Kegan approved 2026-12-18: x1.4).
 	{ id = "tidecaller", name = "Tidecaller", x = 0, color = "#2ec4c4", luck = 1.4, secret = true, cars = { "tidecaller" } },
 	{ id = "solarflare", name = "Solar Flare", x = 0, color = "#ffb21a", luck = 1.7, secret = true, cars = { "solarflare" } },
+	-- Grimsworth Manor's (Kegan approved the plan 2026-12-25, "Build it as planned": x2).
+	{ id = "poltergeist", name = "Poltergeist", x = 0, color = "#b99cff", luck = 2, secret = true, cars = { "poltergeist" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },

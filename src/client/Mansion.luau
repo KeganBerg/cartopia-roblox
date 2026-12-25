@@ -707,7 +707,7 @@ function ClientMansion.start()
 		local function addMortimer(parent: Instance)
 			pcall(function()
 				local m = Mansion.MORTIMER
-				local f = QuestFolk.build("mortimer", Quests.LOOKS.mortimer, CFrame.new(m.x, m.y, m.z) * CFrame.Angles(0, math.pi / 2, 0), parent)
+				local f = QuestFolk.build("mortimer", Quests.LOOKS.mortimer, CFrame.new(m.x, m.y, m.z) * CFrame.Angles(0, -math.pi / 2, 0), parent)
 				mortimer = f
 				nameTag(parent, f.head, "Old Mortimer")
 				local talk = prompt(f.head, "Talk", "Old Mortimer", 10)

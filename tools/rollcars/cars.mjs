@@ -337,4 +337,13 @@ export const ROLL_CARS = [
     power: 146, grip: 120, weight: 58, skill: 'torque', likes: ['diner', 'motel', 'market'], colors: ['#b71c1c', '#3a3f47', '#d4a017'],
     shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.1, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.04, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
   },
+
+  // Grimsworth Manor's prize (Roblox only, Kegan's approved plan 2026-12-25, model and value shown
+  // to him before it goes in; shared/SideQuests "manor"): Lord Cornelius's pearl-white brass-era
+  // grand tourer, coach lanterns and a glowing ghost line. PI 142. Never rolled, sold or in a crate.
+  {
+    id: 'phantasm', name: 'Phantasm', body: 'phantasm', geo: 'phantasmGeo', cls: 'super', price: 900000, unlockLevel: 1, event: true,
+    power: 158, grip: 130, weight: 20, skill: 'smooth', likes: ['haunted', 'library', 'cinema'], colors: ['#f2efe6', '#c9d4dc', '#bfe9ff'],
+    shape: { len: 1.6, wid: 0.78, body: 0.22, lift: 0.12, cabinLen: 0.6, cabinH: 0.3, cabinZ: -0.3, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02, tyre: 0.1 },
+  },
 ]
