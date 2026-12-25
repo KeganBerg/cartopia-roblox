@@ -337,4 +337,12 @@ export const ROLL_CARS = [
     power: 146, grip: 120, weight: 58, skill: 'torque', likes: ['diner', 'motel', 'market'], colors: ['#b71c1c', '#3a3f47', '#d4a017'],
     shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.1, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.04, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
   },
+  // The businesses' MAGNATE prize, 2,500,000 coins taken (Roblox only, shared/Business MILESTONES;
+  // Kegan's approved plan 2026-12-25, model shown to him before it goes in): the Magnate, a tall
+  // gold-trimmed stretch limousine. PI 125. Never rolled, sold or in a crate.
+  {
+    id: 'magnate', name: 'Magnate', body: 'magnate', geo: 'magnateGeo', cls: 'sport', price: 650000, unlockLevel: 1, event: true,
+    power: 146, grip: 112, weight: 64, skill: 'smooth', likes: ['hq', 'glasstower', 'club'], colors: ['#111215', '#f4f1e8', '#4a0e1e'],
+    shape: { len: 2.1, wid: 0.76, body: 0.27, lift: 0.1, cabinLen: 1.2, cabinH: 0.2, cabinZ: -0.2, taper: 0.9, hood: 0, wheel: 0.16, drop: 0.01, nose: 0.03 },
+  },
 ]

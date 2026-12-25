@@ -1240,13 +1240,15 @@ local function buildUi(kind: any)
 		-- by the takings.
 		local CW, BW, G = 400, 150, 10
 		local x0 = -(CW + G + BW) / 2
-		local card, buttons = BizWash.panel(frame, x0, 36, CW, 178, x0 + CW + G, BW)
-		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 16), Size = UDim2.fromOffset(46, 46) }, "red", function()
+		-- (The card and buttons sit under the X with room: it overlapped RINSE's top. UI audit.)
+		frame.Size = UDim2.fromOffset(W, 232)
+		local card, buttons = BizWash.panel(frame, x0, 46, CW, 178, x0 + CW + G, BW)
+		local exitS, exitF = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -x0, 0, 18), Size = UDim2.fromOffset(42, 42) }, "red", function()
 			pcall(Sfx.click)
 			task.spawn(Business.close)
-		end, { radius = 23, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
+		end, { radius = 21, stroke = 3, drop = 4, strokeColor = Color3.fromHex("#8a1020") })
 		exitS.Parent = frame
-		Icons.draw("close", exitF, 20, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		Icons.draw("close", exitF, 18, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		ui = { frame = frame, order = card:FindFirstChild("Order") :: Frame, tiles = {}, status = status, earned = earned, serve = exitF :: any, card = card, buttons = buttons }
 		return
 	end
