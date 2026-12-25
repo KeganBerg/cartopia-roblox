@@ -70,6 +70,8 @@ local CASES = {
 	garagewait = { view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 0, served = 3, earned = 4900 } } },
 	garagebolt = { bolt = "rims", view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
 	garagefit = { bolt4 = true, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) }, shift = { kind = "garage", waiting = 1, order = { "rims" }, served = 3, earned = 4900 } } },
+	leasegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { cart = shop() } } },
+	managegarage = { menu = true, level = 25, arg = { kind = "garage" }, view = { owned = { garage = shop({ name = "TORQUE TOWN", color = 7 }) } } },
 	list5 = { menu = true, level = 25, view = { owned = { cart = shop(), wash = shop({ name = "SUDS AND DUDS", color = 3 }) } } },
 	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
 	buy = { menu = true, level = 9, view = { owned = {} } },

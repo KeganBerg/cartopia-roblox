@@ -162,8 +162,14 @@ local function itemIcon(it: any, parent: Instance, size: number, props: { [strin
 		local GarageKit = require(script.Parent.GarageKit) :: any
 		local faint = props.TextTransparency
 		local g = GarageKit.icon(it.art, parent, size, { Name = props.Name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
-		if faint and g:IsA("ImageLabel") then
-			(g :: ImageLabel).ImageTransparency = faint
+		if g:IsA("ImageLabel") then
+			if faint then
+				(g :: ImageLabel).ImageTransparency = faint
+			end
+			-- (Gold Rims: the drawn rims in gold.)
+			if it.tint then
+				(g :: ImageLabel).ImageColor3 = Color3.fromHex(it.tint)
+			end
 		end
 		return
 	end
@@ -449,7 +455,8 @@ local function bubbleFor(pl: Place, items: { string })
 		return
 	end
 	local a, b = queueSpot(pl, 1)
-	local at = (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 elseif pl.kind.id == "garage" then 12.8 else 7.2, b)
+	-- (The garage's: under the door header, in front of the car on the lift, clear of its beam.)
+	local at = if pl.kind.id == "garage" then (pl.frame :: CFrame) * CFrame.new(a, 9.4, b + 7.5) else (pl.frame :: CFrame) * CFrame.new(a, if pl.kind.id == "wash" then 9.5 else 7.2, b)
 	local gui = pl.bubble
 	if not gui then
 		local anchor = glow(folder :: Folder, "OrderAnchor", Vector3.new(0.2, 0.2, 0.2), at, GOLD, 1)
@@ -457,6 +464,8 @@ local function bubbleFor(pl: Place, items: { string })
 		g.Name = "Order"
 		g.LightInfluence = 0
 		g.MaxDistance = 90
+		-- (Inside a building: drawn over its beams and glass.)
+		g.AlwaysOnTop = BizSpots.ROW[pl.kind.id] ~= nil and pl.kind.id ~= "wash"
 		g.Parent = anchor
 		local card = Instance.new("Frame")
 		card.Name = "Card"
@@ -506,6 +515,14 @@ local function bubbleFor(pl: Place, items: { string })
 		local GarageKit = require(script.Parent.GarageKit) :: any
 		local img = GarageKit.icon(art, card, 64, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 		img.Size = UDim2.fromScale(0.62, 0.62)
+		local tinted = nil
+		for _, id in items do
+			local it = itemOf(pl.kind, id)
+			tinted = tinted or (it and it.tint)
+		end
+		if tinted and img:IsA("ImageLabel") then
+			(img :: ImageLabel).ImageColor3 = Color3.fromHex(tinted)
+		end
 		local ratio = Instance.new("UIAspectRatioConstraint")
 		ratio.Parent = img
 	end
