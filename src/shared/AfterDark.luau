@@ -434,6 +434,54 @@ local function djBooth(out: { Piece }, u: number, v: number, turn: number)
 	put({ n = "OwlCable", s = "Block", y = 0.05, w = 0.2, h = 0.1, d = 6, c = "#111111", m = "Rubber", lod = "fine" }, 1.2, 3.8)
 end
 
+-- Car of the Night's show stand (shared/CarOfTheNight, client/CarOfTheNight): a low round
+-- turntable of dark plate, neon round its rim and in a ring on top, and behind it (the sub-frame's
+-- +v) a CAR OF THE NIGHT sign on two posts with a spotlight at each top corner shining down on the
+-- turntable. Drive onto it, put your car on show, and it turns there under the lights.
+AfterDark.STAND_R = 9 -- the turntable's radius (a show car is about 13 long)
+local WATCH = { { math.pi - 0.9, "owlH" }, { math.pi + 0.9, "owlB" }, { 2.05, "owlI" }, { -2.05, "owlD" } }
+local function stand(out: { Piece }, people: { { any } }, u: number, v: number, turn: number, lift: number?)
+	local put = placer(out, u, v, turn)
+	-- (Four watching round it, two with cameras up, a gap in front to drive on: they cheer a car on
+	-- show, client/CarOfTheNight.)
+	for _, w in WATCH do
+		local a, wr = w[1], AfterDark.STAND_R + 3.4
+		local lu, lv = math.sin(a) * wr, math.cos(a) * wr
+		local c, n = math.cos(turn), math.sin(turn)
+		table.insert(people, { u + lu * c + lv * n, v - lu * n + lv * c, a + turn + math.pi, w[2] })
+	end
+	local r = AfterDark.STAND_R
+	-- (lift: a deck's snow it stands up out of (the rooftop's in winter: shared/Garage), so the
+	-- turntable's a little higher there, its base reaching down to the deck.)
+	local up = lift or 0
+	put({ n = "OwlStandRim", s = "Cylinder", y = (0.14 + up) / 2, w = 0.14 + up, h = 2 * r + 0.8, d = 2 * r + 0.8, rz = HALF_PI, c = AfterDark.CYAN, m = "Neon" }, 0, 0)
+	put({ n = "OwlStand", s = "Cylinder", y = (0.26 + up) / 2 + 0.005, w = 0.26 + up, h = 2 * r, d = 2 * r, rz = HALF_PI, c = "#16171d", m = "DiamondPlate" }, 0, 0)
+	-- (The turntable's spokes and its pink ring, lying flat on top.)
+	for i = 0, 5 do
+		put({ n = "OwlStandSpoke", s = "Block", y = up + 0.27, w = 0.35, h = 0.02, d = 2 * r - 1.2, ry = i * math.pi / 6, c = "#2a2d38", m = "Metal", lod = "fine" }, 0, 0)
+	end
+	put({ n = "OwlStandRing", s = "Cylinder", y = up + 0.285, w = 0.03, h = r * 1.15, d = r * 1.15, rz = HALF_PI, c = AfterDark.PINK, m = "Neon" }, 0, 0)
+	put({ n = "OwlStandHub", s = "Cylinder", y = up + 0.3, w = 0.03, h = r * 1.15 - 0.9, d = r * 1.15 - 0.9, rz = HALF_PI, c = "#16171d", m = "DiamondPlate" }, 0, 0)
+	-- The sign behind it.
+	local sv = r + 2.2
+	local sw, sh, sy = 14, 3, 7.5
+	for _, sd in { -1, 1 } do
+		put({ n = "OwlStandPost", s = "Cylinder", y = (sy + sh / 2) / 2, w = sy + sh / 2, h = 0.4, d = 0.4, rz = HALF_PI, c = "#2b2f36", m = "Metal", solid = true }, sd * (sw / 2 - 1), sv)
+		put({ n = "OwlStandPostFoot", s = "Block", y = 0.15, w = 1.4, h = 0.3, d = 1.4, c = "#3a3f47", m = "Metal" }, sd * (sw / 2 - 1), sv)
+	end
+	put({ n = "OwlStandBoard", s = "Block", y = sy, w = sw, h = sh, d = 0.45, c = AfterDark.INK, m = "SmoothPlastic" }, 0, sv)
+	put({ n = "OwlStandSign", s = "Block", y = sy + 0.1, w = sw - 1.2, h = 2.3, d = 0.5, c = AfterDark.INK, m = "SmoothPlastic", text = "CAR OF THE NIGHT", font = "LuckiestGuy", tc = "#ffffff", ts = AfterDark.PINK, tw = 3, glow = true, both = true, pad = 0.08 }, 0, sv)
+	put({ n = "OwlStandNeon", s = "Block", y = sy + sh / 2 + 0.1, w = sw + 0.3, h = 0.2, d = 0.2, c = AfterDark.CYAN, m = "Neon" }, 0, sv)
+	put({ n = "OwlStandNeon", s = "Block", y = sy - sh / 2 - 0.1, w = sw + 0.3, h = 0.2, d = 0.2, c = AfterDark.PINK, m = "Neon" }, 0, sv)
+	-- (Two lamps on the board's top corners, turned in and tipped down onto the turntable.)
+	for _, sd in { -1, 1 } do
+		local lu = sd * (sw / 2 - 0.8)
+		put({ n = "OwlLampYoke", s = "Block", y = sy + sh / 2 + 0.55, w = 0.18, h = 0.9, d = 1.0, c = "#2b2f36", m = "Metal", lod = "fine" }, lu, sv)
+		put({ n = "OwlLampCan", s = "Cylinder", y = sy + sh / 2 + 0.9, w = 1.4, h = 1.0, d = 1.0, ry = HALF_PI + sd * 0.4, rz = -0.6, c = "#1c1f24", m = "Metal" }, lu, sv - 0.3)
+		put({ n = "OwlLampLens", s = "Cylinder", y = sy + sh / 2 + 0.55, w = 0.12, h = 0.85, d = 0.85, ry = HALF_PI + sd * 0.4, rz = -0.6, c = "#fff4d8", m = "Neon", spot = "#fff4d8" }, lu - sd * 0.25, sv - 0.95)
+	end
+end
+
 -- Folding chairs and a cooler where the crowd hangs out.
 local function hangout(out: { Piece }, u: number, v: number, turn: number, seed: number)
 	local put = placer(out, u, v, turn)
@@ -490,6 +538,7 @@ export type Layout = {
 	nova: { u: number, v: number, turn: number },
 	towers: { { number } }, -- where the light towers stand (their tops' lights: client)
 	music: { number }, -- { u, y, v } where the beat comes from (the speakers)
+	stand: { u: number, v: number, turn: number, lift: number?, r: number }, -- Car of the Night's turntable (its middle)
 }
 
 -- The show cars' models and paints: tuners, muscle and a lowrider, each in a bold street paint and
@@ -520,6 +569,7 @@ AfterDark.LOOKS = {
 	owlF = { skin = "#f1c27d", shirt = "#2e7d32", pants = "#3e4a59", top = "hoodie", coat = "#ff4fd8", hair = "long", hairColour = "#ffb020", pose = "hold" },
 	owlG = { skin = "#c68642", shirt = "#0f1424", pants = "#455a64", top = "jacket", coat = "#ffb020", hair = "short", hairColour = "#1b1b1b", beard = "#1b1b1b", pose = "hold" },
 	owlH = { skin = "#e0ac69", shirt = "#d81b60", pants = "#263238", top = "tee", hair = "ponytail", hairColour = "#4e342e", hold = "camera", pose = "hold" },
+	owlI = { skin = "#8d5524", shirt = "#29d8ff", pants = "#263238", top = "tee", hair = "curly", hairColour = "#4e342e", hold = "camera", pose = "hold" },
 }
 -- Nova on the story's talk card (client/StoryTalk: a face, a name, one short line).
 AfterDark.CAST = {
@@ -611,6 +661,8 @@ local function roofLayout(s: any): Layout
 	group(people, -26, farV - 22, 13, 2)
 	group(people, 4, farV - 18, 14, 4)
 	group(people, 22, farV - 30, 15, 2)
+	-- Car of the Night's stand in the middle of the deck, its sign toward the far end.
+	stand(out, people, 0, -6, 0, 0.6)
 	return {
 		pieces = out,
 		cars = cars,
@@ -618,6 +670,7 @@ local function roofLayout(s: any): Layout
 		nova = { u = 6, v = farV - 11, turn = math.pi },
 		towers = { { -(edge - 3), farV - 3 }, { edge - 16, farV - 3 } },
 		music = { -6, 5, farV - 6 },
+		stand = { u = 0, v = -6, turn = 0, lift = 0.6, r = AfterDark.STAND_R },
 	}
 end
 
@@ -637,14 +690,16 @@ local function docksLayout(_s: Spot): Layout
 		car(cars, k, -13.5, v, if k % 2 == 0 then math.pi else 0)
 	end
 	-- Past the landward legs, clear of the masts.
-	for _, v in { -46, -18, 10 } do
+	for _, v in { -46, -18 } do
 		k += 1
 		car(cars, k, 18.5, v, if k % 2 == 0 then math.pi else 0)
 	end
 	-- The DJ at the east end facing the way in (its front: the frame's -v), the camper parked on the
 	-- landward side past the mast.
 	djBooth(out, -4, 66, 0)
-	table.insert(cars, { 18.5, 50, 0, "camper", "#f4f1ea", AfterDark.PINK, true })
+	table.insert(cars, { 18.5, 10, 0, "camper", "#f4f1ea", AfterDark.PINK, true })
+	-- Car of the Night's stand on the landward side past the cranes' legs, its sign at its east end.
+	stand(out, people, 19, 53, 0)
 	lightTower(out, -16, 58, math.pi - 0.6, 14, { AfterDark.CYAN, AfterDark.PINK, AfterDark.CYAN })
 	lightTower(out, 8, 60, math.pi + 0.6, 14, { AfterDark.AMBER, AfterDark.PINK, AfterDark.AMBER })
 	gantry(out, -4, -62, 0, 30)
@@ -674,6 +729,7 @@ local function docksLayout(_s: Spot): Layout
 		nova = { u = 3, v = 54, turn = math.pi },
 		towers = { { -16, 58 }, { 8, 60 } },
 		music = { -4, 5, 66 },
+		stand = { u = 19, v = 53, turn = 0, r = AfterDark.STAND_R },
 	}
 end
 
@@ -686,10 +742,13 @@ local function dinerLayout(_s: Spot): Layout
 	local out: { Piece } = {}
 	local cars, people = {}, {}
 	local k = 0
-	for _, u in { -14, -2, 10, 22 } do
+	for _, u in { -14, -2 } do
 		k += 1
 		car(cars, k, u, -10, math.pi)
 	end
+	-- Car of the Night's stand where two more show cars would park, its sign at the paving's
+	-- east edge.
+	stand(out, people, 16, -10, HALF_PI)
 	-- The DJ facing into the lot (its front: +u), the camper parked behind it along the paving's
 	-- edge.
 	djBooth(out, -26, 9, -HALF_PI)
@@ -709,7 +768,7 @@ local function dinerLayout(_s: Spot): Layout
 	hangout(out, 14, 10, math.pi + 0.3, 7)
 	group(people, -8, 6, 31)
 	group(people, 4, 8, 32, 4)
-	group(people, 20, 4, 33, 2)
+	group(people, 24, 7, 33, 2)
 	group(people, -2, 17, 34, 2)
 	return {
 		pieces = out,
@@ -718,6 +777,7 @@ local function dinerLayout(_s: Spot): Layout
 		nova = { u = -16, v = 12, turn = 0.4 },
 		towers = { { -24, 20 }, { 26, 18 } },
 		music = { -26, 5, 9 },
+		stand = { u = 16, v = -10, turn = HALF_PI, r = AfterDark.STAND_R },
 	}
 end
 
