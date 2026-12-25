@@ -57,7 +57,20 @@ if case == "depot" then
 	part(Vector3.new(16, 9, 0.3), CFrame.new(0, 5, -5.4), "#9fd3e8", Enum.Material.SmoothPlastic)
 	from = Vector3.new(4, 9, 26)
 	at = Vector3.new(1, 2.5, 0)
+	if process.env.TOP then
+		-- The TOP BUSINESS board's rows (TOP=0: no one yet this week).
+		local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Cartopia") or Instance.new("Folder")
+		rem.Name = "Cartopia"
+		rem.Parent = game:GetService("ReplicatedStorage")
+		local rows = { { n = "TurboTessa", c = 412800 }, { n = "kbergy", c = 288150 }, { n = "NoodleKing_77", c = 201400 }, { n = "Mo", c = 96300 }, { n = "SpeedyShopkeeperXL", c = 41250 }, { n = "bean", c = 9800 } }
+		rem:SetAttribute("BizBoard", if process.env.TOP == "0" then "[]" else game:GetService("HttpService"):JSONEncode(rows))
+		from = Vector3.new(-10, 7.5, 20)
+		at = Vector3.new(-14, 5, 0)
+	end
 	Business._depot(folder, process.env.SORT)
+	if process.env.TOP then
+		Business._writeTopBoard()
+	end
 elseif case == "garage" or case == "garagelease" or case == "garagelift" then
 	-- The tuning garage's lot on Auto Row, as the car wash's.
 	part(Vector3.new(120, 1, 60), CFrame.new(0, -0.5, -10), "#7a9a4a", Enum.Material.Grass)

@@ -1690,11 +1690,13 @@ end
 
 -- Market St Supply on its sidewalk (shared/BizSpots.depot): a pallet of produce crates, a sack
 -- trolley, stacked crates by the kerb and a framed board facing the street. Built near the camera.
-BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 } }
+BizSpots.DEPOT_PROPS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { -7.5, 1.2 }, top = { -16, 3 } }
 -- (Seaport Supply's board by the kerb's middle: dock posts stand where Market Street's would.)
 BizSpots.DEPOT_PROPS_PARTS = { pallet = { 7.5, 0.6 }, stack = { 11, 0.4 }, board = { 1, 1.2 } }
 -- (sort "parts": Seaport Supply, Auto Row's: wash soap, wax and parts in the crates, a navy board.)
 local depotModels: { [string]: Model } = {}
+local topBoard: SurfaceGui? = nil -- the TOP BUSINESS board's words, while it's built
+local lastBoard: string? = nil
 local function buildDepot(st: any, sort: string?): Model
 	local parts = sort == "parts"
 	local frame = CFrame.new(st.x, st.y, st.z) * CFrame.Angles(0, st.yaw, 0)
@@ -1813,9 +1815,118 @@ local function buildDepot(st: any, sort: string?): Model
 	words(if parts then "SEAPORT" else "MARKET ST", 24, 110, 104, "#ffffff")
 	words("SUPPLY", 132, 110, 104, "#ffe27a")
 	words(if parts then "🧽 🧴 🛞 🔧" else "🍎 🥕 🍋 🥬", 238, 50, 44, "#ffffff")
+	if not parts and P.top then
+		-- The TOP BUSINESS board (bragging, no prize): this week's coins taken, the top six, on a
+		-- tall framed board on two posts beside the supply board, facing the street.
+		local tb = frame * CFrame.new(P.top[1], 0, P.top[2]) * CFrame.Angles(0, math.pi, 0)
+		local TW, TH, TL = 7.6, 7.2, 1.6
+		for _, sx in { -1, 1 } do
+			piece("TopFoot", Vector3.new(1.1, 0.25, 1.1), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.125, 0), "#9a9890", Enum.Material.Concrete)
+			piece("TopPost", Vector3.new(0.34, TL + TH + 0.3, 0.34), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + (TL + TH + 0.3) / 2, 0), "#1a2a44", Enum.Material.Metal)
+			piece("TopCap", Vector3.new(0.5, 0.18, 0.5), tb * CFrame.new(sx * (TW / 2 + 0.25), 0.25 + TL + TH + 0.39, 0), "#0f1a2c", Enum.Material.Metal)
+		end
+		local tmid = 0.25 + TL + TH / 2
+		piece("TopFrame", Vector3.new(TW + 0.4, TH + 0.4, 0.34), tb * CFrame.new(0, tmid, 0.06), "#b8860b", Enum.Material.Metal)
+		piece("TopBack", Vector3.new(TW + 0.2, TH + 0.2, 0.2), tb * CFrame.new(0, tmid, 0.3), "#1a2a44", Enum.Material.Metal)
+		local tface = piece("TopBoard", Vector3.new(TW - 0.2, TH - 0.2, 0.06), tb * CFrame.new(0, tmid, -0.14), "#14284a", Enum.Material.SmoothPlastic)
+		tface.CastShadow = false
+		piece("TopCrest", Vector3.new(2.4, 0.9, 0.3), tb * CFrame.new(0, tmid + TH / 2 + 0.55, 0.06), "#b8860b", Enum.Material.Metal)
+		local tg = Instance.new("SurfaceGui")
+		tg.Name = "TopRows"
+		tg.Face = Enum.NormalId.Front
+		tg.CanvasSize = Vector2.new(560, 540)
+		tg.LightInfluence = 0.2
+		tg.MaxDistance = 220
+		tg.Parent = tface
+		local function cell(parent: Instance, text: string, x: number, y: number, w: number, h: number, size: number, hex: string, align: Enum.TextXAlignment?): TextLabel
+			local l = Instance.new("TextLabel")
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromOffset(x, y)
+			l.Size = UDim2.fromOffset(w, h)
+			l.Text = text
+			l.TextScaled = true
+			l.FontFace = Ui.TITLE
+			l.TextColor3 = Color3.fromHex(hex)
+			l.TextXAlignment = align or Enum.TextXAlignment.Center
+			local c = Instance.new("UITextSizeConstraint")
+			c.MaxTextSize = size
+			c.Parent = l
+			local st = Instance.new("UIStroke")
+			st.Color = Color3.fromHex("#081326")
+			st.Thickness = SignText.outline(h, 5)
+			st.LineJoinMode = Enum.LineJoinMode.Round
+			st.Parent = l
+			l.Parent = parent
+			return l
+		end
+		local head = cell(tg, "TOP BUSINESS", 16, 14, 528, 78, 72, "#ffd23f")
+		SignText.centre(head, "LuckiestGuy")
+		local sub = cell(tg, "THIS WEEK", 16, 92, 528, 40, 36, "#ffffff")
+		SignText.centre(sub, "LuckiestGuy")
+		local medals = { "#ffd23f", "#d7dee6", "#e39a5a" }
+		for i = 1, Rules.BOARD_TOP do
+			local row = Instance.new("Frame")
+			row.Name = `Row{i}`
+			row.BackgroundColor3 = Color3.new(1, 1, 1)
+			row.BackgroundTransparency = if i % 2 == 1 then 0.9 else 1
+			row.BorderSizePixel = 0
+			row.Position = UDim2.fromOffset(16, 142 + (i - 1) * 64)
+			row.Size = UDim2.fromOffset(528, 60)
+			row.Visible = false
+			row.Parent = tg
+			local rc = Instance.new("UICorner")
+			rc.CornerRadius = UDim.new(0, 14)
+			rc.Parent = row
+			cell(row, tostring(i), 6, 8, 50, 44, 40, medals[i] or "#9fb2c8").Name = "Rank"
+			cell(row, "", 66, 10, 270, 40, 34, "#ffffff", Enum.TextXAlignment.Left).Name = "Who"
+			cell(row, "", 340, 10, 176, 40, 34, "#7fe0a8", Enum.TextXAlignment.Right).Name = "Coins"
+		end
+		local none = cell(tg, "Serve customers at your business to get on the board!", 40, 250, 480, 120, 34, "#cfe0f0")
+		none.Name = "Empty"
+		none.TextWrapped = true
+		topBoard = tg
+		lastBoard = nil
+	end
 	m.Parent = folder
 	return m
 end
+
+-- This week's TOP BUSINESS rows (server/Business puts them on the remotes folder as JSON).
+local function writeTopBoard()
+	local g = topBoard
+	if not g or not g.Parent then
+		return
+	end
+	local rem = ReplicatedStorage:FindFirstChild("Cartopia")
+	local raw = rem and rem:GetAttribute(Rules.BOARD_ATTR)
+	local text = if type(raw) == "string" then raw else "[]"
+	if text == lastBoard then
+		return
+	end
+	lastBoard = text
+	local ok, list = pcall(function()
+		return HttpService:JSONDecode(text)
+	end)
+	if not ok or type(list) ~= "table" then
+		list = {}
+	end
+	for i = 1, Rules.BOARD_TOP do
+		local row = g:FindFirstChild(`Row{i}`) :: Frame?
+		local e = list[i]
+		if row then
+			row.Visible = type(e) == "table"
+			if type(e) == "table" then
+				(row :: any).Who.Text = tostring(e.n or "Player");
+				(row :: any).Coins.Text = `💰 {Ui.compact(tonumber(e.c) or 0)}`
+			end
+		end
+	end
+	local none = g:FindFirstChild("Empty") :: TextLabel?
+	if none then
+		none.Visible = #list == 0
+	end
+end
+Business._writeTopBoard = writeTopBoard
 
 -- Every third of a second: the line, the card, the crates, and a stop at the kerb.
 local function runTick()
@@ -1834,6 +1945,7 @@ local function runTick()
 			end
 		end
 	end
+	writeTopBoard()
 	local v = Business.mine()
 	local CityGps = lazy("CityGps")
 	local r = v.run

@@ -53,6 +53,45 @@ end
 -- 102 narrower on a laptop.)
 local PANEL_W = 940
 
+-- A milestone's prize, exactly, in a box: the limo, the aura's orb, the coins or the title on top
+-- with its name; the gems under it.
+local function prizePic(m: any, box: Frame)
+	local top = Ui.new("Frame", { Name = "What", Size = UDim2.new(1, 0, 1, -30), BackgroundTransparency = 1, Parent = box })
+	local picW = 0
+	local Popups = script.Parent.Parent.Popups
+	local okReal, BizPop = pcall(require, Popups.Business)
+	local def = if okReal and m.car then (BizPop :: any).realCar(m.car) else nil
+	local RollOdds = require(Shared:WaitForChild("RollOdds")) :: any
+	if def then
+		local Thumb = require(script.Parent.Parent.Thumb) :: any
+		local pic = Thumb.car(m.car, UDim2.fromOffset(72, 44), { color = (def.colors or { "#1b1b1f" })[1], finish = "gloss", stripe = false })
+		pic.AnchorPoint = Vector2.new(0, 0.5)
+		pic.Position = UDim2.new(0, 4, 0.5, 2)
+		pic.Parent = top
+		picW = 76
+	elseif m.aura then
+		local SecretPrize = require(Popups.SecretPrize) :: any
+		SecretPrize.orb(top, m.aura, 40, UDim2.new(0, 26, 0.5, 2))
+		picW = 50
+	elseif (m.coins or 0) > 0 then
+		local c = Icons.picture("coin", top, 34)
+		c.AnchorPoint = Vector2.new(0, 0.5)
+		c.Position = UDim2.new(0, 8, 0.5, 2)
+		picW = 46
+	end
+	local name = if m.car then "Magnate limo" elseif m.aura then `{RollOdds.AURA_NAMES[m.aura] or m.aura} aura` elseif (m.coins or 0) > 0 then Ui.compact(m.coins) else (m.title or "")
+	if m.title and not m.car and not m.aura and (m.coins or 0) == 0 then
+		name = m.title
+	end
+	local words = string.upper(name)
+	Ui.text({ Name = "Name", Text = words, TextSize = Ui.fitSize(words, 18, 148 - picW - 16, 11), TextColor3 = Color3.fromHex("#ffb020"), Stroke = 2, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(picW + 4, 2), Size = UDim2.new(1, -picW - 8, 1, -2), Parent = top })
+	if (m.gems or 0) <= 0 then
+		top.Size = UDim2.fromScale(1, 1)
+		return
+	end
+	Ui.text({ Name = "Gems", Text = `💎 {m.gems}`, TextSize = 18, Stroke = 2, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, 0, 0, 24), Parent = box })
+end
+
 local function signBoard(parent: Instance, name: string, color: number, props: { [string]: any }, fit: number?): Frame
 	local c = Rules.COLORS[color] or Rules.COLORS[1]
 	local board = Ui.new("Frame", { Name = "Sign", BackgroundColor3 = Color3.fromHex(c.bg), Parent = parent }, { Ui.corner(14), Ui.stroke(3, Ui.LINE) })
@@ -66,12 +105,14 @@ local function signBoard(parent: Instance, name: string, color: number, props: {
 end
 
 function Panel.open(ctx: any, arg: any): Instance
-	local overlay, _, body = Ui.panel(ctx.gui, "BUSINESSES", { width = PANEL_W, height = 470, onClose = ctx.close })
+	local overlay, _, body, extras = Ui.panel(ctx.gui, "BUSINESSES", { width = PANEL_W, height = 470, onClose = ctx.close })
 	local content = Ui.new("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
 	local view = "list"
 	local focus: string? = nil
 	if type(arg) == "table" and Rules.kind(arg.kind) and Business.mine().owned[arg.kind] then
 		view, focus = if arg.view == "name" then "name" else "manage", arg.kind
+	elseif type(arg) == "table" and arg.view == "goals" then
+		view = "goals"
 	end
 	local busy = false
 	local render: () -> ()
@@ -263,7 +304,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			end, 24)
 		else
 			Ui.text({ Name = "Hire", Text = "👔 MANAGER", TextSize = 26, TextColor3 = Ui.INK, FontFace = Ui.displayFont(26), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -420, 0, 34), Parent = bar })
-			Ui.text({ Name = "Does", Text = "EARNS WHILE YOU'RE AWAY", TextSize = 18, Body = true, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 48), Size = UDim2.new(1, -420, 0, 26), Parent = bar })
+			Ui.text({ Name = "Does", Text = "EARNS WHILE YOU'RE AWAY", TextSize = 18, Body = true, Weight = "heavy", TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 48), Size = UDim2.new(1, -420, 0, 26), Parent = bar })
 			Ui.buy({ Name = "HireBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -210, 0.5, 0), Size = UDim2.fromOffset(180, 60), Parent = bar }, `💰 {Business.commas(Rules.managerCost(k))}`, "green", function()
 				ask("hire", k.id, nil, nil, function()
 					pcall(Sfx.reward)
@@ -355,11 +396,70 @@ function Panel.open(ctx: any, arg: any): Instance
 		end, 26)
 	end
 
+	-- ---- The goals: each milestone, how far you are, and exactly what it gives ----
+	local function goalsView()
+		local rec = Business.mine()
+		local r = { served = rec.served or 0, taken = rec.taken or 0, owned = {} }
+		for id, own in rec.owned or {} do
+			r.owned[id] = { recent = "", decor = 5, stars = own.stars }
+		end
+		local got = rec.ms or 0
+		local gap = 12
+		local cols, rows = 2, math.ceil(#Rules.MILESTONES / 2)
+		for i, m in Rules.MILESTONES do
+			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+			local done = bit32.band(got, m.bit) ~= 0
+			local tile = Ui.new("Frame", {
+				Name = `Goal{m.key}`,
+				BackgroundColor3 = if done then Color3.fromHex("#fff7d6") else Ui.WHITE,
+				Position = UDim2.new(col / cols, col * gap / cols, row / rows, row * gap / rows),
+				Size = UDim2.new(1 / cols, -gap * (cols - 1) / cols, 1 / rows, -gap * (rows - 1) / rows),
+				Parent = content,
+			}, { Ui.corner(18), Ui.stroke(3, if done then Color3.fromHex("#e0a800") else Ui.EDGE) })
+			-- The icon, the goal and how far: a bar with its count, or DONE.
+			local ic = Ui.new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Color3.fromHex("#ffd23f"), Parent = tile }, { Ui.corner(14), Ui.stroke(2.5, Ui.LINE) })
+			Ui.emojiIcon({ Name = "Pic", Text = m.icon, TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = ic })
+			local words = string.upper(m.words)
+			local wl = Ui.text({ Name = "Words", Text = words, TextSize = 20, TextScaled = true, Body = true, Weight = "heavy", TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 84, 0.5, -30), Size = UDim2.new(1, -84 - 170, 0, 26), Parent = tile })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 20, MinTextSize = 11, Parent = wl })
+			local have, need = 0, 1
+			if m.served then
+				have, need = math.min(r.served, m.served), m.served
+			elseif m.taken then
+				have, need = math.min(r.taken, m.taken), m.taken
+			elseif m.fiveStar then
+				local best = 0
+				for _, own in rec.owned or {} do
+					best = math.max(best, own.stars or 0)
+				end
+				have, need = math.min(best, 5), 5
+			elseif m.all then
+				local n = 0
+				for _ in rec.owned or {} do
+					n += 1
+				end
+				have, need = math.min(n, #Rules.KINDS), #Rules.KINDS
+			end
+			if done then
+				have = need
+			end
+			local bar = Ui.new("Frame", { Name = "Bar", Position = UDim2.new(0, 84, 0.5, 2), Size = UDim2.new(1, -84 - 170, 0, 26), BackgroundColor3 = Color3.fromHex("#dfe6ef"), Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+			Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(have / need, 0, 1), 1), BackgroundColor3 = Color3.fromHex(if done then "#ffc94a" else "#5fd35a"), Parent = bar }, { Ui.round() })
+			local count = if done then "DONE" elseif need >= 1000 then `{Ui.compact(have)} / {Ui.compact(need)}` else `{have} / {need}`
+			Ui.text({ Name = "Count", Text = count, TextSize = 16, Stroke = 2, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), Parent = bar })
+			-- The prize, exactly: the car, the aura's orb, coins or the title, the gems under it.
+			local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0, 156, 1, -20), BackgroundColor3 = Color3.fromHex("#eef3fa"), Parent = tile }, { Ui.corner(12) })
+			prizePic(m, prize)
+		end
+	end
+
 	function render()
 		for _, c in content:GetChildren() do
 			c:Destroy()
 		end
-		if view == "manage" and focus then
+		if view == "goals" then
+			goalsView()
+		elseif view == "manage" and focus then
 			manageView(focus)
 		elseif view == "name" and focus then
 			nameView(focus)
@@ -376,6 +476,24 @@ function Panel.open(ctx: any, arg: any): Instance
 	overlay.Destroying:Connect(function()
 		conn:Disconnect()
 	end)
+	-- 🏆 in the header: the goals (milestones), and back.
+	if extras then
+		local face: Instance? = nil
+		local function label()
+			local l = face and face:FindFirstChildWhichIsA("TextLabel", true)
+			if l then
+				(l :: TextLabel).Text = if view == "goals" then "◀ BACK" else "🏆 GOALS"
+			end
+		end
+		local _, f = Ui.button({ Name = "Goals", LayoutOrder = 1, Size = UDim2.fromOffset(150, 40), Parent = extras }, "gold", function()
+			pcall(Sfx.click)
+			view = if view == "goals" then "list" else "goals"
+			label()
+			render()
+		end, { radius = 12, text = "🏆 GOALS", textSize = 18, textColor = Ui.INK })
+		face = f
+		label()
+	end
 	render()
 	return overlay
 end
