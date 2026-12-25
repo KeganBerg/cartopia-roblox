@@ -274,7 +274,7 @@ export type Milestone = { key: string, bit: number, wins: number?, wrecks: numbe
 Rules.MILESTONES = {
 	{ key = "demolisher", bit = 1, wrecks = 25, title = "Demolisher", gems = 50, icon = "💥", words = "Wreck 25 cars" },
 	{ key = "lastone", bit = 2, wins = 10, title = "Last One Running", gems = 100, icon = "🏁", words = "Win 10 derbies" },
-	{ key = "sparks", bit = 4, wins = 50, aura = "scrapsparks", gems = 250, icon = "✨", words = "Win 50 derbies" },
+	{ key = "sparks", bit = 4, wins = 50, aura = "scrapsparks", gems = 250, icon = "🔥", words = "Win 50 derbies" },
 	{ key = "legend", bit = 8, wins = 100, title = "Derby Legend", gems = 500, car = "ironjaw", icon = "🏆", words = "Win 100 derbies" },
 } :: { Milestone }
 
