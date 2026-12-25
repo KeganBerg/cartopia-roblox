@@ -297,4 +297,13 @@ export const ROLL_CARS = [
     power: 134, grip: 112, weight: 40, skill: 'torque', likes: ['market', 'diner', 'motel'], colors: ['#1f6fa8', '#f4f1e8', '#0f3b5c'],
     shape: { len: 1.46, wid: 0.8, body: 0.22, lift: 0.15, cabinLen: 0.42, cabinH: 0.18, cabinZ: 0.06, taper: 0.88, hood: 0, wheel: 0.18, drop: 0, nose: 0.03, tyre: 0.15 },
   },
+  // After Dark's boss prize, beating Nova (Roblox only, shared/AfterDark; Kegan's approved plan
+  // 2026-12-24, model shown to him before it goes in): the Nocturne, the Night Owls' leader's
+  // mid-engine coupe with owl-eye lamps. PI 132. Never rolled, sold or in a crate.
+  {
+    id: 'nocturne', name: 'Nocturne', body: 'nocturne', geo: 'nocturneGeo', cls: 'super', price: 650000, unlockLevel: 1, event: true,
+    power: 145, grip: 124, weight: 26, skill: 'nitro', likes: ['club', 'diner', 'cinema'], colors: ['#141a3a', '#9b5cff', '#29d8ff'],
+    shape: { len: 1.44, wid: 0.86, body: 0.2, lift: 0.064, cabinLen: 0.56, cabinH: 0.12, cabinZ: -0.05, taper: 0.5, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.05 },
+  },
+
 ]

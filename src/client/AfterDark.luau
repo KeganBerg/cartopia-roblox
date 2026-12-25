@@ -33,6 +33,9 @@ function AfterDark.state(nowMs: number?): (boolean, any, boolean, number)
 	return AD.now(now, clock.isNight(now) == true, clock.nextPhaseAt(0.7, now))
 end
 
+local RAID_RED = Color3.fromHex("#ff3b4a")
+local RAID_BLUE = Color3.fromHex("#3b6bff")
+
 local function frameOf(spot: any): CFrame
 	return CFrame.new(spot.x, spot.y, spot.z) * CFrame.Angles(0, spot.yaw, 0)
 end
@@ -298,9 +301,25 @@ function AfterDark.step(meet: Meet, t: number, eye: Vector3?, phone: boolean?)
 		end
 	end
 	-- (About 100 beats a minute; each lamp a little behind the last, so the light rolls round.)
+	-- (The dawn raid's last minute, client/AfterDarkRaid: police red and blue, easing from one to
+	-- the other lamp by lamp, never a hard flash.)
+	local raid = false
+	pcall(function()
+		raid = (require(script.Parent.AfterDarkRaid) :: any).on()
+	end)
 	for i, s in meet.lamps do
 		local k = 0.5 + 0.5 * math.sin(t * math.pi * 2 * (100 / 60 / 2) - i * 0.7)
 		s.Brightness = 1.6 + 1.4 * k * k
+		if raid then
+			if s:GetAttribute("Was") == nil then
+				s:SetAttribute("Was", s.Color)
+			end
+			local w = 0.5 + 0.5 * math.sin(t * math.pi * 2 * 0.9 + i * math.pi)
+			s.Color = RAID_RED:Lerp(RAID_BLUE, w * w * (3 - 2 * w))
+		elseif s:GetAttribute("Was") ~= nil then
+			s.Color = s:GetAttribute("Was") :: Color3
+			s:SetAttribute("Was", nil)
+		end
 	end
 	if #meet.pending > 0 and (math.floor(t * 2) % 4 == 0) then
 		local cars = meet.model:FindFirstChild("Cars")

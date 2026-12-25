@@ -31,8 +31,10 @@ Server.__index = Server
 export type Car = { id: number, x: number, z: number, speed: number, driving: boolean, fx: number?, fz: number?, vx: number?, vz: number? }
 type Run = { id: string, goAt: number, next: number, x: number?, z: number?, lastAt: number, lastSeen: number?, drift: number?, told: number? }
 
-function Server.new()
-	return setmetatable({ races = {} :: { [number]: Run } }, Server)
+-- (byId: the races it runs by id; the story's by default. server/AfterDark runs its rival races
+-- with it too.)
+function Server.new(byId: { [string]: any }?)
+	return setmetatable({ races = {} :: { [number]: Run }, byId = byId or StoryRace.byId }, Server)
 end
 
 -- Whether a player is on a race's step: the mission's begun and its step is the one that needs
@@ -50,7 +52,7 @@ end
 
 -- RACE from a player (onStep: they're on its step): starts their race, or says why not.
 function Server.race(self: any, uid: number, id: string, now: number, onStep: boolean, car: Car?, night: boolean?): { [string]: any }?
-	local r = StoryRace.byId[id]
+	local r = self.byId[id]
 	if self.races[uid] or not r or not onStep then
 		return nil
 	end
@@ -120,7 +122,7 @@ function Server.step(self: any, cars: { [number]: Car? }, now: number): ({ [numb
 	end
 	for uid, run in self.races do
 		local car = cars[uid]
-		local r = StoryRace.byId[run.id]
+		local r = self.byId[run.id]
 		local rival = math.floor(r.time * 1000 + 0.5)
 		if not car or not car.driving then
 			self.races[uid] = nil

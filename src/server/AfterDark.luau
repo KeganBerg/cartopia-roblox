@@ -18,14 +18,26 @@
 --                                                        "warp", "quit", "dawn"
 --                     { op = "no", why }                 "closed", "box", "car", "busy"
 --                     { op = "rank", n }                 a rank's prize went in (its card)
+-- The rival races (shared/AfterDarkRace, run by server/StoryRace's runner) on their own remote,
+-- ReplicatedStorage.Cartopia.AfterDarkRace:
+--   client -> server: ("race") race the rival who's up (stopped in tonight's box), ("quit")
+--   server -> client: server/StoryRace's { op = "count" | "cp" | "lost" | "cancel" | "no", ... }, and
+--                     { op = "won", id, ms, rival, ix, coins, xp, rep, first, nova } (nova: her prize
+--                     comes: the Nocturne, the title and the gems)
 -- Player attributes: AfterDarkRep, AfterDarkRank (ranks paid), AfterDarkHello (heard), AfterDarkWins
--- (drift wins tonight), AfterDarkGlow (Owl Violet underglow won: server/GetIn colours it).
+-- (drift wins tonight), AfterDarkGlow (Owl Violet underglow won: server/GetIn colours it),
+-- AfterDarkUp (the rival who's up: shared/AfterDarkRace.RIVALS index), AfterDarkBeat (Night Owls
+-- beaten), AfterDarkNova (Nova beaten), AfterDarkRacing (a race is on: client/Police waits).
 -- Workspace attribute AfterDarkBoard: tonight's best drifts here, JSON { night, rows = { { name, pts } } }.
 
 local env = (getfenv(1) :: any)
 local AD = (if env.game
 	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AfterDark"))
 	else (require :: any)("../shared/AfterDark")) :: any
+local ADR = (if env.game
+	then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AfterDarkRace"))
+	else (require :: any)("../shared/AfterDarkRace")) :: any
+local RaceServer = (if env.game then require(script.Parent.StoryRace) else (require :: any)("./StoryRace")) :: any
 
 local Server = {}
 Server.__index = Server
@@ -39,7 +51,8 @@ export type Deps = {
 	plain: ((name: string) -> any)?,
 	-- Pays coins, XP and gems into the town; false if it's not open (tried again later).
 	pay: (userId: number, p: { coins: number, xp: number, gems: number }) -> boolean,
-	-- A rank's prize (its gems with its title, glow, paint or aura); false: try again later.
+	-- A rank's prize (its gems with its title, glow, paint or aura), or Nova's (gems, title and the
+	-- Nocturne: shared/AfterDarkRace.NOVA_PRIZE); false: try again later.
 	prize: (userId: number, p: any) -> boolean,
 }
 
@@ -53,6 +66,7 @@ function Server.new(deps: Deps)
 		battles = {} :: { [number]: Battle },
 		owed = {} :: { [number]: { any } },
 		board = { night = -1, best = {} :: { [number]: number }, names = {} :: { [number]: string } },
+		racer = RaceServer.new(ADR.byId),
 	}, Server)
 end
 
@@ -100,6 +114,12 @@ function Server.write(self: any, userId: number)
 				night = math.max(o.night, r.night),
 				wins = wins,
 				best = math.max(o.best, r.best),
+				beat = math.max(o.beat, r.beat),
+				nova = o.nova or r.nova,
+				novaPaid = o.novaPaid or r.novaPaid,
+				rnight = math.max(o.rnight, r.rnight),
+				rpaid = if r.rnight > o.rnight then r.rpaid elseif o.rnight > r.rnight then o.rpaid else bit32.bor(o.rpaid, r.rpaid),
+				last = r.last,
 			}
 		end)
 	end)
@@ -122,7 +142,7 @@ end
 
 -- DRIFT BATTLE from a player: open: the meet's on; spot: tonight's; night: its number.
 function Server.battle(self: any, userId: number, car: Car?, now: number, open: boolean, spot: any, night: number): { [string]: any }
-	if self.battles[userId] then
+	if self.battles[userId] or self.racer:racing(userId) then
 		return { op = "no", why = "busy" }
 	end
 	if not open then
@@ -151,8 +171,73 @@ end
 
 function Server.leave(self: any, userId: number)
 	self.battles[userId] = nil
+	self.racer:leave(userId)
 	self.records[userId] = nil
 	self.owed[userId] = nil
+end
+
+-- ---- Rival races --------------------------------------------------------------------------------
+
+-- The Owls paid again tonight (a new night starts them over).
+local function paidTonight(r: any, night: number): number
+	return if r.rnight == night then r.rpaid else 0
+end
+
+-- The rival who's up for a player tonight (shared/AfterDarkRace.RIVALS index).
+function Server.up(self: any, userId: number, night: number): number
+	local r = self:record(userId)
+	return ADR.up(r.beat, r.nova, paidTonight(r, night), r.last)
+end
+
+-- RACE from a player: the rival who's up, from tonight's box (server/StoryRace checks the box and
+-- the car).
+function Server.race(self: any, userId: number, car: any, now: number, open: boolean, spot: any, night: number): { [string]: any }?
+	if self.battles[userId] or self.racer:racing(userId) then
+		return { op = "no", why = "busy" }
+	end
+	if not open then
+		return { op = "no", why = "closed" }
+	end
+	local ix = self:up(userId, night)
+	return self.racer:race(userId, ADR.id(spot, ix), now, true, car, true)
+end
+
+function Server.quitRace(self: any, userId: number): { [string]: any }?
+	return self.racer:quit(userId)
+end
+
+-- A race won: the rival's pay and Rep (shared/AfterDarkRace.pay). Returns what it paid
+-- { coins, xp, rep, first, nova }.
+function Server.raceWin(self: any, userId: number, ix: number, night: number): { [string]: any }
+	local r = self:record(userId)
+	if r.rnight ~= night then
+		r.rnight, r.rpaid = night, 0
+	end
+	local isNova = ix == ADR.NOVA_IX
+	local first = if isNova then not r.nova else ix > r.beat
+	-- (Only the one who's up counts as a first win: the Owls go in order.)
+	if not isNova and first and ix ~= r.beat + 1 then
+		first = false
+	end
+	local bitK = if isNova then 0 else bit32.lshift(1, ix - 1)
+	local got = ADR.pay(ix, first, isNova or bit32.band(r.rpaid, bitK) ~= 0)
+	if isNova then
+		if first then
+			r.nova = true
+		end
+	elseif first then
+		r.beat = ix
+	elseif got.coins > 0 then
+		r.rpaid = bit32.bor(r.rpaid, bitK)
+	end
+	r.last = ix
+	r.rep += got.rep
+	if got.coins > 0 or got.xp > 0 then
+		self.owed[userId] = self.owed[userId] or {}
+		table.insert(self.owed[userId], { coins = got.coins, xp = got.xp, gems = 0 })
+	end
+	self:write(userId)
+	return { coins = got.coins, xp = got.xp, rep = got.rep, first = first, nova = got.nova }
 end
 
 -- Whether a car's sliding (shared/AfterDark.DRIFT_SPEED and DRIFT_SLIP; going forward).
@@ -241,6 +326,11 @@ function Server.settle(self: any, userId: number): { number }
 	if not r then
 		return done
 	end
+	-- Nova's prize (once: the Nocturne is never given twice).
+	if r.nova and not r.novaPaid and self.deps.prize(userId, ADR.NOVA_PRIZE) then
+		r.novaPaid = true
+		self:write(userId)
+	end
 	local rank = AD.rankOf(r.rep)
 	while r.paid < rank do
 		local n = r.paid + 1
@@ -318,6 +408,9 @@ function Server.start(remotes: Instance, deps: Deps)
 	local event = Instance.new("RemoteEvent")
 	event.Name = "AfterDark"
 	event.Parent = remotes
+	local raceEvent = Instance.new("RemoteEvent")
+	raceEvent.Name = "AfterDarkRace"
+	raceEvent.Parent = remotes
 	local last: { [number]: number } = {}
 
 	-- The meet now (the game's clock, as the clients see it).
@@ -339,6 +432,9 @@ function Server.start(remotes: Instance, deps: Deps)
 		player:SetAttribute("AfterDarkHello", r.hello)
 		player:SetAttribute("AfterDarkWins", winsTonight(r, night))
 		player:SetAttribute("AfterDarkGlow", r.paid >= 2)
+		player:SetAttribute("AfterDarkUp", self:up(player.UserId, night))
+		player:SetAttribute("AfterDarkBeat", r.beat)
+		player:SetAttribute("AfterDarkNova", r.nova)
 	end
 
 	local function carOf(player: Player): Car?
@@ -350,7 +446,7 @@ function Server.start(remotes: Instance, deps: Deps)
 		local p = root.Position
 		local v = root.AssemblyLinearVelocity
 		local look = root.CFrame.LookVector
-		return { x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true, fx = look.X, fz = look.Z, vx = v.X, vz = v.Z }
+		return { id = player.UserId, x = p.X, z = p.Z, speed = Vector3.new(v.X, 0, v.Z).Magnitude, driving = player:GetAttribute("Driving") == true, fx = look.X, fz = look.Z, vx = v.X, vz = v.Z }
 	end
 
 	local function settle(player: Player)
@@ -384,6 +480,73 @@ function Server.start(remotes: Instance, deps: Deps)
 		last[player.UserId] = nil
 	end)
 
+	raceEvent.OnServerEvent:Connect(function(player: Player, op: any)
+		local uid = player.UserId
+		local t = os.clock()
+		if t - (last[uid] or 0) < 0.4 then
+			return
+		end
+		last[uid] = t
+		local e: any = nil
+		if op == "quit" then
+			e = self:quitRace(uid)
+		elseif op == "race" then
+			local open, spot, night = meet()
+			e = self:race(uid, carOf(player), workspace:GetServerTimeNow(), open, spot, night)
+			if e and e.op == "count" then
+				player:SetAttribute("AfterDarkRacing", true)
+			end
+		end
+		if e then
+			if e.op == "cancel" then
+				player:SetAttribute("AfterDarkRacing", nil)
+			end
+			raceEvent:FireClient(player, e)
+		end
+	end)
+
+	-- One look at every racer's car: the checkpoints, the finish and the pay.
+	local function raceStep()
+		local cars: { [number]: Car? } = {}
+		for uid in self.racer.races do
+			local player = Players:GetPlayerByUserId(uid)
+			cars[uid] = if player then carOf(player) else nil
+		end
+		local out, wins = self.racer:step(cars, workspace:GetServerTimeNow())
+		local _, _, night = meet()
+		local paid: { [number]: any } = {}
+		for _, w in wins do
+			local uid, id = w[1], w[2]
+			local ix = ADR.rivalOf(id)
+			if ix then
+				paid[uid] = self:raceWin(uid, ix, night)
+				paid[uid].ix = ix
+			end
+		end
+		for uid, events in out do
+			local player = Players:GetPlayerByUserId(uid)
+			if not player then
+				continue
+			end
+			for _, e in events do
+				if e.op == "won" and paid[uid] then
+					for k, v in paid[uid] do
+						e[k] = v
+					end
+				elseif e.op == "lost" then
+					e.ix = ADR.rivalOf(e.id or "")
+				end
+				if e.op == "won" or e.op == "lost" or e.op == "cancel" then
+					player:SetAttribute("AfterDarkRacing", nil)
+				end
+				raceEvent:FireClient(player, e)
+			end
+			if paid[uid] then
+				settle(player)
+			end
+		end
+	end
+
 	event.OnServerEvent:Connect(function(player: Player, op: any)
 		local uid = player.UserId
 		local t = os.clock()
@@ -400,6 +563,10 @@ function Server.start(remotes: Instance, deps: Deps)
 				event:FireClient(player, e)
 			end
 		elseif op == "battle" then
+			if self.racer:racing(uid) then
+				event:FireClient(player, { op = "no", why = "busy" })
+				return
+			end
 			local open, spot, night = meet()
 			local e = self:battle(uid, carOf(player), workspace:GetServerTimeNow(), open, spot, night)
 			event:FireClient(player, e)
@@ -416,7 +583,8 @@ function Server.start(remotes: Instance, deps: Deps)
 			slow = 0
 			for uid in self.records do
 				local player = Players:GetPlayerByUserId(uid)
-				if player and (self.owed[uid] or AD.rankOf(self.records[uid].rep) > self.records[uid].paid) then
+				local rec = self.records[uid]
+				if player and (self.owed[uid] or AD.rankOf(rec.rep) > rec.paid or (rec.nova and not rec.novaPaid)) then
 					settle(player)
 				end
 			end
@@ -429,10 +597,16 @@ function Server.start(remotes: Instance, deps: Deps)
 				end
 			end
 		end
-		if acc < 0.1 or next(self.battles) == nil then
+		if acc < 0.1 or (next(self.battles) == nil and next(self.racer.races) == nil) then
 			return
 		end
 		acc = 0
+		if next(self.racer.races) ~= nil then
+			raceStep()
+		end
+		if next(self.battles) == nil then
+			return
+		end
 		local cars: { [number]: Car? } = {}
 		for uid in self.battles do
 			local player = Players:GetPlayerByUserId(uid)

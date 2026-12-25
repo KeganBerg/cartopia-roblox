@@ -165,7 +165,7 @@ function signFace(gui: Instance): Frame
 	local bg = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex(AD.INK), Parent = gui })
 	Ui.gradient("#1a2340", "#0b0f1c").Parent = bg
 	Ui.text({ Text = "DRIFT BATTLE", TextSize = 64, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 70), TextColor3 = CYAN, Stroke = 3, Parent = bg })
-	Ui.text({ Text = "Stop in the box to battle", TextSize = 30, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Body = true, Weight = "heavy", Parent = bg })
+	Ui.text({ Text = "Stop in the box to drift or race", TextSize = 30, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Body = true, Weight = "heavy", Parent = bg })
 	-- (A soft pink rule, fading out at both ends.)
 	local rule = Ui.new("Frame", { Position = UDim2.new(0.08, 0, 0, 142), Size = UDim2.new(0.84, 0, 0, 3), BackgroundColor3 = Color3.fromHex(AD.PINK), Parent = bg })
 	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.25), NumberSequenceKeypoint.new(0.75, 0.25), NumberSequenceKeypoint.new(1, 1) }), Parent = rule })
@@ -205,7 +205,7 @@ local function buildBox(parent: Instance, spot: any)
 	bb.Name = "OwlBoxBillboard"
 	bb.Adornee = label
 	bb.Parent = label
-	Ui.text({ Text = "STOP HERE\nDRIFT BATTLE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
+	Ui.text({ Text = "STOP HERE\nDRIFT OR RACE", TextSize = 24, Size = UDim2.fromScale(1, 1), TextColor3 = CYAN, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = bb })
 end
 
 -- Where the Night Owl waits: just past the box, in its lane, facing the same way.
@@ -577,6 +577,11 @@ function Battle.start()
 			end
 			local wins = player:GetAttribute("AfterDarkWins")
 			setOwl(spot, math.clamp((if type(wins) == "number" then wins else 0) + 1, 1, #AD.OWLS))
+			-- (Out of the road while a rival race is on: it sets off through where they wait.)
+			if scene and scene.car then
+				local racing = (require(script.Parent.AfterDarkRace) :: any).active()
+				scene.car.Parent = if racing then nil else scene.model
+			end
 		end)
 		if not ok then
 			warn("AfterDark box:", err)

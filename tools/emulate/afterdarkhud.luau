@@ -2,7 +2,10 @@
 -- After Dark on the HUD and in menus: the AFTER DARK card (SHOW=card), the drift battle bar
 -- (hud), the result cards (won = paid, won6 = past the night's five paid wins, lost), the Street
 -- Rep card (rep at Newcomer, rep3 at Respected, rep4 at the top), each rank's prize card
--- (prize1..prize4), and the sign's face by the box (sign, sign0 with no one on the board yet).
+-- (prize1..prize4), and the sign's face by the box (sign, sign0 with no one on the board yet); the
+-- rival races' result cards (rwon = an Owl's first win, ragain = paid again, rfun = for fun, rlost
+-- = lost in a slow car, rnova = beating Nova), Nova's prize card (nova) and a flyer (flyer, flyert
+-- with the TONIGHT sticker).
 --   SHOW=<case> lune run tools/emulate/afterdarkhud.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/empty.json out.png build/afterdarkhud-gui.json
 --   (SIZE=844x390 for a phone on its side)
@@ -27,7 +30,7 @@ for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink", "
 	r.Name = n
 	r.Parent = remotes
 end
-for _, n in { "Town", "Kart", "LevelPicture", "StoryRace", "AfterDark" } do
+for _, n in { "Town", "Kart", "LevelPicture", "StoryRace", "AfterDark", "AfterDarkRace" } do
 	local r = Instance.new("RemoteEvent")
 	r.Name = n
 	r.Parent = remotes
@@ -108,9 +111,38 @@ elseif string.sub(show, 1, 3) == "rep" then
 	local n = tonumber(string.sub(show, 4)) or 0
 	player:SetAttribute("AfterDarkRep", if n == 0 then 20 elseif n >= 4 then 410 else AD.RANKS[n].rep + 40)
 	player:SetAttribute("AfterDarkWins", 3)
+	player:SetAttribute("AfterDarkUp", if n >= 4 then 6 else n + 1)
+	player:SetAttribute("AfterDarkBeat", if n >= 4 then 5 else n)
 	emu.require(client.Popups.AfterDark).rep(ctx)
 elseif string.sub(show, 1, 5) == "prize" then
 	emu.require(client.Popups.AfterDark).prize(ctx, tonumber(string.sub(show, 6)) or 1, function() end)
+elseif show == "rwon" or show == "ragain" or show == "rfun" or show == "rlost" or show == "rnova" then
+	local ADR = emu.require(SH.AfterDarkRace)
+	local ix = if show == "rnova" then ADR.NOVA_IX elseif show == "rlost" then 4 else 2
+	local id = ADR.id(AD.byId.docks, ix)
+	local r = ADR.byId[id]
+	local rival = math.floor(r.time * 1000)
+	local e = { op = if show == "rlost" then "lost" else "won", id = id, ix = ix, rival = rival, ms = if show == "rlost" then rival + 3420 else rival - 2180 }
+	if show == "rwon" then
+		e.coins, e.xp, e.rep, e.first = 2000, 120, ADR.REP.first, true
+	elseif show == "ragain" then
+		e.coins, e.xp, e.rep = 500, 40, ADR.REP.again
+	elseif show == "rfun" then
+		e.coins, e.xp, e.rep = 0, 0, 0
+	elseif show == "rnova" then
+		e.coins, e.xp, e.rep, e.first, e.nova = 0, 0, ADR.REP.nova, true, true
+	end
+	emu.require(client.AfterDarkRace)._card(e)
+elseif show == "nova" then
+	emu.require(client.Popups.AfterDark).nova(ctx, function() end)
+elseif show == "flyer" or show == "flyert" then
+	local face = Instance.new("Frame")
+	face.Size = UDim2.fromOffset(300, 400)
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.BackgroundTransparency = 1
+	face.Parent = root
+	emu.require(client.AfterDarkFlyers).face(face, AD.PINK, show == "flyert")
 elseif show == "sign" or show == "sign0" then
 	if show == "sign" then
 		game.Workspace:SetAttribute("AfterDarkBoard", serde.encode("json", { night = 1, rows = { { "SpeedyMcSpeedface", 1240 }, { "Rosa", 980 }, { "kbergy", 845 } } }))
@@ -124,7 +156,7 @@ elseif show == "sign" or show == "sign0" then
 	emu.require(client.AfterDarkBattle)._signFace(face)
 end
 -- (The AFTER DARK card and the result cards close themselves on a timer: drawn before it runs.)
-if show ~= "card" and show ~= "won" and show ~= "won6" and show ~= "lost" then
+if show ~= "card" and show ~= "won" and show ~= "won6" and show ~= "lost" and string.sub(show, 1, 1) ~= "r" or string.sub(show, 1, 3) == "rep" then
 	Emu.resumeWaits()
 end
 -- (The harness doesn't step tweens: pop-ins are run to the end, the card's own fit kept.)
