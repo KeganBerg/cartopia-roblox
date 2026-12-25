@@ -427,6 +427,54 @@ end
 -- hall (its emitters, the rails of the sweeping beam, hazard edges, the warning sign) and the
 -- vault room (the key switches either side, the diamond cage and its gate, shelves of stone trays,
 -- the sorting table, the deposit drawers).
+-- The back rooms' walls lined (the bare granite showed inside): painted panels with a dado rail in
+-- the service room, gunmetal panels in the laser hall, brushed steel with a gold band in the vault
+-- room; ceiling vents in each, pipes and a fuse box over the service room's back wall.
+local function linings(out: { Piece })
+	local DR = Exchange.DOORS
+	local door = { DR.l0, DR.l1, P + DR.top }
+	local y0, y1 = P + 0.1, P + 16
+	local R = Exchange.ROLLUP
+	local service = { c = "#8c9299", low = "#4f565e", dado = P + 4, kick = "#2a2d33", trim = "#5d646b", m = "Metal", w = 5 }
+	local hall = { c = "#3d444e", kick = "#16181c", trim = "#5a626c", m = "Metal", w = 4 }
+	local vault = { c = "#7f878f", low = "#5f676f", dado = P + 3.4, kick = "#3a3f46", trim = GOLD_D, m = "Metal", w = 4.6 }
+	local L = Reserve.lining
+	-- service room (a 30..61)
+	L(out, { axis = "a", at = -51, dir = 1, s0 = 30, s1 = 61, y0 = y0, y1 = y1, gaps = { { R.a0 - 0.6, R.a1 + 0.6, P + R.h } } }, service)
+	L(out, { axis = "a", at = -12, dir = -1, s0 = 30, s1 = 61, y0 = y0, y1 = y1 }, service)
+	L(out, { axis = "l", at = 30, dir = 1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1, gaps = { door } }, service)
+	L(out, { axis = "l", at = 61, dir = -1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1 }, service)
+	-- laser hall (a -13..28)
+	L(out, { axis = "a", at = -51, dir = 1, s0 = -13, s1 = 28, y0 = y0, y1 = y1 }, hall)
+	L(out, { axis = "a", at = -12, dir = -1, s0 = -13, s1 = 28, y0 = y0, y1 = y1 }, hall)
+	L(out, { axis = "l", at = -13, dir = 1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1, gaps = { door } }, hall)
+	L(out, { axis = "l", at = 28, dir = -1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1, gaps = { door } }, hall)
+	-- vault room (a -61..-15): round the deposit drawers on its side wall
+	L(out, { axis = "a", at = -51, dir = 1, s0 = -61, s1 = -15, y0 = y0, y1 = y1 }, vault)
+	L(out, { axis = "a", at = -12, dir = -1, s0 = -61, s1 = -15, y0 = y0, y1 = y1 }, vault)
+	L(out, { axis = "l", at = -61, dir = 1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1, gaps = { { -49.5, -33.5, P + 11.7 } } }, vault)
+	L(out, { axis = "l", at = -15, dir = -1, s0 = -51 + 0.2, s1 = -12 - 0.2, y0 = y0, y1 = y1, gaps = { door } }, vault)
+	-- Ceiling vents: a frame and slats.
+	for _, v in { { 38, -22 }, { 54, -42 }, { 12, -20 }, { -2, -44 }, { -26, -18 }, { -50, -36 } } do
+		add(out, "VentFrame", "Block", v[1], P + 15.93, v[2], 3.2, 0.14, 3.2, "#c9ced3", { m = "Metal" })
+		for k = -2, 2 do
+			add(out, "VentSlat", "Block", v[1], P + 15.8, v[2] + k * 0.55, 2.8, 0.12, 0.2, "#3a3f46", { m = "Metal", tier = "fine" })
+		end
+	end
+	-- Pipes along the service room's back wall, on brackets, and the fuse box they feed.
+	for k, y in { P + 14.6, P + 13.85 } do
+		add(out, "Pipe", "Cylinder", 45.5, y, -50.3, 30.6, 0.5, 0.5, if k == 1 then "#b5472e" else "#6f7880", { m = "Metal", ry = 0 })
+	end
+	for a = 31.5, 60, 5.6 do
+		add(out, "PipeBracket", "Block", a, P + 14.2, -50.55, 0.3, 1.5, 0.5, STEEL_D, { m = "Metal", tier = "fine" })
+	end
+	add(out, "FuseBox", "Block", 57.5, P + 6.5, -50.5, 3, 4, 0.6, "#c2c7cc", { m = "Metal", solid = true })
+	add(out, "FuseDoor", "Block", 57.5, P + 6.5, -50.17, 2.6, 3.6, 0.06, "#aeb4ba", { m = "Metal" })
+	add(out, "FuseHandle", "Block", 58.5, P + 6.5, -50.1, 0.15, 0.8, 0.12, "#1b1d21", { m = "Metal", tier = "fine" })
+	add(out, "FuseHazard", "Block", 57.5, P + 7.7, -50.12, 1, 0.7, 0.04, "#f2c200", { m = "SmoothPlastic", tier = "fine" })
+	add(out, "FuseConduit", "Block", 57.5, P + 11.2, -50.45, 0.4, 5.4, 0.4, STEEL_D, { m = "Metal" })
+end
+
 local function back(out: { Piece })
 	-- The service room.
 	for k = 0, 5 do
@@ -455,8 +503,8 @@ local function back(out: { Piece })
 		end
 	end
 	add(out, "TrolleyBar", "Block", 42.1, P + 2.4, -20, 0.25, 2.6, 2.6, STEEL, { m = "Metal" })
-	add(out, "Extinguisher", "Cylinder", 30.42, P + 3, -14, 2, 0.8, 0.8, "#c62828", { m = "Metal", rz = HALF_PI })
-	add(out, "ExtinguisherHook", "Block", 30.15, P + 4.2, -14, 0.3, 0.6, 0.4, STEEL_D, { m = "Metal", tier = "fine" })
+	add(out, "Extinguisher", "Cylinder", 30.62, P + 3, -14, 2, 0.8, 0.8, "#c62828", { m = "Metal", rz = HALF_PI })
+	add(out, "ExtinguisherHook", "Block", 30.35, P + 4.2, -14, 0.3, 0.6, 0.4, STEEL_D, { m = "Metal", tier = "fine" })
 	add(out, "ServiceLight", "Block", 45.5, P + 15.9, -31.5, 12, 0.2, 1, "#f4f7ff", { m = "Neon", light = { colour = "#eef3ff", range = 30, brightness = 0.9 } })
 	-- The hazard stripes inside the roll-up door.
 	local R = Exchange.ROLLUP
@@ -484,7 +532,7 @@ local function back(out: { Piece })
 	for _, a in { 5, 20 } do
 		add(out, "HallLight", "Block", a, P + 15.9, -31.5, 1, 0.2, 14, "#5fa8ff", { m = "Neon", light = { colour = "#5f8fff", range = 22, brightness = 0.5 } })
 	end
-	add(out, "LaserSign", "Block", 30.05, P + 9, -38, 4.6, 2.4, 0.1, "#f2c200", { m = "SmoothPlastic", text = "DANGER LASERS", tc = "#1b1b1b", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = -HALF_PI })
+	add(out, "LaserSign", "Block", 30.27, P + 9, -38, 4.6, 2.4, 0.1, "#f2c200", { m = "SmoothPlastic", text = "DANGER LASERS", tc = "#1b1b1b", ts = "none", font = "LuckiestGuy", pad = 0.1, ry = -HALF_PI })
 
 	-- The vault room: the two key switches on the wall (KEY A, KEY B), the cage of bars with its
 	-- gate, shelves of stone trays behind, the sorting table, the deposit drawers, a lamp.
@@ -581,6 +629,7 @@ local function back(out: { Piece })
 	for _, e in { -1, 1 } do
 		add(out, "RollupGuide", "Block", mid + e * (w / 2 + 0.3), P + R.h / 2, L0 - 1.3, 0.6, R.h, 0.6, STEEL_D, { m = "Metal" })
 	end
+	linings(out)
 end
 
 -- The laser hall's beams (shared/Heists reads them; client/ExchangeHeist draws them). Each spans

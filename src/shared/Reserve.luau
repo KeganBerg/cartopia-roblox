@@ -207,6 +207,74 @@ local function wallL(out: { Piece }, a: number, l0: number, l1: number, y0: numb
 end
 Reserve.wallA, Reserve.wallL = wallA, wallL
 
+-- Panels lining a room's inside wall: boards with dark seams between them, a kick board along the
+-- floor and a trim band under the ceiling, broken round openings. f: axis "a" (the wall runs along
+-- a, at l = at) or "l" (runs along l, at a = at); dir is the way into the room (+1/-1); s0..s1 the
+-- stretch along the wall; y0/y1 floor and ceiling; gaps {s0, s1, top} (top = the opening's head).
+-- look: c (boards), kick, trim colours, m (material), w (board width), dado (y of a rail, or nil),
+-- low (boards' colour under the rail).
+export type Lining = { axis: string, at: number, dir: number, s0: number, s1: number, y0: number, y1: number, gaps: { { number } }? }
+function Reserve.lining(out: { Piece }, f: Lining, look: { [string]: any })
+	local T = 0.2
+	local function put(n: string, s: number, ds: number, y: number, h: number, t: number, c: string, o: { [string]: any })
+		local off = f.at + f.dir * t / 2
+		if f.axis == "a" then
+			add(out, n, "Block", s, y, off, ds, h, t, c, o)
+		else
+			add(out, n, "Block", off, y, s, t, h, ds, c, o)
+		end
+	end
+	local m = look.m or "Metal"
+	local kickH, trimH = 0.8, 0.6
+	local function boards(a0: number, a1: number, b0: number, b1: number)
+		-- one run of boards from a0 to a1 along the wall, b0..b1 high
+		local len = a1 - a0
+		if len < 0.6 or b1 - b0 < 0.4 then
+			return
+		end
+		local n = math.max(1, math.round(len / (look.w or 5)))
+		local step = len / n
+		for k = 0, n - 1 do
+			local s = a0 + (k + 0.5) * step
+			local function band(lo: number, hi: number, c: string)
+				put("WallPanel", s, step - 0.24, (lo + hi) / 2, hi - lo, T, c, { m = m })
+			end
+			if look.dado and look.dado > b0 + 0.4 and look.dado < b1 - 0.4 then
+				band(b0, look.dado - 0.12, look.low or look.c)
+				band(look.dado + 0.12, b1, look.c)
+			else
+				band(b0, b1, look.c)
+			end
+		end
+		if look.dado and look.dado > b0 + 0.4 and look.dado < b1 - 0.4 then
+			put("DadoRail", (a0 + a1) / 2, len, look.dado, 0.3, T + 0.12, look.trim, { m = "Metal", tier = "fine" })
+		end
+	end
+	local yb, yt = f.y0 + kickH, f.y1 - trimH
+	local cuts: { { number } } = table.clone(f.gaps or {})
+	table.sort(cuts, function(x: { number }, y: { number }): boolean
+		return x[1] < y[1]
+	end)
+	local at = f.s0
+	local function run(a0: number, a1: number)
+		if a1 - a0 < 0.3 then
+			return
+		end
+		put("KickBoard", (a0 + a1) / 2, a1 - a0, f.y0 + kickH / 2, kickH, T + 0.15, look.kick, { m = m, solid = true })
+		boards(a0, a1, yb, yt)
+	end
+	for _, g in cuts do
+		run(at, g[1])
+		local top = g[3] or f.y1
+		if top < yt then
+			boards(g[1], g[2], top + 0.3, yt)
+		end
+		at = g[2]
+	end
+	run(at, f.s1)
+	put("TrimBand", (f.s0 + f.s1) / 2, f.s1 - f.s0, f.y1 - trimH / 2, trimH, T + 0.15, look.trim, { m = "Metal" })
+end
+
 -- A fluted column: plinth, base ring, shaft (fluted), capital with its volutes, abacus.
 local function column(out: { Piece }, a: number, l: number, y0: number, h: number, r: number)
 	add(out, "ColumnPlinth", "Block", a, y0 + 0.6, l, r * 2.9, 1.2, r * 2.9, GRANITE_D, { m = "Limestone", solid = true })
@@ -869,6 +937,33 @@ local function back(out: { Piece })
 	add(out, "CartBar", "Block", 38.5, P + 2.6, -30, 0.3, 3, 3.4, STEEL, { m = "Metal" })
 	for k = 0, 2 do
 		add(out, "MailSack", "Ball", 35.2 + k * 1.2, P + 2.2 + (k % 2) * 0.9, -30 + (k - 1) * 0.6, 2, 2.2, 1.8, "#9c7a4a", { s = "Egg", m = "Fabric" })
+	end
+	-- The back rooms' walls lined (they were bare): brushed steel with a gold rail in the vault,
+	-- two-tone panels in the security room, painted block with a yellow kick in the bay; vents.
+	local y0, y1 = P + 0.04, P + 15
+	local R = Reserve.ROLLUP
+	local VD2 = Reserve.VAULT_DOOR
+	local vault = { c = "#8a929a", low = "#6c747c", dado = P + 3.4, kick = "#3f454c", trim = GOLD, m = "Metal", w = 4.6 }
+	local sec = { c = "#bfc4ca", low = "#4d5661", dado = P + 3.6, kick = "#2b2f35", trim = "#7a838c", m = "Metal", w = 4 }
+	local bay = { c = "#a3a7ab", low = "#5b6168", dado = P + 4, kick = "#e0b000", trim = "#6b7178", m = "Metal", w = 5 }
+	local lining = Reserve.lining
+	lining(out, { axis = "a", at = V.l0, dir = 1, s0 = V.a0, s1 = V.a1, y0 = y0, y1 = y1, gaps = { { -65.6, -25.4, P + 12.8 } } }, vault)
+	lining(out, { axis = "a", at = -8.2, dir = -1, s0 = V.a0, s1 = V.a1, y0 = y0, y1 = y1, gaps = { { VD2.a - 7.2, VD2.a + 7.2, P + 13.6 } } }, vault)
+	lining(out, { axis = "l", at = V.a0, dir = 1, s0 = V.l0 + 0.2, s1 = -8.4, y0 = y0, y1 = y1 }, vault)
+	lining(out, { axis = "l", at = V.a1, dir = -1, s0 = V.l0 + 0.2, s1 = -8.4, y0 = y0, y1 = y1 }, vault)
+	lining(out, { axis = "a", at = SR.l0, dir = 1, s0 = SR.a0, s1 = SR.a1, y0 = y0, y1 = y1, gaps = { { 43.8, 68.2, P + 13.2 } } }, sec)
+	lining(out, { axis = "a", at = -8, dir = -1, s0 = SR.a0, s1 = SR.a1, y0 = y0, y1 = y1, gaps = { { 47, 54, P + 10 } } }, sec)
+	lining(out, { axis = "l", at = SR.a0, dir = 1, s0 = SR.l0 + 0.2, s1 = -8.2, y0 = y0, y1 = y1 }, sec)
+	lining(out, { axis = "l", at = SR.a1, dir = -1, s0 = SR.l0 + 0.2, s1 = -8.2, y0 = y0, y1 = y1 }, sec)
+	local B = Reserve.BAY
+	lining(out, { axis = "a", at = B.l0, dir = 1, s0 = B.a0, s1 = B.a1, y0 = y0, y1 = y1, gaps = { { R.a0 - 0.6, R.a1 + 0.6, P + R.h } } }, bay)
+	lining(out, { axis = "l", at = B.a0, dir = 1, s0 = B.l0 + 0.2, s1 = -8.2, y0 = y0, y1 = y1, gaps = { { -41.2, -16.8, P + 11.2 } } }, bay)
+	lining(out, { axis = "l", at = B.a1, dir = -1, s0 = B.l0 + 0.2, s1 = -8.2, y0 = y0, y1 = y1 }, bay)
+	for _, v in { { -56, -18 }, { -30, -36 }, { 2, -16 }, { 30, -38 }, { 48, -14 }, { 66, -36 } } do
+		add(out, "VentFrame", "Block", v[1], P + 14.93, v[2], 3.2, 0.14, 3.2, "#e4e6e8", { m = "Metal" })
+		for k = -2, 2 do
+			add(out, "VentSlat", "Block", v[1], P + 14.8, v[2] + k * 0.55, 2.8, 0.12, 0.2, "#5b646b", { m = "Metal", tier = "fine" })
+		end
 	end
 end
 
