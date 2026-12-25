@@ -197,6 +197,11 @@ RollOdds.DICE = {
 	{ id = "gold", name = "Gold Dice", level = 30, luck = 8, price = 1000000, color = "#ffb300" },
 	{ id = "diamond", name = "Diamond Dice", level = 40, luck = 15, price = 4000000, color = "#3fc7ef" },
 	{ id = "rainbow", name = "Rainbow Dice", level = 50, luck = 30, price = 12000000, color = "#ff4dff" },
+	-- Kegan, 2026-12-25: the best luck items in roll games reach about x100 ("Three more dice up to
+	-- x100"): the endgame dice, cap x10,000 with the last.
+	{ id = "cosmic", name = "Cosmic Dice", level = 60, luck = 50, price = 25000000, color = "#4d7bff" },
+	{ id = "void", name = "Void Dice", level = 70, luck = 75, price = 60000000, color = "#7a35d6" },
+	{ id = "godly", name = "Godly Dice", level = 80, luck = 100, price = 150000000, color = "#ffd23a" },
 } :: { { id: string, name: string, level: number, luck: number, price: number, color: string } }
 RollOdds.SPEEDS = {
 	{ level = 10, every = 25, price = 25000 },
@@ -211,7 +216,7 @@ function RollOdds.diceLuck(n: number?): number
 	return if d then d.luck else 1
 end
 
--- The luck cap with these dice (x100 with none, x3,000 with the Rainbow Dice).
+-- The luck cap with these dice (x100 with none, x10,000 with the Godly Dice).
 function RollOdds.capOf(n: number?): number
 	return RollOdds.MAX_LUCK * RollOdds.diceLuck(n)
 end

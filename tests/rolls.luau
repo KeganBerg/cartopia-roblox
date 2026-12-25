@@ -640,8 +640,8 @@ return function(test)
 	end)
 
 	test("rolls: Lucky Dice multiply luck and lift the cap to x100 times the dice", function()
-		expectEq(#RollOdds.DICE, 5, "five dice")
-		local want = { { 10, 2 }, { 20, 4 }, { 30, 8 }, { 40, 15 }, { 50, 30 } }
+		expectEq(#RollOdds.DICE, 8, "eight dice")
+		local want = { { 10, 2 }, { 20, 4 }, { 30, 8 }, { 40, 15 }, { 50, 30 }, { 60, 50 }, { 70, 75 }, { 80, 100 } }
 		for i, d in RollOdds.DICE do
 			expectEq(d.level, want[i][1], `{d.name} level`)
 			expectEq(d.luck, want[i][2], `{d.name} luck`)
@@ -654,7 +654,7 @@ return function(test)
 		expectEq(l.total, 3000, "capped at x3,000")
 		l = RollOdds.luck(40, { lucky = true, super = true, mega = true }, true, true)
 		expectEq(l.total, 100, "no dice: x100 as before")
-		expectEq(RollOdds.capOf(99), 3000, "a bad count clamps")
+		expectEq(RollOdds.capOf(99), 10000, "a bad count clamps to the Godly Dice's x10,000")
 	end)
 
 	test("rolls: Roll Speed shortens the wait 30, 25, 20, 15, 12 seconds", function()
@@ -687,17 +687,17 @@ return function(test)
 		expectEq(f.rolls:info(1).dice, 2)
 		expectEq(f.saved[1].dice, 2, "saved straight away")
 		assert(math.abs(f.rolls:luckOf(1).cap - 400) < 1e-9, "cap follows the dice")
-		f.level = 60
+		f.level = 80
 		f.coins = 100
 		ok, why = f.rolls:upgrade(1, "dice")
 		assert(not ok and why == "coins", "short of coins")
 		expectEq(f.rolls:info(1).dice, 2, "nothing given")
 		f.coins = 1e9
-		for _ = 1, 3 do
+		for _ = 1, 6 do
 			assert(f.rolls:upgrade(1, "dice"))
 		end
 		ok, why = f.rolls:upgrade(1, "dice")
-		assert(not ok and why == "max", "five dice at most")
+		assert(not ok and why == "max", "eight dice at most")
 		for _ = 1, 4 do
 			assert(f.rolls:upgrade(1, "speed"))
 		end
@@ -706,7 +706,7 @@ return function(test)
 		assert(not ok and why == "max")
 		ok, why = f.rolls:upgrade(1, "luck")
 		assert(not ok and why == "unknown")
-		expectEq(Rolls.clean({ dice = 9, speed = -2 }).dice, 5, "a messy record clamps")
-		expectEq(Rolls.clean({ dice = 9, speed = -2 }).speed, 0)
+		expectEq(Rolls.clean({ dice = 99, speed = -2 }).dice, 8, "a messy record clamps")
+		expectEq(Rolls.clean({ dice = 99, speed = -2 }).speed, 0)
 	end)
 end
