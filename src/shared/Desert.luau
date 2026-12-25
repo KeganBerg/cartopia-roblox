@@ -199,6 +199,9 @@ Desert.PAD_Y = Desert.FLOOR_Y + 1
 Desert.PADS = {
 	dial = { u = 150, v = 11352, r = 44, ease = 40 },
 	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
+	gulch = { u = 720, v = 10560, r = 120, ease = 50 },
+	church = { u = 640, v = 10440, r = 26, ease = 30 },
+	mine = { u = 1405, v = 11388, r = 30, ease = 25 },
 }
 -- The Bonewhite Salt Flats east of town (-u): a dead-flat white pan, a stud under the floor.
 Desert.SALT = { u = -960, v = 10490, ru = 490, rv = 290, y = 3 }
