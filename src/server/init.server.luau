@@ -4819,6 +4819,75 @@ do
 			end,
 		})
 	end
+	-- Run your own business (server/Business, rules and Kegan's numbers in shared/Business): each
+	-- order's coins and XP into the town (visitorPrize, as fishing's catches), purchases out of it.
+	do
+		local clock = require(Game.clock) :: any
+		local bizSaved: { [number]: number } = {}
+		Players.PlayerRemoving:Connect(function(p: Player)
+			bizSaved[p.UserId] = nil
+		end)
+		local spendCoins = function(userId: number, coins: number, what: string): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local paid = false
+			pcall(towns._with, towns, userId, function(s: any)
+				if (s.coins or 0) < coins then
+					s.showNeed("coins", coins - (s.coins or 0), what)
+					return
+				end
+				local gstore = require(Game:WaitForChild("store")) :: any
+				gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
+				paid = true
+			end)
+			if paid then
+				saveId(userId)
+			end
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, paid)
+			end
+			return paid
+		end
+		require(script.Business).roblox(remotes, {
+			ready = function(userId: number): boolean
+				return towns:isOpen(userId)
+			end,
+			level = function(userId: number): number
+				return tonumber(towns:save(userId).level) or 1
+			end,
+			hour = function(): number
+				return tonumber(clock.townHour(DateTime.now().UnixTimestampMillis)) or 12
+			end,
+			spend = spendCoins,
+			boost = function(userId: number, kind: "coins" | "xp"): number
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				return if ok and type(m) == "number" then m else 1
+			end,
+			pay = function(userId: number, coins: number, xp: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					-- (No toast: the shift panel shows what each order paid.)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = xp, seq = 0 })
+				end)
+				-- (Orders come every few seconds: the town is written at most every 30 s for them;
+				-- its own saves and leaving carry the rest.)
+				local t = os.clock()
+				if t - (bizSaved[userId] or 0) > 30 then
+					bizSaved[userId] = t
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return ok
+			end,
+		})
+	end
 	-- World quest stats with other names here.
 	local RENAME = { trialsDone = "trials" }
 	table.insert(QuestHooks.listeners, function(userId: number, stat: string, n: number)
@@ -5417,6 +5486,63 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "can't drive here"
 			end
 			return true, nil
+		elseif op == "business" and type(arg) == "table" then
+			-- To your business, or a FOR LEASE one (client/Business.go: the Warp menu's MY
+			-- BUSINESS and the BUSINESSES menu's FIND): on foot, just in front of it, facing it.
+			local Biz = require(script.Business) :: any
+			local live = Biz.live
+			local character = player.Character
+			if not live or type(arg.kind) ~= "string" then
+				return nil, "try again"
+			end
+			if not slotOf(player) or not character then
+				return nil, "claim first"
+			end
+			if GetIn.racing(player) then
+				return nil, "finish race"
+			end
+			local i = live:spotOf(player.UserId, arg.kind)
+			if not i and arg.i == nil then
+				-- (No spot named: the first FOR LEASE one of that kind.)
+				local BizSpots = require(ReplicatedStorage.Shared:WaitForChild("BizSpots")) :: any
+				for k = 1, #BizSpots.list(arg.kind) do
+					if live:spotInfo(arg.kind, k) == nil then
+						i = k
+						break
+					end
+				end
+				if not i then
+					return nil, "taken"
+				end
+			elseif not i then
+				if type(arg.i) ~= "number" or live:spotInfo(arg.kind, arg.i) ~= nil then
+					return nil, "taken"
+				end
+				i = arg.i
+			end
+			local x, z, fx, fz = Biz.arrive(arg.kind, i)
+			if not x then
+				return nil, "try again"
+			end
+			local t = os.clock()
+			local last = player:GetAttribute("PlaceTravelAt") :: number?
+			if last and t - last < 3 then
+				return nil, "too soon"
+			end
+			player:SetAttribute("PlaceTravelAt", t)
+			-- (Meridian is built on each screen: a little over the street's top, to land on it.)
+			local y = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).Y + 4
+			local stand = Vector3.new(x, y, z)
+			pcall(function()
+				player:RequestStreamAroundAsync(stand, 10)
+			end)
+			if not player.Parent or player.Character ~= character then
+				return nil, "try again"
+			end
+			Drive.set(player, false)
+			setVisiting(player, nil)
+			character:PivotTo(CFrame.lookAt(stand, Vector3.new(fx, y, fz)))
+			return "foot", nil
 		elseif op == "friend" and type(arg) == "number" then
 			-- To a friend in this server (the world map's friend pings, client/Popups/Warp; Kegan,
 			-- 2026-12-18: "click friends on map and teleport to them"). Driving: in your own car

@@ -1,0 +1,95 @@
+--!nocheck
+-- Run your own business on the HUD (client/Business's shift panel, client/Panels/Business's menu)
+-- on a laptop and a phone on its side: a cart's order half filled, a cafe's three-item order,
+-- waiting for customers, walked off; the BUSINESSES menu (one owned, one locked, both to buy),
+-- MANAGE and the sign card.
+--   lune run tools/emulate/bizhud.luau build/place.rbxl
+--   node tools/emulate/render.mjs <web> build/blank-cam.json out.png build/bizhud-<case>-<laptop|phone>-gui.json
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Instance, Vector2, UDim2 = roblox.Instance, roblox.Vector2, roblox.UDim2
+local Emu = require("./roblox")
+local Gui = require("./gui")
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink", "Biz" } do
+	local r = Instance.new("RemoteFunction")
+	r.Name = n
+	r.Parent = remotes
+end
+for _, n in { "Town", "Kart", "LevelPicture" } do
+	local r = Instance.new("RemoteEvent")
+	r.Name = n
+	r.Parent = remotes
+end
+remotes.Parent = game:GetService("ReplicatedStorage")
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Ui = emu.require(client.Ui)
+local player = Instance.new("Player")
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
+local Business = emu.require(client.Business)
+local Panel = emu.require(client.Panels.Business)
+local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
+
+local function shop(over)
+	local s = { name = "KBERGY'S DOGS", color = 1, named = true, kitchen = 2, menu = 1, decor = 3, manager = false, till = 0, stars = 4, served = 120, taken = 9000, spot = 1 }
+	for k, v in over or {} do
+		s[k] = v
+	end
+	return s
+end
+
+local CASES = {
+	cart = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 3, order = { "hotdog", "soda" }, served = 7, earned = 560 } }, picks = { "hotdog" } },
+	cafe = { view = { owned = { cafe = shop({ name = "Bean There", color = 6 }) }, shift = { kind = "cafe", waiting = 4, order = { "boba", "coffee", "croissant" }, served = 2, earned = 250 } }, picks = { "coffee", "boba", "cookie" } },
+	wait = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 0, served = 0, earned = 0 } } },
+	away = { view = { owned = { cart = shop() }, shift = { kind = "cart", waiting = 4, order = { "fries" }, served = 3, earned = 210, away = true } } },
+	list = { menu = true, level = 3, view = { owned = { cart = shop() } } },
+	buy = { menu = true, level = 9, view = { owned = {} } },
+	manage = { menu = true, level = 9, arg = { kind = "cart" }, view = { owned = { cart = shop() } } },
+	manager = { menu = true, level = 9, arg = { kind = "cafe" }, view = { owned = { cafe = shop({ name = "Bean There", color = 6, manager = true, till = 4320, kitchen = 5, menu = 5, decor = 0 }) } } },
+	name = { menu = true, level = 9, arg = { kind = "cart", view = "name" }, view = { owned = { cart = shop({ named = false }) } } },
+}
+local only = process.env.CASES
+local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
+for case, c in CASES do
+	if only and not string.find(only, case, 1, true) then
+		continue
+	end
+	for name, wh in SIZES do
+		local W, H = wh[1], wh[2]
+		if not game.Workspace.CurrentCamera then
+			game.Workspace.CurrentCamera = Instance.new("Camera")
+		end
+		game.Workspace.CurrentCamera.ViewportSize = Vector2.new(W, H)
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "Cartopia"
+		gui.Parent = player.PlayerGui
+		local sc = math.clamp(math.min(W / 1280, H / 800), 0.66, 1)
+		local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+		Ui.new("UIScale", { Scale = sc, Parent = root })
+		pcall(function() root.AbsoluteSize = Vector2.new(W, H) end)
+		local ctx = { gui = root, open = function() end, toast = function() end, close = function() end }
+		pcall(function()
+			store.useGame.setState({ level = c.level or 9 })
+		end)
+		if c.menu then
+			Business._view = c.view
+			Panel.open(ctx, c.arg)
+		else
+			Business._view = nil
+			Business._preview(ctx, c.view, c.picks)
+		end
+		Emu.resumeWaits()
+		fs.writeFile(`build/bizhud-{case}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+		gui:Destroy()
+		Emu.resumeWaits()
+	end
+end
+print("ok")

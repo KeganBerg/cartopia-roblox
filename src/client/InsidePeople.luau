@@ -23,6 +23,10 @@ type Group = { model: Instance, people: { Who }, at: Vector3 }
 
 local groups: { Group } = {}
 
+-- Shops a player is running a shift in (client/Business): their own staff and the customers
+-- standing at the counter step out while the player serves their own queue (diners stay seated).
+InsidePeople.away = setmetatable({}, { __mode = "k" }) :: { [Instance]: boolean }
+
 local function hash(a: number, b: number): number
 	local n = bit32.bxor(a * 73856093 % 4294967296, b * 19349663 % 4294967296)
 	n = bit32.bxor(n, bit32.rshift(n, 13))
@@ -245,8 +249,9 @@ function InsidePeople.start()
 				continue
 			end
 			local near = (g.at - eye).Magnitude < NEAR + 40
+			local away = InsidePeople.away[g.model] == true
 			for _, w in g.people do
-				if near and (w.base.Position - eye).Magnitude < NEAR then
+				if near and not (away and not w.sit) and (w.base.Position - eye).Magnitude < NEAR then
 					TownLife.pose(w.fig, w.base, poseOf(w, t), eye, list, cfs)
 					w.shown = true
 				elseif w.shown then

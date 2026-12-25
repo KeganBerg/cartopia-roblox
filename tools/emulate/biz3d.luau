@@ -1,0 +1,80 @@
+--!nocheck
+-- A Hot Dog Cart pitch (client/Business) for render.mjs: FOR LEASE (its board and the gold hoop)
+-- or someone's, open, with its queue and the front customer's order bubble.
+--   lune run tools/emulate/biz3d.luau build/place.rbxl <lease|open|cafe> [out.json]
+--   node tools/emulate/render.mjs <web> build/biz3d-<case>.json out.png build/biz3d-<case>-gui.json
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Emu = require("./roblox")
+local Gui = require("./gui")
+local Instance, Vector3, Vector2, CFrame, Color3, UDim2, Enum = roblox.Instance, roblox.Vector3, roblox.Vector2, roblox.CFrame, roblox.Color3, roblox.UDim2, roblox.Enum
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local case = process.args[2] or "open"
+local out = process.args[3] or `build/biz3d-{case}.json`
+local game = emu.game
+local RS = game:GetService("ReplicatedStorage")
+local player = Instance.new("Player")
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
+local board = Instance.new("Folder")
+board.Name = "BizSpots"
+board.Parent = RS
+if case == "open" then
+	board:SetAttribute("cart_1", "99|2|1|3|hotdog,soda|4|Hot Diggity")
+elseif case == "closed" then
+	board:SetAttribute("cart_1", "99|5|0|0||3|Doggo Deluxe")
+end
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Business = emu.require(client.Business)
+local folder = Instance.new("Folder")
+folder.Name = "Businesses"
+folder.Parent = game.Workspace
+local function part(size, at, hex, mat)
+	local p = Instance.new("Part")
+	p.Size = size
+	p.CFrame = at
+	p.Color = Color3.fromHex(hex)
+	if mat then
+		p.Material = mat
+	end
+	p.Anchored = true
+	p.Parent = folder
+	return p
+end
+-- The park: lawn, the east path (12 wide along x) and a lamp post either side.
+part(Vector3.new(80, 1, 60), CFrame.new(0, -0.5, 0), "#5d8f3a", Enum.Material.Grass)
+part(Vector3.new(80, 0.4, 12), CFrame.new(0, 0.2, 0), "#cfc8bd", Enum.Material.Pavement)
+local frame = CFrame.new(0, 0.4, 0)
+local cam = Instance.new("Camera")
+game.Workspace.CurrentCamera = cam
+local from = Vector3.new(9, 7.5, 19)
+local at = Vector3.new(-1.5, 3.2, 0)
+cam.CFrame = CFrame.lookAt(from, at)
+cam.ViewportSize = Vector2.new(1280, 800)
+Business._scene(folder, "cart", 1, frame, from)
+-- (The boards as the emulator draws them: on the screen's layer, sized in pixels for this camera.)
+local gui = Instance.new("ScreenGui")
+gui.Parent = player.PlayerGui
+for _, b in folder:GetDescendants() do
+	if b:IsA("BillboardGui") then
+		local host = b.Parent
+		local dist = (host.CFrame.Position - from).Magnitude
+		local pxPerStud = 800 / (2 * dist * math.tan(math.rad(35)))
+		b.Size = UDim2.fromOffset(b.Size.X.Scale * pxPerStud, b.Size.Y.Scale * pxPerStud)
+		b.Adornee = host
+		b.Parent = player.PlayerGui
+	end
+end
+local parts = {}
+for _, d in game.Workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Transparency < 1 then
+		table.insert(parts, Gui.partOf(d))
+	end
+end
+fs.writeFile(out, serde.encode("json", { parts = parts, camera = { from = { from.X, from.Y, from.Z }, at = { at.X, at.Y, at.Z }, fov = 70 } }))
+fs.writeFile(`build/biz3d-{case}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, 1280, 800), bubbles = {} }))
+print(`wrote {out}: {#parts} parts`)
