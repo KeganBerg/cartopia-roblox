@@ -125,8 +125,15 @@ local function canopy(put: (Piece, number, number) -> (), y: number, L: number, 
 	end
 end
 
+-- A player's own cart's sign (shared/Business: their business's name and sign colours), set
+-- while Vendors.cart draws it.
+local OWN: { text: string, bg: string, tc: string, ts: string }? = nil
+
 -- The cart's name on its customers' side (and the street's), a board along the body.
 local function sign(put: (Piece, number, number) -> (), y: number, L: number, D: number, text: string, bg: string, tc: string, stroke: string)
+	if OWN then
+		text, bg, tc, stroke = OWN.text, OWN.bg, OWN.tc, OWN.ts
+	end
 	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, ry = math.pi, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, -D / 2 - 0.05)
 	put({ n = "CartSign", s = "Block", y = y + 2.25, w = L - 0.6, h = 1.15, d = 0.08, c = bg, m = "SmoothPlastic", text = text, tc = tc, ts = stroke, pad = 0.08 }, 0, D / 2 + 0.05)
 end
@@ -349,13 +356,15 @@ function Vendors.kindFor(district: string?, seed: number): string
 	return list[1 + seed % #list]
 end
 
-function Vendors.cart(out: { Piece }, kind: string, u: number, v: number, y: number, turn: number, winter: boolean, shift: number?)
+function Vendors.cart(out: { Piece }, kind: string, u: number, v: number, y: number, turn: number, winter: boolean, shift: number?, own: { text: string, bg: string, tc: string, ts: string }?)
 	-- (shift: stand it this far out toward the street from (u, v), where the sidewalk's furniture
-	-- line is close to the shops.)
+	-- line is close to the shops. own: a player's cart's own sign, client/Business.)
 	local o = shift or 0
 	local put = placer(out, u - math.sin(turn) * o, v - math.cos(turn) * o, turn)
 	local make = KINDS[kind] or hotdog
+	OWN = own
 	make(put, y, winter)
+	OWN = nil
 	people(put, y, if kind == "fruit" then 2.8 else 2.4)
 end
 

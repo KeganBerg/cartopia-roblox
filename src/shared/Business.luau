@@ -1,0 +1,477 @@
+--!strict
+-- Run your own business (Roblox only; Kegan approved the plan, prices, pay and prizes on
+-- 2026-12-25: "Build it as planned"). Six businesses on a ladder, each unlocked by level: buy one,
+-- name it, open a shift and serve the customers who queue up, tap by tap. Each order pays coins and
+-- XP, more for a fast and right one (the tip); good service earns stars, and stars bring more
+-- customers. Upgrades make orders quicker (KITCHEN), dearer (MENU) and the place busier (DECOR);
+-- a manager keeps the till ticking over while you're away.
+--
+-- Plain arithmetic, so the tests, the server and the client share it: server/Business runs every
+-- shift (the queue, each order, the pay, the save); client/Business draws the FOR LEASE hoops, the
+-- carts, the queue and the shift bar; client/Panels/Business the BUSINESSES menu; shared/BizSpots
+-- where each business stands.
+--
+-- Businesses ship in parts (the plan's build order): 1 the Hot Dog Cart and the Corner Cafe; 2 the
+-- Car Wash and the Diner (with stock and supply runs, friends on shift, visitor treats); 3 the
+-- Tuning Garage, the Dealership and the milestones. A kind with `open = false` isn't sold yet.
+--
+-- Every number here was shown to Kegan first: ask him before changing any.
+
+local Business = {}
+
+Business.STORE = "Business_v1"
+
+-- ---- The ladder (Kegan's table, 2026-12-25) --------------------------------------------------------
+-- level: the player level it unlocks at. price: coins (gems: the other way to pay, the Dealership).
+-- pay / xp: per order, before upgrades and the tip. hourly: coins an hour at a steady pace with no
+-- upgrades (customers come one every 3600 * pay / hourly seconds). stock: orders a full load makes
+-- (part 2). items: the order tiles, as { id, emoji, name }.
+export type Item = { id: string, icon: string, name: string }
+export type Kind = {
+	id: string,
+	name: string,
+	short: string,
+	level: number,
+	price: number,
+	gems: number?,
+	pay: number,
+	xp: number,
+	hourly: number,
+	stock: number,
+	open: boolean,
+	place: string, -- "pitch" (a park), "shop" (a city shop), "row" (Auto Row)
+	shops: { string }?, -- the shop kinds it can take (shared/Interiors)
+	items: { Item },
+	most: number, -- the most items in one order
+	icon: string,
+	color: string,
+	dark: string,
+}
+
+Business.KINDS = {
+	{
+		id = "cart",
+		name = "Hot Dog Cart",
+		short = "CART",
+		level = 1,
+		price = 10000,
+		pay = 60,
+		xp = 8,
+		hourly = 8000,
+		stock = 30,
+		open = true,
+		place = "pitch",
+		items = {
+			{ id = "hotdog", icon = "🌭", name = "Hot Dog" },
+			{ id = "pretzel", icon = "🥨", name = "Pretzel" },
+			{ id = "soda", icon = "🥤", name = "Soda" },
+			{ id = "fries", icon = "🍟", name = "Fries" },
+		},
+		most = 2,
+		icon = "🌭",
+		color = "#ff7043",
+		dark = "#c63f17",
+	},
+	{
+		id = "cafe",
+		name = "Corner Cafe",
+		short = "CAFE",
+		level = 5,
+		price = 60000,
+		pay = 100,
+		xp = 12,
+		hourly = 12000,
+		stock = 40,
+		open = true,
+		place = "shop",
+		shops = { "bagels", "juice", "tea" },
+		items = {
+			{ id = "coffee", icon = "☕", name = "Coffee" },
+			{ id = "boba", icon = "🧋", name = "Bubble Tea" },
+			{ id = "croissant", icon = "🥐", name = "Croissant" },
+			{ id = "cookie", icon = "🍪", name = "Cookie" },
+		},
+		most = 3,
+		icon = "☕",
+		color = "#8d6e63",
+		dark = "#4e342e",
+	},
+	{
+		id = "wash",
+		name = "Car Wash",
+		short = "WASH",
+		level = 10,
+		price = 150000,
+		pay = 500,
+		xp = 60,
+		hourly = 15000,
+		stock = 30,
+		open = false,
+		place = "row",
+		items = {},
+		most = 1,
+		icon = "🫧",
+		color = "#29b6f6",
+		dark = "#0277bd",
+	},
+	{
+		id = "diner",
+		name = "Diner",
+		short = "DINER",
+		level = 15,
+		price = 350000,
+		pay = 200,
+		xp = 25,
+		hourly = 18000,
+		stock = 40,
+		open = false,
+		place = "shop",
+		shops = { "burgers", "deli", "ramen", "sushi", "bistro", "dimsum", "chowder" },
+		items = {},
+		most = 3,
+		icon = "🍔",
+		color = "#ef5350",
+		dark = "#b71c1c",
+	},
+	{
+		id = "garage",
+		name = "Tuning Garage",
+		short = "GARAGE",
+		level = 22,
+		price = 800000,
+		pay = 1100,
+		xp = 140,
+		hourly = 22000,
+		stock = 20,
+		open = false,
+		place = "row",
+		items = {},
+		most = 1,
+		icon = "🔧",
+		color = "#78909c",
+		dark = "#37474f",
+	},
+	{
+		id = "dealer",
+		name = "Car Dealership",
+		short = "DEALER",
+		level = 30,
+		price = 1500000,
+		gems = 6000,
+		pay = 4400,
+		xp = 550,
+		hourly = 26000,
+		stock = 20,
+		open = false,
+		place = "row",
+		items = {},
+		most = 1,
+		icon = "🚗",
+		color = "#ffca28",
+		dark = "#c79100",
+	},
+} :: { Kind }
+
+Business.BY_ID = {} :: { [string]: Kind }
+for _, k in Business.KINDS do
+	Business.BY_ID[k.id] = k
+end
+
+function Business.kind(id: any): Kind?
+	return if type(id) == "string" then Business.BY_ID[id] else nil
+end
+
+-- ---- Shifts ------------------------------------------------------------------------------------
+Business.QUEUE = 4 -- customers waiting at most (no more come while it's full)
+Business.TIP = 0.5 -- the most a tip adds (+50% for a quick, right order)
+Business.TIP_FULL = 4 -- seconds past the least time: still the whole tip
+Business.TIP_NONE = 14 -- ... and by this many seconds, none
+Business.RUSH = 2 -- customers come this many times as often in a rush hour
+-- The rush hours, on the game's clock (shared/Game/clock townHour): morning, lunch, evening.
+Business.RUSH_HOURS = { { 7, 9 }, { 12, 14 }, { 17, 19 } }
+Business.AWAY = 80 -- studs from your business ...
+Business.AWAY_FOR = 30 -- ... for this many seconds, and the shift closes itself
+
+-- Is it a rush hour at this hour of the game's day (0 to 24)?
+function Business.rush(hour: number): boolean
+	for _, r in Business.RUSH_HOURS do
+		if hour >= r[1] and hour < r[2] then
+			return true
+		end
+	end
+	return false
+end
+
+-- The least time an order of n items can be served in (a screen can't serve faster than this),
+-- less 8% for each KITCHEN level.
+function Business.least(n: number, kitchen: number): number
+	return (0.6 + 0.35 * n) * (1 - 0.08 * math.clamp(kitchen, 0, 5))
+end
+
+-- How much of the tip an order earns, served `took` seconds after it was given.
+function Business.tipShare(took: number, n: number, kitchen: number, right: boolean): number
+	if not right then
+		return 0
+	end
+	local over = took - Business.least(n, kitchen)
+	if over <= Business.TIP_FULL then
+		return 1
+	end
+	if over >= Business.TIP_NONE then
+		return 0
+	end
+	return 1 - (over - Business.TIP_FULL) / (Business.TIP_NONE - Business.TIP_FULL)
+end
+
+-- One order's pay: coins (base pay, +10% a MENU level, plus the tip) and XP.
+function Business.pay(kind: Kind, menu: number, share: number): (number, number)
+	local base = kind.pay * (1 + 0.1 * math.clamp(menu, 0, 5))
+	local coins = math.floor(base * (1 + Business.TIP * math.clamp(share, 0, 1)) + 0.5)
+	return coins, kind.xp
+end
+
+-- An order's stars for the record (5 quick and right, down to 1 wrong).
+function Business.rate(share: number, right: boolean): number
+	if not right then
+		return 1
+	end
+	-- (A right order is never under 3 stars, however slow: only wrong ones pull the rating down.)
+	if share >= 0.7 then
+		return 5
+	elseif share >= 0.3 then
+		return 4
+	end
+	return 3
+end
+
+-- ---- Stars -------------------------------------------------------------------------------------
+Business.RECENT = 50 -- the orders the stars go by
+-- Customers by stars (1 star 60%, 3 stars 100%, 5 stars 130%).
+Business.STAR_PULL = { 0.6, 0.8, 1, 1.15, 1.3 }
+
+-- The most stars DECOR allows: 3 at first, 4 at level 1, 5 from level 2.
+function Business.starCap(decor: number): number
+	return math.min(5, 3 + math.max(0, decor))
+end
+
+-- The stars shown: the last orders' average (3 before any), rounded, within the DECOR cap.
+function Business.stars(recent: string, decor: number): number
+	local n, sum = 0, 0
+	for d in string.gmatch(recent or "", "%d") do
+		n += 1
+		sum += tonumber(d) :: number
+	end
+	local s = if n == 0 then 3 else math.floor(sum / n + 0.5)
+	return math.clamp(s, 1, Business.starCap(decor))
+end
+
+-- The record with one more order's stars (the newest last, the oldest dropped past RECENT).
+function Business.remember(recent: string, stars: number): string
+	local s = (recent or "") .. tostring(math.clamp(math.floor(stars), 1, 5))
+	if #s > Business.RECENT then
+		s = string.sub(s, #s - Business.RECENT + 1)
+	end
+	return s
+end
+
+-- Seconds between customers: from the kind's steady pace, quicker with DECOR (+6% a level), stars
+-- and a rush.
+function Business.gap(kind: Kind, decor: number, stars: number, rush: boolean): number
+	local rate = kind.hourly / kind.pay / 3600 -- customers a second
+	rate *= 1 + 0.06 * math.clamp(decor, 0, 5)
+	rate *= Business.STAR_PULL[math.clamp(stars, 1, 5)]
+	if rush then
+		rate *= Business.RUSH
+	end
+	return 1 / rate
+end
+
+-- An order: 1 to `most` items, picked from the kind's tiles (dice: () -> 0..1).
+function Business.order(kind: Kind, dice: () -> number): { string }
+	local n = 1 + math.floor(dice() * kind.most)
+	n = math.clamp(n, 1, kind.most)
+	local out = {}
+	for _ = 1, n do
+		local it = kind.items[1 + math.floor(dice() * #kind.items) % #kind.items]
+		table.insert(out, it.id)
+	end
+	table.sort(out)
+	return out
+end
+
+-- Do these picks match the order (the same items, any order)?
+function Business.matches(order: { string }, picks: any): boolean
+	if type(picks) ~= "table" or #picks ~= #order or #picks > 6 then
+		return false
+	end
+	local a = table.clone(order)
+	local b = {}
+	for _, p in picks do
+		if type(p) ~= "string" then
+			return false
+		end
+		table.insert(b, p)
+	end
+	table.sort(a)
+	table.sort(b)
+	for i = 1, #a do
+		if a[i] ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- ---- Upgrades ----------------------------------------------------------------------------------
+Business.TRACKS = {
+	{ id = "kitchen", name = "KITCHEN", icon = "⚡", color = "#ffb300" },
+	{ id = "menu", name = "MENU", icon = "💰", color = "#43a047" },
+	{ id = "decor", name = "DECOR", icon = "⭐", color = "#8e24aa" },
+}
+Business.LEVELS = 5
+-- Each level's cost, a share of the business's price (5%, 10%, 15%, 25%, 40%).
+Business.LEVEL_COST = { 0.05, 0.1, 0.15, 0.25, 0.4 }
+
+-- What the next level of a track costs (nil at the top).
+function Business.upgradeCost(kind: Kind, level: number): number?
+	local share = Business.LEVEL_COST[level + 1]
+	return if share then math.floor(kind.price * share + 0.5) else nil
+end
+
+-- ---- Staff -------------------------------------------------------------------------------------
+Business.MANAGER = 0.2 -- a manager costs 20% of the price
+Business.TILL = 0.15 -- the till fills at 15% of the steady hourly pay ...
+Business.TILL_HOURS = 8 -- ... for at most 8 hours
+
+function Business.managerCost(kind: Kind): number
+	return math.floor(kind.price * Business.MANAGER + 0.5)
+end
+
+-- Coins in the till `since` seconds after it was last emptied.
+function Business.till(kind: Kind, since: number): number
+	local h = math.clamp(since / 3600, 0, Business.TILL_HOURS)
+	return math.floor(kind.hourly * Business.TILL * h)
+end
+
+-- The till's most.
+function Business.tillMost(kind: Kind): number
+	return math.floor(kind.hourly * Business.TILL * Business.TILL_HOURS)
+end
+
+-- ---- Names -------------------------------------------------------------------------------------
+Business.NAME_MAX = 18
+Business.RENAME = 5000 -- coins for a new name or colour after the first (free with the business)
+-- The sign colours: words, outline, and the board behind (a cart's sign).
+Business.COLORS = {
+	{ id = "red", tc = "#ffd54f", ts = "#5a0f0f", bg = "#c62828" },
+	{ id = "blue", tc = "#ffffff", ts = "#0d2b5c", bg = "#1e5bd8" },
+	{ id = "green", tc = "#fff8e1", ts = "#123d1a", bg = "#2e7d32" },
+	{ id = "gold", tc = "#3e2723", ts = "#fff3c4", bg = "#ffc107" },
+	{ id = "pink", tc = "#ffffff", ts = "#6a0f3d", bg = "#e5398a" },
+	{ id = "purple", tc = "#ffe082", ts = "#2a0f4a", bg = "#7b3fd1" },
+	{ id = "teal", tc = "#ffffff", ts = "#063b3a", bg = "#00897b" },
+	{ id = "black", tc = "#ffd54f", ts = "#000000", bg = "#212121" },
+}
+
+-- A name tidied for a sign (nil if it won't do): letters, digits, spaces and & ' - ! . only,
+-- 1 to NAME_MAX of them, spaces squeezed.
+function Business.cleanName(s: any): string?
+	if type(s) ~= "string" then
+		return nil
+	end
+	s = string.gsub(s, "%s+", " ")
+	s = string.gsub(s, "^ ", "")
+	s = string.gsub(s, " $", "")
+	if #s < 1 or #s > Business.NAME_MAX then
+		return nil
+	end
+	if string.find(s, "[^%w &'%-!%.]") then
+		return nil
+	end
+	if not string.find(s, "%w") then
+		return nil
+	end
+	return s
+end
+
+-- The name a business gets before you name it.
+function Business.defaultName(kind: Kind, player: string): string
+	local who = string.gsub(player or "", "[^%w]", "")
+	local word = if kind.id == "cart" then "DOGS" elseif kind.id == "cafe" then "CAFE" else string.upper(kind.short)
+	local s = string.upper(string.sub(who, 1, Business.NAME_MAX - 3 - #word)) .. "'S " .. word
+	return Business.cleanName(s) or string.upper(kind.name)
+end
+
+-- ---- The record ----------------------------------------------------------------------------------
+-- One player's businesses, as saved: { owned = { [kind] = Shop }, taken (coins over all), served }.
+export type Shop = {
+	name: string,
+	color: number,
+	kitchen: number,
+	menu: number,
+	decor: number,
+	manager: boolean,
+	till: number, -- when the till was last emptied (seconds)
+	recent: string,
+	served: number,
+	taken: number,
+	named: boolean, -- given its name yet (the first is free)
+}
+export type Record = { owned: { [string]: Shop }, served: number, taken: number }
+
+function Business.fresh(): Record
+	return { owned = {}, served = 0, taken = 0 }
+end
+
+function Business.newShop(kind: Kind, player: string, now: number): Shop
+	return { name = Business.defaultName(kind, player), color = 1, kitchen = 0, menu = 0, decor = 0, manager = false, till = now, recent = "", served = 0, taken = 0, named = false }
+end
+
+local function num(x: any, lo: number, hi: number, def: number): number
+	if type(x) ~= "number" or x ~= x then
+		return def
+	end
+	return math.clamp(math.floor(x), lo, hi)
+end
+
+-- A saved record made safe to use (anything missing or broken back to its start).
+function Business.decode(raw: any, now: number): Record
+	local r = Business.fresh()
+	if type(raw) ~= "table" then
+		return r
+	end
+	r.served = num(raw.served, 0, 1e12, 0)
+	r.taken = num(raw.taken, 0, 1e15, 0)
+	if type(raw.owned) == "table" then
+		for id, s in raw.owned do
+			local kind = Business.kind(id)
+			if kind and type(s) == "table" then
+				r.owned[id] = {
+					name = Business.cleanName(s.name) or Business.defaultName(kind, ""),
+					color = num(s.color, 1, #Business.COLORS, 1),
+					kitchen = num(s.kitchen, 0, Business.LEVELS, 0),
+					menu = num(s.menu, 0, Business.LEVELS, 0),
+					decor = num(s.decor, 0, Business.LEVELS, 0),
+					manager = s.manager == true,
+					till = if type(s.till) == "number" then math.min(s.till, now) else now,
+					recent = if type(s.recent) == "string" then string.sub(string.gsub(s.recent, "[^1-5]", ""), -Business.RECENT) else "",
+					served = num(s.served, 0, 1e12, 0),
+					taken = num(s.taken, 0, 1e15, 0),
+					named = s.named == true,
+				}
+			end
+		end
+	end
+	return r
+end
+
+-- How many businesses a record owns.
+function Business.count(r: Record): number
+	local n = 0
+	for _ in r.owned do
+		n += 1
+	end
+	return n
+end
+
+return Business

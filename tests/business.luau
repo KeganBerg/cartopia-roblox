@@ -1,0 +1,408 @@
+--!nocheck
+-- Run your own business (shared/Business, shared/BizSpots, server/Business): Kegan's approved
+-- ladder, pay, tips, stars, upgrades and manager (2026-12-25), where the carts and cafes stand,
+-- and the server's whole shift, with the tricks a cheating screen could try.
+
+local Rules = require("../src/shared/Business")
+local BizSpots = require("../src/shared/BizSpots")
+local Server = require("../src/server/Business")
+local Metro = require("../src/shared/Metro")
+
+local function V(x, z)
+	return { X = x, Y = 0, Z = z }
+end
+
+-- A server with a clock, dice and a store in memory; feet at the first cart pitch's seller spot.
+local function make(opts)
+	opts = opts or {}
+	local t = { now = 1000, wall = 1700000000, dice = {}, store = {}, paid = {}, spent = 0, coins = opts.coins or 1e9, level = opts.level or 50, ready = true, hour = 10, spots = {}, failStore = false, filter = opts.filter }
+	local x, z = Server.openAt("cart", 1)
+	t.feet = V(x, z)
+	t.seated = false
+	t.server = Server.new({
+		now = function()
+			return t.now
+		end,
+		clock = function()
+			return t.wall
+		end,
+		random = function()
+			if #t.dice > 0 then
+				return table.remove(t.dice, 1)
+			end
+			return 0.1
+		end,
+		read = function(key)
+			if t.failStore then
+				return false
+			end
+			return t.store[key]
+		end,
+		update = function(key, fn)
+			if t.failStore then
+				return false
+			end
+			local v = fn(t.store[key])
+			if v ~= nil then
+				t.store[key] = v
+			end
+			return true
+		end,
+		ready = function()
+			return t.ready
+		end,
+		feet = function()
+			return t.feet, t.seated
+		end,
+		level = function()
+			return t.level
+		end,
+		pay = function(_, coins, xp, gems)
+			table.insert(t.paid, { coins = coins, xp = xp, gems = gems })
+			return true
+		end,
+		spend = function(_, coins)
+			if t.coins < coins then
+				return false
+			end
+			t.coins -= coins
+			t.spent += coins
+			return true
+		end,
+		hour = function()
+			return t.hour
+		end,
+		who = function()
+			return "Kbergy"
+		end,
+		filter = t.filter,
+		spot = function(kind, i, info)
+			t.spots[`{kind}_{i}`] = info
+		end,
+	})
+	return t
+end
+
+return function(test)
+	test("business: the ladder is Kegan's table", function()
+		local want = {
+			{ "cart", 1, 10000, 60, 8, 8000 },
+			{ "cafe", 5, 60000, 100, 12, 12000 },
+			{ "wash", 10, 150000, 500, 60, 15000 },
+			{ "diner", 15, 350000, 200, 25, 18000 },
+			{ "garage", 22, 800000, 1100, 140, 22000 },
+			{ "dealer", 30, 1500000, 4400, 550, 26000 },
+		}
+		assert(#Rules.KINDS == 6, "six businesses")
+		for i, w in want do
+			local k = Rules.KINDS[i]
+			assert(k.id == w[1] and k.level == w[2] and k.price == w[3] and k.pay == w[4] and k.xp == w[5] and k.hourly == w[6], `{w[1]} matches the table`)
+		end
+		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
+		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open, "part 1 sells the cart and the cafe")
+		assert(not Rules.BY_ID.wash.open and not Rules.BY_ID.dealer.open, "the rest come later")
+		for _, id in { "cart", "cafe" } do
+			local k = Rules.BY_ID[id]
+			assert(#k.items == 4, `{id} has four order tiles`)
+			for _, it in k.items do
+				assert(it.icon ~= "" and it.name ~= "", "each tile has a picture and a name")
+			end
+		end
+	end)
+
+	test("business: customers come at the steady pace, quicker with decor, stars and rushes", function()
+		local cart = Rules.BY_ID.cart
+		local g = Rules.gap(cart, 0, 3, false)
+		assert(math.abs(3600 / g * cart.pay - 8000) < 1, "3 stars and no upgrades: 8,000 coins an hour")
+		assert(math.abs(Rules.gap(cart, 0, 3, true) - g / 2) < 1e-9, "rush hour: twice the customers")
+		assert(math.abs(g / Rules.gap(cart, 0, 1, false) - 0.6) < 1e-9, "1 star: 60%")
+		assert(math.abs(g / Rules.gap(cart, 0, 5, false) - 1.3) < 1e-9, "5 stars: 130%")
+		assert(math.abs(g / Rules.gap(cart, 5, 3, false) - 1.3) < 1e-9, "DECOR 5: +30%")
+		assert(Rules.rush(7) and Rules.rush(12.5) and Rules.rush(18.9), "morning, lunch and evening rushes")
+		assert(not Rules.rush(10) and not Rules.rush(15) and not Rules.rush(22), "quiet hours")
+	end)
+
+	test("business: pay, tips, menu and kitchen", function()
+		local cafe = Rules.BY_ID.cafe
+		assert(Rules.pay(cafe, 0, 0) == 100, "base pay")
+		assert(Rules.pay(cafe, 0, 1) == 150, "the whole tip is +50%")
+		assert(Rules.pay(cafe, 5, 0) == 150, "MENU 5 is +50% pay")
+		local _, xp = Rules.pay(cafe, 3, 0.5)
+		assert(xp == 12, "XP doesn't change")
+		assert(Rules.tipShare(1.5, 2, 0, true) == 1, "quick and right: the whole tip")
+		assert(Rules.tipShare(1.5, 2, 0, false) == 0, "wrong: no tip")
+		local least = Rules.least(2, 0)
+		assert(math.abs(Rules.tipShare(least + 9, 2, 0, true) - 0.5) < 1e-9, "halfway: half the tip")
+		assert(Rules.tipShare(least + 20, 2, 0, true) == 0, "slow: none")
+		assert(math.abs(Rules.least(2, 5) - least * 0.6) < 1e-9, "KITCHEN 5 is 40% quicker")
+		assert(Rules.rate(1, true) == 5 and Rules.rate(0.5, true) == 4 and Rules.rate(0.1, true) == 3 and Rules.rate(0, true) == 3 and Rules.rate(1, false) == 1, "each order's stars")
+	end)
+
+	test("business: stars from the last 50 orders, capped by decor", function()
+		assert(Rules.stars("", 0) == 3, "a new business has 3 stars")
+		assert(Rules.stars("55555", 0) == 3, "DECOR 0 stops at 3")
+		assert(Rules.stars("55555", 1) == 4 and Rules.stars("55555", 2) == 5, "DECOR 1 and 2 lift the cap")
+		assert(Rules.stars("11111", 5) == 1, "bad service is 1 star")
+		local r = ""
+		for _ = 1, 80 do
+			r = Rules.remember(r, 5)
+		end
+		assert(#r == 50, "only the last 50 are kept")
+		r = Rules.remember(r, 1)
+		assert(string.sub(r, -1) == "1" and #r == 50, "the newest is last")
+	end)
+
+	test("business: upgrade costs, manager and till", function()
+		local cart = Rules.BY_ID.cart
+		local want = { 500, 1000, 1500, 2500, 4000 }
+		for lv = 0, 4 do
+			assert(Rules.upgradeCost(cart, lv) == want[lv + 1], `level {lv + 1} costs {want[lv + 1]}`)
+		end
+		assert(Rules.upgradeCost(cart, 5) == nil, "five levels")
+		assert(Rules.managerCost(cart) == 2000 and Rules.managerCost(Rules.BY_ID.cafe) == 12000, "a manager is 20% of the price")
+		assert(Rules.till(cart, 3600) == 1200, "15% of 8,000 an hour")
+		assert(Rules.till(cart, 3600 * 20) == Rules.tillMost(cart) and Rules.tillMost(cart) == 9600, "at most 8 hours")
+	end)
+
+	test("business: orders and matching", function()
+		local cafe = Rules.BY_ID.cafe
+		local seen = {}
+		local n = 0
+		local dice = function()
+			n += 1
+			return ((n * 0.37) % 1)
+		end
+		for _ = 1, 50 do
+			local o = Rules.order(cafe, dice)
+			assert(#o >= 1 and #o <= cafe.most, "1 to 3 items")
+			for _, id in o do
+				seen[id] = true
+			end
+		end
+		for _, it in cafe.items do
+			assert(seen[it.id], `{it.id} gets ordered`)
+		end
+		assert(Rules.matches({ "boba", "coffee" }, { "coffee", "boba" }), "any order of the same items")
+		assert(not Rules.matches({ "boba", "coffee" }, { "coffee", "coffee" }), "the wrong items")
+		assert(not Rules.matches({ "coffee" }, { "coffee", "coffee" }), "too many")
+		assert(not Rules.matches({ "coffee" }, "coffee") and not Rules.matches({ "coffee" }, { 1 }), "junk from a screen")
+	end)
+
+	test("business: names", function()
+		assert(Rules.cleanName("  Kegan's   Dogs ") == "Kegan's Dogs", "spaces tidied")
+		assert(Rules.cleanName("A&B Cafe!") == "A&B Cafe!", "& and ! are fine")
+		assert(Rules.cleanName("") == nil and Rules.cleanName("   ") == nil and Rules.cleanName("---") == nil, "needs a letter")
+		assert(Rules.cleanName(string.rep("a", 19)) == nil, "18 at most")
+		assert(Rules.cleanName("<b>x</b>") == nil and Rules.cleanName("a|b") == nil, "no markup or bars")
+		local d = Rules.defaultName(Rules.BY_ID.cart, "Kbergy")
+		assert(d == "KBERGY'S DOGS", d)
+		assert(#Rules.defaultName(Rules.BY_ID.cafe, "AVeryLongRobloxName_123") <= Rules.NAME_MAX, "a long name still fits")
+		assert(#Rules.COLORS == 8, "eight sign colours")
+	end)
+
+	test("business: a broken save decodes safely", function()
+		local r = Rules.decode({ owned = { cart = { name = "<x>", color = 99, kitchen = 12, menu = -3, recent = "559x1", till = 1e12 }, bogus = {} }, served = "x" }, 5000)
+		local c = r.owned.cart
+		assert(c and r.owned.bogus == nil, "only real kinds")
+		assert(c.color == 8 and c.kitchen == 5 and c.menu == 0, "levels clamped")
+		assert(c.recent == "551", "only star digits")
+		assert(c.till == 5000, "a till from the future starts now")
+		assert(r.served == 0, "junk counts are 0")
+	end)
+
+	test("business: pitches in every park, cafes on the list", function()
+		local carts = BizSpots.list("cart")
+		assert(#carts == #Metro.parks(), "one pitch per park")
+		local keys = {}
+		for _, s in carts do
+			assert(not keys[s.key], "each pitch once")
+			keys[s.key] = true
+			assert(Metro.inside(s.x, s.z, 0), "inside the city")
+		end
+		local cafes = BizSpots.list("cafe")
+		assert(#cafes == BizSpots.CAFES, "twelve cafes")
+		for _, s in cafes do
+			assert(s.shop and (s.shop.kind == "bagels" or s.shop.kind == "juice" or s.shop.kind == "tea"), "a cafe kind")
+			local d = math.sqrt((s.ring.x - s.x) ^ 2 + (s.ring.z - s.z) ^ 2)
+			assert(d > 4 and d < s.shop.w / 2 + 5, "the hoop is by its door")
+		end
+	end)
+
+	test("business: buying needs the level and the coins, and a free spot", function()
+		local t = make({ level = 3, coins = 70000 })
+		local _, why = t.server:buy(1, "cafe")
+		assert(why == "level", "the cafe needs level 5")
+		t.now += 1
+		local i = t.server:buy(1, "cart")
+		assert(i == 1 and t.spent == 10000, "the cart: 10,000 coins, the first pitch")
+		assert(t.spots.cart_1 and string.find(t.spots.cart_1, "KBERGY'S DOGS"), "its sign shows")
+		t.now += 1
+		_, why = t.server:buy(1, "cart")
+		assert(why == "have", "one each")
+		t.now += 1
+		_, why = t.server:buy(1, "wash")
+		assert(why == "soon", "not sold yet")
+		t.level = 6
+		t.coins = 100
+		t.now += 1
+		_, why = t.server:buy(1, "cafe")
+		assert(why == "coins" and t.server:spotOf(1, "cafe") == nil, "short of coins: no spot kept")
+		-- A second player gets the next pitch.
+		t.now += 1
+		t.coins = 1e9
+		local j = t.server:buy(2, "cart")
+		assert(j == 2, "the next pitch")
+		-- The store fails: the coins go back.
+		local u = make({ coins = 20000 })
+		u.failStore = true
+		local _, w2 = u.server:buy(3, "cart")
+		assert(w2 == "busy", "no store, no sale")
+	end)
+
+	test("business: naming is free once, then 5,000, and filtered", function()
+		local t = make({ filter = function(_, s)
+			return if string.find(string.lower(s), "bad") then "###" else s
+		end })
+		t.server:buy(1, "cart")
+		t.now += 1
+		local n = t.server:name(1, "cart", "Hot Diggity", 3)
+		assert(n == "Hot Diggity" and t.spent == 10000, "the first name is free")
+		t.now += 1
+		local _, why = t.server:name(1, "cart", "bad word", 1)
+		assert(why == "filter", "the filter says no")
+		t.now += 1
+		_, why = t.server:name(1, "cart", "x|y", 1)
+		assert(why == "name", "not a name")
+		t.now += 1
+		n = t.server:name(1, "cart", "Doggo", 9)
+		assert(n == nil, "no ninth colour")
+		t.now += 1
+		n = t.server:name(1, "cart", "Doggo", 2)
+		assert(n == "Doggo" and t.spent == 15000, "a rename costs 5,000")
+		assert(t.store.u_1.owned.cart.name == "Doggo", "saved")
+	end)
+
+	test("business: a shift serves the queue, pays tips and closes when you walk off", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.seated = true
+		local _, why = t.server:open(1, "cart")
+		assert(why == "far", "not from a car")
+		t.seated = false
+		t.feet = V(t.feet.X + 40, t.feet.Z)
+		t.now += 1
+		_, why = t.server:open(1, "cart")
+		assert(why == "far", "not from across the park")
+		t.feet = V(t.feet.X - 40, t.feet.Z)
+		t.now += 1
+		assert(t.server:open(1, "cart"), "opens at the cart")
+		local sh = t.server:shift(1)
+		assert(sh.waiting == 1 and sh.order, "the first customer is at the counter with an order")
+		assert(string.find(t.spots.cart_1, "|1|1|"), "every screen sees it open with one waiting")
+		-- Too quick: no.
+		local order = table.clone(sh.order)
+		t.now += 0.1
+		_, why = t.server:serve(1, order)
+		assert(why == "quick", "faster than a person can tap")
+		-- Quick and right: the whole tip.
+		t.now += 1.5
+		local r = t.server:serve(1, order)
+		assert(r and r.right and r.share == 1 and r.coins == 90 and r.xp == 8, "60 coins +50% tip, 8 XP")
+		assert(t.paid[#t.paid].coins == 90, "paid into the town")
+		-- Customers arrive at the steady pace.
+		local gap = Rules.gap(Rules.BY_ID.cart, 0, Rules.stars(t.server:record(1).owned.cart.recent, 0), false)
+		t.now += gap * 2 + 0.01
+		t.server:step(1)
+		assert(t.server:shift(1).waiting == 2, "two more came")
+		-- Wrong order: base pay, no tip.
+		t.now += 3
+		local o = t.server:shift(1).order
+		local wrong = {}
+		for _ in o do
+			table.insert(wrong, "nope")
+		end
+		r = t.server:serve(1, wrong)
+		assert(r and not r.right and r.coins == 60, "wrong: no tip")
+		-- The queue fills to four and stops.
+		t.now += gap * 20
+		t.server:step(1)
+		assert(t.server:shift(1).waiting == Rules.QUEUE, "at most four waiting")
+		-- Walk off: closes AWAY_FOR seconds later.
+		t.feet = V(t.feet.X + 200, t.feet.Z)
+		t.now += 1
+		t.server:step(1)
+		assert(t.server:shift(1), "still open")
+		t.now += Rules.AWAY_FOR + 1
+		t.server:step(1)
+		assert(t.server:shift(1) == nil, "closed by itself")
+		assert(string.find(t.spots.cart_1, "|0|0|"), "shown closed")
+		assert(t.store.u_1.owned.cart.served == 2, "its counts are saved when it closes")
+	end)
+
+	test("business: closing and opening again brings no one new", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.server:open(1, "cart")
+		t.now += 2
+		local o = t.server:shift(1).order
+		t.server:serve(1, o)
+		assert(t.server:shift(1).waiting == 0, "served the only one")
+		t.now += 1
+		t.server:close(1)
+		t.now += 1
+		t.server:open(1, "cart")
+		assert(t.server:shift(1).waiting == 0 and not t.server:shift(1).order, "nobody's waiting")
+	end)
+
+	test("business: upgrades, manager and till", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		assert(t.server:upgrade(1, "cart", "menu") == 1 and t.spent == 10500, "MENU 1: 500")
+		t.now += 1
+		local _, why = t.server:upgrade(1, "cart", "wheels")
+		assert(why == "busy", "no such track")
+		for _ = 2, 5 do
+			t.now += 1
+			t.server:upgrade(1, "cart", "menu")
+		end
+		t.now += 1
+		_, why = t.server:upgrade(1, "cart", "menu")
+		assert(why == "max", "five levels")
+		t.now += 1
+		_, why = t.server:collect(1, "cart")
+		assert(why == "none", "no manager, no till")
+		t.now += 1
+		assert(t.server:hire(1, "cart") and t.store.u_1.owned.cart.manager, "hired for 2,000")
+		t.wall += 7200
+		t.now += 1
+		local coins = t.server:collect(1, "cart")
+		assert(coins == 2400, "two hours: 2,400")
+		t.now += 1
+		_, why = t.server:collect(1, "cart")
+		assert(why == "empty", "emptied")
+	end)
+
+	test("business: a player leaving frees their spot, and they keep it all", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.server:name(1, "cart", "Doggo", 2)
+		t.server:forget(1)
+		assert(t.spots.cart_1 == nil, "FOR LEASE again")
+		assert(t.server:load(1) and t.server:record(1).owned.cart.name == "Doggo", "back next visit")
+		assert(t.server:spotOf(1, "cart") == 1, "and stood up again")
+	end)
+
+	test("business: the view a screen gets", function()
+		local t = make()
+		t.server:buy(1, "cart")
+		t.now += 1
+		t.server:open(1, "cart")
+		local v = t.server:view(1)
+		assert(v.owned.cart and v.owned.cart.spot == 1 and v.owned.cart.stars == 3, "its spot and stars")
+		assert(v.shift and v.shift.kind == "cart" and v.shift.order, "the shift and its order")
+	end)
+end

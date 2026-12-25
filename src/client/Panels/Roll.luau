@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Ui = require(script.Parent.Parent.Ui)
+local TextService = game:GetService("TextService")
 local Remote = require(script.Parent.Parent.Remote)
 local Thumb = require(script.Parent.Parent.Thumb)
 local Icons = require(script.Parent.Parent.Icons) :: any
@@ -73,6 +74,36 @@ local LUCK_NAMES = {
 	collector = "Collector",
 	dice = "Lucky Dice",
 }
+
+-- An upgrade step, x2 to x4: the old value small and grey, a drawn arrow centred between them
+-- (the font's own arrow sat low), and the new value big (Kegan, 2026-12-25: "arrows not
+-- centered, 4x should be larger"). Widths come from the text itself so the three stay centred.
+local function stepValue(from: string, to: string, height: number, big: number): Frame
+	local small = math.floor(big * 0.68 + 0.5)
+	local function width(text: string, size: number): number
+		local ok, got = pcall(TextService.GetTextSize, TextService, text, size, Enum.Font.LuckiestGuy, Vector2.new(1000, 1000))
+		return if ok and got then got.X + 2 else #text * size * 0.62
+	end
+	local aw, gap = math.floor(big * 0.8), 6
+	local w1, w2 = width(from, small), width(to, big)
+	local total = w1 + gap + aw + gap + w2
+	local row = Ui.new("Frame", { Name = "Step", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height) })
+	local x = -total / 2
+	Ui.text({ Name = "From", Text = from, TextSize = small, FontFace = Ui.DISPLAY, TextColor3 = Color3.fromHex("#8a94a6"), Position = UDim2.new(0.5, x, 0, 0), Size = UDim2.new(0, w1, 1, 0), Parent = row })
+	x += w1 + gap
+	local arrow = Ui.new("Frame", { Name = "Arrow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, x, 0.5, 0), Size = UDim2.fromOffset(aw, aw), Parent = row })
+	local t = math.max(3, math.floor(big * 0.16 + 0.5))
+	local ink = Color3.fromHex("#8a94a6")
+	Ui.new("Frame", { Name = "Shaft", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, -t, 0, t), BackgroundColor3 = ink, Parent = arrow }, { Ui.corner(t) })
+	local head = aw * 0.5
+	local off = head * 0.3536 -- half the bar's reach along each axis at 45 degrees
+	for _, s in { -1, 1 } do
+		Ui.new("Frame", { Name = "Head", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -off - t * 0.35, 0.5, s * off), Size = UDim2.fromOffset(head, t), Rotation = -s * 45, BackgroundColor3 = ink, Parent = arrow }, { Ui.corner(t) })
+	end
+	x += aw + gap
+	Ui.text({ Name = "To", Text = to, TextSize = big, FontFace = Ui.DISPLAY, TextColor3 = Ui.INK, Position = UDim2.new(0.5, x, 0, 0), Size = UDim2.new(0, w2, 1, 0), Parent = row })
+	return row
+end
 
 -- A Lucky Dice, drawn: a rounded cube face in the dice's colour with five white pips (also on
 -- the level-up card when a new dice opens: Roll.diceArt).
@@ -391,7 +422,7 @@ function Roll.open(ctx: any): Instance
 				c:Destroy()
 			end
 		end
-		local function tile(order: number, what: string, title: string, color: Color3, value: string, step: any)
+		local function tile(order: number, what: string, title: string, color: Color3, value: any, step: any)
 			local card = Ui.new("Frame", { Name = what, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, Parent = upRow }, { Ui.corner(14), Ui.stroke(2.5, color) })
 			card:SetAttribute("Flat", true)
 			local art: GuiObject
@@ -404,8 +435,14 @@ function Roll.open(ctx: any): Instance
 			art.Parent = card
 			Ui.text({ Name = "Title", Text = title, TextSize = 17, TextColor3 = color:Lerp(Ui.INK, 0.35), Position = UDim2.fromOffset(8, 54), Size = UDim2.new(1, -16, 0, 20), Parent = card })
 			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, Parent = card:FindFirstChild("Title") })
-			Ui.text({ Name = "Value", Text = value, TextSize = 22, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 78), Size = UDim2.new(1, -16, 0, 26), Parent = card })
-			Ui.new("UITextSizeConstraint", { MaxTextSize = 22, Parent = card:FindFirstChild("Value") })
+			if typeof(value) == "table" then
+				local row = stepValue(value[1], value[2], 30, 28)
+				row.Name = "Value"
+				row.Position = UDim2.fromOffset(0, 76)
+				row.Parent = card
+			else
+				Ui.text({ Name = "Value", Text = value, TextSize = 28, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 76), Size = UDim2.new(1, -16, 0, 30), Parent = card })
+			end
 			local label, kindOf = "MAX", "grey"
 			if step then
 				if level < step.level then
@@ -426,10 +463,10 @@ function Roll.open(ctx: any): Instance
 		local dice = info.dice or 0
 		local nextDice = RollOdds.DICE[dice + 1]
 		local shown = nextDice or RollOdds.DICE[dice]
-		tile(1, "dice", shown.name, Color3.fromHex(shown.color), if nextDice then `{times(RollOdds.diceLuck(dice))} → {times(nextDice.luck)}` else times(RollOdds.diceLuck(dice)), nextDice)
+		tile(1, "dice", shown.name, Color3.fromHex(shown.color), if nextDice then { times(RollOdds.diceLuck(dice)), times(nextDice.luck) } else times(RollOdds.diceLuck(dice)), nextDice)
 		local speed = info.speed or 0
 		local nextSpeed = RollOdds.SPEEDS[speed + 1]
-		tile(2, "speed", "Roll Speed", Color3.fromHex("#2f8bff"), if nextSpeed then `{RollOdds.rollEvery(speed)}s → {nextSpeed.every}s` else `{RollOdds.rollEvery(speed)}s`, nextSpeed)
+		tile(2, "speed", "Roll Speed", Color3.fromHex("#2f8bff"), if nextSpeed then { `{RollOdds.rollEvery(speed)}s`, `{nextSpeed.every}s` } else `{RollOdds.rollEvery(speed)}s`, nextSpeed)
 	end
 
 	-- ── Your auras: a grid of glowing orbs; tap one you own to wear it ─────────────────────
@@ -1660,6 +1697,7 @@ end
 -- The 🎲 button in the top-right row, with a badge of rolls waiting. Also listens for the
 -- hub machine's prompt and the server's shout-outs.
 Roll.diceArt = diceArt
+Roll.stepValue = stepValue
 
 function Roll.hudButton(row: Instance, ctx: any): (any) -> ()
 	local slot, face = Ui.hudTile(row, "Roll", Roll.hudOrder, "🎲", function()

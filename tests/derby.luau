@@ -138,4 +138,40 @@ return function(test)
 		expect(not Rules.validNumber(0) and not Rules.validNumber(100) and not Rules.validNumber(2.5), "bad numbers")
 		expect(not Rules.validKind("tank"), "bad kind")
 	end)
+
+	test("derby: a dent lands where the car was hit, and only bends what's near it", function()
+		-- Facing +z, hit on its right (+x of the world) a little behind the middle: in the car's own
+		-- frame that's its -x side (+x is the driver's left), on the outline.
+		local x, z = Rules.spot(0, 0, 0, 1, 13, 6, 5, -4)
+		expect(math.abs(x + 6) < 1e-6, `on the right side's outline (x {x})`)
+		expect(z < 0, "behind the middle")
+		local dents = {}
+		Rules.addDent(dents, x, z, 20)
+		expectEq(#dents, 1, "one dent")
+		-- A second hit right by it deepens it; one on the far side makes another.
+		Rules.addDent(dents, x, z + 1, 20)
+		expectEq(#dents, 1, "the same dent, deeper")
+		expect(dents[1][3] > 0.9, "deeper")
+		Rules.addDent(dents, 6, 10, 10)
+		expectEq(#dents, 2, "a new dent on the other side")
+		-- The panel it's on is pushed in; the same panel on the other side isn't.
+		local near = Rules.dentAt(dents, -6.1, -5.9, -6, 0)
+		local far = Rules.dentAt(dents, 5.9, 6.1, -6, 0)
+		expect(near > 0.5, `the hit door is pushed in ({near})`)
+		expectEq(far, 0, "the other side's back door is untouched")
+		-- The front door on the hit side, past the reach, is untouched too.
+		expectEq((Rules.dentAt(dents, -6.1, -5.9, 2, 8)), 0, "the front door on the hit side")
+		-- It leans in at the end nearer the hit.
+		local _, lean = Rules.dentAt({ { -6, -5, 0.8 } }, -6.1, -5.9, -6, 0)
+		expect(lean < 0, "deepest at the back end")
+		-- To an attribute and back; never more than DENTS.
+		local back = Rules.decodeDents(Rules.encodeDents(dents))
+		expectEq(#back, 2, "decoded")
+		expect(math.abs(back[2][1] - 6) < 0.06, "decoded x")
+		for k = 1, 40 do
+			Rules.addDent(dents, (k % 2) * 12 - 6, -13 + k * 0.65, 5)
+		end
+		expect(#dents <= Rules.DENTS, "capped")
+		expectEq(#Rules.decodeDents(nil), 0, "no attribute")
+	end)
 end
