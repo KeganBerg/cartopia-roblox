@@ -1095,6 +1095,11 @@ function Server.arrive(kind: string, i: number): (number?, number?, number?, num
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 11)
 		return x, z, s.x, s.z
 	end
+	if kind == "wash" and s.ring then
+		-- (The car wash: at its hoop, a step from the kiosk where the shift opens, facing it.)
+		local fx, fz = Server.openAt(kind, i)
+		return s.ring.x, s.ring.z, fx, fz
+	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, -7)
 	local fx, fz = BizSpots.out(s.x, s.z, s.yaw, 0, 5)
 	return x, z, fx, fz

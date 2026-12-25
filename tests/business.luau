@@ -615,4 +615,10 @@ return function(test)
 		_, why = t.server:treat(2, "cart", 1)
 		assert(why == "coins", "needs the coins")
 	end)
+
+	test("business: travel to the car wash lands within reach of its kiosk", function()
+		local x, z = Server.arrive("wash", 1)
+		local ox, oz = Server.openAt("wash", 1)
+		assert(x and math.sqrt((x - ox) ^ 2 + (z - oz) ^ 2) < Server.OPEN_REACH, "open the shift where you land")
+	end)
 end
