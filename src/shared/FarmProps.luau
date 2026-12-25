@@ -1296,6 +1296,10 @@ function FarmProps.poles(Land: any): { any }
 				local sm = Land.sample(px, pz)
 				-- Its own road is POLE_OFF away; any nearer road is another one crossing.
 				ok = sm.road > POLE_OFF - 3 and (sm.yard or 1000) > 6
+				-- (None on the Storm Center's lot, where one stood in front of its board.)
+				if ok and Land.stormLot then
+					ok = Land.stormLot(px, pz) > 4
+				end
 				h = sm.h
 			end
 			table.insert(out, { x = px, y = h, z = pz, yaw = math.atan2(-tz, tx), ok = ok })

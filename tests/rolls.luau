@@ -709,4 +709,36 @@ return function(test)
 		expectEq(Rolls.clean({ dice = 99, speed = -2 }).dice, 8, "a messy record clamps")
 		expectEq(Rolls.clean({ dice = 99, speed = -2 }).speed, 0)
 	end)
+
+	test("rolls: five Miracle Potions craft a Heavenly Potion, x1,000 for one roll; it never drops", function()
+		local h = RollOdds.potion("heavenly")
+		expectEq(h.luck, 1000)
+		expectEq(h.craft.n, 5)
+		local r = 0
+		for _ = 1, 20000 do
+			if RollOdds.drop(function()
+				r = (r * 7 + 3) % 10007
+				return r / 10007
+			end) == "heavenly" then
+				error("a Heavenly Potion dropped")
+			end
+		end
+		local f = fake({ stored = { [1] = { rolls = 5, potions = { miracle = 6 }, dice = 8, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		local ok, why = f.rolls:craft(1, "miracle")
+		assert(not ok and why == "unknown", "only craftable potions")
+		assert(f.rolls:craft(1, "heavenly"), "crafted")
+		expectEq(f.rolls:info(1).potions.miracle, 1, "five used")
+		expectEq(f.rolls:info(1).potions.heavenly, 1)
+		expectEq(f.saved[1].potions.heavenly, 1, "saved straight away")
+		ok, why = f.rolls:craft(1, "heavenly")
+		assert(not ok and why == "none", "one Miracle left isn't enough")
+		local before = f.rolls:luckOf(1).total
+		assert(f.rolls:drink(1, "heavenly"))
+		local l = f.rolls:luckOf(1)
+		assert(l.total >= math.min(l.cap, before * 999), "x1,000 while on")
+		f.rolls:roll(1, "all")
+		assert(math.abs(f.rolls:luckOf(1).total - before) < 1e-6 or f.rolls:luckOf(1).total < l.total, "gone after one roll")
+		expectEq(f.rolls:info(1).heavenly, 0)
+	end)
 end

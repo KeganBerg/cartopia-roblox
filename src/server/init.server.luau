@@ -4636,6 +4636,59 @@ do
 			return (require(ReplicatedStorage.Shared:WaitForChild("GoldenKeys")) :: any).decode(text)
 		end,
 	})
+	-- Storm chasing (server/Storms, rules and Kegan's approved pay in shared/Storms): probe hits,
+	-- photos and core punches paid into the town (visitorPrize: coins, XP and gems with the
+	-- coins-earned stat), the Storm Kit bought with coins.
+	do
+		require(script.Storms).roblox(remotes, {
+			pay = function(userId: number, coins: number, xp: number, gems: number): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local ok = pcall(towns._with, towns, userId, function(s: any)
+					-- (No toast: the storm's cards show exactly what was paid.)
+					s.visitorPrize({ coins = coins, parts = 0, bucks = gems, xp = xp, seq = 0 })
+				end)
+				saveId(userId)
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, true)
+				end
+				return ok
+			end,
+			spend = function(userId: number, coins: number, what: string): boolean
+				if not towns:isOpen(userId) then
+					return false
+				end
+				local paid = false
+				pcall(towns._with, towns, userId, function(s: any)
+					if (s.coins or 0) < coins then
+						s.showNeed("coins", coins - (s.coins or 0), what)
+						return
+					end
+					local gstore = require(Game:WaitForChild("store")) :: any
+					gstore.useGame.setState({ coins = s.coins - coins, updatedAt = DateTime.now().UnixTimestampMillis })
+					paid = true
+				end)
+				if paid then
+					saveId(userId)
+				end
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					push(player, paid)
+				end
+				return paid
+			end,
+			boost = function(userId: number, kind: string): number
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				return if ok and type(m) == "number" then m else 1
+			end,
+			-- A job shift or a heist under way: no probes and no core punch.
+			busy = function(player: Player): boolean
+				return player:GetAttribute("JobKind") ~= nil or player:GetAttribute("Heist") ~= nil
+			end,
+		})
+	end
 	-- Fishing (server/Fishing, rules and Kegan's prizes in shared/Fishing): each catch's coins, XP
 	-- and gems into the town (visitorPrize: one change with the coins-earned stat), milestone titles
 	-- in the events' list, each new fish's Explorer's Book page (a free Fish Book chapter: no coins).
@@ -5333,6 +5386,15 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 					return nil, "meet closed"
 				end
 			end
+			if arg == "storm" then
+				-- The tornado on now (the STORM WARNING card's GO, shared/Storms): on the Farm Loop
+				-- behind it, in your car facing its way; only while one's on.
+				local StormRules = require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any
+				spot = StormRules.chaseSpot(workspace:GetServerTimeNow())
+				if not spot then
+					return nil, "no storm"
+				end
+			end
 			if not spot then
 				return nil, "no such place"
 			end
@@ -5340,7 +5402,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			-- (Meridian Arena opens with Meridian. The After Dark meet's GO always takes you: its card
 			-- is how a new player finds it, and nothing else on the card says where Meridian is;
 			-- play-test 2026-12-24.)
-			local gate = if arg == "afterdark" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
+			local gate = if arg == "afterdark" or arg == "storm" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
 				return nil, "not found yet"
 			end
@@ -5599,6 +5661,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why
+		elseif op == "rollCraft" then
+			-- Five Miracle Potions into a Heavenly Potion (arg: the potion to craft).
+			local ok, why = rolls:craft(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "rollUpgrade" then
 			-- Lucky Dice / Roll Speed at the Lucky Roll (arg "dice" or "speed").
 			local ok, why = rolls:upgrade(player.UserId, arg)

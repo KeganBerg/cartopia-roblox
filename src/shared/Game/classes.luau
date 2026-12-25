@@ -29,6 +29,7 @@ local CLASS_OF_BODY = {
     prism = "super",
     singularity = "super",
     paradox = "super",
+    sunscale = "super",
     monarch = "super",
     hearse = "muscle",
     hellhound = "super",

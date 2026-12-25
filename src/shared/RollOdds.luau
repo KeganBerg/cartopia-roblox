@@ -235,7 +235,11 @@ RollOdds.POTIONS = {
 	{ id = "super", name = "Super Lucky Potion", icon = "⚗️", luck = 5, seconds = 180, drop = 500, color = "#2f8bff" },
 	{ id = "mega", name = "Mega Lucky Potion", icon = "🔮", luck = 10, seconds = 120, drop = 2000, color = "#a64dff" },
 	{ id = "miracle", name = "Miracle Potion", icon = "🌟", luck = 25, rolls = 1, drop = 5000, color = "#ffb300" },
-} :: { { id: string, name: string, icon: string, luck: number, seconds: number?, rolls: number?, drop: number, color: string } }
+	-- Kegan, 2026-12-25 ("Go"): the roll games' big moment, crafted at the machine from five
+	-- Miracle Potions, x1,000 for one roll (still under the luck cap: the Lucky Dice lift it).
+	-- Never drops (drop 0).
+	{ id = "heavenly", name = "Heavenly Potion", icon = "👼", luck = 1000, rolls = 1, drop = 0, craft = { from = "miracle", n = 5 }, color = "#ff7ad9" },
+} :: { { id: string, name: string, icon: string, luck: number, seconds: number?, rolls: number?, drop: number, color: string, craft: { from: string, n: number }? } }
 
 -- More luck (Kegan's second round, 2026-12-08; kept small so the rare tiers stay rare):
 RollOdds.STREAK_LUCK = 0.01 -- per roll in a row (each within STREAK_GAP of the last)...
@@ -651,7 +655,7 @@ end
 function RollOdds.drop(rand: () -> number): string?
 	for i = #RollOdds.POTIONS, 1, -1 do
 		local p = RollOdds.POTIONS[i]
-		if rand() < 1 / p.drop then
+		if p.drop > 0 and rand() < 1 / p.drop then
 			return p.id
 		end
 	end
