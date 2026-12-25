@@ -59,6 +59,13 @@ local function fake(opts: any?)
 		changed = function()
 			t.changes += 1
 		end,
+		spend = function(_, coins)
+			if (t.coins or 0) < coins then
+				return false
+			end
+			t.coins -= coins
+			return true
+		end,
 	})
 	return t
 end
@@ -630,5 +637,76 @@ return function(test)
 		expectEq(f.rolls:info(1).raceLeft, 0)
 		f.now += 86400
 		assert(f.rolls:raceWin(1), "a new day")
+	end)
+
+	test("rolls: Lucky Dice multiply luck and lift the cap to x100 times the dice", function()
+		expectEq(#RollOdds.DICE, 8, "eight dice")
+		local want = { { 10, 2 }, { 20, 4 }, { 30, 8 }, { 40, 15 }, { 50, 30 }, { 60, 50 }, { 70, 75 }, { 80, 100 } }
+		for i, d in RollOdds.DICE do
+			expectEq(d.level, want[i][1], `{d.name} level`)
+			expectEq(d.luck, want[i][2], `{d.name} luck`)
+		end
+		local l = RollOdds.luck(10, {}, false, false, { dice = 2 })
+		assert(math.abs(l.total - 1.2 * 4) < 1e-9, "dice multiply")
+		expectEq(l.cap, 400, "cap x400 with Silver Dice")
+		l = RollOdds.luck(40, { lucky = true, super = true, mega = true }, true, true, { dice = 5 })
+		expectEq(l.cap, 3000, "Rainbow Dice cap")
+		expectEq(l.total, 3000, "capped at x3,000")
+		l = RollOdds.luck(40, { lucky = true, super = true, mega = true }, true, true)
+		expectEq(l.total, 100, "no dice: x100 as before")
+		expectEq(RollOdds.capOf(99), 10000, "a bad count clamps to the Godly Dice's x10,000")
+	end)
+
+	test("rolls: Roll Speed shortens the wait 30, 25, 20, 15, 12 seconds", function()
+		expectEq(RollOdds.rollEvery(0), 30)
+		local want = { 25, 20, 15, 12 }
+		for i, w in want do
+			expectEq(RollOdds.rollEvery(i), w, `speed {i}`)
+		end
+		local f = fake({ stored = { [1] = { rolls = 0, speed = 3, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		f.rolls:tick(14)
+		expectEq(f.rolls:info(1).rolls, 0)
+		f.rolls:tick(1)
+		expectEq(f.rolls:info(1).rolls, 1, "a roll each 15 s")
+		expectEq(f.rolls:info(1).every, 15)
+	end)
+
+	test("rolls: upgrades are bought in order, need the level and the coins, and are saved", function()
+		local f = fake({ stored = { [1] = { rolls = 5, day = math.floor(1760000000 / 86400) } } })
+		f.rolls:join(1)
+		f.coins = 10000000
+		local ok, why = f.rolls:upgrade(1, "dice")
+		assert(not ok and why == "level", "level 1 can't buy dice")
+		f.level = 25
+		assert(f.rolls:upgrade(1, "dice"), "Bronze")
+		expectEq(f.coins, 10000000 - 50000, "Bronze costs 50K")
+		assert(f.rolls:upgrade(1, "dice"), "Silver at level 25")
+		ok, why = f.rolls:upgrade(1, "dice")
+		assert(not ok and why == "level", "Gold needs level 30")
+		expectEq(f.rolls:info(1).dice, 2)
+		expectEq(f.saved[1].dice, 2, "saved straight away")
+		assert(math.abs(f.rolls:luckOf(1).cap - 400) < 1e-9, "cap follows the dice")
+		f.level = 80
+		f.coins = 100
+		ok, why = f.rolls:upgrade(1, "dice")
+		assert(not ok and why == "coins", "short of coins")
+		expectEq(f.rolls:info(1).dice, 2, "nothing given")
+		f.coins = 1e9
+		for _ = 1, 6 do
+			assert(f.rolls:upgrade(1, "dice"))
+		end
+		ok, why = f.rolls:upgrade(1, "dice")
+		assert(not ok and why == "max", "eight dice at most")
+		for _ = 1, 4 do
+			assert(f.rolls:upgrade(1, "speed"))
+		end
+		expectEq(f.rolls:info(1).every, 12)
+		ok, why = f.rolls:upgrade(1, "speed")
+		assert(not ok and why == "max")
+		ok, why = f.rolls:upgrade(1, "luck")
+		assert(not ok and why == "unknown")
+		expectEq(Rolls.clean({ dice = 99, speed = -2 }).dice, 8, "a messy record clamps")
+		expectEq(Rolls.clean({ dice = 99, speed = -2 }).speed, 0)
 	end)
 end

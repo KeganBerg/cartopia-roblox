@@ -35,7 +35,9 @@ Roll.id = "roll"
 Roll.hudOrder = 2
 
 local WHY = {
-	["no rolls"] = "No rolls left. A new one comes every 30 seconds!",
+	["no rolls"] = "No rolls left. A new one is on its way!",
+	coins = "Not enough coins yet",
+	max = "That's the top upgrade",
 	slow = "Wait for the reel to stop",
 	busy = "Couldn't roll right now. Try again.",
 	["not loaded"] = "Your rolls are still loading",
@@ -68,7 +70,21 @@ local LUCK_NAMES = {
 	session = "Stay Lucky",
 	rank = "Luck Rank",
 	collector = "Collector",
+	dice = "Lucky Dice",
 }
+
+-- A Lucky Dice, drawn: a rounded cube face in the dice's colour with five white pips.
+local function diceArt(color: Color3, size: number): Frame
+	local face = Ui.new("Frame", { Name = "Dice", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = Ui.WHITE, Rotation = -8 }, {
+		Ui.new("UICorner", { CornerRadius = UDim.new(0.24, 0) }),
+		Ui.gradient("#" .. color:Lerp(Ui.WHITE, 0.35):ToHex(), "#" .. color:Lerp(Ui.BLACK, 0.2):ToHex()),
+		Ui.stroke(2, color:Lerp(Ui.BLACK, 0.45)),
+	})
+	for _, at in { { 0.27, 0.27 }, { 0.73, 0.27 }, { 0.5, 0.5 }, { 0.27, 0.73 }, { 0.73, 0.73 } } do
+		Ui.new("Frame", { Name = "Pip", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at[1], at[2]), Size = UDim2.fromScale(0.18, 0.18), BackgroundColor3 = Ui.WHITE, Parent = face }, { Ui.round() })
+	end
+	return face
+end
 
 local function tierById(id: string, kind: string?): any
 	local tiers = RollOdds.tiersOf(kind or "cars")
@@ -349,6 +365,71 @@ function Roll.open(ctx: any): Instance
 	end)
 	local result = Ui.text({ Name = "Result", Text = "", Body = true, TextSize = 14, TextColor3 = RED, TextWrapped = true, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false, Parent = list })
 
+	-- ── Upgrades: Lucky Dice (more luck and a higher cap) and Roll Speed, bought with coins ──
+	local upgrade: (string) -> ()
+	local setResult: (string?, boolean?) -> ()
+	local upHead = Ui.text({ Text = "⬆️ Upgrades", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 24), Parent = list })
+	local _uh = upHead
+	local upRow = Ui.new("Frame", { Name = "Upgrades", LayoutOrder = 6, Size = UDim2.new(1, 0, 0, 168), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 168), CellPadding = UDim2.fromOffset(10, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local upSeen = ""
+	local function drawUpgrades()
+		if not info then
+			return
+		end
+		local level = info.level or 1
+		local key = `{info.dice or 0}|{info.speed or 0}|{level}`
+		if key == upSeen then
+			return
+		end
+		upSeen = key
+		for _, c in upRow:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local function tile(order: number, what: string, title: string, color: Color3, value: string, step: any)
+			local card = Ui.new("Frame", { Name = what, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, Parent = upRow }, { Ui.corner(14), Ui.stroke(2.5, color) })
+			card:SetAttribute("Flat", true)
+			local art: GuiObject
+			if what == "dice" then
+				art = diceArt(color, 38)
+			else
+				art = Ui.text({ Text = "⏱️", TextSize = 32, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40) })
+			end
+			art.Position = UDim2.new(0.5, 0, 0, 30)
+			art.Parent = card
+			Ui.text({ Name = "Title", Text = title, TextSize = 17, TextColor3 = color:Lerp(Ui.INK, 0.35), Position = UDim2.fromOffset(8, 54), Size = UDim2.new(1, -16, 0, 20), Parent = card })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 17, Parent = card:FindFirstChild("Title") })
+			Ui.text({ Name = "Value", Text = value, TextSize = 22, TextColor3 = Ui.INK, Position = UDim2.fromOffset(8, 78), Size = UDim2.new(1, -16, 0, 26), Parent = card })
+			Ui.new("UITextSizeConstraint", { MaxTextSize = 22, Parent = card:FindFirstChild("Value") })
+			local label, kindOf = "MAX", "grey"
+			if step then
+				if level < step.level then
+					label = `LV {step.level}`
+				else
+					label, kindOf = `💰 {Ui.compact(step.price)}`, "green"
+				end
+			end
+			Ui.buy({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 40), Parent = card }, label, kindOf, function()
+				if kindOf == "green" then
+					upgrade(what)
+				elseif step then
+					Sfx.click()
+					setResult(`Reach level {step.level} to unlock this`)
+				end
+			end, 18)
+		end
+		local dice = info.dice or 0
+		local nextDice = RollOdds.DICE[dice + 1]
+		local shown = nextDice or RollOdds.DICE[dice]
+		tile(1, "dice", shown.name, Color3.fromHex(shown.color), if nextDice then `{times(RollOdds.diceLuck(dice))} → {times(nextDice.luck)}` else times(RollOdds.diceLuck(dice)), nextDice)
+		local speed = info.speed or 0
+		local nextSpeed = RollOdds.SPEEDS[speed + 1]
+		tile(2, "speed", "Roll Speed", Color3.fromHex("#2f8bff"), if nextSpeed then `{RollOdds.rollEvery(speed)}s → {nextSpeed.every}s` else `{RollOdds.rollEvery(speed)}s`, nextSpeed)
+	end
+
 	-- ── Your auras: a grid of glowing orbs; tap one you own to wear it ─────────────────────
 	local auraArt: (string, Color3, number) -> Frame
 	local auraHead = Ui.text({ Text = "✨ Auras", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 15, Size = UDim2.new(1, 0, 0, 24), Parent = list })
@@ -625,7 +706,7 @@ function Roll.open(ctx: any): Instance
 		end
 	end
 
-	local function setResult(text: string?, good: boolean?)
+	setResult = function(text: string?, good: boolean?)
 		result.Visible = text ~= nil
 		result.Text = text or ""
 		result.TextColor3 = if good then GREEN else RED
@@ -649,7 +730,7 @@ function Roll.open(ctx: any): Instance
 				table.insert(bits, `{name} {times(b.luck)}{if left then `  {Ui.clock(left)}` else ""}`)
 			end
 		end
-		luckHead.Text = `🍀 {times(luck.total)}` .. (if luck.raw > luck.total then " MAX" else "")
+		luckHead.Text = `🍀 {times(luck.total)}` .. (if luck.raw > luck.total then " MAX" else `   Max {times(luck.cap or RollOdds.MAX_LUCK)}`)
 		if #bits == 0 then
 			table.insert(bits, "🧪 Drink a potion!")
 		end
@@ -706,6 +787,7 @@ function Roll.open(ctx: any): Instance
 			c.empty.Visible = n == 0
 		end
 		drawAuras()
+		drawUpgrades()
 		local c = RollOdds.chancesAll(luck.total)[kind]
 		for id, l in nowLabels do
 			l.Text = chanceShort(c[id].car)
@@ -1399,6 +1481,29 @@ function Roll.open(ctx: any): Instance
 			end)
 		end
 	end)
+
+	upgrade = function(what: string)
+		local ok, got = Remote.social("rollUpgrade", what, true)
+		if not alive then
+			return
+		end
+		if ok and type(got) == "table" then
+			info = got
+			draw()
+			Sfx.roll.potion()
+			Juice.confetti(nil, { count = 24, power = 0.7 })
+			if what == "dice" then
+				local d = RollOdds.DICE[got.dice or 0]
+				setResult(`🎲 {if d then d.name else "Lucky Dice"}! Luck is now {times(got.luck.total)}.`, true)
+			else
+				setResult(`⏱️ A free roll every {got.every or RollOdds.ROLL_EVERY}s now!`, true)
+			end
+		elseif got == "level" then
+			setResult("Reach the level shown to unlock this")
+		else
+			setResult(WHY[got] or "That didn't work. Try again.")
+		end
+	end
 
 	drink = function(id: string)
 		local ok, got = Remote.social("drink", id, true)

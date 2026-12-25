@@ -3886,6 +3886,30 @@ do
 			end)
 			return if ok and type(lv) == "number" then lv else 1
 		end,
+		-- Coins for a Lucky Dice or Roll Speed upgrade (short of coins, the push opens the game's
+		-- "need more coins" panel).
+		spend = function(userId: number, coins: number, what: string): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local paid = false
+			pcall(towns._with, towns, userId, function(s: any)
+				if (s.coins or 0) < coins then
+					s.showNeed("coins", coins - (s.coins or 0), what)
+					return
+				end
+				gameStore.setState({ coins = s.coins - coins, updatedAt = now() })
+				paid = true
+			end)
+			if paid then
+				saveId(userId)
+			end
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, paid)
+			end
+			return paid
+		end,
 		grant = function(userId: number, model: string, finish: string?): any
 			if not towns:isOpen(userId) then
 				return nil
@@ -5500,6 +5524,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why
+		elseif op == "rollUpgrade" then
+			-- Lucky Dice / Roll Speed at the Lucky Roll (arg "dice" or "speed").
+			local ok, why = rolls:upgrade(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "drink" then
 			local ok, why = rolls:drink(player.UserId, arg)
 			return if ok then rolls:info(player.UserId) else nil, why

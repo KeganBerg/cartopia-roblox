@@ -37,6 +37,8 @@ export type Record = {
 	raceDay: number?, -- the day of the race-win potions below
 	raceWins: number, -- Lucky Potions from race wins that day
 	paid: { [string]: number }, -- Robux luck-pack potions already put in `potions` (claimPaid)
+	dice: number, -- Lucky Dice bought (RollOdds.DICE, in order; 0 = none)
+	speed: number, -- Roll Speed upgrades bought (RollOdds.SPEEDS, in order)
 }
 
 export type Grant = { dupe: boolean, coins: number?, bucks: number?, color: string? }
@@ -63,6 +65,9 @@ export type Mods = {
 	board: (userId: number, model: string, x: number, variant: string?) -> (),
 	-- The stash or potions changed (for the HUD badge).
 	changed: (userId: number, record: Record) -> (),
+	-- Takes coins for a Lucky Dice or Roll Speed upgrade; false if they can't pay (the game shows
+	-- them how to get more).
+	spend: ((userId: number, coins: number, what: string) -> boolean)?,
 }
 
 export type Rolls = typeof(setmetatable(
@@ -117,6 +122,8 @@ function Rolls.clean(raw: any): Record
 		day = if type(t.day) == "number" then t.day else nil,
 		best = best,
 		tick = count(t.tick, RollOdds.ROLL_EVERY),
+		dice = count(t.dice, #RollOdds.DICE),
+		speed = count(t.speed, #RollOdds.SPEEDS),
 		dry = count(t.dry, RollOdds.PITY),
 		login = count(t.login, 9999),
 		auras = auras,
@@ -210,7 +217,8 @@ function Rolls.leave(self: Rolls, userId: number)
 	self.owned[userId] = nil
 end
 
--- Time played: `dt` seconds for each player here. A roll every ROLL_EVERY seconds.
+-- Time played: `dt` seconds for each player here. A roll every ROLL_EVERY seconds (less with
+-- Roll Speed upgrades).
 function Rolls.tick(self: Rolls, dt: number)
 	for userId, rec in self.records do
 		self:_daily(userId)
@@ -222,9 +230,10 @@ function Rolls.tick(self: Rolls, dt: number)
 			rec.tick = 0
 		else
 			rec.tick += dt
-			local n = math.floor(rec.tick / RollOdds.ROLL_EVERY)
+			local every = RollOdds.rollEvery(rec.speed)
+			local n = math.floor(rec.tick / every)
 			if n > 0 then
-				rec.tick -= n * RollOdds.ROLL_EVERY
+				rec.tick -= n * every
 				rec.rolls = math.min(RollOdds.MAX_ROLLS, rec.rolls + n)
 				self.dirty[userId] = true
 				self.mods.changed(userId, rec)
@@ -369,6 +378,7 @@ function Rolls.luckOf(self: Rolls, userId: number): any
 	extra.session = self.mods.now() - (self.joined[userId] or self.mods.now())
 	extra.rolled = rec.total
 	extra.collected = self:collected(userId)
+	extra.dice = rec.dice
 	return RollOdds.luck(self.mods.level(userId), self:_active(rec), bonus, self:serverLuck(), extra)
 end
 
@@ -400,7 +410,10 @@ function Rolls.info(self: Rolls, userId: number): any
 	return {
 		rolls = rec.rolls,
 		max = RollOdds.MAX_ROLLS,
-		nextIn = if rec.rolls >= RollOdds.MAX_ROLLS then nil else RollOdds.ROLL_EVERY - rec.tick,
+		nextIn = if rec.rolls >= RollOdds.MAX_ROLLS then nil else math.max(0, RollOdds.rollEvery(rec.speed) - rec.tick),
+		every = RollOdds.rollEvery(rec.speed),
+		dice = rec.dice,
+		speed = rec.speed,
 		total = rec.total,
 		bonusIn = RollOdds.BONUS_EVERY - (rec.total % RollOdds.BONUS_EVERY),
 		potions = table.clone(rec.potions),
@@ -424,6 +437,44 @@ function Rolls.info(self: Rolls, userId: number): any
 		auras = table.clone(rec.auras),
 		aura = rec.aura,
 	}
+end
+
+-- Buys the next Lucky Dice (what = "dice") or Roll Speed upgrade (what = "speed") with coins.
+-- Returns true, or false and why: "unknown", "max", "level" (not high enough yet), "coins",
+-- "not loaded".
+function Rolls.upgrade(self: Rolls, userId: number, what: any): (boolean, string?)
+	local rec = self.records[userId]
+	if not rec then
+		return false, "not loaded"
+	end
+	if what ~= "dice" and what ~= "speed" then
+		return false, "unknown"
+	end
+	local list: { any } = if what == "dice" then RollOdds.DICE else RollOdds.SPEEDS
+	local have = if what == "dice" then rec.dice else rec.speed
+	local step = list[have + 1]
+	if not step then
+		return false, "max"
+	end
+	if self.mods.level(userId) < step.level then
+		return false, "level"
+	end
+	local name = if what == "dice" then step.name else `Roll Speed {step.every}s`
+	if not self.mods.spend or not self.mods.spend(userId, step.price, name) then
+		return false, "coins"
+	end
+	if what == "dice" then
+		rec.dice = have + 1
+	else
+		rec.speed = have + 1
+		-- (Time already counted toward the next roll carries over.)
+		rec.tick = math.min(rec.tick, step.every)
+	end
+	-- Coins are gone: written now, not at the next autosave.
+	self.dirty[userId] = true
+	self:flush(userId)
+	self.mods.changed(userId, rec)
+	return true, nil
 end
 
 -- Drinks a potion. Timed ones add their time to any left; a Miracle Potion lasts the next roll.
