@@ -335,6 +335,12 @@ local function gantry(out: { Piece }, u: number, v: number, turn: number, span: 
 			y += 1.8
 		end
 		put({ n = "OwlGantryFoot", s = "Block", y = 0.2, w = 2.8, h = 0.4, d = 2.8, c = "#3a3f47", m = "Metal", solid = true }, tu, 0)
+		-- A stack of old tyres beside each tower, a neon ring glowing in the top one.
+		for k = 0, 2 do
+			put({ n = "OwlTyre", s = "Cylinder", y = 0.37 + k * 0.74, w = 0.72, h = 2.3, d = 2.3, rz = HALF_PI, c = "#16171b", m = "Rubber", solid = k == 0 }, tu + sd * 3.3, 0)
+		end
+		put({ n = "OwlTyreNeon", s = "Cylinder", y = 2.23, w = 0.06, h = 1.5, d = 1.5, rz = HALF_PI, c = if sd > 0 then AfterDark.CYAN else AfterDark.PINK, m = "Neon" }, tu + sd * 3.3, 0)
+		put({ n = "OwlTyreHole", s = "Cylinder", y = 2.26, w = 0.06, h = 1.2, d = 1.2, rz = HALF_PI, c = "#08080a", m = "SmoothPlastic", lod = "fine" }, tu + sd * 3.3, 0)
 	end
 	-- The beam: a box truss across the top.
 	for _, c in { { -0.7, h }, { 0.7, h }, { -0.7, h + 1.4 }, { 0.7, h + 1.4 } } do
@@ -384,6 +390,9 @@ local function djBooth(out: { Piece }, u: number, v: number, turn: number)
 		put({ n = "OwlCanopyPole", s = "Cylinder", y = 4.1, w = 8.2, h = 0.2, d = 0.2, rz = HALF_PI, c = "#9aa1a8", m = "Metal" }, c[1], c[2])
 	end
 	put({ n = "OwlCanopy", s = "Block", y = 8.3, w = 7.8, h = 0.25, d = 5.4, c = "#16161c", m = "Fabric" }, 0, 0)
+	-- (Neon along the canopy's front edge and low across the table's cloth.)
+	put({ n = "OwlCanopyNeon", s = "Block", y = 7.5, w = 7.6, h = 0.16, d = 0.16, c = AfterDark.PINK, m = "Neon" }, 0, -2.82)
+	put({ n = "OwlDjNeon", s = "Block", y = 0.35, w = 5.0, h = 0.14, d = 0.14, c = AfterDark.CYAN, m = "Neon" }, 0, -1.72)
 	put({ n = "OwlCanopyValance", s = "Block", y = 7.9, w = 7.8, h = 0.7, d = 0.08, c = AfterDark.CYAN, m = "Fabric", text = AfterDark.CREW, font = "GothamBold", tc = AfterDark.INK, ts = "none", pad = 0.12 }, 0, -2.73)
 	-- The table and its cloth.
 	put({ n = "OwlDjTable", s = "Block", y = 3.0, w = 5.2, h = 0.2, d = 2, c = "#2b2f36", m = "Metal", solid = true }, 0, -0.6)

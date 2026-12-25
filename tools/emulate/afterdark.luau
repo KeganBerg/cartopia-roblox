@@ -179,6 +179,12 @@ if process.env.CLASH then
 	for _, d in game.Workspace:FindFirstChild("AfterDarkRace") and game.Workspace.AfterDarkRace:GetDescendants() or {} do
 		table.insert(mine, d)
 	end
+	-- (The drift box, its sign and their props.)
+	for _, d in game.Workspace:FindFirstChild("AfterDarkBattle") and game.Workspace.AfterDarkBattle:GetDescendants() or {} do
+		if d.Name ~= "OwlSkid" and d.Name ~= "OwlBoxLine" then
+			table.insert(mine, d)
+		end
+	end
 	for _, d in mine do
 		-- A car's own parts (its emulator Hit is a world-axis box, too big when turned).
 		local car = d:FindFirstAncestorOfClass("Model")
