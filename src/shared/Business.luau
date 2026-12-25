@@ -637,12 +637,12 @@ end
 export type Milestone = { key: string, bit: number, icon: string, words: string, served: number?, taken: number?, fiveStar: boolean?, all: boolean?, title: string?, coins: number, gems: number, aura: string?, car: string? }
 
 Business.MILESTONES = {
-	{ key = "first", bit = 1, icon = "🛎️", words = "Serve your first customer", served = 1, title = "Shopkeeper", coins = 0, gems = 0 },
-	{ key = "taken250", bit = 2, icon = "💰", words = "Take 250,000 coins", taken = 250000, coins = 25000, gems = 50 },
-	{ key = "fivestar", bit = 4, icon = "⭐", words = "Get 5 stars at a business", fiveStar = true, title = "Five Star", coins = 0, gems = 100 },
-	{ key = "taken1m", bit = 8, icon = "💰", words = "Take 1,000,000 coins", taken = 1000000, coins = 100000, gems = 150 },
-	{ key = "tycoon", bit = 16, icon = "🏙️", words = "Own all six businesses", all = true, title = "Tycoon", aura = "midas", coins = 0, gems = 300 },
-	{ key = "magnate", bit = 32, icon = "🏆", words = "Take 2,500,000 coins", taken = 2500000, title = "Magnate", car = "magnate", coins = 0, gems = 500 },
+	{ key = "first", bit = 1, icon = "🛎️", words = "Serve a customer", served = 1, title = "Shopkeeper", coins = 0, gems = 0 },
+	{ key = "taken250", bit = 2, icon = "💰", words = "Take 250K coins", taken = 250000, coins = 25000, gems = 50 },
+	{ key = "fivestar", bit = 4, icon = "⭐", words = "Get 5 stars", fiveStar = true, title = "Five Star", coins = 0, gems = 100 },
+	{ key = "taken1m", bit = 8, icon = "💰", words = "Take 1M coins", taken = 1000000, coins = 100000, gems = 150 },
+	{ key = "tycoon", bit = 16, icon = "🏙️", words = "Own all six", all = true, title = "Tycoon", aura = "midas", coins = 0, gems = 300 },
+	{ key = "magnate", bit = 32, icon = "🏆", words = "Take 2.5M coins", taken = 2500000, title = "Magnate", car = "magnate", coins = 0, gems = 500 },
 } :: { Milestone }
 
 -- The best stars any of their businesses shows now.
