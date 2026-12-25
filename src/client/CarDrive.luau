@@ -46,6 +46,10 @@ CarDrive.hooks = nil :: Hooks?
 CarDrive.held = false
 -- The top speed's share while towing (client/BarnFinds sets shared/BarnFinds.TOW_SPEED; 1 otherwise).
 CarDrive.speedScale = 1
+-- In a demolition derby (client/Derby): the top speed's share as the car's front is hurt (and in
+-- the mud wallow), and a pull on the steering from a crumpled front (radians a second, + right).
+CarDrive.derbyScale = 1
+CarDrive.pull = 0
 
 local player = Players.LocalPlayer
 
@@ -405,13 +409,17 @@ local function physicsStep(dt: number)
 	CarFeel.blocked(state, actual)
 	throttleNow = -move.Z
 	-- (Towing a barn find, client/BarnFinds: a lower top speed and no boost.)
-	local slow = CarDrive.speedScale < 1
-	state = CarFeel.step(state, dt, -move.Z, move.X, boosting() and not slow, if slow then { top = tune.top * CarDrive.speedScale, accel = tune.accel } else tune)
+	local scale = CarDrive.speedScale * CarDrive.derbyScale
+	local slow = scale < 1
+	state = CarFeel.step(state, dt, -move.Z, move.X, boosting() and not slow, if slow then { top = tune.top * scale, accel = tune.accel } else tune)
 	if CarDrive.held then
 		state.speed = 0
 	end
 	local before = yaw
 	yaw = wrap(yaw - state.turn * dt)
+	if CarDrive.pull ~= 0 then
+		yaw = wrap(yaw - CarDrive.pull * dt * math.clamp(math.abs(state.speed) / 30, 0, 1))
+	end
 	if hooks then
 		yaw = wrap(yaw + hooks.ground(dt, -move.Z, move.X, state.speed))
 	end

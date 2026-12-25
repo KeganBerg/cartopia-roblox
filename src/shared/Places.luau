@@ -30,6 +30,7 @@ local MetroEdge = shared("MetroEdge")
 local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
+local Derby = shared("Derby")
 local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
 local TrackLab = shared("TrackLab")
@@ -153,6 +154,8 @@ Places.LIST = {
 	{ id = "motorrow", name = "Motor Row", sub = "Car showroom, car wash and paint shop", icon = "🚗", x = MotorRow.CX, z = MotorRow.CZ, warp = true, pin = false },
 	-- The drag strip in the spare land off the hub's +x, -z corner (shared/Dragway): the same.
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
+	-- Scrapyard Bowl, the demolition derby off the hub's -x, -z corner (shared/Derby): the same.
+	{ id = "derby", name = Derby.NAME, sub = "Demolition derby: drive onto the glowing pad to join", icon = "💥", x = Derby.CX, z = Derby.CZ, warp = true, pin = false },
 	-- The Track Lab, the workshop in the Hub Circuit's infield beside the pits where players build
 	-- their own race tracks (shared/TrackLab): first, as it's inside the circuit's cell.
 	{ id = "tracklab", name = TrackLab.NAME, sub = "Build your own race track at the blueprint table", icon = "🛠️", x = TrackLab.CX, z = TrackLab.CZ, warp = true, pin = false },
@@ -329,6 +332,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	dragway = function(x, z, m)
 		return Dragway.covers(x, z, m)
 	end,
+	derby = function(x, z, m)
+		return Derby.covers(x, z, m)
+	end,
 	tracklab = function(x, z, m)
 		return TrackLab.inside(x, z, m)
 	end,
@@ -490,6 +496,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 4)
 		local x2, z2 = Dragway.toWorld(Dragway.LANE, Dragway.STAGE.s0 + 14)
 		return { x = x, y = Dragway.TOP, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
+	elseif id == "derby" then
+		-- On the drive in from the ring road, facing the pits: drive on onto the glowing pad.
+		return Derby.warpSpot()
 	elseif id == "tracklab" then
 		-- On the paddock in front of its forecourt, nose to the door: park and walk in.
 		return TrackLab.arrive()

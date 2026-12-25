@@ -5,6 +5,7 @@
     "src/server/CityServices.luau",
     "src/server/Cove.luau",
     "src/server/CrewNews.luau",
+    "src/server/Derby.luau",
     "src/server/Districts.luau",
     "src/server/Drive.luau",
     "src/server/Driver.luau",

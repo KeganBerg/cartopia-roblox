@@ -2415,6 +2415,73 @@ do
 	G.rentalOpts = rentalOpts
 end
 
+-- Scrapyard Bowl, the demolition derby (server/Derby, shared/Derby, shared/DerbyRules: Kegan's plan
+-- and prizes, 2026-12-25): matches on the glowing pad in the pits, in a loaner derby car; their own
+-- car comes back at the end. Nobody gets out (or warps) mid-match but by LEAVE.
+do
+	local DerbyServer = require(script.Derby) :: any
+	local racingBefore = GetIn.racing
+	local okD, errD = pcall(DerbyServer.start, remotes, {
+		ownCar = function(player: Player, uid: string?): Model?
+			return carFor(player, uid)
+		end,
+		drive = function(player: Player, model: any)
+			Drive.set(player, model)
+		end,
+		forget = function(player: Player)
+			GetIn.forget(player)
+		end,
+		driven = function(player: Player): string?
+			return GetIn.driven(player)
+		end,
+		busy = function(player: Player): boolean
+			return racingBefore(player)
+		end,
+		colour = function(player: Player): string
+			local save = towns:save(player.UserId)
+			local uid = GetIn.driven(player)
+			local pick = nil
+			for _, c in save.cars or {} do
+				if c.uid == uid then
+					pick = c
+				end
+			end
+			pick = pick or raceCar.raceCarOf(save.cars or {}, save.raceCar)
+			local col = pick and pick.color
+			return if type(col) == "string" and string.match(col, "^#%x%x%x%x%x%x$") then col else "#e53935"
+		end,
+		pay = function(userId: number, p: any): boolean
+			if not towns:isOpen(userId) then
+				return false
+			end
+			local okPay = pcall(towns._with, towns, userId, function(s: any)
+				s.visitorPrize({ coins = p.coins, parts = 0, bucks = p.gems, xp = p.xp, seq = 0 })
+			end)
+			if not okPay then
+				return false
+			end
+			saveId(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				push(player, true)
+			end
+			return true
+		end,
+		store = DataStoreService:GetDataStore("Derby_v1"),
+		boost = function(userId: number, kind: string): number
+			local ok, m = pcall(boosts.mult, boosts, userId, kind :: any)
+			return if ok and type(m) == "number" then m else 1
+		end,
+	})
+	if okD then
+		GetIn.racing = function(player: Player): boolean
+			return racingBefore(player) or DerbyServer.inMatch(player)
+		end
+	else
+		warn(`Derby: {errD}`)
+	end
+end
+
 local function startDriving(player: Player, uid: string?)
 	if not Drive.isDriving(player) then
 		Drive.set(player, carFor(player, uid))

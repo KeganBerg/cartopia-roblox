@@ -31,6 +31,7 @@ local showing: string? = nil
 local ctxRef: any = nil
 local pushes = 0
 local watching = false
+local derbyWatch: RBXScriptConnection? = nil
 
 local function hudGui(): ScreenGui?
 	local root = ctxRef and ctxRef.gui
@@ -60,6 +61,20 @@ pump = function()
 	-- And not in the town's first moments after: the claim's confetti and the view dropping over the
 	-- new town come first (the flashing-lights warning opened under the confetti, 2026-12-21).
 	if Picking.active() then
+		return
+	end
+	-- Nor over a demolition derby match (client/Derby sets InDerby from joining to the end): the
+	-- welcome cards, Daily Rewards and the Spin opened over the countdown and hid the derby's card
+	-- (Studio play-test, 2026-12-25). They show once the match is over.
+	local lp = Players.LocalPlayer
+	if lp and lp:GetAttribute("InDerby") == true then
+		if not derbyWatch then
+			derbyWatch = lp:GetAttributeChangedSignal("InDerby"):Connect(function()
+				if lp:GetAttribute("InDerby") ~= true then
+					task.defer(pump)
+				end
+			end)
+		end
 		return
 	end
 	if pickedAt and os.clock() - pickedAt < SETTLE then
