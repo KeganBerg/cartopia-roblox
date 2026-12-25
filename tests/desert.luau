@@ -335,12 +335,39 @@ return function(test)
 		end
 		-- Every building's foot is on the ground (no gap under a wall).
 		for _, sp in Town.spots("winter") do
-			if sp.kind ~= "cacti" then
+			if sp.kind ~= "cacti" and sp.kind ~= "roadpaint" then
 				local g = Desert.sample(sp.x, sp.z).h
 				assert(sp.y - SINK <= g + 0.75, `{sp.kind} floats {sp.y - SINK - g} over the ground`)
 				assert(sp.y - SINK >= g - 1.5, `{sp.kind} is sunk {g - sp.y + SINK} into the ground`)
 			end
 		end
+	end)
+
+	test("desert: the Sundown Gap road is painted, the lines on its asphalt the whole way", function()
+		local n, edges, centres = 0, 0, 0
+		local reach = 0
+		for _, q in allPieces() do
+			if q.kind == "roadpaint" then
+				n += 1
+				local p = q.p
+				if p.n == "RoadEdgeLine" then
+					edges += 1
+				elseif p.n == "RoadCentreLine" then
+					centres += 1
+				end
+				local d, _, kind = Landscape.road(q.x, q.z)
+				assert(kind == Landscape.SUNDOWN, `{p.n} off the Sundown road`)
+				assert(d < Landscape.ROAD_HALF, `{p.n} off the asphalt ({d})`)
+				-- (The ground as the server writes it: the world's inside its edge, the desert's past it.)
+				local g = if math.max(math.abs(q.x), math.abs(q.z)) > R then Desert.sample(q.x, q.z).h else Landscape.sample(q.x, q.z).h
+				assert(q.top > g + 0.1 and q.top < g + 0.45, `{p.n} top {q.top - g} over the road`)
+				assert(not p.solid, "paint never blocks a car")
+				local _, v = Desert.frame(q.x, q.z)
+				reach = math.max(reach, v)
+			end
+		end
+		assert(edges > 300 and centres > 80 and n == edges + centres, `{edges} edge and {centres} middle pieces`)
+		assert(reach > Desert.JUNCTION.v, "painted on into town")
 	end)
 
 	test("desert: every Cactus Junction sign has its words, the arch reads both ways", function()

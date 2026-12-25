@@ -473,7 +473,8 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	local x = shop.extra
 	if x == "spur" then
 		-- The giant spur over the door: a rowel (a star wheel) on its shank, rusty iron.
-		local sy = 19.4
+		-- (Under the shop's name board, over the porch roof: it once hid the name's middle, Studio.)
+		local sy = 16.9
 		local iron = "#8a4b2a"
 		put("SpurShank", "Block", 0, sy - 2.6, -1.4, 7, 0.8, 0.5, iron, "Metal", { lod = "near" })
 		put("SpurHeel", "Block", -3.8, sy - 1.6, -1.4, 0.8, 2.6, 0.5, iron, "Metal", { lod = "near", rz = 0.4 })
@@ -481,7 +482,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("SpurHub", "Cylinder", 0, sy, -1.7, 0.6, 1.6, 1.6, "#5a3018", "Metal", { lod = "near", ry = HALF_PI })
 		for k = 0, 7 do
 			local a = k * math.pi / 4
-			put("SpurPoint", "Block", math.cos(a) * 1.6, sy + math.sin(a) * 1.6, -1.65, 0.6, 2.4, 0.35, iron, "Metal", { lod = "near", rz = a - HALF_PI })
+			put("SpurPoint", "Block", math.cos(a) * 1.5, sy + math.sin(a) * 1.5, -1.65, 0.6, 2.2, 0.35, iron, "Metal", { lod = "near", rz = a - HALF_PI })
 		end
 		-- A row of rocking chairs on the boardwalk, a menu board by the door.
 		for _, a in { -W / 2 + 4, -W / 2 + 9, W / 2 - 9, W / 2 - 4 } do
@@ -982,6 +983,67 @@ local function groundUnder(pts: { { number } }): number
 	return low
 end
 
+-- The Sundown Gap road's paint (Studio 2026-12-25: bare Terrain asphalt read as unfinished, its
+-- voxel edges ragged): a dashed yellow middle line and a solid white line along each edge, from the
+-- Farm Loop's corner to the road's end in town. One spot every PAINT_RUN of the road's points
+-- (shared/Landscape.SUNDOWN_ROAD, 10 studs apart), each line a piece per point (bent with the road,
+-- pitched with its rise), laid on the asphalt: its top PAINT_UP over it, its foot in the ground.
+local PAINT_RUN = 12
+local PAINT_UP = 0.25
+local PAINT_EDGE = Landscape.ROAD_HALF - 1.4 -- the white lines' middles, off the road's middle
+Town.PAINT_EDGE = PAINT_EDGE
+local function roadPaintSpots(out: { Spot })
+	local pts = Landscape.SUNDOWN_ROAD
+	-- (Clear of the Farm Loop's own asphalt at the start; to the road's last stretch in town.)
+	local first, last = 9, #pts - 2
+	while last > first do
+		local _, v = Desert.frame(pts[last][1], pts[last][2])
+		if v <= Landscape.SUNDOWN_END - 20 then
+			break
+		end
+		last -= 1
+	end
+	local i0 = first
+	while i0 < last do
+		local i1 = math.min(i0 + PAINT_RUN, last)
+		local a, b = pts[i0], pts[i1]
+		local ox, oz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+		local oy = math.min(a[3], b[3])
+		local yaw = math.atan2(b[1] - a[1], b[2] - a[2])
+		local cy, sy = math.cos(yaw), math.sin(yaw)
+		local from, to = i0, i1
+		table.insert(out, { x = ox, y = oy + SINK, z = oz, yaw = yaw, kind = "roadpaint", make = function()
+			local list: { Piece } = {}
+			for k = from, to - 1 do
+				local p, q = pts[k], pts[k + 1]
+				local dx, dz, dy = q[1] - p[1], q[2] - p[2], q[3] - p[3]
+				local len = math.sqrt(dx * dx + dz * dz)
+				local nx, nz = dz / len, -dx / len -- across the road
+				local ry = math.atan2(dx, dz) - yaw
+				local rx = -math.atan2(dy, len)
+				local function line(n: string, off: number, w: number, c: string)
+					local wx, wz = (p[1] + q[1]) / 2 + nx * off - ox, (p[2] + q[2]) / 2 + nz * off - oz
+					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy
+					-- (On the ground as written, which by the world's edge eases a little off the
+					-- road's own top.)
+					local gx, gz = wx + ox, wz + oz
+					local g = if math.max(math.abs(gx), math.abs(gz)) > Landscape.REACH then Desert.sample(gx, gz).h else Landscape.sample(gx, gz).h
+					local y = g + PAINT_UP - 0.2 - oy
+					-- (A touch longer than its stretch, so the joins close where the road bends.)
+					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+				end
+				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4")
+				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4")
+				if k % 2 == 0 then
+					line("RoadCentreLine", 0, 0.6, "#f2c230")
+				end
+			end
+			return list
+		end })
+		i0 = i1
+	end
+end
+
 -- The spot for a building whose frame's middle front is (u, v), its +z running along (du, dv).
 local function spot(kind: string, u: number, v: number, du: number, dv: number, y: number, make: () -> { Piece }, city: boolean?): Spot
 	local x, z = at(u, v)
@@ -1053,6 +1115,8 @@ function Town.spots(_season: string?): { Spot }
 		table.insert(out, poleSpot(v))
 		v += POLE_STEP
 	end
+	-- The road's paint, the Farm Loop to town.
+	roadPaintSpots(out)
 	-- Lanterns along the forecourt and the motel's lot.
 	for _, lv in { GAS_V0 + 30, GAS_V1 - 10, 9500, 9592, 9662 } do
 		local x, z = at(-Landscape.SHOULDER - 3, lv)

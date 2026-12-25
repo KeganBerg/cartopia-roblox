@@ -236,7 +236,8 @@ function Desert.material(x: number, z: number, s: { h: number, road: number }, s
 		return "Asphalt"
 	end
 	if s.road < Landscape.SHOULDER then
-		return "Pavement"
+		-- (A pale gravel verge: the farms' Pavement drew as herringbone brick out here, Studio.)
+		return "Limestone"
 	end
 	if slope > 0.4 or s.h > Desert.FLOOR_Y + 30 then
 		return Landscape.redRock(x, s.h, z, slope)

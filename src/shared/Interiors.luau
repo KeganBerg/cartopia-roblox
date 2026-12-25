@@ -2888,9 +2888,26 @@ FIT.gasshop = function(kit)
 			for lvl = 0, 2 do
 				local y = 0.6 + lvl * 1.8
 				kit:box("GondolaShelf", a + s * 1.1, y, 15, 1, 0.15, 12, "#d7dde2", "Metal")
+				-- (Each shelf its own goods, faced to the aisle: cans along the bottom, chip bags with
+				-- their crimped tops and labels in the middle, cereal-style boxes up top.)
+				local face = a + s * 1.6
 				for k = 0, 6 do
-					local p = kit:box("SnackBag", a + s * 1.15, y + 0.15, 9.8 + k * 1.75, 0.6, 1.3, 1.3, CANDY[(k + lvl * 3 + (if s > 0 then 2 else 0)) % #CANDY + 1], "SmoothPlastic")
-					p.ry = (k % 2) * 0.08
+					local col = CANDY[(k + lvl * 3 + (if s > 0 then 2 else 0)) % #CANDY + 1]
+					local b = 9.8 + k * 1.75
+					if lvl == 0 then
+						for _, e in { -0.38, 0.38 } do
+							kit:pole("SnackCan", a + s * 1.2, y + 0.15, b + e, 0.95, 0.62, col, "Metal")
+						end
+					elseif lvl == 1 then
+						local p = kit:box("SnackBag", a + s * 1.15, y + 0.15, b, 0.6, 1.25, 1.3, col, "SmoothPlastic")
+						p.ry = (k % 2) * 0.08
+						kit:box("SnackCrimp", a + s * 1.15, y + 1.4, b, 0.25, 0.12, 1.3, col, "SmoothPlastic")
+						kit:box("SnackLabel", face - s * 0.13, y + 0.5, b, 0.04, 0.55, 0.8, "#fff8e1", "SmoothPlastic")
+					else
+						kit:box("SnackBox", a + s * 1.15, y + 0.15, b, 0.7, 1.55, 1.2, col, "SmoothPlastic")
+						kit:box("SnackLabel", face - s * 0.08, y + 0.75, b, 0.04, 0.5, 0.9, "#fff8e1", "SmoothPlastic")
+						kit:box("SnackBand", face - s * 0.08, y + 0.3, b, 0.04, 0.2, 1.2, "#3e2723", "SmoothPlastic")
+					end
 				end
 			end
 		end

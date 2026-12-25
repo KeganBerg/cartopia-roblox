@@ -1685,7 +1685,9 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		return "Asphalt"
 	end
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
-		return "Pavement"
+		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
+		local _, _, kind = Landscape.road(x, z)
+		return if kind == Landscape.SUNDOWN then "Limestone" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
