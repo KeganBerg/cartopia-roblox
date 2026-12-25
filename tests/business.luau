@@ -99,8 +99,8 @@ return function(test)
 			assert(k.id == w[1] and k.level == w[2] and k.price == w[3] and k.pay == w[4] and k.xp == w[5] and k.hourly == w[6], `{w[1]} matches the table`)
 		end
 		assert(Rules.BY_ID.dealer.gems == 6000, "the dealership can be bought with 6,000 gems")
-		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open, "the cart, the cafe and the diner are sold")
-		assert(not Rules.BY_ID.wash.open and not Rules.BY_ID.dealer.open, "the rest come later")
+		assert(Rules.BY_ID.cart.open and Rules.BY_ID.cafe.open and Rules.BY_ID.diner.open and Rules.BY_ID.wash.open, "the cart, the cafe, the car wash and the diner are sold")
+		assert(not Rules.BY_ID.garage.open and not Rules.BY_ID.dealer.open, "the rest come later")
 		for _, id in { "cart", "cafe", "diner" } do
 			local k = Rules.BY_ID[id]
 			assert(#k.items == 4, `{id} has four order tiles`)
@@ -240,7 +240,7 @@ return function(test)
 		_, why = t.server:buy(1, "cart")
 		assert(why == "have", "one each")
 		t.now += 1
-		_, why = t.server:buy(1, "wash")
+		_, why = t.server:buy(1, "garage")
 		assert(why == "soon", "not sold yet")
 		t.level = 6
 		t.coins = 100

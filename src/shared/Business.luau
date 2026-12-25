@@ -43,6 +43,8 @@ export type Kind = {
 	shops: { string }?, -- the shop kinds it can take (shared/Interiors)
 	items: { Item },
 	most: number, -- the most items in one order
+	least: number?, -- its own shortest honest order (seconds), for a mini-game
+	slack: number?, -- seconds more of the whole tip than the usual
 	icon: string,
 	color: string,
 	dark: string,
@@ -105,10 +107,14 @@ Business.KINDS = {
 		pay = 500,
 		xp = 60,
 		hourly = 15000,
-		stock = 30,
-		open = false,
+		stock = 20,
+		open = true,
 		place = "row",
-		items = {},
+		-- (One job a car: rub the dirt off, RINSE, hold DRY: client/BizWash. Its shortest honest
+		-- run and the extra seconds of whole tip that longer game needs.)
+		items = { { id = "wash", icon = "🫧", name = "Wash" } },
+		least = 7,
+		slack = 8,
 		most = 1,
 		icon = "🫧",
 		color = "#29b6f6",
@@ -209,23 +215,27 @@ end
 
 -- The least time an order of n items can be served in (a screen can't serve faster than this),
 -- less 8% for each KITCHEN level.
-function Business.least(n: number, kitchen: number): number
-	return (0.6 + 0.35 * n) * (1 - 0.08 * math.clamp(kitchen, 0, 5))
+-- (A kind with its own `least`: its mini-game's shortest honest run, as at the car wash.)
+function Business.least(n: number, kitchen: number, kind: any?): number
+	local base = if kind and kind.least then kind.least else 0.6 + 0.35 * n
+	return base * (1 - 0.08 * math.clamp(kitchen, 0, 5))
 end
 
 -- How much of the tip an order earns, served `took` seconds after it was given.
-function Business.tipShare(took: number, n: number, kitchen: number, right: boolean): number
+-- (A kind's `slack`: seconds more of the whole tip, for a longer mini-game.)
+function Business.tipShare(took: number, n: number, kitchen: number, right: boolean, kind: any?): number
 	if not right then
 		return 0
 	end
-	local over = took - Business.least(n, kitchen)
-	if over <= Business.TIP_FULL then
+	local slack = if kind and kind.slack then kind.slack else 0
+	local over = took - Business.least(n, kitchen, kind)
+	if over <= Business.TIP_FULL + slack then
 		return 1
 	end
-	if over >= Business.TIP_NONE then
+	if over >= Business.TIP_NONE + slack then
 		return 0
 	end
-	return 1 - (over - Business.TIP_FULL) / (Business.TIP_NONE - Business.TIP_FULL)
+	return 1 - (over - Business.TIP_FULL - slack) / (Business.TIP_NONE - Business.TIP_FULL)
 end
 
 -- One order's pay: coins (base pay, +10% a MENU level, plus the tip) and XP.

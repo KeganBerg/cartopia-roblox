@@ -44,6 +44,7 @@ end
 local Landscape = shared("Landscape")
 local Metro = shared("Metro")
 local RoadLook = shared("RoadLook")
+local AutoRow = shared("AutoRow")
 
 local MetroEdge = {}
 
@@ -553,6 +554,10 @@ function MetroEdge.lots(): { Lot }
 				if si == 1 and (math.abs(u) < MetroEdge.GAP + half + 20 or (not inner and math.abs(u) < MetroEdge.SHOPS_U + 90)) then
 					continue
 				end
+				-- Nor on Auto Row's lots (shared/AutoRow: the car businesses take the houses' place).
+				if si == 1 and not inner and AutoRow.at(u, v, half + 6) then
+					continue
+				end
 				-- Nor across a gate's street (the inner row stands between the city and the suburb street).
 				if inner and gateDist(u, v) < half + MetroEdge.WALK + 6 then
 					continue
@@ -610,6 +615,13 @@ end
 
 -- In a lot's paved part (a shop's forecourt, a house's driveway) at (u, v)?
 local function paved(u: number, v: number): boolean
+	-- Auto Row's lots, paved right out to the sidewalk.
+	for _, a in AutoRow.lots() do
+		local mu, mv = AutoRow.middle(a)
+		if math.abs(u - mu) <= a.along and v >= mv - a.deep and v <= mv + a.deep + AutoRow.SET_BACK - MetroEdge.WALK then
+			return true
+		end
+	end
 	for _, l in lotsNear(u, v) do
 		-- (a: along the street, b: out of the lot's front)
 		local du, dv = u - l.u, v - l.v

@@ -516,7 +516,7 @@ function Server.supply(self: Server, userId: number, kindId: any, step: any): (a
 	end
 	local run = self.runs[userId]
 	local now = self.mods.now()
-	local depot = BizSpots.depot()
+	local depot = BizSpots.depot(kind.id)
 	local drop = BizSpots.drop(kind.id, i)
 	if not depot or not drop then
 		return nil, "busy"
@@ -629,6 +629,10 @@ function Server.openAt(kind: string, i: number): (number?, number?, number)
 	end
 	if kind == "cart" then
 		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.CART_SELLER[1], BizSpots.CART_SELLER[2])
+		return x, z, Server.OPEN_REACH
+	end
+	if kind == "wash" then
+		local x, z = BizSpots.out(s.x, s.z, s.yaw, BizSpots.WASH_STAND[1], BizSpots.WASH_STAND[2])
 		return x, z, Server.OPEN_REACH
 	end
 	local x, z = BizSpots.out(s.x, s.z, s.yaw, 0, 15)
@@ -798,14 +802,14 @@ function Server.serve(self: Server, userId: number, picks: any, done: any): (any
 	local order = sh.order :: { string }
 	local now = self.mods.now()
 	local took = now - sh.orderAt
-	if took < Rules.least(#order, shop.kitchen) then
+	if took < Rules.least(#order, shop.kitchen, kind) then
 		return nil, "quick"
 	end
 	if not self.mods.ready(userId) then
 		return nil, "busy"
 	end
 	local right = Rules.matches(order, picks)
-	local share = Rules.tipShare(took, #order, shop.kitchen, right)
+	local share = Rules.tipShare(took, #order, shop.kitchen, right, kind)
 	-- (Off the grill's green: served, but no tip.)
 	if needsGrill(kind, order) and done ~= true then
 		share = 0
@@ -879,7 +883,7 @@ function Server.view(self: Server, userId: number): any
 	local run = self.runs[userId]
 	if run then
 		local i = self:spotOf(userId, run.kind)
-		local depot, drop = BizSpots.depot(), i and BizSpots.drop(run.kind, i)
+		local depot, drop = BizSpots.depot(run.kind), i and BizSpots.drop(run.kind, i)
 		out.run = { kind = run.kind, loaded = run.loaded ~= nil, depot = depot and depot.key, drop = drop and drop.key, spot = i }
 	end
 	local sh = self.shifts[userId]
