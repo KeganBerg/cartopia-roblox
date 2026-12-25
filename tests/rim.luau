@@ -77,12 +77,19 @@ return function(test)
 			if ox * mx + oz * mz < 0 then
 				ox, oz = -ox, -oz
 			end
+			-- (Where it crosses the Sundown Gap's canyon it stops at the canyon's floor: the canyon's own
+			-- walls carry on from its ends, along its sides; the canyon's walls stand in for the cliff.)
+			local nearRoad, _, kind = Landscape.road(mx, mz)
+			if kind == Landscape.SUNDOWN and nearRoad < Landscape.SUNDOWN_CANYON + 130 then
+				continue
+			end
 			local before = Landscape.sample(mx - ox * 6, mz - oz * 6).h
 			local after = Landscape.sample(mx + ox * 30, mz + oz * 30).h
 			assert(after - before > 40, `wall at {mx},{mz} isn't at a cliff ({before} -> {after})`)
 		end
-		-- One gap: where it stops by the -x/-z corner (Highvale, the highway, the outskirts' cliffs).
-		assert(gaps == 1, `{gaps} gaps in the rim's wall`)
+		-- Two gaps: where it stops by the -x/-z corner (Highvale, the highway, the outskirts' cliffs),
+		-- and across the Sundown Gap's canyon floor by the +x/+z corner.
+		assert(gaps == 2, `{gaps} gaps in the rim's wall`)
 	end)
 
 	test("rim: Meridian's suburbs end at a cliff right past their hidden wall", function()

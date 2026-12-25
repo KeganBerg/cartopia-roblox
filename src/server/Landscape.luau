@@ -19,6 +19,7 @@ local Land = require(Shared:WaitForChild("Landscape")) :: any
 local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
+local Desert = require(Shared:WaitForChild("Desert")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -27,19 +28,27 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
+-- (And the Sundown Badlands' past its +x/+z corner, shared/Desert.)
 local function sampleAt(x: number, z: number): any
-	if math.max(math.abs(x), math.abs(z)) > Land.REACH and Edge.near(x, z, 40) then
-		return Edge.sample(x, z)
+	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
+		if Edge.near(x, z, 40) then
+			return Edge.sample(x, z)
+		elseif Desert.near(x, z, 40) then
+			return Desert.sample(x, z)
+		end
 	end
 	return Land.sample(x, z)
 end
 local function insideAt(x: number, z: number): boolean
 	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
-	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3))
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z)
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
 	if Edge.inside(x, z) then
 		return Edge.material(x, z, s, slope, season)
+	end
+	if Desert.inside(x, z) then
+		return Desert.material(x, z, s, slope, season)
 	end
 	return Land.material(x, z, s, slope, season)
 end
@@ -76,6 +85,9 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Mud = Enum.Material.Mud,
+	Sandstone = Enum.Material.Sandstone,
+	Limestone = Enum.Material.Limestone,
+	Salt = Enum.Material.Salt,
 }
 
 -- The farmland's crops (LeafyGrass) through the year.
@@ -97,6 +109,11 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
+	-- The Sundown Badlands' red rock, pale hardpan and salt (shared/Desert; only there and on the
+	-- rim by the +x/+z corner). Keep tools/landfar/dump.luau in step.
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromHex(Desert.COLOURS.Sandstone))
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromHex(Desert.COLOURS.Limestone))
+	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromHex(Desert.COLOURS.Salt))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#f4f7fa"))
 	terrain:SetMaterialColor(Enum.Material.Glacier, Color3.fromHex("#b9e1f5"))
 	-- The frozen lake is Terrain Ice (Glacier's white grain read as snowy sand from the bridge, Kegan
@@ -313,7 +330,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
-					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand else Enum.Material.Rock
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
@@ -629,6 +646,36 @@ local function rimWall(parent: Instance)
 	m.Parent = parent
 end
 
+-- The Sundown Badlands' invisible walls (shared/Desert.walls): round the open desert at its cliffs'
+-- foot and along the Sundown Gap's canyon. Thin, standing on their line, never in anyone's way.
+local function desertWalls(parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = "DesertWall"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local THICK, LOW, HIGH = 6, -60, 900
+	for _, w in Desert.walls() do
+		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
+		local dx, dz = x1 - x0, z1 - z0
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 0.5 then
+			continue
+		end
+		local at = Vector3.new((x0 + x1) / 2, (LOW + HIGH) / 2, (z0 + z1) / 2)
+		local p = Instance.new("Part")
+		p.Name = "Desert"
+		p.Anchored = true
+		-- (A little longer than its stretch, so the joins close.)
+		p.Size = Vector3.new(THICK, HIGH - LOW, len + THICK)
+		p.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+		p.Transparency = 1
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = m
+	end
+	m.Parent = parent
+end
+
 -- Where players are (their characters, or a part they stream round), for the build order.
 local RESORT = 0.5 -- seconds between re-sorts of the chunks still to build
 local FOCUS_REACH = 2400 -- studs round a player that are built before the rest
@@ -710,6 +757,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	FishingDeck.buildBoard(folder)
 	FishingDeck.buildFrostfall(folder)
 	rimWall(folder)
+	desertWalls(folder)
 	oldRoad(folder, season)
 	task.spawn(function()
 		local started = os.clock()
@@ -763,6 +811,35 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 				end
 				ex += S
 			end
+		end
+		-- And the Sundown Badlands past the +x/+z corner (shared/Desert), after them.
+		do
+			local B = Desert.BOX
+			local xs, zs = {}, {}
+			for _, c in { { B.u0, B.v0 }, { B.u1, B.v0 }, { B.u0, B.v1 }, { B.u1, B.v1 } } do
+				local wx, wz = Desert.toWorld(c[1], c[2])
+				table.insert(xs, wx)
+				table.insert(zs, wz)
+			end
+			local S = CHUNK * V
+			local ex = math.floor(math.min(table.unpack(xs)) / S) * S
+			while ex < math.max(table.unpack(xs)) do
+				local ez = math.floor(math.min(table.unpack(zs)) / S) * S
+				while ez < math.max(table.unpack(zs)) do
+					-- (Not the world's own chunks, listed above.)
+					local mine = ex < lo or ex >= hi or ez < lo or ez >= hi
+					if mine and Desert.near(ex + S / 2, ez + S / 2, S) then
+						-- (Nearest the canyon's mouth first.)
+						local u, v = Desert.frame(ex + S / 2, ez + S / 2)
+						table.insert(chunks, { ex, ez, 1e9 + math.abs(u) + v })
+					end
+					ez += S
+				end
+				ex += S
+			end
+			table.sort(chunks, function(a, b)
+				return a[3] < b[3]
+			end)
 		end
 		-- The order above is for an empty server. Once players are in, the chunks nearest any of
 		-- them go first (re-sorted every RESORT seconds), so the land round a player fills in within

@@ -683,6 +683,57 @@ do
 	Landscape.OLD_CROSS = cross -- how far along it crosses the Country Loop
 end
 
+-- The Sundown Gap (2026-12-25, Kegan: the desert "beyond the farms opposite to meridian"): a road
+-- out of the Farm Loop's +x/+z corner, straight on along the diagonal, through a canyon it cuts in
+-- the rim (the rim stands back from every road, Landscape.sample: wider here, a canyon), out past
+-- the world's corner into the Sundown Badlands (shared/Desert), and on to Cactus Junction. Through
+-- the rim it swings in a lazy S, so the desert opens up only at the canyon's mouth. Past the world's
+-- edge shared/Desert levels its own ground to it (Landscape.road finds it out there too).
+Landscape.SUNDOWN = 2 -- Landscape.road's kind for the Sundown Gap road
+Landscape.SUNDOWN_CANYON = 42 -- the canyon's floor reaches this far each side of the road's middle
+local SUNDOWN_TOP = 5 -- the road's top out in the desert (shared/Desert.JUNCTION_Y)
+Landscape.SUNDOWN_END = 9700 -- it ends this far out along the diagonal (v, shared/Desert's frame)
+do
+	local farmLoop = ROADS[Landscape.FARM_ROAD]
+	local fend, fendD = farmLoop[1], math.huge
+	for _, q in farmLoop do
+		local d = math.abs(q[1] - q[2]) + math.abs(q[1] - 5271)
+		if q[1] > 0 and q[2] > 0 and d < fendD then
+			fend, fendD = q, d
+		end
+	end
+	-- m: how far out along the diagonal (x = z = m on it); c: across it, toward +x/-z.
+	local m0 = fend[1]
+	local m1 = Landscape.SUNDOWN_END * R2
+	local S0, S1 = 5560, Landscape.REACH -- the S: one full swing, back on the diagonal at the corner
+	local pts: { { number } } = {}
+	local n = math.ceil((m1 - m0) * math.sqrt(2) / STEP)
+	for k = 0, n do
+		local m = lerp(m0, m1, k / n)
+		local c = 0
+		if m > S0 and m < S1 then
+			local t = (m - S0) / (S1 - S0)
+			-- (Eased in and out, so it leaves and rejoins the diagonal without a kink.)
+			c = 58 * math.sin(2 * math.pi * t) * math.sin(math.pi * t)
+		end
+		table.insert(pts, { m + c * R2, m - c * R2, 0 })
+	end
+	pts[1] = { fend[1], fend[2], fend[3] }
+	-- Its top: the Farm Loop's, easing down to the desert's level by the canyon's mouth.
+	local mA, mB = 5700, 6450
+	for _, p in pts do
+		local m = (p[1] + p[2]) / 2
+		local f = math.clamp((m - mA) / (mB - mA), 0, 1)
+		local lead = lerp(fend[3], 12, math.clamp((m - m0) / (mA - m0), 0, 1))
+		p[3] = lerp(lead, SUNDOWN_TOP, (1 - math.cos(math.pi * f)) / 2)
+	end
+	Landscape.SUNDOWN_ROAD = pts
+end
+-- How far along the edges (x, z) is from the +x/+z corner (as cornerAlong, from the other corner).
+function Landscape.sundownAlong(x: number, z: number): number
+	return math.max(Landscape.REACH - x, Landscape.REACH - z)
+end
+
 -- How far (x, z) is outside downtown's square (0 inside).
 function Landscape.cityDistance(x: number, z: number): number
 	local dx = math.max(0, Landscape.CITY_LO - x, x - Landscape.CITY_HI)
@@ -721,9 +772,11 @@ for _, road in ROADS do
 	bucket(road, 0)
 end
 bucket(Landscape.OLD_ROAD, Landscape.OLD)
+bucket(Landscape.SUNDOWN_ROAD, Landscape.SUNDOWN)
 
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
--- which kind of road (Landscape.OLD for the Old Meridian Road, else 0).
+-- which kind of road (Landscape.OLD for the Old Meridian Road, Landscape.SUNDOWN for the Sundown
+-- Gap road, else 0).
 function Landscape.road(x: number, z: number): (number, number?, number)
 	local list = buckets[key(math.floor(x / CELL), math.floor(z / CELL))]
 	if not list then
@@ -843,6 +896,12 @@ local RIM_FROM, RIM_IN = 330, 480
 local RIM_NARROW, RIM_WIDE = 1000, 2100
 local LOBE_FROM, LOBE_END = 1040, 1240
 Landscape.LOBE_END = LOBE_END
+-- Along the two edges that meet at the +x/+z corner, from the corner: the Sundown Badlands' high
+-- ground lies past the rim up to about DESERT_END (shared/Desert), and its rock is red sandstone
+-- out to DESERT_RED.
+local DESERT_FROM, DESERT_END = 2700, 3100
+Landscape.DESERT_END = DESERT_END
+local DESERT_RED = 3300
 
 -- How far (x, z) lies in from the world's edge, with the corners rounded.
 function Landscape.rimDepth(x: number, z: number): number
@@ -866,7 +925,14 @@ Landscape.cornerAlong = cornerAlong
 -- and how much it falls back to the edge behind its peaks (none where the outskirts lie past it).
 local function rimShape(x: number, z: number): (number, number, number)
 	local s = cornerAlong(x, z)
-	return smooth(RIM_FROM, RIM_IN, s), lerp(0.11, 1, smooth(RIM_NARROW, RIM_WIDE, s)), smooth(LOBE_FROM, LOBE_END, s)
+	-- (Nor by the +x/+z corner, where the Sundown Badlands' high ground lies past it, shared/Desert.)
+	local desert = smooth(DESERT_FROM, DESERT_END, Landscape.sundownAlong(x, z))
+	return smooth(RIM_FROM, RIM_IN, s), lerp(0.11, 1, smooth(RIM_NARROW, RIM_WIDE, s)), smooth(LOBE_FROM, LOBE_END, s) * desert
+end
+-- How red the rim's rock is at (x, z): 1 by the +x/+z corner (the desert's sandstone), 0 from
+-- DESERT_RED along the edges on.
+function Landscape.rimRed(x: number, z: number): number
+	return 1 - smooth(DESERT_RED - 1700, DESERT_RED, Landscape.sundownAlong(x, z) + 160 * (fbm(x / 260, z / 260, 420, 2) - 0.5))
 end
 
 -- How far in from the edge the cliff's foot is at (x, z) (0 where there's no rim).
@@ -967,10 +1033,66 @@ function Landscape.rimWall(): { { number } }
 		end
 	end
 	table.insert(pts, pts[1])
+	-- (Open across the Sundown Gap's canyon floor: Landscape.sundownWalls run on along its sides.)
+	local function open(x: number, z: number): boolean
+		local d, _, kind = Landscape.road(x, z)
+		return kind == Landscape.SUNDOWN and d < Landscape.SUNDOWN_CANYON
+	end
 	for k = 1, #pts - 1 do
 		local a, b = pts[k], pts[k + 1]
 		if a[3] == 1 and b[3] == 1 then
-			table.insert(out, { a[1], a[2], b[1], b[2] })
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local near, _, kind = Landscape.road(a[1], a[2])
+			if kind ~= Landscape.SUNDOWN or near > SEG * 3 then
+				table.insert(out, { a[1], a[2], b[1], b[2] })
+				continue
+			end
+			-- Near it: in short steps, leaving out those over the canyon's floor.
+			local steps = math.ceil(math.sqrt(dx * dx + dz * dz) / 2)
+			local from: number? = nil
+			for q = 0, steps do
+				local t0, t1 = q / steps, math.min(1, (q + 1) / steps)
+				local shut = q < steps and not open(a[1] + dx * (t0 + t1) / 2, a[2] + dz * (t0 + t1) / 2)
+				if shut and not from then
+					from = t0
+				elseif not shut and from then
+					table.insert(out, { a[1] + dx * from, a[2] + dz * from, a[1] + dx * t0, a[2] + dz * t0 })
+					from = nil
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- The hidden walls along the Sundown Gap's canyon, as segments { x0, z0, x1, z1 } (server/Landscape
+-- builds them): each side of the road, Landscape.SUNDOWN_CANYON out from its middle, from where the
+-- rim's rock starts (the rim's wall, Landscape.rimWall, meets them there) to toV out along the
+-- diagonal (shared/Desert's frame), where the desert's own wall takes over.
+function Landscape.sundownWalls(toV: number): { { number } }
+	local out: { { number } } = {}
+	local pts = Landscape.SUNDOWN_ROAD
+	local W = Landscape.SUNDOWN_CANYON
+	for _, side in { -1, 1 } do
+		local last: { number }? = nil
+		for i = 1, #pts - 1, 3 do
+			local a, b = pts[i], pts[math.min(i + 3, #pts)]
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local len = math.sqrt(dx * dx + dz * dz)
+			local nx, nz = -dz / len * side, dx / len * side
+			local x, z = a[1] + nx * W, a[2] + nz * W
+			local v = (x + z) * R2
+			-- (From the rim's cliff on: where its rock is, before the cut.)
+			local inRim = math.max(x, z) > Landscape.REACH - Landscape.RIM and Landscape.rimDepth(x, z) < Landscape.rimCliff(x, z) + 2
+			if v > toV then
+				break
+			end
+			if (inRim or math.max(x, z) > Landscape.REACH - 300) then
+				if last then
+					table.insert(out, { last[1], last[2], x, z })
+				end
+				last = { x, z }
+			end
 		end
 	end
 	return out
@@ -1183,7 +1305,11 @@ function Landscape.sample(x: number, z: number): Sample
 	-- off the roads' verges and the farms' yards; its cliffs stand far from both).
 	local r = if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then Landscape.rim(x, z) else 0
 	if r > 0 then
-		r *= smooth(Landscape.SHOULDER + 6, Landscape.SHOULDER + 80, d) * smooth(8, 60, yd)
+		-- (The Sundown Gap road's a canyon: a wider floor, its walls rising further out.)
+		local canyon = kind == Landscape.SUNDOWN
+		local c0 = if canyon then Landscape.SUNDOWN_CANYON - 12 else Landscape.SHOULDER + 6
+		local c1 = if canyon then Landscape.SUNDOWN_CANYON + 110 else Landscape.SHOULDER + 80
+		r *= smooth(c0, c1, d) * smooth(8, 60, yd)
 		local top = EDGE_Y + r
 		-- (A soft maximum, so the scree's foot runs into the rolls without a crease.)
 		local k = 6
@@ -1521,6 +1647,20 @@ function Landscape.field(x: number, z: number, season: string?): string
 	return if winter then "Snow" elseif stripe then "LeafyGrass" else "Ground"
 end
 
+-- Red rock (the Sundown Badlands' cliffs, and the rim by the +x/+z corner) at height y, with the
+-- ground's slope there: bands of red Sandstone and pale Limestone in the sheer faces, Sandstone on
+-- the steeper tops, Sand on the gentle slopes and scree. (shared/Desert uses it for its own cliffs.)
+function Landscape.redRock(x: number, y: number, z: number, slope: number): string
+	if slope > 1.1 then
+		local band = math.floor((y + 10 * fbm(x / 140, z / 140, 421, 2)) / 18) % 4
+		return if band == 1 then "Limestone" else "Sandstone"
+	end
+	if slope > 0.55 then
+		return "Sandstone"
+	end
+	return if fbm(x / 50, z / 50, 422, 2) > 0.62 then "Sandstone" else "Sand"
+end
+
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
 -- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
@@ -1572,6 +1712,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	if rim > 1.5 then
 		local winter = season == "winter"
 		local lift = s.h - EDGE_Y
+		-- (Where the grey rock gives way to it, the two mix in patches and bands over hundreds of
+		-- studs: no seam down the cliffs.)
+		local red = Landscape.rimRed(x, z)
+		if red >= 1 or (red > 0 and fbm(x / 60 + s.h / 45, z / 60, 423, 3) < red * 1.1 - 0.05) then
+			-- By the +x/+z corner, the desert's rock (shared/Desert.rock): red sandstone in bands, pale
+			-- sand on its scree, no snow.
+			return Landscape.redRock(x, s.h, z, slope)
+		end
 		if slope > 1.1 then
 			-- Bands of slate in the rock, a little wavy.
 			local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
