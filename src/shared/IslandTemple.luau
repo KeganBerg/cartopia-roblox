@@ -652,6 +652,19 @@ local function cavePieces(): Out
 	words.text, words.tc, words.ts, words.font = Temple.CARVING, "#f4d48a", "#2a2420", "LuckiestGuy"
 	words.ry = yaw + math.pi -- (its front toward the cave: +v)
 	-- The smugglers' things: the table with the torn map, crates, barrels, a rowboat, rope, lanterns.
+	-- Glow mushrooms in clumps on mossy pads along the walls.
+	for k = 0, 3 do
+		local sd = if k == 1 or k == 2 then 1 else -1 -- (the rowboat lies on the +u side at the far end)
+		local v = -C.len + 4 + k * 6.5
+		local u = sd * (C.half - 5.6 + hash(k, 130) * 0.3)
+		cb("ShroomPad", "Block", u, y0 + 0.04, v, 1.6, 0.08, 2.2, MOSS, "Grass", { lod = "fine", ry = hash(k, 133) - 0.5 })
+		for j = 0, 3 do
+			local mu, mv = u + (hash(k * 4 + j, 131) - 0.5) * 0.8, v + (j - 1.5) * 0.5
+			local st = 0.3 + hash(k * 4 + j, 132) * 0.5
+			cb("ShroomStem", "Cylinder", mu, y0 + 0.06 + st / 2, mv, st, 0.16, 0.16, "#e8e1cf", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+			cb("ShroomCap", "Egg", mu, y0 + 0.06 + st + 0.06, mv, 0.55, 0.22, 0.55, "#5fe0d0", "Neon", { lod = "fine" })
+		end
+	end
 	local tu, tv = -5.5, -5
 	cb("MapTable", "Block", tu, y0 + 2.7, tv, 4.6, 0.3, 3, "#6b4a2b", "WoodPlanks", { solid = true })
 	for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
@@ -793,6 +806,59 @@ local function altarPieces(): Out
 		ab("BrazierBowl", "Cylinder", e * 7, y + 3.2, -1.5, 0.6, 2, 2, "#3a3532", "Metal", { rz = HALF_PI })
 		ab("BrazierFire", "Ball", e * 7, y + 3.7, -1.5, 1.4, 1.2, 1.4, "#ff9a2f", "Neon", { light = { range = 16, brightness = 2, colour = "#ff9a2f" }, fire = true })
 	end
+	-- Detail: paving on its top, carved panels along the dais' front, mouldings round each pedestal,
+	-- the sun's face, a fluted stand, offerings (fruit, candles), vines, tiki torches round the terrace.
+	ab("AltarPaving", "Block", 0, y + 2.18, -0.8, 13.4, 0.16, 7.4, STONE[1], "Slate")
+	for _, pu in { -6.2, -4.4, 4.4, 6.2 } do
+		ab("DaisPanel", "Block", pu, y + 0.4, 4.55, 1.3, 1, 0.12, STONE[4], "Slate", { lod = "fine" })
+		ab("DaisPanelSun", "Cylinder", pu, y + 0.45, 4.63, 0.06, 0.5, 0.5, GOLD, "Metal", { lod = "fine", ry = HALF_PI })
+	end
+	for k = 1, 4 do
+		local u = -4.5 + (k - 1) * 3
+		ab("PedestalFoot", "Block", u, y + 2.26 + 0.2, -1.4, 2, 0.4, 2, STONE[3], "Slate")
+		ab("PedestalBand", "Block", u, y + 2.1 + 1.75, -1.4, 1.75, 0.22, 1.75, STONE[4], "Slate", { lod = "fine" })
+		-- (Carved rays on its face, round the glyph square.)
+		for _, rr in { -0.6, 0.6 } do
+			local p = ab("PedestalRay", "Block", u + rr, y + 2.1 + 1.1, -0.58, 0.12, 0.7, 0.08, STONE[2], "Slate", { lod = "fine" })
+			p.rz = rr * 0.6
+		end
+	end
+	ab("SunDiscStandBase", "Block", 0, y + 2.1 + 0.25 + 0.16, -3.4, 2.6, 0.5, 1.5, STONE[3], "Slate")
+	ab("SunDiscStandCap", "Block", 0, y + 2.1 + 3.25, -3.4, 2.5, 0.4, 1.4, STONE[3], "Slate")
+	for _, fu in { -0.55, 0, 0.55 } do
+		ab("SunDiscFlute", "Block", fu, y + 2.1 + 1.7, -2.88, 0.18, 2.6, 0.06, STONE[2], "Slate", { lod = "fine" })
+	end
+	for _, e in { -1, 1 } do
+		ab("SunEye", "Block", e * 0.6, dy + 0.35, -2.86, 0.5, 0.22, 0.1, GOLD, "Metal", { lod = "near" })
+	end
+	ab("SunMouth", "Block", 0, dy - 0.55, -2.86, 1, 0.16, 0.1, GOLD, "Metal", { lod = "near" })
+	for k = 0, 15 do
+		local a = k / 16 * math.pi * 2
+		ab("SunStud", "Ball", math.sin(a) * 2.45, dy + math.cos(a) * 2.45, -3.0, 0.3, 0.3, 0.3, GOLD_D, "Metal", { lod = "fine" })
+	end
+	for _, e in { -1, 1 } do
+		-- A bowl of fruit and a cluster of candles at each front corner of the dais top.
+		local fu = e * 5.6
+		ab("OfferingBowl", "Cylinder", fu, y + 2.42, 1.9, 0.3, 1.3, 1.3, "#7a4a22", "Wood", { rz = HALF_PI })
+		for j, fc in { "#f2a93b", "#d9452b", "#f6d743" } do
+			ab("OfferingFruit", "Ball", fu + (j - 2) * 0.32, y + 2.72 + (if j == 2 then 0.12 else 0), 1.9 + (j - 2) * 0.1, 0.42, 0.42, 0.42, fc, "SmoothPlastic", { lod = "fine" })
+		end
+		for j = 0, 2 do
+			local cu, cv = fu - e * (1.1 + j * 0.35), 2.4 - j * 0.3
+			local ch = 0.5 + j * 0.2
+			ab("Candle", "Cylinder", cu, y + 2.26 + ch / 2, cv, ch, 0.22, 0.22, "#f4ead0", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+			ab("CandleFlame", "Ball", cu, y + 2.26 + ch + 0.09, cv, 0.14, 0.22, 0.14, "#ffcf6e", "Neon", { lod = "fine" })
+		end
+		-- Vines up the dais corners.
+		for j = 0, 2 do
+			local p = ab("AltarVine", "Wedge", e * (7.35 - j * 0.05), y + 0.1 + j * 0.55, 4.1 - j * 0.9, 0.12, 0.7, 0.9, MOSS, "Grass", { lod = "fine" })
+			p.rx = 0.3 * j
+		end
+	end
+	for _, c4 in { { -9, -3 }, { 9, -3 }, { -11.5, 1 }, { 9, 5.5 } } do
+		local tx, tz = at(c4[1], c4[2])
+		Kit.torch(out, tx - ox, y, tz - oz)
+	end
 	-- A sign (the game's style): the altar's name.
 	local sx, sz = at(-9.5, 4.5)
 	local sign = wbox(out, ox, oz, "AltarSign", "Block", sx, y + 3.2, sz, 4.6, 1.6, 0.3, "#5e3b1d", "Wood", { lod = "near", ry = A.yaw })
@@ -859,6 +925,12 @@ local function doorPieces(): Out
 	end
 	db("ShrineTier", "Block", 0, g + 6.5, -2.8, 13, 3, 10, STONE[1], "Cobblestone", { solid = true })
 	db("ShrineTier", "Block", 0, g + 9.2, -3.6, 9.5, 2.4, 8, STONE[3], "Cobblestone", { solid = true })
+	-- (A frieze of carved step-frets across the upper tier's front.)
+	for k = -2, 2 do
+		db("TierGlyph", "Block", k * 1.75, g + 9.2, 0.46, 1.2, 1.2, 0.12, STONE[4], "Slate", { lod = "near" })
+		db("TierGlyphStep", "Block", k * 1.75 - 0.15, g + 9.05, 0.54, 0.5, 0.5, 0.06, STONE[2], "Slate", { lod = "fine" })
+		db("TierGlyphDot", "Block", k * 1.75 + 0.3, g + 9.45, 0.54, 0.22, 0.22, 0.06, GOLD, "Metal", { lod = "fine" })
+	end
 	db("ShrineCap", "Block", 0, g + 11, -4, 6, 1.2, 6, STONE[4], "Slate", { solid = true })
 	-- The doorway: a dark round arch in its front, a gold rim.
 	db("DoorDark", "Cylinder", 0, g + 3.6, 4.2, 0.2, 6, 6, "#120c08", "Slate", { ry = HALF_PI })
@@ -876,6 +948,31 @@ local function doorPieces(): Out
 	-- tread 0.9 above the last, as deep as the slope allows, sunk into the ground under it.
 	local V = Island.VOLCANO
 	db("Threshold", "Block", 0, g - 1.4, 4.4, 8, 2.8, 1.2, STONE[3], "Cobblestone", { solid = true })
+	-- Moss and vines down its tiers, and a sun-headed guardian either side of the door.
+	for k, vu in { -4.5, -1.5, 1.5, 4.5 } do
+		-- (Thin strands between the sun discs, each a few stems with a leaf or two.)
+		local len = 1.2 + hash(k, 122) * 0.5
+		db("ShrineVine", "Block", vu, g + 8 - len / 2, 2.2, 0.14, len, 0.1, MOSS, "Grass", { lod = "fine" })
+		for j = 1, 1 do
+			local p = db("ShrineLeaf", "Block", vu, g + 7.75, 2.18, 0.3, 0.2, 0.06, "#5f9640", "Grass", { lod = "fine" })
+			p.rz = (j - 1.5) * 1.2
+		end
+	end
+	for _, e in { -1, 1 } do
+		db("ShrineMoss", "Block", e * 4.5, g + 8.31, 1.9, 3 + hash(e + 3, 126) * 2, 0.12, 0.6, MOSS, "Grass", { lod = "fine" })
+		local gu = e * 9.6
+		db("GuardBase", "Block", gu, g + 0.6, 5.2, 2.4, 1.2, 2.4, STONE[4], "Slate", { solid = true })
+		db("GuardBody", "Block", gu, g + 2.6, 5.2, 1.6, 2.8, 1.3, STONE[3], "Slate", { solid = true })
+		db("GuardArms", "Block", gu, g + 3.1, 5.55, 1.9, 0.5, 0.7, STONE[2], "Slate")
+		db("GuardHead", "Cylinder", gu, g + 4.9, 5.2, 0.9, 1.7, 1.7, STONE[3], "Slate", { ry = HALF_PI })
+		db("GuardFace", "Cylinder", gu, g + 4.9, 5.7, 0.1, 1.1, 1.1, GOLD, "Metal", { ry = HALF_PI, lod = "near" })
+		db("GuardEyes", "Block", gu, g + 5.05, 5.76, 0.7, 0.16, 0.06, "#ff7a2f", "Neon", { lod = "near" })
+		for r = 0, 6 do
+			local a = -1.2 + r * 0.4
+			local p = db("GuardRay", "Wedge", gu + math.sin(a) * 1.05, g + 4.9 + math.cos(a) * 1.05, 5.2, 0.3, 0.55, 0.3, GOLD_D, "Metal", { lod = "near" })
+			p.rz = -a
+		end
+	end
 	-- The stairway up to the terrace (the ground's trench under it, shared/Island.TEMPLE_DOOR): each
 	-- tread a step up from the last, its back edge just over the trench's floor.
 	local TD = Island.TEMPLE_DOOR
@@ -896,6 +993,11 @@ local function doorPieces(): Out
 		wbox(out, ox, oz, "ShrineStep", "Block", x, top - 1.8, z, 6, 3.6, RUN + 0.02, STONE[k % #STONE + 1], "Slate", { lod = "both", solid = true, ry = D.yaw })
 		local nx, nz = V.x + D.dx * (r0 + 0.12), V.z + D.dz * (r0 + 0.12)
 		wbox(out, ox, oz, "ShrineStepNose", "Block", nx, top - 0.06, nz, 6.1, 0.16, 0.3, STONE[4], "Slate", { lod = "near", ry = D.yaw })
+		-- (Low cheek walls either side, each block a step's length.)
+		for _, e in { -1, 1 } do
+			local cx, cz = x - D.dz * e * 3.4, z + D.dx * e * 3.4
+			wbox(out, ox, oz, "StairCheek", "Block", cx, top - 1.2, cz, 0.8, 3.2, RUN + 0.04, STONE[(k + 2) % #STONE + 1], "Slate", { lod = "near", solid = true, ry = D.yaw })
+		end
 	end
 	return out
 end
@@ -1052,6 +1154,30 @@ local function vaultPieces(): Out
 	-- Floor, walls, roof (gold-veined stone).
 	vb("VaultFloor", "Block", 0, y0 - 1, 0.3, W.half * 2 + 4, 2, W.len * 2 + 3.4, "#6b5a3c", "Marble", { solid = true })
 	vb("VaultRug", "Block", 0, y0 + 0.02, -2, 6, 0.04, W.len * 2 - 6, "#9c2a1a", "Fabric")
+	vb("VaultRugEdge", "Block", 0, y0 + 0.012, -2, 6.6, 0.024, W.len * 2 - 5.4, "#e0a92a", "Fabric", { lod = "fine" })
+	-- A gold border inlaid round the floor, and squares of it in a grid.
+	for _, e in { -1, 1 } do
+		vb("FloorInlay", "Block", e * (W.half - 2.2), y0 + 0.015, 0, 0.3, 0.03, W.len * 2 - 2, GOLD_D, "Metal", { lod = "fine" })
+		vb("FloorInlay", "Block", 0, y0 + 0.015, e * (W.len - 1.2), W.half * 2 - 4.4, 0.03, 0.3, GOLD_D, "Metal", { lod = "fine" })
+	end
+	-- Torches in sconces on the side walls, between the pillars.
+	for _, e in { -1, 1 } do
+		for k = 0, 2 do
+			local tv = -W.len + 8 + k * 8
+			vb("Sconce", "Block", e * (W.half - 0.35), y0 + 7.5, tv, 0.7, 1.2, 1, GOLD_D, "Metal")
+			vb("SconceCup", "Cylinder", e * (W.half - 0.8), y0 + 8.2, tv, 0.6, 0.9, 0.9, "#3a3532", "Metal", { rz = HALF_PI })
+			vb("SconceFire", "Ball", e * (W.half - 0.8), y0 + 8.75, tv, 0.7, 0.9, 0.7, "#ff9a2f", "Neon", { light = if k == 1 then { range = 18, brightness = 1.4, colour = "#ffb04a" } else nil, fire = k == 1 })
+		end
+	end
+	-- Treasure chests either side of the car, lids open, gold and gems inside.
+	for _, e in { -1, 1 } do
+		local cu, cv = e * 8.6, -3
+		vb("TreasureChest", "Block", cu, y0 + 0.75, cv, 2.6, 1.5, 1.7, "#6b3f1f", "WoodPlanks", { solid = true })
+		vb("TreasureBand", "Block", cu, y0 + 0.75, cv, 2.7, 0.25, 1.8, GOLD_D, "Metal")
+		vb("TreasureGold", "Egg", cu, y0 + 1.55, cv, 2.3, 0.6, 1.4, "#ffd84a", "Metal")
+		vb("TreasureGem", "Ball", cu - 0.5, y0 + 1.8, cv + 0.2, 0.4, 0.4, 0.4, if e < 0 then "#ff3b5c" else "#3bd1ff", "Neon", { lod = "fine" })
+		vb("TreasureLid", "Block", cu, y0 + 2.25, cv + 0.7, 2.6, 1.5, 0.3, "#7a4a22", "WoodPlanks")
+	end
 	for _, e in { -1, 1 } do
 		vb("VaultWall", "Block", e * (W.half + 1), y0 + H / 2, 0, 2, H + 2, W.len * 2 + 4, STONE[2], "Cobblestone", { solid = true })
 		for k = 0, 3 do
@@ -1085,6 +1211,15 @@ local function vaultPieces(): Out
 		vb("IdolBody", "Block", u, y0 + 4.5, W.len - 2.5, 2.2, 5, 1.8, GOLD, "Metal", { solid = true })
 		vb("IdolHead", "Block", u, y0 + 8, W.len - 2.5, 2.6, 2.2, 2, GOLD, "Metal")
 		vb("IdolEyes", "Block", u, y0 + 8.2, W.len - 3.52, 1.6, 0.35, 0.05, "#ff7a2f", "Neon")
+		vb("IdolMouth", "Block", u, y0 + 7.4, W.len - 3.52, 1.2, 0.25, 0.05, "#5a3a10", "Metal")
+		vb("IdolBelt", "Block", u, y0 + 3.4, W.len - 2.5, 2.4, 0.5, 2, GOLD_D, "Metal")
+		vb("IdolChest", "Cylinder", u, y0 + 5.6, W.len - 3.42, 0.1, 1.2, 1.2, "#ffd84a", "Neon", { ry = HALF_PI })
+		for _, s2 in { -1, 1 } do
+			vb("IdolArm", "Block", u + s2 * 1.45, y0 + 4.8, W.len - 2.7, 0.7, 3.4, 0.8, GOLD, "Metal")
+			vb("IdolHand", "Block", u + s2 * 1.45, y0 + 3.0, W.len - 3.0, 0.8, 0.6, 0.9, GOLD_D, "Metal")
+			vb("IdolEar", "Block", u + s2 * 1.4, y0 + 8.1, W.len - 2.5, 0.3, 1.1, 0.6, GOLD_D, "Metal")
+		end
+		vb("IdolBaseTrim", "Block", u, y0 + 2.05, W.len - 2.5, 3.3, 0.3, 3.3, GOLD_D, "Metal")
 		for k = 0, 4 do
 			local p = vb("IdolRay", "Wedge", u + (k - 2) * 0.6, y0 + 9.4 + (2 - math.abs(k - 2)) * 0.1, W.len - 2.5, 0.4, 1.1, 0.4, GOLD, "Metal")
 			p.rz = (k - 2) * -0.35
