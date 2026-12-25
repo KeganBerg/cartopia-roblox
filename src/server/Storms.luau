@@ -35,6 +35,11 @@ Server.REMOTE = "Storm" -- RemoteFunction: (op, ...) -> result
 Server.EVENT = "StormNews" -- RemoteEvent server -> client: a probe's result
 Server.GAP = 0.8 -- seconds between two probes or photos by one player
 Server.PODS = "StormPods" -- the folder of everyone's probe pods (workspace)
+-- The Closest Probe board's stores (OrderedDataStore "<BOARD>_<week>": tenths of a stud, lowest
+-- first; DataStore BOARD_INFO: "<week>_<id>" = { n = name, d, ef }).
+Server.BOARD = "ClosestProbe"
+Server.BOARD_INFO = "ClosestProbeInfo_v1"
+Server.BOARD_FRESH = 60
 
 export type Mods = {
 	now: () -> number, -- server time (workspace:GetServerTimeNow())
@@ -52,7 +57,22 @@ export type Mods = {
 	-- A pod set down (id, where, whose, which storm), and how it went ("hit" | "direct" | "miss").
 	pod: ((id: number, at: Vector3, userId: number, storm: number) -> ())?,
 	podDone: ((id: number, result: string) -> ())?,
+	-- Milestones: a title into the events' list, an aura (and whether they have it: nil, not known
+	-- yet), a car into their garage (true once they own it).
+	title: ((userId: number, title: string) -> ())?,
+	aura: ((userId: number, id: string) -> boolean)?,
+	hasAura: ((userId: number, id: string) -> boolean?)?,
+	car: ((userId: number, id: string) -> boolean)?,
+	-- The Closest Probe board: this week's key, a player's name, and (Roblox) the stores behind it.
+	week: (() -> string)?,
+	name: ((userId: number) -> string)?,
+	brag: ((week: string, userId: number, row: BoardRow) -> ())?,
+	top: ((week: string, n: number) -> { BoardRow }?)?,
 }
+
+-- A row of the Closest Probe board: who, how close the funnel's middle passed their probe (studs,
+-- tenths), and the storm's rating.
+export type BoardRow = { id: number, name: string, d: number, ef: number }
 
 export type Server = typeof(setmetatable(
 	{} :: {
@@ -61,12 +81,13 @@ export type Server = typeof(setmetatable(
 		last: { [number]: number },
 		ring: { [number]: number },
 		pods: number,
+		close: { week: string, rows: { [number]: BoardRow } },
 	},
 	Server
 ))
 
 function Server.new(mods: Mods): Server
-	return setmetatable({ mods = mods, recs = {}, last = {}, ring = {}, pods = 0 }, Server)
+	return setmetatable({ mods = mods, recs = {}, last = {}, ring = {}, pods = 0, close = { week = "", rows = {} } }, Server)
 end
 
 local function keyOf(userId: number): string
@@ -97,13 +118,19 @@ end
 
 -- Moves the record on with fn (given a fresh copy of the stored one, moved onto storm i): fn
 -- returns false to change nothing. True once it's saved.
-local function change(self: Server, userId: number, i: number, fn: (r: any) -> boolean): (boolean, any)
-	local done, out = false, nil
+-- Any milestone the change reaches is marked in the same save (won: their indexes in MILESTONES),
+-- so none is given twice; award() hands them over.
+local function change(self: Server, userId: number, i: number, fn: (r: any) -> boolean): (boolean, any, { number })
+	local done, out, won = false, nil, {}
 	local ok = self.mods.update(keyOf(userId), function(old: any): any
 		local r = Rules.onStorm(Rules.clean(old), i)
 		if not fn(r) then
 			done = false
 			return nil
+		end
+		won = Rules.due(r)
+		for _, k in won do
+			r.ms = bit32.bor(r.ms, Rules.MILESTONES[k].bit)
 		end
 		done, out = true, r
 		return r
@@ -113,9 +140,117 @@ local function change(self: Server, userId: number, i: number, fn: (r: any) -> b
 		if self.mods.changed then
 			self.mods.changed(userId)
 		end
-		return true, out
+		return true, out, won
 	end
-	return false, nil
+	return false, nil, {}
+end
+
+-- Gives what milestones won (indexes in MILESTONES): their gems, titles, aura and car, and a card
+-- for each.
+local function award(self: Server, userId: number, won: { number })
+	if #won == 0 then
+		return
+	end
+	local gems = 0
+	for _, k in won do
+		gems += Rules.MILESTONES[k].gems
+	end
+	if gems > 0 then
+		self.mods.pay(userId, 0, 0, gems)
+	end
+	for _, k in won do
+		local m = Rules.MILESTONES[k]
+		if m.title and self.mods.title then
+			pcall(self.mods.title, userId, m.title)
+		end
+		if m.aura and self.mods.aura then
+			pcall(self.mods.aura, userId, m.aura)
+		end
+		if m.car and self.mods.car then
+			pcall(self.mods.car, userId, m.car)
+		end
+		if self.mods.tell then
+			self.mods.tell(userId, { kind = "milestone", key = m.key })
+		end
+	end
+end
+Server._award = award
+
+-- Hands over what milestones already marked in the record didn't manage to give (a title before
+-- the events loaded, an aura, the Doppler before a publish put it in the game data). Safe to call
+-- again: has(title) says whether they have a title.
+function Server.catchup(self: Server, userId: number, has: (title: string) -> boolean)
+	local rec = self.recs[userId]
+	if not rec then
+		return
+	end
+	for _, m in Rules.MILESTONES do
+		if bit32.band(rec.ms, m.bit) == 0 then
+			continue
+		end
+		if m.title and self.mods.title and not has(m.title) then
+			pcall(self.mods.title, userId, m.title)
+		end
+		if m.aura and self.mods.aura and self.mods.hasAura and self.mods.hasAura(userId, m.aura) == false then
+			pcall(self.mods.aura, userId, m.aura)
+		end
+		if m.car and self.mods.car then
+			pcall(self.mods.car, userId, m.car)
+		end
+	end
+end
+
+-- ---- The Closest Probe board (bragging only) ------------------------------------------------------
+
+local function weekOf(self: Server): string
+	return if self.mods.week then self.mods.week() else "always"
+end
+
+-- A probe hit d studs from the funnel's middle: their closest this week goes on the board.
+function Server.brag(self: Server, userId: number, d: number, ef: number)
+	local week = weekOf(self)
+	if self.close.week ~= week then
+		self.close = { week = week, rows = {} }
+	end
+	local tenths = math.floor(d * 10 + 0.5) / 10
+	local old = self.close.rows[userId]
+	if old and old.d <= tenths then
+		return
+	end
+	local row: BoardRow = { id = userId, name = if self.mods.name then self.mods.name(userId) else `Player {userId}`, d = tenths, ef = ef }
+	self.close.rows[userId] = row
+	if self.mods.brag then
+		self.mods.brag(week, userId, row)
+	end
+end
+
+-- This week's closest probe hits, closest first (Rules.BOARD_TOP rows at most).
+function Server.closest(self: Server): { BoardRow }
+	local week = weekOf(self)
+	local n = Rules.BOARD_TOP
+	if self.mods.top then
+		local rows = self.mods.top(week, n)
+		if rows then
+			return rows
+		end
+	end
+	local list = {}
+	if self.close.week == week then
+		for _, r in self.close.rows do
+			table.insert(list, r)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		return a.id < b.id
+	end)
+	local out = {}
+	for i = 1, math.min(n, #list) do
+		out[i] = list[i]
+	end
+	return out
 end
 
 local function tooSoon(self: Server, userId: number): boolean
@@ -200,7 +335,7 @@ function Server.probe(self: Server, userId: number): (any, string?)
 		if not self.recs[userId] then
 			return
 		end
-		local paid = change(self, userId, s.i, function(r2: any): boolean
+		local paid, _, won = change(self, userId, s.i, function(r2: any): boolean
 			r2.hits += 1
 			if result == "direct" then
 				r2.directs += 1
@@ -216,6 +351,8 @@ function Server.probe(self: Server, userId: number): (any, string?)
 		if self.mods.tell then
 			self.mods.tell(userId, { kind = "probe", result = result, ef = s.rating.ef, pay = pay, d = math.floor(d + 0.5) })
 		end
+		pcall(Server.brag, self, userId, d, s.rating.ef)
+		award(self, userId, won)
 	end)
 	return { left = most - r.used, at = t + wait }, nil
 end
@@ -259,7 +396,7 @@ function Server.photo(self: Server, userId: number, eye: Vector3, look: Vector3)
 		return { stars = 0, pay = { coins = 0, xp = 0, gems = 0 }, best = Rules.onStorm(Rules.clean(rec), s.i).photo }, nil
 	end
 	local before = 0
-	local ok = change(self, userId, s.i, function(r: any): boolean
+	local ok, _, won = change(self, userId, s.i, function(r: any): boolean
 		before = r.photo
 		if stars <= r.photo then
 			return false
@@ -278,6 +415,12 @@ function Server.photo(self: Server, userId: number, eye: Vector3, look: Vector3)
 	local had = if before > 0 then Rules.payFor("photo", s.rating.ef, before).coins else 0
 	local pay = boosted(self, userId, { coins = full.coins - had, xp = 0, gems = 0 })
 	self.mods.pay(userId, pay.coins, pay.xp, pay.gems)
+	-- (The milestone cards come after the photo card: it is the remote's answer.)
+	if #won > 0 then
+		self.mods.later(0.5, function()
+			award(self, userId, won)
+		end)
+	end
 	return { stars = stars, pay = pay, best = stars, ef = s.rating.ef }, nil
 end
 
@@ -307,7 +450,7 @@ function Server.tick(self: Server, dt: number): { number }
 		local s = st.storm
 		if held >= Rules.CORE_SECS and not Rules.onStorm(Rules.clean(rec), s.i).core then
 			self.ring[userId] = nil
-			local ok = change(self, userId, s.i, function(r: any): boolean
+			local ok, _, won = change(self, userId, s.i, function(r: any): boolean
 				if r.core then
 					return false
 				end
@@ -323,6 +466,7 @@ function Server.tick(self: Server, dt: number): { number }
 				if self.mods.tell then
 					self.mods.tell(userId, { kind = "core", ef = s.rating.ef, pay = pay })
 				end
+				award(self, userId, won)
 			end
 		end
 	end
@@ -376,6 +520,11 @@ export type RobloxMods = {
 	spend: (userId: number, coins: number, what: string) -> boolean,
 	boost: ((userId: number, kind: string) -> number)?,
 	busy: (player: Player) -> boolean,
+	title: (userId: number, title: string) -> (),
+	hasTitle: (userId: number, title: string) -> boolean,
+	aura: (userId: number, id: string) -> boolean,
+	hasAura: (userId: number, id: string) -> boolean?,
+	car: (userId: number, id: string) -> boolean,
 }
 
 function Server.roblox(remotes: Instance, mods: RobloxMods): Server
@@ -396,6 +545,12 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 	folder.Name = Server.PODS
 	folder.Parent = workspace
 	local podParts: { [number]: BasePart } = {}
+	local EventDefs = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("EventDefs")) :: any
+	local infoStore: any = nil
+	pcall(function()
+		infoStore = DataStoreService:GetDataStore(Server.BOARD_INFO)
+	end)
+	local boardCache: { week: string, at: number, rows: { BoardRow } }? = nil
 	local self: Server
 	self = Server.new({
 		now = function(): number
@@ -484,7 +639,92 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 				part:SetAttribute("Result", result)
 			end
 		end,
+		title = mods.title,
+		aura = mods.aura,
+		hasAura = mods.hasAura,
+		car = mods.car,
+		week = function(): string
+			return EventDefs.weekKey(os.time())
+		end,
+		name = function(userId: number): string
+			local p = Players:GetPlayerByUserId(userId)
+			return if p then p.DisplayName else "Chaser"
+		end,
+		brag = function(week: string, userId: number, row: BoardRow)
+			if not store then
+				return
+			end
+			task.spawn(function()
+				local tenths = math.floor(row.d * 10 + 0.5)
+				local better = false
+				pcall(function()
+					DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):UpdateAsync(tostring(userId), function(old: any): any
+						if type(old) == "number" and old <= tenths then
+							return nil
+						end
+						better = true
+						return tenths
+					end)
+				end)
+				if better and infoStore then
+					pcall(function()
+						infoStore:SetAsync(`{week}_{userId}`, { n = row.name, d = row.d, ef = row.ef })
+					end)
+				end
+				boardCache = nil
+			end)
+		end,
+		top = function(week: string, n: number): { BoardRow }?
+			if not store then
+				return nil
+			end
+			local c = boardCache
+			if c and c.week == week and os.clock() - c.at < Server.BOARD_FRESH then
+				return c.rows
+			end
+			local ok, page = pcall(function()
+				return DataStoreService:GetOrderedDataStore(`{Server.BOARD}_{week}`):GetSortedAsync(true, n):GetCurrentPage()
+			end)
+			if not ok or type(page) ~= "table" then
+				return if c then c.rows else nil
+			end
+			local rows: { BoardRow } = {}
+			for _, e in page do
+				local id = tonumber(e.key)
+				if not id or type(e.value) ~= "number" then
+					continue
+				end
+				local info: any = nil
+				if infoStore then
+					pcall(function()
+						info = infoStore:GetAsync(`{week}_{id}`)
+					end)
+				end
+				local ef = if type(info) == "table" and type(info.ef) == "number" then info.ef else 0
+				table.insert(rows, { id = id, name = if type(info) == "table" then tostring(info.n or "Chaser") else "Chaser", d = e.value / 10, ef = ef })
+			end
+			boardCache = { week = week, at = os.clock(), rows = rows }
+			return rows
+		end,
 	})
+	-- The board's rows for every client (client/Storms writes them on the Closest Probe board),
+	-- looked up each minute.
+	task.spawn(function()
+		local HttpService = game:GetService("HttpService")
+		while true do
+			local ok, rows = pcall(Server.closest, self)
+			if ok then
+				local out = {}
+				for i, r in rows do
+					out[i] = { n = r.name, d = r.d, ef = r.ef }
+				end
+				pcall(function()
+					remotes:SetAttribute(Rules.BOARD_ATTR, HttpService:JSONEncode(out))
+				end)
+			end
+			task.wait(60)
+		end
+	end)
 	remote.OnServerInvoke = function(player: Player, op: any, a: any, b: any): any
 		local userId = player.UserId
 		if not self.recs[userId] then
@@ -511,10 +751,18 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		task.spawn(function()
 			for _ = 1, 5 do
 				if self:load(p.UserId) or not p.Parent then
-					return
+					break
 				end
 				task.wait(5)
 			end
+			-- (What milestones couldn't hand over last time: once their events have loaded.)
+			task.delay(10, function()
+				if p.Parent then
+					self:catchup(p.UserId, function(title: string): boolean
+						return mods.hasTitle(p.UserId, title)
+					end)
+				end
+			end)
 		end)
 	end
 	Players.PlayerAdded:Connect(join)

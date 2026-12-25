@@ -821,6 +821,36 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.6, life = 0.9, colors = { "#ffe2a0", "#29d8ff", "#0f1424" } },
 	},
+	-- Storm chasing's 25 core punches (shared/Storms.MILESTONES): Eye of the Storm. A storm wall
+	-- turning round you: grey cloud wisps spiralling up, rain swept round, small blue lightning
+	-- flickering in the wall, and calm golden light at its heart.
+	stormeye = {
+		colors = { "#fff1c4", "#7f9bb8", "#1b2433" },
+		blurb = "Eye of the Storm: a storm wall turning round you, lightning in it and calm light at its heart",
+		icon = WISP,
+		emit = {
+			-- The wall: dark cloud wisps lifting off the ground and turning.
+			{ at = V(0, FEET + 0.4, 0), tex = WISP, rate = 6, life = { 1.6, 2.2 }, speed = { 0.6, 1.2 }, spread = 25, size = { 2.2, 3.6 }, accel = V(0, 1.2, 0), spin = 160, light = 0.25, colors = { "#9fb2c8", "#4a5a70", "#1b2433" } },
+			-- Rain swept round in the wind.
+			{ at = V(0, 2.4, 0), tex = DROP, rate = 10, life = { 0.6, 0.9 }, speed = { 1, 2 }, spread = 70, size = { 0.18, 0.12 }, accel = V(0, -9, 0), light = 0.4, colors = { "#e6f2ff", "#8fb3d9" } },
+			-- The calm light at its heart.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 3, life = { 1.2, 1.6 }, speed = { 0.1, 0.3 }, spread = 180, size = { 0.35, 0.05 }, sizeKeys = TWINKLE, light = 1, colors = { "#fff6d8", "#ffd27a" } },
+			flatRing(FEET + 0.06, 2.8, { "#c9d8ea", "#4a5a70" }, 0.7),
+			disc({ "#ffe7a6" }, 4.5, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 2.8, width = 0.32, colors = { "#c9d8ea", "#1b2433" }, spin = 1.2 },
+			{ y = -0.6, r = 2.5, width = 0.16, colors = { "#9fb2c8", "#4a5a70" }, tilt = 10, spin = 1.6 },
+			{ y = 1.2, r = 2.9, width = 0.14, colors = { "#c9d8ea", "#4a5a70" }, tilt = -10, spin = 2 },
+		},
+		orbits = {
+			-- Debris and cloud swept up round you, faster near the top (a funnel's wall).
+			{ n = 3, r = 2.4, y = -1.6, speed = 1.2, tilt = 8, emit = comet({ "#dfe8f2", "#7f9bb8" }, 0.7, 0.7) },
+			{ n = 3, r = 3, y = 1.4, speed = 1.8, tilt = -8, emit = comet({ "#ffffff", "#9fb2c8" }, 0.6, 0.8) },
+		},
+		bolts = { n = 2, r = 2.7, colors = { "#e6f6ff", "#6fb8ff" } },
+		trail = { width = 2.8, life = 1, colors = { "#c9d8ea", "#7f9bb8", "#1b2433" } },
+	},
 	-- The secrets' auras (RollOdds.SECRET_AURAS, Kegan's OP secret prizes 2026-12-18): one each
 	-- for the secret that gives it, big and showy (the luck is huge). Never rolled.
 	hellfire = {
