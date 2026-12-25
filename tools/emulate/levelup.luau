@@ -70,14 +70,15 @@ for _, n in { "Town", "Kart", "LevelPicture" } do
 	r.Parent = remotes
 end
 remotes.Parent = game:GetService("ReplicatedStorage")
-local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
-local Ui = emu.require(client.Ui)
-local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
-local LevelUp = emu.require(client.Popups.LevelUp)
+-- (The player first: modules read Players.LocalPlayer when required, e.g. client/Picking.)
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Ui = emu.require(client.Ui)
+local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
+local LevelUp = emu.require(client.Popups.LevelUp)
 local from = tonumber(process.env.LEVEL_FROM or "7")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for name, wh in SIZES do

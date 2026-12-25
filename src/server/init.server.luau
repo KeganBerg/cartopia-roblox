@@ -5532,6 +5532,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				got.info = rolls:info(player.UserId)
 			end
 			return got, why
+		elseif op == "rollCraft" then
+			-- Five Miracle Potions into a Heavenly Potion (arg: the potion to craft).
+			local ok, why = rolls:craft(player.UserId, arg)
+			return if ok then rolls:info(player.UserId) else nil, why
 		elseif op == "rollUpgrade" then
 			-- Lucky Dice / Roll Speed at the Lucky Roll (arg "dice" or "speed").
 			local ok, why = rolls:upgrade(player.UserId, arg)

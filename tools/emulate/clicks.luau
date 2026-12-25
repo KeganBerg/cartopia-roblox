@@ -983,6 +983,9 @@ local function socialDesk(op, arg)
 		elseif op == "drink" then
 			local ok, why = Emu.rollsDesk:drink(1, arg)
 			return if ok then Emu.rollsDesk:info(1) else nil, why
+		elseif op == "rollCraft" then
+			local ok, why = Emu.rollsDesk:craft(1, arg)
+			return if ok then Emu.rollsDesk:info(1) else nil, why
 		elseif op == "rollUpgrade" then
 			local ok, why = Emu.rollsDesk:upgrade(1, arg)
 			return if ok then Emu.rollsDesk:info(1) else nil, why
@@ -3811,7 +3814,7 @@ do
 	closePrize()
 	local list = panel:FindFirstChild("List", true)
 	if list then
-		list.CanvasPosition = roblox.Vector2.new(0, 772)
+		list.CanvasPosition = roblox.Vector2.new(0, 886)
 	end
 	shot("panel-roll-odds", nil)
 	-- The "i" cards: where the luck comes from, and where potions come from; then all the names.
@@ -3865,6 +3868,22 @@ do
 		shot("panel-roll-upgrades-phone", nil, 844, 390)
 		rt.Size = was
 		Emu.resumeWaits()
+	end
+	-- Crafting: five Miracle Potions make a Heavenly Potion (the card under the potions).
+	Emu.rollsDesk:give(1, "miracle", 5)
+	do
+		local craftBtn = panel:FindFirstChild("Craft", true)
+		assert(craftBtn, "no Heavenly Potion craft card")
+		local ok, got = Emu.rollsDesk:craft(1, "heavenly")
+		assert(ok and got == nil and Emu.rollsDesk:info(1).potions.heavenly == 1, "crafting didn't make a Heavenly Potion")
+		Emu.rollsDesk:give(1, "miracle", 5)
+		for _ = 1, 12 do
+			Emu.resumeWaits()
+		end
+		if list then
+			list.CanvasPosition = roblox.Vector2.new(0, 640)
+		end
+		shot("panel-roll-craft", nil)
 	end
 	-- The Skins tab: a Legendary skin (Wyrmscale), then the Auras tab: a Galaxy, then wear Halo.
 	local RollOdds = emu.require(RS.Shared.RollOdds)
