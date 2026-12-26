@@ -28,6 +28,7 @@ local phase = 0.5
 clock.dayPhase = function()
 	return phase
 end
+local TownWeather = emu.require(client.TownWeather)
 local bad = 0
 local function check(ok, msg)
 	print((if ok then "  ok   " else "  FAIL ") .. msg)
@@ -124,6 +125,27 @@ for _, kind in { "high", "phone" } do
 	check(jump < Refl.LAMP.brightness * 0.5, kind .. ": no lamp pops on or off")
 	check(doubled == 0, kind .. ": one light a lamp")
 	check(inside == 0, kind .. ": none for the lamp indoors")
+	-- Wet-road streaks: there when wet, all gone once dry.
+	local was2 = Refl.ON.streaks
+	Refl.ON.streaks = true
+	local function beams()
+		local c = 0
+		for _, q in ws.Reflections:GetChildren() do
+			local bm = q:FindFirstChildOfClass("Beam")
+			if bm and bm.Enabled then
+				c += 1
+			end
+		end
+		return c
+	end
+	TownWeather.last = { weather = { wet = 1, cover = 0 } }
+	Refl.step(0.1)
+	local wetN = beams()
+	check(wetN > 0 and wetN <= Refl.BUDGET[kind].streaks, kind .. ": streaks on a wet road (" .. wetN .. ")")
+	TownWeather.last = { weather = { wet = 0, cover = 0 } }
+	Refl.step(0.1)
+	check(beams() == 0, kind .. ": no streaks on a dry road")
+	Refl.ON.streaks = was2
 	phase = 0
 	for _ = 1, 60 do
 		Refl.step(0.1)
