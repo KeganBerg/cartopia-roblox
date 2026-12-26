@@ -188,7 +188,9 @@ local function amount(parent: Instance, kind: string, text: string, size: number
 	local icon = Icons.picture(kind, row, math.floor(size * 1.15)) :: GuiObject
 	icon.LayoutOrder = 1
 	icon.ZIndex = row.ZIndex
-	Ui.text({ Text = text, TextSize = size, TextColor3 = props.TextColor3, Size = UDim2.fromOffset(tw + 6, size + 8), LayoutOrder = 2, ZIndex = row.ZIndex, Stroke = props.Stroke, StrokeColor = LINE, Shadow = props.Shadow, Parent = row })
+	-- (The label is exactly as wide as its letters: spare room in it sat on the right and pushed
+	-- the icon and number off the middle.)
+	Ui.text({ Text = text, TextSize = size, TextColor3 = props.TextColor3, Size = UDim2.fromOffset(math.ceil(tw) + 1, size + 8), LayoutOrder = 2, ZIndex = row.ZIndex, Stroke = props.Stroke, StrokeColor = LINE, Shadow = props.Shadow, Parent = row })
 	return row
 end
 
@@ -274,13 +276,17 @@ function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop:
 		local featured = p.tag ~= nil
 		local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if featured then Color3.fromHex("#ffb300") else LINE })
 		-- The art on a blue stage across the top half.
-		local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+		-- A pack with no coins or parts to show under its art (the smallest) has a taller stage
+		-- instead of an empty gap between the art and the button, its art centred in it.
+		local hasExtras = grant.coins > 0 or grant.parts > 0
+		local grow = if hasExtras then 0 else 34
+		local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132 + grow), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
 			Ui.corner(14),
 			Ui.gradient(if featured then "#ffd54f" else "#81d4fa", if featured then "#ff8f00" else "#1e5fbf"),
 		})
-		rays(stageF, 46)
-		pile(stageF, pileSize, 46)
-		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
+		rays(stageF, 46 + grow / 2)
+		pile(stageF, pileSize, 46 + grow / 2)
+		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88 + grow / 2), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
 		if p.tag then
 			ribbon(face, p.tag)
 		end
@@ -323,7 +329,7 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	rays(stageF, 60)
 	local both = (it.coins or 0) > 0 and (it.xp or 0) > 0
 	local big = if both then "2X + 2X" else "2X"
-	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 12), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
+	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 4), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
 	-- What it doubles, as one centred word under the 2X ("COINS", "XP", "COINS + XP"): no picture
 	-- beside it, which pushed the word off the card's middle (Kegan, 2026-12-11).
 	local words = {}
@@ -333,7 +339,7 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	if (it.xp or 0) > 0 or it.forever == "xp" then
 		table.insert(words, "XP")
 	end
-	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
 	if forever then
 		ribbon(face, "FOREVER", { "#ffe066", "#f0a400" })
 	elseif it.tag then
@@ -399,7 +405,7 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	local size = if #list > 3 then 36 elseif #list > 1 then 40 else 46
 	local cellW = if #list > 3 then 42 else size + 6
 	local countSize = if #list > 3 then 15 else 20
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	row:SetAttribute("Bob", true)
@@ -415,7 +421,7 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	end
 	if best then
 		local word = `{best.luck}X LUCK`
-		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 94), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
 	end
 	if it.tag then
 		ribbon(face, it.tag, { "#ff6b9a", "#e0245e" })
@@ -726,11 +732,12 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 			if p.tag then
 				ribbon(face, p.tag)
 			end
-			-- A long name shrinks to fit the card rather than losing its end.
+			-- A long name shrinks to fit the card rather than losing its end, staying in the title face.
 			-- (Measured, not TextScaled: the biggest size from 21 down to 12 whose width fits the card,
 			-- found with a 100-unit probe so it holds at any HUD scale; at 12 it still clips, never spills.
 			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
 			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
+			nameText:SetAttribute("TitleFace", true) -- (every car's name in the same face, however long)
 			local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(100, 1), BackgroundTransparency = 1, Parent = face })
 			local function fitName()
 				local unit = probe.AbsoluteSize.X / 100

@@ -558,7 +558,10 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 		end
 	else
 		top, mat = GRASS + rise + ripple * 0.6, "Grass"
-		local ew = smooth(0.78, 0.84, noise(x / 23, z / 23, 17)) * (1 - smooth(0.25, 0.6, rise))
+		-- (A few broad worn patches, rounded: many small square ones read as choppy specks from the
+		-- town view, Kegan 2026-12-26.)
+		local e = (noise((x * 0.8 - z * 0.6) / 44, (z * 0.8 + x * 0.6) / 44, 17) + noise((x * 0.6 + z * 0.8) / 37, (z * 0.6 - x * 0.8) / 37, 21)) * 0.5
+		local ew = smooth(0.74, 0.79, e) * (1 - smooth(0.25, 0.6, rise))
 		top = top + (EARTH + ripple * 0.3 - top) * ew
 		if ew > 0.5 then
 			mat = "Earth"
@@ -573,7 +576,9 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	end
 	top, mat = shapeSpots(x, z, winter, top, mat)
 	-- Down under the flat parts at the meadow's edge.
-	top = MeadowLand.SINK + (top - MeadowLand.SINK) * smooth(2, 14, edge)
+	-- (In winter right at the edge: over 14 studs, a flat greyer strip of the parts under it showed
+	-- all along every fence, Studio 2026-12-26.)
+	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 6, edge) else smooth(2, 14, edge))
 	return top, mat
 end
 

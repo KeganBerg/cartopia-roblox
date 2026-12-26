@@ -23,6 +23,7 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local StreetLamps = require(Shared:WaitForChild("StreetLamps"))
 local ClockShift = require(script.Parent.ClockShift)
 local FadeIn = require(script.Parent.FadeIn)
 
@@ -38,9 +39,10 @@ local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
 local textures = (Catalog.TEXTURES or {}) :: { [string]: { image: number, name: string } }
 local NIGHT = textures.curtainNight
 
--- Each window's day look, while it's lit.
+-- Each window's day look, while it's lit. (Not weak-keyed: a part's Lua handle can be collected
+-- and made again while the part lives on, which emptied a weak table, so lit windows never got
+-- their day look back and glowed in the sun. Gone parts are cleared each morning instead.)
 local day: { [BasePart]: { color: Color3, material: Enum.Material, reflect: number } } = {}
-setmetatable(day :: any, { __mode = "k" })
 -- How dark it is now (clock.nightAmount in FadeIn.level steps).
 local night = 0
 -- Street lamps come on early in the dusk, and within a short spell of each other.
@@ -167,7 +169,24 @@ end
 function WindowLights.start()
 	CollectionService:GetInstanceAddedSignal("Window"):Connect(set)
 	CollectionService:GetInstanceAddedSignal("Curtain"):Connect(setCurtain)
-	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(setLantern)
+	-- (A town's lamps change colour while they stand, from the Menu: shared/StreetLamps.)
+	local function addLantern(p: Instance)
+		setLantern(p)
+		if p.Parent and p.Parent.Name == "StreetLamp" then
+			p:GetAttributeChangedSignal("Night"):Connect(function()
+				local hex = p:GetAttribute("Night")
+				local d = day[p :: BasePart]
+				if d and typeof(hex) == "string" then
+					d.color = StreetLamps.dayGlass(hex)
+				end
+				setLantern(p)
+			end)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(addLantern)
+	for _, p in CollectionService:GetTagged("Lantern") do
+		addLantern(p)
+	end
 	task.spawn(function()
 		-- (After a rave that ended at night's end, lit offices go back once Rave Mode has put its
 		-- lights back: see setCurtain.)
@@ -179,6 +198,11 @@ function WindowLights.start()
 				all()
 				settling = false
 				if night <= 0 then
+					for p in day do
+						if p.Parent == nil then
+							day[p] = nil
+						end
+					end
 					for p in day do
 						if p:GetAttribute("RaveColor") ~= nil then
 							settling = true

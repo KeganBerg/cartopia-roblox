@@ -48,6 +48,9 @@ require(script.DayNight).start()
 step("DayNight")
 require(script.WindowLights).start()
 step("WindowLights")
+-- Rooms behind the windows of buildings players can't enter, near the camera (client/WindowRooms).
+require(script.WindowRooms).start()
+step("WindowRooms")
 require(script.TownCamera).start()
 step("TownCamera")
 require(script.Remote)
@@ -128,9 +131,15 @@ step("Raceway")
 -- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
 require(script.HubCircuit).start()
 step("HubCircuit")
+-- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
+require(script.HubTrees).start()
+step("HubTrees")
 -- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
 require(script.DragwayLife).start()
 step("DragwayLife")
+-- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
+require(script.HubCrowds).start()
+step("HubCrowds")
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 step("RacewayHud")

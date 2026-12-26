@@ -156,8 +156,13 @@ towns:_with(1, function()
 end)
 
 local player = Instance.new("Player")
+-- (The loading screen has lifted: client/Picking keeps the HUD and pop-ups hidden until it says so,
+-- which left every HUD check here looking at an empty screen.)
+player:SetAttribute("CoverLifted", true)
 player.Name = "Player1"
 player.UserId = 1
+-- (The loading cover has lifted: the HUD keeps itself hidden until then, client/Picking.)
+player:SetAttribute("CoverLifted", true)
 pcall(function() player.DisplayName = "Player1" end)
 Instance.new("PlayerGui").Parent = player
 local players = game:GetService("Players")
@@ -1422,6 +1427,25 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			end
 		end
 	end
+	-- Each grouped key's drop-down card (client/KeyGroups).
+	do
+		local KG = emu.require(client.KeyGroups)
+		for _, g in KG.GROUPS do
+			for _, name in g.keys do
+				local k = hudArg.gui:FindFirstChild(name .. "Line", true)
+				if k and k:FindFirstChild(name) then
+					k:FindFirstChild(name).Visible = true
+				end
+			end
+			KG.refreshAll()
+			hudArg.gui:FindFirstChild(g.name, true).Parent = hudArg.gui:FindFirstChild("MoreSlot", true).Parent
+			KG._open[g.name]()
+			settle()
+			Ov.check("keys " .. g.name, screens(), W, H)
+			KG.close()
+			settle()
+		end
+	end
 	-- A toast from inside a menu, then the menu closes: it goes back up under the stack, never
 	-- left along the bottom over the SHOP/CARS/EDIT/STORE bar as it comes back (Studio test
 	-- 2026-12-24, "Tourists are driving around town!").
@@ -1792,6 +1816,157 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		world.Parent = game.Workspace
 	end
 	world:SetAttribute("Reach", 9000)
+	-- BUSY=1: a busy moment out in the world, everything that can come up by itself at once: a
+	-- Side Quest starting, the Grand Prix starting (its GO card) while you're by the grid, a storm
+	-- warning, a new Explorer's Book page, a neighbour knocking and a few toasts (the Hub's news, a
+	-- reward, a level). Writes build/shot-top-busy-gui.json, then shot-top-busy-N for the
+	-- notices that follow it in turn (client/Notices), and exits.
+	if process.env.BUSY then
+		hudArg.ctx.close()
+		for _, g in pg:GetChildren() do
+			if g:IsA("ScreenGui") and g.Name ~= "Cartopia" and g.Name ~= "SideQuests" and g.Name ~= "PlaceBanner" then
+				g.Enabled = false
+			end
+		end
+		-- (Lune's instances aren't equal across lookups, so the HUD's own screen went off above.)
+		hudArg.gui.Enabled = true
+		playerArg:SetAttribute("Driving", false)
+		local hudRoot = hudArg.gui:FindFirstChild("Root")
+		local Quests = emu.require(RS.Shared.SideQuests)
+		local q = Quests.LIST[1]
+		playerArg:SetAttribute("SideQuests", Quests.encode({ [q.id] = 1 }))
+		local SQ = emu.require(client.SideQuests)
+		SQ.start()
+		Emu.resumeWaits()
+		game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "live", from = NOW - 20, to = NOW + 580, nextId = "snow", nextAt = NOW + 1180, heat = { n = 0, open = true }, fight = "Snowball Fight", icon = "❄️" }))
+		local HE = emu.require(client.HubEvents)
+		HE._preview(false)
+		do
+			local G1 = emu.require(RS.Shared.Raceway).WORLD_GRID[1]
+			HE._previewBanner(G1.x, G1.z, false)
+		end
+		-- (As the game queues them: client/Notices, when there is one.)
+		local okNotices, NoticesMod = pcall(emu.require, client.Notices)
+		local function viaNotices(key, rank, draw)
+			if okNotices and NoticesMod then
+				NoticesMod.card(key, function()
+					return draw()
+				end, { rank = rank })
+			else
+				draw()
+			end
+		end
+		viaNotices("gpgo", 2, function()
+			emu.require(client.RacewayHud)._previewGo(true)
+			return hudRoot:FindFirstChild("RacewayGo")
+		end)
+		playerArg:SetAttribute("SideQuestNote", `1|{q.id}|start|{q.giver and q.giver.say or "Go!"}`)
+		SQ._note()
+		HE._event({ op = "toast", text = "🏁 The Hub Grand Prix is on! Pick a track and race for the Grand Prix Winner title." })
+		local St = emu.require(client.Popups.Storms)
+		local SR = emu.require(RS.Shared.Storms)
+		viaNotices("storm", 2, function()
+			local _, f = pcall(St.card, hudRoot, hudArg.ctx, { storm = { rating = SR.RATINGS[3] } })
+			return f
+		end)
+		local BD = emu.require(RS.Shared.ExplorerBook)
+		local page = BD.PAGES[1].id
+		viaNotices("book", 1, function()
+			local _, f = pcall(emu.require(client.Popups.BookPage).card, hudRoot, hudArg.ctx, { page }, 2500)
+			return f
+		end)
+		hudArg.ctx.toast("+600 coins, +40 XP")
+		hudArg.ctx.toast("Pizza Place is now Level 3!")
+		hudArg.ctx.toast("📦 Your delivery truck is back: +1,200 coins")
+		for _, d in hudArg.gui:GetDescendants() do
+			if d:IsA("UIScale") and d.Parent and d.Parent.Name ~= "Root" then
+				d.Scale = 1
+			end
+		end
+		-- (The harness lays out no lists: the toast on screen goes where the list would put it,
+		-- under the top-centre stack, and the list's leftovers from earlier runs go.)
+		local function layToasts()
+			-- (Laid-out sizes for the corner pieces, which the stack keeps clear of.)
+			local rel = {}
+			Gui.onNode = function(g, n)
+				rel[g] = n
+			end
+			Gui.dump(hudArg.gui, W, H)
+			Gui.onNode = nil
+			for g, n in rel do
+				g.AbsolutePosition = R.Vector2.new(n.abs[1], n.abs[2])
+				g.AbsoluteSize = R.Vector2.new(n.abs[3], n.abs[4])
+			end
+			emu.require(client.RacewayHud).layout()
+			for _, c in hudRoot:GetChildren() do
+				if c.Name == "Panel" then
+					c:Destroy()
+				end
+			end
+			hudArg.ctx.placeToasts()
+			local tl = hudRoot:FindFirstChild("Toasts")
+			tl.Visible = true
+			for _, k in tl:GetChildren() do
+				if k:IsA("UIListLayout") then
+					k.Parent = nil
+				elseif k:IsA("GuiObject") then
+					k.AnchorPoint = roblox.Vector2.new(0.5, 0)
+					k.Position = roblox.UDim2.new(0.5, 0, 0, 0)
+					for _, d in k:GetDescendants() do
+						if d:IsA("UIScale") then
+							d.Scale = 1
+						end
+					end
+				end
+			end
+		end
+		-- (The queue's first pick, as its next look would make it.)
+		hudArg.gui.Enabled = true
+		if okNotices and NoticesMod then
+			-- (Nothing covers this screen: the harness's left-over menu bits count as a cover.)
+			NoticesMod.covered = function()
+				return false
+			end
+			if NoticesMod._why() == "" then
+				NoticesMod._step()
+			end
+			print(`[top] notices: {NoticesMod.waiting()} waiting, {NoticesMod._why()}`)
+			layToasts()
+		end
+		for _, d in hudArg.gui:GetDescendants() do
+			if d:IsA("UIScale") and d.Parent and d.Parent.Name ~= "Root" then
+				d.Scale = 1
+			end
+		end
+		emu.require(client.RacewayHud).layout()
+		dump("busy")
+		-- What follows, one notice at a time (client/Notices hands the slot on as each goes).
+		local okN, Notices = pcall(emu.require, client.Notices)
+		if okN and Notices and Notices._step then
+			for i = 1, 14 do
+				hudArg.gui.Enabled = true
+				if not Notices._step() then
+					break
+				end
+				for _, d in hudArg.gui:GetDescendants() do
+					if d:IsA("UIScale") and d.Parent and d.Parent.Name ~= "Root" then
+						d.Scale = 1
+					end
+				end
+				emu.require(client.RacewayHud).layout()
+				layToasts()
+				print(`[top] busy-{i}: {Notices._why()}`)
+				dump(`busy-{i}`)
+			end
+		end
+		-- A live event from the owner's panel on the event tag (no Hub event on: its whole time).
+		game.Workspace:SetAttribute("HubEvent", serde.encode("json", { id = "race", phase = "next", nextId = "snow", nextAt = NOW + 1180, fight = "Snowball Fight", icon = "❄️" }))
+		HE.liveLine = "Grand opening on Main Street tonight!"
+		HE._preview(false)
+		HE._previewBanner(0, 0, false)
+		dump("busy-live")
+		process.exit(0)
+	end
 	-- A new town's first drive: the NEXT GOAL hand under the goal tracker and the "W A S D to
 	-- drive" toast (client/GetIn), which must start under the hand's tag.
 	do
@@ -2730,6 +2905,8 @@ do
 				end
 			end
 		end
+		-- (The grouped keys' own badges add those up: client/KeyGroups. Signals don't fire here.)
+		emu.require(client.KeyGroups).refreshAll()
 		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390). PHONE=<w>x<h>: another
 		-- screen on its side (667x375 a small phone, 1180x820 a tablet; render with that SIZE).
 		local pw, ph = nil, nil
@@ -2786,6 +2963,34 @@ do
 			hud.ctx.foldKeys()
 		end)
 		shot("m-hud", nil, pw, ph)
+		-- KEYMENU=1: each grouped key's drop-down card open (client/KeyGroups), with the HUD's
+		-- cover run over it as it does live.
+		if process.env.KEYMENU then
+			local KG = emu.require(client.KeyGroups)
+			for _, g in KG.GROUPS do
+				local open = KG._open[g.name]
+				if open then
+					open()
+					pcall(function()
+						local Gui2 = require("./gui")
+						local rel = {}
+						Gui2.onNode = function(gg, n)
+							rel[gg] = n
+						end
+						Gui2.dump(hud.gui, pw or 1280, ph or 800)
+						Gui2.onNode = nil
+						for gg, n in rel do
+							gg.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+							gg.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+						end
+					end)
+					hud.ctx.coverHud()
+					shot(`m-hud-keys-{string.lower(g.name)}`, nil, pw, ph)
+					KG.close()
+					hud.ctx.coverHud()
+				end
+			end
+		end
 		-- (A phone's keys row turned to its next pages with +: Hud foldKeys.)
 		local more = hud.gui:FindFirstChild("MoreSlot", true)
 		if more and more.Visible then
@@ -2822,10 +3027,13 @@ do
 			end
 			player:SetAttribute("Driving", true)
 			hud.ctx.coverHud()
+			-- (Visible signals don't fire here: the column restacks as it does live.)
+			hud.ctx.restack()
 			shot("m-hud-deskdrive", nil, pw, ph)
 			player:SetAttribute("Driving", nil)
 			TCd.isWalking, TCd.isPaused = wasWalking, wasPaused
 			hud.ctx.coverHud()
+			hud.ctx.restack()
 		end
 		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
 		-- menus below can tell which of them they cover, as Hud's coverHud does live.)
@@ -4354,8 +4562,15 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			if not crewDesk:crew(mine.crew.id).members["9"] then
 				table.insert(problems, "accepting Ivo's request didn't let him in")
 			end
-			-- Make Mina a Co-Leader, then leave: she takes the lead.
+			-- Make Mina a Co-Leader (her row's ⚙️ opens the tools), then leave: she takes the lead.
 			local mina = hud.gui:FindFirstChild("Member8", true)
+			local gear = mina and mina:FindFirstChild("ManageDriver", true)
+			local gearButton = gear and (if gear:IsA("GuiButton") then gear else gear:FindFirstChildWhichIsA("GuiButton", true))
+			if gearButton then
+				signalFor(gearButton, "Activated"):Fire()
+				Emu.resumeWaits()
+			end
+			mina = hud.gui:FindFirstChild("Member8", true)
 			local promote = mina and mina:FindFirstChild("Make Co-Leader", true)
 			local promoteButton = promote and (if promote:IsA("GuiButton") then promote else promote:FindFirstChildWhichIsA("GuiButton", true))
 			if promoteButton then
@@ -4367,8 +4582,8 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			press("CrewGear")
 			shot("crew-settings", nil)
-			press("Leave")
-			press("Leave")
+			press("LeaveRow")
+			press("LeaveRow")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
 				table.insert(problems, "leaving didn't hand the lead to Mina")
 			end
@@ -4447,6 +4662,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			shot("crew-parts", nil)
 			press("ladder")
+			Emu.resumeWaits()
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
@@ -9245,8 +9461,8 @@ do
 end
 
 -- Live events and the season's look (client/LiveBanner, client/SeasonLook): the owner starts a
--- banner from the admin panel's server side, every player's screen pins it under the top bar and
--- toasts it once; ending it takes it away. Then the town's greenery is shown in each season and
+-- banner from the admin panel's server side, every player's event tag carries it and it
+-- toasts once; ending it takes it away. Then the town's greenery is shown in each season and
 -- back in the real one.
 do
 	local problems = 0
@@ -9267,35 +9483,25 @@ do
 	end
 	-- Attribute change signals never fire here: hand the change over as Roblox would.
 	local hudGui = player.PlayerGui:FindFirstChild("Cartopia")
+	-- (The message rides on the event tag, client/HubEvents' pill, not a banner of its own.)
+	local HE = emu.require(client.HubEvents)
 	local function bannerShown()
-		return hudGui and hudGui:FindFirstChild("LiveBanner", true)
+		return HE.liveLine
 	end
 	LiveBanner._refresh()
 	Emu.resumeWaits()
 	local b = bannerShown()
 	if not b then
 		problem("the banner didn't show")
+	elseif b ~= "Grand opening on Main Street tonight!" then
+		problem("the banner's message is wrong")
 	else
-		local msg = b:FindFirstChild("Message", true)
-		if not msg or msg.Text ~= "Grand opening on Main Street tonight!" then
-			problem("the banner's message is wrong")
-		end
-		if b.Size.X.Offset > 560 or b.Size.X.Offset < 100 then
-			problem(`the banner is {b.Size.X.Offset} wide`)
-		end
-		print(`live banner: shown, {b.Size.X.Offset}x{b.Size.Y.Offset}`)
+		print("live banner: on the event tag")
 	end
-	if SHOTS then
-		local fs = require("@lune/fs")
-		local Gui = require("./gui")
-		fs.writeFile("build/shot-live-banner-gui.json", serde.encode("json", { nodes = Gui.dump(hudGui, 1280, 800), bubbles = {} }))
-	end
-	-- A long one wraps, still within the web's 560.
 	adminCall("liveStart", "banner", 5, { message = string.rep("Big race at the speedway! ", 5) })
 	LiveBanner._refresh()
-	b = bannerShown()
-	if not b or b.Size.X.Offset > 560 or b.Size.Y.Offset < 50 then
-		problem("a long banner didn't wrap inside 560")
+	if not bannerShown() then
+		problem("a second banner didn't show")
 	end
 	-- Someone else can't, and ending it takes it down.
 	local Admin = emu.require(SSS.Server.Admin)

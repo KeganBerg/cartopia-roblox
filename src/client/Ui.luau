@@ -295,12 +295,15 @@ function Ui.text(props: { [string]: any }): TextLabel
 			-- them into Luckiest Guy, so a phone and a laptop drew the same HUD line in different
 			-- faces. Studio check 2026-12-25.)
 			local base = l:GetAttribute("CrispSize")
-			l.FontFace = Ui.displayFont(if l.TextScaled then 99 elseif type(base) == "number" then base else l.TextSize)
+			-- (TitleFace: a title that shrinks to fit keeps Luckiest Guy at any size, so one long
+			-- name in a row of cards doesn't drop into the small body face.)
+			l.FontFace = if l:GetAttribute("TitleFace") then Ui.TITLE else Ui.displayFont(if l.TextScaled then 99 elseif type(base) == "number" then base else l.TextSize)
 		end
 		pick()
 		l:GetPropertyChangedSignal("TextSize"):Connect(pick)
 		l:GetPropertyChangedSignal("TextScaled"):Connect(pick)
 		l:GetAttributeChangedSignal("CrispSize"):Connect(pick)
+		l:GetAttributeChangedSignal("TitleFace"):Connect(pick)
 	end
 	local face: TextLabel? = nil
 	if props.Shadow then
@@ -311,6 +314,9 @@ function Ui.text(props: { [string]: any }): TextLabel
 		f.Size = UDim2.fromScale(1, 1)
 		f.AutomaticSize = Enum.AutomaticSize.None
 		f.LayoutOrder = 0
+		-- (A label made hidden and shown later: the letters show with it. They used to stay hidden,
+		-- so only the dark shadow showed, as on the drag race's "Wheelspin" and boost notes.)
+		f.Visible = true
 		f.Parent = l
 		face = f
 		l.TextColor3 = props.ShadowColor or props.StrokeColor or Ui.LINE
@@ -365,11 +371,12 @@ local function liftOne(l: Instance, k: number)
 end
 function Ui.centreText(l: TextLabel)
 	local k = 0
-	if not l.TextScaled and l.TextSize >= Ui.TITLE_MIN and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
+	if not l.TextScaled and (l.TextSize >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
 	elseif not string.find(l.Text, "[%w%p]") then
-		-- An emoji icon in a tile (Ui.emojiIcon): its glyph sits a little high, so it's moved down.
-		k = l:GetAttribute("EmojiLift") or 0
+		-- An emoji on its own (a tile's icon, an icon-only button): Roblox draws its glyph a little
+		-- above the middle of the box, so it's moved down (Ui.emojiIcon can set its own amount).
+		k = l:GetAttribute("EmojiLift") or (if string.find(l.Text, "%S") then math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5) else 0)
 	end
 	liftOne(l, k)
 	local face = l:FindFirstChild("Face")
@@ -801,6 +808,10 @@ function Ui.onTap(button: GuiButton, fn: () -> ()): RBXScriptConnection
 	tapActions[button] = fn
 	return button.Activated:Connect(fn)
 end
+-- The action a button was wired to with Ui.onTap (tools/studio/MenuAudit taps tabs with it).
+function Ui.actionOf(button: Instance): (() -> ())?
+	return tapActions[button]
+end
 -- The screen point of a tap, in the same terms as AbsolutePosition on a ScreenGui that ignores the
 -- GUI inset (the HUD's): an InputObject's Position starts under Roblox's top bar.
 function Ui.tapPoint(input: any, gui: Instance): Vector2?
@@ -855,7 +866,34 @@ function Ui.button(props: { [string]: any }, colors: string, onClick: (() -> ())
 		Ui.bevel(face, r, o.gloss, o.shade)
 	end
 	if o.text then
-		Ui.text({ Name = "Label", Text = o.text, TextSize = o.textSize or 18, Size = UDim2.fromScale(1, 1), TextColor3 = o.textColor or Ui.WHITE, Stroke = o.textStroke, Shadow = o.textShadow, StrokeColor = o.textStrokeColor, Parent = face })
+		local want = o.textSize or 18
+		local fitting = false
+		local label = Ui.text({ Name = "Label", Text = o.text, TextSize = want, Size = UDim2.fromScale(1, 1), TextColor3 = o.textColor or Ui.WHITE, Stroke = o.textStroke, Shadow = o.textShadow, StrokeColor = o.textStrokeColor, Parent = face })
+		-- The words never spill past the button's sides: on a narrow button (a phone, a long
+		-- translation, "MY CARS" between two arrows) they step down until they fit with room on
+		-- both sides. Measured in UI units (Ui.scaleOf), not screen pixels.
+		local function fit()
+			local w = face.AbsoluteSize.X / Ui.scaleOf(face)
+			if w <= 1 or label.Text == "" then
+				return
+			end
+			local size = Ui.fitSize(label.Text, want, w - 16, math.min(12, want))
+			if size ~= label.TextSize then
+				fitting = true
+				Ui.setTextSize(label, size)
+				fitting = false
+			end
+		end
+		-- (A size another script sets later is the new size to aim for.)
+		label:GetPropertyChangedSignal("TextSize"):Connect(function()
+			if not fitting then
+				want = label.TextSize
+				fit()
+			end
+		end)
+		face:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		label:GetPropertyChangedSignal("Text"):Connect(fit)
+		task.defer(fit)
 	end
 	press(face, drop)
 	if onClick then
@@ -1317,7 +1355,7 @@ function Ui.seg(parent: Instance, props: { [string]: any }, items: { { id: strin
 			Ui.stroke(1, Ui.BLACK, 0.85).Parent = b
 		end
 		Ui.text({ Text = it.label, TextSize = textSize, TextColor3 = if sel then Ui.INK else Color3.fromHex("#546e7a"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), Parent = b })
-		b.Activated:Connect(function()
+		Ui.onTap(b, function()
 			if not sel then
 				onPick(it.id)
 			end
@@ -1552,7 +1590,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		gloss.Visible = false
 		Ui.text({ Name = "Label", Text = it.label, TextSize = fitSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
 		faces[it.id] = face
-		face.Activated:Connect(function()
+		Ui.onTap(face, function()
 			Sfx.tab()
 			pick(it.id)
 			onChange(it.id)
@@ -1656,7 +1694,7 @@ function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: st
 		end
 		Ui.setTextSize(label, size)
 		faces[it.id] = face
-		face.Activated:Connect(function()
+		Ui.onTap(face, function()
 			Sfx.tab()
 			pick(it.id)
 			onChange(it.id)

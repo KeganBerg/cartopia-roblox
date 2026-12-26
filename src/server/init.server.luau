@@ -115,6 +115,9 @@ local Purchases = require(script.Purchases)
 local Guard = require(script.Guard)
 local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
+-- The loading screen's pictures are looked up first thing, before the rest of the server's modules
+-- load: every joining player sees them (a fresh server showed a bare sky for its first seconds).
+Splash.start()
 local Social = require(script.Social)
 local Leaders = require(script.Leaders)
 local TopCars = require(script.TopCars)
@@ -605,7 +608,6 @@ do
 end
 GetIn.start(towns)
 
-Splash.start()
 Sky.start()
 
 -- The mesh packs load first, so towns are drawn with real meshes rather than stand-in boxes.
@@ -630,6 +632,8 @@ task.spawn(function()
 	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs),
 	-- once the countryside's far copy is (Builder.sharpenWheels waits for it).
 	task.spawn(Builder.sharpenWheels)
+	-- (Again for any whose pack came late: the townspeople's dogs load with the far land.)
+	task.delay(120, Builder.sharpenWheels)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces, after the far land's), again for any that came late.
 	task.spawn(function()
@@ -1285,11 +1289,15 @@ local function nameOfPlayer(userId: number): string
 end
 -- New jobs, races and race wins a player made, credited to their crew's weekly goal and war.
 -- Yields (DataStores): never call it inside a town turn.
-local function crewCredit(userId: number, jobs: number, races: number, wins: number)
-	local id = crews:mineId(userId)
-	local c = id and crews:crew(id)
+-- False when the store didn't answer, so the caller can count them again later.
+local function crewCredit(userId: number, jobs: number, races: number, wins: number): boolean?
+	local id, okId = crews:mineId(userId)
+	if not id then
+		return okId
+	end
+	local c, okCrew = crews:crew(id)
 	if not c then
-		return
+		return okCrew
 	end
 	local members = 0
 	for _ in c.members do
@@ -1304,7 +1312,7 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 	end
 	local _, reached = crewGoals:add(userId, c.id, members, math.max(0, jobs), math.max(0, races))
 	if not reached then
-		return
+		return true
 	end
 	pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🧰", "filled the crew goal")
 	-- Everyone in the crew who's in this server hears it.
@@ -1317,6 +1325,7 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 			push(other)
 		end
 	end
+	return true
 end
 -- The newer activities (time trials, stunt runs, Car Soccer, side quests, the Grand Prix) count for
 -- the player's crew as a race does (server/QuestHooks.crewAct), and big moments go in its news.
@@ -1341,7 +1350,15 @@ local function crewPoints(userId: number, now: boolean?)
 		return
 	end
 	local function count()
-		crewCredit(userId, jobs - seen.jobs, races - seen.races, wins - seen.wins)
+		if crewCredit(userId, jobs - seen.jobs, races - seen.races, wins - seen.wins) == false then
+			-- The store didn't answer: these points are counted with the next save instead of lost.
+			local at = crewSeen[userId]
+			if at then
+				at.jobs -= jobs - seen.jobs
+				at.races -= races - seen.races
+				at.wins -= wins - seen.wins
+			end
+		end
 	end
 	if now then
 		pcall(count)
@@ -1384,9 +1401,13 @@ pcall(function()
 end)
 -- Puts a player in their crew's channel, or out of it (crews change on other servers too).
 local function syncCrewChat(player: Player)
-	local id = crews:mineId(player.UserId)
-	local c = id and crews:crew(id)
-	if player.Parent then
+	local id, okId = crews:mineId(player.UserId)
+	local c, okCrew = nil, true
+	if id then
+		c, okCrew = crews:crew(id)
+	end
+	-- (The store didn't answer: they stay in the channel they're in.)
+	if player.Parent and okId and okCrew then
 		crewChat:set(player.UserId, if c then c.id else nil, if c then c.tag else nil)
 	end
 end
@@ -1589,10 +1610,10 @@ local function payInvites(player: Player)
 	towns:_with(userId, function(s: any)
 		(require(Game.store) :: any).useGame.setState({ bucks = (s.bucks or 0) + mine + theirs })
 		if mine > 0 then
-			s.toast(`🎁 +{mine} Gems · invite reward for reaching level {Invites.INVITE_LEVEL}`)
+			s.toast(`🎁 +{mine} Gems for reaching level {Invites.INVITE_LEVEL}`)
 		end
 		if theirs > 0 then
-			s.toast(`🎁 +{theirs} Gems · a friend you invited reached level {Invites.INVITE_LEVEL}`)
+			s.toast(`🎁 +{theirs} Gems! A friend you invited reached level {Invites.INVITE_LEVEL}`)
 		end
 	end)
 	push(player)
@@ -1905,13 +1926,12 @@ local function joinPlayer(player: Player)
 	if homes then
 		pcall(homes.opened, homes, player)
 	end
-	-- A new player picks a plot first (the claim screen, Popups/Claim); the loading screen lifts
-	-- for it straight away, without waiting for the server's 3D shapes: the plot map has none, and
-	-- they keep loading while the player picks (claim waits for any still missing). A returning
-	-- player's plot is picked for them (server/AutoPlot), so the loading screen lifts straight into
-	-- their town, loaded once; if that fails they get the picker as before.
+	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
+	-- Play and land in your finished town, new players too), so the loading screen lifts straight
+	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
+	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
-	if newPlayer or not (require(script.AutoPlot) :: any).place(player) then
+	if not (require(script.AutoPlot) :: any).place(player) then
 		note(string.format("plot picker %.1fs", os.clock() - joinAt))
 		if not player.Parent then
 			return
@@ -2046,6 +2066,10 @@ act.OnServerInvoke = function(player: Player, name: any, ...: any)
 		local clean = filtered(player, args[typed])
 		if not clean then
 			return false, "filter"
+		end
+		-- (A town name Roblox hides comes back as ####: say so rather than call the town that.)
+		if name == "renameTown" and clean ~= args[typed] then
+			return false, "town name hidden"
 		end
 		args[typed] = clean
 	end
@@ -2363,17 +2387,21 @@ end
 
 -- Playing together (server/Social): who's here, visiting their towns, helping, and joining a
 -- friend's server.
-local friendsCache: { [string]: boolean } = {}
+-- (A yes is kept; a no is asked again after a minute, so two players who become friends while they
+-- play can join, gift and warp to each other straight away.)
+local friendsCache: { [string]: { yes: boolean, at: number } } = {}
 local function areFriends(a: Player, b: number): boolean
 	local key = `{math.min(a.UserId, b)}:{math.max(a.UserId, b)}`
-	if friendsCache[key] == nil then
-		local ok, yes = pcall(a.IsFriendsWith, a, b)
-		if not ok then
-			return false
-		end
-		friendsCache[key] = yes
+	local c = friendsCache[key]
+	if c and (c.yes or os.clock() - c.at < 60) then
+		return c.yes
 	end
-	return friendsCache[key]
+	local ok, yes = pcall(a.IsFriendsWith, a, b)
+	if not ok then
+		return false
+	end
+	friendsCache[key] = { yes = yes == true, at = os.clock() }
+	return yes == true
 end
 
 -- Who's in whose town: a player standing (or driving) on someone else's plot is visiting them,
@@ -2951,6 +2979,13 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
+		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
+		-- than leave them on the loading screen for good.)
+		if player:GetAttribute("TownReady") ~= true and views[player] then
+			pcall(push, player, true)
+			player:SetAttribute("NeedsPlot", nil)
+			player:SetAttribute("TownReady", true)
+		end
 		return have, nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
@@ -6594,7 +6629,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return { sent = true }, nil
 		elseif op == "crew" then
 			-- The Crew tab: the player's crew (and its requests, for officers), or the browser.
-			local mine = crews:mine(player.UserId)
+			local mine, noCrew = crews:mine(player.UserId)
+			if noCrew then
+				return nil, noCrew
+			end
 			local house = Purchases.hasCrewHouse(towns:save(player.UserId))
 			-- Points made since the last save count straight away.
 			pcall(crewPoints, player.UserId, true)
@@ -6625,7 +6663,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
-			return { house = house, browse = crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), asked = crews:asked(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
+			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
 		elseif op == "crewLadder" then
 			-- The crew ladder (web CrewLadder): every crewmate's ghost, fastest real run first,
 			-- then pars, then no car yet. Racing one is a ghost race (Modes/Ghost).
@@ -6678,12 +6716,30 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not id then
 				return nil, "no crew"
 			end
-			local r = crewParts:give(player.UserId, id, arg)
+			-- The part is taken before it's given (and handed back if it can't be), so tapping fast
+			-- can't give away one part twice.
+			local took = false
+			towns:_with(player.UserId, function(st: any)
+				if (st.parts or 0) >= 1 then
+					took = true
+					;(require(Game.store) :: any).useGame.setState({ parts = st.parts - 1 })
+				end
+			end)
+			if not took then
+				return nil, "no parts"
+			end
+			local okGive, given = pcall(crewParts.give, crewParts, player.UserId, id, arg)
+			local r = if okGive then given else "no"
 			if r ~= "given" then
+				if towns:isOpen(player.UserId) then
+					towns:_with(player.UserId, function(st: any)
+						(require(Game.store) :: any).useGame.setState({ parts = (st.parts or 0) + 1 })
+					end)
+					push(player)
+				end
 				return nil, if r == "full" then "part full" elseif r == "limit" then "part limit" else "try again"
 			end
 			towns:_with(player.UserId, function(st: any)
-				(require(Game.store) :: any).useGame.setState({ parts = math.max(0, (st.parts or 0) - 1) })
 				st.toast("⚙ Part given. Thanks for helping!")
 			end)
 			push(player)

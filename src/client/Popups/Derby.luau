@@ -20,6 +20,7 @@ local Rules = require(Shared:WaitForChild("DerbyRules")) :: any
 local Game = Shared:WaitForChild("Game")
 local store = require(Game:WaitForChild("store")) :: any
 local Ui = require(script.Parent.Parent.Ui) :: any
+local Notices = require(script.Parent.Parent.Notices) :: any
 local Motion = require(script.Parent.Parent.Motion) :: any
 local Juice = require(script.Parent.Parent.Juice) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
@@ -511,7 +512,10 @@ function Popup.start(ctx: any)
 					return
 				end
 				lastCard = os.clock()
-				Popup.card(root)
+				-- (Its turn in the main screen's one spot: client/Notices.)
+				Notices.card("derby", function()
+					return Popup.card(root)
+				end, { rank = 2 })
 			end)
 			if not ok then
 				warn("Derby card:", err)

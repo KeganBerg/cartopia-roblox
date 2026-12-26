@@ -53,13 +53,21 @@ local function make(p: any, frame: CFrame): BasePart
 	if p.s == "Cylinder" then
 		q.Shape = Enum.PartType.Cylinder
 	elseif p.s == "Ball" then
-		q.Shape = Enum.PartType.Ball
+		if math.abs(p.w - p.h) > 0.01 or math.abs(p.w - p.d) > 0.01 then
+			-- (A Ball part is always round, as wide as its smallest side: a stretched one is a
+			-- sphere mesh on a block, so it keeps the size it was given.)
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = q
+		else
+			q.Shape = Enum.PartType.Ball
+		end
 	end
 	part = q
 	part.Name = p.n
 	part.Anchored = true
 	part.Size = Vector3.new(p.w, p.h, p.d)
-	part.CFrame = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0)
+	part.CFrame = frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0) * CFrame.Angles(0, 0, p.rz or 0) * CFrame.Angles(p.rx or 0, 0, 0)
 	part.Color = Color3.fromHex(p.c)
 	part.Material = material(p.m)
 	part.TopSurface = Enum.SurfaceType.Smooth

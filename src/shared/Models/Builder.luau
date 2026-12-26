@@ -15,6 +15,7 @@ local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
+local Paint = require(script.Parent.Paint)
 
 local Builder = {}
 
@@ -534,6 +535,17 @@ local function wheelKeys(): { [string]: boolean }
 					if p[1] == "m" then
 						set[p[13]] = true
 					end
+				end
+			end
+		end
+	end
+	-- (And the townspeople's dogs, client/Dogs: small meshes seen close up, their coats' colours cut
+	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 5) == "dogs:" then
+			for _, p in parts do
+				if p[1] == "m" then
+					set[p[13]] = true
 				end
 			end
 		end
@@ -1141,6 +1153,7 @@ function Builder.paint(model: Model, paint: Color3)
 			d.Color = paint
 		end
 	end
+	Paint.coatStock(model)
 end
 
 return Builder
