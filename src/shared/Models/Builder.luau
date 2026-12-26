@@ -539,6 +539,17 @@ local function wheelKeys(): { [string]: boolean }
 			end
 		end
 	end
+	-- (And the townspeople's dogs, client/Dogs: small meshes seen close up, their coats' colours cut
+	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 5) == "dogs:" then
+			for _, p in parts do
+				if p[1] == "m" then
+					set[p[13]] = true
+				end
+			end
+		end
+	end
 	wheelSet = set
 	return set
 end
