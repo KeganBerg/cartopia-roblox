@@ -134,10 +134,27 @@ function build(src) {
     encode(fs.pcm, join(OUT, 'sprites', 'features.mp3'), 160)
     add('sprites/features.mp3', { regions: fs.regions })
   }
+  if (mp3s(join(src, 'storm')).length) list.push(storm(src))
   const voice = sprite(mp3s(join(src, 'voice')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'voice', f)) })))
   encode(voice.pcm, join(OUT, 'sprites', 'voice.mp3'), 96)
   add('sprites/voice.mp3', { regions: voice.regions })
 
+  writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
+}
+
+// The tornado's own sounds (tools/audio/synth.mjs), in a sprite of their own.
+function storm(src) {
+  const s = sprite(mp3s(join(src, 'storm')).map((f) => ({ name: stem(f), pcm: decode(join(src, 'storm', f)), loop: f.endsWith('-loop.mp3') })))
+  const file = 'sprites/storm.mp3'
+  encode(s.pcm, join(OUT, file), 160)
+  console.log(file)
+  return { file, hash: createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 10), regions: s.regions }
+}
+
+// Just that one again, with every other file (and its uploaded id) left as it is.
+function buildStorm(src) {
+  const list = JSON.parse(readFileSync(LIST, 'utf8')).filter((e) => e.file !== 'sprites/storm.mp3')
+  list.push(storm(src))
   writeFileSync(LIST, JSON.stringify(list, null, 1) + '\n')
 }
 
@@ -185,8 +202,9 @@ function ids() {
 
 const arg = process.argv[2]
 if (!arg) {
-  console.error('usage: node tools/audio/build.mjs <recordings folder> | --ids')
+  console.error('usage: node tools/audio/build.mjs <recordings folder> [--storm] | --ids')
   process.exit(1)
 }
-if (arg !== '--ids') build(resolve(arg))
+if (process.argv[3] === '--storm') buildStorm(resolve(arg))
+else if (arg !== '--ids') build(resolve(arg))
 ids()
