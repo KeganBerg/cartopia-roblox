@@ -1675,6 +1675,39 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 		print(`[foot] jump {jump.AbsolutePosition} {jump.AbsoluteSize} sprint {b and b.AbsolutePosition} {b and b.AbsoluteSize} visible {b and b.Visible}`)
 		Ov.check("on foot", screens(), W, H)
+		-- On skis in Snowcrest Peaks (client/Skiing): TUCK and SKIS OFF; then on a timed run.
+		do
+			local function again(label)
+				for _ = 1, 2 do
+					settle()
+					sizes(tg)
+					sizes(gi)
+					GI.repaint()
+				end
+				settle()
+				Ov.check(label, screens(), W, H)
+			end
+			local FootExit = emu.require(client.FootExit)
+			playerArg:SetAttribute("Ski", "ski")
+			FootExit.set("ski", { leave = function() end, title = "", body = "", icon = "", text = "SKIS OFF", quick = true })
+			again("on skis")
+			local CT = emu.require(client.Trials)
+			local Races = emu.require(RS.Shared.SkiRaces)
+			local race = Races.LIST[2]
+			local points = {}
+			for _, m in Races.marks(race.id) do
+				table.insert(points, { m.x, m.y, m.z, 0, 1, math.min(m.half, 14) })
+			end
+			CT._event({ op = "count", route = "ski" .. race.id, info = { name = race.name, color = race.glow, gates = true, quit = function() end }, points = points, goAt = 0 })
+			again("on skis count")
+			CT._event({ op = "go", route = "ski" .. race.id, startAt = 0, n = #points })
+			CT._event({ op = "cp", route = "ski" .. race.id, i = 2, n = #points, ms = 13000, late = 2 })
+			again("on skis racing")
+			CT._event({ op = "stop", route = "ski" .. race.id })
+			FootExit.set("ski", nil)
+			playerArg:SetAttribute("Ski", nil)
+			again("off skis")
+		end
 		-- A tip card up too: it keeps clear of SPRINT and the jump button (Popups/Tips keepClear).
 		local Tips = emu.require(client.Popups.Tips)
 		if Tips._preview then

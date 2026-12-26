@@ -949,7 +949,11 @@ local function paintButtons()
 			if label then
 				Ui.setText(label, text)
 			end
-			footButton.Size = UDim2.fromOffset(if text == "EXIT" then 92 else LEAVE_W, 48)
+			local w = if text == "EXIT" then 92 else LEAVE_W
+			footButton.Size = UDim2.fromOffset(w, 48)
+			-- (Its right edge stays on the row's: Ui.button turns the anchor to the middle.)
+			local at = footButton.Position
+			footButton.Position = UDim2.new(1, -math.floor(w * (1 - footButton.AnchorPoint.X) + 0.5), at.Y.Scale, at.Y.Offset)
 		end
 	end
 	if photoButton then
