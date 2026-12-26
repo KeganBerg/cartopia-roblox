@@ -89,6 +89,8 @@ require(script.Tickers).start()
 require(script.GlobeSpin).start()
 -- Street clocks in the old town, Financial District and Highvale tell the game's time (client/StreetClocks).
 require(script.StreetClocks).start()
+-- Phones and low graphics draw the softer flakes in gloss car paint (client/PaintFlake).
+require(script.PaintFlake).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
