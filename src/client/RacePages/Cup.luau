@@ -98,14 +98,15 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 
 	-- ── Left: the race, the car's mastery, and the race button ────────────────────────────────
 	local left = Ui.new("Frame", { Name = "Picked", Size = UDim2.new(0.465, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
-	local LADDER, CLASSES, GO, GAP = 54, 50, 52, 8
+	-- (GAP 14: the button and the cards stand 3 to 5 above their own foot.)
+	local LADDER, CLASSES, GO, GAP = 54, 50, 52, 14
 	local below = (if car then LADDER + CLASSES + 2 * GAP else 0) + GO + GAP
 	local _, banner = api.tile(left, { Name = "Banner", Size = UDim2.new(1, 0, 1, -below) }, if r.night then "#1b2350" else v.sky, if r.night then "#0b1030" else "#14213d", true)
 	banner.ClipsDescendants = true
 	-- The host: in the middle of the room over the words, or in the corner (.tt-host) of a phone's
 	-- short banner.
 	local pageW, pageH = api.measure(page)
-	local bannerW, room = pageW * 0.465 - 6, pageH - below - 104
+	local bannerW, room = pageW * 0.465 - 6, pageH - below - 109
 	local host
 	if room >= 150 then
 		local w = math.min(bannerW * 0.72, room * 1.2)
@@ -165,7 +166,9 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 	-- ── Right: the classes, the class's three races, the first-win crate ──────────────────────
 	local right = Ui.new("Frame", { Name = "Cups", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.535, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
 	local TABS, GRID = 58, 112
-	local tabs = Ui.new("Frame", { Name = "Classes", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, TABS), BackgroundTransparency = 1, Parent = right }, {
+	-- (Both grids a hair wider than the column, so their last card ends 1 short of its edge: the
+	-- cells and gaps at exactly its width can wrap.)
+	local tabs = Ui.new("Frame", { Name = "Classes", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 5, 0, TABS), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 6, -6, 1, 0), CellPadding = UDim2.fromOffset(6, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, c in classes.CAR_CLASSES do
@@ -193,7 +196,7 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 			pick(to)
 		end)
 	end
-	local grid = Ui.new("Frame", { Name = "Races", Position = UDim2.fromOffset(0, 4 + TABS + 12), Size = UDim2.new(1, 0, 0, GRID), BackgroundTransparency = 1, Parent = right }, {
+	local grid = Ui.new("Frame", { Name = "Races", Position = UDim2.fromOffset(0, 4 + TABS + 12), Size = UDim2.new(1, 2, 0, GRID), BackgroundTransparency = 1, Parent = right }, {
 		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -7, 1, 0), CellPadding = UDim2.fromOffset(9, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, x in cups.cupRacesOf(r.cls) do
