@@ -403,12 +403,14 @@ local function contentOf(root: Instance?, seen: { [string]: boolean }, into: { I
 	return n
 end
 local seenIds: { [string]: boolean } = {}
-local fetching, fetched, fetchTotal = 0, 0, 0
+local fetching: { [string]: number } = {} -- batches still running, by group
+local fetched, fetchTotal = 0, 0
 local fetchShown = false -- once step 5 has the bar
-local fetchLog: { [string]: { n: number, last: number } } = {}
+local fetchLog: { [string]: { n: number, last: number, lastId: string } } = {}
 -- Downloads what's new under root, in a few batches at once so one slow download doesn't hold up
 -- the rest.
 local BATCHES = 8
+local MENUS_WAIT = 0.5 -- seconds the menus' pictures may take once the town's and land's are in
 local function fetch(name: string, root: Instance?)
 	local list: { Instance } = {}
 	local n = contentOf(root, seenIds, list)
@@ -416,7 +418,7 @@ local function fetch(name: string, root: Instance?)
 		return
 	end
 	fetchTotal += n
-	local log: { n: number, last: number } = fetchLog[name] or { n = 0, last = 0 }
+	local log: { n: number, last: number, lastId: string } = fetchLog[name] or { n = 0, last = 0, lastId = "" }
 	fetchLog[name] = log
 	log.n += n
 	for b = 1, math.min(BATCHES, #list) do
@@ -424,16 +426,17 @@ local function fetch(name: string, root: Instance?)
 		for i = b, #list, BATCHES do
 			table.insert(batch, list[i])
 		end
-		fetching += 1
+		fetching[name] = (fetching[name] or 0) + 1
 		task.spawn(function()
 			-- (Called once per id fetched, a mesh's and its texture's each.)
-			pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function(id: string)
+				log.lastId = id
 				fetched = math.min(fetched + 1, fetchTotal)
 				if fetchShown then
 					screen:set(LABEL, math.max(screen.progress, 0.6 + 0.38 * fetched / fetchTotal))
 				end
 			end)
-			fetching -= 1
+			fetching[name] -= 1
 			log.last = os.clock() - scriptAt
 		end)
 	end
@@ -483,8 +486,15 @@ creepTo = 0.95
 fetchShown = true
 screen:set(LABEL, 0.6)
 local until_ = os.clock() + PRELOAD
+local worldIn: number? = nil -- when the town's and the land's were all in
 waitFor(function()
-	return fetching == 0 or os.clock() > until_
+	local now = os.clock()
+	if (fetching.town or 0) == 0 and (fetching.land or 0) == 0 then
+		worldIn = worldIn or now
+	end
+	-- (A menu picture or two came in long after everything else, up to 2.7 s, Studio 2026-12-26:
+	-- they get a moment more, and the join doesn't wait on them.)
+	return now > until_ or (worldIn ~= nil and ((fetching.menus or 0) == 0 or now - worldIn > MENUS_WAIT))
 end)
 
 stepDone("downloads")
@@ -605,6 +615,6 @@ local full = line .. "\nServer: " .. (if type(server) == "string" then server el
 print("[Cartopia] " .. full)
 local got = {}
 for name, l in fetchLog do
-	table.insert(got, string.format("%s %d by %.1fs", name, l.n, l.last))
+	table.insert(got, string.format("%s %d by %.1fs (last %s)", name, l.n, l.last, l.lastId))
 end
 print("[Cartopia] Downloads: " .. table.concat(got, ", "))
