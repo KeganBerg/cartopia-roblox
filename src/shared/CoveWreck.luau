@@ -1309,7 +1309,7 @@ local function beach(list: { Piece })
 		for k = 0, 2 do
 			put(list, f, "Log", "Cylinder", 0, 0.3, 0, ypr(k * 1.1, 0, 0.15), 3, 0.5, 0.5, "#2a1f16", "Wood")
 		end
-		put(list, f, "Embers", "Cylinder", 0, 0.1, 0, UP, 0.2, 1.8, 1.8, "#a83a14", "Neon", { t = 0.4, light = { colour = "#ff7a2a", range = 10, brightness = 0.8 } })
+		put(list, f, "Embers", "Cylinder", 0, 0.1, 0, UP, 0.2, 1.8, 1.8, "#a83a14", "Neon", { t = 0.4, light = { colour = "#ff7a2a", range = 10, brightness = 0.8 }, heat = true })
 		put(list, f, "Pot", "Ball", 2.8, 0.6, -2.4, ID, 1.3, 1, 1.3, IRON, "Metal")
 		put(list, f, "Bedroll", "Cylinder", -3.6, 0.4, 1.2, rotY(0.4), 3.6, 0.8, 0.8, "#7a2f2f", "Fabric")
 		beam(list, f, "LeanTo", "Block", -4, 3, -2.5, -6.5, 0.2, -2.5, 0.2, "#7a6248", "Wood", nil, 5)

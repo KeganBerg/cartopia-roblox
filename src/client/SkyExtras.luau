@@ -503,6 +503,16 @@ local function route(kind: string, model: Model, t: number, walking: boolean): F
 	}
 end
 
+-- The fly-over's heat shimmer behind it (client/HeatHaze, required late: it loads after this).
+local function heatTrail(at: Vector3?, back: Vector3, width: number)
+	local ok, HeatHaze = pcall(function()
+		return require(script.Parent:FindFirstChild("HeatHaze") :: any) :: any
+	end)
+	if ok and HeatHaze and HeatHaze.trail then
+		HeatHaze.trail("flyover", if at then at + back else nil, width)
+	end
+end
+
 local function flyOvers(t: number, n: number, w: any, walking: boolean)
 	-- The first one comes over a little sooner than the rest.
 	if nextFlight < 0 then
@@ -528,6 +538,7 @@ local function flyOvers(t: number, n: number, w: any, walking: boolean)
 	if k >= 1 or s.walking ~= walking then
 		s.model.Parent = nil
 		flight = nil
+		heatTrail(nil, Vector3.zero, 0)
 		nextFlight = t + extras.flyByGap(math.random())
 		return
 	end
@@ -558,6 +569,18 @@ local function flyOvers(t: number, n: number, w: any, walking: boolean)
 	end
 	local pivot = CFrame.new(at) * turn
 	s.model:PivotTo(pivot)
+	-- Hot engine wash shimmering just behind it (client/HeatHaze); not the balloon or the blimp.
+	if s.kind ~= "balloon" and s.kind ~= "blimp" then
+		local fs = s :: any
+		if not fs.heatLong then
+			-- (Measured once a flight: the model's size doesn't change on the way.)
+			local size = s.model:GetExtentsSize()
+			fs.heatLong = math.max(size.X, size.Z)
+		end
+		local long = fs.heatLong :: number
+		local back = if s.kind == "rocket" then -(pivot.UpVector) else -vel
+		heatTrail(pivot.Position, back * (long * 0.5 + long * 0.2), long * 0.4)
+	end
 	-- Rotors and props turn (FlyByModels.tsx useFrame), about their own hubs.
 	local dt = if lastSpin < 0 then 0 else math.min(t - lastSpin, 0.1)
 	lastSpin = t

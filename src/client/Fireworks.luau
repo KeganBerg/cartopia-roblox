@@ -218,6 +218,12 @@ local function rocket(shell: any, show: number): Rocket
 		r.from = Vector3.new(rack.x, base.Y + 5, rack.z)
 		r.to = Vector3.new(shell.x, shell.y, shell.z) + Vector3.new(base.X, base.Y, base.Z)
 	end
+	-- A ripple of hot air over the mortar or tube it leaves (client/HeatHaze).
+	local from = r.from
+	pcall(function()
+		local HeatHaze = require(script.Parent:FindFirstChild("HeatHaze") :: any) :: any
+		HeatHaze.burst(from, 3, 1.4)
+	end)
 	r.t0 = show + shell.t - shell.rise
 	r.t1 = show + shell.t
 	r.shell = shell

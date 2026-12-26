@@ -1148,7 +1148,7 @@ local function shaftPieces(): Out
 	end
 	box(out, "ShaftLid", "Cylinder", 0, SH.top + 13, 0, 3, SH.r * 1.4, SH.r * 1.4, BASALT[3], "Basalt", { lod = "near", rz = HALF_PI })
 	-- The lava lake and its glow, dark crust plates on it.
-	box(out, "ShaftLava", "Cylinder", 0, SH.lava, 0, 1, SH.r * 2 + 4, SH.r * 2 + 4, LAVA, "Neon", { lod = "near", rz = HALF_PI, light = { range = 60, brightness = 3, colour = "#ff6a1f" } })
+	box(out, "ShaftLava", "Cylinder", 0, SH.lava, 0, 1, SH.r * 2 + 4, SH.r * 2 + 4, LAVA, "Neon", { lod = "near", rz = HALF_PI, light = { range = 60, brightness = 3, colour = "#ff6a1f" }, heat = true })
 	box(out, "ShaftLavaHeart", "Cylinder", 0, SH.lava + 0.55, 0, 0.2, SH.r, SH.r, LAVA_HOT, "Neon", { lod = "near", rz = HALF_PI })
 	box(out, "ShaftFloor", "Cylinder", 0, SH.lava - 3, 0, 5, SH.r * 2 + 6, SH.r * 2 + 6, BASALT[3], "Basalt", { lod = "near", rz = HALF_PI, solid = true })
 	for i = 0, 9 do
