@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { C, E, S, chain, clamp, cut, len3, place, r4, smax, smin, union } from './bones.mjs'
+import { C, E, S, chain, clamp, cut, len3, meld, meldLight, place, r4, smax, smin, union } from './bones.mjs'
 import { add3, both, box, fur, lerp, lineOn, onto, piece, tufts } from './dogs.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -76,32 +76,30 @@ function legs(k) {
 
 function quad(q) {
   const parts = []
-  const step = q.step ?? 0.075, fine = q.fine ?? 0.17, err = q.err ?? 0.034
+  const step = q.step ?? 0.075, fine = q.fine ?? 0.17, err = q.err ?? 0.014
   const add = (name, bone, at, spec, more = {}) => parts.push({ name, bone, at, ...more, ...spec })
-  // (The neck and the body take the light as one, so no seam shows where they meet: under the neck
-  // as they stand, over it as they are with its head down in the grass. graze: how far it turns down,
-  // and moves down and ahead, as client/AnimalMeshes' GRAZE has it.)
-  const melt = 0.5, [turn, dip, on] = q.graze, c = Math.cos(turn), n = Math.sin(turn)
-  const [, ny, nz] = q.neck
-  // Each from the neck's root: the body, the body as the head has it when it's down, and the head as
-  // the body has it then.
-  const bodyF = (x, y, z) => q.body.f(x, y + ny, z + nz)
-  const bodyDown = (x, y, z) => bodyF(x, y * c - z * n - dip, y * n + z * c + on)
-  const headDown = (x, y, z) => q.head.f(x, (y + dip) * c + (z - on) * n, (z - on) * c - (y + dip) * n)
-  const over = (stand, down) => (x, y, z) => lerp(stand(x, y, z), down(x, y, z), clamp(0.5 + (y - z) * 0.9, 0, 1))
-  const lit = over(union(melt, bodyF, q.head.f), union(melt, bodyF, headDown))
-  add('body', 'body', [0, 0, 0], { shade: (x, y, z) => lit(x, y - ny, z - nz), ...q.body, step, fine, err })
-  add('head', 'neck', q.neck, { shade: over(union(melt, q.head.f, bodyF), union(melt, q.head.f, bodyDown)), ...q.head, step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.6 })
-  add('tail', 'tail', q.tail.at, { ...q.tail, step: step * 0.6, fine: fine * 0.6, err: err * 0.5 })
+  // (The neck grows out of the body in one soft curve, each piece with its half of it, and the legs
+  // take the light with the body, so no seam shows where they meet.)
+  const melt = q.melt ?? 0.5, [, ny, nz] = q.neck
+  const bodyF = q.body.f, headF = q.head.f
+  const headOn = (x, y, z) => headF(x, y - ny, z - nz), bodyOn = (x, y, z) => bodyF(x, y + ny, z + nz)
   const [f1, f2] = legs(q.fore), [h1, h2] = legs({ ...q.hind, hind: true })
+  const legOn = (leg, at) => (x, y, z) => leg.f(Math.abs(x) - at[0], y - at[1], z - at[2])
+  const legsOn = union(0, legOn(f1, q.fore.at), legOn(h1, q.hind.at))
+  const knee = 0.16, round = 0.3 // (Only the light: they swing too far for a fillet, whose edge would show.)
+  add('body', 'body', [0, 0, 0], { ...q.body, f: meld(melt, bodyF, headOn, 0.02), light: meldLight(round, bodyF, legsOn, meldLight(melt, bodyF, headOn)), step, fine, err })
+  add('head', 'neck', q.neck, { ...q.head, f: meld(melt, headF, bodyOn), light: meldLight(melt, headF, bodyOn), step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.7 })
+  add('tail', 'tail', q.tail.at, { ...q.tail, step: step * 0.6, fine: fine * 0.6, err: err * 0.5 })
   const fk = [0, -q.fore.top, 0], hk = [0, -q.hind.top, 0]
+  const joined = (leg, at, shin, top) => ({ light: meldLight(knee, leg.f, (x, y, z) => shin.f(x, y + top, z), meldLight(round, leg.f, (x, y, z) => bodyF(x + at[0], y + at[1], z + at[2]))) })
+  const bent = (shin, leg, top) => ({ light: meldLight(knee, shin.f, (x, y, z) => leg.f(x, y - top, z)) })
   const lt = { step: step * 0.6, fine: fine * 0.6, err: err * 0.55 }
   const hoofR = (l) => [['hoof', (x, y, z) => y - l.hoofY + 0.02 * Math.sin(x * 9) - z * 0.12]]
   const legR = q.legRegions ?? (() => [])
-  add('foreUpper', 'f1', q.fore.at, { ...f1, ...lt, tris: q.legTris ?? 130, regions: q.upperRegions?.('fore') ?? [] }, { mirror: true })
-  add('foreLower', 'f2', add3(q.fore.at, fk), { ...f2, ...lt, tris: (q.legTris ?? 130) * 1.5, regions: [...hoofR(f2), ...legR('fore')] }, { mirror: true })
-  add('hindUpper', 'h1', q.hind.at, { ...h1, ...lt, tris: q.legTris ?? 130, regions: q.upperRegions?.('hind') ?? [] }, { mirror: true })
-  add('hindLower', 'h2', add3(q.hind.at, hk), { ...h2, ...lt, tris: (q.legTris ?? 130) * 1.6, regions: [...hoofR(h2), ...legR('hind')] }, { mirror: true })
+  add('foreUpper', 'f1', q.fore.at, { ...f1, ...joined(f1, q.fore.at, f2, q.fore.top), ...lt, tris: q.legTris ?? 220, regions: q.upperRegions?.('fore') ?? [] }, { mirror: true })
+  add('foreLower', 'f2', add3(q.fore.at, fk), { ...f2, ...bent(f2, f1, q.fore.top), ...lt, tris: (q.legTris ?? 220) * 1.5, regions: [...hoofR(f2), ...legR('fore')] }, { mirror: true })
+  add('hindUpper', 'h1', q.hind.at, { ...h1, ...joined(h1, q.hind.at, h2, q.hind.top), ...lt, tris: q.legTris ?? 220, regions: q.upperRegions?.('hind') ?? [] }, { mirror: true })
+  add('hindLower', 'h2', add3(q.hind.at, hk), { ...h2, ...bent(h2, h1, q.hind.top), ...lt, tris: (q.legTris ?? 220) * 1.6, regions: [...hoofR(h2), ...legR('hind')] }, { mirror: true })
   return { parts, joints: { neck: q.neck, tail: q.tail.at, fore: q.fore.at, hind: q.hind.at, foreTop: q.fore.top, hindTop: q.hind.top, foreShin: q.fore.shin, hindShin: q.hind.shin } }
 }
 
@@ -171,19 +169,20 @@ function cow() {
   const strap = (x, y, z) => smax(smax(face(x, y, z) - 0.06, -0.02 - face(x, y, z), 0.02), band(x, y, z), 0.04)
   const hang = onto(face, [0, -0.6, 1.12])
   const bell = union(0.03, C(add3(hang, [0, 0.02, 0]), add3(hang, [0, -0.16, 0]), 0.075, 0.075), C(add3(hang, [0, -0.24, 0]), add3(hang, [0, -0.5, 0]), 0.16, 0.25), (x, y, z) => smax(Math.hypot(x - hang[0], z - hang[2]) - 0.31, Math.abs(y - hang[1] + 0.66) - 0.05, 0.05), S(add3(hang, [0, -0.76, 0]), 0.085))
+  // (The one by the neck runs on over it.)
+  const marks = blots([[[1.2, 4.0, 1.1], [0.95, 1.1, 0.95]], [[-1.2, 3.4, 0.2], [0.9, 1.15, 1.25]], [[0.9, 3.9, -1.5], [1.0, 1.1, 0.85]], [[-0.8, 4.6, -2.1], [0.95, 0.85, 0.75]], [[-1.0, 4.2, 2.3], [0.6, 0.8, 0.6]], [[1.1, 2.6, -0.3], [0.5, 0.5, 0.5]]])
   return quad({
-    graze: [0.98, 0.3, 0.12],
     body: {
-      f: body, lo: [-1.7, 1.2, -3.3], hi: [1.7, 5.4, 3.7], tris: 760,
-      regions: [['mark', blots([[[1.2, 4.0, 1.1], [0.95, 1.1, 0.95]], [[-1.2, 3.4, 0.2], [0.9, 1.15, 1.25]], [[0.9, 3.9, -1.5], [1.0, 1.1, 0.85]], [[-0.8, 4.6, -2.1], [0.95, 0.85, 0.75]], [[-1.0, 4.2, 2.3], [0.6, 0.8, 0.6]], [[1.1, 2.6, -0.3], [0.5, 0.5, 0.5]]])]],
+      f: body, lo: [-1.7, 1.2, -3.3], hi: [1.7, 5.4, 3.7], tris: 2000,
+      regions: [['mark', marks]],
       extra: [extra('pink', udder, [0, 2.0, -1.15], [0.75, 0.7, 0.85], 200, 0.06)],
     },
     neck,
     head: {
-      f: whole, lo: [-1.65, -1.1, -0.95], hi: [1.65, 1.75, 3.5], tris: 760,
+      f: whole, lo: [-1.65, -1.1, -0.95], hi: [1.65, 1.75, 3.5], tris: 1600,
       regions: [
         ['pink', (x, y, z) => Math.max((z - o[2] - 1.28) * -1 + (y - o[1] + 0.6) * 0.35, -1)],
-        ['mark', (x, y, z) => Math.min(Math.max(0.6 - Math.abs(x), o[2] - 0.4 - z, o[1] - 0.45 - y), Math.max(blots([[add3(o, [0.5, 0.0, 0.45]), [0.5, 0.62, 0.55]], [add3(o, [-0.5, 0.0, 0.45]), [0.5, 0.62, 0.55]]], 0.05, 3)(x, y, z)))],
+        ['mark', (x, y, z) => Math.min(Math.max(marks(x, y + neck[1], z + neck[2]), z - 0.9), Math.max(0.6 - Math.abs(x), o[2] - 0.4 - z, o[1] - 0.45 - y), Math.max(blots([[add3(o, [0.5, 0.0, 0.45]), [0.5, 0.62, 0.55]], [add3(o, [-0.5, 0.0, 0.45]), [0.5, 0.62, 0.55]]], 0.05, 3)(x, y, z)))],
       ],
       extra: [
         extra('strap', strap, [0, 0.2, 0.75], [1.1, 1.2, 0.85], 420, 0.045),
@@ -257,22 +256,21 @@ function horse(kind) {
   }
   if (kind === 'carousel') return { body, head: whole, neck, o, more }
   const q = quad({
-    graze: deer ? [1.42, 0.14 / k, 0.18 / k] : [1.42, 0.2, 0.25],
     body: {
-      f: body, lo: [-1.7, 3.2, -3.5], hi: [1.7, 7.4, 3.8], tris: 700,
-      regions: deer ? [['light', (x, y, z) => Math.min(y - 4.12 + Math.abs(x) * 0.45 + Math.max(0, Math.abs(z) - 1.3) * 0.6, len3(x / 0.62, (y - 5.05) / 0.95, (z + 3.25) / 0.6) * 0.6 - 0.6)]] : [],
+      f: body, lo: [-1.7, 3.2, -3.5], hi: [1.7, 7.4, 3.8], tris: 2000,
+      regions: deer ? [['light', (x, y, z) => Math.min(y - 4.12 + Math.abs(x) * 0.45 + Math.max(0, Math.abs(z) - 0.95) * 1.2, len3(x / 0.62, (y - 5.05) / 0.95, (z + 3.25) / 0.6) * 0.6 - 0.6)]] : [],
     },
     neck,
     head: {
-      f: whole, lo: [-1.35, -1.25, -1.5], hi: [1.35, 3.9, 4.3], tris: 860, headStep: 0.055,
+      f: whole, lo: [-1.35, -1.25, -1.5], hi: [1.35, 3.9, 4.3], tris: 1700, headStep: 0.055,
       regions: deer
         ? [
           ['nose', (x, y, z) => o[2] + 1.98 * fl - z + (o[1] - 1.0 - y) * 0.5],
-          ['light', (x, y, z) => Math.min(Math.max(y - o[1] + 0.92 - (z - o[2]) * -0.12, o[2] + 0.4 - z), len3(x / 0.3, (y - 0.9) / 0.95, (z - 1.75) / 0.55) * 0.3 - 0.3)],
+          ['light', (x, y, z) => Math.min(Math.max(y - o[1] + 0.92 - (z - o[2]) * -0.12, o[2] + 0.4 - z), len3(x / 0.44, (y - 1.3) / 0.42, (z - 1.6) / 0.7) * 0.42 - 0.42)],
         ]
         : [
           ['nose', (x, y, z) => o[2] + 1.62 - z + (y - o[1] + 0.9) * 0.55 + 0.03 * Math.sin(x * 9)],
-          ['light', (x, y, z) => Math.max(Math.abs(x) - 0.13 - 0.05 * Math.sin((z - o[2]) * 5), o[2] + 0.62 - z, y > o[1] - 1.4 + 0 * z ? -1 : 1, (o[1] - 0.55 - (z - o[2]) * 0.52) - y)],
+          ['light', (x, y, z) => Math.max(Math.abs(x) - 0.13 - 0.05 * Math.sin((z - o[2]) * 5), o[2] + 0.62 - z, y > o[1] - 1.4 + 0 * z ? -1 : 1, (o[1] - 0.1 - (z - o[2] - 0.5) * 0.68) - y)],
         ],
       extra: [...eyes(head, add3(o, [0.52, -0.06, 0.58]), deer ? 0.15 : 0.135), ...more],
     },
@@ -282,7 +280,6 @@ function horse(kind) {
     fore: { at: [0.62 * g, 4.05, 1.95], top: 1.85, shin: 2.2, r: deer ? [0.34, 0.2, 0.13, 0.2] : [0.42, 0.28, 0.185, 0.31], hoof: 0.4, cloven: deer },
     hind: { at: [0.64 * g, 4.2, -2.1], top: 1.7, shin: 2.5, r: deer ? [0.42, 0.22, 0.135, 0.2] : [0.5, 0.31, 0.195, 0.31], hoof: 0.4, cloven: deer },
     legRegions: deer ? undefined : (w) => (w === 'hind' ? [['light', (x, y) => y + 1.55 + 0.05 * Math.sin(x * 20)]] : []),
-    legTris: 130,
   })
   return { ...q, scale: k }
 }
@@ -365,7 +362,6 @@ function sheep() {
   const ruff = tufts(E([0, 0.05, 0.05], [0.72, 0.75, 0.5]), 44, [0, 0.05, 0.05], [0.7, 0.72, 0.48], 0.2)
   const mouth = lineOn(whole, [add3(o, [-0.2, -0.58, 0.98]), add3(o, [0, -0.56, 1.2]), add3(o, [0.2, -0.58, 0.98])], 0.018)
   return quad({
-    graze: [0.95, 0.35, 0.1],
     body: { f: wool, lo: [-1.7, 1.1, -2.4], hi: [1.7, 4.3, 2.3], tris: 2100, role: 'wool' },
     step: 0.07, err: 0.028,
     neck,
@@ -376,7 +372,7 @@ function sheep() {
     tail: { at: [0, 3.0, -1.85], role: 'wool', f: tufts(E([0, -0.25, -0.1], [0.2, 0.42, 0.18]), 16, [0, -0.25, -0.1], [0.2, 0.42, 0.18], 0.13), lo: [-0.5, -1.0, -0.6], hi: [0.5, 0.45, 0.4], tris: 150 },
     fore: { at: [0.58, 1.95, 1.05], top: 0.8, shin: 1.15, r: [0.27, 0.19, 0.135, 0.19], hoof: 0.26, cloven: true },
     hind: { at: [0.6, 2.0, -1.1], top: 0.75, shin: 1.25, r: [0.3, 0.2, 0.14, 0.19], hoof: 0.26, cloven: true },
-    legTris: 90,
+    legTris: 170,
   })
 }
 
@@ -398,9 +394,8 @@ function pig() {
   const smile = lineOn(head, [add3(o, [-0.34, -0.42, 0.72]), add3(o, [-0.2, -0.56, 0.86]), add3(o, [0, -0.6, 0.94]), add3(o, [0.2, -0.56, 0.86]), add3(o, [0.34, -0.42, 0.72])], 0.022)
   const curl = Array.from({ length: 16 }, (_, i) => { const t = i / 15, a = t * Math.PI * 3.2; return [0.17 * Math.sin(a), 0.1 + 0.17 * (1 - Math.cos(a)) * 0.9, -0.05 - 0.42 * t] })
   return quad({
-    graze: [0.42, 0.2, 0.1],
-    body: { f: body, lo: [-1.5, 0.5, -2.3], hi: [1.5, 3.3, 2.7], tris: 620 },
-    step: 0.06, err: 0.026,
+    body: { f: body, lo: [-1.5, 0.5, -2.3], hi: [1.5, 3.3, 2.7], tris: 1700 },
+    step: 0.06, err: 0.012,
     neck,
     head: {
       f: whole, lo: [-1.2, -1.0, -1.05], hi: [1.2, 1.15, 1.75], tris: 640, headStep: 0.045,
@@ -414,7 +409,7 @@ function pig() {
     tail: { at: [0, 2.3, -1.95], role: 'dark', f: chain(0.02, curl, curl.map((_, i) => lerp(0.085, 0.04, i / 15))), lo: [-0.35, -0.1, -0.65], hi: [0.35, 0.6, 0.15], tris: 200 },
     fore: { at: [0.6, 1.25, 1.2], top: 0.5, shin: 0.75, r: [0.32, 0.24, 0.18, 0.21], hoof: 0.24, cloven: true },
     hind: { at: [0.62, 1.3, -1.2], top: 0.5, shin: 0.8, r: [0.36, 0.25, 0.18, 0.21], hoof: 0.24, cloven: true },
-    legTris: 90,
+    legTris: 170,
   })
 }
 
@@ -548,10 +543,10 @@ function owl() {
   const body = union(0.16, E([0, 0.95, 0], [0.56, 0.78, 0.5]), E([0, 0.75, 0.05], [0.5, 0.5, 0.46]), E(o, [0.5, 0.43, 0.44]))
   const face = union(0.03, ...both((e) => E([e * 0.2, o[1] + 0.0, o[2] + 0.36], [0.24, 0.27, 0.09])))
   const f = union(0.05, cut(0.04, body, ...both((e) => E([e * 0.2, o[1] + 0.01, o[2] + 0.5], [0.17, 0.19, 0.1]))), face)
-  const wings = union(0, ...both((e) => union(0.05, E([e * 0.5, 0.98, -0.02], [0.13, 0.6, 0.36]), ...[0, 1, 2].map((i) => blade([e * 0.5, 1.0, -0.05 - i * 0.1], [e * 0.36, 0.22 + i * 0.05, -0.2 - i * 0.12], 0.13, 0.055, [0, 0, 1])))))
+  const wings = union(0, ...both((e) => union(0.12, E([e * 0.5, 0.98, -0.02], [0.13, 0.6, 0.36]), ...[0, 1, 2].map((i) => blade([e * 0.5, 1.0, -0.05 - i * 0.1], [e * 0.36, 0.22 + i * 0.05, -0.2 - i * 0.12], 0.13, 0.055, [0, 0, 1])))))
   const tail = union(0.03, ...[-1, 0, 1].map((i) => blade([i * 0.08, 0.55, -0.35], [i * 0.17, 0.1, -0.62], 0.13, 0.05, [1, 0, 0])))
-  // Flecks: short dark bars across the back, wings and crown.
-  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.075, 0.034, 0.075])] }).filter(([p]) => p[2] < 0.12 || p[1] < 1.2).map((x) => x[1]))
+  // Flecks: short dark bars across the back, wings and crown (none where a wing meets the body, half on each).
+  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.075, 0.034, 0.075])] }).filter(([p]) => (p[2] < 0.12 || p[1] < 1.2) && p[1] > 0.4 && (wings(...p) < 0.01 ? f(...p) > 0.035 : wings(...p) > 0.09)).map((x) => x[1]))
   // (Painted on, near enough: each lies flush with the feathers.)
   const flat = (field, marks) => (x, y, z) => smax(marks(x, y, z), field(x, y, z) - 0.004, 0.003)
   const eyeAt = (e) => [e * 0.2, o[1] + 0.03, o[2] + 0.36]
@@ -575,17 +570,17 @@ function duck(kind) {
   const chick = kind === 'chick'
   const o = chick ? [0, 1.42, 0.92] : [0, 1.55, 1.05], hr = chick ? 0.47 : 0.41
   const body = union(0.25, E([0, 0.32, 0], [0.82, 0.62, 1.4]), E([0, 0.45, 0.75], [0.66, 0.6, 0.62]), C([0, 0.7, 0.85], [0, o[1] - 0.1, o[2] - 0.05], 0.42, chick ? 0.36 : 0.29), E(o, [hr * 0.92, hr, hr * 1.12]))
-  const tail = chick ? C([0, 0.55, -1.2], [0, 0.72, -1.5], 0.2, 0.06) : union(0.04, ...[-1, 0, 1].map((i) => blade([i * 0.1, 0.55, -1.05], [i * 0.24, 0.92, -1.85 + Math.abs(i) * 0.1], 0.2, 0.1, [1, 0, 0])))
+  const tail = chick ? C([0, 0.55, -1.2], [0, 0.72, -1.5], 0.2, 0.06) : union(0.12, ...[-1, 0, 1].map((i) => blade([i * 0.1, 0.55, -1.05], [i * 0.24, 0.92, -1.85 + Math.abs(i) * 0.1], 0.2, 0.1, [1, 0, 0])))
   const whole = union(0.08, body, tail)
-  const wings = union(0, ...both((e) => union(0.06, E([e * 0.72, 0.6, 0.0], [0.17, 0.4, 0.85]), ...[0, 1, 2].map((i) => blade([e * 0.72, 0.75 - i * 0.16, 0.0], [e * (0.42 + i * 0.05), 0.88 - i * 0.17, -1.42 + i * 0.14], 0.18, 0.1, [0, 1, 0])))))
+  const wings = union(0, ...both((e) => union(0.13, E([e * 0.72, 0.6, 0.0], [0.17, 0.4, 0.85]), ...[0, 1, 2].map((i) => blade([e * 0.72, 0.75 - i * 0.16, 0.0], [e * (0.42 + i * 0.05), 0.88 - i * 0.17, -1.42 + i * 0.14], 0.18, 0.1, [0, 1, 0])))))
   const bill = union(0.05, (x, y, z) => smax(C([0, o[1] - 0.1, o[2] + hr * 0.8], [0, o[1] - 0.2, o[2] + hr + 0.52], 0.21, 0.2)(x * 0.92, y, z), Math.abs(y - (o[1] - 0.1 - (z - o[2] - hr * 0.8) * 0.17)) - 0.075, 0.05))
   const neckY = 1.08
   return {
     joints: {},
-    parts: [{ name: 'body', bone: 'body', at: [0, 0, 0], f: whole, lo: [-1.0, -0.45, -2.1], hi: [1.0, 2.2, 1.85], step: 0.05, fine: 0.09, err: 0.01, tris: 900, regions: chick
-      ? [['mark', (x, y, z) => Math.max(o[1] + 0.12 - y, z - o[2] - 0.22, -1)], ['mark', (x, y, z) => Math.max(0.72 - y - 0.03 * Math.sin(z * 9), z - 0.5)]].slice(0, 2)
+    parts: [{ name: 'body', bone: 'body', at: [0, 0, 0], f: whole, lo: [-1.0, -0.45, -2.1], hi: [1.0, 2.2, 1.85], step: 0.04, fine: 0.09, err: 0.006, tris: 1500, regions: chick
+      ? [['mark', (x, y, z) => Math.max(o[1] + 0.12 - y, z - o[2] - 0.22, -1)], ['mark', (x, y, z) => Math.max(smax(0.72 - y - 0.03 * Math.sin(z * 9), -0.98 - z, 0.25), z - 0.5)]].slice(0, 2)
       : [['head', (x, y, z) => Math.max(neckY - y + (z - 0.9) * -0.15, 0.2 - z)], ...(kind === 'drake' ? [['collar', (x, y, z) => Math.max(neckY - 0.11 - y + (z - 0.9) * -0.15, 0.2 - z)]] : []), ['breast', (x, y, z) => 0.62 - z + (y - 0.3) * 0.25 + 0.04 * Math.sin(y * 9 + x * 6)], ['tail', (x, y, z) => Math.max(z + 1.12, 0.52 - y + (z + 1.12) * -0.15)]],
-    extra: [{ role: 'back', f: wings, lo: [-1.05, 0.0, -1.7], hi: [1.05, 1.25, 1.0], step: 0.035, err: 0.008, tris: 700 }, extra('beak', bill, [0, o[1] - 0.15, o[2] + hr + 0.15], [0.4, 0.35, 0.62], 100, 0.045), ...eyes(body, [hr * 0.75, o[1] + 0.1, o[2] + hr * 0.5], chick ? 0.085 : 0.075, 0.75, 36)] }],
+    extra: [{ role: 'back', f: wings, lo: [-1.05, 0.0, -1.7], hi: [1.05, 1.25, 1.0], step: 0.03, err: 0.005, tris: 1000 }, extra('beak', bill, [0, o[1] - 0.15, o[2] + hr + 0.15], [0.4, 0.35, 0.62], 100, 0.045), ...eyes(body, [hr * 0.75, o[1] + 0.1, o[2] + hr * 0.5], chick ? 0.085 : 0.075, 0.75, 36)] }],
   }
 }
 

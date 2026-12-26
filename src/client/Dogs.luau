@@ -166,6 +166,7 @@ local function make(dog: Dog, list: { { string } }): { Bit }?
 	end
 	for _, x in list do
 		for _, sub in subs(dog.breed, x[1]) :: { Sub } do
+			Builder.sharpenPart(sub.template) -- (kept since before its full-detail mesh came)
 			local p = sub.template:Clone()
 			p.Name = "Dog" .. x[1]
 			p.Size = sub.size * dog.k
