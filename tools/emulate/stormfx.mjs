@@ -2,6 +2,7 @@
 // beams, the cloud's sheets, and each emitter's particles scattered at random ages. The ground,
 // barn, trees and car are stand-ins for size only.
 //   node tools/emulate/stormfx.mjs <dir with three installed> build/stormfx.json out.png [views]
+//   COVER=1 also prints how many times over each layer covers the screen
 //   views: far,road,near,up,under,air (default: all, two to a row)   SIZE=960x540
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -18,7 +19,7 @@ const req = createRequire(join(resolve(web), 'package.json'))
 for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(dirname(req.resolve('three')), f), join(dir, f))
 for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'stormglow', 'stormpuff', 'smokehaze', 'smoke', 'leaf', 'beam']) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
 copyFileSync(resolve(file), join(dir, 'scene.json'))
-const VIEWS = { far: [2300, 14, 800, 260, 40], road: [430, 9, 120, 75, 60], mid: [950, 20, 200, 110, 45], near: [150, 7, 60, 40, 70], up: [120, 6, -40, 150, 75], under: [500, 8, -380, 190, 80], air: [900, 420, 700, 130, 50] }
+const VIEWS = { far: [2300, 14, 800, 260, 40], chase: [180, 9, 90, 45, 70], road: [430, 9, 120, 75, 60], mid: [950, 20, 200, 110, 45], near: [150, 7, 60, 40, 70], up: [120, 6, -40, 150, 75], under: [500, 8, -380, 190, 80], air: [900, 420, 700, 130, 50] }
 const page = `<!doctype html><body style="margin:0"><canvas id=c width=${W} height=${H}></canvas><script type=module>
 import * as T from './three.module.js'
 const S = await (await fetch('scene.json')).json()
@@ -48,7 +49,7 @@ for (const p of S.parts) {
 for (const d of S.decals) {
   const col = lit([...new T.Color('#' + d.color)], 1)
   const m = new T.Mesh(new T.PlaneGeometry(d.size, d.size).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ map: texs[d.pic.key], color: new T.Color(...col), transparent: true, opacity: 1 - d.clear, depthWrite: false }))
-  m.applyMatrix4(M(d.cf)); m.position.y -= 0.6; scene.add(m)
+  m.applyMatrix4(M(d.cf)); m.position.y -= 0.6; m.userData.layer = 'Under'; scene.add(m)
 }
 const at = (k, f) => { for (let i = 1; i < k.length; i++) if (f <= k[i][0]) { const a = k[i - 1], b = k[i], w = (f - a[0]) / Math.max(1e-6, b[0] - a[0]); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * w) } return k[k.length - 1].slice(1) }
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -65,7 +66,7 @@ for (const e of S.emitters) {
     const t = texs[e.pic ? e.pic.key : 'smokehaze'].clone(); t.needsUpdate = true
     if (e.pic && e.pic.grid) { const fr = Math.min(15, Math.floor(f * 16)); t.repeat.set(0.25, 0.25); t.offset.set((fr % 4) / 4, 1 - (Math.floor(fr / 4) + 1) / 4) }
     const sp = new T.Sprite(new T.SpriteMaterial({ map: t, color: new T.Color(...lit(at(e.color, f), e.li)), opacity: 1 - at(e.clear, f)[0], transparent: true, depthWrite: false, rotation: (e.rot[0] + rnd() * (e.rot[1] - e.rot[0])) * Math.PI / 180 }))
-    const s = at(e.psize, f)[0] * 2 / 2; sp.scale.set(s, s, 1); sp.position.copy(pos); scene.add(sp)
+    const s = at(e.psize, f)[0] * 2 / 2; sp.scale.set(s, s, 1); sp.position.copy(pos); sp.userData.layer = e.name.replace(/\d+$/, ''); scene.add(sp)
   }
 }
 const beams = []
@@ -90,10 +91,26 @@ function drawBeams(cam) {
     const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: b.pic ? texs[b.pic.key] : null, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: b.le > 0.5 ? T.AdditiveBlending : T.NormalBlending }))
     // (Sorted by its middle, like everything else see-through.)
     const mid = g.boundingSphere.center.clone(); mid.addScaledVector(cam.position.clone().sub(mid).normalize(), b.z || 0) // (ZOffset: sorted nearer)
-    g.translate(-mid.x, -mid.y, -mid.z); m.position.copy(mid); g.boundingSphere.center.set(0, 0, 0); m.frustumCulled = false; /* (three sorts by it) */ beams.push(m); scene.add(m)
+    g.translate(-mid.x, -mid.y, -mid.z); m.position.copy(mid); g.boundingSphere.center.set(0, 0, 0); m.frustumCulled = false; /* (three sorts by it) */ m.userData.layer = b.name; beams.push(m); scene.add(m)
   }
 }
 window.shot = (v) => { const cam = new T.PerspectiveCamera(v[4], ${W / H}, 1, 20000); cam.position.set(v[0], v[1], v[2]); cam.lookAt(0, v[3], 0); drawBeams(cam); R.render(scene, cam); return c.toDataURL('image/png') }
+// How much of the screen each see-through layer covers, added up (1 = once over the whole screen):
+// what a phone's graphics chip pays for.
+window.cover = (v) => {
+  const cam = new T.PerspectiveCamera(v[4], ${W / H}, 1, 20000); cam.position.set(v[0], v[1], v[2]); cam.lookAt(0, v[3], 0); drawBeams(cam)
+  const G = R.getContext(), px = new Uint8Array(${W} * ${H} * 4), out = {}, one = new T.Color(1 / 255, 0, 0), was = scene.children.map((o) => o.visible)
+  R.setClearColor(0, 1)
+  for (const l of new Set(scene.children.map((o) => o.userData.layer).filter(Boolean))) {
+    for (const o of scene.children) { o.visible = o.userData.layer === l; if (o.visible) { const m = o.material; o.userData.m = m; o.material = o.isSprite ? new T.SpriteMaterial({ color: one, rotation: m.rotation, blending: T.AdditiveBlending, depthTest: false, depthWrite: false }) : new T.MeshBasicMaterial({ color: one, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, side: T.DoubleSide, transparent: true }) } }
+    R.render(scene, cam); G.readPixels(0, 0, ${W}, ${H}, G.RGBA, G.UNSIGNED_BYTE, px)
+    let n = 0; for (let i = 0; i < px.length; i += 4) n += px[i]
+    out[l] = Math.round(n / (px.length / 4) * 100) / 100
+    for (const o of scene.children) if (o.userData.m) { o.material = o.userData.m; delete o.userData.m }
+  }
+  scene.children.forEach((o, i) => { o.visible = was[i] })
+  return out
+}
 window.ready = true
 </script>`
 writeFileSync(join(dir, 'index.html'), page)
@@ -105,6 +122,10 @@ p.on('pageerror', (e) => console.error(e.message))
 await p.goto(`http://localhost:${srv.address().port}/`)
 await p.waitForFunction('window.ready', null, { timeout: 30000 })
 const sharp = createRequire(join(ROOT, 'tools/models/package.json'))('sharp')
+if (process.env.COVER) for (const n of want.split(',')) {
+  const c = await p.evaluate((v) => window.cover(v), VIEWS[n])
+  console.log(`${n} cover ${Object.values(c).reduce((a, x) => a + x, 0).toFixed(1)}: ${Object.entries(c).sort((a, x) => x[1] - a[1]).map(([k, x]) => `${k} ${x}`).join(', ')}`)
+}
 const names = want.split(','), cols = names.length > 1 ? 2 : 1, tiles = []
 for (const [i, n] of names.entries()) tiles.push({ input: Buffer.from((await p.evaluate((v) => window.shot(v), VIEWS[n])).split(',')[1], 'base64'), left: (i % cols) * W, top: Math.floor(i / cols) * H })
 await b.close(); srv.close(); rmSync(dir, { recursive: true })
