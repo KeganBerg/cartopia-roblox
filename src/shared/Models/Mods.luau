@@ -185,6 +185,7 @@ function Mods.fit(model: Model, carId: string, mods: { string }?, build: (string
 				if p:GetAttribute("Paint") and painted then
 					p.Color = painted.Color
 					p.Material = painted.Material
+					p.MaterialVariant = painted.MaterialVariant
 					p.Reflectance = painted.Reflectance
 				end
 				if d.slot == "rims" then

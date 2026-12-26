@@ -204,7 +204,7 @@ return function(test)
 	-- The main path's route, room by room, as { name, points, jumps }.
 	local function route(fl)
 		local legs = {}
-		local main = fl.main
+		local main = fl.way
 		for q, rm in main do
 			local pts = {}
 			local from = if q == 1 then { x = fl.spawn.x, z = fl.spawn.z } else doorPoint(rm, rm.inSide, -0.5)
@@ -243,7 +243,7 @@ return function(test)
 				table.insert(pts, to)
 			end
 			table.insert(legs, { name = `{rm.kind}{if rm.sub then " " .. rm.sub else ""} room {q}`, points = pts, jumps = jumps, room = rm })
-			-- The hall to the next room.
+			-- The doorway to the next room or hall.
 			if q < #main then
 				local nxt = main[q + 1]
 				table.insert(legs, { name = `hall after room {q}`, points = { to, doorPoint(rm, rm.outSide, -6), doorPoint(nxt, nxt.inSide, -6), doorPoint(nxt, nxt.inSide, -0.5) }, jumps = false })
@@ -542,7 +542,7 @@ return function(test)
 				assert(D.roomAt(fl, fl.exitSpot.x, fl.exitSpot.z), name .. ": stair outside a room")
 				assert(D.inside(fl.spawn.x, Y + 3, fl.spawn.z) and D.laneAt(fl.spawn.x, fl.spawn.z) == lane, name .. ": not in its lane")
 				local rooms = #fl.rooms
-				assert(rooms >= 5 and rooms <= 12 and #fl.main >= 4, `{name}: {rooms} rooms`)
+				assert(rooms >= 4 and rooms <= 12 and #fl.main >= 4, `{name}: {rooms} rooms`)
 				assert((n % D.CAMP_EVERY == 0) == (fl.campSpot ~= nil), name .. ": camp")
 				if fl.campSpot then
 					assert(fl.leaveSpot and D.roomAt(fl, fl.leaveSpot.x, fl.leaveSpot.z), name .. ": way up")
@@ -594,6 +594,104 @@ return function(test)
 				end
 			end
 		end
+	end)
+
+	test("depths: every floor's plan (300 runs): a way through, no way round a gate, treasure at every dead end, the same chests and urns", function()
+		local shapes, plans = {}, {}
+		local hidden, chests, urns = 0, 0, 0
+		for seed = 1, 300 do
+			for _, n in { 1, 2, 3, 5, 8, 10, 14, 20, 27, 30, 44, 55, 60 } do
+				local fl = D.floor(seed * 389 + 7, n, 1)
+				local name = `seed {fl.seed} floor {n}`
+				local byId, cells = {}, {}
+				local count = 0
+				for _, list in { fl.rooms, fl.passages } do
+					for _, rm in list do
+						assert(not byId[rm.id], name .. ": two with one id")
+						byId[rm.id] = rm
+						count += 1
+						for _, c in rm.cells do
+							local key = c[1] * 100 + c[2]
+							assert(not cells[key] and c[1] >= 0 and c[2] >= 0 and c[1] < D.G and c[2] < D.G, name .. ": two in one cell, or off the grid")
+							cells[key] = rm
+						end
+					end
+				end
+				-- Doors match on both sides, and there's one way between any two places (no loops: as many
+				-- doorways as places, less one, all of them reached from the start).
+				local doors = 0
+				for id, rm in byId do
+					for sd, d in rm.doors do
+						doors += 1
+						local other = byId[d.to]
+						assert(other.doors[D.OPP[sd]] and other.doors[D.OPP[sd]].to == id, name .. ": a door onto nothing")
+					end
+				end
+				assert(doors == 2 * (count - 1), `{name}: {doors / 2} doorways for {count} places`)
+				local seen, queue = { [fl.startRoom] = true }, { byId[fl.startRoom] }
+				local head = 1
+				while head <= #queue do
+					for _, d in queue[head].doors do
+						if not seen[d.to] then
+							seen[d.to] = true
+							table.insert(queue, byId[d.to])
+						end
+					end
+					head += 1
+				end
+				assert(#queue == count and seen[fl.exitRoom], name .. ": cut off from the stair")
+				assert(byId[fl.startRoom] == fl.way[1] and byId[fl.exitRoom] == fl.way[#fl.way], name .. ": the way through")
+				-- A dead end holds a chest or urns; so many chests as the floor always had.
+				local N = math.clamp(5 + math.floor((n - 1) * 7 / 29), 5, 12)
+				local B = math.max(1, math.floor(N / 4))
+				local held, got, pots = {}, 0, 0
+				for _, c in fl.chests do
+					if not c.bonus then
+						held[c.room] = true
+						got += 1
+						hidden += if byId[c.room].kind == "nook" then 1 else 0
+					end
+				end
+				for _, u in fl.urns do
+					held[u.room] = true
+					pots += 1
+				end
+				chests += got
+				urns += pots
+				assert(got == B, `{name}: {got} chests, not {B}`)
+				assert(pots >= 3 * B and pots <= 5 * B, `{name}: {pots} urns for {B} chests`)
+				assert(#fl.main == N - B, `{name}: {#fl.main} rooms on the way, not {N - B}`)
+				for id, rm in byId do
+					local ways = 0
+					for _ in rm.doors do
+						ways += 1
+					end
+					if ways == 1 and rm ~= fl.way[1] and rm ~= fl.way[#fl.way] then
+						assert(held[id], `{name}: a dead end with nothing in it`)
+					end
+					if rm.shape then
+						shapes[rm.shape] = (shapes[rm.shape] or 0) + 1
+					end
+				end
+				if n == 14 then
+					local keys = {}
+					for _, rm in fl.way do
+						table.insert(keys, `{rm.cells[1][1]}{rm.cells[1][2]}{rm.shape or "room"}`)
+					end
+					plans[table.concat(keys, " ")] = true
+				end
+			end
+		end
+		for _, k in { "straight", "detour", "elbow", "corner", "fork", "ring", "hook", "crook", "bent" } do
+			assert((shapes[k] or 0) > 40, `hardly ever a {k} hall`)
+		end
+		local different = 0
+		for _ in plans do
+			different += 1
+		end
+		assert(different >= 299, `only {different} different plans in 300 runs of floor 14`)
+		assert(hidden > chests * 0.15 and hidden < chests * 0.6, `{hidden} of {chests} chests hidden in dead ends`)
+		assert(math.abs(urns / chests - 4) < 0.1, `{urns / chests} urns a chest`)
 	end)
 
 	local walked = {}
@@ -661,6 +759,9 @@ return function(test)
 			for _, rm in fl.rooms do
 				byId[rm.id] = rm
 			end
+			for _, hl in fl.passages do
+				byId[hl.id] = hl
+			end
 			for _, c in fl.chests do
 				reach(byId[c.room], c.tier .. " chest", c.x, c.z, 4)
 			end
@@ -687,12 +788,60 @@ return function(test)
 				reach(rm, "the camp fire", fl.campSpot.x, fl.campSpot.z, 5)
 				reach(rm, "the way up", fl.leaveSpot.x, fl.leaveSpot.z, 4)
 			end
-			-- Side rooms: the hall to each loot room has a floor all the way.
-			for _, rm in fl.rooms do
-				if rm.kind == "loot" then
+			-- The ways off: every hall there walked from its way in to each way on, and the doorway
+			-- into each treasure room, hall and dead end has a floor all the way.
+			for _, hl in fl.passages do
+				local from = doorPoint(hl, hl.inSide, -0.5)
+				for sd in hl.doors do
+					if sd ~= hl.inSide then
+						assert(roomPath(fl, hl, from, doorPoint(hl, sd, -0.5)), `seed {fl.seed} floor {fl.n}: no way through a {hl.shape} hall at {where(fl, hl.cx, hl.cz)}`)
+					end
+				end
+			end
+			for _, rm in byId do
+				if rm.inSide and not rm.main then
 					local a = doorPoint(rm, rm.inSide, -0.5)
 					local b = doorPoint(rm, rm.inSide, -11.5)
-					sample(fl, "the hall to a treasure room", Y, { b, a }, false)
+					sample(fl, "the doorway to a way off", Y, { b, a }, false)
+				end
+			end
+		end
+	end)
+
+	test("depths: in every hall the camera has room behind you whichever way you look (only walls that fade are in its way)", function()
+		-- The camera 12 studs back and a little up, from every open square of every hall, eight ways
+		-- round: the first solid, seen thing on that line that isn't part of a wall that fades
+		-- (a piece's cut) must leave it 6 studs at the least. (Straight out of a doorway counts too.)
+		local looked = 0
+		for _, w in walked do
+			local fl = w.fl
+			load(w.pieces)
+			for _, hl in fl.passages do
+				for _, sq in hl.open do
+					local x, z = D.square(hl, sq[1], sq[2])
+					for q = 0, 7 do
+						local a = q * math.pi / 4
+						local dx, dz = math.sin(a) * math.cos(0.3), math.cos(a) * math.cos(0.3)
+						looked += 1
+						for k = 1, 20 do
+							local r = k * 0.3
+							local px, py, pz = x + dx * r, Y + 4.5 + math.sin(0.3) * r, z + dz * r
+							for _, b in near(px, pz) do
+								if inside(b, px, py, pz) and (b.p.t or 0) < 0.25 and not b.p.cut then
+									error(`seed {fl.seed} floor {fl.n}: {b.p.n} {math.floor(r * 10) / 10} studs behind you in a {hl.shape} hall at {where(fl, x, z)}`, 0)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(looked > 500, `only {looked} looks`)
+		-- What fades is a hall's own (or, open to the sky, a room's): never a floor or a ceiling.
+		for _, w in walked do
+			for _, p in w.pieces do
+				if p.cut then
+					assert(p.n ~= "Floor" and p.n ~= "Ceiling" and p.n ~= "HallFloor", p.n .. " fades")
 				end
 			end
 		end
@@ -746,7 +895,8 @@ return function(test)
 					local coarse, lit = 0, 0
 					local inRoom = {}
 					for _, p in pieces do
-						coarse += if p.fine then 0 else 1
+						-- (Drawn on a phone: not the fine ones, nor the unseen walls that only stop you.)
+						coarse += if p.fine or p.t == 1 then 0 else 1
 						lit += if p.light then 1 else 0
 						if w.pieces[p.n] then
 							assert(not p.solid, `a solid {p.n}`)
@@ -787,7 +937,7 @@ return function(test)
 						assert(p.light.range <= (if fl.theme.id == 1 then 18.01 else 16.01) and p.light.brightness <= 1.11, `{name}: {p.n} fire light too strong ({p.light.range}, {p.light.brightness})`)
 					end
 				end
-				if not p.fine then
+				if not p.fine and p.t ~= 1 then
 					coarse += 1
 				end
 				local rm = D.roomAt(fl, p.x, p.z)

@@ -223,6 +223,13 @@ local function classOf(model: string?): (string?, string?)
 		return nil, nil
 	end
 	local ok, class, body = pcall(function()
+		-- (A Sparkplug Customs build sounds like the engine fitted to it: shared/Workshop.sound.)
+		local custom = (require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CustomCars")) :: any).sound(model)
+		if custom == "electric" then
+			return "compact", "ev"
+		elseif custom then
+			return custom, nil
+		end
 		local classes = require(Game:WaitForChild("classes")) :: any
 		local data = require(Game:WaitForChild("data")) :: any
 		local def = data.carDef(model)

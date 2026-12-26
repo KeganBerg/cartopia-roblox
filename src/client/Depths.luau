@@ -31,6 +31,10 @@ local Depths = {}
 
 local BUDGET = 260 -- parts built a frame
 local SPIN_NEAR = 70 -- gears this near you turn
+-- A hall's wall that comes between the camera and you (fadeWalls): how far behind you the camera's
+-- place is kept clear, how clear the wall goes at once (past a quarter clear, Roblox's camera stops
+-- being held in by it) and in the end, and how long that takes.
+local CUT_REACH, CUT_AT_ONCE, CUT_CLEAR, CUT_TIME = 15.5, 0.3, 0.88, 0.18
 local SEAL_NEAR = 140 -- the seal is built this near it
 local FLICKER = 0.08
 
@@ -307,6 +311,78 @@ function Depths.start()
 			end
 		end
 
+		-- A narrow hall's walls (a piece's `cut`: which wall it's part of). Roblox's camera would jump
+		-- up against you wherever a wall stands behind it, which in a hall 12 studs wide is at every
+		-- turn. So a wall between the camera and you fades, with all that hangs on it, and comes
+		-- back once it's out of the way (you can never walk through it).
+		local walls: { [string]: { any } } = {}
+		local wallOf: { [Instance]: string } = {}
+		local faded: { [string]: number } = {}
+		local cutParams = RaycastParams.new()
+		cutParams.FilterType = Enum.RaycastFilterType.Include
+		local function addCut(part: BasePart, key: string)
+			local list = walls[key]
+			if not list then
+				list = {}
+				walls[key] = list
+			end
+			table.insert(list, part)
+			wallOf[part] = key
+			for _, d in part:GetChildren() do
+				if d:IsA("Decal") or d:IsA("ParticleEmitter") then
+					table.insert(list, d)
+				end
+			end
+		end
+		local function fadeWalls(dt: number)
+			local cam = workspace.CurrentCamera
+			local character = player.Character
+			local head = character and character:FindFirstChild("Head") :: BasePart?
+			local want: { [string]: boolean } = {}
+			if model and head and cam and cam.CameraType == Enum.CameraType.Custom then
+				cutParams.FilterDescendantsInstances = { model :: Instance }
+				local at = head.Position
+				local cf = cam.CFrame
+				-- (How far back it means to stand: at least its usual place, as a wall may be holding
+				-- it in just now.)
+				local back = -cf.LookVector * math.max(CUT_REACH, (cf.Position - at).Magnitude)
+				-- (Wide of the camera too, so a wall is clear before a turn brings it in the way.)
+				for _, side in { 0, -1.6, 1.6, -4.5, 4.5 } do
+					local from, to = at, at + back + cf.RightVector * side
+					for _ = 1, 4 do
+						local hit = workspace:Raycast(from, to - from, cutParams)
+						if not hit then
+							break
+						end
+						local key = wallOf[hit.Instance]
+						if not key then
+							break
+						end
+						want[key] = true
+						-- (On from just behind that face: the wall's 2 studs thick.)
+						from = hit.Position + back.Unit * 0.1
+						if (to - from):Dot(back) <= 0 then
+							break
+						end
+					end
+				end
+			end
+			for key in want do
+				faded[key] = faded[key] or 0
+			end
+			for key, v in faded do
+				local goal = if want[key] then CUT_CLEAR else 0
+				local step = dt / CUT_TIME * CUT_CLEAR
+				local n = if v < goal then math.min(goal, math.max(v + step, CUT_AT_ONCE)) else math.max(goal, v - step)
+				if n ~= v or n == 0 then
+					for _, part in walls[key] or {} do
+						part.LocalTransparencyModifier = n
+					end
+				end
+				faded[key] = if n == 0 and goal == 0 then nil else n
+			end
+		end
+
 		-- Gears and clock hands (a piece's `spin`): one entry for each wheel, its turning parts
 		-- and where they started.
 		local wheels: { any } = {}
@@ -341,6 +417,9 @@ function Depths.start()
 		local function clearFloor()
 			table.clear(wheels)
 			table.clear(wheelOf)
+			table.clear(walls)
+			table.clear(wallOf)
+			table.clear(faded)
 			if model then
 				(model :: Model):Destroy()
 				model = nil
@@ -722,6 +801,9 @@ function Depths.start()
 				if p.spin then
 					addSpin(part, p.spin)
 				end
+				if p.cut then
+					addCut(part, p.cut)
+				end
 				part.Parent = m
 				count += 1
 				if count % BUDGET == 0 then
@@ -981,6 +1063,12 @@ function Depths.start()
 		local odd = false
 		local lastRoom: any = nil
 		local nearSeal = 0
+		-- (Just before the camera moves, so a wall that has faded no longer holds it in.)
+		RunService:BindToRenderStep("DepthsWalls", Enum.RenderPriority.Camera.Value - 1, function(dt: number)
+			if next(walls) ~= nil then
+				fadeWalls(dt)
+			end
+		end)
 		RunService.Heartbeat:Connect(function(dt)
 			clock += dt
 			local character = player.Character

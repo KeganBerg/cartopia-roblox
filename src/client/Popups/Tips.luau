@@ -46,6 +46,15 @@ local function owns(s: any, def: string): boolean
 	end
 	return false
 end
+-- Whether they own a car they built at Sparkplug Customs (model "cw:<serial>", shared/Workshop).
+local function builtCar(s: any): boolean
+	for _, c in (s and s.cars) or {} do
+		if type(c.model) == "string" and string.sub(c.model, 1, 3) == "cw:" then
+			return true
+		end
+	end
+	return false
+end
 local function stat(s: any, k: string): number
 	return (s.stats and s.stats[k]) or 0
 end
@@ -84,6 +93,13 @@ Tips.TIPS = {
 		local Metro = require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any
 		return Metro.inside(root.Position.X, root.Position.Z, 0) == true
 	end, go = function(ctx) ctx.open("business") end, done = function() return ownsBiz() end },
+	-- Sparkplug Customs (shared/Sparkplug, client/Workshop): from the level its cheapest body
+	-- unlocks; Show me warps there. (Gone once they've built a car.)
+	{ id = "workshop", icon = "🔧", text = "Build your own car at Sparkplug Customs!", target = "warp", when = function(s)
+		return (s.level or 1) >= 5 and not builtCar(s)
+	end, go = function()
+		Warp.go("place:sparkplug", "Sparkplug Customs")
+	end, done = function(s) return builtCar(s) end },
 	{ id = "gems", icon = "💎", text = "Gems are rare. Use them to skip waits, refill fuel and open Gold crates.", target = "gems", when = function() return true end },
 	{ id = "goals", icon = "📋", text = "Not sure what to do next? Goals show the way and pay coins.", target = "goals", when = function(s) return stat(s, "jobs") >= 8 end },
 	{ id = "garage", icon = "🔧", text = "Upgrade your car under CARS to win more races.", target = "cars", when = function(s) return stat(s, "races") >= 1 and stat(s, "upgrades") == 0 end, go = function(ctx) ctx.open("garage") end },
