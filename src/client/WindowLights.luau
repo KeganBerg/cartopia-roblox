@@ -23,6 +23,7 @@ local Game = Shared:WaitForChild("Game")
 local clock = require(Game:WaitForChild("clock")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local StreetLamps = require(Shared:WaitForChild("StreetLamps"))
 local ClockShift = require(script.Parent.ClockShift)
 local FadeIn = require(script.Parent.FadeIn)
 
@@ -168,7 +169,24 @@ end
 function WindowLights.start()
 	CollectionService:GetInstanceAddedSignal("Window"):Connect(set)
 	CollectionService:GetInstanceAddedSignal("Curtain"):Connect(setCurtain)
-	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(setLantern)
+	-- (A town's lamps change colour while they stand, from the Menu: shared/StreetLamps.)
+	local function addLantern(p: Instance)
+		setLantern(p)
+		if p.Parent and p.Parent.Name == "StreetLamp" then
+			p:GetAttributeChangedSignal("Night"):Connect(function()
+				local hex = p:GetAttribute("Night")
+				local d = day[p :: BasePart]
+				if d and typeof(hex) == "string" then
+					d.color = StreetLamps.dayGlass(hex)
+				end
+				setLantern(p)
+			end)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(addLantern)
+	for _, p in CollectionService:GetTagged("Lantern") do
+		addLantern(p)
+	end
 	task.spawn(function()
 		-- (After a rave that ended at night's end, lit offices go back once Rave Mode has put its
 		-- lights back: see setCurtain.)

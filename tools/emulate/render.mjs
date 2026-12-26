@@ -318,14 +318,14 @@ for (const p of parts) {
   let scale = p.size
   if (p.mesh && S.meshes[p.mesh]) {
     const m = S.meshes[p.mesh]
-    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); g.computeVertexNormals(); return g })()
+    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); if (m.nrm) g.setAttribute('normal', new T.Float32BufferAttribute(m.nrm, 3)); else g.computeVertexNormals(); return g })()
     scale = p.size.map((v, i) => (m.size[i] < 1e-4 ? 1 : v / m.size[i]))
   }
   const look = MAT[p.material] || {}
   // See-through neon glows in Roblox, adding its light to what's behind it.
   const mat = p.material === 'Neon' && p.transparency > 0
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
-    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh })
+    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh && !S.meshes[p.mesh]?.nrm })
   if (p.shape === 'Wedge' || p.shape === 'CornerWedge') mat.side = T.DoubleSide
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {

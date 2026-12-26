@@ -991,5 +991,16 @@
     "length": 3.613
    }
   }
+ },
+ {
+  "file": "sprites/storm.mp3",
+  "hash": "aeddcf8b34",
+  "regions": {
+   "tornado-loop": {
+    "start": 0.8,
+    "length": 20,
+    "loop": true
+   }
+  }
  }
 ]

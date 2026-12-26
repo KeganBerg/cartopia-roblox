@@ -59,9 +59,9 @@ function Invites.open(ctx: any): Instance
 			end
 			local name = tostring(inv.name or "A driver")
 			Ui.text({ Text = name, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(130, 8), Size = UDim2.new(1, -290, 0, 30), Parent = row })
-			Ui.text({ Text = `{inv.carName or "Car"} · PI {inv.pi or 0}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(130, 40), Size = UDim2.new(1, -290, 0, 24), Parent = row })
+			Ui.text({ Text = `{inv.carName or "Car"}   PI {inv.pi or 0}`, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(130, 40), Size = UDim2.new(1, -290, 0, 24), Parent = row })
 			local prize = `🏆 {money(Invites.prize(inv.pi or 0))}`
-			local clock = Ui.text({ Name = "Left", Text = `⏳ {inv.left}s · {prize}`, TextSize = 19, TextColor3 = Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(130, 68), Size = UDim2.new(1, -290, 0, 28), Parent = row })
+			local clock = Ui.text({ Name = "Left", Text = `⏳ {inv.left}s   {prize}`, TextSize = 19, TextColor3 = Color3.fromHex("#e65100"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(130, 68), Size = UDim2.new(1, -290, 0, 28), Parent = row })
 			clocks[inv.id] = { label = clock, prize = prize }
 			local acts = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(146, 94), BackgroundTransparency = 1, Parent = row }, {
 				Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -98,7 +98,7 @@ function Invites.open(ctx: any): Instance
 				for _, inv in waiting do
 					local c = clocks[inv.id]
 					if c then
-						Ui.setText(c.label, `⏳ {inv.left}s · {c.prize}`)
+						Ui.setText(c.label, `⏳ {inv.left}s   {c.prize}`)
 					end
 				end
 			end

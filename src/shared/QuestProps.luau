@@ -67,6 +67,8 @@ export type Group = {
 	hi: number,
 	pieces: { Piece },
 	folk: Look?,
+	-- A dog (client/Dogs), u across and v ahead in the group's frame, turned `turn`: sitting ("sit") or begging.
+	dog: { breed: string, coat: number, collar: string, k: number, u: number, v: number, turn: number, doing: string }?,
 	name: string?, -- a folk's name (over their head) or an object's tag
 	hold: { lo: number, hi: number, what: string }?, -- what a folk holds, and while when
 	blink: boolean?, -- its pieces named "Blink" blink (the radio's light)
@@ -1228,28 +1230,8 @@ local function build(season: string?): { Group }
 	end
 
 	-- 10. Where's Biscuit?: his trail (paw prints and half a bagel, a tipped bin, a dug-up
-	-- planter), Biscuit himself begging at the last shop, then sitting by Tess.
-	local function dog(P: { Piece }, u: number, y: number, v: number, turn: number)
-		local o: { Piece } = {}
-		local fur, dark = "#d9a35b", "#b07a3a"
-		add(o, "DogBody", "Ball", 0, 1.25, -0.1, 1.15, 1.2, 1.9, fur, { s = "Egg", m = "Fabric" })
-		add(o, "DogChest", "Ball", 0, 1.55, 0.55, 1.05, 1.25, 1.0, "#e8bd7a", { s = "Egg", m = "Fabric" })
-		add(o, "DogHead", "Ball", 0, 2.45, 0.85, 0.95, 0.9, 0.95, fur, { s = "Egg", m = "Fabric" })
-		add(o, "DogSnout", "Ball", 0, 2.3, 1.35, 0.55, 0.45, 0.6, "#e8bd7a", { s = "Egg", m = "Fabric" })
-		add(o, "DogNose", "Ball", 0, 2.4, 1.64, 0.2, 0.16, 0.14, "#1b1b1b", { s = "Egg" })
-		for _, e in { -1, 1 } do
-			add(o, "DogEar", "Ball", e * 0.48, 2.3, 0.75, 0.22, 0.75, 0.45, dark, { s = "Egg", m = "Fabric", rz = e * 0.25 })
-			add(o, "DogEye", "Ball", e * 0.22, 2.62, 1.25, 0.14, 0.16, 0.08, "#1b1b1b", { s = "Egg", lod = "fine" })
-			-- (Sitting: front legs straight down, back legs folded under.)
-			add(o, "DogLeg", "Block", e * 0.3, 0.6, 0.6, 0.26, 1.2, 0.26, fur, { m = "Fabric" })
-			add(o, "DogPaw", "Ball", e * 0.3, 0.1, 0.72, 0.32, 0.2, 0.42, "#e8bd7a", { s = "Egg", m = "Fabric", lod = "fine" })
-			add(o, "DogHaunch", "Ball", e * 0.42, 0.65, -0.55, 0.5, 0.9, 1.1, fur, { s = "Egg", m = "Fabric" })
-		end
-		add(o, "DogTail", "Block", 0, 0.75, -1.2, 0.2, 0.2, 1.1, dark, { m = "Fabric", rx = -0.5 })
-		add(o, "DogCollar", "Cylinder", 0, 2.0, 0.75, 0.16, 0.95, 0.95, "#c62828", { rz = HALF_PI, rx = 0.35 })
-		add(o, "DogTag", "Cylinder", 0, 1.78, 1.18, 0.05, 0.22, 0.22, "#ffd23f", { m = "Metal", lod = "fine", ry = HALF_PI, rz = HALF_PI })
-		put(P, o, u, y, v, turn)
-	end
+	-- planter), Biscuit himself (a golden retriever, client/Dogs) begging at the last shop, then
+	-- sitting by Tess.
 	do
 		local q = byId.biscuit
 		local b = CityQuests.biscuit()
@@ -1285,12 +1267,12 @@ local function build(season: string?): { Group }
 		table.insert(out, g3)
 		-- 4: Biscuit begging at the burger bar, till you reach him.
 		local g4 = at("biscuitFound", q.id, t[4].thing, 0, 4, math.pi)
-		dog(g4.pieces, 0, 0, 0, math.pi)
+		g4.dog = { breed = "retriever", coat = 1, collar = "#c62828", k = 1.08, u = 0, v = 0, turn = math.pi, doing = "beg" }
 		g4.name = "Biscuit"
 		table.insert(out, g4)
 		-- Then home, sitting by Tess.
 		local home = at("biscuitHome", q.id, b.tess, 5, DONE)
-		dog(home.pieces, 2.4, 0, 0.6, 0.2)
+		home.dog = { breed = "retriever", coat = 1, collar = "#c62828", k = 1.08, u = 2.4, v = 0.6, turn = 0.2, doing = "sit" }
 		home.name = "Biscuit"
 		table.insert(out, home)
 	end
