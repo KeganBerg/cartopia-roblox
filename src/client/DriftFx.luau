@@ -1,14 +1,31 @@
 --!strict
--- What a drift looks like (client/CarDrive, shared/Drift): tyre smoke from both back wheels and
--- dark skid marks left on the road that fade away after a few seconds, plus a tyre squeal. Only
--- while the car is really sliding. Other players' drifts get the same smoke and marks (no
--- squeal) through DriftFx.other, which client/OtherCars calls for cars near enough to see.
+-- What a drift looks like (client/CarDrive, shared/Drift): thick tyre smoke rolling off both back
+-- wheels and dark skid marks left on the road that fade away after a few seconds, plus a tyre
+-- squeal. Only while the car is really sliding. Other players' drifts get the same smoke and marks
+-- (no squeal) through DriftFx.other, which client/OtherCars calls for cars near enough to see;
+-- DriftFx.at does the same for a car placed by hand (the Night Owl tailing you in After Dark's
+-- drift battles, the Stunt Park's Drift Ring slide).
+--
+-- The smoke: Roblox has no real volume smoke, so it's built from three layers of particles, each
+-- with its own drawn picture (tools/auratex "smoke" and "smokehaze", lit from above with a shaded
+-- underside, so a heap of them reads as one rounded bank):
+--   billows  per back wheel: dense puffs that roll out sideways and back, swell and slowly rise,
+--            ageing from round and thick to open wisps (a 16-frame flipbook played once);
+--   haze     per car: broad soft clouds that hang in the air for seconds after the car has gone,
+--            drifting with the wind, so a drift leaves a cloud behind it;
+--   spray    per back wheel: quick little wisps fizzing off the tyre itself.
+-- The driver's own car (and the Night Owl right behind it) uses a "clear" version: puffs thrown
+-- further out to the sides and see-through enough that the chase camera, which follows the car's
+-- line through its own smoke, always sees the road. Phones and low graphics get fewer, shorter
+-- lived puffs and no spray.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local AuraTextures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 
 local DriftFx = {}
 
@@ -29,8 +46,15 @@ local marks: { Mark } = {}
 local nextMark = 1
 -- Per car ("me" for this player's, a user id for another player's), per back wheel.
 local last: { [string]: Vector3? } = {}
-local smokes: { [string]: ParticleEmitter } = {}
-local smokeParts: { [string]: Part } = {}
+type Cloud = {
+	parts: { Part }, -- the emitters' invisible holders: billow 1, billow 2, haze
+	billow: { ParticleEmitter },
+	spray: { ParticleEmitter? },
+	haze: ParticleEmitter,
+	clear: boolean,
+	low: boolean,
+}
+local clouds: { [string]: Cloud } = {}
 local squealAt = 0
 local wasSliding = false
 
@@ -49,42 +73,156 @@ local function getFolder(): Folder
 	return f
 end
 
-local function smokeFor(i: string): (Part, ParticleEmitter)
-	local p = smokeParts[i]
-	if p and p.Parent then
-		return p, smokes[i]
+local FALLBACK = "rbxasset://textures/particles/smoke_main.dds"
+local WHITE = Color3.fromHex("#f4f6f9")
+local GREY = Color3.fromHex("#dde1e7")
+
+local function seq(points: { { number } }): NumberSequence
+	local keys = {}
+	for _, p in points do
+		table.insert(keys, NumberSequenceKeypoint.new(p[1], p[2], p[3] or 0))
 	end
-	p = Instance.new("Part")
+	return NumberSequence.new(keys)
+end
+
+-- The drawn picture `key` (a flipbook if it has frames), or Roblox's own smoke till it's uploaded.
+local function picture(e: ParticleEmitter, key: string)
+	local pic = AuraTextures[key]
+	if pic and pic.id ~= 0 then
+		e.Texture = `rbxassetid://{pic.id}`
+		if pic.grid == 4 then
+			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+			e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		end
+	else
+		e.Texture = FALLBACK
+	end
+end
+
+local function holder(size: Vector3): Part
+	local p = Instance.new("Part")
 	p.Name = "DriftSmoke"
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
+	p.CastShadow = false
 	p.Transparency = 1
-	p.Size = Vector3.new(2, 1, 2)
+	p.Size = size
+	return p
+end
+
+local function emitter(parent: Part): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(Color3.fromHex("#eef1f5"))
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 10) })
-	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.12, 0.5),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	e.Lifetime = NumberRange.new(0.8, 1.4)
-	e.Speed = NumberRange.new(1.5, 4)
-	e.SpreadAngle = Vector2.new(50, 50)
-	e.Acceleration = Vector3.new(0, 2.5, 0)
-	e.Drag = 1.5
-	e.RotSpeed = NumberRange.new(-40, 40)
-	e.Rotation = NumberRange.new(0, 360)
 	e.Rate = 0
-	e.LightInfluence = 0.7
-	e.Parent = p
-	p.Parent = getFolder()
-	smokeParts[i] = p
-	smokes[i] = e
-	return p, e
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	-- Puffs come out of the holder's front face; trail() points it back, out and up.
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Color = ColorSequence.new(WHITE, GREY)
+	e.LightInfluence = 1
+	e.LightEmission = 0
+	e.Parent = parent
+	return e
+end
+
+-- The dense rolling puffs off one back wheel.
+local function billowOn(parent: Part, clear: boolean, low: boolean): ParticleEmitter
+	local e = emitter(parent)
+	picture(e, "smoke")
+	e.Size = if low
+		then seq({ { 0, 4, 0.8 }, { 0.25, 11, 2 }, { 1, 20, 4 } })
+		else seq({ { 0, 5, 1 }, { 0.25, 17, 2.5 }, { 1, 31, 5 } })
+	e.Transparency = if clear
+		then seq({ { 0, 1 }, { 0.08, 0.4 }, { 0.4, 0.58 }, { 0.8, 0.86 }, { 1, 1 } })
+		else seq({ { 0, 1 }, { 0.05, 0.04 }, { 0.45, 0.2 }, { 0.82, 0.66 }, { 1, 1 } })
+	e.Lifetime = if low then NumberRange.new(1.6, 2.2) else NumberRange.new(2.4, 3.4)
+	e.Speed = if clear then NumberRange.new(9, 15) else NumberRange.new(6, 11)
+	e.SpreadAngle = Vector2.new(28, 28)
+	e.Drag = 1.6
+	-- A heavy bank that keeps swelling up as it hangs.
+	e.Acceleration = Vector3.new(0, 3, 0)
+	-- Slow turning only: the pictures are lit from above, so a puff mustn't roll onto its side.
+	e.Rotation = NumberRange.new(-15, 15)
+	e.RotSpeed = NumberRange.new(-12, 12)
+	e.WindAffectsDrag = true
+	return e
+end
+
+-- The broad clouds left hanging behind the car.
+local function hazeOn(parent: Part, clear: boolean, low: boolean): ParticleEmitter
+	local e = emitter(parent)
+	picture(e, "smokehaze")
+	e.Size = if low
+		then seq({ { 0, 10, 2 }, { 0.4, 24, 4 }, { 1, 34, 5 } })
+		else seq({ { 0, 12, 2.5 }, { 0.4, 30, 5 }, { 1, 40, 6 } })
+	e.Transparency = if clear
+		then seq({ { 0, 1 }, { 0.2, 0.8 }, { 0.6, 0.88 }, { 1, 1 } })
+		else seq({ { 0, 1 }, { 0.15, 0.3 }, { 0.6, 0.55 }, { 1, 1 } })
+	e.Lifetime = if low then NumberRange.new(3.5, 4.5) else NumberRange.new(5, 7)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(70, 70)
+	e.Drag = 1
+	e.Acceleration = Vector3.new(0, 1, 0)
+	e.Rotation = NumberRange.new(-20, 20)
+	e.RotSpeed = NumberRange.new(-6, 6)
+	e.WindAffectsDrag = true
+	return e
+end
+
+-- Quick wisps off the tyre itself.
+local function sprayOn(parent: Part, clear: boolean): ParticleEmitter
+	local e = emitter(parent)
+	e.Texture = FALLBACK
+	e.Size = seq({ { 0, 0.8, 0.3 }, { 1, 4, 1 } })
+	e.Transparency = if clear then seq({ { 0, 0.6 }, { 1, 1 } }) else seq({ { 0, 0.3 }, { 1, 1 } })
+	e.Lifetime = NumberRange.new(0.3, 0.55)
+	e.Speed = NumberRange.new(10, 17)
+	e.SpreadAngle = Vector2.new(22, 22)
+	e.Drag = 5
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-90, 90)
+	e.ZOffset = 0.5
+	return e
+end
+
+-- The smoke for one car, made the first time it drifts (and again if phone/low changes).
+local lowAt, lowWas = -math.huge, false
+local function isLow(): boolean
+	local now = os.clock()
+	if now - lowAt > 2 then
+		lowAt, lowWas = now, Detail.low()
+	end
+	return lowWas
+end
+
+local function cloudFor(key: string, clear: boolean): Cloud
+	local low = isLow()
+	local c = clouds[key]
+	if c and c.parts[1].Parent and c.clear == clear and c.low == low then
+		return c
+	end
+	if c then
+		for _, p in c.parts do
+			p:Destroy()
+		end
+	end
+	local f = getFolder()
+	local parts, billow, spray = {}, {}, {}
+	for i = 1, 2 do
+		local p = holder(Vector3.new(1.6, 0.8, 1.6))
+		billow[i] = billowOn(p, clear, low)
+		spray[i] = if low then nil else sprayOn(p, clear)
+		p.Parent = f
+		parts[i] = p
+	end
+	local hp = holder(Vector3.new(7, 1.5, 3))
+	local haze = hazeOn(hp, clear, low)
+	hp.Parent = f
+	parts[3] = hp
+	local made: Cloud = { parts = parts, billow = billow, spray = spray, haze = haze, clear = clear, low = low }
+	clouds[key] = made
+	return made
 end
 
 -- A flat dark strip on the road from `a` to `b`, sitting just above `normal`'s surface.
@@ -123,28 +261,51 @@ local function ground(from: Vector3): RaycastResult?
 end
 
 local function quiet(key: string)
-	for i = 1, 2 do
-		local e = smokes[`{key}{i}`]
-		if e then
-			e.Rate = 0
+	local c = clouds[key]
+	if c then
+		for i = 1, 2 do
+			c.billow[i].Rate = 0
+			local sp = c.spray[i]
+			if sp then
+				sp.Rate = 0
+			end
 		end
+		c.haze.Rate = 0
+	end
+	for i = 1, 2 do
 		last[`{key}{i}`] = nil
 	end
 end
 
--- Smoke and marks under one car's back wheels this frame. root: the car's avatar root (it faces
--- the car's nose, -Z); strength 0..1.
-local function trail(key: string, root: BasePart, strength: number)
+-- Smoke and marks under one car's back wheels this frame. cf: the car's avatar root (it faces the
+-- car's nose, -Z); strength 0..1; clear: the see-through version kept out of the chase camera.
+local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
+	local c = cloudFor(key, clear)
+	local low = c.low
+	local grounded = 0
+	local mid = Vector3.zero
 	for i, side in { -SIDE, SIDE } do
 		local k = `{key}{i}`
 		-- The avatar faces -Z, so the back of the car is +Z.
-		local wheel = (root.CFrame * CFrame.new(side, 0, BACK)).Position
+		local wheel = (cf * CFrame.new(side, 0, BACK)).Position
 		local hit = ground(wheel)
-		local p, e = smokeFor(k)
+		local e = c.billow[i]
+		local sp = c.spray[i]
 		if hit then
 			local at = hit.Position
-			p.CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0))
-			e.Rate = 20 + 40 * strength
+			grounded += 1
+			mid += at
+			-- Out of the tyre: back along the car, out to its side and up (further out to the sides
+			-- for the clear version, leaving the car's own line, where the camera rides, thin).
+			local dir = if clear
+				then cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.95, 0.35, 0.3))
+				else cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.5, 0.75, 0.5))
+			local from = at + Vector3.new(0, 0.9, 0)
+			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
+			e.Rate = if low then 10 + 16 * strength else 20 + 40 * strength
+			if sp then
+				sp.Rate = 12 + 28 * strength
+			end
 			local prev = last[k]
 			if prev and (at - prev).Magnitude > 12 then
 				prev = nil -- jumped (respawn, a ramp): start a fresh mark
@@ -158,8 +319,18 @@ local function trail(key: string, root: BasePart, strength: number)
 		else
 			-- In the air: no smoke, and the mark starts again where it lands.
 			e.Rate = 0
+			if sp then
+				sp.Rate = 0
+			end
 			last[k] = nil
 		end
+	end
+	if grounded > 0 then
+		local at = mid / grounded + Vector3.new(0, 1.6, 0)
+		c.parts[3].CFrame = CFrame.lookAt(at, at + cf:VectorToWorldSpace(Vector3.new(0, 0.6, 1)))
+		c.haze.Rate = if low then 2 + 3 * strength else 5 + 8 * strength
+	else
+		c.haze.Rate = 0
 	end
 end
 
@@ -212,7 +383,7 @@ local function step(_dt: number)
 		squealAt = now + SQUEAL_EVERY
 	end
 	wasSliding = true
-	trail("me", root, strengthOf(slip))
+	trail("me", root.CFrame, strengthOf(slip), true)
 end
 
 -- Another player's car this frame: `slip` is how far it's sliding (radians, 0 when it isn't),
@@ -223,18 +394,36 @@ function DriftFx.other(key: string, root: BasePart, slip: number)
 		return
 	end
 	filter()
-	trail(key, root, strengthOf(slip))
+	trail(key, root.CFrame, strengthOf(slip), false)
+end
+
+-- A car placed by hand this frame: cf as an avatar root would sit (nose -Z), slip as for other().
+-- clear: keep it out of the chase camera (a car right by this player's own).
+function DriftFx.at(key: string, cf: CFrame, slip: number, clear: boolean?)
+	if math.abs(slip) <= math.rad(9) then
+		quiet(key)
+		return
+	end
+	filter()
+	trail(key, cf, strengthOf(slip), clear == true)
 end
 
 -- A player who left or got out: their smoke goes.
 function DriftFx.drop(key: string)
+	local c = clouds[key]
+	if c then
+		-- Let the puffs already in the air finish (they're the world's now), then tidy up.
+		quiet(key)
+		local parts = c.parts
+		clouds[key] = nil
+		task.delay(7, function()
+			for _, p in parts do
+				p:Destroy()
+			end
+		end)
+	end
 	for i = 1, 2 do
-		local k = `{key}{i}`
-		local p = smokeParts[k]
-		if p then
-			p:Destroy()
-		end
-		smokeParts[k], smokes[k], last[k] = nil, nil, nil
+		last[`{key}{i}`] = nil
 	end
 end
 
