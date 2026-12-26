@@ -67,17 +67,13 @@ local cam = workspace.CurrentCamera
 local t0 = os.clock()
 local frames, worst = 0, 0
 local reported = false
-local conn
-conn = RunService.RenderStepped:Connect(function(dt)
+-- Last of all, so the game's own cameras can't take the view back.
+Players.LocalPlayer:SetAttribute("NeedsPlot", false)
+RunService:BindToRenderStep("SmokeTest", Enum.RenderPriority.Last.Value, function(dt)
 	local t = os.clock() - t0
 	frames += 1
 	if t > 3 then
 		worst = math.max(worst, dt)
-	end
-	for i, p in roots do
-		local cf = pose(i, t)
-		p.CFrame = cf
-		DriftFx.other("smoketest" .. i, p, SLIP)
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	if VIEW == "behind" then
@@ -93,6 +89,12 @@ conn = RunService.RenderStepped:Connect(function(dt)
 		cam.FieldOfView = 60
 	end
 	cam.Focus = CFrame.new(roots[1].Position)
+	-- (After the camera is placed: DriftFx picks the see-through smoke by how near the camera is.)
+	for i, p in roots do
+		local cf = pose(i, t)
+		p.CFrame = cf
+		DriftFx.other("smoketest" .. i, p, SLIP)
+	end
 	if not reported and t > 3 then
 		reported = true
 		local n, live = 0, 0
@@ -105,10 +107,10 @@ conn = RunService.RenderStepped:Connect(function(dt)
 				end
 			end
 		end
-		print(string.format("SMOKETEST check: %d smoke emitters, %d emitting (want > 0), skid marks folder %s", n, live, tostring(f ~= nil)))
+		print(string.format("SMOKETEST check: %d smoke emitters, %d emitting (want > 0), camera to car %.0f studs. Near the camera (under 110) want 4 emitting per car on high; 5 means the thick kind", n, live, (cam.CFrame.Position - roots[1].Position).Magnitude))
 	end
 	if t > SECONDS then
-		conn:Disconnect()
+		RunService:UnbindFromRenderStep("SmokeTest")
 		for i, p in roots do
 			DriftFx.drop("smoketest" .. i)
 			p:Destroy()

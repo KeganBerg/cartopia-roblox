@@ -39,6 +39,8 @@ local MARK_STEP = 1.6 -- a new piece of skid mark every this many studs
 local MARK_WIDTH = 1.1
 local MARK_LIFE = 5 -- seconds a mark stays dark
 local MARK_FADE = 2.5 -- then fades away over this long
+local MARK_DARK = Color3.fromHex("#282a2d")
+local MARK_LIGHT = Color3.fromHex("#36383c")
 local MAX_MARKS = 180
 local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
@@ -150,8 +152,8 @@ local function hazeOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
 	picture(e, "smokehaze")
 	e.Size = if low
-		then seq({ { 0, 8, 1.5 }, { 0.4, 17, 3 }, { 1, 24, 4 } })
-		else seq({ { 0, 9, 2 }, { 0.4, 20, 3.5 }, { 1, 28, 4.5 } })
+		then seq({ { 0, 4.8, 0.9 }, { 0.4, 10, 1.8 }, { 1, 14.4, 2.4 } })
+		else seq({ { 0, 5.4, 1.2 }, { 0.4, 12, 2.1 }, { 1, 16.8, 2.7 } })
 	e.Lifetime = if low then NumberRange.new(2.5, 3.5) else NumberRange.new(3, 4.5)
 	e.Speed = NumberRange.new(1, 3)
 	e.SpreadAngle = Vector2.new(70, 70)
@@ -167,7 +169,7 @@ end
 local function sprayOn(parent: Part): ParticleEmitter
 	local e = emitter(parent)
 	e.Texture = FALLBACK
-	e.Size = seq({ { 0, 0.8, 0.3 }, { 1, 4, 1 } })
+	e.Size = seq({ { 0, 0.4, 0.15 }, { 1, 2, 0.5 } })
 	e.Lifetime = NumberRange.new(0.3, 0.55)
 	e.Speed = NumberRange.new(10, 17)
 	e.SpreadAngle = Vector2.new(22, 22)
@@ -181,14 +183,15 @@ end
 -- How see-through a cloud is: clear for the driver's own car and for any car close to this
 -- player's camera (driving behind someone's drift must never blind you), full for cars watched
 -- from further off. Changing it changes the puffs already in the air too, so it eases over.
-local BILLOW_FULL = seq({ { 0, 1 }, { 0.05, 0.3 }, { 0.45, 0.5 }, { 0.82, 0.82 }, { 1, 1 } })
--- (The clear numbers come from a Studio check on 2026-12-26: Roblox draws puffs about twice as big
--- as our own preview did, and anything thicker hid the car ahead from the player chasing it.)
+local BILLOW_FULL = seq({ { 0, 1 }, { 0.05, 0.51 }, { 0.45, 0.65 }, { 0.82, 0.874 }, { 1, 1 } })
+-- (Matched to Studio pictures on 2026-12-26: Roblox draws a particle about twice as wide as its Size
+-- says, so a Size of 12 is a cloud some 24 studs across. Anything thicker than the clear numbers
+-- hid the car ahead from the player chasing it.)
 local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.08, 0.8 }, { 0.4, 0.865 }, { 0.8, 0.955 }, { 1, 1 } })
-local SIZE_FULL = seq({ { 0, 4, 0.8 }, { 0.25, 12, 2.2 }, { 1, 21, 4 } })
-local SIZE_LOW = seq({ { 0, 3.5, 0.7 }, { 0.25, 9, 1.8 }, { 1, 16, 3 } })
+local SIZE_FULL = seq({ { 0, 2.4, 0.5 }, { 0.25, 7.2, 1.3 }, { 1, 12.6, 2.4 } })
+local SIZE_LOW = seq({ { 0, 2.1, 0.4 }, { 0.25, 5.4, 1.1 }, { 1, 9.6, 1.8 } })
 local SIZE_CLEAR = seq({ { 0, 1.6, 0.3 }, { 0.25, 4.8, 0.9 }, { 1, 8.4, 1.6 } })
-local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.62 }, { 0.6, 0.78 }, { 1, 1 } })
+local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.734 }, { 0.6, 0.846 }, { 1, 1 } })
 local HAZE_CLEAR = seq({ { 0, 1 }, { 1, 1 } }) -- none: broad clouds are what hides a car
 local SPRAY_FULL = seq({ { 0, 0.4 }, { 1, 1 } })
 local SPRAY_CLEAR = seq({ { 0, 0.84 }, { 1, 1 } })
@@ -263,7 +266,6 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number)
 		p.CanTouch = false
 		p.CastShadow = false
 		p.Material = Enum.Material.SmoothPlastic
-		p.Color = Color3.fromHex("#1c1d20")
 		p.Parent = getFolder()
 		m = { part = p, born = 0 }
 		marks[nextMark] = m
@@ -274,10 +276,13 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number)
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	mark.part.Size = Vector3.new(MARK_WIDTH, 0.05, len + 0.3)
+	mark.part.Size = Vector3.new(MARK_WIDTH, 0.05, len + 0.1)
 	mark.part.CFrame = CFrame.lookAt(mid + up * 0.12, mid + up * 0.12 + along, up)
-	mark.part.Transparency = 0.55 - 0.3 * strength
-	mark.part:SetAttribute("Base", mark.part.Transparency)
+	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
+	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
+	mark.part.Color = MARK_LIGHT:Lerp(MARK_DARK, strength)
+	mark.part.Transparency = 0
+	mark.part:SetAttribute("Base", 0)
 	mark.born = os.clock()
 	nextMark = nextMark % MAX_MARKS + 1
 end
@@ -328,7 +333,9 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 				else cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.5, 0.75, 0.5))
 			local from = at + Vector3.new(0, 0.9, 0)
 			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = (if low then 8 + 12 * strength else 14 + 26 * strength) * (if clear then 0.5 else 1)
+			e.Rate = if clear
+				then (if low then 4 + 6 * strength else 7 + 13 * strength)
+				else (if low then 6 + 8 * strength else 10 + 18 * strength)
 			if sp then
 				sp.Rate = (12 + 28 * strength) * (if clear then 0.5 else 1)
 			end
@@ -354,7 +361,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 	if grounded > 0 then
 		local at = mid / grounded + Vector3.new(0, 1.6, 0)
 		c.parts[3].CFrame = CFrame.lookAt(at, at + cf:VectorToWorldSpace(Vector3.new(0, 0.6, 1)))
-		c.haze.Rate = if clear then 0 elseif low then 1.5 + 2 * strength else 3 + 4 * strength
+		c.haze.Rate = if clear then 0 elseif low then 1 + 1.2 * strength else 2 + 2.4 * strength
 	else
 		c.haze.Rate = 0
 	end
