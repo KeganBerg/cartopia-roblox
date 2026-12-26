@@ -125,7 +125,13 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     const endLift = Math.max(0, 1 - Math.min(fz - z, z - tz) / 0.08)
     const yb = low + endLift * 0.025
     // A crowned top falling away to the shoulder, so light runs along the fenders.
-    const yd = yc - (bed ? 0.016 : 0.026 + w * 0.03)
+    let yd = yc - (bed ? 0.016 : 0.026 + w * 0.03)
+    // Fenders: where the wheel would stand above the body's shoulder (the low sports bodies), the
+    // shoulder swells up over it, so each wheel sits under a rounded fender, the hood running
+    // down between them, instead of a tyre poking up past a flat slab.
+    const fen = Math.max(Math.exp(-(((z - wz) / (r * 1.6)) ** 2)), Math.exp(-(((z + wz) / (r * 1.6)) ** 2)), Math.abs(z) < wz ? 0.3 : 0)
+    const over = 2 * r + 0.03 - yd
+    if (over > 0) yd += over * fen
     const ysh = Math.max(yb + 0.04, yd - 0.032)
     return sideRing(z, w, yb, ysh, yd, yc, bed)
   })
@@ -198,7 +204,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       roof: [roofF + 0.008, roofR - 0.008],
       pillar: [front, roofF],
       belt: [front, back],
-      mirror: [front - 0.05, wb(front) + 0.008, baseAt(front) + 0.02],
+      mirror: [front - 0.05, wb(front) - 0.035, baseAt(front) + 0.012],
       roofPart: 'paint',
     })
     // A shark-fin aerial and a thin drip rail along the roof's edge.
