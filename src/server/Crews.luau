@@ -6,6 +6,9 @@
 --     colour from the game's lists, a motto (140 letters at most), the level needed and who may join.
 --   * Up to 20 drivers (data.CLAN_CAP). Open: anyone at the level joins. Request: a Leader or
 --     Co-Leader says yes (5 requests out a player, 30 waiting a crew). Closed: nobody new.
+--     Joining never needs a Crew House (Kegan, 2026-12-26).
+--   * Invites (Kegan, 2026-12-26): a Leader's or Co-Leader's lets the player straight in, whoever
+--     may join; a Member can invite to an open crew. They wait 7 days, one a crew, 5 a player.
 --   * Leader 👑 does everything; a Co-Leader 🎖️ changes the settings, answers requests and
 --     removes Members; Members 🛡️ race. Making someone Leader hands the lead over (the old Leader
 --     becomes a Co-Leader). When the Leader leaves, the longest-serving Co-Leader takes over, else
@@ -14,8 +17,8 @@
 --     their five best cars' PI, data.garagePower).
 --
 -- In Roblox it's all one DataStore, "Crews_v1", changed with UpdateAsync: "c:<id>" each crew,
--- "p:<userId>" the crew a player is in, "r:<userId>" the crews they've asked to join, "n:<name>"
--- and "t:<TAG>" the names taken, and "list" every crew's line in the browser. A player's crew is
+-- "p:<userId>" the crew a player is in, "r:<userId>" the crews they've asked to join, "i:<userId>"
+-- the invites they've been sent, "s:<userId>" the ones they've sent, "n:<name>" and "t:<TAG>" the names taken, and "list" every crew's line in the browser. A player's crew is
 -- claimed first ("p:"), so two servers can't put them in two crews. Without DataStores (tests,
 -- the emulator) everything lives in memory.
 
@@ -25,12 +28,16 @@ Crews.__index = Crews
 Crews.CAP = 20
 Crews.MAX_ASKS = 5 -- requests a player can have out
 Crews.MAX_WAITING = 30 -- requests waiting at a crew
+Crews.INVITE_LIFE = 7 * 86400 -- how long an invite waits
+Crews.MAX_INVITES = 5 -- crews waiting on one player's answer
+Crews.INVITES_A_DAY = 20 -- a player can send
+Crews.ACTIVE = 7 * 86400 -- a driver seen this lately counts in the crew's weekly goal
 Crews.MOTTO = 140
 Crews.MODES = { open = true, request = true, closed = true }
 Crews.RANKS = { leader = 0, co_leader = 1, member = 2 }
 local STORE = "Crews_v1"
 
-export type Member = { role: string, at: number, name: string, town: string?, level: number, power: number, wins: number, trophies: number, wk: string?, base: any? }
+export type Member = { role: string, at: number, name: string, town: string?, level: number, power: number, wins: number, trophies: number, wk: string?, base: any?, seen: number? }
 export type Crew = {
 	id: string,
 	name: string,
@@ -168,6 +175,19 @@ function Crews.summary(c: Crew, week: string?): any
 		-- When a member last played (crew battles only match crews still playing).
 		seen = (c :: any).seen or c.at,
 	}
+end
+
+-- How many of a crew's drivers have played in the last 7 days: the ones its weekly goal counts, so
+-- drivers who stopped playing don't raise it.
+function Crews.active(c: Crew, now: number, week: string?): number
+	local n = 0
+	for _, m in c.members do
+		-- (Members from before "seen" was kept: seen this week if their weekly numbers are this week's.)
+		if math.max(m.seen or 0, m.at or 0) >= now - Crews.ACTIVE or (m.seen == nil and week ~= nil and m.wk == week) then
+			n += 1
+		end
+	end
+	return n
 end
 
 -- Keeps the browser's line for a crew up to date (nil: gone).
@@ -438,8 +458,13 @@ function Crews._start(self: Crews, userId: number, who: Who, spec: any, name: st
 	return id, nil
 end
 
--- Clears a player's requests everywhere (they joined or started a crew).
+-- Clears a player's requests everywhere, and their invites (they joined or started a crew).
 function Crews._dropAsks(self: Crews, userId: number)
+	if self:_get(`i:{userId}`) ~= nil then
+		self:_update(`i:{userId}`, function()
+			return false
+		end)
+	end
 	local asked = self:asked(userId)
 	if #asked == 0 then
 		return
@@ -591,6 +616,206 @@ function Crews.cancel(self: Crews, userId: number, id: string)
 		c.requests[tostring(userId)] = nil
 		return c
 	end)
+end
+
+-- The invites still open in a stored list, newest last.
+local function fresh(list: any, now: number): { any }
+	local out = {}
+	for _, inv in (if type(list) == "table" then list else {}) :: { any } do
+		if type(inv) == "table" and (inv.at or 0) > now - Crews.INVITE_LIFE then
+			table.insert(out, inv)
+		end
+	end
+	return out
+end
+
+-- Whether a rank can invite to a crew: officers always, Members when it's open to anyone.
+function Crews.canInvite(role: string, joinMode: string): boolean
+	return role ~= "member" or joinMode == "open"
+end
+
+-- Invites another player to the sender's crew. level: the other player's, when it's known. Returns
+-- "invited", or "joined" when they'd already asked and the sender can say yes; or nil and why not.
+-- (Who may be invited is the caller's check: a player in this server, or a Roblox friend.)
+function Crews.invite(self: Crews, userId: number, name: string, other: number, level: number?): (string?, string?)
+	local m, why = self:mine(userId)
+	if not m then
+		return nil, why or "no crew"
+	end
+	local c: Crew = m.crew
+	if not Crews.canInvite(m.role, c.joinMode) then
+		return nil, "invite rank"
+	end
+	if count(c.members) >= c.cap then
+		return nil, "crew full"
+	end
+	if c.members[tostring(other)] then
+		return nil, "has crew"
+	end
+	if m.role ~= "member" and c.requests[tostring(other)] then
+		return self:respond(userId, other, true)
+	end
+	if m.role == "member" and level and level < c.minLevel then
+		return nil, "their level"
+	end
+	local theirs, okTheirs = self:mineId(other)
+	if not okTheirs then
+		return nil, "try again"
+	end
+	if theirs then
+		-- (Really in it: a claim can outlive its crew, see mine.)
+		local tc, okCrew = self:crew(theirs)
+		if not okCrew then
+			return nil, "try again"
+		end
+		if tc and tc.members[tostring(other)] then
+			return nil, "has crew"
+		end
+	end
+	local now = self.mods.clock()
+	-- One of today's invites, given back below if it doesn't go.
+	local room = false
+	if not self:_update(`s:{userId}`, function(old: any): any
+		local list = fresh(old, now)
+		local today = 0
+		for i = #list, 1, -1 do
+			if list[i].at > now - 86400 then
+				today += 1
+			end
+		end
+		room = today < Crews.INVITES_A_DAY
+		if not room then
+			return nil
+		end
+		table.insert(list, { to = other, id = c.id, at = now })
+		return list
+	end) then
+		return nil, "try again"
+	end
+	if not room then
+		return nil, "invite limit"
+	end
+	local no: string? = "try again"
+	local ok = self:_update(`i:{other}`, function(old: any): any
+		no = nil
+		local list = fresh(old, now)
+		local waiting = 0
+		for _, inv in list do
+			if inv.id == c.id then
+				-- (Turned down: that crew can't ask again until it runs out.)
+				no = if inv.no then "declined" else "invited"
+				return nil
+			end
+			if not inv.no then
+				waiting += 1
+			end
+		end
+		if waiting >= Crews.MAX_INVITES then
+			no = "invites full"
+			return nil
+		end
+		table.insert(list, { id = c.id, by = userId, name = name, at = now })
+		return list
+	end)
+	if not ok or no then
+		self:_update(`s:{userId}`, function(old: any): any
+			local list = fresh(old, now)
+			for i = #list, 1, -1 do
+				if list[i].to == other and list[i].at == now then
+					table.remove(list, i)
+					break
+				end
+			end
+			return if #list == 0 then false else list
+		end)
+		return nil, no or "try again"
+	end
+	return "invited", nil
+end
+
+-- The players someone has invited to this crew that may still be waiting.
+function Crews.sent(self: Crews, userId: number, crewId: string): { number }
+	local out = {}
+	for _, inv in fresh(self:_get(`s:{userId}`), self.mods.clock()) do
+		if inv.id == crewId and not table.find(out, inv.to) then
+			table.insert(out, inv.to)
+		end
+	end
+	return out
+end
+
+-- The invites waiting for a player, newest first: { id, by, byName, at, and the crew's name, tag,
+-- emblem, color, members, cap }. Crews that have closed or filled up are left out.
+function Crews.invites(self: Crews, userId: number): { any }
+	local list = fresh(self:_get(`i:{userId}`), self.mods.clock())
+	local out = {}
+	local rows: any = nil
+	for i = #list, 1, -1 do
+		local inv = list[i]
+		if not inv.no then
+			rows = rows or self:_get("list") or {}
+			local row = rows[inv.id]
+			if row and row.members < row.cap then
+				table.insert(out, { id = inv.id, by = inv.by, byName = inv.name, at = inv.at, name = row.name, tag = row.tag, emblem = row.emblem, color = row.color, members = row.members, cap = row.cap })
+			end
+		end
+	end
+	return out
+end
+
+-- Turns an invite down (kept until it runs out, so that crew can't keep asking).
+function Crews._refuse(self: Crews, userId: number, id: string)
+	self:_update(`i:{userId}`, function(old: any): any
+		local list = fresh(old, self.mods.clock())
+		for _, inv in list do
+			if inv.id == id then
+				inv.no = true
+			end
+		end
+		return if #list == 0 then false else list
+	end)
+end
+
+-- A player answers an invite: "joined" (and who invited them), "requested" (it takes requests now,
+-- and the one who invited them can't let them in), "declined"; or nil and why not.
+function Crews.answerInvite(self: Crews, userId: number, who: Who, id: string, yes: boolean): (string?, string?, number?)
+	local found: any = nil
+	for _, inv in fresh(self:_get(`i:{userId}`), self.mods.clock()) do
+		if inv.id == id and not inv.no then
+			found = inv
+		end
+	end
+	if not found then
+		return nil, "invite gone"
+	end
+	if not yes then
+		self:_refuse(userId, id)
+		return "declined", nil
+	end
+	local already, why = self:mine(userId)
+	if already or why then
+		return nil, why or "in a crew"
+	end
+	local c, okCrew = self:crew(id)
+	if not c then
+		return nil, if okCrew then "gone" else "try again"
+	end
+	local by = c.members[tostring(found.by)]
+	if by and by.role ~= "member" then
+		if not self:_claimPlayer(userId, id) then
+			return nil, "in a crew"
+		end
+		local r = self:_add(userId, who, id, false)
+		if r ~= "joined" then
+			return nil, r
+		end
+		return "joined", nil, found.by
+	end
+	local r, no = self:ask(userId, who, id)
+	if r == "requested" then
+		self:_refuse(userId, id)
+	end
+	return r, no, if r == "joined" then found.by else nil
 end
 
 -- The crew an officer runs, and their rank: (crew, role) or nil.
@@ -816,7 +1041,12 @@ function Crews.touch(self: Crews, userId: number, who: Who)
 		if newWeek then
 			m.wk, m.base = wk, { power = who.power, wins = who.wins, trophies = who.trophies, level = who.level }
 		end
-		if not stale and not newWeek and m.name == who.name and m.town == who.town and m.level == who.level and m.power == who.power and m.wins == who.wins and m.trophies == who.trophies then
+		-- (When they last played, to the day too: Crews.active.)
+		local back = (m.seen or 0) < now - 86400
+		if back then
+			m.seen = now
+		end
+		if not stale and not newWeek and not back and m.name == who.name and m.town == who.town and m.level == who.level and m.power == who.power and m.wins == who.wins and m.trophies == who.trophies then
 			return nil
 		end
 		m.name, m.town, m.level, m.power, m.wins, m.trophies = who.name, who.town, who.level, who.power, who.wins, who.trophies

@@ -1028,12 +1028,8 @@ local function socialDesk(op, arg)
 		elseif op == "crew" then
 			local mine = crewDesk:mine(1)
 			if mine then
-				local n = 0
-				for _ in mine.crew.members do
-					n += 1
-				end
 				mine.house = crewHouse
-				mine.goal = goalDesk:goal(1, mine.crew.id, n)
+				mine.goal = goalDesk:goal(1, mine.crew.id, emu.require(SSS.Server.Crews).active(mine.crew, raceClock))
 				local got = partsDesk:claim(1)
 				if got > 0 then
 					towns:_with(1, function(st)
@@ -1045,7 +1041,7 @@ local function socialDesk(op, arg)
 				mine.battle = battles.desk:battle(1, mine.crew.id, battles.opened())
 				return mine, nil
 			end
-			return { house = crewHouse, browse = crewDesk:browse(arg), asked = crewDesk:asked(1), level = towns:save(1).level or 1, goal = goalDesk:goal(1, nil, 0), battle = battles.desk:battle(1, nil, battles.opened()) }, nil
+			return { house = crewHouse, browse = crewDesk:browse(arg), asked = crewDesk:asked(1), invites = crewDesk:invites(1), level = towns:save(1).level or 1, goal = goalDesk:goal(1, nil, 0), battle = battles.desk:battle(1, nil, battles.opened()) }, nil
 		elseif op == "crewLadder" then
 			-- Rosa has a run, Mina a par, and I have no time yet.
 			local c = crewDesk:crew(crewDesk:mineId(1) or "")
@@ -1123,6 +1119,13 @@ local function socialDesk(op, arg)
 			return if id then { id = id } else nil, no
 		elseif op == "crewAsk" then
 			return crewDesk:ask(1, crewWho(1), arg)
+		elseif op == "crewPeople" then
+			return { people = { { id = 7, name = "Gabe", level = 6 } }, taken = {}, sent = crewDesk:sent(1, crewDesk:mineId(1) or "") }, nil
+		elseif op == "crewInvite" then
+			return crewDesk:invite(1, "You", arg)
+		elseif op == "crewInviteAnswer" then
+			local r, no = crewDesk:answerInvite(1, crewWho(1), arg.id, arg.yes == true)
+			return r, no
 		elseif op == "crewCancel" then
 			crewDesk:cancel(1, arg)
 			return true, nil
@@ -4642,7 +4645,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 	shot("panel-card", nil)
 	print("meet: player card")
 	hud.ctx.close()
-	-- Crews: locked without a Crew House; then the browser, starting one, running it, and joining
+	-- Crews: the browser without a Crew House, but starting one locked; then starting one, running it, and joining
 	-- Rosa's.
 	do
 		local problems = {}
@@ -4659,6 +4662,10 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 		end
 		hud.openPanel("clan")
 		Emu.resumeWaits()
+		if not hud.gui:FindFirstChild("CrewNITE", true) then
+			table.insert(problems, "no crews to join without a Crew House")
+		end
+		press("StartCrew")
 		if not hud.gui:FindFirstChild("Locked", true) then
 			table.insert(problems, "no Crew House lock")
 		end

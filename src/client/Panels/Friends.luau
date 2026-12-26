@@ -399,7 +399,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 		elseif id == "towns" then
 			TownsTab.draw(list, { row = row, heading = heading, note = note, visit = visit, card = card })
 		elseif id == "clan" then
-			CrewTab.draw(list, { heading = heading, note = note, card = card, visit = visit, toast = ctx.toast, ctx = ctx }, crewState)
+			CrewTab.draw(list, { heading = heading, note = note, card = card, visit = visit, friends = robloxFriends, toast = ctx.toast, ctx = ctx }, crewState)
 		else
 			drawFriends()
 		end

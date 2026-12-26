@@ -1,8 +1,9 @@
 --!strict
 -- A crew's weekly goal and its chests, as the web game's supabase/migrations/0027_crew_weekly_goal.sql
 -- and ui/CrewGoal.tsx:
---   * Every crew shares one target a week (Monday 00:00 UTC to Monday): 120 points per member,
---     counted as at least 3 members. Members add points by playing: 1 per business collected
+--   * Every crew shares one target a week (Monday 00:00 UTC to Monday): 120 points per active
+--     driver (played in the last 7 days, server/Crews.active, or scored this week), counted as at
+--     least 3 (Kegan, 2026-12-26: drivers who stopped playing don't raise it). Members add points by playing: 1 per business collected
 --     (stats.jobs) and 3 per race (stats.races).
 --   * A member's points count up to 360 towards the crew, so the crew has to pull together.
 --   * Points come out of a bank per player that refills 1 point every 4 seconds (up to 240).
@@ -61,9 +62,18 @@ function CrewGoals.left(t: number): number
 	return (weekDay(t) + 7) * DAY - t
 end
 
--- The target for a crew of this many members.
-function CrewGoals.target(members: number): number
-	return RULES.perMember * math.max(members, RULES.minMembers)
+-- The target for a crew with this many active drivers.
+function CrewGoals.target(active: number): number
+	return RULES.perMember * math.max(active, RULES.minMembers)
+end
+
+-- The drivers a week counts: the active ones, and never fewer than have scored in it.
+local function counted(w: any, active: number): number
+	local n = 0
+	for _ in w.pts or {} do
+		n += 1
+	end
+	return math.max(n, active)
 end
 
 function CrewGoals._get(self: CrewGoals, key: string): any
@@ -106,9 +116,10 @@ local function total(w: any): number
 	return n
 end
 
--- New jobs and races a player made, credited to their crew. members: how many the crew has now.
+-- New jobs and races a player made, credited to their crew. active: how many of the crew
+-- are playing (Crews.active).
 -- Returns the points that went in and whether this made the crew reach its goal.
-function CrewGoals.add(self: CrewGoals, userId: number, crewId: string, members: number, jobs: number, races: number): (number, boolean)
+function CrewGoals.add(self: CrewGoals, userId: number, crewId: string, active: number, jobs: number, races: number): (number, boolean)
 	local function whole(v: any): number
 		local n = tonumber(v) or 0
 		return if n ~= n then 0 else math.clamp(math.floor(n), 0, 100000)
@@ -158,7 +169,7 @@ function CrewGoals.add(self: CrewGoals, userId: number, crewId: string, members:
 		p.r += races * got // raw
 		w.pts[key] = p
 		if not w.reached then
-			local target = CrewGoals.target(members)
+			local target = CrewGoals.target(counted(w, active))
 			if total(w) >= target then
 				w.reached, w.target = true, target
 				reachedNow = true
@@ -170,7 +181,7 @@ function CrewGoals.add(self: CrewGoals, userId: number, crewId: string, members:
 end
 
 -- One week of a crew's goal, as the Crew tab shows it.
-function CrewGoals.view(self: CrewGoals, crewId: string, week: string, userId: number, members: number, k: any?): any
+function CrewGoals.view(self: CrewGoals, crewId: string, week: string, userId: number, active: number, k: any?): any
 	local w = self:_get(`w:{crewId}:{week}`) or {}
 	k = k or self:_get(`k:{userId}`) or {}
 	local list = {}
@@ -183,7 +194,8 @@ function CrewGoals.view(self: CrewGoals, crewId: string, week: string, userId: n
 	local mine = (w.pts or {})[tostring(userId)]
 	return {
 		week = week,
-		target = w.target or CrewGoals.target(members),
+		target = w.target or CrewGoals.target(counted(w, active)),
+		active = counted(w, active),
 		points = total(w),
 		reached = w.reached == true,
 		mine = if mine then mine.p or 0 else 0,
@@ -194,7 +206,7 @@ end
 
 -- The player's crew goal: this week (when they're in a crew), last week's when its chest still
 -- waits, the chests they've opened in all, and the seconds until the week ends.
-function CrewGoals.goal(self: CrewGoals, userId: number, crewId: string?, members: number): any
+function CrewGoals.goal(self: CrewGoals, userId: number, crewId: string?, active: number): any
 	local now = self.mods.clock()
 	local week, last = CrewGoals.weeks(now)
 	local k = self:_get(`k:{userId}`) or {}
@@ -202,7 +214,7 @@ function CrewGoals.goal(self: CrewGoals, userId: number, crewId: string?, member
 	if not (k.opened and k.opened[last]) then
 		for id, pts in (k.helped or {})[last] or {} do
 			if pts >= RULES.minPoints then
-				local v = self:view(id, last, userId, members, k)
+				local v = self:view(id, last, userId, active, k)
 				if v.reached and v.mine >= RULES.minPoints then
 					lastView = v
 					break
@@ -214,7 +226,7 @@ function CrewGoals.goal(self: CrewGoals, userId: number, crewId: string?, member
 		rules = RULES,
 		left = CrewGoals.left(now),
 		chests = k.chests or 0,
-		current = if crewId then self:view(crewId, week, userId, members, k) else nil,
+		current = if crewId then self:view(crewId, week, userId, active, k) else nil,
 		last = lastView,
 	}
 end

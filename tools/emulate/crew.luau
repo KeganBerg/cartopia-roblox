@@ -75,19 +75,15 @@ local w, house, level, mates
 local function answer(q)
 	local mine = w.crews:mine(1)
 	if mine then
-		local count = 0
-		for _ in mine.crew.members do
-			count += 1
-		end
 		mine.house = house
-		mine.goal = w.goals:goal(1, mine.crew.id, count)
+		mine.goal = w.goals:goal(1, mine.crew.id, Crews.active(mine.crew, now, "w"))
 		mine.parts = w.parts:list(mine.crew.id, 1)
 		mine.battle = w.battles:battle(1, mine.crew.id, {})
 		mine.news = w.news:list(mine.crew.id)
 		mine.here = mates
 		return mine
 	end
-	return { house = house, browse = Crews.forPlayer(w.crews:browse(q), level, now), asked = w.crews:asked(1), level = level, goal = w.goals:goal(1, nil, 0), battle = w.battles:battle(1, nil, {}) }
+	return { house = house, browse = Crews.forPlayer(w.crews:browse(q), level, now), asked = w.crews:asked(1), invites = w.crews:invites(1), level = level, goal = w.goals:goal(1, nil, 0), battle = w.battles:battle(1, nil, {}) }
 end
 local function reset(h)
 	w, house, level, mates = world(), h, 5, {}
@@ -110,6 +106,17 @@ local SCENES = {
 		reset(true)
 		others()
 	end },
+	-- Two crews have invited them, no Crew House owned.
+	invited = { function()
+		reset(false)
+		others()
+		w.crews:invite(101, "Rosa", 1)
+		w.crews:invite(103, "Maximilian the Great", 1)
+	end },
+	needhouse = { function()
+		reset(false)
+		others()
+	end, { creating = true } },
 	create = { function()
 		reset(true)
 		others()
@@ -156,6 +163,7 @@ local SHOTS = {
 	{ "solo", "solo", "home" }, { "solowar", "solo", "war" }, { "solochests", "solo", "chests" }, { "solodrivers", "solo", "drivers" },
 	{ "home", "busy", "home" }, { "war", "busy", "war" }, { "chests", "busy", "chests" }, { "drivers", "busy", "drivers" },
 	{ "manage", "busy", "drivers", nil, { manage = 2 } }, { "ladder", "busy", "drivers", "ladder" }, { "parts", "busy", "drivers", "parts" }, { "settings", "busy", "settings" },
+	{ "invited", "invited" }, { "needhouse", "needhouse" }, { "invite", "solo", "drivers", "invite" }, { "invitefull", "busy", "drivers", "invite" },
 	{ "requests", "asked", "drivers" }, { "myask", "asked", "drivers", "parts" },
 	-- The lower halves (the last number: how far the list is scrolled).
 	{ "homelow", "busy", "home", nil, nil, 260 }, { "warlow", "busy", "war", nil, nil, 400 }, { "chestslow", "busy", "chests", nil, nil, 400 }, { "settingslow", "busy", "settings", nil, nil, 480 }, { "browselow", "browse", nil, nil, nil, 330 },
@@ -163,6 +171,8 @@ local SHOTS = {
 roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, arg)
 	if remote.Name == "Social" and op == "crew" then
 		return true, answer(arg)
+	elseif remote.Name == "Social" and op == "crewPeople" then
+		return true, { people = { { id = 2, name = "Rosa", level = 6 }, { id = 5, name = NAMES[5], level = 14 } }, taken = {}, sent = { 5 } }
 	elseif remote.Name == "Social" and op == "crewLadder" then
 		local rows = {}
 		for i = 1, 20 do
@@ -188,6 +198,9 @@ store.useGame.setState({ coins = 50000, level = 5, cars = { { uid = "c1", model 
 local draw = Crew.draw
 local want = {}
 Crew.draw = function(list, kit, state)
+	kit.friends = function()
+		return { { id = 6, name = "Gabe", online = true, cartopia = true }, { id = 7, name = "Tess", online = true }, { id = 8, name = "Otto", online = false } }
+	end
 	if not state.shot then
 		state.shot = true
 		for k, v in want do
@@ -231,6 +244,26 @@ for _, shot in SHOTS do
 		fs.writeFile(`build/crew-{shot[1]}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
 		gui:Destroy()
 		Emu.resumeWaits()
+	end
+end
+-- The invite's pop-up over the town (client/CrewInvites).
+if not only or table.find(only:split(","), "popup") then
+	local Invites = emu.require(client.CrewInvites)
+	for name, wh in SIZES do
+		for shot, inv in { popup = { name = "Sunset Drifters", byName = "Rosa", emblem = "🔥", color = "#e53935" }, popuplong = { name = "Maximum Overdrive Racing", byName = "Maximilian the Great", emblem = "🏁", color = data.CLAN_COLORS[5] } } do
+			local W, H = wh[1], wh[2]
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "Hud"
+			gui.Parent = player.PlayerGui
+			local sc = math.clamp(math.min(W / 1280, H / 800), 0.55, 1)
+			Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#5b6b52"), BorderSizePixel = 0, Parent = gui })
+			local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+			Ui.new("UIScale", { Scale = sc, Parent = root })
+			local c = Invites.card(root, inv, function() end)
+			c.AnchorPoint, c.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70)
+			fs.writeFile(`build/crew-{shot}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+			gui:Destroy()
+		end
 	end
 end
 fs.writeFile("build/crew.json", serde.encode("json", { parts = {} }))
