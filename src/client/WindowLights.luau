@@ -33,6 +33,8 @@ local WindowLights = {}
 local WARM = { Color3.fromHex("#ffd98a"), Color3.fromHex("#ffe7b3"), Color3.fromHex("#ffc970") }
 -- The share of windows lit at night.
 local LIT = 0.5
+-- More of them in the Neon town theme: a small shop could draw none and sit dark.
+local NEON_LIT = 0.8
 -- Lit offices behind curtain glass: the web's warm and cool whites (curtainGlowTex), a little
 -- dimmer than a home's window so a whole tower's face doesn't flare.
 local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
@@ -78,11 +80,12 @@ local function set(p: Instance)
 	local h = hash(p)
 	-- (Its moment in the dusk: from a second number, so the colour doesn't follow the order.)
 	local order = (h * 7.31) % 1
-	if h < LIT and FadeIn.lit(order, night) then
+	local neon = neonGlow(p, h / NEON_LIT)
+	if h < (if neon then NEON_LIT else LIT) and FadeIn.lit(order, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = neonGlow(p, h / LIT) or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
+		p.Color = neon or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else

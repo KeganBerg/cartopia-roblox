@@ -305,6 +305,7 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 	local rounds: { Part } = {}
 	local towers: { Part } = {}
 	local roofs: { Part } = {}
+	local rails: { BasePart } = {}
 	local signs: { BasePart } = {}
 	for _, p in model:GetDescendants() do
 		if p:IsA("Texture") and p.Name == "Curtain" then
@@ -324,6 +325,9 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		end
 		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder and math.abs(p.CFrame.RightVector.Y) > 0.999 and p.Size.X >= 0.3 and p.Size.X <= 4 and p.Size.Y >= 9 and p.CFrame.Y - p.Size.X / 2 >= 5 then
 			table.insert(rounds, p)
+		end
+		if p.Name == "BalconyRail" then
+			table.insert(rails, p)
 		end
 		if p:IsA("Part") and p.Transparency < 0.05 and p.CFrame.Y > 5 then
 			local s = p.Size
@@ -355,7 +359,13 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		end
 	end
 	local lines = NeonTown.plan(boxes)
+	-- (The Victorian's roof line would only show as stubs between its gable and its tower, and those two
+	-- get lines of their own.)
+	local gabled = #towers > 0 and #roofs > 0
 	for _, l in lines do
+		if gabled and l.kind == "ring" then
+			continue
+		end
 		lineOf(model, if l.kind == "ring" then "NeonRing" else "NeonPost", Vector3.new(l.w, l.h, l.d), CFrame.new(l.x, l.y, l.z), if l.kind == "ring" then a else b)
 	end
 	-- A round roof's edge (the showroom's, a carousel's): a wider disc through it.
@@ -385,6 +395,21 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		local climbs = math.abs(cf.RightVector.Y) > math.abs(cf.LookVector.Y)
 		for _, e in { -1, 1 } do
 			lineOf(model, "NeonRing", if climbs then Vector3.new(s.X, LINE, LINE) else Vector3.new(LINE, LINE, s.Z), cf * (if climbs then CFrame.new(0, 0, e * s.Z / 2) else CFrame.new(e * s.X / 2, 0, 0)), a)
+		end
+	end
+	-- An upper balcony of merged flats (shared/Models/Grand): a line along its rail, which read as a
+	-- blank black board. The first one carries the name.
+	for _, p in rails do
+		if left < 1 then
+			break
+		end
+		local named = false
+		for _, s in signs do
+			named = named or (math.abs(s.CFrame.Y - p.CFrame.Y) < 2 and s.Size.X > 3)
+		end
+		if not named then
+			left -= 1
+			lineOf(model, "NeonRing", Vector3.new(p.Size.X, 0.25, 0.35), p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), b)
 		end
 	end
 	-- (The biggest signs get the frames.)
