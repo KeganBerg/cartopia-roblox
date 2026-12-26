@@ -77,6 +77,9 @@ function MeetLot.bay(k: Kit, m: Instance, i: number, face: CFrame, long: number,
 	k.words(plate, tostring(i), "#ffffff", 24)
 	-- The lamp's hood leans out over the plate, its light underneath.
 	k.part(m, "BayHood", Vector3.new(7.6, 0.4, 2.6), post * CFrame.new(0, 13.9, -0.8) * CFrame.Angles(math.rad(-8), 0, 0), DARK, soft({ Material = M.Metal }))
+	for _, x in { -2.6, 2.6 } do
+		k.part(m, "HoodArm", Vector3.new(0.4, 0.9, 0.4), post * CFrame.new(x, 13.6, 0.1), DARK, soft({ Material = M.Metal }))
+	end
 	k.part(m, "BayLamp", Vector3.new(6.4, 0.25, 0.7), post * CFrame.new(0, 13.55, -1.2), "#ffd98a", soft({ Material = M.Neon }))
 end
 
@@ -289,8 +292,8 @@ local function tent(k: Kit, m: Instance, cf: CFrame)
 	for _, s in { -1, 1 } do
 		for b = 0, 7 do
 			local color = if b % 2 == 0 then BLUE else "#ffffff"
-			k.part(m, "TentRoof", Vector3.new(2.62, 0.3, slope), at * CFrame.new(-9.1 + b * 2.6, 9 + rise / 2, s * half / 2) * CFrame.Angles(s * math.atan2(rise, half), 0, 0), color, soft({ Material = M.Fabric, CastShadow = true }))
-			k.part(m, "TentFlap", Vector3.new(2.62, 1.3, 0.2), at * CFrame.new(-9.1 + b * 2.6, 8.45, s * (half + 0.05)), color, soft({ Material = M.Fabric }))
+			k.part(m, "TentRoof", Vector3.new(2.6, 0.3, slope), at * CFrame.new(-9.1 + b * 2.6, 9 + rise / 2, s * half / 2) * CFrame.Angles(s * math.atan2(rise, half), 0, 0), color, soft({ Material = M.Fabric, CastShadow = true }))
+			k.part(m, "TentFlap", Vector3.new(2.6, 1.3, 0.2), at * CFrame.new(-9.1 + b * 2.6, 8.45, s * (half + 0.05)), color, soft({ Material = M.Fabric }))
 		end
 	end
 	bar(k, m, "TentRidge", (at * CFrame.new(-10.5, 12.45, 0)).Position, (at * CFrame.new(10.5, 12.45, 0)).Position, 0.5, GOLD, metal)
