@@ -197,8 +197,8 @@ local function drawRings()
 	f.Name = "TrialRings"
 	local color = Color3.fromHex(route.color)
 	local n = #points
-	local laps = route.laps
-	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n}`
+	local laps = route.laps or route.loop
+	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n - 1}`
 	if laps and laps > 1 and nextIdx < n then
 		-- Laps: the start line's ring says which lap comes next; the rest are plain.
 		local per = n // laps
@@ -263,7 +263,7 @@ local function showTimer()
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
-	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
+	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}{if route.leg then `  {route.leg}` else ""}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	-- (No X on its corner: it sat over the card's edge. LEAVE RACE, client/GetIn, quits.)
@@ -290,6 +290,12 @@ setCp = function()
 		if late then
 			Ui.setText(cpLabel, `MISSED A GATE +{lateBy} s`)
 			task.delay(1.65, setCp)
+			return
+		end
+		-- (An ice race's own line, client/IslandRaces: lap and place, or the points so far.)
+		local own = route and route.line and not goAt and route.line()
+		if own then
+			Ui.setText(cpLabel, own)
 			return
 		end
 		local n = #points
@@ -485,7 +491,7 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg }
 		end
 		if not route then
 			return
@@ -493,6 +499,7 @@ local function onEvent(e: any)
 		points = e.points or {}
 		goAt = e.goAt
 		nextIdx = 1
+		lateTill = 0
 		-- In the race till it ends: no EXIT, LEAVE RACE instead (client/GetIn).
 		RaceLock.set("trial", route.quit or quit)
 		showTimer()
@@ -520,11 +527,19 @@ local function onEvent(e: any)
 		elseif route.gates then
 			opts = { mapOnly = true, outline = e.info.outline }
 		end
+		if route.secs then
+			opts = nil
+		elseif route.loop then
+			-- (Laps of the ice oval.)
+			opts = { laps = route.loop, outline = route.outline }
+		end
 		if route.notes then
 			-- (Pace notes call the turns, client/PaceNotes: the round arrow would sit on top of them.)
-			opts = { noArrow = true }
+			opts = { noArrow = true, noRoad = route.outline ~= nil, outline = route.outline }
 		end
-		RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
+		if #points > 0 then
+			RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
+		end
 		-- The Downtown Half Mile's flag starter, crowd and finish confetti (a listed street race).
 		if route.race and route.corners and TrialRoutes.get(route.id) then
 			local ok, m = pcall(StreetMoments.start, route)
@@ -647,10 +662,15 @@ function Trials.start()
 			if cpLabel and route.race then
 				local laps = route.laps
 				local street = TrialRoutes.get(route.id)
-				Ui.setText(cpLabel, if left > 3 then (if route.gates then "Go through the gates!" elseif street then `{street.miles} miles to the FINISH arch!` elseif laps and laps > 1 then `{laps} laps! Wait for the green lights` else "Follow the arrows round the Hub!") else "Get ready...")
+				Ui.setText(cpLabel, if route.secs and left <= 3 then "Slide round the rings!" elseif left > 3 then (if route.gates then "Go through the gates!" elseif street then `{street.miles} miles to the FINISH arch!` elseif laps and laps > 1 then `{laps} laps! Wait for the green lights` else "Follow the arrows round the Hub!") else "Get ready...")
 			end
 		elseif startAt and timeLabel then
-			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))
+			-- (A race against a set time counts down what's left of it.)
+			local ms = if route.secs then math.max(route.secs - (now - startAt), 0) * 1000 else (now - startAt) * 1000
+			Ui.setText(timeLabel, TrialRoutes.format(ms))
+			if route.line then
+				setCp()
+			end
 		end
 	end)
 end

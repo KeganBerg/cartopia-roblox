@@ -22,8 +22,9 @@ local LONG = 18 -- the car's length on the plinth
 local TRY = 20 -- seconds before asking again for a model that isn't there yet
 
 -- The car, scaled to the plinth, its wheels on it at `at` (its model faces +Z).
-function Client.build(at: CFrame): Model?
-	local id = Rally.ALL_GOLD.car
+-- (Snowcrest Peaks' plinth on the lake too, client/SnowLake: its own car's id.)
+function Client.build(at: CFrame, which: string?): Model?
+	local id = which or Rally.ALL_GOLD.car
 	local ok, car = pcall(Builder.build, id)
 	if not ok or not car then
 		return nil
@@ -64,29 +65,24 @@ function Client.build(at: CFrame): Model?
 	return car
 end
 
-function Client.start()
+-- Shows car `id` at `spot` facing yaw while `here()` and near enough, for good.
+function Client.show(id: string, spot: Vector3, yaw: number, here: () -> boolean)
 	task.spawn(function()
 		-- Only in the shared world (server/World sets its Reach).
 		local world = workspace:WaitForChild("World", math.huge)
 		while type(world:GetAttribute("Reach")) ~= "number" do
 			task.wait(1)
 		end
-		local P = HQ.PLINTH
-		local x, y, z = HQ.world(P.a, P.top, P.b)
-		local spot = Vector3.new(x, y, z)
-		-- (Nose out of the bay, a little to one side.)
-		local yaw = HQ.YAW + math.pi + P.turn
 		local car: Model? = nil
 		local pivot = CFrame.identity
 		local turned = 0
 		local spin: RBXScriptConnection? = nil
 		while true do
 			local cam = workspace.CurrentCamera
-			local me = Players.LocalPlayer
-			local d = if cam and me:GetAttribute("InDesert") == true then (cam.CFrame.Position - spot).Magnitude else math.huge
+			local d = if cam and here() then (cam.CFrame.Position - spot).Magnitude else math.huge
 			local wait = 1
 			if not car and d < NEAR then
-				car = Client.build(CFrame.new(spot) * CFrame.Angles(0, yaw, 0))
+				car = Client.build(CFrame.new(spot) * CFrame.Angles(0, yaw, 0), id)
 				if car then
 					pivot = CFrame.new(-spot) * car:GetPivot()
 					turned = 0
@@ -110,6 +106,15 @@ function Client.start()
 			end
 			task.wait(wait)
 		end
+	end)
+end
+
+function Client.start()
+	local P = HQ.PLINTH
+	local x, y, z = HQ.world(P.a, P.top, P.b)
+	-- (Nose out of the bay, a little to one side.)
+	Client.show(Rally.ALL_GOLD.car, Vector3.new(x, y, z), HQ.YAW + math.pi + P.turn, function()
+		return Players.LocalPlayer:GetAttribute("InDesert") == true
 	end)
 end
 

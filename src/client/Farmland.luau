@@ -50,6 +50,8 @@ local SnowWoods = require(Shared:WaitForChild("SnowWoods")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local DesertRally = require(Shared:WaitForChild("DesertRally")) :: any
 local DesertSpeed = require(Shared:WaitForChild("DesertSpeed")) :: any
+local IceRaces = require(Shared:WaitForChild("IceRaces")) :: any
+local SnowLake = require(Shared:WaitForChild("SnowLake")) :: any
 local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
 local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
@@ -687,8 +689,9 @@ function Farmland.start()
 		-- ground's plants, rocks and left-behinds (shared/DesertCover). Then Snowcrest Peaks:
 		-- Alpenglow Village and Peak Fuel (shared/SnowTown), the places
 		-- round its valley (shared/SnowPlaces), its lifts (shared/SnowLifts), what stands along its
-		-- ski runs (shared/SnowSlopes) and its pinewoods (shared/SnowWoods).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), SnowWoods.spots() } do
+		-- ski runs (shared/SnowSlopes), its ice races' gates and boards (shared/IceRaces), the lake's stand
+		-- and tower (shared/SnowLake) and its pinewoods (shared/SnowWoods).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowWoods.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

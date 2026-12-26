@@ -37,6 +37,8 @@ end
 
 local Landscape = shared("Landscape")
 local SnowRuns = shared("SnowRuns")
+local SnowTrack = shared("SnowTrack")
+local Ice = shared("Ice")
 
 local Snow = {}
 
@@ -268,6 +270,11 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 	if rd then
 		floor = lerp(rh, floor, smooth(0, math.min(SnowRuns.EASE, 34 + math.abs(rh - floor) * 0.9), rd))
 	end
+	-- The Glacier Rally's track, its bed levelled through.
+	local td, ty = SnowTrack.near(u, v)
+	if td < SnowTrack.REACH then
+		floor = lerp(ty, floor, smooth(SnowTrack.HALF + 2, SnowTrack.edge(ty - floor), td))
+	end
 	-- Alpenglow Village's pad.
 	local vd = Snow.village(x, z)
 	local P = Snow.VILLAGE
@@ -284,6 +291,24 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 		end
 	end
 	return floor
+end
+
+SnowTrack.ground = function(u: number, v: number): number
+	local x, z = Snow.toWorld(u, v)
+	return Snow.sample(x, z).h
+end
+
+-- Where a car's tyres are at (x, z): 1 a road or snow's own grip, less on Lake Glassmere's ice and on
+-- the Glacier Rally's track (shared/Ice).
+function Snow.grip(x: number, z: number): number
+	if not Snow.inside(x, z) then
+		return 1
+	end
+	local u, v = Snow.frame(x, z)
+	if Snow.lake(x, z, u, v) > 0.012 then
+		return Ice.ICE
+	end
+	return if SnowTrack.near(u, v) < SnowTrack.HALF then Ice.TRACK else 1
 end
 
 -- The ground's height at (x, z) (Landscape.Sample's shape: road is how far the nearest road's
@@ -340,6 +365,10 @@ function Snow.material(x: number, z: number, s: { h: number, road: number }, slo
 	local u, v = Snow.frame(x, z)
 	if Snow.lake(x, z, u, v) > 0.012 and math.abs(s.h - Snow.LAKE.y) < 0.6 then
 		return "Ice"
+	end
+	-- (The Glacier Rally's track: hard blue ice, its edges ragged into the snow.)
+	if SnowTrack.near(u, v) < SnowTrack.HALF + 3 * (fbm(x / 14, z / 14, 617, 2) - 0.5) then
+		return "Glacier"
 	end
 	if slope > 1.05 then
 		-- (Mount Halvard keeps its snow in streaks down all but its sheerest rock.)

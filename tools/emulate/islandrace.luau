@@ -95,6 +95,9 @@ local function skiEnd(e)
 end
 -- The canyon rally (shared/DesertRally) on the same menus and cards.
 local Rally = emu.require(game:GetService("ReplicatedStorage").Shared.DesertRally)
+local Ice = emu.require(game:GetService("ReplicatedStorage").Shared.IceRaces)
+local IceBoard = emu.require(client.IceRaces)
+local iceMedals = Ice.decode("oval=3:41200,drift=1:1840,rally=0:0,champ=0:0")
 local rallyMedals = Rally.decode("mesa=3:26900,rattle=2:24800,hoodoo=1:31200,champ=0:0")
 local CASES = {
 	skistart = function(ctx)
@@ -176,6 +179,39 @@ local CASES = {
 		Ui.setText(a, "MIA_RACER_2014")
 		Ui.setText(b, "241.1 MPH")
 	end,
+	-- Snowcrest Peaks' ice races.
+	icestart = function(ctx)
+		Panel.open(ctx, { id = "oval", medals = iceMedals, go = function() end, races = Ice })
+	end,
+	icedrift = function(ctx)
+		Panel.open(ctx, { id = "drift", medals = iceMedals, go = function() end, races = Ice })
+	end,
+	icechamp = function(ctx)
+		Panel.open(ctx, { id = "champ", medals = iceMedals, go = function() end, races = Ice })
+	end,
+	iceopen = function(ctx)
+		Panel.open(ctx, { id = "champ", medals = Ice.decode("oval=3:41200,drift=2:2410,rally=2:29010,champ=0:0"), go = function() end, races = Ice })
+	end,
+	icegold = function(ctx)
+		Popup._result(ctx, { id = "drift", ms = 3124, medal = "gold", best = 3124, pb = true, races = Ice }, nil, function() end)
+	end,
+	icebest = function(ctx)
+		Popup._result(ctx, { id = "drift", ms = 1840, medal = "bronze", best = 2410, races = Ice }, function() end, function() end)
+	end,
+	icechampdone = function(ctx)
+		Popup._result(ctx, { id = "champ", ms = 71240, medal = "silver", best = 71240, pb = true, races = Ice }, nil, function() end)
+	end,
+	icefirstgold = function(ctx)
+		Popup._firstGold(ctx, { id = "oval", races = Ice }, function() end)
+	end,
+	iceallgold = function(ctx)
+		Popup._allGold(ctx, { races = Ice }, function() end)
+	end,
+	iceboard = function(ctx)
+		local B = Ice.BOARD
+		local face = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset((B.w - 0.2) * 40, (B.h - 0.2) * 40), BackgroundColor3 = Color3.fromHex("#1b1612"), Parent = ctx.gui })
+		IceBoard._draw(face, Ice.get("drift"), { { name = "SandShark", ms = 3480 }, { name = "kbergy", ms = 2903 } })
+	end,
 	rallynotes = function(ctx)
 		local Notes = emu.require(client.PaceNotes)
 		for i, c in { { way = -1, grade = 1, word = "HAIRPIN LEFT" }, { way = 1, grade = 2, word = "SHARP RIGHT" }, { way = -1, grade = 3, word = "LEFT" }, { way = 1, grade = 4, word = "EASY RIGHT" }, { way = 0, grade = 0, word = "JUMP" } } do
@@ -207,7 +243,7 @@ for case, fn in CASES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
 		end
-		if (case == "board" or case == "rallyboard" or case == "skiboard") and name ~= "laptop" then
+		if (case == "board" or case == "rallyboard" or case == "skiboard" or case == "iceboard") and name ~= "laptop" then
 			continue
 		end
 		local W, H = wh[1], wh[2]
@@ -229,7 +265,7 @@ for case, fn in CASES do
 			print(`{case} {name}: {err}`)
 		end
 		-- (Not the result cards: their own 20 s close would run.)
-		if case ~= "gold" and case ~= "none" and case ~= "rallygold" and case ~= "skigold" and case ~= "skimiss" then
+		if case ~= "gold" and case ~= "none" and case ~= "rallygold" and case ~= "icegold" and case ~= "icebest" and case ~= "icechampdone" and case ~= "skigold" and case ~= "skimiss" then
 			Emu.resumeWaits()
 		end
 		local nodes = Gui.dump(gui, W, H)
