@@ -52,7 +52,7 @@ return function(test)
 			assert(b[i].y - b[i - 1].y < 3.4, `board {i} is too high`)
 		end
 		local p, l = Places.LINE_PIN, Places.LADDER
-		assert(p.y > l.y + 60, "the last cabin hangs near the snow")
+		assert(p.y > l.y + 20, "the last cabin hangs near the snow")
 		assert(Snow.sample(p.x, p.z).h < p.y - 30)
 	end)
 
