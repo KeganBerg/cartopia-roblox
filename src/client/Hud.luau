@@ -1698,8 +1698,12 @@ function Hud.start()
 	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
 	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
 	-- getting out; the keys, counters and goal stay.
+	-- The right-hand column keeps only RACE and the Drive / My Town tile too (Kegan, 2026-12-26:
+	-- the screen is getting crowded; his pick of the tidy-up ideas): Goals and Collect, free cam,
+	-- Warp, the photo dock and Your cars come back on getting out.
 	local DESK_DRIVE_HIDE: { [string]: boolean } = {
 		BottomBar = true,
+		Dock = true, FreeCam = true, Warp = true, ShotDock = true, CallCar = true,
 	}
 	local function deskDrive(): boolean
 		return not UserInputService.TouchEnabled

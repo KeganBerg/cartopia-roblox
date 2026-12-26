@@ -2973,10 +2973,13 @@ do
 			end
 			player:SetAttribute("Driving", true)
 			hud.ctx.coverHud()
+			-- (Visible signals don't fire here: the column restacks as it does live.)
+			hud.ctx.restack()
 			shot("m-hud-deskdrive", nil, pw, ph)
 			player:SetAttribute("Driving", nil)
 			TCd.isWalking, TCd.isPaused = wasWalking, wasPaused
 			hud.ctx.coverHud()
+			hud.ctx.restack()
 		end
 		-- (The emulator lays nothing out: give the HUD's pieces where they are on screen, so the
 		-- menus below can tell which of them they cover, as Hud's coverHud does live.)
