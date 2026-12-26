@@ -29,7 +29,7 @@ const COLORS = {
   muscle: ['#7b2ff7', '#ffb300', '#212121'],
   rally: ['#1565c0', '#fdd835', '#fafafa'],
   wedge: ['#ffd600', '#d50000', '#212121'],
-  super: ['#ffd600', '#00e5ff', '#fafafa'],
+  super: ['#fafafa', '#00e5ff', '#ffd600'],
 }
 
 const lit = (o) => JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replaceAll('"', "'")

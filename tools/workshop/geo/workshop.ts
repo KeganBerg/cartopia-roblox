@@ -15,7 +15,7 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, SphereGeometr
 import { carFrame, type Kit } from './CarModel'
 import { MODEL_SHAPE } from './carLooks'
 import { Loft } from './loft'
-import { Surface, box, disc, glassRing, greenhouse, honey, poly, vent, type ExoticFit, type ExoticHelpers } from './exoticCars'
+import { Surface, box, disc, glassRing, greenhouse, honey, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, cabin, rbox, roundLamp, tube, wellX, type V3 } from './rollCars/kit'
 
 type Sh = Record<string, any>
@@ -37,31 +37,35 @@ const BASE: Record<string, Sh> = {
 // pinches, its own lamps (the FRONT step's "stock"), its tail lamps, chrome or black bumpers.
 type Style = {
   nose: number; tail: number; endW: number; plan: number; haunch: number; pinch: number
+  // How far the hood falls from the windscreen to the nose, how long the nose's own rounding is,
+  // how wide the roof is (share of the width), how long the painted rear pillar is, and whether
+  // the shoulder is a crisp edge.
+  fall: number; round: number; roof: number; pillar: number; crisp?: boolean; panel?: boolean
   lamps: 'oval' | 'round' | 'swept' | 'faired' | 'twin' | 'square' | 'blade' | 'pods'
   tails: 'block' | 'round' | 'strip' | 'wide' | 'tall'
   chrome: boolean; hoodVents?: boolean; intakes?: boolean; skirts?: boolean
 }
 const STYLE: Record<string, Style> = {
-  hatch: { nose: 0.62, tail: 0.9, endW: 0.82, plan: 0.12, haunch: 0.012, pinch: 0.004, lamps: 'oval', tails: 'tall', chrome: false },
-  truck: { nose: 0.86, tail: 0.94, endW: 0.9, plan: 0.08, haunch: 0.016, pinch: 0, lamps: 'round', tails: 'tall', chrome: true },
-  coupe: { nose: 0.5, tail: 0.82, endW: 0.76, plan: 0.14, haunch: 0.018, pinch: 0.01, lamps: 'swept', tails: 'strip', chrome: false, skirts: true },
-  roadster: { nose: 0.46, tail: 0.8, endW: 0.7, plan: 0.16, haunch: 0.026, pinch: 0.014, lamps: 'faired', tails: 'round', chrome: true },
-  muscle: { nose: 0.7, tail: 0.86, endW: 0.88, plan: 0.08, haunch: 0.02, pinch: 0.008, lamps: 'twin', tails: 'wide', chrome: true },
-  rally: { nose: 0.62, tail: 0.86, endW: 0.8, plan: 0.11, haunch: 0.03, pinch: 0.006, lamps: 'square', tails: 'block', chrome: false, skirts: true },
-  wedge: { nose: 0.42, tail: 0.92, endW: 0.7, plan: 0.13, haunch: 0.02, pinch: 0.012, lamps: 'blade', tails: 'strip', chrome: false, hoodVents: true, intakes: true, skirts: true },
-  super: { nose: 0.5, tail: 0.9, endW: 0.72, plan: 0.15, haunch: 0.034, pinch: 0.02, lamps: 'pods', tails: 'wide', chrome: false, hoodVents: true, intakes: true, skirts: true },
+  hatch: { nose: 0.72, tail: 0.94, endW: 0.88, plan: 0.09, haunch: 0.01, pinch: 0.002, fall: 0.03, round: 0.09, roof: 0.42, pillar: 0.13, lamps: 'oval', tails: 'tall', chrome: false },
+  truck: { nose: 0.9, tail: 0.97, endW: 0.95, plan: 0.045, haunch: 0.014, pinch: 0, fall: 0.008, round: 0.04, roof: 0.42, pillar: 0.08, crisp: true, lamps: 'round', tails: 'tall', chrome: true },
+  coupe: { nose: 0.6, tail: 0.86, endW: 0.82, plan: 0.12, haunch: 0.014, pinch: 0.008, fall: 0.055, round: 0.08, roof: 0.375, pillar: 0.25, lamps: 'swept', tails: 'strip', chrome: false, skirts: true, panel: true },
+  roadster: { nose: 0.62, tail: 0.8, endW: 0.76, plan: 0.15, haunch: 0.022, pinch: 0.01, fall: 0.05, round: 0.1, roof: 0.38, pillar: 0.2, lamps: 'faired', tails: 'round', chrome: true },
+  muscle: { nose: 0.86, tail: 0.94, endW: 0.94, plan: 0.05, haunch: 0.014, pinch: 0.008, fall: 0.012, round: 0.035, roof: 0.385, pillar: 0.24, crisp: true, lamps: 'twin', tails: 'wide', chrome: true, panel: true },
+  rally: { nose: 0.74, tail: 0.92, endW: 0.9, plan: 0.06, haunch: 0.03, pinch: 0.002, fall: 0.035, round: 0.05, roof: 0.41, pillar: 0.12, crisp: true, lamps: 'square', tails: 'block', chrome: false, skirts: true },
+  wedge: { nose: 0.36, tail: 0.96, endW: 0.84, plan: 0.08, haunch: 0.014, pinch: 0.008, fall: 0.115, round: 0.03, roof: 0.36, pillar: 0.26, crisp: true, lamps: 'blade', tails: 'strip', chrome: false, hoodVents: true, intakes: true, skirts: true, panel: true },
+  super: { nose: 0.46, tail: 0.92, endW: 0.78, plan: 0.13, haunch: 0.03, pinch: 0.018, fall: 0.085, round: 0.05, roof: 0.36, pillar: 0.2, lamps: 'pods', tails: 'wide', chrome: false, hoodVents: true, intakes: true, skirts: true, panel: true },
 }
 
 // A half section of the body at z: tucked in under the sill, fullest a little below the
 // shoulder, the shoulder rolling over into a crowned top (9 points; the side is point 4, the top
 // starts at point 6). Hard only along the sill, so the sides and top read smooth.
-function sideRing(z: number, w: number, yb: number, ysh: number, yd: number, yc: number, flat: boolean) {
+function sideRing(z: number, w: number, yb: number, ysh: number, yd: number, yc: number, flat: boolean, crisp = false) {
   const mid = yb + (ysh - yb) * 0.5
   return {
     z,
     pts: [
-      [0, yb], [w - 0.05, yb, true], [w - 0.014, yb + 0.02, true], [w - 0.002, mid], [w - 0.004, ysh],
-      [w - 0.018, ysh + (yd - ysh) * 0.55], [w - 0.05, yd], [w * (flat ? 0.66 : 0.48), yc + 0.002], [0, yc],
+      [0, yb], [w - 0.05, yb, true], [w - (crisp ? 0.022 : 0.014), yb + 0.02, true], [w - 0.002, mid, crisp], [w - 0.004, ysh, crisp],
+      [w - (crisp ? 0.013 : 0.018), ysh + (yd - ysh) * (crisp ? 0.75 : 0.55), crisp], [w - 0.05, yd], [w * (flat ? 0.66 : 0.48), yc + 0.002], [0, yc],
     ] as [number, number, boolean?][],
   }
 }
@@ -116,7 +120,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   const cr = s.cabinZ - s.cabinLen / 2
   const bed = !!s.bed
   const open = !!s.open
-  const R = r * 1.1
+  const R = r * 1.07
 
   // ---- The body: one loft nose to tail ----
   // Plan: full width, rounded in at the ends, swelling over each axle, pinched at the doors.
@@ -129,18 +133,20 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // Crown height along the car: the nose rising to the hood, the hood to the cowl, the deck, the
   // tail dropping to its own height.
   const hoodEnd = Math.min(cf + 0.04, fz - 0.16)
+  const hoodAt = (z: number) => hood - st.fall * clamp((z - hoodEnd) / (fz - hoodEnd), 0, 1) ** 1.25
   const crown = (z: number) => {
-    if (z >= fz - 0.16) {
-      const t = clamp((fz - z) / 0.16, 0, 1)
-      return noseY + (hood - noseY) * Math.sqrt(1 - (1 - t) ** 2)
+    if (z >= fz - st.round) {
+      const t = clamp((fz - z) / st.round, 0, 1)
+      const top = hoodAt(fz - st.round)
+      return Math.min(noseY, top) + (top - Math.min(noseY, top)) * Math.sqrt(1 - (1 - t) ** 2)
     }
-    if (z >= hoodEnd) return hood + (Math.max(hood, deck - 0.005) - hood) * ease(clamp((fz - 0.16 - z) / Math.max(0.05, fz - 0.16 - hoodEnd), 0, 1)) * 0.25
+    if (z >= hoodEnd) return hoodAt(z)
     if (z > cf) return hood + (deck - hood) * ease(clamp((hoodEnd - z) / Math.max(0.02, hoodEnd - cf), 0, 1))
     if (z >= tz + 0.14) return deck
     const t = clamp((tz + 0.14 - z) / 0.14, 0, 1)
     return deck + (tailY - deck) * t * t
   }
-  const zs: number[] = [fz, fz - 0.008, fz - 0.02, fz - 0.036, fz - 0.056, fz - 0.082, fz - 0.115, fz - 0.16]
+  const zs: number[] = [fz, fz - 0.008, fz - 0.02, fz - 0.036, fz - 0.056, fz - 0.082, fz - 0.115, fz - 0.16].concat(Array.from({ length: 5 }, (_, i) => cf + 0.04 + ((fz - 0.2 - cf - 0.04) * i) / 5))
   for (const z of [...[wz, -wz].flatMap((c) => [-1, -0.7, -0.35, 0, 0.35, 0.7, 1].map((t) => c + t * R)), cf, (cf + cr) / 2 + 0.06, (cf + cr) / 2 - 0.06, cr]) if (z < fz - 0.19 && z > tz + 0.17) zs.push(z)
   zs.push(tz + 0.15, tz + 0.11, tz + 0.078, tz + 0.052, tz + 0.032, tz + 0.017, tz + 0.006, tz)
   zs.sort((a, b) => b - a)
@@ -151,20 +157,20 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     const endLift = Math.max(0, 1 - Math.min(fz - z, z - tz) / 0.08)
     const yb = low + endLift * 0.025
     // A crowned top falling away to the shoulder, so light runs along the fenders.
-    let yd = yc - (bed ? 0.016 : 0.026 + w * 0.03)
+    let yd = yc - (st.crisp ? 0.012 : 0.02)
     // Fenders: where the wheel would stand above the body's shoulder (the low sports bodies), the
     // shoulder swells up over it, so each wheel sits under a rounded fender, the hood running
     // down between them, instead of a tyre poking up past a flat slab.
     // It fades out into the nose and tail, but never dips under the wheel arch itself.
-    const hump = (c: number) => Math.exp(-(((z - c) / (r * 1.6)) ** 2))
+    const hump = (c: number) => Math.exp(-(((z - c) / (r * 1.9)) ** 2))
     const fade = ease(clamp(Math.min(fz - z, z - tz) / 0.14, 0, 1))
-    const fen = Math.max(hump(wz) * fade, hump(-wz) * fade, Math.abs(z) < wz ? 0.3 : 0)
-    const arch = (c: number) => Math.abs(z - c) < R ? r + Math.sqrt(R * R - (z - c) ** 2) + 0.036 : 0
-    const over = 2 * r + 0.05 - yd
+    const fen = Math.max(hump(wz) * fade, hump(-wz) * fade)
+    const arch = (c: number) => Math.abs(z - c) < R ? r + Math.sqrt(R * R - (z - c) ** 2) + 0.03 : 0
+    const over = r + R + 0.03 - yd
     if (over > 0) yd += over * fen
     yd = Math.max(yd, arch(wz), arch(-wz))
-    const ysh = Math.max(yb + 0.04, yd - 0.032)
-    return sideRing(z, w, yb, ysh, yd, yc, bed)
+    const ysh = Math.max(yb + 0.04, yd - (st.crisp ? 0.022 : 0.032))
+    return sideRing(z, w, yb, ysh, yd, yc, bed, st.crisp)
   })
   const loft = new Loft(rings, 5)
   k.add('paint', loft.geometry({ capFront: true, capBack: true }))
@@ -212,26 +218,15 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   let roofF = F.roofZ + F.roofLen / 2, roofR = F.roofZ - F.roofLen / 2
   const baseAt = (z: number) => crown(z) - 0.006
   const wb = (z: number) => Math.min(halfW(z) - 0.03, s.wid / 2 - 0.035)
-  const wr = Math.max(0.12, Math.min(s.wid * 0.42, s.wid / 2 - 0.035) - 0.01)
+  const wr = Math.max(0.12, Math.min(s.wid * st.roof, s.wid / 2 - 0.035) - 0.01)
+  let pane: Loft | undefined
   if (!open) {
-    // A raked windscreen and back glass: their feet run out ahead of and behind the roof by the
-    // cabin's height times the body's rake (upright on the hatch and pickup, laid back on the
-    // sports cars), so the glass never stands like a box.
-    const ch = roofY - deck
-    const RAKE: Record<string, [number, number]> = { hatch: [0.75, 0.05], truck: [0.45, 0.05], coupe: [1.05, 0.85], roadster: [1.3, 1.1], muscle: [0.95, 0.8], rally: [0.85, 0.55], wedge: [1.3, 1.05], super: [1.25, 1.0] }
-    const [rf, rb] = RAKE[own.body]
-    // (The glass's feet stay at the cabin's ends, over the dash and the parcel shelf, and the roof
-    // gives way instead: glass laid out over the hood would show the paint through it.)
+    // The glass runs from the cabin's foot to its back, and the roof lies where the body's frame
+    // has it (cars.mjs: taper and fastback set the rake of each end), so hats and roof mods land on it.
     const front = clamp(cf, cr + 0.25, fz - 0.14)
     const back = clamp(cr, tz + 0.05, front - 0.25)
-    let f2 = Math.min(roofF, front - ch * rf), r2 = Math.max(roofR, back + ch * rb)
-    if (f2 - r2 < 0.2) {
-      const mid = (f2 + r2) / 2
-      f2 = mid + 0.1
-      r2 = mid - 0.1
-    }
-    roofF = Math.min(f2, front - 0.04)
-    roofR = Math.max(r2, back + 0.03)
+    roofF = Math.min(roofF, front - 0.04)
+    roofR = Math.max(roofR, back + 0.03)
     const g: { z: number; t: number }[] = [
       { z: front, t: 0.03 },
       { z: front - (front - roofF) * 0.36, t: 0.4 },
@@ -252,6 +247,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       return glassRing(z, wb(z), b, Math.max(0.1, wb(z) - lean), Math.max(b + 0.02, top), true)
     })
     const glass = new Loft(keys, 5)
+    pane = glass
     k.add('glass', glass.geometry({ capFront: true, capBack: true }))
     greenhouse(k, h, glass, {
       roof: [roofF, roofR],
@@ -260,6 +256,27 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       mirror: [front - 0.05, wb(front) - 0.035, baseAt(front) + 0.012],
       roofPart: 'paint',
     })
+    // The rear pillars in the body's paint, leaning forward, and a black post behind each door.
+    const lie = (sd: number, z: number, v: number, o: number): V3 => {
+      const p = glass.near(z).pts
+      return [sd * (p[1][0] + (p[2][0] - p[1][0]) * v + o), p[1][1] + (p[2][1] - p[1][1]) * v + o * 0.7, z]
+    }
+    const lean = bed ? 0 : 0.07
+    for (const sd of SIDES) {
+      // (A long back glass gets a long pillar, so a fastback's flank runs down with its roof.)
+      const post = back + (bed ? st.pillar : Math.max(st.pillar, (roofR - back) * 0.78))
+      const lines = Array.from({ length: 25 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
+        const v = j / 5
+        const za = Math.min(post + lean * v, roofF - 0.05)
+        return lie(sd, za + (back + 0.004 - za) * (i / 24), v, 0.01)
+      }))
+      k.add('paint', sheet(sd > 0 ? lines.map((l) => [...l]) : lines.map((l) => [...l].reverse())))
+      const mid = (front + back) / 2 - 0.05
+      if (!bed && mid - post > 0.12) {
+        const edge = (dz: number) => Array.from({ length: 6 }, (_, j) => lie(sd, mid + dz + 0.03 * (j / 5), j / 5, 0.003))
+        k.add('black', strip(edge(0.012), edge(-0.012), [sd, 0.2, 0]))
+      }
+    }
     // A shark-fin aerial and a thin drip rail along the roof's edge.
     k.add('black', rbox(0.016, 0.022, 0.05, 0.006), [0, roofY + 0.016, roofR + 0.04], [0.2, 0, 0])
   } else {
@@ -294,8 +311,50 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       for (const sd of SIDES) beam(k, 'chrome', [sd * (wb(hz) - 0.05) * 0.66, hb + 0.12, hz], [sd * (wb(hz) - 0.08), S.y(wb(hz) - 0.08, hz - 0.14) - 0.004, hz - 0.14], 0.012)
     }
   }
+  // The cabin's floor and parcel shelf in dark trim, so no body paint shows through the glass, a
+  // black cowl with two wipers at the windscreen's foot, and a seal under the back glass.
+  if (!open) {
+    const b1 = clamp(cr, tz + 0.05, cf - 0.25)
+    // (Only as far out as the glass still stands over the body, whose fenders rise at the sides.)
+    const xw = (z: number) => {
+      const at = clamp(z, b1 + 0.006, cf - 0.006)
+      let x = wb(at) - 0.02
+      while (x > 0.12 && pane!.top(x, at, 1) < S.y(x, at) + 0.007) x -= 0.004
+      return x
+    }
+    const across = (part: Parameters<Kit['add']>[0], za: number, zb: number, o: number, m: number) =>
+      decal(part, (u, v) => { const z = za + (zb - za) * v; return [xw(z) * (1 - 2 * u), z] }, o, 18, m)
+    across('black', cf - 0.004, b1 + 0.004, 0.004, 24)
+    across('black', cf + 0.034, cf - 0.004, 0.003, 3)
+    if (!bed) across('black', b1 + 0.004, b1 - 0.012, 0.004, 2)
+    for (const sd of [-1, 1]) decal('chrome', (u, v) => [sd * 0.08 + 0.085 - 0.17 * u, cf + 0.026 - 0.012 * u - 0.004 * v], 0.008, 6, 1)
+  }
+  // Shut lines for the hood and the boot lid.
+  const seam = (x0: number, z0: number, x1: number, z1: number) => {
+    const wide = Math.abs(x1 - x0) > Math.abs(z1 - z0)
+    for (const sd of wide ? [1] : SIDES) decal('black', (u, v) => wide
+      ? [Math.max(x0, x1) + (Math.min(x0, x1) - Math.max(x0, x1)) * u, z0 - 0.004 * v]
+      : [sd * (x0 + (x1 - x0) * v) + 0.002 - 0.004 * u, z0 + (z1 - z0) * v], 0.005, wide ? 24 : 1, wide ? 1 : 24)
+  }
+  {
+    const za = cf + 0.045, zb = fz - (st.lamps === 'blade' || st.lamps === 'pods' ? 0.115 : st.round + 0.012)
+    const xa = wb(za) - 0.045, xb = halfW(zb) * 0.72
+    seam(xb, zb, xa, za)
+    seam(-xb, zb, xb, zb)
+    const zc = (open ? cr : clamp(cr, tz + 0.05, cf - 0.25)) - 0.03, zd = tz + 0.045
+    if (!bed && zc - zd > 0.06) {
+      const xc = halfW(zc) * 0.74, xd = halfW(zd) * 0.74
+      seam(xc, zc, xd, zd)
+      if (open) seam(-xc, zc, xc, zc)
+    }
+  }
   // Seats, dash and wheel inside.
-  cabin(k, h, { seatY: deck - 0.05, seatZ: (cf + cr) / 2 - 0.05, dashZ: cf - 0.06, dashY: deck + 0.03, x: Math.min(0.13, s.wid * 0.19) })
+// (The dash stands back from a raked windscreen to where there's room under the glass for the
+  // gauges on it, with a black shelf from there out to the cowl.)
+  const rake = clamp(cf, cr + 0.25, fz - 0.14) - roofF
+  const dashZ = open ? cf - 0.06 : cf - rake * Math.min(0.85, 0.1 / Math.max(0.05, roofY - deck)) - 0.03
+  if (!open && cf - 0.05 - dashZ > 0.03) k.add('black', rbox(0.5, 0.02, cf - 0.05 - dashZ, 0.004), [0, deck + 0.014, (cf - 0.05 + dashZ) / 2])
+  cabin(k, h, { seatY: deck - 0.05, seatZ: Math.min((cf + cr) / 2 - 0.05, dashZ - 0.2), dashZ, dashY: deck + 0.03, x: Math.min(0.13, s.wid * 0.19) })
 
   // ---- The pickup's bed ----
   if (bed) {
@@ -329,16 +388,21 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   }
 
   // ---- The hood ----
+  // (In 'dark' and 'dash', which no body kit redraws: a kit brings its own copy of the paint and the
+  // black, and the stock scoop or vents would come back with it under a hood mod.)
   if (!fit.hood) {
     if (s.scoop && key !== 'super') {
       // A raised scoop with a black mouth (muscle and rally), or a power bulge.
       const sz = (hoodEnd + fz - 0.1) / 2
       const y = S.y(0, sz)
-      k.add('paint', rbox(0.16, 0.04, 0.2, 0.018), [0, y + 0.012, sz])
-      k.add('black', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
-      honey(k, 0, y + 0.018, sz + 0.106, 0.11, 0.016, 0.004, 1)
+      k.add('dark', rbox(0.16, 0.04, 0.2, 0.018), [0, y + 0.012, sz])
+      k.add('dash', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
     }
-    if (st.hoodVents || (key === 'super' && s.scoop)) for (const sd of SIDES) vent(S, sd * 0.1, (hoodEnd + fz) / 2, 0.07, 0.1, 5, 0)
+    if (st.hoodVents || (key === 'super' && s.scoop)) for (const sd of SIDES) {
+      const vz = (hoodEnd + fz) / 2 - 0.035
+      patch('dash', sd * 0.1 - 0.035, sd * 0.1 + 0.035, vz + 0.05, vz - 0.05, 0.004)
+      for (let i = 0; i < 5; i++) patch('dark', sd * 0.1 - 0.032, sd * 0.1 + 0.032, vz + 0.043 - i * 0.02, vz + 0.033 - i * 0.02, 0.008)
+    }
     if (key === 'muscle') {
       // Two hood pins and a centre crease.
       for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.008, 0.008, 0.004, 12), [sd * 0.2, S.y(0.2, fz - 0.08) + 0.003, fz - 0.08])
@@ -378,7 +442,11 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     // Side skirts (or chrome rocker trim) between the wheels.
     if (!fit.kit) {
       const s0 = wz - R - 0.01, s1 = -wz + R + 0.01
-      if (st.skirts) beam(k, 'black', [sd * (S.side(s0) - 0.002), low + 0.01, s0], [sd * (S.side(s1) - 0.002), low + 0.01, s1], 0.026, 0.024)
+      if (st.skirts) for (let i = 0; i < 6; i++) {
+        // (In short runs that follow the waist, so no light shows between it and the body.)
+        const a = s0 + ((s1 - s0) * i) / 6, b = s0 + ((s1 - s0) * (i + 1)) / 6
+        beam(k, 'black', [sd * (S.side(a) - 0.012), low + 0.01, a + 0.002], [sd * (S.side(b) - 0.012), low + 0.01, b - 0.002], 0.034, 0.024)
+      }
       else if (st.chrome) beam(k, 'chrome', [sd * (S.side(s0) + 0.003), low + 0.022, s0], [sd * (S.side(s1) + 0.003), low + 0.022, s1], 0.006, 0.004)
     }
     // Side intakes ahead of the rear wheels (wedge and super).
@@ -402,7 +470,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // ---- The nose ----
   const faceX = (y: number) => halfW(fz - 0.012) * (0.92 - 0.0 * y)
   const nose = faceX(0)
-  const ly = low + (noseY - low) * 0.64 // lamp line
+  const ly = low + (noseY - low) * 0.66 // lamp line
   const by = low + Math.min(0.03, (noseY - low) * 0.3) // bumper line
   const flags = s as Sh
   const lamps: string = flags.quad ? 'quad' : flags.lamps === 'round' ? 'round' : flags.lamps === 'strip' ? 'slim' : flags.lamps === 'hidden' ? 'hidden' : st.lamps
@@ -438,9 +506,9 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       }
     } else if (lamps === 'swept') {
       for (const sd of SIDES) {
-        k.add('black', poly([[-0.07, -0.016], [0.06, -0.022], [0.075, 0.016], [-0.06, 0.022]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz])
-        k.add('lamp', poly([[-0.062, -0.01], [0.054, -0.015], [0.066, 0.01], [-0.054, 0.015]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz + 0.002])
-        k.add('lamp', rbox(0.11, 0.004, 0.004, 0.002), [sd * lx, ly - 0.018, lz + 0.002])
+        k.add('black', poly([[-0.085, -0.016], [0.075, -0.026], [0.095, 0.02], [-0.07, 0.024]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz])
+        k.add('lamp', poly([[-0.075, -0.009], [0.068, -0.018], [0.084, 0.013], [-0.062, 0.017]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz + 0.002])
+        
       }
     } else if (lamps === 'faired') {
       // Teardrop lamps under clear covers, set into the fenders.
@@ -521,22 +589,34 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     if (st.chrome) {
       k.add('chrome', rbox(nose * 2 + 0.02, 0.03, 0.03, 0.012), [0, by, fz])
     } else {
-      k.add('black', rbox(nose * 2 - 0.04, 0.008, 0.04, 0.004), [0, low + 0.002, fz - 0.018])
+      k.add('black', rbox(nose * 1.8, 0.008, 0.04, 0.004), [0, low + 0.002, fz - 0.018])
+    }
+    // A wide mouth low in the bumper, meshed, with a body-colour bar at each end.
+    if (!st.chrome && !st.intakes) {
+      k.add('black', rbox(nose * 1.54, 0.034, 0.008, 0.01), [0, low + 0.03, lz - 0.002])
+      honey(k, 0, low + 0.03, lz + 0.002, nose * 1.44, 0.024, 0.006, 1)
+      for (const sd of SIDES) k.add('paint', rbox(0.012, 0.034, 0.008, 0.003), [sd * nose * 0.56, low + 0.03, lz + 0.001])
     }
     if (st.intakes) for (const sd of SIDES) {
-      k.add('black', rbox(0.1, 0.035, 0.012, 0.01), [sd * (nose - 0.07), by + 0.012, lz - 0.003])
-      honey(k, sd * (nose - 0.07), by + 0.012, lz + 0.004, 0.09, 0.026, 0.005, 1)
+      k.add('black', rbox(0.1, 0.035, 0.012, 0.01), [sd * (nose - 0.095), by + 0.012, lz - 0.003])
+      honey(k, sd * (nose - 0.095), by + 0.012, lz + 0.004, 0.09, 0.026, 0.005, 1)
     }
   }
   // The front plate.
-  k.add('black', box(0.12, 0.04, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.016 : 0.002)])
-  k.add('chrome', box(0.11, 0.032, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.018 : 0.004)])
+  k.add('black', box(0.12, 0.04, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.016 : 0.013)])
+  k.add('chrome', box(0.11, 0.032, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.018 : 0.015)])
 
   // ---- The tail ----
   const tzF = tz - 0.003
   const tw = halfW(tz + 0.012) * 0.92
   const ty = low + (tailY - low) * 0.66
   const bar = !!flags.lightbar
+  // A black panel across the tail that the lamps sit in, meshed between them.
+  if (st.panel) {
+    const ph = Math.min(0.085, (tailY - low) * 0.42)
+    k.add('black', rbox(tw * 2 - 0.02, ph, 0.006, 0.012), [0, ty, tzF + 0.0025])
+    honey(k, 0, ty, tzF - 0.0005, tw * 0.9, ph - 0.02, 0.008, -1)
+  }
   if (bar) {
     k.add('black', rbox(tw * 2 - 0.02, 0.038, 0.008, 0.01), [0, ty, tzF + 0.001])
     k.add('tail', rbox(tw * 2 - 0.04, 0.016, 0.006, 0.006), [0, ty + 0.004, tzF - 0.002])
