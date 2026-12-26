@@ -195,10 +195,15 @@ Town.H1, Town.H2 = H1, H2
 -- plaster ground floor with big windows and the door (the room behind is shared/Interiors'), a
 -- timber storey (two for the inn) with a carved balcony and shuttered windows, a wide gable roof
 -- deep in snow with icicles along its eaves, a chimney, lanterns, window boxes, the shop's name.
-local function chalet(out: { Piece }, shop: Shop, seed: number)
+-- (In three goes, so Hollowmere Lodge's wings, shared/SnowPlaces, stand on the same ground floor and
+-- storeys under a roof of their own.)
+local function signWidth(shop: Shop): number
+	return math.min(shop.w - 6, 6 + #shop.name * 1.45)
+end
+
+function Town.groundFloor(out: { Piece }, shop: Shop)
 	local W, D = shop.w, DEPTH
-	local top = H1 + shop.storeys * H2 -- the eaves' line
-	local wall, timber, trim, shutter = shop.wall, shop.timber, shop.trim, shop.shutter
+	local wall, timber, trim = shop.wall, shop.timber, shop.trim
 	local function put(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
 		return box(out, n, s, a, y, b, w, h, d, c, m, extra)
 	end
@@ -238,7 +243,7 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 	put("Fanlight", "Block", 0, 11.2, -0.1, 6.2, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
 	-- The band over the windows: plaster, the shop's name on a carved board, its trade under it.
 	put("Band", "Block", 0, (12.9 + H1) / 2, -0.4, W + 2, H1 - 12.9, 0.9, wall, "Plaster", { lod = "both", solid = true })
-	local sw = math.min(W - 6, 6 + #shop.name * 1.45)
+	local sw = signWidth(shop)
 	put("ShopSign", "Block", 0, 14.75, -1, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
 	-- A canopy over the door on two carved brackets, snow on it.
 	put("DoorCanopy", "Block", 0, 13.1, -2.1, 9.4, 0.4, 3.6, timber, "WoodPlanks", { lod = "near", rx = -0.18 })
@@ -249,6 +254,15 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 	-- The stoop: two stone steps up to the door, a boot scraper, a mat.
 	put("Stoop", "Block", 0, -0.15, -2.4, 10, 0.3, 4.6, "#a3a5aa", "Slate", { lod = "near", solid = true })
 	put("DoorMat", "Block", 0, 0.05, -1.4, 4.4, 0.08, 2, "#6d4c41", "Fabric", { lod = "fine" })
+end
+
+function Town.upperStoreys(out: { Piece }, shop: Shop)
+	local W, D = shop.w, DEPTH
+	local timber, trim, shutter = shop.timber, shop.trim, shop.shutter
+	local sw = signWidth(shop)
+	local function put(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
+		return box(out, n, s, a, y, b, w, h, d, c, m, extra)
+	end
 	-- The timber storeys: log-cabin boards, overhanging the front a little, with a balcony.
 	for s = 0, shop.storeys - 1 do
 		local y0 = H1 + s * H2
@@ -317,6 +331,17 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 			span(out, "BalconyBracket", "Block", { ba, y0 - 2.6, -1.4 }, { ba, y0 - 0.1, -1.7 - BD + 0.6 }, 0.45, 0.45, "#5a3a22", "Wood", { lod = "fine" })
 		end
 	end
+end
+
+local function chalet(out: { Piece }, shop: Shop, seed: number)
+	local W, D = shop.w, DEPTH
+	local top = H1 + shop.storeys * H2 -- the eaves' line
+	local timber, trim = shop.timber, shop.trim
+	local function put(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
+		return box(out, n, s, a, y, b, w, h, d, c, m, extra)
+	end
+	Town.groundFloor(out, shop)
+	Town.upperStoreys(out, shop)
 	-- The roof: a wide gable facing the front, its ridge running back, eaves deep over the walls,
 	-- the snow lying thick on it.
 	local half = W / 2 + 3.2
@@ -388,7 +413,7 @@ end
 Town.chalet = chalet
 
 -- The inn's extras: a portico on posts over its door, a bench and a luggage trolley by it.
-local function innExtras(out: { Piece }, shop: Shop)
+local function innExtras(out: { Piece }, shop: Shop, words: string?)
 	local W = shop.w
 	local timber = shop.timber
 	box(out, "Portico", "Block", 0, H1 - 3.3, -5, 16, 0.6, 9, timber, "WoodPlanks", { lod = "both" })
@@ -398,7 +423,7 @@ local function innExtras(out: { Piece }, shop: Shop)
 		span(out, "PorticoBrace", "Block", { sx * 7.2, H1 - 6, -8.8 }, { sx * 4.4, H1 - 3.7, -8.8 }, 0.4, 0.4, "#5a3a22", "Wood", { lod = "fine" })
 		Kit.bench(out, sx * (W / 2 - 8), 0, -3.6, math.pi)
 	end
-	box(out, "PorticoSign", "Block", 0, H1 - 4.6, -9.45, 11, 1.8, 0.3, shop.sign, "Wood", { lod = "near", text = "RECEPTION", tc = shop.tc, font = "LuckiestGuy" })
+	box(out, "PorticoSign", "Block", 0, H1 - 4.6, -9.45, 11, 1.8, 0.3, shop.sign, "Wood", { lod = "near", text = words or "RECEPTION", tc = shop.tc, font = "LuckiestGuy" })
 	-- A brass luggage trolley with two cases on it.
 	local la, lb = -10, -5
 	box(out, "TrolleyBase", "Block", la, 0.9, lb, 3, 0.3, 4.6, "#c9a227", "Metal", { lod = "near" })
@@ -409,6 +434,8 @@ local function innExtras(out: { Piece }, shop: Shop)
 	box(out, "Suitcase", "Block", la, 2.2, lb - 0.8, 2.4, 2.3, 1.2, "#8e2f2f", "Leather", { lod = "near" })
 	box(out, "Suitcase", "Block", la, 2, lb + 1, 2.2, 1.9, 1.1, "#2f4f7a", "Leather", { lod = "near" })
 end
+
+Town.innExtras = innExtras
 
 -- client/Interiors' units: every shop, the inn's lobby, Peak Fuel's mini mart.
 function Town.units(): { { [string]: any } }
@@ -944,6 +971,8 @@ local function fingerpost(arms: { { any } }): { Piece }
 	return out
 end
 
+Town.fingerpost = fingerpost
+
 -- The avalanche gallery over the pass in the gorge, just short of the world's corner: a concrete roof on a
 -- mountain's side and columns on the other, its portals lettered, lamps inside, snow over it.
 Town.GALLERY = Landscape.SNOW_GALLERY
@@ -1077,17 +1106,7 @@ local POLE_EVERY = 4 -- road points (10 studs apart)
 local POLE_OFF = Landscape.SHOULDER + 1.6
 local RAIL_OFF = Landscape.SHOULDER + 0.6
 local RAIL_RUN = 6
-local function edgeSpots(out: { Spot })
-	local pts = Landscape.WHITEPINE_ROAD
-	-- (From where the road leaves the farmland's fields, the rim's foot, to the village.)
-	local first = 1
-	for i, p in pts do
-		if math.max(p[1], -p[2]) > Landscape.REACH - 760 then
-			first = i
-			break
-		end
-	end
-	local last = #pts - 2
+local function edgeSpots(out: { Spot }, pts: { { number } }, first: number, last: number, others: { { { number } } })
 	-- Which side, if either, the ground falls away at point i: -1, 1 or 0.
 	local function falls(i: number): number
 		local p, q = pts[math.max(1, i - 1)], pts[math.min(#pts, i + 1)]
@@ -1127,6 +1146,10 @@ local function edgeSpots(out: { Spot })
 				local nx, nz = dz / len, -dx / len
 				local side = falls(k)
 				for _, s in { -1, 1 } do
+					-- (Not across another road's mouth.)
+					if nearestOf(others, p[1] + nx * s * POLE_OFF, p[2] + nz * s * POLE_OFF) < POLE_OFF + 1.5 then
+						continue
+					end
 					if s == side then
 						-- A steel guard rail on wooden posts.
 						local gx0, gz0 = p[1] + nx * s * RAIL_OFF, p[2] + nz * s * RAIL_OFF
@@ -1150,12 +1173,28 @@ local function edgeSpots(out: { Spot })
 	end
 end
 
+-- How many of the Lodge Road's points lie short of Hollowmere Lodge's court (shared/SnowPlaces),
+-- which is laid over its end.
+local function lodgeRoadEnd(): number
+	local pts = Landscape.SNOW_ROADS.lodge
+	for i, p in pts do
+		local _, v = Snow.frame(p[1], p[2])
+		if v > Snow.PADS.lodge.v - 63 then
+			return i - 1
+		end
+	end
+	return #pts
+end
+
 local function roadPaintSpots(out: { Spot })
 	local pts = Landscape.WHITEPINE_ROAD
 	local lake = Landscape.SNOW_ROADS.lake
 	-- (Clear of the Farm Loop's own asphalt at the start; to its end at the crossroads.)
-	paintRoad(out, pts, 9, #pts - 1, { lake })
-	paintRoad(out, lake, 2, #lake - 2, { pts })
+	local lodge, steam = Landscape.SNOW_ROADS.lodge, Landscape.SNOW_ROADS.steamvale
+	paintRoad(out, pts, 9, #pts - 1, { lake, lodge, steam })
+	paintRoad(out, lake, 2, #lake - 2, { pts, lodge })
+	paintRoad(out, lodge, 2, lodgeRoadEnd(), { pts, lake })
+	paintRoad(out, steam, 2, #steam - 1, { pts })
 end
 
 -- ---- Spots ----------------------------------------------------------------------------------------
@@ -1301,7 +1340,21 @@ function Town.spots(_season: string?): { Spot }
 		end })
 	end
 	roadPaintSpots(out)
-	edgeSpots(out)
+	do
+		local pass = Landscape.WHITEPINE_ROAD
+		local lodge, steam = Landscape.SNOW_ROADS.lodge, Landscape.SNOW_ROADS.steamvale
+		-- (The pass from where it leaves the farmland's fields, the rim's foot, to the village.)
+		local first = 1
+		for i, p in pass do
+			if math.max(p[1], -p[2]) > Landscape.REACH - 760 then
+				first = i
+				break
+			end
+		end
+		edgeSpots(out, pass, first, #pass - 2, { lodge, steam, Landscape.SNOW_ROADS.lake })
+		edgeSpots(out, lodge, 2, lodgeRoadEnd() - 1, { pass, Landscape.SNOW_ROADS.lake })
+		edgeSpots(out, steam, 2, #steam - 1, { pass })
+	end
 	return Kit.dressSpots(out)
 end
 

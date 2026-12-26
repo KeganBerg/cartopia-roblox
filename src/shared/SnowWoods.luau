@@ -33,7 +33,8 @@ Woods.RESERVED = {
 	{ -1260, 9760, 180 }, -- Steamvale Hot Springs
 	{ -1155, 11082, 140 }, -- the Old Line's station
 	{ 1490, 10810, 110 }, -- Rescue Hut 7
-	{ 470, 9916, 130 }, -- the Snowcat Depot
+	{ 470, 9990, 130 }, -- the Snowcat Depot
+	{ 900, 10010, 75 }, -- the warm-up hut on Lake Glassmere
 	{ -440, 11250, 320 }, -- the Vale Glacier's tongue
 }
 -- The ski corridor from the village up Mount Halvard (lifts and runs), and the bunny slope.
@@ -89,6 +90,17 @@ function Woods.clear(x: number, z: number, u: number, v: number): boolean
 	for _, r in Woods.RESERVED do
 		if (u - r[1]) ^ 2 + (v - r[2]) ^ 2 < r[3] * r[3] then
 			return false
+		end
+	end
+	local L = Snow.OLD_LINE
+	if math.abs(u - L.u) < 24 and v > L.v0 - 24 and v < L.v1 then
+		return false
+	end
+	for _, t in Snow.TRAILS do
+		for i = 1, #t - 1 do
+			if segDist(u, v, t[i], t[i + 1]) < 24 then
+				return false
+			end
 		end
 	end
 	if segDist(u, v, SKI_A, SKI_B) < SKI_HALF then

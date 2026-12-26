@@ -887,6 +887,16 @@ end
 -- road east past the plaza, the car park and Peak Fuel, down to Lake Glassmere's shore.
 Landscape.SNOW_WAYS = {
 	lake = { { -260, 9850 }, { -200, 9890 }, { -120, 9940 }, { 0, 9952 }, { 240, 9950 }, { 430, 9930 }, { 590, 9905 }, { 680, 9890 } },
+	-- The Lodge Road, from the crossroads up past the village's west side to Hollowmere Lodge.
+	lodge = { { -190, 9790 }, { -215, 9885 }, { -290, 9950 }, { -385, 10080 }, { -375, 10230 }, { -420, 10400 }, { -520, 10530 }, { -505, 10660 }, { -460, 10755 }, { -460, 10850 }, { -460, 10950 } },
+	-- The Steamvale Road, off the pass's first hairpin west to the hot springs.
+	steamvale = { { -330, 9390 }, { -428, 9462 }, { -560, 9540 }, { -720, 9630 }, { -900, 9700 }, { -1040, 9745 }, { -1120, 9762 }, { -1185, 9766 }, { -1290, 9770 } },
+}
+-- ... and their tops: { share of the way along, height }, eased between. (The lake road's are set
+-- below, level through the village.)
+local SNOW_TOPS: { [string]: { { number } } } = {
+	lodge = { { 0, Landscape.SNOW_Y }, { 0.4, Landscape.SNOW_Y }, { 0.88, 150.4 }, { 1, 150.4 } },
+	steamvale = { { 0, 53.4 }, { 0.12, 56 }, { 0.92, 94.4 }, { 1, 94.4 } },
 }
 Landscape.SNOW_LAKE_Y = 66 -- Lake Glassmere's ice (shared/Snowcrest.LAKE.y)
 Landscape.SNOW_ROADS = {} :: { [string]: { { number } } }
@@ -897,7 +907,15 @@ for name, ctrl in Landscape.SNOW_WAYS :: { [string]: { { number } } } do
 		len += math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
 	end
 	-- (Level through the village, easing down to the ice at the shore.)
-	stationTops(pts, { { 0, Landscape.SNOW_Y }, { 560, Landscape.SNOW_Y }, { len, Landscape.SNOW_LAKE_Y + 0.4 }, { len + 1, Landscape.SNOW_LAKE_Y + 0.4 } })
+	if SNOW_TOPS[name] then
+		local st = {}
+		for _, s in SNOW_TOPS[name] do
+			table.insert(st, { s[1] * len, s[2] })
+		end
+		stationTops(pts, st)
+	else
+		stationTops(pts, { { 0, Landscape.SNOW_Y }, { 560, Landscape.SNOW_Y }, { len, Landscape.SNOW_LAKE_Y + 0.4 }, { len + 1, Landscape.SNOW_LAKE_Y + 0.4 } })
+	end
 	Landscape.SNOW_ROADS[name] = pts
 end
 -- How far along the edges (x, z) is from the +x/-z corner.
