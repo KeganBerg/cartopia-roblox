@@ -368,8 +368,9 @@ function Ui.centreText(l: TextLabel)
 	if not l.TextScaled and l.TextSize >= Ui.TITLE_MIN and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
 	elseif not string.find(l.Text, "[%w%p]") then
-		-- An emoji icon in a tile (Ui.emojiIcon): its glyph sits a little high, so it's moved down.
-		k = l:GetAttribute("EmojiLift") or 0
+		-- An emoji on its own (a tile's icon, an icon-only button): Roblox draws its glyph a little
+		-- above the middle of the box, so it's moved down (Ui.emojiIcon can set its own amount).
+		k = l:GetAttribute("EmojiLift") or (if string.find(l.Text, "%S") then math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5) else 0)
 	end
 	liftOne(l, k)
 	local face = l:FindFirstChild("Face")
@@ -859,7 +860,34 @@ function Ui.button(props: { [string]: any }, colors: string, onClick: (() -> ())
 		Ui.bevel(face, r, o.gloss, o.shade)
 	end
 	if o.text then
-		Ui.text({ Name = "Label", Text = o.text, TextSize = o.textSize or 18, Size = UDim2.fromScale(1, 1), TextColor3 = o.textColor or Ui.WHITE, Stroke = o.textStroke, Shadow = o.textShadow, StrokeColor = o.textStrokeColor, Parent = face })
+		local want = o.textSize or 18
+		local fitting = false
+		local label = Ui.text({ Name = "Label", Text = o.text, TextSize = want, Size = UDim2.fromScale(1, 1), TextColor3 = o.textColor or Ui.WHITE, Stroke = o.textStroke, Shadow = o.textShadow, StrokeColor = o.textStrokeColor, Parent = face })
+		-- The words never spill past the button's sides: on a narrow button (a phone, a long
+		-- translation, "MY CARS" between two arrows) they step down until they fit with room on
+		-- both sides. Measured in UI units (Ui.scaleOf), not screen pixels.
+		local function fit()
+			local w = face.AbsoluteSize.X / Ui.scaleOf(face)
+			if w <= 1 or label.Text == "" then
+				return
+			end
+			local size = Ui.fitSize(label.Text, want, w - 16, math.min(12, want))
+			if size ~= label.TextSize then
+				fitting = true
+				Ui.setTextSize(label, size)
+				fitting = false
+			end
+		end
+		-- (A size another script sets later is the new size to aim for.)
+		label:GetPropertyChangedSignal("TextSize"):Connect(function()
+			if not fitting then
+				want = label.TextSize
+				fit()
+			end
+		end)
+		face:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		label:GetPropertyChangedSignal("Text"):Connect(fit)
+		task.defer(fit)
 	end
 	press(face, drop)
 	if onClick then

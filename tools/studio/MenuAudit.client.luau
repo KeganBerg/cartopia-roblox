@@ -57,12 +57,21 @@ end
 -- One object as tools/emulate/gui.luau dumps it, from Roblox's own layout (Absolute*, TextBounds).
 local function node(g, k)
 	local p, s = g.AbsolutePosition, g.AbsoluteSize
-	local n = { abs = { r1(p.X), r1(p.Y), r1(s.X), r1(s.Y) }, visible = g.Visible, z = g.ZIndex, rot = g.Rotation, name = g.Name, children = {} }
+	local n = { abs = { r1(p.X), r1(p.Y), r1(s.X), r1(s.Y) }, visible = g.Visible, name = g.Name, children = {} }
+	-- (Defaults left out: the log has to carry every screen.)
+	if g.ZIndex ~= 1 then
+		n.z = g.ZIndex
+	end
+	if g.Rotation ~= 0 then
+		n.rot = g.Rotation
+	end
 	if k ~= 1 then
 		n.k = k
 	end
-	n.bg = g.BackgroundColor3:ToHex()
 	n.bgT = g.BackgroundTransparency
+	if n.bgT < 1 then
+		n.bg = g.BackgroundColor3:ToHex()
+	end
 	local corner = child(g, "UICorner")
 	if corner then
 		n.corner = r1((corner.CornerRadius.Offset + corner.CornerRadius.Scale * math.min(s.X, s.Y)) * k)
@@ -133,11 +142,14 @@ local function walk(g, k)
 	local kk = if sc then k * sc.Scale else k
 	local n = node(g, kk)
 	if not g.Visible then
-		return n -- hidden branches: the object only
+		return nil -- hidden branches aren't seen
 	end
 	for _, c in g:GetChildren() do
 		if c:IsA("GuiObject") then
-			table.insert(n.children, walk(c, kk))
+			local cn = walk(c, kk)
+			if cn then
+				table.insert(n.children, cn)
+			end
 		end
 	end
 	return n
@@ -151,7 +163,10 @@ local function dump()
 			local k = if sc then sc.Scale else 1
 			for _, c in sg:GetChildren() do
 				if c:IsA("GuiObject") then
-					table.insert(out, walk(c, k))
+					local cn = walk(c, k)
+					if cn then
+						table.insert(out, cn)
+					end
 				end
 			end
 		end
@@ -161,7 +176,8 @@ end
 
 local function emit(shot, data)
 	local json = HttpService:JSONEncode(data)
-	local CH = 3500
+	-- (Studio's log cuts a printed line at about 1,000 characters.)
+	local CH = 820
 	local n = math.ceil(#json / CH)
 	for i = 1, n do
 		print(`MENUAUDIT {shot} {i}/{n} {string.sub(json, (i - 1) * CH + 1, i * CH)}`)
@@ -224,10 +240,12 @@ task.spawn(function()
 		end
 		task.wait(1.2)
 		local shot = `{size}-m-{string.gsub(string.gsub(spec, "@", "-"), ":", "-")}`
+		-- (SHOW first, then the menu stays still for `dwell` s for a screenshot, then it's measured.)
 		print(`MENUAUDIT-SHOW {shot}`)
-		emit(shot, dump())
-		count += 1
 		task.wait(dwell)
+		emit(shot, dump())
+		print(`MENUAUDIT-NEXT {shot}`)
+		count += 1
 	end
 	if Hud.close then
 		pcall(Hud.close)
