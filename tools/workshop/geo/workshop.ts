@@ -12,7 +12,7 @@
 // split (each front and back drawn, then compared triangle by triangle) works as before: the body
 // loft never changes with them, only the pieces they add.
 import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, SphereGeometry, TorusGeometry } from 'three'
-import { carFrame, type Kit } from './CarModel'
+import { carFrame, type Kit, type Part } from './CarModel'
 import { MODEL_SHAPE } from './carLooks'
 import { Loft } from './loft'
 import { Surface, box, disc, glassRing, greenhouse, honey, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
@@ -22,7 +22,7 @@ import { engineOut, shell } from './workshopParts'
 
 type Sh = Record<string, any>
 
-// CarModel's SHAPES for the eight bodies (its own numbers; MODEL_SHAPE goes over them).
+// CarModel's SHAPES for the bodies (its own numbers; MODEL_SHAPE goes over them).
 const BASE: Record<string, Sh> = {
   hatch: { len: 1.06, wid: 0.68, body: 0.25, lift: 0.09, cabinLen: 0.66, cabinH: 0.25, cabinZ: -0.13, taper: 0.84, hood: 0.02, wheel: 0.15, drop: 0.05, nose: 0.05 },
   truck: { len: 1.38, wid: 0.74, body: 0.32, lift: 0.18, cabinLen: 0.5, cabinH: 0.31, cabinZ: 0.2, taper: 0.88, hood: 0, wheel: 0.2, drop: 0.03, nose: 0.06, bed: true },
