@@ -507,8 +507,9 @@ const hazeRoad = () => {
     const u = (x + 1) / 2, w = y + 0.3 * (sway(u, 0.25) - 0.5), v = (w + 1) / 2
     const s = smooth(0.32, 0.72, 0.65 * long(u, v) + 0.35 * fine(u, v))
     // (Pools with gaps between them, pinching out at their ends: never one ruled line across.)
-    const p = smooth(0.3, 0.66, pool(u, 0.5)), wide = 0.4 + 0.5 * p
-    return [1, 1, 1, (0.25 + 0.75 * s) * p * (1 - smooth(0.05, wide, Math.abs(w))) * (1 - smooth(0.75, 1, Math.abs(y)))]
+    // (Well filled in: at first it was a fifth as full, and nobody could see it. Studio, 2026-12-26.)
+    const p = 0.45 + 0.55 * smooth(0.3, 0.62, pool(u, 0.5)), wide = 0.4 + 0.55 * p
+    return [1, 1, 1, (0.5 + 0.5 * s) * p * (1 - smooth(0.25 * p, wide, Math.abs(w))) * (1 - smooth(0.75, 1, Math.abs(y)))]
   })
 }
 // A breath of rising hot air: a few soft wavering strands, gone well before the picture's edge.
@@ -516,9 +517,9 @@ const hazeAir = () => {
   const strand = fbmOf(noise2(1600)), warp = fbmOf(noise2(1660))
   return dithered(256, (x, y) => {
     const wx = x + 0.34 * (warp(y * 2.1 + 9, x * 0.8 + 3, 3) - 0.5)
-    const s = smooth(0.34, 0.82, strand(wx * 9 + 20, y * 1.3 + 20 + wx * 0.6, 2)) * (0.55 + 0.45 * strand(x * 3 + 5, y * 3 + 5, 2))
+    const s = smooth(0.3, 0.66, strand(wx * 9 + 20, y * 1.3 + 20 + wx * 0.6, 2)) * (0.7 + 0.3 * strand(x * 3 + 5, y * 3 + 5, 2))
     const d = Math.hypot(x * 1.15, y)
-    return [1, 1, 1, (0.12 + 0.88 * s) * (1 - smooth(0.05, 0.92, d))]
+    return [1, 1, 1, (0.14 + 0.86 * s) * (1 - smooth(0.2, 0.94, d))]
   })
 }
 

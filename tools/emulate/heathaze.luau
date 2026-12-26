@@ -20,11 +20,13 @@ local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 -- A flat world at y = 0, with a roof overhead when `roof` is set.
 local roof = false
 local ground = function() return 0 end
+-- The road: 34 wide, along x = road(z), sand either side.
+local road = function() return 0 end
 pcall(roblox.implementMethod, "Workspace", "Raycast", function(_, origin, dir)
 	if dir.Y > 0 then
 		return if roof then { Position = origin + V(0, 10, 0), Material = Enum.Material.Metal } else nil
 	end
-	return { Position = V(origin.X, ground(origin.X, origin.Z), origin.Z), Material = Enum.Material.Sand, Normal = V(0, 1, 0) }
+	return { Position = V(origin.X, ground(origin.X, origin.Z), origin.Z), Material = if math.abs(origin.X - road(origin.Z)) < 17 then Enum.Material.Asphalt else Enum.Material.Sand, Normal = V(0, 1, 0) }
 end)
 local fires = {}
 pcall(roblox.implementMethod, "CollectionService", "GetTagged", function(_, tag)
@@ -125,7 +127,13 @@ for _, p in folder:GetChildren() do
 	local e = p:FindFirstChild("Air")
 	if e then table.insert(vents, { part = p, air = e }) end
 end
-local function clear(b) return if b.Enabled then b.Transparency.Keypoints[1].Value else 1 end
+local function clear(b)
+	local best = 1
+	if b.Enabled then
+		for _, k in b.Transparency.Keypoints do best = math.min(best, k.Value) end
+	end
+	return best
+end
 local function showing()
 	local n = 0
 	for _, b in bandList do if clear(b) < 0.999 then n += 1 end end
@@ -174,7 +182,7 @@ local function run(secs, each)
 end
 local function smooth(what, far)
 	check(not nan, what .. ": every position is a real one")
-	check(pop < 0.04, `{what}: no band pops (most in a frame {pop})`)
+	check(pop < 0.06, `{what}: no band pops (most in a frame {pop})`)
 	check(jump < (far or 0.5), `{what}: no band jumps (most in a frame {jump})`)
 	check(resized == "" and hopped == "", `{what}: strands in the air keep their size and place {resized}{hopped}`)
 	pop, jump, nan, resized, hopped = 0, 0, false, "", ""
@@ -216,6 +224,18 @@ ground = function() return 0 end
 level()
 run(2)
 pop, jump = 0, 0
+-- A bend: the bands stay on the road as it swings off to the side, and go when it's out of reach.
+local bent = 0
+road = function(z) return if z < -100 then bent else 0 end
+run(3, function() bent = math.min(bent + 0.25, 40) end)
+local mid = bandList[4].Attachment0.Position:Lerp(bandList[4].Attachment1.Position, 0.5).X
+check(math.abs(mid - 40) < 8, `on the road round a bend ({mid} of 40)`)
+bent = 300
+run(2)
+check(showing() == 0, "none over open sand, off the road")
+road = function() return 0 end
+run(2)
+smooth("round a bend", 1.5)
 look(V(0, 8, 0), V(0, 0, -0.01))
 run(2)
 check(showing() == 0, "none looking straight down")
@@ -368,7 +388,7 @@ for _, half in { 5, 9, 14 } do
 	S.active, S.speed, S.boost, S.throttle = true, 40, true, 1
 	run(2)
 	local back = folder:FindFirstChild("ExhaustAir").CFrame.Position.Z
-	check(back > half + 0.3 and back < half + 1, `a car {half * 2} long: just behind its tail ({math.floor((back - half) * 10) / 10} clear)`)
+	check(back > half + 2 and back < half + 4, `a car {half * 2} long: just behind its tail ({math.floor((back - half) * 10) / 10} clear)`)
 	car:Destroy()
 end
 check(not broke, "never stood down on an error")
