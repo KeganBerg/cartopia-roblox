@@ -44,9 +44,11 @@ local SMEAR_MIN = 0.4 -- shorter than this isn't worth drawing
 local ACROSS_FROM, ACROSS_FULL = 35, 95 -- studs a second across the screen: starts, full
 local MOVE_FROM, MOVE_FULL = 25, 50 -- and the car's own speed (a parked car never smears)
 local NEAR = 260 -- studs from the camera
-local MAX_CARS = 5 -- the nearest this many smearing cars get copies
-local COPIES = { 0.3, 0.17, 0.07 } -- each copy's opacity, nearest first (spaced evenly back)
-local PIECES = 10 -- the car's biggest this many pieces make up a copy
+local MAX_CARS = 4 -- the nearest this many smearing cars get copies
+-- Each copy's opacity, nearest first (spaced evenly back): many faint ones close together, so
+-- they read as one soft streak and no single copy's edge shows.
+local COPIES = { 0.16, 0.13, 0.1, 0.07, 0.045, 0.025 }
+local PIECES = 8 -- the car's biggest this many pieces make up a copy
 local COPY_KEEP = 3 -- seconds a car's copies are kept, unused, before they're let go
 local FRESH = 0.2 -- seconds since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten

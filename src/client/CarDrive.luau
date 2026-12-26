@@ -217,7 +217,10 @@ local function dropBody()
 	body = nil
 end
 
+local bodyTried = -math.huge -- when the copy was last built, or tried
+
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
+	bodyTried = os.clock()
 	dropBody()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
@@ -381,7 +384,10 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
-	if car and ((body and body.car ~= car) or stale) then
+	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
+	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
+	local retry = body == nil and os.clock() - bodyTried > 1
+	if car and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 		pcall(makeBody, root, humanoid, car)

@@ -916,13 +916,14 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			end
 		end
 		local mz, tz = carZ(1, me), carZ(2, th)
-		meModel:PivotTo(FRAME * CFrame.new(meX, 0, mz))
-		themModel:PivotTo(FRAME * CFrame.new(themX, 0, tz))
+		local meAt, themAt = FRAME * CFrame.new(meX, 0, mz), FRAME * CFrame.new(themX, 0, tz)
+		meModel:PivotTo(meAt)
+		themModel:PivotTo(themAt)
 		if meRig then
-			Wheels.follow(meRig, meModel, meModel:GetPivot(), dt)
+			Wheels.follow(meRig, meModel, meAt, dt)
 		end
 		if themRig then
-			Wheels.follow(themRig, themModel, themModel:GetPivot(), dt)
+			Wheels.follow(themRig, themModel, themAt, dt)
 		end
 		-- The trails ride just over the road at each car's back bumper.
 		meFlame.CFrame = FRAME * CFrame.new(meX, 0.5, mz - meBack)
