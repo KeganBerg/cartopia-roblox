@@ -244,7 +244,7 @@ function Trade.open(ctx: any): Instance
 		state = nil
 	end)
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 
 	-- The cars picked for this player's offer (uids), kept in step with the server's view.
@@ -339,7 +339,7 @@ function Trade.open(ctx: any): Instance
 
 	-- The lobby's height: its rows, the gaps between them and the list's padding.
 	local function lobbyHeight(): number
-		local tall, n = 4 + 12 + 20, 0 -- (20: the raised edges of the sheet and its cards)
+		local tall, n = 4 + 4 + 16, 0 -- (16: the raised edges of the sheet and its cards)
 		for _, c in list:GetChildren() do
 			if c:IsA("GuiObject") then
 				tall += c.Size.Y.Offset

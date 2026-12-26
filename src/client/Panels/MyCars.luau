@@ -100,7 +100,7 @@ function MyCars.open(ctx: any): Instance
 	local coolText = Ui.text({ Name = "Wait", Text = "", TextSize = 20, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = cool })
 
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 2), Parent = list })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 2), Parent = list })
 	local grid = Ui.new("UIGridLayout", {
 		CellSize = UDim2.fromOffset(TILE_W, TILE_H),
 		CellPadding = UDim2.fromOffset(GAP, GAP + 2),
@@ -259,7 +259,7 @@ function MyCars.open(ctx: any): Instance
 		end
 		-- And it's only as tall as its rows (or its "No cars yet").
 		local lines = math.ceil(#all / n)
-		Ui.fitPanel(sheet, if lines == 0 then 300 else lines * TILE_H + (lines - 1) * (GAP + 2) + 6 + 2 + 8, FULL)
+		Ui.fitPanel(sheet, if lines == 0 then 300 else lines * TILE_H + (lines - 1) * (GAP + 2) + 10 + 2, FULL)
 		grid.CellSize = UDim2.new(1 / n, -math.ceil(GAP * (n - 1) / n) - math.ceil(list.ScrollBarThickness / n), 0, TILE_H)
 	end
 	columns()

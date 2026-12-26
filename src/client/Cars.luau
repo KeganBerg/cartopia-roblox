@@ -76,6 +76,11 @@ local saleView = { kind = "all", sort = "level" }
 local CAR_SORTS = { { id = "pi", label = "Top PI" }, { id = "pi-low", label = "Low PI" }, { id = "name", label = "A–Z" }, { id = "new", label = "Newest" } }
 local SALE_SORTS = { { id = "level", label = "Level" }, { id = "cheap", label = "Price ↑" }, { id = "dear", label = "Price ↓" }, { id = "pi", label = "Top PI" }, { id = "name", label = "A–Z" } }
 
+-- What stands on the wall's left (the list and the PI badge) and right (the details card); the
+-- sign sits midway between them.
+local WALL_L, WALL_R = 360, 412
+local SIGN_X = (WALL_L - WALL_R) / 2
+
 -- The showroom behind the menus: brick wall, the Cartopia Motors sign, the floor and turntable.
 local function room(parent: Instance): Frame
 	local r = Ui.new("Frame", { Name = "Room", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0f141d"), BorderSizePixel = 0, ZIndex = 0, Parent = parent })
@@ -88,12 +93,12 @@ local function room(parent: Instance): Frame
 	end
 	Ui.new("Frame", { Position = UDim2.fromOffset(0, 240), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromHex("#2a2f38"), BorderSizePixel = 0, Parent = r })
 	Ui.new("Frame", { Position = UDim2.fromOffset(0, 290), Size = UDim2.new(1, 0, 1, -290), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = r }, { Ui.gradient("#7b8494", "#4b5260") })
-	local sign = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -46, 0, 110), Size = UDim2.fromOffset(336, 86), BackgroundColor3 = Color3.fromHex("#151b2c"), BorderSizePixel = 0, ZIndex = 2, Parent = r }, {
+	local sign = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, SIGN_X, 0, 110), Size = UDim2.fromOffset(336, 86), BackgroundColor3 = Color3.fromHex("#151b2c"), BorderSizePixel = 0, ZIndex = 2, Parent = r }, {
 		Ui.corner(4),
 		Ui.stroke(4, Color3.fromHex("#e8743b")),
 	})
-	Ui.text({ Text = "CARTOPIA MOTORS", TextSize = 32, TextColor3 = Color3.fromHex("#ffcf5a"), Size = UDim2.fromScale(1, 1), Parent = sign })
-	local function number(x: number, n: string, bg: string, fg: string)
+	local signText = Ui.text({ Text = "CARTOPIA MOTORS", TextSize = 32, TextColor3 = Color3.fromHex("#ffcf5a"), Size = UDim2.fromScale(1, 1), Parent = sign })
+	local function number(x: number, n: string, bg: string, fg: string): Frame
 		local card = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, x, 0, 152), Size = UDim2.fromOffset(60, 86), BackgroundColor3 = Color3.fromHex("#f4f4f4"), BorderSizePixel = 0, Parent = r }, { Ui.corner(3) })
 		Ui.new("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -22), BackgroundColor3 = Color3.fromHex(bg), BorderSizePixel = 0, Parent = card }, {
 			Ui.text({ Text = n, TextSize = 44, TextColor3 = Color3.fromHex(fg), Size = UDim2.fromScale(1, 1) }),
@@ -103,10 +108,31 @@ local function room(parent: Instance): Frame
 			Ui.new("Frame", { Position = UDim2.new(0, 4 + i * 9, 1, -16), Size = UDim2.fromOffset(9, 6), BackgroundColor3 = Color3.fromHex(if i % 2 == 0 then "#1b1b1b" else "#f4f4f4"), BorderSizePixel = 0, Parent = card })
 			Ui.new("Frame", { Position = UDim2.new(0, 4 + i * 9, 1, -10), Size = UDim2.fromOffset(9, 6), BackgroundColor3 = Color3.fromHex(if i % 2 == 0 then "#f4f4f4" else "#1b1b1b"), BorderSizePixel = 0, Parent = card })
 		end
+		return card
 	end
-	-- (Between the list and the details, the PI badge beside the list clear of the 7.)
-	number(-252, "7", "#d32f2f", "#ffffff")
-	number(162, "1", "#1e4fbf", "#ffd84a")
+	local seven = number(SIGN_X - 206, "7", "#d32f2f", "#ffffff")
+	local one = number(SIGN_X + 208, "1", "#1e4fbf", "#ffd84a")
+	-- The wall between the PI badge and the details card is narrower on a phone: with no room for
+	-- the race numbers they step aside, and past that the sign shrinks to fit.
+	local function fitWall()
+		local px = r.AbsoluteSize.X
+		if px <= 1 then
+			local cam = workspace.CurrentCamera
+			px = if cam then cam.ViewportSize.X else 0
+		end
+		if px <= 1 then
+			return
+		end
+		local free = px / Ui.scaleOf(r) - WALL_L - WALL_R
+		local both = free >= 336 + 2 * 68 + 16
+		seven.Visible = both
+		one.Visible = both
+		local w = math.clamp(math.floor(free - 24), 160, 336)
+		sign.Size = UDim2.fromOffset(w, 86)
+		Ui.setTextSize(signText, Ui.fitSize("CARTOPIA MOTORS", 32, w - 40, 12))
+	end
+	fitWall()
+	r:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWall)
 	-- The turntable: a pale disc with a darker rim, seen from above at an angle.
 	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 560), Size = UDim2.fromOffset(980, 340), BackgroundColor3 = Color3.fromHex("#c9d3e0"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = r }, { Ui.round() })
 	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 552), Size = UDim2.fromOffset(820, 280), BackgroundColor3 = Color3.fromHex("#8d97a8"), BorderSizePixel = 0, Parent = r }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#dfe7f1"), 0.3) })
@@ -1104,7 +1130,7 @@ function Cars.open(ctx: any, tab: any): Instance
 			end
 			Kit.icon(t[1], b, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4) })
 			-- (10px: "Upgrades" at 13 ran past its tab's edges; every tab's word is the same size.)
-			Ui.text({ Text = t[2], Body = true, Weight = "heavy", TextSize = 10, TextColor3 = if on then LINE else Color3.fromHex("#3d5272"), Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 18), ZIndex = 3, Parent = b })
+			Ui.text({ Text = t[2], Body = true, Weight = "heavy", TextSize = 10, TextColor3 = if on then LINE else Color3.fromHex("#3d5272"), Position = UDim2.fromOffset(4, 36), Size = UDim2.new(1, -8, 0, 18), ZIndex = 3, Parent = b })
 			b.Activated:Connect(function()
 				if garageTab ~= t[1] then
 					HatShop.reset()
