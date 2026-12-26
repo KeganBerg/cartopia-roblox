@@ -41,6 +41,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
+local MenuTouch = require(script.Parent.MenuTouch)
 local Confirm = require(script.Parent.Confirm) :: any
 local Prefs = require(script.Parent.Prefs) :: any
 local store = require(Game:WaitForChild("store")) :: any
@@ -747,7 +748,6 @@ end
 local exitButton: GuiObject? = nil
 local leaveButton: GuiObject? = nil
 local footButton: GuiObject? = nil -- EXIT on foot (client/FootExit: up on the rooftop parkour)
-local photoHome = UDim2.new() -- where 📸 sits beside EXIT (it moves over for LEAVE RACE)
 local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
@@ -960,7 +960,11 @@ local function paintButtons()
 	if photoButton then
 		photoButton.Visible = inCar and not covered
 		-- Beside whichever of EXIT and LEAVE RACE shows.
-		photoButton.Position = if racing then photoHome - UDim2.fromOffset(LEAVE_W - 92, 0) else photoHome
+		-- (Worked out from its anchor each time: UIMotion turns that to the middle, and a spot kept
+		-- from before put it 24 up and left, its top off a phone's screen: 2026-12-26.)
+		local size, anchor = photoButton.Size, photoButton.AnchorPoint
+		local right = (if racing then LEAVE_W else 92) + EXIT_ROW_GAP
+		photoButton.Position = UDim2.new(1, -right - size.X.Offset * (1 - anchor.X), 1, -size.Y.Offset * (1 - anchor.Y))
 	end
 	-- A phone in a car: BOOST, DRIFT and EXIT under the right thumb (the town's buttons step
 	-- aside meanwhile, client/Hud's phone drive mode); on foot SPRINT keeps its place by Race.
@@ -1223,7 +1227,6 @@ local function makeButtons()
 	end, { text = "📸", textSize = 24, radius = 14, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	photo.Visible = false
 	photoButton = photo
-	photoHome = photo.Position
 	hint = toast
 	placeExitRow = function()
 		local hudScale = hudScaleOf()
@@ -1414,8 +1417,14 @@ function GetIn.start()
 					driftHinted = false
 					roadHints = true
 				end
-				for _, line in lines do
-					if not driving() then
+				for i, line in lines do
+					-- (Not over an open menu: toasts sit low then, and "Hop out and tap Warp" covered
+					-- the race card's green start button, Studio replay 2026-12-26.)
+					while driving() and MenuTouch.open() do
+						task.wait(0.5)
+					end
+					-- (A race from here on: where to go in the world can wait for the next drive.)
+					if not driving() or (i > 2 and RaceLock.active()) then
 						return
 					end
 					say(line[1], line[2])
