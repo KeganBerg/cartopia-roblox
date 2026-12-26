@@ -683,25 +683,23 @@ function ClientTemple.start()
 		-- The shaft's lava and lit cracks shine through the vault's walls (these lights cast no
 		-- shadows) and turned it all yellow: turned down while you're in there.
 		local shaftLights: { [PointLight]: number } = {}
-		local function dimShaft(on: boolean)
-			if on and folder then
-				for _, d in folder:GetDescendants() do
-					local at = d.Parent
-					if d:IsA("PointLight") and not shaftLights[d] and at and at:IsA("BasePart") then
-						local q = at.Position
-						if not Temple.inVault(q.X, q.Y, q.Z) then
-							shaftLights[d] = d.Brightness
-						end
+		local function setLight(l: PointLight, to: number)
+			TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = to }):Play()
+		end
+		-- (Asked again while you're in there: the shaft may still be building when you arrive.)
+		local function dimShaft()
+			for _, d in (if folder then folder:GetDescendants() else {}) do
+				local at = d.Parent
+				if d:IsA("PointLight") and not shaftLights[d] and at and at:IsA("BasePart") then
+					local q = at.Position
+					if not Temple.inVault(q.X, q.Y, q.Z) then
+						shaftLights[d] = d.Brightness
+						setLight(d, d.Brightness * 0.12)
 					end
 				end
 			end
-			for l, full in shaftLights do
-				TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = if on then full * 0.12 else full }):Play()
-			end
-			if not on then
-				table.clear(shaftLights)
-			end
 		end
+		local dimmedFull = false
 		local greeted: { [string]: boolean } = {}
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -726,9 +724,17 @@ function ClientTemple.start()
 				clear()
 			end
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
+			if now == "vault" and not dimmedFull then
+				dimmedFull = built
+				dimShaft()
+			end
 			if now ~= where then
-				if now == "vault" or where == "vault" then
-					dimShaft(now == "vault")
+				if where == "vault" then
+					for l, full in shaftLights do
+						setLight(l, full)
+					end
+					table.clear(shaftLights)
+					dimmedFull = false
 				end
 				where = now
 				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)

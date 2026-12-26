@@ -1305,7 +1305,7 @@ local function vaultPieces(): Out
 	vb("VaultRoof", "Block", 0, y0 + H + 1, 0, W.half * 2 + 4, 2, W.len * 2 + 4, STONE[4], "Slate", { solid = true })
 	-- The great sun on the back wall.
 	local sy = y0 + 10
-	vb("VaultSun", "Cylinder", 0, sy, W.len - 0.2, 0.6, 7, 7, GOLD, "Metal", { ry = HALF_PI, light = { range = 30, brightness = 2.2, colour = "#ffcf6e" } })
+	vb("VaultSun", "Cylinder", 0, sy, W.len - 0.2, 0.6, 7, 7, GOLD, "Metal", { ry = HALF_PI, light = { range = 30, brightness = 1.5, colour = "#ffcf6e" } })
 	vb("VaultSunFace", "Cylinder", 0, sy, W.len - 0.5, 0.2, 5, 5, "#ffd84a", "Neon", { ry = HALF_PI })
 	for k = 0, 15 do
 		local a = k / 16 * math.pi * 2

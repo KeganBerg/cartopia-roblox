@@ -217,7 +217,8 @@ for _, kind in { "high", "phone" } do
 	check(n == 0, kind .. ": none by day")
 end
 check(Refl.isLamp(house) and not Refl.isLamp(room), "a furnished room's ceiling light is no street lamp")
-check(math.abs(Refl.tone(12, 0.2) - 1) < 1e-6, "full light at its usual height over asphalt")
-check(Refl.tone(4, 0.9) < 0.3 and Refl.tone(4, 0.9) > 0.1, string.format("a low lantern over snow gives %.2f of it", Refl.tone(4, 0.9)))
+check(math.abs(Refl.tone(12, 0.2, 0) - 1) < 1e-6, "full light at its usual height over asphalt")
+local low = Refl.tone(4, 0.9, 1)
+check(low < 0.12 and low > 0.05, string.format("a low lantern over snow gives %.2f of it", low))
 print(if bad == 0 then "all ok" else bad .. " FAILED")
 process.exit(if bad == 0 then 0 else 1)

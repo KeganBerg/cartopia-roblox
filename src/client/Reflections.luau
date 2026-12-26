@@ -401,22 +401,31 @@ local groundAt: { [BasePart]: number } = {}
 local RETRY = 2
 local missedAt: { [BasePart]: number } = {}
 -- How much of its light a lamp gives for where it hangs: less close over the ground (a camp's low
--- lantern) and less over pale ground (snow, concrete), or either went white (Studio 2026-12-26).
-Reflections.PALE = { from = 0.35, to = 0.8, least = 0.4 }
-function Reflections.tone(up: number, pale: number): number
+-- lantern), less over pale concrete and least over snow, which the moon alone nearly whitens
+-- (Studio 2026-12-26: all three went white). `snow` is the share of the ground round it under snow.
+Reflections.PALE = { from = 0.35, to = 0.8, least = 0.4, snow = 0.18 }
+function Reflections.tone(up: number, pale: number, snow: number): number
 	local L = Reflections.LAMP
 	local low = (1 - L.lift / L.range) / (1 - math.clamp(up, 0, L.lift) / L.range)
 	local P = Reflections.PALE
 	local t = math.clamp((pale - P.from) / (P.to - P.from), 0, 1)
-	return low * low * (1 - (1 - P.least) * t)
+	local bare = 1 - (1 - P.least) * t
+	return low * low * (bare + (math.min(P.snow, bare) - bare) * math.clamp(snow * 2, 0, 1))
 end
 local paleAt: { [BasePart]: number } = {}
-local function paleness(hit: RaycastResult): number
+local snowAt: { [BasePart]: number } = {}
+local SNOWY = { [Enum.Material.Snow] = true, [Enum.Material.Ice] = true, [Enum.Material.Glacier] = true }
+local function paleness(hit: RaycastResult): (number, boolean)
 	local inst = hit.Instance
 	local c = if inst:IsA("Terrain") then inst:GetMaterialColor(hit.Material) else (inst :: BasePart).Color
-	return 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+	local v = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+	return v, SNOWY[hit.Material] == true or v > 0.88
 end
-local AROUND = { Vector3.new(9, 0, 0), Vector3.new(-9, 0, 0), Vector3.new(0, 0, 9), Vector3.new(0, 0, -9) }
+-- (Its pool reaches some 25 studs out: the ground is read under it, 9 and 19 studs round.)
+local AROUND = {
+	Vector3.new(9, 0, 0), Vector3.new(-9, 0, 0), Vector3.new(0, 0, 9), Vector3.new(0, 0, -9),
+	Vector3.new(13, 0, 13), Vector3.new(-13, 0, 13), Vector3.new(13, 0, -13), Vector3.new(-13, 0, -13),
+}
 
 function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
@@ -434,18 +443,19 @@ function Reflections.ground(p: BasePart): number?
 		local y = if hit then hit.Position.Y else NONE
 		groundAt[p] = y
 		if hit then
-			-- The ground round it too: between the average and the palest, for a pale kerb by dark asphalt.
-			local sum, most, n = paleness(hit), paleness(hit), 1
+			local sum, white = paleness(hit)
+			local n, snow = 1, if white then 1 else 0
 			for _, o in AROUND do
-				local h = workspace:Raycast(hit.Position + o + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), rayParams)
+				local h = workspace:Raycast(hit.Position + o + Vector3.new(0, 5, 0), Vector3.new(0, -12, 0), rayParams)
 				if h then
-					local v = paleness(h)
+					local v, w = paleness(h)
 					sum += v
-					most = math.max(most, v)
+					snow += if w then 1 else 0
 					n += 1
 				end
 			end
-			paleAt[p] = (sum / n + most) / 2
+			paleAt[p] = sum / n
+			snowAt[p] = snow / n
 		end
 		missedAt[p] = if hit then nil :: any else os.clock()
 		g = y
@@ -564,7 +574,7 @@ local function step(dt: number)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
 		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * Reflections.tone(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or 0) * share(bare, i, b.lights, focus, Reflections.REACH)
+		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * Reflections.tone(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or 0, snowAt[p] or 0) * share(bare, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -653,6 +663,7 @@ function Reflections.start()
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
 			paleAt[d :: any] = nil
+			snowAt[d :: any] = nil
 			missedAt[d :: any] = nil
 			indoors[d :: any] = nil
 			askedAt[d :: any] = nil
