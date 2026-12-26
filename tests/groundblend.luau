@@ -175,4 +175,25 @@ return function(test)
 		end
 		assert(seen > 100, `only {seen} samples`)
 	end)
+
+	-- tools/landfar/dump.luau samples a step past the desert's and Snowcrest's boxes for its far
+	-- copies' outermost points: the rim's cliffs there stood as spikes along the desert's skyline.
+	test("groundblend: the ground just outside the desert's and Snowcrest's boxes lies low", function()
+		local Desert = require("../src/shared/Desert")
+		local Snowcrest = require("../src/shared/Snowcrest")
+		for _, q in { { Desert, 1 }, { Snowcrest, -1 } } do
+			local seen = 0
+			for x = 3000, 14000, 120 do
+				for along = 3000, 14000, 120 do
+					local z = along * q[2]
+					if math.max(x, along) > Landscape.REACH and q[1].near(x, z, 60) and not q[1].near(x, z, 0) then
+						seen += 1
+						local h = q[1].sample(x, z, true).h
+						assert(h < 20, `{h} high at {x}, {z}`)
+					end
+				end
+			end
+			assert(seen > 50, `only {seen} samples`)
+		end
+	end)
 end
