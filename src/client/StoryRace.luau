@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SR = require(Shared:WaitForChild("StoryRace")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Story = require(Shared:WaitForChild("Story")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Ui = require(script.Parent.Ui) :: any
@@ -83,6 +84,7 @@ function StoryRace.makeCar(parent: Instance, model: string, color: string): Mode
 	local ok, err = pcall(function()
 		local Kit = require(script.Parent.ArcadeKit) :: any
 		local m = Kit.car({ model = model, color = color }, LEN, WID, parent)
+		m:SetAttribute("WheelsOf", model) -- (whose wheels to roll)
 		local body: BasePart? = nil
 		local biggest = 0
 		for _, d in m:GetDescendants() do
@@ -506,7 +508,9 @@ function StoryRace.start()
 					-- (A lane to the left of the line, so he never sits in your camera: he starts
 					-- beside you where he waited and eases in over 3 s.)
 					local off = SIDE + ((r.carSide or 13) - SIDE) * math.clamp(1 - t / 3, 0, 1)
-					car:PivotTo(carCf(x + dz * off, y, z - dx * off, dx, dz))
+					local at = carCf(x + dz * off, y, z - dx * off, dx, dz)
+					car:PivotTo(at)
+					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)
 				end
 			end
 			setPrompt(nil)

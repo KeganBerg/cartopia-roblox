@@ -120,6 +120,8 @@ jobs:
           node tools/icons/build.mjs
           # The auras' particle pictures (leaves, petals, snowflakes, bubbles...).
           node tools/auratex/build.mjs
+          # The townspeople's faces and tee prints.
+          node tools/avatarfaces/build.mjs
           # The event trophies' animated pictures (baked in tools/trophies/art).
           node tools/trophies/build.mjs
           # The Warp menu's world map picture, sampled from the world's own shared modules.
@@ -145,6 +147,7 @@ jobs:
           node tools/callcards/build.mjs --ids
           node tools/icons/build.mjs
           node tools/auratex/build.mjs
+          node tools/avatarfaces/build.mjs
           node tools/trophies/build.mjs
           node tools/worldmap/build.mjs
           node tools/paintflake/build.mjs
@@ -154,7 +157,7 @@ jobs:
       - name: See whether the web game changed
         id: diff
         run: |
-          git add src/shared/Game src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
+          git add src/shared/Game src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/AvatarFaces.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
           if [ -f tools/models/assets.json ]; then git add tools/models/assets.json; fi
           if [ -f tools/models/images.json ]; then git add tools/models/images.json; fi
           if git diff --cached --quiet; then echo changed=false >> "$GITHUB_OUTPUT"; else echo changed=true >> "$GITHUB_OUTPUT"; fi

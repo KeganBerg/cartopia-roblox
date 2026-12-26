@@ -585,7 +585,9 @@ prefsRemote.Parent = remotes
 -- Rave Mode's button (the DJ only), shared with every server.
 Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
-local live = LiveEvents.roblox()
+local live = LiveEvents.roblox();
+-- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
+(require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -1913,6 +1915,26 @@ local function joinPlayer(player: Player)
 		return
 	end
 	note(string.format("open %.1fs", os.clock() - joinAt))
+	-- Their cars' mod and custom-panel meshes, loading from now: the town is drawn with them the
+	-- first time, before the loading screen lifts. (In a server that hadn't loaded them yet, every
+	-- modded car was drawn plain and then drawn again once its meshes came in: ~5,400 parts arriving
+	-- in the 2 s after the lift for a 60-car save, Studio 2026-12-26.)
+	local modLoads = { n = 0 }
+	pcall(function()
+		local Panels = require(ReplicatedStorage.Shared.Models.Panels) :: any
+		local seen: { [string]: boolean } = {}
+		for _, car in towns:snapshot(player.UserId).save.cars or {} do
+			local model = type(car) == "table" and car.model
+			if type(model) == "string" and not seen[model] and ((type(car.mods) == "table" and #car.mods > 0) or Panels.key(car.panels) ~= "") and not Builder.modsReady(model) then
+				seen[model] = true
+				modLoads.n += 1
+				task.spawn(function()
+					pcall(Builder.loadFor, model, 8)
+					modLoads.n -= 1
+				end)
+			end
+		end
+	end)
 	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
 	-- Joined from a friend's invite with no town yet: theirs (server/Invites). Then any invite
@@ -1962,6 +1984,14 @@ local function joinPlayer(player: Player)
 	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
 	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
+	-- (The mod meshes above: at most 8 s more, usually already in by now.)
+	local modsFrom = os.clock()
+	while modLoads.n > 0 and os.clock() - modsFrom < 8 and player.Parent do
+		task.wait(0.1)
+	end
+	if os.clock() - modsFrom > 0.05 then
+		note(string.format("car mods %.1fs", os.clock() - modsFrom))
+	end
 	if not (require(script.AutoPlot) :: any).place(player) then
 		-- (Their plot is taken but their town can't be drawn: picking another wouldn't help. The
 		-- handler below tells them why, their save as it was.)
@@ -7144,6 +7174,98 @@ local admin = Admin.new({
 		return World.gate(i)
 	end,
 	plots = World.COUNT,
+	place = function(player: any, id: string): (string?, string?)
+		-- As the Warp menu's own trips (socialRemote "place" and "secret"), without having to find
+		-- the place first.
+		if GetIn.racing(player) then
+			return nil, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) then
+			return nil, "town not loaded"
+		end
+		local P = require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any
+		local spot = nil
+		if id == "storm" then
+			spot = (require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any).chaseSpot(workspace:GetServerTimeNow())
+			if not spot then
+				return nil, "no storm"
+			end
+		elseif id == "raceway" then
+			return if raceway.travel(player) then "drive" else nil, "nowhere"
+		else
+			spot = P.spot(id)
+		end
+		local secret = if spot then nil else P.secretSpot(id)
+		if secret and secret.drive then
+			spot = secret
+		end
+		if spot then
+			local at = Vector3.new(spot.x, spot.y, spot.z)
+			if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+				return nil, "nowhere"
+			end
+			return "drive", nil
+		end
+		-- (The Depths' seal is built on the player's own screen, so it can't be a trip from here.)
+		if not secret or secret.deep then
+			return nil, "nowhere"
+		end
+		local at = Vector3.new(secret.x, secret.y + 4, secret.z)
+		pcall(Landscape.prepare, at)
+		pcall(function()
+			player:RequestStreamAroundAsync(at, 10)
+		end)
+		if not player.Parent or player.Character ~= character then
+			return nil, "not here"
+		end
+		Drive.set(player, false)
+		setVisiting(player, nil)
+		character:PivotTo(CFrame.lookAt(at, Vector3.new(secret.lx, at.Y, secret.lz)))
+		return "foot", nil
+	end,
+	bring = function(player: any, to: any, n: number): (boolean, string?)
+		-- On foot, in a ring round the admin (eight to a ring). Never out of a race or a derby, or
+		-- before their town is up.
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) or not towns:isOpen(player.UserId) then
+			return false, "town not loaded"
+		end
+		local root = to.Character and to.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return false, "nowhere"
+		end
+		local a = n % 8 * math.pi / 4
+		local r = 9 + math.floor(n / 8) * 6
+		local at = root.Position + Vector3.new(math.sin(a) * r, 3, math.cos(a) * r)
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(at, 6)
+			end)
+			if player.Parent and player.Character == character and root.Parent then
+				Drive.set(player, false)
+				setVisiting(player, nil)
+				character:PivotTo(CFrame.lookAt(at, Vector3.new(root.Position.X, at.Y, root.Position.Z)))
+				-- (client/Host: their screen leaves the view from above and says who brought them.)
+				player:SetAttribute("HostMove", `foot:{to.DisplayName}:{os.clock()}`)
+			end
+		end)
+		return true, nil
+	end,
+	unstick = function(player: any): (boolean, string?)
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		if not player.Character or not slotOf(player) then
+			return false, "town not loaded"
+		end
+		goHome(player)
+		player:SetAttribute("HostMove", `home:{player.DisplayName}:{os.clock()}`)
+		return true, nil
+	end,
 	rave = function(player: any): (boolean, string?)
 		return Rave.go(player)
 	end,

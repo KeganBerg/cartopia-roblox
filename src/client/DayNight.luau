@@ -31,6 +31,8 @@ DayNight.indoor = nil :: any
 DayNight.tropic = false
 -- In the Sundown Badlands (client/Desert): always summer there too, the same way.
 DayNight.desert = false
+-- In Snowcrest Peaks (client/Snowcrest): always winter there, whatever the season on the farms.
+DayNight.snowcrest = false
 local airKept: Atmosphere? = nil
 
 type Key = {
@@ -218,7 +220,7 @@ local function apply(now: number)
 	local phase = clock.dayPhase(now)
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
 	local look = lerp(lerp(DAY, NIGHT, night), DUSK, dusk)
-	local nudge = if DayNight.tropic or DayNight.desert then NUDGE.summer else (NUDGE[Catalog.SEASON] or NUDGE.summer)
+	local nudge = if DayNight.tropic or DayNight.desert then NUDGE.summer elseif DayNight.snowcrest then NUDGE.winter or NUDGE.summer else (NUDGE[Catalog.SEASON] or NUDGE.summer)
 	local sun = look.sun:Lerp(nudge.sun, nudge.amount * (1 - night) * (1 - dusk))
 
 	-- The light never sets: the web game lights the town from 22 to 65 degrees up by day and from

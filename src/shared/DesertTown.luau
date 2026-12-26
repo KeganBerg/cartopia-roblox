@@ -908,7 +908,7 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 	-- The ends and the back: a brick foot, a teal band under the eaves, the rooms' little frosted
 	-- bathroom windows with a vent and a pipe by each, drainpipes; a painted wall sign on each end.
 	local ZB = D + 0.5
-	box(out, "MotelFoot", "Block", 0, 0.7, ZB + 0.1, len + 0.6, 1.4, 0.4, "#a8643c", "Brick", { lod = "near" })
+	box(out, "MotelFoot", "Block", 0, 0.35, ZB + 0.1, len + 0.6, 2.1, 0.4, "#a8643c", "Brick", { lod = "near" })
 	box(out, "MotelBand", "Block", 0, H - 1, ZB + 0.08, len + 0.4, 0.6, 0.2, trim, "SmoothPlastic", { lod = "near" })
 	for _, e in { -1, 1 } do
 		local X = e * len / 2
@@ -930,19 +930,21 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 			box(out, "BathHead", "Block", a, 8.45, ZB + 0.12, 3.4, 0.3, 0.3, trim, "SmoothPlastic", { lod = "fine" })
 			box(out, "BathBar", "Block", a, 7.4, ZB + 0.12, 0.18, 1.8, 0.12, trim, "SmoothPlastic", { lod = "fine" })
 			box(out, "BathVent", "Block", a + 3.4, 8, ZB + 0.12, 1.1, 1.1, 0.26, "#b8bdbf", "DiamondPlate", { lod = "fine" })
-			post(out, "BathPipe", a - 3.6, 1.4, ZB + 0.25, H - 2.8, 0.3, "#d9cdb8", "Metal", { lod = "fine" })
+			if k % 3 ~= 0 then
+				post(out, "BathPipe", a - 3.6, 1.4, ZB + 0.25, H - 2.8, 0.3, "#d9cdb8", "Metal", { lod = "fine" })
+			end
 			if k % 3 == 0 then
 				-- A back door with its step, lamp and number, for the laundry cart.
-				box(out, "BackDoor", "Block", a - 6, 4.4, ZB + 0.1, 3.4, 6.4, 0.2, door, "WoodPlanks", { lod = "near" })
-				box(out, "BackDoorHead", "Block", a - 6, 7.75, ZB + 0.16, 4, 0.35, 0.34, "#fff3c4", "SmoothPlastic", { lod = "near" })
-				box(out, "BackDoorStep", "Block", a - 6, 0.5, ZB + 1, 4.2, 1.2, 2, "#b9b0a2", "Concrete", { lod = "near", solid = true })
-				box(out, "BackDoorKnob", "Ball", a - 4.8, 4.2, ZB + 0.3, 0.32, 0.32, 0.32, "#e0c060", "Metal", { lod = "fine" })
-				box(out, "BackLamp", "Block", a - 6, 9, ZB + 0.35, 0.8, 0.9, 0.6, "#fff0c8", "Neon", { lod = "near", lamp = "#ffe2a8" })
-				box(out, "BackLampCap", "Block", a - 6, 9.6, ZB + 0.45, 1.2, 0.3, 0.9, "#2b3a3c", "Metal", { lod = "fine" })
+				box(out, "BackDoor", "Block", a - 4.6, 4.4, ZB + 0.15, 3.4, 6.4, 0.4, door, "WoodPlanks", { lod = "near" })
+				box(out, "BackDoorHead", "Block", a - 4.6, 7.75, ZB + 0.16, 4, 0.35, 0.34, "#fff3c4", "SmoothPlastic", { lod = "near" })
+				box(out, "BackDoorStep", "Block", a - 4.6, 0.15, ZB + 1, 4.2, 1.9, 2, "#b9b0a2", "Concrete", { lod = "near", solid = true })
+				box(out, "BackDoorKnob", "Ball", a - 3.4, 4.2, ZB + 0.3, 0.32, 0.32, 0.32, "#e0c060", "Metal", { lod = "fine" })
+				box(out, "BackLamp", "Block", a - 4.6, 9, ZB + 0.35, 0.8, 0.9, 0.6, "#fff0c8", "Neon", { lod = "near", lamp = "#ffe2a8" })
+				box(out, "BackLampCap", "Block", a - 4.6, 9.6, ZB + 0.45, 1.2, 0.3, 0.9, "#2b3a3c", "Metal", { lod = "fine" })
 			end
 			if k % 2 == 1 then
 				-- The room's cooler on its pad, its pipe into the wall.
-				box(out, "CoolerPad", "Block", a + 2.6, -0.1, ZB + 2, 3.6, 0.8, 2.8, "#b9b0a2", "Concrete", { lod = "near" })
+				box(out, "CoolerPad", "Block", a + 2.6, -0.2, ZB + 2, 3.6, 1, 2.8, "#b9b0a2", "Concrete", { lod = "near" })
 				box(out, "Cooler", "Block", a + 2.6, 1.7, ZB + 2, 2.8, 2.8, 2.2, "#d5d9da", "Metal", { lod = "near", solid = true })
 				box(out, "CoolerGrille", "Block", a + 2.6, 1.8, ZB + 3.12, 2.3, 2, 0.08, "#83898c", "DiamondPlate", { lod = "fine" })
 				box(out, "CoolerPipe", "Block", a + 2.6, 2.2, ZB + 0.6, 0.25, 0.25, 0.8, "#8a5a3a", "Metal", { lod = "fine" })
@@ -955,7 +957,7 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 	do
 		local z = ZB + 9
 		for _, e in { -1, 1 } do
-			post(out, "LinePost", e * 9, 0, z, 7, 0.4, "#7d654b", "Wood", { lod = "near", solid = true })
+			post(out, "LinePost", e * 9, -1, z, 8, 0.4, "#7d654b", "Wood", { lod = "near", solid = true })
 			box(out, "LineArm", "Block", e * 9, 6.8, z, 0.3, 0.3, 2.4, "#7d654b", "Wood", { lod = "fine" })
 		end
 		box(out, "WashLine", "Block", 0, 6.9, z, 18, 0.08, 0.08, "#efe9dc", "Fabric", { lod = "near" })
@@ -964,8 +966,8 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 			local hgt = if q % 2 == 1 then 4 else 2.6
 			box(out, "Washing", "Block", -7 + (q - 1) * 3.4, 6.9 - hgt / 2, z, w, hgt, 0.1, c, "Fabric", { lod = "near" })
 		end
-		box(out, "LaundryBasket", "Block", 3.4, 0.7, z + 1.6, 2, 1.4, 1.4, "#c9a468", "WoodPlanks", { lod = "near" })
-		box(out, "BasketLinen", "Block", 3.4, 1.45, z + 1.6, 1.7, 0.4, 1.1, "#ffffff", "Fabric", { lod = "fine" })
+		box(out, "LaundryBasket", "Block", 3.4, 0.08, z + 1.6, 2, 1.4, 1.4, "#c9a468", "WoodPlanks", { lod = "near" })
+		box(out, "BasketLinen", "Block", 3.4, 0.83, z + 1.6, 1.7, 0.4, 1.1, "#ffffff", "Fabric", { lod = "fine" })
 	end
 	box(out, "MotelRoof", "Block", 0, H + 0.4, D / 2 - 3, len + 1.6, 0.8, D + 8, "#c96f3b", "Slate", { lod = "both", solid = true })
 	box(out, "MotelEave", "Block", 0, H - 0.2, -7.2, len + 1.6, 0.6, 0.3, trim, "SmoothPlastic", { lod = "near" })
