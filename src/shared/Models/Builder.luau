@@ -264,7 +264,7 @@ local function sharpen(keys: { string }, workers: number?)
 	}
 	-- Roblox now types the mesh as Content; a plain id string is tried too, for engines before it.
 	local ContentType: any = (Content :: any)
-	local function create(id: string): (boolean, any)
+	local function tryCreate(id: string): (boolean, any)
 		local ok, made = false, nil
 		if ContentType and ContentType.fromUri then
 			ok, made = pcall(function()
@@ -277,6 +277,42 @@ local function sharpen(keys: { string }, workers: number?)
 			end)
 		end
 		return ok, made
+	end
+	-- A request Roblox never answers mustn't hold its worker for good (Studio 2026-12-26: the
+	-- wheels' copies stopped at 134 with nothing failed): after CALL_WAIT seconds it counts as
+	-- refused and the worker moves on; a late answer is dropped.
+	local CALL_WAIT = 30
+	local function create(id: string): (boolean, any)
+		local result: { any }? = nil
+		local waiter = coroutine.running()
+		local waiting, parked = true, false
+		task.spawn(function()
+			local ok, made = tryCreate(id)
+			if waiting then
+				result = { ok, made }
+				waiting = false
+				if parked then
+					task.spawn(waiter)
+				end
+			elseif made then
+				made:Destroy()
+			end
+		end)
+		if waiting then
+			local timer = task.delay(CALL_WAIT, function()
+				if waiting then
+					waiting = false
+					task.spawn(waiter)
+				end
+			end)
+			parked = true
+			coroutine.yield()
+			pcall(task.cancel, timer)
+		end
+		if result then
+			return result[1], result[2]
+		end
+		return false, "no answer in " .. CALL_WAIT .. " s"
 	end
 	local function one(key: string)
 		local old = meshParts[key]
@@ -369,8 +405,8 @@ local horizonBusy = false
 local landscapeBusy = false
 local LANDSCAPE_FIRST = 120 -- seconds the wheels wait for the countryside's far copy at most
 -- How many full-detail copies the countryside's far copy asks for at once: the twelve the wheels
--- and the far land shared between them before (six each), so Roblox is asked for no more at a
--- time than it already handled, only for the land players look out on first.
+-- and the far land shared between them before (six each), only for the land players look out on
+-- first. (24 at once was no sooner in Studio, 2026-12-26: Roblox makes ~40-50 a second whatever.)
 local LANDSCAPE_WORKERS = 12
 local HORIZON_FIRST = 240 -- seconds the race venues wait for the far land at most
 function Builder.sharpenRaces()
@@ -416,14 +452,19 @@ function Builder.sharpenHorizon(timeout: number)
 	local deadline = os.clock() + timeout
 	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
 	for _, key in keys do
-		-- Each one as soon as its own packs are in (the countryside's copy doesn't wait for the
-		-- far land's).
+		-- Each one as soon as its own packs have come in (the countryside's copy doesn't wait for
+		-- the far land's). A mesh not uploaded yet (asset 0), or whose pack failed or is done
+		-- without it, isn't waited for: one missing pack held the whole far land back (hidden on
+		-- every client) for the full timeout (Studio 2026-12-26: 564 of its meshes at asset 0).
 		while os.clock() < deadline do
 			local missing = false
 			for _, p in Scenery.MODELS[key] or {} do
 				if p[1] == "m" and not meshParts[p[13]] then
-					missing = true
-					break
+					local m = Meshes.MESHES[p[13]]
+					if m and m.asset ~= 0 and packState[m.asset] == "loading" then
+						missing = true
+						break
+					end
 				end
 			end
 			if not missing then
