@@ -10,6 +10,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Detail = require(script.Parent.Parent.Detail)
@@ -83,9 +84,7 @@ export type Car = {
 }
 
 local function library(id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local cars = lib and lib:FindFirstChild("Cars")
-	local src = cars and cars:FindFirstChild(id)
+	local src = ModelShelf.find("Cars", id)
 	return if src then (src:Clone() :: Model) else nil
 end
 

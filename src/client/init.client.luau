@@ -410,6 +410,9 @@ require(script.RescueBadge).start()
 step("RescueBadge")
 require(script.Sounds).start()
 step("Sounds")
+-- The cars and buildings for the shop's, garage's and menus' pictures, built once you're in.
+require(script.ModelShelf).start()
+step("ModelShelf")
 
 -- Every module is in and started: the total and the slowest few (over 0.05 s each).
 do

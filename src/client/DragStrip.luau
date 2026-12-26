@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.ModelShelf)
 local race = require(Game.race) :: any
 local data = require(Game.data) :: any
 local DragRace = require(ReplicatedStorage.Shared.DragRace)
@@ -135,8 +136,7 @@ local function hex(h: string): Color3
 end
 
 local function library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local src = lib and lib:FindFirstChild(kind) and (lib :: any)[kind]:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	if not src then
 		return nil
 	end

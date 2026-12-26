@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local daily = require(Game.daily) :: any
@@ -136,9 +137,7 @@ end
 
 -- Today's loaner from the model library in its paint, racing size, in its lane.
 local function loaner(id: string, paint: Color3): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild("Cars")
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find("Cars", id)
 	if not src then
 		return nil
 	end
@@ -220,6 +219,7 @@ local function drawScene(face: GuiObject, run: any)
 		task.spawn(function()
 			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
 			local folder = lib and lib:WaitForChild("Cars", 60)
+			ModelShelf.want("Cars", run.car.id)
 			local src = folder and folder:WaitForChild(run.car.id, 600)
 			if src and vp.Parent then
 				local m = loaner(run.car.id, paint)

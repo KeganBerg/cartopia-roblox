@@ -129,7 +129,15 @@ local function stepDone(name: string)
 	stepSecs[key] = (stepSecs[key] or 0) + os.clock() - stepAt
 	stepAt = os.clock()
 end
+-- The bar eases on towards creepTo within each step, so it never sits still while one takes its
+-- time (it stood at 5% for five seconds and more on a new server); each step's own progress moves
+-- it on as before.
+local creepTo = 0.2
 local spin = RunService.RenderStepped:Connect(function(dt)
+	local at = screen.progress
+	if at < creepTo then
+		screen:set(screen.text, at + (creepTo - at) * (1 - math.exp(-0.25 * dt)))
+	end
 	screen:step(dt)
 end)
 
@@ -144,6 +152,29 @@ local function waitFor(check: () -> boolean)
 	end
 end
 
+-- The town's parts are asked for as soon as it stands, while the rest of the place is still coming
+-- in: step 4 used to be the first to ask.
+task.spawn(function()
+	while player:GetAttribute("TownReady") ~= true do
+		if player:GetAttribute("NeedsPlot") == true or timeLeft() <= 0 then
+			return
+		end
+		task.wait(0.05)
+	end
+	local towns = workspace:WaitForChild("Towns", 10)
+	local from = os.clock()
+	while towns and os.clock() - from < 10 do
+		for _, f in towns:GetChildren() do
+			local origin = f:GetAttribute("Origin")
+			if f:GetAttribute("Owner") == player.UserId and typeof(origin) == "Vector3" then
+				pcall(player.RequestStreamAroundAsync, player, origin, 10)
+				return
+			end
+		end
+		task.wait(0.05)
+	end
+end)
+
 -- 1. The place.
 screen:set(LABEL, 0.02)
 if not game:IsLoaded() then
@@ -152,6 +183,7 @@ end
 
 stepDone("place")
 -- 2. The 3D shapes, which the server loads once when it starts.
+creepTo = 0.42
 screen:set(LABEL, 0.05)
 waitFor(function()
 	local total = workspace:GetAttribute("ShapesTotal") :: number?
@@ -167,6 +199,7 @@ end)
 stepDone("shapes")
 -- 3. The player's town. No time limit here: lifting the cover before the server has loaded their
 -- save would drop them into an empty town. (The server only sets TownReady once it's loaded.)
+creepTo = 0.5
 screen:set(LABEL, 0.45)
 local waited = os.clock()
 while player:GetAttribute("NeedsPlot") ~= true and player:GetAttribute("TownReady") ~= true do
@@ -237,6 +270,7 @@ local function inViewSince(since: number, keep: number): number
 	return n
 end
 -- 4. Its parts streamed in round its middle, and the countryside round it.
+creepTo = 0.58
 screen:set(LABEL, 0.5)
 local town = myTown()
 -- (Picking: round the plot the picker opens on, once it has picked one, else the hub.)
@@ -299,6 +333,7 @@ local seenIds: { [string]: boolean } = {}
 local list: { Instance } = {}
 local idCount = contentOf(myTown(), seenIds, list) + contentOf(workspace:FindFirstChild("Countryside"), seenIds, list) + contentOf(playerGui, seenIds, list)
 local total, done = #list, 0
+creepTo = 0.95
 screen:set(LABEL, 0.6)
 if total > 0 then
 	-- In a few batches at once, so one slow download doesn't hold up the rest.
