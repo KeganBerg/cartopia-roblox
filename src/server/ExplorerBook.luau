@@ -304,7 +304,7 @@ export type Mods = {
 
 function ExplorerBook.start(remotes: Instance, mods: Mods): ExplorerBook
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any)
 	local HttpService = game:GetService("HttpService")
 	local Places = shared("Places")
 

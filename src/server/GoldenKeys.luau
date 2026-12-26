@@ -166,7 +166,7 @@ end
 function GoldenKeys.start()
 	local QuestHooks = require(script.Parent.QuestHooks) :: any
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any)
 	local RunService = game:GetService("RunService")
 
 	local store: Store? = nil

@@ -61,6 +61,10 @@ function ____exports.dayPhase(now)
     if now == nil then
         now = Date:now()
     end
+    local chk = (workspace :: any):GetAttribute("CheckPhase")
+    if chk then
+        return chk
+    end
     if pinned ~= nil then
         return pinned
     end

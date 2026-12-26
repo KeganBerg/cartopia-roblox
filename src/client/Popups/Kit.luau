@@ -144,6 +144,10 @@ end
 -- Queues a pop-up. Returns false when one under that key is already queued or showing.
 function Kit.push(ctx: any, key: string, rank: number, show: (done: () -> ()) -> (), when: (() -> boolean)?): boolean
 	ctxRef = ctxRef or ctx
+	if true then -- (scratch: no pop-ups over the look)
+		print("CHECK popup skipped", key)
+		return true
+	end
 	if showing == key then
 		return false
 	end
