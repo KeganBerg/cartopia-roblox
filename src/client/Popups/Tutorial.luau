@@ -525,7 +525,7 @@ function Tutorial.start(ctx: any)
 		-- picking a plot: the town isn't built yet, and the card sat over Pick Your Spot.)
 		-- Any queued pop-up (Popups/Kit: the flashing-lights warning, the starter gift, the Daily
 		-- Spin) hides it too: the warning opened over the step-0 card (phone play-through 2026-12-21).
-		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() ~= nil
+		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() ~= nil or Kit.launchHold()
 		if st == nil or not st.pick then
 			paint, rim = nil, nil
 		end
@@ -547,7 +547,12 @@ function Tutorial.start(ctx: any)
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
-		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
+		-- (The flashing-lights warning, up or on its way at launch: no hand, dim or card with it.)
+		local warned = Kit.launchHold() or Kit.showing() == "flashWarning"
+		if warned and card then
+			Tutorial.refresh()
+		end
+		if warned or s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
 			Guide.point(nil)
 			cue.frame.Visible = false
 			breathe(nil, os.clock())

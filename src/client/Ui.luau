@@ -6,6 +6,7 @@
 -- Sizes are the web game's CSS pixels at 1280x800; the HUD scales the whole screen down on
 -- smaller displays (Hud.luau), so these stay as they are on the web.
 
+local OneQueue = require(game:GetService("ReplicatedStorage").Shared.OneQueue)
 local Icons = require(script.Parent.Icons)
 local Motion = require(script.Parent.Motion)
 local Sfx = require(script.Parent.Sounds.Sfx)
@@ -165,9 +166,15 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 	local mine: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any -- sizes set here
 	local bounds: { [string]: Vector2 } = {} -- measured words, by text, face, size and wrap width
 	local boundsN = 0
+	local again: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- asked for while busy
+	local queue: (TextLabel) -> ()
 	local function grow(l: TextLabel)
+		if busy[l] then
+			again[l] = true
+			return
+		end
 		-- (Not labels that size themselves to their words: growing them would push their row.)
-		if busy[l] or l.TextScaled or l.Text == "" or l.AutomaticSize ~= Enum.AutomaticSize.None then
+		if l.TextScaled or l.Text == "" or l.AutomaticSize ~= Enum.AutomaticSize.None then
 			return
 		end
 		local base = l:GetAttribute("CrispSize")
@@ -220,13 +227,21 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 					end
 				end
 			end
-			if l.Parent and l.TextSize ~= best then
+			-- (Not if code gave the words a new size while they were being measured.)
+			if l.Parent and l.TextSize ~= best and l:GetAttribute("CrispSize") == base then
 				mine[l] = best
 				l.TextSize = best
 			end
 			busy[l] = nil
+			if again[l] then
+				again[l] = nil
+				queue(l)
+			end
 		end)
 	end
+	queue = OneQueue.new(grow, function(flush)
+		task.defer(flush)
+	end)
 	local function look(d: Instance)
 		if not d:IsA("TextLabel") and not d:IsA("TextButton") then
 			return
@@ -244,7 +259,7 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 			end)
 			-- (And once it has a box: hidden ones have none yet.)
 			l:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-				task.defer(grow, l)
+				queue(l)
 			end)
 			-- Code that resizes the words later sets a new starting size.
 			l:GetPropertyChangedSignal("TextSize"):Connect(function()
@@ -253,10 +268,10 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 				end
 				mine[l] = nil
 				l:SetAttribute("CrispSize", l.TextSize)
-				task.defer(grow, l)
+				queue(l)
 			end)
 		end
-		task.defer(grow, l)
+		queue(l)
 	end
 	local function all()
 		for _, d in root:GetDescendants() do

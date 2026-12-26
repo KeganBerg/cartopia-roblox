@@ -13,6 +13,9 @@ local roblox = require("@lune/roblox")
 local Gui = require("./gui")
 local Instance, Vector3 = roblox.Instance, roblox.Vector3
 
+pcall(roblox.implementMethod, "CollectionService", "GetTagged", function()
+	return {}
+end)
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
@@ -28,7 +31,7 @@ TownView.sharedGround = true
 local world = World.build(game.Workspace, TownView.MEADOW, function(p)
 	TownView.groundTexture(p, "meadow", Vector3.new(80, 0, 80))
 end, TownView.GRASS)
-Ev.buildForts(world.Hub, 0.5, "winter")
+Ev.buildForts(world.Hub, 0.5, process.env.SEASON or "winter")
 
 local player = Instance.new("Player")
 player.Name = "Player1"
@@ -69,6 +72,8 @@ Instance.new("UIListLayout").Parent = toasts
 
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local CTrials = emu.require(Client.Trials)
+-- (The lap card stack measures itself on screen, which only Roblox can.)
+emu.require(Client.RacewayHud).layout = function() end
 local CEv = emu.require(Client.HubEvents)
 local NOW = 1765000000
 _G.serverTimeNow = (function()
@@ -134,5 +139,13 @@ end
 -- The Raceway gate on the hub's -z road, from the hub and from outside.
 cam("hubside", Vector3.new(0, 16, -165), Vector3.new(0, 18, -330), 70)
 cam("outside", Vector3.new(0, 14, -520), Vector3.new(0, 18, -330), 70)
+do
+	local f = Ev.FORTS[1]
+	local a = math.rad(f[1])
+	local out = Vector3.new(math.cos(a), 0, math.sin(a))
+	local at, across = out * f[2], Vector3.new(-out.Z, 0, out.X)
+	cam("fort", at - out * 26 + across * 14 + Vector3.new(0, 11, 0), at + Vector3.new(0, 5, 0), 55)
+	cam("fortback", at + out * 26 + across * 12 + Vector3.new(0, 12, 0), at + Vector3.new(0, 4, 0), 55)
+end
 cam("fight", Vector3.new(30, 9, 175), Vector3.new(0, 6, 60), 70)
 print(`hubevents: {#parts} parts`)

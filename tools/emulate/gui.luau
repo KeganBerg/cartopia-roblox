@@ -171,7 +171,8 @@ function Gui.partOf(d)
 				local list = {}
 				for _, c in surface:GetChildren() do
 					if c:IsA("GuiObject") then
-						table.insert(list, { x = c.Position.X.Scale, w = c.Size.X.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
+						local round = c:FindFirstChildOfClass("UICorner")
+						table.insert(list, { x = c.Position.X.Scale - c.AnchorPoint.X * c.Size.X.Scale, w = c.Size.X.Scale, y = c.Position.Y.Scale - c.AnchorPoint.Y * c.Size.Y.Scale, h = c.Size.Y.Scale, round = round and round.CornerRadius.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
 					end
 				end
 				return { strip = list, face = enumName(surface.Face) }

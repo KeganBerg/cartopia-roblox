@@ -7667,6 +7667,7 @@ do
 	do
 		local Tips = emu.require(client.Popups.Tips)
 		Tips.GAP = 0
+		Tips.SETTLE = 0
 		-- (A tip picked back when the checks above ran a high-level town is still waiting: a new
 		-- account has none, nor any seen.)
 		if Tips.current() then
@@ -7687,7 +7688,8 @@ do
 			picture(`tip-{want}`, true)
 			Tips.close()
 		end
-		Tips.GAP = 40
+		Tips.GAP = 90
+		Tips.SETTLE = 20
 		local Ui = emu.require(client.Ui)
 		for _, line in { "🕹️ Move the stick to drive   hold BOOST for speed", "🚗 W A S D to drive   hold SHIFT to boost", "🪧 Follow the road signs to the Hub and Meridian City", "🌀 Or tap Warp to jump to the Hub or the Raceway" } do
 			print(`first drive hint: {math.floor(Ui.textWidth(line, 18) + 36)}px  {line}`)
