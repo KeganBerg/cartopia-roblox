@@ -22,6 +22,7 @@ local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Arc = require(script.Parent.Arc)
+local VenueDress = require(script.Parent.VenueDress)
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
@@ -224,10 +225,10 @@ end
 -- dist: the race's distance ("quarter", "half" or "mile"); the longer strips are their own models,
 -- their street and finish line further on, under the quarter mile's horizon. A build without
 -- the longer one races on the quarter mile's street, the finish line just isn't drawn.
-local function buildStrip(venueId: string, dist: string?): (Model, Model?)
+local function buildStrip(venueId: string, dist: string?, len: number): (Model, Model?)
 	local long = if dist and dist ~= "quarter" and Builder.has(`race:{venueId}:{dist}`) then dist else nil
 	-- (Built again once the venue's full-detail meshes have come in since, Builder.sharpenRaces.)
-	local key = `{venueId}:{long or "quarter"}:{Builder.meshVersion}`
+	local key = `{venueId}:{long or "quarter"}:{math.floor(len)}:{Builder.meshVersion}`
 	if strip and stripKey == key then
 		return strip, horizon
 	end
@@ -252,6 +253,8 @@ local function buildStrip(venueId: string, dist: string?): (Model, Model?)
 		mainStreet(m, (if long == "half" then 200 elseif long == "mile" then 400 else 100))
 	end
 	startLights(m)
+	-- The Roblox-only dressing: the crowd by the start and finish (client/VenueDress).
+	VenueDress.build(m, CFrame.new(ORIGIN), venueId, len, far)
 	m.Parent = workspace
 	strip, horizon, stripKey = m, far, key
 	return m, far
@@ -393,7 +396,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	if drag then
 		world = workspace:FindFirstChild("Dragway", true) or workspace
 	else
-		world, far = buildStrip(look.id, venue.dist)
+		world, far = buildStrip(look.id, venue.dist, len)
 	end
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
 	-- Roblox draws the sky in the fog's colour (the web keeps its blue sky dome out of the fog), so the

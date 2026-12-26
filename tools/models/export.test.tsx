@@ -2075,6 +2075,23 @@ it('exports every building and car', async () => {
         if (Math.abs(o.scale.x - 1.4) < 1e-6 || o.position.distanceTo(new Vector3(0, 2.5, -0.85)) < 1e-6) racers.add(o)
       })
       for (const o of racers) o.visible = false
+      // The crowd by the start and finish (Spectators: 90 fans, instanced, scaled 1.3) stays out too:
+      // frozen mid-hop its pieces came out as peg figures with floating heads, and the race screen
+      // stands detailed townspeople in the same spots instead (client/VenueDress, shared/VenueDress).
+      root.traverse((o) => {
+        const im = o as { isInstancedMesh?: boolean; count?: number; parent?: Object3D | null }
+        if (im.isInstancedMesh && im.count === 90 && im.parent && Math.abs(im.parent.scale.x - 1.3) < 1e-6) im.parent.visible = false
+        // Sunset Boardwalk's umbrellas (an 8-sided cone canopy on a pole), palms (RaceVenues Palm:
+        // a 6-sided trunk 0.07 thick at the foot): client/VenueDress draws detailed ones in their spots.
+        if (v.id === 'beach' && (o as { isMesh?: boolean }).isMesh && o.parent) {
+          const g = (o as unknown as { geometry: { type: string; parameters: Record<string, number> } }).geometry
+          const P = g.parameters
+          if (g.type === 'ConeGeometry' && Math.abs(P.radius - 0.62) < 1e-6 && Math.abs(P.height - 0.32) < 1e-6) o.parent.visible = false
+          if (g.type === 'CylinderGeometry' && Math.abs(P.radiusTop - 0.07) < 1e-6 && P.radialSegments === 6) o.parent.visible = false
+          // And its dune grass (3-sided spikes scattered on the sand): drawn as tufts of blades.
+          if (g.type === 'ConeGeometry' && Math.abs(P.radius - 0.05) < 1e-6 && Math.abs(P.height - 0.32) < 1e-6 && P.radialSegments === 3) o.visible = false
+        }
+      })
       const z0 = cam.now!.position.z
       const first = walk(root, geos, geoList)
       // Down the road a way, and drawn again.
