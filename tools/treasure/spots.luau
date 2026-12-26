@@ -6,7 +6,7 @@
 --
 -- Each spot is on open ground near something a player can find from the clue's words: a farm's
 -- hen coop or wheelbarrow, the lake's shore, a cliff camp, the fields behind a farm, a fun spot in
--- the Hub's meadow, a Meridian park or Highvale Square. tests/treasurehunt checks every spot
+-- the Hub's meadow, a Velora park or Highvale Square. tests/treasurehunt checks every spot
 -- against the same rules (open ground, no road, rock, water, building or secret).
 
 local Landscape = require("../../src/shared/Landscape")
@@ -232,7 +232,7 @@ for _, e in nearHub do
 	end
 end
 
--- ---- Meridian's parks ---------------------------------------------------------------------------
+-- ---- Velora's parks ---------------------------------------------------------------------------
 local props = Metro.props()
 local parkN = 0
 for _, b in Metro.mapBlocks() do
@@ -254,7 +254,7 @@ for _, b in Metro.mapBlocks() do
 				parkN += 1
 				local street = titled(Metro.STREETS[b.j] or "")
 				local a1, a2 = titled(Metro.AVENUES[b.i] or ""), titled(Metro.AVENUES[b.i + 1] or "")
-				add({ id = `park{b.i}_{b.j}`, kind = "park", x = x, y = Metro.Y + 1.1, z = z, city = true, clue1 = `In a park in Meridian City, on {street} between {a1} and {a2}.`, clue2 = "On the lawn, away from the trees and benches." })
+				add({ id = `park{b.i}_{b.j}`, kind = "park", x = x, y = Metro.Y + 1.1, z = z, city = true, clue1 = `In a park in Velora City, on {street} between {a1} and {a2}.`, clue2 = "On the lawn, away from the trees and benches." })
 				break
 			end
 		end

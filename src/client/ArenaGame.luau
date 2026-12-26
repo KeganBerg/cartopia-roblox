@@ -1,5 +1,5 @@
 --!strict
--- The Town League's game of the day in Meridian Arena (shared/HoopsLeague, shared/HoopsSim),
+-- The Town League's game of the day in Velora Arena (shared/HoopsLeague, shared/HoopsSim),
 -- played out on the court client/Arena draws:
 --   - the players and the refs: townspeople figures (client/TownLife) in their team's kit (the
 --     numbers on their backs), sized to their heights, moving and posed the way players do
@@ -1203,7 +1203,7 @@ end
 
 -- What every screen should say at `into` seconds into the day.
 type Show = { head: string, home: string, away: string, homeFull: string, awayFull: string, hs: string, as: string, clock: string, period: string, news: string, shot: string, homeColour: Color3, awayColour: Color3 }
--- The league table the server keeps (workspace HoopsTable): "1 MER 5-2   2 PIN 4-3   3 HBR 3-2" (top three).
+-- The league table the server keeps (workspace HoopsTable): "1 VEL 5-2   2 PIN 4-3   3 HBR 3-2" (top three).
 local function tableLine(): string?
 	local raw = workspace:GetAttribute("HoopsTable")
 	if type(raw) ~= "string" then

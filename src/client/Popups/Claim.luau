@@ -225,7 +225,7 @@ function Claim.start(ctx: any)
 	local draw: () -> ()
 
 	-- Plot numbers as players read them on the map: row by row down it, left to right in each row
-	-- (the map is turned as shared/Places.mapXY is, Meridian to the right). The fly-over, the map
+	-- (the map is turned as shared/Places.mapXY is, Velora to the right). The fly-over, the map
 	-- and the card all use these. Filled in by draw.
 	local plotNo: { [number]: number } = {}
 	local function number(lots: { any })
@@ -576,7 +576,7 @@ function Claim.start(ctx: any)
 
 	-- ── The plot map on the world map's own art (Art = shared/PlotMapArt) ─────────────────────
 	-- World (x, z) -> share of the picture across and down: turned as shared/Places.mapXY is
-	-- (Meridian to the right), centred on the hub, Art.ext studs each way.
+	-- (Velora to the right), centred on the hub, Art.ext studs each way.
 	local R2 = math.sqrt(0.5)
 	local function artAt(x: number, z: number): (number, number)
 		local a = -R2 * x - R2 * z
@@ -718,7 +718,7 @@ function Claim.start(ctx: any)
 				end)
 			end
 		end
-		-- The places round the plots: the Hub, its two venues, and the way to Meridian.
+		-- The places round the plots: the Hub, its two venues, and the way to Velora.
 		local ts = size(40, 12)
 		label("Hub", pos(0, 0, 4), ts)
 		label("Hub Circuit", pos(-pitch, pitch, -112), ts)
@@ -726,7 +726,7 @@ function Claim.start(ctx: any)
 		do
 			-- Off the plain's right-hand corner, down the slope the highway takes.
 			local fx, fy = 0.765, 0.784
-			local m = label("Meridian City", UDim2.fromOffset((fx - CROP) * img, (fy - CROP) * img), size(34, 11))
+			local m = label("Velora City", UDim2.fromOffset((fx - CROP) * img, (fy - CROP) * img), size(34, 11))
 			local a = math.floor(m.TextSize * 1.1)
 			local arrow = Icons.draw("back", m, a, Ui.WHITE, nil, UDim2.new(1, -4, 0.5, 0), Vector2.new(0, 0.5))
 			arrow.Rotation = 180
@@ -1035,9 +1035,9 @@ function Claim.start(ctx: any)
 
 		-- The world map's own art (shared/PlotMapArt, tools/worldmap --plots; Kegan picked it
 		-- 2026-12-21 over a drawn toy board): the plain and the land round it, turned as the M map is
-		-- (Meridian to the right), every plot an empty lawn. Over it: taken plots get a town picture,
+		-- (Velora to the right), every plot an empty lawn. Over it: taken plots get a town picture,
 		-- the owner's face and name; free ones their number; the picked one a gold glow and a pin;
-		-- the Hub, its corner venues and the way to Meridian their names in the title font.
+		-- the Hub, its corner venues and the way to Velora their names in the title font.
 		if Art and Art.id ~= 0 and Art.town ~= 0 then
 			drawPictureMap(gui, lots, sel, best, pitch, mapAt, side, cardAt, cs, wide)
 			return

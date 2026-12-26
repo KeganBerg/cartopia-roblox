@@ -1,5 +1,5 @@
 --!nocheck
--- Meridian City's map (shared/CityMap: the minimap and the full map, client/Popups/CityMap).
+-- Velora City's map (shared/CityMap: the minimap and the full map, client/Popups/CityMap).
 return function(test)
 	local CityMap = require("../src/shared/CityMap")
 	local Metro = require("../src/shared/Metro")
@@ -15,7 +15,7 @@ return function(test)
 		assert(at(1520, 10370), "on an avenue downtown")
 		assert(at(500, 10500), "in the Raceway's stadium")
 		assert(at(Metro.U0, Metro.V1), "on the far corner's streets")
-		assert(at(0, Metro.V0 - 60), "just past the MERIDIAN CITY gantry")
+		assert(at(0, Metro.V0 - 60), "just past the VELORA CITY gantry")
 		assert(not at(0, Metro.V0 - Metro.EDGE - 30 - 20), "before the gantry")
 		assert(not at(0, Metro.HIGHWAY_FROM + 100), "on the highway out of town")
 		assert(not at(Metro.U1 + 150, 10000), "in the suburbs past the wall")

@@ -1,5 +1,5 @@
 --!strict
--- How Meridian Arena's basketball players move (client/ArenaGame draws them; shared/HoopsSim
+-- How Velora Arena's basketball players move (client/ArenaGame draws them; shared/HoopsSim
 -- says where each one is and what they're doing, keyframe to keyframe).
 --
 --   - Where: HoopsSim spreads each move evenly over its beat, so a player with two seconds to

@@ -1,5 +1,5 @@
 --!nocheck
--- Meridian City / Highvale frame-cost census. Run on the CLIENT of a Studio play-test (paste the
+-- Velora City / Highvale frame-cost census. Run on the CLIENT of a Studio play-test (paste the
 -- whole file into the client's command bar, or run it through the Studio MCP as client code).
 -- Read-only apart from moving your own character: it stands the character at a few city spots,
 -- lets the client build what it builds there, then prints one "CITYMEASURE {json}" line per spot:

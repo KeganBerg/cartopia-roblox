@@ -1,5 +1,5 @@
 --!strict
--- Meridian Arena's server side (shared/Arena; client/Arena draws the building, client/ArenaGame
+-- Velora Arena's server side (shared/Arena; client/Arena draws the building, client/ArenaGame
 -- the game):
 --   - the snack stands round the concourse hand out a free treat (server/HubProps' hold: a hot
 --     dog, a slice, popcorn, nachos, a cone, a soda), from an E prompt at each counter. No rewards,

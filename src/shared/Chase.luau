@@ -1,10 +1,10 @@
 --!strict
--- Police chases in Meridian City and Downtown Highvale (Kegan's pick and approved prizes,
+-- Police chases in Velora City and Downtown Highvale (Kegan's pick and approved prizes,
 -- 2026-12-23). Break the law where a police car can see it and you're wanted: one star at first,
 -- one more for every crime the police see after that, and one more for every STAR_EVERY seconds
 -- the chase goes on, up to five. Each star sends another police car (and from three stars on,
 -- roadblocks, spike strips and a helicopter). Lose them (out of every police car's sight for
--- LOSE_TIME seconds) or hide in one of Meridian's multi-storey car parks and you win the bounty;
+-- LOSE_TIME seconds) or hide in one of Velora's multi-storey car parks and you win the bounty;
 -- get boxed in and stopped and you're busted (the bounty's gone; your own coins never are).
 --
 --   client/Police      the chase on this player's screen (crimes, police cars, the HUD)
@@ -98,15 +98,15 @@ function Chase.titleOf(rec: Record?): number
 end
 
 ---------------------------------------------------------------------------------------------------
--- Player cops (build 2, Kegan approved 2026-12-23): GO ON DUTY at Meridian's police station and you
+-- Player cops (build 2, Kegan approved 2026-12-23): GO ON DUTY at Velora's police station and you
 -- drive the city's police car; box in a wanted player until they stop and they're busted, and the
--- game (never the wanted player) pays you half their bounty. TOP COP after 10 busts, the Meridian PD
+-- game (never the wanted player) pays you half their bounty. TOP COP after 10 busts, the Velora PD
 -- Cruiser to keep after 25.
 
 Chase.COP_TITLE = "Top Cop"
 Chase.COP_TITLE_AT = 10 -- busts of wanted players for TOP COP
 Chase.CRUISER = "pdcruiser"
-Chase.CRUISER_AT = 25 -- busts for the Meridian PD Cruiser
+Chase.CRUISER_AT = 25 -- busts for the Velora PD Cruiser
 Chase.COP_PI = 100 -- the duty car's PI at least (or the cop's own best car's, if higher)
 Chase.ARREST_MIN = 3 -- seconds: a chase this young can't be busted by a player cop yet
 Chase.PAIR_GAP = 120 -- seconds: a cop is paid for busting the same player at most this often
@@ -132,7 +132,7 @@ export type Record = {
 	car: boolean?, -- the Vandal's been given
 	arrests: number, -- wanted players busted as a cop
 	topCop: boolean?, -- TOP COP earned
-	cruiser: boolean?, -- the Meridian PD Cruiser's been given
+	cruiser: boolean?, -- the Velora PD Cruiser's been given
 }
 
 function Chase.fresh(): Record
@@ -193,7 +193,7 @@ function Chase.arrest(rec: Record): (Record, boolean)
 	return r, false
 end
 
--- Whether a record's earned the Meridian PD Cruiser and not had it yet.
+-- Whether a record's earned the Velora PD Cruiser and not had it yet.
 function Chase.cruiserDue(rec: Record): boolean
 	return rec.arrests >= Chase.CRUISER_AT and not rec.cruiser
 end

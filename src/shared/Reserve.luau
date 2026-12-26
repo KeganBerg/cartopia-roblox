@@ -1,5 +1,5 @@
 --!strict
--- The Meridian Reserve: the Financial District's landmark bank (Kegan's approved heist plan,
+-- The Velora Reserve: the Financial District's landmark bank (Kegan's approved heist plan,
 -- 2026-12-24), and the Hideout, the crews' garage at the back of its block where every heist is
 -- planned (shared/Heists, server/Heists, client/Heist).
 --
@@ -23,7 +23,7 @@ local Reserve = {}
 
 export type Piece = { [string]: any }
 
-Reserve.NAME = "The Meridian Reserve"
+Reserve.NAME = "The Velora Reserve"
 Reserve.HIDEOUT = "The Hideout"
 Reserve.I, Reserve.J = 11, 7
 Reserve.KEY = "380,7" -- shared/Metro.LANDMARKS' key ("<u line>,<j>")
@@ -480,7 +480,7 @@ local function outside(out: { Piece })
 	-- (Their backs stop inside the front wall, 83 to 85: 2.5 studs deeper, they hung in the hall.)
 	add(out, "Architrave", "Block", 0, P + 33.3, 89.75, 118, 2.6, 11.5, GRANITE, { m = "Limestone", solid = true, tier = "far" })
 	add(out, "Frieze", "Block", 0, P + 36, 89.65, 118, 2.8, 11.3, GRANITE_D, { m = "Limestone" })
-	add(out, "FriezeName", "Block", 0, P + 36, 95.35, 76, 2.5, 0.1, GRANITE_D, { m = "Limestone", text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "#5a4a2e", font = "Garamond", pad = 0.04, ry = math.pi, glow = true })
+	add(out, "FriezeName", "Block", 0, P + 36, 95.35, 76, 2.5, 0.1, GRANITE_D, { m = "Limestone", text = "THE VELORA RESERVE", tc = GOLD, ts = "#5a4a2e", font = "Garamond", pad = 0.04, ry = math.pi, glow = true })
 	add(out, "Cornice", "Block", 0, P + 37.8, 90.25, 122, 0.9, 12.5, GRANITE, { m = "Limestone" })
 	for k = -14, 14 do
 		add(out, "Dentil", "Block", k * 4, P + 37.1, 96.3, 1.2, 0.6, 0.6, GRANITE_D, { m = "Limestone", tier = "fine" })
@@ -534,7 +534,7 @@ local function outside(out: { Piece })
 	-- The monument sign on the forecourt's corner.
 	add(out, "MonumentBase", "Block", -118, PLAZA + 1, 132, 26, 2, 5, DARKSTONE, { m = "Granite", solid = true })
 	add(out, "Monument", "Block", -118, PLAZA + 4.5, 132, 24, 5, 3, "#1f2226", { m = "Granite", solid = true })
-	add(out, "MonumentName", "Block", -118, PLAZA + 5, 133.56, 21, 2.4, 0.1, "#1f2226", { text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.06, ry = math.pi, glow = true })
+	add(out, "MonumentName", "Block", -118, PLAZA + 5, 133.56, 21, 2.4, 0.1, "#1f2226", { text = "THE VELORA RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.06, ry = math.pi, glow = true })
 	add(out, "MonumentLine", "Block", -118, PLAZA + 3.3, 133.56, 14, 0.15, 0.1, GOLD, { m = "Metal" })
 	add(out, "MonumentEst", "Block", -118, PLAZA + 2.7, 133.56, 9, 0.9, 0.1, "#1f2226", { text = "EST. 1888", tc = "#d8c9a0", ts = "none", font = "Garamond", pad = 0.08, ry = math.pi })
 	-- Bollards in a line across the forecourt's front corners (a car can't drive up the steps).
@@ -815,7 +815,7 @@ local function hall(out: { Piece })
 	-- The wall behind the teller line (the back offices behind it), its doorway and the sign.
 	wallA(out, TW, A0 + 1, A1 - 1, P, P + H, MARBLE, { { 48, 60, P + 11 } }, { m = "Marble", solid = true })
 	add(out, "BackSignFrame", "Block", -20, P + 18, TW + 1.02, 31, 4, 0.04, BRONZE, { m = "Metal" })
-	add(out, "BackSign", "Block", -20, P + 18, TW + 1.07, 30, 3.2, 0.06, NAVY, { text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.08, ry = math.pi, glow = true })
+	add(out, "BackSign", "Block", -20, P + 18, TW + 1.07, 30, 3.2, 0.06, NAVY, { text = "THE VELORA RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.08, ry = math.pi, glow = true })
 	for _, e in { -1, 1 } do
 		add(out, "StaffJamb", "Block", 54 + e * 6.2, P + 5.5, TW + 1.15, 0.4, 11, 0.3, BRONZE, { m = "Metal" })
 	end

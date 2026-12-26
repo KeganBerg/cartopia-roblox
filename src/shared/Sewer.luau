@@ -1,5 +1,5 @@
 --!strict
--- Under Meridian: the secret sewer maze under Meridian City's square (shared/Metro), on foot only.
+-- Under Velora: the secret sewer maze under Velora City's square (shared/Metro), on foot only.
 --
 -- A rusty drain on the square's lawn (press E) lets you climb down into an 11 x 11 maze of brick
 -- tunnels 60 studs under the street: Old Brick by the way in, Pipe Works and the Cisterns further
@@ -30,7 +30,7 @@ local Sewer = {}
 
 type Piece = { [string]: any }
 
-Sewer.NAME = "UNDER MERIDIAN"
+Sewer.NAME = "UNDER VELORA"
 Sewer.N = 11 -- cells each way
 Sewer.CELL = 32 -- studs from one cell's middle to the next
 Sewer.FLOOR = Metro.Y - 60 -- the tunnels' walkways
@@ -1011,7 +1011,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 			wput({ n = "Damp", s = "Block", w = W * 2 - 2.8, h = 1.1, d = 0.1, c = shade(look.wall, 0.55), m = look.wallM }, 0, 0.55, -sign * 0.55)
 			if Sewer.zone(i, j) == "brick" and hash(seed + d[1] * 3 + d[2] * 5, 40) < 0.18 then
 				-- A brass plate from when the tunnels were built.
-				wput({ n = "Plate", s = "Block", w = 4.2, h = 1.5, d = 0.12, c = "#a27b3a", m = "Metal", text = "MERIDIAN WATER WORKS 1911", textFace = if sign > 0 then "Front" else "Back", tc = "#3a2a10" }, 0, 5.2, -sign * 0.56)
+				wput({ n = "Plate", s = "Block", w = 4.2, h = 1.5, d = 0.12, c = "#a27b3a", m = "Metal", text = "VELORA WATER WORKS 1911", textFace = if sign > 0 then "Front" else "Back", tc = "#3a2a10" }, 0, 5.2, -sign * 0.56)
 				for _, e in { -1.9, 1.9 } do
 					wput({ n = "Rivet", s = "Ball", w = 0.2, h = 0.2, d = 0.2, c = "#6e5224", m = "Metal" }, e, 5.2, -sign * 0.64)
 				end

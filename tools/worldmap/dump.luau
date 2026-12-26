@@ -1,11 +1,11 @@
 --!strict
 -- Samples the whole world for the Warp menu's map picture (tools/worldmap/build.mjs):
 --   luau tools/worldmap/dump.luau -a <width> <height> <ext_x> <cx> > build/worldmap/dump.json
--- The picture is drawn turned as the map is (shared/Places.mapXY: Meridian to the right), so each
+-- The picture is drawn turned as the map is (shared/Places.mapXY: Velora to the right), so each
 -- pixel's (across, up) is turned back into the world's (x, z) and sampled there: the ground's
 -- height and what it's made of (shared/Landscape, shared/MetroEdge), the city's blocks and streets
 -- (shared/Metro), Downtown Highvale's square. Also the things drawn over it as shapes: the roads,
--- the trees, the farmsteads, and Meridian's streets and parks.
+-- the trees, the farmsteads, and Velora's streets and parks.
 
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
@@ -234,7 +234,7 @@ for r = -Landscape.RINGS - 1, Landscape.RINGS do
 	table.insert(grid, `[{r1(ax)},{r1(ay)},{r1(bx)},{r1(by)}]`)
 end
 
--- Meridian: each building's footprint (four corners, its height, its colour), the parks, the
+-- Velora: each building's footprint (four corners, its height, its colour), the parks, the
 -- Raceway's arena (the blocks it takes, as one box) and the harbour's basin.
 local function quad(u0: number, v0: number, u1: number, v1: number): string
 	local pts = {}
@@ -267,7 +267,7 @@ local basinQ = quad(basin.u0, basin.v0, basin.u1, basin.v1)
 local ox, oy = pix(Metro.toWorld(0, 0))
 local ux, uy = pix(Metro.toWorld(100, 0))
 local vx, vy = pix(Metro.toWorld(0, 100))
--- The highway from Downtown Highvale's corner out to Meridian (drawn as the Warp map always has).
+-- The highway from Downtown Highvale's corner out to Velora (drawn as the Warp map always has).
 local hwy = {}
 do
 	local lines = Landscape.CITY_LINES

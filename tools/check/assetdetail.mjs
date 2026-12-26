@@ -1,4 +1,4 @@
-// Asset detail check: holds every place tools/check/areadump.luau builds (and Meridian, Highvale
+// Asset detail check: holds every place tools/check/areadump.luau builds (and Velora, Highvale
 // and the furnished rooms from tools/check/citydump.luau) to the detail of the game's best
 // models, so no prop ships as a placeholder shape (Kegan's rule: "new models must match the detail
 // level of popular Roblox games and of the existing game models, not simple placeholder shapes").

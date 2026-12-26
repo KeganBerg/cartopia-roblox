@@ -5,7 +5,7 @@ import { Surface, bodyRing, box, disc, flatWell, frame, glassRing, greenhouse, i
 import { SIDES, rbox, beam, lampPod, wellX, type V3 } from './kit'
 
 // Skeleton Key: the City Key's prize (Roblox only), an old-money coupe that opens any door in
-// Meridian. A long brass-bodied hood with riveted bands, a keyhole grille in a chrome surround,
+// Velora. A long brass-bodied hood with riveted bands, a keyhole grille in a chrome surround,
 // a key's bow for a hood ornament, round lamps in chrome buckets, a short tight cabin and a
 // tail cut like a key's teeth, with lock-plate tail lamps. Our own drawing; the name is invented.
 

@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for the secret sewer under Meridian (shared/Sewer, shared/RatJoe) and its Side Quest
+-- Tests for the secret sewer under Velora (shared/Sewer, shared/RatJoe) and its Side Quest
 -- "Down the Drain" (shared/SideQuests): the maze joins up, the valves and ladders sit at dead ends,
 -- the manholes are on sidewalks, the quest's spots only count at the right height, and the boss
 -- gets harder as Kegan picked.

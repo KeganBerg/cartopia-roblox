@@ -1,5 +1,5 @@
 --!nocheck
--- Room between Meridian City's cars (Kegan, 2026-12-15: "car clipping"): runs the city's traffic
+-- Room between Velora City's cars (Kegan, 2026-12-15: "car clipping"): runs the city's traffic
 -- (client/WorldLife) round a camera for a while, with the emergency vehicles called out often and
 -- a wreck called in now and then (police and fire engine pulling in to the kerb), and checks every
 -- frame that no moving car's footprint overlaps a car parked at the kerb (shared/Metro's "car"

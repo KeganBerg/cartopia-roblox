@@ -1,5 +1,5 @@
 --!nocheck
--- The Cartopia Raceway: its layout (shared/Raceway), its arena in downtown Meridian (shared/Metro)
+-- The Cartopia Raceway: its layout (shared/Raceway), its arena in downtown Velora (shared/Metro)
 -- and the free-lap timing (server/Raceway).
 return function(test)
 	local R = require("../src/shared/Raceway")
@@ -19,7 +19,7 @@ return function(test)
 		end
 	end)
 
-	test("raceway: it stands in a walled arena on Meridian's blocks by the main avenue", function()
+	test("raceway: it stands in a walled arena on Velora's blocks by the main avenue", function()
 		local C, A = R.CITY, R.ARENA
 		-- The arena agrees with the city's grid, street middle to street middle.
 		assert(Metro.U_LINES[C.I0] == A.u0 and Metro.U_LINES[C.I1 + 1] == A.u1, "u matches Metro's streets")

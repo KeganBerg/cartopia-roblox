@@ -1,5 +1,5 @@
 --!nocheck
--- The Meridian Reserve heist in 3D (client/ReserveHeist): the guards on their rounds with their sight
+-- The Velora Reserve heist in 3D (client/ReserveHeist): the guards on their rounds with their sight
 -- cones, the sweeping cameras, the roll-up door up, the vault door swung open and the sirens, over
 -- the Reserve itself (build/areas/reserve.json, from tools/check/assetfit.mjs), `T` seconds into a
 -- heist. STATE=quiet (default: hacked, vault shut, cameras watching), looped, open, alarm.

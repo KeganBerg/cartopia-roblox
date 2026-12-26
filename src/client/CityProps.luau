@@ -1,5 +1,5 @@
 --!strict
--- Meridian City's and Downtown Highvale's street life that stands still: the game's own models along its sidewalks and in
+-- Velora City's and Downtown Highvale's street life that stands still: the game's own models along its sidewalks and in
 -- its parks (shared/Metro.props): parked cars (the real traffic cars, painted), the towns' trees and
 -- pines, street lamps, hydrants, bins, bike racks, news boxes, planters and parking meters. Built on
 -- this player's client only near them (trees from further off than the small things), nearest

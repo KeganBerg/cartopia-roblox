@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for shared/Roadworks: some of Meridian's parking bays are closed for street works, never
+-- Tests for shared/Roadworks: some of Velora's parking bays are closed for street works, never
 -- with a car in them, never offered to a player's car (Metro.emptyBay), and each has its barriers,
 -- its digger and two workers in hi-vis.
 
@@ -32,7 +32,7 @@ return function(test)
 			assert(n <= 1, `a block with {n} roadworks`)
 			closed += n
 		end
-		assert(closed >= 10, `only {closed} roadworks in Meridian`)
+		assert(closed >= 10, `only {closed} roadworks in Velora`)
 	end)
 
 	test("roadworks: barriers, a digger, a sign and two workers, all inside the bay", function()

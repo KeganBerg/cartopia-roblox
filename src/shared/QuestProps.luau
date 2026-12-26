@@ -1082,7 +1082,7 @@ local function build(season: string?): { Group }
 		local _ = s3
 	end
 
-	-- ---- Meridian City's everyday quests (shared/CityQuests). A group at a stand faces out of
+	-- ---- Velora City's everyday quests (shared/CityQuests). A group at a stand faces out of
 	-- the shop toward the street (+v); its people stand on the sidewalk.
 	local function at(id: string, quest: string, st: any, lo: number, hi: number, turn: number?): Group
 		return group(id, quest, st.x, st.y, st.z, st.yaw + (turn or 0), lo, hi)
@@ -1358,7 +1358,7 @@ local function build(season: string?): { Group }
 			local a = k / 8 * math.pi * 2
 			add(M, "Ray", "Block", -9 + math.cos(a) * 4.2, 9 + math.sin(a) * 4.2, f + 0.08, 0.6, 2, 0.08, "#ffb300", { rz = a - HALF_PI, lod = "fine" })
 		end
-		add(M, "Words", "Block", 4, 9.5, f + 0.12, 18, 4, 0.08, "#ffffff", { t = 1, ry = math.pi, text = "MERIDIAN", tc = "#1b1b1b", ts = "#ffffff", font = "PermanentMarker", pad = 0.04 })
+		add(M, "Words", "Block", 4, 9.5, f + 0.12, 18, 4, 0.08, "#ffffff", { t = 1, ry = math.pi, text = "VELORA", tc = "#1b1b1b", ts = "#ffffff", font = "PermanentMarker", pad = 0.04 })
 		for k = 0, 5 do
 			add(M, "Splat", "Ball", -12 + k * 5, 0.9 + (k % 3) * 0.4, f + 0.1, 1.2, 1.1, 0.1, cols[k % 4 + 1], { s = "Egg", lod = "fine" })
 		end
@@ -1853,7 +1853,7 @@ local function build(season: string?): { Group }
 
 	-- 19. The Midnight Run (shared/MidnightRun): the timing board, dark till its three fuses are
 	-- back (each where its note says), then lit; the start gantry, the tunnel gate and the finish
-	-- arch over the Old Meridian Road, their lamps red at the start once the board's lit and green
+	-- arch over the Old Velora Road, their lamps red at the start once the board's lit and green
 	-- along the run.
 	do
 		local q = byId.midnight

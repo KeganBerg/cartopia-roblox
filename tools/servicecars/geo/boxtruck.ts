@@ -4,7 +4,7 @@ import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { body, cabin, rr } from '../rollCars/kit'
 import { SIDES, band, box, bumper, endBand, grab, grille, handle, lamp, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
 
-// Meridian Freight box truck: the delivery truck that runs goods from the freight yard to the
+// Velora Freight box truck: the delivery truck that runs goods from the freight yard to the
 // city's shops. A bonneted cab with a raked windscreen, then a tall white box with an orange band
 // and an arrow mark down each side, rub rails, amber side markers, and at the back a roll-up door
 // with its slats, handle and a pull strap, tail lamps and a step bumper.

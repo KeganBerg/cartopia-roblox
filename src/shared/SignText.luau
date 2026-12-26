@@ -4,7 +4,7 @@
 -- Roblox centres a line of text by its line box: the font's ascent over its baseline plus its
 -- descent under it (hhea). Signs are written in capitals, which only fill from the baseline up to
 -- the cap height, so in a font with a deep descent the letters ride high. Luckiest Guy (the
--- game's sign font) puts its capitals 15% of the line above the middle: on Meridian's street-name
+-- game's sign font) puts its capitals 15% of the line above the middle: on Velora's street-name
 -- blades the names hugged the top edge (Kegan, 2026-12-18: "Words on signs on streets always need
 -- to be center").
 --

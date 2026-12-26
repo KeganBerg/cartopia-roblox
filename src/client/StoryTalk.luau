@@ -1,5 +1,5 @@
 --!strict
--- The story's talk card (shared/Story "Meridian Nights"): who's talking (their face, drawn live
+-- The story's talk card (shared/Story "Velora Nights"): who's talking (their face, drawn live
 -- from their figure, on their colour), their name and one short line, and NEXT. It sits in the
 -- top-centre stack ("StoryTalk", client/RacewayHud.layout) like a Side Quest's banner, so it never
 -- covers the drive buttons or another card. Lines go on by themselves after a few seconds too, so
