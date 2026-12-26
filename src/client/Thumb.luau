@@ -32,6 +32,7 @@ local function fill(vp: ViewportFrame, src: Instance, paint: Color3?, theme: any
 				d.Color = paint
 			end
 		end
+		Paint.coatStock(m)
 	end
 	CityTint.apply(m, theme)
 	m.Parent = vp

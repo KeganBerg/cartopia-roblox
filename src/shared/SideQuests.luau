@@ -149,6 +149,17 @@ local IslandTemple = (
 		else (require :: any)("./IslandTemple")
 ) :: any
 
+local Sandglass = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sandglass"))
+		else (require :: any)("./Sandglass")
+) :: any
+local SandglassCity = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SandglassCity"))
+		else (require :: any)("./SandglassCity")
+) :: any
+
 local Mansion = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mansion"))
@@ -1586,6 +1597,34 @@ local function build(): { Quest }
 			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
 		})
 	end
+	-- Secret: Sandglass City under the desert's Dune Sea (shared/Sandglass, shared/SandglassCity,
+	-- server and client Sandglass). Dusty Mae's rumour, five sun-glass shards round the desert, the
+	-- sun dial at sunset, the gate a sandstorm uncovers, then the city's rooms and the run out.
+	-- Kegan's approved prize (2026-12-25).
+	do
+		local S, City = Sandglass, SandglassCity
+		local function step(sp: any, reach: number, needs: string?, text: string): Step
+			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y - 5, sp.y + 9 }, reach = reach, needs = if needs then S.key(needs) else nil, hidden = if needs then true else nil, text = text }
+		end
+		table.insert(quests, {
+			id = S.QUEST,
+			name = S.NAME,
+			secret = true,
+			steps = {
+				step(S.MAE, 12, nil, "Dusty Mae whispers: \"A whole city sank under the Dune Sea in one night. Five shards of sun-glass open the way. I marked them all on my map... it's yours now.\""),
+				step(S.DIAL, 14, "shards", "All five shards, and they're humming! Set them in the great sun dial in Hoodoo Valley when the sun goes down."),
+				step(S.DIAL, 14, "dial", "A beam of light points out across the Dune Sea! The city's gate lies at its end, but the dunes only uncover it in a sandstorm."),
+				step(City.START.street, 16, "gate", "Sandglass City! Three stone signs are carved in its walls. Remember them, and get across the Hall of Falling Sand."),
+				step(City.HALL_END, 14, "hall", "Across! The Mirror Court's sunbeam must come down all four floors to open the inner gate."),
+				step(City.COURT_SWITCH, 40, "court", "The inner gate sinks away. Turn the Ring Gallery's three great rings to the signs carved in the city."),
+				step(City.RING_SPOT, 26, "rings", "The rings lock and a stair slides out. The Hourglass Vault is open!"),
+				step(City.OUT, 14, "out", "Out, with the city sinking behind you! The Dune Wraith, the vault's gold and the Sand Veil aura are yours, Keeper of the Sands!"),
+			},
+			finish = "Secret Side Quest found!",
+			title = S.TITLE,
+			prize = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500 },
+		})
+	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
 	-- Mansion). Mortimer at the chained gates, the bent bar by the graveyard, Little Rose's grave,
 	-- the crypt's candles, the front door at midnight, then the house's nine rooms in order, the
@@ -1702,6 +1741,8 @@ SideQuests.LOOKS = {
 	losthiker = { skin = "#c68642", shirt = "#cbb888", pants = "#4d5a3a", top = "jacket", coat = "#8a7a4c", hair = "ponytail", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#a98a58", hold = "map", pose = "wave" },
 	deserthiker = { skin = "#ffdbac", shirt = "#26a69a", pants = "#5d4e37", top = "hoodie", coat = "#ef6c00", hair = "curly", hairColour = "#6d4c41", hat = "beanie", hatColour = "#fdd835", hold = "flashlight", pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
+	-- Dusty Mae, the old prospector at the Rusty Spur (Sandglass City's first clue).
+	mae = { skin = "#c98f66", shirt = "#b5643c", pants = "#5a4a3a", top = "jacket", coat = "#8a6a44", hair = "bun", hairColour = "#dcd6cc", hat = "cowboy", hatColour = "#6d4c30", hold = "map", pose = "hold" },
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },

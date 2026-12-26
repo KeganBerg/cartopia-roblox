@@ -147,6 +147,7 @@ ExplorerBook.PAGES = {
 	place("snowcatdepot", "Snowcat Depot", "🚜", "On the lake road, just before the ice"),
 	place("hollowmere", "Hollowmere Lodge", "🏨", "At the end of the Lodge Road, above the village"),
 	place("steamvale", "Steamvale Hot Springs", "♨️", "Off the first hairpin of Whitepine Pass"),
+	place("eagleleap", "Eagle Leap", "🦅", "Follow the blue flags up from the Steamvale Road"),
 	place("oldline", "The Old Cable Line", "🚡", "Follow the red flags up from Hollowmere Lodge"),
 	place("rescuehut", "Rescue Hut 7", "🚑", "Follow the orange flags up from Lake Glassmere"),
 	place("halfway", "Halfway Station", "🚠", "Ride the Halfway Chair up from Alpenglow Village"),
@@ -209,6 +210,7 @@ ExplorerBook.PAGES = {
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
 	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),
+	secret("sandglass", "Sandglass City", "⏳", "A prospector at the Rusty Spur talks of a city that sank in a single night"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),

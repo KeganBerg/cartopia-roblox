@@ -18,11 +18,12 @@ local Trap = (if env.game
 	else (require :: any)("../shared/DesertSpeed")) :: any
 local Stunts = (if env.game then require(env.script.Parent.Stunts) else (require :: any)("./Stunts")) :: any
 
+local WeeklyBoard = (if env.game then require(env.script.Parent.WeeklyBoard) else (require :: any)("./WeeklyBoard")) :: any
+
 local Server = {}
 Server.__index = Server
 
 Server.ROWS = 8 -- on the board
-local EVERY = 45 -- seconds between looks at the week's list
 local KEEP = 4 -- seconds a pass the server saw waits for the driver's reading
 
 -- backend, clock, week: as server/Stunts.new.
@@ -87,44 +88,6 @@ end
 
 -- ---- Roblox -------------------------------------------------------------------------------------
 
--- The title over the player's head (shared/HeadTitles "SpeedTitle") while it's theirs.
-local function showTitle(player: Player, on: boolean)
-	player:SetAttribute("SpeedTitle", if on then Trap.TITLE else nil)
-	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	local gui = head:FindFirstChild("SpeedTitle") :: BillboardGui?
-	if not on then
-		if gui then
-			gui:Destroy()
-		end
-		return
-	end
-	if not gui then
-		local g = Instance.new("BillboardGui")
-		g.Name = "SpeedTitle"
-		-- (Size, height and distance: HeadTitles.stack below.)
-		g.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.Text = `💨 {string.upper(Trap.TITLE)}`
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.LuckiestGuy
-		label.TextScaled = true
-		label.TextColor3 = Color3.fromHex("#8fe9ff")
-		label.TextStrokeColor3 = Color3.fromHex("#0b2c4a")
-		label.TextStrokeTransparency = 0
-		label.Parent = g
-		g.Parent = head
-	end
-	pcall(function()
-		(require(game:GetService("ReplicatedStorage").Shared:WaitForChild("HeadTitles")) :: any).stack(head)
-	end)
-end
-
 function Server.start(remotes: Instance, backend: any, week: () -> string): any
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
@@ -141,23 +104,16 @@ function Server.start(remotes: Instance, backend: any, week: () -> string): any
 	board.Parent = ReplicatedStorage
 
 	-- The board, and who has the title, from the week's list.
-	local function refresh()
-		local rows = {}
-		for i, r in self.stunts:top() do
-			if i <= Server.ROWS then
-				table.insert(rows, { name = r.name, score = r.points })
-			end
-		end
-		board.Value = HttpService:JSONEncode(rows)
-		for _, player in Players:GetPlayers() do
-			local on = self:legend(player.UserId)
-			if on ~= (player:GetAttribute("SpeedTitle") ~= nil) then
-				showTitle(player, on)
-			end
-			-- (A new week starts everyone's best over.)
-			player:SetAttribute("SpeedBest", self.stunts:best(player.UserId))
-		end
-	end
+	local refresh = WeeklyBoard.start(self, board, {
+		attr = "SpeedTitle",
+		best = "SpeedBest",
+		title = Trap.TITLE,
+		icon = "💨",
+		color = "#8fe9ff",
+		stroke = "#0b2c4a",
+		rows = Server.ROWS,
+		label = "Speed Trap",
+	})
 
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
@@ -200,30 +156,9 @@ function Server.start(remotes: Instance, backend: any, week: () -> string): any
 		end
 	end)
 
-	local function welcome(player: Player)
-		player.CharacterAdded:Connect(function()
-			-- (A new head: the title goes back on it.)
-			if player:GetAttribute("SpeedTitle") then
-				task.defer(showTitle, player, true)
-			end
-		end)
-	end
-	Players.PlayerAdded:Connect(welcome)
-	for _, player in Players:GetPlayers() do
-		welcome(player)
-	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		last[player.UserId] = nil
 		self:leave(player.UserId)
-	end)
-	task.spawn(function()
-		while true do
-			local ok, err = pcall(refresh)
-			if not ok then
-				warn("Speed Trap board:", err)
-			end
-			task.wait(EVERY)
-		end
 	end)
 	return self
 end

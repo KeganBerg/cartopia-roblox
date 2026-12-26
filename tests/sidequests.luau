@@ -8,7 +8,7 @@ local Landscape = require("../src/shared/Landscape")
 local Downtown = require("../src/shared/Downtown")
 
 return function(test)
-	test("side quests: twenty-four with givers, twenty-one secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb, the Skyframe, Hollow Pines Funland, Shipwreck Cove, the Midnight Museum, the Phantom of the Highway, Bunker 9, the Keeper's Pipes, the Midnight Run, the Temple of the Sun and Grimsworth Manor), each with a title or prize", function()
+	test("side quests: twenty-four with givers, twenty-two secret (four the Catacombs' levels, the Rooftop Run, the Sky Climb, the Skyframe, Hollow Pines Funland, Shipwreck Cove, the Midnight Museum, the Phantom of the Highway, Bunker 9, the Keeper's Pipes, the Midnight Run, the Temple of the Sun, Sandglass City and Grimsworth Manor), each with a title or prize", function()
 		local side, secret, ids = 0, 0, {}
 		for _, q in Quests.LIST do
 			assert(not ids[q.id], `two quests called {q.id}`)
@@ -26,10 +26,10 @@ return function(test)
 				assert(q.giver, `{q.id}: no giver`)
 			end
 			-- (The Rooftop Run's and the Sky Climb's steps are their checkpoints: tests/skyrun.)
-			local most = if q.id == "sewer" then 7 elseif q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 elseif q.id == "icecave" then 6 elseif q.id == "fares" then 5 elseif q.id == "crates" then 10 elseif q.id == "hikers" then 5 elseif q.id == "museum" then 13 elseif q.id == "phantom" then 9 elseif q.id == "bunker" then 10 elseif q.id == "gus" then 5 elseif q.id == "midnight" then 8 elseif q.id == "turtles" then 6 elseif q.id == "temple" then 5 elseif q.id == "manor" then 15 else 4
+			local most = if q.id == "sewer" then 7 elseif q.id == "cove" then 5 elseif q.id == "circle" then 10 elseif q.id == "cityKey" then 11 elseif q.id == "lantern" then 9 elseif q.id == "rooftop" or q.id == "skyclimb" then 40 elseif q.id == "skyframe" then 7 elseif q.id == "icecave" then 6 elseif q.id == "fares" then 5 elseif q.id == "crates" then 10 elseif q.id == "hikers" then 5 elseif q.id == "museum" then 13 elseif q.id == "phantom" then 9 elseif q.id == "bunker" then 10 elseif q.id == "gus" then 5 elseif q.id == "midnight" then 8 elseif q.id == "turtles" then 6 elseif q.id == "temple" then 5 elseif q.id == "manor" then 15 elseif q.id == "sandglass" then 8 else 4
 			assert(#q.steps >= 1 and #q.steps <= most, `{q.id}: {#q.steps} steps`)
 		end
-		assert(side == 24 and secret == 21, `{side} side, {secret} secret`)
+		assert(side == 24 and secret == 22, `{side} side, {secret} secret`)
 	end)
 
 	test("side quests: every spot is past the mountains, inside the world, not in a building", function()
@@ -56,7 +56,7 @@ return function(test)
 			-- (The Rooftop Run's and the Sky Climb's: up Meridian's towers and over them, tests/skyrun. The Skyframe's: tests/skyframe and tests/skyframerun. Hollow Pines Funland's: tests/themepark. Shipwreck Cove's: tests/cove. The Midnight Museum's, in Meridian: tests/museum. The Phantom's, on the highway and in Highvale: tests/phantom. Bunker 9's, under Gull Island and on the masts' hills: tests/bunker. The Keeper's Pipes', off the sewer maze: tests/guspipes. The Midnight Run's, along the Old Road and in its tunnel: tests/midnightrun. The Temple of the Sun's, on Mango Key: tests/temple.)
 			-- (Meridian City's everyday quests: tests/cityquests. The cliff camps': tests/campquests.
 			-- Mango Key's: tests/island. The Sundown Badlands': tests/desertquests.)
-			if (q.giver and (q.giver.camp or q.giver.island or q.giver.desert)) or q.id == "sewer" or q.id == "icecave" or q.id == "funland" or q.id == "cove" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" or q.id == "skyframe" or q.id == "museum" or q.id == "phantom" or q.id == "bunker" or q.id == "gus" or q.id == "midnight" or q.id == "temple" or q.id == "manor" or (q.giver and q.giver.city) then
+			if (q.giver and (q.giver.camp or q.giver.island or q.giver.desert)) or q.id == "sewer" or q.id == "icecave" or q.id == "funland" or q.id == "cove" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" or q.id == "skyframe" or q.id == "museum" or q.id == "phantom" or q.id == "bunker" or q.id == "gus" or q.id == "midnight" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or (q.giver and q.giver.city) then
 				continue
 			end
 			if q.giver then

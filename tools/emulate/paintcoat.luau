@@ -171,6 +171,43 @@ if on then
 	end
 end
 
+-- Menu pictures recolour a library car that wears its coat already (client/Thumb).
+local thumbs = 0
+local tok, twhy = pcall(function()
+	local RS = emu.game:GetService("ReplicatedStorage")
+	local Instance = require("@lune/roblox").Instance
+	local lib = RS:FindFirstChild("ModelLibrary") or Instance.new("Folder")
+	lib.Name = "ModelLibrary"
+	lib.Parent = RS
+	local shelf = lib:FindFirstChild("Cars") or Instance.new("Folder")
+	shelf.Name = "Cars"
+	shelf.Parent = lib
+	for _, def in data.CARS do
+		if Builder.has(def.id) then
+			local m = Builder.build(def.id)
+			-- A black car on the shelf, the hardest one to recolour.
+			Builder.paint(m, Color3.fromHex("#161616"))
+			m.Name = def.id
+			m.Parent = shelf
+		end
+	end
+	local Thumb = emu.require(emu.game:GetService("StarterPlayer").StarterPlayerScripts.Client.Thumb)
+	local UDim2 = require("@lune/roblox").UDim2
+	for _, def in data.CARS do
+		if shelf:FindFirstChild(def.id) then
+			for _, hex in { "#fafafa", "#e53935", "#161616" } do
+				local vp = Thumb.new("Cars", def.id, UDim2.new(1, 0, 1, 0), Color3.fromHex(hex))
+				check(vp, `{def.id} picture {hex}`, on, Color3.fromHex(hex))
+				thumbs += 1
+			end
+		end
+	end
+end)
+if not tok then
+	table.insert(bad, "menu pictures: " .. tostring(twhy))
+end
+print(`{thumbs} menu pictures`)
+
 -- Phones draw the pictures larger, and go back.
 local ok, why = pcall(function()
 	local Client = emu.game:GetService("StarterPlayer").StarterPlayerScripts.Client
@@ -197,6 +234,6 @@ print(`coat {if on then "on" else "off"}: {cars} cars, {checked} painted parts c
 for i = 1, math.min(#bad, 20) do
 	print("  " .. bad[i])
 end
-if #bad > 0 or cars == 0 or customs == 0 or stripesSeen == 0 or panelsSeen == 0 or modsSeen == 0 then
+if #bad > 0 or cars == 0 or customs == 0 or thumbs == 0 or stripesSeen == 0 or panelsSeen == 0 or modsSeen == 0 then
 	process.exit(1)
 end

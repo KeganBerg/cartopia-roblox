@@ -31,6 +31,8 @@ DayNight.indoor = nil :: any
 DayNight.tropic = false
 -- In the Sundown Badlands (client/Desert): always summer there too, the same way.
 DayNight.desert = false
+-- A sandstorm where the camera is, 0..1 (client/Sandglass): the air thick with sand.
+DayNight.storm = 0
 -- In Snowcrest Peaks (client/Snowcrest): always winter there, whatever the season on the farms.
 DayNight.snowcrest = false
 local airKept: Atmosphere? = nil
@@ -347,6 +349,17 @@ local function apply(now: number)
 	air.Decay = air0.decay
 	air.Glare = air0.glare
 	air.Haze = air0.haze
+	local storm = DayNight.storm
+	if storm > 0 then
+		-- (Sand everywhere: the sky and everything a stone's throw off go the same dusty tan.)
+		local dust = Color3.fromHex("#d9a765"):Lerp(Color3.fromHex("#4a3526"), night)
+		air.Density += (0.82 - air.Density) * storm
+		air.Offset *= 1 - storm
+		air.Color = air.Color:Lerp(dust, storm)
+		air.Decay = air.Decay:Lerp(dust:Lerp(Color3.fromHex("#8a5a2e"), 0.35), storm)
+		air.Glare *= 1 - storm
+		air.Haze += (9 - air.Haze) * storm
+	end
 end
 
 function DayNight.start()

@@ -378,6 +378,7 @@ local LATE = {
 	"SnowLifts", -- its chairlift, gondola and telescopes
 	"SnowSkiers", -- its skiers and snowboarders, up the lifts and down the runs
 	"SnowLake", -- the ice races' prize car on its plinth
+	"SnowLeap", -- Eagle Leap: flying off its lip, its boards and car lift
 	"HubCircuit", -- the Hub Circuit's trees and crowd
 	"DragwayLife", -- the Dragway's woods, crowd, fans' cars and teams' trucks
 	"CityProps", -- the cities' parked cars, trees, lamps and street furniture
@@ -390,6 +391,7 @@ local LATE = {
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
+	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()

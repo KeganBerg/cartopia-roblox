@@ -81,6 +81,7 @@ local CASES = {
 	far = { 1, 0.05 },
 	warm = { 2, 0.55 },
 	hot = { 4, 1 },
+	car = { 4, 1, false, true }, -- the same from the car
 	both = { 2, 0.3, true }, -- with the nugget counter beside it
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
@@ -110,6 +111,7 @@ for case, at in CASES do
 			local Nuggets = emu.require(client.DesertNuggets)
 			player:SetAttribute("DesertNuggets", "pool,petes")
 			Nuggets._pill(at[3] == true)
+			player:SetAttribute("Driving", if at[4] then true else nil)
 			DesertQuests._card(at[1], at[2])
 			emu.require(client.RacewayHud).layout()
 		end)

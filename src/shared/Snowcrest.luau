@@ -38,6 +38,7 @@ end
 local Landscape = shared("Landscape")
 local SnowRuns = shared("SnowRuns")
 local SnowTrack = shared("SnowTrack")
+local SnowLeap = shared("SnowLeap")
 local Ice = shared("Ice")
 
 local Snow = {}
@@ -67,15 +68,18 @@ Snow.PADS = {
 	oldline = { u = -1155, v = 11082, hu = 34, hv = 30, y = 229, ease = 100 },
 	glassmere = { u = 900, v = 10014, hu = 38, hv = 32, y = 69, ease = 45 },
 	depot = { u = 470, v = 10010, hu = 72, hv = 48, y = Landscape.SNOW_Y, ease = 60 },
+	-- Eagle Leap's car lift, beside its run-out (shared/SnowLeapSite).
+	leap = { u = -1122, v = 10219, hu = 16, hv = 22, y = 84.5, ease = 20 },
 	-- The chairlift's top (Edelweiss Glide starts there) and the gondola's, on Mount Halvard's.
 	halfway = { u = 372, v = 10884, hu = 62, hv = 40, y = 286, ease = 26 },
 	summit = { u = 682, v = 11150, hu = 70, hv = 32, y = 738, ease = 26 },
 } :: { [string]: { [string]: number } }
--- The marked trails up to the two places no road reaches, gentle enough to walk or drive
+-- The marked trails up to the places no road reaches, gentle enough to walk or drive
 -- (shared/SnowPlaces stands their flagged poles): { u, v } points.
 Snow.TRAILS = {
 	hut = { { 850, 9982 }, { 785, 10045 }, { 765, 10090 }, { 850, 10148 }, { 1000, 10157 }, { 1180, 10172 }, { 1270, 10242 }, { 1405, 10335 }, { 1470, 10412 }, { 1505, 10478 }, { 1515, 10570 }, { 1515, 10690 }, { 1492, 10772 } },
 	oldline = { { -604, 10890 }, { -715, 10920 }, { -830, 10876 }, { -925, 10889 }, { -1040, 10970 }, { -1120, 11035 } },
+	leap = { { -1059, 9788 }, { -1068, 9830 }, { -1090, 9920 }, { -1112, 10030 }, { -1124, 10110 }, { -1124, 10184 } },
 } :: { [string]: { { number } } }
 -- The broken cable car's line down from its station (shared/SnowPlaces' pylons and cable).
 Snow.OLD_LINE = { u = -1155, v0 = 10660, v1 = 11082 }
@@ -274,6 +278,11 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 	local td, ty = SnowTrack.near(u, v)
 	if td < SnowTrack.REACH then
 		floor = lerp(ty, floor, smooth(SnowTrack.HALF + 2, SnowTrack.edge(ty - floor), td))
+	end
+	-- Eagle Leap, its in-run, landing hill and run-out.
+	local ed, ey = SnowLeap.near(u, v)
+	if ed then
+		floor = lerp(ey, floor, smooth(1, SnowLeap.edge(ey - floor), ed))
 	end
 	-- Alpenglow Village's pad.
 	local vd = Snow.village(x, z)

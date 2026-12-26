@@ -35,24 +35,35 @@ end
 
 Client.CARD_W, Client.CARD_H = 350, 96
 
+-- (Eagle Leap's cards and boards too, client/SnowLeap: how a score reads, the title and its places.)
+export type Look = { say: (score: number) -> string, title: string, top: number, none: string? }
+local LOOK: Look = {
+	say = function(score: number): string
+		return `{Trap.words(score)} MPH`
+	end,
+	title = Trap.TITLE,
+	top = Trap.TOP,
+}
+
 -- The speed, and a line under it: { text, color }.
-function Client.card(root: Instance, score: number, line: string, color: Color3): Frame
+function Client.card(root: Instance, score: number, line: string, color: Color3, look: Look?): Frame
 	local shadow, face = Ui.shadowed({ Name = "SpeedCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(Client.CARD_W, Client.CARD_H), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
-	Ui.text({ Name = "Speed", Text = `{Trap.words(score)} MPH`, TextSize = 44, TextColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 48), Stroke = 3, Shadow = 4, ZIndex = 21, Parent = face })
+	Ui.text({ Name = "Speed", Text = (look or LOOK).say(score), TextSize = 44, TextColor3 = Ui.WHITE, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 48), Stroke = 3, Shadow = 4, ZIndex = 21, Parent = face })
 	Ui.text({ Name = "Line", Text = line, TextSize = 22, TextColor3 = color, Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 0, 28), Stroke = 2, Shadow = 2, ZIndex = 21, Parent = face })
 	return shadow
 end
 
 -- What the card says under the speed.
-function Client.line(score: number, best: number, beat: boolean, place: number?): (string, Color3)
-	if beat and place and place <= Trap.TOP then
-		return `{PLACE[place]}! {string.upper(Trap.TITLE)}`, placeColor(place)
+function Client.line(score: number, best: number, beat: boolean, place: number?, look: Look?): (string, Color3)
+	local L = look or LOOK
+	if beat and place and place <= L.top then
+		return `{PLACE[place]}! {string.upper(L.title)}`, placeColor(place)
 	elseif beat and place then
 		return `NEW BEST! {place}TH THIS WEEK`, CYAN
 	elseif beat then
 		return "NEW BEST THIS WEEK!", CYAN
 	end
-	return `YOUR BEST: {Trap.words(best)} MPH`, CYAN
+	return `YOUR BEST: {L.say(best)}`, CYAN
 end
 
 local card: Frame? = nil
@@ -76,14 +87,14 @@ local function closeCard()
 	end
 end
 
-local function showCard(score: number, best: number, beat: boolean, place: number?)
+function Client.show(score: number, best: number, beat: boolean, place: number?, look: Look?)
 	closeCard()
 	local root = hudRoot()
 	if not root then
 		return
 	end
-	local line, color = Client.line(score, best, beat, place)
-	local c = Client.card(root, score, line, color)
+	local line, color = Client.line(score, best, beat, place, look)
+	local c = Client.card(root, score, line, color, look)
 	card = c
 	shown += 1
 	local mine = shown
@@ -99,7 +110,7 @@ local function showCard(score: number, best: number, beat: boolean, place: numbe
 			Sfx.notify()
 		end
 	end)
-	if beat and place and place <= Trap.TOP then
+	if beat and place and place <= (look or LOOK).top then
 		pcall(function()
 			(require(script.Parent.Juice) :: any).confetti(nil, { count = 30 })
 		end)
@@ -118,7 +129,8 @@ local PPS = 30 -- pixels a stud
 Client.BOARD_W, Client.BOARD_H = Trap.BOARD.w * PPS, Trap.BOARD.h * PPS
 
 -- The week's rows { name, score }, and this player's own best under them.
-function Client.drawBoard(face: Instance, rows: { any }, best: number)
+function Client.drawBoard(face: Instance, rows: { any }, best: number, look: Look?)
+	local L = look or LOOK
 	face:ClearAllChildren()
 	for i = 1, ROWS do
 		local r = rows[i]
@@ -138,17 +150,17 @@ function Client.drawBoard(face: Instance, rows: { any }, best: number)
 			Parent = bar,
 		})
 		if r then
-			Ui.text({ Text = `{Trap.words(r.score)} MPH`, TextSize = 29, TextColor3 = c, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 2.5, Position = UDim2.new(1, -226, 0, 0), Size = UDim2.new(0, 210, 1, 0), Parent = bar })
+			Ui.text({ Text = L.say(r.score), TextSize = 29, TextColor3 = c, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 2.5, Position = UDim2.new(1, -226, 0, 0), Size = UDim2.new(0, 210, 1, 0), Parent = bar })
 		end
 	end
 	local mine = Ui.new("Frame", { Name = "Mine", Position = UDim2.fromOffset(18, 380), Size = UDim2.new(1, -36, 0, 54), BackgroundColor3 = Color3.fromHex("#1f63d6"), Parent = face }, { Ui.corner(12) })
 	Ui.text({ Text = "YOUR BEST", TextSize = 34, TextColor3 = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Left, Stroke = 3, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
-	Ui.text({ Text = if best > 0 then `{Trap.words(best)} MPH` else "NO RUN YET", TextSize = 34, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 3, Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
-	Ui.text({ Name = "Prize", Text = `TOP {Trap.TOP} WEAR THE TITLE "{string.upper(Trap.TITLE)}"`, TextSize = 28, TextColor3 = CYAN, Stroke = 2.5, Position = UDim2.fromOffset(18, 446), Size = UDim2.new(1, -36, 0, 48), Parent = face })
+	Ui.text({ Text = if best > 0 then L.say(best) else L.none or "NO RUN YET", TextSize = 34, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 3, Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
+	Ui.text({ Name = "Prize", Text = `TOP {L.top} WEAR THE TITLE "{string.upper(L.title)}"`, TextSize = 28, TextColor3 = CYAN, Stroke = 2.5, Position = UDim2.fromOffset(18, 446), Size = UDim2.new(1, -36, 0, 48), Parent = face })
 end
 
 -- A see-through sheet in front of a built panel, to write on.
-local function sheet(name: string, cf: CFrame, w: number, h: number, far: number): (SurfaceGui, Frame)
+function Client.sheet(name: string, cf: CFrame, w: number, h: number, far: number): (SurfaceGui, Frame)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -199,7 +211,7 @@ function Client.start()
 
 		-- The board.
 		local bx, by, bz, yaw = Trap.board()
-		local _, face = sheet("SpeedTrapBoardFace", CFrame.new(bx, by, bz) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, -0.12), Trap.BOARD.w, Trap.BOARD.h, 420)
+		local _, face = Client.sheet("SpeedTrapBoardFace", CFrame.new(bx, by, bz) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, -0.12), Trap.BOARD.w, Trap.BOARD.h, 420)
 		local function drawBoard()
 			local ok, rows = pcall(function()
 				return HttpService:JSONDecode(value.Value)
@@ -215,7 +227,7 @@ function Client.start()
 		local sx, sy, sz = Trap.screen()
 		local labels: { { TextLabel } } = {}
 		for _, turn in { 0, math.pi } do
-			local _, f = sheet("SpeedTrapScreen", CFrame.new(sx, sy, sz) * CFrame.Angles(0, Trap.YAW + turn, 0) * CFrame.new(0, 0, -0.9), Trap.SCREEN.w, Trap.SCREEN.h, 700)
+			local _, f = Client.sheet("SpeedTrapScreen", CFrame.new(sx, sy, sz) * CFrame.Angles(0, Trap.YAW + turn, 0) * CFrame.new(0, 0, -0.9), Trap.SCREEN.w, Trap.SCREEN.h, 700)
 			local a, b = Client.drawScreen(f)
 			table.insert(labels, { a, b })
 		end
@@ -287,7 +299,7 @@ function Client.start()
 		end)
 		remote.OnClientEvent:Connect(function(score: any, best: any, beat: any, place: any)
 			if type(score) == "number" and type(best) == "number" then
-				showCard(score, best, beat == true, if type(place) == "number" then place else nil)
+				Client.show(score, best, beat == true, if type(place) == "number" then place else nil)
 			end
 		end)
 	end)

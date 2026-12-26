@@ -1,176 +1,167 @@
--- Scratch: the step-4 Studio check. In the CLIENT: workspace:SetAttribute("Check", "<step>");
--- each prints CHECK lines and holds a camera shot. "off" gives the camera back.
+-- Scratch: the Sandglass City Studio check. In the CLIENT: workspace:SetAttribute("Check", "<step>")
 local RS = game:GetService("ReplicatedStorage")
 local Run = game:GetService("RunService")
 local me = game:GetService("Players").LocalPlayer
 local ops = RS:WaitForChild("CheckOps")
-local clock = require(RS.Shared.Game.clock)
-local DQ = require(RS.Shared.DesertQuests)
-local DN = require(RS.Shared.DesertNuggets)
-local shot = nil
+local Sand = require(RS.Shared.Sandglass)
+local City = require(RS.Shared.SandglassCity)
+local shot, chase = nil, nil
+local fails, clock0 = 0, 0
+local function root() local c = me.Character return c and c:FindFirstChild("HumanoidRootPart") end
 Run:BindToRenderStep("CheckCam", 9000, function()
-	if shot then
-		local cam = workspace.CurrentCamera
-		cam.CFrame, cam.Focus, cam.FieldOfView = shot, shot * CFrame.new(0, 0, -20), 55
+	local cam = workspace.CurrentCamera
+	if chase and root() then
+		local p = root().Position
+		local cf = CFrame.lookAt(p - chase * 15 + Vector3.new(0, 7, 0), p + chase * 8 + Vector3.new(0, 1, 0))
+		cam.CFrame, cam.Focus, cam.FieldOfView = cf, CFrame.new(p), 70
+	elseif shot then
+		cam.CFrame, cam.Focus, cam.FieldOfView = shot, shot * CFrame.new(0, 0, -20), 60
 	end
 end)
-local function look(x, y, z, dx, dy, dz) shot = CFrame.lookAt(Vector3.new(x + dx, y + dy, z + dz), Vector3.new(x, y + 2.5, z)) end
-local function root() local c = me.Character return c and c:FindFirstChild("HumanoidRootPart") end
-local function go(x, y, z, wait)
-	local r = root()
-	r.AssemblyLinearVelocity = Vector3.zero
-	me.Character:PivotTo(CFrame.new(x, y + 4, z))
-	task.wait(wait or 2)
-end
 local function say(...) print("CHECK", ...) end
-local function state(n) say(n, "quests=", me:GetAttribute("SideQuests"), "leg=", me:GetAttribute("QuestLeg"), "note=", me:GetAttribute("SideQuestNote")) end
-local F, W, H = DQ.fossils(), DQ.water(), DQ.hiker()
-local steps = {}
-function steps.flint() -- Dr. Flint starts the dig
-	local g = F.giver
-	go(g.x + 5, g.y, g.z, 4)
-	look(g.x, g.y, g.z, 14, 6, 10)
-	state("flint")
+local function look(p, d) chase = nil shot = CFrame.lookAt(p + d, p) end
+local function go(p, wait)
+	chase = nil
+	root().AssemblyLinearVelocity = Vector3.zero
+	me.Character:PivotTo(CFrame.new(p.x or p.X, (p.y or p.Y) + 4, p.z or p.Z))
+	task.wait(wait or 3)
 end
-function steps.finder() -- near bone 1: the finder card (camera free for the HUD)
-	shot = nil
-	local b = F.bones[1]
-	go(b.x + 45, b.y, b.z, 3)
-	local r = me.PlayerGui.Cartopia.Root:FindFirstChild("BoneFinder", true)
-	say("finder card", r and r.Visible, r and r.AbsolutePosition, r and r.AbsoluteSize)
-end
-function steps.dig() -- digs all four by the real prompt under the game's own camera, then home
-	shot = nil
-	while true do
-		local k = tonumber(string.match(me:GetAttribute("SideQuests") or "", "fossils=(%d+)") or "") or 0
-		local b = F.bones[k]
-		if not b then break end
-		if (steps :: any).tries and (steps :: any).tries > 8 then break end
-		;(steps :: any).tries = ((steps :: any).tries or 0) + 1
-		go(b.x + 4, b.y, b.z, 4)
-		local cam = workspace.CurrentCamera
-		cam.CFrame = CFrame.lookAt(Vector3.new(b.x + 16, b.y + 10, b.z), Vector3.new(b.x, b.y, b.z))
-		task.wait(1)
-		local p = workspace:FindFirstChild("LostBone")
-		local prompt = p and p:FindFirstChildOfClass("ProximityPrompt")
-		local r = root()
-		local _, on = cam:WorldToViewportPoint(Vector3.new(b.x, b.y + 2, b.z))
-		say("bone", k, "prompt", prompt ~= nil, "at bone", p and (p.Position - Vector3.new(b.x, b.y + 2, b.z)).Magnitude < 1, "me off by", (r.Position - Vector3.new(b.x, b.y, b.z)), "on screen", on)
-		if prompt then
-			local c = prompt.Triggered:Connect(function() say("triggered", k) end)
-			prompt:InputHoldBegin()
-			task.wait(1.8)
-			prompt:InputHoldEnd()
-			c:Disconnect()
-		end
-		task.wait(2.5)
-		state("after " .. k)
-	end
-	local g = F.giver
-	go(g.x + 5, g.y, g.z, 4)
-	local x, y, z = DQ.digFrame()
-	look(x, y, z, (g.x - x) * 1.6, 15, (g.z - z) * 1.6)
-	state("bones home")
-end
-function steps.countdown() -- after water: the tracker with its clock
-	shot = nil
-	task.wait(6)
-	for _, d in me.PlayerGui.Cartopia:GetDescendants() do
-		if d:IsA("TextLabel") and d.Visible and string.find(d.Text, "⏱") then say("clock text", d.Text, d.AbsolutePosition, d.AbsoluteSize) end
-	end
-end
-function steps.banner() -- the place title under the cards
-	shot = nil
-	;(require(script.Parent.PlaceBanner)).show("Sundown Badlands", "Red rock, dry wind and a long road", "🌵")
-	task.wait(1.2)
-	local h = me.PlayerGui.PlaceBanner:FindFirstChild("Arrival")
-	say("banner", h and h.AbsolutePosition, h and h.AbsoluteSize, "stack", me.PlayerGui.Cartopia.Root:GetAttribute("StackBottom"))
-end
-function steps.water() -- Bea, the well, back in time
-	local g = W.giver
-	go(g.x + 3, g.y, g.z + 3, 4)
-	state("bea")
-	go(W.well.x, W.well.y, W.well.z, 6)
-	look(W.well.x, W.well.y, W.well.z, 26, 12, 20)
-	state("well (timer should run)")
-end
-function steps.waterback()
-	shot = nil
-	go(W.spur.x, W.spur.y, W.spur.z, 6)
-	state("spur")
-end
-function steps.hiker() -- at night: Reyes, the signal from the rim
-	ops:FireServer("night", true)
-	clock.forceNight(function() return 1 end)
-	local g = H.giver
-	go(g.x + 3, g.y, g.z + 3, 4)
-	state("reyes")
-	local h = H.hiker
-	go(h.x + 150, 40, h.z, 3)
-	shot = CFrame.lookAt(Vector3.new(h.x + 170, 30, h.z + 40), Vector3.new(h.x, 25, h.z))
-	root().Anchored = true
-	say("signal part", workspace:FindFirstChild("HikerSignal") ~= nil, "night", clock.isNight(DateTime.now().UnixTimestampMillis))
-end
-function steps.hikerfound()
-	root().Anchored = false
-	local h = H.hiker
-	look(h.x, h.y, h.z, 12, 6, 9)
-	go(h.x + 5, h.y, h.z, 5)
-	state("hiker found")
-end
-function steps.hikerhome()
-	ops:FireServer("driving", true)
-	go(H.motel.x, H.motel.y, H.motel.z, 5)
-	state("motel")
-	ops:FireServer("driving", nil)
-	look(H.home.x, H.home.y, H.home.z, -14, 7, -10)
-	ops:FireServer("night", false)
-	clock.forceNight(nil)
-end
-function steps.ladder() -- climbs the windmill by walking into its ladder
-	go(W.well.x, W.well.y, W.well.z, 6)
-	local truss
+local function V(p) return Vector3.new(p.x, p.y, p.z) end
+local function front(f, d, up) local c = CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, f.yaw or 0, 0) return (c * CFrame.new(0, up or 2, -(d or 12))).Position end
+local function C(u, y, v) return Vector3.new(City.AT.x + u, City.AT.y + y, City.AT.z + v) end
+local function L() local p = root().Position return City.toLocal(p.X, p.Y, p.Z) end
+local function state(n) local u, y, v = L() say(n, "sand=", me:GetAttribute("Sandglass"), "quests=", me:GetAttribute("SideQuests"), "city", math.floor(u), math.floor(y), math.floor(v)) end
+local function press(action, at)
+	local best, bd = nil, 1e9
 	for _, d in workspace:GetDescendants() do
-		if d:IsA("TrussPart") and (d.Position - Vector3.new(W.well.x, d.Position.Y, W.well.z)).Magnitude < 80 and d.Size.Y > 20 then truss = d end
+		if d:IsA("ProximityPrompt") and d.Enabled and string.find(d.ActionText, action, 1, true) then
+			local dist = (d.Parent.Position - (at or root().Position)).Magnitude
+			if dist < bd then best, bd = d, dist end
+		end
 	end
-	say("truss", truss and truss.Position, truss and truss.Size)
-	if not truss then return end
-	-- (Its outer side: away from the tower's middle.)
-	local n = DN.byId and DN.byId.windmill
-	for _, s in DN.LIST do if s.id == "windmill" then n = s end end
-	local out = Vector3.new(truss.Position.X - n.x, 0, truss.Position.Z - n.z).Unit
-	local at = (truss.CFrame * CFrame.new(0, -truss.Size.Y / 2 + 3, 0)).Position + out * 4
-	go(at.X, at.Y - 3, at.Z, 1)
-	look(truss.Position.X, 12, truss.Position.Z, out.X * 40, 10, out.Z * 40)
+	if not best or bd > 30 then say("NO PROMPT", action, bd) return false end
+	best:InputHoldBegin() task.wait(0.1) best:InputHoldEnd()
+	return true
+end
+local function count() local n = 0 local m = workspace:FindFirstChild("SandglassCity") if m then for _, d in m:GetDescendants() do if d:IsA("BasePart") then n += 1 end end end return n end
+-- Walks (Humanoid:Move) to a point; jump: a jump on the way out. false if it took too long.
+local function walk(to, limit, jumpAt)
 	local hum = me.Character:FindFirstChildOfClass("Humanoid")
-	local top, t0 = 0, os.clock()
-	Run:BindToRenderStep("CheckWalk", 9001, function() hum:Move(-out, false) end)
-	while os.clock() - t0 < 14 do top = math.max(top, root().Position.Y) task.wait(0.1) end
-	Run:UnbindFromRenderStep("CheckWalk")
-	say("ladder top y", top, "now", root().Position, "state", hum:GetState().Name, "nuggets", me:GetAttribute(DN.ATTR))
+	local t0, jumped = os.clock(), false
+	while os.clock() - t0 < (limit or 6) do
+		local d = (to - root().Position) * Vector3.new(1, 0, 1)
+		if d.Magnitude < 1.6 then return true end
+		chase = d.Unit
+		hum:Move(d.Unit, false)
+		if jumpAt and not jumped and (jumpAt - root().Position * Vector3.new(1, 0, 1)).Magnitude < 2.2 then jumped = true hum.Jump = true end
+		Run.RenderStepped:Wait()
+	end
+	return false
 end
-function steps.nuggets() -- all 25, on foot
-	shot = nil
-	for _, n in DN.LIST do go(n.x, n.y, n.z, 1.6) end
-	task.wait(3)
-	local s = me:GetAttribute(DN.ATTR) or ""
-	local c = 0
-	for _ in string.gmatch(s, "[^,]+") do c += 1 end
-	say("nuggets found", c, s)
+local steps = {}
+local function phase(p) ops:FireServer("phase", p) task.wait(1.5) end
+function steps.mae() phase(0.05) go({ x = Sand.MAE.x + 6, y = Sand.MAE.y, z = Sand.MAE.z }, 6) shot = CFrame.lookAt(front(Sand.MAE, -14, 6), V(Sand.MAE) + Vector3.new(0, 3, 0)) state("mae") end
+function steps.map() shot = nil press("Talk", V(Sand.MAE)) end
+for k = 1, 3 do steps["clue" .. k] = function() local c = Sand.clueAt(k) go({ x = front(c, 10).X, y = c.y - 4, z = front(c, 10).Z }, 5) shot = CFrame.lookAt(front(c, 16, 2), V(c)) end end
+function steps.bank() local b = Sand.BANK go(Sand.SAFE, 5) shot = CFrame.lookAt(front(b, 26, 9), V(b) + Vector3.new(0, 7, 0)) end
+function steps.safe() shot = nil go(Sand.SAFE, 3) press("Turn the dials") end
+function steps.safeopen() RS.Cartopia.Sandglass:FireServer("safe", "739") task.wait(0.8) look(V(Sand.SAFE) + Vector3.new(0, 4, 0), front(Sand.BANK, 14, 5) - V(Sand.BANK)) state("safe") end
+function steps.mine() go(Sand.MINE_IN, 5) shot = nil press("Ride") task.wait(4) say("riding", root().Position) end
+function steps.minedeep() go(Sand.CART_STOP, 3) local f = CFrame.new(V(Sand.DEEP)) * CFrame.Angles(0, Sand.DEEP.yaw, 0) shot = CFrame.lookAt((f * CFrame.new(-6, 11, 2)).Position, (f * CFrame.new(2, 2, 45)).Position) state("deep") end
+function steps.levers() for _, k in { 1, 2, 1, 1, 2 } do end
+	-- from 1 to 7: shortest by search
+	local q, seen = { { Sand.WATER_START, {} } }, {}
+	while #q > 0 do local n = table.remove(q, 1) if n[1] == Sand.WATER_MARK then
+		for _, k in n[2] do go(Sand.LEVER_AT[k], 0.7) press("Pull", V(Sand.LEVER_AT[k]) + Vector3.new(0, 3, 0)) task.wait(1.2) end
+		say("pulls", table.concat(n[2], ",")) break end
+		for k = 1, 3 do local to, r = Sand.pull(n[1], k) if r ~= "stuck" and not seen[to] then seen[to] = true local l = table.clone(n[2]) table.insert(l, k) table.insert(q, { to, l }) end end end
+	task.wait(3) state("water") steps.minedeep() end
+function steps.minetake() go(Sand.MINE_SHARD, 2) press("Take the shard") task.wait(2) state("mine") shot = nil go(Sand.CART_BACK, 1) press("Ride back") task.wait(3) state("up") end
+function steps.mesafoot() phase(0.05) go(Sand.MESA_FOOT, 6) local a = V(Sand.CLIMB[1]) local o = (a - V(Sand.CLIMB[#Sand.CLIMB])) * Vector3.new(1, 0, 1) look(a + Vector3.new(0, 20, 0), o.Unit * 90 + Vector3.new(0, 25, 0)) end
+for q = 1, 3 do steps["mesa" .. q] = function() local i = math.floor(#Sand.CLIMB * (q * 2 - 1) / 6) + 1 local a = Sand.CLIMB[i] go(a, 4) local c = CFrame.new(a.x, a.y, a.z) * CFrame.Angles(0, a.yaw, 0) shot = CFrame.lookAt((c * CFrame.new(18, 14, -38)).Position, V(a)) if (shot.Position - V(a)).Magnitude < 1 then shot = nil end say("ledge", i, a.kind, a.yaw) end end
+function steps.mesaclimb() -- walks and jumps every ledge
+	go(Sand.CLIMB[1], 3)
+	for i = 2, #Sand.CLIMB do
+		local a, b = Sand.CLIMB[i - 1], Sand.CLIMB[i]
+		local hum = me.Character:FindFirstChildOfClass("Humanoid")
+		local ok = false
+		for try = 1, 4 do
+			local t0 = os.clock()
+			hum.Jump = true
+			while os.clock() - t0 < 2 do local d = (V(b) - root().Position) * Vector3.new(1, 0, 1) if d.Magnitude < 1.2 then break end chase = d.Unit hum:Move(d.Unit, false) Run.RenderStepped:Wait() end
+			hum:Move(Vector3.zero, false)
+			task.wait(0.25)
+			local up = root().Position.Y - b.y
+			if up > 0 and up < 6 and ((V(b) - root().Position) * Vector3.new(1, 0, 1)).Magnitude < 5 then ok = true break end
+			go(a, 0.4)
+		end
+		if not ok then say("CLIMB STUCK", i, b.kind, "at", root().Position, "want", V(b)) go(b, 0.5) end
+	end
+	chase = nil shot = nil
+	go(Sand.MESA_SHARD, 2) press("Take the shard") task.wait(2) state("mesa")
 end
-function steps.one() -- one nugget close up, not taken, with the counter showing
-	local n = DN.LIST[1]
-	go(n.x + 22, n.y, n.z, 4)
-	look(n.x, n.y - 2, n.z, 7, 4, 7)
-	local r = me.PlayerGui.Cartopia.Root:FindFirstChild("NuggetPill", true)
-	say("counter", r and r.Visible, r and r.AbsolutePosition, r and r.AbsoluteSize)
+function steps.mesatop() go(Sand.MESA_SHARD, 3) look(V(Sand.MESA_SHARD), Vector3.new(16, 9, 16)) end
+function steps.mirage() phase(0) local m = Sand.MIRAGES[1] local far = Sand.MIRAGES[2] go({ x = far.x, y = far.y, z = far.z }, 5) for _, d in workspace:GetChildren() do if d.Name == "Sandglass_mirage" then local p = d:FindFirstChildWhichIsA("BasePart").Position local v = (root().Position - p) * Vector3.new(1, 0, 1) shot = CFrame.lookAt(p + v.Unit * 150 + Vector3.new(0, 14, 0), p + Vector3.new(0, 7, 0)) say("mirage at", p) end end state("mirage") end
+function steps.slot() phase(0.5) local g = Sand.GLYPHS[3] go({ x = front(g, 6).X, y = g.y - 5, z = front(g, 6).Z }, 6) shot = CFrame.lookAt(front(g, 15, 1), V(g)) end
+function steps.song() for k, g in Sand.GLYPHS do local f = front(g, 5) go({ x = f.X, y = g.y - 6, z = f.Z }, 1.5) press("Touch", V(g)) task.wait(0.8) say("glyph", k, me:GetAttribute("Sandglass")) end local g = Sand.GLYPHS[#Sand.GLYPHS] shot = CFrame.lookAt(front(g, 15, 1), V(g)) end
+function steps.dial() ops:FireServer("flag", "salt") ops:FireServer("flag", "shards") phase(0.27) go(Sand.DIAL, 5) state("dial") look(V(Sand.DIAL) + Vector3.new(0, 8, 0), Vector3.new(40, 16, 34)) end
+function steps.dialset() press("Set") task.wait(3) state("dialset") end
+function steps.gate() phase(0.05) ops:FireServer("storm", 1) go({ x = front(Sand.GATE, -20).X, y = Sand.GATE.y, z = front(Sand.GATE, -20).Z }, 13) shot = CFrame.lookAt(front(Sand.GATE, -46, 14), V(Sand.GATE) + Vector3.new(0, 9, 0)) say("storm fps", math.floor(1 / Run.RenderStepped:Wait())) end
+function steps.gatehud() shot = nil end
+function steps.enter() go({ x = front(Sand.GATE, -5).X, y = Sand.GATE.y, z = front(Sand.GATE, -5).Z }, 1) press("Enter") task.wait(5) state("in") say("parts", count()) chase = Vector3.new(0, 0, 1) end
+function steps.street2() local c = City.CARVINGS[1] go(C(c.u * 0.6, 0, c.v), 3) shot = CFrame.lookAt(C(c.u * 0.4, 7, c.v - 6), C(c.u, c.y, c.v)) end
+function steps.hall() go(City.START.hall, 6) chase = Vector3.new(0, 0, 1) say("parts", count()) end
+function steps.hallrun() -- across the sinking stones for real
+	local rows = {}
+	for _, t in City.TILES do rows[t.row] = rows[t.row] or {} table.insert(rows[t.row], t) end
+	local path = nil
+	local function find(r, u, list) if r > #rows then path = list return true end table.sort(rows[r], function(a, b) return math.abs(a.u - u) < math.abs(b.u - u) end)
+		for _, t in rows[r] do if math.abs(t.u - u) < 10 or list.free then local l = table.clone(list) table.insert(l, t) l.free = (r == 5 or r == 9) if find(r + 1, t.u, l) then return true end end end return false end
+	find(1, 0, { free = true })
+	if not path then say("NO WAY ACROSS") return end
+	go(City.START.hall, 2)
+	for _, t in path do local ok = walk(C(t.u, 0, t.v), 3, C(t.u, 0, t.v - 6.4) * Vector3.new(1, 0, 1)) local _, y = L() if not ok or y < -1 then say("fell or late at row", t.row, y) end end
+	walk(V(City.HALL_END), 4) task.wait(1.5) state("hall")
 end
-function steps.off() shot = nil end
+function steps.court() go(C(0, 0, 301), 5) say("parts", count()) shot = CFrame.lookAt(C(3, 8, 299), C(-4, 12, 345)) end
+function steps.courtsolve() local start = City.startStates() for k, m in City.MIRRORS do local u, y, v = City.node(m.floor, m.col, m.row) for _ = 1, (tonumber(string.sub(City.SOLVED, k, k)) - start[k]) % 4 do go(C(u + 3, y - 4.2, v), 0.35) press("Turn", C(u, y - 1, v)) task.wait(0.15) end end task.wait(2) state("court") shot = CFrame.lookAt(C(-30, 22, 312), C(12, 20, 350)) end
+function steps.innergate() go(C(0, 0, 366), 5) shot = CFrame.lookAt(C(0, 8, 352), C(0, 8, 384)) end
+function steps.rings() go(City.START.rings, 5) say("parts", count()) shot = CFrame.lookAt(C(0, 9, 398), C(0, 17, 453)) end
+function steps.ringsolve() local want = City.answer(me.UserId) for k = 1, 3 do local q = City.RING_PEDESTAL[k] go(C(q[1], 0, q[2] - 3), 0.6) for _ = 1, (want[k] - 1) % 8 do press("Turn", C(q[1], 4, q[2])) task.wait(0.25) end end task.wait(5) go(City.START.rings, 1) state("rings") shot = CFrame.lookAt(C(0, 9, 398), C(0, 17, 453)) end
+function steps.ringstair() go(C(0, 0, 432), 1) say("up the stair", walk(C(0, 0, 450), 5)) state("stair") press("Step through") task.wait(5) state("vault") chase = Vector3.new(0, 0, 1) say("parts", count()) end
+function steps.vault() go(City.START.vault, 3) shot = CFrame.lookAt(C(-20, 11, 468), C(4, 12, 520)) end
+function steps.run() -- takes the prize and runs the whole way out
+	shot = nil go(City.PRIZE, 1) go(C(0, 0, 481), 1) press("Take it") task.wait(2.5)
+	local hum = me.Character:FindFirstChildOfClass("Humanoid")
+	local t0 = os.clock()
+	say("walk speed", hum.WalkSpeed, "way", City.PATH_LEN)
+	walk(C(14, 0, 512), 4) walk(C(39, 0, 522), 4)
+	local s, jumps = 0, {}
+	while os.clock() - t0 < 95 and City.PATH_LEN - s > 4 do
+		local u, y, v = L()
+		s = City.along(u, y - 3, v)
+		local a, b, c = City.pointAt(math.min(City.PATH_LEN, s + 6))
+		local d = (C(a, b, c) - root().Position) * Vector3.new(1, 0, 1)
+		chase = if d.Magnitude > 0.1 then d.Unit else chase
+		hum:Move(chase, false)
+		for i, g in City.GAPS do local lead = g.s - g.len / 2 - s if lead < 2 and lead > -1.5 then hum.Jump = true jumps[i] = true end end
+		if math.floor(s / 100) ~= math.floor(((steps :: any).last or 0) / 100) then say("run", math.floor(s), "t", math.floor(os.clock() - t0), "y", math.floor(y)) end
+		;(steps :: any).last = s
+		Run.RenderStepped:Wait()
+	end
+	say("top at", os.clock() - t0) task.wait(3) state("out")
+end
+function steps.after() chase = nil shot = nil task.wait(1) state("after") say("city left", workspace:FindFirstChild("SandglassCity") == nil, "title", me:GetAttribute("Title")) end
+function steps.caught() -- the sand chase from behind: takes the prize, stands in the way out
+	shot = nil go(C(0, 0, 481), 1) press("Take it") task.wait(3) go(C(56, 0, 470), 12) local s = City.along(56, 0, 470) shot = CFrame.lookAt(C(56, 9, 462), C(56, 4, 500)) end
+function steps.high() require(script.Parent.Detail).low = function() return false end say("high detail") end
+function steps.off() shot, chase = nil, nil ops:FireServer("storm", nil) ops:FireServer("phase", nil) end
 workspace:GetAttributeChangedSignal("Check"):Connect(function()
 	local n = workspace:GetAttribute("Check")
-	if steps[n] then
-		local ok, err = pcall(steps[n])
-		say("END", n, ok, err)
-	end
+	local f = steps[n]
+	if not f then return end
+	say("begin", n)
+	local ok, err = pcall(f)
+	say(if ok then "done" else "ERROR", n, err)
 end)
 say("ready")

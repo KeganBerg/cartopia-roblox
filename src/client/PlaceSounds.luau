@@ -62,6 +62,10 @@ local PRESETS = {
 	island = { bed = "islandWaves", music = "islandMusic", calls = { "gull", "steelDrum" } },
 	-- The Sundown Badlands (client/DesertLife): a soft wind over the sand, a far-off hawk.
 	desert = { bed = "desertWind", calls = { "hawk" } },
+	-- Its sandstorms (client/Sandglass), and the city under the Dune Sea (client/SandglassCity): a
+	-- faint wind through old stone, sand trickling, slow glassy music.
+	sandstorm = { bed = "sandstorm", calls = {} },
+	sandglass = { bed = "catacombs", music = "iceCaveMusic", calls = {} },
 	-- Snowcrest Peaks (client/SnowLife): a hush of mountain wind.
 	snowcrest = { bed = "snowWind", calls = {} },
 }

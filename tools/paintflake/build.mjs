@@ -62,10 +62,9 @@ const SETS = {
   d: { cell: 4, chance: 0.5, r0: 0.7, r1: 1.4, tilt: 0.14, metal: [0, 0], baseMetal: 0, base: 0.9, flakeCol: 1.0, bright: [0.25, 1], rough: 0.1, flakeRough: 0.08, seed: 1207, upto: 1 },
 }
 const USE = { CarPaintBlack: 'k', CarPaintDark: 'm', CarPaint: 'e', CarPaintLight: 'd' }
-// Off until a set has passed the Studio check: the variants stay unfinished (Ready false) and cars
-// keep the plain gloss, even with every image id known.
-// (COAT=1 builds it on, for a local Studio check only: never commit what that writes.)
-const COAT_ON = false || process.env.COAT === '1'
+// The switch: false makes the variants unfinished (Ready false) and cars keep the plain gloss, even
+// with every image id known.
+const COAT_ON = true
 
 // A small seeded random (mulberry32), so the pictures (and their upload hashes) never change by
 // themselves.
