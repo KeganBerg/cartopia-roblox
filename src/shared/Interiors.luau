@@ -4499,7 +4499,7 @@ FIT.lodgelobby = function(kit)
 	kit:rod("DeskLampGlow", ra + 5.6, 4.95, D - 7.8, 1.5, 0.3, "#fff1cc", "Neon")
 	kit:spot(ra, D - 5, 0, -1, nil, "staff")
 	-- The key cubbies: pigeonholes with room keys, a letter waiting in a few.
-	kit:box("CubbyBack", ra, 4.9, D - 0.75, 13, 6.4, 0.3, "#3b2718", "Wood")
+	kit:box("CubbyBack", ra, 4.94, D - 0.75, 12.9, 6.3, 0.3, "#3b2718", "Wood")
 	for row = 0, 4 do
 		kit:box("CubbyShelf", ra, 4.9 + row * 1.55, D - 1.2, 13, 0.16, 0.9, "#6b4428", "Wood")
 	end
@@ -4576,11 +4576,11 @@ MORE.lodgelobby = function(kit)
 		local b = D - 4 - (steps - 1 - k) * run - run / 2
 		kit:box("Stair", sa, 0.08, b, 8, (k + 1) * rise, run, "#4a2e1a", "WoodPlanks", true)
 		kit:box("StairNosing", sa, 0.08 + (k + 1) * rise - 0.12, b - run / 2, 8.1, 0.16, 0.16, "#6b4428", "Wood")
-		kit:box("StairRunner", sa, 0.08 + (k + 1) * rise, b, 4, 0.04, run, HOLLOW_RED, "Fabric")
+		kit:box("StairRunner", sa, 0.08 + (k + 1) * rise, b, 4, 0.08, run, HOLLOW_RED, "Fabric")
 		kit:box("StairBaluster", sa + 3.7, 0.08 + (k + 1) * rise, b, 0.22, 2.9, 0.22, "#6b4428", "Wood")
 	end
 	kit:box("StairLanding", sa, 0.08, D - 2.3, 8, landing, 3.4, "#4a2e1a", "WoodPlanks", true)
-	kit:box("StairRunner", sa, 0.08 + landing, D - 2.3, 4, 0.04, 3.4, HOLLOW_RED, "Fabric")
+	kit:box("StairRunner", sa, 0.08 + landing, D - 2.3, 4, 0.08, 3.4, HOLLOW_RED, "Fabric")
 	kit:box("StairBaluster", sa + 3.7, 0.08 + landing, D - 2, 0.22, 2.9, 0.22, "#6b4428", "Wood")
 	kit:box("LandingRail", sa + 3.7, 2.98 + landing, D - 2.3, 0.4, 0.35, 3.4, "#3b2718", "Wood")
 	local slope = math.atan2(rise, run)
@@ -4851,7 +4851,7 @@ FIT.rescuehut = function(kit)
 			local y = 1.4 + lv * 4
 			kit:box("BunkBoard", a, y, b, 3.4, 0.4, 6.8, PINE_WOOD, "WoodPlanks", lv == 0)
 			kit:box("Mattress", a, y + 0.4, b, 3, 0.5, 6.4, "#f3ead6", "Fabric")
-			kit:box("Blanket", a, y + 0.6, b - 1, 3.1, 0.4, 4.4, if (i + lv) % 2 == 0 then "#b3261e" else "#2f4a5a", "Fabric")
+			kit:box("Blanket", a, y + 0.6, b - 1.05, 3.1, 0.4, 4.5, if (i + lv) % 2 == 0 then "#b3261e" else "#2f4a5a", "Fabric")
 			kit:box("BlanketStripe", a, y + 1, b + 0.6, 3.12, 0.04, 0.5, "#f3ead6", "Fabric")
 			kit:box("Pillow", a, y + 0.9, b + 2.4, 2.2, 0.45, 1.2, "#ffffff", "Fabric")
 		end
