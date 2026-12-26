@@ -36,6 +36,7 @@ local function shared(name: string): any
 end
 
 local Landscape = shared("Landscape")
+local SnowRuns = shared("SnowRuns")
 
 local Snow = {}
 
@@ -64,6 +65,9 @@ Snow.PADS = {
 	oldline = { u = -1155, v = 11082, hu = 34, hv = 30, y = 229, ease = 100 },
 	glassmere = { u = 900, v = 10014, hu = 38, hv = 32, y = 69, ease = 45 },
 	depot = { u = 470, v = 10010, hu = 72, hv = 48, y = Landscape.SNOW_Y, ease = 60 },
+	-- The chairlift's top (Edelweiss Glide starts there) and the gondola's, on Mount Halvard's.
+	halfway = { u = 372, v = 10884, hu = 62, hv = 40, y = 286, ease = 60 },
+	summit = { u = 682, v = 11150, hu = 70, hv = 32, y = 738, ease = 44 },
 } :: { [string]: { [string]: number } }
 -- The marked trails up to the two places no road reaches, gentle enough to walk or drive
 -- (shared/SnowPlaces stands their flagged poles): { u, v } points.
@@ -229,7 +233,12 @@ function Snow.halvard(x: number, z: number, u: number, v: number): number
 	-- (A broad skirt, steepening to a sharp summit, aretes down its flanks.)
 	local body = H.h * k ^ 1.55
 	local aretes = 60 * ridge(x / 300, z / 300, 605, 4) * smooth(0.05, 0.5, k) * (1 - smooth(0.8, 1, k))
-	return body + aretes
+	-- (The horn over the summit station: broken ridges climbing to an uneven crest.)
+	local horn = 0
+	if k > 0.7 then
+		horn = 150 * smooth(0.7, 1.02, k) * (0.25 + 0.95 * ridge(x / 150, z / 150, 615, 4))
+	end
+	return body + aretes + horn
 end
 
 -- The valley's floor at (x, z) before the roads level it: the lower valley by the gorge's mouth
@@ -248,6 +257,11 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 	local L = Snow.LAKE
 	if lk > -L.shore then
 		floor = lerp(floor, L.y, smooth(-L.shore, 0.01, lk))
+	end
+	-- The ski runs, groomed into the mountain (the pads below stand over their ends).
+	local rd, rh = SnowRuns.near(u, v)
+	if rd then
+		floor = lerp(rh, floor, smooth(0, math.min(SnowRuns.EASE, 34 + math.abs(rh - floor) * 0.9), rd))
 	end
 	-- Alpenglow Village's pad.
 	local vd = Snow.village(x, z)
@@ -323,6 +337,10 @@ function Snow.material(x: number, z: number, s: { h: number, road: number }, slo
 		return "Ice"
 	end
 	if slope > 1.05 then
+		-- (Mount Halvard keeps its snow in streaks down all but its sheerest rock.)
+		if slope < 2.4 and s.h > 200 and fbm(x / 26, z / 26 + s.h / 90, 616, 3) > 0.42 + slope * 0.05 and Snow.halvard(x, z, u, v) > 40 then
+			return "Snow"
+		end
 		-- Bands of slate in the rock, a little wavy.
 		local band = math.floor((s.h + 14 * fbm(x / 120, z / 120, 612, 2)) / 24) % 3
 		return if band == 0 then "Slate" else "Rock"
