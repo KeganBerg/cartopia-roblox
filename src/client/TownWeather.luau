@@ -933,6 +933,15 @@ function TownWeather.step(now: number, t: number)
 		k.folder.Parent = workspace
 	end
 	local w = TownWeather.now(now)
+	if DayNight.snowcrest then
+		-- Up in Snowcrest Peaks (client/Snowcrest) it's winter whatever the season below: rain
+		-- comes down as snow, and there's always a gentle fall of it.
+		local cold = table.clone(w)
+		cold.snow = math.max(w.snow or 0, w.rain or 0, 0.35)
+		cold.rain = 0
+		cold.wet = 0
+		w = cold
+	end
 	local phase = clock.dayPhase(now)
 	local night = clock.nightAmount(phase)
 	local fx = TownWeather.skyFx(w, phase)

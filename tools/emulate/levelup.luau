@@ -97,6 +97,8 @@ local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
 local store = emu.require(game:GetService("ReplicatedStorage").Shared.Game.store)
 local LevelUp = emu.require(client.Popups.LevelUp)
+-- The flashing-lights warning is answered: until then the pop-up queue holds everything else back.
+emu.require(client.Popups.Kit).launched()
 local from = tonumber(process.env.LEVEL_FROM or "7")
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 }, upright = { 390, 844 } }
 for name, wh in SIZES do

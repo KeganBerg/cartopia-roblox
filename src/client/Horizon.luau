@@ -214,6 +214,7 @@ function Horizon.draw(origin: Vector3, parent: Instance, reach: number?, noLands
 	local landscape = if reach and not noLandscape and Scenery.MODELS[LANDSCAPE] then Builder.build(LANDSCAPE) else nil
 	if landscape then
 		for _, d in landscape:GetChildren() do
+			d:SetAttribute("Landscape", true) -- (revealWhole fades these in the first time)
 			d.Parent = land
 		end
 		landscape:Destroy()
@@ -673,7 +674,9 @@ end
 -- Its plain parts (the meadow apron) show straight away; the far trees keep their own show/hide.
 local REVEAL_WAIT = 15
 local REVEAL_FADE = 0.8
-local function revealWhole(model: Model, fade: boolean)
+-- fade: "all" the first time; "landscape" when only the countryside's copy is new (the rest swaps for
+-- the old copy where it stands); nil for a plain swap. swap takes the old copy away.
+local function revealWhole(model: Model, fade: string?, swap: () -> ())
 	local trees = model:FindFirstChild("FarTrees")
 	local parts: { BasePart } = {}
 	local pending: { [string]: boolean } = {}
@@ -684,7 +687,7 @@ local function revealWhole(model: Model, fade: boolean)
 				if d.MeshId ~= "" then
 					pending[d.MeshId] = true
 				end
-			elseif not fade then
+			elseif fade ~= "all" then
 				-- (Behind the old copy, its plain parts would lie in the very same places and flicker.)
 				table.insert(parts, d)
 			end
@@ -700,7 +703,8 @@ local function revealWhole(model: Model, fade: boolean)
 		end
 		return next(pending) == nil
 	end
-	if check() then
+	if check() and fade ~= "landscape" then
+		swap()
 		return
 	end
 	for _, p in parts do
@@ -720,10 +724,19 @@ local function revealWhole(model: Model, fade: boolean)
 	while not check() and os.clock() < deadline and model.Parent do
 		task.wait(0.3)
 	end
-	if not fade then
+	if fade ~= "all" then
+		local new: { BasePart } = {}
 		for _, p in parts do
-			p.LocalTransparencyModifier = 0
+			if fade == "landscape" and p:GetAttribute("Landscape") then
+				table.insert(new, p)
+			else
+				p.LocalTransparencyModifier = 0
+			end
 		end
+		parts = new
+	end
+	swap()
+	if #parts == 0 then
 		return
 	end
 	local t = 0
@@ -772,18 +785,22 @@ function Horizon.start()
 		local reach = worldReach()
 		local origin: Vector3 = if reach then Vector3.zero else (folder :: Folder):GetAttribute("Origin") :: any
 		local land: Model? = nil
+		local shownLandscape = false
 		local function redraw(noLandscape: boolean?)
 			local was = land
+			local fade = if was == nil then "all" elseif not noLandscape and not shownLandscape then "landscape" else nil
 			local made = Horizon.draw(origin, workspace, reach, noLandscape)
 			if made then
 				made.Name = "Horizon"
 				-- Shown only once its meshes are downloaded (see revealWhole): the first time with a
 				-- soft fade, after that swapped for the old copy, which stays up meanwhile.
-				revealWhole(made, was == nil)
-			end
-			land = made
-			if was then
-				was:Destroy()
+				shownLandscape = shownLandscape or not noLandscape
+				revealWhole(made, fade, function()
+					land = made
+					if was then
+						was:Destroy()
+					end
+				end)
 			end
 		end
 		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder

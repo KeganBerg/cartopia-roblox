@@ -593,8 +593,8 @@ local function yard(out: { Piece }, far: { Piece })
 					put(out, "Hoarding", "Block", at, G + H / 2, mid, 0.5, H, e - s, NAVY, "WoodPlanks", { solid = true })
 				end
 				-- The printed band (the finished tower's name and a skyline), on the street side.
-				local band = if n % 4 == 0 then "MERIDIAN SKYFRAME" elseif n % 4 == 2 then "60 FLOORS OF SKY" else nil
-				local face = if alongA then (if side > 0 then "Back" else "Front") else (if side > 0 then "Left" else "Right")
+				local band = if n % 2 == 0 then "MERIDIAN SKYFRAME" else "60 FLOORS OF SKY"
+				local face = if alongA then (if side > 0 then "Back" else "Front") else (if side > 0 then "Right" else "Left")
 				if alongA then
 					put(out, "HoardBand", "Block", mid, G + H - 1.4, at + side * 0.3, e - s, 2.4, 0.1, YELLOW, "SmoothPlastic", { text = band, textFace = face, tc = NAVY_DARK })
 				else

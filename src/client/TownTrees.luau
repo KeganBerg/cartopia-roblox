@@ -37,8 +37,8 @@ function TownTrees.ready(): boolean
 end
 
 -- This season's look: the parts the season leaves out are dropped, its extras (snow) added.
-local function seasoned(m: Model, name: string)
-	local season = Catalog.SEASON
+local function seasoned(m: Model, name: string, override: string?)
+	local season = override or Catalog.SEASON
 	if not season then
 		return
 	end
@@ -63,6 +63,8 @@ export type Options = {
 	-- An invisible post round its trunk that stops cars and players.
 	solid: boolean?,
 	shadow: boolean?,
+	-- A season of its own instead of this one (Snowcrest Peaks' pines are snowy all year).
+	season: string?,
 }
 
 -- A tree of this kind, scale times the towns' size, its foot (the middle of its trunk on the
@@ -82,7 +84,7 @@ function TownTrees.build(kind: Kind, scale: number, options: Options?): Model?
 		tree:Destroy()
 		return nil
 	end
-	seasoned(tree, name)
+	seasoned(tree, name, o.season)
 	local foot = tree:GetPivot()
 	local parts: { BasePart } = {}
 	for _, d in tree:GetDescendants() do

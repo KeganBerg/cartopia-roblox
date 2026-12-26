@@ -175,6 +175,10 @@ return function(test)
 		local live = { id = "race", phase = "live", heat = { open = true } }
 		assert(string.find(Ev.raceHint(live, GA.x, GA.z, true, false, 0) :: string, "start a race"), "waiting")
 		assert(string.find(Ev.raceHint(live, GA.x, GA.z, false, false, 0) :: string, "Call your car"), "on foot at the grid")
+		local Lab = require("../src/shared/TrackLab")
+		local both = { id = "race", phase = "live", heats = { raceway = { open = true }, hub = { open = true } } }
+		assert(Ev.raceHint(both, Lab.CX, Lab.CZ, true, false, 0) ~= nil, "driving past the Track Lab")
+		assert(Ev.raceHint(both, Lab.CX, Lab.CZ, false, false, 0) == nil, "on foot at the Track Lab")
 		assert(Ev.raceHint(live, 0, 0, true, false, 0) == nil, "not in the hub any more")
 		local _, where = Ev.raceHint(live, GA.x, GA.z, true, false, 0)
 		assert(where and string.find(where, "Raceway") and string.find(where, "Winner"), "says where and what you win")
