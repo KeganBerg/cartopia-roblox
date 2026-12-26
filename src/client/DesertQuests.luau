@@ -77,7 +77,7 @@ local function showCard(k: number, signal: number)
 	local cc = c :: Card
 	Ui.setText(cc.count, `{k - 1} / {#DQ.BONES}`)
 	local n = lit(signal)
-	Ui.setText(cc.place, if n >= BARS then "Right here! Dig!" else DQ.BONES[k].short)
+	Ui.setText(cc.place, if n >= BARS then (if Players.LocalPlayer:GetAttribute("Driving") == true then "Right here! Get out and dig!" else "Right here! Dig!") else DQ.BONES[k].short)
 	for i, b in cc.bars do
 		b.BackgroundColor3 = if i <= n then HOT[n] else COLD
 	end
@@ -168,7 +168,12 @@ function DesertQuests.start()
 				clearSpot()
 				continue
 			end
-			setSpot(k)
+			-- (You dig on foot: no prompt from the car, the card says to get out.)
+			if player:GetAttribute("Driving") == true then
+				clearSpot()
+			else
+				setSpot(k)
+			end
 			if RaceLock.active() == true or menuOpen() then
 				hideCard()
 				continue
