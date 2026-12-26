@@ -13,9 +13,9 @@
   },
   "raceway": {
     "bare": 0,
-    "perObject": 24.5,
+    "perObject": 11.81,
     "materials": 16,
-    "colours": 345
+    "colours": 295
   },
   "icecave": {
     "bare": 0,

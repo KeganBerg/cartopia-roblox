@@ -40,6 +40,9 @@ local RS = game:GetService("ReplicatedStorage")
 pcall(function()
 	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 end)
+-- (Townspeople wear their meshes here as in the game, not the plain stand-ins they have until
+-- those arrive.)
+emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.AvatarMeshes).preview = true
 local Places = emu.require(RS.Shared.Places)
 local Landscape = emu.require(RS.Shared.Landscape)
 
