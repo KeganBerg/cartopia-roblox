@@ -6,6 +6,47 @@ local ops = RS:WaitForChild("CheckOps")
 local List = require(RS.Shared.DesertNuggets).LIST
 local Builder = require(RS.Shared.Models.Builder)
 local shot
+-- The new meshes aren't uploaded yet: built here from their numbers instead.
+local AS = game:GetService("AssetService")
+local made, ready = {}, false
+local function nums(t) local o = {} for _, v in string.split(t, ",") do table.insert(o, tonumber(v)) end return o end
+local has0, complete0, build0 = Builder.has, Builder.complete, Builder.build
+local function mine(k) return string.sub(k, 1, 8) == "nuggets:" end
+Builder.has = function(k, ...) return if mine(k) then ready else has0(k, ...) end
+Builder.complete = function(k, ...) return if mine(k) then ready else complete0(k, ...) end
+Builder.build = function(k, ...) return if mine(k) then made[string.sub(k, 9)]:Clone() else build0(k, ...) end
+task.spawn(function()
+	local n = 0
+	for _, v in RS.Shared.NugMesh:GetChildren() do
+		local ok, e = pcall(function()
+			local f = string.split(v.Value, "|")
+			local pos, nrm, idx = nums(f[2]), nums(f[3]), nums(f[4])
+			local lo, hi = Vector3.one * 99, Vector3.one * -99
+			for i = 1, #pos, 3 do local p = Vector3.new(pos[i], pos[i + 1], pos[i + 2]) lo, hi = lo:Min(p), hi:Max(p) end
+			local mid = (lo + hi) / 2
+			local em = AS:CreateEditableMesh()
+			local vs, ns = {}, {}
+			for i = 1, #pos, 3 do
+				table.insert(vs, em:AddVertex(Vector3.new(pos[i], pos[i + 1], pos[i + 2]) - mid))
+				table.insert(ns, em:AddNormal(Vector3.new(nrm[i], nrm[i + 1], nrm[i + 2])))
+			end
+			for i = 1, #idx, 3 do
+				local a, b, c = idx[i] + 1, idx[i + 1] + 1, idx[i + 2] + 1
+				local t = em:AddTriangle(vs[a], vs[b], vs[c])
+				em:SetFaceNormals(t, { ns[a], ns[b], ns[c] })
+			end
+			local p = AS:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+			p.Color, p.CFrame, p.Anchored = Color3.fromHex(f[1]), CFrame.new(mid), true
+			local name = string.split(v.Name, "_")[1]
+			made[name] = made[name] or Instance.new("Model")
+			p.Parent = made[name]
+			n += 1
+		end)
+		if not ok then print("CHECK mesh failed", v.Name, e) end
+	end
+	ready = true
+	print("CHECK meshes made", n, "of 20")
+end)
 Run:BindToRenderStep("CheckCam", 9000, function()
 	if shot then
 		local cam = workspace.CurrentCamera
@@ -23,9 +64,9 @@ local function at(id, phase, dist, stand)
 	task.wait(6)
 	local m = workspace:FindFirstChild("DesertNuggets") and workspace.DesertNuggets:FindFirstChild("DesertNuggets_" .. id)
 	local c = m and m.PrimaryPart and m.PrimaryPart.Position or p
-	shot = CFrame.lookAt(c + Vector3.new(0.55, 0.3, 1).Unit * dist, c)
+	shot = CFrame.lookAt(c + Vector3.new(0.55, 0.45, 1).Unit * dist, c)
 	gui(false)
-	for _, d in if m then m:GetChildren() else {} do say(id, d.Name, d.ClassName, d.Size, d.Material.Name, "reflect", d.Reflectance) end
+	say(id, m and #m:GetChildren(), "parts")
 	if not m then say(id, "NOT THERE", me:GetAttribute("InDesert")) end
 end
 local steps = {}
@@ -35,27 +76,27 @@ function steps.night() at("pool", 0.5, 7) end
 function steps.nightfar() at("pool", 0.5, 32) end
 function steps.quartz() at("gasback", 0.05, 7) end
 function steps.quartznight() at("gasback", 0.5, 7) end
-function steps.mine() at("tunnel", 0.05, 8, Vector3.new(14, 3, 0)) end
+
 -- The counter as it is on the screen, then its picture big.
 function steps.counter() gui(true) shot = nil end
--- Other finishes side by side by the pool, left to right 1 to 6; the first is the live one.
-local LOOKS = {
-	{ "#ffa90a", "SmoothPlastic", 0.2 }, { "#ffa90a", "SmoothPlastic", 0.08 }, { "#ffb81c", "Metal", 0.25 },
-	{ "#f29a00", "SmoothPlastic", 0.35 }, { "#ffc53a", "Foil", 0.1 }, { "#e08a00", "Metal", 0.4 },
-}
+-- Finishes side by side by the pool: top row gold, bottom row gold in quartz; left to right the
+-- one in the game now, Foil, Metal.
 local function looks(phase)
 	at("pool", phase, 7)
 	local old = workspace:FindFirstChild("CheckLooks")
 	if old then old:Destroy() end
 	local f = Instance.new("Folder") f.Name = "CheckLooks" f.Parent = workspace
 	local c = by("pool") + Vector3.new(0, 7, 0)
-	for i, l in LOOKS do
-		local b = Builder.build("nuggets:a")
-		for _, d in b:GetDescendants() do if d:IsA("BasePart") then
-			d.Anchored, d.Color, d.Material, d.Reflectance = true, Color3.fromHex(l[1]), Enum.Material[l[2]], l[3]
-			d.CFrame = CFrame.new(c + Vector3.new(((i - 1) % 3 - 1) * 3.6, i <= 3 and 1.5 or -1.5, 0)) * d.CFrame.Rotation
-		end end
-		b.Parent = f
+	for i, mat in { "SmoothPlastic", "Foil", "Metal", "SmoothPlastic", "Foil", "Metal" } do
+		local at0 = CFrame.new(c + Vector3.new(((i - 1) % 3 - 1) * 4, i <= 3 and 2 or -1.8, 0))
+		for _, k in if i <= 3 then { "b" } else { "a", "quartz" } do
+			local b = Builder.build("nuggets:" .. k)
+			for _, d in b:GetDescendants() do if d:IsA("BasePart") then
+				d.Material = Enum.Material[if k == "quartz" then ({ "SmoothPlastic", "Glass", "Ice" })[i - 3] else mat]
+				d.CFrame = at0 * d.CFrame
+			end end
+			b.Parent = f
+		end
 	end
 	shot = CFrame.lookAt(c + Vector3.new(0, 0.5, 13), c)
 end
