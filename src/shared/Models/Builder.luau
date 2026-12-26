@@ -15,6 +15,7 @@ local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
+local Paint = require(script.Parent.Paint)
 
 local Builder = {}
 
@@ -1141,6 +1142,7 @@ function Builder.paint(model: Model, paint: Color3)
 			d.Color = paint
 		end
 	end
+	Paint.coatStock(model)
 end
 
 return Builder

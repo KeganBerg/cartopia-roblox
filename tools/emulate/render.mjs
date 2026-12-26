@@ -55,6 +55,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   patterns(gui)
   // The loading screen's pictures (tools/splash/build.mjs), by key.
   const images = {}
+  const splashSizes = {}
   try {
     const list = JSON.parse(readFileSync(join(ROOT, 'build/splash/list.json'), 'utf8'))
     const want = new Set()
@@ -64,7 +65,13 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
       for (const v of Object.values(n)) if (v && typeof v === 'object') find(v)
     }
     find(gui)
-    for (const e of list) if (want.has(e.key)) images[e.key] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/splash', e.file)).toString('base64')
+    for (const e of list) {
+      if (!want.has(e.key)) continue
+      const buf = readFileSync(join(ROOT, 'build/splash', e.file))
+      images[e.key] = 'data:image/png;base64,' + buf.toString('base64')
+      // (Its size from the PNG header: the car sheets are drawn a piece at a time.)
+      splashSizes[e.key] = [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+    }
   } catch {}
   // The Call Cards' sheets (tools/callcards/build.mjs), as "callcard:sheet-<n>".
   const wantCards = new Set()
@@ -116,7 +123,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   findAura(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
-  const imageSize = { ...mapSizes }
+  const imageSize = { ...mapSizes, ...splashSizes }
   const findIcons = (n) => {
     if (!n || typeof n !== 'object') return
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('icons:') && !images[n.image.key]) {

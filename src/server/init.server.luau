@@ -115,6 +115,9 @@ local Purchases = require(script.Purchases)
 local Guard = require(script.Guard)
 local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
+-- The loading screen's pictures are looked up first thing, before the rest of the server's modules
+-- load: every joining player sees them (a fresh server showed a bare sky for its first seconds).
+Splash.start()
 local Social = require(script.Social)
 local Leaders = require(script.Leaders)
 local TopCars = require(script.TopCars)
@@ -607,7 +610,6 @@ do
 end
 GetIn.start(towns)
 
-Splash.start()
 Sky.start()
 
 -- The mesh packs load first, so towns are drawn with real meshes rather than stand-in boxes.
