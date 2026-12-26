@@ -534,7 +534,7 @@ local function farmhouse(out: { Piece }, u: number, v: number, W: number, D: num
 	f("Armchair", "Block", x1 - 2, 0.9, v + 3.5, 2.8, 1.8, 2.8, "#8e5b3c", { m = "Fabric", solid = true, ry = -0.6 })
 	f("ArmBack", "Block", x1 - 1.1, 2.3, v + 4.2, 2.8, 1.8, 0.7, "#8e5b3c", { m = "Fabric", ry = -0.6 })
 	f("LampStand", "Cylinder", x1 - 1.2, 2.5, v - 4.5, 5, 0.25, 0.25, "#3e3a36", { rz = HALF_PI, m = "Metal" })
-	f("LampShade", "Cylinder", x1 - 1.2, 5.3, v - 4.5, 1.2, 1.4, 1.4, "#fff3c4", { rz = HALF_PI, m = "Neon" })
+	f("LampShade", "Cylinder", x1 - 1.2, 5.3, v - 4.5, 1.2, 1.4, 1.4, "#fff3c4", { rz = HALF_PI, m = "Neon", light = { range = 8, brightness = 0.8, colour = "#ffd9a0" } })
 	f("Bookcase", "Block", u + 2, 2.8, z1 - 0.7, 5, 5.6, 1.2, "#5d4037", { m = "Wood", solid = true })
 	for r = 0, 2 do
 		for k = 0, 5 do
@@ -586,7 +586,8 @@ local function farmhouse(out: { Piece }, u: number, v: number, W: number, D: num
 	for k = 0, 1 do
 		f("Boot", "Block", du + 1.2 + k * 0.6, 0.45, z0 + 1.2, 0.5, 0.9, 0.9, "#3e2723")
 	end
-	f("Light", "Block", u, 6.95, v, 3, 0.15, 3, "#fff6dc", { m = "Neon" })
+	-- (The rooms' own soft light: short enough to stay between the walls, which it can shine through.)
+	f("Light", "Block", u, 6.95, v, 3, 0.15, 3, "#fff6dc", { m = "Neon", light = { range = 15, brightness = 1.2, colour = "#ffdfae" } })
 end
 
 -- The barn's inside (fine: built only close up): stalls with gates down the -u side, hay bales
@@ -677,7 +678,7 @@ local function barnInside(out: { Piece }, u: number, v: number, W: number, H: nu
 	-- Lanterns hanging from the loft beam and over the stalls.
 	for _, lu2 in { u - 7.5, u + 7.5, x0 + 5 } do
 		f("LanternHook", "Block", lu2, H - FL - 2.3, v - 4, 0.1, 1.2, 0.1, "#212121")
-		f("Lantern", "Block", lu2, H - FL - 3.3, v - 4, 0.8, 1, 0.8, "#ffcf70", { m = "Neon" })
+		f("Lantern", "Block", lu2, H - FL - 3.3, v - 4, 0.8, 1, 0.8, "#ffcf70", { m = "Neon", light = { range = 13, brightness = 1, colour = "#ffcf8a" } })
 	end
 end
 
