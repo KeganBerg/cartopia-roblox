@@ -185,6 +185,10 @@ function Server.build(self: any, userId: number, raw: any, uid: any): (any?, str
 	if old and b.back ~= "clean" and W.spoilered(old.mods) then
 		return nil, "spoiler"
 	end
+	-- (Nor a hood mod and a new hood: the mod covers it.)
+	if old and W.hoodOf(b) ~= W.hoodOf(old.build) and W.hooded(old.mods) then
+		return nil, "hood"
+	end
 	-- The name: typed for a new build, kept on a refit unless changed (a rename costs).
 	local name = W.cleanName(b.name)
 	local renamed = old == nil or name ~= old.build.name
