@@ -42,7 +42,13 @@ export type Rig = {
 	angle: number, -- how far the wheels have rolled (radians)
 	steer: number, -- the front wheels' angle, radians, positive to the right
 	last: CFrame?, -- where the car was last frame (follow)
+	spin: number?, -- how fast the wheels are rolling, radians a second (set by turn)
+	own: boolean?, -- this player's own driven car (client/MotionBlur keeps its body crisp)
 }
+
+-- Called with each rig and the CFrame its car stands at every time its wheels are put in place
+-- (client/MotionBlur sets it, to blur the spinning wheels and smear fast cars). Nil elsewhere.
+Wheels.placed = nil :: ((Rig, CFrame) -> ())?
 
 -- Builds a rig for a car model. `frame` is what part positions are measured from (the model's
 -- pivot by default); `list` is the parts the rig indexes into (the model's own by default, or a
@@ -139,6 +145,7 @@ end
 -- front wheels' angle (radians, positive to the right), never past MAX_LOCK.
 function Wheels.turn(r: Rig, dt: number, speed: number, steer: number)
 	r.angle = (r.angle + speed * dt / r.radius) % (2 * math.pi)
+	r.spin = speed / r.radius
 	r.steer = math.clamp(steer, -Wheels.MAX_LOCK, Wheels.MAX_LOCK)
 end
 
@@ -154,6 +161,10 @@ function Wheels.into(r: Rig, base: CFrame, cfs: { CFrame })
 		for k, i in c.index do
 			cfs[i] = base * spin * c.rel[k]
 		end
+	end
+	local hook = Wheels.placed
+	if hook then
+		hook(r, base)
 	end
 end
 

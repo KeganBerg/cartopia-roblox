@@ -1,0 +1,478 @@
+--!strict
+-- Per-car motion blur (Kegan, 2026-12-26: "Per object motion blur"). Roblox has no motion blur of
+-- its own (its post effects are Blur, Bloom, Depth of Field, Sun Rays and Colour Correction, all
+-- whole-screen), so it's drawn here, on the cars themselves:
+--
+--   - Wheels: once a wheel spins fast its spokes would strobe (or seem to turn backwards), so a
+--     soft disc in the rim's colour fades in over its face, with a darker hub disc in the middle,
+--     the way a fast wheel looks in a photo. Every car whose wheels turn gets it, the player's own
+--     too.
+--   - Fast cars: a car moving fast ACROSS THE SCREEN leaves a short smear behind it: a few faint
+--     copies of its body, each fainter and further back along the way it's moving on screen. It
+--     goes by the car's motion relative to the camera, as real motion blur does, so a car driving
+--     alongside the player stays sharp and an oncoming one smears. The player's own driven car is
+--     never smeared (it stays crisp in front of the camera), and parked cars aren't either.
+--
+-- Phones and low graphics get the wheel blur only (the smear copies cost parts).
+--
+-- It hangs off shared/Models/Wheels: every time a car's wheels are put in place (Wheels.into, for
+-- traffic, other players, rivals and the driven car alike) Wheels.placed tells this module where
+-- the car stands; the blur is drawn just before the frame is (RenderPriority.Last), once every
+-- car has moved.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Wheels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Wheels"))
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+
+local MotionBlur = {}
+
+-- Wheels: how fast a wheel spins (radians a second) before its disc starts to show, and when it's
+-- fully blurred. 14 is about 25 studs a second on a usual wheel; 42 is where five spokes start to
+-- strobe at 60 frames a second.
+local SPIN_FROM, SPIN_FULL = 14, 42
+local RIM_MAX = 0.8 -- the rim disc's opacity when fully blurred (the spokes still show through)
+local HUB_MAX = 0.6
+local RIM_SHARE = 0.68 -- the rim's radius, a share of the tyre's, when it can't be measured
+local HUB_SHARE = 0.42 -- the hub disc, a share of the rim's radius
+
+-- Fast cars.
+local SHUTTER = 0.035 -- seconds of motion the smear covers (a fast oncoming car: about 4 studs)
+local SMEAR_MAX = 6 -- studs, never longer
+local SMEAR_MIN = 0.4 -- shorter than this isn't worth drawing
+local ACROSS_FROM, ACROSS_FULL = 35, 95 -- studs a second across the screen: starts, full
+local MOVE_FROM, MOVE_FULL = 25, 50 -- and the car's own speed (a parked car never smears)
+local NEAR = 260 -- studs from the camera
+local MAX_CARS = 5 -- the nearest this many smearing cars get copies
+local COPIES = { 0.3, 0.17, 0.07 } -- each copy's opacity, nearest first (spaced evenly back)
+local PIECES = 10 -- the car's biggest this many pieces make up a copy
+local COPY_KEEP = 3 -- seconds a car's copies are kept, unused, before they're let go
+local FRESH = 0.2 -- seconds since a car was last placed that it still counts as on show
+local STALE = 2 -- seconds after which a car not placed any more is forgotten
+
+type Disc = { rim: Part, hub: Part, out: number, front: boolean, centre: Vector3, outward: number }
+type Copy = { parts: { BasePart }, from: { BasePart }, base: { number } }
+type Entry = {
+	base: CFrame,
+	seen: number,
+	discs: { Disc }?,
+	discsOn: boolean,
+	rimRadius: number,
+	rimColour: Color3,
+	copies: { Copy }?,
+	copiesOn: boolean,
+	copiesUsed: number,
+	lastLocal: Vector3?,
+	lastPos: Vector3?,
+	across: Vector3, -- smoothed motion across the screen, studs a second, in world space
+	speed: number, -- smoothed speed through the world
+}
+
+local entries: { [any]: Entry } = {}
+local folder: Folder? = nil
+local started = false
+local lowAt, lowNow = -math.huge, false
+
+local function getFolder(): Folder
+	local f = folder
+	if f and f.Parent then
+		return f
+	end
+	local nf = Instance.new("Folder")
+	nf.Name = "MotionBlur"
+	nf.Parent = workspace
+	folder = nf
+	return nf
+end
+
+local function low(): boolean
+	local now = os.clock()
+	if now - lowAt > 2 then
+		lowAt = now
+		local ok, v = pcall(Detail.low)
+		lowNow = ok and v == true
+	end
+	return lowNow
+end
+
+-- 0 below a, 1 above b, eased between (no hard step as a car crosses a threshold).
+local function ease(x: number, a: number, b: number): number
+	local t = math.clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- How far a part reaches along an axis of the rig's frame, either side of its middle.
+local function reach(rel: CFrame, size: Vector3, axis: string): number
+	local x, y, z = rel.XVector, rel.YVector, rel.ZVector
+	local ax = (x :: any)[axis] :: number
+	local ay = (y :: any)[axis] :: number
+	local az = (z :: any)[axis] :: number
+	return math.abs(ax) * size.X / 2 + math.abs(ay) * size.Y / 2 + math.abs(az) * size.Z / 2
+end
+
+local function luminance(c: Color3): number
+	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+end
+
+local function newDisc(colour: Color3, radius: number): Part
+	local p = Instance.new("Part")
+	p.Name = "WheelBlur"
+	p.Shape = Enum.PartType.Cylinder -- its round faces look along X, the wheel's axle
+	p.Size = Vector3.new(0.05, radius * 2, radius * 2)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = colour
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = getFolder()
+	return p
+end
+
+-- The discs for a car's wheels: one per corner, on the tyre's outside face.
+local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
+	local discs: { Disc } = {}
+	local rimR, rimColour, measured = 0, Color3.fromHex("#9aa0a8"), false
+	for _, corner in r.corners do
+		local c = corner :: any
+		local outward = if c.centre.X >= 0 then 1 else -1
+		local face = 0
+		-- The tyre is the corner's biggest piece; the brightest of the rest is the rim.
+		local big, bigSize = 0, -1
+		for k, i in c.index do
+			local p = r.parts[i]
+			if p and p.Size.Magnitude > bigSize then
+				big, bigSize = k, p.Size.Magnitude
+			end
+		end
+		local bright = -1
+		for k, i in c.index do
+			local p = r.parts[i]
+			if not p then
+				continue
+			end
+			local rel = c.rel[k] :: CFrame
+			local out = outward * (rel.Position.X - c.centre.X) + reach(rel, p.Size, "X")
+			face = math.max(face, out)
+			if k ~= big then
+				local l = luminance(p.Color)
+				if l > bright then
+					bright = l
+					rimColour = p.Color
+					local rr = math.max(reach(rel, p.Size, "Y"), reach(rel, p.Size, "Z"))
+					rimR = math.max(rimR, rr)
+					measured = true
+				end
+			end
+		end
+		table.insert(discs, {
+			rim = nil :: any,
+			hub = nil :: any,
+			out = outward * (face + 0.03),
+			front = c.front == true,
+			centre = c.centre,
+			outward = outward,
+		})
+	end
+	local radius = r.radius
+	rimR = if measured then math.clamp(rimR, radius * 0.45, radius * 0.86) else radius * RIM_SHARE
+	e.rimRadius = rimR
+	e.rimColour = rimColour
+	local hubColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.45)
+	for _, d in discs do
+		d.rim = newDisc(rimColour, rimR)
+		d.hub = newDisc(hubColour, rimR * HUB_SHARE)
+	end
+	return discs
+end
+
+local function hideDiscs(e: Entry)
+	if e.discsOn and e.discs then
+		for _, d in e.discs do
+			d.rim.Transparency = 1
+			d.hub.Transparency = 1
+		end
+	end
+	e.discsOn = false
+end
+
+-- A copy of the car's biggest pieces, for the smear.
+local function makeCopy(r: Wheels.Rig): Copy?
+	local list: { BasePart } = {}
+	for _, p in r.parts do
+		if p.Parent and p.Transparency < 0.6 then
+			table.insert(list, p)
+		end
+	end
+	table.sort(list, function(a: BasePart, b: BasePart): boolean
+		local sa, sb = a.Size, b.Size
+		return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
+	end)
+	local copy: Copy = { parts = {}, from = {}, base = {} }
+	for n = 1, math.min(PIECES, #list) do
+		local p = list[n]
+		local ok, g = pcall(function()
+			return p:Clone()
+		end)
+		if not ok or not g then
+			continue
+		end
+		local part = g :: BasePart
+		for _, d in part:GetDescendants() do
+			-- Only what draws its surface stays: no lights, sounds, welds, labels or emitters.
+			if not (d:IsA("SurfaceAppearance") or d:IsA("DataModelMesh")) then
+				d:Destroy()
+			end
+		end
+		for k in part:GetAttributes() do
+			part:SetAttribute(k, nil)
+		end
+		part.Name = "Smear"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Parent = getFolder()
+		table.insert(copy.parts, part)
+		table.insert(copy.from, p)
+		table.insert(copy.base, p.Transparency)
+	end
+	return if #copy.parts > 0 then copy else nil
+end
+
+local function hideCopies(e: Entry)
+	if e.copiesOn and e.copies then
+		for _, c in e.copies do
+			for _, p in c.parts do
+				p.Transparency = 1
+			end
+		end
+	end
+	e.copiesOn = false
+end
+
+local function dropCopies(e: Entry)
+	if e.copies then
+		for _, c in e.copies do
+			for _, p in c.parts do
+				p:Destroy()
+			end
+		end
+	end
+	e.copies = nil
+	e.copiesOn = false
+end
+
+local function forget(e: Entry)
+	if e.discs then
+		for _, d in e.discs do
+			d.rim:Destroy()
+			d.hub:Destroy()
+		end
+	end
+	e.discs = nil
+	dropCopies(e)
+end
+
+local function onPlaced(r: Wheels.Rig, base: CFrame)
+	local e = entries[r]
+	if not e then
+		e = {
+			base = base,
+			seen = 0,
+			discs = nil,
+			discsOn = false,
+			rimRadius = 0,
+			rimColour = Color3.new(),
+			copies = nil,
+			copiesOn = false,
+			copiesUsed = 0,
+			lastLocal = nil,
+			lastPos = nil,
+			across = Vector3.zero,
+			speed = 0,
+		}
+		entries[r] = e
+	end
+	e.base = base
+	e.seen = os.clock()
+end
+
+-- The discs over each wheel, faded in by how fast the wheels spin. Adds their parts and CFrames
+-- to the lists moved in one go.
+local function wheels(r: Wheels.Rig, e: Entry, moved: { BasePart }, cfs: { CFrame })
+	local a = ease(math.abs(r.spin or 0), SPIN_FROM, SPIN_FULL)
+	if a <= 0.01 then
+		hideDiscs(e)
+		return
+	end
+	local discs = e.discs
+	if not discs then
+		discs = makeDiscs(r, e)
+		e.discs = discs
+	end
+	local swing = CFrame.Angles(0, -r.steer, 0)
+	local rimT, hubT = 1 - RIM_MAX * a, 1 - HUB_MAX * a
+	for _, d in discs :: { Disc } do
+		local at = e.base * CFrame.new(d.centre)
+		if d.front then
+			at *= swing
+		end
+		table.insert(moved, d.rim)
+		table.insert(cfs, at * CFrame.new(d.out, 0, 0))
+		table.insert(moved, d.hub)
+		table.insert(cfs, at * CFrame.new(d.out + d.outward * 0.02, 0, 0))
+		if math.abs(d.rim.Transparency - rimT) > 0.01 then
+			d.rim.Transparency = rimT
+			d.hub.Transparency = hubT
+		end
+	end
+	e.discsOn = true
+end
+
+-- How the car moves across the screen and through the world, smoothed.
+local function track(e: Entry, cam: CFrame, dt: number)
+	local pos = e.base.Position
+	local here = cam:PointToObjectSpace(pos)
+	local lastLocal, lastPos = e.lastLocal, e.lastPos
+	e.lastLocal, e.lastPos = here, pos
+	if not lastLocal or not lastPos or dt <= 0 or (pos - lastPos).Magnitude > 60 then
+		e.across, e.speed = Vector3.zero, 0
+		return
+	end
+	-- Only the part of its motion across the view (towards or away from the camera doesn't smear).
+	local d = here - lastLocal
+	local across = cam:VectorToWorldSpace(Vector3.new(d.X, d.Y, 0)) / dt
+	local k = math.min(1, dt * 12)
+	e.across = e.across:Lerp(across, k)
+	e.speed += ((pos - lastPos).Magnitude / dt - e.speed) * k
+end
+
+local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePart }, cfs: { CFrame })
+	local length = math.min(e.across.Magnitude * SHUTTER, SMEAR_MAX)
+	if length < SMEAR_MIN or strength <= 0.01 then
+		hideCopies(e)
+		return
+	end
+	local copies = e.copies
+	if not copies then
+		copies = {}
+		for _ = 1, #COPIES do
+			local c = makeCopy(r)
+			if not c then
+				break
+			end
+			table.insert(copies, c)
+		end
+		e.copies = copies
+	end
+	local back = -e.across.Unit * length
+	for n, c in copies :: { Copy } do
+		local shift = CFrame.new(back * (n / #COPIES))
+		local alpha = COPIES[n] * strength
+		for j, p in c.parts do
+			local from = c.from[j]
+			if not from.Parent then
+				continue
+			end
+			table.insert(moved, p)
+			table.insert(cfs, shift * from.CFrame)
+			local t = 1 - (1 - c.base[j]) * alpha
+			if math.abs(p.Transparency - t) > 0.01 then
+				p.Transparency = t
+			end
+		end
+	end
+	e.copiesOn = true
+	e.copiesUsed = os.clock()
+end
+
+local lastStep = os.clock()
+
+local function step()
+	local now = os.clock()
+	local dt = math.min(now - lastStep, 0.1)
+	lastStep = now
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local cam = camera.CFrame
+	local eye = cam.Position
+	local isLow = low()
+	local moved: { BasePart } = {}
+	local cfs: { CFrame } = {}
+	type Cand = { r: any, e: Entry, strength: number, dist: number }
+	local cands: { Cand } = {}
+	for r, e in entries do
+		local first = (r :: Wheels.Rig).parts[1]
+		if now - e.seen > STALE or not first or not first.Parent then
+			forget(e)
+			entries[r] = nil
+			continue
+		end
+		if now - e.seen > FRESH then
+			-- Not being moved now (too far off to turn its wheels, or parked): nothing drawn.
+			hideDiscs(e)
+			hideCopies(e)
+			e.lastLocal, e.lastPos = nil, nil
+			continue
+		end
+		wheels(r, e, moved, cfs)
+		if (r :: Wheels.Rig).own or isLow then
+			hideCopies(e)
+			continue
+		end
+		track(e, cam, dt)
+		local dist = (e.base.Position - eye).Magnitude
+		local strength = if dist < NEAR
+			then ease(e.across.Magnitude, ACROSS_FROM, ACROSS_FULL) * ease(e.speed, MOVE_FROM, MOVE_FULL)
+			else 0
+		if strength > 0.01 then
+			table.insert(cands, { r = r, e = e, strength = strength, dist = dist })
+		else
+			hideCopies(e)
+			if e.copies and now - e.copiesUsed > COPY_KEEP then
+				dropCopies(e)
+			end
+		end
+	end
+	table.sort(cands, function(a: Cand, b: Cand): boolean
+		return a.dist < b.dist
+	end)
+	for n, c in cands do
+		if n <= MAX_CARS then
+			smear(c.r, c.e, c.strength, moved, cfs)
+		else
+			hideCopies(c.e)
+		end
+	end
+	if #moved > 0 then
+		workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function MotionBlur.start()
+	if started then
+		return
+	end
+	started = true
+	Wheels.placed = onPlaced
+	-- (pcall: the preview emulator has no render steps.)
+	pcall(function()
+		RunService:BindToRenderStep("MotionBlur", Enum.RenderPriority.Last.Value, step)
+	end)
+end
+
+-- For previews and tests: draw one frame's blur now.
+MotionBlur._step = step
+MotionBlur._entries = entries
+
+return MotionBlur

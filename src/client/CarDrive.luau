@@ -273,6 +273,12 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 			table.insert(switched, d)
 		end
 	end
+	-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
+	local rig = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies)
+	if rig then
+		-- Its body stays crisp (client/MotionBlur): only its spinning wheels blur.
+		rig.own = true
+	end
 	body = {
 		car = car,
 		copy = copy,
@@ -286,9 +292,9 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 				stale = true
 			end
 		end),
-		-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
-		wheels = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies),
+		wheels = rig,
 	}
+
 	stale = false
 	roll, rollV, pitch, pitchV = 0, 0, 0, 0
 end
