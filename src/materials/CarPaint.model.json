@@ -6,6 +6,8 @@
   },
   "attributes": {
     "Ready": false,
+    "Role": "full",
+    "Set": "full",
     "Pictures": "full-color-44625900d3,full-metalness-71621acac7,full-roughness-5a78d22fd2,full-normal-477f716e2b"
   }
 }

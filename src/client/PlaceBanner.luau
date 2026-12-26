@@ -130,8 +130,16 @@ local function modalUp(): boolean
 	end
 	return false
 end
+-- Whether a notice holds the main screen's one spot (client/Notices: a quest banner, the storm
+-- warning, a toast): titles take their turn after it, one thing at a time (Kegan, 2026-12-26).
+local function noticeUp(): boolean
+	local ok, up = pcall(function()
+		return (require(script.Parent.Notices) :: any).onScreen()
+	end)
+	return ok and up == true
+end
 local function blocked(): boolean
-	return askOpen() or modalUp()
+	return askOpen() or modalUp() or noticeUp()
 end
 PlaceBanner.CARD_WAIT = 8 -- the longest a waiting title waits for the card to go, past waitUntil
 PlaceBanner.ASK_WAIT = 30 -- ... and for a question box to close (then it's old news: dropped)

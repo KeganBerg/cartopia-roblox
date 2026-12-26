@@ -10,9 +10,11 @@
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Desert = require("../../src/shared/Desert")
+local GroundBlend = require("../../src/shared/GroundBlend")
 local Metro = require("../../src/shared/Metro")
 local FarmProps = require("../../src/shared/FarmProps")
 local Tunnel = require("./tunnel")
+local RoadLook = require("../../src/shared/RoadLook")
 
 local args = { ... }
 local season = args[1] or "summer"
@@ -32,7 +34,7 @@ local CROP = { spring = "#9ccc65", summer = "#d8bd62", fall = "#c99a4c", winter 
 local COLOURS: { [string]: { number } } = {
 	Grass = meadow,
 	Ground = mix(meadow, hex("#6d5a45"), 0.55),
-	Asphalt = hex("#8a9097"),
+	Asphalt = hex(RoadLook.TERRAIN_HEX), -- (the Terrain's own road colour: it was #8a9097 here, darker than the roads)
 	Pavement = hex("#d6d2c8"),
 	Rock = hex(if season == "winter" then "#a4a6ab" else "#8a8580"),
 	Slate = hex(if season == "winter" then "#868a90" else "#6e6b68"),
@@ -44,6 +46,37 @@ local COLOURS: { [string]: { number } } = {
 	Limestone = hex(Desert.COLOURS.Limestone),
 	Salt = hex(Desert.COLOURS.Salt),
 }
+-- How each Terrain material LOOKS from afar, not the colour it's set to. Terrain draws its textures
+-- over its colour and stays crisp and saturated at a distance, while this copy's plain parts are
+-- washed pale by the Atmosphere (Studio, 2026-12-25: textured grey rock beside nearly white far
+-- mountains; the desert's red ridge pastel where the far copy took over; a calibration row of
+-- terrain patches beside same-colour plain slabs showed the slabs far paler, most of all the dark
+-- and saturated ones). So the copy's colours are darkened and saturated: { value, saturation }.
+local LOOK_FAR: { [string]: { number } } = {
+	Rock = { 0.62, 1 },
+	Slate = { 0.62, 1 },
+	Asphalt = { 0.85, 1 },
+	Ground = { 0.75, 1.15 },
+	Mud = { 0.75, 1.15 },
+	Grass = { 0.95, 1.1 },
+	LeafyGrass = { 0.85, 1.2 },
+	Pavement = { 0.95, 1 },
+	Sand = { 1, 1.25 },
+	Sandstone = { 0.82, 1.3 },
+	Limestone = { 0.97, 1.2 },
+}
+for name, k in LOOK_FAR do
+	local c = COLOURS[name]
+	if c then
+		local grey = (c[1] + c[2] + c[3]) / 3
+		local out = {}
+		for i = 1, 3 do
+			out[i] = math.clamp((grey + (c[i] - grey) * k[2]) * k[1], 0, 255)
+		end
+		COLOURS[name] = out
+	end
+end
+
 -- The lake: open water, or in winter the ice server/Landscape lays over it (its Ice colour), so
 -- past the Terrain's streaming the far copy doesn't show open blue water beyond the ice in a
 -- straight line (Studio, 2026-12-21).
@@ -319,15 +352,17 @@ do
 			local slope = math.sqrt(ddx * ddx + ddz * ddz) / 12
 			local sum = { 0, 0, 0 }
 			local k = 0
-			-- (Never over the real ground round it: the lowest of the cell's samples.)
+			-- (Never over the real ground round it: the lowest of the cell's samples. Its colour is
+			-- theirs averaged over the whole cell, so a lone patch of sand on a ledge doesn't show as a
+			-- pale diamond on the far cliffs, Studio 2026-12-26.)
 			local low = s.h
-			for a = 0, 2 do
-				for b = 0, 2 do
-					local px = x + (a - 1) * DSTEP / 3
-					local pz = z + (b - 1) * DSTEP / 3
+			for a = 0, 4 do
+				for b = 0, 4 do
+					local px = x + (a - 2) * DSTEP / 4
+					local pz = z + (b - 2) * DSTEP / 4
 					local ps = at(px, pz)
 					low = math.min(low, ps.h)
-					local mat = if Desert.inside(px, pz) then Desert.material(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
+					local mat = if Desert.inside(px, pz) then GroundBlend.desert(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
 					local c = COLOURS[mat] or meadow
 					sum[1] += c[1]
 					sum[2] += c[2]

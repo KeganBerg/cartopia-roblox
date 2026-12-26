@@ -621,14 +621,15 @@ task.spawn(function()
 	meshesReady = true
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
-	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs).
-	task.spawn(Builder.sharpenWheels)
 	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
 	-- venues' packs (only seen once a race starts): on a new server it's what players look out on
 	-- from their first second. Then it's swapped for full detail (Builder.sharpenHorizon: the
 	-- countryside's far copy first, which client/Horizon waits for), before the race venues are.
 	Builder.loadLate("normal")
 	task.spawn(Builder.sharpenHorizon, 300)
+	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs),
+	-- once the countryside's far copy is (Builder.sharpenWheels waits for it).
+	task.spawn(Builder.sharpenWheels)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces, after the far land's), again for any that came late.
 	task.spawn(function()
@@ -648,7 +649,18 @@ task.spawn(function()
 	end
 	library.Parent = ReplicatedStorage
 	local data = require(Game.data) :: any
+	-- A slice of the server's time each frame, no more: built in one go it held the server for
+	-- seconds just as a new server's first players claim a plot (their claim took 4 to 8 s to
+	-- answer, Studio check 2026-12-26).
+	local slice = os.clock()
+	local function breathe()
+		if os.clock() - slice > 0.008 then
+			task.wait()
+			slice = os.clock()
+		end
+	end
 	for _, def in data.BUILDINGS do
+		breathe()
 		local name = Builder.buildingName(def.id, 1)
 		local m = if name then Builder.build(name) else nil
 		if m then
@@ -657,6 +669,7 @@ task.spawn(function()
 		end
 	end
 	for _, car in data.CARS do
+		breathe()
 		local m = Builder.build(car.id, Color3.fromHex(car.colors[1]))
 		if m then
 			m.Name = car.id
@@ -684,6 +697,7 @@ task.spawn(function()
 		suburbs.Parent = library
 		local MetroEdge = require(ReplicatedStorage.Shared:WaitForChild("MetroEdge")) :: any
 		for _, name in MetroEdge.served() do
+			breathe()
 			TownView.withLevels((string.match(name, "^(%a+)@") :: string))
 			local m = Builder.build(name)
 			if m then
@@ -1891,12 +1905,18 @@ local function joinPlayer(player: Player)
 	if homes then
 		pcall(homes.opened, homes, player)
 	end
-	-- They pick a plot first (the claim screen, Popups/Claim); the loading screen lifts for it
-	-- straight away, without waiting for the server's 3D shapes: the plot map has none, and they
-	-- keep loading while the player picks (claim waits for any still missing).
-	note(string.format("plot picker %.1fs", os.clock() - joinAt))
+	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
+	-- Play and land in your finished town, new players too), so the loading screen lifts straight
+	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
+	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
-	player:SetAttribute("NeedsPlot", true)
+	if not (require(script.AutoPlot) :: any).place(player) then
+		note(string.format("plot picker %.1fs", os.clock() - joinAt))
+		if not player.Parent then
+			return
+		end
+		player:SetAttribute("NeedsPlot", true)
+	end
 	spawnAt(player)
 	player.CharacterAdded:Connect(function()
 		task.wait()
@@ -2930,6 +2950,13 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
+		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
+		-- than leave them on the loading screen for good.)
+		if player:GetAttribute("TownReady") ~= true and views[player] then
+			pcall(push, player, true)
+			player:SetAttribute("NeedsPlot", nil)
+			player:SetAttribute("TownReady", true)
+		end
 		return have, nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
@@ -2995,6 +3022,8 @@ local function claim(player: Player, want: any): (number?, string?)
 	player:SetAttribute("TownReady", true)
 	return i, nil
 end
+-- Returning players' plots are claimed for them as they join (server/AutoPlot).
+;(require(script.AutoPlot) :: any).claim = claim
 
 -- Every half second: whose plot each player is on.
 task.spawn(function()

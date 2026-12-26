@@ -384,7 +384,7 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 	local trim = GREY[(seed + 2) % #GREY + 1]
 	local brick = h.kind == "bank"
 	local wm = if brick then "Brick" else "WoodPlanks"
-	local wc = if brick then "#8a5a44" else wall
+	local wc = if brick then "#8d6450" else wall
 	-- The walls: the front in pieces round its door and windows, the sides, the back.
 	local door = if h.kind == "livery" then 10 else 4.4
 	local dh = if h.kind == "livery" then 10 else 8
@@ -441,7 +441,11 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 			box(out, "GhostBatten", "Block", x, H / 2, -0.5, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
 		end
 		box(out, "GhostBatten", "Block", x, (H + FT) / 2 - 0.3, -0.5, 0.3, FT - H - 1.2, 0.2, BC, "Wood", { lod = "fine" })
-		box(out, "GhostBatten", "Block", x, H / 2, D + 0.1, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
+		-- (The back's battens drawn from further off: the backs face the open desert and the road
+		-- behind, and were bare boxes from there, Studio 2026-12-26.)
+		if math.abs(x - W / 4) > 2.4 and math.abs(x + W / 4) > 2.2 then
+			box(out, "GhostBatten", "Block", x, H / 2, D + 0.1, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "near" })
+		end
 		end
 	end
 	local ns = math.floor(D / 2.6)
@@ -466,9 +470,36 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 		box(out, "GhostSillBeam", "Block", sx * (W / 2 + 0.15), 0.35, D / 2, 0.5, 0.7, D, "#4f4338", "Wood", { lod = "near" })
 	end
 	box(out, "GhostSillBeam", "Block", 0, 0.35, D + 0.25, W, 0.7, 0.5, "#4f4338", "Wood", { lod = "near" })
-	-- The back door, nailed shut.
+	-- The back door, nailed shut, its frame; a boarded window up each storey on the other side.
 	box(out, "GhostBackDoor", "Block", W / 4, 4, D + 0.3, 3.6, 7.4, 0.2, "#6a5644", "WoodPlanks", { lod = "near" })
-	span(out, "BoardUp", "Block", { W / 4 - 1.7, 1.2, D + 0.48 }, { W / 4 + 1.7, 6.8, D + 0.48 }, 0.6, 0.15, "#a08c72", "Wood", { lod = "fine" })
+	box(out, "GhostBackDoorHead", "Block", W / 4, 7.9, D + 0.35, 4.4, 0.4, 0.3, BC, "Wood", { lod = "near" })
+	for _, e in { -1, 1 } do
+		box(out, "GhostBackDoorJamb", "Block", W / 4 + e * 2, 4.3, D + 0.35, 0.4, 7.2, 0.3, BC, "Wood", { lod = "near" })
+	end
+	span(out, "BoardUp", "Block", { W / 4 - 1.7, 1.2, D + 0.48 }, { W / 4 + 1.7, 6.8, D + 0.48 }, 0.6, 0.15, "#a08c72", "Wood", { lod = "near" })
+	for st = 0, storeys - 1 do
+		local wy = 5.6 + st * 11
+		local wx = -W / 4
+		box(out, "GhostWindow", "Block", wx, wy, D + 0.03, 3, 3.6, 0.06, DARK, "Glass", { lod = "near" })
+		box(out, "GhostSill", "Block", wx, wy - 2, D + 0.2, 3.8, 0.35, 0.4, BC, "Wood", { lod = "near" })
+		box(out, "GhostWinHead", "Block", wx, wy + 2, D + 0.2, 3.8, 0.35, 0.4, BC, "Wood", { lod = "near" })
+		for b = -1, 1 do
+			box(out, "BoardUp", "Block", wx, wy + b * 1.15, D + 0.16, 3.6, 0.7, 0.15, "#a08c72", "Wood", { lod = "near", rz = 0.06 * b * (if hash(seed, st + b, 806) > 0.5 then 1 else -1) })
+		end
+	end
+	-- Out back: a lean-to over the door on some, a woodpile or a water barrel on the rest.
+	if hash(seed, 5, 804) > 0.45 then
+		box(out, "LeanToRoof", "Block", W / 4, 8.6, D + 1.7, 5.6, 0.3, 3.4, "#5f5246", "WoodPlanks", { lod = "near", rx = 0.22 })
+		for _, e in { -1, 1 } do
+			box(out, "LeanToPost", "Block", W / 4 + e * 2.5, 4.1, D + 3.1, 0.4, 8.2, 0.4, BC, "Wood", { lod = "near" })
+		end
+	else
+		for k = 0, 5 do
+			local row = if k < 3 then 0 else 1
+			local lx = -W / 4 + (k % 3 - 1) * 0.95 + row * 0.47
+			box(out, "WoodpileLog", "Cylinder", lx, 0.45 + row * 0.82, D + 1.5, 3, 0.9, 0.9, "#6b5440", "Wood", { lod = "near", ry = HALF_PI })
+		end
+	end
 	if hash(seed, 4, 804) > 0.4 then
 		post(out, "GhostStovepipe", -W / 4, H + 0.6, D * 0.7, 4.2, 0.7, "#3d3a37", "Metal", { lod = "near" })
 		box(out, "GhostPipeCap", "Cylinder", -W / 4, H + 5, D * 0.7, 0.3, 1.3, 1.3, "#3d3a37", "Metal", { lod = "fine", rz = HALF_PI })
@@ -532,6 +563,18 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 		end
 		box(out, "BalconyRail", "Block", 0, 14.4, -PD + 1, W - 3, 0.3, 0.3, trim, "Wood", { lod = "near" })
 	elseif h.kind == "bank" then
+		-- Weathered: bricks fallen out in patches (the wood lath behind showing), a crack up from
+		-- the door, the paint of an old ad faded on its side, a stain under the cornice.
+		for k = 1, 5 do
+			local px = (hash(seed, k, 806) - 0.5) * (W - 4)
+			local py = 1.5 + hash(seed, k, 807) * (H - 3)
+			if math.abs(px) > door / 2 + 1 or py > dh + 1 then
+				box(out, "BankLath", "Block", px, py, -0.36, 1.6 + hash(seed, k, 808) * 1.4, 0.9 + hash(seed, k, 809), 0.1, "#3e2e22", "WoodPlanks", { lod = "near" })
+			end
+		end
+		span(out, "BankCrack", "Block", { door / 2 + 0.6, dh + 0.6, -0.44 }, { door / 2 + 2.2, H - 1.5, -0.44 }, 0.2, 0.05, "#3e2a20", "SmoothPlastic", { lod = "fine" })
+		box(out, "BankStain", "Block", 0, H - 1, -0.43, W - 1, 1.6, 0.05, "#6e4a3a", "Brick", { lod = "fine" })
+		box(out, "BankFadedAd", "Block", 0, H + 3.2 - 3.4, -0.5, W - 3, 1.2, 0.06, "#7a5240", "SmoothPlastic", { lod = "near", text = "GOLD BOUGHT HERE", tc = "#c9b08c", font = "LuckiestGuy", noFrame = true })
 		-- The old vault door, open a crack inside the doorway (Dusty Mae's shard waits in its safe:
 		-- desert step 5).
 		box(out, "VaultDoor", "Cylinder", 0, 3.6, 4, 0.8, 6, 6, "#5d5a56", "Metal", { lod = "near", ry = HALF_PI + 0.5 })
@@ -617,6 +660,51 @@ local function churchPieces(): { Piece }
 	end
 	box(out, "GraveCross", "Block", W / 2 + 14.2, 1.6, 6, 0.4, 3.2, 0.4, "#6b5238", "Wood", { lod = "near" })
 	box(out, "GraveCross", "Block", W / 2 + 14.2, 2.4, 6, 1.6, 0.4, 0.4, "#6b5238", "Wood", { lod = "near" })
+	-- A second row of older graves, wooden crosses leaning, and the graveyard's fence round them.
+	for k = 0, 3 do
+		local gx = W / 2 + 4 + k * 3.4
+		local lean = ((k * 7) % 5 - 2) * 0.07
+		box(out, "GraveCross", "Block", gx, 1.3, 14, 0.35, 2.6, 0.35, "#7a6248", "Wood", { lod = "near", rz = lean })
+		box(out, "GraveCross", "Block", gx, 1.9, 14, 1.4, 0.35, 0.35, "#7a6248", "Wood", { lod = "near", rz = lean })
+		box(out, "GraveMound", "Block", gx, 0.1, 16.2, 1.6, 0.45, 3.4, "#b98a5a", "Sand", { lod = "fine" })
+	end
+	for k = 0, 11 do
+		if k % 5 ~= 3 then
+			post(out, "Picket", W / 2 + 2.2 + k * 1.3, -0.4, 3.2, 3, 0.3, "#b8ad98", "Wood", { lod = "fine" })
+		end
+	end
+	box(out, "PicketRail", "Block", W / 2 + 9.4, 1.8, 3.2, 14.4, 0.25, 0.2, "#b8ad98", "Wood", { lod = "near" })
+	-- A dead tree by the graves: a twisted trunk and bare branches.
+	local tx, tz = W / 2 + 19, 10
+	post(out, "DeadTrunk", tx, -0.4, tz, 8, 0.9, "#5b4a3a", "Wood", { lod = "near" })
+	span(out, "DeadBranch", "Block", { tx, 6, tz }, { tx + 3.2, 9.2, tz + 0.8 }, 0.4, 0.4, "#5b4a3a", "Wood", { lod = "near" })
+	span(out, "DeadBranch", "Block", { tx, 5, tz }, { tx - 2.6, 7.8, tz - 1 }, 0.35, 0.35, "#5b4a3a", "Wood", { lod = "near" })
+	span(out, "DeadBranch", "Block", { tx, 7.4, tz }, { tx + 0.6, 10.6, tz - 1.8 }, 0.3, 0.3, "#5b4a3a", "Wood", { lod = "fine" })
+	-- Board-and-batten down its sides, clear of the windows, and corner boards.
+	for _, sx in { -1, 1 } do
+		for k = 0, 10 do
+			local bz = 1.4 + k * 2.6
+			if math.abs((bz - 6) % 8 - 4) < 2.2 then
+				box(out, "ChurchBatten", "Block", sx * (W / 2 + 0.08), H / 2, bz, 0.16, H - 0.4, 0.3, trim, "Wood", { lod = "fine" })
+			end
+		end
+		box(out, "ChurchCorner", "Block", sx * (W / 2 + 0.05), H / 2, -0.45, 0.6, H, 0.3, trim, "Wood", { lod = "near" })
+		for _, bx in { 3.4, 5.8 } do
+			box(out, "ChurchBatten", "Block", sx * bx, H / 2, -0.48, 0.3, H - 0.4, 0.16, trim, "Wood", { lod = "fine" })
+		end
+		box(out, "ChurchCorner", "Block", sx * (W / 2 - 0.6), H / 2, D + 0.05, 0.6, H, 0.3, trim, "Wood", { lod = "near" })
+	end
+	-- The back: battens either side of a tall arched window, its gable boarded.
+	for k = -2, 2 do
+		if k ~= 0 then
+			box(out, "ChurchBatten", "Block", k * 2.6, H / 2, D + 0.08, 0.3, H - 0.4, 0.16, trim, "Wood", { lod = "fine" })
+		end
+	end
+	box(out, "ChurchWindow", "Block", 0, 6.5, D + 0.02, 2.4, 5, 0.06, "#3a5a6a", "Glass", { lod = "near" })
+	box(out, "ChurchWindowArch", "Ball", 0, 9, D + 0.02, 2.4, 2.4, 0.1, "#3a5a6a", "Glass", { lod = "fine" })
+	for k = 0, 3 do
+		box(out, "ChurchGable", "Block", 0, H + 0.6 + k * 1.2, D - 0.4, W - 2 - k * 3.6, 1.2, 0.8, wall, "WoodPlanks", { lod = "both" })
+	end
 	return out
 end
 
@@ -651,7 +739,7 @@ local function gulchSpots(out: { Spot })
 	local C = Desert.PADS.church
 	local cx, cz = at(C.u, C.v)
 	local p = road[bi]
-	table.insert(out, { x = cx, y = Desert.PAD_Y + SINK, z = cz, yaw = math.atan2(cx - p[1], cz - p[2]), kind = "church", make = churchPieces })
+	table.insert(out, { x = cx, y = Desert.PAD_Y + C.lift + SINK, z = cz, yaw = math.atan2(cx - p[1], cz - p[2]), kind = "church", make = churchPieces })
 	-- Tumbleweeds and a broken wagon wheel or two in the street's edges.
 	local Town = shared("DesertTown")
 	for k = 0, 5 do

@@ -49,15 +49,15 @@ export const BODIES = [
     roofs: { n: {}, f: { cabinLen: 0.68, taper: 0.56, fastback: 0.88 }, l: { cabinH: 0.18, taper: 0.64 } } },
   { key: 'wedge', body: 'wedge', fronts: ['round', 'quad', 'hidden'],
     roofs: {
-      n: { cabinZ: -0.07, cabinLen: 0.5, cabinH: 0.17, taper: 0.56, fastback: 0.6 },
-      f: { cabinZ: -0.03, cabinLen: 0.74, cabinH: 0.15, taper: 0.5, fastback: 0.92 },
-      l: { cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55 },
+      n: { body: 0.18, cabinZ: -0.07, cabinLen: 0.5, cabinH: 0.17, taper: 0.56, fastback: 0.6, drop: 0, nose: 0.1 },
+      f: { body: 0.17, cabinZ: -0.04, cabinLen: 0.62, cabinH: 0.15, taper: 0.55, fastback: 0.78, drop: 0.02, nose: 0.06 },
+      l: { body: 0.18, cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55, drop: 0, nose: 0.08 },
     } },
   { key: 'super', body: 'super', fronts: ['round', 'quad', 'hidden'],
     roofs: {
       n: { body: 0.21, cabinZ: -0.03, cabinLen: 0.48, cabinH: 0.15, taper: 0.46, fastback: 0.62, hood: 0.02, drop: 0.055, nose: 0.1 },
-      f: { cabinZ: -0.02, cabinLen: 0.64, cabinH: 0.14, taper: 0.55, fastback: 0.92, drop: 0, nose: 0.045 },
-      l: { cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55, hood: 0.02, drop: 0.015, nose: 0.05 },
+      f: { body: 0.19, cabinZ: -0.03, cabinLen: 0.58, cabinH: 0.14, taper: 0.58, fastback: 0.78, drop: 0.02, nose: 0.06 },
+      l: { body: 0.19, cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55, hood: 0.02, drop: 0.03, nose: 0.07 },
     } },
 ]
 

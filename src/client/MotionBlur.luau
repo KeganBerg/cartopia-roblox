@@ -170,14 +170,18 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 				end
 			end
 		end
-		table.insert(discs, {
-			rim = nil :: any,
-			hub = nil :: any,
-			out = outward * (face + 0.03),
-			front = c.front == true,
-			centre = c.centre,
-			outward = outward,
-		})
+		-- A wheel on the car's middle line (a motorbike's) shows a face both sides.
+		local sides = if math.abs(c.centre.X) < 0.3 then { 1, -1 } else { outward }
+		for _, side in sides do
+			table.insert(discs, {
+				rim = nil :: any,
+				hub = nil :: any,
+				out = side * (face + 0.03),
+				front = c.front == true,
+				centre = c.centre,
+				outward = side,
+			})
+		end
 	end
 	local radius = r.radius
 	rimR = if measured then math.clamp(rimR, radius * 0.45, radius * 0.86) else radius * RIM_SHARE
@@ -384,7 +388,7 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePar
 			end
 			table.insert(moved, p)
 			table.insert(cfs, shift * from.CFrame)
-			local t = 1 - (1 - c.base[j]) * alpha
+			local t = 1 - (1 - from.Transparency) * alpha
 			if math.abs(p.Transparency - t) > 0.01 then
 				p.Transparency = t
 			end
@@ -433,9 +437,10 @@ local function step()
 		end
 		track(e, cam, dt)
 		local dist = (e.base.Position - eye).Magnitude
-		local strength = if dist < NEAR
-			then ease(e.across.Magnitude, ACROSS_FROM, ACROSS_FULL) * ease(e.speed, MOVE_FROM, MOVE_FULL)
-			else 0
+		-- (Fading out over the last 60 studs, so a smear never pops off at the edge.)
+		local strength = ease(e.across.Magnitude, ACROSS_FROM, ACROSS_FULL)
+			* ease(e.speed, MOVE_FROM, MOVE_FULL)
+			* (1 - ease(dist, NEAR - 60, NEAR))
 		if strength > 0.01 then
 			table.insert(cands, { r = r, e = e, strength = strength, dist = dist })
 		else
@@ -485,37 +490,48 @@ local function demo()
 		return
 	end
 	local eye = camera.CFrame.Position
-	local pick: Model? = nil
-	local best = math.huge
+	-- The nearest car with wheels to turn, copied.
+	type Found = { m: Model, dist: number }
+	local found: { Found } = {}
 	for _, d in workspace:GetDescendants() do
-		if d:IsA("Model") and d.Name ~= "DrivenCar" and d.Parent ~= getFolder() then
+		if d:IsA("Model") and d.Name ~= "DrivenCar" and d.Name ~= "BlurDemoCar" then
 			local id = d:GetAttribute("Build") or d:GetAttribute("Model")
 			if type(id) == "string" and d:FindFirstChildWhichIsA("BasePart") then
-				local dist = (d:GetPivot().Position - eye).Magnitude
-				if dist < best then
-					pick, best = d, dist
-				end
+				table.insert(found, { m = d, dist = (d:GetPivot().Position - eye).Magnitude })
 			end
 		end
 	end
-	if not pick then
-		warn("BlurDemo: no car to copy")
+	table.sort(found, function(a: Found, b: Found): boolean
+		return a.dist < b.dist
+	end)
+	local copy: Model? = nil
+	local rig: Wheels.Rig? = nil
+	for n = 1, math.min(#found, 25) do
+		local c = found[n].m:Clone()
+		c.Name = "BlurDemoCar"
+		for _, d in c:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+			elseif d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Script") or d:IsA("LocalScript") then
+				d:Destroy()
+			end
+		end
+		c.Parent = workspace
+		local id = c:GetAttribute("Build") or c:GetAttribute("Model")
+		rig = Wheels.rig(c, id :: string, c:GetPivot())
+		if rig then
+			copy = c
+			break
+		end
+		c:Destroy()
+	end
+	if not copy then
+		warn("BlurDemo: no car with wheels to copy")
 		return
 	end
-	local copy = pick:Clone()
-	copy.Name = "BlurDemoCar"
-	for _, d in copy:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-		elseif d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Script") or d:IsA("LocalScript") then
-			d:Destroy()
-		end
-	end
-	copy.Parent = workspace
-	local id = copy:GetAttribute("Build") or copy:GetAttribute("Model")
-	local rig = Wheels.rig(copy, id :: string, copy:GetPivot())
+	local car = copy :: Model
 	local passes, x, SPEED, HALF = 0, -70, 100, 70
 	RunService:BindToRenderStep("MotionBlurDemo", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
 		local cam = camera.CFrame
@@ -528,7 +544,7 @@ local function demo()
 		end
 		if passes >= 4 then
 			RunService:UnbindFromRenderStep("MotionBlurDemo")
-			copy:Destroy()
+			car:Destroy()
 			return
 		end
 		-- 30 studs in front of the camera, on the ground under its gaze, driving left to right.
@@ -536,9 +552,9 @@ local function demo()
 		local right = Vector3.new(cam.RightVector.X, 0, cam.RightVector.Z).Unit
 		local at = Vector3.new(eye.X, eye.Y - 6, eye.Z) + look * 30 + right * x
 		local pivot = CFrame.lookAt(at, at - right) -- (car models face +Z)
-		copy:PivotTo(pivot)
+		car:PivotTo(pivot)
 		if rig then
-			Wheels.follow(rig, copy, pivot, dt)
+			Wheels.follow(rig, car, pivot, dt)
 		end
 	end)
 end

@@ -899,6 +899,41 @@ function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: 
 	return shadow, face
 end
 
+-- How much the UIScales over a GUI object shrink or grow it: AbsoluteSize, AbsolutePosition and
+-- TextBounds are screen pixels, so divide by this to lay things out in UI units (a laptop's HUD
+-- runs below 1, and a screen-pixel width read as UI units drew things off centre, 2026-12-26).
+function Ui.scaleOf(g: Instance): number
+	local k = 1
+	local p: Instance? = g
+	while p and not p:IsA("LayerCollector") do
+		local us = p:FindFirstChildOfClass("UIScale")
+		if us and us.Scale > 0 then
+			k *= us.Scale
+		end
+		p = p.Parent
+	end
+	return k
+end
+
+-- A button's words in capitals (on a pop-up's prize card): Luckiest Guy's lowercase letters are
+-- smaller capitals of their own, so "Collect!" drew a short "e" among tall letters (Kegan's Mac,
+-- 2026-12-26). Translated first, since the dictionaries hold the written words, not capitals; a
+-- card lives seconds, so its button isn't swapped again on a language change.
+function Ui.caps(face: GuiObject, text: string)
+	local label = face:FindFirstChild("Label") :: TextLabel?
+	if label then
+		label:SetAttribute("NoI18n", true)
+		-- (The written words, for the test harness that presses buttons by what they say.)
+		label:SetAttribute("Words", text)
+		label.Text = string.upper(Ui.translate(text))
+		-- (Its letters over the shadow follow on Roblox; the preview emulator fires no signals.)
+		local face2 = label:FindFirstChild("Face") :: TextLabel?
+		if face2 then
+			face2.Text = label.Text
+		end
+	end
+end
+
 -- A light that sweeps across a button now and then, and the words breathe: something is ready to
 -- take (Collect, Claim, a free roll). Off with Reduced Motion.
 -- (`phase`: seconds into the cycle it starts, so a row of shines sweeps one after another.)
@@ -1073,15 +1108,23 @@ function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextB
 	-- (Robux STORE on the left, the button column and RACE on the right, ~94 of the HUD's units
 	-- each): on a small phone a wide menu ran over them. (Hud hides the counters, bottom buttons
 	-- and top keys a menu still covers.)
+	-- (The top bar's height is in screen pixels and the sheet's offsets in the HUD's scaled units:
+	-- on a phone, where the HUD is drawn at ~0.66, the raw pixels left the sheet's top, and the
+	-- Race menu's back arrow on it, under Roblox's menu button. Kegan's phone, 2026-12-26.)
 	local function clearTopbar()
 		local _, top = Ui.topbarInset()
-		shadow.Position = UDim2.new(0.5, 0, 0.5, 4 + top / 2)
-		shadow.Size = UDim2.new(1, -200, 1, -40 - top)
+		local k = Ui.scaleOf(overlay)
+		local units = if top > 0 then top / k + 4 else 0
+		shadow.Position = UDim2.new(0.5, 0, 0.5, 4 + units / 2)
+		shadow.Size = UDim2.new(1, -200, 1, -40 - units)
 	end
 	clearTopbar()
 	pcall(function()
 		game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(clearTopbar)
 	end)
+	if scale then
+		scale:GetPropertyChangedSignal("Scale"):Connect(clearTopbar)
+	end
 	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 61), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = sheet }, {
 		Ui.corner(21),
 		Ui.gradient(Ui.COLORS.head[1], Ui.COLORS.head[2]),
@@ -1421,7 +1464,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		end
 	end
 	local function check()
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		fit(w)
 		-- The canvas is never narrower than the row, so the tabs can stretch across it.
 		if w > 0 and row.CanvasSize.X.Offset ~= math.max(natural + 28, w) then
@@ -1432,7 +1475,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		arrow.Visible = over
 	end
 	arrow.Activated:Connect(function()
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		row.CanvasPosition = Vector2.new(math.min(row.CanvasPosition.X + w * 0.7, math.max(0, natural + 28 - w)), 0)
 		check()
 	end)
@@ -1476,7 +1519,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 			end
 		end
 		-- Bring the picked tab into view, clear of the › strip.
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		if w > 0 then
 			local left = 14
 			for i, it in items do

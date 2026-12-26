@@ -289,14 +289,14 @@ local function gasPieces(): { Piece }
 		put("PilasterBase", "Block", sx * (W / 2 - 0.7), 1.1, -0.35, 1.6, 2.2, 1.2, stone, "Sandstone", { lod = "near" })
 		put("Riser", "Block", sx * (g0 + g1) / 2, 1.1, -0.2, g1 - g0, 2.2, 0.6, stone, "Sandstone", { lod = "near", solid = true })
 		put("RiserCap", "Block", sx * (g0 + g1) / 2, 2.3, -0.3, g1 - g0, 0.25, 0.9, "#e0c9a6", "Sandstone", { lod = "fine" })
-		put("ShopGlass", "Block", sx * (g0 + g1) / 2, 7.3, -0.1, g1 - g0, 9.8, 0.3, "#cfeef7", "Glass", { lod = "both", t = 0.7, solid = true })
+		put("ShopGlass", "Block", sx * (g0 + g1) / 2, 7.3, -0.1, g1 - g0, 9.8, 0.3, "#cfeef7", "Glass", { lod = "both", t = 0.82, solid = true })
 		for k = 1, 2 do
 			put("Mullion", "Block", sx * (g0 + k * (g1 - g0) / 3), 7.3, -0.25, 0.35, 9.8, 0.4, "#4a4f55", "Metal", { lod = "near" })
 		end
 		put("GlassHead", "Block", sx * (g0 + g1) / 2, 12.35, -0.3, g1 - g0, 0.5, 0.6, "#4a4f55", "Metal", { lod = "near" })
 		put("DoorPost", "Block", sx * 3.2, 6, -0.3, 0.5, 12, 0.8, "#4a4f55", "Metal", { lod = "near" })
 		-- The sliding glass doors, open, each slid back over the window beside it, a pull bar on each.
-		put("DoorLeaf", "Block", sx * 4.9, 6, -0.45, 2.9, 11.4, 0.16, "#cfeef7", "Glass", { lod = "near", t = 0.6 })
+		put("DoorLeaf", "Block", sx * 4.9, 6, -0.45, 2.9, 11.4, 0.16, "#cfeef7", "Glass", { lod = "near", t = 0.8 })
 		put("DoorLeafEdge", "Block", sx * 3.55, 6, -0.45, 0.2, 11.4, 0.22, "#4a4f55", "Metal", { lod = "fine" })
 		put("PullBar", "Block", sx * 3.9, 5, -0.68, 0.2, 2.4, 0.2, "#b8bdc2", "Metal", { lod = "fine" })
 		-- The striped awning over each window: canvas strips on a slope, their scalloped valance.
@@ -501,9 +501,21 @@ local function canopyPieces(): { Piece }
 		box(out, "IslandBin", "Cylinder", -0.9, 2.3, b, 2.6, 1.5, 1.5, "#2e6b3a", "Metal", { lod = "near", rz = HALF_PI })
 		box(out, "BinLid", "Cylinder", -0.9, 3.7, b, 0.3, 1.7, 1.7, "#24552e", "Metal", { lod = "fine", rz = HALF_PI })
 		post(out, "TowelPost", 1.1, 1, b, 3.4, 0.25, "#8a939b", "Metal", { lod = "fine" })
-		box(out, "TowelBox", "Block", 1.1, 4.6, b, 1.1, 1.3, 0.9, "#1e88e5", "SmoothPlastic", { lod = "fine" })
-		box(out, "Squeegee", "Cylinder", 1.1, 1.8, b + 1.1, 1.6, 1.2, 1.2, "#1e88e5", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
-		rod(out, "SqueegeeStick", { 1.1, 1.8, b + 1.1 }, { 1.5, 4, b + 1.4 }, 0.16, "#2b2f33", "Metal", { lod = "fine" })
+		box(out, "TowelBox", "Block", 1.1, 4.6, b, 1.1, 1.3, 0.9, "#eceff1", "SmoothPlastic", { lod = "fine" })
+		box(out, "TowelBoxLid", "Block", 1.1, 5.3, b, 1.15, 0.15, 0.95, "#1e88e5", "SmoothPlastic", { lod = "fine" })
+		box(out, "TowelSlot", "Block", 1.1, 4.1, b, 0.8, 0.12, 0.95, "#37474f", "SmoothPlastic", { lod = "fine" })
+		box(out, "PaperTowel", "Block", 1.1, 3.75, b - 0.3, 0.7, 0.6, 0.04, "#ffffff", "Fabric", { lod = "fine", rx = 0.2 })
+		-- The squeegee in its bucket of washer fluid: a pail with a rim, bail and blue water, the
+		-- tool standing in it (a sponge head, a rubber blade on a metal bar, a long handle).
+		box(out, "WashBucket", "Cylinder", 1.1, 1.75, b + 1.2, 1.5, 1.3, 1.3, "#2b6fb3", "SmoothPlastic", { lod = "near", rz = HALF_PI })
+		box(out, "WashBucketRim", "Cylinder", 1.1, 2.55, b + 1.2, 0.12, 1.42, 1.42, "#1f4f80", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
+		box(out, "WashFluid", "Cylinder", 1.1, 2.45, b + 1.2, 0.06, 1.1, 1.1, "#4fc3f7", "Glass", { lod = "fine", rz = HALF_PI, t = 0.2 })
+		rod(out, "WashBail", { 0.45, 2.55, b + 1.2 }, { 1.1, 3.2, b + 1.2 }, 0.07, "#9aa3ab", "Metal", { lod = "fine" })
+		rod(out, "WashBail", { 1.1, 3.2, b + 1.2 }, { 1.75, 2.55, b + 1.2 }, 0.07, "#9aa3ab", "Metal", { lod = "fine" })
+		rod(out, "SqueegeeStick", { 1.2, 2.6, b + 1.25 }, { 1.55, 5.6, b + 1.6 }, 0.16, "#2b2f33", "Metal", { lod = "fine" })
+		box(out, "SqueegeeBar", "Block", 1.58, 5.9, b + 1.63, 1.4, 0.18, 0.18, "#9aa3ab", "Metal", { lod = "fine", rx = -0.11 })
+		box(out, "SqueegeeSponge", "Block", 1.58, 6.18, b + 1.66, 1.3, 0.38, 0.34, "#ffd54f", "Fabric", { lod = "fine", rx = -0.11 })
+		box(out, "SqueegeeBlade", "Block", 1.58, 5.72, b + 1.61, 1.36, 0.16, 0.08, "#1b1b1b", "Rubber", { lod = "fine", rx = -0.11 })
 		-- Oil stains on the lanes beside the pumps.
 		for _, a in { -6, 6 } do
 			for _, s in { -1, 1 } do
@@ -518,24 +530,25 @@ end
 -- the name lit, what's sold on boards under it, the old joke on a board hung below.
 local function pylonPieces(): { Piece }
 	local out: { Piece } = {}
-	for _, a in { -3.4, 3.4 } do
+	-- (Its posts stand outside the boards, never across their words: Studio 2026-12-26.)
+	for _, a in { -7.3, 7.3 } do
 		box(out, "PylonPost", "Block", a, 12.8, 0, 1, 25.6, 1, "#8a8f94", "Metal", { lod = "both", solid = true })
 	end
-	box(out, "PylonFoot", "Block", 0, 1.3, 0, 11, 2.6, 3.2, "#c9a27a", "Sandstone", { lod = "near", solid = true })
-	box(out, "PylonFootCap", "Block", 0, 2.75, 0, 11.6, 0.3, 3.6, "#e0c9a6", "Sandstone", { lod = "fine" })
-	box(out, "PylonBoard", "Block", 0, 22, 0, 13, 7, 1.2, GAS_RED, "SmoothPlastic", { lod = "both" })
+	box(out, "PylonFoot", "Block", 0, 1.3, 0, 17, 2.6, 3.2, "#c9a27a", "Sandstone", { lod = "near", solid = true })
+	box(out, "PylonFootCap", "Block", 0, 2.75, 0, 17.6, 0.3, 3.6, "#e0c9a6", "Sandstone", { lod = "fine" })
+	box(out, "PylonBoard", "Block", 0, 22, 0, 13.6, 7, 1.2, GAS_RED, "SmoothPlastic", { lod = "both" })
 	for _, s in { -1, 1 } do
 		local ry = if s > 0 then math.pi else nil
 		box(out, "PylonSign", "Block", 0, 23.2, s * 0.7, 11.6, 3.2, 0.2, GAS_RED, "SmoothPlastic", { lod = "near", text = "LAST CHANCE", tc = GAS_CREAM, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
-		box(out, "PylonGas", "Block", 0, 20.1, s * 0.7, 6, 1.8, 0.2, GAS_CREAM, "SmoothPlastic", { lod = "near", text = "GAS", tc = GAS_RED, font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
+		box(out, "PylonGas", "Block", 0, 20.1, s * 0.7, 6, 1.8, 0.2, GAS_SUN, "SmoothPlastic", { lod = "near", text = "GAS", tc = "#2b1a12", font = "LuckiestGuy", glow = true, noFrame = true, ry = ry })
 		sunsetLogo(out, 0, 28.6, s * 0.2, 2.2, s, GAS_RED)
 		for k, w in { "UNLEADED", "DIESEL", "ICE AND SNACKS" } do
-			box(out, "PylonLine", "Block", 0, 17.1 - (k - 1) * 1.9, s * 0.45, 11.4, 1.6, 0.2, "#ffffff", "SmoothPlastic", { lod = "near", text = w, tc = GAS_RED, font = "LuckiestGuy", noFrame = true, ry = ry })
+			box(out, "PylonLine", "Block", 0, 17.1 - (k - 1) * 1.9, s * 0.45, 12.6, 1.75, 0.2, GAS_CREAM, "SmoothPlastic", { lod = "near", text = w, tc = "#2b1a12", font = "LuckiestGuy", noFrame = true, ry = ry })
 		end
 	end
-	box(out, "PylonLines", "Block", 0, 15.2, 0, 12, 6, 0.7, "#2b2f33", "Metal", { lod = "both" })
-	box(out, "PylonRim", "Block", 0, 25.75, 0, 13.6, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
-	box(out, "PylonRim", "Block", 0, 18.25, 0, 13.6, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
+	box(out, "PylonLines", "Block", 0, 15.2, 0, 13.6, 6, 0.7, "#2b2f33", "Metal", { lod = "both" })
+	box(out, "PylonRim", "Block", 0, 25.75, 0, 15.3, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
+	box(out, "PylonRim", "Block", 0, 18.25, 0, 15.3, 0.5, 1.6, GAS_CREAM, "SmoothPlastic", { lod = "near" })
 	post(out, "LogoMast", 0, 25.9, 0, 0.8, 0.8, "#8a8f94", "Metal", { lod = "fine" })
 	-- The board hung under it on two chains: the joke every desert gas station tells.
 	for _, a in { -4.2, 4.2 } do
@@ -545,11 +558,11 @@ local function pylonPieces(): { Piece }
 	for _, s in { -1, 1 } do
 		box(out, "PylonNote", "Block", 0, 9, s * 0.25, 10.6, 2.3, 0.1, "#fff6e0", "Wood", { lod = "near", text = "NEXT GAS: NOWHERE", tc = "#4a2d1a", font = "LuckiestGuy", noFrame = true, ry = if s > 0 then math.pi else nil })
 	end
-	box(out, "NoteBar", "Block", 0, 12, 0, 9.8, 0.3, 0.3, "#4a4f55", "Metal", { lod = "fine" })
+	box(out, "NoteBar", "Block", 0, 12, 0, 14.6, 0.3, 0.3, "#4a4f55", "Metal", { lod = "fine" })
 	-- Cacti round its foot.
-	Town.barrelCactus(out, -6.8, 0, 1.6, 11)
-	Town.pricklyPear(out, 6.6, 0, -1.4, 12)
-	Town.barrelCactus(out, 7, 0, 2, 13)
+	Town.barrelCactus(out, -10, 0, 1.6, 11)
+	Town.pricklyPear(out, 10, 0, -1.6, 12)
+	Town.barrelCactus(out, 10.4, 0, 2.2, 13)
 	return out
 end
 
@@ -1237,6 +1250,10 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					if #others > 0 and nearestOf(others, gx, gz) < clear then
 						return
 					end
+					-- (None on Gulch City's old dirt street.)
+					if math.max(math.abs(gx), math.abs(gz)) > Landscape.REACH and Desert.dirtStreet(gx, gz) then
+						return
+					end
 					-- (None over the railway's level crossings: its planks are there.)
 					for _, c in Town.railCrossings() do
 						if (gx - c[1]) ^ 2 + (gz - c[2]) ^ 2 < 64 then
@@ -1332,7 +1349,7 @@ function Town.spots(_season: string?): { Spot }
 	table.insert(out, slabSpot("Forecourt", G.u + 0.5, -Landscape.SHOULDER - 1, GAS_V0, GAS_V1, "#cfc8ba", "Concrete"))
 	table.insert(out, spot("gas", G.u, G.v, -1, 0, FLOOR, gasPieces, true))
 	table.insert(out, spot("canopy", G.canopyU, G.v, -1, 0, GROUND + 0.2, canopyPieces, true))
-	table.insert(out, spot("pylon", -Landscape.SHOULDER - 8, GAS_V0 + 8, 0, 1, groundUnder({ { -Landscape.SHOULDER - 12, GAS_V0 + 8 }, { -Landscape.SHOULDER - 4, GAS_V0 + 8 } }), pylonPieces))
+	table.insert(out, spot("pylon", -Landscape.SHOULDER - 12, GAS_V0 + 8, 0, 1, groundUnder({ { -Landscape.SHOULDER - 20, GAS_V0 + 8 }, { -Landscape.SHOULDER - 4, GAS_V0 + 8 } }), pylonPieces))
 	-- The Rusty Spur and Prickly Pete's on their boardwalk, their car park in front.
 	for i, shop in Town.SHOPS do
 		local x, z, yaw = shopFrame(shop)
