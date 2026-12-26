@@ -33,13 +33,6 @@ local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug",
 local TRAFFIC_PAINTS = { "#2979ff", "#43a047", "#ffb300", "#8e24aa", "#00acc1", "#f4511e", "#eceff1" }
 local FLAKES = 46
 
--- Where each Hub event happens, in the card's words (Shared.HubEvents has the timetable).
-local WHERE = {
-	meet = "At the Meet Lot in the Hub",
-	race = "At the Cartopia Raceway",
-	snow = "In the Hub square",
-}
-
 local function new(class: string, props: { [string]: any }): any
 	local inst = Instance.new(class)
 	for k, v in props do
@@ -119,17 +112,6 @@ local function outlined(props: { [string]: any }): TextLabel
 	return l
 end
 
--- A raised card: a white face with an ink outline on a solid darker side, the game's 3D look.
-local function card(name: string, z: number, parent: Instance): (Frame, Frame)
-	local side = new("Frame", { Name = name .. "Side", BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = z, Parent = parent })
-	round(side, UDim.new(0, 16))
-	local face = new("Frame", { Name = name, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = z + 1, Parent = parent })
-	round(face, UDim.new(0, 16))
-	new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = face })
-	gradient(face, { { 0, "#ffffff" }, { 1, "#e6ecfa" } })
-	return face, side
-end
-
 export type Friend = { userId: number, name: string }
 
 export type Options = {
@@ -196,6 +178,7 @@ export type LoadingScreen = typeof(setmetatable(
 		h: number,
 		u: number,
 		cardU: number,
+		eventY: number,
 		laid: boolean,
 		fading: boolean,
 		friends: { Friend },
@@ -320,17 +303,15 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	gradient(p.title, { { 0, "#fff8d6" }, { 0.45, "#ffe066" }, { 1, "#ffaa1a" } })
 	p.titleStroke = new("UIStroke", { Color = INK, Thickness = 6, LineJoinMode = Enum.LineJoinMode.Round, Parent = p.title })
 
-	-- The next Hub event: an icon, its name, a big live countdown and where it happens.
-	p.event = new("Frame", { Name = "Event", BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = root })
-	p.eventFace, p.eventSide = card("Card", 30, p.event)
-	p.eventBadge = new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromHex("#ffd21f"), BorderSizePixel = 0, ZIndex = 33, Parent = p.eventFace })
-	round(p.eventBadge)
-	new("UIStroke", { Color = INK, Thickness = 3, Parent = p.eventBadge })
-	gradient(p.eventBadge, { { 0, "#fff3a0" }, { 1, "#ffb21a" } })
-	p.eventIcon = new("TextLabel", { Name = "Icon", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", FontFace = BODY, ZIndex = 34, Parent = p.eventBadge })
-	p.eventName = new("TextLabel", { Name = "Name", BackgroundTransparency = 1, FontFace = FONT, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
-	p.eventTime = new("TextLabel", { Name = "Time", BackgroundTransparency = 1, FontFace = FONT, TextColor3 = Color3.fromHex("#2563eb"), TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
-	p.eventWhere = new("TextLabel", { Name = "Where", BackgroundTransparency = 1, FontFace = BODY, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 33, Parent = p.eventFace })
+	-- The next Hub event, as one thin strip under the wordmark: its icon, its name and a live
+	-- countdown (Kegan, 2026-12-26: "a small thin long pill under the Cartopia logo").
+	p.event = new("Frame", { Name = "Event", BackgroundColor3 = Color3.fromHex("#0a1a40"), BackgroundTransparency = 0.3, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = root })
+	round(p.event)
+	gradient(p.event, { { 0, "#16306e" }, { 1, "#0a1a40" } })
+	p.eventStroke = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.event })
+	p.eventIcon = new("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Text = "", FontFace = BODY, ZIndex = 31, Parent = p.event })
+	p.eventName = outlined({ Name = "Name", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", ZIndex = 31, Parent = p.event })
+	p.eventTime = outlined({ Name = "Time", TextColor3 = Color3.fromHex("#ffd21f"), TextXAlignment = Enum.TextXAlignment.Right, Text = "", ZIndex = 31, Parent = p.event })
 
 	-- Friends already playing: their avatar heads and how many.
 	p.friends = new("Frame", { Name = "Friends", BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = root })
@@ -382,6 +363,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		h = 0,
 		u = 1,
 		cardU = 1,
+		eventY = 0,
 		laid = false,
 		fading = false,
 		friends = {},
@@ -868,56 +850,26 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 		size(self.player, road.carScale)
 	end
 
-	-- The event card: right end of the top row, its middle on the row's line (under the wordmark on
-	-- a tall screen).
-	-- (Smaller on a small phone, so it never reaches under the wordmark.)
-	local cu = if tall then u else math.min(u, (right - (cx + wmw / 2) - 14 * u) / 316)
-	self.cardU = cu
-	local cw, ch = 316 * cu, 108 * cu
-	local ex, ey
-	if tall then
-		cw = math.min(cw, 0.9 * w)
-		ex, ey = cx - cw / 2, m + wmh + 14 * cu
-	else
-		ex, ey = right - cw, rowMid - (ch + 6 * cu) / 2 -- (its raised side included)
-	end
-	p.event.Position = UDim2.fromOffset(ex, ey)
-	p.event.Size = UDim2.fromOffset(cw, ch)
-	p.eventFace.Size = UDim2.fromScale(1, 1)
-	p.eventSide.Size = UDim2.fromScale(1, 1)
-	local badge = 64 * cu
-	local inset = (ch - badge) / 2 -- the badge sits as far in from the left as from the top
-	p.eventBadge.Position = UDim2.new(0, inset, 0.5, 0)
-	p.eventBadge.Size = UDim2.fromOffset(badge, badge)
-	local tx = inset + badge + 12 * cu
-	local tw = cw - tx - inset
-	-- The three lines as one block, centred on the badge, the same gap between each line's letters
-	-- (Kegan, 2026-12-21: "Text is not aligned well"). Each line is placed by its letters: how tall
-	-- they are (ink, part of the text size) and how far over the box's middle they sit (lift);
-	-- Luckiest Guy sits high in its box.
-	local lines = {
-		{ p.eventName, 21 * cu, 0.7, 0.2 },
-		{ p.eventTime, 38 * cu, 0.74, 0.17 },
-		{ p.eventWhere, 17 * cu, 0.72, 0.14 },
-	}
-	local gap = 8 * cu
-	local total = 2 * gap
-	for _, l in lines do
-		total += l[3] * l[2]
-	end
-	local y = ch / 2 - total / 2
-	for _, l in lines do
-		local label, z, ink, lift = l[1], l[2], l[3], l[4]
-		local mid = y + ink * z / 2 + lift * z -- the box's middle
-		label.TextSize = z
-		label.TextYAlignment = Enum.TextYAlignment.Center
-		label.Position = UDim2.fromOffset(tx, mid - z * 0.6)
-		label.Size = UDim2.fromOffset(tw, z * 1.2)
-		y += ink * z + gap
-	end
-	p.eventIcon.TextSize = badge * 0.56
-	p.eventWhere.TextScaled = false
-	p.eventWhere.TextTruncate = Enum.TextTruncate.AtEnd
+	-- The event strip: right under the wordmark, as wide as it and on the centre line; the icon and
+	-- name start at its left end, the countdown ends at its right end, all on its middle line.
+	local sh = 34 * u
+	self.cardU = u
+	self.eventY = m + wmh + 6 * u
+	p.event.Position = UDim2.fromOffset(cx - wmw / 2, self.eventY)
+	p.event.Size = UDim2.fromOffset(wmw, sh)
+	local pad = sh * 0.45
+	local es = 18 * u
+	local timeW = 96 * u
+	p.eventIcon.TextSize = es
+	p.eventIcon.Position = UDim2.fromOffset(pad, 0)
+	p.eventIcon.Size = UDim2.fromOffset(es * 1.2, sh)
+	local nx = pad + es * 1.2 + 6 * u
+	p.eventName.TextSize = es
+	p.eventName.Position = UDim2.fromOffset(nx, 0)
+	p.eventName.Size = UDim2.fromOffset(wmw - nx - pad - timeW - 8 * u, sh)
+	p.eventTime.TextSize = es
+	p.eventTime.Position = UDim2.fromOffset(wmw - pad - timeW, 0)
+	p.eventTime.Size = UDim2.fromOffset(timeW, sh)
 
 	-- Friends playing: left end of the top row, their middle on the row's line; hidden on a tall
 	-- screen or if they'd run under the wordmark.
@@ -978,8 +930,7 @@ function LoadingScreen._event(self: LoadingScreen)
 	p.eventIcon.Text = emoji
 	p.eventName.Text = name
 	p.eventTime.Text = if st.phase == "live" then "On now!" else `in {hub.clock(st.nextAt - now)}`
-	p.eventTime.TextColor3 = if st.phase == "live" then Color3.fromHex("#16a34a") else Color3.fromHex("#2563eb")
-	p.eventWhere.Text = WHERE[id] or ""
+	p.eventTime.TextColor3 = if st.phase == "live" then Color3.fromHex("#4ade80") else Color3.fromHex("#ffd21f")
 	p.event.Visible = true
 end
 
@@ -1187,16 +1138,15 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	p.titleStroke.Transparency = p.title.TextTransparency
 	local rise = 1 - (1 - clamp((t - 0.3) / 0.6, 0, 1)) ^ 2
 	self:_event()
-	local cu = self.cardU
-	p.eventFace.Position = UDim2.fromOffset(0, 16 * cu * (1 - rise))
-	p.eventSide.Position = UDim2.fromOffset(0, 6 * cu + 16 * cu * (1 - rise))
+	local dy = 10 * self.u * (1 - rise)
+	p.event.Position = UDim2.fromOffset(p.event.Position.X.Offset, self.eventY + dy)
+	p.event.BackgroundTransparency = 1 - 0.7 * rise
+	p.eventStroke.Transparency = 1 - 0.3 * rise
 	for _, d in p.event:GetDescendants() do
 		if d:IsA("TextLabel") then
 			d.TextTransparency = 1 - rise
-		elseif d:IsA("UIStroke") then
+		elseif d:IsA("UIStroke") and d ~= p.eventStroke then
 			d.Transparency = 1 - rise
-		elseif d:IsA("Frame") then
-			d.BackgroundTransparency = 1 - rise
 		end
 	end
 	p.friendsText.TextTransparency = 1 - rise

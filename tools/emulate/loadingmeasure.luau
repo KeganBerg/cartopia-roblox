@@ -69,15 +69,20 @@ for _, size in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 10
 	check("bar bottom margin", h - by - bh, 26 * screen.u)
 	check("wordmark top margin", wy - wh / 2, 26 * screen.u)
 	local ex, ey, ew, eh = box(p.event)
-	check("event card right margin", w - ex - ew, 26 * screen.u)
-	check("event card middle on top row", ey + (eh + 6 * screen.cardU) / 2, wy)
+	check("event strip centre x", ex + ew / 2, cx)
+	check("event strip as wide as the wordmark", ew, ww)
+	check("event strip under the wordmark", ey - (wy + wh / 2), 6 * screen.u)
+	local nx = p.eventName.Position.X.Offset
+	check("strip name and time on one line", p.eventName.Position.Y.Offset + p.eventName.Size.Y.Offset / 2, p.eventTime.Position.Y.Offset + p.eventTime.Size.Y.Offset / 2)
+	check("strip time ends at its right padding", ew - (p.eventTime.Position.X.Offset + p.eventTime.Size.X.Offset), p.eventIcon.Position.X.Offset)
+	check("strip name clear of time", math.min(0, p.eventTime.Position.X.Offset - (nx + p.eventName.Size.X.Offset)), 0)
 	if p.friends.Visible then
 		local fx, fy, fw, fh = box(p.friends)
 		check("friends left margin", fx, 26 * screen.u)
 		check("friends middle on top row", fy + fh / 2, wy)
 		check("friends clear of wordmark", math.min(0, wx - ww / 2 - (fx + fw)), 0)
 	end
-	check("card clear of wordmark", math.min(0, ex - (wx + ww / 2)), 0)
+	check("strip clear of the car", math.min(0, car.root.Position.Y.Offset - (ey + eh)), 0)
 	local lx, ly, lw, lh = box(p.label)
 	check("label starts at bar's left end", lx, bx)
 	local px, py, pw, ph = box(p.percent)
