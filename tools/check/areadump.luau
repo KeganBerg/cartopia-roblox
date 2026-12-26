@@ -40,6 +40,9 @@ local RS = game:GetService("ReplicatedStorage")
 pcall(function()
 	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 end)
+-- (Townspeople wear their meshes here as in the game, not the plain stand-ins they have until
+-- those arrive.)
+emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.AvatarMeshes).preview = true
 local Places = emu.require(RS.Shared.Places)
 local Landscape = emu.require(RS.Shared.Landscape)
 
@@ -535,7 +538,8 @@ AREAS.island = {
 		local drop = -(Town.FLOOR - Island.WATER - Sunbird.DECK) - 0.45
 		local ship = {}
 		for _, p in Sunbird.pieces("down", 6, drop) do
-			if not p.who then
+			-- (Its far shape is never drawn with the near one: client/Island leaves it out.)
+			if not p.who and p.lod ~= "mid" then
 				table.insert(ship, p)
 			end
 		end
@@ -601,8 +605,8 @@ AREAS.desert = {
 	end,
 }
 
--- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown): what client/Farmland draws in Alpenglow
--- Village and Peak Fuel. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
+-- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown, shared/SnowPlaces): what client/Farmland draws
+-- in Alpenglow Village, Peak Fuel and the places round the valley. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
 -- own pine models: not pieces.)
 AREAS.snow = {
 	pieces = function()
@@ -610,7 +614,11 @@ AREAS.snow = {
 		local SnowTown = emu.require(RS.Shared.SnowTown)
 		local SINK = emu.require(RS.Shared.FarmProps).SINK
 		local out = {}
-		for _, s in SnowTown.spots("winter") do
+		local spots = SnowTown.spots("winter")
+		for _, s in emu.require(RS.Shared.SnowPlaces).spots() do
+			table.insert(spots, s)
+		end
+		for _, s in spots do
 			local made = if s.make then s.make() else s.pieces
 			local n = #out
 			framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)

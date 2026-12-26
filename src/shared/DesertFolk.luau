@@ -81,6 +81,10 @@ function DesertFolk.open(u: number, v: number, m: number): boolean
 	if Landscape.road(x, z) < Landscape.SHOULDER + m then
 		return false
 	end
+	-- (Nor on the rally's track.)
+	if Desert.track(u, v) < Desert.TRACK_HALF + 4 + m then
+		return false
+	end
 	if Desert.junction(x, z) < m + 30 or not Town.clear(u, v, m) then
 		return false
 	end

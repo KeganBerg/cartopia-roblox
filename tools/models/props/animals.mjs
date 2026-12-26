@@ -78,8 +78,20 @@ function quad(q) {
   const parts = []
   const step = q.step ?? 0.075, fine = q.fine ?? 0.17, err = q.err ?? 0.034
   const add = (name, bone, at, spec, more = {}) => parts.push({ name, bone, at, ...more, ...spec })
-  add('body', 'body', [0, 0, 0], { ...q.body, step, fine, err })
-  add('head', 'neck', q.neck, { ...q.head, step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.6 })
+  // (The neck and the body take the light as one, so no seam shows where they meet: under the neck
+  // as they stand, over it as they are with its head down in the grass. graze: how far it turns down,
+  // and moves down and ahead, as client/AnimalMeshes' GRAZE has it.)
+  const melt = 0.5, [turn, dip, on] = q.graze, c = Math.cos(turn), n = Math.sin(turn)
+  const [, ny, nz] = q.neck
+  // Each from the neck's root: the body, the body as the head has it when it's down, and the head as
+  // the body has it then.
+  const bodyF = (x, y, z) => q.body.f(x, y + ny, z + nz)
+  const bodyDown = (x, y, z) => bodyF(x, y * c - z * n - dip, y * n + z * c + on)
+  const headDown = (x, y, z) => q.head.f(x, (y + dip) * c + (z - on) * n, (z - on) * c - (y + dip) * n)
+  const over = (stand, down) => (x, y, z) => lerp(stand(x, y, z), down(x, y, z), clamp(0.5 + (y - z) * 0.9, 0, 1))
+  const lit = over(union(melt, bodyF, q.head.f), union(melt, bodyF, headDown))
+  add('body', 'body', [0, 0, 0], { shade: (x, y, z) => lit(x, y - ny, z - nz), ...q.body, step, fine, err })
+  add('head', 'neck', q.neck, { shade: over(union(melt, q.head.f, bodyF), union(melt, q.head.f, bodyDown)), ...q.head, step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.6 })
   add('tail', 'tail', q.tail.at, { ...q.tail, step: step * 0.6, fine: fine * 0.6, err: err * 0.5 })
   const [f1, f2] = legs(q.fore), [h1, h2] = legs({ ...q.hind, hind: true })
   const fk = [0, -q.fore.top, 0], hk = [0, -q.hind.top, 0]
@@ -160,6 +172,7 @@ function cow() {
   const hang = onto(face, [0, -0.6, 1.12])
   const bell = union(0.03, C(add3(hang, [0, 0.02, 0]), add3(hang, [0, -0.16, 0]), 0.075, 0.075), C(add3(hang, [0, -0.24, 0]), add3(hang, [0, -0.5, 0]), 0.16, 0.25), (x, y, z) => smax(Math.hypot(x - hang[0], z - hang[2]) - 0.31, Math.abs(y - hang[1] + 0.66) - 0.05, 0.05), S(add3(hang, [0, -0.76, 0]), 0.085))
   return quad({
+    graze: [0.98, 0.3, 0.12],
     body: {
       f: body, lo: [-1.7, 1.2, -3.3], hi: [1.7, 5.4, 3.7], tris: 760,
       regions: [['mark', blots([[[1.2, 4.0, 1.1], [0.95, 1.1, 0.95]], [[-1.2, 3.4, 0.2], [0.9, 1.15, 1.25]], [[0.9, 3.9, -1.5], [1.0, 1.1, 0.85]], [[-0.8, 4.6, -2.1], [0.95, 0.85, 0.75]], [[-1.0, 4.2, 2.3], [0.6, 0.8, 0.6]], [[1.1, 2.6, -0.3], [0.5, 0.5, 0.5]]])]],
@@ -202,7 +215,7 @@ function horse(kind) {
     E([0, 5.35, -1.95], [1.18 * g, 1.2 * g, 1.15]),
     C([0, 5.95, 1.7], [0, 5.9, -2.2], 0.48 * g, 0.46 * g),
     E([0, 4.75, 2.5], [0.72 * g, 0.95 * g, 0.6]),
-    C([0, 5.3, 1.9], [0, 5.72, 2.72], 1.02 * g, 0.84 * g),
+    C([0, 5.3, 1.9], [0, 5.68, 2.42], 1.02 * g, 0.83 * g),
     ...both((e) => E([e * 0.66 * g, 4.4, 1.85], [0.46 * g, 0.95, 0.68])),
     ...both((e) => E([e * 0.68 * g, 4.75, -2.05], [0.52 * g, 1.15, 0.95])))
   const neck = [0, 5.9, 2.35]
@@ -244,6 +257,7 @@ function horse(kind) {
   }
   if (kind === 'carousel') return { body, head: whole, neck, o, more }
   const q = quad({
+    graze: deer ? [1.42, 0.14 / k, 0.18 / k] : [1.42, 0.2, 0.25],
     body: {
       f: body, lo: [-1.7, 3.2, -3.5], hi: [1.7, 7.4, 3.8], tris: 700,
       regions: deer ? [['light', (x, y, z) => Math.min(y - 4.12 + Math.abs(x) * 0.45 + Math.max(0, Math.abs(z) - 1.3) * 0.6, len3(x / 0.62, (y - 5.05) / 0.95, (z + 3.25) / 0.6) * 0.6 - 0.6)]] : [],
@@ -263,7 +277,7 @@ function horse(kind) {
       extra: [...eyes(head, add3(o, [0.52, -0.06, 0.58]), deer ? 0.15 : 0.135), ...more],
     },
     tail: deer
-      ? { at: [0, 5.75, -2.95], f: fur(E([0, -0.35, -0.12], [0.26, 0.52, 0.17]), 0.02, 9), lo: [-0.4, -1.1, -0.45], hi: [0.4, 0.4, 0.25], tris: 90, regions: [['light', (x, y, z) => Math.max(z + 0.16, -y - 5)]] }
+      ? { at: [0, 5.75, -2.95], f: fur(E([0, -0.35, -0.12], [0.26, 0.52, 0.17]), 0.02, 9), lo: [-0.4, -1.1, -0.45], hi: [0.4, 0.4, 0.25], tris: 90, regions: [['light', (x, y) => y + 0.42]] }
       : { at: [0, 5.95, -2.85], role: 'mane', f: fur(union(0.12, chain(0.12, [[0, 0, 0.12], [0, 0.02, -0.28], [0, -0.7, -0.62], [0, -1.9, -0.72], [0, -3.0, -0.6]], [0.17, 0.24, 0.36, 0.38, 0.1])), 0.035, 8), lo: [-0.6, -3.4, -1.3], hi: [0.6, 0.4, 0.4], tris: 260 },
     fore: { at: [0.62 * g, 4.05, 1.95], top: 1.85, shin: 2.2, r: deer ? [0.34, 0.2, 0.13, 0.2] : [0.42, 0.28, 0.185, 0.31], hoof: 0.4, cloven: deer },
     hind: { at: [0.64 * g, 4.2, -2.1], top: 1.7, shin: 2.5, r: deer ? [0.42, 0.22, 0.135, 0.2] : [0.5, 0.31, 0.195, 0.31], hoof: 0.4, cloven: deer },
@@ -351,6 +365,7 @@ function sheep() {
   const ruff = tufts(E([0, 0.05, 0.05], [0.72, 0.75, 0.5]), 44, [0, 0.05, 0.05], [0.7, 0.72, 0.48], 0.2)
   const mouth = lineOn(whole, [add3(o, [-0.2, -0.58, 0.98]), add3(o, [0, -0.56, 1.2]), add3(o, [0.2, -0.58, 0.98])], 0.018)
   return quad({
+    graze: [0.95, 0.35, 0.1],
     body: { f: wool, lo: [-1.7, 1.1, -2.4], hi: [1.7, 4.3, 2.3], tris: 2100, role: 'wool' },
     step: 0.07, err: 0.028,
     neck,
@@ -383,6 +398,7 @@ function pig() {
   const smile = lineOn(head, [add3(o, [-0.34, -0.42, 0.72]), add3(o, [-0.2, -0.56, 0.86]), add3(o, [0, -0.6, 0.94]), add3(o, [0.2, -0.56, 0.86]), add3(o, [0.34, -0.42, 0.72])], 0.022)
   const curl = Array.from({ length: 16 }, (_, i) => { const t = i / 15, a = t * Math.PI * 3.2; return [0.17 * Math.sin(a), 0.1 + 0.17 * (1 - Math.cos(a)) * 0.9, -0.05 - 0.42 * t] })
   return quad({
+    graze: [0.42, 0.2, 0.1],
     body: { f: body, lo: [-1.5, 0.5, -2.3], hi: [1.5, 3.3, 2.7], tris: 620 },
     step: 0.06, err: 0.026,
     neck,
@@ -511,7 +527,7 @@ function standing(b) {
     gull: () => union(0.02, C([0, o[1] - 0.03, f - 0.08], [0, o[1] - 0.05, f + 0.24], 0.075, 0.05), C([0, o[1] - 0.05, f + 0.22], [0, o[1] - 0.12, f + 0.3], 0.045, 0.02)),
   }
   const lo = [-0.75, legH - 0.2, -1.9], hi = [0.75, o[1] + 0.55, f + 0.3]
-  const t = { step: 0.04, fine: 0.09, err: 0.013 }
+  const t = { step: 0.04, fine: b.fine ?? 0.09, err: 0.013 }
   const crest = b.crest ? [{ role: 'tip', f: union(0.02, ...[0, 1].map((i) => blade([0, o[1] + 0.14 - i * 0.05, o[2] - 0.05], [0, o[1] + 0.12 - i * 0.14, o[2] - 0.75], 0.06, 0.035, [0, 1, 0])), ...both((e) => blade([e * 0.17, o[1] + 0.1, o[2] + 0.1], [e * 0.12, o[1] + 0.13, o[2] - 0.4], 0.055, 0.06, [0, 1, 0]))), lo: [-0.35, o[1] - 0.25, o[2] - 0.95], hi: [0.35, o[1] + 0.4, o[2] + 0.3], step: 0.026, err: 0.007, tris: 120 }] : []
   return {
     joints: {}, scale: b.k ?? 1,
@@ -535,14 +551,16 @@ function owl() {
   const wings = union(0, ...both((e) => union(0.05, E([e * 0.5, 0.98, -0.02], [0.13, 0.6, 0.36]), ...[0, 1, 2].map((i) => blade([e * 0.5, 1.0, -0.05 - i * 0.1], [e * 0.36, 0.22 + i * 0.05, -0.2 - i * 0.12], 0.13, 0.055, [0, 0, 1])))))
   const tail = union(0.03, ...[-1, 0, 1].map((i) => blade([i * 0.08, 0.55, -0.35], [i * 0.17, 0.1, -0.62], 0.13, 0.05, [1, 0, 0])))
   // Flecks: short dark bars across the back, wings and crown.
-  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.055, 0.02, 0.055])] }).filter(([p]) => p[2] < 0.12 || p[1] < 1.2).map((x) => x[1]))
+  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.075, 0.034, 0.075])] }).filter(([p]) => p[2] < 0.12 || p[1] < 1.2).map((x) => x[1]))
+  // (Painted on, near enough: each lies flush with the feathers.)
+  const flat = (field, marks) => (x, y, z) => smax(marks(x, y, z), field(x, y, z) - 0.004, 0.003)
   const eyeAt = (e) => [e * 0.2, o[1] + 0.03, o[2] + 0.36]
   return {
     joints: {}, scale: 1.1,
     parts: [
       { name: 'body', bone: 'body', at: [0, 0, 0], f: union(0.05, f, tail), lo: [-0.75, 0.05, -0.85], hi: [0.75, 2.35, 0.75], step: 0.04, fine: 0.09, err: 0.014, tris: 460, extra: [
         { role: 'mark', f: wings, lo: [-0.8, 0.05, -0.75], hi: [0.8, 1.75, 0.6], step: 0.04, err: 0.013, tris: 300 },
-        { role: 'fleck', f: flecks(union(0, f, wings), 90, [0, 1.15, 0], [0.55, 1.0, 0.5]), lo: [-0.8, 0.1, -0.8], hi: [0.8, 2.35, 0.75], step: 0.024, err: 0.008, tris: 700 },
+        { role: 'fleck', f: flat(union(0, f, wings), flecks(union(0, f, wings), 90, [0, 1.15, 0], [0.55, 1.0, 0.5])), lo: [-0.8, 0.1, -0.8], hi: [0.8, 2.35, 0.75], step: 0.018, err: 0.0035, tris: 1400 },
         { role: 'iris', f: union(0, ...both((e) => S(eyeAt(e), 0.105))), lo: [-0.4, o[1] - 0.12, o[2] + 0.2], hi: [0.4, o[1] + 0.2, o[2] + 0.55], step: 0.03, err: 0.007, tris: 120 },
         { role: 'eye', f: union(0, ...both((e) => S(add3(eyeAt(e), [0, 0, 0.052]), 0.066))), lo: [-0.4, o[1] - 0.12, o[2] + 0.2], hi: [0.4, o[1] + 0.2, o[2] + 0.55], step: 0.022, err: 0.005, tris: 100 },
         { role: 'glint', f: union(0, ...both((e) => S(add3(eyeAt(e), [0.03, 0.045, 0.1]), 0.02))), lo: [-0.4, o[1] - 0.05, o[2] + 0.3], hi: [0.4, o[1] + 0.2, o[2] + 0.55], step: 0.01, err: 0.003, tris: 40 },
@@ -557,17 +575,17 @@ function duck(kind) {
   const chick = kind === 'chick'
   const o = chick ? [0, 1.42, 0.92] : [0, 1.55, 1.05], hr = chick ? 0.47 : 0.41
   const body = union(0.25, E([0, 0.32, 0], [0.82, 0.62, 1.4]), E([0, 0.45, 0.75], [0.66, 0.6, 0.62]), C([0, 0.7, 0.85], [0, o[1] - 0.1, o[2] - 0.05], 0.42, chick ? 0.36 : 0.29), E(o, [hr * 0.92, hr, hr * 1.12]))
-  const tail = chick ? C([0, 0.55, -1.2], [0, 0.72, -1.5], 0.2, 0.06) : union(0.04, ...[-1, 0, 1].map((i) => blade([i * 0.1, 0.55, -1.05], [i * 0.24, 0.92, -1.85 + Math.abs(i) * 0.1], 0.19, 0.07, [1, 0, 0])))
+  const tail = chick ? C([0, 0.55, -1.2], [0, 0.72, -1.5], 0.2, 0.06) : union(0.04, ...[-1, 0, 1].map((i) => blade([i * 0.1, 0.55, -1.05], [i * 0.24, 0.92, -1.85 + Math.abs(i) * 0.1], 0.2, 0.1, [1, 0, 0])))
   const whole = union(0.08, body, tail)
-  const wings = union(0, ...both((e) => union(0.06, E([e * 0.72, 0.6, 0.0], [0.17, 0.4, 0.85]), ...[0, 1, 2].map((i) => blade([e * 0.72, 0.75 - i * 0.16, 0.0], [e * (0.42 + i * 0.05), 0.88 - i * 0.17, -1.42 + i * 0.14], 0.17, 0.06, [0, 1, 0])))))
+  const wings = union(0, ...both((e) => union(0.06, E([e * 0.72, 0.6, 0.0], [0.17, 0.4, 0.85]), ...[0, 1, 2].map((i) => blade([e * 0.72, 0.75 - i * 0.16, 0.0], [e * (0.42 + i * 0.05), 0.88 - i * 0.17, -1.42 + i * 0.14], 0.18, 0.1, [0, 1, 0])))))
   const bill = union(0.05, (x, y, z) => smax(C([0, o[1] - 0.1, o[2] + hr * 0.8], [0, o[1] - 0.2, o[2] + hr + 0.52], 0.21, 0.2)(x * 0.92, y, z), Math.abs(y - (o[1] - 0.1 - (z - o[2] - hr * 0.8) * 0.17)) - 0.075, 0.05))
   const neckY = 1.08
   return {
     joints: {},
-    parts: [{ name: 'body', bone: 'body', at: [0, 0, 0], f: whole, lo: [-1.0, -0.45, -2.1], hi: [1.0, 2.2, 1.85], step: 0.07, fine: 0.14, err: 0.02, tris: 620, regions: chick
+    parts: [{ name: 'body', bone: 'body', at: [0, 0, 0], f: whole, lo: [-1.0, -0.45, -2.1], hi: [1.0, 2.2, 1.85], step: 0.05, fine: 0.09, err: 0.01, tris: 900, regions: chick
       ? [['mark', (x, y, z) => Math.max(o[1] + 0.12 - y, z - o[2] - 0.22, -1)], ['mark', (x, y, z) => Math.max(0.72 - y - 0.03 * Math.sin(z * 9), z - 0.5)]].slice(0, 2)
       : [['head', (x, y, z) => Math.max(neckY - y + (z - 0.9) * -0.15, 0.2 - z)], ...(kind === 'drake' ? [['collar', (x, y, z) => Math.max(neckY - 0.11 - y + (z - 0.9) * -0.15, 0.2 - z)]] : []), ['breast', (x, y, z) => 0.62 - z + (y - 0.3) * 0.25 + 0.04 * Math.sin(y * 9 + x * 6)], ['tail', (x, y, z) => Math.max(z + 1.12, 0.52 - y + (z + 1.12) * -0.15)]],
-    extra: [{ role: 'back', f: wings, lo: [-1.05, 0.0, -1.7], hi: [1.05, 1.25, 1.0], step: 0.06, err: 0.018, tris: 320 }, extra('beak', bill, [0, o[1] - 0.15, o[2] + hr + 0.15], [0.4, 0.35, 0.62], 100, 0.045), ...eyes(body, [hr * 0.75, o[1] + 0.1, o[2] + hr * 0.5], chick ? 0.085 : 0.075, 0.75, 36)] }],
+    extra: [{ role: 'back', f: wings, lo: [-1.05, 0.0, -1.7], hi: [1.05, 1.25, 1.0], step: 0.035, err: 0.008, tris: 700 }, extra('beak', bill, [0, o[1] - 0.15, o[2] + hr + 0.15], [0.4, 0.35, 0.62], 100, 0.045), ...eyes(body, [hr * 0.75, o[1] + 0.1, o[2] + hr * 0.5], chick ? 0.085 : 0.075, 0.75, 36)] }],
   }
 }
 
@@ -737,7 +755,7 @@ const KINDS = {
   toucan: () => flyer({ beak: 'toucan', headR: 0.25, tail: [0.75, 0.12], eye: 0.055, k: 0.8, regions: (h) => [['light', (x, y, z) => len3(x / 0.26, (y - h[1] + 0.17) / 0.2, (z - h[2] - 0.05) / 0.26) * 0.2 - 0.2]] }),
   // Standing: a gull on the quays, the birds Ranger's side quest looks for.
   gull: () => standing({ leg: 0.36, head: [0, 1.3, 0.62], headR: 0.235, beak: 'gull', tilt: 0.12, tail: 0.35, legR: 0.04, toe: 0.2, k: 0.95 }),
-  eagle: () => standing({ leg: 0.42, head: [0, 1.62, 0.55], headR: 0.25, neckR: [0.36, 0.24], beak: 'hook', tilt: 0.75, tail: 0.55, legR: 0.075, toe: 0.26, k: 1.6, regions: ({ o }) => [['head', (x, y, z) => o[1] - 0.3 - y + 0.035 * Math.sin(Math.atan2(x, z) * 11)]] }),
+  eagle: () => standing({ leg: 0.42, head: [0, 1.62, 0.55], headR: 0.25, neckR: [0.36, 0.24], beak: 'hook', tilt: 0.75, tail: 0.55, legR: 0.075, toe: 0.26, k: 1.6, fine: 0.045, regions: ({ o }) => [['head', (x, y, z) => o[1] - 0.3 - y + 0.035 * Math.sin(Math.atan2(x, z) * 11)]] }),
   heron: () => standing({ leg: 2.0, head: [0, 3.75, 0.8], headR: 0.2, neckPts: [[0, 2.6, 0.45], [0, 2.85, 0.85], [0, 3.15, 0.8], [0, 3.42, 0.55], [0, 3.72, 0.68]], neckR: [0.26, 0.17, 0.125, 0.12, 0.15], beak: 'dagger', beakLen: 0.75, tilt: 0.45, tail: 0.2, legR: 0.042, toe: 0.32, crest: true, eye: 0.042, k: 1.4, regions: ({ o }) => [['head', (x, y, z) => Math.min(2.75 - y + (z - 0.4) * -0.6, 1) + 0]] }),
   kingfisher: () => standing({ leg: 0.2, head: [0, 1.18, 0.42], headR: 0.33, neckR: [0.36, 0.3], beak: 'dagger', beakLen: 0.6, tilt: 0.7, tail: 0.1, legR: 0.045, toe: 0.17, eye: 0.06, k: 0.8, regions: ({ o, y }) => [['light', (x, yy, z) => len3((Math.abs(x) - 0.27) / 0.1, (yy - o[1] + 0.05) / 0.08, (z - o[2] + 0.12) / 0.14) * 0.08 - 0.08], ['belly', (x, yy, z) => Math.max(yy - o[1] + 0.13, -(z - 0.05 - (0.62 - yy) * -0.5) + Math.abs(x) * 0.6)]] }),
   owl,

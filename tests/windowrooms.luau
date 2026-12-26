@@ -100,7 +100,7 @@ return function(test)
 	end)
 
 	test("windowrooms: every room has its linings, a light and things suited to the building", function()
-		local KINDS = { "home", "grand", "office", "shop", "food", "clinic", "school", "garage" }
+		local KINDS = { "home", "grand", "office", "shop", "food", "clinic", "school", "garage", "lounge", "cabin", "ruin:saloon", "ruin:bank", "ruin:store", "ruin:church" }
 		for _, c in cases do
 			local D = WR.depths(c.size, c.panes)
 			local use = WR.usable(c.size, c.panes)
@@ -111,6 +111,7 @@ return function(test)
 					local per, count = {}, 0
 					for _, p in WR.carve(c.size, c.panes, kind, low) do
 						count += 1
+						assert(not (p.lit and string.sub(kind, 1, 5) == "ruin:"), `{kind} {p.n} is lit`)
 						if p.pane then
 							per[p.pane] = per[p.pane] or {}
 							per[p.pane][p.n] = (per[p.pane][p.n] or 0) + 1
@@ -134,7 +135,9 @@ return function(test)
 					for i in c.panes do
 						local r = per[i]
 						assert(r and r.RoomBack == 1 and r.RoomSide == 2 and r.RoomFloor == 1 and r.RoomCeiling == 1, `{kind} room {i} incomplete`)
-						assert((r.RoomLamp or 0) == (if low then 0 else 1), `{kind} room {i} light`)
+						-- (Nothing is lit in an abandoned building.)
+						local dark = string.sub(kind, 1, 5) == "ruin:"
+						assert((r.RoomLamp or 0) == (if low or dark then 0 else 1), `{kind} room {i} light`)
 						local things = 0
 						for n, v in r do
 							if string.sub(n, 1, 4) ~= "Room" then

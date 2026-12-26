@@ -20,6 +20,7 @@ local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
+local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
@@ -164,7 +165,38 @@ end
 -- (The tower floors over the lobbies are built from the same pieces, client/Lifts.)
 InteriorsClient.make = make
 
-type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model? }
+type Shop = { unit: any, at: Vector3, frame: CFrame, model: Model?, lit: Model? }
+
+-- A resort chalet's windows while it isn't furnished (shared/SnowTown: unit.lit): a dim room behind
+-- each, warm at night like the windows upstairs, with a shelf of things dark against it. Without it
+-- the ground floors across the plaza stood black and empty.
+local LIT = 420 -- studs from a shop's middle
+local function litWindows(u: any, frame: CFrame): Model
+	local m = Instance.new("Model")
+	m.Name = "WindowGlow"
+	local g0, g1 = 4, (u.w + 2) / 2 - 1.7
+	local gw = g1 - g0
+	local function put(p: any): BasePart
+		local q = make(p, frame)
+		q.Parent = m
+		return q
+	end
+	for _, sx in { -1, 1 } do
+		local ga = sx * (g0 + g1) / 2
+		local back = put({ n = "GlowBack", s = "Block", u = ga, y = 7.55, v = 0.75, w = gw + 0.3, h = 9.6, d = 0.1, c = "#33505e" })
+		back:SetAttribute("Night", "#ffcf8a")
+		back:AddTag("Lantern")
+		put({ n = "GlowShelf", s = "Block", u = ga, y = 5.2, v = 0.5, w = gw, h = 0.3, d = 0.35, c = "#4a3222", m = "Wood" })
+		local n = math.max(2, math.floor(gw / 2.2))
+		for k = 0, n - 1 do
+			local h = 0.9 + ((u.seed + k * 7 + sx) % 5) * 0.32
+			put({ n = "GlowGoods", s = "Block", u = ga - gw / 2 + (k + 0.5) * gw / n, y = 5.35 + h / 2, v = 0.5, w = 0.8 + (k * 3 % 4) * 0.18, h = h, d = 0.3, c = ({ "#5a3a2a", "#6b2f2a", "#33443a", "#3a3f55" })[(u.seed + k) % 4 + 1] })
+		end
+	end
+	return m
+end
+
+InteriorsClient._litWindows = litWindows -- (for tools/emulate)
 
 -- The shop you're standing in, if any (its unit), and the door's ring as you step in.
 local inShop: any = nil
@@ -203,6 +235,10 @@ function InteriorsClient.start()
 		for _, u in SnowTown.units() do
 			table.insert(all, u)
 		end
+		-- (Hollowmere Lodge, the bathhouse and the huts, shared/SnowPlaces.)
+		for _, u in SnowPlaces.units() do
+			table.insert(all, u)
+		end
 		for _, u in all do
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			-- (Its middle: half its depth in from the glass.)
@@ -210,6 +246,14 @@ function InteriorsClient.start()
 			local k = key(math.floor(at.X / CELL), math.floor(at.Z / CELL))
 			grid[k] = grid[k] or {}
 			table.insert(grid[k], { unit = u, at = at, frame = frame })
+		end
+		local glows: { Shop } = {}
+		for _, list in grid do
+			for _, s in list do
+				if s.unit.lit then
+					table.insert(glows, s)
+				end
+			end
 		end
 		local open: { Shop } = {}
 		local wait = 0
@@ -235,6 +279,17 @@ function InteriorsClient.start()
 						s.model = nil
 					end
 					table.remove(open, i)
+				end
+			end
+			for _, s in glows do
+				local want = s.model == nil and (s.at - p).Magnitude < LIT
+				if want and not s.lit then
+					local m = litWindows(s.unit, s.frame)
+					m.Parent = folder
+					s.lit = m
+				elseif not want and s.lit then
+					FadeIn.out(s.lit)
+					s.lit = nil
 				end
 			end
 			-- Which open shop you're in: between its glass and back wall, across its width.

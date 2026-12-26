@@ -113,7 +113,8 @@ function Places.hoodooSpots(): { { number } }
 			-- (Thicker toward the valley's middle, thinning out at its edges.)
 			if e < 1 and hash(i, 3, 802) > 0.25 + 0.55 * e then
 				local du, dv = u - Places.DIAL.u, v - Places.DIAL.v
-				if math.sqrt(du * du + dv * dv) > Places.DIAL.r + 26 and offRoad(u, v, 14) then
+				-- (Nor on the rally's track: it weaves between them, shared/Desert.RALLY.)
+				if math.sqrt(du * du + dv * dv) > Places.DIAL.r + 26 and offRoad(u, v, 14) and Desert.track(u, v) > Desert.TRACK_HALF + 9 then
 					table.insert(list, { u, v, i })
 				end
 			end
@@ -179,7 +180,7 @@ local function dialPieces(): { Piece }
 	end
 	-- The plaque by the way in from the road (+z): its riddle, the first hint of what's below.
 	box(out, "DialPlinth", "Block", 13, 1.3, R + 6, 3, 2.6, 1.6, STONE_DARK, "Sandstone", { lod = "near", solid = true })
-	local plaque = box(out, "DialPlaque", "Block", 13, 3.6, R + 6, 9, 3.6, 0.4, "#6b4b2a", "Metal", { lod = "near", text = "WHEN THE SUN GOES DOWN THE SANDS REMEMBER", tc = "#f3d27a", font = "LuckiestGuy", rx = -0.25 })
+	local plaque = box(out, "DialPlaque", "Block", 13, 3.6, R + 6, 9, 3.6, 0.4, "#6b4b2a", "Metal", { lod = "near", text = "WHEN THE SUN GOES DOWN\nTHE SANDS REMEMBER", tc = "#f3d27a", font = "LuckiestGuy", rx = -0.25 })
 	plaque.ry = math.pi -- (read walking in from the road: its front toward +z)
 	return out
 end
@@ -385,16 +386,18 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 	local brick = h.kind == "bank"
 	local wm = if brick then "Brick" else "WoodPlanks"
 	local wc = if brick then "#8d6450" else wall
-	-- The walls: the front in pieces round its door and windows, the sides, the back.
+	-- The walls: the front either side of the door, thick enough for client/WindowRooms to cut a dusty
+	-- room in behind each window (FB deep), the sides from there on, the back.
+	local FB = 6.6
 	local door = if h.kind == "livery" then 10 else 4.4
 	local dh = if h.kind == "livery" then 10 else 8
-	box(out, "GhostFrontL", "Block", -(W / 2 + door / 2) / 2, H / 2, 0, W / 2 - door / 2, H, 0.8, wc, wm, { lod = "both", solid = true })
-	box(out, "GhostFrontR", "Block", (W / 2 + door / 2) / 2, H / 2, 0, W / 2 - door / 2, H, 0.8, wc, wm, { lod = "both", solid = true })
+	box(out, "GhostFrontL", "Block", -(W / 2 + door / 2) / 2, H / 2, (FB - 0.4) / 2, W / 2 - door / 2, H, FB + 0.4, wc, wm, { lod = "both", solid = true })
+	box(out, "GhostFrontR", "Block", (W / 2 + door / 2) / 2, H / 2, (FB - 0.4) / 2, W / 2 - door / 2, H, FB + 0.4, wc, wm, { lod = "both", solid = true })
 	box(out, "GhostOverDoor", "Block", 0, (dh + H) / 2, 0, door, H - dh, 0.8, wc, wm, { lod = "both", solid = true })
 	box(out, "GhostFalseFront", "Block", 0, (H + FT) / 2, 0, W, FT - H, 0.8, wc, wm, { lod = "both", solid = true })
 	box(out, "GhostCornice", "Block", 0, FT + 0.3, -0.3, W + 1, 0.6, 1.4, trim, "Wood", { lod = "near" })
 	for _, sx in { -1, 1 } do
-		box(out, "GhostSide", "Block", sx * (W / 2 - 0.4), H / 2, D / 2, 0.8, H, D, wc, wm, { lod = "both", solid = true })
+		box(out, "GhostSide", "Block", sx * (W / 2 - 0.4), H / 2, (FB + D) / 2, 0.8, H, D - FB, wc, wm, { lod = "both", solid = true })
 	end
 	box(out, "GhostBack", "Block", 0, H / 2, D - 0.4, W - 1.6, H, 0.8, wc, wm, { lod = "both", solid = true })
 	-- The dark doorway (the room inside is bare and dark), its frame.
@@ -409,7 +412,7 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 		for _, sx in { -1, 1 } do
 			local wx = sx * (door / 2 + (W / 2 - door / 2) / 2)
 			if h.kind ~= "livery" or st > 0 then
-				box(out, "GhostWindow", "Block", wx, wy, -0.42, 3.4, 4, 0.06, DARK, "Glass", { lod = "near" })
+				box(out, "GhostWindow", "Block", wx, wy, -0.42, 3.4, 4, 0.06, "#8a8472", "Glass", { lod = "near", t = 0.62, room = "ruin:" .. (if st > 0 then "hotel" else h.kind) })
 				box(out, "GhostSill", "Block", wx, wy - 2.2, -0.6, 4.2, 0.35, 0.5, trim, "Wood", { lod = "fine" })
 				box(out, "GhostLintel", "Block", wx, wy + 2.2, -0.6, 4.2, 0.35, 0.5, trim, "Wood", { lod = "fine" })
 				if brick then
@@ -568,6 +571,10 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 		for k = 1, 5 do
 			local px = (hash(seed, k, 806) - 0.5) * (W - 4)
 			local py = 1.5 + hash(seed, k, 807) * (H - 3)
+			-- (Not across a window, its room shows there: down under the sill instead.)
+			if math.abs(math.abs(px) - (door / 2 + (W / 2 - door / 2) / 2)) < 3.7 and math.abs(py - 5.6) < 3.4 then
+				py = 1.5
+			end
 			if math.abs(px) > door / 2 + 1 or py > dh + 1 then
 				box(out, "BankLath", "Block", px, py, -0.36, 1.6 + hash(seed, k, 808) * 1.4, 0.9 + hash(seed, k, 809), 0.1, "#3e2e22", "WoodPlanks", { lod = "near" })
 			end
@@ -615,16 +622,20 @@ local function churchPieces(): { Piece }
 	box(out, "ChurchFront", "Block", -5, H / 2, 0, 6, H, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 	box(out, "ChurchFront", "Block", 5, H / 2, 0, 6, H, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 	box(out, "ChurchOverDoor", "Block", 0, (8 + H) / 2, 0, 4, H - 8, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
-	box(out, "ChurchDoorway", "Block", 0, 4, 0.5, 4, 8, 0.2, DARK, "SmoothPlastic", { lod = "near" })
+	box(out, "ChurchDoorway", "Block", 0, 4, 0.4, 4, 8, 0.2, DARK, "SmoothPlastic", { lod = "near" })
 	for _, sx in { -1, 1 } do
-		box(out, "ChurchSide", "Block", sx * (W / 2 - 0.4), H / 2, D / 2, 0.8, H, D, wall, "WoodPlanks", { lod = "both", solid = true })
 		for k = 0, 2 do
-			box(out, "ChurchWindow", "Block", sx * (W / 2 + 0.02), 6.5, 6 + k * 8, 0.06, 5, 2.4, "#3a5a6a", "Glass", { lod = "near" })
-			box(out, "ChurchWindowArch", "Ball", sx * (W / 2 + 0.02), 9, 6 + k * 8, 0.1, 2.4, 2.4, "#3a5a6a", "Glass", { lod = "fine" })
+			box(out, "ChurchWindow", "Block", sx * (W / 2 + 0.02), 6.5, 6 + k * 8, 0.06, 5, 2.4, "#7d9094", "Glass", { lod = "near", t = 0.62, room = "ruin:church" })
+			-- (A pointed head over the pane. A round one was a whole ball, its lower half hanging
+			-- down over the glass, where the room shows now.)
+			for _, half in { -1, 1 } do
+				box(out, "ChurchWindowArch", "Wedge", sx * (W / 2 + 0.02), 9.7, 6 + k * 8 + half * 0.6, 0.06, 1.4, 1.2, "#4b5552", "Glass", { lod = "near", ry = if half > 0 then math.pi else 0 })
+			end
 		end
 		box(out, "ChurchRoof", "Block", sx * W / 4, H + 2.4, D / 2, W / 2 + 2.4, 0.5, D + 1.6, "#5c4a3c", "WoodPlanks", { lod = "both", rz = -sx * 0.55 })
 	end
-	box(out, "ChurchBack", "Block", 0, H / 2, D - 0.4, W - 1.6, H, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
+	-- (One block behind the front: client/WindowRooms cuts the dusty rooms in behind its windows.)
+	box(out, "ChurchNave", "Block", 0, H / 2, (0.4 + D) / 2, W, H, D - 0.4, wall, "WoodPlanks", { lod = "both", solid = true })
 	-- The gable over the door, the steeple on it, the bell, the cross.
 	for k = 0, 3 do
 		box(out, "ChurchGable", "Block", 0, H + 0.6 + k * 1.2, 0, W - 2 - k * 3.6, 1.2, 0.8, wall, "WoodPlanks", { lod = "both" })
@@ -700,8 +711,10 @@ local function churchPieces(): { Piece }
 			box(out, "ChurchBatten", "Block", k * 2.6, H / 2, D + 0.08, 0.3, H - 0.4, 0.16, trim, "Wood", { lod = "fine" })
 		end
 	end
-	box(out, "ChurchWindow", "Block", 0, 6.5, D + 0.02, 2.4, 5, 0.06, "#3a5a6a", "Glass", { lod = "near" })
-	box(out, "ChurchWindowArch", "Ball", 0, 9, D + 0.02, 2.4, 2.4, 0.1, "#3a5a6a", "Glass", { lod = "fine" })
+	box(out, "ChurchWindow", "Block", 0, 6.5, D + 0.02, 2.4, 5, 0.06, "#7d9094", "Glass", { lod = "near", t = 0.62, room = "ruin:church" })
+	for _, half in { -1, 1 } do
+		box(out, "ChurchWindowArch", "Wedge", half * 0.6, 9.7, D + 0.02, 0.06, 1.4, 1.2, "#4b5552", "Glass", { lod = "near", ry = if half > 0 then -math.pi / 2 else math.pi / 2 })
+	end
 	for k = 0, 3 do
 		box(out, "ChurchGable", "Block", 0, H + 0.6 + k * 1.2, D - 0.4, W - 2 - k * 3.6, 1.2, 0.8, wall, "WoodPlanks", { lod = "both" })
 	end

@@ -2691,6 +2691,13 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	-- Rock over the mine's slot (the terrain can't roof it): the bottom bench's face closed over
 	-- the lintel, in the cliff's own slate.
 	table.insert(out, { n = "MouthRock", s = "Block", u = 0, y = (14.4 + Q.rise) / 2, v = mf + Q.slot / 2, w = Q.mouth * 2 + 2, h = Q.rise - 14.4, d = Q.slot, c = "#6e6b68", m = "Slate", lod = "both", solid = true })
+	-- Broken courses either side of it, so it grows out of the face, not a box set in it.
+	for k = 0, 9 do
+		local side = if k % 2 == 0 then -1 else 1
+		local row = math.floor(k / 2)
+		local rw, rh = 3 + hash(seed, 1400 + k) * 3, 4.4
+		add(out, "MouthRock", "Block", side * (Q.mouth + 1 + rw / 2 - 0.6), 2.4 + row * 4.3, mf + 2 + hash(seed, 1420 + k) * 0.9, rw, rh, 4.6, if (row + k) % 3 == 0 then "#7a7672" else "#64615f", { m = "Slate", solid = true })
+	end
 	-- Blocks of cut granite left lying on the benches, and a wooden crane's skid on the first.
 	for k = 0, 3 do
 		local top = Q.rise * (k + 1)
@@ -2710,6 +2717,13 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 	end
 	for y = 1, Q.rise, 1.6 do
 		add(out, "Rung", "Block", lu, y, mf - 0.6, 2.2, 0.2, 0.2, "#6d4c41", { m = "Wood" })
+	end
+	-- Iron pins from its rails back into the rock (the rock's face is uneven: without them the
+	-- ladder seemed to stand in the air in front of it).
+	for y = 4, Q.rise - 2, 6 do
+		for _, side in { -1, 1 } do
+			add(out, "LadderPin", "Block", lu + side * 1.1, y, mf + 1.4, 0.35, 0.35, 4, "#455a64", { m = "Metal" })
+		end
 	end
 	-- The mouth: a tunnel into the bench, timber sets holding its roof, dark at its end; posts and
 	-- lintel at the face, boards nailed across.

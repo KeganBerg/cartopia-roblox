@@ -7,11 +7,11 @@ local BoneShapes = {}
 BoneShapes.SHAPES = {
 	skull = { size = { x = 0.8706, y = 1.2191, z = 1.0822 }, centre = { x = -0.0034, y = -0.0109, z = -0.0745 } },
 	femur = { size = { x = 2.5031, y = 0.3723, z = 0.3598 }, centre = { x = -0.0255, y = 0.0201, z = 0.0018 } },
-	bankA = { size = { x = 3.9959, y = 1.9967, z = 0.3431 }, centre = { x = -0.0002, y = -0.0002, z = 0.2018 } },
-	bankB = { size = { x = 3.9897, y = 1.9973, z = 0.344 }, centre = { x = -0.0033, y = 0.0002, z = 0.2022 } },
+	bankA = { size = { x = 3.9963, y = 1.9967, z = 0.3431 }, centre = { x = 0, y = -0.0002, z = 0.2018 } },
+	bankB = { size = { x = 3.9887, y = 1.9973, z = 0.344 }, centre = { x = -0.0037, y = 0.0002, z = 0.2022 } },
 	bankN = { size = { x = 1.1781, y = 2.1938, z = 0.3379 }, centre = { x = -0.0028, y = -0.0014, z = 0.1992 } },
-	standing = { size = { x = 2.0821, y = 5.3885, z = 1.1818 }, centre = { x = 0, y = 2.6796, z = -0.0047 } },
-	sitting = { size = { x = 1.7253, y = 4.0118, z = 2.6857 }, centre = { x = 0.0035, y = 1.9912, z = 0.6783 } },
+	standing = { size = { x = 2.0821, y = 5.3873, z = 1.1818 }, centre = { x = 0, y = 2.6802, z = -0.0047 } },
+	sitting = { size = { x = 1.7253, y = 4.0114, z = 2.6857 }, centre = { x = 0.0035, y = 1.9914, z = 0.6783 } },
 }
 
 -- The bank slab's own size before it's stretched to a bank (studs across, up, and out of the wall).

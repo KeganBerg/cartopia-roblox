@@ -38,18 +38,20 @@ export type Stunts = typeof(setmetatable(
 		cache: { at: number, week: string, rows: { Row } }?,
 		lastRun: { [number]: number },
 		maxRun: number,
+		store: string,
 	},
 	Stunts
 ))
 
 -- backend: DataStores, or nil for memory; clock: seconds; week: this week's key; maxRun: the most
--- a run can score (shared/StuntScore.MAX_RUN).
-function Stunts.new(backend: Backend?, clock: () -> number, week: () -> string, maxRun: number): Stunts
-	return setmetatable({ backend = backend, clock = clock, week = week, mem = {}, names = {}, bests = {}, cache = nil, lastRun = {}, maxRun = maxRun }, Stunts)
+-- a run can score (shared/StuntScore.MAX_RUN); store: the week's boards' name (the salt flats'
+-- Speed Trap keeps its own, server/DesertSpeed).
+function Stunts.new(backend: Backend?, clock: () -> number, week: () -> string, maxRun: number, store: string?): Stunts
+	return setmetatable({ backend = backend, clock = clock, week = week, mem = {}, names = {}, bests = {}, cache = nil, lastRun = {}, maxRun = maxRun, store = store or "StuntRuns" }, Stunts)
 end
 
-local function boardName(week: string): string
-	return `StuntRuns_{week}`
+local function boardName(self: Stunts, week: string): string
+	return `{self.store}_{week}`
 end
 
 -- A player's best this week (read once from the store, then kept).
@@ -62,7 +64,7 @@ function Stunts.best(self: Stunts, userId: number): number
 	local points = 0
 	if self.backend then
 		local ok, v = pcall(function()
-			return self.backend.ordered(boardName(week)):GetAsync(tostring(userId))
+			return self.backend.ordered(boardName(self, week)):GetAsync(tostring(userId))
 		end)
 		if ok and type(v) == "number" then
 			points = v
@@ -102,7 +104,7 @@ function Stunts.submit(self: Stunts, userId: number, name: string, points: numbe
 	self.names[userId] = name
 	if self.backend then
 		pcall(function()
-			self.backend.ordered(boardName(week)):UpdateAsync(tostring(userId), function(old: any)
+			self.backend.ordered(boardName(self, week)):UpdateAsync(tostring(userId), function(old: any)
 				if type(old) == "number" and old >= points then
 					return nil
 				end
@@ -131,7 +133,7 @@ function Stunts.top(self: Stunts): { Row }
 	local pairsList: { { id: number, points: number } } = {}
 	if self.backend then
 		local ok, page = pcall(function()
-			return self.backend.ordered(boardName(week)):GetSortedAsync(false, TOP):GetCurrentPage()
+			return self.backend.ordered(boardName(self, week)):GetSortedAsync(false, TOP):GetCurrentPage()
 		end)
 		if ok and type(page) == "table" then
 			for _, e in page do

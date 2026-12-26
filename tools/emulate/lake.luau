@@ -20,6 +20,7 @@ local Instance, Vector3 = roblox.Instance, roblox.Vector3
 
 local place = process.args[1] or "build/place.rbxl"
 local emu = Emu.load(place)
+require("./faces")(emu)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 

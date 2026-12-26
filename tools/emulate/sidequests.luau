@@ -38,6 +38,7 @@ end)
 local Emu = require("./roblox")
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
+require("./faces")(emu)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client

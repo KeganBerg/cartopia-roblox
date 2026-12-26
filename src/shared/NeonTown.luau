@@ -38,6 +38,7 @@ NeonTown.MAX_TRIM = 20
 
 local LINE = 0.45 -- studs: how tall and thick a line is
 local OUT = 0.22 -- how far a line stands out of its wall
+local LEDGE = 0.5 -- the furthest a ledge may stick out for a corner line to run past it
 local MAX_RINGS, MAX_BODIES = 4, 3
 
 export type Box = { x: number, y: number, z: number, w: number, h: number, d: number }
@@ -185,6 +186,8 @@ function NeonTown.plan(boxes: { Box }): { Line }
 		end
 	end
 	-- Each one's roof edge: the slab lying over it (its eaves), or else the top of its walls.
+	-- (Along the slab's lower edge, where the corner posts end, so the two meet.)
+	local tops: { [Box]: number } = {}
 	for i = 1, math.min(3, #kept) do
 		local b = kept[i]
 		local top = b.y + b.h / 2
@@ -196,7 +199,9 @@ function NeonTown.plan(boxes: { Box }): { Line }
 			end
 		end
 		if eaves then
-			ring(eaves, eaves.y, 6)
+			local y = eaves.y - math.max(0, eaves.h - LINE) / 2
+			ring(eaves, y, 6)
+			tops[b] = y
 		else
 			ring(b, top - 0.6, 6)
 		end
@@ -223,6 +228,7 @@ function NeonTown.plan(boxes: { Box }): { Line }
 	-- Up the corners of the biggest wall blocks, where a corner isn't inside another block.
 	for i = 1, math.min(MAX_BODIES, #kept) do
 		local b = kept[i]
+		local top = tops[b] or b.y + b.h / 2
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
 				local x, z = b.x + sx * b.w / 2, b.z + sz * b.d / 2
@@ -234,7 +240,17 @@ function NeonTown.plan(boxes: { Box }): { Line }
 					end
 				end
 				if not buried then
-					table.insert(out, { kind = "post", x = x, y = b.y, z = z, w = LINE, h = b.h, d = LINE })
+					-- (Out past any ledge or plinth wrapped round the corner: they cut it into pieces.)
+					local px, pz = 0, 0
+					for _, o in boxes do
+						if o.h < b.h * 0.5 and math.abs(o.y - b.y) < (o.h + b.h) / 2 and o.y < top then
+							local ox, oz = sx * (o.x - x) + o.w / 2, sz * (o.z - z) + o.d / 2
+							if ox > -0.05 and oz > -0.05 and ox < LEDGE and oz < LEDGE and o.w > 1 and o.d > 1 then
+								px, pz = math.max(px, ox), math.max(pz, oz)
+							end
+						end
+					end
+					table.insert(out, { kind = "post", x = x + sx * px, y = (b.y - b.h / 2 + top) / 2, z = z + sz * pz, w = LINE, h = top - (b.y - b.h / 2), d = LINE })
 				end
 			end
 		end
@@ -282,9 +298,14 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 	local pick = NeonTown.PAIRS[h % #NeonTown.PAIRS + 1]
 	local a, b = Color3.fromHex(pick[1]), Color3.fromHex(pick[2])
 	local wall = Color3.fromHex(NeonTown.WALLS[(h // 7) % #NeonTown.WALLS + 1])
+	-- (Orange paint on dark walls only makes brown.)
+	local paint = if pick[1] == "#f58a24" then b else a
 	model:SetAttribute("Neon", `{pick[1]},{pick[2]}`)
 	local boxes: { Box } = {}
 	local rounds: { Part } = {}
+	local towers: { Part } = {}
+	local roofs: { Part } = {}
+	local rails: { BasePart } = {}
 	local signs: { BasePart } = {}
 	for _, p in model:GetDescendants() do
 		if p:IsA("Texture") and p.Name == "Curtain" then
@@ -305,6 +326,17 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder and math.abs(p.CFrame.RightVector.Y) > 0.999 and p.Size.X >= 0.3 and p.Size.X <= 4 and p.Size.Y >= 9 and p.CFrame.Y - p.Size.X / 2 >= 5 then
 			table.insert(rounds, p)
 		end
+		if p.Name == "BalconyRail" then
+			table.insert(rails, p)
+		end
+		if p:IsA("Part") and p.Transparency < 0.05 and p.CFrame.Y > 5 then
+			local s = p.Size
+			if p.Shape == Enum.PartType.Cylinder and math.abs(p.CFrame.RightVector.Y) > 0.999 and s.X >= 8 and s.Y >= 4.5 then
+				table.insert(towers, p)
+			elseif p.Shape == Enum.PartType.Block and s.Y < 1.2 and s.X >= 5 and s.Z >= 5 and math.abs(p.CFrame.UpVector.Y) > 0.3 and math.abs(p.CFrame.UpVector.Y) < 0.87 then
+				table.insert(roofs, p)
+			end
+		end
 		if p:FindFirstChildOfClass("SurfaceGui") then
 			table.insert(signs, p)
 		elseif not keeps(p) or painted(p) then
@@ -318,11 +350,22 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 			-- Lighter parts stay lighter, and painted ones (awnings, doors) take some of the neon.
 			local k = 0.62 + 0.85 * luma(c)
 			local base = Color3.new(math.min(1, wall.R * k), math.min(1, wall.G * k), math.min(1, wall.B * k))
-			p.Color = if sat > 0.55 and p.Size.Magnitude < 60 then base:Lerp(a, 0.28) else base
+			p.Color = if sat > 0.55 and p.Size.Magnitude < 60 then base:Lerp(paint, 0.28) else base
+		elseif p.Transparency < 0.05 and p.Material ~= Enum.Material.Neon then
+			-- Plants stay green, but a deep night green; a green parasol is paint.
+			local s = p.Size
+			local flat = p.CFrame.Y > 4 and s.Y < math.min(s.X, s.Z) * 0.4
+			p.Color = if flat then wall:Lerp(paint, 0.35) else p.Color:Lerp(wall, 0.45)
 		end
 	end
 	local lines = NeonTown.plan(boxes)
+	-- (The Victorian's roof line would only show as stubs between its gable and its tower, and those two
+	-- get lines of their own.)
+	local gabled = #towers > 0 and #roofs > 0
 	for _, l in lines do
+		if gabled and l.kind == "ring" then
+			continue
+		end
 		lineOf(model, if l.kind == "ring" then "NeonRing" else "NeonPost", Vector3.new(l.w, l.h, l.d), CFrame.new(l.x, l.y, l.z), if l.kind == "ring" then a else b)
 	end
 	-- A round roof's edge (the showroom's, a carousel's): a wider disc through it.
@@ -333,6 +376,41 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 		local p = rounds[i]
 		local disc = lineOf(model, "NeonRing", Vector3.new(LINE, p.Size.Y + OUT * 2, p.Size.Z + OUT * 2), p.CFrame, a)
 		disc.Shape = Enum.PartType.Cylinder
+	end
+	-- A round tower's top (the Victorian's): a hoop just under its cap.
+	for i = 1, math.min(1, #towers) do
+		local p = towers[i]
+		local top = p.CFrame.Y + p.Size.X / 2 - LINE * 2
+		lineOf(model, "NeonRing", Vector3.new(LINE, p.Size.Y + 0.9, p.Size.Z + 0.9), p.CFrame + Vector3.new(0, top - p.CFrame.Y, 0), a).Shape = Enum.PartType.Cylinder
+	end
+	-- A pitched roof: a line up both ends of each slope, so the gable is drawn in light.
+	table.sort(roofs, function(x, y)
+		return x.Size.X * x.Size.Z > y.Size.X * y.Size.Z
+	end)
+	local left = NeonTown.MAX_TRIM - #lines - math.min(1, #rounds) - math.min(1, #towers) - math.min(4, #signs)
+	for i = 1, math.min(4, #roofs, left // 2) do
+		local p = roofs[i]
+		local s, cf = p.Size, p.CFrame
+		-- (Whichever of its two long sides climbs.)
+		local climbs = math.abs(cf.RightVector.Y) > math.abs(cf.LookVector.Y)
+		for _, e in { -1, 1 } do
+			lineOf(model, "NeonRing", if climbs then Vector3.new(s.X, LINE, LINE) else Vector3.new(LINE, LINE, s.Z), cf * (if climbs then CFrame.new(0, 0, e * s.Z / 2) else CFrame.new(e * s.X / 2, 0, 0)), a)
+		end
+	end
+	-- An upper balcony of merged flats (shared/Models/Grand): a line along its rail, which read as a
+	-- blank black board. The first one carries the name.
+	for _, p in rails do
+		if left < 1 then
+			break
+		end
+		local named = false
+		for _, s in signs do
+			named = named or (math.abs(s.CFrame.Y - p.CFrame.Y) < 2 and s.Size.X > 3)
+		end
+		if not named then
+			left -= 1
+			lineOf(model, "NeonRing", Vector3.new(p.Size.X, 0.25, 0.35), p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), b)
+		end
 	end
 	-- (The biggest signs get the frames.)
 	table.sort(signs, function(x, y)
@@ -359,6 +437,21 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 				end
 			end
 			if i <= 4 and p:IsA("Part") and p.Size.X >= 3 and p.Size.Z <= 1 then
+				-- (Up clear of a roof edge standing in front of its foot, which hid the frame's lower side.)
+				local foot = at.Y - p.Size.Y / 2 - 0.25
+				local front = Vector3.new(at.X, 0, at.Z):Dot(face)
+				local side = math.abs(face.X) > 0.5
+				local lift = 0
+				for _, o in boxes do
+					local top = o.y + o.h / 2
+					local before = Vector3.new(o.x, 0, o.z):Dot(face) + (if side then o.w else o.d) / 2 - front
+					local across = if side then o.d else o.w
+					local apart = if side then math.abs(o.z - at.Z) else math.abs(o.x - at.X)
+					if top > foot and top - foot < 1.6 and before > 0 and before < 4 and apart < 2 and across > p.Size.X * 0.7 then
+						lift = math.max(lift, top - foot + 0.5)
+					end
+				end
+				p.CFrame += Vector3.new(0, lift, 0)
 				-- The frame: a glowing plate just behind the face, showing round its edge.
 				local cf = p.CFrame
 				p.CFrame = cf * CFrame.new(0, 0, 0.25)

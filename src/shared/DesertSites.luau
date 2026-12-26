@@ -203,14 +203,21 @@ local function railTop(i: number): number
 		return TRESTLE_TOP
 	end
 	local p = Sites.RAIL[i]
-	-- (Flush with a road where it crosses one: a level crossing.)
+	-- (Flush with a road, or the rally's dirt track, where it crosses one: a level crossing.)
 	local d = Landscape.road(p[1], p[2])
-	return ground(p[1], p[2]) + 0.25 + (RAIL_UP - 0.25) * math.clamp((d - Landscape.SHOULDER - 2) / 24, 0, 1)
+	local u, v = Desert.frame(p[1], p[2])
+	local td = Desert.track(u, v) + Landscape.SHOULDER - Desert.TRACK_HALF
+	return ground(p[1], p[2]) + 0.25 + (RAIL_UP - 0.25) * math.clamp((math.min(d, td) - Landscape.SHOULDER - 2) / 24, 0, 1)
 end
--- Whether point i is on a road (a level crossing: no ballast or ties showing, planks instead).
+-- Whether point i is on a road or the rally's track (a level crossing: no ballast or ties showing,
+-- planks instead).
 local function onRoad(i: number): boolean
 	local p = Sites.RAIL[i]
-	return Landscape.road(p[1], p[2]) < Landscape.SHOULDER + 2
+	if Landscape.road(p[1], p[2]) < Landscape.SHOULDER + 2 then
+		return true
+	end
+	local u, v = Desert.frame(p[1], p[2])
+	return Desert.track(u, v) < Desert.TRACK_HALF + 4
 end
 Sites.railTop = railTop
 
@@ -474,6 +481,12 @@ local function minePieces(): { Piece }
 		box(out, "MineMouthSide", "Block", sx * 4.6, 5.6, 7, 0.4, 11.2, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
 	end
 	box(out, "MineMouthRoof", "Block", 0, 11, 7, 9.6, 0.4, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
+	-- (Its outside skinned in rock: where the hill's ground falls away from it, no black shows.)
+	for _, sx in { -1, 1 } do
+		box(out, "MineShell", "Block", sx * 5.1, 5.7, 8.3, 0.7, 11.6, 16.6, ROCK, "Slate", { lod = "both" })
+	end
+	box(out, "MineShell", "Block", 0, 11.6, 8.3, 10.9, 0.9, 16.6, ROCK, "Slate", { lod = "both" })
+	box(out, "MineShell", "Block", 0, 5.7, 16.8, 10.9, 11.6, 0.8, ROCK, "Slate", { lod = "both" })
 	-- Three timber sets, each two posts, a cap and knee braces; plank lagging over and between.
 	for k, z in { -1, -5.5, -10 } do
 		local c = if k == 3 then WOOD else WOOD_DARK
@@ -595,7 +608,7 @@ end
 
 -- Each: where it stands (u, v), and its arms: words and the (u, v) they point toward.
 Sites.FINGERPOSTS = {
-	{ u = -26, v = 9850, arms = { { name = "GULCH CITY", u = 240, v = 10330 }, { name = "SALT FLATS", u = -560, v = 10080 }, { name = "REDROCK MESAS", u = 420, v = 9930 } } },
+	{ u = -26, v = 9850, arms = { { name = "GULCH CITY", u = 240, v = 10330 }, { name = "SALT FLATS", u = -560, v = 10080 }, { name = "RALLY HQ", u = 420, v = 9930 } } },
 	{ u = 196, v = 10350, arms = { { name = "GULCH CITY", u = 700, v = 10580 }, { name = "HOODOO VALLEY", u = 150, v = 10850 }, { name = "CACTUS JUNCTION", u = 0, v = 9900 } } },
 	{ u = -600, v = 10140, arms = { { name = "BONE RIDGE", u = -1240, v = 11180 }, { name = "CACTUS JUNCTION", u = 0, v = 9890 } } },
 }
