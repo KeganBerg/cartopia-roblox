@@ -112,9 +112,9 @@ function Popup.card(root: Instance, ctx: any, st: any): Frame
 	local x = 88
 	Ui.text({ Text = "STORM WARNING", TextSize = 24, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 12), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
 	local function wordsNow(): string
-		local s = Rules.at(workspace:GetServerTimeNow())
+		local s = Rules.at((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 		if s.phase == "form" then
-			return `Touchdown in {Rules.clock(math.max(0, s.next - workspace:GetServerTimeNow()))}`
+			return `Touchdown in {Rules.clock(math.max(0, s.next - (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))))}`
 		end
 		return "On the ground!"
 	end
@@ -246,7 +246,7 @@ end
 -- What you've been paid by the storm you're chasing (coins, XP as it landed, gems).
 local earned = { storm = -1, coins = 0, xp = 0, gems = 0 }
 local function earn(pay: any)
-	local i = Rules.index(workspace:GetServerTimeNow())
+	local i = Rules.index((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 	if earned.storm ~= i then
 		earned = { storm = i, coins = 0, xp = 0, gems = 0 }
 	end
@@ -306,7 +306,7 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 		end
 	end
 	local function nextText(): string
-		local t = workspace:GetServerTimeNow()
+		local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 		return `{if kind == "swept" then "Chase again in" else "Next tornado in"} {Rules.clock(math.max(0, Rules.at(t).next - t))}`
 	end
 	local nextLine = Ui.text({ Text = nextText(), TextSize = 22, Position = UDim2.new(0, 20, 1, -108), Size = UDim2.new(1, -40, 0, 30), Stroke = 2, ZIndex = 46, Parent = face })
@@ -671,7 +671,7 @@ function Popup.start(ctx: any)
 				if s.level == nil or (s.tutorial or 99) < 99 or s.visiting then
 					return
 				end
-				local t = workspace:GetServerTimeNow()
+				local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 				local st = Rules.at(t)
 				local at = rootPos()
 				-- Arriving at the Storm Center: the title, and Dr. Rae's hello the first time ever.

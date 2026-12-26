@@ -64,7 +64,7 @@ local function calmFlash(): boolean
 end
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 end
 
 -- How far into the night it is (0 .. 1), from the game's own clock: Lighting.ClockTime never gets
@@ -1314,7 +1314,9 @@ function Storms.start()
 		RunService.Heartbeat:Connect(function()
 			local t = now()
 			local clock = os.clock()
+			local z0 = os.clock()
 			local ok, err = pcall(step, k, t, clock)
+			if (_G :: any).STORMLAB then (_G :: any).STORMLAB.storm += os.clock() - z0 end
 			if not ok then
 				warn("Storms:", err)
 			end

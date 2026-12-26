@@ -43,7 +43,7 @@ end
 -- This week's barn-find farms (their barns are left standing: the car's in there).
 local skipWeek, skip = -1, {} :: { [number]: boolean }
 local function skipped(): { [number]: boolean }
-	local w = Barn.weekOf(workspace:GetServerTimeNow())
+	local w = Barn.weekOf((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 	if w ~= skipWeek then
 		skipWeek = w
 		skip = {}
@@ -379,7 +379,7 @@ function StormWreck.start()
 	Farmland.onBuilt(function(tag: string, _lod: string, model: Model)
 		local seed = tagSeed(tag)
 		if seed then
-			local t = workspace:GetServerTimeNow()
+			local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 			check(model, seed, t)
 			local w = wrecks[model]
 			if w then
@@ -394,7 +394,7 @@ function StormWreck.start()
 		while true do
 			task.wait(1)
 			local ok, err = pcall(function()
-				local t = workspace:GetServerTimeNow()
+				local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 				local seen: { [number]: boolean } = {}
 				for _, j in Rules.recent(t, 3) do
 					for _, h in Rules.farmHits(j) do
@@ -419,8 +419,8 @@ function StormWreck.start()
 		end
 	end)
 	-- Every frame: the pieces in the air, and any that just went or came back.
-	RunService.Heartbeat:Connect(function()
-		local t = workspace:GetServerTimeNow()
+	local function frame()
+		local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 		local most = if Detail.low() then StormWreck.MOST_LOW else StormWreck.MOST
 		for model, w in wrecks do
 			if not model.Parent then
@@ -440,6 +440,13 @@ function StormWreck.start()
 				end
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		local lab = (_G :: any).STORMLAB
+		if lab and lab.noWreck then return end
+		local z0 = os.clock()
+		frame()
+		if lab then lab.wreck += os.clock() - z0; lab.flying = math.max(lab.flying, flying) end
 	end)
 end
 
