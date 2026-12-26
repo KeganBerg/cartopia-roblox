@@ -640,7 +640,9 @@ function Farmland.start()
 				footing = true,
 			})
 		end
-		-- Downtown Highvale's buildings and blocks.
+		-- Downtown Highvale's buildings and blocks. (In a frame of their own: working them all out
+		-- takes a while, as the player's town comes in.)
+		task.wait()
 		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)
 			table.insert(farms, {
