@@ -11,8 +11,8 @@
 --           storm's best photo pays (a better one pays the difference).
 --   core    looked at twice a second: CORE_SECS in a car in the ring just outside the funnel pays
 --           once a storm.
---   swept   caught by the funnel: no more probes, photos or core punch this storm (what's earned is
---           kept, and probes already down still score).
+--   swept   caught by the funnel: no probes, photos or core punch for Storms.OUT seconds (what's
+--           earned is kept, and probes already down still score).
 --   buy     a Storm Kit upgrade for coins.  hello: Dr. Rae's hello heard.
 -- Each player's record is in the "Storms_v1" DataStore under "u_<user id>", moved on with
 -- UpdateAsync BEFORE anything is paid, so nothing pays twice (another server included). Their
@@ -279,21 +279,22 @@ local function seenBit(ef: number): number
 	return 2 ^ ef
 end
 
--- Swept away by storm i already?
+-- Swept away by storm i, and not back in yet?
 function Server.isOut(self: Server, userId: number, i: number): boolean
 	local rec = self.recs[userId]
-	return rec ~= nil and rec.storm == i and rec.out
+	return rec ~= nil and rec.storm == i and self.mods.now() < rec.out
 end
 
 -- The funnel's caught them (their client says so as it lifts them: it knows about races and the
--- like, and only ever gives something up by it). True once their chase of this storm is over.
+-- like, and only ever gives something up by it). True once they're out of it.
 function Server.swept(self: Server, userId: number): boolean
 	local rec = self.recs[userId]
 	local pos, _, busy = self.mods.where(userId)
 	if not rec or not pos or busy then
 		return false
 	end
-	local st = Rules.at(self.mods.now())
+	local t = self.mods.now()
+	local st = Rules.at(t)
 	-- (Some room round it: they're already being whirled off by the time this gets here.)
 	if st.phase ~= "tornado" or flat(pos.X, pos.Z, st.x, st.z) > st.width / 2 + Server.CAUGHT_ROOM then
 		return false
@@ -304,10 +305,10 @@ function Server.swept(self: Server, userId: number): boolean
 	end
 	self.ring[userId] = nil
 	return (change(self, userId, i, function(r: any): boolean
-		if r.out then
+		if t < r.out then
 			return false
 		end
-		r.out = true
+		r.out = Rules.outUntil(st.storm, t)
 		return true
 	end))
 end
@@ -351,7 +352,7 @@ function Server.probe(self: Server, userId: number): (any, string?)
 	end
 	local most = Rules.probesFor(rec.kit)
 	local ok, r = change(self, userId, s.i, function(r: any): boolean
-		if r.used >= most or r.out then
+		if r.used >= most or t < r.out then
 			return false
 		end
 		r.used += 1
@@ -506,7 +507,7 @@ function Server.tick(self: Server, dt: number): { number }
 		if held >= Rules.CORE_SECS and not Rules.onStorm(Rules.clean(rec), s.i).core then
 			self.ring[userId] = nil
 			local ok, _, won = change(self, userId, s.i, function(r: any): boolean
-				if r.core or r.out then
+				if r.core or t < r.out then
 					return false
 				end
 				r.core = true

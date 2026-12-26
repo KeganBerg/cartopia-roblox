@@ -258,8 +258,8 @@ local function earn(pay: any)
 end
 
 -- The end of a chase: SWEPT AWAY, or the storm's over. The storm's rating, everything you earned
--- from it, and when the next one touches down.
-function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () -> ()): Instance
+-- from it, and when you're back in (out: server time) or the next one touches down.
+function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () -> (), out: number?): Instance
 	local overlay: Instance
 	local function close()
 		if Kit.closing(overlay) then
@@ -307,7 +307,14 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 	end
 	local function nextText(): string
 		local t = workspace:GetServerTimeNow()
-		return `{if kind == "swept" then "Chase again in" else "Next tornado in"} {Rules.clock(math.max(0, Rules.at(t).next - t))}`
+		if out then
+			local again, same = Rules.chaseAgain(storm, out, t)
+			if same and t >= again then
+				return "You're back in!"
+			end
+			return `{if same then "Back in" else "Chase again in"} {Rules.clock(math.max(0, again - t))}`
+		end
+		return `Next tornado in {Rules.clock(math.max(0, Rules.at(t).next - t))}`
 	end
 	local nextLine = Ui.text({ Text = nextText(), TextSize = 22, Position = UDim2.new(0, 20, 1, -108), Size = UDim2.new(1, -40, 0, 30), Stroke = 2, ZIndex = 46, Parent = face })
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 48), ZIndex = 47, Parent = face }, "OK", "green", close, 24)
@@ -329,10 +336,10 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 	return overlay
 end
 
-function Popup.ended(ctx: any, kind: string, i: number)
+function Popup.ended(ctx: any, kind: string, i: number, out: number?)
 	local got = if earned.storm == i then earned else { coins = 0, xp = 0, gems = 0 }
 	Kit.push(ctx, `storm:end:{i}`, 6, function(done)
-		Popup.endCard(ctx, kind, Rules.storm(i), got, done)
+		Popup.endCard(ctx, kind, Rules.storm(i), got, done, out)
 	end, canShow(ctx))
 end
 
@@ -638,13 +645,13 @@ function Popup.start(ctx: any)
 			Popup.milestone(ctx, n.key)
 		end
 	end
-	Chase.onSwept = function(st: any)
-		Popup.ended(ctx, "swept", st.i)
+	Chase.onSwept = function(st: any, out: number)
+		Popup.ended(ctx, "swept", st.i, out)
 	end
 	Chase.onOver = function(i: number)
-		-- (Only if you took part and are still out there; swept away, you've had your card.)
+		-- (Only if you took part and are still out there; swept away at the end, you've had your card.)
 		local rec = Chase.record()
-		if rec.storm ~= i or rec.out or Chase.busy() then
+		if rec.storm ~= i or rec.out >= Rules.storm(i).ends or Chase.busy() then
 			return
 		end
 		if rec.used > 0 or rec.photo > 0 or rec.core then
