@@ -235,6 +235,18 @@ function SnowQuests.start()
 			return
 		end
 		busy = true
+		-- (You're set down where the parked one stands, before its Rental attribute has cleared it
+		-- away: solid still, it shoved the ride off down the road by itself.)
+		local was = parked
+		local solid: { BasePart } = {}
+		if was then
+			for _, d in was.model:GetDescendants() do
+				if d:IsA("BasePart") and d.CanCollide then
+					d.CanCollide = false
+					table.insert(solid, d)
+				end
+			end
+		end
 		local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
 		local fn = remotes and remotes:FindFirstChild("Snowcat") :: RemoteFunction?
 		local ok, good, why = false, nil, nil
@@ -245,6 +257,9 @@ function SnowQuests.start()
 		end
 		busy = false
 		if not (ok and good == true) then
+			for _, d in solid do
+				d.CanCollide = true
+			end
 			toast(WHY[why] or "🚜 Can't climb in here")
 		end
 	end
