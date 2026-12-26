@@ -43,6 +43,7 @@ local Storms = shared("Storms")
 local Desert = shared("Desert")
 local Snowcrest = shared("Snowcrest")
 local SnowRuns = shared("SnowRuns")
+local SnowLeap = shared("SnowLeap")
 
 local Places = {}
 
@@ -242,6 +243,7 @@ Places.LIST = {
 	-- world map ends (the way there), a Warp row once you've been.
 	{ id = "hollowmere", name = "Hollowmere Lodge", sub = "A grand old hotel with one wing nobody opens", icon = "🏨", x = 0, z = 0, warp = false, pin = false, snow = "lodge" },
 	{ id = "steamvale", name = "Steamvale Hot Springs", sub = "Warm pools in the snow", icon = "♨️", x = 0, z = 0, warp = false, pin = false, snow = "steamvale" },
+	{ id = "eagleleap", name = "Eagle Leap", sub = "Boost your car off the edge and fly", icon = "🦅", x = 0, z = 0, warp = false, pin = false, snow = "leap" },
 	{ id = "oldline", name = "The Old Cable Line", sub = "Out of order since 1931", icon = "🚡", x = 0, z = 0, warp = false, pin = false, snow = "oldline" },
 	{ id = "rescuehut", name = "Rescue Hut 7", sub = "The ski patrol's hut on the ridge", icon = "🚑", x = 0, z = 0, warp = false, pin = false, snow = "hut" },
 	{ id = "snowcatdepot", name = "Snowcat Depot", sub = "Where the snow ploughs sleep", icon = "🚜", x = 0, z = 0, warp = false, pin = false, snow = "depot" },
@@ -542,6 +544,14 @@ for id, key in { hollowmere = "lodge", steamvale = "steamvale", oldline = "oldli
 		local u, v = Snowcrest.frame(x, z)
 		return math.abs(u - pad.u) <= pad.hu + m and math.abs(v - pad.v) <= pad.hv + m
 	end
+end
+-- On Eagle Leap's hill, from the start gate to the run-out and its car lift.
+TESTS.eagleleap = function(x: number, z: number, m: number): boolean
+	if not Snowcrest.inside(x, z) then
+		return false
+	end
+	local s, o = SnowLeap.lane(x, z)
+	return s > -60 - m and s < SnowLeap.END + m and math.abs(o) < SnowLeap.LAND + 50 + m
 end
 -- On a ski run's groomed snow.
 for id, key in { bunnyslope = "bunny", edelweissglide = "edelweiss", devilsdrop = "devil" } do

@@ -179,6 +179,23 @@ local CASES = {
 		Ui.setText(a, "MIA_RACER_2014")
 		Ui.setText(b, "241.1 MPH")
 	end,
+	-- Eagle Leap: the distance climbing as you fly, its card and its board.
+	leapcard = function(ctx)
+		local Speed, Jump = emu.require(client.DesertSpeed), emu.require(client.SnowLeap)
+		local _, label = Jump.pill(ctx.gui)
+		Ui.setText(label, Jump.LOOK.say(1034))
+		label:FindFirstAncestor("SpeedCard").Position = UDim2.new(0.5, 0, 0, 14)
+		for i, c in { { 1214, 1214, true, 2 }, { 871, 871, true, 7 }, { 988, 1214, false, 2 } } do
+			local line, color = Speed.line(c[1], c[2], c[3], c[4], Jump.LOOK)
+			local f = Speed.card(ctx.gui, c[1], line, color, Jump.LOOK)
+			f.Position = UDim2.new(0.5, 0, 0, 86 + (i - 1) * 100)
+		end
+	end,
+	leapboard = function(ctx)
+		local Speed, Jump = emu.require(client.DesertSpeed), emu.require(client.SnowLeap)
+		local f = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(Speed.BOARD_W, Speed.BOARD_H), BackgroundColor3 = Color3.fromHex("#0f1c2b"), Parent = ctx.gui })
+		Speed.drawBoard(f, { { name = "SnowEagle", score = 1587 }, { name = "kbergy", score = 1411 }, { name = "Mia_Racer_2014_the_Fast", score = 1390 }, { name = "Dune", score = 398 } }, 1411, Jump.LOOK)
+	end,
 	-- Snowcrest Peaks' ice races.
 	icestart = function(ctx)
 		Panel.open(ctx, { id = "oval", medals = iceMedals, go = function() end, races = Ice })

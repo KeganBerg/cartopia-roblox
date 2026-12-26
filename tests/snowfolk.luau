@@ -13,7 +13,7 @@ return function(test)
 			return cached
 		end
 		local o = {}
-		for _, list in { SnowTown.spots("winter"), SnowPlaces.spots(), require("../src/shared/SnowLake").spots() } do
+		for _, list in { SnowTown.spots("winter"), SnowPlaces.spots(), require("../src/shared/SnowLake").spots(), require("../src/shared/SnowLeapSite").spots() } do
 			for _, sp in list do
 				local c, s = math.cos(sp.yaw), math.sin(sp.yaw)
 				for _, p in sp.pieces or sp.make() do
