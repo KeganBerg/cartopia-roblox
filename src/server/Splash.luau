@@ -1,6 +1,7 @@
 --!strict
 -- Has the server look up the images inside the loading screen's pictures
--- (ReplicatedFirst.Loading.SplashImages) first, then every texture's (see Shared.Pictures).
+-- (ReplicatedFirst.Loading.SplashImages) first, unless the build baked their own ids in, then
+-- every texture's (see Shared.Pictures).
 --
 -- Also names each player's race car and paint (SplashCar, SplashPaint on the player) as soon as
 -- their save is open, so their own car parks on the loading screen.
@@ -22,14 +23,29 @@ local function resolve(id: number?)
 end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
--- the loading screen's street, its sharper tiles for big screens, the wordmark and shadow.
+-- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the cars that drive
+-- by in its far lane (LoadingScreen's TRAFFIC). None when the build baked the images' own ids in.
+local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
 function Splash.start()
-	resolve(Images.street)
-	resolve(Images.wordmark)
-	resolve(Images.shadow)
-	resolve(Images.vignette)
-	for _, t in (Images.tiles or {}).street or {} do
-		resolve(t.id)
+	if not Images.baked then
+		resolve(Images.wordmark)
+		resolve(Images.glow)
+		resolve((Images.events or {}).id)
+		for _, key in { "street", "skyline" } do
+			for _, t in (Images[key] or {}).tiles or {} do
+				resolve(t.id)
+			end
+		end
+		for _, id in TRAFFIC do
+			local car = Images.cars[id]
+			if car then
+				resolve(car.sheet)
+			end
+		end
+		local hotshot = Images.cars.hotshot
+		if hotshot then
+			resolve(hotshot.sheet)
+		end
 	end
 	-- The HUD's coin, gem and parts icons, on screen as soon as the town is.
 	if not (IconImages.baked or {}).sheet then
@@ -93,16 +109,9 @@ end
 
 -- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.
 function Splash.forPlayer(player: Player, model: string?, paint: string?)
-	local car = model and Images.cars[model]
-	if car then
-		resolve(car.car)
-		resolve(car.paint)
-	else
-		local hotshot = Images.cars.hotshot
-		if hotshot then
-			resolve(hotshot.car)
-			resolve(hotshot.paint)
-		end
+	local car = (model and Images.cars[model]) or Images.cars.hotshot
+	if car and not Images.baked then
+		resolve(car.sheet)
 	end
 	player:SetAttribute("SplashPaint", paint)
 	player:SetAttribute("SplashCar", model or "hotshot")

@@ -1314,7 +1314,8 @@ function Crates.draw(parent: Instance, ctx: any)
 			-- The crate itself: the depot's own 3D model turning slowly (Kegan, 2026-12-15: the tiles
 			-- show the real crates), the flat drawing only if the model can't be made.
 			local iconH = if wide then 40 else 36
-			local iconY = 2
+			-- (Crate, name and price centred up and down in the tile: they sat 4 px high.)
+			local iconY = 6
 			local icon: GuiObject = Ui.new("Frame", { Name = "Crate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY), Size = UDim2.fromOffset(math.floor(iconH * 1.25), iconH), BackgroundTransparency = 1, ZIndex = 6, Parent = tab })
 			local view = (require(script.Parent.RewardPic) :: any).crate3d(icon, c.id, 6)
 			if view then
@@ -1323,15 +1324,15 @@ function Crates.draw(parent: Instance, ctx: any)
 				end
 			else
 				icon:Destroy()
-				iconY = if wide then 8 else 6
+				iconY = if wide then 12 else 10
 				icon = crateIcon(tab, c, 34, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, iconY) })
 			end
 			if sel then
 				TweenService:Create(icon, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, iconY - 2) }):Play()
 			end
 			local nameSize = if wide then 15 else 13
-			Ui.text({ Text = (c.name:gsub(" Crate", "")), TextSize = nameSize, Position = UDim2.fromOffset(0, if wide then 42 else 39), Size = UDim2.new(1, 0, 0, nameSize + 2), ZIndex = 6, Parent = tab })
-			local priceY = if wide then 61 else 55
+			Ui.text({ Text = (c.name:gsub(" Crate", "")), TextSize = nameSize, Position = UDim2.fromOffset(0, if wide then 46 else 43), Size = UDim2.new(1, 0, 0, nameSize + 2), ZIndex = 6, Parent = tab })
+			local priceY = if wide then 65 else 59
 			if nFree > 0 or locked then
 				Ui.text({ Text = if nFree > 0 then `🎁 {nFree}` else `🔒 Lv {c.unlockLevel}`, TextSize = 12, TextColor3 = Color3.fromHex(if c.pay == "bucks" then "#b3e5fc" else "#ffe082"), Position = UDim2.fromOffset(0, priceY), Size = UDim2.new(1, 0, 0, 14), ZIndex = 6, Parent = tab })
 			else
