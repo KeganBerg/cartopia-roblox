@@ -621,14 +621,15 @@ task.spawn(function()
 	meshesReady = true
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
-	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs).
-	task.spawn(Builder.sharpenWheels)
 	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
 	-- venues' packs (only seen once a race starts): on a new server it's what players look out on
 	-- from their first second. Then it's swapped for full detail (Builder.sharpenHorizon: the
 	-- countryside's far copy first, which client/Horizon waits for), before the race venues are.
 	Builder.loadLate("normal")
 	task.spawn(Builder.sharpenHorizon, 300)
+	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs),
+	-- once the countryside's far copy is (Builder.sharpenWheels waits for it).
+	task.spawn(Builder.sharpenWheels)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces, after the far land's), again for any that came late.
 	task.spawn(function()
