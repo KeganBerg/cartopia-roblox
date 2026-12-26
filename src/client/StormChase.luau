@@ -56,7 +56,7 @@ local YELLOW = Color3.fromHex("#ffd23f")
 local ORANGE = Color3.fromHex("#ff7a1a")
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 end
 
 local function rootPart(): BasePart?
@@ -879,7 +879,11 @@ function Chase.start()
 		end)
 		task.spawn(watchPods)
 		RunService.Heartbeat:Connect(function(dt: number)
+			local lab = (_G :: any).STORMLAB
+			if lab and lab.noChase then return end
+			local z0 = os.clock()
 			local ok, err = pcall(step, math.min(dt, 0.1))
+			if lab then lab.chase += os.clock() - z0 end
 			if not ok then
 				warn("StormChase:", err)
 			end

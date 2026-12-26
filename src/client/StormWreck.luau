@@ -46,7 +46,7 @@ end
 -- This week's barn-find farms (their barns are left standing: the car's in there).
 local skipWeek, skip = -1, {} :: { [number]: boolean }
 local function skipped(): { [number]: boolean }
-	local w = Barn.weekOf(workspace:GetServerTimeNow())
+	local w = Barn.weekOf((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 	if w ~= skipWeek then
 		skipWeek = w
 		skip = {}
@@ -464,7 +464,7 @@ function StormWreck.start()
 		if seed then
 			-- (Its pieces go to where they lie as soon as they're worked out, while the farm's still
 			-- fading in: the frames below.)
-			check(model, seed, workspace:GetServerTimeNow())
+			check(model, seed, (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 		end
 	end)
 	-- Every second: which built farms are storm-hit now (a storm coming, torn up, or back).
@@ -472,7 +472,7 @@ function StormWreck.start()
 		while true do
 			task.wait(1)
 			local ok, err = pcall(function()
-				local t = workspace:GetServerTimeNow()
+				local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 				local seen: { [number]: boolean } = {}
 				for _, j in Rules.recent(t, 3) do
 					for _, h in Rules.farmHits(j) do
@@ -497,8 +497,8 @@ function StormWreck.start()
 		end
 	end)
 	-- Every frame: the pieces in the air, and any that just went or came back.
-	RunService.Heartbeat:Connect(function()
-		local t = workspace:GetServerTimeNow()
+	local function frame()
+		local t = (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 		local low = Detail.low()
 		local most = if low then StormWreck.MOST_LOW else StormWreck.MOST
 		work(if low then StormWreck.WORK_LOW else StormWreck.WORK)
@@ -520,6 +520,13 @@ function StormWreck.start()
 				end
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		local lab = (_G :: any).STORMLAB
+		if lab and lab.noWreck then return end
+		local z0 = os.clock()
+		frame()
+		if lab then lab.wreck += os.clock() - z0; lab.flying = math.max(lab.flying, flying) end
 	end)
 end
 

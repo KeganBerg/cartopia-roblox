@@ -479,7 +479,7 @@ end
 
 function SideQuests.start(pay: Pay)
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 	local RunService = game:GetService("RunService")
 	local clock = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("clock")) :: any
 	local Lantern = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Lantern")) :: any

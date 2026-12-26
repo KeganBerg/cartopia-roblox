@@ -244,7 +244,7 @@ end
 function BuildVotes.start()
 	Builder = require(Shared.Models.Builder) :: any
 	Paint = require(Shared.Models.Paint) :: any
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 	pcall(function()
 		store = DataStoreService:GetDataStore(BV.STORE)
 	end)

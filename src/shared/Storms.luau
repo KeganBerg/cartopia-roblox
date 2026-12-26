@@ -5,7 +5,7 @@
 -- server and every client (and a player who joins halfway) agree on where it is, how big, and what
 -- it has torn up.
 --
---   index(t)        which storm (t: workspace:GetServerTimeNow(), seconds)
+--   index(t)        which storm (t: (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)), seconds)
 --   storm(i)        storm i: its EF rating, width and path
 --   at(t)           where things stand now: the phase, the funnel's spot and width, what's next
 --   wreck rules     which farm pieces a storm tears off, where they fly and land, when they're back

@@ -786,7 +786,7 @@ function Warp.start(ctx: any)
 		-- The storm (shared/Storms): a 🌪️ where the funnel is (or will touch down), only while it's on.
 		pcall(function()
 			local Storms = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Storms")) :: any
-			local st = Storms.at(workspace:GetServerTimeNow())
+			local st = Storms.at((workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0)))
 			if st.phase ~= "calm" then
 				local words = if st.phase == "form" then `🌪️ {st.storm.rating.name} tornado touching down` else `🌪️ {st.storm.rating.name} tornado on the ground`
 				table.insert(quests, { id = "storm", icon = "🌪️", x = st.x, z = st.z, words = words })
