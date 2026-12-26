@@ -116,7 +116,8 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 	end
 
 	-- A sign on a post at each stop: the trophies big, the coins and parts under them, and a tick
-	-- or a lock in the corner (TrophyRoadScene.tsx signTex, Gantry).
+	-- or a lock in the corner (TrophyRoadScene.tsx signTex, Gantry). The post stands in the grass,
+	-- not on the road.
 	type Stop = { trophies: number, coins: number, parts: number, state: string, gift: boolean }
 	local stops: { Stop } = {}
 	for k = 0, SHOWN - 1 do
@@ -126,7 +127,7 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 		local st: Stop = { trophies = tr.roadTrophies(i), coins = pay.coins, parts = pay.parts, state = state, gift = tr.roadMystery(i) and i >= claimed }
 		table.insert(stops, st)
 		local x = xOf(i)
-		local g = Ui.new("Frame", { Name = `Stop{st.trophies}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, x, 0, 0), Size = UDim2.new(0, SIGN_W, 0.7, 0), BackgroundTransparency = 1, Parent = road })
+		local g = Ui.new("Frame", { Name = `Stop{st.trophies}`, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, x, 0, 0), Size = UDim2.new(0, SIGN_W, 0.64, 0), BackgroundTransparency = 1, ZIndex = 2, Parent = road })
 		Ui.new("Frame", { Name = "Post", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40 + SIGN_H), Size = UDim2.new(0, 8, 1, -(40 + SIGN_H)), BackgroundColor3 = Color3.fromHex(POST[state]), Parent = g }, { Ui.stroke(1.5, Ui.LINE) })
 		local sign = Ui.new("Frame", { Name = "Sign", Position = UDim2.fromOffset(0, 40), Size = UDim2.fromOffset(SIGN_W, SIGN_H), BackgroundColor3 = Color3.fromHex(BG[state]), Parent = g }, { Ui.corner(12), Ui.stroke(4, Ui.LINE) })
 		local ink = Color3.fromHex(INK[state])

@@ -1,7 +1,7 @@
 --!strict
 -- Sparkplug Customs, the build-your-own car workshop (Kegan's pick and approved plan, 2026-12-25:
 -- "Build it as shown"). Drive onto a lift at Sparkplug Customs (the Hub's +x/+z field, past the
--- Car Meet lot) and press G: ten steps (BODY, FRONT, HOOD, BACK, ROOF, ENGINE, TYRES, PANELS,
+-- Car Meet lot) and press G: ten steps (BODY, FRONT, HOOD, BACK, ROOF, ENGINE, TIRES, PANELS,
 -- TWO-TONE, NAME) make a car of your own, with its own name and a number no other car has ("No. 0042").
 --
 -- Bought parts go on your shelf for good: fitting them again, on this build or another, is free.
@@ -140,7 +140,7 @@ Workshop.COLORS = { "#e53935", "#ff7a1a", "#ffd600", "#2e7d32", "#00b8d4", "#156
 Workshop.COLOR2 = "#fafafa"
 
 -- The steps, in order.
-Workshop.STEPS = { "BODY", "FRONT", "HOOD", "BACK", "ROOF", "ENGINE", "TYRES", "PANELS", "TWO-TONE", "NAME" }
+Workshop.STEPS = { "BODY", "FRONT", "HOOD", "BACK", "ROOF", "ENGINE", "TIRES", "PANELS", "TWO-TONE", "NAME" }
 
 local function find(list: { any }, id: any): any?
 	for _, p in list do

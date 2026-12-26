@@ -285,8 +285,16 @@ function Panel.open(ctx: any, arg: any): Instance
 	})
 	local title = Ui.text({ Name = "Title", Text = "", TextSize = if phone then 28 else 34, TextColor3 = GOLD, Stroke = 2.5, StrokeColor = Ui.LINE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 38), LayoutOrder = 1, ZIndex = 23, Parent = titleRow })
 	local numberText = Ui.text({ Name = "Number", Text = "", TextSize = if phone then 18 else 20, Stroke = 2, StrokeColor = Ui.LINE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 2, ZIndex = 23, Parent = titleRow })
-	local TAB = 93 -- (ten tabs clear the builds on the left and the close button)
-	local tabs = Ui.new("Frame", { Name = "Steps", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(if phone then 360 else #W.STEPS * TAB, 44), ZIndex = 23, Parent = top })
+	-- Laptop: a tab a step, the longest word's wider (all ten clear the builds on the left and Close).
+	local TAB, WIDE, TAB_GAP = 85, 100, 6
+	local function tabW(name: string): number
+		return if #name > 6 then WIDE else TAB
+	end
+	local tabsW = -TAB_GAP
+	for _, name in W.STEPS do
+		tabsW += tabW(name) + TAB_GAP
+	end
+	local tabs = Ui.new("Frame", { Name = "Steps", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(if phone then 360 else tabsW, 44), ZIndex = 23, Parent = top })
 	local render: () -> () = function() end
 	local function goStep(n: number)
 		step = math.clamp(n, 1, #W.STEPS)
@@ -315,11 +323,13 @@ function Panel.open(ctx: any, arg: any): Instance
 			table.insert(dots, Ui.new("Frame", { Name = `Dot{i}`, LayoutOrder = i, Size = UDim2.fromOffset(10, 10), BackgroundColor3 = MUTED, ZIndex = 23, Parent = row }, { Ui.round(), Ui.stroke(1.5, Ui.LINE) }))
 		end
 	else
+		local tabX = 0
 		for i, name in W.STEPS do
-			local _, face = Ui.button({ Name = name, Position = UDim2.fromOffset((i - 1) * TAB + 3, 0), Size = UDim2.fromOffset(TAB - 7, 40), ZIndex = 23, Parent = tabs }, "garage", function()
+			local _, face = Ui.button({ Name = name, Position = UDim2.fromOffset(tabX, 0), Size = UDim2.fromOffset(tabW(name), 40), ZIndex = 23, Parent = tabs }, "garage", function()
 				goStep(i)
-			end, { text = name, textSize = Ui.fitSize(name, 17, TAB - 15, 13), textStroke = 2, textStrokeColor = Ui.LINE, radius = 12 }, nil)
+			end, { text = name, textSize = 17, textStroke = 2, textStrokeColor = Ui.LINE, radius = 12 }, nil)
 			table.insert(tabFaces, face)
+			tabX += tabW(name) + TAB_GAP
 		end
 	end
 
@@ -465,7 +475,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			for _, p in W.ENGINES do
 				table.insert(out, { key = `engine:{p.id}`, label = string.upper(p.name), picked = b.engine == p.id, field = "engine", value = p.id, icon = "bolt", stat = p.power })
 			end
-		elseif name == "TYRES" then
+		elseif name == "TIRES" then
 			for _, p in W.TYRES do
 				table.insert(out, { key = `tyres:{p.id}`, label = string.upper(p.name), picked = b.tyres == p.id, field = "tyres", value = p.id, icon = "tires", stat = p.grip })
 			end

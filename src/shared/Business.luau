@@ -251,7 +251,7 @@ Business.TREATS = {
 	diner = { icon = "🍔", name = "Snack", line = "+10% sprint for 10 minutes", effect = "Snack", time = 600 },
 	wash = { icon = "✨", name = "Shine", line = "Your car sparkles for 30 minutes", effect = "Shine", time = 1800 },
 	-- (Kept till it's used: server/Business fixes their next flat tyre in My Town for free.)
-	garage = { icon = "🔧", name = "Tyre Fix", line = "Your next flat tyre in My Town is fixed free", effect = "TyreFix", time = 0 },
+	garage = { icon = "🔧", name = "Tire Fix", line = "Your next flat tire in My Town is fixed free", effect = "TyreFix", time = 0 },
 	-- (A spin in one of the showroom's cars, down Auto Row and back: server/Business.)
 	dealer = { icon = "🚗", name = "Test Drive", line = "Take a showroom car down the street and back", effect = "TestDrive", time = 0 },
 } :: { [string]: { icon: string, name: string, line: string, effect: string, time: number } }
