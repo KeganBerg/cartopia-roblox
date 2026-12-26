@@ -462,9 +462,10 @@ local function drawTrophies(list: Instance, data: any, equip: (any, any) -> ())
 			st.Transparency = 0
 			st.Parent = face
 		end
-		TrophyPic.draw(face, tr.k, tr.g, 140, UDim2.new(0.5, 0, 0, 80), { tile = true, z = 4 })
-		Ui.text({ Name = "Name", Text = Defs.trophyName(tr.k, tr.g), TextSize = 19, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 156), Size = UDim2.new(1, -12, 0, 24), ZIndex = 4, Parent = face })
-		Ui.text({ Name = "Place", Text = if tr.p and tr.p > 0 then `#{tr.p}  {Events.period(tr.at)}` else Events.period(tr.at), Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(6, 180), Size = UDim2.new(1, -12, 0, 22), ZIndex = 4, Parent = face })
+		-- (Trophy, name and place centred up and down in the card: they sat 10 px high.)
+		TrophyPic.draw(face, tr.k, tr.g, 140, UDim2.new(0.5, 0, 0, 90), { tile = true, z = 4 })
+		Ui.text({ Name = "Name", Text = Defs.trophyName(tr.k, tr.g), TextSize = 19, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 166), Size = UDim2.new(1, -12, 0, 24), ZIndex = 4, Parent = face })
+		Ui.text({ Name = "Place", Text = if tr.p and tr.p > 0 then `#{tr.p}  {Events.period(tr.at)}` else Events.period(tr.at), Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(6, 190), Size = UDim2.new(1, -12, 0, 22), ZIndex = 4, Parent = face })
 		if on then
 			local tag = Ui.new("Frame", { Name = "Shown", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(110, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 6, Parent = face }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 			Ui.text({ Text = "SHOWING", TextSize = 17, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = tag })

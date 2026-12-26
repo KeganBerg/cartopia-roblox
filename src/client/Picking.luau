@@ -1,5 +1,5 @@
 --!strict
--- Is the plot picker (Popups/Claim) still on screen? True from joining until the new town has
+-- Is the plot picker (Popups/Claim) or the loading screen still on screen? True from joining until the new town has
 -- reached this device and the picker has gone: the server clears NeedsPlot the moment a plot is
 -- claimed, but the picker stays up for up to ARRIVE seconds while the town streams in ("Building
 -- your town… 99%"). Pop-ups that open by themselves (Daily Spin, Daily Rewards, the welcome
@@ -17,14 +17,26 @@ function Picking.set(on: boolean)
 	me:SetAttribute("PickingPlot", if on then true else nil)
 end
 
+-- Since everyone's plot is picked for them as they join (server/AutoPlot), there's no picker to
+-- wait for: what these pop-ups wait for now is the loading screen lifting (ReplicatedFirst/Loading
+-- sets CoverLifted), so a new player's first welcome opens over their town, not under the cover.
+-- (At most COVER_WAIT seconds from the client's start, in case the loading screen never says.)
+local COVER_WAIT = 90
+local startedAt = os.clock()
+local function covered(): boolean
+	return me:GetAttribute("CoverLifted") ~= true and os.clock() - startedAt < COVER_WAIT
+end
+
 function Picking.active(): boolean
-	return me:GetAttribute("NeedsPlot") == true or me:GetAttribute("PickingPlot") == true
+	return me:GetAttribute("NeedsPlot") == true or me:GetAttribute("PickingPlot") == true or covered()
 end
 
 -- Calls fn whenever active() may have changed.
 function Picking.changed(fn: () -> ())
 	me:GetAttributeChangedSignal("NeedsPlot"):Connect(fn)
 	me:GetAttributeChangedSignal("PickingPlot"):Connect(fn)
+	me:GetAttributeChangedSignal("CoverLifted"):Connect(fn)
+	task.delay(COVER_WAIT, fn)
 end
 
 return Picking
