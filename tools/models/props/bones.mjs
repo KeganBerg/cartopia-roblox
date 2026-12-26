@@ -487,7 +487,7 @@ const MODELS = {
 }
 
 // (Shared with the other sculpted models, tools/models/props/avatar.mjs.)
-export { E, S, C, union, cut, place, chain, smin, smax, clamp, roundBox, build, MeshoptSimplifier }
+export { build, MeshoptSimplifier }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await MeshoptSimplifier.ready
