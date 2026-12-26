@@ -3,7 +3,7 @@
 --
 --   - Over the road ahead: a few thin, near-invisible Glass sheets stand on the ground 80 to 300
 --     studs in front of the camera, low and wide, and drift a little every frame. Roblox's Glass
---     bends whatever is behind it (at graphics 8 and up), so the far road and horizon wobble like a
+--     bends whatever is behind it (high graphics only; which level is to be measured in Studio), so the far road and horizon wobble like a
 --     mirage. Nothing is closer than 80 studs, so the road you're steering along stays clear.
 --   - Behind your own car's tail: one small Glass block that shimmers harder with the throttle,
 --     like hot exhaust.
@@ -47,8 +47,8 @@ HeatHaze.CLEAR = 0.985
 HeatHaze.AHEAD = { 80, 120, 170, 230, 300 }
 -- Hidden when the camera is this high over the ground (top-down town view, roofs, flying).
 HeatHaze.MAX_EYE = 45
--- Exhaust block: studs behind the avatar root (the car's back wheels are at 8.5) and above the road.
-HeatHaze.TAIL_BACK = 10
+-- Exhaust block: studs clear of the car's own back end (measured, carEnds) and above the road.
+HeatHaze.TAIL_CLEAR = 1.4
 HeatHaze.TAIL_UP = 1.6
 -- Fires: how many shimmer at once (the nearest), and how near the camera they must be.
 HeatHaze.FIRES = 6
@@ -59,7 +59,7 @@ HeatHaze.WIDE = 14
 -- you've stopped, easing out over the last third.
 HeatHaze.HARD_RUN = 20
 HeatHaze.HOT_FOR = 18
-HeatHaze.BONNET = 6 -- studs ahead of the avatar root to the bonnet's middle
+HeatHaze.BONNET = 0.65 -- how far to the car's nose from its middle the bonnet's middle is
 HeatHaze.BONNET_UP = 4 -- the bonnet's top over the road
 local FADE = 0.6 -- seconds to ease fully in or out
 
@@ -232,6 +232,28 @@ local function filter()
 		table.insert(list, driven)
 	end
 	rayParams.FilterDescendantsInstances = list
+end
+
+-- How far the car you're driving reaches ahead of and behind the avatar root, measured once per car
+-- (a kart and a limo are very different lengths).
+local measured: Instance? = nil
+local nose, rear = 9, 9
+local function carEnds(root: BasePart)
+	local car = workspace:FindFirstChild("DrivenCar")
+	if not car or car == measured then
+		return
+	end
+	local a, b = 0, 0
+	for _, d in car:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local cf, h = root.CFrame:ToObjectSpace(d.CFrame), d.Size / 2
+			local reach = math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+			a, b = math.max(a, reach - cf.Position.Z), math.max(b, reach + cf.Position.Z)
+		end
+	end
+	if a > 2 and b > 2 then
+		measured, nose, rear = car, math.min(a, 30), math.min(b, 30)
+	end
 end
 
 -- How hot it is here and now, 0..1: warm places, by day, outdoors.
@@ -527,6 +549,9 @@ local function step(dt: number)
 		local ch = player.Character
 		local rt = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local driving = CarDrive.isActive()
+		if driving and rt then
+			carEnds(rt)
+		end
 		local speed = if driving then math.abs(CarDrive.speed()) else 0
 		local eng = if driving then CarDrive.engine() else nil
 		if eng and eng.top > 0 and speed > eng.top * 0.75 then
@@ -545,7 +570,7 @@ local function step(dt: number)
 		end
 		bonnetHeat = ease(bonnetHeat, want, dt)
 		if bonnetHeat > 0 and rt then
-			local front = rt.CFrame * CFrame.new(0, 0, -HeatHaze.BONNET)
+			local front = rt.CFrame * CFrame.new(0, 0, -nose * HeatHaze.BONNET)
 			local hit = groundAt(front.Position.X, front.Position.Z, front.Position.Y + 6)
 			local y = (if hit then hit.Position.Y else front.Position.Y - 2) + HeatHaze.BONNET_UP
 			local at = Vector3.new(front.Position.X, y + bp.Size.Y * 0.5, front.Position.Z)
@@ -585,7 +610,7 @@ local function step(dt: number)
 	end
 	tailHeat = ease(tailHeat, want, dt)
 	if tailHeat > 0 and root then
-		local back = root.CFrame * CFrame.new(0, 0, HeatHaze.TAIL_BACK)
+		local back = root.CFrame * CFrame.new(0, 0, rear + HeatHaze.TAIL_CLEAR)
 		local hit = groundAt(back.Position.X, back.Position.Z, back.Position.Y + 6)
 		local y = if hit then hit.Position.Y + HeatHaze.TAIL_UP else back.Position.Y - 2
 		local jig = 0.25 + 0.35 * tailHeat + (if engine and engine.boost then 0.4 else 0)

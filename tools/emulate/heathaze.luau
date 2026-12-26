@@ -315,6 +315,26 @@ HeatHaze.trail("flyover", nil, 0)
 run(1)
 check(shown("BurstShimmer") == 0, "gone with the plane")
 smooth("the plane gone")
+
+print("Car sizes")
+for _, half in { 5, 9, 14 } do
+	local car = Instance.new("Model")
+	car.Name = "DrivenCar"
+	local b = Instance.new("Part")
+	b.Size = V(7, 4, half * 2)
+	b.Transparency = 0
+	b.CFrame = root.CFrame
+	b.Parent = car
+	car.Parent = ws
+	S.active, S.speed, S.boost, S.throttle = true, 40, true, 1
+	run(2)
+	local z = folder:FindFirstChild("ExhaustShimmer").CFrame.Position.Z
+	check(z > half + 1.2 and z < half + 1.8, `a car {half * 2} long: just behind its tail ({math.floor((z - half) * 10) / 10} clear)`)
+	car:Destroy()
+end
+S.active = false
+run(1)
+pop, popAt, jump, jumpAt = 0, "", 0, ""
 local own = fire(4, -20, V(1, 1, 1), true)
 run(2)
 own:Destroy()
