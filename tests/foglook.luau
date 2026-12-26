@@ -1,0 +1,38 @@
+-- shared/FogLook: the light ground fog's amount through the day and the weather, and its patches.
+return function(test)
+	local FogLook = require("../src/shared/FogLook")
+	local CALM = { wind = 0, rain = 0, snow = 0 }
+
+	test("foglook: thickest at sunrise and sunset, thin at noon, never none in calm weather", function()
+		for day = 1, 40 do
+			for t = 0, 600, 37 do
+				local noon = FogLook.amount(0, 0, CALM, 0, day, t)
+				local night = FogLook.amount(1, 0, CALM, 0, day, t)
+				local dusk = FogLook.amount(0.3, 1, CALM, 0, day, t)
+				assert(noon > 0.1 and noon < 0.4, `noon {noon}`)
+				assert(noon < night and night < dusk and dusk <= 1, `{noon} {night} {dusk}`)
+			end
+		end
+	end)
+
+	test("foglook: wind blows it away, and a fog spell always shows", function()
+		local calm = FogLook.amount(0, 1, CALM, 0, 3, 0)
+		assert(FogLook.amount(0, 1, { wind = 1, rain = 0, snow = 0 }, 0, 3, 0) < calm * 0.3)
+		assert(FogLook.amount(0, 0, CALM, 0.9, 3, 0) >= 0.9)
+	end)
+
+	test("foglook: it lies in patches, more of them the more fog there is", function()
+		local function share(k)
+			local n = 0
+			for x = 0, 6000, 60 do
+				for z = 0, 6000, 60 do
+					n += if FogLook.lies(x, z, 100, k) then 1 else 0
+				end
+			end
+			return n / 101 ^ 2
+		end
+		local thin, thick = share(0.25), share(1)
+		assert(thin > 0.1 and thin < 0.5, `thin {thin}`)
+		assert(thick > 0.6 and thick < 0.97, `thick {thick}`)
+	end)
+end
