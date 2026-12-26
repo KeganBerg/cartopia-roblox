@@ -32,12 +32,21 @@ function Splash.start()
 		resolve(t.id)
 	end
 	-- The HUD's coin, gem and parts icons, on screen as soon as the town is.
-	resolve(IconImages.sheet)
+	if not (IconImages.baked or {}).sheet then
+		resolve(IconImages.sheet)
+	end
 	-- The soft bar the speedometer arcs are drawn from (client/Arc). Left as the decal's id it
 	-- showed nothing: the level dial had only its two end caps and no fill (2026-12-14).
-	resolve(IconImages.soft)
+	-- (Baked in at build time since 2026-12-26: the lookup failed on a live server and every race's
+	-- tach showed only its end caps. A baked id is the image itself and has nothing to look up.)
+	local baked = IconImages.baked or {}
+	if not baked.soft then
+		resolve(IconImages.soft)
+	end
 	-- The level dial's band, drawn whole (client/Hud).
-	resolve(IconImages.dial)
+	if not baked.dial then
+		resolve(IconImages.dial)
+	end
 	-- Then every texture: the ground's first, as each town is drawn on it.
 	local textures = Catalog.TEXTURES or {}
 	for _, key in { "grass", "meadow" } do

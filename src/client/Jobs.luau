@@ -34,6 +34,23 @@ local MAX_BADGES = 60
 -- hid the far half of the town's bubbles at full zoom-out; past this they'd be specks anyway.
 local MAX_DISTANCE = 1400
 
+-- Bubbles are drawn in screen pixels, so on a phone (the HUD itself shrunk to 0.66) a busy town's
+-- timers covered the whole view (Kegan, 2026-12-26). They shrink with the screen as the HUD does,
+-- down to FIT_MIN (words stay 10 px or more), and never grow past their size on the web's 1280x800.
+local REF_W, REF_H = 1280, 800
+local FIT_MIN = 0.75
+local GUI_W, GUI_H = 170, 52
+local function fitScale(): number
+	local cam = workspace.CurrentCamera
+	local v = cam and cam.ViewportSize
+	if not v or v.X < 2 or v.Y < 2 then
+		return 1
+	end
+	return math.clamp(math.min(v.X / REF_W, v.Y / REF_H), FIT_MIN, 1)
+end
+-- The running timer: ⏱, a short bar and the time left, hugging its words.
+local WORK_BAR_X, WORK_BAR_W, WORK_TIME_X, WORK_MIN_W = 24, 30, 60, 92
+
 type Badge = {
 	gui: BillboardGui,
 	tap: TextButton,
@@ -50,6 +67,8 @@ type Badge = {
 	driver: TextLabel,
 	merged: TextLabel,
 	flash: Frame,
+	fit: UIScale,
+	k: number,
 	look: string,
 	-- Over the roof (Town.overRoof), and how far it's nudged off that to clear the bubbles in
 	-- front of it (Jobs.spread), in studs.
@@ -103,7 +122,7 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		AlwaysOnTop = true,
 		Active = true,
 		LightInfluence = 0,
-		Size = UDim2.fromOffset(170, 52),
+		Size = UDim2.fromOffset(GUI_W, GUI_H),
 		StudsOffsetWorldSpace = Vector3.new(0, Town.overRoof(model, 4), 0),
 		Enabled = false,
 		MaxDistance = MAX_DISTANCE,
@@ -120,12 +139,12 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 	local idleText = Ui.text({ Text = "", TextSize = 14, TextColor3 = Ui.INK, Size = UDim2.fromScale(1, 1), Parent = (idle :: any).Face })
 
 	-- Working: ⏱, a progress bar and the time left, on dark slate.
-	local working = shell(gui, "Working", Color3.fromHex("#263238"), 132, 26, false)
+	local working = shell(gui, "Working", Color3.fromHex("#263238"), WORK_MIN_W, 26, false)
 	local wf = (working :: any).Face
 	Ui.text({ Text = "⏱", TextSize = 14, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(18, 26), Parent = wf })
-	local track = Ui.new("Frame", { Position = UDim2.fromOffset(26, 9), Size = UDim2.fromOffset(46, 8), BackgroundColor3 = Color3.fromHex("#546e7a"), BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
+	local track = Ui.new("Frame", { Position = UDim2.fromOffset(WORK_BAR_X, 9), Size = UDim2.fromOffset(WORK_BAR_W, 8), BackgroundColor3 = Color3.fromHex("#546e7a"), BorderSizePixel = 0, ClipsDescendants = true, Parent = wf }, { Ui.corner(4) })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromHex("#76ff03"), BorderSizePixel = 0, Parent = track }, { Ui.corner(4) })
-	local time = Ui.text({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(77, 0), Size = UDim2.new(1, -80, 1, 0), Parent = wf })
+	local time = Ui.text({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(WORK_TIME_X, 0), Size = UDim2.new(1, -WORK_TIME_X - 4, 1, 0), Parent = wf })
 
 	-- Ready: a gold coin in a round cream badge.
 	local ready = shell(gui, "Ready", Color3.fromHex("#ffecb3"), 44, 44, true)
@@ -163,8 +182,15 @@ local function make(uid: string, model: Model, parent: Instance): Badge
 		TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.85 }):Play()
 	end)
 	-- Squishes when pressed and springs back (client/TapPop), chips and all.
-	TapPop.wrap(gui, { tap })
+	local body = TapPop.wrap(gui, { tap })
+	-- Shrunk to the screen (fitScale) as one: the billboard takes the scaled size and this frame,
+	-- at full size, is scaled down to fill it, so every position inside stays as laid out.
+	local fitFrame = Ui.new("Frame", { Name = "Fit", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(GUI_W, GUI_H), Parent = gui })
+	local fit = Ui.new("UIScale", { Name = "FitScale", Scale = 1, Parent = fitFrame })
+	body.Parent = fitFrame
 	return {
+		fit = fit,
+		k = 1,
 		flash = flash,
 		gui = gui,
 		tap = tap,
@@ -240,6 +266,7 @@ local function update(holder: Instance)
 	-- Edit mode clears the town of badges, as on the web, and so does screenshot mode.
 	local shown = not Placement.active() and not ShotMode.hiding()
 	local lit = if highlight and os.clock() < highlight.untilT then highlight.defs else nil
+	local k = fitScale()
 	for _, b in s.buildings do
 		local d = data.buildingDef(b.def)
 		if not d or not d.jobSeconds or count >= MAX_BADGES then
@@ -260,6 +287,11 @@ local function update(holder: Instance)
 			badge = make(b.uid, m, holder)
 			badges[b.uid] = badge
 		end
+		if badge.k ~= k then
+			badge.k = k
+			badge.fit.Scale = k
+			badge.gui.Size = UDim2.fromOffset(GUI_W * k, GUI_H * k)
+		end
 		-- The building was drawn again (an upgrade, a merge, a turn): follow the new model.
 		local spot = m.PrimaryPart or m
 		if badge.gui.Adornee ~= spot then
@@ -270,7 +302,7 @@ local function update(holder: Instance)
 		-- Not while it's behind the HUD's top-centre pills (client/HudClear): its bubble showed
 		-- round them like a card stuck behind. (Where it sits over its own roof: one nudged under
 		-- the pills is spread's to hide, so it doesn't blink on and off.)
-		badge.clear = shown and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70, 26, column)
+		badge.clear = shown and not HudClear.behind(spot:GetPivot().Position + Vector3.new(0, badge.base, 0), 70 * k, 26 * k, column)
 		local vis = badge.clear and not badge.crowded
 		if badge.gui.Enabled ~= vis then
 			badge.gui.Enabled = vis
@@ -300,7 +332,7 @@ local function update(holder: Instance)
 			badge.fill.Size = UDim2.fromScale(pct, 1)
 			local tt = fmt(left)
 			-- Long times ("12m 30s") widen the dark badge instead of running past its end.
-			local ww = if badge.time.Text == tt then badge.working.Size.X.Offset else math.max(132, 80 + Ui.textWidth(tt, 14) + 10)
+			local ww = if badge.time.Text == tt then badge.working.Size.X.Offset else math.max(WORK_MIN_W, WORK_TIME_X + Ui.textWidth(tt, 14) + 10)
 			Ui.setText(badge.time, tt)
 			if badge.working.Size.X.Offset ~= ww then
 				badge.working.Size = UDim2.fromOffset(ww, 26)
@@ -437,13 +469,15 @@ function Jobs.spread(dt: number, snap: boolean?)
 				continue
 			end
 			local f = shownFrame(b)
-			local h = f.Size.Y.Offset
+			-- (Laid out at full size, drawn at b.k: see fitScale.)
+			local k = b.k
+			local h = f.Size.Y.Offset * k
 			table.insert(list, { b = b, perUp = perUp, perSide = perSide, at = at })
 			table.insert(rects, {
 				x = p.X,
-				top = p.Y - 23 - CHIPS_UP,
-				bottom = p.Y - 23 + h + TAIL,
-				w = f.Size.X.Offset + CHIPS_W,
+				top = p.Y - (23 + CHIPS_UP) * k,
+				bottom = p.Y - 23 * k + h + TAIL * k,
+				w = (f.Size.X.Offset + CHIPS_W) * k,
 				-- Ready coins first, then nearest first.
 				order = (if b.look == "ready" then 0 else 1e6) + p.Z,
 			})
@@ -458,7 +492,7 @@ function Jobs.spread(dt: number, snap: boolean?)
 			else
 				local off = right * (m[1] / it.perSide) + Vector3.new(0, -m[2] / it.perUp, 0)
 				-- (Nudged up under the HUD's pills: no room for it either.)
-				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70, 26, column)
+				b.crowded = off.Magnitude > 0 and HudClear.behind(it.at + off, 70 * b.k, 26 * b.k, column)
 				b.target = if b.crowded then Vector3.zero else off
 			end
 		end

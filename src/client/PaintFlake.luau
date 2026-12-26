@@ -15,18 +15,16 @@ local PaintFlake = {}
 
 local FULL, LITE = "CarPaint", "CarPaintLite"
 
--- The two variants, found by the pictures they carry (their names move).
+-- The two variants, found by their Role attribute (their names move).
 local function variants(): (MaterialVariant?, MaterialVariant?)
 	local full, lite
 	for _, v in MaterialService:GetChildren() do
 		if v:IsA("MaterialVariant") then
-			local pics = v:GetAttribute("Pictures")
-			if type(pics) == "string" then
-				if pics:find("^full%-") then
-					full = v
-				elseif pics:find("^lite%-") then
-					lite = v
-				end
+			local role = v:GetAttribute("Role")
+			if role == "full" then
+				full = v
+			elseif role == "lite" then
+				lite = v
 			end
 		end
 	end
@@ -41,7 +39,7 @@ end
 local lastLite: boolean? = nil
 function PaintFlake.refresh()
 	local full, lite = variants()
-	if not full or not lite or lite:GetAttribute("Ready") ~= true then
+	if not full or not lite or full:GetAttribute("Ready") ~= true or lite:GetAttribute("Ready") ~= true then
 		return
 	end
 	local want = PaintFlake.wantLite()

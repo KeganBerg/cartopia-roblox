@@ -7,7 +7,7 @@ return {
 	sheet = 77952474539763,
 	size = 128,
 	-- The soft-edged white bar the speedometer arcs are drawn from (0 until uploaded).
-	soft = 88239362619329,
+	soft = 137984189369219,
 	-- How much of its height is fade and border (the visible edge sits half way up the fade),
 	-- and how much of its length is solid.
 	softFade = 0.125,
@@ -15,7 +15,7 @@ return {
 	-- The level dial's band, whole: frame f (1 to dialFrames) fills f * dialStep degrees, at
 	-- dialOffset + ((f - 1) % dialCols, (f - 1) // dialCols) * dialCell, dialSize pixels square
 	-- (0 until uploaded).
-	dial = 127432459117597,
+	dial = 95778830997949,
 	dialSize = 120,
 	dialCell = 128,
 	dialCols = 8,
@@ -33,6 +33,9 @@ return {
 		chase = Vector2.new(2, 336),
 		cop = Vector2.new(270, 336),
 	},
+	-- Which of these are the image's own id already (tools/models/images.json), so the server
+	-- needn't look them up (server/Splash).
+	baked = { soft = true, dial = true },
 	at = {
 		coin = Vector2.new(2, 2),
 		bucks = Vector2.new(134, 2),

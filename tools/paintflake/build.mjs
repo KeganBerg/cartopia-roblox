@@ -43,10 +43,25 @@ const SIZE = 512
 // into an even metallic sheen, so far cars need no switch).
 const STUDS_PER_TILE = 6
 
+// Flake sets. full/lite were the first cut; a, b, c (and la, lb for phones) are the finer, brighter
+// candidates drawn after the first Studio test (full read as grit up close on white). USE picks
+// which set each MaterialVariant wears.
 const SETS = {
   full: { cell: 4, chance: 0.7, r0: 0.8, r1: 1.7, tilt: 0.42, metal: [0.4, 0.6], baseMetal: 0.12, base: 0.95, flakeCol: 1.0, rough: 0.14, flakeRough: 0.12 },
   lite: { cell: 5, chance: 0.5, r0: 0.8, r1: 1.5, tilt: 0.3, metal: [0.3, 0.45], baseMetal: 0.1, base: 0.96, flakeCol: 1.0, rough: 0.15, flakeRough: 0.14 },
+  // a: same size, half the tilt, light metal: a gentle shimmer.
+  a: { cell: 4, chance: 0.6, r0: 0.8, r1: 1.5, tilt: 0.2, metal: [0.25, 0.4], baseMetal: 0, base: 0.98, flakeCol: 1.0, rough: 0.12, flakeRough: 0.08 },
+  // b: tiny, sparse, bright metal glints on a clean lacquer.
+  b: { cell: 6, chance: 0.45, r0: 0.6, r1: 1.1, tilt: 0.28, metal: [0.6, 0.85], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.1, flakeRough: 0.06 },
+  // c: barely there, pearl-like: a smooth deep gloss.
+  c: { cell: 4, chance: 0.55, r0: 0.7, r1: 1.3, tilt: 0.12, metal: [0.2, 0.3], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.1, flakeRough: 0.08 },
+  la: { cell: 5, chance: 0.45, r0: 0.8, r1: 1.3, tilt: 0.12, metal: [0.2, 0.3], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.12, flakeRough: 0.1 },
+  lb: { cell: 7, chance: 0.4, r0: 0.7, r1: 1.1, tilt: 0.18, metal: [0.45, 0.65], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.12, flakeRough: 0.08 },
 }
+const USE = { CarPaint: 'full', CarPaintLite: 'lite' }
+// Off until a set has passed the Studio check: the variants stay unfinished (Ready false) and cars
+// keep the plain gloss, even with every image id known.
+const COAT_ON = false
 
 // A small seeded random (mulberry32), so the pictures (and their upload hashes) never change by
 // themselves.
@@ -205,37 +220,69 @@ writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1) + '\n')
 // The MaterialVariants. Their names are what Paint.apply sets (part.MaterialVariant); the client
 // swaps the two names on phones (client/PaintFlake).
 const PROP = { color: 'ColorMap', metalness: 'MetalnessMap', roughness: 'RoughnessMap', normal: 'NormalMap' }
-const VARIANT_NAME = { full: 'CarPaint', lite: 'CarPaintLite' }
 let ready = 0
-for (const [name, maps] of Object.entries(variant)) {
-  const done = Object.values(maps).every((m) => m.image)
+for (const [vname, setName] of Object.entries(USE)) {
+  const maps = variant[setName]
+  const done = COAT_ON && Object.values(maps).every((m) => m.image)
   if (done) ready++
   const properties = { BaseMaterial: 'SmoothPlastic', StudsPerTile: STUDS_PER_TILE }
   if (done) for (const [map, m] of Object.entries(maps)) properties[PROP[map]] = `rbxassetid://${m.image}`
   const model = {
     className: 'MaterialVariant',
     properties,
-    attributes: { Ready: done, Pictures: Object.values(maps).map((m) => m.key).join(',') },
+    // Role: which one client/PaintFlake treats as the phone set (names swap on phones).
+    attributes: { Ready: done, Role: vname === 'CarPaint' ? 'full' : 'lite', Set: setName, Pictures: Object.values(maps).map((m) => m.key).join(',') },
   }
-  writeFileSync(join(MATERIALS, `${VARIANT_NAME[name]}.model.json`), JSON.stringify(model, null, 2) + '\n')
+  writeFileSync(join(MATERIALS, `${vname}.model.json`), JSON.stringify(model, null, 2) + '\n')
   const missing = Object.entries(maps).filter(([, m]) => !m.image).map(([map, m]) => `${map}${m.decal ? ` (decal ${m.decal}, image id not looked up)` : ' (not uploaded)'}`)
-  if (missing.length) console.log(`${VARIANT_NAME[name]} not ready: ${missing.join(', ')}`)
+  if (missing.length) console.log(`${vname} (${setName}) not ready: ${missing.join(', ')}`)
 }
-// Decals uploaded but with no image id yet: a Studio command-bar script that looks them up.
-const todo = Object.values(variant).flatMap((maps) => Object.values(maps)).filter((m) => m.decal && !m.image).map((m) => m.decal)
-if (todo.length) {
-  writeFileSync(join(OUT, 'lookup.luau'), `-- Paste into Studio's command bar (Cartopia open): prints tools/paintflake/images.json.
+
+// Every set's pictures with a decal: a Studio command-bar script (edit mode, never saved) that looks
+// up the image ids still missing, prints the JSON for tools/paintflake/images.json, and makes a
+// MaterialVariant "Try_<set>" for each set so tools/studio/paintshots.luau can compare them
+// (_G.PaintShot.use(set, studsPerTile)).
+const entries = Object.entries(variant).flatMap(([name, maps]) => Object.entries(maps).filter(([, m]) => m.decal).map(([map, m]) => `{ ${m.decal}, ${m.image ?? 0}, "${name}", "${PROP[map]}" }`))
+const todo = Object.values(variant).flatMap((maps) => Object.values(maps)).filter((m) => m.decal && !m.image)
+if (entries.length) {
+  writeFileSync(join(OUT, 'lookup.luau'), `-- Paste into Studio's command bar (Cartopia open, edit mode). Prints the JSON for
+-- tools/paintflake/images.json and makes MaterialService.Try_<set> variants. Don't save the place.
 local InsertService = game:GetService("InsertService")
+local MaterialService = game:GetService("MaterialService")
 local out = {}
-for _, id in { ${todo.join(', ')} } do
-	local ok, model = pcall(InsertService.LoadAsset, InsertService, id)
-	local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
-	local image = decal and tonumber(string.match(decal.Texture, "%d+$"))
-	table.insert(out, string.format('"%d": %s', id, if image then tostring(image) else "null"))
-	if ok and model then model:Destroy() end
+for _, e in { ${entries.join(', ')} } do
+	local id, image, set, prop = e[1], e[2], e[3], e[4]
+	if image == 0 then
+		local ok, model = pcall(InsertService.LoadAsset, InsertService, id)
+		local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
+		image = decal and tonumber(string.match(decal.Texture, "%d+$")) or 0
+		if ok and model then model:Destroy() end
+		table.insert(out, string.format('"%d": %s', id, if image > 0 then tostring(image) else "null"))
+	end
+	local v = MaterialService:FindFirstChild("Try_" .. set)
+	if not v then
+		v = Instance.new("MaterialVariant")
+		v.Name = "Try_" .. set
+		v.BaseMaterial = Enum.Material.SmoothPlastic
+		v.StudsPerTile = ${STUDS_PER_TILE}
+		v:SetAttribute("Set", set)
+		v.Parent = MaterialService
+	end
+	if image > 0 then v[prop] = "rbxassetid://" .. image end
+end
+-- For the play test: the real variants wear their own sets and count as ready.
+for _, v in MaterialService:GetChildren() do
+	local set = v:GetAttribute("Set")
+	local try = set and v:GetAttribute("Role") and MaterialService:FindFirstChild("Try_" .. set)
+	if try then
+		for _, prop in { "ColorMap", "MetalnessMap", "RoughnessMap", "NormalMap" } do
+			v[prop] = try[prop]
+		end
+		v:SetAttribute("Ready", true)
+	end
 end
 print("{" .. table.concat(out, ", ") .. "}")
 `)
-  console.log(`${todo.length} paint flake pictures need their image ids: build/paintflake/lookup.luau`)
 }
-console.log(`${list.length} paint flake pictures, ${ready} of ${Object.keys(variant).length} variants ready`)
+if (todo.length) console.log(`${todo.length} paint flake pictures need their image ids: build/paintflake/lookup.luau`)
+console.log(`${list.length} paint flake pictures, ${ready} of ${Object.keys(USE).length} variants ready`)
