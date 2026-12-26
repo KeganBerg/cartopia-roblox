@@ -210,7 +210,7 @@ ExplorerBook.PAGES = {
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
 	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),
-	secret("sandglass", "Sandglass City", "⏳", "An old prospector at the Rusty Spur talks about a city that sank under the sand in one night"),
+	secret("sandglass", "Sandglass City", "⏳", "A prospector at the Rusty Spur talks of a city that sank in a single night"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),
