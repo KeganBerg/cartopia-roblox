@@ -99,6 +99,8 @@ end
 local W, H = 460, 400
 
 local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
+	-- (The canyon rally's results come with its course module: client/IslandRaces sets e.races.)
+	local Races = e.races or Races
 	local race = Races.get(e.id)
 	if not race then
 		done()
@@ -221,6 +223,7 @@ end
 -- ---- The prizes -----------------------------------------------------------------------------------
 
 local function firstGold(ctx: any, e: any, done: () -> ())
+	local Races = e.races or Races
 	local race = Races.get(e.id)
 	local Jackpot = require(script.Parent.Jackpot) :: any
 	Jackpot.show(ctx, {
@@ -232,12 +235,13 @@ local function firstGold(ctx: any, e: any, done: () -> ())
 	}, done)
 end
 
-local function allGold(ctx: any, done: () -> ())
+local function allGold(ctx: any, e: any, done: () -> ())
+	local Races = e.races or Races
 	local Jackpot = require(script.Parent.Jackpot) :: any
 	local P = Races.ALL_GOLD
 	-- (Until the car's model is in the game its tile is the title alone; the car comes with it.)
 	Jackpot.show(ctx, {
-		head = "Gold on all 3 races!",
+		head = Races.ALL_HEAD or "Gold on all 3 races!",
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
 		cars = if data.carDef(P.car) then { P.car } else nil,
 		tiles = {
@@ -270,7 +274,7 @@ function IslandRace.result(e: any, again: (() -> ())?)
 	end
 	if e.allGold then
 		Kit.push(ctx, `islandAllGold{n}`, 6, function(done)
-			allGold(ctx, done)
+			allGold(ctx, e, done)
 		end, when)
 	end
 end

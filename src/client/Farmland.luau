@@ -43,6 +43,8 @@ local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
 local DesertPlaces = require(Shared:WaitForChild("DesertPlaces")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
+local DesertRally = require(Shared:WaitForChild("DesertRally")) :: any
+local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -664,8 +666,10 @@ function Farmland.start()
 		-- best-time boards (shared/IslandRaces), the Island Rentals stand (shared/IslandRentals) and the
 		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
 		-- Then the Sundown Badlands: Cactus Junction (shared/DesertTown: the gas station, the Rusty Spur,
-		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots() } do
+		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti), and the
+		-- canyon rally's arches, boards, chevrons and crossbucks (shared/DesertRally), and the open
+		-- ground's plants, rocks and left-behinds (shared/DesertCover).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertCover.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

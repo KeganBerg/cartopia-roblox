@@ -113,7 +113,8 @@ function Places.hoodooSpots(): { { number } }
 			-- (Thicker toward the valley's middle, thinning out at its edges.)
 			if e < 1 and hash(i, 3, 802) > 0.25 + 0.55 * e then
 				local du, dv = u - Places.DIAL.u, v - Places.DIAL.v
-				if math.sqrt(du * du + dv * dv) > Places.DIAL.r + 26 and offRoad(u, v, 14) then
+				-- (Nor on the rally's track: it weaves between them, shared/Desert.RALLY.)
+				if math.sqrt(du * du + dv * dv) > Places.DIAL.r + 26 and offRoad(u, v, 14) and Desert.track(u, v) > Desert.TRACK_HALF + 9 then
 					table.insert(list, { u, v, i })
 				end
 			end
@@ -179,7 +180,7 @@ local function dialPieces(): { Piece }
 	end
 	-- The plaque by the way in from the road (+z): its riddle, the first hint of what's below.
 	box(out, "DialPlinth", "Block", 13, 1.3, R + 6, 3, 2.6, 1.6, STONE_DARK, "Sandstone", { lod = "near", solid = true })
-	local plaque = box(out, "DialPlaque", "Block", 13, 3.6, R + 6, 9, 3.6, 0.4, "#6b4b2a", "Metal", { lod = "near", text = "WHEN THE SUN GOES DOWN THE SANDS REMEMBER", tc = "#f3d27a", font = "LuckiestGuy", rx = -0.25 })
+	local plaque = box(out, "DialPlaque", "Block", 13, 3.6, R + 6, 9, 3.6, 0.4, "#6b4b2a", "Metal", { lod = "near", text = "WHEN THE SUN GOES DOWN\nTHE SANDS REMEMBER", tc = "#f3d27a", font = "LuckiestGuy", rx = -0.25 })
 	plaque.ry = math.pi -- (read walking in from the road: its front toward +z)
 	return out
 end

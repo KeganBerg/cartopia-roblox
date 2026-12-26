@@ -3260,8 +3260,11 @@ do
 	-- Mango Key's three races (server/IslandRaces, shared/IslandRaces): medals and best times kept
 	-- with the side quests; Kegan's prizes (10,000 coins for each race's first Gold; Gold on all
 	-- three: the Dune Runner, 50,000 coins and the Island Racer title).
+	-- The Sundown Badlands' canyon rally (server/DesertRally, shared/DesertRally) runs on the same
+	-- code with the same hooks; Kegan's prizes (10,000 coins for each stage's first Gold; Gold on all
+	-- four: the Dust Devil, 50,000 coins and the Canyon Rally Champ title).
 	do
-		local okI, isl = pcall((require(script.IslandRaces) :: any).start, remotes, {
+		local raceOpts = {
 			sideQuests = sideQuests,
 			place = function(player: Player, cf: CFrame): boolean
 				return placeInCar(player, cf)
@@ -3316,7 +3319,8 @@ do
 			busy = function(player: Player): boolean
 				return GetIn.racing(player)
 			end,
-		})
+		}
+		local okI, isl = pcall((require(script.IslandRaces) :: any).start, remotes, raceOpts)
 		if okI and isl then
 			local racing = GetIn.racing
 			GetIn.racing = function(player: Player): boolean
@@ -3324,6 +3328,15 @@ do
 			end
 		else
 			warn(`Island races: {isl}`)
+		end
+		local okD, rally = pcall((require(script.DesertRally) :: any).start, remotes, raceOpts)
+		if okD and rally then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or rally:racing(player.UserId)
+			end
+		else
+			warn(`Desert rally: {rally}`)
 		end
 	end
 	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the

@@ -203,14 +203,21 @@ local function railTop(i: number): number
 		return TRESTLE_TOP
 	end
 	local p = Sites.RAIL[i]
-	-- (Flush with a road where it crosses one: a level crossing.)
+	-- (Flush with a road, or the rally's dirt track, where it crosses one: a level crossing.)
 	local d = Landscape.road(p[1], p[2])
-	return ground(p[1], p[2]) + 0.25 + (RAIL_UP - 0.25) * math.clamp((d - Landscape.SHOULDER - 2) / 24, 0, 1)
+	local u, v = Desert.frame(p[1], p[2])
+	local td = Desert.track(u, v) + Landscape.SHOULDER - Desert.TRACK_HALF
+	return ground(p[1], p[2]) + 0.25 + (RAIL_UP - 0.25) * math.clamp((math.min(d, td) - Landscape.SHOULDER - 2) / 24, 0, 1)
 end
--- Whether point i is on a road (a level crossing: no ballast or ties showing, planks instead).
+-- Whether point i is on a road or the rally's track (a level crossing: no ballast or ties showing,
+-- planks instead).
 local function onRoad(i: number): boolean
 	local p = Sites.RAIL[i]
-	return Landscape.road(p[1], p[2]) < Landscape.SHOULDER + 2
+	if Landscape.road(p[1], p[2]) < Landscape.SHOULDER + 2 then
+		return true
+	end
+	local u, v = Desert.frame(p[1], p[2])
+	return Desert.track(u, v) < Desert.TRACK_HALF + 4
 end
 Sites.railTop = railTop
 

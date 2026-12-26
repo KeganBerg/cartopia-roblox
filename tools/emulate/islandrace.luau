@@ -84,6 +84,9 @@ game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 store.useGame.setState({ level = 12 })
 local medals = Races.decode("coast=3:36120,ember=2:51800,dunes=0:0")
+-- The canyon rally (shared/DesertRally) on the same menus and cards.
+local Rally = emu.require(game:GetService("ReplicatedStorage").Shared.DesertRally)
+local rallyMedals = Rally.decode("mesa=3:26900,rattle=2:24800,hoodoo=1:31200,champ=0:0")
 local CASES = {
 	start = function(ctx)
 		Panel.open(ctx, { id = "coast", medals = medals, go = function() end })
@@ -101,7 +104,30 @@ local CASES = {
 		Popup._firstGold(ctx, { id = "coast" }, function() end)
 	end,
 	allgold = function(ctx)
-		Popup._allGold(ctx, function() end)
+		Popup._allGold(ctx, {}, function() end)
+	end,
+	rallystart = function(ctx)
+		Panel.open(ctx, { id = "mesa", medals = rallyMedals, go = function() end, races = Rally })
+	end,
+	rallychamp = function(ctx)
+		Panel.open(ctx, { id = "champ", medals = rallyMedals, go = function() end, races = Rally })
+	end,
+	rallyopen = function(ctx)
+		Panel.open(ctx, { id = "champ", medals = Rally.decode("mesa=3:26900,rattle=2:24800,hoodoo=2:25200,champ=0:0"), go = function() end, races = Rally })
+	end,
+	rallygold = function(ctx)
+		Popup._result(ctx, { id = "rattle", ms = 21480, medal = "gold", best = 21480, pb = true, races = Rally }, nil, function() end)
+	end,
+	rallyfirstgold = function(ctx)
+		Popup._firstGold(ctx, { id = "hoodoo", races = Rally }, function() end)
+	end,
+	rallyallgold = function(ctx)
+		Popup._allGold(ctx, { races = Rally }, function() end)
+	end,
+	rallyboard = function(ctx)
+		local B = Rally.BOARD
+		local face = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset((B.w - 0.2) * 40, (B.h - 0.2) * 40), BackgroundColor3 = Color3.fromHex("#1b1612"), Parent = ctx.gui })
+		Board._draw(face, Rally.get("champ"), { { name = "SandShark", ms = 70480 }, { name = "kbergy", ms = 74030 } })
 	end,
 	rentals = function(ctx)
 		RentalsPanel.open(ctx, { riding = "jeep", rent = function() end })
@@ -122,7 +148,7 @@ for case, fn in CASES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
 		end
-		if case == "board" and name ~= "laptop" then
+		if (case == "board" or case == "rallyboard") and name ~= "laptop" then
 			continue
 		end
 		local W, H = wh[1], wh[2]
@@ -144,7 +170,7 @@ for case, fn in CASES do
 			print(`{case} {name}: {err}`)
 		end
 		-- (Not the result cards: their own 20 s close would run.)
-		if case ~= "gold" and case ~= "none" then
+		if case ~= "gold" and case ~= "none" and case ~= "rallygold" then
 			Emu.resumeWaits()
 		end
 		local nodes = Gui.dump(gui, W, H)
