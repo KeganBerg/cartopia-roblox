@@ -221,18 +221,31 @@ for (const [name, maps] of Object.entries(variant)) {
   const missing = Object.entries(maps).filter(([, m]) => !m.image).map(([map, m]) => `${map}${m.decal ? ` (decal ${m.decal}, image id not looked up)` : ' (not uploaded)'}`)
   if (missing.length) console.log(`${VARIANT_NAME[name]} not ready: ${missing.join(', ')}`)
 }
-// Decals uploaded but with no image id yet: a Studio command-bar script that looks them up.
-const todo = Object.values(variant).flatMap((maps) => Object.values(maps)).filter((m) => m.decal && !m.image).map((m) => m.decal)
+// Decals uploaded but with no image id yet: a Studio command-bar script that looks them up, prints
+// the JSON for tools/paintflake/images.json, and puts the pictures on the variants in the open
+// place (edit mode, never saved) so the coat can be play-tested at once (tools/studio/paintshots.luau).
+const todo = Object.entries(variant).flatMap(([name, maps]) => Object.entries(maps).filter(([, m]) => m.decal && !m.image).map(([map, m]) => `{ ${m.decal}, "${VARIANT_NAME[name]}", "${PROP[map]}" }`))
 if (todo.length) {
-  writeFileSync(join(OUT, 'lookup.luau'), `-- Paste into Studio's command bar (Cartopia open): prints tools/paintflake/images.json.
+  writeFileSync(join(OUT, 'lookup.luau'), `-- Paste into Studio's command bar (Cartopia open, edit mode): prints tools/paintflake/images.json
+-- and puts the pictures on the paint variants in this open place (don't save it).
 local InsertService = game:GetService("InsertService")
-local out = {}
-for _, id in { ${todo.join(', ')} } do
+local MaterialService = game:GetService("MaterialService")
+local out, filled = {}, {}
+for _, e in { ${todo.join(', ')} } do
+	local id, name, prop = e[1], e[2], e[3]
 	local ok, model = pcall(InsertService.LoadAsset, InsertService, id)
 	local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
 	local image = decal and tonumber(string.match(decal.Texture, "%d+$"))
 	table.insert(out, string.format('"%d": %s', id, if image then tostring(image) else "null"))
+	local v = MaterialService:FindFirstChild(name)
+	if image and v then
+		v[prop] = "rbxassetid://" .. image
+		filled[name] = (filled[name] or 0) + 1
+	end
 	if ok and model then model:Destroy() end
+end
+for name, n in filled do
+	if n == 4 then MaterialService[name]:SetAttribute("Ready", true) end
 end
 print("{" .. table.concat(out, ", ") .. "}")
 `)
