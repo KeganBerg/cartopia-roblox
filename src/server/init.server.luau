@@ -5452,6 +5452,8 @@ do
 				end
 			end,
 		})
+		-- The Build Wall and Build of the Week (server/BuildVotes): votes for builds, drawn out front.
+		require(script.BuildVotes).start()
 	end
 	-- World quest stats with other names here.
 	local RENAME = { trialsDone = "trials" }

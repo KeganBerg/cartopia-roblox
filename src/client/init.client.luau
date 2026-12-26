@@ -34,6 +34,7 @@ do
 	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
 	CustomCars.install(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
 	task.spawn(CustomCars.watch)
+	task.spawn((require(script.BuildWall) :: any).start)
 end
 step("CustomCars")
 

@@ -407,6 +407,13 @@ function Server.start(remotes: Instance, deps: Deps, carInfo: (player: Player) -
 			if e.op == "voted" then
 				player:SetAttribute("CarOfNightVoted", e.uid)
 				publish()
+				-- A 🔥 for a custom build counts toward the Build Wall and Build of the Week.
+				local shown = self.t.shows[e.uid]
+				if shown and shown.model then
+					pcall(function()
+						(require(script.Parent.BuildVotes) :: any).add(shown.model, 1, e.uid, shown.name or "")
+					end)
+				end
 			end
 		end
 	end)

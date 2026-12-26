@@ -14,6 +14,7 @@ local HubEvents = require("../src/shared/HubEvents")
 local HubCircuit = require("../src/shared/HubCircuit")
 local RoadClear = require("../src/shared/RoadClear")
 local Places = require("../src/shared/Places")
+local BV = require("../src/shared/BuildVotes")
 
 local function expect(cond, what)
 	if not cond then
@@ -405,5 +406,42 @@ return function(test)
 		local v = t.server:view(1)
 		expectEq(#v.cars, 2, "view lists both")
 		expectEq(v.slots, 3, "and the slots")
+	end)
+	test("workshop: build votes make the Build Wall and Build of the Week", function()
+		-- Weeks start Monday 00:00 UTC (5 Jan 1970 was a Monday).
+		local monday = 4 * 86400
+		expectEq(BV.week(monday), 0, "a Monday starts week 0")
+		expectEq(BV.week(monday - 1), -1, "the Sunday before is the week before")
+		expectEq(BV.week(monday + 7 * 86400 - 1), 0, "the next Sunday night is still week 0")
+		expectEq(BV.weekEnds(0), monday + 7 * 86400, "week 0 ends a week on")
+		local rec = BV.add(nil, "cw:7", 3, 11, "Ana", { serial = 7, name = "Red" })
+		rec = BV.add(rec, "cw:3", 3, 12, "Bo", { serial = 3, name = "Blue" })
+		rec = BV.add(rec, "cw:9", 1, 13, "Cy", nil)
+		rec = BV.add(rec, "cw:7", 1, 11, "Ana", nil)
+		local rows = BV.rank(rec.cars)
+		expectEq(rows[1].model, "cw:7", "most votes first")
+		expectEq(rows[1].n, 4, "votes add up")
+		expectEq(rows[1].build.name, "Red", "a vote with no build keeps the one it had")
+		expectEq(rows[2].model, "cw:3", "then the next")
+		expect(BV.winner(rec) == nil, "under 5 votes: no Build of the Week")
+		rec = BV.add(rec, "cw:3", 2, 12, "Bo", nil)
+		expectEq(BV.winner(rec).model, "cw:3", "a tie goes to the lower number")
+		for k = 1, BV.KEEP + 20 do
+			rec = BV.add(rec, `cw:{1000 + k}`, 1, 99, "X", nil)
+		end
+		local n = 0
+		for _ in rec.cars do
+			n += 1
+		end
+		expectEq(n, BV.KEEP, "only the most voted are kept")
+		expect(rec.cars["cw:3"] and rec.cars["cw:7"], "the leaders stay")
+		-- The wall and podium stand on the apron, clear of the bay lanes and the walk-in parking.
+		local Wl = Sparkplug.WALL
+		expect(Wl.x0 > Sparkplug.BAYS[#Sparkplug.BAYS] + Sparkplug.BAY_W / 2 + 4, "the wall is clear of bay 3's lane")
+		expect(Wl.z1 < Sparkplug.FRONT, "the wall stands out front")
+		local P = Sparkplug.PODIUM
+		expect(P.x + P.d / 2 < Sparkplug.BAYS[1] - Sparkplug.BAY_W / 2, "the podium is clear of bay 1's lane")
+		expectEq(#Wl.slots, BV.WALL, "a turntable for each wall car")
+		expect(Sparkplug.covers(Sparkplug.toWorld(P.x, P.z)), "the podium is in the shop's ground")
 	end)
 end
