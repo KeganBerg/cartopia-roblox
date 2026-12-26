@@ -148,11 +148,11 @@ function Finds.new(def: Def): any
 			Parent = parent,
 		}, 22)
 		if def.picture then
-			def.picture(face, 36, UDim2.fromOffset(32, 22), face.ZIndex + 1)
+			def.picture(face, 36, UDim2.fromOffset(33, 22), face.ZIndex + 1)
 		else
-			Ui.emojiIcon({ Text = def.icon, TextSize = 26, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(34, 44), Parent = face })
+			Ui.emojiIcon({ Text = def.icon, TextSize = 26, Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(34, 44), Parent = face })
 		end
-		local count = Ui.text({ Name = "Count", Text = "", TextSize = 24, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -64, 1, 0), Stroke = 2, Parent = face })
+		local count = Ui.text({ Name = "Count", Text = "", TextSize = 24, Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -64, 1, 0), Stroke = 2, Parent = face })
 		local tap = Instance.new("TextButton")
 		tap.Name = "Tap"
 		tap.Text = ""

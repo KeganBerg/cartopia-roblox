@@ -21,7 +21,7 @@ local CUTS = { "a", "b", "c" } -- the modelled lumps (tools/models/props/nuggets
 -- One of the modelled pieces, a mesh for each tone of it (the light and dark of the metal are in its
 -- colours: no Roblox material reads as gold by itself), all turning about the piece's own middle.
 -- Its first part, or nil until its meshes have reached this player.
-local function sculpt(m: Model, id: string, name: string, material: Enum.Material): Part?
+local function sculpt(m: Model, id: string, name: string, material: Enum.Material, shine: number): Part?
 	local key = `nuggets:{id}`
 	if not Builder.has(key) or not Builder.complete(key) then
 		return nil
@@ -37,7 +37,7 @@ local function sculpt(m: Model, id: string, name: string, material: Enum.Materia
 			d.CanTouch = false
 			d.CastShadow = false
 			d.Material = material
-			d.Reflectance = 0
+			d.Reflectance = shine
 			d.PivotOffset = d.CFrame:Inverse()
 			d.Parent = m
 			first = first or (d :: any)
@@ -64,13 +64,13 @@ local LUMPS = {
 
 local function nugget(m: Model, s: any): Part
 	-- (Each one always the same cut, picked by its name.)
-	local body: Part? = sculpt(m, s.cut or CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", Enum.Material.Foil) -- (Foil is the one that glints)
+	local body: Part? = sculpt(m, s.cut or CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", Enum.Material.Foil, 0) -- (Foil is the one that glints)
 	for _, l in if body then {} else LUMPS do
 		local p = part(m, "Gold", ROUND, CFrame.new(l[1], l[2], l[3]) * CFrame.Angles(0.15, l[7], l[7]), GOLD[l[8]], Vector3.new(l[4], l[5], l[6]))
 		p.Reflectance = 0.12
 		body = body or p
 	end
-	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", Enum.Material.SmoothPlastic) else nil
+	local quartz = if s.kind == "quartz" then sculpt(m, "quartz", "Quartz", Enum.Material.SmoothPlastic, 0.12) else nil
 	if s.kind == "quartz" and not quartz then
 		-- Pointed white crystals growing out of one end (a square prism turned on its corner, a
 		-- smaller one for its tip).
@@ -102,7 +102,7 @@ local function picture(parent: Instance, size: number, at: UDim2, z: number): Gu
 	m.Parent = v
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
-	cam.CFrame = CFrame.lookAt(Vector3.new(1.2, 1.3, 5.9), Vector3.zero)
+	cam.CFrame = CFrame.lookAt(Vector3.new(1.2, 1.31, 6.5), Vector3.new(-0.1, -0.09, 0))
 	cam.Parent = v
 	v.CurrentCamera = cam
 	v.Parent = parent
