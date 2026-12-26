@@ -64,7 +64,7 @@ HeatHaze.BONNET_UP = 4 -- the bonnet's top over the road
 local FADE = 0.6 -- seconds to ease fully in or out
 
 local folder: Folder? = nil
-type Sheet = { part: Part, dist: number, phase: number, ground: number?, open: boolean }
+type Sheet = { part: Part, dist: number, phase: number, ground: number?, y: number?, amount: number, open: boolean }
 local sheets: { Sheet } = {}
 local tail: Part? = nil
 local heat = 0 -- eased 0..1, the road sheets
@@ -73,12 +73,12 @@ local driftAt = -math.huge -- when this car last drifted
 -- The exhaust stays off this long after a drift, while the drift's smoke still hangs behind the car
 -- (client/DriftFx's slowest puffs live 4.5 s): Glass hides any smoke seen through it.
 HeatHaze.SMOKE_CLEAR = 5
-type Plume = { part: Part, src: BasePart?, phase: number, amount: number }
+type Plume = { part: Part, src: BasePart?, phase: number, amount: number, leaving: boolean }
 local plumes: { Plume } = {}
 local lastFires = -math.huge
 -- Short-lived shimmers other modules hand in: a firework mortar's puff, a fly-over's engine trail.
 -- Each keeps the same sheet all its life (slot), so sheets never swap between them mid-shimmer.
-type Burst = { at: Vector3, w: number, born: number, life: number, trail: boolean, slot: number?, start: number }
+type Burst = { at: Vector3, w: number, born: number, life: number, trail: boolean, slot: number?, start: number, over: number? }
 local bursts: { [string]: Burst } = {}
 local burstSheets: { Part } = {}
 local slotTaken: { [number]: boolean } = {}
@@ -123,7 +123,7 @@ local function build()
 		-- Low and wide: a band on the road, taller further off so it reads at the same size.
 		-- 3x the distance wide: past both sides of even a wide laptop screen, so no sheet's end shows.
 		local part = glass("Shimmer", Vector3.new(d * 3, 0.8 + d * 0.012, 0.2))
-		table.insert(sheets, { part = part, dist = d, phase = i * 1.37, ground = nil, open = false })
+		table.insert(sheets, { part = part, dist = d, phase = i * 1.37, ground = nil, y = nil, amount = 0, open = false })
 	end
 	tail = glass("ExhaustShimmer", Vector3.new(1.6, 1.1, 2.4))
 	bonnet = glass("BonnetShimmer", Vector3.new(4, 3.5, 0.2))
@@ -131,7 +131,7 @@ local function build()
 		table.insert(burstSheets, glass("BurstShimmer", Vector3.new(3, 4, 0.2)))
 	end
 	for i = 1, HeatHaze.FIRES do
-		table.insert(plumes, { part = glass("FireShimmer", Vector3.new(2, 3, 0.2)), src = nil, phase = i * 2.11, amount = 0 })
+		table.insert(plumes, { part = glass("FireShimmer", Vector3.new(2, 3, 0.2)), src = nil, phase = i * 2.11, amount = 0, leaving = false })
 	end
 end
 
@@ -194,10 +194,9 @@ local function pickFires(camPos: Vector3)
 		want[found[i].src] = true
 	end
 	for _, pl in plumes do
-		if pl.src and not want[pl.src :: BasePart] then
-			pl.src = nil
-			pl.amount = 0
-		elseif pl.src then
+		-- (One that's gone out or fallen behind fades where it stands before its sheet moves on.)
+		if pl.src then
+			pl.leaving = not want[pl.src :: BasePart]
 			want[pl.src :: BasePart] = nil
 		end
 	end
@@ -206,6 +205,7 @@ local function pickFires(camPos: Vector3)
 			if not pl.src then
 				pl.src = src
 				pl.amount = 0
+				pl.leaving = false
 				break
 			end
 		end
@@ -282,11 +282,14 @@ end
 -- its own a moment after the calls stop.
 function HeatHaze.trail(key: string, at: Vector3?, width: number)
 	if not at then
-		bursts[key] = nil
+		local gone = bursts[key]
+		if gone and not gone.over then
+			gone.over = os.clock()
+		end
 		return
 	end
 	local b = bursts[key]
-	if b then
+	if b and not b.over then
 		b.at, b.w, b.born = at, width, os.clock()
 	else
 		local now = os.clock()
@@ -308,12 +311,23 @@ local function stepBursts(camPos: Vector3, t: number, off: boolean)
 	local drawn: { [number]: boolean } = {}
 	for key, b in bursts do
 		local age = t - b.born
-		if age > b.life then
+		if b.trail and not b.over and age > b.life then
+			b.over = t -- (its calls stopped)
+		end
+		local ended = if b.trail then b.over ~= nil and t - (b.over :: number) > FADE else age > b.life
+		if ended then
 			bursts[key] = nil
 		elseif not off then
 			if not b.slot then
 				-- (A fifth at once just goes without: never steals a sheet from one already showing.)
 				b.slot = freeSlot()
+				if b.trail then
+					b.start = t
+				elseif b.slot then
+					b.born = t -- (swells in from now, however long since the call)
+				else
+					bursts[key] = nil
+				end
 			end
 		end
 		local i = b.slot
@@ -343,7 +357,9 @@ local function stepBursts(camPos: Vector3, t: number, off: boolean)
 				* CFrame.new(math.sin(t * 6.1 + ph) * 0.05 * w, math.sin(t * 3.7 + ph) * 0.06 * h, 0)
 				* CFrame.Angles(0, 0, math.sin(t * 4.3 + ph) * 0.05)
 			-- A puff swells in fast and melts away; a trail eases in, then holds.
-			local k = if b.trail then math.min(1, (t - b.start) / FADE) else math.min(1, age / 0.15) * (1 - age / b.life)
+			local k = if b.trail
+				then math.min(1, (t - b.start) / FADE) * (if b.over then math.max(0, 1 - (t - b.over) / FADE) else 1)
+				else math.min(1, age / 0.15) * (1 - age / b.life)
 			glassAt(p, k)
 		end
 	end
@@ -404,18 +420,29 @@ local function step(dt: number)
 	local t = now
 	for _, s in sheets do
 		local p = s.part
-		if heat > 0 and s.ground and s.open and flat.Magnitude > 0 then
+		-- Each band eases by itself: one that meets a wall, a hill or the sea ahead fades there.
+		local wasOut = s.amount <= 0
+		s.amount = ease(s.amount, if s.open and s.ground and flat.Magnitude > 0 then 1 else 0, dt)
+		if s.ground and s.open then
+			-- The ground's height eases too (it's only looked up a few times a second).
+			local y = s.y
+			s.y = if y and not wasOut then y + ((s.ground :: number) - y) * (1 - math.exp(-8 * dt)) else s.ground
+		end
+		local shownNow = heat * s.amount
+		if shownNow > 0 and flat.Magnitude == 0 then
+			glassAt(p, shownNow * math.clamp((s.dist - 60) / 60, 0.4, 1)) -- (looking down: fades where it stood)
+		elseif shownNow > 0 and s.y then
 			local at = camPos + flat * s.dist
 			local h = p.Size.Y
 			-- A slow sway sideways and a quicker ripple up and down, each sheet out of step.
 			local side = flat:Cross(Vector3.yAxis)
 			local wob = side * (math.sin(t * 0.55 + s.phase) * 2.2)
 				+ Vector3.new(0, math.sin(t * 1.9 + s.phase * 2) * 0.18 * h, 0)
-			local base = Vector3.new(at.X, (s.ground :: number) + h * 0.5 - 0.15, at.Z) + wob
+			local base = Vector3.new(at.X, (s.y :: number) + h * 0.5 - 0.15, at.Z) + wob
 			local tilt = math.sin(t * 1.3 + s.phase) * 0.03
 			p.CFrame = CFrame.lookAt(base, base - flat) * CFrame.Angles(tilt, 0, 0)
 			-- Thinner close in, so the nearest sheet never stands out.
-			glassAt(p, heat * math.clamp((s.dist - 60) / 60, 0.4, 1))
+			glassAt(p, shownNow * math.clamp((s.dist - 60) / 60, 0.4, 1))
 		else
 			glassAt(p, 0)
 		end
@@ -425,6 +452,7 @@ local function step(dt: number)
 	if Detail.low() then
 		for _, pl in plumes do
 			pl.src = nil
+			pl.amount = 0
 			glassAt(pl.part, 0)
 		end
 	else
@@ -435,8 +463,19 @@ local function step(dt: number)
 		end
 		for _, pl in plumes do
 			local src = pl.src
-			if src and src.Parent then
-				pl.amount = math.min(1, pl.amount + dt / FADE)
+			if src and not src.Parent then
+				-- Taken down with its place: fades where it was.
+				pl.leaving = true
+			end
+			if src then
+				pl.amount = ease(pl.amount, if pl.leaving then 0 else 1, dt)
+			end
+			if src and pl.leaving and pl.amount <= 0 then
+				pl.src = nil
+				glassAt(pl.part, 0)
+			elseif src and not src.Parent then
+				glassAt(pl.part, pl.amount)
+			elseif src then
 				local p = pl.part
 				local ext = extent(src)
 				local wide = math.max(ext.X, ext.Z) * 2
@@ -476,9 +515,6 @@ local function step(dt: number)
 				cf = cf * CFrame.new(math.sin(t * 5.3 + pl.phase) * 0.06 * w, math.sin(t * 3.1 + pl.phase) * 0.08 * h, 0)
 				p.CFrame = cf * CFrame.Angles(0, 0, math.sin(t * 4.1 + pl.phase) * 0.05)
 				glassAt(p, pl.amount)
-			else
-				pl.src = nil
-				glassAt(pl.part, 0)
 			end
 		end
 	end
@@ -542,7 +578,8 @@ local function step(dt: number)
 			want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
 		end
 		-- On boost the exhaust runs hot anywhere, cold town included, unless it's snowing.
-		if engine.boost and not snowing() and DayNight.indoor == nil then
+		-- (Holding boost while parked doesn't count.)
+		if engine.boost and math.abs(CarDrive.speed()) > 10 and not snowing() and DayNight.indoor == nil then
 			want = 1
 		end
 	end
