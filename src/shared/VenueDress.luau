@@ -56,11 +56,12 @@ function VenueDress.midFans(len: number, every: number?): { Fan }
 	-- (The half mile and the mile keep about the quarter mile's number of knots, spread out.)
 	local n = (every or 1) * math.max(1, math.floor(lenW / 100))
 	local out = {}
-	local k = 0
-	local z = 22
+	local k, knots = 0, 0
+	local z = 21
 	while z < lenW - 14 do
 		if k % n == 0 then
-			local side = if k % 2 == 0 then 1 else -1
+			knots += 1
+			local side = if knots % 2 == 0 then -1 else 1
 			local count = 3 + (k * 7) % 3
 			for j = 0, count - 1 do
 				local i = 100 + k * 8 + j
@@ -72,9 +73,28 @@ function VenueDress.midFans(len: number, every: number?): { Fan }
 			end
 		end
 		k += 1
-		z += 9 + (k * 5) % 4
+		z += 6 + (k * 5) % 4
 	end
 	return out
+end
+
+-- Where along the strip a sign by the fans at `z` stands (studs), at the back of the sidewalk on
+-- `side`: clear of the bunting's poles (RaceScene StreetDressing: every 22 from 12) and that
+-- side's street lamps (every 18, from -6 on the -x side and 3 on the other).
+function VenueDress.signZ(z: number, side: number): number
+	local function off(at: number, from: number, every: number): number
+		local d = (at - from * S) % (every * S)
+		return math.min(d, every * S - d)
+	end
+	local best, room = z, -1
+	for _, by in { 6, -12, 16, -22, 28, -34 } do
+		local at = z + by
+		local r = math.min(off(at, 12, 22), off(at, if side > 0 then 3 else -6, 18), 26)
+		if r > room then
+			best, room = at, r
+		end
+	end
+	return best
 end
 
 -- The web game's venue random numbers (RaceVenues.tsx rand): the same seed gives the same spots.
