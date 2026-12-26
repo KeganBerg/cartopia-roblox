@@ -171,7 +171,7 @@ return function(test)
 				-- (The gate's giant figure is up to about 40 of them: FarmProps.look.)
 				assert(near > 120 and near < 330, `{kind}: {near} near parts`)
 				-- (Close-up parts are drawn within 170 studs only; the house and barn insides, their see-through windows and the upstairs rooms are most of them.)
-				assert(fine < 600, `{kind}: {fine} close-up parts`)
+				assert(fine < 620, `{kind}: {fine} close-up parts`)
 				-- (A windmill: tower, cap, axle, hub and four spars with their sails, 18; the giant
 				-- figure's body up to 6 more.)
 				assert(mid >= 3 and mid < 26, `{kind}: {mid} far parts`)

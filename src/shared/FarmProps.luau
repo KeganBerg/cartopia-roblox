@@ -281,6 +281,16 @@ local SHELL_T = 0.6
 type Upper = { split: number, holes: { { number } } }
 local function shell(out: { Piece }, u: number, v: number, W: number, H: number, D: number, wall: string, fronts: { { number } }, backs: { { number } }, floor: number, lining: string, upper: Upper?, sides: { { number } }?)
 	local T = SHELL_T
+	-- The lining inside a front or back wall piece, from the floor up (without it the room showed the
+	-- outside's boards on two of its four walls). Doorway and window edges keep the wall's own colour.
+	local function lined(l: number, r: number, b: number, t: number, vv: number)
+		b, t = math.max(b, floor), math.min(t, H - 0.4)
+		l, r = math.max(l, u - W / 2 + T + 0.1), math.min(r, u + W / 2 - T - 0.1)
+		if r - l > 0.05 and t - b > 0.05 then
+			local inward = if vv < v then 1 else -1
+			table.insert(out, { n = "Lining", s = "Block", u = (l + r) / 2, y = (b + t) / 2, v = vv + inward * (T / 2 + 0.03), w = r - l, h = t - b, d = 0.06, c = lining, lod = "fine" })
+		end
+	end
 	local function band(vv: number, holes: { { number } }, bottom: number, top: number)
 		-- A wall along u at vv from bottom to top, with window holes left open.
 		local at = u - W / 2
@@ -309,17 +319,21 @@ local function shell(out: { Piece }, u: number, v: number, W: number, H: number,
 			local l, r = c[1] - c[2] / 2, c[1] + c[2] / 2
 			if l - at > 0.05 then
 				table.insert(out, { n = "Wall", s = "Block", u = (at + l) / 2, y = H / 2, v = vv, w = l - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+				lined(at, l, 0, H, vv)
 			end
 			if H - c[3] > 0.05 then
 				table.insert(out, { n = "Wall", s = "Block", u = c[1], y = (c[3] + H) / 2, v = vv, w = c[2], h = H - c[3], d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+				lined(l, r, c[3], H, vv)
 			end
 			if c[4] then
 				table.insert(out, { n = "Wall", s = "Block", u = c[1], y = c[4] / 2, v = vv, w = c[2], h = c[4], d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+				lined(l, r, 0, c[4], vv)
 			end
 			at = r
 		end
 		if u + W / 2 - at > 0.05 then
 			table.insert(out, { n = "Wall", s = "Block", u = (at + u + W / 2) / 2, y = H / 2, v = vv, w = u + W / 2 - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			lined(at, u + W / 2, 0, H, vv)
 		end
 	end
 	if upper then
