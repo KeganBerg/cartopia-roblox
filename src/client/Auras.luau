@@ -1231,6 +1231,39 @@ Auras.LOOKS = {
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffe27a", "#ffb21a", "#c2410c" } } },
 		trail = { width = 4.2, life = 1.4, colors = { "#fff6c2", "#ffb21a", "#c2410c" } },
 	},
+	-- Sandglass City's (under the Dune Sea): Sand Veil. A soft whirl of golden sand turning round you
+	-- in long ribbons, grains pouring down past you like an hourglass and gathering in a bright drift
+	-- at your feet, shards of sun-glass catching the light, a thin column of falling sand.
+	sandveil = {
+		colors = { "#fff1cf", "#e9b96a", "#8a5a2b" },
+		blurb = "Sand Veil: golden sand whirling round you in ribbons, pouring down like an hourglass",
+		icon = WISP,
+		emit = {
+			-- The veil: long soft wisps of sand turning round you.
+			{ at = V(0, 0.2, 0), tex = WISP, rate = 6, life = { 1.4, 2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 2.4, 3.6 }, spin = 160, drag = 1, light = 0.35, colors = { "#fff1cf", "#d89a4e" } },
+			-- Grains pouring down past you, slowing as they land.
+			{ at = V(0, 4.6, 0), tex = EMBER, rate = 16, life = { 1.3, 1.7 }, speed = { 0.1, 0.4 }, spread = 40, size = { 0.26, 0.12 }, accel = V(0, -4.5, 0), light = 0.8, colors = { "#fff1cf", "#e9b96a", "#b87a35" } },
+			-- Sun-glass glints blinking on and off.
+			{ at = V(0, 0.4, 0), tex = STAR, rate = 4, life = { 0.8, 1.2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.5, 0.5 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffd98a" } },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.3, colors = { "#e9b96a" }, locked = true },
+			-- The drift at your feet, turning slowly.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6, 7.4 }, light = 0.35, colors = { "#fff1cf", "#c98b45" }, locked = true, flat = true, spin = 110 },
+			flatRing(FEET + 0.06, 3, { "#fff1cf", "#e9b96a" }, 0.9),
+			disc({ "#d89a4e" }, 8, 0.5),
+		},
+		rings = {
+			{ y = FEET + 0.05, r = 3, width = 0.34, colors = { "#fff1cf", "#8a5a2b" }, spin = 0.7 },
+			{ y = -0.8, r = 2.5, width = 0.2, colors = { "#fff1cf", "#d89a4e" }, tilt = 16, spin = 1.3 },
+			{ y = 0.9, r = 2.1, width = 0.16, colors = { "#fff1cf", "#d89a4e" }, tilt = -16, spin = 1.6 },
+		},
+		orbits = {
+			-- Ribbons of sand winding round you, one low, one high.
+			{ n = 2, r = 2.7, y = -0.6, speed = 1.1, tilt = 14, emit = comet({ "#fff1cf", "#d89a4e" }, 1, 1.1) },
+			{ n = 2, r = 2.2, y = 1.2, speed = 1.4, tilt = -14, emit = comet({ "#ffe6b0", "#b87a35" }, 0.8, 1) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.1, colors = { "#fff1cf", "#e9b96a", "#8a5a2b" } } },
+		trail = { width = 4.2, life = 1.5, colors = { "#fff1cf", "#e9b96a", "#8a5a2b" } },
+	},
 	-- Grimsworth Manor's (the secret garage under the hill): Poltergeist. Candles floating round you
 	-- on their own, their little flames bobbing; a violet haunting mist curling up off you; debris
 	-- tossed round on crossing, tilted paths; a cold ring of ghost light at your feet that flickers.
