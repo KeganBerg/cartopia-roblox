@@ -46,7 +46,13 @@ local screen = LoadingScreen.new(playerGui, {
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 -- Set true once the player's town is drawn: what's round the towns is built then, still behind
 -- this screen (client/init.client's LATE list).
-workspace:SetAttribute("TownDrawn", false)
+-- (On a folder made here, never on Workspace: the server's own Workspace attributes arrive a few
+-- seconds into a join and wiped it there, so everything round the towns was built while the town
+-- was still coming in; Studio 2026-12-26.)
+local state = Instance.new("Folder")
+state.Name = "LoadState"
+state:SetAttribute("TownDrawn", false)
+state.Parent = ReplicatedFirst
 -- The server finds hundreds of them, often several a frame: the screen catches up once a frame.
 local refreshing = false
 workspace.AttributeChanged:Connect(function(name)
@@ -237,7 +243,7 @@ stepDone("drawn")
 local SETTLE_WINDOW = 0.6 -- seconds of quiet in view before the cover lifts
 local SETTLE_PARTS = 25 -- parts in view arriving within that window that still count as quiet
 local SETTLE_MAX = 5 -- seconds step 6 may add at most
-local SETTLE_QUEUE = 100 -- downloads still waiting that count as done enough
+local SETTLE_MESHES = 5 -- meshes in view still downloading that count as done enough
 local VIEW_FAR = 1200 -- studs: further than this isn't "in view" (fog, far copies)
 local recent: { { t: number, p: BasePart } } = {}
 local function inView(p: BasePart): boolean
@@ -252,11 +258,52 @@ local function inView(p: BasePart): boolean
 	local v, on = cam:WorldToViewportPoint(pos)
 	return on and v.Z > 0
 end
+local meshes: { { t: number, p: MeshPart } } = {}
 local addConn = workspace.DescendantAdded:Connect(function(d)
 	if d:IsA("BasePart") then
-		table.insert(recent, { t = os.clock(), p = d })
+		local now = os.clock()
+		table.insert(recent, { t = now, p = d })
+		if d:IsA("MeshPart") then
+			table.insert(meshes, { t = now, p = d })
+		end
 	end
 end)
+-- How many different meshes in view are still downloading. (The whole download queue was waited for
+-- before: once the world round the towns started, that was up to 5,500 files, nearly all of them
+-- far off or behind the camera, and two to four seconds of every join; Studio 2026-12-26.) A mesh
+-- that's in, or that the camera can't see half a second after it came, isn't looked at again.
+local function meshesComing(): number
+	local now = os.clock()
+	local kept = {}
+	local status: { [string]: boolean } = {}
+	local n = 0
+	for _, e in meshes do
+		local id = e.p.MeshId
+		if id == "" then
+			continue
+		end
+		if not inView(e.p) then
+			if now - e.t < 0.5 then
+				table.insert(kept, e)
+			end
+			continue
+		end
+		local coming = status[id]
+		if coming == nil then
+			local ok, at = pcall(ContentProvider.GetAssetFetchStatus, ContentProvider, id)
+			coming = ok and at == Enum.AssetFetchStatus.Loading
+			status[id] = coming
+			if coming then
+				n += 1
+			end
+		end
+		if coming or now - e.t < 0.5 then
+			table.insert(kept, e)
+		end
+	end
+	meshes = kept
+	return n
+end
 -- In-view parts that arrived since `since` (dropping entries older than the window kept).
 local function inViewSince(since: number, keep: number): number
 	local n = 0
@@ -357,7 +404,7 @@ local function buildWorld()
 	if not worldAt then
 		worldAt = os.clock()
 		print(string.format("[Cartopia] Town drawn at %.1fs (%d parts in view, %s)", os.clock() - scriptAt, townParts, if fullAt then `{fullAt} triangles` elseif drawnFrom then "steady" else "gave up waiting"))
-		workspace:SetAttribute("TownDrawn", true)
+		state:SetAttribute("TownDrawn", true)
 	end
 end
 task.spawn(function()
@@ -372,12 +419,15 @@ end)
 -- PreloadAsync takes a bare id string for a picture, so every mesh id handed over as a string
 -- failed ("Asset type does not match requested type", ~110 warnings on join, Studio check
 -- 2026-12-25) and the town's meshes weren't fetched here at all.
-local function contentOf(root: Instance?, seen: { [string]: boolean }, into: { Instance }): number
+local function contentOf(root: Instance?, seen: { [string]: boolean }, into: { Instance }, only: ((Instance) -> boolean)?): number
 	if not root then
 		return 0
 	end
 	local n = 0
 	for _, d in root:GetDescendants() do
+		if only and not only(d) then
+			continue
+		end
 		local ids: { string } = {}
 		if d:IsA("MeshPart") then
 			ids = { d.MeshId, d.TextureID }
@@ -411,9 +461,9 @@ local fetchLog: { [string]: { n: number, last: number, lastId: string } } = {}
 -- the rest.
 local BATCHES = 8
 local MENUS_WAIT = 0.5 -- seconds the menus' pictures may take once the town's and land's are in
-local function fetch(name: string, root: Instance?)
+local function fetch(name: string, root: Instance?, only: ((Instance) -> boolean)?)
 	local list: { Instance } = {}
-	local n = contentOf(root, seenIds, list)
+	local n = contentOf(root, seenIds, list, only)
 	if n == 0 then
 		return
 	end
@@ -480,7 +530,12 @@ streaming = false
 -- 5. Every mesh, texture and picture in them, downloaded.
 -- (Most were asked for while step 4 ran; these are what came in since.)
 fetch("town", myTown())
-fetch("land", workspace:FindFirstChild("Countryside"))
+-- (Of the land, what the camera sees: a real join waited out all of PRELOAD here, 2026-12-26. The
+-- rest is asked for as soon as these are in.)
+fetch("land", workspace:FindFirstChild("Countryside"), function(d)
+	local p = if d:IsA("BasePart") then d else d:FindFirstAncestorWhichIsA("BasePart")
+	return p ~= nil and inView(p)
+end)
 fetch("menus", playerGui)
 creepTo = 0.95
 fetchShown = true
@@ -498,6 +553,9 @@ waitFor(function()
 end)
 
 stepDone("downloads")
+task.spawn(function()
+	fetch("land out of view", workspace:FindFirstChild("Countryside"))
+end)
 -- 6. What the camera sees stops filling in: the town's streamed parts and what the client's
 -- modules build round it (traffic, props, trees). Only in view, and only briefly: the rest of the
 -- world keeps coming in out of sight. Any new area is covered without a step of its own.
@@ -518,15 +576,14 @@ waitFor(function()
 	if now - settleAt > SETTLE_MAX then
 		return picking or slow or drawn() or now - settleAt > DRAWN_MAX
 	end
-	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
-	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
+	-- (And the meshes in view downloaded, or they filled in just after the lift.)
 	-- (And everything's started that waits for the town, and has had a moment to build.)
 	-- (Quiet for the last SETTLE_WINDOW, most of which the downloads step has already waited out.)
 	return worldAt ~= nil
 		and now - worldAt >= WORLD_MIN
-		and workspace:GetAttribute("WorldStarted") == true
-		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
+		and state:GetAttribute("WorldStarted") == true
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
+		and meshesComing() <= SETTLE_MESHES
 		and (picking or slow or drawn())
 end)
 local wholeTown = drawn()
@@ -534,7 +591,7 @@ buildWorld()
 watching = false
 frameConn:Disconnect()
 addConn:Disconnect()
-recent = {}
+recent, meshes = {}, {}
 stepDone("view")
 -- A couple of frames so the first drawn frame has everything, then the car drives off.
 for _ = 1, 3 do
@@ -565,6 +622,12 @@ end
 screen:finish()
 -- (Pop-ups that open by themselves wait for this: client/Picking.)
 player:SetAttribute("CoverLifted", true)
+-- 1 if the server had only just started when this player joined, else 0 (LoadInfo's "server 5s old").
+local function freshServer(): number?
+	local info = player:GetAttribute("LoadInfo")
+	local age = type(info) == "string" and tonumber(string.match(info, "server (%d+)s old"))
+	return if age then (if age < 60 then 1 else 0) else nil
+end
 -- This join's timings, by device and nothing else, for server/JoinStats (real phones' numbers):
 -- sent once the client's own modules have started (their total is one of them), or after 30 s.
 task.spawn(function()
@@ -599,6 +662,9 @@ task.spawn(function()
 			download = (stepSecs.downloads or 0) + (stepSecs.view or 0),
 			start = startS,
 			view = stepSecs.view,
+			-- (Within "town": waiting for a new server's 3D shapes; and 1 when the server was new.)
+			shapes = stepSecs.shapes,
+			fresh = freshServer(),
 			-- (1 when the cover lifted before the whole town was drawn: its average is the share.)
 			partly = if wholeTown or picking then 0 else 1,
 		})
