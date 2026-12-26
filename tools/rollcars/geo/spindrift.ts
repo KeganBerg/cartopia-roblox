@@ -1,0 +1,151 @@
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
+import type { Kit } from '../CarModel'
+import { Loft } from '../loft'
+import { Surface, bodyRing, box, flatWell, glassRing, greenhouse, interior, plane, poly, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
+import { SIDES, rbox, beam, lampPod, tube, wellX, type V3 } from './kit'
+
+// Spindrift: Snowcrest Peaks' ice racing prize (Roblox only, shared/Snowcrest: Gold on all three
+// ice races and the Championship, Kegan's approved plan 2026-12-26). A short, wide ice-rally hatch:
+// boxy flared arches over every wheel, a roof scoop, a pod of four rally lamps on the bonnet and two
+// more on the bumper, a tall wing on swan-neck stays, a towing eye and a snow shovel clipped to the
+// tailgate, a roof rack with a pair of skis, mud flaps, and a white stripe down its ice-blue paint
+// with a snowflake on each door. Our own drawing; the name is invented.
+
+export const SPINDRIFT = { len: 1.3, wid: 0.84, wheel: 0.16 }
+
+export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
+  const r = SPINDRIFT.wheel
+  const wz = SPINDRIFT.len * 0.33
+  const fz = 0.64
+  const tz = -0.6
+
+  // Body: a short blunt nose, boxy flared arches front and back, a near-flat tail.
+  const body = new Loft([
+    bodyRing(fz, 0.33, 0.1, 0.2, 0.22, 0.18, 0.226, true),
+    bodyRing(0.6, 0.38, 0.09, 0.23, 0.256, 0.22, 0.25, true),
+    bodyRing(0.5, 0.415, 0.085, 0.26, 0.29, 0.26, 0.27, true),
+    bodyRing(0.36, 0.42, 0.085, 0.265, 0.295, 0.28, 0.285, true),
+    bodyRing(0.24, 0.39, 0.085, 0.27, 0.3, 0.3, 0.31, true),
+    bodyRing(0.02, 0.385, 0.085, 0.275, 0.305, 0.3, 0.315, true),
+    bodyRing(-0.2, 0.405, 0.085, 0.28, 0.31, 0.3, 0.318, true),
+    bodyRing(-0.34, 0.425, 0.085, 0.285, 0.315, 0.3, 0.32, true),
+    bodyRing(-0.5, 0.42, 0.09, 0.285, 0.315, 0.29, 0.318, true),
+    bodyRing(tz, 0.4, 0.1, 0.28, 0.31, 0.27, 0.312, true),
+  ], 5)
+  k.add('paint', body.geometry({ capFront: true, capBack: true }))
+  const S = new Surface(k, body, 5, 3)
+
+  // A tall hatchback cabin: an upright screen, a long roof, the hatch glass nearly vertical.
+  const glass = new Loft([
+    glassRing(0.26, 0.31, 0.31, 0.27, 0.33, true),
+    glassRing(0.14, 0.32, 0.315, 0.28, 0.48, true),
+    glassRing(0.02, 0.322, 0.318, 0.28, 0.53, true),
+    glassRing(-0.2, 0.322, 0.32, 0.282, 0.54, true),
+    glassRing(-0.42, 0.318, 0.322, 0.28, 0.535, true),
+    glassRing(-0.54, 0.31, 0.32, 0.27, 0.5, true),
+    glassRing(-0.58, 0.29, 0.318, 0.25, 0.4, true),
+  ], 5)
+  k.add('glass', glass.geometry({ capFront: true, capBack: true }))
+  greenhouse(k, h, glass, { roof: [0.08, -0.54], pillar: [0.26, 0.1], belt: [0.26, -0.58], mirror: [0.22, 0.33, 0.33], roofPart: 'paint' })
+  interior(k, h, -0.12, 0.16)
+  const roofY = (z: number) => glass.near(z).pts[4][1] + 0.012
+
+  const R = 0.19
+  for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
+
+  // Black arch extensions round every wheel, mud flaps behind each, a black sill between.
+  for (const sd of SIDES) {
+    for (const zz of [wz, -wz]) {
+      if (!fit.kit) k.add('black', box(0.1, 0.1, 0.008), [sd * (wellX(S, zz, R) - 0.05), 0.11, zz - R - 0.02])
+    }
+    if (!fit.kit) k.add('black', rbox(0.024, 0.03, 0.42, 0.008), [sd * (S.side(0) + 0.004), 0.1, 0.0])
+    // The white stripe from nose to tail along the waist, a snowflake on each door.
+    const pts: V3[] = []
+    for (let i = 0; i <= 12; i++) {
+      const z = 0.58 - (i / 12) * 1.12
+      pts.push([sd * (S.side(z) + 0.003), 0.235, z])
+    }
+    tube(k, 'cream', pts, 0.008, 24, 4)
+    const fx = sd * (S.side(0.0) + 0.004)
+    for (let a = 0; a < 6; a++) {
+      const ang = (a / 6) * Math.PI
+      k.add('cream', box(0.003, 0.09, 0.008), [fx, 0.19, 0.0], [ang, 0, 0])
+    }
+    for (let a = 0; a < 6; a++) {
+      const ang = (a / 6) * Math.PI * 2
+      k.add('cream', new SphereGeometry(0.007, 6, 4), [fx, 0.19 + Math.sin(ang) * 0.045, Math.cos(ang) * 0.045])
+    }
+    // Door handle and a rally number disc on the rear door.
+    S.wall('chrome', rbox(0.04, 0.01, 0.008, 0.004), sd, -0.1, 0.27, 0.004)
+    S.wall('cream', new CylinderGeometry(0.04, 0.04, 0.004, 20).rotateZ(Math.PI / 2), sd, -0.28, 0.2, 0.003)
+    S.wall('black', new TorusGeometry(0.04, 0.004, 5, 20).rotateY(Math.PI / 2), sd, -0.28, 0.2, 0.005)
+    S.wall('dark', plane(0.004, 0.2), sd, -0.02, 0.21, 0.003)
+  }
+
+  // Bonnet: a scoop, two vent strips, and a pod of four rally lamps across the front of it.
+  if (!fit.hood) {
+    S.top('black', rbox(0.14, 0.03, 0.1, 0.01), 0, 0.42, 0.012)
+    k.add('black', box(0.12, 0.02, 0.004), [0, S.y(0, 0.47) + 0.022, 0.472])
+    for (const sd of SIDES) vent(S, sd * 0.2, 0.4, 0.05, 0.12, 4, 0)
+  }
+  const podY = S.y(0, 0.55) + 0.05
+  k.add('black', rbox(0.46, 0.012, 0.03, 0.005), [0, podY - 0.04, 0.55])
+  for (let i = 0; i < 4; i++) {
+    const x = -0.18 + i * 0.12
+    beam(k, 'black', [x, S.y(Math.abs(x), 0.55), 0.55], [x, podY - 0.03, 0.555], 0.008)
+    lampPod(k, x, podY, 0.56, 0.042, 1)
+  }
+
+  // Nose: a mesh grille, slim lamps, a deep bumper with two fog lamps, a towing eye, a skid plate.
+  k.add('black', poly([[-0.22, 0.15], [0.22, 0.15], [0.2, 0.2], [-0.2, 0.2]]), [0, 0, fz + 0.002])
+  for (let i = 0; i < 6; i++) k.add('dark', box(0.4, 0.003, 0.003), [0, 0.157 + i * 0.008, fz + 0.004])
+  for (const sd of SIDES) {
+    k.add('lamp', rbox(0.1, 0.03, 0.01, 0.008), [sd * 0.26, 0.205, fz - 0.012])
+    lampPod(k, sd * 0.18, 0.12, fz + 0.004, 0.026, 1)
+  }
+  k.add('dark', rbox(0.6, 0.05, 0.02, 0.01), [0, 0.1, fz - 0.004])
+  k.add('amber', new TorusGeometry(0.014, 0.004, 5, 12), [0.06, 0.1, fz + 0.01])
+  if (!fit.kit) k.add('chrome', box(0.36, 0.01, 0.12), [0, 0.07, fz - 0.03], [0.3, 0, 0])
+
+  // Roof: a scoop at the front edge, a rack of two bars with a pair of skis strapped on.
+  k.add('black', rbox(0.1, 0.03, 0.08, 0.01), [0, roofY(0.04) + 0.01, 0.04])
+  for (const z of [-0.06, -0.38]) {
+    k.add('black', rbox(0.56, 0.012, 0.02, 0.005), [0, roofY(z) + 0.026, z])
+    for (const sd of SIDES) k.add('black', box(0.014, 0.026, 0.024), [sd * 0.26, roofY(z) + 0.012, z])
+  }
+  for (const x of [-0.07, 0.07]) {
+    const y = roofY(-0.22) + 0.04
+    k.add('amber', box(0.04, 0.008, 0.7), [x, y, -0.22])
+    // (Their tips turned up at the front.)
+    k.add('amber', box(0.04, 0.008, 0.06), [x, y + 0.012, 0.15], [-0.5, 0, 0])
+    k.add('dark', box(0.03, 0.02, 0.05), [x, y + 0.012, -0.24])
+  }
+
+  // The wing on two swan-neck stays from the hatch, end plates either side.
+  if (!fit.spoiler) {
+    const wzc = -0.6, wy = roofY(-0.5) + 0.04
+    for (const sd of SIDES) {
+      tube(k, 'black', [[sd * 0.2, roofY(-0.52) - 0.005, -0.52], [sd * 0.2, wy + 0.03, -0.56], [sd * 0.2, wy + 0.01, wzc]], 0.009, 10, 6)
+      k.add('black', box(0.008, 0.07, 0.12), [sd * 0.33, wy, wzc - 0.01])
+    }
+    k.add('paint', rbox(0.66, 0.014, 0.11, 0.005), [0, wy, wzc - 0.01], [0.12, 0, 0])
+    k.add('cream', box(0.66, 0.004, 0.02), [0, wy + 0.004, wzc - 0.06], [0.12, 0, 0])
+  }
+
+  // Tail: wraparound lamps, the plate, a shovel clipped to the tailgate, a twin pipe and a bash bar.
+  for (const sd of SIDES) k.add('tail', rbox(0.1, 0.05, 0.012, 0.008), [sd * 0.3, 0.27, tz - 0.004])
+  k.add('black', box(0.12, 0.05, 0.006), [0, 0.2, tz - 0.006])
+  k.add('cream', box(0.1, 0.035, 0.007), [0, 0.2, tz - 0.008])
+  if (!fit.kit) {
+    k.add('dark', box(0.02, 0.18, 0.012), [-0.18, 0.3, tz - 0.012])
+    k.add('chrome', poly([[-0.05, 0], [0.05, 0], [0.04, 0.08], [-0.04, 0.08]]), [-0.18, 0.15, tz - 0.016])
+    k.add('dark', box(0.06, 0.012, 0.012), [-0.18, 0.4, tz - 0.012])
+    k.add('dark', rbox(0.6, 0.04, 0.03, 0.01), [0, 0.11, tz - 0.006])
+  }
+  if (!fit.exhaust) {
+    k.add('chrome', new CylinderGeometry(0.022, 0.022, 0.05, 14).rotateX(Math.PI / 2), [0.2, 0.1, tz - 0.02])
+    k.add('black', new CylinderGeometry(0.016, 0.016, 0.052, 14).rotateX(Math.PI / 2), [0.2, 0.1, tz - 0.02])
+  }
+
+  h.brakes(k, (z) => wellX(S, z, R) - 0.025, wz, r, 0.13)
+}
