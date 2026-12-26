@@ -447,7 +447,7 @@ local function showCard()
 	end
 	local shadow, face = Ui.shadowed({
 		Name = "RacewayLap",
-		ZIndex = 40,
+		ZIndex = 22, -- (under the pop-ups, Kit.overlay's 40: it sat over a Level Up card's badge)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
 		Size = UDim2.fromOffset(280, 92),
@@ -490,9 +490,9 @@ local function flash(text: string, sub: string, color: Color3)
 	if not parent then
 		return
 	end
-	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
-	Ui.text({ Text = text, TextSize = 80, ZIndex = 45, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
-	Ui.text({ Text = sub, TextSize = 28, ZIndex = 45, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
+	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 24, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
+	Ui.text({ Text = text, TextSize = 80, ZIndex = 24, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
+	Ui.text({ Text = sub, TextSize = 28, ZIndex = 24, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
 	flashHolder = holder
 	RacewayHud.layout()
 	Motion.pop(holder)

@@ -41,6 +41,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
+local MenuTouch = require(script.Parent.MenuTouch)
 local Confirm = require(script.Parent.Confirm) :: any
 local Prefs = require(script.Parent.Prefs) :: any
 local store = require(Game:WaitForChild("store")) :: any
@@ -1416,8 +1417,14 @@ function GetIn.start()
 					driftHinted = false
 					roadHints = true
 				end
-				for _, line in lines do
-					if not driving() then
+				for i, line in lines do
+					-- (Not over an open menu: toasts sit low then, and "Hop out and tap Warp" covered
+					-- the race card's green start button, Studio replay 2026-12-26.)
+					while driving() and MenuTouch.open() do
+						task.wait(0.5)
+					end
+					-- (A race from here on: where to go in the world can wait for the next drive.)
+					if not driving() or (i > 2 and RaceLock.active()) then
 						return
 					end
 					say(line[1], line[2])
