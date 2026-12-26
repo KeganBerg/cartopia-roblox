@@ -107,7 +107,7 @@ function Popup.card(root: Instance, ctx: any, st: any): Frame
 	local W, H = Popup.CARD_W, Popup.CARD_H
 	local shadow, face = Ui.shadowed({ Name = "StormCard", ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(W, H), Parent = root }, { radius = 18, stroke = 2.5, drop = 4, colors = "navy" })
 	-- The picture: a tornado over the rating's badge.
-	Ui.text({ Text = "🌪️", TextSize = 40, Position = UDim2.fromOffset(12, 4), Size = UDim2.fromOffset(64, 48), ZIndex = 21, Parent = face })
+	Ui.text({ Text = "🌪️", TextSize = 36, Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(64, 42), ZIndex = 21, Parent = face })
 	Popup.badge(face, st.storm.rating, Vector2.new(64, 28), UDim2.fromOffset(12, H - 40), 21)
 	local x = 88
 	Ui.text({ Text = "STORM WARNING", TextSize = 24, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 12), Size = UDim2.new(1, -x - 120, 0, 30), Stroke = 2, Shadow = 3, ZIndex = 21, Parent = face })
@@ -191,15 +191,17 @@ function Popup.hero(kind: string, ef: number, stars: number?): any
 				Ui.stroke(4, Color3.fromHex(rating.color)),
 			})
 			local icon = if kind == "photo" then "📸" elseif kind == "core" then "🌀" else "📡"
-			Ui.text({ Text = "🌪️", TextSize = math.floor(chh * 0.62), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(math.floor(chh * 0.8), chh), ZIndex = 6, Parent = plate })
-			Popup.badge(plate, rating, Vector2.new(math.floor(chh * 0.62), math.floor(chh * 0.3)), UDim2.new(0, 14 + math.floor(chh * 0.09), 1, -10), 7, Vector2.new(0, 1))
-			local right = Ui.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.new(1, -math.floor(chh * 0.8) - 34, 1, -20), ZIndex = 6, Parent = plate })
+			-- The tornado standing on its rating's badge, clear of it; what you did beside it.
+			local mid = if kind == "photo" then 0.2 else 0.29
+			Ui.text({ Text = "🌪️", TextSize = math.floor(chh * 0.48), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(mid, 0.35), Size = UDim2.fromOffset(math.floor(chh * 0.8), math.floor(chh * 0.6)), ZIndex = 6, Parent = plate })
+			Popup.badge(plate, rating, Vector2.new(math.floor(chh * 0.56), math.floor(chh * 0.26)), UDim2.new(mid, 0, 1, -math.floor(chh * 0.08)), 7, Vector2.new(0.5, 1))
+			local right = Ui.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(if kind == "photo" then 0.66 else 0.71, 0.5), Size = UDim2.new(0.6, 0, 1, -20), ZIndex = 6, Parent = plate })
 			if kind == "photo" then
 				-- The stars it scored, gold, and the empty ones grey.
 				local row = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = right })
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), Parent = row })
 				for i = 1, 3 do
-					Ui.text({ Text = "★", TextSize = math.floor(chh * 0.5), Size = UDim2.fromOffset(math.floor(chh * 0.5), math.floor(chh * 0.6)), TextColor3 = if i <= (stars or 0) then Color3.fromHex("#ffd23f") else Color3.fromHex("#55606e"), Stroke = 3, StrokeColor = INK, LayoutOrder = i, ZIndex = 7, Parent = row })
+					Ui.text({ Text = "★", TextSize = math.floor(chh * 0.44), Size = UDim2.fromOffset(math.floor(chh * 0.44), math.floor(chh * 0.6)), TextColor3 = if i <= (stars or 0) then Color3.fromHex("#ffd23f") else Color3.fromHex("#55606e"), Stroke = 3, StrokeColor = INK, LayoutOrder = i, ZIndex = 7, Parent = row })
 				end
 			else
 				Ui.text({ Text = icon, TextSize = math.floor(chh * 0.55), Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = right })

@@ -29,4 +29,5 @@ return {
 	stormrain = { id = 116601915848256 },
 	stormbank = { id = 127940580091146 },
 	stormglow = { id = 126382236661036 },
+	stormpuff = { id = 0 },
 }

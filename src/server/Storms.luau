@@ -266,6 +266,8 @@ local function tooSoon(self: Server, userId: number): boolean
 	return false
 end
 
+-- What a pay comes to on their card, with their 2x Coins and 2x XP. (mods.pay takes the plain pay:
+-- server/Boosts multiplies it as it goes into the town, so paying this would count a boost twice.)
 local function boosted(self: Server, userId: number, p: any): any
 	local b = self.mods.boost
 	local cm = if b then b(userId, "coins") else 1
@@ -390,8 +392,9 @@ function Server.probe(self: Server, userId: number): (any, string?)
 		if not paid then
 			return
 		end
-		local pay = boosted(self, userId, Rules.payFor(result, s.rating.ef))
-		self.mods.pay(userId, pay.coins, pay.xp, pay.gems)
+		local base = Rules.payFor(result, s.rating.ef)
+		local pay = boosted(self, userId, base)
+		self.mods.pay(userId, base.coins, base.xp, base.gems)
 		if self.mods.tell then
 			self.mods.tell(userId, { kind = "probe", result = result, ef = s.rating.ef, pay = pay, d = math.floor(d + 0.5) })
 		end
@@ -460,8 +463,9 @@ function Server.photo(self: Server, userId: number, eye: Vector3, look: Vector3)
 	end
 	local full = Rules.payFor("photo", s.rating.ef, stars)
 	local had = if before > 0 then Rules.payFor("photo", s.rating.ef, before).coins else 0
-	local pay = boosted(self, userId, { coins = full.coins - had, xp = 0, gems = 0 })
-	self.mods.pay(userId, pay.coins, pay.xp, pay.gems)
+	local base = { coins = full.coins - had, xp = 0, gems = 0 }
+	local pay = boosted(self, userId, base)
+	self.mods.pay(userId, base.coins, base.xp, base.gems)
 	-- (The milestone cards come after the photo card: it is the remote's answer.)
 	if #won > 0 then
 		self.mods.later(0.5, function()
@@ -511,8 +515,9 @@ function Server.tick(self: Server, dt: number): { number }
 				return true
 			end)
 			if ok then
-				local pay = boosted(self, userId, Rules.payFor("core", s.rating.ef))
-				self.mods.pay(userId, pay.coins, pay.xp, pay.gems)
+				local base = Rules.payFor("core", s.rating.ef)
+				local pay = boosted(self, userId, base)
+				self.mods.pay(userId, base.coins, base.xp, base.gems)
 				table.insert(paid, userId)
 				if self.mods.tell then
 					self.mods.tell(userId, { kind = "core", ef = s.rating.ef, pay = pay })
