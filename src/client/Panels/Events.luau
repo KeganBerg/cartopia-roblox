@@ -96,25 +96,31 @@ function Events.prize(m: any, ev: any): { kind: string, icon: string, text: stri
 	return { kind = "", icon = "🎁", text = "" }
 end
 
+-- How wide the row of prize stops is.
+local STOPS_W = 850
+-- Where a long one-word title breaks, to be read inside its small tag.
+local BREAKS = { THUNDERSTRUCK = "THUNDER\nSTRUCK" }
+
 -- A prize's picture: RewardPic's exact item, a title's own name tag, or the aura's glow.
 local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDim2, z: number): GuiObject
 	if p.kind == "title" then
 		local tag = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, math.floor(size * 0.5)), BackgroundColor3 = Color3.fromHex(ev.color), ZIndex = z, Parent = parent }, {
-			Ui.round(),
+			Ui.corner(13),
 			Ui.stroke(2, INK),
 		})
 		-- The title's words fitted inside the tag with room at both ends (FROSTBITE and CROWN
 		-- CHASER ran past it): two words go on two lines when that lets them be bigger.
 		local words = string.upper(p.icon)
-		local room = size - 12
+		local room = size - 11
 		local one = Ui.fitSize(words, math.floor(size * 0.24), room, 8)
-		local twoText = string.gsub(words, " ", "\n", 1)
+		local twoText = BREAKS[words] or string.gsub(words, " ", "\n", 1)
 		local two = if twoText ~= words then Ui.fitSize(twoText, math.floor(size * 0.24), room, 8) else 0
-		if two > one then
+		if two > one or (two > 0 and Ui.textWidth(words, one) > room) then
 			words, one = twoText, two
-			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.62))
+			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.76))
 		end
-		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), ZIndex = z + 1, Parent = tag })
+		-- (The label's box keeps the room round them: on a phone Ui.crisp grows words to fill it.)
+		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), ZIndex = z + 1, Parent = tag })
 		return tag
 	elseif p.kind == "aura" then
 		local ring = Ui.new("Frame", { Name = "Aura", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex(ev.color), BackgroundTransparency = 0.15, ZIndex = z, Parent = parent }, {
@@ -218,7 +224,7 @@ local function track(parent: Instance, ev: any, points: number, paid: { number }
 			Ui.text({ Text = "✓", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = tick })
 		end
 		local w = UDim2.new(1 / n, -6, 0, 24)
-		Ui.text({ Name = "What", Text = p.text, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((i - 0.5) / n, 0, 0, 80), Size = w, ZIndex = 3, Parent = card })
+		Ui.text({ Name = "What", Text = p.text, Body = true, Weight = "heavy", TextSize = Ui.fitSize(p.text, 17, STOPS_W / n - 8, 12, Ui.HEAVY_ENUM), TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((i - 0.5) / n, 0, 0, 80), Size = w, ZIndex = 3, Parent = card })
 		Ui.text({ Name = "At", Text = `{Ui.commas(m.at)} pts`, TextSize = 17, TextColor3 = if got then Color3.fromHex("#2fae35") else ORANGE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((i - 0.5) / n, 0, 0, 106), Size = w, ZIndex = 3, Parent = card })
 	end
 end
@@ -307,14 +313,15 @@ end
 
 -- The largest text size (from 21 down) that fits w on one line, else on two lines; and whether
 -- it wraps. (So "Hit players 20 times in the Hub fight" never runs under the points.)
+-- (Measured in the body face it's drawn in.)
 local function fit(text: string, w: number): (number, boolean)
 	for size = 21, 17, -1 do
-		if Ui.textWidth(text, size) <= w then
+		if Ui.textWidth(text, size, Ui.HEAVY_ENUM) <= w - 2 then
 			return size, false
 		end
 	end
 	for size = 19, 15, -1 do
-		if Ui.textWidth(text, size) <= w * 1.8 then
+		if Ui.textWidth(text, size, Ui.HEAVY_ENUM) <= w * 1.8 then
 			return size, true
 		end
 	end
