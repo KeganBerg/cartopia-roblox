@@ -38,9 +38,10 @@ local OFFICE = { Color3.fromHex("#e8c27e"), Color3.fromHex("#b4cde3") }
 local textures = (Catalog.TEXTURES or {}) :: { [string]: { image: number, name: string } }
 local NIGHT = textures.curtainNight
 
--- Each window's day look, while it's lit.
+-- Each window's day look, while it's lit. (Not weak-keyed: a part's Lua handle can be collected
+-- and made again while the part lives on, which emptied a weak table, so lit windows never got
+-- their day look back and glowed in the sun. Gone parts are cleared each morning instead.)
 local day: { [BasePart]: { color: Color3, material: Enum.Material, reflect: number } } = {}
-setmetatable(day :: any, { __mode = "k" })
 -- How dark it is now (clock.nightAmount in FadeIn.level steps).
 local night = 0
 -- Street lamps come on early in the dusk, and within a short spell of each other.
@@ -179,6 +180,11 @@ function WindowLights.start()
 				all()
 				settling = false
 				if night <= 0 then
+					for p in day do
+						if p.Parent == nil then
+							day[p] = nil
+						end
+					end
 					for p in day do
 						if p:GetAttribute("RaveColor") ~= nil then
 							settling = true
