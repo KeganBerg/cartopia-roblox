@@ -45,6 +45,7 @@ end
 local Sewer = shared("Sewer")
 local Landscape = shared("Landscape")
 local FarmProps = shared("FarmProps")
+local Baked = shared("Baked")
 -- The bone meshes' boxes (tools/models/props/bones.mjs): a piece with s = "Mesh" and mesh = one of
 -- these draws that model stretched to its own size (client/BoneMeshes).
 local BoneShapes = shared("BoneShapes")
@@ -3531,9 +3532,39 @@ end
 
 -- Make sure the levels' lists (hops, levers, spikes, jets, swings, spots) exist; their pieces
 -- wait till someone goes down.
-for k = 1, 4 do
-	Catacombs.pieces(k)
-	Catacombs.release(k)
+-- (Worked out when the game is published: shared/Baked.)
+do
+	local all = { ROOMS, SWINGS, Catacombs.DROPS, Catacombs.LEVERS, Catacombs.SPIKES, Catacombs.SPIKE_BEDS, Catacombs.JETS, Catacombs.GUARD.path }
+	local made = false
+	local got = Baked.get("catacombs", function(): any
+		made = true
+		local had = table.clone(Catacombs :: any)
+		for k = 1, 4 do
+			Catacombs.pieces(k)
+			Catacombs.release(k)
+		end
+		-- (And what building them sets: L1_ARRIVE, L2_CHECKS, CHASE and the like.)
+		local set = {}
+		for k, v in Catacombs :: any do
+			if had[k] ~= v then
+				set[k] = v
+			end
+		end
+		return { lists = all, hops = HOPS, before = before, prints = Catacombs.PRINTS, shafts = Catacombs.SHAFTS, set = set }
+	end)
+	if not made then
+		for i, l in all do
+			table.clear(l :: any)
+			table.move(got.lists[i], 1, #got.lists[i], 1, l :: any)
+		end
+		for k = 1, 4 do
+			HOPS[k], before[k] = got.hops[k], got.before[k]
+			Catacombs.PRINTS[k], Catacombs.SHAFTS[k] = got.prints[k], got.shafts[k]
+		end
+		for k, v in got.set do
+			(Catacombs :: any)[k] = v
+		end
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------

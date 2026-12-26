@@ -14,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.ModelShelf)
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
 local obstacles = require(Game.obstacles) :: any
@@ -113,9 +114,7 @@ local function rand(seed: number): () -> number
 end
 
 local function library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	if not src then
 		return nil
 	end
