@@ -1270,6 +1270,9 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 		end
 		if look.hair ~= "helmet" then
 			hairOf(d, p, "b", hair)
+			if look.hair == "braids" then
+				d.mesh("bBraids", TORSO, hair, false, -BLOCKY.neck) -- (the head turns between them)
+			end
 		end
 	elseif look.hair ~= "helmet" then
 		local color = if look.hair == "cap" then look.hat elseif look.hair == "beanie" then c.hair else hair
