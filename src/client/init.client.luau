@@ -20,6 +20,12 @@ Js.setClock(function()
 	return DateTime.now().UnixTimestampMillis
 end)
 step("Js")
+do
+	local id = game:GetService("Players").LocalPlayer.UserId
+	_G.QUIET = id == -2 or id == -4
+	_G.HELD = {}
+	print("[ZTEST] quiet", _G.QUIET, "sky", id == -3 or id == -4)
+end
 -- One season for everything on this server: the build's (shared/SeasonAlign).
 require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 step("SeasonAlign")
@@ -59,14 +65,14 @@ require(script.SeasonLook).start()
 step("SeasonLook")
 require(script.Countryside).start()
 step("Countryside")
-require(script.Horizon).start()
+if _G.QUIET then table.insert(_G.HELD, "Horizon") else require(script.Horizon).start() end
 step("Horizon")
 require(script.SkyExtras).start()
 step("SkyExtras")
 require(script.TownLife).start()
 step("TownLife")
 -- Other players' towns: their cars drive round their roads too (AwayLife).
-require(script.AwayLife).start()
+if _G.QUIET then table.insert(_G.HELD, "AwayLife") else require(script.AwayLife).start() end
 step("AwayLife")
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
@@ -75,7 +81,7 @@ step("TownFar")
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 step("SignText")
 -- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
-require(script.MeadowProps).start()
+if _G.QUIET then table.insert(_G.HELD, "MeadowProps") else require(script.MeadowProps).start() end
 step("MeadowProps")
 -- The meadow's fun spots: sled rides, sliding on the frozen ponds, campfires (client/FunSpots).
 require(script.FunSpots).start()
@@ -90,13 +96,13 @@ step("LandCatch")
 require(script.LandHint).start()
 step("LandHint")
 -- Meridian City's ground and highway past the world's corner (client/Metro).
-require(script.Metro).start()
+if _G.QUIET then table.insert(_G.HELD, "Metro") else require(script.Metro).start() end
 step("Metro")
 -- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
-require(script.Interiors).start()
+if _G.QUIET then table.insert(_G.HELD, "Interiors") else require(script.Interiors).start() end
 step("Interiors")
 -- The people inside the shops and on the towers' floors (client/InsidePeople).
-require(script.InsidePeople).start()
+if _G.QUIET then table.insert(_G.HELD, "InsidePeople") else require(script.InsidePeople).start() end
 step("InsidePeople")
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
@@ -108,13 +114,13 @@ step("HomeView")
 require(script.HomeDesk).start()
 step("HomeDesk")
 -- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
-require(script.Raceway).start()
+if _G.QUIET then table.insert(_G.HELD, "Raceway") else require(script.Raceway).start() end
 step("Raceway")
 -- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
-require(script.HubTrees).start()
+if _G.QUIET then table.insert(_G.HELD, "HubTrees") else require(script.HubTrees).start() end
 step("HubTrees")
 -- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
-require(script.HubCrowds).start()
+if _G.QUIET then table.insert(_G.HELD, "HubCrowds") else require(script.HubCrowds).start() end
 step("HubCrowds")
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
@@ -309,15 +315,15 @@ step("MotorRow")
 -- The sounds of using the hub's benches, fountain, bins, big tree and stalls (client/HubProps).
 require(script.HubProps).start()
 step("HubProps")
-require(script.SpeedwayLife).start()
+if _G.QUIET then table.insert(_G.HELD, "SpeedwayLife") else require(script.SpeedwayLife).start() end
 step("SpeedwayLife")
 require(script.ClubLife).start()
 step("ClubLife")
-require(script.CampusLife).start()
+if _G.QUIET then table.insert(_G.HELD, "CampusLife") else require(script.CampusLife).start() end
 step("CampusLife")
-require(script.FairCrowd).start()
+if _G.QUIET then table.insert(_G.HELD, "FairCrowd") else require(script.FairCrowd).start() end
 step("FairCrowd")
-require(script.LakeLife).start()
+if _G.QUIET then table.insert(_G.HELD, "LakeLife") else require(script.LakeLife).start() end
 step("LakeLife")
 require(script.StoreDoorLife).start()
 step("StoreDoorLife")
@@ -345,7 +351,7 @@ step("Trials")
 require(script.HubEvents).start()
 step("HubEvents")
 -- New Year's Eve fireworks over the Hub: the show, the countdown, the tower's board (client/Fireworks).
-require(script.Fireworks).start()
+if _G.QUIET then table.insert(_G.HELD, "Fireworks") else require(script.Fireworks).start() end
 step("Fireworks")
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
@@ -370,7 +376,7 @@ step("EventDrift")
 require(script.TownWeather).start()
 step("TownWeather")
 -- Lamp light gliding over cars, your headlights, and lamp and neon streaks on wet roads at night.
-require(script.Reflections).start()
+if _G.QUIET then table.insert(_G.HELD, "Reflections") else require(script.Reflections).start() end
 step("Reflections")
 require(script.Rave).start()
 step("Rave")
@@ -385,7 +391,7 @@ step("RescueBadge")
 require(script.Sounds).start()
 step("Sounds")
 -- The cars and buildings for the shop's, garage's and menus' pictures, built once you're in.
-require(script.ModelShelf).start()
+if _G.QUIET then table.insert(_G.HELD, "ModelShelf") else require(script.ModelShelf).start() end
 step("ModelShelf")
 
 -- The rest start just after Roblox's game.Loaded, the loading screen's first step, which waits for
@@ -413,6 +419,15 @@ task.spawn(function()
 		game.Loaded:Wait()
 	end
 	local late = {}
+	if _G.QUIET then
+		local me = game:GetService("Players").LocalPlayer
+		while not me:GetAttribute("CoverLifted") do
+			task.wait()
+		end
+		for _, name in _G.HELD do
+			table.insert(LATE, name)
+		end
+	end
 	for _, name in LATE do
 		task.wait()
 		local t = os.clock()
