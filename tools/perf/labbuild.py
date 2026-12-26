@@ -3,6 +3,7 @@
 test can touch a real save) and tools/perf/lab/GpuLab.client.luau, which says what the picture costs
 the graphics chip, place by place and effect by effect.
 
+Run it from the checkout, on the copy:
   python3 tools/perf/labbuild.py /tmp/lab-copy && rojo build /tmp/lab-copy -o /tmp/lab-copy/lab.rbxl
 
 Never run it on a checkout that will be committed or published."""
