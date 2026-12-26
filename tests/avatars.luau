@@ -7,7 +7,7 @@ local Faces = require("../src/shared/AvatarFaces")
 
 return function(test)
 	test("avatars: every piece both styles wear has a shape", function()
-		local want = { "hHead", "hChest", "hChestF", "hHips", "hHipsF", "hArm", "hHand", "hThigh", "hShin", "hShoe", "hSole", "hSleeve", "hEyes", "hStripes", "hStripesF", "hCollar" }
+		local want = { "hHead", "hChest", "hChestF", "hHips", "hHipsF", "hArm", "hHand", "hThigh", "hShin", "hShoe", "hSole", "hSleeve", "hEyes", "bBraids", "hStripes", "hStripesF", "hCollar" }
 		for _, face in { "Smile", "Calm", "Smirk", "Happy" } do
 			table.insert(want, "hFace" .. face)
 		end
