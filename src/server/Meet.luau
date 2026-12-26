@@ -13,12 +13,16 @@
 -- the ones on show first. Kept in "MeetCards_v1" (by owner) when the town is saved, for players who
 -- aren't in this server.
 
+local Gather = require("./Gather")
+
 local Meet = {}
 Meet.__index = Meet
 
 Meet.PER_DAY = 40
 local RECENT = 30
 local FRESH = 60
+-- How long a display's likes are kept before they're read again.
+local LIKES_FRESH = 120
 -- The car fields a display carries (enough to draw the car as it looks in its owner's garage).
 local CAR_KEYS = { "uid", "model", "color", "finish", "stripe", "hat", "mods", "panels", "trim", "skin", "modSkin" }
 -- A card carries this many cars at most (the web's STRIP_MAX).
@@ -37,8 +41,8 @@ export type Meet = typeof(setmetatable(
 		mem: { [string]: { [string]: any } },
 		recent: { [number]: number },
 		cache: { at: number, value: any }?,
-		likeCache: { [number]: number },
-			cardKeys: { [number]: string },
+		likeCache: { [number]: { at: number, n: number } },
+		cardKeys: { [number]: string },
 	},
 	Meet
 ))
@@ -155,8 +159,11 @@ function Meet.displays(self: Meet): { any }
 		end)
 	end
 	local out = {}
+	local shown = Gather.all(ids, function(id: number): any
+		return self:_get("MeetDisplays_v1", tostring(id))
+	end)
 	for _, id in ids do
-		local d = self:_get("MeetDisplays_v1", tostring(id))
+		local d = shown[id]
 		if type(d) == "table" and type(d.cars) == "table" and #d.cars > 0 then
 			table.insert(out, { id = id, name = d.name, town = d.town, level = d.level, cars = d.cars })
 		end
@@ -166,8 +173,15 @@ function Meet.displays(self: Meet): { any }
 end
 
 function Meet.likes(self: Meet, owner: number): number
+	local now = self.clock()
+	local c = self.likeCache[owner]
+	if c and now - c.at < LIKES_FRESH then
+		return c.n
+	end
 	local v = self:_get("MeetLikes_v1", tostring(owner))
-	return if type(v) == "number" then v else 0
+	local n = if type(v) == "number" then v else 0
+	self.likeCache[owner] = { at = now, n = n }
+	return n
 end
 
 -- Who the player has liked, and how many likes they've given today.
@@ -180,8 +194,11 @@ end
 function Meet.likesFor(self: Meet, viewer: number, owners: { number }): { [string]: any }
 	local mine = self:_liked(viewer)
 	local out = {}
+	local counts = Gather.all(owners, function(o: number): number
+		return self:likes(o)
+	end)
 	for _, o in owners do
-		out[tostring(o)] = { likes = self:likes(o), liked = (mine.owners or {})[tostring(o)] == true }
+		out[tostring(o)] = { likes = counts[o] or 0, liked = (mine.owners or {})[tostring(o)] == true }
 	end
 	return out
 end
@@ -213,9 +230,11 @@ function Meet.like(self: Meet, viewer: number, owner: number): string
 		return v
 	end)
 	if result == "liked" then
-		self:_update("MeetLikes_v1", tostring(owner), function(old: any): any
+		local n = self:_update("MeetLikes_v1", tostring(owner), function(old: any): any
 			return (if type(old) == "number" then old else 0) + 1
 		end)
+		-- The new count shows at once (or is read again, if the store didn't take it).
+		self.likeCache[owner] = if type(n) == "number" then { at = self.clock(), n = n } else nil
 	end
 	return result
 end

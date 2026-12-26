@@ -1591,10 +1591,10 @@ local function payInvites(player: Player)
 	towns:_with(userId, function(s: any)
 		(require(Game.store) :: any).useGame.setState({ bucks = (s.bucks or 0) + mine + theirs })
 		if mine > 0 then
-			s.toast(`🎁 +{mine} Gems · invite reward for reaching level {Invites.INVITE_LEVEL}`)
+			s.toast(`🎁 +{mine} Gems for reaching level {Invites.INVITE_LEVEL}`)
 		end
 		if theirs > 0 then
-			s.toast(`🎁 +{theirs} Gems · a friend you invited reached level {Invites.INVITE_LEVEL}`)
+			s.toast(`🎁 +{theirs} Gems! A friend you invited reached level {Invites.INVITE_LEVEL}`)
 		end
 	end)
 	push(player)
@@ -2364,17 +2364,21 @@ end
 
 -- Playing together (server/Social): who's here, visiting their towns, helping, and joining a
 -- friend's server.
-local friendsCache: { [string]: boolean } = {}
+-- (A yes is kept; a no is asked again after a minute, so two players who become friends while they
+-- play can join, gift and warp to each other straight away.)
+local friendsCache: { [string]: { yes: boolean, at: number } } = {}
 local function areFriends(a: Player, b: number): boolean
 	local key = `{math.min(a.UserId, b)}:{math.max(a.UserId, b)}`
-	if friendsCache[key] == nil then
-		local ok, yes = pcall(a.IsFriendsWith, a, b)
-		if not ok then
-			return false
-		end
-		friendsCache[key] = yes
+	local c = friendsCache[key]
+	if c and (c.yes or os.clock() - c.at < 60) then
+		return c.yes
 	end
-	return friendsCache[key]
+	local ok, yes = pcall(a.IsFriendsWith, a, b)
+	if not ok then
+		return false
+	end
+	friendsCache[key] = { yes = yes == true, at = os.clock() }
+	return yes == true
 end
 
 -- Who's in whose town: a player standing (or driving) on someone else's plot is visiting them,

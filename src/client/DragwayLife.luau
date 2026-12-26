@@ -91,6 +91,8 @@ local function meadowClear(x: number, z: number, r: number): boolean
 	return true
 end
 
+DragwayLife.meadowClear = meadowClear -- (the Hub zones' trees keep off the same things: client/HubCrowds)
+
 -- The trees to plant: shared/Dragway's, those on open meadow checked against what's there and
 -- stood on its ground.
 local function treeList(): { Tree }
