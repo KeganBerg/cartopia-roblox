@@ -1,7 +1,7 @@
 --!nocheck
 -- Heat haze (client/HeatHaze) run frame by frame, every effect in turn, checking what a picture
--- can't show here (this renderer doesn't bend light, so the look itself is judged in Studio): each
--- shimmer comes on where and when it should, stays off otherwise, eases instead of popping, keeps
+-- can't show here (the look itself is judged in Studio): each
+-- one comes on where and when it should, stays off otherwise, eases instead of popping, keeps
 -- its place from frame to frame, and never gets a broken position.
 --
 --   rojo build -o build/place.rbxl && lune run tools/emulate/heathaze.luau
@@ -81,7 +81,16 @@ CarDrive.slip = function() return S.slip end
 Detail.low = function() return S.low end
 clock.dayPhase = function() return S.phase end
 
-HeatHaze.canBend = function() return not S.low end
+-- (Its pictures count as uploaded here.)
+local pics = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
+for _, k in { "hazeroad", "hazeair" } do
+	if pics[k].id == 0 then pics[k].id = 1 end
+end
+local emitted = 0
+pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function(_, n) emitted += n end)
+local bends = false
+HeatHaze.canBend = function() return bends and not S.low end
+HeatHaze.LIVE = true
 HeatHaze.start()
 local cam = ws.CurrentCamera
 local function look(at, to)
@@ -95,9 +104,6 @@ local function level() look(V(0, 8, 20), V(0, 6, -100)) end
 level()
 
 local folder = ws:FindFirstChild("HeatHaze")
-for _, p in folder:GetChildren() do
-	p.CFrame = CFrame.new() -- (no default to read here)
-end
 local fails, checks = 0, 0
 local function check(ok, what)
 	checks += 1
@@ -108,63 +114,87 @@ local function check(ok, what)
 		print("  ok   " .. what)
 	end
 end
-local function shown(name)
-	local n, most = 0, 0
-	for _, p in folder:GetChildren() do
-		if p.Name == name and p.Transparency < 0.99999 then
-			n += 1
-			most = math.max(most, 1 - p.Transparency)
-		end
-	end
-	return n, most
+local anchor = folder:FindFirstChild("MirageAnchor")
+local bandList = {}
+for _, c in anchor:GetChildren() do
+	if c.ClassName == "Beam" then table.insert(bandList, c) end
+	if c.ClassName == "Attachment" then c.Position = V(0, 0, 0) end -- (no default to read here)
 end
--- Steps `secs`, watching every sheet: the biggest change in clearness in a frame (as a share of
--- full), the biggest jump of one that stays in view, and any position that isn't a number.
-local pop, popAt, jump, jumpAt, nan = 0, "", 0, "", false
+local vents = {}
+for _, p in folder:GetChildren() do
+	local e = p:FindFirstChild("Air")
+	if e then table.insert(vents, { part = p, air = e }) end
+end
+local function clear(b) return if b.Enabled then b.Transparency.Keypoints[1].Value else 1 end
+local function showing()
+	local n = 0
+	for _, b in bandList do if clear(b) < 0.999 then n += 1 end end
+	return n
+end
+local function blowing(name)
+	local n = 0
+	for _, v in vents do if v.part.Name == name and v.air.Rate > 0 then n += 1 end end
+	return n
+end
+-- Steps `secs`, watching every band and vent: the biggest change in a band's clearness in a frame,
+-- the biggest jump of one that stays in view (against the camera, which carries it), any position
+-- that isn't a number, and any vent whose strands change size, or that hops, while some are in the air.
+local pop, jump, nan, resized, hopped = 0, 0, false, "", ""
+local seen = {}
 local function run(secs, each)
 	for _ = 1, math.floor(secs * 60 + 0.5) do
 		now += 1 / 60
 		ws:SetAttribute("EmuNow", now)
+		local cam0 = cam.CFrame.Position
 		if each then each() end
+		local moved = cam.CFrame.Position - cam0
 		local before = {}
-		for i, p in folder:GetChildren() do
-			before[i] = { p.Transparency, p.CFrame.Position }
-		end
+		for i, b in bandList do before[i] = { clear(b), b.Attachment0.Position } end
 		tick(1 / 60)
-		for i, p in folder:GetChildren() do
-			local a, b = before[i], p.CFrame.Position
-			if b.X ~= b.X or b.Y ~= b.Y or b.Z ~= b.Z then nan = true end
-			local d = math.abs(p.Transparency - a[1]) / (1 - HeatHaze.CLEAR)
-			if d > pop then pop, popAt = d, `{p.Name} {a[1]} -> {p.Transparency}` end
-			if a[1] < 0.9999 and p.Transparency < 0.9999 then
-				local m = (b - a[2]).Magnitude
-				if m > jump then jump, jumpAt = m, p.Name end
+		for i, b in bandList do
+			local a, p = before[i], b.Attachment0.Position
+			if p.X ~= p.X or p.Y ~= p.Y or p.Z ~= p.Z then nan = true end
+			pop = math.max(pop, math.abs(clear(b) - a[1]))
+			if a[1] < 0.999 and clear(b) < 0.999 then
+				jump = math.max(jump, (p - a[2] - moved).Magnitude)
 			end
+		end
+		for i, v in vents do
+			local p = v.part.CFrame.Position
+			if p.X ~= p.X or p.Y ~= p.Y or p.Z ~= p.Z then nan = true end
+			local size = tostring(v.air.Size)
+			local s = seen[i]
+			if s and now - s.last < 1.2 then
+				if s.size ~= size then resized = v.part.Name end
+				if v.part.Name == "FireAir" and (p - s.p).Magnitude > 3 then hopped = v.part.Name end
+			end
+			seen[i] = { size = size, p = p, last = if v.air.Rate > 0 then now else (if s then s.last else -1e9) }
 		end
 	end
 end
-local function smooth(what)
+local function smooth(what, far)
 	check(not nan, what .. ": every position is a real one")
-	check(pop < 0.2, `{what}: no popping (most in a frame {math.floor(pop * 100)}% {popAt})`)
-	check(jump < 1.5, `{what}: nothing jumps (most in a frame {math.floor(jump * 100) / 100} studs {jumpAt})`)
-	pop, popAt, jump, jumpAt, nan = 0, "", 0, "", false
+	check(pop < 0.04, `{what}: no band pops (most in a frame {pop})`)
+	check(jump < (far or 0.5), `{what}: no band jumps (most in a frame {jump})`)
+	check(resized == "" and hopped == "", `{what}: strands in the air keep their size and place {resized}{hopped}`)
+	pop, jump, nan, resized, hopped = 0, 0, false, "", ""
 end
 
-print("Roads")
+print("Mirage")
 run(2)
-check(shown("Shimmer") == 0, "none in the cold town")
+check(showing() == 0, "none in the cold town")
 DayNight.desert = true
 run(2)
-check(shown("Shimmer") == 5, "five bands in the desert by day")
+check(showing() == 4, "four bands in the desert by day")
 smooth("desert")
 S.phase = 0.5
 run(2)
-check(shown("Shimmer") == 0, "none at night")
+check(showing() == 0, "none at night")
 S.phase = 0
 run(2)
 roof = true
 run(2)
-check(shown("Shimmer") == 0, "none under a roof")
+check(showing() == 0, "none under a roof")
 roof = false
 run(2)
 smooth("night and roof")
@@ -174,52 +204,58 @@ local dz = 20
 ground = function(x, z)
 	return if z % 900 < 120 and math.abs(z - dz) > 70 then 40 else math.sin(z / 90) * 4
 end
+look(V(0, 12, dz), V(0, 10, dz - 100))
+run(2)
+pop, jump = 0, 0
 run(10, function()
 	dz -= 2.5
 	look(V(0, 12, dz), V(0, 10, dz - 100))
 end)
-check(jump < 4 and pop < 0.2 and not nan, `driving over dunes past buildings: smooth (jump {jump} {jumpAt}, pop {pop} {popAt})`)
+smooth("driving over dunes past buildings", 1.5)
 ground = function() return 0 end
 level()
 run(2)
-pop, popAt, jump, jumpAt = 0, "", 0, ""
+pop, jump = 0, 0
 look(V(0, 8, 0), V(0, 0, -0.01))
 run(2)
-check(shown("Shimmer") == 0, "none looking straight down")
-smooth("looking down")
+check(showing() == 0, "none looking straight down")
+local h = 8
+run(3, function()
+	h += 0.4
+	look(V(0, h, 20), V(0, h - 2, -100))
+end)
+check(showing() == 0, "none from the town's top-down view")
+pop, jump, nan = 0, 0, false
 level()
 run(2)
 S.low = true
 run(2)
-check(shown("Shimmer") == 0, "none on phones and low graphics")
+check(showing() == 2, "two bands on phones")
 S.low = false
+run(2)
 smooth("phones")
+bends = true
+run(3)
+check(not broke, "asking for the bending Glass before its mesh is in is harmless")
+bends = false
 DayNight.desert = false
 run(2)
 
 print("Exhaust")
 S.active, S.speed, S.throttle = true, 40, 1
 run(2)
-check(shown("ExhaustShimmer") == 0, "none in the cold town")
+check(blowing("ExhaustAir") == 0, "none in the cold town")
 S.boost = true
 run(2)
-check(shown("ExhaustShimmer") == 1, "on boost in town")
+check(blowing("ExhaustAir") == 1, "on boost in town")
 S.speed, S.throttle = 0, 0
 run(2)
-check(shown("ExhaustShimmer") == 0, "none holding boost while parked")
+check(blowing("ExhaustAir") == 0, "none holding boost while parked")
 S.speed, S.throttle = 40, 1
 TownWeather.last = { weather = { snow = 0.5 } }
 run(2)
-check(shown("ExhaustShimmer") == 0, "none while it snows")
+check(blowing("ExhaustAir") == 0, "none while it snows")
 TownWeather.last = nil
-run(2)
-S.drift = true
-run(1)
-S.drift = false
-run(3)
-check(shown("ExhaustShimmer") == 0, "none while the drift smoke hangs")
-run(3)
-check(shown("ExhaustShimmer") == 1, "back once it's gone")
 S.boost = false
 run(2)
 smooth("exhaust")
@@ -227,17 +263,16 @@ smooth("exhaust")
 print("Hot engine")
 S.speed = 95
 run(21)
-check(shown("BonnetShimmer") == 0, "none on the move")
+check(blowing("BonnetAir") == 0, "none on the move")
 S.speed = 0
 run(3)
-check(shown("BonnetShimmer") == 1, "on once stopped after a hard run")
+check(blowing("BonnetAir") == 1, "on once stopped after a hard run")
 run(20)
-check(shown("BonnetShimmer") == 0, "gone after a while")
+check(blowing("BonnetAir") == 0, "gone after a while")
 smooth("hot engine")
 S.active = false
 
 print("Fires")
-local tags = game:GetService("CollectionService")
 local function fire(x, z, size, emitter)
 	local p = Instance.new("Part")
 	p.Name = "Fire"
@@ -254,19 +289,26 @@ local function fire(x, z, size, emitter)
 	p.Parent = ws
 	return p, e
 end
+local function douse()
+	for _, c in ws:GetChildren() do if c.Name == "Fire" then c:Destroy() end end
+	level()
+	run(3)
+end
 local f1, e1 = fire(4, -20, V(1, 1, 1), true)
-run(2)
-check(shown("FireShimmer") == 1, "over a lit fire")
-smooth("fire lit")
+run(1)
+check(blowing("FireAir") == 1, "over a lit fire")
 e1.Enabled = false
-run(2)
-check(shown("FireShimmer") == 0, "gone when it's put out")
-smooth("fire put out")
+run(1)
+check(blowing("FireAir") == 0, "stops when it's put out")
 e1.Enabled = true
-for i = 1, 9 do fire(-20 + i * 4, -30 - i, V(1, 1, 1), true) end
-run(2)
-check(shown("FireShimmer") == 6, "no more than six at once")
-smooth("many fires")
+for i = 1, 9 do fire(-20 + i * 4, -30 - i, V(i % 3 + 1, 1, 1), true) end
+run(3)
+check(blowing("FireAir") == 6, "no more than six at once")
+S.low = true
+run(3)
+check(blowing("FireAir") == 3, "three on phones")
+S.low = false
+run(3)
 -- Walking past them: which six are nearest keeps changing.
 local z = 20
 run(6, function()
@@ -274,23 +316,24 @@ run(6, function()
 	look(V(0, 8, z), V(0, 6, z - 100))
 end)
 smooth("walking past fires")
-for _, c in ws:GetChildren() do if c.Name == "Fire" then c:Destroy() end end
-level()
-run(1)
-smooth("fires gone")
+douse()
+check(blowing("FireAir") == 0, "gone when the place they're in is taken down")
+local near = fire(0, 20, V(1, 1, 1), true)
+run(2)
+check(blowing("FireAir") == 0, "none from a fire right under the camera")
+near:Destroy()
+douse()
 fire(0, -150, V(300, 1, 300), false)
 run(2)
-check(shown("FireShimmer") == 1, "one band over lava")
+check(blowing("FireAir") == 1, "off a patch of lava")
 local yaw = 0
 run(4, function()
 	yaw += math.rad(90) / 60
 	look(V(0, 8, 20), V(math.sin(yaw) * 100, 6, 20 - math.cos(yaw) * 100))
 end)
 check(not nan, "lava: every position is a real one while looking round")
-for _, c in ws:GetChildren() do if c.Name == "Fire" then c:Destroy() end end
-level()
-run(1)
-pop, jump, nan = 0, 0, false
+douse()
+pop, jump, nan, resized, hopped = 0, 0, false, "", ""
 
 print("Fireworks and fly-overs")
 local k = 0
@@ -300,22 +343,17 @@ run(6, function()
 		HeatHaze.burst(V(-60 + (k / 9 % 4) * 40, 5, -80), 3, 1.4)
 	end
 end)
-check(shown("BurstShimmer") > 0, "over the mortars")
-smooth("fireworks")
-run(2)
-check(shown("BurstShimmer") == 0, "gone after the show")
-smooth("the show's end")
+check(emitted > 0, `puffs over the mortars ({emitted} strands)`)
 local x = -300
 run(5, function()
 	x += 1
 	HeatHaze.trail("flyover", V(x, 200, -300), 20)
 end)
-check(shown("BurstShimmer") == 1, "behind a plane")
-smooth("plane")
+check(blowing("TrailAir") == 1, "behind a plane")
 HeatHaze.trail("flyover", nil, 0)
 run(1)
-check(shown("BurstShimmer") == 0, "gone with the plane")
-smooth("the plane gone")
+check(blowing("TrailAir") == 0, "gone with the plane")
+smooth("fireworks and planes")
 
 print("Car sizes")
 for _, half in { 5, 9, 14 } do
@@ -329,19 +367,10 @@ for _, half in { 5, 9, 14 } do
 	car.Parent = ws
 	S.active, S.speed, S.boost, S.throttle = true, 40, true, 1
 	run(2)
-	local z = folder:FindFirstChild("ExhaustShimmer").CFrame.Position.Z
-	check(z > half + 1.2 and z < half + 1.8, `a car {half * 2} long: just behind its tail ({math.floor((z - half) * 10) / 10} clear)`)
+	local back = folder:FindFirstChild("ExhaustAir").CFrame.Position.Z
+	check(back > half + 0.3 and back < half + 1, `a car {half * 2} long: just behind its tail ({math.floor((back - half) * 10) / 10} clear)`)
 	car:Destroy()
 end
-S.active = false
-run(1)
-pop, popAt, jump, jumpAt = 0, "", 0, ""
-local own = fire(4, -20, V(1, 1, 1), true)
-run(2)
-own:Destroy()
-run(2)
-check(shown("FireShimmer") == 0, "gone when the place it's in is taken down")
-smooth("a place taken down")
 check(not broke, "never stood down on an error")
 
 print(`\n{checks} checks, {fails} failed`)
