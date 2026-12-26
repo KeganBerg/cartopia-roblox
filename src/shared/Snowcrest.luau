@@ -55,6 +55,24 @@ Snow.WALL_IN = 110 -- the invisible wall stands this far in from the outline, on
 Snow.VILLAGE = { u = -60, v = 10040, hu = 300, hv = 250, y = Landscape.SNOW_Y, ease = 80 }
 -- Lake Glassmere, frozen: a flat sheet of ice (ice races, step 4), its shore easing up to the floor.
 Snow.LAKE = { u = 1000, v = 9700, ru = 470, rv = 290, y = Landscape.SNOW_LAKE_Y, shore = 0.22 }
+-- The level pads the resort's other places stand on (shared/SnowPlaces dresses them): half sizes hu
+-- by hv, their edges eased into the ground over `ease` studs.
+Snow.PADS = {
+	lodge = { u = -460, v = 10880, hu = 135, hv = 105, y = 150, ease = 80 },
+	steamvale = { u = -1235, v = 9775, hu = 115, hv = 95, y = 94, ease = 60 },
+	hut = { u = 1490, v = 10810, hu = 34, hv = 30, y = 219, ease = 50 },
+	oldline = { u = -1155, v = 11082, hu = 34, hv = 30, y = 229, ease = 100 },
+	glassmere = { u = 900, v = 10014, hu = 38, hv = 32, y = 69, ease = 45 },
+	depot = { u = 470, v = 10010, hu = 72, hv = 48, y = Landscape.SNOW_Y, ease = 60 },
+} :: { [string]: { [string]: number } }
+-- The marked trails up to the two places no road reaches, gentle enough to walk or drive
+-- (shared/SnowPlaces stands their flagged poles): { u, v } points.
+Snow.TRAILS = {
+	hut = { { 850, 9982 }, { 785, 10045 }, { 765, 10090 }, { 850, 10148 }, { 1000, 10157 }, { 1180, 10172 }, { 1270, 10242 }, { 1405, 10335 }, { 1470, 10412 }, { 1505, 10478 }, { 1515, 10570 }, { 1515, 10690 }, { 1492, 10772 } },
+	oldline = { { -604, 10890 }, { -715, 10920 }, { -830, 10876 }, { -925, 10889 }, { -1040, 10970 }, { -1120, 11035 } },
+} :: { [string]: { { number } } }
+-- The broken cable car's line down from its station (shared/SnowPlaces' pylons and cable).
+Snow.OLD_LINE = { u = -1155, v0 = 10660, v1 = 11082 }
 -- Mount Halvard at the back of the valley (the gondola's summit, step 3).
 Snow.HALVARD = { u = 700, v = 11230, r = 700, h = 620 }
 -- Its Terrain colours (the Glacier's blue ice and the lake's: server/Landscape sets them).
@@ -236,6 +254,15 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 	local P = Snow.VILLAGE
 	if vd < P.ease then
 		floor = lerp(P.y, floor, smooth(0, P.ease, vd))
+	end
+	-- The other places' pads.
+	for _, q in Snow.PADS do
+		local du = math.abs(u - q.u) - q.hu
+		local dv = math.abs(v - q.v) - q.hv
+		if du < q.ease and dv < q.ease then
+			local d = math.sqrt(math.max(0, du) ^ 2 + math.max(0, dv) ^ 2)
+			floor = lerp(q.y, floor, smooth(0, q.ease, d))
+		end
 	end
 	return floor
 end
