@@ -566,7 +566,7 @@ function Sparkplug.build(parent: Instance): Model
 		wall.Parent = m
 		box(wall, "Stage", Vector3.new(w, Wl.h, d), cx, T + Wl.h / 2, cz, NAVY, { Material = M.SmoothPlastic })
 		box(wall, "StageTop", Vector3.new(w - 1, 0.1, d - 1), cx, T + Wl.h + 0.05, cz, NAVY_LIGHT, { Material = M.SmoothPlastic, CanCollide = false })
-		box(wall, "StageTrim", Vector3.new(w + 0.4, 0.3, d + 0.4), cx, T + Wl.h - 0.15, cz, GOLD, { Material = M.Metal })
+		box(wall, "StageTrim", Vector3.new(w + 0.4, 0.3, d + 0.4), cx, T + Wl.h - 0.3, cz, GOLD, { Material = M.Metal })
 		-- A step up at the front, and the rank under each turntable, stood on the step.
 		box(wall, "StageStep", Vector3.new(w - 6, Wl.h / 2, 2), cx, T + Wl.h / 4, Wl.z0 - 1, NAVY_LIGHT, { Material = M.SmoothPlastic })
 		for i, x in Wl.slots do
@@ -577,11 +577,11 @@ function Sparkplug.build(parent: Instance): Model
 			local plate = box(wall, "Rank", Vector3.new(4.4, 1.3, 0.3), x, T + Wl.h / 2 + 0.65, Wl.z0 - 0.4, GOLD, { Material = M.Metal })
 			words(plate, tostring(i), IRON, GOLD)
 			-- A spotlight up on the name board's frame, soft and steady, on each car.
-			local spot = box(wall, "WallSpot", Vector3.new(1.4, 1.4, 1.4), x, T + 12.8, Wl.z1 - 1.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-45), 0, 0))
+			local spot = box(wall, "WallSpot", Vector3.new(1.4, 1.4, 1.4), x, T + 13.8, Wl.z1 - 1.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-45), 0, 0))
 			local beam = Instance.new("SpotLight")
 			beam.Face = Enum.NormalId.Front
 			beam.Angle = 70
-			beam.Range = 19
+			beam.Range = 20
 			beam.Brightness = 1.1
 			beam.Color = Color3.fromHex("#fff4dc")
 			beam.Shadows = false
@@ -590,13 +590,13 @@ function Sparkplug.build(parent: Instance): Model
 		-- The name board, high enough to leave the counter's window and the cars' cards clear below it.
 		for _, side in { -1, 1 } do
 			local px = cx + side * (w / 2 - 1)
-			box(wall, "WallPost", Vector3.new(1.4, 17.4, 1.4), px, T + 8.7, Wl.z1 - 0.6, NAVY, { Material = M.Metal, CastShadow = true })
-			box(wall, "WallPostCap", Vector3.new(2, 0.6, 2), px, T + 17.7, Wl.z1 - 0.6, GOLD, { Material = M.Metal })
+			box(wall, "WallPost", Vector3.new(1.4, 18.4, 1.4), px, T + 9.2, Wl.z1 - 0.6, NAVY, { Material = M.Metal, CastShadow = true })
+			box(wall, "WallPostCap", Vector3.new(2, 0.6, 2), px, T + 18.7, Wl.z1 - 0.6, GOLD, { Material = M.Metal })
 		end
-		box(wall, "WallBoardFrame", Vector3.new(w - 6.6, 4, 0.6), cx, T + 15.8, Wl.z1 - 0.4, GOLD, { Material = M.Metal })
-		local board = box(wall, "WallBoard", Vector3.new(w - 8, 3.2, 0.6), cx, T + 15.8, Wl.z1 - 0.8, NAVY)
+		box(wall, "WallBoardFrame", Vector3.new(w - 6.6, 4, 0.6), cx, T + 16.8, Wl.z1 - 0.4, GOLD, { Material = M.Metal })
+		local board = box(wall, "WallBoard", Vector3.new(w - 8, 3.2, 0.6), cx, T + 16.8, Wl.z1 - 0.8, NAVY)
 		words(board, "BUILD WALL", WHITE, IRON)
-		box(wall, "WallBar", Vector3.new(w - 2, 0.8, 0.9), cx, T + 13.8, Wl.z1 - 0.7, NAVY, { Material = M.Metal })
+		box(wall, "WallBar", Vector3.new(w - 2, 0.8, 0.9), cx, T + 14.8, Wl.z1 - 0.7, NAVY, { Material = M.Metal })
 	end
 
 	-- ── The Build of the Week podium ──
@@ -612,18 +612,18 @@ function Sparkplug.build(parent: Instance): Model
 		-- Its sign behind, on two posts: a gold star and the words.
 		local sz = P.z + P.d / 2 + 2
 		for _, side in { -1, 1 } do
-			box(pod, "PodiumPost", Vector3.new(1.2, 21, 1.2), P.x + side * 9, T + 10.5, sz, NAVY, { Material = M.Metal, CastShadow = true })
-			box(pod, "PodiumPostCap", Vector3.new(1.8, 0.6, 1.8), P.x + side * 9, T + 21.3, sz, GOLD, { Material = M.Metal })
+			box(pod, "PodiumPost", Vector3.new(1.2, 22.4, 1.2), P.x + side * 9, T + 11.2, sz, NAVY, { Material = M.Metal, CastShadow = true })
+			box(pod, "PodiumPostCap", Vector3.new(1.8, 0.6, 1.8), P.x + side * 9, T + 22.7, sz, GOLD, { Material = M.Metal })
 		end
-		box(pod, "PodiumBoardFrame", Vector3.new(18.4, 5.6, 0.6), P.x, T + 18, sz + 0.2, GOLD, { Material = M.Metal })
-		local board = box(pod, "PodiumBoard", Vector3.new(17, 4.4, 0.6), P.x, T + 18, sz - 0.2, NAVY)
+		box(pod, "PodiumBoardFrame", Vector3.new(18.4, 5.6, 0.6), P.x, T + 19.4, sz + 0.2, GOLD, { Material = M.Metal })
+		local board = box(pod, "PodiumBoard", Vector3.new(17, 4.4, 0.6), P.x, T + 19.4, sz - 0.2, NAVY)
 		words(board, "BUILD OF\nTHE WEEK", GOLD, IRON)
 		for _, side in { -1, 1 } do
-			local lamp = box(pod, "PodiumSpot", Vector3.new(1.2, 1.2, 1.2), P.x + side * 7, T + 15.2, sz - 0.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-35), 0, 0))
+			local lamp = box(pod, "PodiumSpot", Vector3.new(1.2, 1.2, 1.2), P.x + side * 7, T + 16.6, sz - 0.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-35), 0, 0))
 			local beam = Instance.new("SpotLight")
 			beam.Face = Enum.NormalId.Front
 			beam.Angle = 60
-			beam.Range = 16
+			beam.Range = 19
 			beam.Brightness = 1
 			beam.Color = Color3.fromHex("#fff0c8")
 			beam.Shadows = false

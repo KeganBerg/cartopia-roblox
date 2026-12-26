@@ -129,17 +129,20 @@ local function card(anchor: BasePart): (BillboardGui, TextLabel, TextLabel, Text
 		t.TextScaled = true
 		t.FontFace = font
 		t.TextColor3 = color
-		t.TextStrokeColor3 = Color3.fromHex("#14213d")
-		t.TextStrokeTransparency = 0
+		-- (A thick navy outline, so the white lines read against snow too.)
+		local edge = Instance.new("UIStroke")
+		edge.Color = Color3.fromHex("#14213d")
+		edge.Thickness = 2.5
+		edge.Parent = t
 		t.Position = UDim2.new(0, 0, y, 0)
 		t.Size = UDim2.new(1, 0, h, 0)
 		t.Parent = gui
 		return t
 	end
-	local big = line("Name", 0, 0.42, Font.new("rbxasset://fonts/families/LuckiestGuy.json"), Color3.fromHex("#ffd23f"))
+	local big = line("Name", 0, 0.37, Font.new("rbxasset://fonts/families/LuckiestGuy.json"), Color3.fromHex("#ffd23f"))
 	local bold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-	local small = line("By", 0.43, 0.28, bold, Color3.new(1, 1, 1))
-	local votes = line("Votes", 0.72, 0.28, bold, Color3.new(1, 1, 1))
+	local small = line("By", 0.37, 0.32, bold, Color3.new(1, 1, 1))
+	local votes = line("Votes", 0.69, 0.31, bold, Color3.new(1, 1, 1))
 	return gui, big, small, votes
 end
 
