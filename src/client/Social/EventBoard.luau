@@ -71,7 +71,7 @@ function EventBoard.draw(list: Instance, kit: any, period: string, order: number
 			table.insert(rows, { id = me.UserId, name = me.DisplayName, value = board.mine or 0, trophy = info.trophy, title = info.title, outside = true })
 		end
 		if #rows <= 1 and (board.mine or 0) <= 0 then
-			kit.note(list, order + 1, "Nobody has scored yet. Open 🏆 Events and be the first!")
+			kit.note(list, order + 1, "Nobody has scored yet. Open 🔥 Events and be the first!")
 		end
 		for i, r in rows do
 			local mine = r.id == me.UserId
