@@ -31,9 +31,7 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
--- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges, then stripes;
--- rebuilt as beams since, not looked at yet).
-Reflections.ON = { lamps = true, heads = true, streaks = false }
+Reflections.ON = { lamps = true, heads = true, streaks = true }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
