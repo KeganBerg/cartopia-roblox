@@ -130,7 +130,10 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 			if burstAt == face then
 				burstAt = pic
 			end
-			Ui.text({ Text = name, TextSize = Ui.fitSize(name, 18, slot - 12, 11), TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y + 84), Size = UDim2.fromOffset(slot - 8, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+			-- (Both names in the title face, at a size the longest of them fits.)
+			local label = Ui.text({ Text = name, TextSize = 18, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y + 84), Size = UDim2.fromOffset(slot - 8, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+			label:SetAttribute("TitleFace", true)
+			Ui.setTextSize(label, Ui.fitSize("Inferno town theme", 18, slot - 12, 11, Ui.TITLE_ENUM))
 		end
 		y += 112
 	elseif not def then
