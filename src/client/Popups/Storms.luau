@@ -302,9 +302,9 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 			Ui.text({ Text = t.text, TextSize = size, Position = UDim2.fromOffset(6, 50), Size = UDim2.new(1, -12, 0, 30), Stroke = 2.5, ZIndex = 47, Parent = tile })
 		end
 	end
-	local touch = Rules.storm(storm.i + 1).touch
 	local function nextText(): string
-		return `Next tornado in {Rules.clock(math.max(0, touch - workspace:GetServerTimeNow()))}`
+		local t = workspace:GetServerTimeNow()
+		return `Next tornado in {Rules.clock(math.max(0, Rules.at(t).next - t))}`
 	end
 	local nextLine = Ui.text({ Text = nextText(), TextSize = 22, Position = UDim2.new(0, 20, 1, -108), Size = UDim2.new(1, -40, 0, 30), Stroke = 2, ZIndex = 46, Parent = face })
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 48), ZIndex = 47, Parent = face }, "OK", "green", close, 24)
