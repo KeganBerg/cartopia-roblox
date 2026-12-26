@@ -14,13 +14,13 @@ local Trim = require(Models:WaitForChild("Trim"))
 local Skins = require(Models:WaitForChild("Skins"))
 local CityTint = require(ReplicatedStorage.Shared:WaitForChild("CityTint"))
 
+local ModelShelf = require(script.Parent.ModelShelf)
+
 local Thumb = {}
 
 -- Whether there's a picture of that model (the landmarks only once the model build has them).
 function Thumb.has(kind: "Cars" | "Buildings", id: string): boolean
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	return folder ~= nil and folder:FindFirstChild(id) ~= nil
+	return ModelShelf.find(kind, id) ~= nil
 end
 
 -- Puts a copy of the library's model in the picture and points its camera at it.
@@ -53,6 +53,7 @@ local function fillLater(vp: ViewportFrame, kind: string, id: string, paint: Col
 	task.spawn(function()
 		local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
 		local folder = lib and lib:WaitForChild(kind, 60)
+		ModelShelf.want(kind, id)
 		local src = folder and folder:WaitForChild(id, 600)
 		if not src or not vp.Parent or vp:FindFirstChildOfClass("Model") then
 			return
@@ -174,9 +175,7 @@ function Thumb.new(kind: "Cars" | "Buildings", id: string, size: UDim2, paint: C
 	vp.Ambient = Color3.fromRGB(170, 175, 185)
 	vp.LightColor = Color3.new(1, 1, 1)
 	vp.LightDirection = Vector3.new(-1, -2, -1.2)
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	if not src then
 		fillLater(vp, kind, id, paint, theme, ready)
 		return vp
@@ -202,8 +201,7 @@ end
 
 -- Puts a whole look on a car model from the library: paint job, custom paint, trim, hat, mods and skins.
 function Thumb.dress(m: Model, id: string, job: Paint.Job, hat: any?, mods: { string }?, panels: any?, trim: any?, skin: string?, modSkin: any?)
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local stripes = lib and lib:FindFirstChild("Stripes") and (lib :: any).Stripes:FindFirstChild(id)
+	local stripes = ModelShelf.find("Stripes", id)
 	Paint.apply(m, job, stripes)
 	Panels.apply(m, id, panels, job.finish, Builder.build)
 	Trim.apply(m, id, trim, job.color)
@@ -215,8 +213,7 @@ end
 -- A copy of a car from the library in a whole look (Thumb.dress), for a 3D scene; nil when the
 -- library doesn't have that car.
 function Thumb.carModel(id: string, job: Paint.Job, hat: any?, mods: { string }?, skin: string?, modSkin: any?): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local src = lib and (lib :: any).Cars:FindFirstChild(id)
+	local src = ModelShelf.find("Cars", id)
 	if not src then
 		return nil
 	end

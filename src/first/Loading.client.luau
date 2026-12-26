@@ -44,6 +44,9 @@ local screen = LoadingScreen.new(playerGui, {
 	end,
 })
 ReplicatedFirst:RemoveDefaultLoadingScreen()
+-- Set true once the player's town is drawn: what's round the towns is built then, still behind
+-- this screen (client/init.client's LATE list).
+workspace:SetAttribute("TownDrawn", false)
 -- The server finds hundreds of them, often several a frame: the screen catches up once a frame.
 local refreshing = false
 workspace.AttributeChanged:Connect(function(name)
@@ -129,7 +132,15 @@ local function stepDone(name: string)
 	stepSecs[key] = (stepSecs[key] or 0) + os.clock() - stepAt
 	stepAt = os.clock()
 end
+-- The bar eases on towards creepTo within each step, so it never sits still while one takes its
+-- time (it stood at 5% for five seconds and more on a new server); each step's own progress moves
+-- it on as before.
+local creepTo = 0.2
 local spin = RunService.RenderStepped:Connect(function(dt)
+	local at = screen.progress
+	if at < creepTo then
+		screen:set(screen.text, at + (creepTo - at) * (1 - math.exp(-0.25 * dt)))
+	end
 	screen:step(dt)
 end)
 
@@ -144,6 +155,29 @@ local function waitFor(check: () -> boolean)
 	end
 end
 
+-- The town's parts are asked for as soon as it stands, while the rest of the place is still coming
+-- in: step 4 used to be the first to ask.
+task.spawn(function()
+	while player:GetAttribute("TownReady") ~= true do
+		if player:GetAttribute("NeedsPlot") == true or timeLeft() <= 0 then
+			return
+		end
+		task.wait(0.05)
+	end
+	local towns = workspace:WaitForChild("Towns", 10)
+	local from = os.clock()
+	while towns and os.clock() - from < 10 do
+		for _, f in towns:GetChildren() do
+			local origin = f:GetAttribute("Origin")
+			if f:GetAttribute("Owner") == player.UserId and typeof(origin) == "Vector3" then
+				pcall(player.RequestStreamAroundAsync, player, origin, 10)
+				return
+			end
+		end
+		task.wait(0.05)
+	end
+end)
+
 -- 1. The place.
 screen:set(LABEL, 0.02)
 if not game:IsLoaded() then
@@ -152,6 +186,7 @@ end
 
 stepDone("place")
 -- 2. The 3D shapes, which the server loads once when it starts.
+creepTo = 0.42
 screen:set(LABEL, 0.05)
 waitFor(function()
 	local total = workspace:GetAttribute("ShapesTotal") :: number?
@@ -167,6 +202,7 @@ end)
 stepDone("shapes")
 -- 3. The player's town. No time limit here: lifting the cover before the server has loaded their
 -- save would drop them into an empty town. (The server only sets TownReady once it's loaded.)
+creepTo = 0.5
 screen:set(LABEL, 0.45)
 local waited = os.clock()
 while player:GetAttribute("NeedsPlot") ~= true and player:GetAttribute("TownReady") ~= true do
@@ -236,7 +272,98 @@ local function inViewSince(since: number, keep: number): number
 	recent = kept
 	return n
 end
+-- Arrived isn't drawn. Roblox's automatic graphics level falls while a join's frames are long, and
+-- the lowest ones draw only 500 or 800 studs out, short of a town seen from above: with every part
+-- and mesh in, the cover lifted on bare ground, and the town came a few seconds later as the level
+-- climbed back, about one step every 2.5 s of even frames (Studio 2026-12-26). The level can't be
+-- read, but the triangles drawn show it. drawn() is true once the town's near half is drawn and
+-- its far half too: the triangles have jumped, or frames have been even for long enough that the
+-- level has nothing left to climb for this view.
+local DRAWN_STEP = 3.6 -- seconds of even frames that bring the far half
+local DRAWN_LONG = 0.05 -- a frame longer than this, and than twice the usual, starts that again
+local DRAWN_JUMP = 1.6 -- the triangles growing this much within half a second: the far half's in
+local DRAWN_MAX = 7 -- seconds step 6 may wait for it: a weak device may stay at a low level
+local WORLD_WAIT = 2.5 -- seconds into step 6 the rest of the world waits for the town to be drawn
+local WORLD_MIN = 1.5 -- seconds it has to build before the cover can lift
+local DRAWN_PART = 6 -- triangles for each of the town's parts in view that say it's drawn at all
+local drawnFrom: number? = nil -- since when the near half has been drawn
+local fullAt: number? = nil -- the triangles once the far half came
+local seenTris: { { t: number, n: number } } = {}
+local longAt = os.clock()
+local usual = 1 / 60
+local frameConn = RunService.Heartbeat:Connect(function(dt: number)
+	if dt > DRAWN_LONG and dt > usual * 2 then
+		longAt = os.clock()
+	end
+	usual += (math.min(dt, 0.2) - usual) * 0.05
+end)
+local townParts, townPartsAt = 0, 0
+local function drawn(): boolean
+	local ok, tris = pcall(function(): number
+		return game:GetService("Stats").SceneTriangleCount
+	end)
+	if not ok or type(tris) ~= "number" then
+		tris = math.huge
+	end
+	-- (A level the player picked themselves doesn't move: the town's drawn as soon as it's here.)
+	local okQ, picked = pcall(function(): boolean
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel ~= Enum.SavedQualitySetting.Automatic
+	end)
+	local now = os.clock()
+	if now - townPartsAt > 1 then
+		townPartsAt = now
+		townParts = 0
+		local f = myTown()
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") and d.LocalTransparencyModifier < 1 and inView(d) then
+					townParts += 1
+				end
+			end
+		end
+	end
+	if townParts == 0 or tris < townParts * DRAWN_PART then
+		drawnFrom, fullAt = nil, nil
+		table.clear(seenTris)
+		return false
+	end
+	local from = drawnFrom or now
+	drawnFrom = from
+	while seenTris[1] and now - seenTris[1].t > 0.5 do
+		table.remove(seenTris, 1)
+	end
+	-- (Not in its first moments, while the near half itself is still coming in.)
+	if now - from > 0.7 and seenTris[1] and tris >= seenTris[1].n * DRAWN_JUMP then
+		fullAt = tris
+	elseif fullAt and tris < fullAt * 0.7 then
+		fullAt = nil -- (The level fell again.)
+	end
+	table.insert(seenTris, { t = now, n = tris })
+	if (okQ and picked) or tris == math.huge then
+		return now - from > 0.5
+	end
+	return fullAt ~= nil or now - math.max(from, longAt) >= DRAWN_STEP
+end
+-- (Watched from here, behind the downloads, so a town drawn early costs no wait at the end.)
+local watching = true
+local worldAt: number? = nil -- when the rest of the world was told to build
+local function buildWorld()
+	if not worldAt then
+		worldAt = os.clock()
+		print(string.format("[Cartopia] Town drawn at %.1fs (%d parts in view, %s)", os.clock() - scriptAt, townParts, if fullAt then `{fullAt} triangles` elseif drawnFrom then "steady" else "gave up waiting"))
+		workspace:SetAttribute("TownDrawn", true)
+	end
+end
+task.spawn(function()
+	while watching do
+		if drawn() then
+			buildWorld()
+		end
+		task.wait(0.2)
+	end
+end)
 -- 4. Its parts streamed in round its middle, and the countryside round it.
+creepTo = 0.58
 screen:set(LABEL, 0.5)
 local town = myTown()
 -- (Picking: round the plot the picker opens on, once it has picked one, else the hub.)
@@ -299,6 +426,7 @@ local seenIds: { [string]: boolean } = {}
 local list: { Instance } = {}
 local idCount = contentOf(myTown(), seenIds, list) + contentOf(workspace:FindFirstChild("Countryside"), seenIds, list) + contentOf(playerGui, seenIds, list)
 local total, done = #list, 0
+creepTo = 0.95
 screen:set(LABEL, 0.6)
 if total > 0 then
 	-- In a few batches at once, so one slow download doesn't hold up the rest.
@@ -334,15 +462,28 @@ stepDone("downloads")
 local settleAt = os.clock()
 waitFor(function()
 	local now = os.clock()
+	-- (A device that isn't getting the whole town drawn, or a new player looking over the plots:
+	-- the world's built all the same.)
+	if picking or now - settleAt > WORLD_WAIT then
+		buildWorld()
+	end
 	if now - settleAt > SETTLE_MAX then
-		return true
+		return picking or drawn() or now - settleAt > DRAWN_MAX
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
+	-- (And everything's started that waits for the town, and has had a moment to build.)
 	return now - settleAt >= SETTLE_WINDOW
+		and worldAt ~= nil
+		and now - worldAt >= WORLD_MIN
+		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
+		and (picking or drawn())
 end)
+buildWorld()
+watching = false
+frameConn:Disconnect()
 addConn:Disconnect()
 recent = {}
 stepDone("view")
