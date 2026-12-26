@@ -1905,12 +1905,19 @@ local function joinPlayer(player: Player)
 	if homes then
 		pcall(homes.opened, homes, player)
 	end
-	-- They pick a plot first (the claim screen, Popups/Claim); the loading screen lifts for it
-	-- straight away, without waiting for the server's 3D shapes: the plot map has none, and they
-	-- keep loading while the player picks (claim waits for any still missing).
-	note(string.format("plot picker %.1fs", os.clock() - joinAt))
+	-- A new player picks a plot first (the claim screen, Popups/Claim); the loading screen lifts
+	-- for it straight away, without waiting for the server's 3D shapes: the plot map has none, and
+	-- they keep loading while the player picks (claim waits for any still missing). A returning
+	-- player's plot is picked for them (server/AutoPlot), so the loading screen lifts straight into
+	-- their town, loaded once; if that fails they get the picker as before.
 	joinClock[player] = joinAt
-	player:SetAttribute("NeedsPlot", true)
+	if newPlayer or not (require(script.AutoPlot) :: any).place(player) then
+		note(string.format("plot picker %.1fs", os.clock() - joinAt))
+		if not player.Parent then
+			return
+		end
+		player:SetAttribute("NeedsPlot", true)
+	end
 	spawnAt(player)
 	player.CharacterAdded:Connect(function()
 		task.wait()
@@ -3009,6 +3016,8 @@ local function claim(player: Player, want: any): (number?, string?)
 	player:SetAttribute("TownReady", true)
 	return i, nil
 end
+-- Returning players' plots are claimed for them as they join (server/AutoPlot).
+;(require(script.AutoPlot) :: any).claim = claim
 
 -- Every half second: whose plot each player is on.
 task.spawn(function()
