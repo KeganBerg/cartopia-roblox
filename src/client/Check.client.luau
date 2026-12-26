@@ -144,7 +144,7 @@ function steps.run() -- takes the prize and runs the whole way out
 		local d = (C(a, b, c) - root().Position) * Vector3.new(1, 0, 1)
 		chase = if d.Magnitude > 0.1 then d.Unit else chase
 		hum:Move(chase, false)
-		for i, g in City.GAPS do local lead = g.s - g.len / 2 - s if lead < 2 and lead > -1.5 then hum.Jump = true jumps[i] = true end end
+		for i, g in City.GAPS do local lead = g.s - s if lead < 1.6 and lead > -1 then hum.Jump = true jumps[i] = true end end
 		if math.floor(s / 100) ~= math.floor(((steps :: any).last or 0) / 100) then say("run", math.floor(s), "t", math.floor(os.clock() - t0), "y", math.floor(y)) end
 		;(steps :: any).last = s
 		Run.RenderStepped:Wait()
