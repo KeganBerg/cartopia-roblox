@@ -1394,7 +1394,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			local a1 = -hw + (k + 1) * W / boards - 6
 			local b = slab(m, "RoofBoard", a0, a1, -0.2, 0, roofY - 3, roofY + 1.6, NAVY, { CanCollide = false }) :: BasePart
 			local word = if k % 2 == 0 then "HUB CIRCUIT" else SPONSORS[(si * 3 + k) % #SPONSORS + 1]
-			sign(b, Enum.NormalId.Back, word, Vector2.new(math.floor((a1 - a0) * 12), 55), GOLD, true, nil, BLACK, if word == "HUB CIRCUIT" then GOLD_LOOK else brand(word, GOLD))
+			sign(b, Enum.NormalId.Front, word, Vector2.new(math.floor((a1 - a0) * 12), 55), GOLD, true, nil, BLACK, if word == "HUB CIRCUIT" then GOLD_LOOK else brand(word, GOLD))
 			-- (Gold trim along its top and foot.)
 			slab(m, "RoofBoardTrim", a0 - 0.3, a1 + 0.3, -0.5, 0, roofY - 3.35, roofY - 3, GOLD, { Material = M.Metal, CanCollide = false })
 			slab(m, "RoofBoardTrim", a0 - 0.3, a1 + 0.3, -0.5, 0, roofY + 1.6, roofY + 1.95, GOLD, { Material = M.Metal, CanCollide = false })

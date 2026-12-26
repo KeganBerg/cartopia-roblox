@@ -269,6 +269,10 @@ require(script.StuntPark).start()
 step("StuntPark")
 require(script.DriftFx).start()
 step("DriftFx")
+-- Heat haze: shimmer over hot desert/island roads by day, behind the exhaust, and over fires and lava
+-- (client/HeatHaze).
+require(script.HeatHaze).start()
+step("HeatHaze")
 require(script.DustFx).start()
 step("DustFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.

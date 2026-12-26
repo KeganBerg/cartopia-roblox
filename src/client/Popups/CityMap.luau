@@ -603,9 +603,21 @@ function CityMapUi.start(ctx: any)
 		local keys = right and right:FindFirstChild("Keys")
 		return right ~= nil and keys ~= nil and (right :: GuiObject).Visible and (keys :: GuiObject).Visible and keys:GetAttribute("DriveHidden") ~= true
 	end
+	-- How much lower the keys row ends than at its laptop size: a phone draws it bigger and a little
+	-- lower (Hud's KeysFit), and the map sat over the bottoms of its tiles (phone play-through
+	-- 2026-12-26).
+	local function keysGrown(): number
+		local right = root:FindFirstChild("Right")
+		local keys = right and right:FindFirstChild("Keys") :: GuiObject?
+		local fit = keys and keys:FindFirstChild("KeysFit") :: UIScale?
+		if not keys or not fit then
+			return 0
+		end
+		return math.max(0, math.ceil(keys.Position.Y.Offset - 48 + Ui.HUD_TILE * (fit.Scale - 1)))
+	end
 	local function place()
 		local rh = root.Size.Y.Offset
-		local top = if keysUp() then CityMapUi.TOP_KEYS else CityMapUi.TOP
+		local top = if keysUp() then CityMapUi.TOP_KEYS + keysGrown() else CityMapUi.TOP
 		local colTop = if ctx.columnTop then ctx.columnTop() else 0
 		local clear = rh - colTop > top + size + 4 + 12
 		local right = if clear then CityMapUi.EDGE else (ctx.columnLeft or 82) + 12

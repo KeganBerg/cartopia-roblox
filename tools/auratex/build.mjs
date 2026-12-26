@@ -498,6 +498,30 @@ const stormRain = () => {
 // The glow round a stroke of lightning: bright down the middle, all along it.
 const stormGlow = () => downBeam(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42)) * (1 - smooth(0.8, 1, Math.abs(y)))])
 
+// ── Heat haze (client/HeatHaze) ───────────────────────────────────────────────────────────────
+// The mirage low over a hot road: long thin slivers of bright sky that run together, soft above and
+// below (x runs along the beam and tiles; y across it), so stacked bands read as one shimmering pool.
+const hazeRoad = () => {
+  const long = tileFbm(1400, 5, 4, 3), fine = tileFbm(1460, 11, 9, 3), pool = tileFbm(1540, 3, 1, 2), sway = tileFbm(1500, 4, 1, 2)
+  return downBeam(512, (x, y) => {
+    const u = (x + 1) / 2, w = y + 0.3 * (sway(u, 0.25) - 0.5), v = (w + 1) / 2
+    const s = smooth(0.32, 0.72, 0.65 * long(u, v) + 0.35 * fine(u, v))
+    // (Pools with gaps between them, pinching out at their ends: never one ruled line across.)
+    const p = smooth(0.3, 0.66, pool(u, 0.5)), wide = 0.4 + 0.5 * p
+    return [1, 1, 1, (0.25 + 0.75 * s) * p * (1 - smooth(0.05, wide, Math.abs(w))) * (1 - smooth(0.75, 1, Math.abs(y)))]
+  })
+}
+// A breath of rising hot air: a few soft wavering strands, gone well before the picture's edge.
+const hazeAir = () => {
+  const strand = fbmOf(noise2(1600)), warp = fbmOf(noise2(1660))
+  return dithered(256, (x, y) => {
+    const wx = x + 0.34 * (warp(y * 2.1 + 9, x * 0.8 + 3, 3) - 0.5)
+    const s = smooth(0.34, 0.82, strand(wx * 9 + 20, y * 1.3 + 20 + wx * 0.6, 2)) * (0.55 + 0.45 * strand(x * 3 + 5, y * 3 + 5, 2))
+    const d = Math.hypot(x * 1.15, y)
+    return [1, 1, 1, (0.12 + 0.88 * s) * (1 - smooth(0.05, 0.92, d))]
+  })
+}
+
 // A puff of storm cloud for particles: lumpy and thin, thickest in the middle, its edge melting right
 // away (smokehaze has a lit rim, which reads as bubbles when they're this big).
 const stormPuff = () => {
@@ -600,6 +624,8 @@ const TEXTURES = [
   { key: 'glow', make: glow },
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
+  { key: 'hazeroad', make: hazeRoad },
+  { key: 'hazeair', make: hazeAir },
   { key: 'stormfunnel', make: stormFunnel },
   { key: 'stormswirl', make: stormSwirl },
   { key: 'stormcloud', make: stormCloud },

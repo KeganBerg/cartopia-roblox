@@ -440,7 +440,7 @@ local function lavaPieces(): Out
 	local r = V.crater * 0.5
 	local y = Island.natural(V.x + r, V.z) + 0.4
 	-- The molten lake, a brighter heart, dark crust plates floating on it.
-	Kit.box(out, "LavaLake", "Cylinder", 0, y, 0, 0.6, r * 2, r * 2, "#ff5a1f", "Neon", { lod = "both", rz = HALF_PI, lamp = "#ff7a2f" })
+	Kit.box(out, "LavaLake", "Cylinder", 0, y, 0, 0.6, r * 2, r * 2, "#ff5a1f", "Neon", { lod = "both", rz = HALF_PI, lamp = "#ff7a2f", heat = true })
 	Kit.box(out, "LavaHeart", "Cylinder", 0, y + 0.35, 0, 0.3, r * 0.9, r * 0.9, "#ffb03a", "Neon", { lod = "near", rz = HALF_PI })
 	for i = 0, 13 do
 		local a = i * 2.39996

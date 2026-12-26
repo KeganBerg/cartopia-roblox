@@ -75,6 +75,7 @@ local buttonOn = false
 local spaceHeld = false
 local driftOn = false
 local driftHinted = false
+local roadHints = false -- the way round the world still to be said (their first drive was a race)
 local hint: (string, number?) -> () = function() end
 -- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE), and
 -- a townsfolk car's paint (its parked copy has none of its own to send back on getting in again).
@@ -1247,6 +1248,14 @@ local function makeButtons()
 				return GuiService:GetGuiInset()
 			end)
 			local barH = if ok and typeof(inset) == "Vector2" then inset.Y else 0
+			-- (Measured against the HUD's own screen when it's up: the inset Roblox reports isn't
+			-- always how far apart the two screens sit, and the row's top was cut off by the screen's
+			-- edge; phone play-through 2026-12-26.)
+			local root = hudRoot()
+			local hudGui = root and root.Parent
+			if hudGui and hudGui:IsA("ScreenGui") and hudGui.AbsoluteSize.Y > 1 then
+				barH = gui.AbsolutePosition.Y - hudGui.AbsolutePosition.Y
+			end
 			-- Edges on the HUD's own corner line (10 HUD units in from the top and right, as the
 			-- coin pills and the minimap under it).
 			local edge = math.floor(CORNER_EDGE * s + 0.5)
@@ -1372,10 +1381,11 @@ function GetIn.start()
 			local pad = UserInputService.GamepadEnabled and not touch and not UserInputService.KeyboardEnabled
 			local drift = if touch then "💨 Hold DRIFT to slide round corners" elseif pad then "💨 Hold R1 to drift" else "💨 Hold SPACE to drift"
 			local lines = { { drift, 2.2 } }
-			if Prefs.loaded and not Prefs.seen("first-drive") then
+			if roadHints or (Prefs.loaded and not Prefs.seen("first-drive")) then
+				roadHints = false
 				Prefs.seeTip("first-drive")
 				lines = {
-					{ if touch then "🕹️ Move the stick to drive   hold BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
+					{ if touch then "🕹️ Stick to drive, BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
 					{ drift, 3.5 },
 					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
 					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
@@ -1396,6 +1406,14 @@ function GetIn.start()
 			end
 			task.spawn(function()
 				task.wait(1.5)
+				-- (On a race's grid: how to drive, not where to go. "Follow the road signs" came up
+				-- in the middle of a new player's first race, phone play-through 2026-12-26. The
+				-- way round the world is said on their first drive out of a race.)
+				if #lines > 2 and RaceLock.active() then
+					lines = { lines[1], lines[2] }
+					driftHinted = false
+					roadHints = true
+				end
 				for _, line in lines do
 					if not driving() then
 						return
