@@ -184,6 +184,10 @@ function GroundFog.step(now: number, t: number, dt: number)
 		elseif DayNight.tropic then
 			want *= 0.6
 		end
+		if bare then
+			-- None by day: the road mirage stands there then (client/HeatHaze), and haze would hide it.
+			want *= math.max(night, dusk)
+		end
 	end
 	-- (A scene with its own light takes over at once; the rest glides.)
 	fog = if away then 0 else ease(fog, want, dt, 3)
