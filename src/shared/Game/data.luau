@@ -2948,6 +2948,22 @@ ____exports.CARS = {
         colors = {"#5fb8e6", "#f4f7fa", "#1c3d5a"}
     },
     {
+        id = "silvercomet",
+        name = "Silver Comet",
+        body = "silvercomet",
+        price = 850000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 157,
+        grip = 129,
+        weight = 20,
+        skill = "smooth",
+        likes = {"library", "cinema", "glasstower"},
+        colors = {"#c9ced6", "#1b2a3a", "#bfe9ff"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",

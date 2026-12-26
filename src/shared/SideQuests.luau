@@ -148,6 +148,26 @@ local IslandQuests = (
 		else (require :: any)("./IslandQuests")
 ) :: any
 
+local Vale = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vale"))
+		else (require :: any)("./Vale")
+) :: any
+local ValePlaces = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValePlaces"))
+		else (require :: any)("./ValePlaces")
+) :: any
+local ValeCaves = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeCaves"))
+		else (require :: any)("./ValeCaves")
+) :: any
+local ValeWing = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeWing"))
+		else (require :: any)("./ValeWing")
+) :: any
 local IslandTemple = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandTemple"))
@@ -1655,6 +1675,31 @@ local function build(): { Quest }
 			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
 		})
 	end
+	-- Secret: the Comet Vault under Hollowmere Lodge (shared/Vale, ValePlaces, ValeCaves; server/Vale,
+	-- client/Vale). Old Bertil at the front desk, five ski pins round the mountain, the lobby's
+	-- altitude clock, the shut ballroom's piano, the crevasses, and the Silver Comet's minute out of
+	-- the glacier. Kegan's approved prize (2026-12-26).
+	do
+		local V, P, C, W = Vale, ValePlaces, ValeCaves, ValeWing
+		local d, k, p, l, e, o = P.DESK, P.CLOCK, W.PIANO_PROMPT, C.LEVER, C.CREV_IN, P.SNOUT_OUT
+		table.insert(quests, {
+			id = V.QUEST,
+			name = "The Comet Vault",
+			secret = true,
+			steps = {
+				{ x = d.x, y = d.y, z = d.z, band = { d.y - 5, d.y + 8 }, reach = 11, text = "Old Bertil: \"Mr. Vale's clock wants his five pins back. Under the lake at night, past Steamvale's steam, out on the Old Line, twelve gold flags down Devil's Drop, and the end of the summit's windy ridge.\"" },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 6, k.y + 8 }, reach = 14, needs = V.PINS_KEY, hidden = true, text = "All five pins! Each has its height stamped on it. Set them in the lobby's altitude clock the way you'd climb: lowest first." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 6, k.y + 8 }, reach = 14, needs = V.CLOCK_KEY, hidden = true, text = "The east wing is open! Vale's piano waits in the ballroom. Six old posters in the village each hold a year and a note: play them oldest first." },
+				{ x = p.x, y = p.y, z = p.z, band = { p.y - 6, p.y + 8 }, reach = 10, needs = V.SONG_KEY, hidden = true, text = "Vale's own song! The cellar door by the bandstand swings open. An old service lift goes down from there, into the glacier." },
+				{ x = e.x, y = e.y, z = e.z, band = { e.y - 5, e.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The crevasses, deep in the ice. Vale came this way in 1931: his lanterns and his journal lead on." },
+				{ x = l.x, y = l.y, z = l.z, band = { l.y - 6, l.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The Silver Comet, frozen since 1931! Pull the ice gate's lever, then drive it up the tunnel. You have one minute." },
+				{ x = o.x, y = o.y, z = o.z, band = { o.y - 6, o.y + 14 }, reach = 40, needs = V.OUT_KEY, hidden = true, text = "Out of the glacier! The Silver Comet, Vale's fortune and the Frost Halo are yours, Keeper of the Peak!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = V.TITLE,
+			prize = { car = "silvercomet", aura = "frosthalo", coins = 450000, gems = 4500 },
+		})
+	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
 	-- Mansion). Mortimer at the chained gates, the bent bar by the graveyard, Little Rose's grave,
 	-- the crypt's candles, the front door at midnight, then the house's nine rooms in order, the
@@ -1779,6 +1824,8 @@ SideQuests.LOOKS = {
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
+	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
+	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).

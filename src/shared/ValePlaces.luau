@@ -396,6 +396,14 @@ end
 ValePlaces.SNOUT = frameAt(-604, 10992, 0, 1, Snow.PADS.lodge.y + 0.1)
 ValePlaces.SNOUT_OUT = world(ValePlaces.SNOUT, 0, 0, -16) -- the Comet lands here, facing away
 ValePlaces.SNOUT_YAW = ValePlaces.SNOUT.yaw + math.pi
+-- The ice that's fallen across it: client/Vale draws it until the Comet's come out.
+function ValePlaces.snoutFalls(): { Piece }
+	local out: Out = {}
+	for k, q in { { -7, 2.2, 6, 6 }, { 0, 2.8, 7.4, 6.8 }, { 7, 2, 5.6, 5.4 }, { -3.6, 7, 8.4, 5 }, { 4, 7.4, 8, 5.2 }, { 0.4, 11, 9, 4 } } do
+		box(out, "SnoutFall", "Block", q[1], q[2], q[3], q[4], q[4] * 0.86, q[4] * 0.9, if k % 2 == 0 then "#c9ecfa" else "#a8dcf4", "Glacier", { lod = "both", rz = (hash(k, 96) - 0.5) * 0.8, ry = hash(k, 97) * 1.2, solid = true })
+	end
+	return out
+end
 local function snout(): { Piece }
 	local out: Out = {}
 	box(out, "SnoutDark", "Block", 0, 8, 11, 24, 18, 1, "#0a1c2c", "SmoothPlastic", { lod = "both", solid = true })
@@ -414,12 +422,32 @@ local function snout(): { Piece }
 		local top = math.sqrt(math.max(0, 1 - (x / 14.5) ^ 2)) * 15.5 - 3.6
 		box(out, "SnoutIcicle", "Wedge", x, top - h / 2, 0.4, 0.8, h, 0.8, ICICLE, "Ice", { lod = "near", rx = math.pi, t = 0.15 })
 	end
-	-- Blocks of ice fallen across it: shut, until the Comet comes out.
-	for k, q in { { -7, 2.2, 6, 6 }, { 0, 2.8, 7.4, 6.8 }, { 7, 2, 5.6, 5.4 }, { -3.6, 7, 8.4, 5 }, { 4, 7.4, 8, 5.2 }, { 0.4, 11, 9, 4 } } do
-		box(out, "SnoutFall", "Block", q[1], q[2], q[3], q[4], q[4] * 0.86, q[4] * 0.9, if k % 2 == 0 then "#c9ecfa" else "#a8dcf4", "Glacier", { lod = "both", rz = (hash(k, 96) - 0.5) * 0.8, ry = hash(k, 97) * 1.2, solid = true })
-	end
 	return out
 end
+
+-- ---- The lodge ------------------------------------------------------------------------------------------
+
+-- Old Bertil behind the front desk, and the altitude clock with its five sockets, in the lobby
+-- (shared/Interiors "lodgelobby", laid out mirrored there: tests/valeplaces checks they agree).
+local LODGE = Places.FRAMES.lodge
+ValePlaces.BERTIL = { x = 0, y = 0, z = 0, yaw = LODGE.yaw }
+do
+	local at = world(LODGE, -18, 0.12, 25)
+	ValePlaces.BERTIL.x, ValePlaces.BERTIL.y, ValePlaces.BERTIL.z = at.x, at.y, at.z
+end
+ValePlaces.DESK = world(LODGE, -18, 3, 19.5)
+ValePlaces.CLOCK = world(LODGE, 3, 5, 27)
+ValePlaces.CLOCK_FRAME = { x = LODGE.x, y = LODGE.y, z = LODGE.z, yaw = LODGE.yaw }
+-- Socket k's middle in the lodge's frame (1 the left one as you face the clock).
+function ValePlaces.socket(k: number): (number, number, number)
+	return 6.4 - (k - 1) * 1.7, 3.9, 28.9
+end
+-- The east wing's doors: where you go in, and where you come back out.
+local EAST = Places.FRAMES.eastwing
+ValePlaces.EAST_FRAME = EAST
+ValePlaces.EAST_DOOR = world(EAST, 0, 4, -1.6)
+ValePlaces.EAST_OUT = world(EAST, 0, 3.2, -6)
+ValePlaces.EAST_OUT_YAW = EAST.yaw
 
 -- ---------------------------------------------------------------------------------------------------------
 

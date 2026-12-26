@@ -210,6 +210,7 @@ ExplorerBook.PAGES = {
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
 	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),
+	secret("cometvault", "The Comet Vault", "☄️", "Skiers say the old clock in Hollowmere Lodge is missing five pins, and one wing is still chained shut"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),

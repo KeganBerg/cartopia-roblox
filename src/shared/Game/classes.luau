@@ -33,6 +33,7 @@ local CLASS_OF_BODY = {
     dunerunner = "offroad",
     dustdevil = "offroad",
     spindrift = "offroad",
+    silvercomet = "super",
     monarch = "super",
     hearse = "muscle",
     hellhound = "super",
