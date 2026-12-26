@@ -172,7 +172,29 @@ end
 -- jagged round its foot and top.
 function Props.block(): Out
 	local out: Out = {}
-	box(out, "CometIce", "Block", 0, 3.7, 0, 29, 7.4, 13, "#cdefff", "Glass", { lod = "both", t = 0.62, solid = true })
+	box(out, "CometIce", "Block", 0, 3.7, 0, 29, 7.4, 13, "#a9dcf6", "Glass", { lod = "both", t = 0.5, solid = true })
+	-- (Rough ice along its edges, or in the vault's light the clear block hardly shows.)
+	local function edge(x: number, y: number, z: number, dx: number, dy: number, dz: number, seed: number)
+		local len = 2 * (dx + dy + dz)
+		local n = math.max(2, math.floor(len / 3))
+		for i = 0, n - 1 do
+			local t = (i + 0.5) / n * 2 - 1
+			local function thick(k: number, along: number): number
+				return if along > 0 then len / n + 0.5 else 0.5 + 0.9 * hash(seed * 31 + i, k)
+			end
+			box(out, "IceEdge", "Block", x + dx * t, y + dy * t, z + dz * t, thick(231, dx), thick(232, dy), thick(233, dz), if hash(seed * 31 + i, 234) < 0.5 then "#e4f5fd" else "#c4e8f8", "Ice", { lod = "near", t = 0.15, rx = 0.3 * (hash(seed + i, 235) - 0.5), ry = 0.24 * (hash(seed + i, 236) - 0.5), rz = 0.24 * (hash(seed + i, 237) - 0.5) })
+		end
+	end
+	for a = -1, 1, 2 do
+		for b = -1, 1, 2 do
+			local seed = a * 2 + b + 5
+			if a > 0 then
+				edge(0, 7.2, b * 6.3, 14, 0, 0, seed)
+				edge(b * 14.2, 7.2, 0, 0, 0, 6, seed + 11)
+			end
+			edge(a * 14.2, 3.6, b * 6.3, 0, 3.5, 0, seed + 23)
+		end
+	end
 	box(out, "CometIceCrown", "Block", -1, 7.6, 0.4, 23, 1.3, 9.6, "#d9f3ff", "Glass", { lod = "near", t = 0.55, ry = 0.05, rz = 0.02 })
 	for i = 0, 27 do
 		local a = i / 28 * math.pi * 2
