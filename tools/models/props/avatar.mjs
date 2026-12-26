@@ -224,8 +224,9 @@ function hair(kind, H) {
       return union(0.005, cap(H, t), locks(H), fringe(H))
     case 'Long': {
       const y0 = H === HUMAN ? -0.055 : -0.15
-      const curtain = both(0.01, chain(0.02, [[H.side * 0.92, H.brow + 0.01, H.c[2] - 0.01], [H.side * 1.05, lerp(H.brow, y0, 0.5), H.c[2] - 0.02], [H.side * 0.95, y0, H.c[2] - 0.022]], [0.018, 0.021, 0.018]))
-      const fall = union(0.02, ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((i) => chain(0.02, [[i * H.side * 0.7, H.brow, back + 0.01], [i * H.side * 0.8, lerp(H.brow, y0, 0.55), back - 0.004], [i * H.side * 0.7, y0 - 0.01, back + 0.004]], [0.024, 0.026, 0.021])))
+      const curtain = both(0.01, chain(0.02, [[H.side * 0.92, H.brow + 0.01, H.c[2] - 0.01], [H.side * 1.05, lerp(H.brow, y0, 0.5), H.c[2] - 0.02], [H.side * 0.95, y0, H.c[2] - 0.022]], [0.016, 0.018, 0.013]))
+      // (Seven locks down the back, close to the neck and each its own, so it isn't one slab.)
+      const fall = union(0.005, ...[-3, -2, -1, 0, 1, 2, 3].map((i) => { const u = i / 3, z = back + 0.012 + 0.016 * u * u; return chain(0.012, [[u * H.side * 0.72, H.brow + 0.012, z], [u * H.side * 0.86, lerp(H.brow, y0, 0.55), z - 0.008 + (i % 2) * 0.003], [u * H.side * 0.74, y0 - 0.012 + Math.abs(i % 2) * 0.012, z + 0.004]], [0.017, 0.0195, 0.011]) }))
       return union(0.007, cap(H, t), curtain, fall, fringe(H, -1))
     }
     case 'Curly': {
@@ -326,8 +327,8 @@ PIECES.bHood = { f: bHoodField(), lo: [-0.11, 0.21, -0.12], hi: [0.11, 0.33, 0.1
 PIECES.bPocket = { f: bPocketField(), lo: [-0.08, 0.07, 0.05], hi: [0.08, 0.16, 0.08], step: 0.002, tris: 100 }
 PIECES.bSkirt = { f: bSkirtField(), lo: [-0.16, -0.12, -0.13], hi: [0.16, 0.1, 0.13], step: 0.0032, tris: 500 }
 for (const kind of ['Short', 'Long', 'Curly', 'Pony', 'Braids', 'Bun', 'Spiky', 'Buzz']) {
-  PIECES[`hHair${kind}`] = { f: hair(kind, HUMAN), ...H1, step: 0.0026, err: 0.0018, tris: kind === 'Buzz' ? 300 : 1000 }
-  PIECES[`bHair${kind}`] = { f: hair(kind, BLOCKY), ...B1, step: 0.0028, err: 0.0018, tris: kind === 'Buzz' ? 300 : 1000 }
+  PIECES[`hHair${kind}`] = { f: hair(kind, HUMAN), ...H1, step: 0.0026, err: kind === 'Long' ? 0.0012 : 0.0018, tris: kind === 'Buzz' ? 300 : 1000 }
+  PIECES[`bHair${kind}`] = { f: hair(kind, BLOCKY), ...B1, step: 0.0028, err: kind === 'Long' ? 0.0012 : 0.0018, tris: kind === 'Buzz' ? 300 : 1000 }
 }
 for (const [k, H, box] of [['h', HUMAN, H1], ['b', BLOCKY, B1]]) {
   PIECES[`${k}Beanie`] = { f: beanie(H), ...box, step: 0.0024, err: 0.0014, tris: 800 }
