@@ -597,7 +597,7 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
     const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') ? 0.005 : THIN
     const parts = []
@@ -667,7 +667,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1472,6 +1472,7 @@ export function loadModels(file) {
   addBones(data)
   addDogs(data)
   addAnimals(data)
+  addAvatars(data)
   return data
 }
 
@@ -1500,6 +1501,14 @@ export function addAnimals(data) {
   const file = join(HERE, 'props/animals.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('animals:'))) return
   for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
+}
+
+// The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
+// "avatar:<name>" one white mesh, which client/TownLife colours.
+export function addAvatars(data) {
+  const file = join(HERE, 'props/avatar.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('avatar:'))) return
+  for (const p of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `avatar:${p.name}`, p.subs, () => [1, 1, 1])
 }
 
 // A model made of sculpted meshes in studs, each in its own colour.

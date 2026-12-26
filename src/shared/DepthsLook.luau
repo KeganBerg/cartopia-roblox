@@ -1081,14 +1081,14 @@ local function tablet(out: { Piece }, fl: any, pz: any, text: string)
 	if tb.wall then
 		-- Carved in the wall (+l out of it), framed, at eye height.
 		put(out, f, "TabletFrame", "Block", 0, 4.4, 0.15, 4.2, 3.2, 0.3, shade(fl.theme.trim, 1.1), fl.theme.wallM, {})
-		put(out, f, "Clue", "Block", 0, 4.4, 0.32, 3.6, 2.6, 0.06, "#a69c86", "Limestone", { text = text, textFace = "Back", tc = "#1e1a15", font = "serif" })
+		put(out, f, "Clue", "Block", 0, 4.4, 0.32, 3.6, 2.6, 0.06, "#d9cfb6", "Limestone", { text = text, textFace = "Back", tc = "#1e1a15", font = "serif" })
 		return
 	end
 	-- (A standing stone, its words on its +l face, toward the way in.)
 	put(out, f, "TabletBase", "Block", 0, 0.4, 0, 3.2, 0.8, 1.6, shade(fl.theme.trim, 0.9), fl.theme.wallM, { solid = true })
 	put(out, f, "Tablet", "Block", 0, 2.7, -0.1, 3, 3.8, 0.6, "#a69c86", "Limestone", { solid = true })
 	put(out, f, "TabletCap", "Block", 0, 4.75, -0.1, 3.4, 0.35, 0.9, shade(fl.theme.trim, 1.1), fl.theme.wallM, {})
-	put(out, f, "Clue", "Block", 0, 3.35, 0.22, 2.7, 2.1, 0.06, "#a69c86", "Limestone", { text = text, textFace = "Back", tc = "#1e1a15", font = "serif" })
+	put(out, f, "Clue", "Block", 0, 3.35, 0.22, 2.7, 2.1, 0.06, "#d9cfb6", "Limestone", { text = text, textFace = "Back", tc = "#1e1a15", font = "serif" })
 end
 
 local function gemColour(q: number): string
@@ -1411,8 +1411,8 @@ local function camp(out: { Piece }, fl: any, rm: any)
 	-- A signboard on a post: what the camp does.
 	local sx, sz = c.x + 3.2, c.z - 3.2
 	local s = frame(sx, Y, sz, math.atan2(c.x - sx, c.z - sz))
-	put(out, s, "SignPost", "Block", 0, 1.6, 0, 0.4, 3.2, 0.4, "#4a3220", "Wood", { solid = true })
-	put(out, s, "Sign", "Block", 0, 3.4, 0.25, 3.8, 1.6, 0.2, "#7a5a36", "WoodPlanks", { text = "CAMP: REST HERE FOR A FLAME BACK. YOUR NEXT RUN STARTS HERE.", textFace = "Back", tc = "#1e140c", font = "hand" })
+	put(out, s, "SignPost", "Block", 0, 2.4, 0, 0.4, 4.8, 0.4, "#4a3220", "Wood", { solid = true })
+	put(out, s, "Sign", "Block", 0, 4, 0.25, 6, 3, 0.2, "#7a5a36", "WoodPlanks", { text = "CAMP\nREST: 1 FLAME BACK\nNEXT RUN STARTS HERE", textFace = "Back", tc = "#fff0cf", font = "hand" })
 	-- The way back up: a chain hanging down a shaft in the ceiling.
 	local lv = fl.leaveSpot
 	local g = frame(lv.x, Y, lv.z, 0)
@@ -1424,7 +1424,7 @@ local function camp(out: { Piece }, fl: any, rm: any)
 	local px, pz = lv.x + (c.x - lv.x) * 0.25, lv.z + (c.z - lv.z) * 0.25
 	local p = frame(px, Y, pz, math.atan2(lv.x - px, lv.z - pz) + math.pi)
 	put(out, p, "SignPost", "Block", 1.6, 1.4, 0, 0.3, 2.8, 0.3, "#4a3220", "Wood", { solid = true })
-	put(out, p, "Sign", "Block", 1.6, 2.9, 0.2, 2.6, 1, 0.16, "#7a5a36", "WoodPlanks", { text = "WAY UP", textFace = "Back", tc = "#1e140c", font = "hand" })
+	put(out, p, "Sign", "Block", 1.6, 2.9, 0.2, 2.6, 1, 0.16, "#7a5a36", "WoodPlanks", { text = "WAY UP", textFace = "Back", tc = "#fff0cf", font = "hand" })
 end
 
 -- ---------------------------------------------------------------------------------------------
