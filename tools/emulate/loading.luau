@@ -7,7 +7,7 @@
 --   node tools/splash/build.mjs <web repo> && rojo build -o build/place.rbxl
 --   lune run tools/emulate/loading.luau build/place.rbxl [car] [#paint] [seconds] [standin|go]
 -- "standin" draws it before any picture has downloaded; "late" with the pictures arriving after
--- the layout has settled; "go" half way through the car driving off.
+-- the layout has settled; "go" half way through the car speeding off.
 --   node tools/emulate/render.mjs <web repo> build/empty.json out.png build/loading-wide-gui.json
 
 local fs = require("@lune/fs")
@@ -23,10 +23,10 @@ local mode = process.args[5]
 local folder = emu.game:GetService("ReplicatedFirst").Loading
 -- Pretend every picture is uploaded and downloaded.
 local Images = emu.require(folder.SplashImages)
-local n = 0
+local n = 9000
 local function fake(t)
 	for k, v in t do
-		if type(v) == "number" and v == 0 and k ~= "cx" and k ~= "cy" and k ~= "x" and k ~= "y" then
+		if (k == "id" or k == "sheet") and v == 0 then
 			n += 1
 			t[k] = n
 		elseif type(v) == "table" then
@@ -34,14 +34,13 @@ local function fake(t)
 		end
 	end
 end
-fake(Images.cars)
-fake(Images.tiles)
-if Images.street == 0 then
-	Images.street = 9000
+fake(Images)
+if Images.wordmark == 0 then
+	Images.wordmark = 8001
 end
-Images.wordmark = 9001
-Images.vignette = 9002
-Images.shadow = 9003
+if Images.glow == 0 then
+	Images.glow = 8002
+end
 local LoadingScreen = emu.require(folder.LoadingScreen)
 fs.writeFile("build/empty.json", "{\"parts\": []}")
 local HubEvents = emu.require(emu.game:GetService("ReplicatedStorage").Shared.HubEvents)
