@@ -223,11 +223,15 @@ local function ridge(): { Piece }
 	rod(out, "RidgeRope", { a.x - 3.4, a.y + 3.6, a.z }, { (a.x + b.x) / 2 - 3.1, (a.y + b.y) / 2 + 2.7, (a.z + b.z) / 2 }, 0.2, ROPE, "Fabric", { lod = "near" })
 	rod(out, "RidgeRope", { (a.x + b.x) / 2 - 3.1, (a.y + b.y) / 2 + 2.7, (a.z + b.z) / 2 }, { b.x - 2.6, b.y + 3.3, b.z }, 0.2, ROPE, "Fabric", { lod = "near" })
 	rod(out, "RidgeRope", { b.x - 2.6, b.y + 3.3, b.z }, { b.x - 3.2, b.y - 1.5, b.z + 1.2 }, 0.2, ROPE, "Fabric", { lod = "fine" })
-	-- The sign at its foot.
-	post(out, "RidgeSignPost", 4.6, -0.6, -1.4, 6.6, 0.5, "#4d3221", "Wood", { lod = "near", solid = true })
-	box(out, "RidgeSign", "Block", 4.6, 4.9, -1.75, 6.6, 2.2, 0.3, "#6e2323", "Wood", { lod = "near", text = "WINDY RIDGE", tc = "#ffe9b0", font = "LuckiestGuy" })
-	box(out, "RidgeSign", "Block", 4.6, 3.2, -1.75, 6.6, 0.95, 0.26, "#4d3221", "Wood", { lod = "near", text = "SHELTER BEHIND ROCKS", tc = "#ffe9b0", font = "LuckiestGuy" })
-	box(out, "RidgeSignSnow", "Block", 4.6, 6.15, -1.7, 6.8, 0.3, 0.6, SNOW, "Snow", { lod = "fine" })
+	-- The sign at its foot, words both sides, square to the hall's long wall: read from the gondola's
+	-- gable and from the far end alike, clear of the hall's posts (they hid it: audit, 2026-12-26).
+	do
+		local x, z, ry = 5.6, 3.2, 1.184
+		post(out, "RidgeSignPost", x, -0.6, z, 3.5, 0.6, "#4d3221", "Wood", { lod = "near", solid = true })
+		box(out, "RidgeSign", "Block", x, 3.3, z, 6.6, 0.95, 0.4, "#4d3221", "Wood", { lod = "near", ry = ry, text = "SHELTER BEHIND ROCKS", tc = "#ffe9b0", font = "LuckiestGuy", both = true })
+		box(out, "RidgeSign", "Block", x, 4.92, z, 6.6, 2.2, 0.4, "#6e2323", "Wood", { lod = "near", ry = ry, text = "WINDY RIDGE", tc = "#ffe9b0", font = "LuckiestGuy", both = true })
+		box(out, "RidgeSignSnow", "Block", x, 6.2, z, 6.8, 0.3, 0.7, SNOW, "Snow", { lod = "fine", ry = ry })
+	end
 	-- The brow at its end: a cairn, Vale's ice axe leant on it.
 	local e = ValePlaces.SLABS[COUNT]
 	for k, c in { { 5.2, 1.5, 0 }, { 4.2, 1.3, 1.4 }, { 3, 0.7, 2.4 } } do
