@@ -13,6 +13,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local cityLook = require(Game.cityLook) :: any
+local NeonTown = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NeonTown")) :: any
 local StreetLamps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StreetLamps"))
 local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
 local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
@@ -196,6 +197,24 @@ local function infernoArt(locked: boolean): (Frame) -> ()
 	end
 end
 
+-- The Neon theme (shared/NeonTown): three dark shops at night, their roof lines, corners, signs and
+-- windows glowing in its colours.
+local function neonArt(pic: Frame)
+	pic.BackgroundColor3 = Ui.WHITE
+	Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#130e2c"), Color3.fromHex("#5b2a78")), Rotation = 90, Parent = pic })
+	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0f0c1e"), Parent = pic })
+	local hs = { 0.5, 0.66, 0.56 }
+	for i = 1, 3 do
+		local pair = NeonTown.PAIRS[i]
+		local a, b = Color3.fromHex(pair[1]), Color3.fromHex(pair[2])
+		local house = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.12 + (i - 1) * 0.27, 0, 1, -8), Size = UDim2.fromScale(0.24, hs[i]), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(NeonTown.WALLS[i]), Parent = pic })
+		Ui.new("Frame", { Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, BackgroundColor3 = b, Parent = house })
+		Ui.new("Frame", { Position = UDim2.new(1, -2, 0, 0), Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, BackgroundColor3 = b, Parent = house })
+		Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = a, Parent = house })
+		Ui.new("Frame", { Position = UDim2.fromScale(0.2, 0.42), Size = UDim2.fromScale(0.6, 0.22), BorderSizePixel = 0, BackgroundColor3 = b:Lerp(Ui.WHITE, 0.25), Parent = house })
+	end
+end
+
 -- A town name as long as it may be: 24 bytes, as the server keeps, never cut inside a letter (an
 -- accented one takes two or more).
 local NAME_MAX = 24
@@ -334,16 +353,18 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
 	local hellOpen = Inferno.unlocked(Players.LocalPlayer)
 	local picH = math.floor(cardW * 220 / 360)
-	local rowsN = math.ceil(#themes / 4)
+	-- (Three across when that fills every row, as with the nine there are now; else four.)
+	local cols = if #themes % 4 ~= 0 and #themes % 3 == 0 then 3 else 4
+	local rowsN = math.ceil(#themes / cols)
 	local gridH = rowsN * (picH + 34) + (rowsN - 1) * 10
 	add(gridH)
 	local grid = Ui.new("Frame", { Name = "Themes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, gridH), BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, picH + 34), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(10 * (cols - 1) / cols), 0, picH + 34), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, t in themes do
 		local on = if t.id == "own" then s.cityTheme == nil else s.cityTheme == t.id
 		local hell = t.id == Inferno.ID
-		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) else themeArt(t.c), function()
+		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) elseif t.id == NeonTown.ID then neonArt else themeArt(t.c), function()
 			if hell and not hellOpen then
 				Sfx.error()
 				ctx.toast("Conquer the Catacombs to unlock the Inferno theme 💀")
