@@ -495,7 +495,7 @@ end
 -- A clue on a wall of the ghost town: old boards, the sign and its number in the bank's red paint.
 function Sand.cluePieces(k: number): { Piece }
 	local out: { Piece } = {}
-	local wall, paint = "#93806a", "#8e2f22"
+	local wall, paint = "#a08c74", "#b02a1a"
 	for j = 0, 3 do
 		box(out, "ClueBoard", "Block", 0, -1.8 + j * 1.2, 0.02 * (j % 2), 7, 1.14, 0.14, if j % 2 == 0 then wall else "#8a7762", "WoodPlanks")
 	end
@@ -516,6 +516,17 @@ function Sand.cluePieces(k: number): { Piece }
 		local l = 0.9 + (j % 2) * 0.45
 		box(out, "PaintRun", "Block", -1.3 + dx, -0.85 - l / 2, -0.1, 0.13, l, 0.04, paint, "SmoothPlastic")
 	end
+	-- An old lantern on a bracket over it, so it can be read after dark too.
+	box(out, "ClueBracket", "Block", 0, 3.5, -0.75, 0.16, 0.16, 1.7, "#3a332c", "Metal")
+	box(out, "ClueStrut", "Block", 0, 3.12, -0.42, 0.12, 0.12, 1, "#3a332c", "Metal", { rx = 0.8 })
+	box(out, "ClueHook", "Block", 0, 3.28, -1.45, 0.08, 0.4, 0.08, "#3a332c", "Metal")
+	box(out, "ClueLampCap", "Cylinder", 0, 3.06, -1.45, 0.14, 0.7, 0.7, "#3a332c", "Metal", { rz = HALF_PI })
+	box(out, "ClueLampGlass", "Cylinder", 0, 2.7, -1.45, 0.6, 0.46, 0.46, "#ffd27a", "Neon", { rz = HALF_PI, light = { range = 14, brightness = 0.9, colour = "#ffd9a0" } })
+	for k2 = 0, 3 do
+		local a = k2 * HALF_PI + math.pi / 4
+		box(out, "ClueLampBar", "Block", math.sin(a) * 0.3, 2.7, -1.45 + math.cos(a) * 0.3, 0.06, 0.62, 0.06, "#3a332c", "Metal")
+	end
+	box(out, "ClueLampFoot", "Cylinder", 0, 2.36, -1.45, 0.12, 0.66, 0.66, "#3a332c", "Metal", { rz = HALF_PI })
 	return out
 end
 -- The plate over the vault door: which sign goes on which dial.

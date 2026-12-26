@@ -363,7 +363,7 @@ end
 -- ---- What it's built of -----------------------------------------------------------------------------------------
 
 local INKSTONE = "#2c1b0f" -- dark stone behind words
-local ENAMEL = "#5f9c99" -- the blue-green disc behind each sign: every picture stands out on it
+local ENAMEL = "#2b6a70" -- the blue-green disc behind each sign: every picture stands out on it
 -- A heap of sand.
 local function drift(out: Out, u: number, y: number, v: number, w: number, t: number, d: number, k: number?)
 	box(out, "Drift", "Egg", u, y, v, w, t, d, if (k or 0) % 2 == 0 then SAND else SAND2, "Sand")
@@ -1473,18 +1473,20 @@ end
 -- (Pale stone and gold burn out under lamps this many: every light turned well down, Studio
 -- 2026-12-26.)
 City.LIGHT = 0.32
-local function dimmed(make: () -> Out): () -> Out
+-- (The street is dark wood, cloth and doors under the open cavern, not pale stone: twice as bright.)
+City.STREET_LIGHT = 0.55
+local function dimmed(make: () -> Out, k: number?): () -> Out
 	return function()
 		local out = make()
 		for _, p in out do
 			if p.light then
-				p.light = { range = p.light.range, brightness = p.light.brightness * City.LIGHT, colour = p.light.colour }
+				p.light = { range = p.light.range, brightness = p.light.brightness * (k or City.LIGHT), colour = p.light.colour }
 			end
 		end
 		return out
 	end
 end
 City.ringDoor = dimmed(City.ringDoor)
-City.PIECES = { street = dimmed(City.streetPieces), hall = dimmed(City.hallPieces), court = dimmed(City.courtPieces), rings = dimmed(City.ringsPieces), vault = dimmed(City.vaultPieces), run = dimmed(City.runPieces) }
+City.PIECES = { street = dimmed(City.streetPieces, City.STREET_LIGHT), hall = dimmed(City.hallPieces, 0.42), court = dimmed(City.courtPieces), rings = dimmed(City.ringsPieces), vault = dimmed(City.vaultPieces), run = dimmed(City.runPieces) }
 
 return City

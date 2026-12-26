@@ -201,7 +201,7 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- finder: a card of its own (the bone finder's, client/DesertQuests; the snowplough's,
 -- client/SnowQuests) stands in for the tracker on this step.
 -- track: how far from it the tracker shows, in the desert and at the resort (places further apart).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, early: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -1672,8 +1672,11 @@ local function build(): { Quest }
 	-- Kegan's approved prize (2026-12-25).
 	do
 		local S, City = Sandglass, SandglassCity
+		-- (Every flag is set by the server at its own spot: held, the step's done wherever you are, so
+		-- the prize always comes. The gate's waits till you stand in the street, once the screen clears.)
 		local function step(sp: any, reach: number, needs: string?, text: string): Step
-			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y - 5, sp.y + 9 }, reach = reach, needs = if needs then S.key(needs) else nil, hidden = if needs then true else nil, text = text }
+			local far = if needs and needs ~= "gate" then true else nil
+			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y - 5, sp.y + 9 }, reach = reach, needs = if needs then S.key(needs) else nil, hidden = if needs then true else nil, anywhere = far, early = far, text = text }
 		end
 		table.insert(quests, {
 			id = S.QUEST,
@@ -1978,6 +1981,17 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		if step == 0 then
 			if q.giver and not covered[q.id] and (not q.driving or (flags ~= nil and flags.Driving == true)) and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
+			end
+			-- (A secret whose later steps can be done before its first clue's found: Sandglass City's
+			-- shards without ever meeting Dusty Mae. It starts from the furthest one done.)
+			local from = 0
+			for i, s in q.steps do
+				if s.early and at(s, x, z, y, flags) then
+					from = i
+				end
+			end
+			if from > 0 then
+				table.insert(out, { id = q.id, step = if from == n then SideQuests.DONE else from + 1, event = if from == n then "finish" else "step" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.
 				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })

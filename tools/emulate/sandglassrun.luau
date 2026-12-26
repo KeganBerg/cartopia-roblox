@@ -222,6 +222,7 @@ for _, c in City.CARVINGS do
 	put(City.AT.x + c.u, City.AT.y + 3, City.AT.z + c.v)
 	step(1)
 end
+shot("street", C(0, 7, 4), C(0, 9, 90))
 shot("warn", C(0, 6, 150), C(-3, 2, 185))
 -- Hall: a tile sinks and comes back; a fall goes to the isle.
 local q = City.TILES[2]

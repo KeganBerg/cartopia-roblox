@@ -35,8 +35,8 @@ local function look(ambient: string, exposure: number, fog: string, near: number
 	return { ambient = Color3.fromHex(ambient), brightness = 0, exposure = exposure, bloom = 0.15, threshold = 1.9, saturation = 0, contrast = 0.12, diffuse = 0.2, specular = 0.1, fog = Color3.fromHex(fog), fogStart = near, fogEnd = far }
 end
 local LIGHTS = {
-	street = look("#5f574f", 0, "#1d1610", 90, 330),
-	hall = look("#645a50", -0.05, "#241b12", 90, 320),
+	street = look("#8a7e70", 0.1, "#1d1610", 90, 330),
+	hall = look("#756a5d", 0, "#241b12", 90, 320),
 	court = look("#6b6157", -0.05, "#231c14", 100, 360),
 	rings = look("#625950", -0.05, "#1d1610", 90, 320),
 	vault = look("#675c50", -0.1, "#2a2014", 110, 380),

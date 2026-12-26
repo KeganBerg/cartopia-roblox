@@ -1240,12 +1240,12 @@ Auras.LOOKS = {
 		icon = WISP,
 		emit = {
 			-- The veil: long soft wisps of sand turning round you.
-			{ at = V(0, 0.2, 0), tex = WISP, rate = 6, life = { 1.4, 2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 2.4, 3.6 }, spin = 160, drag = 1, light = 0.35, colors = { "#fff1cf", "#d89a4e" } },
+			{ at = V(0, 0.2, 0), tex = WISP, rate = 4, life = { 1.4, 2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 1.6, 2.6 }, spin = 160, drag = 1, light = 0.15, colors = { "#e9c58a", "#c98b45" } },
 			-- Grains pouring down past you, slowing as they land.
 			{ at = V(0, 4.6, 0), tex = EMBER, rate = 16, life = { 1.3, 1.7 }, speed = { 0.1, 0.4 }, spread = 40, size = { 0.26, 0.12 }, accel = V(0, -4.5, 0), light = 0.8, colors = { "#fff1cf", "#e9b96a", "#b87a35" } },
 			-- Sun-glass glints blinking on and off.
 			{ at = V(0, 0.4, 0), tex = STAR, rate = 4, life = { 0.8, 1.2 }, speed = { 0.3, 0.8 }, spread = 180, size = { 0.5, 0.5 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#ffd98a" } },
-			{ at = V(0, 0, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 5, 6 }, light = 0.3, colors = { "#e9b96a" }, locked = true },
+			{ at = V(0, 0, 0), tex = GLOW, rate = 1, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 4, 4.6 }, light = 0.15, colors = { "#c98b45" }, locked = true },
 			-- The drift at your feet, turning slowly.
 			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6, 7.4 }, light = 0.35, colors = { "#fff1cf", "#c98b45" }, locked = true, flat = true, spin = 110 },
 			flatRing(FEET + 0.06, 3, { "#fff1cf", "#e9b96a" }, 0.9),

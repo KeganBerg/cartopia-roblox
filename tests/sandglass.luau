@@ -339,6 +339,47 @@ return function(test)
 		assert(paid == 1, "paid twice")
 	end)
 
+	test("sandglass: played without ever meeting Dusty Mae, or with every step's spot missed, the prize still comes once", function()
+		local paid = 0
+		local sq = SideQuests.new(nil, function()
+			paid += 1
+			return true
+		end)
+		sq:load(UID)
+		local q = Quests.byId.sandglass
+		local function tick(s, dx)
+			return sq:touch(UID, s.x + dx, s.z, s.y + 3, SideQuests.flags(sq.progress[UID], false, false, false, false, sq.state[UID]))
+		end
+		-- (One shard alone starts nothing: Mae's still worth finding.)
+		sq:mark(UID, Sand.key("safe"), 1)
+		tick(q.steps[2], 300)
+		assert(not sq.progress[UID].sandglass, "started by one shard")
+		for i, id in { "shards", "dial" } do
+			sq:mark(UID, Sand.key(id), 1)
+			tick(q.steps[2], 300)
+			assert(sq.progress[UID].sandglass == i + 2, `after {id}: {sq.progress[UID].sandglass}`)
+		end
+		sq:mark(UID, Sand.key("gate"), 1)
+		tick(q.steps[4], 0)
+		for _, id in { "hall", "court", "rings", "out" } do
+			sq:mark(UID, Sand.key(id), 1)
+			tick(q.steps[4], 120)
+		end
+		tick(q.steps[4], 120)
+		assert(sq.progress[UID].sandglass >= Quests.DONE and paid == 1, `paid {paid}`)
+		-- A player who did it all before the quest noticed.
+		local sq2 = SideQuests.new(nil, function()
+			paid += 1
+			return true
+		end)
+		sq2:load(UID)
+		for _, id in { "shards", "dial", "gate", "hall", "court", "rings", "out" } do
+			sq2:mark(UID, Sand.key(id), 1)
+		end
+		sq2:touch(UID, q.steps[8].x + 200, q.steps[8].z, 10, SideQuests.flags(sq2.progress[UID], false, false, false, false, sq2.state[UID]))
+		assert(sq2.progress[UID].sandglass >= Quests.DONE and paid == 2, "not paid when it came all at once")
+	end)
+
 	test("sandglass: every room drawn of real parts, each spot on its floor, the city deep under the sand", function()
 		for id, make in City.PIECES do
 			local list = make()
