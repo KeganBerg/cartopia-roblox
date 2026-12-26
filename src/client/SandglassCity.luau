@@ -29,19 +29,29 @@ local player = Players.LocalPlayer
 local toast, sfx = Kit.toast, Kit.sfx
 local BUDGET = 90 -- pieces built between breaths
 
--- Each room's light: warm and dim, its lamps, braziers and beams doing the rest.
+-- Each room's light: warm and dim, its lamps, braziers and beams doing the rest. (No shine off the
+-- gold, hardly any sky in the stone: pale sandstone burns out easily.)
 local function look(ambient: string, exposure: number, fog: string, near: number, far: number): any
-	return { ambient = Color3.fromHex(ambient), brightness = 0, exposure = exposure, bloom = 0.35, threshold = 1.35, saturation = 0.08, contrast = 0.08, fog = Color3.fromHex(fog), fogStart = near, fogEnd = far }
+	return { ambient = Color3.fromHex(ambient), brightness = 0, exposure = exposure, bloom = 0.15, threshold = 1.9, saturation = 0, contrast = 0.12, diffuse = 0.2, specular = 0.1, fog = Color3.fromHex(fog), fogStart = near, fogEnd = far }
 end
 local LIGHTS = {
-	street = look("#7a6248", 0.05, "#1d140c", 90, 330),
-	hall = look("#7d6144", 0, "#24180d", 90, 320),
-	court = look("#86704f", 0, "#231a10", 100, 360),
-	rings = look("#7a6248", 0, "#1d140c", 90, 320),
-	vault = look("#8d7450", -0.05, "#2a1d0e", 110, 380),
-	run = look("#7a5c3c", 0.05, "#2b1b0d", 60, 230),
+	street = look("#5f574f", 0, "#1d1610", 90, 330),
+	hall = look("#645a50", -0.05, "#241b12", 90, 320),
+	court = look("#6b6157", -0.05, "#231c14", 100, 360),
+	rings = look("#625950", -0.05, "#1d1610", 90, 320),
+	vault = look("#675c50", -0.1, "#2a2014", 110, 380),
+	run = look("#665849", 0, "#2b1f13", 60, 230),
 }
 local ICONS = { street = "⏳", hall = "⌛", court = "🪞", rings = "🌙", vault = "👑", run = "🏃" }
+
+-- What to do in each, said once as you first walk in (until it's done).
+local HINTS = {
+	street = { "gate", "Three signs are carved in this city. Remember them! 👀" },
+	hall = { "hall", "The stones sink under you. Keep moving! ⌛" },
+	court = { "court", "Climb to the top mirror and send the sunbeam down to the gate 🪞" },
+	rings = { "rings", "Turn each ring until its carved sign is at the top 🌙" },
+	vault = { "out", "Take the prize, then run for your life! 👑" },
+}
 
 local S = Sand.decode(nil)
 local event: RemoteEvent? = nil
@@ -97,7 +107,7 @@ local function ladder(m: Model, u: number, v: number)
 	end
 	table.insert(list, { n = "RopeLight", s = "Cylinder", u = 0, y = 12, v = 0, w = 24, h = 4.6, d = 4.6, c = "#fff0c9", m = "Neon", rz = math.pi / 2, t = 0.93 })
 	table.insert(list, { n = "RopeRing", s = "Cylinder", u = 0, y = 0.12, v = 0, w = 0.2, h = 5, d = 5, c = Sand.C.gold, m = "Metal", rz = math.pi / 2 })
-	table.insert(list, { n = "RopeRingIn", s = "Cylinder", u = 0, y = 0.16, v = 0, w = 0.2, h = 4.4, d = 4.4, c = Sand.C.stone, m = "Sandstone", rz = math.pi / 2, light = { range = 20, brightness = 1.2, colour = "#fff0c9" } })
+	table.insert(list, { n = "RopeRingIn", s = "Cylinder", u = 0, y = 0.16, v = 0, w = 0.2, h = 4.4, d = 4.4, c = Sand.C.stone, m = "Sandstone", rz = math.pi / 2, light = { range = 20, brightness = 0.4, colour = "#fff0c9" } })
 	Kit.parts(list, at(u, 0, v), m)
 	prompt(m, "RopeUp", at(u, 3, v), "Climb out", "Rope Ladder", 8).Triggered:Connect(function()
 		sfx("click")
@@ -173,7 +183,7 @@ local function drawBeam(r: Room)
 				p.Transparency = if k == 1 then 0.05 else 0.78
 				pair[k] = p
 			end
-			pair[3] = Kit.glow(pair[1], "#ffd98f", 22, 1.6)
+			pair[3] = Kit.glow(pair[1], "#ffd98f", 22, 0.5)
 			d.beams[i] = pair
 		end
 		if s then
@@ -919,6 +929,15 @@ local function begin()
 					if not greeted[id] and banner and id ~= "run" then
 						greeted[id] = true
 						pcall(banner.show, City.ROOM[id].name, Sand.NAME, ICONS[id], true)
+						local hint = HINTS[id]
+						if hint and (id == "street" or not S.have[hint[1]]) then
+							-- (After the title has gone.)
+							task.delay(4.5, function()
+								if where == id and not running then
+									toast(hint[2])
+								end
+							end)
+						end
 					end
 				end
 			end
@@ -1004,5 +1023,8 @@ end
 
 -- For the previews and the tests.
 Client._rooms = rooms
+function Client._states(): { number }
+	return states
+end
 
 return Client

@@ -124,7 +124,7 @@ do
 	for r, row in rows do
 		for q = 1, 3 do
 			if row.on[q] == 1 then
-				table.insert(City.TILES, { u = (q - 2) * 9.6, v = row.v, w = 7.6, d = 6.6, hold = if r <= 5 then 1.15 elseif r <= 9 then 0.85 else 0.65, row = r })
+				table.insert(City.TILES, { u = (q - 2) * 9.6, v = row.v, w = 7.6, d = 6.6, hold = if r <= 5 then 1.3 elseif r <= 9 then 1.1 else 0.95, row = r })
 			end
 		end
 	end
@@ -362,6 +362,8 @@ end
 
 -- ---- What it's built of -----------------------------------------------------------------------------------------
 
+local INKSTONE = "#2c1b0f" -- dark stone behind words
+local ENAMEL = "#5f9c99" -- the blue-green disc behind each sign: every picture stands out on it
 -- A heap of sand.
 local function drift(out: Out, u: number, y: number, v: number, w: number, t: number, d: number, k: number?)
 	box(out, "Drift", "Egg", u, y, v, w, t, d, if (k or 0) % 2 == 0 then SAND else SAND2, "Sand")
@@ -518,6 +520,7 @@ function City.carvingPieces(k: number, sign: string): Out
 			span(out, "CarvingRing", "Block", { math.sin(a) * R, math.cos(a) * R, -0.45 }, { math.sin(b) * R, math.cos(b) * R, -0.45 }, 0.2, if r == k then 0.34 else 0.14, if r == k then C.sun else GD, if r == k then "Neon" else "Metal")
 		end
 	end
+	box(out, "CarvingMedal", "Cylinder", 0, 0, -0.38, 0.1, 3, 3, ENAMEL, "SmoothPlastic", { ry = HALF_PI })
 	box(out, "CarvingSign", "Block", 0, 0, -0.46, 2.5, 2.5, 0.05, "#4a3423", "SmoothPlastic", { t = 1, text = sign, tc = "#ffffff", ts = "none", noFrame = true })
 	return out
 end
@@ -823,7 +826,7 @@ function City.hallPieces(): Out
 		box(out, "HallBeamEdge", "Block", 0, 31.5, 155 + k * 10.3, 42, 0.3, 1.2, G, "Metal", { lod = "fine" })
 	end
 	-- A word of warning by the way in.
-	box(out, "WarnSlab", "Block", -9.5, 4, 157, 7, 5, 0.8, E, "Sandstone", { ry = math.pi - 0.3, solid = true, text = "STAND STILL\nAND SINK", tc = C.glow, ts = "none", font = "LuckiestGuy", noFrame = true })
+	box(out, "WarnSlab", "Block", -16, 2.9, 161, 7, 5, 0.8, INKSTONE, "Sandstone", { ry = -0.4, solid = true, text = "STAND STILL\nAND SINK", tc = C.glow, ts = "none", font = "LuckiestGuy", noFrame = true })
 	-- The way on.
 	endWall(out, 294, -1, -42, 42, -22, 62, 0, 12, 15)
 	doorway(out, 0, 294, -1, 12, 15)
@@ -834,7 +837,7 @@ function City.tilePieces(t: any): Out
 	local out: Out = {}
 	box(out, "Tile", "Block", 0, -0.5, 0, t.w, 1, t.d, if t.row % 2 == 0 then S else P, "Sandstone", { solid = true })
 	box(out, "TileUnder", "Block", 0, -1.4, 0, t.w - 1.2, 0.9, t.d - 1.2, D, "Sandstone")
-	local c = if t.hold > 1 then T elseif t.hold > 0.7 then G else "#c8503a"
+	local c = if t.hold > 1.2 then T elseif t.hold > 1 then G else "#c8503a"
 	for _, sx in { -1, 1 } do
 		box(out, "TileEdge", "Block", sx * (t.w / 2 - 0.6), 0.02, 0, 0.3, 0.08, t.d - 1, c, "SmoothPlastic")
 	end
@@ -1092,8 +1095,13 @@ function City.ringsPieces(): Out
 	for k = 0, 3 do
 		box(out, "RingPassage", "Cylinder", 0, R.y, 454.25 - k * 0.06, 0.2, 10.4 - k * 2.2, 10.4 - k * 2.2, ({ "#2a1b10", "#4a3018", "#8a5828", "#ffc46a" })[k + 1], if k == 3 then "Neon" else "SmoothPlastic", { ry = HALF_PI })
 	end
-	-- The words under them.
-	box(out, "RingWords", "Block", 0, 2.6, 452.6, 30, 2.6, 0.8, E, "Sandstone", { solid = true, text = "WHAT THE CITY CARVED, THE RINGS REMEMBER", tc = C.glow, ts = "none", font = "LuckiestGuy", noFrame = true })
+	-- The words, a plaque either side of them.
+	for k, words in { "WHAT THE\nCITY CARVED", "THE RINGS\nREMEMBER" } do
+		-- (+u is on your left, coming in.)
+		local u = if k == 1 then 25.8 else -25.8
+		box(out, "RingWordsEdge", "Block", u, 14, 454.7, 11.4, 6.4, 0.5, G, "Metal")
+		box(out, "RingWords", "Block", u, 14, 454.5, 10.8, 5.8, 0.6, INKSTONE, "Sandstone", { text = words, tc = "#ffe2a0", ts = "none", font = "LuckiestGuy", noFrame = true })
+	end
 	for _, sx in { -1, 1 } do
 		brazier(out, sx * 20, 0, 447)
 	end
@@ -1103,7 +1111,7 @@ function City.ringsPieces(): Out
 		box(out, "TurnBand", "Block", q[1], 2.9, q[2], 3.7, 0.4, 3.7, G, "Metal")
 		box(out, "TurnWheel", "Cylinder", q[1], 3.5, q[2], 0.6, 3.2, 3.2, GD, "Metal", { rz = HALF_PI })
 		box(out, "TurnGem", "Ball", q[1], 4, q[2], 1.2, 1.2, 1.2, ({ C.sun, T, "#c8503a" })[k], "Neon")
-		box(out, "TurnWord", "Block", q[1], 1.5, q[2] - 1.75, 3, 1.3, 0.1, E, "Sandstone", { text = ({ "OUTER", "MIDDLE", "INNER" })[k], tc = C.glow, ts = "none", font = "LuckiestGuy", noFrame = true })
+		box(out, "TurnWord", "Block", q[1], 1.5, q[2] - 1.75, 3.2, 1.5, 0.1, INKSTONE, "Sandstone", { text = ({ "OUTER", "MIDDLE", "INNER" })[k], tc = "#ffe2a0", ts = "none", font = "LuckiestGuy", noFrame = true })
 		for s = 0, 3 do
 			local a = s * HALF_PI
 			box(out, "TurnHandle", "Block", q[1] + math.sin(a) * 1.7, 3.7, q[2] + math.cos(a) * 1.7, 0.5, 0.9, 0.5, G, "Metal", { lod = "fine" })
@@ -1136,8 +1144,8 @@ function City.ringPieces(k: number): Out
 	end
 	for q = 0, 7 do
 		local a = q * math.pi / 4
-		box(out, "RingMedal", "Cylinder", math.sin(a) * R, math.cos(a) * R, -0.75, 0.3, 3.5, 3.5, "#3f2c1d", "Metal", { ry = HALF_PI })
-		box(out, "RingSign", "Block", math.sin(a) * R, math.cos(a) * R, -0.95, 2.5, 2.5, 0.05, "#3f2c1d", "SmoothPlastic", { t = 1, rz = -a, text = City.SIGNS[q + 1], tc = "#ffffff", ts = "none", noFrame = true })
+		box(out, "RingMedal", "Cylinder", math.sin(a) * R, math.cos(a) * R, -0.75, 0.3, 3.5, 3.5, ENAMEL, "SmoothPlastic", { ry = HALF_PI })
+		box(out, "RingSign", "Block", math.sin(a) * R, math.cos(a) * R, -0.95, 2.5, 2.5, 0.05, ENAMEL, "SmoothPlastic", { t = 1, rz = -a, text = City.SIGNS[q + 1], tc = "#ffffff", ts = "none", noFrame = true })
 	end
 	return out
 end
@@ -1223,11 +1231,30 @@ function City.vaultPieces(): Out
 	-- Treasure in heaps: coins, cups, chests, crowns, sun-glass.
 	for k, q in { { -24, 482, 1.2 }, { 24, 480, 1 }, { -27, 512, 1.4 }, { 23, 509, 0.9 }, { -14, 531, 1 }, { 15, 532, 1.1 }, { -30, 466, 0.8 }, { 30, 466, 0.9 } } do
 		local u, v, s = q[1], q[2], q[3]
-		box(out, "GoldHeap", "Egg", u, 0.6, v, 11 * s, 5.6 * s, 9.6 * s, "#d9a52e", "Metal")
-		box(out, "GoldHeap", "Egg", u + 3 * s, 0.4, v + 3 * s, 8 * s, 4 * s, 7 * s, "#f0c24c", "Metal")
-		for c = 0, 13 do
-			local a, r = h(k, c) * 6.28, (3 + h(k, c + 20) * 4) * s
-			box(out, "Coin", "Cylinder", u + math.sin(a) * r, 0.2 + math.max(0, 2.8 * s - r * 0.42), v + math.cos(a) * r, 0.16, 1.1, 1.1, "#ffd45a", "Metal", { rz = HALF_PI + (h(k, c + 40) - 0.5), ry = a, lod = "fine" })
+		-- (Each heap a dark core under a skin of coins, every one lying as the heap slopes there.)
+		for m, e in { { u, 0.6, v, 5.5 * s, 2.8 * s, 4.8 * s, 30 }, { u + 3 * s, 0.4, v + 3 * s, 4 * s, 2 * s, 3.5 * s, 16 } } do
+			box(out, "GoldHeap", "Egg", e[1], e[2], e[3], e[4] * 2, e[5] * 2, e[6] * 2, "#a8761f", "Sand")
+			for c = 1, e[7] do
+				local a, r = c * 2.39996 + k + m, math.sqrt((c - 0.5) / e[7]) * 0.94
+				local x, z = math.sin(a) * r, math.cos(a) * r
+				local top = math.sqrt(1 - r * r)
+				-- (The slope's way out: the egg's own normal there, a little ruffled.)
+				local nx, ny, nz = x / e[4] + (h(k, c) - 0.5) * 0.12, top / e[5], z / e[6] + (h(k, c + 60) - 0.5) * 0.12
+				local l = math.sqrt(nx * nx + ny * ny + nz * nz)
+				nx, ny, nz = nx / l, ny / l, nz / l
+				local fl = math.sqrt(ny * ny + nx * nx)
+				local ax, ay = -ny / fl, nx / fl
+				local coin = box(out, "Coin", "Cylinder", e[1] + x * e[4], e[2] + top * e[5] + 0.05, e[3] + z * e[6], 0.2, 1.7 + h(k, c + 90) * 0.4, 1.7 + h(k, c + 90) * 0.4, ({ "#ffd45a", "#f0b93a", "#ffe28a" })[c % 3 + 1], "Metal", { lod = if c % 2 == 0 then "fine" else nil })
+				Kit.orient(coin, { nx, ny, nz }, { ax, ay, 0 }, { ny * 0 - nz * ay, nz * ax - nx * 0, nx * ay - ny * ax })
+			end
+		end
+		-- (Stacks and strays about its foot.)
+		for c = 0, 6 do
+			local a = h(k, c + 140) * 6.28
+			local r = (6 + h(k, c + 150) * 1.6) * s
+			for q = 0, if c % 3 == 0 then 3 else 0 do
+				box(out, "Coin", "Cylinder", u + math.sin(a) * r + q * 0.05, 0.16 + q * 0.2, v + math.cos(a) * r, 0.19, 1.6, 1.6, if q % 2 == 0 then "#ffd45a" else "#f0b93a", "Metal", { rz = HALF_PI, lod = "fine" })
+			end
 		end
 		post(out, "Cup", u - 2 * s, 2.7 * s, v - 1 * s, 1.1, 0.4, G, "Metal", { lod = "fine" })
 		box(out, "CupBowl", "Ball", u - 2 * s, 2.7 * s + 1.5, v - 1 * s, 1.5, 1.5, 1.5, G, "Metal", { lod = "fine" })
@@ -1331,6 +1358,21 @@ function City.runPieces(): Out
 				end
 			end
 		end
+		-- (Walls down round each gap, so there's only sand to see in it.)
+		for q = 2, #cuts - 1, 2 do
+			local g0, g1 = cuts[q] - 1.2, cuts[q + 1] + 1.2
+			for _, side in { -1, 1 } do
+				local ou, ov = ev * side * (W / 2 + 0.6), -eu * side * (W / 2 + 0.6)
+				local p0, p1 = pt(g0, -9.6), pt(g1, -9.6)
+				span(out, "GapWall", "Block", { p0[1] + ou, p0[2], p0[3] + ov }, { p1[1] + ou, p1[2], p1[3] + ov }, 1.4, 17, "#8a6238", "Sandstone")
+			end
+			for _, e in { g0, g1 } do
+				local p = pt(e, -9.6)
+				box(out, "GapEnd", "Block", p[1], p[2], p[3], W + 2, 15, 1, D, "Sandstone").ry = math.atan2(eu, ev)
+			end
+			local p = pt((g0 + g1) / 2, -15.8)
+			drift(out, p[1], p[2], p[3], W, 3, g1 - g0, q)
+		end
 		-- (A corner's walls stop short, so the next leg opens off it.)
 		local before = City.PATH[i - 1]
 		local after = City.PATH[i + 2]
@@ -1428,6 +1470,21 @@ function City.runPieces(): Out
 end
 
 -- Everything still in a room, by its id.
-City.PIECES = { street = City.streetPieces, hall = City.hallPieces, court = City.courtPieces, rings = City.ringsPieces, vault = City.vaultPieces, run = City.runPieces }
+-- (Pale stone and gold burn out under lamps this many: every light turned well down, Studio
+-- 2026-12-26.)
+City.LIGHT = 0.32
+local function dimmed(make: () -> Out): () -> Out
+	return function()
+		local out = make()
+		for _, p in out do
+			if p.light then
+				p.light = { range = p.light.range, brightness = p.light.brightness * City.LIGHT, colour = p.light.colour }
+			end
+		end
+		return out
+	end
+end
+City.ringDoor = dimmed(City.ringDoor)
+City.PIECES = { street = dimmed(City.streetPieces), hall = dimmed(City.hallPieces), court = dimmed(City.courtPieces), rings = dimmed(City.ringsPieces), vault = dimmed(City.vaultPieces), run = dimmed(City.runPieces) }
 
 return City

@@ -209,9 +209,9 @@ end
 -- (house: Places.GULCH_HOUSES; side: which of its side walls).
 Sand.CODE = { 7, 3, 9 }
 Sand.CLUES = {
-	{ sign = "sun", icon = "☀️", house = 6, side = 1 },
+	{ sign = "sun", icon = "☀️", house = 6, side = -1 },
 	{ sign = "moon", icon = "🌙", house = 4, side = -1 },
-	{ sign = "star", icon = "⭐", house = 8, side = 1 },
+	{ sign = "star", icon = "⭐", house = 8, side = -1 },
 }
 function Sand.codeRight(text: string): boolean
 	return text == table.concat(Sand.CODE, "")
@@ -467,8 +467,13 @@ local function paintSign(out: { Piece }, sign: string, u: number, y: number, s: 
 			box(out, "PaintRay", "Block", u + math.sin(a) * s * 0.43, y + math.cos(a) * s * 0.43, -0.06, s * 0.09, s * 0.2, 0.05, c, "SmoothPlastic", { rz = -a })
 		end
 	elseif sign == "moon" then
-		box(out, "PaintMoon", "Cylinder", u, y, -0.05, 0.05, s * 0.8, s * 0.8, c, "SmoothPlastic", { ry = HALF_PI })
-		box(out, "PaintMoonCut", "Cylinder", u + s * 0.2, y + s * 0.08, -0.08, 0.05, s * 0.66, s * 0.66, wall, "WoodPlanks", { ry = HALF_PI })
+		-- (A crescent of short strokes, fat in the middle and fine at its horns, open to the right.)
+		for k = 0, 15 do
+			local a = math.rad(42 + (k + 0.5) * 276 / 16)
+			local t = s * (0.03 + 0.21 * math.sin((k + 0.5) / 16 * math.pi))
+			local r = s * 0.42 - t / 2
+			box(out, "PaintMoon", "Block", u + math.cos(a) * r, y + math.sin(a) * r, -0.05 - (k % 2) * 0.004, t, s * 0.145, 0.05, c, "SmoothPlastic", { rz = a })
+		end
 	else
 		-- (Five points round a middle, each a pair of wedges back to back.)
 		box(out, "PaintStar", "Cylinder", u, y, -0.05, 0.05, s * 0.42, s * 0.42, c, "SmoothPlastic", { ry = HALF_PI })
@@ -506,9 +511,10 @@ function Sand.cluePieces(k: number): { Piece }
 		out[i].v -= 0.05
 	end
 	box(out, "ClueNumber", "Block", 1.5, 0, -0.09, 2.2, 3.4, 0.05, wall, "WoodPlanks", { t = 1, text = tostring(Sand.CODE[k]), tc = paint, ts = "none", font = "LuckiestGuy", noFrame = true })
-	-- (Paint runs under it.)
-	for j = 0, 2 do
-		box(out, "PaintRun", "Block", -2 + j * 1.5, -1.75 - (j % 2) * 0.15, -0.07, 0.14, 0.7 + (j % 2) * 0.4, 0.04, paint, "SmoothPlastic")
+	-- (Paint run down from the sign.)
+	for j, dx in { -0.8, 0.78 } do
+		local l = 0.9 + (j % 2) * 0.45
+		box(out, "PaintRun", "Block", -1.3 + dx, -0.85 - l / 2, -0.1, 0.13, l, 0.04, paint, "SmoothPlastic")
 	end
 	return out
 end
@@ -542,6 +548,7 @@ function Sand.ledgePieces(l: any, i: number): { Piece }
 		for k = 0, 2 do
 			span(out, "CrumbleCrack", "Block", { -w * 0.36 + k * w * 0.3, 0.02, -d * 0.35 + k }, { -w * 0.1 + k * w * 0.26, 0.02, d * 0.4 - k * 1.2 }, 0.16, 0.05, "#5a321f", "SmoothPlastic")
 		end
+		box(out, "LedgeChalk", "Block", 0, -0.45, d / 2 + 0.03, w - 0.4, 0.3, 0.08, "#f2a35a", "SmoothPlastic")
 		box(out, "CrumbleChip", "Block", w * 0.42, -0.2, d * 0.4, 1.1, 0.8, 1, "#b87e52", "Slate", { ry = 0.6, rz = 0.3 })
 		return out
 	end
@@ -556,6 +563,12 @@ function Sand.ledgePieces(l: any, i: number): { Piece }
 			local a = k * 1.7 + i
 			span(out, "LedgeBrush", "Block", { w * 0.32, 0, -d * 0.3 }, { w * 0.32 + math.cos(a) * 0.6, 0.9 + (k % 2) * 0.3, -d * 0.3 + math.sin(a) * 0.6 }, 0.1, 0.1, "#9a8a4a", "Grass")
 		end
+	end
+	-- The way up shows from the ground: a chalked edge, a pennant on a cane.
+	box(out, "LedgeChalk", "Block", 0, -0.3, d / 2 + 0.03, w - 0.4, 0.34, 0.08, "#f6ecd2", "SmoothPlastic")
+	if l.kind ~= "camp" then
+		post(out, "PennantPole", -w * 0.42, -0.2, d * 0.36, 4.2, 0.16, "#6f5640", "Wood")
+		box(out, "Pennant", "Wedge", -w * 0.42, 3.4, d * 0.36 + 0.75, 0.08, 0.9, 1.5, if i % 2 == 0 then C.teal else "#e8553a", "Fabric", { rx = math.pi })
 	end
 	-- A dab of white paint on the way (an old climber's mark).
 	box(out, "ClimbMark", "Block", 0, 0.02, d * 0.38, 1.1, 0.05, 0.35, "#f2ead8", "SmoothPlastic", { ry = 0.5 })
@@ -858,9 +871,12 @@ function Sand.deepPieces(): { Piece }
 	for k = 0, 10 do
 		local y = 0.8 + k * 1.04
 		box(out, "GaugeTick", "Block", 11.9, y, 18.1, 0.8, 0.14, 0.1, if k == Sand.WATER_MARK then "#e23b2e" else "#f2ead8", "SmoothPlastic")
-		box(out, "GaugeNumber", "Block", 10.2, y, 18.12, 1.3, 0.95, 0.06, wood, "SmoothPlastic", { t = 1, text = tostring(k), tc = if k == Sand.WATER_MARK then "#ff5a4a" else "#f2ead8", ts = "none", font = "LuckiestGuy", noFrame = true })
+		if k == Sand.WATER_MARK then
+			box(out, "GaugePlate", "Block", 10.2, y, 18.13, 1.35, 1, 0.06, "#c9281c", "SmoothPlastic")
+		end
+		box(out, "GaugeNumber", "Block", 10.2, y, 18.08, 1.3, 0.95, 0.06, wood, "SmoothPlastic", { t = 1, text = tostring(k), tc = if k == Sand.WATER_MARK then "#ffffff" else "#f2ead8", ts = "none", font = "LuckiestGuy", noFrame = true })
 	end
-	box(out, "GaugeMark", "Block", 11, 0.8 + Sand.WATER_MARK * 1.04, 18.13, 3.1, 0.3, 0.06, "#e23b2e", "Neon")
+	box(out, "GaugeMark", "Block", 11.75, 0.8 + Sand.WATER_MARK * 1.04, 18.12, 1.5, 0.3, 0.06, "#e23b2e", "Neon")
 	return out
 end
 -- The gauge's float for a water level: its height on the board (DEEP's frame, a 11, b 18).
