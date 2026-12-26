@@ -16,8 +16,19 @@ local TownTrees = require(script.Parent:WaitForChild("TownTrees")) :: any
 local FarmProps = require(ReplicatedStorage.Shared:WaitForChild("FarmProps")) :: any
 local DesertTown = require(ReplicatedStorage.Shared:WaitForChild("DesertTown")) :: any
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local IslandSpots = require(ReplicatedStorage.Shared:WaitForChild("IslandSpots")) :: any
+local DesertSites = require(ReplicatedStorage.Shared:WaitForChild("DesertSites")) :: any
+local Players = game:GetService("Players")
 
 local VenueDress = {}
+
+-- What moves on the strip built last (VenueDress.step runs it each frame of a race): the fans, who
+-- jump and cheer as the cars come past, and each venue's movers (boats across the bay, a tractor
+-- in the field, a freight train past the mesas).
+type Fan = { parts: { BasePart }, bases: { CFrame }, z: number, k: number, up: boolean }
+-- (start: puts it somewhere new for the race about to run, so no two races look quite the same.)
+type Mover = { start: (rng: Random) -> (), step: (t: number, dt: number) -> () }
+local live: { into: Instance, fans: { Fan }, movers: { Mover }, t: number }? = nil
 
 -- Pieces (shared/IslandKit's shape, in the strip's frame) as parts: the close-up shapes, and on a
 -- phone without the smallest trimmings. A tree piece is one of the towns' trees (client/TownTrees);
@@ -403,7 +414,8 @@ local function desert(into: Instance, frame: CFrame, len: number, phone: boolean
 	local rng = Random.new(9)
 	local out = {}
 	for i, c in spots.saguaros do
-		if phone and i % 3 == 0 then
+		-- (None on the railway line: desertLife.)
+		if (phone and i % 3 == 0) or math.abs(c.x - Spots.RAIL_X) < 14 then
 			continue
 		end
 		-- (The towns' saguaro stands 14 to 20 studs: sized to the web's.)
@@ -412,7 +424,7 @@ local function desert(into: Instance, frame: CFrame, len: number, phone: boolean
 		local roll = rng:NextNumber()
 		local ox, oz = rng:NextNumber(5, 12) * (if rng:NextNumber() < 0.5 then -1 else 1), rng:NextNumber(-12, 12)
 		local x = c.x + ox
-		if math.abs(x) > E + 6 then
+		if math.abs(x) > E + 6 and math.abs(x - Spots.RAIL_X) > 12 then
 			if roll < 0.35 then
 				DesertTown.barrelCactus(out, x, GROUND, c.z + oz, 600 + i)
 			elseif roll < 0.6 then
@@ -429,6 +441,149 @@ local function desert(into: Instance, frame: CFrame, len: number, phone: boolean
 		drifts(m, frame, rng, side * (E + 40), 14, -150, dressed + 400, dstep, SAND, Enum.Material.Sand, 1.1)
 		drifts(m, frame, rng, side * (E + 150), 60, -150, dressed + 600, dstep * 1.4, SAND, Enum.Material.Sand, 2.2)
 	end
+	m.Parent = into
+end
+
+-- A model of `list` (pieces drawn about 0, 0, 0 in the strip's frame) that a mover can put
+-- anywhere along the strip: its pivot is the strip's frame, so PivotTo(frame * offset) moves it.
+local function rig(into: Instance, name: string, list: { any }, frame: CFrame, phone: boolean): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	place(list, frame, m, phone, true)
+	m.WorldPivot = frame
+	m.Parent = into
+	return m
+end
+
+local function addMover(start: (rng: Random) -> (), step: (t: number, dt: number) -> ())
+	if live then
+		table.insert(live.movers, { start = start, step = step })
+	end
+end
+
+-- Fishing boats crossing a bay: `lanes` of { x, scale, speed } (studs, studs a second along +z or
+-- back), bobbing on water whose top is `sea`, from z0 to z1 and round again (out of sight, far
+-- behind the camera or lost in the haze ahead).
+local BOATS = { "#e53935", "#1e88e5", "#fdd835", "#43a047" }
+local function boats(into: Instance, frame: CFrame, phone: boolean, lanes: { { number } }, sea: number, z0: number, z1: number)
+	for i, ln in lanes do
+		local k = ln[2]
+		local list = {}
+		IslandSpots.boat(list, BOATS[(i - 1) % #BOATS + 1], 40 + i, i % 2 == 1)
+		local m = rig(into, "Boat", moved(scaled(list, k), 0, sea - IslandSpots.BOAT_WATER * k, 0, 0), frame, phone)
+		local z = z0 + (z1 - z0) * ((i * 0.37) % 1)
+		local dir = if ln[3] >= 0 then 1 else -1
+		addMover(function(rng: Random)
+			-- (Somewhere ahead of the start line, where the race will see it.)
+			z = rng:NextNumber(150, 1100)
+		end, function(t: number, dt: number)
+			z += ln[3] * dt
+			if z > z1 then
+				z = z0
+			elseif z < z0 then
+				z = z1
+			end
+			local bob = math.sin(t * 1.3 + i * 2) * 0.35 * k
+			m:PivotTo(frame * CFrame.new(ln[1], bob, z) * CFrame.Angles(math.sin(t * 1.1 + i) * 0.03, if dir > 0 then 0 else math.pi, math.sin(t * 0.9 + i) * 0.05))
+		end)
+	end
+end
+
+-- ---- What moves at each venue (VenueDress.step) ---------------------------------------------------
+
+-- Sunset Boardwalk: fishing boats crossing the bay, some with a mast, near and far.
+local function beachLife(into: Instance, frame: CFrame, len: number, phone: boolean)
+	local dressed = len + Spots.DRESS * Spots.S
+	local lanes = if phone then { { Spots.SHORE - 230, 2.2, 9 }, { Spots.SHORE - 520, 3, -6 } } else { { Spots.SHORE - 170, 1.8, 11 }, { Spots.SHORE - 330, 2.4, -7 }, { Spots.SHORE - 560, 3, 5 } }
+	boats(into, frame, phone, lanes, 0.625, -700, dressed + 900)
+end
+
+-- Harbour Docks: boats chugging along past the quay.
+local function docksLife(into: Instance, frame: CFrame, len: number, phone: boolean)
+	local dressed = len + Spots.DRESS * Spots.S
+	local quay = -(Spots.EDGE + 30)
+	local lanes = if phone then { { quay - 260, 2.6, -8 } } else { { quay - 160, 2.2, 10 }, { quay - 420, 3, -7 } }
+	boats(into, frame, phone, lanes, 0.625, -700, dressed + 900)
+end
+
+-- Meadowbrook Farm: a tractor working up and down the far side of the pasture, turning round at
+-- each end of its run.
+local function farmLife(into: Instance, frame: CFrame, len: number, phone: boolean)
+	local dressed = len + Spots.DRESS * Spots.S
+	local m = rig(into, "Tractor", scaled(FarmProps.tractorPieces(7), SCALE), frame, phone)
+	local x = Spots.EDGE + 165
+	local z0, z1 = 150, math.max(600, dressed - 400)
+	local z, dir, yaw = z0 + (z1 - z0) * 0.3, 1, 0
+	local SPEED = 9
+	addMover(function(rng: Random)
+		z = rng:NextNumber(300, 1000)
+		dir = if rng:NextNumber() < 0.5 then 1 else -1
+		yaw = if dir > 0 then math.pi else 0
+	end, function(t: number, dt: number)
+		z += dir * SPEED * dt
+		if z > z1 then
+			dir = -1
+		elseif z < z0 then
+			dir = 1
+		end
+		-- (Its model faces -v: turned half round to drive +z; it swings round over a few seconds.)
+		local want = if dir > 0 then math.pi else 0
+		yaw += (want - yaw) * math.min(1, dt * 0.8)
+		local rock = math.sin(t * 7) * 0.012
+		m:PivotTo(frame * CFrame.new(x + math.sin(yaw) * 6, GROUND - 0.1, z) * CFrame.Angles(rock, yaw, 0))
+	end)
+end
+
+-- Dusty Mesa: a steam freight rolling up its line toward the start, between the roadside and the
+-- mesas (the conversion moves the mesas on that side back off the line: export.test.tsx).
+local function desertLife(into: Instance, frame: CFrame, len: number, phone: boolean)
+	local dressed = len + Spots.DRESS * Spots.S
+	local x = Spots.RAIL_X
+	local z0, z1 = -800, dressed + 1200
+	-- The line: a gravel bed and two rails, its whole length.
+	local line = Instance.new("Model")
+	line.Name = "Railway"
+	local zz = z0
+	while zz < z1 do
+		local l = math.min(2000, z1 - zz)
+		block(line, "RailBed", Vector3.new(16, 2.4, l), frame * CFrame.new(x, GROUND + 0.6, zz + l / 2), "#9c7c5c", Enum.Material.Pebble).CastShadow = false
+		for _, sx in { -1, 1 } do
+			block(line, "Rail", Vector3.new(0.6, 0.6, l), frame * CFrame.new(x + sx * 3.6, GROUND + 2.1, zz + l / 2), "#5a5550", Enum.Material.Metal).CastShadow = false
+		end
+		zz += l
+	end
+	line.Parent = into
+	local list, length = DesertSites.freight(if phone then 3 else 6)
+	local m = rig(into, "Freight", scaled(list, SCALE), frame, phone)
+	local z = 900
+	local SPEED = 45
+	addMover(function(rng: Random)
+		z = rng:NextNumber(650, 1150)
+	end, function(_t: number, dt: number)
+		-- (Engine first, toward -z; once its last car is well behind the start it comes round again.)
+		z -= SPEED * dt
+		if z + length * SCALE < z0 then
+			z = z1 - length * SCALE
+		end
+		m:PivotTo(frame * CFrame.new(x, GROUND + 2.4, z) * CFrame.Angles(0, math.pi, 0))
+	end)
+end
+
+local LIFE: { [string]: (Instance, CFrame, number, boolean) -> () } = { beach = beachLife, docks = docksLife, farm = farmLife, desert = desertLife }
+
+-- A sign with the player's name, planted at the back of the sidewalk behind a knot of fans at
+-- (x, z), turned a little toward the street, for the cars coming down it to read.
+local function nameSign(into: Instance, frame: CFrame, x: number, z: number, side: number, name: string)
+	local yaw = side * 0.35
+	local list = {
+		{ n = "SignPost", s = "Block", u = -3.6, y = 6, v = 0.3, w = 0.5, h = 12, d = 0.4, c = "#8d6e63", m = "Wood", lod = "near" },
+		{ n = "SignPost", s = "Block", u = 3.6, y = 6, v = 0.3, w = 0.5, h = 12, d = 0.4, c = "#8d6e63", m = "Wood", lod = "near" },
+		{ n = "SignFrame", s = "Block", u = 0, y = 12, v = 0.05, w = 12, h = 4.8, d = 0.3, c = "#fffdf5", m = "SmoothPlastic", lod = "near" },
+		{ n = "FanSign", s = "Block", u = 0, y = 12, v = -0.2, w = 11.4, h = 4.2, d = 0.3, c = "#e53935", m = "SmoothPlastic", lod = "near", text = `GO {name}!`, tc = "#ffffff" },
+	}
+	local m = Instance.new("Model")
+	m.Name = "NameSign"
+	place(moved(list, x, Spots.SIDEWALK_Y, z, yaw), frame, m, false)
 	m.Parent = into
 end
 
@@ -469,6 +624,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 		seed = seed * 31 + string.byte(venueId, i)
 	end
 	local rng = Random.new(seed % 2147483647)
+	live = { into = into, fans = {}, movers = {}, t = 0 }
 	local fans = Spots.fans(len, if phone then 2 else 1)
 	for _, f in Spots.midFans(len, if phone then 2 else 1) do
 		table.insert(fans, f)
@@ -487,13 +643,98 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 		-- The venues are drawn 1.4 times the town's size (as the race cars are): so are their fans.
 		grow(fan, cf, Spots.FAN_SCALE)
 		fan.Parent = crowd
+		local parts, bases = {}, {}
+		for _, d in fan:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+				table.insert(bases, d.CFrame)
+			end
+		end
+		table.insert((live :: any).fans, { parts = parts, bases = bases, z = f.z, k = f.i, up = false })
 	end
 	crowd.Parent = into
+	-- Two signs down the street with the player's name.
+	local me = Players.LocalPlayer
+	local okN, shown = pcall(function()
+		return if me then me.DisplayName else nil
+	end)
+	local name = if okN and type(shown) == "string" and shown ~= "" then string.upper(shown) else "RACER"
+	if name and #name > 0 and #name <= 14 then
+		local mid = Spots.midFans(len)
+		for _, pick in { mid[2], mid[#mid // 2 + 2] } do
+			if pick then
+				local side = if pick.x > 0 then 1 else -1
+				pcall(nameSign, into, frame, side * (Spots.EDGE - 1), pick.z + 6, side, name)
+			end
+		end
+	end
 	local dress = DRESS[venueId]
 	if dress then
 		local okD, errD = pcall(dress, into, frame, len, phone, far)
 		if not okD then
 			warn(`[Cartopia] Venue dressing not built: {errD}`)
+		end
+	end
+	local alive = LIFE[venueId]
+	if alive then
+		local okL, errL = pcall(alive, into, frame, len, phone)
+		if not okL then
+			warn(`[Cartopia] Venue movers not built: {errL}`)
+		end
+	end
+end
+
+-- A race is about to run on the strip built last: everything that moves starts from somewhere new.
+function VenueDress.start()
+	local l = live
+	if not l then
+		return
+	end
+	local rng = Random.new()
+	for _, mv in l.movers do
+		mv.start(rng)
+		mv.step(l.t, 0)
+	end
+end
+
+-- Each frame of a race on the strip built last (client/DragStrip): the movers move, and fans
+-- near either car jump and cheer as it comes past. `cars`: each car's place along the strip, studs.
+local REACH = 75 -- how far from a car its fans are on their feet
+local HOP = 1.8 -- studs at the top of a jump
+function VenueDress.step(dt: number, cars: { number })
+	local l = live
+	if not l or not l.into.Parent then
+		return
+	end
+	l.t += dt
+	local t = l.t
+	for _, mv in l.movers do
+		mv.step(t, dt)
+	end
+	-- (All the fans that move this frame in one go: Roblox moves a batch of parts much faster than
+	-- one model at a time.)
+	local parts: { BasePart }, cfs: { CFrame } = {}, {}
+	for _, f in l.fans do
+		local d = math.huge
+		for _, cz in cars do
+			d = math.min(d, math.abs(f.z - cz))
+		end
+		local h = 0
+		if d < REACH then
+			h = math.abs(math.sin(t * 8 + f.k * 1.7)) * HOP * (1 - d / REACH)
+		elseif not f.up then
+			continue
+		end
+		f.up = h > 0
+		local lift = Vector3.new(0, h, 0)
+		for i, part in f.parts do
+			table.insert(parts, part)
+			table.insert(cfs, f.bases[i] + lift)
+		end
+	end
+	if #parts > 0 and not pcall(workspace.BulkMoveTo, workspace, parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) then
+		for i, part in parts do
+			part.CFrame = cfs[i]
 		end
 	end
 end
