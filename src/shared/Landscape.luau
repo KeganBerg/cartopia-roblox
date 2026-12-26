@@ -2091,15 +2091,24 @@ end
 
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter broad snow fills its gullies and lies along its ledges,
--- so no wide stretch is bare; the rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
+-- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
+-- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
+-- the same day). The rest of the year the strata tilt and wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
 	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
-		local gully = fbm(along / 30 + y / 80, y / 64, 443, 2)
-		local ledge = fbm(along / 70, y / 13 + along / 60, 446, 2)
-		return if gully * 0.6 + ledge * 0.4 > 0.47 then "Snow" else "Rock"
+		local lift = y - EDGE_Y
+		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
+		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
+		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
+		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
+			return "Snow"
+		end
+		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
+		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
+		return "Slate"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -2132,8 +2141,14 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
 		local _, _, kind = Landscape.road(x, z)
-		-- (Whitepine Pass's verge is ploughed snow, as up in Snowcrest: no paving showing through.)
-		return if kind == Landscape.SUNDOWN then "Limestone" elseif kind == Landscape.WHITEPINE then "Snow" else "Pavement"
+		if kind == Landscape.SUNDOWN then
+			return "Limestone"
+		end
+		-- (Whitepine Pass's verge is ploughed snow, as up in Snowcrest: no paving showing through. In
+		-- winter it lies right up to every country road's asphalt: Pavement draws as paving brick,
+		-- which showed in broken bits through the snow all along it, Studio 2026-12-26.)
+		local snowed = kind == Landscape.WHITEPINE or (season == "winter" and Landscape.cityDistance(x, z) > 20)
+		return if snowed then "Snow" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
@@ -2143,8 +2158,19 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			-- (A dirt track, kept clear in winter too: it shows the way.)
 			return "Ground"
 		end
-		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
-			return if season == "winter" then "Snow" else "Ground"
+		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then
+			local off, c = Landscape.camp(x, z)
+			if off < 1 and c then
+				if season == "winter" then
+					-- (The pad lies under snow, but the track runs on over it to the camp itself: it
+					-- stopped short at the pad's edge.)
+					local dx, dz = x - c.x, z - c.z
+					local u, v = dx * c.ax + dz * c.az, dx * c.ox + dz * c.oz
+					local half = Landscape.TRACK_HALF + 1.5 + 3 * (fbm(x / 14, z / 14, 450, 2) - 0.5)
+					return if v < 3 and math.abs(u) < half then "Ground" else "Snow"
+				end
+				return "Ground"
+			end
 		end
 	end
 	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF - 1.5 then
@@ -2177,12 +2203,18 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		local snowy0 = Landscape.rimSnow(x, z)
 		if snowy0 > 0 and fbm(x / 70 + s.h / 50, z / 70, 425, 3) < snowy0 * 1.1 - 0.05 then
 			if slope > 1.1 then
+				if winter then
+					return Landscape.cliffRock(x, s.h, z, season)
+				end
 				local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
 				return if band == 0 then "Slate" else "Rock"
 			end
 			return "Snow"
 		end
 		if slope > 1.1 then
+			if winter then
+				return Landscape.cliffRock(x, s.h, z, season)
+			end
 			-- Bands of slate in the rock, a little wavy.
 			local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
 			return if band == 0 then "Slate" else "Rock"
@@ -2192,7 +2224,7 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			return "Snow"
 		end
 		if slope > 0.6 or lift > 60 then
-			return "Rock"
+			return if winter then "Slate" else "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)
@@ -2260,7 +2292,7 @@ end
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	local m = baseMaterial(x, z, s, slope, season)
 	local winter = season == "winter"
-	if winter and m == "Mud" and s.road > Landscape.SHOULDER + 2 and not (s.yard and s.yard < 3) then
+	if winter and m == "Mud" and not (s.yard and s.yard < 3) then
 		-- A ploughed field's furrows in winter lie under the snow: they ran as hard brown stripes
 		-- ruled across it (Kegan, 2026-12-26: seamless).
 		if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" then
@@ -2279,7 +2311,8 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 					return "Snow"
 				end
 			end
-			return if muddy(x, z, 431) then "Mud" else "Ground"
+			-- (Not on a camp's track in winter: one odd orange patch in the snow.)
+			return if muddy(x, z, 431) and not (winter and not (s.yard and s.yard < 3)) then "Mud" else "Ground"
 		end
 		return m
 	end
@@ -2288,7 +2321,7 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	end
 	-- 1. A road's verge: worn earth past its pale shoulder, out to WORN (wider and narrower along it).
 	local past = s.road - Landscape.SHOULDER
-	if past >= 0 and past < Landscape.WORN and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
+	if past >= 0 and past < Landscape.WORN and not winter and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
 		local width = 4 + 6 * fbm(x / 70, z / 70, 432, 2)
 		if frayed(x, z, past / width, 433) then
 			local _, _, kind = Landscape.road(x, z)

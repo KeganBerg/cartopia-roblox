@@ -206,5 +206,9 @@ if (soundTodo.length) {
 }
 // Drop ids of packs no model uses any more.
 const live = new Set([...packs, ...sounds].map((p) => p.name))
-for (const name of Object.keys(assets)) if (!live.has(name)) delete assets[name]
+// (A loading-screen picture keeps its last upload until its redrawn one is up: tools/splash/build.mjs
+// shows that one meanwhile.)
+const keyOf = (name) => name.replace(/-[0-9a-f]{16}$/, '')
+const waiting = new Set(packs.filter((p) => p.name.startsWith('splash:') && !assets[p.name]).map((p) => keyOf(p.name)))
+for (const name of Object.keys(assets)) if (!live.has(name) && !waiting.has(keyOf(name))) delete assets[name]
 writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')
