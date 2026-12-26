@@ -2,7 +2,7 @@
 -- Checks that a scene's fog (DayNight.setRaceFog: a race, Rusty's lot, the Daily Spin's dark room)
 -- never outlives its scene: the town's light comes back once the scene's owner is gone, even if
 -- the scene never called endRaceFog (2026-12-18: the Daily Spin's room fog, ending at 300 studs,
--- was found over Meridian's streets at night). Runs by day and by night.
+-- was found over Velora's streets at night). Runs by day and by night.
 --
 --   rojo build -o build/place.rbxl && lune run tools/emulate/racefog.luau build/place.rbxl
 

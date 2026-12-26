@@ -65,6 +65,8 @@ cam("counter", w(30, 8, -26), w(52, 6, 20), 70)
 cam("plug", w(10, 46, -50), w(42, 38, 8), 55)
 cam("pylon", w(-60, 12, S.PYLON.z - 40), w(S.PYLON.x, 24, S.PYLON.z), 60)
 cam("side", w(150, 20, -60), w(0, 10, 0), 60)
+cam("wall", w(60, 9, -104), w(63, 5, -52), 60)
+cam("podium", w(-70, 7, -96), w(-78, 6, -56), 60)
 
 if process.env.SIGNS then
 	local k = 0

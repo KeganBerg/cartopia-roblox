@@ -275,7 +275,7 @@ local function roomAt(cf: CFrame, character: Model, feet: number, client: boolea
 	local p = cf.Position
 	local y = groundAt(p.X, p.Z, feet, character)
 	if not y then
-		-- Meridian City and the far land past the world's edge are built on each player's own
+		-- Velora City and the far land past the world's edge are built on each player's own
 		-- client (client/Metro, Farmland, Horizon): the server has no ground or props there at all.
 		-- So a spot the client sent from there (client: true) stands at the height it measured,
 		-- about the player's level, and the client already checked the room (client/GetIn spotsNear).

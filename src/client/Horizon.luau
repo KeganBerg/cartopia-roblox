@@ -384,7 +384,7 @@ end
 -- through a SurfaceGui), fading in with the dusk as the web's emissive windows do. Only the faces
 -- turned towards the world get windows: the far sides are never seen.
 
--- Masses shorter than this (studs) get no windows or caps (every storey of Meridian's podiums does).
+-- Masses shorter than this (studs) get no windows or caps (every storey of Velora's podiums does).
 local CITY_WINDOWS_FROM = 12
 -- Lit windows only on towers at least this tall (studs), on faces turned at least this much
 -- towards the town (the dot of their outward normal with the way to it): about 150 of them.
@@ -400,7 +400,7 @@ local CITY_PPS = 0.5
 
 -- Builds the city round a town whose middle is at origin, into parent, and returns a function to
 -- call every frame (t: seconds since it appeared) that blinks its lights and lights its windows.
--- The towers are Meridian City's (shared/Metro): the web skyline rebuilt on a street grid, so it
+-- The towers are Velora City's (shared/Metro): the web skyline rebuilt on a street grid, so it
 -- can be driven. They're solid, and wear windows on every side (the city's streets go all round
 -- them), tiled to whole windows about a storey (shared/Facades.CELL) a side (the web's 140 reads
 -- as giant windows from the street); up close client/Facades builds real ones in their place.
@@ -806,7 +806,7 @@ function Horizon.start()
 		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder
 		-- sharpenHorizon): the first copies crack apart from afar.
 		-- The countryside's far copy lies right under the player's feet out past the world's edge
-		-- (Meridian's suburbs and roadside stop), in parts up to 2,000 studs across: until they're
+		-- (Velora's suburbs and roadside stop), in parts up to 2,000 studs across: until they're
 		-- Precise, Roblox draws them at the low detail of a far part and their pines and slopes stood
 		-- up as pale shards round the shops and trees. So it waits for its sharp copies
 		-- (LandscapeSharp, which the server makes first; or LANDSCAPE_WAIT seconds, if sharpening

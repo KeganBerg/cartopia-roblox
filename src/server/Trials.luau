@@ -1,5 +1,5 @@
 --!strict
--- The time trial: a half-mile street race down Park Street in downtown Meridian (shared/
+-- The time trial: a half-mile street race down Park Street in downtown Velora (shared/
 -- TrialRoutes, shared/Metro.RACE). Drivers stop their cars in the start box behind the start arch;
 -- once two are in it (Kegan, 2026-12-15) a countdown begins (others stopping in the box before GO
 -- join, up to the route's `most`), then they race through the glowing checkpoints to the finish

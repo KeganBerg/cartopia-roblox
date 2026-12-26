@@ -1,5 +1,5 @@
 --!strict
--- Police chases in Meridian City and Downtown Highvale (Kegan's pick, 2026-12-23; rules and prizes
+-- Police chases in Velora City and Downtown Highvale (Kegan's pick, 2026-12-23; rules and prizes
 -- in shared/Chase). On this player's own screen: police cars patrol the streets near them, and a
 -- crime one sees (ramming a city car or a police car, knocking someone over, a red light, flying
 -- past a police car) makes the player WANTED. The police then chase them: more cars and harder
@@ -867,7 +867,7 @@ local function copHit(c: Cop, closing: number, nx: number, nz: number)
 	end
 end
 
--- Inside one of Meridian's multi-storey car parks.
+-- Inside one of Velora's multi-storey car parks.
 local function inGarage(p: Vector3): boolean
 	if district ~= CityStreets.MERIDIAN then
 		return false

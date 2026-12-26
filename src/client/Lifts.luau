@@ -1,5 +1,5 @@
 --!strict
--- The lifts in the tall towers' lobbies (Meridian City and Downtown Highvale): press E at a lift's
+-- The lifts in the tall towers' lobbies (Velora City and Downtown Highvale): press E at a lift's
 -- call panel and pick a floor (Panels/Lift); the screen dips to black, the floor is built (shared/
 -- Floors) inside the tower at its real height, and you step out of the lift there, looking out over
 -- the city. The lift on every floor goes on to any other, the roof or back down to the lobby.

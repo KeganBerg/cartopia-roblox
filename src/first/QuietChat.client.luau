@@ -8,6 +8,16 @@
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Opened on a computer it stands down the left side's middle, clear of the level dial and the coins
+-- in the corner over it. (A phone's screen has no such room: there it stays where Roblox puts it.)
+if not UserInputService.TouchEnabled then
+	pcall(function()
+		local window = TextChatService:WaitForChild("ChatWindowConfiguration", 30) :: any
+		window.VerticalAlignment = Enum.VerticalAlignment.Center
+	end)
+end
 
 -- How long the window is kept shut on joining: the chat may set itself up after us and open.
 local SHUT_FOR = 4

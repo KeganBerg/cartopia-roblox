@@ -1,5 +1,5 @@
 --!strict
--- Roadworks in Meridian's parking bays (shared/Metro.bays): now and then a bay is closed for street
+-- Roadworks in Velora's parking bays (shared/Metro.bays): now and then a bay is closed for street
 -- works instead of holding parked cars. Water-filled barriers in orange and white close it off
 -- from the road, with amber lamps on the end ones that glow at night; inside, a trench cut in the
 -- asphalt with a steel road plate beside it, a heap of dug earth with a shovel in it, cones round

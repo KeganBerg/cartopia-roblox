@@ -207,7 +207,7 @@ SideQuests.PAY = { coins = 600, coinsPerLevel = 200, secretBucks = 15 }
 SideQuests.REACH = 16 -- studs from a spot (across the ground) that count as reaching it
 SideQuests.DONE = 99 -- the step a finished quest is on
 
--- band: for a spot above or below another place (the sewer under Meridian, the ice cave in the pass), the
+-- band: for a spot above or below another place (the sewer under Velora, the ice cave in the pass), the
 -- heights the player's middle (HumanoidRootPart) must be between to count as there.
 -- needs: a flag the server must have set for the player first (e.g. "IceVault": the ice cave's vault is open).
 -- hidden: no sparkle clue at it until you're right by it (a spot that's the secret to find).
@@ -493,7 +493,7 @@ local function build(): { Quest }
 		})
 	end
 
-	-- Meridian City's everyday quests (Kegan's approved plan, 2026-12-18; where everything is:
+	-- Velora City's everyday quests (Kegan's approved plan, 2026-12-18; where everything is:
 	-- shared/CityQuests). Each stop is on the street's sidewalk (band: not from the sewer under it).
 	local function city(st: any, text: string, extra: { [string]: any }?): Step
 		local out: Step = { x = st.x, y = st.y, z = st.z, text = text, band = CityQuests.BAND }
@@ -872,7 +872,7 @@ local function build(): { Quest }
 		local ax, az = lines[5] + 19 * inward, (lines[2] + lines[3]) / 2
 		local bx, bz = (lines[1] + lines[2]) / 2 + 22, (lines[1] + lines[2]) / 2
 		-- Then the long chain (shared/CityKey, Kegan's plan 2026-12-18): seven clues across
-		-- Highvale and Meridian City, four with a number, and the vault under the fountain.
+		-- Highvale and Velora City, four with a number, and the vault under the fountain.
 		-- (Steps 1 to 3 kept their places: a player part way keeps their step.)
 		local k = CityKey.spots()
 		local function at(p: any, text: string, extra: { [string]: any }?): Step
@@ -891,7 +891,7 @@ local function build(): { Quest }
 				{ x = ax, y = cy, z = az, text = "At the last street, a chalk arrow: 'rest where it all began'." },
 				{ x = bx, y = cy, z = bz, text = "Under the square's bench, an old brass key, the founder's! Its bow is stamped with a little weather vane, like the one on the square's lawn." },
 				at(k.vane, "The old weather vane creaks round. Something is cut into its tail: look closely and remember it. Its arrow points down the street, to where the books sleep."),
-				at(k.books, "In the shop's book return, a slip a hundred years overdue: 'Return to where the wheels wait, the stop in Meridian City nearest Highvale'."),
+				at(k.books, "In the shop's book return, a slip a hundred years overdue: 'Return to where the wheels wait, the stop in Velora City nearest Highvale'."),
 				at(k.bus, "The bus stop's route map. One pin is still stuck in it, with something written by it. It points to the street corner just along: there's writing on the drain cover there."),
 				at(k.manhole, "Cast in the drain cover: 'Where rings in windows shine and glow, ask the jeweller what they know'. The nearest one, then."),
 				at(k.jeweller, "The jeweller's board: 'WE BUY OLD KEYS'. Note the lot they want. Scrawled under it: 'the bird in Highvale's square that never flies remembers'."),
@@ -951,7 +951,7 @@ local function build(): { Quest }
 			prize = { car = "wisp", aura = "wisp", coins = 150000, gems = 1500 },
 		})
 	end
-	-- Secret: Under Meridian (shared/Sewer). A squeaking drain in the city's square, three valves
+	-- Secret: Under Velora (shared/Sewer). A squeaking drain in the city's square, three valves
 	-- deep in the maze under it, then Rat Joe's vault, opened by beating him in his cistern.
 	do
 		local g = Sewer.GRATE
@@ -1242,7 +1242,7 @@ local function build(): { Quest }
 		})
 	end
 	-- Secret: the Rooftop Run and the Sky Climb (shared/SkyRun). A fire escape behind a podium in
-	-- downtown Meridian goes up and up: over billboards, a crane, scaffolds and window cradles to a
+	-- downtown Velora goes up and up: over billboards, a crane, scaffolds and window cradles to a
 	-- crow's nest on the tallest spire, each checkpoint a step. From the crow's nest the Sky Climb
 	-- goes on, way above the map, over floating cars, shops, a funfair, a storm and space, to the
 	-- Summit. Kegan's prizes (2026-12-18): the spire 50,000 coins, 500 gems and Rooftop Runner; the
@@ -1265,7 +1265,7 @@ local function build(): { Quest }
 			if i < #rooftop then
 				table.insert(steps, at(c, `{c.label}! Keep climbing: the tallest spire is the top.`))
 			else
-				table.insert(steps, at(c, "The crow's nest, the very top of Meridian! 50,000 coins, 500 gems and the Rooftop Runner title are yours. And over your head... things floating in the sky?"))
+				table.insert(steps, at(c, "The crow's nest, the very top of Velora! 50,000 coins, 500 gems and the Rooftop Runner title are yours. And over your head... things floating in the sky?"))
 			end
 		end
 		table.insert(quests, {
@@ -1329,7 +1329,7 @@ local function build(): { Quest }
 			prize = { car = "phantom", aura = "carnival", coins = 25000, gems = 750 },
 		})
 	end
-	-- Secret: the Midnight Museum (shared/Museum). The Meridian Museum's famous painting is gone from
+	-- Secret: the Midnight Museum (shared/Museum). The Velora Museum's famous painting is gone from
 	-- its frame, torn in five round the city (shared/CityQuests.torn); the night guard's riddle
 	-- names the one side door that opens after dark, into the heist wing: the Laser Hall, the
 	-- Sleeping Guard, the Spinning Floor, the plates (in the pieces' order: server/Museum) and the
@@ -1361,7 +1361,7 @@ local function build(): { Quest }
 				at(sp.frame, `{Museum.PAINTING} is gone, its frame empty! The card says the thief tore it in five and scattered the pieces round the city. One was seen in the steamer at {t[1].name}, in Chinatown.`),
 				at(t[1].stop, `A torn piece of the painting! {back(1)} The next is stuck in the crate stack outside {t[2].name}, in the Seaport.`),
 				at(t[2].stop, `Another piece! {back(2)} The next is caught in the revolving door of {t[3].name}, in the Financial district.`),
-				at(t[3].stop, `A third piece! {back(3)} Someone handed the next in to Meridian Arena's lost-and-found box.`),
+				at(t[3].stop, `A third piece! {back(3)} Someone handed the next in to Velora Arena's lost-and-found box.`),
 				at(t[4].stop, `A fourth piece! {back(4)} The last is in a crate of records outside {t[5].name}.`),
 				at(t[5].stop, `All five pieces! {back(5)} Old Mo, the museum's night guard, keeps its front steps after dark. Ask him about the thief.`),
 				at(sp.guard, `Old Mo yawns: "The thief knew my doors. Only one opens at night: the one the stone lion watches, the lion that turns its back on the street."`, { needs = "Night" }),
@@ -1794,7 +1794,7 @@ end
 
 -- (Worked out when the game is published: shared/Baked.)
 SideQuests.LIST = Baked.get("quests", build) :: { Quest }
--- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
+-- The story missions, "Velora Nights" (shared/Story): Maya, Jett and the Chrome Kings.
 for _, q in Story.quests() do
 	table.insert(SideQuests.LIST, q)
 end
@@ -1812,7 +1812,7 @@ SideQuests.LOOKS = {
 	courierA = { skin = "#c68642", shirt = "#ad1457", pants = "#37474f", top = "tee", hair = "ponytail", hairColour = "#1b1b1b", pose = "wave" },
 	courierB = { skin = "#ffdbac", shirt = "#546e7a", pants = "#424242", top = "jacket", coat = "#6d4c41", hair = "buzz", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
 	courierC = { skin = "#8d5524", shirt = "#1565c0", pants = "#455a64", top = "hoodie", coat = "#00838f", hair = "curly", hairColour = "#2b1d17", pose = "wave" },
-	-- Meridian City's quests (shared/CityQuests).
+	-- Velora City's quests (shared/CityQuests).
 	fares = { skin = "#e0ac69", shirt = "#fdd835", pants = "#37474f", top = "jacket", coat = "#212121", hair = "short", hairColour = "#4e342e", hat = "flat", hatColour = "#212121", beard = "#4e342e", hold = "clipboard", pose = "wave" },
 	fare1 = { skin = "#ffdbac", shirt = "#f8bbd0", pants = "#5d4037", top = "jacket", coat = "#7b1fa2", hair = "bun", hairColour = "#cfcfcf", glasses = true, hold = "shopping", pose = "wave" },
 	fare2 = { skin = "#c68642", shirt = "#ffb300", pants = "#263238", top = "hoodie", coat = "#00897b", hair = "curly", hairColour = "#1b1b1b", hat = "beret", hatColour = "#c62828", hold = "canvas", pose = "wave" },

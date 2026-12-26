@@ -25,6 +25,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 	local HttpService = game:GetService("HttpService")
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local QuestHooks = require(script.Parent.QuestHooks) :: any
+	local BuildVotes = require(script.Parent.BuildVotes) :: any
+	local CustomCars = require(Shared:WaitForChild("CustomCars")) :: any
+	local W = require(Shared:WaitForChild("Workshop")) :: any
 	local RacewayShared = require(Shared:WaitForChild("Raceway")) :: any
 	-- Taking part in an event counts once per event per hour for the world quests
 	-- (shared/WorldQuests "Join # hourly Hub events").
@@ -147,7 +150,7 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 
 	-- ---------- The Car Meet ----------
 	local lot = world:FindFirstChild("MeetLot")
-	local bays: { [number]: { owner: number?, name: string?, at: number, post: BasePart?, prompt: ProximityPrompt?, label: TextLabel? } } = {}
+	local bays: { [number]: { owner: number?, name: string?, at: number, post: BasePart?, prompt: ProximityPrompt?, label: TextLabel?, model: string? } } = {}
 	local votes: { [number]: number } = {} -- voter -> the owner they voted for
 	local meetOn = false
 	for i = 1, Ev.BAYS do
@@ -216,7 +219,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 		for i, b in bays do
 			if b.label then
 				b.label.Parent.Enabled = meetOn
-				b.label.Text = if b.owner then `{b.name}  ❤ {n[b.owner] or 0}` else `Bay {i}: park here!`
+				-- A car built at Sparkplug Customs shows its own name and number, and who built it.
+				local built = if b.owner and b.model then CustomCars.build(b.model) else nil
+				;(b.label.Parent :: BillboardGui).Size = if built then UDim2.fromOffset(230, 66) else UDim2.fromOffset(170, 46)
+				b.label.Text = if built then `{string.upper(built.name)} {W.number(built.serial)}\nby {b.name}  ❤ {n[b.owner :: number] or 0}`
+					elseif b.owner then `{b.name}  ❤ {n[b.owner] or 0}`
+					else `Bay {i}: park here!`
 			end
 			if b.prompt then
 				b.prompt.Enabled = meetOn and b.owner ~= nil
@@ -248,6 +256,9 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 				end
 				if not mine and here and not bays[here].owner and flatSpeed(root) < 4 then
 					bays[here].owner, bays[here].name, bays[here].at = player.UserId, player.DisplayName, now()
+					local car = player.Character and player.Character:FindFirstChild("Car")
+					local model = car and car:GetAttribute("Model")
+					bays[here].model = if type(model) == "string" then model else nil
 					joined(player, "meet")
 					remote:FireClient(player, { op = "toast", text = `🚗 You're in bay {here}! Hop out and vote for the other cars.` })
 				end
@@ -288,6 +299,12 @@ function HubEvents.start(remotes: Instance, world: Instance, pitch: number, seas
 			if b.owner then
 				scores[b.owner] = n[b.owner] or 0
 				order[b.owner] = b.at
+			end
+		end
+		-- Each custom build's ❤ count toward the Build Wall and Build of the Week (server/BuildVotes).
+		for _, b in bays do
+			if b.owner and b.model and (n[b.owner] or 0) > 0 then
+				pcall(BuildVotes.add, b.model, n[b.owner], b.owner, b.name or "")
 			end
 		end
 		local rows = Ev.rank(scores, order)

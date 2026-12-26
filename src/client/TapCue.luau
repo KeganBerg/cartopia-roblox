@@ -1,6 +1,5 @@
 --!strict
--- "Press this next": the cue the tutorial puts on whatever to tap (client/Popups/Tutorial) and the
--- NEXT GOAL hint under the goal tracker (client/Guide).
+-- "Press this next": the cue the tutorial puts on whatever to tap (client/Popups/Tutorial).
 --
 -- Kegan (2026-12-18) didn't like the pointing hand and picked a soft pulse, the cue most popular
 -- Roblox games use: the button itself gently breathes (grows a touch, then settles) and, at the

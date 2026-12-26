@@ -115,7 +115,7 @@ function worldReach() {
   return (rings + 0.5) * pitch + outskirts + farmland
 }
 
-// Meridian City (shared/Metro): the far land under it and its highway is flattened to just under
+// Velora City (shared/Metro): the far land under it and its highway is flattened to just under
 // the streets, or its hills stand up through them. "yaw,u0,u1,v0,v1,y,half,out" in studs.
 function cityBox() {
   const src = readFileSync(join(ROOT, 'src/shared/Metro.luau'), 'utf8')
@@ -1030,7 +1030,7 @@ export function convert(data) {
 
   // The far land's groups again, each triangle in the patch (a cube, mountains being tall) its middle lies in. Each patch's
   // triangles come back as pieces of their own (world set), at most MERGE_TRIS a piece.
-  // groundOnly (the countryside's far copy, which has Meridian's suburb houses, roadside shops and
+  // groundOnly (the countryside's far copy, which has Velora's suburb houses, roadside shops and
   // pines standing on it): only the ground's gentler faces go into the backing. Walls and the
   // pines' tiers, welded in and simplified, became spikes and pale diamonds pushed sideways by the
   // sink, standing up through the real shops and trees; their roofs alone stay islands, sunk away.

@@ -76,7 +76,7 @@ local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local Farmland = {}
 
 local NEAR, OUT_NEAR = 450, 560
--- City blocks (Meridian's and Downtown Highvale's shopfronts, signs, benches) on phones and low
+-- City blocks (Velora's and Downtown Highvale's shopfronts, signs, benches) on phones and low
 -- graphics settings (client/Detail): full detail only this close; their plain shapes past it.
 local CITY_NEAR_LOW, CITY_OUT_NEAR_LOW = 250, 320
 -- Small trimmings (FarmProps' "fine" pieces: tyre lugs, eyes, window bars, flowers) only this close.
@@ -103,7 +103,7 @@ local CROSS = 1.6
 local SINK = FarmProps.SINK -- the yard frame sits this far into the ground, so no gap shows under a wall
 -- Downtown's buildings are tall: their simple shapes show from further off.
 local CITY_MID, CITY_OUT_MID = 2600, 2800
--- The shops' own buildings along Meridian's low streets (shared/Metro rowBuilding): their plain
+-- The shops' own buildings along Velora's low streets (shared/Metro rowBuilding): their plain
 -- shapes, window picture and all, out to here (phones and low graphics settings: ROW_MID_LOW), so
 -- from a tower's roof the streets round it look as they do walked down. (Further off they're
 -- small under the towers, and the street's core stands in for them: client/Horizon.city.)
@@ -125,7 +125,7 @@ local CROPS, CROPS_LOW, CROPS_OUT = 170, 100, 50
 type Farm = {
 	at: Vector3,
 	frame: CFrame,
-	-- Its pieces. A farm or Meridian block may have make() instead: its pieces are made when it's
+	-- Its pieces. A farm or Velora block may have make() instead: its pieces are made when it's
 	-- built and let go again once it's well away (piecesOf, KEEP_PIECES), as the whole city's
 	-- pieces held at once were over 200 MB of Lua memory on every client.
 	pieces: { any }?,
@@ -666,7 +666,7 @@ function Farmland.start()
 				outMid = if s.tall > 0 then CITY_OUT_MID else nil,
 			})
 		end
-		-- Meridian City's detail (shared/Metro): sidewalks, shopfronts, signs, lamps, trees, parked
+		-- Velora City's detail (shared/Metro): sidewalks, shopfronts, signs, lamps, trees, parked
 		-- cars, crossings, parks. Its towers themselves are client/Horizon's, drawn from anywhere.
 		for _, s in Metro.spots(Catalog.SEASON, true) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)

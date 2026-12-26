@@ -503,11 +503,11 @@ end
 -- Landscape.ROADS[CITY_STREET ..] are downtown's streets (x and z lines in turn), then its two avenues.
 
 -- ---------------------------------------------------------------------------------------------
--- The Old Meridian Road (Kegan, 2026-12-18: "a secret road to meridian at the corner facing the
+-- The Old Velora Road (Kegan, 2026-12-18: "a secret road to meridian at the corner facing the
 -- city", for players who drive toward the towers): a forgotten road out of the ring road's -x/-z
 -- corner, straight on from the crossroads there, across the Country Loop, up into the mountains
 -- and through them in the Hollow Peak Tunnel, then down across the fields to the Farm Loop's corner
--- in front of Downtown Highvale (the highway to Meridian starts there). No sign or map pin: only a
+-- in front of Downtown Highvale (the highway to Velora starts there). No sign or map pin: only a
 -- rumour (shared/Places.RUMOURS), its knocked-over barriers and the notch it cuts in the hills.
 -- shared/OldRoad dresses it (portals, the tunnel's lining and lamps, barriers, poles, rails);
 -- server/Landscape builds those and carves the tunnel's bore out of the mountain's Terrain.
@@ -515,7 +515,7 @@ end
 -- It isn't one of ROADS (nothing else drives or signs it), but it is one of the roads the land is
 -- levelled to and kept clear round (Landscape.road gives kind OLD for it): through the tunnel's
 -- stretch the mountain stands as it is, and close to each portal its cutting is a steep rock cut.
-Landscape.OLD = 1 -- Landscape.road's kind for the Old Meridian Road (0: every other road)
+Landscape.OLD = 1 -- Landscape.road's kind for the Old Velora Road (0: every other road)
 Landscape.OLD_HALF = 10.5 -- its asphalt's half width (crumbling at the edges), then gravel
 Landscape.OLD_GRAVEL = 15
 local R2 = math.sqrt(0.5)
@@ -979,7 +979,7 @@ for _, road in Landscape.SNOW_ROADS do
 end
 
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
--- which kind of road (Landscape.OLD for the Old Meridian Road, Landscape.SUNDOWN for the Sundown
+-- which kind of road (Landscape.OLD for the Old Velora Road, Landscape.SUNDOWN for the Sundown
 -- Gap road, else 0).
 function Landscape.road(x: number, z: number): (number, number?, number)
 	local list = buckets[key(math.floor(x / CELL), math.floor(z / CELL))]
@@ -1085,16 +1085,16 @@ Landscape.KNOLL = KNOLL
 -- land carries on. A hidden wall stands at the cliff's foot (Landscape.rimWall), so the climb
 -- ends where the rock turns sheer whatever anyone tries.
 --
--- By the -x/-z corner (Downtown Highvale and the highway out to Meridian City) the rim narrows to
+-- By the -x/-z corner (Downtown Highvale and the highway out to Velora City) the rim narrows to
 -- a cliff hugging the edge behind Highvale's outer street, and stops beside the highway's corridor;
--- there Meridian's outskirts (shared/MetroEdge) rise into cliffs of their own just past the edge,
+-- there Velora's outskirts (shared/MetroEdge) rise into cliffs of their own just past the edge,
 -- meeting the rim's height at the edge, so the two read as one range.
 
 Landscape.RIM = 650 -- the farthest in from the edge the rim's foot reaches
 Landscape.CLIFF_RUN = 42 -- the cliff's run, foot to top
 local RIM_ROUND = 900 -- its corners are rounded this much
 -- Along the two edges that meet at the -x/-z corner, from the corner: no rim by the highway
--- (RIM_FROM .. RIM_IN it rises), narrow behind Highvale, full from RIM_WIDE on. Meridian's
+-- (RIM_FROM .. RIM_IN it rises), narrow behind Highvale, full from RIM_WIDE on. Velora's
 -- outskirts lie past the edge up to about LOBE_END from the corner.
 local RIM_FROM, RIM_IN = 330, 480
 local RIM_NARROW, RIM_WIDE = 1000, 2100
@@ -1188,14 +1188,14 @@ function Landscape.rim(x: number, z: number): number
 	local cliff = (120 + 190 * fbm(x / 300, z / 300, 403, 3)) * k
 	-- The peaks behind it.
 	local peaks = 270 * ridge(x / 520, z / 520, 404, 5) ^ 1.2 * smooth(c - 30, c - 220 * scale, t)
-	-- Back down to the edge, where the far land carries on (except by Meridian's outskirts).
+	-- Back down to the edge, where the far land carries on (except by Velora's outskirts).
 	local fall = lerp(1, smooth(4, 170 * scale, t), falls)
 	-- (Never over Highvale's own ground, which its narrow stretch runs beside.)
 	local clear = smooth(2, 12, Landscape.cityDistance(x, z))
 	return (foot + cliff + peaks) * fall * on * clear
 end
 
--- The ground's top at the world's edge nearest (x, z), from inside: where Meridian's outskirts
+-- The ground's top at the world's edge nearest (x, z), from inside: where Velora's outskirts
 -- meet it (shared/MetroEdge).
 function Landscape.edgeY(x: number, z: number): number
 	local R = Landscape.REACH
@@ -2107,7 +2107,7 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.OLD_GRAVEL + 3 then
 		local _, _, kind = Landscape.road(x, z)
 		if kind == Landscape.OLD and not overTunnel(x, z) then
-			-- The Old Meridian Road: worn asphalt crumbling at its edges, a few patched potholes, a
+			-- The Old Velora Road: worn asphalt crumbling at its edges, a few patched potholes, a
 			-- gravel verge (kept clear in winter too: it shows the way).
 			local edge = Landscape.OLD_HALF + 1.6 * (fbm(x / 16, z / 16, 410, 2) - 0.5) * 2
 			if s.road < edge then

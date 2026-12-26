@@ -4,7 +4,7 @@ import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { cabin } from '../rollCars/kit'
 import { SIDES, beacon, box, bumper, endWindow, grab, grille, handle, lamp, lightBar, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
 
-// Meridian Roads snowplow: an orange dump truck with a curved plough blade out front on two
+// Velora Roads snowplow: an orange dump truck with a curved plough blade out front on two
 // push arms, its edge rubber-lipped and its ends marked with tall guide poles; a square cab with an
 // amber light bar and beacons, a dump body heaped with grit, and a spinner spreading it at the
 // back. Our own drawing; the name is invented.

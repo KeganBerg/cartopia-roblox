@@ -1,5 +1,5 @@
 --!nocheck
--- Writes Meridian City's and Downtown Highvale's pieces as JSON on stdout, for
+-- Writes Velora City's and Downtown Highvale's pieces as JSON on stdout, for
 -- tools/check/cityfit.mjs: every spot's pieces (shared/Metro.spots, shared/Downtown.spots, as
 -- client/Farmland builds them), the world-space ground and walls (Metro.fixed, MetroEdge.fixed),
 -- the towers (Metro.towers) and the game's own models along the streets (Metro.props,

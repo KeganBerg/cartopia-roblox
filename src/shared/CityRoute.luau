@@ -1,5 +1,5 @@
 --!strict
--- GPS round Meridian City (Kegan, 2026-12-15: "users should be able to select POI and a directional
+-- GPS round Velora City (Kegan, 2026-12-15: "users should be able to select POI and a directional
 -- arrow and directional line will appear in front of the users car throughout the city to the
 -- location"). Tap a place on the city's full map (client/Popups/CityMap) and client/CityGps draws
 -- the way there: a line along the road ahead of you, an arrow floating in front of your car, and
@@ -112,8 +112,8 @@ end
 export type Place = { id: string, name: string, icon: string, kind: string, x: number, z: number, u: number, v: number, stop: Snap }
 
 local PLACES: { Place }? = nil
--- The places on the full map you can be routed to: the Raceway's gate, Meridian Arena, City Hall, the hospital,
--- the fire station, every subway station (Meridian Square's among them) and the car parks. Each
+-- The places on the full map you can be routed to: the Raceway's gate, Velora Arena, City Hall, the hospital,
+-- the fire station, every subway station (Velora Square's among them) and the car parks. Each
 -- stops on the street outside its way in.
 function CityRoute.places(): { Place }
 	if PLACES then
@@ -132,9 +132,9 @@ function CityRoute.places(): { Place }
 	local rx, rz = Metro.toWorld((A.u0 + A.u1) / 2, (A.v0 + A.v1) / 2)
 	local gu = Raceway.toCity(Raceway.GATE.x, Raceway.ORIGIN.z)
 	add("raceway", "Raceway", "🏁", "raceway", rx, rz, gu, A.v1)
-	-- Meridian Arena: its pin on the court's middle, its stop on Meridian Ave by the plaza's walk.
+	-- Velora Arena: its pin on the court's middle, its stop on Velora Ave by the plaza's walk.
 	local ax, az = Arena.toWorld(0, 0)
-	add("arena", "Meridian Arena", "🏀", "arena", ax, az, 0, Arena.V)
+	add("arena", "Velora Arena", "🏀", "arena", ax, az, 0, Arena.V)
 	-- The Seaport's ferry to Mango Key (shared/Harbour's terminal, shared/Ferry): its pin on the
 	-- terminal, its stop on the street outside its ticket window (where the ferry lets you off back).
 	do
@@ -166,20 +166,20 @@ function CityRoute.places(): { Place }
 			add("taxi", "Sal's Cabs", "🚕", "taxi", f.sal.x, f.sal.z, su, sv)
 		end
 	end
-	-- Meridian Parcel Co., where courier shifts start (shared/Courier, the post office's forecourt):
+	-- Velora Parcel Co., where courier shifts start (shared/Courier, the post office's forecourt):
 	-- its pin on the depot, its stop at the kerb in front.
 	do
 		local okC, Courier = pcall(shared, "Courier")
 		local d = okC and Courier and Courier.depots()[1]
 		if d then
 			local su, sv = Metro.toCity(d.cx, d.cz)
-			add("parcel", "Meridian Parcel Co.", "📦", "parcel", d.x, d.z, su, sv)
+			add("parcel", "Velora Parcel Co.", "📦", "parcel", d.x, d.z, su, sv)
 		end
 	end
 	-- The subway stations (their parks): stop on the street by the station's way in.
 	for _, st in Metro.stations() do
 		local su, sv = Metro.toCity(st.x, st.z)
-		local name = if st.name == "Meridian Square" then st.name else `{st.name} Station`
+		local name = if st.name == "Velora Square" then st.name else `{st.name} Station`
 		add(`station:{st.name}`, name, "🚇", "station", st.x, st.z, su, sv)
 	end
 	-- The car parks: the street their entrance is on. Named for that street, or (two on one street)

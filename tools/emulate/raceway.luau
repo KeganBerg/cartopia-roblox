@@ -1,6 +1,6 @@
 --!nocheck
 -- Draws the Cartopia Raceway (shared/Raceway, client/Raceway, server/Raceway) with the ground
--- round it (Meridian's streets and towers), the Grand Prix on its grid, and the raceway's screens (client/RacewayHud, the race's
+-- round it (Velora's streets and towers), the Grand Prix on its grid, and the raceway's screens (client/RacewayHud, the race's
 -- timer and map in client/Trials):
 --
 --   lune run tools/emulate/raceway.luau build/place.rbxl

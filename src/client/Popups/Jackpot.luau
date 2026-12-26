@@ -176,6 +176,21 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 	local cars = o.cars or {}
 	local gems = o.coins or o.gems or 0
 	local tiles = o.tiles or {}
+	-- A title that's the whole prize is the hero itself (the gems' big picture used to stand there,
+	-- over a "0").
+	if not o.hero and #cars == 0 and gems == 0 and tiles[1] and tiles[1].words then
+		local won = tiles[1]
+		o = table.clone(o)
+		o.hero = {
+			name = won.words :: string,
+			draw = function(box: Frame, w: number, h: number): RBXScriptConnection?
+				RewardPic.draw("title", won.emoji or "👑", box, math.min(w, h) - 40, UDim2.fromScale(0.5, 0.5), 5)
+				return nil
+			end,
+		}
+		tiles = table.clone(tiles)
+		table.remove(tiles, 1)
+	end
 	-- (A wide tile, the title's, counts as more than one.)
 	local units = 0
 	for _, t in tiles do
@@ -195,7 +210,7 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
 	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 	local hs = if hud then hud.Scale else 1
-	local fit = math.min(1, (view.X / hs - 24) / (W + 10), (view.Y / hs - 20) / (h + RIBBON + BTN_OVER + 14))
+	local fit = math.min(1, (view.X / hs - 24) / (W + 10), (view.Y / hs - 36) / (h + RIBBON + BTN_OVER + 14))
 	local holder = Ui.new("Frame", { Name = "JackpotFit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, math.floor((RIBBON - BTN_OVER) * fit / 2)), Size = UDim2.fromOffset(W, h), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay })
 	Ui.new("UIScale", { Scale = fit, Parent = holder })
 

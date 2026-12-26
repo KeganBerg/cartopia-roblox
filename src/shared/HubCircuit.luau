@@ -454,7 +454,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 	local GRAVEL = if winter then hexc("#d8d2c4") else hexc("#d8c48e")
 	local PAVING = hexc("#c6c1b8")
 	local TEAMS = HubCircuit.TEAMS
-	local SPONSORS = { "TURBO TACOS", "CARTOPIA", "VROOM COLA", "HUB CIRCUIT", "ZOOM OIL", "SPARKY PLUGS", "GRIP TYRES", "NITRO NOODLES" }
+	local SPONSORS = { "TURBO TACOS", "CARTOPIA", "VROOM COLA", "HUB CIRCUIT", "ZOOM OIL", "SPARKY PLUGS", "GRIP TIRES", "NITRO NOODLES" }
 
 	local root = Instance.new("Model")
 	root.Name = "HubCircuit"
@@ -586,7 +586,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		["HUB CIRCUIT"] = FONT.lucky,
 		["ZOOM OIL"] = FONT.michroma,
 		["SPARKY PLUGS"] = FONT.fredoka,
-		["GRIP TYRES"] = FONT.oswald,
+		["GRIP TIRES"] = FONT.oswald,
 	}
 	-- A brand's look on a sign: its face, its colour shading lighter at the top, a dark drop shadow.
 	-- (Dark lettering keeps its own colour, no shading: a gradient only greys it.)

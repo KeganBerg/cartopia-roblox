@@ -1,7 +1,7 @@
 --!strict
--- Team heists in Meridian (Kegan's pick, plan and prizes approved 2026-12-24, "Build it as shown").
+-- Team heists in Velora (Kegan's pick, plan and prizes approved 2026-12-24, "Build it as shown").
 -- A crew of one to four friends plans a job at the planning table in The Hideout (the garage behind
--- the Meridian Reserve, shared/Reserve), rolls out to the bank, cracks it (the Hacker matches the
+-- the Velora Reserve, shared/Reserve), rolls out to the bank, cracks it (the Hacker matches the
 -- alarm panel's wires, the Driller keeps the vault drill cool), carries the cash bags out to the
 -- getaway van one at a time, and then has to lose the police (the chase is server/Chase and
 -- client/Police's, forced on for the heist). Every crew member who gets away is paid the WHOLE take
@@ -13,7 +13,7 @@
 --   client/Popups/Heist the plan card, the crew card in the top stack, the result card
 --
 -- Built in parts (the plan's build order): 1 the Reserve building, The Hideout and the Corner Bank
--- Job; 2 the Meridian Reserve heist (guards, cameras, vault door); 3 the Diamond Exchange; 4 the
+-- Job; 2 the Velora Reserve heist (guards, cameras, vault door); 3 the Diamond Exchange; 4 the
 -- Bullion car, the titles and the BIGGEST SCORE board. A heist is offered only once it's `ready`.
 --
 -- Plain arithmetic (the heists, the pay, the bank's spots, the drill, the records), so the tests can
@@ -52,7 +52,7 @@ export type Def = {
 
 Heists.LIST = {
 	{ id = "corner", name = "Corner Bank Job", icon = "🏦", stars = 2, bags = 6, bagUnits = 0.5, xp = 80, gems = 0, crewMin = 1, crewMax = 4, ready = true },
-	{ id = "reserve", name = "Meridian Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = true },
+	{ id = "reserve", name = "Velora Reserve", icon = "🏛", stars = 3, bags = 10, bagUnits = 1, xp = 160, gems = 5, crewMin = 1, crewMax = 4, ready = true },
 	{ id = "diamond", name = "Diamond Exchange", icon = "💎", stars = 4, bags = 14, bagUnits = 1.5, xp = 280, gems = 15, crewMin = 2, crewMax = 4, needs = { reserve = 3 }, ready = true },
 } :: { Def }
 Heists.BY_ID = {} :: { [string]: Def }
@@ -132,7 +132,7 @@ function Heists.canCool(heat: number): boolean
 end
 
 ---------------------------------------------------------------------------------------------------
--- Where: the Corner Bank Job's bank (one of Meridian's bank shops, a new one every hour), and the
+-- Where: the Corner Bank Job's bank (one of Velora's bank shops, a new one every hour), and the
 -- spots inside it in the shop's own frame (shared/Interiors: a across its front, b in from the
 -- glass, the bank's vault on the back wall at a = -W/2 + 7).
 
@@ -150,7 +150,7 @@ export type Bank = {
 	cx: number,
 	cy: number,
 	cz: number,
-	site: string?, -- "reserve": the Meridian Reserve (its block's frame), not a bank shop
+	site: string?, -- "reserve": the Velora Reserve (its block's frame), not a bank shop
 }
 
 local BANKS: { Bank }? = nil
@@ -243,7 +243,7 @@ function Heists.spots(w: number, bags: number): Spots
 end
 
 ---------------------------------------------------------------------------------------------------
--- The Meridian Reserve heist (part 2): the landmark bank itself (shared/Reserve). Its "bank" frame
+-- The Velora Reserve heist (part 2): the landmark bank itself (shared/Reserve). Its "bank" frame
 -- is the Reserve's block frame, so a spot's (a, y, b) is the block's (a, y over the street, l).
 -- The crew arrives on the loading dock beside the van, hacks the alarm panel by the roll-up door,
 -- drills the big round vault door from the back offices and carries ten bags out through the bay
@@ -259,7 +259,7 @@ function Heists.reserveSite(): Bank
 	local Reserve = shared("Reserve")
 	local x, z = Reserve.toWorld(0, 0)
 	local vx, vz = Reserve.toWorld(Reserve.VAN.a, Reserve.VAN.l)
-	return { key = "reserve", seed = 380007, name = "Meridian Reserve", district = "financial", x = x, y = Reserve.STREET_Y, z = z, yaw = Reserve.YAW, w = 0, cx = vx, cy = Reserve.STREET_Y + Reserve.G, cz = vz, site = "reserve" }
+	return { key = "reserve", seed = 380007, name = "Velora Reserve", district = "financial", x = x, y = Reserve.STREET_Y, z = z, yaw = Reserve.YAW, w = 0, cx = vx, cy = Reserve.STREET_Y + Reserve.G, cz = vz, site = "reserve" }
 end
 
 -- The bank heist `id` hits at time `t` (os.time()): this hour's corner bank, or the Reserve.

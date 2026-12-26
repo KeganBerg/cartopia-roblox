@@ -1,5 +1,5 @@
 --!strict
--- The Sunbird car ferry between Meridian's Seaport and Port Sol on Mango Key (shared/Island): where
+-- The Sunbird car ferry between Velora's Seaport and Port Sol on Mango Key (shared/Island): where
 -- you buy a ticket at each end (the Seaport terminal's window, shared/Harbour; Port Sol's booth on
 -- the pier's T-head, shared/IslandTown), where you come off at each end, in your car, and the way
 -- the Sunbird sails in and out of Port Sol for the ride's pictures (client/Island).
@@ -36,7 +36,7 @@ Ferry.CAR = 40 -- the F prompt in your car reaches this far (the ferry sets you 
 Ferry.HOLD_DOWN = 120 -- while the ship sails in, you wait this far under Port Sol (out of sight)
 Ferry.COOLDOWN = 4 -- seconds between rides
 
--- Meridian's harbour block: a point in its frame (shared/Harbour u, v) in the world, on the quays'
+-- Velora's harbour block: a point in its frame (shared/Harbour u, v) in the world, on the quays'
 -- top (Metro.Y is the street's top; the block's frame sits SINK under it).
 local function harbourWorld(u: number, v: number): (number, number, number)
 	local hu, hv = Metro.harbourBlock()
@@ -53,7 +53,7 @@ function Ferry.meridianTicket(): Point
 	return { x = x, y = y + 3.6, z = z }
 end
 
--- Where you come off the ferry in Meridian: in your car on the street by the terminal, in the
+-- Where you come off the ferry in Velora: in your car on the street by the terminal, in the
 -- lane nearest it, heading along the street (+v: the right-hand lane is the one nearer the block).
 function Ferry.meridianArrive(): { x: number, y: number, z: number, dx: number, dz: number }
 	local A = Harbour.ARRIVE

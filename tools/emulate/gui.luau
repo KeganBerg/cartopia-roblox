@@ -718,6 +718,20 @@ function Gui.dump(screenGui, w: number, h: number, leanDump: boolean?)
 				-- on its side goes sideways: the plot picker's tag, 2026-12-09); StudsOffset is added
 				-- after, here taken as straight up.
 				local at = (if a:IsA("Model") then a:GetPivot() else a.CFrame):PointToWorldSpace(b.StudsOffsetWorldSpace) + require("@lune/roblox").Vector3.new(0, b.StudsOffset.Y, 0)
+				-- A size in studs (Scale) shrinks with distance: pixels per stud at that spot.
+				if b.Size.X.Scale ~= 0 or b.Size.Y.Scale ~= 0 then
+					local root0 = b
+					while root0.Parent do
+						root0 = root0.Parent
+					end
+					local cam0 = root0:IsA("DataModel") and root0:GetService("Workspace").CurrentCamera
+					if cam0 then
+						local dist = math.max(1, math.abs((cam0.CFrame:PointToObjectSpace(at)).Z)) -- (depth; Lune flips its sign)
+						local px = h / (2 * dist * math.tan(math.rad(cam0.FieldOfView) / 2))
+						bw += b.Size.X.Scale * px
+						bh += b.Size.Y.Scale * px
+					end
+				end
 				local box = rect(0, 0, bw, bh)
 				local kids = {}
 				for _, k in guiKids(b) do

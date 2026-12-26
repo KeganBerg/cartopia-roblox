@@ -256,7 +256,7 @@ local banner: Frame? = nil
 -- The tracker: the quest's name in gold over its next step for a few seconds (when its step
 -- changes, or when tapped), then just a one-line pill with the name; tap it to see the step again.
 -- Only near where the quest's next step is (Kegan, 2026-12-14: not out in the farmland for a quest
--- under Meridian), never with a menu open or in a race.
+-- under Velora), never with a menu open or in a race.
 local TRACK_NEAR = 900 -- studs (flat) from the next spot that the tracker shows within
 local OPEN_SECS = 8
 local shownKey = ""

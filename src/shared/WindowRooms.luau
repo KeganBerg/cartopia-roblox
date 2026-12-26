@@ -1,6 +1,6 @@
 --!strict
 -- Rooms behind the windows of buildings that can't be walked into (interior mapping): the town's
--- buildings (server/TownView's web models) and the same models in Meridian's suburbs and roadside
+-- buildings (server/TownView's web models) and the same models in Velora's suburbs and roadside
 -- shops (client/CityProps). Their windows are glass panes on a solid wall block (shared/Models/
 -- Grand.glaze, tagged "Window"); client/WindowRooms swaps such a block, near the camera only, for
 -- the same block with a shallow room cut in behind each of its panes, and makes the panes see-

@@ -199,7 +199,7 @@ function Hud.start()
 		-- (Right under the stack, whatever's in it: up at the top line when it's empty.)
 		return if type(stackBottom) == "number" then stackBottom else 120
 	end
-	-- Toasts already up move with the stack (a NEXT GOAL hand or quest card showing up under them).
+	-- Toasts already up move with the stack (a quest card showing up under them).
 	root:GetAttributeChangedSignal("StackBottom"):Connect(function()
 		if toasts.AnchorPoint.Y == 0 then
 			toasts.Position = UDim2.new(0.5, 0, 0, toastTop())
@@ -395,6 +395,7 @@ function Hud.start()
 	end
 
 	local openPanel: (string, any?) -> ()
+	local goalDot: any = nil -- the goal tracker's red dot (Guide.goalDot)
 	local ctx = {
 		-- The town being visited (Popups/Visit sets it): { townName, ... }, or nil at home.
 		visiting = nil :: any,
@@ -610,10 +611,8 @@ function Hud.start()
 	-- 2 + icon 22 + 6 + words + 6 + bar 44 + 8.
 	fitPill(goalShadow, goalRow, gtText, 88)
 	local gtGlow = Fly.glow(goalFace, 14)
-	-- New towns: a soft ring ripples out of the tracker and a NEXT GOAL tag bobs under it when idle (client/Guide).
-	Guide.goalArrow(ctx, goalShadow, goalRow, function()
-		openPanel("goals")
-	end)
+	-- New towns: a red dot on its corner while there's a next goal they haven't looked at (client/Guide).
+	goalDot = Guide.goalDot(goalShadow)
 	-- The column's spacing by what you see (Ui.edges): its first block's top on the HUD's top
 	-- line (10 from the top, level with the corner pieces) and 10 between blocks, whichever of
 	-- them show (Kegan, 2026-12-21: "top and bottom padding consistent with spacing in between").
@@ -691,7 +690,7 @@ function Hud.start()
 	placeCentre()
 	ctx.placeCentre = placeCentre
 	gtGlow.Visible = false
-	-- Tapping it opens the Goals menu (Kegan, 2026-12-09: the tracker and NEXT GOAL both go there).
+	-- Tapping it opens the Goals menu (Kegan, 2026-12-09: the tracker goes there).
 	local tracked: any = nil
 	Ui.onTap(goalRow, function()
 		openPanel("goals")
@@ -1344,6 +1343,7 @@ function Hud.start()
 		elseif panel == "upgrade" then
 			open = Upgrade.open(ctx, arg)
 		elseif panel == "goals" then
+			goalDot.seen()
 			open = Goals.open(ctx, arg)
 		elseif panel == "rescue" then
 			open = Rescue.open(ctx)
@@ -1431,6 +1431,7 @@ function Hud.start()
 		fitBar()
 		carsButton.Visible = on("cars")
 		editButton.Visible = on("edit")
+		goalDot.show(s, if g then g.text else nil)
 		if g then
 			local have = math.min(g.target, g.have)
 			local done = have >= g.target
@@ -1743,7 +1744,7 @@ function Hud.start()
 		HubEventPill = true,
 	}
 	-- Out in the world (on foot or driving, any screen): the town's name and MY CARS are for the
-	-- view over your town. Out there they read "MY TOWN" at the Hub and in Meridian and, with the
+	-- view over your town. Out there they read "MY TOWN" at the Hub and in Velora and, with the
 	-- goal card, stacked four deep over the Hub's signs (new-player play-through, 2026-12-21).
 	local WORLD_HIDE: { [string]: boolean } = {
 		TownName = true, MyCars = true,

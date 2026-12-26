@@ -51,7 +51,7 @@ function Codes.open(ctx: any): Instance
 		PlaceholderColor3 = Color3.fromHex("#8aa0b8"),
 		BackgroundColor3 = Color3.fromHex("#eaf1fb"),
 		Position = UDim2.fromOffset(16, 50),
-		Size = UDim2.new(1, -196, 0, 56),
+		Size = UDim2.new(1, -212, 0, 56), -- (its thick edge and REDEEM's need a gap between them)
 		Parent = card,
 	}, { Ui.corner(14), Ui.stroke(3, Ui.EDGE), Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) }) :: TextBox
 	input:GetPropertyChangedSignal("Text"):Connect(function()

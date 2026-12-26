@@ -4,7 +4,7 @@ import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, rbox, beam, wellX, type V3 } from './kit'
 
-// Vandal: the police chases' prize (Roblox only), Meridian's most wanted getaway car, won on a
+// Vandal: the police chases' prize (Roblox only), Velora's most wanted getaway car, won on a
 // tenth five-star escape. A long, low black muscle fastback: a bandit's mask of a black visor
 // across the nose with slit lamps in it, a gold V on the grille, a shaker scoop through the hood,
 // gold pinstripes along every crease, louvres over the fastback glass, wide rear haunches, a
