@@ -201,6 +201,7 @@ stepDone("drawn")
 local SETTLE_WINDOW = 0.6 -- seconds of quiet in view before the cover lifts
 local SETTLE_PARTS = 25 -- parts in view arriving within that window that still count as quiet
 local SETTLE_MAX = 5 -- seconds step 6 may add at most
+local LAND_MAX = 10 -- ...or this many while new far land is coming in (client/Horizon)
 local SETTLE_QUEUE = 100 -- downloads still waiting that count as done enough
 local VIEW_FAR = 1200 -- studs: further than this isn't "in view" (fog, far copies)
 local recent: { { t: number, p: BasePart } } = {}
@@ -334,8 +335,13 @@ stepDone("downloads")
 local settleAt = os.clock()
 waitFor(function()
 	local now = os.clock()
-	if now - settleAt > SETTLE_MAX then
+	-- (The countryside's far copy, drawn on a server up to a minute old just as the cover lifted:
+	-- 1,553 parts and 4,324 downloads in the 2 s after, Studio 2026-12-26.)
+	local landComing = workspace:GetAttribute("FarLandDrawing") == true
+	if now - settleAt > (if landComing then LAND_MAX else SETTLE_MAX) then
 		return true
+	elseif landComing then
+		return false
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
