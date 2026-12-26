@@ -220,16 +220,8 @@ step("DesertLife")
 -- snowfall while you're there (client/Snowcrest).
 require(script.Snowcrest).start()
 step("Snowcrest")
--- Its people, chimney smoke, pool steam and soft wind (client/SnowLife).
-require(script.SnowLife).start()
-step("SnowLife")
--- Its skiers and snowboarders, up the lifts and down the runs (client/SnowSkiers).
-require(script.SnowSkiers).start()
-step("SnowSkiers")
--- Its chairlift, gondola and telescopes, and the three timed ski runs (client/SnowLifts, client/SkiRuns;
--- the skiing itself, client/Skiing, starts with client/GetIn, whose buttons it shares).
-require(script.SnowLifts).start()
-step("SnowLifts")
+-- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
+-- client/GetIn, whose buttons it shares).
 require(script.SkiRuns).start()
 step("SkiRuns")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
@@ -243,7 +235,6 @@ step("IslandRaces")
 require(script.DesertRally).start()
 step("DesertRally")
 require(script.IceRaces).start()
-require(script.SnowLake).start()
 step("IceRaces")
 require(script.DesertSpeed).start()
 step("DesertSpeed")
@@ -383,6 +374,10 @@ local LATE = {
 	"InsidePeople", -- the people in them and on the towers' floors
 	"CityLife", -- the people on the cities' sidewalks, their traffic lights
 	"Farmland", -- the farmsteads past the mountains, drawn by distance
+	"SnowLife", -- Snowcrest Peaks' people, chimney smoke, pool steam and soft wind
+	"SnowLifts", -- its chairlift, gondola and telescopes
+	"SnowSkiers", -- its skiers and snowboarders, up the lifts and down the runs
+	"SnowLake", -- the ice races' prize car on its plinth
 	"HubCircuit", -- the Hub Circuit's trees and crowd
 	"DragwayLife", -- the Dragway's woods, crowd, fans' cars and teams' trucks
 	"CityProps", -- the cities' parked cars, trees, lamps and street furniture
