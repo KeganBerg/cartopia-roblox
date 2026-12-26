@@ -92,6 +92,26 @@ return function(test)
 		assert(#bad == 0, `{#bad}: {table.concat(bad, "; ", 1, math.min(#bad, 80))}`)
 	end)
 
+	-- (Studio, 2026-12-26: Devil's Drop's skiers walked over the summit's bare rock.)
+	test("snowskiers: off the runs they walk on easy ground", function()
+		for _, o in Skiers.LIST do
+			local px, pz, ph = nil, nil, 0
+			for t = 0, Skiers.round(o.hill), 0.25 do
+				local s = Skiers.at(o, t, true)
+				if s.mode ~= "walk" then
+					px = nil
+					continue
+				end
+				local h = Snow.sample(s.x, s.z).h
+				if px then
+					local d = math.sqrt((s.x - px) ^ 2 + (s.z - pz) ^ 2)
+					local u, v = Snow.frame(s.x, s.z)
+					assert(d < 0.3 or math.abs(h - ph) / d < 0.7, string.format("%s %d climbs a cliff at %d, %d: %.1f in %.1f", o.hill, o.id, u, v, h - ph, d))
+				end
+				px, pz, ph = s.x, s.z, h
+			end
+		end
+	end)
 	test("snowskiers: they move smoothly the whole way round", function()
 		for _, o in Skiers.LIST do
 			local T = Skiers.round(o.hill)
