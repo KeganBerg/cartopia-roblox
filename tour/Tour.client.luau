@@ -90,6 +90,32 @@ for _, r in Runs.LIST do
 	end
 end
 -- The rink, the lake and the plaza from above.
+-- What the first walk missed or found.
+add("re-depot", uv(520, 9900, 102), uv(470, 9965, 70), 65, true)
+add("re-leapboard", uv(-1035, 10272, 112), uv(-1017, 10323, 100), 55, false)
+add("re-bunnyboard", uv(512, 10178, 120), uv(493, 10137, 112), 50, false)
+add("re-hutflag", uv(1450, 10745, 245), uv(1480, 10810, 232), 70, false)
+add("re-summitback", uv(760, 11215, 775), uv(704, 11165, 750), 70, false)
+add("re-halfwayback", uv(290, 10955, 325), uv(336, 10910, 298), 70, false)
+add("re-lodge", uv(-380, 10760, 185), uv(-460, 10890, 165), 70, true)
+add("re-eastwing", uv(-330, 10820, 182), uv(-380, 10900, 162), 70, false)
+add("re-steamvale", uv(-1160, 9680, 130), uv(-1235, 9800, 96), 70, true)
+do
+	-- In the woods: eye height by the thickest cells.
+	local list = {}
+	for _, sp in require(Shared.SnowWoods).spots() do
+		table.insert(list, { n = #sp.make(), x = sp.x, y = sp.y, z = sp.z })
+	end
+	table.sort(list, function(a, b)
+		return a.n > b.n
+	end)
+	for i, k in { 1, 6, 12 } do
+		local s = list[k]
+		local x, z = s.x - 95, s.z - 95
+		add("re-woods" .. i, Vector3.new(x, Snow.sample(x, z).h + 9, z), Vector3.new(s.x, s.y + 12, s.z), 70, i == 1)
+		add("re-woodsfar" .. i, Vector3.new(s.x - 420, s.y + 110, s.z - 420), Vector3.new(s.x, s.y, s.z), 60, false)
+	end
+end
 add("lake-track", uv(900, 9960, 100), uv(860, 9780, 66), 70, true)
 add("east-wing", uv(-350, 10850, 172), uv(-350, 10910, 162), 70, true)
 
