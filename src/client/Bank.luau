@@ -323,7 +323,7 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	rays(stageF, 60)
 	local both = (it.coins or 0) > 0 and (it.xp or 0) > 0
 	local big = if both then "2X + 2X" else "2X"
-	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 12), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
+	Ui.text({ Text = big, TextSize = if both then 44 else 64, Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 4), ZIndex = 4, Stroke = 3, StrokeColor = LINE, Shadow = 4, Parent = stageF })
 	-- What it doubles, as one centred word under the 2X ("COINS", "XP", "COINS + XP"): no picture
 	-- beside it, which pushed the word off the card's middle (Kegan, 2026-12-11).
 	local words = {}
@@ -333,7 +333,7 @@ local function boostCard(g: Instance, i: number, it: any, info: any, buy: (any) 
 	if (it.xp or 0) > 0 or it.forever == "xp" then
 		table.insert(words, "XP")
 	end
-	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 92), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+	Ui.text({ Text = table.concat(words, " + "), TextSize = if #words > 1 then 24 else 28, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 34), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
 	if forever then
 		ribbon(face, "FOREVER", { "#ffe066", "#f0a400" })
 	elseif it.tag then
@@ -399,7 +399,7 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	local size = if #list > 3 then 36 elseif #list > 1 then 40 else 46
 	local cellW = if #list > 3 then 42 else size + 6
 	local countSize = if #list > 3 then 15 else 20
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 26 else 18), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	row:SetAttribute("Bob", true)
@@ -415,7 +415,7 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	end
 	if best then
 		local word = `{best.luck}X LUCK`
-		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
+		Ui.text({ Text = word, TextSize = 28, Position = UDim2.fromOffset(0, 94), Size = UDim2.new(1, 0, 0, 32), ZIndex = 4, Stroke = 2.5, StrokeColor = LINE, Shadow = 3, Parent = stageF })
 	end
 	if it.tag then
 		ribbon(face, it.tag, { "#ff6b9a", "#e0245e" })

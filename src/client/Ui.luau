@@ -1313,7 +1313,7 @@ function Ui.seg(parent: Instance, props: { [string]: any }, items: { { id: strin
 			Ui.stroke(1, Ui.BLACK, 0.85).Parent = b
 		end
 		Ui.text({ Text = it.label, TextSize = textSize, TextColor3 = if sel then Ui.INK else Color3.fromHex("#546e7a"), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), Parent = b })
-		b.Activated:Connect(function()
+		Ui.onTap(b, function()
 			if not sel then
 				onPick(it.id)
 			end
@@ -1548,7 +1548,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		gloss.Visible = false
 		Ui.text({ Name = "Label", Text = it.label, TextSize = fitSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
 		faces[it.id] = face
-		face.Activated:Connect(function()
+		Ui.onTap(face, function()
 			Sfx.tab()
 			pick(it.id)
 			onChange(it.id)
@@ -1652,7 +1652,7 @@ function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: st
 		end
 		Ui.setTextSize(label, size)
 		faces[it.id] = face
-		face.Activated:Connect(function()
+		Ui.onTap(face, function()
 			Sfx.tab()
 			pick(it.id)
 			onChange(it.id)
