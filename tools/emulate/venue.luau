@@ -48,6 +48,13 @@ dress.Parent = game.Workspace
 if process.env.DRESS ~= "0" then
 	local VenueDress = emu.require(Client.VenueDress)
 	VenueDress.build(dress, CFrame.new(0, 0, 0), venue, len, far)
+	-- STEP=1: a second of the race with both cars halfway down (movers moved, fans there jumping).
+	if process.env.STEP then
+		VenueDress.start()
+		for _ = 1, 30 do
+			VenueDress.step(1 / 30, { len * 0.5, len * 0.5 })
+		end
+	end
 end
 
 local base = {}

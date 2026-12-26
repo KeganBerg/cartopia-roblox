@@ -66,24 +66,28 @@ export type Crews = typeof(setmetatable(
 	{} :: {
 		mods: Mods,
 		mem: { [string]: any },
+		-- Players whose crew is being started right now (their claim comes a moment before the crew).
+		making: { [number]: boolean },
 	},
 	Crews
 ))
 
 function Crews.new(mods: Mods): Crews
-	return setmetatable({ mods = mods, mem = {} }, Crews)
+	return setmetatable({ mods = mods, mem = {}, making = {} }, Crews)
 end
 
-function Crews._get(self: Crews, key: string): any
+-- A stored value, and whether it could be read (nil, false: the store didn't answer, which isn't
+-- the same as nothing being there).
+function Crews._get(self: Crews, key: string): (any, boolean)
 	local plain = self.mods.plain
 	if not plain then
 		local v = self.mem[key]
-		return if type(v) == "table" then table.clone(v) else v
+		return if type(v) == "table" then table.clone(v) else v, true
 	end
 	local ok, v = pcall(function()
 		return plain(STORE):GetAsync(key)
 	end)
-	return if ok then v else nil
+	return if ok then v else nil, ok
 end
 
 -- Changes a stored value in one step. fn gets the old value and returns the new one, nil to leave
@@ -194,22 +198,75 @@ function Crews.browse(self: Crews, q: string?): { any }
 	return out
 end
 
--- The crew a player is in, or nil.
-function Crews.mineId(self: Crews, userId: number): string?
-	local id = self:_get(`p:{userId}`)
-	return if type(id) == "string" then id else nil
+-- The browser's list for a player looking for a crew: the ones they can get into first (joining at
+-- once, then by asking), then the ones they can't yet; in each, crews still playing before quiet
+-- ones, then the strongest. At most SHOW, so the menu stays quick however many crews there are.
+Crews.SHOW = 30
+Crews.QUIET = 14 * 86400
+function Crews.forPlayer(rows: { any }, level: number, now: number): { any }
+	local function rank(c: any): number
+		if c.joinMode == "closed" then
+			return 4
+		elseif c.members >= c.cap then
+			return 3
+		elseif level < c.minLevel then
+			return 2
+		end
+		return if c.joinMode == "request" then 1 else 0
+	end
+	local list = table.clone(rows)
+	table.sort(list, function(a, b)
+		local ra, rb = rank(a), rank(b)
+		if ra ~= rb then
+			return ra < rb
+		end
+		local qa, qb = (a.seen or 0) < now - Crews.QUIET, (b.seen or 0) < now - Crews.QUIET
+		if qa ~= qb then
+			return qb
+		end
+		if a.power ~= b.power then
+			return a.power > b.power
+		end
+		return a.id < b.id
+	end)
+	local out = {}
+	for i = 1, math.min(#list, Crews.SHOW) do
+		out[i] = list[i]
+	end
+	return out
 end
 
-function Crews.crew(self: Crews, id: string): Crew?
-	local c = self:_get(`c:{id}`)
-	return if type(c) == "table" then c else nil
+-- The crew a player is in, or nil; and whether the store answered.
+function Crews.mineId(self: Crews, userId: number): (string?, boolean)
+	local id, ok = self:_get(`p:{userId}`)
+	return if type(id) == "string" then id else nil, ok
 end
 
--- A player's crew and rank, as they see it: { crew, role, requests? } or nil.
-function Crews.mine(self: Crews, userId: number): any?
-	local id = self:mineId(userId)
-	local c = id and self:crew(id)
+function Crews.crew(self: Crews, id: string): (Crew?, boolean)
+	local c, ok = self:_get(`c:{id}`)
+	return if type(c) == "table" then c else nil, ok
+end
+
+-- A player's crew and rank, as they see it: { crew, role, requests? } or nil. nil with "try again"
+-- when the store didn't answer (they may well be in one).
+function Crews.mine(self: Crews, userId: number): (any?, string?)
+	local id, okId = self:mineId(userId)
+	if not okId then
+		return nil, "try again"
+	end
+	if not id then
+		return nil
+	end
+	local c, okCrew = self:crew(id)
+	if not okCrew then
+		return nil, "try again"
+	end
 	if not c then
+		-- The crew is gone but the claim stayed (its last write failed): let the player go, or
+		-- they could never join or start another.
+		if not self.making[userId] then
+			self:_release(`p:{userId}`, id)
+		end
 		return nil
 	end
 	local me = c.members[tostring(userId)]
@@ -231,7 +288,10 @@ end
 
 -- The badge shown on a player's card: { tag, emblem, color, name } or nil.
 function Crews.badge(self: Crews, userId: number): any?
-	local m = self:mine(userId)
+	local m, why = self:mine(userId)
+	if why then
+		error("crews: the store didn't answer")
+	end
 	if not m then
 		return nil
 	end
@@ -323,9 +383,20 @@ function Crews.create(self: Crews, userId: number, who: Who, spec: any): (string
 	if bad then
 		return nil, bad
 	end
-	if self:mine(userId) then
-		return nil, "in a crew"
+	local already, why = self:mine(userId)
+	if already or why or self.making[userId] then
+		return nil, why or "in a crew"
 	end
+	self.making[userId] = true
+	local ok, made, no = pcall(Crews._start, self, userId, who, spec, name, tag)
+	self.making[userId] = nil
+	if not ok then
+		return nil, "try again"
+	end
+	return made, no
+end
+
+function Crews._start(self: Crews, userId: number, who: Who, spec: any, name: string, tag: string): (string?, string?)
 	local id = self.mods.newId()
 	if not self:_claimPlayer(userId, id) then
 		return nil, "in a crew"
@@ -434,12 +505,13 @@ function Crews.ask(self: Crews, userId: number, who: Who, id: string): (string?,
 	if type(id) ~= "string" then
 		return nil, "gone"
 	end
-	if self:mine(userId) then
-		return nil, "in a crew"
+	local already, why = self:mine(userId)
+	if already or why then
+		return nil, why or "in a crew"
 	end
-	local c = self:crew(id)
+	local c, okCrew = self:crew(id)
 	if not c then
-		return nil, "gone"
+		return nil, if okCrew then "gone" else "try again"
 	end
 	if c.joinMode == "closed" then
 		return nil, "closed"

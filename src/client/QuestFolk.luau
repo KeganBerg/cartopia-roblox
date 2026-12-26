@@ -325,9 +325,6 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 	m.Name = id
 	m.Parent = parent
 	local fig = TownLife.figure(p, m)
-	if fig.leash then
-		fig.leash:Destroy()
-	end
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanCollide = false

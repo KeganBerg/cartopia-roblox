@@ -2672,14 +2672,50 @@ local function bumperCars()
 		if side then
 			r = mul(r, rz(math.pi / 2))
 		end
-		local y = if side then 2.6 else 1.6
-		part("BumperCar", "Block", cu, y, cv, 3.6, 1.6, 5, cols[k + 1], "SmoothPlastic", r, { solid = true })
-		part("BumperRing", "Block", cu, y - 0.7, cv, 4.4, 0.6, 5.8, "#1f1f1f", "Rubber", r, { fine = false })
-		if not side then
-			part("BumperSeat", "Block", cu + r[3] * 0.9, 2.8, cv + r[9] * 0.9, 2.6, 1.2, 1.2, "#2a2a2a", "Fabric", r, { fine = true })
-			bar("BumperPole", { cu, 2.4, cv }, { cu, 13.6, cv }, 0.12, C.steel, "Metal", { fine = true })
+		local y = if side then 2.82 else 1.6
+		-- A place on the car: across, up, along (its nose is -z), turned with it.
+		local function at(px: number, py: number, pz: number): (number, number, number)
+			return cu + r[1] * px + r[2] * py + r[3] * pz, y + r[4] * px + r[5] * py + r[6] * pz, cv + r[7] * px + r[8] * py + r[9] * pz
 		end
-		ball("BumperLight", cu, y + 0.9, cv, 0.5, 0.5, 0.5, C.bulb, "Glass", nil, { tag = "off", fine = true })
+		local function bit(n: string, s: string, px: number, py: number, pz: number, bw: number, bh: number, bd: number, c: string, m: string, turn: { number }?, extra: { [string]: any }?)
+			local u, wy, v = at(px, py, pz)
+			part(n, s, u, wy, v, bw, bh, bd, c, m, if turn then mul(r, turn) else r, extra)
+		end
+		-- A slab with round ends, seen from above: two discs and the middle between them.
+		local function oval(n: string, py: number, bw: number, bl: number, bh: number, c: string, m: string, extra: { [string]: any }?)
+			for _, e in { -1, 1 } do
+				bit(n, "Cylinder", 0, py, e * (bl - bw) / 2, bh, bw, bw, c, m, rz(math.pi / 2), extra)
+			end
+			bit(n, "Block", 0, py, 0, bw, bh - 0.04, bl - bw, c, m, nil, extra)
+		end
+		local paint = cols[k + 1]
+		oval("BumperRing", -0.62, 4.4, 5.8, 0.76, "#1f1f1f", "Rubber")
+		oval("BumperCar", 0.15, 3.7, 5.1, 0.9, paint, "SmoothPlastic", { solid = true })
+		oval("BumperTrim", -0.12, 3.84, 5.24, 0.14, "#b9bec4", "Metal", { fine = true })
+		-- The cockpit sunk between the bonnet and the seat back, its cushion, dash and wheel.
+		oval("BumperWell", 0.61, 2.9, 3.6, 0.08, "#1b1b1f", "Rubber", { fine = true })
+		bit("BumperHood", "Ball", 0, 0.55, -1.35, 3.3, 1.5, 2.2, paint, "SmoothPlastic")
+		bit("BumperStripe", "Ball", 0, 0.57, -1.35, 0.7, 1.54, 2.26, "#f3ead8", "SmoothPlastic", nil, { fine = true })
+		bit("BumperDash", "Block", 0, 1.0, -0.5, 2.6, 0.5, 0.3, "#2a2a2e", "SmoothPlastic", rx(-0.35), { fine = true })
+		bit("BumperColumn", "Cylinder", 0, 1.2, -0.25, 0.7, 0.16, 0.16, "#8d9298", "Metal", ry(math.pi / 2), { fine = true })
+		bit("BumperWheel", "Cylinder", 0, 1.25, 0.08, 0.14, 1.1, 1.1, "#1b1b1f", "Rubber", ry(math.pi / 2), { fine = true })
+		bit("BumperBoss", "Cylinder", 0, 1.25, 0.1, 0.18, 0.34, 0.34, C.yellow, "SmoothPlastic", ry(math.pi / 2), { fine = true })
+		bit("BumperSeat", "Block", 0, 0.85, 1.0, 2.5, 0.45, 1.3, "#5a2a26", "Fabric", nil, { fine = true })
+		bit("BumperSeat", "Block", 0, 1.45, 1.72, 2.5, 1.2, 0.35, "#5a2a26", "Fabric", rx(0.18), { fine = true })
+		bit("BumperBack", "Block", 0, 1.35, 2.0, 2.9, 1.6, 0.3, paint, "SmoothPlastic", rx(0.18))
+		for _, e in { -1, 1 } do
+			bit("BumperLamp", "Ball", e * 1.05, 0.55, -2.15, 0.62, 0.62, 0.5, "#e9e4d2", "Glass", nil, { fine = true })
+			bit("BumperBadge", "Cylinder", e * 1.86, 0.2, 0, 0.06, 0.8, 0.8, "#f3ead8", "SmoothPlastic", nil, { fine = true })
+			-- Rust creeping up from the rubber.
+			bit("BumperRust", "Block", e * 1.86, -0.05, e * 0.55, 0.05, 0.4, 0.5, "#7a4a2c", "CorrodedMetal", nil, { fine = true })
+		end
+		if not side then
+			-- The pole up to the ceiling grid, on its socket behind the seat.
+			local pu, _, pv = at(0, 0, 2.3)
+			bit("BumperSocket", "Cylinder", 0, 0.75, 2.3, 0.5, 0.45, 0.45, "#5b5f66", "Metal", rz(math.pi / 2), { fine = true })
+			bar("BumperPole", { pu, 2.4, pv }, { pu, 13.6, pv }, 0.12, C.steel, "Metal", { fine = true })
+		end
+		bit("BumperLight", "Ball", 0, 1.32, -1.35, 0.4, 0.4, 0.4, C.bulb, "Glass", nil, { tag = "off", fine = true })
 	end
 	weeds(u0 - w / 2 - 1, v0 + 8, 5)
 	weeds(u0 + w / 2 + 1, v0 - 6, 5)

@@ -267,6 +267,45 @@ local function shell(out: { Piece })
 			gem(out, a, P + 7, L1 + 1.6, 0.9, DIAMOND)
 		end
 	end
+	-- The other three walls: granite pilasters with gold caps, more shop windows down the showroom's
+	-- length, brass wall lamps along the blank back rooms.
+	local function pilaster(a: number, l: number, along: boolean)
+		add(out, "Pilaster", "Block", a, P + 8.55, l, if along then 2.4 else 0.7, 15.3, if along then 0.7 else 2.4, GRANITE_L, { m = "Granite" })
+		add(out, "PilasterCap", "Block", a, P + 16.35, l, if along then 2.8 else 0.9, 0.3, if along then 0.9 else 2.8, GOLD, { m = "Metal" })
+		add(out, "PilasterFoot", "Block", a, P + 0.5, l, if along then 2.9 else 1, 1, if along then 1 else 2.9, GRANITE, { m = "Granite" })
+	end
+	local function sconce(a: number, l: number, da: number, dl: number)
+		add(out, "SconcePlate", "Block", a + da * 0.1, P + 9, l + dl * 0.1, if da == 0 then 0.9 else 0.2, 3.4, if da == 0 then 0.2 else 0.9, GOLD, { m = "Metal" })
+		add(out, "SconceGlow", "Cylinder", a + da * 0.6, P + 9.2, l + dl * 0.6, 2.4, 0.7, 0.7, "#fff1c9", { m = "Neon", rz = HALF_PI, lamp = "#ffd27a" })
+		for _, y in { 7.85, 10.55 } do
+			add(out, "SconceCap", "Cylinder", a + da * 0.6, P + y, l + dl * 0.6, 0.3, 0.9, 0.9, GOLD, { m = "Metal", rz = HALF_PI, tier = "fine" })
+		end
+	end
+	for _, e in { -1, 1 } do
+		local wall = if e < 0 then A0 else A1
+		for _, l in { -49, -30, -9, 9, 27, 45, 63 } do
+			pilaster(wall + e * 1.36, l, false)
+		end
+		for _, l in { -39.5, -19.5 } do
+			sconce(wall + e * 1.05, l, e, 0)
+		end
+		for _, l in { 0, 18, 36, 54 } do
+			add(out, "ShopWindow", "Block", wall + e * 1.06, P + 8.5, l, 0.1, 12, 10, "#9fd6ff", { m = "Glass", t = 0.35, glow = true })
+			add(out, "WindowFrame", "Block", wall + e * 1.12, P + 14.6, l, 0.2, 0.4, 10.6, GOLD, { m = "Metal" })
+			add(out, "WindowFrame", "Block", wall + e * 1.12, P + 2.4, l, 0.2, 0.4, 10.6, GOLD, { m = "Metal" })
+			for _, s in { -1, 1 } do
+				add(out, "WindowFrame", "Block", wall + e * 1.12, P + 8.5, l + s * 5.1, 0.2, 12.6, 0.4, GOLD, { m = "Metal" })
+			end
+			add(out, "WindowStand", "Cylinder", wall + e * 1.6, P + 4.5, l, 4, 0.5, 0.5, GOLD, { m = "Metal", rz = HALF_PI, tier = "fine" })
+			gem(out, wall + e * 1.6, P + 7, l, 0.9, DIAMOND)
+		end
+	end
+	for _, a in { -58, -38, -18, 2, 22 } do
+		pilaster(a, L0 - 1.36, true)
+	end
+	for _, a in { -48, -28, -8, 12 } do
+		sconce(a, L0 - 1.05, 0, -1)
+	end
 	-- The entrance: a gold frame, glass doors standing open, the canopy over them with the name.
 	for _, e in { -1, 1 } do
 		add(out, "DoorFrame", "Block", e * 9.3, P + 8, L1 + 1.3, 0.6, 16, 0.6, GOLD, { m = "Metal" })

@@ -2025,7 +2025,18 @@ it('exports every building and car', async () => {
   // Far-off pieces ride along with the camera in the web game (too distant to show parallax):
   // the scene is drawn twice with the camera in two places, and whatever moved with it becomes
   // "race:<venue>:far", drawn round the camera; the rest is "race:<venue>".
-  if (!only || only === 'race') await races()
+  // At noon on a fixed day, as the countryside is: the scene lights its lamps and towers by the clock,
+  // so Main Street's skyline came out black, or glowing white, by the hour the conversion ran.
+  if (!only || only === 'race') {
+    const { DAY_MS } = await import('./game/clock')
+    const realNow = Date.now
+    Date.now = () => Math.ceil(Date.UTC(2026, 0, 1) / DAY_MS) * DAY_MS
+    try {
+      await races()
+    } finally {
+      Date.now = realNow
+    }
+  }
   async function races() {
     const { RaceScene } = await import('./scene/RaceScene')
     const { VENUES } = await import('./scene/venues')
@@ -2114,6 +2125,20 @@ it('exports every building and car', async () => {
           if (g.type === 'CylinderGeometry' && Math.abs(P.radiusTop - 0.12) < 1e-6 && P.radialSegments === 8) o.parent.visible = false
         }
       })
+      // Dusty Mesa's mesas on the +x side stand back off its railway line (shared/VenueDress.RAIL_X,
+      // 8.8 here; client/VenueDress runs a freight along it). A mesa: a group whose lowest box is the
+      // bottom band (1.08 wide, #b5532f), turned a little.
+      if (v.id === 'desert') {
+        root.traverse((o) => {
+          const m = o as Mesh
+          const g = o.parent
+          if (!m.isMesh || m.geometry.type !== 'BoxGeometry' || !g || g.position.x < 8 || o.position.x !== 0 || Math.abs(o.position.y - o.scale.y / 2) > 1e-6) return
+          if ('#' + (m.material as MeshStandardMaterial).color.getHexString() !== '#b5532f') return
+          const reach = (o.scale.x * Math.cos(g.rotation.y) + o.scale.z * Math.abs(Math.sin(g.rotation.y))) / 2 + 0.6
+          g.position.x = Math.max(g.position.x, 10.2 + reach)
+        })
+        root.updateMatrixWorld(true)
+      }
       const z0 = cam.now!.position.z
       const first = walk(root, geos, geoList)
       // Down the road a way, and drawn again.

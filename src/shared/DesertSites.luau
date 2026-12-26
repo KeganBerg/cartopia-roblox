@@ -447,6 +447,21 @@ local function trainPieces(): { Piece }
 	return out
 end
 
+-- A freight on the move for the race venues (client/VenueDress): the engine at the front (facing
+-- +z, its front near z 30), its tender, and `cars` boxcars behind, rails'
+-- top at y 0. Its length, front to back, comes back with it.
+local FREIGHT = { { "#8a3b2a", "SUNDOWN LINE" }, { "#6e5a3a", "LUCKY STRIKE" }, { "#3f5a6e", nil }, { "#7a2f2f", nil }, { "#5a6e3f", "SUNDOWN LINE" } }
+function Sites.freight(cars: number): ({ Piece }, number)
+	local out: { Piece } = {}
+	locomotive(out, 2, 0)
+	tender(out, -10.5, 0)
+	for k = 1, cars do
+		local f = FREIGHT[(k - 1) % #FREIGHT + 1]
+		boxcar(out, -10.5 - k * 19, 0, f[1], f[2])
+	end
+	return out, 32 + 10.5 + cars * 19
+end
+
 -- ---- The Lucky Strike Mine ---------------------------------------------------------------------
 
 -- Its yard on a level pad at the railway's end (Desert.PADS.mine), the portal in the hill's face

@@ -194,10 +194,21 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 	local lastFence = ""
 	local lastLane = ""
 
+	-- Drawn before a new server's last few shapes were in: some plants may be missing, so the plots
+	-- are drawn again once they are.
+	local partial = false
+
 	return function(save: any)
 		if not save then
 			return
 		end
+		if partial and workspace:GetAttribute("ShapesReady") == true then
+			for k, m in plots do
+				m:Destroy()
+				plots[k] = nil
+			end
+		end
+		partial = workspace:GetAttribute("ShapesReady") ~= true
 		local land: { string } = save.land or {}
 		local owned: { [string]: boolean } = {}
 		for _, k in land do
@@ -320,6 +331,14 @@ function Countryside.start()
 		end)
 		if Remote.last then
 			update(Remote.last.save)
+		end
+		if workspace:GetAttribute("ShapesReady") ~= true then
+			workspace:GetAttributeChangedSignal("ShapesReady"):Once(function()
+				task.wait(1) -- (the last shapes reach this device too)
+				if Remote.last then
+					update(Remote.last.save)
+				end
+			end)
 		end
 	end)
 end

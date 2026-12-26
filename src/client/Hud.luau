@@ -12,7 +12,6 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -51,6 +50,7 @@ local GetIn = require(script.Parent.GetIn) :: any
 local Picking = require(script.Parent.Picking)
 local MenuTouch = require(script.Parent.MenuTouch)
 local Notices = require(script.Parent.Notices)
+local KeyGroups = require(script.Parent.KeyGroups)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
@@ -476,13 +476,13 @@ function Hud.start()
 		Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
 	})
 	local xpText = Ui.text({ Text = "0 XP", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = xpBox })
-	-- The ≡ badge sits beside the dial, clear of it (it overlapped the dial's rim), and opens the
+	-- The ≡ badge sits in the corner beside the dial's curve, clear of its rim, and opens the
 	-- menu itself, being outside the speedometer's own tap area.
-	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(89, 0), Size = UDim2.fromOffset(20, 20), Parent = speedo }, { radius = 10, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
+	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(83, 2), Size = UDim2.fromOffset(24, 24), Parent = speedo }, { radius = 12, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
 	Ui.onTap(menuFace :: any, function()
 		openPanel("account")
 	end)
-	Icons.draw("menu", menuFace, 13, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Icons.draw("menu", menuFace, 16, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	Ui.onTap(speedo, function()
 		openPanel("account")
 	end)
@@ -728,19 +728,8 @@ function Hud.start()
 	end
 	trophyShadow:GetPropertyChangedSignal("Size"):Connect(fitSlot)
 	fitSlot()
-	-- Sound on/off: mutes the game's sounds (they play through the Cartopia sound group).
-	local soundGroup = SoundService:FindFirstChild("Cartopia") or Ui.new("SoundGroup", { Name = "Cartopia", Volume = 1, Parent = SoundService })
-	local _, soundFace = Ui.hudTile(rightRow, "SoundSlot", 10)
-	soundFace.Name = "Sound"
-	local soundOn = Ui.emojiIcon({ Name = "On", Text = "🔊", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
-	local soundOff = Ui.emojiIcon({ Name = "Off", Text = "🔇", TextSize = 24, Size = UDim2.fromScale(1, 1), Parent = soundFace })
-	soundOff.Visible = false
-	Ui.onTap(soundFace, function()
-		local muted = not soundOff.Visible
-		soundOff.Visible = muted
-		soundOn.Visible = not muted
-		;(soundGroup :: SoundGroup).Volume = if muted then 0 else 1
-	end)
+	-- (The sound key that sat here is gone: the Menu's Sound settings do the same, and the row
+	-- needed fewer keys, Kegan 2026-12-26.)
 
 	-- Menus with a button of their own in this row (client/Panels with `hudButton`, by `hudOrder`:
 	-- the Star Pass and Daily Deals). Each returns the refresh to run with the town's state.
@@ -750,6 +739,8 @@ function Hud.start()
 			table.insert(panelButtons, mod.hudButton(rightRow, ctx))
 		end
 	end
+	-- Alike menus' keys fold into one key each, with a drop-down card (client/KeyGroups).
+	KeyGroups.build(rightRow, ctx)
 
 	-- The keys row keeps clear of the goal tracker: on a narrower screen (a 1280-wide laptop) the
 	-- trophy pill at its left end reached over the tracker's end (Kegan, 2026-12-15). The row stays
@@ -856,10 +847,10 @@ function Hud.start()
 				end
 			end
 		end
-		-- (The trophy pill and sound key go last: they're the least used.)
+		-- (The trophy pill goes last: it's the least used.)
 		table.sort(keys, function(a, b)
-			local la = if a.Name == "TrophySlot" or a.Name == "SoundSlot" then 1 else 0
-			local lb = if b.Name == "TrophySlot" or b.Name == "SoundSlot" then 1 else 0
+			local la = if a.Name == "TrophySlot" then 1 else 0
+			local lb = if b.Name == "TrophySlot" then 1 else 0
 			if la ~= lb then
 				return la < lb
 			end
@@ -874,7 +865,7 @@ function Hud.start()
 		end
 		local pages = if compact then math.max(1, math.ceil(shownKeys / KEEP_UP)) else 1
 		local page = (moreSlot:GetAttribute("Page") or 0) :: number
-		if page >= pages or (page > 0 and os.clock() - moreOpenedAt > 6) then
+		if page >= pages or (page > 0 and os.clock() - moreOpenedAt > 6 and not KeyGroups.isOpen()) then
 			page = 0
 		end
 		moreSlot:SetAttribute("Page", page)
@@ -1283,7 +1274,6 @@ function Hud.start()
 	Ui.emojiIcon({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
 	local duelBadge, duelText = Ui.badge(duelFace)
 	duelBadge.Visible = true
-	local duelsSeen = 0
 	-- After the welcome-back and daily screens have had their turn.
 	local startedAt = os.clock()
 	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(2, TILE_H + COL_GAP), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, { radius = 16, stroke = 3, drop = 5, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
@@ -1390,7 +1380,7 @@ function Hud.start()
 				end)
 			end
 			Ui.setText(levelText, tostring(s.level))
-			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
+			Ui.setText(xpText, `{if s.xp < 1e6 then Ui.commas(s.xp) else Ui.compact(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu: {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
 		end
 		-- (Held still while Lucky Roll's reel spins: Juice.money.)
@@ -1454,12 +1444,7 @@ function Hud.start()
 		for _, f in panelButtons do
 			f(s)
 		end
-		-- The Menu's Sound switch mutes the same group; keep the button's icon in step.
-		local muted = (soundGroup :: SoundGroup).Volume == 0
-		if soundOff.Visible ~= muted then
-			soundOff.Visible = muted
-			soundOn.Visible = not muted
-		end
+		KeyGroups.refreshAll()
 		local waiting = Players.LocalPlayer:GetAttribute("Mail")
 		waiting = if type(waiting) == "number" then waiting else 0
 		setShown(bell, waiting > 0 and not visiting and not inTutorial and not Placement.active())
@@ -1468,11 +1453,6 @@ function Hud.start()
 		setShown(duelBell, challenges > 0 and not visiting and not inTutorial and not Placement.active())
 		duelBell.Position = UDim2.new(1, if wants(bell) then -152 else -96, 1, -207)
 		Ui.setText(duelText, tostring(challenges))
-		-- A new challenge rings once.
-		if challenges > duelsSeen then
-			Sfx.challenge()
-		end
-		duelsSeen = challenges
 		-- Pops the mail open once, when nothing else is on screen and the tutorial is done.
 		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and not Picking.active() and os.clock() - startedAt > 20 then
 			mailShown = true
@@ -1819,6 +1799,10 @@ function Hud.start()
 			end
 		end)
 		local at, size = sheetBox()
+		-- (The keys' drop-down card, client/KeyGroups, reaches over what's under it as a menu does.)
+		if not at and ctx.keyMenu then
+			at, size = ctx.keyMenu()
+		end
 		local key = if at and size then `{math.round(at.X)},{math.round(at.Y)},{math.round(size.X)},{math.round(size.Y)}` else ""
 		local drive = phoneDrive()
 		if drive then
@@ -1948,6 +1932,9 @@ function Hud.start()
 		while true do
 			task.wait(0.5)
 			refresh()
+			if open then
+				KeyGroups.close()
+			end
 			foldKeys()
 			-- (A menu that closed some other way, or moved for the top bar.)
 			coverHud()
