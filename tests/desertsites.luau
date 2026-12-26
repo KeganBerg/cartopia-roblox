@@ -26,8 +26,14 @@ return function(test)
 		local across = math.abs(-(u - M[1]) * M[4] + (v - M[2]) * M[3])
 		assert(along > 2 and along < 18 and across < 2, `the line ends {along} in, {across} off the mouth`)
 		-- The hill climbs behind the mouth and the yard in front is level with the pad.
-		local hx, hz = Desert.toWorld(M[1] + M[3] * 14, M[2] + M[4] * 14)
-		assert(Desert.sample(hx, hz).h > Desert.PAD_Y + 8, "the hill rises over the adit")
+		-- Beside the tunnel the hill climbs over its roof; in it, the floor is open (cut) back to the
+		-- mouth's dark back wall, so the frame doesn't stand against rock (Studio 2026-12-26).
+		local hx, hz = Desert.toWorld(M[1] + M[3] * 14 - M[4] * 8, M[2] + M[4] * 14 + M[3] * 8)
+		assert(Desert.sample(hx, hz).h > Desert.PAD_Y + 20, "the hill rises over the adit")
+		for d = 0, 16, 2 do
+			local tx, tz = Desert.toWorld(M[1] + M[3] * d, M[2] + M[4] * d)
+			assert(Desert.sample(tx, tz).h < Desert.PAD_Y + 0.5, `the tunnel is open {d} in`)
+		end
 		local yx, yz = Desert.toWorld(M[1] - M[3] * 16, M[2] - M[4] * 16)
 		assert(math.abs(Desert.sample(yx, yz).h - Desert.PAD_Y) < 1.5, `the yard in front is {Desert.sample(yx, yz).h - Desert.PAD_Y} off the pad`)
 		assert(Desert.sample(mx, mz).h < Desert.PAD_Y + 5, "the adit starts at the hill's foot")

@@ -199,6 +199,21 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 		local s, c = Land.tunnelFrame(x0 + S / 2, z0 + S / 2)
 		nearBore = s > -S and s < T.len + S and math.abs(c) < T.BORE + S
 	end
+	-- (And the Lucky Strike Mine's tunnel cut, shared/Desert.mineCut: narrower than SAMPLE * V, so
+	-- filled in between samples it vanished and left the portal against rock, Studio 2026-12-26.)
+	local cut = nil
+	do
+		local S = CHUNK * V
+		if Desert.near(x0 + S / 2, z0 + S / 2, S) then
+			local mc = Desert.mineCut()
+			if mc then
+				local mx, mz = Desert.toWorld(mc[1], mc[2])
+				if math.abs(mx - (x0 + S / 2)) < S + 30 and math.abs(mz - (z0 + S / 2)) < S + 30 then
+					cut = mc
+				end
+			end
+		end
+	end
 	for u = 0, CHUNK - 1 do
 		local tr, fr, mr, wr = {}, {}, {}, {}
 		local qr = {}
@@ -228,6 +243,16 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if out > 0 and out < APRON and math.abs(c) <= T.BORE then
 					exact = sampleAt(x, z)
 					h = math.min(h, exact.h)
+					apron = true
+				end
+			end
+			if cut then
+				local cu, cv = Desert.frame(x, z)
+				local du, dv = cu - cut[1], cv - cut[2]
+				local along, side = du * cut[3] + dv * cut[4], -du * cut[4] + dv * cut[3]
+				if along > -6 and along < Desert.MINE_TUNNEL + 2 and math.abs(side) < 8 then
+					exact = sampleAt(x, z)
+					h = exact.h
 					apron = true
 				end
 			end
