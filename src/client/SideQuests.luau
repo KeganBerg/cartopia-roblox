@@ -522,7 +522,7 @@ function SideQuests.start()
 			local step = q and progress[q.id] or 0
 			local text = q and Quests.hint(q, step)
 			local now = q and q.steps[step]
-			-- (The bone finder's own card says where: client/DesertQuests.)
+			-- (The bone finder's or the snowplough's own card says where: client/DesertQuests, SnowQuests.)
 			if not q or not text or (now and now.finder) then
 				showTracker(root, nil, nil)
 				return
@@ -554,7 +554,7 @@ function SideQuests.start()
 			-- overhead.)
 			local inDepths = player:GetAttribute("DepthsRun") ~= nil
 			if spot and hrp and not inDepths then
-				near = running or Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < (if st and st.track and player:GetAttribute("InDesert") then st.track else TRACK_NEAR)
+				near = running or Vector2.new(hrp.Position.X - spot.x, hrp.Position.Z - spot.z).Magnitude < (if st and st.track and (player:GetAttribute("InDesert") or player:GetAttribute("InSnowcrest")) then st.track else TRACK_NEAR)
 			end
 			local menu = root:FindFirstChild("Panel") ~= nil or (hudGui ~= nil and hudGui:FindFirstChild("Panel") ~= nil)
 			if not near or menu then

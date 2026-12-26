@@ -144,6 +144,32 @@ const COPPER_DEFS = `  // The Sundown Badlands' prize for all 25 gold nuggets. $
     swatch: 'linear-gradient(172deg, transparent 0 46%, #f6b834 47% 52%, transparent 53%) 0 0 / 40px 22px, radial-gradient(circle at 72% 30%, #36a08e 0 10%, transparent 16%) 0 0 / 34px 34px, repeating-linear-gradient(176deg, #7a321c 0 7px, #e28652 7px 14px, #b8582e 14px 21px)' },
 `
 
+// The Glacier Pearl wrap (n 45): Snowcrest Peaks' prize for all 25 snow globes (shared/SnowGlobes;
+// Kegan approved the prize 2026-12-26). Mother of pearl like deep clean ice, frost over it and a slow
+// northern-lights sheen. Its Roblox tiles are drawn by tools/models/skins-roblox/glacierpearl.py
+// (skin45-*.png, kept in tools/models/skins/).
+const PEARL_MARK = '// globeskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const PEARL_GLSL = `  } else if (id == 45) { ${PEARL_MARK}
+    // Glacier Pearl (Snowcrest Peaks, all 25 snow globes): milky white folding into glacier blue,
+    // blush and mint on the bends, and slow curtains of northern lights over it.
+    float fold = sin(6.2832 * (uv0.x + uv0.y + 0.16 * sin(6.2832 * uv0.y)));
+    float fold2 = sin(6.2832 * (2.0 * uv0.x - uv0.y + 0.2 * sin(6.2832 * (uv0.x + uv0.y))));
+    float d = 0.52 + 0.26 * fold + 0.14 * fold2;
+    col = mix(vec3(0.36, 0.62, 0.82), vec3(0.98, 0.99, 1.0), clamp(d, 0.0, 1.0));
+    col += (0.5 + 0.5 * sin(d * 106.8)) * 0.03;
+    col = mix(col, vec3(1.0, 0.81, 0.89), 0.25 * pow(max(0.0, cos(d * 10.68 + 0.5)), 2.0));
+    col = mix(col, vec3(0.69, 0.96, 0.89), 0.25 * pow(max(0.0, cos(d * 10.68 + 3.46)), 2.0));
+    float wave = 0.5 + 0.5 * cos(6.2832 * (uv0.x - uv0.y + 0.14 * sin(6.2832 * uv0.y) - t * 0.25));
+    glow += mix(vec3(0.47, 1.0, 0.84), vec3(0.8, 0.7, 1.0), 0.5 + 0.5 * fold) * pow(wave, 4.0) * 0.28;
+    rough = 0.2;
+`
+
+const PEARL_DEFS = `  // Snowcrest Peaks' prize for all 25 snow globes. ${PEARL_MARK}
+  { id: 'glacierpearl', n: 45, name: 'Glacier Pearl', tier: 'epic', blurb: 'Snowcrest Peaks prize: find all 25 snow globes', unlock: { event: 'globes' },
+    swatch: 'radial-gradient(circle at 28% 30%, #ffffff 0 14%, transparent 34%) 0 0 / 40px 40px, radial-gradient(circle at 76% 68%, #c9f4e6 0 10%, transparent 34%) 0 0 / 46px 46px, linear-gradient(135deg, #f4fafe, #a9d3ec 45%, #dcd3f8 70%, #7fb8dc)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -163,10 +189,12 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', CORAL_DEFS, CORAL_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', COPPER_GLSL, COPPER_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', COPPER_DEFS, COPPER_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', PEARL_GLSL, PEARL_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', PEARL_DEFS, PEARL_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl)` : 'jobskins: already there')
 }

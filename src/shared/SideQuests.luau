@@ -137,6 +137,11 @@ local DesertQuests = (
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DesertQuests"))
 		else (require :: any)("./DesertQuests")
 ) :: any
+local SnowQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SnowQuests"))
+		else (require :: any)("./SnowQuests")
+) :: any
 local IslandQuests = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandQuests"))
@@ -182,8 +187,9 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
 -- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
 -- quiet: no glowing column at it (a spot to search for: the desert's lost bones, the lost hiker).
--- finder: the bone finder's card (client/DesertQuests) stands in for the tracker on this step.
--- track: how far from it the tracker shows, in the desert (its places are further apart).
+-- finder: a card of its own (the bone finder's, client/DesertQuests; the snowplough's,
+-- client/SnowQuests) stands in for the tracker on this step.
+-- track: how far from it the tracker shows, in the desert and at the resort (places further apart).
 export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
 export type Quest = {
 	id: string,
@@ -1563,6 +1569,69 @@ local function build(): { Quest }
 			finish = "The hiker's safe at the Starlite Motor Inn! Ranger Reyes pays you the rescue fund's reward.",
 		})
 	end
+	-- Snowcrest Peaks' everyday quests (shared/SnowQuests; step 5 of the resort plan, the usual pay).
+	do
+		local TRACK = 3600
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: any = { x = p.x, y = p.y, z = p.z, text = text, track = TRACK }
+			for k, v in extra or {} do
+				st[k] = v
+			end
+			return st
+		end
+		local function giver(g: any, name: string, say: string, thanks: string): any
+			return { name = name, x = g.x, y = g.y, z = g.z, say = say, thanks = thanks, ax = g.ax, az = g.az, ox = g.ox, oz = g.oz, snow = true }
+		end
+		-- Lost Skier: a pole and a glove down the slope, then a red flare in the pines after dark.
+		local k = SnowQuests.skier()
+		table.insert(quests, {
+			id = "lostskier",
+			name = "Lost Skier",
+			secret = false,
+			giver = giver(k.giver, "Ranger Kari", "One of our skiers never made it back! They went down the slope below this hut. Look for anything they dropped, please hurry!", "You found them! Rescue Hut 7 owes you one."),
+			steps = {
+				at(k.pole, "Search the slope just below Rescue Hut 7 for anything the lost skier dropped.", { reach = 14, quiet = true }),
+				at(k.glove, "A ski pole! They fell here and slid on down. Keep going down the slope.", { reach = 14, quiet = true }),
+				at(k.skier, "A glove, still warm! After dark, look for the red glow of a flare down the slope.", { needs = "Night", reach = 16, quiet = true }),
+				at(k.hut, "Found them, cold but fine! Get your car and drive them back up the blue-flag trail to Rescue Hut 7.", { needs = "Driving", reach = 18 }),
+			},
+			stay = true,
+			finish = "Safe by the fire at Rescue Hut 7! Ranger Kari pays you the rescue fund's reward.",
+		})
+		-- Cocoa Run: three hot cocoas up to the patrol at Halfway Station while they're hot.
+		local c = SnowQuests.cocoa()
+		table.insert(quests, {
+			id = "cocoarun",
+			name = "Cocoa Run",
+			secret = false,
+			giver = giver(c.giver, "Greta", "The ski patrol up at Halfway Station is freezing! Take them these three cocoas before they go cold. The chairlift's quickest!", "Still steaming! You're the best waiter on the mountain."),
+			steps = {
+				at(c.patrol, "Ride the chairlift behind the village up to Halfway Station and give Ivo the cocoas while they're hot!", {
+					timed = SnowQuests.COCOA_TIME,
+					reach = 9,
+					restart = "giver",
+					late = "Too slow! The cocoas went cold. Back to Greta at Fondue & Fireside for a hot tray.",
+				}),
+			},
+			stay = true,
+			finish = "Three hot cocoas for a cold patrol! Greta pays you from the cafe's tip jar.",
+		})
+		-- Plough the Pass: Snowcat 4 down Whitepine Pass, through its 12 drifts.
+		local p = SnowQuests.plough()
+		local d = SnowQuests.drifts()
+		table.insert(quests, {
+			id = "ploughpass",
+			name = "Plough the Pass",
+			secret = false,
+			giver = giver(p.giver, "Moe", "Fresh snow's blocked Whitepine Pass, and my back's gone out! Take Snowcat 4 and clear all 12 drifts, would you?", "Smooth as a ribbon! You can drive a snowcat for me any day."),
+			steps = {
+				at(p.cat, "Climb into Snowcat 4, the yellow one outside the Snowcat Depot.", { needs = "Snowcat", reach = 60 }),
+				at(d[1], "Drive Snowcat 4 down Whitepine Pass, through the avalanche gallery, and plough all 12 drifts.", { needs = SnowQuests.DONE_KEY, anywhere = true, quiet = true, finder = true }),
+			},
+			stay = true,
+			finish = "Whitepine Pass is clear from top to bottom! Moe pays you over the radio.",
+		})
+	end
 	-- Secret: Mango Key's Temple of the Sun (shared/IslandTemple; step 5 of the island plan). Old
 	-- Kimo on Port Sol's pier, the smugglers' cave behind Emerald Falls (their map and the carving),
 	-- four masks round the island, the Sun Altar on the crater rim, then down the Ember Shaft to the
@@ -1701,6 +1770,12 @@ SideQuests.LOOKS = {
 	water = { skin = "#8d5524", shirt = "#f3e6d0", pants = "#3e4a5a", top = "tee", hair = "bun", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#7a4a2a", apron = "#b5382a", hold = "pail", pose = "wave" },
 	losthiker = { skin = "#c68642", shirt = "#cbb888", pants = "#4d5a3a", top = "jacket", coat = "#8a7a4c", hair = "ponytail", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#a98a58", hold = "map", pose = "wave" },
 	deserthiker = { skin = "#ffdbac", shirt = "#26a69a", pants = "#5d4e37", top = "hoodie", coat = "#ef6c00", hair = "curly", hairColour = "#6d4c41", hat = "beanie", hatColour = "#fdd835", hold = "flashlight", pose = "wave" },
+	-- Snowcrest Peaks (shared/SnowQuests): Ranger Kari, the lost skier, Greta, Ivo of the patrol, Moe.
+	lostskier = { skin = "#ffdbac", shirt = "#f5f5f5", pants = "#1f2933", top = "jacket", coat = "#d32f2f", hair = "ponytail", hairColour = "#d8a657", hat = "beanie", hatColour = "#f5f5f5", hold = "map", pose = "wave" },
+	snowskier = { skin = "#c68642", shirt = "#ffca28", pants = "#37474f", top = "jacket", coat = "#00acc1", hair = "curly", hairColour = "#3b2416", hat = "beanie", hatColour = "#ff7043", hold = "flare", pose = "wave" },
+	cocoarun = { skin = "#f1c9a5", shirt = "#ffffff", pants = "#4e342e", top = "jacket", coat = "#8e2f3c", hair = "bun", hairColour = "#c98a4b", apron = "#fdf3e0", hold = "cocoa", pose = "wave" },
+	ivo = { skin = "#a1665e", shirt = "#f5f5f5", pants = "#1f2933", top = "jacket", coat = "#d32f2f", hair = "short", hairColour = "#1b1b1b", hat = "beanie", hatColour = "#1f2933", beard = "#1b1b1b", pose = "wave" },
+	ploughpass = { skin = "#e0ac69", shirt = "#b0bec5", pants = "#37474f", top = "jacket", coat = "#ef8a17", hair = "short", hairColour = "#8d8d8d", hat = "flat", hatColour = "#4e342e", beard = "#bdbdbd", hold = "clipboard", pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },

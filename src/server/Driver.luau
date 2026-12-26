@@ -33,7 +33,7 @@ Driver.MAX_SCALE = 1
 -- left off in the car rather than shrinking the driver to fit them under the roof.
 Driver.TALL_HAT = 0.8
 
-export type Cabin = { hip: Vector3, back: number, wheel: Vector3, tilt: number, rim: number, pedals: Vector3, roof: number }
+export type Cabin = { hip: Vector3, back: number, wheel: Vector3, tilt: number, rim: number, pedals: Vector3, roof: number, tall: boolean? }
 
 function Driver.cabin(id: string?): Cabin?
 	local all = Catalog.CABINS
@@ -115,7 +115,7 @@ function Driver.scaleFor(rig: Model, cab: Cabin, carScale: number): (number, num
 	local thigh = part(rig, "LeftUpperLeg")
 	local seat = (if thigh then thigh.Size.Z / 2 else 0.5)
 	local top = headTop(rig)
-	local room = math.min(cab.roof, Driver.MAX_ROOF) * carScale * Driver.HEADROOM
+	local room = (if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * carScale * Driver.HEADROOM
 	local lean = cab.back
 	local s = room / math.max(seat + top * math.cos(lean), 1e-3)
 	if s < Driver.TARGET then

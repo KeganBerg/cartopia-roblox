@@ -1,7 +1,8 @@
 --!nocheck
 -- The far places' hidden finds (client/Finds): Mango Key's seashells, or with SET=nuggets the
--- Sundown Badlands' gold nuggets: the tracker, the prize card, the counter and the two models of
--- each. (Its files are build/islandshells-*, or build/desertnuggets-*.)
+-- Sundown Badlands' gold nuggets or SET=globes Snowcrest Peaks' snow globes: the tracker, the prize
+-- card, the counter and the models of each. (Its files are build/islandshells-*,
+-- build/desertnuggets-* or build/snowglobes-*.)
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -78,16 +79,20 @@ game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
-local nuggets = process.env.SET == "nuggets"
-local FILE = if nuggets then "desertnuggets" else "islandshells"
+-- Each set: its files' name, modules, a few found ones, and the two of its models drawn side by side.
+local SETS = {
+	shells = { file = "islandshells", set = "IslandShells", ui = "Shells", kinds = { "scallop", "conch" }, some = "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1" },
+	nuggets = { file = "desertnuggets", set = "DesertNuggets", ui = "Nuggets", kinds = { "lump", "quartz" }, some = "pool,gasback,petes,watertower,welcome,porch,livery,cart,walk,bridge,ridge,tent" },
+	globes = { file = "snowglobes", set = "SnowGlobes", ui = "Globes", kinds = { "pine", "cabin", "snowman" }, some = "cafe,tree,rink,icebox,gallery,gun,cairn,stand,hut,pool,ramp,cabin" },
+}
+local SET = SETS[process.env.SET or "shells"]
+local FILE = SET.file
 local shared = game:GetService("ReplicatedStorage").Shared
-local Shells = emu.require(if nuggets then shared.DesertNuggets else shared.IslandShells)
-local Popup = emu.require(if nuggets then client.Popups.Nuggets else client.Popups.Shells)
-local Panel = emu.require(if nuggets then client.Panels.Nuggets else client.Panels.Shells)
-local CShells = emu.require(if nuggets then client.DesertNuggets else client.IslandShells)
-local some = if nuggets
-	then "pool,gasback,petes,watertower,welcome,porch,livery,cart,walk,bridge,ridge,tent"
-	else "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1"
+local Shells = emu.require(shared[SET.set])
+local Popup = emu.require(client.Popups[SET.ui])
+local Panel = emu.require(client.Panels[SET.ui])
+local CShells = emu.require(client[SET.set])
+local some = SET.some
 local everyone = {}
 for _, s in Shells.LIST do
 	table.insert(everyone, s.id)
@@ -104,6 +109,14 @@ local CASES = {
 	prize = function(ctx)
 		Popup._card(ctx, function() end)
 	end,
+	-- Every kind big, as the set's picture draws it (sets with a picture of their own).
+	kinds = function(ctx)
+		for i, kind in if CShells.picture then SET.kinds else {} do
+			local v = CShells.picture(ctx.gui, 380, UDim2.new(0.5, (i - (#SET.kinds + 1) / 2) * 400, 0.5, 0), 5)
+			v.Model:Destroy()
+			CShells._build({ id = kind, kind = kind }).Parent = v
+		end
+	end,
 	pill = function(_ctx)
 		player:SetAttribute(Shells.ATTR, some)
 		CShells._pill(false)
@@ -112,6 +125,10 @@ local CASES = {
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
 for case, fn in CASES do
+	-- (Only the models, no words: drawn when asked for, not in the text check.)
+	if case == "kinds" and process.env.CASES == nil then
+		continue
+	end
 	if process.env.CASES and not string.find(process.env.CASES, case, 1, true) then
 		continue
 	end
@@ -146,13 +163,12 @@ for case, fn in CASES do
 	end
 end
 fs.writeFile(`build/{FILE}.json`, serde.encode("json", { parts = {} }))
--- The two shells side by side, close up.
-local m1 = CShells._build({ id = "a", kind = if nuggets then "lump" else "scallop" })
-m1:PivotTo(roblox.CFrame.new(-2.2, 0, 0))
-m1.Parent = game.Workspace
-local m2 = CShells._build({ id = "b", kind = if nuggets then "quartz" else "conch" })
-m2:PivotTo(roblox.CFrame.new(2.2, 0, 0))
-m2.Parent = game.Workspace
+-- The set's kinds side by side, close up.
+for i, kind in SET.kinds do
+	local m = CShells._build({ id = kind, kind = kind })
+	m:PivotTo(roblox.CFrame.new((i - (#SET.kinds + 1) / 2) * (if #SET.kinds > 2 then 2.6 else 4.4), 0, 0))
+	m.Parent = game.Workspace
+end
 local parts = {}
 for _, d in game.Workspace:GetDescendants() do
 	if d:IsA("BasePart") then
