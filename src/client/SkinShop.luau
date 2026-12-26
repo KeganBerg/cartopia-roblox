@@ -39,6 +39,9 @@ local function source(d: any): { Kit.Item }
 	elseif u.event == "shells" then
 		-- (Mango Key's prize for all 30 seashells, server/IslandShells.)
 		return { { kind = "lock", text = "Mango Key" } }
+	elseif u.event == "nuggets" then
+		-- (The Sundown Badlands' prize for all 25 gold nuggets, server/DesertNuggets.)
+		return { { kind = "lock", text = "Badlands" } }
 	elseif u.event then
 		return { { kind = "lock", text = "Event" } }
 	end

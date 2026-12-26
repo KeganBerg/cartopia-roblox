@@ -228,6 +228,9 @@ ExplorerBook.PAGES = {
 	quest("coconuts", "Coconut Run", "🥥", "Port Sol's smoothie bar has run out of coconuts"),
 	quest("surfboard", "Lost Board", "🏄", "A Port Sol surfer has lost his lucky board"),
 	quest("turtles", "Turtle Night", "🐢", "Turtle eggs on Mango Key are about to hatch"),
+	quest("fossils", "Fossil Dig", "🦴", "The giant skeleton at Bone Ridge is missing some bones"),
+	quest("water", "Water for the Spur", "💧", "The Rusty Spur's taps have run dry"),
+	quest("losthiker", "Lost in the Canyon", "🔦", "Someone never came back from Rattlesnake Canyon"),
 
 	-- (Golden Keys: one page per key, added from shared/GoldenKeys below.)
 

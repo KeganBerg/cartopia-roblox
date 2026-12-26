@@ -1,6 +1,7 @@
 --!nocheck
--- Mango Key's seashells (client/IslandShells, Panels/Shells, Popups/Shells): the tracker, the prize
--- card, the 🐚 counter, and the two shell models.
+-- The far places' hidden finds (client/Finds): Mango Key's seashells, or with SET=nuggets the
+-- Sundown Badlands' gold nuggets: the tracker, the prize card, the counter and the two models of
+-- each. (Its files are build/islandshells-*, or build/desertnuggets-*.)
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -77,29 +78,34 @@ game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
-local Shells = emu.require(game:GetService("ReplicatedStorage").Shared.IslandShells)
-local Popup = emu.require(client.Popups.Shells)
-local Panel = emu.require(client.Panels.Shells)
-local CShells = emu.require(client.IslandShells)
-local some = "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1"
+local nuggets = process.env.SET == "nuggets"
+local FILE = if nuggets then "desertnuggets" else "islandshells"
+local shared = game:GetService("ReplicatedStorage").Shared
+local Shells = emu.require(if nuggets then shared.DesertNuggets else shared.IslandShells)
+local Popup = emu.require(if nuggets then client.Popups.Nuggets else client.Popups.Shells)
+local Panel = emu.require(if nuggets then client.Panels.Nuggets else client.Panels.Shells)
+local CShells = emu.require(if nuggets then client.DesertNuggets else client.IslandShells)
+local some = if nuggets
+	then "pool,gasback,petes,watertower,welcome,porch,livery,cart,walk,bridge,ridge,tent"
+	else "castle,volley,stacks,cabana,pier,lifeguard,tower,ruins,bridge,landing,rim,tube1"
 local everyone = {}
 for _, s in Shells.LIST do
 	table.insert(everyone, s.id)
 end
 local CASES = {
 	panel = function(ctx)
-		player:SetAttribute("IslandShells", some)
+		player:SetAttribute(Shells.ATTR, some)
 		Panel.open(ctx)
 	end,
 	panelall = function(ctx)
-		player:SetAttribute("IslandShells", table.concat(everyone, ","))
+		player:SetAttribute(Shells.ATTR, table.concat(everyone, ","))
 		Panel.open(ctx)
 	end,
 	prize = function(ctx)
 		Popup._card(ctx, function() end)
 	end,
 	pill = function(_ctx)
-		player:SetAttribute("IslandShells", some)
+		player:SetAttribute(Shells.ATTR, some)
 		CShells._pill(false)
 		CShells._pill(true)
 	end,
@@ -133,18 +139,18 @@ for case, fn in CASES do
 		end
 		Emu.resumeWaits()
 		local nodes = Gui.dump(gui, W, H)
-		fs.writeFile(`build/islandshells-{case}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
+		fs.writeFile(`build/{FILE}-{case}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		CShells._pill(false)
 		gui:Destroy()
 		Emu.resumeWaits()
 	end
 end
-fs.writeFile("build/islandshells.json", serde.encode("json", { parts = {} }))
+fs.writeFile(`build/{FILE}.json`, serde.encode("json", { parts = {} }))
 -- The two shells side by side, close up.
-local m1 = CShells._build({ id = "a", kind = "scallop" })
+local m1 = CShells._build({ id = "a", kind = if nuggets then "lump" else "scallop" })
 m1:PivotTo(roblox.CFrame.new(-2.2, 0, 0))
 m1.Parent = game.Workspace
-local m2 = CShells._build({ id = "b", kind = "conch" })
+local m2 = CShells._build({ id = "b", kind = if nuggets then "quartz" else "conch" })
 m2:PivotTo(roblox.CFrame.new(2.2, 0, 0))
 m2.Parent = game.Workspace
 local parts = {}
@@ -153,6 +159,6 @@ for _, d in game.Workspace:GetDescendants() do
 		table.insert(parts, Gui.partOf(d))
 	end
 end
-fs.writeFile("build/islandshells-models.json", serde.encode("json", { parts = parts }))
-fs.writeFile("build/islandshells-models-cam.json", serde.encode("json", { from = { 0, 1.5, 7.5 }, at = { 0, 0, 0 }, fov = 50, far = 200 }))
+fs.writeFile(`build/{FILE}-models.json`, serde.encode("json", { parts = parts }))
+fs.writeFile(`build/{FILE}-models-cam.json`, serde.encode("json", { from = { 0, 1.5, 7.5 }, at = { 0, 0, 0 }, fov = 50, far = 200 }))
 print("ok")

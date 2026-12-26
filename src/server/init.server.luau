@@ -3460,11 +3460,12 @@ do
 			warn(`Desert rally: {rally}`)
 		end
 	end
-	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the
-	-- side quests; all 30 pay Kegan's prize (75,000 coins, 750 gems, the Beachcomber title and the
-	-- Coral Reef paint).
+	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells) and the Sundown Badlands' 25
+	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets): found ones kept with the side quests;
+	-- all of a set pay Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber
+	-- and Coral Reef, Prospector and Desert Copper).
 	do
-		local okS, errS = pcall((require(script.IslandShells) :: any).start, remotes, {
+		local findOpts = {
 			sideQuests = sideQuests,
 			pay = function(userId: number, coins: number, gems: number): boolean
 				if not towns:isOpen(userId) then
@@ -3506,9 +3507,19 @@ do
 				end
 				return ok
 			end,
-		})
-		if not okS then
-			warn(`Island shells: {errS}`)
+		}
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets } do
+			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
+			if not okS then
+				warn(`{name}: {errS}`)
+			end
+		end
+	end
+	-- The Sundown Badlands' Fossil Dig: bones dug up (server/DesertQuests), kept with the side quests.
+	do
+		local okQ, errQ = pcall((require(script.DesertQuests) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okQ then
+			warn(`Desert quests: {errQ}`)
 		end
 	end
 	-- Mango Key's Temple of the Sun (server/IslandTemple, shared/IslandTemple): the four masks and

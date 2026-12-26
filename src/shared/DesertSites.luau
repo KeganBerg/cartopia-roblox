@@ -301,7 +301,7 @@ local function trestlePieces(): { Piece }
 	for _, s in { -1.6, 1.6 } do
 		box(out, "TrestleStringer", "Block", s, top + 0.1, 0, 1.2, 1.4, L + 4, WOOD_DARK, "Wood", { lod = "both" })
 	end
-	box(out, "TrestleWalk", "Block", 5.2, top + 0.55, 0, 3, 0.3, L + 2, WOOD, "WoodPlanks", { lod = "near" })
+	box(out, "TrestleWalk", "Block", 5.2, top + 0.55, 0, 3, 0.3, L + 2, WOOD, "WoodPlanks", { lod = "near", solid = true })
 	for z = -L / 2, L / 2, 6 do
 		box(out, "TrestleRailPost", "Block", 6.6, top + 2.1, z, 0.3, 3, 0.3, WOOD_DARK, "Wood", { lod = "fine" })
 	end

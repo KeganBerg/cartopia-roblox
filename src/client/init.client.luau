@@ -309,6 +309,12 @@ step("IslandQuests")
 -- Mango Key's 30 seashells and the 🐚 counter while on the island (client/IslandShells).
 require(script.IslandShells).start()
 step("IslandShells")
+-- The Sundown Badlands' 25 gold nuggets and their counter while in the desert (client/DesertNuggets).
+require(script.DesertNuggets).start()
+step("DesertNuggets")
+-- Fossil Dig's bone finder and the lost hiker's flashlight signal in the desert (client/DesertQuests).
+require(script.DesertQuests).start()
+step("DesertQuests")
 
 -- Mango Key's secret Temple of the Sun: Old Kimo, the masks, the altar, the Ember Shaft, the Sun Vault
 -- (client/IslandTemple).
