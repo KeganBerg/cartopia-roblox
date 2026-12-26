@@ -136,9 +136,19 @@ return function(test)
 				assert(not string.find(q.p.text, "\u{00B7}"), `"{q.p.text}" has a middle dot`)
 			end
 		end
-		for _, w in { "HOLLOWMERE LODGE", "THE DINING ROOM", "THE LIBRARY", "CLOSED SINCE 1931", "AUGUSTIN VALE 1931", "STEAMVALE HOT SPRINGS", "GLASSMERE HUT", "SNOWCAT DEPOT", "HALVARD CABLE LINE 1931", "RESCUE HUT 7", "OLD CABLE LINE" } do
+		for _, w in { "HOLLOWMERE LODGE", "THE DINING ROOM", "THE LIBRARY", "CLOSED SINCE 1931", "AUGUSTIN VALE 1931", "STEAMVALE", "HOT SPRINGS", "GLASSMERE HUT", "SNOWCAT DEPOT", "HALVARD CABLE LINE 1931", "RESCUE HUT 7", "OLD CABLE LINE" } do
 			assert(words[w], `no "{w}" sign`)
 		end
+	end)
+
+	test("snowplaces: the shops have a back door, and porches carry the building's name", function()
+		local doors, names = 0, 0
+		for _, q in allPieces() do
+			doors += if q.p.n == "BackDoor" then 1 else 0
+			names += if q.p.n == "PorticoName" and q.p.text and q.p.text ~= "" then 1 else 0
+		end
+		assert(doors >= 7, `{doors} back doors`)
+		assert(names >= 1, `{names} names on porches`)
 	end)
 
 	test("snowplaces: the east wing stays dark and shut", function()
