@@ -172,6 +172,44 @@ local function ab()
 	for _, g in were do g.Enabled = true end
 	say(sample("base again", 4))
 end
+local function mac()
+	while os.clock() - joined < 200 do task.wait(1) end
+	local _, t = hit()
+	frozen = t + 15
+	workspace:SetAttribute("StormCam", "220 9 80")
+	back() old(false)
+	task.wait(16)
+	for round = 1, 2 do
+		back() task.wait(if round == 1 then 0 else 10) say(sample("storm " .. round, 5))
+		off(function() return true end) task.wait(3) say(sample("no storm picture " .. round, 5))
+	end
+	back() task.wait(11) say(sample("storm 3", 4))
+	for _, s in STEPS do off(s[2]) task.wait(0.8) say(sample("- " .. s[1], 2.5)) end
+	-- The farm being torn up, in real time.
+	back()
+	frozen = t - 10
+	workspace:SetAttribute("StormCam", "200 14 40")
+	task.wait(8)
+	frozen = nil
+	workspace:SetAttribute("StormShift", t - 10 - workspace:GetServerTimeNow())
+	for i = 1, 5 do say(sample("farm hit " .. (-10 + (i - 1) * 5) .. " s", 5)) end
+	-- What else costs there.
+	frozen = t + 15
+	off(function() return true end)
+	local l = census()
+	say({ name = "parts by folder", list = l })
+	task.wait(2) say(sample("base", 3))
+	for i = 1, math.min(#l, 6) do
+		local c = workspace:FindFirstChild(l[i][1])
+		if c and c.Name ~= "Horizon" and c.Name ~= "World" and c.Name ~= "Storm" and not c:IsA("Terrain") and not c:FindFirstChildOfClass("Humanoid") then
+			local ok = pcall(function() c.Parent = game:GetService("ReplicatedStorage") end)
+			if ok then task.wait(1) say(sample("base without " .. c.Name, 2.5)) pcall(function() c.Parent = workspace end) task.wait(1) end
+		end
+	end
+	local sh = Lighting.GlobalShadows
+	Lighting.GlobalShadows = false task.wait(0.8) say(sample("base without shadows", 2.5)) Lighting.GlobalShadows = sh
+	back()
+end
 -- 40 s of real time: every frame over 60 ms, and when.
 local function watch()
 	local t0, last, long, n = os.clock(), os.clock(), {}, 0
@@ -191,7 +229,7 @@ workspace:GetAttributeChangedSignal("StormLab"):Connect(function()
 	busy = true
 	table.clear(out)
 	workspace:SetAttribute("StormLabOut", "running")
-	local ok, err = pcall(if w == "ab" then ab elseif w == "watch" then watch elseif w == "wreck" then wreck else layers)
+	local ok, err = pcall(if w == "mac" then mac elseif w == "ab" then ab elseif w == "watch" then watch elseif w == "wreck" then wreck else layers)
 	frozen = nil
 	workspace:SetAttribute("StormCam", "")
 	if not ok then say({ name = "ERROR " .. tostring(err) }) end
