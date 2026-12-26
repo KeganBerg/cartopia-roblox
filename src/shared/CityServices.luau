@@ -1,5 +1,5 @@
 --!strict
--- Meridian City's services: City Hall, the fire station, the police station, the hospital, the
+-- Velora City's services: City Hall, the fire station, the police station, the hospital, the
 -- post office and the bus depot, on the civic blocks by the city's square (shared/Metro.CIVIC,
 -- which keeps towers off them). They're the town's own buildings at their top level (server/
 -- CityServices builds them), drawn at the city's scale for the towns' models (SCALE): their doors

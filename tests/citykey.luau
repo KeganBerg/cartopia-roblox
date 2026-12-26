@@ -1,7 +1,7 @@
 --!nocheck
 -- Tests for the Founder's Key, the City Key secret's long chain (shared/CityKey, shared/SideQuests,
 -- server/SideQuests' marks): the vault's dials and their numbers, the clue spots in Highvale and
--- Meridian City, and the chain played through on the server's rules (the hatch only once the
+-- Velora City, and the chain played through on the server's rules (the hatch only once the
 -- dials are right, kept over a save and a load).
 
 local Quests = require("../src/shared/SideQuests")

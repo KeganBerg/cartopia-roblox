@@ -1,5 +1,5 @@
 --!strict
--- The floors of the tall towers over Meridian City's and Downtown Highvale's lobbies (the lifts,
+-- The floors of the tall towers over Velora City's and Downtown Highvale's lobbies (the lifts,
 -- client/Lifts). Each tower's storeys are planned from its own seed: offices, apartments, a gym,
 -- a sky restaurant, a lounge, a sky garden, a penthouse at the very top of the tallest, and the roof.
 -- A floor is only ever built while someone is on it (client/Lifts), inside the tower's own walls, so
@@ -35,7 +35,7 @@ Floors.MOST = 60 -- floors listed at most (the top ones of a very tall tower)
 Floors.ROOM_MAX = 140 -- a floor's room is at most this wide either way (the middle of a vast one)
 Floors.INSET = 4 -- in from the tower's faces (clear of its corner piers)
 Floors.MIN = 50 -- a floor narrower than this either way is left as plain tower (no room to furnish)
-Floors.ROOF_MAX = 400 -- the roof reaches the tower's edge (a stud in), however big (Meridian's widest is 326)
+Floors.ROOF_MAX = 400 -- the roof reaches the tower's edge (a stud in), however big (Velora's widest is 326)
 Floors.SPAWN = { 0, 9 } -- where you step out of the lift: (a, b), facing +b
 local CELL = 17 -- a cell of furniture: each kind's pieces stay within 8.5 of its middle
 local MOST_CELLS = 16

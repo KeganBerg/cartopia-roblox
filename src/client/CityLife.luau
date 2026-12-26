@@ -1,5 +1,5 @@
 --!strict
--- People on the sidewalks of Meridian City and Downtown Highvale (shared/CityStreets), and the
+-- People on the sidewalks of Velora City and Downtown Highvale (shared/CityStreets), and the
 -- cities' traffic lights.
 --
 -- The people are the towns' townspeople (client/TownLife's figures: faces, hair, clothes and all),
@@ -93,7 +93,7 @@ type Walker = {
 }
 
 local walkers: { Walker } = {}
--- Each Meridian block's shop doors ("i,j" -> doors), from shared/Metro.units.
+-- Each Velora block's shop doors ("i,j" -> doors), from shared/Metro.units.
 local doors: { [string]: { Door } } = {}
 
 -- Phones and low graphics settings (client/Detail): fewer of them.
@@ -110,7 +110,7 @@ local function cornerAt(d: District, i: number, j: number, k: number, way: numbe
 	local c = CORNERS[k]
 	-- Anticlockwise walkers keep to the outside (nearer the kerb), clockwise to the inside.
 	local r = d.ring - way * SIDE
-	-- (A side along a wide street stands further back: Meridian's race boulevard.)
+	-- (A side along a wide street stands further back: Velora's race boulevard.)
 	local rx = r + CityStreets.insetOf(d, i, j, if c[1] < 0 then 3 else 4)
 	local rz = r + CityStreets.insetOf(d, i, j, if c[2] < 0 then 1 else 2)
 	return cx + c[1] * (hx - rx), cz + c[2] * (hz - rz)
@@ -239,7 +239,7 @@ local function atCorner(w: Walker, rng: Random)
 	local X, Z = d.xs[ci], d.zs[cj]
 	local sx, sz = c[1], c[2]
 	w.path = {}
-	-- (A wide street along x here, Meridian's race boulevard, puts the zebras over the street at X
+	-- (A wide street along x here, Velora's race boulevard, puts the zebras over the street at X
 	-- further out, and the walk over it is longer.)
 	local wideX = math.max(CityStreets.halfAt(d, "x", Z, X - 17), CityStreets.halfAt(d, "x", Z, X + 17)) - d.kerb
 	if axis == "x" then

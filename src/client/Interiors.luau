@@ -1,5 +1,5 @@
 --!strict
--- The insides of Meridian City's and Downtown Highvale's shops (shared/Metro.units, furnished by shared/Interiors), built
+-- The insides of Velora City's and Downtown Highvale's shops (shared/Metro.units, furnished by shared/Interiors), built
 -- on this player's client only while they're right by one: walk or drive up to a shop's door and
 -- its counter, shelves, tables and stock appear; move on and they go again. Only the few nearest
 -- shops are ever furnished at once, so the city's thousands of shops cost nothing until you're
@@ -219,7 +219,7 @@ function InteriorsClient.start()
 		local function key(ix: number, iz: number): number
 			return (ix + 1000) * 4096 + (iz + 1000)
 		end
-		-- Meridian City's shops and Downtown Highvale's.
+		-- Velora City's shops and Downtown Highvale's.
 		local all = Metro.units()
 		for _, u in Downtown.units(Landscape) do
 			table.insert(all, u)

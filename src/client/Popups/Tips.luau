@@ -78,11 +78,11 @@ end
 
 -- The web's TIPS, in order: the first unseen one whose moment has come shows. The Roblox world's
 -- own two come first, for new towns only (level 4 or under): driving out of the town view, and
--- Warp to the Hub and the Raceway (Meridian City joins Warp once it's found by road).
+-- Warp to the Hub and the Raceway (Velora City joins Warp once it's found by road).
 Tips.TIPS = {
 	{ id = "drive", icon = "🚗", text = "Hop in your car and drive round the world!", target = "drive", when = function(s) return (s.level or 1) <= 4 and not TownCamera.isWalking() end, go = function() TownCamera.setWalking(true) end, done = function() return TownCamera.isWalking() end },
 	{ id = "warp", icon = "🌀", text = "Warp takes you to the Hub and the Raceway.", target = "warp", when = function(s) return (s.level or 1) <= 4 and stat(s, "races") >= 1 end, go = function() Warp.open() end, done = function() return Warp.used == true end },
-	-- Run your own business (client/Business): the first time they're in Meridian City.
+	-- Run your own business (client/Business): the first time they're in Velora City.
 	-- (Gone once they have one.)
 	{ id = "business", icon = "🌭", text = "Run your own business! Look for FOR LEASE signs round the city.", target = "warp", when = function()
 		local c = Players.LocalPlayer.Character

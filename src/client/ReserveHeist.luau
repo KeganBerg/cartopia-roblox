@@ -1,5 +1,5 @@
 --!strict
--- The Meridian Reserve heist on this player's screen (shared/Heists has the guards' routes and the
+-- The Velora Reserve heist on this player's screen (shared/Heists has the guards' routes and the
 -- cameras' sweeps; server/Heists publishes the heist as the world's "ReserveHeist" attribute):
 --
 --   - the two security cameras in the back rooms, always sweeping (their red sight cone on the

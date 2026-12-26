@@ -1,5 +1,5 @@
 --!nocheck
--- How client/WorldLife's traffic takes its corners: runs the traffic round a camera (in Meridian or
+-- How client/WorldLife's traffic takes its corners: runs the traffic round a camera (in Velora or
 -- out on the world roads) and measures each car as it's drawn, frame to frame: how fast it moves on
 -- screen against the speed it's meant to be going (a car "zipping" round a corner shows up as drawn
 -- speed well over its own), how hard it slows down and speeds up, and how fast it swings round.

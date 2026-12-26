@@ -4,7 +4,7 @@ import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { cabin } from '../rollCars/kit'
 import { SIDES, band, beacon, box, bumper, endBand, endWindow, grab, grille, handle, lamp, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
 
-// Meridian Sanitation garbage truck: a cab-over refuse truck. A flat-faced cab with a big
+// Velora Sanitation garbage truck: a cab-over refuse truck. A flat-faced cab with a big
 // windscreen, two amber beacons and tall mirrors; behind it the ribbed green body with a yellow
 // band, a ladder up its side, and at the back the loader: a sloped tailgate with a black hopper
 // mouth, yellow-and-black chevrons, the bin lifter's chrome arms, tail lamps, and a step and grab

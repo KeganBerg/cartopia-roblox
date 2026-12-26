@@ -1,6 +1,6 @@
 --!strict
 -- The sounds of the world's newer places (recordings and rules in shared/PlaceSounds):
---   - Meridian City and Downtown Highvale: traffic by day, the city's hum by night, people talking
+--   - Velora City and Downtown Highvale: traffic by day, the city's hum by night, people talking
 --     on the sidewalks, a horn now and then from a city car near you; a shop's door bell as you
 --     walk in (client/Interiors), and the lift's doors at your floor (client/Lifts);
 --   - the Cartopia Raceway: the crowd in the stands, which swells and cheers while a Grand Prix
@@ -9,7 +9,7 @@
 --     animals, each from where it stands (cows and sheep in their fields from client/Farmland, the
 --     pigs in the yards' pens);
 --   - places under or inside the world, which their own modules register with PlaceSounds.place:
---     the sewers under Meridian (water, drips, rats), the ice cave (wind, cracking ice), and Mango
+--     the sewers under Velora (water, drips, rats), the ice cave (wind, cracking ice), and Mango
 --     Key out at sea (waves, gulls, a far-off steel drum, its own island tune). While
 --     you're in one, the outdoor sounds (the town's beds and birds, the city) fade away
 --     (PlaceSounds.cover, read by Sounds/Ambience).

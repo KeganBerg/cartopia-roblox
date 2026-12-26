@@ -1,6 +1,6 @@
 --!strict
 -- Deliveries (jobs build 2; Kegan's plan and pay, approved 2026-12-23 "Build it as shown"). Start a
--- courier shift at Meridian Parcel Co. (the post office on the civic blocks) or Highvale Parcel Co.
+-- courier shift at Velora Parcel Co. (the post office on the civic blocks) or Highvale Parcel Co.
 -- (on Highvale's square) and the city keeps sending you deliveries in your own car, a parcel rack on
 -- its roof: drive through the glowing spot to grab the load, then stop at each door to drop it.
 --
@@ -13,7 +13,7 @@
 --   Express          one drop, a very short clock: 0.7 unit
 --   Farm Run         crates from a farm on the Farm Loop by Highvale to its market (Highvale
 --                    shifts: the farms are just outside it): 2.5 units
---   Seaport Freight  a crate from the harbour's fish market (Meridian) to a shop: 1.2 units
+--   Seaport Freight  a crate from the harbour's fish market (Velora) to a shop: 1.2 units
 --
 -- The tip (up to +50% at five stars), the shift streak (+10% a job, up to +50%) and the Job of the
 -- Day (double) are the taxi's (shared/Jobs, which also has the stops, the ways, the clock and the
@@ -130,7 +130,7 @@ local FARM: { [string]: string } = { dairy = "Crates of milk", hay = "Bales of h
 Courier.MARKET_KINDS = { "deli", "juice", "bagels", "bistro", "tea" }
 
 ---------------------------------------------------------------------------------------------------
--- The depots: Meridian Parcel Co. (the post office on the civic blocks, its counter facing the
+-- The depots: Velora Parcel Co. (the post office on the civic blocks, its counter facing the
 -- avenue) and Highvale Parcel Co. (a shop on Highvale's square, across from its cab rank). Each like
 -- a taxi rank (shared/Jobs.Rank): { id, city, name, x, y, z (the frame: just out of the door), yaw
 -- (facing the street), cx, cy, cz (the kerb in front of its sign post), layout (where along the
@@ -170,7 +170,7 @@ function Courier.depots(): { any }
 		local half = CityStreets.halfAt(d, "z", line, pv)
 		local ku, kv = line - (half - Jobs.KERB_IN), pv
 		local cx, cz = CityStreets.toWorld(d, ku, kv)
-		table.insert(out, { id = "meridian", city = "meridian", name = "Meridian Parcel Co.", x = x, y = Metro.Y + 0.4, z = z, yaw = yaw, cx = cx, cy = Metro.Y, cz = cz, lx = ku, lz = kv, layout = layout })
+		table.insert(out, { id = "meridian", city = "meridian", name = "Velora Parcel Co.", x = x, y = Metro.Y + 0.4, z = z, yaw = yaw, cx = cx, cy = Metro.Y, cz = cz, lx = ku, lz = kv, layout = layout })
 	end
 	-- Highvale: the shop nearest its square's middle, at least a block side from the cab rank.
 	local lines = Landscape.CITY_LINES

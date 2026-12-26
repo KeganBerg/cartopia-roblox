@@ -4,7 +4,7 @@ import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, glassRing, greenhouse, interior, poly, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, rbox, beam, tube, wellX, type V3 } from './kit'
 
-// Sludgecat: Under Meridian's prize (Roblox only), a sewer-born street racer. A low, wide cat
+// Sludgecat: Under Velora's prize (Roblox only), a sewer-born street racer. A low, wide cat
 // of a car crouched to pounce: almond cat's-eye lamps, a whiskered nose over a storm-drain
 // grille, two pointed ears on the roof, a tail curling up off the back for a wing, drain-pipe
 // side exhausts along the sills and slime dripping off every lip, with a leaking barrel of

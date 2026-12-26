@@ -22,7 +22,7 @@ local DayNight = {}
 -- `owner` is the scene's own screen or world: once it is gone the fog goes with it, so a scene that
 -- closed without ending its fog (an error in its close, a screen removed some other way) can't
 -- leave its haze over the town or the city streets (2026-12-18: the Daily Spin's dark room fog,
--- ending at 300 studs, was found over Meridian at night with no race running).
+-- ending at 300 studs, was found over Velora at night with no race running).
 export type Fog = { color: Color3, near: number, far: number, room: { ambient: Color3 }?, owner: Instance? }
 DayNight.raceFog = nil :: Fog?
 DayNight.indoor = nil :: any
@@ -150,14 +150,14 @@ end
 DayNight.AIR = {
 	-- By day: a clean sky blue in the distance, the near air only a touch paler than the sky's
 	-- horizon colour (so close things keep their colour).
-	-- (Studio check 2026-12-25: at 0.2/0.45 the sky between Meridian's towers still read beige.)
+	-- (Studio check 2026-12-25: at 0.2/0.45 the sky between Velora's towers still read beige.)
 	day = { color = Color3.fromHex("#d6e4f6"), colorMix = 0.3, decay = Color3.fromHex("#7a9fd0"), decayMix = 0.6, haze = 0.8, glare = 0.12, offset = 0.2 },
 	-- Golden hour: orange round the sun, dusky violet-blue on the far side, more haze low down.
 	dusk = { color = Color3.fromHex("#ffb27c"), colorMix = 0.55, decay = Color3.fromHex("#6e5f9e"), decayMix = 0.45, haze = 1.5, glare = 0.5, offset = 0.25 },
 	-- Sundown Badlands: dust in the air, a warm sandy haze and a bigger glow round the sun.
 	-- (Studio check: haze +0.6 and density x1.35 washed the canyon out.)
 	desert = { color = Color3.fromHex("#f0cf9e"), colorMix = 0.35, decay = Color3.fromHex("#cfa77c"), decayMix = 0.4, haze = 0.3, glare = 0.2, density = 1.12 },
-	-- Meridian: a city's air carries a little more haze than the countryside's.
+	-- Velora: a city's air carries a little more haze than the countryside's.
 	city = { density = 1.2 },
 	density = 0.08,
 }

@@ -1,6 +1,6 @@
 --!strict
 -- A basketball game, played out move by move from a seed (shared/HoopsLeague's games, drawn in
--- Meridian Arena by client/Arena). Plain arithmetic and its own random numbers: the same seed gives
+-- Velora Arena by client/Arena). Plain arithmetic and its own random numbers: the same seed gives
 -- the same game on every server and every screen, so nobody has to send it anywhere.
 --
 -- What happens is real basketball, on a court of real size (studs = metres x M):

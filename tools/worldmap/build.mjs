@@ -1,7 +1,7 @@
 // Draws the Warp menu's world map (client/Popups/Warp) as one picture: the land shaded by its
 // hills, the lake, the forests tree by tree, the farmland's patchwork of fields, the farmsteads,
 // the cliffs round the world's edge, every road, the towns round the hub, Downtown Highvale and
-// Meridian City with their streets and parks. Sampled from the game's own shared modules
+// Velora City with their streets and parks. Sampled from the game's own shared modules
 // (tools/worldmap/dump.luau, so it follows the world when it changes), drawn at twice the size and
 // shrunk so every edge is smooth.
 // Writes build/worldmap/map.png and build/worldmap/list.json for tools/models/upload.mjs
@@ -69,7 +69,7 @@ const COL = {
   10: hex('#97cd73'), // grass, pasture
   11: hex('#e2c75e'), // crops
   12: hex('#b88c5e'), // ploughed
-  13: hex('#d3d7dc'), // Meridian's blocks (sidewalks; buildings drawn over)
+  13: hex('#d3d7dc'), // Velora's blocks (sidewalks; buildings drawn over)
   14: hex('#f6f7f9'), // its streets
   15: hex('#c3c9d1'), // Downtown Highvale
   16: hex('#cfd3d6'), // concrete
@@ -227,7 +227,7 @@ for (const r of dump.roads) {
   svg.push(road(p, roadW))
 }
 
-// The highway out to Meridian, a little wider and greyer.
+// The highway out to Velora, a little wider and greyer.
 svg.push(road(poly(dump.highway), roadW * 1.5, '#e9edf2', '#4d5560'))
 
 // The hub: a round plaza with its fountain.
@@ -297,7 +297,7 @@ if (dump.venues) {
   }
 }
 
-// Meridian: its parks, the Raceway's arena, the harbour, then every building with its shadow.
+// Velora: its parks, the Raceway's arena, the harbour, then every building with its shadow.
 for (const pk of dump.parks) svg.push(`<path d="M${poly(pk).map(pt).join('L')}Z" fill="#86c96a" stroke="#ffffff" stroke-width="2"/>`)
 {
   const path = (flat) => `M${poly(flat).map(pt).join('L')}Z`

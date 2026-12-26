@@ -1,6 +1,6 @@
 --!strict
 -- Players' homes (shared/Homes): renting, buying and furnishing a Shop Loft, City Apartment or Sky
--- Penthouse in Meridian City's and Downtown Highvale's home towers (shared/HomeTowers).
+-- Penthouse in Velora City's and Downtown Highvale's home towers (shared/HomeTowers).
 --
 -- Homes are per server: your home and its furniture go with you, and in each server you get a flat
 -- of your tier, the one you had last time if it's free here, else the next free one. Who lives

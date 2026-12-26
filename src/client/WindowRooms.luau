@@ -1,6 +1,6 @@
 --!strict
 -- Rooms behind the windows of the buildings players can't walk into: the town's buildings and the
--- same web models in Meridian's suburbs and roadside shops (interior mapping; shared/WindowRooms
+-- same web models in Velora's suburbs and roadside shops (interior mapping; shared/WindowRooms
 -- has the arithmetic). Their windows are glass panes (tagged "Window", shared/Models/Grand.glaze)
 -- on a solid wall block, sometimes with a thin frame plate between.
 --

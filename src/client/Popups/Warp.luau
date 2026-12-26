@@ -6,7 +6,7 @@
 -- on another server they show as last saved, server/AwayTowns). Picking one warps you there: the
 -- screen swirls into spinning rainbow colour, you land at their town's gate, and it clears again.
 --
--- Its Places section (shared/Places) shows the world map, turned so Meridian City is on the right,
+-- Its Places section (shared/Places) shows the world map, turned so Velora City is on the right,
 -- with a pin on each place out past the towns and a dot where you are: tap a pin or its Go! row and
 -- you're driving in on the road there. Secrets get no pin, only a rumour or two to go on.
 -- Friends in this server show on it as their headshot: tap one to warp to them (server op "friend").
@@ -80,12 +80,12 @@ local function places(): any
 	return Places or nil
 end
 
--- Whether this player has found a city (Meridian City, Downtown Highvale, its districts) by road, or
+-- Whether this player has found a city (Velora City, Downtown Highvale, its districts) by road, or
 -- been inside a secret (the sewer, the Rooftop Run, the Skyframe...): the server keeps the list
 -- (server/Prefs) in the FoundPlaces attribute and refuses a warp to anything findable that isn't on
 -- it, so every id in shared/Places.FINDABLE is checked here. Other places are always open.
 local function found(id: string): boolean
-	-- (Meridian Arena, Sal's Cabs Meridian Parcel Co. and The Hideout open with Meridian.)
+	-- (Velora Arena, Sal's Cabs Velora Parcel Co. and The Hideout open with Velora.)
 	if id == "arena" or id == "taxi" or id == "parcel" or id == "hideout" then
 		id = "meridian"
 	elseif id == "seaportfish" then
@@ -106,10 +106,10 @@ local function found(id: string): boolean
 end
 
 -- ---- The world map ---------------------------------------------------------------------------------
--- Turned so Meridian is on the right (shared/Places.mapXY): the towns' rings and the countryside on
+-- Turned so Velora is on the right (shared/Places.mapXY): the towns' rings and the countryside on
 -- the left, the farmland round them, Downtown Highvale at the farmland's corner and the highway on
--- out to Meridian City.
-local MAP_EXT_X = 23400 -- studs across the card (Meridian and its outskirts whole at the right)
+-- out to Velora City.
+local MAP_EXT_X = 23400 -- studs across the card (Velora and its outskirts whole at the right)
 local MAP_EXT_Y = MAP_EXT_X / MAP_ASPECT -- studs down it (the same scale both ways)
 local MAP_CX = 2550 -- the "across" value at the card's middle (the card's middle "up" is 0)
 
@@ -539,7 +539,7 @@ function Warp.start(ctx: any)
 		end
 		place()
 
-		-- The land. First a plain drawing of it (cliffs, farmland, roads, Highvale, Meridian), always,
+		-- The land. First a plain drawing of it (cliffs, farmland, roads, Highvale, Velora), always,
 		-- so the map is never blank: the picture below is a decal the server has to look up
 		-- (server/Splash, Shared.Pictures) and it shows nothing until then (2026-12-18: Kegan's map was
 		-- a bare green sheet). Once every piece of the picture has loaded, the drawing is hidden.
@@ -579,7 +579,7 @@ function Warp.start(ctx: any)
 				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(f, 0.5), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
 				Ui.new("Frame", { Name = "St", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, f), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = hv })
 			end
-			-- The highway up to Meridian, and the city: its blocks with streets between (u, v lie
+			-- The highway up to Velora, and the city: its blocks with streets between (u, v lie
 			-- square to the map: u across, v up).
 			local M = P.metro()
 			local hx0, hz0 = M.toWorld(0, M.HIGHWAY_FROM)
@@ -588,7 +588,7 @@ function Warp.start(ctx: any)
 			mapLine(P, plainMap, hx0, hz0, hx1, hz1, 3, "#6b7785")
 			local cx, cz = M.toWorld((M.U0 + M.U1) / 2, (M.V0 + M.V1) / 2)
 			local city = Ui.new("Frame", {
-				Name = "Meridian",
+				Name = "Velora",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = mapPos(P, cx, cz),
 				Size = UDim2.fromScale((M.V1 - M.V0 + 80) / MAP_EXT_X, (M.U1 - M.U0 + 80) / MAP_EXT_Y),
@@ -606,7 +606,7 @@ function Warp.start(ctx: any)
 		end
 
 		-- Over it, the picture baked from the world itself (tools/worldmap: hills, the lake, the
-		-- forests tree by tree, the fields, farmsteads, cliffs, every road, the towns, Meridian's
+		-- forests tree by tree, the fields, farmsteads, cliffs, every road, the towns, Velora's
 		-- buildings and the Raceway), in tiles so it stays sharp zoomed in, once it's uploaded;
 		-- until then a plain drawing of it.
 		local land: { GuiObject } = {}
@@ -1901,7 +1901,7 @@ function Warp.start(ctx: any)
 	face:SetAttribute("Tip", "Warp")
 	-- (What the "warp" tip pulses, client/Popups/Tips; its Show me opens the picker.)
 	face:SetAttribute("Tut", "warp")
-	-- The world map on its own (M anywhere outside Meridian, whose own map M opens there): the
+	-- The world map on its own (M anywhere outside Velora, whose own map M opens there): the
 	-- same map as the Warp menu's Places, pins and all.
 	worldMapPanel = function(focus: { [string]: number }?)
 		if open and open.Parent then
@@ -1956,7 +1956,7 @@ function Warp.start(ctx: any)
 		if processed or input.KeyCode ~= Enum.KeyCode.M then
 			return
 		end
-		-- (Inside Meridian, M is its own map's: client/Popups/CityMap.)
+		-- (Inside Velora, M is its own map's: client/Popups/CityMap.)
 		local okCity, CityMapUi = pcall(require, script.Parent.CityMap)
 		if okCity and CityMapUi.shown and (CityMapUi.shown() or os.clock() - (CityMapUi.lastKey or -1) < 0.2) then
 			return

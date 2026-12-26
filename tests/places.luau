@@ -194,7 +194,7 @@ return function(test)
 		for _, s in Signposts.all() do
 			if Downtown.inside(Landscape, s.x, s.z, 80) then
 				n += 1
-				assert(s.rows[1].text == "Meridian City", "Highvale's signs point to Meridian")
+				assert(s.rows[1].text == "Velora City", "Highvale's signs point to Velora")
 			end
 		end
 		assert(n >= 6, `{n} signs in Highvale`)
@@ -262,6 +262,6 @@ return function(test)
 			assert(not Places.underground(x, s.y + 3, z), `{id}'s streets count as underground`)
 		end
 		local mx, mz = Metro.toWorld(0, 0)
-		assert(not Places.underground(mx, Metro.Y + 3, mz), "Meridian's middle on foot")
+		assert(not Places.underground(mx, Metro.Y + 3, mz), "Velora's middle on foot")
 	end)
 end

@@ -152,7 +152,7 @@ return function(test)
 		end
 	end)
 
-	test("facades: Meridian's towers carry their lot's seed, and every style shows up", function()
+	test("facades: Velora's towers carry their lot's seed, and every style shows up", function()
 		local seen = {}
 		for _, r in Metro.towers(true) do
 			assert(type(r[9]) == "number", "tower row has its lot's seed")

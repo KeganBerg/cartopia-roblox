@@ -1,5 +1,5 @@
 --!strict
--- The homes over shops (Kegan's 10-home ladder, 2026-12-15): about one shop in six on Meridian's
+-- The homes over shops (Kegan's 10-home ladder, 2026-12-15): about one shop in six on Velora's
 -- low streets has a flat over it you can rent or buy (shared/Businesses.flats, by its front's
 -- style): Shop Lofts, Cafe Studios, Market Warehouses, Neon Studios, Boutique Duplexes and Old Town
 -- Townhouses. Each is in the shop's own building, its glass in the building's street face on the

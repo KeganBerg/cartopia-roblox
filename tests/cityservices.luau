@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for shared/CityServices, Meridian's civic buildings: drawn at the city's scale for the
+-- Tests for shared/CityServices, Velora's civic buildings: drawn at the city's scale for the
 -- towns' models (doors about 8 studs, as the suburbs' homes), each footprint matches its model,
 -- they stand inside their blocks' lots, the fire station's bays open onto a clear driveway
 -- (Metro.DRIVES) and a fire engine fits through them.

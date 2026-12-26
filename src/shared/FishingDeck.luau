@@ -728,7 +728,7 @@ function FishingDeck.buildFrostfall(parent: Instance): Model?
 	return m
 end
 
--- Seaport Quay (the west quay of Meridian's harbour) and Snapper Bay (Mango Key's jetty).
+-- Seaport Quay (the west quay of Velora's harbour) and Snapper Bay (Mango Key's jetty).
 function FishingDeck.buildSeaport(parent: Instance): Model?
 	return buildSpot(parent, "seaport", Fishing.SEAPORT_SIGN, "SEAPORT FISHING", false)
 end

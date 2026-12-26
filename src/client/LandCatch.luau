@@ -88,7 +88,7 @@ function LandCatch.start()
 	local function holdUp(character: Model, x: number, feet: number, z: number)
 		local ig = islandGround(x, z)
 		local m = math.max(math.abs(x), math.abs(z))
-		-- (Out in Meridian's suburbs, past the world's edge, their ground: shared/MetroEdge.)
+		-- (Out in Velora's suburbs, past the world's edge, their ground: shared/MetroEdge.)
 		local suburbs = m > Land.REACH and MetroEdge.reachable(x, z)
 		-- (Or in the Sundown Badlands past the +x/+z corner: shared/Desert.)
 		local desert = m > Land.REACH and not suburbs and Desert.reachable(x, z)
@@ -191,17 +191,17 @@ function LandCatch.start()
 			return
 		end
 		local feet = p.Y - root.Size.Y / 2 - humanoid.HipHeight
-		-- (Nor the Meridian Museum's heist wing, whose Spinning Floor drops below the street:
+		-- (Nor the Velora Museum's heist wing, whose Spinning Floor drops below the street:
 		-- client/Museum catches its falls.)
 		if Museum.inWing(p.X, feet, p.Z) then
 			return
 		end
-		-- Down in the sewer under Meridian's square (shared/Sewer) is meant to be below the street.
+		-- Down in the sewer under Velora's square (shared/Sewer) is meant to be below the street.
 		if Sewer.inside(p.X, feet, p.Z) then
 			return
 		end
 		local down, g = Land.fallen(p.X, feet, p.Z)
-		-- Out in Meridian City (shared/Metro) or on its highway: back onto the nearest street.
+		-- Out in Velora City (shared/Metro) or on its highway: back onto the nearest street.
 		local cityDown, cy, cx, cz = Metro.fallen(p.X, feet, p.Z)
 		if cityDown then
 			down, g = true, cy

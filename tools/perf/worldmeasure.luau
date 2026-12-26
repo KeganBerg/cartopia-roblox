@@ -2,7 +2,7 @@
 -- Whole-world frame-cost census. Run on the CLIENT of a Studio play-test (paste into the client's
 -- command bar, or run it through the Studio MCP as client code). Read-only apart from moving your
 -- own character: it stands at the hub, out on the meadow, in your town, the countryside, the
--- secrets and Meridian, lets the client build what it builds there, then prints one
+-- secrets and Velora, lets the client build what it builds there, then prints one
 -- "WORLDMEASURE {json}" line per spot: frames a second, worst frame, render CPU/GPU and heartbeat
 -- ms, memory by tag (Terrain, meshes, textures...), parts per top-level folder, and for each big
 -- client folder how many ms of render it costs (measured by taking it out for a moment and putting
