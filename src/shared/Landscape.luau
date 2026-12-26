@@ -1980,6 +1980,15 @@ end
 
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	local m = baseMaterial(x, z, s, slope, season)
+	local winter = season == "winter"
+	if winter and m == "Mud" and s.road > Landscape.SHOULDER + 2 and not (s.yard and s.yard < 3) then
+		-- A ploughed field's furrows in winter: snow drifted over them in broad patches, so they
+		-- don't run as hard brown stripes ruled across the snow (Kegan, 2026-12-26: seamless).
+		local m2 = math.max(math.abs(x), math.abs(z))
+		if m2 > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" and fbm(x / 16, z / 16, 442, 2) < 0.5 then
+			return "Snow"
+		end
+	end
 	if m == "Ground" then
 		-- The farmyards' and camp tracks' bare earth: churned to mud in patches.
 		if (s.yard and s.yard < 3) or (math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY and Landscape.campTrack(x, z) < Landscape.TRACK_HALF) then
@@ -2012,6 +2021,12 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		if track < Landscape.TRACK_HALF + 5 and frayed(x, z, (track - Landscape.TRACK_HALF) / 5, 437) then
 			return "Ground"
 		end
+		if winter and m == "Grass" and Landscape.fieldKind(x, z) == "margin" and fbm(x / 9, z / 9, 441, 2) < 0.66 then
+			-- (In winter the grass strips between the fields lie under the snow too, the grass showing
+			-- through only here and there: whole strips of it ruled thin green lines across the
+			-- snowfields, Kegan 2026-12-26: seamless.)
+			return "Snow"
+		end
 		if m2 > Landscape.COUNTRY + 60 and m2 < Landscape.REACH - Landscape.RIM and slope < 0.35 then
 			-- 4. The fields: a tractor track worn down some of the grass strips between them (muddy
 			-- earth, in winter a brown line through the snow), and every field's edge ragged.
@@ -2036,6 +2051,9 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			local track = if alongX then hash(ox, iz, 95) < 0.4 else hash(math.floor(x / FIELD_X), oz, 96) < 0.4
 			if track and d < 4 and frayed(x, z, d / 4, 439) then
 				return if muddy(x, z, 440) then "Mud" else "Ground"
+			end
+			if winter then
+				return m -- (the strips: below)
 			end
 			-- (The strip keeps its width; only its grass reaches out into the field, raggedly.)
 			if d >= 0 and d < 3 * fbm(x / 7, z / 7, 438, 2) - 0.6 then

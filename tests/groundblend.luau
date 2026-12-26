@@ -83,4 +83,30 @@ return function(test)
 		assert(verge > 100, `only {verge} verge samples`)
 		assert(worn > verge * 0.1 and worn < verge * 0.95, `{worn} of {verge} verge samples worn`)
 	end)
+
+	test("groundblend: in winter the field strips and furrows don't rule lines across the snow", function()
+		local grass, strip, mud, plough = 0, 0, 0, 0
+		for x = 5000, 6000, 6 do
+			for z = -2000, -1000, 6 do
+				local kind = Landscape.fieldKind(x, z)
+				local s = Landscape.sample(x, z)
+				if s.road < Landscape.SHOULDER + Landscape.WORN + 4 or (s.yard and s.yard < 12) then
+					continue
+				end
+				local m = Landscape.material(x, z, s, 0, "winter")
+				if kind == "margin" then
+					strip += 1
+					if m == "Grass" then grass += 1 end
+				elseif kind == "plough" then
+					plough += 1
+					if m == "Mud" then mud += 1 end
+				end
+			end
+		end
+		assert(strip > 100, `only {strip} strip samples`)
+		assert(grass < strip * 0.45, `{grass} of {strip} winter strip samples still bare grass`)
+		-- (Half a ploughed field is furrow: some of it shows, but not all, or it's ruled stripes again.)
+		assert(plough > 100, `only {plough} ploughed samples`)
+		assert(mud > plough * 0.05 and mud < plough * 0.38, `{mud} of {plough} winter ploughed samples are bare mud`)
+	end)
 end
