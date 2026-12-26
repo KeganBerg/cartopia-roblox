@@ -337,7 +337,8 @@ function RacewayHud.layout()
 	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "BoneFinder", "PloughCard", "ShellPill", "NuggetPill", "GlobePill", "SpeedCard" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
-			local finder = if name == "NuggetPill" then r:FindFirstChild("BoneFinder") :: GuiObject? else nil
+			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil
+			local finder = if beside then r:FindFirstChild(beside) :: GuiObject? else nil
 			if finder and pair(r, finder, q, blocks) then
 				continue
 			end
