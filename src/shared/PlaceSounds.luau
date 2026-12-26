@@ -155,6 +155,15 @@ PlaceSounds.BEDS = {
 			{ id = 135728340630090, rms = -20.3, name = "Gentle Ocean Waves (Audiolof)" },
 		},
 	},
+	-- The Sundown Badlands: the same light desert gusts as the ice cave's, but further off and
+	-- softer, under everything (the game's music plays on over it).
+	desertWind = {
+		target = -39,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
 	islandMusic = {
 		target = -34,
 		music = true,

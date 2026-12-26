@@ -171,6 +171,8 @@ require(script.Island).start()
 -- The Sundown Badlands past the farms' south-east corner: the desert's always-summer look, its
 -- warm sand and light while you're there (client/Desert).
 require(script.Desert).start()
+-- Its wildlife and soft wind (client/DesertLife).
+require(script.DesertLife).start()
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 -- Island Rentals in Port Sol: a free buggy, jeep or tuk-tuk while you're there (client/IslandRentals).
