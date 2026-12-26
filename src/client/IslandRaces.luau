@@ -211,6 +211,7 @@ local function build(Races: any, cfg: Cfg): any
 					end
 					-- (Not ForceField: a Highlight doesn't draw on it, and all that showed was faint lines.)
 					d.Material = Enum.Material.SmoothPlastic
+					d.MaterialVariant = ""
 					d.Color = glow
 					if d.Transparency < 1 then
 						d.Transparency = 0
