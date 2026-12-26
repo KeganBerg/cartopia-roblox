@@ -449,7 +449,8 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 			p.CastShadow = false
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
-			p.Material = Enum.Material.Fabric
+			-- (As its collar. Fabric's weave on something this thin came out near black, and speckled.)
+			p.Material = Enum.Material.SmoothPlastic
 			p.Color = Color3.fromHex(dog.collar)
 			p.Size = Vector3.new(0.5, LEASH_THICK, LEASH_THICK)
 			p.Parent = dog.parent
@@ -463,7 +464,9 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 	local span = (ring - hand).Magnitude
 	-- How far a leash that long sags across that gap (a shallow curve's length: d + 8 s² / 3d).
 	local flat = math.max(0.4, ((ring - hand) * Vector3.new(1, 0, 1)).Magnitude)
-	local sag = math.min(math.sqrt(math.max(0, 3 * span * (dog.leashLen - span) / 8)), 0.35 + flat * 0.3)
+	-- It never comes to the collar from below, through the dog's own neck: what's over is in the hand.
+	local drop = math.max(0, hand.Y - ring.Y - flat * 0.1)
+	local sag = math.min(math.sqrt(math.max(0, 3 * span * (dog.leashLen - span) / 8)), drop / 4)
 	-- Walked along in small steps, then cut into lengths all the same (a hanging curve is steeper,
 	-- so longer, at the hand's end; uneven lengths would poke past each other's ends).
 	local floor = here.Y + 0.05

@@ -361,6 +361,13 @@ local function lightOne(l: any)
 	l.lit = on
 	if on then
 		l.part.Color = l.glow
+		if l.neon then
+			-- The Neon town theme (shared/NeonTown): the whole back wall glows softly in the window's own
+			-- colour, dim enough not to wash out.
+			l.part.Color = l.pane.Color:Lerp(Color3.new(), 0.35)
+			l.part.Material = Enum.Material.Neon
+			return
+		end
 		-- (Only small things glow: a lamp, a screen. A lit wall just turns warm, or a room
 		-- of Neon washes out to a white blob.)
 		local sz = l.part.Size
@@ -413,6 +420,9 @@ local function build(body: BasePart, panes: { BasePart })
 		end
 	end
 	local kind = if spans[1] then spans[1].f.kind else "home"
+	-- (In the Neon town theme, shared/NeonTown, the rooms go dark like the walls outside.)
+	local owner = body:FindFirstAncestorOfClass("Model")
+	local dark = if owner and owner:GetAttribute("Neon") then Color3.fromHex("#2c2548") else nil
 	local pieces = Shape.carve(body.Size, list, kind, Detail.low())
 	if #pieces == 0 then
 		return
@@ -444,6 +454,9 @@ local function build(body: BasePart, panes: { BasePart })
 			local part = piece(model, cf, size)
 			part.Name = p.n
 			part.Color = Color3.fromHex(p.c or "#a89a88")
+			if dark then
+				part.Color = part.Color:Lerp(dark, 0.6)
+			end
 			part.Material = MATERIALS[p.m or ""] or Enum.Material.SmoothPlastic
 			if p.s == "Ball" then
 				part.Shape = Enum.PartType.Ball
@@ -454,7 +467,7 @@ local function build(body: BasePart, panes: { BasePart })
 				part.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
 			end
 			if p.lit and p.pane then
-				local l = { part = part, pane = spans[p.pane].pane, day = part.Color, mat = part.Material, glow = Color3.fromHex(p.lit), lit = false }
+				local l = { part = part, pane = spans[p.pane].pane, day = part.Color, mat = part.Material, glow = Color3.fromHex(p.lit), lit = false, neon = dark ~= nil and p.n == "RoomBack" }
 				table.insert(b.lights, l)
 				lightOne(l)
 			end

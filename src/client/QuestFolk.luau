@@ -277,22 +277,25 @@ local function dress(f: Folk, look: any)
 		on(egg(m, Vector3.new(0.12, 0.085, 0.06) * K, look.beard, Enum.Material.Fabric), HEAD, 0, -0.045, 0.058)
 		on(part(m, Vector3.new(0.06, 0.012, 0.012) * K, look.beard, nil, Enum.Material.Fabric), HEAD, 0, -0.018, 0.08)
 	end
+	-- (Things worn over the chest sit just off its front, F; a bag hangs clear of the arm.)
+	local F = f.fig.front :: number
+	local BAG = 0.215
 	if look.apron then
-		on(part(m, Vector3.new(0.15, 0.24, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.1, 0.09)
-		on(part(m, Vector3.new(0.1, 0.07, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.25, 0.088)
-		on(part(m, Vector3.new(0.06, 0.04, 0.008) * K, "#ffffff", nil, Enum.Material.Fabric), TORSO, 0.03, 0.08, 0.097)
-		on(part(m, Vector3.new(0.18, 0.012, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.2, 0.0, CFrame.Angles(0, 0, 0))
+		on(part(m, Vector3.new(0.15, 0.24, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.1, F + 0.006)
+		on(part(m, Vector3.new(0.1, 0.07, 0.012) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.25, F + 0.004)
+		on(part(m, Vector3.new(0.06, 0.04, 0.008) * K, "#ffffff", nil, Enum.Material.Fabric), TORSO, 0.03, 0.08, F + 0.012)
+		on(part(m, Vector3.new(0.206, 0.012, F * 2 + 0.006) * K, look.apron, nil, Enum.Material.Fabric), TORSO, 0, 0.2, 0.0, CFrame.Angles(0, 0, 0))
 	end
 	if look.sash then
-		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, 0.091, CFrame.Angles(0, 0, 0.62))
-		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, -0.091, CFrame.Angles(0, 0, -0.62))
-		on(part(m, Vector3.new(0.008, 0.04, 0.04) * K, "#f5d76e", Enum.PartType.Cylinder, Enum.Material.Metal), TORSO, -0.04, 0.24, 0.096, CFrame.Angles(0, HALF_PI, 0))
+		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, F + 0.006, CFrame.Angles(0, 0, 0.62))
+		on(part(m, Vector3.new(0.035, 0.34, 0.012) * K, look.sash, nil, Enum.Material.Fabric), TORSO, 0, 0.17, -F - 0.006, CFrame.Angles(0, 0, -0.62))
+		on(part(m, Vector3.new(0.008, 0.04, 0.04) * K, "#f5d76e", Enum.PartType.Cylinder, Enum.Material.Metal), TORSO, -0.04, 0.24, F + 0.011, CFrame.Angles(0, HALF_PI, 0))
 	end
 	if look.bag then
-		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, 0.09, CFrame.Angles(0, 0, -0.6))
-		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, -0.09, CFrame.Angles(0, 0, 0.6))
-		on(part(m, Vector3.new(0.05, 0.1, 0.13) * K, look.bag, nil, Enum.Material.Leather), TORSO, -0.115, 0.06, 0)
-		on(part(m, Vector3.new(0.052, 0.04, 0.132) * K, "#3e2a1f", nil, Enum.Material.Leather), TORSO, -0.115, 0.1, 0)
+		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, F + 0.006, CFrame.Angles(0, 0, -0.6))
+		on(part(m, Vector3.new(0.022, 0.36, 0.01) * K, look.bag, nil, Enum.Material.Leather), TORSO, 0, 0.17, -F - 0.006, CFrame.Angles(0, 0, 0.6))
+		on(part(m, Vector3.new(0.05, 0.1, 0.13) * K, look.bag, nil, Enum.Material.Leather), TORSO, -BAG, 0.06, 0)
+		on(part(m, Vector3.new(0.052, 0.04, 0.132) * K, "#3e2a1f", nil, Enum.Material.Leather), TORSO, -BAG, 0.1, 0)
 	end
 end
 
@@ -301,6 +304,8 @@ end
 function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance): Folk
 	local p = TownLife.person(`quest:{id}`, "", { 0, 0 })
 	p.type = "walker"
+	-- (Their hats, aprons and bags are cut for the blocky body.)
+	p.look.body, p.look.skirt, p.look.plain = "blocky", nil, true
 	p.colors.skin = look.skin or p.colors.skin
 	p.colors.shirt = look.shirt or p.colors.shirt
 	p.colors.pants = look.pants or p.colors.pants
@@ -316,9 +321,9 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 		p.look.hat = look.hatColour or p.look.hat
 	end
 	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" or look.hat == "bucket" then
-		-- (Short hair under a hat, so none pokes through its crown.)
-		if p.look.hair == "curly" or p.look.hair == "bun" then
-			p.look.hair = "short"
+		-- (Cropped hair under a hat, so none pokes through its crown.)
+		if p.look.hair == "curly" or p.look.hair == "bun" or p.look.hair == "short" then
+			p.look.hair = "buzz"
 		end
 	end
 	local m = Instance.new("Model")

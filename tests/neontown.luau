@@ -42,6 +42,25 @@ return function(test)
 		assert(math.abs(ring.y - 13.6) < 0.7, "at the roof slab")
 	end)
 
+	test("neon town: corner lines run past a ledge in one piece and meet the roof line", function()
+		local shop = { { x = 0, y = 6.5, z = 0, w = 16, h = 13, d = 14 }, { x = 0, y = 13.6, z = 0, w = 17.6, h = 1.4, d = 15.6 } }
+		table.insert(shop, { x = 0, y = 9, z = 0, w = 16.6, h = 0.5, d = 14.6 })
+		local lines = NeonTown.plan(shop)
+		assert(count(lines, "post") == 4)
+		local ring
+		for _, l in lines do
+			if l.kind == "ring" then
+				ring = l
+			end
+		end
+		for _, l in lines do
+			if l.kind == "post" then
+				assert(math.abs(l.x) > 8.25 and math.abs(l.z) > 7.25, "out past the ledge")
+				assert(math.abs(l.y + l.h / 2 - ring.y) < 0.01 and math.abs(l.y - l.h / 2) < 0.01, "from the ground to the roof line")
+			end
+		end
+	end)
+
 	test("neon town: corners inside another wing stay dark, and a building never gets a flood of lines", function()
 		local wings = { { x = 0, y = 10, z = 0, w = 20, h = 20, d = 20 }, { x = 14, y = 9, z = 0, w = 12, h = 18, d = 30 } }
 		for _, l in NeonTown.plan(wings) do
