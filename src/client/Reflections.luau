@@ -89,10 +89,21 @@ local function cellOf(p: Vector3): number
 	return key(math.floor(p.X / CELL), math.floor(p.Z / CELL))
 end
 
+-- (When each lamp was added, for picking the same piece of a lamp every time.)
+local order: { [BasePart]: number } = {}
+local added = 0
+local function nearest(list: { BasePart }, at: Vector3)
+	table.sort(list, function(a, b)
+		return (a.Position - at).Magnitude < (b.Position - at).Magnitude
+	end)
+end
+
 local function add(p: BasePart)
 	if known[p] then
 		return
 	end
+	added += 1
+	order[p] = added
 	local c = cellOf(p.Position)
 	known[p] = c
 	local list = cells[c]
@@ -109,6 +120,7 @@ local function remove(p: BasePart)
 		return
 	end
 	known[p] = nil
+	order[p] = nil
 	local list = cells[c]
 	if list then
 		local i = table.find(list, p)
@@ -118,9 +130,13 @@ local function remove(p: BasePart)
 	end
 end
 
--- The lamps within `reach` of `at`, nearest first (moving lamps are found where they were added).
-local function near(at: Vector3, reach: number): { BasePart }
+-- The lamps within `reach` of `at`, nearest first and at most `most`. A lamp built of several
+-- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
+-- the same one (the first added), so its light doesn't hop between pieces as you pass.
+local PATCH = 12
+local function near(at: Vector3, reach: number, most: number): { BasePart }
 	local out = {}
+	local patches: { [string]: number } = {}
 	local cx, cz = math.floor(at.X / CELL), math.floor(at.Z / CELL)
 	local r = math.ceil(reach / CELL)
 	for dx = -r, r do
@@ -130,17 +146,36 @@ local function near(at: Vector3, reach: number): { BasePart }
 				for _, p in list do
 					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
 					-- is left out: its ground height is stale and it carries its own light.)
-					if p.Parent and known[p] == cellOf(p.Position) and (p.Position - at).Magnitude < reach then
-						table.insert(out, p)
+					local pos = p.Position
+					if p.Parent and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
+						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
+						local had = patches[k]
+						if had == nil then
+							table.insert(out, p)
+							patches[k] = #out
+						elseif order[p] < order[out[had]] then
+							out[had] = p
+						end
 					end
 				end
 			end
 		end
 	end
-	table.sort(out, function(a, b)
-		return (a.Position - at).Magnitude < (b.Position - at).Magnitude
-	end)
+	nearest(out, at)
+	for i = #out, most + 1, -1 do
+		out[i] = nil
+	end
 	return out
+end
+
+-- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
+-- fading to nothing by the distance of the first one left out. So as you drive, a lamp has always
+-- faded out by the time another takes its place, and none pops on or off.
+local function share(list: { BasePart }, i: number, count: number, at: Vector3, reach: number): number
+	local first = list[count + 1]
+	local cut = if first then math.min((first.Position - at).Magnitude, reach) else reach
+	local k = math.clamp((cut - (list[i].Position - at).Magnitude) / math.max(cut * 0.6, 1), 0, 1)
+	return k * k * (3 - 2 * k)
 end
 
 -- ---------- What it draws with ----------
@@ -278,7 +313,7 @@ local groundAt: { [BasePart]: number } = {}
 -- A miss is only believed for a moment: the ground under a lamp can stream in after the lamp does.
 local RETRY = 2
 local missedAt: { [BasePart]: number } = {}
-local function groundUnder(p: BasePart): number?
+function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
 	if g == NONE and os.clock() - (missedAt[p] or 0) > RETRY then
 		g = nil :: any
@@ -299,7 +334,7 @@ local function groundUnder(p: BasePart): number?
 	return if g == NONE then nil else g
 end
 
-local function budget()
+function Reflections.budget()
 	return if Detail.low() and not Detail.phone() then Reflections.BUDGET.low elseif Detail.phone() then Reflections.BUDGET.phone else Reflections.BUDGET.high
 end
 
@@ -352,6 +387,10 @@ end
 
 local shownLights, shownStreaks = 0, 0
 local fade = 0
+-- The lamps in reach, looked up ten times a second; where they stand to the camera is worked out
+-- every frame, so light and streaks glide.
+local lamps: { BasePart } = {}
+local looked = math.huge
 
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -364,7 +403,7 @@ local function step(dt: number)
 	-- Eased so it comes on and goes off softly at dusk and dawn, and after a race.
 	local want = if off then 0 else night
 	fade += (want - fade) * (1 - math.exp(-dt / 0.6))
-	local b = budget()
+	local b = Reflections.budget()
 	local w = TownWeather.last and TownWeather.last.weather
 	local wet = if w then math.clamp(w.wet or 0, 0, 1) * (1 - math.clamp(w.cover or 0, 0, 1)) else 0
 	local eye = cam.CFrame.Position
@@ -372,17 +411,30 @@ local function step(dt: number)
 	local char = Players.LocalPlayer.Character
 	headsFor(char, if Reflections.ON.heads and char and Players.LocalPlayer:GetAttribute("Driving") then fade else 0, b.heads)
 
-	local lamps: { BasePart } = if fade > 0.02 then near(focus, Reflections.REACH) else {}
+	looked += dt
+	if fade <= 0.02 then
+		lamps = {}
+		looked = math.huge
+	elseif looked >= 0.1 then
+		looked = 0
+		lamps = near(focus, Reflections.REACH, math.max(b.lights, b.streaks) + 12)
+	end
+	for i = #lamps, 1, -1 do
+		if not known[lamps[i]] then
+			table.remove(lamps, i)
+		end
+	end
+	nearest(lamps, focus)
 	-- Lamp light on cars and the road.
 	local nl = if Reflections.ON.lamps then math.min(#lamps, b.lights) else 0
 	for i = 1, nl do
 		local p = lamps[i]
 		local g = glint(i)
-		local gy = groundUnder(p)
+		local gy = Reflections.ground(p)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
 		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade
+		g.light.Brightness = Reflections.LAMP.brightness * fade * share(lamps, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -393,32 +445,33 @@ local function step(dt: number)
 	local strength = if Reflections.ON.streaks then Reflections.STREAK.strength * fade * wet else 0
 	local ns = 0
 	if strength > 0.02 then
+		local over = {}
 		for _, p in lamps do
-			if ns >= b.streaks then
-				break
+			local g = Reflections.ground(p)
+			if g and p.Position.Y - g > 1.5 then
+				table.insert(over, p)
 			end
-			local g = groundUnder(p)
-			if g then
-				local height = p.Position.Y - g
-				if height > 1.5 then
-					ns += 1
-					local s = streak(ns)
-					local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
-					local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
-					local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
-					local S = Reflections.STREAK
-					-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
-					local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
-					s.part.Size = Vector3.new(wide, 0.05, len)
-					-- From just past the point under the lamp out towards the eye.
-					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-					s.band.BackgroundColor3 = p.Color
-					-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
-					local near = math.clamp(flat.Magnitude / S.near, 0.35, 1)
-					s.group.GroupTransparency = 1 - strength * near
-				end
-			end
+		end
+		ns = math.min(#over, b.streaks)
+		for i = 1, ns do
+			local p = over[i]
+			local g = Reflections.ground(p) :: number
+			local height = p.Position.Y - g
+			local s = streak(i)
+			local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
+			local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
+			local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
+			local S = Reflections.STREAK
+			-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
+			local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
+			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
+			s.part.Size = Vector3.new(wide, 0.05, len)
+			-- From just past the point under the lamp out towards the eye.
+			s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
+			s.band.BackgroundColor3 = p.Color
+			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
+			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
+			s.group.GroupTransparency = 1 - strength * close * share(over, i, b.streaks, focus, Reflections.REACH)
 		end
 	end
 	for i = ns + 1, shownStreaks do
@@ -457,18 +510,11 @@ function Reflections.start()
 			missedAt[d :: any] = nil
 		end
 	end)
-	local last = 0
-	RunService.Heartbeat:Connect(function(dt: number)
-		last += dt
-		-- Ten times a second: lamps and streaks move with the camera, not every frame.
-		if last >= 0.1 then
-			step(last)
-			last = 0
-		end
-	end)
+	RunService.Heartbeat:Connect(step)
 end
 
 Reflections.isLamp = isLamp
+Reflections.add = add
 Reflections.step = step
 
 return Reflections
