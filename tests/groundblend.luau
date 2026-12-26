@@ -128,7 +128,7 @@ return function(test)
 		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
 	end)
 
-	test("groundblend: the rim's cliff faces are banded rock, in winter snow with stone showing through", function()
+	test("groundblend: the rim's cliff faces are banded rock, in winter all snow", function()
 		local seen = { winter = {}, summer = {} } :: any
 		local n = 0
 		for y = 10, 140, 4 do
@@ -141,22 +141,7 @@ return function(test)
 			end
 		end
 		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
-		-- (Along the whole north rim: stone here and there, hardly any along the foot, where a band
-		-- of it read as a row of dark trees.)
-		local all, stone, low, lowStone = 0, 0, 0, 0
-		for x = -6000, 2000, 12 do
-			for y = 2, 250, 6 do
-				local bare = Landscape.cliffRock(x, y, -5920, "winter") == "Slate"
-				all += 1
-				stone += if bare then 1 else 0
-				if y < 18 then
-					low += 1
-					lowStone += if bare then 1 else 0
-				end
-			end
-		end
-		assert(stone > all * 0.06 and stone < all * 0.25, `{stone} of {all} bare stone`)
-		assert(lowStone < low * 0.03, `{lowStone} of {low} bare at the foot`)
+		assert(seen.winter.Snow == n, `{seen.winter.Snow} of {n} snowy`)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
 	end)
 

@@ -39,7 +39,7 @@ local COLOURS: { [string]: { number } } = {
 	Asphalt = hex(RoadLook.TERRAIN_HEX), -- (the Terrain's own road colour: it was #8a9097 here, darker than the roads)
 	Pavement = hex("#d6d2c8"),
 	Rock = hex(if season == "winter" then "#a4a6ab" else "#8a8580"),
-	Slate = hex(if season == "winter" then "#b2b6bc" else "#6e6b68"),
+	Slate = hex(if season == "winter" then "#a4a6ab" else "#6e6b68"),
 	LeafyGrass = hex(CROP[season] or CROP.summer),
 	Mud = hex("#6b5038"),
 	Sand = hex("#d9c9a0"),
