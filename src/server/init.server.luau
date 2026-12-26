@@ -38,7 +38,7 @@
 -- Each player's town is drawn in Workspace.Towns (TownView) on its own lot, from the web game's
 -- own models (Shared.Models), and redrawn whenever it changes.
 
-local DataStoreService = game:GetService("DataStoreService")
+local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -6158,7 +6158,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				-- The tornado on now (the STORM WARNING card's GO, shared/Storms): on the Farm Loop
 				-- behind it, in your car facing its way; only while one's on.
 				local StormRules = require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any
-				spot = StormRules.chaseSpot(workspace:GetServerTimeNow())
+				spot = StormRules.chaseSpot(workspace:GetServerTimeNow() + (workspace:GetAttribute("StormShift") or 0))
 				if not spot then
 					return nil, "no storm"
 				end
