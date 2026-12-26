@@ -227,7 +227,7 @@ export type RobloxMods = {
 
 function Server.roblox(mods: RobloxMods): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local HttpService = game:GetService("HttpService")

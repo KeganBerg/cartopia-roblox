@@ -56,7 +56,7 @@ local YELLOW = Color3.fromHex("#ffd23f")
 local ORANGE = Color3.fromHex("#ff7a1a")
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 end
 
 local function rootPart(): BasePart?
