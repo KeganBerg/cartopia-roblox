@@ -62,6 +62,11 @@ jobs:
       - name: Treasure hunt models
         run: lune run tools/check/huntassets.luau build/place.rbxl
 
+      # The loading screen's wordmark, car and bar on one centre line, its top row on one line and
+      # the same margin all round, at phone to ultrawide sizes (Kegan: "Alignment is key").
+      - name: Loading screen alignment
+        run: lune run tools/emulate/loadingmeasure.luau build/place.rbxl
+
       - name: Slow patterns (warnings only)
         run: node tools/check/slow-patterns.mjs
 
