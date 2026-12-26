@@ -26,6 +26,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Paint = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Paint"))
 local Wheels = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models"):WaitForChild("Wheels"))
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
@@ -245,7 +246,7 @@ local function makeStreak(r: Wheels.Rig, base: CFrame): Streak?
 		local half = Vector3.new(reach(rel, p.Size, "X"), reach(rel, p.Size, "Y"), reach(rel, p.Size, "Z"))
 		low, high = low:Min(rel.Position - half), high:Max(rel.Position + half)
 		if p:GetAttribute("Paint") then
-			paint = p.Color
+			paint = Paint.look(p)
 		end
 		if half.X * half.Y * half.Z > biggest then
 			biggest = half.X * half.Y * half.Z
