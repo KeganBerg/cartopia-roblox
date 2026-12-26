@@ -4,6 +4,7 @@
 -- garage's turntable alike, so a paint job looks the same everywhere.
 
 local Catalog = require(script.Parent.Catalog)
+local PaintCoat = require(script.Parent.PaintCoat)
 local hats = require(script.Parent.Parent.Game.hats) :: any
 
 local Paint = {}
@@ -14,28 +15,27 @@ local LIFT = 0.3
 -- (src/materials, pictures from tools/paintflake). Its low roughness gives the lacquer's shine and
 -- its flakes sparkle in the sun and street lights, so the plain Reflectance drops to a trace (more,
 -- on top of Lighting's sky reflections, would wash light colours white). Phones get the softer
--- "lite" flakes under the same name (client/PaintFlake). A variant still missing its pictures
--- (attribute Ready false) isn't used, and the paint stays the plain gloss.
+-- "lite" flakes under the same name (client/PaintFlake). Off (PaintCoat.on false,
+-- baked by the same tool) the paint stays the plain gloss.
 Paint.VARIANT = "CarPaint"
 local COAT_REFLECT = 0.03
 
--- Remembered once it's ready; until then asked again each time, since on a client MaterialService's
--- variants can replicate after the first cars are painted.
-local coatReady = false
-local function coat(): boolean
-	if not coatReady then
-		local ok, yes = pcall(function()
-			local v = game:GetService("MaterialService"):FindFirstChild(Paint.VARIANT)
-			return v ~= nil and v:IsA("MaterialVariant") and v:GetAttribute("Ready") == true
-		end)
-		coatReady = ok and yes == true
-	end
-	return coatReady
-end
-
 -- Whether gloss paint wears the flake clear coat on this server or client.
 function Paint.coated(): boolean
-	return coat()
+	return PaintCoat.on
+end
+
+-- Gives a model already recoloured by hand (stock gloss cars that skip Paint.apply) the clear coat.
+function Paint.coatStock(model: Model)
+	if not PaintCoat.on then
+		return
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Paint") and d.Material == Enum.Material.SmoothPlastic then
+			d.MaterialVariant = Paint.VARIANT
+			d.Reflectance = COAT_REFLECT
+		end
+	end
 end
 
 -- Copies one painted part's whole finish onto another (panels, mods in the body colour).
@@ -93,7 +93,7 @@ end
 function Paint.apply(model: Model, job: Job, stripes: Model?)
 	local f = FINISH[job.finish or "gloss"] or FINISH.gloss
 	local c = Paint.color(job.color, job.finish)
-	local coated = f.coat == true and coat()
+	local coated = f.coat == true and PaintCoat.on
 	local variant = if coated then Paint.VARIANT else ""
 	local reflect = if coated then COAT_REFLECT else f.reflect
 	for _, d in model:GetDescendants() do
