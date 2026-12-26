@@ -48,10 +48,13 @@ local heat = 0 -- eased 0..1, the road sheets
 local tailHeat = 0 -- eased 0..1, the exhaust
 local lastGround = -math.huge
 local eyeGround: number? = nil
+local roofed = false -- a roof, canopy or ceiling over the camera: indoors, or in shade
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = false
+-- Only solid ground and buildings: not leaves, glass, people or the cars passing by.
+rayParams.RespectCanCollide = true
 
 local function glass(name: string, size: Vector3): Part
 	local p = Instance.new("Part")
@@ -76,7 +79,8 @@ local function build()
 	folder = f
 	for i, d in HeatHaze.AHEAD do
 		-- Low and wide: a band on the road, taller further off so it reads at the same size.
-		local part = glass("Shimmer", Vector3.new(d * 1.6, 0.8 + d * 0.012, 0.2))
+		-- 3x the distance wide: past both sides of even a wide laptop screen, so no sheet's end shows.
+		local part = glass("Shimmer", Vector3.new(d * 3, 0.8 + d * 0.012, 0.2))
 		table.insert(sheets, { part = part, dist = d, phase = i * 1.37, ground = nil, open = false })
 	end
 	tail = glass("ExhaustShimmer", Vector3.new(1.6, 1.1, 2.4))
@@ -96,6 +100,10 @@ local function filter()
 		if pl.Character then
 			table.insert(list, pl.Character)
 		end
+	end
+	local driven = workspace:FindFirstChild("DrivenCar")
+	if driven then
+		table.insert(list, driven)
 	end
 	rayParams.FilterDescendantsInstances = list
 end
@@ -146,8 +154,10 @@ local function step(dt: number)
 		lastGround = now
 		filter()
 		local top = camPos.Y + 80
-		local under = groundAt(camPos.X, camPos.Z, top)
+		-- The ground under the camera itself (from the camera down, so a shop's floor, not its roof).
+		local under = groundAt(camPos.X, camPos.Z, camPos.Y)
 		eyeGround = if under then under.Position.Y else nil
+		roofed = workspace:Raycast(camPos, Vector3.new(0, 80, 0), rayParams) ~= nil
 		for _, s in sheets do
 			local at = camPos + flat * s.dist
 			local hit = groundAt(at.X, at.Z, top)
@@ -160,7 +170,7 @@ local function step(dt: number)
 		end
 	end
 
-	local onGround = eyeGround ~= nil and camPos.Y - (eyeGround :: number) < HeatHaze.MAX_EYE
+	local onGround = eyeGround ~= nil and not roofed and camPos.Y - (eyeGround :: number) < HeatHaze.MAX_EYE
 	heat = ease(heat, if onGround and flat.Magnitude > 0 then hot else 0, dt)
 
 	local t = now
@@ -189,7 +199,8 @@ local function step(dt: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local engine = if CarDrive.isActive() then CarDrive.engine() else nil
 	local want = 0
-	if engine and root and not engine.air and hot > 0 then
+	-- Not while drifting: the tyre smoke is the show then (and Glass would hide smoke behind it).
+	if engine and root and not engine.air and hot > 0 and not CarDrive.drifting() then
 		want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
 	end
 	tailHeat = ease(tailHeat, want, dt)
@@ -210,15 +221,13 @@ end
 
 function HeatHaze.start()
 	build()
-	local conn: RBXScriptConnection? = nil
-	conn = RunService.RenderStepped:Connect(function(dt)
+	-- Just after the camera and the car move, so the sheets and the exhaust never trail a frame behind.
+	RunService:BindToRenderStep("HeatHaze", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 		local ok, err = pcall(step, math.min(dt, 0.1))
 		if not ok then
 			-- Say it once and stand down, rather than every frame.
 			warn("HeatHaze:", err)
-			if conn then
-				conn:Disconnect()
-			end
+			RunService:UnbindFromRenderStep("HeatHaze")
 		end
 	end)
 end
