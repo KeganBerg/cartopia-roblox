@@ -318,14 +318,14 @@ for (const p of parts) {
   let scale = p.size
   if (p.mesh && S.meshes[p.mesh]) {
     const m = S.meshes[p.mesh]
-    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); g.computeVertexNormals(); return g })()
+    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); if (m.nrm) g.setAttribute('normal', new T.Float32BufferAttribute(m.nrm, 3)); else g.computeVertexNormals(); return g })()
     scale = p.size.map((v, i) => (m.size[i] < 1e-4 ? 1 : v / m.size[i]))
   }
   const look = MAT[p.material] || {}
   // See-through neon glows in Roblox, adding its light to what's behind it.
   const mat = p.material === 'Neon' && p.transparency > 0
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
-    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh })
+    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh && !S.meshes[p.mesh]?.nrm })
   if (p.shape === 'Wedge' || p.shape === 'CornerWedge') mat.side = T.DoubleSide
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {
@@ -419,7 +419,11 @@ for (const p of parts) {
     const cv = document.createElement('canvas'); cv.width = Math.min(4096, 128 * Math.max(1, p.text.strip.length)); cv.height = Math.max(16, Math.min(512, Math.round(cv.width * p.size[1] / Math.max(p.text.face === 'Left' || p.text.face === 'Right' ? p.size[2] : p.size[0], 0.01))))
     const x2 = cv.getContext('2d')
     for (const c of p.text.strip) {
-      x2.fillStyle = '#' + c.bg; x2.fillRect(c.x * cv.width, 0, c.w * cv.width + 1, cv.height)
+      x2.fillStyle = '#' + c.bg; 
+      if (c.round) {
+        const w = c.w * cv.width, h = c.h * cv.height
+        x2.beginPath(); x2.roundRect(c.x * cv.width, c.y * cv.height, w, h, c.round * Math.min(w, h)); x2.fill()
+      } else x2.fillRect(c.x * cv.width, (c.y ?? 0) * cv.height, c.w * cv.width + 1, (c.h || 1) * cv.height)
       if (c.text) {
         let fs = cv.height * 0.7; x2.font = '900 ' + fs + 'px Arial Black, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'
         while (x2.measureText(c.text).width > c.w * cv.width * 0.88 && fs > 6) { fs -= 1; x2.font = '900 ' + fs + 'px Arial Black, sans-serif' }

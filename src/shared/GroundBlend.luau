@@ -77,13 +77,17 @@ function GroundBlend.desert(x: number, z: number, s: { h: number, road: number }
 		local t = smooth(0.2, 0.4, slope)
 		return if fbm(x / 12, z / 12, 521, 2) > 0.8 - 0.18 * t then "Sandstone" else m
 	end
+	if m == "Limestone" and s.road < Landscape.SHOULDER + 14 + 34 * fbm(x / 40, z / 40, 524, 2) then
+		-- (Beside a road the hardpan stops at a wandering line, not one ruled along the road.)
+		return "Sand"
+	end
 	if m == "Limestone" or m == "Sand" then
 		-- The hardpan's edge (Desert.material: a broad patch where fbm(x/180) > 0.6): ragged, with
 		-- sand drifted over its rim and crusts out on the sand beside it.
 		local field = fbm(x / 180, z / 180, 508, 3)
 		if math.abs(field - 0.6) < 0.035 and s.road > Landscape.SHOULDER + 12 then
 			local t = (field - 0.6) / 0.035 -- -1 (sand side) .. 1 (hardpan side)
-			return if patch > 0.5 + 0.3 * t then "Sand" else "Limestone"
+			return if patch > 0.5 + 0.3 * t or s.road < Landscape.SHOULDER + 14 + 34 * fbm(x / 40, z / 40, 524, 2) then "Sand" else "Limestone"
 		end
 	end
 	return m
