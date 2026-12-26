@@ -1839,17 +1839,33 @@ function Landscape.redRock(x: number, y: number, z: number, slope: number): stri
 	return if fbm(x / 50, z / 50, 422, 2) > 0.62 then "Sandstone" else "Sand"
 end
 
+-- The same rock at height y down a sheer red cliff's face (server/Landscape asks per voxel): pale
+-- bands of uneven thickness that dip, wander and pinch out along it, not ruled lines.
+function Landscape.redCliff(x: number, y: number, z: number): string
+	local along = x + z
+	local dip = 14 * math.sin(along / 260) + 22 * fbm(along / 80, y / 120, 448, 2)
+	local at = (y + dip) % 44
+	local thick = 13 * fbm(along / 60, (y + dip) // 44, 449, 2) + 1
+	return if at < thick then "Limestone" else "Sandstone"
+end
+
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter broad snow fills its gullies and lies along its ledges,
--- so no wide stretch is bare; the rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
+-- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
+-- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
+-- the same day). The rest of the year the strata tilt and wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
 	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
-		local gully = fbm(along / 30 + y / 80, y / 64, 443, 2)
-		local ledge = fbm(along / 70, y / 13 + along / 60, 446, 2)
-		return if gully * 0.6 + ledge * 0.4 > 0.47 then "Snow" else "Rock"
+		local lift = y - EDGE_Y
+		local cap = 120 + 50 * (fbm(x / 200, z / 200, 406, 2) - 0.5) - 60 * (fbm(along / 34, 0, 443, 2) - 0.35)
+		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
+		if lift > cap or lift < foot or fbm(along / 44, y / 7, 447, 2) > 0.74 then
+			return "Snow"
+		end
+		return "Rock"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -1892,8 +1908,19 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			-- (A dirt track, kept clear in winter too: it shows the way.)
 			return "Ground"
 		end
-		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
-			return if season == "winter" then "Snow" else "Ground"
+		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then
+			local off, c = Landscape.camp(x, z)
+			if off < 1 and c then
+				if season == "winter" then
+					-- (The pad lies under snow, but the track runs on over it to the camp itself: it
+					-- stopped short at the pad's edge.)
+					local dx, dz = x - c.x, z - c.z
+					local u, v = dx * c.ax + dz * c.az, dx * c.ox + dz * c.oz
+					local half = Landscape.TRACK_HALF + 2 * (fbm(x / 14, z / 14, 450, 2) - 0.5)
+					return if v < -14 and math.abs(u) < half then "Ground" else "Snow"
+				end
+				return "Ground"
+			end
 		end
 	end
 	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF - 1.5 then
@@ -1922,6 +1949,9 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			return Landscape.redRock(x, s.h, z, slope)
 		end
 		if slope > 1.1 then
+			if winter then
+				return Landscape.cliffRock(x, s.h, z, season)
+			end
 			-- Bands of slate in the rock, a little wavy.
 			local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
 			return if band == 0 then "Slate" else "Rock"

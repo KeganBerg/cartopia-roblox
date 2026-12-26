@@ -128,10 +128,10 @@ return function(test)
 		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
 	end)
 
-	test("groundblend: the rim's cliff faces are banded rock, broken up by broad snow only in winter", function()
-		local seen = { winter = {}, summer = {} }
+	test("groundblend: the rim's cliff faces are banded rock, snow-capped only in winter", function()
+		local seen = { winter = {}, summer = {} } :: any
 		local n = 0
-		for y = 50, 260, 4 do
+		for y = 10, 140, 4 do
 			for z = -1700, -1100, 12 do
 				n += 1
 				for season, count in seen do
@@ -141,7 +141,23 @@ return function(test)
 			end
 		end
 		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
-		assert(seen.winter.Snow > n * 0.4 and seen.winter.Snow < n * 0.75, `{seen.winter.Snow} of {n} snowy`)
+		assert(seen.winter.Snow > n * 0.1 and seen.winter.Snow < n * 0.6, `{seen.winter.Snow} of {n} snowy`)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
+	end)
+
+	test("groundblend: red cliffs are sandstone with pale bands that pinch out, not ruled across", function()
+		local pale, n, breaks = 0, 0, 0
+		for y = 20, 200, 4 do
+			local last = nil
+			for x = 6400, 7200, 4 do
+				local m = Landscape.redCliff(x, y, 8600)
+				n += 1
+				if m == "Limestone" then pale += 1 else assert(m == "Sandstone", m) end
+				if last and last ~= m then breaks += 1 end
+				last = m
+			end
+		end
+		assert(pale > n * 0.05 and pale < n * 0.35, `{pale} of {n} pale`)
+		assert(breaks > 40, `bands run straight across ({breaks} breaks)`)
 	end)
 end
