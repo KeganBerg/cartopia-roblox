@@ -60,6 +60,7 @@ type Built = {
 	hidden: { BasePart },
 	panes: { [BasePart]: number }, -- each pane's transparency before
 	pictures: { [Texture]: number }, -- curtain glass pictures' transparency before
+	reflect: { [BasePart]: number }, -- each pane's shine before (dimmed while the room shows)
 	shown: boolean, -- the rooms are up (the block hidden, the panes see-through)
 	lights: { { part: BasePart, pane: BasePart, day: Color3, mat: Enum.Material, glow: Color3, lit: boolean } },
 	conns: { RBXScriptConnection },
@@ -331,6 +332,14 @@ local function piece(model: Model, cf: CFrame, size: Vector3, like: BasePart?): 
 	return p
 end
 
+-- A built pane's see-through-ness: clearer while lit at night (a glowing pane over its room
+-- would veil it in a white haze); see-through glass never less than it was.
+local LIT_SEE = 0.88
+local function clear(pane: BasePart, was: number?)
+	local t = if pane.Material == Enum.Material.Neon then LIT_SEE else SEE
+	pane.Transparency = math.max(was or 0, t)
+end
+
 local function lightOne(l: any)
 	local on = l.pane.Material == Enum.Material.Neon
 	if on == l.lit then
@@ -339,7 +348,12 @@ local function lightOne(l: any)
 	l.lit = on
 	if on then
 		l.part.Color = l.glow
-		l.part.Material = Enum.Material.Neon
+		-- (Only small things glow: a lamp, a screen. A lit wall just turns warm, or a room
+		-- of Neon washes out to a white blob.)
+		local sz = l.part.Size
+		if math.max(sz.X, sz.Y, sz.Z) < 2 then
+			l.part.Material = Enum.Material.Neon
+		end
 	else
 		l.part.Color = l.day
 		l.part.Material = l.mat
@@ -362,6 +376,7 @@ local function drop(body: BasePart)
 		for pane, t in b.panes do
 			if pane.Parent then
 				pane.Transparency = t
+				pane.Reflectance = b.reflect[pane] or pane.Reflectance
 			end
 		end
 		for tex, t in b.pictures do
@@ -397,7 +412,7 @@ local function build(body: BasePart, panes: { BasePart })
 	local use = Shape.usable(body.Size, list)
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
-	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, lights = {}, conns = {}, shown = false }
+	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, reflect = {}, lights = {}, conns = {}, shown = false }
 	for _, sp in spans do
 		for _, t in sp.f.twins do
 			if not table.find(b.hidden, t) then
@@ -519,7 +534,9 @@ local function build(body: BasePart, panes: { BasePart })
 	-- Panes see-through (see-through glass stays as it was, or clearer); curtain glass keeps its
 	-- window picture, fainter.
 	for pane, t in b.panes do
-		pane.Transparency = math.max(t, SEE)
+		b.reflect[pane] = pane.Reflectance
+		pane.Reflectance = math.min(pane.Reflectance, 0.06)
+		clear(pane, t)
 	end
 	for tex, t in b.pictures do
 		tex.Transparency = math.max(t, CURTAIN_SEE)
@@ -535,6 +552,9 @@ local function build(body: BasePart, panes: { BasePart })
 		end))
 		table.insert(b.conns, pane:GetPropertyChangedSignal("Material"):Connect(function()
 			local bb = built[idOf(body)]
+			if bb and bb.shown then
+				clear(pane, bb.panes[pane])
+			end
 			if bb then
 				for _, l in bb.lights do
 					if l.pane == pane then

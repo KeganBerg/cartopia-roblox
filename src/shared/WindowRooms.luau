@@ -254,67 +254,67 @@ end
 type Look = { walls: { string }, floors: { string }, ceiling: string, back: { string }, lamp: string, kit: { string } }
 local LOOKS: { [string]: Look } = {
 	home = {
-		walls = { "#b3a491", "#a6adb0", "#baa994", "#ad9c8c", "#a3ab9e" },
+		walls = { "#a39482", "#969da0", "#a89a86", "#9d8d7e", "#949b8f" },
 		floors = { "#6e523b", "#7d5f44", "#5f4a3a", "#7a6a5c" },
 		ceiling = "#c4bdb1",
-		back = { "#ffd98a", "#ffe7b3", "#ffc970" },
-		lamp = "#fff0c8",
+		back = { "#e3bd7e", "#e8c896", "#dcae6a" },
+		lamp = "#d8bd86",
 		kit = { "sofa", "bed", "shelf", "tv", "kitchen", "table" },
 	},
 	grand = {
 		walls = { "#c2ad8f", "#b6a7a0", "#a9b3a6", "#c4b59c" },
 		floors = { "#5a3d2a", "#6a4a32" },
 		ceiling = "#d2c9b8",
-		back = { "#ffd98a", "#ffe2a8" },
-		lamp = "#fff0c8",
+		back = { "#e3bd7e", "#e6c48e" },
+		lamp = "#d8bd86",
 		kit = { "sofa", "bed", "piano", "shelf", "table" },
 	},
 	office = {
 		walls = { "#c3c7c9", "#b9bfc3", "#cbc8c0" },
 		floors = { "#5d6670", "#6b6f73", "#59606a" },
 		ceiling = "#d6d9da",
-		back = { "#f2f6ff", "#e8f0ff" },
-		lamp = "#f4f8ff",
+		back = { "#d6dce4", "#cfd8e2" },
+		lamp = "#b9c4d4",
 		kit = { "desk", "desk", "cabinet", "whiteboard", "meeting", "printer" },
 	},
 	shop = {
 		walls = { "#ddd6ca", "#d1dcde", "#e6d9bf" },
 		floors = { "#b2aba0", "#a9a39a" },
 		ceiling = "#e2e0da",
-		back = { "#fff3d6", "#f4f8ff" },
-		lamp = "#fff8e6",
+		back = { "#e4d8bc", "#d8dee4" },
+		lamp = "#d6c9a6",
 		kit = { "goods", "goods", "counter", "fridge", "display" },
 	},
 	food = {
 		walls = { "#e0c9a6", "#d3b29a", "#c7d9cf", "#e6c7b0" },
 		floors = { "#7a3e2e", "#4a4440", "#6b4a35" },
 		ceiling = "#e0d6c6",
-		back = { "#ffd28a", "#ffc070" },
-		lamp = "#ffe3a8",
+		back = { "#e2b672", "#dca460" },
+		lamp = "#d9b06e",
 		kit = { "counter", "booth", "stools", "menu" },
 	},
 	clinic = {
 		walls = { "#d7e3e0", "#dfe7ea", "#e2e6dc" },
 		floors = { "#b2bdbb", "#a8b4b6" },
 		ceiling = "#e6ecec",
-		back = { "#f0fbff", "#e8fff4" },
-		lamp = "#f4fbff",
+		back = { "#d4e2e6", "#d0e4da" },
+		lamp = "#bccbd0",
 		kit = { "ward", "ward", "medcab", "desk" },
 	},
 	school = {
 		walls = { "#e0d6ba", "#d2dac6", "#d9cfc2" },
 		floors = { "#8a6a4a", "#7d5f44" },
 		ceiling = "#e3ddcc",
-		back = { "#fff0c8", "#fff6dc" },
-		lamp = "#fff6e0",
+		back = { "#e2d0a8", "#e6d8b8" },
+		lamp = "#d6c49a",
 		kit = { "pupils", "pupils", "chalkboard", "shelf", "globe" },
 	},
 	garage = {
 		walls = { "#9a9d9f", "#a8a39a", "#8f979c" },
 		floors = { "#6f7173", "#7b7d7f" },
 		ceiling = "#b0b2b3",
-		back = { "#fff2d0", "#f2f6ff" },
-		lamp = "#f8f8f0",
+		back = { "#dccaa6", "#d2d8de" },
+		lamp = "#c8c8bc",
 		kit = { "pegboard", "bench", "tyres", "toolbox" },
 	},
 }
@@ -325,7 +325,7 @@ local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84", "#5b8e7d" }
 local GOODS = { "#e4572e", "#f3a712", "#29335c", "#669bbc", "#a8c686", "#db5461", "#f0e2a3" }
 local BOOKS = { "#8e3b46", "#2e5266", "#6e8b3d", "#c9a227", "#5d4e6d", "#a44a3f" }
 local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
-local SCREEN, SCREEN_LIT = "#1d2228", "#a9cfff"
+local SCREEN, SCREEN_LIT = "#1d2228", "#7f9fc4"
 local METAL, DARK = "#9aa1a6", "#2f3337"
 
 -- How far a room reaches past its window inside the wall (so you see floor below the sill and
@@ -505,9 +505,10 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			end
 			-- Things, one set per slot across the room. k: their size (a room 4 studs high = 1).
 			local k = math.clamp(RH / 4, 0.4, 1.5)
-			local slot = 2.7 * k
+			-- (Wards, offices and classrooms sit closer together.)
+			local slot = (if look == LOOKS.clinic or look == LOOKS.office or look == LOOKS.school then 2.2 else 2.7) * k
 			local n = math.max(1, math.floor((R - L) / slot))
-			n = math.min(n, if low then 1 else 6)
+			n = math.min(n, if low then 1 else 8)
 			local sw = (R - L) / n
 			for s = 1, n do
 				local cu = L + sw * (s - 0.5)
@@ -592,7 +593,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					if not low then
 						back("Pillow", cu - 0.15 * m, 1.2 * m, f + 0.55 * m, f + 0.72 * m, 0.4 * m, { c = "#f4f1ea", m = "Fabric" })
 						back("Nightstand", cu + 0.9 * m, 0.38 * m, f, f + 0.5 * m, 0.4 * m, { c = wood, m = "Wood" })
-						back("LampShade", cu + 0.9 * m, 0.3 * m, f + 0.62 * m, f + 0.9 * m, 0.3 * m, { c = "#efe3c8", lit = "#ffd88a" })
+						back("LampShade", cu + 0.9 * m, 0.3 * m, f + 0.62 * m, f + 0.9 * m, 0.3 * m, { c = "#efe3c8", lit = "#d9ae6a" })
 					end
 				elseif what == "shelf" then
 					local m = scale(1.3, 0.45, 2.0)
@@ -660,7 +661,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					local board = if what == "whiteboard" then "#e3e7e5" elseif what == "chalkboard" then "#2f4a3a" else "#2b2826"
 					local y0 = f + (if what == "menu" then 1.2 else 0.85) * m
 					back("BoardFrame", cu, 1.7 * m, y0, y0 + 1.0 * m, 0.05, { c = if what == "whiteboard" then METAL else wood, m = if what == "whiteboard" then nil else "Wood" })
-					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board, lit = if what == "menu" then "#ffcf7a" else nil })
+					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board, lit = if what == "menu" then "#d4a85e" else nil })
 					if what == "menu" then
 						back("Counter", cu, math.min(sw - 0.1, 1.9 * m), f, f + 0.95 * m, 0.6 * m, { c = wood, m = "Wood" })
 					elseif not low then
@@ -696,7 +697,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 				elseif what == "fridge" then
 					local m = scale(1.2, 0.7, 2.2)
 					back("Fridge", cu, 1.0 * m, f, f + 2.0 * m, 0.6 * m, { c = "#e9ecee" })
-					back("FridgeGlass", cu, 0.84 * m, f + 0.15 * m, f + 1.85 * m, 0.62 * m, { c = "#bcd6dd", lit = "#e6f6ff" })
+					back("FridgeGlass", cu, 0.84 * m, f + 0.15 * m, f + 1.85 * m, 0.62 * m, { c = "#bcd6dd", lit = "#b8cdd6" })
 					if not low then
 						for row = 0, 2 do
 							local y = f + (0.3 + row * 0.5) * m
@@ -734,7 +735,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					back("Pillow", cu - 0.2 * m, 0.7 * m, f + 0.68 * m, f + 0.82 * m, 0.35 * m, { c = "#ffffff", m = "Fabric" })
 					if not low then
 						back("MonitorPole", cu + 0.55 * m, 0.06 * m, f, f + 1.55 * m, 0.2 * m, { c = METAL })
-						back("Monitor", cu + 0.55 * m, 0.45 * m, f + 1.2 * m, f + 1.55 * m, 0.28 * m, { c = SCREEN, lit = "#7dffb0" })
+						back("Monitor", cu + 0.55 * m, 0.45 * m, f + 1.2 * m, f + 1.55 * m, 0.28 * m, { c = SCREEN, lit = "#5fbf86" })
 						stand("Curtain", cu + 0.9 * m, 0.05 * m, f + 0.1 * m, f + 1.9 * m, wb - 0.8 * m, 1.4 * m, { c = "#a9d6cf", m = "Fabric" })
 					end
 				elseif what == "pupils" then
