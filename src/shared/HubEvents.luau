@@ -667,16 +667,20 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 			table.insert(tops, at + Vector3.new(0, 22.6, 0))
 		end
 	end
-	-- String lights from each lamp up to the trophy's star, sagging, bulbs along them.
-	local hub = cup + Vector3.new(0, 26, 0)
+	-- String lights from lamp to lamp round the edge, sagging, bulbs along them; none over
+	-- the way in. (They ran up to the trophy's star, across the CAR MEET sign and its times.)
 	for k, a in tops do
+		local b = tops[k % #tops + 1]
+		local mid = (a + b) / 2 - centre
+		if (Vector3.new(mid.X, 0, mid.Z).Unit - toHub).Magnitude < 0.5 then
+			continue
+		end
 		local n = 6
 		local prev = a
 		for i = 1, n do
 			local f = i / n
-			local pt = a:Lerp(hub, f) - Vector3.new(0, math.sin(f * math.pi) * 6, 0)
-			local wire = newPart(m, "Wire", Vector3.new(0.25, 0.25, (pt - prev).Magnitude), CFrame.lookAt((pt + prev) / 2, pt), "#2b3238", { CanCollide = false, CanQuery = false })
-			wire.Name = "Wire"
+			local pt = a:Lerp(b, f) - Vector3.new(0, math.sin(f * math.pi) * 5, 0)
+			newPart(m, "Wire", Vector3.new(0.25, 0.25, (pt - prev).Magnitude), CFrame.lookAt((pt + prev) / 2, pt), "#2b3238", { CanCollide = false, CanQuery = false })
 			if i < n then
 				local bulb = newPart(m, "Bulb", Vector3.new(1.1, 1.1, 1.1), CFrame.new(pt - Vector3.new(0, 0.6, 0)), bulbs[(k + i) % 4 + 1], { Material = M.Neon, CanCollide = false, CanQuery = false })
 				bulb.Shape = Enum.PartType.Ball

@@ -35,6 +35,7 @@ export type Dog = {
 	taut: number, -- how long each length of leash is drawn
 	shown: string, -- "near", "far" or "" (out of sight)
 	leashed: boolean, -- whether the leash is out
+	round: number, -- how far round its neck the leash has pulled the collar's ring (radians, from the back)
 	-- How it's moving: where it was, its speed, its stride, and how far into each pose it is.
 	last: Vector3?,
 	t: number,
@@ -104,6 +105,7 @@ local HIDDEN = CFrame.new(0, -10000, 0)
 local LINKS = 10 -- lengths a leash is drawn in
 local STEPS = 20 -- steps its curve is worked out in
 local LEASH_THICK = 0.06
+local ROUND = 2 -- how far round its neck a collar's ring slides (radians, from the back)
 
 -- A breed and a coat (an index into its COATS) for a number, the same every time.
 function Dogs.pick(h: number): (string, number)
@@ -207,6 +209,7 @@ function Dogs.new(parent: Instance, breed: string, coat: number, collar: string,
 		taut = 0,
 		shown = "",
 		leashed = false,
+		round = 0,
 		last = nil,
 		t = -1,
 		speed = 0,
@@ -430,7 +433,7 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 		put(list, cfs, b.part, bones[b.bone] * b.off)
 	end
 
-	-- The leash, hanging from the hand to the ring on the back of its collar.
+	-- The leash, hanging from the hand to the ring on its collar.
 	if not hand or not near then
 		dropLeash(dog, list, cfs)
 		return
@@ -449,7 +452,8 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 			p.CastShadow = false
 			p.TopSurface = Enum.SurfaceType.Smooth
 			p.BottomSurface = Enum.SurfaceType.Smooth
-			p.Material = Enum.Material.Fabric
+			-- (As its collar. Fabric's weave on something this thin came out near black, and speckled.)
+			p.Material = Enum.Material.SmoothPlastic
 			p.Color = Color3.fromHex(dog.collar)
 			p.Size = Vector3.new(0.5, LEASH_THICK, LEASH_THICK)
 			p.Parent = dog.parent
@@ -458,12 +462,24 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 		links = made
 		dog.leash = made
 	end
+	-- (The ring slides round to the hand's side of its neck: left at the back, the leash of a dog behind
+	-- its walker ran through its head.)
+	local along = Vector3.new(j.head[1], j.head[2], j.head[3]).Unit
+	local back = Vector3.new(j.collar[1], j.collar[2], j.collar[3])
+	local middle = along * along:Dot(back)
+	back -= middle
+	local side = along:Cross(back)
+	local pull = bones.neck:PointToObjectSpace(hand) / k - middle
+	local goal = math.clamp(math.atan2(pull:Dot(side), pull:Dot(back)), -ROUND, ROUND)
+	dog.round = if dog.leashed then dog.round + (goal - dog.round) * math.min(1, dt * 6) else goal
 	dog.leashed = true
-	local ring = (at * neck * place(j.collar[1], j.collar[2], j.collar[3])).Position
+	local ring = bones.neck * ((middle + back * math.cos(dog.round) + side * math.sin(dog.round)) * k)
 	local span = (ring - hand).Magnitude
 	-- How far a leash that long sags across that gap (a shallow curve's length: d + 8 s² / 3d).
 	local flat = math.max(0.4, ((ring - hand) * Vector3.new(1, 0, 1)).Magnitude)
-	local sag = math.min(math.sqrt(math.max(0, 3 * span * (dog.leashLen - span) / 8)), 0.35 + flat * 0.3)
+	-- It never comes to the collar from below, through the dog's own neck: what's over is in the hand.
+	local drop = math.max(0, hand.Y - ring.Y - flat * 0.1)
+	local sag = math.min(math.sqrt(math.max(0, 3 * span * (dog.leashLen - span) / 8)), drop / 4)
 	-- Walked along in small steps, then cut into lengths all the same (a hanging curve is steeper,
 	-- so longer, at the hand's end; uneven lengths would poke past each other's ends).
 	local floor = here.Y + 0.05

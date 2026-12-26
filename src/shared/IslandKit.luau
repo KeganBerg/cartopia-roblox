@@ -418,4 +418,69 @@ function Kit.dressSpots(list: { any }): { any }
 	return list
 end
 
+-- A boat's wheelhouse you can see into: a base up to the sill, corner posts, a header and clear glass
+-- all round, with a ship's wheel, screens, a chair and a chart table inside (cabin: a yacht's, with
+-- cushions and a table instead). Real geometry, not client/WindowRooms: it's small, glazed all round,
+-- and the Sunbird's sails with the ship. In the boat's own frame (u across, v along it, +v the bow),
+-- its middle at (0, z). y0..top: its height; sill..head: the glass.
+export type Wheelhouse = { z: number, w: number, d: number, y0: number, sill: number, head: number, top: number, c: string, solid: boolean?, cabin: boolean?, bars: number? }
+function Kit.wheelhouse(o: Wheelhouse): { Piece }
+	local out: { Piece } = {}
+	local W, D, z = o.w, o.d, o.z
+	local gh = o.head - o.sill
+	local k = gh / 1.4
+	local P = 0.35 * math.clamp(k, 0.7, 1.4) -- the corner posts
+	local mid = (o.sill + o.head) / 2
+	local function put(n: string, s: string, u: number, y: number, v: number, w: number, h: number, d: number, c: string, m: string, extra: { [string]: any }?)
+		return box(out, n, s, u, y, z + v, w, h, d, c, m, extra or { lod = "fine" })
+	end
+	put("CabinBase", "Block", 0, (o.y0 + o.sill) / 2, 0, W, o.sill - o.y0, D, o.c, "SmoothPlastic", { lod = "near", solid = o.solid })
+	put("CabinHead", "Block", 0, (o.head + o.top) / 2, 0, W, o.top - o.head, D, o.c, "SmoothPlastic", { lod = "near", solid = o.solid })
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			put("CabinPost", "Block", sx * (W - P) / 2, mid, sz * (D - P) / 2, P, gh, P, o.c, "SmoothPlastic", { lod = "near" })
+		end
+		put("CabinBar", "Block", sx * (W / 2 - 0.08), mid, 0, 0.16, gh, 0.2, o.c, "SmoothPlastic")
+	end
+	local bars = o.bars or 2
+	for q = 1, bars do
+		put("CabinBar", "Block", -W / 2 + q * W / (bars + 1), mid, D / 2 - 0.08, 0.2, gh, 0.16, o.c, "SmoothPlastic")
+	end
+	put("CabinGlass", "Block", 0, mid, 0, W - 0.2, gh, D - 0.2, "#a9cbd6", "Glass", { lod = "near", t = 0.75 })
+	local f = o.sill
+	put("CabinFloor", "Block", 0, f + 0.02, 0, W - 0.5, 0.04, D - 0.5, "#6e5038", "WoodPlanks", { lod = "near" })
+	-- (Named for the rooms' ceiling light, so client/Reflections doesn't take it for a street lamp.)
+	put("RoomLamp", "Block", 0, o.head - 0.04, 0, W * 0.25, 0.08, D * 0.2, "#fff3d6", "SmoothPlastic", { lod = "fine", lamp = "#ffd89a" })
+	if o.cabin then
+		for _, sx in { -1, 1 } do
+			put("CabinSeat", "Block", sx * (W / 2 - 0.65), f + 0.14 * k, 0, 0.7, 0.28 * k, D - 1.4, "#2f5d7c", "Fabric")
+			for q = -1, 1 do
+				put("CabinCushion", "Block", sx * (W / 2 - 0.45), f + 0.5 * k, q * (D - 2.2) / 3, 0.22, 0.5 * k, (D - 2.2) / 3 - 0.15, if q == 0 then "#e9d8b4" else "#d9694a", "Fabric")
+			end
+		end
+		put("CabinTable", "Block", 0, f + 0.42 * k, 0, W * 0.28, 0.08, D * 0.35, "#9a6b42", "Wood")
+		put("CabinTableLeg", "Block", 0, f + 0.19 * k, 0, 0.14, 0.38 * k, 0.14, "#2f3337", "Metal")
+		return out
+	end
+	-- The helm: a console under the front glass with two lit screens, the ship's wheel at it.
+	local cz = D / 2 - 0.85
+	put("HelmDesk", "Block", 0, f + 0.16 * k, cz, W - 1.1, 0.32 * k, 0.8, "#3a4a55", "SmoothPlastic")
+	for _, sx in { -1, 1 } do
+		put("HelmScreen", "Block", sx * (W * 0.27), f + 0.52 * k, cz, 0.95 * k, 0.42 * k, 0.12, "#8fd0dd", "SmoothPlastic", { lod = "fine", lamp = "#7fd0e0" })
+	end
+	local wz, wy = cz - 0.62, f + 0.6 * k
+	for q = 0, 3 do
+		put("HelmWheel", "Block", 0, wy, wz, 1.05 * k, 0.09 * k, 0.09, "#9a6b42", "Wood", { lod = "fine", rz = q * math.pi / 4 })
+	end
+	put("HelmHub", "Cylinder", 0, wy, wz, 0.12, 0.7 * k, 0.7 * k, "#7a5030", "Wood", { lod = "fine", ry = math.pi / 2 })
+	put("HelmCap", "Cylinder", 0, wy, wz, 0.18, 0.22 * k, 0.22 * k, "#d9b24a", "Metal", { lod = "fine", ry = math.pi / 2 })
+	-- The captain's chair behind it, a chart table and a locker at the back.
+	put("HelmSeat", "Block", 0, f + 0.22 * k, wz - 1.25, 0.9 * k, 0.16 * k, 0.8, "#24303a", "Fabric")
+	put("HelmSeatBack", "Block", 0, f + 0.62 * k, wz - 1.6, 0.9 * k, 0.8 * k, 0.16, "#24303a", "Fabric")
+	put("ChartTable", "Block", -W / 2 + 1.35, f + 0.3 * k, -D / 2 + 0.95, 1.8, 0.12 * k, 1.1, "#9a6b42", "Wood")
+	put("Chart", "Block", -W / 2 + 1.35, f + 0.38 * k, -D / 2 + 0.95, 1.3, 0.04, 0.8, "#efe6c8", "SmoothPlastic")
+	put("Locker", "Block", W / 2 - 1.15, f + 0.42 * k, -D / 2 + 0.75, 1.3, 0.84 * k, 0.7, "#b3261e", "Metal")
+	return out
+end
+
 return Kit

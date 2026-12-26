@@ -46,7 +46,7 @@ Shells.LIST = {
 	{ id = "driftwood", area = "Beaches", hint = "By the driftwood near the turtle nests", kind = "scallop", x = -17266.8, y = 3.0, z = -11627.9 },
 	{ id = "stacks", area = "Beaches", hint = "On the sand facing the sea stacks", kind = "conch", x = -17835.3, y = 2.5, z = -11713.1 },
 	{ id = "boulders", area = "Beaches", hint = "On a big boulder below the lighthouse", kind = "scallop", x = -18068.8, y = 6.3, z = -12189.7 },
-	{ id = "market", area = "Beaches", hint = "On the fishing village's deck", kind = "conch", x = -18131.5, y = 4.0, z = -12484 },
+	{ id = "market", area = "Beaches", hint = "On the fishing village's deck", kind = "conch", x = -18139.2, y = 4.0, z = -12475.8 },
 	{ id = "cabana", area = "Beaches", hint = "On a day bed at the Beach Resort", kind = "scallop", x = -16407, y = 5.3, z = -11963.5 },
 	{ id = "dunetop", area = "Beaches", hint = "On top of the tallest sand dune", kind = "conch", x = -17600.9, y = 21.0, z = -12889.2 },
 	{ id = "mangrove", area = "Beaches", hint = "On the mangrove boardwalk", kind = "scallop", x = -16756.6, y = 4.2, z = -13014.4 },

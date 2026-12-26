@@ -18,6 +18,7 @@ local Gui = require("./gui")
 local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 
 local emu = Emu.load(process.args[1] or "build/place.rbxl")
+require("./faces")(emu)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")

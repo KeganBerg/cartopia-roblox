@@ -173,7 +173,7 @@ local function numberPlate(fig: any, num: string, color: Color3, back: boolean)
 	l.TextColor3 = color
 	l.Parent = g
 	g.Parent = p
-	table.insert(fig.bits, { part = p, bone = 2, off = CFrame.new(0, 0.2 * K, (if back then -0.09 else 0.09) * K), near = true })
+	table.insert(fig.bits, { part = p, bone = 2, off = CFrame.new(0, 0.2 * K, (if back then -1 else 1) * (TownLife.CHEST_D / 2 + 0.004) * K), near = true })
 end
 
 -- A small part riding one of the figure's bones (figure units; a cylinder stands up its bone).
@@ -202,21 +202,21 @@ local function kit(fig: any, a: number, trim: Color3, hair: string)
 	local white = Color3.fromHex("#f4f4f1")
 	local socks = if h01(a, 11) < 0.7 then white else trim
 	for _, bone in { 6, 7 } do
-		rider(fig, bone, Vector3.new(0.04, 0.066, 0.066), CFrame.new(0, -0.072, 0), socks, true)
+		rider(fig, bone, Vector3.new(TownLife.LIMB + 0.004, 0.034, TownLife.LIMB + 0.004), CFrame.new(0, -0.066, 0), socks, false)
 	end
 	for _, bone in { 4, 5 } do
 		for _, e in { -1, 1 } do
-			rider(fig, bone, Vector3.new(0.008, 0.08, 0.03), CFrame.new(e * 0.034, -0.06, 0), trim, false)
+			rider(fig, bone, Vector3.new(0.006, 0.09, 0.03), CFrame.new(e * TownLife.LIMB / 2, -0.055, 0), trim, false)
 		end
 	end
 	if h01(a, 13) < 0.45 then
 		local band = if h01(a, 17) < 0.5 then white else trim
 		for _, bone in { 8, 9 } do
-			rider(fig, bone, Vector3.new(0.03, 0.044, 0.044), CFrame.new(0, -0.168, 0), band, true)
+			rider(fig, bone, Vector3.new(TownLife.ARM + 0.004, 0.026, TownLife.ARM + 0.004), CFrame.new(0, -0.16, 0), band, false)
 		end
 	end
 	if hair ~= "curly" and h01(a, 19) < 0.3 then
-		rider(fig, 3, Vector3.new(0.024, 0.154, 0.154), CFrame.new(0, 0.038, 0), if h01(a, 23) < 0.5 then white else trim, true)
+		rider(fig, 3, Vector3.new(0.022, 0.184, 0.184), CFrame.new(0, 0.038, 0), if h01(a, 23) < 0.5 then white else trim, true)
 	end
 end
 
@@ -227,6 +227,8 @@ local function makeActor(td: Today, a: number, parent: Instance): Actor
 	local p = TownLife.person(`hoops{a}`, "", { 0, 0 })
 	p.type = "walker"
 	local look, c = p.look, p.colors
+	-- (The kit below is cut for the blocky body.)
+	look.body, look.keep, look.plain, look.skirt = "blocky", true, true, nil
 	local height = td.sim.heights[a] or 5.3
 	if t == 0 then
 		-- A referee: grey and black stripes, black trousers.

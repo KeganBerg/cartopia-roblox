@@ -6,7 +6,7 @@
 local HeadTitles = {}
 
 -- Bottom to top. A title not in this list isn't moved.
-HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle" }
+HeadTitles.ORDER = { "AuraName", "KeyMasterTitle", "HubTitle", "AdventTitle", "BossTitle", "SideQuestTitle", "TownTitle", "EventTitle", "HomeTitle", "StreakTitle", "ChaseTitle", "JobTitle", "HeistTitle", "TrackTitle", "NightTitle", "SpeedTitle" }
 -- The event trophy a player shows off (client/EventBadges) floats over the whole stack, this
 -- many studs square.
 HeadTitles.TOP = "EventTrophy"
