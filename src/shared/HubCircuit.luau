@@ -1141,6 +1141,11 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 				thing("Planter", Vector3.new(1.6, 1.6, 1.6), cx + dx * 1.6, y + 0.85, zb - 2, WHITE)
 				part(rooms, "PlanterLeaves", Vector3.new(3, 3, 3), CFrame.new(cx + dx * 1.6, y + 2.9, zb - 2), hexc("#3f6b3a"), { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false, Material = M.Grass })
 			end
+			-- (A soft light of its own, so the floor reads through the glass at night.)
+			local lit = part(rooms, "CeilingPanel", Vector3.new(3, 0.15, 3), CFrame.new(cx, y + FH - 1.2, z0 + 9), hexc("#e9dfc4"), { CanCollide = false, CanQuery = false, Material = M.Neon })
+			local glowLight = Instance.new("PointLight")
+			glowLight.Range, glowLight.Brightness, glowLight.Color, glowLight.Shadows = 18, 0.8, hexc("#ffe2b0"), false
+			glowLight.Parent = lit
 			if f == 0 then
 				-- The pit office: a reception counter, two sofas, a table between them.
 				thing("Counter", Vector3.new(12, 3.4, 2), cx, y + 1.7, zb - 6, hexc("#8a5a35"), M.Wood)

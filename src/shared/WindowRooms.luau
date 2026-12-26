@@ -326,7 +326,7 @@ LOOKS.lounge = {
 	ceiling = "#e4e6e4",
 	back = { "#ecd6a4", "#e6cf9c" },
 	lamp = "#d9c08a",
-	kit = { "booth", "booth", "table", "sofa", "counter" },
+	kit = { "booth", "booth", "table", "sofa", "counter", "shelf" },
 }
 LOOKS.cabin = {
 	walls = { "#dfd6c4", "#cfdadd" },
@@ -555,7 +555,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			-- Things, one set per slot across the room. k: their size (a room 4 studs high = 1).
 			local k = math.clamp(RH / 4, 0.4, 1.5)
 			-- (Wards, offices and classrooms sit closer together.)
-			local slot = (if look == LOOKS.clinic or look == LOOKS.office or look == LOOKS.school then 2.2 else 2.7) * k
+			local slot = (if look == LOOKS.clinic or look == LOOKS.office or look == LOOKS.school or look == LOOKS.lounge then 2.2 else 2.7) * k
 			local n = math.max(1, math.floor((R - L) / slot))
 			n = math.min(n, if low then 1 else 8)
 			local sw = (R - L) / n

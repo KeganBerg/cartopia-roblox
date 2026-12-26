@@ -911,13 +911,18 @@ local function pierPieces(): { Piece }
 		local W, D, H = 12, 10, 9
 		Kit.box(out, "HutWalls", "Block", hu, top + H / 2, hv, W, H, D, "#7ab8d9", "WoodPlanks", { lod = "both", solid = true })
 		Kit.box(out, "HutRoof", "Block", hu, top + H + 0.3, hv, W + 2, 0.6, D + 2, "#f4f1ea", "CorrugatedPlate", { lod = "both" })
-		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.3, hv - 2.6, W + 2, 0.5, 6.2, "#c0563b", "CorrugatedPlate", { lod = "near", rx = 0.35 })
-		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.3, hv + 2.6, W + 2, 0.5, 6.2, "#c0563b", "CorrugatedPlate", { lod = "near", rx = -0.35 })
+		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.9, hv - 2.8, W + 2, 0.4, 6.4, "#c0563b", "CorrugatedPlate", { lod = "near", rx = -0.35 })
+		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.9, hv + 2.8, W + 2, 0.4, 6.4, "#c0563b", "CorrugatedPlate", { lod = "near", rx = 0.35 })
+		Kit.box(out, "HutRidge", "Block", hu, top + H + 3, hv, W + 2.2, 0.3, 0.9, "#a34630", "CorrugatedPlate", { lod = "near" })
+		-- (The gables that close the ends under the two slopes.)
+		for _, e in { -1, 1 } do
+			Kit.box(out, "HutGable", "Wedge", hu, top + H + 1.6, hv + e * 2.7, W - 0.2, 2, 5.4, "#7ab8d9", "WoodPlanks", { lod = "near", ry = if e > 0 then math.pi else 0 })
+		end
 		-- (Its door faces the walkway: +u.)
 		Kit.box(out, "HutDoor", "Block", hu + W / 2 + 0.05, top + 3.5, hv, 0.2, 7, 3.4, "#1f4f6b", "Wood", { lod = "near" })
 		Kit.box(out, "HutKnob", "Ball", hu + W / 2 + 0.25, top + 3.4, hv - 1.2, 0.35, 0.35, 0.35, "#c9a227", "Metal", { lod = "fine" })
 		for _, e in { -1, 1 } do
-			Kit.box(out, "HutWindow", "Block", hu + W / 2 + 0.05, top + 5, hv + e * 3.4, 0.2, 2.6, 2, "#5f8fa8", "Glass", { lod = "near", t = 0.1 })
+			Kit.box(out, "HutWindow", "Block", hu + W / 2 + 0.05, top + 5, hv + e * 3.4, 0.2, 2.6, 2, "#5f8fa8", "Glass", { lod = "near", t = 0.1, room = "office" })
 			Kit.box(out, "HutWinFrame", "Block", hu + W / 2 + 0.02, top + 5, hv + e * 3.4, 0.15, 3.1, 2.5, "#f4f1ea", "Wood", { lod = "near" })
 		end
 		local sign = Kit.box(out, "HutSign", "Block", hu + W / 2 + 0.2, top + 8, hv, 0.25, 1.2, 8, "#f4f1ea", "Wood", { lod = "near", ry = -HALF_PI })

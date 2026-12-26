@@ -621,7 +621,7 @@ local function churchPieces(): { Piece }
 	box(out, "ChurchFront", "Block", -5, H / 2, 0, 6, H, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 	box(out, "ChurchFront", "Block", 5, H / 2, 0, 6, H, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
 	box(out, "ChurchOverDoor", "Block", 0, (8 + H) / 2, 0, 4, H - 8, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
-	box(out, "ChurchDoorway", "Block", 0, 4, 0.5, 4, 8, 0.2, DARK, "SmoothPlastic", { lod = "near" })
+	box(out, "ChurchDoorway", "Block", 0, 4, 0.4, 4, 8, 0.2, DARK, "SmoothPlastic", { lod = "near" })
 	for _, sx in { -1, 1 } do
 		for k = 0, 2 do
 			box(out, "ChurchWindow", "Block", sx * (W / 2 + 0.02), 6.5, 6 + k * 8, 0.06, 5, 2.4, "#7d9094", "Glass", { lod = "near", t = 0.62, room = "ruin:church" })
@@ -634,7 +634,7 @@ local function churchPieces(): { Piece }
 		box(out, "ChurchRoof", "Block", sx * W / 4, H + 2.4, D / 2, W / 2 + 2.4, 0.5, D + 1.6, "#5c4a3c", "WoodPlanks", { lod = "both", rz = -sx * 0.55 })
 	end
 	-- (One block behind the front: client/WindowRooms cuts the dusty rooms in behind its windows.)
-	box(out, "ChurchNave", "Block", 0, H / 2, (0.5 + D) / 2, W, H, D - 0.5, wall, "WoodPlanks", { lod = "both", solid = true })
+	box(out, "ChurchNave", "Block", 0, H / 2, (0.4 + D) / 2, W, H, D - 0.4, wall, "WoodPlanks", { lod = "both", solid = true })
 	-- The gable over the door, the steeple on it, the bell, the cross.
 	for k = 0, 3 do
 		box(out, "ChurchGable", "Block", 0, H + 0.6 + k * 1.2, 0, W - 2 - k * 3.6, 1.2, 0.8, wall, "WoodPlanks", { lod = "both" })
