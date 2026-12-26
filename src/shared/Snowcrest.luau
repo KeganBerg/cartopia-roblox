@@ -66,8 +66,8 @@ Snow.PADS = {
 	glassmere = { u = 900, v = 10014, hu = 38, hv = 32, y = 69, ease = 45 },
 	depot = { u = 470, v = 10010, hu = 72, hv = 48, y = Landscape.SNOW_Y, ease = 60 },
 	-- The chairlift's top (Edelweiss Glide starts there) and the gondola's, on Mount Halvard's.
-	halfway = { u = 372, v = 10884, hu = 62, hv = 40, y = 286, ease = 60 },
-	summit = { u = 682, v = 11150, hu = 70, hv = 32, y = 738, ease = 44 },
+	halfway = { u = 372, v = 10884, hu = 62, hv = 40, y = 286, ease = 26 },
+	summit = { u = 682, v = 11150, hu = 70, hv = 32, y = 738, ease = 26 },
 } :: { [string]: { [string]: number } }
 -- The marked trails up to the two places no road reaches, gentle enough to walk or drive
 -- (shared/SnowPlaces stands their flagged poles): { u, v } points.
