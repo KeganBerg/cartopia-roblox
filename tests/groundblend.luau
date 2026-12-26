@@ -145,23 +145,6 @@ return function(test)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
 	end)
 
-	test("groundblend: red cliffs are sandstone with pale bands that run on along the face", function()
-		local pale, n, breaks = 0, 0, 0
-		for y = 20, 200, 4 do
-			local last = nil
-			for x = 6400, 7200, 4 do
-				local m = Landscape.redCliff(x, y, 8600)
-				n += 1
-				if m == "Limestone" then pale += 1 else assert(m == "Sandstone", m) end
-				if last and last ~= m then breaks += 1 end
-				last = m
-			end
-		end
-		assert(pale > n * 0.1 and pale < n * 0.4, `{pale} of {n} pale`)
-		-- (Short streaks and single voxels read as yellow dots: a change of stone is rare along a course.)
-		assert(breaks < n * 0.03, `{breaks} breaks in {n}: the bands are in bits`)
-	end)
-
 	test("groundblend: in winter snow lies up to a country road's asphalt, no brick verge", function()
 		local seen = 0
 		for x = 5400, 5600, 3 do

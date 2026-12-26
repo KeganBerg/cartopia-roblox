@@ -1839,17 +1839,6 @@ function Landscape.redRock(x: number, y: number, z: number, slope: number): stri
 	return if fbm(x / 50, z / 50, 422, 2) > 0.62 then "Sandstone" else "Sand"
 end
 
--- The same rock at height y down a sheer red cliff's face (server/Landscape asks per voxel): pale
--- bands of uneven thickness that dip and swell gently along it. (Thin or steeply dipping ones break
--- into saw-toothed streaks on 4-stud voxels, Studio 2026-12-26.)
-function Landscape.redCliff(x: number, y: number, z: number): string
-	local along = x + z
-	local dip = 14 * math.sin(along / 260) + 24 * fbm(along / 260, 0, 448, 2)
-	local at = (y + dip) % 56
-	local thick = 8 + 12 * fbm(along / 150, (y + dip) // 56, 449, 2)
-	return if at < thick then "Limestone" else "Sandstone"
-end
-
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
 -- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
@@ -1864,12 +1853,12 @@ function Landscape.cliffRock(x: number, y: number, z: number, season: string?): 
 		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
 		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
 		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
-		if lift > cap or lift < foot or fbm(along / 44, y / 7, 447, 2) > 0.74 then
+		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
 			return "Snow"
 		end
-		-- (Broad patches of a second stone, nearly the same grey in winter: one texture alone repeats
-		-- like carpet.)
-		return if fbm(along / 46 - y / 90, y / 38, 452, 2) > 0.5 then "Slate" else "Rock"
+		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
+		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
+		return "Slate"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -1970,7 +1959,7 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			return "Snow"
 		end
 		if slope > 0.6 or lift > 60 then
-			return "Rock"
+			return if winter then "Slate" else "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)
@@ -2057,7 +2046,8 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 					return "Snow"
 				end
 			end
-			return if muddy(x, z, 431) then "Mud" else "Ground"
+			-- (Not on a camp's track in winter: one odd orange patch in the snow.)
+			return if muddy(x, z, 431) and not (winter and not (s.yard and s.yard < 3)) then "Mud" else "Ground"
 		end
 		return m
 	end

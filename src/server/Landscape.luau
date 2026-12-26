@@ -108,7 +108,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#989ba1" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#a4a6ab" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -372,9 +372,10 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
 						elseif (deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone then
-							-- The desert's red cliffs: their pale bands run on across the face. Only on each
-							-- column's top they showed as rows of dots (Studio, 2026-12-26).
-							fill = MATERIALS[Land.redCliff(cx, lo + V / 2, cz)]
+							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
+							-- each column's top, showed as rows of yellow dots, and run on across the face as
+							-- stair-stepped yellow stripes (Studio, 2026-12-26).
+							fill = Enum.Material.Sandstone
 						end
 					end
 					if water and solid < 0.5 then
