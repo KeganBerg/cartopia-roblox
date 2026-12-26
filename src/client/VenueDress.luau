@@ -469,7 +469,11 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 		seed = seed * 31 + string.byte(venueId, i)
 	end
 	local rng = Random.new(seed % 2147483647)
-	for _, f in Spots.fans(len, if phone then 2 else 1) do
+	local fans = Spots.fans(len, if phone then 2 else 1)
+	for _, f in Spots.midFans(len, if phone then 2 else 1) do
+		table.insert(fans, f)
+	end
+	for _, f in fans do
 		local at = (frame * CFrame.new(f.x, Spots.SIDEWALK_Y, f.z)).Position
 		local cf = CFrame.new(at) * (frame - frame.Position) * CFrame.Angles(0, f.face, 0)
 		local p = folk.personOf(rng, cf, Color3.fromHex(f.shirt))

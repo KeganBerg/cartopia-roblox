@@ -53,4 +53,16 @@ return function(test)
 			assert(math.abs(c.x) > VD.EDGE, `a saguaro on the shoulder at x {c.x}`)
 		end
 	end)
+
+	test("venuedress: knots of fans down the middle, off the street, clear of both crowds", function()
+		for _, len in { 1000, 2000, 4000 } do
+			local mid = VD.midFans(len)
+			assert(#mid >= 20 and #mid <= 40, `{#mid} middle fans at {len}`)
+			assert(#VD.midFans(len, 2) < #mid, "fewer on a phone")
+			for _, f in mid do
+				assert(math.abs(f.x) > 16 and math.abs(f.x) < VD.EDGE, `a middle fan at x {f.x}`)
+				assert(f.z > 200 and f.z < len - 100, `a middle fan at z {f.z}`)
+			end
+		end
+	end)
 end
