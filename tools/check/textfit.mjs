@@ -105,7 +105,8 @@ export function letters(n) {
   const B = top + (ls.length - 1) * lh + (face.ascender / face.upm) * size
   const L = n.xAlign === 'Left' ? x : n.xAlign === 'Right' ? x + w - textW : x + (w - textW) / 2
   const sw = n.textStroke && n.textStroke[2] < 1 ? n.textStroke[0] : 0
-  return { L: L - sw, R: L + textW + sw, T: T - sw, B: B + sw, size, lines: ls.length }
+  // capMid: the middle of the first line's capitals (where a small icon beside the words lines up).
+  return { L: L - sw, R: L + textW + sw, T: T - sw, B: B + sw, size, lines: ls.length, capMid: (T + firstBase) / 2 }
 }
 
 // A box text must keep inside: anything drawn (a fill, an outline, a picture), as render.mjs's
@@ -219,6 +220,13 @@ export function audit(nodes, { pad: basePad = PAD, name = '' } = {}) {
         }
       }
     }
+    // A label that ends in "..." when its words don't fit: say so (measured from the font, since
+    // Studio's own TextBounds is the shortened text's).
+    if (n.trunc && !n.wrapped && !n.scaled) {
+      const pad = n.textPad ? n.textPad[0] + n.textPad[1] : 0
+      const need = Math.max(...String(n.text).split('\n').map((l) => lineWidth(faceOf(n.font, n.weight), l, t.size))), have = n.abs[2] - pad
+      if (need > have + 0.5) found.push({ kind: 'TEXT SHORTENED', text: n.text, room: Math.round(have - need), t, box: n.abs })
+    }
     // Clipped letters (a scrolling list or a card that cuts its contents): cut text is wrong too.
     if (clip && (t.L < clip.L - 0.5 || t.R > clip.R + 0.5 || t.T < clip.T - 0.5 || t.B > clip.B + 0.5)) {
       // (A list's rows scroll out of view on purpose: only flag text cut across, not rows below.)
@@ -258,6 +266,14 @@ export const MENUS = [
   'menu', 'menu@Settings', 'menu@Account', 'menu@Help', 'store', 'deals', 'upgrade:pizza', 'mycars',
   'invites', 'gifts', 'carpacks', 'homes', 'homes@VISIT', 'daily', 'business',
 ]
+
+// A screen with no words showing: something hid the whole menu (on 2026-12-26 the HUD waited for a
+// loading screen the emulator never lifts, and every blank menu passed).
+export function blank(nodes, name = '') {
+  if (name.includes('m-daily-art')) return false // the Daily Spin's wheel pictures, no words by design
+  const words = (n) => n && n.visible !== false && (/\S/.test(String(n.text ?? '')) || kids(n).some(words))
+  return !(Array.isArray(nodes) && nodes.some(words))
+}
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
 export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'workshophud', 'settings']
@@ -337,6 +353,10 @@ if (process.argv[1] && basename(process.argv[1]) === 'textfit.mjs') {
   let total = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
+    if (blank(nodes, basename(f))) {
+      console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
+      failed = true
+    }
     const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
     for (const x of found) console.log(`${basename(f)}: ${describe(x)}`)
     total += found.length

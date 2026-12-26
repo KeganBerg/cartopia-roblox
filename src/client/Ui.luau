@@ -371,9 +371,12 @@ local function liftOne(l: Instance, k: number)
 end
 function Ui.centreText(l: TextLabel)
 	local k = 0
-	if not l.TextScaled and (l.TextSize >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
+	-- Words (letters or digits, or plain punctuation such as "?" or "!") get the capitals' lift; an
+	-- emoji with only a sign beside it ("+ 👫") is drawn as an emoji and gets the emoji's.
+	local words = string.find(l.Text, "%w") ~= nil or (string.find(l.Text, "%p") ~= nil and not string.find(l.Text, "[\128-\255]"))
+	if not l.TextScaled and (l.TextSize >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and words then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
-	elseif not string.find(l.Text, "[%w%p]") then
+	elseif not words then
 		-- An emoji on its own (a tile's icon, an icon-only button): Roblox draws its glyph a little
 		-- above the middle of the box, so it's moved down (Ui.emojiIcon can set its own amount).
 		k = l:GetAttribute("EmojiLift") or (if string.find(l.Text, "%S") then math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5) else 0)
