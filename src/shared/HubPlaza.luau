@@ -545,6 +545,18 @@ local function tree(m: Instance, at: Vector3, size: number, leaves: { string }, 
 	ball(m, "Crown", size * 0.5, at + Vector3.new(-math.cos(a) * size * 0.28, size * 1.1, -math.sin(a) * size * 0.28), c, { CanCollide = false, Material = leafy })
 end
 
+-- A corner tree: the round one below on a "HubTree" model, which every player's screen swaps for
+-- the towns' own detailed pine or oak once its meshes are down (client/HubTrees).
+local function cornerTree(m: Instance, at: Vector3, size: number, leaves: { string }, rng: Random, winter: boolean, kind: string)
+	local t = Instance.new("Model")
+	t.Name = "HubTree"
+	t:SetAttribute("Kind", kind)
+	t:SetAttribute("Foot", at)
+	t:SetAttribute("Height", size * 1.2)
+	tree(t, at, size, leaves, rng, winter)
+	t.Parent = m
+end
+
 -- Bunting from a to b: a sagging cord with little diamond flags in bright colours.
 local function bunting(m: Instance, a: Vector3, b: Vector3, k0: number)
 	local function at(t: number): Vector3
@@ -952,9 +964,10 @@ function HubPlaza.build(hub: Instance, top: number, season: string?, skip: Vecto
 	-- Trees in the square's corners, outside the round path (but the Hall of Fame's).
 	for _, q in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		if not (skip and q.X == skip.X and q.Z == skip.Z) then
-			for _, spot in { { 136, 136 }, { 124, 104 }, { 104, 124 } } do
+			for i, spot in { { 136, 136 }, { 124, 104 }, { 104, 124 } } do
 				local at = Vector3.new(q.X * (spot[1] + rng:NextNumber(-3, 3)), top, q.Z * (spot[2] + rng:NextNumber(-3, 3)))
-				tree(m, at, rng:NextNumber(30, 40), leaves, rng, now == "winter")
+				-- (Two pines and an oak to a corner.)
+				cornerTree(m, at, rng:NextNumber(30, 40), leaves, rng, now == "winter", if i == 2 then "oak" else "pine")
 			end
 		end
 	end

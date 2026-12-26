@@ -314,6 +314,9 @@ function Ui.text(props: { [string]: any }): TextLabel
 		f.Size = UDim2.fromScale(1, 1)
 		f.AutomaticSize = Enum.AutomaticSize.None
 		f.LayoutOrder = 0
+		-- (A label made hidden and shown later: the letters show with it. They used to stay hidden,
+		-- so only the dark shadow showed, as on the drag race's "Wheelspin" and boost notes.)
+		f.Visible = true
 		f.Parent = l
 		face = f
 		l.TextColor3 = props.ShadowColor or props.StrokeColor or Ui.LINE

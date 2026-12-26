@@ -33,9 +33,9 @@ local RANKS = {
 	member = { icon = "🛡️", label = "Member", order = 2, color = "#dbe5f2" },
 }
 local MODES = {
-	{ id = "open", icon = "🔓", label = "Open" },
-	{ id = "request", icon = "✋", label = "Request" },
-	{ id = "closed", icon = "🔒", label = "Closed" },
+	{ id = "open", label = "🔓 OPEN" },
+	{ id = "request", label = "✋ ASK FIRST" },
+	{ id = "closed", label = "🔒 CLOSED" },
 }
 
 local GREEN = Color3.fromHex("#2e7d32")
@@ -456,12 +456,28 @@ end
 
 -- ── The tab ───────────────────────────────────────────────────────────────────────────────────
 
+-- What a crew gives you: four tiles side by side, y from the top of its card.
+local function perkTiles(parent: Instance, y: number)
+	local perks = Ui.new("Frame", { Name = "Perks", Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, 86), BackgroundTransparency = 1, Parent = parent }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for i, p in { { "🧰", "WEEKLY CHESTS" }, { "⚔️", "CREW WARS" }, { "🍀", "MORE LUCK" }, { "💬", "CREW CHAT" } } do
+		local tile = Ui.new("Frame", { Name = `Perk{i}`, LayoutOrder = i, Size = UDim2.new(0.25, -8, 1, 0), BackgroundColor3 = Color3.fromHex("#f3f7fd"), Parent = perks }, {
+			Ui.corner(14),
+			Ui.stroke(3, Ui.EDGE),
+		})
+		tile:SetAttribute("Flat", true)
+		Ui.text({ Text = p[1], TextSize = 30, Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 36), Parent = tile })
+		words(tile, p[2], 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 51), Size = UDim2.new(1, -8, 0, 26) })
+	end
+end
+
 local function label(parent: Instance, text: string, y: number)
 	words(parent, text, 18, { Position = UDim2.fromOffset(14, y - 2), Size = UDim2.new(1, -28, 0, 24) })
 end
 
 local function field(parent: Instance, y: number, text: string, placeholder: string, maxLen: number, upper: boolean?, name: string?): TextBox
-	local f = Ui.new("Frame", { Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, 40), BackgroundColor3 = Color3.fromHex("#f7f9fc"), Parent = parent }, {
+	local f = Ui.new("Frame", { Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 42), BackgroundColor3 = Color3.fromHex("#f7f9fc"), Parent = parent }, {
 		Ui.corner(10),
 		Ui.stroke(2, Color3.fromHex("#cfd8dc")),
 	})
@@ -499,9 +515,9 @@ end
 -- from height y and returns the look being edited and the height reached.
 local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 	local look = { emblem = start.emblem, color = start.color, motto = start.motto or "", minLevel = start.minLevel or 1, joinMode = start.joinMode or "open" }
-	label(parent, "Emblem", y)
-	local emblems = Ui.new("Frame", { Name = "Emblems", Position = UDim2.fromOffset(12, y + 22), Size = UDim2.new(1, -24, 0, 84), BackgroundTransparency = 1, Parent = parent }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(38, 38), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	label(parent, "EMBLEM", y)
+	local emblems = Ui.new("Frame", { Name = "Emblems", Position = UDim2.fromOffset(14, y + 28), Size = UDim2.new(1, -28, 0, 50), BackgroundTransparency = 1, Parent = parent }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(50, 50), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local emblemButtons: { [string]: TextButton } = {}
 	local function paintEmblems()
@@ -514,7 +530,7 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 		end
 	end
 	for i, e in data.CLAN_EMBLEMS do
-		local b = Ui.new("TextButton", { Name = `Emblem{i}`, LayoutOrder = i, Text = e, TextSize = 20, AutoButtonColor = true, BackgroundColor3 = Ui.WHITE, Parent = emblems }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#cfd8dc")) }) :: TextButton
+		local b = Ui.new("TextButton", { Name = `Emblem{i}`, LayoutOrder = i, Text = e, TextSize = 28, AutoButtonColor = true, BackgroundColor3 = Ui.WHITE, Parent = emblems }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#cfd8dc")) }) :: TextButton
 		emblemButtons[e] = b
 		b.Activated:Connect(function()
 			look.emblem = e
@@ -522,10 +538,10 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 		end)
 	end
 	paintEmblems()
-	y += 112
-	label(parent, "Colour", y)
-	local colors = Ui.new("Frame", { Name = "Colors", Position = UDim2.fromOffset(12, y + 22), Size = UDim2.new(1, -24, 0, 36), BackgroundTransparency = 1, Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	y += 94
+	label(parent, "COLOUR", y)
+	local colors = Ui.new("Frame", { Name = "Colors", Position = UDim2.fromOffset(16, y + 30), Size = UDim2.new(1, -32, 0, 42), BackgroundTransparency = 1, Parent = parent }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local colorButtons: { [string]: TextButton } = {}
 	local function paintColors()
@@ -538,7 +554,7 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 		end
 	end
 	for i, c in data.CLAN_COLORS do
-		local b = Ui.new("TextButton", { Name = c, LayoutOrder = i, Text = "", AutoButtonColor = true, BackgroundColor3 = hex(c), Size = UDim2.fromOffset(32, 32), Parent = colors }, { Ui.round(), Ui.stroke(2, Ui.WHITE) }) :: TextButton
+		local b = Ui.new("TextButton", { Name = c, LayoutOrder = i, Text = "", AutoButtonColor = true, BackgroundColor3 = hex(c), Size = UDim2.fromOffset(42, 42), Parent = colors }, { Ui.round(), Ui.stroke(2, Ui.WHITE) }) :: TextButton
 		colorButtons[c] = b
 		b.Activated:Connect(function()
 			look.color = c
@@ -546,46 +562,38 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 		end)
 	end
 	paintColors()
-	y += 64
-	label(parent, "Motto", y)
-	local motto = field(parent, y + 22, look.motto, "What your crew is about", 140, nil, "Motto")
+	y += 88
+	label(parent, "MOTTO", y)
+	local motto = field(parent, y + 28, look.motto, "What your crew is about", 140, nil, "Motto")
 	motto:GetPropertyChangedSignal("Text"):Connect(function()
 		look.motto = motto.Text
 	end)
-	y += 70
-	label(parent, "Level needed", y)
-	local lvl = Ui.new("Frame", { Name = "Level", Position = UDim2.fromOffset(12, y + 22), Size = UDim2.fromOffset(150, 36), BackgroundTransparency = 1, Parent = parent })
-	local lvlText = Ui.text({ Text = `Lvl {look.minLevel}+`, TextSize = 17, TextColor3 = Ui.INK, Position = UDim2.fromOffset(40, 0), Size = UDim2.fromOffset(70, 36), Parent = lvl })
+	y += 84
+	label(parent, "LEVEL NEEDED", y)
+	local lvl = Ui.new("Frame", { Name = "Level", Position = UDim2.fromOffset(14, y + 28), Size = UDim2.fromOffset(200, 46), BackgroundTransparency = 1, Parent = parent })
+	local lvlText = Ui.text({ Text = `LVL {look.minLevel}+`, TextSize = 22, TextColor3 = Ui.INK, Position = UDim2.fromOffset(54, 0), Size = UDim2.fromOffset(92, 46), Parent = lvl })
 	local function step(d: number)
 		look.minLevel = math.clamp(look.minLevel + d, 1, 99)
-		Ui.setText(lvlText, `Lvl {look.minLevel}+`)
+		Ui.setText(lvlText, `LVL {look.minLevel}+`)
 	end
-	Ui.buy({ Name = "Less", Size = UDim2.fromOffset(36, 36), Parent = lvl }, "−", "garage", function()
+	Ui.buy({ Name = "Less", Size = UDim2.fromOffset(46, 46), Parent = lvl }, "−", "garage", function()
 		step(-1)
-	end, 18)
-	Ui.buy({ Name = "More", Position = UDim2.fromOffset(114, 0), Size = UDim2.fromOffset(36, 36), Parent = lvl }, "+", "garage", function()
+	end, 24)
+	Ui.buy({ Name = "More", Position = UDim2.fromOffset(154, 0), Size = UDim2.fromOffset(46, 46), Parent = lvl }, "+", "garage", function()
 		step(1)
-	end, 18)
-	y += 66
-	label(parent, "Who can join", y)
-	local modes = Ui.new("Frame", { Name = "Modes", Position = UDim2.fromOffset(12, y + 22), Size = UDim2.new(1, -24, 0, 36), BackgroundTransparency = 1, Parent = parent }, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	local modeFaces: { [string]: Frame } = {}
-	local function paintModes()
-		for id, f in modeFaces do
-			f.BackgroundTransparency = if id == look.joinMode then 0 else 0.6
-		end
+	end, 24)
+	y += 90
+	label(parent, "WHO CAN JOIN", y)
+	local modes = Ui.new("Frame", { Name = "Modes", Position = UDim2.fromOffset(14, y + 28), Size = UDim2.new(1, -28, 0, 50), BackgroundTransparency = 1, Parent = parent })
+	local function drawModes()
+		modes:ClearAllChildren()
+		Ui.seg(modes, { Name = "Mode", Size = UDim2.fromScale(1, 1), TextSize = 20 }, MODES, look.joinMode, function(id: string)
+			look.joinMode = id
+			drawModes()
+		end)
 	end
-	for i, m in MODES do
-		local _, face = Ui.buy({ Name = m.id, LayoutOrder = i, Size = UDim2.fromOffset(112, 34), Parent = modes }, `{m.icon} {m.label}`, "garage", function()
-			look.joinMode = m.id
-			paintModes()
-		end, 15)
-		modeFaces[m.id] = face :: any
-	end
-	paintModes()
-	y += 66
+	drawModes()
+	y += 96
 	-- (The motto box too: its text is read again when sent, in case a change wasn't heard.)
 	return look, y, motto
 end
@@ -612,7 +620,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 	end
 	-- Another view of what's already loaded: drawn at once, from the top.
 	local function show(view: string)
-		state.view, state.cached, state.confirm = view, true, nil
+		state.view, state.cached, state.confirm, state.manage = view, true, nil, nil
 		if list:IsA("ScrollingFrame") then
 			list.CanvasPosition = Vector2.zero
 		end
@@ -664,23 +672,32 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				chestCard(list, nextOrder(), c, open)
 			end
 			if not res.house then
-				-- Locked: a big shield, one line and the button (no paragraph).
-				local lock = card(list, nextOrder(), 220, "Locked")
-				Ui.text({ Text = "🛡️", TextSize = 56, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 64), Parent = lock })
-				words(lock, "🔒 NEEDS A CREW HOUSE", 26, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 34) })
-				bigButton(lock, "Build", "🏗️ BUILD A CREW HOUSE", "green", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0), function()
-					kit.ctx.open("shop", "crew")
-				end, 22)
+				-- Locked: what a crew gives, what it needs and its price on the button.
+				local house = data.buildingDef("crew")
+				local need = (house and house.unlockLevel) or 1
+				local lock = card(list, nextOrder(), 296, "Locked")
+				words(lock, "JOIN A CREW!", 34, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 42) })
+				perkTiles(lock, 72)
+				words(lock, "🔒 NEEDS A CREW HOUSE", 22, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 172), Size = UDim2.new(1, 0, 0, 30) })
+				if (res.level or 1) < need then
+					bigButton(lock, "Build", `🔒 REACH LEVEL {need}`, "grey", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 212), Vector2.new(0.5, 0), function()
+						kit.toast(`Reach level {need} to build a Crew House`)
+					end, 22)
+				else
+					coinButton(lock, "Build", "BUILD ONE", (house and house.price) or 0, "green", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 212), Vector2.new(0.5, 0), function()
+						kit.ctx.open("shop", "crew")
+					end, 24)
+				end
 				return
 			end
 			if state.creating then
 				local form = card(list, nextOrder(), 10, "Create")
 				words(form, "🛡️ START A CREW", 26, { Position = UDim2.fromOffset(14, 12) })
-				label(form, "NAME", 56)
-				local name = field(form, 80, state.name or "", "Crew name (3-24 letters)", 24, nil, "Name")
-				label(form, "TAG", 132)
-				local tag = field(form, 156, state.tag or "", "2-4 letters or numbers", 4, true, "Tag")
-				local look, y, motto = lookEditor(form, 208, { emblem = data.CLAN_EMBLEMS[1], color = data.CLAN_COLORS[1], motto = "", minLevel = 1, joinMode = "open" })
+				label(form, "NAME", 58)
+				local name = field(form, 86, state.name or "", "Crew name (3-24 letters)", 24, nil, "Name")
+				label(form, "TAG", 142)
+				local tag = field(form, 170, state.tag or "", "2-4 letters or numbers", 4, true, "Tag")
+				local look, y, motto = lookEditor(form, 226, { emblem = data.CLAN_EMBLEMS[1], color = data.CLAN_COLORS[1], motto = "", minLevel = 1, joinMode = "open" })
 				local coins = store.useGame.getState().coins or 0
 				local afford = coins >= data.CLAN_COST
 				coinButton(form, "Start", "START", data.CLAN_COST, if afford then "green" else "grey", UDim2.new(0.62, -20, 0, 56), UDim2.fromOffset(14, y), Vector2.zero, function()
@@ -712,18 +729,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				state.creating = true
 				redraw()
 			end, 22)
-			local perks = Ui.new("Frame", { Name = "Perks", Position = UDim2.fromOffset(18, 92), Size = UDim2.new(1, -36, 0, 86), BackgroundTransparency = 1, Parent = hero }, {
-				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			for i, p in { { "🧰", "WEEKLY CHESTS" }, { "⚔️", "CREW WARS" }, { "🍀", "MORE LUCK" }, { "💬", "CREW CHAT" } } do
-				local tile = Ui.new("Frame", { Name = `Perk{i}`, LayoutOrder = i, Size = UDim2.new(0.25, -8, 1, 0), BackgroundColor3 = Color3.fromHex("#f3f7fd"), Parent = perks }, {
-					Ui.corner(14),
-					Ui.stroke(3, Ui.EDGE),
-				})
-				tile:SetAttribute("Flat", true)
-				Ui.text({ Text = p[1], TextSize = 30, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), Parent = tile })
-				words(tile, p[2], 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 50), Size = UDim2.new(1, -8, 0, 26) })
-			end
+			perkTiles(hero, 92)
 
 			-- Search.
 			local bar0 = Ui.new("Frame", { Name = "Search", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = list })
@@ -743,7 +749,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			local level = res.level or 1
 			for _, c in rows do
 				local row = card(list, nextOrder(), if c.motto and c.motto ~= "" then 112 else 88, `Crew{c.tag}`)
-				Crew.crest(row, c, 60, UDim2.fromOffset(14, 14))
+				Crew.crest(row, c, 60, UDim2.new(0, 14, 0.5, -30))
 				words(row, c.name, 24, { Position = UDim2.fromOffset(88, 12), Size = UDim2.new(1, -260, 0, 30) })
 				local x = 88
 				local tagPill = Crew.tag(row, c, { Position = UDim2.fromOffset(x, 48), Size = UDim2.fromOffset(math.ceil(Ui.textWidth(`{c.emblem or "🏁"} {c.tag or "??"}`, 16)) + 20, 30) })
@@ -770,7 +776,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 						call("crewCancel", c.id)
 					end
 				elseif c.joinMode == "closed" then
-					text, kind, go = "🔒", "grey", function()
+					text, kind, go = "🔒 CLOSED", "grey", function()
 						kit.toast("That crew isn't taking new drivers")
 					end
 				elseif c.members >= c.cap then
@@ -784,7 +790,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				elseif c.joinMode == "request" then
 					text, kind = "✋ ASK", "garage"
 				end
-				bigButton(row, "Join", text, kind, UDim2.fromOffset(150, 56), UDim2.new(1, -16, 0.5, 0), Vector2.new(1, 0.5), go, 22)
+				bigButton(row, "Join", text, kind, UDim2.fromOffset(150, 56), UDim2.new(1, -16, 0.5, 0), Vector2.new(1, 0.5), go, if #text > 11 then 19 else 22)
 			end
 			return
 		end
@@ -873,18 +879,16 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				words(g, "🧰 CREW GOAL", 26, { Position = UDim2.fromOffset(18, 14) })
 				chip(g, "⏱️", left(goal.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12) })
 				bar(g, "Bar", UDim2.fromOffset(18, 62), UDim2.new(1, -36, 0, 36), w.points / math.max(1, w.target), if w.reached then LIME else ORANGE, `{Ui.commas(w.points)} / {Ui.commas(w.target)}`)
-				-- What adds points: jobs, races, and every race-like thing since (QuestHooks.crewAct).
+				-- What adds points, in words: jobs collected, and races with every race-like thing since
+				-- (QuestHooks.crewAct: time trials and the weekly boss are races to a player).
 				local job, race = data.CREW_POINTS.job, data.CREW_POINTS.race
-				local newer = { Edge = Color3.fromHex("#43a047"), BackgroundColor3 = Color3.fromHex("#e8f8e6") }
 				chips(g, 18, 114, {
-					{ "🍕", `+{job}` },
-					{ "🏁", `+{race}` },
-					{ "⏱️", `+{race}`, newer },
-					{ "🛹", `+{race}`, newer },
-					{ "⚽", `+{race}`, newer },
-					{ "👹", `+{race}`, newer },
-					{ "🗺️", `+{race}`, newer },
-				}, 18)
+					{ "🍕", `COLLECT +{job}` },
+					{ "🏁", `RACE +{race}` },
+					{ "🛹", `STUNT +{race}` },
+					{ "⚽", `SOCCER +{race}` },
+					{ "🗺️", `QUEST +{race}` },
+				}, 17)
 			end
 			-- The war, with one button to it.
 			if war then
@@ -930,6 +934,15 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					kit.ctx.close()
 					pcall(function()
 						game:GetService("StarterGui"):SetCore("ChatActive", true)
+					end)
+					-- Typing goes to the crew's own channel (server/CrewChat), not to everyone.
+					pcall(function()
+						local chatService = game:GetService("TextChatService")
+						local channel = chatService:FindFirstChild(`Crew {c.tag}`)
+						local input = chatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+						if channel and input then
+							(input :: any).TargetTextChannel = channel
+						end
 					end)
 				end, 22)
 			end
@@ -1106,16 +1119,16 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			end
 			-- The war chest track: the crew's score climbing to par, a chest at each tier.
 			if x and x.par and x.tiers then
-				local tr = card(list, nextOrder(), 140, "WarTrack")
+				local tr = card(list, nextOrder(), 156, "WarTrack")
 				words(tr, "⚔️ WAR CHESTS", 24, { Position = UDim2.fromOffset(18, 14) })
 				words(tr, `{Ui.commas(x.us.score)} / {Ui.commas(x.par)}`, 22, { Name = "Par", TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 16), Size = UDim2.fromOffset(200, 30) })
 				local line = Ui.new("Frame", { Name = "Line", Position = UDim2.fromOffset(30, 70), Size = UDim2.new(1, -90, 0, 30), BackgroundTransparency = 1, Parent = tr })
 				bar(line, "Bar", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), x.us.score / math.max(1, x.par), { x.us.color or "#ff7043", x.us.color or "#ff7043" })
 				for _, t in x.tiers do
 					local f = t.need / math.max(1, x.par)
-					local mk = Ui.new("Frame", { Name = `Tier{t.tier}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(f, 0, 0.5, -4), Size = UDim2.fromOffset(56, 70), BackgroundTransparency = 1, ZIndex = 4, Parent = line })
+					local mk = Ui.new("Frame", { Name = `Tier{t.tier}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(f, 0, 0.5, 8), Size = UDim2.fromOffset(56, 94), BackgroundTransparency = 1, ZIndex = 4, Parent = line })
 					Ui.text({ Text = if t.claimed then "📭" else "🧰", TextSize = 40, Size = UDim2.fromOffset(56, 48), ZIndex = 4, Parent = mk })
-					words(mk, if t.claimed then "✔" else Ui.commas(t.need), 18, { TextColor3 = if t.reached then GREEN else Ui.INK, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 46), Size = UDim2.fromOffset(56, 24), ZIndex = 4 })
+					words(mk, if t.claimed then "✔" else Ui.commas(t.need), 18, { TextColor3 = if t.reached then GREEN else Ui.INK, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 66), Size = UDim2.fromOffset(56, 24), ZIndex = 4 })
 				end
 			end
 			if #ready == 0 and not (res.goal and res.goal.current) then
@@ -1188,7 +1201,55 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					if here[m.id] or mine then
 						Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43c463"), Parent = av }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
 					end
-					-- Buttons from the right: GO (their town), then the Leader's and Co-Leaders' tools.
+					-- What the Leader and Co-Leaders can do to them, in words, on a second line the row's ⚙️
+					-- opens (three bare icons on every row were easy to press by mistake).
+					local tools = {}
+					local function sure(key: string, again: () -> ())
+						if state.confirm == key then
+							state.confirm, state.manage = nil, nil
+							again()
+						else
+							state.confirm, state.cached = key, true
+							redraw()
+						end
+					end
+					if not mine and role == "leader" then
+						if m.role == "member" then
+							table.insert(tools, { "🎖️ CO-LEADER", "Make Co-Leader", "white", function()
+								state.manage = nil
+								call("crewRank", { id = m.id, rank = "co_leader" })
+							end })
+						else
+							table.insert(tools, { "🛡️ MEMBER", "Make Member", "white", function()
+								state.manage = nil
+								call("crewRank", { id = m.id, rank = "member" })
+							end })
+						end
+						local key = `lead{m.id}`
+						table.insert(tools, { if state.confirm == key then "SURE?" else "👑 LEADER", "Make Leader", if state.confirm == key then "tab" else "white", function()
+							sure(key, function()
+								call("crewRank", { id = m.id, rank = "leader" })
+							end)
+						end })
+					end
+					if not mine and (role == "leader" or (role == "co_leader" and m.role == "member")) then
+						local key = `kick{m.id}`
+						table.insert(tools, { if state.confirm == key then "SURE?" else "✖ REMOVE", "Remove", "red", function()
+							sure(key, function()
+								call("crewKick", m.id)
+							end)
+						end })
+					end
+					local managing = #tools > 0 and state.manage == m.id
+					if managing then
+						row.Size = UDim2.new(1, 0, 0, 160)
+						local line = Ui.new("Frame", { Name = "Manage", Position = UDim2.fromOffset(16, 92), Size = UDim2.new(1, -32, 0, 54), BackgroundTransparency = 1, Parent = row })
+						local n = #tools
+						for i, t in tools do
+							bigButton(line, t[2], t[1], t[3], UDim2.new(1 / n, -10 * (n - 1) / n, 0, 50), UDim2.new((i - 1) / n, 10 * (i - 1) / n, 0, 0), Vector2.zero, t[4], 19)
+						end
+					end
+					-- Buttons from the right: GO (their town), then ⚙️.
 					local buttons = {}
 					if not mine then
 						table.insert(buttons, { "🌀 GO", "Go", "garage", 104, function()
@@ -1197,40 +1258,16 @@ function Crew.draw(list: Instance, kit: any, state: any)
 							end
 						end })
 					end
-					if not mine and role == "leader" then
-						if m.role == "member" then
-							table.insert(buttons, { "🎖️", "Make Co-Leader", "white", 58, function()
-								call("crewRank", { id = m.id, rank = "co_leader" })
-							end })
-						else
-							table.insert(buttons, { "🛡️", "Make Member", "white", 58, function()
-								call("crewRank", { id = m.id, rank = "member" })
-							end })
-						end
-						table.insert(buttons, { "👑", "Make Leader", "white", 58, function()
-							if state.confirm == `lead{m.id}` then
-								state.confirm = nil
-								call("crewRank", { id = m.id, rank = "leader" })
-							else
-								state.confirm = `lead{m.id}`
-								kit.toast(`Tap 👑 again to make {m.name} the Leader`)
-							end
-						end })
-					end
-					if not mine and (role == "leader" or (role == "co_leader" and m.role == "member")) then
-						table.insert(buttons, { "✖", "Remove", "white", 58, function()
-							if state.confirm == `kick{m.id}` then
-								state.confirm = nil
-								call("crewKick", m.id)
-							else
-								state.confirm = `kick{m.id}`
-								kit.toast(`Tap ✖ again to remove {m.name}`)
-							end
+					if #tools > 0 then
+						table.insert(buttons, { "⚙️", "ManageDriver", if managing then "tab" else "white", 58, function()
+							state.manage = if managing then nil else m.id
+							state.confirm, state.cached = nil, true
+							redraw()
 						end })
 					end
 					local right = 16
 					for _, b in buttons do
-						bigButton(row, b[2], b[1], b[3], UDim2.fromOffset(b[4], 54), UDim2.new(1, -right, 0.5, -2), Vector2.new(1, 0.5), b[5], if b[2] == "Go" then 20 else 24)
+						bigButton(row, b[2], b[1], b[3], UDim2.fromOffset(b[4], 54), UDim2.new(1, -right, 0, 17), Vector2.new(1, 0), b[5], if b[2] == "Go" then 20 else 24)
 						right += b[4] + 8
 					end
 					local nameText = if mine then `{m.name} (YOU)` else m.name
@@ -1268,9 +1305,9 @@ function Crew.draw(list: Instance, kit: any, state: any)
 						else
 							words(row, `{place}`, 26, { TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 22), Size = UDim2.fromOffset(50, 36) })
 						end
-						words(row, if r.id == me then "YOU" else r.name, 24, { Position = UDim2.fromOffset(70, 10), Size = UDim2.new(1, -400, 0, 32) })
+						words(row, if r.id == me then "YOU" else r.name, 24, { Position = UDim2.fromOffset(70, 7), Size = UDim2.new(1, -400, 0, 32) })
 						if r.car then
-							chips(row, 70, 44, { { "🚗", r.car }, { nil, `PI {r.pi or 0}` } }, 15)
+							chips(row, 70, 41, { { "🚗", r.car }, { nil, `PI {r.pi or 0}` } }, 15)
 						else
 							words(row, "NO CAR YET", 18, { TextColor3 = Ui.MUTED, Position = UDim2.fromOffset(70, 48) })
 						end
@@ -1333,7 +1370,7 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			if officer then
 				local panel = card(list, nextOrder(), 10, "Settings")
 				words(panel, "⚙️ CREW SETTINGS", 26, { Position = UDim2.fromOffset(14, 12) })
-				local look, y, motto = lookEditor(panel, 58, c)
+				local look, y, motto = lookEditor(panel, 60, c)
 				bigButton(panel, "Save", "SAVE", "green", UDim2.new(1, -28, 0, 56), UDim2.fromOffset(14, y), Vector2.zero, function()
 					look.motto = motto.Text
 					call("crewSettings", look, function()
