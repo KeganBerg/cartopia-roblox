@@ -171,7 +171,7 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 			end
 		end
 		-- A wheel on the car's middle line (a motorbike's) shows a face both sides.
-		local sides = if math.abs(c.centre.X) < 0.3 then { 1, -1 } else { outward }
+		local sides: { number } = if math.abs(c.centre.X) < 0.3 then { 1, -1 } else { outward }
 		for _, side in sides do
 			table.insert(discs, {
 				rim = nil :: any,
