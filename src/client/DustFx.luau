@@ -30,6 +30,7 @@ local LOOSE: { [Enum.Material]: { Color3 } } = {
 	[Enum.Material.Mud] = TAN,
 	[Enum.Material.Ground] = TAN,
 	[Enum.Material.Sandstone] = TAN,
+	[Enum.Material.Concrete] = TAN, -- (the Terrain's red rock: server/Landscape)
 	[Enum.Material.Salt] = { Color3.fromHex("#f6f1e8"), Color3.fromHex("#e6dccb") },
 }
 

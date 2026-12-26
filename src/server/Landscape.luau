@@ -95,7 +95,10 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Mud = Enum.Material.Mud,
-	Sandstone = Enum.Material.Sandstone,
+	-- (The desert's red rock, drawn as Concrete: Sandstone's own texture is rows of blocks, which
+	-- read as brickwork over a whole cliff, Studio 2026-12-26. Concrete's is a fine grain, and
+	-- nothing else in the Terrain uses it, so its colour is the red rock's.)
+	Sandstone = Enum.Material.Concrete,
 	Limestone = Enum.Material.Limestone,
 	Salt = Enum.Material.Salt,
 	-- (Snowcrest Peaks' frozen lake and glacier, shared/Snowcrest.)
@@ -118,13 +121,13 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#a4a6ab" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#868a90" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
 	-- The Sundown Badlands' red rock, pale hardpan and salt (shared/Desert; only there and on the
 	-- rim by the +x/+z corner). Keep tools/landfar/dump.luau in step.
-	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromHex(Desert.COLOURS.Sandstone))
+	terrain:SetMaterialColor(MATERIALS.Sandstone, Color3.fromHex(Desert.COLOURS.Sandstone))
 	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromHex(Desert.COLOURS.Limestone))
 	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromHex(Desert.COLOURS.Salt))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#f4f7fa"))
@@ -388,22 +391,25 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
-					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone else Enum.Material.Rock
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == MATERIALS.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then MATERIALS.Sandstone else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
-					if h - floor > CLIFF then
+					local sheer = h - floor > CLIFF
+					if sheer or (season == "winter" and deep) then
+						-- (In winter all the rim's rock, not only its sheer faces: the gentler rock at their
+						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
 						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
-						elseif (deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone then
+						elseif sheer and ((deep and fill == MATERIALS.Sandstone) or m == MATERIALS.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Sand) then
 							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
 							-- each column's top, showed as rows of yellow dots, and run on across the face as
 							-- stair-stepped yellow stripes (Studio, 2026-12-26).
-							fill = Enum.Material.Sandstone
+							fill = MATERIALS.Sandstone
 						end
 					end
 					if water and solid < 0.5 then

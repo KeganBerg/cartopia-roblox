@@ -2103,7 +2103,7 @@ function Landscape.cliffRock(x: number, y: number, z: number, season: string?): 
 		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
 		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
 		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
-		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
+		if lift > cap or lift < foot or fbm(along / 80, y / 9, 447, 2) > 0.7 then
 			return "Snow"
 		end
 		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
