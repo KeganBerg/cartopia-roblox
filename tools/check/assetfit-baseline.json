@@ -51,7 +51,7 @@
   },
   "world": {
     "floating": 29,
-    "zfight": 59,
+    "zfight": 54,
     "hidden": 23
   },
   "town": {
@@ -118,5 +118,10 @@
     "floating": 36,
     "zfight": 52,
     "hidden": 175
+  },
+  "snow": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

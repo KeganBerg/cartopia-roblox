@@ -279,6 +279,10 @@ step("Desert")
 -- Its wildlife and soft wind (client/DesertLife).
 require(script.DesertLife).start()
 step("DesertLife")
+-- Snowcrest Peaks past the farms' north-east corner: the resort's always-winter look and gentle
+-- snowfall while you're there (client/Snowcrest).
+require(script.Snowcrest).start()
+step("Snowcrest")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")
@@ -319,6 +323,9 @@ step("DriftFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")
+-- Motion blur on cars: spinning wheels blur, fast cars passing across the screen leave a soft smear (MotionBlur).
+require(script.MotionBlur).start()
+step("MotionBlur")
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 step("HubShow")

@@ -18,6 +18,8 @@ local Island = require(Shared:WaitForChild("Island")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
 local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
+local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
+local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
@@ -102,10 +104,12 @@ local function make(p: any, frame: CFrame): BasePart
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			if p.both then
+			if p.both or p.pad then
 				local pad = Instance.new("UIPadding")
-				pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
-				pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
+				local up = p.pad or 0.14
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(up, 0), UDim.new(up, 0)
+				local side = if p.pad then 0.07 else 0.04
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(side, 0), UDim.new(side, 0)
 				pad.Parent = label
 			end
 			if not p.tc then
@@ -195,6 +199,10 @@ function InteriorsClient.start()
 		for _, u in DesertTown.units() do
 			table.insert(all, u)
 		end
+		-- (Alpenglow Village's in Snowcrest Peaks, shared/SnowTown.)
+		for _, u in SnowTown.units() do
+			table.insert(all, u)
+		end
 		for _, u in all do
 			local frame = CFrame.new(u.x, u.y, u.z) * CFrame.Angles(0, u.yaw, 0)
 			-- (Its middle: half its depth in from the glass.)
@@ -246,7 +254,7 @@ function InteriorsClient.start()
 				end)
 			end
 			inShop = if now then now.unit else nil
-			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) and not Island.near(p.X, p.Z) and not Desert.near(p.X, p.Z, 0) then
+			if not Metro.inside(p.X, p.Z, 60) and not Downtown.inside(Landscape, p.X, p.Z, 60) and not Island.near(p.X, p.Z) and not Desert.near(p.X, p.Z, 0) and not Snowcrest.near(p.X, p.Z, 0) then
 				return
 			end
 			-- Open the nearest within reach.

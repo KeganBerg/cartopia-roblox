@@ -4,6 +4,7 @@
 -- to draw. Covers what Cartopia's screens use, not all of Roblox's layout rules. Text widths for
 -- AutomaticSize are estimated from the font, since there's no text engine here.
 
+local Roblox = require("@lune/roblox")
 local Gui = {}
 
 local function rect(x, y, w, h)
@@ -120,7 +121,7 @@ end
 -- A part as render.mjs draws it: shape, place (CFrame components), size and look.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
-	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then "ellipsoid" else enumName(d.Shape)
+	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then (if d:FindFirstChildOfClass("SpecialMesh").MeshType.Name == "Head" then "head" else "ellipsoid") else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
 		surface = nil
@@ -151,6 +152,16 @@ function Gui.partOf(d)
 			end
 			return if #list > 0 then list else nil
 		end)(),
+		-- Decals (townspeople's faces and tee prints): picture id, face and tint.
+		decals = (function()
+			local list = {}
+			for _, t in d:GetChildren() do
+				if t:IsA("Decal") then
+					table.insert(list, { texture = t.Texture, face = enumName(t.Face), color = t.Color3:ToHex(), transparency = t.Transparency })
+				end
+			end
+			return if #list > 0 then list else nil
+		end)(),
 		cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 },
 		size = { d.Size.X, d.Size.Y, d.Size.Z },
 		color = d.Color:ToHex(),
@@ -161,7 +172,8 @@ function Gui.partOf(d)
 				local list = {}
 				for _, c in surface:GetChildren() do
 					if c:IsA("GuiObject") then
-						table.insert(list, { x = c.Position.X.Scale, w = c.Size.X.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
+						local round = c:FindFirstChildOfClass("UICorner")
+						table.insert(list, { x = c.Position.X.Scale - c.AnchorPoint.X * c.Size.X.Scale, w = c.Size.X.Scale, y = c.Position.Y.Scale - c.AnchorPoint.Y * c.Size.Y.Scale, h = c.Size.Y.Scale, round = round and round.CornerRadius.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
 					end
 				end
 				return { strip = list, face = enumName(surface.Face) }
@@ -332,7 +344,45 @@ local function inner(g, r)
 	return rect(r.x + l, r.y + t, r.w - l - rr, r.h - t - b)
 end
 
+-- A Ui.text display label's "Lift" padding as client/Ui.luau's centreText leaves it live, where
+-- property signals keep it up to date when code changes the text or size later (Lune fires none).
+-- Set before the label is laid out: its shadowed letters (its Face) are placed inside it.
+local function settleLift(g)
+	if not (g:IsA("TextLabel") and g:GetAttribute("AutoText")) then
+		return
+	end
+	local k = 0
+	local up = g.Parent
+	if not (g.Name == "Face" and up and up:IsA("TextLabel") and up:GetAttribute("AutoText")) then
+		local text = shownText(g)
+		local size = g:GetAttribute("CrispSize") or g.TextSize
+		local centred = enumName(g.TextYAlignment) == "Center"
+		local words = string.find(text, "%w") ~= nil or (string.find(text, "%p") ~= nil and not string.find(text, "[\128-\255]"))
+		if not g.TextScaled and (size >= 16 or g:GetAttribute("TitleFace") == true) and centred and words then
+			k = math.floor(g.TextSize * 0.14 + 0.5)
+		elseif not words then
+			k = g:GetAttribute("EmojiLift") or (if string.find(text, "%S") then math.floor(g.TextSize * 0.06 + 0.5) else 0)
+		end
+		local face = g:FindFirstChild("Face")
+		if face and face:IsA("TextLabel") and centred then
+			k += -face.Position.Y.Offset
+		end
+	end
+	local pad = child(g, "UIPadding")
+	if not pad then
+		if k == 0 then
+			return
+		end
+		pad = Roblox.Instance.new("UIPadding")
+		pad.Name = "Lift"
+		pad.Parent = g
+	end
+	pad.PaddingTop = Roblox.UDim.new(0, k)
+	pad.PaddingBottom = Roblox.UDim.new(0, -k)
+end
+
 local function node(g, r)
+	settleLift(g)
 	local n = { abs = { r.x, r.y, r.w, r.h }, visible = g.Visible, children = {}, z = g.ZIndex, rot = g.Rotation, name = g.Name }
 	-- How a list/grid inside lines its children up (tools/check/alignfit.mjs reads the intent).
 	local lay = child(g, "UIListLayout") or child(g, "UIGridLayout")
@@ -406,18 +456,9 @@ local function node(g, r)
 		-- Lune never fires: done here as client/Ui.luau's displayFont and centreText do live
 		-- (16px and up: Luckiest Guy lifted 0.14 of its size; under: Builder Sans Extra Bold).
 		if g:GetAttribute("AutoText") then
-			local big = g.TextScaled or g.TextSize >= 16 or g:GetAttribute("TitleFace") == true
+			local size = g:GetAttribute("CrispSize") or g.TextSize -- (its designed size: Ui.crisp grows small words)
+			local big = g.TextScaled or size >= 16 or g:GetAttribute("TitleFace") == true
 			n.font, n.weight = if big then "LuckiestGuy" else "BuilderSans", if big then 400 else 800
-			local text = shownText(g)
-			local k = 0
-			local words = string.find(text, "%w") ~= nil or (string.find(text, "%p") ~= nil and not string.find(text, "[\128-\255]"))
-			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and words then
-				k = math.floor(g.TextSize * 0.14 + 0.5)
-			elseif not words then
-				k = g:GetAttribute("EmojiLift") or (if string.find(text, "%S") then math.floor(g.TextSize * 0.06 + 0.5) else 0)
-			end
-			local tp = n.textPad or { 0, 0, 0, 0 }
-			n.textPad = { tp[1], tp[2], k, -k }
 		end
 		if g:IsA("TextBox") and g.Text == "" then
 			n.text = g.PlaceholderText

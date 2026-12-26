@@ -53,6 +53,12 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   }
   patterns(scene.parts)
   patterns(gui)
+  // The townspeople's faces and tee prints, by their stand-in ids (tools/emulate/faces.luau).
+  const decals = { ...(scene.decals ?? {}) }
+  try {
+    const list = JSON.parse(readFileSync(join(ROOT, 'build/avatarfaces/list.json'), 'utf8'))
+    list.forEach((t, i) => { decals[`rbxassetid://${900000001 + i}`] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/avatarfaces', t.file)).toString('base64') })
+  } catch {}
   // The loading screen's pictures (tools/splash/build.mjs), by key.
   const images = {}
   const splashSizes = {}
@@ -142,7 +148,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   if (scene.sky) {
     for (const face of ['Lf', 'Bk', 'Rt', 'Ft', 'Up', 'Dn']) sky[face] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/sky', `${scene.sky.season}-${scene.sky.step}-${face}.png`)).toString('base64')
   }
-  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null, topbar: !!process.env.TOPBAR })}`)
+  writeFileSync(join(dir, 'scene.js'), `window.SCENE = ${JSON.stringify({ ...scene, decals, meshes: used, textures, images, imageSize, sky, gui: gui ?? null, camera: camera ?? null, topbar: !!process.env.TOPBAR })}`)
   // Sign fonts (TTFs named by Roblox family, e.g. LuckiestGuy.ttf) from FONTS, when given.
   const fonts = []
   if (process.env.FONTS) {
@@ -271,11 +277,26 @@ const cornerGeo = (() => {
   g.computeVertexNormals()
   return g
 })()
-const unit = { Wedge: wedgeGeo, CornerWedge: cornerGeo, Block: new T.BoxGeometry(1, 1, 1), Cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 28).rotateZ(-Math.PI / 2), Ball: new T.SphereGeometry(0.5, 24, 16), ellipsoid: new T.SphereGeometry(0.5, 24, 16) }
+// Roblox's classic head (SpecialMesh Head): a cylinder with well-rounded top and bottom edges.
+const headGeo = (() => {
+  const pts = [new T.Vector2(0, -0.5)]
+  const r = 0.2
+  for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + (k / 8) * (Math.PI / 2); pts.push(new T.Vector2(0.5 - r + Math.cos(a) * r, -0.5 + r + Math.sin(a) * r)) }
+  for (let k = 0; k <= 8; k++) { const a = (k / 8) * (Math.PI / 2); pts.push(new T.Vector2(0.5 - r + Math.cos(a) * r, 0.5 - r + Math.sin(a) * r)) }
+  pts.push(new T.Vector2(0, 0.5))
+  return new T.LatheGeometry(pts, 32)
+})()
+const unit = { head: headGeo, Wedge: wedgeGeo, CornerWedge: cornerGeo, Block: new T.BoxGeometry(1, 1, 1), Cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 28).rotateZ(-Math.PI / 2), Ball: new T.SphereGeometry(0.5, 24, 16), ellipsoid: new T.SphereGeometry(0.5, 24, 16) }
 const MAT = { Neon: { emissive: 0.9 }, Metal: { metalness: 0.55, roughness: 0.35 }, Glass: { roughness: 0.1 }, Grass: { roughness: 1 }, Asphalt: { roughness: 1 }, Concrete: { roughness: 0.95 } }
 const geoCache = {}
 // Ground textures, as Roblox's Texture lays them on a part's top face.
 const TEX = {}
+const DECAL = {}
+for (const [name, url] of Object.entries(S.decals || {})) {
+  const t = await new T.TextureLoader().loadAsync(url)
+  t.colorSpace = T.SRGBColorSpace
+  DECAL[name] = t
+}
 for (const [name, url] of Object.entries(S.textures || {})) {
   const t = await new T.TextureLoader().loadAsync(url)
   t.colorSpace = T.SRGBColorSpace
@@ -325,7 +346,7 @@ for (const p of parts) {
   // See-through neon glows in Roblox, adding its light to what's behind it.
   const mat = p.material === 'Neon' && p.transparency > 0
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
-    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh && !S.meshes[p.mesh]?.nrm })
+    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh && !S.meshes[p.mesh]?.nrm && !S.meshes[p.mesh]?.smooth })
   if (p.shape === 'Wedge' || p.shape === 'CornerWedge') mat.side = T.DoubleSide
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {
@@ -364,6 +385,36 @@ for (const p of parts) {
   mesh.receiveShadow = true
   // A fully see-through part only carries words on its SurfaceGui (drawn below).
   if (p.transparency < 1) scene.add(mesh)
+  // Decals: the picture laid flat over the side of the part facing that way (on a rounded head,
+  // projected straight on as Roblox does), tinted by its Color3.
+  for (const dcl of p.decals || []) {
+    const tex = DECAL[dcl.texture]
+    const AX = { Front: [2, -1], Back: [2, 1], Right: [0, 1], Left: [0, -1], Top: [1, 1], Bottom: [1, -1] }[dcl.face]
+    if (!tex || !AX) continue
+    const src = geo.index ? geo.toNonIndexed() : geo
+    const pos = src.getAttribute('position')
+    const keep = [], uv = []
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      const tri = [0, 1, 2].map((k) => [pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)])
+      const n = new T.Vector3(...tri[1].map((x, k) => x - tri[0][k])).cross(new T.Vector3(...tri[2].map((x, k) => x - tri[0][k]))).normalize()
+      if ([n.x, n.y, n.z][AX[0]] * AX[1] < 0.15) continue
+      for (const q of tri) {
+        keep.push(...q)
+        const [x, y, z] = q
+        const map = { Front: [0.5 - x, 0.5 + y], Back: [0.5 + x, 0.5 + y], Right: [0.5 - z, 0.5 + y], Left: [0.5 + z, 0.5 + y], Top: [0.5 + x, 0.5 + z], Bottom: [0.5 + x, 0.5 - z] }[dcl.face]
+        uv.push(...map)
+      }
+    }
+    const g2 = new T.BufferGeometry()
+    g2.setAttribute('position', new T.Float32BufferAttribute(keep, 3))
+    g2.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g2.computeVertexNormals()
+    const dm = new T.MeshStandardMaterial({ map: tex, color: '#' + (dcl.color || 'ffffff'), transparent: true, opacity: 1 - (dcl.transparency || 0), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })
+    const dmesh = new T.Mesh(g2, dm)
+    dmesh.matrixAutoUpdate = false
+    dmesh.matrix.copy(mesh.matrix)
+    scene.add(dmesh)
+  }
   // Custom paint patterns: each face's tile laid flat over the triangles facing that way, as
   // Roblox's Texture projects onto a part's face.
   for (const t of [...(p.patterns || [])].sort((a, b) => (a.z ?? 1) - (b.z ?? 1))) {
@@ -419,7 +470,11 @@ for (const p of parts) {
     const cv = document.createElement('canvas'); cv.width = Math.min(4096, 128 * Math.max(1, p.text.strip.length)); cv.height = Math.max(16, Math.min(512, Math.round(cv.width * p.size[1] / Math.max(p.text.face === 'Left' || p.text.face === 'Right' ? p.size[2] : p.size[0], 0.01))))
     const x2 = cv.getContext('2d')
     for (const c of p.text.strip) {
-      x2.fillStyle = '#' + c.bg; x2.fillRect(c.x * cv.width, 0, c.w * cv.width + 1, cv.height)
+      x2.fillStyle = '#' + c.bg; 
+      if (c.round) {
+        const w = c.w * cv.width, h = c.h * cv.height
+        x2.beginPath(); x2.roundRect(c.x * cv.width, c.y * cv.height, w, h, c.round * Math.min(w, h)); x2.fill()
+      } else x2.fillRect(c.x * cv.width, (c.y ?? 0) * cv.height, c.w * cv.width + 1, (c.h || 1) * cv.height)
       if (c.text) {
         let fs = cv.height * 0.7; x2.font = '900 ' + fs + 'px Arial Black, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'
         while (x2.measureText(c.text).width > c.w * cv.width * 0.88 && fs > 6) { fs -= 1; x2.font = '900 ' + fs + 'px Arial Black, sans-serif' }

@@ -94,7 +94,9 @@ export function letters(n) {
   const ls = lines(face, text, size, w, n.wrapped)
   const widths = ls.map((l) => lineWidth(face, l, size))
   // (A Studio dump, tools/studio/MenuAudit, carries Roblox's own TextBounds: the real width.)
-  const textW = n.tb && !n.scaled ? n.tb[0] : Math.max(...widths)
+  // (A label that ends in "..." draws no wider than its box.)
+  const full = n.tb && !n.scaled ? n.tb[0] : Math.max(...widths)
+  const textW = n.trunc && !n.wrapped ? Math.min(full, Math.max(0, n.abs[2])) : full
   const lh = lineHeight(face, size)
   const blockH = ls.length * lh
   // The line boxes, placed as the label's alignment puts them.
@@ -276,7 +278,7 @@ export function blank(nodes, name = '') {
 }
 
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
-export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'workshophud', 'settings']
+export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'workshophud', 'social', 'settings']
 
 // --menus: builds the pictures itself (two emulator runs side by side, a laptop at 1280x800 and a
 // phone on its side at 844x390; needs build/place.rbxl from rojo and lune on PATH), then checks them.
@@ -333,8 +335,9 @@ async function runMenus() {
   }
   const all = readdirSync(join(root, 'build')).filter((f) => f.endsWith('-gui.json'))
   const files = all.filter((f) => f.startsWith('shot-tf-'))
+  // (The game is held sideways only: the Social screens' upright pictures aren't checked.)
   // (A pack opening's frames move; its last frame, "-4", is the card at rest.)
-  for (const f of all) if (POPUPS.some((p) => f.startsWith(p + '-')) && (!f.startsWith('packopen-') || f.endsWith('-4-gui.json'))) files.push(f)
+  for (const f of all) if (POPUPS.some((p) => f.startsWith(p + '-')) && (!f.startsWith('packopen-') || f.endsWith('-4-gui.json')) && !/^social-.*-upright-/.test(f)) files.push(f)
   return { files: files.map((f) => join(root, 'build', f)), bad }
 }
 

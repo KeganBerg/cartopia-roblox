@@ -20,4 +20,12 @@ return function(test)
 		assert(CarFeel.STEER_SLOW <= Wheels.MAX_LOCK + 1e-9)
 		assert(CarFeel.STEER_FAST <= CarFeel.STEER_SLOW and CarFeel.STEER_FAST > 0)
 	end)
+	test("wheels: the spin that motion blur reads", function()
+		local r = { radius = 2, angle = 0, steer = 0 }
+		Wheels.turn(r, 1 / 60, 40, 0)
+		assert(math.abs(r.spin - 20) < 1e-9, "spin is radians a second")
+		Wheels.turn(r, 1 / 60, -10, 0)
+		assert(math.abs(r.spin + 5) < 1e-9, "backwards too")
+		assert(Wheels.placed == nil, "no hook outside the client")
+	end)
 end

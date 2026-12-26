@@ -186,7 +186,7 @@ function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: n
 		if progress then
 			progress(total - left, total)
 		end
-	end)
+	end, "shapes")
 	local start = os.clock()
 	local shared = false
 	while left > 0 and os.clock() - start < (timeout or 60) do

@@ -201,12 +201,16 @@ export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra
     for (let i = 0; i < m.idx.length; i += 3) out.push([p(m.idx[i]), p(m.idx[i + 1]), p(m.idx[i + 2])])
     return out
   }
+  const speck = (list) => list.length > 0 && [0, 1, 2].some((k) => { const v = list.flat().map((p) => p[k]); return Math.max(...v) - Math.min(...v) < 0.004 })
   let rest = trisOf(surface(f, { f, lo, hi, step, err }, tris))
   for (const [key, g] of regions) {
     rest = refine(rest, f, g, fine)
     const [a, b] = cutBy(rest, g)
-    put(key, thin(a), f)
-    rest = b
+    // (A speck of a few flat triangles left between two colours would be a mesh of its own, with no
+    // thickness, which Roblox may drop from the pack: it goes to its neighbour's colour.)
+    const [mine, others] = speck(b) ? [[...a, ...b], []] : speck(a) ? [[], [...b, ...a]] : [a, b]
+    put(key, thin(mine), f)
+    rest = others
   }
   put(role, thin(rest), f)
   for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: e.err ?? 0.0015 }, e.tris)), e.f)

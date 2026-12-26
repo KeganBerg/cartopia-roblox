@@ -115,9 +115,9 @@
   },
   "island": {
     "bare": 0,
-    "perObject": 24.29,
-    "materials": 16,
-    "colours": 185
+    "perObject": 18.59,
+    "materials": 23,
+    "colours": 630
   },
   "desert": {
     "bare": 0,
@@ -142,5 +142,11 @@
     "perObject": 20.22,
     "materials": 20,
     "colours": 243
+  },
+  "snow": {
+    "bare": 0,
+    "perObject": 7.9,
+    "materials": 20,
+    "colours": 133
   }
 }

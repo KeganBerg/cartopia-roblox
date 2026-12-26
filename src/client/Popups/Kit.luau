@@ -48,6 +48,23 @@ end
 local pickedAt: number? = nil
 local SETTLE = 2.5
 
+-- The first moments after joining, until the flashing-lights warning (Popups/FlashWarning) has been
+-- answered or turns out not to be needed: the tutorial and every other pop-up wait for it, so it
+-- never opens over one of them (it came up over the tutorial's first card, Studio run 2026-12-26).
+-- LAUNCH_HOLD seconds at most once the town is up, in case the saved settings never arrive.
+local LAUNCH_HOLD = 12
+local bornAt = os.clock()
+local launchDone = false
+function Kit.launchHold(): boolean
+	if launchDone or showing == "flashWarning" then
+		return not launchDone
+	end
+	return os.clock() - (pickedAt or bornAt) < LAUNCH_HOLD
+end
+function Kit.launched()
+	launchDone = true
+end
+
 local pump: () -> ()
 pump = function()
 	if Picking.active() then
@@ -101,8 +118,9 @@ pump = function()
 		end
 		return a.n < b.n
 	end)
+	local hold = Kit.launchHold()
 	for i, it in items do
-		if it.when == nil or it.when() then
+		if (not hold or it.key == "flashWarning") and (it.when == nil or it.when()) then
 			table.remove(items, i)
 			showing = it.key
 			local finished = false

@@ -1140,8 +1140,32 @@ local function grounds()
 		-- (Shut, the gates keep you out.)
 		blocker(F, 6, 0, 0.8, 12, 17, { tag = "gateShut" })
 		-- The chain and padlock round the middle bars.
-		for i = -3, 3 do
-			part("Chain", "Cylinder", F + 0.35, 6 + math.abs(i) * 0.18, i * 0.55, 0.14, 0.7, 0.7, "#6d6a72", "Metal", if i % 2 == 0 then ry(math.pi / 2) else nil, { tag = "gateShut" })
+		-- Its links hang from one gate's bars to the other's, every second one turned on its side.
+		do
+			local N, HALF_W, X = 9, 2.6, F + 0.62
+			local function hang(t: number): (number, number) -- along the chain, 0 to 1: y and z
+				local z = (t * 2 - 1) * HALF_W
+				return 6.05 + 0.75 * (z / HALF_W) ^ 2, z
+			end
+			for i = 1, N do
+				local y0, z0 = hang((i - 1) / N)
+				local y1, z1 = hang(i / N)
+				local dy, dz = y1 - y0, z1 - z0
+				local len = math.sqrt(dy * dy + dz * dz)
+				local ay, az = dy / len, dz / len -- along the link
+				local my, mz = (y0 + y1) / 2, (z0 + z1) / 2
+				local L, W = len / 2 + 0.07, 0.17 -- half its length (it hooks the next) and width
+				-- Across the link: flat to the gate, or standing out from it.
+				local flat = i % 2 == 1
+				local cx, cy, cz = if flat then 0 else 1, if flat then az else 0, if flat then -ay else 0
+				local function at(a: number, c: number): V3
+					return { X + cx * c, my + ay * a + cy * c, mz + az * a + cz * c }
+				end
+				for _, side in { -1, 1 } do
+					bar("Chain", at(-L, side * W), at(L, side * W), 0.065, "#8d8a92", "Metal", { tag = "gateShut" })
+					bar("Chain", at(side * L, -W), at(side * L, W), 0.065, "#8d8a92", "Metal", { tag = "gateShut" })
+				end
+			end
 		end
 		block("Padlock", F + 0.6, 5.2, 0, 0.5, 1.4, 1.1, C.brass, "Metal", nil, { tag = "gateShut" })
 		part("PadlockShackle", "Cylinder", F + 0.6, 6, 0, 0.18, 0.9, 0.9, "#8d8a92", "Metal", ry(math.pi / 2), { tag = "gateShut", fine = true })
