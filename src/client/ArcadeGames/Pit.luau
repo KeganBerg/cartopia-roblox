@@ -18,6 +18,7 @@ local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local arcadeMore = require(Game.arcadeMore) :: any
 local data = require(Game.data) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local Kit = require(script.Parent.StarKit)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
@@ -187,6 +188,8 @@ local function buildScenery(into: Instance, O: Vector3, rand: () -> number)
 	local gz, width, rows = 17.5 + T, 34, 5
 	for r = 0, rows - 1 do
 		box(width, 0.35 + r * 0.4, 0.7, 0, 0.17 + r * 0.2, gz + r * 0.7, if r % 2 == 1 then "#cfd8dc" else "#b0bec5", Enum.Material.Concrete)
+		-- The row's bench behind their feet, in the team's colours.
+		box(width - 0.3, 0.07, 0.24, 0, 0.55 + r * 0.4, gz + r * 0.7 + 0.2, if r % 2 == 1 then "#fafafa" else TEAM)
 	end
 	for _, sd in { -1, 1 } do
 		box(0.12, 3.2 + rows * 0.4, 0.12, sd * (width / 2 - 0.1), 1.6 + rows * 0.2, gz + rows * 0.7 - 0.3, "#455a64")
@@ -195,17 +198,11 @@ local function buildScenery(into: Instance, O: Vector3, rand: () -> number)
 	local fans = Instance.new("Folder")
 	fans.Name = "Fans"
 	fans.Parent = into
-	local u = FAN * S
-	local SHIRTS = { "#e53935", "#1e88e5", "#43a047", "#fdd835", "#8e24aa", "#fb8c00", "#00acc1", "#f06292", "#fafafa" }
 	for r = 0, rows - 1 do
 		for i = 0, math.floor(width / 0.55) - 1 do
 			if (i * 7 + r * 3) % 5 ~= 0 then
 				local x = -(-width / 2 + 0.3 + i * 0.55 + (r % 2) * 0.2)
-				local z = gz + r * 0.7
-				local y = 0.35 + r * 0.4
-				local hop = if (i + r) % 3 ~= 0 then rand() * 0.08 else 0
-				Kit.part({ Size = Vector3.new(0.17, 0.3, 0.15) * u, CFrame = at(x, y + (0.39 + hop) * FAN, z), Color = hex(SHIRTS[(i * 3 + r) % #SHIRTS + 1]) }, fans)
-				Kit.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.16, 0.16, 0.16) * u, CFrame = at(x, y + (0.6 + hop) * FAN, z), Color = hex(if (i + r) % 2 == 0 then "#f1c27d" else "#c68642") }, fans)
+				Kit.fan(fans, at(x, 0.35 + r * 0.4, gz + r * 0.7 - 0.12) * CFrame.Angles(0, math.pi, 0), i * 3 + r * 97, FAN)
 			end
 		end
 	end
@@ -826,7 +823,7 @@ function Pit.new(ctx: any): Round
 		local want, look = camWant(s.phase == "wheels" or s.phase == "push")
 		local wantX = if s.phase == "in" then 1.6 elseif s.phase == "go" then math.min(14, s.x * 0.5) else 0
 		s.camX += (wantX - s.camX) * math.min(1, dt * 3)
-		s.shake = math.max(0, s.shake - dt * 0.6)
+		s.shake = if Motion.reduced() then 0 else math.max(0, s.shake - dt * 0.6)
 		local k = math.min(1, dt * 4)
 		camPos = camPos + (want - camPos) * k + Vector3.new((rand() - 0.5) * s.shake, (rand() - 0.5) * s.shake, 0)
 		cam.CFrame = CFrame.lookAt(O + camPos * S, O + look * S)

@@ -45,12 +45,12 @@ export function meridiancabGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.22, 0.345, 0.415, 0.314, 0.57, true),
     glassRing(0.29, 0.34, 0.415, 0.32, 0.47, true),
     glassRing(0.32, 0.336, 0.415, 0.322, 0.44, true),
-  ], 5)
+  ].reverse(), 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   canopy(k, h, glass, { roof: [0.12, -0.3], pillar: [0.32, 0.16], belt: [0.31, -0.42] })
   const roofY = glass.near(-0.08).pts[4][1] + 0.009
   for (const sd of SIDES) h.bar(k, 'black', [sd * 0.34, 0.43, -0.07], [sd * 0.31, 0.64, -0.07], 0.012)
-  cabin(k, h, { seatY: 0.27, seatZ: -0.06, dashZ: 0.22, dashY: 0.4, x: 0.14 })
+  cabin(k, h, { seatY: 0.41, seatZ: -0.08, dashZ: 0.2, dashY: 0.43, x: 0.14, back: 0.12 })
 
   // The TAXI sign: a lit box on two black feet, a checker strip along its foot, amber ends.
   const sy = roofY + 0.05

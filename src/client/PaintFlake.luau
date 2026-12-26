@@ -58,9 +58,18 @@ end
 
 function PaintFlake.start()
 	PaintFlake.refresh()
+	-- (The variants can reach this client after this runs.)
+	MaterialService.ChildAdded:Connect(function()
+		task.defer(PaintFlake.refresh)
+	end)
 	local cam = workspace.CurrentCamera
 	if cam then
 		cam:GetPropertyChangedSignal("ViewportSize"):Connect(PaintFlake.refresh)
+	end
+	-- (Settings > Graphics: Saver counts as low.)
+	local me = game:GetService("Players").LocalPlayer
+	if me then
+		me:GetAttributeChangedSignal("Graphics"):Connect(PaintFlake.refresh)
 	end
 	pcall(function()
 		local settings = UserSettings():GetService("UserGameSettings")

@@ -130,9 +130,15 @@ step("Raceway")
 -- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
 require(script.HubCircuit).start()
 step("HubCircuit")
+-- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
+require(script.HubTrees).start()
+step("HubTrees")
 -- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
 require(script.DragwayLife).start()
 step("DragwayLife")
+-- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
+require(script.HubCrowds).start()
+step("HubCrowds")
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 step("RacewayHud")
@@ -184,6 +190,11 @@ require(script.Cove).start()
 step("Cove")
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
+-- (The Neon theme, free for everyone, goes in before it: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage:WaitForChild("Shared");
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared:WaitForChild("Game"):WaitForChild("cityLook")))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 step("Inferno")
 require(script.Catacombs).start()
@@ -388,6 +399,9 @@ step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.
 require(script.LiveBanner).start()
 step("LiveBanner")
+-- The owner's extra tornadoes and Hub events, confetti for everyone, and being brought to the owner.
+require(script.Host).start()
+step("Host")
 require(script.RescueBadge).start()
 step("RescueBadge")
 require(script.Sounds).start()

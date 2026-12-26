@@ -156,8 +156,13 @@ towns:_with(1, function()
 end)
 
 local player = Instance.new("Player")
+-- (The loading screen has lifted: client/Picking keeps the HUD and pop-ups hidden until it says so,
+-- which left every HUD check here looking at an empty screen.)
+player:SetAttribute("CoverLifted", true)
 player.Name = "Player1"
 player.UserId = 1
+-- (The loading cover has lifted: the HUD keeps itself hidden until then, client/Picking.)
+player:SetAttribute("CoverLifted", true)
 pcall(function() player.DisplayName = "Player1" end)
 Instance.new("PlayerGui").Parent = player
 local players = game:GetService("Players")
@@ -1422,6 +1427,25 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			end
 		end
 	end
+	-- Each grouped key's drop-down card (client/KeyGroups).
+	do
+		local KG = emu.require(client.KeyGroups)
+		for _, g in KG.GROUPS do
+			for _, name in g.keys do
+				local k = hudArg.gui:FindFirstChild(name .. "Line", true)
+				if k and k:FindFirstChild(name) then
+					k:FindFirstChild(name).Visible = true
+				end
+			end
+			KG.refreshAll()
+			hudArg.gui:FindFirstChild(g.name, true).Parent = hudArg.gui:FindFirstChild("MoreSlot", true).Parent
+			KG._open[g.name]()
+			settle()
+			Ov.check("keys " .. g.name, screens(), W, H)
+			KG.close()
+			settle()
+		end
+	end
 	-- A toast from inside a menu, then the menu closes: it goes back up under the stack, never
 	-- left along the bottom over the SHOP/CARS/EDIT/STORE bar as it comes back (Studio test
 	-- 2026-12-24, "Tourists are driving around town!").
@@ -2210,7 +2234,22 @@ local function adminCheck()
 			return if id == 1 then player else nil
 		end,
 		players = function()
-			return { player }
+			-- (Two more stand in for a busy server; only player 1 has a town here.)
+			local function extra(id, name)
+				return { UserId = id, Name = name, DisplayName = name, GetAttribute = function()
+					return nil
+				end }
+			end
+			return { player, extra(2, "TurboTess"), extra(3, "xX_RoadRunner_Xx") }
+		end,
+		place = function()
+			return "drive"
+		end,
+		bring = function()
+			return true
+		end,
+		unstick = function()
+			return true
 		end,
 		push = function()
 			signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
@@ -2249,13 +2288,19 @@ local function adminCheck()
 			table.insert(adminCalls, `SERVER ERROR admin {op}: {ok}`)
 			return false, "error"
 		end
-		if not ok and result ~= "not here" and result ~= "no character" and result ~= "bad amount" and result ~= "not confirmed" then
+		if not ok and result ~= "storm on" and result ~= "not here" and result ~= "no character" and result ~= "bad amount" and result ~= "not confirmed" then
 			table.insert(adminCalls, `admin {op} refused: {result}`)
 		end
 		return ok, result
 	end
 	local holder = Instance.new("ScreenGui")
 	holder.Name = "CartopiaAdmin"
+	local vw, vh = 1280, 800
+	if process.env.PHONE then
+		-- (A phone on its side: render with SIZE=844x390.)
+		vw, vh = 844, 390
+	end
+	holder.AbsoluteSize = roblox.Vector2.new(vw, vh)
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "AdminRemote"
 	remote.Parent = holder
@@ -2275,42 +2320,103 @@ local function adminCheck()
 	local function press(shadow)
 		local face = shadow and (if shadow:IsA("GuiButton") then shadow else shadow:FindFirstChildWhichIsA("GuiButton", true))
 		if face then
-			signalFor(face, "Activated"):Fire()
+			-- (On a thread of its own, as Roblox runs a handler: one that waits would park this run.)
+			local co = coroutine.create(function()
+				signalFor(face, "Activated"):Fire()
+			end)
+			local ran, err = coroutine.resume(co)
+			if not ran then
+				table.insert(handlerErrors, tostring(err))
+			end
 			Emu.resumeWaits()
 		end
 	end
+	game.Workspace.CurrentCamera.ViewportSize = roblox.Vector2.new(vw, vh)
 	-- (The panel puts its button in the HUD, under STORE.)
 	press(find(holder, "AdminButton") or find(player.PlayerGui, "AdminButton"))
-	assert(find(holder, "Panel"), "the admin panel didn't open")
-	local pages = { "Money", "Cars", "World", "Move", "Players", "Live", "Codes" }
-	for _, name in pages do
-		-- The page's tab: a button whose label says its name.
-		local tabs = find(holder, "Pages")
-		for _, l in tabs:GetDescendants() do
-			if l:IsA("TextLabel") and l.Name == "Label" and l.Text == name then
-				press(l.Parent)
-				break
-			end
-		end
-		if SHOTS or process.env.ADMIN_SHOTS then
-			fs.writeFile(`build/shot-admin-{string.lower(name)}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, 1280, 800), bubbles = {} }))
-		end
-		-- Every button on the page once (the careful ones only arm; nothing here can't be undone).
-		local page = find(holder, "Page")
-		local n = 0
-		if page then
-			for _, b in page:GetDescendants() do
-				if b:IsA("GuiButton") and n < 40 then
-					n += 1
-					pcall(function()
-						signalFor(b, "Activated"):Fire()
-					end)
+	assert(find(holder.AdminRoot, "Panel"), "the admin panel didn't open")
+	-- Every screen of the menu: the taps (by the words on the key) that lead to it from its tab.
+	local screens = {
+		{ "events", "Events" }, { "party", "Events", "Party" }, { "storm", "Events", "Tornado" }, { "sky", "Events", "Day or night" },
+		{ "weather", "Events", "Weather" }, { "season", "Events", "Season" }, { "banner", "Events", "Message" }, { "fireworks", "Events", "Fireworks" },
+		{ "go", "Go" }, { "secrets", "Go", "Secrets" }, { "plots", "Go", "Plots" },
+		{ "players", "Players" }, { "help", "Players", "OPEN", "Help" }, { "money", "Players", "OPEN", "Money" }, { "cars", "Players", "OPEN", "Cars" }, { "town", "Players", "OPEN", "Town" },
+		-- (The second player in the list: another player's screen has more on it than one's own.)
+		{ "other", "Players", "OPEN 2", "Help" }, { "othermoney", "Players", "OPEN 2", "Money" }, { "othertown", "Players", "OPEN 2", "Town" },
+		{ "me", "Me", "My avatar" }, { "view", "Me", "My view" },
+		{ "codes", "Codes", "Codes" }, { "likes", "Codes", "Like goals" },
+		{ "live", "Events" },
+	}
+	local function tap(words, root)
+		-- ("OPEN 2": the second key with that word.)
+		local word, nth = string.match(words, "^(OPEN) (%d)$")
+		local skip = if nth then tonumber(nth) - 1 else 0
+		for _, l in root:GetDescendants() do
+			if l:IsA("TextLabel") and l.Text == (word or words) then
+				if skip > 0 then
+					skip -= 1
+					continue
+				end
+				local up = l.Parent
+				while up and up ~= root do
+					if up:IsA("GuiButton") then
+						press(up)
+						return true
+					end
+					up = up.Parent
 				end
 			end
-			Emu.resumeWaits()
 		end
-		print(`admin {name}: pressed {n} buttons`)
+		return false
 	end
+	local pressed = 0
+	local function visit(s)
+		if not find(holder.AdminRoot, "Panel") then
+			press(find(holder, "AdminButton") or find(player.PlayerGui, "AdminButton"))
+		end
+		local panel = find(holder.AdminRoot, "Panel")
+		assert(tap(s[2], find(panel, "Tabs")), `no {s[2]} tab`)
+		for k = 3, #s do
+			-- (The first choice of a row is already picked, and a picked one does nothing.)
+			assert(tap(s[k], find(panel, "Page")), `admin {s[1]}: no {s[k]} key`)
+		end
+	end
+	local function keysOf()
+		local out = {}
+		for _, b in find(holder.AdminRoot, "Page"):GetDescendants() do
+			if b:IsA("GuiButton") then
+				table.insert(out, b)
+			end
+		end
+		return out
+	end
+	for _, s in screens do
+		visit(s)
+		if SHOTS or process.env.ADMIN_SHOTS then
+			emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Ui).liftAll(holder)
+			fs.writeFile(`build/shot-admin-{s[1]}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, vw, vh), bubbles = {} }))
+		end
+		-- Every key on the screen, each from a fresh look at it: most redraw the page, and some close
+		-- the menu. A question that comes up ("are you sure?") is looked at, never answered yes.
+		local n = math.min(#keysOf(), 40)
+		for i = 1, n do
+			visit(s)
+			local b = keysOf()[i]
+			if b then
+				pressed += 1
+				press(b)
+			end
+			local ask = find(holder.AdminRoot, "Confirm")
+			if ask then
+				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "othermoney") then
+					fs.writeFile(`build/shot-admin-confirm{if s[1] == "town" then "" else "-" .. s[1]}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, vw, vh), bubbles = {} }))
+				end
+				ask:Destroy()
+			end
+		end
+		print(`admin {s[1]}: {n} keys`)
+	end
+	print(`admin: {pressed} presses`)
 	print(`admin calls: {#adminCalls} problems {table.concat(adminCalls, "; ")}; handler errors: {table.concat(handlerErrors, "; ")}`)
 	assert(#adminCalls == 0 and #handlerErrors == 0, "the admin panel had problems")
 end
@@ -2881,6 +2987,8 @@ do
 				end
 			end
 		end
+		-- (The grouped keys' own badges add those up: client/KeyGroups. Signals don't fire here.)
+		emu.require(client.KeyGroups).refreshAll()
 		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390). PHONE=<w>x<h>: another
 		-- screen on its side (667x375 a small phone, 1180x820 a tablet; render with that SIZE).
 		local pw, ph = nil, nil
@@ -2937,6 +3045,34 @@ do
 			hud.ctx.foldKeys()
 		end)
 		shot("m-hud", nil, pw, ph)
+		-- KEYMENU=1: each grouped key's drop-down card open (client/KeyGroups), with the HUD's
+		-- cover run over it as it does live.
+		if process.env.KEYMENU then
+			local KG = emu.require(client.KeyGroups)
+			for _, g in KG.GROUPS do
+				local open = KG._open[g.name]
+				if open then
+					open()
+					pcall(function()
+						local Gui2 = require("./gui")
+						local rel = {}
+						Gui2.onNode = function(gg, n)
+							rel[gg] = n
+						end
+						Gui2.dump(hud.gui, pw or 1280, ph or 800)
+						Gui2.onNode = nil
+						for gg, n in rel do
+							gg.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+							gg.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+						end
+					end)
+					hud.ctx.coverHud()
+					shot(`m-hud-keys-{string.lower(g.name)}`, nil, pw, ph)
+					KG.close()
+					hud.ctx.coverHud()
+				end
+			end
+		end
 		-- (A phone's keys row turned to its next pages with +: Hud foldKeys.)
 		local more = hud.gui:FindFirstChild("MoreSlot", true)
 		if more and more.Visible then
@@ -3482,6 +3618,10 @@ do
 					end
 					scroller.CanvasPosition = roblox.Vector2.new(0, y)
 				end
+			end
+			-- (The Daily Run picture's crowd and shops follow a moment after the page opens.)
+			if process.env.DAILY_DAY then
+				Emu.resumeWaits()
 			end
 			shot(`m-{p}`, nil, pw, ph)
 			-- CAR_DRAG=1: the garage's car dragged round and tilted, then zoomed out with the wheel.
@@ -4508,8 +4648,15 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			if not crewDesk:crew(mine.crew.id).members["9"] then
 				table.insert(problems, "accepting Ivo's request didn't let him in")
 			end
-			-- Make Mina a Co-Leader, then leave: she takes the lead.
+			-- Make Mina a Co-Leader (her row's ⚙️ opens the tools), then leave: she takes the lead.
 			local mina = hud.gui:FindFirstChild("Member8", true)
+			local gear = mina and mina:FindFirstChild("ManageDriver", true)
+			local gearButton = gear and (if gear:IsA("GuiButton") then gear else gear:FindFirstChildWhichIsA("GuiButton", true))
+			if gearButton then
+				signalFor(gearButton, "Activated"):Fire()
+				Emu.resumeWaits()
+			end
+			mina = hud.gui:FindFirstChild("Member8", true)
 			local promote = mina and mina:FindFirstChild("Make Co-Leader", true)
 			local promoteButton = promote and (if promote:IsA("GuiButton") then promote else promote:FindFirstChildWhichIsA("GuiButton", true))
 			if promoteButton then
@@ -4521,8 +4668,8 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			press("CrewGear")
 			shot("crew-settings", nil)
-			press("Leave")
-			press("Leave")
+			press("LeaveRow")
+			press("LeaveRow")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
 				table.insert(problems, "leaving didn't hand the lead to Mina")
 			end
@@ -4601,6 +4748,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			shot("crew-parts", nil)
 			press("ladder")
+			Emu.resumeWaits()
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
@@ -8954,11 +9102,11 @@ do
 		if motion ~= true or calm ~= true or player:GetAttribute("CalmFlashing") ~= false then
 			problem("the accessibility switches didn't set their attributes")
 		end
-		flip(panel(), "Selling a car")
+		flip(panel(), "Ask before selling a car")
 		local askSell = Confirm.prefs.askSell
-		flip(panel(), "Selling a car")
+		flip(panel(), "Ask before selling a car")
 		if askSell ~= false or Confirm.prefs.askSell ~= true then
-			problem("Ask first > Selling a car didn't switch")
+			problem("Ask before selling a car didn't switch")
 		end
 		-- The changes go back to be kept with the account, a moment later.
 		local sent = prefsSent[#prefsSent]

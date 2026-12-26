@@ -44,8 +44,9 @@ local player = Players.LocalPlayer
 local frameDt = 1 / 60
 
 local function reduced(): boolean
-	if player and player:GetAttribute("ReduceMotion") == true then
-		return true
+	local pick = player and player:GetAttribute("ReduceMotion")
+	if type(pick) == "boolean" then
+		return pick
 	end
 	local ok, on = pcall(function()
 		return GuiService.ReducedMotionEnabled

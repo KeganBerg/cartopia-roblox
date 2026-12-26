@@ -1428,9 +1428,6 @@ job("base", "statue", function(m: Model)
 	p.look.shorts = true
 	p.look.hair = "buzz"
 	local fig = TownLife.figure(p, m, 2.6)
-	if fig.leash then
-		fig.leash:Destroy()
-	end
 	local Kf = fig.k
 	-- In the air: feet 2.2 over the plinth, facing the avenue (+x), knees up, both hands up.
 	local base = CFrame.new(sx, top + 2.2, sz) * CFrame.Angles(0, HALF_PI, 0)

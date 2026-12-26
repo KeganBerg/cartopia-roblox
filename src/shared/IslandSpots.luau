@@ -20,6 +20,7 @@ end
 
 local Island = shared("Island")
 local Kit = shared("IslandKit")
+local Animals = shared("Animals")
 
 local Spots = {}
 
@@ -306,13 +307,21 @@ local function hut(out: Out, u: number, v: number, w: number, d: number, y: numb
 	end
 end
 
+-- An animal of shared/Animals standing at (u, y, v) facing `face`.
+local function animal(out: Out, kind: string, u: number, y: number, v: number, face: number, o: { [string]: any })
+	local c, s = math.cos(face), math.sin(face)
+	o.turn = true
+	for _, p in Animals.pieces(kind, nil, o) do
+		p.u, p.v = u + p.u * c + p.v * s, v - p.u * s + p.v * c
+		p.y += y
+		p.ry = face + math.pi
+		table.insert(out, p)
+	end
+end
+
 -- A gull standing at (u, y, v) facing `face`.
 local function gull(out: Out, u: number, y: number, v: number, face: number)
-	local fu, fv = math.sin(face), math.cos(face)
-	Kit.box(out, "BirdGull", "Ball", u, y + 0.6, v, 0.8, 0.75, 1.4, WHITE, "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "BirdWing", "Ball", u, y + 0.75, v, 0.9, 0.35, 1.3, "#9aa3a8", "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "BirdHead", "Ball", u + fu * 0.6, y + 1.1, v + fv * 0.6, 0.5, 0.5, 0.55, WHITE, "SmoothPlastic", { lod = "fine" })
-	Kit.box(out, "BirdBeak", "Block", u + fu * 0.95, y + 1.05, v + fv * 0.95, 0.12, 0.12, 0.4, "#f6c445", "SmoothPlastic", { lod = "fine", ry = face })
+	animal(out, "gull", u, y, v, face, { lod = "fine", idle = true })
 end
 
 -- Dune grass: a tuft of thin blades leaning about.
@@ -328,20 +337,7 @@ end
 
 -- A sea turtle at (u, y, v) heading `face`: its domed shell with lighter scutes, head, flippers.
 local function turtle(out: Out, u: number, y: number, v: number, face: number, k: number)
-	local fu, fv = math.sin(face), math.cos(face)
-	local su, sv = fv, -fu
-	Kit.box(out, "TurtleShell", "Ball", u, y + 0.7 * k, v, 3.4 * k, 1.5 * k, 4.2 * k, "#5b6e34", "SmoothPlastic", { lod = "near", ry = face })
-	Kit.box(out, "TurtleScutes", "Ball", u, y + 1.05 * k, v, 2.4 * k, 1.1 * k, 3 * k, "#7d8f45", "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "TurtleBelly", "Ball", u, y + 0.35 * k, v, 3 * k, 0.6 * k, 3.8 * k, "#d8c28a", "SmoothPlastic", { lod = "fine", ry = face })
-	Kit.box(out, "TurtleHead", "Ball", u + fu * 2.4 * k, y + 0.7 * k, v + fv * 2.4 * k, 1 * k, 0.9 * k, 1.3 * k, "#8a8f5a", "SmoothPlastic", { lod = "near", ry = face })
-	-- The flat underside the flippers and head grow from.
-	Kit.box(out, "TurtlePlastron", "Block", u + fu * 0.3 * k, y + 0.3 * k, v + fv * 0.3 * k, 3.2 * k, 0.2 * k, 4.2 * k, "#cdb57c", "SmoothPlastic", { lod = "fine", ry = face })
-	for _, e in { -1, 1 } do
-		local f1 = Kit.box(out, "TurtleFlipper", "Block", u + su * e * 2 * k + fu * 0.9 * k, y + 0.3 * k, v + sv * e * 2 * k + fv * 0.9 * k, 2 * k, 0.25 * k, 1 * k, "#7a7f4a", "SmoothPlastic", { lod = "fine" })
-		f1.ry = face + e * 0.5
-		local f2 = Kit.box(out, "TurtleFlipper", "Block", u + su * e * 1.3 * k - fu * 1.7 * k, y + 0.3 * k, v + sv * e * 1.3 * k - fv * 1.7 * k, 1.1 * k, 0.25 * k, 0.8 * k, "#7a7f4a", "SmoothPlastic", { lod = "fine" })
-		f2.ry = face - e * 0.6
-	end
+	animal(out, "turtle", u, y, v, face, { k = k, idle = true })
 end
 
 -- A rock pile: blocks turned every which way, shrinking as they stack, from below the ground at
@@ -964,8 +960,8 @@ local function lighthousePoint(F: Frame): Out
 			Kit.box(out, "LobsterPot", "Block", -23 + (p % 2) * 2.2, T + 0.8 + math.floor(p / 2) * 1.6, 163, 2, 1.6, 1.6, "#a88a5a", "WoodPlanks", { lod = "near" })
 		end
 	end
-	gull(out, 12, T + 0.5, 160, 2)
-	gull(out, -6, T + 3, 192, -1)
+	gull(out, 12, T, 160, 2)
+	gull(out, -6, T, 192, -1)
 	gull(out, 49, WATER + 1.6, 172, 0.5)
 	return out
 end
@@ -1033,7 +1029,7 @@ local function snapperBay(F: Frame): Out
 		Kit.barrel(out, mu - 12, JETTY, mv - 2, "#5a7a5a")
 		Kit.barrel(out, mu - 12, JETTY, mv + 1.5, nil)
 		Kit.lamp(out, -3.6, JETTY, 248, 0)
-		gull(out, mu + 7, JETTY + 13.4, mv + 3, 1)
+		gull(out, mu, JETTY + 15.8, mv + 6, 1) -- (on the roof's ridge)
 	end
 	-- Boats tied up along the jetty and the walks.
 	boat(out, 9, 160, 0.05, "#e53935", 1, true)
@@ -1452,5 +1448,12 @@ end
 function Spots.light(): (number, number)
 	return toWorld(Spots.frame("lighthousepoint"), LIGHT_U, LIGHT_V)
 end
+
+-- A small fishing boat on its own (bow toward +z, at 0, 0), its waterline at Spots.BOAT_WATER: the
+-- race venues sail them across their bays (client/VenueDress).
+function Spots.boat(out: Out, col: string, seed: number, mast: boolean)
+	boat(out, 0, 0, 0, col, seed, mast)
+end
+Spots.BOAT_WATER = WATER
 
 return Spots

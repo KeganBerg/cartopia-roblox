@@ -11,6 +11,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local merge = require(Game.merge) :: any
 local cityLook = require(Game.cityLook) :: any
+local NeonTown = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NeonTown")) :: any
 local Ui = require(script.Parent.Ui)
 local Thumb = require(script.Parent.Thumb)
 local Placement = require(script.Parent.Placement)
@@ -417,7 +418,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 						st.Color = Color3.fromHex("#1d6b22")
 					end
 				end
-				thumbBox(face, u.d.id, "#dcecfb", 112, cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"))
+				thumbBox(face, u.d.id, "#dcecfb", 112, NeonTown.own(cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"), u.b.uid))
 				local lv = Ui.new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 3, Parent = face }, { Ui.round(), Ui.stroke(2), Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]) })
 				Ui.text({ Text = tostring(u.lvl), TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = lv })
 				badges(face, u, 78)
@@ -433,7 +434,7 @@ function Shop.open(ctx: any, focus: string?): Instance
 			for i, u in maxed do
 				local _, face = cell(sec, i, u)
 				face.BackgroundColor3 = Color3.fromHex("#fff8e1")
-				thumbBox(face, u.d.id, "#ffecb3", 72, cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"))
+				thumbBox(face, u.d.id, "#ffecb3", 72, NeonTown.own(cityLook.themeFor(u.b.tint, s.cityTheme, u.d.kind == "decor"), u.b.uid))
 				local lv = Ui.new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#ffc533"), ZIndex = 3, Parent = face }, { Ui.round(), Ui.stroke(2) })
 				Ui.text({ Text = "⭐", TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = lv })
 				badges(face, u, 50)

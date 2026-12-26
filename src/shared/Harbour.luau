@@ -40,6 +40,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local Animals = shared("Animals")
 
 -- A wooden crate's corner posts and braces round crate piece p (already placed).
 local function trims(out: { any }, p: any)
@@ -949,11 +950,11 @@ end
 -- A gull standing on something at y (its feet), facing yaw.
 local function gull(out: { Piece }, u: number, v: number, y: number, yaw: number)
 	local put = framed(out, u, v, yaw)
-	put({ n = "Gull", s = "Ball", y = y + 0.55, w = 0.7, h = 0.7, d = 1.3, c = "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, 0, 0)
-	put({ n = "GullWing", s = "Ball", y = y + 0.65, w = 0.8, h = 0.35, d = 1.2, c = "#9aa3a8", m = "SmoothPlastic", lod = "fine" }, 0, -0.15)
-	put({ n = "GullHead", s = "Ball", y = y + 1.05, w = 0.45, h = 0.45, d = 0.5, c = "#f4f4f2", m = "SmoothPlastic", lod = "fine" }, 0, 0.55)
-	put({ n = "GullBeak", s = "Block", y = y + 1.0, w = 0.1, h = 0.1, d = 0.35, c = "#f6c445", m = "SmoothPlastic", lod = "fine" }, 0, 0.9)
-	put({ n = "GullLeg", s = "Block", y = y + 0.12, w = 0.1, h = 0.3, d = 0.1, c = "#f6c445", m = "SmoothPlastic", lod = "fine" }, 0, 0)
+	for _, p in Animals.pieces("gull", nil, { turn = true, lod = "fine", idle = true }) do
+		local pu, pv = p.u, p.v
+		p.y += y
+		put(p, pu, pv)
+	end
 end
 
 -- ---- The block ----------------------------------------------------------------------------------

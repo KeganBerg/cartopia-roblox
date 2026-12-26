@@ -11,8 +11,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local TweenService = game:GetService("TweenService")
 
+local AskCard = require(script.Parent.Parent.AskCard)
 local Ui = require(script.Parent.Parent.Ui)
 local Remote = require(script.Parent.Parent.Remote)
 local Thumb = require(script.Parent.Parent.Thumb)
@@ -119,7 +119,7 @@ local function commas(n: number): string
 	return RollOdds.commas(math.floor(n))
 end
 
--- A car's tag line: its shiny finish and rarity, e.g. "💎 Diamond · Epic".
+-- A car's tag line: its shiny finish and rarity, e.g. "💎 Diamond Epic".
 local function tagOf(car: any): (string, Color3)
 	local parts = {}
 	local color = Ui.MUTED
@@ -135,7 +135,7 @@ local function tagOf(car: any): (string, Color3)
 			color = Color3.fromHex(t.color)
 		end
 	end
-	return table.concat(parts, " · "), color
+	return table.concat(parts, " "), color
 end
 
 -- The requests still open, counted down since they came.
@@ -274,7 +274,7 @@ function Trade.open(ctx: any): Instance
 		Ui.text({ Text = "🚗 ⇄ 🚗", TextSize = 34, Stroke = 2, StrokeColor = Ui.BLACK, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 44), Parent = rules })
 		-- The rules in one bold line (the garage greys out cars that can't be traded).
 		Ui.text({
-			Text = `Up to {MAX} each  ·  ✅ Ready, then Confirm`,
+			Text = `Up to {MAX} each   ✅ Ready, then Confirm`,
 			TextSize = 20,
 			TextWrapped = true,
 			Stroke = 2,
@@ -573,47 +573,26 @@ heard = function(before: any, after: any)
 	end
 end
 
--- A small banner at the top of the screen for a trade request, with Accept and No thanks.
-local bannerFrame: Frame? = nil
+-- A card at the top of the screen for a trade request (client/AskCard).
 local function inviteBanner(ctx: any, inv: any)
-	if bannerFrame then
-		bannerFrame:Destroy()
-	end
-	local b = Ui.new("Frame", {
-		Name = "TradeAsk",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -110),
-		Size = UDim2.new(0.92, 0, 0, 92),
-		BackgroundColor3 = DARK,
-		ZIndex = 50,
-		Parent = ctx.gui,
-	}, { Ui.corner(16), Ui.stroke(3, TEAL), Ui.new("UISizeConstraint", { MaxSize = Vector2.new(460, 92) }) })
-	bannerFrame = b
-	Ui.text({ Text = `🤝 {inv.name} wants to trade cars!`, TextSize = 18, TextScaled = true, ZIndex = 51, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 28), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = b })
-	local function done()
-		if b.Parent then
-			b:Destroy()
-		end
-	end
-	local _, yes = Ui.buy({ Name = "Accept", ZIndex = 51, Position = UDim2.new(0, 12, 0, 42), Size = UDim2.new(0.5, -18, 0, 40), Parent = b }, "Accept", "green", function()
-		done()
-		task.spawn(answer, ctx, inv.id, true)
-	end, 16)
-	local _2, no = Ui.buy({ Name = "Decline", ZIndex = 51, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 42), Size = UDim2.new(0.5, -18, 0, 40), Parent = b }, "No thanks", "grey", function()
-		done()
-		task.spawn(answer, ctx, inv.id, false)
-	end, 15)
-	for _, x in { yes, no } do
-		for _, d in x:GetDescendants() do
-			if d:IsA("GuiObject") then
-				d.ZIndex = 52
+	AskCard.show(ctx, {
+		key = `trade:{inv.id}`,
+		text = `🤝 {inv.name} wants to trade cars!`,
+		yes = "Accept",
+		left = inv.left or 30,
+		stroke = TEAL,
+		sound = Sfx.trade.request,
+		answer = function(yes: boolean)
+			answer(ctx, inv.id, yes)
+		end,
+	}, function(): boolean
+		for _, w in waiting() do
+			if w.id == inv.id then
+				return true
 			end
 		end
-		x.ZIndex = 52
-	end
-	Sfx.trade.request()
-	TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
-	task.delay(inv.left or 30, done)
+		return false
+	end)
 end
 
 -- The 🤝 button in the top-right row: only there while a trade request waits (with a count).

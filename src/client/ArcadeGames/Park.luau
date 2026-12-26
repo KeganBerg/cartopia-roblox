@@ -178,6 +178,49 @@ local function scenery(lot: any, index: number, base: CFrame, parent: Instance)
 		end
 		box("WheelStop", sx, 0.05, sz, 0.62, 0.1, 0.14, Color3.fromHex("#e0dcd5"), b.h)
 	end
+	-- An empty lot still looks used: faded nose-in bays down both sides wherever nothing else is
+	-- painted or parked, oil spots in them, and a drain in the middle of the lane.
+	local BAY_W, BAY_L = arcade.PARKED_W + 0.5, arcade.PARK_LEN + 0.5
+	local faded = ASPHALT:Lerp(PAINT, 0.42)
+	local function free(px: number, pz: number, r: number): boolean
+		local all: { { any } } = { stalls :: any, lot.walls, lot.cones, { { x = lot.start.x, z = lot.start.z, w = 1, l = 2 }, { x = ax, z = az, w = 1, l = 1 } } }
+		for _, group in all do
+			for _, o in group do
+				local reach = r + math.sqrt((o.w or 0.4) ^ 2 + (o.l or 0.4) ^ 2) / 2
+				if (px - o.x) ^ 2 + (pz - o.z) ^ 2 < reach * reach then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local rows = math.floor((L - 1.2) / BAY_W)
+	for _, sd in { -1, 1 } do
+		local bx = sd * (W / 2 - 0.12 - BAY_L / 2)
+		local before = false
+		for n = 0, rows do
+			local z0 = (n - rows / 2) * BAY_W -- the line between bays n - 1 and n
+			local mid = z0 + BAY_W / 2
+			local ok = n < rows and W > BAY_L * 2 + 2 and free(bx, mid, math.min(BAY_W, BAY_L) / 2)
+			if ok or before then
+				line(bx, z0, math.pi / 2, 0.06, BAY_L, faded, -0.0005)
+			end
+			if ok then
+				line(sd * (W / 2 - 0.12), mid, 0, 0.06, BAY_W, faded, -0.0005)
+				if (n * 5 + (if sd > 0 then 2 else 0)) % 3 == 0 then
+					local d = 0.34 + (n % 3) * 0.12
+					Kit.part({ Name = "Oil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.02, d * S, d * 0.8 * S), CFrame = base * CFrame.new((bx + sd * 0.35) * S, 0.03, mid * S) * up, Color = ASPHALT:Lerp(Color3.new(0, 0, 0), 0.35) }, parent)
+				end
+			end
+			before = ok
+		end
+	end
+	if free(0, 0, 0.4) then
+		box("Drain", 0, 0.002, 0, 0.5, 0.004, 0.5, Color3.fromHex("#2b2f35"), 0, Enum.Material.Metal)
+		for n = -2, 2 do
+			box("DrainSlot", n * 0.09, 0.0045, 0, 0.035, 0.003, 0.4, Color3.fromHex("#15181c"))
+		end
+	end
 	-- Brick walls with a stone cap, and cones.
 	for _, w in lot.walls do
 		box("Wall", w.x, 0.35, w.z, w.w, 0.7, w.l, Color3.fromHex("#c9907a"), w.h, Enum.Material.Brick)
