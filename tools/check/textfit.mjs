@@ -263,7 +263,7 @@ export const MENUS = [
   'cars', 'cars@For Sale', 'cars@Rivals', 'cars@Collection', 'cars@Call Cards', 'cars@Crates', 'cars@Flair',
   'codes', 'crates', 'events', 'events@This Month', 'events@My Trophies', 'flat',
   'friends', 'friends@Crew', 'friends@Meet', 'friends@Top Towns', 'friends@Leaderboards',
-  'garage', 'goals', 'goals@Daily', 'goals@Weekly', 'inventory', 'keys', 'login', 'race', 'race:hub', 'rescue',
+  'garage', 'goals', 'goals@Daily', 'goals@Weekly', 'inventory', 'keys', 'login', 'race', 'race:hub', 'race:daily', 'rescue',
   'roll', 'roll@Skins', 'roll@Auras', 'season', 'shop', 'showroom', 'trade', 'welcome',
   'menu', 'menu@Settings', 'menu@Account', 'menu@Help', 'store', 'deals', 'upgrade:pizza', 'mycars',
   'invites', 'gifts', 'carpacks', 'homes', 'homes@VISIT', 'daily', 'business',
