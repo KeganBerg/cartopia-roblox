@@ -15,7 +15,7 @@ end
 local DayNight = req("DayNight")
 local ClockShift = req("ClockShift")
 local TownWeather = req("TownWeather")
--- Wet streaks ship switched off until they pass this check: switch them on here.
+-- (Whatever is switched off in the game is switched on for these views.)
 local Reflections = req("Reflections")
 Reflections.ON.heads = true
 Reflections.ON.streaks = true
