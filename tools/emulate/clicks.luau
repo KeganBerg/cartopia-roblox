@@ -3016,6 +3016,24 @@ do
 		pcall(function()
 			emu.require(client.HomeShowCar).dress = function() end
 		end)
+		-- DAILY_DAY=2026-12-26: the Daily Run of that day (its venue and loaner); DAILY_BEST=9.5:
+		-- today's run already raced (and paid) in that time.
+		if process.env.DAILY_DAY or process.env.DAILY_BEST then
+			local dm = emu.require(RS.Shared.Game.daily)
+			local orig = dm.dailyRun
+			if process.env.DAILY_DAY then
+				dm.dailyRun = function(day: string?)
+					return orig(day or process.env.DAILY_DAY)
+				end
+			end
+			if process.env.DAILY_BEST then
+				local run = dm.dailyRun()
+				towns:_with(1, function()
+					store.useGame.setState({ daily = { day = run.day, best = tonumber(process.env.DAILY_BEST), paid = true } })
+				end)
+				signalFor(townEvent, "OnClientEvent"):Fire(towns:snapshot(1))
+			end
+		end
 		-- MENU_LIST=a,b,c: which menus (default Deals, Star Pass, the garage).
 		local list = { "deals", "season", "cars" }
 		if process.env.MENU_LIST then
@@ -5267,7 +5285,8 @@ local function find(root, pred)
 end
 local function label(b)
 	local l = b:FindFirstChildWhichIsA("TextLabel", true)
-	return l and l.Text or ""
+	-- (A pop-up's button shows its words in capitals, Ui.caps, and keeps them as written in Words.)
+	return l and (l:GetAttribute("Words") or l.Text) or ""
 end
 -- Drives one Quick Race through the race screen's buttons, taking pictures at the frames listed
 -- (tag names them). Returns the frames it ran, the shifts made and the result card, if it came up.
@@ -8651,7 +8670,7 @@ do
 	end
 	local function textIn(r, text)
 		return find(r, function(d)
-			return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text == text
+			return (d:IsA("TextLabel") or d:IsA("TextButton")) and (d.Text == text or d:GetAttribute("Words") == text)
 		end)
 	end
 	-- Presses the button showing `text` (or holding a label that does).

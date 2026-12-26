@@ -216,6 +216,16 @@ return function(test)
 				if Desert.mesa(x, z, u, v) > 0.5 or Desert.dune(x, z, u, v) > 0.5 or (cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 8) or (gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 8) then
 					continue
 				end
+				-- (Nor a pad up on its rise, the church's.)
+				local lifted = false
+				for _, pad in Desert.PADS do
+					if pad.lift and (u - pad.u) ^ 2 + (v - pad.v) ^ 2 < (pad.r + pad.ease + 4) ^ 2 then
+						lifted = true
+					end
+				end
+				if lifted then
+					continue
+				end
 				local h = Desert.sample(x, z).h
 				local s = math.max(math.abs(Desert.sample(x + 4, z).h - h), math.abs(Desert.sample(x, z + 4).h - h)) / 4
 				n += 1

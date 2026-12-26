@@ -1217,7 +1217,10 @@ local function fittings(kit: Kit, info: any)
 		end
 		open.text = "OPEN"
 		open.tc = "#ffffff"
-		kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
+		-- (Its back, seen from inside the shop, says goodbye rather than showing a blank board.)
+		local back = kit:box("OpenBack", W / 2 - 5, 7.3, 0.85, 3.8, 1.6, 0.1, "#212121")
+		back.ry = math.pi
+		back.text, back.tc, back.font = "COME AGAIN!", "#ffcf6e", "LuckiestGuy"
 	end
 	-- A clock on the left wall, an extinguisher on the right one near the door.
 	kit:rod("Clock", -W / 2 + 0.55, 11.4, D / 2, 0.2, 1.8, "#fafafa")
@@ -2860,6 +2863,9 @@ end
 -- ---- Cactus Junction's own (shared/DesertTown: placed there, never picked at random) -----------
 
 local CANDY = { "#e53935", "#fdd835", "#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#f4f1ea" }
+-- (Goods' labels and logos: bold contrasting colours, never a blank white card, Studio 2026-12-26.)
+local LABEL = { "#212121", "#fdd835", "#c62828", "#0d47a1", "#fafafa", "#1b5e20" }
+local LOGO = { "#ff7043", "#fff176", "#4fc3f7", "#e040fb", "#ffffff", "#aed581" }
 
 -- Last Chance Gas's mini mart: a terracotta-and-cream tiled floor, red-banded walls, lit drinks
 -- coolers across the back under a COLD DRINKS sign, two snack gondolas with end displays and
@@ -2883,8 +2889,9 @@ end
 
 FIT.gasshop = function(kit)
 	local W, D = kit.W, kit.D
-	-- The floor: cream with terracotta tiles in a chequer.
-	local T = 3
+	-- The floor: cream with terracotta tiles in a chequer (bigger tiles in a wider shop, so the
+	-- count stays in bounds).
+	local T = math.max(3, W / 14)
 	local na, nb = math.floor((W - 1) / T), math.floor((D - 2) / T)
 	for i = 0, na - 1 do
 		for j = 0, nb - 1 do
@@ -2915,7 +2922,7 @@ FIT.gasshop = function(kit)
 				for k = 0, 1 do
 					local c = CANDY[(i + k * 3 + lvl) % #CANDY + 1]
 					kit:box("SixPack", a - w / 4 + k * w / 2, y, D - 2.3, w / 2 - 0.6, 1.1, 1.2, c, "SmoothPlastic")
-					kit:box("SixPackTop", a - w / 4 + k * w / 2, y + 1.1, D - 2.3, w / 2 - 0.8, 0.35, 0.9, "#fafafa", "SmoothPlastic")
+					kit:box("SixPackTop", a - w / 4 + k * w / 2, y + 1.1, D - 2.3, w / 2 - 0.8, 0.35, 0.9, "#d7c4a3", "Cardboard")
 				end
 			else
 				for k = 0, 3 do
@@ -2923,6 +2930,7 @@ FIT.gasshop = function(kit)
 					local c = CANDY[(i * 4 + k + lvl) % #CANDY + 1]
 					kit:pole("Bottle", ba, y, D - 2.2, 1.15, 0.5, c, "Glass")
 					kit:pole("BottleCap", ba, y + 1.15, D - 2.2, 0.22, 0.3, "#fafafa", "Metal")
+					kit:pole("BottleLabel", ba, y + 0.3, D - 2.2, 0.42, 0.54, LABEL[(i + k + lvl) % #LABEL + 1], "SmoothPlastic")
 				end
 			end
 		end
@@ -2953,10 +2961,16 @@ FIT.gasshop = function(kit)
 						local p = kit:box("SnackBag", a + s * 1.15, y + 0.15, b, 0.6, 1.25, 1.3, col, "SmoothPlastic")
 						p.ry = (k % 2) * 0.08
 						kit:box("SnackCrimp", a + s * 1.15, y + 1.4, b, 0.25, 0.12, 1.3, col, "SmoothPlastic")
-						kit:box("SnackLabel", face - s * 0.13, y + 0.5, b, 0.04, 0.55, 0.8, "#fff8e1", "SmoothPlastic")
+						kit:box("SnackLabel", face - s * 0.13, y + 0.45, b, 0.04, 0.55, 0.9, LABEL[(k + lvl + gi) % #LABEL + 1], "SmoothPlastic")
+						kit:rod("SnackLogo", face - s * 0.1, y + 1.05, b, 0.04, 0.5, LOGO[(k + gi) % #LOGO + 1], "SmoothPlastic")
 					else
-						kit:box("SnackBox", a + s * 1.15, y + 0.15, b, 0.7, 1.55, 1.2, col, "SmoothPlastic")
-						kit:box("SnackLabel", face - s * 0.08, y + 0.75, b, 0.04, 0.5, 0.9, "#fff8e1", "SmoothPlastic")
+						-- (Two slim boxes a slot, cereal-box shaped, each with its band and logo.)
+						for e, dbb in { -0.31, 0.31 } do
+							local c2 = if e == 1 then col else CANDY[(k + lvl * 3 + gi + 4) % #CANDY + 1]
+							kit:box("SnackBox", a + s * 1.15, y + 0.15, b + dbb, 0.7, 1.45, 0.52, c2, "SmoothPlastic")
+							kit:rod("SnackLogo", face - s * 0.07, y + 1.05, b + dbb, 0.04, 0.36, LOGO[(k + lvl + gi + e) % #LOGO + 1], "SmoothPlastic")
+							kit:box("SnackLabel", face - s * 0.08, y + 0.5, b + dbb, 0.04, 0.2, 0.44, LABEL[(k + gi + e) % #LABEL + 1], "SmoothPlastic")
+						end
 						kit:box("SnackBand", face - s * 0.08, y + 0.3, b, 0.04, 0.2, 1.2, "#3e2723", "SmoothPlastic")
 					end
 				end
@@ -2969,6 +2983,7 @@ FIT.gasshop = function(kit)
 			kit:box("EndShelf", a, 0.6 + lvl * 1.5, 7.6, 2.6, 0.15, 0.9, "#d7dde2", "Metal")
 			for k = 0, 2 do
 				kit:box("EndBox", a - 0.85 + k * 0.85, 0.75 + lvl * 1.5, 7.6, 0.7, 1.1, 0.6, CANDY[(k + lvl * 2 + gi * 3) % #CANDY + 1], "SmoothPlastic")
+				kit:box("EndBoxBand", a - 0.85 + k * 0.85, 0.95 + lvl * 1.5, 7.28, 0.72, 0.25, 0.04, LABEL[(k + lvl + gi) % #LABEL + 1], "SmoothPlastic")
 			end
 		end
 		if W >= 34 then
@@ -3079,6 +3094,113 @@ MORE.gasshop = function(kit)
 	for k = 0, 1 do
 		pendant(kit, -W / 6 + k * W / 3, 13, GAS_RED, 2)
 	end
+	-- A desert mural along the left wall's top: sky in bands down to a sunset, the sun, mesas and
+	-- saguaros against it, a postcard greeting over it all.
+	local L = -W / 2 + 0.41
+	-- (Past the wall clock, so the clock never hangs over it.)
+	local m0, m1 = D / 2 + 1.8, D - 3.4 -- (and short of the corner speaker)
+	local ml = m1 - m0
+	local function wallPiece(n: string, b: number, y0: number, w: number, h: number, c: string, m: string?, off: number?): Piece
+		local p = kit:box(n, L + (off or 0), y0, b, 0.08, h, w, c, m or "SmoothPlastic")
+		p.ry, p.w, p.d = -HALF_PI, w, 0.08
+		p.u = L + (off or 0)
+		return p
+	end
+	local SKY = { "#3b6fb6", "#6f8fcf", "#e98c6a", "#f6b25c", "#ffd98a" }
+	for k, c in SKY do
+		wallPiece("MuralSky", (m0 + m1) / 2, 14.9 - k * 0.9, ml, 0.9, c)
+	end
+	-- The sun low in the sky between the mesas, its glow round it.
+	wallPiece("MuralSunGlow", m0 + ml * 0.55, 11.0, 3.2, 2.2, "#ffd98a", nil, 0.025)
+	wallPiece("MuralSun", m0 + ml * 0.55, 11.3, 2.2, 1.6, "#fff1b8", "Neon", 0.03)
+	-- Three mesas, low and far off, each with a lit face, a shadowed face and its cap rock.
+	for k, mesa in { { 0.2, 3.4, 1.3 }, { 0.36, 1.8, 0.8 }, { 0.84, 3.8, 1.5 } } do
+		local mb = m0 + ml * mesa[1]
+		wallPiece("MuralMesa", mb, 10.6, mesa[2], mesa[3], if k == 2 then "#b4573a" else "#a3482c", nil, 0.04)
+		wallPiece("MuralMesaShade", mb + mesa[2] * 0.3, 10.6, mesa[2] * 0.4, mesa[3], "#7d3520", nil, 0.055)
+		wallPiece("MuralMesaTop", mb, 10.6 + mesa[3], mesa[2] + 0.5, 0.25, "#6e2c1a", nil, 0.07)
+	end
+	-- Saguaros in front, each with its arms up.
+	for k, f in { 0.08, 0.68, 0.97 } do
+		local cb, ch = m0 + ml * f, 2.2 + (k % 2) * 0.5
+		wallPiece("MuralCactus", cb, 10.3, 0.4, ch, "#2e5d34", nil, 0.085)
+		wallPiece("MuralCactusArm", cb + 0.42, 11.0, 0.3, 0.3, "#2e5d34", nil, 0.085)
+		wallPiece("MuralCactusArm", cb + 0.62, 11.0, 0.3, 0.8, "#2e5d34", nil, 0.085)
+		wallPiece("MuralCactusArm", cb - 0.42, 11.4, 0.3, 0.3, "#2e5d34", nil, 0.085)
+		wallPiece("MuralCactusArm", cb - 0.62, 11.4, 0.3, 0.7, "#2e5d34", nil, 0.085)
+	end
+	wallPiece("MuralGround", (m0 + m1) / 2, 10.25, ml, 0.35, "#c98f5a", nil, 0.02)
+	local hi = wallPiece("MuralGreeting", (m0 + m1) / 2, 13.3, ml - 1, 1.3, "#3b6fb6", nil, 0.07)
+	hi.text, hi.tc, hi.font = "GREETINGS FROM CACTUS JUNCTION", "#fff3c4", "LuckiestGuy"
+	-- Old tin signs down the right wall, each in a rim.
+	local R = W / 2 - 0.41
+	for k, t in { { "COLD POP", "#c62828", "#fff3c4" }, { "MOTOR OIL", "#1b5e20", "#fdd835" }, { "FRESH JERKY", "#4e342e", "#ffcc80" }, { "ICE", "#1565c0", "#ffffff" } } do
+		local b = 10 + (k - 1) * 4.6
+		do
+			local rim = kit:box("TinRim", R, 9.4, b, 0.08, 2.2, 3.6, "#9e9e9e", "Metal")
+			rim.ry, rim.w, rim.d, rim.u = HALF_PI, 3.6, 0.08, R
+			local sign = kit:box("TinSign", R - 0.12, 9.55, b, 0.06, 1.9, 3.3, t[2], "Metal")
+			sign.ry, sign.w, sign.d, sign.u = HALF_PI, 3.3, 0.06, R - 0.12
+			sign.text, sign.tc, sign.font = t[1], t[3], "LuckiestGuy"
+		end
+	end
+	-- The freezer dressed: a chrome rim round its top, the glass lid's frame, a cone on its face.
+	kit:box("FreezerRim", 0, 2.9, 15.48, 6.1, 0.15, 0.1, "#cfd8dc", "Metal")
+	kit:box("FreezerRim", 0, 2.9, 18.52, 6.1, 0.15, 0.1, "#cfd8dc", "Metal")
+	kit:box("FreezerLidFrame", 0, 3.15, 17, 0.15, 0.1, 2.7, "#b0bec5", "Metal")
+	kit:box("FreezerKick", 0, 0.08, 15.47, 6, 0.35, 0.06, "#455a64", "SmoothPlastic")
+	-- (A cone of waffle tiers narrowing down, a scoop on it with a drip, standing off the face.)
+	for _, cone in { { -2.1, "#f48fb1" }, { 2.1, "#a5d6a7" } } do
+		local ca = cone[1]
+		for t = 0, 2 do
+			kit:box("ConeDecal", ca, 0.7 + t * 0.32, 15.43, 0.24 + t * 0.2, 0.32, 0.05, if t % 2 == 0 then "#d9a066" else "#c68a4e", "SmoothPlastic")
+		end
+		local scoop = kit:ball("ConeScoop", ca, 1.95, 15.38, 0.85, cone[2], "SmoothPlastic")
+		scoop.d = 0.18
+		local drip = kit:ball("ConeDrip", ca + 0.2, 1.62, 15.37, 0.22, cone[2], "SmoothPlastic")
+		drip.h, drip.d = 0.34, 0.12
+	end
+	-- Price strips along the gondolas' shelf edges.
+	for _, a in { -W / 4 - 1, W / 4 + 1 } do
+		for _, s2 in { -1, 1 } do
+			for lvl = 0, 2 do
+				kit:box("ShelfStrip", a + s2 * 1.63, 0.5 + lvl * 1.8, 15, 0.05, 0.3, 12, if lvl == 1 then "#fdd835" else GAS_RED, "SmoothPlastic")
+			end
+		end
+	end
+	-- Water jugs by the door in a wire rack (the desert's best seller), where there's room clear of
+	-- the postcard spinner.
+	if W < 30 then
+		return
+	end
+	-- (Its wire frame: corner posts, a rail round each shelf, slats under the jugs.)
+	for _, ca in { -W / 2 + 1.85, -W / 2 + 4.95 } do
+		for _, cb in { 1.25, 3.15 } do
+			kit:pole("JugRackPost", ca, 0.08, cb, 3.9, 0.1, "#9e9e9e", "Metal")
+		end
+	end
+	for _, ry in { 0.2, 1.9, 3.85 } do
+		kit:box("JugRackRail", -W / 2 + 3.4, ry, 1.25, 3.2, 0.08, 0.08, "#b0bec5", "Metal")
+		kit:box("JugRackRail", -W / 2 + 3.4, ry, 3.15, 3.2, 0.08, 0.08, "#b0bec5", "Metal")
+	end
+	for _, sy in { 0.2, 1.9 } do
+		for k = 0, 6 do
+			kit:box("JugRackSlat", -W / 2 + 1.9 + k * 0.5, sy, 2.2, 0.06, 0.06, 1.9, "#9e9e9e", "Metal")
+		end
+	end
+	-- Six jugs on the bottom shelf, three on the top.
+	for k = 0, 8 do
+		local top = k >= 6
+		local ja = -W / 2 + 2.4 + (k % 3) * 1
+		local jb = if top then 2.2 else 1.75 + math.floor(k / 3) * 0.9
+		local jy = if top then 1.96 else 0.26
+		kit:pole("WaterJug", ja, jy, jb, 1.3, 0.8, "#90caf9", "Glass").t = 0.25
+		kit:pole("JugCap", ja, jy + 1.3, jb, 0.22, 0.32, "#1565c0", "SmoothPlastic")
+		kit:pole("JugLabel", ja, jy + 0.45, jb, 0.35, 0.82, "#e3f2fd", "SmoothPlastic")
+	end
+	-- (Its sign on top of the rack, lettered both ways: toward the door and into the shop.)
+	gasSign(kit, "JugSign", -W / 2 + 3.4, 3.95, 2.05, 3.2, 1.1, "#1565c0", "WATER", "#ffffff")
+	gasSign(kit, "JugSign", -W / 2 + 3.4, 3.95, 2.35, 3.2, 1.1, "#1565c0", "WATER", "#ffffff").ry = math.pi
 end
 
 local DINER = { red = "#c62828", cream = "#fff3e0", chrome = "#cfd8dc", teal = "#26a69a" }
@@ -3121,7 +3243,20 @@ FIT.diner = function(kit)
 	end
 	kit:ball("PieDome", cl / 2 - 2, 4.1, D - 8, 2.2, "#e3f2fd", "Glass").t = 0.6
 	-- The kitchen pass in the back wall: a steel shelf, an order wheel, a bell.
-	kit:box("PassWall", 0, 4.6, D - 0.6, 10, 3, 0.4, "#9e9e9e", "Metal")
+	kit:box("PassWall", 0, 4.6, D - 0.6, 10, 3, 0.4, "#c3c9ce", "DiamondPlate")
+	for _, e in { -1, 1 } do
+		kit:box("PassFrame", e * 5.1, 4.4, D - 0.75, 0.3, 3.4, 0.5, DINER.red, "SmoothPlastic")
+		-- Heat lamps over the pass, glowing orange.
+		kit:pole("HeatLampCord", e * 2.6, 7.6, D - 1.3, 2.2, 0.1, "#212121", "Rubber")
+		kit:pole("HeatLamp", e * 2.6, 7.1, D - 1.3, 0.6, 1.2, "#b0b6bc", "Metal")
+		kit:pole("HeatGlow", e * 2.6, 7.0, D - 1.3, 0.1, 0.9, "#ff8a3d", "Neon")
+		-- An order up on the shelf: a burger and fries on a plate.
+		kit:pole("PassPlate", e * 2.6, 4.65, D - 1.2, 0.08, 1.3, "#fafafa", "SmoothPlastic")
+		kit:pole("BurgerBun", e * 2.6 - 0.2, 4.73, D - 1.2, 0.2, 0.7, "#d9a066", "SmoothPlastic")
+		kit:pole("BurgerPatty", e * 2.6 - 0.2, 4.93, D - 1.2, 0.14, 0.72, "#5d3a1a", "SmoothPlastic")
+		kit:ball("BurgerTop", e * 2.6 - 0.2, 5.12, D - 1.2, 0.68, "#e0a85a", "SmoothPlastic")
+		kit:box("Fries", e * 2.6 + 0.35, 4.73, D - 1.2, 0.4, 0.45, 0.3, "#ffca28", "SmoothPlastic")
+	end
 	kit:box("PassShelf", 0, 4.45, D - 1.2, 10, 0.2, 1.2, DINER.chrome, "Metal")
 	kit:box("PassDark", 0, 4.8, D - 0.38, 9.6, 2.6, 0.06, "#263238", "SmoothPlastic")
 	kit:rod("OrderWheel", -3, 7.3, D - 1.2, 3, 0.2, DINER.chrome, "Metal")
@@ -3129,7 +3264,7 @@ FIT.diner = function(kit)
 		kit:box("OrderSlip", -4.2 + k * 0.8, 6.6, D - 1.25, 0.6, 1, 0.04, "#fff8e1", "SmoothPlastic")
 	end
 	kit:ball("Bell", 3, 4.95, D - 1.4, 0.6, "#c9a227", "Metal")
-	board(kit, 0, 9.6, math.min(W - 10, 16), 2.2, DINER.red, "PIE   COFFEE   CHILI")
+	board(kit, 0, 9.6, math.min(W - 8, 20), 2.2, DINER.red, "PIE  COFFEE  CHILI")
 	-- Booths down both sides by the glass.
 	for _, side in { -1, 1 } do
 		for k = 0, 1 do
@@ -3142,6 +3277,12 @@ FIT.diner = function(kit)
 				kit:box("BoothSeat", a, 0, b + s * 2.6, 4.4, 1.8, 1.8, DINER.red, "Leather", true)
 				kit:box("BoothBack", a, 1.8, b + s * 3.3, 4.4, 2.8, 0.5, DINER.red, "Leather")
 				kit:box("BoothPiping", a, 4.55, b + s * 3.3, 4.5, 0.15, 0.6, DINER.cream, "Leather")
+				-- (Tufted channels down its back, piping along the seat's front edge.)
+				for t = -1, 1 do
+					kit:box("BoothChannel", a + t * 1.45, 2.1, b + s * 3.03, 0.12, 2.3, 0.06, "#8e1b1b", "Leather")
+				end
+				kit:box("SeatPiping", a, 1.62, b + s * 1.68, 4.5, 0.14, 0.12, DINER.cream, "Leather")
+				kit:box("SeatKick", a, 0.08, b + s * 1.68, 4.4, 0.4, 0.06, DINER.chrome, "Metal")
 				kit:spot(a, b + s * 2.6, 0, -s, 1.9)
 			end
 			kit:box("Napkins", a - 0.8, 2.75, b, 0.6, 0.7, 0.4, DINER.chrome, "Metal")
@@ -3162,6 +3303,16 @@ MORE.diner = function(kit)
 	end
 	kit:rod("NeonClock", W / 2 - 6, 12, D - 0.7, 0.2, 2.4, "#fafafa", "SmoothPlastic").ry = HALF_PI
 	kit:rod("ClockRing", W / 2 - 6, 12, D - 0.62, 0.1, 2.8, "#ff4081", "Neon").ry = HALF_PI
+	-- (Its face: twelve ticks and two hands, not a blank disc.)
+	for t = 0, 11 do
+		local ang = t * math.pi / 6
+		local tick = kit:box("ClockTick", W / 2 - 6 + math.sin(ang) * 0.95, 12 + math.cos(ang) * 0.95 - (if t % 3 == 0 then 0.18 else 0.1), D - 0.82, 0.12, if t % 3 == 0 then 0.36 else 0.2, 0.04, "#212121", "SmoothPlastic")
+		tick.rz = -ang
+	end
+	local hour = kit:box("ClockHand", W / 2 - 6 + 0.2, 12 - 0.05, D - 0.84, 0.14, 0.6, 0.04, "#212121", "SmoothPlastic")
+	hour.rz = -2.1
+	local minute = kit:box("ClockHand", W / 2 - 6, 12 - 0.02, D - 0.85, 0.1, 0.9, 0.04, "#212121", "SmoothPlastic")
+	minute.u, minute.y, minute.rz = W / 2 - 6 - 0.05, 12 + 0.45, 0.2
 	kit:pole("CoatStand", W / 2 - 2, 0, D - 3, 6, 0.3, "#3e2723", "Wood")
 	kit:ball("Hat", W / 2 - 2, 6.1, D - 3, 1.2, "#6d4c41", "Fabric")
 	for k = 0, 2 do
@@ -3191,6 +3342,92 @@ MORE.diner = function(kit)
 		disc.ry = 0
 		kit:rod("RecordLabel", W / 2 - 0.6, 7.7, b, 0.06, 0.8, CANDY[k * 2 + 1], "SmoothPlastic")
 	end
+	-- The Western touches: longhorns mounted over the menu board, a wagon wheel up on each side
+	-- wall, cowboy hats on pegs by the door, a lasso coiled on a hook.
+	-- (Up on a plaque between the pendant lamps, clear of their shades.)
+	local sa = 4
+	local up = 0.6
+	kit:box("HornMount", sa, 11.9 + up, D - 0.55, 2.2, 2.2, 0.25, "#6d4c41", "Wood")
+	kit:box("HornMountEdge", sa, 11.75 + up, D - 0.5, 2.5, 2.5, 0.12, "#4e342e", "Wood")
+	-- A steer skull: its broad brow, the long face narrowing to the muzzle, dark eye sockets and
+	-- nostrils, a crack down the forehead.
+	local BONE, DARK = "#efe6d2", "#3e2f24"
+	local sb = D - 0.85
+	kit:box("SkullBrow", sa, 13.0 + up, sb, 1.5, 0.75, 0.5, BONE, "SmoothPlastic")
+	kit:box("SkullPoll", sa, 13.7 + up, sb + 0.05, 1.0, 0.25, 0.4, "#e9dfc7", "SmoothPlastic")
+	kit:box("SkullFace", sa, 12.25 + up, sb, 0.95, 0.8, 0.45, BONE, "SmoothPlastic")
+	kit:box("SkullMuzzle", sa, 11.7 + up, sb - 0.02, 0.75, 0.6, 0.45, "#e6dcc4", "SmoothPlastic")
+	kit:box("SkullCrack", sa + 0.1, 12.9 + up, sb - 0.26, 0.05, 0.6, 0.04, "#b9ab8c", "SmoothPlastic")
+	for _, e in { -1, 1 } do
+		local eye = kit:ball("SkullEye", sa + e * 0.42, 13.18 + up, sb - 0.22, 0.4, DARK, "SmoothPlastic")
+		eye.d = 0.12
+		local nose = kit:ball("SkullNostril", sa + e * 0.17, 11.85 + up, sb - 0.24, 0.18, DARK, "SmoothPlastic")
+		nose.h, nose.d = 0.26, 0.08
+		kit:box("SkullCheek", sa + e * 0.52, 12.4 + up, sb + 0.02, 0.2, 0.55, 0.38, "#e2d7bd", "SmoothPlastic")
+		-- Each horn sweeping out level, then curving up to a dark tip.
+		local pts = { { 0.7, 13.55 }, { 1.7, 13.6 }, { 2.4, 13.9 }, { 2.8, 14.45 } }
+		for i = 1, #pts - 1 do
+			local p0, p1 = pts[i], pts[i + 1]
+			local dx, dy = p1[1] - p0[1], p1[2] - p0[2]
+			local len = math.sqrt(dx * dx + dy * dy)
+			local horn = kit:rod(if i == #pts - 1 then "HornTip" else "Horn", sa + e * (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2 + up, sb - 0.05, len + 0.1, 0.34 - i * 0.07, if i == #pts - 1 then "#5d4a3a" else "#e8dcc0", "SmoothPlastic")
+			horn.rz = e * math.atan2(dy, dx)
+		end
+	end
+	-- A wagon wheel up on each side wall: an open wooden rim with its iron tyre, a hub and eight
+	-- spokes, the wall showing between them.
+	for _, e in { -1, 1 } do
+		local wa, wy, wb = e * (W / 2 - 0.55), 11.6, D / 2 + 4
+		local N, R = 14, 1.42
+		for i = 0, N - 1 do
+			local th = i / N * 2 * math.pi
+			local seg = kit:box("WheelRim", wa, 0, wb + R * math.cos(th), 0.22, 0.3, 2 * math.pi * R / N * 1.08, "#6d4c41", "Wood")
+			seg.y = wy + R * math.sin(th)
+			seg.rx = math.pi / 2 - th
+			local tyre = kit:box("WheelTyre", wa, 0, wb + (R + 0.2) * math.cos(th), 0.24, 0.1, 2 * math.pi * (R + 0.2) / N * 1.08, "#3a3a3a", "Metal")
+			tyre.y = wy + (R + 0.2) * math.sin(th)
+			tyre.rx = math.pi / 2 - th
+		end
+		for sp = 0, 3 do
+			local spoke = kit:box("WheelSpoke", wa, 0, wb, 0.12, 2 * R, 0.16, "#8d6e63", "Wood")
+			spoke.y = wy
+			spoke.rx = sp * math.pi / 4
+		end
+		kit:rod("WheelHub", wa - e * 0.06, wy, wb, 0.36, 0.7, "#4e342e", "Wood")
+		kit:rod("WheelHubCap", wa - e * 0.2, wy, wb, 0.1, 0.4, "#3a3a3a", "Metal")
+	end
+	-- Cowboy hats on a peg rail by the door: a curled brim, a pinched crown with its dent, a band.
+	kit:box("HatRail", W / 2 - 0.5, 7.2, 3.4, 0.16, 0.45, 5.2, "#4e342e", "Wood")
+	for k = 0, 2 do
+		kit:box("HatPeg", W / 2 - 0.75, 7.35, 1.4 + k * 2, 0.4, 0.14, 0.14, "#2b1d14", "Wood")
+	end
+	for k = 0, 1 do
+		local ha, hb, hy = W / 2 - 1.1, 1.4 + k * 2, 7.5
+		local c = if k == 0 then "#8d5a34" else "#3e2723"
+		kit:pole("CowboyHatBrim", ha, hy, hb, 0.08, 1.4, c, "Fabric")
+		for _, e in { -1, 1 } do
+			local curl = kit:box("CowboyHatCurl", ha, 0, hb + e * 0.78, 1.1, 0.08, 0.4, c, "Fabric")
+			curl.y = hy + 0.16
+			curl.rx = -e * 0.6
+		end
+		local crown = kit:ball("CowboyHatCrown", ha, hy + 0.42, hb, 0.8, c, "Fabric")
+		crown.h, crown.d = 0.75, 0.9
+		kit:pole("CowboyHatBand", ha, hy + 0.1, hb, 0.14, 0.84, if k == 0 then "#3e2723" else "#a1887f", "Fabric")
+	end
+	-- A lasso hung on a hook: three loops of rope coiled on the wall and its end hanging down.
+	local la, ly, lb = -W / 2 + 0.55, 9.2, D - 3.2
+	kit:box("LassoHook", la + 0.1, ly + 0.95, lb, 0.35, 0.12, 0.12, "#3a3a3a", "Metal")
+	for ring = 0, 2 do
+		local R, N = 0.85 - ring * 0.07, 12
+		for i = 0, N - 1 do
+			local th = i / N * 2 * math.pi
+			local seg = kit:box("Lasso", la + ring * 0.07, 0, lb + R * math.cos(th) + ring * 0.05, 0.12, 0.12, 2 * math.pi * R / N * 1.15, "#c9a46a", "Fabric")
+			seg.y = ly + R * math.sin(th) - ring * 0.05
+			seg.rx = math.pi / 2 - th
+		end
+	end
+	local tail = kit:box("LassoEnd", la + 0.05, ly - 1.6, lb + 0.5, 0.12, 1.1, 0.12, "#c9a46a", "Fabric")
+	tail.rx = 0.15
 	local chalk = kit:box("PieBoard", W / 2 - 0.45, 0.08 + 5.6, D - 7, 0.15, 2.6, 3.4, "#263238", "Slate")
 	chalk.ry, chalk.w, chalk.d = HALF_PI, 3.4, 0.15
 	chalk.u = W / 2 - 0.45
@@ -3239,7 +3476,12 @@ FIT.general = function(kit)
 			kit:box("PickHead", a, 9.2, D - 0.8, 1.9, 0.4, 0.3, "#616161", "Metal")
 		end
 	end
-	kit:rod("GoldPan", 4, 7.6, D - 0.75, 0.25, 2.4, "#9e9e9e", "Metal").ry = HALF_PI
+	kit:rod("GoldPan", 4, 7.6, D - 0.75, 0.25, 2.4, "#6f6a62", "Metal").ry = HALF_PI
+	kit:rod("GoldPanRim", 4, 7.6, D - 0.9, 0.08, 2.6, "#4e4a44", "Metal").ry = HALF_PI
+	kit:rod("GoldPanRiffle", 4, 7.6, D - 0.92, 0.05, 1.5, "#857f76", "Metal").ry = HALF_PI
+	for k = 0, 2 do
+		kit:ball("PanNugget", 4 - 0.4 + k * 0.4, 7.35 + (k % 2) * 0.3, D - 0.98, 0.25, "#f2c94c", "Metal")
+	end
 	board(kit, 0, 10.8, math.min(W - 10, 14), 2.2, "#2f5d34", "SUPPLIES   CANDY   TOOLS")
 end
 
@@ -3251,7 +3493,13 @@ MORE.general = function(kit)
 		kit:pole("BarrelHoop", -3 + k * 3.2, 0.7, 12, 0.25, 2.5, "#424242", "Metal")
 		kit:pole("BarrelHoop", -3 + k * 3.2, 2.7, 12, 0.25, 2.5, "#424242", "Metal")
 	end
-	kit:pole("Apples", -3, 3.48, 12, 0.5, 2, "#c62828", "SmoothPlastic")
+	-- (A heap of apples on the first, not a flat red lid.)
+	kit:pole("BarrelHead", -3, 3.48, 12, 0.12, 2.2, "#8a6a48", "WoodPlanks")
+	for k = 0, 6 do
+		local ang = k * 0.9
+		local r = if k == 0 then 0 else 0.6
+		kit:ball("Apple", -3 + math.cos(ang) * r, 3.85 + (if k == 0 then 0.35 else 0), 12 + math.sin(ang) * r, 0.62, if k % 3 == 1 then "#7cb342" else "#c62828", "SmoothPlastic")
+	end
 	for k = 0, 2 do
 		local p = kit:box("FlourSack", 3 + (k % 2) * 1.2, 0.08 + math.floor(k / 2) * 1.2, 16, 1.6, 1.4, 1.1, "#efe6d2", "Fabric")
 		p.ry = k * 0.2

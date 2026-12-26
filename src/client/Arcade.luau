@@ -224,7 +224,8 @@ function Arcade.open(ctx: any, arg: any?): Instance
 	local draw: () -> ()
 
 	local function bodyWidth(): number
-		local w = body.AbsoluteSize.X
+		-- (In UI units: AbsoluteSize is screen pixels, smaller under a laptop's HUD UIScale.)
+		local w = body.AbsoluteSize.X / Ui.scaleOf(body)
 		if w > 10 then
 			return w
 		end

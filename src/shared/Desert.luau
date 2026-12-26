@@ -200,7 +200,7 @@ Desert.PADS = {
 	dial = { u = 150, v = 11352, r = 44, ease = 40 },
 	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
 	gulch = { u = 720, v = 10560, r = 120, ease = 50 },
-	church = { u = 640, v = 10440, r = 26, ease = 30 },
+	church = { u = 640, v = 10440, r = 26, ease = 48, lift = 7 }, -- (up on a rise behind the town)
 	mine = { u = 1405, v = 11388, r = 30, ease = 25 },
 }
 -- The Bonewhite Salt Flats east of town (-u): a dead-flat white pan, a stud under the floor.
@@ -345,6 +345,16 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 			floor = lerp(Desert.PAD_Y, floor, smooth(pad.r, pad.r + pad.ease, math.sqrt(du * du + dv * dv)))
 		end
 	end
+	-- (A pad on a rise: lifted, its slopes easing down into the ground round it.)
+	for _, pad in Desert.PADS do
+		if pad.lift then
+			local du, dv = u - pad.u, v - pad.v
+			local dd = math.sqrt(du * du + dv * dv)
+			if dd < pad.r + pad.ease then
+				floor += pad.lift * smooth(pad.r + pad.ease, pad.r, dd)
+			end
+		end
+	end
 	local cd, cdepth = Desert.canyon(u, v)
 	if cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 4 then
 		local k = smooth(Desert.CANYON_FLOOR + Desert.CANYON_WALL, Desert.CANYON_FLOOR, cd)
@@ -401,7 +411,59 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 		local R = Landscape.REACH
 		h = lerp(Landscape.sample(math.min(x, R), math.min(z, R)).h, h, smooth(0, 200, p))
 	end
+	-- The Lucky Strike Mine's tunnel, cut into its hill behind the portal (shared/DesertSites).
+	local cut = Desert.mineCut()
+	if cut then
+		local du, dv = u - cut[1], v - cut[2]
+		local along_, side = du * cut[3] + dv * cut[4], -du * cut[4] + dv * cut[3]
+		if along_ > -2 and along_ < Desert.MINE_TUNNEL and math.abs(side) < 6.4 then
+			h = math.min(h, Desert.PAD_Y)
+		end
+	end
 	return { h = h, road = d, lake = 9, yard = nil }
+end
+
+-- Whether (x, z) is on Gulch City's old dirt street (the road through the ghost town's pad, its
+-- ends ragged where the asphalt starts).
+function Desert.dirtStreet(x: number, z: number): boolean
+	local P = Desert.PADS.gulch
+	local u, v = Desert.frame(x, z)
+	local du, dv = u - P.u, v - P.v
+	local r = P.r + 14 + 16 * (fbm(x / 30, z / 30, 529, 2) - 0.5)
+	return du * du + dv * dv < r * r
+end
+
+-- The mine's portal: walking from its yard toward its hill, where the ground starts to climb ({ u,
+-- v, du, dv }: the hill's face, the way in). Found once, the first time it's asked for.
+Desert.MINE_TUNNEL = 18 -- how far the tunnel's cut runs in past the portal
+local mineCutAt: { number }? = nil
+local findingCut = false
+function Desert.mineCut(): { number }?
+	if mineCutAt or findingCut then
+		return mineCutAt
+	end
+	findingCut = true
+	local P = Desert.PADS.mine
+	local hill
+	for _, m in Desert.MESAS do
+		if m.name == "mine" then
+			hill = m
+		end
+	end
+	local du, dv = hill.u - P.u, hill.v - P.v
+	local l = math.sqrt(du * du + dv * dv)
+	du, dv = du / l, dv / l
+	local d = 0
+	while d < 200 do
+		local x, z = Desert.toWorld(P.u + du * d, P.v + dv * d)
+		if Desert.sample(x, z).h > Desert.PAD_Y + 2.5 then
+			break
+		end
+		d += 1
+	end
+	mineCutAt = { P.u + du * d, P.v + dv * d, du, dv }
+	findingCut = false
+	return mineCutAt
 end
 
 -- What the ground's top at (x, z) is made of (s from Desert.sample, slope rise over run): the roads'
@@ -410,6 +472,11 @@ function Desert.material(x: number, z: number, s: { h: number, road: number }, s
 	-- (Down in the gorge under the bridge: its own rock and sand, not the road's.)
 	if s.h < Desert.FLOOR_Y - 4 and s.road < Landscape.SHOULDER then
 		return if slope > 0.4 then Landscape.redRock(x, s.h, z, slope) else "Sand"
+	end
+	-- (Through Gulch City the road is the ghost town's old dirt street: packed ochre dirt, no
+	-- asphalt or paint, Studio 2026-12-26.)
+	if s.road < Landscape.SHOULDER + 2 and Desert.dirtStreet(x, z) then
+		return "Limestone"
 	end
 	if s.road < Landscape.ROAD_HALF then
 		return "Asphalt"
