@@ -225,7 +225,7 @@ function Popup.callahan(ctx: any, first: boolean?)
 	Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0, 66), Size = UDim2.fromOffset(34, 40), ZIndex = 48, Parent = numBox }, ">", "navy", function()
 		stepNum(1)
 	end, 20)
-	local kindBox = Ui.new("Frame", { Position = UDim2.fromOffset(186, pickY), Size = UDim2.new(1, -210, 0, 110), BackgroundColor3 = Color3.fromHex("#000000"), BackgroundTransparency = 0.55, ZIndex = 46, Parent = face }, { Ui.corner(16) })
+	local kindBox = Ui.new("Frame", { Position = UDim2.fromOffset(186, pickY), Size = UDim2.new(1, -210, 0, 110), BackgroundColor3 = Color3.fromHex("#000000"), BackgroundTransparency = 0.55, ClipsDescendants = true, ZIndex = 46, Parent = face }, { Ui.corner(16) })
 	local kindL = Ui.text({ Text = string.upper(Rules.KIND_NAMES[kind] or kind), TextSize = 16, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 20), TextColor3 = AMBER, Stroke = 1.2, ZIndex = 47, Parent = kindBox })
 	local picBox = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.new(1, -96, 0, 78), BackgroundTransparency = 1, ZIndex = 47, Parent = kindBox })
 	local function drawKind()
@@ -236,7 +236,6 @@ function Popup.callahan(ctx: any, first: boolean?)
 		-- its front corner; the drawn side view if it can't be built.
 		local ok = pcall(function()
 			local DerbyCars = require(script.Parent.Parent.DerbyCars) :: any
-			local Thumb = require(script.Parent.Parent.Thumb) :: any
 			local vp = Instance.new("ViewportFrame")
 			vp.Name = "KindPicture"
 			vp.Size = UDim2.fromScale(1, 1)
@@ -244,13 +243,14 @@ function Popup.callahan(ctx: any, first: boolean?)
 			vp.Ambient = Color3.fromHex("#b8b8b8")
 			vp.LightColor = Color3.new(1, 1, 1)
 			vp.LightDirection = Vector3.new(-0.5, -1, -0.4)
-			vp.ZIndex = 48
-			vp.Parent = picBox
+			vp.ZIndex = 47
 			local car = DerbyCars.build({ id = "pick", kind = kind, color = paint(), number = number, driver = "#263238" }, CFrame.new(), vp)
 			local cam = Instance.new("Camera")
 			cam.Parent = vp
 			vp.CurrentCamera = cam
-			Thumb.pose(vp, car.model, { yaw = 38, pitch = 14, aspect = 1.7, fill = 0.96, middle = true })
+			-- (On its own floor, never hanging in the air: client/CarStand.)
+			local CarStand = require(script.Parent.Parent.CarStand) :: any
+			CarStand.put(vp, picBox, { aspect = 1.7, fill = 0.74, left = true, slot = true })
 		end)
 		if not ok then
 			for _, ch in picBox:GetChildren() do

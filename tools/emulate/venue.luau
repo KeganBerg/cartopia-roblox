@@ -5,7 +5,7 @@
 --   VENUE=beach [DRESS=0] [PHONE=1] [DIST=quarter|half|mile] lune run tools/emulate/venue.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/venue-<venue>-<shot>.json out.png build/venue-<venue>-<shot>-cam.json
 --
--- Shots: line (cars on the line), mid (half way), end (at the finish), side (from the crowd).
+-- Shots: card (an empty strip, the Race menu's picture), line (cars on the line), mid (half way), end (at the finish), side (from the crowd).
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
@@ -48,6 +48,36 @@ dress.Parent = game.Workspace
 if process.env.DRESS ~= "0" then
 	local VenueDress = emu.require(Client.VenueDress)
 	VenueDress.build(dress, CFrame.new(0, 0, 0), venue, len, far)
+	-- Main Street's shops, as the race adds them (client/DragStrip), from the server's library.
+	if venue == "main" then
+		local library = Instance.new("Folder")
+		library.Name = "ModelLibrary"
+		local buildings = Instance.new("Folder")
+		buildings.Name = "Buildings"
+		buildings.Parent = library
+		library.Parent = RS
+		for _, def in emu.require(RS.Shared.Game.data).BUILDINGS do
+			local name = Builder.buildingName(def.id, 1)
+			local m = name and Builder.build(name)
+			if m then
+				m.Name = def.id
+				m.Parent = buildings
+			end
+		end
+		local remotes = RS:FindFirstChild("Cartopia") or Instance.new("Folder")
+		remotes.Name = "Cartopia"
+		remotes.Parent = RS
+		for class, names in { RemoteFunction = { "Act", "Crate", "Duel", "Kart", "Race", "Social", "WebLink", "Meshes" }, RemoteEvent = { "Raceway", "HubEvent", "Trial", "Town", "LevelPicture" } } do
+			for _, n in names do
+				if not remotes:FindFirstChild(n) then
+					local r = Instance.new(class)
+					r.Name = n
+					r.Parent = remotes
+				end
+			end
+		end
+		emu.require(Client.DragStrip).mainStreet(dress, -90, Vector3.new(0, 0, 0))
+	end
 	-- STEP=1: a second of the race with both cars halfway down (movers moved, fans there jumping).
 	if process.env.STEP then
 		VenueDress.start()
@@ -102,4 +132,9 @@ chase("line", 0)
 chase("mid", len * 0.5)
 chase("end", len - 30)
 shot("side", Vector3.new(-40, 9, 40), Vector3.new(0, 4, 120), 30)
+-- Up the strip from the start line, for the Race menu's card (tools/auratex/places.mjs).
+do
+	local from = Vector3.new(-2, 9, 34)
+	shot("card", from, Vector3.new(1, 11, 140), -400)
+end
 print("venue shots written")

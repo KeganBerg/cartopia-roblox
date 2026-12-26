@@ -254,7 +254,7 @@ Bunker.CAR_AT = { u = Bunker.SILO.u, v = Bunker.SILO.v, y = Bunker.SILO.floor }
 Bunker.CMD_CODE = { 1, 9, 6, 2 }
 Bunker.NOTES = {
 	{ room = "radio", who = "Sgt. Abernathy", nth = "FIRST", u = -27, v = 79, y = Bunker.Y2 + 3.2, face = "u+" },
-	{ room = "mess", who = "Cpl. Duda", nth = "SECOND", u = 11.4, v = 80, y = Bunker.Y2 + 4.2, face = "u-" },
+	{ room = "mess", who = "Cpl. Duda", nth = "SECOND", u = 10.67, v = 81.8, y = Bunker.Y2 + 4.6, face = "u-" },
 	{ room = "maps", who = "Lt. Marsh", nth = "THIRD", u = -12, v = 40.54, y = Bunker.Y2 + 5, face = "v+" },
 	{ room = "wash", who = "Pvt. Okafor", nth = "FOURTH", u = 3, v = 44.6, y = Bunker.Y2 + 5.2, face = "v+" },
 }
@@ -1014,8 +1014,9 @@ local function furnish(add: any)
 	-- The ladder room: the ladder up into its shaft (a dark square in the ceiling), a sign.
 	ladder(add, Bunker.DOWN.u, -4.8, Y1, Y1 + H + 4, "u")
 	add("ShaftDark", "Block", 0, Y1 + H - 0.03, -4.4, 3, 0.04, 3, "#050607", { tier = "near" })
-	sign(add, 0, Y1 + 6.6, 5.45, 7, 1.4, "v-", "CIVIL DEFENCE STATION 9", "#e8e2c6", "#9b2f22")
-	sign(add, -5.45, Y1 + 5.4, 0, 3.6, 1.6, "u+", "LEVEL 1", "#e8e2c6", "#1b1b1b")
+	-- (Over the doorway's head, not across the way through.)
+	sign(add, 0, Y1 + 9.2, 5.45, 7, 1.1, "v-", "CIVIL DEFENCE STATION 9", "#e8e2c6", "#9b2f22")
+	sign(add, -5.45, Y1 + 5.4, 2.9, 3.6, 1.6, "u+", "LEVEL 1", "#e8e2c6", "#1b1b1b")
 	add("Extinguisher", "Cylinder", 5.3, Y1 + 1.4, 3, 2.2, 0.8, 0.8, "#c0392b", { m = "Metal", rz = HALF_PI })
 	add("Hooks", "Block", -5.38, Y1 + 5.8, -2.5, 0.2, 0.3, 3, STEEL, { m = "Metal" })
 	for k = 0, 2 do
@@ -1032,8 +1033,8 @@ local function furnish(add: any)
 	add("Drain", "Cylinder", 0, Y1 + 0.03, 18, 0.06, 2, 2, "#2a2d30", { m = "DiamondPlate", rz = HALF_PI, tier = "fine" })
 	sign(add, 3.45, Y1 + 6, 18, 3.4, 1.2, "u-", "DECONTAMINATION", YELLOW, "#1b1b1b")
 	sign(add, -3.45, Y1 + 6, 36, 3.4, 1.6, "u+", "GENERATOR\nAHEAD", "#e8e2c6", "#1b1b1b")
-	sign(add, -3.45, Y1 + 6, 25, 2.6, 0.9, "u+", "STORES", "#e8e2c6", "#1b1b1b")
-	sign(add, 3.45, Y1 + 6, 25, 2.6, 0.9, "u-", "QUARTERS", "#e8e2c6", "#1b1b1b")
+	sign(add, -3.45, Y1 + 6, 25.8, 2.6, 0.9, "u+", "STORES", "#e8e2c6", "#1b1b1b")
+	sign(add, 3.45, Y1 + 6, 25.8, 2.6, 0.9, "u-", "QUARTERS", "#e8e2c6", "#1b1b1b")
 	add("Poster", "Block", 3.45, Y1 + 5.4, 38, 2.2, 3.2, 0.05, "#e9d9a8", { ry = FACE["u-"], text = "DUCK\nAND\nCOVER", tc = "#9b2f22", ts = "none", font = "Oswald", pad = 0.2 })
 	add("Bench", "Block", -3, Y1 + 1, 30, 1.4, 0.3, 5, WOOD, { m = "Wood", solid = true })
 	-- The stores: racks of tins, sacks, the first fuel can tucked at the end of a rack.
@@ -1117,7 +1118,7 @@ local function furnish(add: any)
 	sign(add, 23.45, Y1 + 5.4, 63, 3.4, 1.4, "u-", "LEVEL 2 ↓", "#e8e2c6", "#1b1b1b")
 
 	-- ---- Level 2 ----
-	sign(add, 14.6, Y2 + 5.6, 57, 3.6, 1.4, "v+", "LEVEL 2", "#e8e2c6", "#1b1b1b")
+	sign(add, 16.8, Y2 + 5.6, 56.55, 3.6, 1.4, "v+", "LEVEL 2", "#e8e2c6", "#1b1b1b")
 	-- The radio room: tall cabinets of sets along the walls, a desk with the microphone.
 	for k = 0, 5 do
 		local cu = -28.4 + k * 3.4
@@ -1278,7 +1279,7 @@ local function furnish(add: any)
 		add("KeyPlate", "Cylinder", kk.u, Y3 + 3.34, kk.v - 0.9, 0.08, 1.2, 1.2, "#2a2d30", { m = "Metal", rz = HALF_PI })
 		add("Key", "Block", kk.u, Y3 + 3.6, kk.v - 0.9, 0.2, 0.6, 0.5, "#c9a227", { m = "Metal", tag = `key:{k}` })
 		add("KeyLed", "Ball", kk.u + 1.1, Y3 + 3.45, kk.v - 0.6, 0.35, 0.35, 0.35, "#5a1010", { m = "SmoothPlastic", tag = `keyled:{k}` })
-		sign(add, kk.u, Y3 + 3.32, kk.v - 2.21, 3, 0.5, "v+", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
+		sign(add, kk.u, Y3 + 3.72, kk.v - 2.05, 3, 0.8, "v+", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
 	end
 	sign(add, 15, Y3 + 7.4, 48.55, 9, 1.4, "v+", "TURN BOTH KEYS TOGETHER", "#9b2f22", "#f2e9c8")
 	add("RedPhone", "Block", 14.2, Y3 + 3.4, 73.4, 1, 0.5, 0.8, "#b3261e", { m = "SmoothPlastic", tier = "fine" })
@@ -1293,7 +1294,7 @@ local function furnish(add: any)
 	for k = 0, 3 do
 		add("SiloStripe", "Block", 29.3, Y3 + 1 + k * 2, 62, 0.05, 0.6, 5, if k % 2 == 0 then YELLOW else "#1b1b1b", { m = "SmoothPlastic", tag = "door:silo", tier = "fine" })
 	end
-	add("DoorLight", "Ball", 29.4, Y3 + Bunker.DOOR_H + 0.9, 62, 0.5, 0.5, 0.5, "#ff3b2a", { m = "Neon", tag = "doorlight:silo" })
+	add("DoorLight", "Ball", 29.4, Y3 + Bunker.DOOR_H + 1.1, 65, 0.5, 0.5, 0.5, "#ff3b2a", { m = "Neon", tag = "doorlight:silo" })
 	sign(add, 29.45, Y3 + 9.1, 62, 4.6, 0.9, "u-", "SILO", "#e8e2c6", "#9b2f22")
 end
 
@@ -1416,6 +1417,276 @@ local function silo(add: any)
 	add("PlaquePost", "Block", S.u, S.floor + 0.5, S.v - 6.35, 0.3, 1, 0.3, DARK, { m = "Metal" })
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- What the station's people left on its walls and in its corners (the rooms stood bare between
+-- the things you use). Each piece is put on one wall: `face` is the way the wall looks (as a
+-- sign's), `at` its line (the room's edge); along it the world's own u or v, up from the floor Y,
+-- `out` from the wall's face.
+type OnWall = (n: string, shape: string, along: number, up: number, out: number, w: number, h: number, d: number, c: string, o: { [string]: any }?) -> ()
+local function wallOf(add: any, Y: number, face: string, at: number): OnWall
+	local onU = string.sub(face, 1, 1) == "u"
+	local dir = if string.sub(face, 2, 2) == "+" then 1 else -1
+	return function(n, shape, along, up, out, w, h, d, c, o)
+		local q: { [string]: any } = {}
+		for k, x in (o or {}) :: { [string]: any } do
+			q[k] = x
+		end
+		local n0 = at + dir * (0.5 + out)
+		local u, v = if onU then n0 else along, if onU then along else n0
+		if shape == "Cylinder" then
+			-- (axis: "out" of the wall, "up", or along it; w is its length, h its width.)
+			local axis = q.axis
+			q.axis = nil
+			if axis == "up" then
+				q.rz = HALF_PI
+			elseif (axis == "out") ~= onU then
+				q.ry = HALF_PI
+			end
+			add(n, shape, u, Y + up, v, w, h, h, c, q)
+		elseif q.text or q.lean then
+			q.ry = FACE[face]
+			q.rz = q.lean or q.rz
+			q.lean = nil
+			add(n, shape, u, Y + up, v, w, h, d, c, q)
+		else
+			add(n, shape, u, Y + up, v, if onU then d else w, h, if onU then w else d, c, q)
+		end
+	end
+end
+
+-- Steel filing cabinets, n side by side from `along`: four drawers each, one left open.
+local function filing(p: OnWall, along: number, n: number, open: number?)
+	for k = 0, n - 1 do
+		local a = along + k * 1.75
+		p("Cabinet", "Block", a, 2.4, 0.95, 1.7, 4.8, 1.8, "#66715f", { m = "Metal", solid = true })
+		for j = 0, 3 do
+			local pull = if open == k and j == 2 then 0.9 else 0
+			local y = 0.75 + j * 1.13
+			if pull > 0 then
+				p("DrawerBox", "Block", a, y, 2.3, 1.4, 0.85, 0.9, "#4b5446", { m = "Metal", tier = "fine" })
+				p("DrawerFiles", "Block", a, y + 0.46, 2.3, 1.2, 0.2, 0.75, "#e3d9b8", { m = "Cardboard", tier = "fine" })
+			end
+			p("Drawer", "Block", a, y, 1.9 + pull, 1.5, 1.02, 0.1, "#77836f", { m = "Metal", tier = "fine" })
+			p("DrawerPull", "Block", a, y + 0.12, 1.99 + pull, 0.5, 0.12, 0.12, "#c9ccc4", { m = "Metal", tier = "fine" })
+		end
+	end
+end
+
+-- A cork notice board of pinned papers.
+local function noticeBoard(p: OnWall, along: number, w: number, seed: number)
+	p("NoticeFrame", "Block", along, 5.9, 0.08, w + 0.3, 2.9, 0.16, WOOD, { m = "Wood" })
+	p("NoticeCork", "Block", along, 5.9, 0.13, w, 2.6, 0.16, "#b08a5a", { m = "Cardboard" })
+	local n = math.floor(w / 0.95)
+	for k = 0, n * 2 - 1 do
+		local a = along - w / 2 + (math.floor(k / 2) + 0.5) * w / n
+		local lean = (((seed + k * 5) % 7) - 3) * 0.035
+		local paper = ({ "#f3eedd", "#f7e6a8", "#dbe6ea", "#f3eedd", "#eccfc0" })[(seed + k * 3) % 5 + 1]
+		local y = if k % 2 == 0 then 6.5 else 5.3
+		p("Paper", "Block", a, y, 0.23, 0.7, 0.92, 0.03, paper, { lean = lean })
+		p("PaperPin", "Ball", a, y + 0.38, 0.26, 0.1, 0.1, 0.1, "#c0392b", { tier = "fine" })
+		for j = 0, 2 do
+			p("PaperLine", "Block", a, y + 0.16 - j * 0.2, 0.25, 0.46, 0.05, 0.02, "#6f6a5c", { lean = lean, tier = "fine" })
+		end
+	end
+end
+
+-- A cast-iron radiator under its shelf, with its pipe up from the floor.
+local function radiator(p: OnWall, along: number, w: number)
+	local n = math.floor(w / 0.42)
+	for k = 0, n - 1 do
+		p("RadFin", "Block", along - w / 2 + (k + 0.5) * w / n, 1.6, 0.42, 0.28, 2.2, 0.55, "#b9b6a4", { m = "Metal" })
+	end
+	for _, y in { 0.75, 2.45 } do
+		p("RadRail", "Cylinder", along, y, 0.42, w, 0.3, 0.3, "#a7a493", { m = "Metal" })
+	end
+	p("RadPipe", "Cylinder", along + w / 2 + 0.25, 0.4, 0.42, 0.8, 0.22, 0.22, "#a0522d", { m = "Metal", axis = "up" })
+	p("RadValve", "Cylinder", along + w / 2 + 0.25, 0.9, 0.42, 0.2, 0.5, 0.5, "#9b2f22", { m = "Metal", axis = "up" })
+end
+
+-- A pipe down the wall from the ceiling to the floor, clipped, with a red valve wheel.
+local function riser(p: OnWall, along: number, c: string)
+	p("Riser", "Cylinder", along, 4.7, 0.35, 9.4, 0.45, 0.45, c, { m = "Metal", axis = "up" })
+	for _, y in { 1.2, 7.4 } do
+		p("RiserClip", "Block", along, y, 0.3, 0.75, 0.25, 0.6, STEEL, { m = "Metal" })
+	end
+	p("RiserStem", "Cylinder", along, 4.6, 0.75, 0.6, 0.2, 0.2, STEEL, { m = "Metal", axis = "out" })
+	p("RiserWheel", "Cylinder", along, 4.6, 1.02, 0.12, 1.1, 1.1, "#9b2f22", { m = "Metal", axis = "out" })
+	p("RiserHub", "Cylinder", along, 4.6, 1.08, 0.12, 0.4, 0.4, "#c9ccc4", { m = "Metal", axis = "out", tier = "fine" })
+end
+
+-- A bookcase of manuals and box files.
+local function manuals(p: OnWall, along: number, w: number, seed: number)
+	for _, e in { -1, 1 } do
+		p("CaseSide", "Block", along + e * (w / 2 - 0.08), 3.1, 0.7, 0.16, 6.2, 1.3, OLD_WOOD, { m = "Wood", solid = true })
+	end
+	p("CaseBack", "Block", along, 3.1, 0.08, w - 0.34, 6.1, 0.1, "#5c4c3a", { m = "Wood" })
+	for j = 0, 4 do
+		p("CaseShelf", "Block", along, 0.15 + j * 1.48, 0.7, w - 0.33, 0.14, 1.25, OLD_WOOD, { m = "Wood" })
+		if j < 4 then
+			local a = along - w / 2 + 0.35
+			local k = 0
+			while a < along + w / 2 - 0.75 do
+				local r = (seed + j * 11 + k * 7) % 9
+				local thick, tall = 0.24 + (r % 3) * 0.1, 0.85 + (r % 4) * 0.1
+				if r ~= 4 then
+					p("Manual", "Block", a + thick / 2, 0.22 + j * 1.48 + tall / 2, 0.68, thick, tall, 0.85, ({ "#5b2e2a", "#2f4a3a", "#7a6a3f", "#33435c", "#8a8471" })[(r + k) % 5 + 1], { m = "Fabric", tier = "fine" })
+				end
+				a += thick + 0.05
+				k += 1
+			end
+		end
+	end
+end
+
+-- A framed poster in the station's hand: a drawing over two words.
+local function poster(p: OnWall, along: number, up: number, kind: string, words: string, bg: string)
+	p("PosterFrame", "Block", along, up, 0.06, 2.9, 3.9, 0.12, DARK, { m = "Metal" })
+	p("Poster", "Block", along, up, 0.1, 2.6, 3.6, 0.12, bg, {})
+	p("PosterWords", "Block", along, up - 1.3, 0.17, 2.5, 0.85, 0.04, bg, { text = words, tc = "#f2e9c8", ts = "none", font = "Oswald", pad = 0.04 })
+	if kind == "lamp" then
+		-- A light switched off: its shade, its bulb, a bar through it.
+		p("Art", "Block", along, up + 1.35, 0.17, 0.1, 0.7, 0.04, "#f2e9c8")
+		p("Art", "Block", along, up + 0.85, 0.18, 1.5, 0.45, 0.04, "#f2e9c8")
+		p("Art", "Ball", along, up + 0.42, 0.18, 0.6, 0.6, 0.08, YELLOW, { s = "Egg" })
+		p("Art", "Block", along, up + 0.6, 0.23, 2, 0.16, 0.03, "#9b2f22", { lean = 0.7 })
+	else
+		-- An ear and the waves it hears.
+		p("Art", "Ball", along - 0.5, up + 0.5, 0.17, 0.85, 1.35, 0.08, "#e6b896", { s = "Egg" })
+		p("Art", "Ball", along - 0.45, up + 0.55, 0.21, 0.42, 0.8, 0.06, "#b98a68", { s = "Egg" })
+		for k = 0, 2 do
+			p("Art", "Block", along + 0.25 + k * 0.32, up + 0.5, 0.18, 0.12, 0.6 + k * 0.4, 0.04, "#f2e9c8")
+		end
+	end
+end
+
+-- An oil drum: two rolled ribs, a cap.
+local function drum(add: any, u: number, Y: number, v: number, c: string)
+	add("Drum", "Cylinder", u, Y + 1.6, v, 3.2, 2.1, 2.1, c, { m = "Metal", rz = HALF_PI, solid = true })
+	for _, y in { 0.12, 1.1, 2.1, 3.12 } do
+		add("DrumRib", "Cylinder", u, Y + y, v, 0.14, 2.22, 2.22, c, { m = "Metal", rz = HALF_PI })
+	end
+	add("DrumCap", "Cylinder", u + 0.55, Y + 3.26, v, 0.16, 0.36, 0.36, DARK, { m = "Metal", rz = HALF_PI, tier = "fine" })
+end
+
+-- A wooden reel of cable standing on its rims (its axle along u).
+local function reel(add: any, u: number, Y: number, v: number, r: number, c: string)
+	for _, e in { -1, 1 } do
+		add("ReelRim", "Cylinder", u + e * 0.85, Y + r, v, 0.2, r * 2, r * 2, "#a58357", { m = "WoodPlanks", solid = true })
+		add("ReelHub", "Cylinder", u + e * 0.98, Y + r, v, 0.1, 0.6, 0.6, STEEL, { m = "Metal", tier = "fine" })
+	end
+	for k = 0, 4 do
+		add("ReelCable", "Cylinder", u - 0.6 + k * 0.3, Y + r, v, 0.29, r * 1.5 + (k % 2) * 0.08, r * 1.5 + (k % 2) * 0.08, c, { m = "Rubber" })
+	end
+end
+
+-- An ammunition-style crate: planks, two battens, rope handles, a stencil.
+local function crate(add: any, u: number, y: number, v: number, w: number, h: number, d: number, words: string, face: string)
+	add("StoreCrate", "Block", u, y + h / 2, v, w, h, d, "#5d6b48", { m = "WoodPlanks", solid = true })
+	for _, e in { -1, 1 } do
+		add("CrateBatten", "Block", u + e * (w / 2 - 0.3), y + h / 2, v, 0.3, h + 0.06, d + 0.12, "#4a5639", { m = "Wood" })
+	end
+	add("CrateWords", "Block", u, y + h / 2, v + (if face == "v+" then d / 2 + 0.03 else -d / 2 - 0.03), w - 1, h * 0.45, 0.04, "#5d6b48", { ry = FACE[face], text = words, tc = "#e8e2c6", ts = "none", font = "Oswald", pad = 0.04 })
+end
+
+local function dressing(add: any)
+	local Y1, Y2, Y3 = Bunker.Y1, Bunker.Y2, Bunker.Y3
+	local function wall(Y: number, face: string, at: number): OnWall
+		return wallOf(add, Y, face, at)
+	end
+	-- A worn yellow guide line down each corridor's floor.
+	add("GuideLine", "Block", 0, Y1 + 0.015, 32, 0.3, 0.03, 26, "#c9a63a", { m = "SmoothPlastic" })
+	add("GuideLine", "Block", -8, Y2 + 0.015, 62, 40, 0.03, 0.3, "#c9a63a", { m = "SmoothPlastic" })
+	add("GuideLine", "Block", -15, Y3 + 0.015, 62, 27, 0.03, 0.3, "#c9a63a", { m = "SmoothPlastic" })
+	-- ---- Level 1 ----
+	noticeBoard(wall(Y1, "u-", 6), -2.4, 3.8, 2)
+	noticeBoard(wall(Y1, "u-", 4), 31, 3.8, 4)
+	riser(wall(Y1, "u-", 4), 44, "#7c8a92")
+	riser(wall(Y1, "u+", -4), 41, "#a0522d")
+	radiator(wall(Y1, "u-", 4), 28.6, 2.6)
+	-- The generator hall: a tool board over a workbench, drums of oil, a riser.
+	local g = wall(Y1, "v+", 46)
+	g("BenchTop", "Block", -8.6, 3, 1.2, 7, 0.3, 2.3, OLD_WOOD, { m = "WoodPlanks", solid = true })
+	for _, e in { -3.2, 3.2 } do
+		g("BenchLeg", "Block", -8.6 + e, 1.43, 1.2, 0.35, 2.86, 1.9, STEEL, { m = "Metal" })
+	end
+	g("BenchShelf", "Block", -8.6, 0.9, 1.2, 6, 0.15, 1.8, STEEL, { m = "Metal" })
+	g("ToolChest", "Block", -10.4, 3.55, 1.2, 1.8, 0.8, 0.9, "#9b2f22", { m = "Metal" })
+	g("ToolChestLid", "Block", -10.4, 4, 1.2, 1.86, 0.12, 0.96, "#7c241a", { m = "Metal" })
+	g("Vice", "Block", -6.6, 3.5, 1.7, 0.6, 0.7, 1, "#3d4a5a", { m = "Metal" })
+	g("ViceBar", "Cylinder", -6.6, 3.4, 2.4, 1.1, 0.14, 0.14, "#c9ccc4", { m = "Metal" })
+	g("ToolBoard", "Block", -8.6, 6, 0.1, 6.4, 3, 0.2, "#7d6b56", { m = "Wood" })
+	for k, t in { { -11, 1.7, 0.22 }, { -10.2, 1.4, 0.28 }, { -9.4, 1.1, 0.2 }, { -8.6, 1.9, 0.26 }, { -7.8, 1.5, 0.2 }, { -7, 1.2, 0.24 }, { -6.2, 1.8, 0.2 } } do
+		g("ToolShaft", "Block", t[1], 6.9 - t[2] / 2, 0.26, t[3], t[2], 0.12, if k % 2 == 0 then "#b3262e" else "#c9ccc4", { m = "Metal" })
+		g("ToolHead", "Block", t[1], 6.95, 0.28, t[3] * (if k % 3 == 0 then 3.4 else 2.1), 0.34, 0.16, "#9aa3a8", { m = "Metal" })
+	end
+	drum(add, -12, Y1, 68, "#33526b")
+	drum(add, -9.7, Y1, 68.2, "#33526b")
+	drum(add, -12.1, Y1, 65.6, "#8a4a2a")
+	riser(wall(Y1, "u+", -14), 53, "#7c8a92")
+	-- The quarters: a rug, foot lockers at the bunks' ends, a poster.
+	add("Rug", "Block", 12.4, Y1 + 0.03, 21, 8.4, 0.06, 6, "#6b2f2a", { m = "Fabric" })
+	add("RugBand", "Block", 12.4, Y1 + 0.05, 21, 7.6, 0.06, 5.2, "#b59a5e", { m = "Fabric" })
+	add("RugField", "Block", 12.4, Y1 + 0.07, 21, 7.2, 0.06, 4.8, "#7c3a33", { m = "Fabric" })
+	poster(wall(Y1, "v+", 14), 9, 6, "lamp", "LIGHTS OUT", "#33435c")
+	noticeBoard(wall(Y1, "v+", 14), 13.4, 3.8, 1)
+	-- ---- Level 2 ----
+	-- The long corridor: filing cabinets, boards, radiators, posters between the doors.
+	filing(wall(Y2, "v+", 58), -12.6, 4, 2)
+	noticeBoard(wall(Y2, "v-", 66), -9, 4.8, 3)
+	radiator(wall(Y2, "v-", 66), -9, 3.4)
+	poster(wall(Y2, "v-", 66), -25.4, 6, "ear", "KEEP LISTENING", "#7c3a33")
+	poster(wall(Y2, "v+", 58), -25.4, 6, "lamp", "SAVE POWER", "#2f4a3a")
+	radiator(wall(Y2, "v+", 58), -25.4, 3)
+	riser(wall(Y2, "v-", 66), 9, "#a0522d")
+	riser(wall(Y2, "v+", 58), 10, "#7c8a92")
+	-- The radio room: manuals, a listening poster.
+	manuals(wall(Y2, "u-", -8), 74, 6, 3)
+	poster(wall(Y2, "u-", -8), 80, 6, "ear", "EVERY WORD COUNTS", "#33435c")
+	-- The map room: filing, manuals, a chalkboard of the station's plan.
+	filing(wall(Y2, "v+", 40), -28.2, 4, 1)
+	manuals(wall(Y2, "u-", -8), 52.6, 6, 6)
+	local ch = wall(Y2, "u-", -8)
+	ch("ChalkFrame", "Block", 45.4, 5.9, 0.08, 7, 4.1, 0.16, WOOD, { m = "Wood" })
+	ch("Chalkboard", "Block", 45.4, 5.9, 0.13, 6.6, 3.7, 0.16, "#25382f", { m = "Slate" })
+	ch("ChalkRail", "Block", 45.4, 3.85, 0.3, 6.6, 0.14, 0.5, WOOD, { m = "Wood" })
+	for k, b in { { 47.4, 6.9, 1.5, 0.9 }, { 45.2, 6.9, 1.5, 0.9 }, { 43.2, 6.9, 1.1, 0.9 }, { 46.3, 4.9, 2.2, 0.9 }, { 43.6, 4.9, 1.7, 0.9 } } do
+		-- (Rooms, each a chalk outline, a line from one to the next.)
+		for _, e in { -1, 1 } do
+			ch("Chalk", "Block", b[1], b[2] + e * b[4] / 2, 0.22, b[3], 0.05, 0.02, "#dfe5dc")
+			ch("Chalk", "Block", b[1] + e * b[3] / 2, b[2], 0.22, 0.05, b[4], 0.02, "#dfe5dc")
+		end
+		if k <= 2 then
+			ch("Chalk", "Block", b[1] - 1.1, b[2], 0.22, 0.65, 0.05, 0.02, "#f2c230")
+		end
+	end
+	ch("Chalk", "Block", 45.2, 5.9, 0.22, 0.05, 1.1, 0.02, "#f2c230")
+	-- The mess: a poster and a radiator.
+	radiator(wall(Y2, "u+", -8), 80, 3)
+	-- The washroom: tiles round the sinks' wall side, a radiator.
+	radiator(wall(Y2, "u+", -8), 53, 3)
+	-- The junction room: reels of spare cable, crates.
+	reel(add, -32.2, Y2, 52.4, 1.5, "#2a2a2a")
+	reel(add, -35, Y2, 52.2, 1.2, "#9b2f22")
+	-- ---- Level 3 ----
+	crate(add, -36.6, Y3, 52.4, 4, 1.8, 2.4, "RATIONS", "v+")
+	crate(add, -36.4, Y3 + 1.8, 52.3, 3.4, 1.6, 2.2, "BATTERIES", "v+")
+	crate(add, -32.4, Y3, 52.6, 3, 1.8, 2.4, "CABLE", "v+")
+	drum(add, -44, Y3, 57.2, "#4d5d40")
+	poster(wall(Y3, "v+", 58), -22, 6, "ear", "WHO GOES THERE?", "#7c3a33")
+	radiator(wall(Y3, "v+", 58), -14, 3.4)
+	riser(wall(Y3, "v-", 66), -20, "#a0522d")
+	riser(wall(Y3, "v+", 58), -6, "#7c8a92")
+	-- The command room: the station's badge painted on the floor, files and manuals, risers.
+	for k, r in { { 9, "#9b2f22" }, { 8.4, "#e0d9c0" }, { 7.6, "#3c4a5a" } } do
+		add("FloorBadge", "Cylinder", 15, Y3 + 0.01 + k * 0.012, 61.5, 0.02, r[1] :: number, r[1] :: number, r[2] :: string, { m = "SmoothPlastic", rz = HALF_PI })
+	end
+	add("FloorBadgeNo", "Block", 15, Y3 + 0.065, 61.5, 3.6, 5, 0.02, "#3c4a5a", { text = "9", tc = "#f2e9c8", ts = "none", font = "Oswald", pad = 0.02, ry = HALF_PI, rx = HALF_PI, t = 1 })
+	filing(wall(Y3, "u+", 0), 50, 4, 3)
+	manuals(wall(Y3, "u-", 30), 53, 6, 2)
+	riser(wall(Y3, "u-", 30), 70, "#7c8a92")
+	riser(wall(Y3, "u+", 0), 67.6, "#a0522d")
+end
+
 -- Everything in the bunker (world-aligned frame round the island's middle).
 function Bunker.pieces(): { Piece }
 	local out, add = list()
@@ -1423,6 +1694,7 @@ function Bunker.pieces(): { Piece }
 		roomShell(add, r)
 	end
 	furnish(add)
+	dressing(add)
 	silo(add)
 	-- The officers' notes, on Level 2.
 	for k, n in Bunker.NOTES do

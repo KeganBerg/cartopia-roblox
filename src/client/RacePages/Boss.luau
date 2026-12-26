@@ -19,6 +19,7 @@ local Bosses = require(Shared:WaitForChild("Bosses")) :: any
 local Remote = require(script.Parent.Parent.Remote)
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
@@ -80,7 +81,7 @@ function Boss.intro(parent: Instance, b: any, go: () -> ())
 	car.AnchorPoint = Vector2.new(0.5, 0.5)
 	car.Position = UDim2.fromScale(1.4, 0.52)
 	car.ZIndex = 203
-	car.Parent = root
+	local stand = CarStand.put(car, root, { aspect = 300 / 170, slot = true })
 	local name = Ui.text({ Text = `{b.icon} {b.name}`, TextSize = 46, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.new(1, 0, 0, 54), Stroke = 4, Shadow = 4, Visible = false, ZIndex = 203, Parent = root })
 	local sub = Ui.text({ Text = string.upper(b.title), Body = true, Weight = "heavy", TextSize = 20, TextColor3 = col:Lerp(Ui.WHITE, 0.35), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.75), Size = UDim2.new(1, 0, 0, 26), Visible = false, ZIndex = 203, Parent = root })
 	local line = Ui.text({ Text = "", Body = true, Weight = "heavy", TextSize = 22, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.new(0.9, 0, 0, 60), Stroke = 2, ZIndex = 203, Parent = root })
@@ -114,7 +115,7 @@ function Boss.intro(parent: Instance, b: any, go: () -> ())
 			return
 		end
 		pcall(Sfx.horn)
-		TweenService:Create(car, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		TweenService:Create(stand, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 		name.Visible = true
 		sub.Visible = true
 		for _, l in b.intro do
@@ -155,7 +156,8 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 	Ui.text({ Text = string.upper(b.title), Body = true, Weight = "heavy", TextSize = 14, TextColor3 = col:Lerp(Ui.WHITE, 0.4), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 74), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 	local pic = Thumb.car(car.id, UDim2.new(1, -20, 0, 140), { color = b.color })
 	pic.Position = UDim2.fromOffset(10, 100)
-	pic.Parent = banner
+	-- (Small enough that its painted slot stays inside the banner and clear of the boss's words.)
+	CarStand.put(pic, banner, { aspect = 2, fill = 0.7, slot = true })
 	Ui.text({ Text = `“{if info.slain then b.beaten else table.concat(b.intro, " ")}”`, Body = true, Weight = "heavy", TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 250), Size = UDim2.new(1, -28, 0, 64), Parent = banner })
 	local chipT = `{car.name}{if skill then `  {skill.icon} {skill.name}` else ""}`
 	local c = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 26), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, Parent = banner }, { Ui.corner(12) })

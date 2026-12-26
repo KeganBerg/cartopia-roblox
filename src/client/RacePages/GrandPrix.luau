@@ -16,6 +16,7 @@ local gpBeat = require(Game.gpBeat) :: any
 local raceCar = require(Game.raceCar) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 
 local GrandPrix = {}
 GrandPrix.id = "gp"
@@ -120,8 +121,7 @@ function GrandPrix.draw(page: Frame, ctx: any, api: any)
 			if locked then
 				p.ImageTransparency = 0.4
 			end
-			p.Parent = box
-			pic = p
+			pic = CarStand.put(p, box, { aspect = 150 / 118 })
 			Ui.setText(boxName, `🎁 {car.name}`)
 			for n, d in dots do
 				d.BackgroundTransparency = if n == k then 0 else 0.75

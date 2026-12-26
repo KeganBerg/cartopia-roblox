@@ -584,7 +584,7 @@ local function yard(out: { Piece }, far: { Piece })
 				local da, dl = math.sin(1.31), -math.cos(1.31) -- (swung in 75 degrees)
 				put(out, "LoosePanel", "Block", ha + da * 4.1, G + H / 2 - 0.4, hl + dl * 4.1, 0.5, H - 0.8, 8, NAVY, "WoodPlanks", { ry = math.atan2(da, dl), solid = true })
 				put(out, "PanelBolt", "Cylinder", ha + 0.3, G + H - 1.2, hl - 0.2, 0.5, 0.3, 0.3, GALV_DARK, "Metal", { tier = "fine" })
-				put(out, "PanelSign", "Block", ha + da * 4.1 + 0.27, G + 4.2, hl + dl * 4.1 + 0.07, 0.06, 2.8, 4, WHITE, "SmoothPlastic", { ry = math.atan2(da, dl), text = "KEEP\nOUT", textFace = "Right", tc = RED, tier = "fine" })
+				put(out, "PanelSign", "Block", ha + da * 4.1 + dl * 0.29, G + 4.2, hl + dl * 4.1 - da * 0.29, 0.06, 2.8, 4, WHITE, "SmoothPlastic", { ry = math.atan2(da, dl), text = "KEEP\nOUT", textFace = "Right", tc = RED, tier = "fine" })
 			end
 			if not skip then
 				if alongA then
@@ -1053,7 +1053,7 @@ local function floorMarks(out: { Piece }, k: number)
 	local y = floorY(k) + 6
 	for _, f in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
 		local a, l = f[1] * (CORE + 0.06), f[2] * (CORE + 0.06)
-		local face = if f[2] < 0 then "Front" elseif f[2] > 0 then "Back" elseif f[1] < 0 then "Right" else "Left"
+		local face = if f[2] < 0 then "Front" elseif f[2] > 0 then "Back" elseif f[1] < 0 then "Left" else "Right"
 		put(out, "FloorNo", "Block", a, y, l, if f[1] ~= 0 then 0.1 else 5, 3.2, if f[1] ~= 0 then 5 else 0.1, "#2b2c2f", "SmoothPlastic", { text = `F{k}`, textFace = face, tc = "#ffd23f" })
 	end
 end
@@ -1611,7 +1611,7 @@ local function build(): ({ Piece }, { Piece })
 			box(out, "EdgeCable", side * (HALF + 0.9) - 0.05, side * (HALF + 0.9) + 0.05, y + 2.55, y + 2.65, -HALF, HALF, "#3b3d41", "Metal", { tier = "fine" })
 		end
 		-- Floor number stencilled on a corner column's case.
-		put(out, "FloorTag", "Block", -HALF - 0.95, y + 2.5, -HALF, 0.06, 1.8, 2.6, "#2b2c2f", "SmoothPlastic", { text = `{k}`, textFace = "Left", tc = "#ffd23f", tier = "fine" })
+		put(out, "FloorTag", "Block", -HALF - 1.2, y + 2.5, -HALF, 0.06, 1.8, 2.6, "#2b2c2f", "SmoothPlastic", { text = `{k}`, textFace = "Left", tc = "#ffd23f", tier = "fine" })
 	end
 
 	-- S1: the ladder up from F24 at the (-48, 48) corner (climbed from +a), a landing plate at F27.
@@ -1848,7 +1848,7 @@ local function build(): ({ Piece }, { Piece })
 		box(out, "SlewRail", ma - 1, ma + 7, SLEW_Y, SLEW_Y + 3.6, ml + 7, ml + 7.2, YELLOW, "Metal", { solid = true })
 		-- The machinery house over the ring: winch, electrics.
 		box(out, "SlewHouse", ma + 1.8, ma + 6.8, SLEW_Y, SLEW_Y + 6, ml - 5, ml + 5, YELLOW, "Metal", { solid = true })
-		put(out, "SlewHouseName", "Block", ma + 6.86, SLEW_Y + 3.6, ml, 0.06, 1.8, 7, NAVY, "SmoothPlastic", { text = "SKYFRAME", textFace = "Right", tc = YELLOW })
+		put(out, "SlewHouseName", "Block", ma + 4.3, SLEW_Y + 4.8, ml + 5.06, 4.6, 1.5, 0.06, NAVY, "SmoothPlastic", { text = "SKYFRAME", textFace = "Back", tc = YELLOW })
 		box(far, "SlewHouse", ma + 1.8, ma + 6.8, SLEW_Y, SLEW_Y + 6, ml - 5, ml + 5, YELLOW, "Metal")
 		-- The cab: glass front (toward the jib, -a) and sides, the door on +a, roof.
 		local C = CABIN

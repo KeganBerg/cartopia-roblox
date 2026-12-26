@@ -662,7 +662,7 @@ function Desert.material(x: number, z: number, s: { h: number, road: number }, s
 	if s.road < Landscape.SHOULDER + 2 and Desert.dirtStreet(x, z) then
 		return "Limestone"
 	end
-	if s.road < Landscape.ROAD_HALF then
+	if s.road < Landscape.PAVED then
 		return "Asphalt"
 	end
 	if s.road < Landscape.SHOULDER then

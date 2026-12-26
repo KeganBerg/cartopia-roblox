@@ -216,6 +216,9 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 		local s = store.useGame.getState()
 		level = s.level or 1
 		local top = 0
+		-- (A phone on its side: buttons in one row.)
+		local cam = workspace.CurrentCamera
+		short = cam ~= nil and cam.ViewportSize.Y > 0 and cam.ViewportSize.Y < 560
 		-- HOMES and VISIT (friends' homes in this server), unless opened on one flat.
 		local focused = type(arg) == "table" and (type(arg.flat) == "string" or type(arg.towerFlat) == "string")
 		if not focused then
@@ -234,7 +237,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 		end
 		-- Your home: where, GO HOME, FURNISH, the door.
 		if view and view.tier then
-			local bar = Ui.new("Frame", { Name = "YourHome", BackgroundColor3 = Color3.fromHex("#1f3358"), Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 66), Parent = content }, {
+			local bar = Ui.new("Frame", { Name = "YourHome", BackgroundColor3 = Color3.fromHex("#1f3358"), Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, if short then 58 else 66), Parent = content }, {
 				Ui.corner(16),
 				Ui.gradient("#34507f", "#1f3358"),
 				Ui.stroke(3, Ui.LINE),
@@ -272,7 +275,7 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 				local HomeFurnish = require(script.Parent.Parent:WaitForChild("HomeFurnish")) :: any
 				task.spawn(HomeFurnish.goHome)
 			end, { text = "🏠 GO HOME", textSize = 18, textStroke = 2 })
-			top += 78
+			top += if short then 66 else 78
 		end
 		-- The homes, cheapest first (scrolling sideways); from a ring over a shop, only that flat.
 		local street = type(arg) == "table" and type(arg.flat) == "string" and HomeStreet.find(arg.flat) or nil
@@ -290,9 +293,12 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 		end
 		-- (Three across, and a slice of the fourth peeking in at the edge, so the row reads as one to
 		-- scroll.)
-		-- (A phone on its side: buttons in one row.)
-		local cam = workspace.CurrentCamera
-		short = cam ~= nil and cam.ViewportSize.Y > 0 and cam.ViewportSize.Y < 560
+		-- (A phone on its side with a home of your own: its bar takes a strip off the cards, so what
+		-- lies on their pictures is drawn smaller. The BUY title badge lay over the level and area tags
+		-- there; phone play-through 2026-12-26.)
+		local tight = short and view ~= nil and view.tier ~= nil
+		local WIN_H = if tight then 22 else 26
+		local TAG_H, TAG_Y = if tight then 24 else 30, if tight then 6 else 10
 		local cardW = math.max(270, ((content.AbsoluteSize.X > 0 and content.AbsoluteSize.X or 940) - 28) / (if #tiers > 3 then 3.25 else 3))
 		local cards = Ui.new("ScrollingFrame", {
 			Name = "Cards",
@@ -330,28 +336,28 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			Ui.new("Frame", { Name = "Fade", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.fromScale(0, 0.5), Parent = pic }, {
 				Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.35) }) }),
 			})
-			local lvl = Ui.new("Frame", { Name = "Level", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 30), Parent = pic }, { Ui.corner(12) })
-			Ui.text({ Text = `LVL {t.level}`, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = lvl })
+			local lvl = Ui.new("Frame", { Name = "Level", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, Position = UDim2.fromOffset(10, TAG_Y), Size = UDim2.fromOffset(if tight then 68 else 84, TAG_H), Parent = pic }, { Ui.corner(12) })
+			Ui.text({ Text = `LVL {t.level}`, TextSize = if tight then 16 else 20, Size = UDim2.fromScale(1, 1), Parent = lvl })
 			-- (The home you rent: its days left take the area's corner, so the two never meet.)
 			local renting = view and view.tier == id and view.rent and view.rent.tier == id and not (view.owned and view.owned[id])
 			if renting then
-				local tag = Ui.new("Frame", { Name = "RentLeft", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = pic }, {
+				local tag = Ui.new("Frame", { Name = "RentLeft", BackgroundColor3 = Color3.fromHex("#2e7d32"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, TAG_Y), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, TAG_H), Parent = pic }, {
 					Ui.corner(12),
 					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 				})
-				Ui.text({ Text = `⏳ {left(view.rent.left)}`, TextSize = 17, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = tag })
+				Ui.text({ Text = `⏳ {left(view.rent.left)}`, TextSize = if tight then 15 else 17, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, TAG_H), Parent = tag })
 			elseif area and Homes.AREA_NAMES[area] then
-				local where = Ui.new("Frame", { Name = "Area", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = pic }, {
+				local where = Ui.new("Frame", { Name = "Area", BackgroundColor3 = Color3.fromHex("#1f2a3d"), BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, TAG_Y), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, TAG_H), Parent = pic }, {
 					Ui.corner(12),
 					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 				})
-				Ui.text({ Text = `📍 {Homes.AREA_NAMES[area]}`, TextSize = 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = where })
+				Ui.text({ Text = `📍 {Homes.AREA_NAMES[area]}`, TextSize = if tight then 15 else 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, TAG_H), Parent = where })
 			end
 			-- (Long names drawn smaller so they fit across the card: Luckiest Guy is about 0.6 of its size
 			-- a letter.)
 			local name = title(id)
-			local size = math.floor(math.clamp((cardW - 20) / (utf8.len(name) or #name) / 0.6, 18, 30))
-			Ui.text({ Name = "Title", Text = name, TextSize = size, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), Parent = pic })
+			local size = math.floor(math.clamp((cardW - 20) / (utf8.len(name) or #name) / 0.6, 18, if tight then 24 else 30))
+			Ui.text({ Name = "Title", Text = name, TextSize = size, Stroke = 3, Shadow = 3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if tight then -3 else -8), Size = UDim2.new(1, -16, 0, if tight then 28 else 40), Parent = pic })
 			-- What buying it wins besides the home: the title over your head, in the colours it shows
 			-- there (server/Homes.title). Only while it would be new to you.
 			local winTitle = t.title or Homes.TITLE
@@ -359,13 +365,13 @@ function HomesPanel.open(ctx: any, arg: any): Instance
 			local ownedAll = (view and view.owned) or {}
 			local hasClub = ownedAll.penthouse or ownedAll.villa or ownedAll.crown
 			if (club and not hasClub) or (not club and next(ownedAll) == nil) then
-				local badge = Ui.new("Frame", { Name = "TitleWin", BackgroundColor3 = Color3.fromHex("#14202f"), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = pic }, {
+				local badge = Ui.new("Frame", { Name = "TitleWin", BackgroundColor3 = Color3.fromHex("#14202f"), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if tight then -32 else -50), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, WIN_H), Parent = pic }, {
 					Ui.corner(13),
 					Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
-				Ui.text({ Name = "Buy", Text = "BUY", TextSize = 16, Stroke = 1.5, TextColor3 = Color3.fromHex("#ffd54f"), LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = badge })
-				Ui.text({ Name = "Win", Text = `{if club then "🏙️" else "🏠"} {string.upper(winTitle)} TITLE`, TextSize = 16, Stroke = 1.5, TextColor3 = Color3.fromHex(if club then "#b388ff" else "#80deea"), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Parent = badge })
+				Ui.text({ Name = "Buy", Text = "BUY", TextSize = if tight then 14 else 16, Stroke = 1.5, TextColor3 = Color3.fromHex("#ffd54f"), LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, WIN_H), Parent = badge })
+				Ui.text({ Name = "Win", Text = `{if club then "🏙️" else "🏠"} {string.upper(winTitle)} TITLE`, TextSize = if tight then 14 else 16, Stroke = 1.5, TextColor3 = Color3.fromHex(if club then "#b388ff" else "#80deea"), LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, WIN_H), Parent = badge })
 			end
 			-- What it has: four even tiles in one row, never wrapping.
 			local chips = Ui.new("Frame", { Name = "Chips", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.46, 10), Size = UDim2.new(1, -24, 0, CHIPS_H), Parent = card }, {

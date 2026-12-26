@@ -15,6 +15,7 @@ local wt = require(Game.worldTour) :: any
 local raceCar = require(Game.raceCar) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 
 local World = {}
@@ -50,7 +51,7 @@ function World.draw(page: Frame, ctx: any, api: any)
 		then Thumb.car(car.model, UDim2.fromOffset(150, 96), { color = wt.TOUR_BLUE, finish = car.finish, stripe = car.stripe }, nil, car.mods)
 		else Thumb.new("Cars", data.CARS[1].id, UDim2.fromOffset(150, 96), Color3.fromHex(wt.TOUR_BLUE))
 	pic.Position = UDim2.fromOffset(8, 4)
-	pic.Parent = reward
+	CarStand.put(pic, reward, { aspect = 150 / 96 })
 	Ui.text({ Text = if done then "✔" else "🔒", TextSize = 20, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(26, 26), Parent = reward })
 	Ui.text({ Text = "Tour Blue", TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(172, 14), Size = UDim2.new(1, -180, 0, 30), Parent = reward })
 	local sw = Ui.new("Frame", { Position = UDim2.fromOffset(172, 52), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex(wt.TOUR_BLUE), Parent = reward }, { Ui.round(), Ui.stroke(2, Ui.LINE) })

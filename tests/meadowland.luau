@@ -28,11 +28,12 @@ return function(test)
 			end
 		end
 		assert(steep == 0, `{steep} steep steps`)
-		for _, m in { "Snow", "Grass", "Ice", "Path" } do
+		for _, m in { "Snow", "Ice", "Path" } do
 			assert(seen.winter[m], `winter has no {m}`)
 		end
 		-- (No bare-earth patches out in the winter snow: only the fire circles', left out here.)
-		assert(not seen.winter.Earth, "bare earth in the winter snow")
+		-- (Nor grass: from the town view its blots spoiled the snow.)
+		assert(not seen.winter.Earth and not seen.winter.Grass, "bare earth or grass in the winter snow")
 		assert(not seen.summer.Snow and not seen.summer.Ice, "snow out of winter")
 	end)
 

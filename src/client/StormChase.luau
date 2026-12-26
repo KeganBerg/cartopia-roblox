@@ -289,7 +289,7 @@ local function openRadar(root: Instance): Radar
 	phase.TextScaled = true
 	local dist = Ui.text({ Text = "", TextSize = 18, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 50), Size = UDim2.new(0, 110, 0, 30), TextColor3 = Color3.fromHex("#cfe0f0"), ZIndex = 21, Parent = face })
 	-- The wind bar: fills as the pull gets stronger near the funnel.
-	local wind = Ui.new("Frame", { Name = "Wind", Position = UDim2.fromOffset(x + 112, 56), Size = UDim2.new(1, -x - 126, 0, 18), BackgroundColor3 = Color3.fromHex("#0b1220"), ZIndex = 21, Parent = face }, { Ui.round(), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.4) })
+	local wind = Ui.new("Frame", { Name = "Wind", Position = UDim2.fromOffset(x + 134, 56), Size = UDim2.new(1, -x - 148, 0, 18), BackgroundColor3 = Color3.fromHex("#0b1220"), ZIndex = 21, Parent = face }, { Ui.round(), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.4) })
 	Ui.text({ Text = "💨", TextSize = 16, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Size = UDim2.fromOffset(20, 20), ZIndex = 22, Parent = wind })
 	local windFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Ui.WHITE, ZIndex = 22, Parent = wind }, { Ui.round() })
 	local g = Instance.new("UIGradient")

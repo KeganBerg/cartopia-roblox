@@ -23,7 +23,7 @@ game.Workspace.CurrentCamera = cam
 
 -- (The storm's own pictures count as uploaded here.)
 local tex = emu.require(SH.AuraTextures)
-for i, k in { "stormfunnel", "stormswirl", "stormcloud", "stormrain", "stormbank", "stormglow" } do
+for i, k in { "stormfunnel", "stormswirl", "stormcloud", "stormrain", "stormbank", "stormglow", "stormpuff" } do
 	tex[k].id = 900 + i
 end
 local ids = {}

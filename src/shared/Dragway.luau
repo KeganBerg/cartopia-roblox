@@ -594,7 +594,8 @@ function Dragway.build(parent: Instance): Model
 	-- ── Distance boards past the walls, facing the cars coming down the strip ────────────────────
 	for _, mark in { { 60, "60 FT" }, { 330, "330 FT" }, { 500, "1/8 MILE" }, { 750, "1000 FT" }, { S.LENGTH, "FINISH" } } do
 		for _, side in { 1, -1 } do
-			local u = side * (S.WALL + 5)
+			-- (The finish line's stand outside its gantry's legs.)
+			local u = side * (S.WALL + (if mark[2] == "FINISH" then 13 else 5))
 			for _, k in { -1, 1 } do
 				part(walls, "MarkPost", Vector3.new(0.6, 12, 0.6), at(u + k * 3.4, 6, mark[1]), STEEL, { Material = M.Metal })
 			end
@@ -846,7 +847,7 @@ function Dragway.build(parent: Instance): Model
 		local s0 = G.s0 + k * len / 4 + 6
 		local b = part(stand, "RoofBanner", Vector3.new(0.4, 4.2, len / 4 - 12), at(G.u0 - 9.3, roofY - 1, s0 + (len / 4 - 12) / 2), NAVY)
 		local words = { "CARTOPIA DRAGWAY", "QUARTER MILE", "FASTEST TIME WINS", "CARTOPIA DRAGWAY" }
-		sign(b, Enum.NormalId.Right, words[k + 1], Vector2.new(620, 72), GOLD)
+		sign(b, Enum.NormalId.Left, words[k + 1], Vector2.new(620, 72), GOLD)
 	end
 	-- (The crowd on the benches is the game's own townspeople, seated by client/DragwayLife.)
 

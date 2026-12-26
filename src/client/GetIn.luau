@@ -41,6 +41,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local ShotMode = require(script.Parent.ShotMode) :: any
 local RaceLock = require(script.Parent.RaceLock)
 local FootExit = require(script.Parent.FootExit)
+local MenuTouch = require(script.Parent.MenuTouch)
 local Confirm = require(script.Parent.Confirm) :: any
 local Prefs = require(script.Parent.Prefs) :: any
 local store = require(Game:WaitForChild("store")) :: any
@@ -75,6 +76,7 @@ local buttonOn = false
 local spaceHeld = false
 local driftOn = false
 local driftHinted = false
+local roadHints = false -- the way round the world still to be said (their first drive was a race)
 local hint: (string, number?) -> () = function() end
 -- The uid of the town car the player is in (nil on foot, or in their race car from DRIVE), and
 -- a townsfolk car's paint (its parked copy has none of its own to send back on getting in again).
@@ -746,7 +748,6 @@ end
 local exitButton: GuiObject? = nil
 local leaveButton: GuiObject? = nil
 local footButton: GuiObject? = nil -- EXIT on foot (client/FootExit: up on the rooftop parkour)
-local photoHome = UDim2.new() -- where 📸 sits beside EXIT (it moves over for LEAVE RACE)
 local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
@@ -959,7 +960,11 @@ local function paintButtons()
 	if photoButton then
 		photoButton.Visible = inCar and not covered
 		-- Beside whichever of EXIT and LEAVE RACE shows.
-		photoButton.Position = if racing then photoHome - UDim2.fromOffset(LEAVE_W - 92, 0) else photoHome
+		-- (Worked out from its anchor each time: UIMotion turns that to the middle, and a spot kept
+		-- from before put it 24 up and left, its top off a phone's screen: 2026-12-26.)
+		local size, anchor = photoButton.Size, photoButton.AnchorPoint
+		local right = (if racing then LEAVE_W else 92) + EXIT_ROW_GAP
+		photoButton.Position = UDim2.new(1, -right - size.X.Offset * (1 - anchor.X), 1, -size.Y.Offset * (1 - anchor.Y))
 	end
 	-- A phone in a car: BOOST, DRIFT and EXIT under the right thumb (the town's buttons step
 	-- aside meanwhile, client/Hud's phone drive mode); on foot SPRINT keeps its place by Race.
@@ -1222,7 +1227,6 @@ local function makeButtons()
 	end, { text = "📸", textSize = 24, radius = 14, stroke = 3, drop = BTN_DROP, soft = 4, dark = 0.3 })
 	photo.Visible = false
 	photoButton = photo
-	photoHome = photo.Position
 	hint = toast
 	placeExitRow = function()
 		local hudScale = hudScaleOf()
@@ -1247,6 +1251,14 @@ local function makeButtons()
 				return GuiService:GetGuiInset()
 			end)
 			local barH = if ok and typeof(inset) == "Vector2" then inset.Y else 0
+			-- (Measured against the HUD's own screen when it's up: the inset Roblox reports isn't
+			-- always how far apart the two screens sit, and the row's top was cut off by the screen's
+			-- edge; phone play-through 2026-12-26.)
+			local root = hudRoot()
+			local hudGui = root and root.Parent
+			if hudGui and hudGui:IsA("ScreenGui") and hudGui.AbsoluteSize.Y > 1 then
+				barH = gui.AbsolutePosition.Y - hudGui.AbsolutePosition.Y
+			end
 			-- Edges on the HUD's own corner line (10 HUD units in from the top and right, as the
 			-- coin pills and the minimap under it).
 			local edge = math.floor(CORNER_EDGE * s + 0.5)
@@ -1372,10 +1384,11 @@ function GetIn.start()
 			local pad = UserInputService.GamepadEnabled and not touch and not UserInputService.KeyboardEnabled
 			local drift = if touch then "💨 Hold DRIFT to slide round corners" elseif pad then "💨 Hold R1 to drift" else "💨 Hold SPACE to drift"
 			local lines = { { drift, 2.2 } }
-			if Prefs.loaded and not Prefs.seen("first-drive") then
+			if roadHints or (Prefs.loaded and not Prefs.seen("first-drive")) then
+				roadHints = false
 				Prefs.seeTip("first-drive")
 				lines = {
-					{ if touch then "🕹️ Move the stick to drive   hold BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
+					{ if touch then "🕹️ Stick to drive, BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
 					{ drift, 3.5 },
 					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
 					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
@@ -1396,8 +1409,22 @@ function GetIn.start()
 			end
 			task.spawn(function()
 				task.wait(1.5)
-				for _, line in lines do
-					if not driving() then
+				-- (On a race's grid: how to drive, not where to go. "Follow the road signs" came up
+				-- in the middle of a new player's first race, phone play-through 2026-12-26. The
+				-- way round the world is said on their first drive out of a race.)
+				if #lines > 2 and RaceLock.active() then
+					lines = { lines[1], lines[2] }
+					driftHinted = false
+					roadHints = true
+				end
+				for i, line in lines do
+					-- (Not over an open menu: toasts sit low then, and "Hop out and tap Warp" covered
+					-- the race card's green start button, Studio replay 2026-12-26.)
+					while driving() and MenuTouch.open() do
+						task.wait(0.5)
+					end
+					-- (A race from here on: where to go in the world can wait for the next drive.)
+					if not driving() or (i > 2 and RaceLock.active()) then
 						return
 					end
 					say(line[1], line[2])

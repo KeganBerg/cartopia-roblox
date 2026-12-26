@@ -39,6 +39,7 @@ export type Piece = {
 	su: number?, -- a sail's offset from the hub, across and up in the turning sails' plane
 	sy: number?,
 	shadow: boolean?,
+	heat: boolean?, -- heat shimmers over it (a campfire's embers; client/HeatHaze)
 	a: number?, -- an animal's piece: its index in FarmProps.cell's animals
 	-- s = "Mesh": a piece of an animal (shared/Animals has its fields).
 	mesh: string?,
@@ -2367,7 +2368,7 @@ local function campfire(out: { Piece }, u: number, v: number, winter: boolean)
 		local a = k / 3 * math.pi
 		add(out, "FireLog", "Cylinder", u, 0.5 + k * 0.25, v, 4, 0.7, 0.7, LOG_DARK, { m = "Wood", ry = a })
 	end
-	add(out, "Embers", "Block", u, 0.25, v, 2.2, 0.3, 2.2, "#ff7043", { m = "Neon", t = 0.25 })
+	add(out, "Embers", "Block", u, 0.25, v, 2.2, 0.3, 2.2, "#ff7043", { m = "Neon", t = 0.25, heat = true })
 	-- Log seats round it.
 	for k, a in { 0.4, 2.2, 4.1 } do
 		local su, sv = u + math.cos(a) * 7, v + math.sin(a) * 7

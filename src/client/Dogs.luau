@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local DogShapes = require(Shared:WaitForChild("DogShapes")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail"))
 
 local Dogs = {}
 
@@ -100,11 +101,11 @@ local FIXED: { [string]: string } = {
 	tag = "#ffd23f",
 }
 
-local NEAR = 90
+local NEAR = if Detail.low() then 50 else 90
 local HIDDEN = CFrame.new(0, -10000, 0)
-local LINKS = 10 -- lengths a leash is drawn in
-local STEPS = 20 -- steps its curve is worked out in
-local LEASH_THICK = 0.06
+local LINKS = 16 -- lengths a leash is drawn in
+local STEPS = 32 -- steps its curve is worked out in
+local LEASH_THICK = 0.036
 local ROUND = 2 -- how far round its neck a collar's ring slides (radians, from the back)
 
 -- A breed and a coat (an index into its COATS) for a number, the same every time.
@@ -371,9 +372,10 @@ function Dogs.pose(dog: Dog, at: CFrame, now: number, eye: Vector3?, hand: Vecto
 	-- The neck and head: up and looking about; down to the ground for a sniff, nosing side to side.
 	local nl = math.sqrt(j.head[2] ^ 2 + j.head[3] ^ 2)
 	local slope = math.atan2(j.head[2], j.head[3])
-	-- (Head down, the neck sinks into the chest, or its round end would hump up out of the back.)
+	-- (Head down, the neck comes forward and a little lower, so it covers the chest it's bent over and its
+	-- round end doesn't hump up out of the back: more so on short legs, whose neck turns less.)
 	local thick = (j.neck[2] - y0) * sniff
-	local root = body * place(j.neck[1], j.neck[2] - thick * 0.75, j.neck[3] + thick * 0.4)
+	local root = body * place(j.neck[1], j.neck[2] - thick * (if leg < 0.6 then 0.28 else 0.1), j.neck[3] + thick * 0.5)
 	local dip = slope - math.asin(math.clamp((headDown * k - root.Position.Y) / (nl * k), -0.92, 0.9))
 	local look = math.sin(now * 0.7 + dog.seed * 1.7) * 0.42 * (1 - walk) + math.sin(turn) * 0.04 * walk
 	local cock = math.max(0, math.sin(now * 0.43 + dog.seed) - 0.72) * 1.1 * sit

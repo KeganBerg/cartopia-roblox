@@ -18,6 +18,7 @@ local weather = require(Game.weather) :: any
 local TourRivals = require(Shared:WaitForChild("TourRivals"))
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 
 local Tour = {}
@@ -118,7 +119,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 		Ui.text({ Text = if beat then "✔" elseif r.boss then "👑" else tostring(i + 1), TextSize = 22, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(0, 34, 1, 0), TextColor3 = if beat then Color3.fromHex("#2e7d32") else api.DARK, Parent = row })
 		local pic = Thumb.new("Cars", r.model, UDim2.new(0, 70, 1, -6), Color3.fromHex(r.color))
 		pic.Position = UDim2.fromOffset(40, 3)
-		pic.Parent = row
+		CarStand.put(pic, row, { aspect = 1.2 })
 		Ui.text({ Text = r.name, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 116, 0, 4), Size = UDim2.new(1, -300, 0.5, 0), TextColor3 = Ui.INK, Parent = row })
 		local skill = if r.skill and data.SKILLS[r.skill] then ` {data.SKILLS[r.skill].icon}` else ""
 		Ui.text({ Text = `{distance.DIST[distance.tourDist(race)].label}   PI {r.pi}{skill}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 116, 0.5, -2), Size = UDim2.new(1, -300, 0.5, 0), TextColor3 = Ui.MUTED, Parent = row })

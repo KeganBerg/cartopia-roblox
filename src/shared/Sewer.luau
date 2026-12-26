@@ -1038,7 +1038,7 @@ function Sewer.cell(i: number, j: number): { Piece }
 		if c[1] == i and c[2] == j then
 			local ou, ov = deadEnd(i, j)
 			local back = frame(out, cu - ou * (W - 2.6), cv - ov * (W - 2.6), math.atan2(ou, ov))
-			page(back, 3.9, 4.2, -2.52, LOG[k] or LOG[#LOG])
+			page(back, 3.9, 6, -2.52, LOG[k] or LOG[#LOG])
 		end
 	end
 	-- Where you climb down: a MISSING poster for Gus, and his hard hat, lunchbox and lantern.

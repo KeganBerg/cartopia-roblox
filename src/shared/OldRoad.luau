@@ -294,7 +294,9 @@ local function tunnel(out: { Piece })
 	-- Stencilled signs on the walls for each way through.
 	for _, side in { 1, -1 } do
 		local cs = if side > 0 then T.len * 0.5 - 30 else T.len * 0.5 + 30
-		piece(out, "Stencil", "Block", at(cs, side * (H - 0.08), 10.5), mul(C, side), UP, 0.15, 1.9, 14, "#e9e3d3", "SmoothPlastic", {
+		-- (Midway between two ribs, under the water main and the cable tray.)
+		cs = math.floor(cs / OldRoad.RIB + 0.5) * OldRoad.RIB
+		piece(out, "Stencil", "Block", at(cs, side * (H - 0.08), 7.6), mul(C, side), UP, 0.15, 1.9, 14, "#e9e3d3", "SmoothPlastic", {
 			text = if side > 0 then "TO HIGHVALE" else "TO RING ROAD",
 			-- (Read from the road: the right wall's -X face going along, the left wall's toward the
 			-- other way's drivers.)
