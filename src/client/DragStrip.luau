@@ -397,6 +397,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		world = workspace:FindFirstChild("Dragway", true) or workspace
 	else
 		world, far = buildStrip(look.id, venue.dist, len)
+		VenueDress.start()
 	end
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
 	-- Roblox draws the sky in the fog's colour (the web keeps its blue sky dome out of the fog), so the
@@ -554,7 +555,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 
 	-- ── Top: the title and the X ─────────────────────────────────────────────────────────────
 	local title = ex.title or `Drag Race vs {rival.name}`
-	Ui.text({ Text = title, TextSize = 26, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.new(1, -200, 0, 34), Stroke = 2.5, Shadow = 3, Parent = screen })
+	local titleText = Ui.text({ Text = title, TextSize = 26, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.new(1, -200, 0, 34), Stroke = 2.5, Shadow = 3, Parent = screen })
 	local quit = Ui.closeButton({ Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(44, 44), Parent = screen }, function()
 		if over() then
 			return
@@ -591,30 +592,35 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local laneDots = {}
 	for i, lane in { { name = `You   {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name}   {rival.carName}`, color = rival.color } } do
 		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromHex("#0d1b2a"), BackgroundTransparency = 0.35, Parent = lanes }, { Ui.corner(14), Ui.stroke(2, Ui.WHITE, 0.6) })
-		Ui.text({ Text = lane.name, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -46, 1, 0), TextTransparency = 0.15, Parent = row })
-		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.95, 0, 0, 3), Size = UDim2.new(0, 4, 1, -6), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = row })
-		laneDots[i] = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.025, 0, 0.5, 0), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex(lane.color), ZIndex = 2, Parent = row }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
+		-- The name on the left, its car's dot running along its own track on the right, so the dot
+		-- never covers the name.
+		Ui.text({ Text = lane.name, Body = true, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.46, -18, 1, 0), TextTransparency = 0.15, Parent = row })
+		local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.48, 0, 0.5, 0), Size = UDim2.new(0.52, -22, 0, 4), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.7, BorderSizePixel = 0, Parent = row }, { Ui.round() })
+		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(4, 20), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = track })
+		laneDots[i] = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex(lane.color), ZIndex = 2, Parent = track }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
 	end
 
 	-- ── The venue chip, the countdown, and the calls ─────────────────────────────────────────
-	local chip = Ui.shadowed({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(300, 58), Parent = screen }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
+	-- (On the left, below Roblox's own buttons on a phone: in the middle it covered the start lights.)
+	local chip = Ui.shadowed({ Name = "Venue", Position = UDim2.fromOffset(20, 100), Size = UDim2.fromOffset(330, 62), Parent = screen }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
 	local chipFace = chip:FindFirstChild("Face") :: Frame
-	Ui.text({ Text = venue.icon or "🏁", TextSize = 30, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(44, 58), Parent = chipFace })
-	Ui.text({ Text = venue.note or "Race venue", Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(60, 8), Size = UDim2.new(1, -70, 0, 16), TextColor3 = Color3.fromHex("#cfe0ff"), Parent = chipFace })
-	Ui.text({ Text = venue.name or "Drag strip", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(60, 24), Size = UDim2.new(1, -70, 0, 26), Shadow = 2, Parent = chipFace })
+	Ui.text({ Text = venue.icon or "🏁", TextSize = 30, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(44, 62), Parent = chipFace })
+	Ui.text({ Text = venue.note or "Race venue", Body = true, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(60, 8), Size = UDim2.new(1, -66, 0, 18), TextColor3 = Color3.fromHex("#cfe0ff"), Parent = chipFace })
+	Ui.text({ Text = venue.name or "Drag strip", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(60, 27), Size = UDim2.new(1, -66, 0, 26), Shadow = 2, Parent = chipFace })
 
-	local count = Ui.text({ Text = "", TextSize = 120, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(400, 140), Stroke = 5, Shadow = 6, Parent = screen })
+	local count = Ui.text({ Text = "", TextSize = 120, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.37), Size = UDim2.fromOffset(400, 140), Stroke = 5, Shadow = 6, Parent = screen })
 	-- A keyboard and no touch screen: the hints name the keys.
 	local keys = UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
-	local hint = Ui.text({ Text = "", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.4, 80), Size = UDim2.fromOffset(600, 30), Stroke = 2.5, Shadow = 2, Parent = screen })
+	local hint = Ui.text({ Text = "", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.37, 66), Size = UDim2.fromOffset(600, 30), Stroke = 2.5, Shadow = 2, Parent = screen })
 	local callLabel = Ui.text({ Text = "", TextSize = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(700, 60), Stroke = 4, Shadow = 4, Parent = screen })
 	local spinNote = Ui.text({ Text = "💨 Wheelspin", TextSize = 22, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(300, 30), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
 	-- Each car's skill, flashed while it is working (Race.tsx skill-flash); the rival's takes the
 	-- place of its boost note.
 	local mySkill = spec.mySkill and data.SKILLS[spec.mySkill]
 	local theirSkill = if live then nil else rival.skill and data.SKILLS[rival.skill]
-	local skillNote = Ui.text({ Text = if mySkill then `{mySkill.icon} {mySkill.name}!` else "", TextSize = 24, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 20, 0, 70), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#ffe082"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
-	local theirNote = Ui.text({ Text = `{rival.name}: 🔥 Boost!`, TextSize = 20, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 102), Size = UDim2.fromOffset(320, 28), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#ffab91"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
+	-- (Drawn in the controls, above BOOST and SHIFT, once those are made: up top on a phone the
+	-- scaled-down screen put them under Roblox's own buttons.)
+	local skillNote: TextLabel, theirNote: TextLabel
 
 	-- ── Bottom: BOOST under the left thumb, the tach in the middle, SHIFT under the right ─────
 	local bottom = Ui.new("Frame", { Name = "Controls", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 190), BackgroundTransparency = 1, Parent = screen })
@@ -627,18 +633,23 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 
 	local dialRing = Ui.stroke(4, Color3.fromHex("#cfd8dc"))
 	local dial = Ui.new("Frame", { Name = "Tach", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(180, 180), BackgroundColor3 = Color3.fromHex("#1b1f24"), BackgroundTransparency = 0.15, Parent = bottom }, { Ui.round(), dialRing })
-	local speed = Ui.text({ Text = "0 km/h", TextSize = 24, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(220, 30), Stroke = 2.5, Shadow = 2, Parent = dial })
 	-- The arc: one smooth band (client/Arc; Kegan, 2026-12-13: the dots were "terrible"),
 	-- coloured for the shift band and the red line each time the band moves.
 	local arc = Arc.new({ parent = dial, center = UDim2.fromScale(0.5, 0.5), radius = 70, thickness = 13, from = -210, to = 30, step = 2 })
 	local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(132, 6), BackgroundTransparency = 1, ZIndex = 3, Parent = dial })
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff9100"), BorderSizePixel = 0, ZIndex = 3, Parent = needle }, { Ui.round() })
-	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromHex("#eceff1"), ZIndex = 4, Parent = dial }, { Ui.round() })
-	local gearText = Ui.text({ Text = "GEAR 1", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 30), Size = UDim2.fromOffset(120, 24), ZIndex = 4, Parent = dial })
+	-- The gear in the needle's hub and the speed in the dial's open bottom, so nothing floats over
+	-- the cars.
+	local hub = Ui.new("Frame", { Name = "Hub", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Color3.fromHex("#263238"), ZIndex = 4, Parent = dial }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#eceff1")) })
+	local gearText = Ui.text({ Name = "Gear", Text = "1", TextSize = 30, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = hub })
+	local speed = Ui.text({ Name = "Speed", Text = "0", TextSize = 34, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 28), Size = UDim2.fromOffset(100, 34), Stroke = 2, ZIndex = 5, Parent = dial })
+	Ui.text({ Name = "Unit", Text = "KM/H", TextSize = 15, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 60), Size = UDim2.fromOffset(80, 18), TextColor3 = Color3.fromHex("#cfd8dc"), ZIndex = 5, Parent = dial })
 
 	local shiftShadow, shiftFace = Ui.button({ Name = "Shift", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.fromOffset(200, 120), Parent = bottom }, "green", nil, { radius = 26, stroke = 4, drop = 6, dark = 0.35 })
 	local _ = shiftShadow
 	local shiftText = Ui.text({ Text = "HOLD ▶", TextSize = 36, Size = UDim2.fromScale(1, 1), Stroke = 3, Shadow = 3, Parent = shiftFace })
+	skillNote = Ui.text({ Text = if mySkill then `{mySkill.icon} {mySkill.name}!` else "", TextSize = 24, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -148), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#ffe082"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = bottom })
+	theirNote = Ui.text({ Text = `{rival.name}: 🔥 Boost!`, TextSize = 20, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -134), Size = UDim2.fromOffset(320, 28), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#ffab91"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = bottom })
 	local shiftGrad = shiftFace:FindFirstChildWhichIsA("UIGradient")
 
 	-- ── Presses ───────────────────────────────────────────────────────────────────────────────
@@ -716,7 +727,17 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	end))
 
 	-- ── The result card ───────────────────────────────────────────────────────────────────────
+	local resultUp = false
+	-- The card stands alone: no title, lanes or camera button behind it.
+	local function clearTop()
+		resultUp = true
+		titleText.Visible = false
+		lanes.Visible = false
+		camBtn.Visible = false
+		camFlash.Visible = false
+	end
 	local function showResult(res: any)
+		clearTop()
 		local won = res.won
 		if moments then
 			pcall(moments.finish, won == true)
@@ -764,7 +785,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local rows: { { any } } = { { "You", res.myTime, won }, { rival.name, res.theirTime, not won } }
 		for i, t in rows do
 			local box = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(0.5, -5, 1, 0), BackgroundColor3 = if t[3] then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = times }, { Ui.corner(12), Ui.stroke(2, if t[3] then Color3.fromHex("#43a047") else Ui.EDGE) })
-			Ui.text({ Text = t[1], Body = true, TextSize = 12, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 4), TextColor3 = Ui.MUTED, Parent = box })
+			Ui.text({ Text = t[1], Body = true, TextSize = 16, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 4), TextColor3 = Ui.MUTED, Parent = box })
 			local secs: number = t[2]
 			Ui.text({ Text = if secs < math.huge then string.format("%.2fs", secs) else "DNF", TextSize = 22, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 24), TextColor3 = Ui.INK, Parent = box })
 		end
@@ -772,7 +793,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		-- How the run went: launch, perfect shifts, top speed.
 		local launch = res.launch or ""
 		local launchWord = if launch:sub(1, 7) == "PERFECT" then "Perfect" elseif launch:sub(1, 4) == "Good" then "Good" elseif launch:sub(1, 5) == "WHEEL" then "Spin" else "Bogged"
-		line(`Launch {launchWord}   Perfect {res.perfect}/{math.max(res.shifts, 1)}   Top {race.kmh(res.top)} km/h`, y, 15, Ui.MUTED, { Body = true })
+		line(`Launch {launchWord}   Perfect {res.perfect}/{math.max(res.shifts, 1)}   Top {race.kmh(res.top)} km/h`, y, 17, Ui.MUTED, { Body = true })
 		y += 30
 		local coins = res.coins or 0
 		-- (No coins line on a race that pays none, the weekly boss's.)
@@ -812,7 +833,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 			y = Mastery.prize(card, res.mastery, y)
 		end
 		if not won and rival.pi > spec.myPi then
-			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 14, Color3.fromHex("#c62828"), { Body = true })
+			line(`Your PI {spec.myPi} < their PI {rival.pi}. Upgrade your car in the Garage.`, y, 16, Color3.fromHex("#c62828"), { Body = true })
 			y += 24
 		end
 		local buttons: { Button } = (ex.buttons and ex.buttons(res)) or { { text = if won then "Collect" else "Back" } }
@@ -834,6 +855,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	end
 
 	local function showFailed(why: string)
+		clearTop()
 		Sfx.lose()
 		local overlay = Ui.new("Frame", { Name = "Result", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0a1630"), BackgroundTransparency = 0.45, ZIndex = 45, Parent = screen })
 		local _, card = Ui.shadowed({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(400, 220), Parent = overlay }, { radius = 24, stroke = 4, drop = 8, color = Ui.SHEET })
@@ -914,6 +936,10 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local mz, tz = carZ(1, me), carZ(2, th)
 		meModel:PivotTo(FRAME * CFrame.new(meX, 0, mz))
 		themModel:PivotTo(FRAME * CFrame.new(themX, 0, tz))
+		-- The venue's movers, and its fans on their feet as the cars come past (client/VenueDress).
+		if not drag then
+			VenueDress.step(dt, { mz, tz })
+		end
 		-- The trails ride just over the road at each car's back bumper.
 		meFlame.CFrame = FRAME * CFrame.new(meX, 0.5, mz - meBack)
 		meTrail.Enabled = me.burning == true
@@ -1025,11 +1051,13 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 
 		-- Overlay.
 		chip.Visible = not counting or n > 0
-		lanes.Visible = n == 0 and t > 0.8
+		lanes.Visible = n == 0 and t > 0.8 and not resultUp
 		for i, racer in { me, th } do
-			laneDots[i].Position = UDim2.new(0.025 + math.min(1, racer.dist / spec.track) * 0.925, 0, 0.5, 0)
+			laneDots[i].Position = UDim2.new(math.min(1, racer.dist / spec.track), 0, 0.5, 0)
 		end
-		Ui.setText(count, if counting and n > 0 then tostring(n) elseif counting and t < 0.5 then "GO!" else "")
+		-- (The launch's own call takes GO's place: the two used to draw over each other.)
+		local called = r.call and (r.tick - r.callTick) * DragRace.DT <= 0.9
+		Ui.setText(count, if counting and n > 0 then tostring(n) elseif counting and t < 0.5 and not called then "GO!" else "")
 		Ui.setColor(count, if n == 0 then Color3.fromHex("#76ff03") else Ui.WHITE)
 		local onLine = not me.launched
 		local light = ""
@@ -1062,8 +1090,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		Ui.setText(theirNote, if theirsOn then `{rival.name}: {theirSkill.icon} {theirSkill.name}!` else `{rival.name}: 🔥 Boost!`)
 		theirNote.Visible = not over() and (theirsOn or th.burning)
 		skillNote.Visible = mySkill ~= nil and r.mySkillOn and not over()
-		Ui.setText(speed, `{race.kmh(me.speed)} km/h`)
-		Ui.setText(gearText, `GEAR {me.gear + 1}`)
+		Ui.setText(speed, tostring(race.kmh(me.speed)))
+		Ui.setText(gearText, tostring(me.gear + 1))
 		needle.Rotation = -210 + math.min(1.05, rpm) * 240
 		local key = `{onLine}{b.lo}{b.hi}`
 		if key ~= bandKey then

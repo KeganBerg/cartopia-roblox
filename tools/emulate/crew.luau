@@ -1,0 +1,226 @@
+--!nocheck
+-- The Social menu's Crew tab (client/Social/Crew) on a laptop and a phone sideways, from the real
+-- crew modules (server/Crews, CrewGoals, CrewBattles, CrewParts, CrewNews) kept in memory: no Crew
+-- House, looking for a crew, a crew of one, and a busy crew of 20 at war with another:
+--   lune run tools/emulate/crew.luau build/place.rbxl
+--   node tools/emulate/render.mjs <web> build/crew.json build/crew-<shot>-<size>.png build/crew-<shot>-<size>-gui.json
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Instance, Vector2, UDim2, Color3 = roblox.Instance, roblox.Vector2, roblox.UDim2, roblox.Color3
+
+local Emu = require("./roblox")
+local Gui = require("./gui")
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local remotes = Instance.new("Folder")
+remotes.Name = "Cartopia"
+for _, n in { "Act", "Race", "Crate", "Arcade", "Meshes", "Social", "WebLink" } do
+	local r = Instance.new("RemoteFunction")
+	r.Name = n
+	r.Parent = remotes
+end
+for _, n in { "Town", "Kart", "LevelPicture" } do
+	local r = Instance.new("RemoteEvent")
+	r.Name = n
+	r.Parent = remotes
+end
+remotes.Parent = game:GetService("ReplicatedStorage")
+local G = game:GetService("ReplicatedStorage").Shared.Game
+local data = emu.require(G.data)
+local store = emu.require(G.store)
+
+local server = game:GetService("ServerScriptService"):FindFirstChild("Crews", true).Parent
+local Crews, Goals, Battles, Parts, News = emu.require(server.Crews), emu.require(server.CrewGoals), emu.require(server.CrewBattles), emu.require(server.CrewParts), emu.require(server.CrewNews)
+local now = os.time()
+local function clock()
+	return now
+end
+local NAMES = { "Kegan", "Rosa", "Mina", "Ivo", "Maximilian the Great", "Gabe", "Tess", "Otto", "Priya", "Jun", "Lena", "Sam", "Noor", "Finn", "Ada", "Cole", "Yara", "Beck", "Dot", "Hugo" }
+local function who(i, k)
+	return { name = NAMES[i] .. (k or ""), town = "Town", level = 4 + i, power = 300 + i * 37, wins = i, trophies = i }
+end
+local function world()
+	local n = 0
+	local w = {}
+	w.crews = Crews.new({ clock = clock, newId = function()
+		n += 1
+		return `crew{n}`
+	end, emblems = data.CLAN_EMBLEMS, colors = data.CLAN_COLORS, week = function()
+		return "w"
+	end })
+	w.goals = Goals.new({ clock = clock })
+	w.parts = Parts.new({ clock = clock })
+	w.news = News.new({ clock = clock })
+	w.battles = Battles.new({ clock = clock, crews = function()
+		return w.crews:browse()
+	end, crew = function(id)
+		return w.crews:crew(id)
+	end, emblems = data.CLAN_EMBLEMS, colors = data.CLAN_COLORS, ghost = function(id)
+		local c = data.CARS[2 + id % 9]
+		return { t = 30 + id % 7, car = c.name, model = c.id, color = "#3a6ea5", pi = 300 + id }
+	end })
+	return w
+end
+local function start(w, id, name, tag, over)
+	local s = { name = name, tag = tag, emblem = data.CLAN_EMBLEMS[1 + id % #data.CLAN_EMBLEMS], color = data.CLAN_COLORS[1 + id % #data.CLAN_COLORS], motto = "", minLevel = 1, joinMode = "open" }
+	for k, v in over or {} do
+		s[k] = v
+	end
+	return (w.crews:create(id, who(1 + (id - 1) % 20, ""), s))
+end
+-- What the "crew" op answers (server/init), from these modules.
+local w, house, level, mates
+local function answer(q)
+	local mine = w.crews:mine(1)
+	if mine then
+		local count = 0
+		for _ in mine.crew.members do
+			count += 1
+		end
+		mine.house = house
+		mine.goal = w.goals:goal(1, mine.crew.id, count)
+		mine.parts = w.parts:list(mine.crew.id, 1)
+		mine.battle = w.battles:battle(1, mine.crew.id, {})
+		mine.news = w.news:list(mine.crew.id)
+		mine.here = mates
+		return mine
+	end
+	return { house = house, browse = Crews.forPlayer(w.crews:browse(q), level, now), asked = w.crews:asked(1), level = level, goal = w.goals:goal(1, nil, 0), battle = w.battles:battle(1, nil, {}) }
+end
+local function reset(h)
+	w, house, level, mates = world(), h, 5, {}
+end
+local function others()
+	start(w, 101, "Night Riders", "NITE", { motto = "We race until the sun comes up" })
+	start(w, 102, "Harbor Kings", "HK", { joinMode = "request" })
+	start(w, 103, "Maximum Overdrive Racing", "MAXO", { minLevel = 20 })
+	start(w, 104, "Quiet Ones", "SHH", { joinMode = "closed" })
+	for i = 2, 6 do
+		w.crews:ask(100 + 10 * i, who(i), "crew1")
+	end
+end
+local SCENES = {
+	nohouse = { function()
+		reset(false)
+		others()
+	end },
+	browse = { function()
+		reset(true)
+		others()
+	end },
+	create = { function()
+		reset(true)
+		others()
+	end, { creating = true } },
+	solo = { function()
+		reset(true)
+		start(w, 1, "Sunset Drifters", "SDX9")
+		w.goals:add(1, "crew1", 1, 12, 4)
+		w.battles:races(1, "crew1", "Kegan", 4, 1)
+	end },
+	busy = { function()
+		reset(true)
+		local id = start(w, 1, "Sunset Drifters", "SDX9")
+		local rival = start(w, 101, "Night Riders", "NITE")
+		for i = 2, 20 do
+			w.crews:ask(i, who(i), id)
+			w.crews:ask(100 + i, who(i, "2"), rival)
+		end
+		w.crews:setRank(1, 2, "co_leader")
+		for i = 1, 9 do
+			w.goals:add(i, id, 20, 40 + i * 9, 20)
+			w.battles:races(i, id, NAMES[i], 20 + i, 9)
+			w.battles:races(100 + i, rival, NAMES[i], 14 + i, 9)
+			w.battles:scoredFor(i, id)
+		end
+		w.battles:battle(1, id, {})
+		w.parts:ask(2, id, "Rosa")
+		w.parts:ask(5, id, NAMES[5])
+		w.news:add(id, 2, "Rosa", "👹", "beat the weekly boss")
+		w.news:add(id, 5, NAMES[5], "🎲", "rolled Golden Phantom (1 in 25K)")
+		mates = { 2, 5 }
+	end },
+}
+local SHOTS = {
+	{ "nohouse", "nohouse" }, { "browse", "browse" }, { "create", "create" },
+	{ "solo", "solo", "home" }, { "solowar", "solo", "war" }, { "solochests", "solo", "chests" }, { "solodrivers", "solo", "drivers" },
+	{ "home", "busy", "home" }, { "war", "busy", "war" }, { "chests", "busy", "chests" }, { "drivers", "busy", "drivers" },
+	{ "manage", "busy", "drivers", nil, { manage = 2 } }, { "ladder", "busy", "drivers", "ladder" }, { "parts", "busy", "drivers", "parts" }, { "settings", "busy", "settings" },
+}
+roblox.implementMethod("RemoteFunction", "InvokeServer", function(remote, op, arg)
+	if remote.Name == "Social" and op == "crew" then
+		return true, answer(arg)
+	elseif remote.Name == "Social" and op == "crewLadder" then
+		local rows = {}
+		for i = 1, 20 do
+			local c = data.CARS[2 + i % 9]
+			table.insert(rows, { id = i, name = NAMES[i], level = i, t = if i < 18 then 28 + i * 0.731 else nil, par = i > 9, car = if i < 18 then c.name else nil, model = c.id, pi = 300 + i })
+		end
+		return true, { rows = rows, fuel = data.RACE_FUEL }
+	end
+	return true, nil
+end)
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Ui = emu.require(client.Ui)
+local Friends = emu.require(client.Panels.Friends)
+local Crew = emu.require(client.Social.Crew)
+local player = Instance.new("Player")
+player.UserId = 1
+player:SetAttribute("CanChat", true)
+Instance.new("PlayerGui").Parent = player
+game:GetService("Players").LocalPlayer = player
+player.Parent = game:GetService("Players")
+store.useGame.setState({ coins = 50000, level = 5, cars = { { uid = "c1", model = data.CARS[2].id, upgrades = { engine = 1, turbo = 0, tires = 0, weight = 0 }, mods = {}, color = "#3a6ea5" } } })
+-- (The tab opens on the shot's view: the state the menu would hold after the taps.)
+local draw = Crew.draw
+local want = {}
+Crew.draw = function(list, kit, state)
+	if not state.shot then
+		state.shot = true
+		for k, v in want do
+			state[k] = v
+		end
+	end
+	return draw(list, kit, state)
+end
+local only = process.env.ONLY
+local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }
+for _, shot in SHOTS do
+	if only and not table.find(only:split(","), shot[1]) then
+		continue
+	end
+	for name, wh in SIZES do
+		local W, H = wh[1], wh[2]
+		SCENES[shot[2]][1]()
+		want = shot[5] or SCENES[shot[2]][2] or {}
+		want = table.clone(want)
+		want.view, want.sub = shot[3], shot[4]
+		local cam = Instance.new("Camera")
+		cam.ViewportSize = Vector2.new(W, H)
+		game.Workspace.CurrentCamera = cam
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "Hud"
+		gui.Parent = player.PlayerGui
+		-- As the HUD lays it out (client/Hud fit).
+		local sc = math.clamp(math.min(W / 1280, H / 800), 0.55, 1)
+		Ui.new("Frame", { Name = "Town", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#5b6b52"), BorderSizePixel = 0, Parent = gui })
+		local root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromOffset(W / sc, H / sc), Parent = gui })
+		Ui.new("UIScale", { Scale = sc, Parent = root })
+		local ctx = { gui = root, close = function() end, toast = function() end, setVisit = function() end, open = function() end }
+		Friends.open(ctx, "clan")
+		Emu.resumeWaits()
+		Emu.resumeWaits()
+		local scroll = tonumber(process.env.SCROLL)
+		local list = root:FindFirstChild("List", true)
+		if scroll and list then
+			list.CanvasPosition = Vector2.new(0, scroll)
+		end
+		fs.writeFile(`build/crew-{shot[1]}-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, W, H), bubbles = {} }))
+		gui:Destroy()
+		Emu.resumeWaits()
+	end
+end
+fs.writeFile("build/crew.json", serde.encode("json", { parts = {} }))
+print("ok")

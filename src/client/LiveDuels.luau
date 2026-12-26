@@ -7,7 +7,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AskCard = require(script.Parent.AskCard)
 local Remote = require(script.Parent.Remote)
+local Sfx = require(script.Parent.Sounds.Sfx)
 local DragStrip = require(script.Parent.DragStrip)
 
 local LiveDuels = {}
@@ -64,6 +66,36 @@ function LiveDuels.answer(id: string, yes: boolean): boolean
 	end
 	changed:Fire()
 	return ok
+end
+
+-- The challenges already shown as a card.
+local asked: { [string]: boolean } = {}
+
+-- A new challenge comes up as a card (client/AskCard) with Race and No thanks: it's only open 45
+-- seconds, and the 🏁 bell is easy to miss (and hidden) out driving or visiting.
+local function ask(ctx: any, inv: any)
+	if asked[inv.id] then
+		return
+	end
+	asked[inv.id] = true
+	AskCard.show(ctx, {
+		key = `duel:{inv.id}`,
+		text = `🏁 {inv.name or "A driver"} wants to race you!`,
+		yes = "Race!",
+		left = inv.left or LiveDuels.INVITE,
+		stroke = Color3.fromHex("#ffc531"),
+		sound = Sfx.challenge,
+		answer = function(yes: boolean)
+			LiveDuels.answer(inv.id, yes)
+		end,
+	}, function(): boolean
+		for _, w in LiveDuels.waiting() do
+			if w.id == inv.id then
+				return true
+			end
+		end
+		return false
+	end)
 end
 
 local function busy(): boolean
@@ -142,6 +174,9 @@ function LiveDuels.start(ctx: any)
 			LiveDuels.invites = payload
 			LiveDuels.heardAt = os.clock()
 			changed:Fire()
+			for _, inv in LiveDuels.waiting() do
+				ask(ctx, inv)
+			end
 		elseif event == "declined" then
 			local out = LiveDuels.outgoing
 			LiveDuels.outgoing = nil
@@ -160,6 +195,9 @@ function LiveDuels.start(ctx: any)
 			LiveDuels.invites = list
 			LiveDuels.heardAt = os.clock()
 			changed:Fire()
+			for _, inv in LiveDuels.waiting() do
+				ask(ctx, inv)
+			end
 		end
 	end)
 end

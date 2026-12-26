@@ -66,6 +66,7 @@ local Landscape = {}
 
 local V = 4 -- a voxel's size
 local CHUNK = 32 -- voxels across a chunk (128 studs)
+local CLIFF = 24 -- a column with more of its side than this showing is a cliff's face (12 is level ground's)
 local SAMPLE = 2 -- the shape is worked out every SAMPLE voxels (8 studs) and filled in between
 -- Roblox draws a column's surface about half a voxel above its filled height (measured in Studio,
 -- 2026-12-14: everything set on shared/Landscape's ground sank ~2 studs into it), so the fill
@@ -370,6 +371,15 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
+					end
+					if deep and fill == Enum.Material.Rock and h - floor > CLIFF then
+						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
+						local m2 = math.max(math.abs(cx), math.abs(cz))
+						if m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
+							-- The rim's sheer faces on the land's side (the far side faces nothing):
+							-- banded, not one plain fill.
+							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
+						end
 					end
 					if water and solid < 0.5 then
 						-- Mostly lake: water, not a sliver of ground.
