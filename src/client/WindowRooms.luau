@@ -555,7 +555,21 @@ function WindowRooms.start()
 	folder = f
 	local queue: { { body: BasePart, panes: { BasePart } } } = {}
 	local wait = 0
+	-- Nothing until the player's town is in, and a few seconds more (loading comes first).
+	local Players = game:GetService("Players")
+	local readyAt: number? = nil
+	local started = os.clock()
 	RunService.RenderStepped:Connect(function(dt)
+		if not readyAt then
+			local me = Players.LocalPlayer
+			if me and me:GetAttribute("TownReady") ~= true and os.clock() - started < 60 then
+				return
+			end
+			readyAt = os.clock() + 3
+		end
+		if os.clock() < readyAt then
+			return
+		end
 		wait -= dt
 		if wait <= 0 then
 			wait = EVERY
