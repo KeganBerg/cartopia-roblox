@@ -348,8 +348,8 @@ function Sparkplug.build(parent: Instance): Model
 		box(shop, "PillarGuardStripe", Vector3.new(4.5, 0.6, 2.9), px, T + 2, FZ + 1.2, IRON)
 	end
 	box(shop, "Header", Vector3.new(2 * H, HT - DH, 2.4), 0, T + DH + (HT - DH) / 2, FZ + 1.2, BRICK, { Material = M.Brick, CastShadow = true })
-	box(shop, "Lintel", Vector3.new(2 * H, 1.2, 3.2), 0, T + DH + 0.6, FZ + 1.2, CREAM, { Material = M.Concrete })
-	box(shop, "Cornice", Vector3.new(2 * H + 4, 1.6, 4), 0, T + HT + 0.4, FZ + 1, NAVY, { Material = M.Metal })
+	box(shop, "Lintel", Vector3.new(2 * H, 1.2, 3.0), 0, T + DH + 0.5, FZ + 1.2, CREAM, { Material = M.Concrete })
+	box(shop, "Cornice", Vector3.new(2 * H + 4, 1.6, 4.4), 0, T + HT + 0.4, FZ + 0.9, NAVY, { Material = M.Metal })
 	-- The name, big along the front: a navy board with a gold frame.
 	local nameW, nameH = 96, 7.4
 	box(shop, "NameFrame", Vector3.new(nameW + 1.6, nameH + 1.6, 0.6), -14, T + DH + 4.8, FZ - 0.1, GOLD, { Material = M.Metal })
@@ -367,7 +367,7 @@ function Sparkplug.build(parent: Instance): Model
 		-- The door, rolled up in its drum under the lintel, and its side tracks.
 		bar(shop, "DoorRoll", 2.6, S.BAY_W, bx, T + DH - 1.4, FZ + 2.6, STEEL, false, { Material = M.DiamondPlate })
 		for _, side in { -1, 1 } do
-			box(shop, "DoorTrack", Vector3.new(0.6, DH - 2, 0.8), bx + side * (half - 0.3), T + (DH - 2) / 2, FZ + 2.6, STEEL_DARK, { Material = M.Metal })
+			box(shop, "DoorTrack", Vector3.new(0.6, DH - 2, 0.8), bx + side * (half - 0.4), T + (DH - 2) / 2, FZ + 2.6, STEEL_DARK, { Material = M.Metal })
 		end
 		-- The lift: a steel pad with hazard edges, two red posts and their arms.
 		local lz = S.LIFT_Z
@@ -423,7 +423,8 @@ function Sparkplug.build(parent: Instance): Model
 	-- Its glass front: tall panes in navy frames, a door in the middle.
 	box(shop, "Shopfront", Vector3.new(ow, DH - 2, 0.4), ox, T + 2 + (DH - 2) / 2, FZ + 1.4, GLASS, { Material = M.Glass, Transparency = 0.55 })
 	box(shop, "ShopfrontSill", Vector3.new(ow, 2, 2), ox, T + 1, FZ + 1.4, NAVY, { Material = M.Metal })
-	for k = 0, 4 do
+	-- (The last one would sit inside the corner pier.)
+	for k = 0, 3 do
 		box(shop, "Mullion", Vector3.new(0.8, DH - 2, 0.8), O.x0 + k * ow / 4, T + 2 + (DH - 2) / 2, FZ + 1.4, NAVY, { Material = M.Metal })
 	end
 	-- A striped awning over it.
