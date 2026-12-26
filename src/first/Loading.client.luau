@@ -161,7 +161,7 @@ waitFor(function()
 	end
 	-- (A new player waits for them too: the plot picker flies over the 3D world, and without its
 	-- shapes it was bare flat plates.)
-	return workspace:GetAttribute("ShapesReady") == true
+	return workspace:GetAttribute("ShapesPlayable") == true or workspace:GetAttribute("ShapesReady") == true
 end)
 
 stepDone("shapes")
