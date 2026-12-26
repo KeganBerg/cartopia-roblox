@@ -124,7 +124,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("CornerBoard", "Block", sx * (W / 2 + 0.85), EAVE / 2, -0.15, 0.3, EAVE, 0.9, trim, "Wood", { lod = "near" })
 		put("CornerBoard", "Block", sx * (W / 2 + 0.85), EAVE / 2, D + 0.6, 0.3, EAVE, 0.9, trim, "Wood", { lod = "near" })
 	end
-	put("ShopBack", "Block", 0, EAVE / 2, D + 0.4, W + 1.6, EAVE, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
+	put("ShopBack", "Block", 0, H1 / 2, D + 0.4, W + 1.6, H1, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
+	-- The upper storey behind its front: one block, whose rooms client/WindowRooms cuts in behind
+	-- the windows, front and back (nobody can go up there).
+	put("UpperFloor", "Block", 0, (H1 + EAVE) / 2, (0.2 + D + 0.8) / 2, W, H2, D + 0.6, wall, "WoodPlanks", { lod = "both", solid = true })
 	-- The shop floor's front: pilasters, a riser under each window, the glass (a mullion in each),
 	-- the open doorway with its frame and transom, the fascia band carrying the sign.
 	for _, sx in { -1, 1 } do
@@ -171,10 +174,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	local shutter = cols[seed % #cols + 1]
 	for i = 0, nw - 1 do
 		local a = -W / 2 + (i + 0.5) * span
-		put("UpperGlass", "Block", a, (sill + head) / 2, -0.1, winW, head - sill, 0.3, "#5f8fa8", "Glass", { lod = "both", t = 0.15 })
+		put("UpperGlass", "Block", a, (sill + head) / 2, -0.33, winW, head - sill, 0.3, "#5f8fa8", "Glass", { lod = "both", t = 0.15, room = "home" })
 		put("WinFrame", "Block", a, (sill + head) / 2, -0.25, winW + 0.6, head - sill + 0.6, 0.2, trim, "Wood", { lod = "near" })
-		put("WinBar", "Block", a, (sill + head) / 2, -0.3, 0.25, head - sill, 0.2, trim, "Wood", { lod = "fine" })
-		put("WinBar", "Block", a, (sill + head) / 2 + 0.6, -0.3, winW, 0.25, 0.2, trim, "Wood", { lod = "fine" })
+		put("WinBar", "Block", a, (sill + head) / 2, -0.5, 0.25, head - sill, 0.2, trim, "Wood", { lod = "fine" })
+		put("WinBar", "Block", a, (sill + head) / 2 + 0.6, -0.5, winW, 0.25, 0.2, trim, "Wood", { lod = "fine" })
 		for _, e in { -1, 1 } do
 			put("Shutter", "Block", a + e * (winW / 2 + 1.25), (sill + head) / 2, -0.45, 2.1, head - sill, 0.25, shutter, "WoodPlanks", { lod = "near" })
 		end
@@ -224,7 +227,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	put("GableVentIn", "Cylinder", 0, EAVE + rise * 0.42, -0.72, 0.2, 1.8, 1.8, "#3d4a52", "Wood", { lod = "fine", ry = HALF_PI })
 	-- Two windows in the back of the upper storey.
 	for _, a in { -W / 4, W / 4 } do
-		put("BackGlass", "Block", a, H1 + 5.5, D + 0.88, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
+		put("BackGlass", "Block", a, H1 + 5.5, D + 0.93, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15, room = "home" })
 		put("BackFrame", "Block", a, H1 + 5.5, D + 0.9, 4.2, 5.8, 0.1, trim, "Wood", { lod = "near" })
 	end
 	-- The sides and the back, seen from the pier and the back lanes: a stone foot, a band between the

@@ -229,6 +229,13 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part:SetAttribute("Night", p.lamp)
 		part:AddTag("Lantern")
 	end
+	if p.room then
+		-- A window of a building nobody can walk into, on a solid wall block: a furnished room is cut
+		-- in behind it near the camera (client/WindowRooms), lit some nights (client/WindowLights).
+		part:SetAttribute("RoomKind", p.room)
+		-- (An abandoned one never lights: WindowLights only knows "Window".)
+		part:AddTag(if string.sub(p.room, 1, 5) == "ruin:" then "SeeGlass" else "Window")
+	end
 	if p.light then
 		-- A lamp that lights its surroundings (the Temple of the Sun's lanterns, braziers and lava).
 		local l = Instance.new("PointLight")

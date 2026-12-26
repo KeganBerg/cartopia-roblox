@@ -1104,7 +1104,7 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 		for f = 0, floors - 1 do
 			local y0 = TOP + f * FH
 			box(tw, "Floor", x0, x1, z0, z1, y0, y0 + 1, CONCRETE, { Material = M.Concrete })
-			box(tw, "Glass", x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, y0 + 1, y0 + FH, GLASS, { Material = M.Glass, Transparency = 0.25, Reflectance = 0.15 })
+			box(tw, "Glass", x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, y0 + 1, y0 + FH, GLASS, { Material = M.Glass, Transparency = 0.6, Reflectance = 0.08 })
 			for _, x in { x0, x1 } do
 				box(tw, "Pillar", x - 0.8, x + 0.8, z0 - 0.8, z0 + 0.8, y0, y0 + FH, WHITE, { Material = M.Concrete })
 				box(tw, "Pillar", x - 0.8, x + 0.8, z1 - 0.8, z1 + 0.8, y0, y0 + FH, WHITE, { Material = M.Concrete })
@@ -1113,6 +1113,74 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 			if f > 0 then
 				box(tw, "Balcony", x0 - 1, x1 + 1, z0 - 4, z0, y0, y0 + 0.8, WHITE, { Material = M.Concrete })
 				box(tw, "BalconyRail", x0 - 1, x1 + 1, z0 - 4, z0 - 3.6, y0 + 0.8, y0 + 4, STEEL, { Material = M.Metal, Transparency = 0.2 })
+			end
+		end
+		-- What's inside, through the glass: a core of lifts at the back of each floor, ceiling lights,
+		-- and what the floor is for: the pit office, timing, race control and the commentators, each
+		-- desk along the track side. (Streams with the dressing: too small to see from the hub.)
+		local rooms = model("TowerRooms", detail)
+		local cx = (x0 + x1) / 2
+		local INSIDE = { CanCollide = false, CanQuery = false }
+		local function thing(name: string, size: Vector3, x: number, y: number, z: number, c: Color3, mat: Enum.Material?)
+			part(rooms, name, size, CFrame.new(x, y, z), c, { CanCollide = false, CanQuery = false, Material = mat or M.SmoothPlastic })
+		end
+		local WALLS = { hexc("#d9cfbc"), hexc("#c3d0d8"), hexc("#b9c4d2"), hexc("#e0cdb4") }
+		local FLOORING = { hexc("#8a6a4a"), hexc("#59606a"), hexc("#3f4c5c"), hexc("#7a3e3a") }
+		for f = 0, floors - 1 do
+			local y = TOP + f * FH + 1 -- its floor
+			local zb = z1 - 9 -- the core's face
+			box(rooms, "TowerCarpet", x0 + 1, x1 - 1, z0 + 1, z1 - 1, y, y + 0.08, FLOORING[f + 1], { CanCollide = false, CanQuery = false, Material = M.Fabric })
+			box(rooms, "TowerCore", x0 + 7, x1 - 7, zb, z1 - 1.2, y, y + FH - 1.1, WALLS[f + 1], INSIDE)
+			for _, dx in { -3, 3 } do
+				thing("LiftDoor", Vector3.new(4.2, 7.2, 0.15), cx + dx, y + 3.6, zb - 0.06, STEEL, M.Metal)
+				thing("LiftSeam", Vector3.new(0.12, 7.2, 0.18), cx + dx, y + 3.6, zb - 0.07, STEEL_DARK)
+			end
+			for _, dx in { -9.5, 9.5 } do
+				-- (Named so client/Reflections doesn't take them for street lamps.)
+				thing("CeilingPanel", Vector3.new(8, 0.15, 3), cx + dx, y + FH - 1.2, z0 + 9, hexc("#e9dfc4"), M.Neon)
+				thing("Planter", Vector3.new(1.6, 1.6, 1.6), cx + dx * 1.6, y + 0.85, zb - 2, WHITE)
+				part(rooms, "PlanterLeaves", Vector3.new(3, 3, 3), CFrame.new(cx + dx * 1.6, y + 2.9, zb - 2), hexc("#3f6b3a"), { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false, Material = M.Grass })
+			end
+			if f == 0 then
+				-- The pit office: a reception counter, two sofas, a table between them.
+				thing("Counter", Vector3.new(12, 3.4, 2), cx, y + 1.7, zb - 6, hexc("#8a5a35"), M.Wood)
+				thing("CounterTop", Vector3.new(12.6, 0.25, 2.6), cx, y + 3.5, zb - 6, NAVY)
+				for _, sx in { -1, 1 } do
+					thing("Sofa", Vector3.new(3, 1.5, 8), cx + sx * 14, y + 0.8, z0 + 9, hexc("#c23b36"), M.Fabric)
+					thing("SofaBack", Vector3.new(1, 3.2, 8), cx + sx * 15.4, y + 1.6, z0 + 9, hexc("#c23b36"), M.Fabric)
+					thing("SofaTable", Vector3.new(2.4, 1.2, 4), cx + sx * 10.4, y + 0.6, z0 + 9, hexc("#8a5a35"), M.Wood)
+				end
+			else
+				-- A long desk facing the track, its screens and chairs.
+				local n = if f == 3 then 3 else 5
+				thing("TowerDesk", Vector3.new(32, 0.35, 3), cx, y + 2.9, z0 + 4, hexc("#c9b592"), M.Wood)
+				thing("TowerDeskFront", Vector3.new(31.4, 2.7, 0.2), cx, y + 1.4, z0 + 2.9, STEEL_DARK)
+				for k = 1, n do
+					local x = cx - 15 + (k - 0.5) * 30 / n
+					if f == 3 then
+						-- The commentators: a microphone on its stalk each.
+						thing("MicStalk", Vector3.new(0.18, 1.5, 0.18), x, y + 3.8, z0 + 4.2, STEEL_DARK, M.Metal)
+						part(rooms, "Mic", Vector3.new(0.7, 0.7, 0.7), CFrame.new(x, y + 4.8, z0 + 4.2), hexc("#d8382f"), { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false })
+					else
+						thing("Monitor", Vector3.new(3.6, 2.1, 0.3), x, y + 4.4, z0 + 3.6, STEEL_DARK)
+						thing("MonitorPicture", Vector3.new(3.3, 1.8, 0.1), x, y + 4.4, z0 + 3.8, if (k + f) % 2 == 0 then hexc("#4f8fc0") else hexc("#4fa07a"))
+					end
+					thing("Chair", Vector3.new(2, 0.4, 2), x, y + 1.9, z0 + 7, NAVY, M.Fabric)
+					thing("ChairBack", Vector3.new(2, 2.4, 0.35), x, y + 3.2, z0 + 8, NAVY, M.Fabric)
+					thing("ChairStem", Vector3.new(0.35, 1.7, 0.35), x, y + 0.9, z0 + 7, STEEL_DARK, M.Metal)
+				end
+				-- Timing's and race control's big wall screens beside the lifts; the commentators' shelf of cups.
+				for _, sx in { -1, 1 } do
+					if f == 3 then
+						thing("CupShelf", Vector3.new(4.6, 0.3, 1.2), cx + sx * 9.6, y + 4.4, zb - 0.6, hexc("#8a5a35"), M.Wood)
+						for q = -1, 1 do
+							thing("Cup", Vector3.new(0.7, 1.3, 0.7), cx + sx * 9.6 + q * 1.4, y + 5.2, zb - 0.6, GOLD, M.Metal)
+						end
+					else
+						thing("WallScreen", Vector3.new(5, 3.4, 0.25), cx + sx * 9.6, y + 5.6, zb - 0.12, STEEL_DARK)
+						thing("WallPicture", Vector3.new(4.6, 3, 0.1), cx + sx * 9.6, y + 5.6, zb - 0.28, if f == 1 then hexc("#3f7fae") else hexc("#b5863a"))
+					end
+				end
 			end
 		end
 		local topY = TOP + floors * FH

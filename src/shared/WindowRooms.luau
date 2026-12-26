@@ -319,6 +319,54 @@ local LOOKS: { [string]: Look } = {
 	},
 }
 
+-- The car ferry's decks: the lounge below, the cabins over it.
+LOOKS.lounge = {
+	walls = { "#e6e2d6", "#d8e2e4" },
+	floors = { "#2f6f86", "#35586e" },
+	ceiling = "#e4e6e4",
+	back = { "#ecd6a4", "#e6cf9c" },
+	lamp = "#d9c08a",
+	kit = { "booth", "booth", "table", "sofa", "counter" },
+}
+LOOKS.cabin = {
+	walls = { "#dfd6c4", "#cfdadd" },
+	floors = { "#35586e", "#6e523b" },
+	ceiling = "#e4e6e4",
+	back = { "#e8c896", "#e3bd7e" },
+	lamp = "#d8bd86",
+	kit = { "bed", "bed", "desk", "sofa" },
+}
+
+-- Abandoned buildings (the desert's ghost town): bare boards under dust, and what was left behind,
+-- by what the place was. Their kinds are "ruin:" and one of these.
+for what, kit in {
+	saloon = { "stools", "table", "shelf", "piano" },
+	hotel = { "bed", "bed", "cabinet", "table" },
+	bank = { "desk", "cabinet", "shelf" },
+	assay = { "table", "shelf", "cabinet" },
+	sheriff = { "table", "cabinet", "shelf" },
+	store = { "shelf", "counter", "goods" },
+	barber = { "table", "shelf", "cabinet" },
+	church = { "pews" },
+} :: { [string]: { string } } do
+	LOOKS["ruin:" .. what] = {
+		walls = { "#8a7760", "#7d6b57", "#937f66" },
+		floors = { "#5f4c3a", "#6b5742" },
+		ceiling = "#57483a",
+		back = { "#8a7760", "#7d6b57" },
+		lamp = "#57483a",
+		kit = kit,
+	}
+end
+
+-- A colour under a thick layer of dust, for those rooms.
+local function dusty(hex: string): string
+	local function ch(i: number, dust: number): number
+		return math.floor((tonumber(string.sub(hex, i, i + 1), 16) or 128) * 0.35 + dust * 0.65 + 0.5)
+	end
+	return string.format("#%02x%02x%02x", ch(2, 104), ch(4, 88), ch(6, 68))
+end
+
 local WOOD = { "#8a6a4a", "#6e5038", "#a68462" }
 local FABRIC = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#7a5c8e", "#4f6b74" }
 local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84", "#5b8e7d" }
@@ -421,6 +469,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 		return out
 	end
 	local look = LOOKS[kind or "home"] or LOOKS.home
+	local ruin = string.sub(kind or "", 1, 5) == "ruin:"
 	local rects = rooms(size, panes, use, depths)
 	-- (A side whose panes all lost their rooms keeps its whole wall.)
 	local function dep(key: string): number
@@ -498,7 +547,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 			local L, R = a + SKIN + 0.04, b - SKIN - 0.04 -- the room's inside, across
 			local RD, RH = wb - wf, c - f
 			-- A ceiling light, a little in from the window (lit at night).
-			if not low then
+			if not low and not ruin then
 				local lw = math.min(1.2, (R - L) * 0.4)
 				local mid = (a + b) / 2
 				table.insert(out, box(axis, sign, "RoomLamp", mid - lw / 2, mid + lw / 2, c - 0.06, c, wf + RD * 0.35, wf + RD * 0.65, { pane = i, c = "#e9e4da", lit = look.lamp }))
@@ -561,7 +610,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 				end
 				-- Something on the wall at window height, seen from the street below (beside things
 				-- that keep low).
-				local LOW = { bed = true, tv = true, table = true, meeting = true, desk = true, cabinet = true, medcab = true, printer = true, counter = true, display = true, booth = true, ward = true, pupils = true, globe = true, bench = true, tyres = true, toolbox = true, kitchen = true }
+				local LOW = { bed = true, tv = true, table = true, meeting = true, desk = true, cabinet = true, medcab = true, printer = true, counter = true, display = true, booth = true, ward = true, pews = true, pupils = true, globe = true, bench = true, tyres = true, toolbox = true, kitchen = true }
 				if what == "art" then
 					local m = scale(1.0, 0.1, 0.8)
 					art(cu, m, math.max(f + 0.2, (p.v0 + p.v1) / 2 - 0.35 * m))
@@ -640,8 +689,13 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					local kd = math.min(RD - 0.05, 1.6 * m)
 					back("DeskTop", cu, 1.6 * m, f + 0.72 * m, f + 0.8 * m, 0.8 * m, { c = if look == LOOKS.clinic then "#e8e8e4" else pick({ "#d8d2c4", "#8a6a4a", "#e9e9e6" }, hs * 3) })
 					back("DeskPanel", cu, 1.5 * m, f, f + 0.72 * m, 0.08 * m, { c = METAL })
-					back("Screen", cu, 0.7 * m, f + 0.85 * m, f + 1.3 * m, 0.48 * m, { c = SCREEN, lit = SCREEN_LIT })
-					back("ScreenBack", cu, 0.72 * m, f + 0.84 * m, f + 1.31 * m, 0.42 * m, { c = DARK })
+					if ruin then
+						back("Ledger", cu - 0.2 * m, 0.45 * m, f + 0.8 * m, f + 0.88 * m, 0.5 * m, { c = BOOKS[1] })
+						back("InkPot", cu + 0.35 * m, 0.12 * m, f + 0.8 * m, f + 0.95 * m, 0.4 * m, { c = DARK })
+					else
+						back("Screen", cu, 0.7 * m, f + 0.85 * m, f + 1.3 * m, 0.48 * m, { c = SCREEN, lit = SCREEN_LIT })
+						back("ScreenBack", cu, 0.72 * m, f + 0.84 * m, f + 1.31 * m, 0.42 * m, { c = DARK })
+					end
 					if kd >= 1.5 * m and not low then
 						chair(cu, wb - 1.25 * m, m, -1)
 					end
@@ -653,7 +707,7 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 					if what == "medcab" then
 						back("Cross", cu - 0.3 * m, 0.3 * m, f + 1.0 * m, f + 1.1 * m, 0.58 * m, { c = "#d63b3b" })
 						back("Cross", cu - 0.3 * m, 0.1 * m, f + 0.9 * m, f + 1.2 * m, 0.58 * m, { c = "#d63b3b" })
-					elseif not low then
+					elseif not low and not ruin then
 						plant(cu + 0.45 * m, m)
 					end
 				elseif what == "whiteboard" or what == "chalkboard" or what == "menu" then
@@ -773,6 +827,19 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 						back("Vise", cu - 0.6 * m, 0.25 * m, f + 0.92 * m, f + 1.1 * m, 0.3 * m, { c = "#2e5e9e" })
 						back("Part", cu + 0.3 * m, 0.4 * m, f + 0.92 * m, f + 1.12 * m, 0.35 * m, { c = METAL })
 					end
+				elseif what == "pews" then
+					-- Two rows facing along the nave, a hymn book left on one.
+					local m = scale(2.0, 1.7, 1.2)
+					for row, wc in { wb - 0.35 * m, wb - 1.15 * m } do
+						stand("PewSeat", cu, 1.8 * m, f + 0.42 * m, f + 0.5 * m, wc, 0.5 * m, { c = wood, m = "Wood" })
+						stand("PewBack", cu, 1.8 * m, f + 0.5 * m, f + 1.05 * m, wc + 0.22 * m, 0.08 * m, { c = wood, m = "Wood" })
+						for _, o in { -0.86, 0.86 } do
+							stand("PewEnd", cu + o * m, 0.1 * m, f, f + (if low then 0.5 else 0.8) * m, wc, 0.5 * m, { c = wood, m = "Wood" })
+						end
+						if row == 1 and not low then
+							stand("HymnBook", cu + 0.3 * m, 0.22 * m, f + 0.5 * m, f + 0.56 * m, wc, 0.28 * m, { c = BOOKS[1] })
+						end
+					end
 				elseif what == "tyres" then
 					local m = scale(1.6, 0.8, 1.6)
 					for t = 0, if low then 1 else 2 do
@@ -793,6 +860,14 @@ function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: bool
 						back("Oil", cu + 0.45 * m, 0.25 * m, f, f + 0.45 * m, 0.25 * m, { c = "#e0a526", s = "Cyl" })
 					end
 				end
+			end
+		end
+	end
+	if ruin then
+		-- (Left for years: everything under the same dust, nothing lit.)
+		for _, p in out do
+			if p.n ~= "Core" and p.n ~= "Wall" then
+				p.c, p.lit = dusty(p.c or "#6b5a47"), nil
 			end
 		end
 	end
