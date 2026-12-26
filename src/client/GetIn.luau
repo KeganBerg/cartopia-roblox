@@ -49,6 +49,7 @@ local CarCall = require(Shared:WaitForChild("CarCall")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Crashes = require(script.Parent.Crashes) :: any
+local Skiing = require(script.Parent.Skiing) :: any
 
 -- Where the cars come from: the town's traffic, and the roads between the plots. Road cars'
 -- uids start "visitor:road:".
@@ -102,6 +103,11 @@ end
 
 local function driving(): boolean
 	return player:GetAttribute("Driving") == true
+end
+
+-- On skis or a snowboard in Snowcrest Peaks (client/Skiing): the phone's SPRINT is TUCK, held.
+local function skiing(): boolean
+	return player:GetAttribute("Ski") ~= nil and not driving()
 end
 
 local function drifting(): boolean
@@ -702,7 +708,7 @@ end
 
 local function stepPrompt()
 	local root = rootPart()
-	if busy or driving() or not TownCamera.isWalking() or not root then
+	if busy or driving() or skiing() or not TownCamera.isWalking() or not root then
 		prompt.Enabled = false
 		return
 	end
@@ -745,6 +751,7 @@ local photoButton: GuiObject? = nil
 local boostButton: GuiObject? = nil
 local boostLabel: TextLabel? = nil
 local driftButton: GuiObject? = nil
+local footText = "EXIT"
 local placeExitRow: () -> () = function() end
 
 -- EXIT/📸 row, in the HUD's units (client/Hud Race: an 84-wide holder 10 from the right and
@@ -915,14 +922,15 @@ local function paintButtons()
 		;(boostButton :: any).BackgroundColor3 = if buttonOn then Color3.fromHex("#ff9100") else Color3.fromHex("#1b1f24")
 	end
 	if boostLabel then
-		boostLabel.Text = if driving() then "BOOST" else "SPRINT"
+		boostLabel.Text = if driving() then "BOOST" elseif skiing() then "TUCK" else "SPRINT"
 	end
 	if driftButton then
 		driftButton.Visible = UserInputService.TouchEnabled and driving() and TownCamera.isWalking() and not covered
 		;(driftButton :: any).BackgroundColor3 = if driftOn then Color3.fromHex("#2ec5ff") else Color3.fromHex("#1b1f24")
 	end
 	local inCar = driving() and TownCamera.isWalking() and not TownCamera.isPaused()
-	local racing = inCar and RaceLock.active()
+	local onSkis = skiing() and TownCamera.isWalking() and not TownCamera.isPaused()
+	local racing = (inCar or onSkis) and RaceLock.active()
 	if exitButton then
 		exitButton.Visible = inCar and not racing and not covered
 	end
@@ -931,7 +939,18 @@ local function paintButtons()
 	end
 	local onFoot = not driving() and TownCamera.isWalking() and not TownCamera.isPaused() and FootExit.current() ~= nil
 	if footButton then
-		footButton.Visible = onFoot and not covered
+		footButton.Visible = onFoot and not racing and not covered
+		-- (EXIT, or its own words: SKIS OFF.)
+		local way = FootExit.current()
+		local text = (way and way.text) or "EXIT"
+		if text ~= footText then
+			footText = text
+			local label = footButton:FindFirstChildWhichIsA("TextLabel", true)
+			if label then
+				Ui.setText(label, text)
+			end
+			footButton.Size = UDim2.fromOffset(if text == "EXIT" then 92 else LEAVE_W, 48)
+		end
 	end
 	if photoButton then
 		photoButton.Visible = inCar and not covered
@@ -956,7 +975,7 @@ local function paintButtons()
 		-- mismatched, Studio phone check 2026-12-25.)
 		driftButton.Position = if thumb then UDim2.new(1, -(THUMB_EDGE + BOOST_BIG + 14), 1, -(THUMB_BOTTOM + math.floor((BOOST_BIG - 72) / 2))) else UDim2.new(1, -286, 1, -110)
 	end
-	if inCar or onFoot then
+	if inCar or onFoot or onSkis then
 		placeExitRow()
 	end
 	-- How high the BOOST/DRIFT pair reaches, in screen pixels up from the bottom (0 when they're
@@ -1002,13 +1021,13 @@ local function makeButtons()
 	boost.InputBegan:Connect(function(input: InputObject)
 		if isPress(input) then
 			-- In a car: held for boost. On foot: tap to sprint, tap again to walk.
-			buttonOn = if driving() then true else not buttonOn
+			buttonOn = if driving() or skiing() then true else not buttonOn
 			applySpeed()
 			paintButtons()
 		end
 	end)
 	boost.InputEnded:Connect(function(input: InputObject)
-		if isPress(input) and driving() then
+		if isPress(input) and (driving() or skiing()) then
 			buttonOn = false
 			applySpeed()
 			paintButtons()
@@ -1097,7 +1116,7 @@ local function makeButtons()
 			-- (Room for three lines: 48 cut "Your checkpoints are saved." after "are".)
 			bodyHeight = 64,
 			body = function(b: Frame)
-				Ui.text({ Text = "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
+				Ui.text({ Text = if skiing() then "You stop the run and keep your skis on." else "You stop racing and keep your car.", Body = true, TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 60, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,
 			onOk = function()
 				RaceLock.leave()
@@ -1117,6 +1136,11 @@ local function makeButtons()
 	}, "red", function()
 		local way = FootExit.current()
 		if not way then
+			return
+		end
+		-- (Taking skis off loses nothing: straight away.)
+		if way.quick then
+			task.spawn(way.leave)
 			return
 		end
 		local over = gui.Parent and gui.Parent:FindFirstChild("FootExitAsk") or Ui.new("ScreenGui", {
@@ -1260,6 +1284,11 @@ function GetIn.applySpeed()
 	applySpeed()
 end
 
+-- A short line at the top of the screen.
+function GetIn.hint(text: string, secs: number?)
+	hint(text, secs)
+end
+
 -- (For previews: tools/emulate/clicks.luau OVERLAPS=1 paints the buttons by hand.)
 function GetIn.repaint()
 	paintButtons()
@@ -1295,6 +1324,11 @@ function GetIn.start()
 		end)
 	end
 	CarDrive.start(boosting, drifting)
+	Skiing.start(boosting)
+	player:GetAttributeChangedSignal("Ski"):Connect(function()
+		buttonOn = false
+		paintButtons()
+	end)
 	makePrompt()
 	makeButtons()
 	TownCamera.onWalking(function(on: boolean)

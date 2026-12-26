@@ -509,6 +509,9 @@ end
 -- The field cells built round the player (for Farmland.animalsNear).
 local liveCells: { [number]: any } = {}
 
+-- (Things that move and are drawn from the same pieces: client/SnowLifts' chairs and cabins.)
+Farmland.makePart = make
+
 -- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
 -- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
 function Farmland.animalsNear(p: Vector3, reach: number): { { kind: string, at: Vector3 } }

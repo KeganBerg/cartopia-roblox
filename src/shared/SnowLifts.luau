@@ -667,7 +667,9 @@ local function gondolaHall(l: Lift, at: string): { Piece }
 			box(out, "Icicle", "Wedge", e * (half - 0.3), H + 0.1 - ih / 2, z0 - 3 + k * (RL - 3) / 11, 0.35, ih, 0.35, ICICLE, "Ice", { lod = "fine", rx = math.pi, t = 0.2 })
 		end
 		for k = 0, bays do
-			span(out, "HallRafter", "Block", { 0, H + rise - 0.9, z0 + k * D / bays }, { e * (half - 1), H - 0.4, z0 + k * D / bays }, 0.8, 1, TIMBER_DARK, "Wood", { lod = "near" })
+			-- (The end ones just inside the gables.)
+			local z = math.clamp(z0 + k * D / bays, z0 + 1, z0 + D - 1)
+			span(out, "HallRafter", "Block", { 0, H + rise - 0.9, z }, { e * (half - 1), H - 0.4, z }, 0.8, 1, TIMBER_DARK, "Wood", { lod = "near" })
 		end
 		-- Each gable: boards stepping up under the roof, bargeboards, the opening under it.
 		local zg = if e < 0 then z0 else z1

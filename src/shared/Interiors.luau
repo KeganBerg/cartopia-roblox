@@ -4502,7 +4502,7 @@ FIT.lodgelobby = function(kit)
 	kit:rod("DeskLampGlow", ra + 5.6, 4.95, D - 7.8, 1.5, 0.3, "#fff1cc", "Neon")
 	kit:spot(ra, D - 5, 0, -1, nil, "staff")
 	-- The key cubbies: pigeonholes with room keys, a letter waiting in a few.
-	kit:box("CubbyBack", ra, 4.9, D - 0.75, 13, 6.4, 0.3, "#3b2718", "Wood")
+	kit:box("CubbyBack", ra, 4.94, D - 0.75, 12.9, 6.3, 0.3, "#3b2718", "Wood")
 	for row = 0, 4 do
 		kit:box("CubbyShelf", ra, 4.9 + row * 1.55, D - 1.2, 13, 0.16, 0.9, "#6b4428", "Wood")
 	end
@@ -4579,11 +4579,11 @@ MORE.lodgelobby = function(kit)
 		local b = D - 4 - (steps - 1 - k) * run - run / 2
 		kit:box("Stair", sa, 0.08, b, 8, (k + 1) * rise, run, "#4a2e1a", "WoodPlanks", true)
 		kit:box("StairNosing", sa, 0.08 + (k + 1) * rise - 0.12, b - run / 2, 8.1, 0.16, 0.16, "#6b4428", "Wood")
-		kit:box("StairRunner", sa, 0.08 + (k + 1) * rise, b, 4, 0.04, run, HOLLOW_RED, "Fabric")
+		kit:box("StairRunner", sa, 0.08 + (k + 1) * rise, b, 4, 0.08, run, HOLLOW_RED, "Fabric")
 		kit:box("StairBaluster", sa + 3.7, 0.08 + (k + 1) * rise, b, 0.22, 2.9, 0.22, "#6b4428", "Wood")
 	end
 	kit:box("StairLanding", sa, 0.08, D - 2.3, 8, landing, 3.4, "#4a2e1a", "WoodPlanks", true)
-	kit:box("StairRunner", sa, 0.08 + landing, D - 2.3, 4, 0.04, 3.4, HOLLOW_RED, "Fabric")
+	kit:box("StairRunner", sa, 0.08 + landing, D - 2.3, 4, 0.08, 3.4, HOLLOW_RED, "Fabric")
 	kit:box("StairBaluster", sa + 3.7, 0.08 + landing, D - 2, 0.22, 2.9, 0.22, "#6b4428", "Wood")
 	kit:box("LandingRail", sa + 3.7, 2.98 + landing, D - 2.3, 0.4, 0.35, 3.4, "#3b2718", "Wood")
 	local slope = math.atan2(rise, run)
@@ -4643,9 +4643,10 @@ FIT.lodgedine = function(kit)
 	for row = 0, 2 do
 		local y = 4.4 + row * 2.1
 		kit:box("BottleShelf", 0, y, D - 1.3, bl - 6, 0.18, 1.1, "#6b4428", "Wood")
-		local n = math.floor((bl - 7) / 1.1)
+		local n = math.max(2, math.floor((bl - 7) / 1.1))
+		local half = math.max(0.5, (bl - 8) / 2)
 		for k = 0, n - 1 do
-			local a = -(bl - 7) / 2 + 0.5 + k * (bl - 8) / (n - 1)
+			local a = -half + k * 2 * half / (n - 1)
 			local c = GLASS[1 + (k * 2 + row) % #GLASS]
 			kit:pole("Bottle", a, y + 0.18, D - 1.3, 0.95, 0.42, c, "Glass")
 			kit:pole("BottleNeck", a, y + 1.13, D - 1.3, 0.4, 0.18, c, "Glass")
@@ -4854,7 +4855,7 @@ FIT.rescuehut = function(kit)
 			local y = 1.4 + lv * 4
 			kit:box("BunkBoard", a, y, b, 3.4, 0.4, 6.8, PINE_WOOD, "WoodPlanks", lv == 0)
 			kit:box("Mattress", a, y + 0.4, b, 3, 0.5, 6.4, "#f3ead6", "Fabric")
-			kit:box("Blanket", a, y + 0.6, b - 1, 3.1, 0.4, 4.4, if (i + lv) % 2 == 0 then "#b3261e" else "#2f4a5a", "Fabric")
+			kit:box("Blanket", a, y + 0.6, b - 1.05, 3.1, 0.4, 4.5, if (i + lv) % 2 == 0 then "#b3261e" else "#2f4a5a", "Fabric")
 			kit:box("BlanketStripe", a, y + 1, b + 0.6, 3.12, 0.04, 0.5, "#f3ead6", "Fabric")
 			kit:box("Pillow", a, y + 0.9, b + 2.4, 2.2, 0.45, 1.2, "#ffffff", "Fabric")
 		end
@@ -5039,16 +5040,14 @@ FIT.summitcafe = function(kit)
 	for k = 0, 5 do
 		kit:pole("CupOnTop", -10.6 + k * 0.64, 5.9, D - 6.2, 0.45, 0.5, if k % 2 == 0 then "#ffffff" else "#1f5f8b")
 	end
-	kit:box("CoffeeTill", -4.6, 3.7, D - 6.3, 1.5, 1.3, 1.2, "#2b2f33", "Metal")
-	kit:box("TillScreen", -4.6, 4.2, D - 6.93, 1.2, 0.7, 0.05, "#bfe8ff", "Neon")
 	-- The cake case: glass, three shelves of cakes.
-	kit:box("CakeCase", 0.6, 3.7, D - 6.4, 4.6, 3, 1.9, "#cfe6ee", "Glass").t = 0.7
-	kit:box("CakeCaseTop", 0.6, 6.7, D - 6.4, 4.8, 0.2, 2.1, DARK_BEAM, "Wood")
+	kit:box("CakeCase", -1.95, 3.7, D - 6.4, 4.6, 3, 1.9, "#cfe6ee", "Glass").t = 0.7
+	kit:box("CakeCaseTop", -1.95, 6.7, D - 6.4, 4.8, 0.2, 2.1, DARK_BEAM, "Wood")
 	local CAKE = { "#5a3420", "#f6d7dc", "#f2c45a", "#fff6e6", "#8e2f2f" }
 	for row = 0, 1 do
-		kit:box("CakeShelf", 0.6, 3.85 + row * 1.45, D - 6.4, 4.3, 0.08, 1.6, "#e3eef2", "SmoothPlastic")
+		kit:box("CakeShelf", -1.95, 3.85 + row * 1.45, D - 6.4, 4.3, 0.08, 1.6, "#e3eef2", "SmoothPlastic")
 		for k = 0, 3 do
-			local a = -1.0 + k * 1.07
+			local a = -3.55 + k * 1.07
 			local c = CAKE[(k + row * 2) % #CAKE + 1]
 			kit:pole("Cake", a, 3.95 + row * 1.45, D - 6.4, 0.6, 0.9, c)
 			kit:pole("CakeCream", a, 4.55 + row * 1.45, D - 6.4, 0.12, 0.94, "#fffaf0")

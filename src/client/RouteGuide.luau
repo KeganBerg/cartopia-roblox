@@ -127,7 +127,8 @@ end
 -- `start` (where the car is now), in the route's colour. parent: the HUD's Root.
 -- opts.laps: the points go round a circuit that many times (the raceway): no road arrows (its
 -- lines and kerbs show the way) and the map draws one lap (opts.outline: the lap's shape).
-function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3, opts: { laps: number?, outline: { Vector3 }? }?)
+-- opts.mapOnly: just the map (a ski run, client/SkiRuns: its gates show the way).
+function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: Color3, opts: { laps: number?, outline: { Vector3 }?, mapOnly: boolean? }?)
 	RouteGuide.hide()
 	color = c
 	path = { start }
@@ -139,7 +140,7 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 		return
 	end
 	local laps = opts and opts.laps or 1
-	if laps <= 1 then
+	if laps <= 1 and not (opts and opts.mapOnly) then
 		-- Arrows on the road (the start's piece at the first checkpoint's height).
 		local nodes = table.clone(path)
 		nodes[1] = Vector3.new(start.X, path[2].Y, start.Z)
@@ -155,11 +156,13 @@ function RouteGuide.show(parent: Instance?, start: Vector3, points: { any }, c: 
 		return
 	end
 	-- The arrow: under the timer (client/Trials: top 136, 92 tall).
-	local shadow, face = Ui.shadowed({ Name = "RouteArrow", ZIndex = 40, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(ARROW, ARROW), Parent = parent }, { radius = ARROW / 2, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
-	Ui.gradient("#24345c", "#14213d").Parent = face
-	arrowBars = { bar(face, 10, 10, c, 42), bar(face, 10, 10, c, 43), bar(face, 10, 10, c, 43) }
-	arrowCard = shadow
-	pointArrow(-90)
+	if not (opts and opts.mapOnly) then
+		local shadow, face = Ui.shadowed({ Name = "RouteArrow", ZIndex = 40, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(ARROW, ARROW), Parent = parent }, { radius = ARROW / 2, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
+		Ui.gradient("#24345c", "#14213d").Parent = face
+		arrowBars = { bar(face, 10, 10, c, 42), bar(face, 10, 10, c, 43), bar(face, 10, 10, c, 43) }
+		arrowCard = shadow
+		pointArrow(-90)
+	end
 	-- The map: right of the timer (280 wide, centred), same top.
 	local M = RouteGuide.MAP
 	local mshadow, mface = Ui.shadowed({ Name = "RouteMap", ZIndex = 40, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, 140 + 24, 0, 136), Size = UDim2.fromOffset(M, M), Parent = parent }, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })

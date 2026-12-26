@@ -78,13 +78,45 @@ local Panel = emu.require(client.Panels.IslandRace)
 local Board = emu.require(client.IslandRaces)
 local RentalsPanel = emu.require(client.Panels.Rentals)
 local Races = emu.require(game:GetService("ReplicatedStorage").Shared.IslandRaces)
+-- (Snowcrest Peaks' ski runs use the same cards and boards.)
+local SkiPanel = emu.require(client.Panels.SkiRun)
+local SkiRaces = emu.require(game:GetService("ReplicatedStorage").Shared.SkiRaces)
+local Slopes = emu.require(game:GetService("ReplicatedStorage").Shared.SnowSlopes)
 local player = Instance.new("Player")
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")
 store.useGame.setState({ level = 12 })
 local medals = Races.decode("coast=3:36120,ember=2:51800,dunes=0:0")
+local skiMedals = SkiRaces.decode("bunny=3:21480,edelweiss=2:71300,devil=0:0")
+local function skiEnd(e)
+	e.race, e.prizes = SkiRaces.get(e.id), SkiRaces
+	return e
+end
 local CASES = {
+	skistart = function(ctx)
+		SkiPanel.open(ctx, { id = "edelweiss", medals = skiMedals, go = function() end })
+	end,
+	skistartnew = function(ctx)
+		SkiPanel.open(ctx, { id = "devil", medals = SkiRaces.decode(nil), go = function() end })
+	end,
+	skigold = function(ctx)
+		Popup._result(ctx, skiEnd({ id = "devil", ms = 103220, medal = "gold", best = 103220, pb = true, missed = 0 }), function() end, function() end)
+	end,
+	skimiss = function(ctx)
+		Popup._result(ctx, skiEnd({ id = "edelweiss", ms = 82450, medal = "bronze", best = 71300, missed = 2 }), function() end, function() end)
+	end,
+	skifirst = function(ctx)
+		Popup._firstGold(ctx, skiEnd({ id = "devil" }), function() end)
+	end,
+	skiall = function(ctx)
+		Popup._allGold(ctx, function() end, SkiRaces)
+	end,
+	skiboard = function(ctx)
+		local B = Slopes.BOARD
+		local face = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset((B.w - 0.4) * 40, (B.h - 0.2) * 40), BackgroundColor3 = Color3.fromHex("#13283d"), Parent = ctx.gui })
+		Board._draw(face, SkiRaces.get("devil"), { { name = "AlpineAce", ms = 101480 }, { name = "kbergy", ms = 108030 }, { name = "Mia_Racer_2014", ms = 113900 } })
+	end,
 	start = function(ctx)
 		Panel.open(ctx, { id = "coast", medals = medals, go = function() end })
 	end,
@@ -115,14 +147,14 @@ local CASES = {
 -- (No upright phone: the game turns phones on their side, LandscapeSensor.)
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
 for case, fn in CASES do
-	if process.env.CASES and not string.find(process.env.CASES, case, 1, true) then
+	if process.env.CASES and not table.find(string.split(process.env.CASES, ","), case) then
 		continue
 	end
 	for name, wh in SIZES do
 		if process.env.SIZE and process.env.SIZE ~= name then
 			continue
 		end
-		if case == "board" and name ~= "laptop" then
+		if (case == "board" or case == "skiboard") and name ~= "laptop" then
 			continue
 		end
 		local W, H = wh[1], wh[2]
@@ -144,7 +176,7 @@ for case, fn in CASES do
 			print(`{case} {name}: {err}`)
 		end
 		-- (Not the result cards: their own 20 s close would run.)
-		if case ~= "gold" and case ~= "none" then
+		if case ~= "gold" and case ~= "none" and case ~= "skigold" and case ~= "skimiss" then
 			Emu.resumeWaits()
 		end
 		local nodes = Gui.dump(gui, W, H)

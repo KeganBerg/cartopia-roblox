@@ -286,6 +286,12 @@ step("Snowcrest")
 -- Its people, chimney smoke, pool steam and soft wind (client/SnowLife).
 require(script.SnowLife).start()
 step("SnowLife")
+-- Its chairlift, gondola and telescopes, and the three timed ski runs (client/SnowLifts, client/SkiRuns;
+-- the skiing itself, client/Skiing, starts with client/GetIn, whose buttons it shares).
+require(script.SnowLifts).start()
+step("SnowLifts")
+require(script.SkiRuns).start()
+step("SkiRuns")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")

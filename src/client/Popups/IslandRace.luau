@@ -6,6 +6,8 @@
 --   - then the prize cards, on the Jackpot look every reward uses (Popups/Jackpot), showing exactly
 --     what went in: 10,000 coins for a race's first Gold; for Gold on all three, the Dune Runner
 --     itself, 50,000 coins and the Island Racer title.
+-- client/SkiRuns shows Snowcrest Peaks' ski runs on the same cards: its events bring their own race
+-- (e.race), what a first Gold and all the Golds pay (e.prizes, shared/SkiRaces) and the gates missed.
 -- Also IslandRace.medal, the drawn medal (Panels/IslandRace and the boards use it).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -99,7 +101,7 @@ end
 local W, H = 460, 400
 
 local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
-	local race = Races.get(e.id)
+	local race = e.race or Races.get(e.id)
 	if not race then
 		done()
 		return
@@ -156,6 +158,19 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 			Parent = face,
 		}, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = "NEW BEST", TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 1.5, Parent = tag })
+	elseif (e.missed or 0) > 0 then
+		-- (What the gates gone round added.)
+		Ui.text({
+			Name = "Missed",
+			Text = `{e.missed} GATE{if e.missed == 1 then "" else "S"} MISSED  +{e.missed * e.prizes.MISS} s`,
+			TextSize = 20,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Color3.fromHex("#ff8a70"),
+			Stroke = 2,
+			Position = UDim2.fromOffset(160, 172),
+			Size = UDim2.new(1, -180, 0, 28),
+			Parent = face,
+		})
 	elseif e.best and e.best < e.ms then
 		Ui.text({
 			Name = "Best",
@@ -221,25 +236,25 @@ end
 -- ---- The prizes -----------------------------------------------------------------------------------
 
 local function firstGold(ctx: any, e: any, done: () -> ())
-	local race = Races.get(e.id)
+	local race = e.race or Races.get(e.id)
 	local Jackpot = require(script.Parent.Jackpot) :: any
 	Jackpot.show(ctx, {
 		head = `{if race then race.name else "Race"}: Gold!`,
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
-		tiles = { { pic = "coin", value = Races.FIRST_GOLD } },
+		tiles = { { pic = "coin", value = (e.prizes or Races).FIRST_GOLD } },
 		button = "Awesome!",
 		sound = Sfx.win,
 	}, done)
 end
 
-local function allGold(ctx: any, done: () -> ())
+local function allGold(ctx: any, done: () -> (), prizes: any?)
 	local Jackpot = require(script.Parent.Jackpot) :: any
-	local P = Races.ALL_GOLD
+	local P = (prizes or Races).ALL_GOLD
 	-- (Until the car's model is in the game its tile is the title alone; the car comes with it.)
 	Jackpot.show(ctx, {
-		head = "Gold on all 3 races!",
+		head = if prizes then "Gold on all 3 runs!" else "Gold on all 3 races!",
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
-		cars = if data.carDef(P.car) then { P.car } else nil,
+		cars = if P.car and data.carDef(P.car) then { P.car } else nil,
 		tiles = {
 			{ pic = "coin", value = P.coins },
 			{ pic = "title", words = P.title, weight = 1.8 },
@@ -270,7 +285,7 @@ function IslandRace.result(e: any, again: (() -> ())?)
 	end
 	if e.allGold then
 		Kit.push(ctx, `islandAllGold{n}`, 6, function(done)
-			allGold(ctx, done)
+			allGold(ctx, done, e.prizes)
 		end, when)
 	end
 end

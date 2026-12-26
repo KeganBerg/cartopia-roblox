@@ -149,7 +149,6 @@ local function finishArch(r: any, half: number, y: (number, number) -> number): 
 	end
 	box(out, "FinishBanner", "Block", 0, H - 3.4, 0, 21, 3.4, 0.5, "#16191d", "Fabric", { lod = "both", text = "FINISH", tc = "#ffffff", font = "LuckiestGuy", both = true })
 	for _, e in { -1, 1 } do
-		span(out, "FinishRope", "Block", { e * 9.8, H - 1.8, 0 }, { e * 10.4, H - 0.4, 0 }, 0.14, 0.14, "#e0e0e0", "Fabric", { lod = "fine" })
 		-- (Straw bales in front of its feet.)
 		for k = 0, 1 do
 			box(out, "FinishBale", "Block", e * (W + 0.2), y(e * W, -3.4) + 0.7 + k * 1.5, -3.4 + k * 0.3, 4, 1.5, 2, if k == 0 then "#d9b45f" else "#cfa850", "Grass", { lod = "near", solid = true, ry = k * 0.12 })
@@ -181,7 +180,7 @@ local function timeBoard(r: any): { Piece }
 		box(out, "BoardFrame", "Block", 0, y + e * (B.h / 2 + 0.3), 0.2, B.w, 0.6, 0.8, TIMBER_DARK, "Wood", { lod = "near" })
 	end
 	box(out, "BoardPanel", "Block", 0, y, 0.2, B.w, B.h, 0.4, "#13283d", "SmoothPlastic", { lod = "both", solid = true, noFrame = true })
-	box(out, "BoardHead", "Block", 0, y + B.h / 2 + 1.8, 0.2, B.w, 2.3, 0.4, r.color, "Wood", { lod = "both", text = "BEST TIMES", tc = "#ffffff", font = "LuckiestGuy", both = true })
+	box(out, "BoardHead", "Block", 0, y + B.h / 2 + 1.8, 0.2, B.w, 2.3, 0.4, r.color, "Wood", { lod = "both", text = "BEST TIMES", tc = "#ffffff", font = "LuckiestGuy", both = true, noFrame = true })
 	for _, f in { -1, 1 } do
 		box(out, "BoardRoof", "Block", 0, y + B.h / 2 + 3.9, 0.3 + f * 1.1, B.w + 3, 0.3, 2.7, "#3f4a45", "WoodPlanks", { lod = "near", rx = f * 0.5 })
 		box(out, "BoardRoofSnow", "Block", 0, y + B.h / 2 + 4.3, 0.3 + f * 1.05, B.w + 2.7, 0.5, 2.6, SNOW, "Snow", { lod = "both", rx = f * 0.5 })
@@ -337,9 +336,9 @@ local function net(len: number, rise: number): { Piece }
 	end
 	local ang = math.atan2(rise, len)
 	local L = math.sqrt(len * len + rise * rise)
-	box(out, "NetMesh", "Block", 0, 2.5, 0, L, 4.2, 0.1, "#ff7a1a", "Fabric", { lod = "both", rz = ang, t = 0.35 })
+	box(out, "NetMesh", "Block", 0, 2.5, 0, L, 4.1, 0.1, "#ff7a1a", "Fabric", { lod = "both", rz = ang, t = 0.35 })
 	for k = 0, 2 do
-		box(out, "NetCord", "Block", 0, 0.5 + k * 2, 0, L, 0.2, 0.18, "#d95f0c", "Fabric", { lod = "near", rz = ang })
+		box(out, "NetCord", "Block", 0, 0.5 + k * 2, 0, L - 0.1, 0.2, 0.18, "#d95f0c", "Fabric", { lod = "near", rz = ang })
 	end
 	return out
 end
@@ -404,7 +403,7 @@ local function carpet(): { Piece }
 			for _, e in { -1, 1 } do
 				box(out, "CarpetLeg", "Block", e * (h + 0.6), y(z) - 6, z, 0.9, 10, 0.9, TIMBER, "Wood", { lod = "both" })
 			end
-			box(out, "CarpetTie", "Block", 0, y(z) - 1.6, z, 2 * h + 3, 0.9, 0.9, TIMBER_DARK, "Wood", { lod = "near" })
+			box(out, "CarpetTie", "Block", 0, y(z) - 1.6, z, 2 * h + 3, 0.7, 0.7, TIMBER_DARK, "Wood", { lod = "near" })
 		end
 	end
 	-- The drums at its ends, the sign over its foot.

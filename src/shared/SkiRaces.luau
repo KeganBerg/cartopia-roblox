@@ -17,23 +17,29 @@ end
 local Snow = shared("Snowcrest")
 local Runs = shared("SnowRuns")
 local Slopes = shared("SnowSlopes")
+local Island = shared("IslandRaces")
 
 local Races = {}
 
 Races.FIRST_GOLD = 5000
 Races.ALL_GOLD = { coins = 25000, title = "Powder Pro" }
-Races.RANK = { gold = 3, silver = 2, bronze = 1 }
+Races.RANK = Island.RANK
+Races.MEDAL_COLOR = Island.MEDAL_COLOR
+Races.MEDAL_NAME = Island.MEDAL_NAME
+Races.clock = Island.clock
 Races.COUNT = 3 -- seconds of countdown
 Races.MISS = 2 -- seconds added for each gate missed
 Races.LOST = 45 -- seconds without the next gate: the run is called off
-Races.JUMP = 260 -- studs in one look: a warp, not skiing
+Races.JUMP = 120 -- studs in one look: a warp, not skiing
 Races.REACH = 34 -- how close to the start gate a run can be started
 Races.WIDE = 90 -- a gate counts as passed (made or missed) this far to its sides
+Races.FASTEST = 75 -- studs a second nobody averages down a whole run
 
-export type Race = { id: string, name: string, color: string, times: { gold: number, silver: number, bronze: number }, level: string }
+export type Race = { id: string, name: string, color: string, glow: string, times: { gold: number, silver: number, bronze: number }, level: string }
 Races.LIST = {} :: { Race }
 for _, r in Runs.LIST do
-	table.insert(Races.LIST, { id = r.key, name = r.name, color = r.color, level = r.level, times = { gold = r.gold, silver = r.silver, bronze = r.bronze } })
+	-- (glow: its colour where that has to show up on something dark; Devil's Drop is black.)
+	table.insert(Races.LIST, { glow = if r.key == "devil" then "#ff5a4f" else r.color, id = r.key, name = r.name, color = r.color, level = r.level, times = { gold = r.gold, silver = r.silver, bronze = r.bronze } })
 end
 function Races.get(id: any): Race?
 	for _, r in Races.LIST do

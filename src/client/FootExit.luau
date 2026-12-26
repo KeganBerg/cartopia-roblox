@@ -6,7 +6,8 @@
 
 local FootExit = {}
 
-type Way = { leave: () -> (), title: string, body: string, icon: string }
+-- text: what the button says in place of EXIT. quick: taken straight away, no asking (skis off).
+type Way = { leave: () -> (), title: string, body: string, icon: string, text: string?, quick: boolean? }
 local on: { [string]: Way } = {}
 local listeners: { () -> () } = {}
 
