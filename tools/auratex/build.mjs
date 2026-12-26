@@ -361,8 +361,10 @@ async function smokeBillow() {
 const smokeHaze = () => puffPixels(256, 0.35, { lumps: lumpsOf(517, 6).map(([x, y, r]) => [x * 1.1, y * 0.7, r * 1.05]), contrast: 0.3, peak: 0.75, seedOff: 60, lift: 0.3, fade: [-0.3, 0.25] })
 
 // ── The tornado (client/Storms) ───────────────────────────────────────────────────────────────
-// The funnel is a stack of camera-facing Beams, so these are drawn as a beam reads them: x runs up
-// the funnel (and tiles), y across it. Drawn grey on white; the game tints them.
+// The funnel is a stack of camera-facing Beams, and Roblox lays a picture down a beam (its top at
+// Attachment0, its bottom at Attachment1). So these are worked out with x along the beam (it tiles)
+// and y across it, and downBeam turns them. Drawn grey on white; the game tints them.
+const downBeam = (size, fn) => pixels(size, (x, y) => fn(y, x))
 
 // Noise that repeats every px across and py down (whole numbers).
 const tileNoise = (off, px, py) => {
@@ -392,7 +394,7 @@ const tileFbm = (off, px, py, oct = 5) => {
 // edges are torn and soft.
 const stormFunnel = () => {
   const bands = tileFbm(700, 1, 5, 4), fine = tileFbm(760, 2, 12, 4), edge = tileFbm(800, 2, 3, 4), lumps = tileFbm(840, 2, 6, 5)
-  return pixels(512, (x, y) => {
+  return downBeam(512, (x, y) => {
     const u = (x + 1) / 2
     const th = Math.asin(Math.max(-1, Math.min(1, y / 0.94))) / Math.PI + 0.5 // round the near side, 0..1
     const turn = th * 0.9 + u // (a whole turn of slant each tile)
@@ -411,13 +413,13 @@ const stormFunnel = () => {
 // Wisps of cloud and dust streaming round outside it.
 const stormSwirl = () => {
   const bands = tileFbm(900, 1, 5, 5), gap = tileFbm(960, 1, 3, 3)
-  return pixels(512, (x, y) => {
+  return downBeam(512, (x, y) => {
     const u = (x + 1) / 2
     const th = Math.asin(Math.max(-1, Math.min(1, y / 0.98))) / Math.PI + 0.5
     const turn = th * 0.7 + u
     const v = smooth(0.42, 0.68, bands(u, turn)) * smooth(0.25, 0.55, gap(u, th * 0.8))
     const g = 0.78 + 0.22 * v
-    const a = v * (1 - smooth(0.62, 0.97, Math.abs(y)))
+    const a = v * (1 - smooth(0.4, 0.95, Math.abs(y)))
     return [g, g, g, Math.min(1, a * 1.1)]
   })
 }
@@ -486,12 +488,15 @@ const stormBank = async () => {
 // Rain hanging under the storm, far off: soft streaks (x runs down it), thick and thin.
 const stormRain = () => {
   const thick = tileFbm(1200, 1, 5, 4), fine = tileFbm(1260, 2, 40, 3)
-  return pixels(512, (x, y) => {
+  return downBeam(512, (x, y) => {
     const u = (x + 1) / 2, v = (y + 1) / 2
     const k = 0.35 + 0.65 * smooth(0.25, 0.75, thick(u, v)), f = 0.6 + 0.4 * fine(u, v)
     return [1, 1, 1, k * f * (1 - smooth(0.45, 0.98, Math.abs(y)))]
   })
 }
+
+// The glow round a stroke of lightning: bright down the middle, all along it.
+const stormGlow = () => downBeam(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42)) * (1 - smooth(0.8, 1, Math.abs(y)))])
 
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
@@ -519,6 +524,7 @@ const TEXTURES = [
   { key: 'stormcloud', make: stormCloud },
   { key: 'stormrain', make: stormRain },
   { key: 'stormbank', make: stormBank },
+  { key: 'stormglow', make: stormGlow },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
