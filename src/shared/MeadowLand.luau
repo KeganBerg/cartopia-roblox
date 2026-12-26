@@ -551,7 +551,8 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 		-- ground where one starts). Kept few and broad: from the town view on a phone, lots of small
 		-- grass and bare-earth patches read as choppy blotches over the snow (Kegan, 2026-12-26:
 		-- "seamless", "pristine"), so no bare earth in winter, only the fire circles' own.
-		local gw = smooth(0.64, 0.7, g) * (1 - smooth(0.3, 1.4, rise))
+		-- (And no grass now either: olive blots all over the white in the town view, 2026-12-26.)
+		local gw = 0 * g
 		local ew = 0 * bare
 		local iw = smooth(0.84, 0.88, wet) * (1 - smooth(0.08, 0.25, rise)) * smooth(W + 4, W + 10, dp) * (1 - gw)
 		local grass = GRASS + rise * 0.5 + ripple * 0.4

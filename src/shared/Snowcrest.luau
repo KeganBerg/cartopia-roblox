@@ -364,8 +364,7 @@ function Snow.sample(x: number, z: number): { h: number, road: number, lake: num
 end
 
 -- What the ground's top at (x, z) is made of (s from Snowcrest.sample, slope rise over run): the
--- roads' asphalt and their ploughed verges, the lake's ice, bare rock in bands on the sheer faces,
--- snow everywhere else, whatever the season.
+-- roads' asphalt and their ploughed verges, the lake's ice, snow everywhere else, whatever the season.
 function Snow.material(x: number, z: number, s: { h: number, road: number }, slope: number, _season: string?): string
 	if s.road < Landscape.ROAD_HALF then
 		return "Asphalt"
@@ -379,18 +378,8 @@ function Snow.material(x: number, z: number, s: { h: number, road: number }, slo
 	if SnowTrack.near(u, v) < SnowTrack.HALF + 3 * (fbm(x / 14, z / 14, 617, 2) - 0.5) then
 		return "Glacier"
 	end
-	if slope > 1.05 then
-		-- (Mount Halvard keeps its snow in streaks down all but its sheerest rock.)
-		if slope < 2.4 and s.h > 200 and fbm(x / 26, z / 26 + s.h / 90, 616, 3) > 0.42 + slope * 0.05 and Snow.halvard(x, z, u, v) > 40 then
-			return "Snow"
-		end
-		-- Bands of slate in the rock, a little wavy.
-		local band = math.floor((s.h + 14 * fbm(x / 120, z / 120, 612, 2)) / 24) % 3
-		return if band == 0 then "Slate" else "Rock"
-	end
-	if slope > 0.8 and fbm(x / 50, z / 50, 613, 2) > 0.6 then
-		return "Rock"
-	end
+	-- (No bare rock on the sheer faces: Rock draws blocky and busy, and from the towns it stood near
+	-- black against the white land, Studio 2026-12-26. The mountains' own folds shade the snow.)
 	return "Snow"
 end
 

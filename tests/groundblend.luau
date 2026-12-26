@@ -109,7 +109,7 @@ return function(test)
 		assert(mud == 0, `{mud} of {plough} winter ploughed samples are bare mud`)
 	end)
 
-	test("groundblend: a farmyard in winter is part snowed over, its drive by the road clear", function()
+	test("groundblend: a farmyard in winter lies under the snow", function()
 		local snow, bare = 0, 0
 		for _, f in Landscape.FARMS do
 			for du = -60, 60, 10 do
@@ -124,11 +124,10 @@ return function(test)
 				end
 			end
 		end
-		local share = snow / (snow + bare)
-		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
+		assert(snow > 100 and bare == 0, `{bare} bare of {snow + bare} samples in the yards`)
 	end)
 
-	test("groundblend: the rim's cliff faces are banded rock, in winter all snow", function()
+	test("groundblend: the rim's cliffs are one smooth stone, in winter all snow", function()
 		local seen = { winter = {}, summer = {} } :: any
 		local n = 0
 		for y = 10, 140, 4 do
@@ -140,7 +139,7 @@ return function(test)
 				end
 			end
 		end
-		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
+		assert(seen.summer.Slate == n, "summer: not one smooth stone")
 		assert(seen.winter.Snow == n, `{seen.winter.Snow} of {n} snowy`)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
 	end)

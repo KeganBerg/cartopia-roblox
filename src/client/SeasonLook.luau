@@ -91,17 +91,18 @@ end
 
 -- The open meadow in winter: snow, like the rolling Terrain laid over it inside the ring road
 -- (server/MeadowGround), which Roblox doesn't draw past the streaming radius, so the flat parts
--- show from afar and must read as the same snow. (Its picture is the frosted grass's: hidden.)
+-- show from afar and must read as the same snow; the rest of the year grass, as the Terrain's.
+-- (Its own picture hidden: beside the Terrain it drew as pale sheets with hard edges, 2026-12-26.)
 local MEADOW_SNOW = Color3.fromHex("#eef2f6")
 local function snowMeadow(p: BasePart, on: boolean)
 	if on then
 		p.Material = Enum.Material.Snow
 		p.Color = MEADOW_SNOW
 	else
-		p.Material = Enum.Material.SmoothPlastic
+		p.Material = Enum.Material.Grass
 	end
 	for _, t in p:GetChildren() do
-		if t:IsA("Texture") and t.Name == "Ground" and on then
+		if t:IsA("Texture") and t.Name == "Ground" then
 			t.Transparency = 1
 		end
 	end
