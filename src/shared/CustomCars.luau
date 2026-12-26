@@ -100,6 +100,10 @@ local function toneLook(hex: string): number
 	return at
 end
 
+-- Bodies whose hidden lamps stand clear of the hood: the hot rod's are buckets beside its grille, the
+-- wedge's and the super's lie on the nose in front of it. Those keep the car's own color.
+local LIDS_APART: { [string]: boolean } = { hotrod = true, wedge = true, super = true }
+
 -- The custom car's drawing and the tables that point into it.
 local function draw(model: string, b: any)
 	if not Catalog then
@@ -118,6 +122,16 @@ local function draw(model: string, b: any)
 	for _, kit in { front, back, hood } do
 		for _, p in kit do
 			table.insert(parts, p)
+		end
+	end
+	-- (Hidden lamps' lids lie in the hood, so a two-tone hood paints them too.)
+	if Workshop.toneOf(b) == "hood" and b.front == "hidden" and not LIDS_APART[b.body] then
+		for i = #core + 1, #core + #front do
+			local look = Catalog.LOOKS[parts[i][12]]
+			if look and look.paint then
+				parts[i] = table.clone(parts[i])
+				parts[i][12] = toneLook(b.color2 or Workshop.COLOR2)
+			end
 		end
 	end
 	for _, p in Catalog.MODELS[`kit:{base}:tone:{Workshop.toneOf(b)}`] or {} do

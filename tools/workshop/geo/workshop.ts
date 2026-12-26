@@ -18,7 +18,7 @@ import { Loft } from './loft'
 import { Surface, box, disc, glassRing, greenhouse, honey, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, cabin, rbox, roundLamp, sheet as face, tube, wellX, type V3 } from './rollCars/kit'
 import { hotrod } from './workshopHotrod'
-import { engineOut, shell } from './workshopParts'
+import { engineOut, ringsAt, shell } from './workshopParts'
 
 type Sh = Record<string, any>
 
@@ -269,7 +269,8 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     greenhouse(k, h, glass, {
       roof: [roofF, roofR],
       pillar: [front, roofF],
-      belt: [front, back],
+      // (A boxy cabin's painted panels cover the rest of it.)
+      belt: [front, boxy ? (off ? back + 0.095 : front - 0.445) : back],
       mirror: [front - 0.05, wb(front) - 0.035, baseAt(front) + 0.012],
       roofPart: 'paint',
     })
@@ -417,7 +418,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       decal(part, (u, v) => { const z = za + (zb - za) * v; return [xw(z) * (1 - 2 * u), z] }, o, 18, m)
     across('black', cf - 0.004, b1 + 0.004, 0.004, 24)
     across('black', cf + 0.034, cf - 0.004, 0.003, 3)
-    if (!bed) across('black', b1 + 0.004, b1 - 0.012, 0.004, 2)
+    if (!bed && !boxy) across('black', b1 + 0.004, b1 - 0.012, 0.004, 2)
     for (const sd of [-1, 1]) decal('chrome', (u, v) => [sd * 0.08 + 0.085 - 0.17 * u, cf + 0.026 - 0.012 * u - 0.004 * v], 0.008, 6, 1)
   }
   // Shut lines for the hood and the boot lid.
@@ -481,30 +482,44 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     if (tone === 'split') {
       // The lower half of the body all the way round, stepping over the wheel arches.
       const L = low + (deck - low) * (bed || st.boxy ? 0.64 : 0.6)
+      const END = [0.0018, 0.0016] // how far it stands off the nose and the tail
       const foot = (z: number) => loft.near(z).pts[2][1]
       const head = (z: number) => Math.max(foot(z) + 0.004, Math.min(L, loft.near(z).pts[4][1] - 0.004))
+      // (Lifted straight off the side, which turns in hard at the corners.)
+      const lift = (z: number) => {
+        const at = clamp(z, tz + 0.001, fz - 0.001), t = Math.atan2(halfW(at - 0.001) - halfW(at + 0.001), 0.002)
+        return [0.0022 * Math.max(0.5, Math.cos(t)), 0.0022 * Math.sin(t)]
+      }
       for (const sd of SIDES) {
-        const run = (z0: number, z1: number, n: number) => k.add('stripe', face(Array.from({ length: n + 1 }, (_, i) => {
-          const z = z0 + ((z1 - z0) * i) / n
-          return Array.from({ length: 9 }, (_, j) => { const y = foot(z) + (head(z) - foot(z)) * (j / 8); return [sd * (sideAt(z, y) + 0.0022), y, z] as V3 })
-        }), [sd, 0, 0]))
+        // (Rows on the body's own rings and corners, the lowest round the sill's bevel, so no body
+        // color shows along the bottom, at a crease or at the car's corners.)
+        const run = (z0: number, z1: number) => k.add('stripe', face(ringsAt(loft, z0, z1).map((z) => {
+          const p = loft.near(z).pts, f = foot(z), h = head(z)
+          const ys = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => f + (h - f) * (j / 8))
+          for (const q of [p[3][1], p[4][1]]) if (q > f && q < h) ys[Math.min(7, Math.max(1, Math.round((8 * (q - f)) / (h - f))))] = q
+          const zz = z === fz ? fz + END[0] : z === tz ? tz - END[1] : z
+          const [ox, oz] = lift(z), zo = zz === z ? z + oz : zz
+          return [[sd * (p[1][0] + ox), p[1][1] - 0.0016, zo] as V3, ...ys.map((y) => [sd * (sideAt(z, y) + ox), y, zo] as V3)]
+        }), [sd, -0.2, 0]))
         // (Over an arch, from its lip up, where the split stands above it.)
         const g = R + 0.005
         const over = (zz: number) => {
-          const cols = Array.from({ length: 25 }, (_, i) => zz + g - (2 * g * i) / 24).map((z) => ({ z, y0: r + Math.sqrt(Math.max(0, g * g - (z - zz) ** 2)), y1: head(z) }))
+          const cols = [...ringsAt(loft, zz + g, zz - g), ...Array.from({ length: 25 }, (_, i) => zz + g * Math.cos((Math.PI * i) / 24))].sort((a, b) => b - a).filter((z, i, a) => i === 0 || a[i - 1] - z > 1e-6).map((z) => ({ z, y0: r + Math.sqrt(Math.max(0, g * g - (z - zz) ** 2)), y1: head(z) }))
           k.add('stripe', face(cols.map(({ z, y0, y1 }) => Array.from({ length: 5 }, (_, j) => {
             const a = Math.min(Math.max(y0, foot(z)), y1), y = a + (y1 - a) * (j / 4)
-            return [sd * (sideAt(z, y) + 0.0022), y, z] as V3
+            const [ox, oz] = lift(z)
+            return [sd * (sideAt(z, y) + ox), y, z + oz] as V3
           })), [sd, 0, 0]))
         }
-        run(fz, wz + g, 18)
+        run(fz, wz + g)
         over(wz)
-        run(wz - g, -wz + g, 16)
+        run(wz - g, -wz + g)
         over(-wz)
-        run(-wz - g, tz, 18)
+        run(-wz - g, tz)
       }
-      for (const [z, e, d] of [[fz, 0.0018, 1], [tz, -0.0016, -1]] as const) k.add('stripe', face(Array.from({ length: 9 }, (_, j) => {
-        const y = foot(z) + (head(z) - foot(z)) * (j / 8), x = sideAt(z, y) + 0.0022
+      for (const [z, e, d] of [[fz, END[0], 1], [tz, -END[1], -1]] as const) k.add('stripe', face(Array.from({ length: 10 }, (_, j) => {
+        const p = loft.near(z).pts[1]
+        const y = j ? foot(z) + (head(z) - foot(z)) * ((j - 1) / 8) : p[1] - 0.0016, x = (j ? sideAt(z, y) : p[0]) + 0.0022
         return [-x, -x / 2, 0, x / 2, x].map((xx) => [xx, y, z + e] as V3)
       }), [0, 0, d]))
     }

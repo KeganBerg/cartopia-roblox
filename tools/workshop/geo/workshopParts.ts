@@ -10,6 +10,26 @@ import { SIDES, rbox, sheet, tube, type V3 } from './rollCars/kit'
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const range = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n)
 
+// Where a loft's own rings stand between two places along the car (both included). A panel laid on the
+// body has its rows here, so it bends exactly where the body does and no paint comes through it.
+export function ringsAt(loft: Loft, za: number, zb: number): number[] {
+  const out = [za]
+  const n = (loft.keys.length - 1) * loft.steps
+  const all = Array.from({ length: n + 1 }, (_, i) => loft.zAt(i / loft.steps)).sort((a, b) => (za > zb ? b - a : a - b))
+  for (const z of all) if (Math.abs(z - za) > 0.004 && Math.abs(z - zb) > 0.004 && (z - za) * (z - zb) < 0) out.push(z)
+  return [...out, zb]
+}
+
+// A panel over the top of a loft from za to zb, `half` wide each side at a z, `out` above it: its
+// columns run along the body's own (section points from `from` up), creases included.
+export function over(loft: Loft, from: number, za: number, zb: number, half: (z: number) => number, out: number): V3[][] {
+  return ringsAt(loft, za, zb).map((z) => {
+    const w = half(z)
+    const xs = [w, ...loft.near(z).pts.slice(from, -1).map((p) => Math.min(w, p[0]))]
+    return [...xs, 0, ...xs.map((x) => -x).reverse()].map((x) => [x, loft.top(x, z, from - 1) + out, z] as V3)
+  })
+}
+
 // A cabin whose roof, corners and back are painted panels standing over its glass, so it reads as a
 // built box with windows in it instead of a bubble. `post` is where the painted side panel starts
 // (it runs from there to the back); `windows` are the side windows cut in that panel, `doors` the
@@ -43,12 +63,19 @@ export function shell(k: Kit, glass: Loft, o: {
   lay(paint, o.post, o.back + 0.002, 0, 1, 0.011, 16)
   for (const z of o.posts ?? []) lay(paint, z + 0.018, z - 0.018, 0, 1, 0.011, 2)
   layRear(paint, -1, 1, 0, 1, 0.011)
-  // Down behind the belt into the body, so the back stands on its tail with no gap.
-  k.add(paint, sheet([rear(-1, 0, 0.011), rear(0, 0, 0.011), rear(1, 0, 0.011)].map((p) => [p, [p[0], p[1] - 0.075, p[2] - 0.001] as V3]), [0, 0, -1]))
+  // Down past the belt into the body, so the sides and back stand on it with no gap.
+  const drop = (l: V3[], by: number) => l.map(([x, y, z]) => [x, y - by, z] as V3)
+  const back = range(6).map((t) => rear(2 * t - 1, 0, 0.011))
+  k.add(paint, sheet([back, drop(back, 0.075)], [0, 0, -1]))
   for (const sd of SIDES) {
-    // The seam at each back corner, closed.
-    k.add(paint, sheet(range(10).map((v) => [side(sd, o.back + 0.002 + (o.roofR - o.back - 0.002) * v, 1, 0.011), rear(sd, v, 0.011)]), [sd, 0.3, -1]))
-    k.add(paint, sheet([[side(sd, o.back + 0.002, 0, 0.011), side(sd, o.back + 0.002, 0, 0.011)], [rear(sd, 0, 0.011), [rear(sd, 0, 0.011)[0], rear(sd, 0, 0.011)[1] - 0.075, rear(sd, 0, 0.011)[2]]]].map((r) => r as V3[]), [sd, 0, -1]))
+    const foot = range(16).map((t) => side(sd, o.post + (o.back + 0.002 - o.post) * t, 0, 0.011))
+    k.add(paint, sheet([foot, drop(foot, 0.04)], [sd, 0, 0]))
+    // The seam at each back corner, closed all the way down. (Tucked just under
+    // both panels, so no hairline shows where their edges meet.)
+    k.add(paint, sheet(range(10).map((v) => [side(sd, o.back + 0.002 + (o.roofR - o.back - 0.002) * v, 0.985, 0.0106), rear(sd * 0.99, v, 0.0106)]), [sd, 0.3, -1]))
+    const post = [side(sd, o.back + 0.002, 1, 0.011), side(sd, o.back + 0.002, 0, 0.011)]
+    const low = post[1][1] - 0.04, corner = rear(sd, 0, 0.011)
+    k.add(paint, sheet([[...post, [post[1][0], low, post[1][2]]], [corner, [corner[0], post[1][1], corner[2]], [corner[0], low, corner[2]]]], [sd, 0, -1]))
   }
   // Windows: dark glass in a black rubber seal.
   for (const w of o.windows ?? []) {
@@ -77,7 +104,10 @@ export function shell(k: Kit, glass: Loft, o: {
   }
   const zs = [0, 0.03, 0.08, 0.2, 0.4, 0.6, 0.8, 0.92, 0.97, 1].map((t) => za + (zb - za) * t)
   const roof = (part: Part, e: number) => {
-    k.add(part, sheet(zs.map((z) => roofAt(z, e)), [0, 1, 0]))
+    // (A half at a time, each facing up and out: its rolled edge stands upright, so "up" alone
+    // leaves the way it faces to chance, and Roblox doesn't draw a face's back.)
+    k.add(part, sheet(zs.map((z) => roofAt(z, e).slice(0, 6)), [1, 1, 0]))
+    k.add(part, sheet(zs.map((z) => roofAt(z, e).slice(5)), [-1, 1, 0]))
     for (const [z, d] of [[za, 1], [zb, -1]] as const) {
       const top = roofAt(z, e)
       k.add(part, sheet([top.map(([x, y]) => [x, y, z + d * e] as V3), top.map(([x, y]) => [x * 0.98, Math.min(y, top[0][1]) - 0.001, z + d * (e - 0.002)] as V3)], [0, 0, d]))
