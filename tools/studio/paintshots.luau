@@ -1,6 +1,6 @@
 -- Clear-coat flake paint check views (Models/Paint.luau, MaterialService CarPaint). Run in the
--- CLIENT context of a Studio Play Solo (after the plot picker is done). It lines up five copies of
--- a car on an open road (white, black, red, silver, yellow, all gloss) beside a matte and a chrome
+-- CLIENT context of a Studio Play Solo (after the plot picker is done). It lines up copies of
+-- a car on an open road (white, black, red, silver, yellow, burgundy, all gloss) beside a matte and a chrome
 -- one, then:
 --   _G.PaintShot.go(i)        i = 1 .. #_G.PaintShot.list: camera + time of day; wait ~4 s, screenshot
 --   _G.PaintShot.coat(false)  the same cars in the old plain gloss (before/after); coat(true) back
@@ -100,6 +100,7 @@ local JOBS = {
 	{ color = "#e53935", finish = "gloss" },
 	{ color = "#b0bec5", finish = "gloss" },
 	{ color = "#ffd54f", finish = "gloss" },
+	{ color = "#8c1d40", finish = "gloss" },
 	{ color = "#1e88e5", finish = "matte" },
 	{ color = "#cfd8dc", finish = "chrome" },
 }
@@ -141,7 +142,8 @@ local function paintAll()
 					p.Color = Color3.new(math.min(p.Color.R * g, 1), math.min(p.Color.G * g, 1), math.min(p.Color.B * g, 1))
 					p.MaterialVariant = v.Name
 					p.Reflectance = trying.reflect
-				else
+				elseif trying or not coated then
+					p.Color = Color3.fromHex(JOBS[i].color)
 					p.MaterialVariant = ""
 					p.Reflectance = 0.08
 				end
@@ -221,7 +223,7 @@ local function go(i)
 	return v[1]
 end
 
--- Wears a candidate set (nil: plain gloss) on every gloss car, `dark` on the black one.
+-- Wears a candidate set (nil: the game's own coat; coat(false) for plain gloss) on every gloss car, `dark` on the black one.
 local function use(set, studs, dark, reflect)
 	trying = if set then { set = set, dark = dark, reflect = reflect or 0.08 } else nil
 	for _, name in { set or false, dark or false } do
@@ -251,7 +253,7 @@ local function lamps(on)
 		p.Anchored, p.CanCollide, p.Transparency, p.Size = true, false, 1, Vector3.one
 		p.Position = shown[i]:GetPivot().Position + Vector3.new(0, 14, 0)
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 214, 160), 32, 2.5
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 214, 160), 32, 0.45
 		light.Parent = p
 		p.Parent = workspace
 		table.insert(lampParts, p)
