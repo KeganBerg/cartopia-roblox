@@ -2091,6 +2091,28 @@ it('exports every building and car', async () => {
           // And its dune grass (3-sided spikes scattered on the sand): drawn as tufts of blades.
           if (g.type === 'ConeGeometry' && Math.abs(P.radius - 0.05) < 1e-6 && Math.abs(P.height - 0.32) < 1e-6 && P.radialSegments === 3) o.visible = false
         }
+        // Meadowbrook Farm's box cows (a 0.36 x 0.32 x 0.7 body), its scarecrow (a 0.4 x 0.42 x 0.18 blue
+        // shirt) and round hay bales (10-sided, 0.28 round): client/VenueDress draws the farms' own
+        // detailed ones. In winter its corn is stubble (stalks 0.3 high under 4-sided cones 0.2 round),
+        // which came out as rows of little pyramids on posts: the field is left ploughed, and client/
+        // VenueDress lays snow along its furrows.
+        if (v.id === 'farm' && (o as { isMesh?: boolean }).isMesh && o.parent) {
+          const g = (o as unknown as { geometry: { type: string; parameters: Record<string, number> } }).geometry
+          const P = g.parameters
+          const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+          if (g.type === 'BoxGeometry' && near(o.scale.x, 0.36) && near(o.scale.y, 0.32) && near(o.scale.z, 0.7)) o.parent.visible = false
+          if (g.type === 'BoxGeometry' && near(o.scale.x, 0.4) && near(o.scale.y, 0.42) && near(o.scale.z, 0.18)) o.parent.visible = false
+          if (g.type === 'CylinderGeometry' && near(P.radiusTop, 0.28) && near(P.height, 0.5) && P.radialSegments === 10) o.visible = false
+          if (g.type === 'ConeGeometry' && near(P.radius, 0.2) && near(P.height, 0.21) && P.radialSegments === 4) o.visible = false
+          if (g.type === 'BoxGeometry' && near(P.width, 0.07) && near(P.height, 0.3) && near(P.depth, 0.07)) o.visible = false
+        }
+        // Dusty Mesa's saguaros (a smooth 8-sided tube 0.12 round, arms in the same group): drawn as
+        // the towns' ribbed saguaros in their spots (shared/VenueDress.desert).
+        if (v.id === 'desert' && (o as { isMesh?: boolean }).isMesh && o.parent) {
+          const g = (o as unknown as { geometry: { type: string; parameters: Record<string, number> } }).geometry
+          const P = g.parameters
+          if (g.type === 'CylinderGeometry' && Math.abs(P.radiusTop - 0.12) < 1e-6 && P.radialSegments === 8) o.parent.visible = false
+        }
       })
       const z0 = cam.now!.position.z
       const first = walk(root, geos, geoList)

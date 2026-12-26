@@ -112,4 +112,42 @@ function VenueDress.beach(len: number): { umbrellas: { Umbrella }, palms: { Palm
 	return { umbrellas = umbrellas, palms = palms }
 end
 
+export type Saguaro = { x: number, z: number, h: number, arm: number, ry: number }
+
+-- The web game's along(): spots down both sides of the street, a random step apart, from `from`
+-- to `to` (web units); then `each` takes more numbers per spot, in order, from the same stream.
+local function along<T>(to: number, step: (r: () -> number) -> number, seed: number, each: (z: number, side: number, r: () -> number) -> T): { T }
+	local r = VenueDress.rand(seed)
+	local spots = {}
+	for _, side in { -1, 1 } do
+		local z = -14 + (if side > 0 then 1.3 else 0)
+		while z < to do
+			table.insert(spots, { z = z, side = side })
+			z += step(r)
+		end
+	end
+	local out = {}
+	for _, sp in spots do
+		table.insert(out, each(sp.z, sp.side, r))
+	end
+	return out
+end
+
+-- Dusty Mesa's saguaros along the shoulders (RaceVenues Desert: along(len, 3 + r * 4, 9), same
+-- numbers in the same order). The conversion leaves the web's own (smooth tubes) out; client/
+-- VenueDress draws the towns' ribbed saguaros in their spots.
+function VenueDress.desert(len: number): { saguaros: { Saguaro } }
+	local lenW = len / S + VenueDress.DRESS
+	local saguaros = along(lenW + 45, function(r)
+		return 3 + r() * 4
+	end, 9, function(z, side, r)
+		local x = side * (EDGE + 2.4 + r() * 6)
+		local h = 1.3 + r() * 1.1
+		local arm = r()
+		local ry = r() * 6
+		return { x = x * S, z = z * S, h = h * S, arm = arm, ry = ry }
+	end)
+	return { saguaros = saguaros }
+end
+
 return VenueDress

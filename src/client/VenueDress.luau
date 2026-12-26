@@ -12,20 +12,84 @@ local Spots = require(ReplicatedStorage.Shared:WaitForChild("VenueDress")) :: an
 local Kit = require(ReplicatedStorage.Shared:WaitForChild("IslandKit")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local Farmland = require(script.Parent:WaitForChild("Farmland")) :: any
+local TownTrees = require(script.Parent:WaitForChild("TownTrees")) :: any
+local FarmProps = require(ReplicatedStorage.Shared:WaitForChild("FarmProps")) :: any
+local DesertTown = require(ReplicatedStorage.Shared:WaitForChild("DesertTown")) :: any
+local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 
 local VenueDress = {}
 
 -- Pieces (shared/IslandKit's shape, in the strip's frame) as parts: the close-up shapes, and on a
--- phone without the smallest trimmings.
-local function place(list: { any }, frame: CFrame, into: Instance, phone: boolean)
+-- phone without the smallest trimmings. A tree piece is one of the towns' trees (client/TownTrees);
+-- `far`: seen only from a way off (no smallest trimmings, trees only their biggest pieces).
+local function place(list: { any }, frame: CFrame, into: Instance, phone: boolean, far: boolean?)
 	for _, p in list do
 		local lod = p.lod
-		if lod == "mid" or (phone and lod == "fine") then
+		if lod == "mid" or ((phone or far) and lod == "fine") then
+			continue
+		end
+		if p.s == "Model" then
+			local tree = TownTrees.build(p.tree, p.sc, { lite = far or phone, shadow = false })
+			if tree then
+				tree:PivotTo(frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
+				tree.Parent = into
+			end
 			continue
 		end
 		local part = Farmland.make(p, frame)
+		if far then
+			part.CastShadow = false
+		end
 		part.Parent = into
 	end
+end
+
+-- Pieces drawn at the towns' size, k times as big (the venues are drawn 1.4 times the towns' size,
+-- as the race cars and the fans are). Copies; the list is left as it was.
+local function scaled(list: { any }, k: number): { any }
+	local out = {}
+	for _, p in list do
+		local q = table.clone(p)
+		q.u *= k
+		q.v *= k
+		q.y *= k
+		q.w *= k
+		q.h *= k
+		q.d *= k
+		if q.su then
+			q.su *= k
+		end
+		if q.sy then
+			q.sy *= k
+		end
+		if q.sc then
+			q.sc *= k
+		end
+		if q.wire then
+			local w = table.clone(q.wire)
+			w.u *= k
+			w.v *= k
+			w.y *= k
+			q.wire = w
+		end
+		table.insert(out, q)
+	end
+	return out
+end
+
+-- The pieces of `list` (drawn about their own 0, 0, 0, facing -v), turned `yaw` and set at (x, y, z).
+local function moved(list: { any }, x: number, y: number, z: number, yaw: number): { any }
+	local c, s = math.cos(yaw), math.sin(yaw)
+	local out = {}
+	for _, p in list do
+		local q = table.clone(p)
+		q.u = x + p.u * c + p.v * s
+		q.v = z - p.u * s + p.v * c
+		q.y = y + p.y
+		q.ry = yaw + (p.ry or 0)
+		table.insert(out, q)
+	end
+	return out
 end
 
 -- A plain anchored part, no collisions, no clicks.
@@ -167,7 +231,185 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 	m.Parent = into
 end
 
-local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { beach = beach }
+
+local GROUND = -2 -- the venues' ground (the web's ground plane, a little under the street)
+local SCALE = 1.4 -- the venues against the towns (client/DragStrip: race cars are drawn 1.4x)
+
+-- A row of the towns' trees (client/TownTrees) along x = `x` (give or take `spread`), every `step`
+-- studs (give or take) from z0 to z1, now and then left out for a gap; `far`: only their biggest
+-- pieces.
+local function treeRow(into: Instance, frame: CFrame, rng: Random, x: number, spread: number, z0: number, z1: number, step: number, far: boolean)
+	local z = z0
+	while z < z1 do
+		if rng:NextNumber() > 0.18 then
+			local kind = if rng:NextNumber() < 0.55 then "pine" else "oak"
+			local tree = TownTrees.build(kind, SCALE * rng:NextNumber(0.9, 1.35), { lite = far, shadow = false })
+			if tree then
+				tree:PivotTo(frame * CFrame.new(x + rng:NextNumber(-spread, spread), GROUND, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+				tree.Parent = into
+			end
+		end
+		z += step * rng:NextNumber(0.7, 1.3)
+	end
+end
+
+-- Low drifts along a fence or shoulder at x = `x` (give or take), from z0 to z1: snow in winter,
+-- or sand in the desert, so the ground swells into the scenery instead of meeting it in a hard line.
+local function drifts(into: Instance, frame: CFrame, rng: Random, x: number, spread: number, z0: number, z1: number, step: number, colors: { string }, mat: Enum.Material, size: number)
+	local z = z0
+	while z < z1 do
+		local w, h, d = rng:NextNumber(10, 18) * size, rng:NextNumber(2, 3.6) * size, rng:NextNumber(30, 60) * size
+		local cf = frame * CFrame.new(x + rng:NextNumber(-spread, spread), GROUND - h * 0.25, z) * CFrame.Angles(0, rng:NextNumber(-0.12, 0.12), 0)
+		block(into, "Drift", Vector3.new(w, h, d), cf, colors[rng:NextInteger(1, #colors)], mat, "Egg").CastShadow = false
+		z += step * rng:NextNumber(0.7, 1.3)
+	end
+end
+
+local COWS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
+local SNOW = { "#f4f7fa", "#e8eef3", "#eef3f7" }
+
+-- Meadowbrook Farm (RaceVenues Farm, drawn `len + DRESS` long): the web's box cows, scarecrow and
+-- hay bales give way to the farms' own detailed ones (shared/FarmProps); snow drifts along the
+-- fences in winter; rows of the towns' trees behind the pasture and the corn, and two whole
+-- farmsteads out past them, so the fields run into farmland instead of empty ground.
+local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, _far: Model?)
+	local season = Catalog.SEASON
+	local winter = season == "winter"
+	local m = Instance.new("Model")
+	m.Name = "Farm"
+	local dressed = len + Spots.DRESS * Spots.S
+	local lenW = dressed / Spots.S
+	local E = Spots.EDGE
+	local rng = Random.new(41)
+	-- (A farmstead's pieces stand FarmProps.SINK into its ground; the farms' animals and props drawn
+	-- on their own stand on it.)
+	local sink = GROUND - FarmProps.SINK * SCALE
+	-- Where the web's barn and pond stand (web units along the street: RaceVenues Farm).
+	local barnZ, pondZ = lenW * 0.62 * Spots.S, lenW * 0.86 * Spots.S
+	local function clear(z: number): boolean
+		return math.abs(z - barnZ) > 90 and math.abs(z - pondZ) > 70
+	end
+
+	local out = {}
+	-- Cows grazing all down the pasture (clear of the farmhouse yard), so they're in sight from the
+	-- start line to past the finish.
+	local yardZ = lenW * 0.32 * Spots.S
+	local cows = if phone then 8 else 14
+	for i = 1, cows do
+		local z = rng:NextNumber(15, lenW + 20) * Spots.S
+		if clear(z) and math.abs(z - yardZ) > 70 then
+			local pick = COWS[rng:NextInteger(1, #COWS)]
+			local cow = scaled(FarmProps.cowPieces(pick[1], pick[2]), SCALE)
+			for _, p in moved(cow, E + rng:NextNumber(42, 95), GROUND - 0.2, z, rng:NextNumber(0, math.pi * 2)) do
+				table.insert(out, p)
+			end
+		end
+	end
+	-- Round bales along the pasture fence (the web leaves the stretch by the farmhouse clear),
+	-- now and then a stack.
+	local z = -80
+	while z < dressed + 300 do
+		if (z < lenW * 0.25 * Spots.S or z > lenW * 0.48 * Spots.S) and clear(z) then
+			local list = FarmProps.gallery(if rng:NextNumber() < 0.25 then "bales" else "bale", season)
+			for _, p in moved(scaled(list, SCALE), E + rng:NextNumber(20, 40), GROUND - 0.2, z, rng:NextNumber(0, math.pi)) do
+				table.insert(out, p)
+			end
+		end
+		z += rng:NextNumber(70, 150) * (if phone then 1.6 else 1)
+	end
+	-- A scarecrow minding the corn (where the web's stood).
+	for _, p in moved(scaled(FarmProps.gallery("scarecrow", season), SCALE), -(E + 41), GROUND - 0.2, lenW * 0.4 * Spots.S, math.pi / 2) do
+		table.insert(out, p)
+	end
+	place(out, frame, m, phone)
+
+	-- Two farmsteads out past the trees (house, barn, silos, yard), facing the street.
+	do
+		local yards = { { "dairy", 1, lenW * 0.18 }, { "hay", -1, lenW * 0.68 } }
+		for i, y in yards do
+			local list = scaled(FarmProps.pieces(y[1], 900 + i * 37, season), SCALE)
+			place(moved(list, y[2] * (E + 330), sink, y[3] * Spots.S, y[2] * math.pi / 2), frame, m, phone, true)
+		end
+	end
+
+	-- Trees: a row behind the pasture and the corn (past the web's own), and copses further out.
+	local trees = Instance.new("Model")
+	trees.Name = "Trees"
+	local step = if phone then 70 else 44
+	for _, side in { -1, 1 } do
+		treeRow(trees, frame, rng, side * (E + 215), 30, -300, dressed + 900, step, false)
+		treeRow(trees, frame, rng, side * (E + 560), 120, -200, dressed + 1400, step * 1.8, true)
+	end
+	trees.Parent = m
+
+	-- Snow drifting against both fences and along the corn's edge in winter.
+	if winter then
+		local dstep = if phone then 110 else 65
+		for _, side in { -1, 1 } do
+			drifts(m, frame, rng, side * (E + 7), 2, -150, dressed + 400, dstep, SNOW, Enum.Material.Snow, 0.8)
+		end
+		drifts(m, frame, rng, E + 120, 40, -150, dressed + 400, dstep * 1.5, SNOW, Enum.Material.Snow, 1.4)
+		-- Snow lying along the cornfield's furrows, between the rows of stubble (RaceVenues Farm: 13
+		-- rows 0.62 apart from EDGE + 1.1, on its ploughed ground from 12 before the start to 40
+		-- past the dressed end).
+		local z0, z1 = -12 * Spots.S, dressed + 40 * Spots.S
+		for row = -1, 12 do
+			local x = -(E + (1.1 + (row + 0.5) * 0.62) * Spots.S)
+			local zz = z0
+			while zz < z1 do
+				local l = math.min(2000, z1 - zz)
+				block(m, "FurrowSnow", Vector3.new(4.6, 0.3, l), frame * CFrame.new(x, 0.6, zz + l / 2), SNOW[row % 3 + 1], Enum.Material.Snow).CastShadow = false
+				zz += l
+			end
+		end
+	end
+	m.Parent = into
+end
+
+local SAND = { "#d9a46c", "#d29a62", "#deb07a" }
+
+-- Dusty Mesa (RaceVenues Desert, drawn `len + DRESS` long): the towns' ribbed saguaros (shared/
+-- DesertTown) in the web's saguaros' spots, with barrel cactus, prickly pear and a tumbleweed
+-- caught here and there between them, and low sand drifts swelling up off the flat ground.
+local function desert(into: Instance, frame: CFrame, len: number, phone: boolean, _far: Model?)
+	local m = Instance.new("Model")
+	m.Name = "Desert"
+	local spots = Spots.desert(len)
+	local dressed = len + Spots.DRESS * Spots.S
+	local E = Spots.EDGE
+	local rng = Random.new(9)
+	local out = {}
+	for i, c in spots.saguaros do
+		if phone and i % 3 == 0 then
+			continue
+		end
+		-- (The towns' saguaro stands 14 to 20 studs: sized to the web's.)
+		DesertTown.saguaro(out, c.x, GROUND, c.z, 500 + i, c.h / 17)
+		-- A smaller cactus or a tumbleweed at its foot, now and then.
+		local roll = rng:NextNumber()
+		local ox, oz = rng:NextNumber(5, 12) * (if rng:NextNumber() < 0.5 then -1 else 1), rng:NextNumber(-12, 12)
+		local x = c.x + ox
+		if math.abs(x) > E + 6 then
+			if roll < 0.35 then
+				DesertTown.barrelCactus(out, x, GROUND, c.z + oz, 600 + i)
+			elseif roll < 0.6 then
+				DesertTown.pricklyPear(out, x, GROUND, c.z + oz, 700 + i)
+			elseif roll < 0.72 then
+				DesertTown.tumbleweed(out, x, GROUND, c.z + oz, 800 + i)
+			end
+		end
+	end
+	place(out, frame, m, phone)
+	-- Low sand drifts on both sides, past the shoulders and out among the mesas.
+	local dstep = if phone then 120 else 70
+	for _, side in { -1, 1 } do
+		drifts(m, frame, rng, side * (E + 40), 14, -150, dressed + 400, dstep, SAND, Enum.Material.Sand, 1.1)
+		drifts(m, frame, rng, side * (E + 150), 60, -150, dressed + 600, dstep * 1.4, SAND, Enum.Material.Sand, 2.2)
+	end
+	m.Parent = into
+end
+
+local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { beach = beach, farm = farm, desert = desert }
 
 -- Scales everything in `m` by k about `pivot` (each part's size and its place from the pivot).
 local function grow(m: Instance, pivot: CFrame, k: number)
