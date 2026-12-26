@@ -45,6 +45,19 @@ function Look.builder(step)
 	Panel._step = step
 	local gui = player.PlayerGui:FindFirstChild("Cartopia")
 	local root = gui and gui:FindFirstChild("Root")
+	if not root then
+		-- (No town loaded, so no HUD: a screen of its own.)
+		local Ui = require(Client.Ui)
+		local size = cam.ViewportSize
+		local sc = math.clamp(math.min(size.X / 1280, size.Y / 800), 0.66, 1)
+		local screen = Instance.new("ScreenGui")
+		screen.Name = "LookScreen"
+		screen.IgnoreGuiInset = true
+		screen.DisplayOrder = 50
+		screen.Parent = player.PlayerGui
+		root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1 / sc, 1 / sc), Parent = screen })
+		Ui.new("UIScale", { Scale = sc, Parent = root })
+	end
 	open = Panel.open({ gui = root, open = function() end, toast = function(t) print("[toast] " .. tostring(t)) end, panel = function() return nil end, close = function() Look.done() end }, { uid = "a" })
 end
 function Look.done()
