@@ -53,9 +53,10 @@ local MATERIALS = {
 	Pond = Enum.Material.Ice,
 }
 local POND_COLOUR = Color3.fromHex("#8fc8e8")
--- The trodden path: packed snow in winter (Salt: its fine grain reads as packed snow, and nothing
+-- The trodden path: packed snow in winter (Concrete: its fine grain reads as packed snow, and nothing
 -- else uses it, so its colour is this module's), earth the rest of the year.
-local PACKED = Enum.Material.Salt
+-- (Not Salt: that's the desert's salt flats, which took this colour, a dull blue-grey.)
+local PACKED = Enum.Material.Concrete
 local PACKED_COLOUR = Color3.fromHex("#c3ccd6") -- (a shade under the snow, so the paths show)
 
 type Rect = { x0: number, x1: number, z0: number, z1: number }

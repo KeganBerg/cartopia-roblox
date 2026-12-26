@@ -25,6 +25,7 @@ local Notices = require(script.Parent.Notices)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
+local Dogs = require(script.Parent.Dogs)
 local QuestProps = require(Shared:WaitForChild("QuestProps")) :: any
 local StoryData = require(Shared:WaitForChild("Story")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
@@ -416,7 +417,7 @@ function SideQuests.start()
 		-- quest's step shows them. (A secret quest's giver is drawn by its own place: Old Silas by
 		-- client/Catacombs.)
 		local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
-		type Placed = { g: any, model: Model?, folk: any?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean, redo: boolean?, redoAt: number? }
+		type Placed = { g: any, model: Model?, folk: any?, dog: any?, dogAt: CFrame?, mark: TextLabel?, blinks: { BasePart }, at: Vector3, giver: boolean, redo: boolean?, redoAt: number? }
 		local placed: { Placed } = {}
 		for _, g in QuestProps.build(Catalog.SEASON) do
 			table.insert(placed, { g = g, model = nil, folk = nil, mark = nil, blinks = {}, at = Vector3.new(g.x, g.y, g.z), giver = string.sub(g.id, 1, 6) == "giver:" })
@@ -472,6 +473,24 @@ function SideQuests.start()
 					end)
 				end
 				QuestFolk.update(f, os.clock(), nil)
+			elseif g.dog then
+				-- Biscuit, wagging (client/Dogs), his name over him.
+				local d = g.dog
+				local at = frame * CFrame.new(d.u, 0, d.v) * CFrame.Angles(0, d.turn, 0)
+				pl.dog, pl.dogAt = Dogs.new(m, d.breed, d.coat, d.collar, d.k), at
+				local hold = Instance.new("Part")
+				hold.Name = "DogName"
+				hold.Size = Vector3.one
+				hold.CFrame = at * CFrame.new(0, 1.2, 0)
+				hold.Transparency = 1
+				hold.Anchored = true
+				hold.CanCollide = false
+				hold.CanTouch = false
+				hold.CanQuery = false
+				hold.Parent = m
+				if g.name then
+					nameTag(m, hold, g.name, 4)
+				end
 			elseif g.name then
 				-- A runaway cow's name, over its back.
 				local first = m:FindFirstChildWhichIsA("BasePart")
@@ -485,6 +504,7 @@ function SideQuests.start()
 				pl.model:Destroy()
 			end
 			pl.model, pl.folk, pl.mark = nil, nil, nil
+			pl.dog, pl.dogAt = nil, nil
 			pl.blinks = {}
 		end
 
@@ -689,6 +709,11 @@ function SideQuests.start()
 			for _, pl in placed do
 				if pl.folk and eye0 and (pl.at - eye0).Magnitude < FOLK_POSE then
 					QuestFolk.update(pl.folk, spin, me)
+				end
+				if pl.dog and pl.dogAt and eye0 then
+					local list, cfs = {}, {}
+					Dogs.pose(pl.dog, pl.dogAt, spin, eye0, nil, list, cfs, pl.g.dog.doing)
+					workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 				end
 				for _, b in pl.blinks do
 					b.Transparency = if (spin * 1.6) % 1 < 0.5 then 0 else 0.85

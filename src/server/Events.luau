@@ -280,7 +280,7 @@ function Events.count(self: Events, userId: number, stat: string, n: number?, ca
 	-- A step done (not just the +5 past the last one): say so, with the points it paid.
 	local got = gained + Defs.points(Defs.MONTH.objectives, rec.m.counts, true) - monthBefore
 	if got > 0 and Events._steps(th, rec, stat) > stepsBefore and self.mods.toast then
-		self.mods.toast(userId, `🔥 +{got} event points! Tap 🏆 to see your rewards`)
+		self.mods.toast(userId, `🔥 +{got} event points! Tap 🔥 to see your rewards`)
 	end
 	if gained > 0 then
 		rec.m.fromWeeks += gained

@@ -905,12 +905,21 @@ function MotorRow.build(parent: Instance, season: string?): Model
 		}
 		local crowns = CROWNS[season or "summer"] or CROWNS.summer
 		local rng = Random.new(7)
+		local planted = 0
+		-- (Each on a "HubTree" model: client/HubTrees swaps it for the towns' own pine or oak.)
 		local function tree(x: number, z: number, size: number)
-			drum(d, "Trunk", size * 0.12, size * 0.5, x, T - 1, z, Color3.fromHex("#7a4b2c"), { Material = M.Wood })
+			planted += 1
+			local holder = Instance.new("Model")
+			holder.Name = "HubTree"
+			holder:SetAttribute("Kind", if planted % 3 == 2 then "oak" else "pine")
+			holder:SetAttribute("Foot", F:PointToWorldSpace(Vector3.new(x, T - 1, z)))
+			holder:SetAttribute("Height", size * 1.1)
+			holder.Parent = d
+			drum(holder, "Trunk", size * 0.12, size * 0.5, x, T - 1, z, Color3.fromHex("#7a4b2c"), { Material = M.Wood })
 			for k = 1, 3 do
 				local o = Vector3.new(rng:NextNumber(-0.18, 0.18), 0, rng:NextNumber(-0.18, 0.18)) * size
 				local dd = size * (0.62 - k * 0.1)
-				ball(d, "Crown", dd, x + o.X, T + size * (0.42 + k * 0.14), z + o.Z, crowns[(k - 1) % #crowns + 1], { Material = if winter and k > 1 then M.Snow else M.Grass, CanCollide = false, CastShadow = k == 1 })
+				ball(holder, "Crown", dd, x + o.X, T + size * (0.42 + k * 0.14), z + o.Z, crowns[(k - 1) % #crowns + 1], { Material = if winter and k > 1 then M.Snow else M.Grass, CanCollide = false, CastShadow = k == 1 })
 			end
 		end
 		-- In rows behind and beside the forecourt.
