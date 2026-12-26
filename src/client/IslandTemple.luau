@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -680,6 +681,26 @@ function ClientTemple.start()
 			end)
 		end
 		local where: string? = nil
+		-- The shaft's lava and lit cracks shine through the vault's walls (these lights cast no
+		-- shadows) and turned it all yellow: turned down while you're in there.
+		local SHAFT_LIT = { ShaftLava = true, WallCrack = true, Lavafall = true, CheckGlyph = true }
+		local dimmed = false
+		local function setLight(l: PointLight, to: number)
+			if math.abs(l.Brightness - to) > 0.02 then
+				TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = to }):Play()
+			end
+		end
+		-- (Asked again all the while you're there: the shaft streams in through client/Farmland, and
+		-- client/FadeIn brings its lights up to full over a second.)
+		local function setShaft(share: number)
+			for _, d in CollectionService:GetTagged("PlaceLight") do
+				local at = d.Parent
+				local full = d:GetAttribute("Full")
+				if d:IsA("PointLight") and at and SHAFT_LIT[at.Name] and typeof(full) == "number" then
+					setLight(d, full * share)
+				end
+			end
+		end
 		local greeted: { [string]: boolean } = {}
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -704,6 +725,13 @@ function ClientTemple.start()
 				clear()
 			end
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
+			if now == "vault" then
+				dimmed = true
+				setShaft(0.12)
+			elseif dimmed then
+				dimmed = false
+				setShaft(1)
+			end
 			if now ~= where then
 				where = now
 				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)
