@@ -68,8 +68,8 @@ local function emitter(parent: Part, low: boolean): ParticleEmitter
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.08, 0.72),
-		NumberSequenceKeypoint.new(0.45, 0.84),
+		NumberSequenceKeypoint.new(0.08, 0.5),
+		NumberSequenceKeypoint.new(0.45, 0.7),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Parent = parent
@@ -151,7 +151,7 @@ local function plume(key: string, cf: CFrame, speed: number)
 			local from = (cf * CFrame.new(side, -2.2, BACK)).Position
 			local dir = cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.8, 0.35, 0.5))
 			p.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = (if p.low then 5 else 9) + (if p.low then 7 else 17) * k
+			e.Rate = (if p.low then 8 else 9) + (if p.low then 10 else 17) * k
 		else
 			e.Rate = 0
 		end

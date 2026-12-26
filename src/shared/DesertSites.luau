@@ -481,6 +481,12 @@ local function minePieces(): { Piece }
 		box(out, "MineMouthSide", "Block", sx * 4.6, 5.6, 7, 0.4, 11.2, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
 	end
 	box(out, "MineMouthRoof", "Block", 0, 11, 7, 9.6, 0.4, 18, "#120f0d", "SmoothPlastic", { lod = "both" })
+	-- (Its outside skinned in rock: where the hill's ground falls away from it, no black shows.)
+	for _, sx in { -1, 1 } do
+		box(out, "MineShell", "Block", sx * 5.1, 5.7, 7.4, 0.7, 11.6, 18.4, ROCK, "Slate", { lod = "both" })
+	end
+	box(out, "MineShell", "Block", 0, 11.6, 7.4, 10.9, 0.9, 18.4, ROCK, "Slate", { lod = "both" })
+	box(out, "MineShell", "Block", 0, 5.7, 16.8, 10.9, 11.6, 0.8, ROCK, "Slate", { lod = "both" })
 	-- Three timber sets, each two posts, a cap and knee braces; plank lagging over and between.
 	for k, z in { -1, -5.5, -10 } do
 		local c = if k == 3 then WOOD else WOOD_DARK

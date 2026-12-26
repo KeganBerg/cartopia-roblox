@@ -145,9 +145,9 @@ local function build(Races: any, cfg: Cfg): any
 
 	-- ---- The ghost rivals ------------------------------------------------------------------------------
 
-	local ghosts: { { model: Model, medal: string, side: number } } = {}
+	local ghosts: { { model: Model, medal: string, side: number, tag: BillboardGui? } } = {}
 	local ghostRace: any = nil
-	local GHOST_SIDE = { gold = -4.5, silver = 0, bronze = 4.5 } -- across the track, studs
+	local GHOST_SIDE = { gold = -1, silver = 0, bronze = 1 } -- across the track, times ghostApart
 
 	local function clearGhosts()
 		clearNotes()
@@ -195,9 +195,9 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			local hl = Instance.new("Highlight")
 			hl.FillColor = glow
-			hl.FillTransparency = 0.75
+			hl.FillTransparency = 0.4
 			hl.OutlineColor = glow
-			hl.OutlineTransparency = 0.3
+			hl.OutlineTransparency = 0
 			hl.DepthMode = Enum.HighlightDepthMode.Occluded
 			hl.Parent = m
 			-- Its driver's name over it, in the medal's colour.
@@ -210,6 +210,7 @@ local function build(Races: any, cfg: Cfg): any
 			tag.LightInfluence = 0
 			tag.AlwaysOnTop = false
 			tag.Adornee = body
+			tag.Enabled = false -- (Till GO: on the line the names sat behind the countdown.)
 			tag.Parent = m
 			Ui.text({ Name = "Name", Text = string.upper(Races.RIVALS[medal]), TextSize = 22, TextColor3 = glow, Stroke = 2.5, Size = UDim2.fromScale(1, 1), Parent = tag })
 			m:PivotTo(CFrame.new(0, -1000, 0))
@@ -229,10 +230,12 @@ local function build(Races: any, cfg: Cfg): any
 		local folder = workspace:FindFirstChild(`{cfg.folder}Ghosts`) or Instance.new("Folder")
 		folder.Name = `{cfg.folder}Ghosts`
 		folder.Parent = workspace
+		-- (As wide apart as the track holds, a car's half width in from its edges.)
+		local apart = if Races.half then math.clamp(Races.half(race) - 4, 4.5, 8) else 4.5
 		for _, medal in { "bronze", "silver", "gold" } do
 			local m = makeGhost(folder, medal)
 			if m then
-				table.insert(ghosts, { model = m, medal = medal, side = GHOST_SIDE[medal] })
+				table.insert(ghosts, { model = m, medal = medal, side = GHOST_SIDE[medal] * apart, tag = m:FindFirstChild("Rival") :: any })
 			end
 		end
 		ghostRace = race
@@ -246,6 +249,9 @@ local function build(Races: any, cfg: Cfg): any
 			return
 		end
 		for _, g in ghosts do
+			if g.tag then
+				g.tag.Enabled = secs > 0.8
+			end
 			local x, y, z, dx, dz, done = Races.ghostAt(race, g.medal, secs)
 			if done and secs > (race.times :: any)[g.medal] + 1.5 then
 				g.model:PivotTo(CFrame.new(0, -1000, 0))
@@ -294,7 +300,7 @@ local function build(Races: any, cfg: Cfg): any
 			for _, c in Races.checkpoints(race) do
 				table.insert(points, { c[1], c[2], c[3] })
 			end
-			trials({ op = "count", route = `{cfg.route}{race.id}`, info = { name = race.name, color = race.color, quit = quit }, points = points, goAt = e.goAt })
+			trials({ op = "count", route = `{cfg.route}{race.id}`, info = { name = race.name, color = race.color, quit = quit, notes = Races.calls ~= nil }, points = points, goAt = e.goAt })
 			startGhosts(race)
 			startNotes(race)
 			moveGhosts(0)

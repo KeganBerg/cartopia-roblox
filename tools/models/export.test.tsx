@@ -1897,10 +1897,12 @@ it('exports every building and car', async () => {
           // The Sundown Badlands (RBX_DESERT, from shared/Desert: its box past the +x/+z corner, in
           // its own frame turned a quarter of a right angle, in studs): pressed down the same, under
           // its floor and the high ground round it.
+          // (90 studs down, not the city's 30: Rattlesnake Canyon and the Coyote gorge are cut to -43,
+          // and at -30 the far land lay across the canyon's floor as a flat blue sheet, Studio 2026-12-26.)
           if (desertArgs) {
             const [du0, du1, dv0, dv1] = desertArgs
             const du = (X - Z) * Math.SQRT1_2, dv = (X + Z) * Math.SQRT1_2
-            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3, wide: true })
+            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -9, wide: true })
           }
           return zones
         }

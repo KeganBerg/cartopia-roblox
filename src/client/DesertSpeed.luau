@@ -27,7 +27,7 @@ end
 
 local function hudRoot(): Instance?
 	local gui = player:FindFirstChildOfClass("PlayerGui")
-	local hud = gui and gui:FindFirstChild("Hud")
+	local hud = gui and gui:FindFirstChild("Cartopia")
 	return hud and hud:FindFirstChild("Root")
 end
 

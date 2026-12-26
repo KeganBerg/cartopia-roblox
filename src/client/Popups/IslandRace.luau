@@ -229,7 +229,7 @@ local function firstGold(ctx: any, e: any, done: () -> ())
 	Jackpot.show(ctx, {
 		head = `{if race then race.name else "Race"}: Gold!`,
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
-		tiles = { { pic = "coin", value = Races.FIRST_GOLD } },
+		coins = Races.FIRST_GOLD,
 		button = "Awesome!",
 		sound = Sfx.win,
 	}, done)
