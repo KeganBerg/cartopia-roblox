@@ -371,6 +371,7 @@ local fightName, fightIcon = HubEvents.fight(Catalog.SEASON)
 type Show = { id: string, icon: string, label: string, what: string, length: boolean?, message: boolean? }
 local SHOWS: { Show } = {
 	{ id = "party", icon = "🎉", label = "Party", what = "Night, Rave Mode, fireworks and confetti, all at once.", length = true, message = true },
+	{ id = "coins", icon = "💰", label = "2x Coins", what = "Everyone earns double coins for 1 hour, in every server." },
 	{ id = "fireworks", icon = "🎆", label = "Fireworks", what = "A big show over the Hub, 15 seconds after you press." },
 	{ id = "confetti", icon = "🎊", label = "Confetti", what = "Confetti on every player's screen, right now." },
 	{ id = "rave", icon = "🎧", label = "Rave", what = "Rave Mode in every town.", length = true, message = true },
@@ -387,7 +388,7 @@ local QUICK_LINES = { "New update is out!", "Come to the Hub!", "Thanks for play
 -- Live events' names (kinds, and the Hub events' ids) for the list of what's on.
 local LIVE: { [string]: { string } } = {
 	night = { "🌙", "Night" }, day = { "☀️", "Day" }, rave = { "🎧", "Rave" }, weather = { "🌦️", "Weather" }, banner = { "📢", "Message" },
-	season = { "🍂", "Season" }, fireworks = { "🎆", "Fireworks" }, storm = { "🌪️", "Tornado" },
+	coins = { "💰", "2x Coins" }, season = { "🍂", "Season" }, fireworks = { "🎆", "Fireworks" }, storm = { "🌪️", "Tornado" },
 	meet = { "🚗", "Car Meet" }, race = { "🏁", "Grand Prix" }, snow = { fightIcon, fightName },
 }
 local showing: string? = nil -- the show whose screen is open
@@ -438,6 +439,8 @@ local function start(id: string): boolean
 		return (call("liveStart", "hubevent", 10, { id = id }))
 	elseif id == "fireworks" then
 		return (call("liveStart", "fireworks", 5, {}))
+	elseif id == "coins" then
+		return (call("liveStart", "coins", 60, { message = "2x Coins for everyone for 1 hour!" }))
 	elseif id == "confetti" then
 		return (call("liveStart", "confetti", 1, {}))
 	elseif id == "banner" and payload.message == nil then
@@ -516,12 +519,19 @@ local function pageShow(list: Instance, show: Show, redraw: (boolean?) -> ())
 			redraw()
 		end)
 	end
-	big(list, "START FOR EVERYONE", "green", function()
+	local function go()
 		if start(show.id) then
 			pick.message = ""
 			showing = nil
 			say(`{show.icon} {show.label} is on in every server!`)
 			redraw(true)
+		end
+	end
+	big(list, "START FOR EVERYONE", "green", function()
+		if show.id == "coins" then
+			sure(show.icon, "Start 2x Coins?", "Everyone gets 2x coins for 1 hour.", "Start", go)
+		else
+			go()
 		end
 	end)
 end
@@ -599,7 +609,15 @@ local function pageEvents(list: Instance, redraw: (boolean?) -> ())
 	end
 	heading(list, "Start for everyone")
 	local items: { Tile } = {}
+	-- (The 2x Coins hour has a wide key of its own above the grid.)
+	tiles(list, 1, 48, { { label = "💰 2x Coins hour", kind = "garage", go = function()
+		showing = "coins"
+		redraw(true)
+	end } })
 	for _, s in SHOWS do
+		if s.id == "coins" then
+			continue
+		end
 		table.insert(items, { icon = s.icon, label = s.label, go = function()
 			showing = s.id
 			redraw(true)

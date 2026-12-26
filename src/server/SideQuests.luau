@@ -616,6 +616,8 @@ function SideQuests.start(pay: Pay)
 				flags.Driving = driving
 				-- (Mango Key's Turtle Night: after dark and on foot, no car lights on the sand.)
 				flags.NightWalk = night.on and not driving
+				-- (Snowcrest Peaks' Plough the Pass: at the wheel of the depot's snowcat, server/SnowQuests.)
+				flags.Snowcat = driving and player:GetAttribute("Rental") == "snowcat"
 				for _, c in self:touch(id, pos.X, pos.Z, pos.Y, flags) do
 					table.insert(made, c)
 				end

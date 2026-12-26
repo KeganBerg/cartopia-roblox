@@ -588,6 +588,10 @@ Rave.start(remotes)
 local live = LiveEvents.roblox();
 -- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
 (require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
+-- (And its 2x Coins hour doubles what everyone earns: server/Boosts.)
+boosts.hour = function(): boolean
+	return (require(ReplicatedStorage.Shared.HostEvents) :: any).coinsUntil(workspace:GetServerTimeNow()) ~= nil
+end
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -3485,9 +3489,10 @@ do
 		end
 	end
 	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells) and the Sundown Badlands' 25
-	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets): found ones kept with the side quests;
-	-- all of a set pay Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber
-	-- and Coral Reef, Prospector and Desert Copper).
+	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets) and Snowcrest Peaks' 25 snow globes
+	-- (server/SnowGlobes, shared/SnowGlobes): found ones kept with the side quests; all of a set pay
+	-- Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber and Coral Reef,
+	-- Prospector and Desert Copper, Globe Hunter and Glacier Pearl).
 	do
 		local findOpts = {
 			sideQuests = sideQuests,
@@ -3532,7 +3537,7 @@ do
 				return ok
 			end,
 		}
-		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets } do
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
 			if not okS then
 				warn(`{name}: {errS}`)
@@ -3544,6 +3549,15 @@ do
 		local okQ, errQ = pcall((require(script.DesertQuests) :: any).start, remotes, { sideQuests = sideQuests })
 		if not okQ then
 			warn(`Desert quests: {errQ}`)
+		end
+	end
+	-- Snowcrest Peaks' Plough the Pass: the depot's snowcat and the drifts it's cleared (server/
+	-- SnowQuests), kept with the side quests.
+	do
+		local G = GetIn :: any
+		local okQ, errQ = pcall((require(script.SnowQuests) :: any).start, remotes, { sideQuests = sideQuests, rentals = G.rentals, rentalOpts = G.rentalOpts })
+		if not okQ then
+			warn(`Snow quests: {errQ}`)
 		end
 	end
 	-- Mango Key's Temple of the Sun (server/IslandTemple, shared/IslandTemple): the four masks and
@@ -5031,7 +5045,9 @@ do
 				return paid
 			end,
 			boost = function(userId: number, kind: string): number
-				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				-- (Without the owner's 2x Coins hour: server/Storms multiplies the pay itself by this, and
+				-- visitorPrize then adds the hour, so here it would count twice.)
+				local ok, m = pcall(boosts.bought, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
 			end,
 			-- A job shift or a heist under way: no probes and no core punch.

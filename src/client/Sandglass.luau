@@ -1145,6 +1145,8 @@ local function setPill(on: boolean)
 		pill.icon = icon
 		pill.pic.Text = icon
 	end
+	-- (As wide as its words, so the picture and the time sit in the middle.)
+	pill.holder.Size = UDim2.fromOffset(53 + 14 * #words, 44)
 	Ui.setText(pill.count, words)
 	Ui.setColor(pill.count, if words == "NOW!" then Color3.fromHex("#ffd23f") else Ui.WHITE)
 end

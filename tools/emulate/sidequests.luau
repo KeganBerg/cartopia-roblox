@@ -44,6 +44,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Landscape = emu.require(RS.Shared.Landscape)
 local Desert = emu.require(RS.Shared.Desert)
+local Snow = emu.require(RS.Shared.Snowcrest)
 local Quests = emu.require(RS.Shared.SideQuests)
 local out = process.args[2] or "build/sidequests.json"
 
@@ -164,6 +165,21 @@ if process.env.FINDS == "1" then
 		m.Parent = f
 	end
 end
+-- SNOWQ=1: Plough the Pass's drifts and the waiting Snowcat 4 (client/SnowQuests), and a cocoa tray.
+if process.env.SNOWQ == "1" then
+	local f = Instance.new("Folder")
+	f.Name = "Finds"
+	f.Parent = game.Workspace
+	local Q, C = emu.require(RS.Shared.SnowQuests), emu.require(Client.SnowQuests)
+	for _, d in Q.drifts() do
+		local m = Instance.new("Model")
+		m.PrimaryPart = C._drift(m, d)
+		m:PivotTo(CFrame.new(d.x, d.y + 0.3, d.z) * CFrame.Angles(0, d.yaw, 0))
+		m.Parent = f
+	end
+	local P = Q.plough()
+	C._cat(CFrame.new(P.cat.x, P.cat.y, P.cat.z) * CFrame.Angles(0, P.yaw + math.pi, 0)).Parent = f
+end
 local parts = {}
 local sq = game.Workspace:FindFirstChild("SideQuests")
 if sq and process.env.LIST then
@@ -256,10 +272,11 @@ for gx = math.floor((tx - R) / G), math.floor((tx + R) / G) do
 		if (Vector3.new(cx, 0, cz) - Vector3.new(tx, 0, tz)).Magnitude > R then
 			continue
 		end
-		-- (Past the rim, the Sundown Badlands' own ground.)
+		-- (Past the rim, the Sundown Badlands' own ground, or Snowcrest Peaks'.)
 		local sandy = Desert.near(cx, cz)
-		local h = if sandy then Desert.sample(cx, cz).h else Landscape.sample(cx, cz).h
-		table.insert(parts, { shape = "Block", cf = { cx, h - 2, cz, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, size = { G, 4, G }, color = process.env.GROUND or (if sandy then "d9a86c" else "e9eee9"), transparency = 0, material = if sandy then "Sand" else "Snow" })
+		local snowy = Snow.near(cx, cz)
+		local h = if sandy then Desert.sample(cx, cz).h elseif snowy then Snow.sample(cx, cz).h else Landscape.sample(cx, cz).h
+		table.insert(parts, { shape = "Block", cf = { cx, h - 2, cz, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, size = { G, 4, G }, color = process.env.GROUND or (if sandy then "d9a86c" elseif snowy and Snow.sample(cx, cz).road < Landscape.ROAD_HALF then "8f979e" else "e9eee9"), transparency = 0, material = if sandy then "Sand" else "Snow" })
 	end
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))

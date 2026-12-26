@@ -334,10 +334,11 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "ShellPill", "NuggetPill", "SandPill", "SpeedCard" } do
+	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "SandTimer", "BoneFinder", "PloughCard", "ShellPill", "NuggetPill", "GlobePill", "SandPill", "SpeedCard" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
-			local finder = if name == "NuggetPill" then r:FindFirstChild("BoneFinder") :: GuiObject? else nil
+			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil
+			local finder = if beside then r:FindFirstChild(beside) :: GuiObject? else nil
 			-- (The desert's two pills side by side, when the bone finder hasn't taken the nuggets'.)
 			if name == "SandPill" and not r:FindFirstChild("BoneFinder") then
 				local nuggets = r:FindFirstChild("NuggetPill") :: GuiObject?

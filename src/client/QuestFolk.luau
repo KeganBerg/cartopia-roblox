@@ -58,6 +58,50 @@ local function egg(parent: Instance, size: Vector3, colour: string, material: En
 	return p
 end
 
+-- A wooden tray with three mugs of cocoa, a marshmallow in each: size, colour, place (in the
+-- hands' frame), shape, material.
+local function trayParts(): { any }
+	local out: { any } = { { Vector3.new(2.5, 0.12, 1.3), "#8a5a36", CFrame.new(0, 0.05, 0.35), nil, Enum.Material.Wood } }
+	for _, s in { -1, 1 } do
+		table.insert(out, { Vector3.new(2.5, 0.2, 0.1), "#6b4428", CFrame.new(0, 0.14, 0.35 + s * 0.65), nil, Enum.Material.Wood })
+		table.insert(out, { Vector3.new(0.1, 0.2, 1.3), "#6b4428", CFrame.new(s * 1.25, 0.14, 0.35), nil, Enum.Material.Wood })
+	end
+	for i, c in { "#c8322b", "#fdf3e0", "#2f6b3a" } do
+		local x = (i - 2) * 0.78
+		table.insert(out, { Vector3.new(0.6, 0.54, 0.54), c, CFrame.new(x, 0.41, 0.35) * UP, Enum.PartType.Cylinder })
+		table.insert(out, { Vector3.new(0.05, 0.46, 0.46), "#5a3320", CFrame.new(x, 0.7, 0.35) * UP, Enum.PartType.Cylinder })
+		table.insert(out, { Vector3.new(0.16, 0.1, 0.16), "#ffffff", CFrame.new(x + 0.06, 0.74, 0.38) * CFrame.Angles(0, 0.5, 0) })
+		table.insert(out, { Vector3.new(0.12, 0.34, 0.1), c, CFrame.new(x, 0.41, 0.68) })
+	end
+	return out
+end
+
+-- The same tray in a player's hands (client/SnowQuests): its parts welded to the first (the
+-- model's PrimaryPart), and where each mug's steam rises from in that part's space. The frame's +z
+-- is away from them, so it's turned round to a character's (who face -z).
+function QuestFolk.tray(): (Model, { Vector3 })
+	local m = Instance.new("Model")
+	m.Name = "CocoaTray"
+	local base: Part? = nil
+	for _, t in trayParts() do
+		local p = part(m, t[1], t[2], t[4], t[5])
+		p.Name = "Tray"
+		p.Anchored = false
+		p.Massless = true
+		local b = base
+		if b then
+			local w = Instance.new("Weld")
+			w.Part0, w.Part1 = b, p
+			w.C0 = CFrame.new(0, -0.05, -0.35) * t[3]
+			w.Parent = p
+		else
+			base = p
+			m.PrimaryPart = p
+		end
+	end
+	return m, { Vector3.new(-0.78, 0.75, 0), Vector3.new(0, 0.75, 0), Vector3.new(0.78, 0.75, 0) }
+end
+
 -- What they hold, in studs, in a frame at their hands (upright, facing the way they face). One
 -- hand: the right's; two hands: between them.
 local function holdThing(f: Folk, what: string)
@@ -229,6 +273,15 @@ local function holdThing(f: Folk, what: string)
 		add(part(m, Vector3.new(0.4, 0.62, 0.62), "#f5b82e", Enum.PartType.Cylinder), CFrame.new(0, 1.05, 0.1) * UP)
 		add(part(m, Vector3.new(0.06, 0.5, 0.5), "#fff6d0", Enum.PartType.Cylinder, Enum.Material.Neon), CFrame.new(0, 1.27, 0.1) * UP)
 		add(part(m, Vector3.new(0.12, 0.2, 0.1), "#d8382e"), CFrame.new(0, 0.5, 0.29))
+	elseif what == "flare" then
+		-- A rescue flare held up, its tip burning red (its glow and smoke: client/SnowQuests).
+		add(part(m, Vector3.new(1.5, 0.24, 0.24), "#d8382e", Enum.PartType.Cylinder), CFrame.new(0, 0.55, 0.1) * UP)
+		add(part(m, Vector3.new(0.3, 0.27, 0.27), "#fff3d6", Enum.PartType.Cylinder), CFrame.new(0, 0.15, 0.1) * UP)
+		add(part(m, Vector3.new(0.22, 0.3, 0.3), "#ff8a70", Enum.PartType.Cylinder, Enum.Material.Neon), CFrame.new(0, 1.38, 0.1) * UP)
+	elseif what == "cocoa" then
+		for _, t in trayParts() do
+			add(part(m, t[1], t[2], t[4], t[5]), t[3])
+		end
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -397,7 +450,7 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		end
 	end
 	local hold = f.hold
-	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "takeaway" or hold == "records" or hold == "guitar" or hold == "map" or hold == "binoculars"
+	local two = hold == "pie" or hold == "parcel" or hold == "camera" or hold == "hat" or hold == "steamer" or hold == "cocoa" or hold == "takeaway" or hold == "records" or hold == "guitar" or hold == "map" or hold == "binoculars"
 	-- The arms: holding (one hand or two), and the free one waving when you're near and they've
 	-- work for you (look.pose "wave"), else hanging easy, swaying a little.
 	local sway = math.sin(ph * 1.7) * 0.03
@@ -412,7 +465,7 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		right = arm(0.12, -0.15)
 	elseif hold == "brush" then
 		right = arm(-0.2, -1.2)
-	elseif hold == "flashlight" then
+	elseif hold == "flashlight" or hold == "flare" then
 		right = arm(-0.05, -1.35)
 	elseif hold == "clipboard" then
 		right = arm(-0.15, -1.0)
