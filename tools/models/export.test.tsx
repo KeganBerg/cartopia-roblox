@@ -1956,7 +1956,12 @@ it('exports every building and car', async () => {
               // (Trees (the web's Trees, its only noBatch instances) shrink with the desert's press;
               // the wind turbines keep their size, down with the ground, their rotors with them.)
               if (mesh.userData.noBatch) sc.multiplyScalar(squash(x, z))
-              else if (y !== v0y) moved.push([x, z, v0y, y - v0y])
+              else {
+                if (y !== v0y) moved.push([x, z, v0y, y - v0y])
+                // (Out of sight means the whole of it: a turbine's tower is 640 studs tall, and sunk
+                // 500 its top stood 176 studs up out of Cactus Junction, Studio 2026-12-26.)
+                if (y === -50) sc.multiplyScalar(0.2)
+              }
               m.compose(v, q, sc)
               mesh.setMatrixAt(i, m)
             }
@@ -1997,7 +2002,11 @@ it('exports every building and car', async () => {
             if (y < low && Math.hypot(x - t[0], z - t[2]) < 6) [low, dy] = [y, d]
           }
           t[1] = r4(t[1] + dy)
+          if (dy < -30) t[4] = -1
         }
+        // (A turbine sunk out of sight has no rotor to spin.)
+        turbines.splice(0, turbines.length, ...turbines.filter((t) => t[4] >= 0))
+        if (!turbines.length) throw new Error('horizon: every wind turbine is sunk')
         for (const t of city) [t[0], t[2]] = out(t[0] as number, t[2] as number).map(r4) as [number, number]
       }
       // The countryside's far copy (tools/landfar): the land between the ring road and the world's
