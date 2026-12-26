@@ -8,17 +8,23 @@
 
 local Feel = {}
 
-Feel.PULL = 52 -- how hard a slope pulls (studs a second, a second, straight down)
-Feel.GLIDE = 1.6 -- the snow's own drag
+-- How hard a slope pulls (studs a second, a second, straight down). Gentle slopes pull more than
+-- their share (GENTLE below 1), so the long easy stretches keep moving.
+Feel.PULL = 44
+Feel.GENTLE = 0.66
+Feel.CLIMB = 52 -- and uphill, against you
+Feel.GLIDE = 0.8 -- the snow's own drag
 Feel.WIND = 0.0095 -- the wind's, standing up; and in a tuck
-Feel.WIND_TUCK = 0.0056
+Feel.WIND_TUCK = 0.0052
 Feel.POWDER = 7 -- off the groomed snow
 Feel.PLOUGH = 26 -- the snowplough
 Feel.CARVE = 0.16 -- speed lost to a hard turn, a second (a share of it)
 Feel.PUSH, Feel.PUSH_TOP = 16, 15 -- poling along on the flat, up to this fast
+Feel.STEP_UP = 5 -- and stepping up a bank
 Feel.TOP = 92
 Feel.GRAVITY = 74
 Feel.HOP = 25 -- the hop from Space
+Feel.POP = 1.4 -- and the pop a kicker's lip gives
 Feel.SLAM = 66 -- coming down harder than this onto the snow: a fall
 Feel.STICK = 9 -- how hard skis hold to a falling-away slope before they leave it
 
@@ -48,9 +54,7 @@ function Feel.turnRate(speed: number, board: boolean?): number
 end
 
 -- One step. ground(x, z): the snow's height there. off: how far off the groomed run (0: on it).
--- free: false when something else has moved it (client/Skiing lets Roblox's physics move the
--- player along and reads x and z back), so only the speed, heading and height are worked out.
-function Feel.step(s: State, input: Input, dt: number, ground: (number, number) -> number, off: number, board: boolean?, free: boolean?)
+function Feel.step(s: State, input: Input, dt: number, ground: (number, number) -> number, off: number, board: boolean?)
 	s.landed = 0
 	s.steer += (math.clamp(input.steer, -1, 1) - s.steer) * (1 - math.exp(-9 * dt))
 	s.yaw -= s.steer * Feel.turnRate(s.speed, board) * dt * (if s.air then 0.45 else 1)
@@ -62,7 +66,7 @@ function Feel.step(s: State, input: Input, dt: number, ground: (number, number) 
 		local behind = ground(s.x - fx * 2.5, s.z - fz * 2.5)
 		s.grade = (ahead - behind) / 5
 		local sin = s.grade / math.sqrt(1 + s.grade * s.grade)
-		local a = -Feel.PULL * sin
+		local a = if sin < 0 then Feel.PULL * (-sin) ^ Feel.GENTLE else -Feel.CLIMB * sin
 		local v = s.speed
 		local tuck = input.tuck and v > Feel.PUSH_TOP * 0.8
 		a -= (if tuck then Feel.WIND_TUCK else Feel.WIND) * v * v
@@ -74,14 +78,16 @@ function Feel.step(s: State, input: Input, dt: number, ground: (number, number) 
 		if input.brake then
 			a -= Feel.PLOUGH
 		elseif (input.push or input.tuck) and v < Feel.PUSH_TOP then
-			a += Feel.PUSH * (1 - v / Feel.PUSH_TOP) * (if s.grade > 0.45 then 0 else 1) + math.max(0, math.min(a * -1, 9))
+			a += Feel.PUSH * (1 - v / Feel.PUSH_TOP) * (if s.grade > 0.6 then 0 else 1) + math.clamp(-a, 0, 24)
 		end
 		s.speed = math.clamp(v + a * dt, 0, Feel.TOP)
+		-- Stepping up a bank too steep to pole up, so nobody's ever stuck at the foot of one.
+		if input.push and not input.brake and s.speed < Feel.STEP_UP and s.grade < 2 then
+			s.speed = math.min(Feel.STEP_UP, math.max(s.speed, v) + 20 * dt)
+		end
 	end
-	if free ~= false then
-		s.x += fx * s.speed * dt
-		s.z += fz * s.speed * dt
-	end
+	s.x += fx * s.speed * dt
+	s.z += fz * s.speed * dt
 	local g = ground(s.x, s.z)
 	if s.air then
 		s.airTime += dt
@@ -89,7 +95,7 @@ function Feel.step(s: State, input: Input, dt: number, ground: (number, number) 
 		s.y += s.vy * dt
 		if s.y <= g then
 			-- How hard: its fall against the slope it lands on.
-			s.landed = math.max(0, s.grade * 0 + (g - here) / math.max(dt, 1e-3) - s.vy)
+			s.landed = math.max(0, (g - here) / math.max(dt, 1e-3) - s.vy)
 			s.y, s.air, s.vy = g, false, 0
 		end
 		return
@@ -104,11 +110,11 @@ function Feel.step(s: State, input: Input, dt: number, ground: (number, number) 
 	-- Off a lip: carrying on as it was going would leave the ground behind.
 	if s.speed > 18 and rise < s.vy - Feel.GRAVITY * dt - Feel.STICK then
 		s.air, s.airTime = true, 0
-		s.vy = math.clamp(s.vy, -30, 46)
+		s.vy = math.clamp(if s.vy > 2 then s.vy * Feel.POP else s.vy, -30, 46)
 		s.y = math.max(g, s.y + s.vy * dt)
 		return
 	end
-	s.vy = s.vy + (rise - s.vy) * (1 - math.exp(-22 * dt))
+	s.vy = s.vy + (rise - s.vy) * (1 - math.exp(-40 * dt))
 	s.y = g
 end
 

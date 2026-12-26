@@ -623,7 +623,7 @@ end
 
 function Slopes.boardFrame(key: string): Frame
 	-- (Across the start's snow from the rack, turned to whoever stands at the gate.)
-	local side = if key == "bunny" then -23 elseif key == "devil" then -28 else 30
+	local side = if key == "bunny" then -23 elseif key == "devil" then -37 else 30
 	local f = runFrame(key, if key == "devil" then 30 else 8, side)
 	-- Its face (-z) looks back at the gate's near side.
 	local g = runFrame(key, -2, 0)

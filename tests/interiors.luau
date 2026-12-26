@@ -8,11 +8,16 @@ return function(test)
 
 	-- (Cactus Junction's and Alpenglow Village's shops are each built once, in one place.)
 	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
+	-- (Laid out for the one width they're built at: checked at that.)
+	local BUILT = {}
+	for _, u in require("../src/shared/SnowSlopes").units() do
+		BUILT[u.kind] = { u.w }
+	end
 
 	test("interiors: every kind is furnished, at every shop width", function()
 		for _, kind in Interiors.ALL do
 			assert(Interiors.KINDS[kind], `{kind} has no sign`)
-			for _, W in { 22, 30, 46, 60, 100 } do
+			for _, W in BUILT[kind] or { 22, 30, 46, 60, 100 } do
 				local pieces = Interiors.unit(kind, W, 12345)
 				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
 				-- (Cactus Junction's three are each built once, in one place, so they may carry more
@@ -71,6 +76,10 @@ return function(test)
 		for _, u in require("../src/shared/SnowPlaces").units() do
 			table.insert(units, u)
 		end
+		-- (Halfway Station and the Summit Cafe.)
+		for _, u in require("../src/shared/SnowSlopes").units() do
+			table.insert(units, u)
+		end
 		for _, u in units do
 			seen[u.kind] = true
 			assert(u.w >= 22, "a shop too narrow to walk round")
@@ -100,7 +109,7 @@ return function(test)
 
 	test("interiors: someone works in every business, and people have room to stand", function()
 		for _, kind in Interiors.ALL do
-			for _, W in { 22, 46, 80 } do
+			for _, W in BUILT[kind] or { 22, 46, 80 } do
 				local pieces, spots = Interiors.unit(kind, W, 31)
 				local staff = 0
 				for _, sp in spots do

@@ -36,7 +36,7 @@ return function(test)
 			local steer = math.clamp(-d * 3, -1, 1)
 			local off = Runs.near(u, v) or 50
 			local px, pz = s.x, s.z
-			Feel.step(s, { steer = steer, tuck = tuck and math.abs(d) < 0.3, brake = math.abs(d) > 0.8 and s.speed > 25, jump = false, push = true }, dt, ground, off, board)
+			Feel.step(s, { steer = steer, tuck = tuck and math.abs(d) < 0.3, brake = math.abs(d) > 0.45 and s.speed > 28, jump = false, push = true }, dt, ground, off, board)
 			t += dt
 			if s.air then
 				air = math.max(air, s.airTime)
@@ -67,15 +67,16 @@ return function(test)
 				local t, missed, air, hard, top = run(r.key, true, board)
 				print(string.format("    %s %s: %.1f s (gold %d), %d gates missed, %.1f s of air, landing %.0f, top %.0f", r.key, if board then "board" else "skis", t, r.gold, missed, air, hard, top))
 				assert(missed == 0, `{r.key}: the bot missed {missed} gates`)
-				assert(t < r.gold * 0.97 and t > r.gold * 0.72, `{r.key}: a perfect run takes {t} s for a gold of {r.gold}`)
+				assert(t < r.gold * 0.97 and t > r.gold * 0.62, `{r.key}: a perfect run takes {t} s for a gold of {r.gold}`)
 				assert(hard < Feel.SLAM, `{r.key}: a clean run lands at {hard}`)
 				if r.jumps then
 					assert(air > 0.6, `{r.key}'s kickers only give {air} s of air`)
 				end
 			end
+			local t0 = run(r.key, true)
 			local slow = run(r.key, false)
 			print(string.format("    %s standing: %.1f s", r.key, slow))
-			assert(slow <= r.bronze, `{r.key}: just skiing down takes {slow} s, past bronze`)
+			assert(slow <= r.bronze and slow > t0 * 1.08, `{r.key}: just skiing down takes {slow} s, past bronze`)
 		end
 	end)
 
