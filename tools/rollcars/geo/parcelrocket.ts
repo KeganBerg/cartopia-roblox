@@ -95,8 +95,8 @@ export function parcelrocketGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Face: a slim black grille, wrap-round lamps, a lamp bar in the splitter, plate.
   grille(k, 0.25, fz, 0.32, 0.05, 4, 'black')
   for (const sd of SIDES) {
-    lamp(k, 'lamp', 1, sd * 0.24, 0.3, fz - 0.01, 0.15, 0.045)
-    lamp(k, 'amber', 1, sd * 0.31, 0.25, fz - 0.015, 0.04, 0.02)
+    lamp(k, 'lamp', 1, sd * 0.235, 0.285, fz + 0.004, 0.15, 0.045)
+    lamp(k, 'amber', 1, sd * 0.285, 0.248, fz + 0.004, 0.04, 0.014)
   }
   if (!fit.kit) {
     bumper(k, 1, fz, 0.18, 0.72, 'black', 0.07, 0.06)

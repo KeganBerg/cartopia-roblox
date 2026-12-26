@@ -317,8 +317,9 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   if (key === 'super' && !bed) {
     const z0 = cr - 0.04, z1 = Math.max(tz + 0.16, z0 - 0.22)
     if (z0 - z1 > 0.08) {
-      S.top('black', rbox(0.24, z0 - z1, 0.004, 0.0015), 0, (z0 + z1) / 2, 0.002)
-      for (let i = 0; i < 6; i++) S.top('paint', box(0.21, 0.014, 0.006), 0, z0 - 0.015 - (i * (z0 - z1 - 0.03)) / 5, 0.005)
+      patch('black', -0.12, 0.12, z0, z1, 0.004)
+      const gap = (z0 - z1) / 6
+      for (let i = 0; i < 6; i++) patch('paint', -0.106, 0.106, z0 - gap * (i + 0.22), z0 - gap * (i + 0.78), 0.008)
     }
   }
 
