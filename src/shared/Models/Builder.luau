@@ -368,10 +368,12 @@ local horizonBusy = false
 -- sharpenWheels), so it has all of Roblox's meshes-at-a-time to itself.
 local landscapeBusy = false
 local LANDSCAPE_FIRST = 120 -- seconds the wheels wait for the countryside's far copy at most
--- How many full-detail copies the countryside's far copy asks for at once: the twelve the wheels
--- and the far land shared between them before (six each), so Roblox is asked for no more at a
--- time than it already handled, only for the land players look out on first.
-local LANDSCAPE_WORKERS = 12
+-- How many full-detail copies the countryside's far copy asks for at once (alone: the wheels wait),
+-- and the web's far land after it (beside the wheels' six). Each copy is a slow round trip to
+-- Roblox, so more at once is sooner (Studio 2026-12-26: 12 at once made the countryside's copy
+-- sharp ~33 s after a server starts, with none refused).
+local LANDSCAPE_WORKERS = 24
+local LAND_WORKERS = 12
 local HORIZON_FIRST = 240 -- seconds the race venues wait for the far land at most
 function Builder.sharpenRaces()
 	if sharpening then
@@ -432,7 +434,7 @@ function Builder.sharpenHorizon(timeout: number)
 			task.wait(1)
 		end
 		if Scenery.MODELS[key] then
-			sharpen(unsharpened(Scenery.MODELS, key), if key == "horizon:landscape" then LANDSCAPE_WORKERS else nil)
+			sharpen(unsharpened(Scenery.MODELS, key), if key == "horizon:landscape" then LANDSCAPE_WORKERS else LAND_WORKERS)
 		end
 		if key == "horizon:landscape" then
 			landscapeBusy = false
