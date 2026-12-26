@@ -102,7 +102,8 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 	place(out, frame, m, phone)
 
 	-- The bank up to the wet sand: wedges, high side toward the sea (a wedge's tall face is its +Z).
-	local from, to = -400, len + 600
+	local dressed = len + Spots.DRESS * Spots.S -- how far down the street the scenery runs
+	local from, to = -400, dressed + 600
 	local z = from
 	while z < to do
 		local l = math.min(800, to - z)
@@ -116,7 +117,7 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 	local rng = Random.new(len + 17)
 	z = -260
 	local step = if phone then 110 else 70
-	while z < len + 360 do
+	while z < dressed + 360 do
 		local w, h, d = rng:NextNumber(9, 14), rng:NextNumber(2.4, 4.2), rng:NextNumber(26, 46)
 		local x = -(Spots.EDGE + 3 + w / 2 + rng:NextNumber(0, 2))
 		local cf = frame * CFrame.new(x, SAND - h * 0.2, z) * CFrame.Angles(0, rng:NextNumber(-0.15, 0.15), 0)

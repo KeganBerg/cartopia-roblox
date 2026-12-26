@@ -57,6 +57,9 @@ function VenueDress.rand(seed: number): () -> number
 	end
 end
 
+-- How far past the finish line the venue's scenery runs, web units (RaceScene DRESS): the web game
+-- dresses each venue `len + DRESS` long, so the spots here are worked out over that length too.
+VenueDress.DRESS = 150
 local EDGE = ROAD + 1.0 -- the street's edge past the shoulder (RaceVenues EDGE), web units
 VenueDress.EDGE = EDGE * S
 VenueDress.SHORE = -(EDGE + 5.5) * S -- Sunset Boardwalk's waterline (RaceVenues SHORE)
@@ -69,7 +72,7 @@ export type Palm = { x: number, z: number, h: number, lean: number }
 -- (x > 0), where the web game's Beach puts them (same random numbers, in the same order). The
 -- conversion leaves the web's own umbrellas and palms out; client/VenueDress draws detailed ones.
 function VenueDress.beach(len: number): { umbrellas: { Umbrella }, palms: { Palm } }
-	local lenW = len / S
+	local lenW = len / S + VenueDress.DRESS
 	local r = VenueDress.rand(5)
 	local umbrellas = {}
 	local z = -10
