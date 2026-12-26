@@ -1427,6 +1427,7 @@ local TAB_PAD = 12
 -- title bar, instead of a row across its top (Kegan picked it 2026-12-20): a short screen gets
 -- that row's height back for the menu's own rows. Only for tabs across the top of a Ui.panel's
 -- body; the body moves over and up to fill the room, and the sheet widens by the rail.
+-- opts.rail: the rail on every screen (the Social menu; Kegan, 2026-12-26).
 Ui.RAIL_W = 172
 local function railHost(parent: Instance, o: { [string]: any }): Frame?
 	if o.dark or o.noRail then
@@ -1439,6 +1440,9 @@ local function railHost(parent: Instance, o: { [string]: any }): Frame?
 	local p = o.position or UDim2.new()
 	if p.Y.Scale ~= 0 or p.Y.Offset ~= 0 then
 		return nil
+	end
+	if o.rail then
+		return sheet :: Frame
 	end
 	-- (The HUD's own scale, the outermost one: a menu's pop-in has a UIScale of its own.)
 	local scale: UIScale? = nil
