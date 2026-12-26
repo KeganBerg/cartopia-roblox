@@ -111,7 +111,7 @@ local function upper(s: any): string
 end
 
 -- A card over a car (or an empty turntable): a big line and two smaller ones, in the game's sign look.
-local CARD_H = 4.6 -- studs
+local CARD_H = 4 -- studs
 local function card(anchor: BasePart): (BillboardGui, TextLabel, TextLabel, TextLabel)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BuildCard"
@@ -191,11 +191,14 @@ local function newSpot(folder: Instance, cf: CFrame, name: string): Spot
 	return s
 end
 
--- The card floats clear above the car, whatever its height (its middle, studs over the anchor),
--- high enough that the roof doesn't cover it when it's seen from close by.
-local function lift(s: Spot)
+-- The cards float just clear above the cars, so no roof covers one and none reaches the name board
+-- behind: a row's cards all stand at the height its tallest car needs.
+local function lift(spots: { Spot })
 	local top = 4.2
-	if s.car then
+	for _, s in spots do
+		if not s.car then
+			continue
+		end
 		for _, p in s.car:GetDescendants() do
 			if p:IsA("BasePart") and p.Transparency < 1 then
 				local cf, half = p.CFrame, p.Size / 2
@@ -204,7 +207,9 @@ local function lift(s: Spot)
 			end
 		end
 	end
-	s.gui.StudsOffsetWorldSpace = Vector3.new(0, math.min(top, 7) + 1.1 + CARD_H / 2, 0)
+	for _, s in spots do
+		s.gui.StudsOffsetWorldSpace = Vector3.new(0, math.min(top, 7) + 0.4 + CARD_H / 2, 0)
+	end
 end
 
 local function show(s: Spot, row: any?, empty: { string })
@@ -218,7 +223,6 @@ local function show(s: Spot, row: any?, empty: { string })
 		if row then
 			s.car = drawCar(row.model, row.build, s.cf, s.anchor)
 		end
-		lift(s)
 		-- (The spinning turntables turn the car: client/BuildWall, by the anchor's "Spin".)
 	end
 	if row and s.car then
@@ -252,10 +256,6 @@ function BuildVotes.start()
 	end
 	local podium = newSpot(folder, Sparkplug.podiumSpot(), "Podium")
 	podium.anchor:SetAttribute("Spin", true)
-	for _, s in wall do
-		lift(s)
-	end
-	lift(podium)
 	local EMPTY_WALL = { "YOUR BUILD HERE", "Get the most votes", "❤🔥 this week" }
 	local EMPTY_PODIUM = { "BUILD OF THE WEEK", "Last week's top build", "5+ votes ❤🔥" }
 
@@ -296,7 +296,9 @@ function BuildVotes.start()
 						warn("[BuildVotes] wall", err)
 					end
 				end
+				lift(wall)
 				local ok, err = pcall(show, podium, best, EMPTY_PODIUM)
+				lift({ podium })
 				if not ok then
 					warn("[BuildVotes] podium", err)
 				end
