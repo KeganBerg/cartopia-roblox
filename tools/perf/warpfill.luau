@@ -7,9 +7,9 @@
 -- prints one "WARPFILL {json}" line per place with:
 --   streamS   how long the streaming request took (the server's RequestStreamAroundAsync does
 --             the same before a real warp);
---   p50S/p90S seconds after arriving until the parts round you reached half / 90% of the count at
---             the end (what the player sees as "the world loading in");
---   final     parts within 400 studs at the end; hitches frames over 100 ms while it filled in;
+--   p50S/p90S seconds after arriving until the part count had made half / 90% of its change since
+--             the warp (what the player sees as "the world loading in");
+--   before/final parts in the workspace before the warp and at the end; hitches frames over 100 ms while it filled in;
 --   worstMs   the worst frame.
 -- Also prints the join's own lines first ([Cartopia] Load / Client start), when present.
 local Players = game:GetService("Players")
@@ -49,10 +49,26 @@ local function spotOf(id: string): Vector3?
 	return nil
 end
 
-local function count(at: Vector3): number
-	local params = OverlapParams.new()
-	params.MaxParts = 200000
-	return #workspace:GetPartBoundsInRadius(at, RADIUS, params)
+-- Every part in the workspace, kept as they come and go (client-built scenery is often CanQuery
+-- off, so a spatial query misses it). What a warp adds shows as this count settling again.
+local live = 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") then
+		live += 1
+	end
+end
+workspace.DescendantAdded:Connect(function(d)
+	if d:IsA("BasePart") then
+		live += 1
+	end
+end)
+workspace.DescendantRemoving:Connect(function(d)
+	if d:IsA("BasePart") then
+		live -= 1
+	end
+end)
+local function count(_at: Vector3): number
+	return live
 end
 
 for _, id in SPOTS do
@@ -63,6 +79,7 @@ for _, id in SPOTS do
 		print("WARPFILL skip", id)
 		continue
 	end
+	local before = count(at)
 	local t0 = os.clock()
 	pcall(player.RequestStreamAroundAsync, player, at, 10)
 	local streamS = os.clock() - t0
@@ -83,13 +100,15 @@ for _, id in SPOTS do
 		table.insert(samples, { t = os.clock() - arrived, n = count(at) })
 	end
 	conn:Disconnect()
+	-- Settling: the time the count last moved by more than 2% of the change since arriving.
 	local final = samples[#samples].n
+	local change = math.max(1, math.abs(final - before))
 	local p50, p90 = nil, nil
 	for _, s in samples do
-		if not p50 and s.n >= final * 0.5 then
+		if not p50 and math.abs(s.n - before) >= change * 0.5 then
 			p50 = s.t
 		end
-		if not p90 and s.n >= final * 0.9 then
+		if not p90 and math.abs(s.n - before) >= change * 0.9 then
 			p90 = s.t
 		end
 	end
@@ -98,6 +117,7 @@ for _, id in SPOTS do
 		streamS = math.floor(streamS * 10) / 10,
 		p50S = p50 and math.floor(p50 * 10) / 10,
 		p90S = p90 and math.floor(p90 * 10) / 10,
+		before = before,
 		final = final,
 		hitches = hitches,
 		worstMs = math.floor(worst * 1000),
