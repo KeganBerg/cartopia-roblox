@@ -132,6 +132,8 @@ local function fbm(x: number, z: number, seed: number, octaves: number): number
 	return sum / norm
 end
 
+Landscape.fbm = fbm
+
 -- Sharp ridges (mountains), 0..1.
 local function ridge(x: number, z: number, seed: number, octaves: number): number
 	local sum, amp, norm, weight = 0, 0.5, 0, 1
@@ -1839,7 +1841,7 @@ end
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
 -- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
-function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+local function baseMaterial(x: number, z: number, s: Sample, slope: number, season: string?): string
 	if s.road < Landscape.OLD_GRAVEL + 3 then
 		local _, _, kind = Landscape.road(x, z)
 		if kind == Landscape.OLD and not overTunnel(x, z) then
@@ -1951,6 +1953,97 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		return "Ground"
 	end
 	return "Grass"
+end
+
+-- Ground blending (Kegan, 2026-12-25: "texture splatting"). baseMaterial's ground types meet in
+-- hard lines (the verge's edge, a yard's edge, a field's edge); here they fray into each other
+-- over a few studs. Terrain voxels are 4 studs and Roblox blends the textures of neighbouring
+-- voxels, so a noisy edge a couple of voxels wide reads as one ground wearing into the next. Only
+-- the soft ground (grass, snow, crops) is worn: rock, sand, water, roads keep theirs.
+-- The far copy (tools/landfar/dump.luau) averages these same materials, so it matches.
+local SOFT = { Grass = true, Snow = true, LeafyGrass = true }
+Landscape.WORN = 9 -- a road's worn verge reaches at most this far past its shoulder
+-- t from 0 (the edge, worn) to 1 (the band's far side, untouched): worn here?
+local function frayed(x: number, z: number, t: number, seed: number): boolean
+	if t <= 0 then
+		return true
+	elseif t >= 1 then
+		return false
+	end
+	-- Patches about two voxels across, thinning out across the band.
+	return fbm(x / 9, z / 9, seed, 2) > 0.3 + 0.45 * t
+end
+-- Mud in the worn earth: churned patches.
+local function muddy(x: number, z: number, seed: number): boolean
+	return fbm(x / 13, z / 13, seed, 2) > 0.68
+end
+
+function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+	local m = baseMaterial(x, z, s, slope, season)
+	if m == "Ground" then
+		-- The farmyards' and camp tracks' bare earth: churned to mud in patches.
+		if (s.yard and s.yard < 3) or (math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY and Landscape.campTrack(x, z) < Landscape.TRACK_HALF) then
+			return if muddy(x, z, 431) then "Mud" else "Ground"
+		end
+		return m
+	end
+	if not SOFT[m] or slope > 0.6 then
+		return m
+	end
+	-- 1. A road's verge: worn earth past its pale shoulder, out to WORN (wider and narrower along it).
+	local past = s.road - Landscape.SHOULDER
+	if past >= 0 and past < Landscape.WORN and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
+		local width = 4 + 6 * fbm(x / 70, z / 70, 432, 2)
+		if frayed(x, z, past / width, 433) then
+			local _, _, kind = Landscape.road(x, z)
+			if kind ~= Landscape.OLD then
+				return if kind == Landscape.SUNDOWN then "Sand" elseif muddy(x, z, 434) then "Mud" else "Ground"
+			end
+		end
+	end
+	-- 2. A farmyard's edge: its earth trodden out into the grass round it.
+	if s.yard and s.yard < 3 + 7 and frayed(x, z, (s.yard - 3) / 7, 435) then
+		return if muddy(x, z, 436) then "Mud" else "Ground"
+	end
+	local m2 = math.max(math.abs(x), math.abs(z))
+	if m2 > Landscape.COUNTRY then
+		-- 3. A camp's dirt track: its edges frayed into the ground beside it.
+		local track = Landscape.campTrack(x, z)
+		if track < Landscape.TRACK_HALF + 5 and frayed(x, z, (track - Landscape.TRACK_HALF) / 5, 437) then
+			return "Ground"
+		end
+		if m2 > Landscape.COUNTRY + 60 and m2 < Landscape.REACH - Landscape.RIM and slope < 0.35 then
+			-- 4. The fields: a tractor track worn down some of the grass strips between them (muddy
+			-- earth, in winter a brown line through the snow), and every field's edge ragged.
+			local iz = math.floor(z / FIELD_Z)
+			local ix = math.floor((x + Landscape.fieldSlide(iz)) / FIELD_X)
+			local fx = (x + Landscape.fieldSlide(iz)) - ix * FIELD_X
+			local fz = z - iz * FIELD_Z
+			-- How far from the middle line of the nearest strip along x and along z (each field's
+			-- strips are its low-x and low-z sides; the next field's lie past its far sides), and
+			-- whether a track runs down it.
+			local half = MARGIN / 2
+			local dx, ox = math.abs(fx - half), ix
+			if FIELD_X + half - fx < dx then
+				dx, ox = FIELD_X + half - fx, ix + 1
+			end
+			local dz, oz = math.abs(fz - half), iz
+			if FIELD_Z + half - fz < dz then
+				dz, oz = FIELD_Z + half - fz, iz + 1
+			end
+			local alongX = dx <= dz
+			local d = math.min(dx, dz) - half -- < 0 in the strip
+			local track = if alongX then hash(ox, iz, 95) < 0.4 else hash(math.floor(x / FIELD_X), oz, 96) < 0.4
+			if track and d < 4 and frayed(x, z, d / 4, 439) then
+				return if muddy(x, z, 440) then "Mud" else "Ground"
+			end
+			-- (The strip keeps its width; only its grass reaches out into the field, raggedly.)
+			if d >= 0 and d < 3 * fbm(x / 7, z / 7, 438, 2) - 0.6 then
+				return if track then "Ground" else "Grass"
+			end
+		end
+	end
+	return m
 end
 
 -- ---------------------------------------------------------------------------------------------
