@@ -120,7 +120,7 @@ end
 -- A part as render.mjs draws it: shape, place (CFrame components), size and look.
 function Gui.partOf(d)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
-	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then "ellipsoid" else enumName(d.Shape)
+	local shape = if d:IsA("MeshPart") then "mesh" elseif d:IsA("WedgePart") then "Wedge" elseif d:IsA("CornerWedgePart") then "CornerWedge" elseif d:FindFirstChildOfClass("SpecialMesh") then (if d:FindFirstChildOfClass("SpecialMesh").MeshType.Name == "Head" then "head" else "ellipsoid") else enumName(d.Shape)
 	local surface = d:FindFirstChildOfClass("SurfaceGui")
 	if surface and surface.Enabled == false then
 		surface = nil
@@ -151,6 +151,16 @@ function Gui.partOf(d)
 			end
 			return if #list > 0 then list else nil
 		end)(),
+		-- Decals (townspeople's faces and tee prints): picture id, face and tint.
+		decals = (function()
+			local list = {}
+			for _, t in d:GetChildren() do
+				if t:IsA("Decal") then
+					table.insert(list, { texture = t.Texture, face = enumName(t.Face), color = t.Color3:ToHex(), transparency = t.Transparency })
+				end
+			end
+			return if #list > 0 then list else nil
+		end)(),
 		cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 },
 		size = { d.Size.X, d.Size.Y, d.Size.Z },
 		color = d.Color:ToHex(),
@@ -161,7 +171,8 @@ function Gui.partOf(d)
 				local list = {}
 				for _, c in surface:GetChildren() do
 					if c:IsA("GuiObject") then
-						table.insert(list, { x = c.Position.X.Scale, w = c.Size.X.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
+						local round = c:FindFirstChildOfClass("UICorner")
+						table.insert(list, { x = c.Position.X.Scale - c.AnchorPoint.X * c.Size.X.Scale, w = c.Size.X.Scale, y = c.Position.Y.Scale - c.AnchorPoint.Y * c.Size.Y.Scale, h = c.Size.Y.Scale, round = round and round.CornerRadius.Scale, bg = c.BackgroundColor3:ToHex(), text = if c:IsA("TextLabel") then c.Text else nil, fg = if c:IsA("TextLabel") then c.TextColor3:ToHex() else nil })
 					end
 				end
 				return { strip = list, face = enumName(surface.Face) }
@@ -380,6 +391,12 @@ local function node(g, r)
 		n.xAlign = enumName(g.TextXAlignment)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
+		local okT, tr = pcall(function()
+			return enumName(g.TextTruncate)
+		end)
+		if okT and tr ~= "None" and tr ~= nil then
+			n.trunc = true -- (a name too long for its box loses its end: textfit's TEXT SHORTENED)
+		end
 		n.font, n.weight = fontOf(g)
 		-- TextScaled and its UITextSizeConstraint (Roblox picks the size; tools/check/textfit.mjs
 		-- works it out, the emulator doesn't).
@@ -404,9 +421,10 @@ local function node(g, r)
 			n.font, n.weight = if big then "LuckiestGuy" else "BuilderSans", if big then 400 else 800
 			local text = shownText(g)
 			local k = 0
-			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and string.find(text, "[%w%p]") then
+			local words = string.find(text, "%w") ~= nil or (string.find(text, "%p") ~= nil and not string.find(text, "[\128-\255]"))
+			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and words then
 				k = math.floor(g.TextSize * 0.14 + 0.5)
-			elseif not string.find(text, "[%w%p]") then
+			elseif not words then
 				k = g:GetAttribute("EmojiLift") or (if string.find(text, "%S") then math.floor(g.TextSize * 0.06 + 0.5) else 0)
 			end
 			local tp = n.textPad or { 0, 0, 0, 0 }

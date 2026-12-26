@@ -24,28 +24,32 @@ end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
 -- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the cars that drive
--- by in its far lane (LoadingScreen's TRAFFIC). None when the build baked the images' own ids in.
+-- by in its far lane (LoadingScreen's TRAFFIC). Only those the build hasn't baked the
+-- image's own id in for (SplashImages.raw).
+local function splash(id: number?)
+	if id and (Images.raw or {})[id] then
+		resolve(id)
+	end
+end
 local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
 function Splash.start()
-	if not Images.baked then
-		resolve(Images.wordmark)
-		resolve(Images.glow)
-		resolve((Images.events or {}).id)
-		for _, key in { "street", "skyline" } do
-			for _, t in (Images[key] or {}).tiles or {} do
-				resolve(t.id)
-			end
+	splash(Images.wordmark)
+	splash(Images.glow)
+	splash((Images.events or {}).id)
+	for _, key in { "street", "skyline" } do
+		for _, t in (Images[key] or {}).tiles or {} do
+			splash(t.id)
 		end
-		for _, id in TRAFFIC do
-			local car = Images.cars[id]
-			if car then
-				resolve(car.sheet)
-			end
+	end
+	for _, id in TRAFFIC do
+		local car = Images.cars[id]
+		if car then
+			splash(car.sheet)
 		end
-		local hotshot = Images.cars.hotshot
-		if hotshot then
-			resolve(hotshot.sheet)
-		end
+	end
+	local hotshot = Images.cars.hotshot
+	if hotshot then
+		splash(hotshot.sheet)
 	end
 	-- The HUD's coin, gem and parts icons, on screen as soon as the town is.
 	if not (IconImages.baked or {}).sheet then
@@ -110,8 +114,8 @@ end
 -- A player's car (a CARS id) and paint (#rrggbb) for their loading screen.
 function Splash.forPlayer(player: Player, model: string?, paint: string?)
 	local car = (model and Images.cars[model]) or Images.cars.hotshot
-	if car and not Images.baked then
-		resolve(car.sheet)
+	if car then
+		splash(car.sheet)
 	end
 	player:SetAttribute("SplashPaint", paint)
 	player:SetAttribute("SplashCar", model or "hotshot")

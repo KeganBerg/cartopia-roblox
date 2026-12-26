@@ -268,7 +268,7 @@ function ClientTemple.start()
 			local altar = prompts.altar
 			if altar then
 				altar.Enabled = not open
-				altar.ActionText = if Temple.count(s) > 0 then "Set the masks" else "Four pedestals"
+				altar.ActionText = if Temple.count(s) > 0 then "Set the masks" else "Look at the pedestals"
 			end
 		end
 

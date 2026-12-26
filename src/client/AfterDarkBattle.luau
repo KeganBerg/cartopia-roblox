@@ -17,6 +17,7 @@ local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AD = require(Shared:WaitForChild("AfterDark")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -607,7 +608,9 @@ function Battle.start()
 					local target = bt.trail[1][2] :: CFrame
 					local cur = sc.car:GetPivot()
 					local k = math.clamp(t / 2, 0, 1)
-					sc.car:PivotTo(cur:Lerp(target, 0.15 + 0.85 * k))
+					local at = cur:Lerp(target, 0.15 + 0.85 * k)
+					sc.car:PivotTo(at)
+					Wheels.roll(sc.car, sc.car:GetAttribute("WheelsOf") :: string?, at, dt)
 					local was = bt.trail[1][3] :: CFrame?
 					if was and k >= 1 then
 						DriftFx.at("owl", was, bt.trail[1][4] :: number, true)

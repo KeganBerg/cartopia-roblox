@@ -191,6 +191,11 @@ require(script.Cove).start()
 step("Cove")
 -- The Catacombs: Old Silas, the shack in the woods, the gate in the sewer and the four levels
 -- under it (client/Catacombs); the Inferno town theme they unlock (shared/Inferno).
+-- (The Neon theme, free for everyone, goes in before it: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage:WaitForChild("Shared");
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared:WaitForChild("Game"):WaitForChild("cityLook")))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 step("Inferno")
 require(script.Catacombs).start()
@@ -315,6 +320,9 @@ step("DriftFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")
+-- Motion blur on cars: spinning wheels blur, fast cars passing across the screen leave a soft smear (MotionBlur).
+require(script.MotionBlur).start()
+step("MotionBlur")
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 step("HubShow")
@@ -392,6 +400,9 @@ step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.
 require(script.LiveBanner).start()
 step("LiveBanner")
+-- The owner's extra tornadoes and Hub events, confetti for everyone, and being brought to the owner.
+require(script.Host).start()
+step("Host")
 require(script.RescueBadge).start()
 step("RescueBadge")
 require(script.Sounds).start()

@@ -57,6 +57,11 @@ Generous.apply()
 -- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
+-- (And the Neon one, free for everyone: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage.Shared;
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared.Game.cityLook))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 -- Sparkplug Customs builds (shared/CustomCars): data.carDef knows each "cw:<n>" car before any town loads.
 -- (Not a local: this chunk is at Luau's 200-local limit.)
@@ -284,6 +289,10 @@ local duels = Duels.new({
 	card = liveCard,
 	here = function(userId: number): boolean
 		return Players:GetPlayerByUserId(userId) ~= nil and towns:isOpen(userId)
+	end,
+	takes = function(userId: number): boolean
+		local player = Players:GetPlayerByUserId(userId)
+		return player == nil or player:GetAttribute("RaceAsks") ~= false
 	end,
 	wait = function(s: number)
 		task.wait(s)
@@ -576,7 +585,9 @@ prefsRemote.Parent = remotes
 -- Rave Mode's button (the DJ only), shared with every server.
 Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
-local live = LiveEvents.roblox()
+local live = LiveEvents.roblox();
+-- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
+(require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -619,8 +630,11 @@ task.spawn(function()
 	Builder.loadMeshes(45, function(done, total)
 		workspace:SetAttribute("ShapesLoaded", done)
 		workspace:SetAttribute("ShapesTotal", total)
+	end, function()
+		-- (Players in, towns drawn: a few slow files don't hold them up.)
+		meshesReady = true
+		workspace:SetAttribute("ShapesPlayable", true)
 	end)
-	meshesReady = true
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
 	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
@@ -732,7 +746,7 @@ do
 	local season = if catalog then (require(catalog) :: any).SEASON else nil
 	-- Scenery only: if it ever errors, warn and carry on, so joins and purchases below still start.
 	local ok, err = pcall(Landscape.build, world, TownView.MEADOW, season, function()
-		while not meshesReady do
+		while workspace:GetAttribute("ShapesReady") ~= true do
 			task.wait(1)
 		end
 	end)
@@ -768,6 +782,8 @@ do
 		table.insert(placeIds, p.id)
 	end
 	require(script.FrameStats).start(remotes, placeIds)
+	-- And how long their joins take, by device (server/JoinStats).
+	require(script.JoinStats).start(remotes)
 end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
@@ -1882,6 +1898,26 @@ local function joinPlayer(player: Player)
 		return
 	end
 	note(string.format("open %.1fs", os.clock() - joinAt))
+	-- Their cars' mod and custom-panel meshes, loading from now: the town is drawn with them the
+	-- first time, before the loading screen lifts. (In a server that hadn't loaded them yet, every
+	-- modded car was drawn plain and then drawn again once its meshes came in: ~5,400 parts arriving
+	-- in the 2 s after the lift for a 60-car save, Studio 2026-12-26.)
+	local modLoads = { n = 0 }
+	pcall(function()
+		local Panels = require(ReplicatedStorage.Shared.Models.Panels) :: any
+		local seen: { [string]: boolean } = {}
+		for _, car in towns:snapshot(player.UserId).save.cars or {} do
+			local model = type(car) == "table" and car.model
+			if type(model) == "string" and not seen[model] and ((type(car.mods) == "table" and #car.mods > 0) or Panels.key(car.panels) ~= "") and not Builder.modsReady(model) then
+				seen[model] = true
+				modLoads.n += 1
+				task.spawn(function()
+					pcall(Builder.loadFor, model, 8)
+					modLoads.n -= 1
+				end)
+			end
+		end
+	end)
 	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
 	-- Joined from a friend's invite with no town yet: theirs (server/Invites). Then any invite
@@ -1931,7 +1967,20 @@ local function joinPlayer(player: Player)
 	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
 	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
+	-- (The mod meshes above: at most 8 s more, usually already in by now.)
+	local modsFrom = os.clock()
+	while modLoads.n > 0 and os.clock() - modsFrom < 8 and player.Parent do
+		task.wait(0.1)
+	end
+	if os.clock() - modsFrom > 0.05 then
+		note(string.format("car mods %.1fs", os.clock() - modsFrom))
+	end
 	if not (require(script.AutoPlot) :: any).place(player) then
+		-- (Their plot is taken but their town can't be drawn: picking another wouldn't help. The
+		-- handler below tells them why, their save as it was.)
+		if slotOf(player) then
+			error("the town couldn't be drawn")
+		end
 		note(string.format("plot picker %.1fs", os.clock() - joinAt))
 		if not player.Parent then
 			return
@@ -2837,7 +2886,7 @@ local function visitAway(player: Player, userId: number): (any?, string?)
 		if not peeked then
 			return nil, "loading"
 		end
-		while not meshesReady and os.clock() - start < 45 do
+		while workspace:GetAttribute("ShapesReady") ~= true and os.clock() - start < 45 do
 			task.wait(0.2)
 		end
 		local name = nameOf(userId)
@@ -2979,14 +3028,21 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
-		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
-		-- than leave them on the loading screen for good.)
-		if player:GetAttribute("TownReady") ~= true and views[player] then
-			pcall(push, player, true)
+		if player:GetAttribute("TownReady") == true then
+			return have, nil
+		end
+		if views[player] then
+			-- Claimed, but a step below failed before the town was marked ready: finish it rather
+			-- than leave them on the loading screen for good. (A push that fails again is an error:
+			-- never "ready" on an empty town.)
+			push(player, true)
 			player:SetAttribute("NeedsPlot", nil)
 			player:SetAttribute("TownReady", true)
+			return have, nil
 		end
-		return have, nil
+		-- The plot was taken but its town never made: let it go and claim again below.
+		slots[have] = nil
+		have = nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
 	-- drawn once they're in, so it has no stand-in boxes (the Claim banner shows how far along).
@@ -3053,6 +3109,19 @@ local function claim(player: Player, want: any): (number?, string?)
 end
 -- Returning players' plots are claimed for them as they join (server/AutoPlot).
 ;(require(script.AutoPlot) :: any).claim = claim
+
+-- Towns drawn before a new server's last few shapes were in: their stand-in boxes go once they are.
+task.spawn(function()
+	while workspace:GetAttribute("ShapesReady") ~= true do
+		task.wait(0.2)
+	end
+	for _, view in views do
+		local ok, err = pcall(view.redrawBoxed, view)
+		if not ok then
+			warn(`[Cartopia] redrawing a town: {err}`)
+		end
+	end
+end)
 
 -- Every half second: whose plot each player is on.
 task.spawn(function()
@@ -7077,6 +7146,98 @@ local admin = Admin.new({
 		return World.gate(i)
 	end,
 	plots = World.COUNT,
+	place = function(player: any, id: string): (string?, string?)
+		-- As the Warp menu's own trips (socialRemote "place" and "secret"), without having to find
+		-- the place first.
+		if GetIn.racing(player) then
+			return nil, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) then
+			return nil, "town not loaded"
+		end
+		local P = require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any
+		local spot = nil
+		if id == "storm" then
+			spot = (require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any).chaseSpot(workspace:GetServerTimeNow())
+			if not spot then
+				return nil, "no storm"
+			end
+		elseif id == "raceway" then
+			return if raceway.travel(player) then "drive" else nil, "nowhere"
+		else
+			spot = P.spot(id)
+		end
+		local secret = if spot then nil else P.secretSpot(id)
+		if secret and secret.drive then
+			spot = secret
+		end
+		if spot then
+			local at = Vector3.new(spot.x, spot.y, spot.z)
+			if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+				return nil, "nowhere"
+			end
+			return "drive", nil
+		end
+		-- (The Depths' seal is built on the player's own screen, so it can't be a trip from here.)
+		if not secret or secret.deep then
+			return nil, "nowhere"
+		end
+		local at = Vector3.new(secret.x, secret.y + 4, secret.z)
+		pcall(Landscape.prepare, at)
+		pcall(function()
+			player:RequestStreamAroundAsync(at, 10)
+		end)
+		if not player.Parent or player.Character ~= character then
+			return nil, "not here"
+		end
+		Drive.set(player, false)
+		setVisiting(player, nil)
+		character:PivotTo(CFrame.lookAt(at, Vector3.new(secret.lx, at.Y, secret.lz)))
+		return "foot", nil
+	end,
+	bring = function(player: any, to: any, n: number): (boolean, string?)
+		-- On foot, in a ring round the admin (eight to a ring). Never out of a race or a derby, or
+		-- before their town is up.
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) or not towns:isOpen(player.UserId) then
+			return false, "town not loaded"
+		end
+		local root = to.Character and to.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return false, "nowhere"
+		end
+		local a = n % 8 * math.pi / 4
+		local r = 9 + math.floor(n / 8) * 6
+		local at = root.Position + Vector3.new(math.sin(a) * r, 3, math.cos(a) * r)
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(at, 6)
+			end)
+			if player.Parent and player.Character == character and root.Parent then
+				Drive.set(player, false)
+				setVisiting(player, nil)
+				character:PivotTo(CFrame.lookAt(at, Vector3.new(root.Position.X, at.Y, root.Position.Z)))
+				-- (client/Host: their screen leaves the view from above and says who brought them.)
+				player:SetAttribute("HostMove", `foot:{to.DisplayName}:{os.clock()}`)
+			end
+		end)
+		return true, nil
+	end,
+	unstick = function(player: any): (boolean, string?)
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		if not player.Character or not slotOf(player) then
+			return false, "town not loaded"
+		end
+		goHome(player)
+		player:SetAttribute("HostMove", `home:{player.DisplayName}:{os.clock()}`)
+		return true, nil
+	end,
 	rave = function(player: any): (boolean, string?)
 		return Rave.go(player)
 	end,
