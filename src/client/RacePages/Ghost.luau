@@ -13,6 +13,7 @@ local data = require(Game.data) :: any
 local Remote = require(script.Parent.Parent.Remote)
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 
 local Ghost = {}
@@ -78,7 +79,7 @@ local function draw(page: Frame, _ctx: any, api: any, info: any)
 		local ok, pic = pcall(Thumb.new, "Cars", g.model, UDim2.fromOffset(72, 52), Color3.fromHex(g.color))
 		if ok and pic then
 			pic.Position = UDim2.fromOffset(6, 5)
-			pic.Parent = row
+			CarStand.put(pic, row, { aspect = 72 / 52 })
 		end
 		Ui.text({ Text = `{if g.here then "🟢 " else ""}{g.name}   {g.town}`, Body = true, Weight = "heavy", TextSize = 15, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -230, 0, 20), Parent = row })
 		Ui.text({ Text = `{g.car}  PI {g.pi}`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(84, 30), Size = UDim2.new(1, -230, 0, 16), Parent = row })

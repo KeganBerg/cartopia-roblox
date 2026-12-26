@@ -1,0 +1,117 @@
+--!strict
+-- A car's picture standing on the ground (the race screens): the car seen low from its front
+-- corner with its shadow under its wheels, and on the big cards a painted grid slot in a pool of
+-- light, so no car ever hangs in mid air (Kegan, 2026-12-26: "I hate the floating car assets ...
+-- they look so out of place").
+--
+--   local pic = Thumb.new("Cars", id, size, paint)
+--   pic.Position = ...
+--   CarStand.put(pic, parent, { aspect = 150 / 96 })
+--
+-- The ground is a picture drawn for exactly the view Thumb.pose gives a car (tools/auratex
+-- carshade, gridslot; gridslotr is the slot for a car facing the other way), laid under the car's
+-- own footprint.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local Thumb = require(script.Parent:WaitForChild("Thumb"))
+
+local CarStand = {}
+
+-- The view the ground is drawn for (tools/auratex/build.mjs standView): degrees round and down.
+CarStand.YAW = 34
+CarStand.PITCH = 11
+-- The ground picture's size over the car's footprint (STAND_W, STAND_H there).
+local OVER_W, OVER_H = 2.4, 4
+
+export type Options = {
+	-- The picture's width over its height (the emulator, and a page not laid out yet, can't tell).
+	aspect: number?,
+	-- How much of the picture the car fills.
+	fill: number?,
+	-- Nose to the left of the picture (the rival facing you), not the right.
+	left: boolean?,
+	-- The painted grid slot and its light (big cards), not only the shadow.
+	slot: boolean?,
+	-- Wheels on the picture's bottom edge (a car on a podium), not in the middle of it.
+	foot: boolean?,
+}
+
+-- Puts `pic` (a Thumb picture, its Position, AnchorPoint and ZIndex already set) in `parent` on its
+-- ground. Returns the frame that holds both: move that, not the picture.
+function CarStand.put(pic: ViewportFrame, parent: Instance, opts: Options?): Frame
+	local o: Options = opts or {}
+	local stand = Instance.new("Frame")
+	stand.Name = if pic.Name == "ViewportFrame" then "CarStand" else pic.Name
+	stand.BackgroundTransparency = 1
+	stand.Size = pic.Size
+	stand.Position = pic.Position
+	stand.AnchorPoint = pic.AnchorPoint
+	stand.ZIndex = pic.ZIndex
+	stand.LayoutOrder = pic.LayoutOrder
+	stand:SetAttribute("Flat", true)
+	pic.Size = UDim2.fromScale(1, 1)
+	pic.Position = UDim2.new()
+	pic.AnchorPoint = Vector2.zero
+	pic.ZIndex += 1
+	local key = if not o.slot then "carshade" elseif o.left then "gridslotr" else "gridslot"
+	local ground = Instance.new("ImageLabel")
+	ground.Name = "Ground"
+	ground.BackgroundTransparency = 1
+	ground.AnchorPoint = Vector2.new(0.5, 0.5)
+	ground.ScaleType = Enum.ScaleType.Stretch
+	ground.ZIndex = stand.ZIndex
+	ground.Visible = false
+	ground:SetAttribute("Key", `auratex:{key}`)
+	local art = AuraTextures[key]
+	if art and art.id ~= 0 then
+		Pictures.set(ground, "Image", art.id)
+	end
+	ground.Parent = stand
+	pic.Parent = stand
+
+	local hint = o.aspect or 1.5
+	local function pose()
+		local m = pic:FindFirstChildOfClass("Model")
+		if not m then
+			return
+		end
+		local abs = pic.AbsoluteSize
+		local aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint
+		local fp = Thumb.pose(pic, m, {
+			yaw = if o.left then CarStand.YAW else -CarStand.YAW,
+			pitch = CarStand.PITCH,
+			aspect = aspect,
+			fill = o.fill or 0.92,
+			middle = not o.foot,
+		})
+		if fp then
+			ground.Position = UDim2.fromScale((fp.x0 + fp.x1) / 2, (fp.y0 + fp.y1) / 2)
+			ground.Size = UDim2.fromScale((fp.x1 - fp.x0) * OVER_W, (fp.y1 - fp.y0) * OVER_H)
+			ground.Visible = true
+		end
+	end
+	pose()
+	-- The model can reach a phone after the page does (Thumb fills it in, then dresses it).
+	pic.ChildAdded:Connect(function(c: Instance)
+		if c:IsA("Model") then
+			task.defer(pose)
+		end
+	end)
+	-- Posed again for its real shape once it's laid out.
+	local shape = hint
+	pic:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local abs = pic.AbsoluteSize
+		if abs.X > 0 and abs.Y > 0 and math.abs(abs.X / abs.Y - shape) > 0.02 then
+			shape = abs.X / abs.Y
+			pose()
+		end
+	end)
+	stand.Parent = parent
+	return stand
+end
+
+return CarStand

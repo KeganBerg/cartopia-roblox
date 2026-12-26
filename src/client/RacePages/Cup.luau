@@ -17,6 +17,7 @@ local classes = require(Game.classes) :: any
 local crates = require(Game.crates) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local Mastery = require(script.Parent.Parent.Mastery)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 
@@ -101,11 +102,22 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 	local below = (if car then LADDER + CLASSES + 2 * GAP else 0) + GO + GAP
 	local _, banner = api.tile(left, { Name = "Banner", Size = UDim2.new(1, 0, 1, -below) }, if r.night then "#1b2350" else v.sky, if r.night then "#0b1030" else "#14213d", true)
 	banner.ClipsDescendants = true
-	-- The host in the corner (.tt-host).
-	local host = Thumb.new("Cars", hc.id, UDim2.fromOffset(150, 96), color)
-	host.AnchorPoint = Vector2.new(1, 0)
-	host.Position = UDim2.new(1, -6, 0, 6)
-	host.Parent = banner
+	-- The host: in the middle of the room over the words, or in the corner (.tt-host) of a phone's
+	-- short banner.
+	local pageW, pageH = api.measure(page)
+	local bannerW, room = pageW * 0.465 - 6, pageH - below - 104
+	local host
+	if room >= 150 then
+		local w = math.min(bannerW * 0.72, room * 1.2)
+		host = Thumb.new("Cars", hc.id, UDim2.fromOffset(w, w / 1.5), color)
+		host.AnchorPoint = Vector2.new(0.5, 0.5)
+		host.Position = UDim2.new(0.5, 0, 0, room / 2)
+	else
+		host = Thumb.new("Cars", hc.id, UDim2.fromOffset(150, 96), color)
+		host.AnchorPoint = Vector2.new(1, 0)
+		host.Position = UDim2.new(1, -6, 0, 6)
+	end
+	CarStand.put(host, banner, { aspect = 150 / 96, slot = true })
 	-- Words at the bottom: where, the cup's name, and its chips.
 	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if r.night then "   🌙" else ""}   {distance.DIST[r.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -84), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
 	Ui.text({ Text = `{cls.icon} {cls.name} Cup`, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -46), Size = UDim2.new(1, -28, 0, 34), Stroke = 2, Shadow = 2, Parent = banner })
@@ -197,7 +209,7 @@ function Cup.draw(page: Frame, ctx: any, api: any)
 		Ui.new("Frame", { Name = "Edge", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -2), Size = UDim2.new(1, -6, 0, 6), BackgroundColor3 = xColor, BorderSizePixel = 0, Parent = b }, { Ui.corner(3) })
 		local t = Thumb.new("Cars", xc.id, UDim2.new(1, -12, 0, 58), xColor)
 		t.Position = UDim2.fromOffset(6, 4)
-		t.Parent = b
+		CarStand.put(t, b, { aspect = 1.8 })
 		if done then
 			tick(b, 4, -6)
 		end
