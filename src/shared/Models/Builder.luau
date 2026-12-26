@@ -250,9 +250,9 @@ local sharpened: { [string]: boolean } = {}
 -- to look at in a live server's console).
 local sharpMade, sharpFailed = 0, 0
 
--- Swaps each of these meshes for a full-detail copy, six at a time, handing each on to the clients
--- through MeshLibrary; calls done once all are through (yields; server only).
-local function sharpen(keys: { string })
+-- Swaps each of these meshes for a full-detail copy, workers (default six) at a time, handing each
+-- on to the clients through MeshLibrary; returns once all are through (yields; server only).
+local function sharpen(keys: { string }, workers: number?)
 	local found, AssetService = pcall(game.GetService, game, "AssetService")
 	if not found or #keys == 0 then
 		return
@@ -321,7 +321,7 @@ local function sharpen(keys: { string })
 			end
 		end
 	end
-	local nextKey, running = 0, 6
+	local nextKey, running = 0, math.min(workers or 6, #keys)
 	local finished = Instance.new("BindableEvent")
 	for _ = 1, running do
 		task.spawn(function()
@@ -364,6 +364,14 @@ end
 local sharpening = false
 -- True while Builder.sharpenHorizon is at work: the race venues wait for it (see sharpenRaces).
 local horizonBusy = false
+-- True till the countryside's far copy is sharp (or given up on): the wheels wait for it (see
+-- sharpenWheels), so it has all of Roblox's meshes-at-a-time to itself.
+local landscapeBusy = false
+local LANDSCAPE_FIRST = 120 -- seconds the wheels wait for the countryside's far copy at most
+-- How many full-detail copies the countryside's far copy asks for at once: the twelve the wheels
+-- and the far land shared between them before (six each), so Roblox is asked for no more at a
+-- time than it already handled, only for the land players look out on first.
+local LANDSCAPE_WORKERS = 12
 local HORIZON_FIRST = 240 -- seconds the race venues wait for the far land at most
 function Builder.sharpenRaces()
 	if sharpening then
@@ -404,36 +412,38 @@ function Builder.sharpenHorizon(timeout: number)
 		return
 	end
 	horizonBusy = true
+	landscapeBusy = Scenery.MODELS["horizon:landscape"] ~= nil
 	local deadline = os.clock() + timeout
-	while os.clock() < deadline do
-		local missing = false
-		for _, key in keys do
+	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
+	for _, key in keys do
+		-- Each one as soon as its own packs are in (the countryside's copy doesn't wait for the
+		-- far land's).
+		while os.clock() < deadline do
+			local missing = false
 			for _, p in Scenery.MODELS[key] or {} do
 				if p[1] == "m" and not meshParts[p[13]] then
 					missing = true
 					break
 				end
 			end
-			if missing then
+			if not missing then
 				break
 			end
+			task.wait(1)
 		end
-		if not missing then
-			break
-		end
-		task.wait(2)
-	end
-	local library = game:GetService("ReplicatedStorage"):FindFirstChild("MeshLibrary")
-	for _, key in keys do
 		if Scenery.MODELS[key] then
-			sharpen(unsharpened(Scenery.MODELS, key))
+			sharpen(unsharpened(Scenery.MODELS, key), if key == "horizon:landscape" then LANDSCAPE_WORKERS else nil)
 		end
-		if key == "horizon:landscape" and library then
-			library:SetAttribute("LandscapeSharpAt", math.floor(time() * 10) / 10)
-			library:SetAttribute("LandscapeSharp", true)
+		if key == "horizon:landscape" then
+			landscapeBusy = false
+			if library then
+				library:SetAttribute("LandscapeSharpAt", math.floor(time() * 10) / 10)
+				library:SetAttribute("LandscapeSharp", true)
+			end
 		end
 	end
 	horizonBusy = false
+	landscapeBusy = false
 	if library then
 		library:SetAttribute("HorizonSharpAt", math.floor(time() * 10) / 10)
 		library:SetAttribute("HorizonSharp", true)
@@ -531,6 +541,13 @@ function Builder.sharpenWheels()
 		return
 	end
 	wheelsBusy = true
+	-- After the countryside's far copy (Builder.sharpenHorizon): on a new server that's what every
+	-- player looks out on from their first second, and client/Horizon leaves it out till it's sharp,
+	-- while wheels at Roblox's own detail are only plainer close up.
+	local waited = os.clock()
+	while landscapeBusy and os.clock() - waited < LANDSCAPE_FIRST do
+		task.wait(0.5)
+	end
 	repeat
 		wheelsAgain = false
 		local keys: { string } = {}
