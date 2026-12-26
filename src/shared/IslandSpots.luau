@@ -1453,4 +1453,11 @@ function Spots.light(): (number, number)
 	return toWorld(Spots.frame("lighthousepoint"), LIGHT_U, LIGHT_V)
 end
 
+-- A small fishing boat on its own (bow toward +z, at 0, 0), its waterline at Spots.BOAT_WATER: the
+-- race venues sail them across their bays (client/VenueDress).
+function Spots.boat(out: Out, col: string, seed: number, mast: boolean)
+	boat(out, 0, 0, 0, col, seed, mast)
+end
+Spots.BOAT_WATER = WATER
+
 return Spots

@@ -88,4 +88,38 @@ return function(test)
 		m:saveCard(1, "Ann", card)
 		expectEq(m:card(1).level, 10, "a changed card is")
 	end)
+
+	test("meet: like counts are read once, and a new like shows at once", function()
+		local values, reads = { ["2"] = 4 }, 0
+		local m = Meet.new({
+			ordered = function() end,
+			plain = function(name)
+				return {
+					GetAsync = function(_, key)
+						if name == "MeetLikes_v1" then
+							reads += 1
+							return values[key]
+						end
+						return nil
+					end,
+					UpdateAsync = function(_, key, fn)
+						local v = fn(if name == "MeetLikes_v1" then values[key] else nil)
+						if name == "MeetLikes_v1" and v ~= nil then
+							values[key] = v
+						end
+					end,
+				}
+			end,
+		}, function()
+			return 0
+		end, function()
+			return "2026-10-19"
+		end)
+		expectEq(m:likesFor(1, { 2, 3 })["2"].likes, 4, "count")
+		m:likesFor(1, { 2, 3 })
+		expectEq(reads, 2, "each count read once")
+		expectEq(m:like(1, 2), "liked", "like")
+		expectEq(m:likes(2), 5, "the new count")
+		expectEq(reads, 2, "without another read")
+	end)
 end

@@ -789,9 +789,7 @@ local function outsideRoads(found: (BasePart) -> ())
 	for _, folder in { if world then world:FindFirstChild("Roads") else nil, if world then world:FindFirstChild("Spurs") else nil, workspace:FindFirstChild("Metro") } do
 		if folder then
 			for _, d in folder:GetChildren() do
-				-- (server/World's strips are named Road and carry no attribute: without the name
-				-- check the world's roads never got wet.)
-				if d:IsA("BasePart") and (d:GetAttribute("Road") == true or (d.Name == "Road" and folder.Name ~= "Metro")) then
+				if d:IsA("BasePart") and d:GetAttribute("Road") == true then
 					found(d)
 				end
 			end
