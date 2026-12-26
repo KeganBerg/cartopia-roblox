@@ -46,6 +46,37 @@ local COLOURS: { [string]: { number } } = {
 	Limestone = hex(Desert.COLOURS.Limestone),
 	Salt = hex(Desert.COLOURS.Salt),
 }
+-- How each Terrain material LOOKS from afar, not the colour it's set to. Terrain draws its textures
+-- over its colour and stays crisp and saturated at a distance, while this copy's plain parts are
+-- washed pale by the Atmosphere (Studio, 2026-12-25: textured grey rock beside nearly white far
+-- mountains; the desert's red ridge pastel where the far copy took over; a calibration row of
+-- terrain patches beside same-colour plain slabs showed the slabs far paler, most of all the dark
+-- and saturated ones). So the copy's colours are darkened and saturated: { value, saturation }.
+local LOOK_FAR: { [string]: { number } } = {
+	Rock = { 0.62, 1 },
+	Slate = { 0.62, 1 },
+	Asphalt = { 0.85, 1 },
+	Ground = { 0.75, 1.15 },
+	Mud = { 0.75, 1.15 },
+	Grass = { 0.9, 1.15 },
+	LeafyGrass = { 0.85, 1.2 },
+	Pavement = { 0.95, 1 },
+	Sand = { 1, 1.25 },
+	Sandstone = { 0.92, 1.3 },
+	Limestone = { 0.97, 1.2 },
+}
+for name, k in LOOK_FAR do
+	local c = COLOURS[name]
+	if c then
+		local grey = (c[1] + c[2] + c[3]) / 3
+		local out = {}
+		for i = 1, 3 do
+			out[i] = math.clamp((grey + (c[i] - grey) * k[2]) * k[1], 0, 255)
+		end
+		COLOURS[name] = out
+	end
+end
+
 -- The lake: open water, or in winter the ice server/Landscape lays over it (its Ice colour), so
 -- past the Terrain's streaming the far copy doesn't show open blue water beyond the ice in a
 -- straight line (Studio, 2026-12-21).
