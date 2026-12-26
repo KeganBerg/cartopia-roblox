@@ -8,7 +8,8 @@
 --
 -- install() wraps the web store's earning actions (EARN): while one runs for a boosted player, the
 -- XP it pays goes through data.xpGain times the XP boost (so levels come as play gives them), and
--- the coins it added are added again for each x2 (with a toast). Nothing else is boosted: selling,
+-- the coins it added are added again for each x2 (with a toast). The owner's 2x Coins hour
+-- (self.hour) is one more x2 for everyone, on top of a boost they bought. Nothing else is boosted: selling,
 -- refunds, gifts, codes and purchases go through other actions.
 
 local roblox: any = (getfenv(1) :: any).game
@@ -51,12 +52,14 @@ export type Boosts = typeof(setmetatable(
 		-- The player whose earning action is running now (install), and the depth of nested ones.
 		current: number?,
 		depth: number,
+		-- Whether the owner's 2x Coins hour is on (set by init.server: shared/HostEvents).
+		hour: (() -> boolean)?,
 	},
 	Boosts
 ))
 
 function Boosts.new(): Boosts
-	return setmetatable({ states = {}, current = nil, depth = 0 }, Boosts)
+	return setmetatable({ states = {}, current = nil, depth = 0, hour = nil }, Boosts)
 end
 
 local function seconds(v: any): number
@@ -139,12 +142,13 @@ function Boosts.tick(self: Boosts, userId: number, dt: number)
 end
 
 function Boosts.mult(self: Boosts, userId: number, kind: "coins" | "xp"): number
+	local hour = if kind == "coins" and self.hour and self.hour() then BoostShop.MULT else 1
 	local st = self.states[userId]
 	if not st then
-		return 1
+		return hour
 	end
 	if kind == "coins" then
-		return BoostShop.mult(st.coins, st.coinsForever)
+		return BoostShop.mult(st.coins, st.coinsForever) * hour
 	end
 	return BoostShop.mult(st.xp, st.xpForever)
 end

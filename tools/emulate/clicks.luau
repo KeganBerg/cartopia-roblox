@@ -2022,6 +2022,11 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		HE._preview(false)
 		HE._previewBanner(0, 0, false)
 		dump("busy-live")
+		-- The owner's 2x Coins hour on the same tag.
+		HE.liveLine = nil
+		emu.require(RS.Shared.HostEvents).apply({ { kind = "coins", from = 0, to = (game:GetService("Workspace"):GetServerTimeNow() + 3599) * 1000, payload = {} } }, {}, {})
+		HE._preview(false)
+		dump("busy-coins")
 		process.exit(0)
 	end
 	-- A new town's first drive: the NEXT GOAL hand under the goal tracker and the "W A S D to
@@ -2394,7 +2399,7 @@ local function adminCheck()
 	assert(find(holder.AdminRoot, "Panel"), "the admin panel didn't open")
 	-- Every screen of the menu: the taps (by the words on the key) that lead to it from its tab.
 	local screens = {
-		{ "events", "Events" }, { "party", "Events", "Party" }, { "storm", "Events", "Tornado" }, { "sky", "Events", "Day or night" },
+		{ "events", "Events" }, { "coins", "Events", "💰 2x Coins hour" }, { "party", "Events", "Party" }, { "storm", "Events", "Tornado" }, { "sky", "Events", "Day or night" },
 		{ "weather", "Events", "Weather" }, { "season", "Events", "Season" }, { "banner", "Events", "Message" }, { "fireworks", "Events", "Fireworks" },
 		{ "go", "Go" }, { "secrets", "Go", "Secrets" }, { "plots", "Go", "Plots" },
 		{ "players", "Players" }, { "help", "Players", "OPEN", "Help" }, { "money", "Players", "OPEN", "Money" }, { "cars", "Players", "OPEN", "Cars" }, { "town", "Players", "OPEN", "Town" },
@@ -2465,7 +2470,7 @@ local function adminCheck()
 			end
 			local ask = find(holder.AdminRoot, "Confirm")
 			if ask then
-				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "othermoney") then
+				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "coins" or s[1] == "othermoney") then
 					fs.writeFile(`build/shot-admin-confirm{if s[1] == "town" then "" else "-" .. s[1]}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, vw, vh), bubbles = {} }))
 				end
 				ask:Destroy()

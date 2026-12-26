@@ -264,4 +264,25 @@ return function(test)
 		-- And the totals are saved with the town.
 		assert(boosts:toSave(1).potions.mega == 4, "saved with the town")
 	end)
+
+	test("boosts: the owner's 2x Coins hour doubles everyone's earnings, on top of a bought boost, coins only", function()
+		local towns, boosts = setup()
+		local on = false
+		boosts.hour = function()
+			return on
+		end
+		local base, baseXp = race(towns, 1, 1000)
+		assert(boosts:mult(1, "coins") == 1)
+		on = true
+		assert(boosts:mult(1, "coins") == 2 and boosts:mult(1, "xp") == 1)
+		assert(boosts:mult(99, "coins") == 2, "someone whose boosts haven't loaded too")
+		local got, xp = race(towns, 2, 1000)
+		assert(got == base * 2 and xp == baseXp, `{got} for {base}`)
+		boosts:add(1, { coins = 60 })
+		assert(boosts:mult(1, "coins") == 4, "stacks with one they bought")
+		-- Not a boost of theirs: nothing of it is saved or shown as bought time.
+		assert(boosts:toSave(2).coins == 0)
+		on = false
+		assert(boosts:mult(2, "coins") == 1)
+	end)
 end

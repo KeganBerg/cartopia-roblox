@@ -588,6 +588,10 @@ Rave.start(remotes)
 local live = LiveEvents.roblox();
 -- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
 (require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
+-- (And its 2x Coins hour doubles what everyone earns: server/Boosts.)
+boosts.hour = function(): boolean
+	return (require(ReplicatedStorage.Shared.HostEvents) :: any).coinsUntil(workspace:GetServerTimeNow()) ~= nil
+end
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
