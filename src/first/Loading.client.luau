@@ -117,12 +117,16 @@ if player.Character then
 end
 
 local started = os.clock()
+local scriptAt = started -- (started moves on after the town step; this doesn't)
 -- How long each step took (seconds), shown to the game's owner once it lifts, with the server's
 -- own times (the player's LoadInfo attribute), so a slow load can be traced to its step.
 local steps: { string } = {}
+local stepSecs: { [string]: number } = {} -- by the name's first word
 local stepAt = os.clock()
 local function stepDone(name: string)
 	table.insert(steps, string.format("%s %.1fs", name, os.clock() - stepAt))
+	local key = string.match(name, "^%a+") or name
+	stepSecs[key] = (stepSecs[key] or 0) + os.clock() - stepAt
 	stepAt = os.clock()
 end
 local spin = RunService.RenderStepped:Connect(function(dt)
@@ -374,34 +378,77 @@ local server = player:GetAttribute("LoadInfo")
 local shapes = workspace:GetAttribute("ShapesSeconds")
 local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
 print("[Cartopia] " .. full)
--- The client's own modules' start (client/init's StartInfo: the total and the slowest), often
--- still going when the cover lifts.
-local function withStart(): string
-	local info = player:GetAttribute("StartInfo")
-	return full .. (if type(info) == "string" then "\nClient: " .. info else "\nClient: still starting")
-end
 if player.UserId == OWNER then
+	-- A few big numbers for a minute, readable on a phone at a glance: the whole wait since the
+	-- game's first script ran, then its biggest parts. (The full lines are in the output log.)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LoadTimes"
 	gui.DisplayOrder = 50
 	gui.ResetOnSpawn = false
-	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -8)
-	label.Size = UDim2.new(0.9, 0, 0, 62)
-	label.BackgroundColor3 = Color3.new(0, 0, 0)
-	label.BackgroundTransparency = 0.35
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-	label.TextScaled = true
-	label.TextWrapped = true
-	label.Text = withStart()
-	label.Parent = gui
-	local conn = player:GetAttributeChangedSignal("StartInfo"):Connect(function()
-		label.Text = withStart()
-	end)
+	gui.IgnoreGuiInset = true
+	local card = Instance.new("Frame")
+	card.AnchorPoint = Vector2.new(0.5, 1)
+	card.Position = UDim2.new(0.5, 0, 1, -16)
+	card.Size = UDim2.new(0.92, 0, 0.2, 0)
+	card.BackgroundColor3 = Color3.new(0, 0, 0)
+	card.BackgroundTransparency = 0.3
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = card
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Parent = card
+	local total = os.clock() - scriptAt
+	local cells: { any } = {
+		{ "JOIN", total },
+		{ "PLACE", stepSecs.place },
+		{ "TOWN", (stepSecs.shapes or 0) + (stepSecs.town or stepSecs.save or 0) + (stepSecs.drawn or 0) },
+		{ "STREAM", stepSecs.streamed },
+		{ "DOWNLOAD", (stepSecs.downloads or 0) + (stepSecs.view or 0) },
+		{ "START", nil },
+	}
+	local startValue: TextLabel? = nil
+	for _, c in cells do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.new(1 / #cells, 0, 0.9, 0)
+		cell.Parent = card
+		local value = Instance.new("TextLabel")
+		value.BackgroundTransparency = 1
+		value.Size = UDim2.new(1, 0, 0.66, 0)
+		value.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+		value.TextScaled = true
+		value.TextColor3 = if c[1] == "JOIN" then Color3.fromRGB(255, 214, 80) else Color3.new(1, 1, 1)
+		value.Text = if c[2] then string.format("%.1f", c[2] :: number) else "…"
+		value.Parent = cell
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Position = UDim2.new(0, 0, 0.66, 0)
+		name.Size = UDim2.new(1, 0, 0.3, 0)
+		name.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+		name.TextScaled = true
+		name.TextColor3 = Color3.fromRGB(200, 200, 200)
+		name.Text = c[1]
+		name.Parent = cell
+		if c[1] == "START" then
+			startValue = value
+		end
+	end
+	-- The client's own modules' start total, once it's in (often after the lift).
+	local function showStart()
+		local info = player:GetAttribute("StartInfo")
+		local secs = type(info) == "string" and tonumber(string.match(info, "start ([%d%.]+)s"))
+		if secs and startValue then
+			startValue.Text = string.format("%.1f", secs)
+		end
+	end
+	showStart()
+	local conn = player:GetAttributeChangedSignal("StartInfo"):Connect(showStart)
 	gui.Parent = playerGui
-	task.delay(30, function()
+	task.delay(60, function()
 		conn:Disconnect()
 		gui:Destroy()
 	end)
