@@ -28,6 +28,9 @@ local TownWeather = require(script.Parent:WaitForChild("TownWeather")) :: any
 
 local GroundFog = {}
 
+-- Off for players until it has passed its look in Studio (it still runs there).
+GroundFog.LIVE = false
+
 GroundFog.POOL, GroundFog.POOL_LOW = 16, 8
 GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 26, 80 -- studs from the camera: melted away, and full
 GroundFog.RANGE = 460 -- how far out wisps lie, on the ground
@@ -276,6 +279,9 @@ function GroundFog.state(): any
 end
 
 function GroundFog.start()
+	if not GroundFog.LIVE and not RunService:IsStudio() then
+		return
+	end
 	local at = os.clock()
 	RunService:BindToRenderStep("GroundFog", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 		local ok, err = pcall(GroundFog.step, ClockShift.now(), os.clock() - at, math.min(dt, 0.25))
