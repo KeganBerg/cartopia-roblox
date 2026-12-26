@@ -149,6 +149,7 @@ let creator = null
 const whoUploads = async () => (creator ??= creatorFromEnv() ?? (await creatorOf(universe)))
 if (todo.length) {
   let done = 0
+  const failed = []
   try {
     const creator = await whoUploads()
     console.log(`uploading as ${JSON.stringify(creator)}`)
@@ -156,7 +157,21 @@ if (todo.length) {
     const queue = [...todo]
     const worker = async () => {
       for (let p = queue.shift(); p; p = queue.shift()) {
-        assets[p.name] = await upload(key, creator, p.name, p.path, p.image)
+        // Roblox now and then fails one file for no reason ("Unknown Error"): try that one again, then
+        // leave it for the next run and carry on, so it doesn't hold back everything after it. A key
+        // problem, or many failures, stops here.
+        try {
+          assets[p.name] = await upload(key, creator, p.name, p.path, p.image).catch(async (err) => {
+            if (err.status) throw err
+            await sleep(5000)
+            return upload(key, creator, p.name, p.path, p.image)
+          })
+        } catch (err) {
+          failed.push(p.name)
+          if (err.status === 401 || err.status === 403 || failed.length >= 5) throw err
+          console.log(`::warning title=A 3D shape or picture not uploaded::${err.message}`)
+          continue
+        }
         done++
         // Save as we go, so a run that stops halfway keeps what it uploaded.
         writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')
