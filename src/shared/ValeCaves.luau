@@ -158,14 +158,14 @@ local function page(out: Out, u: number, y: number, v: number, ry: number, text:
 	local bu, bv = at(0, 0.25)
 	box(out, "PageSlate", "Block", bu, y + 2, bv, 5.4, 4.6, 0.4, "#39434c", "Slate", { lod = "near", ry = ry, rx = 0.12, solid = true })
 	local pu, pv = at(0, -0.04)
-	box(out, "JournalPage", "Block", pu, y + 2.1, pv, 4.6, 3.6, 0.08, "#e9dcb9", "SmoothPlastic", { lod = "near", ry = ry, rx = 0.12, text = text, tc = "#3a2a1a", ts = "none", font = "PermanentMarker" })
+	box(out, "JournalPage", "Block", pu, y + 2.1, pv, 4.6, 3.6, 0.08, "#e9dcb9", "SmoothPlastic", { lod = "near", ry = ry, rx = 0.12, text = text, tc = "#3a2a1a", ts = "none", font = "PermanentMarker", dressed = true, noFrame = true })
 	local nu, nv = at(0, -0.2)
 	box(out, "PagePin", "Ball", nu, y + 3.7, nv + 0.05, 0.3, 0.3, 0.3, BRASS, "Metal", { lod = "fine" })
 	for _, e in { -1, 1 } do
 		local su, sv = at(e * 2.2, 0.2)
 		box(out, "PageSnow", "Ball", su, y, sv, 2.6, 1, 1.8, SNOW, "Snow", { lod = "near", ry = ry })
 	end
-	local lu, lv = at(3.6, -0.3)
+	local lu, lv = at(3.2, -0.3)
 	lantern(out, lu, y, lv, 0.9, false, { range = 16, brightness = 1.2, colour = "#ffc27a" })
 end
 Caves.page = page
@@ -308,7 +308,7 @@ do
 		{ "slab", 9, 8, 4, 0.6, 3.6 },
 		{ "slab", 8, 7, -4, 1.2, 4 },
 		{ "bridge", 4, 20, -2, 0.4, 3.6 },
-		{ "slab", 7.5, 7, 5, 1.6, 4.2 },
+		{ "slab", 7.5, 7, 3.6, 1.4, 3.8 },
 		{ "check", 15, 13, 2, 0.6, 4 },
 		{ "slab", 7, 7, -5, 1.4, 4.6 },
 		{ "crack", 7.5, 7.5, 2, 1, 4.4 },
@@ -455,7 +455,7 @@ local function crevasse(): Out
 		local v = -14 + k * 18.6
 		for _, e in { -1, 1 } do
 			local out1 = 34 + 5 * hash(k, 3 + e)
-			box(out, "IceWall", "Block", e * (out1 + 5), 12, v, 16, 46, 21, pick(ICE_DEEP, k, 5 + e), "Glacier", { lod = "both", solid = true, ry = (hash(k, 7 + e) - 0.5) * 0.5, rz = e * (0.12 + 0.12 * hash(k, 9 + e)) })
+			box(out, "IceWall", "Block", e * (out1 + 5), 18, v, 16, 58, 21, pick(ICE_DEEP, k, 5 + e), "Glacier", { lod = "both", solid = true, ry = (hash(k, 7 + e) - 0.5) * 0.5, rz = e * (0.12 + 0.12 * hash(k, 9 + e)) })
 			box(out, "IceWallLow", "Block", e * (out1 + 1), -38, v + 6, 18, 66, 22, pick({ "#2f6a90", "#3a7aa3", "#28587a" }, k, 11 + e), "Glacier", { lod = "both", ry = (hash(k, 13 + e) - 0.5) * 0.5, rz = -e * 0.1 * hash(k, 15 + e) })
 			box(out, "IceRib", "Block", e * (out1 - 3), 2 - 14 * hash(k, 17 + e), v + 9, 7, 34, 8, pick(ICE_PALE, k, 19 + e), "Ice", { lod = "both", ry = 0.7 + hash(k, 21 + e), rz = e * 0.16, t = 0.08 })
 			-- Ledges of snow and a drip of ice along them.
@@ -500,7 +500,8 @@ local function crevasse(): Out
 	-- Vale's journal, a page at the start and each checkpoint.
 	for _, p in Caves.PAGES do
 		local h = Caves.COURSE[p.hop]
-		page(out, h.x - r.x + h.w / 2 - 4.6, h.y - r.y, h.z - r.z + h.d / 2 - 1.6, 0.18, p.text)
+		-- (To one side, clear of the way on: the start's on the left, the first jump goes right.)
+		page(out, h.x - r.x + (if p.hop == 1 then -h.w / 2 + 3.2 else h.w / 2 - 3.6), h.y - r.y, h.z - r.z + h.d / 2 - 1.6, 0.18, p.text)
 	end
 	-- The end: the crack in the ice through to the vault, gold light coming out of it.
 	local e = Caves.COURSE[#Caves.COURSE]
@@ -552,6 +553,8 @@ end
 
 -- The Comet stands at the room's middle, nose toward the tunnel (+u); the way in is at -v.
 Caves.VAULT_IN = { x = Caves.ROOMS.vault.x, y = Caves.ROOMS.vault.y + 3, z = Caves.ROOMS.vault.z - 31, yaw = math.pi }
+-- Out of time: back on foot beside the lever, facing it.
+Caves.VAULT_AGAIN = { x = Caves.ROOMS.vault.x - 17, y = Caves.ROOMS.vault.y + 3, z = Caves.ROOMS.vault.z - 19, yaw = math.atan2(-4, -4) }
 Caves.VAULT_BACK = Caves.at("vault", 0, 3.4, -36)
 Caves.LEVER = Caves.at("vault", -13, 3.4, -15)
 Caves.CAR = Caves.at("vault", 2, 0, 0)
@@ -603,7 +606,7 @@ local function vault(): Out
 	local out: Out = {}
 	local R = 38
 	-- The floor: smooth old ice over rock, swept snow round its edge.
-	box(out, "VaultFloor", "Cylinder", 0, -1, 0, 2, R * 2 + 12, R * 2 + 12, "#9fcbe2", "Ice", { lod = "both", rz = HALF_PI, solid = true })
+	box(out, "VaultFloor", "Cylinder", 0, -1, 0, 2, R * 2 + 12, R * 2 + 12, "#6d9fbd", "Ice", { lod = "both", rz = HALF_PI, solid = true })
 	-- The dome: a ring of blue slabs, one leaning ring over it, a cap; the tunnel's mouth at +u, the
 	-- crack you came through at -v.
 	local n = 20
@@ -839,8 +842,8 @@ local function tunnel(): Out
 		for _, e in { -1, 1 } do
 			local seed = i * 2 + (if e > 0 then 1 else 0)
 			-- (The wall on the outside of a bend is longer.)
-			local len = 10 * (1 - e * p.bend * (H + 3) * -1) + 3
-			len = math.clamp(len, 5, 24)
+			local len = 10 * (1 - e * p.bend * (H + 5)) + 3.4
+			len = math.clamp(len, 5, 26)
 			local wu, wv = at(e * (H + 3.4), 0)
 			box(out, "TunnelWall", "Block", wu, y + 7, wv, 6, 18, len, pick(ICE_DEEP, seed, 3), "Glacier", { lod = "both", ry = p.yaw + (hash(seed, 5) - 0.5) * 0.08, rz = e * (0.14 + 0.08 * hash(seed, 7)), solid = true })
 			local ru, rv = at(e * (H - 4.6), 0)

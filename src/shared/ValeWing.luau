@@ -81,12 +81,12 @@ local function tableSet(out: Out, u: number, v: number, seed: number, sheeted: b
 		box(out, "SheetSnow", "Ball", u, 3.7, v, 4, 0.4, 4, SNOW, "Snow", { lod = "fine" })
 		return
 	end
-	post(out, "ClothFall", u, 0.15, v, 2.9, 5.2, "#efe6d2", "Fabric", { lod = "both", solid = true })
-	post(out, "ClothTop", u, 3.05, v, 0.14, 5.5, "#f7f0df", "Fabric", { lod = "both" })
+	post(out, "ClothFall", u, 0.15, v, 2.9, 5.2, "#cdc2a8", "Fabric", { lod = "both", solid = true })
+	post(out, "ClothTop", u, 3.05, v, 0.14, 5.5, "#d8cdb4", "Fabric", { lod = "both" })
 	post(out, "ClothTrim", u, 0.16, v, 0.24, 5.32, GOLD, "Fabric", { lod = "fine" })
 	for k = 0, 11 do
 		local a = k / 12 * 6.28
-		box(out, "ClothFold", "Block", u + math.cos(a) * 2.6, 1.6, v + math.sin(a) * 2.6, 0.36, 2.8, 0.36, "#e3d8bf", "Fabric", { lod = "fine", ry = -a })
+		box(out, "ClothFold", "Block", u + math.cos(a) * 2.6, 1.6, v + math.sin(a) * 2.6, 0.36, 2.8, 0.36, "#bfb399", "Fabric", { lod = "fine", ry = -a })
 	end
 	for k = 0, 2 do
 		local a = k / 3 * 6.28 + seed
@@ -120,8 +120,8 @@ end
 -- broken pane and the snow that's blown in under it.
 local function window(out: Out, e: number, v: number, seed: number)
 	local u = e * (HALF - 0.3)
-	box(out, "WindowGlow", "Block", u, 11.5, v, 0.2, 15, 6.4, MOON, "Neon", { lod = "near", t = 0.25, light = if seed % 2 == 0 then { range = 26, brightness = 1.1, colour = MOON } else nil })
-	box(out, "WindowArch", "Cylinder", u, 19, v, 0.2, 6.4, 6.4, MOON, "Neon", { lod = "near", t = 0.25 })
+	box(out, "WindowGlow", "Block", u, 11.5, v, 0.2, 15, 6.4, MOON, "Neon", { lod = "near", t = 0.5, light = if seed % 2 == 0 then { range = 26, brightness = 1.1, colour = MOON } else nil })
+	box(out, "WindowArch", "Cylinder", u, 19, v, 0.2, 6.4, 6.4, MOON, "Neon", { lod = "near", t = 0.5 })
 	for _, q in { -3.4, 3.4 } do
 		box(out, "WindowJamb", "Block", u - e * 0.2, 11.4, v + q, 0.9, 15.6, 0.7, CREAM_D, "Wood", { lod = "near" })
 	end
@@ -174,7 +174,7 @@ function Wing.ball(): Out
 	local out: Out = {}
 	-- Shell.
 	box(out, "BallFloor", "Block", 0, -1, LEN / 2, HALF * 2 + 4, 2, LEN + 4, "#7a5230", "WoodPlanks", { lod = "both", solid = true })
-	box(out, "BallCeiling", "Block", 0, HIGH + 1, LEN / 2, HALF * 2 + 4, 2, LEN + 4, CREAM_D, "SmoothPlastic", { lod = "both", solid = true })
+	box(out, "BallCeiling", "Block", 0, HIGH + 1, LEN / 2, HALF * 2 + 4, 2, LEN + 4, "#9a8f77", "SmoothPlastic", { lod = "both", solid = true })
 	for _, e in { -1, 1 } do
 		box(out, "BallWall", "Block", e * (HALF + 1), HIGH / 2, LEN / 2, 2, HIGH, LEN + 4, GREEN, "SmoothPlastic", { lod = "both", solid = true })
 	end
@@ -221,8 +221,13 @@ function Wing.ball(): Out
 		end
 	end
 	for _, w in { { 0.15, 1 }, { LEN - 0.15, -1 } } do
-		box(out, "Dado", "Block", 0, 1.7, w[1], HALF * 2 - 1, 3.4, 0.5, GREEN_D, "Wood", { lod = "near" })
-		box(out, "DadoRail", "Block", 0, 3.45, w[1] + w[2] * 0.15, HALF * 2 - 1, 0.3, 0.7, GOLD, "Metal", { lod = "near" })
+		-- (Either side of the doorway in it: the way you came in, and the cellar's.)
+		local door, wide = if w[2] > 0 then 0 else -23, if w[2] > 0 then 5.5 else 4.1
+		for _, q in { { -HALF + 0.5, door - wide }, { door + wide, HALF - 0.5 } } do
+			local m, l = (q[1] + q[2]) / 2, q[2] - q[1]
+			box(out, "Dado", "Block", m, 1.7, w[1], l, 3.4, 0.5, GREEN_D, "Wood", { lod = "near" })
+			box(out, "DadoRail", "Block", m, 3.45, w[1] + w[2] * 0.15, l, 0.3, 0.7, GOLD, "Metal", { lod = "near" })
+		end
 		box(out, "Cornice", "Block", 0, HIGH - 0.72, w[1] + w[2] * 0.55, HALF * 2 - 1, 1.4, 1.6, CREAM, "SmoothPlastic", { lod = "near" })
 	end
 	-- Coffers in the ceiling, gold edged.
@@ -281,8 +286,8 @@ function Wing.ball(): Out
 	-- The champagne tower, frozen mid-pour, the bottle hanging in its own ice.
 	do
 		local cu, cv = 21, 52.5
-		box(out, "TowerTable", "Block", cu, 1.7, cv, 7, 3.4, 5, "#efe6d2", "Fabric", { lod = "both", solid = true })
-		box(out, "TowerCloth", "Block", cu, 3.45, cv, 7.4, 0.14, 5.4, "#f7f0df", "Fabric", { lod = "near" })
+		box(out, "TowerTable", "Block", cu, 1.7, cv, 7, 3.4, 5, "#cdc2a8", "Fabric", { lod = "both", solid = true })
+		box(out, "TowerCloth", "Block", cu, 3.45, cv, 7.4, 0.14, 5.4, "#d8cdb4", "Fabric", { lod = "near" })
 		box(out, "TowerTrim", "Block", cu, 0.3, cv, 7.1, 0.3, 5.1, GOLD, "Fabric", { lod = "near" })
 		for t = 0, 3 do
 			local n = 4 - t

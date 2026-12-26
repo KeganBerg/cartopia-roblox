@@ -50,11 +50,11 @@ function Props.pin(id: string, k: number?): Out
 	end
 	if id == "lake" then
 		for i = 0, 2 do
-			art("PinFlake", "Block", 0, 0.05, 0.16, 1.5, "#ffffff", i * math.pi / 3)
+			art("PinFlake", "Block", 0, 0.05, 0.2, 1.5, "#17457a", i * math.pi / 3)
 		end
 		for i = 0, 5 do
 			local a = i * math.pi / 3 + math.pi / 6
-			art("PinFlakeTip", "Ball", math.sin(a) * 0.62, 0.05 + math.cos(a) * 0.62, 0.24, 0.24, "#ffffff")
+			art("PinFlakeTip", "Ball", math.sin(a) * 0.62, 0.05 + math.cos(a) * 0.62, 0.26, 0.26, "#17457a")
 		end
 	elseif id == "steam" then
 		art("PinPool", "Ball", 0, -0.42, 1.5, 0.5, "#2aa7b8")
@@ -97,9 +97,9 @@ function Props.flag(done: boolean?): Out
 	local out: Out = {}
 	post(out, "GoldFlagPole", 0, -1, 0, 9, 0.3, "#5a3a22", "Wood", { lod = "near" })
 	box(out, "GoldFlagKnob", "Ball", 0, 8.15, 0, 0.55, 0.55, 0.55, "#ffe28a", "Metal", { lod = "near" })
-	local c, d = if done then "#41c463" else GOLD, if done then "#2f9a4b" else "#e8a51c"
+	local c, d = if done then "#41c463" else "#e0a010", if done then "#2f9a4b" else "#c98a0c"
 	for i = 0, 3 do
-		box(out, "GoldFlagCloth", "Block", 0.6 + i * 0.86, 6.7 - i * 0.05, 0.16 * math.sin(i * 1.5), 0.92, 2.1 - i * 0.16, 0.1, if i % 2 == 0 then c else d, "Fabric", { lod = "near", ry = 0.3 * math.cos(i * 1.5), lamp = if done then nil else GOLD })
+		box(out, "GoldFlagCloth", "Block", 0.6 + i * 0.86, 6.7 - i * 0.05, 0.16 * math.sin(i * 1.5), 0.92, 2.1 - i * 0.16, 0.1, if i % 2 == 0 then c else d, if done then "Fabric" else "Neon", { lod = "near", ry = 0.3 * math.cos(i * 1.5), lamp = if done then nil else GOLD })
 	end
 	box(out, "GoldFlagSnow", "Ball", 0, 0.05, 0, 1.7, 0.6, 1.5, "#f4f7fa", "Snow", { lod = "near" })
 	return out

@@ -124,7 +124,7 @@ do
 	local last = ValePlaces.SLABS[COUNT]
 	ValePlaces.RIDGE_START = world(RIDGE, 0, ValePlaces.SLABS[1].y + 3, 1)
 	ValePlaces.RIDGE_YAW = RIDGE.yaw + math.pi -- (a character faces -z)
-	ValePlaces.RIDGE_PIN = world(RIDGE, last.x, last.y + 3.4, last.z + 1)
+	ValePlaces.RIDGE_PIN = world(RIDGE, last.x, last.y + 5.4, last.z + 1)
 end
 
 local function snowCap(out: Out, x: number, y: number, z: number, w: number, d: number, ry: number)
@@ -288,6 +288,8 @@ local function lastCabin(): { Piece }
 	for _, e in { -1, 1 } do
 		box(out, "LadderRail", "Block", lx + e * 0.95, y0 + (len + 3) / 2, lz, 0.24, len + 3, 0.34, RUST, "CorrodedMetal", { lod = "both" })
 	end
+	-- (A rusted back plate on the pylon's side: climbed from there you'd come up under the landing.)
+	box(out, "LadderBack", "Block", lx, y0 + len / 2 - 0.4, lz - 1.12, 2, len - 0.8, 0.16, RUST_DARK, "CorrodedMetal", { lod = "both", solid = true })
 	for k = 1, math.floor(len / 1.4) do
 		box(out, "LadderRung", "Block", lx, y0 + k * 1.4, lz, 1.7, 0.18, 0.26, RUST_DARK, "CorrodedMetal", { lod = "near" })
 	end
@@ -395,7 +397,7 @@ end
 -- Where the tunnel from the vault comes out: a blue ice arch in the slope behind the lodge's shut wing.
 ValePlaces.SNOUT = frameAt(-604, 10992, 0, 1, Snow.PADS.lodge.y + 0.1)
 ValePlaces.SNOUT_OUT = world(ValePlaces.SNOUT, 0, 0, -16) -- the Comet lands here, facing away
-ValePlaces.SNOUT_YAW = ValePlaces.SNOUT.yaw + math.pi
+ValePlaces.SNOUT_YAW = ValePlaces.SNOUT.yaw -- (a character faces -z: out of the arch)
 -- The ice that's fallen across it: client/Vale draws it until the Comet's come out.
 function ValePlaces.snoutFalls(): { Piece }
 	local out: Out = {}
@@ -430,7 +432,7 @@ end
 -- Old Bertil behind the front desk, and the altitude clock with its five sockets, in the lobby
 -- (shared/Interiors "lodgelobby", laid out mirrored there: tests/valeplaces checks they agree).
 local LODGE = Places.FRAMES.lodge
-ValePlaces.BERTIL = { x = 0, y = 0, z = 0, yaw = LODGE.yaw }
+ValePlaces.BERTIL = { x = 0, y = 0, z = 0, yaw = LODGE.yaw + math.pi } -- (TownLife's people face +z: this turns him to the hall)
 do
 	local at = world(LODGE, -18, 0.12, 25)
 	ValePlaces.BERTIL.x, ValePlaces.BERTIL.y, ValePlaces.BERTIL.z = at.x, at.y, at.z

@@ -352,7 +352,7 @@ function Server.start(remotes: Instance, opts: LiveOpts): any
 							if player:GetAttribute("Driving") == true then
 								opts.walk(player)
 							end
-							local V = Caves.VAULT_IN
+							local V = Caves.VAULT_AGAIN
 							put(player, V.x, V.y - 3, V.z, V.yaw)
 						end
 					end)

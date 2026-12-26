@@ -4685,7 +4685,7 @@ FIT.lodgedine = function(kit)
 		kit:box("BarPanel", -bl / 2 + 1.5 + k * 3, 0.9, D - 8.16, 2.4, 2, 0.12, "#6b4428", "Wood")
 	end
 	kit:rod("BarRail", 0, 0.65, D - 8.7, bl - 1, 0.22, BRASS, "Metal")
-	kit:spot(3, D - 4.6, 0, -1, nil, "staff")
+	kit:spot(6.8, D - 4.6, 0, -1, nil, "staff")
 	for k = 0, 4 do
 		stool(kit, -bl / 2 + 3 + k * (bl - 6) / 4, D - 10, "#6e2323")
 	end

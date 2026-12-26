@@ -57,12 +57,12 @@ local function look(ambient: string, exposure: number, fog: string, from: number
 	}
 end
 local LIGHT = {
-	steam = look("#8f7b66", 0.05, "#7a5c47", 50, 240),
-	ball = look("#7485a0", 0, "#1a2230", 110, 420),
+	steam = look("#6e5d4c", -0.15, "#7a5c47", 50, 240),
+	ball = look("#525f76", -0.2, "#1a2230", 110, 420),
 	cellar = look("#6a5a4b", 0, "#120d0a", 70, 260),
-	crev = look("#86abc9", 0, "#16344c", 90, 380),
-	vault = look("#8fb0cc", 0, "#274b66", 110, 420),
-	tunnel = look("#a2c4dc", 0.05, "#7fb4d2", 70, 270),
+	crev = look("#648aa8", -0.15, "#16344c", 90, 380),
+	vault = look("#557390", -0.3, "#274b66", 110, 420),
+	tunnel = look("#7897b0", -0.15, "#7fb4d2", 70, 270),
 } :: { [string]: any }
 local BANNERS = {
 	steam = { "Steamvale Cave", "Behind the hot springs", "♨️" },
@@ -99,6 +99,14 @@ local function toast(text: string)
 	task.delay(4, function()
 		Motion.out(t)
 	end)
+end
+
+-- News of the moment (a flag passed, a checkpoint): shown at once, not after what's queued.
+local function toastNow(text: string)
+	pcall(function()
+		(require(script.Parent.Hud) :: any).lastInput = os.clock()
+	end)
+	toast(text)
 end
 
 local function sfx(name: string, loud: number?)
@@ -554,7 +562,7 @@ function ClientVale.start()
 				end
 				-- (Up with a little spin, then facing you so its height can be read.)
 				local rise = 1 - (1 - math.min(1, t / 0.6)) ^ 3
-				local at = root.Position + Vector3.new(0, 3 + 3.4 * rise + 0.15 * math.sin(t * 3), 0)
+				local at = root.Position + Vector3.new(0, 2.6 + 2.2 * rise + 0.15 * math.sin(t * 3), 0)
 				local eye = cam.CFrame.Position
 				local face = CFrame.lookAt(at, Vector3.new(eye.X, at.Y, eye.Z))
 				m:PivotTo(face * CFrame.Angles(0, (1 - rise) * math.pi * 4 + 0.25 * math.sin(t * 2.2), 0))
@@ -571,6 +579,7 @@ function ClientVale.start()
 		local eastPrompt: ProximityPrompt? = nil
 		local clockPrompt: ProximityPrompt? = nil
 		local bertil: any = nil
+		local startedAt, stepWas = -math.huge, -1 -- when the quest began, this visit
 		-- Wind flags: { model, the pole's head turned so +x is downwind, which wind }.
 		local streamers: { { model: Model, head: CFrame, seed: number } } = {}
 		local crevStreamers: { { model: Model, head: CFrame, seed: number } } = {}
@@ -600,13 +609,17 @@ function ClientVale.start()
 						return
 					end
 					-- (While pins are missing he says where one of them is.)
-					if step >= 1 and Vale.count(s) < #Vale.ORDER then
+					if step >= 1 and os.clock() - startedAt >= 8 and Vale.count(s) < #Vale.ORDER then
 						for _, id in Vale.ORDER do
 							if not s.have[id] then
 								toast(`Old Bertil: "{Vale.PINS[id].clue}."`)
 								return
 							end
 						end
+					end
+					-- (The quest's own card says it the moment it starts.)
+					if step < 1 or os.clock() - startedAt < 8 then
+						return
 					end
 					toast(if step >= 1 then Quests.hint(q, step) or q.steps[step].text else q.steps[1].text)
 				end)
@@ -696,9 +709,9 @@ function ClientVale.start()
 					a.Size = Vector3.new(1.6, 0.2, 1.6)
 					table.insert(row, emitter(a, {
 						Texture = SMOKE,
-						Color = ColorSequence.new(Color3.fromHex("#fff6ea")),
-						LightEmission = 0.35,
-						Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.6, 0.65), NumberSequenceKeypoint.new(1, 1) }),
+						Color = ColorSequence.new(Color3.fromHex("#d9cbb9")),
+						LightEmission = 0.05,
+						Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.6, 0.78), NumberSequenceKeypoint.new(1, 1) }),
 						Size = fadeSize(1.6, 5),
 						Lifetime = NumberRange.new(0.6, 0.95),
 						Rate = if low then 16 else 34,
@@ -869,7 +882,11 @@ function ClientVale.start()
 		-- ---- Each thing as the player's progress stands --------------------------------------------------
 		local night = false
 		refresh = function()
-			local s, done = state()
+			local s, done, step = state()
+			if step >= 1 and stepWas == 0 then
+				startedAt = os.clock()
+			end
+			stepWas = step
 			for id, q in pins do
 				local have = s.have[id] == true or done
 				q.model.Parent = if have then nil else (if id == "steam" then rooms.steam and rooms.steam.model else outer)
@@ -1030,11 +1047,11 @@ function ClientVale.start()
 				elseif action == "flags" then
 					local n = tonumber(result) or 0
 					if n >= Places.FLAG_COUNT then
-						toast(`All twelve in one run! {Vale.PINS.drop.name}, {Vale.PINS.drop.height} m 🚩`)
+						toastNow(`All twelve in one run! {Vale.PINS.drop.name}, {Vale.PINS.drop.height} m 🚩`)
 						sfx("unlock")
 						flourish("drop")
 					else
-						toast(`Gold flag {n}/{Places.FLAG_COUNT} 🚩`)
+						toastNow(`Gold flag {n}/{Places.FLAG_COUNT} 🚩`)
 						sfx("sparkle")
 					end
 				elseif action == "place" and result == "open" then
@@ -1218,7 +1235,7 @@ function ClientVale.start()
 					end
 					if n > check then
 						check = n
-						toast("Checkpoint! ✓")
+						toastNow("Checkpoint! ✓")
 						sfx("sparkle")
 					end
 				elseif h.kind == "crack" and not cracking[i] and humanoid.FloorMaterial ~= Enum.Material.Air then

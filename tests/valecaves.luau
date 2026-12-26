@@ -185,4 +185,28 @@ return function(test)
 			end
 		end
 	end)
+
+	-- (Studio, 2026-12-26: on the bends the outside walls were too short and the void showed.)
+	test("vale caves: the tunnel's walls close up all along, bends too", function()
+		local walls = { [-1] = {}, [1] = {} } :: any
+		for _, p in Caves.pieces("tunnel") do
+			if p.n == "TunnelWall" then
+				table.insert(walls[if p.rz > 0 then 1 else -1], p)
+			end
+		end
+		for e, list in walls do
+			assert(#list == #Caves.PATH, `{#list} walls`)
+			for i = 2, #list do
+				local a, b = list[i - 1], list[i]
+				local d = math.sqrt((a.u - b.u) ^ 2 + (a.v - b.v) ^ 2)
+				assert((a.d + b.d) / 2 > d + 0.5, `a gap in wall {e} at step {i}: {(a.d + b.d) / 2} over {d}`)
+			end
+		end
+	end)
+	test("vale caves: the Comet comes out of the snout facing away from it", function()
+		local P = require("../src/shared/ValePlaces")
+		local dx, dz = P.SNOUT_OUT.x - P.SNOUT.x, P.SNOUT_OUT.z - P.SNOUT.z
+		-- (A character turned yaw faces (-sin, -cos).)
+		assert(-math.sin(P.SNOUT_YAW) * dx - math.cos(P.SNOUT_YAW) * dz > 15, "faces the arch")
+	end)
 end
