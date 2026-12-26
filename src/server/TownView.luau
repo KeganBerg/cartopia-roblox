@@ -26,6 +26,7 @@ local cityLook = require(Game.cityLook) :: any
 local Builder = require(Shared.Models.Builder)
 local Pictures = require(Shared.Pictures)
 local CityTint = require(Shared.CityTint)
+local NeonTown = require(Shared.NeonTown) :: any
 local Catalog = require(Shared.Models.Catalog)
 local Paint = require(Shared.Models.Paint)
 local Mods = require(Shared.Models.Mods)
@@ -1014,7 +1015,8 @@ local function spreadLayers(model: Model, floor: number?)
 	local layers: { Layer } = {}
 	local items = {}
 	for _, p in model:GetDescendants() do
-		if not p:IsA("Part") then
+		-- (The Neon theme's glowing lines run round the walls: not layers.)
+		if not p:IsA("Part") or NeonTown.isTrim(p) then
 			continue
 		end
 		local r = p.CFrame
@@ -1153,7 +1155,7 @@ end
 -- meshes get precise collisions (preciseMesh), the rest keep Roblox's default.
 local function solidify(model: Model)
 	for _, d in model:GetDescendants() do
-		if not d:IsA("BasePart") or d:IsA("TrussPart") or d.Name == "Lot" then
+		if not d:IsA("BasePart") or d:IsA("TrussPart") or d.Name == "Lot" or NeonTown.isTrim(d) then
 			continue
 		end
 		local s = d.Size
@@ -1172,8 +1174,10 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	if not model then
 		return nil
 	end
-	-- In its colour theme, or the city's (CityTint.tsx); the paved lot keeps its own.
-	CityTint.apply(model, cityLook.themeFor(b.tint, cityTheme, def.kind == "decor"))
+	-- In its colour theme, or the city's (CityTint.tsx); the paved lot keeps its own
+	-- (but for Neon's).
+	local theme = NeonTown.own(cityLook.themeFor(b.tint, cityTheme, def.kind == "decor"), b.uid)
+	CityTint.apply(model, theme)
 	-- Windows of real-looking glass that light up at night (client/WindowLights).
 	Grand.glazeModel(model)
 	local w, h, c
@@ -1196,7 +1200,8 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 			Name = "Lot",
 			Size = Vector3.new(w * TILE - 0.1 * SCALE, 0.02 * SCALE - LAND_BASE, h * TILE - 0.1 * SCALE),
 			CFrame = CFrame.new(c + Vector3.new(0, (0.02 * SCALE + LAND_BASE) / 2, 0)),
-			Color = PAVING,
+			-- (Dark under the Neon theme: a cream lot outshone its glow.)
+			Color = if theme and theme.id == NeonTown.ID then Color3.fromHex(NeonTown.PAVING) else PAVING,
 			Material = Enum.Material.Pavement,
 			CastShadow = false,
 			Parent = model,
@@ -1218,7 +1223,6 @@ function TownView._buildingModel(self: TownView, b: any, turn: number, g: any, c
 	model.PrimaryPart = hit
 	-- The Inferno theme (shared/Inferno, the Catacombs' prize): embers drift up off the roof (no
 	-- lights: a town of them would cost frames).
-	local theme = cityLook.themeFor(b.tint, cityTheme, def.kind == "decor")
 	if theme and theme.id == "inferno" then
 		local top = part({
 			Name = "Embers",
@@ -1333,6 +1337,25 @@ function TownView._farCopy(self: TownView, uid: string, model: Model?)
 		copy.CastShadow = false
 		copy.Name = "Far"
 		copy:SetAttribute("Uid", uid)
+		copy.Parent = far
+		table.insert(made, copy)
+	end
+	-- A building in the Neon theme keeps a glowing roof line from afar, taller so it still shows:
+	-- round the top of its highest wall block, a little under it (over it, the whole roof would glow).
+	local line = model:FindFirstChild("NeonRing")
+	local wall: BasePart? = nil
+	for _, p in made do
+		if p:IsA("Part") and p.Shape == Enum.PartType.Block and p.CFrame.UpVector.Y > 0.999 and p.Size.Y >= 5 and (not wall or p.CFrame.Y + p.Size.Y / 2 > wall.CFrame.Y + wall.Size.Y / 2) then
+			wall = p
+		end
+	end
+	if line and line:IsA("BasePart") and wall then
+		local copy = wall:Clone()
+		copy.Size = Vector3.new(wall.Size.X + 0.8, 1.1, wall.Size.Z + 0.8)
+		copy.CFrame = wall.CFrame * CFrame.new(0, wall.Size.Y / 2 - 0.9, 0)
+		copy.Color = line.Color
+		copy.Material = Enum.Material.Neon
+		copy.Reflectance = 0
 		copy.Parent = far
 		table.insert(made, copy)
 	end

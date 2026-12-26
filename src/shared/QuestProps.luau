@@ -23,6 +23,7 @@ end
 local Landscape = shared("Landscape")
 local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
+local Animals = shared("Animals")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
 local IslandQuests = shared("IslandQuests")
@@ -180,11 +181,8 @@ end
 local COW_LOOKS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
 local function cow(out: { Piece }, u: number, y: number, v: number, yaw: number, look: number)
 	local hide = COW_LOOKS[look]
-	local o = FarmProps.cowPieces(hide[1], hide[2])
-	-- The collar round the neck and its brass bell.
-	add(o, "Collar", "Block", 0, 3.95, -2.85, 1.9, 0.4, 1.45, "#b23a2e", { m = "Leather" })
-	add(o, "Bell", "Ball", 0, 3.25, -3.25, 0.75, 0.75, 0.75, "#d4a72c", { m = "Metal" })
-	add(o, "BellLip", "Cylinder", 0, 3.0, -3.25, 0.2, 0.95, 0.95, "#b8901f", { rz = HALF_PI, m = "Metal", lod = "fine" })
+	local o = Animals.pieces("cow", { coat = hide[1], mark = hide[2], strap = "#b23a2e", bell = "#d4a72c" }, { idle = true })
+	add(o, "CowBump", "Block", 0, 3.4, 0, 2.4, 2.8, 5.8, "#ffffff", { solid = true, t = 1 })
 	put(out, o, u, y + SINK - 0.5, v, yaw)
 end
 
@@ -370,15 +368,9 @@ end
 
 -- A sea turtle hatchling (about a hand long) at (u, y, v) heading `face` (y: its belly).
 function QuestProps.hatchling(out: { Piece }, u: number, y: number, v: number, face: number)
-	local fu, fv = math.sin(face), math.cos(face)
-	local su, sv = fv, -fu
-	add(out, "BabyShell", "Ball", u, y + 0.2, v, 0.8, 0.36, 1.0, "#4a5a2a", { s = "Egg", m = "SmoothPlastic", ry = face })
-	add(out, "BabyScutes", "Ball", u, y + 0.3, v, 0.55, 0.24, 0.7, "#62743a", { s = "Egg", m = "SmoothPlastic", ry = face, lod = "fine" })
-	add(out, "BabyHead", "Ball", u + fu * 0.58, y + 0.2, v + fv * 0.58, 0.3, 0.26, 0.34, "#5a5f3a", { s = "Egg", m = "SmoothPlastic", ry = face })
-	for _, e in { -1, 1 } do
-		add(out, "BabyFlipper", "Block", u + su * e * 0.5 + fu * 0.2, y + 0.1, v + sv * e * 0.5 + fv * 0.2, 0.5, 0.06, 0.24, "#3e4a24", { m = "SmoothPlastic", ry = face + e * 0.5, lod = "fine" })
-		add(out, "BabyFlipper", "Block", u + su * e * 0.3 - fu * 0.4, y + 0.1, v + sv * e * 0.3 - fv * 0.4, 0.26, 0.06, 0.18, "#3e4a24", { m = "SmoothPlastic", ry = face - e * 0.4, lod = "fine" })
-	end
+	-- (The grown turtles', dark as the young are.)
+	local o = Animals.pieces("turtle", { coat = "#3f4d26", mark = "#5d6f38", rim = "#6f7d44", belly = "#c9b581", skin = "#575c39", beak = "#3c3a27" }, { turn = true, k = 0.26 })
+	put(out, o, u, y, v, face)
 end
 
 local function build(season: string?): { Group }
@@ -1394,23 +1386,17 @@ local function build(season: string?): { Group }
 	-- and the way up: a ladder (an unseen climbable truss with the ladder drawn over it), a stair of
 	-- crates, or a ladder with a firefighter footing it. The cats curl up in a basket by Captain
 	-- Reyes once they're down.
-	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: string)
-		local o: { Piece } = {}
-		add(o, "CatBody", "Ball", 0, 0.55, -0.1, 0.8, 0.9, 1.2, fur, { s = "Egg", m = "Fabric" })
-		add(o, "CatHead", "Ball", 0, 1.25, 0.35, 0.7, 0.62, 0.62, fur, { s = "Egg", m = "Fabric" })
-		for _, e in { -1, 1 } do
-			add(o, "CatEar", "Wedge", e * 0.2, 1.62, 0.32, 0.18, 0.3, 0.22, fur, { m = "Fabric" })
-			add(o, "CatEye", "Ball", e * 0.14, 1.3, 0.64, 0.12, 0.14, 0.05, "#7cb342", { s = "Egg", lod = "fine" })
-			add(o, "CatPaw", "Ball", e * 0.18, 0.08, 0.4, 0.2, 0.16, 0.3, fur, { s = "Egg", m = "Fabric", lod = "fine" })
-		end
-		add(o, "CatNose", "Ball", 0, 1.18, 0.66, 0.08, 0.06, 0.04, "#f48fb1", { s = "Egg", lod = "fine" })
-		add(o, "CatTail", "Block", 0.35, 0.9, -0.75, 0.14, 0.14, 1.1, fur, { m = "Fabric", rx = -0.8, ry = 0.3 })
-		put(P, o, u, y, v, turn)
+	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: { [string]: string }, asleep: boolean?)
+		put(P, Animals.pieces(if asleep then "catnap" else "cat", fur, { turn = true, k = if asleep then 0.72 else 0.9 }), u, y, v, turn)
 	end
 	do
 		local q = byId.cats
 		local c = CityQuests.cats()
-		local FURS = { "#ff9800", "#424242", "#eeeeee" }
+		local FURS = {
+			{ coat = "#ee9440", mark = "#c96f22", light = "#fbf1e2" }, -- ginger
+			{ coat = "#55585e", mark = "#36383d", light = "#eceae6", iris = "#f2c230" }, -- grey tabby
+			{ coat = "#f4f1ea", mark = "#e0a566", light = "#ffffff", iris = "#6db4e0" }, -- cream and white
+		}
 		local BY = CityQuests.BOUGH_Y
 		local WOOD, WOOD_D = "#6d4c33", "#4e3b2a"
 		for k, t in c.trees do
@@ -1467,7 +1453,9 @@ local function build(season: string?): { Group }
 		table.insert(out, basket)
 		for k = 1, 3 do
 			local home = at(`catHome:{k}`, q.id, c.reyes, k + 1, DONE)
-			cat(home.pieces, 3.4 + (k - 2) * 0.85, 0.95, 0.6 + (k % 2) * 0.4, k * 1.7, FURS[k])
+			-- (Curled up, three to the basket.)
+			local a = k / 3 * math.pi * 2
+			cat(home.pieces, 3.4 + math.sin(a) * 0.78, 1.1, 0.6 + math.cos(a) * 0.78, a + 1.9, FURS[k], true)
 			table.insert(out, home)
 		end
 	end
@@ -1677,74 +1665,9 @@ local function build(season: string?): { Group }
 		add(o, "BedRoll", "Cylinder", 0, 2.65, 0.1, 1.8, 0.6, 0.6, "#8d6e63", { m = "Fabric" })
 		put(P, o, u, y, v, turn)
 	end
-	-- A bird (shape by kind): body, head, beak, wings, tail, legs.
+	-- A bird on its feet: an eagle, heron, kingfisher or snowy owl.
 	local function bird(P: { Piece }, u: number, y: number, v: number, turn: number, kind: string)
-		local o: { Piece } = {}
-		local s_, body, head, beak, belly, leg = 1, "#5d4037", "#5d4037", "#ffb300", "#6d4c41", "#ffb300"
-		local long = false
-		if kind == "eagle" then
-			s_, body, head, beak, belly = 1.6, "#4e342e", "#c8a24a", "#ffca28", "#3e2723"
-		elseif kind == "heron" then
-			s_, body, head, beak, belly, leg, long = 1.4, "#78909c", "#b0bec5", "#f9a825", "#cfd8dc", "#5d4037", true
-		elseif kind == "kingfisher" then
-			s_, body, head, beak, belly, leg = 0.55, "#0288d1", "#0277bd", "#212121", "#ff8f00", "#e65100"
-		elseif kind == "owl" then
-			s_, body, head, beak, belly, leg = 1.1, "#f5f5f5", "#fafafa", "#424242", "#eeeeee", "#9e9e9e"
-		end
-		local ly = if long then 3.2 * s_ else 0.5 * s_
-		if long then
-			for _, e in { -1, 1 } do
-				add(o, "BirdLeg", "Block", e * 0.18 * s_, ly / 2, 0, 0.12, ly, 0.12, leg)
-			end
-		else
-			for _, e in { -1, 1 } do
-				add(o, "BirdFoot", "Block", e * 0.22 * s_, 0.08, 0.15 * s_, 0.22 * s_, 0.16, 0.45 * s_, leg)
-			end
-		end
-		local by = ly + 0.6 * s_
-		if kind == "owl" then
-			add(o, "BirdBody", "Ball", 0, by + 0.2 * s_, 0, 1.3 * s_, 1.6 * s_, 1.2 * s_, body, { s = "Egg", m = "Fabric" })
-			add(o, "BirdHead", "Ball", 0, by + 1.25 * s_, 0.05, 1.05 * s_, 0.9 * s_, 0.95 * s_, head, { s = "Egg", m = "Fabric" })
-			for _, e in { -1, 1 } do
-				add(o, "OwlEye", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.48 * s_, 0.3 * s_, 0.3 * s_, 0.1, "#ffd600", { s = "Egg", m = "Neon" })
-				add(o, "OwlPupil", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.53 * s_, 0.13 * s_, 0.13 * s_, 0.05, "#111111", { s = "Egg" })
-			end
-			for k = 1, 5 do
-				add(o, "OwlFleck", "Ball", (hash(k, 3) - 0.5) * 0.8 * s_, by + (hash(k, 4) - 0.2) * 0.9 * s_, 0.6 * s_, 0.12 * s_, 0.08 * s_, 0.04, "#455a64", { s = "Egg", lod = "fine" })
-			end
-			add(o, "BirdBeak", "Wedge", 0, by + 1.08 * s_, 0.5 * s_, 0.14 * s_, 0.24 * s_, 0.16 * s_, beak, { rx = math.pi })
-		else
-			add(o, "BirdBody", "Ball", 0, by, 0, 0.9 * s_, 0.9 * s_, 1.6 * s_, body, { s = "Egg", m = "Fabric", rx = -0.35 })
-			add(o, "BirdBelly", "Ball", 0, by - 0.12 * s_, 0.2 * s_, 0.75 * s_, 0.7 * s_, 1.0 * s_, belly, { s = "Egg", m = "Fabric", rx = -0.35 })
-			local neck = if long then 1.6 * s_ else 0.5 * s_
-			local hy, hv = by + neck + 0.1 * s_, (if long then 0.95 else 0.7) * s_
-			if long then
-				-- (An S: forward off the breast, back, then up to the head, each joint a ball.)
-				local pts = { { by + 0.2 * s_, 0.55 * s_ }, { by + neck * 0.45, 1.05 * s_ }, { by + neck * 0.8, 0.7 * s_ }, { hy - 0.15 * s_, hv - 0.1 * s_ } }
-				for k = 1, #pts - 1 do
-					local a, b = pts[k], pts[k + 1]
-					local dy, dz = b[1] - a[1], b[2] - a[2]
-					local len = math.sqrt(dy * dy + dz * dz)
-					add(o, "BirdNeck", "Block", 0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.2 * s_, len + 0.1, 0.2 * s_, head, { m = "Fabric", rx = math.atan2(dz, dy) })
-					add(o, "NeckJoint", "Ball", 0, b[1], b[2], 0.22 * s_, 0.22 * s_, 0.22 * s_, head, { m = "Fabric" })
-				end
-			end
-			add(o, "BirdHead", "Ball", 0, hy, hv, 0.62 * s_, 0.6 * s_, 0.7 * s_, head, { s = "Egg", m = "Fabric" })
-			for _, e in { -1, 1 } do
-				add(o, "BirdEye", "Ball", e * 0.26 * s_, hy + 0.08 * s_, hv + 0.12 * s_, 0.1 * s_, 0.1 * s_, 0.1 * s_, "#111111", { s = "Egg", lod = "fine" })
-			end
-			local bl = (if long or kind == "kingfisher" then 1.1 else 0.45) * s_
-			add(o, "BirdBeak", "Wedge", 0, hy - 0.05 * s_, hv + 0.3 * s_ + bl / 2, 0.16 * s_, 0.18 * s_, bl, beak, {})
-			-- (Folded along the back: flat to the body's sides, their tips past the tail.)
-			for _, e in { -1, 1 } do
-				add(o, "BirdWing", "Ball", e * 0.34 * s_, by + 0.12 * s_, -0.3 * s_, 0.14 * s_, 0.55 * s_, 1.5 * s_, if kind == "eagle" then "#3e2723" else body, { s = "Egg", m = "Fabric", rx = -0.3 })
-			end
-			add(o, "BirdTail", "Block", 0, by - 0.1 * s_, -1 * s_, 0.5 * s_, 0.1 * s_, 0.8 * s_, if kind == "eagle" then "#3e2723" else body, { m = "Fabric", rx = 0.35 })
-			if kind == "heron" then
-				add(o, "Plume", "Block", 0, hy + 0.15 * s_, hv - 0.55 * s_, 0.06, 0.06, 0.8 * s_, "#263238", { rx = 0.4 })
-			end
-		end
-		put(P, o, u, y, v, turn)
+		put(P, Animals.pieces(kind, nil, { turn = true, idle = true }), u, y, v, turn)
 	end
 	-- A small camera tripod with a "bird spot" card, where each bird's photo is taken from.
 	local function hide(P: { Piece }, u: number, y: number, v: number, turn: number, name: string)
