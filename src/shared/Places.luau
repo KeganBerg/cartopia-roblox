@@ -887,7 +887,7 @@ Places.RUMOURS = {
 	-- (Grimsworth Manor on its hill in the west, shared/Mansion: Old Mortimer at the gates starts it.)
 	{ id = "manor", icon = "🕯️", text = "Country folk say a candle burns at midnight in the old manor on the western hills" },
 	-- (Sandglass City under the Dune Sea, shared/Sandglass: Dusty Mae at the Rusty Spur starts it.)
-	{ id = "sandglass", icon = "⏳", text = "An old prospector at the Rusty Spur talks about a city that sank under the sand in one night" },
+	{ id = "sandglass", icon = "⏳", text = "A prospector at the Rusty Spur talks of a city that sank in a single night" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
