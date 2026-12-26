@@ -16,6 +16,7 @@ local DragRace = require(ReplicatedStorage.Shared.DragRace)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder)
 local Mods = require(ReplicatedStorage.Shared.Models.Mods)
+local Grand = require(ReplicatedStorage.Shared.Models.Grand)
 local Wheels = require(ReplicatedStorage.Shared.Models.Wheels)
 local Panels = require(ReplicatedStorage.Shared.Models.Panels)
 local Trim = require(ReplicatedStorage.Shared.Models.Trim)
@@ -24,6 +25,7 @@ local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Arc = require(script.Parent.Arc)
 local VenueDress = require(script.Parent.VenueDress)
+local Detail = require(script.Parent.Detail) :: any
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
@@ -187,6 +189,8 @@ local function mainStreet(into: Model, len: number, origin: Vector3?)
 		part({ Name = "Paving", Size = Vector3.new(d.w * data.TILE - 0.1, 0.05, depth - 0.1) * S, CFrame = at * CFrame.new(0, 0.2, 0), Color = hex("#eadfc8"), Material = Enum.Material.Pavement }, slot)
 		local b = library("Buildings", sl.def)
 		if b then
+			-- (Real glass in its windows, lit at night, as the towns' own: server/TownView.)
+			Grand.glazeModel(b)
 			b:PivotTo(at)
 			b.Parent = slot
 		end
@@ -207,10 +211,12 @@ local function startLights(into: Model): (Model, { BasePart })
 	local bar = Instance.new("Model")
 	bar.Name = "StartLights"
 	bar.Parent = into
+	-- (A little lower on a phone, clear of the race's title.)
+	local hang = if Detail.phone() then 2.38 else 2.5
 	local at = function(x: number, y: number, z: number): CFrame
-		return CFrame.new(ORIGIN + Vector3.new(x, 2.5 + y, -0.85 + z) * S)
+		return CFrame.new(ORIGIN + Vector3.new(x, hang + y, -0.85 + z) * S)
 	end
-	part({ Name = "Hanger", Size = Vector3.new(0.05, 0.3, 0.05) * S, CFrame = at(0, 0.32, 0), Color = hex("#263238") }, bar)
+	part({ Name = "Hanger", Size = Vector3.new(0.05, 0.42, 0.05) * S, CFrame = at(0, 0.38, 0), Color = hex("#263238") }, bar)
 	part({ Name = "Box", Size = Vector3.new(1.25, 0.36, 0.14) * S, CFrame = at(0, 0, 0), Color = hex("#212121") }, bar)
 	local lamps = {}
 	for i = 0, 2 do
@@ -640,6 +646,10 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 
 	local dialRing = Ui.stroke(4, Color3.fromHex("#cfd8dc"))
 	local dial = Ui.new("Frame", { Name = "Tach", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(180, 180), BackgroundColor3 = Color3.fromHex("#1b1f24"), BackgroundTransparency = 0.15, Parent = bottom }, { Ui.round(), dialRing })
+	local phoneView = Detail.phone()
+	if phoneView then
+		Ui.new("UIScale", { Scale = 0.82, Parent = dial })
+	end
 	-- The arc: one smooth band (client/Arc; Kegan, 2026-12-13: the dots were "terrible"),
 	-- coloured for the shift band and the red line each time the band moves.
 	local arc = Arc.new({ parent = dial, center = UDim2.fromScale(0.5, 0.5), radius = 70, thickness = 13, from = -210, to = 30, step = 2 })
@@ -983,7 +993,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local want = Vector3.new(meX * 0.5, 22, mz - 42 - pace * 8)
 		chasePos = if chasePos then chasePos:Lerp(want, math.min(1, dt * 8)) else want
 		local pos = chasePos :: Vector3
-		local look = Vector3.new(meX * 0.3, 3, math.min(mz + 30 + (lead - mz) * 0.3, len + runOutLen + 40))
+		-- (A phone's dial is big against the screen: looking a little lower there lifts the car clear.)
+		local look = Vector3.new(meX * 0.3, if phoneView then 0.5 else 3, math.min(mz + 30 + (lead - mz) * 0.3, len + runOutLen + 40))
 		local fov = 55
 		-- The view picked by the 🎥 button (raceCam.ts dragViewCam).
 		if dragView ~= "chase" then
