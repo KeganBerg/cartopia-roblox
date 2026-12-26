@@ -1,5 +1,5 @@
 --!nocheck
--- Meridian City's everyday Side Quests (shared/CityQuests, Kegan's approved plan 2026-12-18):
+-- Velora City's everyday Side Quests (shared/CityQuests, Kegan's approved plan 2026-12-18):
 -- everyone stands on a sidewalk or a quay, clear of the street's furniture and the harbour's water,
 -- each stop is something to see, and the timed runs (fares, dumplings, crates) play through on the
 -- server's rules: in time it moves on, run out it doesn't, and going back to where the run starts
@@ -43,14 +43,14 @@ local function onQuay(u, v)
 end
 
 return function(test)
-	test("city quests: eight everyday quests in Meridian, givers on the sidewalk, at the usual pay", function()
+	test("city quests: eight everyday quests in Velora, givers on the sidewalk, at the usual pay", function()
 		for _, id in CITY do
 			local q = Quests.byId[id]
 			assert(q and not q.secret and q.giver and q.giver.city, `{id} missing`)
 			assert(q.pay == nil and q.prize == nil, `{id}: the usual pay only`)
 			assert(not string.find(q.giver.say .. q.giver.thanks .. q.finish, "·"), `{id}: a dot`)
 			for k, s in q.steps do
-				assert(Metro.inside(s.x, s.z), `{id} {k} outside Meridian`)
+				assert(Metro.inside(s.x, s.z), `{id} {k} outside Velora`)
 				assert(not Metro.inArena(s.x, s.z, 20), `{id} {k} in the Raceway's arena`)
 				-- (A cat's bough: the band starts over it, so the cat's only reached from up there.)
 				local lo = if id == "cats" then s.y + 0.5 else s.y

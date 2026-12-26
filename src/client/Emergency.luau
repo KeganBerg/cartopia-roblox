@@ -1,6 +1,6 @@
 --!strict
 -- The city's emergency calls, on this player's screen (Kegan, 2026-12-14): knock someone over in
--- Meridian City or Downtown Highvale (a walker, or a motorcyclist off their bike) and an ambulance
+-- Velora City or Downtown Highvale (a walker, or a motorcyclist off their bike) and an ambulance
 -- drives out from the hospital to them; ram a city car hard and the police and the fire engine
 -- come to the wreck. Crashes between players' own cars bring nobody: they're plain physics.
 --

@@ -2,10 +2,10 @@
 -- After Dark: the night street scene (Kegan's approved plan, 2026-12-24: "Build it as shown").
 --
 -- When night falls on the game's clock (shared/Game/clock: the city's night is 8 real minutes in
--- every 20), a secret street meet opens somewhere in or by Meridian, the same spot in every
+-- every 20), a secret street meet opens somewhere in or by Velora, the same spot in every
 -- server. The Night Owls run it: a crew who only come out after dark, with their leader Nova.
 -- It moves each night between three spots, so players have to find out where it is tonight:
---   roof   THE ROOFTOP  the top deck of a Meridian multi-storey car park (drive up the ramps)
+--   roof   THE ROOFTOP  the top deck of a Velora multi-storey car park (drive up the ramps)
 --   docks  THE DOCKS    the Seaport's container yard, under the harbour cranes
 --   diner  THE DINER    the roadside diner's car park off the highway (the plan's underpass: the
 --                       highway runs at ground level, so there's nothing to meet under; the
@@ -159,7 +159,7 @@ end
 
 -- The docks: the Seaport's south quay between the container stacks and the water, under the two
 -- ship-to-shore cranes (shared/Harbour). The way in off the street is along this apron from the
--- block's west side (under the PORT OF MERIDIAN sign), so the frame's +v runs east along it.
+-- block's west side (under the PORT OF VELORA sign), so the frame's +v runs east along it.
 AfterDark.DOCKS = { u = -8, v = -71 } -- the meet's middle in the harbour block's frame
 local function docksSpot(): Spot
 	local hu, hv = Metro.harbourBlock()

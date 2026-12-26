@@ -1,5 +1,5 @@
 --!nocheck
--- Emergencies in Meridian City (client/Emergency): a stand-in for the player's car runs into
+-- Emergencies in Velora City (client/Emergency): a stand-in for the player's car runs into
 -- someone on a street (hurt) or rams a city car (crash), and the run follows the call through:
 --   hurt:  the person's knocked flying (client/Ragdoll), the ambulance is sent from the hospital
 --          (or in from out of sight, on the way from there, when it's far), drives there with its

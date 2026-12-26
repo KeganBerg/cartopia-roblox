@@ -99,12 +99,6 @@ local function centreBottom(r: Instance): number
 				k:GetPropertyChangedSignal("Visible"):Connect(function()
 					RacewayHud.layout()
 				end)
-				local hand = k:FindFirstChild("GoalHand")
-				if hand then
-					hand:GetPropertyChangedSignal("Visible"):Connect(function()
-						RacewayHud.layout()
-					end)
-				end
 			end
 		end
 		for _, k in c:GetChildren() do
@@ -112,7 +106,7 @@ local function centreBottom(r: Instance): number
 		end
 		c.ChildAdded:Connect(watch)
 		-- (The whole column put away or back: a card laid out without it stayed up on its spot when
-		-- it came back, over the goal and its NEXT GOAL tag: 2026-12-26.)
+		-- it came back, over the goal: 2026-12-26.)
 		c:GetPropertyChangedSignal("Visible"):Connect(function()
 			RacewayHud.layout()
 		end)
@@ -130,7 +124,7 @@ local function centreBottom(r: Instance): number
 	if list then
 		pad = list.Padding.Offset
 	end
-	local h, n, hang = 0, 0, 0
+	local h, n = 0, 0
 	local last: GuiObject? = nil
 	for _, k in c:GetChildren() do
 		if k:IsA("GuiObject") and k.Visible then
@@ -138,11 +132,6 @@ local function centreBottom(r: Instance): number
 			n += 1
 			if not last or k.LayoutOrder >= last.LayoutOrder then
 				last = k
-			end
-			-- (A new town's NEXT GOAL tag bobs under the goal tracker: client/Guide.)
-			local hand = k:FindFirstChild("GoalHand")
-			if hand and hand:IsA("GuiObject") and hand.Visible then
-				hang = math.max(hang, hand.Position.Y.Offset + hand.Size.Y.Offset)
 			end
 		end
 	end
@@ -152,7 +141,7 @@ local function centreBottom(r: Instance): number
 		local _, b = Ui.edges(last)
 		under = b
 	end
-	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + math.max(hang, under), n == 0
+	return c.Position.Y.Offset + h + math.max(0, n - 1) * pad + under, n == 0
 end
 
 -- The HUD's corner blocks (level dial, counters, hub event pill, STORE; fuel and the top-right
@@ -389,7 +378,7 @@ function RacewayHud.layout()
 	end
 	for _, name in { "RaceHint", "DragwayHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
-		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way; so it does
+		-- (Down in the sewer under Velora, the Grand Prix banner keeps out of the way; so it does
 		-- when the stack above it leaves it no room over the drive buttons. The hub event pill in
 		-- the corner still shows the Grand Prix.)
 		local room = true
@@ -414,8 +403,8 @@ function RacewayHud.layout()
 	if flashHolder and flashHolder.Parent then
 		setTop(flashHolder, flashY)
 	end
-	-- (With no cards up, the toasts still start under the centre column and a new town's NEXT GOAL
-	-- tag: at a fixed 120 the first drive's "W A S D to drive" toast sat over that tag.)
+	-- (With no cards up, the toasts still start under the centre column: at a fixed 120 the first
+	-- drive's "W A S D to drive" toast could sit over it.)
 	-- (Toasts run up to their list's full width: under a corner block they'd reach, e.g. the
 	-- top-right keys when they've dropped under the goal tracker on a narrower screen.)
 	-- (StackBottom is where the toasts' list starts: a toast draws TOAST_RISE over its frame.)

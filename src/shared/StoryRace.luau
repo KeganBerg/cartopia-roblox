@@ -1,6 +1,6 @@
 --!strict
 -- The story's street races (shared/Story): a rival of the Chrome Kings waits by a start box on a
--- Meridian street; stop in the box beside their car and press RACE, and after a countdown you race
+-- Velora street; stop in the box beside their car and press RACE, and after a countdown you race
 -- them round the streets, lap after lap, back to the box (server/StoryRace keeps the clock,
 -- client/StoryRace draws their car, the rings and the result).
 --
@@ -159,7 +159,7 @@ end
 local U, V = Metro.U_LINES, Metro.V_LINES
 
 -- (World lines: { x, z, y }.)
--- From a Meridian street (V[2], by U[8]) to the city's gate on u = 0, out down the highway in the
+-- From a Velora street (V[2], by U[8]) to the city's gate on u = 0, out down the highway in the
 -- right-hand lane, to its Highvale end.
 local function highwayLine(): { { number } }
 	local out: { { number } } = {}
@@ -265,7 +265,7 @@ local SPECS: { () -> Race } = {
 			loop = { { U[9], V[7] }, { U[9], V[8] }, { U[10], V[8] }, { U[10], V[7] } },
 		})
 	end,
-	-- Chapter 5: King of Meridian. Rook, a Kings racer, on the Highvale highway: from a Meridian
+	-- Chapter 5: King of Velora. Rook, a Kings racer, on the Highvale highway: from a Velora
 	-- street out of the city's gate and down the highway to its Highvale end.
 	function(): Race
 		return build({

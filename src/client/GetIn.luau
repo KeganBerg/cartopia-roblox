@@ -489,7 +489,7 @@ local function spotsNear(root: BasePart): { CFrame }
 		end
 		local at = Vector3.new(p.X, y, p.Z)
 		local cf = CFrame.lookAt(at, at + Vector3.new(nose.X, 0, nose.Z)) * CFrame.Angles(0, math.pi, 0)
-		-- In Meridian City and the far land (built here on the client: the server has no ground or
+		-- In Velora City and the far land (built here on the client: the server has no ground or
 		-- props there to check), the room for the car is checked here: nothing solid (a lamp, a
 		-- tree, a wall, a parked car) in the box it would fill from just over the ground.
 		if Metro.inside(at.X, at.Z) or math.max(math.abs(at.X), math.abs(at.Z)) > Landscape.REACH then
@@ -1246,7 +1246,7 @@ local function makeButtons()
 			-- A phone in a car: up in the top-right corner (Kegan, 2026-12-21), out of the right
 			-- thumb's way. This screen sits under Roblox's top bar, so lift it by the bar's height
 			-- to the same top line as the HUD's corner pieces; the phone drive HUD keeps that
-			-- corner empty (client/Hud DRIVE_HIDE) and the Meridian minimap starts lower down.
+			-- corner empty (client/Hud DRIVE_HIDE) and the Velora minimap starts lower down.
 			local ok, inset = pcall(function()
 				return GuiService:GetGuiInset()
 			end)
@@ -1390,7 +1390,7 @@ function GetIn.start()
 				lines = {
 					{ if touch then "🕹️ Stick to drive, BOOST for speed" elseif pad then "🎮 Left stick to drive" else "🚗 W A S D to drive   hold SHIFT to boost", 4 },
 					{ drift, 3.5 },
-					{ "🪧 Follow the road signs to the Hub and Meridian City", 4 },
+					{ "🪧 Follow the road signs to the Hub and Velora City", 4 },
 					-- (On a phone the Warp key steps aside while you drive: Hud DRIVE_HIDE.)
 					{ if touch then "🌀 Hop out and tap Warp to jump to the Hub or the Raceway" elseif pad then "🌀 Warp jumps you to the Hub or the Raceway" else "🌀 Click Warp to jump to the Hub or the Raceway", 3.5 },
 				}

@@ -82,7 +82,7 @@ return function(test)
 		-- (In front of the post office's door, facing out to the avenue, its kerb a few studs into the street.)
 		local fx, fz = require("../src/shared/Metro").toWorld(po.u + po.front, po.v)
 		assert(math.sqrt((m.x - fx) ^ 2 + (m.z - fz) ^ 2) < 8, "out of the post office's door")
-		assert(CityStreets.at(m.cx, m.cz, 0), "Meridian's kerb spot is on the street")
+		assert(CityStreets.at(m.cx, m.cz, 0), "Velora's kerb spot is on the street")
 		-- (The kerb spot's in front of the sign post, where the prompt is.)
 		local ox, oz = math.sin(m.yaw), math.cos(m.yaw)
 		local px, pz = m.x + oz * m.layout.post + ox * Jobs.POST_V, m.z - ox * m.layout.post + oz * Jobs.POST_V
@@ -113,7 +113,7 @@ return function(test)
 		for _, f in farms do
 			assert(Jobs.cityAt(f.cx, f.cz) == "farm", `{f.key} on the farm roads`)
 			assert(Jobs.stop(f.key) == f, "found by key")
-			-- From Highvale's depot and from Meridian's, out to the farm.
+			-- From Highvale's depot and from Velora's, out to the farm.
 			for _, d in Courier.depots() do
 				local w = Jobs.way(d.cx, d.cz, f)
 				assert(#w > 10, `way {d.id} -> {f.key}: {#w}`)
@@ -176,7 +176,7 @@ return function(test)
 		for _, k in { "meridian:parcel", "meridian:food", "meridian:fragile", "meridian:express", "meridian:freight", "highvale:parcel", "highvale:food", "highvale:farm" } do
 			assert(seen[k], `never made {k}`)
 		end
-		assert(not seen["highvale:freight"] and not seen["meridian:farm"], "freight is Meridian's, farm runs Highvale's")
+		assert(not seen["highvale:freight"] and not seen["meridian:farm"], "freight is Velora's, farm runs Highvale's")
 	end)
 
 	-- server/Jobs, driven like a player with a fake clock.

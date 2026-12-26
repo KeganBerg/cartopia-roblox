@@ -84,7 +84,7 @@ return function(test)
 
 	test("questprops: nothing out in the fields is in the rim's rock", function()
 		for _, g in groups do
-			-- (Meridian City's are on its streets: tests/cityquests.)
+			-- (Velora City's are on its streets: tests/cityquests.)
 			-- (The Sundown Badlands' are past the rim: tests/desertquests. So are Snowcrest Peaks': tests/snowquests.)
 			local quest = SideQuests.byId[g.quest]
 			if Metro.inside(g.x, g.z) or (quest and quest.giver and (quest.giver.desert or quest.giver.snow)) then

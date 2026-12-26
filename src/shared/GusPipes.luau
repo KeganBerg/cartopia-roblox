@@ -1,5 +1,5 @@
 --!strict
--- The Keeper's Pipes: a secret inside the secret sewer under Meridian (shared/Sewer). Kegan,
+-- The Keeper's Pipes: a secret inside the secret sewer under Velora (shared/Sewer). Kegan,
 -- 2026-12-21: "a new pipe system found in the sewers that leads to Gus's quarters", its vent on a
 -- wall far from the other secret entrances.
 --
@@ -712,7 +712,7 @@ local function pumpRoom(out: { Piece }, put: any, r: Room)
 	-- (The axle runs back into the cylinder's side.)
 	put({ n = "Axle", s = "Cylinder", w = 2.2, h = 0.45, d = 0.45, ry = HALF_PI, c = "#6b6f72", m = "Metal" }, fa, fy, fl - 1.05)
 	-- (Its plate on the bed's front.)
-	plate(put, pa, 0.6, pl + 2.26, 1, "MERIDIAN WATER WORKS 1911", 5.8)
+	plate(put, pa, 0.6, pl + 2.26, 1, "VELORA WATER WORKS 1911", 5.8)
 	-- The header main along the ceiling, drops down toward the side ways, a run to the north.
 	put({ n = "Header", s = "Cylinder", w = r.w - 1.6, h = 2.2, d = 2.2, c = RUST, m = "CorrodedMetal" }, 0, 12.6, 4.5)
 	for _, e in { -1, 1 } do
@@ -1041,7 +1041,7 @@ local function home(out: { Piece }, put: any, r: Room)
 	north({ n = "CorkFrame", s = "Block", w = 6.9, h = 0.25, d = 0.26, c = "#5a3a22", m = "Wood" }, ma, 9.25, 0.13)
 	north({ n = "CorkFrame", s = "Block", w = 6.9, h = 0.25, d = 0.26, c = "#5a3a22", m = "Wood" }, ma, 3.55, 0.13)
 	north({ n = "MapSheet", s = "Block", w = 5.4, h = 5.0, d = 0.04, c = "#e6d8b4", m = "Fabric" }, ma, 6.25, 0.22)
-	north({ n = "MapTitle", s = "Block", w = 4.6, h = 0.5, d = 0.02, c = "#000000", t = 1, text = "UNDER MERIDIAN. MINE.", textFace = "Back", tc = "#3a2c1c", font = "hand" }, ma, 8.4, 0.25)
+	north({ n = "MapTitle", s = "Block", w = 4.6, h = 0.5, d = 0.02, c = "#000000", t = 1, text = "UNDER VELORA. MINE.", textFace = "Back", tc = "#3a2c1c", font = "hand" }, ma, 8.4, 0.25)
 	mazeInk(north, ma, 5.95, 0.25, 0.4)
 	for _, c in { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } } do
 		north({ n = "Pin", s = "Ball", w = 0.2, h = 0.2, d = 0.2, c = "#c0392b", m = "SmoothPlastic" }, ma + c[1] * 2.5, 6.25 + c[2] * 2.3, 0.3)
@@ -1128,7 +1128,7 @@ local function home(out: { Piece }, put: any, r: Room)
 	east({ n = "SawHandle", s = "Block", w = 0.5, h = 0.6, d = 0.1, c = "#6a4a2e", m = "Wood" }, wb + 3.1, 6.9, 0.18)
 	east({ n = "Hose", s = "Cylinder", w = 0.3, h = 1.6, d = 1.6, ry = HALF_PI, c = "#2b5a2b", m = "Rubber" }, wb + 2.0, 5.2, 0.3)
 	wallLamp(east, wb, 9.6, false)
-	east({ n = "Poster", s = "Block", w = 3.2, h = 4.2, d = 0.05, c = "#efe6cf", m = "SmoothPlastic", text = "MERIDIAN WATER WORKS. SAFETY FIRST! WEAR YOUR HAT.", textFace = "Back", tc = "#1f3a5a" }, 3.4, 6.2, 0.03)
+	east({ n = "Poster", s = "Block", w = 3.2, h = 4.2, d = 0.05, c = "#efe6cf", m = "SmoothPlastic", text = "VELORA WATER WORKS. SAFETY FIRST! WEAR YOUR HAT.", textFace = "Back", tc = "#1f3a5a" }, 3.4, 6.2, 0.03)
 	-- Drums and a stack of tyres in the bay's south-east corner.
 	local da, dl = hw - 2.2, -hd + 2.2
 	for k, q in { { p = 0, r = 0, c = "#b3261e" }, { p = -2.2, r = 0.2, c = "#2e6aa8" } } do

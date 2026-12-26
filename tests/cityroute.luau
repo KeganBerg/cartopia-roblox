@@ -1,5 +1,5 @@
 --!nocheck
--- GPS round Meridian City (shared/CityRoute, client/CityGps, the full map's places).
+-- GPS round Velora City (shared/CityRoute, client/CityGps, the full map's places).
 return function(test)
 	local CityRoute = require("../src/shared/CityRoute")
 	local Metro = require("../src/shared/Metro")

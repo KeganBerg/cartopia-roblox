@@ -1,6 +1,6 @@
 --!strict
--- What the world's newer places sound like: Meridian City and Downtown Highvale, the Cartopia
--- Raceway, the farmland, and places under or inside the world (the sewers under Meridian, the ice
+-- What the world's newer places sound like: Velora City and Downtown Highvale, the Cartopia
+-- Raceway, the farmland, and places under or inside the world (the sewers under Velora, the ice
 -- cave). Real recordings from Roblox's own licensed sound library (Pro Sound Effects, free to use
 -- in any experience, played by asset id, so nothing to upload), as the town's birds are
 -- (shared/BirdSongs). client/PlaceSounds plays them.
@@ -96,7 +96,7 @@ PlaceSounds.BEDS = {
 			{ id = 9112778045, rms = -46.7, name = "Farmland Presence 3" },
 		},
 	},
-	-- Under Meridian: water running in the channels, the tunnels' hollow air.
+	-- Under Velora: water running in the channels, the tunnels' hollow air.
 	sewer = {
 		target = -34,
 		clips = {
@@ -329,7 +329,7 @@ function PlaceSounds.cityAt(x: number, z: number): number
 end
 
 -- Full by the lap (stands and all), gone well before Raceway.nearest stops answering. (x, z) in
--- the world; the lap is in the raceway's own track space (shared/Raceway, in downtown Meridian).
+-- the world; the lap is in the raceway's own track space (shared/Raceway, in downtown Velora).
 PlaceSounds.RACE_FULL = 110
 PlaceSounds.RACE_NONE = 250
 function PlaceSounds.raceAt(x: number, z: number): number

@@ -5,7 +5,7 @@ import { glassRing, plane, type ExoticFit, type ExoticHelpers } from '../exoticC
 import { body, brakes, cabin, canopy, rr, wells } from './kit'
 import { SIDES, box, bumper, grille, lamp, plate, rbox } from '../serviceCars/svckit'
 
-// Meridian Cab: the taxi shifts' rank 10 prize (Roblox only), the city's flagship cab. A long,
+// Velora Cab: the taxi shifts' rank 10 prize (Roblox only), the city's flagship cab. A long,
 // stately four-door saloon in taxi yellow: an upright chrome grille between round twin lamps, a
 // chrome belt line, a black-and-white checker band down each side, a lit TAXI sign on the roof
 // with a checker strip and amber ends, a roof fare light, black skirts, a chrome boot trim and
@@ -54,7 +54,7 @@ export function meridiancabGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // The TAXI sign: a lit box on two black feet, a checker strip along its foot, amber ends.
   const sy = roofY + 0.05
-  for (const dz of [-0.06, 0.06]) k.add('black', rbox(0.04, 0.03, 0.025, 0.008), [0, roofY + 0.012, -0.08 + dz])
+  for (const dx of [-0.1, 0.1]) k.add('black', rbox(0.03, 0.03, 0.07, 0.008), [dx, roofY + 0.012, -0.08])
   k.add('lamp', rbox(0.3, 0.075, 0.1, 0.02), [0, sy, -0.08])
   for (const dz of [-1, 1]) for (let i = 0; i < 12; i++) {
     k.add(i % 2 === 0 ? 'black' : 'cream', box(0.025, 0.016, 0.004), [-0.1375 + i * 0.025, sy - 0.026, -0.08 + dz * 0.051])
@@ -62,9 +62,9 @@ export function meridiancabGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   for (const dz of [-1, 1]) {
     // "TAXI" in black bars on the sign's faces.
     const lz = -0.08 + dz * 0.052
-    const y0 = sy + 0.003
+    const y0 = sy + 0.009
     // (Read from outside on both faces: the back face's letters run the other way.)
-    const bar = (x: number, y: number, w: number, hh: number, rz = 0) => k.add('black', box(w, hh, 0.004), [x * dz, y, lz], [0, 0, rz * dz])
+    const bar = (x: number, y: number, w: number, hh: number, rz = 0) => k.add('black', box(w, hh, 0.004), [(x + 0.01) * dz, y, lz], [0, 0, rz * dz])
     bar(-0.09, y0 + 0.017, 0.04, 0.011); bar(-0.09, y0 - 0.002, 0.011, 0.038)
     bar(-0.044, y0, 0.011, 0.042, -0.32); bar(-0.026, y0, 0.011, 0.042, 0.32); bar(-0.035, y0 - 0.004, 0.022, 0.007)
     bar(0.03, y0, 0.011, 0.044, 0.6); bar(0.03, y0, 0.011, 0.044, -0.6)

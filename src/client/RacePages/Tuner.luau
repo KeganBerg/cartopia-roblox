@@ -213,7 +213,8 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 		Ui.stroke(3, Ui.LINE),
 	})
 	Ui.text({ Text = t.icon, TextSize = 28, Size = UDim2.fromScale(1, 1), Parent = twist })
-	Ui.text({ Text = t.twist, Body = true, TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -90, 0, 36), Parent = banner })
+	local said = Ui.translate(t.twist)
+	Ui.text({ Text = string.upper(string.sub(said, 1, 1)) .. string.sub(said, 2), Body = true, TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -90, 0, 36), Parent = banner })
 	Ui.text({ Text = string.upper(`{v.icon} {v.name}{if t.night then "   🌙" else ""}   {distance.DIST[t.dist].label}`), Body = true, Weight = "heavy", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -74), Size = UDim2.new(1, -28, 0, 16), Parent = banner })
 	Ui.text({ Text = t.name, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -42), Size = UDim2.new(1, -28, 0, 32), Stroke = 1, Shadow = 2, Parent = banner })
 	local chips = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 24), BackgroundTransparency = 1, Parent = banner }, {

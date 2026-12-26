@@ -84,8 +84,8 @@ Places.FRAMES = { lodge = LODGE, steamvale = STEAM, glassmere = WARM, hut = HUT,
 
 -- (As shared/SnowTown's shops: the frame each stands in, then its look.)
 type Building = { at: Frame, seed: number, shop: any }
-local function shop(key: string, w: number, kind: string, name: string, sub: string, storeys: number, look: { string }, bare: { [number]: string }?): any
-	return { key = key, a = 0, b = 0, ia = 0, ib = 1, w = w, kind = kind, name = name, sub = sub, storeys = storeys, wall = look[1], timber = look[2], trim = look[3], shutter = look[4], roof = look[5], sign = look[6], tc = look[7], bare = bare }
+local function shop(key: string, w: number, kind: string, name: string, sub: string, storeys: number, look: { string }, bare: { [number]: string }?, back: string?): any
+	return { key = key, a = 0, b = 0, ia = 0, ib = 1, w = w, kind = kind, name = name, sub = sub, storeys = storeys, wall = look[1], timber = look[2], trim = look[3], shutter = look[4], roof = look[5], sign = look[6], tc = look[7], bare = bare, back = back, porch = key == "lobby" }
 end
 local LODGE_LOOK = { "#ece2cf", "#5f3f28", "#f3ead8", "#23402f", "#3f4a45", "#23402f", "#ffe7a6" }
 Places.shop = shop
@@ -94,8 +94,8 @@ Places.BUILDINGS = {
 	dining = { at = inside(LODGE, 58, 5, 0), seed = 3, shop = shop("dining", 48, "lodgedine", "THE DINING ROOM", "DINNER AT SEVEN", 1, LODGE_LOOK, { [-1] = "all", [1] = "windows" }) },
 	library = { at = inside(LODGE, -58, 5, 0), seed = 4, shop = shop("library", 48, "lodgelibrary", "THE LIBRARY", "PLEASE WHISPER", 1, LODGE_LOOK, { [-1] = "all", [1] = "all" }) },
 	bathhouse = { at = STEAM, seed = 5, shop = shop("bathhouse", 46, "bathhouse", "STEAMVALE SPRINGS", "BATHHOUSE", 1, { "#e6f0ef", "#6f4a30", "#f4f8f7", "#1f6f78", "#3f5558", "#1f5a62", "#ffffff" }) },
-	warmhut = { at = WARM, seed = 6, shop = shop("warmhut", 36, "warmhut", "GLASSMERE HUT", "SOUP AND STUDS", 0, { "#dfe7ec", "#5d4430", "#f2f5f7", "#1f4e79", "#46505a", "#1f3b5a", "#ffe9b0" }) },
-	rescue = { at = HUT, seed = 7, shop = shop("rescue", 38, "rescuehut", "RESCUE HUT 7", "SKI PATROL", 0, { "#b3392f", "#7a2a22", "#fbf5ea", "#ffffff", "#4a3a36", "#1b6e43", "#ffffff" }) },
+	warmhut = { at = WARM, seed = 6, shop = shop("warmhut", 36, "warmhut", "GLASSMERE HUT", "SOUP", 0, { "#dfe7ec", "#5d4430", "#f2f5f7", "#1f4e79", "#46505a", "#1f3b5a", "#ffe9b0" }) },
+	rescue = { at = HUT, seed = 7, shop = shop("rescue", 38, "rescuehut", "RESCUE HUT 7", "PATROL", 0, { "#b3392f", "#7a2a22", "#fbf5ea", "#ffffff", "#4a3a36", "#1b6e43", "#ffffff" }, { [-1] = "windows", [1] = "windows" }) },
 } :: { [string]: Building }
 
 -- client/Interiors' units.
@@ -218,15 +218,21 @@ local function eastWing(): { Piece }
 	for _, p in all do
 		-- (No lights, no greenery, nothing welcoming; the glass behind its boards black.)
 		local n = p.n
-		if string.find(n, "^Lantern") or string.find(n, "^Box") or n == "DoorMat" or n == "WindowBox" then
+		if string.find(n, "^Lantern") or string.find(n, "^Box") or string.find(n, "^BackLog") or n == "DoorMat" or n == "WindowBox" then
 			continue
 		end
 		p.lamp = nil
-		if n == "ShopGlass" or n == "Fanlight" or n == "UpperGlass" or n == "SideGlass" or n == "DormerGlass" then
+		if n == "ShopGlass" or n == "Fanlight" or n == "UpperGlass" or n == "SideGlass" or n == "DormerGlass" or n == "BackGlass" or n == "BackDoorPane" then
 			p.c, p.t, p.m = "#1a2024", nil, "SmoothPlastic"
 			p.solid = n == "ShopGlass"
 		end
 		table.insert(out, p)
+		if n == "BackGlass" then
+			seed += 1
+			for k = 0, 1 do
+				box(out, "NailedBoard", "Block", p.u, p.y + (k - 0.5) * p.h * 0.5, p.v + 0.24 + k * 0.03, p.w + 1.6, 1.05, 0.2, if k == 0 then "#7d6a55" else "#8b7760", "WoodPlanks", { lod = "near", rz = (hash(seed, k) - 0.5) * 0.3 })
+			end
+		end
 		-- (Boards across each window: two level, one slung crooked over them.)
 		if n == "ShopGlass" or n == "UpperGlass" or n == "DormerGlass" then
 			seed += 1
@@ -709,8 +715,8 @@ local function springSign(): { Piece }
 	for _, e in { -5.2, 5.2 } do
 		post(out, "SpringPost", e, -0.6, 0, 9, 0.8, "#6b4428", "Wood", { lod = "both", solid = true })
 	end
-	box(out, "SpringSign", "Block", 0, 6.4, 0, 11, 3.2, 0.4, "#1f5a62", "Wood", { lod = "near", text = "STEAMVALE HOT SPRINGS", tc = "#ffffff", font = "LuckiestGuy", both = true })
-	box(out, "SpringRules", "Block", 0, 3.4, 0, 8.6, 1.7, 0.35, "#6b4428", "Wood", { lod = "near", text = "HOP IN AND WARM UP", tc = "#fff4e0", font = "LuckiestGuy", both = true })
+	box(out, "SpringSign", "Block", 0, 6.4, 0, 11, 2.7, 0.4, "#1f5a62", "Wood", { lod = "near", text = "STEAMVALE", tc = "#ffffff", font = "LuckiestGuy", both = true })
+	box(out, "SpringRules", "Block", 0, 3.4, 0, 8.6, 1.7, 0.35, "#6b4428", "Wood", { lod = "near", text = "HOT SPRINGS", tc = "#fff4e0", font = "LuckiestGuy", both = true })
 	box(out, "SpringSignSnow", "Block", 0, 8.3, 0, 12, 0.4, 0.9, SNOW, "Snow", { lod = "near" })
 	return out
 end
@@ -910,6 +916,34 @@ local function depot(): { Piece }
 	end
 	-- (The walls cast shadows: the low sun shone straight through them onto the workshop floor.)
 	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
+	-- Its back, which the slopes look down on: posts, a row of high windows, a door under a lamp, tyres.
+	local bf = D + 0.4
+	box(out, "DepotPlinth", "Block", 0, 1.2, bf + 0.1, W + 1.4, 2.4, 0.8, STONE, "Cobblestone", { lod = "near" })
+	for k = 0, 6 do
+		box(out, "DepotBackPost", "Block", -W / 2 + 0.6 + k * (W - 1.2) / 6, H / 2 + 1, bf + 0.15, 1, H - 2.6, 0.5, TIM, "Wood", { lod = "near" })
+	end
+	for k = 0, 5 do
+		local a = -W / 2 + 0.6 + (k + 0.5) * (W - 1.2) / 6
+		box(out, "DepotWinFrame", "Block", a, 10.6, bf + 0.05, 7.6, 4.2, 0.14, TRIM, "Wood", { lod = "near" })
+		box(out, "DepotWindow", "Block", a, 10.6, bf + 0.12, 6.8, 3.4, 0.14, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+		for _, e in { -1.15, 1.15 } do
+			box(out, "DepotWinBar", "Block", a + e, 10.6, bf + 0.2, 0.25, 3.4, 0.1, TRIM, "Wood", { lod = "fine" })
+		end
+		box(out, "DepotSillSnow", "Block", a, 8.4, bf + 0.35, 7.8, 0.25, 0.6, SNOW, "Snow", { lod = "fine" })
+	end
+	do
+		local a = -W / 2 + 0.6 + (W - 1.2) / 4
+		box(out, "DepotDoor", "Block", a, 4, bf + 0.6, 4.4, 7.4, 0.3, ORANGE, "WoodPlanks", { lod = "near" })
+		box(out, "DepotDoorHead", "Block", a, 7.85, bf + 0.6, 5.6, 0.5, 0.6, TRIM, "Wood", { lod = "near" })
+		for _, e in { -2.5, 2.5 } do
+			box(out, "DepotDoorPost", "Block", a + e, 3.8, bf + 0.6, 0.6, 7.6, 0.6, TRIM, "Wood", { lod = "near" })
+		end
+		box(out, "DepotDoorPull", "Ball", a + 1.6, 4, bf + 0.85, 0.4, 0.4, 0.4, BRASS, "Metal", { lod = "fine" })
+		box(out, "DepotStep", "Block", a, -0.1, bf + 1.9, 6.4, 0.4, 3, "#a3a5aa", "Slate", { lod = "near", solid = true })
+		for k = 0, 2 do
+			box(out, "DepotDrift", "Ball", 4 + k * 15, -0.2, bf + 0.9, 9 + 3 * hash(k, 63), 2.2 + hash(k, 64), 3.6, SNOW, "Snow", { lod = "near" })
+		end
+	end
 	for _, e in { -1, 1 } do
 		box(out, "DepotSide", "Block", e * W / 2, H / 2, D / 2, 0.8, H, D, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
 		box(out, "DepotPlinth", "Block", e * (W / 2 + 0.2), 1.2, D / 2, 1, 2.4, D + 0.6, STONE, "Cobblestone", { lod = "near" })
@@ -1018,6 +1052,17 @@ local function oldStation(): { Piece }
 	box(out, "OldPlinth", "Block", 0, -1.6, D / 2 - 2, W + 2, 2, D + 2, STONE, "Cobblestone", { lod = "both", solid = true })
 	-- The back wall whole, the left one half down, the right one ragged at the top.
 	box(out, "OldBack", "Block", 0, H / 2, D - 2, W, H, 0.8, GREY_WOOD, "WoodPlanks", { lod = "both", solid = true })
+	for k = 0, 9 do
+		-- (Its boards from behind: some warped off the wall, one hanging by a nail, under two rails.)
+		local bh = H * (0.9 + 0.1 * hash(k, 21))
+		box(out, "OldBackBoard", "Block", -W / 2 + 2 + k * 4, bh / 2, D - 1.52, 3.7, bh, 0.2 + 0.24 * hash(k, 22), if k % 3 == 0 then "#6e665b" elseif k % 3 == 1 then "#857b6e" else "#756c60", "WoodPlanks", { lod = "near", rz = if k == 6 then 0.05 else nil })
+	end
+	for _, y in { 4.6, 13 } do
+		box(out, "OldBackRail", "Block", 0, y, D - 1.05, W + 0.6, 0.9, 0.4, "#5c5349", "Wood", { lod = "near" })
+	end
+	for k = 0, 3 do
+		box(out, "OldBackDrift", "Ball", -15 + k * 10, -0.2, D - 0.6, 10 + 4 * hash(k, 23), 3 + 1.6 * hash(k, 24), 4.6, SNOW, "Snow", { lod = "near" })
+	end
 	for k = 0, 5 do
 		local z = -1 + k * D / 6.2
 		local hl = H * ({ 0.22, 0.3, 0.55, 0.75, 0.95, 1 })[k + 1]

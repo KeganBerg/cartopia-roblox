@@ -34,6 +34,7 @@ do
 	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
 	CustomCars.install(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
 	task.spawn(CustomCars.watch)
+	task.spawn((require(script.BuildWall) :: any).start)
 end
 step("CustomCars")
 
@@ -96,13 +97,13 @@ step("RacewayHud")
 -- Racing licence tests at the raceway: the test card, track marks and result (client/LicenceRun).
 require(script.LicenceRun).start()
 step("LicenceRun")
--- Meridian Arena downtown and the Town League's game of the day in it (client/Arena,
+-- Velora Arena downtown and the Town League's game of the day in it (client/Arena,
 -- client/ArenaGame: the players, the ball, the jumbotron, the score card).
 require(script.Arena).start()
 step("Arena")
 require(script.ArenaGame).start()
 step("ArenaGame")
--- The big title as you arrive somewhere new: Meridian City, Downtown Highvale, the Raceway (client/PlaceBanner).
+-- The big title as you arrive somewhere new: Velora City, Downtown Highvale, the Raceway (client/PlaceBanner).
 require(script.PlaceBanner).start()
 step("PlaceBanner")
 -- The Financial District's stock tickers run along their canopies (client/Tickers).
@@ -120,13 +121,13 @@ step("PaintFlake")
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 step("SideQuests")
--- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
+-- The secret sewer maze under Velora's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).
 require(script.Sewer).start()
 step("Sewer")
 -- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
 require(script.IceCave).start()
 step("IceCave")
--- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
+-- The Old Velora Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
 require(script.OldRoad).start()
 step("OldRoad")
 -- Hollow Pines Funland, the abandoned fairground in the southern pines: built only near it (client/ThemePark).
@@ -153,11 +154,11 @@ step("Depths")
 -- (client/Skyframe, shared/Skyframe).
 require(script.Skyframe).start()
 step("Skyframe")
--- The Meridian Museum in the old town and its secret, the Midnight Museum heist (client/Museum,
+-- The Velora Museum in the old town and its secret, the Midnight Museum heist (client/Museum,
 -- shared/Museum).
 require(script.Museum).start()
 step("Museum")
--- The Meridian Reserve bank and The Hideout garage behind it, where heists are planned (client/Reserve,
+-- The Velora Reserve bank and The Hideout garage behind it, where heists are planned (client/Reserve,
 -- shared/Reserve; the heists themselves: client/Heist, Popups/Heist, server/Heists).
 require(script.Reserve).start()
 step("Reserve")
@@ -205,7 +206,7 @@ require(script.StormWreck).start()
 step("StormWreck")
 require(script.StormChase).start()
 step("StormChase")
--- Mango Key, the tropical island out past Meridian: the Sunbird ferry from the Seaport and back,
+-- Mango Key, the tropical island out past Velora: the Sunbird ferry from the Seaport and back,
 -- the moored ship at Port Sol, and the island's always-summer look while you're there (client/Island).
 require(script.Island).start()
 step("Island")
@@ -372,7 +373,7 @@ local LATE = {
 	"HubTrees", -- the Hub square's and Motor Row's trees
 	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
 	"Fireworks", -- New Year's Eve over the Hub
-	"Metro", -- Meridian City's ground and highway
+	"Metro", -- Velora City's ground and highway
 	"Raceway", -- the Cartopia Raceway in its arena downtown, drawn by distance
 	"Interiors", -- the insides of the city's shops
 	"InsidePeople", -- the people in them and on the towers' floors
@@ -390,7 +391,7 @@ local LATE = {
 	"HomeStreetView", -- the lived-in flats over shops
 	"SkyRun", -- the Rooftop Run and the Sky Climb over it
 	"Bunker", -- Bunker 9: the radio masts and Gull Island
-	"Story", -- "Meridian Nights": its cast, the GPS to each mission, the Kings on your tail
+	"Story", -- "Velora Nights": its cast, the GPS to each mission, the Kings on your tail
 	"StoryRace", -- and its street races
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter

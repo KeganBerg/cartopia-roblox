@@ -1,7 +1,7 @@
 --!strict
 -- The Founder's Key, the City Key secret's long chain (Kegan's approved plan, 2026-12-18): the
 -- scratched HIGHVALE sign, the chalk arrow and the brass key under the square's bench (as before),
--- then seven clues across Highvale and Meridian City, four of them hiding a number (the weather
+-- then seven clues across Highvale and Velora City, four of them hiding a number (the weather
 -- vane, the bus stop's map, the jeweller's board and the stone pigeon), and the founder's vault
 -- under Highvale Square's fountain, whose four dials take those numbers. Plain arithmetic, so the
 -- tests, the server (server/CityKey checks the dials) and the client (client/Popups/CityKey draws
@@ -88,7 +88,7 @@ function CityKey.spots(): { [string]: Spot }
 	end
 	local ox, oz = math.sin(books.yaw), math.cos(books.yaw)
 	out.books = { x = books.x + ox * 5 - oz * 7, y = books.y, z = books.z + oz * 5 + ox * 7, yaw = books.yaw, name = books.name }
-	-- Meridian City's bus stop nearest Highvale, and the street corner just along from it.
+	-- Velora City's bus stop nearest Highvale, and the street corner just along from it.
 	local stop: any, best = nil, math.huge
 	for _, s in Metro.shelters() do
 		local d = (s.x - mx) ^ 2 + (s.z - mz) ^ 2
@@ -119,7 +119,7 @@ function CityKey.spots(): { [string]: Spot }
 			end
 		end
 	end
-	-- (Meridian's shop yaw faces into the shop: its doormat is at -(sin, cos), so the board stands
+	-- (Velora's shop yaw faces into the shop: its doormat is at -(sin, cos), so the board stands
 	-- out on the sidewalk that way, beside the door.)
 	local jx, jz = math.sin(jw.yaw), math.cos(jw.yaw)
 	out.jeweller = { x = jw.x - jx * 6 + jz * 6, y = jw.y, z = jw.z - jz * 6 - jx * 6, yaw = jw.yaw, name = jw.name }

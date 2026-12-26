@@ -1,5 +1,5 @@
 --!strict
--- The Skyframe: a half-built skyscraper in Meridian, the secret climb (Kegan, 2026-12-18: "secrets
+-- The Skyframe: a half-built skyscraper in Velora, the secret climb (Kegan, 2026-12-18: "secrets
 -- and exploration is the focus"). Building work stopped one day and never started again: the
 -- hoarding round the block is still up, the hoist still on its mast, the tower crane still parked
 -- over the steel with its cab light on, 600 studs up.
@@ -593,7 +593,7 @@ local function yard(out: { Piece }, far: { Piece })
 					put(out, "Hoarding", "Block", at, G + H / 2, mid, 0.5, H, e - s, NAVY, "WoodPlanks", { solid = true })
 				end
 				-- The printed band (the finished tower's name and a skyline), on the street side.
-				local band = if n % 2 == 0 then "MERIDIAN SKYFRAME" else "60 FLOORS OF SKY"
+				local band = if n % 2 == 0 then "VELORA SKYFRAME" else "60 FLOORS OF SKY"
 				local face = if alongA then (if side > 0 then "Back" else "Front") else (if side > 0 then "Right" else "Left")
 				if alongA then
 					put(out, "HoardBand", "Block", mid, G + H - 1.4, at + side * 0.3, e - s, 2.4, 0.1, YELLOW, "SmoothPlastic", { text = band, textFace = face, tc = NAVY_DARK })
@@ -858,7 +858,7 @@ local function yardProps(out: { Piece })
 		box(out, "Barrier", -16, -12, G, G + 2.8, l - 3, l + 3, if i % 2 == 0 then RED else WHITE, "Plastic", { solid = true })
 	end
 	-- The site board by the gate (inside, facing in): who was building it.
-	put(out, "SiteBoard", "Block", -30, G + 6.5, 150, 14, 7, 0.3, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME\nA 60 STOREY TOWER\nTOPPING OUT: SOON", textFace = "Front", solid = true })
+	put(out, "SiteBoard", "Block", -30, G + 6.5, 150, 14, 7, 0.3, NAVY, "SmoothPlastic", { text = "VELORA SKYFRAME\nA 60 STOREY TOWER\nTOPPING OUT: SOON", textFace = "Front", solid = true })
 	put(out, "SiteBoardPost", "Block", -36, G + 2.5, 150.4, 0.5, 5, 0.5, GALV, "Metal")
 	put(out, "SiteBoardPost", "Block", -24, G + 2.5, 150.4, 0.5, 5, 0.5, GALV, "Metal")
 end
@@ -1936,8 +1936,8 @@ local function build(): ({ Piece }, { Piece })
 			rod(out, "JibStepRail", ma - 10, SLEW_Y + 3.4, ml + sd * 2.5, ma - 17, jy0 + 4, ml + sd * 2.5, 0.2, YELLOW, "Metal", nil, true)
 		end
 		-- (The name boards hung on the bottom chords' outer faces, standing on nothing else.)
-		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml + 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Back", tc = YELLOW })
-		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml - 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "MERIDIAN SKYFRAME", textFace = "Front", tc = YELLOW })
+		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml + 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "VELORA SKYFRAME", textFace = "Back", tc = YELLOW })
+		put(out, "JibName", "Block", (tipA + ma) / 2 + 30, jy0 + 2.6, ml - 3.45, 40, 4.4, 0.1, NAVY, "SmoothPlastic", { text = "VELORA SKYFRAME", textFace = "Front", tc = YELLOW })
 		put(out, "TipLamp", "Ball", tipA, jy1 + 0.8, ml, 1, 1, 1, "#ff2a1a", "Neon", { tag = "beacon", light = { colour = "#ff3020", range = 16, brightness = 0.8 } })
 		put(far, "TipLamp", "Ball", tipA, jy1 + 0.8, ml, 1.4, 1.4, 1.4, "#ff2a1a", "Neon", { tag = "beacon" })
 		-- Pendants (bars from the apex to the jib and counter-jib).

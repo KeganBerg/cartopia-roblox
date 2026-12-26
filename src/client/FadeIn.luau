@@ -26,7 +26,7 @@ FadeIn.LIGHT_TIME = 1.1
 -- Parts fading at once: past this, new ones just appear (a teleport into the city builds a lot
 -- in one go, and a dissolve nobody can see isn't worth the frame time). Each fading part is
 -- written every frame and drawn as see-through: Studio on a PC dipped to 25-40 FPS with ~1,900
--- fading on the way into Meridian (2026-12-18), so this is kept to about one city block's worth.
+-- fading on the way into Velora (2026-12-18), so this is kept to about one city block's worth.
 local MOST = 1000
 -- ... on phones and low graphics settings (client/Detail): every fading part is drawn as
 -- see-through each frame, which costs a phone far more than a PC.

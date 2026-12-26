@@ -1,5 +1,5 @@
 --!strict
--- Lets the home world stream out for a player who's away in Meridian City (shared/Metro).
+-- Lets the home world stream out for a player who's away in Velora City (shared/Metro).
 --
 -- The world's ground, roads, town squares and plot lawns are Persistent models (server/World and
 -- others): every player holds all of them all the time, so no one ever sees a hole in the ground

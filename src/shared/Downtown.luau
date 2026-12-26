@@ -411,7 +411,7 @@ local function layout(Landscape: any): { DBlock }
 		end
 	end
 	-- Every shop its own name (shared/ShopNames), counted down from the top of each kind's names so
-	-- none is ever one of Meridian's (counted up).
+	-- none is ever one of Velora's (counted up).
 	local shops = {}
 	for _, b in out do
 		for _, l in b.lots do
