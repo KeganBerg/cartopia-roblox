@@ -612,14 +612,14 @@ function Sparkplug.build(parent: Instance): Model
 		-- Its sign behind, on two posts: a gold star and the words.
 		local sz = P.z + P.d / 2 + 2
 		for _, side in { -1, 1 } do
-			box(pod, "PodiumPost", Vector3.new(1.2, 15, 1.2), P.x + side * 9, T + 7.5, sz, NAVY, { Material = M.Metal, CastShadow = true })
-			box(pod, "PodiumPostCap", Vector3.new(1.8, 0.6, 1.8), P.x + side * 9, T + 15.3, sz, GOLD, { Material = M.Metal })
+			box(pod, "PodiumPost", Vector3.new(1.2, 19, 1.2), P.x + side * 9, T + 9.5, sz, NAVY, { Material = M.Metal, CastShadow = true })
+			box(pod, "PodiumPostCap", Vector3.new(1.8, 0.6, 1.8), P.x + side * 9, T + 19.3, sz, GOLD, { Material = M.Metal })
 		end
-		box(pod, "PodiumBoardFrame", Vector3.new(18.4, 5.6, 0.6), P.x, T + 12, sz + 0.2, GOLD, { Material = M.Metal })
-		local board = box(pod, "PodiumBoard", Vector3.new(17, 4.4, 0.6), P.x, T + 12, sz - 0.2, NAVY)
+		box(pod, "PodiumBoardFrame", Vector3.new(18.4, 5.6, 0.6), P.x, T + 16, sz + 0.2, GOLD, { Material = M.Metal })
+		local board = box(pod, "PodiumBoard", Vector3.new(17, 4.4, 0.6), P.x, T + 16, sz - 0.2, NAVY)
 		words(board, "BUILD OF\nTHE WEEK", GOLD, IRON)
 		for _, side in { -1, 1 } do
-			local lamp = box(pod, "PodiumSpot", Vector3.new(1.2, 1.2, 1.2), P.x + side * 7, T + 9.2, sz - 0.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-35), 0, 0))
+			local lamp = box(pod, "PodiumSpot", Vector3.new(1.2, 1.2, 1.2), P.x + side * 7, T + 13.2, sz - 0.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-35), 0, 0))
 			local beam = Instance.new("SpotLight")
 			beam.Face = Enum.NormalId.Front
 			beam.Angle = 60

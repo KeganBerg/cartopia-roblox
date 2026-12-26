@@ -25,6 +25,7 @@ local here: any = { week = -1, cars = {} } -- this server's votes this week
 local pending: { [string]: any } = {} -- votes not yet in the DataStore: model -> { n, owner, by, build }
 local store: DataStore? = nil
 local changed = true
+local reread = false -- read last week's record again now (BuildVotes.reread)
 
 local function now(): number
 	return os.time()
@@ -62,6 +63,11 @@ function BuildVotes.wall(): { any }
 		out[i] = rows[i]
 	end
 	return out
+end
+
+-- Read last week's record (Build of the Week) again at the next redraw, not in 10 minutes.
+function BuildVotes.reread()
+	reread = true
 end
 
 -- Votes not yet in the DataStore, into this week's record (every minute).
@@ -105,7 +111,9 @@ end
 local function card(anchor: BasePart, height: number): (TextLabel, TextLabel)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BuildCard"
-	gui.Size = UDim2.fromOffset(230, 62)
+	-- Sized in studs, so it shrinks with distance like a sign and three cards side by side never
+	-- run into each other from the road.
+	gui.Size = UDim2.fromScale(13, 3.5)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.MaxDistance = 160
 	gui.LightInfluence = 0
@@ -173,7 +181,7 @@ local function newSpot(folder: Instance, cf: CFrame, name: string): Spot
 	anchor.Size = Vector3.new(1, 1, 1)
 	anchor.CFrame = cf
 	anchor.Parent = folder
-	local big, small = card(anchor, 7.5)
+	local big, small = card(anchor, 6.8)
 	return { cf = cf, anchor = anchor, big = big, small = small }
 end
 
@@ -227,10 +235,11 @@ function BuildVotes.start()
 	local readAt = -math.huge
 	local function readBest()
 		local week = BV.week(now()) - 1
-		if week == bestWeek and os.clock() - readAt < 600 then
+		if week == bestWeek and os.clock() - readAt < 600 and not reread then
 			return
 		end
 		readAt = os.clock()
+		reread = false
 		if not store then
 			return
 		end
