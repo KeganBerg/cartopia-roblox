@@ -35,7 +35,9 @@ task.spawn(function()
 				local t = em:AddTriangle(vs[a], vs[b], vs[c])
 				em:SetFaceNormals(t, { ns[a], ns[b], ns[c] })
 			end
-			local p = AS:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+			local fixed = AS:CreateEditableMeshAsync(Content.fromObject(em), { FixedSize = true })
+			em:Destroy()
+			local p = AS:CreateMeshPartAsync(Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 			p.Color, p.CFrame, p.Anchored = Color3.fromHex(f[1]), CFrame.new(mid), true
 			local name = string.split(v.Name, "_")[1]
 			made[name] = made[name] or Instance.new("Model")
@@ -45,7 +47,7 @@ task.spawn(function()
 		if not ok then print("CHECK mesh failed", v.Name, e) end
 	end
 	ready = true
-	print("CHECK meshes made", n, "of 20")
+	print("CHECK meshes made", n, "of 31")
 end)
 Run:BindToRenderStep("CheckCam", 9000, function()
 	if shot then
@@ -87,12 +89,12 @@ local function looks(phase)
 	if old then old:Destroy() end
 	local f = Instance.new("Folder") f.Name = "CheckLooks" f.Parent = workspace
 	local c = by("pool") + Vector3.new(0, 7, 0)
-	for i, mat in { "SmoothPlastic", "Foil", "Metal", "SmoothPlastic", "Foil", "Metal" } do
-		local at0 = CFrame.new(c + Vector3.new(((i - 1) % 3 - 1) * 4, i <= 3 and 2 or -1.8, 0))
-		for _, k in if i <= 3 then { "b" } else { "a", "quartz" } do
-			local b = Builder.build("nuggets:" .. k)
+	for i, k in { "a", "b", "c", "a", "b", "c" } do
+		local at0 = CFrame.new(c + Vector3.new(((i - 1) % 3 - 1) * 4, i <= 3 and 2 or -1.8, 0)) * CFrame.Angles(0, i * 1.3, 0)
+		for _, q in if i <= 3 then { k } else { k, "quartz" } do
+			local b = Builder.build("nuggets:" .. q)
 			for _, d in b:GetDescendants() do if d:IsA("BasePart") then
-				d.Material = Enum.Material[if k == "quartz" then ({ "SmoothPlastic", "Glass", "Ice" })[i - 3] else mat]
+				d.Material = if q == "quartz" then Enum.Material.SmoothPlastic else Enum.Material.Foil
 				d.CFrame = at0 * d.CFrame
 			end end
 			b.Parent = f
