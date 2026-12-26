@@ -286,6 +286,19 @@ DRAW["bookcase"] = function(k, w, d, c)
 		end
 	end
 end
+-- What's on: a race (a plain blue screen looked like a set with no signal). Drawn over a screen
+-- whose bottom is `y`, at depth z, sw x sh: hills, the track, its white line and a car.
+local function raceOnTv(k: any, y: number, z: number, sw: number, sh: number)
+	k:box("TvHill", -sw * 0.2, y + sh * 0.4, z - 0.03, sw * 0.6, sh * 0.16, 0.04, "#2c6e49", "Neon")
+	k:box("TvGrass", 0, y, z - 0.035, sw, sh * 0.42, 0.04, "#3f8f4f", "Neon")
+	k:box("TvTrack", 0, y + sh * 0.07, z - 0.045, sw, sh * 0.25, 0.04, "#343a46", "Neon")
+	k:box("TvLine", 0, y + sh * 0.18, z - 0.055, sw * 0.94, sh * 0.02, 0.04, "#cfd8dc", "Neon")
+	k:box("TvCar", sw * 0.1, y + sh * 0.16, z - 0.07, sw * 0.26, sh * 0.12, 0.05, "#d8432f", "Neon")
+	k:box("TvCarRoof", sw * 0.09, y + sh * 0.28, z - 0.07, sw * 0.13, sh * 0.08, 0.05, "#a8301f", "Neon")
+	for _, x in { 0.01, 0.17 } do
+		k:box("TvCarWheel", sw * x + sw * 0.01, y + sh * 0.12, z - 0.08, sw * 0.05, sh * 0.08, 0.05, "#15181d", "SmoothPlastic")
+	end
+end
 DRAW["tv-unit"] = function(k, w, d, c)
 	k:box("Cabinet", 0, 0.3, 0, w, 1.6, d, DARK, "Wood", true)
 	for _, x in { -w / 3, 0, w / 3 } do
@@ -295,7 +308,8 @@ DRAW["tv-unit"] = function(k, w, d, c)
 	k:box("TvStand", 0, 1.9, 0.3, 1.4, 0.15, 0.8, BLACK, "Metal")
 	k:box("TvNeck", 0, 2, 0.4, 0.3, 0.8, 0.2, BLACK, "Metal")
 	k:box("Tv", 0, 2.6, 0.35, w - 1, 3.2, 0.2, "#111111", "Metal")
-	k:box("TvScreen", 0, 2.75, 0.24, w - 1.3, 2.9, 0.05, "#1e88e5", "Neon")
+	k:box("TvScreen", 0, 2.75, 0.24, w - 1.3, 2.9, 0.05, "#1c6fb8", "Neon")
+	raceOnTv(k, 2.75, 0.24, w - 1.3, 2.9)
 	k:box("Speaker", -w / 2 + 0.4, 1.9, 0, 0.5, 0.9, 0.5, BLACK)
 	k:box("Speaker", w / 2 - 0.4, 1.9, 0, 0.5, 0.9, 0.5, BLACK)
 end
@@ -856,6 +870,7 @@ DRAW["media-wall"] = function(k, w, d, c)
 	k:box("BigTv", 0, 3.4, d / 2 - 1, w * 0.7, w * 0.7 * 0.5, 0.25, "#111111", "SmoothPlastic")
 	local scr = k:box("BigTvScreen", 0, 3.6, d / 2 - 1.15, w * 0.7 - 0.4, w * 0.7 * 0.5 - 0.4, 0.04, "#1e3a5f", "Neon")
 	scr.lamp = true
+	raceOnTv(k, 3.6, d / 2 - 1.15, w * 0.7 - 0.4, w * 0.7 * 0.5 - 0.4)
 	k:box("Soundbar", 0, 2.4, d / 2 - 1.2, w * 0.45, 0.45, 0.5, BLACK, "Metal")
 	k:box("LedStrip", 0, 0.05, -d / 2 + 0.6, w - 1.2, 0.08, 0.1, "#7c4dff", "Neon").lamp = true
 	for _, e in { -1, 1 } do

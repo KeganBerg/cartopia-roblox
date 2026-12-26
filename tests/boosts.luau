@@ -45,6 +45,20 @@ local function race(towns, userId, reward)
 end
 
 return function(test)
+	test("boosts: a new town's starter coins are what the starter gift card says, 2x or not", function()
+		local towns, boosts, store = setup()
+		boosts:setForever(1, "coins", true)
+		local gift = store.starterTown().coins
+		assert(gift == 2500, `starter gift {gift}`)
+		for id = 1, 2 do
+			towns:run(id, "skipTutorial", 6)
+			towns:tick(id)
+			towns:_with(id, function(s)
+				assert(s.coins == gift, `town {id} has {s.coins}`)
+			end)
+		end
+	end)
+
 	test("boosts: items are named, priced and either timed or forever", function()
 		local seen = {}
 		for _, it in BoostShop.ITEMS do

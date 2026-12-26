@@ -172,7 +172,9 @@ function Hud.start()
 		-- laptop (new-player run, 2026-12-21). The root never drops below 1280x800 either way.
 		local s = math.clamp(math.min(view.X / REF_W, view.Y / REF_H), 0.66, MAX_SCALE)
 		scale.Scale = s
-		root.Size = UDim2.fromOffset(view.X / s, view.Y / s)
+		-- (Up to the next whole unit: an offset drops its fraction, and a pale line of the world showed
+		-- down the right edge beside every menu's dim.)
+		root.Size = UDim2.fromOffset(math.ceil(view.X / s - 0.001), math.ceil(view.Y / s - 0.001))
 		-- Roblox's own buttons (menu, chat) sit in the top bar's left end: start below them there.
 		local _, top = Ui.topbarInset()
 		left.Position = UDim2.fromOffset(10, 10 + (if top > 0 then top / s - 4 else 0))
@@ -703,7 +705,8 @@ function Hud.start()
 	fuelBar.Position = UDim2.fromOffset(0, -3)
 	fuelBar.ClipsDescendants = true
 	local fuelFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = fuelBar }, {
-		Ui.gradient("#ffe066", "#ffb703", 0.5),
+		-- (Deep enough for the white number: on pale yellow "46/46" couldn't be read.)
+		Ui.gradient("#ffa726", "#e67700", 0.5),
 		Ui.corner(10),
 	})
 	local fuelText = Ui.text({ Text = "0/0", TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Shadow = 2, Parent = fuelBar })
@@ -1625,6 +1628,9 @@ function Hud.start()
 	local KEEP: { [string]: boolean } = {
 		Panel = true, Popup = true, Toasts = true, Left = true, Right = true,
 		Tutorial = true, Tip = true, TipPulse = true, Fly = true,
+		-- (The tutorial's pulse and dim point at things inside menus: hidden here, a new player got
+		-- no pointer in SHOP, Rusty's or the race menu; phone play-through 2026-12-26.)
+		TutCue = true, Dim1 = true, Dim2 = true, Dim3 = true, Dim4 = true,
 		Sparkle = true, Gain = true,
 	}
 	-- What a menu can cover: every piece of the top corners and every layer on Root but those.

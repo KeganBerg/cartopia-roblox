@@ -191,7 +191,13 @@ end
 
 -- A race is on screen (client/DragStrip, client/KartRun draw it in their own "Race" ScreenGui):
 -- when it ends the Race menu comes straight back, so a card shown under the race lands on it.
+-- Kit.lap: a lap race out on a track (client/LapRun sets it), from the grid to its result card
+-- closing: the level-up it brought came up under the result (phone play-through 2026-12-26).
+Kit.lap = false
 function Kit.racing(): boolean
+	if Kit.lap then
+		return true
+	end
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local race = pg and pg:FindFirstChild("Race")
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil

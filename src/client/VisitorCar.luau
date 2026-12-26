@@ -25,6 +25,7 @@ local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local Placement = require(script.Parent.Placement)
 local Visitors = require(script.Parent.Visitors)
+local HudClear = require(script.Parent.HudClear)
 local TownLife = require(script.Parent.TownLife) :: any
 
 local VisitorCar = {}
@@ -236,7 +237,12 @@ local function updateBadge(t: number)
 		b.gui.Adornee = adornee
 	end
 	-- Badges clear away in edit mode and away from home, as on the web.
+	-- (And while it would be drawn under the top buttons, as the town's other bubbles do.)
 	local shown = not Placement.active() and not (ctxRef and ctxRef.visiting ~= nil)
+	if shown then
+		local at = if adornee:IsA("BasePart") then adornee.Position elseif adornee:IsA("Model") then adornee:GetPivot().Position else nil
+		shown = not (at and HudClear.behind(at + Vector3.new(0, 14, 0), b.shadow.Size.X.Offset / 2, H / 2 + 4))
+	end
 	if b.gui.Enabled ~= shown then
 		b.gui.Enabled = shown
 	end

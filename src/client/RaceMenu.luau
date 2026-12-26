@@ -232,13 +232,17 @@ race = function(ctx: any, mode: string, which: any, back: string): boolean
 	-- A lap race on the Hub Circuit or the Raceway (client/LapRun): the car is already on the grid.
 	if res.lap then
 		LapRun.run(ctx, res, car, function()
-			ctx.open("race", back)
+			if not LapRun.homeIfNew() then
+				ctx.open("race", back)
+			end
 		end, extrasFor(ctx, mode, which, res, back))
 		return true
 	end
 	-- A loaner (the Daily Run) races instead of the player's own car.
 	DragStrip.run(ctx, res, res.car or car, function()
-		ctx.open("race", back)
+		if not LapRun.homeIfNew() then
+			ctx.open("race", back)
+		end
 	end, extrasFor(ctx, mode, which, res, back))
 	return true
 end
