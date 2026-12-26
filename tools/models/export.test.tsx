@@ -1092,18 +1092,22 @@ it('exports every building and car', async () => {
     panelDrops[car] = paint
   }
   const stanceOf: Record<string, Record<string, number>> = {}
-  // Sparkplug Customs (tools/workshop, Roblox only): a build is a base car with a front and a back
-  // of its own, any front with any back. Each base car is drawn once with every front and every
-  // back, and compared triangle by triangle with the stock car: the triangles some front (or back)
-  // takes away are the stock front's (back's), and what's left is the core, which takes the place
-  // of the base car's own pieces at the same places in its list (so its mods, wheels, panels and
-  // trim still point at the right pieces). Each front and back is a model of its own,
-  // "kit:<car>:front:<id>" / "kit:<car>:back:<id>", which the game puts on the core. A base car's
-  // mods leave out the stock front's and back's triangles too, so they go on any front and back.
+  // Sparkplug Customs (tools/workshop, Roblox only): a build is a base car with a front, a back and
+  // a hood of its own, any with any. Each base car is drawn once with every front, every back and
+  // every hood, and compared triangle by triangle with the stock car: the triangles some front (or
+  // back, or hood) takes away are the stock front's (back's, hood's), and what's left is the core,
+  // which takes the place of the base car's own pieces at the same places in its list (so its mods,
+  // wheels, panels and trim still point at the right pieces). Each is a model of its own,
+  // "kit:<car>:front:<id>" / "kit:<car>:back:<id>" / "kit:<car>:hood:<id>", which the game puts on
+  // the core. A base car's mods leave out those stock triangles too, so they go on any of them.
+  // The two-tones ("kit:<car>:tone:<id>") lie over the paint like the racing stripes, in the
+  // second colour (drawn in the stripes' marker blue, which the game paints).
   const wsKit = (await import('./scene/workshopKit').catch(() => null)) as null | {
     WORKSHOP_FRONTS: Record<string, Record<string, unknown>>
     WORKSHOP_BACKS: Record<string, Record<string, unknown>>
-    WORKSHOP_CARS: { id: string; body: string; colors: string[]; shape: Record<string, unknown>; fronts: string[]; backs: string[] }[]
+    WORKSHOP_HOODS: Record<string, Record<string, unknown>>
+    WORKSHOP_TONES: Record<string, Record<string, unknown>>
+    WORKSHOP_CARS: { id: string; body: string; colors: string[]; shape: Record<string, unknown>; fronts: string[]; backs: string[]; hoods: string[]; bonnet: string; tones: string[] }[]
   }
   const WORKSHOP = new Map((wsKit?.WORKSHOP_CARS ?? []).map((w) => [w.id, w]))
   // Every car drawn: the game's own and the base cars (which aren't in CARS).
@@ -1153,43 +1157,48 @@ it('exports every building and car', async () => {
     if (kept.length === tris.length) return p
     return kept.length ? triPiece(kept, p.look) : null
   }
-  // A base car drawn with its shape changed (CarModel keeps each model's shapes once drawn, so the
-  // shape goes in for the draw and comes back out after).
+  // A base car drawn with its shape changed, once in each of these paints (CarModel keeps each
+  // model's shapes once drawn, so the shape goes in for the draws; ownShape puts the car's own back).
   const { MODEL_SHAPE } = (await import('./scene/carLooks')) as { MODEL_SHAPE: Record<string, { body: string; shape: Record<string, unknown> }> }
-  const drawAs = async (c: { id: string; body: string }, shape: Record<string, unknown>, color: string) => {
+  const drawAs = async (c: { id: string; body: string }, shape: Record<string, unknown>, paints: { color: string; stripe?: string }[]) => {
     const own = MODEL_SHAPE[c.id]
     MODEL_SHAPE[c.id] = { body: c.body, shape: { ...own.shape, ...shape } }
     try {
       freshGeo(c.body as never, {}, c.id)
-      return await renderApart(<CarModel body={c.body as never} model={c.id} color={color} />)
+      const out: Drawn[] = []
+      for (const p of paints) out.push(await renderApart(<CarModel body={c.body as never} model={c.id} color={p.color} stripe={p.stripe} />))
+      return out
     } finally {
       MODEL_SHAPE[c.id] = own
-      freshGeo(c.body as never, {}, c.id)
     }
   }
+  const ownShape = (c: { id: string; body: string }) => freshGeo(c.body as never, {}, c.id)
   const workshop = async (c: { id: string; body: string; colors: string[] }, pieces: Piece[]) => {
     const w = WORKSHOP.get(c.id)!
     const stock = pieces.map((p) => trisOf(p, geoList))
     const stockKeys = new Set(stock.flat().map((t) => t.key))
     // Each front and back: its triangles, with which are paint (from a second draw in magenta).
     const drawn: Record<string, { tris: (Tri & { paint: boolean })[]; keys: Set<string> }> = {}
-    for (const [side, ids, flags] of [['front', w.fronts, wsKit!.WORKSHOP_FRONTS], ['back', w.backs, wsKit!.WORKSHOP_BACKS]] as const) {
+    for (const [side, ids, flags] of [['front', w.fronts, wsKit!.WORKSHOP_FRONTS], ['back', w.backs, wsKit!.WORKSHOP_BACKS], ['hood', w.hoods, wsKit!.WORKSHOP_HOODS]] as const) {
       for (const id of ids) {
         const sh = flags[id] ?? {}
-        const d = await drawAs(c, sh, c.colors[0])
-        const m = await drawAs(c, sh, '#ff00ff')
+        const [d, m] = await drawAs(c, sh, [{ color: c.colors[0] }, { color: '#ff00ff' }])
         const tris = d.pieces.flatMap((p, j) => trisOf(p, d.list).map((t) => ({ ...t, paint: !!m.pieces[j] && m.pieces[j].look.c !== p.look.c })))
         drawn[`${side}:${id}`] = { tris, keys: new Set(tris.map((t) => t.key)) }
       }
     }
-    const gone = (side: 'front' | 'back') => {
+    const gone = (side: 'front' | 'back' | 'hood') => {
       const out = new Set<string>()
       for (const [k, d] of Object.entries(drawn)) if (k.startsWith(side + ':')) for (const t of stockKeys) if (!d.keys.has(t)) out.add(t)
       return out
     }
-    const Fv = gone('front'), Bv = gone('back')
+    // (The hood a body comes with must draw nothing different, or it wouldn't be the stock car's.)
+    const own = drawn[`hood:${w.bonnet}`]
+    if (!own || [...stockKeys].some((t) => !own.keys.has(t))) throw new Error(`${c.id}: hood ${w.bonnet} isn't its own (tools/workshop/cars.mjs)`)
+    const Fv = gone('front'), Bv = gone('back'), Hv = gone('hood')
     const backOnly = new Set([...Bv].filter((t) => !Fv.has(t)))
-    const drop = new Set([...Fv, ...Bv])
+    const hoodOnly = new Set([...Hv].filter((t) => !Fv.has(t) && !Bv.has(t)))
+    const drop = new Set([...Fv, ...Bv, ...Hv])
     wsDrop.set(c.id, drop)
     const core = new Set([...stockKeys].filter((t) => !drop.has(t)))
     // The core in the base car's own places.
@@ -1203,7 +1212,7 @@ it('exports every building and car', async () => {
     const trimLooks = Object.entries(trimOf[c.id] ?? {}).filter(([kind]) => kind !== 'handles').map(([kind, list]) => [kind, new Set(list.map((i) => JSON.stringify(pieces[i].look)))] as const)
     for (const [k, d] of Object.entries(drawn)) {
       const [side] = k.split(':')
-      const skip = side === 'front' ? backOnly : Fv
+      const skip = side === 'front' ? new Set([...backOnly, ...hoodOnly]) : side === 'back' ? new Set([...Fv, ...hoodOnly]) : new Set([...Fv, ...backOnly])
       const tris = d.tris.filter((t) => !core.has(t.key) && !skip.has(t.key))
       const groups = new Map<string, (Tri & { paint: boolean })[]>()
       for (const t of tris) {
@@ -1222,6 +1231,13 @@ it('exports every building and car', async () => {
         if (hit.length) (trimOf[id] ??= {})[kind] = hit
       }
     }
+    for (const id of w.tones) {
+      const [d] = await drawAs(c, wsKit!.WORKSHOP_TONES[id], [{ color: c.colors[0], stripe: '#0000fe' }])
+      const tris = d.pieces.filter((p) => p.look.c === '#0000fe').flatMap((p) => trisOf(p, d.list))
+      if (!tris.length) throw new Error(`${c.id}: two-tone ${id} draws nothing`)
+      models.push({ id: `kit:${c.id}:tone:${id}`, kind: 'piece', pieces: [triPiece(tris, JSON.parse(tris[0].look))] })
+    }
+    ownShape(c)
   }
   // Each car twice in two paints: the pieces that change colour are its paint.
   // RBX_ONLY=cars draws only the cars (RBX_CARS=a,b: only those), a quick look while drawing one.

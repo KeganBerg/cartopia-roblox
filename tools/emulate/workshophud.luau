@@ -35,15 +35,22 @@ emu.require(RS.Shared.Models.Builder).previewMeshes = true
 local Panel = emu.require(client.Panels.Workshop)
 
 local built = { body = "coupe", roof = "f", front = "quad", back = "wing", engine = "v6", tyres = "sport", panels = "steel", name = "Blue Thunder", serial = 42, color = "#00b8d4" }
+local toned = { body = "muscle", roof = "n", front = "stock", back = "clean", engine = "v8", tyres = "sport", panels = "steel", name = "Two Tone", serial = 43, color = "#7b2ff7", hood = "engine", tone = "split", color2 = "#212121" }
+local rod = { body = "hotrod", roof = "n", front = "stock", back = "clean", engine = "v8", tyres = "sport", panels = "steel", name = "Hot Stuff", serial = 44, color = "#e53935", hood = "engine", tone = "none" }
 local CASES = {
 	new = { step = 1, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 12 } },
 	front = { step = 2, view = { shelf = { ["body:coupe"] = true }, slots = 2, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
-	back = { step = 3, view = { shelf = { ["body:coupe"] = true, ["back:wing"] = true }, slots = 2, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
-	roof = { step = 4, view = { shelf = {}, slots = 1, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
-	engine = { step = 5, view = { shelf = { ["engine:turbo4"] = true }, slots = 1, built = {}, cars = {}, level = 12 } },
-	tyres = { step = 6, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 30 } },
-	panels = { step = 7, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 30 } },
-	name = { step = 8, view = { shelf = {}, slots = 3, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 30 } },
+	hood = { step = 3, view = { shelf = { ["body:coupe"] = true, ["hood:scoop"] = true }, slots = 2, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
+	hoodmod = { step = 3, view = { shelf = {}, slots = 1, built = {}, cars = { { uid = "a", model = "cw:42", build = built, mods = { "cowl" } } }, level = 12 }, uid = "a" },
+	tone = { step = 9, view = { shelf = { ["body:muscle"] = true }, slots = 2, built = {}, cars = { { uid = "a", model = "cw:43", build = toned } }, level = 12 }, uid = "a" },
+	newtone = { step = 9, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 5 } },
+	newbodies = { step = 1, view = { shelf = {}, slots = 3, built = {}, cars = { { uid = "a", model = "cw:44", build = rod } }, level = 20 }, uid = "a" },
+	back = { step = 4, view = { shelf = { ["body:coupe"] = true, ["back:wing"] = true }, slots = 2, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
+	roof = { step = 5, view = { shelf = {}, slots = 1, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 12 }, uid = "a" },
+	engine = { step = 6, view = { shelf = { ["engine:turbo4"] = true }, slots = 1, built = {}, cars = {}, level = 12 } },
+	tyres = { step = 7, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 30 } },
+	panels = { step = 8, view = { shelf = {}, slots = 1, built = {}, cars = {}, level = 30 } },
+	name = { step = 10, view = { shelf = {}, slots = 3, built = {}, cars = { { uid = "a", model = "cw:42", build = built } }, level = 30 } },
 }
 local only = process.env.CASES
 local SIZES = { laptop = { 1280, 720 }, phone = { 844, 390 } }

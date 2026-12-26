@@ -378,12 +378,17 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     if (off) {
       // A black roll cage: a hoop behind the seats, bars forward to the windscreen and back to the tail.
       const hz = (cf + cr) / 2 - 0.13, hb = baseAt(hz) - 0.01, x = wb(hz) - 0.03, up = 0.27
-      tube(k, 'black', [[-x, hb, hz], [-x + 0.006, hb + up * 0.55, hz], [-x + 0.02, hb + up * 0.92, hz], [-x + 0.06, hb + up, hz], [x - 0.06, hb + up, hz], [x - 0.02, hb + up * 0.92, hz], [x - 0.006, hb + up * 0.55, hz], [x, hb, hz]], 0.013, 50, 8)
-      for (const sd of SIDES) {
-        tube(k, 'black', [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.04), hb + up - 0.03, hz + 0.12], [sd * (ww - 0.03), top[1], top[2]]], 0.011, 20, 8)
-        tube(k, 'black', [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.03), hb + up * 0.62, hz - 0.13], [sd * (x - 0.02), hb, cr + 0.05]], 0.011, 20, 8)
-        beam(k, 'black', [sd * (x - 0.02), hb + 0.02, hz], [-sd * (x - 0.05), hb + up - 0.02, hz], 0.01)
+      const bars = (part: Part, more: number) => {
+        tube(k, part, [[-x, hb, hz], [-x + 0.006, hb + up * 0.55, hz], [-x + 0.02, hb + up * 0.92, hz], [-x + 0.06, hb + up, hz], [x - 0.06, hb + up, hz], [x - 0.02, hb + up * 0.92, hz], [x - 0.006, hb + up * 0.55, hz], [x, hb, hz]], 0.013 + more, 50, 8)
+        for (const sd of SIDES) {
+          tube(k, part, [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.04), hb + up - 0.03, hz + 0.12], [sd * (ww - 0.03), top[1], top[2]]], 0.011 + more, 20, 8)
+          tube(k, part, [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.03), hb + up * 0.62, hz - 0.13], [sd * (x - 0.02), hb, cr + 0.05]], 0.011 + more, 20, 8)
+        }
       }
+      bars('black', 0)
+      // (With no roof or deck, the second colour goes on the cage.)
+      if (tone === 'roof') bars('stripe', 0.0025)
+      for (const sd of SIDES) beam(k, 'black', [sd * (x - 0.02), hb + 0.02, hz], [-sd * (x - 0.05), hb + up - 0.02, hz], 0.01)
       k.add('black', rbox(x * 1.1, 0.012, 0.012, 0.004), [0, hb + up * 0.5, hz])
     } else if (s.rollbar) {
       const hz = cr + 0.04
