@@ -251,7 +251,38 @@ end
 local peek = player:GetAttribute("PeekAt")
 local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then (if typeof(peek) == "Vector3" then peek else Vector3.zero) else nil
 if origin and workspace.StreamingEnabled then
-	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
+	-- Round the town's middle, and at once round the ground the camera looks at: a request only
+	-- brings in the parts near its point (StreamingMinRadius), so the edges of the view were
+	-- streamed in after the cover lifted, in plain sight.
+	local points = { origin }
+	local cam = workspace.CurrentCamera
+	if cam then
+		local size = cam.ViewportSize
+		for _, fx in { 0.15, 0.5, 0.85 } do
+			for _, fy in { 0.2, 0.5, 0.85 } do
+				local ray = cam:ViewportPointToRay(size.X * fx, size.Y * fy)
+				if ray.Direction.Y < -0.05 then
+					local t = (origin.Y - ray.Origin.Y) / ray.Direction.Y
+					local hit = ray.Origin + ray.Direction * t
+					if (hit - origin).Magnitude < 1000 and (hit - origin).Magnitude > 150 then
+						table.insert(points, hit)
+					end
+				end
+			end
+		end
+	end
+	local pending = #points
+	local limit = math.max(1, math.min(10, timeLeft()))
+	for _, at in points do
+		task.spawn(function()
+			pcall(player.RequestStreamAroundAsync, player, at, limit)
+			pending -= 1
+		end)
+	end
+	local streamFrom = os.clock()
+	waitFor(function()
+		return pending == 0 or os.clock() - streamFrom > limit
+	end)
 end
 local streamS = os.clock() - stepAt
 screen:set(LABEL, 0.55)
