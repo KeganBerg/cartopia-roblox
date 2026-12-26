@@ -317,6 +317,7 @@ local function fire(m: Model, s: any)
 	-- makes the light flicker.
 	local core = anchor(m, "Fire", base * CFrame.new(0, 0.9, 0), Vector3.new(1, 1, 1))
 	core:AddTag("FunFire")
+	core:AddTag("HeatSource") -- heat shimmers over it (client/HeatHaze)
 	local FIRE = "rbxasset://textures/particles/fire_main.dds"
 	local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 	local SMOKE = "rbxasset://textures/particles/smoke_main.dds"

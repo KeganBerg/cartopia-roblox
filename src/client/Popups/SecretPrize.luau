@@ -495,6 +495,10 @@ function SecretPrize.start(ctx: any)
 		-- The level they were paid at (the pay went in just before this note).
 		local level = tonumber(store.useGame.getState().level) or 1
 		Kit.push(ctx, `secretPrize:{id}`, 0, function(done)
+			-- (A new book page's little card would peek out over the top of this one.)
+			pcall(function()
+				(require(script.Parent.Parent.Notices) :: any).dropCard()
+			end)
 			show(ctx, id, event == "bundle", level, done)
 		end)
 	end)

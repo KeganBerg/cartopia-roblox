@@ -320,12 +320,19 @@ function Cars.open(ctx: any, tab: any): Instance
 	Ui.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.65, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 3), ZIndex = 6, Parent = head })
 	local title = Ui.text({ Name = "Title", Text = "Cars", TextSize = 32, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 6), Size = UDim2.fromOffset(300, 47), Stroke = 3, Shadow = 4, ZIndex = 6, Parent = head })
 	-- Roblox's own buttons (menu, chat) sit over the bar's left end: the title starts after them.
+	local tabRow: ScrollingFrame? = nil
 	local function clearTopbar()
 		local barLeft, barHeight = Ui.topbarInset()
 		local hudScale = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale")
 		local k = if hudScale then hudScale.Scale else 1
 		local left = if barHeight > 0 then barLeft / k + 6 else 0
 		title.Position = UDim2.fromOffset(math.max(18, left), 6)
+		-- On a phone they hang past the bar onto the first tabs too: those start after them.
+		if tabRow then
+			local x = if barHeight / k > 66 then math.max(0, left - 14) else 0
+			tabRow.Position = UDim2.fromOffset(x, 0)
+			tabRow.Size = UDim2.new(1, -x, 1, 0)
+		end
 	end
 	clearTopbar()
 	local topbarChanged = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(clearTopbar)
@@ -1607,6 +1614,8 @@ function Cars.open(ctx: any, tab: any): Instance
 			render()
 		end
 	end, { dark = true, position = UDim2.fromOffset(0, 61), size = UDim2.new(1, 0, 0, 52) })
+	tabRow = _tabs
+	clearTopbar()
 	-- The tabs the Roblox game doesn't have yet say so and stay on the page you're on.
 	for _, t in TABS do
 		if not READY[t.id] then

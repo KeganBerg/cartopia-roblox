@@ -478,6 +478,9 @@ function LevelUp.start(ctx: any)
 					return
 				end
 				show(ctx, now, done)
+			end, function()
+				-- (After a race's result card, not under it.)
+				return not Kit.racing()
 			end)
 		end
 	end

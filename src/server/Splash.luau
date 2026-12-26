@@ -25,15 +25,14 @@ local function resolve(id: number?)
 end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
--- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the cars that drive
--- by in its far lane (LoadingScreen's TRAFFIC). Only those the build hasn't baked the
--- image's own id in for (SplashImages.raw).
+-- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the car
+-- it drives by default. Only those the build hasn't baked the image's own id in for
+-- (SplashImages.raw).
 local function splash(id: number?)
 	if id and (not Images.raw or Images.raw[id]) then
 		resolve(id)
 	end
 end
-local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
 function Splash.start()
 	splash(Images.wordmark)
 	splash(Images.glow)
@@ -41,12 +40,6 @@ function Splash.start()
 	for _, key in { "street", "skyline" } do
 		for _, t in (Images[key] or {}).tiles or {} do
 			splash(t.id)
-		end
-	end
-	for _, id in TRAFFIC do
-		local car = Images.cars[id]
-		if car then
-			splash(car.sheet)
 		end
 	end
 	local hotshot = Images.cars.hotshot

@@ -1,7 +1,7 @@
 // Turns the loading screen's art into images Roblox can show (src/first/LoadingScreen.luau):
 //   - the "Cartopia" wordmark, from the web's own outline (scripts/splash/wordmark.path)
-//   - Main Street side on (the web's public/splash/street-<season>-day, the strip its own loader
-//     scrolls) and Meridian's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
+//   - Main Street side on (tools/splash/art/side/street-<season>.webp: the web's, with no parked
+//     cars) and Meridian's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
 //     cut into tiles across, as Roblox shows an image at most 1024 pixels on a side; the loading
 //     screen lays the tiles end to end and scrolls them as one endless strip
 //   - every car side on in one sheet (tools/splash/art/side/cars, packed by pack.mjs there): the
@@ -98,7 +98,7 @@ async function emitStrip(key, file, cols) {
 await emit('wordmark', sharp(Buffer.from(wordmarkSvg())))
 await emit('glow', sharp(Buffer.from(glowSvg())))
 const pick = (dir, name) => (existsSync(join(dir, name(season))) ? join(dir, name(season)) : join(dir, name('winter')))
-await emitStrip('street', pick(join(web, 'public/splash'), (s) => `street-${s}-day.webp`), 5)
+await emitStrip('street', pick(join(HERE, 'art/side'), (s) => `street-${s}.webp`), 5)
 await emitStrip('skyline', pick(join(HERE, 'art/side'), (s) => `skyline-${s}.webp`), 4)
 // The event icons in one sheet, each drawn big, cut tight to its shape, fitted in its cell and
 // recorded by that tight box, so its box's middle is its shape's middle.

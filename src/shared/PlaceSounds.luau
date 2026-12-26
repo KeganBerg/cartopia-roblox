@@ -164,6 +164,15 @@ PlaceSounds.BEDS = {
 			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
 		},
 	},
+	-- A sandstorm over the Dune Sea (client/Sandglass): the same gusts, closer and fuller, still
+	-- under everything else.
+	sandstorm = {
+		target = -31,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
 	-- Snowcrest Peaks: the same light gusts again, softer still, a hush of mountain air under the
 	-- village's own life.
 	snowWind = {

@@ -1613,7 +1613,7 @@ local function music()
 	end
 	-- Rose's portrait over the fireplace on the south wall, and sofas.
 	fireplace(-10.5, FL1, M.z0, 0, 1, 5, true)
-	portrait(-10.5, FL1 + 11, M.z0 + 0.12, 0, 1, SITTERS.rose, "LITTLE ROSE\nShe knew every tune by heart", nil)
+	portrait(-10.5, FL1 + 11.8, M.z0 + 0.12, 0, 1, SITTERS.rose, "LITTLE ROSE\nShe knew every tune by heart", nil)
 	rug(-5, FL1, -30, 22, 14, "#2a2a4a", "#3a4a6a")
 	-- The door to the nursery (south wall), the gallery's doorway (north wall, an open frame).
 	door(0.5, FL1, M.z0 + 0.05, 0, 1, 3, 8, "nurseryDoor")

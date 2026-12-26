@@ -95,9 +95,13 @@ function MenuTouch.open(): boolean
 		if not ok or covers == nil then
 			watched[b] = nil
 		elseif covers then
+			-- (The one with a colour, when several cover the screen: a clear full-screen button found
+			-- first left the strips beside a Level Up or a Leave Race unpainted, 2026-12-26.)
 			found = true
-			cover = b
-			break
+			cover = dimOf(b)
+			if (cover :: GuiObject).BackgroundTransparency < 0.98 then
+				break
+			end
 		end
 	end
 	return found
@@ -157,9 +161,23 @@ local function follow(g: GuiObject?)
 	paintEdges()
 end
 
+-- The tutorial's dim round what to tap next (Popups/Tutorial's four panes): not a menu, so the
+-- controls stay, but its dim reaches the edges too.
+local panes: { [GuiObject]: boolean } = {}
+local function tutorialDim(): GuiObject?
+	for p in panes do
+		if not p:IsDescendantOf(game) then
+			panes[p] = nil
+		elseif shows(p) then
+			return p
+		end
+	end
+	return nil
+end
+
 local function update()
 	local want = MenuTouch.open()
-	follow(if want then cover else nil)
+	follow(if want then cover else tutorialDim())
 	if want and not off then
 		off = true
 		GuiService.TouchControlsEnabled = false
@@ -173,6 +191,8 @@ end
 local function consider(d: Instance)
 	if d:IsA("GuiButton") and full(d) then
 		watched[d] = true
+	elseif d:IsA("Frame") and string.match(d.Name, "^Dim[1-4]$") then
+		panes[d] = true
 	end
 end
 

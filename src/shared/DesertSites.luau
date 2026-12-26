@@ -426,8 +426,9 @@ local function boxcar(out: { Piece }, z0: number, y0: number, paint: string, wor
 			box(out, "BoxcarRib", "Block", s * 3.75, y0 + 6.6, z0 + 9 + k * 6.5, 0.15, 7.4, 0.4, "#3b2a22", "Metal", { lod = "fine" })
 		end
 		if word then
-			local p = box(out, "BoxcarName", "Block", s * 3.76, y0 + 8.6, z0 + 3.4, 0.1, 1.4, 5.6, paint, "SmoothPlastic", { lod = "near", text = word, tc = "#efe3c4", font = "LuckiestGuy", noFrame = true })
-			p.ry = s * HALF_PI
+			-- (Facing out, over the rib behind it.)
+			local p = box(out, "BoxcarName", "Block", s * 3.86, y0 + 8.6, z0 + 3.4, 0.1, 1.4, 5.6, paint, "SmoothPlastic", { lod = "near", text = word, tc = "#efe3c4", font = "LuckiestGuy", noFrame = true })
+			p.ry = -s * HALF_PI
 		end
 		for _, wz in { z0 + 2.6, z0 + 4.9, z0 + 13.1, z0 + 15.4 } do
 			box(out, "BoxcarWheel", "Cylinder", s * 2.6, y0 + 1.3, wz, 0.5, 2.6, 2.6, "#2b2523", "Metal", { lod = "near" })

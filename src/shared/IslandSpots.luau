@@ -1354,7 +1354,7 @@ local function surfPoint(F: Frame): Out
 			local a = s * 1.6
 			Kit.rod(out, "FireLog", { pu + math.sin(a) * 1.6, pg + 0.3, pv + math.cos(a) * 1.6 }, { pu - math.sin(a) * 0.2, pg + 1.3, pv - math.cos(a) * 0.2 }, 0.5, "#5a3f22", "Wood", { lod = "fine" })
 		end
-		Kit.box(out, "Embers", "Ball", pu, pg + 0.3, pv, 2, 0.6, 2, "#ff7043", "Neon", { lod = "fine", lamp = "#ff9a4a", t = 0.2 })
+		Kit.box(out, "Embers", "Ball", pu, pg + 0.3, pv, 2, 0.6, 2, "#ff7043", "Neon", { lod = "fine", lamp = "#ff9a4a", t = 0.2, heat = true })
 		for s = 0, 3 do
 			local a = s / 4 * math.pi * 2 + 0.4
 			local lu, lv = pu + math.sin(a) * 6, pv + math.cos(a) * 6
