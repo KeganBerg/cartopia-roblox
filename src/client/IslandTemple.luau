@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -682,24 +683,21 @@ function ClientTemple.start()
 		local where: string? = nil
 		-- The shaft's lava and lit cracks shine through the vault's walls (these lights cast no
 		-- shadows) and turned it all yellow: turned down while you're in there.
+		local SHAFT_LIT = { ShaftLava = true, WallCrack = true, Lavafall = true, CheckGlyph = true }
 		local shaftLights: { [PointLight]: number } = {}
 		local function setLight(l: PointLight, to: number)
 			TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = to }):Play()
 		end
-		-- (Asked again while you're in there: the shaft may still be building when you arrive.)
+		-- (The shaft is built by client/Farmland and streams in, so it's asked again while you're there.)
 		local function dimShaft()
-			for _, d in (if folder then folder:GetDescendants() else {}) do
+			for _, d in CollectionService:GetTagged("PlaceLight") do
 				local at = d.Parent
-				if d:IsA("PointLight") and not shaftLights[d] and at and at:IsA("BasePart") then
-					local q = at.Position
-					if not Temple.inVault(q.X, q.Y, q.Z) then
-						shaftLights[d] = d.Brightness
-						setLight(d, d.Brightness * 0.12)
-					end
+				if d:IsA("PointLight") and not shaftLights[d] and at and SHAFT_LIT[at.Name] then
+					shaftLights[d] = d.Brightness
+					setLight(d, d.Brightness * 0.12)
 				end
 			end
 		end
-		local dimmedFull = false
 		local greeted: { [string]: boolean } = {}
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -724,8 +722,7 @@ function ClientTemple.start()
 				clear()
 			end
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
-			if now == "vault" and not dimmedFull then
-				dimmedFull = built
+			if now == "vault" then
 				dimShaft()
 			end
 			if now ~= where then
@@ -734,7 +731,6 @@ function ClientTemple.start()
 						setLight(l, full)
 					end
 					table.clear(shaftLights)
-					dimmedFull = false
 				end
 				where = now
 				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)

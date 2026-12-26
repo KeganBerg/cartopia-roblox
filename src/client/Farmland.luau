@@ -252,6 +252,7 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		l.Brightness = p.light.brightness
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
+		l:AddTag("PlaceLight") -- (client/IslandTemple dims the shaft's from inside its vault)
 		l.Parent = part
 	end
 	if p.fire then

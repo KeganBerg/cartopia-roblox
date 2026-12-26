@@ -399,7 +399,8 @@ local NONE = -1e9
 local groundAt: { [BasePart]: number } = {}
 -- A miss is only believed for a moment: the ground under a lamp can stream in after the lamp does.
 local RETRY = 2
-local missedAt: { [BasePart]: number } = {}
+local readAt: { [BasePart]: number } = {}
+local REREAD = 4
 -- How much of its light a lamp gives for where it hangs: less close over the ground (a camp's low
 -- lantern), less over pale concrete and least over snow, which the moon alone nearly whitens
 -- (Studio 2026-12-26: all three went white). `snow` is the share of the ground round it under snow.
@@ -419,9 +420,10 @@ local function paleness(hit: RaycastResult): (number, boolean)
 	local inst = hit.Instance
 	local c = if inst:IsA("Terrain") then inst:GetMaterialColor(hit.Material) else (inst :: BasePart).Color
 	local v = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
-	return v, SNOWY[hit.Material] == true or v > 0.88
+	return v, SNOWY[hit.Material] == true or v > 0.82
 end
 -- (Its pool reaches some 25 studs out: the ground is read under it, 9 and 19 studs round.)
+local toneNow: { [BasePart]: number } = {} -- (eased, so a fresh reading doesn't jump)
 local AROUND = {
 	Vector3.new(9, 0, 0), Vector3.new(-9, 0, 0), Vector3.new(0, 0, 9), Vector3.new(0, 0, -9),
 	Vector3.new(13, 0, 13), Vector3.new(-13, 0, 13), Vector3.new(13, 0, -13), Vector3.new(-13, 0, -13),
@@ -429,7 +431,9 @@ local AROUND = {
 
 function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
-	if g == NONE and os.clock() - (missedAt[p] or 0) > RETRY then
+	-- (Read again every few seconds: a lamp near you before its street had finished loading kept the
+	-- rough stand-in's height and colour for good, and lit the snow white, Studio 2026-12-26.)
+	if g ~= nil and os.clock() - (readAt[p] or 0) > (if g == NONE then RETRY else REREAD) then
 		g = nil :: any
 	end
 	if g == nil then
@@ -457,7 +461,7 @@ function Reflections.ground(p: BasePart): number?
 			paleAt[p] = sum / n
 			snowAt[p] = snow / n
 		end
-		missedAt[p] = if hit then nil :: any else os.clock()
+		readAt[p] = os.clock()
 		g = y
 	end
 	return if g == NONE then nil else g
@@ -572,9 +576,12 @@ local function step(dt: number)
 		local g = glint(i)
 		local gy = Reflections.ground(p)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
+		local tone = Reflections.tone(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or 0, snowAt[p] or 0)
+		tone = if toneNow[p] then toneNow[p] + (tone - toneNow[p]) * k else tone
+		toneNow[p] = tone
 		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * Reflections.tone(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or 0, snowAt[p] or 0) * share(bare, i, b.lights, focus, Reflections.REACH)
+		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * tone * share(bare, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -664,7 +671,8 @@ function Reflections.start()
 			groundAt[d :: any] = nil
 			paleAt[d :: any] = nil
 			snowAt[d :: any] = nil
-			missedAt[d :: any] = nil
+			readAt[d :: any] = nil
+			toneNow[d :: any] = nil
 			indoors[d :: any] = nil
 			askedAt[d :: any] = nil
 		end
