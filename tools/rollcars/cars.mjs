@@ -347,6 +347,15 @@ export const ROLL_CARS = [
     shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.1, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.04, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
   },
 
+  // Snowcrest Peaks' ice racing prize (Roblox only, shared/Snowcrest: Gold on all three ice races
+  // and the Championship; Kegan's approved plan 2026-12-26, look approved the same day): an ice-rally
+  // hatch with a lamp pod and skis on the roof. PI 114. Never rolled, sold or in a crate.
+  {
+    id: 'spindrift', name: 'Spindrift', body: 'spindrift', geo: 'spindriftGeo', cls: 'offroad', price: 500000, unlockLevel: 1, event: true,
+    power: 122, grip: 114, weight: 34, skill: 'launch', likes: ['tires', 'diner', 'market'], colors: ['#5fb8e6', '#f4f7fa', '#1c3d5a'],
+    shape: { len: 1.3, wid: 0.84, body: 0.22, lift: 0.1, cabinLen: 0.84, cabinH: 0.22, cabinZ: -0.16, taper: 0.95, hood: 0, wheel: 0.16, drop: 0, nose: 0.04 },
+  },
+
   // Grimsworth Manor's prize (Roblox only, Kegan's approved plan 2026-12-25, model and value shown
   // to him before it goes in; shared/SideQuests "manor"): Lord Cornelius's pearl-white brass-era
   // grand tourer, coach lanterns and a glowing ghost line. PI 142. Never rolled, sold or in a crate.

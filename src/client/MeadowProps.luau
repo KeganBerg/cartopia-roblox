@@ -94,7 +94,7 @@ local function groundAt(x: number, z: number, onPath: boolean?): (number?, Enum.
 		return nil, nil
 	end
 	local m = hit.Material
-	if not onPath and (m == Enum.Material.Concrete or m == Enum.Material.Glacier or m == Enum.Material.Ice) then
+	if not onPath and (m == Enum.Material.Salt or m == Enum.Material.Glacier or m == Enum.Material.Ice) then
 		return nil, nil
 	end
 	return hit.Position.Y, m

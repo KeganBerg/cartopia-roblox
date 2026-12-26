@@ -17,6 +17,8 @@
 --                                                firstGold?, allGold?, place? } finished
 --                                              { op = "cancel", why }  "false" (drove off before
 --                                                 GO), "car", "lost", "warp", "quit"
+--                                              { op = "leg", id, ms, medal, i, of }  a leg of a race
+--                                                 of legs done, the next one's "count" to come
 --                                              { op = "no", why }      "far", "race", "car", "busy"
 -- Boards: ReplicatedStorage.IslandRaceBoards.<id> (StringValue, JSON rows { name, ms }), and each
 -- player's medals and best times as their IslandMedals attribute (Server.medals).
@@ -24,6 +26,10 @@
 -- The Sundown Badlands' canyon rally runs on the same code (server/DesertRally builds it with
 -- IslandRaces.build(shared/DesertRally, its names)): a course module gives the races, routes, medal
 -- times and prizes; cfg the remote's, boards', attribute's and stores' names.
+-- Snowcrest Peaks' ice races too (server/IceRaces), with two kinds of their own: a race scored in
+-- points for so many seconds (race.points, race.secs: the client sends ("score", n) as it ends, held
+-- to what the server saw the car do), kept where the others keep milliseconds, more being better;
+-- and a race of legs run one after the other (race.legs), its medal the lowest won on the way.
 
 local env = (getfenv(1) :: any)
 local function sharedModule(name: string): any
@@ -34,7 +40,10 @@ end
 
 export type Cfg = { event: string, boards: string, attr: string, store: string, label: string }
 export type Car = { x: number, z: number, driving: boolean }
-type Run = { id: string, goAt: number, next: number, x: number?, z: number?, sx: number, sz: number, lastAt: number, lastSeen: number? }
+type Run = { id: string, goAt: number, next: number, x: number?, z: number?, sx: number, sz: number, lastAt: number, lastSeen: number?, seen: number?, claim: number?, legs: Legs? }
+-- (A race of legs, shared/IceRaces' Championship: which race, the leg it's on, its time and lowest
+-- medal so far, and when the next leg is set up.)
+type Legs = { id: string, i: number, ms: number, rank: number, at: number? }
 export type Opts = {
 	sideQuests: any, -- server/SideQuests: state[uid], loaded[uid], mark(uid, key, value)
 	place: (player: Player, cf: CFrame) -> boolean, -- in their car (on foot: their own) at cf
@@ -50,6 +59,7 @@ local function build(Races: any, cfg: Cfg): any
 	local Server = {}
 	Server.__index = Server
 
+	Server.WAIT = 2.5 -- seconds a scored run waits for its player's score
 	Server.FASTEST = 200 -- studs a second no car averages over a whole route (top speed x boost, and some)
 
 	function Server.new()
@@ -100,6 +110,9 @@ local function build(Races: any, cfg: Cfg): any
 		for uid, run in self.runs do
 			local car = cars[uid]
 			local race = Races.get(run.id)
+			if run.legs and run.legs.at then
+				continue -- (between two legs: Server.start puts them on the next line)
+			end
 			if not car or not car.driving or not race then
 				self.runs[uid] = nil
 				send(uid, { op = "cancel", why = "car" })
@@ -121,8 +134,24 @@ local function build(Races: any, cfg: Cfg): any
 				send(uid, { op = "cancel", why = "warp" })
 				continue
 			end
-			local cps = Races.checkpoints(race)
 			local prevAt = run.lastSeen or run.goAt
+			if race.points then
+				-- (What the car could have scored at the speeds it was seen at, with a little over for
+				-- what falls between two looks.)
+				local dt = math.max(now - prevAt, 0)
+				local moved = math.sqrt((car.x - px) ^ 2 + (car.z - pz) ^ 2)
+				if dt > 0 then
+					run.seen = (run.seen or 0) + Races.seenPoints(dt, car.x, car.z, moved / dt)
+				end
+				run.x, run.z, run.lastSeen = car.x, car.z, now
+				local over = now - run.goAt - race.secs
+				if over >= 0 and (run.claim or over > Server.WAIT) then
+					self.runs[uid] = nil
+					table.insert(done, { uid, run.id, math.floor(math.clamp(run.claim or 0, 0, run.seen or 0)), run.legs })
+				end
+				continue
+			end
+			local cps = Races.checkpoints(race)
 			local finished: number? = nil
 			while run.next <= #cps do
 				local cp = cps[run.next]
@@ -145,7 +174,7 @@ local function build(Races: any, cfg: Cfg): any
 				if finished < Races.length(race) / Server.FASTEST then
 					send(uid, { op = "cancel", why = "warp" })
 				else
-					table.insert(done, { uid, run.id, math.floor(finished * 1000 + 0.5) })
+					table.insert(done, { uid, run.id, math.floor(finished * 1000 + 0.5), run.legs })
 				end
 				continue
 			end
@@ -157,17 +186,49 @@ local function build(Races: any, cfg: Cfg): any
 		return out, done
 	end
 
+	-- A scored run's points, as its player's screen counted them.
+	function Server.score(self: any, uid: number, n: any)
+		local run = self.runs[uid]
+		local race = run and Races.get(run.id)
+		if race and race.points and type(n) == "number" and n == n then
+			run.claim = n
+		end
+	end
+
+	-- A leg of a race of legs done (`legs`: the state it was run with). Returns its event, and the
+	-- whole race's result once it's over as { id, ms, medal } (no medal in a leg ends it there).
+	function Server.leg(legs: Legs, id: string, ms: number): ({ [string]: any }, { any }?)
+		local whole = assert(Races.get(legs.id))
+		local race = assert(Races.get(id))
+		local medal = Races.medal(race, ms / 1000)
+		legs.rank = math.min(legs.rank, if medal then Races.RANK[medal] else 0)
+		-- (The scored leg's points are no part of the time.)
+		legs.ms += if race.points then 0 else ms
+		local e = { op = "leg", id = id, ms = ms, medal = medal, i = legs.i, of = #whole.legs }
+		if medal == nil or legs.i >= #whole.legs then
+			return e, { legs.id, legs.ms, Races.medalOf(legs.rank) }
+		end
+		legs.i += 1
+		return e, nil
+	end
+
 	-- What a finish earns, from the player's saved state (st: their side-quest state). Returns the
 	-- "done" event and the marks to save as { key, value }.
-	function Server.result(st: { [string]: number }, id: string, ms: number): ({ [string]: any }, { { any } })
+	-- (won: the medal of a race of legs, which its time alone doesn't give.)
+	function Server.result(st: { [string]: number }, id: string, ms: number, won: string?): ({ [string]: any }, { { any } })
 		local race = assert(Races.get(id))
 		local marks: { { any } } = {}
-		local medal = Races.medal(race, ms / 1000)
+		local medal = if race.legs then won else Races.medal(race, ms / 1000)
 		local prevBest = st[Races.bestKey(id)]
-		local best = if prevBest then -prevBest else nil
-		local pb = best == nil or ms < best
+		-- (Saved so that more is better: times negative, points as they are.)
+		local sign = if race.points then 1 else -1
+		local best = if prevBest then sign * prevBest else nil
+		local pb = best == nil or sign * ms > sign * best
+		if race.legs and not medal or race.points and ms <= 0 then
+			pb = false -- (not run to its end, or nothing scored)
+		end
 		if pb then
-			table.insert(marks, { Races.bestKey(id), -ms })
+			table.insert(marks, { Races.bestKey(id), sign * ms })
 		end
 		local rank = if medal then Races.RANK[medal] else 0
 		local oldRank = st[Races.medalKey(id)] or 0
@@ -195,7 +256,7 @@ local function build(Races: any, cfg: Cfg): any
 			medal = medal,
 			best = if pb then ms else best,
 			pb = pb and best ~= nil,
-			first = best == nil,
+			first = best == nil and pb,
 			firstGold = firstGold,
 			allGold = allGold,
 		}, marks
@@ -207,7 +268,7 @@ local function build(Races: any, cfg: Cfg): any
 		local parts = {}
 		for _, r in Races.LIST do
 			local best = st and st[Races.bestKey(r.id)]
-			parts[#parts + 1] = `{r.id}={(st and st[Races.medalKey(r.id)]) or 0}:{if best then -best else 0}`
+			parts[#parts + 1] = `{r.id}={(st and st[Races.medalKey(r.id)]) or 0}:{if best then math.abs(best) else 0}`
 		end
 		return table.concat(parts, ",")
 	end
@@ -261,7 +322,7 @@ local function build(Races: any, cfg: Cfg): any
 		end
 		local function refresh(id: string)
 			local ok, page = pcall(function()
-				return ordered(id):GetSortedAsync(true, BOARD_TOP):GetCurrentPage()
+				return ordered(id):GetSortedAsync(not Races.get(id).points, BOARD_TOP):GetCurrentPage()
 			end)
 			if not ok or not page then
 				return
@@ -296,9 +357,13 @@ local function build(Races: any, cfg: Cfg): any
 		local function record(player: Player, id: string, ms: number)
 			local uid = player.UserId
 			local list = rows[id]
+			local more = Races.get(id).points == true
+			local function beats(a: number, b: number): boolean
+				return if more then a > b else a < b
+			end
 			for i = #list, 1, -1 do
 				if list[i].id == uid then
-					if list[i].ms <= ms then
+					if not beats(ms, list[i].ms) then
 						return
 					end
 					table.remove(list, i)
@@ -306,13 +371,13 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			table.insert(list, { id = uid, name = player.DisplayName, ms = ms })
 			table.sort(list, function(a, b)
-				return a.ms < b.ms
+				return beats(a.ms, b.ms)
 			end)
 			show(id)
 			task.spawn(function()
 				pcall(function()
 					ordered(id):UpdateAsync(tostring(uid), function(old: any): number?
-						if type(old) == "number" and old > 0 and old <= ms then
+						if type(old) == "number" and old > 0 and not beats(ms, old) then
 							return nil
 						end
 						return ms
@@ -345,9 +410,26 @@ local function build(Races: any, cfg: Cfg): any
 			return { x = p.X, z = p.Z, driving = player:GetAttribute("Driving") == true }
 		end
 
+		-- Their car on a race's start line and the countdown on: the event to send (nil: no car).
+		local function line(player: Player, race: any): { [string]: any }?
+			local x, y, z, dx, dz = Races.startSpot(race)
+			local at = Vector3.new(x, y, z)
+			local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+			local ok = if race.rental then opts.rentBuggy(player, cf) else opts.place(player, cf)
+			if not ok then
+				return nil
+			end
+			local c = carOf(player)
+			return self:begin(player.UserId, race.id, workspace:GetServerTimeNow(), if c then c.x else x, if c then c.z else z)
+		end
+
 		local last: { [number]: number } = {}
 		event.OnServerEvent:Connect(function(player: Player, op: any, id: any)
 			local uid = player.UserId
+			if op == "score" then
+				self:score(uid, id)
+				return
+			end
 			local t = os.clock()
 			if t - (last[uid] or 0) < 0.8 then
 				return
@@ -390,26 +472,33 @@ local function build(Races: any, cfg: Cfg): any
 			local sx0, _, sz0 = Races.startSpot(race)
 			local p = root.Position
 			local near = math.min((p.X - ax) ^ 2 + (p.Z - az) ^ 2, (p.X - sx0) ^ 2 + (p.Z - sz0) ^ 2)
+			if Races.desk then
+				local dx, _, dz = Races.desk(race)
+				if dx then
+					near = math.min(near, (p.X - dx) ^ 2 + (p.Z - dz) ^ 2)
+				end
+			end
 			if near > (Races.REACH + 20) ^ 2 then
 				event:FireClient(player, { op = "no", why = "far" })
 				return
 			end
-			local x, y, z, dx, dz = Races.startSpot(race)
-			local at = Vector3.new(x, y, z)
-			local cf = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
-			local ok = if race.rental then opts.rentBuggy(player, cf) else opts.place(player, cf)
-			if not ok then
+			local first = if race.legs then Races.get(race.legs[1]) else race
+			local e = line(player, first)
+			if not e then
 				event:FireClient(player, { op = "no", why = "car" })
 				return
 			end
-			local c = carOf(player)
-			event:FireClient(player, self:begin(uid, race.id, workspace:GetServerTimeNow(), if c then c.x else x, if c then c.z else z))
+			if race.legs then
+				self.runs[uid].legs = { id = race.id, i = 1, ms = 0, rank = 3 }
+				e.leg, e.of = 1, #race.legs
+			end
+			event:FireClient(player, e)
 		end)
 
-		local function finish(player: Player, id: string, ms: number)
+		local function finish(player: Player, id: string, ms: number, won: string?)
 			local uid = player.UserId
 			local st = sq.state[uid] or {}
-			local e, marks = Server.result(st, id, ms)
+			local e, marks = Server.result(st, id, ms, won)
 			for _, m in marks do
 				sq:mark(uid, m[1], m[2])
 			end
@@ -432,6 +521,37 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			player:SetAttribute(cfg.attr, Server.medals(sq.state[uid]))
 			event:FireClient(player, e)
+		end
+
+		-- A leg done: the next one's line after a breath, or the whole race's result.
+		local function finishLeg(player: Player, id: string, ms: number, legs: Legs)
+			local uid = player.UserId
+			local e, over = Server.leg(legs, id, ms)
+			event:FireClient(player, e)
+			if over then
+				finish(player, over[1], over[2], over[3])
+				return
+			end
+			local wait: Run = { id = id, goAt = 0, next = 1, sx = 0, sz = 0, lastAt = 0, legs = legs }
+			legs.at = os.clock() + Races.BREAK
+			self.runs[uid] = wait
+			task.delay(Races.BREAK, function()
+				-- (Left, or quit, meanwhile.)
+				if self.runs[uid] ~= wait or not player.Parent then
+					return
+				end
+				legs.at = nil
+				local whole = Races.get(legs.id)
+				local go = line(player, Races.get(whole.legs[legs.i]))
+				if not go then
+					self.runs[uid] = nil
+					event:FireClient(player, { op = "cancel", why = "car" })
+					return
+				end
+				self.runs[uid].legs = legs
+				go.leg, go.of = legs.i, #whole.legs
+				event:FireClient(player, go)
+			end)
 		end
 
 		Players.PlayerRemoving:Connect(function(player: Player)
@@ -483,7 +603,12 @@ local function build(Races: any, cfg: Cfg): any
 			for _, d in done do
 				local player = Players:GetPlayerByUserId(d[1])
 				if player then
-					local ok, err = pcall(finish, player, d[2], d[3])
+					local ok, err
+					if d[4] then
+						ok, err = pcall(finishLeg, player, d[2], d[3], d[4])
+					else
+						ok, err = pcall(finish, player, d[2], d[3])
+					end
 					if not ok then
 						warn(`{cfg.label} finish:`, err)
 					end

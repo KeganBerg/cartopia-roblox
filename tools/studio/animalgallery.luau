@@ -42,6 +42,35 @@ for id in packs do
 		end
 	end
 end
+-- Drawn at full detail, as the server has them (Builder.sharpenWheels): Roblox's own coarser copies
+-- pull the coats' colours apart and make the joins ragged, which players never see.
+local keys, at, busy, sharp = library:GetChildren(), 0, 12, 0
+for _ = 1, busy do
+	task.spawn(function()
+		while at < #keys do
+			at += 1
+			local d = keys[at]
+			local ok, made = pcall(function()
+				return (game:GetService("AssetService") :: any):CreateMeshPartAsync((Content :: any).fromUri(d.MeshId), {
+					RenderFidelity = Enum.RenderFidelity.Precise,
+					CollisionFidelity = Enum.CollisionFidelity.Box,
+				})
+			end)
+			if ok and made then
+				made.Name, made.Anchored = d.Name, true
+				made.Parent = library
+				d:Destroy()
+				sharp += 1
+			end
+		end
+		busy -= 1
+	end)
+end
+local began = os.clock()
+while busy > 0 and os.clock() - began < 90 do
+	task.wait(0.2)
+end
+print(`GALLERY {sharp} of {#keys} at full detail`)
 library.Parent = RS
 local missing, bad, count = {}, {}, 0
 for key, name in wanted do

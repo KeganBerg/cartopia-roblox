@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { C, E, S, chain, clamp, cut, grad, len3, place, r4, smax, smin, surface, union } from './bones.mjs'
+import { C, E, S, chain, clamp, cut, grad, len3, meld, meldLight, place, r4, smax, smin, surface, union } from './bones.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../../..')
@@ -158,9 +158,9 @@ function refine(tris, f, g, size) {
 }
 
 // A piece: main field `f` cut into coat colours by `regions` ([role, g], the first that claims a
-// spot wins), and `extra` fields with a role each (eyes, nose, collar). shade: the field its light
-// falls by, if not its own (two pieces melted together, so no seam shows where they meet).
-export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05, shade = f }) {
+// spot wins), and `extra` fields with a role each (eyes, nose, collar). light: which way it
+// faces for the light, if not its own slope (bones.mjs meldLight).
+export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05, light }) {
   const subs = {}
   // (Thins a colour's inside again after the splitting along its edge, the edge itself kept.)
   const thin = (list) => {
@@ -182,7 +182,7 @@ export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra
     for (let i = 0; i < out.length; i += 3) res.push([at(out[i]), at(out[i + 1]), at(out[i + 2])])
     return res
   }
-  const put = (key, list, field) => {
+  const put = (key, list, field, way = (...p) => grad(field, ...p, 0.006)) => {
     const s = (subs[key] ??= { pos: [], nrm: [], idx: [], seen: new Map() })
     for (const t of list) {
       const ids = t.map((p) => {
@@ -192,7 +192,7 @@ export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra
           id = s.pos.length / 3
           s.seen.set(k, id)
           s.pos.push(...p.map(r4))
-          s.nrm.push(...grad(field, ...p, 0.006).map((x) => Math.round(x * 100) / 100))
+          s.nrm.push(...way(...p).map((x) => Math.round(x * 100) / 100))
         }
         return id
       })
@@ -215,10 +215,10 @@ export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra
     // (A speck of a few flat triangles left between two colours would be a mesh of its own, with no
     // thickness, which Roblox may drop from the pack: it goes to its neighbour's colour.)
     const [mine, others] = speck(b) ? [[...a, ...b], []] : speck(a) ? [[], [...b, ...a]] : [a, b]
-    put(key, thin(mine), shade)
+    put(key, thin(mine), f, light)
     rest = others
   }
-  put(role, thin(rest), shade)
+  put(role, thin(rest), f, light)
   for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: e.err ?? 0.0015 }, e.tris)), e.f)
   for (const s of Object.values(subs)) delete s.seen
   for (const k of Object.keys(subs)) if (!subs[k].idx.length) delete subs[k]
@@ -272,10 +272,10 @@ function dog(b) {
   const n1 = joints.head
   const nr = [0.25 * g * b.thick, 0.185 * b.head * b.thick]
   const neck = curls(union(0.08, C([0, -0.08, -0.05], n1, nr[0], nr[1]), ...(b.ruff ? [E([0, n1[1] * 0.45, n1[2] * 0.5 - 0.01], [0.28 * g, 0.24 * g, 0.24 * g])] : [])))
-  // (Neck and body take the light as one, so no seam shows between them.)
+  // (Neck and body grow out of each other in one soft curve, so no seam shows between them.)
   const neckOn = (x, y, z) => neck(x - joints.neck[0], y - joints.neck[1], z - joints.neck[2])
   const bodyOn = (x, y, z) => coat(x + joints.neck[0], y + joints.neck[1], z + joints.neck[2])
-  pieces.push(piece('body', { f: coat, shade: union(0.12, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: R.body?.(ctx) ?? [] }))
+  pieces.push(piece('body', { f: meld(0.09, coat, neckOn, 0.004), light: meldLight(0.16, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: R.body?.(ctx) ?? [] }))
   const nl = len3(...n1), nd = n1.map((v) => v / nl)
   const along = 0.6
   const ring = (x, y, z) => smax(neck(x, y, z) - 0.028, Math.abs(x * nd[0] + y * nd[1] + z * nd[2] - nl * along) - 0.042, 0.012)
@@ -285,7 +285,7 @@ function dog(b) {
   const tagAt = add3(throat, [0, -0.05, 0.018])
   const tag = (x, y, z) => smax(len3(x - tagAt[0], y - tagAt[1], 0) - 0.06, Math.abs(z - tagAt[2]) - 0.013, 0.01)
   pieces.push(piece('neck', {
-    f: neck, shade: union(0.12, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: R.neck?.({ ...ctx, n1, nl, nd }) ?? [],
+    f: meld(0.09, neck, bodyOn), light: meldLight(0.16, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: R.neck?.({ ...ctx, n1, nl, nd }) ?? [],
     extra: [
       { role: 'collar', f: ring, ...collarBox, step: 0.013, tris: 420 },
       { role: 'tag', f: tag, ...box(tagAt, 0.1), tris: 60 },
@@ -561,7 +561,7 @@ const BREEDS = {
     regions: {
       body: (c) => [
         ['light', bellyBib(0.2, 0.26, 0.03, 1.6)(c)],
-        ['mark', (x, y, z) => -(y - c.by - 0.02) + 0.03 * Math.sin(z * 8) + Math.max(0, z - c.z1 + 0.05) * 0.9],
+        ['mark', (x, y, z) => -(y - c.by - 0.02) + 0.03 * Math.sin(z * 8) + Math.max(0, z - c.z1 + 0.3) * 2.6],
       ],
       neck: () => [['light', (x, y, z) => y - z * 1.25 + 0.05]],
       head: ({ s, ears }) => [['light', (x, y, z) => {
