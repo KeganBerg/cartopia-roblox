@@ -40,13 +40,13 @@ export const ROLES = {
 // ---------------------------------------------------------------------------------------------
 // Helpers
 
-const both = (g) => [g(-1), g(1)]
-const lerp = (a, b, t) => a + (b - a) * t
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+export const both = (g) => [g(-1), g(1)]
+export const lerp = (a, b, t) => a + (b - a) * t
+export const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 // A field's bumps: locks of fur (soft waves) or a poodle's curls, `amp` studs deep.
-const fur = (f, amp, freq) => (x, y, z) => f(x, y, z) + amp * Math.sin(x * freq + 1.3 * Math.sin(z * freq * 0.7)) * Math.sin(y * freq * 0.9 + 0.8) * Math.sin(z * freq * 0.8 + 1.7 * Math.sin(y * freq * 0.5))
+export const fur = (f, amp, freq) => (x, y, z) => f(x, y, z) + amp * Math.sin(x * freq + 1.3 * Math.sin(z * freq * 0.7)) * Math.sin(y * freq * 0.9 + 0.8) * Math.sin(z * freq * 0.8 + 1.7 * Math.sin(y * freq * 0.5))
 // A poodle's curls: `n` little round tufts packed over a field, from a box's middle c and half-size r.
-function tufts(f, n, c, r, q) {
+export function tufts(f, n, c, r, q) {
   const list = Array.from({ length: n }, (_, i) => {
     const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - y * y)
     return [...onto(f, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * y, c[2] + r[2] * m * Math.sin(a)]), q * (0.85 + 0.3 * rnd())]
@@ -63,7 +63,7 @@ function tufts(f, n, c, r, q) {
   }
 }
 // Moves a point onto a field's surface.
-function onto(f, p) {
+export function onto(f, p) {
   let q = [...p]
   for (let i = 0; i < 12; i++) {
     const d = f(...q)
@@ -73,7 +73,7 @@ function onto(f, p) {
   return q
 }
 // A line drawn on a surface: a thin tube through points pulled onto it.
-function lineOn(f, pts, r) {
+export function lineOn(f, pts, r) {
   const fine = []
   for (let i = 0; i + 1 < pts.length; i++) for (let t = 0; t < 4; t++) fine.push(onto(f, pts[i].map((v, k) => lerp(v, pts[i + 1][k], t / 4))))
   fine.push(onto(f, pts[pts.length - 1]))
@@ -156,7 +156,7 @@ function refine(tris, f, g, size) {
 
 // A piece: main field `f` cut into coat colours by `regions` ([role, g], the first that claims a
 // spot wins), and `extra` fields with a role each (eyes, nose, collar).
-function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05 }) {
+export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05 }) {
   const subs = {}
   // (Thins a colour's inside again after the splitting along its edge, the edge itself kept.)
   const thin = (list) => {
@@ -209,12 +209,12 @@ function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], 
     rest = b
   }
   put(role, thin(rest), f)
-  for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: 0.0015 }, e.tris)), e.f)
+  for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: e.err ?? 0.0015 }, e.tris)), e.f)
   for (const s of Object.values(subs)) delete s.seen
   for (const k of Object.keys(subs)) if (!subs[k].idx.length) delete subs[k]
   return { name, subs, count: Object.values(subs).reduce((n, s) => n + s.idx.length / 3, 0) }
 }
-const box = (c, r) => ({ lo: c.map((v, k) => v - (Array.isArray(r) ? r[k] : r)), hi: c.map((v, k) => v + (Array.isArray(r) ? r[k] : r)) })
+export const box = (c, r) => ({ lo: c.map((v, k) => v - (Array.isArray(r) ? r[k] : r)), hi: c.map((v, k) => v + (Array.isArray(r) ? r[k] : r)) })
 
 let seed = 5
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -472,7 +472,7 @@ function spots(n, lo, hi, r) {
   }
 }
 // Spots that sit on the surface: scattered over the shell of a box shape.
-const shell = (n, c, r, q, f) => {
+export const shell = (n, c, r, q, f) => {
   const list = Array.from({ length: n }, (_, i) => {
     // (Evenly round it: the golden spiral, nudged.)
     const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + rnd() * 0.5, m = Math.sqrt(1 - y * y)
