@@ -348,7 +348,10 @@ do
 				continue
 			end
 			local function at(px: number, pz: number): any
-				return if Desert.near(px, pz, 0) then Desert.sample(px, pz, true) else Landscape.sample(px, pz)
+				-- (Just outside the box too, wherever it's past the world's edge: Landscape.sample out
+				-- there still gives its rim's cliffs, 340 up, and the grid's outermost points stood
+				-- as a row of thin red spikes along the desert's skyline, Studio 2026-12-26.)
+				return if math.max(px, pz) > Landscape.REACH or Desert.near(px, pz, 0) then Desert.sample(px, pz, true) else Landscape.sample(px, pz)
 			end
 			local s = at(x, z)
 			local ddx = at(x + 6, z).h - at(x - 6, z).h
@@ -407,7 +410,8 @@ do
 				continue
 			end
 			local function at(px: number, pz: number): any
-				return if Snowcrest.near(px, pz, 0) then Snowcrest.sample(px, pz) else Landscape.sample(px, pz)
+				-- (Just outside the box too, as the desert's.)
+				return if math.max(px, -pz) > Landscape.REACH or Snowcrest.near(px, pz, 0) then Snowcrest.sample(px, pz) else Landscape.sample(px, pz)
 			end
 			local s = at(x, z)
 			local ddx = at(x + 6, z).h - at(x - 6, z).h
