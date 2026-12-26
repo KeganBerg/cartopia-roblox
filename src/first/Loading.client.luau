@@ -207,13 +207,15 @@ local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picki
 if origin and workspace.StreamingEnabled then
 	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
 end
+local streamS = os.clock() - stepAt
 screen:set(LABEL, 0.55)
 waitFor(function()
 	local c = workspace:FindFirstChild("Countryside")
 	return picking or (c ~= nil and c:GetAttribute("Drawn") == true)
 end)
 
-stepDone("streamed")
+-- (Split for the owner's line: the stream request, then the countryside drawn round the town.)
+stepDone(string.format("streamed (%.1fs + land %.1fs)", streamS, os.clock() - stepAt - streamS))
 -- 5. Every mesh, texture and picture in them, downloaded together.
 -- One instance for each new mesh, texture or picture under root. Instances, not id strings:
 -- PreloadAsync takes a bare id string for a picture, so every mesh id handed over as a string
@@ -312,7 +314,9 @@ screen:finish()
 spin:Disconnect()
 -- The owner (Kegan) sees where the time went, for half a minute in the corner.
 local OWNER = 122354997
-local line = string.format("Load %.0fs: %s", os.clock() - started, table.concat(steps, " · "))
+local countryside = workspace:FindFirstChild("Countryside")
+local drawInfo = countryside and countryside:GetAttribute("DrawInfo")
+local line = string.format("Load %.0fs: %s", os.clock() - started, table.concat(steps, " · ")) .. (if type(drawInfo) == "string" then " (land " .. drawInfo .. ")" else "")
 local server = player:GetAttribute("LoadInfo")
 local shapes = workspace:GetAttribute("ShapesSeconds")
 local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
