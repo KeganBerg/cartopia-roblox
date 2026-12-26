@@ -1680,7 +1680,7 @@ local function dressing(add: any)
 	for k, r in { { 9, "#9b2f22" }, { 8.4, "#e0d9c0" }, { 7.6, "#3c4a5a" } } do
 		add("FloorBadge", "Cylinder", 15, Y3 + 0.01 + k * 0.012, 61.5, 0.02, r[1] :: number, r[1] :: number, r[2] :: string, { m = "SmoothPlastic", rz = HALF_PI })
 	end
-	add("FloorBadgeNo", "Block", 15, Y3 + 0.065, 61.5, 3.6, 5, 0.02, "#3c4a5a", { text = "9", tc = "#f2e9c8", ts = "none", font = "Oswald", pad = 0.02, ry = math.pi, rx = HALF_PI })
+	add("FloorBadgeNo", "Block", 15, Y3 + 0.065, 61.5, 3.6, 5, 0.02, "#3c4a5a", { text = "9", tc = "#f2e9c8", ts = "none", font = "Oswald", pad = 0.02, ry = HALF_PI, rx = HALF_PI, t = 1 })
 	filing(wall(Y3, "u+", 0), 50, 4, 3)
 	manuals(wall(Y3, "u-", 30), 53, 6, 2)
 	riser(wall(Y3, "u-", 30), 70, "#7c8a92")

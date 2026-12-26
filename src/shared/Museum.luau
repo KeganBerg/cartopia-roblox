@@ -396,11 +396,11 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 	-- shape stays inside the frame. (They were all one picture of squares, the sun square too.)
 	local layer = 0.15
 	local function rect(du: number, dy: number, pw: number, ph: number, c: string, o: { [string]: any }?)
-		layer += 0.006
+		layer += 0.012
 		at(du * w, dy * h, layer, pw * w, ph * h, 0.05, c, "Paint", o)
 	end
 	local function oval(du: number, dy: number, pw: number, ph: number, c: string, o: { [string]: any }?)
-		layer += 0.006
+		layer += 0.012
 		local q: { [string]: any } = { s = "Egg" }
 		for k, x in (o or {}) :: { [string]: any } do
 			q[k] = x
@@ -409,7 +409,7 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 	end
 	-- (A peak: two wedges back to back, its foot at dy.)
 	local function peak(du: number, dy: number, pw: number, ph: number, c: string)
-		layer += 0.006
+		layer += 0.012
 		for _, e in { -1, 1 } do
 			-- (Each wedge's tall end to the middle, whichever way the wall faces.)
 			local turn = if along then -e * HALF_PI elseif e > 0 then math.pi else 0
@@ -485,7 +485,7 @@ local function painting(out: { Piece }, a: number, y: number, l: number, fa: num
 		end
 		rect(0, -0.43, 1, 0.14, "#2a2033")
 	end
-	at(0, 0, 0.33, w, h, 0.02, "#fffaf0", "Varnish", { m = "Glass", t = 0.92, tier = "fine" })
+	at(0, 0, 0.5, w, h, 0.02, "#fffaf0", "Varnish", { m = "Glass", t = 0.92, tier = "fine" })
 end
 Museum.painting = painting
 
@@ -841,8 +841,8 @@ local function sculpture(out: { Piece }, a: number, l: number, k: number)
 		add(out, "WaveStem", "Block", a, y + 1.2, l, 0.5, 2.6, 0.9, "#4f7f7a", { m = "Metal", rz = 0.25 })
 		add(out, "WaveCurl", "Ball", a + 0.1, y + 0.5, l, 2.6, 1.1, 1.8, "#4f7f7a", { s = "Egg", m = "Metal" })
 		add(out, "GullBody", "Ball", a - 0.3, y + 3.1, l, 2.8, 0.9, 0.9, BRONZE, { s = "Egg", m = "Metal", rz = 0.2 })
-		add(out, "GullHead", "Ball", a + 1.15, y + 3.6, l, 0.8, 0.7, 0.7, BRONZE, { s = "Egg", m = "Metal" })
-		add(out, "GullBeak", "Block", a + 1.65, y + 3.6, l, 0.5, 0.16, 0.18, GOLD, { m = "Metal" })
+		add(out, "GullHead", "Ball", a + 0.95, y + 3.42, l, 0.8, 0.7, 0.7, BRONZE, { s = "Egg", m = "Metal" })
+		add(out, "GullBeak", "Block", a + 1.4, y + 3.42, l, 0.5, 0.16, 0.18, GOLD, { m = "Metal" })
 		for _, e in { -1, 1 } do
 			add(out, "GullWing", "Block", a - 0.3, y + 3.75, l + e * 1.1, 1.3, 0.16, 2, BRONZE, { m = "Metal", rx = -e * 0.6 })
 			add(out, "GullWing", "Block", a - 0.5, y + 4.5, l + e * 2.75, 0.9, 0.14, 1.9, BRONZE, { m = "Metal", rx = -e * 0.2 })
