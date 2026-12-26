@@ -30,6 +30,7 @@ local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
 local Sandglass = require(Shared:WaitForChild("Sandglass")) :: any
 local SandglassCity = require(Shared:WaitForChild("SandglassCity")) :: any
+local ValeCaves = require(Shared:WaitForChild("ValeCaves")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
@@ -167,6 +168,10 @@ function LandCatch.start()
 		-- (Nor the Temple of the Sun's cave, shaft and vault, inside Mango Key's hill and Mount Ember:
 		-- client/IslandTemple catches the shaft's falls.)
 		if Temple.inside(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor the Comet Vault's caves and rooms under Snowcrest Peaks: client/Vale catches their falls.)
+		if ValeCaves.inside(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Catacombs, deep under the sewer: shared/Catacombs catches its own falls.)

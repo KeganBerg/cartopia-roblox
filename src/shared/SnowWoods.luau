@@ -40,6 +40,9 @@ Woods.RESERVED = {
 	{ 372, 10884, 90 }, -- Halfway Station
 	{ 690, 11190, 170 }, -- Mount Halvard's summit
 	{ -440, 11250, 320 }, -- the Vale Glacier's tongue
+	{ -604, 10990, 46 }, -- its snout, behind the lodge (shared/ValePlaces)
+	{ -1361, 9850, 26 }, -- Steamvale's cave
+	{ -1148, 10880, 74 }, -- the ladder and the last cabin of the Old Line
 }
 -- Under the lifts (shared/SnowLifts): the chairlift, the gondola.
 Woods.LIFTS = { Snow.LIFTS.chair, Snow.LIFTS.gondola }

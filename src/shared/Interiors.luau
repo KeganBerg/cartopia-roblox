@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local Vale = shared("Vale")
 
 type Piece = { [string]: any }
 
@@ -3627,6 +3628,53 @@ end
 -- Every one a chalet's ground floor: a plank floor, timber beams across the ceiling, a stone
 -- feature somewhere, warm light, snow-country things.
 
+-- One of the village's six old posters, framed on a side wall (side -1 / 1) with its middle at depth
+-- b: a mountain, its year, its words and a painted note with its letter in it (the notes, oldest
+-- first, are the song shared/Vale's piano wants).
+local function valePoster(kit: Kit, side: number, b: number, shop: string, back: string, high: number?)
+	local q: any = nil
+	for _, p in Vale.POSTERS do
+		if p.shop == shop then
+			q = p
+		end
+	end
+	local y0 = high or 5.5
+	-- (off: along the wall, to the right as you look at it; up: its bottom, from the poster's; out:
+	-- how far it stands from the wall.)
+	local function lay(n: string, off: number, up: number, w: number, h: number, out: number, c: string, round: boolean?): Piece
+		local a, d = side * (kit.W / 2 - 0.45 - out), b - side * off
+		if round then
+			return kit:rod(n, a, y0 + up + h / 2, d, 0.05, w, c)
+		end
+		-- (Its front turned to face into the room: words go on a piece's front.)
+		local p = kit:box(n, a, y0 + up, d, w, h, 0.05, c)
+		p.ry = side * HALF_PI
+		return p
+	end
+	local INK, PAPER = "#2e2117", "#f0e4c8"
+	lay("PosterFrame", 0, 0, 4.4, 5.8, 0, "#3b2718")
+	lay("PosterPaper", 0, 0.2, 4, 5.4, 0.05, PAPER)
+	lay("PosterSky", 0, 2.55, 3.6, 2.85, 0.1, back)
+	lay("PosterSun", 0.95, 4.2, 0.85, 0.85, 0.13, "#ffd98a", true)
+	-- (A peak and its snow, clear of the sky's edges.)
+	local peak = lay("PosterPeak", -0.5, 2.9, 1.45, 1.45, 0.16, "#4a6076")
+	peak.rz = math.pi / 4
+	local cap = lay("PosterSnowcap", -0.5, 4.07, 0.5, 0.5, 0.2, "#ffffff")
+	cap.rz = math.pi / 4
+	lay("PosterSlope", 0, 2.55, 3.6, 0.95, 0.24, "#e8f0f5")
+	local function words(n: string, off: number, up: number, w: number, h: number, text: string, c: string, tc: string)
+		local p = lay(n, off, up, w, h, 0.28, c)
+		p.text, p.tc, p.font, p.centre, p.pad = text, tc, "LuckiestGuy", true, 0.1
+	end
+	words("PosterWords", 0, 1.72, 3.6, 0.72, q.words, INK, PAPER)
+	words("PosterYear", -0.75, 0.4, 2, 1.15, tostring(q.year), PAPER, INK)
+	-- The note: its head with the letter in it, its stem and flag.
+	lay("NoteHead", 0.95, 0.4, 1.05, 1.05, 0.12, "#a8322a", true)
+	lay("NoteStem", 1.42, 0.92, 0.1, 0.76, 0.12, "#a8322a")
+	local p = lay("NoteLetter", 0.95, 0.58, 0.68, 0.68, 0.3, "#a8322a")
+	p.text, p.tc, p.font, p.centre, p.pad = q.note, "#ffffff", "LuckiestGuy", true, 0
+end
+
 local PINE_WOOD, DARK_BEAM = "#a0784f", "#5a3a22"
 -- Beams across the ceiling and a plank floor, the chalets' own look.
 local function chaletRoom(kit: Kit, floor: string)
@@ -3774,6 +3822,7 @@ FIT.fondue = function(kit)
 end
 
 MORE.fondue = function(kit)
+	valePoster(kit, 1, 9, "cafe", "#b9553f")
 	local W, D = kit.W, kit.D
 	-- Tables, each with a fondue pot on a little burner, bread cubes and long forks.
 	local spots = { { 4, 9 }, { 13, 9 }, { 4, 17 }, { 13, 17 } }
@@ -3860,6 +3909,7 @@ FIT.skirent = function(kit)
 end
 
 MORE.skirent = function(kit)
+	valePoster(kit, 1, 24, "rentals", "#3f8fb0", 7.4)
 	local W, D = kit.W, kit.D
 	-- A fitting bench with a pair of boots, a stool.
 	kit:legged("FittingBench", -5, 0.08, 12, 7, 2, 2.2, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
@@ -3974,6 +4024,7 @@ FIT.tickets = function(kit)
 end
 
 MORE.tickets = function(kit)
+	valePoster(kit, -1, 10, "tickets", "#d98a3c")
 	local W, D = kit.W, kit.D
 	-- Lockers down the right wall: one steel cabinet, its doors in an even grid (Studio 2026-12-26:
 	-- separate boxes looked uneven and ran into each other), a bench in front.
@@ -4060,6 +4111,7 @@ FIT.gear = function(kit)
 end
 
 MORE.gear = function(kit)
+	valePoster(kit, 1, 17, "gear", "#5a7fa8")
 	local W, D = kit.W, kit.D
 	-- A mannequin in full gear by the window.
 	local ma, mb = W / 2 - 5, 4.5
@@ -4177,6 +4229,7 @@ FIT.bakery = function(kit)
 end
 
 MORE.bakery = function(kit)
+	valePoster(kit, 1, 13, "bakery", "#8a5a8f")
 	local W = kit.W
 	-- The worktable: flour dust, a rolling pin, dough, a sack of flour.
 	kit:legged("WorkTable", -6, 0.08, 14, 8, 3.2, 3, "#d9c6a5", "Wood", true, DARK_BEAM, "Wood")
@@ -4258,6 +4311,7 @@ FIT.inn = function(kit)
 end
 
 MORE.inn = function(kit)
+	valePoster(kit, 1, 22, "inn", "#33496e")
 	local W, D = kit.W, kit.D
 	-- (The marmot's portrait beside the key board behind reception: FIT.inn's.)
 	local pa = math.min(0, W / 2 - 12 - 7)
@@ -4501,6 +4555,8 @@ FIT.lodgelobby = function(kit)
 	kit:rod("DeskLampShade", ra + 5.6, 5.2, D - 7.8, 1.8, 0.7, "#2e7d4f", "Glass")
 	kit:rod("DeskLampGlow", ra + 5.6, 4.95, D - 7.8, 1.5, 0.3, "#fff1cc", "Neon")
 	kit:spot(ra, D - 5, 0, -1, nil, "staff")
+	-- (Old Bertil himself, client/Vale: nobody else stands there.)
+	kit.spots[#kit.spots].dress = "quest"
 	-- The key cubbies: pigeonholes with room keys, a letter waiting in a few.
 	kit:box("CubbyBack", ra, 4.94, D - 0.75, 12.9, 6.3, 0.3, "#3b2718", "Wood")
 	for row = 0, 4 do
@@ -4543,6 +4599,8 @@ MORE.lodgelobby = function(kit)
 	-- ring of heights round it, one hand pointing at the summit, five round sockets underneath,
 	-- empty, a plaque.
 	local ca = -3
+	-- (Nobody stands about in front of it: its sockets are a puzzle to see and reach.)
+	kit.open = { ca - 6, ca + 8, D - 14, D }
 	local function disc(n: string, a: number, y: number, out: number, thick: number, dia: number, c: string, m: string?): Piece
 		local p = kit:rod(n, a, y, D - 0.6 - out, thick, dia, c, m)
 		p.ry = HALF_PI
@@ -5592,7 +5650,9 @@ function Interiors.settle(kit: any, a0: number, a1: number, b0: number, b1: numb
 	while a <= a1 do
 		local b = b0
 		while b <= b1 do
-			if not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
+			local held = kit.open -- (floor kept free: { a0, a1, b0, b1 })
+			local free = not (held and a > held[1] and a < held[2] and b > held[3] and b < held[4])
+			if free and not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
 				table.insert(spots, { a, b })
 			end
 			b += step

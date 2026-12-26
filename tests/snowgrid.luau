@@ -5,7 +5,7 @@ local grid = {}
 local function key(i, j)
 	return i * 100000 + j
 end
-for _, name in { "SnowTown", "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "SnowWoods" } do
+for _, name in { "SnowTown", "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces", "SnowWoods" } do
 	for _, sp in require(`../src/shared/{name}`).spots("winter") do
 		local c, sn = math.cos(sp.yaw or 0), math.sin(sp.yaw or 0)
 		for _, p in sp.pieces or sp.make() do

@@ -391,6 +391,7 @@ local LATE = {
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
+	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate

@@ -156,6 +156,7 @@ RollOdds.AURA_NAMES = {
 	solarflare = "Solar Flare",
 	poltergeist = "Poltergeist",
 	sandveil = "Sand Veil",
+	frosthalo = "Frost Halo",
 	undertow = "Undertow",
 	moonlight = "Moonlight",
 	spectre = "Spectre",
@@ -344,6 +345,8 @@ RollOdds.SECRET_AURAS = {
 	{ id = "sandveil", name = "Sand Veil", x = 0, color = "#e9b96a", luck = 1.8, secret = true, cars = { "sandveil" } },
 	-- Grimsworth Manor's (Kegan approved the plan 2026-12-25, "Build it as planned": x2).
 	{ id = "poltergeist", name = "Poltergeist", x = 0, color = "#b99cff", luck = 2, secret = true, cars = { "poltergeist" } },
+	-- Snowcrest Peaks' Comet Vault (Kegan approved the plan 2026-12-26, "Build it as planned": x1.8).
+	{ id = "frosthalo", name = "Frost Halo", x = 0, color = "#a8f0ff", luck = 1.8, secret = true, cars = { "frosthalo" } },
 	-- Fishing's MASTER ANGLER prize, every one of the 24 fish (shared/Fishing.MILESTONES; Kegan
 	-- approved x1.5 with the fishing plan, 2026-12-24).
 	{ id = "undertow", name = "Undertow", x = 0, color = "#1f8fd6", luck = 1.5, secret = true, cars = { "undertow" } },

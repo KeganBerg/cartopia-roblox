@@ -193,10 +193,23 @@ local function wing(out: Out, s: any, chimneyEnd: number)
 	end
 end
 
+-- What holds the east wing's doors shut: a chain across and a padlock. client/Vale draws it until the
+-- player has opened them (shared/Vale).
+function Places.eastChain(): { Piece }
+	local out: Out = {}
+	for _, e in { -1, 1 } do
+		span(out, "DoorChain", "Block", { e * 2.9, 6.8, -0.8 }, { -e * 2.9, 3.6, -0.8 }, 0.3, 0.3, "#7d848c", "Metal", { lod = "near" })
+	end
+	box(out, "Padlock", "Block", 0, 5, -1.02, 1, 1.1, 0.4, BRASS, "Metal", { lod = "near" })
+	box(out, "Keyhole", "Cylinder", 0, 5, -1.24, 0.06, 0.34, 0.34, "#1b1b1b", "SmoothPlastic", { lod = "fine", ry = HALF_PI })
+	return out
+end
+
 -- The east wing, shut since 1931: the same wing gone dark, boards nailed over every window, the
 -- door chained, snow drifted against it, a board that says so.
 local EAST_AT = inside(LODGE, -93, -27, -HALF_PI)
 local EAST_SHOP = shop("eastwing", 56, "", "THE EAST WING", "", 1, { "#cfc6b6", "#4d3728", "#b9ae9b", "#1c3226", "#39403d", "#2b2b2b", "#d8cfb8" }, { [-1] = "windows", [1] = "all" })
+Places.FRAMES.eastwing = EAST_AT
 local function eastWing(): { Piece }
 	local all: Out = {}
 	wing(all, EAST_SHOP, -1)
@@ -229,17 +242,14 @@ local function eastWing(): { Piece }
 			box(out, "NailedBoard", "Block", p.u, p.y, z - 0.25, math.sqrt(p.w ^ 2 + p.h ^ 2) * 0.86, 1, 0.22, "#94806a", "WoodPlanks", { lod = "near", rz = (if seed % 2 == 0 then 1 else -1) * math.atan2(p.h, p.w) * 0.8 })
 		end
 	end
-	-- The doors, shut: two dark leaves with panels, a chain across and a padlock.
+	-- The doors, shut: two dark leaves with panels (their chain is Places.eastChain).
 	for _, e in { -1, 1 } do
 		box(out, "SealedDoor", "Block", e * 1.55, 5.05, -0.2, 3, 10.1, 0.5, "#2d221a", "Wood", { lod = "both", solid = true })
 		for q = 0, 1 do
 			box(out, "DoorPanel", "Block", e * 1.55, 2.7 + q * 4.6, -0.5, 2, 3.6, 0.12, "#3a2c21", "Wood", { lod = "near" })
 		end
 		post(out, "DoorPull", e * 0.45, 4.3, -0.75, 1.6, 0.24, BRASS, "Metal", { lod = "near" })
-		span(out, "DoorChain", "Block", { e * 2.9, 6.8, -0.8 }, { -e * 2.9, 3.6, -0.8 }, 0.3, 0.3, "#7d848c", "Metal", { lod = "near" })
 	end
-	box(out, "Padlock", "Block", 0, 5, -1.02, 1, 1.1, 0.4, BRASS, "Metal", { lod = "near" })
-	box(out, "Keyhole", "Cylinder", 0, 5, -1.24, 0.06, 0.34, 0.34, "#1b1b1b", "SmoothPlastic", { lod = "fine", ry = HALF_PI })
 	post(out, "ClosedPost", 7.5, 0, -7.6, 6.4, 0.45, BEAM, "Wood", { lod = "near", solid = true })
 	post(out, "ClosedPost", 14.5, 0, -7.6, 6.4, 0.45, BEAM, "Wood", { lod = "near", solid = true })
 	box(out, "ClosedBoard", "Block", 11, 5, -7.95, 9.4, 2.6, 0.3, "#6e2323", "Wood", { lod = "near", text = "CLOSED SINCE 1931", tc = "#ffe9b0", font = "LuckiestGuy" })
@@ -1141,6 +1151,8 @@ local function pylon(h: number, broken: boolean): { Piece }
 	box(out, "PylonHeadSnow", "Block", 0, h + 1.2, 0, 12, 0.4, 1.7, SNOW, "Snow", { lod = "near" })
 	return out
 end
+
+Places.oldCabin = oldCabin -- (the one still hanging: shared/ValePlaces)
 
 -- ---- Rescue Hut 7 -----------------------------------------------------------------------------------
 

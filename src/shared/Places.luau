@@ -888,6 +888,8 @@ Places.RUMOURS = {
 	{ id = "manor", icon = "🕯️", text = "Country folk say a candle burns at midnight in the old manor on the western hills" },
 	-- (Sandglass City under the Dune Sea, shared/Sandglass: Dusty Mae at the Rusty Spur starts it.)
 	{ id = "sandglass", icon = "⏳", text = "A prospector at the Rusty Spur talks of a city that sank in a single night" },
+	-- (Hollowmere Lodge's Comet Vault, shared/Vale: Old Bertil at the front desk starts it.)
+	{ id = "cometvault", icon = "☄️", text = "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -907,13 +909,14 @@ Places.SECRETS = {
 	{ id = "temple", name = "Temple of the Sun", sub = "The Sun Altar on Mount Ember's rim", icon = "☀️" },
 	{ id = "manor", name = "Grimsworth Manor", sub = "The chained gates on the western hills", icon = "🕯️" },
 	{ id = "sandglass", name = "Sandglass City", sub = "Under the desert's Dune Sea", icon = "⏳" },
+	{ id = "cometvault", name = "The Comet Vault", sub = "The east wing of Hollowmere Lodge", icon = "☄️" },
 	-- (Opens with the Catacombs conquered: server/Depths pins it. deep: far underground, so the
 	-- client takes you there, client/Catacombs' move.)
 	{ id = "depths", name = "The Endless Depths", sub = "The seal in the Hell Gate's vault", icon = "🔥", deep = true },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, sandglass = true, cometvault = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -949,6 +952,10 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
+	elseif id == "cometvault" then
+		-- (Found once you're past the east wing's doors; Steamvale's cave is open to anyone.)
+		local at = if y > 66 then nil else shared("ValeCaves").where(x, y, z)
+		return at ~= nil and at ~= "steam"
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -974,6 +981,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("IslandTemple").inside(x, y, z)
 		or shared("SandglassCity").inside(x, y, z)
 		or shared("Sandglass").inDeep(x, y, z)
+		or shared("ValeCaves").inside(x, y, z)
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -1038,6 +1046,11 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT
 		return { x = g.x, y = g.y, z = g.z, lx = g.lx, lz = g.lz }
+	elseif id == "cometvault" then
+		-- On the snow before the east wing's doors, facing them.
+		local V = shared("ValePlaces")
+		local o, d = V.EAST_OUT, V.EAST_DOOR
+		return { x = o.x, y = o.y - 3.2, z = o.z, lx = d.x, lz = d.z }
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT
