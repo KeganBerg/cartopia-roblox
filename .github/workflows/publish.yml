@@ -199,14 +199,16 @@ jobs:
               cp tools/models/assets.json /tmp/assets-main.json
               cp tools/models/images.json /tmp/images-main.json
               git checkout "$OURS" -- $FILES
-              # Ids that reached main while this ran (a merged pull request's) are kept too, and the
-              # loading screen's picture list is written again from both.
+              # Ids that reached main while this ran (a merged pull request's) are kept too, and win:
+              # a name holds its picture's hash, so both ids show the same thing, and main's may
+              # already have its image looked up (images.json). The loading screen's picture list is
+              # written again from both.
               node -e '
                 const fs = require("fs")
                 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"))
                 for (const n of ["assets", "images"]) {
                   const f = `tools/models/${n}.json`
-                  const all = { ...read(`/tmp/${n}-main.json`), ...read(f) }
+                  const all = { ...read(f), ...read(`/tmp/${n}-main.json`) }
                   fs.writeFileSync(f, JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1) + "\n")
                 }'
               node tools/splash/build.mjs web
