@@ -44,10 +44,10 @@ export function parcelrocketGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.38, 0.38, 0.41, 0.35, 0.56, true),
     glassRing(0.45, 0.375, 0.405, 0.35, 0.48, true),
     glassRing(0.5, 0.37, 0.4, 0.352, 0.43, true),
-  ], 5)
+  ].reverse(), 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   canopy(k, h, glass, { roof: [0.3, 0.15], pillar: [0.5, 0.3], belt: [0.49, 0.16] })
-  cabin(k, h, { seatY: 0.27, seatZ: 0.22, dashZ: 0.44, dashY: 0.42, x: 0.15 })
+  cabin(k, h, { seatY: 0.41, seatZ: 0.24, dashZ: 0.43, dashY: 0.43, x: 0.15, back: 0.13 })
 
   // Roof: a spoiler over the back doors, a slim amber light bar over the screen.
   if (!fit.spoiler) {
@@ -95,8 +95,8 @@ export function parcelrocketGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Face: a slim black grille, wrap-round lamps, a lamp bar in the splitter, plate.
   grille(k, 0.25, fz, 0.32, 0.05, 4, 'black')
   for (const sd of SIDES) {
-    lamp(k, 'lamp', 1, sd * 0.24, 0.3, fz - 0.01, 0.15, 0.045)
-    lamp(k, 'amber', 1, sd * 0.31, 0.25, fz - 0.015, 0.04, 0.02)
+    lamp(k, 'lamp', 1, sd * 0.235, 0.285, fz + 0.004, 0.15, 0.045)
+    lamp(k, 'amber', 1, sd * 0.285, 0.248, fz + 0.004, 0.04, 0.014)
   }
   if (!fit.kit) {
     bumper(k, 1, fz, 0.18, 0.72, 'black', 0.07, 0.06)
