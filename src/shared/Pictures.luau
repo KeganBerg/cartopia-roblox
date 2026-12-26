@@ -17,6 +17,7 @@ local onClient = (function(): boolean
 	end)
 	return ok and yes == true
 end)()
+Pictures.onClient = onClient
 
 -- On a client: when each id was last asked for (server/Pictures.hurry), so a screen full of the same
 -- picture asks once, and a picture still missing later asks again.

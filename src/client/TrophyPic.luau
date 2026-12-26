@@ -93,20 +93,18 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 			Parent = holder,
 		}) :: ImageLabel
 		if id ~= 0 then
-			-- (The upload's id is a decal's: the image inside it comes from the server.) Until it's in,
-			-- the plain cup holds its place.
-			if Pictures.missing(id) then
+			-- (The upload's id is a decal's: the image inside it comes from the server.) Until the
+			-- picture itself is in, the plain cup holds its place: never an empty square.
+			Pictures.set(img, "Image", id)
+			if Pictures.onClient then
 				local cup = plainCup(holder, size, z, o.dim)
-				local conn: RBXScriptConnection
-				conn = workspace:GetAttributeChangedSignal(`Splash{id}`):Connect(function()
-					conn:Disconnect()
+				task.spawn(function()
+					while cup.Parent and (Pictures.missing(id) or not img.IsLoaded) do
+						task.wait(0.1)
+					end
 					cup:Destroy()
 				end)
-				holder.Destroying:Once(function()
-					conn:Disconnect()
-				end)
 			end
-			Pictures.set(img, "Image", id)
 		end
 		-- (The preview harness draws the sheet from build/trophies by this key.)
 		img:SetAttribute("Key", `trophy:{kind}-{grade}`)
