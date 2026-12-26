@@ -39,7 +39,7 @@ local list = {
 	{ "stuntpark" }, { "soccer" }, { "arena" }, { "hideout" }, { "seaport" }, { "financial" },
 	{ "meridian" }, { "highvale" }, { "hubcircuit" }, { "dragway" }, { "seaportfish" }, { "derby" },
 	{ "derby", 150 }, { "derby", 90, 6 }, { "fishing" }, { "camp_lookout" }, { "tunnel" }, { "tunnel", 110 }, { "temple" },
-	{ "templevault" }, { "icecave" }, { "icecavein" },
+	{ "templevault" }, { "icecave" }, { "icecavein" }, { "roadlamp" },
 }
 -- Where to stand for each: the Warp menu's spots, and inside the two secret rooms.
 local function spotOf(id)
@@ -56,6 +56,10 @@ local function spotOf(id)
 		local g = require(Shared.Fishing).SEAPORT_SIGN
 		local dx, dz = math.sin(g.yaw), math.cos(g.yaw)
 		return { x = g.x + dx * 12, y = g.y, z = g.z + dz * 12, dx = -dx, dz = -dz }
+	end
+	if id == "roadlamp" then
+		-- On the world road out from the Hub, its lamps on the snowy verges in winter.
+		return { x = 680, y = -0.5, z = 0, dx = 1, dz = 0 }
 	end
 	local s = Places.spot(id) or Places.secretSpot(id)
 	return s and { x = s.x, y = s.y, z = s.z, dx = s.dx or s.lx - s.x, dz = s.dz or s.lz - s.z }
