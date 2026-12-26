@@ -481,7 +481,7 @@ function Hud.start()
 	Ui.new("Frame", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromHex("#ff1744"), BorderSizePixel = 0, Parent = needle }, { Ui.round() })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 44), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromHex("#eceff1"), BorderSizePixel = 0, Parent = speedo }, { Ui.round() })
 	local levelText = Ui.text({ Name = "Level", Text = "1", TextSize = 20, Position = UDim2.fromOffset(0, 59), Size = UDim2.fromOffset(88, 20), Parent = speedo })
-	local xpBox = Ui.new("Frame", { Name = "Xp", Position = UDim2.fromOffset(6, 86), Size = UDim2.fromOffset(76, 15), BackgroundColor3 = Ui.WHITE, Parent = speedo }, {
+	local xpBox = Ui.new("Frame", { Name = "Xp", Position = UDim2.fromOffset(6, 85), Size = UDim2.fromOffset(76, 17), BackgroundColor3 = Ui.WHITE, Parent = speedo }, {
 		Ui.corner(5),
 		Ui.stroke(2),
 		Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
