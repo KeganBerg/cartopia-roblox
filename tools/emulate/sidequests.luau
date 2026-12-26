@@ -207,7 +207,7 @@ for _, name in { "Farmland", "SideQuests", "Finds" } do
 	end
 	counts[name] = n
 end
--- In Meridian City (shared/CityQuests' quests): the city round it as tools/emulate/civic.luau draws
+-- In Velora City (shared/CityQuests' quests): the city round it as tools/emulate/civic.luau draws
 -- it (its ground, streets, sidewalks, shop fronts, street furniture and props; towers as boxes).
 local Metro = emu.require(RS.Shared.Metro)
 local inCity = Metro.inside(tx, tz)

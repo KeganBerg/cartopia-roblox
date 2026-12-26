@@ -113,6 +113,13 @@ local function set(raw: any, max: number?): { [string]: boolean }
 	return out
 end
 
+-- Titles whose words changed when the big city was renamed (it was Meridian until 2026-12-26):
+-- players who'd won one keep it, reading as it does now.
+local RENAMED: { [string]: string } = {
+	["Hero of Meridian"] = "Hero of Velora",
+	["King of Meridian"] = "King of Velora",
+}
+
 -- A clean record from whatever the store held, rolled on to the week and month of t.
 function Events.clean(raw: any, t: number): any
 	raw = if type(raw) == "table" then raw else {}
@@ -136,8 +143,9 @@ function Events.clean(raw: any, t: number): any
 	end
 	if type(raw.titles) == "table" then
 		for _, s in raw.titles do
-			if type(s) == "string" and #s <= 40 and not table.find(rec.titles, s) then
-				table.insert(rec.titles, s)
+			local now = RENAMED[s] or s
+			if type(now) == "string" and #now <= 40 and not table.find(rec.titles, now) then
+				table.insert(rec.titles, now)
 			end
 		end
 	end
@@ -159,7 +167,7 @@ function Events.clean(raw: any, t: number): any
 		rec.champ = { text = raw.champ.text, til = num(raw.champ.til) }
 	end
 	rec.trophy = if type(raw.trophy) == "number" and rec.trophies[raw.trophy] then raw.trophy else nil
-	rec.title = if type(raw.title) == "string" and #raw.title <= 40 then raw.title else nil
+	rec.title = if type(raw.title) == "string" and #raw.title <= 40 then RENAMED[raw.title] or raw.title else nil
 	return rec
 end
 

@@ -1,5 +1,5 @@
 --!nocheck
--- Pictures of Meridian's map (client/Popups/CityMap, shared/CityMap) over the real HUD:
+-- Pictures of Velora's map (client/Popups/CityMap, shared/CityMap) over the real HUD:
 --
 --   lune run tools/emulate/citymap.luau build/place.rbxl
 --

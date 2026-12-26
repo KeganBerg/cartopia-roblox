@@ -1,5 +1,5 @@
 --!strict
--- Draws the Cartopia Raceway (shared/Raceway) in its arena downtown in Meridian City, by distance.
+-- Draws the Cartopia Raceway (shared/Raceway) in its arena downtown in Velora City, by distance.
 -- Everything is laid out in the raceway's own flat frame (track space) and put into the city by
 -- shared/Raceway.PLACE as each piece is built.
 --
@@ -45,7 +45,7 @@ local Raceway = {}
 local CELL = 200
 local FAR, BASE, MID, NEAR, FINE = 6000, 1500, 950, 560, 180
 local KEEP = 1.15 -- built cells are cleared past this times their reach
--- Above this (studs over the track) only the far tier is drawn: higher than any roof in Meridian,
+-- Above this (studs over the track) only the far tier is drawn: higher than any roof in Velora,
 -- so the view from a tower's top keeps the stadium (the town view and claim map are far off).
 local TOP_Y = 2400
 local PER_STEP = 8 -- cells queued a step at most, nearest first (pump does the work over frames)
@@ -2151,7 +2151,7 @@ local function stadium()
 		end
 		local beam = part(m, Vector3.new(span + 8, 9, 2.4), cf * CFrame.new(0, Hh - 2, 0), RED)
 		words(beam, "🏁 CARTOPIA RACEWAY", WHITE, Enum.NormalId.Front, NAVY, nil, 16, 1200)
-		words(beam, "MERIDIAN CITY", WHITE, Enum.NormalId.Back, NAVY, nil, 16, 900)
+		words(beam, "VELORA CITY", WHITE, Enum.NormalId.Back, NAVY, nil, 16, 900)
 		-- (The gate stands in the city's sidewalk: its kerb dips there, a ramp each side.)
 	end)
 	add("near", gx, gz, function(m)

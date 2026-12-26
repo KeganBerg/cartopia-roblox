@@ -115,7 +115,7 @@ return function(test)
 			local gap = math.sqrt((s.x - s.cx) ^ 2 + (s.z - s.cz) ^ 2)
 			assert(gap > 6 and gap < 40, `{s.key}: rider {gap} studs from the car`)
 		end
-		assert(n.meridian > 1500 and n.highvale > 60, `stops: {n.meridian} Meridian, {n.highvale} Highvale`)
+		assert(n.meridian > 1500 and n.highvale > 60, `stops: {n.meridian} Velora, {n.highvale} Highvale`)
 	end)
 
 	test("jobs: the GPS way reaches stops in both cities and along the highway", function()
@@ -150,7 +150,7 @@ return function(test)
 
 	test("jobs: the ranks, the map pin and the Warp row are where Sal's Cabs is", function()
 		local r = Jobs.ranks()[1]
-		assert(r.name == "Sal's Cabs", "Meridian's rank")
+		assert(r.name == "Sal's Cabs", "Velora's rank")
 		assert(math.abs(r.x - Places.TAXI_X) < 5 and math.abs(r.z - Places.TAXI_Z) < 5, `Places.TAXI_X/Z must be the rank ({r.x}, {r.z})`)
 		local p = CityRoute.get("taxi")
 		assert(p and p.icon == "🚕", "city map pin")

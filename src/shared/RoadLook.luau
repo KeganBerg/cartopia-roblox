@@ -1,7 +1,7 @@
 --!strict
 -- One look for every road you drive on, so a road never changes colour where one piece meets the
 -- next: the towns' road tiles (server/TownView), the world roads, crossroads and every town's spur
--- (server/World), Meridian's streets and highway deck (shared/Metro), and the Terrain roads of the
+-- (server/World), Velora's streets and highway deck (shared/Metro), and the Terrain roads of the
 -- countryside, Downtown Highvale and the suburbs (server/Landscape).
 --
 -- Kegan, 2026-12-14: one stretch was a flat light grey (the spur and world roads were plain

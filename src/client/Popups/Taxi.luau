@@ -11,7 +11,7 @@
 --     went wrong (out of time, lost the car, the rider gave up waiting or jumped out).
 -- Two small round buttons on it: ⏭ hand this fare back, ✕ end the shift (each asks once more).
 -- A new taxi rank brings the rank-up card (Popups/RankUp) with its exact prize (gems, the title, the gold roof
--- light, the paint, the Meridian Cab).
+-- light, the paint, the Velora Cab).
 --
 -- Courier shifts (jobs build 2, shared/Courier) use the same card in post-office red: the delivery's
 -- kind and what's in the box, the drops made on a parcel route, how hot the food is, the cracks in
@@ -693,7 +693,7 @@ function TaxiHud.make(root: Instance, ctx: any): any
 			local prize = Jobs.TAXI_PRIZES[rank + 1]
 			local what = ""
 			if prize then
-				what = if prize.car then "the Meridian Cab" elseif prize.title then `the {prize.title} title` elseif prize.light then "a gold roof light" elseif prize.skin then "Checkered Cab paint" elseif prize.gems then `💎 {prize.gems}` else ""
+				what = if prize.car then "the Velora Cab" elseif prize.title then `the {prize.title} title` elseif prize.light then "a gold roof light" elseif prize.skin then "Checkered Cab paint" elseif prize.gems then `💎 {prize.gems}` else ""
 			end
 			c.say.Text = if nextAt then `Rank {rank + 1} wins {what}` else `Top rank: {Jobs.RANK_NAMES[rank]}`
 			if nextAt then

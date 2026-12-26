@@ -1,5 +1,5 @@
 --!strict
--- Meridian Arena: the Meridian Meteors' basketball arena downtown, on the block across Meridian
+-- Velora Arena: the Velora Meteors' basketball arena downtown, on the block across Velora
 -- Ave from the Cartopia Raceway (Kegan, 2026-12-15: "a basketball stadium downtown ... fans,
 -- jumbotron, bowl stadium, inner snack bar, concessions"). The Town League's games
 -- (shared/HoopsLeague, shared/HoopsSim) are played here, one every in-game day.
@@ -15,7 +15,7 @@
 --     Sixth Man snack bar, the team store, restrooms, TVs; the main doors on the +x side
 --   - the upper bowl over the concourse (scenery: no way up), the roof and its catwalks, the
 --     jumbotron hung over centre court
--- The front (+x) faces Meridian Ave across a plaza: the marquee, the entrance canopy.
+-- The front (+x) faces Velora Ave across a plaza: the marquee, the entrance canopy.
 --
 -- Plain arithmetic (no Roblox calls): shared/Metro (the block it takes), the server (seats), the
 -- client (client/Arena draws it), the tests and the preview tools all use it.
@@ -31,8 +31,8 @@ local Sim = shared("HoopsSim")
 
 local Arena = {}
 
-Arena.NAME = "Meridian Arena"
--- Its block in Meridian (shared/Metro): between avenue lines U_LINES[I], [I + 1] and street lines
+Arena.NAME = "Velora Arena"
+-- Its block in Velora (shared/Metro): between avenue lines U_LINES[I], [I + 1] and street lines
 -- V_LINES[J], [J + 1]. Metro.LANDMARKS keeps towers and lots off it (by "<u line>,<j>").
 Arena.I, Arena.J = 9, 5
 Arena.KEY = "-380,5"
@@ -468,7 +468,7 @@ function Arena.onBlock(wx: number, wz: number, m: number?): boolean
 	return math.abs(bx) < L and math.abs(bz) < L
 end
 
--- The Warp menu's drive-in: on Meridian Ave beside the plaza, right-hand lane, heading on (+v),
+-- The Warp menu's drive-in: on Velora Ave beside the plaza, right-hand lane, heading on (+v),
 -- 70 studs short of the arena's middle (it's on your left).
 function Arena.spot(): { x: number, y: number, z: number, dx: number, dz: number }
 	local u, v = -8, Arena.V - 70

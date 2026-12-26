@@ -4,7 +4,7 @@ import { Loft } from '../loft'
 import { Surface, bodyRing, box, disc, flatWell, type ExoticFit, type ExoticHelpers } from '../exoticCars'
 import { SIDES, beam, cabin, rbox, roundLamp, rr, tube, wellX, type V3 } from './kit'
 
-// The Gusher: Gus's old Meridian Water Works service truck, the prize at the end of the Keeper's
+// The Gusher: Gus's old Velora Water Works service truck, the prize at the end of the Keeper's
 // Pipes (Roblox only, shared/GusPipes, Kegan's pick 2026-12-21). A round-shouldered fifties
 // utility truck he kept running in its bay under the city for thirty years and souped up: a
 // rounded cab with a split windscreen and a roof beacon, a long bonnet with a tall chrome grille

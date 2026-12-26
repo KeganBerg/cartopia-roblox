@@ -27,7 +27,7 @@ local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
 local Wires = require(Shared:WaitForChild("Wires")) :: any
 
--- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
+-- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Velora
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
 -- (And the Sundown Badlands' past its +x/+z corner, shared/Desert; Snowcrest Peaks' past its
@@ -118,7 +118,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
 	-- (In winter the rock is frost-dusted, a lighter cool grey: the warm grey read from up high as one
-	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
+	-- long brown band along the cliffs round Velora, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#b2b6bc" else "#9a948b"))
@@ -524,7 +524,7 @@ local function bridge(parent: Instance)
 	return m
 end
 
--- The Old Meridian Road's dressing and the Hollow Peak Tunnel's lining (shared/OldRoad): parts,
+-- The Old Velora Road's dressing and the Hollow Peak Tunnel's lining (shared/OldRoad): parts,
 -- built once (Terrain carries the road itself, and its bore is carved in chunk above). Streamed
 -- like the rest of the world; the lining, walkways, headwalls, gates, rails, poles and boulders
 -- are solid, the trimmings not.
@@ -899,7 +899,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 		table.sort(chunks, function(a, b)
 			return a[3] < b[3]
 		end)
-		-- Then Meridian City's outskirts past the world's edge (shared/MetroEdge), last: only seen
+		-- Then Velora City's outskirts past the world's edge (shared/MetroEdge), last: only seen
 		-- from the city and its highway, the far end of the world.
 		do
 			local B = Edge.BOX

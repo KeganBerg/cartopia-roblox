@@ -777,7 +777,7 @@ Auras.LOOKS = {
 		},
 		trail = { width = 2.4, life = 0.9, colors = { "#d8ffb0", "#5ce07a", "#0f4a2a" } },
 	},
-	-- The story's Chapter 5, King of Meridian (shared/Story): the Kings' Crown. Steele's gold and
+	-- The story's Chapter 5, King of Velora (shared/Story): the Kings' Crown. Steele's gold and
 	-- plum: a floating gold crown, gold sparks falling like confetti, a slow plum ring and two
 	-- soft gold pillars.
 	kingscrown = {
@@ -934,7 +934,7 @@ Auras.LOOKS = {
 	},
 	toxic = {
 		colors = { "#d4ff3a", "#2bd94a", "#0d3b1a" },
-		blurb = "Under Meridian's ooze: bubbling slime, green fumes and dripping goo",
+		blurb = "Under Velora's ooze: bubbling slime, green fumes and dripping goo",
 		icon = BUBBLE,
 		emit = {
 			{ at = V(0, FEET + 0.2, 0), tex = BUBBLE, rate = 12, life = { 1.2, 1.8 }, speed = { 1, 2.5 }, spread = 35, size = { 0.5, 0.2 }, accel = V(0, 1.5, 0), light = 0.6, colors = { "#d4ff3a", "#7cff3a" } },

@@ -1,6 +1,6 @@
 --!strict
 -- The loading screen: the player's own race car, in their paint, driving through a winter
--- Cartopia, seen side on. Main Street and Meridian's skyline scroll past behind it at their own
+-- Cartopia, seen side on. Main Street and Velora's skyline scroll past behind it at their own
 -- speeds, its wheels turn with the road, its body rides on a soft spring over the road's bumps,
 -- and snow drifts by. It is the only car: ones it overtook in a far lane looked like they floated
 -- (Kegan, 2026-12-26: "so out of place"). Over it: the "Cartopia" wordmark,
@@ -251,7 +251,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	p.sunCore = picture({ Name = "SunCore", ZIndex = 2, ImageColor3 = Color3.fromHex("#fff8df"), Parent = root })
 	-- Soft clouds, each a few overlapping glows.
 	p.cloudLayer = new("Frame", { Name = "Clouds", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = root })
-	-- Meridian's skyline, hazy in the distance, then Main Street.
+	-- Velora's skyline, hazy in the distance, then Main Street.
 	p.skyline = new("Frame", { Name = "Skyline", BackgroundTransparency = 1, ZIndex = 4, Parent = root })
 	-- A pale haze over the skyline's foot, so it sits in the distance behind the street.
 	p.haze = new("Frame", { Name = "Haze", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#e8f3ff"), ZIndex = 4, Parent = root })

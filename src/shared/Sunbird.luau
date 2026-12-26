@@ -1,5 +1,5 @@
 --!strict
--- The Sunbird: the car ferry between Meridian's Seaport and Mango Key (shared/Harbour moors one at
+-- The Sunbird: the car ferry between Velora's Seaport and Mango Key (shared/Harbour moors one at
 -- the Seaport's ferry terminal; client/Island draws Port Sol's and sails it in the crossing). A
 -- white hull with a teal stripe and a red waterline, SUNBIRD on its bows and stern, an open car deck
 -- aft with cars parked on it and a fold-down side ramp, two passenger decks forward (rows of

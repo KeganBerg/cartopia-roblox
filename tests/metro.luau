@@ -1,4 +1,4 @@
--- shared/Metro: Meridian City, the big skyline made drivable past the world's -x/-z corner.
+-- shared/Metro: Velora City, the big skyline made drivable past the world's -x/-z corner.
 return function(test)
 	local Metro = require("../src/shared/Metro")
 	local Landscape = require("../src/shared/Landscape")

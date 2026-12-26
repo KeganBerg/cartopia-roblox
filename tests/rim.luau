@@ -1,6 +1,6 @@
 --!nocheck
 -- The rim: the natural wall of mountains round the world's edge (shared/Landscape.rim) and the
--- cliffs round Meridian's suburbs (shared/MetroEdge), with hidden walls at their feet.
+-- cliffs round Velora's suburbs (shared/MetroEdge), with hidden walls at their feet.
 local Landscape = require("../src/shared/Landscape")
 local MetroEdge = require("../src/shared/MetroEdge")
 local Metro = require("../src/shared/Metro")
@@ -38,7 +38,7 @@ return function(test)
 			end
 			-- Walk in from the edge: the land must rise at least 120 over the first 600 studs in,
 			-- and somewhere rise 60 within 30 studs (a cliff, not a slope), unless it's the corner
-			-- by the highway out to Meridian City, where the city's outskirts carry the cliffs.
+			-- by the highway out to Velora City, where the city's outskirts carry the cliffs.
 			local cornerS = Landscape.cornerAlong(x, z)
 			local hi, sheer, base = -math.huge, 0, Landscape.sample(x - nx * 640, z - nz * 640).h
 			for d = 2, 640, 4 do
@@ -97,7 +97,7 @@ return function(test)
 		assert(gaps == 3, `{gaps} gaps in the rim's wall`)
 	end)
 
-	test("rim: Meridian's suburbs end at a cliff right past their hidden wall", function()
+	test("rim: Velora's suburbs end at a cliff right past their hidden wall", function()
 		local B = MetroEdge.BOX
 		for k = 0, 400 do
 			local a = k / 400 * 2 * math.pi
@@ -142,7 +142,7 @@ return function(test)
 		for _, q in SideQuests.LIST do
 			for i = 1, #q.steps do
 				local x, _, z = SideQuests.target(q, i)
-				-- (Meridian City stands on its own ground, out past the rim: tests/cityquests.)
+				-- (Velora City stands on its own ground, out past the rim: tests/cityquests.)
 				if x and not Metro.inside(x, z) then
 					clear(`side quest {q.id} step {i}`, x, z)
 				end

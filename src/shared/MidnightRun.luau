@@ -12,7 +12,7 @@
 -- makes each leg by about half a second and a PI 75 one by a second or so; the starter cars
 -- can't (tests/midnightrun checks it with CarFeel).
 --
--- Plain arithmetic: spots along the Old Meridian Road (shared/OldRoad.roadAt, off its middle: +
+-- Plain arithmetic: spots along the Old Velora Road (shared/OldRoad.roadAt, off its middle: +
 -- right going along, from the ring road to the Farm Loop) and the things standing at them as
 -- shared/QuestProps groups' pieces (u across, y up, v ahead; a piece's lettered front is its -v
 -- side).

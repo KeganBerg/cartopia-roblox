@@ -1,5 +1,5 @@
 --!nocheck
--- Draws Meridian Arena (shared/Arena, client/Arena, client/ArenaGame) on its block downtown with
+-- Draws Velora Arena (shared/Arena, client/Arena, client/ArenaGame) on its block downtown with
 -- the city round it, a game on (players, ball, scoreboards) and the scoreboard card:
 --
 --   lune run tools/emulate/arena.luau build/place.rbxl

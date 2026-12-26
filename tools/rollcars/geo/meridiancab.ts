@@ -5,7 +5,7 @@ import { glassRing, plane, type ExoticFit, type ExoticHelpers } from '../exoticC
 import { body, brakes, cabin, canopy, rr, wells } from './kit'
 import { SIDES, box, bumper, grille, lamp, plate, rbox } from '../serviceCars/svckit'
 
-// Meridian Cab: the taxi shifts' rank 10 prize (Roblox only), the city's flagship cab. A long,
+// Velora Cab: the taxi shifts' rank 10 prize (Roblox only), the city's flagship cab. A long,
 // stately four-door saloon in taxi yellow: an upright chrome grille between round twin lamps, a
 // chrome belt line, a black-and-white checker band down each side, a lit TAXI sign on the roof
 // with a checker strip and amber ends, a roof fare light, black skirts, a chrome boot trim and

@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for shared/MetroEdge, Meridian City's outskirts past the world's edge: its ground meets the
+-- Tests for shared/MetroEdge, Velora City's outskirts past the world's edge: its ground meets the
 -- world's and the city's, stays under the highway's deck, and its houses, shops and trees stand
 -- clear of each other, the street and the highway, on level ground.
 
