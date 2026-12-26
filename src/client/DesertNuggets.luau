@@ -64,7 +64,7 @@ local LUMPS = {
 
 local function nugget(m: Model, s: any): Part
 	-- (Each one always the same cut, picked by its name.)
-	local body: Part? = sculpt(m, s.cut or CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", Enum.Material.SmoothPlastic)
+	local body: Part? = sculpt(m, s.cut or CUTS[1 + (#s.id + string.byte(s.id, 1)) % #CUTS], "Gold", Enum.Material.Foil) -- (Foil is the one that glints)
 	for _, l in if body then {} else LUMPS do
 		local p = part(m, "Gold", ROUND, CFrame.new(l[1], l[2], l[3]) * CFrame.Angles(0.15, l[7], l[7]), GOLD[l[8]], Vector3.new(l[4], l[5], l[6]))
 		p.Reflectance = 0.12

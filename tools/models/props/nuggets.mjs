@@ -1,7 +1,7 @@
 // Models the Sundown Badlands' gold nuggets as real 3D meshes (Kegan, 2026-12-26, asked what the
 // yellow thing in the pool was): heavy, chunky lumps of gold, three of them. Each is a distance
 // field as the Catacombs' bones are (bones.mjs): a few blocks of gold, every one cut by flat faces
-// with worn, rounded edges, grown into each other with tight creases between, dented and a little
+// with worn, rounded edges, grown into each other with tight creases between, and a little
 // hammered all over, shaded from the field itself so faces lie flat and edges catch the light. And a
 // spray of pointed quartz crystals, six-sided, for the ones still in their rock.
 //
@@ -20,13 +20,13 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MeshoptSimplifier } from 'meshoptimizer'
-import { clamp, ellipsoid, grad, r4, smax, smin, surface } from './bones.mjs'
+import { clamp, grad, r4, smax, smin, surface } from './bones.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const LONG = 3 // studs along the longest side
 // The gold's tones, darkest first, and the tone (0 to 1) each one starts at.
-const TONES = ['#9a4a00', '#cc7000', '#f09400', '#ffb412', '#ffd040', '#fff0a6']
-const STARTS = [0, 0.22, 0.37, 0.53, 0.68, 0.84]
+const TONES = ['#8f4200', '#b35a00', '#d17400', '#e88c00', '#f8a30a', '#ffb71c', '#ffc936', '#ffdb5c', '#ffeb8c']
+const STARTS = [0, 0.17, 0.27, 0.37, 0.47, 0.57, 0.67, 0.78, 0.9]
 
 // Smooth noise about -1..1 over space.
 function noise(seed) {
@@ -47,8 +47,8 @@ function noise(seed) {
 }
 
 // blocks: the lump's blocks of gold ([middle, radii]); their faces, `chips` smaller blocks on the skin
-// and `dents` pressed into it come from the seed.
-function nugget(name, seed, blocks, chips, dents) {
+// come from the seed.
+function nugget(name, seed, blocks, chips) {
   let s = seed
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
   // Faces all round, evenly spread (a spiral over the ball), each a little off and at its own depth.
@@ -78,21 +78,16 @@ function nugget(name, seed, blocks, chips, dents) {
     return d.map((v) => v * t)
   }
   const grown = Array.from({ length: chips }, () => {
-    const r = 0.28 + rnd() * 0.16
+    const r = 0.32 + rnd() * 0.14
     return block([skin().map((v) => v * 0.88), [r * (1 + rnd() * 0.4), r * (0.8 + rnd() * 0.3), r * (1 + rnd() * 0.4)]], 10, 0.12)
-  })
-  const pressed = Array.from({ length: dents }, () => {
-    const r = 0.14 + rnd() * 0.14
-    return [skin().map((v) => v * (1 + r * 0.8)), [r, r, r], r]
   })
   const wide = noise(seed), fine = noise(seed + 7)
   const f = (x, y, z) => {
     let d = big(x, y, z)
     for (const g of grown) d = smin(d, g(x, y, z), 0.035)
-    for (const [c, r] of pressed) d = smax(d, -ellipsoid(x, y, z, c, r), 0.05)
     return d - 0.025 * wide(x * 2.6, y * 2.6, z * 2.6) - 0.007 * fine(x * 7, y * 7, z * 7)
   }
-  const from = surface(f, { lo: [-2.1, -1.7, -1.6], hi: [2.1, 1.7, 1.6], step: 0.035, err: 0.01 }, 2800)
+  const from = surface(f, { lo: [-2.1, -1.7, -1.6], hi: [2.1, 1.7, 1.6], step: 0.035, err: 0.01 }, 3200)
   const used = [...new Set(from.idx)]
   const lo = [0, 1, 2].map((k) => Math.min(...used.map((v) => from.pos[v * 3 + k]))), hi = [0, 1, 2].map((k) => Math.max(...used.map((v) => from.pos[v * 3 + k])))
   const mid = lo.map((v, k) => (v + hi[k]) / 2), fit = LONG / Math.max(...hi.map((v, k) => v - lo[k]))
@@ -102,7 +97,7 @@ function nugget(name, seed, blocks, chips, dents) {
     const off = (h) => f(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h) / h
     const open = Math.min(1, (off(0.12) + off(0.28) + off(0.5)) / 3)
     const edge = Math.max(0, 1 + (off(-0.1) + off(-0.2)) / 2 * -1)
-    return clamp(0.52 + 0.17 * n[1] - 1.5 * (1 - open) + Math.min(0.46, 1.5 * edge), 0, 0.999)
+    return clamp(0.52 + 0.17 * n[1] - 1.6 * (1 - open) + Math.min(0.5, 1.9 * edge), 0, 0.999)
   }
   const ids = new Map(), pts = []
   for (const v of used) {
@@ -111,7 +106,7 @@ function nugget(name, seed, blocks, chips, dents) {
     pts.push({ p: p.map((x, k) => (x - mid[k]) * fit), n, t: tone(p, n) })
   }
   // (Evened out a little with its neighbours', so the tones' borders run smoothly.)
-  for (let pass = 0; pass < 1; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     const sum = pts.map((q) => [q.t * 3, 3])
     for (let i = 0; i < from.idx.length; i += 3) for (let k = 0; k < 3; k++) {
       const a = ids.get(from.idx[i + k]), b = ids.get(from.idx[i + ((k + 1) % 3)])
@@ -157,18 +152,20 @@ function nugget(name, seed, blocks, chips, dents) {
     }
   }
   for (const sub of Object.values(subs)) delete sub.ids
-  return { name, size: hi.map((v, k) => r4((v - lo[k]) * fit)), subs }
+  return { name, size: hi.map((v, k) => r4((v - lo[k]) * fit)), subs, deep: (p) => -f(...p.map((x, k) => x / fit + mid[k])) * fit }
 }
 
+const FACETS = ['#ffffff', '#cddcf4', '#eef4ff', '#b4c8ea']
+
 // Quartz points ([foot, the way it grows, length, radius]): a six-sided prism with a pointed end,
-// its foot closed too (it sits deep inside the gold), every face flat, white and a pale blue in turn
+// its foot closed too (it sits deep inside the gold), every face flat, white to a pale blue in turn
 // so it reads as cut crystal in any light.
-function crystals(name, list) {
-  const subs = { '#ffffff': { pos: [], nrm: [], idx: [] }, '#d9e4f4': { pos: [], nrm: [], idx: [] } }
+function crystals(name, list, golds) {
+  const subs = Object.fromEntries(FACETS.map((c) => [c, { pos: [], nrm: [], idx: [] }]))
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l) }
   const tri = (a, b, c, k) => {
-    const { pos, nrm, idx } = subs[k % 2 ? '#d9e4f4' : '#ffffff']
+    const { pos, nrm, idx } = subs[FACETS[k % FACETS.length]]
     const n = unit(cross(b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])))
     for (const p of [a, b, c]) { idx.push(pos.length / 3); pos.push(...p.map(r4)); nrm.push(...n.map(r4)) }
   }
@@ -176,13 +173,14 @@ function crystals(name, list) {
     const d = unit(way), u = unit(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u)
     const at = (k, h, rr) => { const a = (k / 6) * Math.PI * 2 + q; return foot.map((x, i) => x + d[i] * h + (u[i] * Math.cos(a) + v[i] * Math.sin(a)) * rr) }
     const tip = foot.map((x, i) => x + d[i] * long + u[i] * r * 0.2)
+    for (const g of golds) for (let k = 0; k < 6; k++) if (g.deep(at(k, 0.12, r)) < 0) console.log(`crystal ${q + 1} shows its foot in ${g.name}: ${g.deep(at(k, 0.12, r)).toFixed(2)}`)
     for (let k = 0; k < 6; k++) {
       // (Its shoulders at uneven heights, as real ones have.)
       const h = (j) => long * 0.7 + (((j % 6) * 7 + q * 3) % 5) * 0.03 * long
       const a = at(k, 0, r * 0.86), b = at(k + 1, 0, r * 0.86), c = at(k + 1, h(k + 1), r), e = at(k, h(k), r)
       tri(a, b, c, k)
       tri(a, c, e, k)
-      tri(e, c, tip, k + 1)
+      tri(e, c, tip, k * 3 + 2)
       tri(foot, b, a, k)
     }
   })
@@ -192,19 +190,22 @@ function crystals(name, list) {
 }
 
 await MeshoptSimplifier.ready
-const models = [
-  nugget('a', 62011, [[[-0.28, 0, 0], [0.98, 0.86, 0.84]], [[0.62, 0.02, 0.08], [0.72, 0.66, 0.7]], [[0.1, 0.42, -0.1], [0.62, 0.5, 0.6]]], 5, 0),
-  nugget('b', 90731, [[[0, -0.2, 0], [1.0, 0.8, 0.84]], [[-0.18, 0.42, 0.06], [0.72, 0.62, 0.66]], [[0.52, 0.12, -0.1], [0.62, 0.6, 0.62]]], 5, 0),
-  nugget('c', 777, [[[-0.6, -0.1, 0], [0.72, 0.64, 0.7]], [[0.05, 0.1, 0.08], [0.88, 0.8, 0.78]], [[0.7, -0.1, -0.05], [0.66, 0.58, 0.62]]], 5, 0),
-  crystals('quartz', [
-    [[-0.35, 0, 0.05], [-0.35, 1, 0.1], 2.1, 0.27],
-    [[-0.35, 0, 0.1], [-1, 0.75, 0.35], 1.85, 0.21],
-    [[-0.3, 0, -0.1], [0.15, 1, -0.45], 1.65, 0.19],
-    [[-0.35, 0, -0.05], [-1, 0.2, -0.45], 1.6, 0.17],
-    [[-0.3, 0, 0.1], [-0.35, 0.9, 0.9], 1.5, 0.15],
-    [[0.35, -0.05, 0.1], [1, -0.4, 0.5], 1.55, 0.18],
-    [[0.35, 0, 0], [1, 0.15, -0.3], 1.4, 0.13],
-  ]),
+const golds = [
+  nugget('a', 62011, [[[-0.3, 0, 0], [0.9, 0.78, 0.8]], [[0.55, 0.02, 0.08], [0.72, 0.68, 0.7]], [[0.1, 0.36, -0.1], [0.62, 0.52, 0.6]]], 8),
+  nugget('b', 90731, [[[0, -0.2, 0], [1.0, 0.8, 0.84]], [[-0.18, 0.42, 0.06], [0.72, 0.62, 0.66]], [[0.52, 0.12, -0.1], [0.62, 0.6, 0.62]]], 5),
+  nugget('c', 777, [[[-0.5, -0.1, 0], [0.72, 0.66, 0.7]], [[0.05, 0.1, 0.08], [0.82, 0.76, 0.76]], [[0.6, -0.1, -0.05], [0.68, 0.62, 0.64]]], 8),
 ]
-writeFileSync(join(HERE, 'nuggets.json'), JSON.stringify(models))
+const models = [
+  ...golds,
+  crystals('quartz', [
+    [[-0.3, 0, 0.05], [-0.35, 1, 0.1], 2.1, 0.27],
+    [[-0.25, 0, 0.1], [-1, 0.75, 0.35], 1.95, 0.21],
+    [[-0.2, 0, -0.1], [0.15, 1, -0.45], 1.65, 0.19],
+    [[-0.2, 0, -0.05], [-1, 0.2, -0.45], 1.75, 0.17],
+    [[-0.2, 0, 0.1], [-0.35, 0.9, 0.9], 1.5, 0.15],
+    [[0.1, 0, 0.05], [1, -0.4, 0.5], 1.9, 0.18],
+    [[0.2, 0, 0], [1, 0.15, -0.3], 1.65, 0.13],
+  ], golds),
+]
+writeFileSync(join(HERE, 'nuggets.json'), JSON.stringify(models.map(({ name, size, subs }) => ({ name, size, subs }))))
 for (const m of models) console.log(m.name, m.size.join(' x '), `${Object.values(m.subs).reduce((n, q) => n + q.idx.length / 3, 0)} triangles in ${Object.keys(m.subs).length} tones`)
