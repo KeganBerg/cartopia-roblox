@@ -50,11 +50,16 @@ local NEAR = 260 -- studs from the camera
 local MAX_CARS = 6 -- the nearest this many get streaks
 -- The streaks up the car: how far up it (0 ground, 1 roof), how tall (a share of its height) and
 -- how solid each is at its middle. They overlap, so together they read as one.
+-- (Kept low: a car's tail is lower than its roof, and a streak up there floats over the boot.)
 local BANDS = {
-	{ at = 0.2, tall = 0.6, alpha = 0.4 },
-	{ at = 0.48, tall = 0.8, alpha = 0.6 },
-	{ at = 0.78, tall = 0.6, alpha = 0.32 },
+	{ at = 0.16, tall = 0.34, alpha = 0.4 },
+	{ at = 0.34, tall = 0.44, alpha = 0.6 },
+	{ at = 0.5, tall = 0.34, alpha = 0.4 },
 }
+-- How long (times the car's motion) and how solid (times the bands') the streaks are. In Studio,
+-- workspace attribute BlurLook = 1, 2 or 3 picks another to compare, and 0 turns them off.
+local LOOKS = { { long = 1.4, solid = 0.7 }, { long = 1.9, solid = 1 }, { long = 2.4, solid = 1.35 } }
+local LOOK = 2
 local SOFT = "rbxasset://textures/particles/forcefield_glow_main.dds" -- a round glow, soft to nothing
 local FRESH = 3 -- frames since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten
@@ -81,6 +86,10 @@ local entries: { [any]: Entry } = {}
 local frame = 0
 local folder: Folder? = nil
 local started = false
+local okStudio, inStudio = pcall(function()
+	return RunService:IsStudio()
+end)
+local studio = okStudio and inStudio == true
 local lowAt, lowNow = -math.huge, false
 
 local function getFolder(): Folder
@@ -388,6 +397,14 @@ end
 
 local function smear(r: Wheels.Rig, e: Entry, strength: number)
 	local length = math.min(e.across.Magnitude * SHUTTER, SMEAR_MAX)
+	local look = LOOKS[LOOK]
+	if studio then
+		local pick = workspace:GetAttribute("BlurLook")
+		if type(pick) == "number" then
+			look = LOOKS[pick] or { long = 0, solid = 0 }
+		end
+	end
+	length *= look.long
 	if length < SMEAR_MIN or strength <= 0.01 then
 		hideStreak(e)
 		return
@@ -409,7 +426,7 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number)
 		streak.from[n].WorldPosition = at - back * length
 		streak.to[n].WorldPosition = at + back * length
 		local beam = streak.beams[n]
-		beam.Transparency = NumberSequence.new(1 - band.alpha * strength)
+		beam.Transparency = NumberSequence.new(1 - math.min(1, band.alpha * look.solid * strength))
 		beam.Enabled = true
 	end
 	e.streakOn = true
@@ -592,7 +609,7 @@ function MotionBlur.start()
 	pcall(function()
 		RunService:BindToRenderStep("MotionBlur", Enum.RenderPriority.Last.Value, step)
 	end)
-	if RunService:IsStudio() then
+	if studio then
 		workspace:GetAttributeChangedSignal("BlurDemo"):Connect(function()
 			if workspace:GetAttribute("BlurDemo") == true then
 				task.spawn(demo)
