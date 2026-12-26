@@ -271,7 +271,7 @@ local function wellPieces(): { Piece }
 	end
 	for k = 0, N - 1 do
 		local rz = k / N * math.pi * 2
-		turning("MillBlade", "Block", rz, 5.2, 1.25, 5, 0.12, if k % 6 == 0 then "#b8412f" elseif k % 2 == 0 then "#c3c8c6" else "#aeb4b2", 0, "both")
+		turning("MillBlade", "Block", rz, 5.2, 1.25, 5, 0.12, if k % 6 == 0 then "#b8412f" elseif k % 2 == 0 then "#c3c8c6" else "#aeb4b2", if k % 2 == 0 then 0 else -0.14, "both")
 		turning("MillRim", "Block", rz + math.pi / N, 7.35, 2.62, 0.22, 0.26, STEEL_DARK, 0.18, "near")
 		if k % 2 == 0 then
 			turning("MillRimInner", "Block", rz, 3, 2.16, 0.22, 0.26, STEEL_DARK, 0.18, "fine")
