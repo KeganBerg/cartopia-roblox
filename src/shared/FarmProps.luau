@@ -251,10 +251,20 @@ local function gable(out: { Piece }, name: string, u: number, y: number, v: numb
 end
 
 -- A window on a wall facing -v (turned ry to face elsewhere): white frame, glass, cross bars.
-local function window(out: { Piece }, u: number, y: number, v: number, w: number, h: number, ry: number?)
+-- open: the wall behind has a hole and a room (the farmhouse's upstairs), so the glass is clear
+-- and the frame is a ring round it, not a board behind it.
+local function window(out: { Piece }, u: number, y: number, v: number, w: number, h: number, ry: number?, open: boolean?)
 	local m: { Piece } = {}
-	add(m, "Frame", "Block", 0, 0, 0, w + 0.8, h + 0.8, 0.25, TRIM)
-	add(m, "Window", "Block", 0, 0, -0.1, w, h, 0.2, GLASS, { m = "Glass" })
+	if open then
+		for _, side in { -1, 1 } do
+			add(m, "Frame", "Block", side * (w / 2 + 0.2), 0, 0, 0.4, h + 0.8, 0.25, TRIM)
+			add(m, "Frame", "Block", 0, side * (h / 2 + 0.2), 0, w, 0.4, 0.25, TRIM)
+		end
+		add(m, "Window", "Block", 0, 0, -0.1, w, h, 0.2, GLASS, { m = "Glass", t = 0.78 })
+	else
+		add(m, "Frame", "Block", 0, 0, 0, w + 0.8, h + 0.8, 0.25, TRIM)
+		add(m, "Window", "Block", 0, 0, -0.1, w, h, 0.2, GLASS, { m = "Glass" })
+	end
 	add(m, "Bar", "Block", 0, 0, -0.22, 0.22, h, 0.12, TRIM)
 	add(m, "Bar", "Block", 0, 0, -0.22, w, 0.22, 0.12, TRIM)
 	add(m, "Sill", "Block", 0, -h / 2 - 0.45, -0.25, w + 1.2, 0.3, 0.6, TRIM)
@@ -264,10 +274,30 @@ end
 -- A building's walls as a hollow shell (near): four walls with doorways cut in them, a floor at
 -- floor and a ceiling under the roof. fronts/backs: doorways in the -v / +v wall, { u, w, h } each
 -- (h measured from the ground). Inside walls are lining.
+-- upper: the front wall above split has window holes, { u, w, low, high } each (the
+-- farmhouse's upstairs rooms); the doorways stop at split.
 local SHELL_T = 0.6
-local function shell(out: { Piece }, u: number, v: number, W: number, H: number, D: number, wall: string, fronts: { { number } }, backs: { { number } }, floor: number, lining: string)
+type Upper = { split: number, holes: { { number } } }
+local function shell(out: { Piece }, u: number, v: number, W: number, H: number, D: number, wall: string, fronts: { { number } }, backs: { { number } }, floor: number, lining: string, upper: Upper?)
 	local T = SHELL_T
-	local function wallWithDoors(vv: number, doors: { { number } })
+	local function band(vv: number, holes: { { number } }, bottom: number, top: number)
+		-- A wall along u at vv from bottom to top, with window holes left open.
+		local at = u - W / 2
+		local function piece(l: number, r: number, b: number, t: number)
+			if r - l > 0.05 and t - b > 0.05 then
+				table.insert(out, { n = "Wall", s = "Block", u = (l + r) / 2, y = (b + t) / 2, v = vv, w = r - l, h = t - b, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			end
+		end
+		for _, c in holes do
+			local l, r = c[1] - c[2] / 2, c[1] + c[2] / 2
+			piece(at, l, bottom, top)
+			piece(l, r, bottom, c[3])
+			piece(l, r, c[4], top)
+			at = r
+		end
+		piece(at, u + W / 2, bottom, top)
+	end
+	local function wallWithDoors(vv: number, doors: { { number } }, H: number)
 		-- Pieces of a wall along u at vv, with its doorways left open.
 		local cuts = table.clone(doors)
 		table.sort(cuts, function(a, b)
@@ -279,15 +309,26 @@ local function shell(out: { Piece }, u: number, v: number, W: number, H: number,
 			if l - at > 0.05 then
 				table.insert(out, { n = "Wall", s = "Block", u = (at + l) / 2, y = H / 2, v = vv, w = l - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
 			end
-			table.insert(out, { n = "Wall", s = "Block", u = c[1], y = (c[3] + H) / 2, v = vv, w = c[2], h = H - c[3], d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			if H - c[3] > 0.05 then
+				table.insert(out, { n = "Wall", s = "Block", u = c[1], y = (c[3] + H) / 2, v = vv, w = c[2], h = H - c[3], d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
+			end
 			at = r
 		end
 		if u + W / 2 - at > 0.05 then
 			table.insert(out, { n = "Wall", s = "Block", u = (at + u + W / 2) / 2, y = H / 2, v = vv, w = u + W / 2 - at, h = H, d = T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
 		end
 	end
-	wallWithDoors(v - D / 2 + T / 2, fronts)
-	wallWithDoors(v + D / 2 - T / 2, backs)
+	if upper then
+		wallWithDoors(v - D / 2 + T / 2, fronts, upper.split)
+		local holes = table.clone(upper.holes)
+		table.sort(holes, function(a, b)
+			return a[1] < b[1]
+		end)
+		band(v - D / 2 + T / 2, holes, upper.split, H)
+	else
+		wallWithDoors(v - D / 2 + T / 2, fronts, H)
+	end
+	wallWithDoors(v + D / 2 - T / 2, backs, H)
 	for _, side in { -1, 1 } do
 		table.insert(out, { n = "Wall", s = "Block", u = u + side * (W / 2 - T / 2), y = H / 2, v = v, w = T, h = H, d = D - 2 * T, c = wall, m = "WoodPlanks", lod = "near", solid = true })
 		-- The lining just inside it.
@@ -295,6 +336,123 @@ local function shell(out: { Piece }, u: number, v: number, W: number, H: number,
 	end
 	table.insert(out, { n = "Floor", s = "Block", u = u, y = floor - 0.3, v = v, w = W - 2 * T, h = 0.6, d = D - 2 * T, c = "#8d6e63", m = "WoodPlanks", lod = "near", solid = true })
 	table.insert(out, { n = "Ceiling", s = "Block", u = u, y = H - 0.2, v = v, w = W - 2 * T, h = 0.4, d = D - 2 * T, c = lining, lod = "near" })
+end
+
+-- The farmhouse's upstairs, seen through its three front windows (no stairs up: players can't go
+-- there): a row of rooms along the front, UP_DEPTH deep, over a floor white underneath (the
+-- downstairs ceiling at 8.4); the rest of the upstairs stays solid. Window holes in the front wall
+-- (UP_HOLES, shell's upper) let you see in. Over the hall a sewing room; a bedroom either side.
+-- The walls, floor, beds, wardrobes and desks are near (seen as soon as the house is), the small
+-- things in them fine. Ceiling lamps light at night (client/WindowLights "Lantern").
+local UP_FLOOR, UP_TOP, UP_DEPTH = 9.0, 14.4, 6.5
+local UP_PAPER = { "#e9dcc3", "#d9e4d2", "#e8d3cf", "#d6dde8", "#efe3c8" }
+local QUILT = { "#8e3b2f", "#3f6e9e", "#5c7f4e", "#b5654a", "#7a5c8e" }
+-- The upstairs windows' u (from the house's middle) and holes, { u, w, low, high } as shell's upper.
+local UP_WINDOWS = { -11.5, -3, 8 }
+local function upHoles(u: number): { { number } }
+	local holes = {}
+	for _, wu in UP_WINDOWS do
+		table.insert(holes, { u + wu, 3.4, 11 - 1.7, 11 + 1.7 })
+	end
+	return holes
+end
+local function upstairs(out: { Piece }, u: number, v: number, W: number, D: number, seed: number)
+	local T = SHELL_T
+	local x0, x1, z0, z1 = u - W / 2 + T, u + W / 2 - T, v - D / 2 + T, v + D / 2 - T
+	local zb = z0 + UP_DEPTH
+	local mid = (z0 + zb) / 2
+	local H = UP_TOP - UP_FLOOR
+	local function n(name: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+		local q: { [string]: any } = { lod = "near" }
+		if o then
+			for k, x in o do
+				q[k] = x
+			end
+		end
+		add(out, name, s, a, UP_FLOOR + y, b, w, h, d, c, q)
+	end
+	local function f(name: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, o: { [string]: any }?)
+		local q: { [string]: any } = { lod = "fine" }
+		if o then
+			for k, x in o do
+				q[k] = x
+			end
+		end
+		add(out, name, s, a, UP_FLOOR + y, b, w, h, d, c, q)
+	end
+	local function pick(list: { string }, k: number): string
+		return list[1 + math.floor(hash(seed, k) * #list)]
+	end
+	-- The solid back of the upstairs, the floor (white under, boards on top) and the ceiling.
+	table.insert(out, { n = "Upstairs", s = "Block", u = u, y = (8.4 + 15) / 2, v = (zb + z1) / 2, w = W - 2 * T, h = 15 - 8.4, d = z1 - zb, c = "#f5f2ea", lod = "near", solid = true })
+	table.insert(out, { n = "Upstairs", s = "Block", u = u, y = (8.4 + UP_FLOOR - 0.1) / 2, v = mid, w = W - 2 * T, h = UP_FLOOR - 0.1 - 8.4, d = UP_DEPTH, c = "#f5f2ea", lod = "near", solid = true })
+	n("Boards", "Block", u, -0.05, mid, W - 2 * T, 0.1, UP_DEPTH, "#9c7a5b", { m = "WoodPlanks" })
+	table.insert(out, { n = "UpCeiling", s = "Block", u = u, y = (UP_TOP + 15) / 2, v = mid, w = W - 2 * T, h = 15 - UP_TOP, d = UP_DEPTH, c = "#f5f2ea", lod = "near" })
+	-- Three rooms: walls between them, wallpaper on the back and end walls, a
+	-- ceiling lamp each.
+	local cuts = { x0, u - 7.5, u + 2, x1 }
+	for k = 2, 3 do
+		n("Partition", "Block", cuts[k], H / 2, mid, 0.3, H, UP_DEPTH, "#efe6d6")
+	end
+	for k = 1, 3 do
+		local l, r = cuts[k] + (if k > 1 then 0.15 else 0), cuts[k + 1] - (if k < 3 then 0.15 else 0)
+		local paper = pick(UP_PAPER, 40 + k)
+		n("Paper", "Block", (l + r) / 2, H / 2, zb - 0.05, r - l, H, 0.1, paper)
+		if k ~= 2 then
+			-- (Just inside the shell's own lining, which runs up here too.)
+			local e = if k == 1 then l + 0.15 else r - 0.15
+			n("Paper", "Block", e, H / 2, mid, 0.1, H, UP_DEPTH, paper)
+		end
+		n("RoomLamp", "Cylinder", (l + r) / 2, H - 0.2, mid + 0.5, 0.35, 1.3, 1.3, "#fff3c4", { rz = HALF_PI, m = "Glass", lamp = "#ffd59a", light = { range = 9, brightness = 1.1, colour = "#ffd59a" } })
+	end
+	-- West bedroom (window at u - 11.5): a single bed along the end wall, a nightstand with a lamp,
+	-- a rag rug, a picture over the bed.
+	local quilt = pick(QUILT, 50)
+	local bu = x0 + 1.95
+	n("Bed", "Block", bu, 0.7, zb - 2.9, 3.6, 0.8, 5.4, "#6d4c41", { m = "Wood" })
+	n("Quilt", "Block", bu + 0.1, 1.25, zb - 3.4, 3.6, 0.3, 4.4, quilt, { m = "Fabric" })
+	n("Headboard", "Block", bu, 1.6, zb - 0.35, 3.8, 3.2, 0.3, "#5d4037", { m = "Wood" })
+	f("Pillow", "Block", bu, 1.45, zb - 1.1, 2.6, 0.45, 1.1, "#f5f2ea", { m = "Fabric" })
+	n("Nightstand", "Block", bu + 3, 1.1, zb - 0.8, 1.5, 2.2, 1.3, "#6d4c41", { m = "Wood" })
+	f("LampBase", "Cylinder", bu + 3, 2.6, zb - 0.8, 0.8, 0.3, 0.3, "#3e3a36", { rz = HALF_PI, m = "Metal" })
+	f("LampShade", "Cylinder", bu + 3, 3.3, zb - 0.8, 0.8, 0.9, 0.9, "#fff3c4", { rz = HALF_PI, lamp = "#ffcc80" })
+	f("Rug", "Cylinder", bu + 2.6, 0.03, mid - 0.5, 0.06, 3, 3, pick(QUILT, 51), { rz = HALF_PI, m = "Fabric" })
+	f("Picture", "Block", bu, 4.1, zb - 0.14, 2.6, 1.8, 0.1, "#c9a227")
+	f("Painting", "Block", bu, 4.1, zb - 0.2, 2.2, 1.4, 0.05, "#7fb069")
+	-- The sewing room over the hall (window at u - 3): a sewing table with its machine, a
+	-- chair, a dress form, a bookcase.
+	local su = u - 3
+	n("SewTable", "Block", su, 2.4, zb - 0.9, 4, 0.25, 1.6, "#8d6e63", { m = "Wood" })
+	n("TableLegs", "Block", su, 1.15, zb - 0.9, 3.7, 2.3, 1.3, "#6d4c41", { m = "Wood", t = 0.5 })
+	f("Machine", "Block", su - 0.4, 3, zb - 0.9, 1.6, 1, 0.6, "#263238", { m = "Metal" })
+	n("Chair", "Block", su, 1.5, zb - 2.5, 1.5, 0.25, 1.5, "#a1887f", { m = "Wood" })
+	n("ChairBack", "Block", su, 2.6, zb - 3.2, 1.5, 2, 0.2, "#a1887f", { m = "Wood" })
+	f("ChairLegs", "Block", su, 0.7, zb - 2.5, 1.3, 1.4, 1.3, "#6d4c41", { m = "Wood", t = 0.4 })
+	n("DressForm", "Block", u - 6.2, 3.1, zb - 1.3, 1.3, 2, 0.9, pick(QUILT, 53), { m = "Fabric" })
+	f("FormStand", "Cylinder", u - 6.2, 1.1, zb - 1.3, 2.2, 0.2, 0.2, "#3e3a36", { rz = HALF_PI, m = "Metal" })
+	n("Bookcase", "Block", u + 0.4, 2.6, zb - 0.6, 2.4, 5.2, 1, "#5d4037", { m = "Wood" })
+	for r = 0, 2 do
+		for k = 0, 1 do
+			f("Books", "Block", u - 0.15 + k * 1.05, 0.95 + r * 1.65, zb - 1.05, 0.95, 1.2 - k * 0.2, 0.1, ({ "#c62828", "#1565c0", "#2e7d32", "#f9a825", "#6a1b9a", "#ef6c00" })[1 + (k + r * 2 + seed) % 6])
+		end
+	end
+	-- The main bedroom (window at u + 8): a double bed along the back wall, a nightstand, a
+	-- dresser with a mirror, a wardrobe by the end wall, a rug.
+	local mu = u + 5.6
+	n("Bed", "Block", mu, 0.7, zb - 2.3, 6, 0.8, 4.4, "#5d4037", { m = "Wood" })
+	n("Quilt", "Block", mu + 0.5, 1.25, zb - 2.3, 5, 0.3, 4.4, pick(QUILT, 54), { m = "Fabric" })
+	n("Headboard", "Block", u + 2.4, 1.8, zb - 2.3, 0.3, 3.6, 4.6, "#4e342e", { m = "Wood" })
+	f("Pillow", "Block", u + 3.2, 1.45, zb - 1.3, 1.1, 0.45, 1.6, "#f5f2ea", { m = "Fabric" })
+	f("Pillow", "Block", u + 3.2, 1.45, zb - 3.3, 1.1, 0.45, 1.6, "#f5f2ea", { m = "Fabric" })
+	n("Nightstand", "Block", u + 3, 1.1, zb - 5.3, 1.3, 2.2, 1.4, "#6d4c41", { m = "Wood" })
+	f("LampBase", "Cylinder", u + 3, 2.6, zb - 5.3, 0.8, 0.3, 0.3, "#3e3a36", { rz = HALF_PI, m = "Metal" })
+	f("LampShade", "Cylinder", u + 3, 3.3, zb - 5.3, 0.8, 0.9, 0.9, "#fff3c4", { rz = HALF_PI, lamp = "#ffcc80" })
+	n("Dresser", "Block", u + 10.4, 1.5, zb - 0.9, 3.4, 3, 1.6, "#8d6e63", { m = "Wood" })
+	f("Drawer", "Block", u + 10.4, 1.5, zb - 1.72, 3, 0.08, 0.06, "#4e342e")
+	n("Mirror", "Block", u + 10.4, 4.3, zb - 0.25, 2.2, 2.4, 0.15, "#cfe0ea", { m = "Glass" })
+	n("Wardrobe", "Block", x1 - 1, 2.6, zb - 3.6, 1.8, 5.2, 3, "#6d4c41", { m = "Wood" })
+	f("WardrobeSplit", "Block", x1 - 1.92, 2.6, zb - 3.6, 0.05, 4.8, 0.08, "#3e2723")
+	f("Rug", "Block", u + 8, 0.03, mid - 0.4, 4.6, 0.06, 2.6, pick(QUILT, 55), { m = "Fabric" })
 end
 
 -- The farmhouse's downstairs (fine: built only close up), in the yard's frame: the house's middle
@@ -312,8 +470,7 @@ local function farmhouse(out: { Piece }, u: number, v: number, W: number, D: num
 		end
 		add(out, n, s, a, FL + y, b, w, h, d, c, q)
 	end
-	-- Upstairs: the floor above, white underneath.
-	table.insert(out, { n = "Upstairs", s = "Block", u = u, y = (8.4 + 15) / 2, v = v, w = W - 2 * T, h = 15 - 8.4, d = D - 2 * T, c = "#f5f2ea", lod = "near", solid = true })
+	upstairs(out, u, v, W, D, seed)
 	-- Inside window panes where the outside windows are (downstairs), so the walls aren't blank.
 	for _, wu in { u - 11.5, u + 8 } do
 		f("Pane", "Block", wu, 3.8, z0 + 0.06, 3.4, 3.4, 0.1, "#cfe6f2", { m = "Glass" })
@@ -501,7 +658,7 @@ local function house(out: { Piece }, u: number, v: number, seed: number, winter:
 	local f = v - D / 2
 	-- From far off one solid block; near, a hollow shell you can walk into (farmInside).
 	table.insert(out, { n = "House", s = "Block", u = u, y = H / 2, v = v, w = W, h = H, d = D, c = wall, m = "WoodPlanks", lod = "mid", solid = true, shadow = true })
-	shell(out, u, v, W, H, D, wall, { { u - 3, 4.4, 8.4 } }, {}, 1.2, "#f1e6d2")
+	shell(out, u, v, W, H, D, wall, { { u - 3, 4.4, 8.4 } }, {}, 1.2, "#f1e6d2", { split = 8.4, holes = upHoles(u) })
 	gable(out, "Roof", u, H, v, W, D, 9, roof, "both")
 	-- A stone footing, white corner boards and eaves.
 	add(out, "Footing", "Block", u, 0.6, v, W + 0.5, 1.2, D + 0.5, "#9e9890", { m = "Cobblestone" })
@@ -530,7 +687,7 @@ local function house(out: { Piece }, u: number, v: number, seed: number, winter:
 	-- Windows with shutters (two down, three up: one over the door); one on each end wall.
 	local shutter = SHUTTER[1 + math.floor(hash(seed, 4) * #SHUTTER)]
 	for _, wy in { { u - 11.5, 5 }, { u + 8, 5 }, { u - 11.5, 11 }, { du, 11 }, { u + 8, 11 } } do
-		window(out, wy[1], wy[2], f - 0.15, 3.4, 3.4)
+		window(out, wy[1], wy[2], f - 0.15, 3.4, 3.4, nil, wy[2] > 8.4)
 		for _, side in { -1, 1 } do
 			add(out, "Shutter", "Block", wy[1] + side * 2.75, wy[2], f - 0.2, 1.3, 4.2, 0.3, shutter, { m = "WoodPlanks" })
 		end
