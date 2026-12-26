@@ -887,6 +887,16 @@ end
 -- road east past the plaza, the car park and Peak Fuel, down to Lake Glassmere's shore.
 Landscape.SNOW_WAYS = {
 	lake = { { -260, 9850 }, { -200, 9890 }, { -120, 9940 }, { 0, 9952 }, { 240, 9950 }, { 430, 9930 }, { 590, 9905 }, { 680, 9890 } },
+	-- The Lodge Road, from the crossroads up past the village's west side to Hollowmere Lodge.
+	lodge = { { -190, 9790 }, { -215, 9885 }, { -290, 9950 }, { -385, 10080 }, { -375, 10230 }, { -420, 10400 }, { -520, 10530 }, { -505, 10660 }, { -460, 10755 }, { -460, 10850 }, { -460, 10950 } },
+	-- The Steamvale Road, off the pass's first hairpin west to the hot springs.
+	steamvale = { { -330, 9390 }, { -428, 9462 }, { -560, 9540 }, { -720, 9630 }, { -900, 9700 }, { -1040, 9745 }, { -1120, 9762 }, { -1185, 9766 }, { -1290, 9770 } },
+}
+-- ... and their tops: { share of the way along, height }, eased between. (The lake road's are set
+-- below, level through the village.)
+local SNOW_TOPS: { [string]: { { number } } } = {
+	lodge = { { 0, Landscape.SNOW_Y }, { 0.4, Landscape.SNOW_Y }, { 0.88, 150.4 }, { 1, 150.4 } },
+	steamvale = { { 0, 53.4 }, { 0.12, 56 }, { 0.92, 94.4 }, { 1, 94.4 } },
 }
 Landscape.SNOW_LAKE_Y = 66 -- Lake Glassmere's ice (shared/Snowcrest.LAKE.y)
 Landscape.SNOW_ROADS = {} :: { [string]: { { number } } }
@@ -897,7 +907,15 @@ for name, ctrl in Landscape.SNOW_WAYS :: { [string]: { { number } } } do
 		len += math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
 	end
 	-- (Level through the village, easing down to the ice at the shore.)
-	stationTops(pts, { { 0, Landscape.SNOW_Y }, { 560, Landscape.SNOW_Y }, { len, Landscape.SNOW_LAKE_Y + 0.4 }, { len + 1, Landscape.SNOW_LAKE_Y + 0.4 } })
+	if SNOW_TOPS[name] then
+		local st = {}
+		for _, s in SNOW_TOPS[name] do
+			table.insert(st, { s[1] * len, s[2] })
+		end
+		stationTops(pts, st)
+	else
+		stationTops(pts, { { 0, Landscape.SNOW_Y }, { 560, Landscape.SNOW_Y }, { len, Landscape.SNOW_LAKE_Y + 0.4 }, { len + 1, Landscape.SNOW_LAKE_Y + 0.4 } })
+	end
 	Landscape.SNOW_ROADS[name] = pts
 end
 -- How far along the edges (x, z) is from the +x/-z corner.
@@ -2058,13 +2076,10 @@ function Landscape.field(x: number, z: number, season: string?): string
 end
 
 -- Red rock (the Sundown Badlands' cliffs, and the rim by the +x/+z corner) at height y, with the
--- ground's slope there: bands of red Sandstone and pale Limestone in the sheer faces, Sandstone on
--- the steeper tops, Sand on the gentle slopes and scree. (shared/Desert uses it for its own cliffs.)
+-- ground's slope there: Sandstone, whose own texture is laid in strata, Sand on the gentle slopes
+-- and scree. (No bands of Limestone: it draws golden yellow in ruled lines, Studio 2026-12-26.
+-- shared/Desert uses it for its own cliffs.)
 function Landscape.redRock(x: number, y: number, z: number, slope: number): string
-	if slope > 1.1 then
-		local band = math.floor((y + 10 * fbm(x / 140, z / 140, 421, 2)) / 18) % 4
-		return if band == 1 then "Limestone" else "Sandstone"
-	end
 	if slope > 0.55 then
 		return "Sandstone"
 	end
@@ -2073,25 +2088,15 @@ end
 
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
--- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
--- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
--- the same day). The rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the faces are all under snow, their own folds shading
+-- it: bare stone in bands read as a row of dark trees along the foot, and in patches as stains or
+-- camouflage (Studio, the same day). The rest of the year the strata tilt and wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
-	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
-		local lift = y - EDGE_Y
-		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
-		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
-		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
-		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
-			return "Snow"
-		end
-		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
-		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
-		return "Slate"
+		return "Snow"
 	end
+	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
 	return if band == 0 then "Slate" else "Rock"
@@ -2205,8 +2210,12 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		if lift > snowy or (winter and slope < 0.5) then
 			return "Snow"
 		end
+		if winter then
+			-- (The slopes between, as the cliffs.)
+			return Landscape.cliffRock(x, s.h, z, season)
+		end
 		if slope > 0.6 or lift > 60 then
-			return if winter then "Slate" else "Rock"
+			return "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)

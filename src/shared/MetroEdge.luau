@@ -45,6 +45,7 @@ local Landscape = shared("Landscape")
 local Metro = shared("Metro")
 local RoadLook = shared("RoadLook")
 local AutoRow = shared("AutoRow")
+local Baked = shared("Baked")
 
 local MetroEdge = {}
 
@@ -1388,6 +1389,21 @@ function MetroEdge.ground(season: string?, meadow: string?, pause: (() -> ())?):
 		table.insert(out, { n = "HighwayFloor", s = "Block", x = x, y = hy - MetroEdge.UNDER_DECK - THICK / 2, z = z, w = HALF * 2 + 1, h = THICK, d = (VB - VA) / n + 0.5, ry = Metro.YAW, c = "#6e6b68", m = "Slate", solid = true })
 	end
 	return out
+end
+
+-- Everything client/Metro draws: the city's fixed pieces, the suburbs' and the ground above.
+-- Worked out once at publish (shared/Baked) for that build's season; half a second of every
+-- player's join otherwise. `pause` is for when it wasn't.
+function MetroEdge.all(season: string?, meadow: string?, pause: (() -> ())?): { { [string]: any } }
+	return Baked.get(`metro:{season}:{meadow}`, function(): { { [string]: any } }
+		local pieces: { { [string]: any } } = Metro.fixed(season) :: any
+		for _, list in { MetroEdge.fixed(season), MetroEdge.ground(season, meadow, pause) } do
+			for _, p in list do
+				table.insert(pieces, p)
+			end
+		end
+		return pieces
+	end)
 end
 
 return MetroEdge

@@ -229,4 +229,26 @@ return function(test)
 		local left = running(live:current(), clock.t)
 		assert(#left == 1 and left[1].kind == "storm")
 	end)
+
+	test("live: the 2x Coins hour is always one hour, ends early, and HostEvents follows it", function()
+		local HostEvents = require("../src/shared/HostEvents")
+		local none = { addExtra = function() end, setExtra = function() end }
+		local live, clock = setup()
+		local function follow()
+			HostEvents.apply(live:current(), none, none)
+			return HostEvents.coinsUntil(clock.t / 1000)
+		end
+		assert(follow() == nil)
+		assert(live:start(OWNER, "coins", 1440, { message = "2x!" }))
+		local from = clock.t
+		assert(follow() == (from + 3600000) / 1000, "an hour, not the day asked for")
+		clock.t += 3599000
+		assert(follow())
+		clock.t += 1000
+		assert(follow() == nil, "over on time")
+		assert(live:start(OWNER, "coins", 60, {}) and follow())
+		clock.t += 5000
+		live:finish("coins")
+		assert(follow() == nil, "ended early")
+	end)
 end

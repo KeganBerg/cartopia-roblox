@@ -16,6 +16,7 @@ local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
+local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local M = require(Game.arcadeMore) :: any
 local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
@@ -93,9 +94,7 @@ end
 
 -- A model from the client's library (what the server shares), else built from the catalog.
 local function library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	local m: Model?
 	if src then
 		m = src:Clone() :: Model

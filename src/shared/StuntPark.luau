@@ -639,7 +639,12 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		signText(part(m, "DriftSign", Vector3.new(10.4, 3.6, 0.3), out, BLUE_DARK), "DRIFT ZONE", Color3.fromHex("#fff4cc"), Vector2.new(360, 124))
 	end
 	part(m, "DriftPole", Vector3.new(22, 1.2, 1.2), CFrame.new(centre + Vector3.new(0, 23, 0)) * UP, WHITE, { Shape = Enum.PartType.Cylinder })
-	part(m, "DriftFlag", Vector3.new(0.4, 6, 9), CFrame.new(centre + Vector3.new(0, 31, 4.5)), flags[2], { Material = Enum.Material.Fabric })
+	-- (A chequered flag: one plain dark sheet read as a blank sign.)
+	for r = 0, 3 do
+		for c = 0, 5 do
+			part(m, "DriftFlag", Vector3.new(0.4, 1.5, 1.5), CFrame.new(centre + Vector3.new(0, 28.75 + r * 1.5, 0.75 + c * 1.5)), if (r + c) % 2 == 0 then WHITE else Color3.fromHex("#1b1f2a"), { Material = Enum.Material.Fabric })
+		end
+	end
 	local CONES = 24
 	for k = 0, CONES - 1 do
 		local a = k / CONES * 2 * math.pi

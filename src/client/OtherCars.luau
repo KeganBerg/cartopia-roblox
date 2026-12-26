@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Models = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Models")
 local Wheels = require(Models:WaitForChild("Wheels"))
 local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
+local DustFx = require(script.Parent:WaitForChild("DustFx")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
 local OtherCars = {}
@@ -146,6 +147,7 @@ local function forget(player: Player)
 		cars[player] = nil
 	end
 	DriftFx.drop(tostring(player.UserId))
+	DustFx.drop(tostring(player.UserId))
 end
 
 local function flat(v: Vector3): Vector3
@@ -232,6 +234,7 @@ local function step(dt: number)
 		else
 			DriftFx.other(key, root, 0)
 		end
+		DustFx.other(key, root.CFrame, speed, d)
 	end
 	for player in cars do
 		if player.Parent ~= Players then

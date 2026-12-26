@@ -257,9 +257,12 @@ function Raceway.build(world: Instance): Instance
 	-- The lap record on a board up the left tower, facing the grid.
 	local rec = newPart(g, "Record", Vector3.new(14, 6, 0.6), CFrame.new(xL + 9, TOP + 16, z), INK)
 	newPart(g, "RecordArm", Vector3.new(7, 0.6, 0.4), CFrame.new(xL + 4.5, TOP + 16, z), Color3.fromHex("#4b555f"), Enum.Material.Metal)
-	local rg = surface(rec, Enum.NormalId.Front, 20)
-	label(rg, "LAP RECORD", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.36), Color3.fromHex("#ffd23f"))
-	label(rg, "SET IT!", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.92, 0.52), WHITE, nil, "Value")
+	-- (On both faces: from past the line its back was a blank dark board.)
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local rg = surface(rec, side, 20)
+		label(rg, "LAP RECORD", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.92, 0.36), Color3.fromHex("#ffd23f"))
+		label(rg, "SET IT!", UDim2.fromScale(0.04, 0.44), UDim2.fromScale(0.92, 0.52), WHITE, nil, "Value")
+	end
 	g.Parent = folder
 
 	-- The Best Lap board: the grandstand's big screen (client/Raceway draws its legs), facing the
@@ -331,10 +334,11 @@ function Raceway.showBoard(folder: Instance, rows: { any })
 		empty.Visible = rows[1] == nil
 	end
 	local rec = folder:FindFirstChild("Gantry") and (folder :: any).Gantry:FindFirstChild("Record")
-	local rg = rec and rec:FindFirstChildOfClass("SurfaceGui")
-	local v = rg and rg:FindFirstChild("Value") :: TextLabel?
-	if v then
-		v.Text = if rows[1] then `{TrialRoutes.format(rows[1].ms)} {string.upper(rows[1].name)}` else "SET IT!"
+	for _, rg in if rec then rec:GetChildren() else {} do
+		local v = rg:FindFirstChild("Value") :: TextLabel?
+		if v then
+			v.Text = if rows[1] then `{TrialRoutes.format(rows[1].ms)} {string.upper(rows[1].name)}` else "SET IT!"
+		end
 	end
 end
 

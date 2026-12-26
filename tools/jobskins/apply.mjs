@@ -112,6 +112,64 @@ const CORAL_DEFS = `  // Mango Key's prize for all 30 seashells. ${CORAL_MARK}
     swatch: 'radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)' },
 `
 
+// The Desert Copper wrap (n 44): the Sundown Badlands' prize for all 25 gold nuggets
+// (shared/DesertNuggets; Kegan approved the prize 2026-12-25). Beaten copper in wavy layers like the
+// canyon's rock, raw gold along some of them, blue-green patina, a low-sun sheen sliding over it. Its
+// Roblox tiles are drawn by tools/models/skins-roblox/desertcopper.py (skin44-*.png, kept in
+// tools/models/skins/).
+const COPPER_MARK = '// nuggetskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const COPPER_GLSL = `  } else if (id == 44) { ${COPPER_MARK}
+    // Desert Copper (Sundown Badlands, all 25 gold nuggets): copper beds bent like canyon rock, a
+    // vein of gold, patina in the seams, and a warm sheen sliding along them.
+    float h = (uv0.y + 0.05 * sin(6.2832 * uv0.x) + 0.022 * sin(6.2832 * (3.0 * uv0.x + uv0.y))) * 9.0;
+    float bed = mod(floor(h), 9.0);
+    float f = fract(h);
+    float tone = 0.3 + 0.5 * fract(sin(bed * 12.99) * 43.76) + 0.2 * (0.5 - f);
+    col = mix(vec3(0.34, 0.13, 0.08), vec3(0.93, 0.6, 0.4), tone);
+    float seam = exp(-pow(min(f, 1.0 - f) / 0.06, 2.0));
+    col *= 1.0 - 0.45 * seam;
+    float vein = step(0.5, mod(bed, 3.0)) * step(mod(bed, 3.0), 1.5);
+    float gold = vein * smoothstep(0.12, 0.04, abs(f - 0.5 - 0.2 * sin(12.566 * uv0.x + bed)));
+    col = mix(col, vec3(0.96, 0.72, 0.2), gold);
+    float pat = smoothstep(0.55, 1.0, sin(uv0.x * 18.85 + bed) * sin(uv0.y * 12.566 + 1.0)) * (0.3 + 0.7 * seam);
+    col = mix(col, vec3(0.21, 0.62, 0.56), pat * (1.0 - gold));
+    float wave = 0.5 + 0.5 * cos(6.2832 * (uv0.x + uv0.y - t * 0.25));
+    glow += vec3(1.0, 0.84, 0.59) * (pow(wave, 7.0) * 0.3 + gold * wave * wave * 0.4);
+    rough = 0.28;
+`
+
+const COPPER_DEFS = `  // The Sundown Badlands' prize for all 25 gold nuggets. ${COPPER_MARK}
+  { id: 'desertcopper', n: 44, name: 'Desert Copper', tier: 'epic', blurb: 'Sundown Badlands prize: find all 25 gold nuggets', unlock: { event: 'nuggets' },
+    swatch: 'linear-gradient(172deg, transparent 0 46%, #f6b834 47% 52%, transparent 53%) 0 0 / 40px 22px, radial-gradient(circle at 72% 30%, #36a08e 0 10%, transparent 16%) 0 0 / 34px 34px, repeating-linear-gradient(176deg, #7a321c 0 7px, #e28652 7px 14px, #b8582e 14px 21px)' },
+`
+
+// The Glacier Pearl wrap (n 45): Snowcrest Peaks' prize for all 25 snow globes (shared/SnowGlobes;
+// Kegan approved the prize 2026-12-26). Mother of pearl like deep clean ice, frost over it and a slow
+// northern-lights sheen. Its Roblox tiles are drawn by tools/models/skins-roblox/glacierpearl.py
+// (skin45-*.png, kept in tools/models/skins/).
+const PEARL_MARK = '// globeskins (Roblox only, tools/jobskins/apply.mjs)'
+
+const PEARL_GLSL = `  } else if (id == 45) { ${PEARL_MARK}
+    // Glacier Pearl (Snowcrest Peaks, all 25 snow globes): milky white folding into glacier blue,
+    // blush and mint on the bends, and slow curtains of northern lights over it.
+    float fold = sin(6.2832 * (uv0.x + uv0.y + 0.16 * sin(6.2832 * uv0.y)));
+    float fold2 = sin(6.2832 * (2.0 * uv0.x - uv0.y + 0.2 * sin(6.2832 * (uv0.x + uv0.y))));
+    float d = 0.52 + 0.26 * fold + 0.14 * fold2;
+    col = mix(vec3(0.36, 0.62, 0.82), vec3(0.98, 0.99, 1.0), clamp(d, 0.0, 1.0));
+    col += (0.5 + 0.5 * sin(d * 106.8)) * 0.03;
+    col = mix(col, vec3(1.0, 0.81, 0.89), 0.25 * pow(max(0.0, cos(d * 10.68 + 0.5)), 2.0));
+    col = mix(col, vec3(0.69, 0.96, 0.89), 0.25 * pow(max(0.0, cos(d * 10.68 + 3.46)), 2.0));
+    float wave = 0.5 + 0.5 * cos(6.2832 * (uv0.x - uv0.y + 0.14 * sin(6.2832 * uv0.y) - t * 0.25));
+    glow += mix(vec3(0.47, 1.0, 0.84), vec3(0.8, 0.7, 1.0), 0.5 + 0.5 * fold) * pow(wave, 4.0) * 0.28;
+    rough = 0.2;
+`
+
+const PEARL_DEFS = `  // Snowcrest Peaks' prize for all 25 snow globes. ${PEARL_MARK}
+  { id: 'glacierpearl', n: 45, name: 'Glacier Pearl', tier: 'epic', blurb: 'Snowcrest Peaks prize: find all 25 snow globes', unlock: { event: 'globes' },
+    swatch: 'radial-gradient(circle at 28% 30%, #ffffff 0 14%, transparent 34%) 0 0 / 40px 40px, radial-gradient(circle at 76% 68%, #c9f4e6 0 10%, transparent 34%) 0 0 / 46px 46px, linear-gradient(135deg, #f4fafe, #a9d3ec 45%, #dcd3f8 70%, #7fb8dc)' },
+`
+
 function edit(file, find, put, mark = MARK) {
   let s = readFileSync(file, 'utf8')
   if (s.includes(mark)) return 0
@@ -129,10 +187,14 @@ export function apply(web) {
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', TRACK_DEFS, TRACK_MARK)
   n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', CORAL_GLSL, CORAL_MARK)
   n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', CORAL_DEFS, CORAL_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', COPPER_GLSL, COPPER_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', COPPER_DEFS, COPPER_MARK)
+  n += edit(join(root, 'src/scene/skins.ts'), '  } else if (id == 33) {', PEARL_GLSL, PEARL_MARK)
+  n += edit(join(root, 'src/game/data.ts'), ']\nexport const skinDef', PEARL_DEFS, PEARL_MARK)
   return n
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const n = apply(process.argv[2] ?? '../web')
-  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef)` : 'jobskins: already there')
+  console.log(n ? `jobskins: ${n} edits (Checkered Cab, Express Stripe, Blueprint, Coral Reef, Desert Copper, Glacier Pearl)` : 'jobskins: already there')
 }

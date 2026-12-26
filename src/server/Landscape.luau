@@ -95,6 +95,8 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Mud = Enum.Material.Mud,
+	-- (The desert's red rock. Of the nine stones tried on the same cliff, the only one that draws
+	-- red, smooth and layered: Concrete comes out beige and blocky, Slate mauve, Studio 2026-12-26.)
 	Sandstone = Enum.Material.Sandstone,
 	Limestone = Enum.Material.Limestone,
 	Salt = Enum.Material.Salt,
@@ -202,6 +204,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- ... and close to each portal, the floor's top and material (see FLOOR_IN).
 	local boreFloor: { { number } } = {}
 	local boreFloorMat: { { Enum.Material } } = {}
+	-- The Lucky Strike Mine's hill over its tunnel (by column): its top and what it's made of there.
+	-- (Cut open to the sky, the tunnel left a slot up the whole cliff over its portal, audit 2026-12-26.)
+	local overTop: { [number]: number }, overMat: { [number]: Enum.Material } = {}, {}
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
 	local icy: { { number } } = {}
@@ -267,6 +272,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					exact = sampleAt(x, z)
 					h = exact.h
 					apron = true
+					local hill = Desert.sample(x, z, true)
+					if hill.h > h + Desert.MINE_ROOF then
+						local key = u * CHUNK + v + 1
+						overTop[key] = hill.h
+						overMat[key] = MATERIALS[materialAt(x, z, hill, 1.5, season)] or Enum.Material.Rock
+						top = math.max(top, hill.h)
+					end
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
@@ -341,6 +353,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
 			local ice = icy[u][v]
 			local br, bf = boreRoof[u][v], boreFloor[u][v]
+			local over = overTop[(u - 1) * CHUNK + v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
@@ -361,6 +374,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if hi <= floor then
 					continue
 				end
+				if over and lo >= h + Desert.MINE_ROOF then
+					local solid = math.clamp((over - SURFACE_LIFT - lo) / V, 0, 1)
+					if solid > 0 then
+						material[u][y][v], occupancy[u][y][v] = overMat[(u - 1) * CHUNK + v], solid
+					end
+					continue
+				end
 				local solid = math.clamp((h - SURFACE_LIFT - lo) / V, 0, 1)
 				local iced = if ice then math.clamp((ice - lo) / V, 0, 1) else 0
 				if iced > solid then
@@ -374,14 +394,17 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
-					if h - floor > CLIFF then
+					local sheer = h - floor > CLIFF
+					if sheer or (season == "winter" and deep) then
+						-- (In winter all the rim's rock, not only its sheer faces: the gentler rock at their
+						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
 						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
-						elseif (deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone then
+						elseif sheer and ((deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Sand) then
 							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
 							-- each column's top, showed as rows of yellow dots, and run on across the face as
 							-- stair-stepped yellow stripes (Studio, 2026-12-26).

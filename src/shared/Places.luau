@@ -42,6 +42,8 @@ local Fishing = shared("Fishing")
 local Storms = shared("Storms")
 local Desert = shared("Desert")
 local Snowcrest = shared("Snowcrest")
+local SnowRuns = shared("SnowRuns")
+local SnowLeap = shared("SnowLeap")
 
 local Places = {}
 
@@ -230,7 +232,7 @@ Places.LIST = {
 	{ id = "boneridge", name = "Bone Ridge Dig", sub = "Dinosaur bones dug out of a red ridge", icon = "🦴", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.dig.u, Desert.PADS.dig.v } },
 	{ id = "coyotegorge", name = "Coyote Gorge", sub = "A rail trestle and a rusty bridge over the drop", icon = "🌉", x = 0, z = 0, warp = false, pin = false, desert = { Desert.COYOTE[3][1], Desert.COYOTE[3][2] } },
 	{ id = "rattlesnake", name = "Rattlesnake Canyon", sub = "A winding red canyon", icon = "🐍", x = 0, z = 0, warp = false, pin = false, desert = { Desert.RATTLESNAKE[2][1], Desert.RATTLESNAKE[2][2] } },
-	{ id = "saltflats", name = "Bonewhite Salt Flats", sub = "Flat white salt as far as you can see", icon = "🧂", x = 0, z = 0, warp = false, pin = false, desert = { Desert.SALT.u, Desert.SALT.v } },
+	{ id = "saltflats", name = "Bonewhite Salt Flats", sub = "Set a top speed at the Speed Trap", icon = "🧂", x = 0, z = 0, warp = false, pin = false, desert = { Desert.SALT.u, Desert.SALT.v } },
 	{ id = "redrockmesas", name = "Redrock Mesas", sub = "Flat-topped towers of red rock", icon = "🏜️", x = 0, z = 0, warp = false, pin = false, desert = { Desert.MESAS[1].u, Desert.MESAS[1].v } },
 	{ id = "dunesea", name = "The Dune Sea", sub = "Rolling dunes to the edge of the world", icon = "🐪", x = 0, z = 0, warp = false, pin = false, desert = { 0, Desert.DUNES_V + 300 } },
 	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },
@@ -239,12 +241,38 @@ Places.LIST = {
 	-- up Whitepine Pass from the Farm Loop. Its places first, each with its own banner as you arrive
 	-- (no pins or Warp rows: the map ends at the pass's foot); then the resort, its pin where the
 	-- world map ends (the way there), a Warp row once you've been.
+	{ id = "hollowmere", name = "Hollowmere Lodge", sub = "A grand old hotel with one wing nobody opens", icon = "🏨", x = 0, z = 0, warp = false, pin = false, snow = "lodge" },
+	{ id = "steamvale", name = "Steamvale Hot Springs", sub = "Warm pools in the snow", icon = "♨️", x = 0, z = 0, warp = false, pin = false, snow = "steamvale" },
+	{ id = "eagleleap", name = "Eagle Leap", sub = "Boost your car off the edge and fly", icon = "🦅", x = 0, z = 0, warp = false, pin = false, snow = "leap" },
+	{ id = "oldline", name = "The Old Cable Line", sub = "Out of order since 1931", icon = "🚡", x = 0, z = 0, warp = false, pin = false, snow = "oldline" },
+	{ id = "rescuehut", name = "Rescue Hut 7", sub = "The ski patrol's hut on the ridge", icon = "🚑", x = 0, z = 0, warp = false, pin = false, snow = "hut" },
+	{ id = "snowcatdepot", name = "Snowcat Depot", sub = "Where the snow ploughs sleep", icon = "🚜", x = 0, z = 0, warp = false, pin = false, snow = "depot" },
+	{ id = "halfway", name = "Halfway Station", sub = "Hot chocolate at the top of the chairlift", icon = "🚠", x = 0, z = 0, warp = false, pin = false, snow = "halfway" },
+	{ id = "mounthalvard", name = "Mount Halvard", sub = "The summit cafe and the longest view there is", icon = "🏔️", x = 0, z = 0, warp = false, pin = false, snow = "summit" },
+	{ id = "bunnyslope", name = "Bunny Slope", sub = "The green run, the best place to learn", icon = "⛷️", x = 0, z = 0, warp = false, pin = false, run = "bunny" },
+	{ id = "edelweissglide", name = "Edelweiss Glide", sub = "The blue run, long and wide", icon = "🎿", x = 0, z = 0, warp = false, pin = false, run = "edelweiss" },
+	{ id = "devilsdrop", name = "Devil's Drop", sub = "The black run, steep from the first turn", icon = "🏂", x = 0, z = 0, warp = false, pin = false, run = "devil" },
 	{ id = "alpenglow", name = "Alpenglow Village", sub = "Chalet shops, an ice rink and hot cocoa", icon = "🏔️", x = scVX, z = scVZ, warp = false, pin = false },
-	{ id = "glassmere", name = "Lake Glassmere", sub = "A frozen mountain lake", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
+	{ id = "glassmere", name = "Lake Glassmere", sub = "Race your own car on the ice", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
 	{ id = "whitepine", name = "Whitepine Pass", sub = "The road up through the cliffs to the snow", icon = "🌲", x = scPX, z = scPZ, warp = false, pin = false },
 	{ id = "snowcrest", name = "Snowcrest Peaks", sub = "A snowy mountain resort", icon = "⛷️", x = scX, z = scZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = -(Landscape.REACH - 140) },
 } :: { Place }
 
+-- (Snowcrest's places' middles, from their pads.)
+for _, p in Places.LIST do
+	local key = (p :: any).snow
+	if key then
+		p.x, p.z = Snowcrest.toWorld(Snowcrest.PADS[key].u, Snowcrest.PADS[key].v)
+	end
+end
+-- (Its ski runs', a little way down each.)
+for _, p in Places.LIST do
+	local key = (p :: any).run
+	if key then
+		local u, v = SnowRuns.at(key, 130)
+		p.x, p.z = Snowcrest.toWorld(u, v)
+	end
+end
 -- (The desert places' middles, from the desert's own frame.)
 for _, p in Places.LIST do
 	local d = (p :: any).desert
@@ -507,6 +535,34 @@ TESTS.sundown = function(x: number, z: number, m: number): boolean
 end
 -- Snowcrest Peaks' places (shared/Snowcrest): on the village's pad, out on the lake's ice, along
 -- the pass's gorge, anywhere in the resort.
+for id, key in { hollowmere = "lodge", steamvale = "steamvale", oldline = "oldline", rescuehut = "hut", snowcatdepot = "depot", halfway = "halfway", mounthalvard = "summit" } do
+	local pad = Snowcrest.PADS[key]
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		if not Snowcrest.inside(x, z) then
+			return false
+		end
+		local u, v = Snowcrest.frame(x, z)
+		return math.abs(u - pad.u) <= pad.hu + m and math.abs(v - pad.v) <= pad.hv + m
+	end
+end
+-- On Eagle Leap's hill, from the start gate to the run-out and its car lift.
+TESTS.eagleleap = function(x: number, z: number, m: number): boolean
+	if not Snowcrest.inside(x, z) then
+		return false
+	end
+	local s, o = SnowLeap.lane(x, z)
+	return s > -60 - m and s < SnowLeap.END + m and math.abs(o) < SnowLeap.LAND + 50 + m
+end
+-- On a ski run's groomed snow.
+for id, key in { bunnyslope = "bunny", edelweissglide = "edelweiss", devilsdrop = "devil" } do
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		if not Snowcrest.inside(x, z) then
+			return false
+		end
+		local past, _, on = SnowRuns.near(Snowcrest.frame(x, z))
+		return past ~= nil and past <= m and on == key
+	end
+end
 TESTS.alpenglow = function(x: number, z: number, m: number): boolean
 	return Snowcrest.inside(x, z) and Snowcrest.village(x, z) <= m
 end
@@ -830,6 +886,8 @@ Places.RUMOURS = {
 	{ id = "temple", icon = "☀️", text = "An old fisherman on Port Sol's pier mumbles about a temple in the volcano" },
 	-- (Grimsworth Manor on its hill in the west, shared/Mansion: Old Mortimer at the gates starts it.)
 	{ id = "manor", icon = "🕯️", text = "Country folk say a candle burns at midnight in the old manor on the western hills" },
+	-- (Hollowmere Lodge's Comet Vault, shared/Vale: Old Bertil at the front desk starts it.)
+	{ id = "cometvault", icon = "☄️", text = "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------
@@ -848,13 +906,14 @@ Places.SECRETS = {
 	{ id = "bunker", name = "Bunker 9", sub = "The boathouse on Gull Island, out in the lake", icon = "📻" },
 	{ id = "temple", name = "Temple of the Sun", sub = "The Sun Altar on Mount Ember's rim", icon = "☀️" },
 	{ id = "manor", name = "Grimsworth Manor", sub = "The chained gates on the western hills", icon = "🕯️" },
+	{ id = "cometvault", name = "The Comet Vault", sub = "The east wing of Hollowmere Lodge", icon = "☄️" },
 	-- (Opens with the Catacombs conquered: server/Depths pins it. deep: far underground, so the
 	-- client takes you there, client/Catacombs' move.)
 	{ id = "depths", name = "The Endless Depths", sub = "The seal in the Hell Gate's vault", icon = "🔥", deep = true },
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true, cometvault = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -888,6 +947,10 @@ function Places.entered(id: string, x: number, y: number, z: number): boolean
 	elseif id == "manor" then
 		-- (Found once you're inside the house, its cellar or its garage, not from the grounds.)
 		return shared("MansionRooms").indoors(x, y, z)
+	elseif id == "cometvault" then
+		-- (Found once you're past the east wing's doors; Steamvale's cave is open to anyone.)
+		local at = if y > 66 then nil else shared("ValeCaves").where(x, y, z)
+		return at ~= nil and at ~= "steam"
 	elseif id == "cove" then
 		-- (Found once you're on the wreck or down in the grotto, not from the beach.)
 		local Cove = shared("Cove")
@@ -911,6 +974,7 @@ function Places.underground(x: number, y: number, z: number): boolean
 		or shared("Bunker").inside(x, y, z)
 		or shared("Cove").inGrotto(x, y, z)
 		or shared("IslandTemple").inside(x, y, z)
+		or shared("ValeCaves").inside(x, y, z)
 		or Landscape.inTunnel(x, y, z)
 end
 
@@ -971,6 +1035,11 @@ function Places.secretSpot(id: string): { [string]: number }?
 		-- Outside the chained gates, by Old Mortimer, facing the house.
 		local g = shared("Mansion").GATE_SPOT
 		return { x = g.x, y = g.y, z = g.z, lx = g.lx, lz = g.lz }
+	elseif id == "cometvault" then
+		-- On the snow before the east wing's doors, facing them.
+		local V = shared("ValePlaces")
+		local o, d = V.EAST_OUT, V.EAST_DOOR
+		return { x = o.x, y = o.y - 3.2, z = o.z, lx = d.x, lz = d.z }
 	elseif id == "cove" then
 		-- On the beach by the wreck's warning sign, facing the bow.
 		local s = shared("Cove").BEACH_SPOT

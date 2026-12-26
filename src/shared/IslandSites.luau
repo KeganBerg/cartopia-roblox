@@ -259,10 +259,23 @@ local function airstripPieces(): Out
 			for _, sz in { -1, 1 } do
 				box(out, "TowerCabPost", "Block", cx + sx * 3.6, g + 11.1, cz + sz * 3.6, 0.4, 4.9, 0.4, WHITE, "Wood", { lod = "near" })
 			end
-			box(out, "TowerGlass", "Block", cx + sx * 3.6, g + 11.3, cz, 0.12, 3.4, 6.8, "#4a7a94", "Glass", { lod = "near", t = 0.25 })
-			box(out, "TowerGlass", "Block", cx, g + 11.3, cz + sx * 3.6, 6.8, 3.4, 0.12, "#4a7a94", "Glass", { lod = "near", t = 0.25 })
+			box(out, "TowerGlass", "Block", cx + sx * 3.6, g + 11.3, cz, 0.12, 3.4, 6.8, "#4a7a94", "Glass", { lod = "near", t = 0.6 })
+			box(out, "TowerGlass", "Block", cx, g + 11.3, cz + sx * 3.6, 6.8, 3.4, 0.12, "#4a7a94", "Glass", { lod = "near", t = 0.6 })
 		end
 		box(out, "TowerCabWall", "Block", cx, g + 9.3, cz, 7.6, 1.3, 7.6, "#e9dcc0", "WoodPlanks", { lod = "near" })
+		-- In the cab (seen through its glass): a desk with radios and a lamp, the controller's chair, a
+		-- runway map on a stand.
+		box(out, "TowerDesk", "Block", cx, g + 11, cz - Z(2.4), 5.4, 0.25, 1.6, WOOD, "Wood", { lod = "near" })
+		box(out, "TowerDeskLeg", "Block", cx, g + 10.4, cz - Z(2.4), 5, 1, 1.2, WOOD_DARK, "Wood", { lod = "near" })
+		box(out, "TowerRadio", "Block", cx - 1.6, g + 11.6, cz - Z(2.4), 1.6, 0.95, 0.9, DARK, "Metal", { lod = "near" })
+		box(out, "TowerRadioDial", "Block", cx - 1.6, g + 11.7, cz - Z(1.92), 1.2, 0.35, 0.06, "#ffcf70", "SmoothPlastic", { lod = "fine", lamp = "#ffcf70" })
+		box(out, "TowerScreen", "Block", cx + 1.2, g + 11.7, cz - Z(2.6), 1.9, 1.15, 0.2, "#1f4f6b", "SmoothPlastic", { lod = "near", lamp = "#7fd0f0" })
+		box(out, "TowerChair", "Block", cx, g + 10.7, cz - Z(0.4), 1.5, 0.3, 1.4, TEAL, "Fabric", { lod = "near" })
+		box(out, "TowerChairStem", "Block", cx, g + 10.24, cz - Z(0.4), 0.3, 0.64, 0.3, DARK, "Metal", { lod = "fine" })
+		box(out, "TowerChairBack", "Block", cx, g + 11.6, cz + Z(0.3), 1.4, 1.6, 0.25, TEAL, "Fabric", { lod = "near" })
+		box(out, "TowerMap", "Block", cx + 1.4, g + 11.6, cz + Z(2.9), 2.6, 1.8, 0.12, "#e9dcc0", "SmoothPlastic", { lod = "near" })
+		box(out, "TowerMapRunway", "Block", cx + 1.4, g + 11.6, cz + Z(2.82), 2, 0.3, 0.06, "#6d7a80", "SmoothPlastic", { lod = "fine", rz = 0.35 })
+		box(out, "TowerMapLeg", "Block", cx + 1.4, g + 10.3, cz + Z(2.9), 0.2, 0.9, 0.2, WOOD_DARK, "Wood", { lod = "fine" })
 		box(out, "TowerRoof", "Block", cx, g + 13.8, cz, 9.6, 0.6, 9.6, TEAL, "Metal", { lod = "both" })
 		box(out, "TowerRoofCap", "Block", cx, g + 14.3, cz, 4, 0.4, 4, TEAL, "Metal", { lod = "near" })
 		post(out, "RadioMast", cx + 2.5, g + 14.1, cz + 2.5, 8, 0.25, "#c8ccd0", "Metal", { lod = "near" })
@@ -444,12 +457,12 @@ local function farmhouse(out: Out, x: number, g: number, z: number, face: number
 	box(L, "HouseKnob", "Ball", 1.0, FL + 3.6, -D / 2 - 0.25, 0.3, 0.3, 0.3, "#d4b25a", "Metal")
 	for _, sx in { -1, 1 } do
 		local wx = sx * 5.4
-		box(L, "HouseWindow", "Block", wx, FL + 4.8, -D / 2 - 0.05, 3, 3, 0.12, "#3b5f78", "Glass", { t = 0.2 })
+		box(L, "HouseWindow", "Block", wx, FL + 4.8, -D / 2 - 0.05, 3, 3, 0.12, "#3b5f78", "Glass", { t = 0.2, room = "home" })
 		box(L, "HouseSill", "Block", wx, FL + 3.15, -D / 2 - 0.22, 3.6, 0.3, 0.5, WHITE, "Wood")
 		for _, e in { -1, 1 } do
 			box(L, "HouseShutter", "Block", wx + e * 2.2, FL + 4.8, -D / 2 - 0.16, 1.3, 3.2, 0.2, "#2e8b57", "Wood")
 		end
-		box(L, "HouseWindow", "Block", sx * (W / 2 + 0.05), FL + 4.8, 1, 0.12, 3, 3, "#3b5f78", "Glass", { t = 0.2 })
+		box(L, "HouseWindow", "Block", sx * (W / 2 + 0.05), FL + 4.8, 1, 0.12, 3, 3, "#3b5f78", "Glass", { t = 0.2, room = "home" })
 	end
 	-- The veranda: rails between posts holding the roof's front edge, steps down, a hammock.
 	local vz = -D / 2 - 4.4

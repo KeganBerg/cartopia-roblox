@@ -362,7 +362,7 @@ return function(test)
 			end
 		end
 		for _, sp in Town.spots("winter") do
-			if sp.kind ~= "roadpaint" and sp.kind ~= "edges" and sp.kind ~= "gallery" then
+			if sp.kind ~= "roadpaint" and sp.kind ~= "passedge" and sp.kind ~= "gallery" then
 				local g = Snow.sample(sp.x, sp.z).h
 				assert(sp.y - SINK <= g + 0.9, `{sp.kind} floats {sp.y - SINK - g} over the ground`)
 				assert(sp.y - SINK >= g - 1.5, `{sp.kind} is sunk {g - sp.y + SINK} into the ground`)

@@ -13,6 +13,13 @@
 --
 -- Plain numbers (no Roblox calls), so the tests can check every spot.
 
+local env = (getfenv(1) :: any)
+local Finds = (
+	if env.game
+		then require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Finds"))
+		else (require :: any)("./Finds")
+) :: any
+
 local Shells = {}
 
 Shells.TITLE = "Beachcomber"
@@ -24,6 +31,10 @@ Shells.REACH = 7
 Shells.KEY = "shell."
 Shells.PRIZE_KEY = "shellPrize.paid"
 Shells.PAINT_KEY = "shellPrize.paint"
+
+-- The player's attribute with what they've found, the remote the server tells their client by.
+Shells.ATTR = "IslandShells"
+Shells.REMOTE = "IslandShell"
 
 export type Shell = {
 	id: string, -- saved by this: never change one
@@ -46,7 +57,7 @@ Shells.LIST = {
 	{ id = "driftwood", area = "Beaches", hint = "By the driftwood near the turtle nests", kind = "scallop", x = -17266.8, y = 3.0, z = -11627.9 },
 	{ id = "stacks", area = "Beaches", hint = "On the sand facing the sea stacks", kind = "conch", x = -17835.3, y = 2.5, z = -11713.1 },
 	{ id = "boulders", area = "Beaches", hint = "On a big boulder below the lighthouse", kind = "scallop", x = -18068.8, y = 6.3, z = -12189.7 },
-	{ id = "market", area = "Beaches", hint = "On the fishing village's deck", kind = "conch", x = -18131.5, y = 4.0, z = -12484 },
+	{ id = "market", area = "Beaches", hint = "On the fishing village's deck", kind = "conch", x = -18139.2, y = 4.0, z = -12475.8 },
 	{ id = "cabana", area = "Beaches", hint = "On a day bed at the Beach Resort", kind = "scallop", x = -16407, y = 5.3, z = -11963.5 },
 	{ id = "dunetop", area = "Beaches", hint = "On top of the tallest sand dune", kind = "conch", x = -17600.9, y = 21.0, z = -12889.2 },
 	{ id = "mangrove", area = "Beaches", hint = "On the mangrove boardwalk", kind = "scallop", x = -16756.6, y = 4.2, z = -13014.4 },
@@ -76,88 +87,4 @@ Shells.LIST = {
 	{ id = "summit", area = "Volcano", hint = "On the last bend below the summit", kind = "conch", x = -17323.8, y = 197.2, z = -12281.6 },
 } :: { Shell }
 
-Shells.TOTAL = #Shells.LIST
-
-local byId: { [string]: Shell } = {}
-for _, s in Shells.LIST do
-	byId[s.id] = s
-end
-Shells.byId = byId
-
--- The saved state key of a shell.
-function Shells.key(id: string): string
-	return Shells.KEY .. id
-end
-
--- The shells found in a player's side-quest state ({ [key] = number }), as a set of ids.
-function Shells.fromState(st: { [string]: number }?): { [string]: boolean }
-	local out: { [string]: boolean } = {}
-	for _, s in Shells.LIST do
-		if st and (st[Shells.KEY .. s.id] or 0) > 0 then
-			out[s.id] = true
-		end
-	end
-	return out
-end
-
--- "castle,pier,..." (in list order) and back. Unknown ids are dropped.
-function Shells.encode(found: { [string]: any }): string
-	local ids = {}
-	for _, s in Shells.LIST do
-		if found[s.id] then
-			table.insert(ids, s.id)
-		end
-	end
-	return table.concat(ids, ",")
-end
-
-function Shells.decode(text: string?): { [string]: boolean }
-	local out: { [string]: boolean } = {}
-	for id in string.gmatch(text or "", "[^,]+") do
-		if byId[id] then
-			out[id] = true
-		end
-	end
-	return out
-end
-
-function Shells.count(found: { [string]: any }): number
-	local n = 0
-	for _, s in Shells.LIST do
-		if found[s.id] then
-			n += 1
-		end
-	end
-	return n
-end
-
--- How many of an area's shells there are, and how many are found.
-function Shells.inArea(area: string, found: { [string]: any }): (number, number)
-	local all, got = 0, 0
-	for _, s in Shells.LIST do
-		if s.area == area then
-			all += 1
-			if found[s.id] then
-				got += 1
-			end
-		end
-	end
-	return got, all
-end
-
--- The shells not yet found within REACH of (x, y, z).
-function Shells.near(x: number, y: number, z: number, found: { [string]: any }): { Shell }
-	local out = {}
-	local r2 = Shells.REACH * Shells.REACH
-	for _, s in Shells.LIST do
-		if not found[s.id] then
-			local dx, dy, dz = s.x - x, s.y - y, s.z - z
-			if dx * dx + dy * dy + dz * dz <= r2 then
-				table.insert(out, s)
-			end
-		end
-	end
-	return out
-end
-
-return Shells
+return Finds.dress(Shells)

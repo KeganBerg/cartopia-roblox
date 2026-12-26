@@ -14,6 +14,8 @@ local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 
 local MetroClient = {}
 
+local FRAME_BUDGET = 0.003 -- seconds of its parts made per frame (1,575 at once froze one)
+
 local function material(name: string?): Enum.Material
 	if name then
 		local ok, m = pcall(function()
@@ -36,22 +38,20 @@ function MetroClient.start()
 		local folder = Instance.new("Folder")
 		folder.Name = "Metro"
 		-- (And the suburbs' round it: their outer wall and the parks' name signs, shared/MetroEdge.)
-		local pieces = Metro.fixed(Catalog.SEASON)
-		for _, p in MetroEdge.fixed(Catalog.SEASON) do
-			table.insert(pieces, p)
-		end
 		-- (And the solid ground beside the highway past its exits, where there's no Terrain:
-		-- shared/MetroEdge.ground. Worked out a little at a time, so no frame stalls.)
+		-- shared/MetroEdge.ground. All of it worked out at publish, MetroEdge.all; if it wasn't, a
+		-- little at a time here, so no frame stalls.)
 		local t0 = os.clock()
-		for _, p in MetroEdge.ground(Catalog.SEASON, Catalog.MEADOW, function()
-			if os.clock() - t0 > 0.008 then
+		local function rest()
+			if os.clock() - t0 > FRAME_BUDGET then
 				task.wait()
 				t0 = os.clock()
 			end
-		end) do
-			table.insert(pieces, p)
 		end
+		local pieces = MetroEdge.all(Catalog.SEASON, Catalog.MEADOW, rest)
+		folder.Parent = workspace
 		for _, p in pieces do
+			rest()
 			local part = Instance.new("Part")
 			part.Name = p.n
 			part.Anchored = true
@@ -93,7 +93,6 @@ function MetroClient.start()
 			end
 			part.Parent = folder
 		end
-		folder.Parent = workspace
 	end)
 end
 

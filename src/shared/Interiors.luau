@@ -19,6 +19,7 @@ local function shared(name: string): any
 	return (require :: any)(`./{name}`)
 end
 local PropDetail = shared("PropDetail")
+local Vale = shared("Vale")
 
 type Piece = { [string]: any }
 
@@ -83,6 +84,16 @@ Interiors.KINDS = {
 	bakery = { label = "BAKERY", awning = "#6b2e1f", floor = "#b08658", wall = "#fbefdc" },
 	inn = { label = "INN", awning = "#2d4a3e", floor = "#7d5636", wall = "#f2e6d0" },
 	snowmart = { label = "MINI MART", awning = "#d7263d", floor = "#c4ccd3", wall = "#eef3f6" },
+	-- (Snowcrest's places round the valley, shared/SnowPlaces.)
+	lodgelobby = { label = "LODGE", awning = "#23402f", floor = "#5e3f2a", wall = "#efe4d2" },
+	lodgedine = { label = "DINING ROOM", awning = "#6e2323", floor = "#5e3f2a", wall = "#f1e2d2" },
+	lodgelibrary = { label = "LIBRARY", awning = "#24405e", floor = "#5e3f2a", wall = "#e8e4da" },
+	rescuehut = { label = "RESCUE", awning = "#b3261e", floor = "#8f6a46", wall = "#f3ead6" },
+	bathhouse = { label = "BATHHOUSE", awning = "#1f6f78", floor = "#dfe9ea", wall = "#eef6f6" },
+	warmhut = { label = "WARM-UP HUT", awning = "#1f4e79", floor = "#9a7550", wall = "#eee6d8" },
+	-- (Up the ski lifts, shared/SnowSlopes.)
+	summitcafe = { label = "SUMMIT CAFE", awning = "#1f5f8b", floor = "#a98258", wall = "#eef3f6" },
+	halfway = { label = "HALFWAY STATION", awning = "#c8322b", floor = "#9a7550", wall = "#f1ebe0" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -107,7 +118,7 @@ table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
 table.insert(Interiors.ALL, "fish")
 table.insert(Interiors.ALL, "chowder")
-for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart" } do
+for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart", "lodgelobby", "lodgedine", "lodgelibrary", "rescuehut", "bathhouse", "warmhut", "summitcafe", "halfway" } do
 	table.insert(Interiors.ALL, k)
 end
 
@@ -1206,7 +1217,7 @@ end
 -- Small things every shop has, in the same places: a baseboard round the walls, an OPEN sign glowing
 -- in the window, a clock, an extinguisher by the door, a bin, a speaker and a smoke alarm overhead,
 -- and a welcome mat inside the door.
-local function fittings(kit: Kit, info: any)
+local function fittings(kit: Kit, info: any, kind: string)
 	local W, D, H = kit.W, kit.D, kit.H
 	local trim = "#5d4037"
 	kit:box("Baseboard", 0, 0.08, D - 0.5, W - 0.6, 0.5, 0.15, trim, "Wood")
@@ -1216,8 +1227,8 @@ local function fittings(kit: Kit, info: any)
 	end
 	-- (The sign hangs just inside the glass, to the right of the door, facing the street: its
 	-- front is turned to -b.)
-	-- (Not in a tower's lobby: it never shuts.)
-	if info.label ~= "LOBBY" then
+	-- (Not in a tower's lobby: it never shuts; nor Hollowmere Lodge's rooms or Rescue Hut 7.)
+	if info.label ~= "LOBBY" and kind ~= "rescuehut" and not string.find(kind, "^lodge") then
 		local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
 		-- (On two cords from the ceiling.)
 		for _, e in { -1, 1 } do
@@ -3617,6 +3628,53 @@ end
 -- Every one a chalet's ground floor: a plank floor, timber beams across the ceiling, a stone
 -- feature somewhere, warm light, snow-country things.
 
+-- One of the village's six old posters, framed on a side wall (side -1 / 1) with its middle at depth
+-- b: a mountain, its year, its words and a painted note with its letter in it (the notes, oldest
+-- first, are the song shared/Vale's piano wants).
+local function valePoster(kit: Kit, side: number, b: number, shop: string, back: string, high: number?)
+	local q: any = nil
+	for _, p in Vale.POSTERS do
+		if p.shop == shop then
+			q = p
+		end
+	end
+	local y0 = high or 5.5
+	-- (off: along the wall, to the right as you look at it; up: its bottom, from the poster's; out:
+	-- how far it stands from the wall.)
+	local function lay(n: string, off: number, up: number, w: number, h: number, out: number, c: string, round: boolean?): Piece
+		local a, d = side * (kit.W / 2 - 0.45 - out), b - side * off
+		if round then
+			return kit:rod(n, a, y0 + up + h / 2, d, 0.05, w, c)
+		end
+		-- (Its front turned to face into the room: words go on a piece's front.)
+		local p = kit:box(n, a, y0 + up, d, w, h, 0.05, c)
+		p.ry = side * HALF_PI
+		return p
+	end
+	local INK, PAPER = "#2e2117", "#f0e4c8"
+	lay("PosterFrame", 0, 0, 4.4, 5.8, 0, "#3b2718")
+	lay("PosterPaper", 0, 0.2, 4, 5.4, 0.05, PAPER)
+	lay("PosterSky", 0, 2.55, 3.6, 2.85, 0.1, back)
+	lay("PosterSun", 0.95, 4.2, 0.85, 0.85, 0.13, "#ffd98a", true)
+	-- (A peak and its snow, clear of the sky's edges.)
+	local peak = lay("PosterPeak", -0.5, 2.9, 1.45, 1.45, 0.16, "#4a6076")
+	peak.rz = math.pi / 4
+	local cap = lay("PosterSnowcap", -0.5, 4.07, 0.5, 0.5, 0.2, "#ffffff")
+	cap.rz = math.pi / 4
+	lay("PosterSlope", 0, 2.55, 3.6, 0.95, 0.24, "#e8f0f5")
+	local function words(n: string, off: number, up: number, w: number, h: number, text: string, c: string, tc: string)
+		local p = lay(n, off, up, w, h, 0.28, c)
+		p.text, p.tc, p.font, p.centre, p.pad = text, tc, "LuckiestGuy", true, 0.1
+	end
+	words("PosterWords", 0, 1.72, 3.6, 0.72, q.words, INK, PAPER)
+	words("PosterYear", -0.75, 0.4, 2, 1.15, tostring(q.year), PAPER, INK)
+	-- The note: its head with the letter in it, its stem and flag.
+	lay("NoteHead", 0.95, 0.4, 1.05, 1.05, 0.12, "#a8322a", true)
+	lay("NoteStem", 1.42, 0.92, 0.1, 0.76, 0.12, "#a8322a")
+	local p = lay("NoteLetter", 0.95, 0.58, 0.68, 0.68, 0.3, "#a8322a")
+	p.text, p.tc, p.font, p.centre, p.pad = q.note, "#ffffff", "LuckiestGuy", true, 0
+end
+
 local PINE_WOOD, DARK_BEAM = "#a0784f", "#5a3a22"
 -- Beams across the ceiling and a plank floor, the chalets' own look.
 local function chaletRoom(kit: Kit, floor: string)
@@ -3764,6 +3822,7 @@ FIT.fondue = function(kit)
 end
 
 MORE.fondue = function(kit)
+	valePoster(kit, 1, 9, "cafe", "#b9553f")
 	local W, D = kit.W, kit.D
 	-- Tables, each with a fondue pot on a little burner, bread cubes and long forks.
 	local spots = { { 4, 9 }, { 13, 9 }, { 4, 17 }, { 13, 17 } }
@@ -3850,6 +3909,7 @@ FIT.skirent = function(kit)
 end
 
 MORE.skirent = function(kit)
+	valePoster(kit, 1, 24, "rentals", "#3f8fb0", 7.4)
 	local W, D = kit.W, kit.D
 	-- A fitting bench with a pair of boots, a stool.
 	kit:legged("FittingBench", -5, 0.08, 12, 7, 2, 2.2, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
@@ -3964,6 +4024,7 @@ FIT.tickets = function(kit)
 end
 
 MORE.tickets = function(kit)
+	valePoster(kit, -1, 10, "tickets", "#d98a3c")
 	local W, D = kit.W, kit.D
 	-- Lockers down the right wall: one steel cabinet, its doors in an even grid (Studio 2026-12-26:
 	-- separate boxes looked uneven and ran into each other), a bench in front.
@@ -4050,6 +4111,7 @@ FIT.gear = function(kit)
 end
 
 MORE.gear = function(kit)
+	valePoster(kit, 1, 17, "gear", "#5a7fa8")
 	local W, D = kit.W, kit.D
 	-- A mannequin in full gear by the window.
 	local ma, mb = W / 2 - 5, 4.5
@@ -4167,6 +4229,7 @@ FIT.bakery = function(kit)
 end
 
 MORE.bakery = function(kit)
+	valePoster(kit, 1, 13, "bakery", "#8a5a8f")
 	local W = kit.W
 	-- The worktable: flour dust, a rolling pin, dough, a sack of flour.
 	kit:legged("WorkTable", -6, 0.08, 14, 8, 3.2, 3, "#d9c6a5", "Wood", true, DARK_BEAM, "Wood")
@@ -4248,6 +4311,7 @@ FIT.inn = function(kit)
 end
 
 MORE.inn = function(kit)
+	valePoster(kit, 1, 22, "inn", "#33496e")
 	local W, D = kit.W, kit.D
 	-- (The marmot's portrait beside the key board behind reception: FIT.inn's.)
 	local pa = math.min(0, W / 2 - 12 - 7)
@@ -4336,6 +4400,984 @@ MORE.inn = function(kit)
 	for k = 0, 2 do
 		pendant(kit, -W / 3 + k * W / 3, 14, "#2d4a3e", 3)
 	end
+end
+
+-- ---- Snowcrest Peaks' other places (shared/SnowPlaces) -------------------------------------------
+
+-- A framed photograph from the 1920s and 30s on the back wall (side nil) at a, or on a side wall
+-- (side -1 / 1) at depth b: brown and cream, a racing car (kind 1), a mountain with a flag on it
+-- (kind 2) or a line of skiers (kind 3).
+local SEPIA, SEPIA_MID, SEPIA_DARK = "#e6d3ac", "#a98a5f", "#4d3826"
+local function oldPhoto(kit: Kit, side: number?, along: number, y0: number, w: number, h: number, kind: number)
+	local W, D = kit.W, kit.D
+	-- Lays a flat piece on the wall: across it from its middle, its bottom up from the photo's, how
+	-- far it stands out.
+	local function lay(n: string, off: number, up: number, pw: number, ph: number, out: number, c: string, rz: number?, round: boolean?)
+		local p: Piece
+		if side then
+			-- (Its face to the room: along the wall is b, so the piece is turned a quarter.)
+			if round then
+				p = kit:rod(n, side * (W / 2 - 0.45 - out), y0 + up + ph / 2, along - side * off, 0.03, pw, c)
+			else
+				p = kit:box(n, side * (W / 2 - 0.45 - out), y0 + up, along - side * off, pw, ph, 0.03, c)
+				p.ry = side * HALF_PI
+				p.rz = rz
+			end
+		else
+			if round then
+				p = kit:rod(n, along + off, y0 + up + ph / 2, D - 0.55 - out, 0.03, pw, c)
+				p.ry = HALF_PI
+			else
+				p = kit:box(n, along + off, y0 + up, D - 0.55 - out, pw, ph, 0.03, c)
+				p.rz = rz
+			end
+		end
+	end
+	lay("PhotoFrame", 0, 0, w, h, 0, "#3b2718")
+	lay("PhotoMount", 0, 0.2, w - 0.4, h - 0.4, 0.04, "#f3ead6")
+	local iw, ih = w - 1, h - 1
+	lay("PhotoSky", 0, 0.5, iw, ih, 0.08, SEPIA)
+	lay("PhotoGround", 0, 0.5, iw, ih * 0.28, 0.12, SEPIA_MID)
+	local g = 0.5 + ih * 0.2
+	if kind == 1 then
+		local l = iw * 0.72
+		lay("PhotoCar", 0, g + l * 0.1, l, l * 0.14, 0.16, SEPIA_DARK)
+		lay("PhotoTail", -l * 0.42, g + l * 0.12, l * 0.2, l * 0.2, 0.16, SEPIA_DARK, math.pi / 4)
+		lay("PhotoCowl", -l * 0.08, g + l * 0.2, l * 0.24, l * 0.09, 0.16, SEPIA_DARK)
+		lay("PhotoDriver", -l * 0.1, g + l * 0.27, l * 0.13, l * 0.13, 0.2, SEPIA_DARK, nil, true)
+		for _, e in { -0.32, 0.34 } do
+			lay("PhotoWheel", l * e, g - l * 0.02, l * 0.24, l * 0.24, 0.2, "#2e2117", nil, true)
+			lay("PhotoHub", l * e, g + l * 0.06, l * 0.08, l * 0.08, 0.24, SEPIA, nil, true)
+		end
+	elseif kind == 2 then
+		local s = ih * 0.52
+		lay("PhotoPeak", 0, 0.5 + ih * 0.12, s, s, 0.1, SEPIA_DARK, math.pi / 4)
+		lay("PhotoSnowcap", 0, 0.5 + ih * 0.12 + s * 0.88, s * 0.3, s * 0.3, 0.14, "#f3ead6", math.pi / 4)
+		lay("PhotoValley", 0, 0.5, iw, ih * 0.38, 0.18, SEPIA_MID)
+	else
+		for k = 0, 3 do
+			local x = -iw * 0.33 + k * iw * 0.22
+			lay("PhotoSkier", x, g + ih * 0.06, iw * 0.07, ih * 0.3, 0.16, SEPIA_DARK, 0.12)
+			lay("PhotoHead", x - iw * 0.02, g + ih * 0.36, iw * 0.09, iw * 0.09, 0.16, SEPIA_DARK, nil, true)
+			lay("PhotoSki", x, g + ih * 0.02, iw * 0.2, ih * 0.03, 0.2, "#2e2117", 0.08)
+		end
+	end
+end
+
+-- A brass ring chandelier on a chain over (a, b), candles round it.
+local function ringLamp(kit: Kit, a: number, b: number, across: number)
+	local y = kit.H - 4.4
+	kit:rod("Chain", a, (kit.H + y) / 2, b, kit.H - y, 0.14, "#c9a227", "Metal").rz = HALF_PI
+	kit:ball("ChandelierHub", a, y, b, 0.9, "#c9a227", "Metal")
+	local n = 8
+	local r = across / 2
+	for k = 0, n - 1 do
+		local t = k / n * math.pi * 2
+		local seg = kit:box("ChandelierRing", a + math.cos(t) * r * 0.95, y - 0.15, b + math.sin(t) * r * 0.95, 0.24, 0.3, 2 * r * math.tan(math.pi / n), "#c9a227", "Metal")
+		seg.ry = -t
+		if k % 2 == 0 then
+			local arm = kit:rod("ChandelierArm", a + math.cos(t) * r / 2, y, b + math.sin(t) * r / 2, r, 0.14, "#c9a227", "Metal")
+			arm.ry = -t
+		end
+		kit:pole("Candle", a + math.cos(t) * r * 0.95, y + 0.15, b + math.sin(t) * r * 0.95, 0.7, 0.26, "#fff8e7")
+		kit:ball("CandleGlow", a + math.cos(t) * r * 0.95, y + 1, b + math.sin(t) * r * 0.95, 0.26, "#ffd36b", "Neon")
+	end
+end
+
+-- A buttoned leather armchair facing (fa, 0) or (0, fb).
+local function clubChair(kit: Kit, a: number, b: number, fa: number, fb: number, c: string)
+	local along = fa ~= 0
+	local function part(n: string, f: number, s: number, y0: number, fw: number, h: number, sw: number, solid: boolean?)
+		-- (f: towards the way it faces; s: across it.)
+		if along then
+			kit:box(n, a + fa * f, y0, b + s, fw, h, sw, c, "Leather", solid)
+		else
+			kit:box(n, a + s, y0, b + fb * f, sw, h, fw, c, "Leather", solid)
+		end
+	end
+	part("LoungeArmchair", 0, 0, 0.4, 2.8, 1.5, 2.7, true)
+	part("ArmBack", -1.35, 0, 1.2, 0.7, 3.2, 3.2)
+	for _, e in { -1, 1 } do
+		part("ArmRest", 0, e * 1.55, 0.4, 2.8, 2.4, 0.5)
+		for _, f in { -1.1, 1.1 } do
+			local la, lb = a + (if along then f else e * 1.3), b + (if along then e * 1.3 else f)
+			kit:pole("ChairFoot", la, 0.08, lb, 0.34, 0.35, "#3b2718", "Wood")
+		end
+	end
+	kit:spot(a, b, fa, fb, 1.95)
+end
+
+local HOLLOW_GREEN, HOLLOW_RED, BRASS = "#23402f", "#6e2323", "#c9a227"
+
+-- The grand look the lodge's rooms share: dark planks, panelled walls with a paper of its own over
+-- them, a picture rail, brass sconces along the sides.
+local function lodgeRoom(kit: Kit, paper: string, bareLeft: boolean?)
+	local W, D, H = kit.W, kit.D, kit.H
+	chaletRoom(kit, "#5e3f2a")
+	kit:box("PanelPaper", 0, 4.2, D - 0.46, W - 0.8, H - 6.2, 0.06, paper, "Fabric")
+	kit:box("BackPanel", 0, 0.08, D - 0.46, W - 0.8, 4, 0.12, "#4a2e1a", "WoodPlanks")
+	kit:box("PanelRail", 0, 4.05, D - 0.56, W - 0.8, 0.3, 0.3, "#3b2718", "Wood")
+	kit:box("PictureRail", 0, H - 2.4, D - 0.56, W - 0.8, 0.25, 0.25, "#3b2718", "Wood")
+	local sides: { number } = if bareLeft then { 1 } else { -1, 1 }
+	for _, s in sides do
+		for _, b in { 8, 22 } do
+			kit:box("SconcePlate", s * (W / 2 - 0.5), 7.6, b, 0.1, 1.1, 0.6, BRASS, "Metal")
+			kit:box("SconceArm", s * (W / 2 - 0.85), 7.9, b, 0.7, 0.15, 0.15, BRASS, "Metal")
+			kit:pole("SconceShade", s * (W / 2 - 1.2), 8.1, b, 0.8, 0.75, "#fff1cc")
+		end
+	end
+end
+
+-- Hollowmere Lodge's lobby: Old Bertil's front desk with its wall of key cubbies, the great brass
+-- altitude clock over the stair foot with five empty pin sockets round its dial, a fire with club
+-- chairs, a sweeping stair, photographs of Augustin Vale's races, trunks nobody came back for.
+FIT.lodgelobby = function(kit)
+	local W, D = kit.W, kit.D
+	lodgeRoom(kit, "#3f5a49", true)
+	kit:box("Runner", 0, 0.13, D / 2 - 1, 7, 0.05, D - 7, HOLLOW_RED, "Fabric")
+	for _, e in { -1, 1 } do
+		kit:box("RunnerEdge", e * 3.3, 0.18, D / 2 - 1, 0.35, 0.02, D - 7, "#d9a35f", "Fabric")
+	end
+	-- The front desk, at the back right: carved panels, a brass rail along its foot, a bell, the
+	-- guest book, a green lamp.
+	local ra = W / 2 - 13
+	kit:box("FrontDesk", ra, 0.08, D - 7.5, 16, 3.34, 2.4, "#4a2e1a", "Wood", true)
+	kit:box("DeskTop", ra, 3.42, D - 7.5, 16.6, 0.3, 3, "#2a1a10", "Marble")
+	for k = 0, 4 do
+		kit:box("DeskPanel", ra - 6.2 + k * 3.1, 0.9, D - 8.76, 2.5, 2, 0.12, "#6b4428", "Wood")
+		kit:box("DeskInlay", ra - 6.2 + k * 3.1, 1.3, D - 8.85, 1.6, 1.2, 0.06, "#5a3a22", "Wood")
+	end
+	kit:rod("FootRail", ra, 0.6, D - 9.3, 15, 0.22, BRASS, "Metal")
+	kit:pole("Bell", ra - 4, 3.72, D - 8, 0.45, 0.7, BRASS, "Metal")
+	kit:box("GuestBook", ra - 1.6, 3.72, D - 7.9, 2.2, 0.2, 1.5, HOLLOW_RED, "Leather")
+	kit:box("GuestPages", ra - 1.6, 3.92, D - 7.9, 2, 0.06, 1.3, "#f3ead6")
+	kit:pole("DeskLampStem", ra + 5.6, 3.72, D - 7.6, 1.3, 0.18, BRASS, "Metal")
+	kit:rod("DeskLampShade", ra + 5.6, 5.2, D - 7.8, 1.8, 0.7, "#2e7d4f", "Glass")
+	kit:rod("DeskLampGlow", ra + 5.6, 4.95, D - 7.8, 1.5, 0.3, "#fff1cc", "Neon")
+	kit:spot(ra, D - 5, 0, -1, nil, "staff")
+	-- (Old Bertil himself, client/Vale: nobody else stands there.)
+	kit.spots[#kit.spots].dress = "quest"
+	-- The key cubbies: pigeonholes with room keys, a letter waiting in a few.
+	kit:box("CubbyBack", ra, 4.94, D - 0.75, 12.9, 6.3, 0.3, "#3b2718", "Wood")
+	for row = 0, 4 do
+		kit:box("CubbyShelf", ra, 4.9 + row * 1.55, D - 1.2, 13, 0.16, 0.9, "#6b4428", "Wood")
+	end
+	for k = 0, 8 do
+		kit:box("CubbySide", ra - 6.4 + k * 1.6, 4.9, D - 1.2, 0.16, 6.3, 0.9, "#6b4428", "Wood")
+	end
+	for row = 0, 3 do
+		for k = 0, 7 do
+			local a = ra - 5.6 + k * 1.6
+			local y = 5.1 + row * 1.55
+			local pick = kit:r(700 + row * 8 + k)
+			if pick < 0.6 then
+				kit:box("RoomKey", a, y + 0.35, D - 1.1, 0.14, 0.7, 0.1, BRASS, "Metal")
+				kit:box("KeyFob", a, y + 0.05, D - 1.12, 0.45, 0.45, 0.12, HOLLOW_RED, "Wood")
+			elseif pick < 0.85 then
+				local letter = kit:box("Letter", a, y + 0.05, D - 1.2, 1, 0.75, 0.05, "#f3ead6")
+				letter.rz = 0.2
+			end
+		end
+	end
+	local sign = kit:box("DeskSign", ra, 12, D - 0.75, 11, 1.7, 0.2, HOLLOW_GREEN)
+	sign.text, sign.tc, sign.font = "FRONT DESK", "#ffe7a6", "LuckiestGuy"
+	-- The fire on the left wall, club chairs round it on a worn rug.
+	fireplace(kit, -1, 10.5, 7)
+	kit:box("FireRug", -W / 2 + 9.5, 0.12, 10.5, 9, 0.05, 11.6, HOLLOW_GREEN, "Fabric")
+	kit:box("RugBorder", -W / 2 + 9.5, 0.09, 10.5, 9.8, 0.04, 12.4, "#d9a35f", "Fabric")
+	clubChair(kit, -W / 2 + 11.6, 10.5 - 3.2, -1, 0, "#5a2b1f")
+	clubChair(kit, -W / 2 + 11.6, 10.5 + 3.2, -1, 0, "#5a2b1f")
+	kit:pole("SideTable", -W / 2 + 11.8, 0.08, 10.5, 2.2, 0.3, "#3b2718", "Wood")
+	kit:pole("SideTableTop", -W / 2 + 11.8, 2.28, 10.5, 0.2, 1.9, "#3b2718", "Wood")
+	kit:pole("CocoaCup", -W / 2 + 11.6, 2.48, 10.8, 0.5, 0.5, "#f3ead6")
+	kit:box("OldNewspaper", -W / 2 + 12.1, 2.48, 10.1, 0.9, 0.08, 1.2, "#e6d3ac")
+end
+
+MORE.lodgelobby = function(kit)
+	local W, D = kit.W, kit.D
+	-- The altitude clock on the back wall, left of the desk: a brass dial as tall as a man, a second
+	-- ring of heights round it, one hand pointing at the summit, five round sockets underneath,
+	-- empty, a plaque.
+	local ca = -3
+	-- (Nobody stands about in front of it: its sockets are a puzzle to see and reach.)
+	kit.open = { ca - 6, ca + 8, D - 14, D }
+	local function disc(n: string, a: number, y: number, out: number, thick: number, dia: number, c: string, m: string?): Piece
+		local p = kit:rod(n, a, y, D - 0.6 - out, thick, dia, c, m)
+		p.ry = HALF_PI
+		return p
+	end
+	kit:box("ClockPanel", ca, 1.4, D - 0.6, 9.4, 12, 0.35, "#3b2718", "Wood")
+	disc("ClockRim", ca, 8.8, 0.3, 0.4, 7.6, BRASS, "Metal")
+	disc("ClockFace", ca, 8.8, 0.42, 0.4, 6.8, "#f3ead6")
+	disc("ClockSky", ca, 8.8, 0.52, 0.3, 4.6, "#24405e")
+	-- (A mountain inlaid in the middle: its hand climbs it.)
+	local peak = kit:box("ClockPeak", ca, 7.3, D - 1.3, 2, 2, 0.05, "#8fa6b8")
+	peak.rz = math.pi / 4
+	local cap = kit:box("ClockPeakSnow", ca, 9.08, D - 1.33, 0.75, 0.75, 0.05, "#ffffff")
+	cap.rz = math.pi / 4
+	for k = 0, 11 do
+		local t = k / 12 * math.pi * 2
+		local tick = kit:box("ClockTick", ca + math.sin(t) * 2.85, 8.8 + math.cos(t) * 2.85 - 0.35, D - 1.25, if k % 3 == 0 then 0.3 else 0.16, 0.7, 0.06, "#3b2718")
+		tick.rz = -t
+	end
+	local hand = kit:box("ClockHand", ca + 0.95, 9.05, D - 1.4, 0.24, 3, 0.06, "#7a1f1f", "Metal")
+	hand.rz = -0.75
+	disc("ClockPin", ca, 8.8, 0.72, 0.3, 0.7, BRASS, "Metal")
+	for k = 0, 4 do
+		disc("PinSocketRim", ca - 3.4 + k * 1.7, 3.9, 0.22, 0.2, 1.2, BRASS, "Metal")
+		disc("PinSocket", ca - 3.4 + k * 1.7, 3.9, 0.3, 0.16, 0.8, "#1b120b", "Slate")
+	end
+	local plaque = kit:box("ClockPlaque", ca, 1.75, D - 0.85, 7, 1.1, 0.12, HOLLOW_GREEN)
+	plaque.text, plaque.tc, plaque.font = "A PIN FOR EVERY CLIMB", "#ffe7a6", "LuckiestGuy"
+	-- The stair up the back left corner to the guest rooms: filled steps with a runner, a landing, a
+	-- banister down its open side, the door at the top.
+	local sa, steps, rise, run = -W / 2 + 5, 8, 0.86, 1.05
+	local landing = steps * rise
+	for k = 0, steps - 1 do
+		local b = D - 4 - (steps - 1 - k) * run - run / 2
+		kit:box("Stair", sa, 0.08, b, 8, (k + 1) * rise, run, "#4a2e1a", "WoodPlanks", true)
+		kit:box("StairNosing", sa, 0.08 + (k + 1) * rise - 0.12, b - run / 2, 8.1, 0.16, 0.16, "#6b4428", "Wood")
+		kit:box("StairRunner", sa, 0.08 + (k + 1) * rise, b, 4, 0.08, run, HOLLOW_RED, "Fabric")
+		kit:box("StairBaluster", sa + 3.7, 0.08 + (k + 1) * rise, b, 0.22, 2.9, 0.22, "#6b4428", "Wood")
+	end
+	kit:box("StairLanding", sa, 0.08, D - 2.3, 8, landing, 3.4, "#4a2e1a", "WoodPlanks", true)
+	kit:box("StairRunner", sa, 0.08 + landing, D - 2.3, 4, 0.08, 3.4, HOLLOW_RED, "Fabric")
+	kit:box("StairBaluster", sa + 3.7, 0.08 + landing, D - 2, 0.22, 2.9, 0.22, "#6b4428", "Wood")
+	kit:box("LandingRail", sa + 3.7, 2.98 + landing, D - 2.3, 0.4, 0.35, 3.4, "#3b2718", "Wood")
+	local slope = math.atan2(rise, run)
+	local rail = kit:box("Banister", sa + 3.7, 2.8 + landing / 2 + rise / 2, D - 4 - steps * run / 2, 0.4, 0.35, steps * run / math.cos(slope), "#3b2718", "Wood")
+	rail.rx = -slope
+	kit:box("NewelPost", sa + 3.7, 0.08, D - 4.2 - steps * run, 0.6, 4.4, 0.6, "#3b2718", "Wood", true)
+	kit:ball("NewelKnob", sa + 3.7, 4.8, D - 4.2 - steps * run, 0.8, BRASS, "Metal")
+	kit:box("RoomsDoorFrame", sa, 0.08 + landing, D - 0.65, 4.4, 6.6, 0.3, "#3b2718", "Wood")
+	kit:box("RoomsDoor", sa, 0.08 + landing, D - 0.85, 3.7, 6.2, 0.15, HOLLOW_GREEN, "Wood")
+	for q = 0, 1 do
+		kit:box("RoomsDoorPanel", sa, 0.6 + landing + q * 2.8, D - 0.96, 2.6, 2.3, 0.08, "#2e5340", "Wood")
+	end
+	kit:ball("RoomsDoorKnob", sa + 1.45, 3 + landing, D - 1.05, 0.32, BRASS, "Metal")
+	-- Photographs of the races along the right wall.
+	for k, kind in { 1, 2, 3 } do
+		oldPhoto(kit, 1, 11.3 + (k - 1) * 3.7, 5.8, 3.4, 2.8, kind)
+	end
+	-- Trunks and skis left by the door on the right, a brass umbrella stand.
+	kit:box("Trunk", W / 2 - 4.4, 0.08, 7, 4, 2.4, 2.4, "#5a3a22", "Leather", true)
+	for _, e in { -1.2, 1.2 } do
+		kit:box("TrunkStrap", W / 2 - 4.4 + e, 0.06, 7, 0.35, 2.5, 2.5, BRASS, "Metal")
+	end
+	kit:box("SmallTrunk", W / 2 - 4.7, 2.5, 7, 2.8, 1.6, 1.8, HOLLOW_RED, "Leather")
+	kit:box("TrunkHandle", W / 2 - 4.7, 3.2, 5.98, 0.9, 0.3, 0.2, BRASS, "Metal")
+	kit:pole("UmbrellaStand", 7, 0.08, 4.2, 2.4, 1.3, BRASS, "Metal", true)
+	for k = 0, 2 do
+		local u = kit:box("Umbrella", 6.7 + k * 0.3, 0.6, 4.2, 0.2, 3.6, 0.2, if k == 1 then HOLLOW_RED else "#2b2b2b", "Fabric")
+		u.rz = (k - 1) * 0.12
+	end
+	ringLamp(kit, 0, 12, 7)
+	plant(kit, 6.6, D - 2.4, 1.1)
+end
+
+-- The dining room: white cloths laid for a dinner, the long bar down the back with its bottles
+-- and mirror, a sideboard, photographs.
+FIT.lodgedine = function(kit)
+	local W, D = kit.W, kit.D
+	lodgeRoom(kit, "#6a3b34")
+	local bl = math.min(W - 14, 26)
+	kit:box("Bar", 0, 0.08, D - 7, bl, 3.34, 2.2, "#4a2e1a", "Wood", true)
+	kit:box("BarTop", 0, 3.42, D - 7, bl + 0.6, 0.3, 2.8, "#2a1a10", "Marble")
+	for k = 0, math.floor(bl / 3) - 1 do
+		kit:box("BarPanel", -bl / 2 + 1.5 + k * 3, 0.9, D - 8.16, 2.4, 2, 0.12, "#6b4428", "Wood")
+	end
+	kit:rod("BarRail", 0, 0.65, D - 8.7, bl - 1, 0.22, BRASS, "Metal")
+	kit:spot(3, D - 4.6, 0, -1, nil, "staff")
+	for k = 0, 4 do
+		stool(kit, -bl / 2 + 3 + k * (bl - 6) / 4, D - 10, "#6e2323")
+	end
+	-- The back bar: a mirror between two pillars, three shelves of bottles.
+	kit:box("BarMirror", 0, 5, D - 0.7, bl - 6, 6, 0.12, "#b9cdd6", "Glass")
+	for _, e in { -1, 1 } do
+		kit:box("BarPillar", e * (bl / 2 - 2.4), 0.08, D - 1.1, 1, 11.6, 0.9, "#3b2718", "Wood")
+	end
+	kit:box("BarCornice", 0, 11.2, D - 1.1, bl - 3, 0.7, 1.1, "#3b2718", "Wood")
+	local GLASS = { "#2e5d3a", "#7a3a1e", "#c9a227", "#3c4a6b", "#8e2f2f" }
+	for row = 0, 2 do
+		local y = 4.4 + row * 2.1
+		kit:box("BottleShelf", 0, y, D - 1.3, bl - 6, 0.18, 1.1, "#6b4428", "Wood")
+		local n = math.max(2, math.floor((bl - 7) / 1.1))
+		local half = math.max(0.5, (bl - 8) / 2)
+		for k = 0, n - 1 do
+			local a = -half + k * 2 * half / (n - 1)
+			local c = GLASS[1 + (k * 2 + row) % #GLASS]
+			kit:pole("Bottle", a, y + 0.18, D - 1.3, 0.95, 0.42, c, "Glass")
+			kit:pole("BottleNeck", a, y + 1.13, D - 1.3, 0.4, 0.18, c, "Glass")
+		end
+	end
+	for k = 0, 3 do
+		kit:pole("BarGlass", -4.5 + k * 1, 3.72, D - 6.8, 0.6, 0.4, "#e3f2fd", "Glass").t = 0.4
+	end
+end
+
+MORE.lodgedine = function(kit)
+	local W = kit.W
+	for i, s in { { -14, 9 }, { -5.5, 9.5 }, { 5.5, 9.5 }, { 14, 9 }, { -14, 16 }, { 14, 16 } } do
+		local a, b = s[1] * math.min(1, (W - 8) / 38), s[2]
+		cafeTable(kit, a, b, "#5a3a22", "#4a2e1a", true, 3)
+		-- The cloth hangs over the edge, a plate and cutlery at each place, a candle, a folded napkin.
+		kit:pole("TableCloth", a, 2.2, b, 0.55, 3.35, "#fbf7ee", "Fabric")
+		for k = 0, 2 do
+			local t = k / 3 * math.pi * 2 + math.pi / 4
+			local pa, pb = a + math.cos(t) * 1.05, b + math.sin(t) * 1.05
+			kit:pole("DinnerPlate", pa, 2.75, pb, 0.06, 0.85, "#ffffff")
+			kit:pole("PlateRim", pa, 2.8, pb, 0.03, 0.6, "#d8dee3")
+			kit:pole("WineGlass", pa + 0.35, 2.75, pb - 0.45, 0.55, 0.28, "#e3f2fd", "Glass").t = 0.35
+		end
+		kit:pole("CandleStick", a, 2.75, b, 0.5, 0.3, BRASS, "Metal")
+		kit:pole("Candle", a, 3.25, b, 0.7, 0.2, "#fff8e7")
+		kit:ball("CandleGlow", a, 4.1, b, 0.22, "#ffd36b", "Neon")
+		if i == 1 then
+			-- (One table kept for a guest who never came down: his card on it.)
+			local card = kit:box("ReservedCard", a + 0.9, 4.5, b, 2, 0.85, 0.08, HOLLOW_GREEN)
+			kit:pole("CardStand", a + 0.9, 2.75, b + 0.02, 1.75, 0.12, BRASS, "Metal")
+			card.text, card.tc, card.font = "MR VALE", "#ffe7a6", "LuckiestGuy"
+		end
+	end
+	for k, kind in { 3, 1, 2 } do
+		oldPhoto(kit, -1, 11.3 + (k - 1) * 3.7, 5.8, 3.4, 2.8, kind)
+	end
+	kit:box("Sideboard", W / 2 - 1.7, 0.08, 14.5, 2.2, 3.2, 8, "#4a2e1a", "Wood", true)
+	kit:box("SideboardTop", W / 2 - 1.7, 3.28, 14.5, 2.5, 0.25, 8.4, "#2a1a10", "Marble")
+	for k = 0, 2 do
+		kit:box("SideboardDoor", W / 2 - 2.84, 0.6, 12 + k * 2.5, 0.08, 2.2, 2, "#6b4428", "Wood")
+		kit:ball("SideboardKnob", W / 2 - 2.95, 1.8, 12.7 + k * 2.5, 0.2, BRASS, "Metal")
+	end
+	kit:pole("SoupTureen", W / 2 - 1.7, 3.53, 13, 1.1, 1.5, "#f3ead6")
+	kit:ball("TureenLid", W / 2 - 1.7, 4.7, 13, 1.1, "#f3ead6")
+	kit:ball("TureenKnob", W / 2 - 1.7, 5.3, 13, 0.3, BRASS, "Metal")
+	for k = 0, 2 do
+		kit:pole("PlateStack", W / 2 - 1.7, 3.53, 15.6 + k * 1.1, 0.5 + 0.2 * (k % 2), 0.95, "#ffffff")
+	end
+	ringLamp(kit, -W / 5, 12, 5)
+	ringLamp(kit, W / 5, 12, 5)
+end
+
+-- The library and lounge: books to the ceiling with a ladder on a rail, reading tables with green
+-- lamps, a globe, a chess game left half played, a fire.
+FIT.lodgelibrary = function(kit)
+	local W, D, H = kit.W, kit.D, kit.H
+	lodgeRoom(kit, "#2f4a5a")
+	local BOOKS = { "#7a1f1f", "#1f4e79", "#2f5d34", "#8a5a14", "#4a2a5a", "#3b2718", "#a8641e", "#24405e" }
+	-- (Seven shelves; each bay's books stand in runs of three to a spine colour, a few lying flat.)
+	local x0, x1 = -W / 2 + 2, W / 2 - 2
+	local bays = math.floor((x1 - x0) / 5.4)
+	local bw = (x1 - x0) / bays
+	for k = 0, bays do
+		kit:box("CaseUpright", x0 + k * bw, 0.08, D - 1.7, 0.35, H - 2.6, 1.9, "#4a2e1a", "Wood", true)
+	end
+	for row = 0, 6 do
+		local y = 0.5 + row * 1.85
+		kit:box("CaseShelf", 0, y, D - 1.7, x1 - x0, 0.2, 1.8, "#5a3a22", "Wood")
+		if row < 6 then
+			for k = 0, bays - 1 do
+				local a = x0 + k * bw + 0.35
+				for q = 0, 3 do
+					local run = (bw - 0.9) / 4
+					local key = 900 + row * 40 + k * 5 + q
+					local h = 1.05 + 0.45 * kit:r(key)
+					if kit:r(key + 7) < 0.12 then
+						kit:box("BooksFlat", a + run * (q + 0.5), y + 0.2, D - 1.8, run * 0.9, 0.5, 1.1, BOOKS[1 + math.floor(kit:r(key + 3) * #BOOKS)], "Leather")
+					else
+						kit:box("Books", a + run * (q + 0.5), y + 0.2, D - 1.8, run - 0.06, h, 1.1, BOOKS[1 + math.floor(kit:r(key + 3) * #BOOKS)], "Leather")
+						kit:box("BookBand", a + run * (q + 0.5), y + 0.2 + h * 0.72, D - 2.37, run - 0.1, 0.09, 0.04, "#e0c27a")
+					end
+				end
+			end
+		end
+	end
+	kit:box("CaseCornice", 0, H - 2.7, D - 1.8, x1 - x0 + 0.6, 0.6, 2.2, "#3b2718", "Wood")
+	-- The ladder on its brass rail.
+	kit:rod("LadderRail", 0, 10.6, D - 2.9, x1 - x0, 0.2, BRASS, "Metal")
+	for _, e in { -0.9, 0.9 } do
+		local rail = kit:box("LadderSide", 7 + e, 0.2, D - 4.1, 0.22, 10.8, 0.35, "#8a5a33", "Wood")
+		rail.rx = 0.2
+	end
+	for k = 0, 7 do
+		kit:box("LadderRung", 7, 1.3 + k * 1.25, D - 5 + k * 0.255, 1.8, 0.16, 0.3, "#8a5a33", "Wood")
+	end
+	fireplace(kit, 1, 14, 6)
+	clubChair(kit, W / 2 - 9, 11, 1, 0, "#23402f")
+	clubChair(kit, W / 2 - 9, 17, 1, 0, "#23402f")
+	kit:box("FireRug", W / 2 - 8, 0.12, 14, 8, 0.05, 11, "#6e2323", "Fabric")
+	kit:box("RugBorder", W / 2 - 8, 0.09, 14, 8.8, 0.04, 11.8, "#d9a35f", "Fabric")
+end
+
+MORE.lodgelibrary = function(kit)
+	local W, D = kit.W, kit.D
+	-- Two reading tables, each with a green lamp and open books.
+	for i, b in { 9.5, 18 } do
+		local a = -W / 2 + 13
+		kit:legged("ReadingTable", a, 0.08, b, 8, 3, 3.4, "#5a3a22", "Wood", true, "#3b2718", "Wood")
+		kit:pole("ReadingLampStem", a, 3.08, b, 1.2, 0.2, BRASS, "Metal")
+		kit:rod("ReadingLampShade", a, 4.5, b, 2, 0.75, "#2e7d4f", "Glass")
+		kit:rod("ReadingLampGlow", a, 4.22, b, 1.7, 0.3, "#fff1cc", "Neon")
+		for _, e in { -1, 1 } do
+			for _, pg in { -1, 1 } do
+				local page = kit:box("OpenBook", a + e * 2.4 + pg * 0.42, 3.12, b - 0.5, 0.84, 0.1, 1.2, "#f3ead6")
+				page.rz = pg * 0.12
+			end
+			kit:chair("ReadingChair", a + e * 2.4, 0.08, b - 3, 1.7, 1.75, 1.7, "#4a2e1a", "Wood", true, 0, 1)
+			if e == (if i == 1 then 1 else -1) then
+				kit:spot(a + e * 2.4, b - 3, 0, 1, 1.85)
+			end
+		end
+	end
+	-- The globe in its stand.
+	local ga, gb = -W / 2 + 4, 12.5
+	for k = 0, 2 do
+		local t = k / 3 * math.pi * 2
+		local leg = kit:box("GlobeLeg", ga + math.cos(t) * 0.8, 0.08, gb + math.sin(t) * 0.8, 0.25, 2.4, 0.25, "#4a2e1a", "Wood")
+		leg.rz = math.cos(t) * 0.25
+		leg.rx = -math.sin(t) * 0.25
+	end
+	kit:pole("GlobeRing", ga, 3.4, gb, 0.2, 3.4, BRASS, "Metal")
+	kit:ball("Globe", ga, 3.6, gb, 2.8, "#4a7f9c", "SmoothPlastic")
+	for k, l in { { 0.7, 0.5, -0.9 }, { -0.8, 0.2, -0.8 }, { 0.1, 1, 0.5 }, { 0.9, -0.3, 0.5 } } do
+		kit:ball("GlobeLand", ga + l[1] * 0.85, 3.6 + l[2] * 0.85, gb + l[3] * 0.85, 0.95 + (k % 2) * 0.25, "#b99a5b", "SmoothPlastic")
+	end
+	-- A chess game by the window, half played.
+	local ta, tb = 5, 7
+	kit:legged("ChessTable", ta, 0.08, tb, 3, 2.7, 3, "#5a3a22", "Wood", true, "#3b2718", "Wood")
+	for r = 0, 3 do
+		for c = 0, 3 do
+			if (r + c) % 2 == 0 then
+				kit:box("ChessSquare", ta - 0.9 + c * 0.6, 2.78, tb - 0.9 + r * 0.6, 0.6, 0.03, 0.6, "#f3ead6")
+			end
+		end
+	end
+	for k, q in { { -0.9, -0.9, 0.7 }, { 0.3, -0.9, 0.5 }, { -0.3, -0.3, 0.4 }, { 0.9, 0.3, 0.45 }, { 0.3, 0.9, 0.75 }, { -0.9, 0.9, 0.5 } } do
+		local c = if k <= 3 then "#f3ead6" else "#2a1a10"
+		kit:pole("ChessPiece", ta + q[1], 2.81, tb + q[2], q[3], 0.24, c)
+		kit:ball("ChessHead", ta + q[1], 2.81 + q[3], tb + q[2], 0.26, c)
+	end
+	kit:chair("ChessChair", ta - 3, 0.08, tb, 1.8, 1.8, 1.8, "#23402f", "Leather", true, 1, 0)
+	kit:chair("ChessChair", ta + 3, 0.08, tb, 1.8, 1.8, 1.8, "#23402f", "Leather", true, -1, 0)
+	kit:spot(ta - 3, tb, 1, 0, 1.9)
+	for k, kind in { 2, 1, 3 } do
+		oldPhoto(kit, -1, 11.3 + (k - 1) * 3.7, 5.8, 3.4, 2.8, kind)
+	end
+	ringLamp(kit, 0, 14, 5.5)
+	plant(kit, -W / 2 + 2.6, D - 6.5, 1)
+end
+
+-- Rescue Hut 7: the radio desk with its map of the ridge, bunks for the crew, stretchers and rope
+-- on the walls, a wood stove, a box of lost gloves.
+FIT.rescuehut = function(kit)
+	local W, D = kit.W, kit.D
+	chaletRoom(kit, "#8f6a46")
+	-- The radio desk against the back wall: two sets with dials, a microphone, a lamp, the log.
+	kit:desk("RadioDesk", 5, 0.08, D - 3.4, 11, 3.3, 3, "#6b4428", "Wood", true, -1)
+	for k, a in { 2.4, 6 } do
+		kit:box("RadioSet", a, 3.38, D - 2.7, 3, 1.9, 1.3, "#3a4a3f", "Metal")
+		kit:box("RadioFace", a, 3.55, D - 3.38, 2.7, 1.5, 0.06, "#263029", "Metal")
+		for q = 0, 2 do
+			local dial = kit:rod("RadioDial", a - 0.85 + q * 0.6, 3.95, D - 3.45, 0.1, 0.42, "#d8dee3", "Metal")
+			dial.ry = HALF_PI
+		end
+		kit:box("RadioMeter", a + 0.7, 4.35, D - 3.44, 0.9, 0.5, 0.05, "#fff1cc", "Neon")
+		local bulb = kit:ball("RadioLamp", a - 0.9 + k * 0.3, 4.65, D - 3.44, 0.2, if k == 1 then "#ff5252" else "#69f0ae", "Neon")
+		bulb.m = "Neon"
+	end
+	kit:pole("MicFoot", 4.3, 3.38, D - 4, 0.12, 0.7, "#2b2b2b", "Metal")
+	kit:pole("MicStem", 4.3, 3.5, D - 4, 0.8, 0.1, "#9e9e9e", "Metal")
+	kit:ball("Mic", 4.3, 4.45, D - 4, 0.42, "#2b2b2b", "Metal")
+	kit:box("LogBook", 8.3, 3.38, D - 3.7, 1.7, 0.18, 1.2, "#b3261e", "Leather")
+	kit:chair("RadioChair", 4.4, 0.08, D - 6.6, 1.9, 1.9, 1.9, "#3a4a3f", "Fabric", true, 0, 1)
+	kit:spot(4.4, D - 6.6, 0, 1, 2, "staff")
+	-- The ridge map over it, the runs and the hut marked with pins.
+	kit:box("RidgeMapFrame", 5, 6.4, D - 0.7, 11, 5.6, 0.25, DARK_BEAM, "Wood")
+	kit:box("RidgeMap", 5, 6.7, D - 0.9, 10.4, 5, 0.06, "#dfe8ec")
+	for k, q in { { -3.4, 1.9 }, { -0.4, 2.7 }, { 3, 2.1 } } do
+		local pk = kit:box("MapPeak", 5 + q[1], 7 + 0.4, D - 0.95 - k * 0.01, q[2], q[2], 0.03, if k == 2 then "#7d93a5" else "#98aab8")
+		pk.rz = math.pi / 4
+	end
+	kit:box("MapValley", 5, 6.7, D - 1, 10.4, 1.7, 0.03, "#c5d6cf")
+	for k, q in { { -2.6, 8.2, "#c62828" }, { 0.8, 9.6, "#1e88e5" }, { 3.4, 8.7, "#c62828" }, { -0.6, 7.4, "#2e7d32" } } :: { { any } } do
+		kit:ball("MapPin", 5 + q[1], q[2], D - 1.05, 0.32, q[3], "SmoothPlastic")
+	end
+	-- Bunks along the left wall, two high, blankets folded back.
+	for i, b in { 10.5, 19.5 } do
+		local a = -W / 2 + 3
+		for _, e in { -1, 1 } do
+			for _, f in { -3.4, 3.4 } do
+				kit:box("BunkPost", a + e * 1.7, 0.08, b + f, 0.35, 8, 0.35, DARK_BEAM, "Wood", e == 1)
+			end
+		end
+		for lv = 0, 1 do
+			local y = 1.4 + lv * 4
+			kit:box("BunkBoard", a, y, b, 3.4, 0.4, 6.8, PINE_WOOD, "WoodPlanks", lv == 0)
+			kit:box("Mattress", a, y + 0.4, b, 3, 0.5, 6.4, "#f3ead6", "Fabric")
+			kit:box("Blanket", a, y + 0.6, b - 1.05, 3.1, 0.4, 4.5, if (i + lv) % 2 == 0 then "#b3261e" else "#2f4a5a", "Fabric")
+			kit:box("BlanketStripe", a, y + 1, b + 0.6, 3.12, 0.04, 0.5, "#f3ead6", "Fabric")
+			kit:box("Pillow", a, y + 0.9, b + 2.4, 2.2, 0.45, 1.2, "#ffffff", "Fabric")
+		end
+		for q = 0, 5 do
+			kit:box("BunkRung", a + 1.94, 1.2 + q * 1.1, b - 2.6, 0.14, 0.18, 1.9, PINE_WOOD, "Wood")
+		end
+		-- (The ladder's other rail: its rungs run from this to the bunk's post.)
+		kit:box("BunkRail", a + 1.8, 0.08, b - 1.8, 0.2, 8, 0.3, DARK_BEAM, "Wood")
+	end
+end
+
+MORE.rescuehut = function(kit)
+	local W, D = kit.W, kit.D
+	-- The stove by the right wall, its flue up through the roof, a kettle on it, wet gloves on a line.
+	local sa, sb = W / 2 - 4, 19
+	kit:box("StoveHearth", sa, 0.08, sb, 5, 0.25, 5, "#8a8c91", "Slate")
+	for _, e in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		kit:box("StoveLeg", sa + e[1] * 1.1, 0.33, sb + e[2] * 1.1, 0.3, 0.7, 0.3, "#22262b", "Metal")
+	end
+	kit:box("Stove", sa, 1.03, sb, 2.8, 2.9, 2.8, "#2b2f33", "Metal", true)
+	kit:box("StoveTop", sa, 3.93, sb, 3.1, 0.25, 3.1, "#22262b", "Metal")
+	kit:box("StoveDoor", sa - 1.44, 1.6, sb, 0.1, 1.6, 1.7, "#3a3f45", "Metal")
+	local glow = kit:box("StoveFire", sa - 1.5, 1.85, sb, 0.06, 1, 1.1, "#ff8f3a", "Neon")
+	glow.light = { range = 14, brightness = 1, colour = "#ffb067" }
+	kit:pole("StoveFlue", sa + 0.5, 4.18, sb, kit.H - 4.4, 0.8, "#22262b", "Metal")
+	kit:pole("Kettle", sa - 0.6, 4.18, sb - 0.5, 0.9, 1.1, "#b3261e", "Metal")
+	kit:ball("KettleLid", sa - 0.6, 5.1, sb - 0.5, 0.35, "#22262b", "Metal")
+	-- Stretchers up on the right wall, coils of rope on pegs, a first-aid board.
+	for k = 0, 1 do
+		local y = 8.4 + k * 2.2
+		for _, e in { -1, 1 } do
+			kit:box("StretcherPole", W / 2 - 0.9 - e * 0.02, y + 0.9 + e * 0.8, 11, 0.2, 0.2, 8.4, "#c98a4b", "Wood")
+		end
+		kit:box("StretcherBed", W / 2 - 0.85, y + 0.25, 11, 0.12, 1.5, 6.6, "#d9562b", "Fabric")
+		for _, e in { -1.8, 1.8 } do
+			kit:box("StretcherStrap", W / 2 - 0.95, y + 0.2, 11 + e, 0.08, 1.6, 0.4, "#22262b", "Fabric")
+		end
+	end
+	for k = 0, 3 do
+		local c = ({ "#d9562b", "#1e88e5", "#43a047", "#fdd835" })[k + 1]
+		kit:box("RopePeg", W / 2 - 0.8, 6.6, 6 + k * 2.4, 0.8, 0.2, 0.2, DARK_BEAM, "Wood")
+		for q = 0, 1 do
+			local coil = kit:rod("RopeCoil", W / 2 - 0.75 - q * 0.25, 5.4, 6 + k * 2.4, 0.22, 2 - q * 0.5, c, "Fabric")
+			coil.m = "Fabric"
+		end
+		kit:rod("RopeHeart", W / 2 - 1.15, 5.4, 6 + k * 2.4, 0.1, 0.7, "#ece4d4", "SmoothPlastic")
+	end
+	local aid = kit:box("AidBoard", -6, 7.6, D - 0.7, 6.4, 3.4, 0.2, "#1b6e43")
+	aid.text, aid.tc, aid.font = "RADIO CHANNEL 7", "#ffffff", "LuckiestGuy"
+	-- The first-aid shelf under it: green boxes with a white cross, rolled blankets.
+	kit:box("AidShelf", -6, 3.6, D - 1.4, 8, 0.25, 1.6, PINE_WOOD, "Wood")
+	for k = 0, 2 do
+		local a = -8.6 + k * 2
+		kit:box("AidBox", a, 3.85, D - 1.4, 1.6, 1.3, 1.1, "#1b6e43", "SmoothPlastic")
+		kit:box("AidCross", a, 4.35, D - 1.98, 0.8, 0.26, 0.05, "#ffffff")
+		kit:box("AidCross", a, 4.08, D - 1.98, 0.26, 0.8, 0.05, "#ffffff")
+	end
+	for k = 0, 1 do
+		kit:rod("RolledBlanket", -3.2, 4.3 + k * 0.85, D - 1.4, 1.7, 0.9, if k == 0 then "#b3261e" else "#2f4a5a", "Fabric")
+	end
+	-- The lost box by the door: odd gloves, a scarf, one ski.
+	kit:crate(kit:box("LostBox", -6.4, 0.08, 5.4, 3.4, 2, 2.4, PINE_WOOD, "WoodPlanks", true))
+	local lost = kit:box("LostSign", -6.4, 0.6, 3.92, 2.8, 0.9, 0.08, "#7a1f1f")
+	lost.text, lost.tc, lost.font = "LOST GLOVES", "#ffe9b0", "LuckiestGuy"
+	for k = 0, 4 do
+		local g = kit:box("LostGlove", -7.5 + k * 0.55, 1.9, 5 + (k % 2) * 0.8, 0.5, 0.9, 0.3, SKI[k + 1], "Fabric")
+		g.rz = (k - 2) * 0.2
+	end
+	kit:legged("MapTable", -1.5, 0.08, 12.5, 5, 2.8, 3.2, "#6b4428", "Wood", true, DARK_BEAM, "Wood")
+	kit:box("TableMap", -1.5, 2.9, 12.5, 3.8, 0.04, 2.4, "#e6efe6")
+	kit:box("MapRoute", -1.9, 2.95, 12.5, 2.2, 0.02, 0.12, "#c62828").ry = 0.5
+	kit:pole("Mug", 0.5, 2.88, 13.4, 0.6, 0.5, "#b3261e")
+	kit:box("Compass", -3.2, 2.94, 11.6, 0.5, 0.12, 0.5, BRASS, "Metal")
+	pendant(kit, -1.5, 12.5, "#b3261e", 3.6)
+	pendant(kit, 5, D - 7, "#b3261e", 3.6)
+end
+
+-- Steamvale's bathhouse: lockers, towels rolled on shelves, slatted benches, a tub of ladles and
+-- birch, robes on hooks, misty blue tiles.
+FIT.bathhouse = function(kit)
+	local W, D = kit.W, kit.D
+	-- (Tiles, not planks: pale stone with a band of teal.)
+	for i = 0, math.floor((W - 2) / 4) - 1 do
+		for j = 0, 6 do
+			if (i + j) % 2 == 0 then
+				kit:box("BathTile", -W / 2 + 3 + i * 4, 0.08, 2.6 + j * 4, 3.96, 0.03, 3.96, "#a9cdd0", "SmoothPlastic")
+			end
+		end
+	end
+	for _, s in { -1, 1 } do
+		kit:box("TileWall", s * (W / 2 - 0.38), 0.08, D / 2 + 0.5, 0.1, 5, D - 1.6, "#8fc3c6", "SmoothPlastic")
+		kit:box("TileBand", s * (W / 2 - 0.42), 5.08, D / 2 + 0.5, 0.16, 0.5, D - 1.6, "#1f6f78", "SmoothPlastic")
+	end
+	kit:box("TileBack", 0, 0.08, D - 0.46, W - 0.8, 5, 0.1, "#8fc3c6", "SmoothPlastic")
+	kit:box("TileBackBand", 0, 5.08, D - 0.5, W - 0.8, 0.5, 0.14, "#1f6f78", "SmoothPlastic")
+	-- The towel counter at the back, rolled towels on the shelves behind.
+	counter(kit, 3, D - 7, 14, "#e9f3f3", "#1f6f78")
+	board(kit, 3, 11, 16, 2.4, "#1f5a62", "TOWELS  ROBES  TEA")
+	for row = 0, 1 do
+		kit:box("TowelShelf", 3, 6 + row * 2.2, D - 1.4, 14, 0.25, 1.7, PINE_WOOD, "Wood")
+		for k = 0, 7 do
+			for q = 0, 1 - (k % 2) do
+				local roll = kit:rod("TowelRoll", -3 + k * 1.72, 6.75 + row * 2.2 + q * 0.0, D - 1.4 - q * 0.02, 1.4, 1, if (k + row) % 3 == 0 then "#f3a8a0" elseif (k + row) % 3 == 1 then "#ffffff" else "#9fd6d2", "Fabric")
+				roll.ry = HALF_PI
+				break
+			end
+		end
+	end
+	kit:pole("TeaUrn", 8, 3.7, D - 6.8, 1.8, 1.3, "#b8733a", "Metal")
+	kit:box("TeaTap", 8, 4, D - 7.6, 0.2, 0.3, 0.4, BRASS, "Metal")
+	for k = 0, 2 do
+		kit:pole("TeaCup", 5.6 + k * 0.7, 3.7, D - 7.2, 0.45, 0.45, "#ffffff")
+	end
+	-- Lockers down the left wall: teal doors with vents and numbered plates.
+	for k = 0, 6 do
+		local b = 7.4 + k * 2.5
+		kit:box("Locker", -W / 2 + 1.7, 0.08, b, 2, 7, 2.4, "#2a7a82", "Metal", true)
+		kit:box("LockerDoor", -W / 2 + 2.74, 0.4, b, 0.08, 6.4, 2.1, "#3a929a", "Metal")
+		for q = 0, 2 do
+			kit:box("LockerVent", -W / 2 + 2.8, 5.4 + q * 0.35, b, 0.05, 0.12, 1.2, "#1b565c", "Metal")
+		end
+		kit:box("LockerHandle", -W / 2 + 2.85, 3.2, b + 0.75, 0.14, 0.8, 0.16, BRASS, "Metal")
+	end
+end
+
+MORE.bathhouse = function(kit)
+	local W, D = kit.W, kit.D
+	-- Slatted benches before the lockers and down the middle.
+	for _, s in { { -W / 2 + 6.2, 15 }, { 1, 13 } } do
+		for k = 0, 3 do
+			kit:box("BenchSlat", s[1] - 0.9 + k * 0.6, 1.7, s[2], 0.5, 0.2, 9, PINE_WOOD, "Wood", k == 1)
+		end
+		for _, e in { -3.8, 0, 3.8 } do
+			kit:box("BenchFrame", s[1], 0.08, s[2] + e, 2.2, 1.62, 0.35, DARK_BEAM, "Wood")
+		end
+		kit:spot(s[1], s[2] - 2, 1, 0, 1.95)
+		kit:box("FoldedTowel", s[1], 1.9, s[2] + 2.4, 1.3, 0.4, 1, "#ffffff", "Fabric")
+		kit:box("FoldedTowel", s[1], 2.3, s[2] + 2.4, 1.2, 0.35, 0.9, "#f3a8a0", "Fabric")
+	end
+	-- Robes on hooks along the right wall, wooden clogs under them.
+	kit:box("HookRail", W / 2 - 0.7, 7.6, 13, 0.3, 0.5, 12, DARK_BEAM, "Wood")
+	for k = 0, 4 do
+		local b = 8.2 + k * 2.4
+		local c = if k % 2 == 0 then "#ffffff" else "#9fd6d2"
+		kit:box("Robe", W / 2 - 1.1, 3, b, 0.6, 4.6, 1.5, c, "Fabric")
+		kit:box("RobeSleeve", W / 2 - 1.2, 4.6, b - 0.9, 0.5, 2.6, 0.45, c, "Fabric")
+		kit:box("RobeSleeve", W / 2 - 1.2, 4.6, b + 0.9, 0.5, 2.6, 0.45, c, "Fabric")
+		kit:box("RobeBelt", W / 2 - 1.45, 5, b, 0.08, 0.3, 1.55, "#1f6f78", "Fabric")
+		for _, e in { -0.4, 0.4 } do
+			kit:box("Clog", W / 2 - 1.6, 0.08, b + e, 1.2, 0.4, 0.5, "#c98a4b", "Wood")
+		end
+	end
+	-- A cedar plunge tub, full, a ladle on its rim.
+	local ta, tb = W / 2 - 8, 8.6
+	kit:pole("PlungeTub", ta, 0.08, tb, 3, 5, "#a8703f", "WoodPlanks", true)
+	kit:pole("TubHoop", ta, 0.6, tb, 0.25, 5.1, "#6d6f73", "Metal")
+	kit:pole("TubHoop", ta, 2.2, tb, 0.25, 5.1, "#6d6f73", "Metal")
+	kit:pole("TubWater", ta, 3.02, tb, 0.1, 4.4, "#5cc6cf", "Glass")
+	kit:rod("Ladle", ta + 1.6, 3.35, tb - 1.6, 2.2, 0.16, PINE_WOOD, "Wood").ry = 0.7
+	kit:pole("LadleCup", ta + 0.7, 3.2, tb - 0.9, 0.4, 0.6, PINE_WOOD, "Wood")
+	plant(kit, 10, 3.4, 0.9)
+	for k = 0, 2 do
+		pendant(kit, -W / 3 + k * W / 3, 13, "#1f6f78", 3)
+	end
+	local rule = kit:box("PoolRules", -W / 2 + 0.6, 9.2, D - 6, 7, 2.4, 0.12, "#1f5a62")
+	rule.ry = -HALF_PI
+	rule.text, rule.tc, rule.font = "THE POOLS ARE HOT", "#ffffff", "LuckiestGuy"
+end
+
+-- The Summit Cafe: a coffee bar under the peak's name, a tall cake case, window tables, a round
+-- fire in the middle of the room, a map of the mountain and its runs.
+FIT.summitcafe = function(kit)
+	local W, D = kit.W, kit.D
+	chaletRoom(kit, "#a98258")
+	local cl = 17
+	counter(kit, -5, D - 6.5, cl, "#5a3a22", "#1f5f8b")
+	-- The coffee machine: a steel body, three heads, a rail of cups warming on top.
+	kit:box("CoffeeMachine", -9, 3.7, D - 6.2, 4.2, 2.2, 1.8, "#c4ccd2", "Metal")
+	kit:box("CoffeeMachineFace", -9, 4.3, D - 7.14, 3.8, 1, 0.08, "#c8322b", "Metal")
+	for k = -1, 1 do
+		kit:pole("CoffeeHead", -9 + k * 1.2, 3.95, D - 7.35, 0.35, 0.5, "#2b2f33", "Metal")
+		kit:pole("CoffeeCup", -9 + k * 1.2, 3.7, D - 7.4, 0.32, 0.4, "#ffffff")
+	end
+	for k = 0, 5 do
+		kit:pole("CupOnTop", -10.6 + k * 0.64, 5.9, D - 6.2, 0.45, 0.5, if k % 2 == 0 then "#ffffff" else "#1f5f8b")
+	end
+	-- The cake case: glass, three shelves of cakes.
+	kit:box("CakeCase", -1.95, 3.7, D - 6.4, 4.6, 3, 1.9, "#cfe6ee", "Glass").t = 0.7
+	kit:box("CakeCaseTop", -1.95, 6.7, D - 6.4, 4.8, 0.2, 2.1, DARK_BEAM, "Wood")
+	local CAKE = { "#5a3420", "#f6d7dc", "#f2c45a", "#fff6e6", "#8e2f2f" }
+	for row = 0, 1 do
+		kit:box("CakeShelf", -1.95, 3.85 + row * 1.45, D - 6.4, 4.3, 0.08, 1.6, "#e3eef2", "SmoothPlastic")
+		for k = 0, 3 do
+			local a = -3.55 + k * 1.07
+			local c = CAKE[(k + row * 2) % #CAKE + 1]
+			kit:pole("Cake", a, 3.95 + row * 1.45, D - 6.4, 0.6, 0.9, c)
+			kit:pole("CakeCream", a, 4.55 + row * 1.45, D - 6.4, 0.12, 0.94, "#fffaf0")
+			kit:ball("CakeCherry", a, 4.75 + row * 1.45, D - 6.4, 0.2, "#c62828")
+		end
+	end
+	board(kit, -5, 9.8, cl - 1, 3.2, "#1d3d57", "COFFEE  COCOA  CAKE")
+	shelves(kit, "back", -5 - cl / 2 + 1, -5 + cl / 2 - 1, 2, "#6b4428", function(k2, a, y, b, i)
+		if i % 3 == 0 then
+			k2:box("CoffeeBag", a, y, b, 0.9, 1.3, 0.6, "#5a3a22", "Fabric")
+			k2:box("CoffeeLabel", a, y + 0.35, b - 0.33, 0.6, 0.5, 0.04, "#f3ead6")
+		elseif i % 3 == 1 then
+			k2:pole("SyrupBottle", a, y, b, 1.1, 0.4, "#c98a2b", "Glass")
+		else
+			k2:pole("MugStack", a, y, b, 1.1, 0.6, "#ffffff")
+		end
+	end, 1.25)
+	-- The fire in the middle: a stone ring, flames, a copper hood on a flue through the roof.
+	local fa, fb = 8, 13.5
+	kit:pole("FireRing", fa, 0.08, fb, 1.5, 6, "#8a8c91", "Slate", true)
+	kit:pole("FireRingTop", fa, 1.58, fb, 0.25, 6.4, "#6b6d72", "Slate")
+	kit:pole("FirePit", fa, 1.7, fb, 0.2, 4.6, "#2b2622", "Slate")
+	for k = 0, 2 do
+		local p = kit:rod("FireLog", fa, 2.15 + (k == 2 and 0.4 or 0), fb, 3, 0.55, "#5d4037", "Wood")
+		p.ry = k * 1.1
+	end
+	for k = 0, 6 do
+		local t = k / 7 * math.pi * 2
+		local r = if k == 0 then 0 else 0.9
+		local tall = 1.3 + kit:r(4100 + k) * 0.9
+		local f = kit:box("Flame", fa + math.cos(t) * r, 1.95, fb + math.sin(t) * r, 0.6, tall, 0.6, if k % 2 == 0 then "#ff8a2a" else "#ff6f1a", "Neon")
+		f.ry, f.t = t, 0.2
+		local h = kit:box("FlameHeart", fa + math.cos(t) * r, 1.9, fb + math.sin(t) * r, 0.32, tall * 0.65, 0.32, "#ffd65a", "Neon")
+		h.ry = t
+		if k == 0 then
+			h.light = { range = 18, brightness = 1.1, colour = "#ffb067" }
+		end
+	end
+	kit:pole("FireHood", fa, 7, fb, 0.5, 5.2, "#b06a3b", "Metal")
+	kit:pole("FireHood", fa, 7.5, fb, 0.9, 3.8, "#a86236", "Metal")
+	kit:pole("FireHood", fa, 8.4, fb, 1.1, 2.4, "#9c5a31", "Metal")
+	kit:pole("FireFlue", fa, 9.5, fb, kit.H - 9.7, 1.2, "#8d512c", "Metal")
+	-- A curved bench round it on two sides, cushions.
+	for _, e in { -1, 1 } do
+		kit:legged("FireBench", fa + e * 5.2, 0.08, fb, 2, 1.9, 6, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
+		kit:box("BenchCushion", fa + e * 5.2, 1.98, fb, 1.8, 0.2, 5.6, if e < 0 then "#c8322b" else "#1f5f8b", "Fabric")
+		kit:spot(fa + e * 5.2, fb - 1.5, -e, 0, 2.18)
+	end
+	kit:spot(-7, D - 4.4, 0, -1, nil, "staff")
+end
+
+MORE.summitcafe = function(kit)
+	local W, D = kit.W, kit.D
+	-- Tables along the window for the view, a mug and a slice on each.
+	for i, a in { -16, -9, -2 } do
+		cafeTable(kit, a, 6, "#8a5a33", "#6b4428", true, 3)
+		kit:pole("CocoaMug", a - 0.5, 2.7, 6.1, 0.6, 0.5, if i % 2 == 0 then "#c8322b" else "#1f5f8b")
+		kit:pole("Cocoa", a - 0.5, 3.24, 6.1, 0.08, 0.42, "#5d3a22")
+		kit:pole("CakePlate", a + 0.55, 2.7, 5.8, 0.06, 0.9, "#ffffff")
+		kit:box("CakeSlice", a + 0.55, 2.76, 5.8, 0.6, 0.4, 0.35, "#5a3420")
+		kit:box("SliceCream", a + 0.55, 3.16, 5.8, 0.6, 0.08, 0.35, "#fffaf0")
+	end
+	-- The mountain's map on the right wall: the peak, and the three runs down it in their colours.
+	local ma = W / 2 - 0.6
+	kit:box("MapFrame", ma, 5.2, 17, 0.25, 6.6, 9.6, DARK_BEAM, "Wood")
+	kit:box("MapSky", ma - 0.16, 5.5, 17, 0.06, 6, 9, "#a9d2ea")
+	for k, m in { { 0, 5.6, "#8fa6b6" }, { -2.6, 3.6, "#a3b7c4" }, { 2.8, 3.8, "#a3b7c4" } } :: { { any } } do
+		-- (Each peak a square on its corner, its foot behind the snowfield.)
+		local pk = kit:box("MapPeak", ma - 0.18 - k * 0.01, 6.7 - m[2] / 2 + (if k == 1 then 2.3 else 1.2), 17 + m[1], 0.05, m[2] * 0.7, m[2] * 0.7, m[3])
+		pk.rx = math.pi / 4
+	end
+	kit:box("MapSnow", ma - 0.24, 5.5, 17, 0.05, 1.7, 9, "#f4f7fa")
+	for k, q in { { "#2e9e4f", 2.6, 1.6, 0.9 }, { "#2f7fe0", 0.9, 2.8, 0.5 }, { "#23262b", -0.8, 3.8, 0.35 } } :: { { any } } do
+		local line = kit:box("MapRun", ma - 0.29 - k * 0.01, 6, 17 + q[2], 0.04, q[3], 0.22, q[1])
+		line.rx = q[4]
+		kit:ball("MapRunPin", ma - 0.34, 6, 17 + q[2] - math.sin(q[4]) * q[3] / 2, 0.4, q[1])
+	end
+	-- Old wooden skis crossed over the bar's end, a brass bell for whoever makes the first run.
+	for _, e in { -1, 1 } do
+		local s = kit:box("WallSki", 9.5, 7.6, D - 0.55 - (e + 1) * 0.06, 0.4, 7, 0.12, "#8a5a33", "Wood")
+		s.rz = e * 0.5
+	end
+	kit:box("BellArm", 4.9, 8.2, D - 1.1, 0.3, 0.3, 1.4, DARK_BEAM, "Wood")
+	kit:pole("Bell", 4.9, 6.9, D - 1.7, 0.9, 1, "#c9a227", "Metal")
+	kit:pole("BellLip", 4.9, 6.8, D - 1.7, 0.18, 1.25, "#c9a227", "Metal")
+	kit:ball("BellClapper", 4.9, 6.75, D - 1.7, 0.3, "#8d6e14", "Metal")
+	poster(kit, -1, 16, 6.4, 3.4, 4.2, "#1d3d57", "TOP OF THE VALLEY")
+	plant(kit, W / 2 - 2.2, 4.4, 1)
+	plant(kit, -W / 2 + 2.2, D - 3, 0.9)
+	for k = 0, 2 do
+		pendant(kit, math.max(-16 + k * 7, 2 - W / 2 + k * 0.5), 6, "#1f5f8b", 3)
+	end
+end
+
+-- Halfway Station's patrol room: the counter with its radio, lockers, a row of boot dryers, the
+-- snow report, skis in racks, a sledge for the hurt.
+FIT.halfway = function(kit)
+	local W, D = kit.W, kit.D
+	chaletRoom(kit, "#9a7550")
+	counter(kit, 4, D - 6.5, 14, "#5a3a22", "#c8322b")
+	kit:box("PatrolRadio", 0, 3.7, D - 6.2, 2.6, 1.5, 1.2, "#3a4a3f", "Metal")
+	kit:box("RadioFace", 0, 3.9, D - 6.84, 2.3, 1.1, 0.06, "#263029", "Metal")
+	kit:box("RadioMeter", -0.5, 4.4, D - 6.9, 0.8, 0.4, 0.04, "#fff1cc", "Neon")
+	kit:ball("RadioLamp", 0.6, 4.5, D - 6.9, 0.18, "#69f0ae", "Neon")
+	kit:pole("RadioAerial", 1, 5.2, D - 6, 2.4, 0.08, "#9e9e9e", "Metal")
+	kit:pole("Thermos", 3, 3.7, D - 6.3, 1.4, 0.6, "#c8322b", "Metal")
+	kit:pole("ThermosCup", 3, 5.1, D - 6.3, 0.3, 0.55, "#cfd8dc", "Metal")
+	for k = 0, 2 do
+		kit:box("PatrolLeaflet", 5 + k * 1.3, 3.7, D - 7.1, 0.9, 0.05, 1.2, ({ "#2e9e4f", "#2f7fe0", "#23262b" })[k + 1])
+	end
+	kit:spot(5, D - 4.4, 0, -1, nil, "staff")
+	-- The snow report over the counter: a line for each run.
+	board(kit, 4, 12, 15, 1.9, "#c8322b", "SNOW REPORT")
+	kit:box("ReportFrame", 4, 6.1, D - 0.68, 15.4, 5.6, 0.2, DARK_BEAM, "Wood")
+	for k, r in { { "BUNNY SLOPE", "#2e9e4f" }, { "EDELWEISS GLIDE", "#2f7fe0" }, { "DEVIL'S DROP", "#3a3f46" } } do
+		local y = 9.9 - (k - 1) * 1.75
+		kit:box("ReportDot", -2.4, y + 0.3, D - 0.86, 1, 1, 0.08, r[2])
+		local name = kit:box("ReportName", 2.2, y, D - 0.86, 7.6, 1.55, 0.08, "#1d2b36")
+		name.text, name.tc, name.font = r[1], "#ffffff", "LuckiestGuy"
+		local open = kit:box("ReportOpen", 8.6, y, D - 0.86, 4.2, 1.55, 0.08, "#1b6e43")
+		open.text, open.tc, open.font = "OPEN", "#ffffff", "LuckiestGuy"
+	end
+	skiRack(kit, 1, 5, 17, 5)
+end
+
+MORE.halfway = function(kit)
+	local W, D = kit.W, kit.D
+	-- Lockers along the left wall, a bench before them.
+	for k = 0, 6 do
+		local b = 5 + k * 1.9
+		local c = if k % 2 == 0 then "#1f5f8b" else "#2a719f"
+		kit:box("Locker", -W / 2 + 1.5, 0.08, b, 2, 7, 1.8, c, "Metal", true)
+		kit:box("LockerDoor", -W / 2 + 2.54, 0.4, b, 0.08, 6.4, 1.6, "#3a86b8", "Metal")
+		for q = 0, 2 do
+			kit:box("LockerSlot", -W / 2 + 2.6, 5.6 + q * 0.3, b, 0.04, 0.12, 1, "#16405c", "Metal")
+		end
+		kit:box("LockerHandle", -W / 2 + 2.64, 3.4, b + 0.55, 0.12, 0.6, 0.14, "#e0e0e0", "Metal")
+	end
+	kit:legged("LockerBench", -W / 2 + 6, 0.08, 10.5, 1.8, 1.8, 10, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
+	kit:spot(-W / 2 + 6, 8, -1, 0, 1.88)
+	-- Boot dryers on the back wall by the lockers: pegs with boots upside down.
+	kit:box("DryerBoard", -11, 2.4, D - 0.8, 8, 4.4, 0.4, PINE_WOOD, "WoodPlanks")
+	for row = 0, 1 do
+		for k = 0, 3 do
+			local a, y = -13.7 + k * 1.8, 3 + row * 2.1
+			kit:rod("DryerPeg", a, y + 0.4, D - 1.3, 1, 0.2, "#9e9e9e", "Metal").ry = HALF_PI
+			local c = SKI[(k * 2 + row) % #SKI + 1]
+			kit:box("DryBoot", a, y + 0.4, D - 1.7, 0.75, 1.2, 0.8, c, "SmoothPlastic")
+			kit:box("DryBootToe", a, y + 1.3, D - 1.95, 0.75, 0.5, 1.3, c, "SmoothPlastic")
+			kit:box("DryBootBuckle", a, y + 0.8, D - 2.13, 0.6, 0.12, 0.06, "#e0e0e0", "Metal")
+		end
+	end
+	-- The rescue sledge by the door: a red shell on runners, blankets strapped in, long handles.
+	local sa, sb = 13.5, 22
+	kit:box("SledgeShell", sa, 0.7, sb, 3, 0.9, 7.6, "#c8322b", "SmoothPlastic", true)
+	kit:box("SledgeBlanket", sa, 1.55, sb + 0.3, 2.4, 0.5, 6, "#f3ead6", "Fabric")
+	for _, e in { -1.6, 1.6 } do
+		kit:box("SledgeStrap", sa, 1.62, sb + e, 2.6, 0.5, 0.35, "#22262b", "Fabric")
+	end
+	for _, e in { -1, 1 } do
+		kit:box("SledgeRunner", sa + e * 1.2, 0.08, sb, 0.2, 0.6, 7, "#cfd8dc", "Metal")
+		local h = kit:rod("SledgeHandle", sa + e * 0.9, 2.2, sb - 5, 3.4, 0.16, "#9e9e9e", "Metal")
+		h.ry, h.rz = HALF_PI, 0.55
+	end
+	-- Red patrol jackets on pegs, a mountain clock.
+	for k = 0, 2 do
+		local b = 19.6 + k * 2
+		kit:box("JacketPeg", -W / 2 + 0.8, 7.4, b, 0.8, 0.2, 0.2, DARK_BEAM, "Wood")
+		kit:box("PatrolJacket", -W / 2 + 0.95, 4.4, b, 0.7, 3, 1.5, "#c62828", "Fabric")
+		kit:box("JacketCross", -W / 2 + 1.33, 5.6, b, 0.06, 0.9, 0.28, "#ffffff")
+		kit:box("JacketCross", -W / 2 + 1.33, 5.91, b, 0.06, 0.28, 0.9, "#ffffff")
+	end
+	poleBarrel(kit, W / 2 - 3, 19.5)
+	plant(kit, -W / 2 + 2.4, D - 2.6, 0.8)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 11, "#c8322b", 3.2)
+	end
+end
+
+-- The warm-up hut on Lake Glassmere's shore: a stove with benches round it, fish on the wall, a
+-- soup counter, ice skates and augers, tyres with studs for the ice.
+FIT.warmhut = function(kit)
+	local D = kit.D
+	chaletRoom(kit, "#9a7550")
+	counter(kit, 3, D - 6.5, 12, "#5a3a22", "#1f4e79")
+	board(kit, 3, 10.4, 14, 2.6, "#1f3b5a", "SOUP  COCOA  STUDS")
+	kit:pole("SoupPot", 0.2, 3.7, D - 6.4, 1.5, 1.9, "#3a3f45", "Metal")
+	kit:pole("Soup", 0.2, 5.15, D - 6.4, 0.08, 1.7, "#d9762b")
+	kit:rod("SoupLadle", 0.6, 5.7, D - 6.7, 1.5, 0.14, "#bdbdbd", "Metal").rz = 1
+	for k = 0, 3 do
+		kit:pole("SoupBowl", 2.6 + k * 1, 3.7, D - 7, 0.45, 0.85, if k % 2 == 0 then "#f3ead6" else "#1f4e79")
+	end
+	shelves(kit, "back", -3, 9, 4, "#6b4428", function(k2, a, y, b, i)
+		if i % 3 == 0 then
+			k2:pole("SoupTin", a, y, b, 1, 0.75, "#c62828", "Metal")
+			k2:pole("TinLabel", a, y + 0.25, b, 0.5, 0.78, "#f3ead6")
+		elseif i % 3 == 1 then
+			k2:box("CocoaBox", a, y, b, 0.8, 1.2, 0.7, "#5a3a22")
+		else
+			k2:pole("MugStack", a, y, b, 1.1, 0.6, "#1f4e79")
+		end
+	end, 1.3)
+	-- The round stove in the middle, a bench on two sides.
+	local sa, sb = -3, 12.5
+	kit:pole("StoveHearth", sa, 0.08, sb, 0.25, 5.4, "#8a8c91", "Slate")
+	kit:pole("PotStove", sa, 0.33, sb, 3.4, 2.4, "#2b2f33", "Metal", true)
+	kit:pole("StoveBand", sa, 1.2, sb, 0.2, 2.5, "#4a4f55", "Metal")
+	kit:pole("StoveLid", sa, 3.73, sb, 0.25, 2.7, "#22262b", "Metal")
+	kit:pole("StoveFlue", sa, 3.98, sb, kit.H - 4.2, 0.8, "#22262b", "Metal")
+	local glow = kit:box("StoveFire", sa, 1.6, sb - 1.2, 1.1, 0.9, 0.12, "#ff8f3a", "Neon")
+	glow.light = { range = 14, brightness = 1, colour = "#ffb067" }
+	for _, e in { -1, 1 } do
+		kit:legged("WarmBench", sa + e * 5, 0.08, sb, 2, 1.9, 6.4, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
+		kit:spot(sa + e * 5, sb - 1.4, -e, 0, 2)
+	end
+end
+
+MORE.warmhut = function(kit)
+	local W, D = kit.W, kit.D
+	-- The prize catch, mounted on a board on the left wall: a long pike, its fins and eye.
+	local y, b = 8.6, 13
+	kit:box("FishBoard", -W / 2 + 0.55, y - 1.4, b, 0.2, 2.8, 7.4, "#5a3a22", "Wood")
+	-- (Its body is a run of balls, thick in the middle, the snout and the tail thin.)
+	for k, r in { 0.55, 0.8, 1.05, 1.25, 1.35, 1.35, 1.25, 1.1, 0.9, 0.7 } do
+		local fb = b - 2.7 + (k - 1) * 0.58
+		kit:ball("PikeBody", -W / 2 + 0.85, y, fb, r, "#7d9c5a", "SmoothPlastic")
+		kit:ball("PikeBelly", -W / 2 + 0.9, y - r * 0.16, fb, r * 0.86, "#e6dcae", "SmoothPlastic")
+		if k > 2 and k % 2 == 0 then
+			kit:ball("PikeStripe", -W / 2 + 0.95 + r * 0.32, y + r * 0.2, fb, 0.35, "#4a6338", "SmoothPlastic")
+		end
+	end
+	for _, e in { -1, 1 } do
+		local fin = kit:box("PikeTail", -W / 2 + 0.95, y - 0.4 + e * 0.45, b + 3, 0.16, 0.8, 0.9, "#5f7a4a", "SmoothPlastic")
+		fin.rx = e * 0.5
+	end
+	kit:box("PikeFin", -W / 2 + 0.95, y + 0.45, b + 1.4, 0.12, 0.8, 1, "#4a6338", "SmoothPlastic")
+	kit:ball("PikeEye", -W / 2 + 1.28, y + 0.2, b - 2.1, 0.24, "#fdd835", "SmoothPlastic")
+	local plate = kit:box("FishPlate", -W / 2 + 0.72, y - 2.6, b, 6, 0.95, 0.1, "#1f3b5a")
+	plate.ry = -HALF_PI
+	plate.text, plate.tc, plate.font = "OLD WHISKERS 41 LB", "#ffe9b0", "LuckiestGuy"
+	-- Ice augers and rods in a rack, skates on pegs along the right wall.
+	kit:box("PegRail", W / 2 - 0.7, 7.2, 14, 0.3, 0.5, 13, DARK_BEAM, "Wood")
+	for k = 0, 5 do
+		local pb = 8.5 + k * 2.2
+		kit:box("SkateBoot", W / 2 - 1.2, 5.4, pb, 0.9, 1.5, 0.8, if k % 2 == 0 then "#ffffff" else "#22262b", "Leather")
+		kit:box("SkateToe", W / 2 - 1.5, 5.4, pb, 1.5, 0.7, 0.8, if k % 2 == 0 then "#ffffff" else "#22262b", "Leather")
+		kit:box("SkateBlade", W / 2 - 1.4, 4.95, pb, 1.9, 0.35, 0.1, "#cfd8dc", "Metal")
+		kit:box("SkateLace", W / 2 - 1.2, 6.9, pb, 0.08, 0.6, 0.08, "#e53935", "Fabric")
+	end
+	for k = 0, 1 do
+		local a = W / 2 - 3 - k * 1.6
+		kit:pole("AugerShaft", a, 0.4, D - 4.4, 6, 0.24, "#fdd835", "Metal")
+		for q = 0, 4 do
+			local blade = kit:pole("AugerBlade", a, 0.4 + q * 0.6, D - 4.4, 0.1, 1.1, "#9e9e9e", "Metal")
+			blade.rz = HALF_PI + 0.25
+		end
+		kit:box("AugerHandle", a, 6.3, D - 4.4, 1.6, 0.25, 0.25, "#22262b", "Metal")
+	end
+	-- Studded tyres stacked by the door.
+	for k = 0, 2 do
+		local ta, tb = W / 2 - 4, 6
+		kit:pole("IceTyre", ta, 0.08 + k * 1.1, tb, 1.05, 3, "#22262b", "Rubber", k == 0)
+		kit:pole("TyreRim", ta, 0.1 + k * 1.1, tb, 1.07, 1.6, "#cfd8dc", "Metal")
+		for q = 0, 9 do
+			local t = q / 10 * math.pi * 2 + k * 0.3
+			kit:ball("TyreStud", ta + math.cos(t) * 1.5, 0.6 + k * 1.1, tb + math.sin(t) * 1.5, 0.16, "#e0e0e0", "Metal")
+		end
+	end
+	pendant(kit, 4, 11, "#1f4e79", 3.4)
+	pendant(kit, -W / 2 + 6, 7, "#1f4e79", 3.4)
 end
 
 -- A tall tower's lobby: a security desk, a bank of lifts with call buttons and floor lights,
@@ -4483,7 +5525,7 @@ function Interiors.look(kind: string, seed: number): { [string]: any }
 	local keep = KEEP_WALLS[kind] == true
 	local wall = if keep then info.wall else mix(info.wall, TINTS[1 + math.floor(hash(seed, 601) * #TINTS)], 0.35 + 0.3 * hash(seed, 602))
 	-- (Peak Fuel's slate tiles keep their pale grey between them.)
-	local floor = if keep or kind == "snowmart" or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
+	local floor = if keep or kind == "snowmart" or kind == "bathhouse" or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
 	return {
 		wall = wall,
 		floor = floor,
@@ -4495,7 +5537,7 @@ end
 
 -- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
 -- over its back wall.
-local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true }
+local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
 function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
@@ -4530,7 +5572,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	local before = #kit.out
 	FIT[kind](kit)
 	MORE[kind](kit)
-	fittings(kit, info)
+	fittings(kit, info, kind)
 	if CENTRED[kind] then
 		-- (Every word in the middle of its board, up and down too, with a clear margin: Studio 2026-12-26.)
 		for _, p in kit.out do
@@ -4608,7 +5650,9 @@ function Interiors.settle(kit: any, a0: number, a1: number, b0: number, b1: numb
 	while a <= a1 do
 		local b = b0
 		while b <= b1 do
-			if not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
+			local held = kit.open -- (floor kept free: { a0, a1, b0, b1 })
+			local free = not (held and a > held[1] and a < held[2] and b > held[3] and b < held[4])
+			if free and not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
 				table.insert(spots, { a, b })
 			end
 			b += step

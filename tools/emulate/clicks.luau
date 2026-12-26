@@ -1675,6 +1675,63 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 		print(`[foot] jump {jump.AbsolutePosition} {jump.AbsoluteSize} sprint {b and b.AbsolutePosition} {b and b.AbsoluteSize} visible {b and b.Visible}`)
 		Ov.check("on foot", screens(), W, H)
+		-- On skis in Snowcrest Peaks (client/Skiing): TUCK and SKIS OFF; then on a timed run.
+		do
+			local function again(label)
+				for _ = 1, 2 do
+					settle()
+					sizes(tg)
+					sizes(gi)
+					GI.repaint()
+				end
+				settle()
+				Ov.check(label, screens(), W, H)
+			end
+			local FootExit = emu.require(client.FootExit)
+			playerArg:SetAttribute("Ski", "ski")
+			FootExit.set("ski", { leave = function() end, title = "", body = "", icon = "", text = "SKIS OFF", quick = true })
+			again("on skis")
+			local CT = emu.require(client.Trials)
+			local Races = emu.require(RS.Shared.SkiRaces)
+			local race = Races.LIST[2]
+			local points = {}
+			for _, m in Races.marks(race.id) do
+				table.insert(points, { m.x, m.y, m.z, 0, 1, math.min(m.half, 14) })
+			end
+			CT._event({ op = "count", route = "ski" .. race.id, info = { name = race.name, color = race.glow, gates = true, quit = function() end, hint = "Lean with the stick, hold TUCK for speed" }, points = points, goAt = 0 })
+			playerArg:SetAttribute("SkiRacing", true) -- (as client/SkiRuns does at the count)
+			again("on skis count")
+			CT._event({ op = "go", route = "ski" .. race.id, startAt = 0, n = #points })
+			CT._event({ op = "cp", route = "ski" .. race.id, i = 2, n = #points, ms = 13000, late = 2 })
+			again("on skis racing")
+			CT._event({ op = "stop", route = "ski" .. race.id })
+			playerArg:SetAttribute("SkiRacing", nil)
+			FootExit.set("ski", nil)
+			playerArg:SetAttribute("Ski", nil)
+			again("off skis")
+			-- The ice races' timer cards: laps and place on the oval, points on the drift, a leg's number.
+			local Ice = emu.require(RS.Shared.IceRaces)
+			for _, id in { "oval", "drift" } do
+				local r = Ice.get(id)
+				local marks = {}
+				for _, c in Ice.checkpoints(r) do
+					table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
+				end
+				local outline = {}
+				for i = 1, #Ice.path(r) // r.laps, 4 do
+					local q = Ice.path(r)[i]
+					table.insert(outline, roblox.Vector3.new(q[1], 0, q[3]))
+				end
+				local line = if id == "oval" then "FINAL LAP   2ND" else "2,410 POINTS"
+				CT._event({ op = "count", route = "ice" .. id, info = { name = r.name, color = r.color, quit = function() end, secs = r.secs, loop = if r.laps > 1 then r.laps else nil, outline = if r.laps > 1 then outline else nil, leg = "2/3", line = function()
+					return line
+				end }, points = marks, goAt = 0 })
+				again(`on ice {id} count`)
+				CT._event({ op = "go", route = "ice" .. id, startAt = 0, n = #marks })
+				again(`on ice {id}`)
+				CT._event({ op = "stop", route = "ice" .. id })
+			end
+		end
 		-- A tip card up too: it keeps clear of SPRINT and the jump button (Popups/Tips keepClear).
 		local Tips = emu.require(client.Popups.Tips)
 		if Tips._preview then
@@ -1965,6 +2022,11 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		HE._preview(false)
 		HE._previewBanner(0, 0, false)
 		dump("busy-live")
+		-- The owner's 2x Coins hour on the same tag.
+		HE.liveLine = nil
+		emu.require(RS.Shared.HostEvents).apply({ { kind = "coins", from = 0, to = (game:GetService("Workspace"):GetServerTimeNow() + 3599) * 1000, payload = {} } }, {}, {})
+		HE._preview(false)
+		dump("busy-coins")
 		process.exit(0)
 	end
 	-- A new town's first drive: the NEXT GOAL hand under the goal tracker and the "W A S D to
@@ -2337,7 +2399,7 @@ local function adminCheck()
 	assert(find(holder.AdminRoot, "Panel"), "the admin panel didn't open")
 	-- Every screen of the menu: the taps (by the words on the key) that lead to it from its tab.
 	local screens = {
-		{ "events", "Events" }, { "party", "Events", "Party" }, { "storm", "Events", "Tornado" }, { "sky", "Events", "Day or night" },
+		{ "events", "Events" }, { "coins", "Events", "💰 2x Coins hour" }, { "party", "Events", "Party" }, { "storm", "Events", "Tornado" }, { "sky", "Events", "Day or night" },
 		{ "weather", "Events", "Weather" }, { "season", "Events", "Season" }, { "banner", "Events", "Message" }, { "fireworks", "Events", "Fireworks" },
 		{ "go", "Go" }, { "secrets", "Go", "Secrets" }, { "plots", "Go", "Plots" },
 		{ "players", "Players" }, { "help", "Players", "OPEN", "Help" }, { "money", "Players", "OPEN", "Money" }, { "cars", "Players", "OPEN", "Cars" }, { "town", "Players", "OPEN", "Town" },
@@ -2408,7 +2470,7 @@ local function adminCheck()
 			end
 			local ask = find(holder.AdminRoot, "Confirm")
 			if ask then
-				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "othermoney") then
+				if (SHOTS or process.env.ADMIN_SHOTS) and (s[1] == "town" or s[1] == "othertown" or s[1] == "coins" or s[1] == "othermoney") then
 					fs.writeFile(`build/shot-admin-confirm{if s[1] == "town" then "" else "-" .. s[1]}-gui.json`, serde.encode("json", { nodes = Gui.dump(holder, vw, vh), bubbles = {} }))
 				end
 				ask:Destroy()
@@ -3512,6 +3574,12 @@ do
 					local width = math.min(720, units - 200) - 28
 					list.AbsoluteSize = roblox.Vector2.new(width * k.Scale, 400)
 					emu.require(client.Panels.MyCars).relayout()
+					-- (With few cars the panel narrows, and the list is laid out again at that width.)
+					local narrow = emu.require(client.Panels.MyCars).width
+					if narrow then
+						list.AbsoluteSize = roblox.Vector2.new((narrow - 28) * k.Scale, 400)
+						emu.require(client.Panels.MyCars).relayout()
+					end
 				end
 			end
 			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")

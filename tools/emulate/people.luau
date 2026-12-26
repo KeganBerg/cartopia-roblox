@@ -15,39 +15,68 @@ local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 local place, out = process.args[1] or "build/place.rbxl", process.args[2] or "build/people.json"
 local emu = Emu.load(place)
 local game = emu.game
+require("./faces")(emu)
 local TownLife = emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.TownLife)
 local Gui = require("./gui")
 
 local folder = Instance.new("Folder")
 folder.Name = "Townspeople"
 folder.Parent = game.Workspace
--- Every hairdo and top, in shirts and skins from the game's lists.
+-- One row, both body styles by turns: top, hair, woman, skirt, shorts, what they're doing.
+-- (ONLY=3 draws just the third; NAT=1 draws whoever the game's own dice make instead.)
 local LOOKS = {
-	{ "tee", "short", false, "walk" },
-	{ "stripe", "long", false, "walk" },
-	{ "jacket", "cap", false, "linger" },
-	{ "hoodie", "ponytail", true, "walk" },
-	{ "polo", "bun", false, "linger" },
-	{ "tee", "curly", true, "dog" },
-	{ "jacket", "buzz", false, "sit" },
-	{ "tee", "beanie", false, "jog" },
+	{ "human", "jacket", "short", false, nil, false, "walk" },
+	{ "blocky", "hoodie", "spiky", false, nil, false, "walk" },
+	{ "human", "tee", "long", true, "dress", false, "linger" },
+	{ "blocky", "jacket", "ponytail", true, nil, false, "walk" },
+	{ "human", "hoodie", "curly", true, nil, false, "linger" },
+	{ "blocky", "tee", "braids", true, "skirt", false, "linger" },
+	{ "human", "stripe", "beanie", false, nil, false, "walk" },
+	{ "blocky", "polo", "cap", false, nil, true, "walk" },
+	{ "human", "tee", "bun", true, nil, true, "jog" },
+	{ "blocky", "stripe", "long", true, nil, false, "dog" },
+	{ "human", "polo", "buzz", false, nil, false, "sit" },
+	{ "human", "tee", "ponytail", true, "dress", false, "sit" },
+	{ "human", "jacket", "long", true, "skirt", false, "walk" },
+	{ "blocky", "hoodie", "bun", true, "skirt", false, "sit" },
+	{ "blocky", "tee", "curly", false, nil, false, "sit" },
 }
-local n = #LOOKS
+local NAT = process.env.NAT == "1"
+local ONLY = tonumber(process.env.ONLY or "")
+local n = tonumber(process.env.COUNT or "") or #LOOKS
 local SPACING = tonumber(process.env.SPACING or "") or 3.2
+local PER_ROW = tonumber(process.env.PER_ROW or "") or n
 local parts = {}
-for i, l in LOOKS do
-	local p = TownLife._person(`p{i * 7919}`, "1", { 0, 0 })
-	p.type = if l[4] == "dog" then "dog" elseif l[4] == "jog" then "jogger" else "walker"
-	p.look.top, p.look.hair, p.look.shorts = l[1], l[2], l[3]
-	if l[2] == "beanie" then
-		p.colors.hair = "#d32f2f"
+local tally = { human = 0, blocky = 0 }
+for i = 1, n do
+	if ONLY and i ~= ONLY then
+		continue
 	end
-	p.pos = { (i - (n + 1) / 2) * SPACING / 10, 0 }
-	p.dogPos = { p.pos[1] + 0.25, 0.25 }
+	local l = LOOKS[(i - 1) % #LOOKS + 1]
+	local p = TownLife._person(`p{i * 7919}`, "1", { 0, 0 })
+	if not NAT then
+		p.look.body, p.look.top, p.look.hair, p.look.woman, p.look.skirt, p.look.shorts = l[1], l[2], l[3], l[4], l[5], l[6]
+		local HAIR = { "#3e2723", "#212121", "#6d4c41", "#fbc02d", "#bf360c", "#5d4037" }
+		p.colors.hair = if l[3] == "beanie" then "#d32f2f" else HAIR[i % #HAIR + 1]
+		p.type = if l[7] == "dog" then "dog" elseif l[7] == "jog" then "jogger" else "walker"
+	end
+	tally[p.look.body] += 1
+	local doing = if NAT then (if i % 3 == 0 then "linger" else "walk") else l[7]
+	local col, row = (i - 1) % PER_ROW, (i - 1) // PER_ROW
+	p.pos = { if ONLY then 0 else (col - (PER_ROW - 1) / 2) * SPACING / 10, -row * 0.4 }
+	p.dogPos = { p.pos[1] + 0.25, p.pos[2] + 0.25 }
 	p.heading = tonumber(process.env.HEADING or "") or 0
-	p.state = if l[4] == "linger" or l[4] == "sit" then "linger" else "walk"
-	p.sit = l[4] == "sit"
+	p.state = if doing == "linger" or doing == "sit" then "linger" else "walk"
+	p.sit = doing == "sit"
 	p.stride = i * 0.9
+	if p.sit then
+		-- (The seat they sit on: its top is where the web's bench has it.)
+		local seat = Instance.new("Part")
+		seat.Size = Vector3.new(2.4, 0.3, 1.1)
+		seat.CFrame = CFrame.new(p.pos[1] * 10, 2.88, p.pos[2] * 10 - 0.3)
+		seat.Color = roblox.Color3.fromRGB(140, 94, 58)
+		seat.Parent = folder
+	end
 	p.fig = TownLife._figure(p, folder)
 	local list, cfs = {}, {}
 	TownLife._draw(Vector3.new(0, 0, 0), p, 1.3, nil, list, cfs)
@@ -64,7 +93,7 @@ table.insert(parts, Gui.partOf(ground))
 -- A Roblox character's height, for scale: a thin post 5.3 studs tall at the end of the line.
 local post = Instance.new("Part")
 post.Size = Vector3.new(0.2, 5.3, 0.2)
-post.CFrame = CFrame.new((n + 1) / 2 * SPACING, 2.65, 0)
+post.CFrame = CFrame.new((PER_ROW + 1) / 2 * SPACING, 2.65, 0)
 post.Color = roblox.Color3.fromRGB(30, 30, 30)
 post.Parent = game.Workspace
 table.insert(parts, Gui.partOf(post))
@@ -76,4 +105,4 @@ for _, d in folder:GetDescendants() do
 	end
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))
-print(`drew {n} townspeople in {count} parts`)
+print(`drew {n} townspeople ({tally.human} human, {tally.blocky} blocky) in {count} parts`)

@@ -14,6 +14,7 @@ local ev = RS:WaitForChild("AuditTour")
 while not player:GetAttribute("AuditGo") do
 	task.wait(0.5)
 end
+local go0 = player:GetAttribute("AuditGo")
 local ClockShift = require(Client:WaitForChild("ClockShift"))
 local clock = require(Shared.Game.clock)
 local Places = require(Shared.Places)
@@ -66,6 +67,8 @@ do
 	end
 end
 local LAPTOP = "hub,stuntpark,carsoccer,meetlot,bridge,quarry,raceway,derby,highvale,seaport,alpenglow,mangokey,secret-skyframe,secret-manor,secret-museum,secret-cove,secret-funland,secret-temple"
+-- Every place and secret by day only (a phone-size run).
+local DAY = go0 == "day" or go0 == "phone"
 local cam = workspace.CurrentCamera
 local want
 RunService:BindToRenderStep("AuditTour", Enum.RenderPriority.Last.Value, function()
@@ -80,7 +83,7 @@ RunService.Heartbeat:Connect(function()
 	frames += 1
 end)
 local go = player:GetAttribute("AuditGo")
-local only = if go == "all" or go == true then nil else string.split(if go == "laptop" then LAPTOP else go, ",")
+local only = if go == "all" or go == "day" or go == true then nil else string.split(if go == "laptop" then LAPTOP else go, ",")
 for i, s in stops do
 	if only and not table.find(only, s.name) then
 		continue
@@ -90,7 +93,7 @@ for i, s in stops do
 	local f = Vector3.new(s.lx - s.x, 0, s.lz - s.z)
 	f = if f.Magnitude > 0.1 then f.Unit else Vector3.zAxis
 	want = CFrame.lookAt(at - f * s.back + Vector3.new(0, s.up, 0), at + f * 30 + Vector3.new(0, 5, 0))
-	for _, t in (if go == "laptop" then { "day" } else { "day", "night" }) do
+	for _, t in (if go == "laptop" or player:GetAttribute("AuditDay") or DAY then { "day" } else { "day", "night" }) do
 		ClockShift.frozen = TIMES[t]
 		player:SetAttribute("AuditAt", nil)
 		task.wait(if t == "day" then 7 else 2.5)
