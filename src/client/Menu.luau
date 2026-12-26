@@ -672,6 +672,10 @@ local function settingsTab(ctx: any, list: Instance, draw: () -> ()): number
 		Prefs.set({ graphics = id })
 		redraw()
 	end)
+	-- (Their names over their heads stay.)
+	toggleRow(row2, "Other players' auras", prefs.otherAuras, function(on)
+		Prefs.set({ otherAuras = on })
+	end)
 	toggleRow(row2, "FPS counter", prefs.fps, function(on)
 		Prefs.set({ fps = on })
 	end)
@@ -696,6 +700,10 @@ local function settingsTab(ctx: any, list: Instance, draw: () -> ()): number
 	end)
 
 	local g6, row6 = group(list, 6, "🎮", "Gameplay")
+	-- Off, other players' live race challenges are turned down for you (server/Duels).
+	toggleRow(row6, "Race requests", prefs.raceAsks, function(on)
+		Prefs.set({ raceAsks = on })
+	end)
 	-- Police chases in Meridian and Highvale (client/Police): off, the police never chase you.
 	toggleRow(row6, "Police chases", prefs.chases, function(on)
 		Prefs.set({ chases = on })
@@ -707,15 +715,36 @@ local function settingsTab(ctx: any, list: Instance, draw: () -> ()): number
 	toggleRow(row6, "Ask before leaving Rusty's", prefs.askLeave, function(on)
 		Prefs.set({ askLeave = on })
 	end)
-	-- Karts steer with the on-screen ◀ ▶ buttons or the keys (client/KartRun): nothing to pick.
-	label(row6(66), "Kart steering", if TOUCH then "◀ ▶ pads to steer; the gas is automatic" else "WASD or arrows, Space or Shift to drift")
 
 	local g7 = webTownGroup(ctx, list, 7)
 	local h = 0
 	for _, g in { g1, g2, g3, g4, g5, g6, g7 } do
 		h += g.Size.Y.Offset + GAP
 	end
-	return h
+
+	-- Everything above back to how it started. (Settings only: nothing of the town.)
+	local foot = Ui.new("Frame", { Name = "Reset", LayoutOrder = 8, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 56), Parent = list })
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 48), Parent = foot }, "Reset settings", "broke", function()
+		Confirm.ask(ctx.gui, {
+			pref = "askReset",
+			always = true,
+			icon = "⚙️",
+			title = "Reset your settings?",
+			ok = "Reset",
+			z = 41,
+			bodyHeight = 64,
+			body = function(b)
+				Ui.text({ Text = "Every setting goes back to how it started. Your town and cars stay.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 41, Size = UDim2.fromScale(1, 1), Parent = b })
+			end,
+			onOk = function()
+				Mixer.reset()
+				Prefs.reset()
+				redraw()
+				ctx.toast("Settings reset")
+			end,
+		})
+	end, 20)
+	return h + 56 + GAP
 end
 
 local function accountTab(list: Instance): number
@@ -734,6 +763,8 @@ local TIPS = {
 	{ "➕", "Short on something? Tap its counter" },
 	{ "🏁", "Race rivals. Shift in the green zone" },
 	{ "⭐", "Level up to unlock businesses and cars" },
+	-- (Karts: client/KartRun, the ◀ ▶ buttons or the keys.)
+	{ "🏎️", if TOUCH then "Karts: ◀ ▶ to steer, the gas is automatic" else "Karts: WASD to steer, Space to drift" },
 }
 -- A row that opens something (.set-link): its words, and a › at the end.
 local function link(row: Frame, text: string, onClick: () -> ())

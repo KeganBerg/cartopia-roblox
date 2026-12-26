@@ -4,7 +4,7 @@
 --   node tools/emulate/render.mjs <web> build/empty.json build/settings-laptop.png build/settings-laptop-gui.json  (SIZE as below)
 --
 -- Writes build/settings-<name>-gui.json: laptop (1280x800), tall (1280x2300: the whole tab at
--- once), phone, phone-2, phone-3 (844x390, scrolled down), swap (the question after Link), and tall-es, tall-pt.
+-- once), phone, phone-2, phone-3 (844x390, scrolled down), help and help-phone, swap and reset (the questions after Link and Reset settings), and tall-es, tall-pt.
 -- Then it turns every setting the other way, keeps what the client sends with the server's own code
 -- (server/Prefs), clears the client and "rejoins": every setting must come back as it was left.
 local fs = require("@lune/fs")
@@ -182,7 +182,7 @@ kept = ServerPrefs.clean(nil)
 join()
 
 local root
-local function open(w, h, scroll)
+local function open(w, h, scroll, which)
 	cam.ViewportSize = Vector2.new(w, h)
 	if root then
 		root.Parent:Destroy()
@@ -205,7 +205,7 @@ local function open(w, h, scroll)
 	end)
 	Menu.open({ gui = root, close = function() end, toast = function() end, open = function() end })
 	Emu.resumeWaits()
-	local tab = root:FindFirstChild("settings", true)
+	local tab = root:FindFirstChild(which or "settings", true)
 	signalFor(tab:FindFirstChild("Face") or tab, "Activated"):Fire()
 	Emu.resumeWaits()
 	if scroll then
@@ -213,8 +213,8 @@ local function open(w, h, scroll)
 	end
 	return gui
 end
-local function shot(name, w, h, scroll)
-	local gui = open(w, h, scroll)
+local function shot(name, w, h, scroll, which)
+	local gui = open(w, h, scroll, which)
 	Lang.sweep(gui)
 	fs.writeFile(`build/settings-{name}-gui.json`, serde.encode("json", { nodes = Gui.dump(gui, w, h), bubbles = {} }))
 end
@@ -222,7 +222,10 @@ fs.writeFile("build/empty.json", serde.encode("json", { parts = {} }))
 shot("laptop", 1280, 800)
 shot("phone", 844, 390)
 shot("phone-2", 844, 390, 340)
-shot("phone-3", 844, 390, 660)
+shot("phone-3", 844, 390, 680)
+-- The Help tab (how karts steer is there).
+shot("help", 1280, 800, nil, "help")
+shot("help-phone", 844, 390, 60, "help")
 -- The question after Link.
 do
 	local gui = open(1280, 800, 660)
@@ -237,6 +240,19 @@ do
 		problem("Link doesn't ask first every time")
 	end
 	fs.writeFile("build/settings-swap-gui.json", serde.encode("json", { nodes = Gui.dump(gui, 1280, 800), bubbles = {} }))
+end
+local function press(name)
+	local at = root:FindFirstChild(name, true)
+	signalFor(if at:IsA("TextButton") then at else at:FindFirstChildWhichIsA("TextButton", true), "Activated"):Fire()
+end
+do
+	local gui = open(844, 390, 680)
+	press("Reset")
+	local ask = root:FindFirstChild("Confirm", true)
+	if not ask or ask:FindFirstChild("DontAsk", true).Visible then
+		problem("Reset doesn't ask first every time")
+	end
+	fs.writeFile("build/settings-reset-gui.json", serde.encode("json", { nodes = Gui.dump(gui, 844, 390), bubbles = {} }))
 end
 for _, id in { "es", "pt" } do
 	Lang.set(id)
@@ -292,13 +308,13 @@ end
 local function state()
 	local u, m = Prefs.get(), Mixer.settings()
 	local out = {}
-	for _, v in { m.on, m.music.on, m.effectsOn, m.town.on, m.music.volume, m.effects, m.town.volume, u.graphics, u.fps, u.auraFx, u.title, u.reduceMotion, u.calmFlash, u.chases, u.askSell, u.askLeave, u.lang } do
+	for _, v in { m.on, m.music.on, m.effectsOn, m.town.on, m.music.volume, m.effects, m.town.volume, u.graphics, u.fps, u.auraFx, u.title, u.reduceMotion, u.calmFlash, u.chases, u.raceAsks, u.otherAuras, u.askSell, u.askLeave, u.lang } do
 		table.insert(out, tostring(v))
 	end
 	return table.concat(out, " ")
 end
 local fresh = state()
-for _, name in { "Music", "Effects", "Town sounds", "All sound", "FPS counter", "Aura glow", "Titles over your head", "Reduce motion", "Reduce flashing", "Police chases", "Ask before selling a car", "Ask before leaving Rusty's" } do
+for _, name in { "Music", "Effects", "Town sounds", "All sound", "Other players' auras", "FPS counter", "Aura glow", "Titles over your head", "Reduce motion", "Reduce flashing", "Race requests", "Police chases", "Ask before selling a car", "Ask before leaving Rusty's" } do
 	local was = state()
 	flip(name)
 	if state() == was then
@@ -342,6 +358,27 @@ end
 if Mixer.master.Volume ~= 0 then
 	problem("muted, but loud after a rejoin")
 end
+-- Reset settings: everything back to a fresh account's, once they say yes; the tips seen, the
+-- language and the places found stay.
+Prefs.seeTip("gems")
+kept.found = { "sewer" }
+open(1280, 800)
+press("Reset")
+if state() ~= left then
+	problem("Reset didn't wait for a yes")
+end
+press("Ok")
+keep()
+if state() ~= (string.gsub(fresh, "%S+$", "pt")) then
+	problem(`Reset left {state()}`)
+end
+if not Prefs.seen("gems") or kept.found[1] ~= "sewer" then
+	problem("Reset took more than the settings")
+end
+if ServerPrefs.clean(kept).ui.fps or kept.on ~= true then
+	problem("Reset wasn't kept")
+end
+Lang.set("en")
 -- Reduce motion off here wins over the device's own setting; Auto goes back to full detail.
 Prefs.set({ reduceMotion = false, graphics = "auto" })
 if player:GetAttribute("ReduceMotion") ~= false or Motion.reduced() then

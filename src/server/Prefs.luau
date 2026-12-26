@@ -117,6 +117,9 @@ function Prefs.cleanUi(raw: any): any
 		auraFx = bool(t.auraFx),
 		-- Police chases in the cities (client/Police).
 		chases = bool(t.chases),
+		-- Race requests from other players (Prefs.showTitle), and their aura effects (client/Auras).
+		raceAsks = bool(t.raceAsks),
+		otherAuras = bool(t.otherAuras),
 		-- The day Daily Rewards or the Daily Spin last popped up by itself (client/Popups/DailySpin).
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
@@ -130,6 +133,11 @@ function Prefs.showTitle(player: Player, ui: any)
 	local fx = if ui and ui.auraFx == false then false else nil
 	if player:GetAttribute("AuraFx") ~= fx then
 		player:SetAttribute("AuraFx", fx)
+	end
+	-- Race requests off: server/Duels turns them down (init.server reads RaceAsks).
+	local asks = if ui and ui.raceAsks == false then false else nil
+	if player:GetAttribute("RaceAsks") ~= asks then
+		player:SetAttribute("RaceAsks", asks)
 	end
 	local pick = Prefs.cleanTitle(ui and ui.title)
 	if player:GetAttribute("HeadTitle") == pick then

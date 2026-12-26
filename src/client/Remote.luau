@@ -68,6 +68,7 @@ local WHY = {
 	["no plots"] = "Every plot in this server is taken right now",
 	["towns busy"] = "Lots of towns are open right now. Try again in a minute.",
 	["racing"] = "One of you is already in a live race",
+	["no requests"] = "They're not taking race requests",
 	["wait"] = "Give them a moment before asking again",
 	["expired"] = "That challenge has run out",
 	["declined"] = "Maybe next time",

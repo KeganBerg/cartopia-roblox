@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Prefs = require(script.Parent.Prefs)
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
@@ -1860,7 +1861,8 @@ local function update(p: Player, eye: Vector3?)
 	local thin = if low then 0.4 else 1
 	-- Aura effect off (Menu > Settings, kept by server/Prefs as their AuraFx attribute): only the
 	-- aura's name over their head, for everyone.
-	local fx = p:GetAttribute("AuraFx") ~= false
+	-- (And other players' effects off on this player's screen: Menu > Settings, Other players' auras.)
+	local fx = p:GetAttribute("AuraFx") ~= false and (me or Prefs.get().otherAuras)
 	local w = worn[p]
 	if w and (w.id ~= id or w.root ~= root or w.thin ~= thin or w.fx ~= fx) then
 		drop(p)

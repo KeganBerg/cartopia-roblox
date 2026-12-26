@@ -47,9 +47,13 @@ export type Ui = {
 	autoDay: string?,
 	-- Police chases in the cities (client/Police): off, the police never chase them.
 	chases: boolean,
+	-- Race requests from other players (server/Duels); off, theirs are turned down for them.
+	raceAsks: boolean,
+	-- Other players' aura effects drawn on this screen (client/Auras).
+	otherAuras: boolean,
 }
 
-local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true }
+local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true, raceAsks = true, otherAuras = true }
 -- The saved settings came in (the flashing warning waits for them, so it never flashes up for a
 -- player who hid it).
 Prefs.loaded = false
@@ -141,6 +145,8 @@ local function read(raw: any): Ui
 		title = HeadTitles.clean(t.title),
 		auraFx = t.auraFx ~= false,
 		chases = t.chases ~= false,
+		raceAsks = t.raceAsks ~= false,
+		otherAuras = t.otherAuras ~= false,
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
 end
@@ -167,7 +173,7 @@ local function save()
 	end)
 end
 
--- Prefs.set({ graphics = "saver" }): changes only what's given. (Use Prefs.follow to go back
+-- Prefs.set({ graphics = "saver" }): changes only what's given. (Prefs.reset goes back
 -- to following the device for reduceMotion / calmFlash.)
 function Prefs.set(patch: { [string]: any })
 	local next = table.clone(prefs) :: any
@@ -178,6 +184,21 @@ function Prefs.set(patch: { [string]: any })
 		end
 	end
 	prefs = read(next)
+	apply()
+	changed:Fire()
+	save()
+end
+
+-- Every setting back to how it started. What isn't a setting stays: the tips seen, the flashing
+-- warning put away, the day's pop-ups, and the language, so nobody lands in one they can't read.
+function Prefs.reset()
+	local fresh = read({ tips = prefs.tips, flashHide = prefs.flashHide, autoDay = prefs.autoDay, lang = prefs.lang })
+	if not Prefs.loaded then
+		for k, v in fresh :: any do
+			early[k] = v
+		end
+	end
+	prefs = fresh
 	apply()
 	changed:Fire()
 	save()

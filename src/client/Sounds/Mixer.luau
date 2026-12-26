@@ -155,6 +155,11 @@ function Mixer.set(patch: any)
 	save()
 end
 
+-- Every sound setting back to how it started.
+function Mixer.reset()
+	Mixer.set(read(nil))
+end
+
 -- The Sound switch (Hud's button and the Menu's) turns the whole group down to 0, kept like the rest.
 function Mixer.muted(): boolean
 	return not settings.on
