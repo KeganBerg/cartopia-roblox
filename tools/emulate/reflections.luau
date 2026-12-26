@@ -55,6 +55,7 @@ end
 Refl.ground = function()
 	return 0
 end
+<<<<<<< HEAD
 -- (Lune has no raycasts. The lamps above stand in the open; one more hangs in a house by the road.)
 local house = R.Instance.new("Part")
 house.Name = "Lantern"
@@ -70,6 +71,8 @@ Refl.indoor = function(p)
 end
 local room = house:Clone()
 room.Name = "RoomLamp"
+=======
+>>>>>>> origin/main
 
 local function lit()
 	local out, n = {}, 0
@@ -100,13 +103,20 @@ for _, kind in { "high", "phone" } do
 		Refl.step(0.1)
 	end
 	local was = lit()
+<<<<<<< HEAD
 	local jump, most, doubled, inside = 0, 0, 0, 0
+=======
+	local jump, most, doubled = 0, 0, 0
+>>>>>>> origin/main
 	-- 90 studs a second, a step every tenth of one.
 	for z = 0, 800, 9 do
 		drive(z)
 		Refl.step(0.1)
 		local now, n = lit()
+<<<<<<< HEAD
 		inside += if now["0,100"] then 1 else 0
+=======
+>>>>>>> origin/main
 		most = math.max(most, n)
 		for k, b in now do
 			jump = math.max(jump, math.abs(b - (was[k] or 0)))
@@ -123,7 +133,10 @@ for _, kind in { "high", "phone" } do
 	check(most > 0 and most <= Refl.BUDGET[kind].lights, kind .. ": lights within budget")
 	check(jump < Refl.LAMP.brightness * 0.5, kind .. ": no lamp pops on or off")
 	check(doubled == 0, kind .. ": one light a lamp")
+<<<<<<< HEAD
 	check(inside == 0, kind .. ": none for the lamp indoors")
+=======
+>>>>>>> origin/main
 	phase = 0
 	for _ = 1, 60 do
 		Refl.step(0.1)
@@ -131,6 +144,9 @@ for _, kind in { "high", "phone" } do
 	local _, n = lit()
 	check(n == 0, kind .. ": none by day")
 end
+<<<<<<< HEAD
 check(Refl.isLamp(house) and not Refl.isLamp(room), "a furnished room's ceiling light is no street lamp")
+=======
+>>>>>>> origin/main
 print(if bad == 0 then "all ok" else bad .. " FAILED")
 process.exit(if bad == 0 then 0 else 1)

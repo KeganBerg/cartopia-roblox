@@ -360,6 +360,139 @@ async function smokeBillow() {
 // The lingering haze the billows leave hanging: one broad, softer, lower-contrast cloud.
 const smokeHaze = () => puffPixels(256, 0.35, { lumps: lumpsOf(517, 6).map(([x, y, r]) => [x * 1.1, y * 0.7, r * 1.05]), contrast: 0.3, peak: 0.75, seedOff: 60, lift: 0.3, fade: [-0.3, 0.25] })
 
+// ── The tornado (client/Storms) ───────────────────────────────────────────────────────────────
+// The funnel is a stack of camera-facing Beams, so these are drawn as a beam reads them: x runs up
+// the funnel (and tiles), y across it. Drawn grey on white; the game tints them.
+
+// Noise that repeats every px across and py down (whole numbers).
+const tileNoise = (off, px, py) => {
+  const N = 64, g = []
+  seed = 97 + off
+  for (let i = 0; i < N * N; i++) g.push(rnd())
+  const mod = (a, m) => ((a % m) + m) % m
+  const at = (i, j) => g[mod(j, py) % N * N + (mod(i, px) % N)]
+  return (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * sx
+    const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx
+    return a + (b - a) * sy
+  }
+}
+const tileFbm = (off, px, py, oct = 5) => {
+  const ns = Array.from({ length: oct }, (_, o) => tileNoise(off + o * 7, px * 2 ** o, py * 2 ** o))
+  return (x, y) => {
+    let v = 0, amp = 0.5, sum = 0
+    for (let o = 0; o < oct; o++) { v += amp * ns[o](x * px * 2 ** o, y * py * 2 ** o); sum += amp; amp *= 0.55 }
+    return v / sum
+  }
+}
+// The funnel's body: a turning column of cloud seen side on. Its bands wind round it (wider spaced
+// in the middle, bunching at the sides, as on anything round), it's darker down its sides, and its
+// edges are torn and soft.
+const stormFunnel = () => {
+  const bands = tileFbm(700, 1, 5, 4), fine = tileFbm(760, 2, 12, 4), edge = tileFbm(800, 2, 3, 4), lumps = tileFbm(840, 2, 6, 5)
+  return pixels(512, (x, y) => {
+    const u = (x + 1) / 2
+    const th = Math.asin(Math.max(-1, Math.min(1, y / 0.94))) / Math.PI + 0.5 // round the near side, 0..1
+    const turn = th * 0.9 + u // (a whole turn of slant each tile)
+    const b = bands(u, turn), f = fine(u, turn)
+    // (Cloud boiling in the bands, so they read as cloud and not as brush strokes.)
+    const l = lumps(u + th * 0.35, th * 1.2 + 0.15 * b)
+    const v = smooth(0.3, 0.7, b * 0.32 + f * 0.08 + l * 0.6)
+    const round = 0.66 + 0.34 * Math.sqrt(Math.max(0, 1 - y * y))
+    const light = 1 - 0.1 * y // (a touch brighter on one side)
+    const g = (0.46 + 0.54 * v) * round * light
+    const e = 0.82 + 0.17 * (edge(u, y > 0 ? 0.25 : 0.75) - 0.5) * 2.4
+    const a = 1 - smooth(e - 0.2, e, Math.abs(y))
+    return [g, g, g * 1.01, a]
+  })
+}
+// Wisps of cloud and dust streaming round outside it.
+const stormSwirl = () => {
+  const bands = tileFbm(900, 1, 5, 5), gap = tileFbm(960, 1, 3, 3)
+  return pixels(512, (x, y) => {
+    const u = (x + 1) / 2
+    const th = Math.asin(Math.max(-1, Math.min(1, y / 0.98))) / Math.PI + 0.5
+    const turn = th * 0.7 + u
+    const v = smooth(0.42, 0.68, bands(u, turn)) * smooth(0.25, 0.55, gap(u, th * 0.8))
+    const g = 0.78 + 0.22 * v
+    const a = v * (1 - smooth(0.62, 0.97, Math.abs(y)))
+    return [g, g, g, Math.min(1, a * 1.1)]
+  })
+}
+// The storm cloud from below: arms of cloud winding in to the middle, lumpy, lighter in the gaps,
+// melting away before its square's edge.
+const stormCloud = () => {
+  const lump = fbmOf(noise2(1100)), warp = fbmOf(noise2(1160))
+  return pixels(1024, (x, y) => {
+    const d = Math.hypot(x, y), a0 = Math.atan2(y, x)
+    const wind = a0 + 2.6 * Math.log(d + 0.16)
+    const cx = Math.cos(wind) * d, cy = Math.sin(wind) * d
+    const w = warp(cx * 3 + 9, cy * 3 + 4, 4)
+    const arms = 0.5 + 0.5 * Math.sin(3 * wind + 5 * (w - 0.5))
+    const l = lump(cx * 5 + 20 + w, cy * 5 + 20, 6)
+    // (Lumps the wind hasn't smeared, over the arms: a boiling base, not a painted spiral.)
+    const m = lump(x * 7 + 3 + 0.8 * w, y * 7 + 3 - 0.8 * w, 6)
+    const v = smooth(0.24, 0.76, 0.2 * arms * smooth(0.05, 0.3, d) + 0.3 * l + 0.5 * m)
+    const g = 0.5 + 0.5 * v
+    const rim = 0.88 + 0.26 * (0.5 * l + 0.5 * m - 0.5)
+    const al = (1 - smooth(rim - 0.36, rim, d)) * 0.96
+    return [g, g * 1.005, g * 1.02, al]
+  })
+}
+// The storm seen from the side: a thunderhead heaped up on a dark flat base, lit from above, its
+// anvil trailing off both ways. x along it, y up it (its base at the bottom).
+const stormBank = async () => {
+  const W = 1024, H = 512
+  const n = fbmOf(noise2(1300))
+  seed = 4711
+  // Billows, the far ones first: each a ball of cloud lit from above and to the left, its edge
+  // broken up, laid over the ones behind it. Highest in the middle; the base cut off flat.
+  const lumps = []
+  for (let k = 0; k < 150; k++) {
+    const x = (rnd() * 2 - 1) * 1.62, tall = 0.62 * Math.exp(-((x / 0.9) ** 2)) + 0.16
+    const f = k / 150 // (0 the back, tallest .. 1 the front, along the base)
+    const r = (0.1 + rnd() * 0.13) * (1 - 0.4 * Math.abs(x) / 1.62)
+    lumps.push([x, 0.1 + tall * (1 - f) * (0.7 + 0.3 * rnd()), r, f])
+  }
+  const G = new Float32Array(W * H), A = new Float32Array(W * H)
+  for (const [lx, ly, lr, f] of lumps) {
+    const i0 = Math.max(0, Math.floor((lx - lr * 1.5 + 2) / 4 * W)), i1 = Math.min(W - 1, Math.ceil((lx + lr * 1.5 + 2) / 4 * W))
+    const jOf = (y) => (1.05 - y) / 1.15 * H
+    const j0 = Math.max(0, Math.floor(jOf(ly + lr * 1.5))), j1 = Math.min(H - 1, Math.ceil(jOf(ly - lr * 1.5)))
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = ((i + 0.5) / W) * 4 - 2, y = 1.05 - (j + 0.5) / H * 1.15
+      const e = n(x * 9 + 40, y * 9 + 40 + f * 3, 5) - 0.5
+      const dx = (x - lx) / lr, dy = (y - ly) / lr, d = Math.hypot(dx, dy) - e * 0.9
+      if (d >= 1.1) continue
+      const a = 1 - smooth(0.62, 1.08, d)
+      const light = 0.5 + 0.34 * dy - 0.16 * dx + 0.5 * e
+      const g = (0.36 + 0.5 * smooth(-0.1, 1.05, light)) * (0.62 + 0.38 * smooth(0.02, 0.6, y))
+      const o = j * W + i
+      G[o] = G[o] + (g - G[o]) * (A[o] > 0.01 ? a : 1)
+      A[o] = a + A[o] * (1 - a)
+    }
+  }
+  const buf = Buffer.alloc(W * H * 4)
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const o = j * W + i, x = ((i + 0.5) / W) * 4 - 2, y = 1.05 - (j + 0.5) / H * 1.15
+    const cut = smooth(0, 0.14, y + 0.08 * (n(x * 4, 3) - 0.5)) * (1 - smooth(1.5, 1.92, Math.abs(x)))
+    const v = Math.round(Math.min(1, G[o] * 1.12) * 255)
+    buf[o * 4] = v; buf[o * 4 + 1] = v; buf[o * 4 + 2] = Math.min(255, v + 3); buf[o * 4 + 3] = Math.round(A[o] * cut * 255)
+  }
+  return sharp(buf, { raw: { width: W, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
+}
+// Rain hanging under the storm, far off: soft streaks (x runs down it), thick and thin.
+const stormRain = () => {
+  const thick = tileFbm(1200, 1, 5, 4), fine = tileFbm(1260, 2, 40, 3)
+  return pixels(512, (x, y) => {
+    const u = (x + 1) / 2, v = (y + 1) / 2
+    const k = 0.35 + 0.65 * smooth(0.25, 0.75, thick(u, v)), f = 0.6 + 0.4 * fine(u, v)
+    return [1, 1, 1, k * f * (1 - smooth(0.45, 0.98, Math.abs(y)))]
+  })
+}
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -381,6 +514,11 @@ const TEXTURES = [
   { key: 'glow', make: glow },
   { key: 'smoke', grid: 4, make: smokeBillow },
   { key: 'smokehaze', make: smokeHaze },
+  { key: 'stormfunnel', make: stormFunnel },
+  { key: 'stormswirl', make: stormSwirl },
+  { key: 'stormcloud', make: stormCloud },
+  { key: 'stormrain', make: stormRain },
+  { key: 'stormbank', make: stormBank },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))

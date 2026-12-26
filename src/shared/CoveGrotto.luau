@@ -140,8 +140,17 @@ local function room(list: { Piece }, name: string, seed: number)
 			if hash(seed, k, 8) < 0.5 then
 				-- A jutting slab in front now and then: the wall isn't one smooth ring.
 				local h2 = hgt * (0.35 + 0.2 * hash(seed, k, 9))
-				local x2, y2, z2 = W(ex - nx * 0.8, foot + h2 / 2, ez - nz * 0.8)
-				put(list, nil, "Wall", "Block", x2, y2, z2, ypr(yaw + (hash(seed, k, 9) - 0.5) * 0.6, -0.15, 0), width * 0.55, h2, 3.5, ROCK[1 + (k + 2) % #ROCK], "Slate", { solid = true })
+				-- (Four broken columns side by side, tallest in the middle, their tops tilted: a
+				-- crag, not a box.)
+				local tx, tz = -nz, nx -- along the wall
+				local step = width * 0.17
+				for c = 0, 3 do
+					local ch = h2 * ((if c == 1 or c == 2 then 0.86 else 0.5) + 0.26 * hash(seed, k + c, 12))
+					local along = (c - 1.5) * step
+					local out_ = 0.2 + 1.4 * hash(seed, k + c, 13)
+					local cx, cy, cz = W(ex - nx * out_ + tx * along, foot + ch / 2 - 0.6, ez - nz * out_ + tz * along)
+					put(list, nil, "Crag", "Block", cx, cy, cz, ypr(yaw + (hash(seed, k + c, 14) - 0.5) * 1.1, -0.12 - 0.16 * hash(seed, k + c, 15), (hash(seed, k + c, 16) - 0.5) * 0.34), step * (1.25 + 0.35 * hash(seed, k + c, 17)), ch, 4 + hash(seed, k + c, 18), rockColour(seed, k + c), "Slate", { solid = true })
+				end
 			end
 		end
 		-- The upper ring leaning in (over the tunnels too).

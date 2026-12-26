@@ -476,13 +476,13 @@ function Hud.start()
 		Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]),
 	})
 	local xpText = Ui.text({ Text = "0 XP", TextSize = 12, Size = UDim2.fromScale(1, 1), Parent = xpBox })
-	-- The ≡ badge sits beside the dial, clear of it (it overlapped the dial's rim), and opens the
+	-- The ≡ badge sits in the corner beside the dial's curve, clear of its rim, and opens the
 	-- menu itself, being outside the speedometer's own tap area.
-	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(89, 0), Size = UDim2.fromOffset(20, 20), Parent = speedo }, { radius = 10, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
+	local _, menuFace = Ui.shadowed({ Name = "MenuBadge", Position = UDim2.fromOffset(83, 2), Size = UDim2.fromOffset(24, 24), Parent = speedo }, { radius = 12, stroke = 2.5, drop = 2, colors = "menu", class = "TextButton" })
 	Ui.onTap(menuFace :: any, function()
 		openPanel("account")
 	end)
-	Icons.draw("menu", menuFace, 13, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	Icons.draw("menu", menuFace, 16, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	Ui.onTap(speedo, function()
 		openPanel("account")
 	end)
@@ -1380,7 +1380,7 @@ function Hud.start()
 				end)
 			end
 			Ui.setText(levelText, tostring(s.level))
-			Ui.setText(xpText, `{Ui.commas(s.xp)} XP`)
+			Ui.setText(xpText, `{if s.xp < 1e6 then Ui.commas(s.xp) else Ui.compact(s.xp)} XP`)
 			speedo:SetAttribute("Tip", `Menu: {Ui.commas(s.xp)} / {Ui.commas(need)} XP to level {s.level + 1}`)
 		end
 		-- (Held still while Lucky Roll's reel spins: Juice.money.)

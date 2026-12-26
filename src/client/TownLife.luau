@@ -17,6 +17,7 @@ local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
+local Dogs = require(script.Parent:WaitForChild("Dogs"))
 local lualib = require(Game:WaitForChild("lualib_bundle")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local placement = require(Game:WaitForChild("placement")) :: any
@@ -351,9 +352,8 @@ local SHOES = { "#2b2b2b", "#fafafa", "#5d4037", "#c62828", "#1565c0", "#2b2b2b"
 local HATS = { "#d32f2f", "#1976d2", "#212121", "#fbc02d", "#2e7d32", "#fafafa" }
 local TOPS = { "tee", "tee", "stripe", "jacket", "hoodie", "polo" }
 local HAIRDOS = { "short", "short", "long", "ponytail", "bun", "cap", "curly", "buzz" }
-local DOG_COATS = { "#8d6e63", "#f5f5f5", "#5d4037", "#d4a056", "#a1887f", "#3a3a3a" }
-local DOG_SIZES = { 0.8, 0.9, 1, 1.1, 1.2 }
-local LEASHES = { "#d32f2f", "#1565c0", "#2e7d32", "#212121", "#f9a825", "#6a1b9a" }
+local DOG_SIZES = { 0.94, 0.97, 1, 1.03, 1.06 } -- (within its breed: client/Dogs has the breeds)
+local LEASHES = { "#d32f2f", "#1565c0", "#2e7d32", "#00897b", "#f9a825", "#6a1b9a" }
 local NAMES = { "Alex", "Sam", "Jordan", "Riley", "Casey", "Morgan", "Taylor", "Jamie", "Quinn", "Avery", "Rowan", "Skyler", "Drew", "Kai", "Robin", "Charlie", "Frankie", "Jesse", "Remy", "Sage" }
 local DOGS = { "Biscuit", "Rocket", "Pepper", "Daisy", "Turbo", "Maple", "Nugget", "Scout" }
 
@@ -407,7 +407,7 @@ end
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
 type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
-type Figure = { model: Model, bits: { Bit }, dog: { BasePart }, leash: BasePart, shown: boolean, near: boolean, k: number, still: boolean?, last: { CFrame }? }
+type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
 export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
@@ -419,6 +419,7 @@ type Person = {
 	dogPos: Pt,
 	dogHeading: number,
 	dogSize: number,
+	dogKind: number, -- which breed and coat (Dogs.pick)
 	home: string,
 	at: string,
 	pos: Pt,
@@ -435,7 +436,7 @@ type Person = {
 	crossing: string?,
 	dest: Dest?,
 	outings: number,
-	colors: { shirt: string, pants: string, skin: string, hair: string, dog: string },
+	colors: { shirt: string, pants: string, skin: string, hair: string },
 	look: { top: string, hair: string, shorts: boolean, coat: string, trim: string, shoes: string, hat: string },
 	queue: string?, -- the club whose line they're standing in
 	fig: Figure?,
@@ -461,6 +462,7 @@ local function person(id: string, home: string, pos: Pt): Person
 		dogPos = { pos[1], pos[2] },
 		dogHeading = 0,
 		dogSize = DOG_SIZES[(h // 8192) % #DOG_SIZES + 1],
+		dogKind = h // 6,
 		home = home,
 		at = `b{home}`,
 		pos = { pos[1], pos[2] },
@@ -482,7 +484,6 @@ local function person(id: string, home: string, pos: Pt): Person
 			pants = PANTS[(h // 8) % #PANTS + 1],
 			skin = SKIN[(h // 64) % #SKIN + 1],
 			hair = (if WINTER then BEANIES else HAIR)[(h // 512) % 5 + 1],
-			dog = DOG_COATS[(h // 2048) % #DOG_COATS + 1],
 		},
 		look = {
 			top = if kind == "jogger" then "tee" else TOPS[(h // 4096) % #TOPS + 1],
@@ -592,7 +593,7 @@ local function dogSpot(p: Person): (number, number)
 	local sin, cos = math.sin(p.heading), math.cos(p.heading)
 	local still = p.state == "linger"
 	local back = (if still then -0.1 else 0.4) * FIT
-	local side = (if still then 0.35 else 0.22) * FIT
+	local side = (if still then 0.4 else 0.3) * FIT
 	return p.pos[1] - sin * back + cos * side, p.pos[2] - cos * back - sin * side
 end
 
@@ -1001,7 +1002,8 @@ end
 -- A figure (peopleGeo.ts at Townspeople's scale, with more to see up close): legs that bend at the
 -- knee, shoes, a rounded torso in the person's top (tee, striped, polo, jacket or hoodie) over
 -- trousers or shorts, arms that swing with sleeves and hands, and a head with eyes, brows, nose,
--- smile and ears under one of several hairdos or hats; a walked dog and its leash.
+-- smile and ears under one of several hairdos or hats. A walked dog and its leash are
+-- client/Dogs'.
 --
 -- Each part rides a bone (hips, torso, head, a thigh, a shin or an arm) at a fixed offset, so
 -- draw() works out nine bones and places every part from them. Parts marked `near` (the face's
@@ -1148,28 +1150,14 @@ local function figure(p: Person, parent: Instance, scale: number?): Figure
 	if p.type == "jogger" then
 		ring(HEAD, 0.168, 0.022, 0.042, look.hat, true) -- a sweatband
 	end
-	-- The dog (Dog Park proportions, at its own size) and the leash.
-	local dog: { BasePart } = {}
-	local leash = part(m, nil, Vector3.new(0.009, 0.009, 1) * S, CFrame.new(), LEASHES[(#p.name * 3 + #p.dogName) % #LEASHES + 1])
+	-- The dog and its leash (client/Dogs), drawn from the first time draw() places them.
+	local dog: Dogs.Dog? = nil
 	if p.type == "dog" then
-		local k = p.dogSize * S * FIT
-		table.insert(dog, ellipsoid(m, Vector3.new(0.112, 0.104, 0.208) * k, c.dog))
-		table.insert(dog, part(m, Enum.PartType.Ball, Vector3.one * 0.11 * k, CFrame.new(), c.dog))
-		table.insert(dog, part(m, nil, Vector3.new(0.04, 0.035, 0.05) * k, CFrame.new(), c.dog))
-		table.insert(dog, part(m, nil, Vector3.new(0.022, 0.02, 0.01) * k, CFrame.new(), "#151515"))
-		for _ = 1, 4 do
-			table.insert(dog, part(m, nil, Vector3.new(0.028, 0.1, 0.028) * k, CFrame.new(), c.dog))
-		end
-		for _ = 1, 2 do
-			table.insert(dog, part(m, nil, Vector3.new(0.025, 0.05, 0.02) * k, CFrame.new(), "#9a9a9a"))
-		end
-		table.insert(dog, part(m, nil, Vector3.new(0.014, 0.085, 0.014) * k, CFrame.new(), c.dog))
-		table.insert(dog, part(m, Enum.PartType.Cylinder, Vector3.new(0.016, 0.09, 0.09) * k, CFrame.new(), "#c62828"))
-	else
-		leash.Transparency = 1
+		local breed, coat = Dogs.pick(p.dogKind)
+		dog = Dogs.new(m, breed, coat, LEASHES[(#p.name * 3 + #p.dogName) % #LEASHES + 1], p.dogSize, p.dogKind % 97)
 	end
 	m.Parent = parent
-	return { model = m, bits = bits, dog = dog, leash = leash, shown = true, near = true, k = K }
+	return { model = m, bits = bits, dog = dog, shown = true, near = true, k = K }
 end
 
 local HIDDEN = CFrame.new(0, -10000, 0)
@@ -1249,12 +1237,9 @@ local function hide(fig: Figure, list: { BasePart }, cfs: { CFrame })
 		table.insert(list, b.part)
 		table.insert(cfs, HIDDEN)
 	end
-	for _, x in fig.dog do
-		table.insert(list, x)
-		table.insert(cfs, HIDDEN)
+	if fig.dog then
+		Dogs.hide(fig.dog, list, cfs)
 	end
-	table.insert(list, fig.leash)
-	table.insert(cfs, HIDDEN)
 end
 
 -- Places a person's figure (Townspeople.tsx draw()) into the lists BulkMoveTo takes. `eye` is the
@@ -1298,43 +1283,11 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 		legs = legs,
 		arms = arms,
 	}, eye, list, cfs)
-	if p.type == "dog" then
-		local k = p.dogSize * FIT
-		local still = p.state == "linger"
-		local trot = if moving then math.abs(math.sin(p.stride * 1.6)) * 0.025 * k else 0
-		local pitch = if still then -0.32 elseif moving then math.sin(p.stride * 3.2) * 0.07 else 0
-		local d = CFrame.new(origin + Vector3.new(p.dogPos[1], trot, p.dogPos[2]) * S) * CFrame.Angles(0, p.dogHeading, 0) * CFrame.Angles(pitch, 0, 0)
-		local function dat(x: number, y: number, z: number): CFrame
-			return d * CFrame.new(x * k * S, y * k * S, z * k * S)
-		end
-		local gait = if moving then math.sin(p.stride * 1.6) * 0.55 else 0
-		local tail = math.sin(wag * (if moving then 9 else 14)) * (if still then 0.5 else 0.35)
-		local dcf = {
-			dat(0, 0.13, 0),
-			dat(0, 0.2, 0.11),
-			dat(0, 0.185, 0.17),
-			dat(0, 0.195, 0.197),
-		}
-		for _, xz in { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } } do
-			local pair = if xz[1] * xz[2] > 0 then 1 else -1
-			table.insert(dcf, dat(xz[1] * 0.035, 0.1, xz[2] * 0.06) * CFrame.Angles(gait * pair, 0, 0) * CFrame.new(0, -0.05 * k * S, 0))
-		end
-		for _, s in { -1, 1 } do
-			table.insert(dcf, dat(s * 0.04, 0.24, 0.1) * CFrame.Angles(0, 0, s * 0.24))
-		end
-		table.insert(dcf, dat(0, 0.195, -0.105) * CFrame.Angles(0, tail, 0) * CFrame.Angles(-0.7, 0, 0))
-		table.insert(dcf, dat(0, 0.17, 0.075) * CFrame.Angles(-0.9, 0, 0) * UP)
-		for j, x in fig.dog do
-			table.insert(list, x)
-			table.insert(cfs, dcf[j])
-		end
-		-- The leash, from the right hand to the collar.
-		local hand = (bones[ARM_R] * CFrame.new(0, -0.205 * K, 0.004 * K)).Position
-		local collar = dat(0, 0.17 + (if still then 0.03 else 0), 0.075).Position
-		local span = (collar - hand).Magnitude
-		fig.leash.Size = Vector3.new(0.009 * S, 0.009 * S, math.max(0.01, span))
-		table.insert(list, fig.leash)
-		table.insert(cfs, CFrame.lookAt((hand + collar) / 2, collar))
+	local dog = fig.dog
+	if dog then
+		-- (Its leash runs from the walker's right hand.)
+		local hand = (bones[ARM_R] * CFrame.new(0, -0.205 * fig.k, 0.004 * fig.k)).Position
+		Dogs.pose(dog, CFrame.new(origin + Vector3.new(p.dogPos[1], 0, p.dogPos[2]) * S) * CFrame.Angles(0, p.dogHeading, 0), wag, eye, hand, list, cfs)
 	end
 end
 ---------------------------------------------------------------------------------------------------
@@ -1892,6 +1845,7 @@ TownLife._crossingSignal = crossingSignal
 TownLife._person = person
 TownLife._figure = figure
 TownLife._draw = draw
+TownLife._walkDog = walkDog
 TownLife._updatePerson = updatePerson
 TownLife._thoughtOf = thoughtOf
 TownLife._whereOf = whereOf
