@@ -187,6 +187,9 @@ require(script.GetIn).start()
 require(script.MenuTouch).start()
 require(script.StuntPark).start()
 require(script.DriftFx).start()
+-- Heat haze: the air shimmering over the road ahead and behind your exhaust, only in the desert and on
+-- Mango Key by day (client/HeatHaze).
+require(script.HeatHaze).start()
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
