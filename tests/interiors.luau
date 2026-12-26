@@ -4,6 +4,10 @@ return function(test)
 	local Metro = require("../src/shared/Metro")
 	local IslandTown = require("../src/shared/IslandTown")
 	local DesertTown = require("../src/shared/DesertTown")
+	local SnowTown = require("../src/shared/SnowTown")
+
+	-- (Cactus Junction's and Alpenglow Village's shops are each built once, in one place.)
+	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true }
 
 	test("interiors: every kind is furnished, at every shop width", function()
 		for _, kind in Interiors.ALL do
@@ -13,7 +17,7 @@ return function(test)
 				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
 				-- (Cactus Junction's three are each built once, in one place, so they may carry more
 				-- detail than the shop kinds repeated down every Meridian street.)
-				local limit = if kind == "gasshop" or kind == "diner" or kind == "general" then 800 else 450
+				local limit = if ONE_OFF[kind] then 800 else 450
 				assert(#pieces < limit, `{kind} at {W} wide has {#pieces} pieces`)
 				for _, p in pieces do
 					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: {p.n} has no size`)
@@ -47,7 +51,7 @@ return function(test)
 		end
 	end)
 
-	test("interiors: every kind shows up in the city, Port Sol or Cactus Junction, a sign over each door", function()
+	test("interiors: every kind shows up in the city, Port Sol, Cactus Junction or Alpenglow, a sign over each door", function()
 		local seen = {}
 		local units = Metro.units()
 		assert(#units > 1500, `only {#units} shops`)
@@ -57,6 +61,10 @@ return function(test)
 		end
 		-- (Cactus Junction, in the Sundown Badlands: the mini mart, the diner, the general store.)
 		for _, u in DesertTown.units() do
+			table.insert(units, u)
+		end
+		-- (Alpenglow Village, in Snowcrest Peaks: the fondue cafe, ski rentals, ticket hall and so on.)
+		for _, u in SnowTown.units() do
 			table.insert(units, u)
 		end
 		for _, u in units do
