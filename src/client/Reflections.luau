@@ -68,7 +68,7 @@ local function isLamp(d: Instance): boolean
 	end
 	local n = string.lower(d.Name)
 	-- (Not the ceiling lights of the rooms seen through windows: client/WindowRooms and Facades.)
-	if n == "roomlamp" or d:FindFirstAncestor("WindowRooms") then
+	if string.find(n, "roomlamp", 1, true) or d:FindFirstAncestor("WindowRooms") then
 		return false
 	end
 	for _, k in NAMES do
