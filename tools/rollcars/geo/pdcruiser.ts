@@ -76,7 +76,8 @@ export function pdcruiserGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     k.add('black', rbox(0.02, 0.05, 0.12, 0.006), [sd * 0.365, 0.19, fz - 0.05])
     if (!fit.kit) k.add('black', rbox(0.02, 0.03, wz * 2 - r * 2.6, 0.006), [sd * 0.383, 0.14, 0])
   }
-  for (const sd of SIDES) k.add('display', box(0.006, 0.016, 0.92), [sd * 0.383, 0.375, -0.05])
+  // (Laid on the side in short pieces, so it follows the body in at both ends.)
+  for (const sd of SIDES) for (let z = -0.5; z <= 0.41; z += 0.04) S.wall('display', plane(0.042, 0.016), sd, z, 0.345, 0.005)
   // Spotlight on the driver's (left) pillar.
   k.add('chrome', new CylinderGeometry(0.022, 0.018, 0.05, 14), [-0.355, 0.48, 0.24], [Math.PI / 2, 0, 0])
   k.add('lamp', new CylinderGeometry(0.019, 0.019, 0.004, 14), [-0.355, 0.48, 0.267], [Math.PI / 2, 0, 0])

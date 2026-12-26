@@ -69,14 +69,14 @@ Town.PLAZA = { a0 = -105, a1 = 105, b0 = -55, b1 = 55 }
 Town.RINK = { a = -15, b = 0, len = 92, wid = 46 }
 Town.TREE = { a = 72, b = 22 }
 -- The shops: their glass's middle (a, b), which way their inside runs from it (ia, ib), width.
-export type Shop = { key: string, a: number, b: number, ia: number, ib: number, w: number, kind: string, name: string, sub: string, storeys: number, wall: string, timber: string, trim: string, shutter: string, roof: string, sign: string, tc: string, bare: { [number]: string }? }
+export type Shop = { key: string, a: number, b: number, ia: number, ib: number, w: number, kind: string, name: string, sub: string, storeys: number, wall: string, timber: string, trim: string, shutter: string, roof: string, sign: string, tc: string, bare: { [number]: string }?, porch: boolean?, back: string? }
 Town.SHOPS = {
 	{ key = "cafe", a = -68, b = 80, ia = 0, ib = 1, w = 50, kind = "fondue", name = "FONDUE & FIRESIDE", sub = "CAFE", storeys = 1, wall = "#efe6d6", timber = "#8a5a36", trim = "#f4ead6", shutter = "#2f6b3a", roof = "#5b4a42", sign = "#3b2a20", tc = "#ffd27a" },
-	{ key = "rentals", a = 0, b = 80, ia = 0, ib = 1, w = 50, kind = "skirent", name = "POWDER HOUND", sub = "SKI AND BOARD RENTALS", storeys = 1, wall = "#e9eef2", timber = "#6f4a30", trim = "#f2f4f6", shutter = "#c0392b", roof = "#4a4f57", sign = "#1f3b5a", tc = "#ffffff" },
-	{ key = "tickets", a = 68, b = 80, ia = 0, ib = 1, w = 50, kind = "tickets", name = "TICKET HALL", sub = "LIFT MAP AND LOCKERS", storeys = 1, wall = "#f1ebe1", timber = "#7a4e2e", trim = "#f6efe2", shutter = "#1f4e79", roof = "#5a4038", sign = "#7a1f1f", tc = "#fff4e0" },
-	{ key = "gear", a = -125, b = 30, ia = -1, ib = 0, w = 46, kind = "gear", name = "SUMMIT SUPPLY", sub = "GEAR SHOP", storeys = 1, wall = "#e8e1d4", timber = "#6b4428", trim = "#efe7da", shutter = "#d35400", roof = "#4b4440", sign = "#24452f", tc = "#ffe9b0" },
+	{ key = "rentals", a = 0, b = 80, ia = 0, ib = 1, w = 50, kind = "skirent", name = "POWDER HOUND", sub = "RENTALS", storeys = 1, wall = "#e9eef2", timber = "#6f4a30", trim = "#f2f4f6", shutter = "#c0392b", roof = "#4a4f57", sign = "#1f3b5a", tc = "#ffffff" },
+	{ key = "tickets", a = 68, b = 80, ia = 0, ib = 1, w = 50, kind = "tickets", name = "TICKET HALL", sub = "LIFT MAP", storeys = 1, wall = "#f1ebe1", timber = "#7a4e2e", trim = "#f6efe2", shutter = "#1f4e79", roof = "#5a4038", sign = "#7a1f1f", tc = "#fff4e0" },
+	{ key = "gear", a = -125, b = 30, ia = -1, ib = 0, w = 46, kind = "gear", name = "SUMMIT SUPPLY", sub = "GEAR", storeys = 1, wall = "#e8e1d4", timber = "#6b4428", trim = "#efe7da", shutter = "#d35400", roof = "#4b4440", sign = "#24452f", tc = "#ffe9b0" },
 	{ key = "bakery", a = -125, b = -29, ia = -1, ib = 0, w = 46, kind = "bakery", name = "LITTLE STRUDEL", sub = "BAKERY", storeys = 1, wall = "#f6e9d4", timber = "#8c5b33", trim = "#fbf1e0", shutter = "#b03a48", roof = "#634a3c", sign = "#6b2e1f", tc = "#ffe3a8" },
-	{ key = "inn", a = 125, b = 0, ia = 1, ib = 0, w = 70, kind = "inn", name = "SLEEPY MARMOT INN", sub = "ROOMS AND LOUNGE", storeys = 2, wall = "#efe4d2", timber = "#7b4f2d", trim = "#f5ecdc", shutter = "#2e5e4e", roof = "#4d3f38", sign = "#2d4a3e", tc = "#ffe7a6" },
+	{ key = "inn", a = 125, b = 0, ia = 1, ib = 0, w = 70, kind = "inn", name = "SLEEPY MARMOT INN", sub = "ROOMS", storeys = 2, porch = true, wall = "#efe4d2", timber = "#7b4f2d", trim = "#f5ecdc", shutter = "#2e5e4e", roof = "#4d3f38", sign = "#2d4a3e", tc = "#ffe7a6" },
 } :: { Shop }
 -- Peak Fuel by the village road: its forecourt, the canopy over the pumps, the mini mart behind.
 Town.FUEL = { a0 = 182, a1 = 282, b0 = -160, b1 = -108, canopyA = 232, canopyB = -132, martA = 232, martB = -170, martW = 44 }
@@ -208,6 +208,103 @@ local function bare(shop: Shop, side: number, what: string): boolean
 	return b == "all" or b == what
 end
 
+-- A window in a back wall whose face is at `face`, looking out (+z): lit glass in a trimmed frame
+-- with a snowy sill, a shutter each side.
+local function backWindow(out: { Piece }, shop: Shop, a: number, y: number, face: number, w: number, h: number)
+	local trim = shop.trim
+	box(out, "BackFrame", "Block", a, y, face + 0.04, w + 0.8, h + 0.8, 0.16, trim, "Wood", { lod = "near" })
+	box(out, "BackGlass", "Block", a, y, face + 0.13, w, h, 0.16, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+	box(out, "BackCross", "Block", a, y, face + 0.24, 0.25, h, 0.12, trim, "Wood", { lod = "fine" })
+	box(out, "BackCross", "Block", a, y + h * 0.12, face + 0.25, w, 0.25, 0.12, trim, "Wood", { lod = "fine" })
+	box(out, "BackSill", "Block", a, y - h / 2 - 0.5, face + 0.35, w + 1.4, 0.3, 0.8, trim, "Wood", { lod = "near" })
+	box(out, "BackSillSnow", "Block", a, y - h / 2 - 0.24, face + 0.42, w + 1, 0.22, 0.6, SNOW, "Snow", { lod = "fine" })
+	for _, e in { -1, 1 } do
+		box(out, "Shutter", "Block", a + e * (w / 2 + 1.35), y, face + 0.12, 1.9, h + 0.6, 0.26, shop.shutter, "WoodPlanks", { lod = "near" })
+		box(out, "ShutterCut", "Block", a + e * (w / 2 + 1.35), y + h * 0.26, face + 0.27, 0.7, 0.9, 0.08, "#2a1d14", "Wood", { lod = "fine" })
+	end
+end
+
+-- And windows down a ground floor's open sides.
+local function groundSides(out: { Piece }, shop: Shop)
+	local trim = shop.trim
+	for _, sx in { -1, 1 } do
+		if bare(shop, sx, "windows") then
+			continue
+		end
+		local face = shop.w / 2 + 1
+		for k = 0, 1 do
+			local b, y = DEPTH * (0.3 + k * 0.4), 8.4
+			box(out, "SideFrame", "Block", sx * (face + 0.04), y, b, 0.16, 6.2, 5.2, trim, "Wood", { lod = "near" })
+			box(out, "SideGlass", "Block", sx * (face + 0.13), y, b, 0.16, 5.4, 4.4, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+			box(out, "SideCross", "Block", sx * (face + 0.24), y, b, 0.12, 5.4, 0.25, trim, "Wood", { lod = "fine" })
+			box(out, "SideCross", "Block", sx * (face + 0.25), y + 0.65, b, 0.12, 0.25, 4.4, trim, "Wood", { lod = "fine" })
+			box(out, "SideSill", "Block", sx * (face + 0.35), y - 3.2, b, 0.8, 0.3, 5.8, trim, "Wood", { lod = "near" })
+			box(out, "SideSillSnow", "Block", sx * (face + 0.42), y - 2.94, b, 0.6, 0.22, 5.4, SNOW, "Snow", { lod = "fine" })
+			for _, e in { -1, 1 } do
+				box(out, "Shutter", "Block", sx * (face + 0.12), y, b + e * 3.55, 0.26, 6, 1.9, shop.shutter, "WoodPlanks", { lod = "near" })
+				box(out, "ShutterCut", "Block", sx * (face + 0.27), y + 1.4, b + e * 3.55, 0.08, 0.9, 0.7, "#2a1d14", "Wood", { lod = "fine" })
+			end
+		end
+	end
+end
+
+-- The back of a ground floor: the lifts and the slopes look straight at the village's. A trade door
+-- with its hood and lantern, shuttered windows, quoins, firewood stacked by the door. (shop.back
+-- "slim": nothing standing out from the wall, where people pass close behind.)
+local function groundBack(out: { Piece }, shop: Shop)
+	local W, face = shop.w, DEPTH + 0.9
+	local timber, trim = shop.timber, shop.trim
+	local slim = shop.back == "slim"
+	for _, sx in { -1, 1 } do
+		if not bare(shop, sx, "quoins") then
+			for k = 0, 4 do
+				local long = k % 2 == 0
+				box(out, "Quoin", "Block", sx * (W / 2 + 1.35 - (if long then 1.3 else 0.9)), 4 + k * 2.4, face + 0.1, if long then 2.6 else 1.8, 2.2, 0.5, "#a7a9ad", "Slate", { lod = "fine" })
+			end
+		end
+	end
+	box(out, "BackBeam", "Block", 0, H1 - 0.6, face + 0.15, W + 1.6, 0.9, 0.5, timber, "Wood", { lod = "near" })
+	-- The door, to one side.
+	local da = -W * 0.3
+	box(out, "BackDoor", "Block", da, 4.6, face + 0.45, 4.6, 8.6, 0.3, shop.shutter, "WoodPlanks", { lod = "near" })
+	for _, e in { -1, 1 } do
+		box(out, "BackDoorPost", "Block", da + e * 2.6, 4.9, face + 0.45, 0.6, 9.8, 0.7, trim, "Wood", { lod = "near" })
+	end
+	box(out, "BackDoorHead", "Block", da, 9.35, face + 0.46, 4.6, 0.9, 0.7, trim, "Wood", { lod = "near" })
+	box(out, "BackDoorPane", "Block", da, 6.8, face + 0.62, 2.4, 2, 0.1, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
+	box(out, "BackDoorRail", "Block", da, 2.4, face + 0.62, 3.4, 0.4, 0.1, trim, "Wood", { lod = "fine" })
+	box(out, "BackDoorPull", "Ball", da + 1.7, 4.5, face + 0.72, 0.4, 0.4, 0.4, "#c9a227", "Metal", { lod = "fine" })
+	box(out, "BackStep", "Block", da, 0, face + (if slim then 0.8 else 1.7), 6.4, 0.4, if slim then 1.4 else 3.2, "#a3a5aa", "Slate", { lod = "near", solid = not slim })
+	-- Windows along the rest of the wall.
+	local from, to = da + 6.6, W / 2 - 3.4
+	local n = math.max(1, math.floor((to - from) / 12))
+	for k = 0, n - 1 do
+		backWindow(out, shop, from + (k + 0.5) * (to - from) / n, 8.4, face, 4.4, 5.4)
+	end
+	if slim then
+		return
+	end
+	-- A little hood over the door, on brackets, under its snow.
+	box(out, "BackHood", "Block", da, 11, face + 1.7, 7, 0.35, 3.6, timber, "WoodPlanks", { lod = "near", rx = 0.24 })
+	box(out, "BackHoodSnow", "Block", da, 11.35, face + 1.75, 6.7, 0.4, 3.3, SNOW, "Snow", { lod = "near", rx = 0.24 })
+	for _, e in { -1, 1 } do
+		span(out, "BackHoodBrace", "Block", { da + e * 3.1, 8.6, face + 0.2 }, { da + e * 3.1, 10.5, face + 2.7 }, 0.35, 0.35, timber, "Wood", { lod = "fine" })
+	end
+	-- Firewood stacked under the far window, and snow along the wall's foot.
+	local fa = to - 3
+	for row = 0, 2 do
+		for k = 0, 6 - row do
+			local tone = (k + row) % 3
+			box(out, "BackLog", "Cylinder", fa - 3 + row * 0.5 + k, 0.5 + row * 0.86, face + 1.75, 2.4, 0.98, 0.98, if tone == 0 then "#8d6e4f" elseif tone == 1 then "#a0805e" else "#b08e68", "Wood", { lod = if row == 0 then "near" else "fine", ry = HALF_PI })
+		end
+	end
+	box(out, "BackLogSnow", "Ball", fa, 2.75, face + 1.75, 5.4, 0.8, 2.3, SNOW, "Snow", { lod = "near" })
+	for k = 0, 2 do
+		local sa = from - 1 + k * (fa - 5 - from) / 2
+		box(out, "BackDrift", "Ball", sa, -0.1, face + 0.7, 6 + 2 * hash(W + k, 41), 1.8 + hash(W + k, 42), 3, SNOW, "Snow", { lod = "near" })
+	end
+end
+
 function Town.groundFloor(out: { Piece }, shop: Shop)
 	local W, D = shop.w, DEPTH
 	local wall, timber, trim = shop.wall, shop.timber, shop.trim
@@ -228,6 +325,8 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 	end
 	put("ShopBack", "Block", 0, H1 / 2, D + 0.4, W + 2, H1, 1, wall, "Plaster", { lod = "both", solid = true })
 	put("PlinthBack", "Block", 0, 1.4, D + 0.6, W + 2.4, 2.8, 1.3, "#8d8f94", "Cobblestone", { lod = "near" })
+	groundBack(out, shop)
+	groundSides(out, shop)
 	-- The front: stone piers, a riser under each window, the glass with its glazing bars, the door.
 	for _, sx in { -1, 1 } do
 		put("Pier", "Block", sx * (W / 2 - 0.8), H1 / 2 - 0.05, -0.3, 1.8, H1 - 0.1, 1.2, "#9a9ca1", "Cobblestone", { lod = "both", solid = true })
@@ -254,7 +353,10 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 	-- The band over the windows: plaster, the shop's name on a carved board, its trade under it.
 	put("Band", "Block", 0, (12.9 + H1) / 2, -0.4, W + 2, H1 - 12.9, 0.9, wall, "Plaster", { lod = "both", solid = true })
 	local sw = signWidth(shop)
-	put("ShopSign", "Block", 0, 14.75, -1, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+	-- (Under a porch, shop.porch, the name stands on the porch's front instead: innExtras.)
+	if not shop.porch then
+		put("ShopSign", "Block", 0, 14.75, -1, sw, 2.7, 0.3, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+	end
 	-- A canopy over the door on two carved brackets, snow on it.
 	put("DoorCanopy", "Block", 0, 13.1, -2.1, 9.4, 0.4, 3.6, timber, "WoodPlanks", { lod = "near", rx = -0.18 })
 	put("DoorCanopySnow", "Block", 0, 13.55, -2.1, 9, 0.35, 3.2, SNOW, "Snow", { lod = "fine", rx = -0.18 })
@@ -314,6 +416,9 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 				end
 			end
 		end
+		for k = 0, wins - 1 do
+			backWindow(out, shop, -W / 2 + (k + 0.5) * W / wins, y0 + 5.6, D + 0.8, 3.6, 4.6)
+		end
 		-- The balcony: a deck on brackets, its rail of cut-out boards, snow along the top.
 		local BD = 3.6
 		put("Balcony", "Block", 0, y0 + 0.2, -1.7 - BD / 2, W + 1, 0.5, BD, timber, "WoodPlanks", { lod = "both", solid = true })
@@ -335,7 +440,7 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 		for k = 0, brackets - 1 do
 			local ba = -W / 2 + 1 + k * (W - 2) / (brackets - 1)
 			-- (Never across the shop's name board on the first floor.)
-			if s == 0 and math.abs(ba) < sw / 2 + 0.8 then
+			if s == 0 and not shop.porch and math.abs(ba) < sw / 2 + 0.8 then
 				continue
 			end
 			span(out, "BalconyBracket", "Block", { ba, y0 - 2.6, -1.4 }, { ba, y0 - 0.1, -1.7 - BD + 0.6 }, 0.45, 0.45, "#5a3a22", "Wood", { lod = "fine" })
@@ -392,6 +497,8 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 	end
 	put("GableWindow", "Cylinder", 0, top + rise * 0.42, -1.35, 0.25, 3.4, 3.4, "#33505e", "Glass", { lod = "near", ry = HALF_PI, lamp = "#ffcf8a" })
 	put("GableWindowRim", "Cylinder", 0, top + rise * 0.42, -1.3, 0.2, 4.1, 4.1, trim, "Wood", { lod = "near", ry = HALF_PI })
+	put("GableWindow", "Cylinder", 0, top + rise * 0.42, D + 1.05, 0.25, 3.4, 3.4, "#33505e", "Glass", { lod = "near", ry = HALF_PI, lamp = "#ffcf8a" })
+	put("GableWindowRim", "Cylinder", 0, top + rise * 0.42, D + 1, 0.2, 4.1, 4.1, trim, "Wood", { lod = "near", ry = HALF_PI })
 	-- Beams under the eaves at the front.
 	for _, sx in { -1, 1 } do
 		for k = 0, 2 do
@@ -422,17 +529,19 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 end
 Town.chalet = chalet
 
--- The inn's extras: a portico on posts over its door, a bench and a luggage trolley by it.
+-- The inn's extras: a portico on posts over its door, the inn's name standing along its front, a bench and a luggage trolley by it.
 local function innExtras(out: { Piece }, shop: Shop, words: string?)
 	local W = shop.w
 	local timber = shop.timber
-	box(out, "Portico", "Block", 0, H1 - 3.3, -5, 16, 0.6, 9, timber, "WoodPlanks", { lod = "both" })
-	box(out, "PorticoSnow", "Block", 0, H1 - 2.8, -5, 15.6, 0.45, 8.6, SNOW, "Snow", { lod = "near" })
+	box(out, "Portico", "Block", 0, H1 - 3.3, -5, 24, 0.6, 9, timber, "WoodPlanks", { lod = "both" })
+	box(out, "PorticoSnow", "Block", 0, H1 - 2.8, -4.7, 23.6, 0.45, 8, SNOW, "Snow", { lod = "near" })
 	for _, sx in { -1, 1 } do
 		box(out, "PorticoPost", "Block", sx * 7.2, (H1 - 3.6) / 2, -8.8, 1, H1 - 3.6, 1, "#5a3a22", "Wood", { lod = "both", solid = true })
 		span(out, "PorticoBrace", "Block", { sx * 7.2, H1 - 6, -8.8 }, { sx * 4.4, H1 - 3.7, -8.8 }, 0.4, 0.4, "#5a3a22", "Wood", { lod = "fine" })
 		Kit.bench(out, sx * (W / 2 - 8), 0, -3.6, math.pi)
 	end
+	box(out, "PorticoName", "Block", 0, H1 - 1.55, -9.2, 23, 2.9, 0.35, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
+	box(out, "PorticoNameSnow", "Block", 0, H1 + 0.05, -9.2, 23.4, 0.3, 0.7, SNOW, "Snow", { lod = "fine" })
 	box(out, "PorticoSign", "Block", 0, H1 - 4.6, -9.45, 11, 1.8, 0.3, shop.sign, "Wood", { lod = "near", text = words or "RECEPTION", tc = shop.tc, font = "LuckiestGuy" })
 	-- A brass luggage trolley with two cases on it.
 	local la, lb = -10, -5
@@ -829,7 +938,7 @@ end
 -- sledges out front, a propane cage, an air pump.
 local function martPieces(): { Piece }
 	local out: { Piece } = {}
-	local shop: Shop = { key = "fuel", a = 0, b = 0, ia = 0, ib = -1, w = Town.FUEL.martW, kind = "gasshop", name = "PEAK FUEL", sub = "MINI MART", storeys = 1, wall = "#f2ece2", timber = "#7a4e2e", trim = "#f8f2e8", shutter = "#d7263d", roof = "#4d4a48", sign = "#d7263d", tc = "#ffffff" }
+	local shop: Shop = { key = "fuel", a = 0, b = 0, ia = 0, ib = -1, w = Town.FUEL.martW, kind = "gasshop", name = "PEAK FUEL", sub = "MART", storeys = 1, wall = "#f2ece2", timber = "#7a4e2e", trim = "#f8f2e8", shutter = "#d7263d", roof = "#4d4a48", sign = "#d7263d", tc = "#ffffff" }
 	chalet(out, shop, 7)
 	local W = shop.w
 	-- Firewood stacked under a little roof by the door, an axe in the block.

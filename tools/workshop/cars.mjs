@@ -34,31 +34,34 @@ export const BACKS = {
 }
 
 // The eight bodies, each with its three roofs (n, f, l) and its three fronts besides its own.
+// `own` is the body's own proportions (Kegan 2026-12-26: the built cars must stand next to the best
+// cars in the game): longer and lower than the everyday bodies, on smaller wheels that tuck under
+// a straight shoulder, each with a cabin where its kind of car has it.
 export const BODIES = [
   { key: 'hatch', body: 'hatch', fronts: ['round', 'slim', 'quad'],
-    roofs: { n: {}, f: { cabinLen: 0.72, taper: 0.6, fastback: 0.88 }, l: { cabinH: 0.18, taper: 0.72 } } },
+    own: { len: 1.26, wid: 0.72, wheel: 0.135, lift: 0.075, body: 0.25, hood: 0.02, drop: 0.03, cabinLen: 0.8, cabinZ: -0.17, cabinH: 0.215, taper: 0.62, fastback: 0.34 },
+    roofs: { n: {}, f: { cabinLen: 0.82, cabinZ: -0.18, taper: 0.46, fastback: 0.6 }, l: { cabinH: 0.165 } } },
   { key: 'pickup', body: 'truck', fronts: ['slim', 'quad', 'hidden'],
-    roofs: { n: {}, f: { cabinLen: 0.64, cabinZ: 0.13 }, l: { cabinH: 0.23, taper: 0.78 } } },
+    own: { len: 1.6, wid: 0.8, wheel: 0.17, lift: 0.14, body: 0.28, hood: 0, drop: 0.02, cabinLen: 0.56, cabinZ: 0.1, cabinH: 0.24, taper: 0.66, fastback: 0.2 },
+    roofs: { n: {}, f: { cabinLen: 0.74, cabinZ: 0.01, taper: 0.74 }, l: { cabinH: 0.185 } } },
   { key: 'coupe', body: 'coupe', fronts: ['round', 'slim', 'quad'],
-    roofs: { n: {}, f: { cabinLen: 0.64, cabinZ: -0.12, taper: 0.5, fastback: 0.9 }, l: { cabinH: 0.14, taper: 0.5 } } },
+    own: { len: 1.46, wid: 0.78, wheel: 0.138, lift: 0.06, body: 0.235, hood: 0.02, drop: 0.02, cabinLen: 0.76, cabinZ: -0.18, cabinH: 0.165, taper: 0.4, fastback: 0.54 },
+    roofs: { n: {}, f: { cabinLen: 0.86, cabinZ: -0.23, taper: 0.38, fastback: 0.68 }, l: { cabinH: 0.13 } } },
   { key: 'roadster', body: 'roadster', fronts: ['round', 'slim', 'quad'],
-    roofs: { n: {}, f: { rollbar: true }, l: { open: false, cabinLen: 0.46, cabinH: 0.14, taper: 0.62, fastback: 0.78 } } },
+    own: { len: 1.36, wid: 0.74, wheel: 0.135, lift: 0.06, body: 0.225, hood: 0.02, drop: 0.015, cabinLen: 0.46, cabinZ: -0.13, cabinH: 0.15 },
+    roofs: { n: {}, f: { rollbar: true }, l: { open: false, cabinLen: 0.58, cabinZ: -0.17, cabinH: 0.145, taper: 0.46, fastback: 0.5 } } },
   { key: 'muscle', body: 'muscle', fronts: ['round', 'slim', 'quad'],
-    roofs: { n: {}, f: { cabinLen: 0.64, cabinZ: -0.12, taper: 0.6, fastback: 0.9 }, l: { cabinH: 0.15, taper: 0.62 } } },
+    own: { len: 1.58, wid: 0.8, wheel: 0.15, lift: 0.07, body: 0.255, hood: 0.03, drop: 0.012, cabinLen: 0.68, cabinZ: -0.2, cabinH: 0.175, taper: 0.5, fastback: 0.5 },
+    roofs: { n: {}, f: { cabinLen: 0.88, cabinZ: -0.3, taper: 0.4, fastback: 0.72 }, l: { cabinH: 0.135 } } },
   { key: 'rally', body: 'rally', fronts: ['round', 'slim', 'quad'],
-    roofs: { n: {}, f: { cabinLen: 0.68, taper: 0.56, fastback: 0.88 }, l: { cabinH: 0.18, taper: 0.64 } } },
+    own: { len: 1.36, wid: 0.76, wheel: 0.146, lift: 0.095, body: 0.25, hood: 0.02, drop: 0.03, cabinLen: 0.76, cabinZ: -0.13, cabinH: 0.205, taper: 0.56, fastback: 0.44 },
+    roofs: { n: {}, f: { cabinLen: 0.86, cabinZ: -0.18, taper: 0.44, fastback: 0.64 }, l: { cabinH: 0.16 } } },
   { key: 'wedge', body: 'wedge', fronts: ['round', 'quad', 'hidden'],
-    roofs: {
-      n: { body: 0.18, cabinZ: -0.07, cabinLen: 0.5, cabinH: 0.17, taper: 0.56, fastback: 0.6, drop: 0, nose: 0.1 },
-      f: { body: 0.17, cabinZ: -0.04, cabinLen: 0.62, cabinH: 0.15, taper: 0.55, fastback: 0.78, drop: 0.02, nose: 0.06 },
-      l: { body: 0.18, cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55, drop: 0, nose: 0.08 },
-    } },
+    own: { len: 1.5, wid: 0.84, wheel: 0.138, lift: 0.05, body: 0.225, hood: 0, drop: 0, cabinLen: 0.84, cabinZ: -0.04, cabinH: 0.15, taper: 0.32, fastback: 0.52 },
+    roofs: { n: {}, f: { cabinLen: 0.98, cabinZ: -0.11, taper: 0.32, fastback: 0.64 }, l: { cabinH: 0.12 } } },
   { key: 'super', body: 'super', fronts: ['round', 'quad', 'hidden'],
-    roofs: {
-      n: { body: 0.21, cabinZ: -0.03, cabinLen: 0.48, cabinH: 0.15, taper: 0.46, fastback: 0.62, hood: 0.02, drop: 0.055, nose: 0.1 },
-      f: { body: 0.19, cabinZ: -0.03, cabinLen: 0.58, cabinH: 0.14, taper: 0.58, fastback: 0.78, drop: 0.02, nose: 0.06 },
-      l: { body: 0.19, cabinZ: -0.06, cabinLen: 0.5, cabinH: 0.14, taper: 0.4, fastback: 0.55, hood: 0.02, drop: 0.03, nose: 0.07 },
-    } },
+    own: { len: 1.48, wid: 0.84, wheel: 0.142, lift: 0.05, body: 0.235, hood: 0.02, drop: 0, cabinLen: 0.74, cabinZ: 0.02, cabinH: 0.16, taper: 0.36, fastback: 0.52 },
+    roofs: { n: {}, f: { cabinLen: 0.92, cabinZ: -0.07, taper: 0.34, fastback: 0.66 }, l: { cabinH: 0.13 } } },
 ]
 
 // The base cars: "cw_<body>_<roof>".
@@ -67,7 +70,7 @@ export const WORKSHOP_CARS = BODIES.flatMap((b) => Object.entries(b.roofs).map((
   key: b.key,
   roof,
   body: b.body,
-  shape: { ...CLEAN, ...shape },
+  shape: { ...CLEAN, ...b.own, ...shape },
   fronts: ['stock', ...b.fronts],
   backs: Object.keys(BACKS),
 })))

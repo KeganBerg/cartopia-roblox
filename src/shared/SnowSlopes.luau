@@ -57,8 +57,8 @@ local HALF = frameAt(336, 10886, 0, 1, PADS.halfway.y + 0.6)
 local TOP = frameAt(704, 11146, 0, 1, PADS.summit.y + 0.6)
 Slopes.FRAMES = { halfway = HALF, summit = TOP }
 Slopes.BUILDINGS = {
-	halfway = { at = HALF, seed = 8, shop = Places.shop("halfway", 44, "halfway", "HALFWAY STATION", "SKI PATROL", 0, { "#ece4d6", "#6b4428", "#f6efe2", "#c8322b", "#3f4a45", "#8f211c", "#ffffff" }) },
-	summit = { at = TOP, seed = 9, shop = Places.shop("summit", 42, "summitcafe", "SUMMIT CAFE", "TOP OF MOUNT HALVARD", 0, { "#dfe8ee", "#5d4430", "#f4f8fa", "#1f5f8b", "#3a464e", "#1d3d57", "#ffe9b0" }, { [-1] = "windows", [1] = "windows" }) },
+	halfway = { at = HALF, seed = 8, shop = Places.shop("halfway", 44, "halfway", "HALFWAY STATION", "PATROL", 0, { "#ece4d6", "#6b4428", "#f6efe2", "#c8322b", "#3f4a45", "#8f211c", "#ffffff" }) },
+	summit = { at = TOP, seed = 9, shop = Places.shop("summit", 42, "summitcafe", "SUMMIT CAFE", "CAFE", 0, { "#dfe8ee", "#5d4430", "#f4f8fa", "#1f5f8b", "#3a464e", "#1d3d57", "#ffe9b0" }, { [-1] = "windows", [1] = "windows" }, "slim") },
 }
 function Slopes.units(): { { [string]: any } }
 	local out = {}

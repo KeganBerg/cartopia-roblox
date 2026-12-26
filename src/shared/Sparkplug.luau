@@ -41,6 +41,29 @@ Sparkplug.DRIVE = 70 -- half the opening in the road's kerb
 -- The pylon sign at the way in (frame x, z).
 Sparkplug.PYLON = { x = -124, z = -122 }
 
+-- The Build Wall (the server's three most voted builds this week, on lit turntables) on a stage
+-- in front of the parts counter, and the Build of the Week podium on the apron's other side
+-- (server/BuildVotes puts the cars on them). Frame x, z.
+Sparkplug.WALL = { x0 = 36, x1 = 90, z0 = -70, z1 = -46, h = 1.6, slots = { 81, 63, 45 }, z = -58, d = 15 }
+Sparkplug.PODIUM = { x = -78, z = -58, d = 18, h = 2.2 }
+
+-- Where each Build Wall car and the Build of the Week stand: world CFrame on the turntable or
+-- podium top, nose to the road (-z).
+function Sparkplug.wallSpots(): { CFrame }
+	local out = {}
+	local W = Sparkplug.WALL
+	for _, x in W.slots do
+		local wx, wz = Sparkplug.toWorld(x, W.z)
+		table.insert(out, CFrame.new(wx, Sparkplug.TOP + W.h + 0.5, wz) * CFrame.Angles(0, math.pi, 0))
+	end
+	return out
+end
+function Sparkplug.podiumSpot(): CFrame
+	local P = Sparkplug.PODIUM
+	local wx, wz = Sparkplug.toWorld(P.x, P.z)
+	return CFrame.new(wx, Sparkplug.TOP + P.h, wz) * CFrame.Angles(0, math.pi, 0)
+end
+
 -- Frame (x, z) -> world (x, z).
 function Sparkplug.toWorld(x: number, z: number): (number, number)
 	return Sparkplug.CX + x, Sparkplug.CZ + z
@@ -531,6 +554,81 @@ function Sparkplug.build(parent: Instance): Model
 		words(board, "BUILD\nYOUR OWN\nCAR", GOLD, IRON)
 		box(detail, "SandwichFrame", Vector3.new(6.4, 5.8, 0.3), 30, T + 2.7, FZ - 9.75, GOLD, { Material = M.Wood }, CFrame.Angles(math.rad(-10), 0, 0))
 		box(detail, "SandwichBack", Vector3.new(6, 5.4, 0.4), 30, T + 2.7, FZ - 8.6, NAVY, { Material = M.Wood }, CFrame.Angles(math.rad(10), 0, 0))
+	end
+
+	-- ── The Build Wall: a stage with three lit turntables, its name board up on posts behind ──
+	do
+		local Wl = S.WALL
+		local cx, cz = (Wl.x0 + Wl.x1) / 2, (Wl.z0 + Wl.z1) / 2
+		local w, d = Wl.x1 - Wl.x0, Wl.z1 - Wl.z0
+		local wall = Instance.new("Model")
+		wall.Name = "BuildWall"
+		wall.Parent = m
+		box(wall, "Stage", Vector3.new(w, Wl.h, d), cx, T + Wl.h / 2, cz, NAVY, { Material = M.SmoothPlastic })
+		box(wall, "StageTop", Vector3.new(w - 1, 0.1, d - 1), cx, T + Wl.h + 0.05, cz, NAVY_LIGHT, { Material = M.SmoothPlastic, CanCollide = false })
+		box(wall, "StageTrim", Vector3.new(w + 0.4, 0.3, d + 0.4), cx, T + Wl.h - 0.3, cz, GOLD, { Material = M.Metal })
+		-- A step up at the front, and the rank under each turntable, stood on the step.
+		box(wall, "StageStep", Vector3.new(w - 6, Wl.h / 2, 2), cx, T + Wl.h / 4, Wl.z0 - 1, NAVY_LIGHT, { Material = M.SmoothPlastic })
+		for i, x in Wl.slots do
+			-- The turntable: a dark disc with a soft cyan ring of light round its edge.
+			drum(wall, "Turntable", Wl.d, 0.4, x, T + Wl.h, Wl.z, IRON, { Material = M.DiamondPlate })
+			drum(wall, "TurntableRing", Wl.d + 0.6, 0.2, x, T + Wl.h, Wl.z, CYAN, { Material = M.Neon, Transparency = 0.35, CanCollide = false })
+			drum(wall, "TurntableHub", Wl.d - 3, 0.42, x, T + Wl.h, Wl.z, STEEL_DARK, { Material = M.Metal })
+			local plate = box(wall, "Rank", Vector3.new(4.4, 1.3, 0.3), x, T + Wl.h / 2 + 0.65, Wl.z0 - 0.4, GOLD, { Material = M.Metal })
+			words(plate, tostring(i), IRON, GOLD)
+			-- A spotlight up on the name board's frame, soft and steady, on each car.
+			local spot = box(wall, "WallSpot", Vector3.new(1.4, 1.4, 1.4), x, T + 13.8, Wl.z1 - 1.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-45), 0, 0))
+			local beam = Instance.new("SpotLight")
+			beam.Face = Enum.NormalId.Front
+			beam.Angle = 70
+			beam.Range = 20
+			beam.Brightness = 1.1
+			beam.Color = Color3.fromHex("#fff4dc")
+			beam.Shadows = false
+			beam.Parent = spot
+		end
+		-- The name board, high enough to leave the counter's window and the cars' cards clear below it.
+		for _, side in { -1, 1 } do
+			local px = cx + side * (w / 2 - 1)
+			box(wall, "WallPost", Vector3.new(1.4, 18.4, 1.4), px, T + 9.2, Wl.z1 - 0.6, NAVY, { Material = M.Metal, CastShadow = true })
+			box(wall, "WallPostCap", Vector3.new(2, 0.6, 2), px, T + 18.7, Wl.z1 - 0.6, GOLD, { Material = M.Metal })
+		end
+		box(wall, "WallBoardFrame", Vector3.new(w - 6.6, 4, 0.6), cx, T + 16.8, Wl.z1 - 0.4, GOLD, { Material = M.Metal })
+		local board = box(wall, "WallBoard", Vector3.new(w - 8, 3.2, 0.6), cx, T + 16.8, Wl.z1 - 0.8, NAVY)
+		words(board, "BUILD WALL", WHITE, IRON)
+		box(wall, "WallBar", Vector3.new(w - 2, 0.8, 0.9), cx, T + 14.8, Wl.z1 - 0.7, NAVY, { Material = M.Metal })
+	end
+
+	-- ── The Build of the Week podium ──
+	do
+		local P = S.PODIUM
+		local pod = Instance.new("Model")
+		pod.Name = "BuildPodium"
+		pod.Parent = m
+		drum(pod, "Podium", P.d, P.h - 1, P.x, T, P.z, NAVY, { Material = M.SmoothPlastic })
+		drum(pod, "PodiumTrim", P.d + 0.4, 0.3, P.x, T + P.h - 1.3, P.z, GOLD, { Material = M.Metal })
+		drum(pod, "PodiumTop", P.d - 3, 1, P.x, T + P.h - 1, P.z, IRON, { Material = M.DiamondPlate })
+		drum(pod, "PodiumRing", P.d - 2.4, 0.2, P.x, T + P.h - 1, P.z, GOLD, { Material = M.Neon, Transparency = 0.3, CanCollide = false })
+		-- Its sign behind, on two posts: a gold star and the words.
+		local sz = P.z + P.d / 2 + 2
+		for _, side in { -1, 1 } do
+			box(pod, "PodiumPost", Vector3.new(1.2, 22.4, 1.2), P.x + side * 9, T + 11.2, sz, NAVY, { Material = M.Metal, CastShadow = true })
+			box(pod, "PodiumPostCap", Vector3.new(1.8, 0.6, 1.8), P.x + side * 9, T + 22.7, sz, GOLD, { Material = M.Metal })
+		end
+		box(pod, "PodiumBoardFrame", Vector3.new(18.4, 5.6, 0.6), P.x, T + 19.4, sz + 0.2, GOLD, { Material = M.Metal })
+		local board = box(pod, "PodiumBoard", Vector3.new(17, 4.4, 0.6), P.x, T + 19.4, sz - 0.2, NAVY)
+		words(board, "BUILD OF\nTHE WEEK", GOLD, IRON)
+		for _, side in { -1, 1 } do
+			local lamp = box(pod, "PodiumSpot", Vector3.new(1.2, 1.2, 1.2), P.x + side * 7, T + 16.6, sz - 0.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-35), 0, 0))
+			local beam = Instance.new("SpotLight")
+			beam.Face = Enum.NormalId.Front
+			beam.Angle = 60
+			beam.Range = 19
+			beam.Brightness = 1
+			beam.Color = Color3.fromHex("#fff0c8")
+			beam.Shadows = false
+			beam.Parent = lamp
+		end
 	end
 
 	-- ── The pylon sign at the way in ──
