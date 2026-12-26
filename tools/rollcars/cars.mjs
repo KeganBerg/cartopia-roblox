@@ -353,7 +353,7 @@ export const ROLL_CARS = [
   {
     id: 'silvercomet', name: 'Silver Comet', body: 'silvercomet', geo: 'silvercometGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
     power: 157, grip: 129, weight: 20, skill: 'smooth', likes: ['library', 'cinema', 'glasstower'], colors: ['#c9ced6', '#1b2a3a', '#bfe9ff'],
-    shape: { len: 1.62, wid: 0.8, body: 0.24, lift: 0.08, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.2, taper: 0.7, fastback: 0.8, hood: 0, wheel: 0.16, drop: 0, nose: 0.06 },
+    shape: { len: 1.62, wid: 0.8, body: 0.24, lift: 0.08, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.2, taper: 0.7, fastback: 0.8, hood: 0, wheel: 0.16, drop: 0, nose: 0.06, track: 0.335, tyre: 0.1 },
   },
 
   // Grimsworth Manor's prize (Roblox only, Kegan's approved plan 2026-12-25, model and value shown

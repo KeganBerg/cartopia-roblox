@@ -1,8 +1,8 @@
-import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
-import type { Kit } from '../CarModel'
+import { CylinderGeometry, LatheGeometry, TorusGeometry, Vector2 } from 'three'
+import type { Kit, Part } from '../CarModel'
 import { Loft } from '../loft'
 import { Surface, bodyRing, box, flatWell, glassRing, greenhouse, interior, plane, poly, vent, type ExoticFit, type ExoticHelpers } from '../exoticCars'
-import { SIDES, rbox, beam, lampPod, tube, wellX, type V3 } from './kit'
+import { SIDES, rbox, beam, lampPod, sheet, tube, wellX, type V3 } from './kit'
 
 // Spindrift: Snowcrest Peaks' ice racing prize (Roblox only, shared/Snowcrest: Gold on all three
 // ice races and the Championship, Kegan's approved plan 2026-12-26). A short, wide ice-rally hatch:
@@ -12,6 +12,14 @@ import { SIDES, rbox, beam, lampPod, tube, wellX, type V3 } from './kit'
 // with a snowflake on each door. Our own drawing; the name is invented.
 
 export const SPINDRIFT = { len: 1.3, wid: 0.84, wheel: 0.16 }
+
+// A flared arch: a half ring round the axle from x0 out to x1, its inside at radius R, its outside
+// falling from R + t0 at the body to R + t1 at the lip.
+function flare(k: Kit, part: Part, sd: number, zz: number, cy: number, R: number, x0: number, x1: number, t0: number, t1: number) {
+  const prof = [[R + t0, x0], [R + t1, x1], [R, x1], [R, x0 + 0.005], [R - 0.07, x0 + 0.005], [R - 0.07, x0], [R + t0, x0]].map(([a, b]) => new Vector2(a, b))
+  const g = new LatheGeometry(prof, 24, sd > 0 ? Math.PI * 0.96 : -Math.PI * 0.04, Math.PI * 1.08).rotateZ((-sd * Math.PI) / 2)
+  k.add(part, g, [0, cy, zz])
+}
 
 export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   const r = SPINDRIFT.wheel
@@ -42,30 +50,43 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.02, 0.322, 0.318, 0.28, 0.53, true),
     glassRing(-0.2, 0.322, 0.32, 0.282, 0.54, true),
     glassRing(-0.42, 0.318, 0.322, 0.28, 0.535, true),
-    glassRing(-0.54, 0.31, 0.32, 0.27, 0.5, true),
-    glassRing(-0.58, 0.29, 0.318, 0.25, 0.4, true),
+    glassRing(-0.54, 0.312, 0.32, 0.274, 0.52, true),
+    glassRing(-0.585, 0.3, 0.318, 0.262, 0.495, true),
   ], 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-  greenhouse(k, h, glass, { roof: [0.08, -0.54], pillar: [0.26, 0.1], belt: [0.26, -0.58], mirror: [0.22, 0.33, 0.33], roofPart: 'paint' })
+  greenhouse(k, h, glass, { roof: [0.08, -0.585], pillar: [0.26, 0.1], belt: [0.26, -0.58], mirror: [0.22, 0.33, 0.33], roofPart: 'paint' })
   interior(k, h, -0.12, 0.16)
   const roofY = (z: number) => glass.near(z).pts[4][1] + 0.012
 
-  // The hatch: a painted lip under the rear glass with the badge, a high brake lamp and a
-  // wiper, so the back reads as a tailgate, not a slab of glass.
+  // Painted door posts and rear quarters over the side glass, so it reads as three windows.
+  for (const sd of SIDES) for (const [z0, z1] of [[-0.09, -0.12], [-0.34, -0.375], [-0.51, -0.585]]) {
+    const post: V3[][] = [z0, (z0 + z1) / 2, z1].map((z) => [0, 0.5, 1].map((v): V3 => {
+      const p = glass.near(z).pts
+      return [sd * (p[1][0] + (p[2][0] - p[1][0]) * v + 0.003), p[1][1] + (p[2][1] - p[1][1]) * v, z]
+    }))
+    k.add('paint', sheet(post, [sd, 0.2, 0]))
+  }
+  // The hatch: a painted frame round the rear glass, a lip under it with the badge, a high brake
+  // lamp and a wiper.
   {
-    const bz = -0.585
-    k.add('paint', rbox(0.52, 0.05, 0.016, 0.006), [0, 0.335, bz])
-    k.add('tail', rbox(0.12, 0.014, 0.01, 0.004), [0, 0.385, bz - 0.006])
+    const bz = -0.588
+    for (const sd of SIDES) beam(k, 'paint', [sd * 0.284, 0.32, bz], [sd * 0.25, 0.485, bz], 0.034, 0.012)
+    k.add('paint', rbox(0.5, 0.026, 0.012, 0.004), [0, 0.482, bz])
+    k.add('paint', rbox(0.58, 0.05, 0.016, 0.006), [0, 0.335, bz])
+    k.add('tail', rbox(0.14, 0.012, 0.008, 0.003), [0, 0.482, bz - 0.008])
     k.add('chrome', box(0.05, 0.012, 0.004), [0, 0.335, bz - 0.009])
-    beam(k, 'black', [0.0, 0.37, bz - 0.006], [0.16, 0.42, bz - 0.006], 0.004)
+    beam(k, 'black', [0, 0.362, bz - 0.006], [0.15, 0.41, bz - 0.006], 0.005)
   }
 
   const R = 0.19
   for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
 
-  // Black arch extensions round every wheel, mud flaps behind each, a black sill between.
+  // Flared arches out over every tyre with a black lip, mud flaps behind, a black sill between.
   for (const sd of SIDES) {
     for (const zz of [wz, -wz]) {
+      const x0 = 0.31
+      flare(k, 'paint', sd, zz, r, 0.174, x0, 0.472, 0.036, 0.014)
+      flare(k, 'black', sd, zz, r, 0.17, 0.462, 0.48, 0.02, 0.018)
       if (!fit.kit) k.add('black', box(0.1, 0.1, 0.008), [sd * (wellX(S, zz, R) - 0.05), 0.11, zz - R - 0.02])
     }
     if (!fit.kit) k.add('black', rbox(0.024, 0.03, 0.42, 0.008), [sd * (S.side(0) + 0.004), 0.1, 0.0])
@@ -73,22 +94,18 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     const pts: V3[] = []
     for (let i = 0; i <= 12; i++) {
       const z = 0.58 - (i / 12) * 1.12
-      pts.push([sd * (S.side(z) + 0.003), 0.235, z])
+      pts.push([sd * (S.side(z) + 0.003), 0.245, z])
     }
     tube(k, 'cream', pts, 0.008, 24, 4)
-    const fx = sd * (S.side(0.0) + 0.004)
-    for (let a = 0; a < 6; a++) {
-      const ang = (a / 6) * Math.PI
-      k.add('cream', box(0.003, 0.09, 0.008), [fx, 0.19, 0.0], [ang, 0, 0])
-    }
+    const fx = sd * (S.side(0.08) + 0.004)
     for (let a = 0; a < 6; a++) {
       const ang = (a / 6) * Math.PI * 2
-      k.add('cream', new SphereGeometry(0.007, 6, 4), [fx, 0.19 + Math.sin(ang) * 0.045, Math.cos(ang) * 0.045])
+      const at = (d: number, off: number): V3 => [fx, 0.175 + Math.sin(ang) * d + Math.cos(ang) * off, 0.08 + Math.cos(ang) * d - Math.sin(ang) * off]
+      beam(k, 'cream', at(0, 0), at(0.048, 0), 0.006)
+      for (const s of SIDES) beam(k, 'cream', at(0.026, 0), at(0.04, s * 0.014), 0.005)
     }
-    // Door handle and a rally number disc on the rear door.
+    // Door handle and shut line.
     S.wall('chrome', rbox(0.04, 0.01, 0.008, 0.004), sd, -0.1, 0.27, 0.004)
-    S.wall('cream', new CylinderGeometry(0.04, 0.04, 0.004, 20).rotateZ(Math.PI / 2), sd, -0.28, 0.2, 0.003)
-    S.wall('black', new TorusGeometry(0.04, 0.004, 5, 20).rotateY(Math.PI / 2), sd, -0.28, 0.2, 0.005)
     S.wall('dark', plane(0.004, 0.2), sd, -0.02, 0.21, 0.003)
   }
 
@@ -115,7 +132,7 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
   k.add('dark', rbox(0.6, 0.05, 0.02, 0.01), [0, 0.1, fz - 0.004])
   k.add('amber', new TorusGeometry(0.014, 0.004, 5, 12), [0.06, 0.1, fz + 0.01])
-  if (!fit.kit) k.add('chrome', box(0.36, 0.01, 0.12), [0, 0.07, fz - 0.03], [0.3, 0, 0])
+  if (!fit.kit) k.add('chrome', box(0.36, 0.01, 0.12), [0, 0.07, fz - 0.05], [-0.2, 0, 0])
 
   // Roof: a scoop at the front edge, a rack of two bars with a pair of skis strapped on.
   k.add('black', rbox(0.1, 0.03, 0.08, 0.01), [0, roofY(0.04) + 0.01, 0.04])
@@ -143,13 +160,13 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   }
 
   // Tail: wraparound lamps, the plate, a shovel clipped to the tailgate, a twin pipe and a bash bar.
-  for (const sd of SIDES) k.add('tail', rbox(0.1, 0.05, 0.012, 0.008), [sd * 0.3, 0.27, tz - 0.004])
+  for (const sd of SIDES) k.add('tail', rbox(0.1, 0.05, 0.012, 0.008), [sd * 0.25, 0.265, tz - 0.004])
   k.add('black', box(0.12, 0.05, 0.006), [0, 0.2, tz - 0.006])
   k.add('cream', box(0.1, 0.035, 0.007), [0, 0.2, tz - 0.008])
   if (!fit.kit) {
-    k.add('dark', box(0.02, 0.18, 0.012), [-0.18, 0.3, tz - 0.012])
-    k.add('chrome', poly([[-0.05, 0], [0.05, 0], [0.04, 0.08], [-0.04, 0.08]]), [-0.18, 0.15, tz - 0.016])
-    k.add('dark', box(0.06, 0.012, 0.012), [-0.18, 0.4, tz - 0.012])
+    k.add('dark', box(0.016, 0.18, 0.012), [-0.18, 0.25, tz - 0.012])
+    k.add('chrome', poly([[-0.05, 0], [0.05, 0], [0.04, 0.08], [-0.04, 0.08]]), [-0.18, 0.11, tz - 0.016])
+    k.add('dark', box(0.06, 0.012, 0.012), [-0.18, 0.342, tz - 0.012])
     k.add('dark', rbox(0.6, 0.04, 0.03, 0.01), [0, 0.11, tz - 0.006])
   }
   if (!fit.exhaust) {
