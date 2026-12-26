@@ -1377,7 +1377,7 @@ function Places.spots(): { Spot }
 	-- Rescue Hut 7.
 	add(HUT, "hutextras", hutExtras, true)
 	-- The trails' poles, and the signposts that send you up them.
-	for name, c in { hut = "#d9562b", oldline = "#8e1f28" } :: { [string]: string } do
+	for name, c in { hut = "#d9562b", oldline = "#8e1f28", leap = "#1f6fd1" } :: { [string]: string } do
 		for _, p in Places.trailPoles(name) do
 			local x, z = Snow.toWorld(p[1], p[2])
 			table.insert(out, { x = x, y = Snow.sample(x, z).h + SINK, z = z, yaw = Snow.yawOf(math.sin(p[3]), math.cos(p[3])), kind = "trailpole", make = function()

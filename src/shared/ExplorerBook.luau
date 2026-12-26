@@ -147,6 +147,7 @@ ExplorerBook.PAGES = {
 	place("snowcatdepot", "Snowcat Depot", "🚜", "On the lake road, just before the ice"),
 	place("hollowmere", "Hollowmere Lodge", "🏨", "At the end of the Lodge Road, above the village"),
 	place("steamvale", "Steamvale Hot Springs", "♨️", "Off the first hairpin of Whitepine Pass"),
+	place("eagleleap", "Eagle Leap", "🦅", "Follow the blue flags up from the Steamvale Road"),
 	place("oldline", "The Old Cable Line", "🚡", "Follow the red flags up from Hollowmere Lodge"),
 	place("rescuehut", "Rescue Hut 7", "🚑", "Follow the orange flags up from Lake Glassmere"),
 	place("halfway", "Halfway Station", "🚠", "Ride the Halfway Chair up from Alpenglow Village"),

@@ -378,6 +378,7 @@ local LATE = {
 	"SnowLifts", -- its chairlift, gondola and telescopes
 	"SnowSkiers", -- its skiers and snowboarders, up the lifts and down the runs
 	"SnowLake", -- the ice races' prize car on its plinth
+	"SnowLeap", -- Eagle Leap: flying off its lip, its boards and car lift
 	"HubCircuit", -- the Hub Circuit's trees and crowd
 	"DragwayLife", -- the Dragway's woods, crowd, fans' cars and teams' trucks
 	"CityProps", -- the cities' parked cars, trees, lamps and street furniture
