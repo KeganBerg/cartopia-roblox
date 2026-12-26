@@ -279,6 +279,87 @@ const glow = () => dithered(256, (x, y) => {
   return [1, 1, 1, Math.min(1, (0.75 * gauss(d, 0.38) + 0.35 * gauss(d, 0.7)) * (1 - smooth(0.62, 0.98, d)))]
 })
 
+// ── Drift smoke (client/DriftFx) ──────────────────────────────────────────────────────────────
+// Roblox has no real volume smoke, so each puff is a picture of one: a lumpy cloud lit from
+// above, its underside in its own shadow (light marched through the cloud's own thickness), so a
+// pile of them reads as a thick, rounded bank of smoke rather than flat grey discs. Drawn grey on
+// white so the game tints it (ParticleEmitter.Color) and the world's light shades it
+// (LightInfluence). Every edge melts away well inside its square, so no puff shows a cut corner.
+const fbmOf = (n) => (x, y, oct = 5) => {
+  let v = 0, amp = 0.5, f = 1, sum = 0
+  for (let o = 0; o < oct; o++) { v += amp * n(x * f, y * f); sum += amp; amp *= 0.5; f *= 2.03 }
+  return v / sum
+}
+// One puff picture (size px) at age t (0 a new dense puff, 1 thin and wispy as it goes).
+function puffPixels(size, t, opts) {
+  const { lumps, contrast, peak, seedOff, lift, fade } = opts
+  const n = fbmOf(noise2(seedOff))
+  const w = fbmOf(noise2(seedOff + 5))
+  const D = new Float32Array(size * size)
+  const grow = 1 + 0.18 * t
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = ((i + 0.5) / size) * 2 - 1, y = ((j + 0.5) / size) * 2 - 1
+    let body = 0
+    for (const [lx, ly, lr] of lumps) body = Math.max(body, gauss(Math.hypot(x - lx * grow, y + lift - ly * grow), lr * grow))
+    // Billowing detail that rolls over as it ages (domain warped noise, shifted with t).
+    const wx = x * 2.2 + 1.6 * (w(x * 1.7 + 3, y * 1.7 + t * 0.9) - 0.5)
+    const wy = y * 2.2 + 1.6 * (w(x * 1.7 - t * 0.7, y * 1.7 + 7) - 0.5)
+    const detail = n(wx * 1.8 + 11, wy * 1.8 + 5 - t * 1.3)
+    const c = Math.min(1, Math.max(0, (detail - 0.5) * 1.4 + 0.5))
+    let d = body * (0.6 + 0.75 * c)
+    // (Gone by 0.9 of the way to the edge: a flipbook's frames sit side by side, and mipmapping
+    // would otherwise bleed one frame's rim into the next as a hard line.)
+    d *= 1 - smooth(0.5, 0.9, Math.hypot(x, y))
+    // Sat high in its square and see-through at the bottom: a puff low on the road is cut by it in a
+    // hard straight line (Roblox particles don't fade into what they touch), so the cloud is drawn
+    // above the particle's middle and whatever of it dips below the road is already clear.
+    d *= 1 - smooth(fade[0], fade[1], y)
+    D[j * size + i] = d
+  }
+  const at = (i, j) => (i < 0 || j < 0 || i >= size || j >= size) ? 0 : D[j * size + i]
+  const buf = Buffer.alloc(size * size * 4)
+  const lo = 0.1 + 0.25 * t, hi = lo + 0.6
+  let s = 23 + seedOff
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const d = D[j * size + i]
+    // Light from above and a touch to the left: how much cloud lies between here and the sky.
+    let depth = 0
+    for (let k = 1; k <= 16; k++) depth += at(Math.round(i - k * size * 0.006), Math.round(j - k * size * 0.02))
+    const lit = Math.exp(-depth * 0.13)
+    // Thin edges glow with light passing through; the thick middle stays a soft grey.
+    const shade = (1 - contrast + contrast * lit) * (0.92 + 0.08 * (1 - smooth(0.3, 0.9, d)))
+    const a = smooth(lo, hi, d) * peak * (1 - 0.45 * t) + (r() - 0.5) / 255
+    const o = (j * size + i) * 4
+    const g = Math.round(Math.min(1, shade) * 255)
+    buf[o] = g; buf[o + 1] = g; buf[o + 2] = Math.min(255, g + 3)
+    buf[o + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255)
+  }
+  return sharp(buf, { raw: { width: size, height: size, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer()
+}
+// Lumps of one puff: a rounded heap, fuller at the bottom, like smoke rolling off a tyre.
+function lumpsOf(seedBase, count) {
+  seed = seedBase
+  const out = [[0, 0.06, 0.62]]
+  for (let k = 0; k < count; k++) {
+    const a = rnd() * Math.PI * 2, d = 0.25 + rnd() * 0.3
+    out.push([Math.cos(a) * d, Math.sin(a) * d * 0.8 + 0.04, 0.3 + rnd() * 0.14])
+  }
+  return out
+}
+// The thick billows: 16 frames (4x4, 256 px each) of one puff ageing, played once over each
+// particle's life (FlipbookMode OneShot): dense and rounded, then rolling open, then wisps.
+async function smokeBillow() {
+  const lumps = lumpsOf(301, 8)
+  const layers = []
+  for (let k = 0; k < 16; k++) {
+    layers.push({ input: await puffPixels(256, k / 15, { lumps, contrast: 0.5, peak: 1, seedOff: 40, lift: 0.14, fade: [0.1, 0.65] }), left: (k % 4) * 256, top: Math.floor(k / 4) * 256 })
+  }
+  return sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9 }).toBuffer()
+}
+// The lingering haze the billows leave hanging: one broad, softer, lower-contrast cloud.
+const smokeHaze = () => puffPixels(256, 0.35, { lumps: lumpsOf(517, 6).map(([x, y, r]) => [x * 1.1, y * 0.7, r * 1.05]), contrast: 0.3, peak: 0.75, seedOff: 60, lift: 0.3, fade: [-0.3, 0.25] })
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -298,6 +379,8 @@ const TEXTURES = [
   { key: 'rays', make: raysOf(12, 1.6, 0) },
   { key: 'raysfine', make: raysOf(20, 4, 0.3) },
   { key: 'glow', make: glow },
+  { key: 'smoke', grid: 4, make: smokeBillow },
+  { key: 'smokehaze', make: smokeHaze },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))

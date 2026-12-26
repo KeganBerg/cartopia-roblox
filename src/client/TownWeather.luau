@@ -714,6 +714,9 @@ local terrainCoated = false -- the weather has the Terrain's asphalt (server/Lan
 
 -- A road's coat over its own colour: dark and wet, then grey slush in patches (about half the
 -- road on average).
+-- How much a soaked road mirrors the sky (Reflectance), on top of its own.
+local WET_SHINE = 0.14
+
 local function roadLook(base: Color3, wet: number, cover: number): Color3
 	return scale(base, 1 - 0.32 * wet):Lerp(SLUSH, cover * 0.6 * 0.85)
 end
@@ -730,6 +733,13 @@ local function groundLook(p: BasePart, wet: number, cover: number)
 	end
 	if p.Name == "Asphalt" or p:GetAttribute("Road") == true then
 		p.Color = roadLook(base :: Color3, wet, cover)
+		-- A wet road mirrors the sky a little (dimmed again under slush).
+		local r0 = p:GetAttribute("WeatherR")
+		if type(r0) ~= "number" then
+			r0 = p.Reflectance
+			p:SetAttribute("WeatherR", r0)
+		end
+		p.Reflectance = (r0 :: number) + WET_SHINE * wet * (1 - cover)
 	else
 		-- Facing up: a glossy film in the rain, a white coat in the snow.
 		local snowy = math.min(1, cover * 1.1)
@@ -749,6 +759,11 @@ local function groundRestore()
 			p.Color = base
 		end
 		p:SetAttribute("WeatherColor", nil)
+		local r0 = p:GetAttribute("WeatherR")
+		if type(r0) == "number" then
+			p.Reflectance = r0
+			p:SetAttribute("WeatherR", nil)
+		end
 		local tex = p:FindFirstChild("Ground")
 		if tex and tex:IsA("Texture") then
 			local t0 = tex:GetAttribute("WeatherT")
@@ -774,7 +789,9 @@ local function outsideRoads(found: (BasePart) -> ())
 	for _, folder in { if world then world:FindFirstChild("Roads") else nil, if world then world:FindFirstChild("Spurs") else nil, workspace:FindFirstChild("Metro") } do
 		if folder then
 			for _, d in folder:GetChildren() do
-				if d:IsA("BasePart") and d:GetAttribute("Road") == true then
+				-- (server/World's strips are named Road and carry no attribute: without the name
+				-- check the world's roads never got wet.)
+				if d:IsA("BasePart") and (d:GetAttribute("Road") == true or (d.Name == "Road" and folder.Name ~= "Metro")) then
 					found(d)
 				end
 			end

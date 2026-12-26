@@ -375,6 +375,9 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
+-- Lamp light gliding over cars, your headlights, and lamp and neon streaks on wet roads at night.
+require(script.Reflections).start()
+step("Reflections")
 require(script.Rave).start()
 step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.

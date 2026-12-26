@@ -82,6 +82,8 @@ function upFacing(tri) {
 }
 // Countryside colours are rounded to steps of this much (of 255) so near shades merge.
 const MERGE_SHADE = 14
+// Spheres at least this wide (studs) in a race venue are its sky dome, left out (Roblox has its own sky).
+const SKY_DOME = 400
 // Race venue pieces smaller than this (studs, longest side) are merged like the countryside, plain
 // blocks included: a farm strip is 30,000 pieces. Bigger ones (the road, the ground) stay parts,
 // cut into lengths of at most LONGEST, the most a Roblox part can measure.
@@ -625,6 +627,10 @@ export function convert(data) {
         stats.parts++
       }
       if (model.kind === 'season') return seasonPiece(geo, piece, T, add)
+      // A race venue's sky dome (a sphere round the whole strip): Roblox draws its own sky and fog,
+      // and a solid ball that size cast its shadow over the strip whenever the sun was low (Kegan's
+      // dark Sunset Boardwalk at dusk, 2026-12-26). The camera sits inside it, so it's never seen.
+      if (model.kind === 'race' && geo.type === 'SphereGeometry' && T && 2 * P.radius * Math.max(...T.s) * SCALE >= SKY_DOME) return
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
       const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {

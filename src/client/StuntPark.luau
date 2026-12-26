@@ -20,6 +20,7 @@ local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Ui = require(script.Parent:WaitForChild("Ui")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Juice = require(script.Parent:WaitForChild("Juice")) :: any
+local DriftFx = require(script.Parent:WaitForChild("DriftFx")) :: any
 
 local StuntPark_ = {}
 
@@ -227,42 +228,10 @@ local function wipeout()
 	CarDrive.setSpeed(CarDrive.speed() * 0.3)
 end
 
--- Tyre smoke while drifting: one little emitter that follows the back of the car.
-local smoke: Part? = nil
+-- Tyre smoke while the park slides the car round the Drift Ring: the same thick smoke as a real
+-- drift (client/DriftFx), the see-through kind, as it's this player's own car.
 local function smokeAt(cf: CFrame?)
-	if not smoke then
-		local p = Instance.new("Part")
-		p.Name = "DriftSmoke"
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Transparency = 1
-		p.Size = Vector3.new(8, 1, 2)
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		e.Color = ColorSequence.new(Color3.fromHex("#e9edf2"))
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 9) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
-		e.Lifetime = NumberRange.new(0.7, 1.2)
-		e.Speed = NumberRange.new(2, 5)
-		e.SpreadAngle = Vector2.new(40, 40)
-		e.Rate = 0
-		e.LightInfluence = 0.6
-		e.Parent = p
-		p.Parent = workspace
-		smoke = p
-	end
-	local p = smoke :: Part
-	local e = p:FindFirstChildOfClass("ParticleEmitter")
-	if cf then
-		p.CFrame = cf
-		if e then
-			e.Rate = 45
-		end
-	elseif e then
-		e.Rate = 0
-	end
+	DriftFx.at("park", cf or CFrame.identity, if cf then math.rad(34) else 0, true)
 end
 
 -- What's under the car (ramps carry a Kick).
@@ -532,8 +501,7 @@ local function step(dt: number)
 	end
 	if inPark and root then
 		if drift.on and not CarDrive.drifting() then
-			local back = root.CFrame * CFrame.new(0, -lift(root, humanoid :: Humanoid) + 0.5, 9)
-			smokeAt(back)
+			smokeAt(root.CFrame)
 		else
 			smokeAt(nil)
 		end
