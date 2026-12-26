@@ -23,6 +23,18 @@ return function(test)
 		expectEq(s.steps.town, nil, "negative dropped")
 		expectEq(s.steps.stream, nil, "string dropped")
 		expectEq(JoinSample.check({ device = "phone", total = 3 }).device, "phone", "phone kept")
+		expectEq(JoinSample.check({ device = "gone", total = 3 }).device, "pc", "a client can't count as gone")
+		expectEq(JoinSample.check({ total = 3, shapes = 2, fresh = 1 }).steps.fresh, 1, "server's age kept")
+	end)
+
+	test("joinsample: a player who left early is kept under its own key", function()
+		assert(table.find(JoinSample.KEYS, "gone"), "gone is a key")
+		for device in JoinSample.DEVICES do
+			assert(table.find(JoinSample.KEYS, device), `{device} is read back`)
+		end
+		local t = JoinSample.add(nil, { device = "gone", steps = { total = 21 } })
+		expectEq(t.n, 1, "counted")
+		expectEq(t.hist[5], 1, "20-25 s bin")
 	end)
 
 	test("joinsample: totals add up, histogram bins, junk old entry starts over", function()
