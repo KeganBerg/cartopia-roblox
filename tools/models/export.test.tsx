@@ -1877,7 +1877,13 @@ it('exports every building and car', async () => {
         const desertArgs = process.env.RBX_DESERT?.split(',').map(Number)
         const snowArgs = process.env.RBX_SNOW?.split(',').map(Number)
         const SINK_EASE = 80 // web units (800 studs)
-        const zonesOf = (x: number, z: number): { d: number; to: number }[] => {
+        // Past the desert the web land's outer ring rose 4,000 studs only ~4,500 out from its floor: a
+        // pale wall filling the sky over its cliffs (Studio, 2026-12-25). Round the desert ("wide")
+        // the land is pressed to DESERT_LOW of its height at SINK_EASE out, easing back to full height
+        // at DESERT_EASE, so the ring reads as a far range over the cliffs.
+        const DESERT_EASE = 700 // web units (7,000 studs)
+        const DESERT_LOW = 0.08
+        const zonesOf = (x: number, z: number): { d: number; to: number; wide?: boolean }[] => {
           if (!cityArgs) return []
           const [yaw, u0, u1, v0, v1, , , out] = cityArgs
           const X = x * 10, Z = z * 10
@@ -1896,7 +1902,7 @@ it('exports every building and car', async () => {
           if (desertArgs) {
             const [du0, du1, dv0, dv1] = desertArgs
             const du = (X - Z) * Math.SQRT1_2, dv = (X + Z) * Math.SQRT1_2
-            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3 })
+            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3, wide: true })
           }
           // Snowcrest Peaks (RBX_SNOW, from shared/Snowcrest: its box past the +x/-z corner, u across
           // that diagonal, v out along it): the same.
@@ -1908,15 +1914,29 @@ it('exports every building and car', async () => {
           return zones
         }
         const sink = (x: number, z: number, y: number): number => {
+          const ease = (t: number) => t * t * (3 - 2 * t)
           for (const s of zonesOf(x, z)) {
-            if (y <= s.to || s.d >= SINK_EASE) continue
-            const t = s.d / SINK_EASE
-            y = s.to + (y - s.to) * t * t * (3 - 2 * t)
+            if (y <= s.to || s.d >= (s.wide ? DESERT_EASE : SINK_EASE)) continue
+            const k = !s.wide ? ease(s.d / SINK_EASE) : s.d < SINK_EASE ? DESERT_LOW * ease(s.d / SINK_EASE) : DESERT_LOW + (1 - DESERT_LOW) * ease((s.d - SINK_EASE) / (DESERT_EASE - SINK_EASE))
+            y = s.to + (y - s.to) * k
           }
           return y
         }
         const inCity = (x: number, z: number): boolean => zonesOf(x, z).some((s) => s.d < 4)
+        // How much the desert's press flattens the land at (x, z): trees there shrink by as much,
+        // or they stood full height on the pressed ridge, a row of spikes along the desert's skyline
+        // (Studio, 2026-12-26).
+        const squash = (x: number, z: number): number => {
+          const ease = (t: number) => t * t * (3 - 2 * t)
+          let k = 1
+          for (const s of zonesOf(x, z)) {
+            if (!s.wide || s.d >= DESERT_EASE) continue
+            k *= s.d < SINK_EASE ? DESERT_LOW : DESERT_LOW + (1 - DESERT_LOW) * ease((s.d - SINK_EASE) / (DESERT_EASE - SINK_EASE))
+          }
+          return k
+        }
         root.updateMatrixWorld(true)
+        const moved: [number, number, number, number][] = [] // [x, z, y, dy] of each instance moved down
         const m = new Matrix4(), inv = new Matrix4(), v = new Vector3(), at = new Vector3(), q = new Quaternion(), sc = new Vector3()
         root.traverse((o) => {
           const mesh = o as InstancedMesh
@@ -1925,11 +1945,16 @@ it('exports every building and car', async () => {
             for (let i = 0; i < mesh.count; i++) {
               mesh.getMatrixAt(i, m)
               v.setFromMatrixPosition(m).applyMatrix4(mesh.matrixWorld)
+              const v0y = v.y
               const [x, z] = out(v.x, v.z)
               // (In the city: sunk out of sight. Near it: down with the ground under it.)
               const y = inCity(x, z) ? -50 : sink(x, z, v.y)
               v.set(x, y, z).applyMatrix4(inv.copy(mesh.matrixWorld).invert())
               m.decompose(at, q, sc)
+              // (Trees (the web's Trees, its only noBatch instances) shrink with the desert's press;
+              // the wind turbines keep their size, down with the ground, their rotors with them.)
+              if (mesh.userData.noBatch) sc.multiplyScalar(squash(x, z))
+              else if (y !== v0y) moved.push([x, z, v0y, y - v0y])
               m.compose(v, q, sc)
               mesh.setMatrixAt(i, m)
             }
@@ -1961,7 +1986,16 @@ it('exports every building and car', async () => {
             mesh.updateMatrixWorld(true)
           }
         })
-        for (const t of turbines) [t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
+        for (const t of turbines) {
+          ;[t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
+          // (Down as far as its tower went: the lowest instance standing within a few units of it,
+          // so a rotor never hangs over a pressed-down tower, as it did by the desert.)
+          let low = Infinity, dy = 0
+          for (const [x, z, y, d] of moved) {
+            if (y < low && Math.hypot(x - t[0], z - t[2]) < 6) [low, dy] = [y, d]
+          }
+          t[1] = r4(t[1] + dy)
+        }
         for (const t of city) [t[0], t[2]] = out(t[0] as number, t[2] as number).map(r4) as [number, number]
       }
       // The countryside's far copy (tools/landfar): the land between the ring road and the world's
