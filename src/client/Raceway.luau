@@ -417,6 +417,7 @@ local function townsperson(id: string, p: Person, dressed: boolean?): any
 	if dressed then
 		t.colors.shirt = hex(p.shirt)
 		t.colors.pants = hex(p.pants)
+		t.look.skirt = nil
 		if t.look.top == "jacket" or t.look.top == "hoodie" then
 			t.look.coat = hex(p.shirt)
 		end

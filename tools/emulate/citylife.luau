@@ -31,7 +31,13 @@ _G.serverTimeNow = (function()
 	return clock
 end)
 
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	-- (Only whether it's in front is asked.)
+	local at = cam.CFrame:PointToObjectSpace(p)
+	return Vector3.new(0, 0, -at.Z), at.Z < 0
+end)
 local emu = Emu.load(place)
+require("./faces")(emu)
 local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
@@ -273,7 +279,7 @@ local function add(shape, cf, size, color, material, transparency)
 		return
 	end
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(hexOf(color), "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
+	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = (string.gsub(hexOf(color) or "#9a9a9a", "#", "")), material = material or "SmoothPlastic", transparency = transparency or 0 })
 end
 local function near(x, z, r)
 	return Vector3.new(x - eye.X, 0, z - eye.Z).Magnitude < (r or R)

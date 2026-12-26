@@ -33,6 +33,11 @@ local sim = require(Game:WaitForChild("scene_traffic_sim")) :: any
 local layout = require(Game:WaitForChild("scene_traffic_layout")) :: any
 local grid = require(Game:WaitForChild("scene_grid")) :: any
 local walk = require(Game:WaitForChild("walkGraph")) :: any
+local AvatarMeshes = require(script.Parent:WaitForChild("AvatarMeshes")) :: any
+local AvatarShapes = require(Shared:WaitForChild("AvatarShapes")) :: any
+local Faces = require(Shared:WaitForChild("AvatarFaces")) :: any
+-- (Uploaded pictures are decals: Pictures swaps in the image inside once the server finds it.)
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Thought = require(script.Parent:WaitForChild("Thought"))
 local ClockShift = require(script.Parent.ClockShift)
 
@@ -350,8 +355,11 @@ local BEANIES = { "#d32f2f", "#1976d2", "#388e3c", "#fbc02d", "#7b1fa2" }
 local JACKETS = { "#455a64", "#6d4c41", "#1a237e", "#2e7d32", "#c62828", "#37474f", "#f9a825" }
 local SHOES = { "#2b2b2b", "#fafafa", "#5d4037", "#c62828", "#1565c0", "#2b2b2b" }
 local HATS = { "#d32f2f", "#1976d2", "#212121", "#fbc02d", "#2e7d32", "#fafafa" }
-local TOPS = { "tee", "tee", "stripe", "jacket", "hoodie", "polo" }
-local HAIRDOS = { "short", "short", "long", "ponytail", "bun", "cap", "curly", "buzz" }
+local TOPS = { "tee", "tee", "stripe", "jacket", "hoodie", "polo", "jacket", "hoodie" }
+local HAIRDOS = { "short", "spiky", "short", "curly", "cap", "buzz", "short", "spiky" }
+local HER_HAIRDOS = { "long", "ponytail", "braids", "bun", "long", "curly", "cap", "ponytail" }
+-- Now and then the bright yellow of a brand-new Roblox avatar, in its blue top and green trousers.
+local CLASSIC = { skin = "#f5cd30", shirt = "#1e6fd0", pants = "#5aa83c" }
 local DOG_SIZES = { 0.94, 0.97, 1, 1.03, 1.06 } -- (within its breed: client/Dogs has the breeds)
 local LEASHES = { "#d32f2f", "#1565c0", "#2e7d32", "#00897b", "#f9a825", "#6a1b9a" }
 local NAMES = { "Alex", "Sam", "Jordan", "Riley", "Casey", "Morgan", "Taylor", "Jamie", "Quinn", "Avery", "Rowan", "Skyler", "Drew", "Kai", "Robin", "Charlie", "Frankie", "Jesse", "Remy", "Sage" }
@@ -407,7 +415,8 @@ end
 type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
 type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
-type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, still: boolean?, last: { CFrame }? }
+-- (sx ... front: the body style's joints, see Frame; own: how many of its bits figure() made.)
+type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, lap: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
 export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame } }
@@ -437,7 +446,7 @@ type Person = {
 	dest: Dest?,
 	outings: number,
 	colors: { shirt: string, pants: string, skin: string, hair: string },
-	look: { top: string, hair: string, shorts: boolean, coat: string, trim: string, shoes: string, hat: string },
+	look: { top: string, hair: string, shorts: boolean, coat: string, trim: string, shoes: string, hat: string, body: string, woman: boolean, skirt: string?, plain: boolean?, keep: boolean? },
 	queue: string?, -- the club whose line they're standing in
 	fig: Figure?,
 	-- How big the figure is drawn, 1 for a grown-up (CampusLife's schoolkids are smaller).
@@ -453,6 +462,14 @@ end
 
 local function person(id: string, home: string, pos: Pt): Person
 	local h = hash(id)
+	-- (A second roll for the body, so it isn't tied to the rolls below.)
+	local h2 = bit32.bxor(h, bit32.rshift(h, 13)) * 1103515 % 4294967296
+	h2 = bit32.bxor(h2, bit32.rshift(h2, 16))
+	local human = h2 % 2 == 0
+	local woman = (h2 // 2) % 2 == 0
+	local classic = not human and (h2 // 4) % 12 == 0
+	local beanie = WINTER and (h2 // 64) % 3 == 0
+	local skirt = if woman and (h2 // 256) % 5 < 2 then (if (h2 // 2048) % 2 == 0 then "dress" else "skirt") else nil
 	local kind = if h % 6 == 0 then "jogger" elseif h % 6 == 1 then "dog" else "walker"
 	return {
 		id = id,
@@ -480,19 +497,22 @@ local function person(id: string, home: string, pos: Pt): Person
 		dest = nil,
 		outings = 0,
 		colors = {
-			shirt = SHIRTS[h % #SHIRTS + 1],
-			pants = PANTS[(h // 8) % #PANTS + 1],
-			skin = SKIN[(h // 64) % #SKIN + 1],
-			hair = (if WINTER then BEANIES else HAIR)[(h // 512) % 5 + 1],
+			shirt = if classic then CLASSIC.shirt else SHIRTS[h % #SHIRTS + 1],
+			pants = if classic then CLASSIC.pants else PANTS[(h // 8) % #PANTS + 1],
+			skin = if classic then CLASSIC.skin else SKIN[(h // 64) % #SKIN + 1],
+			hair = (if beanie then BEANIES else HAIR)[(h // 512) % 5 + 1],
 		},
 		look = {
 			top = if kind == "jogger" then "tee" else TOPS[(h // 4096) % #TOPS + 1],
-			hair = if WINTER then "beanie" else HAIRDOS[(h // 32768) % #HAIRDOS + 1],
+			hair = if beanie then "beanie" else (if woman then HER_HAIRDOS else HAIRDOS)[(h // 32768) % #HAIRDOS + 1],
 			shorts = not WINTER and (kind == "jogger" or (h // 262144) % 4 == 0),
 			coat = JACKETS[(h // 1048576) % #JACKETS + 1],
 			trim = if (h // 4194304) % 2 == 0 then "#fafafa" else "#212121",
 			shoes = if kind == "jogger" then "#fafafa" else SHOES[(h // 16777216) % #SHOES + 1],
 			hat = HATS[(h // 67108864) % #HATS + 1],
+			body = if human then "human" else "blocky",
+			woman = woman,
+			skirt = if kind == "jogger" or classic then nil else skirt,
 		},
 		queue = nil,
 		fig = nil,
@@ -999,20 +1019,32 @@ local function updatePerson(g: any, places: Places, p: Person, dt: number, night
 	walkDog(p, dt)
 end
 
--- A figure (peopleGeo.ts at Townspeople's scale, with more to see up close): legs that bend at the
--- knee, shoes, a rounded torso in the person's top (tee, striped, polo, jacket or hoodie) over
--- trousers or shorts, arms that swing with sleeves and hands, and a head with eyes, brows, nose,
--- smile and ears under one of several hairdos or hats. A walked dog and its leash are
--- client/Dogs'.
+-- A figure looks like a Roblox player, in one of two body styles mixed through every crowd:
+--   blocky  the classic avatar: square legs and arms, a flat chest, the rounded head with a face
+--           picture on it (shared/AvatarFaces)
+--   human   the newer avatar's proportions: long tapered legs, a shaped waist and shoulders, hands,
+--           a smaller head with its own eyes, brows and mouth
+-- Both wear modelled hair or a hat (client/AvatarMeshes) and a tee (some with a print or stripes), a
+-- polo, an open jacket, a hoodie, or a dress or skirt. A walked dog and its
+-- leash are client/Dogs'.
 --
 -- Each part rides a bone (hips, torso, head, a thigh, a shin or an arm) at a fixed offset, so
--- draw() works out nine bones and places every part from them. Parts marked `near` (the face's
--- small features, collars and trims) only follow people close to the camera; far off they're
--- parked out of sight, which keeps a phone's busy town to about 20 moving parts a person.
+-- draw() works out nine bones and places every part from them. Parts marked `near` (a face's
+-- features, collars, stripes, soles) only follow people close to the camera; far off they're
+-- parked out of sight, which keeps a phone's busy town to about 16 moving parts a person.
 local function ellipsoid(parent: Instance, size: Vector3, color: string): Part
 	local p = part(parent, Enum.PartType.Block, size, CFrame.new(), color)
 	local m = Instance.new("SpecialMesh")
 	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	return p
+end
+
+-- The classic rounded Roblox head shape, filling a cube of a part (hair caps use it too).
+local function headShape(parent: Instance, size: Vector3, color: string): Part
+	local p = part(parent, Enum.PartType.Block, size, CFrame.new(), color)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Head
 	m.Parent = p
 	return p
 end
@@ -1028,127 +1060,308 @@ local function shade(hex: string, k: number): string
 	return out
 end
 
+-- How light a hex colour is, 0 to 1.
+local function lightness(hex: string): number
+	local c = Color3.fromHex(hex)
+	return 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+end
+
 local HIPS, TORSO, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local THIGH, SHIN = 0.115, 0.1 -- leg lengths, hip to knee to ankle (LEG less the shoe)
-local SHOULDER = Vector3.new(0.105, 0.255, 0) -- from the hips, on the torso
+local SKIRT = 10 -- (only on a figure wearing one)
+local LAP = Vector3.new(0.92, 0.72, 0.62) -- a skirt's size sitting down, to standing
+local THIGH, SHIN = 0.115, 0.1 -- the blocky leg, hip to knee to ankle (LEG less the shoe)
+-- The blocky body (figure units): legs LIMB square, arms ARM square, the chest CHEST_W wide and
+-- CHEST_D deep up to NECK_Y; the head HEAD_D across, its middle at the head joint.
+local LIMB, ARM, CHEST_W, CHEST_D, NECK_Y, HEAD_D = 0.1, 0.085, 0.2, 0.13, 0.28, 0.155
+local HAND = 0.205 -- shoulder to the middle of the hand, either style
 -- Where a seated person's hips go: the web seats its figures at 0.26 of its (1/FIT bigger) scale,
 -- which is where the bench's seat is.
 local SIT_HIP = 0.26 / FIT
+-- Each style's joints: the shoulders' and hips' spread, how high the shoulders and head sit on the
+-- torso, leg lengths, and how far the chest's front is from its middle.
+type Frame = { sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number }
+local BLOCKY: Frame = { sx = (CHEST_W + ARM) / 2, sy = 0.255, hx = LIMB / 2, neck = 0.36, thigh = THIGH, shin = SHIN, ankle = LEG - THIGH - SHIN, front = CHEST_D / 2 }
+local HUMAN: Frame = { sx = 0.097, sy = 0.225, hx = 0.038, neck = 0.27, thigh = AvatarShapes.THIGH, shin = AvatarShapes.SHIN, ankle = AvatarShapes.ANKLE, front = 0.052 }
+-- A Roblox part's front is its -z; a figure faces +z, so its head and chest turn round to wear a
+-- picture on their front.
+local BACK = CFrame.Angles(0, math.pi, 0)
+local FACE_KEYS = { "smile", "smile", "grin", "chill", "wink", "joy", "freckle", "cool", "shy" }
+local TEE_KEYS = { "star", "bolt", "heart", "car" }
+local HUMAN_FACES = { "hFaceSmile", "hFaceHappy", "hFaceCalm", "hFaceSmirk", "hFaceSmile" }
+local HAIR_MESH: { [string]: string } = { short = "HairShort", long = "HairLong", curly = "HairCurly", ponytail = "HairPony", braids = "HairBraids", bun = "HairBun", spiky = "HairSpiky", buzz = "HairBuzz" }
+
+type Dresser = {
+	k: number,
+	model: Model,
+	add: (x: BasePart, bone: number, off: CFrame, near: boolean?) -> (),
+	at: (x: number, y: number, z: number) -> CFrame,
+	mesh: (name: string, bone: number, color: string, near: boolean?, drop: number?) -> (), -- (drop: how far under the bone its own joint is)
+}
+
+-- The motorcyclist's helmet (client/WorldLife): a shell in the bike's colour, a dark visor across
+-- the face and a chin bar, round a head whose middle is `up` over the head joint.
+local function helmet(d: Dresser, color: string, up: number)
+	local K = d.k
+	d.add(ellipsoid(d.model, Vector3.new(0.2, 0.19, 0.205) * K, color), HEAD, d.at(0, up + 0.02, -0.006))
+	d.add(ellipsoid(d.model, Vector3.new(0.16, 0.07, 0.04) * K, "#1f2a30"), HEAD, d.at(0, up + 0.004, 0.081))
+	d.add(ellipsoid(d.model, Vector3.new(0.12, 0.04, 0.05) * K, shade(color, 0.25)), HEAD, d.at(0, up - 0.06, 0.07), true)
+end
+
+-- Hair or a hat; `style` is the meshes' first letter (h or b). A hat has cropped hair under it.
+local function hairOf(d: Dresser, p: Person, style: string, hair: string)
+	local look = p.look
+	if look.hair == "beanie" then
+		d.mesh(`{style}Beanie`, HEAD, p.colors.hair)
+		d.mesh(`{style}HairBuzz`, HEAD, hair, true)
+	elseif look.hair == "cap" then
+		d.mesh(`{style}Cap`, HEAD, look.hat)
+		d.mesh(`{style}HairBuzz`, HEAD, hair, true)
+	else
+		d.mesh(style .. (HAIR_MESH[look.hair] or "HairShort"), HEAD, hair)
+	end
+end
+
+local function humanBody(d: Dresser, p: Person, hair: string)
+	local c, look = p.colors, p.look
+	local f = if look.woman then "F" else ""
+	local top = look.top
+	local covered = top == "jacket" or top == "hoodie"
+	local sleeve = if covered then look.coat else c.shirt
+	local bare = look.shorts or look.skirt ~= nil
+	local legs = if look.skirt ~= nil and WINTER then "#23262b" else c.skin -- (tights under a winter skirt)
+	d.mesh(`hChest{f}`, TORSO, if top == "hoodie" then look.coat else c.shirt)
+	d.mesh(`hHips{f}`, TORSO, if look.skirt == "dress" then sleeve else c.pants)
+	if look.skirt then
+		d.mesh("hSkirt", SKIRT, if look.skirt == "dress" then sleeve else c.pants)
+	end
+	if top == "jacket" then
+		d.mesh(`hJacket{f}`, TORSO, look.coat)
+	elseif top == "hoodie" then
+		d.mesh("hHood", TORSO, shade(look.coat, 0.12))
+		d.mesh("hPocket", TORSO, shade(look.coat, 0.12), true)
+	elseif top == "stripe" then
+		d.mesh(`hStripes{f}`, TORSO, look.trim, true)
+	elseif top == "polo" then
+		d.mesh("hCollar", TORSO, shade(c.shirt, 0.2), true)
+	end
+	for _, bone in { ARM_L, ARM_R } do
+		d.mesh("hArm", bone, if covered then sleeve else c.skin)
+		if not covered then
+			d.mesh("hSleeve", bone, sleeve)
+		end
+		d.mesh("hHand", bone, c.skin)
+	end
+	for _, bone in { THIGH_L, THIGH_R } do
+		d.mesh("hThigh", bone, if look.skirt then legs else c.pants)
+	end
+	for _, bone in { SHIN_L, SHIN_R } do
+		d.mesh("hShin", bone, if bare then legs else c.pants)
+		d.mesh("hShoe", bone, look.shoes, false, HUMAN.shin)
+		d.mesh("hSole", bone, if lightness(look.shoes) > 0.8 then "#c9ccd1" else "#f2f2f2", true, HUMAN.shin)
+	end
+	d.mesh("hHead", HEAD, c.skin)
+	if look.hair == "helmet" then
+		helmet(d, look.hat, 0.066)
+		return
+	end
+	d.mesh("hEyes", HEAD, "#ffffff", true)
+	d.mesh(HUMAN_FACES[(hash(p.id) // 3) % #HUMAN_FACES + 1], HEAD, "#1c1412", true)
+	hairOf(d, p, "h", hair)
+end
+
+-- meshes: whether the hair and clothes have arrived (plainer ones made of parts stand in till then).
+local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
+	local K, m = d.k, d.model
+	local c, look = p.colors, p.look
+	local h = hash(p.id)
+	local at = d.at
+	local function box(bone: number, size: Vector3, off: CFrame, color: string, near: boolean?): Part
+		local x = part(m, nil, size * K, CFrame.new(), color)
+		d.add(x, bone, off, near)
+		return x
+	end
+	local top = look.top
+	local covered = top == "jacket" or top == "hoodie"
+	local body = if covered then look.coat else c.shirt
+	local legs = if look.skirt ~= nil and WINTER then "#23262b" else c.skin
+	-- The head first (headOf finds it): rounded, a face picture on its front.
+	local head = headShape(m, Vector3.one * HEAD_D * K, c.skin)
+	head.Name = "Head"
+	d.add(head, HEAD, BACK)
+	local key = FACE_KEYS[(h // 3) % #FACE_KEYS + 1]
+	local face = Faces.faces[key] or 0
+	if look.hair == "helmet" then
+		face = -1
+	elseif face ~= 0 then
+		local x = Instance.new("Decal")
+		x.Name = key
+		x.Face = Enum.NormalId.Front
+		Pictures.set(x, "Texture", face)
+		x.Parent = head
+	else
+		-- (Until the pictures are uploaded: two dark eyes and a smile.)
+		for _, s in { -1, 1 } do
+			d.add(ellipsoid(m, Vector3.new(0.022, 0.034, 0.012) * K, "#0d0b0a"), HEAD, at(s * 0.026, 0.014, HEAD_D / 2 - 0.002))
+		end
+		box(HEAD, Vector3.new(0.05, 0.008, 0.01), at(0, -0.03, HEAD_D / 2 - 0.004), "#0d0b0a", true)
+	end
+	-- Legs (bare under shorts or a skirt), a shoe a little longer than the leg is deep and its sole.
+	for _, bone in { THIGH_L, THIGH_R } do
+		box(bone, Vector3.new(LIMB * 0.99, THIGH + 0.02, LIMB), at(0, -THIGH / 2 + 0.01, 0), if look.skirt then legs else c.pants)
+	end
+	for _, bone in { SHIN_L, SHIN_R } do
+		box(bone, Vector3.new(LIMB * 0.97, SHIN + 0.004, LIMB * 0.97), at(0, -SHIN / 2, 0), if look.shorts or look.skirt then legs else c.pants)
+		box(bone, Vector3.new(LIMB * 0.99, 0.034, LIMB * 1.28), at(0, -SHIN - 0.002, 0.013), look.shoes)
+		box(bone, Vector3.new(LIMB, 0.01, LIMB * 1.32), at(0, -SHIN - 0.02, 0.014), if lightness(look.shoes) > 0.8 then "#c9ccd1" else "#f2f2f2", true)
+	end
+	-- Seat, belt and chest (its front wears a tee's print).
+	box(TORSO, Vector3.new(CHEST_W, 0.075, CHEST_D * 0.96), at(0, 0.025, 0), if look.skirt == "dress" then body else c.pants)
+	if not look.skirt then
+		box(TORSO, Vector3.new(CHEST_W + 0.004, 0.016, CHEST_D + 0.004), at(0, 0.066, 0), "#3a3a3a")
+	end
+	local chestH = NECK_Y - 0.06
+	local chest = box(TORSO, Vector3.new(CHEST_W, chestH, CHEST_D), at(0, NECK_Y - chestH / 2, 0) * BACK, if top == "jacket" and meshes then c.shirt else body)
+	for _, bone in { ARM_L, ARM_R } do
+		box(bone, Vector3.new(ARM, 0.125, ARM), at(0, -0.0375, 0), body)
+		box(bone, Vector3.new(ARM * 0.97, 0.077, ARM * 0.97), at(0, -0.1385, 0), if covered then body else c.skin)
+		box(bone, Vector3.new(ARM * 0.95, 0.052, ARM * 0.95), at(0, -0.203, 0), c.skin)
+	end
+	if top == "stripe" then
+		for _, y in { 0.13, 0.195 } do
+			box(TORSO, Vector3.new(CHEST_W + 0.003, 0.028, CHEST_D + 0.003), at(0, y, 0), look.trim, true)
+		end
+	elseif top == "polo" then
+		box(TORSO, Vector3.new(0.11, 0.02, CHEST_D + 0.006), at(0, NECK_Y - 0.005, 0), shade(c.shirt, 0.2), true)
+	elseif top == "tee" and not look.plain and h % 2 == 0 then
+		-- A print: white on a dark tee, a deeper shade on a light one.
+		local id = Faces.tees[TEE_KEYS[(h // 11) % #TEE_KEYS + 1]] or 0
+		if id ~= 0 then
+			local x = Instance.new("Decal")
+			x.Face = Enum.NormalId.Front
+			Pictures.set(x, "Texture", id)
+			x.Color3 = Color3.fromHex(if lightness(c.shirt) < 0.55 then "#ffffff" else shade(c.shirt, 0.55))
+			x.Parent = chest
+		end
+	end
+	if look.hair == "helmet" then
+		helmet(d, look.hat, 0)
+	end
+	if meshes then
+		if top == "jacket" then
+			d.mesh("bJacket", TORSO, look.coat)
+		elseif top == "hoodie" then
+			d.mesh("bHood", TORSO, shade(look.coat, 0.12))
+			d.mesh("bPocket", TORSO, shade(look.coat, 0.12), true)
+		end
+		if look.skirt then
+			d.mesh("bSkirt", SKIRT, if look.skirt == "dress" then body else c.pants)
+		end
+		if look.hair ~= "helmet" then
+			hairOf(d, p, "b", hair)
+		end
+	elseif look.hair ~= "helmet" then
+		local color = if look.hair == "cap" then look.hat elseif look.hair == "beanie" then c.hair else hair
+		d.add(headShape(m, Vector3.new(HEAD_D + 0.014, 0.075, HEAD_D + 0.014) * K, color), HEAD, at(0, 0.062, -0.008) * CFrame.Angles(-0.26, 0, 0))
+	end
+end
+
+-- Builds a figure's body into `fig` (its parts in fig.model): the style it asks for, or the blocky
+-- one while the human style's meshes are still on their way.
+local function buildBody(fig: any, p: Person)
+	local K, m = fig.k, fig.model
+	local bits: { Bit } = {}
+	local ready = AvatarMeshes.ready()
+	local d: any = { k = K, model = m }
+	function d.add(x: BasePart, bone: number, off: CFrame, near: boolean?)
+		x.CastShadow = false
+		table.insert(bits, { part = x, bone = bone, off = off, near = near == true })
+	end
+	function d.at(x: number, y: number, z: number): CFrame
+		return CFrame.new(x * K, y * K, z * K)
+	end
+	function d.mesh(name: string, bone: number, color: string, near: boolean?, drop: number?)
+		local x, off = AvatarMeshes.make(name, K)
+		if x then
+			x.Color = Color3.fromHex(color)
+			x.Parent = m
+			d.add(x, bone, if drop then CFrame.new(0, -drop * K, 0) * off else off, near)
+		end
+	end
+	-- (Hair isn't the colour of a winter hat someone took off.)
+	local hair = p.colors.hair
+	if p.look.hair == "beanie" or (WINTER and table.find(BEANIES, hair)) then
+		hair = HAIR[(hash(p.id) // 512) % #HAIR + 1]
+	end
+	local human = p.look.body == "human" and ready
+	if human then
+		humanBody(d, p, hair)
+	else
+		blockyBody(d, p, hair, ready)
+	end
+	local frame = if human then HUMAN else BLOCKY
+	for key, v in frame :: any do
+		fig[key] = v
+	end
+	fig.human = human
+	fig.skirt = p.look.skirt ~= nil and ready
+	fig.lap = false
+	fig.bits = bits
+	fig.own = #bits
+	fig.last = nil
+	return ready
+end
+
+-- Figures built before the meshes came: rebuilt in their real hair, clothes and body once they do.
+-- One that its owner has added pieces to, or that has gone limp, stays as it is.
+local pose: (fig: any, base: CFrame, p: any, eye: Vector3?, list: { BasePart }, cfs: { CFrame }) -> { CFrame }
+local waiting: { { fig: any, p: Person } } = {}
+local function whenReady(fig: any, p: Person)
+	table.insert(waiting, { fig = fig, p = p })
+	if #waiting > 1 then
+		return
+	end
+	task.spawn(function()
+		while not AvatarMeshes.ready() do
+			task.wait(1)
+		end
+		local list = waiting
+		waiting = {}
+		for i, w in list do
+			local f = w.fig
+			local first = f.bits[1]
+			if f.model.Parent and #f.bits == f.own and first and first.part.Anchored then
+				local old = f.bits
+				buildBody(f, w.p)
+				for _, b in f.bits do
+					b.part.CFrame = CFrame.new(0, -10000, 0)
+				end
+				-- (Someone posed once and left standing gets no other chance to be placed.)
+				if f.shown and f.at then
+					local parts, cfs = {}, {}
+					pose(f, f.at, f.how, nil, parts, cfs)
+					for j, x in parts do
+						x.CFrame = cfs[j]
+					end
+				end
+				for _, b in old do
+					b.part:Destroy()
+				end
+			end
+			if i % 8 == 0 then
+				task.wait()
+			end
+		end
+	end)
+end
 
 local function figure(p: Person, parent: Instance, scale: number?): Figure
 	local K = K * (scale or p.size or 1) -- studs per figure unit, for this figure (a bouncer's bigger)
 	local m = Instance.new("Model")
 	m.Name = p.id
-	local c, look = p.colors, p.look
-	local bits: { Bit } = {}
-	local function add(x: BasePart, bone: number, off: CFrame, near: boolean?)
-		x.CastShadow = false
-		table.insert(bits, { part = x, bone = bone, off = off, near = near == true })
-	end
-	local function ball(bone: number, d: number, at: Vector3, color: string, near: boolean?)
-		add(part(m, Enum.PartType.Ball, Vector3.one * d * K, CFrame.new(), color), bone, CFrame.new(at * K), near)
-	end
-	local function egg(bone: number, size: Vector3, off: CFrame, color: string, near: boolean?)
-		add(ellipsoid(m, size * K, color), bone, off, near)
-	end
-	local function ring(bone: number, d: number, h: number, y: number, color: string, near: boolean?)
-		add(part(m, Enum.PartType.Cylinder, Vector3.new(h, d, d) * K, CFrame.new(), color), bone, CFrame.new(0, y * K, 0) * UP, near)
-	end
-	local function at(x: number, y: number, z: number): CFrame
-		return CFrame.new(x * K, y * K, z * K)
-	end
-	local top = look.top
-	local covered = top == "jacket" or top == "hoodie"
-	local body = if covered then look.coat else c.shirt
-	-- Legs: trouser thighs, shins in trousers or bare under shorts, and shoes, toe forward.
-	for _, bone in { THIGH_L, THIGH_R } do
-		egg(bone, Vector3.new(0.072, THIGH + 0.05, 0.078), at(0, -THIGH / 2, 0), c.pants)
-	end
-	for _, bone in { SHIN_L, SHIN_R } do
-		egg(bone, Vector3.new(0.06, SHIN + 0.04, 0.066), at(0, -SHIN / 2, 0), if look.shorts then c.skin else c.pants)
-	end
-	for _, bone in { SHIN_L, SHIN_R } do
-		egg(bone, Vector3.new(0.072, 0.05, 0.12), at(0, -SHIN - 0.008, 0.02), look.shoes)
-	end
-	-- Torso: a capsule (seat in the trousers, middle and shoulders in the top) and a belt.
-	ball(TORSO, 0.17, Vector3.new(0, 0.07, 0), c.pants)
-	ring(TORSO, 0.17, 0.16, 0.15, body)
-	ball(TORSO, 0.17, Vector3.new(0, 0.23, 0), body)
-	ring(TORSO, 0.176, 0.024, 0.07, "#3a3a3a")
-	-- Arms: a sleeve (short over a bare forearm, or long), and the hand.
-	for _, bone in { ARM_L, ARM_R } do
-		if covered then
-			egg(bone, Vector3.new(0.062, 0.2, 0.062), at(0, -0.09, 0), body)
-		else
-			egg(bone, Vector3.new(0.066, 0.11, 0.066), at(0, -0.045, 0), body)
-			egg(bone, Vector3.new(0.046, 0.13, 0.046), at(0, -0.125, 0), c.skin)
-		end
-		ball(bone, 0.054, Vector3.new(0, -0.205, 0.004), c.skin)
-	end
-	-- What sets each top apart, close up.
-	if top == "stripe" then
-		ring(TORSO, 0.174, 0.034, 0.19, look.trim, true)
-		ring(TORSO, 0.174, 0.034, 0.12, look.trim, true)
-	elseif top == "polo" then
-		ring(TORSO, 0.1, 0.03, 0.305, shade(c.shirt, 0.15), true)
-		egg(TORSO, Vector3.new(0.03, 0.06, 0.012), at(0, 0.27, 0.078) * CFrame.Angles(-0.5, 0, 0), shade(c.shirt, 0.25), true)
-	elseif top == "jacket" then
-		-- Open down the front over the shirt, with a zip each side.
-		add(part(m, nil, Vector3.new(0.05, 0.15, 0.012) * K, CFrame.new(), c.shirt), TORSO, at(0, 0.19, 0.081), true)
-		ring(TORSO, 0.105, 0.035, 0.31, shade(look.coat, 0.2), true)
-	elseif top == "hoodie" then
-		egg(TORSO, Vector3.new(0.15, 0.09, 0.09), at(0, 0.3, -0.06), shade(look.coat, 0.12), true)
-		add(part(m, nil, Vector3.new(0.1, 0.05, 0.012) * K, CFrame.new(), shade(look.coat, 0.12)), TORSO, at(0, 0.11, 0.083), true)
-	else
-		ring(TORSO, 0.1, 0.025, 0.305, shade(c.shirt, 0.12), true)
-	end
-	-- Head and face: eyes (always: they read from afar), then brows, nose, smile, ears and neck.
-	ball(HEAD, 0.16, Vector3.zero, c.skin)
-	for _, s in { -1, 1 } do
-		egg(HEAD, Vector3.new(0.022, 0.03, 0.016), at(s * 0.029, 0.012, 0.072), "#1a1a1a")
-	end
-	local brow = if look.hair == "beanie" then "#3e2723" else c.hair
-	for _, s in { -1, 1 } do
-		add(part(m, nil, Vector3.new(0.034, 0.009, 0.012) * K, CFrame.new(), brow), HEAD, at(s * 0.03, 0.036, 0.071) * CFrame.Angles(-0.45, 0, s * -0.12), true)
-	end
-	ball(HEAD, 0.028, Vector3.new(0, -0.006, 0.08), shade(c.skin, 0.06), true)
-	add(part(m, nil, Vector3.new(0.034, 0.008, 0.01) * K, CFrame.new(), "#8a4a4a"), HEAD, at(0, -0.033, 0.072) * CFrame.Angles(0.45, 0, 0), true)
-	for _, s in { -1, 1 } do
-		egg(HEAD, Vector3.new(0.022, 0.042, 0.032), at(s * 0.079, 0, -0.004), c.skin, true)
-	end
-	ring(TORSO, 0.066, 0.06, 0.29, c.skin, true)
-	-- Hair, or a hat over it.
-	local hd = look.hair
-	if hd == "cap" then
-		egg(HEAD, Vector3.new(0.172, 0.1, 0.172), at(0, 0.052, -0.016), look.hat)
-		add(part(m, nil, Vector3.new(0.12, 0.012, 0.075) * K, CFrame.new(), shade(look.hat, 0.15)), HEAD, at(0, 0.05, 0.088) * CFrame.Angles(-0.12, 0, 0))
-		egg(HEAD, Vector3.new(0.15, 0.08, 0.12), at(0, -0.01, -0.03), c.hair, true)
-	elseif hd == "beanie" then
-		egg(HEAD, Vector3.new(0.18, 0.12, 0.18), at(0, 0.062, -0.012), c.hair)
-		ball(HEAD, 0.05, Vector3.new(0, 0.125, -0.012), "#fafafa")
-		ring(TORSO, 0.11, 0.04, 0.3, shade(c.hair, -0.25), true) -- a scarf
-	elseif hd == "curly" then
-		ball(HEAD, 0.2, Vector3.new(0, 0.058, -0.034), c.hair)
-	elseif hd == "helmet" then
-		-- A motorcyclist's (client/WorldLife): a shell in the bike's colour over the head, a
-		-- dark visor across the face and a chin bar.
-		egg(HEAD, Vector3.new(0.2, 0.19, 0.205), at(0, 0.025, -0.006), look.hat)
-		egg(HEAD, Vector3.new(0.16, 0.07, 0.04), at(0, 0.006, 0.081), "#1f2a30")
-		egg(HEAD, Vector3.new(0.12, 0.04, 0.05), at(0, -0.06, 0.07), shade(look.hat, 0.25), true)
-	elseif hd == "buzz" then
-		egg(HEAD, Vector3.new(0.166, 0.1, 0.166), at(0, 0.045, -0.012), c.hair)
-	else
-		egg(HEAD, Vector3.new(0.174, 0.1, 0.172), at(0, 0.05, -0.02), c.hair)
-		if hd == "long" then
-			egg(HEAD, Vector3.new(0.17, 0.2, 0.09), at(0, -0.045, -0.048), c.hair)
-		elseif hd == "ponytail" then
-			egg(HEAD, Vector3.new(0.052, 0.13, 0.052), at(0, -0.02, -0.1) * CFrame.Angles(-0.35, 0, 0), c.hair)
-		elseif hd == "bun" then
-			ball(HEAD, 0.075, Vector3.new(0, 0.095, -0.04), c.hair)
-		end
-	end
-	if p.type == "jogger" then
-		ring(HEAD, 0.168, 0.022, 0.042, look.hat, true) -- a sweatband
+	local c = p.colors
+	local fig: any = { model = m, k = K, shown = true, near = true }
+	if not buildBody(fig, p) and not p.look.keep then
+		whenReady(fig, p)
 	end
 	-- The dog and its leash (client/Dogs), drawn from the first time draw() places them.
 	local dog: Dogs.Dog? = nil
@@ -1157,28 +1370,64 @@ local function figure(p: Person, parent: Instance, scale: number?): Figure
 		dog = Dogs.new(m, breed, coat, LEASHES[(#p.name * 3 + #p.dogName) % #LEASHES + 1], p.dogSize, p.dogKind % 97)
 	end
 	m.Parent = parent
-	return { model = m, bits = bits, dog = dog, shown = true, near = true, k = K }
+	fig.dog = dog
+	return fig
 end
 
 local HIDDEN = CFrame.new(0, -10000, 0)
 -- How close (studs) the camera must be for a figure's small features to follow it.
 local NEAR = 90
 
+-- How far below the hips the lower foot reaches, legs bent as they are (figure units).
+local function footDrop(f: any, legs: { { number } }): number
+	local far = 0
+	for _, l in legs do
+		far = math.max(far, f.thigh * math.cos(l[1]) + f.shin * math.cos(l[1] + l[2]))
+	end
+	return far + f.ankle
+end
+
 -- Places a figure's parts as `p` (a Pose) has it standing at `base` (its feet, facing +z), into the
 -- lists BulkMoveTo takes, and returns its bones. Small parts only follow it within NEAR studs of
 -- `eye` (the camera), if given. Also used for the club's dancers and bouncer (client/ClubLife).
-local function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePart }, cfs: { CFrame }): { CFrame }
+function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePart }, cfs: { CFrame }): { CFrame }
 	local K = fig.k
 	local near = eye == nil or (eye - base.Position).Magnitude < NEAR
-	local hips = base * CFrame.new(0, p.hip * K, 0)
+	-- (Poses are given for the blocky body's legs: longer ones stand the hips higher, bent as they
+	-- are, so the feet stay where they were. Sitting, the hips stay on the seat.)
+	local hip = p.hip
+	local legs = p.legs
+	local sitting = math.cos(legs[1][1]) <= 0.25
+	if not sitting and (fig.human or fig.skirt) then
+		-- Longer legs swing less for the same step, and steps are short in a skirt.
+		local k = if fig.skirt then 0.5 else 0.85
+		legs = { { legs[1][1] * k, legs[1][2] * k }, { legs[2][1] * k, legs[2][2] * k } }
+		hip += footDrop(fig, legs) - footDrop(BLOCKY, p.legs)
+	end
+	fig.at, fig.how = base, p
+	local hips = base * CFrame.new(0, hip * K, 0)
 	local torso = hips * CFrame.Angles(p.lean, p.twist, 0)
-	local head = torso * CFrame.new(0, 0.36 * K, 0) * CFrame.Angles(p.nod, p.look, 0)
+	local head = torso * CFrame.new(0, fig.neck * K, 0) * CFrame.Angles(p.nod, p.look, 0)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
-		local thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(p.legs[i][1], 0, 0)
+		local thigh = hips * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(legs[i][1], 0, 0)
 		bones[3 + i] = thigh
-		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(p.legs[i][2], 0, 0)
-		bones[7 + i] = torso * CFrame.new(s * SHOULDER.X * K, SHOULDER.Y * K, 0) * p.arms[i]
+		bones[5 + i] = thigh * CFrame.new(0, -fig.thigh * K, 0) * CFrame.Angles(legs[i][2], 0, 0)
+		bones[7 + i] = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
+	end
+	if fig.skirt then
+		-- (Seated, it's drawn in and lies along the lap, short of the knees.)
+		bones[SKIRT] = if sitting then hips * CFrame.Angles(legs[1][1] * 0.97, 0, 0) * CFrame.new(0, -0.035 * K, 0) else torso
+		if fig.lap ~= sitting then
+			fig.lap = sitting
+			for _, b in fig.bits do
+				if b.bone == SKIRT then
+					local by = if sitting then LAP else Vector3.one / LAP
+					b.part.Size *= by
+					b.off = CFrame.new(b.off.Position * by) * b.off.Rotation
+				end
+			end
+		end
 	end
 	-- (A figure marked `still` by its owner, e.g. the Raceway's stand fans, only sends the pieces
 	-- whose bone moved since its last pose: a seated fan clapping moves its arms and head, not its
@@ -1223,6 +1472,11 @@ local function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { B
 		fig.last = bones
 	end
 	return bones
+end
+
+-- Where a figure's right palm is, from pose()'s bones (a dog walker's leash runs from it).
+local function leashHand(fig: Figure, bones: { CFrame }): Vector3
+	return (bones[ARM_R] * CFrame.new(0, -HAND * fig.k, 0.004 * fig.k)).Position
 end
 
 -- Hides a figure (and its dog), once.
@@ -1271,7 +1525,7 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 		if p.type == "dog" and s == 1 and not p.sit then
 			a = -0.4 + a * 0.3
 		end
-		arms[i] = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, s * 0.1)
+		arms[i] = CFrame.Angles(a, 0, 0) * CFrame.Angles(0, 0, s * (if p.look.skirt then 0.12 else 0.05))
 	end
 	local idle = if p.state == "linger" and not p.sit then math.sin(wag * 0.6 + #p.id) * 0.45 else 0
 	local bones = pose(fig, base, {
@@ -1286,7 +1540,7 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	local dog = fig.dog
 	if dog then
 		-- (Its leash runs from the walker's right hand.)
-		local hand = (bones[ARM_R] * CFrame.new(0, -0.205 * fig.k, 0.004 * fig.k)).Position
+		local hand = leashHand(fig, bones)
 		Dogs.pose(dog, CFrame.new(origin + Vector3.new(p.dogPos[1], 0, p.dogPos[2]) * S) * CFrame.Angles(0, p.dogHeading, 0), wag, eye, hand, list, cfs)
 	end
 end
@@ -1865,5 +2119,11 @@ TownLife.THIGH = THIGH
 TownLife.SHIN = SHIN
 -- Studs per model unit of a grown-up's figure (LotPeople steps their legs to match the ground).
 TownLife._K = K
+-- The blocky body's sizes (model units), for code that dresses one itself.
+TownLife.LIMB = LIMB
+TownLife.ARM = ARM
+TownLife.CHEST_W = CHEST_W
+TownLife.CHEST_D = CHEST_D
+TownLife.HEAD_D = HEAD_D
 
 return TownLife
