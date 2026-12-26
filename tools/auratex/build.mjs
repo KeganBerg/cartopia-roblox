@@ -11,7 +11,7 @@
 //
 //   node tools/auratex/build.mjs
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -534,6 +534,75 @@ const stormPuff = () => {
   })
 }
 
+// ── The floor under a car's picture (client/CarStand: the race menu's cars) ──────────────────
+// The ground a parked car stands on, seen as Thumb.pose sees the car (26 degrees of view, 11
+// degrees down, its nose 34 degrees to the left): its shadow, dark under the sills and soft all
+// round, and for a race a painted grid slot round it in a pool of light. The picture's window is the car's
+// footprint (from tyre to tyre) times STAND_W by STAND_H, so the game fits it under any car.
+const STAND_W = 2.4, STAND_H = 4
+const standView = (() => {
+  const yaw = (-34 * Math.PI) / 180, pitch = (11 * Math.PI) / 180, dist = 14.5, at = [0, 0.75, 0]
+  const dir = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
+  const f = dir.map((v) => -v)
+  const l = Math.hypot(f[2], f[0])
+  const right = [-f[2] / l, 0, f[0] / l]
+  const up = [right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], right[0] * f[1] - right[1] * f[0]]
+  const from = at.map((v, i) => v + dir[i] * dist)
+  const see = (x, z) => {
+    const v = [x - from[0], -from[1], z - from[2]]
+    const d = v[0] * f[0] + v[1] * f[1] + v[2] * f[2]
+    return [(v[0] * right[0] + v[1] * right[1] + v[2] * right[2]) / d, (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / d]
+  }
+  const c = [see(1, 1.8), see(-1, 1.8), see(1, -1.8), see(-1, -1.8)]
+  const xs = c.map((p) => p[0]), ys = c.map((p) => p[1])
+  const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+  const half = [((Math.max(...xs) - Math.min(...xs)) / 2) * STAND_W, ((Math.max(...ys) - Math.min(...ys)) / 2) * STAND_H]
+  // The spot on the ground at (x, y) of the picture (-1..1, y down), or null above the horizon.
+  return (x, y) => {
+    const px = mid[0] + x * half[0], py = mid[1] - y * half[1]
+    const d = [0, 1, 2].map((i) => f[i] + right[i] * px + up[i] * py)
+    if (d[1] > -0.002) return null
+    const t = -from[1] / d[1]
+    return [from[0] + d[0] * t, from[2] + d[2] * t]
+  }
+})()
+const standShade = (gx, gz) => {
+  // How far outside the car's outline (a rounded box).
+  const qx = Math.abs(gx) - 0.62, qz = Math.abs(gz) - 1.62
+  const out = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 0.34
+  return Math.min(1, 0.9 * (1 - smooth(-0.3, 0.3, out)) + 0.42 * (1 - smooth(-0.2, 1.15, out)))
+}
+// The picture never ends in an edge: it fades out round its rim.
+const standRim = (x, y) => (1 - smooth(0.72, 0.99, Math.abs(x))) * (1 - smooth(0.68, 0.99, Math.abs(y)))
+const carShade = () => dithered(512, (x, y) => {
+  const g = standView(x, y)
+  return [0.02, 0.027, 0.05, g ? standShade(...g) * standRim(x, y) * 0.8 : 0]
+})
+const gridSlot = (turn) => () => dithered(1024, (x0, y) => {
+  const x = x0 * turn
+  let c = 0, a = 0
+  for (let k = 0; k < 9; k++) {
+    const g = standView(x + (((k % 3) - 1) / 3) * (2 / 1024), y + ((Math.floor(k / 3) - 1) / 3) * (2 / 1024))
+    if (!g) continue
+    const [gx, gz] = g
+    const ax = Math.abs(gx)
+    const bar = ax < 1.46 && gz > 2.4 && gz < 2.58 ? 1 : 0
+    const side = ax > 1.31 && ax < 1.46 && gz <= 2.5 ? smooth(-2.4, 1.2, gz) : 0
+    const paint = Math.max(bar, side) * 0.85
+    const pool = 0.34 * (1 - smooth(0, 1, Math.hypot(x, y) / 0.96))
+    const white = paint + pool * (1 - paint)
+    const dark = standShade(gx, gz) * 0.85
+    // The shadow falls over the paint.
+    c += white * (1 - dark)
+    a += dark + white * (1 - dark)
+  }
+  c /= 9
+  a /= 9
+  const rim = standRim(x, y)
+  const v = a > 0 ? c / a : 1
+  return [v, v, v + (1 - v) * 0.04, a * rim]
+})
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -564,6 +633,12 @@ const TEXTURES = [
   { key: 'stormbank', make: stormBank },
   { key: 'stormglow', make: stormGlow },
   { key: 'stormpuff', make: stormPuff },
+  { key: 'carshade', make: carShade },
+  { key: 'gridslot', make: gridSlot(1) },
+  { key: 'gridslotr', make: gridSlot(-1) },
+  // The race places, photographed by places.mjs (client/RaceMenu's cards).
+  ...readdirSync(join(HERE, 'art')).filter((f) => /^place_\w+\.webp$/.test(f)).sort()
+    .map((f) => ({ key: f.slice(0, -5), make: () => sharp(join(HERE, 'art', f)).png({ compressionLevel: 9 }).toBuffer() })),
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))

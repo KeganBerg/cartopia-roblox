@@ -18,6 +18,7 @@ local raceCar = require(Game.raceCar) :: any
 local tuner = require(Game.tuner) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
 
@@ -284,7 +285,7 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = xTint, BorderSizePixel = 0, Parent = b }, { Ui.corner(4) })
 		local pic = Thumb.car(xc.id, UDim2.new(1, -8, 0, 50), { color = x.color }, nil, tuner.hostMods(x))
 		pic.Position = UDim2.fromOffset(4, 4)
-		pic.Parent = b
+		CarStand.put(pic, b, { aspect = 2 })
 		local face = Ui.new("Frame", { Position = UDim2.fromOffset(-4, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = b }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = x.icon, TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = face })
 		if done or not xReady then
@@ -304,7 +305,7 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 
 	-- You against the host (.tt-vs).
 	local vsTop = 2 * 96 + 8 + 16
-	local vs = Ui.new("Frame", { Name = "Versus", Position = UDim2.fromOffset(0, vsTop), Size = UDim2.new(1, 0, 1, -(vsTop + 4)), BackgroundColor3 = Ui.WHITE, Parent = right }, {
+	local vs = Ui.new("Frame", { Name = "Versus", Position = UDim2.fromOffset(0, vsTop), Size = UDim2.new(1, 0, 1, -(vsTop + 4)), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = right }, {
 		Ui.corner(18),
 		Ui.stroke(3, Ui.LINE),
 		Ui.new("UIGradient", { Color = ColorSequence.new(Ui.WHITE, Ui.SHEET:Lerp(tint, 0.26)), Rotation = 90 }),
@@ -319,20 +320,15 @@ function Tuner.draw(page: Frame, ctx: any, api: any)
 	local myPic = if car
 		then Thumb.car(car.model, UDim2.new(1, 0, 1, -30), Paint.jobOf(car), nil, car.mods, mePanels)
 		else Thumb.new("Cars", data.CARS[1].id, UDim2.new(1, 0, 1, -30), tint)
-	myPic.Parent = me
+	local pageW, pageH = api.measure(page)
+	local vsAspect = math.max(0.3, ((pageW * 0.535 - 6) / 2 - 40) / math.max(1, pageH - (vsTop + 4) - (prizeH + 16) - 30))
+	CarStand.put(myPic, me, { aspect = vsAspect })
 	piBar(me, mine, top, GREEN, 0)
 	local host = side(1, 1)
 	host.Name = "Host"
 	local hostPic = Thumb.car(hc.id, UDim2.new(1, 0, 1, -30), { color = t.color }, nil, tuner.hostMods(t))
-	hostPic.Parent = host
 	-- Facing the other way, as the web's mirrored host thumb.
-	local cam = hostPic:FindFirstChildOfClass("Camera")
-	local model = hostPic:FindFirstChildOfClass("Model")
-	if cam and model then
-		local cf = model:GetBoundingBox()
-		local off = cam.CFrame.Position - cf.Position
-		cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-off.X, off.Y, off.Z), cf.Position)
-	end
+	CarStand.put(hostPic, host, { aspect = vsAspect, left = true })
 	piBar(host, t.pi, top, tint:Lerp(Ui.WHITE, 0.2), 0)
 	Ui.text({ Text = "VS", TextSize = 34, Rotation = -8, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -prizeH / 2), Size = UDim2.fromOffset(60, 40), Stroke = 3, Parent = vs })
 	if easy then
@@ -370,7 +366,7 @@ function Tuner.extras(ctx: any, which: any, _started: any, again: (string, any) 
 				then Thumb.car(car.model, UDim2.fromOffset(90, 58), Paint.jobOf(car), nil, car.mods, { body = { pattern = pat.id } })
 				else Thumb.new("Cars", t.car, UDim2.fromOffset(90, 58), Color3.fromHex(t.color))
 			pic.Position = UDim2.fromOffset(6, 3)
-			pic.Parent = row
+			CarStand.put(pic, row, { aspect = 90 / 58 })
 			Ui.text({ Text = `{t.icon} {t.name} won!`, Body = true, Weight = "heavy", TextSize = 13, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(104, 8), Size = UDim2.new(1, -112, 0, 18), Parent = row })
 			Ui.text({ Text = `🖌️ {pat.name} unlocked`, TextSize = 19, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(104, 28), Size = UDim2.new(1, -112, 0, 26), Parent = row })
 			return y + 74

@@ -11,6 +11,7 @@ local data = require(Game.data) :: any
 local RaceUnlocks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaceUnlocks")) :: any
 local Ui = require(script.Parent.Ui)
 local Thumb = require(script.Parent.Thumb)
+local CarStand = require(script.Parent.CarStand)
 local TrophyPic = require(script.Parent.TrophyPic) :: any
 
 local RaceUnlockUi = {}
@@ -60,7 +61,7 @@ local function carPic(ci: number): (Frame, number) -> ()
 		local _, model = RaceUnlocks.boss(data, ci)
 		local v = Thumb.new("Cars", model, UDim2.fromScale(1, 1), Color3.fromHex(RaceUnlocks.BOSSES[ci].paint))
 		v.ZIndex = 22
-		v.Parent = box
+		CarStand.put(v, box, { aspect = 1.4 })
 	end
 end
 

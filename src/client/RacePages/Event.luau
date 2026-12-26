@@ -17,6 +17,7 @@ local trial = require(Game.trial) :: any
 local TourRivals = require(Shared:WaitForChild("TourRivals"))
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 
 local Event = {}
@@ -105,7 +106,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		})
 		local pic = Thumb.car(r.model, UDim2.new(1, 0, 0, 44), { color = r.color }, nil, nil, nil, nil, if r.boss then e.skin else nil)
 		pic.Position = UDim2.new(0, 0, 1, -66)
-		pic.Parent = step
+		CarStand.put(pic, step, { aspect = 1.4 })
 		local badge = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = if state == "done" then Color3.fromHex("#66bb6a") elseif r.boss then col else Ui.WHITE, Parent = step }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = if state == "done" then "✔" elseif r.boss then "👑" else tostring(i + 1), TextSize = 14, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.INK, Parent = badge })
 		Ui.text({ Text = `PI {r.pi}`, Body = true, Weight = "heavy", TextSize = 12, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 16), TextColor3 = Ui.INK, Parent = step })
@@ -139,7 +140,7 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 	local pic = Thumb.car(d.id, UDim2.fromOffset(170, 110), { color = if car then car.color else d.colors[1], finish = car and car.finish, stripe = car and car.stripe }, nil, car and car.mods, nil, nil, e.skin)
 	pic.AnchorPoint = Vector2.new(0, 0.5)
 	pic.Position = UDim2.new(0, 8, 0.5, 0)
-	pic.Parent = reward
+	CarStand.put(pic, reward, { aspect = 170 / 110 })
 	Ui.text({ Text = if got then "✔" else "👑", TextSize = 22, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(28, 28), Parent = reward })
 	local info = Ui.new("Frame", { Position = UDim2.fromOffset(188, 0), Size = UDim2.new(1, -198, 1, 0), BackgroundTransparency = 1, Parent = reward }, {
 		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),

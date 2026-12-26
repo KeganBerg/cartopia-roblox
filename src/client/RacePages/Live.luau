@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local Remote = require(script.Parent.Parent.Remote)
 local LiveKarts = require(script.Parent.Parent.LiveKarts)
 local LiveDuels = require(script.Parent.Parent.LiveDuels)
@@ -34,7 +35,7 @@ local function playerRow(parent: Instance, order: number, p: any, me: number)
 	if p.model then
 		local pic = Thumb.new("Cars", p.model, UDim2.fromOffset(84, 58), if p.color then Color3.fromHex(p.color) else nil)
 		pic.Position = UDim2.fromOffset(6, 3)
-		pic.Parent = row
+		CarStand.put(pic, row, { aspect = 84 / 58 })
 	end
 	Ui.text({ Text = if p.id == me then "You" else p.name, TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(98, 0), Size = UDim2.new(1, -200, 1, 0), Parent = row })
 	local piText = `PI {p.pi}`
@@ -96,7 +97,7 @@ function Live.draw(page: Frame, ctx: any, _api: any)
 			if p.model then
 				local pic = Thumb.new("Cars", p.model, UDim2.fromOffset(84, 58), if p.color then Color3.fromHex(p.color) else nil)
 				pic.Position = UDim2.fromOffset(6, 3)
-				pic.Parent = card
+				CarStand.put(pic, card, { aspect = 84 / 58 })
 			end
 			Ui.text({ Text = p.name or "Driver", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(98, 6), Size = UDim2.new(1, -250, 0, 26), Parent = card })
 			Ui.text({ Text = `Lv {p.level or 1}   PI {p.pi or 0}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(98, 34), Size = UDim2.new(1, -250, 0, 20), Parent = card })
@@ -200,7 +201,7 @@ function Live.draw(page: Frame, ctx: any, _api: any)
 				if host.model then
 					local pic = Thumb.new("Cars", host.model, UDim2.fromOffset(84, 58), if host.color then Color3.fromHex(host.color) else nil)
 					pic.Position = UDim2.fromOffset(6, 3)
-					pic.Parent = card
+					CarStand.put(pic, card, { aspect = 84 / 58 })
 				end
 				Ui.text({ Text = p.hostName, TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(98, 6), Size = UDim2.new(1, -230, 0, 26), Parent = card })
 				Ui.text({ Text = `👥 {#p.players}/{p.max or 6}`, Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(98, 34), Size = UDim2.fromOffset(120, 20), Parent = card })
