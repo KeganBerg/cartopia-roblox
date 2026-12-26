@@ -619,8 +619,11 @@ task.spawn(function()
 	Builder.loadMeshes(45, function(done, total)
 		workspace:SetAttribute("ShapesLoaded", done)
 		workspace:SetAttribute("ShapesTotal", total)
+	end, function()
+		-- (Players in, towns drawn: a few slow files don't hold them up.)
+		meshesReady = true
+		workspace:SetAttribute("ShapesPlayable", true)
 	end)
-	meshesReady = true
 	workspace:SetAttribute("ShapesSeconds", math.floor((os.clock() - BOOT) * 10) / 10)
 	workspace:SetAttribute("ShapesReady", true)
 	-- The far land past the countryside (client/Horizon) starts loading now, ahead of the race
@@ -732,7 +735,7 @@ do
 	local season = if catalog then (require(catalog) :: any).SEASON else nil
 	-- Scenery only: if it ever errors, warn and carry on, so joins and purchases below still start.
 	local ok, err = pcall(Landscape.build, world, TownView.MEADOW, season, function()
-		while not meshesReady do
+		while workspace:GetAttribute("ShapesReady") ~= true do
 			task.wait(1)
 		end
 	end)
@@ -768,6 +771,8 @@ do
 		table.insert(placeIds, p.id)
 	end
 	require(script.FrameStats).start(remotes, placeIds)
+	-- And how long their joins take, by device (server/JoinStats).
+	require(script.JoinStats).start(remotes)
 end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the
@@ -1932,6 +1937,11 @@ local function joinPlayer(player: Player)
 	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
 	if not (require(script.AutoPlot) :: any).place(player) then
+		-- (Their plot is taken but their town can't be drawn: picking another wouldn't help. The
+		-- handler below tells them why, their save as it was.)
+		if slotOf(player) then
+			error("the town couldn't be drawn")
+		end
 		note(string.format("plot picker %.1fs", os.clock() - joinAt))
 		if not player.Parent then
 			return
@@ -2837,7 +2847,7 @@ local function visitAway(player: Player, userId: number): (any?, string?)
 		if not peeked then
 			return nil, "loading"
 		end
-		while not meshesReady and os.clock() - start < 45 do
+		while workspace:GetAttribute("ShapesReady") ~= true and os.clock() - start < 45 do
 			task.wait(0.2)
 		end
 		local name = nameOf(userId)
@@ -2979,14 +2989,21 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
-		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
-		-- than leave them on the loading screen for good.)
-		if player:GetAttribute("TownReady") ~= true and views[player] then
-			pcall(push, player, true)
+		if player:GetAttribute("TownReady") == true then
+			return have, nil
+		end
+		if views[player] then
+			-- Claimed, but a step below failed before the town was marked ready: finish it rather
+			-- than leave them on the loading screen for good. (A push that fails again is an error:
+			-- never "ready" on an empty town.)
+			push(player, true)
 			player:SetAttribute("NeedsPlot", nil)
 			player:SetAttribute("TownReady", true)
+			return have, nil
 		end
-		return have, nil
+		-- The plot was taken but its town never made: let it go and claim again below.
+		slots[have] = nil
+		have = nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
 	-- drawn once they're in, so it has no stand-in boxes (the Claim banner shows how far along).
@@ -3053,6 +3070,19 @@ local function claim(player: Player, want: any): (number?, string?)
 end
 -- Returning players' plots are claimed for them as they join (server/AutoPlot).
 ;(require(script.AutoPlot) :: any).claim = claim
+
+-- Towns drawn before a new server's last few shapes were in: their stand-in boxes go once they are.
+task.spawn(function()
+	while workspace:GetAttribute("ShapesReady") ~= true do
+		task.wait(0.2)
+	end
+	for _, view in views do
+		local ok, err = pcall(view.redrawBoxed, view)
+		if not ok then
+			warn(`[Cartopia] redrawing a town: {err}`)
+		end
+	end
+end)
 
 -- Every half second: whose plot each player is on.
 task.spawn(function()
