@@ -405,10 +405,22 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	local size = if #list > 3 then 36 elseif #list > 1 then 40 else 46
 	local cellW = if #list > 3 then 42 else size + 6
 	local countSize = if #list > 3 then 15 else 20
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+	local row = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	row:SetAttribute("Bob", true)
+	-- On a phone's narrow card the stage is narrower than the row: the row shrinks to fit it with
+	-- 6 to spare at each side, so the end counts never touch the stage's edge.
+	local rowW = #list * cellW + math.max(0, #list - 1) * 4
+	local shrink = Ui.new("UIScale", { Parent = row })
+	local function fitRow()
+		local w = stageF.AbsoluteSize.X / Ui.scaleOf(stageF)
+		if w > 1 then
+			shrink.Scale = math.min(1, (w - 12) / rowW)
+		end
+	end
+	stageF:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRow)
+	task.defer(fitRow)
 	for k, e in list do
 		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(cellW, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
 		-- The potion's own drawn picture (tools/icons), a touch bigger than the emoji it replaced
@@ -733,8 +745,8 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 				ribbon(face, p.tag)
 			end
 			-- A long name shrinks to fit the card rather than losing its end, staying in the title face.
-			-- (Measured, not TextScaled: the biggest size from 21 down to 12 whose width fits the card,
-			-- found with a 100-unit probe so it holds at any HUD scale; at 12 it still clips, never spills.
+			-- (Measured, not TextScaled: the biggest size from 21 down to 10 whose width fits the card,
+			-- found with a 100-unit probe so it holds at any HUD scale; at 10 it still clips, never spills.
 			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
 			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
 			nameText:SetAttribute("TitleFace", true) -- (every car's name in the same face, however long)
@@ -742,11 +754,9 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 			local function fitName()
 				local unit = probe.AbsoluteSize.X / 100
 				local room = if unit > 0 and nameText.AbsoluteSize.X > 0 then nameText.AbsoluteSize.X / unit else 96
-				local size = 21
-				while size > 12 and Ui.textWidth(car.name, size) > room do
-					size -= 1
-				end
-				Ui.setTextSize(nameText, size)
+				-- (Measured in the title face it's drawn in: under 16 Ui.textWidth measures the
+				-- narrower body face, and "Liberty Firebolt Highboy" lost its last word.)
+				Ui.setTextSize(nameText, Ui.fitSize(car.name, 21, room - 2, 10, Ui.TITLE_ENUM))
 			end
 			nameText:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitName)
 			fitName()

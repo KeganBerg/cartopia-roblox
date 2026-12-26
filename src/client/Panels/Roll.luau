@@ -303,7 +303,11 @@ function Roll.open(ctx: any): Instance
 	})
 	Ui.text({ Name = "Pointer", Text = "▼", TextSize = 18, TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(30, 18), ZIndex = 5, Parent = window })
 	local tierLabel = Ui.text({ Name = "Tier", Text = "", TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(1, -20, 0, 24), Stroke = 1.5, StrokeColor = Ui.BLACK, Parent = stage })
-	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 166), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
+	-- Waiting for a roll there's no tier, odds or extras line, so the hint sits lower, centred in
+	-- the room under the reel, and the stage's contents stay in its middle; a pull's name goes
+	-- back up under the picture with its lines below it.
+	local IDLE_Y, NAME_Y = 190, 166
+	local nameLabel = Ui.text({ Name = "CarName", Text = "Press ROLL!", TextSize = 28, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, IDLE_Y), Size = UDim2.new(1, -24, 0, 34), Stroke = 2, StrokeColor = Ui.BLACK, Parent = stage })
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = nameLabel })
 	local oddsLabel = Ui.text({ Name = "Odds", Text = "", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 202), Size = UDim2.new(1, -24, 0, 22), TextColor3 = Color3.fromHex("#dfe7ff"), Parent = stage })
 	-- Under the odds, one centred row: "NEW CAR!" or a dupe's refund with its coin/gem icon,
@@ -1218,6 +1222,7 @@ function Roll.open(ctx: any): Instance
 		window.Visible = true
 		tierLabel.Text = ""
 		nameLabel.Text = "Press ROLL!"
+		nameLabel.Position = UDim2.new(0.5, 0, 0, IDLE_Y)
 		nameLabel.TextColor3 = Ui.WHITE
 		setExtra({})
 	end
@@ -1315,6 +1320,7 @@ function Roll.open(ctx: any): Instance
 				last = idx
 				local it = items[idx]
 				nameLabel.Text = itemName(it.kind or what, it.id)
+				nameLabel.Position = UDim2.new(0.5, 0, 0, NAME_Y)
 				tierLabel.Text = string.upper(it.tier.name)
 				tierLabel.TextColor3 = Color3.fromHex(it.tier.color)
 				nameLabel.TextColor3 = Ui.WHITE
@@ -1347,6 +1353,7 @@ function Roll.open(ctx: any): Instance
 		tierLabel.Text = (if shiny then `{shiny.icon} {string.upper(shiny.name)}  ` else "") .. string.upper(tier.name) .. (if got.meter == "legendary" then "  GOLD METER" elseif got.pity then "  LUCKY METER" elseif got.bonus then "  BONUS ROLL" else "")
 		tierLabel.TextColor3 = if shiny then Color3.fromHex(shiny.color) else color
 		nameLabel.Text = title
+		nameLabel.Position = UDim2.new(0.5, 0, 0, NAME_Y)
 		nameLabel.TextColor3 = color
 		if got.x < 2 then
 			oddsLabel.Text = `{chanceText(RollOdds.chancesAll(1)[what][tier.id].car)} of rolls`
