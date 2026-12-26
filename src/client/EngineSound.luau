@@ -332,7 +332,8 @@ function EngineSound.start()
 		run(wind, level * roll01 * roll01, dt, 0.4, 0.9 + 0.2 * roll01)
 		local sliding = onGround and CarDrive.drifting() and v > 15
 		local slip = math.abs(CarDrive.slip())
-		run(skid, if sliding then level * math.clamp(slip / 0.5, 0.3, 1) else 0, dt, 0.15, 0.92 + 0.12 * roll01)
+		-- (On ice there's no squeal: client/DriftFx's soft hiss instead.)
+		run(skid, if sliding and CarDrive.grip() >= 0.9 then level * math.clamp(slip / 0.5, 0.3, 1) else 0, dt, 0.15, 0.92 + 0.12 * roll01)
 	end)
 end
 

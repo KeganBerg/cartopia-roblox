@@ -46,7 +46,8 @@ local MARK_DARK = Color3.fromHex("#282a2d")
 local MARK_LIGHT = Color3.fromHex("#36383c")
 -- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
 -- powder thinner than tyre smoke, a soft hiss in place of the squeal.
-local ICE_DARK, ICE_LIGHT = Color3.fromHex("#eef7fb"), Color3.fromHex("#d3e8f1")
+local ICE_DARK, ICE_LIGHT = Color3.fromHex("#dcedf5"), Color3.fromHex("#c6dfeb")
+local ICE_WIDTH = 0.45 -- studs dig a thin line, not a tyre's whole width
 local ICE_SMOKE = 0.45
 local HISS = 9114057104 -- (the one your skis make: client/Skiing)
 local MAX_MARKS = 180
@@ -285,7 +286,7 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, ic
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	mark.part.Size = Vector3.new(MARK_WIDTH, 0.05, len + 0.1)
+	mark.part.Size = Vector3.new(if ice then ICE_WIDTH else MARK_WIDTH, 0.05, len + 0.1)
 	mark.part.CFrame = CFrame.lookAt(mid + up * 0.12, mid + up * 0.12 + along, up)
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
 	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
