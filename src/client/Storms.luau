@@ -176,6 +176,9 @@ local function uploaded(key: string): boolean
 	return pic ~= nil and pic.id ~= 0
 end
 
+-- Its puffs of cloud (the drift smoke's thin one till they're uploaded).
+local PUFF = if uploaded("stormpuff") then "stormpuff" else "smokehaze"
+
 local WINTER = Catalog.SEASON == "winter"
 -- What it lifts: brown earth, or snow with the earth under it.
 local DUST = Color3.fromHex(if WINTER then "#c4bdb4" else "#a08d74")
@@ -270,7 +273,7 @@ local function build(): Kit
 	local mist = carrier("Mist", Vector3.new(1000, 12, 1000), folder)
 	local mistE = Instance.new("ParticleEmitter")
 	mistE.Texture = SMOKE
-	picture(mistE, "smokehaze")
+	picture(mistE, PUFF)
 	mistE.Color = ColorSequence.new(Color3.fromHex("#565d66"))
 	mistE.Size = seq({ { 0, 80 }, { 1, 160 } })
 	mistE.Transparency = seq({ { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.6 }, { 1, 1 } })
@@ -287,15 +290,15 @@ local function build(): Kit
 	local wall = carrier("WallCloud", Vector3.new(210, 34, 210), folder)
 	local wallE = Instance.new("ParticleEmitter")
 	wallE.Texture = SMOKE
-	picture(wallE, "smokehaze")
+	picture(wallE, PUFF)
 	wallE.Shape = Enum.ParticleEmitterShape.Cylinder
 	wallE.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	wallE.LockedToPart = true
 	wallE.Color = ColorSequence.new(Color3.fromHex("#656c77"), Color3.fromHex("#747b86"))
 	wallE.Size = seq({ { 0, 80 }, { 1, 125 } })
-	wallE.Transparency = seq({ { 0, 1 }, { 0.25, 0.5 }, { 0.75, 0.55 }, { 1, 1 } })
+	wallE.Transparency = seq({ { 0, 1 }, { 0.35, 0.55 }, { 0.65, 0.58 }, { 1, 1 } })
 	wallE.Lifetime = NumberRange.new(5, 7)
-	wallE.Rate = if low then 7 else 15
+	wallE.Rate = if low then 9 else 20
 	wallE.Speed = NumberRange.new(1, 3)
 	wallE.RotSpeed = NumberRange.new(-8, 8)
 	wallE.Rotation = NumberRange.new(-25, 25)
@@ -306,7 +309,7 @@ local function build(): Kit
 	local rim = carrier("Rim", Vector3.new(1500, 70, 1500), folder)
 	local rimE = Instance.new("ParticleEmitter")
 	rimE.Texture = SMOKE
-	picture(rimE, "smokehaze")
+	picture(rimE, PUFF)
 	rimE.Shape = Enum.ParticleEmitterShape.Cylinder
 	rimE.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 	rimE.LockedToPart = true
@@ -361,7 +364,7 @@ local function build(): Kit
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = SMOKE
 		if bodied then
-			picture(e, "smokehaze")
+			picture(e, PUFF)
 		end
 		e.LockedToPart = true
 		e.Shape = Enum.ParticleEmitterShape.Cylinder
@@ -809,6 +812,9 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		g.a0.CFrame, g.a1.CFrame, g.b0.CFrame, g.b1.CFrame = f0, f1, f0, f1
 		local r0, r1 = Storms.radius(sh, k0), Storms.radius(sh, k1)
 		local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(k0)), ColorSequenceKeypoint.new(1, colour(k1)) })
+		-- (The wisps' picture is far paler than the body's: tinted down, so they're cloud round it and not
+		-- pale slashes across it.)
+		local ws = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(k0):Lerp(Color3.new(), 0.3)), ColorSequenceKeypoint.new(1, colour(k1):Lerp(Color3.new(), 0.3)) })
 		-- (Its very foot and the last of it into the cloud melt away.)
 		local function clear(kk: number): number
 			return math.max(sh.clear, smooth(0.45 + 0.35 * far, 0.95 + 0.05 * far, kk), if sh.tip > 0.02 then 0.8 * (1 - smooth(0, 0.2, (kk - sh.tip) / math.max(span, 0.05))) else 0)
@@ -816,16 +822,16 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		for layer, b in { g.body, g.wisp } do
 			b.Enabled = true
 			b.CurveSize0, b.CurveSize1 = len / 3, len / 3
-			local m = if layer == 1 then 2.36 else 3
+			local m = if layer == 1 then 2.36 else 2.75
 			b.Width0, b.Width1 = r0 * m, r1 * m
-			b.Color = cs
+			b.Color = if layer == 1 then cs else ws
 			b.LightInfluence = lit
 			local keys = {}
 			for q = 0, 8 do
 				local kk = k0 + (k1 - k0) * q / 8
 				local c = clear(kk)
 				if layer == 2 then
-					c = math.min(1, 0.15 + c + 0.85 * smooth(0.5, 0.8, kk))
+					c = math.min(1, 0.4 + c + 0.85 * smooth(0.5, 0.8, kk))
 				end
 				-- (One of any two is whole wherever they lap, so it never thins there.)
 				local show = 1

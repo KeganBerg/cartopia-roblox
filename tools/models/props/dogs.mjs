@@ -62,6 +62,27 @@ export function tufts(f, n, c, r, q) {
     return m
   }
 }
+// Long fur: `n` tapering locks laid over a field, keep(p) of the full size (none under a quarter), each running down flow(p), `len` long
+// and `q` thick at its root, its tip standing a little proud. c, r: as tufts.
+export function locks(f, n, c, r, keep, flow, len, q) {
+  const list = []
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - y * y)
+    const p = onto(f, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * y, c[2] + r[2] * m * Math.sin(a)])
+    const much = clamp(keep(p), 0, 1)
+    if (much < 0.25) continue
+    const d = flow(p), k = (0.8 + 0.4 * rnd()) * (0.4 + 0.6 * much), w = (len * k) / len3(...d)
+    const tip = onto((...v) => f(...v) - q * 0.2, p.map((v, j) => v + d[j] * w)), root = onto((...v) => f(...v) + q * 0.45, p)
+    list.push([C(root, tip, q * k, q * 0.16), root.map((v, j) => (v + tip[j]) / 2), len * 0.75 + q])
+  }
+  return (x, y, z) => {
+    const d = f(x, y, z)
+    if (d > q * 2.5 || d < -q * 2.5) return d
+    let m = d
+    for (const [g, mid, far] of list) if (len3(x - mid[0], y - mid[1], z - mid[2]) < far) m = smin(m, g(x, y, z), 0.03)
+    return m
+  }
+}
 // Moves a point onto a field's surface.
 export function onto(f, p) {
   let q = [...p]
@@ -305,7 +326,10 @@ function dog(b) {
   const root = C([0, joints.neck[1] - 0.1, joints.neck[2] - 0.1], [0, joints.neck[1] - 0.02, joints.neck[2] + 0.01], 0.27 * g * b.thick, 0.235 * g * b.thick)
   const body = curls(union(0.15 * g, ribs, loin, hips, keel, withers, root, ...ruffs, ...muscle))
   // (The coat, curled if it's a curly one.)
-  const coat = b.curls ? tufts(body, 260, [0, by, -0.02], [0.3 * g, 0.36 * g, b.len / 2 + 0.3 * g], 0.075) : body
+  // (Long fur hangs in locks down the chest and the backs of the thighs.)
+  const shaggy = (f) => locks(locks(f, 190, [0, by, z1], [0.34 * g, 0.42 * g, 0.42 * g], (p) => Math.min((p[2] - z1) / g / 0.2 - 0.3, (p[1] - by) / g / 0.2 + 2.6, (by - p[1]) / g / 0.25 + 0.9), (p) => [p[0] * 0.5, -1, -0.12], 0.17 * g, 0.052 * g),
+    170, [0, by, z2], [0.32 * g, 0.4 * g, 0.4 * g], (p) => Math.min((z2 - p[2]) / g / 0.2 - 0.1, (by - p[1]) / g / 0.2 + 0.9), (p) => [p[0] * 0.3, -1, -0.25], 0.16 * g, 0.05 * g)
+  const coat = b.long ? shaggy(body) : b.curls ? tufts(body, 260, [0, by, -0.02], [0.3 * g, 0.36 * g, b.len / 2 + 0.3 * g], 0.075) : body
   const R = b.regions ?? {}
   const ctx = { by, g, z1, z2, sh, leg, f: body }
 
@@ -316,15 +340,16 @@ function dog(b) {
   // (Neck and body grow out of each other in one soft curve, so no seam shows between them.)
   const neckOn = (x, y, z) => neck(x - joints.neck[0], y - joints.neck[1], z - joints.neck[2])
   const bodyOn = (x, y, z) => coat(x + joints.neck[0], y + joints.neck[1], z + joints.neck[2])
-  // (A coat's colours run on over a join: the neck's are the body's up to its collar, the front legs' at their tops.)
+  // (A coat's colours run on over a join: the neck's are the body's up to its collar.)
   const bodyR = R.body?.({ ...ctx, off: (p, r) => Math.min(neckOn(...p), legsOn(...p)) > r + 0.02 }) ?? []
   const pale = bodyR.find(([role]) => role === 'light')?.[1]
-  const onward = (list, j, t) => {
+  const onward = (list, t) => {
+    const j = joints.neck
     if (!pale || b.spots) return list
     const own = list.find(([role]) => role === 'light')?.[1] ?? (() => 0.1)
     return [['light', (x, y, z) => lerp(pale(x + j[0], y + j[1], z + j[2]), own(x, y, z), clamp(t(x, y, z), 0, 1))], ...list.filter(([role]) => role !== 'light')]
   }
-  pieces.push(piece('body', { f: meld(0.09, coat, neckOn, 0.004), light: meldLight(0.16, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: bodyR, joins: b.curls ? [] : [neckOn, legsOn] }))
+  pieces.push(piece('body', { f: meld(0.09, coat, neckOn, 0.004), light: meldLight(0.16, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), err: b.curls ? 0.005 : 0.002, tris: b.curls ? 3600 : b.long ? 4200 : 2400, regions: bodyR, joins: b.curls ? [] : [neckOn, legsOn] }))
   const nl = len3(...n1), nd = n1.map((v) => v / nl)
   const along = 0.6
   const ring = (x, y, z) => smax(neck(x, y, z) - 0.028, Math.abs(x * nd[0] + y * nd[1] + z * nd[2] - nl * along) - 0.042, 0.012)
@@ -334,7 +359,7 @@ function dog(b) {
   const tagAt = add3(throat, [0, -0.05, 0.018])
   const tag = (x, y, z) => smax(len3(x - tagAt[0], y - tagAt[1], 0) - 0.06, Math.abs(z - tagAt[2]) - 0.013, 0.01)
   pieces.push(piece('neck', {
-    f: meld(0.09, neck, bodyOn), light: meldLight(0.16, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: onward(R.neck?.({ ...ctx, n1, nl, nd, off: (p, r) => bodyOn(...p) > r + 0.02 }) ?? [], joints.neck, (x, y, z) => ((x * nd[0] + y * nd[1] + z * nd[2]) / nl - along) * 20 + 0.5), joins: b.curls ? [] : [bodyOn],
+    f: meld(0.09, neck, bodyOn), light: meldLight(0.16, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), err: 0.002, tris: b.curls ? 700 : 700, regions: onward(R.neck?.({ ...ctx, n1, nl, nd, off: (p, r) => bodyOn(...p) > r + 0.02 }) ?? [], (x, y, z) => ((x * nd[0] + y * nd[1] + z * nd[2]) / nl - along) * 20 + 0.5), joins: b.curls ? [] : [bodyOn],
     extra: [
       { role: 'collar', f: ring, ...collarBox, step: 0.013, tris: 420 },
       { role: 'tag', f: tag, ...box(tagAt, 0.1), tris: 60 },
@@ -358,6 +383,7 @@ function dog(b) {
   let headF = union(0.075 * s, skull, upper, ...cheeks)
   headF = union(0.025 * s, headF, jaw)
   if (beard.length) headF = union(0.04, headF, tufts(beard[0], 90, P(0, 0.3, 0.02), Q(0.27, 0.22, 0.27), 0.065))
+  if (b.long && b.ears === 'prick') headF = locks(headF, 150, P(0, 0, 0.02), Q(0.27, 0.22, 0.25), (p) => (Math.abs(p[0]) < 0.12 * s ? 0 : Math.min(0.16 - p[2] / s, p[2] / s + 0.22, 0.12 - p[1] / s) / 0.12), (p) => [p[0] * 0.8, -1, -0.7], 0.15 * s, 0.038 * s)
   // Sockets, so the eyes sit in the face.
   const eyeAt = (e) => P(e * 0.135 * b.wide, 0.115, 0.315)
   const plain = headF
@@ -372,16 +398,16 @@ function dog(b) {
   const extra = []
   for (const e of [-1, 1]) {
     const c = eyes[e < 0 ? 0 : 1], d = eyeDir(e)
-    extra.push({ role: 'eye', f: S(c, er), ...box(c, er + 0.03), tris: 110 })
+    extra.push({ role: 'eye', f: S(c, er), ...box(c, er + 0.03), step: 0.01, err: 0.0005, tris: 260 })
     const pc = add3(c, d.map((v) => v * er * 0.42))
-    extra.push({ role: 'pupil', f: S(pc, er * 0.66), ...box(pc, er), step: 0.009, tris: 70 })
+    extra.push({ role: 'pupil', f: S(pc, er * 0.66), ...box(pc, er), step: 0.007, err: 0.0004, tris: 200 })
     const gc = add3(c, [d[0] * er * 0.8 - 0.012 * s, d[1] * er + 0.024 * s, d[2] * er * 0.92])
     extra.push({ role: 'glint', f: S(gc, 0.013 * s), ...box(gc, 0.03), step: 0.006, tris: 24 })
   }
   // The nose: a rounded pad with its nostrils, on the muzzle's tip.
   const na = onto(headF, P(0, 0.07, tip + 0.13))
   const noseF = cut(0.008, union(0.02 * s, E(na, Q(0.062 * mt + 0.012, 0.045, 0.045)), E(add3(na, P(0, -0.035, -0.004)), Q(0.028, 0.035, 0.03))), ...both((e) => S(add3(na, P(e * 0.034, -0.012, 0.04)), 0.014 * s)))
-  extra.push({ role: 'nose', f: noseF, ...box(na, 0.13 * s), tris: 170 })
+  extra.push({ role: 'nose', f: noseF, ...box(na, 0.13 * s), err: 0.0008, tris: 300 })
   // The mouth: a line under the nose, back along both lips; open, a dark gap and the tongue.
   const lip = lineOn(headF, [P(-0.13 * mt, -0.095, tip - 0.2), P(-0.1 * mt, -0.1, tip - 0.05), P(-0.045 * mt, -0.085, tip + 0.08), P(0, -0.062, tip + 0.11), P(0.045 * mt, -0.085, tip + 0.08), P(0.1 * mt, -0.1, tip - 0.05), P(0.13 * mt, -0.095, tip - 0.2)], 0.0085 * s)
   const split = lineOn(headF, [add3(na, P(0, -0.05, 0)), P(0, -0.062, tip + 0.11)], 0.007 * s)
@@ -428,7 +454,7 @@ function dog(b) {
   const hr = R.head?.({ ...ctx, s, tip, P, ears: earList.map((x) => x.f), headF }) ?? []
   const inner = b.ears === 'prick' ? [['inner', (x, y, z) => Math.max(Math.min(...earList.map((x2) => x2.hollow(x, y, z))) - 0.004, 0.012 * s - headF(x, y, z))]] : []
   const H = Q(0.52, 0.72, 0)
-  pieces.push(piece('head', { f: whole, lo: [-H[0], -0.36 * s - 0.05, -0.36 * s], hi: [H[0], H[1], (tip + 0.24) * s], step: 0.018, tris: b.curls ? 3000 : 1300, fine: 0.035, regions: [...inner, ...hr], extra }))
+  pieces.push(piece('head', { f: whole, lo: [-H[0], -0.36 * s - 0.05, -0.36 * s], hi: [H[0], H[1], (tip + 0.24) * s], step: 0.018, err: b.curls ? 0.004 : 0.0016, tris: b.curls ? 3600 : 3000, fine: 0.035, regions: [...inner, ...hr], extra }))
 
   // Legs, each length from its joint straight down (client/Dogs turns them at the joints).
   const lt = b.legs // thickness
@@ -445,7 +471,7 @@ function dog(b) {
   const lit = (f, g, a) => (b.curls ? undefined : meldLight(0.08, f, (x, y, z) => g(x, y + a, z)))
   const limb = (key, j, a, f, next) => {
     const on = (x, y, z) => body(x + j[0], y + j[1], z + j[2])
-    return { light: lit(f, next, a), regions: (key === 'foreUpper' && R[key] ? onward : (r) => r)(legR(key, { off: (p, r) => on(...p) > r + 0.02 && p[1] > r - a }), j, (x, y, z) => on(x, y, z) / 0.12), joins: b.curls ? [] : [on] }
+    return { light: lit(f, next, a), regions: legR(key, { off: (p, r) => on(...p) > r + 0.02 && p[1] > r - a }), joins: b.curls ? [] : [on] }
   }
   pieces.push(piece('foreUpper', { f: f1, ...legBox(a1), err: 0.0035, tris: 200, ...limb('foreUpper', joints.front, a1, f1, f2) }))
   pieces.push(piece('foreLower', { f: f2, ...legBox(b1), err: 0.0035, tris: b.curls ? 700 : 240, regions: legR('foreLower'), light: lit(f2, f1, -a1) }))
@@ -460,22 +486,22 @@ function dog(b) {
 
   // The tail, from its root: +z is along it (out behind when client/Dogs turns it round).
   const T = b.tailLen
-  const curve = (fn, n = 9) => Array.from({ length: n }, (_, i) => fn(i / (n - 1)))
+  const curve = (fn, n = 25) => Array.from({ length: n }, (_, i) => fn(i / (n - 1)))
   let tailF
   if (b.tail === 'curl') {
     // Up and over onto the back, thick with fur.
     const pts = curve((t) => { const a = t * 3.7; return [0.03 * t, 0.26 * (1 - Math.cos(a)) * T, 0.26 * Math.sin(a) * T + 0.05 * (1 - t)] })
-    tailF = fur(chain(0.05, pts, pts.map((_, i) => lerp(0.08, 0.135, Math.sin((i / 8) * Math.PI * 0.8)) * T)), 0.012, 13)
+    tailF = fur(chain(0.05, pts, pts.map((_, i) => lerp(0.08, 0.135, Math.sin((i / 24) * Math.PI * 0.8)) * T)), 0.012, 13)
   } else if (b.tail === 'nub') tailF = fur(E([0, 0.02, 0.07], [0.09, 0.09, 0.13]), 0.01, 13)
   else if (b.tail === 'pom') tailF = union(0.03, C([0, 0, -0.03], [0, 0.03, 0.34 * T], 0.05, 0.04), tufts(S([0, 0.05, 0.43 * T], 0.14), 40, [0, 0.05, 0.43 * T], [0.14, 0.14, 0.14], 0.055))
   else {
     const plume = b.tail === 'plume'
     const pts = curve((t) => [0, T * (0.04 * t - 0.09 * Math.sin(t * Math.PI) + (plume ? 0 : 0.2 * t * t)), T * t])
-    tailF = chain(0.03, pts, pts.map((_, i) => lerp(0.075, plume ? 0.032 : 0.024, i / 8) * b.legs))
-    if (plume) tailF = fur(union(0.06, tailF, E([0, -0.1 * T, 0.52 * T], [0.062, 0.12, 0.38 * T])), 0.01, 17)
+    tailF = chain(0.03, pts, pts.map((_, i) => lerp(0.075, plume ? 0.032 : 0.024, i / 24) * b.legs))
+    if (plume) tailF = locks(union(0.06, tailF, E([0, -0.1 * T, 0.52 * T], [0.062, 0.12, 0.38 * T])), 90, [0, -0.08 * T, 0.5 * T], [0.07, 0.14, 0.45 * T], (p) => (p[1] < 0 && p[2] > 0.14 * T ? 1 : 0), () => [0, -0.55, 1], 0.17 * T, 0.036)
   }
   const tw = 0.24 * Math.max(1, T)
-  pieces.push(piece('tail', { f: tailF, lo: [-tw, b.tail === 'curl' ? -0.15 : -0.32, b.tail === 'curl' ? -0.45 * T : -0.15], hi: [tw, 0.75 * T, 0.75 * T + 0.5], step: 0.016, tris: b.curls ? 700 : 320, regions: R.tail?.({ ...ctx, T }) ?? [] }))
+  pieces.push(piece('tail', { f: tailF, lo: [-tw, b.tail === 'curl' ? -0.15 : -0.32, b.tail === 'curl' ? -0.45 * T : -0.15], hi: [tw, 0.75 * T, 0.75 * T + 0.5], step: 0.016, err: b.curls ? 0.005 : 0.0025, tris: b.curls ? 700 : 900, regions: R.tail?.({ ...ctx, T }) ?? [] }))
 
   // The copy for far off: neck, head and body in one light mesh, and whole legs.
   const shift = (f, o) => (x, y, z) => f(x - o[0], y - o[1], z - o[2])
@@ -546,7 +572,17 @@ export const shell = (n, c, r, q, f, off = () => true) => {
     const p = [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * m * Math.sin(a), c[2] + r[2] * y]
     return [...(f ? onto(f, p) : p), lerp(q[0], q[1], rnd() ** 1.5)]
   })
-  for (const s of list) if (off(s.slice(0, 3), s[3]) && kept.every((k) => len3(s[0] - k[0], s[1] - k[1], s[2] - k[2]) > s[3] + k[3] + 0.03)) kept.push(s)
+  // (Whole on a smooth stretch: over a crease by the nose or an eye it came out as a sliver.)
+  const smooth = ([x, y, z, k]) => {
+    if (!f) return true
+    const n = grad(f, x, y, z, 0.004)
+    return Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 6) * Math.PI, d = [Math.cos(a), Math.sin(a) * (i % 2), Math.sin(a) * (1 - (i % 2))].map((v) => v * k * 1.3), t = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]
+      const at = [x + d[0] - n[0] * t, y + d[1] - n[1] * t, z + d[2] - n[2] * t], m = grad(f, ...at, 0.004)
+      return Math.abs(f(...at)) < k * 0.4 && m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0.88
+    }).every(Boolean)
+  }
+  for (const s of list) if (smooth(s) && off(s.slice(0, 3), s[3]) && kept.every((k) => len3(s[0] - k[0], s[1] - k[1], s[2] - k[2]) > s[3] + k[3] + 0.03)) kept.push(s)
   return (x, y, z) => {
     let d = 1
     for (const [a, b, e, k] of kept) d = Math.min(d, len3(x - a, y - b, z - e) - k)
@@ -557,7 +593,7 @@ export const shell = (n, c, r, q, f, off = () => true) => {
 const BREEDS = {
   // Golden and Labrador colours: broad head, hanging ears, a feathered tail.
   retriever: {
-    ...base, girth: 1.04, wide: 1.04, tail: 'plume', feather: true, fluff: 0.6, pant: true, muzzle: [0.25, 1.06],
+    ...base, long: true, girth: 1.04, wide: 1.04, tail: 'plume', feather: true, fluff: 0.6, pant: true, muzzle: [0.25, 1.06],
     regions: {
       // A paler chest, belly and backs of the legs.
       body: (c) => [['light', bellyBib(0.24, 0.26, 0.025, 1.7)(c)]],
@@ -568,7 +604,7 @@ const BREEDS = {
   },
   // A grey back and cap over white, pale eyes, a tail curled on the back.
   husky: {
-    ...base, girth: 1.06, ears: 'prick', tail: 'curl', tailLen: 1.05, fluff: 1.1, ruff: true, muzzle: [0.21, 0.94], pant: true, thick: 1.05,
+    ...base, long: true, girth: 1.06, ears: 'prick', tail: 'curl', tailLen: 1.05, fluff: 1.1, ruff: true, muzzle: [0.21, 0.94], pant: true, thick: 1.05,
     regions: {
       body: (c) => [['light', bellyBib(0.14, 0.27, 0.04)(c)]],
       neck: () => [['light', (x, y, z) => y - z * 1.3 + 0.02 + 0.03 * Math.sin(x * 19)]],
@@ -593,7 +629,7 @@ const BREEDS = {
   },
   // Long and low, great big ears, white chest and socks.
   corgi: {
-    ...base, leg: 0.46, len: 1.06, girth: 0.92, belly: 1.12, neck: 0.46, thick: 1.08, head: 1, ears: 'prick', earSize: 1.22, tail: 'nub', fluff: 0.9, muzzle: [0.18, 0.88], pant: true, legs: 1.12, paw: 1.02,
+    ...base, long: true, leg: 0.46, len: 1.06, girth: 0.92, belly: 1.12, neck: 0.46, thick: 1.08, head: 1, ears: 'prick', earSize: 1.22, tail: 'nub', fluff: 0.9, muzzle: [0.18, 0.88], pant: true, legs: 1.12, paw: 1.02,
     regions: {
       body: (c) => [['light', bellyBib(0.24, 0.27, 0.03, 1.7)(c)]],
       neck: () => [['light', (x, y, z) => y - z * 1.7 - 0.03 + 0.015 * Math.sin(x * 22)]],
@@ -603,6 +639,7 @@ const BREEDS = {
         const blaze = Math.max(u - 0.035 - Math.max(0, w - 0.3) * 0.35, 0.16 - w)
         return Math.min(muzzle, blaze, v + 0.07)
       }]],
+      foreUpper: white,
       foreLower: white,
       hindLower: ({ b2 }) => [['light', (x, y) => y + b2 * 0.45]],
       paw: white,

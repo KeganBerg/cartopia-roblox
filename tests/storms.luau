@@ -20,7 +20,7 @@ end
 local FIRST = 2000000 -- a storm number far from 0 (server time ~ 1.8e9 s)
 
 -- A server with a clock, a store in memory and one player we place by hand.
-local function make()
+local function make(boost)
 	local t = { now = 0, store = {}, paid = {}, spent = {}, coins = 1e9, later = {}, told = {}, pods = {}, podDone = {}, failStore = false }
 	t.pos, t.seated, t.busy = V(0, 0, 0), true, false
 	t.server = Server.new({
@@ -57,6 +57,9 @@ local function make()
 			t.coins -= coins
 			table.insert(t.spent, { coins = coins, what = what })
 			return true
+		end,
+		boost = boost and function(_, kind)
+			return boost[kind] or 1
 		end,
 		later = function(seconds, fn)
 			table.insert(t.later, { at = t.now + seconds, fn = fn })
@@ -427,6 +430,24 @@ return function(test)
 			assert(#t2.server:tick(0.5) == 0)
 			t2.now += 0.5
 		end
+	end)
+
+	-- Kegan 2026-12-26 ("Fix it: pay 2x, as the card says"): it used to be counted twice, here and
+	-- again as server/Boosts put it into the town.
+	test("server: with 2x Coins and 2x XP the card shows double, and the plain pay goes to Boosts to double", function()
+		local t = make({ coins = 2, xp = 2 })
+		local s, at = downAt(FIRST)
+		t.now = at
+		for _ = 1, 13 do
+			local st = Rules.at(t.now)
+			t.pos = V(st.x + st.width / 2 + 10, 0, st.z)
+			t.server:tick(0.5)
+			t.now += 0.5
+		end
+		local base = Rules.payFor("core", s.rating.ef)
+		assert(#t.paid == 1 and t.paid[1].coins == base.coins and t.paid[1].xp == base.xp and t.paid[1].gems == base.gems, "the town gets the plain pay")
+		local pay = t.told[1].pay
+		assert(pay.coins == base.coins * 2 and pay.xp == base.xp * 2 and pay.gems == base.gems, "the card shows what lands")
 	end)
 
 	test("server: swept away by the funnel, the chase is over till the next storm", function()

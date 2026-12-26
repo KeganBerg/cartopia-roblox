@@ -498,6 +498,18 @@ const stormRain = () => {
 // The glow round a stroke of lightning: bright down the middle, all along it.
 const stormGlow = () => downBeam(128, (x, y) => [1, 1, 1, Math.min(1, gauss(y, 0.12) + 0.45 * gauss(y, 0.42)) * (1 - smooth(0.8, 1, Math.abs(y)))])
 
+// A puff of storm cloud for particles: lumpy and thin, thickest in the middle, its edge melting right
+// away (smokehaze has a lit rim, which reads as bubbles when they're this big).
+const stormPuff = () => {
+  const n = fbmOf(noise2(1500))
+  return pixels(256, (x, y) => {
+    const l = n(x * 2.2 + 11, y * 2.2 + 7, 5), m = n(x * 4.5 + 31, y * 4.5 + 3, 4)
+    const d = Math.hypot(x, y) + 0.55 * (l - 0.5)
+    const g = 0.72 + 0.28 * smooth(0.3, 0.7, 0.6 * l + 0.4 * m - 0.12 * y)
+    return [g, g, g * 1.01, 0.85 * (1 - smooth(0.05, 0.85, d)) * (0.55 + 0.45 * smooth(0.3, 0.65, m)) * (1 - smooth(0.8, 0.98, Math.hypot(x, y)))]
+  })
+}
+
 // grid: frames per side, for a flipbook.
 const TEXTURES = [
   { key: 'leaf', grid: 4, make: () => tumble('leaf') },
@@ -525,6 +537,7 @@ const TEXTURES = [
   { key: 'stormrain', make: stormRain },
   { key: 'stormbank', make: stormBank },
   { key: 'stormglow', make: stormGlow },
+  { key: 'stormpuff', make: stormPuff },
 ]
 
 const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), 'utf8'))
