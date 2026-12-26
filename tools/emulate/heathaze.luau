@@ -90,9 +90,6 @@ for _, k in { "hazeroad", "hazeair" } do
 end
 local emitted = 0
 pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function(_, n) emitted += n end)
-local bends = false
-HeatHaze.canBend = function() return bends and not S.low end
-HeatHaze.LIVE = true
 HeatHaze.start()
 local cam = ws.CurrentCamera
 local function look(at, to)
@@ -119,7 +116,8 @@ end
 local anchor = folder:FindFirstChild("MirageAnchor")
 local bandList = {}
 for _, c in anchor:GetChildren() do
-	if c.ClassName == "Beam" then table.insert(bandList, c) end
+	-- (Each band is a pair of beams that go together: one of each.)
+	if c.ClassName == "Beam" and c.TextureSpeed ~= 0 and math.abs(c.TextureSpeed) < 0.1 then table.insert(bandList, c) end
 	if c.ClassName == "Attachment" then c.Position = V(0, 0, 0) end -- (no default to read here)
 end
 local vents = {}
@@ -254,10 +252,6 @@ check(showing() == 2, "two bands on phones")
 S.low = false
 run(2)
 smooth("phones")
-bends = true
-run(3)
-check(not broke, "asking for the bending Glass before its mesh is in is harmless")
-bends = false
 DayNight.desert = false
 run(2)
 

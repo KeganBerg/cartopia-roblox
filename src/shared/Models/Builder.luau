@@ -563,9 +563,8 @@ local function wheelKeys(): { [string]: boolean }
 	end
 	-- (And the townspeople's dogs, the animals and the gold nuggets, client/Dogs and client/AnimalMeshes: small meshes seen close up, their coats' colours cut
 	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
-	-- (And the heat haze's rippled Glass, client/HeatHaze: a coarse copy of it far off would be flat.)
 	for name, parts in Catalog.MODELS do
-		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" or name == "haze:ripple" then
+		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" then
 			for _, p in parts do
 				if p[1] == "m" then
 					set[p[13]] = true
