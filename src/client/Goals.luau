@@ -348,7 +348,7 @@ local function bar(parent: Instance, props: { [string]: any }, pct: number, back
 	Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1), BackgroundColor3 = GREEN, BorderSizePixel = 0, Visible = pct > 0, Parent = b }, { Ui.round(), Ui.gradient("#7ccf5a", "#3f9a2e") })
 	-- A chunky bar carries its count inside, in white with a dark edge.
 	if label then
-		Ui.text({ Name = "Count", Text = label, TextSize = 15, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
+		Ui.text({ Name = "Count", Text = label, TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Color3.fromHex("#29414f"), Parent = b })
 	end
 	return b
 end
@@ -393,7 +393,9 @@ local function row(ctx: any, list: Instance, order: number, o: RowOpts)
 	end)
 	Ui.text({ Text = o.text, Body = true, Weight = "heavy", TextSize = 19, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 24), Parent = main })
 	local have = math.min(o.have, o.target)
-	bar(main, { Position = UDim2.fromOffset(0, 29), Size = UDim2.new(1, 0, 0, 20) }, have / math.max(1, o.target), "#c9d6e6", `{Ui.commas(have)}/{Ui.commas(o.target)}`)
+	-- (22 tall for its 14px count: room above and below the letters' outline; 4 from the words
+	-- above and the reward below.)
+	bar(main, { Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 22) }, have / math.max(1, o.target), "#c9d6e6", `{Ui.commas(have)}/{Ui.commas(o.target)}`)
 	reward(main, UDim2.fromOffset(0, 54), o.pay)
 	local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(96, 48), Parent = r }
 	if o.claimed then

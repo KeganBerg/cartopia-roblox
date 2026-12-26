@@ -128,17 +128,21 @@ const assets = JSON.parse(readFileSync(join(ROOT, 'tools/models/assets.json'), '
 // The image inside each uploaded decal, where tools/models/resolve-images.mjs has found it.
 const IMAGES = join(ROOT, 'tools/models/images.json')
 const images = existsSync(IMAGES) ? JSON.parse(readFileSync(IMAGES, 'utf8')) : {}
-const decalOf = (key) => assets[`splash:${list.find((e) => e.key === key).name}`]
+// A redrawn picture not uploaded yet keeps the last upload under its key until a publish uploads it,
+// so a publish started from an older commit never shows a blank (2026-12-26: no car, no street).
+const decalOf = (key) => {
+  const now = assets[`splash:${list.find((e) => e.key === key).name}`]
+  if (now) return now
+  const before = Object.keys(assets).filter((k) => k.startsWith(`splash:${key}-`) && /^[0-9a-f]{16}$/.test(k.slice(key.length + 8)))
+  return before.length ? Math.max(...before.map((k) => assets[k])) : undefined
+}
 const id = (key) => {
   const decal = decalOf(key)
   return decal ? images[decal] ?? decal : 0
 }
-// Whether every picture is the image's own id (found by resolve-images or in Studio), so the
-// client can show them from its first frame without the server looking them up (server/Splash).
-const baked = list.every((e) => {
-  const decal = decalOf(e.key)
-  return decal && images[decal]
-})
+// The ids that are still a decal's (their image not found yet, by resolve-images or in Studio): the
+// server looks those up as it starts (server/Splash); the client shows the rest from its first frame.
+const rawIds = [...new Set(list.map((e) => decalOf(e.key)).filter((d) => d && !images[d]))]
 const r = (v) => +v.toFixed(5)
 const rect = (b) => `{ ${b.join(', ')} }`
 const lines = [
@@ -149,8 +153,8 @@ const lines = [
   '',
   'return {',
   `\tSEASON = "${season}",`,
-  '\t-- Whether every id below is already the image\'s own (no lookup needed, server/Splash).',
-  `\tbaked = ${baked},`,
+  '\t-- The ids below that are a decal\'s, whose image the server must look up (server/Splash).',
+  `\traw = {${rawIds.length ? ` ${rawIds.map((d) => `[${d}] = true`).join(', ')} ` : ''}} :: { [number]: boolean },`,
   `\twordmark = ${id('wordmark')},`,
   `\tglow = ${id('glow')},`,
   '\t-- The Hub events\' icons in one sheet, each by its tight { x, y, w, h } box (pixels).',
