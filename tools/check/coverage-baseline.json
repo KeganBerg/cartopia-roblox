@@ -53,6 +53,7 @@
     "src/shared/FishingDeck.luau",
     "src/shared/GamePasses.luau",
     "src/shared/HubPlaza.luau",
+    "src/shared/MeetLot.luau",
     "src/shared/IconImages.luau",
     "src/shared/Inferno.luau",
     "src/shared/Pictures.luau",
