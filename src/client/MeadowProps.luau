@@ -359,32 +359,16 @@ end
 -- round where it will be in LEAD seconds come in too, before they're on screen.
 local LEAD = 1.2
 local lastAt: Vector3? = nil
--- And the far part of the view: a tilted camera sees well past RADIUS on that side, where things
--- came in on screen however early they were asked for. Up to this far from the focus.
-local AHEAD, AHEAD_LOW = 700, 360
+-- And everywhere the screen shows: zoomed out, it sees well past RADIUS (a phone's view is over
+-- 1,000 studs across), and things came in on screen at its sides however early they were asked for.
+-- A square counts once it's within ENTER of the screen's size outside its edge, and stays till LEAVE.
+local FAR, FAR_LOW = 800, 640 -- studs from the focus: further off, a bench is a few pixels
+local ENTER, LEAVE = 0.3, 0.55
 
--- Where the ground near the top of the screen is, at most `most` studs from the focus.
-local function farView(at: Vector3, most: number): Vector3?
-	local cam = workspace.CurrentCamera
-	if not cam then
-		return nil
-	end
+local function onScreen(cam: Camera, x: number, z: number, margin: number): boolean
 	local size = cam.ViewportSize
-	local r = cam:ViewportPointToRay(size.X / 2, size.Y * 0.12)
-	local flat: Vector3
-	if r.Direction.Y < -0.02 then
-		local hit = r.Origin + r.Direction * ((MeadowLand.MEADOW_TOP - r.Origin.Y) / r.Direction.Y)
-		flat = Vector3.new(hit.X - at.X, 0, hit.Z - at.Z)
-	else
-		-- (Looking out at the horizon.)
-		flat = Vector3.new(r.Direction.X, 0, r.Direction.Z)
-		flat = if flat.Magnitude > 0.01 then flat.Unit * most else Vector3.zero
-	end
-	local d = flat.Magnitude
-	if d < 60 then
-		return nil
-	end
-	return Vector3.new(at.X, 0, at.Z) + flat * (math.min(d, most) / d)
+	local v = cam:WorldToViewportPoint(Vector3.new(x, MeadowLand.MEADOW_TOP, z))
+	return v.Z > 0 and v.X > -size.X * margin and v.X < size.X * (1 + margin) and v.Y > -size.Y * margin and v.Y < size.Y * (1 + margin)
 end
 
 local function look()
@@ -405,18 +389,19 @@ local function look()
 			end
 		end
 	end
-	if inside and at then
-		local far = farView(at, if Detail.low() then AHEAD_LOW else AHEAD)
-		if far then
-			-- (Squares overlap by a radius each step, so none are missed between.)
-			local steps = math.max(1, math.ceil((far - Vector3.new(at.X, 0, at.Z)).Magnitude / r))
-			for i = 1, steps do
-				table.insert(centres, at:Lerp(far, i / steps))
-			end
-		end
-	end
 	lastAt = at
 	local added = false
+	local function take(k: string, ix: number, iz: number)
+		want[k] = true
+		if not cells[k] then
+			local c: Cell = { models = {} }
+			cells[k] = c
+			for _, p in MeadowLand.cell(ix, iz, SEASON) do
+				table.insert(queue, { k, p })
+			end
+			added = true
+		end
+	end
 	for _, centre in centres do
 		for ix = math.floor((centre.X - r) / C), math.floor((centre.X + r) / C) do
 			for iz = math.floor((centre.Z - r) / C), math.floor((centre.Z + r) / C) do
@@ -424,17 +409,21 @@ local function look()
 				local d = math.max(math.abs(cx - centre.X), math.abs(cz - centre.Z)) - C / 2
 				local k = cellKey(ix, iz)
 				if d < r then
-					want[k] = true
-					if not cells[k] then
-						local c: Cell = { models = {} }
-						cells[k] = c
-						for _, p in MeadowLand.cell(ix, iz, SEASON) do
-							table.insert(queue, { k, p })
-						end
-						added = true
-					end
+					take(k, ix, iz)
 				elseif cells[k] and d < r + KEEP then
 					want[k] = true
+				end
+			end
+		end
+	end
+	local cam = workspace.CurrentCamera
+	if inside and at and cam then
+		local far = if Detail.low() then FAR_LOW else FAR
+		for ix = math.floor((at.X - far) / C), math.floor((at.X + far) / C) do
+			for iz = math.floor((at.Z - far) / C), math.floor((at.Z + far) / C) do
+				local k = cellKey(ix, iz)
+				if not want[k] and onScreen(cam, (ix + 0.5) * C, (iz + 0.5) * C, if cells[k] then LEAVE else ENTER) then
+					take(k, ix, iz)
 				end
 			end
 		end

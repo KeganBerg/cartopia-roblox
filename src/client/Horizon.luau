@@ -789,11 +789,6 @@ function Horizon.start()
 		local function redraw(noLandscape: boolean?)
 			local was = land
 			local fade = if was == nil then "all" elseif not noLandscape and not shownLandscape then "landscape" else nil
-			-- (The loading screen waits for new far land that's on its way in: ReplicatedFirst/Loading.
-			-- A swap for the same land, sharper, isn't seen.)
-			if fade then
-				workspace:SetAttribute("FarLandDrawing", true)
-			end
 			local made = Horizon.draw(origin, workspace, reach, noLandscape)
 			if made then
 				made.Name = "Horizon"
@@ -807,7 +802,6 @@ function Horizon.start()
 					end
 				end)
 			end
-			workspace:SetAttribute("FarLandDrawing", nil)
 		end
 		-- Drawn now, then again once the server has swapped in full-detail meshes (Builder
 		-- sharpenHorizon): the first copies crack apart from afar.
@@ -824,7 +818,6 @@ function Horizon.start()
 		end
 		local withLandscape = flag("LandscapeSharp") or flag("HorizonSharp")
 		local okDraw, errDraw = pcall(redraw, not withLandscape)
-		workspace:SetAttribute("FarLandDrawing", nil)
 		if not okDraw then
 			warn(`[Cartopia] far land: {errDraw}`)
 		end
@@ -839,12 +832,10 @@ function Horizon.start()
 						task.wait(0.5)
 						waited += 0.5
 					end
-					workspace:SetAttribute("FarLandDrawing", true)
 					-- (Let the last swapped meshes replicate.)
 					task.wait(2)
 					local whole = flag("HorizonSharp")
 					local ok, err = pcall(redraw)
-					workspace:SetAttribute("FarLandDrawing", nil)
 					if not ok then
 						warn(`[Cartopia] far land: {err}`)
 					end

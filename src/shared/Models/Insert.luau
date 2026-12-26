@@ -2,19 +2,21 @@
 -- Every InsertService:LoadAsset the server makes goes through here (server only): a few at a time
 -- and each tried again when it fails, since Roblox turns away a burst of loads, and a pack turned
 -- away for good left boxes in the town. Urgent loads (the loading screen's pictures) go ahead of
--- the 3D shapes, and the far land waits behind everything.
+-- the towns' 3D shapes, which players are waiting for, then come the several hundred textures and
+-- pictures (they went ahead of the shapes, and with slow files no shape came in at all, Studio
+-- 2026-12-26), and the far land waits behind everything.
 
 local Insert = {}
 
-export type Priority = "first" | "normal" | "last"
+export type Priority = "first" | "shapes" | "normal" | "last"
 
 local AT_ONCE = 16 -- loads in flight together
 local TRIES = 4
 local SLOW = 4 -- seconds before a load that hasn't answered gives its place to the next one
 local LIMIT = 10 -- seconds before it's asked for again
 
-local ORDER = { "first", "normal", "last" }
-local queues: { [string]: { () -> () } } = { first = {}, normal = {}, last = {} }
+local ORDER = { "first", "shapes", "normal", "last" }
+local queues: { [string]: { () -> () } } = { first = {}, shapes = {}, normal = {}, last = {} }
 local running = 0
 
 local function nextJob(): (() -> ())?
