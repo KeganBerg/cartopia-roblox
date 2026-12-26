@@ -2644,6 +2644,52 @@ local function clickAll(label, open, screen)
 	hud.ctx.close()
 end
 
+-- The goal tracker opens the Goals menu. Its red dot (client/Guide) says there's a goal a new town
+-- hasn't looked at yet: it goes as Goals opens and is back with the next goal, for the first levels.
+-- (Before the button checks below: they open Goals too, which counts as looking.)
+do
+	local tracker = hud.root:FindFirstChild("GoalTracker", true)
+	local dot = tracker:FindFirstChild("GoalDot")
+	local store = emu.require(RS.Shared.Game.store)
+	local was = store.useGame.getState()
+	local function set(state)
+		store.useGame.setState(state)
+		Emu.resumeWaits()
+	end
+	local function expect(what, want)
+		print(`goal dot {what}: {if dot.Visible then "on" else "off"}`)
+		assert(dot.Visible == want, `the goal tracker's red dot should be {if want then "on" else "off"} {what}`)
+	end
+	local claimed = {}
+	local function nextGoal()
+		claimed = table.clone(claimed)
+		local s = store.useGame.getState()
+		local shown = emu.require(client.Goals).tracked(s).text
+		for _, g in store.activeGoals(s) do
+			if g.text == shown then
+				table.insert(claimed, g.id)
+			end
+		end
+		set({ claimedGoals = claimed })
+	end
+	set({ tutorial = 5, level = 1, claimedGoals = {} })
+	expect("during the tutorial", false)
+	set({ tutorial = 99 })
+	expect("after the tutorial", true)
+	signalFor(tracker:FindFirstChild("Row"), "Activated"):Fire()
+	Emu.resumeWaits()
+	assert(hud.ctx.panel() == "goals", "tapping the goal tracker didn't open Goals")
+	expect("with Goals open", false)
+	hud.ctx.close()
+	Emu.resumeWaits()
+	set({ coins = was.coins + 1 })
+	expect("once looked at", false)
+	nextGoal()
+	expect("with the next goal", true)
+	set({ level = 5 })
+	expect("at level 5", false)
+	set({ tutorial = was.tutorial, level = was.level, claimedGoals = was.claimedGoals, coins = was.coins })
+end
 clickAll("hud", function() end)
 -- Rusty's Rescue, with a car on the lot and one in the bay, so every part of it has buttons.
 local function rustyTown()
@@ -2767,52 +2813,6 @@ end
 stuckCar(nil)
 -- The shop's price buttons, tapped the way a player taps them: each must start building (an
 -- affordable one) or open the "you need" popup (a locked or too dear one), never nothing.
--- The goal tracker opens the Goals menu. Its red dot (client/Guide) says there's a goal a new town
--- hasn't looked at yet: it goes as Goals opens and is back with the next goal, for the first levels.
-do
-	local tracker = hud.root:FindFirstChild("GoalTracker", true)
-	local dot = tracker:FindFirstChild("GoalDot")
-	local store = emu.require(RS.Shared.Game.store)
-	local was = store.useGame.getState()
-	local function set(state)
-		store.useGame.setState(state)
-		Emu.resumeWaits()
-	end
-	local function expect(what, want)
-		print(`goal dot {what}: {if dot.Visible then "on" else "off"}`)
-		assert(dot.Visible == want, `the goal tracker's red dot should be {if want then "on" else "off"} {what}`)
-	end
-	local claimed = {}
-	local function nextGoal()
-		claimed = table.clone(claimed)
-		local s = store.useGame.getState()
-		local shown = emu.require(client.Goals).tracked(s).text
-		for _, g in store.activeGoals(s) do
-			if g.text == shown then
-				table.insert(claimed, g.id)
-			end
-		end
-		set({ claimedGoals = claimed })
-	end
-	set({ tutorial = 5, level = 1, claimedGoals = {} })
-	expect("during the tutorial", false)
-	set({ tutorial = 99 })
-	expect("after the tutorial", true)
-	signalFor(tracker:FindFirstChild("Row"), "Activated"):Fire()
-	Emu.resumeWaits()
-	assert(hud.ctx.panel() == "goals", "tapping the goal tracker didn't open Goals")
-	expect("with Goals open", false)
-	hud.ctx.close()
-	Emu.resumeWaits()
-	set({ coins = was.coins + 1 })
-	expect("once looked at", false)
-	nextGoal()
-	expect("with the next goal", true)
-	set({ level = 5 })
-	expect("at level 5", false)
-	set({ tutorial = was.tutorial, level = was.level, claimedGoals = was.claimedGoals, coins = was.coins })
-end
-
 do
 	local Placement = emu.require(client.Placement)
 	local tabs = { "cars", "business", "homes", "services", "rec" }
