@@ -636,6 +636,8 @@ task.spawn(function()
 	-- Every car's tyres and rims at full detail (Roblox's own detail drew them as flat grey discs),
 	-- once the countryside's far copy is (Builder.sharpenWheels waits for it).
 	task.spawn(Builder.sharpenWheels)
+	-- (Again for any whose pack came late: the townspeople's dogs load with the far land.)
+	task.delay(120, Builder.sharpenWheels)
 	-- The race venues' and rescue lot's own meshes come in next, then the race venues' at full
 	-- detail (Builder.sharpenRaces, after the far land's), again for any that came late.
 	task.spawn(function()
