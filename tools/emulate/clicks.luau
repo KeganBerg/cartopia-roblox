@@ -1486,7 +1486,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		end
 	end
 	-- Out in the world: everything that stacks at the top (topShots' states), each also with the
-	-- city minimap where it sits on foot in Meridian and the phone's drive buttons (client/GetIn).
+	-- city minimap where it sits on foot in Velora and the phone's drive buttons (client/GetIn).
 	-- The phone's drive buttons (client/GetIn), as in a car on a touch screen: painted by GetIn's
 	-- own rules (they step aside under a menu or pop-up).
 	local TC = emu.require(client.TownCamera)
@@ -1554,7 +1554,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 		if driveButtons(true) then
 			settle()
 			Ov.check("world " .. name .. " +driving", screens(), W, H)
-			-- In Meridian: the minimap in the top-right corner (the button column is away in a
+			-- In Velora: the minimap in the top-right corner (the button column is away in a
 			-- car), under a phone's EXIT/📸 up there.
 			if mini then
 				local CM = emu.require(client.Popups.CityMap)
@@ -2207,7 +2207,7 @@ _G.topShots = function(hudArg, playerArg, W, H)
 	Emu.resumeWaits()
 	dump("laps")
 	RH._event({ op = "off" })
-	-- Meridian Arena's score card (client/ArenaCard) with the quest still on: mid-game, then before
+	-- Velora Arena's score card (client/ArenaCard) with the quest still on: mid-game, then before
 	-- the tip-off.
 	do
 		local AC = emu.require(client.ArenaCard)
@@ -7801,7 +7801,7 @@ do
 		Tips.GAP = 90
 		Tips.SETTLE = 20
 		local Ui = emu.require(client.Ui)
-		for _, line in { "🕹️ Move the stick to drive   hold BOOST for speed", "🚗 W A S D to drive   hold SHIFT to boost", "🪧 Follow the road signs to the Hub and Meridian City", "🌀 Or tap Warp to jump to the Hub or the Raceway" } do
+		for _, line in { "🕹️ Move the stick to drive   hold BOOST for speed", "🚗 W A S D to drive   hold SHIFT to boost", "🪧 Follow the road signs to the Hub and Velora City", "🌀 Or tap Warp to jump to the Hub or the Raceway" } do
 			print(`first drive hint: {math.floor(Ui.textWidth(line, 18) + 36)}px  {line}`)
 		end
 	end

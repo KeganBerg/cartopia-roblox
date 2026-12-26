@@ -1054,7 +1054,7 @@ local function pierPieces(): { Piece }
 			Kit.post(out, "BoardLeg", du + e * 2.4, top, dv, 6.6, 0.3, "#2b2f33", "Metal", { lod = "near" })
 		end
 		local d = Kit.box(out, "Departures", "Block", du, top + 5, dv, 5.6, 3, 0.3, "#1d2a33", "SmoothPlastic", { lod = "near", ry = math.pi })
-		d.text, d.tc, d.font, d.both, d.glow = "SUNBIRD\nTO MERIDIAN", "#ffd54f", "LuckiestGuy", true, true
+		d.text, d.tc, d.font, d.both, d.glow = "SUNBIRD\nTO VELORA", "#ffd54f", "LuckiestGuy", true, true
 	end
 	-- A gangway arch over where the ferry's ramp lands, with its name board.
 	do
@@ -1062,7 +1062,7 @@ local function pierPieces(): { Piece }
 			Kit.post(out, "GangPost", e * 8, top, L + HEAD_D - 3.2, 10, 0.8, "#f4f1ea", "Wood", { lod = "both", solid = true })
 		end
 		local g = Kit.box(out, "GangBoard", "Block", 0, top + 9.4, L + HEAD_D - 3.2, 17, 2, 0.4, "#1f6f8b", "Wood", { lod = "near" })
-		g.text, g.tc, g.font, g.both = "FERRY TO MERIDIAN", "#ffffff", "LuckiestGuy", true
+		g.text, g.tc, g.font, g.both = "FERRY TO VELORA", "#ffffff", "LuckiestGuy", true
 	end
 	return out
 end

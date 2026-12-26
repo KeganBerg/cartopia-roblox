@@ -61,12 +61,12 @@ local STATES = {
 	wires = "wires",
 	escaped = "escaped",
 	busted = "busted",
-	-- The Meridian Reserve (part 2): the plan card's tabs, the loop step, the loop clock, seen.
+	-- The Velora Reserve (part 2): the plan card's tabs, the loop step, the loop clock, seen.
 	plan2 = "plan2",
-	rhack = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, t0 = now - 20, loopUntil = 0, seen = 0 }),
-	rloop = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, t0 = now - 40, loopUntil = 0, seen = 0 }),
-	rlooped = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, drill = true, progress = 0.3, heat = 0.2, t0 = now - 60, loopUntil = now + 34, seen = 0 }),
-	rseen = view({ heist = "reserve", site = "reserve", bank = "Meridian Reserve", bags = 10, left = 10, hacked = true, t0 = now - 50, loopUntil = 0, seen = 0.6 }),
+	rhack = view({ heist = "reserve", site = "reserve", bank = "Velora Reserve", bags = 10, left = 10, t0 = now - 20, loopUntil = 0, seen = 0 }),
+	rloop = view({ heist = "reserve", site = "reserve", bank = "Velora Reserve", bags = 10, left = 10, hacked = true, t0 = now - 40, loopUntil = 0, seen = 0 }),
+	rlooped = view({ heist = "reserve", site = "reserve", bank = "Velora Reserve", bags = 10, left = 10, hacked = true, drill = true, progress = 0.3, heat = 0.2, t0 = now - 60, loopUntil = now + 34, seen = 0 }),
+	rseen = view({ heist = "reserve", site = "reserve", bank = "Velora Reserve", bags = 10, left = 10, hacked = true, t0 = now - 50, loopUntil = 0, seen = 0.6 }),
 	rescaped = "rescaped",
 	-- The Diamond Exchange (part 3): three tabs (it locked, it open), the key steps, a laser.
 	plan3 = "plan3",

@@ -1,5 +1,5 @@
 --!strict
--- The story, "Meridian Nights", in the world on this player's screen (shared/Story; the missions
+-- The story, "Velora Nights", in the world on this player's screen (shared/Story; the missions
 -- move on and pay through server/SideQuests like any Side Quest):
 --   - the cast where they stand (Maya at Cruz Customs, Jett by his race's start box while that
 --     race is next), drawn like the Side Quests' townsfolk (client/QuestFolk) with their name over
@@ -257,7 +257,7 @@ Story.kerbStop = kerbStop
 -- Under the city (the tunnels: shared/Sewer), the GPS shows the way to the drain on the square.
 local function surface(x: number, y: number, z: number, name: string): (number, number, string)
 	if y < Metro.Y - 20 then
-		return Sewer.GRATE.x, Sewer.GRATE.z, "the drain in Meridian Square"
+		return Sewer.GRATE.x, Sewer.GRATE.z, "the drain in Velora Square"
 	end
 	return x, z, name
 end

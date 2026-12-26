@@ -2330,14 +2330,14 @@ FIT.broker = function(kit)
 	kit:box("MarketWall", 0, 4.5, D - 0.6, mw, 7, 0.3, "#0b1622", "SmoothPlastic")
 	kit:box("MarketFrame", 0, 4.3, D - 0.55, mw + 0.6, 7.4, 0.2, "#2b2e33", "Metal")
 	local head = kit:box("MarketTitle", 0, 9.6, D - 0.8, math.min(mw - 2, 14), 1.4, 0.1, "#0b1622", "SmoothPlastic")
-	head.text, head.tc, head.font = "MERIDIAN 500  +1.84%", UP, "GothamBlack"
+	head.text, head.tc, head.font = "VELORA 500  +1.84%", UP, "GothamBlack"
 	local nb = math.floor((mw - 2) / 1.3)
 	for k = 0, nb - 1 do
 		local h = 0.6 + 3.4 * hash(kit.seed + k, 41)
 		kit:box("MarketBar", -mw / 2 + 1 + (k + 0.5) * (mw - 2) / nb, 5, D - 0.8, 0.8, h, 0.1, if hash(kit.seed + k, 42) < 0.65 then UP else DOWN, "Neon")
 	end
 	-- The cities' clocks over the market wall.
-	local CLOCKS = { "MERIDIAN", "HIGHVALE", "THE HUB", "THE FARMS" }
+	local CLOCKS = { "VELORA", "HIGHVALE", "THE HUB", "THE FARMS" }
 	for k, name in CLOCKS do
 		local a = -mw / 2 + (k - 0.5) * mw / #CLOCKS
 		local face = kit:rod("WallClock", a, 13, D - 0.5, 0.2, 1.5, "#fafafa")

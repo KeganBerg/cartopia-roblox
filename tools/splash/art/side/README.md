@@ -1,7 +1,7 @@
 # Loading screen art, side on
 
 The loading screen (src/first/LoadingScreen.luau) drives the player's car side on past Main
-Street and Meridian's skyline. These pictures are made from the web game's own models.
+Street and Velora's skyline. These pictures are made from the web game's own models.
 
 Setup: copy this folder into the web repo as `scripts/side/`, `npm ci` there and run
 `npx vite --port 5173`.

@@ -292,7 +292,7 @@ AREAS.guspipes = {
 	end,
 }
 
--- The Midnight Museum on its Meridian block (its street level is the city's, not the hills').
+-- The Midnight Museum on its Velora block (its street level is the city's, not the hills').
 AREAS.museum = {
 	pieces = function()
 		local Mu = emu.require(RS.Shared.Museum)
@@ -303,7 +303,7 @@ AREAS.museum = {
 	end,
 }
 
--- The Meridian Reserve bank and The Hideout garage behind it (shared/Reserve: heists).
+-- The Velora Reserve bank and The Hideout garage behind it (shared/Reserve: heists).
 AREAS.reserve = {
 	pieces = function()
 		local Re = emu.require(RS.Shared.Reserve)
@@ -347,7 +347,7 @@ AREAS.phantom = {
 }
 
 -- The countryside past the ring road, in winter (the season it's in most of the time players see
--- it now): the Old Meridian Road's poles, barricades and tunnel (shared/OldRoad, world pieces),
+-- it now): the Old Velora Road's poles, barricades and tunnel (shared/OldRoad, world pieces),
 -- and round a spot on each side of the band (the old road's start, the west hills, the south
 -- woods, the lake shore, the mountain pass) what client/Farmland draws near the player: the
 -- countryside's rocks, shrubs and stands of trees (FarmProps.cell) and the ground cover

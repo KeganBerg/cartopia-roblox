@@ -3,7 +3,7 @@ import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { body, cabin, rr } from '../rollCars/kit'
 import { SIDES, band, beacon, box, bumper, endBand, grab, grille, handle, lamp, lightBar, plate, rbox, seam, shell, sideWindow, truckMirror } from './svckit'
 
-// Meridian Rescue ambulance: a van-fronted box ambulance. A short bonnet with a chrome grille and
+// Velora Rescue ambulance: a van-fronted box ambulance. A short bonnet with a chrome grille and
 // square lamps, a cab with a raked windscreen and a red-and-white light bar, then a tall white
 // patient box: a red band and a row of red checks down each side, a red cross, a side door with a
 // window and grab handle, frosted windows high up, scene lamps and red beacons at its corners, an

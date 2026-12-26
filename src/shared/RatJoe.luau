@@ -1,5 +1,5 @@
 --!strict
--- Rat Joe: the boss of Joe's Cistern under Meridian (shared/Sewer; client/RatJoe runs the fight).
+-- Rat Joe: the boss of Joe's Cistern under Velora (shared/Sewer; client/RatJoe runs the fight).
 -- A fat sewer rat as tall as a house, standing on his junk heap in a tatty green waistcoat, a
 -- crumpled top hat and a gold chain, one gold tooth, a scar over his eye. Kegan's idea
 -- (2026-12-14): you beat him with your car: drift through a bomb and it flies at him.

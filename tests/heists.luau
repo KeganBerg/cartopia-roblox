@@ -19,7 +19,7 @@ return function(test)
 		-- Corner Bank Job: 6 bags of half a unit, 80 XP, no gems, 2 stars, a crew of 1-4.
 		assert(c.bags == 6 and c.bagUnits == 0.5 and c.xp == 80 and c.gems == 0 and c.stars == 2 and c.crewMin == 1 and c.crewMax == 4, "corner")
 		assert(Heists.take(c, 1).coins == 525 and Heists.take(c, 10).coins == 1200 and Heists.take(c, 30).coins == 2700, "corner takes")
-		-- Meridian Reserve: 10 bags of a unit, 160 XP, 5 gems, 3 stars.
+		-- Velora Reserve: 10 bags of a unit, 160 XP, 5 gems, 3 stars.
 		assert(r.bags == 10 and r.bagUnits == 1 and r.xp == 160 and r.gems == 5 and r.stars == 3, "reserve")
 		assert(Heists.take(r, 10).coins == 4000, "reserve take at 10")
 		-- Diamond Exchange: 14 bags of 1.5 units, 280 XP, 15 gems, 4 stars, 2-4 crew, after 3 Reserve heists.
@@ -434,7 +434,7 @@ return function(test)
 	end)
 
 	---------------------------------------------------------------------------------------------
-	-- Part 2: the Meridian Reserve (its guards, cameras, the camera loop and the big vault).
+	-- Part 2: the Velora Reserve (its guards, cameras, the camera loop and the big vault).
 
 	test("heists: the Reserve's job spots are in the right rooms, clear of its furniture", function()
 		local s = Heists.reserveSpots(10)

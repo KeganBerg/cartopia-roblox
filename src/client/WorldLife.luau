@@ -60,7 +60,7 @@ local SHOWN = 1400 -- studs from the camera a car is drawn within; past it, it c
 -- How far from the camera it comes back: just inside SHOWN, so cars drive in from the distance
 -- rather than popping up close by.
 local RESPAWN_NEAR, RESPAWN_FAR = 1150, 1350
--- In the cities (shared/CityStreets: Meridian City, its highway and Downtown Highvale) the streets
+-- In the cities (shared/CityStreets: Velora City, its highway and Downtown Highvale) the streets
 -- are closer together and the towers hide what's round the corner, so the traffic stays nearer the
 -- player: drawn within CITY_SHOWN, coming back between CITY_NEAR and CITY_FAR (and never closer
 -- than 3/4 of CITY_FAR on the street the player is looking along).
@@ -380,7 +380,7 @@ local function sizeOf(c: Car): (number, number)
 	return footprint((c.model:GetAttribute("Build") or c.model:GetAttribute("Model") or "") :: string)
 end
 
--- How far a car's kerb is from its road's middle (Meridian's highway is wider).
+-- How far a car's kerb is from its road's middle (Velora's highway is wider).
 local function kerbOf(c: Car): number
 	local n = c.net
 	if n.name == CityStreets.MERIDIAN.name and c.along == "z" and c.line == 0 and c.s < Metro.V0 then
@@ -877,7 +877,7 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- Emergencies (client/Emergency): the ambulance to someone knocked down, the police car and the
--- fire engine to a wreck, from their stations by Meridian's square (shared/CityServices).
+-- fire engine to a wreck, from their stations by Velora's square (shared/CityServices).
 
 local MAX_TRIP = 2600 -- studs (block by block) from its station a vehicle drives; further, it
 -- comes in from out of sight on the way from there instead
@@ -910,7 +910,7 @@ local function cityAt(p: Vector3): Net?
 				return n
 			end
 			if n.ends[`z0`] and math.abs(q.X) < 150 and q.Z > n.ends[`z0`][1] and q.Z < n.zs[1] then
-				return n -- (Meridian's highway)
+				return n -- (Velora's highway)
 			end
 		end
 	end
@@ -1478,7 +1478,7 @@ local function stopForLight(c: Car, now: number): number?
 	if not nextLine or ahead > 220 then
 		return nil
 	end
-	-- (Short of a wide street across, Meridian's race boulevard, by as much more as it's wider.)
+	-- (Short of a wide street across, Velora's race boulevard, by as much more as it's wider.)
 	local across = if c.along == "x" then "z" else "x"
 	local before = ahead - STOP - (CityStreets.halfAt(d, across, nextLine, c.line) - d.kerb)
 	if before < -2 then
@@ -1967,7 +1967,7 @@ local function stepCar(c: Car, dt: number, me: Vector3?, rng: Random, now: numbe
 	end
 end
 
--- The traffic's nets: the roads between the plots, and each city's streets (Meridian's with its
+-- The traffic's nets: the roads between the plots, and each city's streets (Velora's with its
 -- highway out to Highvale's outer crossing, where the two hand cars over to each other).
 local function buildNets(g: Grid): { Net }
 	local world: Net = {

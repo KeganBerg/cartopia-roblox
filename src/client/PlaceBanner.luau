@@ -1,6 +1,6 @@
 --!strict
--- The big title as you arrive somewhere new (shared/Places): drive into Meridian City and
--- "MERIDIAN CITY" rises in the middle of the screen over a soft dark glow, its picture above and
+-- The big title as you arrive somewhere new (shared/Places): drive into Velora City and
+-- "VELORA CITY" rises in the middle of the screen over a soft dark glow, its picture above and
 -- one line under it, then drifts away after a few seconds. The way open-world games name a place.
 --
 -- A secret's own code calls PlaceBanner.show(title, sub, icon, true) as someone first gets in
@@ -435,7 +435,7 @@ function PlaceBanner.start()
 				end
 				-- Still in the place they were in (a looser edge)?
 				if here and Places.inside(here, pos.X, pos.Z, PlaceBanner.LEAVE) then
-					-- A place inside it (the Raceway in Meridian) still gets its banner.
+					-- A place inside it (the Raceway in Velora) still gets its banner.
 					local inner = Places.at(pos.X, pos.Z)
 					if not inner or inner.id == here then
 						return
@@ -447,7 +447,7 @@ function PlaceBanner.start()
 				if not p then
 					return
 				end
-				-- (Into a place inside the one you're in, like Sal's Cabs in Meridian: back out of
+				-- (Into a place inside the one you're in, like Sal's Cabs in Velora: back out of
 				-- it is still the same city, no banner for that again.)
 				if was and outer[was] == p.id then
 					outer[was] = nil

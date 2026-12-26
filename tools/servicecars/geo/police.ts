@@ -5,7 +5,7 @@ import { glassRing, plane, poly, type ExoticFit, type ExoticHelpers } from '../e
 import { body, brakes, cabin, canopy, rr, tube, wells } from '../rollCars/kit'
 import { SIDES, box, bumper, grille, lamp, lightBar, plate, rbox } from './svckit'
 
-// Meridian Police cruiser: a black-and-white patrol sedan. A long bonnet with a black push bar over
+// Velora Police cruiser: a black-and-white patrol sedan. A long bonnet with a black push bar over
 // the grille, a glass house with a light bar across its roof (red on the left, blue on the right,
 // white in the middle), white front doors with a gold star and a blue line down the sides, a
 // spotlight on the driver's pillar, a whip aerial on the boot, and tail lamps across its back.

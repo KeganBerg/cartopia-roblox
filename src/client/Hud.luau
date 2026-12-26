@@ -1744,7 +1744,7 @@ function Hud.start()
 		HubEventPill = true,
 	}
 	-- Out in the world (on foot or driving, any screen): the town's name and MY CARS are for the
-	-- view over your town. Out there they read "MY TOWN" at the Hub and in Meridian and, with the
+	-- view over your town. Out there they read "MY TOWN" at the Hub and in Velora and, with the
 	-- goal card, stacked four deep over the Hub's signs (new-player play-through, 2026-12-21).
 	local WORLD_HIDE: { [string]: boolean } = {
 		TownName = true, MyCars = true,

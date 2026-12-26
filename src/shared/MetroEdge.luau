@@ -1,6 +1,6 @@
 --!strict
 --!native
--- Meridian's outskirts: the land round Meridian City and along its highway in from Downtown
+-- Velora's outskirts: the land round Velora City and along its highway in from Downtown
 -- Highvale, past the world's edge. Before this the city stood on the far land's plain, pressed flat
 -- for 1,300 studs round it: from the highway and the city's outer streets there was nothing but
 -- empty snow out to the hills (Kegan, 2026-12-14: "fill the users view with terrain or structure").

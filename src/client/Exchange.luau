@@ -1,6 +1,6 @@
 --!strict
 -- The Diamond Exchange on this player's screen (shared/Exchange lays it out; server/Heists runs its
--- heist). Built on this client only, in tiers by distance, like the Meridian Reserve (client/Reserve).
+-- heist). Built on this client only, in tiers by distance, like the Velora Reserve (client/Reserve).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

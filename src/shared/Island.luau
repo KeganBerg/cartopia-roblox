@@ -1,9 +1,9 @@
 --!strict
--- Mango Key (Kegan's pick, 2026-12-23): a sunny island out at sea past Meridian City, reached by the
+-- Mango Key (Kegan's pick, 2026-12-23): a sunny island out at sea past Velora City, reached by the
 -- ferry from the Seaport. This is its shape, as plain arithmetic, so the server (server/Island
 -- writes its ground as Terrain), the client (client/Island, client/Farmland) and the tests share it.
 --
---   - the island: a rounded shore (Island.shore) with Port Sol's bay facing Meridian, white beaches,
+--   - the island: a rounded shore (Island.shore) with Port Sol's bay facing Velora, white beaches,
 --     green land rising inland and Mount Ember, the volcano, in its middle (Island.sample)
 --   - the sea round it: shallow turquoise water over sand out to the reef, then deep blue
 --   - the Coast Road: one loop all the way round (Island.ROAD, a polyline at 8 studs), laid as parts
@@ -16,11 +16,11 @@
 local Island = {}
 
 Island.NAME = "MANGO KEY"
-Island.X, Island.Z = -17200, -12300 -- the island's middle, about 8,000 studs out past Meridian's back corner
+Island.X, Island.Z = -17200, -12300 -- the island's middle, about 8,000 studs out past Velora's back corner
 Island.WATER = 0 -- the sea's top
 Island.A, Island.B = 900, 760 -- the shore's half widths along x and z (before its bays and headlands)
 -- Toward the Seaport's harbour (shared/Harbour's block, x -11,229, z -6,661): Port Sol and its bay face
--- that way, so the ferry comes in from Meridian.
+-- that way, so the ferry comes in from Velora.
 Island.PORT = math.atan2(-6661 - Island.Z, -11229 - Island.X)
 Island.BEACH = 64 -- the sand's width, in from the water's edge
 Island.ROAD_IN = 160 -- the Coast Road's middle line, this far in from the shore (bays aside)
