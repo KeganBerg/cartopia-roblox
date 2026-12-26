@@ -250,4 +250,99 @@ return function(test)
 		end
 		expectEq(#Crews.forPlayer(many, 5, 101 * day), Crews.SHOW, "at most SHOW")
 	end)
+
+	test("crews: a Leader's invite lets a player straight in, whoever may join", function()
+		local w = make()
+		local id = w.c:create(1, who("Ann"), spec({ joinMode = "closed", minLevel = 20 }))
+		expectEq(select(2, w.c:invite(9, "Zed", 2)), "no crew", "needs a crew")
+		expectEq(w.c:invite(1, "Ann", 2, 5), "invited", "sent")
+		expectEq(select(2, w.c:invite(1, "Ann", 2, 5)), "invited", "once")
+		expectEq(w.c:sent(1, id)[1], 2, "remembered as sent")
+		expectEq(#w.c:sent(1, id), 1, "the second one didn't count")
+		local inv = w.c:invites(2)
+		expectEq(#inv, 1, "waiting")
+		expectEq(inv[1].byName, "Ann", "who sent it")
+		expectEq(inv[1].name, "Night Riders", "the crew")
+		local r, _, by = w.c:answerInvite(2, who("Bo", 5), id, true)
+		expectEq(r, "joined", "in")
+		expectEq(by, 1, "whose invite")
+		expectEq(w.c:mineId(2), id, "claimed")
+		expectEq(#w.c:invites(2), 0, "invites cleared")
+		expectEq(select(2, w.c:invite(1, "Ann", 2)), "has crew", "already in")
+		expectEq(select(2, w.c:invite(2, "Bo", 3)), "invite rank", "a Member can't, unless it's open")
+	end)
+
+	test("crews: invites turned down, run out, and limits", function()
+		local w = make()
+		local id = w.c:create(1, who("Ann"), spec())
+		w.c:invite(1, "Ann", 2)
+		expectEq(w.c:answerInvite(2, who("Bo"), id, false), "declined", "no thanks")
+		expectEq(#w.c:invites(2), 0, "gone")
+		expectEq(select(2, w.c:answerInvite(2, who("Bo"), id, true)), "invite gone", "can't be taken later")
+		expectEq(select(2, w.c:invite(1, "Ann", 2)), "declined", "nor sent again")
+		w.now += Crews.INVITE_LIFE + 1
+		expectEq(w.c:invite(1, "Ann", 2), "invited", "a week on it can")
+		w.now += Crews.INVITE_LIFE + 1
+		expectEq(select(2, w.c:answerInvite(2, who("Bo"), id, true)), "invite gone", "run out")
+		for i = 1, Crews.INVITES_A_DAY do
+			expectEq(w.c:invite(1, "Ann", 100 + i), "invited", "sent")
+		end
+		expectEq(select(2, w.c:invite(1, "Ann", 200)), "invite limit", "20 a day")
+		w.now += 86401
+		expectEq(w.c:invite(1, "Ann", 200), "invited", "the next day")
+		-- Five crews at most wait on one player.
+		for i = 1, Crews.MAX_INVITES do
+			w.c:create(300 + i, who("L"), spec({ name = `Crew {i}`, tag = `C{i}` }))
+			expectEq(w.c:invite(300 + i, "L", 50), "invited", "room")
+		end
+		expectEq(select(2, w.c:invite(1, "Ann", 50)), "invites full", "no more")
+	end)
+
+	test("crews: a Member's invite works like joining from the list", function()
+		local w = make()
+		local id = w.c:create(1, who("Ann"), spec({ minLevel = 8 }))
+		w.c:ask(2, who("Bo"), id)
+		expectEq(select(2, w.c:invite(2, "Bo", 3, 5)), "their level", "too low")
+		expectEq(w.c:invite(2, "Bo", 3), "invited", "level not known")
+		expectEq(select(2, w.c:answerInvite(3, who("Cy", 5), id, true)), "level", "still too low")
+		expectEq(w.c:mineId(3), nil, "not claimed")
+		w.c:settings(1, { emblem = "🏁", color = "#ff7043", motto = "", minLevel = 1, joinMode = "request" })
+		expectEq(w.c:answerInvite(3, who("Cy", 5), id, true), "requested", "now it asks first")
+		-- Someone already asking: the Leader's invite says yes.
+		expectEq(w.c:invite(1, "Ann", 3), "joined", "in")
+		expectEq(w.c:mineId(3), id, "claimed")
+	end)
+
+	test("crews: a full or closed-down crew's invite", function()
+		local w = make()
+		local id = w.c:create(1, who("Ann"), spec())
+		w.c:invite(1, "Ann", 99)
+		for i = 2, Crews.CAP do
+			w.c:ask(i, who("D"), id)
+		end
+		expectEq(select(2, w.c:invite(1, "Ann", 98)), "crew full", "no room")
+		expectEq(#w.c:invites(99), 0, "not shown while full")
+		expectEq(select(2, w.c:answerInvite(99, who("Zed"), id, true)), "full", "full")
+		expectEq(w.c:mineId(99), nil, "not claimed")
+		local two = w.c:create(98, who("Two"), spec({ name = "Second", tag = "TW" }))
+		w.c:invite(98, "Two", 97)
+		w.c:leave(98)
+		expectEq(#w.c:invites(97), 0, "the crew closed")
+		expectEq(select(2, w.c:answerInvite(97, who("Q"), two, true)), "gone", "gone")
+	end)
+
+	test("crews: only drivers seen in the last 7 days are active", function()
+		local w = make()
+		w.now = 100 * 86400
+		local id = w.c:create(1, who("Ann"), spec())
+		w.c:ask(2, who("Bo"), id)
+		expectEq(Crews.active(w.c:crew(id), w.now), 2, "both just joined")
+		w.now += 8 * 86400
+		expectEq(Crews.active(w.c:crew(id), w.now), 0, "nobody lately")
+		w.c:touch(1, who("Ann"))
+		expectEq(Crews.active(w.c:crew(id), w.now), 1, "Ann is back")
+		local c = w.c:crew(id)
+		c.members["2"].wk = "w9"
+		expectEq(Crews.active(c, w.now, "w9"), 2, "seen this week, before the stamp was kept")
+	end)
 end

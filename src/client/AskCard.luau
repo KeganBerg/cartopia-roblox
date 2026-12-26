@@ -23,10 +23,33 @@ export type Ask = {
 	stroke: Color3,
 	sound: () -> (),
 	answer: (boolean) -> (),
+	-- Its own look, in place of the small card's (client/CrewInvites), and its turn (Notices.card).
+	draw: ((parent: Instance, reply: (boolean) -> ()) -> Frame)?,
+	rank: number?,
 }
 
 -- Draws the card into parent and returns it.
 function AskCard.draw(parent: Instance, ask: Ask, left: number): Frame
+	if ask.draw then
+		local own: Frame
+		local said = false
+		own = ask.draw(parent, function(yes: boolean)
+			if not said then
+				said = true
+				own:Destroy()
+				task.spawn(ask.answer, yes)
+			end
+		end)
+		own.Name = "AskCard"
+		own.AnchorPoint = Vector2.new(0.5, 0)
+		own.Position = UDim2.new(0.5, 0, 0, TOP)
+		task.delay(math.min(left, STAY), function()
+			if own.Parent then
+				own:Destroy()
+			end
+		end)
+		return own
+	end
 	local b = Ui.new("Frame", {
 		Name = "AskCard",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -77,11 +100,11 @@ function AskCard.show(ctx: any, ask: Ask, still: () -> boolean)
 			return nil
 		end
 		local b = AskCard.draw(ctx.gui, ask, left)
-		b.Position = UDim2.new(0.5, 0, 0, -H - 20)
+		b.Position = UDim2.new(0.5, 0, 0, -b.Size.Y.Offset - 20)
 		TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, TOP) }):Play()
 		ask.sound()
 		return b
-	end)
+	end, { rank = ask.rank })
 end
 
 return AskCard
