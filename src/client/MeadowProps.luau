@@ -35,7 +35,11 @@ local SNOW_SHADE = Color3.fromHex("#e3ebf2")
 local WOOD = Color3.fromHex(if WINTER then "#6d5446" else "#8d6e63")
 local WOOD_DARK = Color3.fromHex(if WINTER then "#5a4438" else "#76574b")
 local IRON = Color3.fromHex("#2f3a3f")
-local ROCKS = { Color3.fromHex("#7d878c"), Color3.fromHex("#6c757a"), Color3.fromHex("#8c9396") }
+-- (Frost-dusted, lighter in winter, like the countryside's rock (server/Landscape): the darker greys
+-- read as black lumps on the snow from the town view on a phone, Kegan 2026-12-26.)
+local ROCKS = if WINTER
+	then { Color3.fromHex("#a4a9ad"), Color3.fromHex("#969ca0"), Color3.fromHex("#b0b4b7") }
+	else { Color3.fromHex("#7d878c"), Color3.fromHex("#6c757a"), Color3.fromHex("#8c9396") }
 local MOSS = Color3.fromHex("#7c8f5a")
 local COAL = Color3.fromHex("#263238")
 local CARROT = Color3.fromHex("#ff7a1a")
