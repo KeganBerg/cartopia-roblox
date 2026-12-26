@@ -112,7 +112,8 @@ local CROP = { spring = "#9ccc65", summer = "#d8bd62", fall = "#c99a4c", winter 
 -- towns' ground, every road's asphalt, the kerbs, and natural rock, sand and snow.
 local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	terrain:SetMaterialColor(Enum.Material.Grass, meadow)
-	terrain:SetMaterialColor(Enum.Material.Ground, meadow:Lerp(Color3.fromHex("#6d5a45"), 0.55))
+	-- (Bare earth: in winter plain brown, as mixed with the frosted meadow it drew olive on the snow.)
+	terrain:SetMaterialColor(Enum.Material.Ground, if season == "winter" then Color3.fromHex("#85786a") else meadow:Lerp(Color3.fromHex("#6d5a45"), 0.55))
 	-- (Every road's look, shared/RoadLook: Terrain's own colour for it, matched to the road parts.)
 	terrain:SetMaterialColor(Enum.Material.Asphalt, Color3.fromHex(RoadLook.TERRAIN_HEX))
 	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromHex("#d6d2c8"))
@@ -120,7 +121,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#a4a6ab" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#b2b6bc" else "#9a948b"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -390,7 +391,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					-- The top two voxels are the surface's material; under that, rock (cuttings
 					-- show stone) except under roads, which sit on packed ground.
 					local deep = h - hi > V * 1.5
-					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone else Enum.Material.Rock
+					local fill = if not deep then m elseif m == Enum.Material.Asphalt or m == Enum.Material.Pavement then Enum.Material.Ground elseif m == Enum.Material.Sand then Enum.Material.Sand elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Salt then Enum.Material.Sandstone elseif m == Enum.Material.Snow or m == Enum.Material.Slate then m else Enum.Material.Rock
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
