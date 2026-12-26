@@ -9,6 +9,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local store = require(Game.store) :: any
@@ -251,6 +252,12 @@ end
 -- A tile: a dark rounded card with a coloured top, its tag, title and lines.
 -- still: a picture, not a button.
 local function tile(parent: Instance, props: { [string]: any }, top: string, bottom: string, still: boolean?): (Frame, any)
+	-- (The face stands 5 above its side: a tile that fills its column starts 5 lower, so its top is
+	-- level with the cards beside it.)
+	if props.Position == nil and props.LayoutOrder == nil then
+		props.Position = UDim2.fromOffset(0, 5)
+		props.Size -= UDim2.fromOffset(0, 5)
+	end
 	local shadow, face = Ui.shadowed(props, { radius = 18, stroke = 3, drop = 5, dark = 0.35, class = if still then "Frame" else "TextButton", color = Ui.WHITE })
 	Ui.gradient(top, bottom).Parent = face
 	shadow.Parent = parent
@@ -591,16 +598,29 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			if o.car then
 				local area = o.area or { PAD, PAD, o.w - PAD, o.h - PAD }
 				local aw, ah = math.max(10, area[3] - area[1]), math.max(10, area[4] - area[2])
-				carW = math.min(aw * 0.96, ah * 0.96 * 1.5)
+				-- (The painted slot reaches a little past the car: kept inside the card too.)
+				carW = math.min(aw * 0.86, ah * 0.96 * 1.5)
 				carH = carW / 1.5
 				cx, cy = (area[1] + area[3]) / 2, (area[2] + area[4]) / 2
 			end
 			local place = if o.place then AuraTextures[`place_{o.place}`] else nil
+			-- (Not uploaded yet: the sunburst instead, never an empty card. Previews draw it by its Key.)
+			if place and place.id == 0 and Pictures.onClient then
+				place = nil
+			end
 			if place then
 				local pic = Ui.new("ImageLabel", { Name = "Place", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 1, Parent = art })
 				pic:SetAttribute("Key", `auratex:place_{o.place}`)
 				if place.id ~= 0 then
 					Pictures.set(pic, "Image", place.id)
+					-- Its first time on this device it fades in as it arrives, never pops. (0.99, not 1:
+					-- Roblox never loads a picture that can't be seen.)
+					if Pictures.onClient and not pic.IsLoaded then
+						pic.ImageTransparency = 0.99
+						pic:GetPropertyChangedSignal("IsLoaded"):Once(function()
+							TweenService:Create(pic, TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
+						end)
+					end
 				end
 				Ui.new("UIGradient", {
 					Rotation = if o.down then 90 else 0,
@@ -660,6 +680,10 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		-- The cars idle while the page shows.
 		function K.run(page: Instance)
+			-- (Nothing moving on the page: nothing to run every frame.)
+			if #K.steps == 0 then
+				return
+			end
 			Motion.loop(page, function(t: number, dt: number)
 				for _, step in K.steps do
 					step(t, dt)
@@ -671,14 +695,16 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 	-- (The cards' kit and colours, for client/RacePages drawn in the same look: the Daily Run.)
 	api.kit = makeKit
 	api.BURST = BURST
-	-- A scrolling page for the doors' lists: a canvas `w` wide inside it.
+	-- A scrolling page for the doors' lists. Its scrollbar runs in the sheet's own margin (GUTTER),
+	-- so the cards are as far from the right edge as from the left.
+	local GUTTER = 11
 	local function scroller(page: Frame): (ScrollingFrame, Frame)
-		local scroll = Ui.new("ScrollingFrame", { Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.Never, Parent = page })
-		local canvas = Ui.new("Frame", { Name = "Canvas", Size = UDim2.new(1, -14, 1, 0), BackgroundTransparency = 1, Parent = scroll })
+		local scroll = Ui.new("ScrollingFrame", { Name = "List", Size = UDim2.new(1, GUTTER, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.Never, Parent = page })
+		local canvas = Ui.new("Frame", { Name = "Canvas", Size = UDim2.new(1, -GUTTER, 1, 0), BackgroundTransparency = 1, Parent = scroll })
 		return scroll, canvas
 	end
 	local function fit(scroll: ScrollingFrame, canvas: Frame, y: number)
-		canvas.Size = UDim2.new(1, -14, 0, y)
+		canvas.Size = UDim2.new(1, -GUTTER, 0, y)
 		scroll.CanvasSize = UDim2.fromOffset(0, y)
 	end
 
@@ -1017,9 +1043,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local car = myCar()
 		local scroll, canvas = scroller(page)
 		local K = makeKit(canvas)
-		local cols = math.max(2, math.floor((W - 14 + 12) / 190))
+		local cols = math.max(2, math.floor((W + 12) / 190))
 		local G = 12
-		local cw = (W - 14 - G * (cols - 1)) / cols
+		local cw = (W - G * (cols - 1)) / cols
 		local ch = math.floor(cw * 1.02) -- (tall enough for the car to sit between the tick and the name)
 		local list = table.clone(s.cars)
 		table.sort(list, function(a, b)
@@ -1064,7 +1090,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local list = f.list
 		local scroll, canvas = scroller(page)
 		local K = makeKit(canvas)
-		local cw = W - 14
+		local cw = W
 		local RH = 104
 		local G = 12
 		local has = function(m: string): boolean
@@ -1162,7 +1188,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local s = f.s
 		local scroll, canvas = scroller(page)
 		local K = makeKit(canvas)
-		local cw = W - 14
+		local cw = W
 		local G = 12
 		local cols = 2
 		local tw = (cw - G) / cols
@@ -1309,7 +1335,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local f = facts()
 		local scroll, canvas = scroller(page)
 		local K = makeKit(canvas)
-		local cw = W - 14
+		local cw = W
 		local G = 12
 		local cols = if cw >= 700 then 3 else 2
 		local tw = (cw - G * (cols - 1)) / cols
@@ -1373,7 +1399,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local f = facts()
 		local scroll, canvas = scroller(page)
 		local K = makeKit(canvas)
-		local cw = W - 14
+		local cw = W
 		local G = 12
 		local cols = if cw >= 700 then 3 else 2
 		local tw = (cw - G * (cols - 1)) / cols
@@ -1565,12 +1591,14 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local myPi = if car then raceCar.carPi(car) else 0
 		local _, pageH = measure(page)
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), HorizontalFlex = Enum.UIFlexAlignment.Fill, Parent = page })
+		-- (The cards stand 5 above their own foot: level with every other page's top.)
+		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 5), Parent = page })
 		for i, rv in quick do
 			local _, card = tile(page, { LayoutOrder = i, Size = UDim2.new(0, 100, 1, 0) }, "#34507f", "#1f3358", true)
 			-- The rival's car standing on their Call Card (Race.tsx CardArt; rivals without one wear
 			-- the Showroom in their car's colour), its ground at 56% (.rm-qc.cc-stage).
 			-- (Higher on a phone's short card, so its wheels stay clear of the town's name.)
-			CallCardArt.stage(card, rv.callCard, { car = { model = rv.model, color = rv.color }, g = math.min(0.56, (pageH - 148) / pageH - 0.155), carH = 0.52, aspect = 0.62 })
+			CallCardArt.stage(card, rv.callCard, { car = { model = rv.model, color = rv.color }, g = math.min(0.56, (pageH - 153) / (pageH - 5) - 0.155), carH = 0.52, aspect = 0.62 })
 			CallCardArt.frame(card, rv.callCard, 0, 15)
 			local def = rv.callCard and callCards.callCardDef(rv.callCard)
 			if def and def.tier then
@@ -1609,7 +1637,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local saved = store.useGame.getState().campaign
 		local barH = if small then 70 else 92
 		local G = 12
-		local CH = H - barH - G - 8
+		local RIM = 5
+		local CH = H - barH - G - 8 - RIM
 		local CW = math.floor(math.clamp(CH * 0.7, 168, 250))
 		-- The next race of chapter i still to win (the last open one if all have stars).
 		local function nextIn(ch: any): number?
@@ -1629,7 +1658,8 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local rv = ch.races[k].rival
 			start("campaign", { chapter = ci - 1, race = k - 1 }, { title = rv.name, rival = { model = rv.model, color = rv.color, pi = rv.pi }, prize = rv.prize, lines = { ch.name, `Race {k} of {#ch.races}` } })
 		end
-		local scroll = Ui.new("ScrollingFrame", { Name = "Chapters", Size = UDim2.new(1, 0, 0, CH + 8), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.X, ElasticBehavior = Enum.ElasticBehavior.Never, CanvasSize = UDim2.fromOffset(#list * (CW + G) - G, 0), Parent = page })
+		-- (RIM more all round than the cards: the list would cut off the next chapter's gold rim.)
+		local scroll = Ui.new("ScrollingFrame", { Name = "Chapters", Position = UDim2.fromOffset(-RIM, 0), Size = UDim2.new(1, 2 * RIM, 0, CH + RIM + 8), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromHex("#9fb0cc"), ScrollBarImageTransparency = 0.2, ScrollingDirection = Enum.ScrollingDirection.X, ElasticBehavior = Enum.ElasticBehavior.Never, CanvasSize = UDim2.fromOffset(#list * (CW + G) - G + 2 * RIM, 0), Parent = page })
 		local K = makeKit(scroll)
 		local here = RaceUnlocks.nextBoss(data, saved)
 		for i, ch in list do
@@ -1639,7 +1669,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			for _, r in ch.races do
 				got += r.stars
 			end
-			local face = K.tile({ pos = UDim2.fromOffset((i - 1) * (CW + G), 0), size = UDim2.fromOffset(CW, CH) }, `Chapter{i}`, function()
+			local face = K.tile({ pos = UDim2.fromOffset(RIM + (i - 1) * (CW + G), RIM), size = UDim2.fromOffset(CW, CH) }, `Chapter{i}`, function()
 				lastChapter = i
 				show("chapter")
 			end)
@@ -1745,8 +1775,10 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				end
 			end
 		end
-		local nodes = Ui.scroller({ Size = UDim2.new(1, 0, 0, 66), ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = page })
+		local nodes = Ui.scroller({ Position = UDim2.fromOffset(-3, -1), Size = UDim2.new(1, 6, 0, 68), ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = page })
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = nodes })
+		-- (Room for the tabs' own outlines, which the list would cut off.)
+		Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 6), Parent = nodes })
 		for i, ch in list do
 			local n = 0
 			for _, r in ch.races do
@@ -1765,14 +1797,15 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local v = venues.venue(ch.venue)
 		local left = Ui.new("Frame", { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(0.38, -6, 1, -76), BackgroundTransparency = 1, Parent = page })
 		local _, banner = tile(left, { Size = UDim2.fromScale(1, 1) }, "#ff8a3d", "#c2410c", true)
-		Ui.text({ Text = `Chapter {sel}   {v.name}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
-		Ui.text({ Text = ch.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 72), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
+		Ui.text({ Text = `Chapter {sel}   {v.name}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+		Ui.text({ Text = ch.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 39), Size = UDim2.new(1, -28, 0, 72), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
 		Ui.text({ Text = v.icon or "🏁", TextSize = 90, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 110), Parent = banner })
 		Ui.text({ Text = `{if ch.cleared then "✔" else "🏁"} {money(ch.coins)}  💎{ch.bucks}  🏆{ch.trophies}`, Body = true, TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -40), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, Parent = banner })
 		Ui.text({ Text = `★★★ every race: 💎{ch.starBucks}`, Body = true, TextSize = 15, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.new(1, -28, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, Parent = banner })
 
 		local rows = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 76), Size = UDim2.new(0.62, -6, 1, -76), BackgroundTransparency = 1, Parent = page }, {
-			Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+			-- (14: the gap Ui.lift gives raised cards. The five rows and their gaps fill the column.)
+			Ui.new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		if not ch.open then
 			if not ch.starsOpen then
@@ -1801,23 +1834,25 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 		local car = myCar()
 		local myPi = if car then raceCar.carPi(car) else 0
+		local _, pageH = measure(page)
+		local btnH = math.clamp((pageH - 76) / 5 - 12 - 10, 30, 44)
 		for i, r in ch.races do
 			local rv = r.rival
 			local nextOne = r.open and r.stars == 0
-			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -7), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") else Ui.WHITE, BackgroundTransparency = if r.open then 0 else 0.4, Parent = rows }, { Ui.corner(14), Ui.stroke(2, if nextOne then Color3.fromHex("#ffb300") else Ui.EDGE) })
+			local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -12), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") else Ui.WHITE, BackgroundTransparency = if r.open then 0 else 0.4, Parent = rows }, { Ui.corner(14), Ui.stroke(2, if nextOne then Color3.fromHex("#ffb300") else Ui.EDGE) })
 			Ui.text({ Text = if rv.boss then "👑" else tostring(i), TextSize = 22, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(0, 34, 1, 0), TextColor3 = DARK, Parent = row })
 			local pic = Thumb.new("Cars", rv.model, UDim2.new(0, 70, 1, -6), Color3.fromHex(rv.color))
 			pic.Position = UDim2.fromOffset(40, 3)
-			CarStand.put(pic, row, { aspect = 1.2 })
+			CarStand.put(pic, row, { aspect = 70 / math.max(20, (pageH - 76) / 5 - 18) })
 			Ui.text({ Text = rv.name, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 116, 0, 4), Size = UDim2.new(1, -330, 0.5, 0), TextColor3 = Ui.INK, Parent = row })
 			local skill = if rv.skill and data.SKILLS[rv.skill] then ` {data.SKILLS[rv.skill].icon}` else ""
 			Ui.text({ Text = `{stars(r.stars)}   PI {rv.pi}{skill}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 116, 0.5, -2), Size = UDim2.new(1, -330, 0.5, 0), TextColor3 = if rv.pi > myPi then Color3.fromHex("#c62828") else Ui.MUTED, Parent = row })
 			if r.open then
-				raceButton(row, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(190, 44) }, rv.prize, function()
+				raceButton(row, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(190, btnH) }, rv.prize, function()
 					start("campaign", { chapter = sel - 1, race = i - 1 }, { title = rv.name, rival = { model = rv.model, color = rv.color, pi = rv.pi }, prize = rv.prize, lines = { ch.name, `Race {i} of {#ch.races}` } })
 				end, if r.stars > 0 then "garage" else "green")
 			else
-				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(190, 44), Parent = row }, "🔒", "grey")
+				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(190, btnH), Parent = row }, "🔒", "grey")
 			end
 		end
 	end
@@ -1867,7 +1902,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local pic = Thumb.new("Cars", card.model, UDim2.new(0.62, 0, 0.5, 0), base)
 			pic.AnchorPoint = Vector2.new(1, 1)
 			pic.Position = UDim2.new(1, -6, 1, -40)
-			CarStand.put(pic, banner, { aspect = 1.6, slot = true })
+			CarStand.put(pic, banner, { aspect = bw * 0.62 / (bh * 0.5), slot = true })
 		else
 			local w = bw * 0.38 - 36
 			local pic = Thumb.new("Cars", card.model, UDim2.fromOffset(w, bh - 90), base)
@@ -1892,13 +1927,13 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		end
 
 		-- The prize: their colour on your car.
-		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -62), Size = UDim2.new(1, 0, 0.38, -68), BackgroundColor3 = if beaten then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = left }, { Ui.corner(16), Ui.stroke(2.5, if beaten then Color3.fromHex("#43a047") else Ui.EDGE) })
+		local prize = Ui.new("Frame", { Name = "Prize", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -66), Size = UDim2.new(1, 0, 0.38, -72), BackgroundColor3 = if beaten then Color3.fromHex("#e8f5e9") else Ui.WHITE, Parent = left }, { Ui.corner(16), Ui.stroke(2.5, if beaten then Color3.fromHex("#43a047") else Ui.EDGE) })
 		local mine = if car then Thumb.car(car.model, UDim2.new(0.45, 0, 1, -8), { color = def.paint, finish = car.finish, stripe = car.stripe }, nil, car.mods) else Thumb.new("Cars", card.model, UDim2.new(0.45, 0, 1, -8), base)
 		mine.Position = UDim2.fromOffset(6, 4)
-		CarStand.put(mine, prize, { aspect = 1.6 })
+		CarStand.put(mine, prize, { aspect = bw * 0.45 / math.max(20, pageH * 0.38 - 80) })
 		Ui.text({ Text = if beaten then "✔" else "🔒", TextSize = 18, Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(24, 24), Parent = prize })
-		Ui.text({ Text = paintName, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.47, 0, 0.5, -30), Size = UDim2.new(0.53, -10, 0, 28), Parent = prize })
-		local sw = Ui.new("Frame", { Position = UDim2.new(0.47, 0, 0.5, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = base, Parent = prize }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
+		Ui.text({ Text = paintName, TextSize = 22, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, 0, 0.5, -30), Size = UDim2.new(0.5, -10, 0, 28), Parent = prize })
+		local sw = Ui.new("Frame", { Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = base, Parent = prize }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = if beaten then "Yours to paint" else "🎨 Win it", Body = true, TextSize = 14, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(1, 8, 0, 0), Size = UDim2.fromOffset(160, 22), Parent = sw })
 		raceButton(left, { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 52) }, card.prize, function()
 			start("row", sel, { title = card.name, rival = { model = card.model, color = def.paint, pi = def.pi }, prize = card.prize, lines = { "Paint Rival" } })
@@ -1939,7 +1974,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 				})
 				local t = Thumb.new("Cars", c.model, UDim2.new(1, -8, 0.62, 0), Color3.fromHex(r.paint))
 				t.Position = UDim2.fromOffset(4, 2)
-				CarStand.put(t, b, { aspect = 1.6 })
+				CarStand.put(t, b, { aspect = ((pageW * 0.58 - 106) / 4 - 13) / math.max(20, (pageH * 0.2 - 5) * 0.62) })
 				Ui.text({ Text = r.icon, TextSize = 18, Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(24, 24), Parent = b })
 				if done then
 					local tick = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43a047"), Parent = b }, { Ui.round(), Ui.stroke(1.5, Ui.WHITE) })
@@ -2008,7 +2043,9 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local ownBar = (PAGES[which] ~= nil and PAGES[which].hideBar == true) or NO_BAR[which] == true
 		barHolder.Visible = not ownBar
 		content.Size = if ownBar then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -86)
-		local page = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = content })
+		-- (A little room under the header, as the lists have; every page starts at the same height.)
+		local gap = if ownBar then 0 else 4
+		local page = Ui.new("Frame", { Position = UDim2.fromOffset(0, gap), Size = UDim2.new(1, 0, 1, -gap), BackgroundTransparency = 1, Parent = content })
 		-- Back (◀ in the header, left of the title): to the door this page was opened from.
 		local head = overlay:FindFirstChild("Head", true) :: Frame?
 		local oldBack = head and head:FindFirstChild("Back")
