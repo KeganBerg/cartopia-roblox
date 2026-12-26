@@ -59,24 +59,16 @@ require(script.SeasonLook).start()
 step("SeasonLook")
 require(script.Countryside).start()
 step("Countryside")
-require(script.Horizon).start()
-step("Horizon")
 require(script.SkyExtras).start()
 step("SkyExtras")
 require(script.TownLife).start()
 step("TownLife")
--- Other players' towns: their cars drive round their roads too (AwayLife).
-require(script.AwayLife).start()
-step("AwayLife")
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 step("TownFar")
 -- Words on signs the server builds (the Hub's) sit in the sign's middle (shared/SignText).
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 step("SignText")
--- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
-require(script.MeadowProps).start()
-step("MeadowProps")
 -- The meadow's fun spots: sled rides, sliding on the frozen ponds, campfires (client/FunSpots).
 require(script.FunSpots).start()
 step("FunSpots")
@@ -89,15 +81,6 @@ step("LandCatch")
 -- A "Loading" pill while the land round the player is still being built on a new server.
 require(script.LandHint).start()
 step("LandHint")
--- Meridian City's ground and highway past the world's corner (client/Metro).
-require(script.Metro).start()
-step("Metro")
--- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
-require(script.Interiors).start()
-step("Interiors")
--- The people inside the shops and on the towers' floors (client/InsidePeople).
-require(script.InsidePeople).start()
-step("InsidePeople")
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
 step("Lifts")
@@ -107,15 +90,6 @@ require(script.HomeView).start()
 step("HomeView")
 require(script.HomeDesk).start()
 step("HomeDesk")
--- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
-require(script.Raceway).start()
-step("Raceway")
--- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
-require(script.HubTrees).start()
-step("HubTrees")
--- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
-require(script.HubCrowds).start()
-step("HubCrowds")
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 step("RacewayHud")
@@ -309,16 +283,8 @@ step("MotorRow")
 -- The sounds of using the hub's benches, fountain, bins, big tree and stalls (client/HubProps).
 require(script.HubProps).start()
 step("HubProps")
-require(script.SpeedwayLife).start()
-step("SpeedwayLife")
 require(script.ClubLife).start()
 step("ClubLife")
-require(script.CampusLife).start()
-step("CampusLife")
-require(script.FairCrowd).start()
-step("FairCrowd")
-require(script.LakeLife).start()
-step("LakeLife")
 require(script.StoreDoorLife).start()
 step("StoreDoorLife")
 require(script.CentreLife).start()
@@ -344,9 +310,6 @@ step("Trials")
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()
 step("HubEvents")
--- New Year's Eve fireworks over the Hub: the show, the countdown, the tower's board (client/Fireworks).
-require(script.Fireworks).start()
-step("Fireworks")
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
 step("HubSounds")
@@ -369,9 +332,6 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
--- Lamp light gliding over cars, your headlights, and lamp and neon streaks on wet roads at night.
-require(script.Reflections).start()
-step("Reflections")
 require(script.Rave).start()
 step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.
@@ -384,18 +344,31 @@ require(script.RescueBadge).start()
 step("RescueBadge")
 require(script.Sounds).start()
 step("Sounds")
--- The cars and buildings for the shop's, garage's and menus' pictures, built once you're in.
-require(script.ModelShelf).start()
-step("ModelShelf")
 
--- The rest start just after Roblox's game.Loaded, the loading screen's first step, which waits for
--- this script: they work out a lot as they start (every fan's seat, every flat over a shop, every
--- climb and farm), all of it out past the towns or driving by them. It happens while the town's
--- shapes download with the screen still up, one a frame, the ones seen from a town first. (On a
--- device that's quick to download, the screen still waits for them: workspace's WorldStarted.)
--- Each module's own notes say what it is.
+-- The rest start once the player's town is drawn, the loading screen still up (ReplicatedFirst/
+-- Loading sets workspace's TownDrawn, and waits for WorldStarted). They work out and build a lot:
+-- the land, traffic, crowds and cities round the towns. While they built as the town came in, the
+-- frames stayed long enough for Roblox's automatic graphics to drop to their lowest level, which
+-- doesn't draw as far as the town, for eight seconds: 19-22 s to a drawn town, against under 10
+-- with them held (Studio 2026-12-26). One a frame, what's seen from a town first. Each module's
+-- own notes say what it is. A new module that builds things outside the towns belongs here.
 local LATE = {
+	"CampusLife", -- the kids and runners at the town's schools
+	"FairCrowd", -- the town's funfair's visitors
+	"SpeedwayLife", -- the town's Speedway's racers and fans
+	"LakeLife", -- the fisherman and what lives on the countryside lake
+	"Horizon", -- the far land, the skylines and what flies over them
 	"WorldLife", -- the traffic and verges on the roads between plots
+	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
+	"AwayLife", -- other players' towns' cars, driving round their roads
+	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"HubTrees", -- the Hub square's and Motor Row's trees
+	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
+	"Fireworks", -- New Year's Eve over the Hub
+	"Metro", -- Meridian City's ground and highway
+	"Raceway", -- the Cartopia Raceway in its arena downtown, drawn by distance
+	"Interiors", -- the insides of the city's shops
+	"InsidePeople", -- the people in them and on the towers' floors
 	"CityLife", -- the people on the cities' sidewalks, their traffic lights
 	"Farmland", -- the farmsteads past the mountains, drawn by distance
 	"HubCircuit", -- the Hub Circuit's trees and crowd
@@ -407,10 +380,17 @@ local LATE = {
 	"Bunker", -- Bunker 9: the radio masts and Gull Island
 	"Story", -- "Meridian Nights": its cast, the GPS to each mission, the Kings on your tail
 	"StoryRace", -- and its street races
+	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 }
+local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
+	end
+	-- (nil: no loading screen to wait for, as in the preview tools.)
+	local from = os.clock()
+	while workspace:GetAttribute("TownDrawn") == false and os.clock() - from < TOWN_WAIT do
+		task.wait()
 	end
 	local late = {}
 	for _, name in LATE do
