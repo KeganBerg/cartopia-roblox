@@ -764,6 +764,8 @@ do
 		table.insert(placeIds, p.id)
 	end
 	require(script.FrameStats).start(remotes, placeIds)
+	-- And how long their joins take, by device (server/JoinStats).
+	require(script.JoinStats).start(remotes)
 end
 
 -- The stunt park's top runs this week (server/Stunts; the park is shared/StuntPark, scored on the

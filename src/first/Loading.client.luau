@@ -375,6 +375,42 @@ end
 screen:finish()
 -- (Pop-ups that open by themselves wait for this: client/Picking.)
 player:SetAttribute("CoverLifted", true)
+-- This join's timings, by device and nothing else, for server/JoinStats (real phones' numbers):
+-- sent once the client's own modules have started (their total is one of them), or after 30 s.
+task.spawn(function()
+	local total = os.clock() - scriptAt
+	local waitFrom = os.clock()
+	while player:GetAttribute("StartInfo") == nil and os.clock() - waitFrom < 30 do
+		task.wait(0.5)
+	end
+	local info = player:GetAttribute("StartInfo")
+	local startS = type(info) == "string" and tonumber(string.match(info, "start ([%d%.]+)s")) or nil
+	local UserInputService = game:GetService("UserInputService")
+	local device = "pc"
+	local okTv, tv = pcall(function()
+		return game:GetService("GuiService"):IsTenFootInterface()
+	end)
+	if okTv and tv then
+		device = "console"
+	elseif UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		local cam = workspace.CurrentCamera
+		local v = if cam then cam.ViewportSize else Vector2.new(1280, 800)
+		device = if math.min(v.X, v.Y) < 700 then "phone" else "tablet"
+	end
+	local remotes = game:GetService("ReplicatedStorage"):WaitForChild("Cartopia", 30)
+	local event = remotes and remotes:WaitForChild("JoinStats", 30)
+	if event and event:IsA("RemoteEvent") then
+		event:FireServer({
+			device = device,
+			total = total,
+			place = stepSecs.place,
+			town = (stepSecs.shapes or 0) + (stepSecs.town or stepSecs.save or 0) + (stepSecs.drawn or 0),
+			stream = stepSecs.streamed,
+			download = (stepSecs.downloads or 0) + (stepSecs.view or 0),
+			start = startS,
+		})
+	end
+end)
 spin:Disconnect()
 -- The owner (Kegan) sees where the time went, for half a minute in the corner.
 local OWNER = 122354997
