@@ -48,7 +48,10 @@ HeatHaze.BANDS = {
 -- How long a band is, across the road: the middle 40% full, melting away to nothing either side.
 HeatHaze.ACROSS = 60
 -- Where the road is looked for, studs either side of straight ahead.
-HeatHaze.LOOK = { 0, -14, 14, -28, 28, -42, 42, -56, 56, -70, 70 }
+HeatHaze.LOOK = { 0, -14, 14, -28, 28, -42, 42 }
+-- Where the road curves off to the side a band thins out between these (studs from straight ahead):
+-- there it would lie across the bend and tint the sand outside it. Studio, 2026-12-26.
+HeatHaze.SIDE_FULL, HeatHaze.SIDE_GONE = 14, 34
 HeatHaze.TALL = 0.04 -- a band's height, as a share of its distance: enough to lap over the next one
 -- The mirage thins out as the camera rises over the ground between these (top-down town view, roofs).
 HeatHaze.EYE_FULL, HeatHaze.EYE_GONE = 20, 45
@@ -503,7 +506,8 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 		-- Each band eases by itself: one that meets a wall, a hill or the sea ahead fades there.
 		local wasOut = s.amount <= 0
 		-- (Two bands on phones stand in for four, so they're a little stronger.)
-		s.amount = ease(s.amount, if s.open and s.ground and flat.Magnitude > 0 then (if low then 1.25 else 1) else 0, dt)
+		local straight = 1 - math.clamp((math.abs(s.off) - HeatHaze.SIDE_FULL) / (HeatHaze.SIDE_GONE - HeatHaze.SIDE_FULL), 0, 1)
+		s.amount = ease(s.amount, if s.open and s.ground and flat.Magnitude > 0 then straight * (if low then 1.25 else 1) else 0, dt)
 		if s.ground and s.open then
 			-- The ground's height eases too (it's only looked up a few times a second).
 			local y = s.y

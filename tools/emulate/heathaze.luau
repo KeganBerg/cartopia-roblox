@@ -225,9 +225,11 @@ pop, jump = 0, 0
 -- A bend: the bands stay on the road as it swings off to the side, and go when it's out of reach.
 local bent = 0
 road = function(z) return if z < -100 then bent else 0 end
-run(3, function() bent = math.min(bent + 0.25, 40) end)
+run(3, function() bent = math.min(bent + 0.25, 14) end)
 local mid = bandList[4].Attachment0.Position:Lerp(bandList[4].Attachment1.Position, 0.5).X
-check(math.abs(mid - 40) < 8, `on the road round a bend ({mid} of 40)`)
+check(math.abs(mid - 14) < 6 and showing() == 4, `on the road round a slight bend ({mid} of 14)`)
+run(3, function() bent = math.min(bent + 0.25, 40) end)
+check(showing() == 0, "none across a sharp bend")
 bent = 300
 run(2)
 check(showing() == 0, "none over open sand, off the road")
