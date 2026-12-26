@@ -156,6 +156,9 @@ towns:_with(1, function()
 end)
 
 local player = Instance.new("Player")
+-- The loading screen has lifted (ReplicatedFirst/Loading says so in the game): until then the HUD
+-- and every menu on it stay hidden (client/Picking), and a preview would picture nothing.
+player:SetAttribute("CoverLifted", true)
 player.Name = "Player1"
 player.UserId = 1
 pcall(function() player.DisplayName = "Player1" end)

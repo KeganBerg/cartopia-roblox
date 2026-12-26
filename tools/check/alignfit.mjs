@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { letters, drawn } from './textfit.mjs'
+import { letters, drawn, blank } from './textfit.mjs'
 
 const DEBUG = !!process.env.ALIGN_DEBUG
 const kids = (n) => (Array.isArray(n.children) ? n.children : [])
@@ -187,9 +187,13 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   }
   const known = new Set(base ? JSON.parse(readFileSync(base, 'utf8')).known : [])
   const all = new Set()
-  let total = 0, fresh = 0
+  let total = 0, fresh = 0, blanks = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
+    if (blank(nodes, basename(f))) {
+      blanks++
+      console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
+    }
     const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
     for (const x of found) {
       const key = keyOf(f, x)
@@ -205,5 +209,5 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
     writeFileSync(write, JSON.stringify({ note: 'Known alignfit findings (tools/check/alignfit.mjs). Fix them and remove the lines; never add one to make a check pass without looking at the screen.', known: [...all].sort() }, null, 1) + '\n')
   }
   console.log(`alignfit: ${files.length} screens, ${total} problems${base ? `, ${fresh} new` : ''}`)
-  if (base ? fresh : total) process.exitCode = 1
+  if (blanks || (base ? fresh : total)) process.exitCode = 1
 }

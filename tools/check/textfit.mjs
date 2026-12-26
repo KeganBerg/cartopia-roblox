@@ -259,6 +259,14 @@ export const MENUS = [
   'invites', 'gifts', 'carpacks', 'homes', 'homes@VISIT', 'daily', 'business',
 ]
 
+// A screen with no words showing: something hid the whole menu (on 2026-12-26 the HUD waited for a
+// loading screen the emulator never lifts, and every blank menu passed).
+export function blank(nodes, name = '') {
+  if (name.includes('m-daily-art')) return false // the Daily Spin's wheel pictures, no words by design
+  const words = (n) => n && n.visible !== false && (/\S/.test(String(n.text ?? '')) || kids(n).some(words))
+  return !(Array.isArray(nodes) && nodes.some(words))
+}
+
 // Pop-up cards checked with --menus, by their tools/emulate/<name>.luau preview scripts.
 export const POPUPS = ['bought', 'cataprize', 'levelup', 'packopen', 'secretprize', 'townprize', 'skyprize', 'sewerlog', 'skysafe', 'icekeep', 'covevault', 'citykey', 'bunkercards', 'knockcard', 'lantern', 'starcircle', 'phantomcard', 'keys', 'barncards', 'islandrace', 'islandshells', 'heisthud', 'templealtar', 'bizhud', 'manorcards', 'workshophud']
 
@@ -337,6 +345,10 @@ if (process.argv[1] && basename(process.argv[1]) === 'textfit.mjs') {
   let total = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
+    if (blank(nodes, basename(f))) {
+      console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
+      failed = true
+    }
     const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
     for (const x of found) console.log(`${basename(f)}: ${describe(x)}`)
     total += found.length
