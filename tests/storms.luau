@@ -1,6 +1,6 @@
 --!nocheck
 -- Storm chasing (shared/Storms, shared/StormCenter, server/Storms): Kegan's approved plan
--- (2026-12-25): a storm every 15 minutes, the same everywhere, rated EF0 to EF5 at his odds; its path
+-- (2026-12-25): four storms a day at random times (2026-12-26), the same everywhere, rated EF0 to EF5 at his odds; its path
 -- keeps to the farmland band, off the camps, the Storm Center, the border cliffs and Highvale, and
 -- always tears through a farm; what it breaks lands off the roads and comes back 15 minutes after;
 -- the Storm Center's lot is level and off the road; and the server pays his numbers for probes,
@@ -94,16 +94,40 @@ local function downAt(i)
 end
 
 return function(test)
-	test("storms: one every 15 minutes, 7 minutes long, the same on every machine", function()
-		assert(Rules.PERIOD == 900 and Rules.FORM == 120 and Rules.TORNADO == 240 and Rules.ROPE == 60)
+	test("storms: four a day at random times, 7 minutes long, the same on every machine", function()
+		assert(Rules.FORM == 120 and Rules.TORNADO == 240 and Rules.ROPE == 60)
 		assert(Rules.LENGTH == Rules.FORM + Rules.TORNADO + Rules.ROPE)
 		local s = Rules.storm(FIRST)
-		assert(s.start == FIRST * Rules.PERIOD and s.touch == s.start + Rules.FORM and s.lift == s.touch + Rules.TORNADO and s.ends == s.start + Rules.LENGTH)
+		assert(s.start == Rules.startOf(FIRST) and s.touch == s.start + Rules.FORM and s.lift == s.touch + Rules.TORNADO and s.ends == s.start + Rules.LENGTH)
 		-- Worked out again from nothing (another server, another client): the same storm.
 		local a = Rules.at(s.touch + 77)
 		assert(a.phase == "tornado" and a.i == FIRST)
 		assert(Rules.at(s.start + 5).phase == "form" and Rules.at(s.lift + 5).phase == "rope" and Rules.at(s.ends + 5).phase == "calm")
 		assert(Rules.active(s.start + 1) and not Rules.active(s.ends + 1))
+		-- Four in every day, an hour or more apart, at times that really differ from day to day.
+		local early, late = math.huge, 0
+		for day = 0, 199 do
+			local midnight = (FIRST / 4 + day) * 86400
+			local n = 0
+			for i = Rules.nextIndex(midnight - 1), Rules.nextIndex(midnight + 86400 - 1) - 1 do
+				n += 1
+				local at, after = Rules.startOf(i), Rules.startOf(i + 1)
+				assert(at >= midnight and at < midnight + 86400)
+				assert(after - at >= 3600 and after - at <= 11 * 3600, `{after - at} s apart`)
+				early, late = math.min(early, at % Rules.SLOT), math.max(late, at % Rules.SLOT)
+				-- Between them: calm, and the countdown runs to the next one's touchdown.
+				local st = Rules.at(after - 100)
+				assert(st.phase == "calm" and st.i == i and st.k >= 0 and st.k <= 1 and st.next == after + Rules.FORM)
+				assert(Rules.index(after) == i + 1)
+			end
+			assert(n == 4, `{n} storms in a day`)
+		end
+		assert(early < 1800 and late > 4.5 * 3600, "spread over the slot")
+	end)
+
+	test("storms: a countdown of hours reads in hours", function()
+		assert(Rules.clock(125) == "2:05" and Rules.clock(3599) == "59:59")
+		assert(Rules.clock(3600) == "1h 00m" and Rules.clock(5 * 3600 + 5 * 60 + 20) == "5h 05m")
 	end)
 
 	test("storms: the EF scale at Kegan's odds, widths and pay", function()
@@ -672,8 +696,8 @@ return function(test)
 	test("extra storms: the owner's tornado starts now, at the strength picked, and gives the sky back", function()
 		Rules.clearExtras()
 		local slot = FIRST + 40
-		local base = slot * Rules.PERIOD
-		local from = base + 567 -- after this slot's own storm, ending past the next one's start
+		local after = Rules.startOf(slot + 1)
+		local from = after - 200 -- in the calm before the next one, ending past its start
 		local plain = Rules.storm(slot + 1).rating.ef
 		Rules.addExtra(from + 0.4, 5)
 		Rules.addExtra(from + 0.4, 5) -- (every reading of the list hands it over again)
@@ -683,9 +707,9 @@ return function(test)
 		assert(#Rules.farmHits(at.i) >= 1, "it tears through a farm like any other")
 		-- The next slot's storm sits out; the one after is the timetable's own again.
 		assert(Rules.nextIndex(from) == slot + 2)
-		assert(not Rules.active(base + Rules.PERIOD + Rules.LENGTH + 1))
-		assert(not table.find(Rules.recent(from + Rules.PERIOD, 3), slot + 1) and table.find(Rules.recent(from + Rules.PERIOD, 3), at.i))
-		assert(Rules.index((slot + 2) * Rules.PERIOD + 1) == slot + 2)
+		assert(not Rules.active(after + Rules.LENGTH + 1))
+		assert(not table.find(Rules.recent(after + 900, 3), slot + 1) and table.find(Rules.recent(after + 900, 3), at.i))
+		assert(Rules.index(Rules.startOf(slot + 2) + 1) == slot + 2)
 		-- What it broke is down after it and back later.
 		local seed = Rules.farmHits(at.i)[1].farm.seed
 		assert(#Rules.wrecked(seed, from + Rules.LENGTH + 60) >= 1)
@@ -693,12 +717,12 @@ return function(test)
 		local r = Rules.clean({ storm = at.i, used = 1 })
 		assert(Rules.decode(Rules.encode(r)).storm == at.i)
 		Rules.clearExtras()
-		assert(Rules.index(base + Rules.PERIOD + 1) == slot + 1 and Rules.storm(slot + 1).rating.ef == plain)
+		assert(Rules.index(after + 1) == slot + 1 and Rules.storm(slot + 1).rating.ef == plain)
 	end)
 
 	test("extra storms: one early in a quiet gap makes no storm sit out", function()
 		Rules.clearExtras()
-		local base = (FIRST + 60) * Rules.PERIOD
+		local base = Rules.startOf(FIRST + 60)
 		local from = base + Rules.LENGTH + 10
 		Rules.addExtra(from, 0)
 		assert(Rules.nextIndex(from) == FIRST + 61 and Rules.storm(Rules.index(from)).rating.ef == 0)
