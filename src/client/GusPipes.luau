@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ModelShelf = require(script.Parent.ModelShelf)
 local Layout = require(Shared:WaitForChild("GusPipes")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -368,6 +369,7 @@ local function buildSegment(seg: any): Built
 			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 120)
 			local cars = lib and lib:WaitForChild("Cars", 60)
 			if cars then
+				ModelShelf.want("Cars", carId)
 				cars:WaitForChild(carId, 30)
 			end
 			if not f.Parent then

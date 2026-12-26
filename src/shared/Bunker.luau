@@ -40,6 +40,7 @@ local function shared(name: string): any
 end
 local Landscape = shared("Landscape")
 local CampQuests = shared("CampQuests")
+local Baked = shared("Baked")
 
 local Bunker = {}
 
@@ -141,13 +142,16 @@ function Bunker.mastSpots(): { any }
 	if mastSpots then
 		return mastSpots
 	end
-	local out = {}
-	for _, m in Bunker.MASTS do
-		local x, z = m.at[1], m.at[2]
-		local yaw = math.atan2(-x, -z)
-		local s = CampQuests.wild(x, z, 16, yaw)
-		table.insert(out, s)
-	end
+	-- (Worked out once at publish: shared/Baked.)
+	local out = Baked.get("bunkermasts", function(): { any }
+		local spots = {}
+		for _, m in Bunker.MASTS do
+			local x, z = m.at[1], m.at[2]
+			local yaw = math.atan2(-x, -z)
+			table.insert(spots, CampQuests.wild(x, z, 16, yaw))
+		end
+		return spots
+	end)
 	mastSpots = out
 	return out
 end

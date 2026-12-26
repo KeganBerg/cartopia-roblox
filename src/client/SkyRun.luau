@@ -277,6 +277,9 @@ function SkyRun.start()
 		while type(world:GetAttribute("Reach")) ~= "number" do
 			task.wait(1)
 		end
+		while not Sky.prepare(0.004) do
+			task.wait()
+		end
 
 		local checks = Sky.checks()
 		local stands = Sky.stands()
