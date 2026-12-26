@@ -38,7 +38,7 @@
 -- Each player's town is drawn in Workspace.Towns (TownView) on its own lot, from the web game's
 -- own models (Shared.Models), and redrawn whenever it changes.
 
-local DataStoreService = game:GetService("DataStoreService")
+local DataStoreService = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any)
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")

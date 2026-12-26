@@ -302,7 +302,7 @@ function LiveEvents.roblox(): LiveEvents
 	local KEY = "live"
 	local store: any = nil
 	pcall(function()
-		store = game:GetService("DataStoreService"):GetDataStore("LiveEvents_v1")
+		store = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any):GetDataStore("LiveEvents_v1")
 	end)
 	local live: LiveEvents
 	live = LiveEvents.new({

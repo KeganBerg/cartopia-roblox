@@ -1164,7 +1164,7 @@ export type RobloxMods = {
 
 function Server.start(mods: RobloxMods): Server
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any)
 	local RunService = game:GetService("RunService")
 	local Lab = require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TrackLab")) :: any
 	local store: any = nil

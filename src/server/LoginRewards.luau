@@ -194,7 +194,7 @@ end
 
 function Login.roblox(pay: (userId: number, gift: any, step: number, day: number) -> boolean, ready: (userId: number) -> boolean, milestone: ((userId: number, i: number, m: any) -> ())?): Login
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ReplicatedStorage").Shared.FakeDS) :: any)
 	local store: any = nil
 	pcall(function()
 		store = DataStoreService:GetDataStore(Login.STORE)
