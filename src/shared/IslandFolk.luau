@@ -20,6 +20,7 @@ end
 
 local Island = shared("Island")
 local Kit = shared("IslandKit")
+local Animals = shared("Animals")
 local Town = shared("IslandTown")
 local Spots = shared("IslandSpots")
 local Coast = shared("IslandCoast")
@@ -657,108 +658,28 @@ function IslandFolk.pose(a: Animal, t: number, i: number?): (number, number, num
 	return a.x, a.y, a.z, 0, 1, 0, 0, false
 end
 
--- An animal's pieces, facing +z on y = 0 (its middle at the origin; a bird's body at y = 0, a
--- fish's middle). `wing`: the pieces that flap (names starting with Wing, Flipper or Leg).
-local function birdPieces(out: { Piece }, body: string, wing: string, head: string, beak: string, k: number, beakLen: number, beakH: number)
-	Kit.box(out, "BirdBody", "Ball", 0, 0, 0, 0.9 * k, 0.85 * k, 1.8 * k, body, "SmoothPlastic")
-	Kit.box(out, "BirdHead", "Ball", 0, 0.45 * k, 0.95 * k, 0.6 * k, 0.6 * k, 0.65 * k, head, "SmoothPlastic")
-	Kit.box(out, "BirdBeak", "Block", 0, 0.4 * k, 0.95 * k + 0.3 * k + beakLen / 2, 0.16 * k, beakH, beakLen, beak, "SmoothPlastic")
-	Kit.box(out, "BirdTail", "Block", 0, 0.05 * k, -1.05 * k, 0.6 * k, 0.1 * k, 0.6 * k, wing, "SmoothPlastic")
-	-- Its neck, and its feet tucked up under it in flight.
-	Kit.box(out, "BirdNeck", "Ball", 0, 0.25 * k, 0.65 * k, 0.55 * k, 0.6 * k, 0.6 * k, head, "SmoothPlastic")
-	for _, e in { -1, 1 } do
-		Kit.box(out, "BirdFoot", "Block", e * 0.15 * k, -0.4 * k, -0.6 * k, 0.12 * k, 0.1 * k, 0.4 * k, beak, "SmoothPlastic")
-	end
-	for _, e in { -1, 1 } do
-		Kit.box(out, "BirdEye", "Ball", e * 0.22 * k, 0.55 * k, 1.15 * k, 0.12 * k, 0.12 * k, 0.12 * k, "#111111", "SmoothPlastic")
-		-- Each wing in two parts: the inner (shoulder out) and the tip, both flapping.
-		Kit.box(out, "WingIn", "Block", e * 0.95 * k, 0.1 * k, 0.05 * k, 1.2 * k, 0.1 * k, 0.9 * k, wing, "SmoothPlastic", { side = e })
-		Kit.box(out, "WingTip", "Block", e * 2.0 * k, 0.1 * k, -0.05 * k, 1.0 * k, 0.08 * k, 0.65 * k, Kit.shade(wing, 0.7), "SmoothPlastic", { side = e })
-	end
+-- An animal's pieces (shared/Animals), facing +z on y = 0 (its middle at the origin; a bird's body at
+-- y = 0, a fish's middle), each on the bone that moves it.
+local MODELS: { [string]: { any } } = {
+	gull = { "gullfly" },
+	pelican = { "pelican" },
+	parrot = { "parrot" },
+	toucan = { "toucan" },
+	crab = { "crab" },
+	turtle = { "turtle" },
+	dolphin = { "dolphin" },
+	whale = { "whale" },
+	fishyellow = { "fish", { coat = "#ffd23f", stripe = "#ffd23f", fin = "#e0b02a" } }, -- yellow tang
+	fishblue = { "fish", { coat = "#2f80ed", stripe = "#2f80ed", fin = "#1f5fb8" } }, -- blue chromis
+	fishstripe = { "fish", { coat = "#ff8c42", stripe = "#ffffff", fin = "#2b2320" } },
+}
+-- Which of shared/Animals a look is.
+function IslandFolk.model(look: string): string
+	return MODELS[look][1]
 end
-
 function IslandFolk.pieces(look: string): { Piece }
-	local out: { Piece } = {}
-	if look == "gull" then
-		birdPieces(out, "#f4f4f2", "#aab3b9", "#f4f4f2", "#f6c445", 1, 0.45, 0.14)
-	elseif look == "pelican" then
-		birdPieces(out, "#e9e4da", "#8d8a84", "#f2eee6", "#e8a23a", 1.6, 1.5, 0.3)
-		Kit.box(out, "BirdPouch", "Ball", 0, 0.38 * 1.6 - 0.3, 0.95 * 1.6 + 0.3 * 1.6 + 0.6, 0.3, 0.4, 1.1, "#e8b35a", "SmoothPlastic")
-	elseif look == "parrot" then
-		birdPieces(out, "#e53935", "#1e88e5", "#e53935", "#2b2b2b", 0.8, 0.3, 0.3)
-		Kit.box(out, "BirdTailLong", "Block", 0, -0.05, -1.3, 0.3, 0.08, 1.2, "#fdd835", "SmoothPlastic")
-	elseif look == "toucan" then
-		birdPieces(out, "#1b1b1b", "#262626", "#1b1b1b", "#ff9800", 0.8, 0.9, 0.42)
-		Kit.box(out, "BirdBib", "Ball", 0, 0.25, 0.75, 0.5, 0.45, 0.35, "#fff59d", "SmoothPlastic")
-	elseif look == "crab" then
-		Kit.box(out, "CrabShell", "Ball", 0, 0.35, 0, 1.3, 0.5, 0.95, "#e8572e", "SmoothPlastic")
-		Kit.box(out, "CrabShellTop", "Ball", 0, 0.5, 0, 1.0, 0.3, 0.7, "#f07a4a", "SmoothPlastic")
-		for _, e in { -1, 1 } do
-			Kit.rod(out, "CrabStalk", { e * 0.2, 0.55, 0.35 }, { e * 0.24, 0.85, 0.42 }, 0.06, "#e8572e", "SmoothPlastic")
-			Kit.box(out, "CrabEye", "Ball", e * 0.24, 0.88, 0.42, 0.13, 0.13, 0.13, "#111111", "SmoothPlastic")
-			Kit.rod(out, "LegArm", { e * 0.45, 0.35, 0.35 }, { e * 0.75, 0.4, 0.75 }, 0.12, "#e8572e", "SmoothPlastic", { side = e })
-			Kit.box(out, "CrabClaw", "Ball", e * 0.8, 0.42, 0.88, 0.42, 0.3, 0.5, "#f26b3a", "SmoothPlastic")
-			-- The claw's two fingers, a little open, and a pale spot on the shell.
-			Kit.box(out, "CrabPincer", "Block", e * 0.74, 0.5, 1.15, 0.1, 0.09, 0.32, "#f6a07a", "SmoothPlastic")
-			Kit.box(out, "CrabPincer", "Block", e * 0.86, 0.36, 1.13, 0.1, 0.08, 0.3, "#f6a07a", "SmoothPlastic")
-			Kit.box(out, "CrabSpot", "Ball", e * 0.3, 0.62, -0.1, 0.22, 0.08, 0.22, "#f8b088", "SmoothPlastic")
-			for j = 0, 2 do
-				local z = 0.2 - j * 0.28
-				Kit.rod(out, "LegCrab", { e * 0.55, 0.32, z }, { e * 1.05, 0.04, z - 0.1 }, 0.07, "#d9481f", "SmoothPlastic", { side = e })
-			end
-		end
-	elseif look == "turtle" then
-		Kit.box(out, "TurtleShell", "Ball", 0, 0.75, 0, 3.0, 1.4, 3.8, "#5b6e34", "SmoothPlastic")
-		Kit.box(out, "TurtleScutes", "Ball", 0, 1.05, 0, 2.1, 1.0, 2.7, "#7d8f45", "SmoothPlastic")
-		Kit.box(out, "TurtlePlastron", "Block", 0, 0.32, 0.2, 2.8, 0.2, 3.8, "#cdb57c", "SmoothPlastic")
-		Kit.box(out, "TurtleHead", "Ball", 0, 0.65, 2.15, 0.9, 0.8, 1.15, "#8a8f5a", "SmoothPlastic")
-		for _, e in { -1, 1 } do
-			Kit.box(out, "TurtleEye", "Ball", e * 0.32, 0.8, 2.5, 0.14, 0.14, 0.14, "#111111", "SmoothPlastic")
-			Kit.box(out, "FlipperFront", "Block", e * 1.7, 0.32, 0.9, 1.8, 0.22, 0.9, "#7a7f4a", "SmoothPlastic", { ry = e * 0.5, side = e })
-			Kit.box(out, "FlipperBack", "Block", e * 1.1, 0.32, -1.6, 1.0, 0.22, 0.75, "#7a7f4a", "SmoothPlastic", { ry = -e * 0.6, side = e })
-		end
-		Kit.box(out, "TurtleTail", "Block", 0, 0.4, -2.0, 0.3, 0.2, 0.6, "#7a7f4a", "SmoothPlastic")
-		-- The shell's paler rim and the beak of its mouth.
-		Kit.box(out, "TurtleRim", "Ball", 0, 0.55, 0, 3.2, 0.35, 4.0, "#8c9a52", "SmoothPlastic")
-		Kit.box(out, "TurtleBeak", "Ball", 0, 0.5, 2.68, 0.45, 0.3, 0.35, "#5e5a3a", "SmoothPlastic")
-	elseif look == "dolphin" then
-		Kit.box(out, "DolphinBody", "Ball", 0, 0, 0, 1.6, 1.7, 6.4, "#7d8fa0", "SmoothPlastic")
-		Kit.box(out, "DolphinBelly", "Ball", 0, -0.3, 0.3, 1.3, 1.1, 5.2, "#dfe6ec", "SmoothPlastic")
-		Kit.box(out, "DolphinSnout", "Ball", 0, -0.15, 3.4, 0.6, 0.5, 1.4, "#7d8fa0", "SmoothPlastic")
-		Kit.box(out, "DolphinFin", "Wedge", 0, 1.1, -0.2, 0.2, 1.1, 1.4, "#6d7f90", "SmoothPlastic")
-		Kit.box(out, "DolphinFluke", "Block", 0, 0, -3.3, 2.6, 0.18, 0.8, "#6d7f90", "SmoothPlastic")
-		Kit.box(out, "DolphinStock", "Ball", 0, 0, -2.6, 0.7, 0.8, 1.6, "#7d8fa0", "SmoothPlastic")
-		for _, e in { -1, 1 } do
-			Kit.box(out, "FlipperSide", "Block", e * 0.9, -0.5, 1.0, 1.1, 0.15, 0.6, "#6d7f90", "SmoothPlastic", { rz = e * 0.4, side = e })
-			Kit.box(out, "DolphinEye", "Ball", e * 0.55, 0.15, 2.4, 0.15, 0.15, 0.15, "#111111", "SmoothPlastic")
-		end
-	elseif look == "whale" then
-		-- Its tail: the stock rising out of the sea and the broad flukes on top.
-		Kit.box(out, "WhaleStock", "Ball", 0, 0, 0, 3.2, 9, 3.6, "#3b4a58", "SmoothPlastic")
-		for _, e in { -1, 1 } do
-			Kit.box(out, "WhaleFluke", "Ball", e * 4.2, 4.3, 0, 7.4, 0.8, 3.4, "#3b4a58", "SmoothPlastic", { rz = -e * 0.22 })
-			Kit.box(out, "WhaleFlukeUnder", "Ball", e * 4.0, 4.0, 0, 6.4, 0.5, 2.6, "#d7dde2", "SmoothPlastic", { rz = -e * 0.22 })
-			-- Barnacles on the stock, and sea water streaming off each fluke's edge.
-			Kit.box(out, "WhaleBarnacle", "Ball", e * 1.2, 1.5 + e * 1.2, 1.55, 0.7, 0.5, 0.4, "#9aa3a8", "SmoothPlastic")
-			Kit.box(out, "WhaleDrip", "Block", e * 6.6, 1.9, 0, 0.25, 3.6, 0.25, "#e8f6ff", "Glass", { t = 0.45 })
-			Kit.box(out, "WhaleDrip", "Block", e * 3.4, 2.1, 0.9, 0.2, 3.0, 0.2, "#e8f6ff", "Glass", { t = 0.45 })
-		end
-		Kit.box(out, "WhaleNotch", "Ball", 0, 4.4, 0, 1.6, 1.0, 3.0, "#34424f", "SmoothPlastic")
-	else
-		-- Fish: yellow tang, blue chromis, a striped one.
-		local body = if look == "fishyellow" then "#ffd23f" elseif look == "fishblue" then "#2f80ed" else "#ff8c42"
-		Kit.box(out, "FishBody", "Ball", 0, 0, 0, 0.35, 0.7, 1.1, body, "SmoothPlastic")
-		Kit.box(out, "FishTail", "Block", 0, 0, -0.65, 0.06, 0.5, 0.4, Kit.shade(body, 0.8), "SmoothPlastic")
-		Kit.box(out, "FishFin", "Block", 0, 0.38, -0.05, 0.05, 0.22, 0.5, Kit.shade(body, 0.8), "SmoothPlastic")
-		if look == "fishstripe" then
-			Kit.box(out, "FishStripe", "Block", 0, 0, 0.12, 0.37, 0.66, 0.14, "#ffffff", "SmoothPlastic")
-		end
-		Kit.box(out, "FishEye", "Ball", 0, 0.1, 0.38, 0.38, 0.1, 0.1, "#111111", "SmoothPlastic")
-	end
-	for _, p in out do
-		p.lod = "both"
-	end
-	return out
+	local m = MODELS[look]
+	return Animals.pieces(m[1], m[2], { turn = true, lod = "both" })
 end
 
 return IslandFolk

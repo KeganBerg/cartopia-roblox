@@ -262,7 +262,8 @@ local function flash(s: Slot, c: Color3, strength: number)
 		return
 	end
 	s.light.Color = c:Lerp(Color3.new(1, 1, 1), 0.4)
-	s.light.Brightness = 5 * strength
+	-- (Gentler with Settings > Reduce flashing on.)
+	s.light.Brightness = (if Motion.calmFlash() then 1.2 else 5) * strength
 	TweenService:Create(s.light, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
 end
 

@@ -105,11 +105,13 @@ function Live.draw(page: Frame, ctx: any, _api: any)
 				text, kind = "⏳ Cancel", "garage"
 			elseif p.closed then
 				text, kind = "🚫 Busy", "grey"
+			elseif p.off then
+				text, kind = "🚫 Not now", "grey"
 			elseif p.wait then
 				text, kind = "⏱ Soon", "grey"
 			end
 			Ui.buy({ Name = "Challenge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(130, 46), Parent = card }, text, kind, function()
-				if busy or p.closed or p.wait then
+				if busy or ((p.closed or p.off or p.wait) and not p.asked) then
 					return
 				end
 				busy = true

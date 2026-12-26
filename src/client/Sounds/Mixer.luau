@@ -81,17 +81,19 @@ holder.Name = "CartopiaSounds"
 holder.Parent = SoundService
 Mixer.holder = holder
 
-export type Settings = { music: { on: boolean, volume: number }, town: { on: boolean, volume: number }, effects: number }
+-- on: the Sound switch (everything); effectsOn: the Effects row's own button (its volume is kept).
+export type Settings = { on: boolean, effectsOn: boolean, music: { on: boolean, volume: number }, town: { on: boolean, volume: number }, effects: number }
 -- The web's defaults: music on at half, town sounds on and fairly quiet, effects full.
-local settings: Settings = { music = { on = true, volume = 0.5 }, town = { on = true, volume = 0.7 }, effects = 1 }
+local settings: Settings = { on = true, effectsOn = true, music = { on = true, volume = 0.5 }, town = { on = true, volume = 0.7 }, effects = 1 }
 
 local changed = Instance.new("BindableEvent")
 Mixer.changed = changed.Event
 
 local function apply()
+	master.Volume = if settings.on then 1 else 0
 	Mixer.music.Volume = if settings.music.on then settings.music.volume else 0
 	Mixer.town.Volume = if settings.town.on then settings.town.volume else 0
-	Mixer.effects.Volume = settings.effects * Mixer.WARM.effects.gain
+	Mixer.effects.Volume = if settings.effectsOn then settings.effects * Mixer.WARM.effects.gain else 0
 end
 
 function Mixer.settings(): Settings
@@ -107,6 +109,8 @@ local function read(raw: any): Settings
 	local m = if type(t.music) == "table" then t.music else {}
 	local w = if type(t.town) == "table" then t.town else {}
 	return {
+		on = t.on ~= false,
+		effectsOn = t.effectsOn ~= false,
 		music = { on = if type(m.on) == "boolean" then m.on else true, volume = clamp01(m.volume, 0.5) },
 		town = { on = if type(w.on) == "boolean" then w.on else true, volume = clamp01(w.volume, 0.7) },
 		effects = clamp01(t.effects, 1),
@@ -114,13 +118,16 @@ local function read(raw: any): Settings
 end
 
 -- Saved with the account by the server (server/Prefs), a moment after the last change.
+-- (Nothing is sent before the saved settings are in, or the defaults would be kept over them.)
+local ready = false
+local early: { any } = {}
 local saving = false
 local function save()
-	if saving then
+	if saving or not ready then
 		return
 	end
 	saving = true
-	task.delay(2, function()
+	task.delay(0.5, function()
 		saving = false
 		local remotes = ReplicatedStorage:FindFirstChild("Cartopia")
 		local prefs = remotes and remotes:FindFirstChild("Prefs")
@@ -132,7 +139,12 @@ end
 
 -- Mixer.set({ music = { on = false } }) or { effects = 0.5 }: changes only what's given.
 function Mixer.set(patch: any)
+	if not ready then
+		table.insert(early, patch)
+	end
 	local next = read({
+		on = if patch.on ~= nil then patch.on else settings.on,
+		effectsOn = if patch.effectsOn ~= nil then patch.effectsOn else settings.effectsOn,
 		music = if patch.music then { on = if patch.music.on ~= nil then patch.music.on else settings.music.on, volume = patch.music.volume or settings.music.volume } else settings.music,
 		town = if patch.town then { on = if patch.town.on ~= nil then patch.town.on else settings.town.on, volume = patch.town.volume or settings.town.volume } else settings.town,
 		effects = if patch.effects ~= nil then patch.effects else settings.effects,
@@ -143,9 +155,17 @@ function Mixer.set(patch: any)
 	save()
 end
 
--- The Sound switch (Hud's button and the Menu's) turns the whole group down to 0.
+-- Every sound setting back to how it started.
+function Mixer.reset()
+	Mixer.set(read(nil))
+end
+
+-- The Sound switch (Hud's button and the Menu's) turns the whole group down to 0, kept like the rest.
 function Mixer.muted(): boolean
-	return master.Volume <= 0.001
+	return not settings.on
+end
+function Mixer.mute(on: boolean)
+	Mixer.set({ on = not on })
 end
 
 local holds: { [string]: boolean } = {}
@@ -221,11 +241,20 @@ local function loaded()
 		local ok, data = pcall(HttpService.JSONDecode, HttpService, raw)
 		if ok then
 			settings = read(data)
+			ready = true
+			-- What they changed before it came in goes on top.
+			local again = early
+			early = {}
+			for _, patch in again do
+				Mixer.set(patch)
+			end
 			apply()
 			changed:Fire()
 		end
 	end
 end
+-- Reads the SoundPrefs attribute again (it does so by itself when the attribute changes).
+Mixer.load = loaded
 apply()
 if me then
 	loaded()

@@ -24,6 +24,7 @@ local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
+local Motion = require(script.Parent.Motion)
 local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
 
 local CarDrive = {}
@@ -611,7 +612,8 @@ end
 
 -- Shakes the chase camera (0 to 1: how hard).
 function CarDrive.shake(amount: number)
-	if active then
+	-- (Never with Settings > Reduce motion on.)
+	if active and not Motion.reduced() then
 		shaking = math.max(shaking, amount)
 	end
 end

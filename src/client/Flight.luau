@@ -297,7 +297,7 @@ local function place()
 	flyChip.Position = UDim2.fromOffset(x, y + 12)
 	-- Out of the way of menus, and of the admin panel while it's open.
 	local admin = pg and pg:FindFirstChild("CartopiaAdmin")
-	menuCovered = Flight.menuOpen(root) or (admin ~= nil and admin:FindFirstChild("Panel") ~= nil)
+	menuCovered = Flight.menuOpen(root) or (admin ~= nil and admin:FindFirstChild("Panel", true) ~= nil)
 	flyChip.Visible = flying and not menuCovered
 end
 

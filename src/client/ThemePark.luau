@@ -30,6 +30,7 @@ local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
+local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 
 local ThemePark = {}
 
@@ -51,8 +52,19 @@ local function material(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
-local function make(p: any): BasePart
+local function make(p: any, homes: { [BasePart]: CFrame }): BasePart
 	local part: BasePart
+	if p.s == "Mesh" then
+		-- (A carousel horse.)
+		local m, turn = AnimalMeshes.part(p, function(part: BasePart, t: CFrame)
+			if homes[part] then
+				homes[part] *= t -- (its mesh came after the ride started)
+			end
+		end)
+		local r = p.r
+		m.CFrame = CFrame.new(p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) * turn
+		return m
+	end
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
 	elseif p.seat then
@@ -425,7 +437,7 @@ function ThemePark.start()
 			m.Parent = workspace
 			farFolder = m
 			for i, p in Park.farPieces() do
-				make(p).Parent = m
+				make(p, homes).Parent = m
 				if i % BUDGET == 0 then
 					task.wait()
 				end
@@ -456,7 +468,7 @@ function ThemePark.start()
 				if p.fine and low then
 					continue
 				end
-				local part = make(p)
+				local part = make(p, homes)
 				if p.tag then
 					tagged[p.tag] = tagged[p.tag] or {}
 					table.insert(tagged[p.tag], part)

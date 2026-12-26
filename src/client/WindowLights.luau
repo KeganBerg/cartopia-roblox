@@ -26,6 +26,7 @@ local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local StreetLamps = require(Shared:WaitForChild("StreetLamps"))
 local ClockShift = require(script.Parent.ClockShift)
 local FadeIn = require(script.Parent.FadeIn)
+local NeonTown = require(Shared:WaitForChild("NeonTown")) :: any
 
 local WindowLights = {}
 
@@ -55,6 +56,20 @@ local function hash(p: BasePart): number
 	return x - math.floor(x)
 end
 
+-- A window of a building in the Neon town theme (shared/NeonTown) lights in its neon colours; nil
+-- for any other building's.
+local function neonGlow(p: BasePart, h: number): Color3?
+	local model = p:FindFirstAncestorOfClass("Model")
+	local pair = model and model:GetAttribute("Neon")
+	if type(pair) ~= "string" then
+		return nil
+	end
+	-- (Under the trim's brightness, more so the bigger the pane: a whole shop front of it would flare.)
+	local s = p.Size
+	local area = s.X * s.Y * s.Z / math.max(0.01, math.min(s.X, s.Y, s.Z))
+	return Color3.fromHex(NeonTown.window(pair, h)):Lerp(Color3.new(), math.min(0.5, 0.15 + area / 250))
+end
+
 local function set(p: Instance)
 	-- The nightclub's windows are its LED panes (client/ClubLife).
 	if not p:IsA("BasePart") or p:GetAttribute("ClubLit") ~= nil then
@@ -67,7 +82,7 @@ local function set(p: Instance)
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
 		end
-		p.Color = WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
+		p.Color = neonGlow(p, h / LIT) or WARM[math.floor(h / LIT * #WARM) % #WARM + 1]
 		p.Material = Enum.Material.Neon
 		p.Reflectance = 0
 	else
@@ -107,7 +122,7 @@ local function setCurtain(p: Instance)
 	if FadeIn.lit((hash(p) * 3.7) % 1, night) then
 		if not day[p] then
 			day[p] = { color = p.Color, material = p.Material, reflect = p.Reflectance }
-			p.Color = OFFICE[if hash(p) < 0.55 then 1 else 2]
+			p.Color = neonGlow(p, hash(p)) or OFFICE[if hash(p) < 0.55 then 1 else 2]
 			p.Material = Enum.Material.Neon
 			p.Reflectance = 0
 			pictures(p, true)
