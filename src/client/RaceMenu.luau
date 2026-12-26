@@ -1902,7 +1902,7 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 			local pic = Thumb.new("Cars", card.model, UDim2.new(0.62, 0, 0.5, 0), base)
 			pic.AnchorPoint = Vector2.new(1, 1)
 			pic.Position = UDim2.new(1, -6, 1, -40)
-			CarStand.put(pic, banner, { aspect = bw * 0.62 / (bh * 0.5), slot = true })
+			CarStand.put(pic, banner, { aspect = bw * 0.62 / (bh * 0.5), fill = 0.82, slot = true })
 		else
 			local w = bw * 0.38 - 36
 			local pic = Thumb.new("Cars", card.model, UDim2.fromOffset(w, bh - 90), base)
