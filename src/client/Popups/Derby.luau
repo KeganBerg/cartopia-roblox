@@ -154,6 +154,7 @@ local function paint(): string
 end
 
 local talkCard: Instance? = nil
+local closeTalk: (() -> ())? = nil
 function Popup.callahan(ctx: any, first: boolean?)
 	if talkCard and talkCard.Parent then
 		return
@@ -166,14 +167,11 @@ function Popup.callahan(ctx: any, first: boolean?)
 			return
 		end
 		Kit.dismiss(overlay)
-		talkCard = nil
-		client().send({ op = "pick", number = number, kind = kind })
-		if first then
-			client().send({ op = "seen" })
-		end
+		talkCard, closeTalk = nil, nil
+		client().send({ op = "pick", number = number, kind = kind, seen = first or nil })
 	end
 	overlay = Kit.overlay(ctx, false, close)
-	talkCard = overlay
+	talkCard, closeTalk = overlay, close
 	local W, H = 460, 456
 	local shadow, face = Ui.shadowed({ Name = "DerbyRules", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 22, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient(RUST[1], RUST[2]).Parent = face
@@ -474,7 +472,8 @@ function Popup.start(ctx: any)
 						arrived = true
 						if player:GetAttribute("DerbySeen") ~= true then
 							task.delay(3.5, function()
-								if not Kit.menuOpen(ctx) and not RaceLock.active() and not Derby.inMatch() then
+								local p = rootPos()
+								if p and DerbyData.covers(p.X, p.Z, 0) and not Kit.menuOpen(ctx) and not RaceLock.active() and not Derby.inMatch() then
 									Popup.callahan(ctx, true)
 								end
 							end)
@@ -483,6 +482,10 @@ function Popup.start(ctx: any)
 					return
 				end
 				arrived = false
+				-- (Left the bowl, by warp say, with the rules still up.)
+				if at and closeTalk then
+					closeTalk()
+				end
 				local m = ReplicatedStorage:FindFirstChild("DerbyMatch")
 				local ph = m and m:GetAttribute("Phase")
 				if ph ~= "lobby" then

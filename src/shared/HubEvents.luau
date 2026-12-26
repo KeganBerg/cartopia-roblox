@@ -373,7 +373,8 @@ function HubEvents.inGate(x: number, z: number): boolean
 end
 
 -- The Grand Prix banner (client/HubEvents) for a player this close to the grid.
-HubEvents.NEAR = 420 -- studs from the grid
+HubEvents.NEAR = 420 -- studs from the grid, in a car
+HubEvents.NEAR_FOOT = 150 -- on foot: at the grid, not at the Track Lab or on the arena's street
 
 -- Its words for a player at (x, z) given the HubEvent info, or nil to hide it: what to do, then
 -- where the race goes and what the winner gets.
@@ -385,7 +386,7 @@ function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, raci
 	-- (The grid they're by: the raceway's or the Hub Circuit's.)
 	local v, d = HubEvents.nearestVenue(x, z)
 	local heat = HubEvents.heatOf(i, v.key)
-	if d > HubEvents.NEAR or type(heat) ~= "table" then
+	if d > (if driving then HubEvents.NEAR else HubEvents.NEAR_FOOT) or type(heat) ~= "table" then
 		return nil, nil
 	end
 	local where = v.about

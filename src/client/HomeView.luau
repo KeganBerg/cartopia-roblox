@@ -692,7 +692,12 @@ local function unhide(o: Open)
 	end
 	for _, g in o.guis do
 		if g.parent.Parent then
-			g.gui.Parent = g.parent
+			-- (client/Facades destroys a tower's lit windows when they're switched off or out of
+			-- reach, and a destroyed one's Parent is locked. The error stopped the tower from ever
+			-- closing, so it came back three times a second. Facades hangs a new one itself.)
+			pcall(function()
+				g.gui.Parent = g.parent
+			end)
 		end
 	end
 	table.clear(o.hidden)
