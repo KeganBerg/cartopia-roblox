@@ -246,6 +246,8 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 	end
 	queue = OneQueue.new(grow, function(flush)
 		task.defer(flush)
+	end, function(flush)
+		task.delay(0, flush)
 	end)
 	local function look(d: Instance)
 		if not d:IsA("TextLabel") and not d:IsA("TextButton") then
