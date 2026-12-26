@@ -119,10 +119,16 @@ function HeatHaze.canBend(): boolean
 	return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value >= 9
 end
 
+-- (The list itself can be a publish behind the code: then the picture isn't in it at all.)
+local function uploaded(key: string): boolean
+	local pic = AuraTextures[key]
+	return pic ~= nil and pic.id ~= 0
+end
+
 -- Sets a drawn picture (tools/auratex); false until it's uploaded.
 local function picture(inst: Instance, key: string): boolean
 	local pic = AuraTextures[key]
-	if pic and pic.id ~= 0 then
+	if uploaded(key) then
 		-- (Through Pictures: the id is a decal's, which these can't draw themselves.)
 		Pictures.set(inst, "Texture", pic.id)
 		return true
@@ -193,7 +199,7 @@ local function blow(v: Vent, rate: number, camPos: Vector3, now: number)
 	if rate > 0 and (v.part.CFrame.Position - camPos).Magnitude < HeatHaze.TOO_NEAR + v.width then
 		rate = 0
 	end
-	if AuraTextures.hazeair.id == 0 then
+	if not uploaded("hazeair") then
 		rate = 0
 	end
 	if rate <= 0 and v.air.Rate > 0 then
@@ -417,7 +423,7 @@ end
 -- Anywhere, any weather.
 function HeatHaze.burst(at: Vector3, width: number, seconds: number)
 	local v = puffs[nextPuff]
-	if not v or AuraTextures.hazeair.id == 0 then
+	if not v or not uploaded("hazeair") then
 		return
 	end
 	nextPuff = nextPuff % #puffs + 1
@@ -536,7 +542,7 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 			s.y = if y and not wasOut then y + ((s.ground :: number) - y) * (1 - math.exp(-8 * dt)) else s.ground
 		end
 		local k = heat * s.amount
-		local on = k > 0.001 and s.y ~= nil and AuraTextures.hazeroad.id ~= 0
+		local on = k > 0.001 and s.y ~= nil and uploaded("hazeroad")
 		if s.beam.Enabled ~= on then
 			s.beam.Enabled = on
 		end

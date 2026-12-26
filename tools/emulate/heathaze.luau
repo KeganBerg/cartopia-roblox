@@ -84,7 +84,7 @@ clock.dayPhase = function() return S.phase end
 -- (Its pictures count as uploaded here.)
 local pics = emu.require(game:GetService("ReplicatedStorage").Shared.AuraTextures)
 for _, k in { "hazeroad", "hazeair" } do
-	if pics[k].id == 0 then pics[k].id = 1 end
+	if not pics[k] or pics[k].id == 0 then pics[k] = { id = 1 } end
 end
 local emitted = 0
 pcall(roblox.implementMethod, "ParticleEmitter", "Emit", function(_, n) emitted += n end)
