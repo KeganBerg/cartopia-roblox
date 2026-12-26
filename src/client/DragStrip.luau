@@ -16,6 +16,7 @@ local DragRace = require(ReplicatedStorage.Shared.DragRace)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder)
 local Mods = require(ReplicatedStorage.Shared.Models.Mods)
+local Wheels = require(ReplicatedStorage.Shared.Models.Wheels)
 local Panels = require(ReplicatedStorage.Shared.Models.Panels)
 local Trim = require(ReplicatedStorage.Shared.Models.Trim)
 local Skins = require(ReplicatedStorage.Shared.Models.Skins)
@@ -413,6 +414,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	Remote.meshesForRacers({ car, rival }, if live then 1.5 else 4)
 	local meModel, meFlame, meTrail, meSmoke, meBack = placeCar(car.model, Paint.jobOf(car), car.hat, car.mods, car.panels, car.trim, car.skin, car.modSkin, meX, carsFolder)
 	local themModel, themFlame, themTrail, themSmoke, themBack = placeCar(rival.model, { color = rival.color }, nil, rival.mods, rival.panels, rival.trim, rival.skin, rival.modSkin, themX, carsFolder)
+	-- Both cars' wheels roll down the strip (and blur at speed, client/MotionBlur).
+	local meRig = Wheels.rig(meModel, car.model, meModel:GetPivot())
+	local themRig = Wheels.rig(themModel, rival.model, themModel:GetPivot())
+	if meRig then
+		meRig.own = true
+	end
 	if spec.ghost then
 		-- A solo run's ghost: see-through, as the web's trial ghost.
 		for _, d in themModel:GetDescendants() do
@@ -911,6 +918,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		local mz, tz = carZ(1, me), carZ(2, th)
 		meModel:PivotTo(FRAME * CFrame.new(meX, 0, mz))
 		themModel:PivotTo(FRAME * CFrame.new(themX, 0, tz))
+		if meRig then
+			Wheels.follow(meRig, meModel, meModel:GetPivot(), dt)
+		end
+		if themRig then
+			Wheels.follow(themRig, themModel, themModel:GetPivot(), dt)
+		end
 		-- The trails ride just over the road at each car's back bumper.
 		meFlame.CFrame = FRAME * CFrame.new(meX, 0.5, mz - meBack)
 		meTrail.Enabled = me.burning == true
