@@ -2693,6 +2693,35 @@ do
 	expect("at level 5", false)
 	set({ tutorial = was.tutorial, level = was.level, claimedGoals = was.claimedGoals, coins = was.coins })
 end
+-- SOCIAL comes at level 2, or before that once a crew invite is waiting or they're in a crew.
+do
+	local me = game:GetService("Players").LocalPlayer
+	local social = hud.root:FindFirstChild("SOCIAL", true)
+	local store = emu.require(RS.Shared.Game.store)
+	local was = store.useGame.getState()
+	local n = was.coins
+	local function expect(what, want)
+		n += 1
+		store.useGame.setState({ coins = n }) -- (redraws the HUD)
+		Emu.resumeWaits()
+		print(`SOCIAL {what}: {if social.Visible then "shown" else "hidden"}`)
+		assert(social.Visible == want, `SOCIAL should be {if want then "shown" else "hidden"} {what}`)
+	end
+	store.useGame.setState({ tutorial = 99, level = 1 })
+	expect("at level 1", false)
+	me:SetAttribute("CrewInvites", '[{"id":"c1","at":1,"name":"Night Riders","byName":"Rosa","color":"#1e88e5"}]')
+	expect("at level 1 with a crew invite", true)
+	store.useGame.setState({ tutorial = 5 })
+	expect("during the tutorial with a crew invite", false)
+	store.useGame.setState({ tutorial = 99 })
+	me:SetAttribute("CrewInvites", nil)
+	expect("at level 1 once it's answered", false)
+	me:SetAttribute("InCrew", true)
+	expect("at level 1 in a crew", true)
+	me:SetAttribute("InCrew", nil)
+	store.useGame.setState({ tutorial = was.tutorial, level = was.level, coins = was.coins })
+	Emu.resumeWaits()
+end
 clickAll("hud", function() end)
 -- Rusty's Rescue, with a car on the lot and one in the bay, so every part of it has buttons.
 local function rustyTown()

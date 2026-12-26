@@ -1421,10 +1421,11 @@ pcall(function()
 	(TextChatService :: any).ChannelTabsConfiguration.Enabled = true
 end)
 -- The crew invites waiting for a player (Crews.invites), for their pop-up card and the SOCIAL
--- button's count (client/CrewInvites).
+-- button's count (client/CrewInvites), and whether they're in a crew (client/Hud).
 local function tellInvites(player: Player, inCrew: boolean)
 	local list = if inCrew then {} else crews:invites(player.UserId)
 	player:SetAttribute("CrewInvites", if #list > 0 then HttpService:JSONEncode(list) else nil)
+	player:SetAttribute("InCrew", if inCrew then true else nil)
 end
 -- Puts a player in their crew's channel, or out of it (crews change on other servers too), and
 -- brings their crew invites up to date (sent from other servers).

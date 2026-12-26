@@ -1525,7 +1525,9 @@ function Hud.start()
 		setShown(cam, not editing and not picking and on("views") and not TownCamera.isWalking())
 		-- Screenshot mode and Save picture come with the free camera, as on the web.
 		setShown(shotDock, wants(cam) and TownCamera.isFree() and not inTutorial)
-		socialButton.Visible = on("social")
+		-- (A crew invite, or being in a crew, brings SOCIAL out before level 2: a level 1 driver who
+		-- missed the invite's card had no way back to it, or to the crew they'd joined.)
+		socialButton.Visible = on("social") or (not inTutorial and (crewAsks > 0 or Players.LocalPlayer:GetAttribute("InCrew") == true))
 		chatButton.Visible = on("social") and Players.LocalPlayer:GetAttribute("CanChat") == true
 	end
 
@@ -1936,6 +1938,12 @@ function Hud.start()
 		task.defer(coverHud)
 	end)
 
+	-- A crew invite arriving, or joining or leaving a crew, shows on SOCIAL at once.
+	for _, a in { "CrewInvites", "InCrew" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(a):Connect(function()
+			task.defer(refresh)
+		end)
+	end
 	Remote.changed:Connect(function(snap)
 		refresh()
 		for _, text in snap.toasts do
