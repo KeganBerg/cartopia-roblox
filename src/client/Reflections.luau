@@ -39,11 +39,11 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- It hangs LIFT studs over the ground under the lamp instead.)
 Reflections.LAMP = { range = 32, brightness = 2.4, lift = 12 }
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
-Reflections.HEAD = { range = 90, angle = 80, brightness = 8, color = Color3.fromHex("#fff1d6") }
+Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
-Reflections.STREAK = { strength = 0.8, perHeight = 1.8, min = 10, max = 110, brightness = 1.6 }
+Reflections.STREAK = { strength = 0.7, perHeight = 1.8, min = 10, max = 110, brightness = 1, near = 40 }
 
 -- ---------- The lamps ----------
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.
@@ -192,19 +192,40 @@ end
 -- its length away from the lamp.
 type Streak = { part: Part, group: CanvasGroup, band: Frame }
 local streaks: { Streak } = {}
-local FADE = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.08, 0.15),
-	NumberSequenceKeypoint.new(0.35, 0.35),
-	NumberSequenceKeypoint.new(1, 1),
-})
-local SIDES = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.3, 0.25),
-	NumberSequenceKeypoint.new(0.5, 0),
-	NumberSequenceKeypoint.new(0.7, 0.25),
-	NumberSequenceKeypoint.new(1, 1),
-})
+-- Both fades are smooth bell curves with many points (a 3-5 point ramp left a visible kink), and
+-- the SurfaceGui stays at Brightness 1: above 1 the soft edge pixels clip to full strength, so the
+-- band read as a flat strip with crisp sides.
+local function bell(points: { { number } }): NumberSequence
+	local keys = {}
+	for _, k in points do
+		table.insert(keys, NumberSequenceKeypoint.new(k[1], k[2]))
+	end
+	return NumberSequence.new(keys)
+end
+local function smoothSides(): NumberSequence
+	local pts = {}
+	for i = 0, 18 do
+		local x = i / 18
+		local d = (x - 0.5) / 0.5 -- -1..1 across
+		table.insert(pts, { x, 1 - math.exp(-d * d * 4.5) * (1 - d * d) })
+	end
+	return bell(pts)
+end
+local function smoothAlong(): NumberSequence
+	local pts = {}
+	for i = 0, 18 do
+		local x = i / 18
+		-- Eases in over the first tenth (no line under the lamp), then fades out smoothly to the end.
+		local rise = math.clamp(x / 0.12, 0, 1)
+		rise = rise * rise * (3 - 2 * rise)
+		local fall = 1 - x
+		fall = fall * fall * (3 - 2 * fall)
+		table.insert(pts, { x, 1 - rise * fall * 0.9 })
+	end
+	return bell(pts)
+end
+local FADE = smoothAlong()
+local SIDES = smoothSides()
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
@@ -380,12 +401,14 @@ local function step(dt: number)
 					local S = Reflections.STREAK
 					-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
 					local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.2, 2.5, 6)
+					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
 					s.part.Size = Vector3.new(wide, 0.05, len)
 					-- From just past the point under the lamp out towards the eye.
 					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
 					s.band.BackgroundColor3 = p.Color
-					s.group.GroupTransparency = 1 - strength
+					-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
+					local near = math.clamp(flat.Magnitude / S.near, 0.35, 1)
+					s.group.GroupTransparency = 1 - strength * near
 				end
 			end
 		end

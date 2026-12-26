@@ -15,6 +15,10 @@ end
 local DayNight = req("DayNight")
 local ClockShift = req("ClockShift")
 local TownWeather = req("TownWeather")
+-- Headlights and wet streaks ship switched off until they pass this check: switch them on here.
+local Reflections = req("Reflections")
+Reflections.ON.heads = true
+Reflections.ON.streaks = true
 local Shared = RS:WaitForChild("Shared")
 local clock = require(Shared.Game.clock)
 local Metro = require(Shared.Metro)
@@ -209,7 +213,7 @@ do
 end
 -- A street lamp by a world road near the Hub (client/WorldLife's Lamp models), for the night
 -- reflection views: the camera stands down the road from it, the cars under it.
-local lampAt, lampRoad
+local lampAt, lampRoad, lampLane, laneAlong
 do
 	local best, bestD = nil, math.huge
 	for _, d in workspace:GetDescendants() do
@@ -227,6 +231,36 @@ do
 		lampAt = best.Position
 		local gY = ground(lampAt.X, lampAt.Z)
 		lampRoad = Vector3.new(lampAt.X, gY, lampAt.Z)
+		-- The lamp stands on the verge: the near lane of the road beside it is where a car drives
+		-- (the headlight view sat the car on the snow before).
+		local world = workspace:FindFirstChild("World")
+		local roads = world and world:FindFirstChild("Roads")
+		local bestR, bestRD = nil, math.huge
+		for _, d in (if roads then roads:GetChildren() else {}) do
+			if d:IsA("BasePart") and (d.Name == "Road" or d:GetAttribute("Road") == true) then
+				local rel = d.CFrame:PointToObjectSpace(lampRoad)
+				local ox = math.max(math.abs(rel.X) - d.Size.X / 2, 0)
+				local oz = math.max(math.abs(rel.Z) - d.Size.Z / 2, 0)
+				local dd = math.sqrt(ox * ox + oz * oz)
+				if dd < bestRD and math.max(d.Size.X, d.Size.Z) > 60 then
+					bestR, bestRD = d, dd
+				end
+			end
+		end
+		if bestR and bestRD < 40 then
+			local cf, sz = bestR.CFrame, bestR.Size
+			local rel = cf:PointToObjectSpace(lampRoad)
+			local wideX = sz.X < sz.Z
+			local half = (if wideX then sz.X else sz.Z) / 2
+			local acrossOff = (if wideX then rel.X else rel.Z)
+			-- A quarter of the way in from the lamp's edge: the middle of the near lane.
+			local lane = math.sign(acrossOff) * half * 0.5
+			local local3 = if wideX then Vector3.new(lane, sz.Y / 2, rel.Z) else Vector3.new(rel.X, sz.Y / 2, lane)
+			lampLane = cf:PointToWorldSpace(local3)
+			laneAlong = if wideX then cf.LookVector else cf.RightVector
+			laneAlong = Vector3.new(laneAlong.X, 0, laneAlong.Z).Unit
+		end
+		print("SkyShot lamp lane:", lampLane, bestR and bestR:GetFullName())
 	end
 	print("SkyShot lamp:", lampAt)
 end
@@ -316,9 +350,10 @@ _G.SkyShot = {
 			player:SetAttribute("Driving", nil)
 			return "off"
 		end
-		local spot = (lampRoad or roadTop) + Vector3.new(0, 3, 0) + along * 70
+		local dirA = laneAlong or along
+		local spot = (lampLane or lampRoad or roadTop) + Vector3.new(0, 3, 0) + dirA * 50
 		root.Anchored = true
-		root.CFrame = CFrame.lookAt(spot, spot - along)
+		root.CFrame = CFrame.lookAt(spot, spot - dirA)
 		local m = Instance.new("Model")
 		m.Name = "Car"
 		local body = Instance.new("Part")
@@ -338,9 +373,10 @@ _G.SkyShot = {
 		end
 		-- Behind and off to one side (sideSign 1 or -1), high enough to see over the car, so no lamp
 		-- post stands between the camera and the lit road ahead.
-		local eye = spot + along * 26 + side * 16 * (sideSign or 1) + Vector3.new(0, 14, 0)
+		local sideA = Vector3.new(-dirA.Z, 0, dirA.X)
+		local eye = spot + dirA * 26 + sideA * 10 * (sideSign or 1) + Vector3.new(0, 12, 0)
 		held = RunService.RenderStepped:Connect(function()
-			cam.CFrame = CFrame.lookAt(eye, spot - along * 45)
+			cam.CFrame = CFrame.lookAt(eye, spot - dirA * 45)
 			cam.Focus = CFrame.new(spot)
 		end)
 		return "on"
