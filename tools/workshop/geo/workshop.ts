@@ -388,19 +388,19 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   }
 
   // ---- The hood ----
-  // (In 'dark' and 'dash', which no body kit redraws: a kit brings its own copy of the paint and the
-  // black, and the stock scoop or vents would come back with it under a hood mod.)
+  // (The scoop is in 'dark', which no body kit redraws, so a kit's own copy of the paint can't bring
+  // it back under a hood mod.)
   if (!fit.hood) {
     if (s.scoop && key !== 'super') {
       // A raised scoop with a black mouth (muscle and rally), or a power bulge.
       const sz = (hoodEnd + fz - 0.1) / 2
       const y = S.y(0, sz)
       k.add('dark', rbox(0.16, 0.04, 0.2, 0.018), [0, y + 0.012, sz])
-      k.add('dash', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
+      k.add('black', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
     }
     if (st.hoodVents || (key === 'super' && s.scoop)) for (const sd of SIDES) {
       const vz = (hoodEnd + fz) / 2 - 0.035
-      patch('dash', sd * 0.1 - 0.035, sd * 0.1 + 0.035, vz + 0.05, vz - 0.05, 0.004)
+      patch('black', sd * 0.1 - 0.035, sd * 0.1 + 0.035, vz + 0.05, vz - 0.05, 0.004)
       for (let i = 0; i < 5; i++) patch('dark', sd * 0.1 - 0.032, sd * 0.1 + 0.032, vz + 0.043 - i * 0.02, vz + 0.033 - i * 0.02, 0.008)
     }
     if (key === 'muscle') {
