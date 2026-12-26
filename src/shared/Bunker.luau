@@ -254,7 +254,7 @@ Bunker.CAR_AT = { u = Bunker.SILO.u, v = Bunker.SILO.v, y = Bunker.SILO.floor }
 Bunker.CMD_CODE = { 1, 9, 6, 2 }
 Bunker.NOTES = {
 	{ room = "radio", who = "Sgt. Abernathy", nth = "FIRST", u = -27, v = 79, y = Bunker.Y2 + 3.2, face = "u+" },
-	{ room = "mess", who = "Cpl. Duda", nth = "SECOND", u = 11.4, v = 80, y = Bunker.Y2 + 4.2, face = "u-" },
+	{ room = "mess", who = "Cpl. Duda", nth = "SECOND", u = 10.67, v = 81.8, y = Bunker.Y2 + 4.6, face = "u-" },
 	{ room = "maps", who = "Lt. Marsh", nth = "THIRD", u = -12, v = 40.54, y = Bunker.Y2 + 5, face = "v+" },
 	{ room = "wash", who = "Pvt. Okafor", nth = "FOURTH", u = 3, v = 44.6, y = Bunker.Y2 + 5.2, face = "v+" },
 }
@@ -1014,8 +1014,9 @@ local function furnish(add: any)
 	-- The ladder room: the ladder up into its shaft (a dark square in the ceiling), a sign.
 	ladder(add, Bunker.DOWN.u, -4.8, Y1, Y1 + H + 4, "u")
 	add("ShaftDark", "Block", 0, Y1 + H - 0.03, -4.4, 3, 0.04, 3, "#050607", { tier = "near" })
-	sign(add, 0, Y1 + 6.6, 5.45, 7, 1.4, "v-", "CIVIL DEFENCE STATION 9", "#e8e2c6", "#9b2f22")
-	sign(add, -5.45, Y1 + 5.4, 0, 3.6, 1.6, "u+", "LEVEL 1", "#e8e2c6", "#1b1b1b")
+	-- (Over the doorway's head, not across the way through.)
+	sign(add, 0, Y1 + 9.2, 5.45, 7, 1.1, "v-", "CIVIL DEFENCE STATION 9", "#e8e2c6", "#9b2f22")
+	sign(add, -5.45, Y1 + 5.4, 2.9, 3.6, 1.6, "u+", "LEVEL 1", "#e8e2c6", "#1b1b1b")
 	add("Extinguisher", "Cylinder", 5.3, Y1 + 1.4, 3, 2.2, 0.8, 0.8, "#c0392b", { m = "Metal", rz = HALF_PI })
 	add("Hooks", "Block", -5.38, Y1 + 5.8, -2.5, 0.2, 0.3, 3, STEEL, { m = "Metal" })
 	for k = 0, 2 do
@@ -1032,8 +1033,8 @@ local function furnish(add: any)
 	add("Drain", "Cylinder", 0, Y1 + 0.03, 18, 0.06, 2, 2, "#2a2d30", { m = "DiamondPlate", rz = HALF_PI, tier = "fine" })
 	sign(add, 3.45, Y1 + 6, 18, 3.4, 1.2, "u-", "DECONTAMINATION", YELLOW, "#1b1b1b")
 	sign(add, -3.45, Y1 + 6, 36, 3.4, 1.6, "u+", "GENERATOR\nAHEAD", "#e8e2c6", "#1b1b1b")
-	sign(add, -3.45, Y1 + 6, 25, 2.6, 0.9, "u+", "STORES", "#e8e2c6", "#1b1b1b")
-	sign(add, 3.45, Y1 + 6, 25, 2.6, 0.9, "u-", "QUARTERS", "#e8e2c6", "#1b1b1b")
+	sign(add, -3.45, Y1 + 6, 25.8, 2.6, 0.9, "u+", "STORES", "#e8e2c6", "#1b1b1b")
+	sign(add, 3.45, Y1 + 6, 25.8, 2.6, 0.9, "u-", "QUARTERS", "#e8e2c6", "#1b1b1b")
 	add("Poster", "Block", 3.45, Y1 + 5.4, 38, 2.2, 3.2, 0.05, "#e9d9a8", { ry = FACE["u-"], text = "DUCK\nAND\nCOVER", tc = "#9b2f22", ts = "none", font = "Oswald", pad = 0.2 })
 	add("Bench", "Block", -3, Y1 + 1, 30, 1.4, 0.3, 5, WOOD, { m = "Wood", solid = true })
 	-- The stores: racks of tins, sacks, the first fuel can tucked at the end of a rack.
@@ -1117,7 +1118,7 @@ local function furnish(add: any)
 	sign(add, 23.45, Y1 + 5.4, 63, 3.4, 1.4, "u-", "LEVEL 2 ↓", "#e8e2c6", "#1b1b1b")
 
 	-- ---- Level 2 ----
-	sign(add, 14.6, Y2 + 5.6, 57, 3.6, 1.4, "v+", "LEVEL 2", "#e8e2c6", "#1b1b1b")
+	sign(add, 16.8, Y2 + 5.6, 56.55, 3.6, 1.4, "v+", "LEVEL 2", "#e8e2c6", "#1b1b1b")
 	-- The radio room: tall cabinets of sets along the walls, a desk with the microphone.
 	for k = 0, 5 do
 		local cu = -28.4 + k * 3.4
@@ -1278,7 +1279,7 @@ local function furnish(add: any)
 		add("KeyPlate", "Cylinder", kk.u, Y3 + 3.34, kk.v - 0.9, 0.08, 1.2, 1.2, "#2a2d30", { m = "Metal", rz = HALF_PI })
 		add("Key", "Block", kk.u, Y3 + 3.6, kk.v - 0.9, 0.2, 0.6, 0.5, "#c9a227", { m = "Metal", tag = `key:{k}` })
 		add("KeyLed", "Ball", kk.u + 1.1, Y3 + 3.45, kk.v - 0.6, 0.35, 0.35, 0.35, "#5a1010", { m = "SmoothPlastic", tag = `keyled:{k}` })
-		sign(add, kk.u, Y3 + 3.32, kk.v - 2.21, 3, 0.5, "v+", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
+		sign(add, kk.u, Y3 + 3.72, kk.v - 2.05, 3, 0.8, "v+", if k == 1 then "KEY ONE" else "KEY TWO", YELLOW, "#1b1b1b", { tier = "fine" })
 	end
 	sign(add, 15, Y3 + 7.4, 48.55, 9, 1.4, "v+", "TURN BOTH KEYS TOGETHER", "#9b2f22", "#f2e9c8")
 	add("RedPhone", "Block", 14.2, Y3 + 3.4, 73.4, 1, 0.5, 0.8, "#b3261e", { m = "SmoothPlastic", tier = "fine" })
@@ -1293,7 +1294,7 @@ local function furnish(add: any)
 	for k = 0, 3 do
 		add("SiloStripe", "Block", 29.3, Y3 + 1 + k * 2, 62, 0.05, 0.6, 5, if k % 2 == 0 then YELLOW else "#1b1b1b", { m = "SmoothPlastic", tag = "door:silo", tier = "fine" })
 	end
-	add("DoorLight", "Ball", 29.4, Y3 + Bunker.DOOR_H + 0.9, 62, 0.5, 0.5, 0.5, "#ff3b2a", { m = "Neon", tag = "doorlight:silo" })
+	add("DoorLight", "Ball", 29.4, Y3 + Bunker.DOOR_H + 1.1, 65, 0.5, 0.5, 0.5, "#ff3b2a", { m = "Neon", tag = "doorlight:silo" })
 	sign(add, 29.45, Y3 + 9.1, 62, 4.6, 0.9, "u-", "SILO", "#e8e2c6", "#9b2f22")
 end
 

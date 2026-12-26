@@ -544,11 +544,14 @@ local function landing(list: { Piece })
 	lantern(list, r.x + 6, 4, -14.5, 6.8)
 	lantern(list, r.x - 14, 5, 6, 8)
 	lantern(list, r.x + 14, 5, 8, 6.5)
-	-- The signs: where this is and where the vault is.
-	gput(list, "Sign", "Block", r.x + 17.5, 6, -4, ypr(-math.pi / 2 - 0.3, 0, 0.03), 7, 2, 0.3, "#5a4026", "Wood", { text = "SMUGGLERS' LANDING", textFace = "Front", tc = "#f2d27a" })
-	gput(list, "Note", "Block", r.x + 17.6, 3.6, -4.2, ypr(-math.pi / 2 - 0.3, 0, -0.04), 4.6, 2.4, 0.06, "#efe3c2", "Fabric", { text = "Over the black water to the lantern. Three doubloons open the vault. - R.H.", textFace = "Front", tc = "#3a2a14", font = "hand" })
-	-- An arrow painted on the rock by the tunnel east.
-	gput(list, "Arrow", "Block", r.x + 18, 7.5, 6.8, ypr(-math.pi / 2 + 0.2, 0, 0), 4, 1.6, 0.1, "#6e1e1e", "SmoothPlastic", { text = "→", textFace = "Front", tc = "#d8c08a" })
+	-- The signs, on a post by the tunnel's mouth, read as you walk in from the falls: where this is,
+	-- the way on, and a note on where the vault is. (They were sunk in the rock, facing into it.)
+	local sx, sz = r.x + 15.4, -5.6
+	local lean = -math.pi / 2 - 0.3
+	gput(list, "SignPost", "Block", sx + 0.42, 3.8, sz + 0.1, ypr(lean, 0, 0), 0.5, 7.6, 0.4, "#3f2c1a", "Wood")
+	gput(list, "Sign", "Block", sx, 6.7, sz, ypr(lean, 0, 0.03), 5.6, 1.7, 0.3, "#5a4026", "Wood", { text = "SMUGGLERS' LANDING", textFace = "Back", tc = "#f2d27a" })
+	gput(list, "Arrow", "Block", sx, 5.3, sz, ypr(lean, 0, -0.03), 2.6, 0.9, 0.2, "#6e1e1e", "Wood", { text = "→", textFace = "Back", tc = "#d8c08a" })
+	gput(list, "Note", "Block", sx + 0.05, 3.5, sz, ypr(lean, 0, -0.04), 4, 2.2, 0.06, "#efe3c2", "Fabric", { text = "Over the black water to the lantern. Three doubloons open the vault. - R.H.", textFace = "Back", tc = "#3a2a14", font = "hand" })
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -567,7 +570,8 @@ local function cavern(list: { Piece })
 	Wreck.coin(list, d.x, d.y + 2.65, d.z, "d3")
 	local ax, ay, az = W(lx + 1, ly + 2.65, lz - 4)
 	Wreck.lantern(list, ax, ay, az)
-	gput(list, "LedgeSign", "Block", lx - 6, ly + 3, lz - 4.8, ypr(0, 0, 0.04), 4, 1.6, 0.25, "#5a4026", "Wood", { text = "LANTERN LEDGE", textFace = "Back", tc = "#f2d27a" })
+	gput(list, "SignPost", "Block", lx - 0.7, ly + 1.9, lz - 4.98, ID, 0.4, 3.8, 0.3, "#3f2c1a", "Wood")
+	gput(list, "LedgeSign", "Block", lx - 0.7, ly + 3, lz - 4.7, ypr(0, 0, 0.04), 4, 1.6, 0.25, "#5a4026", "Wood", { text = "LANTERN LEDGE", textFace = "Back", tc = "#f2d27a" })
 	for _, zz in { -4.6, 4.6 } do
 		local x1, y1, z1 = W(lx + 2.6, ly + 2.4, lz + zz)
 		gput(list, "RailPost", "Cylinder", lx + 2.6, ly + 1.2, lz + zz, UP, 2.4, 0.4, 0.4, WOOD, "Wood")
@@ -611,7 +615,7 @@ local function cavern(list: { Piece })
 	end
 	-- A carved warning over the vault's door.
 	local v = Cove.VAULT_DOOR
-	gput(list, "Carving", "Block", v.x - G.x, 13, v.z - G.z - 0.8, ID, 12, 2.2, 0.3, "#3a3f44", "Slate", { text = "THREE DOUBLOONS OF THE SALTWIND", textFace = "Back", tc = "#e0c070" })
+	gput(list, "Carving", "Block", v.x - G.x, 13.5, v.z - G.z + 1.95, ID, 12, 2.2, 0.3, "#3a3f44", "Slate", { text = "THREE DOUBLOONS OF THE SALTWIND", textFace = "Back", tc = "#e0c070" })
 	lantern(list, v.x - G.x - 4.1, 6, v.z - G.z + 1.7, 6.3)
 	lantern(list, v.x - G.x + 4.1, 6, v.z - G.z + 1.7, 6.3)
 end
@@ -679,7 +683,10 @@ local function vault(list: { Piece })
 	local cx, cz = c.x - G.x, c.z - G.z
 	gput(list, "Plinth", "Block", cx, 0.3, cz, rotY(c.yaw), 9, 0.6, 16, "#3a2a1c", "WoodPlanks", { solid = true })
 	gput(list, "PlinthTrim", "Block", cx, 0.62, cz, rotY(c.yaw), 9.4, 0.1, 16.4, BRASS, "Metal")
-	gput(list, "PlinthSign", "Block", cx + 5.4, 1, cz + 2, rotY(c.yaw + 0.5), 3.4, 1.2, 0.2, "#2a1c10", "Wood", { text = "TIDEBREAKER", textFace = "Front", tc = "#f2d27a" })
+	-- (Its name on both long sides, facing out.)
+	for _, e in { -1, 1 } do
+		gput(list, "PlinthSign", "Block", cx + math.cos(c.yaw) * e * 4.85, 0.85, cz - math.sin(c.yaw) * e * 4.85, rotY(c.yaw), 0.2, 1.3, 4.6, "#2a1c10", "Wood", { text = "TIDEBREAKER", textFace = if e > 0 then "Right" else "Left", tc = "#f2d27a" })
+	end
 	-- The captain's hoard chest (finishes the quest).
 	local h = Cove.CHEST
 	local hx, hz = h.x - G.x, h.z - G.z

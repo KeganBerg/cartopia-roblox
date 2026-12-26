@@ -731,7 +731,7 @@ local function cavePieces(): Out
 	end
 	local flag = cb("SmuggleFlag", "Block", -C.half + 0.5, y0 + 8, -9, 0.1, 3, 4.6, "#141414", "Fabric")
 	flag.text, flag.tc, flag.ts = "☠", "#f4f4f4", "none"
-	flag.ry = yaw + HALF_PI
+	flag.ry = yaw - HALF_PI
 	return out
 end
 
@@ -1259,7 +1259,7 @@ local function vaultPieces(): Out
 	vb("GateLintel", "Block", 0, y0 + 10.6, -W.len - 0.5, 11, 1.6, 2.6, GOLD_D, "Metal")
 	local sign = vb("GateSign", "Block", 0, y0 + 12.6, -W.len - 1.9, 8, 2, 0.3, "#5e3b1d", "Wood")
 	sign.text, sign.tc, sign.ts, sign.font = "SUN VAULT", "#ffd27a", "none", "LuckiestGuy"
-	sign.ry = yaw + math.pi
+	sign.ry = yaw
 	-- Floor, walls, roof (gold-veined stone).
 	vb("VaultFloor", "Block", 0, y0 - 1, 0.3, W.half * 2 + 4, 2, W.len * 2 + 3.4, "#6b5a3c", "Marble", { solid = true })
 	vb("VaultRug", "Block", 0, y0 + 0.02, -2, 6, 0.04, W.len * 2 - 6, "#9c2a1a", "Fabric")

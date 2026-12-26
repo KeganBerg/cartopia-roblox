@@ -1479,7 +1479,7 @@ local function carousel()
 	-- The flag pole on top (off the middle, where the ticket lies), its flag in tatters.
 	bar("FlagPole", { u0 + 2.2, CAP_Y + 1, v0 }, { u0 + 2.2, CAP_Y + 6, v0 }, 0.15, C.yellow, "Metal", { tag = "spin" })
 	part("Flag", "Wedge", u0 + 2.2, CAP_Y + 5.2, v0 + 1.1, 0.1, 1.4, 2, C.red, "Fabric", nil, { tag = "spin" })
-	vine(u0 + math.cos(2.4) * (EAVE_R + 0.2), EAVE_Y - 0.5, v0 + math.sin(2.4) * (EAVE_R + 0.2), 6)
+	vine(u0 + math.cos(2.95) * (EAVE_R + 0.2), EAVE_Y - 0.5, v0 + math.sin(2.95) * (EAVE_R + 0.2), 6)
 	vine(u0 + math.cos(5.1) * (EAVE_R + 0.2), EAVE_Y - 0.5, v0 + math.sin(5.1) * (EAVE_R + 0.2), 8)
 	weeds(u0 + 16, v0 + 6, 4, 0.7)
 	weeds(u0 - 12, v0 - 11, 4, 0.7)
@@ -1515,7 +1515,8 @@ local function carousel()
 	end
 	local dx2, dz2 = off(0, -2.8)
 	part("OrganDrum", "Cylinder", dx2, 5, dz2, 0.6, 1.8, 1.8, C.red, "SmoothPlastic", mul(r, ry(math.pi / 2)))
-	sign("OrganSign", fx, 9.1, fz, 6.4, 1, -ca, -sa, "BAND ORGAN", "#3a2a2a", C.gold)
+	local sx, sz = off(0, -2.95)
+	sign("OrganSign", sx, 8.7, sz, 6.4, 1, -ca, -sa, "BAND ORGAN", "#3a2a2a", C.gold)
 	-- The crates up to its roof, on its far side from the carousel (outside the plaza's path).
 	-- (Each: dx along the wagon, its top, the crates stacked under it; all 3 studs across, their
 	-- near sides 0.5 behind the wagon's back.)

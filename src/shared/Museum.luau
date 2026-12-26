@@ -575,7 +575,8 @@ local function shell(out: { Piece })
 	for _, side in { -1, 1 } do
 		local a = if side < 0 then A0 else A1
 		for k = 0, 7 do
-			local l = L0 + 12 + k * 24
+			-- (The first at the corner, clear of the staff door and its sign.)
+			local l = if k == 0 then L0 + 1.5 else L0 + 12 + k * 24
 			add(out, "Pilaster", "Block", a + side * 0.9, P + H / 2, l, 1, H, 3, STONE_D, { m = "Limestone" })
 			if k > 0 and k < 7 and math.abs(l - Museum.DOORS.west.l) > 8 then
 				add(out, "Window", "Block", a + side * 1.05, P + 18, l + 12, 0.2, 12, 6, "#2e3f56", { m = "Glass", t = 0.1 })
@@ -673,7 +674,7 @@ local function halls(out: { Piece })
 	for _, e in { -4, 4 } do
 		add(out, "SignPost", "Cylinder", 30 + e, P + 4.9, 42.15, 1.5, 0.3, 0.3, BRONZE, { m = "Metal", rz = HALF_PI })
 	end
-	add(out, "PlanBoard", "Block", -34, P + 6, 56.8, 14, 8, 0.3, "#1f3a68", { text = "GRAND HALL   OLD MASTERS   SCULPTURE", font = "LuckiestGuy", pad = 0.1, ry = math.pi })
+	add(out, "PlanBoard", "Block", -34, P + 6, 56.8, 14, 8, 0.3, "#1f3a68", { text = "GRAND HALL   OLD MASTERS   SCULPTURE", font = "LuckiestGuy", pad = 0.1 })
 	-- (Stood on two bronze posts with weighted feet, a rail along its top.)
 	for _, e in { -5.6, 5.6 } do
 		add(out, "PlanPost", "Block", -34 + e, P + 5.1, 57.15, 0.5, 10.2, 0.4, BRONZE, { m = "Metal" })

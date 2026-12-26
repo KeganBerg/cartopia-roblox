@@ -1438,7 +1438,7 @@ local function graveyard()
 			block("LychBeam", gx + sx, 8.2, gz, 0.8, 0.6, 3.6, C.oakDark, "Wood")
 		end
 		gableRoof("LychRoof", gx - 4, gx + 4, gz - 2.4, gz + 2.4, 8.4, 3.8, false, 0.6)
-		sign("LychSign", gx, 7.3, gz - 1.45, 5.2, 1.1, 0, -1, "REST IN PEACE", C.oakDark, C.cream)
+		sign("LychSign", gx, 6.5, gz - 1.45, 5.2, 1.1, 0, -1, "REST IN PEACE", C.oakDark, C.cream)
 	end
 	for k = 1, #Mansion.GRAVES do
 		headstone(k)
