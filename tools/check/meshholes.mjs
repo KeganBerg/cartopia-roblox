@@ -22,7 +22,9 @@ function away(p, a, b) {
 // One piece's meshes (a colour each) looked at together: { over, gap }.
 export function holes(meshes) {
   const edges = new Map()
-  for (const { pos, idx, at } of meshes) {
+  for (const { pos, idx: all, at, tuck } of meshes) {
+    // (Not the edges tucked under the next colour: tools/models/props/dogs.mjs, piece.)
+    const idx = tuck ? all.slice(0, -tuck * 3) : all
     const corner = (v) => [0, 1, 2].map((k) => Math.round((pos[v * 3 + k] + (at?.[k] ?? 0)) * 1000) / 1000).join()
     for (let i = 0; i < idx.length; i += 3) {
       const t = [corner(idx[i]), corner(idx[i + 1]), corner(idx[i + 2])]

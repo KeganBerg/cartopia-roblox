@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { C, E, S, chain, clamp, cut, len3, meld, meldLight, place, r4, smax, smin, union } from './bones.mjs'
+import { C, E, S, chain, clamp, cut, grad, len3, meld, meldLight, place, r4, smax, smin, union } from './bones.mjs'
 import { add3, both, box, fur, lerp, lineOn, onto, piece, tufts } from './dogs.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -86,12 +86,12 @@ function quad(q) {
   const [f1, f2] = legs(q.fore), [h1, h2] = legs({ ...q.hind, hind: true })
   const legOn = (leg, at) => (x, y, z) => leg.f(Math.abs(x) - at[0], y - at[1], z - at[2])
   const legsOn = union(0, legOn(f1, q.fore.at), legOn(h1, q.hind.at))
-  const knee = 0.16, round = 0.3 // (Only the light: they swing too far for a fillet, whose edge would show.)
-  add('body', 'body', [0, 0, 0], { ...q.body, f: meld(melt, bodyF, headOn, 0.02), light: meldLight(round, bodyF, legsOn, meldLight(melt, bodyF, headOn)), step, fine, err })
-  add('head', 'neck', q.neck, { ...q.head, f: meld(melt, headF, bodyOn), light: meldLight(melt, headF, bodyOn), step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.7 })
+  const knee = 0.16, round = 0.4 // (Only the light: they swing too far for a fillet, whose edge would show.)
+  add('body', 'body', [0, 0, 0], { ...q.body, f: meld(melt, bodyF, headOn, 0.006), joins: [headOn, legsOn], light: meldLight(round, bodyF, legsOn, meldLight(melt, bodyF, headOn)), step, fine, err })
+  add('head', 'neck', q.neck, { ...q.head, f: meld(melt, headF, bodyOn), joins: [bodyOn], light: meldLight(melt, headF, bodyOn), step: q.headStep ?? step * 0.62, fine: fine * 0.6, err: err * 0.7 })
   add('tail', 'tail', q.tail.at, { ...q.tail, step: step * 0.6, fine: fine * 0.6, err: err * 0.5 })
   const fk = [0, -q.fore.top, 0], hk = [0, -q.hind.top, 0]
-  const joined = (leg, at, shin, top) => ({ light: meldLight(knee, leg.f, (x, y, z) => shin.f(x, y + top, z), meldLight(round, leg.f, (x, y, z) => bodyF(x + at[0], y + at[1], z + at[2]))) })
+  const joined = (leg, at, shin, top) => ({ joins: [(x, y, z) => bodyF(x + at[0], y + at[1], z + at[2])], light: meldLight(knee, leg.f, (x, y, z) => shin.f(x, y + top, z), meldLight(round, leg.f, (x, y, z) => bodyF(x + at[0], y + at[1], z + at[2]))) })
   const bent = (shin, leg, top) => ({ light: meldLight(knee, shin.f, (x, y, z) => leg.f(x, y - top, z)) })
   const lt = { step: step * 0.6, fine: fine * 0.6, err: err * 0.55 }
   const hoofR = (l) => [['hoof', (x, y, z) => y - l.hoofY + 0.02 * Math.sin(x * 9) - z * 0.12]]
@@ -141,7 +141,7 @@ function cow() {
     E([0, 3.7, 1.75], [1.02, 1.25, 1.05]),
     E([0, 3.85, -1.95], [1.16, 1.08, 1.0]),
     C([0, 4.42, 2.0], [0, 4.5, -2.3], 0.5, 0.42),
-    E([0, 2.75, 2.35], [0.5, 0.75, 0.7]),
+    E([0, 2.95, 2.1], [0.62, 0.95, 0.9]),
     C([0, 4.0, 1.9], [0, 4.16, 2.7], 0.95, 0.74),
     ...both((e) => E([e * 0.62, 4.42, -1.55], [0.35, 0.3, 0.45])),
     ...both((e) => E([e * 0.8, 3.0, 1.75], [0.42, 0.85, 0.6])),
@@ -371,7 +371,7 @@ function sheep() {
     },
     tail: { at: [0, 3.0, -1.85], role: 'wool', f: tufts(E([0, -0.25, -0.1], [0.2, 0.42, 0.18]), 16, [0, -0.25, -0.1], [0.2, 0.42, 0.18], 0.13), lo: [-0.5, -1.0, -0.6], hi: [0.5, 0.45, 0.4], tris: 150 },
     fore: { at: [0.58, 1.95, 1.05], top: 0.8, shin: 1.15, r: [0.27, 0.19, 0.135, 0.19], hoof: 0.26, cloven: true },
-    hind: { at: [0.6, 2.0, -1.1], top: 0.75, shin: 1.25, r: [0.3, 0.2, 0.14, 0.19], hoof: 0.26, cloven: true },
+    hind: { at: [0.6, 2.0, -0.98], top: 0.75, shin: 1.25, r: [0.22, 0.19, 0.14, 0.19], hoof: 0.26, cloven: true },
     legTris: 170,
   })
 }
@@ -545,16 +545,24 @@ function owl() {
   const f = union(0.05, cut(0.04, body, ...both((e) => E([e * 0.2, o[1] + 0.01, o[2] + 0.5], [0.17, 0.19, 0.1]))), face)
   const wings = union(0, ...both((e) => union(0.12, E([e * 0.5, 0.98, -0.02], [0.13, 0.6, 0.36]), ...[0, 1, 2].map((i) => blade([e * 0.5, 1.0, -0.05 - i * 0.1], [e * 0.36, 0.22 + i * 0.05, -0.2 - i * 0.12], 0.13, 0.055, [0, 0, 1])))))
   const tail = union(0.03, ...[-1, 0, 1].map((i) => blade([i * 0.08, 0.55, -0.35], [i * 0.17, 0.1, -0.62], 0.13, 0.05, [1, 0, 0])))
+  // Whether a fleck at p lies wholly on the body or wholly on a wing's broad face.
+  const whole = (p) => {
+    const on = wings(...p) < f(...p), n = grad(on ? wings : f, ...p)
+    return Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 6) * Math.PI, d = [Math.cos(a), Math.sin(a) * (i % 2), Math.sin(a) * (1 - (i % 2))].map((v) => v * 0.13), s = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]
+      return p.map((v, k) => v + d[k] - n[k] * s)
+    }).every((q) => { const w = wings(...q), b = f(...q); return on ? w < 0.03 && b > w + 0.02 : b < 0.03 && w > 0.09 })
+  }
   // Flecks: short dark bars across the back, wings and crown (none where a wing meets the body, half on each).
-  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.075, 0.034, 0.075])] }).filter(([p]) => (p[2] < 0.12 || p[1] < 1.2) && p[1] > 0.4 && (wings(...p) < 0.01 ? f(...p) > 0.035 : wings(...p) > 0.09)).map((x) => x[1]))
+  const flecks = (field, n, c, r) => union(0, ...Array.from({ length: n }, (_, i) => { const v = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - v * v); const p = onto(field, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * v, c[2] + r[2] * m * Math.sin(a)]); return [p, E(p, [0.075, 0.034, 0.075])] }).filter(([p]) => (p[2] < 0.12 || p[1] < 1.2) && p[1] > 0.4 && whole(p)).map((x) => x[1]))
   // (Painted on, near enough: each lies flush with the feathers.)
-  const flat = (field, marks) => (x, y, z) => smax(marks(x, y, z), field(x, y, z) - 0.004, 0.003)
+  const flat = (field, marks) => (x, y, z) => smax(marks(x, y, z), field(x, y, z) - 0.012, 0.003)
   const eyeAt = (e) => [e * 0.2, o[1] + 0.03, o[2] + 0.36]
   return {
     joints: {}, scale: 1.1,
     parts: [
-      { name: 'body', bone: 'body', at: [0, 0, 0], f: union(0.05, f, tail), lo: [-0.75, 0.05, -0.85], hi: [0.75, 2.35, 0.75], step: 0.04, fine: 0.09, err: 0.014, tris: 460, extra: [
-        { role: 'mark', f: wings, lo: [-0.8, 0.05, -0.75], hi: [0.8, 1.75, 0.6], step: 0.04, err: 0.013, tris: 300 },
+      { name: 'body', bone: 'body', at: [0, 0, 0], f: union(0.05, f, tail), lo: [-0.75, 0.05, -0.85], hi: [0.75, 2.35, 0.75], step: 0.04, fine: 0.09, err: 0.007, tris: 900, extra: [
+        { role: 'mark', f: wings, lo: [-0.8, 0.05, -0.75], hi: [0.8, 1.75, 0.6], step: 0.04, err: 0.007, tris: 600 },
         { role: 'fleck', f: flat(union(0, f, wings), flecks(union(0, f, wings), 90, [0, 1.15, 0], [0.55, 1.0, 0.5])), lo: [-0.8, 0.1, -0.8], hi: [0.8, 2.35, 0.75], step: 0.018, err: 0.0035, tris: 1400 },
         { role: 'iris', f: union(0, ...both((e) => S(eyeAt(e), 0.105))), lo: [-0.4, o[1] - 0.12, o[2] + 0.2], hi: [0.4, o[1] + 0.2, o[2] + 0.55], step: 0.03, err: 0.007, tris: 120 },
         { role: 'eye', f: union(0, ...both((e) => S(add3(eyeAt(e), [0, 0, 0.052]), 0.066))), lo: [-0.4, o[1] - 0.12, o[2] + 0.2], hi: [0.4, o[1] + 0.2, o[2] + 0.55], step: 0.022, err: 0.005, tris: 100 },
@@ -791,7 +799,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const hi = [0, 1, 2].map((a) => pos.reduce((m, v, i) => (i % 3 === a ? Math.max(m, v) : m), -1e9))
         const c = lo.map((v, a) => (v + hi[a]) / 2)
         const at = [-p.at[0] * k, p.at[1] * k, -p.at[2] * k]
-        return { part: p.name, role, bone: p.bone, mirror: !!p.mirror, at: c.map((v, a) => r4(v + at[a])), size: lo.map((v, a) => r4(hi[a] - v)), pos: pos.map((v, i) => r4(v - c[i % 3])), nrm, idx: s.idx }
+        return { part: p.name, role, bone: p.bone, mirror: !!p.mirror, at: c.map((v, a) => r4(v + at[a])), size: lo.map((v, a) => r4(hi[a] - v)), pos: pos.map((v, i) => r4(v - c[i % 3])), nrm, idx: s.idx, tuck: s.tuck }
       })
     })
     const j = Object.fromEntries(Object.entries(joints).map(([key, v]) => [key, Array.isArray(v) ? [-v[0] * k, v[1] * k, -v[2] * k].map((x) => r4(x) || 0) : r4(v * k)]))
