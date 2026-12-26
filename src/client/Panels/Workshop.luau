@@ -20,6 +20,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local W = require(Shared:WaitForChild("Workshop")) :: any
 local CustomCars = require(Shared:WaitForChild("CustomCars")) :: any
+local Sparkplug = require(Shared:WaitForChild("Sparkplug")) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 
 local Panel = {}
@@ -290,11 +291,14 @@ function Panel.open(ctx: any, arg: any): Instance
 	local stepLabel: TextLabel? = nil
 	local dots: { Frame } = {}
 	local tabFaces: { TextButton } = {}
+	-- (Phone: the arrows hide at the first and last steps.)
+	local prevArrow: GuiObject? = nil
+	local nextArrow: GuiObject? = nil
 	if phone then
-		Ui.button({ Name = "Prev", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromOffset(58, 50), ZIndex = 23, Parent = tabs }, "garage", function()
+		prevArrow = Ui.button({ Name = "Prev", Position = UDim2.fromOffset(0, -2), Size = UDim2.fromOffset(58, 50), ZIndex = 23, Parent = tabs }, "garage", function()
 			goStep(step - 1)
 		end, { text = "<", textSize = 34, textStroke = 2.5, textStrokeColor = Ui.LINE })
-		Ui.button({ Name = "Next", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, -2), Size = UDim2.fromOffset(58, 50), ZIndex = 23, Parent = tabs }, "garage", function()
+		nextArrow = Ui.button({ Name = "Next", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, -2), Size = UDim2.fromOffset(58, 50), ZIndex = 23, Parent = tabs }, "garage", function()
 			goStep(step + 1)
 		end, { text = ">", textSize = 34, textStroke = 2.5, textStrokeColor = Ui.LINE })
 		stepLabel = Ui.text({ Name = "Step", Text = "", TextSize = 38, TextColor3 = GOLD, Stroke = 3, StrokeColor = Ui.LINE, Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -128, 1, 0), ZIndex = 23, Parent = tabs })
@@ -314,8 +318,8 @@ function Panel.open(ctx: any, arg: any): Instance
 	end
 
 	-- ── The right: the car's numbers, price and BUILD ──
-	local cardW, cardH = if phone then 236 else 260, if phone then 252 else 292
-	local card = Ui.new("Frame", { Name = "Numbers", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), Size = UDim2.fromOffset(cardW, cardH), BackgroundColor3 = CARD, ZIndex = 22, Parent = overlay }, { Ui.corner(18), Ui.stroke(3, CARD_EDGE) })
+	local cardW, cardH = if phone then 236 else 260, if phone then 262 else 292
+	local card = Ui.new("Frame", { Name = "Numbers", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(cardW, cardH), BackgroundColor3 = CARD, ZIndex = 22, Parent = overlay }, { Ui.corner(18), Ui.stroke(3, CARD_EDGE) })
 	local piRow = Ui.new("Frame", { Name = "PI", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 44), ZIndex = 23, Parent = card })
 	local piBadge = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -4, 0.5, 0), Size = UDim2.fromOffset(46, 34), BackgroundColor3 = Color3.fromHex("#ff8a1a"), ZIndex = 23, Parent = piRow }, { Ui.corner(9), Ui.stroke(2.5, Ui.LINE) })
 	Ui.text({ Text = "PI", TextSize = 22, Stroke = 2, StrokeColor = Ui.LINE, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = piBadge })
@@ -323,7 +327,7 @@ function Panel.open(ctx: any, arg: any): Instance
 	local bars: { Frame } = {}
 	local BAR_COLORS = { "#ff8a1a", "#36b4ff", "#b07cff" }
 	for i = 1, 3 do
-		local y = 62 + (i - 1) * (if phone then 30 else 34)
+		local y = (if phone then 58 else 62) + (i - 1) * (if phone then 28 else 34)
 		local holder = Ui.new("Frame", { Name = `Bar{i}`, BackgroundTransparency = 1, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 26), ZIndex = 23, Parent = card })
 		if i == 1 then
 			Icons.picture("bolt", holder, 24).ZIndex = 24
@@ -353,12 +357,17 @@ function Panel.open(ctx: any, arg: any): Instance
 	})
 
 	-- ── The bottom: the step's choices ──
-	local tileW, tileH = if phone then 126 else 148, if phone then 132 else 150
+	-- Tiles sized so the row ends on half a tile at its right edge (more to scroll to), never a sliver.
+	local GAP = 10
+	local rowW = SW - cardW - 46
+	local baseW, tileH = if phone then 126 else 148, if phone then 132 else 150
+	local fit = math.floor((rowW - 4 - baseW / 2) / (baseW + GAP)) + 1
+	local tileW = math.floor((rowW - 4 - fit * GAP) / (fit + 0.5))
 	local shelf = Ui.new("ScrollingFrame", {
 		Name = "Choices",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 14, 1, -14),
-		Size = UDim2.new(1, -cardW - 42, 0, tileH + 8),
+		Size = UDim2.new(0, rowW, 0, tileH + 8),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 0,
@@ -369,8 +378,8 @@ function Panel.open(ctx: any, arg: any): Instance
 		ZIndex = 22,
 		Parent = overlay,
 	}, {
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder }),
-		Ui.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) }),
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIPadding", { PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) }),
 	})
 	local nameBox: TextBox? = nil
 
@@ -563,8 +572,9 @@ function Panel.open(ctx: any, arg: any): Instance
 		if #mine == 0 then
 			return
 		end
-		local function chip(order: number, words: string, on: boolean, colors: string, fn: () -> ())
-			Ui.button({ Name = `Build{order}`, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 40), ZIndex = 23, Parent = builds }, if on then "tab" else colors, fn, { text = words, textSize = Ui.fitSize(words, 18, (if phone then 118 else 150) - 16, 12), textStroke = 2, textStrokeColor = Ui.LINE, radius = 12 })
+		local function chip(order: number, words: string, on: boolean, colors: string, fn: () -> ()): GuiObject
+			local _, face = Ui.button({ Name = `Build{order}`, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 40), ZIndex = 23, Parent = builds }, if on then "tab" else colors, fn, { text = words, textSize = Ui.fitSize(words, 18, (if phone then 118 else 150) - 16, 12), textStroke = 2, textStrokeColor = Ui.LINE, radius = 12 })
+			return face
 		end
 		for i, c in mine do
 			chip(i, W.number(c.build.serial), editing == c.uid, "navy", function()
@@ -584,8 +594,9 @@ function Panel.open(ctx: any, arg: any): Instance
 		else
 			local price = W.nextSlot(view.slots)
 			if price then
-				local words = if price.coins then `+ SLOT 💰{Ui.compact(price.coins)}` else `+ SLOT 💎{price.gems}`
-				chip(11, words, false, "navy", function()
+				-- "+ SLOT", then the drawn coin (or gem) and the price.
+				local amount = if price.coins then Ui.compact(price.coins) else tostring(price.gems)
+				local face = chip(11, "", false, "navy", function()
 					if busy then
 						return
 					end
@@ -605,6 +616,15 @@ function Panel.open(ctx: any, arg: any): Instance
 						say(WHY[res.why] :: string)
 					end
 				end)
+				local row = Ui.new("Frame", { Name = "Words", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, 0), ZIndex = 25, Parent = face }, {
+					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+				local small = if phone then 15 else 17
+				Ui.text({ Name = "Slot", Text = "+ SLOT", TextSize = small, Stroke = 2, StrokeColor = Ui.LINE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 1, ZIndex = 25, Parent = row })
+				local icon = Icons.picture(if price.coins then "coin" else "bucks", row, small + 3)
+				icon.LayoutOrder = 2
+				icon.ZIndex = 26
+				Ui.text({ Name = "Amount", Text = amount, TextSize = small, Stroke = 2, StrokeColor = Ui.LINE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), LayoutOrder = 3, ZIndex = 25, Parent = row })
 			end
 		end
 	end
@@ -615,6 +635,10 @@ function Panel.open(ctx: any, arg: any): Instance
 		end
 		-- The steps.
 		local name = W.STEPS[step]
+		if prevArrow and nextArrow then
+			prevArrow.Visible = step > 1
+			nextArrow.Visible = step < #W.STEPS
+		end
 		if stepLabel then
 			stepLabel.Text = name
 			for i, d in dots do
@@ -712,11 +736,14 @@ function Panel.open(ctx: any, arg: any): Instance
 		local uid = res.data.uid
 		local wasEditing = editing
 		close()
-		-- A new car drives out of the bay (the car you're sat in comes back refitted by itself).
+		-- A new car stands on the lift it was built on, nose to the bay door, with you in it (the car
+		-- you were in goes back to your town); a refit comes back on the car you're sat in by itself.
 		if not wasEditing then
+			local lift = Sparkplug.lifts()[if type(arg) == "table" and type(arg.lift) == "number" then arg.lift else 2]
+			local at = if lift then CFrame.new(lift[1], Sparkplug.TOP, lift[2]) * CFrame.Angles(0, math.pi, 0) else nil
 			task.delay(0.4, function()
 				pcall(function()
-					(require(script.Parent.Parent.GetIn) :: any).spawn(uid)
+					(require(script.Parent.Parent.GetIn) :: any).spawn(uid, nil, at)
 				end)
 			end)
 		end
