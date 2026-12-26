@@ -23,6 +23,9 @@ local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 
+-- Seconds each menu stays up after it's measured (time for a screenshot).
+local DWELL = 3
+
 -- Same list as tools/check/textfit.mjs MENUS (name, name:page, name@Tab).
 local MENUS = {
 	"advent", "arcade", "bank", "bank@Gem Shop", "bank@Boosts", "bank@Luck", "bank@Gems", "bank@Cars",
@@ -197,7 +200,7 @@ task.spawn(function()
 	if only then
 		list = string.split(only, ",")
 	end
-	local dwell = player:GetAttribute("MenuAuditDwell") or 2.5
+	local dwell = player:GetAttribute("MenuAuditDwell") or DWELL
 	local cam = workspace.CurrentCamera
 	local size = if cam.ViewportSize.X < 1000 or cam.ViewportSize.Y < 500 then "p" else "l"
 	print(`MENUAUDIT-START {size} {math.floor(cam.ViewportSize.X)}x{math.floor(cam.ViewportSize.Y)} {#list} screens`)
