@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { letters, drawn } from './textfit.mjs'
+import { letters, drawn, blank } from './textfit.mjs'
 
 const DEBUG = !!process.env.ALIGN_DEBUG
 const kids = (n) => (Array.isArray(n.children) ? n.children : [])
@@ -24,6 +24,66 @@ const R = (a) => ({ L: a[0], T: a[1], R: a[0] + a[2], B: a[1] + a[3] })
 const area = (r) => Math.max(0, r.R - r.L) * Math.max(0, r.B - r.T)
 const inter = (a, b) => ({ L: Math.max(a.L, b.L), T: Math.max(a.T, b.T), R: Math.min(a.R, b.R), B: Math.min(a.B, b.B) })
 const pictured = (n) => n.picture || n.image || n.viewport
+
+// Where Roblox draws an emoji-only label's glyph: about 1.15 of its size square, a little above the
+// middle of its box (EMOJI_RISE of its size), moved by the label's padding (Ui.centreText's lift).
+const EMOJI_RISE = 0.06
+export function emojiBox(n) {
+  let [x, y, w, h] = n.abs
+  if (n.textPad) { x += n.textPad[0]; w -= n.textPad[0] + n.textPad[1]; y += n.textPad[2]; h -= n.textPad[2] + n.textPad[3] }
+  const s = n.textSize * 1.15
+  const L = n.xAlign === 'Left' ? x : n.xAlign === 'Right' ? x + w - s : x + (w - s) / 2
+  const T = (n.yAlign === 'Top' ? y : n.yAlign === 'Bottom' ? y + h - s : y + (h - s) / 2) - n.textSize * EMOJI_RISE
+  return { L, T, R: L + s, B: T + s }
+}
+
+// ICON LEVEL (Kegan, 2026-12-26): a small icon just left of some words (a drawn picture or an
+// emoji) has its middle level with the middle of the first capital letter, not just its box's
+// middle with the label's box: emoji and pictures carry different padding, so box-centred icons
+// sit a few pixels off. Returns { icon, text, off } pairs for one screen's nodes.
+export function iconLevel(nodes) {
+  const icons = [], words = []
+  const walk = (n, clip, up) => {
+    if (!n || n.visible === false || n.billboard || Math.abs(n.rot || 0) > 0.5) return
+    const b = R(n.abs)
+    let c = clip
+    if (n.clip) c = clip ? inter(clip, b) : b
+    if (c && (c.R <= c.L || c.B <= c.T)) return
+    const seen = !c || area(inter(c, b)) >= area(b) * 0.98
+    // (Not the Robux mark: Roblox's own glyph U+E002, whose height in the font isn't measured yet.)
+    if (seen && pictured(n) && !n.viewport && n.abs[2] >= 8 && n.abs[2] <= 64 && Math.abs(n.abs[2] - n.abs[3]) <= n.abs[2] * 0.25) icons.push({ n, r: b, up })
+    if (seen && n.text && (n.textT ?? 0) < 0.9 && n.textSize && !n.scaled) {
+      const t = letters(n)
+      // (Words that start with their own emoji carry their icon inline.)
+      if (t && t.lines === 1 && /^[\p{L}\p{N}]/u.test(String(n.text).trim())) words.push({ n, t, up })
+      else if (!t && n.name !== 'Robux' && String(n.text).trim() && [...String(n.text).trim()].length <= 2) icons.push({ n, r: emojiBox(n), emoji: true, up })
+    }
+    // up: the two boxes above (an icon and its words share one of them: a row, a button, a pill).
+    for (const k of kids(n)) walk(k, c, [n, ...(up || []).slice(0, 2)])
+  }
+  for (const n of nodes) walk(n, null, [])
+  const out = []
+  for (const w of words) {
+    // A label whose own text starts with an emoji ("🏆 Title"): its glyph sits on the line's middle.
+    const cap = (w.t.B - w.t.T) // capitals plus outline
+    let best = null
+    for (const ic of icons) {
+      const ih = ic.r.B - ic.r.T, gap = w.t.L - ic.r.R
+      if (ih > cap * 2.2 || ih < cap * 0.6) continue // a big picture beside words isn't an inline icon
+      if (!ic.up.some((a) => w.up.includes(a))) continue // (a neighbouring card's corner badge isn't)
+      if (gap < -2 || gap > Math.max(w.t.size * 0.9, 12)) continue
+      // (Level enough to be read as beside the words: its middle within the capitals' height.)
+      if (Math.abs((ic.r.T + ic.r.B) / 2 - w.t.capMid) > Math.max(cap, ih) * 0.5) continue
+      if (!best || gap < best.gap) best = { ic, gap }
+    }
+    if (!best) continue
+    const mid = (best.ic.r.T + best.ic.r.B) / 2
+    const off = mid - w.t.capMid
+    const k = w.n.k ?? 1
+    if (Math.abs(off) > Math.max(2 * k, w.t.size * 0.1)) out.push({ icon: best.ic, text: w, off: Math.round(off * 10) / 10 })
+  }
+  return out
+}
 
 // The things drawn inside a box, down to the next box: each drawn box, picture and label's letters.
 function items(box) {
@@ -40,10 +100,7 @@ function items(box) {
       if (t) out.push({ n, r: t, text: true, chain })
       // (an emoji-only label still takes room)
       else if (String(n.text).trim() && n.textSize) {
-        const [x, y, w, h] = n.abs, s = n.textSize * 1.15
-        const L = n.xAlign === 'Left' ? x : n.xAlign === 'Right' ? x + w - s : x + (w - s) / 2
-        const T = n.yAlign === 'Top' ? y : n.yAlign === 'Bottom' ? y + h - s : y + (h - s) / 2
-        out.push({ n, r: { L, T, R: L + s, B: T + s }, text: true, emoji: true, chain })
+        out.push({ n, r: emojiBox(n), text: true, emoji: true, chain })
       }
     }
     for (const k of kids(n)) visit(k, [...chain, n])
@@ -58,8 +115,9 @@ const pathOf = (chain) => chain.map((n) => (/^[a-z0-9]{10,}$/.test(n.name || '')
 export function audit(nodes, { name = '' } = {}) {
   const found = []
   const walk = (n, chain, clip) => {
-    // (Not a spinning reel: its tiles are random and caught mid-spin.)
-    if (!n || n.visible === false || n.billboard || n.name === 'Reel') return
+    // (Not a spinning reel, whose tiles are random and caught mid-spin, nor a call card's drawn
+    // scene, which changes with the card on show and is art, not layout.)
+    if (!n || n.visible === false || n.billboard || n.name === 'Reel' || n.name === 'CardArt') return
     const b = R(n.abs)
     let c = clip
     if (n.clip) c = clip ? inter(clip, b) : b
@@ -99,7 +157,8 @@ export function audit(nodes, { name = '' } = {}) {
     const report = (kind, axis, off, m1, m2) => found.push({ kind, path: p, off: Math.round(off * 10) / 10, m1: Math.round(m1), m2: Math.round(m2), box: box.abs.map(Math.round), axis })
     // A segmented picker or tab strip (equal cells side by side across the box, one lit) is
     // centred by its cells, not by the words in them.
-    const cells = kids(box).filter((c) => c.visible !== false && !c.billboard && c.abs[2] > 0)
+    // (Ui.seg's shade along its top edge and the lit cell's side aren't cells.)
+    const cells = kids(box).filter((c) => c.visible !== false && !c.billboard && c.abs[2] > 0 && !(box.name === 'Seg' && (c.name === 'Inset' || c.name === 'Side')))
     const strip = cells.length >= 2 && (() => {
       const ws = cells.map((c) => c.abs[2]), tot = ws.reduce((a, v) => a + v, 0)
       const same = cells.filter((c) => Math.abs(c.abs[2] - ws[ws.length - 1]) <= 2).length >= cells.length - 1
@@ -154,11 +213,16 @@ export function audit(nodes, { name = '' } = {}) {
     }
   }
   for (const n of nodes) walk(n, [], null)
+  for (const x of iconLevel(nodes)) {
+    const words = String(x.text.n.text).replace(/[0-9][0-9,.]*/g, '#').slice(0, 24)
+    found.push({ kind: 'ICON LEVEL', path: `${x.icon.n.name || '?'} beside "${words}"`, off: x.off, box: x.icon.n.abs.map(Math.round) })
+  }
   return found
 }
 
 export function describe(f) {
   if (f.kind === 'ROW STEP') return `ROW STEP ${f.path} middles ${f.off}px apart`
+  if (f.kind === 'ICON LEVEL') return `ICON LEVEL ${f.path}: its middle ${Math.abs(f.off)}px ${f.off > 0 ? 'below' : 'above'} the capitals' middle, box ${f.box}`
   if (f.kind === 'UNEVEN GAPS') return `UNEVEN GAPS ${f.path} gaps ${f.gaps.join('/')}`
   const what = f.axis === 'x' ? `left ${f.m1} right ${f.m2}` : `top ${f.m1} bottom ${f.m2}`
   return `${f.kind} ${f.path} by ${Math.abs(f.off)}px (${what}) box ${f.box}`
@@ -187,9 +251,13 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   }
   const known = new Set(base ? JSON.parse(readFileSync(base, 'utf8')).known : [])
   const all = new Set()
-  let total = 0, fresh = 0
+  let total = 0, fresh = 0, blanks = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
+    if (blank(nodes, basename(f))) {
+      blanks++
+      console.log(`${basename(f)}: BLANK, no words on it: the menu wasn't drawn, so nothing was checked`)
+    }
     const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
     for (const x of found) {
       const key = keyOf(f, x)
@@ -205,5 +273,5 @@ if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
     writeFileSync(write, JSON.stringify({ note: 'Known alignfit findings (tools/check/alignfit.mjs). Fix them and remove the lines; never add one to make a check pass without looking at the screen.', known: [...all].sort() }, null, 1) + '\n')
   }
   console.log(`alignfit: ${files.length} screens, ${total} problems${base ? `, ${fresh} new` : ''}`)
-  if (base ? fresh : total) process.exitCode = 1
+  if (blanks || (base ? fresh : total)) process.exitCode = 1
 }

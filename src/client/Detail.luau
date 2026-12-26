@@ -4,11 +4,13 @@
 -- street detail), so they all agree on what a phone is.
 --
 --   Detail.phone()  a phone-sized screen (shortest side under 700 px), or touch with no keyboard
---   Detail.low()    a phone, or Settings > Graphics set by hand to 4 bars or fewer
+--   Detail.low()    a phone, Roblox's own graphics set by hand to 4 bars or fewer, or the game's
+--                   Menu > Settings > Graphics on Saver
 --
 -- In Studio only, workspace attribute DetailTest = "phone" | "low" | "high" forces the answer,
 -- so the phone caps can be measured on a PC (tools/perf/citymeasure.luau).
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -47,6 +49,11 @@ function Detail.low(): boolean
 		return f ~= "high"
 	end
 	if Detail.phone() then
+		return true
+	end
+	-- (client/Prefs keeps the pick in this attribute.)
+	local me = Players.LocalPlayer
+	if me and me:GetAttribute("Graphics") == "saver" then
 		return true
 	end
 	local ok, level = pcall(function()

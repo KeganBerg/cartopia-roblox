@@ -28,6 +28,7 @@ local Skins = require(Shared.Models.Skins) :: any
 local Pictures = require(Shared.Pictures) :: any
 local Catalog = require(Shared.Models.Catalog) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
 
@@ -754,7 +755,7 @@ function Delivery.play(ctx: any)
 			end
 		end
 		s.joltT += dt
-		s.shake = math.max(0, s.shake - dt)
+		s.shake = if Motion.reduced() then 0 else math.max(0, s.shake - dt)
 		-- Traffic rolls along its roads and wraps round town; bumping one costs time.
 		s.hitCool = math.max(0, s.hitCool - dt)
 		local mine = collide.carBox(s.pose, foot)

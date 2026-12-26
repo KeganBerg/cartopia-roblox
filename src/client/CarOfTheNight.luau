@@ -243,6 +243,10 @@ end
 
 -- A camera's flash among the crowd round the turntable: a soft white light for a blink.
 local function flash(s: Stand)
+	-- (None with Settings > Reduce flashing on.)
+	if Motion.calmFlash() then
+		return
+	end
 	local a = math.random() * math.pi * 2
 	local r = AD.STAND_R + 3 + math.random() * 3
 	local p = Instance.new("Part")

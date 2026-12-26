@@ -6,6 +6,21 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Instance, Vector2, UDim2, Color3 = roblox.Instance, roblox.Vector2, roblox.UDim2, roblox.Color3
 
+-- The pop-up queue shows one level-up a session, so with no SIZE each size is a run of its own.
+if not process.env.SIZE then
+	for _, size in { "laptop", "sideways", "upright" } do
+		local env = table.clone(process.env)
+		env.SIZE = size
+		local r = process.exec("lune", { "run", "tools/emulate/levelup.luau", process.args[1] or "build/place.rbxl" }, { env = env })
+		if not r.ok then
+			print(r.stdout, r.stderr)
+			process.exit(1)
+		end
+	end
+	print("ok")
+	process.exit(0)
+end
+
 local signals = {}
 local function signalFor(inst, name)
 	local key = tostring(inst:GetDebugId()) .. name
@@ -72,6 +87,9 @@ end
 remotes.Parent = game:GetService("ReplicatedStorage")
 -- (The player first: modules read Players.LocalPlayer when required, e.g. client/Picking.)
 local player = Instance.new("Player")
+-- The loading screen has lifted (ReplicatedFirst/Loading says so in the game): until then the HUD
+-- and every menu on it stay hidden (client/Picking), and a preview would picture nothing.
+player:SetAttribute("CoverLifted", true)
 Instance.new("PlayerGui").Parent = player
 game:GetService("Players").LocalPlayer = player
 player.Parent = game:GetService("Players")

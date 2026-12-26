@@ -398,11 +398,11 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 			-- The title as it shows over your head.
 			local words = string.upper(prize.title or "")
 			local size = 17
-			while size > 13 and Ui.textWidth(words, size) > tw - 34 do
+			while size > 13 and Ui.textWidth(words, size) > tw - 42 do
 				size -= 1
 			end
 			-- (A title too long for one line at 13 takes two.)
-			local two = Ui.textWidth(words, size) > tw - 34
+			local two = Ui.textWidth(words, size) > tw - 42
 			local pill = Ui.new("Frame", { Name = "TitlePill", AnchorPoint = Vector2.new(0.5, 0.5), Position = mid, Size = UDim2.fromOffset(tw - 22, if two then 52 else 40), BackgroundColor3 = Color3.fromHex("#0b3954"), ZIndex = 4, Parent = t }, {
 				Ui.corner(20),
 				Ui.stroke(3, Kit.GOLD),
