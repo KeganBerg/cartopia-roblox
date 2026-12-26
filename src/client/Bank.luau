@@ -745,8 +745,8 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 				ribbon(face, p.tag)
 			end
 			-- A long name shrinks to fit the card rather than losing its end, staying in the title face.
-			-- (Measured, not TextScaled: the biggest size from 21 down to 12 whose width fits the card,
-			-- found with a 100-unit probe so it holds at any HUD scale; at 12 it still clips, never spills.
+			-- (Measured, not TextScaled: the biggest size from 21 down to 10 whose width fits the card,
+			-- found with a 100-unit probe so it holds at any HUD scale; at 10 it still clips, never spills.
 			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
 			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
 			nameText:SetAttribute("TitleFace", true) -- (every car's name in the same face, however long)
@@ -754,11 +754,9 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 			local function fitName()
 				local unit = probe.AbsoluteSize.X / 100
 				local room = if unit > 0 and nameText.AbsoluteSize.X > 0 then nameText.AbsoluteSize.X / unit else 96
-				local size = 21
-				while size > 12 and Ui.textWidth(car.name, size) > room do
-					size -= 1
-				end
-				Ui.setTextSize(nameText, size)
+				-- (Measured in the title face it's drawn in: under 16 Ui.textWidth measures the
+				-- narrower body face, and "Liberty Firebolt Highboy" lost its last word.)
+				Ui.setTextSize(nameText, Ui.fitSize(car.name, 21, room - 2, 10, Ui.TITLE_ENUM))
 			end
 			nameText:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitName)
 			fitName()

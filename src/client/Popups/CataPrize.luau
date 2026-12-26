@@ -130,7 +130,7 @@ local function show(ctx: any, id: string, level: number, done: () -> ())
 			if burstAt == face then
 				burstAt = pic
 			end
-			Ui.text({ Text = name, TextSize = 18, TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y + 84), Size = UDim2.fromOffset(slot - 8, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
+			Ui.text({ Text = name, TextSize = Ui.fitSize(name, 18, slot - 12, 11), TextColor3 = Ui.INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx, y + 84), Size = UDim2.fromOffset(slot - 8, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = face })
 		end
 		y += 112
 	elseif not def then

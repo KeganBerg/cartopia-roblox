@@ -220,6 +220,13 @@ export function audit(nodes, { pad: basePad = PAD, name = '' } = {}) {
         }
       }
     }
+    // A label that ends in "..." when its words don't fit: say so (measured from the font, since
+    // Studio's own TextBounds is the shortened text's).
+    if (n.trunc && !n.wrapped && !n.scaled) {
+      const pad = n.textPad ? n.textPad[0] + n.textPad[1] : 0
+      const need = Math.max(...String(n.text).split('\n').map((l) => lineWidth(faceOf(n.font, n.weight), l, t.size))), have = n.abs[2] - pad
+      if (need > have + 0.5) found.push({ kind: 'TEXT SHORTENED', text: n.text, room: Math.round(have - need), t, box: n.abs })
+    }
     // Clipped letters (a scrolling list or a card that cuts its contents): cut text is wrong too.
     if (clip && (t.L < clip.L - 0.5 || t.R > clip.R + 0.5 || t.T < clip.T - 0.5 || t.B > clip.B + 0.5)) {
       // (A list's rows scroll out of view on purpose: only flag text cut across, not rows below.)

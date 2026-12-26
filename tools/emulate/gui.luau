@@ -380,6 +380,12 @@ local function node(g, r)
 		n.xAlign = enumName(g.TextXAlignment)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
+		local okT, tr = pcall(function()
+			return enumName(g.TextTruncate)
+		end)
+		if okT and tr ~= "None" and tr ~= nil then
+			n.trunc = true -- (a name too long for its box loses its end: textfit's TEXT SHORTENED)
+		end
 		n.font, n.weight = fontOf(g)
 		-- TextScaled and its UITextSizeConstraint (Roblox picks the size; tools/check/textfit.mjs
 		-- works it out, the emulator doesn't).

@@ -108,6 +108,9 @@ local function node(g, k)
 		n.xAlign = enumName(g.TextXAlignment)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
+		if g.TextTruncate ~= Enum.TextTruncate.None then
+			n.trunc = true
+		end
 		local f = g.FontFace
 		n.font = f.Family:match("families/(%w+)%.json") or "FredokaOne"
 		n.weight = WEIGHTS[enumName(f.Weight)] or 400
@@ -208,7 +211,7 @@ end
 -- What a fresh player or a test build puts over every menu: the Flashing Lights warning, pop-up
 -- cards, the tutorial, and the load-time box (JOIN, PLACE, TOWN ...). Hidden for the pictures; each
 -- one hidden is printed, so a new kind of cover shows up in the log.
-local COVERS = { FlashWarning = true, Popup = true, Tutorial = true }
+local COVERS = { FlashWarning = true, Popup = true, Tutorial = true, Toasts = true }
 local function clearCovers()
 	for _, d in gui:GetDescendants() do
 		local cover: Instance? = nil
