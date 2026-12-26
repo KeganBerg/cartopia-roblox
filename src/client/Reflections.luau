@@ -135,7 +135,6 @@ local function remove(p: BasePart)
 	end
 end
 
-<<<<<<< HEAD
 -- Whether a lamp hangs inside a building: a roof over it and walls nearly all round. These lights
 -- cast no shadows, so one hung in a living room shone out through the walls and turned the whole
 -- farmhouse white (Studio 2026-12-26). A roof alone is not indoors (a petrol station, a bridge),
@@ -182,9 +181,6 @@ function Reflections.indoor(p: BasePart): boolean
 end
 
 -- The lamps within `reach` of `at`, nearest first and at most `most`, none of them indoors. A lamp built of several
-=======
--- The lamps within `reach` of `at`, nearest first and at most `most`. A lamp built of several
->>>>>>> origin/main
 -- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
 -- the same one (the first added), so its light doesn't hop between pieces as you pass.
 local PATCH = 12
@@ -201,11 +197,7 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
 					-- is left out: its ground height is stale and it carries its own light.)
 					local pos = p.Position
-<<<<<<< HEAD
 					if p.Parent and not indoors[p] and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
-=======
-					if p.Parent and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
->>>>>>> origin/main
 						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
 						local had = patches[k]
 						if had == nil then
@@ -220,7 +212,6 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 		end
 	end
 	nearest(out, at)
-<<<<<<< HEAD
 	-- (Asked nearest first and only until there are enough, so a city's worth of lamps costs little.)
 	local kept = {}
 	for _, p in out do
@@ -232,22 +223,6 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 		end
 	end
 	return kept
-end
-
--- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
--- fading to nothing by the distance of the first one left out. So as you drive, a lamp has always
--- faded out by the time another takes its place, and none pops on or off.
-local function share(list: { BasePart }, i: number, count: number, at: Vector3, reach: number): number
-	local first = list[count + 1]
-	local cut = if first then math.min((first.Position - at).Magnitude, reach) else reach
-	local k = math.clamp((cut - (list[i].Position - at).Magnitude) / math.max(cut * 0.6, 1), 0, 1)
-	return k * k * (3 - 2 * k)
-=======
-	for i = #out, most + 1, -1 do
-		out[i] = nil
-	end
-	return out
->>>>>>> origin/main
 end
 
 -- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
@@ -572,11 +547,8 @@ function Reflections.start()
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
 			missedAt[d :: any] = nil
-<<<<<<< HEAD
 			indoors[d :: any] = nil
 			askedAt[d :: any] = nil
-=======
->>>>>>> origin/main
 		end
 	end)
 	RunService.Heartbeat:Connect(step)
