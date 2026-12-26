@@ -62,7 +62,7 @@
   "raceway": {
     "floating": 206,
     "zfight": 351,
-    "hidden": 678
+    "hidden": 429
   },
   "bunker": {
     "floating": 0,
@@ -96,8 +96,8 @@
   },
   "island": {
     "floating": 0,
-    "zfight": 41,
-    "hidden": 32
+    "zfight": 40,
+    "hidden": 34
   },
   "desert": {
     "floating": 0,

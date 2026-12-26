@@ -280,12 +280,14 @@ local function hut(out: Out, u: number, v: number, w: number, d: number, y: numb
 	Kit.box(out, "HutInside", "Block", u + DOOR / 4 - 0.15, y + 4, dv - doorSide * 0.45, DOOR / 2 - 0.3, 8, 0.1, "#2a2420", "SmoothPlastic", { lod = "near" })
 	local leaf = Kit.box(out, "HutDoorOpen", "Block", u + DOOR / 2 - 0.15, y + 4, dv - doorSide * (DOOR / 4 + 0.4), 0.25, 8, DOOR / 2, "#3b2a1c", "WoodPlanks", { lod = "near" })
 	leaf.n = "HutDoorOpen"
-	-- The back and the sides.
-	Kit.box(out, "HutWall", "Block", u, y + H / 2, v - doorSide * (d / 2 - 0.3), w, H, 0.6, wall, "WoodPlanks", { lod = "both", solid = true })
+	-- The rest of the hut: one block from just behind the open door to the back (nobody can go in:
+	-- client/WindowRooms cuts a room in behind each side window), the sides' last bit by the door.
+	local gap = 2.8
+	Kit.box(out, "HutWall", "Block", u, y + H / 2, v - doorSide * gap / 2, w, H, d - gap, wall, "WoodPlanks", { lod = "both", solid = true })
 	for _, e in { -1, 1 } do
-		Kit.box(out, "HutWall", "Block", u + e * (w / 2 - 0.3), y + H / 2, v, 0.6, H, d - 1.2, wall, "WoodPlanks", { lod = "both", solid = true })
+		Kit.box(out, "HutWall", "Block", u + e * (w / 2 - 0.3), y + H / 2, dv - doorSide * (gap + 0.6) / 2, 0.6, H, gap - 0.6, wall, "WoodPlanks", { lod = "both", solid = true })
 		-- A shuttered window.
-		Kit.box(out, "HutWindow", "Block", u + e * (w / 2 + 0.02), y + 5.6, v, 0.2, 3, 3.4, "#1e2a33", "Glass", { lod = "near" })
+		Kit.box(out, "HutWindow", "Block", u + e * (w / 2 + 0.02), y + 5.6, v, 0.2, 3, 3.4, "#1e2a33", "Glass", { lod = "near", room = if name == "FISH MARKET" then "shop" else "home" })
 		Kit.box(out, "HutWindowFrame", "Block", u + e * (w / 2 - 0.05), y + 5.6, v, 0.3, 3.6, 4, trim, "Wood", { lod = "near" })
 		for _, s in { -1, 1 } do
 			Kit.box(out, "HutShutter", "Block", u + e * (w / 2 + 0.1), y + 5.6, v + s * 2.9, 0.2, 3.6, 1.6, trim, "WoodPlanks", { lod = "fine" })

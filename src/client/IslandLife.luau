@@ -84,6 +84,7 @@ local function driver(i: number, parent: Instance): any
 	p.type = "walker"
 	p.look.top = "tee"
 	p.colors.shirt = SHIRTS[i % #SHIRTS + 1]
+	p.look.skirt, p.look.body = nil, "blocky" -- (the seats' poses are fitted to its legs)
 	local fig = TownLife.figure(p, parent)
 	for _, x in fig.model:GetDescendants() do
 		if x:IsA("BasePart") then

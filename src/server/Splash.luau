@@ -14,6 +14,7 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("M
 local CallCardLooks = require(ReplicatedStorage.Shared:WaitForChild("CallCardLooks")) :: any
 local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
+local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
 local Pictures = require(script.Parent.Pictures)
 
 local Splash = {}
@@ -78,6 +79,13 @@ function Splash.start()
 	-- The auras' particle pictures (leaves, petals, snowflakes...).
 	for _, t in AuraTextures do
 		Pictures.resolve(t.id)
+	end
+	-- The blocky townspeople's faces and tee prints (left as decals' ids, every face was blank:
+	-- Studio 2026-12-26).
+	for _, group in { AvatarFaces.faces, AvatarFaces.tees } do
+		for _, id in group do
+			Pictures.resolve(id)
+		end
 	end
 	-- Then the Call Cards' sheets.
 	for _, id in CallCardLooks.sheets do
