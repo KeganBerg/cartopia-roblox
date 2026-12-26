@@ -21,16 +21,16 @@ local function put(from, at, fov)
 end
 local SIDES = { front = Vector3.new(11, 6, 15), side = Vector3.new(20, 3, 0), rear = Vector3.new(-11, 7, -15), top = Vector3.new(3, 19, 8) }
 function Look.car(i, j, side)
-	local at = Vector3.new((i - 1) * 20, Y + 2.6, (j - 1) * -26)
+	local at = Vector3.new((i - 1) * 30, Y + 2.6, (j - 1) * -26)
 	put(at + SIDES[side or "front"], at)
 end
 function Look.three(i, j)
-	local at = Vector3.new(i * 20, Y + 2, (j - 1) * -26)
-	put(at + Vector3.new(14, 13, 30), at, 60)
+	local at = Vector3.new(i * 30, Y + 2, (j - 1) * -26)
+	put(at + Vector3.new(18, 16, 44), at, 60)
 end
 function Look.far(j)
-	local at = Vector3.new(100, Y + 2, (j - 1) * -26)
-	put(at + Vector3.new(0, 30, 170), at, 50)
+	local at = Vector3.new(150, Y + 2, (j - 1) * -26)
+	put(at + Vector3.new(0, 34, 220), at, 60)
 end
 function Look.builder(step)
 	Look.done()
@@ -54,6 +54,7 @@ function Look.builder(step)
 		screen.Name = "LookScreen"
 		screen.IgnoreGuiInset = true
 		screen.DisplayOrder = 50
+		screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- as the HUD's, or buttons cover their own words
 		screen.Parent = player.PlayerGui
 		root = Ui.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1 / sc, 1 / sc), Parent = screen })
 		Ui.new("UIScale", { Scale = sc, Parent = root })

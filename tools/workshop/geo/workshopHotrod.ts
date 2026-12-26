@@ -10,7 +10,7 @@ import { MODEL_SHAPE } from './carLooks'
 import { Loft } from './loft'
 import { Surface, bodyRing, box, disc, frame, glassRing, greenhouse, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
 import { SIDES, beam, cabin, lampPod, rbox, sheet, tube, wellX, type V3 } from './rollCars/kit'
-import { engineOut, shell } from './workshopParts'
+import { engineOut, over, ringsAt, shell } from './workshopParts'
 
 const range = (n: number) => Array.from({ length: n + 1 }, (_, i) => i / n)
 
@@ -138,7 +138,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
 
   // ---- The hood ----
   const h0 = fz - 0.04, h1 = cf + 0.065 // front and back of the hood panel
-  const hw = (z: number) => S.side(z) - 0.03
+  const hw = (z: number) => Math.min(0.15, S.side(z) - 0.03) // (not out along the cowl's flare)
   for (const sd of SIDES) {
     // Louvres and a chrome latch down its sides, a hinge along the middle.
     for (let i = 0; i < 7; i++) {
@@ -168,7 +168,8 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
       for (let i = 0; i < 6; i++) patch('dark', sd * 0.031, sd * 0.085, mid + 0.066 - i * 0.0245, mid + 0.054 - i * 0.0245, 0.0085, 4, 1)
     }
   }
-  if (bonnet !== 'engine' || fit.hood) beam(k, 'dark', [0, S.y(0, h0) + 0.001, h0], [0, S.y(0, h1) + 0.001, h1], 0.004, 0.003)
+  // (The hinge, lying on the hood over any second color.)
+  if (bonnet !== 'engine' || fit.hood) k.add('black', sheet(ringsAt(loft, h0, h1).map((z) => [0.002, -0.002].map((x) => [x, S.y(x, z) + 0.0055, z] as V3)), [0, 1, 0]))
 
   // ---- Headers down the sides ----
   if (!fit.exhaust) for (const sd of SIDES) {
@@ -195,7 +196,7 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
       ring((roofF + roofR) / 2, 1.02), ring(roofR, 1), ring(roofR - (roofR - back) * 0.3, 0.86), ring(roofR - (roofR - back) * 0.65, 0.5), ring(back, 0.03),
     ], 5)
     k.add('glass', glass.geometry({ capFront: true, capBack: true }))
-    greenhouse(k, h, glass, { roof: [roofF, roofR], pillar: [front, roofF], belt: [front, back], mirror: [front - 0.04, wb(front) - 0.012, base + 0.03], roofPart: 'paint' })
+    greenhouse(k, h, glass, { roof: [roofF, roofR], pillar: [front, roofF], belt: [front, back + 0.195], mirror: [front - 0.04, wb(front) - 0.012, base + 0.03], roofPart: 'paint' })
     cab = shell(k, glass, { front, back, roofF, roofR, post: back + 0.2, rear: [{ u: [-0.56, 0.56], v: [0.34, 0.78] }] })
     if (tone === 'roof') cab.roof('stripe', 0.003)
     k.add('black', sheet(range(8).map((v) => range(8).map((u) => { const z = front - 0.01 + (back - front + 0.02) * v; return [(wb(z) - 0.02) * (1 - 2 * u), belt + 0.012, z] as V3 })), [0, 1, 0]))
@@ -273,10 +274,11 @@ export function hotrod(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string) {
   if (tone === undefined) for (const sd of SIDES) runs(sd * 0.05 - 0.02, sd * 0.05 + 0.02, 0.006)
   if (tone === 'stripes') for (const [a, b] of [[-0.05, 0.05], [0.064, 0.076], [-0.076, -0.064]]) runs(a, b, 0.003)
   if (tone === 'hood') {
-    k.add('stripe', sheet(range(14).map((v) => range(12).map((u) => { const z = h0 - 0.004 + (h1 + 0.003 - h0) * v, x = hw(z) * (1 - 2 * u); return [x, S.y(x, z) + 0.0028, z] as V3 })), [0, 1, 0]))
-    for (const sd of SIDES) k.add('stripe', sheet(range(14).map((v) => range(3).map((u) => { const z = h0 - 0.004 + (h1 + 0.003 - h0) * v; return [sd * (S.side(z) + 0.0022), belt - 0.05 - (belt - 0.05 - low - 0.045) * u, z] as V3 })), [sd, 0, 0]))
+    const z0 = h0 - 0.004, z1 = h1 - 0.001
+    k.add('stripe', sheet(over(loft, 5, z0, z1, hw, 0.003), [0, 1, 0]))
+    for (const sd of SIDES) k.add('stripe', sheet(ringsAt(loft, z0, z1).map((z) => range(3).map((u) => [sd * (S.side(z) + 0.0022), belt - 0.05 - (belt - 0.05 - low - 0.045) * u, z] as V3)), [sd, 0, 0]))
   }
-  if (tone === 'roof' && open) k.add('stripe', sheet(range(8).map((v) => range(12).map((u) => { const z = cr - 0.045 + (tz + 0.1 - cr + 0.045) * v, x = (S.side(z) - 0.05) * (1 - 2 * u); return [x, S.y(x, z) + 0.0028, z] as V3 })), [0, 1, 0]))
-  if (tone === 'split') for (const sd of SIDES) k.add('stripe', sheet(range(20).map((v) => range(4).map((u) => { const z = h1 - 0.006 + (-wz + R + 0.012 - h1 + 0.006) * v; return [sd * (S.side(z) + 0.0022), low + 0.032 + (belt - 0.054 - low - 0.032) * u, z] as V3 })), [sd, 0, 0]))
+  if (tone === 'roof' && open) k.add('stripe', sheet(over(loft, 5, cr - 0.045, tz + 0.1, (z) => S.side(z) - 0.05, 0.003), [0, 1, 0]))
+  if (tone === 'split') for (const sd of SIDES) k.add('stripe', sheet(ringsAt(loft, h1 - 0.006, -wz + R + 0.012).map((z) => range(4).map((u) => [sd * (S.side(z) + 0.0022), low + 0.032 + (belt - 0.054 - low - 0.032) * u, z] as V3)), [sd, 0, 0]))
   h.brakes(k, (z) => (z > 0 ? wx - 0.095 : wellX(S, z, R) - 0.02), wz, r, 0.14)
 }

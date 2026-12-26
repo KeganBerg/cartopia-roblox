@@ -11,6 +11,8 @@ local W = require(Shared.Workshop)
 local CustomCars = require(Shared.CustomCars)
 local Builder = require(Shared.Models.Builder)
 local Paint = require(Shared.Models.Paint)
+-- (The server draws no custom cars of its own, so it hasn't been given the drawings: hand them over.)
+CustomCars.install(require(Shared.Game.data), require(Shared.Models.Catalog))
 local Y = 1500
 local old = workspace:FindFirstChild("WorkshopLook")
 if old then
@@ -21,8 +23,8 @@ root.Name = "WorkshopLook"
 root.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 local floor = Instance.new("Part")
 floor.Anchored = true
-floor.Size = Vector3.new(260, 1, 140)
-floor.Position = Vector3.new(100, Y - 0.5, -30)
+floor.Size = Vector3.new(360, 1, 140)
+floor.Position = Vector3.new(150, Y - 0.5, -30)
 floor.Color = Color3.fromHex("#8d939c")
 floor.Material = Enum.Material.SmoothPlastic
 floor.Parent = root
@@ -62,7 +64,7 @@ for i, body in W.BODIES do
 			end
 		end
 		m.Name = `{body.id}{j}`
-		m:PivotTo(CFrame.new((i - 1) * 20, Y, (j - 1) * -26))
+		m:PivotTo(CFrame.new((i - 1) * 30, Y, (j - 1) * -26))
 		m.Parent = root
 	end
 end
