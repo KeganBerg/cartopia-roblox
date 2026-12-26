@@ -174,14 +174,20 @@ local function build(Races: any, cfg: Cfg): any
 			local biggest = 0
 			for _, d in m:GetDescendants() do
 				if d:IsA("BasePart") then
+					if d:IsA("MeshPart") then
+						d.TextureID = ""
+					end
 					d.Anchored = true
 					d.CanCollide = false
 					d.CanQuery = false
 					d.CanTouch = false
 					d.CastShadow = false
-					d.Material = Enum.Material.ForceField
+					-- (Not ForceField: a Highlight doesn't draw on it, and all that showed was faint lines.)
+					d.Material = Enum.Material.SmoothPlastic
 					d.Color = glow
-					d.Transparency = 0
+					if d.Transparency < 1 then
+						d.Transparency = 0
+					end
 					local size = d.Size.X * d.Size.Y * d.Size.Z
 					if size > biggest then
 						body, biggest = d, size
@@ -241,6 +247,42 @@ local function build(Races: any, cfg: Cfg): any
 		ghostRace = race
 	end
 
+	-- The rivals' names never over each other: seen in a line, each one that would cover another
+	-- stands on top of it instead (SizeOffset counts in the tag's own height).
+	local NAME_GAP = 200 -- how wide a name is, pixels
+	local function spreadNames()
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local taken: { Vector2 } = {}
+		for _, g in ghosts do
+			local tag = g.tag
+			if not tag or not tag.Enabled or not tag.Adornee then
+				continue
+			end
+			local over = (tag.Adornee :: BasePart).Position + tag.StudsOffsetWorldSpace
+			local at, seen = cam:WorldToScreenPoint(over)
+			if not seen then
+				continue
+			end
+			local tall = tag.Size.Y.Offset
+			local y = at.Y
+			local clear = false
+			while not clear do
+				clear = true
+				for _, t in taken do
+					if math.abs(t.X - at.X) < NAME_GAP and math.abs(t.Y - y) < tall then
+						y = t.Y - tall
+						clear = false
+					end
+				end
+			end
+			table.insert(taken, Vector2.new(at.X, y))
+			tag.SizeOffset = Vector2.new(0, (at.Y - y) / tall)
+		end
+	end
+
 	-- Each ghost where its pace has it, secs after GO (at the start line before), pitched with the
 	-- track, standing a little apart across it; gone a moment after it crosses the finish.
 	local function moveGhosts(secs: number)
@@ -266,6 +308,7 @@ local function build(Races: any, cfg: Cfg): any
 			local p = Vector3.new(x + dz * g.side, y, z - dx * g.side)
 			g.model:PivotTo(CFrame.lookAt(p, p + Vector3.new(ax, ay, az)) * CFrame.Angles(0, math.pi, 0))
 		end
+		spreadNames()
 	end
 
 	local function onEvent(e: any)

@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local AuraTextures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
+local Pictures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 
 local DustFx = {}
 
@@ -22,7 +23,8 @@ local LOOK = 0.12 -- seconds between looks at what's under the wheels
 local NEAR = 260 -- another player's dust past this isn't drawn
 
 -- What each ground throws up.
-local TAN = { Color3.fromHex("#d9b184"), Color3.fromHex("#c79a6b") }
+-- (Paler than the floor itself: the sand's own colour couldn't be seen against it, Studio 2026-12-26.)
+local TAN = { Color3.fromHex("#f4e0c0"), Color3.fromHex("#e0c299") }
 local LOOSE: { [Enum.Material]: { Color3 } } = {
 	[Enum.Material.Sand] = TAN,
 	[Enum.Material.Mud] = TAN,
@@ -48,7 +50,13 @@ local function emitter(parent: Part, low: boolean): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Dust"
 	local pic = AuraTextures.smokehaze
-	e.Texture = if pic and pic.id ~= 0 then `rbxassetid://{pic.id}` else "rbxasset://textures/particles/smoke_main.dds"
+	if pic and pic.id ~= 0 then
+		Pictures.set(e, "Texture", pic.id)
+	else
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	end
+	-- (Drawn a little toward the camera, or the ground it hangs over cuts each puff in half.)
+	e.ZOffset = 2
 	e.Rate = 0
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.EmissionDirection = Enum.NormalId.Front
@@ -60,16 +68,16 @@ local function emitter(parent: Part, low: boolean): ParticleEmitter
 	e.Rotation = NumberRange.new(-20, 20)
 	e.RotSpeed = NumberRange.new(-14, 14)
 	e.LightInfluence = 1
-	e.LightEmission = 0
+	e.LightEmission = 0.1
 	e.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.2, 0.3),
-		NumberSequenceKeypoint.new(0.3, 4, 0.8),
-		NumberSequenceKeypoint.new(1, 8, 1.6),
+		NumberSequenceKeypoint.new(0, 2, 0.4),
+		NumberSequenceKeypoint.new(0.3, 6, 1),
+		NumberSequenceKeypoint.new(1, 11, 2),
 	})
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.08, 0.5),
-		NumberSequenceKeypoint.new(0.45, 0.7),
+		NumberSequenceKeypoint.new(0.08, 0.35),
+		NumberSequenceKeypoint.new(0.45, 0.62),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Parent = parent
@@ -148,10 +156,10 @@ local function plume(key: string, cf: CFrame, speed: number)
 	for i, side in { -SIDE, SIDE } do
 		local e = p.emit[i]
 		if p.on then
-			local from = (cf * CFrame.new(side, -2.2, BACK)).Position
+			local from = (cf * CFrame.new(side, -1.6, BACK)).Position
 			local dir = cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.8, 0.35, 0.5))
 			p.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = (if p.low then 8 else 9) + (if p.low then 10 else 17) * k
+			e.Rate = (if p.low then 10 else 16) + (if p.low then 12 else 22) * k
 		else
 			e.Rate = 0
 		end
