@@ -1,0 +1,279 @@
+--!strict
+-- Light, drifting ground fog: a thin veil lying in patches over the fields, the water, the roads and
+-- the city's streets, and a touch more haze in the air with it (DayNight.mist). Thickest at sunrise
+-- and sunset, thin at noon, a little different every day (shared/FogLook has the sums).
+--
+--   - Low wisps: a pool of unseen boxes, each letting out a few big, soft, slow puffs that drift with
+--     the air. Boxes are laid on open ground found with rays, never on roofs, indoors or up close:
+--     each melts away before the camera reaches it, so nothing ever fills the screen.
+--   - From the town's top-down view the wisps lie on the open land round the town, bigger and fewer;
+--     never over the town itself, whose buildings you're reading.
+--   - Stands down in races, indoors and underground (their own light), and in blowing weather.
+--     Phones and Saver graphics get half the wisps.
+-- Everything eases in and out, so nothing pops. No sound.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
+local FogLook = require(Shared:WaitForChild("FogLook")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
+local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local TownWeather = require(script.Parent:WaitForChild("TownWeather")) :: any
+
+local GroundFog = {}
+
+GroundFog.POOL, GroundFog.POOL_LOW = 16, 8
+GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 26, 80 -- studs from the camera: melted away, and full
+GroundFog.RANGE = 340 -- how far out wisps lie, on the ground
+GroundFog.PEAK = 0.2 -- how solid one puff is at full fog
+GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
+local LIFE = 13 -- seconds a puff lasts, about
+local LIVE = 4 -- puffs in the air over each box
+
+local DAY = Color3.fromHex("#e3eaf2")
+local NIGHT = Color3.fromHex("#a9b4d6")
+
+type Wisp = { part: Part, air: ParticleEmitter, on: boolean, leaving: boolean, high: boolean, amount: number, shown: number }
+local wisps: { Wisp } = {}
+local folder: Folder? = nil
+local fog = 0 -- eased 0..1
+local lastLook = -math.huge
+local roofed = false
+local under: number? = nil -- the ground's height under the camera
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = false
+
+local GROUND = { Turf = true, Meadow = true, Asphalt = true }
+
+local function ease(a: number, b: number, dt: number, seconds: number): number
+	return a + (b - a) * (1 - math.exp(-dt / seconds))
+end
+
+local function make(): Wisp
+	local p = Instance.new("Part")
+	p.Name = "Wisp"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Transparency = 1
+	p.Size = Vector3.new(70, 1, 70)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Fog"
+	-- (stormpuff is soft all round; smokehaze's lit rim reads as bubbles this big.)
+	Pictures.set(e, "Texture", (AuraTextures.stormpuff or AuraTextures.smokehaze).id)
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.EmissionDirection = Enum.NormalId.Front
+	e.SpreadAngle = Vector2.new(12, 0)
+	e.Speed = NumberRange.new(1.2, 3)
+	e.Lifetime = NumberRange.new(LIFE * 0.8, LIFE * 1.2)
+	e.Rate = LIVE / LIFE
+	e.Rotation = NumberRange.new(-8, 8)
+	e.RotSpeed = NumberRange.new(-1, 1)
+	e.Squash = NumberSequence.new(-0.9) -- wide and low
+	e.LightInfluence = 1
+	e.LightEmission = 0
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 1 - GroundFog.PEAK),
+		NumberSequenceKeypoint.new(0.65, 1 - GroundFog.PEAK),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.LocalTransparencyModifier = 1
+	e.Enabled = false
+	e.Parent = p
+	p.Parent = folder
+	return { part = p, air = e, on = false, leaving = false, high = false, amount = 0, shown = 1 }
+end
+
+local function free(w: Wisp)
+	w.on, w.leaving, w.amount = false, false, 0
+	w.air.Enabled = false
+	w.air:Clear()
+end
+
+-- Open ground at (x, z), looked for down from `top`: the land, the water, a lawn or a road.
+local function openGround(x: number, z: number, top: number, high: boolean): Vector3?
+	local hit = workspace:Raycast(Vector3.new(x, top, z), Vector3.new(0, -top - 200, 0), rayParams)
+	if not hit or hit.Normal.Y < 0.85 then
+		return nil
+	end
+	local p = hit.Instance
+	if p:IsA("Terrain") or p.Name == "Meadow" then
+		return hit.Position
+	end
+	if high then
+		return nil -- (from above: the open land only, clear of the town and its streets)
+	end
+	return if GROUND[p.Name] or p:GetAttribute("Road") == true then hit.Position else nil
+end
+
+-- Lays a free box somewhere fog lies, near (cx, cz) within `range`.
+local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number, top: number, high: boolean, size: number, t: number)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local ahead = if flat.Magnitude > 0.01 then math.atan2(flat.Z, flat.X) else 0
+	-- Mostly the way you're looking; from above, all round the middle of the view.
+	local a = if high or math.random() < 0.25 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 2.4
+	local r = if high then range * math.sqrt(math.random()) else GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.sqrt(math.random())
+	local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+	if not FogLook.lies(x, z, t, fog) then
+		return
+	end
+	local gap = size * 1.3
+	for _, o in wisps do
+		local q = o.part.CFrame.Position
+		if o.on and (q.X - x) ^ 2 + (q.Z - z) ^ 2 < gap * gap then
+			return
+		end
+	end
+	local g = openGround(x, z, top, high)
+	if not g then
+		return
+	end
+	local box = size * 1.8
+	w.part.Size = Vector3.new(box, 1, box)
+	-- (The puffs leave its front, along the drift FogLook.lies moves with.)
+	local at = g + Vector3.new(0, size * 0.1, 0)
+	w.part.CFrame = CFrame.lookAt(at, at + Vector3.new(2, 0, 0.9))
+	w.air.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.75, size * 0.12), NumberSequenceKeypoint.new(1, size * 1.15, size * 0.12) })
+	-- (Drawn a little toward the camera, or the ground cuts each puff in half.)
+	w.air.ZOffset = size * 0.35
+	w.on, w.leaving, w.high, w.amount = true, false, high, 0
+	w.air.Enabled = true
+	w.air:Emit(2)
+end
+
+function GroundFog.step(now: number, t: number, dt: number)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local home = folder
+	if not home then
+		home = Instance.new("Folder")
+		home.Name = "GroundFog"
+		home.Parent = workspace
+		folder = home
+	end
+	local pos, look = cam.CFrame.Position, cam.CFrame.LookVector
+	local away = DayNight.raceFog ~= nil or DayNight.indoor ~= nil or DayNight.storm > 0.05
+	if t - lastLook > 0.3 then
+		lastLook = t
+		local me = Players.LocalPlayer
+		rayParams.FilterDescendantsInstances = { home, me and me.Character } :: any
+		roofed = workspace:Raycast(pos, Vector3.new(0, 90, 0), rayParams) ~= nil
+		local hit = workspace:Raycast(pos, Vector3.new(0, -3000, 0), rayParams)
+		under = if hit then hit.Position.Y else nil
+	end
+	local phase = clock.dayPhase(now)
+	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
+	local w = TownWeather.now(now)
+	local want = 0
+	if not away then
+		local bare = DayNight.tropic or DayNight.desert -- (their own weather: TownWeather stands down)
+		local feel = if bare then { wind = 0, rain = 0, snow = 0 } else w
+		want = FogLook.amount(night, dusk, feel, if bare then 0 else TownWeather.skyFx(w, phase).banks, clock.nightNumber(now), t)
+		if DayNight.desert then
+			want *= 0.25 -- (dry air: only a breath of it, at dawn and dusk)
+		elseif DayNight.tropic then
+			want *= 0.6
+		end
+	end
+	-- (A scene with its own light takes over at once; the rest glides.)
+	fog = if away then 0 else ease(fog, want, dt, 3)
+	DayNight.mist = fog
+
+	local up = if under then pos.Y - under else 0
+	local high = up > GroundFog.HIGH
+	-- From above: round the ground in the middle of the view, as wide and as big as it shows.
+	local cx, cz, range, size = pos.X, pos.Z, GroundFog.RANGE, 38
+	if high and under then
+		local d = math.min(up / math.max(-look.Y, 0.25), 1600)
+		cx, cz = pos.X + look.X * d, pos.Z + look.Z * d
+		range = math.clamp(d * 0.85, GroundFog.RANGE, 1100)
+		size = math.clamp(d * 0.11, 44, 120)
+	end
+	local show = if roofed or away or under == nil then 0 else fog
+	local pool = if Detail.low() then GroundFog.POOL_LOW else GroundFog.POOL
+	local use = math.ceil(pool * (0.35 + 0.65 * show))
+	local color: ColorSequence? = nil
+	local live = 0
+	local spare: Wisp? = nil
+	for i, o in wisps do
+		if o.on then
+			local q = o.part.CFrame.Position
+			local dx, dz = q.X - cx, q.Z - cz
+			local out = dx * dx + dz * dz > (range * 1.15) ^ 2
+			local to = q - pos
+			local behind = to:Dot(look) < 0
+			if away or (out and behind) then
+				free(o)
+			else
+				o.leaving = o.leaving or out or show <= 0.02 or i > pool or high ~= o.high
+				o.amount = ease(o.amount, if o.leaving then 0 else 1, dt, 1.2)
+				if o.leaving and o.amount < 0.02 then
+					free(o)
+				else
+					live += 1
+					local near = math.clamp((to.Magnitude - GroundFog.NEAR_GONE) / (GroundFog.NEAR_FULL - GroundFog.NEAR_GONE), 0, 1)
+					local m = 1 - show * o.amount * near
+					if math.abs(m - o.shown) > 0.004 then
+						o.shown = m
+						o.air.LocalTransparencyModifier = m
+					end
+					if not color then
+						local c = DAY:Lerp(NIGHT, night)
+						-- (Low sun warms it, as it does the air.)
+						color = ColorSequence.new(c:Lerp(Color3.fromHex("#f3cdb4"), 0.45 * dusk))
+					end
+					o.air.Color = color :: ColorSequence
+				end
+			end
+		end
+		if not o.on and i <= pool then
+			spare = spare or o
+		end
+	end
+	if show > 0.05 and live < use then
+		local s = spare
+		if not s and #wisps < pool then
+			s = make()
+			table.insert(wisps, s)
+		end
+		if s then
+			lay(s, cx, cz, look, range, pos.Y + (if high then 0 else 60), high, size, t)
+		end
+	end
+end
+
+-- What's on now, for the emulator's checks and Studio.
+function GroundFog.state(): any
+	local on = 0
+	for _, o in wisps do
+		on += if o.on then 1 else 0
+	end
+	return { fog = fog, wisps = on, made = #wisps, list = wisps }
+end
+
+function GroundFog.start()
+	local at = os.clock()
+	RunService:BindToRenderStep("GroundFog", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
+		local ok, err = pcall(GroundFog.step, ClockShift.now(), os.clock() - at, math.min(dt, 0.25))
+		if not ok then
+			warn(`GroundFog: {err}`)
+			RunService:UnbindFromRenderStep("GroundFog")
+			DayNight.mist = 0
+			if folder then
+				folder:Destroy()
+			end
+		end
+	end)
+end
+
+return GroundFog

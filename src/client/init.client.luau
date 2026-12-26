@@ -339,6 +339,9 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
+-- Light fog drifting low over the land, thickest at sunrise and sunset (client/GroundFog).
+require(script.GroundFog).start()
+step("GroundFog")
 require(script.Rave).start()
 step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.

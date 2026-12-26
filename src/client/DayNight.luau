@@ -33,6 +33,8 @@ DayNight.tropic = false
 DayNight.desert = false
 -- A sandstorm where the camera is, 0..1 (client/Sandglass): the air thick with sand.
 DayNight.storm = 0
+-- Light ground fog about, 0..1 (client/GroundFog): a touch more haze in the air with it.
+DayNight.mist = 0
 -- In Snowcrest Peaks (client/Snowcrest): always winter there, whatever the season on the farms.
 DayNight.snowcrest = false
 local airKept: Atmosphere? = nil
@@ -349,6 +351,13 @@ local function apply(now: number)
 	air.Decay = air0.decay
 	air.Glare = air0.glare
 	air.Haze = air0.haze
+	local mist = DayNight.mist
+	if mist > 0 then
+		-- (Light: the towns and the skyline stay readable, and by night, kept clear, half as much.)
+		local m = mist * (1 - 0.5 * night)
+		air.Density *= 1 + 0.6 * m
+		air.Haze += 0.7 * m
+	end
 	local storm = DayNight.storm
 	if storm > 0 then
 		-- (Sand everywhere: the sky and everything a stone's throw off go the same dusty tan.)
