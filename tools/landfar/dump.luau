@@ -348,7 +348,7 @@ do
 				continue
 			end
 			local function at(px: number, pz: number): any
-				return if Desert.near(px, pz, 0) then Desert.sample(px, pz) else Landscape.sample(px, pz)
+				return if Desert.near(px, pz, 0) then Desert.sample(px, pz, true) else Landscape.sample(px, pz)
 			end
 			local s = at(x, z)
 			local ddx = at(x + 6, z).h - at(x - 6, z).h

@@ -202,6 +202,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- ... and close to each portal, the floor's top and material (see FLOOR_IN).
 	local boreFloor: { { number } } = {}
 	local boreFloorMat: { { Enum.Material } } = {}
+	-- The Lucky Strike Mine's hill over its tunnel (by column): its top and what it's made of there.
+	-- (Cut open to the sky, the tunnel left a slot up the whole cliff over its portal, audit 2026-12-26.)
+	local overTop: { [number]: number }, overMat: { [number]: Enum.Material } = {}, {}
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
 	local icy: { { number } } = {}
@@ -267,6 +270,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					exact = sampleAt(x, z)
 					h = exact.h
 					apron = true
+					local hill = Desert.sample(x, z, true)
+					if hill.h > h + Desert.MINE_ROOF then
+						local key = u * CHUNK + v + 1
+						overTop[key] = hill.h
+						overMat[key] = MATERIALS[materialAt(x, z, hill, 1.5, season)] or Enum.Material.Rock
+						top = math.max(top, hill.h)
+					end
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
@@ -341,6 +351,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
 			local ice = icy[u][v]
 			local br, bf = boreRoof[u][v], boreFloor[u][v]
+			local over = overTop[(u - 1) * CHUNK + v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
@@ -359,6 +370,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					continue
 				end
 				if hi <= floor then
+					continue
+				end
+				if over and lo >= h + Desert.MINE_ROOF then
+					local solid = math.clamp((over - SURFACE_LIFT - lo) / V, 0, 1)
+					if solid > 0 then
+						material[u][y][v], occupancy[u][y][v] = overMat[(u - 1) * CHUNK + v], solid
+					end
 					continue
 				end
 				local solid = math.clamp((h - SURFACE_LIFT - lo) / V, 0, 1)
