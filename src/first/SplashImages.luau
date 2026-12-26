@@ -6,14 +6,14 @@
 return {
 	SEASON = "winter",
 	-- The ids below that are a decal's, whose image the server must look up (server/Splash).
-	raw = { [112256554972273] = true, [135391020112393] = true, [131658547496194] = true, [81374952267593] = true, [135502142171981] = true, [117296180694060] = true, [90704273551306] = true } :: { [number]: boolean },
+	raw = { [94044764640210] = true, [110492194712293] = true, [135417234976556] = true, [80222668988929] = true, [104653475659261] = true, [112256554972273] = true, [135391020112393] = true, [131658547496194] = true, [81374952267593] = true, [135502142171981] = true, [117296180694060] = true, [90704273551306] = true } :: { [number]: boolean },
 	wordmark = 109314981973994,
 	glow = 136443673552768,
 	-- The Hub events' icons in one sheet, each by its tight { x, y, w, h } box (pixels).
 	events = { id = 107524170529631, icons = { meet = { 2, 27, 124, 74 }, race = { 130, 6, 124, 116 }, snow = { 266, 2, 108, 124 }, balloon = { 407, 2, 81, 124 } } },
 	-- Strips that repeat end to end: their size in pixels, and their tiles left to right, each
 	-- starting x and w across (shares of the strip's width).
-	street = { w = 4400, h = 389, tiles = { { id = 84099124398646, x = 0, w = 0.20068 }, { id = 84074582390054, x = 0.2, w = 0.20068 }, { id = 93792115718013, x = 0.4, w = 0.20068 }, { id = 76031928849826, x = 0.6, w = 0.20068 }, { id = 113066489792228, x = 0.8, w = 0.2 } } },
+	street = { w = 4400, h = 389, tiles = { { id = 94044764640210, x = 0, w = 0.20068 }, { id = 110492194712293, x = 0.2, w = 0.20068 }, { id = 135417234976556, x = 0.4, w = 0.20068 }, { id = 80222668988929, x = 0.6, w = 0.20068 }, { id = 104653475659261, x = 0.8, w = 0.2 } } },
 	skyline = { w = 4000, h = 797, tiles = { { id = 82080313836867, x = 0, w = 0.25075 }, { id = 116913062751388, x = 0.25, w = 0.25075 }, { id = 98180334566576, x = 0.5, w = 0.25075 }, { id = 112447982807402, x = 0.75, w = 0.25 } } },
 	-- Each car side on, in one sheet: the car (white paint), its paint layer and its two near
 	-- wheels, as { x, y, w, h } boxes in the sheet (pixels), each wheel's centre on the car (cx, cy)
