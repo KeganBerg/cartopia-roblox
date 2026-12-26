@@ -192,6 +192,52 @@ waitFor(function()
 end)
 
 stepDone("drawn")
+-- Parts arriving from here on (streamed in, or built by the client's modules), so the cover can
+-- wait for the ones the camera will see (step 6) and the owner's line can say what came in after.
+local SETTLE_WINDOW = 0.6 -- seconds of quiet in view before the cover lifts
+local SETTLE_PARTS = 25 -- parts in view arriving within that window that still count as quiet
+local SETTLE_MAX = 5 -- seconds step 6 may add at most
+local VIEW_FAR = 1200 -- studs: further than this isn't "in view" (fog, far copies)
+local recent: { { t: number, p: BasePart } } = {}
+local function inView(p: BasePart): boolean
+	local cam = workspace.CurrentCamera
+	if not cam or not p.Parent or p.Transparency >= 1 then
+		return false
+	end
+	local pos = p.Position
+	if (pos - cam.CFrame.Position).Magnitude > VIEW_FAR then
+		return false
+	end
+	local v, on = cam:WorldToViewportPoint(pos)
+	return on and v.Z > 0
+end
+local function sourceOf(p: Instance): string
+	local top = p
+	while top.Parent and top.Parent ~= workspace do
+		top = top.Parent
+	end
+	return top.Name
+end
+local addConn = workspace.DescendantAdded:Connect(function(d)
+	if d:IsA("BasePart") then
+		table.insert(recent, { t = os.clock(), p = d })
+	end
+end)
+-- In-view parts that arrived since `since` (dropping entries older than the window kept).
+local function inViewSince(since: number, keep: number): number
+	local n = 0
+	local kept = {}
+	for _, e in recent do
+		if e.t >= keep then
+			table.insert(kept, e)
+		end
+		if e.t >= since and inView(e.p) then
+			n += 1
+		end
+	end
+	recent = kept
+	return n
+end
 -- 4. Its parts streamed in round its middle, and the countryside round it.
 screen:set(LABEL, 0.5)
 local town = myTown()
@@ -283,6 +329,21 @@ if total > 0 then
 	end)
 end
 
+stepDone("downloads")
+-- 6. What the camera sees stops filling in: the town's streamed parts and what the client's
+-- modules build round it (traffic, props, trees). Only in view, and only briefly: the rest of the
+-- world keeps coming in out of sight. Any new area is covered without a step of its own.
+local settleAt = os.clock()
+waitFor(function()
+	local now = os.clock()
+	if now - settleAt > SETTLE_MAX then
+		return true
+	end
+	return now - settleAt >= SETTLE_WINDOW and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
+end)
+addConn:Disconnect()
+recent = {}
+stepDone("view")
 -- A couple of frames so the first drawn frame has everything, then the car drives off.
 for _ = 1, 3 do
 	RunService.RenderStepped:Wait()
@@ -309,8 +370,41 @@ do
 		root.Anchored = false
 	end
 end
-stepDone("downloads")
 screen:finish()
+-- For the owner and Studio checks: parts the camera saw arrive in the 10 s after the cover lifted,
+-- by where they came from (player attribute PopInfo, printed too).
+task.spawn(function()
+	local liftAt = os.clock()
+	local bySource: { [string]: number } = {}
+	local total = 0
+	local conn = workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then
+			task.defer(function()
+				if d:IsA("BasePart") and inView(d) then
+					total += 1
+					local src = sourceOf(d)
+					bySource[src] = (bySource[src] or 0) + 1
+				end
+			end)
+		end
+	end)
+	task.wait(10)
+	conn:Disconnect()
+	local list = {}
+	for k, n in bySource do
+		table.insert(list, { k = k, n = n })
+	end
+	table.sort(list, function(a, b)
+		return a.n > b.n
+	end)
+	local top = {}
+	for i = 1, math.min(5, #list) do
+		table.insert(top, `{list[i].k} {list[i].n}`)
+	end
+	local info = string.format("%d in view in %.0fs after lift%s", total, os.clock() - liftAt, if #top > 0 then ": " .. table.concat(top, ", ") else "")
+	player:SetAttribute("PopInfo", info)
+	print("[Cartopia] Pop-in " .. info)
+end)
 spin:Disconnect()
 -- The owner (Kegan) sees where the time went, for half a minute in the corner.
 local OWNER = 122354997
