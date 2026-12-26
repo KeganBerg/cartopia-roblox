@@ -124,6 +124,26 @@ local CASES = {
 	rallyallgold = function(ctx)
 		Popup._allGold(ctx, { races = Rally }, function() end)
 	end,
+	speedcard = function(ctx)
+		local Speed = emu.require(client.DesertSpeed)
+		for i, c in { { 2314, 2314, true, 2 }, { 2071, 2071, true, 7 }, { 1988, 2314, false, 2 } } do
+			local line, color = Speed.line(c[1], c[2], c[3], c[4])
+			local f = Speed.card(ctx.gui, c[1], line, color)
+			f.Position = UDim2.new(0.5, 0, 0, 20 + (i - 1) * 120)
+		end
+	end,
+	speedboard = function(ctx)
+		local Speed = emu.require(client.DesertSpeed)
+		local f = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(Speed.BOARD_W, Speed.BOARD_H), BackgroundColor3 = Color3.fromHex("#0f1c2b"), Parent = ctx.gui })
+		Speed.drawBoard(f, { { name = "SandShark", score = 2587 }, { name = "kbergy", score = 2411 }, { name = "Mia_Racer_2014_the_Fast", score = 2390 }, { name = "Dune", score = 998 } }, 2411)
+	end,
+	speedscreen = function(ctx)
+		local Speed = emu.require(client.DesertSpeed)
+		local f = Ui.new("Frame", { Name = "Screen", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(Speed.SCREEN_W, Speed.SCREEN_H), BackgroundColor3 = Color3.fromHex("#14181d"), Parent = ctx.gui })
+		local a, b = Speed.drawScreen(f)
+		Ui.setText(a, "MIA_RACER_2014")
+		Ui.setText(b, "241.1 MPH")
+	end,
 	rallynotes = function(ctx)
 		local Notes = emu.require(client.PaceNotes)
 		for i, c in { { way = -1, grade = 1, word = "HAIRPIN LEFT" }, { way = 1, grade = 2, word = "SHARP RIGHT" }, { way = -1, grade = 3, word = "LEFT" }, { way = 1, grade = 4, word = "EASY RIGHT" }, { way = 0, grade = 0, word = "JUMP" } } do

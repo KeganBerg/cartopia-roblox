@@ -796,6 +796,23 @@ do
 		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
 	end)
 end
+-- The Speed Trap on the desert's salt flats (server/DesertSpeed): the week's best speeds, their board
+-- and the Salt Flat Legend title.
+do
+	local okS, errS = pcall((require(script.DesertSpeed) :: any).start, remotes, {
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, function(): string
+		return (require(Game.data) :: any).weekKey(os.time() * 1000)
+	end)
+	if not okS then
+		warn(`Speed Trap: {errS}`)
+	end
+end
 -- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
 -- arches, start box, checkpoints and best-times board.
 local trials = Trials.start(remotes, world, World.PITCH)

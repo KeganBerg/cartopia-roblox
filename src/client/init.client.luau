@@ -284,6 +284,8 @@ require(script.IslandRaces).start()
 step("IslandRaces")
 require(script.DesertRally).start()
 step("DesertRally")
+require(script.DesertSpeed).start()
+step("DesertSpeed")
 -- The jungle treehouse's zipline down to the beach on Mango Key (client/Zipline).
 require(script.Zipline).start()
 step("Zipline")
