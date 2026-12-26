@@ -188,6 +188,16 @@ function MenuTouch.start()
 		return
 	end
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- One set of strips only: a second set left over on the screen dims the notch edges twice,
+	-- darker than the menu's own dim (Kegan's phone, 2026-12-26: dark bands either side).
+	if edges then
+		return
+	end
+	for _, old in pg:GetChildren() do
+		if old.Name == "Edges" and old:IsA("ScreenGui") then
+			old:Destroy()
+		end
+	end
 	local e = Instance.new("ScreenGui")
 	e.Name = "Edges"
 	e.ResetOnSpawn = false
