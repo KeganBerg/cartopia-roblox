@@ -108,7 +108,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#868a90" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#989ba1" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -282,7 +282,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				end
 			end
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
-			local low = math.min(h, l, r, dn, up) - 12
+			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
+			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
+			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3]) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)

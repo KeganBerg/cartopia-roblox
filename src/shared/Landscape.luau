@@ -1840,12 +1840,13 @@ function Landscape.redRock(x: number, y: number, z: number, slope: number): stri
 end
 
 -- The same rock at height y down a sheer red cliff's face (server/Landscape asks per voxel): pale
--- bands of uneven thickness that dip, wander and pinch out along it, not ruled lines.
+-- bands of uneven thickness that dip and swell gently along it. (Thin or steeply dipping ones break
+-- into saw-toothed streaks on 4-stud voxels, Studio 2026-12-26.)
 function Landscape.redCliff(x: number, y: number, z: number): string
 	local along = x + z
-	local dip = 14 * math.sin(along / 260) + 22 * fbm(along / 80, y / 120, 448, 2)
-	local at = (y + dip) % 44
-	local thick = 13 * fbm(along / 60, (y + dip) // 44, 449, 2) + 1
+	local dip = 14 * math.sin(along / 260) + 24 * fbm(along / 260, 0, 448, 2)
+	local at = (y + dip) % 56
+	local thick = 8 + 12 * fbm(along / 150, (y + dip) // 56, 449, 2)
 	return if at < thick then "Limestone" else "Sandstone"
 end
 
@@ -1860,12 +1861,15 @@ function Landscape.cliffRock(x: number, y: number, z: number, season: string?): 
 	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
 		local lift = y - EDGE_Y
-		local cap = 120 + 50 * (fbm(x / 200, z / 200, 406, 2) - 0.5) - 60 * (fbm(along / 34, 0, 443, 2) - 0.35)
+		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
+		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
 		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
 		if lift > cap or lift < foot or fbm(along / 44, y / 7, 447, 2) > 0.74 then
 			return "Snow"
 		end
-		return "Rock"
+		-- (Broad patches of a second stone, nearly the same grey in winter: one texture alone repeats
+		-- like carpet.)
+		return if fbm(along / 46 - y / 90, y / 38, 452, 2) > 0.5 then "Slate" else "Rock"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -1898,7 +1902,12 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
 		local _, _, kind = Landscape.road(x, z)
-		return if kind == Landscape.SUNDOWN then "Limestone" else "Pavement"
+		if kind == Landscape.SUNDOWN then
+			return "Limestone"
+		end
+		-- (In winter snow lies right up to a country road's asphalt: Pavement draws as paving brick,
+		-- which showed in broken bits through the snow all along it, Studio 2026-12-26.)
+		return if season == "winter" and Landscape.cityDistance(x, z) > 20 then "Snow" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
@@ -1916,8 +1925,8 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 					-- stopped short at the pad's edge.)
 					local dx, dz = x - c.x, z - c.z
 					local u, v = dx * c.ax + dz * c.az, dx * c.ox + dz * c.oz
-					local half = Landscape.TRACK_HALF + 2 * (fbm(x / 14, z / 14, 450, 2) - 0.5)
-					return if v < -14 and math.abs(u) < half then "Ground" else "Snow"
+					local half = Landscape.TRACK_HALF + 1.5 + 3 * (fbm(x / 14, z / 14, 450, 2) - 0.5)
+					return if v < 3 and math.abs(u) < half then "Ground" else "Snow"
 				end
 				return "Ground"
 			end
@@ -2029,7 +2038,7 @@ end
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	local m = baseMaterial(x, z, s, slope, season)
 	local winter = season == "winter"
-	if winter and m == "Mud" and s.road > Landscape.SHOULDER + 2 and not (s.yard and s.yard < 3) then
+	if winter and m == "Mud" and not (s.yard and s.yard < 3) then
 		-- A ploughed field's furrows in winter lie under the snow: they ran as hard brown stripes
 		-- ruled across it (Kegan, 2026-12-26: seamless).
 		if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" then
@@ -2057,7 +2066,7 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	end
 	-- 1. A road's verge: worn earth past its pale shoulder, out to WORN (wider and narrower along it).
 	local past = s.road - Landscape.SHOULDER
-	if past >= 0 and past < Landscape.WORN and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
+	if past >= 0 and past < Landscape.WORN and not winter and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
 		local width = 4 + 6 * fbm(x / 70, z / 70, 432, 2)
 		if frayed(x, z, past / width, 433) then
 			local _, _, kind = Landscape.road(x, z)

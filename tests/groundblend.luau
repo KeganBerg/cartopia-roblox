@@ -145,7 +145,7 @@ return function(test)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
 	end)
 
-	test("groundblend: red cliffs are sandstone with pale bands that pinch out, not ruled across", function()
+	test("groundblend: red cliffs are sandstone with pale bands that run on along the face", function()
 		local pale, n, breaks = 0, 0, 0
 		for y = 20, 200, 4 do
 			local last = nil
@@ -157,7 +157,23 @@ return function(test)
 				last = m
 			end
 		end
-		assert(pale > n * 0.05 and pale < n * 0.35, `{pale} of {n} pale`)
-		assert(breaks > 40, `bands run straight across ({breaks} breaks)`)
+		assert(pale > n * 0.1 and pale < n * 0.4, `{pale} of {n} pale`)
+		-- (Short streaks and single voxels read as yellow dots: a change of stone is rare along a course.)
+		assert(breaks < n * 0.03, `{breaks} breaks in {n}: the bands are in bits`)
+	end)
+
+	test("groundblend: in winter snow lies up to a country road's asphalt, no brick verge", function()
+		local seen = 0
+		for x = 5400, 5600, 3 do
+			for z = 1700, 1900, 3 do
+				local s = Landscape.sample(x, z)
+				if s.road > Landscape.ROAD_HALF and s.road < Landscape.SHOULDER + Landscape.WORN and not (s.yard and s.yard < 12) then
+					seen += 1
+					local m = Landscape.material(x, z, s, 0, "winter")
+					assert(m == "Snow", `{m} beside the road at {x}, {z}`)
+				end
+			end
+		end
+		assert(seen > 100, `only {seen} samples`)
 	end)
 end
