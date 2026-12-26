@@ -9,15 +9,17 @@
 -- The smoke: Roblox has no real volume smoke, so it's built from three layers of particles, each
 -- with its own drawn picture (tools/auratex "smoke" and "smokehaze", lit from above with a shaded
 -- underside, so a heap of them reads as one rounded bank):
---   billows  per back wheel: dense puffs that roll out sideways and back, swell and slowly rise,
+--   billows  per back wheel: puffs that roll out sideways and back, swell and slowly rise,
 --            ageing from round and thick to open wisps (a 16-frame flipbook played once);
---   haze     per car: broad soft clouds that hang in the air for seconds after the car has gone,
+--   haze     per car: soft clouds that hang in the air for a few seconds after the car has gone,
 --            drifting with the wind, so a drift leaves a cloud behind it;
 --   spray    per back wheel: quick little wisps fizzing off the tyre itself.
--- The driver's own car (and the Night Owl right behind it) uses a "clear" version: puffs thrown
--- further out to the sides and see-through enough that the chase camera, which follows the car's
--- line through its own smoke, always sees the road. Phones and low graphics get fewer, shorter
--- lived puffs and no spray.
+-- The driver's own car, the Night Owl right behind it, and any other player's car within
+-- NEAR_CLEAR of this player's camera use a "clear" version: puffs thrown further out to the sides
+-- and see-through enough that a chase camera following through the smoke always sees the cars and
+-- the road (Kegan 2026-12-26: players driving behind a drifting car mustn't be blinded). Only cars
+-- watched from further off get the fuller smoke, and even that is kept moderate. Phones and low
+-- graphics get fewer, shorter lived puffs and no spray.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -39,6 +41,7 @@ local MARK_LIFE = 5 -- seconds a mark stays dark
 local MARK_FADE = 2.5 -- then fades away over this long
 local MAX_MARKS = 180
 local SQUEAL_EVERY = 1.1
+local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
 
 local folder: Folder? = nil
 type Mark = { part: Part, born: number }
@@ -127,20 +130,16 @@ local function emitter(parent: Part): ParticleEmitter
 end
 
 -- The dense rolling puffs off one back wheel.
-local function billowOn(parent: Part, clear: boolean, low: boolean): ParticleEmitter
+local function billowOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
 	picture(e, "smoke")
 	e.Size = if low
-		then seq({ { 0, 4, 0.8 }, { 0.25, 11, 2 }, { 1, 20, 4 } })
-		else seq({ { 0, 5, 1 }, { 0.25, 17, 2.5 }, { 1, 31, 5 } })
-	e.Transparency = if clear
-		then seq({ { 0, 1 }, { 0.08, 0.4 }, { 0.4, 0.58 }, { 0.8, 0.86 }, { 1, 1 } })
-		else seq({ { 0, 1 }, { 0.05, 0.04 }, { 0.45, 0.2 }, { 0.82, 0.66 }, { 1, 1 } })
-	e.Lifetime = if low then NumberRange.new(1.6, 2.2) else NumberRange.new(2.4, 3.4)
-	e.Speed = if clear then NumberRange.new(9, 15) else NumberRange.new(6, 11)
+		then seq({ { 0, 3.5, 0.7 }, { 0.25, 9, 1.8 }, { 1, 16, 3 } })
+		else seq({ { 0, 4, 0.8 }, { 0.25, 12, 2.2 }, { 1, 21, 4 } })
+	e.Lifetime = if low then NumberRange.new(1.3, 1.8) else NumberRange.new(1.8, 2.6)
 	e.SpreadAngle = Vector2.new(28, 28)
 	e.Drag = 1.6
-	-- A heavy bank that keeps swelling up as it hangs.
+	-- A bank that swells up as it hangs.
 	e.Acceleration = Vector3.new(0, 3, 0)
 	-- Slow turning only: the pictures are lit from above, so a puff mustn't roll onto its side.
 	e.Rotation = NumberRange.new(-15, 15)
@@ -149,17 +148,14 @@ local function billowOn(parent: Part, clear: boolean, low: boolean): ParticleEmi
 	return e
 end
 
--- The broad clouds left hanging behind the car.
-local function hazeOn(parent: Part, clear: boolean, low: boolean): ParticleEmitter
+-- The soft clouds left hanging behind the car.
+local function hazeOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
 	picture(e, "smokehaze")
 	e.Size = if low
-		then seq({ { 0, 10, 2 }, { 0.4, 24, 4 }, { 1, 34, 5 } })
-		else seq({ { 0, 12, 2.5 }, { 0.4, 30, 5 }, { 1, 40, 6 } })
-	e.Transparency = if clear
-		then seq({ { 0, 1 }, { 0.2, 0.8 }, { 0.6, 0.88 }, { 1, 1 } })
-		else seq({ { 0, 1 }, { 0.15, 0.3 }, { 0.6, 0.55 }, { 1, 1 } })
-	e.Lifetime = if low then NumberRange.new(3.5, 4.5) else NumberRange.new(5, 7)
+		then seq({ { 0, 8, 1.5 }, { 0.4, 17, 3 }, { 1, 24, 4 } })
+		else seq({ { 0, 9, 2 }, { 0.4, 20, 3.5 }, { 1, 28, 4.5 } })
+	e.Lifetime = if low then NumberRange.new(2.5, 3.5) else NumberRange.new(3, 4.5)
 	e.Speed = NumberRange.new(1, 3)
 	e.SpreadAngle = Vector2.new(70, 70)
 	e.Drag = 1
@@ -171,11 +167,10 @@ local function hazeOn(parent: Part, clear: boolean, low: boolean): ParticleEmitt
 end
 
 -- Quick wisps off the tyre itself.
-local function sprayOn(parent: Part, clear: boolean): ParticleEmitter
+local function sprayOn(parent: Part): ParticleEmitter
 	local e = emitter(parent)
 	e.Texture = FALLBACK
 	e.Size = seq({ { 0, 0.8, 0.3 }, { 1, 4, 1 } })
-	e.Transparency = if clear then seq({ { 0, 0.6 }, { 1, 1 } }) else seq({ { 0, 0.3 }, { 1, 1 } })
 	e.Lifetime = NumberRange.new(0.3, 0.55)
 	e.Speed = NumberRange.new(10, 17)
 	e.SpreadAngle = Vector2.new(22, 22)
@@ -184,6 +179,30 @@ local function sprayOn(parent: Part, clear: boolean): ParticleEmitter
 	e.RotSpeed = NumberRange.new(-90, 90)
 	e.ZOffset = 0.5
 	return e
+end
+
+-- How see-through a cloud is: clear for the driver's own car and for any car close to this
+-- player's camera (driving behind someone's drift must never blind you), full for cars watched
+-- from further off. Changing it changes the puffs already in the air too, so it eases over.
+local BILLOW_FULL = seq({ { 0, 1 }, { 0.05, 0.3 }, { 0.45, 0.5 }, { 0.82, 0.82 }, { 1, 1 } })
+local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.08, 0.55 }, { 0.4, 0.7 }, { 0.8, 0.9 }, { 1, 1 } })
+local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.62 }, { 0.6, 0.78 }, { 1, 1 } })
+local HAZE_CLEAR = seq({ { 0, 1 }, { 0.2, 0.86 }, { 0.6, 0.92 }, { 1, 1 } })
+local SPRAY_FULL = seq({ { 0, 0.4 }, { 1, 1 } })
+local SPRAY_CLEAR = seq({ { 0, 0.65 }, { 1, 1 } })
+
+local function style(c: Cloud, clear: boolean)
+	c.clear = clear
+	for i = 1, 2 do
+		local e = c.billow[i]
+		e.Transparency = if clear then BILLOW_CLEAR else BILLOW_FULL
+		e.Speed = if clear then NumberRange.new(9, 15) else NumberRange.new(5, 9)
+		local sp = c.spray[i]
+		if sp then
+			sp.Transparency = if clear then SPRAY_CLEAR else SPRAY_FULL
+		end
+	end
+	c.haze.Transparency = if clear then HAZE_CLEAR else HAZE_FULL
 end
 
 -- The smoke for one car, made the first time it drifts (and again if phone/low changes).
@@ -199,7 +218,10 @@ end
 local function cloudFor(key: string, clear: boolean): Cloud
 	local low = isLow()
 	local c = clouds[key]
-	if c and c.parts[1].Parent and c.clear == clear and c.low == low then
+	if c and c.parts[1].Parent and c.low == low then
+		if c.clear ~= clear then
+			style(c, clear)
+		end
 		return c
 	end
 	if c then
@@ -211,16 +233,17 @@ local function cloudFor(key: string, clear: boolean): Cloud
 	local parts, billow, spray = {}, {}, {}
 	for i = 1, 2 do
 		local p = holder(Vector3.new(1.6, 0.8, 1.6))
-		billow[i] = billowOn(p, clear, low)
-		spray[i] = if low then nil else sprayOn(p, clear)
+		billow[i] = billowOn(p, low)
+		spray[i] = if low then nil else sprayOn(p)
 		p.Parent = f
 		parts[i] = p
 	end
 	local hp = holder(Vector3.new(7, 1.5, 3))
-	local haze = hazeOn(hp, clear, low)
+	local haze = hazeOn(hp, low)
 	hp.Parent = f
 	parts[3] = hp
 	local made: Cloud = { parts = parts, billow = billow, spray = spray, haze = haze, clear = clear, low = low }
+	style(made, clear)
 	clouds[key] = made
 	return made
 end
@@ -302,7 +325,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 				else cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.5, 0.75, 0.5))
 			local from = at + Vector3.new(0, 0.9, 0)
 			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = if low then 10 + 16 * strength else 20 + 40 * strength
+			e.Rate = if low then 8 + 12 * strength else 14 + 26 * strength
 			if sp then
 				sp.Rate = 12 + 28 * strength
 			end
@@ -328,7 +351,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 	if grounded > 0 then
 		local at = mid / grounded + Vector3.new(0, 1.6, 0)
 		c.parts[3].CFrame = CFrame.lookAt(at, at + cf:VectorToWorldSpace(Vector3.new(0, 0.6, 1)))
-		c.haze.Rate = if low then 2 + 3 * strength else 5 + 8 * strength
+		c.haze.Rate = if low then 1.5 + 2 * strength else 3 + 4 * strength
 	else
 		c.haze.Rate = 0
 	end
@@ -394,7 +417,9 @@ function DriftFx.other(key: string, root: BasePart, slip: number)
 		return
 	end
 	filter()
-	trail(key, root.CFrame, strengthOf(slip), false)
+	local cam = workspace.CurrentCamera
+	local near = cam ~= nil and (cam.CFrame.Position - root.Position).Magnitude < NEAR_CLEAR
+	trail(key, root.CFrame, strengthOf(slip), near)
 end
 
 -- A car placed by hand this frame: cf as an avatar root would sit (nose -Z), slip as for other().
