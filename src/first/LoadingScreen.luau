@@ -22,6 +22,7 @@ local INK = Color3.fromHex("#14213d")
 local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
+local WORDMARK_INK = 0.978 -- how much of the picture's width its letters fill (measured)
 -- The cars' sheets are drawn at 400 pixels a car length unit; this many of those pixels per
 -- screen pixel on a 720-tall screen.
 local CAR_SCALE = 0.64
@@ -305,7 +306,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 
 	-- The next Hub event, as one thin strip under the wordmark: its icon, its name and a live
 	-- countdown (Kegan, 2026-12-26: "a small thin long pill under the Cartopia logo").
-	p.event = new("Frame", { Name = "Event", BackgroundColor3 = Color3.fromHex("#0a1a40"), BackgroundTransparency = 0.3, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = root })
+	p.event = new("Frame", { Name = "Event", BackgroundColor3 = Color3.fromHex("#0a1a40"), BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = root })
 	round(p.event)
 	gradient(p.event, { { 0, "#16306e" }, { 1, "#0a1a40" } })
 	p.eventStroke = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.event })
@@ -853,10 +854,11 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	-- The event strip: right under the wordmark, as wide as it and on the centre line; the icon and
 	-- name start at its left end, the countdown ends at its right end, all on its middle line.
 	local sh = 34 * u
+	local sw = wmw * WORDMARK_INK -- as wide as the logo's letters, outline included
 	self.cardU = u
 	self.eventY = m + wmh + 6 * u
-	p.event.Position = UDim2.fromOffset(cx - wmw / 2, self.eventY)
-	p.event.Size = UDim2.fromOffset(wmw, sh)
+	p.event.Position = UDim2.fromOffset(cx - sw / 2, self.eventY)
+	p.event.Size = UDim2.fromOffset(sw, sh)
 	local pad = sh * 0.45
 	local es = 18 * u
 	local timeW = 96 * u
@@ -864,11 +866,13 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	p.eventIcon.Position = UDim2.fromOffset(pad, 0)
 	p.eventIcon.Size = UDim2.fromOffset(es * 1.2, sh)
 	local nx = pad + es * 1.2 + 6 * u
+	-- (Luckiest Guy's capitals sit high in their box: down a fifth of the size puts them on the middle.)
+	local drop = 0.2 * es
 	p.eventName.TextSize = es
-	p.eventName.Position = UDim2.fromOffset(nx, 0)
-	p.eventName.Size = UDim2.fromOffset(wmw - nx - pad - timeW - 8 * u, sh)
+	p.eventName.Position = UDim2.fromOffset(nx, drop)
+	p.eventName.Size = UDim2.fromOffset(sw - nx - pad - timeW - 8 * u, sh)
 	p.eventTime.TextSize = es
-	p.eventTime.Position = UDim2.fromOffset(wmw - pad - timeW, 0)
+	p.eventTime.Position = UDim2.fromOffset(sw - pad - timeW, drop)
 	p.eventTime.Size = UDim2.fromOffset(timeW, sh)
 
 	-- Friends playing: left end of the top row, their middle on the row's line; hidden on a tall
@@ -884,7 +888,7 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 		hd.Size = UDim2.fromOffset(head, head)
 		hd.Position = UDim2.fromOffset((i - 1) * head * 0.7, 0)
 	end
-	p.friendsText.Position = UDim2.fromOffset(headsW + 10 * u, 0)
+	p.friendsText.Position = UDim2.fromOffset(headsW + 10 * u, 0.2 * 19 * u) -- (Luckiest Guy sits high)
 	p.friendsText.Size = UDim2.fromOffset(textW, head)
 	p.friendsText.TextSize = 19 * u
 	p.friends.Visible = n > 0 and not tall and left + fw < cx - wmw / 2 - 12 * u
@@ -1140,7 +1144,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	self:_event()
 	local dy = 10 * self.u * (1 - rise)
 	p.event.Position = UDim2.fromOffset(p.event.Position.X.Offset, self.eventY + dy)
-	p.event.BackgroundTransparency = 1 - 0.7 * rise
+	p.event.BackgroundTransparency = 1 - 0.85 * rise
 	p.eventStroke.Transparency = 1 - 0.3 * rise
 	for _, d in p.event:GetDescendants() do
 		if d:IsA("TextLabel") then

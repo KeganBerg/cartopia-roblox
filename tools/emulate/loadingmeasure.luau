@@ -70,7 +70,7 @@ for _, size in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 10
 	check("wordmark top margin", wy - wh / 2, 26 * screen.u)
 	local ex, ey, ew, eh = box(p.event)
 	check("event strip centre x", ex + ew / 2, cx)
-	check("event strip as wide as the wordmark", ew, ww)
+	check("event strip as wide as the logo letters", ew, ww * 0.978)
 	check("event strip under the wordmark", ey - (wy + wh / 2), 6 * screen.u)
 	local nx = p.eventName.Position.X.Offset
 	check("strip name and time on one line", p.eventName.Position.Y.Offset + p.eventName.Size.Y.Offset / 2, p.eventTime.Position.Y.Offset + p.eventTime.Size.Y.Offset / 2)
