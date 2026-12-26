@@ -117,6 +117,7 @@
   "l-m-trade GROUP OFF-CENTRE BottomBar/SOCIAL/Frame/Face",
   "l-m-upgrade-pizza GROUP OFF-CENTRE Face/Body/List/Preview",
   "l-m-upgrade-pizza UNEVEN GAPS Face/Body/List/Themes [TextButton,TextButton,TextButton,TextButton,TextButton]",
+  "p-m-upgrade-pizza UNEVEN GAPS Face/Body/List/Themes [TextButton,TextButton,TextButton,TextButton,TextButton]",
   "l-m-welcome GROUP OFF-CENTRE BottomBar/SOCIAL/Frame/Face",
   "p-m-advent GROUP HIGH Doors/Day1/Door/Face",
   "p-m-advent GROUP HIGH Doors/Day10/Door/Face",

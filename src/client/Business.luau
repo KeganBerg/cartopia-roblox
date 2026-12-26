@@ -907,7 +907,7 @@ local function drawOrder(kind: any, order: { string }?)
 			Ui.text({ Name = `Clue{k}`, Text = clue, TextSize = 26, Stroke = 2.5, StrokeColor = Ui.LINE, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0.5, x0 + (k - 1) * (CW + gap), 0, 4), Size = UDim2.fromOffset(CW, 36), Parent = box })
 		end
 		local d = Business.mine().drive
-		local line = if not d then "Walk to the car they want and press E"
+		local line = if not d then (if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Walk to the car they want and tap it" else "Walk to the car they want and press E")
 			elseif d.done then "Selling…"
 			elseif d.leg == 1 then "🏁 Drive to the flag down the street!"
 			else "Bring it back to the TEST DRIVE bay!"
