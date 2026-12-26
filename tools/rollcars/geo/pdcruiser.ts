@@ -44,12 +44,12 @@ export function pdcruiserGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     glassRing(0.19, 0.335, 0.37, 0.302, 0.52, true),
     glassRing(0.26, 0.33, 0.37, 0.31, 0.44, true),
     glassRing(0.3, 0.325, 0.37, 0.312, 0.415, true),
-  ], 5)
+  ].reverse(), 5)
   k.add('glass', glass.geometry({ capFront: true, capBack: true }))
   canopy(k, h, glass, { roof: [0.08, -0.22], pillar: [0.3, 0.1], belt: [0.29, -0.4] })
   const roofY = glass.near(-0.07).pts[4][1] + 0.009
   for (const sd of SIDES) h.bar(k, 'black', [sd * 0.32, 0.42, -0.08], [sd * 0.29, 0.6, -0.08], 0.012)
-  cabin(k, h, { seatY: 0.26, seatZ: -0.08, dashZ: 0.2, dashY: 0.37, x: 0.14 })
+  cabin(k, h, { seatY: 0.4, seatZ: -0.1, dashZ: 0.18, dashY: 0.42, x: 0.14, back: 0.11 })
 
   // A slim light bar: red, red, white, blue, blue.
   lightBar(k, roofY, -0.07, 0.5, ['tail', 'tail', 'lamp', 'display', 'display'], 0.07)
