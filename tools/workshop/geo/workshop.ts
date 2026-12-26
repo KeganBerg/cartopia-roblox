@@ -348,6 +348,23 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       if (open) seam(-xc, zc, xc, zc)
     }
   }
+  // Racing stripes along the hood, the roof and the deck (drawn only when a player paints them on).
+  {
+    const [sx, sw] = st.hoodVents ? [0.034, 0.048] : [0.07, 0.066]
+    const lampIn = st.lamps === 'blade' || st.lamps === 'pods' ? 0.119 : st.round + 0.018
+    // (Behind the super's engine louvres, which cover the front of its deck.)
+    const zc = key === 'super' ? Math.max(tz + 0.16, cr - 0.26) - 0.008 : (open ? cr : clamp(cr, tz + 0.05, cf - 0.25)) - 0.036, zd = tz + 0.05
+    for (const sd of SIDES) {
+      const x0 = sd * sx - sw / 2, x1 = sd * sx + sw / 2
+      patch('stripe', x0, x1, fz - lampIn, cf + 0.041, 0.006, 4, 14)
+      if (!bed && zc - zd > 0.06) patch('stripe', x0, x1, zc, zd, 0.0065, 4, 6)
+      if (pane) k.add('stripe', sheet(Array.from({ length: 9 }, (_, j) => {
+        const z = roofF - 0.006 + ((roofR - roofF + 0.012) * j) / 8
+        const y = pane!.near(z).pts[4][1] + 0.0125
+        return [[x1, y, z], [x0, y, z]] as V3[]
+      })))
+    }
+  }
   // Seats, dash and wheel inside.
 // (The dash stands back from a raked windscreen to where there's room under the glass for the
   // gauges on it, with a black shelf from there out to the cowl.)
