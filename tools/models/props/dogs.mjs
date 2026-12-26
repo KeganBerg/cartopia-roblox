@@ -79,7 +79,7 @@ export function locks(f, n, c, r, keep, flow, len, q) {
     const d = f(x, y, z)
     if (d > q * 2.5 || d < -q * 2.5) return d
     let m = d
-    for (const [g, mid, far] of list) if (len3(x - mid[0], y - mid[1], z - mid[2]) < far) m = smin(m, g(x, y, z), 0.025)
+    for (const [g, mid, far] of list) if (len3(x - mid[0], y - mid[1], z - mid[2]) < far) m = smin(m, g(x, y, z), 0.03)
     return m
   }
 }
@@ -327,7 +327,7 @@ function dog(b) {
   const body = curls(union(0.15 * g, ribs, loin, hips, keel, withers, root, ...ruffs, ...muscle))
   // (The coat, curled if it's a curly one.)
   // (Long fur hangs in locks down the chest and the backs of the thighs.)
-  const shaggy = (f) => locks(locks(f, 190, [0, by, z1], [0.34 * g, 0.42 * g, 0.42 * g], (p) => Math.min((p[2] - z1) / g / 0.2 - 0.3, (p[1] - by) / g / 0.2 + 2.6), (p) => [p[0] * 0.5, -1, -0.12], 0.17 * g, 0.052 * g),
+  const shaggy = (f) => locks(locks(f, 190, [0, by, z1], [0.34 * g, 0.42 * g, 0.42 * g], (p) => Math.min((p[2] - z1) / g / 0.2 - 0.3, (p[1] - by) / g / 0.2 + 2.6, (by - p[1]) / g / 0.25 + 0.9), (p) => [p[0] * 0.5, -1, -0.12], 0.17 * g, 0.052 * g),
     170, [0, by, z2], [0.32 * g, 0.4 * g, 0.4 * g], (p) => Math.min((z2 - p[2]) / g / 0.2 - 0.1, (by - p[1]) / g / 0.2 + 0.9), (p) => [p[0] * 0.3, -1, -0.25], 0.16 * g, 0.05 * g)
   const coat = b.long ? shaggy(body) : b.curls ? tufts(body, 260, [0, by, -0.02], [0.3 * g, 0.36 * g, b.len / 2 + 0.3 * g], 0.075) : body
   const R = b.regions ?? {}

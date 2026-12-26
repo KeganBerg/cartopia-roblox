@@ -144,7 +144,7 @@ local AnimalShapes: { [string]: { joints: { [string]: any }, meshes: { { any } }
 	hen = {
 		joints = { neck = { 0, 1.6, -0.5 }, tail = { 0, 1.3, 0.5 }, fore = { -0.24, 0.62, -0.05 }, hind = { -0.24, 0.62, -0.05 }, foreTop = 0, hindTop = 0, foreShin = 0.62, hindShin = 0.62 },
 		meshes = {
-			{ "body", "coat", "body", 0.0065, 1.226, -0.0982, 1.182, 1.524, 1.6459, false },
+			{ "body", "coat", "body", 0.0004, 1.226, -0.0951, 1.1832, 1.524, 1.6396, false },
 			{ "body", "mark", "body", 0.0001, 1.4482, 0.2646, 1.2585, 1.0764, 1.7161, false },
 			{ "head", "coat", "neck", 0.0007, 1.7525, -0.5742, 0.6754, 1.2161, 0.8252, false },
 			{ "head", "red", "neck", 0, 2.1398, -0.6816, 0.4352, 0.8462, 0.5695, false },
@@ -157,7 +157,7 @@ local AnimalShapes: { [string]: { joints: { [string]: any }, meshes: { { any } }
 	rooster = {
 		joints = { neck = { 0, 1.6, -0.5 }, tail = { 0, 1.3, 0.5 }, fore = { -0.24, 0.62, -0.05 }, hind = { -0.24, 0.62, -0.05 }, foreTop = 0, hindTop = 0, foreShin = 0.62, hindShin = 0.62 },
 		meshes = {
-			{ "body", "coat", "body", 0.0001, 1.2249, -0.0934, 1.1848, 1.5262, 1.6448, false },
+			{ "body", "coat", "body", 0.0049, 1.2249, -0.0967, 1.1836, 1.5262, 1.6509, false },
 			{ "body", "mark", "body", 0.0001, 1.2624, 0.0795, 1.2585, 0.7061, 1.346, false },
 			{ "body", "tail", "body", 0.0124, 1.8912, 1.1729, 0.8351, 1.2964, 1.5001, false },
 			{ "head", "hackle", "neck", 0, 1.7128, -0.5328, 0.8576, 1.3224, 0.919, false },
@@ -257,8 +257,8 @@ local AnimalShapes: { [string]: { joints: { [string]: any }, meshes: { { any } }
 	eagle = {
 		joints = {  },
 		meshes = {
-			{ "body", "head", "body", -0.0042, 2.5369, -0.549, 1.176, 0.9918, 1.551, false },
-			{ "body", "coat", "body", 0.007, 1.2765, -0.0783, 1.3976, 1.783, 2.397, false },
+			{ "body", "head", "body", -0.0022, 2.5368, -0.5521, 1.1638, 0.992, 1.5448, false },
+			{ "body", "coat", "body", -0.007, 1.2765, -0.0837, 1.4278, 1.783, 2.4077, false },
 			{ "body", "mark", "body", 0.0008, 1.2675, 0.326, 1.4998, 1.7382, 2.0728, false },
 			{ "body", "beak", "body", 0.0008, 2.5268, -1.2827, 0.2979, 0.3819, 0.5379, false },
 			{ "body", "eye", "body", 0.0002, 2.7052, -1.083, 0.859, 0.1592, 0.1594, false },
@@ -371,8 +371,8 @@ local AnimalShapes: { [string]: { joints: { [string]: any }, meshes: { { any } }
 	rat = {
 		joints = { neck = { 0, 0.48, -0.92 } },
 		meshes = {
-			{ "body", "light", "body", 0.0008, 0.1206, 0.0867, 0.7725, 0.1842, 1.4581, false },
-			{ "body", "coat", "body", 0.0028, 0.5197, -0.0417, 0.9159, 0.6394, 1.8933, false },
+			{ "body", "light", "body", 0.0002, 0.1206, 0.0769, 0.7779, 0.1842, 1.4805, false },
+			{ "body", "coat", "body", 0.0027, 0.5172, -0.0415, 0.9137, 0.6344, 1.8926, false },
 			{ "head", "pink", "neck", -0.0057, 0.6274, -1.1509, 0.6367, 0.531, 0.7443, false },
 			{ "head", "coat", "neck", -0.002, 0.4792, -1.0114, 0.5483, 0.5084, 0.9146, false },
 			{ "head", "whisker", "neck", -0.0025, 0.366, -1.2953, 0.7212, 0.1949, 0.1936, false },
