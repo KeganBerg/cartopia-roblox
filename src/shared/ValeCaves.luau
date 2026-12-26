@@ -626,7 +626,7 @@ local function vault(): Out
 		end
 	end
 	box(out, "VaultCap", "Cylinder", 0, 36, 0, 5, 56, 56, ICE_DEEP[3], "Glacier", { lod = "both", rz = HALF_PI })
-	for _, a in { 0.75, 2.2, 3.1, 5.4 } do
+	for _, a in { 0.75, 2.2, 3.1, 4.2 } do
 		crystals(out, math.cos(a) * 30, 0, math.sin(a) * 30, 1.9, math.floor(a * 10), true)
 	end
 	-- The tunnel's mouth: two leaning pillars and a lintel (its curtain of ice is client/Vale's).

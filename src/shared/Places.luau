@@ -887,7 +887,7 @@ Places.RUMOURS = {
 	-- (Grimsworth Manor on its hill in the west, shared/Mansion: Old Mortimer at the gates starts it.)
 	{ id = "manor", icon = "🕯️", text = "Country folk say a candle burns at midnight in the old manor on the western hills" },
 	-- (Hollowmere Lodge's Comet Vault, shared/Vale: Old Bertil at the front desk starts it.)
-	{ id = "cometvault", icon = "☄️", text = "Skiers say the old clock in Hollowmere Lodge is missing five pins, and one wing is still chained shut" },
+	{ id = "cometvault", icon = "☄️", text = "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut" },
 }
 
 -- ---- Secrets you've found (Warp menu) -----------------------------------------------------------

@@ -142,7 +142,7 @@ for _, sp in SnowTown.spots(season) do
 	faceCheck(list, `Alpenglow Village {sp.kind}`)
 end
 -- The resort's other places, its lifts and what stands along its ski runs.
-for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces" } do
+for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces", "ValeCaves", "ValeProps" } do
 	for _, sp in (require :: any)(`../../src/shared/{from}`).spots() do
 		local list = sp.make()
 		walk(list, `Snowcrest {sp.kind}`, 0)

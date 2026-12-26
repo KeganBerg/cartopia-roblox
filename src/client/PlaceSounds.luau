@@ -49,6 +49,9 @@ local rng = Random.new()
 local PRESETS = {
 	sewer = { bed = "sewer", music = "sewerMusic", calls = { "drip", "rat" } },
 	iceCave = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
+	-- Under Snowcrest Peaks, the Comet Vault's rooms (client/Vale): Steamvale's cave, and the ice.
+	valeSteam = { bed = "sewer", music = "iceCaveMusic", calls = { "drip" } },
+	valeIce = { bed = "iceCave", music = "iceCaveMusic", calls = { "ice", "drip" } },
 	-- The Catacombs' four levels, under the sewers (client/Catacombs; the Inferno's lava bed is its
 	-- own loop there).
 	catacombs = { bed = "catacombs", music = "sewerMusic", calls = { "drip" } },

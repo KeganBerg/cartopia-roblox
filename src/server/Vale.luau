@@ -6,7 +6,7 @@
 -- minute's drive out of the glacier in a borrowed Silver Comet.
 --
 --   Vale  RemoteEvent  client -> server: ("take", pin id) | ("place", pin id) | ("press", key id) |
---                      ("lever", "")
+--                      ("lever", "") | ("leave", "")
 --                      server -> client: (action, id, result) for the sound and the words; and
 --                      ("flags", "", "<so far>") on the way down, ("escape", "", "go" | "won" |
 --                      "late" | "left")
@@ -48,7 +48,7 @@ function Server.new(opts: Opts)
 		sets = {} :: { [number]: { string } }, -- pins in the clock so far
 		notes = {} :: { [number]: number }, -- notes of the song so far
 		flags = {} :: { [number]: { mask: number, at: number, x: number?, z: number? } },
-		runs = {} :: { [number]: { ends: number, step: number } },
+		runs = {} :: { [number]: { ends: number, step: number, quit: boolean? } },
 	}, Server)
 end
 
@@ -122,6 +122,13 @@ function Server.act(self: any, userId: number, action: string, id: string, x: nu
 			sq:mark(userId, Vale.SONG_KEY, 1)
 		end
 		return if result == "no" then nil else result
+	elseif action == "leave" then
+		-- (LEAVE RACE, mid-drive: Server.drive ends it.)
+		local run = self.runs[userId]
+		if run then
+			run.quit = true
+		end
+		return nil
 	elseif action == "lever" then
 		if not s.song or self.runs[userId] then
 			return nil
@@ -207,7 +214,7 @@ function Server.drive(self: any, userId: number, x: number, y: number, z: number
 	end
 	local over: string? = nil
 	local where = Caves.where(x, y, z)
-	if not atWheel or (where ~= "vault" and where ~= "tunnel") then
+	if run.quit or not atWheel or (where ~= "vault" and where ~= "tunnel") then
 		over = "left"
 	else
 		if where == "tunnel" then
