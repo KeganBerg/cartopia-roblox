@@ -196,7 +196,8 @@ function DesertLife.start()
 	pcall(function()
 		local PlaceSounds = require(script.Parent:WaitForChild("PlaceSounds")) :: any
 		PlaceSounds.place("desert", function(_p: Vector3): number
-			return if player:GetAttribute("InDesert") == true then 1 else 0
+			-- (Not down in the mine or Sandglass City, under it.)
+			return if player:GetAttribute("InDesert") == true and not player:GetAttribute("ExploringSandglass") then 1 else 0
 		end)
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)

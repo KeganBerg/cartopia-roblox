@@ -265,6 +265,8 @@ function City.readStates(text: string): { number }?
 	end
 	return if #out == #City.MIRRORS then out else nil
 end
+-- One way they all stand once it's done (drawn when you come back).
+City.SOLVED = "4124412343414214"
 City.COURT_SWITCH = at(0, 0.4, 366) -- by the inner gate
 
 -- ---- The Ring Gallery: rules -------------------------------------------------------------------------------

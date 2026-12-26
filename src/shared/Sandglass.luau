@@ -74,7 +74,7 @@ Sand.SHARD = {
 	safe = { name = "Bank Shard", icon = "🏦", where = "Gulch City", colour = "#ffb347", clue = "Locked in Gulch City's bank. The sun, the moon and the star know the way in: look on the old town's walls." },
 	mine = { name = "Mine Shard", icon = "⛏️", where = "Lucky Strike Mine", colour = "#ffd84a", clue = "Down the Lucky Strike Mine. Ride the ore cart, then set the flooded shaft's water right on the red mark." },
 	mesa = { name = "Mesa Shard", icon = "🦅", where = "Eagle Mesa", colour = "#ff8a5c", clue = "Up on Eagle Mesa. Ledges climb its cliff on foot. Loose rock drops from under you, so don't stand still." },
-	salt = { name = "Mirage Shard", icon = "💧", where = "Bonewhite Salt Flats", colour = "#7fe3ff", clue = "It floats over the salt flats at midday. Go slow and it melts away: drive through it as fast as your car goes." },
+	salt = { name = "Mirage Shard", icon = "💧", where = "Bonewhite Salt Flats", map = "Salt Flats", colour = "#7fe3ff", clue = "It floats over the salt flats at midday. Go slow and it melts away: drive through it as fast as your car goes." },
 	slot = { name = "Night Shard", icon = "🌙", where = "Rattlesnake Canyon", colour = "#b79bff", clue = "In Rattlesnake Canyon after dark. Six marks glow on the walls: touch them in the order of the canyon's song." },
 } :: { [string]: any }
 
@@ -431,6 +431,7 @@ end
 do
 	local D = Places.DIAL
 	Sand.DIAL = stand(D.u, D.v, Desert.PAD_Y)
+	Sand.BEAM_FROM = Places.dialTip()
 	Sand.GATE_UV = { u = -440, v = 12140 }
 	local g = stand(Sand.GATE_UV.u, Sand.GATE_UV.v)
 	-- (It faces the dial: you come to it along the beam.)

@@ -736,6 +736,14 @@ local function gulchMiddle(): number
 	end
 	return bi
 end
+-- The gold ball on the tip of the sun dial's blade, in the world (its beam starts there).
+function Places.dialTip(): { x: number, y: number, z: number }
+	local D = Places.DIAL
+	local road = Landscape.DESERT_ROADS.hoodoo
+	local eu, ev = Desert.frame(road[#road][1], road[#road][2])
+	local s = spotAt("dial", D.u, D.v, eu - D.u, ev - D.v, nil, dialPieces)
+	return { x = s.x - math.sin(s.yaw) * 9, y = s.y + 22.8, z = s.z - math.cos(s.yaw) * 9 }
+end
 function Places.house(k: number): { x: number, y: number, z: number, yaw: number }
 	local road = Landscape.DESERT_ROADS.gulch
 	local h = Places.GULCH_HOUSES[k]

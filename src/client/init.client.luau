@@ -391,6 +391,7 @@ local LATE = {
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
 	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
+	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()

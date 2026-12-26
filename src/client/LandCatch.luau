@@ -28,6 +28,8 @@ local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local IceCave = require(Shared:WaitForChild("IceCave")) :: any
 local Cove = require(Shared:WaitForChild("Cove")) :: any
 local Temple = require(Shared:WaitForChild("IslandTemple")) :: any
+local Sandglass = require(Shared:WaitForChild("Sandglass")) :: any
+local SandglassCity = require(Shared:WaitForChild("SandglassCity")) :: any
 local Catacombs = require(Shared:WaitForChild("Catacombs")) :: any
 local Depths = require(Shared:WaitForChild("Depths")) :: any
 local Museum = require(Shared:WaitForChild("Museum")) :: any
@@ -155,6 +157,11 @@ function LandCatch.start()
 		end
 		-- (Nor the shipwreck cove's grotto, deep under its ridge: client/Cove catches its falls.)
 		if Cove.inGrotto(p.X, p.Y, p.Z) then
+			return
+		end
+		-- (Nor Sandglass City under the Dune Sea and the mine's deep level: client/SandglassCity and
+		-- client/Sandglass catch their falls.)
+		if SandglassCity.inside(p.X, p.Y, p.Z) or Sandglass.inDeep(p.X, p.Y, p.Z) then
 			return
 		end
 		-- (Nor the Temple of the Sun's cave, shaft and vault, inside Mango Key's hill and Mount Ember:
