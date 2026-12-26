@@ -237,7 +237,8 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 		put("Riser", "Block", ga, 1.3, -0.2, gw, 2.6, 0.8, "#9a9ca1", "Cobblestone", { lod = "near", solid = true })
 		put("Sill", "Block", ga, 2.75, -0.5, gw + 0.6, 0.3, 1.3, trim, "Wood", { lod = "near" })
 		put("SillSnow", "Block", ga, 3.01, -0.75, gw + 0.4, 0.22, 0.7, SNOW, "Snow", { lod = "fine" })
-		put("ShopGlass", "Block", ga, 7.55, -0.1, gw, 9.3, 0.3, "#a9d7e6", "Glass", { lod = "both", t = 0.55, solid = true })
+		-- (Not Glass: Roblox draws no sign words behind Glass, so the boards inside looked blank.)
+		put("ShopGlass", "Block", ga, 7.55, -0.1, gw, 9.3, 0.3, "#a9d7e6", "SmoothPlastic", { lod = "both", t = 0.72, solid = true })
 		local bars = math.max(2, math.floor(gw / 4.5))
 		for k = 1, bars - 1 do
 			put("GlazingBar", "Block", sx * (g0 + gw * k / bars), 7.6, -0.28, 0.3, 9.4, 0.35, timber, "Wood", { lod = "near" })
@@ -249,7 +250,7 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 		Town.wallLantern(out, sx * 5.2, 8.6, -0.8)
 	end
 	put("DoorHead", "Block", 0, 12.55, -0.35, 7.6, 0.7, 0.9, timber, "Wood", { lod = "near" })
-	put("Fanlight", "Block", 0, 11.2, -0.1, 6.2, 2, 0.3, "#a9d7e6", "Glass", { lod = "near", t = 0.5 })
+	put("Fanlight", "Block", 0, 11.2, -0.1, 6.2, 2, 0.3, "#a9d7e6", "SmoothPlastic", { lod = "near", t = 0.7 })
 	-- The band over the windows: plaster, the shop's name on a carved board, its trade under it.
 	put("Band", "Block", 0, (12.9 + H1) / 2, -0.4, W + 2, H1 - 12.9, 0.9, wall, "Plaster", { lod = "both", solid = true })
 	local sw = signWidth(shop)
@@ -448,12 +449,12 @@ Town.innExtras = innExtras
 
 -- client/Interiors' units: every shop, the inn's lobby, Peak Fuel's mini mart.
 function Town.units(): { { [string]: any } }
-	local out = {}
+	local out: { { [string]: any } } = {}
 	for i, shop in Town.SHOPS do
 		local x, z, yaw = shopFrame(shop)
 		-- (No name board hung inside the glass: the chalets' carved sign outside says it, and inside the
 		-- board crowded the band over the windows, Studio 2026-12-26.)
-		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, kind = shop.kind, seed = 96000 + i * 41, name = shop.name })
+		table.insert(out, { x = x, y = FLOOR, z = z, yaw = yaw, w = shop.w - 2, lit = true, kind = shop.kind, seed = 96000 + i * 41, name = shop.name })
 	end
 	local F = Town.FUEL
 	local fx, fz = at(F.martA, F.martB)

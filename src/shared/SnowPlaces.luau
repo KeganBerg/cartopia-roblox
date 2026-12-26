@@ -105,7 +105,7 @@ function Places.units(): { { [string]: any } }
 	for _, key in { "lobby", "dining", "library", "bathhouse", "warmhut", "rescue" } do
 		local b = Places.BUILDINGS[key]
 		i += 1
-		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, kind = b.shop.kind, seed = 96500 + i * 43, name = b.shop.name })
+		table.insert(out, { x = b.at.x, y = b.at.y, z = b.at.z, yaw = b.at.yaw, w = b.shop.w - 2, lit = true, kind = b.shop.kind, seed = 96500 + i * 43, name = b.shop.name })
 	end
 	return out
 end
@@ -573,6 +573,32 @@ Places.POOLS = {
 	{ x = 50, z = 2, r = 13, y = 2.3 },
 	{ x = 72, z = -28, r = 9, y = 2.3 },
 }
+-- Steamvale's boardwalks { x0, z0, x1, z1 }, lamps and towel racks { x, z }: the pools' outer boulders
+-- keep off them.
+local WALKS = { { -52, -30, -80, -36 }, { -46, -17.4, -46, -23 }, { 39, -20, 50, -15 }, { 39, -27, 58, -44 }, { 56, -44, 75, -44 } }
+local STEAM_LAMPS = { { -34, -74 }, { 34, -74 }, { -21, -10 }, { 28, -10 }, { -64, -40 }, { 61, -49 } }
+local TOWELS = { { -31, -14 }, { 34, -14.5 } }
+local function inTheWay(x: number, z: number, r: number): boolean
+	for _, w in WALKS do
+		local dx, dz = w[3] - w[1], w[4] - w[2]
+		local t = math.clamp(((x - w[1]) * dx + (z - w[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+		if math.sqrt((x - w[1] - dx * t) ^ 2 + (z - w[2] - dz * t) ^ 2) < r + 3 then
+			return true
+		end
+	end
+	for _, l in STEAM_LAMPS do
+		if math.sqrt((x - l[1]) ^ 2 + (z - l[2]) ^ 2) < r + 1.4 then
+			return true
+		end
+	end
+	for _, t in TOWELS do
+		if math.sqrt((x - t[1]) ^ 2 + (z - t[2]) ^ 2) < r + 3.2 then
+			return true
+		end
+	end
+	return false
+end
+
 local function pool(q: { [string]: number }, seed: number): { Piece }
 	local out: Out = {}
 	local R = q.r
@@ -592,6 +618,9 @@ local function pool(q: { [string]: number }, seed: number): { Piece }
 			-- (An outer boulder behind, snow on its top: the steam keeps the inner ones bare.)
 			local s2 = 3 + 2.4 * hash(seed + 5, k)
 			local r2 = R + s + s2 * 0.4
+			if inTheWay(q.x + math.sin(t) * r2, q.z + math.cos(t) * r2, s2 * 0.7) then
+				continue
+			end
 			box(out, "PoolBoulder", "Ball", math.sin(t) * r2, 0.5, math.cos(t) * r2, s2 * 1.4, s2, s2 * 1.2, "#6f6a66", "Slate", { lod = "near", ry = t * 2 })
 			box(out, "BoulderSnow", "Ball", math.sin(t) * r2, 0.5 + s2 * 0.24, math.cos(t) * r2, s2 * 1.2, s2 * 0.62, s2 * 1.02, SNOW, "Snow", { lod = "near", ry = t * 2 })
 		end
@@ -639,15 +668,14 @@ local function steamCourt(): { Piece }
 			box(out, "WalkBoard", "Block", x0 + (x1 - x0) * t, -0.09 - lay, z0 + (z1 - z0) * t, 5.4, 0.35, l / n - 0.12, if k % 3 == 0 then "#8a6242" elseif k % 3 == 1 then "#7d5839" else "#94694a", "WoodPlanks", { lod = "near", ry = ry, solid = true })
 		end
 	end
-	walk(-52, -30, -80, -36)
-	walk(-46, -17.4, -46, -23)
-	walk(39, -20, 50, -15)
-	walk(39, -22, 72, -41)
-	for _, q in { { -34, -74 }, { 34, -74 }, { -21, -10 }, { 28, -10 }, { -64, -40 }, { 60, -40 } } do
+	for _, w in WALKS do
+		walk(w[1], w[2], w[3], w[4])
+	end
+	for _, q in STEAM_LAMPS do
 		Town.plazaLamp(out, q[1], -0.05, q[2])
 	end
 	-- Towel racks by the pools: folded white and coral towels over rails.
-	for i, q in { { -31, -14 }, { 34, -14.5 } } do
+	for i, q in TOWELS do
 		for _, e in { -2.4, 2.4 } do
 			post(out, "TowelPost", q[1] + e, 0, q[2], 4.4, 0.4, BEAM, "Wood", { lod = "near" })
 		end
@@ -870,9 +898,10 @@ local function depot(): { Piece }
 		local x1, z1 = Snow.toWorld(PADS.depot.u, v0 - 56)
 		span(out, "DepotDrive", "Block", { 0, -0.45, -18.6 }, { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
 	end
-	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true })
+	-- (The walls cast shadows: the low sun shone straight through them onto the workshop floor.)
+	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
 	for _, e in { -1, 1 } do
-		box(out, "DepotSide", "Block", e * W / 2, H / 2, D / 2, 0.8, H, D, WALL, "WoodPlanks", { lod = "both", solid = true })
+		box(out, "DepotSide", "Block", e * W / 2, H / 2, D / 2, 0.8, H, D, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
 		box(out, "DepotPlinth", "Block", e * (W / 2 + 0.2), 1.2, D / 2, 1, 2.4, D + 0.6, STONE, "Cobblestone", { lod = "near" })
 		for k = 0, 1 do
 			local z = 10 + k * 14
@@ -910,8 +939,11 @@ local function depot(): { Piece }
 			local ih = 0.8 + 1.7 * hash(k, e + 60)
 			box(out, "Icicle", "Wedge", -W / 2 + 1 + k * (W - 2) / 23, H - ih / 2 - 0.05, D / 2 + e * (half - 0.3), 0.35, ih, 0.35, ICICLE, "Ice", { lod = "fine", rx = math.pi, t = 0.2 })
 		end
-		for k = 0, 3 do
-			box(out, "DepotGable", "Block", e * W / 2, H + (k + 0.5) * rise / 4, D / 2, 0.8, rise / 4, D * (1 - (k + 0.5) / 4.2), WALL, "WoodPlanks", { lod = "both" })
+		-- The gable, up to the underside of the roof: a band, then a wedge each side of the ridge.
+		local eave = rise * (1 - D / 2 / half)
+		box(out, "DepotGable", "Block", e * W / 2, H + eave / 2, D / 2, 0.8, eave, D, WALL, "WoodPlanks", { lod = "both", shadow = true })
+		for _, f in { -1, 1 } do
+			box(out, "DepotGable", "Wedge", e * W / 2, H + (eave + rise) / 2, D / 2 + f * D / 4, 0.8, rise - eave, D / 2, WALL, "WoodPlanks", { lod = "both", shadow = true, ry = if f > 0 then math.pi else nil })
 		end
 	end
 	box(out, "RidgeSnow", "Cylinder", 0, H + rise + 0.9, D / 2, W + 3, 1.5, 1.5, SNOW, "Snow", { lod = "near" })
@@ -965,6 +997,8 @@ end
 -- and half its roof gone, the great iron wheel rusting in it, a cabin hanging crooked off the edge.
 local RUST, RUST_DARK, GREY_WOOD = "#8a4b2a", "#5f331d", "#7d7468"
 Places.PYLONS = { { Snow.OLD_LINE.u, 10935, 46 }, { Snow.OLD_LINE.u, 10800, 52 }, { Snow.OLD_LINE.u, Snow.OLD_LINE.v0, 48 } }
+-- (The bullwheel in the station's frame, out to the cable round its rim.)
+Places.WHEEL = { x = 4, y = 8.6, z = 12, r = 8 }
 local function oldStation(): { Piece }
 	local out: Out = {}
 	local W, D, H = 40, 26, 18
@@ -978,8 +1012,14 @@ local function oldStation(): { Piece }
 		local z = -1 + k * D / 6.2
 		local hl = H * ({ 0.22, 0.3, 0.55, 0.75, 0.95, 1 })[k + 1]
 		local hr = H * ({ 0.9, 1, 1, 1, 1, 1 })[k + 1]
-		box(out, "OldSide", "Block", -W / 2, hl / 2, z + 0.8, 0.7, hl, D / 6.2 - 0.1, if k % 2 == 0 then GREY_WOOD else "#6e665b", "WoodPlanks", { lod = "both", solid = true })
-		box(out, "OldSide", "Block", W / 2, hr / 2, z + 0.8, 0.7, hr, D / 6.2 - 0.1, if k % 2 == 0 then GREY_WOOD else "#6e665b", "WoodPlanks", { lod = "both", solid = true })
+		-- (The last board runs on to the back wall.)
+		local deep, zc = D / 6.2 - 0.1, z + 0.8
+		if k == 5 then
+			local z0 = zc - deep / 2
+			deep, zc = D - 2 - z0, (D - 2 + z0) / 2
+		end
+		box(out, "OldSide", "Block", -W / 2, hl / 2, zc, 0.7, hl, deep, if k % 2 == 0 then GREY_WOOD else "#6e665b", "WoodPlanks", { lod = "both", solid = true })
+		box(out, "OldSide", "Block", W / 2, hr / 2, zc, 0.7, hr, deep, if k % 2 == 0 then GREY_WOOD else "#6e665b", "WoodPlanks", { lod = "both", solid = true })
 	end
 	for _, e in { -1, 1 } do
 		box(out, "OldPost", "Block", e * (W / 2 - 0.4), if e < 0 then 5 else H / 2, -2.6, 1.6, if e < 0 then 10 else H, 1.6, "#5c5349", "Wood", { lod = "both", solid = true, rz = if e < 0 then 0.09 else nil })
@@ -1002,7 +1042,7 @@ local function oldStation(): { Piece }
 	box(out, "OldSign", "Block", 3, H - 2.6, -3.6, 25, 3.4, 0.4, "#4a2620", "Wood", { lod = "near", rz = 0.09, text = "HALVARD CABLE LINE 1931", tc = "#e6d3ac", font = "LuckiestGuy" })
 	span(out, "OldSignChain", "Block", { 14.5, H + 1.6, -3.2 }, { 14.5, H + 0.2, -3.5 }, 0.2, 0.2, RUST, "Metal", { lod = "near" })
 	-- The bullwheel: rim, spokes and hub, rusted, tilted on its shaft, its motor house.
-	local bx, bz, by = 4, 12, 8.4
+	local bx, bz, by = Places.WHEEL.x, Places.WHEEL.z, Places.WHEEL.y - 0.2
 	post(out, "WheelShaft", bx, 0, bz, by, 1.8, RUST_DARK, "CorrodedMetal", { lod = "both", solid = true })
 	post(out, "WheelHub", bx, by - 0.6, bz, 1.6, 3.4, RUST, "CorrodedMetal", { lod = "near" })
 	local R, n = 7.4, 18
@@ -1033,7 +1073,8 @@ local function oldStation(): { Piece }
 		post(out, "EdgePost", e, 0, -5.4, 4, 0.5, "#c9a227", "Wood", { lod = "near", solid = true })
 	end
 	span(out, "EdgeBar", "Block", { -13, 3.4, -5.4 }, { 13, 3.4, -5.4 }, 0.6, 0.35, "#c9a227", "Wood", { lod = "near" })
-	box(out, "EdgeSign", "Block", 0, 3.4, -5.75, 12, 1.9, 0.2, "#c62828", "Wood", { lod = "near", text = "LINE DOWN KEEP BACK", tc = "#ffffff", font = "LuckiestGuy" })
+	-- (To one side, clear of the cable running down past it.)
+	box(out, "EdgeSign", "Block", 4.5, 3.4, -5.75, 12, 1.9, 0.2, "#c62828", "Wood", { lod = "near", text = "LINE DOWN KEEP BACK", tc = "#ffffff", font = "LuckiestGuy" })
 	return out
 end
 
@@ -1279,7 +1320,18 @@ function Places.spots(): { Spot }
 	-- (In the station's frame, x across and z back up the hill: the cables' run down to pylon 1.)
 	add(OLD, "oldcable", function()
 		local pieces: Out = {}
-		local last = { -7.2, 8.6, 6 }
+		-- (Round the back of the great wheel, shared by both runs.)
+		local W0 = Places.WHEEL
+		local prevArc: { number }? = nil
+		for k = 0, 12 do
+			local t = -HALF_PI + k / 12 * math.pi
+			local q = { W0.x + math.sin(t) * W0.r, W0.y, W0.z + math.cos(t) * W0.r }
+			if prevArc then
+				rod(pieces, "WheelCable", prevArc, q, 0.36, "#4a4038", "Metal", { lod = "near" })
+			end
+			prevArc = q
+		end
+		local last = { W0.x - W0.r, W0.y, W0.z }
 		local list: { { number } } = {}
 		for _, h in heads do
 			table.insert(list, { -7.2, h[3] - OLD.y, h[2] - PADS.oldline.v })
@@ -1294,15 +1346,15 @@ function Places.spots(): { Spot }
 				local t = k / n
 				local sag = -9 * 4 * t * (1 - t) * (if i == 1 then 0.35 else 1)
 				local q = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + sag, a[3] + (b[3] - a[3]) * t }
-				span(pieces, "OldCable", "Block", prev, q, 0.4, 0.4, "#4a4038", "Metal", { lod = "both" })
+				rod(pieces, "OldCable", prev, q, 0.36, "#4a4038", "Metal", { lod = "both" })
 				prev = q
 			end
 			last = b
 		end
 		-- The far one, snapped: a tail hanging from the station's wheel over the edge.
-		local tail = { { 11.4, 8.6, 10 }, { 13.6, 7.4, 1 }, { 15.4, 4.4, -4 }, { 16.4, 0.2, -10 }, { 17.4, -2.5, -18 }, { 15.6, -8, -30 } }
+		local tail = { { W0.x + W0.r, W0.y, W0.z }, { 13.6, 7.4, 1 }, { 15.4, 4.4, -4 }, { 16.4, 0.2, -10 }, { 17.4, -2.5, -18 }, { 15.6, -8, -30 } }
 		for k = 1, #tail - 1 do
-			span(pieces, "SnappedCable", "Block", tail[k], tail[k + 1], 0.4, 0.4, "#4a4038", "Metal", { lod = "near" })
+			rod(pieces, "SnappedCable", tail[k], tail[k + 1], 0.36, "#4a4038", "Metal", { lod = "near" })
 		end
 		return pieces
 	end)
@@ -1310,9 +1362,11 @@ function Places.spots(): { Spot }
 		-- The cabin, stopped for good a third of the way to the first pylon.
 		local h = heads[1]
 		local t = 0.42
-		local z0, z1 = 6, h[2] - PADS.oldline.v
-		local y0, y1 = 8.6, h[3] - OLD.y
-		local f = inside(OLD, -7.2, z0 + (z1 - z0) * t, 0, y0 + (y1 - y0) * t - 9 * 4 * t * (1 - t) * 0.35)
+		local W0 = Places.WHEEL
+		local x0 = W0.x - W0.r
+		local z0, z1 = W0.z, h[2] - PADS.oldline.v
+		local y0, y1 = W0.y, h[3] - OLD.y
+		local f = inside(OLD, x0 + (-7.2 - x0) * t, z0 + (z1 - z0) * t, 0, y0 + (y1 - y0) * t - 9 * 4 * t * (1 - t) * 0.35)
 		Places.CABIN = f
 		add(f, "oldcabin", function()
 			local pieces: Out = {}

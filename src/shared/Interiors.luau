@@ -4860,8 +4860,10 @@ FIT.rescuehut = function(kit)
 			kit:box("Pillow", a, y + 0.9, b + 2.4, 2.2, 0.45, 1.2, "#ffffff", "Fabric")
 		end
 		for q = 0, 5 do
-			kit:box("BunkRung", a + 1.95, 1.2 + q * 1.1, b - 2.6, 0.14, 0.18, 1.4, PINE_WOOD, "Wood")
+			kit:box("BunkRung", a + 1.94, 1.2 + q * 1.1, b - 2.6, 0.14, 0.18, 1.9, PINE_WOOD, "Wood")
 		end
+		-- (The ladder's other rail: its rungs run from this to the bunk's post.)
+		kit:box("BunkRail", a + 1.8, 0.08, b - 1.8, 0.2, 8, 0.3, DARK_BEAM, "Wood")
 	end
 end
 
