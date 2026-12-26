@@ -1,5 +1,5 @@
 --!nocheck
--- Pictures of the GPS round Meridian (client/CityGps, shared/CityRoute, client/Popups/CityMap):
+-- Pictures of the GPS round Velora (client/CityGps, shared/CityRoute, client/Popups/CityMap):
 --
 --   lune run tools/emulate/citygps.luau build/place.rbxl
 --

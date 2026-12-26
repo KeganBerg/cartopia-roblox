@@ -1,9 +1,9 @@
 --!strict
--- The story's cards (shared/Story "Meridian Nights"):
+-- The story's cards (shared/Story "Velora Nights"):
 --   * the STORY card in the top-centre stack ("StoryCard", client/RacewayHud.layout): the face of
 --     whoever has the next mission, "STORY", the mission's name and GO. Once a session for each
 --     mission not yet begun, after the tutorial, away from its giver, never over a menu or a race.
---     GO warps to Meridian City (once it's been found) and draws the GPS line to the giver
+--     GO warps to Velora City (once it's been found) and draws the GPS line to the giver
 --     (client/Story.guide). No HUD button of its own (Kegan: fewer HUD buttons).
 --   * a chapter's prize card (Popups/Jackpot) as its last mission's lines end: exactly what it
 --     gave (Chapter 1: your car in Cruz Orange, the coins and gems).
@@ -58,7 +58,7 @@ local function closeCard()
 	end
 end
 
--- Whether Meridian City's been found (server/Prefs: FoundPlaces), so Warp can take you there.
+-- Whether Velora City's been found (server/Prefs: FoundPlaces), so Warp can take you there.
 local function meridianFound(): boolean
 	local raw = player:GetAttribute("FoundPlaces")
 	if type(raw) ~= "string" then
@@ -87,9 +87,9 @@ local function go(ctx: any, q: any?)
 	local inCity = root ~= nil and Jobs.cityAt(root.Position.X, root.Position.Z) == "meridian"
 	if not inCity and meridianFound() then
 		local Warp = require(script.Parent.Warp) :: any
-		Warp.go("place:meridian", "Meridian City")
+		Warp.go("place:meridian", "Velora City")
 	elseif not inCity and ctx and ctx.toast then
-		ctx.toast("⭐ Drive the highway to Meridian City, then follow the violet line")
+		ctx.toast("⭐ Drive the highway to Velora City, then follow the violet line")
 	end
 	pcall(function()
 		(require(script.Parent.Parent.Story) :: any).guide()
@@ -269,7 +269,7 @@ function Story.prizeOf(n: number, level: number): (any?, { any })
 					Ui.gradient("#3a2163", "#170d2b"),
 					Ui.stroke(4, Color3.fromHex("#ffd23f")),
 				})
-				-- (As big as fits inside the plate: play-test 3 saw "HERO OF MERIDIAN" spill past it.)
+				-- (As big as fits inside the plate: play-test 3 saw "HERO OF VELORA" spill past it.)
 				local text = string.upper(title)
 				local size = math.floor(chh * 0.42)
 				while size > 16 and Ui.textWidth(text, size) > cw - 48 do

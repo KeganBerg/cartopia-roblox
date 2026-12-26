@@ -3,7 +3,7 @@ import type { ExoticFit, ExoticHelpers } from '../exoticCars'
 import { cabin } from '../rollCars/kit'
 import { SIDES, band, bumper, endBand, endWindow, grille, lamp, plate, rbox, box, seam, shell, sideWindow, truckMirror } from './svckit'
 
-// Meridian Transit city bus: a long low-floor bus. Blue below, white above, a yellow line between;
+// Velora Transit city bus: a long low-floor bus. Blue below, white above, a yellow line between;
 // a deep windscreen under a lit destination sign, mirrors on long arms, glass doors at the front
 // and in the middle on the kerb side, a row of tinted windows with black posts, an air pod on the
 // roof, and at the back an engine grille, a small window and tall tail lamps.

@@ -1,5 +1,5 @@
 --!strict
--- Meridian City's map (Kegan, 2026-12-14: "Add mini map when entering meridian city limits and m
+-- Velora City's map (Kegan, 2026-12-14: "Add mini map when entering meridian city limits and m
 -- to access the full view", "press m again to close").
 --
 --   The minimap   in the HUD's top-right corner, under the coins row, while you're inside the
@@ -175,7 +175,7 @@ local function drawCity(parent: Instance, S: number, full: boolean): Frame
 			Parent = canvas,
 		}, { Ui.round() })
 	end
-	-- The marks: subway stations, the Raceway's flag, Meridian Arena's ball, and (full map) the names.
+	-- The marks: subway stations, the Raceway's flag, Velora Arena's ball, and (full map) the names.
 	local disc = if full then 30 else 22
 	for _, m in M.marks() do
 		local x, y = m.x * S, m.y * S
@@ -327,7 +327,7 @@ function CityMapUi.start(ctx: any)
 		if full and full.Parent then
 			return
 		end
-		local overlay, _sheet, body, extras = Ui.panel(root, "🗺️ Meridian City", { width = 1240, height = 780, keepWidth = true, onClose = closeFull })
+		local overlay, _sheet, body, extras = Ui.panel(root, "🗺️ Velora City", { width = 1240, height = 780, keepWidth = true, onClose = closeFull })
 		overlay.Name = "CityMapFull"
 		full = overlay
 		pcall(Sfx.menuOpen)

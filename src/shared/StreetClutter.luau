@@ -2,7 +2,7 @@
 -- The everyday things on a city sidewalk, between the lamps, trees and benches (shared/Metro's
 -- furniture slots, Downtown Highvale's):
 --
---   bikeshare  a "MERIDIAN BIKES" dock: a kiosk with a lit screen and four teal hire bikes in
+--   bikeshare  a "VELORA BIKES" dock: a kiosk with a lit screen and four teal hire bikes in
 --              their docks (baskets, saddles, chain guards)
 --   scooters   two or three lime-green hire e-scooters stood on their kickstands
 --   utility    a green street cabinet on a concrete pad: vents, a lock, a stuck-on poster
@@ -90,7 +90,7 @@ local function bikeshare(put: Put, y: number, winter: boolean)
 	put({ n = "DockKiosk", s = "Block", y = y + 2.6, w = 1.2, h = 5.2, d = 0.7, c = teal, m = "SmoothPlastic", solid = true, lod = "near" }, 5.3, 0)
 	put({ n = "DockScreen", s = "Block", y = y + 3.6, w = 0.85, h = 0.85, d = 0.06, ry = math.pi, c = "#7fe3ff", m = "Neon", lamp = "#7fe3ff" }, 5.3, -0.36)
 	put({ n = "DockReader", s = "Block", y = y + 2.75, w = 0.45, h = 0.35, d = 0.12, ry = math.pi, c = DARK, m = "SmoothPlastic" }, 5.3, -0.4)
-	put({ n = "DockSign", s = "Block", y = y + 4.75, w = 1.15, h = 0.75, d = 0.74, c = teal, m = "SmoothPlastic", text = "MERIDIAN\nBIKES", both = true, tc = "#ffffff", ts = "#0b4d49", pad = 0.06 }, 5.3, 0)
+	put({ n = "DockSign", s = "Block", y = y + 4.75, w = 1.15, h = 0.75, d = 0.74, c = teal, m = "SmoothPlastic", text = "VELORA\nBIKES", both = true, tc = "#ffffff", ts = "#0b4d49", pad = 0.06 }, 5.3, 0)
 	if winter then
 		put({ n = "DockSnow", s = "Block", y = y + 5.25, w = 1.25, h = 0.1, d = 0.8, c = "#eef2f5", m = "Snow" }, 5.3, 0)
 	end
@@ -163,7 +163,7 @@ local function mapboard(put: Put, y: number, winter: boolean)
 	local frame = "#163a63"
 	put({ n = "MapFoot", s = "Block", y = y + 0.15, w = 2.4, h = 0.3, d = 0.9, c = "#5f6970", m = "Concrete" }, 0, 0)
 	put({ n = "MapFrame", s = "Block", y = y + 3.2, w = 2.2, h = 5.8, d = 0.5, c = frame, m = "SmoothPlastic", solid = true, lod = "near" }, 0, 0)
-	put({ n = "MapHead", s = "Block", y = y + 5.5, w = 2.0, h = 0.8, d = 0.52, c = frame, m = "SmoothPlastic", text = "MERIDIAN", both = true, tc = "#ffffff", ts = "none", font = "Oswald", pad = 0.12 }, 0, 0)
+	put({ n = "MapHead", s = "Block", y = y + 5.5, w = 2.0, h = 0.8, d = 0.52, c = frame, m = "SmoothPlastic", text = "VELORA", both = true, tc = "#ffffff", ts = "none", font = "Oswald", pad = 0.12 }, 0, 0)
 	-- The map: parks green, the river blue, streets pale, the YOU ARE HERE dot, on both faces.
 	for _, s in { -1, 1 } do
 		local t = s * 0.27

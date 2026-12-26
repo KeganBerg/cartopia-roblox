@@ -269,7 +269,7 @@ function HubEvents.holes(): { { number } }
 end
 
 -- ---------- The Grand Prix ----------
--- Held at the Cartopia Raceway (shared/Raceway), downtown in Meridian City: three laps
+-- Held at the Cartopia Raceway (shared/Raceway), downtown in Velora City: three laps
 -- from a standing start on its grid, under its start lights. Tapping the event's pill (or GO on
 -- the banner) while it's on puts your car on a free grid slot; the Hub's RACEWAY gate (where the
 -- START arch stood, on its -z road) and the Race menu take you there any time.
@@ -316,7 +316,7 @@ HubEvents.RACE2 = {
 -- The two tracks a player picks between (client/GpPick), in the order shown: the route, whether
 -- (x, z) is on its grid, how far (x, z) is from it, and the words on its card and banner.
 HubEvents.VENUES = {
-	{ key = "raceway", name = "Cartopia Raceway", where = "Downtown Meridian", route = HubEvents.RACE, onGrid = Raceway.onGrid, gridDistance = Raceway.gridDistance, about = "3 laps of the Cartopia Raceway. The winner gets the Grand Prix Winner title!" },
+	{ key = "raceway", name = "Cartopia Raceway", where = "Downtown Velora", route = HubEvents.RACE, onGrid = Raceway.onGrid, gridDistance = Raceway.gridDistance, about = "3 laps of the Cartopia Raceway. The winner gets the Grand Prix Winner title!" },
 	{ key = "hub", name = "Hub Circuit", where = "Next to the Hub", route = HubEvents.RACE2, onGrid = HubCircuit.onGrid, gridDistance = HubCircuit.gridDistance, about = "3 laps of the Hub Circuit. The winner gets the Grand Prix Winner title!" },
 }
 function HubEvents.venue(key: string?): any

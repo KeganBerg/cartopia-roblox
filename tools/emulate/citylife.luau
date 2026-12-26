@@ -1,5 +1,5 @@
 --!nocheck
--- Runs Meridian City's and Highvale's life (client/WorldLife's traffic on the city streets, the
+-- Runs Velora City's and Highvale's life (client/WorldLife's traffic on the city streets, the
 -- highway and Highvale; client/CityLife's people and traffic lights) for a while round a camera on
 -- a city street, and checks it: cars in the city, never two in one lane on top of each other, none
 -- running a red light, never into anyone crossing; people only on the road on a zebra while the

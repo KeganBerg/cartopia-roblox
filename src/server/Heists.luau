@@ -1108,7 +1108,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?, chase: 
 		return { x = p.X, y = p.Y, z = p.Z, driving = player:GetAttribute("Driving") == true }
 	end
 	local lastView: { [number]: string } = {}
-	-- The Meridian Reserve heist on every screen (client/ReserveHeist: the guards on their routes,
+	-- The Velora Reserve heist on every screen (client/ReserveHeist: the guards on their routes,
 	-- the cameras' sweep, the roll-up and vault doors, the sirens): the world's "ReserveHeist".
 	local lastSite: string? = nil
 	local lastEx: string? = nil

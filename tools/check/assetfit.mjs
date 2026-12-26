@@ -23,7 +23,7 @@ import { place, Ry, I } from './cityfit.mjs'
 
 const ROOT = join(import.meta.dirname, '../..')
 const AREAS = ['world', 'town', 'raceway', 'icecave', 'deepfreeze', 'funland', 'cove', 'skyframe', 'rooftop', 'sewer', 'catacombs', 'city', 'rooms', 'bunker', 'museum', 'phantom', 'country', 'guspipes', 'depths', 'island', 'desert', 'reserve', 'exchange', 'stormcenter', 'manor', 'snow']
-// Meridian, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
+// Velora, Highvale and the furnished rooms come from tools/check/citydump.luau's pieces (placed
 // as client/Farmland places them); tools/check/cityfit.mjs already holds them to "nothing
 // floating", so only flickering faces are counted for them here (cityfit's overlap rule covers the rest).
 const FROM_CITY = new Set(['city', 'rooms'])
@@ -42,7 +42,7 @@ function cityParts(which) {
     })
   }
   if (which === 'city') {
-    for (const [src, list, yawed] of [['Meridian', cityJson.metro, true], ['Highvale', cityJson.downtown, false]]) {
+    for (const [src, list, yawed] of [['Velora', cityJson.metro, true], ['Highvale', cityJson.downtown, false]]) {
       list.forEach((sp, si) => {
         const frame = { p: [sp.x, sp.y - 0.6, sp.z], R: yawed ? Ry(sp.yaw) : I }
         for (const p of sp.pieces) if (!p.who) add(place(frame, p), p, `${src}.${si}.${p.n}`, sp.y - 0.6)

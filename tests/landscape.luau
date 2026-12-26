@@ -29,7 +29,7 @@ return function(test)
 			-- At the edge, down where the far land carries on.
 			local ex, ez = dx / m * (Landscape.REACH - 1), dz / m * (Landscape.REACH - 1)
 			local e = Landscape.sample(ex, ez)
-			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.
+			-- (Except where Velora's outskirts lie past the edge: the rim's cliffs run on into theirs.
 			-- So too by the +x/+z corner, into the Sundown Badlands' high ground, shared/Desert.)
 			-- (And by the +x/-z corner, into Snowcrest Peaks' mountains, shared/Snowcrest.)
 			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END and Landscape.whitepineAlong(ex, ez) > Landscape.DESERT_END then

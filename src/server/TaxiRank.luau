@@ -1,7 +1,7 @@
 --!strict
 -- The taxi ranks (shared/Jobs.ranks): where a shift starts (the START SHIFT prompt at the rank's
 -- sign post by the kerb) and the weekly TOP CABBIE board, standing against the shop's front
--- beside the rank's bench. Meridian's rank is Sal's from the Rush Hour Fares quest (its sign,
+-- beside the rank's bench. Velora's rank is Sal's from the Rush Hour Fares quest (its sign,
 -- bench and luggage are the quest's props, shared/QuestProps "taxiRank"); Highvale's gets the same
 -- sign, bench and luggage here, built to the same measure, so both ranks look alike.
 --
@@ -9,7 +9,7 @@
 --   TaxiRank.drawBoard(face, rows) the week's rows on the board
 --   TaxiRank.roofSign(car, root, gold) the TAXI light on a driver's roof while on shift
 --
--- And the couriers' depots (shared/Courier.depots, jobs build 2): Meridian Parcel Co. on the post
+-- And the couriers' depots (shared/Courier.depots, jobs build 2): Velora Parcel Co. on the post
 -- office's forecourt, Highvale Parcel Co. on its square, each with a red PARCEL sign post (the
 -- START SHIFT prompt), a postbox, a roll cage of parcels and a stack by the door, and the weekly
 -- TOP COURIER board.

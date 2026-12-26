@@ -259,6 +259,12 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			table.insert(rows, { "👥 Residents", tostring(data.houseResidents(lvl) * k), tostring(data.houseResidents(nextL) * k) })
 			table.insert(rows, { "⭐ Upgrade XP", "", `+{data.xpGain(s.level, data.buildingUpgradeXp(lvl) * k)}` })
 		end
+		-- Only what the next level changes ("Job time 30s ➜ 30s" read as if it had).
+		for i = #rows, 1, -1 do
+			if rows[i][2] == rows[i][3] then
+				table.remove(rows, i)
+			end
+		end
 		local name = landmark or (data.levelName(d, lvl) .. (if k > 1 then ` ×{k}` else ""))
 		local heading = if canUp then `{name}  Lvl {lvl}` else name
 		Ui.setText(title, heading)
@@ -321,8 +327,10 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			-- Each stat: now ➜ next level, the new value in green.
 			local RH = 46
 			local th = #rows * RH + 8
-			add(th)
-			local tbl = Ui.new("Frame", { Name = "Stats", LayoutOrder = order, Size = UDim2.new(1, 0, 0, th), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+			if #rows > 0 then
+				add(th)
+			end
+			local tbl = Ui.new("Frame", { Visible = #rows > 0, Name = "Stats", LayoutOrder = order, Size = UDim2.new(1, 0, 0, th), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 				Ui.corner(14),
 				Ui.stroke(2, Ui.EDGE),
 			})

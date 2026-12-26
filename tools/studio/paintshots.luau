@@ -77,7 +77,7 @@ local function worldRoad()
 	return nil
 end
 
--- A lit Meridian street (lamps) for the night views.
+-- A lit Velora street (lamps) for the night views.
 local function cityStreet()
 	local x, z = Metro.toWorld(380, 10600)
 	local x2, z2 = Metro.toWorld(380, 11400)

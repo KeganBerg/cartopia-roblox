@@ -470,7 +470,7 @@ local function shotsOut(): { Shot }
 		{ t0 = 0, t1 = 6.5, cam = function(_t: number, ship: CFrame)
 			return nearEye, ship.Position + Vector3.new(0, 9, 0)
 		end },
-		-- High over the promenade: out to sea, toward Meridian.
+		-- High over the promenade: out to sea, toward Velora.
 		{ t0 = 6.5, t1 = math.huge, cam = function(t: number, ship: CFrame)
 			local k = (t - 6.5) / 7.5
 			return highEye + Vector3.new(0, k * 10, 0), ship.Position + Vector3.new(0, 6, 0)
@@ -625,7 +625,7 @@ function IslandClient.sailHome()
 	riding = true
 	local cam = workspace.CurrentCamera
 	local keptCam = { cam.CameraType, cam.CameraSubject, cam.FieldOfView }
-	local s = screen("⛴️ SAILING TO MERIDIAN")
+	local s = screen("⛴️ SAILING TO VELORA")
 	fade(s, 0)
 	hideGuis(s.gui)
 	local here = root.CFrame
@@ -719,7 +719,7 @@ function IslandClient.start()
 			for _, p in window("MeridianFerry", v3(Ferry.meridianTicket()), Vector3.new(a.x, a.y + 3, a.z), "Sail to Mango Key", IslandClient.sailOut) do
 				table.insert(prompts, p)
 			end
-			for _, p in window("PortSolFerry", v3(Ferry.portTicket()), v3(Ferry.portGangway()), "Sail to Meridian", IslandClient.sailHome) do
+			for _, p in window("PortSolFerry", v3(Ferry.portTicket()), v3(Ferry.portGangway()), "Sail to Velora", IslandClient.sailHome) do
 				table.insert(prompts, p)
 			end
 		end

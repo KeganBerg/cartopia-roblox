@@ -50,11 +50,11 @@ return function(test)
 			end
 		end
 		for _, q in Quests.LIST do
-			-- (The sewer's spots are under Meridian and Frostfall Cavern's in the mountain pass:
+			-- (The sewer's spots are under Velora and Frostfall Cavern's in the mountain pass:
 			-- tests/sewer.luau and tests/icecave.luau check those.)
 			-- (The Catacombs': tests/catacombs.luau.)
-			-- (The Rooftop Run's and the Sky Climb's: up Meridian's towers and over them, tests/skyrun. The Skyframe's: tests/skyframe and tests/skyframerun. Hollow Pines Funland's: tests/themepark. Shipwreck Cove's: tests/cove. The Midnight Museum's, in Meridian: tests/museum. The Phantom's, on the highway and in Highvale: tests/phantom. Bunker 9's, under Gull Island and on the masts' hills: tests/bunker. The Keeper's Pipes', off the sewer maze: tests/guspipes. The Midnight Run's, along the Old Road and in its tunnel: tests/midnightrun. The Temple of the Sun's, on Mango Key: tests/temple. The Comet Vault's, at and under Snowcrest Peaks: tests/valeserver.)
-			-- (Meridian City's everyday quests: tests/cityquests. The cliff camps': tests/campquests.
+			-- (The Rooftop Run's and the Sky Climb's: up Velora's towers and over them, tests/skyrun. The Skyframe's: tests/skyframe and tests/skyframerun. Hollow Pines Funland's: tests/themepark. Shipwreck Cove's: tests/cove. The Midnight Museum's, in Velora: tests/museum. The Phantom's, on the highway and in Highvale: tests/phantom. Bunker 9's, under Gull Island and on the masts' hills: tests/bunker. The Keeper's Pipes', off the sewer maze: tests/guspipes. The Midnight Run's, along the Old Road and in its tunnel: tests/midnightrun. The Temple of the Sun's, on Mango Key: tests/temple. The Comet Vault's, at and under Snowcrest Peaks: tests/valeserver.)
+			-- (Velora City's everyday quests: tests/cityquests. The cliff camps': tests/campquests.
 			-- Mango Key's: tests/island. The Sundown Badlands': tests/desertquests. Snowcrest Peaks': tests/snowquests.)
 			if (q.giver and (q.giver.camp or q.giver.island or q.giver.desert or q.giver.snow)) or q.id == "sewer" or q.id == "icecave" or q.id == "funland" or q.id == "cove" or string.sub(q.id, 1, 4) == "cata" or q.id == "rooftop" or q.id == "skyclimb" or q.id == "skyframe" or q.id == "museum" or q.id == "phantom" or q.id == "bunker" or q.id == "gus" or q.id == "midnight" or q.id == "temple" or q.id == "manor" or q.id == "sandglass" or q.id == "cometvault" or (q.giver and q.giver.city) then
 				continue
@@ -67,7 +67,7 @@ return function(test)
 				if q.id == "circle" and i == #q.steps then
 					continue
 				end
-				-- (The City Key's bus stop, drain cover and jeweller are in Meridian City: tests/citykey.)
+				-- (The City Key's bus stop, drain cover and jeweller are in Velora City: tests/citykey.)
 				if q.id == "cityKey" and i >= 6 and i <= 8 then
 					continue
 				end

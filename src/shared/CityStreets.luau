@@ -1,5 +1,5 @@
 --!strict
--- The street grids of Meridian City (shared/Metro) and Downtown Highvale (shared/Downtown), as the
+-- The street grids of Velora City (shared/Metro) and Downtown Highvale (shared/Downtown), as the
 -- life on them sees them: the road traffic (client/WorldLife) drives their streets and the city's
 -- highway, and the people (client/CityLife) walk their sidewalks and cross at the zebras.
 --
@@ -39,13 +39,13 @@ export type District = {
 	slot0: number, -- the first street lamp along a block's side, from its middle (see parking)
 	slotStep: number, -- and from one lamp to the next
 	parks: { [string]: boolean }, -- "i,j" for the block between xs[i], xs[i+1] and zs[j], zs[j+1]
-	-- The highway out of it (Meridian only): along z on x = 0, from this z up to its first street.
+	-- The highway out of it (Velora only): along z on x = 0, from this z up to its first street.
 	highway: number?,
-	-- Blocks nobody walks round ("i,j"): Meridian's raceway arena (shared/Raceway).
+	-- Blocks nobody walks round ("i,j"): Velora's raceway arena (shared/Raceway).
 	closedBlocks: { [string]: boolean },
 	-- Whether a street is closed at s along it (along "x" on z = line, or "z" on x = line), or nil.
 	closed: ((along: string, line: number, s: number) -> boolean)?,
-	-- A street's middle to its kerb where it's wider than `kerb` (Meridian's race boulevard,
+	-- A street's middle to its kerb where it's wider than `kerb` (Velora's race boulevard,
 	-- shared/Metro.RACE), or nil; and how much further back than usual block (i, j)'s side stands
 	-- (1 -z, 2 +z, 3 -x, 4 +x).
 	half: ((along: string, line: number, s: number) -> number)?,
@@ -283,17 +283,17 @@ end
 
 -- Whether people walk round block (i, j): all but Highvale Square, whose sign stands out over
 -- its corner where the walking line would pass.
--- Nor the Cartopia Raceway's arena in Meridian, walled off with its streets closed.
+-- Nor the Cartopia Raceway's arena in Velora, walled off with its streets closed.
 function CityStreets.walkable(d: District, i: number, j: number): boolean
 	return not (d == HIGHVALE and d.parks[`{i},{j}`]) and not d.closedBlocks[`{i},{j}`]
 end
 
--- A parking spot by the kerb of the street nearest local (x, z) (in Meridian, an empty bay space if
+-- A parking spot by the kerb of the street nearest local (x, z) (in Velora, an empty bay space if
 -- its block has one): in the parking lane, by a street
 -- lamp (the cities only park their own cars between lamps, so a lamp's stretch of kerb is free).
 -- Returns its local (x, z) and the way it faces (+1 / -1 along the street's axis, "x" or "z").
 function CityStreets.parking(d: District, x: number, z: number): (number, number, "x" | "z", number)
-	-- Meridian parks in its sidewalk bays (Metro.bays): the nearest space the city left empty.
+	-- Velora parks in its sidewalk bays (Metro.bays): the nearest space the city left empty.
 	if d == MERIDIAN then
 		local bu, bv, turn = Metro.emptyBay(x, z)
 		if bu and bv and turn then

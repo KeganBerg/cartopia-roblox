@@ -1,9 +1,9 @@
 --!strict
--- Story missions, "Meridian Nights" (Kegan's approved plan, 2026-12-24: "Build it as shown").
+-- Story missions, "Velora Nights" (Kegan's approved plan, 2026-12-24: "Build it as shown").
 --
--- You roll into Meridian with a starter car. A street crew, the Chrome Kings, run the city's roads
+-- You roll into Velora with a starter car. A street crew, the Chrome Kings, run the city's roads
 -- and are squeezing out everyone you meet. Chapter by chapter you make friends, find out what their
--- boss is up to and beat him in a midnight race to become King of Meridian.
+-- boss is up to and beat him in a midnight race to become King of Velora.
 --
 -- Each mission is a quest like a Side Quest (shared/SideQuests: the server moves it on and pays it,
 -- 600 coins + 200 a level), with:
@@ -38,7 +38,7 @@ local Baked = shared("Baked")
 
 local Story = {}
 
-Story.NAME = "Meridian Nights"
+Story.NAME = "Velora Nights"
 Story.STAR = "#ffd23f" -- the star over the cast, the story's cards
 Story.KINGS = "#8e44ff" -- the Chrome Kings' purple
 
@@ -88,8 +88,8 @@ Story.CHAPTERS = {
 	{ n = 1, name = "New in Town", prize = { coins = 25000, gems = 250, paint = "cruzorange" } },
 	{ n = 2, name = "Friends in Low Places", prize = { coins = 50000, gems = 500, title = "Street Name" } },
 	{ n = 3, name = "Under the City", prize = { coins = 100000, gems = 1000, aura = "sewerglow" } },
-	{ n = 4, name = "The Big Fire", prize = { coins = 150000, gems = 1500, title = "Hero of Meridian" } },
-	{ n = 5, name = "King of Meridian", prize = { coins = 500000, gems = 5000, car = "kingsway", aura = "kingscrown", title = "King of Meridian" } },
+	{ n = 4, name = "The Big Fire", prize = { coins = 150000, gems = 1500, title = "Hero of Velora" } },
+	{ n = 5, name = "King of Velora", prize = { coins = 500000, gems = 5000, car = "kingsway", aura = "kingscrown", title = "King of Velora" } },
 } :: { Chapter }
 
 -- The prize cars' names, for the cards (the converted catalogue has them too, once published).
@@ -153,7 +153,7 @@ function Story.bay(): Stand
 	return harbour(C.u - 2, C.v + C.bay, -math.pi / 2)
 end
 
--- Every business Meridian's quests can send you to, picked by kind and street distance
+-- Every business Velora's quests can send you to, picked by kind and street distance
 -- (shared/CityQuests.pick); a stop at its kerb.
 local function shopStop(from: Stand, kind: string, district: string?, want: number, used: { [string]: boolean }): Stand
 	local b = CityQuests.pick(from, kind, district, want, used)
@@ -197,7 +197,7 @@ function Story.chapter1(): any
 				end
 			end
 		end
-		assert(best, "no car park in Meridian")
+		assert(best, "no car park in Velora")
 		local x, z = Metro.toWorld(best.u, best.v)
 		hide = { x = x, y = Metro.Y, z = z, yaw = 0, u = best.u, v = best.v, name = best.name }
 	end
@@ -243,7 +243,7 @@ end
 Story.kerbSide = kerbSide
 
 -- The Chrome Kings' roadblocks on a fare from a to b: on the shortest way along the streets (as
--- the GPS routes it, shared/Chase in Meridian's frame), the stretch of street half way along is
+-- the GPS routes it, shared/Chase in Velora's frame), the stretch of street half way along is
 -- shut; then half way along the way round it, another. Returns the stretches (shared/Chase.stretch
 -- keys, with each one's middle in the world and the way along it) and the way round's length in
 -- studs (and the shortest way's, unblocked).
@@ -359,7 +359,7 @@ function Story.chapter2(): any
 				end
 			end
 		end
-		assert(best, "no car park in Meridian")
+		assert(best, "no car park in Velora")
 		-- (The van at the kerb outside its way in; Mei on the sidewalk by it.)
 		local van = kerbSide(best.u, best.v, Metro.KERB - 3.4)
 		van.name = best.name
@@ -400,7 +400,7 @@ end
 
 -- ---- Chapter 3: Under the City -----------------------------------------------------------------
 
--- The Kings' truck: from the street by Cruz Customs to the street by Meridian Square's drain
+-- The Kings' truck: from the street by Cruz Customs to the street by Velora Square's drain
 -- (shared/Sewer.GRATE), along the streets at a steady truck's pace. Its line (as the GPS's:
 -- shared/CityRoute), s and t along it (shared/Phantom), and its time.
 Story.TRUCK = { car = "trail", color = "#5a2a8f", pace = 22, slack = 1.45, ahead = 25 }
@@ -440,7 +440,7 @@ local function route(a: Stand, b: Stand, d: any, name: string): any
 	return { path = path, s = sAt, t = tAt, time = time, stop = { x = ex, y = Metro.Y, z = ez, yaw = 0, u = eu, v = ev, name = name } :: Stand }
 end
 
--- The Kings' truck: from the street by Cruz Customs to the street by Meridian Square's drain
+-- The Kings' truck: from the street by Cruz Customs to the street by Velora Square's drain
 -- (shared/Sewer.GRATE), along the streets at a steady truck's pace.
 local truckCache: any = nil
 function Story.truck(): any
@@ -821,7 +821,7 @@ function chapter4(): any
 			hideout, bestD = st, d
 		end
 	end
-	assert(hideout, "no gate out of Meridian")
+	assert(hideout, "no gate out of Velora")
 	hideout.name = "the city gate"
 	local getawayRoute = route(getawayFrom, hideout, Story.DRIVERS.getaway, "the getaway car")
 	-- (Quick, but a starter car can keep it in sight: its time a starter car's fair time there.)
@@ -853,7 +853,7 @@ end
 
 -- ---- The quests --------------------------------------------------------------------------------
 
--- A step at a stand in Meridian (on its streets: not the sewer under them).
+-- A step at a stand in Velora (on its streets: not the sewer under them).
 local function step(st: Stand, text: string, extra: { [string]: any }?): any
 	local out: { [string]: any } = { x = st.x, y = st.y, z = st.z, text = text, band = CityQuests.BAND }
 	if extra then
@@ -999,7 +999,7 @@ local function missions(): { any }
 		-- (Each step says what the last clue turned up.)
 		local FOUND = {
 			"",
-			"Purple tyre marks outside the herbalist! ",
+			"Purple tire marks outside the herbalist! ",
 			"A Chrome Kings bandana by the games shop! ",
 		}
 		local steps = {}
@@ -1136,7 +1136,7 @@ local function missions(): { any }
 			}),
 		},
 		stay = true,
-		finish = "The truck stopped by Meridian Square.",
+		finish = "The truck stopped by Velora Square.",
 		talk = {
 			start = {
 				{ who = "maya", line = "A Kings truck leaves here every night." },
@@ -1338,14 +1338,14 @@ local function missions(): { any }
 			finish = {
 				{ who = "steele", line = "So you're the one messing up my city." },
 				{ who = "steele", line = "Race me at midnight. Win, and it's yours." },
-				{ who = "reyes", line = "The whole city's cheering for you. Hero of Meridian!" },
+				{ who = "reyes", line = "The whole city's cheering for you. Hero of Velora!" },
 			},
 		},
 	})
 
-	-- ---- Chapter 5: King of Meridian ----
+	-- ---- Chapter 5: King of Velora ----
 	-- Three races to earn the midnight one: two Kings racers, then Jett, who joins your side.
-	-- 5.1 Highway Run: Rook, from a Meridian street out down the highway.
+	-- 5.1 Highway Run: Rook, from a Velora street out down the highway.
 	local function raceMission(o: any)
 		local r = StoryRace.byId[o.race]
 		add({
@@ -1436,7 +1436,7 @@ local function missions(): { any }
 		race = "steele",
 		who = "steele",
 		say = "Two laps of downtown, after dark. Win, and the Kingsway's yours.",
-		thanks = "...The city's yours. King of Meridian.",
+		thanks = "...The city's yours. King of Velora.",
 		text = "After dark, stop in the box by Steele's car and press RACE. Two laps!",
 		finish = "You beat Victor Steele!",
 		prize = Story.CHAPTERS[5].prize,
@@ -1448,7 +1448,7 @@ local function missions(): { any }
 			},
 			finish = {
 				{ who = "steele", line = "...The city's yours." },
-				{ who = "maya", line = "You did it! King of Meridian!" },
+				{ who = "maya", line = "You did it! King of Velora!" },
 			},
 		},
 	})

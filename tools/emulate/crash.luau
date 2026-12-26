@@ -1,5 +1,5 @@
 --!nocheck
--- Crashes (client/Crashes) on Meridian City's streets: a stand-in for the player's car rams a city
+-- Crashes (client/Crashes) on Velora City's streets: a stand-in for the player's car rams a city
 -- car from behind, and the run checks that the car it hits is knocked on (shoved along, spun if hit
 -- off centre), that the player's car is slowed, that the traffic behind stops for the wreck rather
 -- than driving through it, and that the knocked car's driver pulls back into its lane and drives on.

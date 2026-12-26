@@ -1,5 +1,5 @@
 --!strict
--- The city's seasonal dressing (Catalog.SEASON), for Meridian's streets and parks and Downtown
+-- The city's seasonal dressing (Catalog.SEASON), for Velora's streets and parks and Downtown
 -- Highvale:
 --
 --   winter  an evergreen wreath with a red bow and berries on every street lamp's post, and

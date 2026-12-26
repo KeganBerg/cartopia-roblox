@@ -1,5 +1,5 @@
 --!strict
--- The Rooftop Run and the Sky Climb: a secret parkour course over downtown Meridian (shared/Metro),
+-- The Rooftop Run and the Sky Climb: a secret parkour course over downtown Velora (shared/Metro),
 -- on foot only (Kegan, 2026-12-18: "secrets and exploration are the focus").
 --
 --   Rooftop Run  A rusty fire escape round the side of an old podium block's shops (its drop ladder
@@ -355,7 +355,7 @@ local function massesOf(seed: number): { Mass }
 	return out
 end
 
--- The city's tallest building (its spire is the highest thing in Meridian) and the one across the
+-- The city's tallest building (its spire is the highest thing in Velora) and the one across the
 -- street with the billboards.
 SkyRun.TALL_SEED = 5961
 SkyRun.NEXT_SEED = 5431
@@ -384,7 +384,7 @@ local function faceFront(f: Face): string
 end
 
 local AD_WORDS = {
-	{ "MERIDIAN COLA", "#d32f2f", "#ffffff" },
+	{ "VELORA COLA", "#d32f2f", "#ffffff" },
 	{ "DRIVE BIG", "#1565c0", "#ffeb3b" },
 	{ "SKY HIGH INSURANCE", "#00897b", "#ffffff" },
 	{ "TURBO TACOS", "#ef6c00", "#fff3e0" },

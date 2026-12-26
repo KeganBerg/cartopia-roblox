@@ -6,7 +6,7 @@
 -- ESCAPE_GAP apart), pays the bounty (Kegan's prizes, 2026-12-23), keeps each player's record in
 -- the "Chase_v1" DataStore (titles, five-star escapes for the Vandal), shows their title over their
 -- head, and keeps this week's MOST WANTED board (longest time survived at five stars) on its sign
--- in front of Meridian's police station.
+-- in front of Velora's police station.
 --
 -- Remote (ReplicatedStorage.Cartopia.Chase, a RemoteEvent), client -> server:
 --   ("start")            wanted (one star)
@@ -912,7 +912,7 @@ function Server.attach(self: State, remotes: Instance, world: Instance?)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "Duty"
 		prompt.ActionText = "Go on duty"
-		prompt.ObjectText = "Meridian PD"
+		prompt.ObjectText = "Velora PD"
 		prompt.HoldDuration = 0.4
 		prompt.MaxActivationDistance = Chase.DUTY_NEAR
 		prompt.RequiresLineOfSight = false

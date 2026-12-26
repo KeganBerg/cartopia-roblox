@@ -1,4 +1,4 @@
--- Every business in Meridian City and Downtown Highvale is its own (shared/ShopNames, Storefront).
+-- Every business in Velora City and Downtown Highvale is its own (shared/ShopNames, Storefront).
 return function(test)
 	local Metro = require("../src/shared/Metro")
 	local Downtown = require("../src/shared/Downtown")

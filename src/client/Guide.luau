@@ -5,23 +5,18 @@
 --   whose bubble to tap, the lot for Rusty's): a soft column of light from the ground, rings
 --   pulsing out on the ground, sparkles drifting up, and a big double chevron bobbing over it.
 --   Popups/Tutorial calls it every frame with the spot (or nil); it only rebuilds when needed.
--- - Guide.goalArrow(ctx, tracker, button): after the tutorial, for a new town's first levels, a
---   soft gold ring ripples out of the HUD's goal tracker (client/TapCue, the tutorial's pulse) and
---   a "NEXT GOAL" tag bobs under it whenever the player has been idle a few seconds, until they
---   tap it a few times.
+-- - Guide.goalDot(tracker): after the tutorial, for a new town's first levels, a small red dot on
+--   the corner of the HUD's goal tracker while there's a next goal they haven't looked at.
 --
 -- Client-only parts (nobody else sees them), no collisions, no shadows, a handful of parts, and
 -- nothing runs while there's nothing to point at.
 
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Ui)
 local Town = require(script.Parent.Town)
 local Juice = require(script.Parent.Juice)
 local HudClear = require(script.Parent.HudClear)
-local TapCue = require(script.Parent.TapCue)
 
 local Guide = {}
 
@@ -254,108 +249,43 @@ end
 
 -- ── The HUD's goal tracker ─────────────────────────────────────────────────────────────────────
 
--- Shown for a new town's first levels; gone for good (this session) after this many taps.
+-- Shown for a new town's first levels; gone for good (this session) after this many goals looked at.
 Guide.GOAL_LEVELS = 4
-Guide.GOAL_TAPS = 3
-local IDLE = 4 -- seconds without input before the hint comes back
+Guide.GOAL_LOOKS = 3
+local DOT = 12
 
-function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open: (() -> ())?)
-	local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
-	-- The whole hint is a button: tapping it opens Goals, like the tracker above it.
-	-- (Still named GoalHand: HudClear and RacewayHud keep clear of it by that name.)
-	local holder = Ui.new("TextButton", { Name = "GoalHand", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(120, 40), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = tracker })
-	-- The tag bobs in its own mover frame (eased, sub-pixel), clear of the ripple's reach.
-	local mover = Ui.new("Frame", { Name = "Bob", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8, Parent = holder })
-	local tagShadow, tagFace = Ui.shadowed({ Name = "Tag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(104, 24), ZIndex = 8, Parent = mover }, { radius = 12, stroke = 2.5, drop = 3, colors = "gold" })
-	-- The pulse round the tracker itself: its frame is the tracker's own box. (The tracker sits in
-	-- the HUD's centre column and sizes itself to its words, so it can't breathe in place; the ring
-	-- ripples out of it alone, a short way: MY CARS sits just above it.)
-	local cue = TapCue.new(tracker, 7, "GoalCue", 6)
-	cue.frame.Size = UDim2.fromScale(1, 1)
-	local _ = tagShadow
-	Ui.text({ Text = "NEXT GOAL", TextSize = 14, TextColor3 = Color3.fromHex("#4a2f00"), Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = tagFace })
-	local taps = 0
-	local function tapped()
-		taps += 1
-		holder.Visible = false
-	end
-	if button then
-		button.Activated:Connect(tapped)
-	end
-	holder.Activated:Connect(function()
-		tapped()
-		if open then
-			open()
-		elseif ctx.open then
-			ctx.open("goals")
-		end
-	end)
-	local lastInput = os.clock()
-	UserInputService.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
-			lastInput = os.clock()
-		end
-	end)
-	-- (A press doesn't take the tag away till it's let go: the cards hung under it move up as it goes,
-	-- and a GO button on one slid out from under the finger, so the first press did nothing.)
-	local pressed, pressedAt, letGoAt = false, -math.huge, -math.huge
-	local function isPress(input: InputObject): boolean
-		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-	end
-	UserInputService.InputBegan:Connect(function(input)
-		if isPress(input) then
-			pressed, pressedAt = true, os.clock()
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if isPress(input) then
-			pressed, letGoAt = false, os.clock()
-		end
-	end)
-	local function pressing(): boolean
-		local now = os.clock()
-		return (pressed and now - pressedAt < 1.5) or now - letGoAt < 0.15
-	end
-	local shownAt = 0
-	-- Every rendered frame, with sub-pixel positions: a gentle sine bob (no rounding to whole
-	-- pixels and no bounce corner, which read as jitter).
-	RunService.RenderStepped:Connect(function()
-		local s = store.useGame.getState()
-		local want = s.level ~= nil
-			and (s.tutorial or 99) >= 99
-			and (s.level or 1) <= Guide.GOAL_LEVELS
-			and taps < Guide.GOAL_TAPS
-			and tracker.Visible
-			and not s.visiting
-			and (ctx.panel == nil or ctx.panel() == nil)
-			and (os.clock() - lastInput > IDLE or (holder.Visible and pressing()))
-		if want ~= holder.Visible then
-			holder.Visible = want
-			cue.frame.Visible = want
-			if want then
-				shownAt = os.clock()
-				Juice.sparkles(tracker, { count = 5 })
+-- A small red dot on the goal tracker's top-right corner: there's a new next goal to look at. It
+-- goes when Goals opens and is back with the next goal. (Kegan, 2026-12-26: "just a red dot",
+-- instead of the NEXT GOAL tag and the gold ring.)
+-- show(s, goal): the store's state and the words the tracker shows now. seen(): Goals was opened.
+function Guide.goalDot(tracker: GuiObject): { show: (s: any, goal: string?) -> (), seen: () -> () }
+	local dot = Ui.badge(tracker, nil, nil, "GoalDot")
+	dot.Size = UDim2.fromOffset(DOT, DOT)
+	-- (Its middle on the pill's rounded edge: the face rides 3px over the tracker's own frame.)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.new(1, -4, 0, -1)
+	local now: string? = nil
+	local looked: { [string]: boolean } = {}
+	local looks = 0
+	return {
+		show = function(s: any, goal: string?)
+			now = goal
+			dot.Visible = goal ~= nil
+				and not looked[goal]
+				and looks < Guide.GOAL_LOOKS
+				and (s.tutorial or 99) >= 99
+				and (s.level or 1) <= Guide.GOAL_LEVELS
+		end,
+		seen = function()
+			if dot.Visible then
+				looks += 1
 			end
-		end
-		if want then
-			local now = os.clock()
-			mover.Position = UDim2.fromOffset(0, Guide.bob(now - shownAt, Juice.reduced()))
-			-- The tracker's box in its own units (the HUD is laid out at 1280x800 and scaled).
-			local k = if tracker.Size.Y.Offset > 0 then tracker.AbsoluteSize.Y / tracker.Size.Y.Offset else 1
-			k = if k > 0 then k else 1
-			TapCue.step(cue, now - shownAt, tracker.AbsoluteSize.X / k, tracker.AbsoluteSize.Y / k)
-		end
-	end)
-end
-
--- The hint's drop in pixels at t seconds: eases down and up once every BOB_PERIOD, starting at rest.
-Guide.BOB_PERIOD = 1.2
-Guide.BOB_PX = 7
-function Guide.bob(t: number, still: boolean?): number
-	if still then
-		return 0
-	end
-	return Guide.BOB_PX * (0.5 - 0.5 * math.cos(t * 2 * math.pi / Guide.BOB_PERIOD))
+			if now then
+				looked[now] = true
+			end
+			dot.Visible = false
+		end,
+	}
 end
 
 return Guide

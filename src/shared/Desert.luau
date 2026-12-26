@@ -2,7 +2,7 @@
 --!native
 -- The Sundown Badlands (2026-12-25, Kegan: a desert "beyond the farms opposite to meridian"): a
 -- desert past the world's +x/+z corner, reached by the Sundown Gap road (shared/Landscape.SUNDOWN_ROAD)
--- from the Farm Loop's corner through a canyon in the rim. Meridian City lies past the opposite
+-- from the Farm Loop's corner through a canyon in the rim. Velora City lies past the opposite
 -- corner.
 --
 -- Its frame: u across the diagonal (toward +x/-z), v out along it from the world's middle, so the

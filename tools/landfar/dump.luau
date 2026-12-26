@@ -213,7 +213,7 @@ do
 	colours = out
 end
 
--- Meridian City's outskirts past the world's edge (shared/MetroEdge), on a grid of their own
+-- Velora City's outskirts past the world's edge (shared/MetroEdge), on a grid of their own
 -- (world-aligned, ESTEP apart over their bounds): heights and colours as above, null away from
 -- them; reaching a little under the city's ground and over the world's edge so no gap shows.
 local ESTEP = 60

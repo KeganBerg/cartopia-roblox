@@ -19,7 +19,7 @@ const add = (cf, p, name) => {
   if (!p.w || !p.h || !p.d || (p.t !== undefined && p.t >= 0.98)) return
   parts.push({ name, size: [p.w, p.h, p.d], p: cf.p, R: cf.R })
 }
-for (const [src, list, yawed] of [['Meridian', city.metro, true], ['Highvale', city.downtown, false]]) {
+for (const [src, list, yawed] of [['Velora', city.metro, true], ['Highvale', city.downtown, false]]) {
   for (const sp of list) {
     const frame = { p: [sp.x, sp.y - 0.6, sp.z], R: yawed ? Ry(sp.yaw) : I }
     for (const p of sp.pieces) if (!p.who) add(place(frame, p), p, `${src}.${p.n}`)

@@ -1,5 +1,5 @@
 --!strict
--- The map of Meridian City (Kegan, 2026-12-14: "Add mini map when entering meridian city limits
+-- The map of Velora City (Kegan, 2026-12-14: "Add mini map when entering meridian city limits
 -- and m to access the full view", "press m again to close"): what it shows and where, in the
 -- map's own flat frame. client/Popups/CityMap draws it twice: the minimap in the HUD's corner
 -- (inside the city limits only) and the full map (M, or a tap on the minimap; M again closes).
@@ -51,7 +51,7 @@ function CityMap.heading(dx: number, dz: number): number
 	return math.deg(math.atan2(-du, dv))
 end
 
--- The city limits: past the "MERIDIAN CITY" gantry on the highway (it stands at V0 - EDGE - 30)
+-- The city limits: past the "VELORA CITY" gantry on the highway (it stands at V0 - EDGE - 30)
 -- and inside the city's edge streets. The suburbs past its walls and the highway before the
 -- gantry are outside; so is anywhere deep under the streets.
 CityMap.GANTRY = 40 -- the limits start this far past the city's edge, just past the gantry
@@ -107,7 +107,7 @@ function CityMap.rects(): { Rect }
 			local ins = b.inset
 			rect(kind, U[i] + S + ins[3], V[j] + S + ins[1], U[i + 1] - S - ins[4], V[j + 1] - S - ins[2], b.district)
 			if kind == "block" and Metro.LANDMARKS[`{U[i]},{j}`] == "arena" then
-				-- Meridian Arena's drum (shared/Arena: x along u, z along v).
+				-- Velora Arena's drum (shared/Arena: x along u, z along v).
 				local hx, hz = Arena.HX + Arena.OUTER, Arena.HZ + Arena.OUTER
 				rect("building", Arena.U - hx, Arena.V - hz, Arena.U + hx, Arena.V + hz, b.district)
 			end
@@ -212,9 +212,9 @@ end
 
 -- The points marked on the map:
 --   station   each subway station's way in (Metro.stations), name = the station's
---   square    the city square's middle, name "MERIDIAN SQUARE"
+--   square    the city square's middle, name "VELORA SQUARE"
 --   raceway   the stadium's middle, name "RACEWAY"
---   arena     Meridian Arena's court, name "MERIDIAN ARENA"
+--   arena     Velora Arena's court, name "VELORA ARENA"
 --   district  a part of town's name (full map)
 function CityMap.marks(): { Mark }
 	if cache.marks then
@@ -228,14 +228,14 @@ function CityMap.marks(): { Mark }
 	for _, b in { Metro.blockAt(table.find(Metro.U_LINES, 0) or 10, 1) } do
 		if b and b.square then
 			local x, y = CityMap.fromCity(b.u, b.v)
-			table.insert(out, { kind = "square", x = x, y = y, name = "MERIDIAN SQUARE" })
+			table.insert(out, { kind = "square", x = x, y = y, name = "VELORA SQUARE" })
 		end
 	end
 	local A = Raceway.ARENA
 	local rx, ry = CityMap.fromCity((A.u0 + A.u1) / 2, (A.v0 + A.v1) / 2)
 	table.insert(out, { kind = "raceway", x = rx, y = ry, name = "RACEWAY" })
 	local ax, ay = CityMap.fromWorld(Arena.toWorld(0, 0))
-	table.insert(out, { kind = "arena", x = ax, y = ay, name = "MERIDIAN ARENA" })
+	table.insert(out, { kind = "arena", x = ax, y = ay, name = "VELORA ARENA" })
 	for _, m in districtLabels() do
 		table.insert(out, m)
 	end

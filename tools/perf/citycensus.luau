@@ -1,5 +1,5 @@
 --!nocheck
--- What the client builds round a few Meridian / Highvale spots, on a PC and on a phone: runs the
+-- What the client builds round a few Velora / Highvale spots, on a PC and on a phone: runs the
 -- city's client modules in the emulator (tools/emulate/roblox.luau) with their per-frame
 -- callbacks fired, then counts parts, lights, 3D guis, textures and sounds per top-level folder,
 -- and the Lune time each module's frame callbacks took (a ranking only: Lune is far slower than
@@ -9,7 +9,7 @@
 --
 -- HEAP=1 also prints the Lua heap (MB, after churning garbage so the collector catches up) once
 -- the modules are started and at each spot: what the city's scripts keep in memory. (2026-12-18:
--- client/Farmland held every Meridian piece, ~220 MB; real clients showed ~440 MB LuaHeap.)
+-- client/Farmland held every Velora piece, ~220 MB; real clients showed ~440 MB LuaHeap.)
 --
 -- EXTRA=Arena,HomeRings,... starts more client modules (HEAP=1 then prints the heap after each
 -- start). BREAK=<folder> also lists that folder's children by parts (e.g. BREAK=Arena).

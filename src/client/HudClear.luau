@@ -21,12 +21,6 @@ local function column(): { { number } }
 		if k:IsA("GuiObject") and k.Visible and k.AbsoluteSize.X > 2 then
 			local p, z = k.AbsolutePosition, k.AbsoluteSize
 			table.insert(out, { p.X, p.Y, p.X + z.X, p.Y + z.Y })
-			-- (A new town's NEXT GOAL tag hangs under the goal tracker: client/Guide.)
-			local hand = k:FindFirstChild("GoalHand")
-			if hand and hand:IsA("GuiObject") and hand.Visible then
-				local hp, hz = hand.AbsolutePosition, hand.AbsoluteSize
-				table.insert(out, { hp.X, hp.Y, hp.X + hz.X, hp.Y + hz.Y })
-			end
 		end
 	end
 	return out

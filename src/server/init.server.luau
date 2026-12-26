@@ -739,9 +739,9 @@ do
 	end
 end
 
--- The home world's ground streams out for players away in Meridian City (server/Districts).
+-- The home world's ground streams out for players away in Velora City (server/Districts).
 require(script.Districts).start()
--- Meridian City's service buildings by its square (server/CityServices).
+-- Velora City's service buildings by its square (server/CityServices).
 do
 	require(script.CityServices).start()
 end
@@ -819,7 +819,7 @@ do
 		warn(`Eagle Leap: {errL}`)
 	end
 end
--- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
+-- The time trial: the half-mile street race down Park Street in Velora (server/Trials): its
 -- arches, start box, checkpoints and best-times board.
 local trials = Trials.start(remotes, world, World.PITCH)
 -- The Cartopia Dragway off the hub's +x, -z corner (shared/Dragway, server/DragLanes): stop in a
@@ -837,12 +837,12 @@ pcall(function()
 		return rows
 	end)
 end)
--- Road signs pointing the way out to the new places: Highvale, Meridian City, the Raceway
+-- Road signs pointing the way out to the new places: Highvale, Velora City, the Raceway
 -- (server/Signposts, shared/Signposts).
 pcall(function()
 	(require(script.Signposts) :: any).start(world)
 end)
--- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
+-- The Cartopia Raceway in its walled arena in downtown Velora (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
 -- travel buttons, the Grand Prix's GO).
 local grandPrix: any = nil
@@ -943,7 +943,7 @@ GoldenKeys.start()
 Soccer.start(world, remotes)
 -- Hub props to use (server/HubProps): sit on benches, wish at the fountain, stall treats. No rewards.
 require(script.HubProps).start(world)
--- Meridian Arena (server/Arena): free treats at its stands, courtside seats, the league table.
+-- Velora Arena (server/Arena): free treats at its stands, courtside seats, the league table.
 require(script.Arena).start()
 local views: { [Player]: any } = {}
 local slots: { [number]: Player } = {}
@@ -3345,7 +3345,7 @@ do
 				pcall(ev.award, ev, userId, prize.trophy)
 			end
 		end
-		-- A story chapter's title (shared/Story: "Street Name", "King of Meridian"), worn like the
+		-- A story chapter's title (shared/Story: "Street Name", "King of Velora"), worn like the
 		-- events' titles.
 		if prize.title and not bundleOnly then
 			local ev = (QuestHooks :: any).events
@@ -3846,7 +3846,7 @@ do
 		end
 	end
 end
--- Police chases in Meridian and Highvale (server/Chase, shared/Chase; the police drive on each
+-- Police chases in Velora and Highvale (server/Chase, shared/Chase; the police drive on each
 -- player's own screen, client/Police): pays an escape's bounty, keeps chase records and titles,
 -- and this week's MOST WANTED board in front of the police station.
 local chaseState: any = nil
@@ -4064,7 +4064,7 @@ do
 	end)
 end
 
--- Taxi shifts in Meridian and Highvale (server/Jobs, shared/Jobs; client/Taxi draws them): hands
+-- Taxi shifts in Velora and Highvale (server/Jobs, shared/Jobs; client/Taxi draws them): hands
 -- out the fares, watches each driver's car, pays, keeps ranks, titles and the weekly TOP CABBIE
 -- board at the ranks.
 do
@@ -4134,7 +4134,7 @@ do
 end
 
 -- Team heists (server/Heists, shared/Heists; client/Heist and Popups/Heist draw them): crews plan
--- at The Hideout's table behind the Meridian Reserve, crack a bank, carry the bags to the van and
+-- at The Hideout's table behind the Velora Reserve, crack a bank, carry the bags to the van and
 -- lose the police (server/Chase forced on at the heist's stars); every escaper gets the whole take.
 do
 	local data = require(Game.data) :: any
@@ -5466,7 +5466,7 @@ do
 							end
 							local gstore = require(Game:WaitForChild("store")) :: any
 							gstore.useGame.setState({ cars = cars, updatedAt = DateTime.now().UnixTimestampMillis })
-							s.toast(`🔧 Tyre Fix used: your {data.carDef(c.model).name} is back on the road!`)
+							s.toast(`🔧 Tire Fix used: your {data.carDef(c.model).name} is back on the road!`)
 							return true
 						end
 					end
@@ -6195,7 +6195,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			character:PivotTo(CFrame.lookAt(at, Vector3.new(spot.lx, at.Y, spot.lz)))
 			return true, nil
 		elseif op == "subway" and type(arg) == "number" then
-			-- Meridian Metro (client/Popups/Subway): from a station's way in to another station,
+			-- Velora Metro (client/Popups/Subway): from a station's way in to another station,
 			-- coming up on the path in front of it, on foot.
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -6256,8 +6256,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "no such place"
 			end
 			-- A city warps you only once you've found it by road (Prefs.watchFound).
-			-- (Meridian Arena opens with Meridian. The After Dark meet's GO always takes you: its card
-			-- is how a new player finds it, and nothing else on the card says where Meridian is;
+			-- (Velora Arena opens with Velora. The After Dark meet's GO always takes you: its card
+			-- is how a new player finds it, and nothing else on the card says where Velora is;
 			-- play-test 2026-12-24.)
 			local gate = if arg == "afterdark" or arg == "storm" then "" elseif arg == "arena" or arg == "taxi" or arg == "parcel" or arg == "hideout" then "meridian" elseif arg == "seaportfish" then "seaport" else arg
 			if Prefs.FINDABLE[gate] and not Prefs.hasFound(player, gate) then
@@ -6318,7 +6318,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
-			-- (Meridian is built on each screen: a little over the street's top, to land on it.)
+			-- (Velora is built on each screen: a little over the street's top, to land on it.)
 			local y = (require(ReplicatedStorage.Shared:WaitForChild("Metro")) :: any).Y + 4
 			local stand = Vector3.new(x, y, z)
 			pcall(function()
@@ -6387,7 +6387,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return nil, "too soon"
 			end
 			player:SetAttribute("PlaceTravelAt", t)
-			-- Up a tower (on a floor or its roof, in Meridian or Downtown Highvale): those floors
+			-- Up a tower (on a floor or its roof, in Velora or Downtown Highvale): those floors
 			-- are built only on the screen of whoever rides the lift, so the client takes you up
 			-- by lift to their floor (client/Lifts.joinAt) rather than leaving you on the tower's
 			-- bare top or inside it.
@@ -6427,7 +6427,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 						break
 					end
 				end
-				-- (Meridian City and the far land are built on each client: the server has no
+				-- (Velora City and the far land are built on each client: the server has no
 				-- ground there, so straight behind them, where they've just driven.)
 				local at = pick or Vector3.new(hp.X - dir.X * 22, feet, hp.Z - dir.Z * 22)
 				if not placeInCar(player, CFrame.lookAt(at, at + dir)) then

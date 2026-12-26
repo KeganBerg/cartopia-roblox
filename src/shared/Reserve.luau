@@ -1,5 +1,5 @@
 --!strict
--- The Meridian Reserve: the Financial District's landmark bank (Kegan's approved heist plan,
+-- The Velora Reserve: the Financial District's landmark bank (Kegan's approved heist plan,
 -- 2026-12-24), and the Hideout, the crews' garage at the back of its block where every heist is
 -- planned (shared/Heists, server/Heists, client/Heist).
 --
@@ -23,7 +23,7 @@ local Reserve = {}
 
 export type Piece = { [string]: any }
 
-Reserve.NAME = "The Meridian Reserve"
+Reserve.NAME = "The Velora Reserve"
 Reserve.HIDEOUT = "The Hideout"
 Reserve.I, Reserve.J = 11, 7
 Reserve.KEY = "380,7" -- shared/Metro.LANDMARKS' key ("<u line>,<j>")
@@ -275,6 +275,49 @@ function Reserve.lining(out: { Piece }, f: Lining, look: { [string]: any })
 	put("TrimBand", (f.s0 + f.s1) / 2, f.s1 - f.s0, f.y1 - trimH / 2, trimH, T + 0.15, look.trim, { m = "Metal" })
 end
 
+-- A grand room's wall dressed (the Reserve's hall, the Exchange's showroom): pilasters with a base
+-- and a cap, and a framed panel in each bay between them, run s0..s1 along the wall in `bays` bays.
+-- rows are the panels' heights { bottom, top }; look: panel, frame, pilaster, cap colours, and
+-- sconce (a lamp's height on every pilaster).
+export type Panels = { axis: string, at: number, dir: number, s0: number, s1: number, y0: number, y1: number, bays: number, rows: { { number } }, pilasters: boolean? }
+function Reserve.panels(out: { Piece }, f: Panels, look: { [string]: any })
+	-- One block on the wall: s along it, y up, ds long, h high, from `back` to `back + t` off it.
+	local function put(n: string, s: number, y: number, ds: number, h: number, back: number, t: number, c: string, o: { [string]: any })
+		local off = f.at + f.dir * (back + t / 2)
+		if f.axis == "a" then
+			add(out, n, "Block", s, y, off, ds, h, t, c, o)
+		else
+			add(out, n, "Block", off, y, s, t, h, ds, c, o)
+		end
+	end
+	local PW = 1.8
+	local step = (f.s1 - f.s0 - PW) / f.bays
+	if f.pilasters ~= false then
+		for k = 0, f.bays do
+			local s = f.s0 + PW / 2 + k * step
+			put("HallPilaster", s, (f.y0 + f.y1) / 2, PW, f.y1 - f.y0 - 0.4, 0.04, 0.3, look.pilaster, { m = "Marble" })
+			put("PilasterBase", s, f.y0 + 0.5, PW + 0.5, 1, 0, 0.5, look.cap, { m = "Metal" })
+			put("PilasterCap", s, f.y1 - 0.5, PW + 0.6, 1, 0, 0.55, look.cap, { m = "Metal" })
+			if look.sconce then
+				put("SconcePlate", s, look.sconce - 0.8, 0.6, 1.5, 0.34, 0.14, look.cap, { m = "Metal", tier = "fine" })
+				put("SconceGlass", s, look.sconce + 0.5, 0.7, 1.4, 0.5, 0.6, "#fff1cf", { m = "Neon", tier = "fine" })
+			end
+		end
+	end
+	for k = 1, f.bays do
+		local s = f.s0 + PW / 2 + (k - 0.5) * step
+		local w = step - PW - 1.8
+		for _, row in f.rows do
+			local y, h = (row[1] + row[2]) / 2, row[2] - row[1]
+			put("HallPanel", s, y, w, h - 0.2, 0, 0.12, look.panel, { m = look.m or "Marble" })
+			for _, e in { -1, 1 } do
+				put("PanelFrame", s, y + e * (h / 2 - 0.12), w + 0.3, 0.24, 0, 0.22, look.frame, { m = "Metal", tier = "fine" })
+				put("PanelFrame", s + e * (w / 2), y, 0.24, h - 0.48, 0, 0.22, look.frame, { m = "Metal", tier = "fine" })
+			end
+		end
+	end
+end
+
 -- A fluted column: plinth, base ring, shaft (fluted), capital with its volutes, abacus.
 local function column(out: { Piece }, a: number, l: number, y0: number, h: number, r: number)
 	add(out, "ColumnPlinth", "Block", a, y0 + 0.6, l, r * 2.9, 1.2, r * 2.9, GRANITE_D, { m = "Limestone", solid = true })
@@ -434,15 +477,16 @@ local function outside(out: { Piece })
 	for k = -3.5, 3.5 do
 		column(out, k * 15, 92, P, 32, 1.8)
 	end
-	add(out, "Architrave", "Block", 0, P + 33.3, 88, 118, 2.6, 15, GRANITE, { m = "Limestone", solid = true, tier = "far" })
-	add(out, "Frieze", "Block", 0, P + 36, 88, 118, 2.8, 14.6, GRANITE_D, { m = "Limestone" })
-	add(out, "FriezeName", "Block", 0, P + 36, 95.35, 76, 2.5, 0.1, GRANITE_D, { m = "Limestone", text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "#5a4a2e", font = "Garamond", pad = 0.04, ry = math.pi, glow = true })
-	add(out, "Cornice", "Block", 0, P + 37.8, 88.5, 122, 0.9, 16, GRANITE, { m = "Limestone" })
+	-- (Their backs stop inside the front wall, 83 to 85: 2.5 studs deeper, they hung in the hall.)
+	add(out, "Architrave", "Block", 0, P + 33.3, 89.75, 118, 2.6, 11.5, GRANITE, { m = "Limestone", solid = true, tier = "far" })
+	add(out, "Frieze", "Block", 0, P + 36, 89.65, 118, 2.8, 11.3, GRANITE_D, { m = "Limestone" })
+	add(out, "FriezeName", "Block", 0, P + 36, 95.35, 76, 2.5, 0.1, GRANITE_D, { m = "Limestone", text = "THE VELORA RESERVE", tc = GOLD, ts = "#5a4a2e", font = "Garamond", pad = 0.04, ry = math.pi, glow = true })
+	add(out, "Cornice", "Block", 0, P + 37.8, 90.25, 122, 0.9, 12.5, GRANITE, { m = "Limestone" })
 	for k = -14, 14 do
 		add(out, "Dentil", "Block", k * 4, P + 37.1, 96.3, 1.2, 0.6, 0.6, GRANITE_D, { m = "Limestone", tier = "fine" })
 	end
 	for _, e in { -1, 1 } do
-		add(out, "Pediment", "Wedge", e * 29.5, P + 42.25, 88, 15, 8.5, 59, GRANITE, { m = "Limestone", ry = if e > 0 then -HALF_PI else HALF_PI, tier = "far" })
+		add(out, "Pediment", "Wedge", e * 29.5, P + 42.25, 89.75, 11.5, 8.5, 59, GRANITE, { m = "Limestone", ry = if e > 0 then -HALF_PI else HALF_PI, tier = "far" })
 	end
 	-- The clock in the pediment: a gold ring, a cream face, its hands and twelve marks.
 	add(out, "ClockRing", "Cylinder", 0, P + 41.2, 95.6, 0.5, 6.6, 6.6, GOLD, { m = "Metal", ry = HALF_PI })
@@ -490,7 +534,7 @@ local function outside(out: { Piece })
 	-- The monument sign on the forecourt's corner.
 	add(out, "MonumentBase", "Block", -118, PLAZA + 1, 132, 26, 2, 5, DARKSTONE, { m = "Granite", solid = true })
 	add(out, "Monument", "Block", -118, PLAZA + 4.5, 132, 24, 5, 3, "#1f2226", { m = "Granite", solid = true })
-	add(out, "MonumentName", "Block", -118, PLAZA + 5, 133.56, 21, 2.4, 0.1, "#1f2226", { text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.06, ry = math.pi, glow = true })
+	add(out, "MonumentName", "Block", -118, PLAZA + 5, 133.56, 21, 2.4, 0.1, "#1f2226", { text = "THE VELORA RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.06, ry = math.pi, glow = true })
 	add(out, "MonumentLine", "Block", -118, PLAZA + 3.3, 133.56, 14, 0.15, 0.1, GOLD, { m = "Metal" })
 	add(out, "MonumentEst", "Block", -118, PLAZA + 2.7, 133.56, 9, 0.9, 0.1, "#1f2226", { text = "EST. 1888", tc = "#d8c9a0", ts = "none", font = "Garamond", pad = 0.08, ry = math.pi })
 	-- Bollards in a line across the forecourt's front corners (a car can't drive up the steps).
@@ -719,6 +763,22 @@ local function hall(out: { Piece })
 		add(out, "PortraitCoat", "Block", fa - side * 0.26, P + 14.4, 54, 0.06, 3.4, 4.4, "#1b1b1b", { m = "SmoothPlastic" })
 		add(out, "PortraitPlate", "Block", fa - side * 0.22, P + 11.35, 54, 0.06, 0.6, 3.4, GOLD, { m = "Metal", tier = "fine" })
 	end
+	-- The walls: marble panels in bronze frames between pilasters, a green marble band round the
+	-- hall over them (bare limestone, 40 studs high, before).
+	do
+		local low, high = { P + 3, P + 23.5 }, { P + 28, P + 36.5 }
+		local look = { panel = MARBLE, frame = BRONZE_L, pilaster = GRANITE_D, cap = BRONZE_L, sconce = P + 13 }
+		local inA, inL = A1 - 1, L1 - 1
+		for _, side in { -1, 1 } do
+			Reserve.panels(out, { axis = "l", at = side * inA, dir = -side, s0 = 29, s1 = 79, y0 = P, y1 = P + 38.4, bays = 3, rows = { low, high } }, look)
+			Reserve.panels(out, { axis = "a", at = inL, dir = -1, s0 = if side < 0 then -69 else 21, s1 = if side < 0 then -21 else 69, y0 = P, y1 = P + 38.4, bays = 3, rows = { low, high } }, look)
+			add(out, "HallBand", "Block", side * (inA - 0.1), P + 25.8, (TW + 1 + inL) / 2, 0.2, 2, inL - TW - 1, MARBLE_G, { m = "Marble" })
+		end
+		Reserve.panels(out, { axis = "a", at = inL, dir = -1, s0 = -21, s1 = 21, y0 = P + 28, y1 = P + 38.4, bays = 3, rows = { high }, pilasters = false }, look)
+		Reserve.panels(out, { axis = "a", at = TW + 1, dir = 1, s0 = -69, s1 = 69, y0 = P + 28, y1 = P + 38.4, bays = 8, rows = { high }, pilasters = false }, { panel = MARBLE_V, frame = BRONZE_L })
+		add(out, "HallBand", "Block", 0, P + 25.8, inL - 0.1, inA * 2 - 0.4, 2, 0.2, MARBLE_G, { m = "Marble" })
+		add(out, "HallBand", "Block", 0, P + 25.8, TW + 1.1, inA * 2 - 0.4, 2, 0.2, MARBLE_G, { m = "Marble" })
+	end
 	-- The big clock over the teller line.
 	add(out, "HallClock", "Cylinder", 30, P + 22, TW + 1.3, 0.6, 6, 6, GOLD, { m = "Metal", ry = HALF_PI })
 	add(out, "HallClockFace", "Cylinder", 30, P + 22, TW + 1.65, 0.2, 5.2, 5.2, "#f7f0dc", { ry = HALF_PI })
@@ -755,7 +815,7 @@ local function hall(out: { Piece })
 	-- The wall behind the teller line (the back offices behind it), its doorway and the sign.
 	wallA(out, TW, A0 + 1, A1 - 1, P, P + H, MARBLE, { { 48, 60, P + 11 } }, { m = "Marble", solid = true })
 	add(out, "BackSignFrame", "Block", -20, P + 18, TW + 1.02, 31, 4, 0.04, BRONZE, { m = "Metal" })
-	add(out, "BackSign", "Block", -20, P + 18, TW + 1.07, 30, 3.2, 0.06, NAVY, { text = "THE MERIDIAN RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.08, ry = math.pi, glow = true })
+	add(out, "BackSign", "Block", -20, P + 18, TW + 1.07, 30, 3.2, 0.06, NAVY, { text = "THE VELORA RESERVE", tc = GOLD, ts = "none", font = "Garamond", pad = 0.08, ry = math.pi, glow = true })
 	for _, e in { -1, 1 } do
 		add(out, "StaffJamb", "Block", 54 + e * 6.2, P + 5.5, TW + 1.15, 0.4, 11, 0.3, BRONZE, { m = "Metal" })
 	end

@@ -1,5 +1,5 @@
 --!nocheck
--- Walks a listener through the places client/PlaceSounds plays (a Meridian street, Highvale, the
+-- Walks a listener through the places client/PlaceSounds plays (a Velora street, Highvale, the
 -- Raceway with and without a Grand Prix on, a farmstead, a sewer registered as a place, the Hub)
 -- and prints each bed's Sound.Volume and every call it makes, so the mix can be checked without
 -- Studio: nothing should play at the Hub, the city's beds only in the city, the sewer shuts the
@@ -87,7 +87,7 @@ end
 
 at("Hub", 0, 10, 0, 20)
 local mx, mz = Metro.toWorld(Metro.U_LINES[3] + 30, Metro.V_LINES[3] + 30)
-at("Meridian street", mx, Metro.Y + 5, mz, 40)
+at("Velora street", mx, Metro.Y + 5, mz, 40)
 local hl = Landscape.CITY_LINES
 at("Highvale", hl[2] + 30, Landscape.CITY_Y + 5, hl[2] + 30, 20)
 local rx, rz = Raceway.toWorld(Raceway.at(0))
@@ -96,7 +96,7 @@ at("Raceway, Grand Prix on", rx, 5, rz, 40, true)
 local f = Landscape.FARMS[1]
 at(`Farmstead ({f.kind})`, f.x + 20, f.y + 5, f.z, 60)
 sewerOn = true
-at("Sewer (registered place) under Meridian", mx, Metro.Y - 60, mz, 30)
+at("Sewer (registered place) under Velora", mx, Metro.Y - 60, mz, 30)
 sewerOn = false
 -- Mango Key (as client/IslandLife registers it, on the player's OnIsland).
 local islandOn = false

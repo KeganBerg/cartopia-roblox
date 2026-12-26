@@ -1,5 +1,5 @@
 --!strict
--- City windows up close: the 3D glazing client/Facades builds on the tower faces of Meridian City
+-- City windows up close: the 3D glazing client/Facades builds on the tower faces of Velora City
 -- (shared/Metro, drawn by client/Horizon) and Downtown Highvale (shared/Downtown, drawn by
 -- client/Farmland) round the camera, in place of the flat window picture (Catalog.TEXTURES tower).
 --

@@ -4,7 +4,7 @@
 --   * the AFTER DARK card in the top-centre stack ("AfterDarkCard", client/RacewayHud.layout):
 --     Nova's face, AFTER DARK, tonight's spot and GO. Once a night, after the tutorial, away from
 --     the meet, never over a menu, a race or a drift battle. GO draws the GPS line to the meet's
---     way in when you're in Meridian and it's on Meridian's streets, else warps you there (server
+--     way in when you're in Velora and it's on Velora's streets, else warps you there (server
 --     "place:afterdark"). No HUD button of its own (Kegan: fewer HUD buttons).
 --   * arriving at the meet: the AFTER DARK arrival title (client/PlaceBanner), and the first time
 --     ever, Nova's hello on the story's talk card (who they are, what to do, what you win).
@@ -75,7 +75,7 @@ local function clearGps()
 	end)
 end
 
--- The violet line along Meridian's streets to the meet's way in. False if it can't be drawn (the
+-- The violet line along Velora's streets to the meet's way in. False if it can't be drawn (the
 -- diner's out on the highway's frontage road, past the city's streets).
 local function gpsTo(spot: any): boolean
 	if Jobs.cityAt(spot.stop.x, spot.stop.z) == nil then

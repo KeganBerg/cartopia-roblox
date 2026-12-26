@@ -77,7 +77,7 @@ local function treat(kind: string, hand: BasePart): Model
 		local knot = piece(m, "Knot", Enum.PartType.Ball, Vector3.new(0.4, 0.4, 0.4), colour)
 		weld(hand, knot, grip * CFrame.new(0, 4.3, 0))
 	elseif kind == "hotdog" then
-		-- Meridian Arena's stands (server/Arena): a hot dog in its bun, mustard along it.
+		-- Velora Arena's stands (server/Arena): a hot dog in its bun, mustard along it.
 		local bun = piece(m, "Bun", Enum.PartType.Cylinder, Vector3.new(1.3, 0.42, 0.42), Color3.fromHex("#d9a35b"))
 		weld(hand, bun, grip * CFrame.new(0, 0.25, 0))
 		local dog = piece(m, "Sausage", Enum.PartType.Cylinder, Vector3.new(1.5, 0.26, 0.26), Color3.fromHex("#a5432a"))
@@ -158,7 +158,7 @@ local function sit(player: Player, seat: Seat)
 	seat:Sit(humanoid)
 end
 
--- (Meridian Arena's stands hand out treats too: server/Arena.)
+-- (Velora Arena's stands hand out treats too: server/Arena.)
 HubProps.hold = hold
 
 function HubProps.start(world: Model)

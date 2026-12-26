@@ -1,7 +1,7 @@
 // Turns the loading screen's art into images Roblox can show (src/first/LoadingScreen.luau):
 //   - the "Cartopia" wordmark, from the web's own outline (scripts/splash/wordmark.path)
 //   - Main Street side on (tools/splash/art/side/street-<season>.webp: the web's, with no parked
-//     cars) and Meridian's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
+//     cars) and Velora's skyline behind it (tools/splash/art/side/skyline-<season>.webp), each
 //     cut into tiles across, as Roblox shows an image at most 1024 pixels on a side; the loading
 //     screen lays the tiles end to end and scrolls them as one endless strip
 //   - every car side on in one sheet (tools/splash/art/side/cars, packed by pack.mjs there): the

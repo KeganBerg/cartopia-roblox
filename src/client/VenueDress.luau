@@ -600,10 +600,10 @@ end
 -- ---- Main Street's towers ---------------------------------------------------------------------------
 
 -- The skyline behind Main Street's shops (RaceScene Skyline) comes across as plain boxes: they
--- wear the city's window picture, as Meridian's far towers do (client/Horizon), on the faces the
+-- wear the city's window picture, as Velora's far towers do (client/Horizon), on the faces the
 -- strip sees, and at night about half their windows light.
 local SIDES: { { any } } = { { Enum.NormalId.Front, -Vector3.zAxis }, { Enum.NormalId.Back, Vector3.zAxis }, { Enum.NormalId.Left, -Vector3.xAxis }, { Enum.NormalId.Right, Vector3.xAxis } }
-local WINDOW = 12 -- studs a window (the towers stand smaller here than Meridian's)
+local WINDOW = 12 -- studs a window (the towers stand smaller here than Velora's)
 local function towers(roots: { Instance }, frame: CFrame, phone: boolean)
 	local pictures = (Catalog.TEXTURES or {}) :: any
 	local look = pictures.tower

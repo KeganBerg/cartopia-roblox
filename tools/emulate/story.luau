@@ -1,5 +1,5 @@
 --!nocheck
--- The story's cards (shared/Story "Meridian Nights") on the HUD, for render.mjs:
+-- The story's cards (shared/Story "Velora Nights") on the HUD, for render.mjs:
 --   SHOW=talk|card|prize|race|lost|drift [WHO=maya|jett|mei|sal|gus] [QUEST=id] [CH=n] [RACE=jett1|jett2]
 --   [SIZE=WxH] lune run tools/emulate/story.luau build/place.rbxl
 --   node tools/emulate/render.mjs /tmp/web build/empty.json out.png build/story-gui.json   (SIZE=...)

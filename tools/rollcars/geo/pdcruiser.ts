@@ -5,7 +5,7 @@ import { glassRing, plane, poly, type ExoticFit, type ExoticHelpers } from '../e
 import { body, brakes, cabin, canopy, rr, tube, wells } from './kit'
 import { SIDES, box, bumper, grille, lamp, lightBar, plate, rbox } from '../serviceCars/svckit'
 
-// Meridian PD Cruiser: the police chases' prize for player cops (Roblox only), kept after 25
+// Velora PD Cruiser: the police chases' prize for player cops (Roblox only), kept after 25
 // busts. The city's black-and-white patrol car turned pursuit special: lower and wider than the
 // patrol sedan, a long bonnet with a black push bar and a bulge, a slim light bar (red, white,
 // blue), white front doors with the gold star and a blue line, a spotlight on the driver's pillar,

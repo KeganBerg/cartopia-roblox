@@ -1,7 +1,7 @@
 --!strict
--- The Meridian Reserve and The Hideout on this player's screen (shared/Reserve lays them out;
+-- The Velora Reserve and The Hideout on this player's screen (shared/Reserve lays them out;
 -- server/Heists runs the heists planned at The Hideout's table). Built on this client only, like
--- the Meridian Museum (client/Museum):
+-- the Velora Museum (client/Museum):
 --
 --   - from across the city: its shape (the podium, the hall, the portico, the roof, the garage);
 --   - within a few hundred studs: the whole bank and the garage, a few hundred parts a frame;

@@ -194,7 +194,7 @@ local function goTo(ctx: any, stat: string, def: string?)
 	elseif stat == "taxiFares" then
 		warpThen(ctx, "place:taxi", "Sal's Cabs", "🚕 Walk up to the TAXI sign by the hotel and start a shift.")
 	elseif stat == "deliveries" then
-		warpThen(ctx, "place:parcel", "Meridian Parcel Co.", "📦 Walk up to the PARCEL sign outside the post office and start a shift.")
+		warpThen(ctx, "place:parcel", "Velora Parcel Co.", "📦 Walk up to the PARCEL sign outside the post office and start a shift.")
 	elseif stat == "fishCaught" or stat == "fishRare" then
 		-- (Old Pete's free rod first, if they don't have one yet.)
 		local Rules = require(ReplicatedStorage.Shared.Fishing) :: any
