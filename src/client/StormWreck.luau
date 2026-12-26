@@ -27,6 +27,9 @@ local StormWreck = {}
 -- Pieces in the air at once (past this, one lands where it's going without the flight).
 StormWreck.MOST = 200
 StormWreck.MOST_LOW = 60
+-- Seconds a frame spent working out what the wind takes.
+StormWreck.WORK = 0.003
+StormWreck.WORK_LOW = 0.002
 local FADE = 1.6 -- seconds the rubble takes to fade out, and the farm to fade back
 
 local function smooth(e0: number, e1: number, x: number): number
@@ -200,10 +203,21 @@ local function chainFor(seed: number, t: number): ({ any }, number)
 	return chain, back
 end
 
--- Works out each piece's fate on a farm model (the first storm in the chain that takes it).
-local function prepare(model: Model, seed: number, chain: { any }, back: number, key: string): Wreck
+-- Works out each piece's fate on a farm model (the first storm in the chain that takes it). A farm has
+-- hundreds of pieces and each looks up the ground it lands on, which all at once froze a phone for a
+-- moment: `rest` is called after each piece, and holds it over to the next frame when this one's share
+-- of time is spent.
+local function prepare(model: Model, seed: number, chain: { any }, back: number, key: string, old: Wreck?, rest: () -> ()): Wreck
 	local w: Wreck = { model = model, seed = seed, pieces = {}, back = back, key = key }
+	-- (Torn up already: each piece is known by where it stood, not by where it lies now.)
+	local had: { [Instance]: Piece } = {}
+	if old then
+		for _, p in old.pieces do
+			had[p.inst] = p
+		end
+	end
 	for _, child in model:GetChildren() do
+		rest()
 		local name = child.Name
 		local isTree = child:IsA("Model")
 		if not isTree and not child:IsA("BasePart") then
@@ -212,9 +226,10 @@ local function prepare(model: Model, seed: number, chain: { any }, back: number,
 		if not isTree and not Rules.CLASS[name] then
 			continue
 		end
-		local cf0 = if isTree then (child :: Model):GetPivot() else (child :: BasePart).CFrame
-		local size = if isTree then (child :: Model):GetExtentsSize() else (child :: BasePart).Size
-		if isTree then
+		local was = had[child]
+		local cf0 = if was then was.cf0 elseif isTree then (child :: Model):GetPivot() else (child :: BasePart).CFrame
+		local size = if was then was.size elseif isTree then (child :: Model):GetExtentsSize() else (child :: BasePart).Size
+		if isTree and not was then
 			-- (A tree's pivot is at its foot: its middle is half its height up.)
 			cf0 = cf0 * CFrame.new(0, size.Y / 2, 0)
 		end
@@ -223,9 +238,13 @@ local function prepare(model: Model, seed: number, chain: { any }, back: number,
 			local fate = Rules.fate(s, seed, if isTree then "Tree" else name, pos.X, pos.Y, pos.Z, landing)
 			if fate then
 				local trans, collide = {}, {}
-				for _, part in partsOf(child) do
-					trans[part] = part.Transparency
-					collide[part] = part.CanCollide
+				if was then
+					trans, collide = was.trans, was.collide
+				else
+					for _, part in partsOf(child) do
+						trans[part] = part.Transparency
+						collide[part] = part.CanCollide
+					end
 				end
 				local p: Piece = { inst = child, cf0 = cf0, size = size, trans = trans, collide = collide, fate = fate, rest = cf0, state = "stand" }
 				p.rest = if fate.how == "fly" or fate.how == "topple" then restOf(p) else cf0
@@ -284,6 +303,9 @@ local function settle(w: Wreck, p: Piece, t: number, most: number)
 	end
 	if t < f.at then
 		if p.state ~= "stand" then
+			if p.state == "fly" then
+				flying -= 1
+			end
 			setCF(p, treeCF(p, p.cf0))
 			setFade(p, 0)
 			setSolid(p, true)
@@ -332,6 +354,72 @@ local function tagSeed(tag: string): number?
 	return tonumber(string.sub(tag, 6))
 end
 
+-- The farms waiting to be worked out (prepare), a little each frame.
+type Job = { model: Model, seed: number, key: string, run: thread }
+local jobs: { Job } = {}
+local jobFor: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+local spentBy = 0
+
+local function startJob(model: Model, seed: number, chain: { any }, back: number, key: string)
+	jobFor[model] = key
+	local run = coroutine.create(function()
+		local old = wrecks[model]
+		local w = prepare(model, seed, chain, back, key, old, function()
+			if os.clock() > spentBy then
+				coroutine.yield()
+			end
+		end)
+		-- (Hit again while it lay torn up: a piece already down goes on from there.)
+		if old then
+			local state: { [Instance]: Piece } = {}
+			for _, p in w.pieces do
+				state[p.inst] = p
+			end
+			for _, p in old.pieces do
+				local q = state[p.inst]
+				if q and q.fate.at == p.fate.at then
+					q.state = p.state
+				else
+					if p.state == "fly" then
+						flying -= 1
+					end
+					-- (Back where it stood, for this storm to take or leave.)
+					if p.state ~= "stand" then
+						setCF(p, treeCF(p, p.cf0))
+						setFade(p, 0)
+						setSolid(p, true)
+					end
+				end
+			end
+		end
+		wrecks[model] = w
+	end)
+	table.insert(jobs, { model = model, seed = seed, key = key, run = run })
+end
+
+-- Up to `most` seconds of that work.
+local function work(most: number)
+	spentBy = os.clock() + most
+	while jobs[1] do
+		local j = jobs[1]
+		if j.model.Parent and jobFor[j.model] == j.key then
+			local ok, err = coroutine.resume(j.run)
+			if not ok then
+				warn("StormWreck:", err)
+			end
+		end
+		if not j.model.Parent or jobFor[j.model] ~= j.key or coroutine.status(j.run) == "dead" then
+			table.remove(jobs, 1)
+			if jobFor[j.model] == j.key then
+				jobFor[j.model] = nil
+			end
+		end
+		if os.clock() > spentBy then
+			return
+		end
+	end
+end
+
 local function check(model: Model, seed: number, t: number)
 	if skipped()[seed] then
 		return
@@ -362,15 +450,10 @@ local function check(model: Model, seed: number, t: number)
 	end
 	local key = table.concat(ids, ",")
 	if not old or old.key ~= key then
-		if old then
-			for _, p in old.pieces do
-				if p.state == "fly" then
-					flying -= 1
-				end
-			end
+		if jobFor[model] ~= key then
+			startJob(model, seed, chain, back, key)
 		end
-		old = prepare(model, seed, chain, back, key)
-		wrecks[model] = old
+		return
 	end
 	old.back = back
 end
@@ -379,14 +462,9 @@ function StormWreck.start()
 	Farmland.onBuilt(function(tag: string, _lod: string, model: Model)
 		local seed = tagSeed(tag)
 		if seed then
-			local t = workspace:GetServerTimeNow()
-			check(model, seed, t)
-			local w = wrecks[model]
-			if w then
-				for _, p in w.pieces do
-					settle(w, p, t, 0)
-				end
-			end
+			-- (Its pieces go to where they lie as soon as they're worked out, while the farm's still
+			-- fading in: the frames below.)
+			check(model, seed, workspace:GetServerTimeNow())
 		end
 	end)
 	-- Every second: which built farms are storm-hit now (a storm coming, torn up, or back).
@@ -421,7 +499,9 @@ function StormWreck.start()
 	-- Every frame: the pieces in the air, and any that just went or came back.
 	RunService.Heartbeat:Connect(function()
 		local t = workspace:GetServerTimeNow()
-		local most = if Detail.low() then StormWreck.MOST_LOW else StormWreck.MOST
+		local low = Detail.low()
+		local most = if low then StormWreck.MOST_LOW else StormWreck.MOST
+		work(if low then StormWreck.WORK_LOW else StormWreck.WORK)
 		for model, w in wrecks do
 			if not model.Parent then
 				for _, p in w.pieces do
