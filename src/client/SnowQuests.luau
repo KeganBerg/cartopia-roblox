@@ -370,18 +370,18 @@ function SnowQuests.start()
 		beam.Width0, beam.Width1 = 3, 26
 		beam.FaceCamera = true
 		beam.Segments = 1
-		beam.LightEmission = 1
+		beam.LightEmission = 0.35
 		beam.LightInfluence = 0
-		beam.Color = ColorSequence.new(hex("#ff5340"), hex("#ff8a6a"))
+		beam.Color = ColorSequence.new(hex("#ff1f14"), hex("#e8261a"))
 		beam.Parent = p
 		local light = Instance.new("PointLight")
-		light.Range = 46
-		light.Color = hex("#ff4a38")
+		light.Range = 38
+		light.Color = hex("#ff2a1c")
 		light.Shadows = false
 		light.Parent = p
 		local smoke = spray(p, 7, 6, 5)
-		smoke.Color = ColorSequence.new(hex("#ff9a88"), hex("#e8b8b0"))
-		smoke.LightEmission = 0.4
+		smoke.Color = ColorSequence.new(hex("#f0382a"), hex("#c4574c"))
+		smoke.LightEmission = 0.15
 		smoke.Speed = NumberRange.new(7, 11)
 		smoke.SpreadAngle = Vector2.new(9, 9)
 		flare = { part = p, beam = beam, light = light }
@@ -394,7 +394,7 @@ function SnowQuests.start()
 		local left = ends and (tonumber(ends) :: number) - workspace:GetServerTimeNow()
 		return if left and left > 0 then left else nil
 	end
-	local tray: { model: Model, char: Model, steam: { ParticleEmitter }, joints: { { m: Motor6D, cf: CFrame } } }? = nil
+	local tray: { model: Model, char: Model, steam: { ParticleEmitter }, joints: { { m: any, cf: CFrame } } }? = nil
 	local function dropTray()
 		if tray then
 			tray.model:Destroy()
@@ -426,8 +426,9 @@ function SnowQuests.start()
 		-- Both arms out under it: upper arms a little forward, forearms level.
 		local joints = {}
 		for name, cf in { RightShoulder = CFrame.Angles(0.5, 0, 0.06), LeftShoulder = CFrame.Angles(0.5, 0, -0.06), RightElbow = CFrame.Angles(1.0, 0, 0), LeftElbow = CFrame.Angles(1.0, 0, 0), RightWrist = CFrame.identity, LeftWrist = CFrame.identity } do
-			local j = char:FindFirstChild(name, true)
-			if j and j:IsA("Motor6D") then
+			-- (The avatar's joints are Motor6Ds, or AnimationConstraints with Roblox's newer rig.)
+			local j = char:FindFirstChild(name, true) :: any
+			if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then
 				table.insert(joints, { m = j, cf = cf })
 			end
 		end
@@ -458,7 +459,7 @@ function SnowQuests.start()
 		if flare then
 			local k = SQ.flare(os.clock())
 			flare.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.6 * k), NumberSequenceKeypoint.new(0.5, 1 - 0.32 * k), NumberSequenceKeypoint.new(1, 1) })
-			flare.light.Brightness = 3.2 * k
+			flare.light.Brightness = 1.3 * k
 		end
 
 		local left = if here and progress.cocoarun == 1 then cocoaLeft() else nil
@@ -505,7 +506,7 @@ function SnowQuests.start()
 					close = true
 				end
 			end
-			local rate = if speed < 6 then 0 else math.min(speed / 60, 1) * (if close then 60 else 16)
+			local rate = if speed < 6 then 0 else math.min(speed / 60, 1) * (if close then 110 else 34)
 			bb.left.Rate, bb.right.Rate = rate, rate
 		elseif blade then
 			blade.part:Destroy()

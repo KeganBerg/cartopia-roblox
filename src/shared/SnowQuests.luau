@@ -26,6 +26,7 @@ local Snow = shared("Snowcrest")
 local Landscape = shared("Landscape")
 local SnowTown = shared("SnowTown")
 local SnowPlaces = shared("SnowPlaces")
+local Kit = shared("IslandKit")
 
 local SnowQuests = {}
 
@@ -107,6 +108,7 @@ export type Drift = Stand & { yaw: number, s: number, side: number }
 
 SnowQuests.DRIFTS = 12
 SnowQuests.CLEAR = 13 -- how close (studs) the snowcat's middle comes to clear a drift
+SnowQuests.BLADE = { ahead = 9.7, reach = 6, half = 12 } -- or its blade: this far ahead of the middle, reaching into a drift this far along the way and to each side
 SnowQuests.DRIFTS_KEY = "ploughpass.drifts" -- the saved key: a bit for each drift cleared
 SnowQuests.DONE_KEY = "ploughpass.done" -- and all of them (the quest's step needs it)
 SnowQuests.ALL = 2 ^ SnowQuests.DRIFTS - 1
@@ -141,15 +143,27 @@ function SnowQuests.drifts(): { Drift }
 	return out
 end
 
--- Drifts cleared by a snowcat at (x, z) with those in `mask` gone already: the new mask.
-function SnowQuests.clear(mask: number, x: number, z: number): number
+-- Drifts cleared by a snowcat at (x, z), facing (fx, fz) if it's known, with those in `mask` gone
+-- already: the new mask.
+function SnowQuests.clear(mask: number, x: number, z: number, fx: number?, fz: number?): number
 	for i, d in SnowQuests.drifts() do
 		local bit = 2 ^ (i - 1)
-		if bit32.band(mask, bit) == 0 and (d.x - x) ^ 2 + (d.z - z) ^ 2 <= SnowQuests.CLEAR * SnowQuests.CLEAR then
+		if bit32.band(mask, bit) == 0 and SnowQuests.under(d.x - x, d.z - z, fx, fz) then
 			mask += bit
 		end
 	end
 	return mask
+end
+
+-- Whether a drift (dx, dz) off the snowcat's middle is under it or its blade.
+function SnowQuests.under(dx: number, dz: number, fx: number?, fz: number?): boolean
+	local B = SnowQuests.BLADE
+	if dx * dx + dz * dz <= SnowQuests.CLEAR * SnowQuests.CLEAR then
+		return true
+	elseif fx and fz then
+		return math.abs(dx * fx + dz * fz - B.ahead) <= B.reach and math.abs(dx * fz - dz * fx) <= B.half
+	end
+	return false
 end
 
 function SnowQuests.count(mask: number): number
@@ -180,6 +194,19 @@ end
 -- shows, and without the snow lying on it.
 SnowQuests.CAT_SCALE = 1 / 0.8
 SnowQuests.CAT_COLOR = "#f2a516"
+-- Its driver's seat, as server/Driver's cabins are measured (studs at the car's scale 1, +z forward,
+-- from its middle on the ground): on the cushion, high in the cab behind the wheel. (tall: a cab with
+-- room to sit up in, not a car's.)
+SnowQuests.CAT_CABIN = {
+	hip = { 0, 6.95 * 1.25, 1.3 * 1.25 },
+	back = 0.06,
+	wheel = { 0, 7.75 * 1.25, 2.35 * 1.25 },
+	tilt = 0.9,
+	rim = 0.62 * 1.25,
+	pedals = { 0, 6.05 * 1.25, 2.95 * 1.25 },
+	roof = 2.65 * 1.25,
+	tall = true,
+}
 function SnowQuests.catPieces(): { Piece }
 	local k = SnowQuests.CAT_SCALE
 	local raw: { Piece } = {}
@@ -197,22 +224,30 @@ function SnowQuests.catPieces(): { Piece }
 		if p.n == "CatGlass" then
 			q.t = 0.6
 		end
+		-- (The seat's back rises behind the driver's.)
+		if p.n == "CatSeat" then
+			q.y, q.h = 7.9 * k, 2.6 * k
+		end
 		table.insert(out, q)
 	end
+	-- The seat's cushion on its pedestal, and the wheel on its column before it.
+	local C = SnowQuests.CAT_CABIN
+	Kit.box(out, "CatSeatPost", "Block", 0, 6.15 * k, C.hip[3], 1.2 * k, 0.5 * k, 1.2 * k, "#33383e", "Metal", { lod = "near" })
+	Kit.box(out, "CatCushion", "Block", 0, C.hip[2] - 0.17 * k, C.hip[3] + 0.05 * k, 2.1 * k, 0.36 * k, 1.9 * k, "#1d2023", "Fabric", { lod = "near" })
+	local w, n = C.wheel, 10
+	local function rim(a: number): { number }
+		return { w[1] + math.cos(a) * C.rim, w[2] + math.sin(a) * C.rim * math.cos(C.tilt), w[3] + math.sin(a) * C.rim * math.sin(C.tilt) }
+	end
+	for i = 0, n - 1 do
+		Kit.rod(out, "CatWheelRim", rim(i / n * 2 * math.pi), rim((i + 1) / n * 2 * math.pi), 0.2 * k, "#15171a", "SmoothPlastic", { lod = "near" })
+	end
+	for i = 0, 2 do
+		Kit.rod(out, "CatWheelSpoke", w, rim(math.pi / 2 + i / 3 * 2 * math.pi), 0.12 * k, "#8d9399", "Metal", { lod = "near" })
+	end
+	Kit.rod(out, "CatColumn", w, { 0, 5.9 * k, w[3] + 0.9 * k }, 0.24 * k, "#33383e", "Metal", { lod = "near" })
 	return out
 end
 
--- Its driver's seat, as server/Driver's cabins are measured (studs at the car's scale 1, +z forward,
--- from its middle on the ground): up on the cab's floor behind the wheel.
-SnowQuests.CAT_CABIN = {
-	hip = { 0, 6.35 * 1.25, 1.2 * 1.25 },
-	back = 0.08,
-	wheel = { 0, 7.7 * 1.25, 3.3 * 1.25 },
-	tilt = 1.0,
-	rim = 1.3 * 1.25,
-	pedals = { 0, 6.1 * 1.25, 3.9 * 1.25 },
-	roof = 3.3 * 1.25,
-}
 -- What server/IslandRentals builds and marks it as (its nose power: a steady, strong crawl).
 SnowQuests.RIDE = { id = "snowcat", model = "snowcat", name = "SNOWCAT 4", color = SnowQuests.CAT_COLOR, pi = 46 }
 SnowQuests.CAT_REACH = 16 -- how close you get in from
@@ -234,6 +269,7 @@ function SnowQuests.register(Catalog: any)
 			rim = c.rim,
 			pedals = V.new(c.pedals[1], c.pedals[2], c.pedals[3]),
 			roof = c.roof,
+			tall = c.tall,
 		}
 	end
 end

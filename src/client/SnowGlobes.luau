@@ -14,6 +14,7 @@ local Finds = require(script.Parent.Finds) :: any
 local hex = Color3.fromHex
 local WOOD, WOOD_DARK, BRASS = hex("#8a4a2a"), hex("#5f3019"), hex("#f0b93a")
 local SNOW, PINE, PINE_DARK = hex("#ffffff"), hex("#2f8f57"), hex("#1f6b40")
+local ICY = hex("#cfe3f5") -- the snowman: a shade off the real snow behind the glass
 local ONE = Vector3.new(1, 1, 1)
 local part = Finds.part
 
@@ -65,14 +66,14 @@ local INSIDE: { [string]: (Model) -> () } = {
 	end,
 	snowman = function(m)
 		local coal, scarf = hex("#23262e"), hex("#e0343f")
-		ball(m, "Body", Vector3.new(0, -0.22, 0), Vector3.new(0.72, 0.64, 0.72), hex("#f3f8fd"))
-		ball(m, "Chest", Vector3.new(0, 0.16, 0), Vector3.new(0.52, 0.48, 0.52), SNOW)
-		ball(m, "Head", Vector3.new(0, 0.49, 0), Vector3.new(0.4, 0.38, 0.4), SNOW)
-		disc(m, "Scarf", 0.33, 0.42, 0.09, scarf, Enum.Material.Fabric)
+		ball(m, "Body", Vector3.new(0, -0.22, 0), Vector3.new(0.72, 0.64, 0.72), ICY)
+		ball(m, "Chest", Vector3.new(0, 0.16, 0), Vector3.new(0.52, 0.48, 0.52), ICY)
+		ball(m, "Head", Vector3.new(0, 0.49, 0), Vector3.new(0.4, 0.38, 0.4), ICY)
+		disc(m, "Scarf", 0.33, 0.46, 0.12, scarf, Enum.Material.Fabric)
 		part(m, "ScarfEnd", Vector3.new(0.11, 0.27, 0.05), CFrame.new(0.13, 0.19, 0.25) * CFrame.Angles(-0.12, 0, 0.12), scarf, nil, Enum.Material.Fabric)
 		ball(m, "Nose", Vector3.new(0, 0.48, 0.25), Vector3.new(0.07, 0.07, 0.24), hex("#ff8a2a"))
 		for _, s in { -1, 1 } do
-			ball(m, "Eye", Vector3.new(s * 0.08, 0.55, 0.175), Vector3.new(0.055, 0.055, 0.04), coal)
+			ball(m, "Eye", Vector3.new(s * 0.08, 0.55, 0.175), Vector3.new(0.075, 0.075, 0.05), coal)
 			part(m, "Arm", Vector3.new(0.46, 0.045, 0.045), CFrame.new(s * 0.42, 0.25, 0) * CFrame.Angles(0, 0, s * 0.45), WOOD_DARK)
 		end
 		for k = 0, 2 do
