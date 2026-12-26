@@ -4562,8 +4562,15 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			if not crewDesk:crew(mine.crew.id).members["9"] then
 				table.insert(problems, "accepting Ivo's request didn't let him in")
 			end
-			-- Make Mina a Co-Leader, then leave: she takes the lead.
+			-- Make Mina a Co-Leader (her row's ⚙️ opens the tools), then leave: she takes the lead.
 			local mina = hud.gui:FindFirstChild("Member8", true)
+			local gear = mina and mina:FindFirstChild("ManageDriver", true)
+			local gearButton = gear and (if gear:IsA("GuiButton") then gear else gear:FindFirstChildWhichIsA("GuiButton", true))
+			if gearButton then
+				signalFor(gearButton, "Activated"):Fire()
+				Emu.resumeWaits()
+			end
+			mina = hud.gui:FindFirstChild("Member8", true)
 			local promote = mina and mina:FindFirstChild("Make Co-Leader", true)
 			local promoteButton = promote and (if promote:IsA("GuiButton") then promote else promote:FindFirstChildWhichIsA("GuiButton", true))
 			if promoteButton then
@@ -4575,8 +4582,8 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			press("CrewGear")
 			shot("crew-settings", nil)
-			press("Leave")
-			press("Leave")
+			press("LeaveRow")
+			press("LeaveRow")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
 				table.insert(problems, "leaving didn't hand the lead to Mina")
 			end
@@ -4655,6 +4662,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			shot("crew-parts", nil)
 			press("ladder")
+			Emu.resumeWaits()
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
