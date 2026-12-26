@@ -31,8 +31,8 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
--- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges along both
--- sides; rebuilt since, not looked at yet).
+-- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges, then stripes;
+-- rebuilt as beams since, not looked at yet).
 Reflections.ON = { lamps = true, heads = true, streaks = false }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
@@ -280,58 +280,50 @@ local function glint(i: number): Glint
 	return g
 end
 
--- A streak is a soft band of the lamp's colour, fading out to both sides and both ends. A
--- SurfaceGui on a part's Top face runs its canvas X along the part's Z (the streak's length), and
--- a UIGradient on the CanvasGroup itself drew nothing in Studio, so the two fades are built from
--- plain Frames: thin rows side by side, each fading along the length, fainter towards the sides.
-type Streak = { part: Part, group: CanvasGroup, rows: { Frame } }
+-- A streak is a Beam lying on the road, stretched over one soft glow picture, so both sides and both
+-- ends fade out by themselves. It faces the camera: its length points at the eye, so turning to face
+-- it leaves its width level, flat on the road.
+-- (Tried and dropped after Studio checks, 2026-12-26: a SurfaceGui with a CanvasGroup. Studio drew
+-- neither the group's gradient nor its GroupTransparency, so streaks had hard sides or stripes and
+-- stayed on dry roads.)
+type Streak = { part: Part, a0: Attachment, a1: Attachment, beam: Beam, alpha: number }
 local streaks: { Streak } = {}
-local ROWS = 24
-local function rowFade(k: number): NumberSequence
-	local d = ((k - 0.5) / ROWS - 0.5) * 2 -- -1..1 across
-	local side = math.exp(-d * d * 4.5) * (1 - d * d)
-	local keys = {}
-	for i = 0, 18 do
-		-- The same towards both ends, so it doesn't matter which way round the canvas lies.
-		local x = i / 18
-		table.insert(keys, NumberSequenceKeypoint.new(x, 1 - side * 0.9 * math.sin(math.pi * x) ^ 2))
-	end
-	return NumberSequence.new(keys)
-end
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
 		local part = bare("WetStreak")
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Top
-		gui.LightInfluence = 0
-		gui.Brightness = Reflections.STREAK.brightness
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(384, ROWS * 4)
-		local group = Instance.new("CanvasGroup")
-		group.BackgroundTransparency = 1
-		group.Size = UDim2.fromScale(1, 1)
-		group.GroupTransparency = 1
-		local rows = {}
-		for k = 1, ROWS do
-			local row = Instance.new("Frame")
-			row.BorderSizePixel = 0
-			row.BackgroundColor3 = Color3.new(1, 1, 1)
-			row.Position = UDim2.fromOffset(0, (k - 1) * 4)
-			row.Size = UDim2.new(1, 0, 0, 4)
-			local along = Instance.new("UIGradient")
-			along.Transparency = rowFade(k)
-			along.Parent = row
-			row.Parent = group
-			rows[k] = row
-		end
-		group.Parent = gui
-		gui.Parent = part
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent = part
+		a1.Parent = part
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Texture = "rbxasset://textures/particles/forcefield_glow_main.dds"
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+		beam.TextureSpeed = 0
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = Reflections.STREAK.brightness
+		beam.Transparency = NumberSequence.new(1)
+		beam.Enabled = false
+		beam.Parent = part
 		part.Parent = holder()
-		s = { part = part, group = group, rows = rows }
+		s = { part = part, a0 = a0, a1 = a1, beam = beam, alpha = 0 }
 		streaks[i] = s
 	end
 	return s
+end
+local function showStreak(s: Streak, alpha: number)
+	-- (In steps of a hundredth, so nothing is written on frames that change nothing you could see.)
+	alpha = math.round(math.clamp(alpha, 0, 1) * 100) / 100
+	if alpha ~= s.alpha then
+		s.alpha = alpha
+		s.beam.Transparency = NumberSequence.new(1 - alpha)
+		s.beam.Enabled = alpha > 0
+	end
 end
 
 type Heads = { part: Part, lights: { SpotLight } }
@@ -493,28 +485,27 @@ local function step(dt: number)
 			local g = Reflections.ground(p) :: number
 			local height = p.Position.Y - g
 			local s = streak(i)
-			local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
+			local foot = Vector3.new(p.Position.X, g + 0.15, p.Position.Z)
 			local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
 			local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
 			local S = Reflections.STREAK
 			-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
 			local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
-			s.part.Size = Vector3.new(wide, 0.05, len)
+			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 2.5, 6, 12) -- (the glow picture fades well inside its edges)
+			s.beam.Width0 = wide
+			s.beam.Width1 = wide
+			s.beam.Color = ColorSequence.new(p.Color)
 			-- From just past the point under the lamp out towards the eye.
-			s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-			if s.rows[1].BackgroundColor3 ~= p.Color then
-				for _, row in s.rows do
-					row.BackgroundColor3 = p.Color
-				end
-			end
+			s.part.CFrame = CFrame.new(foot)
+			s.a0.Position = -dir * wide * 0.3
+			s.a1.Position = dir * (len - wide * 0.3)
 			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
 			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
-			s.group.GroupTransparency = 1 - strength * close * share(over, i, b.streaks, focus, Reflections.REACH)
+			showStreak(s, strength * close * share(over, i, b.streaks, focus, Reflections.REACH))
 		end
 	end
 	for i = ns + 1, shownStreaks do
-		streaks[i].group.GroupTransparency = 1
+		showStreak(streaks[i], 0)
 	end
 	shownStreaks = ns
 end
