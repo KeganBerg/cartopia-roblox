@@ -37,7 +37,9 @@ local WINTER_GREENS = { "#c9b98f", "#bfae84", "#d6c79d" }
 
 -- The Roblox game's winter ground: frosted grass under a dusting of snow, not the web's white
 -- blanket (Kegan, 2026-12-08: "way too much snow"). tools/models/export.test.tsx bakes the same
--- two colours into PALETTES.winter, so keep them in step.
+-- two colours into PALETTES.winter, so keep them in step. The ground itself is drawn as snow since
+-- 2026-12-26 (his later pick, client/SeasonLook): these are what its parts are recognised by, and
+-- what a changeover blends through.
 SeasonColours.FROST = { grass = "#bccaa9", ground = "#a9b793" }
 
 -- A season's palette as the Roblox game draws it (winter's ground frosted).

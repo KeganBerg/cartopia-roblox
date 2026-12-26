@@ -722,6 +722,9 @@ local function roadLook(base: Color3, wet: number, cover: number): Color3
 end
 
 local function groundLook(p: BasePart, wet: number, cover: number)
+	if p.Material == Enum.Material.Snow then
+		return -- (a winter lawn, client/SeasonLook: snow already, and the land round it isn't coated)
+	end
 	local base = p:GetAttribute("WeatherColor")
 	if typeof(base) ~= "Color3" then
 		base = p.Color

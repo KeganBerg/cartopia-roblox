@@ -93,7 +93,9 @@ end
 -- (server/MeadowGround), which Roblox doesn't draw past the streaming radius, so the flat parts
 -- show from afar and must read as the same snow; the rest of the year grass, as the Terrain's.
 -- (Its own picture hidden: beside the Terrain it drew as pale sheets with hard edges, 2026-12-26.)
-local MEADOW_SNOW = Color3.fromHex("#eef2f6")
+-- A little brighter than the Terrain's own snow colour: the same colour draws about 3% darker on a
+-- part (measured either side of a town's fence in Studio, 2026-12-26: 233 to 241).
+local MEADOW_SNOW = Color3.fromHex("#f7fbff")
 -- Terrain's Grass draws the same colour yellower and brighter than a part's Grass does (measured
 -- side by side in Studio, 2026-12-26), so the parts are tinted by the difference.
 local GRASS_AS_TERRAIN = Vector3.new(1.64, 1.26, 1.03)
@@ -109,6 +111,35 @@ local function snowMeadow(p: BasePart, on: boolean)
 	for _, t in p:GetChildren() do
 		if t:IsA("Texture") and t.Name == "Ground" then
 			t.Transparency = 1
+		end
+	end
+end
+
+-- The town's own lawn (turf and the plots under it) in winter: the same snow as the meadow round
+-- it, so no square shows where the land changes hands (Kegan picked "Snowy lawn", 2026-12-26, over
+-- the frosted green). The rest of the year it keeps its mown picture on plain plastic.
+local function snowLawn(p: BasePart, on: boolean)
+	p.Material = if on then Enum.Material.Snow else Enum.Material.SmoothPlastic
+	if on then
+		p.Color = MEADOW_SNOW
+		for _, t in p:GetChildren() do
+			if t:IsA("Texture") and t.Name == "Ground" then
+				t.Transparency = 1
+			end
+		end
+	end
+end
+
+-- Town weather coats the ground over the look it found (client/TownWeather groundLook) and puts
+-- that back afterwards: a part repainted while coated must have the new look put back, not the old.
+local function rebase(p: BasePart)
+	if p:GetAttribute("WeatherColor") == nil then
+		return
+	end
+	p:SetAttribute("WeatherColor", p.Color)
+	for _, t in p:GetChildren() do
+		if t:IsA("Texture") and t.Name == "Ground" and t:GetAttribute("WeatherT") ~= nil then
+			t:SetAttribute("WeatherT", t.Transparency)
 		end
 	end
 end
@@ -134,7 +165,10 @@ local function paint(p: BasePart, s: Seen)
 		tintGround(p, s.hex, to)
 		if p.Name == "Meadow" then
 			snowMeadow(p, target == "winter")
+		else
+			snowLawn(p, target == "winter")
 		end
+		rebase(p)
 	end
 	if s.hide then
 		p.Transparency = if SeasonColours.shows(s.hide, target) then s.see else 1

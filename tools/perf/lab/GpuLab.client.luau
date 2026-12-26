@@ -360,6 +360,12 @@ local function run()
 	local screen = workspace.CurrentCamera.ViewportSize
 	say({ name = "started", screen = { screen.X, screen.Y }, quality = tostring(UserSettings():GetService("UserGameSettings").SavedQualityLevel) })
 	task.wait(WAIT)
+	-- (The flashing lights warning is up on every visit, over a dimmed view, till it's answered.)
+	for _, d in player.PlayerGui:GetDescendants() do
+		if d.Name == "FlashWarning" and d:IsA("GuiObject") then
+			d:Destroy()
+		end
+	end
 	local Client = player:WaitForChild("PlayerScripts"):WaitForChild("Client")
 	TownCamera = require(Client:WaitForChild("TownCamera")) :: any
 	CarDrive = require(Client:WaitForChild("CarDrive")) :: any
@@ -387,7 +393,7 @@ local function run()
 		measure(place)
 		keep:Disconnect()
 	end
-	local f = Places.FARMS[1]
+	local f = Places.FARMS[1].farm
 	local ground = Land.sample(f.x, f.z).h
 	local fx, fz = f.x + 130, f.z + 90
 	stand("farm", Vector3.new(fx, math.max(ground, Land.sample(fx, fz).h) + 12, fz), Vector3.new(f.x, ground + 8, f.z))
