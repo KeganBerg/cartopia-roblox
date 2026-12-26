@@ -4266,6 +4266,29 @@ MORE.bakery = function(kit)
 	aboard(kit, 4, 3.5, "#6b2e1f", "FRESH TODAY")
 end
 
+-- A buttoned leather armchair facing (fa, 0) or (0, fb).
+local function clubChair(kit: Kit, a: number, b: number, fa: number, fb: number, c: string)
+	local along = fa ~= 0
+	local function part(n: string, f: number, s: number, y0: number, fw: number, h: number, sw: number, solid: boolean?)
+		-- (f: towards the way it faces; s: across it.)
+		if along then
+			kit:box(n, a + fa * f, y0, b + s, fw, h, sw, c, "Leather", solid)
+		else
+			kit:box(n, a + s, y0, b + fb * f, sw, h, fw, c, "Leather", solid)
+		end
+	end
+	part("LoungeArmchair", 0, 0, 0.4, 2.8, 1.5, 2.7, true)
+	part("ArmBack", -1.35, 0, 1.2, 0.7, 3.2, 3.2)
+	for _, e in { -1, 1 } do
+		part("ArmRest", 0, e * 1.55, 0.4, 2.8, 2.4, 0.5)
+		for _, f in { -1.1, 1.1 } do
+			local la, lb = a + (if along then f else e * 1.3), b + (if along then e * 1.3 else f)
+			kit:pole("ChairFoot", la, 0.08, lb, 0.34, 0.35, "#3b2718", "Wood")
+		end
+	end
+	kit:spot(a, b, fa, fb, 1.95)
+end
+
 -- The Sleepy Marmot Inn's lobby: the reception desk with its key board and bell, a lounge round a
 -- fireplace with a sofa and armchairs on a big rug, a staircase up, a grandfather clock, a portrait
 -- of the inn's marmot, coat pegs with scarves, a luggage trolley.
@@ -4389,14 +4412,65 @@ MORE.inn = function(kit)
 		kit:box("Scarf", W / 2 - 1.3, 5.2, 9.8 + k * 1.5, 0.25, 3.8, 0.7, SKI[k + 1], "Fabric")
 	end
 	-- A luggage trolley with cases, plants, lamps, a welcome mat.
-	kit:box("TrolleyBase", 4, 0.6, 7, 2.8, 0.25, 4.4, "#c9a227", "Metal")
+	local ta = math.min(11, W / 2 - 8)
+	kit:box("TrolleyBase", ta, 0.6, 7, 2.8, 0.25, 4.4, "#c9a227", "Metal")
 	for _, e in { -1.3, 1.3 } do
-		kit:pole("TrolleyPole", 4 + e, 0.85, 9, 5.6, 0.2, "#c9a227", "Metal")
+		kit:pole("TrolleyPole", ta + e, 0.85, 9, 5.6, 0.2, "#c9a227", "Metal")
 	end
-	kit:box("Suitcase", 4, 0.85, 6.4, 2.2, 2.2, 1.2, "#8e2f2f", "Leather", true)
-	kit:box("Suitcase", 4, 0.85, 8, 2, 1.8, 1.1, "#2f4f7a", "Leather")
+	kit:box("Suitcase", ta, 0.85, 6.4, 2.2, 2.2, 1.2, "#8e2f2f", "Leather", true)
+	kit:box("Suitcase", ta, 0.85, 8, 2, 1.8, 1.1, "#2f4f7a", "Leather")
 	plant(kit, -W / 2 + 2.4, 4.2, 1)
 	plant(kit, W / 2 - 6, D - 2.4, 1)
+	-- A big rug inside the door.
+	kit:box("HallRug", 0, 0.12, 9.5, 13, 0.05, 8, "#2d4a3e", "Fabric")
+	kit:box("HallRugBorder", 0, 0.09, 9.5, 13.8, 0.04, 8.8, "#d9a35f", "Fabric")
+	kit:box("HallRugMiddle", 0, 0.17, 9.5, 8.5, 0.02, 4.4, "#3a6354", "Fabric")
+	if W >= 56 then
+		-- Breakfast under the paintings: a sideboard with an urn, juice, a bread basket and a ham
+		-- under its dome, two laid tables before it.
+		local sb = D - 2.2
+		kit:box("Sideboard", 0, 0.08, sb, 16, 3.2, 2.2, "#6b4428", "Wood", true)
+		kit:box("SideboardTop", 0, 3.28, sb, 16.5, 0.25, 2.5, "#4a2e1a", "Wood")
+		for k = 0, 3 do
+			kit:box("SideboardDoor", -6 + k * 4, 0.6, sb - 1.14, 3.4, 2.3, 0.1, "#8a5a33", "Wood")
+			kit:ball("SideboardKnob", -4.7 + k * 4, 1.9, sb - 1.24, 0.24, "#c9a227", "Metal")
+		end
+		kit:pole("CoffeeUrn", -6.4, 3.53, sb, 2, 1.2, "#b8733a", "Metal")
+		kit:pole("UrnLid", -6.4, 5.53, sb, 0.3, 0.8, "#c9a227", "Metal")
+		kit:box("UrnTap", -6.4, 3.95, sb - 0.7, 0.2, 0.25, 0.4, "#c9a227", "Metal")
+		for k = 0, 3 do
+			kit:pole("BreakfastCup", -4.9 + k * 0.7, 3.53, sb - 0.3 + (k % 2) * 0.5, 0.45, 0.5, "#f4f1ea")
+		end
+		for k, c in { "#ff9f2e", "#c62828" } do
+			kit:pole("JuiceJug", -1.6 + k * 1, 3.53, sb, 1.4, 0.7, c, "Glass")
+		end
+		kit:box("BreadBasket", 2.9, 3.53, sb, 2.4, 0.6, 1.5, "#a0784f", "WoodPlanks")
+		for k = 0, 3 do
+			local roll = kit:rod("Croissant", 2.2 + (k % 2) * 1.3, 4.3, sb - 0.3 + math.floor(k / 2) * 0.6, 1, 0.55, "#d79a4b", "SmoothPlastic")
+			roll.ry = 0.5 * (k - 1.5)
+		end
+		kit:pole("HamPlate", 6.1, 3.53, sb, 0.12, 2, "#f4f1ea")
+		kit:ball("PlateDome", 6.1, 3.85, sb, 1.6, "#c9ced2", "Metal")
+		kit:ball("DomeKnob", 6.1, 4.75, sb, 0.28, "#c9a227", "Metal")
+		for k, a in { -6, 5 } do
+			local b = 19
+			cafeTable(kit, a, b, "#8a5a33", "#6b4428", true, 3)
+			for q = 0, 2 do
+				local t = q * 2.1 + k
+				kit:pole("BreakfastPlate", a + math.cos(t) * 0.85, 2.7, b + math.sin(t) * 0.85, 0.08, 0.8, "#f4f1ea")
+			end
+			kit:pole("JamJar", a, 2.7, b, 0.5, 0.45, if k == 1 then "#c62828" else "#e08a1e", "Glass")
+		end
+		-- A pair of armchairs by the window on the desk's side.
+		local ca2 = W / 2 - 13
+		kit:box("WindowRug", ca2, 0.12, 8.5, 10, 0.05, 6.6, "#7a2e2e", "Fabric")
+		kit:box("RugBorder", ca2, 0.09, 8.5, 10.6, 0.04, 7.2, "#d9a35f", "Fabric")
+		clubChair(kit, ca2 - 3, 8.5, 1, 0, "#2d4a3e")
+		clubChair(kit, ca2 + 3, 8.5, -1, 0, "#2d4a3e")
+		kit:pole("SideTable", ca2, 0.08, 8.5, 2, 0.3, "#4a2e1a", "Wood")
+		kit:pole("SideTableTop", ca2, 2.08, 8.5, 0.2, 1.9, "#4a2e1a", "Wood")
+		kit:box("PuzzleBox", ca2 + 0.1, 2.28, 8.4, 0.9, 0.3, 1.1, "#1f4e79")
+	end
 	for k = 0, 2 do
 		pendant(kit, -W / 3 + k * W / 3, 14, "#2d4a3e", 3)
 	end
@@ -4482,29 +4556,6 @@ local function ringLamp(kit: Kit, a: number, b: number, across: number)
 		kit:pole("Candle", a + math.cos(t) * r * 0.95, y + 0.15, b + math.sin(t) * r * 0.95, 0.7, 0.26, "#fff8e7")
 		kit:ball("CandleGlow", a + math.cos(t) * r * 0.95, y + 1, b + math.sin(t) * r * 0.95, 0.26, "#ffd36b", "Neon")
 	end
-end
-
--- A buttoned leather armchair facing (fa, 0) or (0, fb).
-local function clubChair(kit: Kit, a: number, b: number, fa: number, fb: number, c: string)
-	local along = fa ~= 0
-	local function part(n: string, f: number, s: number, y0: number, fw: number, h: number, sw: number, solid: boolean?)
-		-- (f: towards the way it faces; s: across it.)
-		if along then
-			kit:box(n, a + fa * f, y0, b + s, fw, h, sw, c, "Leather", solid)
-		else
-			kit:box(n, a + s, y0, b + fb * f, sw, h, fw, c, "Leather", solid)
-		end
-	end
-	part("LoungeArmchair", 0, 0, 0.4, 2.8, 1.5, 2.7, true)
-	part("ArmBack", -1.35, 0, 1.2, 0.7, 3.2, 3.2)
-	for _, e in { -1, 1 } do
-		part("ArmRest", 0, e * 1.55, 0.4, 2.8, 2.4, 0.5)
-		for _, f in { -1.1, 1.1 } do
-			local la, lb = a + (if along then f else e * 1.3), b + (if along then e * 1.3 else f)
-			kit:pole("ChairFoot", la, 0.08, lb, 0.34, 0.35, "#3b2718", "Wood")
-		end
-	end
-	kit:spot(a, b, fa, fb, 1.95)
 end
 
 local HOLLOW_GREEN, HOLLOW_RED, BRASS = "#23402f", "#6e2323", "#c9a227"
@@ -4673,6 +4724,23 @@ MORE.lodgelobby = function(kit)
 	end
 	ringLamp(kit, 0, 12, 7)
 	plant(kit, 6.6, D - 2.4, 1.1)
+	-- Two more club chairs across the hall from the fire, a chess game half played between them.
+	local ga, gb = W / 2 - 14, 9.6
+	kit:box("GameRug", ga, 0.12, gb, 11, 0.05, 7, HOLLOW_GREEN, "Fabric")
+	kit:box("RugBorder", ga, 0.09, gb, 11.8, 0.04, 7.8, "#d9a35f", "Fabric")
+	clubChair(kit, ga - 3.4, gb, 1, 0, "#5a2b1f")
+	clubChair(kit, ga + 3.4, gb, -1, 0, "#5a2b1f")
+	kit:legged("GameTable", ga, 0.08, gb, 2.5, 2.3, 2.5, "#4a2e1a", "Wood", true, "#3b2718", "Wood")
+	kit:box("ChessBoard", ga, 2.38, gb, 1.9, 0.1, 1.9, "#f3ead6", "Wood")
+	for k = 0, 7 do
+		kit:box("ChessSquare", ga - 0.71 + (k % 4) * 0.475, 2.48, gb - 0.7 + math.floor(k / 4) * 0.95 + (k % 2) * 0.47, 0.46, 0.02, 0.46, "#3b2718", "Wood")
+	end
+	for k = 0, 6 do
+		kit:pole("ChessPiece", ga + (kit:r(860 + k) - 0.5) * 1.5, 2.48, gb + (kit:r(870 + k) - 0.5) * 1.5, 0.35 + 0.25 * kit:r(880 + k), 0.2, if k % 2 == 0 then "#f3ead6" else "#2b1d14", "Wood")
+	end
+	kit:pole("FloorLampStem", ga, 0.08, gb + 4.6, 6, 0.24, BRASS, "Metal")
+	kit:pole("FloorLampFoot", ga, 0.08, gb + 4.6, 0.25, 1.6, BRASS, "Metal")
+	kit:pole("FloorLampShade", ga, 5.9, gb + 4.6, 1.5, 2.2, "#fff1cc", "Fabric")
 end
 
 -- The dining room: white cloths laid for a dinner, the long bar down the back with its bottles
@@ -4976,7 +5044,9 @@ MORE.rescuehut = function(kit)
 	end
 	-- The lost box by the door: odd gloves, a scarf, one ski.
 	kit:crate(kit:box("LostBox", -6.4, 0.08, 5.4, 3.4, 2, 2.4, PINE_WOOD, "WoodPlanks", true))
-	local lost = kit:box("LostSign", -6.4, 0.6, 3.92, 2.8, 0.9, 0.08, "#7a1f1f")
+	local lost = kit:box("LostSign", -6.4, 0.6, 6.88, 2.8, 0.9, 0.08, "#7a1f1f")
+	-- (Its words to the room, not the window.)
+	lost.ry = math.pi
 	lost.text, lost.tc, lost.font = "LOST GLOVES", "#ffe9b0", "LuckiestGuy"
 	for k = 0, 4 do
 		local g = kit:box("LostGlove", -7.5 + k * 0.55, 1.9, 5 + (k % 2) * 0.8, 0.5, 0.9, 0.3, SKI[k + 1], "Fabric")
@@ -5041,8 +5111,8 @@ end
 
 MORE.bathhouse = function(kit)
 	local W, D = kit.W, kit.D
-	-- Slatted benches before the lockers and down the middle.
-	for _, s in { { -W / 2 + 6.2, 15 }, { 1, 13 } } do
+	-- Slatted benches before the lockers and by them (the way in from the door stays clear).
+	for _, s in { { -W / 2 + 6.2, 15 }, { -7.5, 13 } } do
 		for k = 0, 3 do
 			kit:box("BenchSlat", s[1] - 0.9 + k * 0.6, 1.7, s[2], 0.5, 0.2, 9, PINE_WOOD, "Wood", k == 1)
 		end
