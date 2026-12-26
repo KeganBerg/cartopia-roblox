@@ -264,7 +264,7 @@ end
 -- pay/ready/level: the server's town hooks (init.server).
 function Advent.roblox(pay: (userId: number, gift: any, day: number, year: number, quiet: boolean?) -> boolean, ready: (userId: number) -> boolean, level: (userId: number) -> number): Advent
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("FakeStores")) :: any)
 	local store: any = nil
 	pcall(function()
 		store = DataStoreService:GetDataStore(Advent.STORE)

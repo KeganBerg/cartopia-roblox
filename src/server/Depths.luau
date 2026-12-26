@@ -630,7 +630,7 @@ end
 
 function Server.start(remotes: Instance, deps: { [string]: any })
 	local Players = game:GetService("Players")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("FakeStores")) :: any)
 	local store = nil
 	pcall(function()
 		store = DataStoreService:GetDataStore(Server.STORE)
