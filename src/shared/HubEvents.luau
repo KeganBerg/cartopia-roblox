@@ -62,6 +62,14 @@ export type State = {
 	nextAt: number,
 }
 
+-- One more event now, outside the timetable: the owner started it from the admin panel
+-- (server/LiveEvents kind "hubevent", handed over by shared/HostEvents). It wins over the timetable
+-- while it's on, and the timetable's own run of the same event sits out if they overlap.
+local extra: { id: string, from: number, to: number }? = nil
+function HubEvents.setExtra(id: string?, from: number?, to: number?)
+	extra = if id and from and to and HubEvents.get(id) then { id = id, from = from, to = to } else nil
+end
+
 -- What's on at t (seconds, UTC): the event running, else the one starting within SOON, and the
 -- next to start.
 function HubEvents.state(t: number): State
@@ -70,7 +78,10 @@ function HubEvents.state(t: number): State
 	for h = -1, 1 do
 		for _, k in HubEvents.LIST do
 			local from = hour + h * 3600 + k.at * 60
-			table.insert(runs, { id = k.id, from = from, to = from + k.len * 60 })
+			local to = from + k.len * 60
+			if not (extra and extra.id == k.id and from < extra.to and to > extra.from) then
+				table.insert(runs, { id = k.id, from = from, to = to })
+			end
 		end
 	end
 	table.sort(runs, function(a, b)
@@ -78,6 +89,10 @@ function HubEvents.state(t: number): State
 	end)
 	local out: State = { id = nil, phase = nil, from = 0, to = 0, nextId = "meet", nextAt = 0 }
 	local found = false
+	if extra and t >= extra.from and t < extra.to then
+		out.id, out.phase, out.from, out.to = extra.id, "live", extra.from, extra.to
+		found = true
+	end
 	for _, r in runs do
 		if r.from > t and out.nextAt == 0 then
 			out.nextId, out.nextAt = r.id, r.from
@@ -175,6 +190,7 @@ end
 -- a path from the square's corner. Ten bays face a round stage in its middle.
 
 HubEvents.LOT = { x = 380, z = 380, r = 112, top = 0.1 }
+HubEvents.LOT_BACK = 24 -- the furniture round its far side reaches this far past r
 HubEvents.LOT_PATH = { w = 30 } -- the brick path along the diagonal, this wide
 -- The hub square's +x, +z corner, where the path leaves it (the square reaches 160 each way,
 -- server/World HUB).
@@ -221,6 +237,10 @@ function HubEvents.onLot(x: number, z: number, margin: number?): boolean
 	local L = HubEvents.LOT
 	local dx, dz = x - L.x, z - L.z
 	if dx * dx + dz * dz <= (L.r + m) ^ 2 then
+		return true
+	end
+	-- The far side, away from the hub: the truck, the stand and the tent (shared/MeetLot.dress).
+	if dx + dz > -30 and dx * dx + dz * dz <= (L.r + HubEvents.LOT_BACK + m) ^ 2 then
 		return true
 	end
 	-- The road in from the spoke.
@@ -502,19 +522,27 @@ local function flatWedge(parent: Instance, name: string, a: Vector3, b: Vector3,
 	return w
 end
 
+-- (The lot's furniture is made of the same parts: shared/MeetLot.)
+local LOT_KIT = { part = newPart, cyl = cyl, words = words }
+local function lotFurniture(): any
+	return require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeetLot"))
+end
+
 -- A CAR MEET gate across a way in: at `at` on the ground, facing out along `out`, its posts
 -- `span` apart.
 local function gate(m: Instance, at: Vector3, out: Vector3, span: number)
 	local L = HubEvents.LOT
 	local M = Enum.Material
+	local MeetLot = lotFurniture()
 	local gface = CFrame.lookAt(at + Vector3.new(0, L.top, 0), at + Vector3.new(0, L.top, 0) + out)
 	for _, s in { -1, 1 } do
-		newPart(m, "GatePost", Vector3.new(4, 26, 4), gface * CFrame.new(s * span / 2, 13, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
-		newPart(m, "GateCap", Vector3.new(5.4, 2, 5.4), gface * CFrame.new(s * span / 2, 26.5, 0), "#ffc531", { Material = M.Metal })
+		MeetLot.gatePost(LOT_KIT, m, gface * CFrame.new(s * span / 2, 0, 0), 26)
 	end
-	local beam = newPart(m, "GateBeam", Vector3.new(span + 6, 7, 2), gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0), "#e53950")
-	words(beam, "CAR MEET", "#ffffff", 16)
-	newPart(m, "GateGlow", Vector3.new(span + 6, 1, 2.4), gface * CFrame.new(0, 18, 0), "#ffd98a", { Material = M.Neon })
+	local beamAt = gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0)
+	for _, back in { 0, math.pi } do
+		words(newPart(m, "GateBeam", Vector3.new(span - 3.6, 6.4, 1), beamAt * CFrame.Angles(0, back, 0) * CFrame.new(0, 0, 0.5), "#e53950"), "CAR MEET", "#ffffff", 16)
+	end
+	MeetLot.marquee(LOT_KIT, m, beamAt, span - 3.6, 6.4)
 end
 
 -- The Meet Lot: round paving, ten bays split by glowing kerbs, a post at each bay's head (its
@@ -526,6 +554,7 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	local winter = season == "winter"
 	local m = Instance.new("Model")
 	m.Name = "MeetLot"
+	local MeetLot = lotFurniture()
 	local centre = Vector3.new(L.x, 0, L.z)
 	local toHub = Vector3.new(-1, 0, -1).Unit
 
@@ -566,23 +595,25 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	for i = 1, HubEvents.BAYS do
 		local a0 = base + (i - 1) * 2 * math.pi / HubEvents.BAYS
 		local mid = (HubEvents.BAY_IN + HubEvents.BAY_OUT) / 2
-		local kerbAt = along(a0, mid, L.top + 0.5)
-		newPart(m, "Kerb", Vector3.new(1.6, 1, HubEvents.BAY_OUT - HubEvents.BAY_IN), CFrame.lookAt(kerbAt, Vector3.new(L.x, kerbAt.Y, L.z)), if i % 2 == 0 then "#ff3b8d" else "#2fd4ff", { Material = M.Neon })
+		local kerbAt = along(a0, mid, L.top)
+		local out = Vector3.new(math.cos(a0), 0, math.sin(a0))
+		MeetLot.kerb(LOT_KIT, m, CFrame.lookAt(kerbAt, kerbAt - out), HubEvents.BAY_OUT - HubEvents.BAY_IN, if i % 2 == 0 then "#ff3b8d" else "#2fd4ff")
 		local bx, bz = HubEvents.bay(i)
 		local head = Vector3.new(bx, 0, bz) + (centre - Vector3.new(bx, 0, bz)).Unit * ((HubEvents.BAY_OUT - HubEvents.BAY_IN) / 2 + 2)
 		local face = CFrame.lookAt(head + Vector3.new(0, L.top, 0), Vector3.new(bx, L.top, bz))
-		newPart(m, "Stop", Vector3.new(HubEvents.BAY_W - 6, 1.2, 2), face * CFrame.new(0, 0.6, 1), "#ffc531", { Material = M.Concrete })
-		local post = newPart(m, "BayPost", Vector3.new(3, 9, 3), face * CFrame.new(0, 4.5, -3), INK, { Material = M.Metal })
-		post:SetAttribute("Bay", i)
-		local plate = newPart(m, "BayPlate", Vector3.new(7, 5, 0.8), face * CFrame.new(0, 10.5, -3) * CFrame.Angles(0, math.pi, 0), "#ffffff", { Material = M.SmoothPlastic })
-		words(plate, tostring(i), "#ff3b5c", 24)
-		newPart(m, "BayLamp", Vector3.new(3.4, 0.8, 3.4), face * CFrame.new(0, 13.4, -3), "#ffd98a", { Material = M.Neon })
+		MeetLot.bay(LOT_KIT, m, i, face, HubEvents.BAY_OUT - HubEvents.BAY_IN, HubEvents.BAY_W)
 	end
 
 	-- The stage: a raised drum with a gold rim, a turntable, and the sign pylon behind.
 	local stageTop = L.top + 3
 	cyl(m, "Stage", HubEvents.STAGE_R * 2, 3, centre + Vector3.new(0, L.top + 1.5, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
 	cyl(m, "StageRim", HubEvents.STAGE_R * 2 + 1.2, 0.8, centre + Vector3.new(0, stageTop - 0.2, 0), "#ffc531", { Material = M.Metal })
+	cyl(m, "StageGlow", HubEvents.STAGE_R * 2 + 0.5, 0.35, centre + Vector3.new(0, L.top + 0.9, 0), "#2fd4ff", { Material = M.Neon, CanCollide = false })
+	for k = 0, 31 do
+		local a = k * math.pi / 16
+		local bulb = newPart(m, "Bulb", Vector3.new(1, 1, 1), CFrame.new(centre + Vector3.new(math.cos(a) * (HubEvents.STAGE_R + 0.6), stageTop - 1.2, math.sin(a) * (HubEvents.STAGE_R + 0.6))), "#fff3c4", { Material = M.Neon, CanCollide = false })
+		bulb.Shape = Enum.PartType.Ball
+	end
 	cyl(m, "Turntable", HubEvents.STAGE_R * 2 - 12, 0.6, centre + Vector3.new(0, stageTop + 0.5, 0), if winter then "#e9f0f4" else "#f6ecd6", { Material = M.Marble })
 	local away = -toHub
 	local pylonAt = centre + away * (HubEvents.STAGE_R - 6)
@@ -597,32 +628,27 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	end
 	local board = newPart(m, "MeetSign", Vector3.new(46, 14, 1.5), face * CFrame.new(0, 38, 0) * CFrame.Angles(0, math.pi, 0), "#e53950", { Material = M.SmoothPlastic })
 	words(board, "CAR MEET", "#ffffff", 16)
+	-- The same sign from behind, for whoever comes in off the ring road.
+	words(newPart(m, "MeetSignBack", Vector3.new(29, 13, 0.5), face * CFrame.new(0, 38, 1), "#e53950", { Material = M.SmoothPlastic }), "CAR MEET", "#ffffff", 16)
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 45.6, 0), "#ffd98a", { Material = M.Neon })
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 30.4, 0), "#ffd98a", { Material = M.Neon })
 	local sub = newPart(m, "MeetTimes", Vector3.new(40, 5, 1), face * CFrame.new(0, 26, 0) * CFrame.Angles(0, math.pi, 0), "#14213d")
 	timeSign(words(sub, HubEvents.SIGN_DEFAULT, "#ffd23f", 16), "meet")
-	-- The BEST IN SHOW plinth on the turntable (its name: server/HubEvents).
-	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 2.2, -2) * CFrame.Angles(0, math.pi, 0), "#ffc531", { Material = M.Metal })
-	words(plinth, "BEST IN SHOW", "#14213d", 16)
+	-- The BEST IN SHOW plinth, in front of the trophy (its name: server/HubEvents).
+	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 1.9, -34) * CFrame.Angles(0, math.pi, 0), INK, { Material = M.Metal })
+	words(plinth, "BEST IN SHOW", "#ffd23f", 16)
+	newPart(m, "PlinthTrim", Vector3.new(24.8, 0.6, 4.8), face * CFrame.new(0, 3.8, -34), "#ffc531", { Material = M.Metal })
 	-- A giant gold trophy in the middle of the turntable.
 	local cup = centre + Vector3.new(0, stageTop + 0.8, 0)
-	cyl(m, "TrophyBase", 10, 2, cup + Vector3.new(0, 1, 0), "#2b3238", { Material = M.Marble })
-	cyl(m, "TrophyFoot", 6, 1.2, cup + Vector3.new(0, 2.6, 0), "#ffc531", { Material = M.Metal })
-	cyl(m, "TrophyStem", 2, 5, cup + Vector3.new(0, 5.6, 0), "#ffc531", { Material = M.Metal })
-	local bowl = newPart(m, "TrophyCup", Vector3.new(9, 9, 9), CFrame.new(cup + Vector3.new(0, 11, 0)), "#ffc531", { Material = M.Metal, CastShadow = true })
-	bowl.Shape = Enum.PartType.Ball
-	cyl(m, "TrophyRim", 9.4, 1, cup + Vector3.new(0, 14.6, 0), "#ffe066", { Material = M.Metal })
-	for _, sx in { -1, 1 } do
-		local h = newPart(m, "TrophyHandle", Vector3.new(1.2, 6, 3), CFrame.new(cup + Vector3.new(0, 11.5, 0)) * CFrame.Angles(0, math.atan2(toHub.X, toHub.Z) + math.pi / 2, 0) * CFrame.new(0, 0, sx * 5.4), "#ffc531", { Material = M.Metal })
-		h.CanCollide = false
-	end
-	local star = newPart(m, "TrophyStar", Vector3.new(2.6, 2.6, 2.6), CFrame.new(cup + Vector3.new(0, 16.6, 0)) * CFrame.Angles(0, 0, math.pi / 4), "#fff3b0", { Material = M.Neon, CanCollide = false })
-	star.Shape = Enum.PartType.Block
+	MeetLot.trophy(LOT_KIT, m, CFrame.lookAt(cup, cup + toHub))
 
 	-- A gate where the path meets the lot, and one over the road in.
 	gate(m, centre + toHub * (L.r + 4), toHub, HubEvents.LOT_PATH.w + 8)
 	local S = HubEvents.SPUR
 	gate(m, Vector3.new(S.x1 - 4, 0, S.z), Vector3.new(-1, 0, 0), (S.half + S.kerb + 3) * 2)
+
+	-- The burger truck, the pit crew's tent, the stand and the rest round the far side.
+	MeetLot.dress(LOT_KIT, m, centre + Vector3.new(0, L.top, 0), L.r, toHub, winter)
 
 	-- Lamps round the edge, string-light colours.
 	local bulbs = { "#ffd98a", "#ff7aa8", "#7fd8ff", "#b8ff7a" }
@@ -631,8 +657,7 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 		local a = base + (k + 0.5) * math.pi / 4
 		local at = along(a, L.r - 10, L.top)
 		if (Vector3.new(at.X, 0, at.Z) - (centre + toHub * L.r)).Magnitude > 30 then
-			newPart(m, "LampPost", Vector3.new(1.6, 20, 1.6), CFrame.new(at + Vector3.new(0, 10, 0)), "#2b3238", { Material = M.Metal })
-			local b = newPart(m, "Lantern", Vector3.new(3, 3, 3), CFrame.new(at + Vector3.new(0, 21, 0)), bulbs[k % 4 + 1], { Material = M.Neon, CanCollide = false })
+			local b = MeetLot.lamp(LOT_KIT, m, CFrame.lookAt(at, Vector3.new(L.x, at.Y, L.z)), bulbs[k % 4 + 1])
 			local l = Instance.new("PointLight")
 			l.Range = 30
 			l.Brightness = 1.2
@@ -747,20 +772,92 @@ function HubEvents.buildForts(parent: Instance, lawnTop: number, season: string?
 		local face = CFrame.lookAt(at, Vector3.new(0, lawnTop, 0))
 		local col = if winter then "#f4f8fb" else "#e2b84a"
 		local mat = if winter then M.Snow else M.Fabric
-		newPart(m, "Wall", Vector3.new(22, 6, 4), face * CFrame.new(0, 3, 0), col, { Material = mat, CastShadow = true })
-		for c = -2, 2 do
-			if c ~= 0 then
-				newPart(m, "Battlement", Vector3.new(3.4, 2.4, 4.4), face * CFrame.new(c * 4.6, 7.2, 0), col, { Material = mat })
+		-- The solid middle, a little inside the blocks laid over it, so the joints between them read as
+		-- grooves in the packed snow (or the gaps between bales).
+		local core = if winter then "#b9cbd9" else "#a87f2c"
+		newPart(m, "Wall", Vector3.new(21.4, 5.8, 3.4), face * CFrame.new(0, 2.9, 0), core, { Material = mat, CastShadow = true })
+		for _, sd in { -1, 1 } do
+			newPart(m, "Side", Vector3.new(3.4, 1.8, 6.6), face * CFrame.new(sd * 11, 0.9, 5.4), core, { Material = mat })
+		end
+		local shades = if winter then { "#f7fafc", "#e9f0f5", "#f1f6f9", "#dfe9f0" } else { "#e6bd52", "#d9ab3f", "#e2b84a", "#cf9f38" }
+		local n = 0
+		-- One block: `along` studs of wall with its middle at (x, y, z) from the fort's, `turn`ed 90 on a side.
+		local function block(x: number, y: number, z: number, long: number, tall: number, deep: number, side: boolean?)
+			n += 1
+			-- (The sides' are solid themselves, as they step down. No two are quite level or as deep as each other, as snow packed by hand.)
+			local off = ((n * 37) % 11 / 11 - 0.5) * 0.28
+			local cf = face * CFrame.new(x, y, z) * CFrame.Angles(0, if side then math.pi / 2 else 0, 0)
+			newPart(m, "Block", Vector3.new(long - 0.18, tall - 0.14, deep + off), cf, shades[(n * 5) % #shades + 1], { Material = mat, CanCollide = side == true })
+			if not winter then
+				for _, d in { -0.28, 0.28 } do
+					newPart(m, "Twine", Vector3.new(0.12, tall - 0.08, deep + off + 0.06), cf * CFrame.new(d * long, 0, 0), "#8a5a2b", { CanCollide = false })
+				end
 			end
 		end
-		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(-11, 2.5, 4.5), col, { Material = mat })
-		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(11, 2.5, 4.5), col, { Material = mat })
-		-- A little flag on top.
-		newPart(m, "FlagPole", Vector3.new(0.5, 7, 0.5), face * CFrame.new(-11, 8.5, 4.5), "#7a4b2c")
-		newPart(m, "Flag", Vector3.new(0.2, 2.6, 3.6), face * CFrame.new(-11, 10.6, 6.3), if winter then "#e53950" else "#2f6fe4", { Material = M.Fabric })
-		for k = 0, 2 do
-			local b = newPart(m, "Ammo", Vector3.new(1.8, 1.8, 1.8), face * CFrame.new((k - 1) * 2, 0.9, 5), if winter then "#ffffff" else "#4fc3f7", { Material = if winter then M.Snow else M.SmoothPlastic, CanCollide = false })
-			b.Shape = Enum.PartType.Ball
+		for row = 0, 2 do
+			-- Courses laid like bricks: every other one starts with a half block.
+			local x, half = -11, row % 2 == 1
+			while x < 10.9 do
+				local long = if half then 2.2 else math.min(4.4, 11 - x)
+				half = false
+				block(x + long / 2, 1 + row * 2, 0, long, 2, 4)
+				x += long
+			end
+			for _, sd in { -1, 1 } do
+				if row < 2 or winter then
+					local back = 9 - row * 1.6 -- the sides step down to the back
+					local z = 2.1
+					while z < back - 0.4 do
+						local long = math.min(if row % 2 == 1 then 2.6 else 3.6, back - z)
+						block(sd * 11, 1 + row * 2, z + long / 2, long, 2, 4, true)
+						z += long
+					end
+				end
+			end
+		end
+		for c = -2, 2 do
+			if c ~= 0 then
+				newPart(m, "Battlement", Vector3.new(3.4, 1.9, 4), face * CFrame.new(c * 4.6, 6.95, 0), shades[c % 2 + 1], { Material = mat })
+				-- A rounded cap of fresh snow on each (a bale laid across it in summer).
+				local cap = newPart(m, "Cap", Vector3.new(4.3, 3.1, 3.1), face * CFrame.new(c * 4.6, 7.5, 0) * CFrame.Angles(0, math.pi / 2, 0), shades[1], { Material = mat, CanCollide = false })
+				cap.Shape = Enum.PartType.Cylinder
+			end
+		end
+		if winter then
+			-- Drifts blown up against the foot of the wall: low, long mounds (a Ball is always round, so a
+			-- block with a sphere's mesh).
+			for _, d in { { -7.5, -2.3, 6 }, { 1.5, -2.5, 8 }, { 8.6, -2.2, 5 }, { -13, 5, 5 }, { 13, 4, 5 } } do
+				local drift = newPart(m, "Drift", Vector3.new(d[3] * 1.3, 2.6, 4), face * CFrame.new(d[1], 0, d[2]) * CFrame.Angles(0, if math.abs(d[1]) > 12 then math.pi / 2 else 0, 0), "#f7fafc", { Material = mat, CanCollide = false })
+				local round = Instance.new("SpecialMesh")
+				round.MeshType = Enum.MeshType.Sphere
+				round.Parent = drift
+			end
+		end
+		-- A flag on its pole: a ball on top and a swallow-tailed pennant with a stripe.
+		local red, trim = if winter then "#e53950" else "#2f6fe4", "#ffffff"
+		newPart(m, "FlagPole", Vector3.new(0.4, 8.4, 0.4), face * CFrame.new(-11, 9.2, 4.5), "#7a4b2c")
+		local knob = newPart(m, "Knob", Vector3.new(0.9, 0.9, 0.9), face * CFrame.new(-11, 13.7, 4.5), "#ffd54f", { Material = M.Metal, CanCollide = false })
+		knob.Shape = Enum.PartType.Ball
+		newPart(m, "Flag", Vector3.new(0.16, 2.6, 3.4), face * CFrame.new(-11, 11.9, 6.4), red, { Material = M.Fabric, CanCollide = false })
+		newPart(m, "Flag", Vector3.new(0.2, 0.6, 3.4), face * CFrame.new(-11, 11.9, 6.4), trim, { Material = M.Fabric, CanCollide = false })
+		for _, up in { -1, 1 } do
+			newPart(m, "Flag", Vector3.new(0.16, 0.9, 1.5), face * CFrame.new(-11, 11.9 + up * 0.85, 8.7), red, { Material = M.Fabric, CanCollide = false })
+		end
+		-- The ammunition: snowballs (water balloons) piled up in a pyramid on a plank pallet.
+		local balls = if winter then { "#ffffff", "#f1f6f9" } else { "#4fc3f7", "#ff7043", "#ffd54f", "#81c784" }
+		for k = -1, 1 do
+			newPart(m, "Plank", Vector3.new(6.6, 0.3, 1.5), face * CFrame.new(0, 0.35, 5.2 + k * 1.75), "#9c6b3f", { Material = M.WoodPlanks, CanCollide = false })
+		end
+		for _, x in { -2.6, 2.6 } do
+			newPart(m, "Skid", Vector3.new(0.5, 0.25, 5), face * CFrame.new(x, 0.12, 5.2), "#7a4b2c", { Material = M.Wood, CanCollide = false })
+		end
+		for layer = 0, 2 do
+			for i = 0, 2 - layer do
+				for j = 0, 2 - layer do
+					local b = newPart(m, "Ammo", Vector3.new(1.6, 1.6, 1.6), face * CFrame.new((i - (2 - layer) / 2) * 1.62, 1.25 + layer * 1.14, 5.2 + (j - (2 - layer) / 2) * 1.62), balls[(i + j * 2 + layer) % #balls + 1], { Material = if winter then M.Snow else M.SmoothPlastic, CanCollide = false })
+					b.Shape = Enum.PartType.Ball
+				end
+			end
 		end
 	end
 	m.Parent = parent

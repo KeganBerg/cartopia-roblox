@@ -57,6 +57,11 @@ Generous.apply()
 -- Roblox-only town fuel rebalance (shared/TownFuel, Kegan 2026-12-23), before any town loads.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(Game.data), require(Game.store))
 -- The Catacombs' Inferno town theme (shared/Inferno), added to the colour themes before any town loads.
+-- (And the Neon one, free for everyone: shared/NeonTown.)
+do
+	local Shared = ReplicatedStorage.Shared;
+	(require(Shared:WaitForChild("NeonTown")) :: any).add(require(Shared.Game.cityLook))
+end
 require(ReplicatedStorage.Shared:WaitForChild("Inferno"))
 -- Sparkplug Customs builds (shared/CustomCars): data.carDef knows each "cw:<n>" car before any town loads.
 -- (Not a local: this chunk is at Luau's 200-local limit.)
@@ -284,6 +289,10 @@ local duels = Duels.new({
 	card = liveCard,
 	here = function(userId: number): boolean
 		return Players:GetPlayerByUserId(userId) ~= nil and towns:isOpen(userId)
+	end,
+	takes = function(userId: number): boolean
+		local player = Players:GetPlayerByUserId(userId)
+		return player == nil or player:GetAttribute("RaceAsks") ~= false
 	end,
 	wait = function(s: number)
 		task.wait(s)
@@ -576,7 +585,9 @@ prefsRemote.Parent = remotes
 -- Rave Mode's button (the DJ only), shared with every server.
 Rave.start(remotes)
 -- Live events (night, day, rave, weather, banner) the owner starts from the admin panel, in every server.
-local live = LiveEvents.roblox()
+local live = LiveEvents.roblox();
+-- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
+(require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -7105,6 +7116,98 @@ local admin = Admin.new({
 		return World.gate(i)
 	end,
 	plots = World.COUNT,
+	place = function(player: any, id: string): (string?, string?)
+		-- As the Warp menu's own trips (socialRemote "place" and "secret"), without having to find
+		-- the place first.
+		if GetIn.racing(player) then
+			return nil, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) then
+			return nil, "town not loaded"
+		end
+		local P = require(ReplicatedStorage.Shared:WaitForChild("Places")) :: any
+		local spot = nil
+		if id == "storm" then
+			spot = (require(ReplicatedStorage.Shared:WaitForChild("Storms")) :: any).chaseSpot(workspace:GetServerTimeNow())
+			if not spot then
+				return nil, "no storm"
+			end
+		elseif id == "raceway" then
+			return if raceway.travel(player) then "drive" else nil, "nowhere"
+		else
+			spot = P.spot(id)
+		end
+		local secret = if spot then nil else P.secretSpot(id)
+		if secret and secret.drive then
+			spot = secret
+		end
+		if spot then
+			local at = Vector3.new(spot.x, spot.y, spot.z)
+			if not placeInCar(player, CFrame.lookAt(at, at + Vector3.new(spot.dx, 0, spot.dz))) then
+				return nil, "nowhere"
+			end
+			return "drive", nil
+		end
+		-- (The Depths' seal is built on the player's own screen, so it can't be a trip from here.)
+		if not secret or secret.deep then
+			return nil, "nowhere"
+		end
+		local at = Vector3.new(secret.x, secret.y + 4, secret.z)
+		pcall(Landscape.prepare, at)
+		pcall(function()
+			player:RequestStreamAroundAsync(at, 10)
+		end)
+		if not player.Parent or player.Character ~= character then
+			return nil, "not here"
+		end
+		Drive.set(player, false)
+		setVisiting(player, nil)
+		character:PivotTo(CFrame.lookAt(at, Vector3.new(secret.lx, at.Y, secret.lz)))
+		return "foot", nil
+	end,
+	bring = function(player: any, to: any, n: number): (boolean, string?)
+		-- On foot, in a ring round the admin (eight to a ring). Never out of a race or a derby, or
+		-- before their town is up.
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		local character = player.Character
+		if not character or not slotOf(player) or not towns:isOpen(player.UserId) then
+			return false, "town not loaded"
+		end
+		local root = to.Character and to.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return false, "nowhere"
+		end
+		local a = n % 8 * math.pi / 4
+		local r = 9 + math.floor(n / 8) * 6
+		local at = root.Position + Vector3.new(math.sin(a) * r, 3, math.cos(a) * r)
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(at, 6)
+			end)
+			if player.Parent and player.Character == character and root.Parent then
+				Drive.set(player, false)
+				setVisiting(player, nil)
+				character:PivotTo(CFrame.lookAt(at, Vector3.new(root.Position.X, at.Y, root.Position.Z)))
+				-- (client/Host: their screen leaves the view from above and says who brought them.)
+				player:SetAttribute("HostMove", `foot:{to.DisplayName}:{os.clock()}`)
+			end
+		end)
+		return true, nil
+	end,
+	unstick = function(player: any): (boolean, string?)
+		if GetIn.racing(player) or player:GetAttribute("InDerby") == true then
+			return false, "racing"
+		end
+		if not player.Character or not slotOf(player) then
+			return false, "town not loaded"
+		end
+		goHome(player)
+		player:SetAttribute("HostMove", `home:{player.DisplayName}:{os.clock()}`)
+		return true, nil
+	end,
 	rave = function(player: any): (boolean, string?)
 		return Rave.go(player)
 	end,
