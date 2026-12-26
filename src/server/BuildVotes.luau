@@ -11,13 +11,16 @@
 --
 -- BuildVotes.add(model, n, owner, by) from the events; BuildVotes.start() once the world is built.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local BV = require(Shared:WaitForChild("BuildVotes")) :: any
-local W = require(Shared:WaitForChild("Workshop")) :: any
-local CustomCars = require(Shared:WaitForChild("CustomCars")) :: any
-local Sparkplug = require(Shared:WaitForChild("Sparkplug")) :: any
+-- (In Roblox the shared modules; in the tests, beside this file: tests/workshop.)
+local env = (getfenv(1) :: any)
+local Shared: any = if env.game then env.game:GetService("ReplicatedStorage"):WaitForChild("Shared") else nil
+local function shared(name: string): any
+	return if Shared then require(Shared:WaitForChild(name)) else (require :: any)(`../shared/{name}`)
+end
+local BV = shared("BuildVotes")
+local W = shared("Workshop")
+local CustomCars = shared("CustomCars")
+local Sparkplug = shared("Sparkplug")
 
 local BuildVotes = {}
 
@@ -281,7 +284,6 @@ function BuildVotes.start()
 	game:BindToClose(function()
 		flush()
 	end)
-	local _ = Players
 end
 
 return BuildVotes

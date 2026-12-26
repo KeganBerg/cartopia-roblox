@@ -15,6 +15,7 @@ local HubCircuit = require("../src/shared/HubCircuit")
 local RoadClear = require("../src/shared/RoadClear")
 local Places = require("../src/shared/Places")
 local BV = require("../src/shared/BuildVotes")
+local Votes = require("../src/server/BuildVotes")
 
 local function expect(cond, what)
 	if not cond then
@@ -407,6 +408,24 @@ return function(test)
 		expectEq(#v.cars, 2, "view lists both")
 		expectEq(v.slots, 3, "and the slots")
 	end)
+	test("workshop: the server counts votes only for builds, onto this server's wall", function()
+		local a = CustomCars.register({ body = "coupe", roof = "n", front = "stock", back = "clean", engine = "four", tyres = "street", panels = "steel", name = "Vote One", serial = 9801 })
+		local b = CustomCars.register({ body = "hatch", roof = "f", front = "round", back = "wing", engine = "four", tyres = "street", panels = "steel", name = "Vote Two", serial = 9802 })
+		assert(a and b, "both builds register")
+		Votes.add("kaze", 9, 11, "Shop") -- a showroom car: no wall place
+		Votes.add(a :: string, 2, 11, "Ana")
+		Votes.add(b :: string, 1, 12, "Ben")
+		Votes.add(b :: string, 3, 12, "Ben") -- the Car Meet's ❤ then Car of the Night's 🔥
+		Votes.add(a :: string, -4, 11, "Ana") -- nonsense is ignored
+		local wall = Votes.wall()
+		expectEq(#wall, 2, "two builds on the wall")
+		expectEq(wall[1].model, b, "most votes first")
+		expectEq(wall[1].n, 4, "votes add up")
+		expectEq(wall[1].by, "Ben", "with who built it")
+		expectEq(wall[2].model, a, "then the next")
+		assert(wall[1].build and wall[1].build.name == "Vote Two", "the build comes along (its name for the card)")
+	end)
+
 	test("workshop: build votes make the Build Wall and Build of the Week", function()
 		-- Weeks start Monday 00:00 UTC (5 Jan 1970 was a Monday).
 		local monday = 4 * 86400
