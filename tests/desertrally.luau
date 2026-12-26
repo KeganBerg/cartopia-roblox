@@ -118,6 +118,26 @@ return function(test)
 		assert(through > 20, "Hoodoo Havoc doesn't go through Hoodoo Valley")
 	end)
 
+	test("desertrally: the co-driver calls every bend and jump, in order, over the track", function()
+		local jumps, pins = 0, 0
+		for _, race in Rally.LIST do
+			local list = Rally.calls(race)
+			assert(#list >= 4, `{race.id}: only {#list} calls`)
+			local last = -1
+			for _, c in list do
+				assert(c.s >= last, "out of order")
+				last = c.s
+				local u, v = Desert.frame(c.x, c.z)
+				assert(Desert.track(u, v) < 5, `{race.id}: "{c.word}" is off the track`)
+				if race.id == "champ" then
+					jumps += if c.word == "JUMP" then 1 else 0
+					pins += if string.find(c.word, "HAIRPIN") then 1 else 0
+				end
+			end
+		end
+		assert(jumps == #Desert.JUMPS and pins >= 1, `{jumps} jumps, {pins} hairpins`)
+	end)
+
 	test("desertrally: the stages chain along the track, their medal times fair, checkpoints close, the hairpin pinned", function()
 		assert(#Rally.LIST == 4, "three stages and the Championship")
 		local last = -1

@@ -118,6 +118,31 @@ local function build(Races: any, cfg: Cfg): any
 		return (p.X - x) ^ 2 + (p.Z - z) ^ 2 < (Races.REACH + 10) ^ 2
 	end
 
+	-- ---- The co-driver's calls ----------------------------------------------------------------------
+
+	-- (A race with pace notes, shared/DesertRally.calls: client/PaceNotes stands each call's big
+	-- arrow over the track before its bend.)
+	local notes: any = nil
+	local function clearNotes()
+		if notes then
+			notes.stop()
+			notes = nil
+		end
+	end
+	local function startNotes(race: any)
+		clearNotes()
+		if Races.calls then
+			local ok, made = pcall(function()
+				return (require(script.Parent.PaceNotes) :: any).new(Races.calls(race), Races.path(race))
+			end)
+			if ok then
+				notes = made
+			else
+				warn(`{cfg.label} notes:`, made)
+			end
+		end
+	end
+
 	-- ---- The ghost rivals ------------------------------------------------------------------------------
 
 	local ghosts: { { model: Model, medal: string, side: number } } = {}
@@ -125,6 +150,7 @@ local function build(Races: any, cfg: Cfg): any
 	local GHOST_SIDE = { gold = -4.5, silver = 0, bronze = 4.5 } -- across the track, studs
 
 	local function clearGhosts()
+		clearNotes()
 		for _, g in ghosts do
 			g.model:Destroy()
 		end
@@ -270,6 +296,7 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			trials({ op = "count", route = `{cfg.route}{race.id}`, info = { name = race.name, color = race.color, quit = quit }, points = points, goAt = e.goAt })
 			startGhosts(race)
+			startNotes(race)
 			moveGhosts(0)
 		elseif e.op == "cp" then
 			trials({ op = "cp", i = e.i })
@@ -507,6 +534,13 @@ local function build(Races: any, cfg: Cfg): any
 				end
 				if r and ghostRace then
 					moveGhosts(math.max(0, workspace:GetServerTimeNow() - r.goAt))
+				end
+				if r and notes then
+					local character = player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if root then
+						notes.step(root.Position)
+					end
 				end
 				local want = run == nil
 				for _, p in prompts do

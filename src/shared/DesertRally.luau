@@ -438,6 +438,39 @@ function Rally.paceNotes(): { { number } }
 	return out
 end
 
+-- What the co-driver calls on a stage, in order: { s (where it's called for, studs along the whole
+-- track), x, y, z, way (1 right, -1 left, 0 a jump), grade (as paceNotes; 0 a jump), word }. A bend
+-- straight after a call for the same way is part of it.
+Rally.GRADE_WORD = { "HAIRPIN %s", "SHARP %s", "%s", "EASY %s" }
+Rally.GRADE_COLOR = { "#ff4a3d", "#ff8a2b", "#ffd23f", "#7ddc5a" }
+local calls: { [string]: { any } } = {}
+function Rally.calls(race: Race): { any }
+	local cached = calls[race.id]
+	if cached then
+		return cached
+	end
+	local s0, s1 = Rally.range(race)
+	local p = Rally.path(race)
+	local list: { any } = {}
+	local function add(s: number, way: number, grade: number, word: string)
+		if s > s0 + 24 and s < s1 - 24 then
+			local q = p[math.clamp(math.floor((s - p[1][6]) / Desert.TRACK_STEP + 1.5), 1, #p)]
+			table.insert(list, { s = s, x = q[1], y = q[2], z = q[3], way = way, grade = grade, word = word })
+		end
+	end
+	for _, n in Rally.paceNotes() do
+		add(n[1], n[3], n[4], string.format(Rally.GRADE_WORD[n[4]], if n[3] > 0 then "RIGHT" else "LEFT"))
+	end
+	for _, s in Desert.JUMPS do
+		add(s, 0, 0, "JUMP")
+	end
+	table.sort(list, function(a, b)
+		return a.s < b.s
+	end)
+	calls[race.id] = list
+	return list
+end
+
 -- ---- The arches, boards and signs -----------------------------------------------------------------
 
 local STEEL, STEEL_DARK, RUST = "#5d646b", "#3e4449", "#8a4a2a"

@@ -307,6 +307,8 @@ require(script.StuntPark).start()
 step("StuntPark")
 require(script.DriftFx).start()
 step("DriftFx")
+require(script.DustFx).start()
+step("DustFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")

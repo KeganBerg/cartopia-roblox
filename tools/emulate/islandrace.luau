@@ -124,6 +124,13 @@ local CASES = {
 	rallyallgold = function(ctx)
 		Popup._allGold(ctx, { races = Rally }, function() end)
 	end,
+	rallynotes = function(ctx)
+		local Notes = emu.require(client.PaceNotes)
+		for i, c in { { way = -1, grade = 1, word = "HAIRPIN LEFT" }, { way = 1, grade = 2, word = "SHARP RIGHT" }, { way = -1, grade = 3, word = "LEFT" }, { way = 1, grade = 4, word = "EASY RIGHT" }, { way = 0, grade = 0, word = "JUMP" } } do
+			local f = Ui.new("Frame", { Name = "Note", BackgroundTransparency = 1, Position = UDim2.fromOffset(20 + ((i - 1) % 3) * 260, 30 + ((i - 1) // 3) * 180), Size = UDim2.fromOffset(240, 151), Parent = ctx.gui })
+			Notes.draw(f, c)
+		end
+	end,
 	rallyboard = function(ctx)
 		local B = Rally.BOARD
 		local face = Ui.new("Frame", { Name = "BoardFace", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset((B.w - 0.2) * 40, (B.h - 0.2) * 40), BackgroundColor3 = Color3.fromHex("#1b1612"), Parent = ctx.gui })
