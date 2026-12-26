@@ -1592,7 +1592,7 @@ local function build(): { Quest }
 			steps = {
 				at(k.pole, "Search the slope just below Rescue Hut 7 for anything the lost skier dropped.", { reach = 14, quiet = true }),
 				at(k.glove, "A ski pole! They fell here and slid on down. Keep going down the slope.", { reach = 14, quiet = true }),
-				at(k.skier, "A glove, still warm! After dark, look for the red glow of a flare in the pines below.", { needs = "Night", reach = 16, quiet = true }),
+				at(k.skier, "A glove, still warm! After dark, look for the red glow of a flare down the slope.", { needs = "Night", reach = 16, quiet = true }),
 				at(k.hut, "Found them, cold but fine! Get your car and drive them back up the blue-flag trail to Rescue Hut 7.", { needs = "Driving", reach = 18 }),
 			},
 			stay = true,

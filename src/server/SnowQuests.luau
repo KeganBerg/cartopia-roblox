@@ -39,12 +39,12 @@ end
 
 -- A player at (x, z) at the snowcat's wheel: marks any drift they're ploughing. The new mask when
 -- one went, else nil.
-function Server.plough(sq: any, userId: number, x: number, z: number): number?
+function Server.plough(sq: any, userId: number, x: number, z: number, fx: number?, fz: number?): number?
 	if not sq.loaded[userId] or (sq.progress[userId] or {})[QUEST] ~= 2 then
 		return nil
 	end
 	local before = Server.mask(sq, userId)
-	local after = SnowQuests.clear(before, x, z)
+	local after = SnowQuests.clear(before, x, z, fx, fz)
 	if after == before then
 		return nil
 	end
@@ -195,7 +195,8 @@ function Server.start(remotes: Instance, opts: Opts)
 					pcall(rentals.giveBack, player, opts.rentalOpts)
 					continue
 				end
-				Server.plough(sq, id, p.X, p.Z)
+				local flat = math.max(1e-3, math.sqrt(look.X * look.X + look.Z * look.Z))
+				Server.plough(sq, id, p.X, p.Z, look.X / flat, look.Z / flat)
 				-- (Parked on whatever's under them, turned the way they drove.)
 				local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
 				local up = if humanoid then humanoid.HipHeight + root.Size.Y / 2 else 3

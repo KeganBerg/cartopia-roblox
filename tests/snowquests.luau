@@ -58,6 +58,25 @@ return function(test)
 		clear("Snowcat 4", SQ.plough().cat, 7)
 	end)
 
+	test("snow quests: the snowcat's blade clears the drift it runs into, not one beside it", function()
+		for i, d in SQ.drifts() do
+			local one = 2 ^ (i - 1)
+			for _, a in { 0, 1.1, 2.6, 4.2 } do
+				local fx, fz = math.cos(a), math.sin(a)
+				-- Back from the drift along the way it's facing, and off to one side.
+				local function at(back, side)
+					return d.x - fx * back - fz * side, d.z - fz * back + fx * side
+				end
+				local x, z = at(15, 11)
+				assert(SQ.clear(0, x, z, fx, fz) == one and SQ.clear(0, x, z) == 0, `drift {i}: brushed by the blade's end`)
+				x, z = at(24, 0)
+				assert(SQ.clear(0, x, z, fx, fz) == 0, `drift {i}: cleared before the blade is there`)
+				x, z = at(10, 20)
+				assert(SQ.clear(0, x, z, fx, fz) == 0, `drift {i}: cleared from beside it`)
+			end
+		end
+	end)
+
 	test("snow quests: the skier's trail leads down off the roads and the flare never goes out", function()
 		local S = SQ.skier()
 		local trail = { S.giver, S.pole, S.glove, S.skier }
