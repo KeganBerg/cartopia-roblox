@@ -192,6 +192,29 @@ end
 local function high(x, z, up)
 	return Vector3.new(x, math.max(ground(x, z), 20) + up, z)
 end
+-- A street lamp by a world road near the Hub (client/WorldLife's Lamp models), for the night
+-- reflection views: the camera stands down the road from it, the cars under it.
+local lampAt, lampRoad
+do
+	local best, bestD = nil, math.huge
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name == "Lamp" then
+			local g = d:FindFirstChild("Glow")
+			if g and g:IsA("BasePart") then
+				local dist = Vector3.new(g.Position.X, 0, g.Position.Z).Magnitude
+				if dist > 300 and dist < bestD then
+					best, bestD = g, dist
+				end
+			end
+		end
+	end
+	if best then
+		lampAt = best.Position
+		local gY = ground(lampAt.X, lampAt.Z)
+		lampRoad = Vector3.new(lampAt.X, gY, lampAt.Z)
+	end
+	print("SkyShot lamp:", lampAt)
+end
 local L = {
 	{ "hub-noon", "noon", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
 	{ "hub-sunset", "sunset", hub + Vector3.new(70, 22, 70), hub + Vector3.new(0, 8, 0) },
@@ -212,6 +235,14 @@ local L = {
 	{ "wetroad-noon", "noon", roadTop + Vector3.new(0, 5, 0) - along * 40, roadTop + along * 160, weather = "clearing" },
 	{ "wetroad-sunset", "sunset", roadTop + Vector3.new(0, 5, 0) - along * 40, roadTop + along * 160, weather = "clearing" },
 }
+if lampRoad then
+	local away = (Vector3.new(lampRoad.X, 0, lampRoad.Z)).Unit -- out from the Hub
+	local alongR = Vector3.new(-away.Z, 0, away.X)
+	local eyeL = lampRoad + alongR * 45 + Vector3.new(0, 6, 0)
+	table.insert(L, { "lamp-wet-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clearing" })
+	table.insert(L, { "lamp-dry-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clear" })
+	table.insert(L, { "lamp-cars-night", "night", lampRoad + alongR * 22 + Vector3.new(0, 5, 0), lampRoad + Vector3.new(0, 2, 0), cars = true, carsHere = lampRoad, weather = "clear" })
+end
 
 local held = nil
 local function go(i)
@@ -236,7 +267,7 @@ local function go(i)
 		root.CFrame = CFrame.new(from - Vector3.new(0, 4, 0))
 	end
 	pcall(player.RequestStreamAroundAsync, player, from)
-	showCars(v.cars == true, carsAt)
+	showCars(v.cars == true, v.carsHere or carsAt)
 	print(("SkyShot %d %s camera %s -> %s"):format(i, name, tostring(from), tostring(to)))
 	return name
 end
