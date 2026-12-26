@@ -435,7 +435,9 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 		againBtn = second
 	end
 
-	-- The white flash as it tears (over everything, the whole screen).
+	-- The white flash as it tears (over everything, the whole screen); a faint one with Settings >
+	-- Reduce flashing on.
+	local flashFrom = if Motion.calmFlash() then 0.85 else 0.15
 	local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fffbe8"), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 
 	-- ── The timeline ─────────────────────────────────────────────────────────────────────────────
@@ -505,7 +507,7 @@ local function build(overlay: GuiObject, ctx: any, o: Opts, close: () -> ()): ((
 			bg:show(o.burst or { rank = "legendary", color = Color3.fromHex("#ffe27a") }, not live)
 		end
 		local f = seg(t, T.burst + 0.02, T.burst + 0.45)
-		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(0.15, 1, quintOut(f)) else 1
+		flash.BackgroundTransparency = if f > 0 and f < 1 then lerp(flashFrom, 1, quintOut(f)) else 1
 		-- The cards: fly out of the pack's middle to their places, face down, growing; then flip.
 		for i, b in built do
 			local q = seg(t, T.cards + (i - 1) * STAGGER * 0.9, T.cards + 0.55 + (i - 1) * STAGGER * 0.9)

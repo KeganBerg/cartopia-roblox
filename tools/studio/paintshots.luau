@@ -4,10 +4,11 @@
 -- one, then:
 --   _G.PaintShot.go(i)        i = 1 .. #_G.PaintShot.list: camera + time of day; wait ~4 s, screenshot
 --   _G.PaintShot.coat(false)  the same cars in the old plain gloss (before/after); coat(true) back
---   _G.PaintShot.phone(true)  the phone flakes (client/PaintFlake via workspace DetailTest)
---   _G.PaintShot.use("b", 3)  candidate flake set b at 3 studs per tile (Try_b from lookup.luau)
+--   _G.PaintShot.use("e", 6, "k", 0.08)  candidate set e at 6 studs per tile, set k on the black car,
+--                             Reflectance 0.08 (the Try_<set> variants from lookup.luau)
+--   _G.PaintShot.lamps(true)  two warm lamps beside the cars, for the night views
 --   _G.PaintShot.done()
--- (In edit mode first, if the place has no image ids yet: build/paintflake/studio.luau.)
+-- (In edit mode first, if the place has no image ids yet: build/paintflake/lookup.luau.)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -123,12 +124,24 @@ local function source(): Model?
 	end
 	return nil
 end
+local trying: { set: string, dark: string?, reflect: number }? = nil
+-- Every flat colour lifted by the set's gain, as Models/Paint will do once a set is chosen.
 local function paintAll()
 	for i, m in shown do
 		Paint.apply(m, JOBS[i])
-		if not coated then
-			for _, p in m:GetDescendants() do
-				if p:IsA("BasePart") and p.MaterialVariant == Paint.VARIANT then
+		if JOBS[i].finish ~= "gloss" then
+			continue
+		end
+		local set = trying and (if JOBS[i].color == "#161616" and trying.dark then trying.dark else trying.set)
+		local v = set and game:GetService("MaterialService"):FindFirstChild("Try_" .. set)
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p:GetAttribute("Paint") then
+				if coated and trying and v then
+					local g = v:GetAttribute("Gain") or 1
+					p.Color = Color3.new(math.min(p.Color.R * g, 1), math.min(p.Color.G * g, 1), math.min(p.Color.B * g, 1))
+					p.MaterialVariant = v.Name
+					p.Reflectance = trying.reflect
+				else
 					p.MaterialVariant = ""
 					p.Reflectance = 0.08
 				end
@@ -154,8 +167,8 @@ local function lineUp(top, alongV)
 				p.CanCollide = false
 			end
 		end
-		local at = top + alongV * ((i - (#JOBS + 1) / 2) * 13)
-		m:PivotTo(CFrame.lookAt(at, at + alongV) * CFrame.Angles(0, math.rad(25), 0))
+		local at = top + alongV * ((i - (#JOBS + 1) / 2) * 7.5)
+		m:PivotTo(CFrame.lookAt(at, at + alongV) * CFrame.Angles(0, math.rad(70), 0))
 		local box, size = m:GetBoundingBox()
 		m:PivotTo(m:GetPivot() + Vector3.new(0, at.Y - (box.Position.Y - size.Y / 2), 0))
 		m.Parent = workspace
@@ -167,10 +180,10 @@ end
 -- name, time, which road, camera offset (along, side, up), look offset (along, up)
 local L = {
 	{ "wide-noon", "noon", "day", -10, 34, 7, 0, 2 },
-	{ "close-noon", "noon", "day", -6, 9, 3.5, -6, 2 },
-	{ "close-sunset", "sunset", "day", -6, 9, 3.5, -6, 2 },
+	{ "close-noon", "noon", "day", -15, 10, 4.5, -15, 1.5 },
+	{ "close-sunset", "sunset", "day", -15, 10, 4.5, -15, 1.5 },
 	{ "wide-night-street", "night", "night", -10, 34, 7, 0, 2 },
-	{ "close-night-street", "night", "night", -6, 9, 3.5, -6, 2 },
+	{ "close-night-street", "night", "night", -15, 10, 4.5, -15, 1.5 },
 }
 
 local held = nil
@@ -180,19 +193,11 @@ local function go(i)
 	if v[3] == "night" then
 		top, alongV, sideV = nightTop, nightAlong, nightSide
 	end
-	-- (Modules required from Studio's MCP context are their own copies, so ClockShift.frozen may not
-	-- reach the game's clock: for night views, wait for the real night too, up to 12 minutes.)
+	-- (Modules required from Studio's MCP context are their own copies, so ClockShift.frozen doesn't
+	-- reach the game. In the local copy of the place, first make ClockShift.now() return
+	-- workspace:GetAttribute("PaintClock") when it's set.)
 	ClockShift.frozen = TIMES[v[2]]
-	if v[2] == "night" then
-		local t0 = os.clock()
-		while os.clock() - t0 < 720 do
-			local p = clock.dayPhase(DateTime.now().UnixTimestampMillis)
-			if p > 0.42 and p < 0.58 then
-				break
-			end
-			task.wait(2)
-		end
-	end
+	workspace:SetAttribute("PaintClock", TIMES[v[2]])
 	lineUp(top, alongV)
 	local from = top + alongV * v[4] + sideV * v[5] + Vector3.new(0, v[6], 0)
 	local to = top + alongV * v[7] + Vector3.new(0, v[8], 0)
@@ -216,25 +221,41 @@ local function go(i)
 	return v[1]
 end
 
--- Puts a candidate set (a MaterialVariant "Try_<set>" from build/paintflake/lookup.luau) under the
--- name "CarPaint" for every coated car, at `studs` per tile; use(nil) puts the real one back.
-local function use(set, studs)
-	local MaterialService = game:GetService("MaterialService")
-	for _, mv in MaterialService:GetChildren() do
-		if mv:IsA("MaterialVariant") and mv.Name == "CarPaint" and mv:GetAttribute("Set") then
-			mv.Name = if mv:GetAttribute("Role") then "CarPaintReal" else "Try_" .. mv:GetAttribute("Set")
+-- Wears a candidate set (nil: plain gloss) on every gloss car, `dark` on the black one.
+local function use(set, studs, dark, reflect)
+	trying = if set then { set = set, dark = dark, reflect = reflect or 0.08 } else nil
+	for _, name in { set or false, dark or false } do
+		local v = name and game:GetService("MaterialService"):FindFirstChild("Try_" .. name)
+		if v then
+			v.StudsPerTile = studs or v.StudsPerTile
+		elseif name then
+			warn("PaintShot: no variant for set " .. tostring(name))
 		end
 	end
-	local pick = if set then MaterialService:FindFirstChild("Try_" .. set) else MaterialService:FindFirstChild("CarPaintReal")
-	if pick then
-		pick.Name = "CarPaint"
-		if studs then
-			pick.StudsPerTile = studs
-		end
-	else
-		warn("PaintShot: no variant for set " .. tostring(set))
+	paintAll()
+	print("PaintShot using", set, studs, dark, reflect)
+end
+
+local lampParts = {}
+local function lamps(on)
+	for _, l in lampParts do
+		l:Destroy()
 	end
-	print("PaintShot using set", set, "studs", studs)
+	table.clear(lampParts)
+	local car = shown[1]
+	if not on or not car then
+		return
+	end
+	for _, i in { 1, 3 } do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.Transparency, p.Size = true, false, 1, Vector3.one
+		p.Position = shown[i]:GetPivot().Position + Vector3.new(0, 14, 0)
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 214, 160), 32, 2.5
+		light.Parent = p
+		p.Parent = workspace
+		table.insert(lampParts, p)
+	end
 end
 
 _G.PaintShot = {
@@ -245,30 +266,14 @@ _G.PaintShot = {
 		coated = on
 		paintAll()
 	end,
-	phone = function(on)
-		-- What client/PaintFlake does on a phone, done here directly (this script's PaintFlake may
-		-- be its own copy): the two variants swap names on this client.
-		local MaterialService = game:GetService("MaterialService")
-		local full, lite
-		for _, mv in MaterialService:GetChildren() do
-			if mv:GetAttribute("Role") == "full" then
-				full = mv
-			elseif mv:GetAttribute("Role") == "lite" then
-				lite = mv
-			end
-		end
-		if full and lite then
-			full.Name = if on then "CarPaintLite" else "CarPaint"
-			lite.Name = if on then "CarPaint" else "CarPaintLite"
-		end
-		workspace:SetAttribute("DetailTest", if on then "phone" else nil)
-	end,
+	lamps = lamps,
 	done = function()
 		if held then
 			held:Disconnect()
 		end
 		ClockShift.frozen = nil
-		_G.PaintShot.phone(false)
+		workspace:SetAttribute("PaintClock", nil)
+		lamps(false)
 		for _, m in shown do
 			m:Destroy()
 		end

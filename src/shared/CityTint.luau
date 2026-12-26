@@ -4,6 +4,8 @@
 -- mixes it. Lit, see-through and lettered parts and greenery keep their own colours. Used by the town
 -- (server/TownView) and the building pictures (client/Thumb).
 
+local NeonTown = require("./NeonTown") :: any
+
 local CityTint = {}
 
 local function toLinear(c: number): number
@@ -50,6 +52,11 @@ end
 -- Recolours a freshly built model in a theme ({ c, amount }, from cityLook.themeFor); nil leaves it.
 function CityTint.apply(model: Instance, theme: any)
 	if not theme then
+		return
+	end
+	if theme.id == NeonTown.ID then
+		-- (Dark walls and glowing trim rather than one paint: shared/NeonTown.)
+		NeonTown.dress(model, theme.seed or model.Name, keeps)
 		return
 	end
 	local tr, tg, tb = linear(Color3.fromHex(theme.c))

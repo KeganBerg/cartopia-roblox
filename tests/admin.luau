@@ -39,7 +39,7 @@ local function setup()
 	local visitors = Visitors.new(towns, { store = store, data = data, random = math.random, now = function()
 		return clock.t
 	end })
-	local pushed, saved, raved, n = {}, {}, 0, 0
+	local pushed, saved, moved, raved, n = {}, {}, {}, 0, 0
 	local admin = Admin.new({
 		towns = towns,
 		store = store,
@@ -64,6 +64,21 @@ local function setup()
 			return nil
 		end,
 		plots = 12,
+		place = function(p, id)
+			table.insert(moved, `place {p.UserId} {id}`)
+			if id == "nowhere" then
+				return nil, "nowhere"
+			end
+			return "drive"
+		end,
+		bring = function(p, to, k)
+			table.insert(moved, `bring {p.UserId} {to.UserId} {k}`)
+			return true
+		end,
+		unstick = function(p)
+			table.insert(moved, `unstick {p.UserId}`)
+			return true
+		end,
 		rave = function()
 			raved += 1
 			return true, nil
@@ -79,7 +94,7 @@ local function setup()
 			return tostring(n)
 		end,
 	})
-	return admin, towns, me, them, { pushed = pushed, saved = saved, raved = function()
+	return admin, towns, me, them, { pushed = pushed, saved = saved, moved = moved, raved = function()
 		return raved
 	end }, visitors
 end
@@ -173,5 +188,55 @@ return function(test)
 		-- An admin keeps flight.
 		assert(admin:run(me, "flight", OWNER, false))
 		assert(me:GetAttribute("CanFly") ~= false)
+	end)
+
+	test("admin: every op is refused for anyone but the owner's accounts", function()
+		local admin, towns, _, them, seen = setup()
+		local before = towns:save(OTHER).coins
+		for _, call in {
+			{ "info" }, { "live" }, { "liveStart", "storm", 7, { ef = 5 } }, { "liveEnd" }, { "bringAll" }, { "place", OTHER, "hub" }, { "bring", OWNER },
+			{ "unstick", OTHER }, { "size", OTHER, 2.5 }, { "flight", OTHER, true }, { "kick", OWNER, "x" }, { "reset", OWNER, "RESET" },
+			{ "give", OTHER, "coins", 5 }, { "set", OTHER, "coins", 5 }, { "car", OTHER, "pip" }, { "crate", OTHER, 1 }, { "rave" },
+		} do
+			local ok, why = admin:run(them, table.unpack(call))
+			assert(not ok and why == "not allowed", call[1])
+		end
+		assert(#seen.moved == 0 and seen.raved() == 0 and towns:save(OTHER).coins == before)
+	end)
+
+	test("admin: places, bringing one or everyone, and unstick", function()
+		local admin, _, me, _, seen = setup()
+		local ok, how = admin:run(me, "place", OWNER, "raceway")
+		assert(ok and how == "drive")
+		local no, why = admin:run(me, "place", OWNER, "nowhere")
+		assert(not no and why == "nowhere")
+		assert(not admin:run(me, "place", OWNER, string.rep("x", 40)) and not admin:run(me, "place", OWNER, 5), "a place's name only")
+		assert(#seen.moved == 2, "a bad name never reaches the move")
+		table.clear(seen.moved)
+		assert(admin:run(me, "bring", OTHER) and admin:run(me, "unstick", OTHER))
+		assert(not admin:run(me, "bring", OWNER), "not the admin to themselves")
+		assert(table.concat(seen.moved, ";") == `bring {OTHER} {OWNER} 0;unstick {OTHER}`)
+		table.clear(seen.moved)
+		local all, count = admin:run(me, "bringAll")
+		assert(all and count == 1 and #seen.moved == 1, "everyone but the admin")
+	end)
+
+	test("admin: avatar size, three sizes only and never in a car", function()
+		local admin, _, me, them = setup()
+		local ok, why = admin:run(me, "size", OTHER, 2.5)
+		assert(not ok and why == "no character")
+		local scale = nil
+		them.Character = { ScaleTo = function(_, k)
+			scale = k
+		end }
+		for _, bad in { 10, 0, -1, 0 / 0, "2.5" } do
+			assert(not admin:run(me, "size", OTHER, bad))
+		end
+		assert(scale == nil)
+		assert(admin:run(me, "size", OTHER, 2.5) and scale == 2.5 and them:GetAttribute("HostSize") == 2.5)
+		assert(admin:run(me, "size", OTHER, 1) and scale == 1 and them:GetAttribute("HostSize") == nil)
+		them:SetAttribute("Driving", true)
+		ok, why = admin:run(me, "size", OTHER, 0.5)
+		assert(not ok and why == "driving" and scale == 1)
 	end)
 end
