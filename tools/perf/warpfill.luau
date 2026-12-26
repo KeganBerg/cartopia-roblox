@@ -24,6 +24,13 @@ local SPOTS = _G.WARP_SPOTS or { "meridian", "sundown", "mangokey", "highvale", 
 local RADIUS = 400
 
 local player = Players.LocalPlayer
+-- On foot with Roblox's own walking camera, as after a real warp: the client builds round the
+-- camera, and the town view's camera stays over your plot.
+local TownCamera = require(player:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("TownCamera"))
+if not TownCamera.isWalking() then
+	TownCamera.setWalking(true, true)
+	task.wait(2)
+end
 print("WARPFILL start", player:GetAttribute("StartInfo"), player:GetAttribute("LoadInfo"))
 
 local function spotOf(id: string): Vector3?
@@ -60,6 +67,7 @@ for _, id in SPOTS do
 	pcall(player.RequestStreamAroundAsync, player, at, 10)
 	local streamS = os.clock() - t0
 	char:PivotTo(CFrame.new(at))
+	workspace.CurrentCamera.Focus = CFrame.new(at)
 	local arrived = os.clock()
 	local samples = {}
 	local worst, hitches, frames = 0, 0, 0
