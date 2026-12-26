@@ -139,6 +139,11 @@ ExplorerBook.PAGES = {
 	place("luckystrike", "Lucky Strike Mine", "⛏️", "Follow the railway to its end"),
 	place("boneridge", "Bone Ridge Dig", "🦴", "At the far end of the Salt Road"),
 	place("dunesea", "The Dune Sea", "🐪", "Past the hoodoos, as far as the sand goes"),
+	-- Snowcrest Peaks (shared/Snowcrest), past the farms' north-east corner.
+	place("snowcrest", "Snowcrest Peaks", "⛷️", "Up the mountain road off the Farm Loop's north-east corner"),
+	place("whitepine", "Whitepine Pass", "🌲", "The cliff road up from the Farm Loop to the snow"),
+	place("alpenglow", "Alpenglow Village", "🏔️", "At the top of Whitepine Pass"),
+	place("glassmere", "Lake Glassmere", "🧊", "Down the lake road from Alpenglow Village"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),

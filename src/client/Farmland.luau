@@ -42,6 +42,8 @@ local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
 local DesertPlaces = require(Shared:WaitForChild("DesertPlaces")) :: any
+local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
+local SnowWoods = require(Shared:WaitForChild("SnowWoods")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
@@ -438,7 +440,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			if p.s == "Model" then
 				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
-				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near" })
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
 				if tree then
 					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
 					tree.Parent = m
@@ -668,7 +670,9 @@ function Farmland.start()
 		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
 		-- Then the Sundown Badlands: Cactus Junction (shared/DesertTown: the gas station, the Rusty Spur,
 		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots() } do
+		-- Then Snowcrest Peaks: Alpenglow Village and Peak Fuel (shared/SnowTown) and its pinewoods
+		-- (shared/SnowWoods).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), SnowTown.spots(Catalog.SEASON), SnowWoods.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

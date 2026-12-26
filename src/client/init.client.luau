@@ -279,6 +279,10 @@ step("Desert")
 -- Its wildlife and soft wind (client/DesertLife).
 require(script.DesertLife).start()
 step("DesertLife")
+-- Snowcrest Peaks past the farms' north-east corner: the resort's always-winter look and gentle
+-- snowfall while you're there (client/Snowcrest).
+require(script.Snowcrest).start()
+step("Snowcrest")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")
