@@ -71,6 +71,10 @@ end)
 pcall(roblox.implementMethod, "UserInputService", "GetMouseLocation", function()
 	return roblox.Vector2.new(640, 400)
 end)
+-- Nobody is typing in a box.
+pcall(roblox.implementMethod, "TextBox", "IsFocused", function()
+	return false
+end)
 
 -- Render-step bindings (client/Sewer's tunnel camera, and the like): no frames run here, so
 -- binding does nothing unless a harness hooks it (Emu.onBind / Emu.onUnbind, called as the

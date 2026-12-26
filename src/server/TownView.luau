@@ -37,6 +37,7 @@ local Ladders = require(Shared.Models.Ladders)
 local Grand = require(Shared.Models.Grand)
 local TownLink = require(Shared.TownLink)
 local RoadLook = require(Shared.RoadLook)
+local StreetLamps = require(Shared.StreetLamps)
 
 local SCALE = Catalog.SCALE
 local TILE = data.TILE * SCALE -- studs per tile
@@ -122,6 +123,7 @@ export type TownView = typeof(setmetatable(
 	{} :: {
 		folder: Folder,
 		origin: Vector3,
+		lights: any, -- the save's street lights (Menu > Town), as last drawn
 		userId: number,
 		onTap: (uid: string) -> (),
 		onVisit: ((player: Player, uid: string) -> ())?,
@@ -648,6 +650,42 @@ local function place(m: Model, name: string, cf: CFrame)
 	end
 end
 
+-- Stands a street lamp (shared/StreetLamps) on a road tile, in the town's own post and light
+-- colour. street: what kind of road it's on, for the Mixed look ("avenue", "junction", "x", "z").
+function TownView._standLamp(self: TownView, m: Instance, at: CFrame, street: string)
+	local hex, post = StreetLamps.look(self.lights)
+	local lamp = StreetLamps.build(StreetLamps.kindFor(post, street == "avenue", street == "junction", street == "x"), hex)
+	lamp:SetAttribute("Street", street)
+	lamp:PivotTo(at)
+	lamp.Parent = m
+end
+
+-- The lamps already standing take on newly picked lights: a new colour in place, a new post swapped
+-- in on the same spot (the road tiles themselves aren't built again).
+function TownView._renderLights(self: TownView, lights: any)
+	local hex, post = StreetLamps.look(lights)
+	local was, wasPost = StreetLamps.look(self.lights)
+	self.lights = lights
+	if hex == was and post == wasPost then
+		return
+	end
+	for _, road in self.roads do
+		for _, lamp in road:GetChildren() do
+			local street = lamp:GetAttribute("Street")
+			if lamp.Name ~= "StreetLamp" or type(street) ~= "string" then
+				continue
+			end
+			if StreetLamps.kindFor(post, street == "avenue", street == "junction", street == "x") == lamp:GetAttribute("Kind") then
+				StreetLamps.tint(lamp, hex)
+			else
+				local at = (lamp :: Model):GetPivot()
+				lamp:Destroy()
+				self:_standLamp(road, at, street)
+			end
+		end
+	end
+end
+
 function TownView._roadModel(self: TownView, t: any): Model
 	local m = Instance.new("Model")
 	m.Name = t.key
@@ -765,7 +803,15 @@ function TownView._roadModel(self: TownView, t: any): Model
 	end
 	-- Lamps, hydrants and sidewalk furniture.
 	for _, f in streetFurniture.furnitureOf(t) do
-		place(m, `prop:{f.kind}`, here * CFrame.Angles(0, SIDE_ROT[f.side], 0) * CFrame.new(f.x * SCALE, 0, f.z * SCALE))
+		local at = here * CFrame.Angles(0, SIDE_ROT[f.side], 0) * CFrame.new(f.x * SCALE, 0, f.z * SCALE)
+		if f.kind == "lamp" then
+			-- The post and light the player picked (Menu > Town > Street lights).
+			local street = if avenue then "avenue" elseif t.junction then "junction" elseif straightX then "x" else "z"
+			-- Its foot stands on the pavement, clear of the kerb.
+			self:_standLamp(m, at * CFrame.new(0, 0.75, 0.9), street)
+		else
+			place(m, `prop:{f.kind}`, at)
+		end
 	end
 	return m
 end
@@ -1493,6 +1539,7 @@ end
 function TownView.render(self: TownView, save: any)
 	self.last = save
 	self.folder:SetAttribute("TownName", save.townName)
+	self:_renderLights(save.lights)
 	local list = save.roads or {}
 	-- In the shared world, the lane from the town's roads out to the world's (shared/TownLink):
 	-- drawn as road, but never part of the save, so buildings still face only the town's own roads.
@@ -1516,6 +1563,31 @@ function TownView.render(self: TownView, save: any)
 	self:_renderLawn(save.land or {}, drawn, save.buildings or {})
 	self:_renderCars(save.cars or {}, save.buildings or {}, roadSet)
 	self:_publishLife(save)
+end
+
+-- Draws again the buildings and cars built with stand-in boxes, once their shapes are in (a new
+-- server lets players in before its last few packs: Builder.loadMeshes). Returns how many.
+function TownView.redrawBoxed(self: TownView): number
+	local n = 0
+	for _, list in { self.buildings, self.cars } :: { any } do
+		for _, have in list do
+			if Builder.boxed(have.model) then
+				have.key = "boxed"
+				n += 1
+			end
+		end
+	end
+	for key, m in self.roads do
+		if Builder.boxed(m) then
+			m:Destroy()
+			self.roads[key] = nil
+			n += 1
+		end
+	end
+	if n > 0 and self.last and self.folder.Parent then
+		self:render(self.last)
+	end
+	return n
 end
 
 -- What other players' screens need to drive this town's cars round its roads (client/AwayLife):

@@ -13,6 +13,7 @@ local Meshes = require(script.Parent.Meshes)
 local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
+local ShapesWait = require(script.Parent.Parent.ShapesWait)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
 local Paint = require(script.Parent.Paint)
@@ -154,7 +155,11 @@ end
 
 -- Loads every uploaded mesh pack (server only: InsertService). Waits for all of them, up to
 -- timeout seconds, calling progress(done, total) as each one finishes. Safe to call more than once.
-function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?)
+-- playable is called once, as soon as players' towns can be drawn: when they're all in, or when a
+-- few slow packs are holding up the rest (shared/ShapesWait). The clients' library is up by then, and
+-- what's still coming reaches it as it lands; a town drawn meanwhile with stand-in boxes is drawn
+-- again (TownView.redrawBoxed).
+function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?, playable: (() -> ())?)
 	local byAsset: { [number]: boolean } = {}
 	local venues = venueOnly()
 	for _, m in Meshes.MESHES do
@@ -174,18 +179,35 @@ function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: n
 	if progress then
 		progress(0, total)
 	end
+	local landed = os.clock()
 	loadPacks(list, function()
 		left -= 1
+		landed = os.clock()
 		if progress then
 			progress(total - left, total)
 		end
 	end)
 	local start = os.clock()
+	local shared = false
 	while left > 0 and os.clock() - start < (timeout or 60) do
 		task.wait(0.1)
+		local now = os.clock()
+		if not shared and playable and ShapesWait.enough(total - left, total, now - start, now - landed) then
+			shared = true
+			table.clear(templates)
+			Builder.shareMeshes()
+			playable()
+		end
 	end
 	-- Templates built before the meshes arrived used boxes; build them again.
 	table.clear(templates)
+	Builder.shareMeshes()
+	if playable and not shared then
+		playable()
+	end
+end
+
+function Builder.shareMeshes()
 	-- A copy of every mesh for the clients (they can't load assets themselves), which draw the
 	-- countryside locally (Builder.useLibrary).
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")

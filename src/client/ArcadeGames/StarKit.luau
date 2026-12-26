@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
+local Detail = require(script.Parent.Parent.Detail)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local Catalog = require(ReplicatedStorage.Shared.Models.Catalog) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
@@ -256,6 +257,46 @@ function Kit.person(parent: Instance, i: number, k: number, shirt: string?): Per
 	add(Enum.PartType.Ball, Vector3.new(0.17, 0.12, 0.17), Vector3.new(0, LEG + 0.4, -0.01), pick(HAIR, 9))
 	m.Parent = parent
 	return { model = m, parts = parts, rel = rel, k = k }
+end
+
+-- One fan in an arcade grandstand, on their feet on the row at `at` (between their feet, looking
+-- along +z), `k` as Kit.person's: legs, a tee, a head with hair or a cap, and arms, up and cheering
+-- for one in three. (Phones and low graphics leave out the arms that hang down.)
+function Kit.fan(parent: Instance, at: CFrame, i: number, k: number)
+	local u = k * Kit.S
+	local h = (i * 2654435761) % 4294967296
+	local function pick(list: { string }, shift: number): Color3
+		return Kit.hex(list[(h // (2 ^ shift)) % #list + 1])
+	end
+	local shirt = pick(SHIRTS, 2)
+	local skin = pick(SKIN, 6)
+	at *= CFrame.Angles(0, ((h // 2048) % 7 - 3) * 0.09, 0)
+	local function add(name: string, w: number, hh: number, d: number, x: number, y: number, z: number, color: Color3, roll: number?, shape: Enum.PartType?)
+		local p = Kit.part({ Name = name, Size = Vector3.new(w, hh, d) * u, CFrame = at * CFrame.new(x * u, y * u, z * u) * CFrame.Angles(0, 0, roll or 0), Color = color }, parent)
+		if shape then
+			p.Shape = shape
+		end
+	end
+	add("Legs", 0.14, 0.2, 0.09, 0, 0.1, 0, pick(PANTS, 9))
+	add("Fan", 0.18, 0.21, 0.12, 0, 0.3, 0, shirt)
+	add("Head", 0.15, 0.15, 0.15, 0, 0.48, 0, skin, nil, Enum.PartType.Ball)
+	if (h // 128) % 3 == 0 then
+		add("Cap", 0.155, 0.06, 0.155, 0, 0.55, 0, pick(SHIRTS, 12))
+		add("Peak", 0.12, 0.015, 0.08, 0, 0.528, 0.1, pick(SHIRTS, 12))
+	else
+		add("Hair", 0.16, 0.08, 0.15, 0, 0.545, -0.02, pick(HAIR, 13))
+	end
+	local up = (h // 512) % 3 == 0
+	if up or not Detail.low() then
+		for _, sd in { -1, 1 } do
+			if up then
+				add("Arm", 0.05, 0.2, 0.06, sd * 0.14, 0.48, 0, shirt, -sd * 0.3)
+				add("Hand", 0.055, 0.055, 0.055, sd * 0.175, 0.59, 0, skin)
+			else
+				add("Arm", 0.045, 0.2, 0.06, sd * 0.115, 0.295, 0.01, shirt)
+			end
+		end
+	end
 end
 
 function Kit.placePerson(p: Person, at: CFrame)

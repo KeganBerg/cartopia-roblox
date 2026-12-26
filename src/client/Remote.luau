@@ -48,6 +48,7 @@ local WHY = {
 	["That race isn't open yet"] = "That race isn't open yet",
 	["too quick"] = "That race didn't count. Try again.",
 	filter = "Couldn't check that name. Try again.",
+	["town name hidden"] = "Roblox won't show that name. Try another.",
 	["paid crates restricted"] = "Gem crates aren't available where you live",
 	["no free crate"] = "No free crates of that kind left",
 	["crate complete"] = "You've won everything in that crate!",
