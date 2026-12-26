@@ -1459,7 +1459,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 	if railSheet then
 		return Ui.railTabs(railSheet, parent :: Frame, items, value, onChange, o)
 	end
-	local textSize = o.textSize or 14
+	local textSize = o.textSize or 16
 	local bg = if o.dark then Color3.fromHex("#0f141d") else Ui.SHEET
 	local holder = Ui.new("Frame", {
 		Name = "Tabs",
@@ -1476,7 +1476,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 	local widths: { number } = {}
 	local natural = 0
 	for i, it in items do
-		widths[i] = math.ceil(Ui.textWidth(it.label, textSize)) + TAB_PAD * 2
+		widths[i] = math.ceil(Ui.textWidth(it.label, textSize, Ui.TITLE_ENUM)) + TAB_PAD * 2
 		natural += widths[i] + (if i > 1 then TAB_GAP else 0)
 	end
 	local row = Ui.new("ScrollingFrame", {
@@ -1528,7 +1528,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		local function total(ts: number): number
 			local t = gaps
 			for _, it in items do
-				t += math.ceil(Ui.textWidth(it.label, ts)) + TAB_PAD * 2
+				t += math.ceil(Ui.textWidth(it.label, ts, Ui.TITLE_ENUM)) + TAB_PAD * 2
 			end
 			return t
 		end
@@ -1541,7 +1541,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		fitSize = size
 		natural = 0
 		for i, it in items do
-			widths[i] = math.ceil(Ui.textWidth(it.label, size)) + TAB_PAD * 2
+			widths[i] = math.ceil(Ui.textWidth(it.label, size, Ui.TITLE_ENUM)) + TAB_PAD * 2
 			natural += widths[i] + (if i > 1 then TAB_GAP else 0)
 			local shadow = row:FindFirstChild(it.id) :: Frame?
 			if shadow then
@@ -1640,7 +1640,8 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		Ui.new("UIFlexItem", { FlexMode = Enum.UIFlexMode.Grow, Parent = shadow })
 		local gloss = Ui.new("Frame", { Name = "Gloss", ZIndex = 0, BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.5, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 2), Parent = face }, { Ui.round() })
 		gloss.Visible = false
-		Ui.text({ Name = "Label", Text = it.label, TextSize = fitSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
+		local label = Ui.text({ Name = "Label", Text = it.label, TextSize = fitSize, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.MUTED, Parent = face })
+		label:SetAttribute("TitleFace", true) -- (the same face when a full row shrinks its words)
 		faces[it.id] = face
 		Ui.onTap(face, function()
 			Sfx.tab()

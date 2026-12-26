@@ -452,7 +452,7 @@ local function buildShop(world: Folder): { BasePart }
 		table.insert(sign, part({ Name = "SignNeon", Size = Vector3.new(b[3], b[4], 0.05) * S, CFrame = CFrame.new(P(b[1], 6.35 + b[2], -5.68)), Color = hex("#ff4fd8"), Material = Enum.Material.Neon }, world))
 	end
 	local sub = part({ Name = "SubSign", Size = Vector3.new(2.6, 0.6, 0.04) * S, CFrame = CFrame.new(P(6.4, 4.6, -5.8)), Color = hex("#263238") }, world)
-	Kit.sign(sub, "TYRES & RIMS", "#4fc3f7", "#263238")
+	Kit.sign(sub, "TIRES & RIMS", "#4fc3f7", "#263238")
 
 	-- The roller door, its dark gap and the hazard posts.
 	part({ Name = "Shutter", Size = Vector3.new(3.4, 2.6, 0.08) * S, CFrame = CFrame.new(P(-7.4, 2.6, -5.84)), Color = hex("#b0bec5"), Material = Enum.Material.Metal }, world)

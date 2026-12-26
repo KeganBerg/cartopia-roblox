@@ -235,7 +235,7 @@ local function card(ctx: any, prize: Spec, done: () -> ())
 	local hud = (ctx.gui :: Instance):FindFirstChildOfClass("UIScale") :: UIScale?
 	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 	local hs = if hud then hud.Scale else 1
-	local fit = math.min(1, (view.X / hs - 24) / W, (view.Y / hs - 24) / (h + RIBBON + 10))
+	local fit = math.min(1, (view.X / hs - 24) / W, (view.Y / hs - 40) / (h + RIBBON + 10))
 	local holder = Ui.new("Frame", { Name = "PrizeFit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, math.floor(RIBBON * fit / 2)), Size = UDim2.fromOffset(W, h), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay })
 	Ui.new("UIScale", { Scale = fit, Parent = holder })
 	-- The gold frame, standing on its darker side.
