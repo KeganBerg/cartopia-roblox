@@ -39,6 +39,7 @@ local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Downtown = require(Shared:WaitForChild("Downtown")) :: any
 local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
+local InView = require(script.Parent:WaitForChild("InView"))
 local ServiceFleet = require(Shared:WaitForChild("ServiceFleet")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Emergency = require(script.Parent:WaitForChild("Emergency"))
@@ -84,6 +85,10 @@ local VERGE_NEAR = 1100 -- verge stretches within this are built...
 local VERGE_FAR = 1500 -- ...and cleared past this
 local STRETCH = 700 -- studs of road per verge stretch
 local HIDDEN = CFrame.new(0, -10000, 0)
+-- Round a car (or truck) the screen's checked for it, and how near the camera (studs) it's moved seen
+-- or not: the player's car can run into it there.
+local SEE_R = 32 + InView.SHADOW
+local ALWAYS = 200
 
 -- A road network the traffic drives: straight roads on a grid, in its own frame (x across, z
 -- along; turned into the world by `frame`). Roads along x lie on z = zs[j], crossing the roads
@@ -2581,6 +2586,7 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 		serviceStep(rawDt, eye, now)
 		local rlist: { BasePart }, rcfs: { CFrame } = {}, {}
 		local seated: { [Car]: boolean } = {}
+		local see = InView.now()
 		for _, c in cars do
 			if c.taken then
 				continue
@@ -2652,6 +2658,17 @@ function WorldLife.attach(world: Instance): (rawDt: number, eye: Vector3, me: Ve
 			c.off = c.off:Lerp(CFrame.identity, math.min(1, dt * (if c.back > 0 then 2.2 else 6)))
 			local shown = pose * c.off
 			c.back = math.max(0, c.back - dt)
+			-- Out of view, both where it is and where its model was last put, and not close by: it drives
+			-- on in the sim and its model waits till it could be seen.
+			if (shown.Position - eye).Magnitude > ALWAYS and not see(shown.Position, SEE_R) and not Crashes.knocked(c.uid) and not see(c.model:GetPivot().Position, SEE_R) then
+				c.shown = shown
+				seated[c] = c.rider ~= nil or nil
+				local w = c.detail.wheels
+				if w then
+					w.last = nil -- (its wheels don't spin to catch up)
+				end
+				continue
+			end
 			local crashed, gone = Crashes.car(c.uid, c.model, shown, pose, dt)
 			if gone then
 				away()
