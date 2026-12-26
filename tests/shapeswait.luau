@@ -15,7 +15,9 @@ return function(test)
 		is(false, 95, 100, 4, 1) -- still landing
 		is(true, 95, 100, 6, 3) -- the rest is slow
 		is(false, 50, 100, 10, 5) -- too much missing
-		is(true, 50, 100, 15, 5) -- but never past the cap
+		is(true, 50, 100, 15, 5) -- but not for long
+		is(false, 40, 100, 16, 5) -- (a town of boxes is worse than a longer wait)
+		is(true, 0, 100, 30, 30) -- and never past the cap
 		is(true, 0, 0, 0, 0)
 	end)
 end

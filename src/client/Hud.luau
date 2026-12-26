@@ -224,6 +224,7 @@ function Hud.start()
 	-- it (bought, not enough coins, a building levelled), shown at once, also over an open menu.
 	-- (Fields, not locals: this function is at Luau's limit of locals.)
 	Hud.lastInput = 0
+	Hud.opening = nil :: string?
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		-- (Keys held down to drive don't count: the drive's news still queues.)
 		local t = input.UserInputType
@@ -262,7 +263,9 @@ function Hud.start()
 			-- menu's own answer from the tap that opened it stays).
 			for i = #shown, 1, -1 do
 				local e = shown[i]
-				if os.clock() - e.at > 0.6 then
+				-- (Daily Rewards and Advent open by themselves with their button at the foot: nothing
+				-- stays for those, however new.)
+				if os.clock() - e.at > 0.6 or Hud.opening == "login" or Hud.opening == "advent" then
 					if e.frame.Parent then
 						Motion.out(e.frame)
 					end
@@ -276,6 +279,14 @@ function Hud.start()
 					task.defer(Hud.placeToasts)
 				end
 			end)
+		elseif c.Name == "Popup" or c.Name == "FlashWarning" then
+			-- (A pop-up opening by itself, like the Daily Spin: what's up goes, the rest waits for it.)
+			for i = #shown, 1, -1 do
+				if shown[i].frame.Parent then
+					Motion.out(shown[i].frame)
+				end
+				table.remove(shown, i)
+			end
 		elseif c.Name == "BottomBar" and c:IsA("GuiObject") then
 			c:GetPropertyChangedSignal("Visible"):Connect(Hud.placeToasts)
 		end
@@ -509,7 +520,7 @@ function Hud.start()
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 			-- The coin (gem, part) sits inside the pill's left end, a little smaller than the pill
 			-- (Kegan: the big ones spilled out and crowded the next pill).
-			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 10) }),
+			Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 5) }),
 		})
 		local _ = face
 		Icons.picture(icon, row, 24).LayoutOrder = 1
@@ -524,8 +535,9 @@ function Hud.start()
 		Ui.new("Frame", { Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 0, 1.5), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = plus }, { Ui.round() })
 		Icons.draw("plus", plus, 12, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		Ui.onTap(row, onClick)
-		-- 4 + icon 24 + 5 + words + 5 + plus 22 + 10.
-		fitPill(shadow, row, value, 70, 110)
+		-- 4 + icon 24 + 5 + words + 5 + plus 22 + 5. (The + is 7 from the end, as from the top and
+		-- bottom: at 12 the coin hugged its end and the + didn't.)
+		fitPill(shadow, row, value, 65, 110)
 		return value
 	end
 	local coins = counter(1, "coin", function()
@@ -1317,6 +1329,7 @@ function Hud.start()
 		Motion.swapping = open ~= nil
 		close(true)
 		current = panel
+		Hud.opening = panel -- (read as its Panel comes in, above)
 		if panel == "edit" then
 			Placement.edit(root, ctx, arg)
 		elseif panel == "inventory" then

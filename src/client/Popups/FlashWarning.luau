@@ -122,11 +122,16 @@ function FlashWarning.start(ctx: any)
 		waited += 0.25
 	end
 	if not Prefs.loaded or Prefs.get().flashHide then
+		Kit.launched()
+		Kit.pump() -- (whatever waited for this comes now, not a beat later)
 		return
 	end
 	-- (Not over a menu opened in the first moments: it waits for the town.)
 	Kit.push(ctx, "flashWarning", 0, function(done)
-		FlashWarning.show(ctx.gui, done)
+		FlashWarning.show(ctx.gui, function()
+			Kit.launched()
+			done()
+		end)
 	end, function()
 		return not Kit.menuOpen(ctx)
 	end)

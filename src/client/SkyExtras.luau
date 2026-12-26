@@ -647,6 +647,7 @@ local function seasonFliers(t: number, n: number, w: any, walking: boolean)
 	end
 	local fx = s.fx
 	local on = not (n > 0.5 or w.rain > 0.15 or DayNight.tropic or DayNight.desert) -- (none on Mango Key's or the desert's always-summer)
+		and not (DayNight.snowcrest and fx.kind ~= "flake") -- (nor leaves or petals in Snowcrest Peaks' always-winter)
 	-- Sized to read from the town view; on foot leaves and petals shrink (snow stays a few dots).
 	if s.walking ~= walking then
 		s.walking = walking

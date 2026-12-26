@@ -18,7 +18,7 @@
 -- Configurations (ReplicatedStorage.DerbyMatch.Cars) for every screen to draw. It pays at the end.
 --
 -- Remote "Derby" (RemoteEvent), client -> server: { op = "join" } (the card's JOIN or AGAIN),
--- { op = "leave" }, { op = "pick", number, kind } (Callahan's card), { op = "seen" } (the rules
+-- { op = "leave" }, { op = "pick", number, kind, seen } (Callahan's card; seen: the rules
 -- card was shown).
 -- Server -> client: { op = "joined", x, z, fx, fz } (your starting spot: held there till GO),
 -- { op = "go" }, { op = "hit", a, b, za, zb, da, db, ca, cb, x, z }, { op = "wreck", id, by },
@@ -1145,19 +1145,17 @@ function Server.start(remotes: Instance, o: Opts)
 			if Rules.validKind(msg.kind) then
 				p.kind = msg.kind
 			end
+			-- (Closing the rules card the first time says so in the same message: a second one
+			-- right behind this fell to the rate limit above, so the card came back every visit.)
+			if msg.seen == true then
+				p.seen = true
+				player:SetAttribute("DerbySeen", true)
+			end
 			picks[player.UserId] = p
 			local n, k = pickOf(player)
 			player:SetAttribute("DerbyNumber", n)
 			player:SetAttribute("DerbyKind", k)
 			savePicks(player)
-		elseif msg.op == "seen" then
-			local p = picks[player.UserId] or {}
-			if not p.seen then
-				p.seen = true
-				picks[player.UserId] = p
-				player:SetAttribute("DerbySeen", true)
-				savePicks(player)
-			end
 		end
 	end)
 	Players.PlayerAdded:Connect(function(p)
