@@ -42,8 +42,9 @@ local TEX = "rbxasset://textures/particles/forcefield_glow_main.dds"
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.
 local NAMES = { "lamp", "glow", "bulb", "light", "lantern" }
 local CELL = 64
-local cells: { [Vector2]: { BasePart } } = {}
-local known: { [BasePart]: Vector2 } = {}
+-- (Keyed by a number: Vector2 table keys compare by identity, so a lookup never matched.)
+local cells: { [number]: { BasePart } } = {}
+local known: { [BasePart]: number } = {}
 
 local function isLamp(d: Instance): boolean
 	if not d:IsA("BasePart") or d.Material ~= Enum.Material.Neon then
@@ -74,8 +75,11 @@ local function isLamp(d: Instance): boolean
 	return false
 end
 
-local function cellOf(p: Vector3): Vector2
-	return Vector2.new(math.floor(p.X / CELL), math.floor(p.Z / CELL))
+local function key(cx: number, cz: number): number
+	return (cx + 4096) * 8192 + (cz + 4096)
+end
+local function cellOf(p: Vector3): number
+	return key(math.floor(p.X / CELL), math.floor(p.Z / CELL))
 end
 
 local function add(p: BasePart)
@@ -110,11 +114,11 @@ end
 -- The lamps within `reach` of `at`, nearest first (moving lamps are found where they were added).
 local function near(at: Vector3, reach: number): { BasePart }
 	local out = {}
-	local c0 = cellOf(at)
+	local cx, cz = math.floor(at.X / CELL), math.floor(at.Z / CELL)
 	local r = math.ceil(reach / CELL)
 	for dx = -r, r do
 		for dz = -r, r do
-			local list = cells[c0 + Vector2.new(dx, dz)]
+			local list = cells[key(cx + dx, cz + dz)]
 			if list then
 				for _, p in list do
 					-- (A lamp that moves, on traffic say, is counted where it is now.)
