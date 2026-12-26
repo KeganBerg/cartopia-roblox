@@ -1,0 +1,86 @@
+--!nocheck
+-- Ground blending ("texture splatting", 2026-12-25): shared/GroundBlend.desert over the desert's
+-- materials and shared/Landscape.material's worn edges in the countryside. Roads stay road, the
+-- dunes and the salt pan stay as drawn, the cliffs are red rock with only broad drifts of sand.
+local Landscape = require("../src/shared/Landscape")
+local Desert = require("../src/shared/Desert")
+local GroundBlend = require("../src/shared/GroundBlend")
+
+return function(test)
+	local function at(x: number, z: number): (string, any, number)
+		local s = Desert.sample(x, z)
+		local dx = Desert.sample(x + 4, z).h - Desert.sample(x - 4, z).h
+		local dz = Desert.sample(x, z + 4).h - Desert.sample(x, z - 4).h
+		local slope = math.sqrt(dx * dx + dz * dz) / 8
+		return GroundBlend.desert(x, z, s, slope, "winter"), s, slope
+	end
+
+	test("groundblend: the desert's roads stay asphalt", function()
+		local n = 0
+		for u = -6, 6, 3 do
+			for v = 9300, 9900, 50 do
+				local x, z = Desert.toWorld(u, v)
+				local s = Desert.sample(x, z)
+				if s.road < Landscape.ROAD_HALF - 1 and s.h >= Desert.FLOOR_Y - 4 then
+					n += 1
+					assert(at(x, z) == "Asphalt", `not asphalt on the road at u {u} v {v}`)
+				end
+			end
+		end
+		assert(n > 20, `only {n} road samples`)
+	end)
+
+	test("groundblend: the Dune Sea stays sand and the salt pan stays salt", function()
+		for u = -800, 800, 160 do
+			local x, z = Desert.toWorld(u, Desert.DUNES_V + 400)
+			local m = at(x, z)
+			local fu, fv = Desert.frame(x, z)
+			if Desert.dune(x, z, fu, fv) > 1 then
+				assert(m == "Sand", `dune at u {u} is {m}`)
+			end
+		end
+		local S = Desert.SALT
+		local x, z = Desert.toWorld(S.u, S.v)
+		assert(at(x, z) == "Salt", "the salt pan's middle isn't salt")
+	end)
+
+	test("groundblend: the cliffs over the Sundown Gap are red rock, sand only in broad drifts", function()
+		local rock, sand = 0, 0
+		for u = -400, 400, 16 do
+			for v = 8700, 9100, 16 do
+				local x, z = Desert.toWorld(u, v)
+				local m, s, slope = at(x, z)
+				if s.h > Desert.FLOOR_Y + 40 then
+					if m == "Sand" then
+						sand += 1
+					elseif m == "Sandstone" or m == "Limestone" then
+						rock += 1
+					end
+				end
+			end
+		end
+		assert(rock > 50, `only {rock} rock samples up on the cliffs`)
+		assert(sand < rock * 0.4, `{sand} sand vs {rock} rock up on the cliffs`)
+	end)
+
+	test("groundblend: worn earth along the countryside's road verges, never on the road", function()
+		-- (Across the Farm Loop's east side, every 40 studs along it.)
+		local worn, verge = 0, 0
+		for z = -4000, 4000, 40 do
+			for x = Landscape.FARM_LOOP - 40, Landscape.FARM_LOOP + 40, 2 do
+				local s = Landscape.sample(x, z)
+				local m = Landscape.material(x, z, s, 0, "summer")
+				if s.road < Landscape.ROAD_HALF - 1 then
+					assert(m ~= "Mud" and m ~= "Ground", `worn earth on the road at {x}, {z}`)
+				elseif s.road > Landscape.SHOULDER and s.road < Landscape.SHOULDER + 4 then
+					verge += 1
+					if m == "Mud" or m == "Ground" or m == "Sand" then
+						worn += 1
+					end
+				end
+			end
+		end
+		assert(verge > 100, `only {verge} verge samples`)
+		assert(worn > verge * 0.1 and worn < verge * 0.95, `{worn} of {verge} verge samples worn`)
+	end)
+end

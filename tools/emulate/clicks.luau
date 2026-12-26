@@ -5267,7 +5267,8 @@ local function find(root, pred)
 end
 local function label(b)
 	local l = b:FindFirstChildWhichIsA("TextLabel", true)
-	return l and l.Text or ""
+	-- (A pop-up's button shows its words in capitals, Ui.caps, and keeps them as written in Words.)
+	return l and (l:GetAttribute("Words") or l.Text) or ""
 end
 -- Drives one Quick Race through the race screen's buttons, taking pictures at the frames listed
 -- (tag names them). Returns the frames it ran, the shifts made and the result card, if it came up.
@@ -8651,7 +8652,7 @@ do
 	end
 	local function textIn(r, text)
 		return find(r, function(d)
-			return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text == text
+			return (d:IsA("TextLabel") or d:IsA("TextButton")) and (d.Text == text or d:GetAttribute("Words") == text)
 		end)
 	end
 	-- Presses the button showing `text` (or holding a label that does).

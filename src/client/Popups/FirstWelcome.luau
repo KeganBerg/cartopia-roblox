@@ -209,10 +209,16 @@ local function show(ctx: any, done: () -> ())
 	local measure = Ui.text({ Name = "Measure", Text = finalText, TextSize = NUM0, TextTransparency = 1, Size = UDim2.fromOffset(10000, NUM0 + 6), Position = UDim2.fromOffset(0, 0), ZIndex = 1, Parent = tf })
 	local function layout()
 		-- (pcall: the preview emulator has no TextBounds.)
+		-- TextBounds is in screen pixels, so it shrinks with the screen's UIScale (a laptop's HUD
+		-- runs below 1): read as UI units it made the number ~30% narrower than it draws, and the
+		-- pair sat ~25 units right of centre (Kegan's Mac, 2026-12-26). It's turned back into UI
+		-- units by how much the label's own known height was scaled.
 		local ok, bounds = pcall(function()
 			return measure.TextBounds
 		end)
-		local w0 = if ok and bounds then bounds.X else 0
+		local drawnH = if ok then measure.AbsoluteSize.Y else 0
+		local scale = if drawnH > 0 then drawnH / (NUM0 + 6) else 1
+		local w0 = if ok and bounds then bounds.X / scale else 0
 		if w0 <= 0 then
 			w0 = Ui.textWidth(finalText, NUM0)
 		end
@@ -234,10 +240,17 @@ local function show(ctx: any, done: () -> ())
 	end
 	layout()
 	measure:GetPropertyChangedSignal("TextBounds"):Connect(layout)
+	measure:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	-- The red ribbon over its top edge.
 	local ribbon, ribbonFace = Ui.shadowed({ Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(200, 36), ZIndex = 8, Parent = card }, { radius = 18, stroke = 3, drop = 3, colors = "red" })
 	local _r = ribbon
-	Ui.text({ Text = "🎁 STARTER GIFT", TextSize = 19, Size = UDim2.fromScale(1, 1), Stroke = 2, StrokeColor = Color3.fromHex("#7f0000"), ZIndex = 9, Parent = ribbonFace })
+	-- The gift and the words as one centred row with a real gap: in one label the emoji's glyph
+	-- ran into the S (a Luckiest Guy space is under 4 units).
+	local ribbonRow = Ui.new("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 9, Parent = ribbonFace }, {
+		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 7) }),
+	})
+	Ui.text({ Name = "Gift", Text = "🎁", TextSize = 19, Size = UDim2.fromOffset(22, 36), LayoutOrder = 1, ZIndex = 9, Parent = ribbonRow })
+	Ui.text({ Name = "Words", Text = "STARTER GIFT", TextSize = 19, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Stroke = 2, StrokeColor = Color3.fromHex("#7f0000"), ZIndex = 9, Parent = ribbonRow })
 	-- Turning rays, the bobbing coin, and the count-up with coin ticks, then a burst on the total.
 	local counted = Juice.reduced()
 	local lastTick = -1

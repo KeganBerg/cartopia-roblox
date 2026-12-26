@@ -1,0 +1,60 @@
+// Adds Sparkplug Customs' base cars (cars.mjs) to a checkout of the web game, so converting it
+// draws them (and their mods, panels and trims) like any other car. They stay out of CARS: no
+// shop, roll, crate or list ever offers one (src/shared/CustomCars.luau makes each player's build
+// a car of its own). Run it on the web checkout before converting:
+//
+//   node tools/workshop/apply.mjs <web repo>
+//
+// Safe to run twice. It changes:
+//   src/scene/carLooks.ts     each base car's MODEL_SHAPE (its roof, a clean back)
+//   src/scene/workshopKit.ts  (new) the fronts and backs, for tools/models/export.test.tsx
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { BACKS, FRONTS, WORKSHOP_CARS } from './cars.mjs'
+
+const MARK = '// workshop (Roblox only, tools/workshop/apply.mjs)'
+
+// Each body's paint as it's drawn for the conversion (a build is painted like any car).
+const COLORS = {
+  hatch: ['#ff7a1a', '#1e88e5', '#fafafa'],
+  pickup: ['#e53935', '#2e7d32', '#212121'],
+  coupe: ['#00b8d4', '#ff3d71', '#fafafa'],
+  roadster: ['#2e7d32', '#c62828', '#f5f5f5'],
+  muscle: ['#7b2ff7', '#ffb300', '#212121'],
+  rally: ['#1565c0', '#fdd835', '#fafafa'],
+  wedge: ['#ffd600', '#d50000', '#212121'],
+  super: ['#ffd600', '#00e5ff', '#fafafa'],
+}
+
+const lit = (o) => JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replaceAll('"', "'")
+
+export function apply(web) {
+  const src = join(resolve(web), 'src')
+  const read = (f) => readFileSync(join(src, f), 'utf8')
+  const write = (f, s) => writeFileSync(join(src, f), s)
+
+  let looks = read('scene/carLooks.ts')
+  if (!looks.includes(MARK)) {
+    const open = 'export const MODEL_SHAPE: Record<string, Own> = {\n'
+    if (!looks.includes(open)) throw new Error("workshop: can't find MODEL_SHAPE in carLooks.ts")
+    const rows = WORKSHOP_CARS.map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
+    looks = looks.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
+    write('scene/carLooks.ts', looks)
+  }
+
+  write('scene/workshopKit.ts', [
+    MARK,
+    '// Sparkplug Customs: each base car with its fronts and backs (shape flags over its own shape).',
+    `export const WORKSHOP_FRONTS: Record<string, Record<string, unknown>> = ${lit(FRONTS)}`,
+    `export const WORKSHOP_BACKS: Record<string, Record<string, unknown>> = ${lit(BACKS)}`,
+    `export const WORKSHOP_CARS: { id: string; body: string; colors: string[]; shape: Record<string, unknown>; fronts: string[]; backs: string[] }[] = ${lit(WORKSHOP_CARS.map((c) => ({ id: c.id, body: c.body, colors: COLORS[c.key], shape: c.shape, fronts: c.fronts, backs: c.backs })))}`,
+    '',
+  ].join('\n'))
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+  const web = process.argv[2]
+  if (!web) throw new Error('usage: node tools/workshop/apply.mjs <web repo>')
+  apply(web)
+}

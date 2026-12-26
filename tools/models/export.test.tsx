@@ -1092,6 +1092,137 @@ it('exports every building and car', async () => {
     panelDrops[car] = paint
   }
   const stanceOf: Record<string, Record<string, number>> = {}
+  // Sparkplug Customs (tools/workshop, Roblox only): a build is a base car with a front and a back
+  // of its own, any front with any back. Each base car is drawn once with every front and every
+  // back, and compared triangle by triangle with the stock car: the triangles some front (or back)
+  // takes away are the stock front's (back's), and what's left is the core, which takes the place
+  // of the base car's own pieces at the same places in its list (so its mods, wheels, panels and
+  // trim still point at the right pieces). Each front and back is a model of its own,
+  // "kit:<car>:front:<id>" / "kit:<car>:back:<id>", which the game puts on the core. A base car's
+  // mods leave out the stock front's and back's triangles too, so they go on any front and back.
+  const wsKit = (await import('./scene/workshopKit').catch(() => null)) as null | {
+    WORKSHOP_FRONTS: Record<string, Record<string, unknown>>
+    WORKSHOP_BACKS: Record<string, Record<string, unknown>>
+    WORKSHOP_CARS: { id: string; body: string; colors: string[]; shape: Record<string, unknown>; fronts: string[]; backs: string[] }[]
+  }
+  const WORKSHOP = new Map((wsKit?.WORKSHOP_CARS ?? []).map((w) => [w.id, w]))
+  // Every car drawn: the game's own and the base cars (which aren't in CARS).
+  const ALL_CARS = [...CARS, ...(wsKit?.WORKSHOP_CARS ?? []).map((w) => ({ id: w.id, body: w.body as (typeof CARS)[number]['body'], colors: w.colors }))]
+  // Each base car's front and back triangles, which its mods leave out.
+  const wsDrop = new Map<string, Set<string>>()
+  type Tri = { key: string; look: string; v: number[]; n?: number[] }
+  // A piece's triangles in the car's own space (wound as they face out), each keyed by its look and corners.
+  const trisOf = (p: Piece, list: Geo[]): Tri[] => {
+    const G = list[p.g] as Geo & { groups?: { start: number; count: number }[] }
+    const M = new Matrix4().fromArray(p.m)
+    const N = new Matrix3().getNormalMatrix(M)
+    const flip = M.determinant() < 0
+    const gr = p.group === undefined ? undefined : G.groups?.[p.group]
+    const idx = gr ? G.idx.slice(gr.start, gr.start + gr.count) : G.idx
+    const look = JSON.stringify(p.look)
+    const out: Tri[] = []
+    for (let t = 0; t + 2 < idx.length; t += 3) {
+      const order = flip ? [0, 2, 1] : [0, 1, 2]
+      const v: number[] = [], n: number[] = []
+      for (const k of order) {
+        const i = idx[t + k]
+        const w = new Vector3(G.pos[i * 3], G.pos[i * 3 + 1], G.pos[i * 3 + 2]).applyMatrix4(M)
+        v.push(r4(w.x), r4(w.y), r4(w.z))
+        if (G.nrm) {
+          const q = new Vector3(G.nrm[i * 3], G.nrm[i * 3 + 1], G.nrm[i * 3 + 2]).applyMatrix3(N).normalize()
+          n.push(r4(q.x), r4(q.y), r4(q.z))
+        }
+      }
+      const c = [0, 1, 2].map((k) => v.slice(k * 3, k * 3 + 3).map((x) => x.toFixed(3)).join(','))
+      const s = c.indexOf([...c].sort()[0])
+      out.push({ key: `${look}|${c[s]}|${c[(s + 1) % 3]}|${c[(s + 2) % 3]}`, look, v, n: G.nrm ? n : undefined })
+    }
+    return out
+  }
+  // Triangles as one piece (in the car's own space).
+  const triPiece = (tris: Tri[], look: Piece["look"]): Piece => {
+    const pos = tris.flatMap((t) => t.v)
+    const nrm = tris.every((t) => t.n) ? tris.flatMap((t) => t.n!) : undefined
+    const g = geoList.push({ type: 'BufferGeometry', params: {}, pos, idx: Array.from({ length: pos.length / 3 }, (_, k) => k), nrm }) - 1
+    return { g, m: new Matrix4().elements.map(r4), look }
+  }
+  // A piece without the triangles in `drop`: itself when it has none of them, null when it's all of them.
+  const without = (p: Piece, list: Geo[], drop: Set<string>): Piece | null => {
+    const tris = trisOf(p, list)
+    const kept = tris.filter((t) => !drop.has(t.key))
+    if (kept.length === tris.length) return p
+    return kept.length ? triPiece(kept, p.look) : null
+  }
+  // A base car drawn with its shape changed (CarModel keeps each model's shapes once drawn, so the
+  // shape goes in for the draw and comes back out after).
+  const { MODEL_SHAPE } = (await import('./scene/carLooks')) as { MODEL_SHAPE: Record<string, { body: string; shape: Record<string, unknown> }> }
+  const drawAs = async (c: { id: string; body: string }, shape: Record<string, unknown>, color: string) => {
+    const own = MODEL_SHAPE[c.id]
+    MODEL_SHAPE[c.id] = { body: c.body, shape: { ...own.shape, ...shape } }
+    try {
+      freshGeo(c.body as never, {}, c.id)
+      return await renderApart(<CarModel body={c.body as never} model={c.id} color={color} />)
+    } finally {
+      MODEL_SHAPE[c.id] = own
+      freshGeo(c.body as never, {}, c.id)
+    }
+  }
+  const workshop = async (c: { id: string; body: string; colors: string[] }, pieces: Piece[]) => {
+    const w = WORKSHOP.get(c.id)!
+    const stock = pieces.map((p) => trisOf(p, geoList))
+    const stockKeys = new Set(stock.flat().map((t) => t.key))
+    // Each front and back: its triangles, with which are paint (from a second draw in magenta).
+    const drawn: Record<string, { tris: (Tri & { paint: boolean })[]; keys: Set<string> }> = {}
+    for (const [side, ids, flags] of [['front', w.fronts, wsKit!.WORKSHOP_FRONTS], ['back', w.backs, wsKit!.WORKSHOP_BACKS]] as const) {
+      for (const id of ids) {
+        const sh = flags[id] ?? {}
+        const d = await drawAs(c, sh, c.colors[0])
+        const m = await drawAs(c, sh, '#ff00ff')
+        const tris = d.pieces.flatMap((p, j) => trisOf(p, d.list).map((t) => ({ ...t, paint: !!m.pieces[j] && m.pieces[j].look.c !== p.look.c })))
+        drawn[`${side}:${id}`] = { tris, keys: new Set(tris.map((t) => t.key)) }
+      }
+    }
+    const gone = (side: 'front' | 'back') => {
+      const out = new Set<string>()
+      for (const [k, d] of Object.entries(drawn)) if (k.startsWith(side + ':')) for (const t of stockKeys) if (!d.keys.has(t)) out.add(t)
+      return out
+    }
+    const Fv = gone('front'), Bv = gone('back')
+    const backOnly = new Set([...Bv].filter((t) => !Fv.has(t)))
+    const drop = new Set([...Fv, ...Bv])
+    wsDrop.set(c.id, drop)
+    const core = new Set([...stockKeys].filter((t) => !drop.has(t)))
+    // The core in the base car's own places.
+    pieces.forEach((p, i) => {
+      if (!stock[i].some((t) => drop.has(t.key))) return
+      const kept = stock[i].filter((t) => !drop.has(t.key))
+      pieces[i] = triPiece(kept, p.look)
+    })
+    // Trim on the kits (lamp glass and lamps; no door handles on a front or back): by the looks
+    // of the base car's own trim pieces.
+    const trimLooks = Object.entries(trimOf[c.id] ?? {}).filter(([kind]) => kind !== 'handles').map(([kind, list]) => [kind, new Set(list.map((i) => JSON.stringify(pieces[i].look)))] as const)
+    for (const [k, d] of Object.entries(drawn)) {
+      const [side] = k.split(':')
+      const skip = side === 'front' ? backOnly : Fv
+      const tris = d.tris.filter((t) => !core.has(t.key) && !skip.has(t.key))
+      const groups = new Map<string, (Tri & { paint: boolean })[]>()
+      for (const t of tris) {
+        const g = `${t.paint ? 1 : 0}${t.look}`
+        groups.set(g, [...(groups.get(g) ?? []), t])
+      }
+      const list: Piece[] = [], paintIdx: number[] = []
+      for (const g of groups.values()) {
+        if (g[0].paint) paintIdx.push(list.length)
+        list.push(triPiece(g, JSON.parse(g[0].look)))
+      }
+      const id = `kit:${c.id}:${k}`
+      models.push({ id, kind: 'piece', pieces: list, paint: paintIdx })
+      for (const [kind, looks] of trimLooks) {
+        const hit = list.flatMap((p, j) => (looks.has(JSON.stringify(p.look)) ? [j] : []))
+        if (hit.length) (trimOf[id] ??= {})[kind] = hit
+      }
+    }
+  }
   // Each car twice in two paints: the pieces that change colour are its paint.
   // RBX_ONLY=cars draws only the cars (RBX_CARS=a,b: only those), a quick look while drawing one.
   const carsOnly = process.env.RBX_CARS?.split(',')
@@ -1140,7 +1271,7 @@ it('exports every building and car', async () => {
       }
     }
   }
-  if (!only || only === 'cars') for (const c of CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
+  if (!only || only === 'cars') for (const c of ALL_CARS.filter((c) => !carsOnly || carsOnly.includes(c.id))) {
     const a = await render(<CarModel body={c.body} model={c.id} color="#ff00ff" />)
     const b = await render(<CarModel body={c.body} model={c.id} color="#00ff00" />)
     const paint = a.flatMap((p, i) => (b[i] && b[i].look.c !== p.look.c ? [i] : []))
@@ -1157,6 +1288,7 @@ it('exports every building and car', async () => {
       const list = a.flatMap((p, i) => (trimmed[i] && trimmed[i].look.c !== p.look.c && trimmed[i].look.c === mark ? [i] : []))
       if (list.length) (trimOf[c.id] ??= {})[kind] = list
     }
+    if (WORKSHOP.has(c.id)) await workshop(c, pieces)
     if (process.env.RBX_MODS === '0') continue
     for (const m of MODS) {
       if (!modFits(m, c.body) || m.slot === 'tires') continue
@@ -1171,6 +1303,15 @@ it('exports every building and car', async () => {
       }
       if (!added.length && !dropped.length) continue
       const mc = await renderApart(<CarModel body={c.body} model={c.id} color={c.colors[0]} mods={[m.id]} />)
+      const wsd = wsDrop.get(c.id)
+      if (wsd) {
+        // A Sparkplug Customs base car's mod: without the stock front's and back's triangles.
+        const kept = added.flatMap((i) => {
+          const p = without(mc.pieces[i], mc.list, wsd)
+          return p ? [{ p: p === mc.pieces[i] ? adopt(p, mc.list) : p, paint: ma.pieces[i].look.c === '#ff00ff' }] : []
+        })
+        models.push({ id: `mod:${c.id}:${m.id}`, kind: 'piece', pieces: kept.map((k) => k.p), paint: kept.flatMap((k, j) => (k.paint ? [j] : [])) })
+      } else
       models.push({ id: `mod:${c.id}:${m.id}`, kind: 'piece', pieces: added.map((i) => adopt(mc.pieces[i], mc.list)), paint: added.flatMap((i, k) => (ma.pieces[i].look.c === '#ff00ff' ? [k] : [])) })
       if (dropped.length) (modDrops[c.id] ??= {})[m.id] = dropped
       // The stock rims are what a set of rims replaces; with the tyres round them they're the
@@ -1214,7 +1355,7 @@ it('exports every building and car', async () => {
     // pieces (the same shapes as the Hard Hat drawn alone) give its place, tilt and size.
     const alone = await render(<HatModel hat={{ id: 'hardhat' }} />)
     const hatGeos = new Set(alone.map((p) => p.g))
-    for (const c of CARS) {
+    for (const c of ALL_CARS) {
       const worn = await render(<CarModel body={c.body} model={c.id} color={c.colors[0]} hat={{ id: 'hardhat' }} />)
       const p = worn.find((x) => hatGeos.has(x.g))
       if (p) hatSpotOf[c.id] = p.m
@@ -1734,7 +1875,13 @@ it('exports every building and car', async () => {
         const cityArgs = process.env.RBX_CITY?.split(',').map(Number)
         const desertArgs = process.env.RBX_DESERT?.split(',').map(Number)
         const SINK_EASE = 80 // web units (800 studs)
-        const zonesOf = (x: number, z: number): { d: number; to: number }[] => {
+        // Past the desert the web land's outer ring rose 4,000 studs only ~4,500 out from its floor: a
+        // pale wall filling the sky over its cliffs (Studio, 2026-12-25). Round the desert ("wide")
+        // the land is pressed to DESERT_LOW of its height at SINK_EASE out, easing back to full height
+        // at DESERT_EASE, so the ring reads as a far range over the cliffs.
+        const DESERT_EASE = 700 // web units (7,000 studs)
+        const DESERT_LOW = 0.08
+        const zonesOf = (x: number, z: number): { d: number; to: number; wide?: boolean }[] => {
           if (!cityArgs) return []
           const [yaw, u0, u1, v0, v1, , , out] = cityArgs
           const X = x * 10, Z = z * 10
@@ -1753,20 +1900,34 @@ it('exports every building and car', async () => {
           if (desertArgs) {
             const [du0, du1, dv0, dv1] = desertArgs
             const du = (X - Z) * Math.SQRT1_2, dv = (X + Z) * Math.SQRT1_2
-            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3 })
+            zones.push({ d: Math.hypot(Math.max(du0 - du, 0, du - du1), Math.max(dv0 - dv, 0, dv - dv1)) / 10, to: -3, wide: true })
           }
           return zones
         }
         const sink = (x: number, z: number, y: number): number => {
+          const ease = (t: number) => t * t * (3 - 2 * t)
           for (const s of zonesOf(x, z)) {
-            if (y <= s.to || s.d >= SINK_EASE) continue
-            const t = s.d / SINK_EASE
-            y = s.to + (y - s.to) * t * t * (3 - 2 * t)
+            if (y <= s.to || s.d >= (s.wide ? DESERT_EASE : SINK_EASE)) continue
+            const k = !s.wide ? ease(s.d / SINK_EASE) : s.d < SINK_EASE ? DESERT_LOW * ease(s.d / SINK_EASE) : DESERT_LOW + (1 - DESERT_LOW) * ease((s.d - SINK_EASE) / (DESERT_EASE - SINK_EASE))
+            y = s.to + (y - s.to) * k
           }
           return y
         }
         const inCity = (x: number, z: number): boolean => zonesOf(x, z).some((s) => s.d < 4)
+        // How much the desert's press flattens the land at (x, z): trees there shrink by as much,
+        // or they stood full height on the pressed ridge, a row of spikes along the desert's skyline
+        // (Studio, 2026-12-26).
+        const squash = (x: number, z: number): number => {
+          const ease = (t: number) => t * t * (3 - 2 * t)
+          let k = 1
+          for (const s of zonesOf(x, z)) {
+            if (!s.wide || s.d >= DESERT_EASE) continue
+            k *= s.d < SINK_EASE ? DESERT_LOW : DESERT_LOW + (1 - DESERT_LOW) * ease((s.d - SINK_EASE) / (DESERT_EASE - SINK_EASE))
+          }
+          return k
+        }
         root.updateMatrixWorld(true)
+        const moved: [number, number, number, number][] = [] // [x, z, y, dy] of each instance moved down
         const m = new Matrix4(), inv = new Matrix4(), v = new Vector3(), at = new Vector3(), q = new Quaternion(), sc = new Vector3()
         root.traverse((o) => {
           const mesh = o as InstancedMesh
@@ -1775,11 +1936,16 @@ it('exports every building and car', async () => {
             for (let i = 0; i < mesh.count; i++) {
               mesh.getMatrixAt(i, m)
               v.setFromMatrixPosition(m).applyMatrix4(mesh.matrixWorld)
+              const v0y = v.y
               const [x, z] = out(v.x, v.z)
               // (In the city: sunk out of sight. Near it: down with the ground under it.)
               const y = inCity(x, z) ? -50 : sink(x, z, v.y)
               v.set(x, y, z).applyMatrix4(inv.copy(mesh.matrixWorld).invert())
               m.decompose(at, q, sc)
+              // (Trees (the web's Trees, its only noBatch instances) shrink with the desert's press;
+              // the wind turbines keep their size, down with the ground, their rotors with them.)
+              if (mesh.userData.noBatch) sc.multiplyScalar(squash(x, z))
+              else if (y !== v0y) moved.push([x, z, v0y, y - v0y])
               m.compose(v, q, sc)
               mesh.setMatrixAt(i, m)
             }
@@ -1811,7 +1977,16 @@ it('exports every building and car', async () => {
             mesh.updateMatrixWorld(true)
           }
         })
-        for (const t of turbines) [t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
+        for (const t of turbines) {
+          ;[t[0], t[2]] = out(t[0], t[2]).map(r4) as [number, number]
+          // (Down as far as its tower went: the lowest instance standing within a few units of it,
+          // so a rotor never hangs over a pressed-down tower, as it did by the desert.)
+          let low = Infinity, dy = 0
+          for (const [x, z, y, d] of moved) {
+            if (y < low && Math.hypot(x - t[0], z - t[2]) < 6) [low, dy] = [y, d]
+          }
+          t[1] = r4(t[1] + dy)
+        }
         for (const t of city) [t[0], t[2]] = out(t[0] as number, t[2] as number).map(r4) as [number, number]
       }
       // The countryside's far copy (tools/landfar): the land between the ring road and the world's
@@ -2019,7 +2194,7 @@ it('exports every building and car', async () => {
   // Each car's size in town traffic (townCarSize.ts): drawn smaller so it fits its lane.
   const { townSize, bodyScale } = await import('./scene/townCarSize')
   const townSizes: Record<string, [number, number, number]> = {}
-  for (const c of CARS) {
+  for (const c of ALL_CARS) {
     const s = townSize(c.body)
     townSizes[c.id] = [r4(s.len), r4(s.wid), r4(bodyScale(c.body))]
   }

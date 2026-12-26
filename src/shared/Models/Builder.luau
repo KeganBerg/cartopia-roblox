@@ -697,9 +697,10 @@ local function packsOf(car: string): { number }
 	end
 	local seen: { [number]: boolean } = {}
 	local assets: { number } = {}
-	local mods, panels = `mod:{car}:`, `panel:{car}:`
+	-- (And a Sparkplug Customs base car's fronts and backs, "kit:<car>:", in the same packs.)
+	local mods, panels, kits = `mod:{car}:`, `panel:{car}:`, `kit:{car}:`
 	for name, parts in Catalog.MODELS do
-		if name:sub(1, #mods) == mods or name:sub(1, #panels) == panels then
+		if name:sub(1, #mods) == mods or name:sub(1, #panels) == panels or name:sub(1, #kits) == kits then
 			for _, p in parts do
 				local m = p[1] == "m" and Meshes.MESHES[p[13]]
 				if m and m.asset ~= 0 and not seen[m.asset] then
@@ -1035,6 +1036,20 @@ local function template(name: string): Model?
 		end
 	end
 	return model
+end
+
+-- Drops a model's kept template, so its next build reads its parts again (a Sparkplug Customs
+-- build refitted under the same name, shared/CustomCars). Its mods and panels go too.
+function Builder.forget(name: string)
+	templates[name] = nil
+	boxed[name] = nil
+	local prefix = `:{name}:`
+	for k in templates do
+		if string.find(k, prefix, 1, true) then
+			templates[k] = nil
+		end
+	end
+	modPacks[name] = nil
 end
 
 -- A new copy of a model, centred on its lot at the origin. paint recolours a car's body.
