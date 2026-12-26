@@ -141,16 +141,22 @@ function Boosts.tick(self: Boosts, userId: number, dt: number)
 	end
 end
 
-function Boosts.mult(self: Boosts, userId: number, kind: "coins" | "xp"): number
-	local hour = if kind == "coins" and self.hour and self.hour() then BoostShop.MULT else 1
+-- The boosts they bought, without the owner's hour.
+function Boosts.bought(self: Boosts, userId: number, kind: "coins" | "xp"): number
 	local st = self.states[userId]
 	if not st then
-		return hour
+		return 1
 	end
 	if kind == "coins" then
-		return BoostShop.mult(st.coins, st.coinsForever) * hour
+		return BoostShop.mult(st.coins, st.coinsForever)
 	end
 	return BoostShop.mult(st.xp, st.xpForever)
+end
+
+-- All of it: what an earning action's pay is multiplied by.
+function Boosts.mult(self: Boosts, userId: number, kind: "coins" | "xp"): number
+	local hour = if kind == "coins" and self.hour and self.hour() then BoostShop.MULT else 1
+	return self:bought(userId, kind) * hour
 end
 
 -- The "Boosts" attribute text for the player's HUD and Store.
