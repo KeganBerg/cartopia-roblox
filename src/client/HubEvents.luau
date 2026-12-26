@@ -23,6 +23,7 @@ local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Trials = require(script.Parent.Trials) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Exploring = require(script.Parent.Exploring)
+local Notices = require(script.Parent.Notices) :: any
 local Fireworks = require(script.Parent.Fireworks) :: any
 local store = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("store")) :: any
 
@@ -115,6 +116,9 @@ function HubEvents.join(want: string?)
 end
 
 -- ---------- The pill ----------
+
+-- A live event's message (client/LiveBanner), shown on the pill in turns, or nil.
+HubEvents.liveLine = nil :: string?
 
 local function buildPill()
 	local r = root()
@@ -217,10 +221,19 @@ local function refresh()
 		Ui.setText(title, `{emoji} Next: {name}`)
 		Ui.setText(sub, `At {Ev.localTime(info.nextAt)} (in {Ev.clock(info.nextAt - t)})`)
 	end
+	-- A live event from the owner's panel (client/LiveBanner) shares this one tag rather than
+	-- pinning its own banner over the screen: its words take the tag in turns with the Hub's
+	-- (every 4 s while one of the Hub's is on, else the whole time).
+	local liveLine = HubEvents.liveLine
+	local showLive = liveLine ~= nil and (info.phase ~= "live" or math.floor(os.clock() / 4) % 2 == 1)
+	if showLive then
+		Ui.setText(title, "📢 LIVE EVENT")
+		Ui.setText(sub, liveLine :: string)
+	end
 	-- The face glows gold while one's on.
 	local face = pill:FindFirstChild("Face") :: Frame?
 	if face then
-		local live = info.phase == "live" or (fw ~= nil and fw.live)
+		local live = info.phase == "live" or (fw ~= nil and fw.live) or showLive
 		local stroke = face:FindFirstChildOfClass("UIStroke")
 		if stroke then
 			stroke.Color = if live then Color3.fromHex("#ffd23f") else Color3.new(0, 0, 0)
@@ -284,9 +297,10 @@ local function setRaceBanner(text: string?, sub: string?)
 	if raceSub then
 		Ui.setText(raceSub, sub or "")
 	end
-	-- On a phone in a car, just the one big line (Kegan, 2026-12-21: the race screen was
-	-- "incredibly busy"); the track picker and the grid's own sign say the rest.
-	local slim = UserInputService.TouchEnabled and player:GetAttribute("Driving") == true
+	-- Just the one line, as wide as its words, on every screen (Kegan, 2026-12-21: the race screen
+	-- was "incredibly busy"; 2026-12-26: the Grand Prix "takes up the entire" screen). The track
+	-- picker and the grid's own sign say the rest.
+	local slim = true
 	local h = if slim then 52 else 84
 	-- (Slim, it's only as wide as its line.)
 	local size = if slim then UDim2.new(0, Ui.textWidth(text, 24) + 48, 0, h) else UDim2.new(0.9, 0, 0, h)
@@ -496,7 +510,7 @@ local function splat(by: string)
 		f:Destroy()
 	end)
 	tw:Play()
-	toast(`💥 SPLAT! {by} got you!`)
+	Notices.toast(`💥 SPLAT! {by} got you!`, "activity", "snowsplat")
 	safe(function()
 		if snow then
 			Sfx.event.hit()
@@ -522,7 +536,10 @@ local function onEvent(e: any)
 		if type(e.nextOf) == "string" and Ev.get(e.nextOf) then
 			text ..= ` Next one at {Ev.localTime(Ev.nextStart(e.nextOf, workspace:GetServerTimeNow()))}!`
 		end
-		toast(text)
+		-- The world's news: its turn in the main screen's one spot (client/Notices), after the
+		-- player's own, not during a race; a newer word on the Hub's events replaces one still
+		-- waiting.
+		Notices.toast(text, "news", "hub")
 		safe(function()
 			Sfx.notify()
 		end)
@@ -534,7 +551,7 @@ local function onEvent(e: any)
 	elseif e.op == "splat" then
 		splat(tostring(e.by or "Someone"))
 	elseif e.op == "hit" then
-		toast(`🎯 Hit {e.name}! That's {e.score}.`)
+		Notices.toast(`🎯 Hit {e.name}! That's {e.score}.`, "activity", "snowhit")
 		safe(function()
 			Sfx.coin()
 		end)

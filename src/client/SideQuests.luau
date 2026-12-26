@@ -21,6 +21,7 @@ local Motion = require(script.Parent.Motion)
 local Juice = require(script.Parent.Juice)
 local RewardPic = require(script.Parent.RewardPic) :: any
 local RaceLock = require(script.Parent.RaceLock)
+local Notices = require(script.Parent.Notices)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local QuestFolk = require(script.Parent.QuestFolk) :: any
@@ -313,14 +314,14 @@ end
 local shown = 0
 -- A quest's banner (start, a step, or done with what it paid), in the stack's top slot for a few
 -- seconds; the tracker waits under it.
-local function showBanner(root: Frame, q: any, event: string, text: string, onGone: () -> ())
+local function drawBanner(root: Frame, q: any, event: string, text: string, onGone: () -> ()): Frame?
 	if banner then
 		banner:Destroy()
 		banner = nil
 	end
 	if RaceLock.active() then
 		onGone()
-		return
+		return nil
 	end
 	shown += 1
 	local mine = shown
@@ -381,6 +382,19 @@ local function showBanner(root: Frame, q: any, event: string, text: string, onGo
 			onGone()
 		end
 	end)
+	return shadow
+end
+
+-- The banner takes its turn in the main screen's one spot (client/Notices): with a storm
+-- warning, a new page and the Hub's news all at once they used to stack down the screen.
+local function showBanner(root: Frame, q: any, event: string, text: string, onGone: () -> ())
+	if RaceLock.active() then
+		onGone()
+		return
+	end
+	Notices.card(`quest:{q.id}`, function(): GuiObject?
+		return drawBanner(root, q, event, text, onGone)
+	end, { rank = 1 })
 end
 
 function SideQuests.start()
