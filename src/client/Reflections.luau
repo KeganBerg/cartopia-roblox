@@ -31,19 +31,20 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
--- Headlights and wet-road streaks stay off until they pass a Studio check (headlights blew out
--- the verge, the nearest streak still had crisp edges).
-Reflections.ON = { lamps = true, heads = false, streaks = false }
+-- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges along both
+-- sides; rebuilt since, not looked at yet).
+Reflections.ON = { lamps = true, heads = true, streaks = false }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
-Reflections.LAMP = { range = 32, brightness = 2.4, lift = 12 }
+-- (Studio 2026-12-26: 2.4 washed pale paving out to white.)
+Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12 }
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
-Reflections.HEAD = { range = 90, angle = 80, brightness = 8, color = Color3.fromHex("#fff1d6") }
+Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
-Reflections.STREAK = { strength = 0.8, perHeight = 1.8, min = 10, max = 110, brightness = 1.6 }
+Reflections.STREAK = { strength = 0.7, perHeight = 1.8, min = 10, max = 110, brightness = 1, near = 40 }
 
 -- ---------- The lamps ----------
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.
@@ -89,10 +90,21 @@ local function cellOf(p: Vector3): number
 	return key(math.floor(p.X / CELL), math.floor(p.Z / CELL))
 end
 
+-- (When each lamp was added, for picking the same piece of a lamp every time.)
+local order: { [BasePart]: number } = {}
+local added = 0
+local function nearest(list: { BasePart }, at: Vector3)
+	table.sort(list, function(a, b)
+		return (a.Position - at).Magnitude < (b.Position - at).Magnitude
+	end)
+end
+
 local function add(p: BasePart)
 	if known[p] then
 		return
 	end
+	added += 1
+	order[p] = added
 	local c = cellOf(p.Position)
 	known[p] = c
 	local list = cells[c]
@@ -109,6 +121,7 @@ local function remove(p: BasePart)
 		return
 	end
 	known[p] = nil
+	order[p] = nil
 	local list = cells[c]
 	if list then
 		local i = table.find(list, p)
@@ -118,9 +131,13 @@ local function remove(p: BasePart)
 	end
 end
 
--- The lamps within `reach` of `at`, nearest first (moving lamps are found where they were added).
-local function near(at: Vector3, reach: number): { BasePart }
+-- The lamps within `reach` of `at`, nearest first and at most `most`. A lamp built of several
+-- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
+-- the same one (the first added), so its light doesn't hop between pieces as you pass.
+local PATCH = 12
+local function near(at: Vector3, reach: number, most: number): { BasePart }
 	local out = {}
+	local patches: { [string]: number } = {}
 	local cx, cz = math.floor(at.X / CELL), math.floor(at.Z / CELL)
 	local r = math.ceil(reach / CELL)
 	for dx = -r, r do
@@ -128,18 +145,38 @@ local function near(at: Vector3, reach: number): { BasePart }
 			local list = cells[key(cx + dx, cz + dz)]
 			if list then
 				for _, p in list do
-					-- (A lamp that moves, on traffic say, is counted where it is now.)
-					if p.Parent and (p.Position - at).Magnitude < reach then
-						table.insert(out, p)
+					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
+					-- is left out: its ground height is stale and it carries its own light.)
+					local pos = p.Position
+					if p.Parent and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
+						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
+						local had = patches[k]
+						if had == nil then
+							table.insert(out, p)
+							patches[k] = #out
+						elseif order[p] < order[out[had]] then
+							out[had] = p
+						end
 					end
 				end
 			end
 		end
 	end
-	table.sort(out, function(a, b)
-		return (a.Position - at).Magnitude < (b.Position - at).Magnitude
-	end)
+	nearest(out, at)
+	for i = #out, most + 1, -1 do
+		out[i] = nil
+	end
 	return out
+end
+
+-- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
+-- fading to nothing by the distance of the first one left out. So as you drive, a lamp has always
+-- faded out by the time another takes its place, and none pops on or off.
+local function share(list: { BasePart }, i: number, count: number, at: Vector3, reach: number): number
+	local first = list[count + 1]
+	local cut = if first then math.min((first.Position - at).Magnitude, reach) else reach
+	local k = math.clamp((cut - (list[i].Position - at).Magnitude) / math.max(cut * 0.6, 1), 0, 1)
+	return k * k * (3 - 2 * k)
 end
 
 -- ---------- What it draws with ----------
@@ -187,24 +224,24 @@ local function glint(i: number): Glint
 	return g
 end
 
--- A streak is a soft rounded band of the lamp's colour (a Frame, so it shows at full strength: the
--- built-in glow picture was so faint in Studio that the streaks couldn't be seen), fading out along
--- its length away from the lamp.
-type Streak = { part: Part, group: CanvasGroup, band: Frame }
+-- A streak is a soft band of the lamp's colour, fading out to both sides and both ends. A
+-- SurfaceGui on a part's Top face runs its canvas X along the part's Z (the streak's length), and
+-- a UIGradient on the CanvasGroup itself drew nothing in Studio, so the two fades are built from
+-- plain Frames: thin rows side by side, each fading along the length, fainter towards the sides.
+type Streak = { part: Part, group: CanvasGroup, rows: { Frame } }
 local streaks: { Streak } = {}
-local FADE = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.08, 0.15),
-	NumberSequenceKeypoint.new(0.35, 0.35),
-	NumberSequenceKeypoint.new(1, 1),
-})
-local SIDES = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.3, 0.25),
-	NumberSequenceKeypoint.new(0.5, 0),
-	NumberSequenceKeypoint.new(0.7, 0.25),
-	NumberSequenceKeypoint.new(1, 1),
-})
+local ROWS = 24
+local function rowFade(k: number): NumberSequence
+	local d = ((k - 0.5) / ROWS - 0.5) * 2 -- -1..1 across
+	local side = math.exp(-d * d * 4.5) * (1 - d * d)
+	local keys = {}
+	for i = 0, 18 do
+		-- The same towards both ends, so it doesn't matter which way round the canvas lies.
+		local x = i / 18
+		table.insert(keys, NumberSequenceKeypoint.new(x, 1 - side * 0.9 * math.sin(math.pi * x) ^ 2))
+	end
+	return NumberSequence.new(keys)
+end
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
@@ -214,29 +251,28 @@ local function streak(i: number): Streak
 		gui.LightInfluence = 0
 		gui.Brightness = Reflections.STREAK.brightness
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(64, 512)
-		-- A group so the fade along the length softens the whole band; inside it, the band itself
-		-- fades out to both sides (no crisp edges, Kegan's no-hard-lines rule).
+		gui.CanvasSize = Vector2.new(384, ROWS * 4)
 		local group = Instance.new("CanvasGroup")
 		group.BackgroundTransparency = 1
 		group.Size = UDim2.fromScale(1, 1)
 		group.GroupTransparency = 1
-		local along = Instance.new("UIGradient")
-		along.Rotation = 90
-		along.Transparency = FADE
-		along.Parent = group
-		local band = Instance.new("Frame")
-		band.BorderSizePixel = 0
-		band.BackgroundColor3 = Color3.new(1, 1, 1)
-		band.Size = UDim2.fromScale(1, 1)
-		local across = Instance.new("UIGradient")
-		across.Transparency = SIDES
-		across.Parent = band
-		band.Parent = group
+		local rows = {}
+		for k = 1, ROWS do
+			local row = Instance.new("Frame")
+			row.BorderSizePixel = 0
+			row.BackgroundColor3 = Color3.new(1, 1, 1)
+			row.Position = UDim2.fromOffset(0, (k - 1) * 4)
+			row.Size = UDim2.new(1, 0, 0, 4)
+			local along = Instance.new("UIGradient")
+			along.Transparency = rowFade(k)
+			along.Parent = row
+			row.Parent = group
+			rows[k] = row
+		end
 		group.Parent = gui
 		gui.Parent = part
 		part.Parent = holder()
-		s = { part = part, group = group, band = band }
+		s = { part = part, group = group, rows = rows }
 		streaks[i] = s
 	end
 	return s
@@ -253,8 +289,14 @@ rayParams.IgnoreWater = true
 -- Where the ground is under a lamp (nil: none close under it). Kept per lamp, lamps rarely move.
 local NONE = -1e9
 local groundAt: { [BasePart]: number } = {}
-local function groundUnder(p: BasePart): number?
+-- A miss is only believed for a moment: the ground under a lamp can stream in after the lamp does.
+local RETRY = 2
+local missedAt: { [BasePart]: number } = {}
+function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
+	if g == NONE and os.clock() - (missedAt[p] or 0) > RETRY then
+		g = nil :: any
+	end
 	if g == nil then
 		local skip = { holder() } :: { Instance }
 		local ch = Players.LocalPlayer.Character
@@ -265,12 +307,13 @@ local function groundUnder(p: BasePart): number?
 		local hit = workspace:Raycast(p.Position - Vector3.new(0, p.Size.Y, 0), Vector3.new(0, -90, 0), rayParams)
 		local y = if hit then hit.Position.Y else NONE
 		groundAt[p] = y
+		missedAt[p] = if hit then nil :: any else os.clock()
 		g = y
 	end
 	return if g == NONE then nil else g
 end
 
-local function budget()
+function Reflections.budget()
 	return if Detail.low() and not Detail.phone() then Reflections.BUDGET.low elseif Detail.phone() then Reflections.BUDGET.phone else Reflections.BUDGET.high
 end
 
@@ -323,6 +366,10 @@ end
 
 local shownLights, shownStreaks = 0, 0
 local fade = 0
+-- The lamps in reach, looked up ten times a second; where they stand to the camera is worked out
+-- every frame, so light and streaks glide.
+local lamps: { BasePart } = {}
+local looked = math.huge
 
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -335,7 +382,7 @@ local function step(dt: number)
 	-- Eased so it comes on and goes off softly at dusk and dawn, and after a race.
 	local want = if off then 0 else night
 	fade += (want - fade) * (1 - math.exp(-dt / 0.6))
-	local b = budget()
+	local b = Reflections.budget()
 	local w = TownWeather.last and TownWeather.last.weather
 	local wet = if w then math.clamp(w.wet or 0, 0, 1) * (1 - math.clamp(w.cover or 0, 0, 1)) else 0
 	local eye = cam.CFrame.Position
@@ -343,17 +390,30 @@ local function step(dt: number)
 	local char = Players.LocalPlayer.Character
 	headsFor(char, if Reflections.ON.heads and char and Players.LocalPlayer:GetAttribute("Driving") then fade else 0, b.heads)
 
-	local lamps: { BasePart } = if fade > 0.02 then near(focus, Reflections.REACH) else {}
+	looked += dt
+	if fade <= 0.02 then
+		lamps = {}
+		looked = math.huge
+	elseif looked >= 0.1 then
+		looked = 0
+		lamps = near(focus, Reflections.REACH, math.max(b.lights, b.streaks) + 12)
+	end
+	for i = #lamps, 1, -1 do
+		if not known[lamps[i]] then
+			table.remove(lamps, i)
+		end
+	end
+	nearest(lamps, focus)
 	-- Lamp light on cars and the road.
 	local nl = if Reflections.ON.lamps then math.min(#lamps, b.lights) else 0
 	for i = 1, nl do
 		local p = lamps[i]
 		local g = glint(i)
-		local gy = groundUnder(p)
+		local gy = Reflections.ground(p)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
 		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade
+		g.light.Brightness = Reflections.LAMP.brightness * fade * share(lamps, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -364,30 +424,37 @@ local function step(dt: number)
 	local strength = if Reflections.ON.streaks then Reflections.STREAK.strength * fade * wet else 0
 	local ns = 0
 	if strength > 0.02 then
+		local over = {}
 		for _, p in lamps do
-			if ns >= b.streaks then
-				break
+			local g = Reflections.ground(p)
+			if g and p.Position.Y - g > 1.5 then
+				table.insert(over, p)
 			end
-			local g = groundUnder(p)
-			if g then
-				local height = p.Position.Y - g
-				if height > 1.5 then
-					ns += 1
-					local s = streak(ns)
-					local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
-					local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
-					local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
-					local S = Reflections.STREAK
-					-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
-					local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.2, 2.5, 6)
-					s.part.Size = Vector3.new(wide, 0.05, len)
-					-- From just past the point under the lamp out towards the eye.
-					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-					s.band.BackgroundColor3 = p.Color
-					s.group.GroupTransparency = 1 - strength
+		end
+		ns = math.min(#over, b.streaks)
+		for i = 1, ns do
+			local p = over[i]
+			local g = Reflections.ground(p) :: number
+			local height = p.Position.Y - g
+			local s = streak(i)
+			local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
+			local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
+			local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
+			local S = Reflections.STREAK
+			-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
+			local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
+			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
+			s.part.Size = Vector3.new(wide, 0.05, len)
+			-- From just past the point under the lamp out towards the eye.
+			s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
+			if s.rows[1].BackgroundColor3 ~= p.Color then
+				for _, row in s.rows do
+					row.BackgroundColor3 = p.Color
 				end
 			end
+			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
+			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
+			s.group.GroupTransparency = 1 - strength * close * share(over, i, b.streaks, focus, Reflections.REACH)
 		end
 	end
 	for i = ns + 1, shownStreaks do
@@ -423,20 +490,14 @@ function Reflections.start()
 		if known[d :: any] then
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
+			missedAt[d :: any] = nil
 		end
 	end)
-	local last = 0
-	RunService.Heartbeat:Connect(function(dt: number)
-		last += dt
-		-- Ten times a second: lamps and streaks move with the camera, not every frame.
-		if last >= 0.1 then
-			step(last)
-			last = 0
-		end
-	end)
+	RunService.Heartbeat:Connect(step)
 end
 
 Reflections.isLamp = isLamp
+Reflections.add = add
 Reflections.step = step
 
 return Reflections
