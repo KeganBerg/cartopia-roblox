@@ -196,7 +196,7 @@ step("AfterDarkFlyers")
 -- And Car of the Night: the turntable, a car on show, the crowd cheering (client/CarOfTheNight).
 require(script.CarOfTheNight).start()
 step("CarOfTheNight")
--- Storm chasing: the tornado every 15 minutes in the farmland ring, its cloud, lightning and rain,
+-- Storm chasing: the tornado four times a day in the farmland ring, its cloud, lightning and rain,
 -- and the Storm Center with Dr. Rae (client/Storms, shared/Storms); the farms it tears apart and
 -- puts back 15 minutes after (client/StormWreck); probes, photos and the wind (client/StormChase).
 -- Its cards: Popups/Storms.
@@ -340,6 +340,9 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
+-- Light fog drifting low over the land, thickest at sunrise and sunset (client/GroundFog).
+require(script.GroundFog).start()
+step("GroundFog")
 require(script.Rave).start()
 step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.

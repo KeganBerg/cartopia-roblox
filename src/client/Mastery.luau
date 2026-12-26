@@ -33,7 +33,7 @@ local function cell(parent: Instance, order: number, icon: string, name: string,
 		Ui.stroke(2.5, if look == "got" then GOT_EDGE elseif look == "next" then Ui.LINE else Ui.EDGE, if dim then 0.4 else 0),
 	})
 	local t = if dim then 0.45 else 0
-	Ui.text({ Text = icon, TextSize = iconSize, TextTransparency = t, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, iconSize + 2), Parent = f })
+	Ui.text({ Text = icon, TextSize = iconSize, TextTransparency = t, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, iconSize), Parent = f })
 	Ui.text({ Text = name, Body = true, Weight = "heavy", TextSize = 12, TextColor3 = Ui.INK, TextTransparency = t, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 2, 0, iconSize + 3), Size = UDim2.new(1, -4, 0, 14), Parent = f })
 	Ui.text({ Text = small, Body = true, TextSize = 11, TextColor3 = SMALL, TextTransparency = t, Position = UDim2.new(0, 2, 0, iconSize + 17), Size = UDim2.new(1, -4, 0, 13), Parent = f })
 	return f
