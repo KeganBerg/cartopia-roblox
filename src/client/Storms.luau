@@ -472,6 +472,7 @@ local function build(): Kit
 			local b = beam(anchor, topA, footA, "RainShaft")
 			b.Segments = 10
 			b.Width0, b.Width1 = s[3], s[3] * 1.12
+			b.ZOffset = -600 -- (behind all the cloud, which hides its top edge)
 			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#8b95a2" else "#6f7a87"))
 			picture(b, "stormrain")
 			table.insert(shafts, { beam = b, top = topA, foot = footA, back = s[1], side = s[2], w = s[3] })
@@ -1000,9 +1001,9 @@ local function step(k: Kit, t: number, clock: number)
 		sh.beam.Enabled = a > 0.01
 		if a > 0.01 then
 			sh.top.CFrame = CFrame.new(mid + Vector3.new(0, CLOUD_BASE + 20, 0))
-			sh.foot.CFrame = CFrame.new(mid + back * 40 + Vector3.new(0, -4, 0))
-			-- (Its top fades into the cloud over you; far off a beam's only got its ends, see Kit.fars.)
-			sh.beam.Transparency = seq({ { 0, 1 - a * 0.85 * smooth(550, 800, d) }, { 0.14, 1 - a }, { 0.75, 1 - a * 0.9 }, { 1, 1 - a * 0.45 } })
+			sh.foot.CFrame = CFrame.new(mid + back * 40 + Vector3.new(0, -30, 0))
+			-- (Far off a beam's only got its ends, see Kit.fars: so its foot is thicker there.)
+			sh.beam.Transparency = seq({ { 0, 1 }, { 0.14, 1 - a }, { 0.75, 1 - a * 0.9 }, { 1, 1 - a * (0.45 + 0.55 * smooth(550, 900, d)) } })
 			sh.beam:SetTextureOffset(-(clock * 0.35 + i * 0.37) % 1)
 		end
 	end
