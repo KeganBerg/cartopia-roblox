@@ -137,6 +137,9 @@ local function label(b: Instance): TextLabel
 	return (b :: any).Label
 end
 
+-- (Popups/Sandglass' cards are made of these too.)
+Popup._card, Popup._say, Popup._knob = card, say, knob
+
 local function open(): any
 	if not saved or showing then
 		return nil

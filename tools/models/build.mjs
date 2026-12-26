@@ -597,7 +597,7 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('avatar:') ? 'avatar' : model.id.startsWith('haze:') ? 'haze' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id.startsWith('haze:') ? 'haze' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
     const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') ? 0.005 : THIN
     const parts = []
@@ -672,7 +672,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('avatar:') || model.id.startsWith('haze:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:') || model.id.startsWith('haze:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1442,7 +1442,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'haze' ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'nuggets' || pk.owner === 'haze' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1477,6 +1477,7 @@ export function loadModels(file) {
   addBones(data)
   addDogs(data)
   addAnimals(data)
+  addNuggets(data)
   addAvatars(data)
   addHaze(data)
   return data
@@ -1507,6 +1508,14 @@ export function addAnimals(data) {
   const file = join(HERE, 'props/animals.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('animals:'))) return
   for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
+}
+
+// The desert's gold nuggets (tools/models/props/nuggets.mjs, Roblox only): each
+// "nuggets:<name>:<gold>" the facets of one of its three golds, coloured by client/DesertNuggets.
+export function addNuggets(data) {
+  const file = join(HERE, 'props/nuggets.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('nuggets:'))) return
+  for (const n of JSON.parse(readFileSync(file, 'utf8'))) for (const [key, m] of Object.entries(n.subs)) addSculpt(data, `nuggets:${n.name}:${key}`, { m }, () => [1, 1, 1])
 }
 
 // The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each

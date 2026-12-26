@@ -398,6 +398,7 @@ local LATE = {
 	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
 	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
+	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
 local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()

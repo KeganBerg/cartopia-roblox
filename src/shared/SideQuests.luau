@@ -174,6 +174,17 @@ local IslandTemple = (
 		else (require :: any)("./IslandTemple")
 ) :: any
 
+local Sandglass = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sandglass"))
+		else (require :: any)("./Sandglass")
+) :: any
+local SandglassCity = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SandglassCity"))
+		else (require :: any)("./SandglassCity")
+) :: any
+
 local Mansion = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Mansion"))
@@ -210,7 +221,7 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- finder: a card of its own (the bone finder's, client/DesertQuests; the snowplough's,
 -- client/SnowQuests) stands in for the tracker on this step.
 -- track: how far from it the tracker shows, in the desert and at the resort (places further apart).
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, early: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -1675,6 +1686,37 @@ local function build(): { Quest }
 			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
 		})
 	end
+	-- Secret: Sandglass City under the desert's Dune Sea (shared/Sandglass, shared/SandglassCity,
+	-- server and client Sandglass). Dusty Mae's rumour, five sun-glass shards round the desert, the
+	-- sun dial at sunset, the gate a sandstorm uncovers, then the city's rooms and the run out.
+	-- Kegan's approved prize (2026-12-25).
+	do
+		local S, City = Sandglass, SandglassCity
+		-- (Every flag is set by the server at its own spot: held, the step's done wherever you are, so
+		-- the prize always comes. The gate's waits till you stand in the street, once the screen clears.)
+		local function step(sp: any, reach: number, needs: string?, text: string): Step
+			local far = if needs and needs ~= "gate" then true else nil
+			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y - 5, sp.y + 9 }, reach = reach, needs = if needs then S.key(needs) else nil, hidden = if needs then true else nil, anywhere = far, early = far, text = text }
+		end
+		table.insert(quests, {
+			id = S.QUEST,
+			name = S.NAME,
+			secret = true,
+			steps = {
+				step(S.MAE, 12, nil, "Dusty Mae whispers: \"A whole city sank under the Dune Sea in one night. Five shards of sun-glass open the way. I marked them all on my map... it's yours now.\""),
+				step(S.DIAL, 14, "shards", "All five shards, and they're humming! Set them in the great sun dial in Hoodoo Valley when the sun goes down."),
+				step(S.DIAL, 14, "dial", "A beam of light points out across the Dune Sea! The city's gate lies at its end, but the dunes only uncover it in a sandstorm."),
+				step(City.START.street, 16, "gate", "Sandglass City! Three stone signs are carved in its walls. Remember them, and get across the Hall of Falling Sand."),
+				step(City.HALL_END, 14, "hall", "Across! The Mirror Court's sunbeam must come down all four floors to open the inner gate."),
+				step(City.COURT_SWITCH, 40, "court", "The inner gate sinks away. Turn the Ring Gallery's three great rings to the signs carved in the city."),
+				step(City.RING_SPOT, 26, "rings", "The rings lock and a stair slides out. The Hourglass Vault is open!"),
+				step(City.OUT, 14, "out", "Out, with the city sinking behind you! The Dune Wraith, the vault's gold and the Sand Veil aura are yours, Keeper of the Sands!"),
+			},
+			finish = "Secret Side Quest found!",
+			title = S.TITLE,
+			prize = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500 },
+		})
+	end
 	-- Secret: the Comet Vault under Hollowmere Lodge (shared/Vale, ValePlaces, ValeCaves; server/Vale,
 	-- client/Vale). Old Bertil at the front desk, five ski pins round the mountain, the lobby's
 	-- altitude clock, the shut ballroom's piano, the crevasses, and the Silver Comet's minute out of
@@ -1822,6 +1864,8 @@ SideQuests.LOOKS = {
 	ivo = { skin = "#a1665e", shirt = "#f5f5f5", pants = "#1f2933", top = "jacket", coat = "#d32f2f", hair = "short", hairColour = "#1b1b1b", hat = "beanie", hatColour = "#1f2933", beard = "#1b1b1b", pose = "wave" },
 	ploughpass = { skin = "#e0ac69", shirt = "#b0bec5", pants = "#37474f", top = "jacket", coat = "#ef8a17", hair = "short", hairColour = "#8d8d8d", hat = "flat", hatColour = "#4e342e", beard = "#bdbdbd", hold = "clipboard", pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
+	-- Dusty Mae, the old prospector at the Rusty Spur (Sandglass City's first clue).
+	mae = { skin = "#c98f66", shirt = "#b5643c", pants = "#5a4a3a", top = "jacket", coat = "#8a6a44", hair = "bun", hairColour = "#dcd6cc", hat = "cowboy", hatColour = "#6d4c30", hold = "map", pose = "hold" },
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
 	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
@@ -1984,6 +2028,17 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		if step == 0 then
 			if q.giver and not covered[q.id] and (not q.driving or (flags ~= nil and flags.Driving == true)) and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
+			end
+			-- (A secret whose later steps can be done before its first clue's found: Sandglass City's
+			-- shards without ever meeting Dusty Mae. It starts from the furthest one done.)
+			local from = 0
+			for i, s in q.steps do
+				if s.early and at(s, x, z, y, flags) then
+					from = i
+				end
+			end
+			if from > 0 then
+				table.insert(out, { id = q.id, step = if from == n then SideQuests.DONE else from + 1, event = if from == n then "finish" else "step" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.
 				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })

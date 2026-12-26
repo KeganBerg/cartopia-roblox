@@ -2916,6 +2916,22 @@ ____exports.CARS = {
         colors = {"#ff7a1a", "#1fb5a8", "#ffd23f"}
     },
     {
+        id = "dunewraith",
+        name = "Dune Wraith",
+        body = "dunewraith",
+        price = 800000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 154,
+        grip = 126,
+        weight = 15,
+        skill = "nitro",
+        likes = {"motel", "diner", "glasstower"},
+        colors = {"#d9b77a", "#2b2420", "#ff9a3c"}
+    },
+    {
         id = "dustdevil",
         name = "Dust Devil",
         body = "dustdevil",
