@@ -418,7 +418,10 @@ function DriftFx.other(key: string, root: BasePart, slip: number)
 	end
 	filter()
 	local cam = workspace.CurrentCamera
-	local near = cam ~= nil and (cam.CFrame.Position - root.Position).Magnitude < NEAR_CLEAR
+	local ok, eye = pcall(function()
+		return cam.CFrame.Position
+	end)
+	local near = ok and typeof(eye) == "Vector3" and (eye - root.Position).Magnitude < NEAR_CLEAR
 	trail(key, root.CFrame, strengthOf(slip), near)
 end
 
