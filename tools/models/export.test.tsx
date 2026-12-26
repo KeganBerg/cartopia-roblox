@@ -2172,6 +2172,7 @@ it('exports every building and car', async () => {
       // stands detailed townspeople in the same spots instead (client/VenueDress, shared/VenueDress).
       const bulbs: Mesh[] = []
       const walls: [Mesh, MeshStandardMaterial][] = []
+      const panes: Mesh[] = []
       root.traverse((o) => {
         const im = o as { isInstancedMesh?: boolean; count?: number; parent?: Object3D | null }
         // The start light tree beside the line (a 0.22 x 0.62 x 0.16 box on a post) turned its lamps
@@ -2229,6 +2230,13 @@ it('exports every building and car', async () => {
         }
         // Frostpeak's saplings (6-sided cones 0.16 round, 0.38 high, no trunk): little pines in tiers.
         if (v.id === 'snow') {
+          // Its peaks' snow caps lay exactly on the rock's own slopes and flickered: a little proud.
+          const cap = o as unknown as Mesh & { geometry: { type: string; parameters: Record<string, number> } }
+          if (cap.geometry?.type === 'ConeGeometry' && cap.geometry.parameters.radialSegments === 6 && cap.geometry.parameters.radius > 3 && (cap.material as MeshStandardMaterial).color.getHex() === 0xffffff) {
+            cap.scale.set(1.1, 1.05, 1.1)
+          }
+          // The cabins' windows (0.5 x 0.4) lay level with the logs, which cut through them.
+          if (cap.geometry?.type === 'PlaneGeometry' && Math.abs(cap.geometry.parameters.width - 0.5) < 1e-6 && Math.abs(cap.geometry.parameters.height - 0.4) < 1e-6 && Math.abs(cap.position.y - 0.6) < 1e-6) panes.push(cap)
           const sap = o as unknown as InstancedMesh & { geometry: { type: string; parameters: Record<string, number> } }
           if (sap.geometry?.type === 'ConeGeometry' && Math.abs(sap.geometry.parameters.radius - 0.16) < 1e-6 && Math.abs(sap.geometry.parameters.height - 0.38) < 1e-6) {
             sap.geometry = joined([[0.17, 0.2, 0], [0.135, 0.18, 0.13], [0.09, 0.17, 0.25]].map(([rr, h, y]) => new CylinderGeom(0, rr, h, 7).translate(0, y + h / 2 - 0.12, 0))) as typeof sap.geometry
@@ -2253,6 +2261,27 @@ it('exports every building and car', async () => {
           if (g.type === 'CylinderGeometry' && Math.abs(P.radiusTop - 0.12) < 1e-6 && P.radialSegments === 8) o.parent.visible = false
         }
       })
+      // Each cabin window: a warm pane in a wooden frame with a cross bar, standing off the logs.
+      for (const w of panes) {
+        const out = Math.sign(Math.sin(w.rotation.y)) // (which way it faces along x)
+        const wood = (w.material as MeshStandardMaterial).clone()
+        wood.emissive.set('#000000')
+        wood.emissiveMap = wood.map = null
+        wood.color.set('#4e2e1a')
+        const pane = wood.clone()
+        pane.color.set('#ffdf9e')
+        w.material = pane
+        w.position.x += out * 0.04
+        const bar = (x: number, y: number, z: number, sy: number, sz: number, d: number) => {
+          const b = new Mesh(new BoxGeom(d, sy, sz), wood)
+          b.position.set(w.position.x + out * x, w.position.y + y, w.position.z + z)
+          w.parent!.add(b)
+        }
+        bar(-0.025, 0, 0, 0.5, 0.6, 0.03)
+        bar(0.005, 0, 0, 0.4, 0.03, 0.03)
+        bar(0.005, 0, 0, 0.03, 0.5, 0.03)
+        w.parent!.updateMatrixWorld(true)
+      }
       // Each container's walls behind its ribs.
       for (const [c, material] of walls) {
         const wall = new Mesh(new BoxGeom(0.92, 0.86, 0.92), material)

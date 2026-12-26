@@ -141,6 +141,14 @@ for _, sp in SnowTown.spots(season) do
 	walk(list, `Alpenglow Village {sp.kind}`, 0)
 	faceCheck(list, `Alpenglow Village {sp.kind}`)
 end
+-- The resort's other places, its lifts and what stands along its ski runs.
+for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes" } do
+	for _, sp in (require :: any)(`../../src/shared/{from}`).spots() do
+		local list = sp.make()
+		walk(list, `Snowcrest {sp.kind}`, 0)
+		faceCheck(list, `Snowcrest {sp.kind}`)
+	end
+end
 
 -- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.

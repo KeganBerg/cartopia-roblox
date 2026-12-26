@@ -62,6 +62,8 @@ local PRESETS = {
 	island = { bed = "islandWaves", music = "islandMusic", calls = { "gull", "steelDrum" } },
 	-- The Sundown Badlands (client/DesertLife): a soft wind over the sand, a far-off hawk.
 	desert = { bed = "desertWind", calls = { "hawk" } },
+	-- Snowcrest Peaks (client/SnowLife): a hush of mountain wind.
+	snowcrest = { bed = "snowWind", calls = {} },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
 	local preset = (PRESETS :: any)[name]

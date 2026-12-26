@@ -16,6 +16,7 @@ end
 
 local Snow = shared("Snowcrest")
 local SnowTown = shared("SnowTown")
+local SnowRuns = shared("SnowRuns")
 local RoadClear = shared("RoadClear")
 local Landscape = shared("Landscape")
 
@@ -33,12 +34,14 @@ Woods.RESERVED = {
 	{ -1260, 9760, 180 }, -- Steamvale Hot Springs
 	{ -1155, 11082, 140 }, -- the Old Line's station
 	{ 1490, 10810, 110 }, -- Rescue Hut 7
-	{ 470, 9916, 130 }, -- the Snowcat Depot
+	{ 470, 9990, 130 }, -- the Snowcat Depot
+	{ 900, 10010, 75 }, -- the warm-up hut on Lake Glassmere
+	{ 372, 10884, 90 }, -- Halfway Station
+	{ 690, 11190, 170 }, -- Mount Halvard's summit
 	{ -440, 11250, 320 }, -- the Vale Glacier's tongue
 }
--- The ski corridor from the village up Mount Halvard (lifts and runs), and the bunny slope.
-local SKI_A, SKI_B, SKI_HALF = { -60, 10200 }, { 700, 11230 }, 150
-local BUNNY = { u0 = 80, u1 = 200, v0 = 10180, v1 = 10340 }
+-- Under the lifts (shared/SnowLifts): the chairlift, the gondola.
+Woods.LIFTS = { Snow.LIFTS.chair, Snow.LIFTS.gondola }
 
 local function hash(a: number, b: number, c: number): number
 	local s = math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453
@@ -91,11 +94,26 @@ function Woods.clear(x: number, z: number, u: number, v: number): boolean
 			return false
 		end
 	end
-	if segDist(u, v, SKI_A, SKI_B) < SKI_HALF then
+	local L = Snow.OLD_LINE
+	if math.abs(u - L.u) < 24 and v > L.v0 - 24 and v < L.v1 then
 		return false
 	end
-	if u > BUNNY.u0 - 20 and u < BUNNY.u1 + 20 and v > BUNNY.v0 - 20 and v < BUNNY.v1 + 20 then
+	for _, t in Snow.TRAILS do
+		for i = 1, #t - 1 do
+			if segDist(u, v, t[i], t[i + 1]) < 24 then
+				return false
+			end
+		end
+	end
+	-- Off the ski runs (their edges are lined with pines, a little way back) and from under the lifts.
+	local run = SnowRuns.near(u, v)
+	if run and run < 14 then
 		return false
+	end
+	for _, l in Woods.LIFTS do
+		if segDist(u, v, l[1], l[2]) < 34 then
+			return false
+		end
 	end
 	return true
 end

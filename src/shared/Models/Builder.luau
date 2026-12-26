@@ -1169,6 +1169,24 @@ function Builder.build(name: string, paint: Color3?): Model?
 	return model
 end
 
+-- As Builder.build, for a caller that keeps the only copy it needs: the model itself rather than
+-- a copy of a kept one, unless something has already built it (client/ModelShelf's whole catalog
+-- would otherwise be held twice over).
+function Builder.take(name: string, paint: Color3?): Model?
+	if templates[name] or pictured[name] then
+		return Builder.build(name, paint)
+	end
+	local model = template(name)
+	if not model or pictured[name] then
+		return Builder.build(name, paint)
+	end
+	templates[name] = nil
+	if paint then
+		Builder.paint(model, paint)
+	end
+	return model
+end
+
 function Builder.paint(model: Model, paint: Color3)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("Paint") then

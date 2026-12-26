@@ -605,8 +605,8 @@ AREAS.desert = {
 	end,
 }
 
--- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown): what client/Farmland draws in Alpenglow
--- Village and Peak Fuel. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
+-- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown, shared/SnowPlaces): what client/Farmland draws
+-- in Alpenglow Village, Peak Fuel and the places round the valley. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
 -- own pine models: not pieces.)
 AREAS.snow = {
 	pieces = function()
@@ -614,7 +614,13 @@ AREAS.snow = {
 		local SnowTown = emu.require(RS.Shared.SnowTown)
 		local SINK = emu.require(RS.Shared.FarmProps).SINK
 		local out = {}
-		for _, s in SnowTown.spots("winter") do
+		local spots = SnowTown.spots("winter")
+		for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes" } do
+			for _, s in emu.require(RS.Shared[from]).spots() do
+				table.insert(spots, s)
+			end
+		end
+		for _, s in spots do
 			local made = if s.make then s.make() else s.pieces
 			local n = #out
 			framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)

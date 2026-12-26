@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.ModelShelf)
 local data = require(Game.data) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
@@ -41,8 +42,7 @@ end
 
 -- A copy of a model from the shared library (ReplicatedStorage.ModelLibrary), or nil.
 function Kit.library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local src = lib and lib:FindFirstChild(kind) and (lib :: any)[kind]:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	if not src then
 		return nil
 	end

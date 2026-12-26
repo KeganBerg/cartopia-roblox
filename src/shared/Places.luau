@@ -42,6 +42,7 @@ local Fishing = shared("Fishing")
 local Storms = shared("Storms")
 local Desert = shared("Desert")
 local Snowcrest = shared("Snowcrest")
+local SnowRuns = shared("SnowRuns")
 
 local Places = {}
 
@@ -239,12 +240,37 @@ Places.LIST = {
 	-- up Whitepine Pass from the Farm Loop. Its places first, each with its own banner as you arrive
 	-- (no pins or Warp rows: the map ends at the pass's foot); then the resort, its pin where the
 	-- world map ends (the way there), a Warp row once you've been.
+	{ id = "hollowmere", name = "Hollowmere Lodge", sub = "A grand old hotel with one wing nobody opens", icon = "🏨", x = 0, z = 0, warp = false, pin = false, snow = "lodge" },
+	{ id = "steamvale", name = "Steamvale Hot Springs", sub = "Warm pools in the snow", icon = "♨️", x = 0, z = 0, warp = false, pin = false, snow = "steamvale" },
+	{ id = "oldline", name = "The Old Cable Line", sub = "Out of order since 1931", icon = "🚡", x = 0, z = 0, warp = false, pin = false, snow = "oldline" },
+	{ id = "rescuehut", name = "Rescue Hut 7", sub = "The ski patrol's hut on the ridge", icon = "🚑", x = 0, z = 0, warp = false, pin = false, snow = "hut" },
+	{ id = "snowcatdepot", name = "Snowcat Depot", sub = "Where the snow ploughs sleep", icon = "🚜", x = 0, z = 0, warp = false, pin = false, snow = "depot" },
+	{ id = "halfway", name = "Halfway Station", sub = "Hot chocolate at the top of the chairlift", icon = "🚠", x = 0, z = 0, warp = false, pin = false, snow = "halfway" },
+	{ id = "mounthalvard", name = "Mount Halvard", sub = "The summit cafe and the longest view there is", icon = "🏔️", x = 0, z = 0, warp = false, pin = false, snow = "summit" },
+	{ id = "bunnyslope", name = "Bunny Slope", sub = "The green run, the best place to learn", icon = "⛷️", x = 0, z = 0, warp = false, pin = false, run = "bunny" },
+	{ id = "edelweissglide", name = "Edelweiss Glide", sub = "The blue run, long and wide", icon = "🎿", x = 0, z = 0, warp = false, pin = false, run = "edelweiss" },
+	{ id = "devilsdrop", name = "Devil's Drop", sub = "The black run, steep from the first turn", icon = "🏂", x = 0, z = 0, warp = false, pin = false, run = "devil" },
 	{ id = "alpenglow", name = "Alpenglow Village", sub = "Chalet shops, an ice rink and hot cocoa", icon = "🏔️", x = scVX, z = scVZ, warp = false, pin = false },
 	{ id = "glassmere", name = "Lake Glassmere", sub = "A frozen mountain lake", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
 	{ id = "whitepine", name = "Whitepine Pass", sub = "The road up through the cliffs to the snow", icon = "🌲", x = scPX, z = scPZ, warp = false, pin = false },
 	{ id = "snowcrest", name = "Snowcrest Peaks", sub = "A snowy mountain resort", icon = "⛷️", x = scX, z = scZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = -(Landscape.REACH - 140) },
 } :: { Place }
 
+-- (Snowcrest's places' middles, from their pads.)
+for _, p in Places.LIST do
+	local key = (p :: any).snow
+	if key then
+		p.x, p.z = Snowcrest.toWorld(Snowcrest.PADS[key].u, Snowcrest.PADS[key].v)
+	end
+end
+-- (Its ski runs', a little way down each.)
+for _, p in Places.LIST do
+	local key = (p :: any).run
+	if key then
+		local u, v = SnowRuns.at(key, 130)
+		p.x, p.z = Snowcrest.toWorld(u, v)
+	end
+end
 -- (The desert places' middles, from the desert's own frame.)
 for _, p in Places.LIST do
 	local d = (p :: any).desert
@@ -507,6 +533,26 @@ TESTS.sundown = function(x: number, z: number, m: number): boolean
 end
 -- Snowcrest Peaks' places (shared/Snowcrest): on the village's pad, out on the lake's ice, along
 -- the pass's gorge, anywhere in the resort.
+for id, key in { hollowmere = "lodge", steamvale = "steamvale", oldline = "oldline", rescuehut = "hut", snowcatdepot = "depot", halfway = "halfway", mounthalvard = "summit" } do
+	local pad = Snowcrest.PADS[key]
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		if not Snowcrest.inside(x, z) then
+			return false
+		end
+		local u, v = Snowcrest.frame(x, z)
+		return math.abs(u - pad.u) <= pad.hu + m and math.abs(v - pad.v) <= pad.hv + m
+	end
+end
+-- On a ski run's groomed snow.
+for id, key in { bunnyslope = "bunny", edelweissglide = "edelweiss", devilsdrop = "devil" } do
+	TESTS[id] = function(x: number, z: number, m: number): boolean
+		if not Snowcrest.inside(x, z) then
+			return false
+		end
+		local past, _, on = SnowRuns.near(Snowcrest.frame(x, z))
+		return past ~= nil and past <= m and on == key
+	end
+end
 TESTS.alpenglow = function(x: number, z: number, m: number): boolean
 	return Snowcrest.inside(x, z) and Snowcrest.village(x, z) <= m
 end

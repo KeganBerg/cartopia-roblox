@@ -6,6 +6,8 @@
 --   - then the prize cards, on the Jackpot look every reward uses (Popups/Jackpot), showing exactly
 --     what went in: 10,000 coins for a race's first Gold; for Gold on all three, the Dune Runner
 --     itself, 50,000 coins and the Island Racer title.
+-- client/SkiRuns shows Snowcrest Peaks' ski runs on the same cards: its results come with
+-- their own module (e.races, shared/SkiRaces) and the gates missed.
 -- Also IslandRace.medal, the drawn medal (Panels/IslandRace and the boards use it).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -158,6 +160,19 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 			Parent = face,
 		}, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = "NEW BEST", TextSize = 18, Size = UDim2.fromScale(1, 1), Stroke = 1.5, Parent = tag })
+	elseif (e.missed or 0) > 0 then
+		-- (What the gates gone round added.)
+		Ui.text({
+			Name = "Missed",
+			Text = `{e.missed} GATE{if e.missed == 1 then "" else "S"} MISSED  +{e.missed * Races.MISS} s`,
+			TextSize = 20,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Color3.fromHex("#ff8a70"),
+			Stroke = 2,
+			Position = UDim2.fromOffset(160, 172),
+			Size = UDim2.new(1, -180, 0, 28),
+			Parent = face,
+		})
 	elseif e.best and e.best < e.ms then
 		Ui.text({
 			Name = "Best",
@@ -239,15 +254,16 @@ local function allGold(ctx: any, e: any, done: () -> ())
 	local Races = e.races or Races
 	local Jackpot = require(script.Parent.Jackpot) :: any
 	local P = Races.ALL_GOLD
-	-- (Until the car's model is in the game its tile is the title alone; the car comes with it.)
+	-- (No car, as on the ski runs, or its model not in the game yet: the coins are the big picture.)
+	local car = P.car and data.carDef(P.car)
 	Jackpot.show(ctx, {
 		head = Races.ALL_HEAD or "Gold on all 3 races!",
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
-		cars = if data.carDef(P.car) then { P.car } else nil,
-		tiles = {
-			{ pic = "coin", value = P.coins },
-			{ pic = "title", words = P.title, weight = 1.8 },
-		},
+		cars = if car then { P.car } else nil,
+		coins = if car then nil else P.coins,
+		tiles = if car
+			then { { pic = "coin", value = P.coins }, { pic = "title", words = P.title, weight = 1.8 } }
+			else { { pic = "title", words = P.title, weight = 1.8 } },
 		button = "Awesome!",
 		sound = Sfx.win,
 	}, done)

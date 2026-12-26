@@ -34,6 +34,7 @@ local Chase = shared("Chase")
 local CityStreets = shared("CityStreets")
 local Phantom = shared("Phantom")
 local Sewer = shared("Sewer")
+local Baked = shared("Baked")
 
 local Story = {}
 
@@ -873,11 +874,7 @@ local function giver(who: string, st: Stand, say: string, thanks: string): any
 end
 
 -- The missions in order (shared/SideQuests adds them to its list). Ids are saved: never rename.
-local list: { any }? = nil
-function Story.quests(): { any }
-	if list then
-		return list
-	end
+local function missions(): { any }
 	local out = {}
 	local c = Story.chapter1()
 	local function add(q: any)
@@ -1455,8 +1452,23 @@ function Story.quests(): { any }
 			},
 		},
 	})
-	list = out
 	return out
+end
+-- (Worked out when the game is published: shared/Baked.)
+local list: { any }? = nil
+function Story.quests(): { any }
+	local got = list
+	if not got then
+		got = Baked.get("story", missions) :: { any }
+		for _, q in got :: { any } do
+			-- (A chapter's last mission pays the chapter's own prize, the very same table.)
+			if q.story.chapter then
+				q.prize = Story.CHAPTERS[q.story.chapter].prize
+			end
+		end
+		list = got
+	end
+	return got :: { any }
 end
 
 -- Every mission by id.

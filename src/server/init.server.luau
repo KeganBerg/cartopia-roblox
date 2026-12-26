@@ -655,9 +655,9 @@ task.spawn(function()
 		Builder.sharpenRaces()
 		task.delay(120, Builder.sharpenRaces)
 	end)
-	-- A copy of every car and building for the client's shop pictures and placement ghost. It's
-	-- handed on as it goes (buildings first, the level-up's and
-	-- shop's pictures), so a new player's first level-ups have pictures.
+	-- Models for the client's shop pictures and placement ghost. Each device builds the game's own
+	-- cars and buildings into these folders itself (client/ModelShelf: sharing them all added to every
+	-- join); the server adds only what it alone can make.
 	local library = Instance.new("Folder")
 	library.Name = "ModelLibrary"
 	for _, kind in { "Cars", "Buildings", "Stripes" } do
@@ -666,7 +666,6 @@ task.spawn(function()
 		f.Parent = library
 	end
 	library.Parent = ReplicatedStorage
-	local data = require(Game.data) :: any
 	-- A slice of the server's time each frame, no more: built in one go it held the server for
 	-- seconds just as a new server's first players claim a plot (their claim took 4 to 8 s to
 	-- answer, Studio check 2026-12-26).
@@ -675,36 +674,6 @@ task.spawn(function()
 		if os.clock() - slice > 0.008 then
 			task.wait()
 			slice = os.clock()
-		end
-	end
-	for _, def in data.BUILDINGS do
-		breathe()
-		local name = Builder.buildingName(def.id, 1)
-		local m = if name then Builder.build(name) else nil
-		if m then
-			m.Name = def.id
-			m.Parent = library.Buildings
-		end
-	end
-	for _, car in data.CARS do
-		breathe()
-		local m = Builder.build(car.id, Color3.fromHex(car.colors[1]))
-		if m then
-			m.Name = car.id
-			m.Parent = library.Cars
-		end
-		local stripes = Builder.build(`stripe:{car.id}`)
-		if stripes then
-			stripes.Name = car.id
-			stripes.Parent = library.Stripes
-		end
-	end
-	-- The landmarks merged level 10 houses become, for the Upgrade sheet's picture.
-	for _, name in { "landmark:vanguard", "landmark:globe" } do
-		local m = Builder.build(name)
-		if m then
-			m.Name = name
-			m.Parent = library.Buildings
 		end
 	end
 	-- The suburbs' homes in their upgraded designs (shared/MetroEdge.DESIGNS): only the server has
@@ -724,7 +693,6 @@ task.spawn(function()
 			end
 		end
 	end
-	library:SetAttribute("Ready", true)
 end)
 
 local townsFolder = Instance.new("Folder")
@@ -3378,6 +3346,25 @@ do
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
 	require(script.Phantom).start(remotes, sideQuests)
+	-- What a race's prizes are paid with (server/IslandRaces, server/SkiRuns).
+	local function racePay(userId: number, coins: number): boolean
+		if not towns:isOpen(userId) then
+			return false
+		end
+		local ok = pcall(towns._with, towns, userId, function(s: any)
+			require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
+		end)
+		local p = Players:GetPlayerByUserId(userId)
+		if ok and p then
+			saveId(userId)
+			push(p, true)
+		end
+		return ok
+	end
+	local function raceTitle(userId: number, title: string): boolean
+		local ev = (QuestHooks :: any).events
+		return ev ~= nil and ev:giveTitle(userId, title)
+	end
 	-- Mango Key's three races (server/IslandRaces, shared/IslandRaces): medals and best times kept
 	-- with the side quests; Kegan's prizes (10,000 coins for each race's first Gold; Gold on all
 	-- three: the Dune Runner, 50,000 coins and the Island Racer title).
@@ -3395,24 +3382,8 @@ do
 				local ride = G.rentals and G.rentals.ride and G.rentals.ride("buggy")
 				return ride ~= nil and G.rentals.give(player, ride, cf, G.rentalOpts)
 			end,
-			pay = function(userId: number, coins: number): boolean
-				if not towns:isOpen(userId) then
-					return false
-				end
-				local ok = pcall(towns._with, towns, userId, function(s: any)
-					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
-				end)
-				local p = Players:GetPlayerByUserId(userId)
-				if ok and p then
-					saveId(userId)
-					push(p, true)
-				end
-				return ok
-			end,
-			giveTitle = function(userId: number, title: string): boolean
-				local ev = (QuestHooks :: any).events
-				return ev ~= nil and ev:giveTitle(userId, title)
-			end,
+			pay = racePay,
+			giveTitle = raceTitle,
 			giveCar = function(userId: number, id: string, name: string): boolean
 				local def = (require(Game.data) :: any).carDef(id)
 				if not towns:isOpen(userId) or not def then
@@ -3458,6 +3429,27 @@ do
 			end
 		else
 			warn(`Desert rally: {rally}`)
+		end
+	end
+	-- Snowcrest Peaks' skis and three timed runs (server/SkiRuns, shared/SkiRaces): medals and best
+	-- times kept the same way; Kegan's prizes (5,000 coins for each run's first Gold; Gold on all
+	-- three: 25,000 coins and the Powder Pro title).
+	do
+		local okS, ski = pcall((require(script.SkiRuns) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = racePay,
+			giveTitle = raceTitle,
+			busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end,
+		})
+		if okS and ski then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or ski:racing(player.UserId)
+			end
+		else
+			warn(`Ski runs: {ski}`)
 		end
 	end
 	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the

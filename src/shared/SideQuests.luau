@@ -53,6 +53,12 @@ local Cove = (
 		else (require :: any)("./Cove")
 ) :: any
 
+local Baked = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Baked"))
+		else (require :: any)("./Baked")
+) :: any
+
 local FarmProps = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FarmProps"))
@@ -1551,14 +1557,15 @@ local function build(): { Quest }
 		local _ = deep
 		local _pl = PL
 	end
-	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
-	for _, q in Story.quests() do
-		table.insert(quests, q)
-	end
 	return quests
 end
 
-SideQuests.LIST = build()
+-- (Worked out when the game is published: shared/Baked.)
+SideQuests.LIST = Baked.get("quests", build) :: { Quest }
+-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
+for _, q in Story.quests() do
+	table.insert(SideQuests.LIST, q)
+end
 
 -- How the quest givers (and the people in their quests) look: client/QuestFolk dresses a
 -- townsperson (client/TownLife) in it; shared/QuestProps says where each stands.

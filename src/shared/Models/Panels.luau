@@ -121,8 +121,7 @@ function Panels.apply(model: Model, carId: string, panels: any, finish: string?,
 				for _, part in built[z]:GetChildren() do
 					if part:IsA("BasePart") then
 						part.CFrame = pivot * part.CFrame
-						part.Color = colour or like.Color
-						Paint.copyFinish(part, like)
+						Paint.copyFinish(part, like, colour)
 						if colour then
 							-- Its own colour: mods in the body colour don't take it.
 							part:SetAttribute("Paint", nil)
