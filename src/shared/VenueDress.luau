@@ -91,6 +91,7 @@ end
 VenueDress.DRESS = 150
 local EDGE = ROAD + 1.0 -- the street's edge past the shoulder (RaceVenues EDGE), web units
 VenueDress.EDGE = EDGE * S
+VenueDress.RAIL_X = 88 -- Dusty Mesa's railway line, between the roadside stop and the mesas
 VenueDress.SHORE = -(EDGE + 5.5) * S -- Sunset Boardwalk's waterline (RaceVenues SHORE)
 VenueDress.WET_TOP = 0.545 -- the wet sand's top there, studs (the sea's is 0.625)
 

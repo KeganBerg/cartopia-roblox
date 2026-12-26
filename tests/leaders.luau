@@ -100,4 +100,53 @@ return function(test)
 		week = "2026-W43"
 		expectEq(Leaders.crews(c:browse(), "race_wins", "week", week)[1].value, 0, "last week's gains don't count")
 	end)
+
+	-- A pretend DataStore that counts its reads.
+	local function counting(infos)
+		local reads = { n = 0 }
+		return reads, {
+			ordered = function()
+				return {
+					GetSortedAsync = function()
+						return { GetCurrentPage = function()
+							return { { key = "1", value = 30 }, { key = "2", value = 20 }, { key = "3", value = 10 } }
+						end }
+					end,
+				}
+			end,
+			plain = function()
+				return {
+					GetAsync = function(_, key)
+						reads.n += 1
+						if infos[key] == "down" then
+							error("store down")
+						end
+						return infos[key]
+					end,
+				}
+			end,
+		}
+	end
+
+	test("leaders: each player's details are read once for every board", function()
+		local now = 0
+		local infos = { ["1"] = { name = "Ann", town = "Annville", level = 5 }, ["2"] = { name = "Bo", town = "Bo Town", level = 7 }, ["3"] = "down" }
+		local reads, backend = counting(infos)
+		local l = Leaders.new(backend, function()
+			return now
+		end, function()
+			return "2026-W42"
+		end)
+		local rows = l:board("power", "all")
+		expectEq(#rows, 3, "rows")
+		expectEq(rows[1].name, "Ann", "order kept")
+		expectEq(rows[3].name, "Driver", "a failed read still has a row")
+		expectEq(reads.n, 3, "reads for the first board")
+		infos["3"] = { name = "Cy", town = "Cyton", level = 1 }
+		expectEq(l:board("trophies", "all")[3].name, "Cy", "a failed read is tried again")
+		expectEq(reads.n, 4, "only the missing one is read")
+		now = 301
+		l:board("level", "all")
+		expectEq(reads.n, 7, "read again once they're old")
+	end)
 end

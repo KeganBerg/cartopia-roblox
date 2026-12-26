@@ -35,6 +35,7 @@ local ROW_H = 80
 local GAP = 8
 local SUB = Color3.fromHex("#37506a")
 local HELPS_PER_TOWN = 5
+local FRIEND_PAGES = 4
 
 -- The web's Avatar: a coloured circle with the name's first letter (hue from the name), under
 -- the player's Roblox headshot.
@@ -106,8 +107,9 @@ local function badge(userId: number): string?
 	return lv and lv.icon
 end
 
--- Roblox friends with where they are: { id, name, online, here, cartopia }.
-local function robloxFriends(): { any }
+-- Roblox friends with where they are: { id, name, online, here, cartopia }. here: the players in this
+-- server (the server's "players" list).
+local function robloxFriends(here: { any }): { any }
 	local me = Players.LocalPlayer
 	local out: { any } = {}
 	local seen: { [number]: any } = {}
@@ -118,7 +120,7 @@ local function robloxFriends(): { any }
 				id = f.VisitorId,
 				name = f.DisplayName or f.UserName,
 				online = true,
-				here = f.GameId == game.JobId and Players:GetPlayerByUserId(f.VisitorId) ~= nil,
+				here = Players:GetPlayerByUserId(f.VisitorId) ~= nil,
 				cartopia = f.PlaceId == game.PlaceId and f.GameId ~= nil,
 			}
 			seen[f.VisitorId] = entry
@@ -127,10 +129,32 @@ local function robloxFriends(): { any }
 	end
 	local pagesOk, pages = pcall(Players.GetFriendsAsync, Players, me.UserId)
 	if pagesOk and pages then
-		for _, f in (pages :: FriendPages):GetCurrentPage() do
-			if not seen[f.Id] then
-				table.insert(out, { id = f.Id, name = f.DisplayName or f.Username, online = false, here = false, cartopia = false })
+		-- (Fifty to a page: a few pages, so a long friends list isn't cut off at the first.)
+		for _ = 1, FRIEND_PAGES do
+			for _, f in (pages :: FriendPages):GetCurrentPage() do
+				-- (Banned or deleted accounts come back named "Account Deleted": nobody to visit.)
+				local deleted = f.Username == "Account Deleted" or f.DisplayName == "Account Deleted" or (f :: any).IsBanned == true
+				if not seen[f.Id] and not deleted then
+					local entry = { id = f.Id, name = f.DisplayName or f.Username, online = false, here = false, cartopia = false }
+					seen[f.Id] = entry
+					table.insert(out, entry)
+				end
 			end
+			if (pages :: FriendPages).IsFinished or not pcall((pages :: any).AdvanceToNextPageAsync, pages) then
+				break
+			end
+		end
+	end
+	-- Friends the server says are here, whatever Roblox's lists said (they lag, or fail).
+	for _, p in here do
+		if p.friend then
+			local entry = seen[p.id]
+			if not entry then
+				entry = { id = p.id, name = p.name }
+				seen[p.id] = entry
+				table.insert(out, entry)
+			end
+			entry.online, entry.here = true, true
 		end
 	end
 	-- In this server, then in Cartopia, then online, then everyone else.
@@ -221,8 +245,8 @@ function Friends.open(ctx: any, arg: any?): Instance
 				local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, me)
 				return ok and can == true
 			end)()
-			local friends = robloxFriends()
 			local okPlayers, here = Remote.social("players", nil, true)
+			local friends = robloxFriends(if okPlayers then here else {})
 			local okSent, sent = Remote.social("sent", nil, true)
 			local okInvites, stats = Remote.social("invites", nil, true)
 			sent = if okSent then sent else { gifts = {}, cards = {} }
@@ -264,10 +288,10 @@ function Friends.open(ctx: any, arg: any?): Instance
 				-- Invite rewards (server/Invites, the web's lib/invite.ts): both get the gems once a
 				-- new player who joins from the invite reaches the level.
 				local holder = Ui.new("Frame", { Name = "Invite", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list })
-				Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = holder }, `🔗 Invite  ·  💎 {INVITE_GEMS} each`, "green", function()
+				Ui.buy({ Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 54), Parent = holder }, `🔗 Invite  💎 {INVITE_GEMS} each`, "green", function()
 					pcall(SocialService.PromptGameInvite, SocialService, me)
 				end, 22)
-				local hint = if okInvites and stats.joined > 0 then `👥 {stats.joined} joined · ⭐ {stats.reached} reached level {INVITE_LEVEL} · 💎 {stats.gems} earned` else `You both get 💎{INVITE_GEMS} when a new player you invite reaches level {INVITE_LEVEL}`
+				local hint = if okInvites and stats.joined > 0 then `👥 {stats.joined} joined   ⭐ {stats.reached} reached level {INVITE_LEVEL}   💎 {stats.gems} earned` else `You both get 💎{INVITE_GEMS} when a new player you invite reaches level {INVITE_LEVEL}`
 				Ui.text({ Name = "InviteNote", LayoutOrder = nextOrder(), Text = hint, Body = true, Weight = "heavy", TextSize = 16, TextColor3 = SUB, TextWrapped = true, Size = UDim2.new(1, 0, 0, 24), Parent = list })
 			end
 
@@ -281,7 +305,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 					online += 1
 				end
 			end
-			heading(list, nextOrder(), "Friends", if #friends > 0 then `{online} online · {#friends}` else nil)
+			heading(list, nextOrder(), "Friends", if #friends > 0 then `{online} of {#friends} online` else nil)
 			if #friends == 0 then
 				note(list, nextOrder(), "No Roblox friends yet. Add the drivers below, or invite yours.")
 			end
@@ -302,7 +326,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 				local buttons: { Button } = {}
 				local line: string
 				if p then
-					line = `{p.townName} · Lvl {p.level} · 🏆 {p.trophies} · in this server`
+					line = `🟢 In this server   ⭐ {p.level}   🏆 {p.trophies}`
 					local helpedAll = p.helped >= HELPS_PER_TOWN
 					table.insert(buttons, { text = if helpedAll then "🏠 Visit" else "🤝 Visit", kind = "garage", width = 92, onClick = function()
 						visit(f.id)
@@ -318,7 +342,9 @@ function Friends.open(ctx: any, arg: any?): Instance
 					table.insert(buttons, awayVisit(f.id))
 				end
 				mailButtons(buttons, f.id, f.name)
-				row(list, nextOrder(), { name = f.name, userId = f.id, on = f.online, line = line, badge = badge(f.id), dim = not f.online, buttons = buttons })
+				row(list, nextOrder(), { name = f.name, userId = f.id, on = f.online, line = line, badge = badge(f.id), dim = not f.online, buttons = buttons, onTap = function()
+					card(f.id, f.name, if p then p.townName else nil)
+				end })
 			end
 
 			-- The other drivers in this server (web: "Drivers to visit").
@@ -347,7 +373,7 @@ function Friends.open(ctx: any, arg: any?): Instance
 					name = p.name,
 					userId = p.id,
 					on = true,
-					line = `{p.townName} · Lvl {p.level} · 🏆 {p.trophies}`,
+					line = `{p.townName}   ⭐ {p.level}   🏆 {p.trophies}`,
 					badge = badge(p.id),
 					onTap = function()
 						card(p.id, p.name, p.townName)
