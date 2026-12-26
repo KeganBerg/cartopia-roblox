@@ -1171,7 +1171,7 @@ local function needSources(ctx: any, need: any): (string, { Source })
 			{ icon = "⛽", title = `Fill up with gems · 💎 {refill}`, detail = if s.fuel >= cap then "Your tank is full." else `Fill your tank to {cap} right now. You have {Ui.commas(s.bucks)} gems.`, action = { label = `Fill up · 💎 {refill}`, disabled = s.fuel >= cap, run = function()
 				Remote.act("refillFuel")
 			end } },
-			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {nextIn}s.` },
+			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {Ui.clock(nextIn)}.` },
 			{ icon = "⛽", title = "Build a Gas Station", detail = `Each one adds +10 to your max fuel, and upgrading your best one refills fuel faster. You have {owned("gas")}.`, action = build("gas") },
 		}
 		if owned("house") > 0 then

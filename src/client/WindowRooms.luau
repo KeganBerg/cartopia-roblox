@@ -128,10 +128,13 @@ local function find(pane: BasePart): Found | false
 	local local_ = if s.X <= s.Y and s.X <= s.Z then Vector3.xAxis elseif s.Y <= s.Z then Vector3.yAxis else Vector3.zAxis
 	local normal = pane.CFrame:VectorToWorldSpace(local_)
 	local parts = {}
-	for _, d in model:GetDescendants() do
+	-- (A farm or a street of shops is one big model: only what's within reach of the pane counts.)
+	local all = model:GetDescendants()
+	local big = #all > 400
+	for _, d in all do
 		-- Invisible parts (a town building's tap box covering the whole lot) aren't drawn, so they
 		-- are passed over, never moved: tapping still selects the building.
-		if d:IsA("BasePart") and d ~= pane and not isPane(d) and d.Transparency < 0.99 then
+		if d:IsA("BasePart") and d ~= pane and not isPane(d) and d.Transparency < 0.99 and (not big or inside(d, pane.Position, 8)) then
 			table.insert(parts, d)
 		end
 	end
@@ -264,9 +267,10 @@ local function find(pane: BasePart): Found | false
 					end
 				end
 				-- What the building is (its model id), for what's in the rooms.
+				local own = pane:GetAttribute("RoomKind")
 				local id: string? = nil
 				local m: Instance? = pane.Parent
-				while m and m ~= workspace and not id do
+				while not own and m and m ~= workspace and not id do
 					local def = m:GetAttribute("Def")
 					if type(def) == "string" then
 						id = def
@@ -284,7 +288,7 @@ local function find(pane: BasePart): Found | false
 				if u1 - u0 < 0.5 or v1 - v0 < 0.5 then
 					return false
 				end
-				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = Shape.kindOf(id) }
+				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = if type(own) == "string" then own else Shape.kindOf(id) }
 			end
 			return false
 		end
@@ -357,6 +361,13 @@ local function lightOne(l: any)
 	l.lit = on
 	if on then
 		l.part.Color = l.glow
+		if l.neon then
+			-- The Neon town theme (shared/NeonTown): the whole back wall glows softly in the window's own
+			-- colour, dim enough not to wash out.
+			l.part.Color = l.pane.Color:Lerp(Color3.new(), 0.35)
+			l.part.Material = Enum.Material.Neon
+			return
+		end
 		-- (Only small things glow: a lamp, a screen. A lit wall just turns warm, or a room
 		-- of Neon washes out to a white blob.)
 		local sz = l.part.Size
@@ -409,6 +420,9 @@ local function build(body: BasePart, panes: { BasePart })
 		end
 	end
 	local kind = if spans[1] then spans[1].f.kind else "home"
+	-- (In the Neon town theme, shared/NeonTown, the rooms go dark like the walls outside.)
+	local owner = body:FindFirstAncestorOfClass("Model")
+	local dark = if owner and owner:GetAttribute("Neon") then Color3.fromHex("#2c2548") else nil
 	local pieces = Shape.carve(body.Size, list, kind, Detail.low())
 	if #pieces == 0 then
 		return
@@ -440,6 +454,9 @@ local function build(body: BasePart, panes: { BasePart })
 			local part = piece(model, cf, size)
 			part.Name = p.n
 			part.Color = Color3.fromHex(p.c or "#a89a88")
+			if dark then
+				part.Color = part.Color:Lerp(dark, 0.6)
+			end
 			part.Material = MATERIALS[p.m or ""] or Enum.Material.SmoothPlastic
 			if p.s == "Ball" then
 				part.Shape = Enum.PartType.Ball
@@ -450,7 +467,7 @@ local function build(body: BasePart, panes: { BasePart })
 				part.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
 			end
 			if p.lit and p.pane then
-				local l = { part = part, pane = spans[p.pane].pane, day = part.Color, mat = part.Material, glow = Color3.fromHex(p.lit), lit = false }
+				local l = { part = part, pane = spans[p.pane].pane, day = part.Color, mat = part.Material, glow = Color3.fromHex(p.lit), lit = false, neon = dark ~= nil and p.n == "RoomBack" }
 				table.insert(b.lights, l)
 				lightOne(l)
 			end

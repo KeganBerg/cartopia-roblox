@@ -342,7 +342,8 @@ local function flagship(model: Model, def: any, level: number, W: number, D: num
 		for _, sx in { -1, 1 } do
 			part(model, Vector3.new(0.5, 8.5, 0.5), CFrame.new(sx * 4, 1 + 4.25, front + 4.6), LAMP, Enum.Material.Metal)
 		end
-		sign(model, Vector3.new(math.min(bw * 0.5, 22), 2.6, 0.4), CFrame.new(0, 1 + 8.8 + 1.8, front + 0.25), name, accent, Color3.new(1, 1, 1))
+		-- (On the first balcony's rail, or on the wall if there's none: behind the rail it couldn't be read.)
+		sign(model, Vector3.new(math.min(bw * 0.5, 22), 2.6, 0.4), CFrame.new(0, 1 + 8.8 + 1.8, front + (if upper > 0 then 3.25 else 0.25)), name, accent, Color3.new(1, 1, 1))
 		for s = 0, upper - 1 do
 			local y = 1 + ground + s * STOREY
 			windowRow(model, CFrame.new(0, y, front) * CFrame.Angles(0, math.pi, 0), bw - 2, 1, 0, STOREY, 6.5)

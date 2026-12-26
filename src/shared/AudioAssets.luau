@@ -954,7 +954,7 @@ return {
 			},
 		},
 		storm = {
-			id = 0,
+			id = 113392062993307,
 			regions = {
 				["tornado-loop"] = {
 					start = 0.8,

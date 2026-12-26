@@ -27,7 +27,7 @@ end
 -- by in its far lane (LoadingScreen's TRAFFIC). Only those the build hasn't baked the
 -- image's own id in for (SplashImages.raw).
 local function splash(id: number?)
-	if id and (Images.raw or {})[id] then
+	if id and (not Images.raw or Images.raw[id]) then
 		resolve(id)
 	end
 end

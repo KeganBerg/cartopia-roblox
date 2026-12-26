@@ -96,8 +96,8 @@
   },
   "island": {
     "floating": 0,
-    "zfight": 41,
-    "hidden": 32
+    "zfight": 40,
+    "hidden": 34
   },
   "desert": {
     "floating": 0,
@@ -118,5 +118,10 @@
     "floating": 36,
     "zfight": 52,
     "hidden": 175
+  },
+  "snow": {
+    "floating": 0,
+    "zfight": 0,
+    "hidden": 0
   }
 }

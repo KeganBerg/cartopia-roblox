@@ -31,9 +31,7 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
--- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges along both
--- sides; rebuilt since, not looked at yet).
-Reflections.ON = { lamps = true, heads = true, streaks = false }
+Reflections.ON = { lamps = true, heads = true, streaks = true }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
@@ -67,6 +65,10 @@ local function isLamp(d: Instance): boolean
 		return false
 	end
 	local n = string.lower(d.Name)
+	-- (Not the ceiling lights of the rooms seen through windows: client/WindowRooms and Facades.)
+	if string.find(n, "roomlamp", 1, true) or d:FindFirstAncestor("WindowRooms") then
+		return false
+	end
 	for _, k in NAMES do
 		if string.find(n, k, 1, true) then
 			-- (Not on anyone's avatar or car: their lamps ride along with them.)
@@ -131,7 +133,52 @@ local function remove(p: BasePart)
 	end
 end
 
--- The lamps within `reach` of `at`, nearest first and at most `most`. A lamp built of several
+-- Whether a lamp hangs inside a building: a roof over it and walls nearly all round. These lights
+-- cast no shadows, so one hung in a living room shone out through the walls and turned the whole
+-- farmhouse white (Studio 2026-12-26). A roof alone is not indoors (a petrol station, a bridge),
+-- nor is a road tunnel, open at both ends. Indoors is kept; outdoors is asked again every few
+-- seconds, as walls can stream in after their lamp.
+Reflections.INDOOR = { up = 40, reach = 40, rays = 16, walls = 11, again = 3 }
+local indoors: { [BasePart]: boolean } = {}
+local askedAt: { [BasePart]: number } = {}
+local indoorParams = RaycastParams.new()
+indoorParams.FilterType = Enum.RaycastFilterType.Exclude
+indoorParams.IgnoreWater = true
+function Reflections.indoor(p: BasePart): boolean
+	if indoors[p] then
+		return true
+	end
+	local I = Reflections.INDOOR
+	local t = os.clock()
+	if askedAt[p] and t - askedAt[p] < I.again then
+		return false
+	end
+	askedAt[p] = t
+	local skip: { Instance } = { p }
+	local ch = Players.LocalPlayer.Character
+	if ch then
+		table.insert(skip, ch)
+	end
+	indoorParams.FilterDescendantsInstances = skip
+	local at = p.Position
+	if not workspace:Raycast(at, Vector3.new(0, I.up, 0), indoorParams) then
+		return false
+	end
+	local walls = 0
+	for k = 0, I.rays - 1 do
+		local a = k * 2 * math.pi / I.rays
+		if workspace:Raycast(at, Vector3.new(math.cos(a), 0, math.sin(a)) * I.reach, indoorParams) then
+			walls += 1
+		end
+	end
+	if walls >= I.walls then
+		indoors[p] = true
+		return true
+	end
+	return false
+end
+
+-- The lamps within `reach` of `at`, nearest first and at most `most`, none of them indoors. A lamp built of several
 -- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
 -- the same one (the first added), so its light doesn't hop between pieces as you pass.
 local PATCH = 12
@@ -148,7 +195,7 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
 					-- is left out: its ground height is stale and it carries its own light.)
 					local pos = p.Position
-					if p.Parent and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
+					if p.Parent and not indoors[p] and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
 						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
 						local had = patches[k]
 						if had == nil then
@@ -163,10 +210,17 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 		end
 	end
 	nearest(out, at)
-	for i = #out, most + 1, -1 do
-		out[i] = nil
+	-- (Asked nearest first and only until there are enough, so a city's worth of lamps costs little.)
+	local kept = {}
+	for _, p in out do
+		if #kept >= most then
+			break
+		end
+		if not Reflections.indoor(p) then
+			table.insert(kept, p)
+		end
 	end
-	return out
+	return kept
 end
 
 -- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
@@ -224,58 +278,51 @@ local function glint(i: number): Glint
 	return g
 end
 
--- A streak is a soft band of the lamp's colour, fading out to both sides and both ends. A
--- SurfaceGui on a part's Top face runs its canvas X along the part's Z (the streak's length), and
--- a UIGradient on the CanvasGroup itself drew nothing in Studio, so the two fades are built from
--- plain Frames: thin rows side by side, each fading along the length, fainter towards the sides.
-type Streak = { part: Part, group: CanvasGroup, rows: { Frame } }
+-- A streak is a Beam lying on the road, stretched over one soft glow picture, so both sides and both
+-- ends fade out by themselves. It faces the camera: its length points at the eye, so turning to face
+-- it leaves its width level, flat on the road.
+-- (Tried and dropped after Studio checks, 2026-12-26: a SurfaceGui with a CanvasGroup. Studio drew
+-- neither the group's gradient nor its GroupTransparency, so streaks had hard sides or stripes and
+-- stayed on dry roads.)
+type Streak = { part: Part, a0: Attachment, a1: Attachment, beam: Beam, alpha: number }
 local streaks: { Streak } = {}
-local ROWS = 24
-local function rowFade(k: number): NumberSequence
-	local d = ((k - 0.5) / ROWS - 0.5) * 2 -- -1..1 across
-	local side = math.exp(-d * d * 4.5) * (1 - d * d)
-	local keys = {}
-	for i = 0, 18 do
-		-- The same towards both ends, so it doesn't matter which way round the canvas lies.
-		local x = i / 18
-		table.insert(keys, NumberSequenceKeypoint.new(x, 1 - side * 0.9 * math.sin(math.pi * x) ^ 2))
-	end
-	return NumberSequence.new(keys)
-end
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
 		local part = bare("WetStreak")
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Top
-		gui.LightInfluence = 0
-		gui.Brightness = Reflections.STREAK.brightness
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(384, ROWS * 4)
-		local group = Instance.new("CanvasGroup")
-		group.BackgroundTransparency = 1
-		group.Size = UDim2.fromScale(1, 1)
-		group.GroupTransparency = 1
-		local rows = {}
-		for k = 1, ROWS do
-			local row = Instance.new("Frame")
-			row.BorderSizePixel = 0
-			row.BackgroundColor3 = Color3.new(1, 1, 1)
-			row.Position = UDim2.fromOffset(0, (k - 1) * 4)
-			row.Size = UDim2.new(1, 0, 0, 4)
-			local along = Instance.new("UIGradient")
-			along.Transparency = rowFade(k)
-			along.Parent = row
-			row.Parent = group
-			rows[k] = row
-		end
-		group.Parent = gui
-		gui.Parent = part
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent = part
+		a1.Parent = part
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.FaceCamera = true
+		beam.Segments = 1
+		-- (Studio: forcefield_glow_main is all but invisible on a Beam, as client/MotionBlur found.)
+		beam.Texture = "rbxasset://textures/particles/explosion01_implosion_main.dds"
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1
+		beam.TextureSpeed = 0
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = Reflections.STREAK.brightness
+		beam.Transparency = NumberSequence.new(1)
+		beam.Enabled = false
+		beam.Parent = part
 		part.Parent = holder()
-		s = { part = part, group = group, rows = rows }
+		s = { part = part, a0 = a0, a1 = a1, beam = beam, alpha = 0 }
 		streaks[i] = s
 	end
 	return s
+end
+local function showStreak(s: Streak, alpha: number)
+	-- (In steps of a hundredth, so nothing is written on frames that change nothing you could see.)
+	alpha = math.round(math.clamp(alpha, 0, 1) * 100) / 100
+	if alpha ~= s.alpha then
+		s.alpha = alpha
+		s.beam.Transparency = NumberSequence.new(1 - alpha)
+		s.beam.Enabled = alpha > 0
+	end
 end
 
 type Heads = { part: Part, lights: { SpotLight } }
@@ -437,28 +484,33 @@ local function step(dt: number)
 			local g = Reflections.ground(p) :: number
 			local height = p.Position.Y - g
 			local s = streak(i)
-			local foot = Vector3.new(p.Position.X, g + 0.06, p.Position.Z)
+			local foot = Vector3.new(p.Position.X, g + 0.15, p.Position.Z)
 			local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
 			local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
 			local S = Reflections.STREAK
 			-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
 			local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.6, 3.5, 8)
-			s.part.Size = Vector3.new(wide, 0.05, len)
+			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.5, 3.6, 7.2)
+			s.beam.Width0 = wide
+			s.beam.Width1 = wide
+			s.beam.Color = ColorSequence.new(p.Color)
 			-- From just past the point under the lamp out towards the eye.
-			s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-			if s.rows[1].BackgroundColor3 ~= p.Color then
-				for _, row in s.rows do
-					row.BackgroundColor3 = p.Color
-				end
-			end
+			s.part.CFrame = CFrame.new(foot)
+			-- The picture is a round spot, brightest in the middle, so the beam reaches past both ends
+			-- of the streak you see (but never under the camera).
+			local run = math.min(len - wide * 0.3, flat.Magnitude * 0.7)
+			s.a0.Position = -dir * run * 0.35
+			s.a1.Position = dir * run * 1.35
 			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
 			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
-			s.group.GroupTransparency = 1 - strength * close * share(over, i, b.streaks, focus, Reflections.REACH)
+			-- (Gone right under the lamp, where its direction swings round as you pass.)
+			local under = math.clamp((flat.Magnitude - 4) / 14, 0, 1)
+			close *= under * under * (3 - 2 * under)
+			showStreak(s, strength * close * share(over, i, b.streaks, focus, Reflections.REACH))
 		end
 	end
 	for i = ns + 1, shownStreaks do
-		streaks[i].group.GroupTransparency = 1
+		showStreak(streaks[i], 0)
 	end
 	shownStreaks = ns
 end
@@ -491,6 +543,8 @@ function Reflections.start()
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
 			missedAt[d :: any] = nil
+			indoors[d :: any] = nil
+			askedAt[d :: any] = nil
 		end
 	end)
 	RunService.Heartbeat:Connect(step)

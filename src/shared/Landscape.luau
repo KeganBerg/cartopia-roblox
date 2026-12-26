@@ -766,6 +766,144 @@ for name, ctrl in Landscape.DESERT_WAYS do
 	end
 	Landscape.DESERT_ROADS[name] = pts
 end
+-- Whitepine Pass (2026-12-26, Kegan: a snowy mountain resort): a road out of the Farm Loop's +x/-z
+-- corner, out along that diagonal through a gorge it cuts in the rim (as the Sundown Gap does by the
+-- other corner, a lazy S through the cliffs), past the world's corner into Snowcrest Peaks
+-- (shared/Snowcrest), then climbing in hairpins to Alpenglow Village. Its frame is shared/Snowcrest's:
+-- v out along the diagonal, u across it (toward +x/+z):
+--   v = (x - z) / sqrt 2,  u = (x + z) / sqrt 2.
+Landscape.WHITEPINE = 4 -- Landscape.road's kind for Whitepine Pass
+Landscape.SNOWCREST = 5 -- ... and for Snowcrest Peaks' own roads (the village road down to the lake)
+Landscape.WHITEPINE_GORGE = 42 -- the gorge's floor reaches this far each side of the road's middle
+Landscape.SNOW_Y = 70 -- Alpenglow Village's level (shared/Snowcrest.VILLAGE.y): the road's top there
+-- Where it ends: the village's crossroads (by the welcome arch), in the resort's frame.
+Landscape.WHITEPINE_END = { u = -200, v = 9890 }
+local function snowWorld(u: number, v: number): (number, number)
+	return (v + u) * R2, (u - v) * R2
+end
+Landscape.snowWorld = snowWorld
+-- A Catmull-Rom curve through ctrl ({ u, v } in the resort's frame; the first and last only steer
+-- it), a point every STEP studs, as world { x, z, 0 }.
+local function snowCurve(ctrl: { { number } }): { { number } }
+	local pts: { { number } } = {}
+	for i = 2, #ctrl - 2 do
+		local p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+		local seg = math.sqrt((p2[1] - p1[1]) ^ 2 + (p2[2] - p1[2]) ^ 2)
+		local n = math.max(1, math.ceil(seg / STEP))
+		for k = 0, (if i == #ctrl - 2 then n else n - 1) do
+			local t = k / n
+			local t2, t3 = t * t, t * t * t
+			local function cr(a: number, b: number, c: number, d: number): number
+				return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+			end
+			local x, z = snowWorld(cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2]))
+			table.insert(pts, { x, z, 0 })
+		end
+	end
+	return pts
+end
+-- Its tops along pts by distance: level at each station { along, top }, eased between.
+local function stationTops(pts: { { number } }, stations: { { number } })
+	local along = 0
+	for i, p in pts do
+		if i > 1 then
+			along += math.sqrt((p[1] - pts[i - 1][1]) ^ 2 + (p[2] - pts[i - 1][2]) ^ 2)
+		end
+		for k = 1, #stations - 1 do
+			local a, b = stations[k], stations[k + 1]
+			if along <= b[1] or k == #stations - 1 then
+				local f = math.clamp((along - a[1]) / (b[1] - a[1]), 0, 1)
+				p[3] = lerp(a[2], b[2], (1 - math.cos(math.pi * f)) / 2)
+				break
+			end
+		end
+	end
+	return along
+end
+do
+	local farmLoop = ROADS[Landscape.FARM_ROAD]
+	local fend, fendD = farmLoop[1], math.huge
+	for _, q in farmLoop do
+		local d = math.abs(q[1] + q[2]) + math.abs(q[1] - 5271)
+		if q[1] > 0 and q[2] < 0 and d < fendD then
+			fend, fendD = q, d
+		end
+	end
+	-- Through the rim: out along the diagonal (v), swinging across it (u) in one S.
+	local v0 = (fend[1] - fend[2]) * R2
+	local CORNER_V = Landscape.REACH / R2
+	local S0 = 5560 / R2
+	local pts: { { number } } = {}
+	local n = math.ceil((CORNER_V - v0) / STEP)
+	for k = 0, n - 1 do
+		local v = lerp(v0, CORNER_V, k / n)
+		local u = 0
+		if v > S0 then
+			local t = (v - S0) / (CORNER_V - S0)
+			u = -58 * math.sin(2 * math.pi * t) * math.sin(math.pi * t)
+		end
+		local x, z = snowWorld(u, v)
+		table.insert(pts, { x, z, 0 })
+	end
+	pts[1] = { fend[1], fend[2], fend[3] }
+	-- Past the world's corner: on through the neck between the peaks, then up the hairpins out of
+	-- the lower valley to the village's crossroads.
+	local E = Landscape.WHITEPINE_END
+	local onward = snowCurve({
+		{ 0, CORNER_V - 110 },
+		{ 0, CORNER_V },
+		{ 0, 9060 },
+		{ 0, 9200 },
+		{ -40, 9320 },
+		{ -190, 9380 },
+		{ -350, 9410 },
+		{ -430, 9470 },
+		{ -360, 9540 },
+		{ -150, 9570 },
+		{ 10, 9620 },
+		{ 25, 9705 },
+		{ -80, 9775 },
+		{ -185, 9830 },
+		{ E.u, E.v },
+		{ E.u, E.v + 100 },
+	})
+	local gorgeLen = 0
+	for i = 2, #pts do
+		gorgeLen += math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
+	end
+	for _, p in onward do
+		table.insert(pts, p)
+	end
+	gorgeLen += math.sqrt((onward[1][1] - pts[#pts - #onward][1]) ^ 2 + (onward[1][2] - pts[#pts - #onward][2]) ^ 2)
+	-- Its top: level off the Farm Loop, a steady climb through the gorge, then on up the hairpins.
+	local total = 0
+	for i = 2, #pts do
+		total += math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
+	end
+	stationTops(pts, { { 0, fend[3] }, { 120, fend[3] }, { gorgeLen, 34 }, { total - 150, Landscape.SNOW_Y }, { total + 1, Landscape.SNOW_Y } })
+	Landscape.WHITEPINE_ROAD = pts
+end
+-- Snowcrest Peaks' own roads, in the resort's frame (first and last points only steer): the village
+-- road east past the plaza, the car park and Peak Fuel, down to Lake Glassmere's shore.
+Landscape.SNOW_WAYS = {
+	lake = { { -260, 9850 }, { -200, 9890 }, { -120, 9940 }, { 0, 9952 }, { 240, 9950 }, { 430, 9930 }, { 590, 9905 }, { 680, 9890 } },
+}
+Landscape.SNOW_LAKE_Y = 66 -- Lake Glassmere's ice (shared/Snowcrest.LAKE.y)
+Landscape.SNOW_ROADS = {} :: { [string]: { { number } } }
+for name, ctrl in Landscape.SNOW_WAYS :: { [string]: { { number } } } do
+	local pts = snowCurve(ctrl)
+	local len = 0
+	for i = 2, #pts do
+		len += math.sqrt((pts[i][1] - pts[i - 1][1]) ^ 2 + (pts[i][2] - pts[i - 1][2]) ^ 2)
+	end
+	-- (Level through the village, easing down to the ice at the shore.)
+	stationTops(pts, { { 0, Landscape.SNOW_Y }, { 560, Landscape.SNOW_Y }, { len, Landscape.SNOW_LAKE_Y + 0.4 }, { len + 1, Landscape.SNOW_LAKE_Y + 0.4 } })
+	Landscape.SNOW_ROADS[name] = pts
+end
+-- How far along the edges (x, z) is from the +x/-z corner.
+function Landscape.whitepineAlong(x: number, z: number): number
+	return math.max(Landscape.REACH - x, Landscape.REACH + z)
+end
 -- How far along the edges (x, z) is from the +x/+z corner (as cornerAlong, from the other corner).
 function Landscape.sundownAlong(x: number, z: number): number
 	return math.max(Landscape.REACH - x, Landscape.REACH - z)
@@ -812,6 +950,10 @@ bucket(Landscape.OLD_ROAD, Landscape.OLD)
 bucket(Landscape.SUNDOWN_ROAD, Landscape.SUNDOWN)
 for _, road in Landscape.DESERT_ROADS do
 	bucket(road, Landscape.DESERT)
+end
+bucket(Landscape.WHITEPINE_ROAD, Landscape.WHITEPINE)
+for _, road in Landscape.SNOW_ROADS do
+	bucket(road, Landscape.SNOWCREST)
 end
 
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
@@ -967,12 +1109,21 @@ local function rimShape(x: number, z: number): (number, number, number)
 	local s = cornerAlong(x, z)
 	-- (Nor by the +x/+z corner, where the Sundown Badlands' high ground lies past it, shared/Desert.)
 	local desert = smooth(DESERT_FROM, DESERT_END, Landscape.sundownAlong(x, z))
-	return smooth(RIM_FROM, RIM_IN, s), lerp(0.11, 1, smooth(RIM_NARROW, RIM_WIDE, s)), smooth(LOBE_FROM, LOBE_END, s) * desert
+	-- (Nor by the +x/-z corner, where Snowcrest Peaks' mountains lie past it, shared/Snowcrest.)
+	local snow = smooth(DESERT_FROM, DESERT_END, Landscape.whitepineAlong(x, z))
+	return smooth(RIM_FROM, RIM_IN, s), lerp(0.11, 1, smooth(RIM_NARROW, RIM_WIDE, s)), smooth(LOBE_FROM, LOBE_END, s) * desert * snow
 end
 -- How red the rim's rock is at (x, z): 1 by the +x/+z corner (the desert's sandstone), 0 from
 -- DESERT_RED along the edges on.
 function Landscape.rimRed(x: number, z: number): number
 	return 1 - smooth(DESERT_RED - 1700, DESERT_RED, Landscape.sundownAlong(x, z) + 160 * (fbm(x / 260, z / 260, 420, 2) - 0.5))
+end
+
+-- How snowy the rim is at (x, z) whatever the season: 1 by the +x/-z corner (Snowcrest Peaks'
+-- mountains), 0 from SNOW_RIM along the edges on.
+local SNOW_RIM = 2600
+function Landscape.rimSnow(x: number, z: number): number
+	return 1 - smooth(SNOW_RIM - 1500, SNOW_RIM, Landscape.whitepineAlong(x, z) + 160 * (fbm(x / 260, z / 260, 424, 2) - 0.5))
 end
 
 -- How far in from the edge the cliff's foot is at (x, z) (0 where there's no rim).
@@ -1073,17 +1224,18 @@ function Landscape.rimWall(): { { number } }
 		end
 	end
 	table.insert(pts, pts[1])
-	-- (Open across the Sundown Gap's canyon floor: Landscape.sundownWalls run on along its sides.)
+	-- (Open across the Sundown Gap's canyon floor and Whitepine Pass's gorge: Landscape.sundownWalls
+	-- and whitepineWalls run on along their sides.)
 	local function open(x: number, z: number): boolean
 		local d, _, kind = Landscape.road(x, z)
-		return kind == Landscape.SUNDOWN and d < Landscape.SUNDOWN_CANYON
+		return (kind == Landscape.SUNDOWN and d < Landscape.SUNDOWN_CANYON) or (kind == Landscape.WHITEPINE and d < Landscape.WHITEPINE_GORGE)
 	end
 	for k = 1, #pts - 1 do
 		local a, b = pts[k], pts[k + 1]
 		if a[3] == 1 and b[3] == 1 then
 			local dx, dz = b[1] - a[1], b[2] - a[2]
 			local near, _, kind = Landscape.road(a[1], a[2])
-			if kind ~= Landscape.SUNDOWN or near > SEG * 3 then
+			if (kind ~= Landscape.SUNDOWN and kind ~= Landscape.WHITEPINE) or near > SEG * 3 then
 				table.insert(out, { a[1], a[2], b[1], b[2] })
 				continue
 			end
@@ -1128,6 +1280,37 @@ function Landscape.sundownWalls(toV: number): { { number } }
 				break
 			end
 			if (inRim or math.max(x, z) > Landscape.REACH - 300) then
+				if last then
+					table.insert(out, { last[1], last[2], x, z })
+				end
+				last = { x, z }
+			end
+		end
+	end
+	return out
+end
+
+-- The hidden walls along Whitepine Pass's gorge (as sundownWalls): each side of the road,
+-- Landscape.WHITEPINE_GORGE out from its middle, from the rim's rock to toV out along the +x/-z
+-- diagonal (shared/Snowcrest's frame), where the resort's own wall takes over.
+function Landscape.whitepineWalls(toV: number): { { number } }
+	local out: { { number } } = {}
+	local pts = Landscape.WHITEPINE_ROAD
+	local W = Landscape.WHITEPINE_GORGE
+	for _, side in { -1, 1 } do
+		local last: { number }? = nil
+		for i = 1, #pts - 1, 3 do
+			local a, b = pts[i], pts[math.min(i + 3, #pts)]
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local len = math.sqrt(dx * dx + dz * dz)
+			local nx, nz = -dz / len * side, dx / len * side
+			local x, z = a[1] + nx * W, a[2] + nz * W
+			local v = (x - z) * R2
+			local inRim = math.max(x, -z) > Landscape.REACH - Landscape.RIM and Landscape.rimDepth(x, z) < Landscape.rimCliff(x, z) + 2
+			if v > toV then
+				break
+			end
+			if inRim or math.max(x, -z) > Landscape.REACH - 300 then
 				if last then
 					table.insert(out, { last[1], last[2], x, z })
 				end
@@ -1436,6 +1619,51 @@ end
 
 -- The ground's top at (x, z), with the roads levelled into it: flat across each road and its
 -- verges, then blending into the land (cuttings into hills, embankments over dips).
+-- The avalanche gallery on Whitepine Pass (shared/SnowTown draws it): where along the pass it stands,
+-- in the resort's v. The gorge's floor is banked up behind its uphill wall to its roof, so the snow
+-- runs off the mountain and over it (Studio 2026-12-26: it stood alone, a gully behind it).
+Landscape.SNOW_GALLERY = { v0 = 8690, v1 = 8820, wall = Landscape.SHOULDER + 4.9, roof = 16.6, ease = 34 }
+local galleryLine: { number }? = nil
+-- The gallery's line: its two ends { x0, z0, x1, z1, y } (y its lower end's road), first to last.
+function Landscape.snowGallery(): { number }
+	local g = galleryLine
+	if not g then
+		local G = Landscape.SNOW_GALLERY
+		local a, b
+		for _, p in Landscape.WHITEPINE_ROAD do
+			local v = (p[1] - p[2]) * R2
+			if not a and v >= G.v0 then
+				a = p
+			end
+			if v <= G.v1 then
+				b = p
+			end
+		end
+		g = { a[1], a[2], b[1], b[2], math.min(a[3], b[3]) }
+		galleryLine = g
+	end
+	return g :: { number }
+end
+-- The ground's height there with the snow banked behind the gallery (h: its height without).
+local function galleryBank(x: number, z: number, h: number): number
+	local G = Landscape.SNOW_GALLERY
+	local g = Landscape.snowGallery()
+	local dx, dz = g[3] - g[1], g[4] - g[2]
+	local len = math.sqrt(dx * dx + dz * dz)
+	dx, dz = dx / len, dz / len
+	local px, pz = x - g[1], z - g[2]
+	local t = px * dx + pz * dz
+	-- (Out from the road's middle on the uphill side, the gallery's own -x.)
+	local s = pz * dx - px * dz
+	local past = math.max(-t, t - len, 0)
+	if s < G.wall or s > 130 or past >= G.ease then
+		return h
+	end
+	local top = g[5] + G.roof + (s - G.wall) * 0.22
+	local k = smooth(G.wall, G.wall + 5, s) * (1 - smooth(0, G.ease, past))
+	return math.max(h, lerp(h, top, k))
+end
+
 function Landscape.sample(x: number, z: number): Sample
 	local d, top, kind = Landscape.road(x, z)
 	local h = natural(x, z, d)
@@ -1466,8 +1694,9 @@ function Landscape.sample(x: number, z: number): Sample
 	-- off the roads' verges and the farms' yards; its cliffs stand far from both).
 	local r = if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then Landscape.rim(x, z) else 0
 	if r > 0 then
-		-- (The Sundown Gap road's a canyon: a wider floor, its walls rising further out.)
-		local canyon = kind == Landscape.SUNDOWN
+		-- (The Sundown Gap road's a canyon, Whitepine Pass a gorge: a wider floor, its walls rising
+		-- further out.)
+		local canyon = kind == Landscape.SUNDOWN or kind == Landscape.WHITEPINE
 		local c0 = if canyon then Landscape.SUNDOWN_CANYON - 12 else Landscape.SHOULDER + 6
 		local c1 = if canyon then Landscape.SUNDOWN_CANYON + 110 else Landscape.SHOULDER + 80
 		r *= smooth(c0, c1, d) * smooth(8, 60, yd)
@@ -1476,6 +1705,9 @@ function Landscape.sample(x: number, z: number): Sample
 		local k = 6
 		local soft = if math.abs(top - h) > 4 * k then math.max(top, h) else (top + h + math.sqrt((top - h) ^ 2 + k * k)) / 2
 		h = lerp(h, soft, smooth(0, 6, r))
+	end
+	if kind == Landscape.WHITEPINE and d > Landscape.SHOULDER and d < 130 and math.abs((x - z) * R2 - 8755) < 220 then
+		h = galleryBank(x, z, h)
 	end
 	-- The camps at the rim's foot (Landscape.CAMPS) on their level pads, easing into the scree
 	-- (never cut into the cliff behind).
@@ -1841,15 +2073,24 @@ end
 
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter broad snow fills its gullies and lies along its ledges,
--- so no wide stretch is bare; the rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
+-- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
+-- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
+-- the same day). The rest of the year the strata tilt and wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
 	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
-		local gully = fbm(along / 30 + y / 80, y / 64, 443, 2)
-		local ledge = fbm(along / 70, y / 13 + along / 60, 446, 2)
-		return if gully * 0.6 + ledge * 0.4 > 0.47 then "Snow" else "Rock"
+		local lift = y - EDGE_Y
+		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
+		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
+		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
+		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
+			return "Snow"
+		end
+		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
+		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
+		return "Slate"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -1882,7 +2123,14 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
 		local _, _, kind = Landscape.road(x, z)
-		return if kind == Landscape.SUNDOWN then "Limestone" else "Pavement"
+		if kind == Landscape.SUNDOWN then
+			return "Limestone"
+		end
+		-- (Whitepine Pass's verge is ploughed snow, as up in Snowcrest: no paving showing through. In
+		-- winter it lies right up to every country road's asphalt: Pavement draws as paving brick,
+		-- which showed in broken bits through the snow all along it, Studio 2026-12-26.)
+		local snowed = kind == Landscape.WHITEPINE or (season == "winter" and Landscape.cityDistance(x, z) > 20)
+		return if snowed then "Snow" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
@@ -1892,8 +2140,19 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			-- (A dirt track, kept clear in winter too: it shows the way.)
 			return "Ground"
 		end
-		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM and Landscape.camp(x, z) < 1 then
-			return if season == "winter" then "Snow" else "Ground"
+		if math.max(math.abs(x), math.abs(z)) > Landscape.REACH - Landscape.RIM then
+			local off, c = Landscape.camp(x, z)
+			if off < 1 and c then
+				if season == "winter" then
+					-- (The pad lies under snow, but the track runs on over it to the camp itself: it
+					-- stopped short at the pad's edge.)
+					local dx, dz = x - c.x, z - c.z
+					local u, v = dx * c.ax + dz * c.az, dx * c.ox + dz * c.oz
+					local half = Landscape.TRACK_HALF + 1.5 + 3 * (fbm(x / 14, z / 14, 450, 2) - 0.5)
+					return if v < 3 and math.abs(u) < half then "Ground" else "Snow"
+				end
+				return "Ground"
+			end
 		end
 	end
 	if Landscape.parkTrack(x, z) < Landscape.PARK_TRACK_HALF - 1.5 then
@@ -1921,7 +2180,23 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			-- sand on its scree, no snow.
 			return Landscape.redRock(x, s.h, z, slope)
 		end
+		-- By the +x/-z corner, Snowcrest Peaks' mountains: snow on all but the sheerest rock, in
+		-- every season (patchy where it gives way to the rim's own look).
+		local snowy0 = Landscape.rimSnow(x, z)
+		if snowy0 > 0 and fbm(x / 70 + s.h / 50, z / 70, 425, 3) < snowy0 * 1.1 - 0.05 then
+			if slope > 1.1 then
+				if winter then
+					return Landscape.cliffRock(x, s.h, z, season)
+				end
+				local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
+				return if band == 0 then "Slate" else "Rock"
+			end
+			return "Snow"
+		end
 		if slope > 1.1 then
+			if winter then
+				return Landscape.cliffRock(x, s.h, z, season)
+			end
 			-- Bands of slate in the rock, a little wavy.
 			local band = math.floor((lift + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
 			return if band == 0 then "Slate" else "Rock"
@@ -1931,7 +2206,7 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 			return "Snow"
 		end
 		if slope > 0.6 or lift > 60 then
-			return "Rock"
+			return if winter then "Slate" else "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)
@@ -1999,7 +2274,7 @@ end
 function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
 	local m = baseMaterial(x, z, s, slope, season)
 	local winter = season == "winter"
-	if winter and m == "Mud" and s.road > Landscape.SHOULDER + 2 and not (s.yard and s.yard < 3) then
+	if winter and m == "Mud" and not (s.yard and s.yard < 3) then
 		-- A ploughed field's furrows in winter lie under the snow: they ran as hard brown stripes
 		-- ruled across it (Kegan, 2026-12-26: seamless).
 		if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" then
@@ -2018,7 +2293,8 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 					return "Snow"
 				end
 			end
-			return if muddy(x, z, 431) then "Mud" else "Ground"
+			-- (Not on a camp's track in winter: one odd orange patch in the snow.)
+			return if muddy(x, z, 431) and not (winter and not (s.yard and s.yard < 3)) then "Mud" else "Ground"
 		end
 		return m
 	end
@@ -2027,11 +2303,13 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	end
 	-- 1. A road's verge: worn earth past its pale shoulder, out to WORN (wider and narrower along it).
 	local past = s.road - Landscape.SHOULDER
-	if past >= 0 and past < Landscape.WORN and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
+	if past >= 0 and past < Landscape.WORN and not winter and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
 		local width = 4 + 6 * fbm(x / 70, z / 70, 432, 2)
 		if frayed(x, z, past / width, 433) then
 			local _, _, kind = Landscape.road(x, z)
-			if kind ~= Landscape.OLD then
+			-- (Whitepine Pass through its gorge: ploughed snow right up to the road, as in Snowcrest.)
+			local snowed = kind == Landscape.WHITEPINE and Landscape.rimSnow(x, z) > 0.4
+			if kind ~= Landscape.OLD and not snowed then
 				return if kind == Landscape.SUNDOWN then "Sand" elseif muddy(x, z, 434) then "Mud" else "Ground"
 			end
 		end

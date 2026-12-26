@@ -69,20 +69,20 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 	local function close()
 		overlay:Destroy()
 	end
-	local o, _sheet, body = Ui.panel(parent, "💌 Postcard", { width = 560, height = 700, onClose = close })
+	local o, _sheet, body = Ui.panel(parent, "💌 Postcard", { width = 560, height = 663, onClose = close })
 	overlay = o
 	o.Name = "PostcardPicker"
 	local card, msg = Postcards.CARDS[1].id, 0
-	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
+	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -66), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 	Ui.text({ Name = "To", LayoutOrder = 1, Text = `💌 {name}`, TextSize = 24, TextColor3 = Ui.INK, Size = UDim2.new(1, 0, 0, 32), Parent = list })
-	local preview = Ui.new("Frame", { Name = "Preview", LayoutOrder = 2, Size = UDim2.fromOffset(300, 170), BackgroundTransparency = 1, Parent = list })
+	local preview = Ui.new("Frame", { Name = "Preview", LayoutOrder = 2, Size = UDim2.fromOffset(282, 160), BackgroundTransparency = 1, Parent = list })
 	local cards = Ui.new("Frame", { Name = "Cards", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Parent = list }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local msgs = Ui.new("Frame", { Name = "Messages", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 50), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 46), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local draw: () -> ()
 	draw = function()
@@ -119,7 +119,8 @@ function Postcards.pick(parent: Instance, to: number, name: string, onSent: () -
 		end
 	end
 	draw()
-	local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = list }, {
+	-- (Under the list, not in it: Send stays on a phone's screen however short it is.)
+	local acts = Ui.new("Frame", { Name = "Acts", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Parent = body }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	Ui.buy({ Name = "Cancel", LayoutOrder = 1, Size = UDim2.fromOffset(80, 52), Parent = acts }, "✕", "grey", close, 24)
@@ -145,7 +146,7 @@ function Postcards.gift(parent: Instance, to: number, name: string, onSent: () -
 	local function close()
 		overlay:Destroy()
 	end
-	local o, _sheet, body = Ui.panel(parent, "🎁 Gift", { width = 480, height = 300, onClose = close })
+	local o, _sheet, body = Ui.panel(parent, "🎁 Gift", { width = 480, height = 253, onClose = close })
 	overlay = o
 	o.Name = "GiftPicker"
 	Ui.text({ Name = "To", Text = `🎁 {name}`, TextSize = 24, TextColor3 = Ui.INK, TextWrapped = true, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 40), Parent = body })
