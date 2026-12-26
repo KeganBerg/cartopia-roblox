@@ -278,7 +278,7 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 		table.insert(tiles, { pic = "bucks", text = Ui.commas(got.gems) })
 	end
 	local some = #tiles > 0
-	local W, H = 460, if some then 372 else 276
+	local W, H = 460, if some then 400 else 276
 	local shadow, face = Ui.shadowed({ Name = "StormEnd", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 24, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
 	Ui.gradient("#2f5d8a", "#132a44").Parent = face
 	Ui.text({ Text = if kind == "swept" then "SWEPT AWAY!" else "STORM OVER", TextSize = 42, TextColor3 = ORANGE, Position = UDim2.fromOffset(20, 18), Size = UDim2.new(1, -40, 0, 48), Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
@@ -286,10 +286,11 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 	Ui.text({ Text = "🌪️", TextSize = 62, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -6, 0, 78), Size = UDim2.fromOffset(84, 72), ZIndex = 46, Parent = face })
 	Popup.badge(face, storm.rating, Vector2.new(92, 44), UDim2.new(0.5, 8, 0, 92), 46)
 	if some then
+		Ui.text({ Text = if kind == "swept" then "You keep" else "You earned", TextSize = 22, Position = UDim2.fromOffset(20, 156), Size = UDim2.new(1, -40, 0, 28), Stroke = 2, ZIndex = 46, Parent = face })
 		local TW, TH, GAP = 122, 86, 12
 		local x = (W - (#tiles * TW + (#tiles - 1) * GAP)) / 2
 		for i, t in tiles do
-			local tile = Ui.new("Frame", { Name = "Earned", Position = UDim2.fromOffset(x + (i - 1) * (TW + GAP), 164), Size = UDim2.fromOffset(TW, TH), BackgroundColor3 = Color3.fromHex("#0d1b2c"), BackgroundTransparency = 0.25, ZIndex = 46, Parent = face }, { Ui.corner(16), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.5) })
+			local tile = Ui.new("Frame", { Name = "Earned", Position = UDim2.fromOffset(x + (i - 1) * (TW + GAP), 192), Size = UDim2.fromOffset(TW, TH), BackgroundColor3 = Color3.fromHex("#0d1b2c"), BackgroundTransparency = 0.25, ZIndex = 46, Parent = face }, { Ui.corner(16), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.5) })
 			if t.pic then
 				RewardPic.draw(t.pic, "🎁", tile, 42, UDim2.new(0.5, 0, 0, 28), 47)
 			else
@@ -304,7 +305,7 @@ function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () ->
 	end
 	local function nextText(): string
 		local t = workspace:GetServerTimeNow()
-		return `Next tornado in {Rules.clock(math.max(0, Rules.at(t).next - t))}`
+		return `{if kind == "swept" then "Chase again in" else "Next tornado in"} {Rules.clock(math.max(0, Rules.at(t).next - t))}`
 	end
 	local nextLine = Ui.text({ Text = nextText(), TextSize = 22, Position = UDim2.new(0, 20, 1, -108), Size = UDim2.new(1, -40, 0, 30), Stroke = 2, ZIndex = 46, Parent = face })
 	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 48), ZIndex = 47, Parent = face }, "OK", "green", close, 24)

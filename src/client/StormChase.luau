@@ -91,6 +91,7 @@ local WHY = {
 	["on foot"] = "🚶 Step out of the car for a photo",
 	["too far"] = "🌪️ Get closer to the storm",
 	["no probes"] = "📡 No probes left this storm",
+	["behind"] = "🌪️ It's heading away! Get in front of it",
 	["no storm"] = "🌪️ The storm's gone",
 	["no funnel"] = "🌪️ Wait for the funnel to touch down",
 	out = "🌪️ Swept away! Chase again next storm",
@@ -768,8 +769,11 @@ local function step(dt: number)
 		local hr = hudRoot()
 		menuOpen = hr ~= nil and hr:FindFirstChild("Panel") ~= nil
 	end
-	local showProbe = on and not out and inCar and not busy and not menuOpen and (st.phase == "form" or st.phase == "tornado") and d <= Rules.NEAR
-	local showPhoto = on and not out and not inCar and not busy and not menuOpen and (st.phase == "tornado" or st.phase == "rope") and st.width >= 1 and d <= Rules.PHOTO_REACH
+	-- (Nor over a pop-up card.)
+	local hudNow = hudRoot()
+	local covered = menuOpen or (hudNow ~= nil and hudNow:FindFirstChild("Popup") ~= nil)
+	local showProbe = on and not out and inCar and not busy and not covered and (st.phase == "form" or st.phase == "tornado") and d <= Rules.NEAR
+	local showPhoto = on and not out and not inCar and not busy and not covered and (st.phase == "tornado" or st.phase == "rope") and st.width >= 1 and d <= Rules.PHOTO_REACH
 	if probeBtn then
 		probeBtn.frame.Visible = showProbe
 		if showProbe then

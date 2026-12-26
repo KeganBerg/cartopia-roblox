@@ -310,7 +310,8 @@ return function(test)
 		t.pos = V(st.x + Rules.NEAR + 50, 0, st.z)
 		r, why = t.server:probe(1)
 		assert(not r and why == "too far")
-		t.pos = V(st.x + 300, 0, st.z)
+		local ax, az = Rules.pathAt(s, Rules.progress(s, tt + 45)) -- (in front of it)
+		t.pos = V(ax, 0, az)
 		for n = 1, 3 do
 			t.server.last[1] = nil
 			r, why = t.server:probe(1)
@@ -469,10 +470,24 @@ return function(test)
 		local s2, t2 = downAt(FIRST + 3)
 		t.now = t2
 		t.server.last[1] = nil
-		local b = Rules.at(t2)
-		t.pos = V(b.x + 100, 0, b.z)
+		local ax, az = Rules.pathAt(s2, Rules.progress(s2, t2 + 30))
+		t.pos = V(ax, 0, az)
 		assert(t.server:probe(1), "still out the next storm")
 		assert(not t.server:record(1).out and s2.i == s.i + 1)
+	end)
+
+	test("server: a probe behind the tornado isn't wasted", function()
+		local t = make()
+		local s, tt = downAt(FIRST + 2)
+		t.now = tt + 60
+		local st = Rules.at(t.now)
+		local bx, bz = Rules.pathAt(s, Rules.progress(s, tt + 60) - 0.08)
+		local ex, ez = bx - st.x, bz - st.z
+		local l = math.sqrt(ex * ex + ez * ez)
+		t.pos = V(st.x + ex / l * 200, 0, st.z + ez / l * 200)
+		local r, why = t.server:probe(1)
+		assert(r == nil and why == "behind", why)
+		assert(t.server:record(1).used == 0, "it cost a probe")
 	end)
 
 	test("server: the Storm Kit costs coins, once, in order", function()

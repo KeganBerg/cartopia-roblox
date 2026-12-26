@@ -28,4 +28,5 @@ return {
 	stormcloud = { id = 92633258956346 },
 	stormrain = { id = 106842967759281 },
 	stormbank = { id = 123496752286740 },
+	stormglow = { id = 0 },
 }

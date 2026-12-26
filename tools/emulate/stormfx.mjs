@@ -16,7 +16,7 @@ const dir = join(resolve(web), `.storm-fx-${process.pid}`)
 mkdirSync(dir, { recursive: true })
 const req = createRequire(join(resolve(web), 'package.json'))
 for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(dirname(req.resolve('three')), f), join(dir, f))
-for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'smokehaze', 'smoke', 'leaf', 'beam']) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
+for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'stormglow', 'smokehaze', 'smoke', 'leaf', 'beam']) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
 copyFileSync(resolve(file), join(dir, 'scene.json'))
 const VIEWS = { far: [2300, 14, 800, 260, 40], road: [430, 9, 120, 75, 60], near: [150, 7, 60, 40, 70], up: [120, 6, -40, 150, 75], under: [500, 8, -380, 190, 80], air: [900, 420, 700, 130, 50] }
 const page = `<!doctype html><body style="margin:0"><canvas id=c width=${W} height=${H}></canvas><script type=module>
@@ -38,7 +38,7 @@ box(70, 12, 40, 40, 24, 30, '#9c3328'); box(70, 28, 40, 44, 8, 22, '#565b63')
 for (let i = 0; i < 26; i++) { const x = 160 + (i * 137) % 700, z = -500 + (i * 311) % 1100; if (Math.abs(z - 210) < 40) continue; box(x, 14, z, 0, 0, 0, '#2f5a3a', new T.ConeGeometry(8, 28, 8)) }
 box(330, 3, 205, 12, 5, 6, '#c22a22')
 const tl = new T.TextureLoader(), texs = {}
-for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'smokehaze', 'smoke', 'leaf', 'beam']) { const t = texs[k] = await tl.loadAsync(k + '.png'); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4 }
+for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'stormglow', 'smokehaze', 'smoke', 'leaf', 'beam']) { const t = texs[k] = await tl.loadAsync(k + '.png'); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4 }
 const M = (c) => new T.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1)
 for (const p of S.parts) {
   const geo = p.shape === 'ball' ? new T.SphereGeometry(0.5, 40, 24) : p.shape === 'cyl' ? new T.CylinderGeometry(0.5, 0.5, 1, 16).rotateZ(Math.PI / 2) : new T.BoxGeometry(1, 1, 1)
@@ -74,17 +74,20 @@ function drawBeams(cam) {
   for (const b of S.beams) {
     const P = [0, 1, 2, 3].map((i) => new T.Vector3(...(i < 2 ? b.p0 : b.p1)))
     P[1].addScaledVector(new T.Vector3(...b.x0), b.c0); P[2].addScaledVector(new T.Vector3(...b.x1), -b.c1)
+    // (Roblox lays a picture down the beam: its top at Attachment0, its bottom at Attachment1; a
+    // rising SetTextureOffset slides it toward Attachment0. Seen in Studio, 2026-12-26.)
     const cv = new T.CubicBezierCurve3(...P), n = Math.max(1, b.seg), A = 8, pos = [], uv = [], col = [], idx = []
     for (let i = 0; i <= n; i++) {
       const f = i / n, p = cv.getPoint(f), tan = b.c0 ? cv.getTangent(f) : P[3].clone().sub(P[0]).normalize(), side = tan.clone().cross(cam.position.clone().sub(p)).normalize(), w = b.w0 + (b.w1 - b.w0) * f
       const cc = lit(at(b.color, f), b.li), al = 1 - at(b.clear, f)[0]
-      for (let j = 0; j <= A; j++) { const q = p.clone().addScaledVector(side, (j / A - 0.5) * w); pos.push(...q); uv.push(f - b.off, 1 - j / A); col.push(...cc, al) }
+      for (let j = 0; j <= A; j++) { const q = p.clone().addScaledVector(side, (j / A - 0.5) * w); pos.push(...q); uv.push(1 - j / A, 1 - f - b.off); col.push(...cc, al) }
       if (i) for (let j = 0; j < A; j++) { const o = (i - 1) * (A + 1) + j; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1) }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeBoundingSphere()
     const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: b.pic ? texs[b.pic.key] : null, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, blending: b.le > 0.5 ? T.AdditiveBlending : T.NormalBlending }))
     // (Sorted by its middle, like everything else see-through.)
-    const mid = g.boundingSphere.center.clone(); g.translate(-mid.x, -mid.y, -mid.z); m.position.copy(mid); beams.push(m); scene.add(m)
+    const mid = g.boundingSphere.center.clone(); mid.addScaledVector(cam.position.clone().sub(mid).normalize(), b.z || 0) // (ZOffset: sorted nearer)
+    g.translate(-mid.x, -mid.y, -mid.z); m.position.copy(mid); beams.push(m); scene.add(m)
   }
 }
 window.shot = (v) => { const cam = new T.PerspectiveCamera(v[4], ${W / H}, 1, 20000); cam.position.set(v[0], v[1], v[2]); cam.lookAt(0, v[3], 0); drawBeams(cam); R.render(scene, cam); return c.toDataURL('image/png') }

@@ -341,6 +341,12 @@ function Server.probe(self: Server, userId: number): (any, string?)
 	if self:isOut(userId, s.i) then
 		return nil, "out"
 	end
+	-- Dropped behind it, it could only miss (it's as near now as it'll ever be): kept, and you're told
+	-- to get in front.
+	local d, when = Rules.closestAfter(s, pos.X, pos.Z, t)
+	if d > Rules.HIT and when <= math.max(t, s.touch) then
+		return nil, "behind"
+	end
 	local most = Rules.probesFor(rec.kit)
 	local ok, r = change(self, userId, s.i, function(r: any): boolean
 		if r.used >= most or r.out then
@@ -352,7 +358,6 @@ function Server.probe(self: Server, userId: number): (any, string?)
 	if not ok then
 		return nil, if Rules.onStorm(Rules.clean(rec), s.i).used >= most then "no probes" else "store"
 	end
-	local d, when = Rules.closestAfter(s, pos.X, pos.Z, t)
 	local result = if d <= Rules.DIRECT then "direct" elseif d <= Rules.HIT then "hit" else "miss"
 	self.pods += 1
 	local id = self.pods

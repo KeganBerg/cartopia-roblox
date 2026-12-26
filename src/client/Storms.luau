@@ -45,7 +45,7 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local RAIN = "rbxasset://textures/particles/forcefield_glow_main.dds"
 local CLOUD_BASE = 230 -- studs over the ground: the wall cloud's underside
 Storms.CLOUD_BASE = CLOUD_BASE
-local SEGS = 6 -- stretches the funnel's body is drawn in
+local SEGS = 4 -- stretches the funnel's body is drawn in
 local DROP = 22 -- seconds before touchdown the funnel starts down out of the cloud
 Storms.SPIN = 0.34 -- turns a second its bands go round
 
@@ -123,7 +123,7 @@ type Seg = { body: Beam, wisp: Beam, a0: Attachment, a1: Attachment, b0: Attachm
 type Bit = { part: Part, r: number, h: number, ph: number, sp: number, on: boolean }
 type Kit = {
 	folder: Folder,
-	banks: { { beam: Beam, a0: Attachment, a1: Attachment, w: number, y: number, deep: number, color: Color3 } },
+	banks: { { beam: Beam, a0: Attachment, a1: Attachment, w: number, h: number, y: number, deep: number, color: Color3 } },
 	cloud: { { part: Part, off: Vector3, base: Color3 } },
 	wall: Part,
 	wallE: ParticleEmitter,
@@ -220,10 +220,10 @@ local function build(): Kit
 			local a0, a1 = att(), att()
 			local b = beam(anchor, a0, a1, "Bank")
 			b.Segments = 1
-			b.Width0, b.Width1 = u.h, u.h
+			b.Width0, b.Width1 = u.w, u.w
 			b.ZOffset = -40 * i
 			picture(b, "stormbank")
-			table.insert(banks, { beam = b, a0 = a0, a1 = a1, w = u.w, y = u.y, deep = u.deep, color = Color3.fromHex(u.color) })
+			table.insert(banks, { beam = b, a0 = a0, a1 = a1, w = u.w, h = u.h, y = u.y, deep = u.deep, color = Color3.fromHex(u.color) })
 		end
 	else
 		local function add(off: Vector3, size: Vector3, colour: string)
@@ -324,7 +324,9 @@ local function build(): Kit
 			local body = beam(anchor, a0, a1, "Funnel")
 			local wisp = beam(anchor, b0, b1, "FunnelWisp")
 			body.Segments, wisp.Segments = 6, 6
-			wisp.ZOffset = 1
+			-- (In front of the cloud's underside, so its top melts into the cloud instead of being cut
+			-- off by it.)
+			body.ZOffset, wisp.ZOffset = 45, 46
 			picture(body, "stormfunnel")
 			picture(wisp, "stormswirl")
 			segs[i] = { body = body, wisp = wisp, a0 = a0, a1 = a1, b0 = b0, b1 = b1 }
@@ -500,7 +502,7 @@ local function build(): Kit
 			b.Segments = 1
 			b.Color = ColorSequence.new(Color3.fromHex(if layer == 1 then "#f3f7ff" else "#a9c4ff"))
 			b.Enabled = false
-			if layer == 1 or picture(b, "beam") then
+			if layer == 1 or picture(b, "stormglow") then
 				b.TextureMode = Enum.TextureMode.Stretch
 				b.Parent = anchor
 				table.insert(if layer == 1 then bolt else glow, b)
@@ -711,7 +713,7 @@ local under = 0
 local flashNow = 0
 
 local function clearSeq(a: number, b: number): NumberSequence
-	return NumberSequence.new(math.clamp(a, 0, 1), math.clamp(b, 0, 1))
+	return seq({ { 0, math.clamp(a, 0, 1) }, { 1, math.clamp(b, 0, 1) } })
 end
 
 local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vector3, dist: number)
@@ -754,10 +756,10 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		local function colour(kk: number): Color3
 			return bodyColor(kk):Lerp(NIGHT, 0.4 * nightStep):Lerp(Color3.fromHex("#e6eeff"), flash)
 		end
-		local cs = ColorSequence.new(colour(k0), colour(k1))
+		local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(k0)), ColorSequenceKeypoint.new(1, colour(k1)) })
 		-- (Its very foot and the last of it into the cloud melt away.)
 		local function clear(kk: number): number
-			return math.max(sh.clear, smooth(0.7, 0.97, kk), if sh.tip > 0.02 then 0.8 * (1 - smooth(0, 0.2, (kk - sh.tip) / math.max(span, 0.05))) else 0)
+			return math.max(sh.clear, smooth(0.45, 0.95, kk), if sh.tip > 0.02 then 0.8 * (1 - smooth(0, 0.2, (kk - sh.tip) / math.max(span, 0.05))) else 0)
 		end
 		for layer, b in { g.body, g.wisp } do
 			b.Enabled = true
@@ -768,7 +770,8 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 			b.LightInfluence = lit
 			local c0, c1 = clear(k0), clear(k1)
 			b.Transparency = if layer == 1 then clearSeq(c0, c1) else clearSeq(0.15 + c0 + 0.85 * smooth(0.5, 0.8, k0), 0.15 + c1 + 0.85 * smooth(0.5, 0.8, k1))
-			b:SetTextureOffset(if layer == 1 then turn else turnW)
+			-- (A rising offset slides a picture back toward the beam's first end, the foot.)
+			b:SetTextureOffset((if layer == 1 then -turn else -turnW) % 1)
 		end
 	end
 	for _, r in k.rings do
@@ -819,8 +822,12 @@ local function drawFoot(k: Kit, st: any, sh: Shape?, clock: number, foot: Vector
 	-- The stronger the storm, the higher it carries things.
 	local reach = 55 + 14 * s.rating.ef
 	for _, b in k.bits do
-		local h = (b.h + clock * 0.07 * b.sp) % 1
-		local a = b.ph + clock * b.sp * (2.2 - h)
+		-- (Up it goes, over and over: `turns` climbs so far, h of the way up this one. It circles faster
+		-- low down, 2.2 - h of its pace: a is that added up over the climbs.)
+		local rise = b.h + clock * 0.07 * b.sp
+		local turns = math.floor(rise)
+		local h = rise - turns
+		local a = b.ph + (turns * 1.7 + 2.2 * h - h * h / 2) / 0.07
 		local kk = h * reach / (CLOUD_BASE - 20)
 		local rr = Storms.radius(sh, kk) * b.r + 3 + 10 * h
 		local p = foot + Storms.lean(s, sh, kk, clock) + Vector3.new(math.cos(a) * rr, 1.5 + h * reach, math.sin(a) * rr)
@@ -891,16 +898,17 @@ local function step(k: Kit, t: number, clock: number)
 	end
 	local flatTo = Vector3.new(centre.X - eye.X, 0, centre.Z - eye.Z)
 	local away = if flatTo.Magnitude > 1 then flatTo.Unit else Vector3.zAxis
-	local across = away:Cross(Vector3.yAxis)
 	-- (From right underneath, the sheets below are all there is to see of it.)
 	local seen = smooth(0.1, 0.95, c) * smooth(350, 1000, dist)
 	for _, b in k.banks do
 		b.beam.Enabled = seen > 0.01
 		if seen > 0.01 then
 			local mid = centre + away * b.deep + Vector3.new(0, b.y, 0)
-			local half = across * (b.w / 2 * (0.8 + 0.2 * c))
-			-- (Its left end first, so the picture stands the right way up.)
-			b.a0.CFrame, b.a1.CFrame = CFrame.new(mid - half), CFrame.new(mid + half)
+			-- (A picture's top is at a beam's first end: so it's hung from the top down, as wide as the
+			-- storm.)
+			local half = Vector3.new(0, b.h / 2, 0)
+			b.a0.CFrame, b.a1.CFrame = CFrame.new(mid + half), CFrame.new(mid - half)
+			b.beam.Width0, b.beam.Width1 = b.w * (0.8 + 0.2 * c), b.w * (0.8 + 0.2 * c)
 			b.beam.Transparency = NumberSequence.new(1 - 0.98 * seen)
 			b.beam.LightInfluence = 1 - 0.35 * f
 			b.beam.Color = ColorSequence.new(b.color:Lerp(bright, 0.4 * f))
