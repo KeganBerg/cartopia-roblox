@@ -30,6 +30,8 @@ local WANT = {
 	-- The Midnight Run (Kegan picked the small secret bundle, 2026-12-21 18:23 UTC).
 	midnight = { car = "nightrunner", aura = "taillights", coins = 150000, gems = 1500, luck = 1.5 },
 	-- Grimsworth Manor (Kegan's "Build it as planned", 2026-12-25 17:25 UTC).
+	-- Sandglass City (Kegan's "Build it as planned", 2026-12-25 17:24 UTC).
+	sandglass = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500, luck = 1.8 },
 	manor = { car = "phantasm", aura = "poltergeist", coins = 600000, gems = 6000, luck = 2 },
 }
 

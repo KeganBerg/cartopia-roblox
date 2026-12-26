@@ -355,6 +355,9 @@ local function railNear(x: number, z: number, m: number): boolean
 	return false
 end
 
+-- Kept clear: where Sandglass City's gate comes up out of the dunes (shared/Sandglass GATE_UV).
+Cover.KEEP = { { u = -440, v = 12140, r = 70 } }
+
 -- What the ground at (u, v) is, for something reaching m from its middle: "floor", "rim" (a mesa's,
 -- cliff's, canyon's or gorge's edge), "dune", "hoodoo" or "town" (round Cactus Junction), its height; nil where nothing may stand.
 function Cover.ground(u: number, v: number, m: number): (string?, number)
@@ -372,6 +375,11 @@ function Cover.ground(u: number, v: number, m: number): (string?, number)
 	local town = Desert.junction(x, z) < 64 + m
 	if Desert.junction(x, z) < 200 and scatterNear(u, v, m) then
 		return nil, 0
+	end
+	for _, q in Cover.KEEP do
+		if (u - q.u) ^ 2 + (v - q.v) ^ 2 < (q.r + m) ^ 2 then
+			return nil, 0
+		end
 	end
 	for _, pad in Desert.PADS do
 		local du, dv = u - pad.u, v - pad.v

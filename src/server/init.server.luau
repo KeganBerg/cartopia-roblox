@@ -3568,6 +3568,19 @@ do
 			warn(`Island temple: {errT}`)
 		end
 	end
+	-- Sandglass City under the Dune Sea (server/Sandglass, shared/Sandglass): its shards, dial, gate
+	-- and rooms, kept with the side quests (its quest "sandglass" pays the prize).
+	do
+		local okS, errS = pcall((require(script.Sandglass) :: any).start, remotes, { sideQuests = sideQuests }, function(player: Player): number?
+			local character = player.Character
+			local car = character and character:FindFirstChild("Car")
+			local pi = car and car:GetAttribute("PI")
+			return if type(pi) == "number" then pi else nil
+		end)
+		if not okS then
+			warn(`Sandglass City: {errS}`)
+		end
+	end
 	-- Snowcrest Peaks' Comet Vault (server/Vale, shared/Vale): the five ski pins, the lodge's clock and
 	-- piano, the drive out, kept with the side quests (its quest "cometvault" pays the prize).
 	do

@@ -724,27 +724,45 @@ local function churchPieces(): { Piece }
 end
 
 -- Gulch City's spots along the road: each house's frame, +z back from the road, on the town's pad.
-local function gulchSpots(out: { Spot })
-	local road = Landscape.DESERT_ROADS.gulch
-	local G = Places.GULCH
-	local gx, gz = at(G.u, G.v)
+-- Where the k-th house of Gulch City stands: its front's middle, and its yaw (its +z back into it).
+local function gulchMiddle(): number
+	local gx, gz = at(Places.GULCH.u, Places.GULCH.v)
 	local best, bi = math.huge, 1
-	for i, p in road do
+	for i, p in Landscape.DESERT_ROADS.gulch do
 		local d = (p[1] - gx) ^ 2 + (p[2] - gz) ^ 2
 		if d < best then
 			best, bi = d, i
 		end
 	end
+	return bi
+end
+-- The gold ball on the tip of the sun dial's blade, in the world (its beam starts there).
+function Places.dialTip(): { x: number, y: number, z: number }
+	local D = Places.DIAL
+	local road = Landscape.DESERT_ROADS.hoodoo
+	local eu, ev = Desert.frame(road[#road][1], road[#road][2])
+	local s = spotAt("dial", D.u, D.v, eu - D.u, ev - D.v, nil, dialPieces)
+	return { x = s.x - math.sin(s.yaw) * 9, y = s.y + 22.8, z = s.z - math.cos(s.yaw) * 9 }
+end
+function Places.house(k: number): { x: number, y: number, z: number, yaw: number }
+	local road = Landscape.DESERT_ROADS.gulch
+	local h = Places.GULCH_HOUSES[k]
+	local i = math.clamp(gulchMiddle() + math.floor(h.at / 10 + 0.5), 2, #road - 1)
+	local a, b = road[i - 1], road[i + 1]
+	local dx, dz = b[1] - a[1], b[2] - a[2]
+	local l = math.sqrt(dx * dx + dz * dz)
+	dx, dz = dx / l, dz / l
+	-- (Off to the side h.side: +1 the road's left going out (+u), -1 its right.)
+	local nx, nz = -dz * h.side, dx * h.side
+	return { x = road[i][1] + nx * FRONT_OFF, y = Desert.PAD_Y, z = road[i][2] + nz * FRONT_OFF, yaw = math.atan2(nx, nz) }
+end
+
+local function gulchSpots(out: { Spot })
+	local road = Landscape.DESERT_ROADS.gulch
+	local bi = gulchMiddle()
 	for k, h in Places.GULCH_HOUSES do
-		local i = math.clamp(bi + math.floor(h.at / 10 + 0.5), 2, #road - 1)
-		local a, b = road[i - 1], road[i + 1]
-		local dx, dz = b[1] - a[1], b[2] - a[2]
-		local l = math.sqrt(dx * dx + dz * dz)
-		dx, dz = dx / l, dz / l
-		-- (Off to the side h.side: +1 the road's left going out (+u), -1 its right.)
-		local nx, nz = -dz * h.side, dx * h.side
-		local x, z = road[i][1] + nx * FRONT_OFF, road[i][2] + nz * FRONT_OFF
-		table.insert(out, { x = x, y = Desert.PAD_Y + SINK, z = z, yaw = math.atan2(nx, nz), kind = "gulch", make = function()
+		local f = Places.house(k)
+		table.insert(out, { x = f.x, y = f.y + SINK, z = f.z, yaw = f.yaw, kind = "gulch", make = function()
 			local list: { Piece } = {}
 			ghostHouse(list, h, k * 7 + 3)
 			return list
