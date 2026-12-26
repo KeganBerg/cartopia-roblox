@@ -60,6 +60,10 @@ local sheets: { Sheet } = {}
 local tail: Part? = nil
 local heat = 0 -- eased 0..1, the road sheets
 local tailHeat = 0 -- eased 0..1, the exhaust
+local driftAt = -math.huge -- when this car last drifted
+-- The exhaust stays off this long after a drift, while the drift's smoke still hangs behind the car
+-- (client/DriftFx's slowest puffs live 4.5 s): Glass hides any smoke seen through it.
+HeatHaze.SMOKE_CLEAR = 5
 type Plume = { part: Part, src: BasePart?, phase: number, amount: number }
 local plumes: { Plume } = {}
 local lastFires = -math.huge
@@ -362,8 +366,12 @@ local function step(dt: number)
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local engine = if CarDrive.isActive() then CarDrive.engine() else nil
 	local want = 0
-	-- Not while drifting: the tyre smoke is the show then (and Glass would hide smoke behind it).
-	if engine and root and not engine.air and not CarDrive.drifting() and not Detail.low() then
+	-- Not while drifting or its smoke still hangs about: the smoke is the show then (and Glass would
+	-- hide smoke behind it).
+	if engine and (CarDrive.drifting() or math.abs(CarDrive.slip()) > math.rad(9)) then
+		driftAt = now
+	end
+	if engine and root and not engine.air and now - driftAt > HeatHaze.SMOKE_CLEAR and not Detail.low() then
 		if hot > 0 then
 			want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
 		end

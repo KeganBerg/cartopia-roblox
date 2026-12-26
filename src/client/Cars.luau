@@ -32,6 +32,7 @@ local CustomShop = require(script.Parent.CustomShop)
 local TrimShop = require(script.Parent.TrimShop)
 local SkinShop = require(script.Parent.SkinShop)
 local Dyno = require(script.Parent.Dyno)
+local MirrorFloor = require(script.Parent.MirrorFloor)
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local GetIn = require(script.Parent.GetIn) :: any
 local Trade = require(script.Parent.Panels.Trade) :: any
@@ -401,8 +402,10 @@ function Cars.open(ctx: any, tab: any): Instance
 					-- with it (a painted one stayed put while the car shrank off it).
 					local size = math.max(ext.X, ext.Z) * 1.15
 					local floor = cf.Position.Y - ext.Y / 2
+					local discs: { BasePart } = {}
 					local function disc(d: number, top: number, color: string)
 						local p = Instance.new("Part")
+						table.insert(discs, p)
 						p.Shape = Enum.PartType.Cylinder
 						p.Anchored = true
 						p.Material = Enum.Material.SmoothPlastic
@@ -413,6 +416,8 @@ function Cars.open(ctx: any, tab: any): Instance
 					end
 					disc(size * 1.12, floor - 0.06, "#c9d3e0")
 					disc(size, floor, "#8d97a8")
+					-- The car mirrored in the polished turntable (client/MirrorFloor).
+					MirrorFloor.add(m, floor, discs)
 					for _, f in showroom:GetChildren() do
 						if f.Name == "Turntable" then
 							(f :: Frame).Visible = false
