@@ -21,6 +21,7 @@ local data = require(Game.data) :: any
 local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local Remote = require(script.Parent.Remote)
 local LiveDuels = require(script.Parent.LiveDuels)
+local CrewInvites = require(script.Parent.CrewInvites)
 local Exploring = require(script.Parent.Exploring)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Ui = require(script.Parent.Ui)
@@ -961,9 +962,11 @@ function Hud.start()
 		openPanel("cars")
 	end)
 	-- Friends, visiting towns and joining friends (Panels/Friends).
-	local socialButton = iconButton(3, "friends", "friends", "SOCIAL", function()
-		openPanel("friends")
+	-- (With crew invites waiting, counted on its badge, it opens on the Crew tab they're on.)
+	local socialButton, socialFace = iconButton(3, "friends", "friends", "SOCIAL", function()
+		openPanel("friends", if #CrewInvites.waiting() > 0 then "clan" else nil)
 	end)
+	local inviteBadge, inviteText = Ui.badge(socialFace)
 	-- Roblox's own chat (TextChatService), only for players Roblox lets chat.
 	local chatButton = iconButton(4, "chat", "chat", "CHAT", function()
 		close()
@@ -1467,6 +1470,9 @@ function Hud.start()
 		setShown(bell, waiting > 0 and not visiting and not inTutorial and not Placement.active())
 		Ui.setText(bellText, tostring(waiting))
 		local challenges = #LiveDuels.waiting()
+		local crewAsks = #CrewInvites.waiting()
+		inviteBadge.Visible = crewAsks > 0
+		Ui.setText(inviteText, tostring(crewAsks))
 		setShown(duelBell, challenges > 0 and not visiting and not inTutorial and not Placement.active())
 		duelBell.Position = UDim2.new(1, if wants(bell) then -152 else -96, 1, -207)
 		Ui.setText(duelText, tostring(challenges))
@@ -1519,7 +1525,9 @@ function Hud.start()
 		setShown(cam, not editing and not picking and on("views") and not TownCamera.isWalking())
 		-- Screenshot mode and Save picture come with the free camera, as on the web.
 		setShown(shotDock, wants(cam) and TownCamera.isFree() and not inTutorial)
-		socialButton.Visible = on("social")
+		-- (A crew invite, or being in a crew, brings SOCIAL out before level 2: a level 1 driver who
+		-- missed the invite's card had no way back to it, or to the crew they'd joined.)
+		socialButton.Visible = on("social") or (not inTutorial and (crewAsks > 0 or Players.LocalPlayer:GetAttribute("InCrew") == true))
 		chatButton.Visible = on("social") and Players.LocalPlayer:GetAttribute("CanChat") == true
 	end
 
@@ -1930,6 +1938,12 @@ function Hud.start()
 		task.defer(coverHud)
 	end)
 
+	-- A crew invite arriving, or joining or leaving a crew, shows on SOCIAL at once.
+	for _, a in { "CrewInvites", "InCrew" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(a):Connect(function()
+			task.defer(refresh)
+		end)
+	end
 	Remote.changed:Connect(function(snap)
 		refresh()
 		for _, text in snap.toasts do

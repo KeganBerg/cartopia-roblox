@@ -8,7 +8,7 @@ local JoinSample = require(game:GetService("ReplicatedStorage").Shared.JoinSampl
 local store = DataStoreService:GetDataStore("JoinStats_v1")
 local days = tonumber(_G.JOIN_DAYS) or 7
 for d = 0, days - 1 do
-	for device in JoinSample.DEVICES do
+	for _, device in JoinSample.KEYS do
 		local key = JoinSample.key(device, os.time() - d * 86400)
 		local ok, t = pcall(store.GetAsync, store, key)
 		if ok and type(t) == "table" and (t.n or 0) > 0 then

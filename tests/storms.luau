@@ -474,7 +474,7 @@ return function(test)
 		assert(pay.coins == base.coins * 2 and pay.xp == base.xp * 2 and pay.gems == base.gems, "the card shows what lands")
 	end)
 
-	test("server: swept away by the funnel, the chase is over till the next storm", function()
+	test("server: swept away by the funnel, out of the chase for 60 seconds, then back in the same storm", function()
 		local t = make()
 		local s, tt = downAt(FIRST + 2)
 		t.now = tt
@@ -492,7 +492,7 @@ return function(test)
 		t.busy = false
 		assert(t.server:swept(1), "not swept")
 		assert(not t.server:swept(1), "swept twice")
-		assert(Rules.decode(Rules.encode(t.server:record(1))).out == true)
+		assert(Rules.decode(Rules.encode(t.server:record(1))).out == tt + Rules.OUT, "out till when")
 		t.server.last[1] = nil
 		local _, why = t.server:probe(1)
 		assert(why == "out", why)
@@ -511,6 +511,31 @@ return function(test)
 		t.now = tt + 60
 		t.run()
 		assert(#t.paid == 1 and t.server:record(1).hits == 1, "its probe didn't score")
+		-- 60 seconds on: back in, and what's used of this storm stays used.
+		local function drop(at)
+			t.now = at
+			t.server.last[1] = nil
+			local ax, az = Rules.pathAt(s, Rules.progress(s, at + 20))
+			t.pos = V(ax, 0, az)
+			return t.server:probe(1)
+		end
+		local early, no = drop(tt + Rules.OUT - 1)
+		assert(not early and no == "out", "back in too soon")
+		assert(drop(tt + Rules.OUT), "still out after 60 seconds")
+		assert(t.server:record(1).used == 2, "its probes were handed back")
+		-- Swept away again: out again.
+		local a2 = Rules.at(t.now)
+		t.pos = V(a2.x + 3, 0, a2.z)
+		assert(t.server:swept(1), "not swept the second time")
+		_, no = drop(tt + Rules.OUT + 5)
+		assert(no == "out", no)
+		-- Too near its end to get back in: out till it's gone, and the countdown is to the next one.
+		local late = s.lift - 30
+		assert(Rules.outUntil(s, late) == s.ends)
+		local again, same = Rules.chaseAgain(s, s.ends, late)
+		assert(not same and again == Rules.startOf(Rules.nextIndex(late)) + Rules.FORM, "next chase when")
+		again, same = Rules.chaseAgain(s, tt + Rules.OUT, tt + 5)
+		assert(same and again == tt + Rules.OUT)
 		-- The next storm: chasing again.
 		local s2, t2 = downAt(FIRST + 3)
 		t.now = t2
@@ -518,7 +543,9 @@ return function(test)
 		local ax, az = Rules.pathAt(s2, Rules.progress(s2, t2 + 30))
 		t.pos = V(ax, 0, az)
 		assert(t.server:probe(1), "still out the next storm")
-		assert(not t.server:record(1).out and s2.i == s.i + 1)
+		assert(t.server:record(1).out == 0 and s2.i == s.i + 1)
+		-- (A save from when it was true or false.)
+		assert(Rules.clean({ out = true }).out == 0 and Rules.clean({ out = false }).out == 0)
 	end)
 
 	test("server: a probe behind the tornado isn't wasted", function()

@@ -11,11 +11,13 @@
 
 local RunService = game:GetService("RunService")
 
+local InView = require(script.Parent:WaitForChild("InView"))
 local LotPeople = require(script.Parent.LotPeople)
 
 local FairCrowd = {}
 
 local FAR = 1600
+local LOT_R = 130 + InView.SHADOW -- a lot (merged ones too) and its shadows: off the screen, nobody on it is moved
 -- The fair's paving (RecBuildings.tsx stands the crowd 0.05 up, on it).
 local GROUND = 0.05
 
@@ -181,10 +183,11 @@ function FairCrowd.attach(town: Folder, parent: Instance?): (() -> (), (dt: numb
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
 		local cam = workspace.CurrentCamera
+		local see = InView.now()
 		local eye = cam and cam.CFrame.Position
 		for _, have in lives do
 			local life = have.life
-			if eye and (eye - life.frame.Position).Magnitude > FAR then
+			if eye and (eye - life.frame.Position).Magnitude > FAR or not see(life.frame.Position, LOT_R) then
 				continue
 			end
 			life:step(time, dt, eye, list, cfs)

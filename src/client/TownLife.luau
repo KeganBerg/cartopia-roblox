@@ -17,6 +17,7 @@ local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local CarDetail = require(script.Parent:WaitForChild("CarDetail"))
 local Crashes = require(script.Parent:WaitForChild("Crashes"))
+local InView = require(script.Parent:WaitForChild("InView"))
 local Dogs = require(script.Parent:WaitForChild("Dogs"))
 local lualib = require(Game:WaitForChild("lualib_bundle")) :: any
 local data = require(Game:WaitForChild("data")) :: any
@@ -67,6 +68,21 @@ local traffic = lualib.__TS__New(sim.Traffic)
 local townOrigin: Vector3? = nil
 -- How far the town's land reaches from its middle (server/World TOWN).
 local TOWN_REACH = 560
+-- With the camera this far (studs) past the town's edge nobody in it is more than a pixel or two, and
+-- its cars aren't even sent to this player: nothing's moved but the traffic's own clock, now and then,
+-- so cars taken and given back still find their place.
+local AWAY = 1700
+local AWAY_EVERY = 0.5
+-- How far round a person (with their dog) and a car the screen is checked for them.
+local PERSON_R = 6 + InView.SHADOW
+local CAR_R = 22 + InView.SHADOW
+-- Cars this near the camera are always moved, seen or not: the player's car can run into them
+-- (client/Crashes) and the player can walk up and get in.
+local CAR_NEAR = 200
+-- The quickest a townsperson's hand or foot moves (studs a second), and how often one that's out of
+-- view goes on with their day.
+local LIMB_SPEED = 12
+local UNSEEN = 0.1
 traffic.walkers = walk.pedestrianCrossings
 
 -- The cars it drives, by uid: the scale each is drawn at (townCarSize.ts).
@@ -449,6 +465,8 @@ type Person = {
 	look: { top: string, hair: string, shorts: boolean, coat: string, trim: string, shoes: string, hat: string, body: string, woman: boolean, skirt: string?, plain: boolean?, keep: boolean? },
 	queue: string?, -- the club whose line they're standing in
 	fig: Figure?,
+	owed: number?, -- seconds since they last moved (see attach's step)
+	drawnAt: Vector3?, -- where they were last drawn
 	-- How big the figure is drawn, 1 for a grown-up (CampusLife's schoolkids are smaller).
 	size: number?,
 }
@@ -1891,6 +1909,7 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 
 	-- Town cars easing back into their lanes after a crash: from where they stopped, time left.
 	local easing: { [string]: { from: CFrame, left: number } } = {}
+	local awayLeft = 0
 	local function step(rawDt: number)
 		local dt = math.min(rawDt, 0.1)
 		nextCheck -= rawDt
@@ -1898,13 +1917,22 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			nextCheck = 1
 			rescueFall()
 		end
+		local cam0 = workspace.CurrentCamera
+		local eyeAt = if cam0 then cam0.CFrame.Position else nil
+		if eyeAt and math.max(math.abs(eyeAt.X - origin.X), math.abs(eyeAt.Z - origin.Z)) > TOWN_REACH + AWAY then
+			awayLeft -= rawDt
+			if awayLeft <= 0 then
+				awayLeft = AWAY_EVERY
+				traffic:step(0.1)
+			end
+			return
+		end
+		local see = InView.now()
 		traffic:step(dt)
 		stepSignals()
 		stepGems(dt)
 		-- The cars: each server model goes where the sim has it, at its town size.
 		-- A car the player has taken stays wherever they left it.
-		local cam0 = workspace.CurrentCamera
-		local eyeAt = if cam0 then cam0.CFrame.Position else nil
 		for _, m in carsFolder:GetChildren() do
 			if not m:IsA("Model") or taken[m.Name] then
 				continue
@@ -1928,6 +1956,17 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			end
 			local tilt = if a.stalled and a.tow == 0 then 0.06 else 0
 			local at = origin + Vector3.new(a.x * S, 0.02 * S, a.z * S)
+			-- Out of view (where it should be, and where its model really stands: the server may have
+			-- parked it again) and not close by: left there until it could be seen again.
+			local was = m:GetPivot().Position
+			local seen = not eyeAt or see(at, CAR_R) or see(was, CAR_R) or (at - eyeAt).Magnitude < CAR_NEAR or (was - eyeAt).Magnitude < CAR_NEAR
+			if not seen and not easing[m.Name] then
+				local d = serverDetails[m.Name]
+				if d and d.wheels then
+					d.wheels.last = nil -- (its wheels don't spin to catch up when it's back)
+				end
+				continue
+			end
 			local pose = CFrame.new(at) * CFrame.Angles(0, a.yaw, 0) * CFrame.Angles(0, 0, tilt)
 			-- Hit by the player's car (client/Crashes): knocked aside, it holds its place on the
 			-- road until its driver pulls back in (easing back over a moment).
@@ -1966,10 +2005,23 @@ function TownLife.attach(town: Folder): ((save: any) -> (), (rawDt: number) -> (
 			local parts: { BasePart } = {}
 			local cfs: { CFrame } = {}
 			bouncers(dt)
-			for _, p in people do
-				updatePerson(graph, places, p, dt, night)
-				if p.fig and p.fig.model.Parent then
+			for i, p in people do
+				-- Someone far off moves once it would show (InView.every: under a pixel in between),
+				-- someone out of view ten times a second and without their figure. (The first turn is
+				-- staggered, so a crowd's moves are spread over the frames.)
+				local owed = (p.owed or (i % 4) / 120) + dt
+				local at = origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S
+				local seen = not eye or not p.drawnAt or see(at, PERSON_R) or see(p.drawnAt, PERSON_R)
+				local every = if not seen then UNSEEN elseif eye then InView.every((at - eye).Magnitude, LIMB_SPEED) else 0
+				if owed < every - 0.002 then
+					p.owed = owed
+					continue
+				end
+				p.owed = 0
+				updatePerson(graph, places, p, math.min(owed, 0.1), night)
+				if seen and p.fig and p.fig.model.Parent then
 					draw(origin, p, wag, eye, parts, cfs)
+					p.drawnAt = origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S
 				end
 			end
 			followThought(people)

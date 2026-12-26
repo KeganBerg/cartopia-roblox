@@ -35,6 +35,17 @@ return function(test)
 		expectEq(CrewGoals.target(5), R.perMember * 5, "per member")
 	end)
 
+	test("crew goals: only active drivers raise the target, and never fewer than scored", function()
+		local w = make()
+		expectEq(w.g:goal(1, "c", 5).current.target, R.perMember * 5, "five active")
+		for i = 1, 4 do
+			w.g:add(i, "c", 1, 10, 0)
+		end
+		local v = w.g:goal(1, "c", 1).current
+		expectEq(v.active, 4, "everyone who scored counts")
+		expectEq(v.target, R.perMember * 4, "their target")
+	end)
+
 	test("crew goals: points come out of a bank that refills", function()
 		local w = make()
 		expectEq(w.g:add(1, "c", 3, 10, 2), 10 + 2 * R.race, "jobs and races")

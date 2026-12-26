@@ -20,6 +20,7 @@ local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :
 local AnimalShapes = require(Shared:WaitForChild("AnimalShapes")) :: any
 local Animals = require(Shared:WaitForChild("Animals")) :: any
 local Detail = require(script.Parent.Detail)
+local InView = require(script.Parent.InView)
 
 local AnimalMeshes = {}
 
@@ -76,7 +77,9 @@ end
 
 -- How a piece's part is turned in the piece's own box.
 function AnimalMeshes.turnOf(p: any): CFrame
-	local s = if p.mesh then sub(p.mesh) else nil
+	-- (Asked for every piece of every animal each frame: straight from what's been worked out. A mesh
+	-- that isn't in yet has nothing to turn: its part isn't showing, and `arrive` works it out.)
+	local s = if p.mesh then subs[p.mesh] else nil
 	return if s then s.turn else CFrame.identity
 end
 
@@ -107,6 +110,7 @@ end
 
 -- Gives the pieces made before their meshes came their meshes, once they're in.
 local function arrive()
+	local notYet: { [string]: boolean } = {} -- (meshes found missing this time round: asked for once, not per piece)
 	for i = #waiting, 1, -1 do
 		local w = waiting[i]
 		if (w.part :: any).Parent == nil and (w :: any).seen then
@@ -114,8 +118,13 @@ local function arrive()
 			continue
 		end
 		(w :: any).seen = true
+		if notYet[w.p.mesh] then
+			continue
+		end
 		local s = sub(w.p.mesh)
-		if s then
+		if not s then
+			notYet[w.p.mesh] = true
+		else
 			table.remove(waiting, i)
 			pcall(function()
 				w.part:ApplyMesh(s.template)
@@ -467,12 +476,14 @@ function AnimalMeshes.make(p: any, rest: CFrame): BasePart
 end
 
 local NEAR, NEAR_LOW = 150, 80
+local HOME_R = 12 + InView.SHADOW
 local RATE, RATE_LOW = 1 / 60, 1 / 30
 
 -- Moves every animal about `eye`; adds what moved to BulkMoveTo's lists.
-function AnimalMeshes.live(t: number, eye: Vector3, near: number, list: { BasePart }, cfs: { CFrame })
+-- (`see`, InView's, leaves out the ones off the screen.)
+function AnimalMeshes.live(t: number, eye: Vector3, near: number, list: { BasePart }, cfs: { CFrame }, see: ((Vector3, number) -> boolean)?)
 	for _, h in homes do
-		if (h.at.Position - eye).Magnitude > near then
+		if (h.at.Position - eye).Magnitude > near or (see and not see(h.at.Position, HOME_R)) then
 			continue
 		end
 		local bones = AnimalMeshes.bones(h.kind, h.k, AnimalMeshes.idle(h.kind, t, h.seed))
@@ -506,7 +517,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	local list: { BasePart } = {}
 	local cfs: { CFrame } = {}
-	AnimalMeshes.live(workspace:GetServerTimeNow() % 86400, cam.CFrame.Position, if low then NEAR_LOW else NEAR, list, cfs)
+	AnimalMeshes.live(workspace:GetServerTimeNow() % 86400, cam.CFrame.Position, if low then NEAR_LOW else NEAR, list, cfs, InView.now())
 	if #list > 0 then
 		workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end

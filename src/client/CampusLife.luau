@@ -26,12 +26,14 @@ local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Paint = require(Models:WaitForChild("Paint")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
+local InView = require(script.Parent:WaitForChild("InView"))
 local LotPeople = require(script.Parent.LotPeople)
 
 local CampusLife = {}
 
 local S = Catalog.SCALE -- studs per web unit
 local FAR = 1600
+local LOT_R = 130 + InView.SHADOW -- a lot (merged ones too) and its shadows: off the screen, nobody on it is moved
 local HIDDEN = CFrame.new(0, -10000, 0)
 
 ---------------------------------------------------------------------------------------------------
@@ -604,10 +606,11 @@ function CampusLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: num
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
 		local cam = workspace.CurrentCamera
+		local see = InView.now()
 		local eye = cam and cam.CFrame.Position
 		for _, have in lives do
 			local life = have.life
-			if eye and (eye - life.frame.Position).Magnitude > FAR then
+			if eye and (eye - life.frame.Position).Magnitude > FAR or not see(life.frame.Position, LOT_R) then
 				continue
 			end
 			life:step(time, dt, night, isNight, eye, list, cfs)

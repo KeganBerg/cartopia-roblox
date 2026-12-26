@@ -73,6 +73,8 @@ function Paint.coatStock(model: Model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("Paint") and d.Material == Enum.Material.SmoothPlastic then
 			gloss(d, d.Color, GLOSS_REFLECT)
+		elseif d:IsA("BasePart") and type(d:GetAttribute("Tone")) == "string" then
+			gloss(d, Color3.fromHex(d:GetAttribute("Tone") :: string), GLOSS_REFLECT)
 		end
 	end
 end
@@ -140,11 +142,14 @@ function Paint.apply(model: Model, job: Job, stripes: Model?)
 	local c = Paint.color(job.color, job.finish)
 	local coated = f.coat == true and PaintCoat.on
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d:GetAttribute("Paint") then
+		-- (Tone: a Sparkplug Customs build's second colour, in the same finish.)
+		local tone = d:IsA("BasePart") and d:GetAttribute("Tone")
+		if d:IsA("BasePart") and (tone or d:GetAttribute("Paint")) then
+			local own = if type(tone) == "string" then Paint.color(tone, job.finish) else c
 			if coated then
-				gloss(d, c, f.reflect)
+				gloss(d, own, f.reflect)
 			else
-				d.Color = c
+				d.Color = own
 				d.Material = f.material
 				d.MaterialVariant = ""
 				d.Reflectance = f.reflect
