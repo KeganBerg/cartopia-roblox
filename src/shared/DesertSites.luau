@@ -602,7 +602,7 @@ end
 
 -- Each: where it stands (u, v), and its arms: words and the (u, v) they point toward.
 Sites.FINGERPOSTS = {
-	{ u = -26, v = 9850, arms = { { name = "GULCH CITY", u = 240, v = 10330 }, { name = "SALT FLATS", u = -560, v = 10080 }, { name = "REDROCK MESAS", u = 420, v = 9930 } } },
+	{ u = -26, v = 9850, arms = { { name = "GULCH CITY", u = 240, v = 10330 }, { name = "SALT FLATS", u = -560, v = 10080 }, { name = "RALLY HQ", u = 420, v = 9930 } } },
 	{ u = 196, v = 10350, arms = { { name = "GULCH CITY", u = 700, v = 10580 }, { name = "HOODOO VALLEY", u = 150, v = 10850 }, { name = "CACTUS JUNCTION", u = 0, v = 9900 } } },
 	{ u = -600, v = 10140, arms = { { name = "BONE RIDGE", u = -1240, v = 11180 }, { name = "CACTUS JUNCTION", u = 0, v = 9890 } } },
 }

@@ -200,6 +200,7 @@ Desert.PAD_Y = Desert.FLOOR_Y + 1
 Desert.PADS = {
 	dial = { u = 150, v = 11352, r = 44, ease = 40 },
 	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
+	hq = { u = 572, v = 10110, r = 44, ease = 26 }, -- (Rally HQ by the first stage's start, shared/DesertHQ)
 	gulch = { u = 720, v = 10560, r = 120, ease = 50 },
 	church = { u = 640, v = 10440, r = 26, ease = 48, lift = 7 }, -- (up on a rise behind the town)
 	mine = { u = 1405, v = 11388, r = 30, ease = 25 },
