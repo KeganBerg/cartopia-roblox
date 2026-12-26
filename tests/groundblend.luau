@@ -111,7 +111,7 @@ return function(test)
 
 	test("groundblend: a farmyard in winter is part snowed over, its drive by the road clear", function()
 		local snow, bare = 0, 0
-		for _, f in Landscape.farms() do
+		for _, f in Landscape.FARMS do
 			for du = -60, 60, 10 do
 				for dv = -50, 50, 10 do
 					local x, z = f.x + du, f.z + dv
