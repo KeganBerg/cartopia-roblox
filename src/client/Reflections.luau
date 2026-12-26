@@ -128,8 +128,9 @@ local function near(at: Vector3, reach: number): { BasePart }
 			local list = cells[key(cx + dx, cz + dz)]
 			if list then
 				for _, p in list do
-					-- (A lamp that moves, on traffic say, is counted where it is now.)
-					if p.Parent and (p.Position - at).Magnitude < reach then
+					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
+					-- is left out: its ground height is stale and it carries its own light.)
+					if p.Parent and known[p] == cellOf(p.Position) and (p.Position - at).Magnitude < reach then
 						table.insert(out, p)
 					end
 				end
