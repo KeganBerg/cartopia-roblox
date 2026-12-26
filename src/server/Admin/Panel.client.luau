@@ -760,7 +760,7 @@ local function tabGive(list: Instance, c: any, who: string, redraw: (boolean?) -
 		pic.AnchorPoint = Vector2.new(0, 0.5)
 		pic.Position = UDim2.new(0, 12, 0.5, 0)
 		words(r, `{name}  {Ui.commas(c[field] or 0)}`, 52, 380)
-		local input = box(r, "Amount", UDim2.new(1, -368, 0.5, -19), UDim2.fromOffset(150, 38))
+		local input = box(r, "Amount", UDim2.new(1, -364, 0.5, -19), UDim2.fromOffset(150, 38))
 		local function typed(): number?
 			local v = amount(input.Text)
 			if not v then
