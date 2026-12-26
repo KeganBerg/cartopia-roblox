@@ -17,6 +17,14 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GeometryService = game:GetService("GeometryService")
+-- (Studio test switches below; IsStudio may be missing in the emulator.)
+local studio = (function()
+	local ok, v = pcall(function()
+		return RunService:IsStudio()
+	end)
+	return ok and v == true
+end)()
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Shape = require(Shared:WaitForChild("WindowRooms")) :: any
@@ -110,7 +118,9 @@ local function find(pane: BasePart): Found | false
 	local normal = pane.CFrame:VectorToWorldSpace(local_)
 	local parts = {}
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d ~= pane and not d:HasTag(TAG) then
+		-- Invisible parts (a town building's tap box covering the whole lot) aren't drawn, so they
+		-- are passed over, never moved: tapping still selects the building.
+		if d:IsA("BasePart") and d ~= pane and not d:HasTag(TAG) and d.Transparency < 0.99 then
 			table.insert(parts, d)
 		end
 	end
@@ -207,6 +217,18 @@ template.Material = Enum.Material.SmoothPlastic
 
 local MATERIALS: { [string]: Enum.Material } = { Wood = Enum.Material.Wood, Fabric = Enum.Material.Fabric, Grass = Enum.Material.Grass }
 
+-- Materials with no pattern to break: their walls are drawn as pieces (no CSG wait).
+local SMOOTH: { [Enum.Material]: boolean } = {
+	[Enum.Material.SmoothPlastic] = true,
+	[Enum.Material.Plastic] = true,
+	[Enum.Material.Neon] = true,
+	[Enum.Material.Glass] = true,
+	[Enum.Material.ForceField] = true,
+}
+local CSG = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise, SplitApart = false }
+-- Wall blocks CSG couldn't cut: left as they are.
+local failed: { [number]: boolean } = {}
+
 local function piece(model: Model, cf: CFrame, size: Vector3, like: BasePart?): Part
 	local p = template:Clone()
 	p.Size = size
@@ -272,6 +294,11 @@ local function build(body: BasePart, panes: { BasePart })
 	if #pieces == 0 then
 		return
 	end
+	-- The wall: the block with the room openings cut out by CSG, so its brick or wood pattern
+	-- runs on round the windows exactly as before (separate wall pieces would each start the
+	-- pattern again: seams). Smooth colours look the same either way and skip the wait.
+	-- (Studio only: workspace attribute RoomsCut = "pieces" forces pieces, for comparing.)
+	local cut = not SMOOTH[body.Material] and not (studio and workspace:GetAttribute("RoomsCut") == "pieces")
 	local use = Shape.usable(body.Size, list)
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
@@ -280,7 +307,9 @@ local function build(body: BasePart, panes: { BasePart })
 		local cf = body.CFrame * CFrame.new(p.x, p.y, p.z)
 		local size = Vector3.new(p.w, p.h, p.d)
 		if p.n == "Core" or p.n == "Wall" then
-			piece(model, cf, size, body)
+			if not cut then
+				piece(model, cf, size, body)
+			end
 		else
 			local part = piece(model, cf, size)
 			part.Name = p.n
@@ -332,6 +361,44 @@ local function build(body: BasePart, panes: { BasePart })
 		b.panes[s.pane] = s.pane.Transparency
 		s.pane.Transparency = SEE
 	end
+	built[idOf(body)] = b
+	if cut then
+		local holes = {}
+		for _, h in Shape.holes(body.Size, list) do
+			local hp = template:Clone()
+			hp.Size = Vector3.new(h.w, h.h, h.d)
+			hp.CFrame = body.CFrame * CFrame.new(h.x, h.y, h.z)
+			table.insert(holes, hp)
+		end
+		local ok, res = pcall(function()
+			return GeometryService:SubtractAsync(body, holes, CSG)
+		end)
+		for _, hp in holes do
+			hp:Destroy()
+		end
+		local wall = ok and type(res) == "table" and res[1]
+		if built[idOf(body)] ~= b or not body.Parent or body.CFrame ~= b.cf then
+			-- (Dropped or moved while the cut was made.)
+			if wall then
+				wall:Destroy()
+			end
+			model:Destroy()
+			return
+		end
+		if not wall or not wall:IsA("BasePart") then
+			-- No CSG here: leave this building as it was, and don't try it again.
+			built[idOf(body)] = nil
+			model:Destroy()
+			failed[idOf(body)] = true
+			return
+		end
+		wall.Name = "Wall"
+		wall.Anchored = true
+		wall.CanCollide = false
+		wall.CanQuery = false
+		wall.CanTouch = false
+		wall.Parent = model
+	end
 	model.Parent = folder
 	for _, p in b.hidden do
 		p.LocalTransparencyModifier = 1
@@ -355,7 +422,6 @@ local function build(body: BasePart, panes: { BasePart })
 			end
 		end))
 	end
-	built[idOf(body)] = b
 end
 
 -- ---- Watching ---------------------------------------------------------------------------------
@@ -382,7 +448,7 @@ function WindowRooms.start()
 			local low = Detail.low()
 			local reach, out, max = if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX
 			-- Studio only: workspace attribute RoomsTest = "off" drops every room (frame-rate checks).
-			if RunService:IsStudio() and workspace:GetAttribute("RoomsTest") == "off" then
+			if studio and workspace:GetAttribute("RoomsTest") == "off" then
 				max = 0
 			end
 			-- Each wall block's panes near enough, and its nearest pane's distance.
@@ -396,7 +462,7 @@ function WindowRooms.start()
 					continue
 				end
 				local fd = resolve(pane)
-				if fd then
+				if fd and not failed[idOf(fd.body)] then
 					local bk = idOf(fd.body)
 					local e = bodies[bk]
 					if not e then
@@ -442,7 +508,8 @@ function WindowRooms.start()
 		while #queue > 0 and os.clock() - start < BUDGET do
 			local w = table.remove(queue, 1) :: any
 			if not built[idOf(w.body)] and w.body.Parent then
-				build(w.body, w.panes)
+				-- (Its own thread: a CSG cut waits for the result.)
+				task.spawn(build, w.body, w.panes)
 			end
 		end
 	end)

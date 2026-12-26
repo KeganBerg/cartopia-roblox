@@ -96,4 +96,33 @@ return function(test)
 		assert(use[1] == false and use[2] == true and use[3] == false, "picks")
 		assert(#WR.carve({ X = 2, Y = 8, Z = 10 }, { { axis = "X", sign = 1, u0 = -1, u1 = 1, v0 = 0, v1 = 2, seed = 1 } }) == 0, "too thin")
 	end)
+
+	test("windowrooms: CSG holes match each room's opening and stay inside the block", function()
+		local size = { X = 12, Y = 10, Z = 8 }
+		local panes = {
+			{ axis = "X", sign = 1, u0 = -2, u1 = 1, v0 = -1, v1 = 2, seed = 1 },
+			{ axis = "Z", sign = -1, u0 = -3, u1 = -1, v0 = 0, v1 = 3, seed = 2 },
+			{ axis = "Z", sign = 1, u0 = 5.5, u1 = 6, v0 = 0, v1 = 2, seed = 3 }, -- in the corner: none
+		}
+		local holes = WR.holes(size, panes)
+		assert(#holes == 2, `holes {#holes}`)
+		local backs = {}
+		for _, p in WR.carve(size, panes) do
+			if p.n == "RoomBack" then
+				backs[p.pane :: number] = p
+			end
+		end
+		for _, h in holes do
+			local b = backs[h.pane :: number]
+			assert(b, "a hole without a room")
+			-- Same opening as the room's back wall, reaching from outside the face to its back.
+			if panes[h.pane :: number].axis == "X" then
+				assert(math.abs(h.y - b.y) < 1e-6 and math.abs(h.z - b.z) < 1e-6 and math.abs(h.h - b.h) < 1e-6 and math.abs(h.d - b.d) < 1e-6, "X opening")
+				assert(h.x + h.w / 2 > size.X / 2 and h.x - h.w / 2 <= b.x + b.w / 2 + 1e-6, "X depth")
+			else
+				assert(math.abs(h.y - b.y) < 1e-6 and math.abs(h.x - b.x) < 1e-6 and math.abs(h.h - b.h) < 1e-6 and math.abs(h.w - b.w) < 1e-6, "Z opening")
+				assert(h.z - h.d / 2 < -size.Z / 2 and h.z + h.d / 2 >= b.z - b.d / 2 - 1e-6, "Z depth")
+			end
+		end
+	end)
 end

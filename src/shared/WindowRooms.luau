@@ -315,4 +315,29 @@ function WindowRooms.carve(size: Size, panes: { Pane }): { Piece }
 	return out
 end
 
+-- The room openings alone, to cut out of the whole block in one go (client/WindowRooms uses
+-- CSG for this, so the block's brick or wood pattern runs on round the windows unbroken, which
+-- separate wall pieces can't do: each would start the pattern again). One box per usable pane,
+-- from just outside the face to the back of its room.
+function WindowRooms.holes(size: Size, panes: { Pane }): { Piece }
+	local out: { Piece } = {}
+	local use = WindowRooms.usable(size, panes)
+	local depths = WindowRooms.depths(size, panes)
+	local hx, hz = size.X / 2, size.Z / 2
+	for i, p in panes do
+		if not use[i] then
+			continue
+		end
+		local D = depths[p.axis .. tostring(p.sign)]
+		local w0, w1 = -0.05, D -- depth in from the face
+		local u, v, w = (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (w0 + w1) / 2
+		if p.axis == "X" then
+			table.insert(out, { n = "Hole", x = p.sign * (hx - w), y = v, z = u, w = w1 - w0, h = p.v1 - p.v0, d = p.u1 - p.u0, pane = i })
+		else
+			table.insert(out, { n = "Hole", x = u, y = v, z = p.sign * (hz - w), w = p.u1 - p.u0, h = p.v1 - p.v0, d = w1 - w0, pane = i })
+		end
+	end
+	return out
+end
+
 return WindowRooms
