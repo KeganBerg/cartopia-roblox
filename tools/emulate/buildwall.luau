@@ -85,7 +85,7 @@ for _, a in show:GetChildren() do
 	if a:FindFirstChildOfClass("Model") then
 		cars += 1
 	end
-	print(`{a.Name}: "{card:FindFirstChild("Name").Text}" / "{card.By.Text}"`)
+	print(`{a.Name}: "{card:FindFirstChild("Name").Text}" / "{card.By.Text}" / "{card.Votes.Text}"`)
 end
 print(`buildwall: {#parts} parts, {cars} cars`)
 

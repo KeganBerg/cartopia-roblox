@@ -567,14 +567,14 @@ function Sparkplug.build(parent: Instance): Model
 		box(wall, "Stage", Vector3.new(w, Wl.h, d), cx, T + Wl.h / 2, cz, NAVY, { Material = M.SmoothPlastic })
 		box(wall, "StageTop", Vector3.new(w - 1, 0.1, d - 1), cx, T + Wl.h + 0.05, cz, NAVY_LIGHT, { Material = M.SmoothPlastic, CanCollide = false })
 		box(wall, "StageTrim", Vector3.new(w + 0.4, 0.3, d + 0.4), cx, T + Wl.h - 0.15, cz, GOLD, { Material = M.Metal })
-		-- A step up at the front, and the rank under each turntable on the front.
+		-- A step up at the front, and the rank under each turntable, stood on the step.
 		box(wall, "StageStep", Vector3.new(w - 6, Wl.h / 2, 2), cx, T + Wl.h / 4, Wl.z0 - 1, NAVY_LIGHT, { Material = M.SmoothPlastic })
 		for i, x in Wl.slots do
 			-- The turntable: a dark disc with a soft cyan ring of light round its edge.
 			drum(wall, "Turntable", Wl.d, 0.4, x, T + Wl.h, Wl.z, IRON, { Material = M.DiamondPlate })
 			drum(wall, "TurntableRing", Wl.d + 0.6, 0.2, x, T + Wl.h, Wl.z, CYAN, { Material = M.Neon, Transparency = 0.35, CanCollide = false })
 			drum(wall, "TurntableHub", Wl.d - 3, 0.42, x, T + Wl.h, Wl.z, STEEL_DARK, { Material = M.Metal })
-			local plate = box(wall, "Rank", Vector3.new(4.4, 1.3, 0.3), x, T + Wl.h / 2 + 0.1, Wl.z0 - 0.2, GOLD, { Material = M.Metal })
+			local plate = box(wall, "Rank", Vector3.new(4.4, 1.3, 0.3), x, T + Wl.h / 2 + 0.65, Wl.z0 - 0.4, GOLD, { Material = M.Metal })
 			words(plate, tostring(i), IRON, GOLD)
 			-- A spotlight up on the name board's frame, soft and steady, on each car.
 			local spot = box(wall, "WallSpot", Vector3.new(1.4, 1.4, 1.4), x, T + 11.4, Wl.z1 - 1.6, IRON, { Material = M.Metal }, CFrame.Angles(math.rad(-45), 0, 0))

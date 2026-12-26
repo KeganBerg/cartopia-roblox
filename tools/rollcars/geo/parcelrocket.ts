@@ -60,11 +60,11 @@ export function parcelrocketGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
 
   // Sides: the white swoosh ending in rocket flames, the parcel badge, door seams, handles, pipes.
   for (const sd of SIDES) {
-    const swoosh: [number, number][] = [[-0.56, 0.05], [0.05, 0.08], [0.1, 0.06], [0.12, 0.02], [0.05, 0.0], [-0.56, -0.02]]
+    const swoosh: [number, number][] = [[-0.49, 0.05], [0.05, 0.08], [0.1, 0.06], [0.12, 0.02], [0.05, 0.0], [-0.49, -0.02]]
     S.wall('cream', poly(swoosh.map(([z, y]) => [-z, y])), sd, 0, 0.42, 0.003)
     const flame = (part: 'tail' | 'amber', len: number, hh: number, y: number, out: number) => {
       const pts: [number, number][] = [[0, hh], [len * 0.5, hh * 0.6], [len, 0], [len * 0.5, -hh * 0.6], [0, -hh]]
-      S.wall(part, poly(pts.map(([z, yy]) => [z, yy])), sd, -0.56, y, out)
+      S.wall(part, poly(pts.map(([z, yy]) => [z, yy])), sd, -0.48, y, out)
     }
     flame('tail', 0.16, 0.05, 0.45, 0.004)
     flame('amber', 0.1, 0.03, 0.45, 0.005)

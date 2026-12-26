@@ -110,14 +110,14 @@ local function upper(s: any): string
 	return string.upper(tostring(s or ""))
 end
 
--- A card over a car (or an empty turntable): a big line and a small one, in the game's sign look.
-local function card(anchor: BasePart, height: number): (TextLabel, TextLabel)
+-- A card over a car (or an empty turntable): a big line and two smaller ones, in the game's sign look.
+local CARD_H = 4.6 -- studs
+local function card(anchor: BasePart): (BillboardGui, TextLabel, TextLabel, TextLabel)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "BuildCard"
 	-- Sized in studs, so it shrinks with distance like a sign and three cards side by side never
-	-- run into each other from the road.
-	gui.Size = UDim2.fromScale(13, 3.5)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	-- run into each other from the road (from the side, client/BuildWall keeps the nearest).
+	gui.Size = UDim2.fromScale(13, CARD_H)
 	gui.MaxDistance = 160
 	gui.LightInfluence = 0
 	gui.Parent = anchor
@@ -136,9 +136,11 @@ local function card(anchor: BasePart, height: number): (TextLabel, TextLabel)
 		t.Parent = gui
 		return t
 	end
-	local big = line("Name", 0, 0.58, Font.new("rbxasset://fonts/families/LuckiestGuy.json"), Color3.fromHex("#ffd23f"))
-	local small = line("By", 0.6, 0.4, Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold), Color3.new(1, 1, 1))
-	return big, small
+	local big = line("Name", 0, 0.42, Font.new("rbxasset://fonts/families/LuckiestGuy.json"), Color3.fromHex("#ffd23f"))
+	local bold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	local small = line("By", 0.43, 0.28, bold, Color3.new(1, 1, 1))
+	local votes = line("Votes", 0.72, 0.28, bold, Color3.new(1, 1, 1))
+	return gui, big, small, votes
 end
 
 -- A build's car drawn on the server at `spot` (nose to the road), painted, anchored. nil: no drawing.
@@ -171,7 +173,7 @@ local function drawCar(model: string, build: any, spot: CFrame, parent: Instance
 end
 
 -- One place a car stands: its car (if any), its card, and what it shows now.
-type Spot = { cf: CFrame, anchor: BasePart, big: TextLabel, small: TextLabel, car: Model?, model: string?, n: number? }
+type Spot = { cf: CFrame, anchor: BasePart, gui: BillboardGui, big: TextLabel, small: TextLabel, votes: TextLabel, car: Model?, model: string?, n: number? }
 
 local function newSpot(folder: Instance, cf: CFrame, name: string): Spot
 	local anchor = Instance.new("Part")
@@ -184,8 +186,25 @@ local function newSpot(folder: Instance, cf: CFrame, name: string): Spot
 	anchor.Size = Vector3.new(1, 1, 1)
 	anchor.CFrame = cf
 	anchor.Parent = folder
-	local big, small = card(anchor, 6.8)
-	return { cf = cf, anchor = anchor, big = big, small = small }
+	local gui, big, small, votes = card(anchor)
+	local s: Spot = { cf = cf, anchor = anchor, gui = gui, big = big, small = small, votes = votes }
+	return s
+end
+
+-- The card floats clear above the car, whatever its height (its middle, studs over the anchor),
+-- high enough that the roof doesn't cover it when it's seen from close by.
+local function lift(s: Spot)
+	local top = 4.2
+	if s.car then
+		for _, p in s.car:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				local cf, half = p.CFrame, p.Size / 2
+				local up = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+				top = math.max(top, cf.Position.Y + up - s.cf.Position.Y)
+			end
+		end
+	end
+	s.gui.StudsOffsetWorldSpace = Vector3.new(0, math.min(top, 7) + 1.1 + CARD_H / 2, 0)
 end
 
 local function show(s: Spot, row: any?, empty: { string })
@@ -199,15 +218,18 @@ local function show(s: Spot, row: any?, empty: { string })
 		if row then
 			s.car = drawCar(row.model, row.build, s.cf, s.anchor)
 		end
+		lift(s)
 		-- (The spinning turntables turn the car: client/BuildWall, by the anchor's "Spin".)
 	end
 	if row and s.car then
 		local b = row.build or {}
 		s.big.Text = upper(b.name or "")
-		s.small.Text = `{W.number(tonumber(b.serial) or 0)} by {row.by}   ❤🔥 {row.n}`
+		s.small.Text = `{W.number(tonumber(b.serial) or 0)} by {row.by}`
+		s.votes.Text = `❤🔥 {row.n}`
 	else
 		s.big.Text = empty[1]
 		s.small.Text = empty[2]
+		s.votes.Text = empty[3]
 	end
 	s.anchor:SetAttribute("Model", s.model)
 end
@@ -229,8 +251,13 @@ function BuildVotes.start()
 		wall[i] = s
 	end
 	local podium = newSpot(folder, Sparkplug.podiumSpot(), "Podium")
-	local EMPTY_WALL = { "YOUR BUILD HERE", "Most ❤ and 🔥 votes this week" }
-	local EMPTY_PODIUM = { "BUILD OF THE WEEK", "Last week's most voted build (5+)" }
+	podium.anchor:SetAttribute("Spin", true)
+	for _, s in wall do
+		lift(s)
+	end
+	lift(podium)
+	local EMPTY_WALL = { "YOUR BUILD HERE", "Get the most votes", "❤🔥 this week" }
+	local EMPTY_PODIUM = { "BUILD OF THE WEEK", "Last week's top build", "5+ votes ❤🔥" }
 
 	-- Build of the Week: last week's record, read again every 10 minutes.
 	local best: any = nil
