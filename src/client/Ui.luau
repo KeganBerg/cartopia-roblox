@@ -183,6 +183,11 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 			l:SetAttribute("CrispSize", base)
 		end
 		local target = math.ceil(Ui.CRISP_MIN_PX / math.max(scale.Scale, 0.1))
+		-- (A label in a row that must all match can set its own limit.)
+		local most = l:GetAttribute("CrispMax")
+		if type(most) == "number" then
+			target = math.min(target, most)
+		end
 		if (base :: number) >= target then
 			if l.TextSize ~= base then
 				mine[l] = base :: number
@@ -1331,8 +1336,8 @@ function Ui.clearTopLeft(g: GuiObject, x: number, pad: number?, scale: number?)
 	end)
 end
 
-function Ui.textWidth(text: string, size: number): number
-	return TextService:GetTextSize(Ui.translate(text), size, Ui.displayEnum(size), Vector2.new(10000, 1000)).X
+function Ui.textWidth(text: string, size: number, font: Enum.Font?): number
+	return TextService:GetTextSize(Ui.translate(text), size, font or Ui.displayEnum(size), Vector2.new(10000, 1000)).X
 end
 
 -- The biggest whole text size, from `size` down to `minSize` (default 8), at which `text` is no wider

@@ -14,6 +14,7 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("M
 local CallCardLooks = require(ReplicatedStorage.Shared:WaitForChild("CallCardLooks")) :: any
 local IconImages = require(ReplicatedStorage.Shared:WaitForChild("IconImages")) :: any
 local AuraTextures = require(ReplicatedStorage.Shared:WaitForChild("AuraTextures")) :: any
+local TrophyArt = require(ReplicatedStorage.Shared:WaitForChild("TrophyArt")) :: any
 local AvatarFaces = require(ReplicatedStorage.Shared:WaitForChild("AvatarFaces")) :: any
 local Pictures = require(script.Parent.Pictures)
 
@@ -86,6 +87,11 @@ function Splash.start()
 		for _, id in group do
 			Pictures.resolve(id)
 		end
+	end
+	-- The event and chapter trophies' sheets, each once somebody sees it. (Never looked up before
+	-- 2026-12-26: as the decal's own id the Events menu's big trophy was a blank box in Studio.)
+	for _, id in TrophyArt.ids do
+		Pictures.offer(id)
 	end
 	-- Then the Call Cards' sheets.
 	for _, id in CallCardLooks.sheets do

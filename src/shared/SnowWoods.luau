@@ -17,6 +17,7 @@ end
 local Snow = shared("Snowcrest")
 local SnowTown = shared("SnowTown")
 local SnowRuns = shared("SnowRuns")
+local SnowTrack = shared("SnowTrack")
 local RoadClear = shared("RoadClear")
 local Landscape = shared("Landscape")
 
@@ -108,6 +109,10 @@ function Woods.clear(x: number, z: number, u: number, v: number): boolean
 	-- Off the ski runs (their edges are lined with pines, a little way back) and from under the lifts.
 	local run = SnowRuns.near(u, v)
 	if run and run < 14 then
+		return false
+	end
+	-- ... and off the Glacier Rally's track.
+	if SnowTrack.near(u, v) < SnowTrack.HALF + 13 then
 		return false
 	end
 	for _, l in Woods.LIFTS do

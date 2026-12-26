@@ -734,7 +734,9 @@ function Storms.fate(s: Storm, farmSeed: number, name: string, x: number, y: num
 end
 
 -- The fastest a car can be lifted: within this much of the funnel's middle, the wind takes it
--- (Part 2 sets it down again EJECT studs away, no harm done).
+-- and sets it down again EJECT studs away, no harm done; but the chase is over till the next storm:
+-- no more probes, photos or core punch (Kegan, 2026-12-26: "Swept away: chase over"). What's been
+-- earned is kept, and probes already down still score. On foot the same.
 Storms.LIFT_IN = 0.5 -- of the funnel's width
 Storms.EJECT = 80
 
@@ -783,6 +785,11 @@ function Storms.payFor(kind: string, ef: number, stars: number?): { coins: numbe
 		return { coins = round(P.core.coins * mult), xp = 0, gems = if ef >= 4 then P.core.bigGems else P.core.gems }
 	end
 	return { coins = 0, xp = 0, gems = 0 }
+end
+
+-- Is a player caught, d studs from the funnel's middle?
+function Storms.caught(st: State, d: number): boolean
+	return st.phase == "tornado" and d < st.width * Storms.LIFT_IN
 end
 
 -- A photo's stars: how close you are and how square the funnel is in the frame (angle: degrees
@@ -853,6 +860,7 @@ export type Record = {
 	photo: number, -- the best photo's stars paid in it
 	core: boolean, -- its core punch paid
 	ms: number, -- the milestones given (MILESTONES[i].bit)
+	out: boolean, -- swept away by it: no more probes, photos or core punch till the next one
 }
 
 function Storms.clean(raw: any): Record
@@ -874,19 +882,20 @@ function Storms.clean(raw: any): Record
 		photo = n(r.photo),
 		core = r.core == true,
 		ms = n(r.ms),
+		out = r.out == true,
 	}
 end
 
 -- The record moved on to storm i (a new storm: its probes, photo and core start fresh).
 function Storms.onStorm(r: Record, i: number): Record
 	if r.storm ~= i then
-		r.storm, r.used, r.photo, r.core = i, 0, 0, false
+		r.storm, r.used, r.photo, r.core, r.out = i, 0, 0, false, false
 	end
 	return r
 end
 
 function Storms.encode(r: Record): string
-	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0, r.ms }, ",")
+	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0, r.ms, if r.out then 1 else 0 }, ",")
 end
 
 function Storms.decode(s: any): Record
@@ -898,7 +907,7 @@ function Storms.decode(s: any): Record
 	for part in string.gmatch(s, "[^,]+") do
 		table.insert(v, tonumber(part) or 0)
 	end
-	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1, ms = v[12] })
+	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1, ms = v[12], out = v[13] == 1 })
 end
 
 -- ---- Milestones (once each; Kegan's approved plan, 2026-12-25) -----------------------------------
@@ -956,6 +965,7 @@ Storms.HELLO = {
 	{ who = "rae", line = "Get close and press PROBE to drop a probe in its path. It pays if the tornado passes within 60 studs." },
 	{ who = "rae", line = "Press PHOTO for a storm shot: closer and dead centre gets 3 stars." },
 	{ who = "rae", line = "Brave? Drive the ring round the funnel for 5 seconds. That's a core punch: coins and gems." },
+	{ who = "rae", line = "Don't touch the funnel! It'll sweep you away, and your chase is over until the next storm." },
 	{ who = "rae", line = "Chase enough storms and you'll earn titles, gems, an aura and my Doppler truck. Tap 🏆 on my kit to see them." },
 }
 

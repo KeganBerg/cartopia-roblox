@@ -577,6 +577,28 @@ local function wheelKeys(): { [string]: boolean }
 end
 Builder.wheelKeys = wheelKeys
 
+-- One part's full-detail mesh, if it's made by now and the part hasn't got it (also for a copy some
+-- module keeps to clone from, which no search of the world finds: client/Dogs, client/AnimalMeshes).
+function Builder.sharpenPart(d: Instance): boolean
+	if not d:IsA("MeshPart") or d.RenderFidelity == Enum.RenderFidelity.Precise then
+		return false
+	end
+	local key = d:GetAttribute("Sharp")
+	local sharp = type(key) == "string" and meshParts[key]
+	if not sharp or sharp.RenderFidelity ~= Enum.RenderFidelity.Precise then
+		return false
+	end
+	local cf, size = d.CFrame, d.Size
+	local ok = pcall(function()
+		(d :: any):ApplyMesh(sharp)
+	end)
+	if ok then
+		d.Size = size
+		d.CFrame = cf
+	end
+	return ok
+end
+
 -- Puts the full-detail wheels on parts built before they were made: every wheel part under
 -- these roots still at Roblox's own detail takes its full-detail mesh (MeshPart:ApplyMesh keeps
 -- the part itself, so turning-wheel rigs and leaning copies still hold it). Returns how many.
@@ -584,21 +606,7 @@ function Builder.sharpenParts(roots: { Instance }): number
 	local n = 0
 	for _, root in roots do
 		for _, d in root:GetDescendants() do
-			if not d:IsA("MeshPart") then
-				continue
-			end
-			local key = d:GetAttribute("Sharp")
-			local sharp = type(key) == "string" and meshParts[key]
-			if not sharp or sharp.RenderFidelity ~= Enum.RenderFidelity.Precise or d.RenderFidelity == Enum.RenderFidelity.Precise then
-				continue
-			end
-			local cf, size = d.CFrame, d.Size
-			local ok = pcall(function()
-				(d :: any):ApplyMesh(sharp)
-			end)
-			if ok then
-				d.Size = size
-				d.CFrame = cf
+			if Builder.sharpenPart(d) then
 				n += 1
 			end
 		end

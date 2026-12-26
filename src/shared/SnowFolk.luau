@@ -1,7 +1,7 @@
 --!strict
 -- Who's about in Snowcrest Peaks, and what smokes and steams (client/SnowLife draws them): couples
 -- strolling round Alpenglow's plaza, skaters gliding round its rink, people resting on the benches,
--- ice fishers on their stools on Lake Glassmere, guests round Hollowmere Lodge's fountain and fire
+-- ice fishers on their stools on Lake Glassmere, spectators in its grandstand, guests round Hollowmere Lodge's fountain and fire
 -- bowl, bathers in Steamvale's pools, a driver at the Snowcat Depot, the patrol at Rescue Hut 7.
 --
 -- Everyone who moves goes round a closed loop, so nobody ever spins on the spot to turn back.
@@ -19,6 +19,7 @@ end
 local Snow = shared("Snowcrest")
 local Town = shared("SnowTown")
 local SnowPlaces = shared("SnowPlaces")
+local SnowLake = shared("SnowLake")
 
 local SnowFolk = {}
 
@@ -215,6 +216,13 @@ function SnowFolk.people(): { One }
 	for _, e in { -1, 1 } do
 		local x, z = SnowPlaces.toWorld(W, e * 12.5 + 0.9, -4.5)
 		add("sit", "winter", x, W.y + 1.55, z, W.yaw + PI).sip = e == 1
+	end
+
+	-- ---- Watching the ice races from the grandstand (shared/SnowLake).
+	for i, q in { { 0, -9, 0 }, { 0, -6.6, 0 }, { 1, 5, 0 }, { 1, 30, 0 }, { 2, -33, 0 }, { 2, -30.6, 0 }, { 3, 10, 0 }, { 4, -4, 0 }, { 0, 27, 0 }, { 1, -26, 0 } } do
+		local y, z = SnowLake.row(q[1])
+		local x0, z0 = SnowPlaces.toWorld(SnowLake.STAND, q[2], z)
+		add("sit", "winter", x0, SnowLake.STAND.y + y + 1.63, z0, SnowLake.STAND.yaw + PI).sip = i % 3 == 1
 	end
 
 	-- ---- The Snowcat Depot's driver, and the patrol at Rescue Hut 7.

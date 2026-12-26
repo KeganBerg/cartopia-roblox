@@ -95,6 +95,8 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Mud = Enum.Material.Mud,
+	-- (The desert's red rock. Of the nine stones tried on the same cliff, the only one that draws
+	-- red, smooth and layered: Concrete comes out beige and blocky, Slate mauve, Studio 2026-12-26.)
 	Sandstone = Enum.Material.Sandstone,
 	Limestone = Enum.Material.Limestone,
 	Salt = Enum.Material.Salt,
@@ -392,14 +394,17 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
-					if h - floor > CLIFF then
+					local sheer = h - floor > CLIFF
+					if sheer or (season == "winter" and deep) then
+						-- (In winter all the rim's rock, not only its sheer faces: the gentler rock at their
+						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
 						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
 							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
-						elseif (deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone then
+						elseif sheer and ((deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Sand) then
 							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
 							-- each column's top, showed as rows of yellow dots, and run on across the face as
 							-- stair-stepped yellow stripes (Studio, 2026-12-26).

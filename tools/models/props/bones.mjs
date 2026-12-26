@@ -67,6 +67,28 @@ export const cut = (k, f, ...gs) => (x, y, z) => {
   for (const g of gs) d = smax(d, -g(x, y, z), k)
   return d
 }
+// f with the soft fillet it makes where it meets g (both in f's own space): each of two shapes that
+// turn on each other gets its half, so together they look like one skin, and either still ends
+// tidily inside the other. sink: this one lies that far under where the two halves overlap, so they
+// don't fight over the same spot.
+export const meld = (k, f, g, sink = 0) => (x, y, z) => {
+  const a = f(x, y, z), b = g(x, y, z)
+  if (b > k) return a
+  return smax(smin(a, b, k) + sink * clamp(2 - (2 * b) / k, 0, 1), a - k * 0.3, k * 0.04)
+}
+// Which way f faces for the light, taken together with g so no seam shows where they meet; well
+// inside g (seen only once they've turned) it's f's own way. own: f's, if not simply its slope.
+export const meldLight = (k, f, g, own = (x, y, z) => grad(f, x, y, z, 0.006)) => {
+  const both = union(k, f, g)
+  return (x, y, z) => {
+    const b = g(x, y, z)
+    const n = own(x, y, z)
+    if (b > k) return n
+    const w = clamp(-b / k, 0, 1) ** 0.5, m = grad(both, x, y, z, 0.006).map((v, i) => v * (1 - w) + n[i] * w)
+    const l = len3(...m) || 1
+    return m.map((v) => v / l)
+  }
+}
 // A shape moved and turned: f drawn with its origin at o, turned yaw about y, then pitch about x,
 // then roll about z (radians).
 export function place(f, o, yaw = 0, pitch = 0, roll = 0) {

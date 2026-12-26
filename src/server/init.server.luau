@@ -3430,6 +3430,18 @@ do
 		else
 			warn(`Desert rally: {rally}`)
 		end
+		-- Snowcrest Peaks' ice races (server/IceRaces, shared/IceRaces): the same code and hooks; Kegan's
+		-- prizes (10,000 coins for each race's first Gold; Gold on all four: Spindrift, 50,000 coins and
+		-- the Ice Racer title).
+		local okI, ice = pcall((require(script.IceRaces) :: any).start, remotes, raceOpts)
+		if okI and ice then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or ice:racing(player.UserId)
+			end
+		else
+			warn(`Ice races: {ice}`)
+		end
 	end
 	-- Snowcrest Peaks' skis and three timed runs (server/SkiRuns, shared/SkiRaces): medals and best
 	-- times kept the same way; Kegan's prizes (5,000 coins for each run's first Gold; Gold on all

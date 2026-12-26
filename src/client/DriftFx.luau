@@ -26,7 +26,9 @@ local RunService = game:GetService("RunService")
 
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
+local Mixer = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Mixer")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
+local Snow = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Snowcrest")) :: any
 local AuraTextures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 
@@ -42,6 +44,12 @@ local MARK_LIFE = 5 -- seconds a mark stays dark
 local MARK_FADE = 2.5 -- then fades away over this long
 local MARK_DARK = Color3.fromHex("#282a2d")
 local MARK_LIGHT = Color3.fromHex("#36383c")
+-- On Snowcrest Peaks' ice (shared/Snowcrest.grip): scratches paler than the ice, the spray and
+-- powder thinner than tyre smoke, a soft hiss in place of the squeal.
+local ICE_DARK, ICE_LIGHT = Color3.fromHex("#dcedf5"), Color3.fromHex("#c6dfeb")
+local ICE_WIDTH = 0.45 -- studs dig a thin line, not a tyre's whole width
+local ICE_SMOKE = 0.45
+local HISS = 9114057104 -- (the one your skis make: client/Skiing)
 local MAX_MARKS = 180
 local SQUEAL_EVERY = 1.1
 local NEAR_CLEAR = 110 -- another player's drift this close to our camera gets the see-through smoke
@@ -257,7 +265,7 @@ local function cloudFor(key: string, clear: boolean): Cloud
 end
 
 -- A flat dark strip on the road from `a` to `b`, sitting just above `normal`'s surface.
-local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number)
+local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number, ice: boolean)
 	local m = marks[nextMark]
 	if not m or not m.part.Parent then
 		local p = Instance.new("Part")
@@ -278,11 +286,11 @@ local function lay(a: Vector3, b: Vector3, normal: Vector3, strength: number)
 	local up = if normal.Magnitude > 0.5 then normal.Unit else Vector3.yAxis
 	local along = (b - a).Unit
 	-- Lifted a little off the road so it never flickers into it.
-	mark.part.Size = Vector3.new(MARK_WIDTH, 0.05, len + 0.1)
+	mark.part.Size = Vector3.new(if ice then ICE_WIDTH else MARK_WIDTH, 0.05, len + 0.1)
 	mark.part.CFrame = CFrame.lookAt(mid + up * 0.12, mid + up * 0.12 + along, up)
 	-- Solid while it's fresh, and lighter grey for a gentler slide: Roblox draws see-through parts
 	-- on top of the smoke, and see-through pieces show a dark bar wherever two overlap.
-	mark.part.Color = MARK_LIGHT:Lerp(MARK_DARK, strength)
+	mark.part.Color = if ice then ICE_LIGHT:Lerp(ICE_DARK, strength) else MARK_LIGHT:Lerp(MARK_DARK, strength)
 	mark.part.Transparency = 0
 	mark.part:SetAttribute("Base", 0)
 	mark.born = os.clock()
@@ -310,9 +318,41 @@ local function quiet(key: string)
 	end
 end
 
+-- Whether a car there slides on ice (asked only up in the resort).
+local function onIce(at: Vector3): boolean
+	return player:GetAttribute("InSnowcrest") == true and Snow.grip(at.X, at.Z) < 0.9
+end
+
+-- The hiss of this player's own slide on ice, eased in and out.
+local hiss: Sound? = nil
+local function hissing(want: number, dt: number)
+	local s = hiss
+	if want > 0 and not s then
+		s = Mixer.sound(HISS, Mixer.effects, "IceSlide")
+		if s then
+			s.Looped = true
+			local eq = Instance.new("EqualizerSoundEffect")
+			eq.HighGain, eq.MidGain, eq.LowGain = -16, -3, -4
+			eq.Parent = s
+			s:Play()
+			hiss = s
+		end
+	end
+	if s then
+		Mixer.ease(s, 0.16 * want, 0.18, dt)
+		s.PlaybackSpeed = 0.8 + 0.25 * want
+		if want <= 0 and s.Volume < 0.003 then
+			s:Destroy()
+			hiss = nil
+		end
+	end
+end
+
 -- Smoke and marks under one car's back wheels this frame. cf: the car's avatar root (it faces the
 -- car's nose, -Z); strength 0..1; clear: the see-through version kept out of the chase camera.
 local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
+	local ice = onIce(cf.Position)
+	local thick = if ice then ICE_SMOKE else 1
 	local c = cloudFor(key, clear)
 	local low = c.low
 	local grounded = 0
@@ -335,9 +375,9 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 				else cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.5, 0.75, 0.5))
 			local from = at + Vector3.new(0, 0.9, 0)
 			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = if clear
+			e.Rate = thick * (if clear
 				then (if low then 4 + 6 * strength else 7 + 13 * strength)
-				else (if low then 6 + 8 * strength else 10 + 18 * strength)
+				else (if low then 6 + 8 * strength else 10 + 18 * strength))
 			if sp then
 				sp.Rate = (12 + 28 * strength) * (if clear then 0.5 else 1)
 			end
@@ -348,7 +388,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 			if not prev then
 				last[k] = at
 			elseif (at - prev).Magnitude >= MARK_STEP then
-				lay(prev, at, hit.Normal, strength)
+				lay(prev, at, hit.Normal, strength, ice)
 				last[k] = at
 			end
 		else
@@ -363,7 +403,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 	if grounded > 0 then
 		local at = mid / grounded + Vector3.new(0, 1.6, 0)
 		c.parts[3].CFrame = CFrame.lookAt(at, at + cf:VectorToWorldSpace(Vector3.new(0, 0.6, 1)))
-		c.haze.Rate = if clear then 0 elseif low then 1 + 1.2 * strength else 2 + 2.4 * strength
+		c.haze.Rate = thick * (if clear then 0 elseif low then 1 + 1.2 * strength else 2 + 2.4 * strength)
 	else
 		c.haze.Rate = 0
 	end
@@ -389,7 +429,7 @@ local function filter()
 	rayParams.FilterDescendantsInstances = list
 end
 
-local function step(_dt: number)
+local function step(dt: number)
 	local now = os.clock()
 	-- Old marks fade, then hide.
 	for _, m in marks do
@@ -409,11 +449,14 @@ local function step(_dt: number)
 	local sliding = root ~= nil and CarDrive.isActive() and math.abs(slip) > math.rad(9) and math.abs(CarDrive.speed()) > 10
 	if not sliding or not root then
 		quiet("me")
+		hissing(0, dt)
 		wasSliding = false
 		return
 	end
 	filter()
-	if not wasSliding or now >= squealAt then
+	local ice = CarDrive.grip() < 0.9
+	hissing(if ice then 0.3 + 0.7 * strengthOf(slip) else 0, dt)
+	if not ice and (not wasSliding or now >= squealAt) then
 		Sfx.arcade.squeal()
 		squealAt = now + SQUEAL_EVERY
 	end
