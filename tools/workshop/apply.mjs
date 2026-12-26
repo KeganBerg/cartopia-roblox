@@ -8,12 +8,17 @@
 // Safe to run twice. It changes:
 //   src/scene/carLooks.ts     each base car's MODEL_SHAPE (its roof, a clean back)
 //   src/scene/workshopKit.ts  (new) the fronts and backs, for tools/models/export.test.tsx
+//   src/scene/workshopGeo.ts  (new) the lofted bodies (geo/workshop.ts), and CarModel.tsx draws
+//                             each base car with its own (by model) instead of the box body
+// (after tools/rollcars/apply.mjs: the bodies use its drawing helpers, src/scene/rollCars/kit.ts)
 
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { BACKS, FRONTS, WORKSHOP_CARS } from './cars.mjs'
 
 const MARK = '// workshop (Roblox only, tools/workshop/apply.mjs)'
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 // Each body's paint as it's drawn for the conversion (a build is painted like any car).
 const COLORS = {
@@ -41,6 +46,17 @@ export function apply(web) {
     const rows = WORKSHOP_CARS.map((c) => `  ${c.id}: { body: '${c.body}', shape: ${lit(c.shape)} },`)
     looks = looks.replace(open, `${open}  ${MARK}\n${rows.join('\n')}\n`)
     write('scene/carLooks.ts', looks)
+  }
+
+  copyFileSync(join(HERE, 'geo', 'workshop.ts'), join(src, 'scene/workshopGeo.ts'))
+  let model = read('scene/CarModel.tsx')
+  if (!model.includes(MARK)) {
+    const find = 'const exotic = EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]'
+    if (!model.includes(find)) throw new Error("workshop: can't find the exotic lookup in CarModel.tsx")
+    model = model.replace(find, `${MARK}\n  const exotic = (model ? WORKSHOP_GEO[model] : undefined) ?? EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]`)
+    const rows = WORKSHOP_CARS.map((c) => `  ${c.id}: workshopGeo('${c.id}', '${c.key}'),`)
+    model += `\n${MARK}\nimport { workshopGeo } from './workshopGeo'\nconst WORKSHOP_GEO: Record<string, ReturnType<typeof workshopGeo>> = {\n${rows.join('\n')}\n}\n`
+    write('scene/CarModel.tsx', model)
   }
 
   write('scene/workshopKit.ts', [

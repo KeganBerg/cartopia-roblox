@@ -1,0 +1,497 @@
+// Sparkplug Customs' eight bodies drawn as lofted cars (Roblox only, tools/workshop/apply.mjs
+// copies this file to the web game's src/scene/workshopGeo.ts). Kegan's call 2026-12-26: the
+// built cars must look as good as the best cars in the game (the Lucky Roll cars, the Nocturne),
+// so each body is a smooth loft like theirs, with real glass, lamps, trim and wheel arches,
+// instead of the parametric box body.
+//
+// Each base car "cw_<body>_<roof>" keeps its parametric body's numbers (carLooks MODEL_SHAPE over
+// CarModel's SHAPES), so wheels, mods, hats and the cabin all land where they did. The loft is
+// drawn to those numbers: the deck at lift + body, the hood at the frame's hood line, the roof at
+// the frame's roof over its span. The FRONT and BACK steps are the shape flags (lamps, quad,
+// grille, ducktail, lightbar, wing) read at draw time, so tools/models/export.test.tsx's kit
+// split (each front and back drawn, then compared triangle by triangle) works as before: the body
+// loft never changes with them, only the pieces they add.
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three'
+import { carFrame, type Kit } from './CarModel'
+import { MODEL_SHAPE } from './carLooks'
+import { Loft } from './loft'
+import { Surface, box, disc, flatWell, glassRing, greenhouse, honey, poly, vent, type ExoticFit, type ExoticHelpers } from './exoticCars'
+import { SIDES, beam, cabin, rbox, roundLamp, tube, wellX, type V3 } from './rollCars/kit'
+
+type Sh = Record<string, any>
+
+// CarModel's SHAPES for the eight bodies (its own numbers; MODEL_SHAPE goes over them).
+const BASE: Record<string, Sh> = {
+  hatch: { len: 1.06, wid: 0.68, body: 0.25, lift: 0.09, cabinLen: 0.66, cabinH: 0.25, cabinZ: -0.13, taper: 0.84, hood: 0.02, wheel: 0.15, drop: 0.05, nose: 0.05 },
+  truck: { len: 1.38, wid: 0.74, body: 0.32, lift: 0.18, cabinLen: 0.5, cabinH: 0.31, cabinZ: 0.2, taper: 0.88, hood: 0, wheel: 0.2, drop: 0.03, nose: 0.06, bed: true },
+  coupe: { len: 1.26, wid: 0.72, body: 0.21, lift: 0.08, cabinLen: 0.5, cabinH: 0.2, cabinZ: -0.16, taper: 0.62, hood: 0.03, wheel: 0.16, drop: 0.03, nose: 0.06 },
+  roadster: { len: 1.08, wid: 0.66, body: 0.2, lift: 0.08, cabinLen: 0.42, cabinH: 0.16, cabinZ: -0.12, taper: 0.7, hood: 0.02, wheel: 0.14, drop: 0.02, nose: 0.06, open: true },
+  muscle: { len: 1.32, wid: 0.7, body: 0.25, lift: 0.1, cabinLen: 0.52, cabinH: 0.21, cabinZ: -0.16, taper: 0.76, hood: 0.05, wheel: 0.16, drop: 0.02, nose: 0.05, scoop: true },
+  rally: { len: 1.2, wid: 0.68, body: 0.24, lift: 0.11, cabinLen: 0.6, cabinH: 0.24, cabinZ: -0.06, taper: 0.74, hood: 0.02, wheel: 0.16, drop: 0.05, nose: 0.05, scoop: true },
+  wedge: { len: 1.3, wid: 0.78, body: 0.14, lift: 0.07, cabinLen: 0.56, cabinH: 0.15, cabinZ: 0.02, taper: 0.42, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  super: { len: 1.28, wid: 0.76, body: 0.16, lift: 0.07, cabinLen: 0.5, cabinH: 0.16, cabinZ: -0.04, taper: 0.56, hood: 0.02, wheel: 0.15, drop: 0.03, nose: 0.07, scoop: true },
+}
+
+// Each body's character: how high its nose and tail stand (share of the body's height), how
+// round its corners are seen from above, how far its haunches swell over the wheels and its waist
+// pinches, its own lamps (the FRONT step's "stock"), its tail lamps, chrome or black bumpers.
+type Style = {
+  nose: number; tail: number; endW: number; plan: number; haunch: number; pinch: number
+  lamps: 'oval' | 'round' | 'swept' | 'faired' | 'twin' | 'square' | 'blade'
+  tails: 'block' | 'round' | 'strip' | 'wide' | 'tall'
+  chrome: boolean; hoodVents?: boolean; intakes?: boolean; skirts?: boolean
+}
+const STYLE: Record<string, Style> = {
+  hatch: { nose: 0.62, tail: 0.9, endW: 0.82, plan: 0.12, haunch: 0.012, pinch: 0.004, lamps: 'oval', tails: 'tall', chrome: false },
+  truck: { nose: 0.86, tail: 0.94, endW: 0.9, plan: 0.08, haunch: 0.016, pinch: 0, lamps: 'round', tails: 'tall', chrome: true },
+  coupe: { nose: 0.5, tail: 0.82, endW: 0.76, plan: 0.14, haunch: 0.018, pinch: 0.01, lamps: 'swept', tails: 'strip', chrome: false, skirts: true },
+  roadster: { nose: 0.46, tail: 0.8, endW: 0.7, plan: 0.16, haunch: 0.026, pinch: 0.014, lamps: 'faired', tails: 'round', chrome: true },
+  muscle: { nose: 0.7, tail: 0.86, endW: 0.88, plan: 0.08, haunch: 0.02, pinch: 0.008, lamps: 'twin', tails: 'wide', chrome: true },
+  rally: { nose: 0.62, tail: 0.86, endW: 0.8, plan: 0.11, haunch: 0.03, pinch: 0.006, lamps: 'square', tails: 'block', chrome: false, skirts: true },
+  wedge: { nose: 0.22, tail: 0.92, endW: 0.7, plan: 0.13, haunch: 0.02, pinch: 0.012, lamps: 'blade', tails: 'strip', chrome: false, hoodVents: true, intakes: true, skirts: true },
+  super: { nose: 0.36, tail: 0.9, endW: 0.72, plan: 0.15, haunch: 0.034, pinch: 0.02, lamps: 'blade', tails: 'wide', chrome: false, hoodVents: true, intakes: true, skirts: true },
+}
+
+// A half section of the body at z: tucked in under the sill, fullest a little below the
+// shoulder, the shoulder rolling over into a crowned top (9 points; the side is point 4, the top
+// starts at point 6). Hard only along the sill, so the sides and top read smooth.
+function sideRing(z: number, w: number, yb: number, ysh: number, yd: number, yc: number, flat: boolean) {
+  const mid = yb + (ysh - yb) * 0.5
+  return {
+    z,
+    pts: [
+      [0, yb], [w - 0.05, yb, true], [w - 0.014, yb + 0.02, true], [w - 0.002, mid], [w - 0.004, ysh],
+      [w - 0.018, ysh + (yd - ysh) * 0.55], [w - 0.05, yd], [w * (flat ? 0.66 : 0.48), yc + 0.002], [0, yc],
+    ] as [number, number, boolean?][],
+  }
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t)
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+
+// The draw for one base car (id "cw_<key>_<roof>", drawn on its parametric body `body`).
+export function workshopGeo(id: string, key: string) {
+  return (k: Kit, fit: ExoticFit, h: ExoticHelpers) => draw(k, fit, h, id, key)
+}
+
+function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string) {
+  const own = MODEL_SHAPE[id] as { body: string; shape: Sh }
+  const s: Sh = { ...BASE[own.body], ...own.shape }
+  const st = STYLE[own.body]
+  const F = carFrame(own.body as never, id)
+  const L = s.len, fz = L / 2, tz = -L / 2, r = s.wheel, wz = L * 0.33
+  const W = s.wid / 2 + 0.012
+  const deck = F.deck > s.lift + 0.05 && !(F.deck > s.lift + s.body + 0.08) ? F.deck : s.lift + s.body
+  const hood = Math.min(deck, F.hoodTop - s.hood)
+  const low = s.lift + 0.004
+  const noseY = low + (hood - low) * st.nose
+  const tailY = low + (deck - low) * st.tail
+  const cf = s.cabinZ + s.cabinLen / 2 // where the cabin starts (the windscreen's foot)
+  const cr = s.cabinZ - s.cabinLen / 2
+  const bed = !!s.bed
+  const open = !!s.open
+  const R = r * 1.17
+
+  // ---- The body: one loft nose to tail ----
+  // Plan: full width, rounded in at the ends, swelling over each axle, pinched at the doors.
+  const halfW = (z: number) => {
+    const t = Math.min(fz - z, z - tz)
+    const end = t >= st.plan ? 1 : st.endW + (1 - st.endW) * Math.sqrt(1 - (1 - t / st.plan) ** 2)
+    const bump = st.haunch * (Math.exp(-(((z - wz) / (r * 1.5)) ** 2)) + Math.exp(-(((z + wz) / (r * 1.5)) ** 2)))
+    return (W - st.haunch * 0.4) * end + bump - st.pinch * Math.exp(-((z / 0.22) ** 2))
+  }
+  // Crown height along the car: the nose rising to the hood, the hood to the cowl, the deck, the
+  // tail dropping to its own height.
+  const hoodEnd = Math.min(cf + 0.04, fz - 0.16)
+  const crown = (z: number) => {
+    if (z >= fz - 0.16) {
+      const t = clamp((fz - z) / 0.16, 0, 1)
+      return noseY + (hood - noseY) * Math.sqrt(1 - (1 - t) ** 2)
+    }
+    if (z >= hoodEnd) return hood + (Math.max(hood, deck - 0.005) - hood) * ease(clamp((fz - 0.16 - z) / Math.max(0.05, fz - 0.16 - hoodEnd), 0, 1)) * 0.25
+    if (z > cf) return hood + (deck - hood) * ease(clamp((hoodEnd - z) / Math.max(0.02, hoodEnd - cf), 0, 1))
+    if (z >= tz + 0.14) return deck
+    const t = clamp((tz + 0.14 - z) / 0.14, 0, 1)
+    return deck + (tailY - deck) * t * t
+  }
+  const zs: number[] = [fz, fz - 0.008, fz - 0.02, fz - 0.036, fz - 0.056, fz - 0.082, fz - 0.115, fz - 0.16]
+  for (const z of [wz + r * 0.6, wz, wz - r * 0.7, cf, (cf + cr) / 2 + 0.06, (cf + cr) / 2 - 0.06, cr, -wz + r * 0.7, -wz, -wz - r * 0.6]) if (z < fz - 0.19 && z > tz + 0.17) zs.push(z)
+  zs.push(tz + 0.15, tz + 0.11, tz + 0.078, tz + 0.052, tz + 0.032, tz + 0.017, tz + 0.006, tz)
+  zs.sort((a, b) => b - a)
+  const uniq = zs.filter((z, i) => i === 0 || zs[i - 1] - z > 0.005)
+  const rings = uniq.map((z) => {
+    const w = halfW(z)
+    const yc = crown(z)
+    const endLift = Math.max(0, 1 - Math.min(fz - z, z - tz) / 0.08)
+    const yb = low + endLift * 0.025
+    // A crowned top falling away to the shoulder, so light runs along the fenders.
+    const yd = yc - (bed ? 0.016 : 0.026 + w * 0.03)
+    const ysh = Math.max(yb + 0.04, yd - 0.032)
+    return sideRing(z, w, yb, ysh, yd, yc, bed)
+  })
+  const loft = new Loft(rings, 5)
+  k.add('paint', loft.geometry({ capFront: true, capBack: true }))
+  const S = new Surface(k, loft, 6, 4)
+
+  // Wheel arches: black wells with a dark lip, brakes behind.
+  for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
+  if (false) {
+    // Pumped arch lips round each wheel (paint), proud of the side.
+    for (const zz of [wz, -wz]) for (const sd of SIDES) {
+      const x = sd * (wellX(S, zz, R) + 0.004)
+      const pts: V3[] = []
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * (0.08 + 0.84 * (i / 10))
+        pts.push([x, r - 0.004 + Math.sin(a) * (R + 0.006), zz + Math.cos(a) * (R + 0.006)])
+      }
+      tube(k, key === 'rally' ? 'black' : 'paint', pts, 0.009, 14, 5)
+    }
+  }
+
+  // ---- The cabin ----
+  const roofY = F.roof - 0.015
+  let roofF = F.roofZ + F.roofLen / 2, roofR = F.roofZ - F.roofLen / 2
+  const baseAt = (z: number) => crown(z) - 0.006
+  const wb = (z: number) => Math.min(halfW(z) - 0.03, s.wid / 2 - 0.035)
+  const wr = Math.max(0.12, Math.min(s.wid * 0.42, s.wid / 2 - 0.035) - 0.01)
+  if (!open) {
+    // A raked windscreen and back glass: their feet run out ahead of and behind the roof by the
+    // cabin's height times the body's rake (upright on the hatch and pickup, laid back on the
+    // sports cars), so the glass never stands like a box.
+    const ch = roofY - deck
+    const RAKE: Record<string, [number, number]> = { hatch: [0.75, 0.22], truck: [0.45, 0.12], coupe: [1.35, 1.15], roadster: [1.3, 1.1], muscle: [1.15, 0.95], rally: [0.95, 0.6], wedge: [1.75, 1.45], super: [1.65, 1.35] }
+    const [rf, rb] = RAKE[own.body]
+    // (The glass's feet stay at the cabin's ends, over the dash and the parcel shelf, and the roof
+    // gives way instead: glass laid out over the hood would show the paint through it.)
+    const front = clamp(cf, cr + 0.25, fz - 0.14)
+    const back = clamp(cr, tz + 0.05, front - 0.25)
+    let f2 = Math.min(roofF, front - ch * rf), r2 = Math.max(roofR, back + ch * rb)
+    if (f2 - r2 < 0.14) {
+      const mid = (f2 + r2) / 2
+      f2 = mid + 0.07
+      r2 = mid - 0.07
+    }
+    roofF = Math.min(f2, front - 0.04)
+    roofR = Math.max(r2, back + 0.03)
+    const g: { z: number; t: number }[] = [
+      { z: front, t: 0.03 },
+      { z: front - (front - roofF) * 0.36, t: 0.4 },
+      { z: front - (front - roofF) * 0.72, t: 0.76 },
+      { z: front - (front - roofF) * 0.92, t: 0.96 },
+      { z: roofF, t: 1 },
+      { z: (roofF + roofR) / 2, t: 1.012 },
+      { z: roofR, t: 1 },
+      { z: roofR - (roofR - back) * 0.12, t: 0.95 },
+      { z: roofR - (roofR - back) * 0.45, t: 0.62 },
+      { z: roofR - (roofR - back) * 0.78, t: 0.28 },
+      { z: back, t: 0.03 },
+    ]
+    const keys = g.filter((p, i) => i === 0 || g[i - 1].z - p.z > 0.012).map(({ z, t }) => {
+      const b = baseAt(z)
+      const top = b + (roofY - b) * t
+      const lean = (wb(z) - wr) * clamp(t, 0, 1)
+      return glassRing(z, wb(z), b, Math.max(0.1, wb(z) - lean), Math.max(b + 0.02, top), true)
+    })
+    const glass = new Loft(keys, 5)
+    k.add('glass', glass.geometry({ capFront: true, capBack: true }))
+    greenhouse(k, h, glass, {
+      roof: [roofF + 0.008, roofR - 0.008],
+      pillar: [front, roofF],
+      belt: [front, back],
+      mirror: [front - 0.05, wb(front) + 0.008, baseAt(front) + 0.02],
+      roofPart: 'paint',
+    })
+    // A shark-fin aerial and a thin drip rail along the roof's edge.
+    k.add('black', rbox(0.016, 0.022, 0.05, 0.006), [0, roofY + 0.016, roofR + 0.04], [0.2, 0, 0])
+  } else {
+    // An open car: a raked windscreen in a chrome (or black) frame, mirrors on the doors, the
+    // seats out in the air, and a roll hoop behind them on the Roll Bar roof.
+    const sz = clamp(cf, cr + 0.12, fz - 0.16)
+    const b = baseAt(sz)
+    const ww = wb(sz) - 0.02
+    const wh = 0.11
+    const tilt = -0.55
+    k.add('glass', box(ww * 2, wh, 0.006), [0, b + wh / 2 * Math.cos(tilt) + 0.006, sz - (wh / 2) * Math.sin(-tilt)], [tilt, 0, 0])
+    const top: V3 = [0, b + wh * Math.cos(tilt) + 0.006, sz - wh * Math.sin(-tilt)]
+    for (const sd of SIDES) beam(k, st.chrome ? 'chrome' : 'black', [sd * ww, b, sz], [sd * ww, top[1], top[2]], 0.01, 0.012)
+    beam(k, st.chrome ? 'chrome' : 'black', [-ww, top[1], top[2]], [ww, top[1], top[2]], 0.01, 0.012)
+    for (const sd of SIDES) {
+      const mz = sz - 0.04
+      beam(k, 'black', [sd * (S.side(mz) - 0.01), b + 0.004, mz], [sd * (S.side(mz) + 0.02), b + 0.04, mz - 0.01], 0.008)
+      k.add('paint', rbox(0.05, 0.03, 0.02, 0.008), [sd * (S.side(mz) + 0.035), b + 0.048, mz - 0.012])
+      k.add('glass', box(0.042, 0.022, 0.003), [sd * (S.side(mz) + 0.035), b + 0.048, mz - 0.024])
+    }
+    // Cockpit tub: a dark floor and a padded rim round the opening.
+    k.add('dash', rbox(wb(sz) * 2 - 0.06, 0.012, sz - cr - 0.04, 0.006), [0, b - 0.002, (sz + cr) / 2])
+    if (s.rollbar) {
+      const hz = cr + 0.04
+      const hb = baseAt(hz)
+      const pts: V3[] = []
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * (i / 10)
+        pts.push([Math.cos(a) * (wb(hz) - 0.05), hb + Math.sin(a) * 0.16, hz])
+      }
+      tube(k, 'chrome', pts, 0.012, 18, 6)
+      for (const sd of SIDES) beam(k, 'chrome', [sd * (wb(hz) - 0.06), hb + 0.12, hz], [sd * (wb(hz) - 0.08), hb, hz - 0.14], 0.012)
+    }
+  }
+  // Seats, dash and wheel inside.
+  cabin(k, h, { seatY: deck - 0.05, seatZ: (cf + cr) / 2 - 0.05, dashZ: cf - 0.06, dashY: deck + 0.03, x: Math.min(0.13, s.wid * 0.19) })
+
+  // ---- The pickup's bed ----
+  if (bed) {
+    const b0 = clamp(cr - 0.02, tz + 0.2, 0.1), b1 = tz + 0.035
+    const bw = halfW((b0 + b1) / 2) - 0.03
+    const by = deck
+    k.add('dark', box(bw * 2, 0.01, b0 - b1), [0, by + 0.004, (b0 + b1) / 2])
+    for (let i = 0; i < 5; i++) k.add('black', box(0.012, 0.006, b0 - b1 - 0.02), [-bw * 0.7 + i * bw * 0.35, by + 0.011, (b0 + b1) / 2])
+    for (const sd of SIDES) {
+      k.add('paint', rbox(0.03, 0.07, b0 - b1, 0.01), [sd * (bw + 0.012), by + 0.035, (b0 + b1) / 2])
+      k.add('black', rbox(0.034, 0.008, b0 - b1 + 0.004, 0.003), [sd * (bw + 0.012), by + 0.072, (b0 + b1) / 2])
+      // Stake pockets along the rail.
+      for (let i = 0; i < 3; i++) k.add('black', box(0.016, 0.003, 0.02), [sd * (bw + 0.012), by + 0.0765, b0 - 0.05 - i * (b0 - b1 - 0.1) / 2])
+      // The wheel tub inside the bed.
+      k.add('dark', rbox(0.06, 0.05, R * 1.6, 0.02), [sd * (bw - 0.03), by + 0.03, -wz])
+    }
+    k.add('paint', rbox(bw * 2 + 0.054, 0.07, 0.03, 0.01), [0, by + 0.035, b0 + 0.012])
+    k.add('paint', rbox(bw * 2 + 0.054, 0.08, 0.03, 0.01), [0, by + 0.03, b1 - 0.004])
+    k.add('chrome', rbox(0.1, 0.014, 0.006, 0.004), [0, by + 0.04, b1 - 0.022])
+  }
+
+  // ---- The hood ----
+  if (!fit.hood) {
+    if (s.scoop && key !== 'super') {
+      // A raised scoop with a black mouth (muscle and rally), or a power bulge.
+      const sz = (hoodEnd + fz - 0.1) / 2
+      const y = S.y(0, sz)
+      k.add('paint', rbox(0.16, 0.04, 0.2, 0.018), [0, y + 0.012, sz])
+      k.add('black', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
+      honey(k, 0, y + 0.018, sz + 0.106, 0.11, 0.016, 0.004, 1)
+    }
+    if (st.hoodVents || (key === 'super' && s.scoop)) for (const sd of SIDES) vent(S, sd * 0.1, (hoodEnd + fz) / 2, 0.07, 0.1, 5, sd * 0.1)
+    if (key === 'muscle') {
+      // Two hood pins and a centre crease.
+      for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.008, 0.008, 0.004, 12), [sd * 0.2, S.y(0.2, fz - 0.08) + 0.003, fz - 0.08])
+    }
+  }
+
+  // ---- The flanks ----
+  for (const sd of SIDES) {
+    const side = (z: number) => sd * (S.side(z) + 0.003)
+    // Shut lines for the doors.
+    const d0 = clamp(cf - 0.02, wz - R - 0.01, fz), d1 = clamp(cr + (open ? 0.06 : 0.02), -wz + R + 0.02, d0 - 0.1)
+    const dy0 = low + 0.02, dy1 = crown(d1) - 0.035
+    for (const dz of [d0, d1]) beam(k, 'dark', [side(dz), dy0, dz], [side(dz), dy1, dz - 0.008], 0.003, 0.003)
+    // Door handle and a side marker lamp on each end.
+    const hz = d1 + 0.05
+    k.add('chrome', rbox(0.008, 0.01, 0.045, 0.004), [sd * (S.side(hz) + 0.004), crown(hz) - 0.05, hz])
+    k.add('amber', rbox(0.006, 0.014, 0.03, 0.004), [sd * (S.side(fz - 0.07) + 0.002), low + (noseY - low) * 0.55, fz - 0.07])
+    k.add('tail', rbox(0.006, 0.014, 0.03, 0.004), [sd * (S.side(tz + 0.07) + 0.002), low + (tailY - low) * 0.6, tz + 0.07])
+    // A fuel filler on the rear quarter.
+    const fzz = -wz + R + 0.05
+    if (fzz < d1 - 0.04) {
+      k.add('dark', new CylinderGeometry(0.02, 0.02, 0.003, 16), [sd * (S.side(fzz) + 0.0015), crown(fzz) - 0.05, fzz], [0, 0, Math.PI / 2])
+      k.add('paint', new CylinderGeometry(0.017, 0.017, 0.004, 16), [sd * (S.side(fzz) + 0.002), crown(fzz) - 0.05, fzz], [0, 0, Math.PI / 2])
+    }
+    // Side skirts (or chrome rocker trim) between the wheels.
+    if (!fit.kit) {
+      const s0 = wz - R - 0.01, s1 = -wz + R + 0.01
+      if (st.skirts) beam(k, 'black', [sd * (S.side(s0) - 0.002), low + 0.01, s0], [sd * (S.side(s1) - 0.002), low + 0.01, s1], 0.026, 0.024)
+      else if (st.chrome) beam(k, 'chrome', [sd * (S.side(s0) + 0.003), low + 0.022, s0], [sd * (S.side(s1) + 0.003), low + 0.022, s1], 0.006, 0.004)
+    }
+    // Side intakes ahead of the rear wheels (wedge and super).
+    if (st.intakes) {
+      const iz = -wz + R + 0.07
+      const iy = low + (deck - low) * 0.55
+      k.add('black', rbox(0.012, 0.06, 0.12, 0.012), [sd * (S.side(iz) - 0.003), iy, iz])
+      for (let i = 0; i < 4; i++) k.add('dark', box(0.014, 0.004, 0.1), [sd * (S.side(iz) + 0.001), iy - 0.022 + i * 0.015, iz])
+    }
+  }
+
+
+  // ---- The nose ----
+  const faceX = (y: number) => halfW(fz - 0.012) * (0.92 - 0.0 * y)
+  const nose = faceX(0)
+  const ly = low + (noseY - low) * 0.64 // lamp line
+  const by = low + 0.03 // bumper line
+  const flags = s as Sh
+  const lamps: string = flags.quad ? 'quad' : flags.lamps === 'round' ? 'round' : flags.lamps === 'strip' ? 'slim' : flags.lamps === 'hidden' ? 'hidden' : st.lamps
+  const grille: string = flags.grille ?? (lamps === 'round' && st.lamps !== 'round' ? 'big' : lamps === st.lamps ? 'own' : 'none')
+  const lz = fz + 0.003
+  const lh = Math.max(0.03, (noseY - by) * 0.42)
+  const lx = nose * 0.66
+  const lampFront = () => {
+    if (lamps === 'round') {
+      for (const sd of SIDES) roundLamp(k, sd * lx, ly, lz, Math.min(0.04, lh * 0.75), 1)
+    } else if (lamps === 'quad') {
+      for (const sd of SIDES) for (const dx of [0, 0.085]) roundLamp(k, sd * (lx - 0.04 + dx), ly, lz, Math.min(0.03, lh * 0.6), 1)
+    } else if (lamps === 'slim') {
+      for (const sd of SIDES) {
+        k.add('black', rbox(nose * 0.5, 0.026, 0.008, 0.008), [sd * nose * 0.5, ly, lz - 0.001])
+        k.add('lamp', rbox(nose * 0.46, 0.01, 0.006, 0.004), [sd * nose * 0.5, ly + 0.004, lz + 0.002])
+      }
+      k.add('lamp', rbox(nose * 0.5, 0.006, 0.006, 0.003), [0, ly + 0.004, lz + 0.002])
+    } else if (lamps === 'hidden') {
+      // Pop-up lamps folded flat: two lids on the hood with their shut lines, slim parking lamps below.
+      for (const sd of SIDES) {
+        const z = fz - 0.07
+        S.top('paint', rbox(0.13, 0.004, 0.08, 0.002), sd * lx, z, 0.002)
+        for (const dz of [-0.042, 0.042]) S.top('dark', box(0.132, 0.003, 0.003), sd * lx, z + dz, 0.0075)
+        k.add('amber', rbox(0.07, 0.012, 0.006, 0.004), [sd * lx, by + 0.03, lz])
+      }
+    } else if (lamps === 'oval') {
+      for (const sd of SIDES) {
+        k.add('chrome', new TorusGeometry(0.036, 0.006, 6, 20), [sd * lx, ly, lz], [0, 0, 0], [1.3, 1, 1])
+        k.add('lamp', disc(0.034, 20), [sd * lx, ly, lz + 0.002], [0, 0, 0], [1.3, 1, 1])
+        k.add('chrome', new TorusGeometry(0.016, 0.003, 4, 14), [sd * lx, ly, lz + 0.004])
+      }
+    } else if (lamps === 'swept') {
+      for (const sd of SIDES) {
+        k.add('black', poly([[-0.07, -0.016], [0.06, -0.022], [0.075, 0.016], [-0.06, 0.022]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz])
+        k.add('lamp', poly([[-0.062, -0.01], [0.054, -0.015], [0.066, 0.01], [-0.054, 0.015]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * lx, ly, lz + 0.002])
+        k.add('lamp', rbox(0.11, 0.004, 0.004, 0.002), [sd * lx, ly - 0.018, lz + 0.002])
+      }
+    } else if (lamps === 'faired') {
+      // Teardrop lamps under clear covers, set into the fenders.
+      for (const sd of SIDES) {
+        k.add('black', new SphereGeometry(0.04, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), [sd * lx, ly, lz - 0.012], [Math.PI / 2, 0, 0], [1.2, 0.5, 0.8])
+        roundLamp(k, sd * lx, ly, lz - 0.004, 0.028, 1)
+        k.add('glass', new SphereGeometry(0.04, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), [sd * lx, ly, lz - 0.01], [Math.PI / 2, 0, 0], [1.25, 0.6, 0.85])
+      }
+    } else if (lamps === 'twin') {
+      for (const sd of SIDES) for (const dx of [0, 0.075]) {
+        k.add('chrome', rbox(0.066, 0.05, 0.008, 0.008), [sd * (lx - 0.03 + dx), ly, lz])
+        k.add('lamp', rbox(0.056, 0.04, 0.006, 0.006), [sd * (lx - 0.03 + dx), ly, lz + 0.003])
+      }
+    } else if (lamps === 'square') {
+      for (const sd of SIDES) {
+        k.add('black', rbox(0.1, 0.056, 0.008, 0.008), [sd * lx, ly, lz])
+        k.add('lamp', rbox(0.088, 0.044, 0.006, 0.006), [sd * lx, ly, lz + 0.003])
+        k.add('chrome', box(0.086, 0.003, 0.004), [sd * lx, ly, lz + 0.006])
+      }
+      // Two rally spot lamps on the bumper.
+      if (!fit.kit) for (const sd of SIDES) roundLamp(k, sd * 0.1, by + 0.05, lz + 0.02, 0.026, 1)
+    } else if (lamps === 'blade') {
+      for (const sd of SIDES) {
+        k.add('black', poly([[-0.09, -0.012], [0.08, -0.016], [0.1, 0.012], [-0.08, 0.008]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * (nose - 0.1), ly, lz])
+        k.add('lamp', poly([[-0.08, -0.004], [0.07, -0.008], [0.088, 0.006], [-0.07, 0.004]].map(([x, y]) => [sd * x, y] as [number, number])), [sd * (nose - 0.1), ly, lz + 0.002])
+      }
+    }
+  }
+  lampFront()
+  // The grille.
+  const gw = nose * 0.62, gh = Math.max(0.03, (ly - by) * 1.1)
+  const gy = (lamps === 'slim' || lamps === 'hidden' || lamps === 'blade') ? by + 0.035 : ly - 0.004
+  if (grille === 'big' || (grille === 'own' && st.chrome)) {
+    k.add('chrome', rbox(gw + 0.02, gh + 0.016, 0.01, 0.012), [0, gy, lz - 0.001])
+    k.add('black', rbox(gw, gh, 0.01, 0.01), [0, gy, lz + 0.002])
+    for (let i = 0; i < 9; i++) k.add('chrome', box(0.005, gh - 0.006, 0.006), [-gw / 2 + 0.02 + (i * (gw - 0.04)) / 8, gy, lz + 0.006])
+  } else if (grille === 'own' || grille === 'small') {
+    k.add('black', rbox(gw * 0.7, gh * 0.6, 0.01, 0.01), [0, gy, lz + 0.001])
+    honey(k, 0, gy, lz + 0.007, gw * 0.66, gh * 0.5, 0.005, 1)
+  } else {
+    // No grille: a wide black intake low in the bumper.
+    k.add('black', rbox(nose * 1.1, 0.03, 0.01, 0.012), [0, by + 0.02, lz])
+    honey(k, 0, by + 0.02, lz + 0.006, nose * 1.06, 0.022, 0.005, 1)
+  }
+  if (lamps === 'hidden') {
+    k.add('black', rbox(nose * 1.5, 0.022, 0.008, 0.008), [0, ly, lz])
+    for (let i = 0; i < 14; i++) k.add('chrome', box(0.004, 0.016, 0.004), [-nose * 0.7 + (i * nose * 1.4) / 13, ly, lz + 0.005])
+  }
+  // Badge, bumper and splitter.
+  k.add('chrome', new CylinderGeometry(0.012, 0.012, 0.004, 16), [0, Math.min(noseY - 0.012, gy + gh / 2 + 0.016), lz + 0.002], [Math.PI / 2, 0, 0])
+  if (!fit.kit) {
+    if (st.chrome) {
+      k.add('chrome', rbox(nose * 2 + 0.02, 0.03, 0.03, 0.012), [0, by, fz])
+    } else {
+      k.add('black', rbox(nose * 2 - 0.04, 0.008, 0.04, 0.004), [0, low + 0.002, fz - 0.018])
+    }
+    if (st.intakes) for (const sd of SIDES) {
+      k.add('black', rbox(0.1, 0.035, 0.012, 0.01), [sd * (nose - 0.07), by + 0.012, lz - 0.003])
+      honey(k, sd * (nose - 0.07), by + 0.012, lz + 0.004, 0.09, 0.026, 0.005, 1)
+    }
+  }
+  // The front plate.
+  k.add('black', box(0.12, 0.04, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.016 : 0.002)])
+  k.add('chrome', box(0.11, 0.032, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.018 : 0.004)])
+
+  // ---- The tail ----
+  const tzF = tz - 0.003
+  const tw = halfW(tz + 0.012) * 0.92
+  const ty = low + (tailY - low) * 0.66
+  const bar = !!flags.lightbar
+  if (bar) {
+    k.add('black', rbox(tw * 2 - 0.02, 0.038, 0.008, 0.01), [0, ty, tzF + 0.001])
+    k.add('tail', rbox(tw * 2 - 0.04, 0.016, 0.006, 0.006), [0, ty + 0.004, tzF - 0.002])
+    k.add('lamp', rbox(0.1, 0.008, 0.004, 0.003), [0, ty - 0.01, tzF - 0.003])
+  } else {
+    const tx = tw - 0.07
+    for (const sd of SIDES) {
+      if (st.tails === 'round') {
+        for (const dx of [0, 0.07]) {
+          k.add('chrome', new TorusGeometry(0.026, 0.005, 6, 18), [sd * (tx - dx), ty, tzF])
+          k.add('tail', disc(0.024, 18), [sd * (tx - dx), ty, tzF - 0.002], [0, Math.PI, 0])
+        }
+      } else if (st.tails === 'strip') {
+        k.add('black', rbox(0.15, 0.03, 0.008, 0.008), [sd * (tw - 0.09), ty, tzF + 0.001])
+        k.add('tail', rbox(0.14, 0.012, 0.006, 0.004), [sd * (tw - 0.09), ty + 0.003, tzF - 0.002])
+        k.add('lamp', rbox(0.04, 0.008, 0.004, 0.003), [sd * (tw - 0.05), ty - 0.008, tzF - 0.003])
+      } else if (st.tails === 'wide') {
+        k.add('black', rbox(0.2, 0.042, 0.008, 0.008), [sd * (tw - 0.11), ty, tzF + 0.001])
+        for (let i = 0; i < 3; i++) k.add('tail', rbox(0.055, 0.03, 0.006, 0.005), [sd * (tw - 0.05 - i * 0.062), ty, tzF - 0.002])
+      } else if (st.tails === 'tall') {
+        const th = Math.max(0.06, (tailY - low) * 0.45)
+        k.add('black', rbox(0.05, th + 0.01, 0.008, 0.008), [sd * (tw - 0.03), ty, tzF + 0.001])
+        k.add('tail', rbox(0.04, th * 0.62, 0.006, 0.006), [sd * (tw - 0.03), ty + th * 0.16, tzF - 0.002])
+        k.add('amber', rbox(0.04, th * 0.2, 0.006, 0.004), [sd * (tw - 0.03), ty - th * 0.3, tzF - 0.002])
+      } else {
+        k.add('black', rbox(0.1, 0.05, 0.008, 0.008), [sd * (tw - 0.06), ty, tzF + 0.001])
+        k.add('tail', rbox(0.088, 0.024, 0.006, 0.006), [sd * (tw - 0.06), ty + 0.008, tzF - 0.002])
+        k.add('lamp', rbox(0.04, 0.012, 0.004, 0.004), [sd * (tw - 0.08), ty - 0.012, tzF - 0.002])
+        k.add('amber', rbox(0.03, 0.012, 0.004, 0.004), [sd * (tw - 0.03), ty - 0.012, tzF - 0.002])
+      }
+    }
+  }
+  // Plate, bumper, diffuser.
+  const py = low + (ty - low) * 0.45
+  k.add('black', box(0.12, 0.05, 0.004), [0, py, tzF - 0.001])
+  k.add('chrome', box(0.11, 0.04, 0.004), [0, py, tzF - 0.003])
+  if (!fit.kit) {
+    if (st.chrome) k.add('chrome', rbox(tw * 2 + 0.03, 0.028, 0.03, 0.012), [0, low + 0.018, tz])
+    else {
+      k.add('black', rbox(tw * 2 - 0.03, 0.02, 0.03, 0.008), [0, low + 0.008, tz + 0.004])
+      if (st.intakes) for (const dx of [-0.12, -0.04, 0.04, 0.12]) k.add('dark', box(0.005, 0.026, 0.06), [dx, low + 0.01, tz + 0.02], [-0.3, 0, 0])
+    }
+  }
+  if (!fit.exhaust) {
+    const px = key === 'super' || key === 'wedge' ? [0.04] : [tw - 0.12]
+    for (const x of px) for (const sd of SIDES) {
+      k.add('chrome', new CylinderGeometry(0.016, 0.016, 0.05, 14), [sd * x, low + 0.012, tz - 0.012], [Math.PI / 2, 0, 0])
+      k.add('black', disc(0.012, 14), [sd * x, low + 0.012, tz - 0.038], [0, Math.PI, 0])
+    }
+  }
+
+  // ---- The BACK step ----
+  if (!fit.spoiler) {
+    if (flags.ducktail) {
+      const z = tz + 0.035
+      k.add('paint', rbox(tw * 2 - 0.06, 0.016, 0.06, 0.006), [0, crown(z) + 0.012, z], [-0.32, 0, 0])
+    }
+    if (flags.wing) {
+      const onRoof = key === 'hatch' && !open
+      const wzz = onRoof ? roofR - 0.01 : tz + 0.07
+      const base = onRoof ? roofY + 0.012 : crown(wzz)
+      const wy = base + (onRoof ? 0.05 : 0.13)
+      const span = Math.min(s.wid / 2 - 0.01, tw + 0.02)
+      for (const sd of SIDES) {
+        const x = sd * span * 0.55
+        k.add('black', rbox(0.012, wy - base, 0.04, 0.004), [x, (wy + base) / 2, wzz])
+      }
+      k.add('paint', rbox(span * 2, 0.014, 0.1, 0.006), [0, wy + 0.008, wzz - 0.01], [0.1, 0, 0])
+      k.add('black', rbox(span * 2, 0.004, 0.02, 0.002), [0, wy + 0.012, wzz - 0.062], [0.1, 0, 0])
+      for (const sd of SIDES) k.add('black', rbox(0.006, 0.05, 0.13, 0.006), [sd * span, wy + 0.004, wzz - 0.012])
+    }
+  }
+
+  h.brakes(k, (z) => wellX(S, z, R) - 0.03, wz, r, 0.14)
+}
