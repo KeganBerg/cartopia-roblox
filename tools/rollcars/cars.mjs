@@ -92,6 +92,14 @@ export const ROLL_CARS = [
     power: 120, grip: 110, weight: 30, skill: 'launch', likes: ['tires', 'waterpark', 'tacos'], colors: ['#ff7a1a', '#1fb5a8', '#ffd23f'],
     shape: { len: 1.36, wid: 0.9, body: 0.14, lift: 0.2, cabinLen: 0.5, cabinH: 0.3, cabinZ: -0.08, taper: 1, hood: 0, wheel: 0.2, drop: 0, nose: 0.04, open: true, track: 0.43, tyre: 0.17 },
   },
+  // The Sundown Badlands' secret prize (Roblox only, shared/DesertSecret: Sandglass City's Hourglass
+  // Vault; Kegan's approved plan 2026-12-25, PI 139, and its look and 800,000 value OK'd 2026-12-25):
+  // a sand-scoured desert hypercar. Never rolled, sold or in a crate.
+  {
+    id: 'dunewraith', name: 'Dune Wraith', body: 'dunewraith', geo: 'dunewraithGeo', cls: 'super', price: 800000, unlockLevel: 1, event: true,
+    power: 154, grip: 126, weight: 15, skill: 'nitro', likes: ['motel', 'diner', 'glasstower'], colors: ['#d9b77a', '#2b2420', '#ff9a3c'],
+    shape: { len: 1.5, wid: 0.88, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.12, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
   // The Sundown Badlands' rally prize (Roblox only: Gold on all three canyon rally stages and the
   // Sundown Championship, shared/DesertRally ALL_GOLD; Kegan's approved plan 2026-12-25, PI 114, and
   // its look and 520,000 value OK'd 2026-12-25): an eighties rally hatchback on long-travel springs.
