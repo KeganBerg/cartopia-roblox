@@ -83,7 +83,10 @@ export function lineOn(f, pts, r) {
 // Cuts triangles along g = 0, so a coat's colours meet on a smooth line: [inside, outside].
 function cutBy(tris, g) {
   const inside = [], outside = []
+  // (Always worked out from the same end, so the two triangles either side of an edge cut it at the
+  // very same point.)
   const cross = (a, ga, b, gb) => {
+    if ((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0) [a, ga, b, gb] = [b, gb, a, ga]
     let lo = 0, hi = 1
     for (let i = 0; i < 14; i++) {
       const t = (lo + hi) / 2
@@ -155,8 +158,9 @@ function refine(tris, f, g, size) {
 }
 
 // A piece: main field `f` cut into coat colours by `regions` ([role, g], the first that claims a
-// spot wins), and `extra` fields with a role each (eyes, nose, collar).
-export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05 }) {
+// spot wins), and `extra` fields with a role each (eyes, nose, collar). shade: the field its light
+// falls by, if not its own (two pieces melted together, so no seam shows where they meet).
+export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05, shade = f }) {
   const subs = {}
   // (Thins a colour's inside again after the splitting along its edge, the edge itself kept.)
   const thin = (list) => {
@@ -203,16 +207,18 @@ export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra
   }
   const speck = (list) => list.length > 0 && [0, 1, 2].some((k) => { const v = list.flat().map((p) => p[k]); return Math.max(...v) - Math.min(...v) < 0.004 })
   let rest = trisOf(surface(f, { f, lo, hi, step, err }, tris))
+  // (Split along every colour line before any is cut: split after, a colour's edge would move and leave
+  // a crack beside the one already cut from it.)
+  for (const [, g] of regions) rest = refine(rest, f, g, fine)
   for (const [key, g] of regions) {
-    rest = refine(rest, f, g, fine)
     const [a, b] = cutBy(rest, g)
     // (A speck of a few flat triangles left between two colours would be a mesh of its own, with no
     // thickness, which Roblox may drop from the pack: it goes to its neighbour's colour.)
     const [mine, others] = speck(b) ? [[...a, ...b], []] : speck(a) ? [[], [...b, ...a]] : [a, b]
-    put(key, thin(mine), f)
+    put(key, thin(mine), shade)
     rest = others
   }
-  put(role, thin(rest), f)
+  put(role, thin(rest), shade)
   for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: e.err ?? 0.0015 }, e.tris)), e.f)
   for (const s of Object.values(subs)) delete s.seen
   for (const k of Object.keys(subs)) if (!subs[k].idx.length) delete subs[k]
@@ -261,12 +267,15 @@ function dog(b) {
   const coat = b.curls ? tufts(body, 260, [0, by, -0.02], [0.3 * g, 0.36 * g, b.len / 2 + 0.3 * g], 0.075) : body
   const R = b.regions ?? {}
   const ctx = { by, g, z1, z2, sh, leg, f: body }
-  pieces.push(piece('body', { f: coat, ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: R.body?.(ctx) ?? [] }))
 
   // The neck, thick at the chest, a collar round it and a tag hanging in front.
   const n1 = joints.head
   const nr = [0.25 * g * b.thick, 0.185 * b.head * b.thick]
   const neck = curls(union(0.08, C([0, -0.08, -0.05], n1, nr[0], nr[1]), ...(b.ruff ? [E([0, n1[1] * 0.45, n1[2] * 0.5 - 0.01], [0.28 * g, 0.24 * g, 0.24 * g])] : [])))
+  // (Neck and body take the light as one, so no seam shows between them.)
+  const neckOn = (x, y, z) => neck(x - joints.neck[0], y - joints.neck[1], z - joints.neck[2])
+  const bodyOn = (x, y, z) => coat(x + joints.neck[0], y + joints.neck[1], z + joints.neck[2])
+  pieces.push(piece('body', { f: coat, shade: union(0.12, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: R.body?.(ctx) ?? [] }))
   const nl = len3(...n1), nd = n1.map((v) => v / nl)
   const along = 0.6
   const ring = (x, y, z) => smax(neck(x, y, z) - 0.028, Math.abs(x * nd[0] + y * nd[1] + z * nd[2] - nl * along) - 0.042, 0.012)
@@ -276,7 +285,7 @@ function dog(b) {
   const tagAt = add3(throat, [0, -0.05, 0.018])
   const tag = (x, y, z) => smax(len3(x - tagAt[0], y - tagAt[1], 0) - 0.06, Math.abs(z - tagAt[2]) - 0.013, 0.01)
   pieces.push(piece('neck', {
-    f: neck, ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: R.neck?.({ ...ctx, n1, nl, nd }) ?? [],
+    f: neck, shade: union(0.12, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: R.neck?.({ ...ctx, n1, nl, nd }) ?? [],
     extra: [
       { role: 'collar', f: ring, ...collarBox, step: 0.013, tris: 420 },
       { role: 'tag', f: tag, ...box(tagAt, 0.1), tris: 60 },
