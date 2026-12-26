@@ -386,7 +386,7 @@ local function physicsStep(dt: number)
 	end
 	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
 	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
-	local retry = body == nil and os.clock() - bodyTried > 1
+	local retry = body == nil and os.clock() - bodyTried > 2
 	if car and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)

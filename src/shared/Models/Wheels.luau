@@ -210,4 +210,18 @@ function Wheels.follow(r: Rig, model: Model, pivot: CFrame, dt: number)
 	workspace:BulkMoveTo(moved, list, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- For a car moved from place to place by a mode of its own (a race's rival): rolls its wheels to
+-- where it now stands, `at`. Call it right after moving the car. Its rig is made the first time.
+local rolled: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
+function Wheels.roll(model: Model, carId: string?, at: CFrame, dt: number)
+	local r = rolled[model]
+	if r == nil then
+		r = Wheels.rig(model, carId, at) or false
+		rolled[model] = r :: any
+	end
+	if r then
+		Wheels.follow(r :: Rig, model, at, dt)
+	end
+end
+
 return Wheels

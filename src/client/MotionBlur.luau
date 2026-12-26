@@ -50,14 +50,15 @@ local MAX_CARS = 4 -- the nearest this many smearing cars get copies
 local COPIES = { 0.16, 0.13, 0.1, 0.07, 0.045, 0.025 }
 local PIECES = 8 -- the car's biggest this many pieces make up a copy
 local COPY_KEEP = 3 -- seconds a car's copies are kept, unused, before they're let go
-local FRESH = 0.2 -- seconds since a car was last placed that it still counts as on show
+local FRESH = 3 -- frames since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten
 
 type Disc = { rim: Part, hub: Part, out: number, front: boolean, centre: Vector3, outward: number }
-type Copy = { parts: { BasePart }, from: { BasePart }, base: { number } }
+type Copy = { parts: { BasePart }, from: { BasePart } }
 type Entry = {
 	base: CFrame,
 	seen: number,
+	frame: number, -- the frame it was last placed in
 	discs: { Disc }?,
 	discsOn: boolean,
 	rimRadius: number,
@@ -72,6 +73,7 @@ type Entry = {
 }
 
 local entries: { [any]: Entry } = {}
+local frame = 0
 local folder: Folder? = nil
 local started = false
 local lowAt, lowNow = -math.huge, false
@@ -219,7 +221,7 @@ local function makeCopy(r: Wheels.Rig): Copy?
 		local sa, sb = a.Size, b.Size
 		return sa.X * sa.Y * sa.Z > sb.X * sb.Y * sb.Z
 	end)
-	local copy: Copy = { parts = {}, from = {}, base = {} }
+	local copy: Copy = { parts = {}, from = {} }
 	for n = 1, math.min(PIECES, #list) do
 		local p = list[n]
 		local ok, g = pcall(function()
@@ -248,7 +250,6 @@ local function makeCopy(r: Wheels.Rig): Copy?
 		part.Parent = getFolder()
 		table.insert(copy.parts, part)
 		table.insert(copy.from, p)
-		table.insert(copy.base, p.Transparency)
 	end
 	return if #copy.parts > 0 then copy else nil
 end
@@ -293,6 +294,7 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 		e = {
 			base = base,
 			seen = 0,
+			frame = 0,
 			discs = nil,
 			discsOn = false,
 			rimRadius = 0,
@@ -309,6 +311,7 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 	end
 	e.base = base
 	e.seen = os.clock()
+	e.frame = frame
 end
 
 -- The discs over each wheel, faded in by how fast the wheels spin. Adds their parts and CFrames
@@ -344,7 +347,7 @@ local function wheels(r: Wheels.Rig, e: Entry, moved: { BasePart }, cfs: { CFram
 end
 
 -- How the car moves across the screen and through the world, smoothed.
-local function track(e: Entry, cam: CFrame, dt: number)
+local function track(e: Entry, cam: CFrame, eyeStep: Vector3, dt: number)
 	local pos = e.base.Position
 	local here = cam:PointToObjectSpace(pos)
 	local lastLocal, lastPos = e.lastLocal, e.lastPos
@@ -356,6 +359,12 @@ local function track(e: Entry, cam: CFrame, dt: number)
 	-- Only the part of its motion across the view (towards or away from the camera doesn't smear).
 	local d = here - lastLocal
 	local across = cam:VectorToWorldSpace(Vector3.new(d.X, d.Y, 0)) / dt
+	-- Looking round quickly swings every car across the screen: a smear is never longer than the
+	-- car's real movement past the camera, so turning the view doesn't smear the traffic.
+	local past = ((pos - lastPos) - eyeStep).Magnitude / dt
+	if across.Magnitude > past then
+		across = if past > 1e-3 then across.Unit * past else Vector3.zero
+	end
 	local k = math.min(1, dt * 12)
 	e.across = e.across:Lerp(across, k)
 	e.speed += ((pos - lastPos).Magnitude / dt - e.speed) * k
@@ -367,20 +376,17 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePar
 		hideCopies(e)
 		return
 	end
-	local copies = e.copies
-	if not copies then
-		copies = {}
-		for _ = 1, #COPIES do
-			local c = makeCopy(r)
-			if not c then
-				break
-			end
+	local copies: { Copy } = e.copies or {}
+	e.copies = copies
+	if #copies < #COPIES then
+		-- One copy a frame, so a car coming into view never costs a hitch.
+		local c = makeCopy(r)
+		if c then
 			table.insert(copies, c)
 		end
-		e.copies = copies
 	end
 	local back = -e.across.Unit * length
-	for n, c in copies :: { Copy } do
+	for n, c in copies do
 		local shift = CFrame.new(back * (n / #COPIES))
 		local alpha = COPIES[n] * strength
 		for j, p in c.parts do
@@ -390,7 +396,7 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePar
 			end
 			table.insert(moved, p)
 			table.insert(cfs, shift * from.CFrame)
-			local t = 1 - (1 - from.Transparency) * alpha
+			local t = 1 - (1 - from.Transparency) * (1 - from.LocalTransparencyModifier) * alpha
 			if math.abs(p.Transparency - t) > 0.01 then
 				p.Transparency = t
 			end
@@ -402,11 +408,13 @@ end
 
 local lastStep = os.clock()
 local countAt = 0
+local lastEye: Vector3? = nil
 
 local function step()
 	local now = os.clock()
 	local dt = math.min(now - lastStep, 0.1)
 	lastStep = now
+	frame += 1
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
@@ -414,6 +422,10 @@ local function step()
 	local cam = camera.CFrame
 	local eye = cam.Position
 	local isLow = low()
+	local eyeStep = eye - (lastEye or eye)
+	lastEye = eye
+	-- The view cut to somewhere else (a warp, another race camera): nothing smears across the cut.
+	local cut = eyeStep.Magnitude > 60
 	local moved: { BasePart } = {}
 	local cfs: { CFrame } = {}
 	type Cand = { r: any, e: Entry, strength: number, dist: number }
@@ -425,8 +437,8 @@ local function step()
 			entries[r] = nil
 			continue
 		end
-		if now - e.seen > FRESH then
-			-- Not being moved now (too far off to turn its wheels, or parked): nothing drawn.
+		if frame - e.frame > FRESH or not first:IsDescendantOf(workspace) then
+			-- Not being moved now (too far off to turn its wheels, parked, or put away): nothing drawn.
 			hideDiscs(e)
 			hideCopies(e)
 			e.lastLocal, e.lastPos = nil, nil
@@ -437,7 +449,10 @@ local function step()
 			hideCopies(e)
 			continue
 		end
-		track(e, cam, dt)
+		if cut then
+			e.lastLocal, e.lastPos = nil, nil
+		end
+		track(e, cam, eyeStep, dt)
 		local dist = (e.base.Position - eye).Magnitude
 		-- (Fading out over the last 60 studs, so a smear never pops off at the edge.)
 		local strength = ease(e.across.Magnitude, ACROSS_FROM, ACROSS_FULL)
@@ -474,7 +489,7 @@ local function step()
 			cars += 1
 			spun += if e.discsOn then 1 else 0
 			smeared += if e.copiesOn then 1 else 0
-			own = own or ((r :: Wheels.Rig).own == true and now - e.seen <= FRESH)
+			own = own or ((r :: Wheels.Rig).own == true and frame - e.frame <= FRESH)
 		end
 		local f = folder :: Folder
 		f:SetAttribute("Cars", cars)
