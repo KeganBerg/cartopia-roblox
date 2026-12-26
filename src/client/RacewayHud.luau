@@ -318,13 +318,14 @@ function RacewayHud.layout()
 		r:GetAttributeChangedSignal("DriveTop"):Connect(RacewayHud.layout)
 		r:GetAttributeChangedSignal("DriveMode"):Connect(RacewayHud.layout)
 		-- (A race's podium up or gone: the lap card below.)
-		local function podium(k: Instance)
+		r.ChildAdded:Connect(function(k: Instance)
 			if k.Name == "PodiumSkip" then
 				task.defer(RacewayHud.layout)
+				k.Destroying:Connect(function()
+					task.defer(RacewayHud.layout)
+				end)
 			end
-		end
-		r.ChildAdded:Connect(podium)
-		r.ChildRemoved:Connect(podium)
+		end)
 	end
 	-- With nothing in the centre column (a phone's race mode puts it away), the first card snaps
 	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it.

@@ -115,10 +115,29 @@ local edges: ScreenGui? = nil
 local strips: { Frame } = {}
 local painted: GuiObject? = nil
 local paintConns: { RBXScriptConnection } = {}
+-- Roblox stretches the colour of anything covering the whole safe area out to the edges by itself
+-- (ScreenGui.SafeAreaCompatibility), but not the HUD's menus every time: with the strips as well,
+-- a pop-up's dim was laid twice there, dark bands either side (Studio replay, 2026-12-26). So the
+-- stretching is off on a screen while the strips stand in for its see-through dim, and back on
+-- after. (Not for a solid page: its picture or colour stretches over the strips.)
+local stretchOff: ScreenGui? = nil
+local function stretch(sg: ScreenGui?)
+	if stretchOff == sg then
+		return
+	end
+	if stretchOff then
+		stretchOff.SafeAreaCompatibility = Enum.SafeAreaCompatibility.FullscreenExtension
+	end
+	stretchOff = sg
+	if sg then
+		sg.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
+	end
+end
 local function paintEdges()
 	local g = painted
 	local sg = g and g:FindFirstAncestorWhichIsA("ScreenGui")
 	local on = edges ~= nil and g ~= nil and sg ~= nil and g.BackgroundTransparency < 0.98 and shows(g)
+	stretch(if on and g and g.BackgroundTransparency > 0.02 then sg else nil)
 	if not on or not (edges and g and sg) then
 		for _, f in strips do
 			f.Visible = false
