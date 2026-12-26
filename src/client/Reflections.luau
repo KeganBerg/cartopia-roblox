@@ -188,7 +188,6 @@ local function streak(i: number): Streak
 		gui.Brightness = 1.4
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 		gui.CanvasSize = Vector2.new(64, 256)
-		gui.ZOffset = 1
 		local image = Instance.new("ImageLabel")
 		image.BackgroundTransparency = 1
 		image.Image = TEX
