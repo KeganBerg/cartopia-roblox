@@ -162,19 +162,46 @@ export function describe(f) {
   return `${f.kind} ${f.path} by ${Math.abs(f.off)}px (${what}) box ${f.box}`
 }
 
+// A finding's key for the baseline: the screen, the kind and the box's path, without the
+// measurements (so a known one stays known when it moves a pixel).
+const keyOf = (file, f) => `${basename(file).replace(/^shot-tf-/, '').replace(/-gui\.json$/, '')} ${f.kind} ${f.path}`
+
 if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
   let files = process.argv.slice(2)
+  // --baseline <file>: only findings not listed there fail (known ones are being worked through;
+  // see the file). --write-baseline <file>: list every finding there now.
+  let base = null, write = null
+  for (const flag of ['--baseline', '--write-baseline']) {
+    const i = files.indexOf(flag)
+    if (i >= 0) {
+      if (flag === '--baseline') base = files[i + 1]
+      else write = files[i + 1]
+      files.splice(i, 2)
+    }
+  }
   if (!files.length) {
-    console.error('usage: node tools/check/alignfit.mjs <shot-gui.json>...')
+    console.error('usage: node tools/check/alignfit.mjs [--baseline f.json] <shot-gui.json>...')
     process.exit(2)
   }
-  let total = 0
+  const known = new Set(base ? JSON.parse(readFileSync(base, 'utf8')).known : [])
+  const all = new Set()
+  let total = 0, fresh = 0
   for (const f of files) {
     const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
     const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
-    for (const x of found) console.log(`${basename(f)}: ${describe(x)}`)
+    for (const x of found) {
+      const key = keyOf(f, x)
+      all.add(key)
+      const isNew = !known.has(key)
+      if (isNew) fresh++
+      if (isNew || !base) console.log(`${basename(f)}: ${describe(x)}`)
+    }
     total += found.length
   }
-  console.log(`alignfit: ${files.length} screens, ${total} problems`)
-  if (total) process.exitCode = 1
+  if (write) {
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(write, JSON.stringify({ note: 'Known alignfit findings (tools/check/alignfit.mjs). Fix them and remove the lines; never add one to make a check pass without looking at the screen.', known: [...all].sort() }, null, 1) + '\n')
+  }
+  console.log(`alignfit: ${files.length} screens, ${total} problems${base ? `, ${fresh} new` : ''}`)
+  if (base ? fresh : total) process.exitCode = 1
 }
