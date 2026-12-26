@@ -46,6 +46,7 @@ local RULES = CrewBattles.RULES
 local STORE = "CrewBattles_v1"
 local DAY = 86400
 local WEEK = 7 * DAY
+local ROSTER_KEEP = 120
 
 -- The street crews (invented names, as the web game's battle_bot).
 local STREET = {
@@ -86,12 +87,14 @@ export type CrewBattles = typeof(setmetatable(
 		mem: { [string]: any },
 		-- Battles already matched (they never change), by "<crew>:<week>".
 		known: { [string]: any },
+		-- Rival crews' rosters, kept ROSTER_KEEP seconds: each driver's car is a store read of its own.
+		rosters: { [string]: { at: number, list: { any } } },
 	},
 	CrewBattles
 ))
 
 function CrewBattles.new(mods: Mods): CrewBattles
-	return setmetatable({ mods = mods, mem = {}, known = {} }, CrewBattles)
+	return setmetatable({ mods = mods, mem = {}, known = {}, rosters = {} }, CrewBattles)
 end
 
 -- The Monday a week starts on (days since 1970) and its name.
@@ -578,7 +581,6 @@ function CrewBattles.view(self: CrewBattles, x: any, crewId: string, userId: num
 	local attacks = nil
 	if not result then
 		attacks = self:attacks(x, crewId)
-		us.roster = self:roster(crewId)
 		if not them.bot then
 			them.roster = self:roster(them.id)
 		end
@@ -741,18 +743,57 @@ function CrewBattles.attacks(self: CrewBattles, x: any, crewId: string): { any }
 	return out
 end
 
--- Every member of a real crew with their ghost's car and time, for the war map.
+-- Every member of a real crew with their ghost's car and time, for the war map. The ghosts are read
+-- side by side (one after another took seconds for a full crew) and kept a while.
 function CrewBattles.roster(self: CrewBattles, crewId: string?): { any }
-	local c = crewId and self.mods.crew(crewId)
+	if not crewId then
+		return {}
+	end
+	local now = self.mods.clock()
+	local kept = self.rosters[crewId]
+	if kept and now - kept.at < ROSTER_KEEP then
+		return kept.list
+	end
+	local c = self.mods.crew(crewId)
 	local out = {}
+	local waiting = 0
+	local thread = coroutine.running()
+	local parked = false
 	for uid, m in (c and c.members) or {} do
 		local id = tonumber(uid) or 0
-		local g = self.mods.ghost and self.mods.ghost(id)
-		table.insert(out, { id = tostring(id), name = m.name or "Driver", car = g and g.car, model = g and g.model, color = g and g.color, pi = g and g.pi, t = g and g.t, at = m.at or 0 })
+		local row: any = { id = tostring(id), name = m.name or "Driver", at = m.at or 0 }
+		table.insert(out, row)
+		local function read()
+			local ok, g = pcall(function()
+				return self.mods.ghost and self.mods.ghost(id)
+			end)
+			if ok and g then
+				row.car, row.model, row.color, row.pi, row.t = g.car, g.model, g.color, g.pi, g.t
+			end
+		end
+		if task then
+			waiting += 1
+			task.spawn(function()
+				read()
+				waiting -= 1
+				if waiting == 0 and parked then
+					task.spawn(thread)
+				end
+			end)
+		else
+			read()
+		end
+	end
+	if waiting > 0 then
+		parked = true
+		coroutine.yield()
 	end
 	table.sort(out, function(a, b)
 		return a.at < b.at
 	end)
+	if c then
+		self.rosters[crewId] = { at = now, list = out }
+	end
 	return out
 end
 

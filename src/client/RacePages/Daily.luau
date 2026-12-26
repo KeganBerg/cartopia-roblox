@@ -19,6 +19,7 @@ local VenueDress = require(script.Parent.Parent.VenueDress)
 local Detail = require(script.Parent.Parent.Detail) :: any
 local Icons = require(script.Parent.Parent.Icons)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
+local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
 
 local Daily = {}
 Daily.id = "daily"
@@ -147,6 +148,7 @@ local function loaner(id: string, paint: Color3): Model?
 			d.Color = paint
 		end
 	end
+	Paint.coatStock(m)
 	m:ScaleTo(CAR_SCALE)
 	-- Wheels on the road, nose up the strip, in its lane.
 	local _, size = m:GetBoundingBox()

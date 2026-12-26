@@ -1868,7 +1868,7 @@ function Warp.start(ctx: any)
 				Ui.text({ Name = "Note", Text = "Nobody else here yet", TextSize = 20, TextColor3 = Color3.fromHex("#37506a"), TextWrapped = true, LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 40), Parent = list })
 			end
 			for _, p in towns do
-				row(list, nextOrder(), { name = p.townName or p.name, line = `{p.name} · Lvl {p.level} · 🏆 {p.trophies}`, userId = p.id, onGo = function()
+				row(list, nextOrder(), { name = p.townName or p.name, line = `{p.name}   ⭐ {p.level}   🏆 {p.trophies}`, userId = p.id, onGo = function()
 					go(p.id, p.townName or p.name)
 				end })
 			end
@@ -1878,7 +1878,7 @@ function Warp.start(ctx: any)
 					if i > MAX_FRIENDS then
 						break
 					end
-					local line = if f.cartopia then "🟢 Playing Cartopia · their town as last saved" elseif f.online then "🟢 Online · their town as last saved" else "Offline · their town as last saved"
+					local line = if f.cartopia then "🟢 Playing Cartopia, their town as last saved" elseif f.online then "🟢 Online, their town as last saved" else "Offline, their town as last saved"
 					row(list, nextOrder(), { name = f.name, line = line, userId = f.id, onGo = function()
 						go(f.id, `{f.name}'s town`)
 					end })

@@ -48,6 +48,35 @@ function VenueDress.fans(len: number, every: number?): { Fan }
 	return out
 end
 
+-- Little knots of fans down the middle of the strip, between the start's crowd and the finish's
+-- (the web leaves those sidewalks empty, so the street went bare once the start was behind):
+-- a few fans every so often, the sides taking turns. `every`: keep 1 knot in every `every`.
+function VenueDress.midFans(len: number, every: number?): { Fan }
+	local lenW = len / S
+	-- (The half mile and the mile keep about the quarter mile's number of knots, spread out.)
+	local n = (every or 1) * math.max(1, math.floor(lenW / 100))
+	local out = {}
+	local k = 0
+	local z = 22
+	while z < lenW - 14 do
+		if k % n == 0 then
+			local side = if k % 2 == 0 then 1 else -1
+			local count = 3 + (k * 7) % 3
+			for j = 0, count - 1 do
+				local i = 100 + k * 8 + j
+				local x = side * (ROAD + 0.35 + ((i * 37) % 6) / 10)
+				local face = (if side > 0 then math.pi / 2 else -math.pi / 2) + (((i * 29) % 7) - 3) * 0.1
+				local kind = VenueDress.KINDS[(i % #VenueDress.KINDS) + 1]
+				local shirt = VenueDress.SHIRTS[((i * 2654435761) // 64) % #VenueDress.SHIRTS + 1]
+				table.insert(out, { x = x * S, z = (z + j * 0.75 + ((i * 13) % 5) / 10) * S, face = face, kind = kind, shirt = shirt, i = i })
+			end
+		end
+		k += 1
+		z += 9 + (k * 5) % 4
+	end
+	return out
+end
+
 -- The web game's venue random numbers (RaceVenues.tsx rand): the same seed gives the same spots.
 function VenueDress.rand(seed: number): () -> number
 	local s = seed
@@ -62,6 +91,7 @@ end
 VenueDress.DRESS = 150
 local EDGE = ROAD + 1.0 -- the street's edge past the shoulder (RaceVenues EDGE), web units
 VenueDress.EDGE = EDGE * S
+VenueDress.RAIL_X = 88 -- Dusty Mesa's railway line, between the roadside stop and the mesas
 VenueDress.SHORE = -(EDGE + 5.5) * S -- Sunset Boardwalk's waterline (RaceVenues SHORE)
 VenueDress.WET_TOP = 0.545 -- the wet sand's top there, studs (the sea's is 0.625)
 

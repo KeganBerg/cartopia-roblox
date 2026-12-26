@@ -142,6 +142,21 @@ function SoccerField.seatOut(i: number): (number, number, number)
 	return x, top + 3, S.z0 + (S.tiers - 0.5) * S.depth
 end
 
+-- Every seat of the big -z stand (client/HubCrowds fills some with fans; the home stand's are left
+-- for players): { x, y (the seat's top), z, face x, face z, row }. As stand() places them.
+function SoccerField.awaySeats(): { { number } }
+	local A = SoccerField.AWAY
+	local _, _, z0 = SoccerField.rectXZ()
+	local n = math.floor((A.width - 16 - 4) / 9)
+	local out = {}
+	for i = 0, A.tiers - 1 do
+		for k = 0, n - 1 do
+			table.insert(out, { SoccerField.CX + (k - (n - 1) / 2) * 9, SoccerField.TOP - 1 + (i + 1) * 3 + 1.2, z0 - 12 - i * 8 - 2.6, 0, 1, i })
+		end
+	end
+	return out
+end
+
 -- Which side a ball at (x, y, z) has just scored for: "orange" (in the Blue goal, at the west
 -- end), "blue" (in the Orange goal), or nil. The whole ball has to be over the line.
 function SoccerField.goalAt(x: number, y: number, z: number): ("blue" | "orange")?
@@ -432,7 +447,8 @@ function SoccerField.build(parent: Instance): Model
 	-- score: server/Soccer writes it).
 	local boardZ = awayBack - 8
 	for _, s in { -1, 1 } do
-		part("BoardLeg", Vector3.new(3, 58, 3), CFrame.new(cx + s * 40, top + 29, boardZ), POST, { Material = M.Metal })
+		-- (Behind the board: level with it, they stood out through its face, over the score.)
+		part("BoardLeg", Vector3.new(3, 58, 3), CFrame.new(cx + s * 40, top + 29, boardZ - 2.4), POST, { Material = M.Metal })
 	end
 	part("BoardFrame", Vector3.new(96, 30, 2), CFrame.new(cx, top + 58, boardZ - 0.6), GOLD, { Material = M.Metal, CastShadow = true })
 	local board = part("Scoreboard", Vector3.new(92, 26, 2), CFrame.new(cx, top + 58, boardZ), Color3.fromHex("#101826"))
@@ -518,6 +534,61 @@ function SoccerField.build(parent: Instance): Model
 		words(b, Enum.NormalId.Back, if bx == cx then "CAR SOCCER" else "GOAL!", Vector2.new(400, 56))
 		for _, ls in { -1, 1 } do
 			part("BannerLeg", Vector3.new(0.8, 5, 0.8), CFrame.new(bx + ls * 15, top + WALL_H + 0.5, z1 + 1.2), POST, { Material = M.Metal, CanCollide = false })
+		end
+	end
+	-- The goals' nets: white cords over the see-through sheets, up and across the back and sides
+	-- and along the roof.
+	local CORD = Color3.fromHex("#f4f6f8")
+	local function cord(size: Vector3, x: number, y: number, z: number)
+		part("NetCord", size, CFrame.new(x, y, z), CORD, { CanCollide = false, CanQuery = false })
+	end
+	for _, s in { -1, 1 } do
+		local gx = if s < 0 then x0 else x1
+		local D, H = SoccerField.GOAL_D, SoccerField.GOAL_H
+		local back, gmid = gx + s * D, gx + s * D / 2
+		for k = 1, 9 do
+			local z = cz - gw + k * SoccerField.GOAL_W / 10
+			cord(Vector3.new(0.3, H, 0.3), back - s * 0.4, top + H / 2, z)
+			cord(Vector3.new(D, 0.3, 0.3), gmid, top + H - 0.4, z)
+		end
+		for k = 1, 3 do
+			local y = top + k * H / 4
+			cord(Vector3.new(0.3, 0.3, SoccerField.GOAL_W), back - s * 0.3, y, cz)
+			for _, z in { cz - gw + 0.3, cz + gw - 0.3 } do
+				cord(Vector3.new(D, 0.3, 0.3), gmid, y, z)
+			end
+		end
+		for k = 1, 2 do
+			for _, z in { cz - gw + 0.4, cz + gw - 0.4 } do
+				cord(Vector3.new(0.3, H, 0.3), gx + s * k * D / 3, top + H / 2, z)
+			end
+		end
+		-- The frame round the net's back, in the side's colour.
+		for _, z in { cz - gw, cz + gw } do
+			part("NetPost", Vector3.new(1.2, H, 1.2), CFrame.new(back, top + H / 2, z), if s < 0 then BLUE else ORANGE, { Material = M.Metal })
+		end
+		part("NetBar", Vector3.new(1.4, 1.4, SoccerField.GOAL_W + 1.2), CFrame.new(back, top + H, cz), if s < 0 then BLUE else ORANGE, { Material = M.Metal })
+	end
+	-- Boards on the walls facing the pitch, for Cartopia's own shops, and a flag at each corner.
+	local BOARDS = { { "STARLINE MOTORS", NAVY }, { "BUBBLE BAY", Color3.fromHex("#0d6f69") }, { "SPARKPLUG CUSTOMS", Color3.fromHex("#8d2b1f") }, { "CAR SOCCER", Color3.fromHex("#12161f") } }
+	local function advert(x: number, z: number, face: Enum.NormalId, long: number, along: string, i: number)
+		local b = BOARDS[(i - 1) % #BOARDS + 1]
+		local size = if along == "x" then Vector3.new(long, 3.8, 0.4) else Vector3.new(0.4, 3.8, long)
+		local p = part("Advert", size, CFrame.new(x, top + 4.6, z), b[2] :: Color3, { CanCollide = false, CanQuery = false })
+		words(p, face, b[1] :: string, Vector2.new(math.floor(long * 14), 53))
+	end
+	for k = 0, 9 do
+		advert(x0 + 18 + k * (L - 36) / 9, z0 + 1.8, Enum.NormalId.Back, 30, "x", k + 1)
+	end
+	for i, dz in { -88, -52, 52, 88 } do
+		advert(x0 + 1.8, cz + dz, Enum.NormalId.Right, 30, "z", i)
+		advert(x1 - 1.8, cz + dz, Enum.NormalId.Left, 30, "z", i + 1)
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local x, z = cx + sx * (L / 2 - 5), cz + sz * (W / 2 - 5)
+			part("CornerPole", Vector3.new(8, 0.5, 0.5), CFrame.new(x, top + 4, z) * CFrame.Angles(0, 0, math.pi / 2), Color3.new(1, 1, 1), { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false })
+			part("CornerFlag", Vector3.new(3.2, 2.2, 0.2), CFrame.new(x - sx * 1.7, top + 6.9, z), if sx < 0 then BLUE else ORANGE, { Material = M.Fabric, CanCollide = false, CanQuery = false })
 		end
 	end
 	-- Floodlights on the corners.

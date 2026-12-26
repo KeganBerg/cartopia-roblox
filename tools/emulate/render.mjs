@@ -55,6 +55,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   patterns(gui)
   // The loading screen's pictures (tools/splash/build.mjs), by key.
   const images = {}
+  const splashSizes = {}
   try {
     const list = JSON.parse(readFileSync(join(ROOT, 'build/splash/list.json'), 'utf8'))
     const want = new Set()
@@ -64,7 +65,13 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
       for (const v of Object.values(n)) if (v && typeof v === 'object') find(v)
     }
     find(gui)
-    for (const e of list) if (want.has(e.key)) images[e.key] = 'data:image/png;base64,' + readFileSync(join(ROOT, 'build/splash', e.file)).toString('base64')
+    for (const e of list) {
+      if (!want.has(e.key)) continue
+      const buf = readFileSync(join(ROOT, 'build/splash', e.file))
+      images[e.key] = 'data:image/png;base64,' + buf.toString('base64')
+      // (Its size from the PNG header: the car sheets are drawn a piece at a time.)
+      splashSizes[e.key] = [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+    }
   } catch {}
   // The Call Cards' sheets (tools/callcards/build.mjs), as "callcard:sheet-<n>".
   const wantCards = new Set()
@@ -116,7 +123,7 @@ export async function render({ web, scene, out, gui, width = 1280, height = 800,
   findAura(gui)
   // The HUD's currency icons (tools/icons/build.mjs), as "icons:<file>", with the sheet's size
   // (read from the PNG header) since it isn't 1024 square.
-  const imageSize = { ...mapSizes }
+  const imageSize = { ...mapSizes, ...splashSizes }
   const findIcons = (n) => {
     if (!n || typeof n !== 'object') return
     if (typeof n.image?.key === 'string' && n.image.key.startsWith('icons:') && !images[n.image.key]) {
@@ -311,14 +318,14 @@ for (const p of parts) {
   let scale = p.size
   if (p.mesh && S.meshes[p.mesh]) {
     const m = S.meshes[p.mesh]
-    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); g.computeVertexNormals(); return g })()
+    geo = geoCache[p.mesh] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3)); g.setIndex(m.idx); if (m.nrm) g.setAttribute('normal', new T.Float32BufferAttribute(m.nrm, 3)); else g.computeVertexNormals(); return g })()
     scale = p.size.map((v, i) => (m.size[i] < 1e-4 ? 1 : v / m.size[i]))
   }
   const look = MAT[p.material] || {}
   // See-through neon glows in Roblox, adding its light to what's behind it.
   const mat = p.material === 'Neon' && p.transparency > 0
     ? new T.MeshBasicMaterial({ color: '#' + p.color, transparent: true, opacity: 1 - p.transparency, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
-    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh })
+    : new T.MeshStandardMaterial({ color: '#' + p.color, transparent: p.transparency > 0, opacity: 1 - p.transparency, roughness: look.roughness ?? 0.6, metalness: look.metalness ?? 0, emissive: look.emissive ? '#' + p.color : '#000', emissiveIntensity: look.emissive ?? 0, flatShading: !!p.mesh && !S.meshes[p.mesh]?.nrm })
   if (p.shape === 'Wedge' || p.shape === 'CornerWedge') mat.side = T.DoubleSide
   let mats = !p.mesh && (p.shape === 'Block' || !p.shape) ? patterned(mat, p.material, p.size) : mat
   if (p.texture && TEX[p.texture.image] && !p.mesh && (p.shape === 'Block' || !p.shape)) {

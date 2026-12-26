@@ -156,8 +156,13 @@ towns:_with(1, function()
 end)
 
 local player = Instance.new("Player")
+-- (The loading screen has lifted: client/Picking keeps the HUD and pop-ups hidden until it says so,
+-- which left every HUD check here looking at an empty screen.)
+player:SetAttribute("CoverLifted", true)
 player.Name = "Player1"
 player.UserId = 1
+-- (The loading cover has lifted: the HUD keeps itself hidden until then, client/Picking.)
+player:SetAttribute("CoverLifted", true)
 pcall(function() player.DisplayName = "Player1" end)
 Instance.new("PlayerGui").Parent = player
 local players = game:GetService("Players")
@@ -1420,6 +1425,25 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 			if t:IsA("GuiObject") then
 				t:Destroy()
 			end
+		end
+	end
+	-- Each grouped key's drop-down card (client/KeyGroups).
+	do
+		local KG = emu.require(client.KeyGroups)
+		for _, g in KG.GROUPS do
+			for _, name in g.keys do
+				local k = hudArg.gui:FindFirstChild(name .. "Line", true)
+				if k and k:FindFirstChild(name) then
+					k:FindFirstChild(name).Visible = true
+				end
+			end
+			KG.refreshAll()
+			hudArg.gui:FindFirstChild(g.name, true).Parent = hudArg.gui:FindFirstChild("MoreSlot", true).Parent
+			KG._open[g.name]()
+			settle()
+			Ov.check("keys " .. g.name, screens(), W, H)
+			KG.close()
+			settle()
 		end
 	end
 	-- A toast from inside a menu, then the menu closes: it goes back up under the stack, never
@@ -2881,6 +2905,8 @@ do
 				end
 			end
 		end
+		-- (The grouped keys' own badges add those up: client/KeyGroups. Signals don't fire here.)
+		emu.require(client.KeyGroups).refreshAll()
 		-- PHONE=1: a phone on its side (844x390; render with SIZE=844x390). PHONE=<w>x<h>: another
 		-- screen on its side (667x375 a small phone, 1180x820 a tablet; render with that SIZE).
 		local pw, ph = nil, nil
@@ -2937,6 +2963,34 @@ do
 			hud.ctx.foldKeys()
 		end)
 		shot("m-hud", nil, pw, ph)
+		-- KEYMENU=1: each grouped key's drop-down card open (client/KeyGroups), with the HUD's
+		-- cover run over it as it does live.
+		if process.env.KEYMENU then
+			local KG = emu.require(client.KeyGroups)
+			for _, g in KG.GROUPS do
+				local open = KG._open[g.name]
+				if open then
+					open()
+					pcall(function()
+						local Gui2 = require("./gui")
+						local rel = {}
+						Gui2.onNode = function(gg, n)
+							rel[gg] = n
+						end
+						Gui2.dump(hud.gui, pw or 1280, ph or 800)
+						Gui2.onNode = nil
+						for gg, n in rel do
+							gg.AbsolutePosition = roblox.Vector2.new(n.abs[1], n.abs[2])
+							gg.AbsoluteSize = roblox.Vector2.new(n.abs[3], n.abs[4])
+						end
+					end)
+					hud.ctx.coverHud()
+					shot(`m-hud-keys-{string.lower(g.name)}`, nil, pw, ph)
+					KG.close()
+					hud.ctx.coverHud()
+				end
+			end
+		end
 		-- (A phone's keys row turned to its next pages with +: Hud foldKeys.)
 		local more = hud.gui:FindFirstChild("MoreSlot", true)
 		if more and more.Visible then
@@ -4512,8 +4566,15 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			if not crewDesk:crew(mine.crew.id).members["9"] then
 				table.insert(problems, "accepting Ivo's request didn't let him in")
 			end
-			-- Make Mina a Co-Leader, then leave: she takes the lead.
+			-- Make Mina a Co-Leader (her row's ⚙️ opens the tools), then leave: she takes the lead.
 			local mina = hud.gui:FindFirstChild("Member8", true)
+			local gear = mina and mina:FindFirstChild("ManageDriver", true)
+			local gearButton = gear and (if gear:IsA("GuiButton") then gear else gear:FindFirstChildWhichIsA("GuiButton", true))
+			if gearButton then
+				signalFor(gearButton, "Activated"):Fire()
+				Emu.resumeWaits()
+			end
+			mina = hud.gui:FindFirstChild("Member8", true)
 			local promote = mina and mina:FindFirstChild("Make Co-Leader", true)
 			local promoteButton = promote and (if promote:IsA("GuiButton") then promote else promote:FindFirstChildWhichIsA("GuiButton", true))
 			if promoteButton then
@@ -4525,8 +4586,8 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			press("CrewGear")
 			shot("crew-settings", nil)
-			press("Leave")
-			press("Leave")
+			press("LeaveRow")
+			press("LeaveRow")
 			if crewDesk:mineId(1) ~= nil or crewDesk:crew(mine.crew.id).members["8"].role ~= "leader" then
 				table.insert(problems, "leaving didn't hand the lead to Mina")
 			end
@@ -4605,6 +4666,7 @@ if SHOTS or string.sub(process.env.SHOTS_ONLY or "", 1, 4) == "crew" then
 			end
 			shot("crew-parts", nil)
 			press("ladder")
+			Emu.resumeWaits()
 			if not hud.gui:FindFirstChild("Rung2", true) or not (hud.gui:FindFirstChild("Rung2", true) :: any):FindFirstChild("Race", true) then
 				table.insert(problems, "the crew ladder doesn't list Rosa with a Race button")
 			end
