@@ -358,14 +358,14 @@ end
 -- The near part of a seated person (cf: the seat's top, facing the way they look): the size of the
 -- townspeople who take their place up close.
 local function seatedNear(m: Instance, p: Person): BasePart
-	part(m, Vector3.new(1.54, 1.95, 1), p.cf * CFrame.new(0, 0.97, 0.25), p.shirt)
-	return plainHead(m, p.cf * CFrame.new(0, 2.54, 0.25), Vector3.one * 1.19, p.skin)
+	part(m, Vector3.new(1.54, 2.43, 1), p.cf * CFrame.new(0, 1.21, 0.1), p.shirt)
+	return plainHead(m, p.cf * CFrame.new(0, 2.98, -0.05), Vector3.one * 1.19, p.skin)
 end
 
 -- Their lap, and a face (fine).
 local FACE_KEYS = { "smile", "grin", "joy", "smile", "cool", "freckle", "wink" }
 local function lap(m: Instance, p: Person)
-	part(m, Vector3.new(1.52, 0.76, 1.3), p.cf * CFrame.new(0, 0.38, -0.7), p.pants)
+	part(m, Vector3.new(1.52, 0.76, 1.3), p.cf * CFrame.new(0, 0.38, -0.95), p.pants)
 end
 local function faceOn(head: BasePart, p: Person)
 	local at = p.cf.Position
@@ -398,7 +398,7 @@ local function upperFine(m: Instance, p: Person, base: CFrame)
 		part(m, Vector3.new(ARM, 0.5, ARM), base * CFrame.new(out, 1.55, 0), p.skin)
 		if p.flag then
 			part(m, Vector3.new(0.12, 3.4, 0.12), base * CFrame.new(out, 2.6, -0.4), STEEL_DARK)
-			part(m, Vector3.new(0.08, 1.3, 2.1), base * CFrame.new(out, 3.6, 0.65), p.flag, Enum.Material.Fabric)
+			part(m, Vector3.new(0.08, 1.3, 2.1), base * CFrame.new(out, 3.6, 0.65), p.flag)
 		end
 	end
 	local head = base * CFrame.new(0, 0.6, 0)
@@ -482,10 +482,10 @@ local function poseOf(kind: string, t: number, k: number, headT: number?): any
 		arms = { arm(-2.98 - pump, fwd), arm(2.98 + pump, fwd) }
 		nod = -0.25
 	elseif kind == "fist" then
-		arms = { arm(-0.1, 0.05), arm(2.75 + math.sin(ph * 6) * 0.3, -0.5) }
+		arms = { arm(-0.1, 0.05), arm(2.95 + math.sin(ph * 6) * 0.14, -0.5) }
 		nod = -0.15
 	elseif kind == "wave" then
-		arms = { arm(-0.1, 0.05), arm(2.75 + math.sin(ph * 4) * 0.35, -0.1) }
+		arms = { arm(-0.1, 0.05), arm(2.9 + math.sin(ph * 4) * 0.2, -0.1) }
 		nod = -0.2
 	elseif kind == "clap" then
 		local c = 0.32 + math.sin(ph * 9) * 0.14
@@ -529,6 +529,12 @@ local function placeFigure(fig: any, base: CFrame, pose: any): { CFrame }
 		x.CFrame = cfs[i]
 	end
 	return bones
+end
+
+-- Where a seated figure's base goes from its seat's top: thighs on the seat, not in it, and far
+-- enough forward for its shins to hang clear of the seat's front with its shoes on the floor.
+local function onSeat(human: boolean?): CFrame
+	return CFrame.new(0, (if human then 0.36 else 0.28) - SIT * K, 0.05)
 end
 
 -- A flag on a pole in a figure's right hand (two parts, placed from its bones).
@@ -592,12 +598,12 @@ local function buildFolk(into: Instance, specs: { { p: Person, kind: string, dre
 		local x, z = p.cf.Position.X, p.cf.Position.Z
 		local fig = TownLife.figure(townsperson(`rw{math.floor(x * 7)}:{math.floor(z * 13)}`, p, f.dressed), into)
 		local turned = p.cf * CFrame.Angles(0, math.pi, 0)
-		local base = if f.kind == "sit" or f.kind == "sitclap" then turned * CFrame.new(0, -SIT * K, -0.25) else turned
+		local base = if f.kind == "sit" or f.kind == "sitclap" then turned * onSeat(fig.human) else turned
 		local bones = placeFigure(fig, base, poseOf(f.kind, 0, x + z))
 		if f.kind == "wave" and p.flag then
 			local a, b = flagAt(bones)
 			part(into, FLAG_POLE, a, STEEL_DARK)
-			part(into, FLAG_CLOTH, b, p.flag, Enum.Material.Fabric)
+			part(into, FLAG_CLOTH, b, p.flag)
 		end
 	end
 end
@@ -1487,7 +1493,7 @@ local function grandstand()
 					local x = front + r * STEP_D + STEP_D / 2
 					part(m, Vector3.new(STEP_D, h, len), CFrame.new(x, TOP + h / 2, zm), CONCRETE, Enum.Material.Concrete, true)
 					-- The seats: a blue bench along the step, its back.
-					part(m, Vector3.new(2.2, 0.9, len - 1), CFrame.new(x + 0.6, TOP + h + 0.45, zm), SEAT)
+					part(m, Vector3.new(1.5, 0.9, len - 1), CFrame.new(x + 0.95, TOP + h + 0.45, zm), SEAT)
 					part(m, Vector3.new(0.5, 1.6, len - 1), CFrame.new(x + 1.9, TOP + h + 0.8, zm), SEAT:Lerp(NAVY, 0.25))
 				end
 				-- The back wall (the stadium's face on the avenue) and the roof over it all.
@@ -1598,7 +1604,7 @@ local function smallStand(i: number, at: Vector3, fxz: Vector3, w: number, rows:
 			local h = 1.6 + (r + 1) * Hs
 			local z = r * D + D / 2
 			part(m, Vector3.new(w, h, D), cf * CFrame.new(0, h / 2, z), CONCRETE, Enum.Material.Concrete, true)
-			part(m, Vector3.new(w - 1, 0.9, 2.2), cf * CFrame.new(0, h + 0.45, z + 1.2), SEAT)
+			part(m, Vector3.new(w - 1, 0.9, 1.5), cf * CFrame.new(0, h + 0.45, z + 1.55), SEAT)
 			part(m, Vector3.new(w - 1, 1.4, 0.5), cf * CFrame.new(0, h + 0.7, z + 2.5), SEAT:Lerp(NAVY, 0.25))
 		end
 		part(m, Vector3.new(w, wallH, 1), cf * CFrame.new(0, wallH / 2, back + 0.5), Color3.fromHex("#2c3e5c"), nil, true)
@@ -3430,7 +3436,7 @@ local function carsNow(): { Vector2 }
 end
 
 -- A fan's figure: seated at their seat, or on their feet in front of it.
-local function fanBase(p: Person, up: boolean, stand: boolean?): CFrame
+local function fanBase(p: Person, up: boolean, stand: boolean?, human: boolean?): CFrame
 	local turned = p.cf * CFrame.Angles(0, math.pi, 0)
 	if stand then
 		return PLACE * turned
@@ -3438,7 +3444,7 @@ local function fanBase(p: Person, up: boolean, stand: boolean?): CFrame
 	if up then
 		return PLACE * turned * CFrame.new(0, -0.9, 1.9)
 	end
-	return PLACE * turned * CFrame.new(0, -SIT * K, -0.25)
+	return PLACE * turned * onSeat(human)
 end
 
 local STYLES = { "cheer", "fist", "wave", "clap", "cheer", "fist" }
@@ -3497,7 +3503,7 @@ local function animateCrowd(t: number, dt: number, eye: Vector3?, cars: { Vector
 			-- (A head turns slowly, so it's moved HEAD_RATE times a second, each fan on its own beat:
 			-- most frames a seated fan's head stays put and isn't moved at all.)
 			local headT = if farHead then 0 else math.floor((t + (i % 7) / 7 / HEAD_RATE) * HEAD_RATE) / HEAD_RATE
-			local bones = TownLife.pose(fig, fanBase(p, up, seg.stand), poseOf(kind, t, k, headT), eye, list, cfs)
+			local bones = TownLife.pose(fig, fanBase(p, up, seg.stand, fig.human), poseOf(kind, t, k, headT), eye, list, cfs)
 			local fl = seg.flags and (seg.flags :: any)[i]
 			if fl then
 				local a, b = flagAt(bones)
@@ -3606,14 +3612,14 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 					if want == "live" and p.flag then
 						flags[i] = {
 							part(m, FLAG_POLE, CFrame.new(0, -10000, 0), STEEL_DARK),
-							part(m, FLAG_CLOTH, CFrame.new(0, -10000, 0), p.flag, Enum.Material.Fabric),
+							part(m, FLAG_CLOTH, CFrame.new(0, -10000, 0), p.flag),
 						}
 					end
 					-- (Held where they stand, or tucked away until the first move puts them in place.)
 					local k = pos.X * 0.37 + pos.Z * 0.61
 					local up = seg.stand == true
 					local kind = if seg.calm then CALM[(i + math.floor(k)) % #CALM + 1] elseif up then STYLES[(i + math.floor(k)) % #STYLES + 1] else (if i % 3 == 0 then "sitclap" else "sit")
-					placeFigure(fig, fanBase(p, up, seg.stand), poseOf(kind, 1.3, k))
+					placeFigure(fig, fanBase(p, up, seg.stand, fig.human), poseOf(kind, 1.3, k))
 				end
 			end)
 		end
@@ -3668,7 +3674,7 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 				if want == "fine" then
 					faceOn(head, p)
 					lap(m, p)
-					upperFine(m, p, p.cf * CFrame.new(0, 1.94, 0.25))
+					upperFine(m, p, p.cf * CFrame.new(0, 2.38, -0.05))
 				end
 			end
 		end

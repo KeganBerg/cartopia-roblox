@@ -416,7 +416,7 @@ type Pt = { number }
 type Dest = { kind: string, key: string, def: string }
 type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean, foot: boolean? }
 -- (sx ... front: the body style's joints, see Frame; own: how many of its bits figure() made.)
-type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, lap: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
+type Figure = { model: Model, bits: { Bit }, dog: Dogs.Dog?, shown: boolean, near: boolean, k: number, human: boolean, skirt: boolean, at: CFrame?, how: any, own: number, sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number, still: boolean?, last: { CFrame }? }
 -- How a figure stands (see pose()): hips and head (figure units and radians), each leg's swing
 -- and knee bend, and each arm's turn at the shoulder (left, then right).
 export type Pose = { hip: number, lean: number, twist: number, nod: number, look: number, legs: { { number } }, arms: { CFrame }, flat: boolean? }
@@ -1067,7 +1067,7 @@ local function lightness(hex: string): number
 end
 
 local HIPS, TORSO, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local SKIRT = 10 -- (only on a figure wearing one)
+local SKIRT, LAP = 10, 11 -- (only on a figure wearing one: standing, and sitting)
 local THIGH, SHIN = 0.115, 0.1 -- the blocky leg, hip to knee to ankle (LEG less the shoe)
 -- The blocky body (figure units): legs LIMB square, arms ARM square, the chest CHEST_W wide and
 -- CHEST_D deep up to NECK_Y; the head HEAD_D across, its middle at the head joint.
@@ -1076,10 +1076,12 @@ local HAND = 0.205 -- shoulder to the middle of the hand, either style
 -- Where a seated person's hips go: the web seats its figures at 0.26 of its (1/FIT bigger) scale,
 -- which is where the bench's seat is.
 local SIT_HIP = 0.26 / FIT
+-- The picnic table's benches are lower than the park's and the bus stop's (figure units).
+local PICNIC_HIP = 2.76 / K
 -- Each style's joints: the shoulders' and hips' spread, how high the shoulders and head sit on the
 -- torso, leg lengths, and how far the chest's front is from its middle.
 type Frame = { sx: number, sy: number, hx: number, neck: number, thigh: number, shin: number, ankle: number, front: number }
-local BLOCKY: Frame = { sx = (CHEST_W + ARM) / 2, sy = 0.255, hx = LIMB / 2, neck = 0.36, thigh = THIGH, shin = SHIN, ankle = LEG - THIGH - SHIN, front = CHEST_D / 2 }
+local BLOCKY: Frame = { sx = (CHEST_W + ARM) / 2, sy = 0.255, hx = LIMB / 2, neck = 0.352, thigh = THIGH, shin = SHIN, ankle = LEG - THIGH - SHIN, front = CHEST_D / 2 }
 local HUMAN: Frame = { sx = 0.097, sy = 0.225, hx = 0.038, neck = 0.27, thigh = AvatarShapes.THIGH, shin = AvatarShapes.SHIN, ankle = AvatarShapes.ANKLE, front = 0.052 }
 -- A Roblox part's front is its -z; a figure faces +z, so its head and chest turn round to wear a
 -- picture on their front.
@@ -1139,6 +1141,7 @@ local function humanBody(d: Dresser, p: Person, hair: string)
 	d.mesh(`hHips{f}`, TORSO, if look.skirt == "dress" then sleeve else c.pants)
 	if look.skirt then
 		d.mesh("hSkirt", SKIRT, if look.skirt == "dress" then sleeve else c.pants)
+		d.mesh("hLap", LAP, if look.skirt == "dress" then sleeve else c.pants)
 	end
 	if top == "jacket" then
 		d.mesh(`hJacket{f}`, TORSO, look.coat)
@@ -1263,6 +1266,7 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 		end
 		if look.skirt then
 			d.mesh("bSkirt", SKIRT, if look.skirt == "dress" then body else c.pants, false, 0.01) -- (its waist under the top's hem)
+			d.mesh("bLap", LAP, if look.skirt == "dress" then body else c.pants)
 		end
 		if look.hair ~= "helmet" then
 			hairOf(d, p, "b", hair)
@@ -1316,14 +1320,6 @@ local function buildBody(fig: any, p: Person)
 	end
 	fig.human = human
 	fig.skirt = p.look.skirt ~= nil and ready
-	fig.lap = false
-	if fig.skirt then
-		-- (Its thighs' colours: seated they wear the skirt's, see pose.)
-		local look, c = p.look, p.colors
-		local covered = look.top == "jacket" or look.top == "hoodie"
-		fig.over = Color3.fromHex(if look.skirt ~= "dress" then c.pants elseif covered then look.coat else c.shirt)
-		fig.under = Color3.fromHex(if WINTER then "#23262b" else c.skin)
-	end
 	-- (Which are the shoes: a pose can keep them flat, for skis.)
 	for _, b in bits do
 		if (b.bone == SHIN_L or b.bone == SHIN_R) and b.off.Position.Y < -0.9 * frame.shin * K then
@@ -1442,17 +1438,9 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 		bones[7 + i] = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
 	end
 	if fig.skirt then
-		-- (Seated, a skirt lies close along the lap to the knees: the thighs wear its colour and the
-		-- standing skirt's shape is put away.)
+		-- (Seated, the standing skirt is put away for one that lies over the lap and knees.)
 		bones[SKIRT] = if sitting then HIDDEN else torso
-		if fig.lap ~= sitting then
-			fig.lap = sitting
-			for _, b in fig.bits do
-				if b.bone == THIGH_L or b.bone == THIGH_R then
-					b.part.Color = if sitting then fig.over else fig.under
-				end
-			end
-		end
+		bones[LAP] = if sitting then hips * CFrame.Angles((legs[1][1] + legs[2][1]) / 2 + math.pi / 2, 0, 0) else HIDDEN
 	end
 	-- (Feet flat with the hips, whatever the knees do: p.flat, for skis and boards.)
 	local feet: { [number]: CFrame } = {}
@@ -1541,7 +1529,8 @@ local function draw(origin: Vector3, p: Person, wag: number, eye: Vector3?, list
 	local jog = p.type == "jogger"
 	local swing = if moving then math.sin(p.stride) * (if jog then 0.85 else 0.55) else 0
 	local bob = if moving then math.abs(math.cos(p.stride)) * (if jog then 0.05 else 0.025) else 0
-	local hip = (if p.sit then SIT_HIP else LEG) + bob
+	local seat = if p.dest and p.dest.def == "picnic" then PICNIC_HIP else SIT_HIP
+	local hip = (if p.sit then seat else LEG) + bob
 	local base = CFrame.new(origin + Vector3.new(p.pos[1], 0, p.pos[2]) * S) * CFrame.Angles(0, p.heading, 0)
 	-- The torso leans into a jog and turns a little against the legs; legs swing from the hips and
 	-- bend at the knee as they come through (sitting, thighs forward and shins down); arms swing

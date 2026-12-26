@@ -73,7 +73,7 @@ for i = 1, n do
 		-- (The seat they sit on: its top is where the web's bench has it.)
 		local seat = Instance.new("Part")
 		seat.Size = Vector3.new(2.4, 0.3, 1.1)
-		seat.CFrame = CFrame.new(p.pos[1] * 10, 2.2, p.pos[2] * 10 - 0.3)
+		seat.CFrame = CFrame.new(p.pos[1] * 10, 2.88, p.pos[2] * 10 - 0.3)
 		seat.Color = roblox.Color3.fromRGB(140, 94, 58)
 		seat.Parent = folder
 	end
