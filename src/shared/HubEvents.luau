@@ -747,20 +747,92 @@ function HubEvents.buildForts(parent: Instance, lawnTop: number, season: string?
 		local face = CFrame.lookAt(at, Vector3.new(0, lawnTop, 0))
 		local col = if winter then "#f4f8fb" else "#e2b84a"
 		local mat = if winter then M.Snow else M.Fabric
-		newPart(m, "Wall", Vector3.new(22, 6, 4), face * CFrame.new(0, 3, 0), col, { Material = mat, CastShadow = true })
-		for c = -2, 2 do
-			if c ~= 0 then
-				newPart(m, "Battlement", Vector3.new(3.4, 2.4, 4.4), face * CFrame.new(c * 4.6, 7.2, 0), col, { Material = mat })
+		-- The solid middle, a little inside the blocks laid over it, so the joints between them read as
+		-- grooves in the packed snow (or the gaps between bales).
+		local core = if winter then "#b9cbd9" else "#a87f2c"
+		newPart(m, "Wall", Vector3.new(21.4, 5.8, 3.4), face * CFrame.new(0, 2.9, 0), core, { Material = mat, CastShadow = true })
+		for _, sd in { -1, 1 } do
+			newPart(m, "Side", Vector3.new(3.4, 1.8, 6.6), face * CFrame.new(sd * 11, 0.9, 5.4), core, { Material = mat })
+		end
+		local shades = if winter then { "#f7fafc", "#e9f0f5", "#f1f6f9", "#dfe9f0" } else { "#e6bd52", "#d9ab3f", "#e2b84a", "#cf9f38" }
+		local n = 0
+		-- One block: `along` studs of wall with its middle at (x, y, z) from the fort's, `turn`ed 90 on a side.
+		local function block(x: number, y: number, z: number, long: number, tall: number, deep: number, side: boolean?)
+			n += 1
+			-- (The sides' are solid themselves, as they step down. No two are quite level or as deep as each other, as snow packed by hand.)
+			local off = ((n * 37) % 11 / 11 - 0.5) * 0.28
+			local cf = face * CFrame.new(x, y, z) * CFrame.Angles(0, if side then math.pi / 2 else 0, 0)
+			newPart(m, "Block", Vector3.new(long - 0.18, tall - 0.14, deep + off), cf, shades[(n * 5) % #shades + 1], { Material = mat, CanCollide = side == true })
+			if not winter then
+				for _, d in { -0.28, 0.28 } do
+					newPart(m, "Twine", Vector3.new(0.12, tall - 0.08, deep + off + 0.06), cf * CFrame.new(d * long, 0, 0), "#8a5a2b", { CanCollide = false })
+				end
 			end
 		end
-		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(-11, 2.5, 4.5), col, { Material = mat })
-		newPart(m, "Side", Vector3.new(4, 5, 9), face * CFrame.new(11, 2.5, 4.5), col, { Material = mat })
-		-- A little flag on top.
-		newPart(m, "FlagPole", Vector3.new(0.5, 7, 0.5), face * CFrame.new(-11, 8.5, 4.5), "#7a4b2c")
-		newPart(m, "Flag", Vector3.new(0.2, 2.6, 3.6), face * CFrame.new(-11, 10.6, 6.3), if winter then "#e53950" else "#2f6fe4", { Material = M.Fabric })
-		for k = 0, 2 do
-			local b = newPart(m, "Ammo", Vector3.new(1.8, 1.8, 1.8), face * CFrame.new((k - 1) * 2, 0.9, 5), if winter then "#ffffff" else "#4fc3f7", { Material = if winter then M.Snow else M.SmoothPlastic, CanCollide = false })
-			b.Shape = Enum.PartType.Ball
+		for row = 0, 2 do
+			-- Courses laid like bricks: every other one starts with a half block.
+			local x, half = -11, row % 2 == 1
+			while x < 10.9 do
+				local long = if half then 2.2 else math.min(4.4, 11 - x)
+				half = false
+				block(x + long / 2, 1 + row * 2, 0, long, 2, 4)
+				x += long
+			end
+			for _, sd in { -1, 1 } do
+				if row < 2 or winter then
+					local back = 9 - row * 1.6 -- the sides step down to the back
+					local z = 2.1
+					while z < back - 0.4 do
+						local long = math.min(if row % 2 == 1 then 2.6 else 3.6, back - z)
+						block(sd * 11, 1 + row * 2, z + long / 2, long, 2, 4, true)
+						z += long
+					end
+				end
+			end
+		end
+		for c = -2, 2 do
+			if c ~= 0 then
+				newPart(m, "Battlement", Vector3.new(3.4, 1.9, 4), face * CFrame.new(c * 4.6, 6.95, 0), shades[c % 2 + 1], { Material = mat })
+				-- A rounded cap of fresh snow on each (a bale laid across it in summer).
+				local cap = newPart(m, "Cap", Vector3.new(4.3, 3.1, 3.1), face * CFrame.new(c * 4.6, 7.5, 0) * CFrame.Angles(0, math.pi / 2, 0), shades[1], { Material = mat, CanCollide = false })
+				cap.Shape = Enum.PartType.Cylinder
+			end
+		end
+		if winter then
+			-- Drifts blown up against the foot of the wall: low, long mounds (a Ball is always round, so a
+			-- block with a sphere's mesh).
+			for _, d in { { -7.5, -2.3, 6 }, { 1.5, -2.5, 8 }, { 8.6, -2.2, 5 }, { -13, 5, 5 }, { 13, 4, 5 } } do
+				local drift = newPart(m, "Drift", Vector3.new(d[3] * 1.3, 2.6, 4), face * CFrame.new(d[1], 0, d[2]) * CFrame.Angles(0, if math.abs(d[1]) > 12 then math.pi / 2 else 0, 0), "#f7fafc", { Material = mat, CanCollide = false })
+				local round = Instance.new("SpecialMesh")
+				round.MeshType = Enum.MeshType.Sphere
+				round.Parent = drift
+			end
+		end
+		-- A flag on its pole: a ball on top and a swallow-tailed pennant with a stripe.
+		local red, trim = if winter then "#e53950" else "#2f6fe4", "#ffffff"
+		newPart(m, "FlagPole", Vector3.new(0.4, 8.4, 0.4), face * CFrame.new(-11, 9.2, 4.5), "#7a4b2c")
+		local knob = newPart(m, "Knob", Vector3.new(0.9, 0.9, 0.9), face * CFrame.new(-11, 13.7, 4.5), "#ffd54f", { Material = M.Metal, CanCollide = false })
+		knob.Shape = Enum.PartType.Ball
+		newPart(m, "Flag", Vector3.new(0.16, 2.6, 3.4), face * CFrame.new(-11, 11.9, 6.4), red, { Material = M.Fabric, CanCollide = false })
+		newPart(m, "Flag", Vector3.new(0.2, 0.6, 3.4), face * CFrame.new(-11, 11.9, 6.4), trim, { Material = M.Fabric, CanCollide = false })
+		for _, up in { -1, 1 } do
+			newPart(m, "Flag", Vector3.new(0.16, 0.9, 1.5), face * CFrame.new(-11, 11.9 + up * 0.85, 8.7), red, { Material = M.Fabric, CanCollide = false })
+		end
+		-- The ammunition: snowballs (water balloons) piled up in a pyramid on a plank pallet.
+		local balls = if winter then { "#ffffff", "#f1f6f9" } else { "#4fc3f7", "#ff7043", "#ffd54f", "#81c784" }
+		for k = -1, 1 do
+			newPart(m, "Plank", Vector3.new(6.6, 0.3, 1.5), face * CFrame.new(0, 0.35, 5.2 + k * 1.75), "#9c6b3f", { Material = M.WoodPlanks, CanCollide = false })
+		end
+		for _, x in { -2.6, 2.6 } do
+			newPart(m, "Skid", Vector3.new(0.5, 0.25, 5), face * CFrame.new(x, 0.12, 5.2), "#7a4b2c", { Material = M.Wood, CanCollide = false })
+		end
+		for layer = 0, 2 do
+			for i = 0, 2 - layer do
+				for j = 0, 2 - layer do
+					local b = newPart(m, "Ammo", Vector3.new(1.6, 1.6, 1.6), face * CFrame.new((i - (2 - layer) / 2) * 1.62, 1.25 + layer * 1.14, 5.2 + (j - (2 - layer) / 2) * 1.62), balls[(i + j * 2 + layer) % #balls + 1], { Material = if winter then M.Snow else M.SmoothPlastic, CanCollide = false })
+					b.Shape = Enum.PartType.Ball
+				end
+			end
 		end
 	end
 	m.Parent = parent
