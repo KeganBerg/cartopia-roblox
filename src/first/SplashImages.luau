@@ -8,12 +8,12 @@ return {
 	-- Whether every id below is already the image's own (no lookup needed, server/Splash).
 	baked = false,
 	wordmark = 98386456373932,
-	glow = 0,
+	glow = 131180094955478,
 	-- The Hub events' icons in one sheet, each by its tight { x, y, w, h } box (pixels).
 	events = { id = 0, icons = { meet = { 2, 27, 124, 74 }, race = { 130, 6, 124, 116 }, snow = { 266, 2, 108, 124 }, balloon = { 407, 2, 81, 124 } } },
 	-- Strips that repeat end to end: their size in pixels, and their tiles left to right, each
 	-- starting x and w across (shares of the strip's width).
-	street = { w = 4400, h = 389, tiles = { { id = 0, x = 0, w = 0.20068 }, { id = 0, x = 0.2, w = 0.20068 }, { id = 0, x = 0.4, w = 0.20068 }, { id = 0, x = 0.6, w = 0.20068 }, { id = 0, x = 0.8, w = 0.2 } } },
+	street = { w = 4400, h = 389, tiles = { { id = 135893181328727, x = 0, w = 0.20068 }, { id = 121345942272523, x = 0.2, w = 0.20068 }, { id = 0, x = 0.4, w = 0.20068 }, { id = 0, x = 0.6, w = 0.20068 }, { id = 0, x = 0.8, w = 0.2 } } },
 	skyline = { w = 4000, h = 797, tiles = { { id = 0, x = 0, w = 0.25075 }, { id = 0, x = 0.25, w = 0.25075 }, { id = 0, x = 0.5, w = 0.25075 }, { id = 0, x = 0.75, w = 0.25 } } },
 	-- Each car side on, in one sheet: the car (white paint), its paint layer and its two near
 	-- wheels, as { x, y, w, h } boxes in the sheet (pixels), each wheel's centre on the car (cx, cy)

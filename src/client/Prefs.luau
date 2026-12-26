@@ -7,9 +7,10 @@
 --
 -- What other modules read is also set where they already look:
 -- - the player's Graphics attribute ("auto", "high", "saver"): TownWeather draws the phone's
---   lighter rain and snow on Saver; Saver also turns off the town's shadows and glow here;
--- - ReduceMotion (true when on): the menus' and buttons' animations (Motion, UIMotion), on top of
---   Roblox's own Reduced Motion setting;
+--   lighter rain and snow on Saver; Saver also turns off the town's shadows and glow here, and
+--   counts as a low graphics setting everywhere client/Detail is asked (fewer people, cars, props);
+-- - ReduceMotion (true or false; Roblox's own Reduced Motion setting until it's picked here): the
+--   menus' and buttons' animations (Motion, UIMotion), Juice's effects and the cameras' shaking;
 -- - CalmFlashing: Rave Mode and the storm's lightning (Rave, TownWeather). Rave Mode's heads-up
 --   sets it too; that choice is kept like the rest.
 
@@ -46,9 +47,13 @@ export type Ui = {
 	autoDay: string?,
 	-- Police chases in the cities (client/Police): off, the police never chase them.
 	chases: boolean,
+	-- Race requests from other players (server/Duels); off, theirs are turned down for them.
+	raceAsks: boolean,
+	-- Other players' aura effects drawn on this screen (client/Auras).
+	otherAuras: boolean,
 }
 
-local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true }
+local prefs: Ui = { graphics = "auto", fps = false, reduceMotion = nil, calmFlash = nil, flashHide = false, askLeave = true, askSell = true, tips = {}, lang = nil, title = "all", auraFx = true, chases = true, raceAsks = true, otherAuras = true }
 -- The saved settings came in (the flashing warning waits for them, so it never flashes up for a
 -- player who hid it).
 Prefs.loaded = false
@@ -88,7 +93,8 @@ local function apply()
 	applying = true
 	if me then
 		me:SetAttribute("Graphics", prefs.graphics)
-		me:SetAttribute("ReduceMotion", if Prefs.reduceMotion() then true else nil)
+		-- (true or false, never nil: switched off here wins over the device's own setting.)
+		me:SetAttribute("ReduceMotion", Prefs.reduceMotion())
 		me:SetAttribute("CalmFlashing", Prefs.calmFlash())
 		-- Their own titles change at once here; the server sets it for everyone else. (Not before
 		-- the saved pick is in, or a hidden title would flash up.)
@@ -139,13 +145,20 @@ local function read(raw: any): Ui
 		title = HeadTitles.clean(t.title),
 		auraFx = t.auraFx ~= false,
 		chases = t.chases ~= false,
+		raceAsks = t.raceAsks ~= false,
+		otherAuras = t.otherAuras ~= false,
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
 end
 
+-- What changed before the saved settings came in: put on top of them once they do. (Nothing is sent
+-- until then: a tip seen in the first seconds used to send every default with it, and the server
+-- kept those over what was saved.)
+local early: { [string]: any } = {}
+
 local saving = false
 local function save()
-	if saving then
+	if saving or not Prefs.loaded then
 		return
 	end
 	saving = true
@@ -160,14 +173,32 @@ local function save()
 	end)
 end
 
--- Prefs.set({ graphics = "saver" }): changes only what's given. (Use Prefs.follow to go back
+-- Prefs.set({ graphics = "saver" }): changes only what's given. (Prefs.reset goes back
 -- to following the device for reduceMotion / calmFlash.)
 function Prefs.set(patch: { [string]: any })
 	local next = table.clone(prefs) :: any
 	for k, v in patch do
 		next[k] = v
+		if not Prefs.loaded then
+			early[k] = v
+		end
 	end
 	prefs = read(next)
+	apply()
+	changed:Fire()
+	save()
+end
+
+-- Every setting back to how it started. What isn't a setting stays: the tips seen, the flashing
+-- warning put away, the day's pop-ups, and the language, so nobody lands in one they can't read.
+function Prefs.reset()
+	local fresh = read({ tips = prefs.tips, flashHide = prefs.flashHide, autoDay = prefs.autoDay, lang = prefs.lang })
+	if not Prefs.loaded then
+		for k, v in fresh :: any do
+			early[k] = v
+		end
+	end
+	prefs = fresh
 	apply()
 	changed:Fire()
 	save()
@@ -200,14 +231,30 @@ local function loaded()
 		-- Tips seen this session before the save arrived stay seen.
 		local seenNow = prefs.tips
 		prefs = read(data)
+		local kept = false
 		for _, id in seenNow do
 			if not table.find(prefs.tips, id) then
 				table.insert(prefs.tips, id)
+				kept = true
 			end
+		end
+		-- And anything they changed in that time.
+		early.tips = nil
+		if next(early) ~= nil then
+			local over = table.clone(prefs) :: any
+			for k, v in early do
+				over[k] = v
+			end
+			prefs = read(over)
+			early = {}
+			kept = true
 		end
 		Prefs.loaded = true
 		apply()
 		changed:Fire()
+		if kept then
+			save()
+		end
 	end
 end
 

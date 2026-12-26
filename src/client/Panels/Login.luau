@@ -476,14 +476,15 @@ function Login.open(ctx: any, arg: any?): Instance
 				end
 			end
 			-- One fixed size that fits the longest label (GOALS 0/3) 10px inside the tile.
-			Ui.text({ Name = "Label", Text = item.label, TextSize = 16, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 56, 0, 8), Size = UDim2.new(1, -66, 0, 20), ZIndex = 4, Parent = face })
+			-- (It and the GO button under it sit centred as a pair, level with the picture.)
+			Ui.text({ Name = "Label", Text = item.label, TextSize = 16, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 56, 0, 6), Size = UDim2.new(1, -66, 0, 20), ZIndex = 4, Parent = face })
 			if item.done then
-				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
+				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -8), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
 					Ui.round(),
 				})
 				Ui.text({ Text = "✔", TextSize = 18, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = tick })
 			else
-				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
+				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -8), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
 					Ui.corner(10),
 					Ui.stroke(2, Color3.fromHex("#1f7a2a")),
 					Ui.gradient("#7be37b", "#2fae35"),

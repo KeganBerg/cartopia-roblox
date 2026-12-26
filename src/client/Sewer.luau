@@ -31,6 +31,7 @@ local RatJoe = require(script.Parent.RatJoe) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
 local BoneMeshes = require(script.Parent.BoneMeshes) :: any
+local AnimalMeshes = require(script.Parent.AnimalMeshes) :: any
 local GusClient = require(script.Parent.GusPipes) :: any
 
 local SewerClient = {}
@@ -823,9 +824,9 @@ end
 -- and bolts from you, then ducks into a drain (fades out) and comes back later. Its feet stay on
 -- the walkway, its speed eases, its tail sways.
 type Rat = {
-	model: { BasePart },
-	offsets: { CFrame },
-	kind: { string },
+	model: { BasePart }, -- its tail's links
+	body: any, -- its sculpted body and head (client/AnimalMeshes)
+	paws: { { set: any, at: CFrame, phase: number } },
 	a: Vector3,
 	b: Vector3,
 	t: number,
@@ -846,39 +847,24 @@ local TAIL_DROOP = { -0.5, -0.2, -0.04, 0, 0, 0 } -- each link's tilt down (radi
 local function rat(parent: Instance, a: Vector3, b: Vector3, seed: number): Rat
 	local fur = if seed % 3 == 0 then "#5b4a42" elseif seed % 3 == 1 then "#4a403c" else "#6a5a50"
 	local list: { BasePart } = {}
-	local offsets: { CFrame } = {}
-	local kind: { string } = {}
-	local function add(name: string, size: Vector3, off: CFrame, colour: string, egg: boolean, role: string?)
-		local p = part(parent, name, size, CFrame.new(a), colour, if egg then "Fabric" else "SmoothPlastic")
-		if egg then
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = p
-		end
-		table.insert(list, p)
-		table.insert(offsets, off)
-		table.insert(kind, role or "body")
-	end
-	-- (Facing +z, its feet at y = 0: the walkway's top.)
-	add("Body", Vector3.new(0.9, 0.72, 1.6), CFrame.new(0, 0.4, 0), fur, true)
-	add("Haunch", Vector3.new(0.8, 0.6, 0.8), CFrame.new(0, 0.36, -0.45), fur, true)
-	add("Head", Vector3.new(0.6, 0.52, 0.85), CFrame.new(0, 0.46, 0.92), fur, true, "head")
-	add("Nose", Vector3.new(0.14, 0.14, 0.14), CFrame.new(0, 0.44, 1.36), "#d99a9a", true, "head")
-	for _, s in { -1, 1 } do
-		add("Ear", Vector3.new(0.08, 0.32, 0.3), CFrame.new(s * 0.2, 0.78, 0.78), "#d99a9a", true, "head")
-		add("Eye", Vector3.new(0.1, 0.1, 0.1), CFrame.new(s * 0.17, 0.58, 1.18), "#0b0b0b", true, "head")
-		add("Whisker", Vector3.new(0.5, 0.02, 0.02), CFrame.new(s * 0.25, 0.44, 1.28) * CFrame.Angles(0, s * 0.25, 0), "#c9c1b8", false, "head")
-		-- Feet: front and back on each side, scurrying in turn.
-		add("Paw", Vector3.new(0.16, 0.1, 0.22), CFrame.new(s * 0.28, 0.05, 0.5), "#d99a9a", true, if s < 0 then "pawA" else "pawB")
-		add("Paw", Vector3.new(0.18, 0.1, 0.26), CFrame.new(s * 0.3, 0.05, -0.55), "#d99a9a", true, if s < 0 then "pawB" else "pawA")
-	end
 	-- The tail: rounded links, thick at the root and thin at the tip, joined end to end each
 	-- frame by stepRat.
 	for k = 1, TAIL_LINKS do
 		local d = 0.12 - (k - 1) * 0.014
-		add("Tail", Vector3.new(d, d, TAIL_LINK * 1.35), CFrame.identity, "#c98f8f", true, `tail{k}`)
+		local p = part(parent, "Tail", Vector3.new(d, d, TAIL_LINK * 1.35), CFrame.new(a), "#d99a9a", "SmoothPlastic")
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		table.insert(list, p)
 	end
-	local r: Rat = { model = list, offsets = offsets, kind = kind, a = a, b = b, t = math.random(), dir = if seed % 2 == 0 then 1 else -1, yaw = 0, speed = 0, vel = 0, wait = math.random() * 2, gone = 0, fade = 0, stride = 0 }
+	local paws = {}
+	for _, s in { -1, 1 } do
+		-- Feet: front and back on each side, scurrying in turn.
+		for _, z in { 0.5, -0.55 } do
+			table.insert(paws, { set = AnimalMeshes.set(parent, "rat", 1, nil, "paw"), at = CFrame.new(s * 0.29, 0, -z), phase = if (s < 0) == (z > 0) then 0 else math.pi })
+		end
+	end
+	local r: Rat = { model = list, body = AnimalMeshes.set(parent, "rat", 1, { coat = fur }, "body head"), paws = paws, a = a, b = b, t = math.random(), dir = if seed % 2 == 0 then 1 else -1, yaw = 0, speed = 0, vel = 0, wait = math.random() * 2, gone = 0, fade = 0, stride = 0 }
 	local h = (b - a).Unit * r.dir
 	r.yaw = math.atan2(h.X, h.Z)
 	return r
@@ -887,6 +873,14 @@ end
 local function showRat(r: Rat, k: number)
 	for _, p in r.model do
 		p.Transparency = k
+	end
+	for _, b in r.body do
+		b.part.LocalTransparencyModifier = k
+	end
+	for _, f in r.paws do
+		for _, b in f.set do
+			b.part.LocalTransparencyModifier = k
+		end
 	end
 end
 
@@ -983,23 +977,19 @@ local function stepRat(r: Rat, dt: number, clock: number, me: Vector3)
 			at = Vector3.new(at.X, 0.06, at.Z)
 		end
 	end
-	local cfs = table.create(#r.model)
-	for k, off in r.offsets do
-		local role = r.kind[k]
-		local o = off
-		if string.sub(role, 1, 4) == "tail" then
-			o = links[tonumber(string.sub(role, 5)) or 1]
-		elseif role == "body" then
-			o = CFrame.new(0, bob, 0) * off
-		elseif role == "head" then
-			o = CFrame.new(0, bob * 0.6 + sniff, sniff * 0.5) * off
-		elseif role == "pawA" or role == "pawB" then
-			local ph = if role == "pawA" then 0 else math.pi
-			o = CFrame.new(0, math.max(0, math.sin(r.stride + ph)) * 0.08 * moving, math.cos(r.stride + ph) * 0.14 * moving) * off
-		end
-		cfs[k] = base * o
+	local list, cfs = table.create(#r.model), table.create(#r.model)
+	for k, p in r.model do
+		table.insert(list, p)
+		table.insert(cfs, base * links[k])
 	end
-	workspace:BulkMoveTo(r.model, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	-- Its body and head (an animal's front is its -Z).
+	local front = base * CFrame.Angles(0, math.pi, 0)
+	AnimalMeshes.draw(r.body, front * CFrame.new(0, bob, 0), AnimalMeshes.bones("rat", 1, { nod = sniff * 4 - 0.06 * moving, look = if r.speed < 0.5 then math.sin(clock * 1.3 + r.stride) * 0.35 else 0 }), list, cfs)
+	for _, f in r.paws do
+		local ph = r.stride + f.phase
+		AnimalMeshes.draw(f.set, front * CFrame.new(0, math.max(0, math.sin(ph)) * 0.08 * moving, -math.cos(ph) * 0.14 * moving) * f.at, nil, list, cfs)
+	end
+	workspace:BulkMoveTo(list, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- ---- Chalk arrows -------------------------------------------------------------------------------

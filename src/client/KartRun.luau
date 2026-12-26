@@ -25,6 +25,7 @@ local nearMiss = require(Game.nearMiss) :: any
 local cones = require(Game.cones) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
+local Motion = require(script.Parent.Motion)
 local Snapshot = require(script.Parent.Snapshot)
 local Thumb = require(script.Parent.Thumb)
 local TownCamera = require(script.Parent.TownCamera)
@@ -969,7 +970,7 @@ function KartRun.run(ctx: any, started: any, onExit: () -> (), again: (string, a
 				end
 			end
 		end
-		shake = math.max(0, shake - dt * 1.6)
+		shake = if Motion.reduced() then 0 else math.max(0, shake - dt * 1.6)
 		kick = math.max(0, kick - dt * 14)
 		local mine = ks[me]
 		if mine.done ~= nil and not finished then

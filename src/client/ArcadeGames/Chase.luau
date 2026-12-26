@@ -19,6 +19,7 @@ local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
 local Kit = require(script.Parent.Parent.ArcadeKit)
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local TownCamera = require(script.Parent.Parent.TownCamera)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
@@ -679,7 +680,7 @@ function Chase.play(ctx: any)
 
 		-- The chase camera, with a little shake on a crash; it drops back and widens on nitro.
 		st.shake = math.max(0, st.shake - dt)
-		local j = st.shake * 0.4 + (if st.nitro > 0 then 0.05 else 0)
+		local j = if Motion.reduced() then 0 else st.shake * 0.4 + (if st.nitro > 0 then 0.05 else 0)
 		local kick = math.min(1, st.nitro * 2)
 		local eye = origin + Vector3.new((st.x * 0.5 + (math.random() - 0.5) * j) * S, (5.2 - kick * 0.5 + (math.random() - 0.5) * j) * S, (10 + kick * 0.8) * S)
 		cam.CFrame = CFrame.lookAt(eye, origin + Vector3.new(st.x * 0.3 * S, 0, -7 * S))

@@ -1126,7 +1126,7 @@ local function writeBoards(t: number)
 			continue
 		end
 		-- Calm: the next storm's rating and how long; forming: touchdown; down: ON THE GROUND.
-		local nextStorm = if st.phase == "calm" then Rules.storm(st.i + 1) else st.storm
+		local nextStorm = if st.phase == "calm" then Rules.storm(Rules.nextIndex(t)) else st.storm
 		local rr = if st.phase == "calm" then nextStorm.rating else r
 		s.a.Text = rr.name
 		s.a.TextColor3 = Color3.fromHex(rr.color)

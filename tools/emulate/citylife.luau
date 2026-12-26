@@ -16,6 +16,11 @@ local Emu = require("./roblox")
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 
+pcall(roblox.implementMethod, "Camera", "WorldToViewportPoint", function(cam, p)
+	local rel = cam.CFrame:PointToObjectSpace(p)
+	return Vector3.new(0, 0, 0), rel.Z < 0
+end)
+
 local place = process.args[1] or "build/place.rbxl"
 local where = process.args[2] or "meridian"
 local SECONDS = tonumber(process.args[3] or "90")
@@ -264,6 +269,9 @@ local function hexOf(c)
 	return c
 end
 local function add(shape, cf, size, color, material, transparency)
+	if not color then
+		return
+	end
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
 	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(hexOf(color), "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
 end

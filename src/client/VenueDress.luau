@@ -76,6 +76,13 @@ local function scaled(list: { any }, k: number): { any }
 		if q.sc then
 			q.sc *= k
 		end
+		if q.mesh then
+			-- (An animal's piece: shared/Animals.)
+			q.mk *= k
+			q.mx *= k
+			q.my *= k
+			q.mz *= k
+		end
 		if q.wire then
 			local w = table.clone(q.wire)
 			w.u *= k
@@ -310,7 +317,7 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 		local z = rng:NextNumber(15, lenW + 20) * Spots.S
 		if clear(z) and math.abs(z - yardZ) > 70 then
 			local pick = COWS[rng:NextInteger(1, #COWS)]
-			local cow = scaled(FarmProps.cowPieces(pick[1], pick[2]), SCALE)
+			local cow = scaled(FarmProps.cowPieces(pick[1], pick[2], true), SCALE)
 			for _, p in moved(cow, E + rng:NextNumber(42, 95), GROUND - 0.2, z, rng:NextNumber(0, math.pi * 2)) do
 				table.insert(out, p)
 			end

@@ -633,4 +633,40 @@ return function(test)
 		assert(#t.server:closest() == 0, "a new week starts empty")
 	end)
 
+	test("extra storms: the owner's tornado starts now, at the strength picked, and gives the sky back", function()
+		Rules.clearExtras()
+		local slot = FIRST + 40
+		local base = slot * Rules.PERIOD
+		local from = base + 567 -- after this slot's own storm, ending past the next one's start
+		local plain = Rules.storm(slot + 1).rating.ef
+		Rules.addExtra(from + 0.4, 5)
+		Rules.addExtra(from + 0.4, 5) -- (every reading of the list hands it over again)
+		local at = Rules.at(from + Rules.FORM + 5)
+		assert(at.storm.start == from and at.storm.rating.ef == 5 and at.phase == "tornado" and at.i ~= math.floor(at.i))
+		assert(Rules.index(from - 1) == slot and Rules.active(from + 1) and not Rules.active(from - 1))
+		assert(#Rules.farmHits(at.i) >= 1, "it tears through a farm like any other")
+		-- The next slot's storm sits out; the one after is the timetable's own again.
+		assert(Rules.nextIndex(from) == slot + 2)
+		assert(not Rules.active(base + Rules.PERIOD + Rules.LENGTH + 1))
+		assert(not table.find(Rules.recent(from + Rules.PERIOD, 3), slot + 1) and table.find(Rules.recent(from + Rules.PERIOD, 3), at.i))
+		assert(Rules.index((slot + 2) * Rules.PERIOD + 1) == slot + 2)
+		-- What it broke is down after it and back later.
+		local seed = Rules.farmHits(at.i)[1].farm.seed
+		assert(#Rules.wrecked(seed, from + Rules.LENGTH + 60) >= 1)
+		-- A player's record of it survives saving.
+		local r = Rules.clean({ storm = at.i, used = 1 })
+		assert(Rules.decode(Rules.encode(r)).storm == at.i)
+		Rules.clearExtras()
+		assert(Rules.index(base + Rules.PERIOD + 1) == slot + 1 and Rules.storm(slot + 1).rating.ef == plain)
+	end)
+
+	test("extra storms: one early in a quiet gap makes no storm sit out", function()
+		Rules.clearExtras()
+		local base = (FIRST + 60) * Rules.PERIOD
+		local from = base + Rules.LENGTH + 10
+		Rules.addExtra(from, 0)
+		assert(Rules.nextIndex(from) == FIRST + 61 and Rules.storm(Rules.index(from)).rating.ef == 0)
+		assert(Rules.index(from + Rules.LENGTH + 1) == FIRST + 60, "the sky is the timetable's again")
+		Rules.clearExtras()
+	end)
 end

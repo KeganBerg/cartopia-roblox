@@ -571,7 +571,7 @@ local function shell(out: { Piece })
 			add(out, "SideStep", "Block", sa, (top + Museum.PLAZA) / 2 - 0.25, sl, if along then 10 else 1.6, top - Museum.PLAZA + 0.5, if along then 1.6 else 10, STONE, { m = "Limestone", solid = true })
 		end
 	end
-	-- Pilasters and tall windows down the sides; a cornice round the top; the roof.
+	-- Pilasters and tall windows down the sides, the back and the front's wings; a cornice round the top; the roof.
 	for _, side in { -1, 1 } do
 		local a = if side < 0 then A0 else A1
 		for k = 0, 7 do
@@ -584,6 +584,27 @@ local function shell(out: { Piece })
 			end
 		end
 	end
+	local WING0 = 53 -- where the front's wings start, clear of the portico
+	-- The back wall and the front's wings either side of the portico, dressed to match the sides:
+	-- pilasters, tall windows between them, and a smaller window over the staff door.
+	local function tall(a: number, l: number, dir: number, y: number, h: number)
+		add(out, "Window", "Block", a, y, l + dir * 1.05, 6, h, 0.2, "#2e3f56", { m = "Glass", t = 0.1 })
+		add(out, "WindowHood", "Block", a, y + h / 2 + 0.6, l + dir * 1.4, 8, 0.8, 0.8, STONE_D, { m = "Limestone" })
+		add(out, "WindowSill", "Block", a, y - h / 2 - 0.4, l + dir * 1.4, 7.4, 0.6, 0.8, STONE_D, { m = "Limestone" })
+	end
+	for _, e in { -1, 1 } do
+		for k = 0, 3 do
+			add(out, "Pilaster", "Block", e * (12 + k * 24), P + H / 2, L0 - 0.9, 3, H, 1, STONE_D, { m = "Limestone" })
+			if k > 0 then
+				tall(e * k * 24, L0, -1, P + 18, 12)
+			end
+		end
+		for k = 0, 1 do
+			add(out, "Pilaster", "Block", e * (WING0 + k * 23), P + H / 2, L1 + 0.9, 3, H, 1, STONE_D, { m = "Limestone" })
+			tall(e * (WING0 + 11.5 + k * 23), L1, 1, P + 18, 12)
+		end
+	end
+	tall(0, L0, -1, P + 22, 6)
 	add(out, "Cornice", "Block", 0, P + H + 0.6, (L0 + L1) / 2, A1 - A0 + 4, 1.2, L1 - L0 + 4, STONE_D, { m = "Limestone", tier = "far" })
 	add(out, "Roof", "Block", 0, P + H + 1.4, (L0 + L1) / 2, A1 - A0, 0.6, L1 - L0, "#9aa1a6", { m = "Slate", solid = true, tier = "far" })
 	add(out, "Parapet", "Block", 0, P + H + 2.2, L0 + 1, A1 - A0 + 4, 1.4, 2, STONE, { m = "Limestone" })

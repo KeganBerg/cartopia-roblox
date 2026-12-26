@@ -38,6 +38,7 @@ local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local ClockShift = require(script.Parent.ClockShift) :: any
 local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local Farmland = require(script.Parent.Farmland) :: any
+local AnimalMeshes = require(script.Parent.AnimalMeshes)
 local WorldLife = require(script.Parent.WorldLife) :: any
 local CarDetail = require(script.Parent.CarDetail) :: any
 local TownLife = require(script.Parent.TownLife) :: any
@@ -130,7 +131,8 @@ type Beast = {
 	a: any, -- IslandFolk's Animal
 	parts: { { BasePart } }, -- one set for each (a fish school: each fish)
 	rests: { CFrame },
-	flaps: { { axis: string, side: number, pivot: CFrame }? },
+	pieces: { any },
+	model: string, -- which of shared/Animals it is
 	shown: boolean,
 }
 
@@ -205,29 +207,12 @@ local function buildFolk(parent: Instance)
 		local pieces = Folk.pieces(a.look)
 		local sets = {}
 		local rests: { CFrame } = {}
-		local flaps = {}
-		-- The flapping pieces turn about the body's side (birds' wings: the shoulder; legs and
-		-- flippers about where they join).
-		local body = 1
-		for _, p in pieces do
-			if p.n == "BirdBody" then
-				body = p.w / 0.9
-			end
-		end
-		for k, p in pieces do
-			local side = p.side
-			if side then
-				local axis = if string.match(p.n, "^Wing") then "z" elseif string.match(p.n, "^Flipper") then "y" else "x"
-				local px = if axis == "z" then side * 0.45 * body else p.u
-				flaps[k] = { axis = axis, side = side, pivot = CFrame.new(px, p.y, if axis == "z" then 0 else p.v) }
-			end
-		end
 		for _ = 1, (if a.kind == "fish" then a.n or 6 else 1) do
 			local parts
 			parts, rests = partsOf(pieces, parent)
 			table.insert(sets, parts)
 		end
-		table.insert(beasts, { a = a, parts = sets, rests = rests, flaps = flaps, shown = true })
+		table.insert(beasts, { a = a, parts = sets, rests = rests, pieces = pieces, model = Folk.model(a.look), shown = true })
 	end
 end
 
@@ -360,6 +345,20 @@ local function hideBeast(b: Beast, list: { BasePart }, cfs: { CFrame })
 	end
 end
 
+-- How a beast's moving, for its beat (0 to 1, once a stroke or a step).
+local function motion(b: Beast, t: number, i: number, beat: number): any
+	local kind = b.a.kind
+	local swing = math.sin(beat * 2 * math.pi)
+	if kind == "bird" then
+		return AnimalMeshes.flap(t, b.a.phase, if b.a.look == "pelican" then 0.9 else 1.6)
+	elseif kind == "dolphin" then
+		return { paddle = math.sin(t * 9) }
+	elseif kind == "fish" then
+		return { turn = math.sin(t * 7 + i * 1.9) * 0.16 }
+	end
+	return { paddle = swing }
+end
+
 local function drawBeast(b: Beast, t: number, eye: Vector3, list: { BasePart }, cfs: { CFrame })
 	local a = b.a
 	local reach = ANIMAL_NEAR[a.kind] or 300
@@ -378,23 +377,11 @@ local function drawBeast(b: Beast, t: number, eye: Vector3, list: { BasePart }, 
 		end
 		b.shown = true
 		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, math.atan2(fx, fz), 0) * CFrame.Angles(-pitch, 0, 0)
-		local swing = math.sin(beat * 2 * math.pi)
+		local bones = AnimalMeshes.bones(b.model, 1, motion(b, t, i, beat))
 		for k, part in set do
-			local rest = b.rests[k]
-			local fl = b.flaps[k]
-			if fl then
-				local ang
-				if fl.axis == "z" then
-					ang = CFrame.Angles(0, 0, fl.side * swing * 0.6)
-				elseif fl.axis == "y" then
-					ang = CFrame.Angles(0, fl.side * swing * 0.45, 0)
-				else
-					ang = CFrame.Angles(swing * 0.35, 0, 0)
-				end
-				rest = fl.pivot * ang * fl.pivot:Inverse() * rest
-			end
+			local p = b.pieces[k]
 			table.insert(list, part)
-			table.insert(cfs, cf * rest)
+			table.insert(cfs, cf * AnimalMeshes.moved(p, b.rests[k], bones) * AnimalMeshes.turnOf(p))
 		end
 	end
 end
