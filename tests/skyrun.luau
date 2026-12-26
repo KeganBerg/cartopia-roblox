@@ -20,7 +20,8 @@ return function(test)
 			slices += 1
 		until SkyRun.prepare(0.004) or slices > 100000
 		assert(slices < 100000, "never done")
-		assert(slices > 1 and #SkyRun.pieces() > 10000, `{slices} slices, {#SkyRun.pieces()} pieces`)
+		-- (One slice when another file's tests have already asked for the whole course.)
+		assert(#SkyRun.pieces() > 10000 and SkyRun.SUMMIT.y > 4000, `{slices} slices, {#SkyRun.pieces()} pieces`)
 	end)
 	local stands = SkyRun.stands()
 	local pieces = SkyRun.pieces()
