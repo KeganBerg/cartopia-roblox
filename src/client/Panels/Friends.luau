@@ -71,7 +71,9 @@ local function row(list: Instance, order: number, o: { name: string, userId: num
 	for _, b in o.buttons do
 		-- Never narrower than a thumb on a phone (icon buttons were 34px: 22px at phone scale).
 		local bw = math.max(math.round(b.width * 1.2), 58)
-		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(bw, 50), Parent = r }, b.text, b.kind, b.onClick, 20)
+		-- (An icon-only button (🎁, 💌) draws its picture bigger: at 20 it sat small in the square.)
+		local iconOnly = not string.find(b.text, "[%w]")
+		Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -right, 0.5, -1), Size = UDim2.fromOffset(bw, 50), Parent = r }, b.text, b.kind, b.onClick, if iconOnly then 26 else 20)
 		right += bw + 8
 	end
 	local ink = if o.dim then Ui.MUTED else Ui.INK

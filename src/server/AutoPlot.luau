@@ -1,8 +1,10 @@
 --!strict
--- A returning player's plot, picked for them as they join, so the loading screen lifts straight
--- into their own town: only a brand-new player gets the plot picker (client/Popups/Claim). Before,
--- everyone picked a plot on every join and then waited for their town to load a second time
--- ("Building your town…") after the loading screen (Kegan, 2026-12-26).
+-- Every player's plot, picked for them as they join, so the loading screen lifts straight into
+-- their own finished town (Kegan, 2026-12-26: "you click play ... automatically assigned a plot
+-- and their city is built and they're in the town view ready to play"). Before, everyone picked a
+-- plot on every join and then waited for their town to load a second time ("Building your town…")
+-- after the loading screen. The plot picker (client/Popups/Claim) is only the fallback when no plot
+-- can be claimed.
 --
 -- The pick is the picker's own "best spot": a free plot next to a friend's town, else the free one
 -- nearest the hub (the claim's default when given no plot).
@@ -12,6 +14,7 @@ local AutoPlot = {}
 -- The server's claim (set by init.server once it's defined): claim(player, plot?) -> (slot?, why?).
 AutoPlot.claim = nil :: ((Player, any) -> (number?, string?))?
 
+local FRIEND_WAIT = 2 -- seconds the friends lookup may add to a join
 local PITCH = 1400 -- server/World.PITCH: plots this far apart (and diagonals) are neighbours
 
 export type Lot = { i: number, o: Vector3, free: boolean, owner: number? }
@@ -57,16 +60,34 @@ function AutoPlot.pick(player: Player): number?
 			table.insert(lots, { i = i, o = o, free = m:GetAttribute("Free") == true, owner = if type(owner) == "number" then owner else nil })
 		end
 	end
-	return AutoPlot.nearFriend(lots, function(owner)
-		if owner == player.UserId then
-			return false
+	-- Who among the plots' owners is a friend: asked all at once and given FRIEND_WAIT seconds
+	-- at most (Roblox's friends lookup is a web call; asked one after another on a busy server it
+	-- could hold the join far too long). Anyone not answered in time counts as not a friend.
+	local friends: { [number]: boolean } = {}
+	local asked = 0
+	for _, l in lots do
+		local owner = l.owner
+		if not l.free and owner and owner ~= player.UserId and friends[owner] == nil then
+			friends[owner] = false
+			asked += 1
+			task.spawn(function()
+				local ok, yes = pcall(player.IsFriendsWith, player, owner)
+				friends[owner] = ok and yes == true
+				asked -= 1
+			end)
 		end
-		local ok, yes = pcall(player.IsFriendsWith, player, owner)
-		return ok and yes == true
+	end
+	local waitFrom = os.clock()
+	while asked > 0 and os.clock() - waitFrom < FRIEND_WAIT do
+		task.wait(0.05)
+	end
+	local answer = table.clone(friends)
+	return AutoPlot.nearFriend(lots, function(owner)
+		return answer[owner] == true
 	end)
 end
 
--- Claims a plot for a returning player (yields: the claim waits for a new server's 3D shapes).
+-- Claims a plot for a joining player (yields: the claim waits up to 45 s for a new server's 3D shapes).
 -- Returns whether they have a town now; false leaves them on the plot picker as before.
 function AutoPlot.place(player: Player): boolean
 	local claim = AutoPlot.claim
@@ -77,11 +98,12 @@ function AutoPlot.place(player: Player): boolean
 	return AutoPlot.claimWith(claim, player, want)
 end
 
--- Claims want, or the claim's default plot if want went in the meantime; true if they got one.
+-- Claims want, else (taken, or the claim failed) the claim's default plot; true if they got one.
 function AutoPlot.claimWith(claim: (Player, any) -> (number?, string?), player: Player, want: number?): boolean
 	local ok, slot = pcall(claim, player, want)
-	if ok and slot == nil and want ~= nil then
-		-- (Their friend's neighbour plot went in the meantime: the default one.)
+	if not ok or slot == nil then
+		-- (Their friend's neighbour plot went in the meantime, or a step failed: the default one,
+		-- which also finishes a claim that got as far as taking the plot.)
 		ok, slot = pcall(claim, player, nil)
 	end
 	return ok and slot ~= nil

@@ -3490,7 +3490,12 @@ FIT.general = function(kit)
 	for k = 0, 2 do
 		kit:ball("PanNugget", 4 - 0.4 + k * 0.4, 7.35 + (k % 2) * 0.3, D - 0.98, 0.25, "#f2c94c", "Metal")
 	end
-	board(kit, 0, 10.8, math.min(W - 10, 14), 2.2, "#2f5d34", "SUPPLIES   CANDY   TOOLS")
+	-- What's sold, painted on a board across the counter's front (up on the back wall it hid behind
+	-- the shop's hanging name board from the door, Studio 2026-12-26).
+	local cb = D - 7 - 1.2
+	kit:box("CounterSignFrame", 0, 0.9, cb - 0.1, cl - 1.2, 1.8, 0.1, "#5b3a22", "Wood")
+	local sign = kit:box("CounterSign", 0, 1.05, cb - 0.26, cl - 1.6, 1.5, 0.2, "#2f5d34", "Wood")
+	sign.text, sign.tc, sign.font = "SUPPLIES   CANDY   TOOLS", "#fff3d6", "LuckiestGuy"
 end
 
 MORE.general = function(kit)
@@ -3543,7 +3548,14 @@ MORE.general = function(kit)
 	kit:pole("StoveFoot", sa, 0.08, sb, 0.5, 2.6, "#2b2b2b", "Metal")
 	kit:pole("Stove", sa, 0.58, sb, 2.6, 2, "#333333", "Metal")
 	kit:pole("StoveBelly", sa, 1.3, sb, 1.2, 2.4, "#2b2b2b", "Metal")
-	kit:box("StoveFire", sa, 1.4, sb - 1.25, 0.9, 0.6, 0.1, "#ff8f3a", "Neon")
+	-- Its fire door: an iron frame and grate bars with the coals glowing behind.
+	kit:box("StoveFire", sa, 1.4, sb - 1.18, 0.8, 0.6, 0.06, "#e0662a", "Neon")
+	kit:box("StoveDoorFrame", sa, 2.05, sb - 1.26, 1.1, 0.12, 0.08, "#1e1e1e", "Metal")
+	kit:box("StoveDoorFrame", sa, 1.28, sb - 1.26, 1.1, 0.12, 0.08, "#1e1e1e", "Metal")
+	for k = 0, 4 do
+		kit:box("StoveGrate", sa - 0.48 + k * 0.24, 1.4, sb - 1.26, 0.07, 0.65, 0.06, "#1e1e1e", "Metal")
+	end
+	kit:box("StoveHandle", sa + 0.7, 1.6, sb - 1.3, 0.12, 0.3, 0.1, "#9e9e9e", "Metal")
 	kit:pole("StoveTop", sa, 3.18, sb, 0.3, 1.6, "#2b2b2b", "Metal")
 	kit:pole("StovePipe", sa, 3.48, sb, kit.H - 3.6, 0.6, "#3a3a3a", "Metal")
 	poster(kit, 1, 9, 6.6, 3, 3.6, "#efe2c0", "WANTED")
