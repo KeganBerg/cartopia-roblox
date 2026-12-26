@@ -1,5 +1,5 @@
 --!strict
--- Which pieces a simple pine keeps (client/TownTrees "tiers": Snowcrest Peaks' woods): all its snow,
+-- Which pieces a simple pine keeps (client/TownTrees "lite": pines seen from far off): all its snow,
 -- and only as many of its overlapping green tiers as it takes to be green from the bottom boughs to
 -- the tip with no gap, plus its trunk if asked. Plain arithmetic, so the tests can use it.
 
