@@ -271,7 +271,7 @@ local function showTimer()
 	-- The controls, the first time down a ski run (client/SkiRuns: where the route arrow would be).
 	if route.hint then
 		local w = Ui.textWidth(route.hint, 20) + 40
-		local pill = Ui.text({ Name = "ControlsHint", Text = route.hint, TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(w, 40), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Parent = shadow })
+		local pill = Ui.text({ Name = "ControlsHint", Text = route.hint, TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(w, 40), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Parent = shadow })
 		Ui.corner(20).Parent = pill
 		task.delay(9, function()
 			pill:Destroy()
