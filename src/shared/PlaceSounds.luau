@@ -193,6 +193,16 @@ PlaceSounds.CALLS = {
 			{ id = 1845934007, rms = -23.6, name = "Steel Drum Atmosphere A (APM, Keron Roberts)" },
 		},
 	},
+	-- The Sundown Badlands: a hawk crying somewhere high over the desert, now and then, far off.
+	-- (Measured in Studio 2026-12-26 as above: the shortest and softest of Pro Sound Effects' three.)
+	hawk = {
+		target = -53,
+		gap = { min = 40, max = 100 },
+		spread = 160,
+		clips = {
+			{ id = 9125598512, rms = -30.7, name = "Hawk Bird Screeching Calls Long Whining Squeaks 1" },
+		},
+	},
 	-- From a city car near you, now and then.
 	horn = {
 		target = -37,

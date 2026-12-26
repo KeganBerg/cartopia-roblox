@@ -70,7 +70,21 @@ local function build()
 				local side = p.side or 1
 				moves[k] = { kind = "wing", side = side, pivot = CFrame.new(side * shoulder, p.y, 0) }
 			elseif string.match(n, "^Leg") then
-				moves[k] = { kind = "leg", side = p.side or 1, pivot = CFrame.new(p.u, p.y + p.h / 2, p.v) }
+				-- (A foot or toes swing with the leg nearest them, about that leg's top.)
+				local leg = p
+				if string.match(n, "Foot$") or string.match(n, "Toes$") then
+					local best = math.huge
+					for _, q in pieces do
+						local qn = q.n :: string
+						if string.match(qn, "^Leg") and not string.match(qn, "Foot$") and not string.match(qn, "Toes$") then
+							local d = math.abs(q.u - p.u) + math.abs(q.v - p.v)
+							if d < best then
+								best, leg = d, q
+							end
+						end
+					end
+				end
+				moves[k] = { kind = "leg", side = leg.side or 1, pivot = CFrame.new(leg.u, leg.y + leg.h / 2, leg.v) }
 			elseif string.match(n, "^Head") then
 				moves[k] = { kind = "head", side = 1, pivot = CFrame.new(0, p.y - 0.3, p.v - 0.3) }
 			elseif string.match(n, "^Rock") then

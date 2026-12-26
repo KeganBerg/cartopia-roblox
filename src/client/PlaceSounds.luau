@@ -60,8 +60,8 @@ local PRESETS = {
 	-- Mango Key, out at sea (client/IslandLife): its waves, gulls and a far-off steel drum, and
 	-- its own island tune.
 	island = { bed = "islandWaves", music = "islandMusic", calls = { "gull", "steelDrum" } },
-	-- The Sundown Badlands (client/DesertLife): a soft wind over the sand.
-	desert = { bed = "desertWind", calls = {} },
+	-- The Sundown Badlands (client/DesertLife): a soft wind over the sand, a far-off hawk.
+	desert = { bed = "desertWind", calls = { "hawk" } },
 }
 function PlaceSounds.place(name: string, at: (Vector3) -> number, bed: string?, calls: { string }?)
 	local preset = (PRESETS :: any)[name]
