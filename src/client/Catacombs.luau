@@ -523,6 +523,14 @@ local function make(p: any): BasePart
 			steam(part)
 		end
 	end
+	if p.fx == "jet" or p.fx == "flame" then
+		-- Heat shimmers over flames while they burn (client/HeatHaze).
+		part:AddTag("HeatSource")
+	elseif p.light and p.light.surface and part.Name == "Lava" then
+		-- And over the lava all the time.
+		part:SetAttribute("HeatAlways", true)
+		part:AddTag("HeatSource")
+	end
 	if p.tag then
 		part:SetAttribute("Tag", p.tag)
 	end

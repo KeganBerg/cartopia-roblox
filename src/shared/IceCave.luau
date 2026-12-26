@@ -2403,7 +2403,7 @@ local function buildEntrance(): { Piece }
 			local a = k / 8 * 2 * math.pi
 			put(list, fire, "Stone", "Ball", math.cos(a) * 1.4, 0.2, math.sin(a) * 1.4, rotY(a), 0.8, 0.55, 0.65, ROCKS[1 + k % #ROCKS], "Rock", {})
 		end
-		put(list, fire, "Embers", "Ball", 0, 0.15, 0, ID, 1.8, 0.4, 1.8, "#ff7a2a", "Neon", { light = { colour = "#ff8a3a", range = 14, brightness = 1.2 } })
+		put(list, fire, "Embers", "Ball", 0, 0.15, 0, ID, 1.8, 0.4, 1.8, "#ff7a2a", "Neon", { light = { colour = "#ff8a3a", range = 14, brightness = 1.2 }, heat = true })
 		for k = 0, 2 do
 			put(list, fire, "Log", "Cylinder", 0, 0.45, 0, mul(rotY(k * 1.05), rotZ(0.2)), 2.4, 0.4, 0.4, "#4a3020", "Wood", {})
 		end

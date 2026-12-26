@@ -7,12 +7,20 @@
 --     mirage. Nothing is closer than 80 studs, so the road you're steering along stays clear.
 --   - Behind your own car's tail: one small Glass block that shimmers harder with the throttle,
 --     like hot exhaust.
+--   - Over fires, wherever they are: a small Glass sheet rippling just above the flames of the
+--     nearest few parts tagged "HeatSource" (the Catacombs' and Endless Depths' torches, braziers
+--     and fire jets while they burn, campfire embers, the Temple of the Sun's braziers), and a wide
+--     band over the lava ahead of you (attribute HeatAlways: no flames to wait for). Each sheet
+--     starts above the flames, so it never stands between you and the fire itself.
 --
--- Only in the Sundown Badlands (DayNight.desert) and on Mango Key (DayNight.tropic), by day, out of
--- doors and on the ground (not from the town's top-down view). Never in snow or the cold farms and
--- town. Off on phones and low graphics (client/Detail): their Glass doesn't bend, it would only be a
--- faint pane. Everything eases in and out, so it never pops. No particles, no sound.
+-- The road and exhaust shimmer: only in the Sundown Badlands (DayNight.desert) and on Mango Key
+-- (DayNight.tropic), by day, out of doors and on the ground (not from the town's top-down view).
+-- Never in the cold farms and town, except behind a car on boost, and never while it's snowing.
+-- Fires shimmer anywhere. All of it is off on phones and low graphics (client/Detail): their Glass
+-- doesn't bend, it would only be a faint pane. Everything eases in and out, so it never pops. No
+-- particles, no sound.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,6 +31,7 @@ local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
+local TownWeather = require(script.Parent:WaitForChild("TownWeather")) :: any
 
 local HeatHaze = {}
 
@@ -38,6 +47,11 @@ HeatHaze.MAX_EYE = 45
 -- Exhaust block: studs behind the avatar root (the car's back wheels are at 8.5) and above the road.
 HeatHaze.TAIL_BACK = 10
 HeatHaze.TAIL_UP = 1.6
+-- Fires: how many shimmer at once (the nearest), and how near the camera they must be.
+HeatHaze.FIRES = 6
+HeatHaze.FIRE_REACH = 110
+-- A heat source wider than this is a lava bed: one wide band over it, ahead of you.
+HeatHaze.WIDE = 14
 local FADE = 0.6 -- seconds to ease fully in or out
 
 local folder: Folder? = nil
@@ -46,6 +60,9 @@ local sheets: { Sheet } = {}
 local tail: Part? = nil
 local heat = 0 -- eased 0..1, the road sheets
 local tailHeat = 0 -- eased 0..1, the exhaust
+type Plume = { part: Part, src: BasePart?, phase: number, amount: number }
+local plumes: { Plume } = {}
+local lastFires = -math.huge
 local lastGround = -math.huge
 local eyeGround: number? = nil
 local roofed = false -- a roof, canopy or ceiling over the camera: indoors, or in shade
@@ -84,6 +101,86 @@ local function build()
 		table.insert(sheets, { part = part, dist = d, phase = i * 1.37, ground = nil, open = false })
 	end
 	tail = glass("ExhaustShimmer", Vector3.new(1.6, 1.1, 2.4))
+	for i = 1, HeatHaze.FIRES do
+		table.insert(plumes, { part = glass("FireShimmer", Vector3.new(2, 3, 0.2)), src = nil, phase = i * 2.11, amount = 0 })
+	end
+end
+
+-- Whether a heat source is burning now: lava always; a fire while any of its flames is lit (the
+-- Catacombs' jets switch theirs on and off with the beat); embers with no flames always.
+local function burning(src: BasePart): boolean
+	if src:GetAttribute("HeatAlways") == true then
+		return true
+	end
+	local has = false
+	for _, c in src:GetChildren() do
+		if c:IsA("ParticleEmitter") then
+			has = true
+			if c.Enabled then
+				return true
+			end
+		end
+	end
+	return not has
+end
+
+-- Half the size of a part's box in the world's axes (a turned part too: Mount Ember's lava lake is a
+-- cylinder on its side).
+local function extent(src: BasePart): Vector3
+	local cf, h = src.CFrame, src.Size / 2
+	local function ab(v: Vector3): Vector3
+		return Vector3.new(math.abs(v.X), math.abs(v.Y), math.abs(v.Z))
+	end
+	return ab(cf.RightVector) * h.X + ab(cf.UpVector) * h.Y + ab(cf.LookVector) * h.Z
+end
+
+-- The point of a part's world box nearest `p`.
+local function nearestIn(src: BasePart, p: Vector3): Vector3
+	local c, e = src.Position, extent(src)
+	return Vector3.new(math.clamp(p.X, c.X - e.X, c.X + e.X), math.clamp(p.Y, c.Y - e.Y, c.Y + e.Y), math.clamp(p.Z, c.Z - e.Z, c.Z + e.Z))
+end
+
+-- How far a heat source counts as from the camera (a lava bed: from its nearest edge).
+local function fireDistance(src: BasePart, camPos: Vector3): number
+	return (camPos - nearestIn(src, camPos)).Magnitude
+end
+
+-- The nearest few burning heat sources, a few times a second.
+local function pickFires(camPos: Vector3)
+	local found: { { src: BasePart, d: number } } = {}
+	for _, inst in CollectionService:GetTagged("HeatSource") do
+		if inst:IsA("BasePart") and inst:IsDescendantOf(workspace) then
+			local d = fireDistance(inst, camPos)
+			if d < HeatHaze.FIRE_REACH and burning(inst) then
+				table.insert(found, { src = inst, d = d })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.d < b.d
+	end)
+	-- Keep a source on the plume it already has (no swapping mid-shimmer), then fill the rest.
+	local want: { [BasePart]: boolean } = {}
+	for i = 1, math.min(#found, HeatHaze.FIRES) do
+		want[found[i].src] = true
+	end
+	for _, pl in plumes do
+		if pl.src and not want[pl.src :: BasePart] then
+			pl.src = nil
+			pl.amount = 0
+		elseif pl.src then
+			want[pl.src :: BasePart] = nil
+		end
+	end
+	for src in want do
+		for _, pl in plumes do
+			if not pl.src then
+				pl.src = src
+				pl.amount = 0
+				break
+			end
+		end
+	end
 end
 
 -- Ground height under (x, z), skipping people and cars; nil over nothing.
@@ -119,6 +216,16 @@ local function hotNow(): number
 	local phase = clock.dayPhase(ClockShift.now())
 	local night, dusk = clock.nightAmount(phase), clock.duskAmount(phase)
 	return math.clamp((1 - night) * (1 - dusk), 0, 1)
+end
+
+-- Snow falling here now (client/TownWeather's last frame; it stands down in the desert and on the island).
+local function snowing(): boolean
+	if DayNight.desert or DayNight.tropic then
+		return false
+	end
+	local last = TownWeather.last
+	local w = last and last.weather
+	return w ~= nil and (tonumber(w.snow) or 0) > 0
 end
 
 local function ease(v: number, goal: number, dt: number): number
@@ -193,6 +300,62 @@ local function step(dt: number)
 		end
 	end
 
+	-- Fires, wherever they are.
+	if Detail.low() then
+		for _, pl in plumes do
+			pl.src = nil
+			glassAt(pl.part, 0)
+		end
+	else
+		if now - lastFires > 0.25 then
+			lastFires = now
+			filter() -- (fresh for the exhaust's ground ray too, out of the desert)
+			pickFires(camPos)
+		end
+		for _, pl in plumes do
+			local src = pl.src
+			if src and src.Parent then
+				pl.amount = math.min(1, pl.amount + dt / FADE)
+				local p = pl.part
+				local ext = extent(src)
+				local wide = math.max(ext.X, ext.Z) * 2
+				local top = src.Position.Y + ext.Y
+				local at: Vector3
+				local w: number
+				local h: number
+				if wide > HeatHaze.WIDE then
+					-- A lava bed: a wide band over the part of it about 26 studs ahead of you.
+					local ahead = camPos + (if flat.Magnitude > 0 then flat else Vector3.zAxis) * 26
+					local c = nearestIn(src, ahead)
+					w, h = 36, 5
+					at = Vector3.new(c.X, top + h * 0.5 + 0.4, c.Z)
+				else
+					-- A fire: a sheet starting just above where its flames end.
+					local flames = src:FindFirstChildWhichIsA("ParticleEmitter") ~= nil
+					w = math.clamp(wide * 1.3, 1.6, 10)
+					h = math.clamp(w * 1.6, 2.5, 8)
+					local lift = if flames then math.clamp(wide * 1.2, 1.5, 4) else 0.6
+					at = Vector3.new(src.Position.X, top + lift + h * 0.5, src.Position.Z)
+				end
+				if math.abs(p.Size.X - w) > 0.01 or math.abs(p.Size.Y - h) > 0.01 then
+					p.Size = Vector3.new(w, h, 0.2)
+				end
+				-- Hot air rises fast and ragged: a quick flutter side to side, a little lean.
+				local face = Vector3.new(camPos.X, at.Y, camPos.Z)
+				if (face - at).Magnitude < 0.5 then
+					face = at + Vector3.zAxis
+				end
+				local cf = CFrame.lookAt(at, face)
+				cf = cf * CFrame.new(math.sin(t * 5.3 + pl.phase) * 0.06 * w, math.sin(t * 3.1 + pl.phase) * 0.08 * h, 0)
+				p.CFrame = cf * CFrame.Angles(0, 0, math.sin(t * 4.1 + pl.phase) * 0.05)
+				glassAt(p, pl.amount)
+			else
+				pl.src = nil
+				glassAt(pl.part, 0)
+			end
+		end
+	end
+
 	-- Hot exhaust behind your own car.
 	local tp = tail :: Part
 	local char = player.Character
@@ -200,15 +363,21 @@ local function step(dt: number)
 	local engine = if CarDrive.isActive() then CarDrive.engine() else nil
 	local want = 0
 	-- Not while drifting: the tyre smoke is the show then (and Glass would hide smoke behind it).
-	if engine and root and not engine.air and hot > 0 and not CarDrive.drifting() then
-		want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
+	if engine and root and not engine.air and not CarDrive.drifting() and not Detail.low() then
+		if hot > 0 then
+			want = hot * (0.55 + 0.45 * math.clamp(engine.throttle, 0, 1))
+		end
+		-- On boost the exhaust runs hot anywhere, cold town included, unless it's snowing.
+		if engine.boost and not snowing() and DayNight.indoor == nil then
+			want = 1
+		end
 	end
 	tailHeat = ease(tailHeat, want, dt)
 	if tailHeat > 0 and root then
 		local back = root.CFrame * CFrame.new(0, 0, HeatHaze.TAIL_BACK)
 		local hit = groundAt(back.Position.X, back.Position.Z, back.Position.Y + 6)
 		local y = if hit then hit.Position.Y + HeatHaze.TAIL_UP else back.Position.Y - 2
-		local jig = 0.25 + 0.35 * tailHeat
+		local jig = 0.25 + 0.35 * tailHeat + (if engine and engine.boost then 0.4 else 0)
 		local at = Vector3.new(back.Position.X, y, back.Position.Z)
 			+ back.RightVector * math.sin(t * 7.3) * 0.12 * jig
 			+ Vector3.new(0, math.sin(t * 11.1) * 0.15 * jig, 0)

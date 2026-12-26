@@ -139,6 +139,10 @@ local function make(p: any): BasePart
 		l.Shadows = false
 		l.Parent = part
 	end
+	if p.heat then
+		-- Heat shimmers over it (client/HeatHaze).
+		part:AddTag("HeatSource")
+	end
 	return part
 end
 

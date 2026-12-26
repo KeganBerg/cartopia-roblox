@@ -246,6 +246,10 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		e.EmissionDirection = Enum.NormalId.Top
 		e.Parent = part
 	end
+	if p.fire or p.heat then
+		-- Heat shimmers over a fire (client/HeatHaze).
+		part:AddTag("HeatSource")
+	end
 	if p.clock then
 		-- A street clock's face: client/StreetClocks draws the dial and runs the hands.
 		part:SetAttribute("ClockTrim", p.clock)
