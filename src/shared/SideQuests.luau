@@ -53,6 +53,12 @@ local Cove = (
 		else (require :: any)("./Cove")
 ) :: any
 
+local Baked = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Baked"))
+		else (require :: any)("./Baked")
+) :: any
+
 local FarmProps = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FarmProps"))
@@ -126,16 +132,57 @@ local MidnightRun = (
 		else (require :: any)("./MidnightRun")
 ) :: any
 
+local DesertQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DesertQuests"))
+		else (require :: any)("./DesertQuests")
+) :: any
+local SnowQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SnowQuests"))
+		else (require :: any)("./SnowQuests")
+) :: any
 local IslandQuests = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandQuests"))
 		else (require :: any)("./IslandQuests")
 ) :: any
 
+local Vale = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Vale"))
+		else (require :: any)("./Vale")
+) :: any
+local ValePlaces = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValePlaces"))
+		else (require :: any)("./ValePlaces")
+) :: any
+local ValeCaves = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeCaves"))
+		else (require :: any)("./ValeCaves")
+) :: any
+local ValeWing = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ValeWing"))
+		else (require :: any)("./ValeWing")
+) :: any
 local IslandTemple = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandTemple"))
 		else (require :: any)("./IslandTemple")
+) :: any
+
+local Sandglass = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Sandglass"))
+		else (require :: any)("./Sandglass")
+) :: any
+local SandglassCity = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SandglassCity"))
+		else (require :: any)("./SandglassCity")
 ) :: any
 
 local Mansion = (
@@ -170,7 +217,11 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- starts: restart) and the step needs its flag "Leg:<quest id>" (server/SideQuests).
 -- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
 -- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean? }
+-- quiet: no glowing column at it (a spot to search for: the desert's lost bones, the lost hiker).
+-- finder: a card of its own (the bone finder's, client/DesertQuests; the snowplough's,
+-- client/SnowQuests) stands in for the tracker on this step.
+-- track: how far from it the tracker shows, in the desert and at the resort (places further apart).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, early: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -1481,6 +1532,137 @@ local function build(): { Quest }
 			finish = "Three nests of baby turtles, safe in the sea! Tali pays you from the rescue's tip jar.",
 		})
 	end
+	-- The Sundown Badlands' everyday quests (shared/DesertQuests; step 4 of the desert plan, the
+	-- usual pay).
+	do
+		local TRACK = 3600
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: any = { x = p.x, y = p.y, z = p.z, text = text, track = TRACK }
+			for k, v in extra or {} do
+				st[k] = v
+			end
+			return st
+		end
+		local function giver(g: any, name: string, say: string, thanks: string): any
+			return { name = name, x = g.x, y = g.y, z = g.z, say = say, thanks = thanks, ax = g.ax, az = g.az, ox = g.ox, oz = g.oz, desert = true }
+		end
+		-- Fossil Dig: four lost bones, found by the bone finder's beeps, dug up and brought back.
+		local f = DesertQuests.fossils()
+		local steps: { Step } = {}
+		for k, b in f.bones do
+			local B = DesertQuests.BONES[k]
+			local before = if k == 1 then "Follow your bone finder! The first bone, a" else `Got the {DesertQuests.BONES[k - 1].name}! Next, a`
+			table.insert(steps, at(b, `{before} {B.name}, is buried {B.where}. The quicker it beeps, the closer you are.`, {
+				needs = DesertQuests.dugKey(k),
+				reach = DesertQuests.DIG_REACH + 5,
+				quiet = true,
+				finder = true,
+			}))
+		end
+		table.insert(quests, {
+			id = "fossils",
+			name = "Fossil Dig",
+			secret = false,
+			giver = giver(f.giver, "Dr. Flint", "My giant is missing four bones, scattered all over the badlands! Take this bone finder, dig them up and bring them back?", "Look at that: every last bone back in place! She's the finest skeleton in the desert."),
+			steps = steps,
+			finish = "The skeleton is whole again! Dr. Flint pays you from the museum's fund.",
+		})
+		-- Water for the Spur: barrels from Gulch City's windmill well, back before the timer's out.
+		local w = DesertQuests.water()
+		table.insert(quests, {
+			id = "water",
+			name = "Water for the Spur",
+			secret = false,
+			giver = giver(w.giver, "Cookie Bea", "The taps ran dry and the lunch crowd's coming! Fill my barrels at Gulch City's windmill well and race them back, quick!", "Cold water, right on time! The chili's on me, partner."),
+			steps = {
+				at(w.well, "Fill the barrels at the Windmill Well: out along the Gulch Road, at the far end of Gulch City.", { reach = 14 }),
+				at(w.spur, "Barrels full! Race them back to the Rusty Spur before the lunch crowd gets there!", {
+					timed = w.time,
+					reach = 14,
+					late = "Too slow! The barrels leaked dry. Back to the Windmill Well to fill them up again.",
+				}),
+			},
+			stay = true,
+			finish = "Just in time for the lunch crowd! Bea pays you from the tip jar.",
+		})
+		-- Lost Hiker: after dark, a flashlight flashing up out of Rattlesnake Canyon.
+		local h = DesertQuests.hiker()
+		table.insert(quests, {
+			id = "losthiker",
+			name = "Lost in the Canyon",
+			secret = false,
+			giver = giver(h.giver, "Ranger Reyes", "A hiker never came back from Rattlesnake Canyon! After dark, watch for their flashlight, then drive them to the motel.", "Safe and sound, thanks to you. That's how we look after folks out here."),
+			steps = {
+				at(h.hiker, "After dark, look for a flashlight flashing up out of Rattlesnake Canyon, past Gulch City. Follow the light down to the hiker.", { needs = "Night", reach = 16, quiet = true }),
+				at(h.motel, "Found them! Drive the hiker back to the Starlite Motor Inn in Cactus Junction.", { needs = "Driving", reach = 16 }),
+			},
+			stay = true,
+			finish = "The hiker's safe at the Starlite Motor Inn! Ranger Reyes pays you the rescue fund's reward.",
+		})
+	end
+	-- Snowcrest Peaks' everyday quests (shared/SnowQuests; step 5 of the resort plan, the usual pay).
+	do
+		local TRACK = 3600
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: any = { x = p.x, y = p.y, z = p.z, text = text, track = TRACK }
+			for k, v in extra or {} do
+				st[k] = v
+			end
+			return st
+		end
+		local function giver(g: any, name: string, say: string, thanks: string): any
+			return { name = name, x = g.x, y = g.y, z = g.z, say = say, thanks = thanks, ax = g.ax, az = g.az, ox = g.ox, oz = g.oz, snow = true }
+		end
+		-- Lost Skier: a pole and a glove down the slope, then a red flare in the pines after dark.
+		local k = SnowQuests.skier()
+		table.insert(quests, {
+			id = "lostskier",
+			name = "Lost Skier",
+			secret = false,
+			giver = giver(k.giver, "Ranger Kari", "One of our skiers never made it back! They went down the slope below this hut. Look for anything they dropped, please hurry!", "You found them! Rescue Hut 7 owes you one."),
+			steps = {
+				at(k.pole, "Search the slope just below Rescue Hut 7 for anything the lost skier dropped.", { reach = 14, quiet = true }),
+				at(k.glove, "A ski pole! They fell here and slid on down. Keep going down the slope.", { reach = 14, quiet = true }),
+				at(k.skier, "A glove, still warm! After dark, look for the red glow of a flare down the slope.", { needs = "Night", reach = 16, quiet = true }),
+				at(k.hut, "Found them, cold but fine! Get your car and drive them back up the blue-flag trail to Rescue Hut 7.", { needs = "Driving", reach = 18 }),
+			},
+			stay = true,
+			finish = "Safe by the fire at Rescue Hut 7! Ranger Kari pays you the rescue fund's reward.",
+		})
+		-- Cocoa Run: three hot cocoas up to the patrol at Halfway Station while they're hot.
+		local c = SnowQuests.cocoa()
+		table.insert(quests, {
+			id = "cocoarun",
+			name = "Cocoa Run",
+			secret = false,
+			giver = giver(c.giver, "Greta", "The ski patrol up at Halfway Station is freezing! Take them these three cocoas before they go cold. The chairlift's quickest!", "Still steaming! You're the best waiter on the mountain."),
+			steps = {
+				at(c.patrol, "Ride the chairlift behind the village up to Halfway Station and give Ivo the cocoas while they're hot!", {
+					timed = SnowQuests.COCOA_TIME,
+					reach = 9,
+					restart = "giver",
+					late = "Too slow! The cocoas went cold. Back to Greta at Fondue & Fireside for a hot tray.",
+				}),
+			},
+			stay = true,
+			finish = "Three hot cocoas for a cold patrol! Greta pays you from the cafe's tip jar.",
+		})
+		-- Plough the Pass: Snowcat 4 down Whitepine Pass, through its 12 drifts.
+		local p = SnowQuests.plough()
+		local d = SnowQuests.drifts()
+		table.insert(quests, {
+			id = "ploughpass",
+			name = "Plough the Pass",
+			secret = false,
+			giver = giver(p.giver, "Moe", "Fresh snow's blocked Whitepine Pass, and my back's gone out! Take Snowcat 4 and clear all 12 drifts, would you?", "Smooth as a ribbon! You can drive a snowcat for me any day."),
+			steps = {
+				at(p.cat, "Climb into Snowcat 4, the yellow one outside the Snowcat Depot.", { needs = "Snowcat", reach = 60 }),
+				at(d[1], "Drive Snowcat 4 down Whitepine Pass, through the avalanche gallery, and plough all 12 drifts.", { needs = SnowQuests.DONE_KEY, anywhere = true, quiet = true, finder = true }),
+			},
+			stay = true,
+			finish = "Whitepine Pass is clear from top to bottom! Moe pays you over the radio.",
+		})
+	end
 	-- Secret: Mango Key's Temple of the Sun (shared/IslandTemple; step 5 of the island plan). Old
 	-- Kimo on Port Sol's pier, the smugglers' cave behind Emerald Falls (their map and the carving),
 	-- four masks round the island, the Sun Altar on the crater rim, then down the Ember Shaft to the
@@ -1502,6 +1684,62 @@ local function build(): { Quest }
 			finish = "Secret Side Quest found!",
 			title = T.TITLE,
 			prize = { car = "sunscale", aura = "solarflare", coins = 400000, gems = 4000 },
+		})
+	end
+	-- Secret: Sandglass City under the desert's Dune Sea (shared/Sandglass, shared/SandglassCity,
+	-- server and client Sandglass). Dusty Mae's rumour, five sun-glass shards round the desert, the
+	-- sun dial at sunset, the gate a sandstorm uncovers, then the city's rooms and the run out.
+	-- Kegan's approved prize (2026-12-25).
+	do
+		local S, City = Sandglass, SandglassCity
+		-- (Every flag is set by the server at its own spot: held, the step's done wherever you are, so
+		-- the prize always comes. The gate's waits till you stand in the street, once the screen clears.)
+		local function step(sp: any, reach: number, needs: string?, text: string): Step
+			local far = if needs and needs ~= "gate" then true else nil
+			return { x = sp.x, y = sp.y, z = sp.z, band = { sp.y - 5, sp.y + 9 }, reach = reach, needs = if needs then S.key(needs) else nil, hidden = if needs then true else nil, anywhere = far, early = far, text = text }
+		end
+		table.insert(quests, {
+			id = S.QUEST,
+			name = S.NAME,
+			secret = true,
+			steps = {
+				step(S.MAE, 12, nil, "Dusty Mae whispers: \"A whole city sank under the Dune Sea in one night. Five shards of sun-glass open the way. I marked them all on my map... it's yours now.\""),
+				step(S.DIAL, 14, "shards", "All five shards, and they're humming! Set them in the great sun dial in Hoodoo Valley when the sun goes down."),
+				step(S.DIAL, 14, "dial", "A beam of light points out across the Dune Sea! The city's gate lies at its end, but the dunes only uncover it in a sandstorm."),
+				step(City.START.street, 16, "gate", "Sandglass City! Three stone signs are carved in its walls. Remember them, and get across the Hall of Falling Sand."),
+				step(City.HALL_END, 14, "hall", "Across! The Mirror Court's sunbeam must come down all four floors to open the inner gate."),
+				step(City.COURT_SWITCH, 40, "court", "The inner gate sinks away. Turn the Ring Gallery's three great rings to the signs carved in the city."),
+				step(City.RING_SPOT, 26, "rings", "The rings lock and a stair slides out. The Hourglass Vault is open!"),
+				step(City.OUT, 14, "out", "Out, with the city sinking behind you! The Dune Wraith, the vault's gold and the Sand Veil aura are yours, Keeper of the Sands!"),
+			},
+			finish = "Secret Side Quest found!",
+			title = S.TITLE,
+			prize = { car = "dunewraith", aura = "sandveil", coins = 450000, gems = 4500 },
+		})
+	end
+	-- Secret: the Comet Vault under Hollowmere Lodge (shared/Vale, ValePlaces, ValeCaves; server/Vale,
+	-- client/Vale). Old Bertil at the front desk, five ski pins round the mountain, the lobby's
+	-- altitude clock, the shut ballroom's piano, the crevasses, and the Silver Comet's minute out of
+	-- the glacier. Kegan's approved prize (2026-12-26).
+	do
+		local V, P, C, W = Vale, ValePlaces, ValeCaves, ValeWing
+		local d, k, p, l, e, o = P.DESK, P.CLOCK, W.PIANO_PROMPT, C.LEVER, C.CREV_IN, P.SNOUT_OUT
+		table.insert(quests, {
+			id = V.QUEST,
+			name = "The Comet Vault",
+			secret = true,
+			steps = {
+				{ x = d.x, y = d.y, z = d.z, band = { d.y - 5, d.y + 8 }, reach = 11, text = "Old Bertil: \"Mr. Vale's clock wants his five pins back. Under the lake at night, past Steamvale's steam, out on the Old Line, twelve gold flags down Devil's Drop, and the end of the summit's windy ridge.\"" },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 6, k.y + 8 }, reach = 14, needs = V.PINS_KEY, hidden = true, text = "All five pins! Each has its height stamped on it. Set them in the lobby's altitude clock the way you'd climb: lowest first." },
+				{ x = k.x, y = k.y, z = k.z, band = { k.y - 6, k.y + 8 }, reach = 14, needs = V.CLOCK_KEY, hidden = true, text = "The east wing is open! Vale's piano waits in the ballroom. Six old posters in the village each hold a year and a note: play them oldest first." },
+				{ x = p.x, y = p.y, z = p.z, band = { p.y - 6, p.y + 8 }, reach = 10, needs = V.SONG_KEY, hidden = true, text = "Vale's own song! The cellar door by the bandstand swings open. An old service lift goes down from there, into the glacier." },
+				{ x = e.x, y = e.y, z = e.z, band = { e.y - 5, e.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The crevasses, deep in the ice. Vale came this way in 1931: his lanterns and his journal lead on." },
+				{ x = l.x, y = l.y, z = l.z, band = { l.y - 6, l.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The Silver Comet, frozen since 1931! Pull the ice gate's lever, then drive it up the tunnel. You have 75 seconds." },
+				{ x = o.x, y = o.y, z = o.z, band = { o.y - 6, o.y + 14 }, reach = 40, needs = V.OUT_KEY, hidden = true, text = "Out of the glacier! The Silver Comet, Vale's fortune and the Frost Halo are yours, Keeper of the Peak!" },
+			},
+			finish = "Secret Side Quest found!",
+			title = V.TITLE,
+			prize = { car = "silvercomet", aura = "frosthalo", coins = 450000, gems = 4500 },
 		})
 	end
 	-- Secret: Grimsworth Manor (shared/Mansion, MansionRooms, MansionPuzzles; server/client
@@ -1551,14 +1789,15 @@ local function build(): { Quest }
 		local _ = deep
 		local _pl = PL
 	end
-	-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
-	for _, q in Story.quests() do
-		table.insert(quests, q)
-	end
 	return quests
 end
 
-SideQuests.LIST = build()
+-- (Worked out when the game is published: shared/Baked.)
+SideQuests.LIST = Baked.get("quests", build) :: { Quest }
+-- The story missions, "Meridian Nights" (shared/Story): Maya, Jett and the Chrome Kings.
+for _, q in Story.quests() do
+	table.insert(SideQuests.LIST, q)
+end
 
 -- How the quest givers (and the people in their quests) look: client/QuestFolk dresses a
 -- townsperson (client/TownLife) in it; shared/QuestProps says where each stands.
@@ -1613,9 +1852,24 @@ SideQuests.LOOKS = {
 	lani = { skin = "#f1c27d", shirt = "#e53935", pants = "#e53935", top = "tee", shorts = true, hair = "ponytail", hairColour = "#ffd54f", hold = "binoculars", pose = "hold" },
 	bo = { skin = "#a1665e", shirt = "#f5f0e1", pants = "#455a64", top = "stripe", shorts = true, hair = "short", hairColour = "#e0e0e0", hat = "bucket", hatColour = "#6d8b3a", beard = "#e0e0e0", hold = "rod", pose = "hold" },
 	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
+	-- The Sundown Badlands (shared/DesertQuests): Dr. Flint, Cookie Bea, Ranger Reyes and the hiker.
+	fossils = { skin = "#e0ac69", shirt = "#d8c39a", pants = "#7a6446", top = "jacket", coat = "#a8875a", hair = "bun", hairColour = "#cfcfcf", hat = "sun", hatColour = "#cdb27c", glasses = true, hold = "clipboard", pose = "wave" },
+	water = { skin = "#8d5524", shirt = "#f3e6d0", pants = "#3e4a5a", top = "tee", hair = "bun", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#7a4a2a", apron = "#b5382a", hold = "pail", pose = "wave" },
+	losthiker = { skin = "#c68642", shirt = "#cbb888", pants = "#4d5a3a", top = "jacket", coat = "#8a7a4c", hair = "ponytail", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#a98a58", hold = "map", pose = "wave" },
+	deserthiker = { skin = "#ffdbac", shirt = "#26a69a", pants = "#5d4e37", top = "hoodie", coat = "#ef6c00", hair = "curly", hairColour = "#6d4c41", hat = "beanie", hatColour = "#fdd835", hold = "flashlight", pose = "wave" },
+	-- Snowcrest Peaks (shared/SnowQuests): Ranger Kari, the lost skier, Greta, Ivo of the patrol, Moe.
+	lostskier = { skin = "#ffdbac", shirt = "#f5f5f5", pants = "#1f2933", top = "jacket", coat = "#d32f2f", hair = "ponytail", hairColour = "#d8a657", hat = "beanie", hatColour = "#f5f5f5", hold = "map", pose = "wave" },
+	snowskier = { skin = "#c68642", shirt = "#ffca28", pants = "#37474f", top = "jacket", coat = "#00acc1", hair = "curly", hairColour = "#3b2416", hat = "beanie", hatColour = "#ff7043", hold = "flare", pose = "wave" },
+	cocoarun = { skin = "#f1c9a5", shirt = "#ffffff", pants = "#4e342e", top = "jacket", coat = "#8e2f3c", hair = "bun", hairColour = "#c98a4b", apron = "#fdf3e0", hold = "cocoa", pose = "wave" },
+	ivo = { skin = "#a1665e", shirt = "#f5f5f5", pants = "#1f2933", top = "jacket", coat = "#d32f2f", hair = "short", hairColour = "#1b1b1b", hat = "beanie", hatColour = "#1f2933", beard = "#1b1b1b", pose = "wave" },
+	ploughpass = { skin = "#e0ac69", shirt = "#b0bec5", pants = "#37474f", top = "jacket", coat = "#ef8a17", hair = "short", hairColour = "#8d8d8d", hat = "flat", hatColour = "#4e342e", beard = "#bdbdbd", hold = "clipboard", pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
+	-- Dusty Mae, the old prospector at the Rusty Spur (Sandglass City's first clue).
+	mae = { skin = "#c98f66", shirt = "#b5643c", pants = "#5a4a3a", top = "jacket", coat = "#8a6a44", hair = "bun", hairColour = "#dcd6cc", hat = "cowboy", hatColour = "#6d4c30", hold = "map", pose = "hold" },
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
+	-- Old Bertil at Hollowmere Lodge's front desk since 1931 (the Comet Vault's first clue).
+	bertil = { skin = "#e9c3a3", shirt = "#f5f0e1", pants = "#2b2b2b", top = "jacket", coat = "#6e2323", glasses = true, hair = "short", hairColour = "#e6e6e6", beard = "#efefef", pose = "hold" },
 	kimo = { skin = "#8d5524", shirt = "#5c7c8a", pants = "#d7ccc8", top = "tee", shorts = true, hair = "short", hairColour = "#eeeeee", hat = "sun", hatColour = "#d8c27a", beard = "#eeeeee", hold = "rod", pose = "hold" },
 }
 -- The story cast's looks (shared/Story).
@@ -1774,6 +2028,17 @@ function SideQuests.move(progress: { [string]: number }, x: number, z: number, y
 		if step == 0 then
 			if q.giver and not covered[q.id] and (not q.driving or (flags ~= nil and flags.Driving == true)) and SideQuests.offered(q, progress) and near(q.giver.x, q.giver.z, x, z, q.giver.reach) then
 				table.insert(out, { id = q.id, step = 1, event = "start" })
+			end
+			-- (A secret whose later steps can be done before its first clue's found: Sandglass City's
+			-- shards without ever meeting Dusty Mae. It starts from the furthest one done.)
+			local from = 0
+			for i, s in q.steps do
+				if s.early and at(s, x, z, y, flags) then
+					from = i
+				end
+			end
+			if from > 0 then
+				table.insert(out, { id = q.id, step = if from == n then SideQuests.DONE else from + 1, event = if from == n then "finish" else "step" })
 			elseif not q.giver and at(q.steps[1], x, z, y, flags) then
 				-- A secret one starts at its first clue, already reached.
 				table.insert(out, { id = q.id, step = if n == 1 then SideQuests.DONE else 2, event = if n == 1 then "finish" else "step" })

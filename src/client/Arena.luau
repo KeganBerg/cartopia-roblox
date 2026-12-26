@@ -1427,6 +1427,7 @@ job("base", "statue", function(m: Model)
 	p.look.top = "tee"
 	p.look.shorts = true
 	p.look.hair = "buzz"
+	p.look.body, p.look.keep, p.look.plain, p.look.skirt = "blocky", true, true, nil -- (cast in bronze as built)
 	local fig = TownLife.figure(p, m, 2.6)
 	local Kf = fig.k
 	-- In the air: feet 2.2 over the plinth, facing the avenue (+x), knees up, both hands up.
@@ -1450,6 +1451,8 @@ job("base", "statue", function(m: Model)
 			d.Color = BRONZE
 			d.Material = Enum.Material.Metal
 			d.Reflectance = 0.05
+		elseif d:IsA("Decal") then
+			d.Color3 = C("#b98f5a") -- (his face, cast too)
 		end
 	end
 	-- The ball between his hands.

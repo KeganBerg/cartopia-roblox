@@ -92,6 +92,23 @@ export const ROLL_CARS = [
     power: 120, grip: 110, weight: 30, skill: 'launch', likes: ['tires', 'waterpark', 'tacos'], colors: ['#ff7a1a', '#1fb5a8', '#ffd23f'],
     shape: { len: 1.36, wid: 0.9, body: 0.14, lift: 0.2, cabinLen: 0.5, cabinH: 0.3, cabinZ: -0.08, taper: 1, hood: 0, wheel: 0.2, drop: 0, nose: 0.04, open: true, track: 0.43, tyre: 0.17 },
   },
+  // The Sundown Badlands' secret prize (Roblox only, shared/DesertSecret: Sandglass City's Hourglass
+  // Vault; Kegan's approved plan 2026-12-25, PI 139, and its look and 800,000 value OK'd 2026-12-25):
+  // a sand-scoured desert hypercar. Never rolled, sold or in a crate.
+  {
+    id: 'dunewraith', name: 'Dune Wraith', body: 'dunewraith', geo: 'dunewraithGeo', cls: 'super', price: 800000, unlockLevel: 1, event: true,
+    power: 154, grip: 126, weight: 15, skill: 'nitro', likes: ['motel', 'diner', 'glasstower'], colors: ['#d9b77a', '#2b2420', '#ff9a3c'],
+    shape: { len: 1.5, wid: 0.88, body: 0.2, lift: 0.07, cabinLen: 0.6, cabinH: 0.14, cabinZ: -0.12, taper: 0.45, fastback: 0.6, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  },
+  // The Sundown Badlands' rally prize (Roblox only: Gold on all three canyon rally stages and the
+  // Sundown Championship, shared/DesertRally ALL_GOLD; Kegan's approved plan 2026-12-25, PI 114, and
+  // its look and 520,000 value OK'd 2026-12-25): an eighties rally hatchback on long-travel springs.
+  // Never rolled, sold or in a crate.
+  {
+    id: 'dustdevil', name: 'Dust Devil', body: 'dustdevil', geo: 'dustdevilGeo', cls: 'offroad', price: 520000, unlockLevel: 1, event: true,
+    power: 121, grip: 115, weight: 28, skill: 'launch', likes: ['tires', 'lube', 'diner'], colors: ['#f2f2ee', '#1e5fbf', '#e8402a'],
+    shape: { len: 1.12, wid: 0.8, body: 0.3, lift: 0.17, cabinLen: 0.6, cabinH: 0.26, cabinZ: -0.12, taper: 1, hood: 0, wheel: 0.16, drop: 0, nose: 0.02 },
+  },
   // The December event car (Roblox only): the Void Crown Championship's 10,000-point prize
   // (shared/EventDefs.MONTH.car). Never rolled, sold or in a crate (not in RollOdds' pools).
   {
@@ -336,6 +353,23 @@ export const ROLL_CARS = [
     id: 'ironjaw', name: 'Ironjaw', body: 'ironjaw', geo: 'ironjawGeo', cls: 'muscle', price: 580000, unlockLevel: 1, event: true,
     power: 146, grip: 120, weight: 58, skill: 'torque', likes: ['diner', 'motel', 'market'], colors: ['#b71c1c', '#3a3f47', '#d4a017'],
     shape: { len: 1.56, wid: 0.84, body: 0.2, lift: 0.1, cabinLen: 0.58, cabinH: 0.17, cabinZ: -0.04, taper: 0.95, hood: 0, wheel: 0.17, drop: 0, nose: 0.02 },
+  },
+
+  // Snowcrest Peaks' ice racing prize (Roblox only, shared/Snowcrest: Gold on all three ice races
+  // and the Championship; Kegan's approved plan 2026-12-26, look approved the same day): an ice-rally
+  // hatch with a lamp pod and skis on the roof. PI 114. Never rolled, sold or in a crate.
+  {
+    id: 'spindrift', name: 'Spindrift', body: 'spindrift', geo: 'spindriftGeo', cls: 'offroad', price: 500000, unlockLevel: 1, event: true,
+    power: 122, grip: 114, weight: 34, skill: 'launch', likes: ['tires', 'diner', 'market'], colors: ['#5fb8e6', '#f4f7fa', '#1c3d5a'],
+    shape: { len: 1.3, wid: 0.84, body: 0.22, lift: 0.1, cabinLen: 0.84, cabinH: 0.22, cabinZ: -0.16, taper: 0.95, hood: 0, wheel: 0.16, drop: 0, nose: 0.04 },
+  },
+  // Snowcrest Peaks' secret (Roblox only, the Comet Vault under Hollowmere Lodge; Kegan's approved
+  // plan 2026-12-26, look approved the same day): Augustin Vale's 1931 silver
+  // streamliner. PI 141. Never rolled, sold or in a crate.
+  {
+    id: 'silvercomet', name: 'Silver Comet', body: 'silvercomet', geo: 'silvercometGeo', cls: 'super', price: 850000, unlockLevel: 1, event: true,
+    power: 157, grip: 129, weight: 20, skill: 'smooth', likes: ['library', 'cinema', 'glasstower'], colors: ['#c9ced6', '#1b2a3a', '#bfe9ff'],
+    shape: { len: 1.62, wid: 0.8, body: 0.24, lift: 0.08, cabinLen: 0.6, cabinH: 0.18, cabinZ: -0.2, taper: 0.7, fastback: 0.8, hood: 0, wheel: 0.16, drop: 0, nose: 0.06, track: 0.335, tyre: 0.1 },
   },
 
   // Grimsworth Manor's prize (Roblox only, Kegan's approved plan 2026-12-25, model and value shown

@@ -270,15 +270,19 @@ function CityProps.start()
 			return (ix + 1000) * 4096 + (iz + 1000)
 		end
 		local farthest = 0
+		-- (A list a frame, each takes a while to work out: they start as the player's town comes in.)
 		local all = Metro.props()
+		task.wait()
 		for _, q in Downtown.props(Landscape) do
 			table.insert(all, q)
 		end
+		task.wait()
 		-- The suburbs round the city (shared/MetroEdge): its houses, roadside shops, yard trees,
 		-- mailboxes and street lamps.
 		for _, q in MetroEdge.props() do
 			table.insert(all, q)
 		end
+		task.wait()
 		for _, q in all do
 			local p = q :: Prop
 			p.at = Vector3.new(p.x, p.y, p.z)

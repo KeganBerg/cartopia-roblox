@@ -49,6 +49,7 @@ local waiting: { { part: MeshPart, p: any, came: ((BasePart, CFrame) -> ())? } }
 local function sub(mesh: string): Sub?
 	local hit = subs[mesh]
 	if hit then
+		Builder.sharpenPart(hit.template) -- (kept since before its full-detail mesh came)
 		return hit
 	end
 	local id = `animals:{mesh}`

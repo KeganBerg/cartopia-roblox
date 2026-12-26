@@ -131,17 +131,74 @@ local function ring(parent: Instance, p: any, color: Color3, faint: boolean, fin
 	return m
 end
 
+-- A ski run's next gate (client/SkiRuns: route.gates; each point's 6th number is half the way
+-- through it): a glowing post inside each of its poles and its number over it. Its own poles and
+-- flags stand on the snow already (shared/SnowSlopes).
+local function gateMark(parent: Instance, p: any, color: Color3, faint: boolean, text: string)
+	local half = p[6]
+	local dx, dz = p[4], p[5]
+	for _, e in { -1, 1 } do
+		local at = Vector3.new(p[1] - dz * e * half, p[2], p[3] + dx * e * half)
+		local post = Instance.new("Part")
+		post.Name = "GateMark"
+		post.Shape = Enum.PartType.Cylinder
+		post.Anchored = true
+		post.CanCollide = false
+		post.CanQuery = false
+		post.CanTouch = false
+		post.CastShadow = false
+		post.Material = Enum.Material.Neon
+		post.Color = color
+		post.Transparency = if faint then 0.7 else 0.1
+		post.Size = Vector3.new(11, 0.5, 0.5)
+		post.CFrame = CFrame.new(at + Vector3.new(0, 5, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		post.Parent = parent
+	end
+	if not faint then
+		local mid = Instance.new("Part")
+		mid.Name = "GateLabel"
+		mid.Anchored = true
+		mid.CanCollide = false
+		mid.CanQuery = false
+		mid.CanTouch = false
+		mid.Transparency = 1
+		mid.Size = Vector3.new(1, 1, 1)
+		mid.CFrame = CFrame.new(p[1], p[2] + 13, p[3])
+		local b = Instance.new("BillboardGui")
+		b.Size = UDim2.fromOffset(160, 44)
+		b.MaxDistance = 700
+		b.LightInfluence = 0
+		b.AlwaysOnTop = true
+		Ui.text({ Text = text, TextSize = 30, Size = UDim2.fromScale(1, 1), TextColor3 = color, Stroke = 2.5, StrokeColor = Ui.LINE, Parent = b })
+		b.Parent = mid
+		mid.Parent = parent
+	end
+end
+
 local function drawRings()
 	clearRings()
 	if not route or nextIdx > #points then
+		return
+	end
+	if route.gates then
+		local f = Instance.new("Folder")
+		f.Name = "TrialRings"
+		local c = Color3.fromHex(route.color)
+		local n = #points
+		gateMark(f, points[nextIdx], c, false, if nextIdx == n then "FINISH" else `{nextIdx}/{n - 1}`)
+		if nextIdx < n then
+			gateMark(f, points[nextIdx + 1], c, true, "")
+		end
+		f.Parent = workspace
+		rings = f
 		return
 	end
 	local f = Instance.new("Folder")
 	f.Name = "TrialRings"
 	local color = Color3.fromHex(route.color)
 	local n = #points
-	local laps = route.laps
-	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n}`
+	local laps = route.laps or route.loop
+	local label = if nextIdx == n then "FINISH" else `{nextIdx}/{n - 1}`
 	if laps and laps > 1 and nextIdx < n then
 		-- Laps: the start line's ring says which lap comes next; the rest are plain.
 		local per = n // laps
@@ -206,15 +263,41 @@ local function showTimer()
 		Parent = parent,
 	}, { radius = 16, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
 	Ui.gradient("#24345c", "#14213d").Parent = face
-	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
+	Ui.text({ Text = `{if route.race then "🏁" else "⏱"} {string.upper(route.name)}{if route.leg then `  {route.leg}` else ""}`, TextSize = 15, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromHex(route.color), Parent = face })
 	timeLabel = Ui.text({ Text = "0.00", TextSize = 40, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 42), Stroke = 2, Shadow = 3, Parent = face })
 	cpLabel = Ui.text({ Text = "", TextSize = 16, Body = true, Weight = "heavy", Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 20), Parent = face })
 	-- (No X on its corner: it sat over the card's edge. LEAVE RACE, client/GetIn, quits.)
 	timer = shadow
+	-- The controls, the first time down a ski run (client/SkiRuns: where the route arrow would be).
+	if route.hint then
+		local w = Ui.textWidth(route.hint, 20) + 40
+		local pill = Ui.text({ Name = "ControlsHint", Text = route.hint, TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(w, 40), BackgroundColor3 = Color3.fromHex("#1b2440"), BackgroundTransparency = 0.15, Parent = shadow })
+		Ui.corner(20).Parent = pill
+		task.delay(9, function()
+			pill:Destroy()
+		end)
+	end
 end
 
-local function setCp()
+-- A ski gate just missed: the card's line says so until then.
+local lateTill, lateBy = 0, 0
+
+local setCp: () -> ()
+setCp = function()
 	if cpLabel then
+		local late = os.clock() < lateTill
+		cpLabel.TextColor3 = if late then Color3.fromHex("#ff8a80") else Ui.WHITE
+		if late then
+			Ui.setText(cpLabel, `MISSED A GATE +{lateBy} s`)
+			task.delay(1.65, setCp)
+			return
+		end
+		-- (An ice race's own line, client/IslandRaces: lap and place, or the points so far.)
+		local own = route and route.line and not goAt and route.line()
+		if own then
+			Ui.setText(cpLabel, own)
+			return
+		end
 		local n = #points
 		local done = math.max(0, nextIdx - 1)
 		local laps = route and route.laps
@@ -224,7 +307,7 @@ local function setCp()
 			Ui.setText(cpLabel, if lap == laps then "🏁 FINAL LAP!" else `Lap {lap}/{laps}`)
 			return
 		end
-		Ui.setText(cpLabel, if nextIdx >= n then "Last stretch: FINISH!" else `Checkpoint {done}/{n - 1}`)
+		Ui.setText(cpLabel, if nextIdx >= n then "Last stretch: FINISH!" elseif route and route.gates then `Gate {done}/{n - 1}` else `Checkpoint {done}/{n - 1}`)
 	end
 end
 
@@ -408,7 +491,7 @@ local function onEvent(e: any)
 		if not route and type(e.info) == "table" then
 			-- A Hub Grand Prix race (server/HubRace): its look comes with it.
 			-- (And the Phantom of the Highway's races, client/Phantom: its own way out.)
-			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit }
+			route = { id = e.route, name = e.info.name, color = e.info.color, race = true, laps = e.info.laps, quit = e.info.quit, circuit = e.info.circuit, gates = e.info.gates, notes = e.info.notes, hint = e.info.hint, secs = e.info.secs, line = e.info.line, loop = e.info.loop, outline = e.info.outline, leg = e.info.leg }
 		end
 		if not route then
 			return
@@ -416,6 +499,7 @@ local function onEvent(e: any)
 		points = e.points or {}
 		goAt = e.goAt
 		nextIdx = 1
+		lateTill = 0
 		-- In the race till it ends: no EXIT, LEAVE RACE instead (client/GetIn).
 		RaceLock.set("trial", route.quit or quit)
 		showTimer()
@@ -440,8 +524,22 @@ local function onEvent(e: any)
 			end
 			table.insert(outline, outline[1])
 			opts = { laps = laps, outline = outline }
+		elseif route.gates then
+			opts = { mapOnly = true, outline = e.info.outline }
 		end
-		RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
+		if route.secs then
+			opts = nil
+		elseif route.loop then
+			-- (Laps of the ice oval.)
+			opts = { laps = route.loop, outline = route.outline }
+		end
+		if route.notes then
+			-- (Pace notes call the turns, client/PaceNotes: the round arrow would sit on top of them.)
+			opts = { noArrow = true, noRoad = route.outline ~= nil, outline = route.outline }
+		end
+		if #points > 0 then
+			RouteGuide.show(root(), from, points, Color3.fromHex(route.color), opts)
+		end
 		-- The Downtown Half Mile's flag starter, crowd and finish confetti (a listed street race).
 		if route.race and route.corners and TrialRoutes.get(route.id) then
 			local ok, m = pcall(StreetMoments.start, route)
@@ -467,15 +565,24 @@ local function onEvent(e: any)
 			return
 		end
 		local p = points[e.i]
-		if p then
+		if p and not route.gates then
 			burst(p)
 		end
+		-- (A ski gate missed: its seconds go straight on the clock.)
+		if e.late and startAt then
+			startAt -= e.late
+		end
+		lateTill, lateBy = if e.late then os.clock() + 1.6 else 0, e.late or 0
 		nextIdx = e.i + 1
 		RouteGuide.next(nextIdx)
 		setCp()
 		drawRings()
 		safe(function()
-			Sfx.coin()
+			if e.late then
+				Sfx.error()
+			else
+				Sfx.coin()
+			end
 		end)
 	elseif e.op == "done" then
 		local p = points[#points]
@@ -555,10 +662,15 @@ function Trials.start()
 			if cpLabel and route.race then
 				local laps = route.laps
 				local street = TrialRoutes.get(route.id)
-				Ui.setText(cpLabel, if left > 3 then (if street then `{street.miles} miles to the FINISH arch!` elseif laps and laps > 1 then `{laps} laps! Wait for the green lights` else "Follow the arrows round the Hub!") else "Get ready...")
+				Ui.setText(cpLabel, if route.secs and left <= 3 then "Slide round the rings!" elseif left > 3 then (if route.gates then "Go through the gates!" elseif street then `{street.miles} miles to the FINISH arch!` elseif laps and laps > 1 then `{laps} laps! Wait for the green lights` else "Follow the arrows round the Hub!") else "Get ready...")
 			end
 		elseif startAt and timeLabel then
-			Ui.setText(timeLabel, TrialRoutes.format((now - startAt) * 1000))
+			-- (A race against a set time counts down what's left of it.)
+			local ms = if route.secs then math.max(route.secs - (now - startAt), 0) * 1000 else (now - startAt) * 1000
+			Ui.setText(timeLabel, TrialRoutes.format(ms))
+			if route.line then
+				setCp()
+			end
 		end
 	end)
 end

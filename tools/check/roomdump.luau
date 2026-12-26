@@ -42,6 +42,14 @@ end
 
 local rooms = {}
 -- (Seeds: the first that lays a kind out one way round, and the first the other way.)
+-- (Hollowmere Lodge's rooms and the resort's huts are each built once, at one width: that one.)
+local BUILT: { [string]: number } = {}
+for _, u in require("../../src/shared/SnowPlaces").units() do
+	BUILT[u.kind] = u.w
+end
+for _, u in require("../../src/shared/SnowSlopes").units() do
+	BUILT[u.kind] = u.w
+end
 for _, k in Interiors.ALL do
 	local seeds = {}
 	local seen = {}
@@ -53,7 +61,7 @@ for _, k in Interiors.ALL do
 		end
 	end
 	for _, seed in seeds do
-		for _, W in { 22, 34, 48, 60 } do
+		for _, W in if BUILT[k] then { BUILT[k] } else { 22, 34, 48, 60 } do
 			local pieces, spots = Interiors.unit(k, W, seed, { name = "SIGN", font = "LuckiestGuy" })
 			table.insert(rooms, {
 				name = `{k} shop, {W} wide, seed {seed}`,

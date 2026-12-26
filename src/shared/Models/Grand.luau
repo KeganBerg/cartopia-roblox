@@ -349,7 +349,7 @@ local function flagship(model: Model, def: any, level: number, W: number, D: num
 			windowRow(model, CFrame.new(0, y, front) * CFrame.Angles(0, math.pi, 0), bw - 2, 1, 0, STOREY, 6.5)
 			-- A balcony along the middle of the front.
 			part(model, Vector3.new(bw * 0.6, 0.5, 3), CFrame.new(0, y + 0.25, front + 1.5), trim, Enum.Material.SmoothPlastic)
-			part(model, Vector3.new(bw * 0.6, 1.8, 0.25), CFrame.new(0, y + 1.4, front + 2.9), LAMP, Enum.Material.Metal, { transparency = 0.1 })
+			part(model, Vector3.new(bw * 0.6, 1.8, 0.25), CFrame.new(0, y + 1.4, front + 2.9), LAMP, Enum.Material.Metal, { transparency = 0.1, name = "BalconyRail" })
 		end
 		local sides = CFrame.new(0, 1, 0)
 		windowRow(model, sides * CFrame.new(-bw / 2, 0, bz) * CFrame.Angles(0, -math.pi / 2, 0), bd - 4, upper + 1, 0, STOREY, 8)

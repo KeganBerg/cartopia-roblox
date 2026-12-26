@@ -12,6 +12,7 @@ local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Defs = require(Shared:WaitForChild("EventDefs")) :: any
+local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local Art = require(Shared:WaitForChild("TrophyArt")) :: any
 local RaceUnlocks = require(Shared:WaitForChild("RaceUnlocks")) :: any
 
@@ -58,6 +59,10 @@ local function show(img: ImageLabel, f: number)
 	img.ImageRectOffset = Vector2.new((f % Art.grid) * cell, (f // Art.grid) * cell)
 end
 
+local function plainCup(holder: Instance, size: number, z: number, dim: boolean?): TextLabel
+	return Ui.text({ Name = "Cup", Text = "🏆", TextSize = math.floor(size * 0.7), TextTransparency = if dim then 0.6 else 0, Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
+end
+
 -- Draws the trophy into parent, `size` pixels square at `at` (centre). opts.tile: on a dark
 -- rounded tile in its element's colours (lists and rows); opts.z: ZIndex; opts.dim: its dark shape
 -- (a trophy still to win); opts.still: no animation. Returns the holder.
@@ -79,7 +84,6 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 	if id ~= 0 or TrophyPic.preview then
 		local img = Ui.new("ImageLabel", {
 			Name = "Sheet",
-			Image = if id ~= 0 then `rbxassetid://{id}` else "",
 			ImageRectSize = Vector2.new(Art.cell, Art.cell),
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -88,6 +92,20 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 			ZIndex = z + 1,
 			Parent = holder,
 		}) :: ImageLabel
+		if id ~= 0 then
+			-- (The upload's id is a decal's: the image inside it comes from the server.) Until the
+			-- picture itself is in, the plain cup holds its place: never an empty square.
+			Pictures.set(img, "Image", id)
+			if Pictures.onClient then
+				local cup = plainCup(holder, size, z, o.dim)
+				task.spawn(function()
+					while cup.Parent and (Pictures.missing(id) or not img.IsLoaded) do
+						task.wait(0.1)
+					end
+					cup:Destroy()
+				end)
+			end
+		end
 		-- (The preview harness draws the sheet from build/trophies by this key.)
 		img:SetAttribute("Key", `trophy:{kind}-{grade}`)
 		if o.dim then
@@ -101,7 +119,7 @@ function TrophyPic.draw(parent: Instance, kind: string, grade: number, size: num
 			end)
 		end
 	else
-		Ui.text({ Name = "Cup", Text = "🏆", TextSize = math.floor(size * 0.7), TextTransparency = if o.dim then 0.6 else 0, Size = UDim2.fromScale(1, 1), ZIndex = z + 1, Parent = holder })
+		plainCup(holder, size, z, o.dim)
 	end
 	return holder
 end

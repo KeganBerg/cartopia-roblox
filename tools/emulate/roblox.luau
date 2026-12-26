@@ -388,9 +388,12 @@ function Emu.load(placeFile: string)
 		end
 		-- Optimization level 0: Lune 0.10.x's Luau traps (ud2, "Illegal instruction") on some
 		-- optimized bytecode run with a custom environment (data.luau's table.unpack spreads).
+		local t = os.clock()
 		local code = luau.compile(module.Source, { optimizationLevel = 0 })
 		local fn = luau.load(code, { debugName = module:GetFullName(), environment = env(module) })
-		local result = fn()
+		Emu.compiling = (Emu.compiling or 0) + os.clock() - t -- (Roblox has them compiled already.)
+		-- (Emu.onLoad(module, run): a check that times each module's first load, tools/perf/clientstart.)
+		local result = if Emu.onLoad then Emu.onLoad(module, fn) else fn()
 		cache[key] = result
 		return result
 	end

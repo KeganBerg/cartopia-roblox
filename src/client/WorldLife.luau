@@ -569,6 +569,7 @@ local function makeRider(color: string): any
 	local p = TownLife.person(`{riderCount}:rider`, "", { 0, 0 })
 	p.type = "walker"
 	p.look.hair = "helmet"
+	p.look.skirt, p.look.body = nil, "blocky" -- (the saddle poses are fitted to its legs)
 	p.look.hat = color
 	p.look.top = "jacket"
 	p.look.coat = "#24282c"

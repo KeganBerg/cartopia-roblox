@@ -1,0 +1,17 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "SmoothPlastic",
+    "StudsPerTile": 3,
+    "ColorMap": "rbxassetid://77774626316252",
+    "MetalnessMap": "rbxassetid://76984453778387",
+    "RoughnessMap": "rbxassetid://101737904545237",
+    "NormalMap": "rbxassetid://118981657649920"
+  },
+  "attributes": {
+    "Ready": true,
+    "Flakes": true,
+    "Set": "d",
+    "Pictures": "d-color-2ad0f847f3,d-metalness-0230990442,d-roughness-a3096c9516,d-normal-adc5656f07"
+  }
+}

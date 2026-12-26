@@ -588,6 +588,10 @@ Rave.start(remotes)
 local live = LiveEvents.roblox();
 -- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
 (require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
+-- (And its 2x Coins hour doubles what everyone earns: server/Boosts.)
+boosts.hour = function(): boolean
+	return (require(ReplicatedStorage.Shared.HostEvents) :: any).coinsUntil(workspace:GetServerTimeNow()) ~= nil
+end
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -655,9 +659,9 @@ task.spawn(function()
 		Builder.sharpenRaces()
 		task.delay(120, Builder.sharpenRaces)
 	end)
-	-- A copy of every car and building for the client's shop pictures and placement ghost. It's
-	-- handed on as it goes (buildings first, the level-up's and
-	-- shop's pictures), so a new player's first level-ups have pictures.
+	-- Models for the client's shop pictures and placement ghost. Each device builds the game's own
+	-- cars and buildings into these folders itself (client/ModelShelf: sharing them all added to every
+	-- join); the server adds only what it alone can make.
 	local library = Instance.new("Folder")
 	library.Name = "ModelLibrary"
 	for _, kind in { "Cars", "Buildings", "Stripes" } do
@@ -666,7 +670,6 @@ task.spawn(function()
 		f.Parent = library
 	end
 	library.Parent = ReplicatedStorage
-	local data = require(Game.data) :: any
 	-- A slice of the server's time each frame, no more: built in one go it held the server for
 	-- seconds just as a new server's first players claim a plot (their claim took 4 to 8 s to
 	-- answer, Studio check 2026-12-26).
@@ -675,36 +678,6 @@ task.spawn(function()
 		if os.clock() - slice > 0.008 then
 			task.wait()
 			slice = os.clock()
-		end
-	end
-	for _, def in data.BUILDINGS do
-		breathe()
-		local name = Builder.buildingName(def.id, 1)
-		local m = if name then Builder.build(name) else nil
-		if m then
-			m.Name = def.id
-			m.Parent = library.Buildings
-		end
-	end
-	for _, car in data.CARS do
-		breathe()
-		local m = Builder.build(car.id, Color3.fromHex(car.colors[1]))
-		if m then
-			m.Name = car.id
-			m.Parent = library.Cars
-		end
-		local stripes = Builder.build(`stripe:{car.id}`)
-		if stripes then
-			stripes.Name = car.id
-			stripes.Parent = library.Stripes
-		end
-	end
-	-- The landmarks merged level 10 houses become, for the Upgrade sheet's picture.
-	for _, name in { "landmark:vanguard", "landmark:globe" } do
-		local m = Builder.build(name)
-		if m then
-			m.Name = name
-			m.Parent = library.Buildings
 		end
 	end
 	-- The suburbs' homes in their upgraded designs (shared/MetroEdge.DESIGNS): only the server has
@@ -724,7 +697,6 @@ task.spawn(function()
 			end
 		end
 	end
-	library:SetAttribute("Ready", true)
 end)
 
 local townsFolder = Instance.new("Folder")
@@ -807,6 +779,46 @@ do
 		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
 	end)
 end
+-- Puts a player at the wheel at a spot (set once driving is defined, below).
+local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
+	return false
+end
+-- The Speed Trap on the desert's salt flats (server/DesertSpeed): the week's best speeds, their board
+-- and the Salt Flat Legend title.
+do
+	local okS, errS = pcall((require(script.DesertSpeed) :: any).start, remotes, {
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, function(): string
+		return (require(Game.data) :: any).weekKey(os.time() * 1000)
+	end)
+	if not okS then
+		warn(`Speed Trap: {errS}`)
+	end
+	-- Snowcrest Peaks' Eagle Leap (server/SnowLeap): the week's longest jumps, their boards and the
+	-- Ski Jump Legend title.
+	local okL, errL = pcall((require(script.SnowLeap) :: any).start, remotes, {
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, function(): string
+		return (require(Game.data) :: any).weekKey(os.time() * 1000)
+	end, function(player: Player, cf: CFrame): boolean
+		return placeInCar(player, cf)
+	end, function(player: Player): boolean
+		return GetIn.racing(player)
+	end)
+	if not okL then
+		warn(`Eagle Leap: {errL}`)
+	end
+end
 -- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
 -- arches, start box, checkpoints and best-times board.
 local trials = Trials.start(remotes, world, World.PITCH)
@@ -832,10 +844,7 @@ pcall(function()
 end)
 -- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
--- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
-local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
-	return false
-end
+-- travel buttons, the Grand Prix's GO).
 local grandPrix: any = nil
 -- Racing licence tests on the raceway (server/Licences, shared/Licences): set below.
 local licences: any = nil
@@ -3361,11 +3370,33 @@ do
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
 	require(script.Phantom).start(remotes, sideQuests)
+	-- What a race's prizes are paid with (server/IslandRaces, server/SkiRuns).
+	local function racePay(userId: number, coins: number): boolean
+		if not towns:isOpen(userId) then
+			return false
+		end
+		local ok = pcall(towns._with, towns, userId, function(s: any)
+			require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
+		end)
+		local p = Players:GetPlayerByUserId(userId)
+		if ok and p then
+			saveId(userId)
+			push(p, true)
+		end
+		return ok
+	end
+	local function raceTitle(userId: number, title: string): boolean
+		local ev = (QuestHooks :: any).events
+		return ev ~= nil and ev:giveTitle(userId, title)
+	end
 	-- Mango Key's three races (server/IslandRaces, shared/IslandRaces): medals and best times kept
 	-- with the side quests; Kegan's prizes (10,000 coins for each race's first Gold; Gold on all
 	-- three: the Dune Runner, 50,000 coins and the Island Racer title).
+	-- The Sundown Badlands' canyon rally (server/DesertRally, shared/DesertRally) runs on the same
+	-- code with the same hooks; Kegan's prizes (10,000 coins for each stage's first Gold; Gold on all
+	-- four: the Dust Devil, 50,000 coins and the Canyon Rally Champ title).
 	do
-		local okI, isl = pcall((require(script.IslandRaces) :: any).start, remotes, {
+		local raceOpts = {
 			sideQuests = sideQuests,
 			place = function(player: Player, cf: CFrame): boolean
 				return placeInCar(player, cf)
@@ -3375,24 +3406,8 @@ do
 				local ride = G.rentals and G.rentals.ride and G.rentals.ride("buggy")
 				return ride ~= nil and G.rentals.give(player, ride, cf, G.rentalOpts)
 			end,
-			pay = function(userId: number, coins: number): boolean
-				if not towns:isOpen(userId) then
-					return false
-				end
-				local ok = pcall(towns._with, towns, userId, function(s: any)
-					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
-				end)
-				local p = Players:GetPlayerByUserId(userId)
-				if ok and p then
-					saveId(userId)
-					push(p, true)
-				end
-				return ok
-			end,
-			giveTitle = function(userId: number, title: string): boolean
-				local ev = (QuestHooks :: any).events
-				return ev ~= nil and ev:giveTitle(userId, title)
-			end,
+			pay = racePay,
+			giveTitle = raceTitle,
 			giveCar = function(userId: number, id: string, name: string): boolean
 				local def = (require(Game.data) :: any).carDef(id)
 				if not towns:isOpen(userId) or not def then
@@ -3420,7 +3435,8 @@ do
 			busy = function(player: Player): boolean
 				return GetIn.racing(player)
 			end,
-		})
+		}
+		local okI, isl = pcall((require(script.IslandRaces) :: any).start, remotes, raceOpts)
 		if okI and isl then
 			local racing = GetIn.racing
 			GetIn.racing = function(player: Player): boolean
@@ -3429,12 +3445,56 @@ do
 		else
 			warn(`Island races: {isl}`)
 		end
+		local okD, rally = pcall((require(script.DesertRally) :: any).start, remotes, raceOpts)
+		if okD and rally then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or rally:racing(player.UserId)
+			end
+		else
+			warn(`Desert rally: {rally}`)
+		end
+		-- Snowcrest Peaks' ice races (server/IceRaces, shared/IceRaces): the same code and hooks; Kegan's
+		-- prizes (10,000 coins for each race's first Gold; Gold on all four: Spindrift, 50,000 coins and
+		-- the Ice Racer title).
+		local okI, ice = pcall((require(script.IceRaces) :: any).start, remotes, raceOpts)
+		if okI and ice then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or ice:racing(player.UserId)
+			end
+		else
+			warn(`Ice races: {ice}`)
+		end
 	end
-	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the
-	-- side quests; all 30 pay Kegan's prize (75,000 coins, 750 gems, the Beachcomber title and the
-	-- Coral Reef paint).
+	-- Snowcrest Peaks' skis and three timed runs (server/SkiRuns, shared/SkiRaces): medals and best
+	-- times kept the same way; Kegan's prizes (5,000 coins for each run's first Gold; Gold on all
+	-- three: 25,000 coins and the Powder Pro title).
 	do
-		local okS, errS = pcall((require(script.IslandShells) :: any).start, remotes, {
+		local okS, ski = pcall((require(script.SkiRuns) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = racePay,
+			giveTitle = raceTitle,
+			busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end,
+		})
+		if okS and ski then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or ski:racing(player.UserId)
+			end
+		else
+			warn(`Ski runs: {ski}`)
+		end
+	end
+	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells) and the Sundown Badlands' 25
+	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets) and Snowcrest Peaks' 25 snow globes
+	-- (server/SnowGlobes, shared/SnowGlobes): found ones kept with the side quests; all of a set pay
+	-- Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber and Coral Reef,
+	-- Prospector and Desert Copper, Globe Hunter and Glacier Pearl).
+	do
+		local findOpts = {
 			sideQuests = sideQuests,
 			pay = function(userId: number, coins: number, gems: number): boolean
 				if not towns:isOpen(userId) then
@@ -3476,9 +3536,28 @@ do
 				end
 				return ok
 			end,
-		})
-		if not okS then
-			warn(`Island shells: {errS}`)
+		}
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
+			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
+			if not okS then
+				warn(`{name}: {errS}`)
+			end
+		end
+	end
+	-- The Sundown Badlands' Fossil Dig: bones dug up (server/DesertQuests), kept with the side quests.
+	do
+		local okQ, errQ = pcall((require(script.DesertQuests) :: any).start, remotes, { sideQuests = sideQuests })
+		if not okQ then
+			warn(`Desert quests: {errQ}`)
+		end
+	end
+	-- Snowcrest Peaks' Plough the Pass: the depot's snowcat and the drifts it's cleared (server/
+	-- SnowQuests), kept with the side quests.
+	do
+		local G = GetIn :: any
+		local okQ, errQ = pcall((require(script.SnowQuests) :: any).start, remotes, { sideQuests = sideQuests, rentals = G.rentals, rentalOpts = G.rentalOpts })
+		if not okQ then
+			warn(`Snow quests: {errQ}`)
 		end
 	end
 	-- Mango Key's Temple of the Sun (server/IslandTemple, shared/IslandTemple): the four masks and
@@ -3487,6 +3566,44 @@ do
 		local okT, errT = pcall((require(script.IslandTemple) :: any).start, remotes, { sideQuests = sideQuests })
 		if not okT then
 			warn(`Island temple: {errT}`)
+		end
+	end
+	-- Sandglass City under the Dune Sea (server/Sandglass, shared/Sandglass): its shards, dial, gate
+	-- and rooms, kept with the side quests (its quest "sandglass" pays the prize).
+	do
+		local okS, errS = pcall((require(script.Sandglass) :: any).start, remotes, { sideQuests = sideQuests }, function(player: Player): number?
+			local character = player.Character
+			local car = character and character:FindFirstChild("Car")
+			local pi = car and car:GetAttribute("PI")
+			return if type(pi) == "number" then pi else nil
+		end)
+		if not okS then
+			warn(`Sandglass City: {errS}`)
+		end
+	end
+	-- Snowcrest Peaks' Comet Vault (server/Vale, shared/Vale): the five ski pins, the lodge's clock and
+	-- piano, the drive out, kept with the side quests (its quest "cometvault" pays the prize).
+	do
+		local G = GetIn :: any
+		local clock = require(Game.clock) :: any
+		local okV, vale = pcall((require(script.Vale) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			night = function(): boolean
+				return clock.isNight(DateTime.now().UnixTimestampMillis) == true
+			end,
+			rentals = G.rentals,
+			rentalOpts = G.rentalOpts,
+			walk = function(player: Player)
+				Drive.set(player, false)
+			end,
+		})
+		if okV and vale then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or vale:racing(player.UserId)
+			end
+		else
+			warn(`Comet Vault: {vale}`)
 		end
 	end
 	-- Grimsworth Manor's puzzles (server/Mansion, shared/MansionPuzzles), kept with the side quests
@@ -4953,7 +5070,9 @@ do
 				return paid
 			end,
 			boost = function(userId: number, kind: string): number
-				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				-- (Without the owner's 2x Coins hour: server/Storms multiplies the pay itself by this, and
+				-- visitorPrize then adds the hour, so here it would count twice.)
+				local ok, m = pcall(boosts.bought, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
 			end,
 			-- A job shift or a heist under way: no probes and no core punch.

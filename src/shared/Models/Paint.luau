@@ -11,48 +11,93 @@ local Paint = {}
 
 local LIFT = 0.3
 
--- Gloss paint's clear coat with metal flakes: the MaterialVariant "CarPaint" in MaterialService
--- (src/materials, pictures from tools/paintflake). Its low roughness gives the lacquer's shine and
--- its flakes sparkle in the sun and street lights, so the plain Reflectance drops to a trace (more,
--- on top of Lighting's sky reflections, would wash light colours white). Phones get the softer
--- "lite" flakes under the same name (client/PaintFlake). Off (PaintCoat.on false,
--- baked by the same tool) the paint stays the plain gloss.
-Paint.VARIANT = "CarPaint"
-local COAT_REFLECT = 0.03
+-- Gloss paint's clear coat with metal flakes: MaterialVariants in MaterialService (src/materials,
+-- pictures and PaintCoat from tools/paintflake), one for each depth of colour. Their pictures draw the
+-- lacquer darker than the flakes, so a part's colour is lifted by the same step (`gain`): the car
+-- looks its own colour and its flakes are the bright part. Off (PaintCoat.on false, baked by the same
+-- tool) the paint stays the plain gloss.
+local GLOSS_REFLECT = 0.08
+
+type Coat = { variant: string, upto: number, gain: number }
 
 -- Whether gloss paint wears the flake clear coat on this server or client.
 function Paint.coated(): boolean
 	return PaintCoat.on
 end
 
--- Gives a model already recoloured by hand (stock gloss cars that skip Paint.apply) the clear coat.
+-- The variant a colour wears and the colour its part takes with it.
+function Paint.coat(c: Color3): (string, Color3)
+	local top = math.max(c.R, c.G, c.B)
+	local sets: { Coat } = PaintCoat.sets
+	local set = sets[#sets]
+	for _, s in sets do
+		if top <= s.upto then
+			set = s
+			break
+		end
+	end
+	-- (All three channels by the same step, or a bright yellow would turn lemon.)
+	local g = if top > 0 then math.min(set.gain, 1 / top) else 1
+	return set.variant, Color3.new(c.R * g, c.G * g, c.B * g)
+end
+
+-- The colour a painted part looks (its Color is lifted under the clear coat).
+function Paint.look(part: BasePart): Color3
+	if part.MaterialVariant ~= "" then
+		for _, s: Coat in PaintCoat.sets do
+			if s.variant == part.MaterialVariant then
+				local c = part.Color
+				return Color3.new(c.R / s.gain, c.G / s.gain, c.B / s.gain)
+			end
+		end
+	end
+	return part.Color
+end
+
+-- Draws a part in gloss paint of this colour, under the clear coat where it's on.
+local function gloss(part: BasePart, c: Color3, reflect: number)
+	part.Material = Enum.Material.SmoothPlastic
+	part.Reflectance = reflect
+	if PaintCoat.on then
+		part.MaterialVariant, part.Color = Paint.coat(c)
+	else
+		part.MaterialVariant, part.Color = "", c
+	end
+end
+
+-- Gives a model just recoloured by hand (stock gloss cars that skip Paint.apply) the clear coat.
 function Paint.coatStock(model: Model)
 	if not PaintCoat.on then
 		return
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("Paint") and d.Material == Enum.Material.SmoothPlastic then
-			d.MaterialVariant = Paint.VARIANT
-			d.Reflectance = COAT_REFLECT
+			gloss(d, d.Color, GLOSS_REFLECT)
 		end
 	end
 end
 
--- Copies one painted part's whole finish onto another (panels, mods in the body colour).
-function Paint.copyFinish(to: BasePart, from: BasePart)
+-- Copies one painted part's whole finish onto another (panels in the body colour), or the same
+-- finish in a colour of its own.
+function Paint.copyFinish(to: BasePart, from: BasePart, colour: Color3?)
 	to.Material = from.Material
-	to.MaterialVariant = from.MaterialVariant
 	to.Reflectance = from.Reflectance
+	if colour and from.MaterialVariant ~= "" then
+		to.MaterialVariant, to.Color = Paint.coat(colour)
+	else
+		to.MaterialVariant = from.MaterialVariant
+		to.Color = colour or from.Color
+	end
 end
 
 export type Job = { color: string, finish: string?, stripe: (string | boolean)? }
 
 -- Each finish (data.ts FINISH_LOOK): the colour it leans toward and how far, and the Roblox
 -- material closest to its shine.
--- coat: wears the flake clear coat (Paint.VARIANT) where it's ready. Matte, the metals and the
+-- coat: wears the flake clear coat where it's on. Matte, the metals and the
 -- Lucky Roll finishes keep their own character.
 local FINISH: { [string]: { material: Enum.Material, toward: string?, lift: number, reflect: number, coat: boolean? } } = {
-	gloss = { material = Enum.Material.SmoothPlastic, lift = 0, reflect = 0.08, coat = true },
+	gloss = { material = Enum.Material.SmoothPlastic, lift = 0, reflect = GLOSS_REFLECT, coat = true },
 	matte = { material = Enum.Material.Plastic, lift = 0, reflect = 0 },
 	chrome = { material = Enum.Material.Foil, toward = "#ffffff", lift = 0.15, reflect = 0.35 },
 	gold = { material = Enum.Material.Foil, toward = "#ffc83d", lift = 0.62, reflect = 0.25 },
@@ -94,14 +139,16 @@ function Paint.apply(model: Model, job: Job, stripes: Model?)
 	local f = FINISH[job.finish or "gloss"] or FINISH.gloss
 	local c = Paint.color(job.color, job.finish)
 	local coated = f.coat == true and PaintCoat.on
-	local variant = if coated then Paint.VARIANT else ""
-	local reflect = if coated then COAT_REFLECT else f.reflect
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("Paint") then
-			d.Color = c
-			d.Material = f.material
-			d.MaterialVariant = variant
-			d.Reflectance = reflect
+			if coated then
+				gloss(d, c, f.reflect)
+			else
+				d.Color = c
+				d.Material = f.material
+				d.MaterialVariant = ""
+				d.Reflectance = f.reflect
+			end
 		end
 	end
 	local old = model:FindFirstChild("Stripes")
@@ -115,11 +162,15 @@ function Paint.apply(model: Model, job: Job, stripes: Model?)
 		local at = model:GetPivot()
 		for _, d in s:GetDescendants() do
 			if d:IsA("BasePart") then
-				d.Color = Color3.fromHex(stripe)
-				d.Material = Enum.Material.SmoothPlastic
-				-- Under the same clear coat as the paint (on a gloss job).
-				d.MaterialVariant = variant
-				d.Reflectance = if coated then COAT_REFLECT else 0
+				if coated then
+					-- Under the same clear coat as the paint.
+					gloss(d, Color3.fromHex(stripe), f.reflect)
+				else
+					d.Color = Color3.fromHex(stripe)
+					d.Material = Enum.Material.SmoothPlastic
+					d.MaterialVariant = ""
+					d.Reflectance = 0
+				end
 				-- A touch higher than the web lays them: Roblox's simpler body meshes can bulge
 				-- through a stripe lying a hair off the paint.
 				d.CFrame = at * CFrame.new(0, LIFT, 0) * d.CFrame

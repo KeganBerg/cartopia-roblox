@@ -60,32 +60,16 @@ require(script.SeasonLook).start()
 step("SeasonLook")
 require(script.Countryside).start()
 step("Countryside")
-require(script.Horizon).start()
-step("Horizon")
 require(script.SkyExtras).start()
 step("SkyExtras")
 require(script.TownLife).start()
 step("TownLife")
--- Other players' towns: their cars drive round their roads too (AwayLife).
-require(script.AwayLife).start()
-step("AwayLife")
 -- Far towns stand on the skyline: each building's far copy shows until the real one streams in.
 require(script.TownFar).start()
 step("TownFar")
-require(script.WorldLife).start()
-step("WorldLife")
--- People on the sidewalks of Meridian City and Downtown Highvale, and their traffic lights (CityLife).
-require(script.CityLife).start()
-step("CityLife")
 -- Words on signs the server builds (the Hub's) sit in the sign's middle (shared/SignText).
 require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("SignText")).watch()
 step("SignText")
--- The farmsteads out in the farmland past the mountains, drawn by distance (client/Farmland).
-require(script.Farmland).start()
-step("Farmland")
--- Benches, fences, snowmen, sleds and rocks on the open meadow round the player (client/MeadowProps).
-require(script.MeadowProps).start()
-step("MeadowProps")
 -- The meadow's fun spots: sled rides, sliding on the frozen ponds, campfires (client/FunSpots).
 require(script.FunSpots).start()
 step("FunSpots")
@@ -98,15 +82,6 @@ step("LandCatch")
 -- A "Loading" pill while the land round the player is still being built on a new server.
 require(script.LandHint).start()
 step("LandHint")
--- Meridian City's ground and highway past the world's corner (client/Metro).
-require(script.Metro).start()
-step("Metro")
--- The insides of its shops, furnished only as the player comes to their doors (client/Interiors).
-require(script.Interiors).start()
-step("Interiors")
--- The people inside the shops and on the towers' floors (client/InsidePeople).
-require(script.InsidePeople).start()
-step("InsidePeople")
 -- The lifts in the tall towers' lobbies: pick a floor, ride up to it, built only while you're there (client/Lifts).
 require(script.Lifts).start()
 step("Lifts")
@@ -116,30 +91,6 @@ require(script.HomeView).start()
 step("HomeView")
 require(script.HomeDesk).start()
 step("HomeDesk")
--- Buy rings outside the home towers' doors: step in to rent the flat above (client/HomeRings).
-require(script.HomeRings).start()
-step("HomeRings")
--- The lived-in flats over shops, built up close (client/HomeStreetView).
-require(script.HomeStreetView).start()
-step("HomeStreetView")
--- Its parked cars, trees, lamps and street furniture: the game's own models, built near (client/CityProps).
-require(script.CityProps).start()
-step("CityProps")
--- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
-require(script.Raceway).start()
-step("Raceway")
--- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
-require(script.HubCircuit).start()
-step("HubCircuit")
--- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
-require(script.HubTrees).start()
-step("HubTrees")
--- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
-require(script.DragwayLife).start()
-step("DragwayLife")
--- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
-require(script.HubCrowds).start()
-step("HubCrowds")
 -- Lap timer, lap results and the Grand Prix GO card (client/RacewayHud).
 require(script.RacewayHud).start()
 step("RacewayHud")
@@ -176,10 +127,6 @@ step("Sewer")
 -- Frostfall Cavern, the secret ice cave in the mountain pass: built only near it (client/IceCave).
 require(script.IceCave).start()
 step("IceCave")
--- The Rooftop Run up Meridian's tallest tower and the Sky Climb over it: built only near it
--- (client/SkyRun).
-require(script.SkyRun).start()
-step("SkyRun")
 -- The Old Meridian Road's secret tunnel: its "SECRET FOUND!" title (client/OldRoad).
 require(script.OldRoad).start()
 step("OldRoad")
@@ -230,12 +177,6 @@ end)
 -- shared/Phantom).
 require(script.Phantom).start()
 step("Phantom")
--- The story, "Meridian Nights": its cast, the GPS to each mission and the Kings on your tail
--- (client/Story); its street races (client/StoryRace).
-require(script.Story).start()
-step("Story")
-require(script.StoryRace).start()
-step("StoryRace")
 -- After Dark, the night street meet: tonight's spot dressed for the Night Owls' meet while the
 -- game's clock says night (client/AfterDark, shared/AfterDark; its card: Popups/AfterDark).
 require(script.AfterDark).start()
@@ -255,10 +196,6 @@ step("AfterDarkFlyers")
 -- And Car of the Night: the turntable, a car on show, the crowd cheering (client/CarOfTheNight).
 require(script.CarOfTheNight).start()
 step("CarOfTheNight")
--- Bunker 9: the radio masts, Gull Island's boathouse and the bunker under it (client/Bunker,
--- shared/Bunker; its code dials and wiring board are client/Popups/Bunker's cards).
-require(script.Bunker).start()
-step("Bunker")
 -- Storm chasing: the tornado every 15 minutes in the farmland ring, its cloud, lightning and rain,
 -- and the Storm Center with Dr. Rae (client/Storms, shared/Storms); the farms it tears apart and
 -- puts back 15 minutes after (client/StormWreck); probes, photos and the wind (client/StormChase).
@@ -284,6 +221,10 @@ step("DesertLife")
 -- snowfall while you're there (client/Snowcrest).
 require(script.Snowcrest).start()
 step("Snowcrest")
+-- Its three timed ski runs (client/SkiRuns; the skiing itself, client/Skiing, starts with
+-- client/GetIn, whose buttons it shares).
+require(script.SkiRuns).start()
+step("SkiRuns")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")
@@ -292,6 +233,14 @@ require(script.IslandRentals).start()
 step("IslandRentals")
 require(script.IslandRaces).start()
 step("IslandRaces")
+require(script.DesertRally).start()
+step("DesertRally")
+require(script.IceRaces).start()
+step("IceRaces")
+require(script.DesertSpeed).start()
+step("DesertSpeed")
+require(script.DesertHQ).start()
+step("DesertHQ")
 -- The jungle treehouse's zipline down to the beach on Mango Key (client/Zipline).
 require(script.Zipline).start()
 step("Zipline")
@@ -321,6 +270,8 @@ require(script.StuntPark).start()
 step("StuntPark")
 require(script.DriftFx).start()
 step("DriftFx")
+require(script.DustFx).start()
+step("DustFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")
@@ -336,16 +287,8 @@ step("MotorRow")
 -- The sounds of using the hub's benches, fountain, bins, big tree and stalls (client/HubProps).
 require(script.HubProps).start()
 step("HubProps")
-require(script.SpeedwayLife).start()
-step("SpeedwayLife")
 require(script.ClubLife).start()
 step("ClubLife")
-require(script.CampusLife).start()
-step("CampusLife")
-require(script.FairCrowd).start()
-step("FairCrowd")
-require(script.LakeLife).start()
-step("LakeLife")
 require(script.StoreDoorLife).start()
 step("StoreDoorLife")
 require(script.CentreLife).start()
@@ -371,9 +314,6 @@ step("Trials")
 -- The hub's hourly events: the next-event pill, the snowball fight's throwing (server/HubEvents).
 require(script.HubEvents).start()
 step("HubEvents")
--- New Year's Eve fireworks over the Hub: the show, the countdown, the tower's board (client/Fireworks).
-require(script.Fireworks).start()
-step("Fireworks")
 -- The Hub's crowd and Car Soccer's ball and goals (client/HubSounds).
 require(script.HubSounds).start()
 step("HubSounds")
@@ -396,9 +336,6 @@ step("EventDrift")
 -- The town's weather and Rave Mode, over what DayNight and the HUD draw.
 require(script.TownWeather).start()
 step("TownWeather")
--- Lamp light gliding over cars, your headlights, and lamp and neon streaks on wet roads at night.
-require(script.Reflections).start()
-step("Reflections")
 require(script.Rave).start()
 step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.
@@ -412,6 +349,81 @@ step("RescueBadge")
 require(script.Sounds).start()
 step("Sounds")
 
+-- The rest start once the player's town is drawn, the loading screen still up (ReplicatedFirst/
+-- Loading sets workspace's TownDrawn, and waits for WorldStarted). They work out and build a lot:
+-- the land, traffic, crowds and cities round the towns. While they built as the town came in, the
+-- frames stayed long enough for Roblox's automatic graphics to drop to their lowest level, which
+-- doesn't draw as far as the town, for eight seconds: 19-22 s to a drawn town, against under 10
+-- with them held (Studio 2026-12-26). One a frame, what's seen from a town first. Each module's
+-- own notes say what it is. A new module that builds things outside the towns belongs here.
+local LATE = {
+	"CampusLife", -- the kids and runners at the town's schools
+	"FairCrowd", -- the town's funfair's visitors
+	"SpeedwayLife", -- the town's Speedway's racers and fans
+	"LakeLife", -- the fisherman and what lives on the countryside lake
+	"Horizon", -- the far land, the skylines and what flies over them
+	"WorldLife", -- the traffic and verges on the roads between plots
+	"MeadowProps", -- benches, fences, snowmen, sleds and rocks on the open meadow
+	"AwayLife", -- other players' towns' cars, driving round their roads
+	"Reflections", -- lamp light over cars, headlights, streaks on wet roads at night
+	"HubTrees", -- the Hub square's and Motor Row's trees
+	"HubCrowds", -- the fans at the stunt park and Car Soccer, and the trees behind them
+	"Fireworks", -- New Year's Eve over the Hub
+	"Metro", -- Meridian City's ground and highway
+	"Raceway", -- the Cartopia Raceway in its arena downtown, drawn by distance
+	"Interiors", -- the insides of the city's shops
+	"InsidePeople", -- the people in them and on the towers' floors
+	"CityLife", -- the people on the cities' sidewalks, their traffic lights
+	"Farmland", -- the farmsteads past the mountains, drawn by distance
+	"SnowLife", -- Snowcrest Peaks' people, chimney smoke, pool steam and soft wind
+	"SnowLifts", -- its chairlift, gondola and telescopes
+	"SnowSkiers", -- its skiers and snowboarders, up the lifts and down the runs
+	"SnowLake", -- the ice races' prize car on its plinth
+	"SnowLeap", -- Eagle Leap: flying off its lip, its boards and car lift
+	"HubCircuit", -- the Hub Circuit's trees and crowd
+	"DragwayLife", -- the Dragway's woods, crowd, fans' cars and teams' trucks
+	"CityProps", -- the cities' parked cars, trees, lamps and street furniture
+	"HomeRings", -- the buy rings outside the home towers' doors
+	"HomeStreetView", -- the lived-in flats over shops
+	"SkyRun", -- the Rooftop Run and the Sky Climb over it
+	"Bunker", -- Bunker 9: the radio masts and Gull Island
+	"Story", -- "Meridian Nights": its cast, the GPS to each mission, the Kings on your tail
+	"StoryRace", -- and its street races
+	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
+	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
+	"SnowGlobes", -- Snowcrest Peaks' 25 snow globes and their counter
+	"Vale", -- the Comet Vault under Hollowmere Lodge: its pins, puzzles, caves and the drive out
+	"SnowQuests", -- the resort's quests: the lost skier's flare, the cocoa tray, the snowplough
+	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
+	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
+}
+local TOWN_WAIT = 25 -- seconds to wait for the town at most
+task.spawn(function()
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	-- (nil: no loading screen to wait for, as in the preview tools.)
+	local from = os.clock()
+	while workspace:GetAttribute("TownDrawn") == false and os.clock() - from < TOWN_WAIT do
+		task.wait()
+	end
+	local late = {}
+	for _, name in LATE do
+		task.wait()
+		local t = os.clock()
+		-- (One that fails doesn't keep the others from starting.)
+		local ok, err = pcall(function()
+			(require(script:WaitForChild(name)) :: any).start()
+		end)
+		if not ok then
+			warn(`[Cartopia] {name} didn't start: {err}`)
+		end
+		table.insert(late, string.format("%s %d", name, (os.clock() - t) * 1000))
+	end
+	workspace:SetAttribute("WorldStarted", true)
+	print("[Cartopia] Client late start: " .. table.concat(late, ", "))
+end)
+
 -- Every module is in and started: the total and the slowest few (over 0.05 s each).
 do
 	table.sort(stepTimes, function(a, b)
@@ -424,7 +436,13 @@ do
 			table.insert(slow, string.format("%s %.1fs", t.name, t.s))
 		end
 	end
-	local info = string.format("start %.1fs%s", os.clock() - startedAt, if #slow > 0 then ": " .. table.concat(slow, ", ") else "")
+	local took = os.clock() - startedAt
+	local info = string.format("start %.1fs%s", took, if #slow > 0 then ": " .. table.concat(slow, ", ") else "")
 	game:GetService("Players").LocalPlayer:SetAttribute("StartInfo", info)
-	print("[Cartopia] Client " .. info)
+	-- (The log has the slowest 25, in milliseconds.)
+	local all = {}
+	for i = 1, math.min(25, #stepTimes) do
+		table.insert(all, string.format("%s %d", stepTimes[i].name, stepTimes[i].s * 1000))
+	end
+	print(string.format("[Cartopia] Client start %d ms: %s", took * 1000, table.concat(all, ", ")))
 end

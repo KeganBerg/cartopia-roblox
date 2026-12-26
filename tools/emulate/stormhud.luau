@@ -3,7 +3,8 @@
 -- forming), the radar card (radar, radarwind right by the funnel), the PROBE and PHOTO buttons
 -- (buttons), Dr. Rae's Storm Kit (kit, kit2 with the 4th probe owned), her goals (goals), a
 -- milestone's card (ms, MS=chaser|witness|eye|legend), and the prize cards (hit,
--- direct, photo, core). EF=0..5 picks the rating.
+-- direct, photo, core); the end of a chase (swept, swept0 with nothing earned, over) and the
+-- radar card in the core ring (radarcore) or swept away (radarout). EF=0..5 picks the rating.
 --   SHOW=<case> lune run tools/emulate/stormhud.luau build/place.rbxl
 --   node tools/emulate/render.mjs <web> build/empty.json out.png build/stormhud-gui.json
 --   (SIZE=844x390 for a phone on its side)
@@ -110,6 +111,11 @@ if show == "card" or show == "card0" then
 elseif show == "radar" or show == "radarwind" then
 	local off = if show == "radarwind" then st.width / 2 + 30 else 420
 	emu.require(client.StormChase)._radar(root, st, roblox.Vector3.new(st.x + off, 0, st.z + off * 0.4), if show == "radarwind" then 0.75 else 0)
+elseif show == "radarcore" or show == "radarout" then
+	emu.require(client.StormChase)._radar(root, st, roblox.Vector3.new(st.x + st.width / 2 + 15, 0, st.z), 0.9, if show == "radarcore" then 2.2 else nil, show == "radarout")
+elseif show == "swept" or show == "over" or show == "swept0" then
+	local got = if show == "swept0" then { coins = 0, xp = 0, gems = 0 } else { coins = 4350, xp = 120, gems = 5 }
+	emu.require(client.Popups.Storms).endCard(ctx, if show == "over" then "over" else "swept", s, got, function() end)
 elseif show == "buttons" then
 	local a, b = emu.require(client.StormChase)._buttons(root)
 	a.frame.Visible, b.frame.Visible = true, true
@@ -133,7 +139,7 @@ if show ~= "card" and show ~= "card0" then
 	Emu.resumeWaits()
 end
 for _, d in gui:GetDescendants() do
-	if d:IsA("UIScale") and d.Parent ~= root and d.Parent.Name ~= "JackpotFit" and d.Parent.Name ~= "StormKit" and d.Parent.Name ~= "StormGoals" then
+	if d:IsA("UIScale") and d.Parent ~= root and d.Parent.Name ~= "JackpotFit" and d.Parent.Name ~= "StormKit" and d.Parent.Name ~= "StormGoals" and d.Parent.Name ~= "StormEnd" then
 		d.Scale = 1
 	end
 end

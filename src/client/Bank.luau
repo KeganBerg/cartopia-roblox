@@ -663,9 +663,10 @@ local function carsTab(list: Instance, shop: any, buy: (any) -> (), alive: () ->
 			end)
 		end
 		-- Big arrows on both sides to page through the packs (Kegan, 2026-12-14: the dots alone
-		-- were too small to tap). Swiping the showcase works too (below).
+		-- were too small to tap). Swiping the showcase works too (below). They sit midway between
+		-- the PI and gems pills above and the price button below, touching neither.
 		for _, side in { -1, 1 } do
-			local _, face = Ui.button({ Name = if side < 0 then "Prev" else "Next", AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0.5), Position = if side < 0 then UDim2.new(0, 14, 0.5, 10) else UDim2.new(1, -14, 0.5, 10), Size = UDim2.fromOffset(52, 52), ZIndex = 6, Parent = hero }, "white", function()
+			local _, face = Ui.button({ Name = if side < 0 then "Prev" else "Next", AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0.5), Position = if side < 0 then UDim2.new(0, 14, 0.5, 18) else UDim2.new(1, -14, 0.5, 18), Size = UDim2.fromOffset(52, 52), ZIndex = 6, Parent = hero }, "white", function()
 				step(side)
 			end, { radius = 26, stroke = 3, drop = 3, dark = 0.3 })
 			local icon = Icons.draw("back", face, 26, LINE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))

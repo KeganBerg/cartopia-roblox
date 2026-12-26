@@ -2916,6 +2916,38 @@ ____exports.CARS = {
         colors = {"#ff7a1a", "#1fb5a8", "#ffd23f"}
     },
     {
+        id = "dunewraith",
+        name = "Dune Wraith",
+        body = "dunewraith",
+        price = 800000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 154,
+        grip = 126,
+        weight = 15,
+        skill = "nitro",
+        likes = {"motel", "diner", "glasstower"},
+        colors = {"#d9b77a", "#2b2420", "#ff9a3c"}
+    },
+    {
+        id = "dustdevil",
+        name = "Dust Devil",
+        body = "dustdevil",
+        price = 520000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 121,
+        grip = 115,
+        weight = 28,
+        skill = "launch",
+        likes = {"tires", "lube", "diner"},
+        colors = {"#f2f2ee", "#1e5fbf", "#e8402a"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",
@@ -3442,6 +3474,38 @@ ____exports.CARS = {
         skill = "torque",
         likes = {"diner", "motel", "market"},
         colors = {"#b71c1c", "#3a3f47", "#d4a017"}
+    },
+    {
+        id = "spindrift",
+        name = "Spindrift",
+        body = "spindrift",
+        price = 500000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 122,
+        grip = 114,
+        weight = 34,
+        skill = "launch",
+        likes = {"tires", "diner", "market"},
+        colors = {"#5fb8e6", "#f4f7fa", "#1c3d5a"}
+    },
+    {
+        id = "silvercomet",
+        name = "Silver Comet",
+        body = "silvercomet",
+        price = 850000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 157,
+        grip = 129,
+        weight = 20,
+        skill = "smooth",
+        likes = {"library", "cinema", "glasstower"},
+        colors = {"#c9ced6", "#1b2a3a", "#bfe9ff"}
     },
     {
         id = "phantasm",
@@ -7017,6 +7081,24 @@ ____exports.SKINS = {
         blurb = "Mango Key prize: find all 30 seashells",
         unlock = {event = "shells"},
         swatch = "radial-gradient(circle at 30% 35%, #ff708c 0 9%, transparent 11%) 0 0 / 18px 18px, radial-gradient(circle at 70% 70%, #ff9646 0 8%, transparent 10%) 0 0 / 18px 18px, linear-gradient(180deg, #16aab2, #084a7a)"
+    },
+    {
+        id = "desertcopper",
+        n = 44,
+        name = "Desert Copper",
+        tier = "epic",
+        blurb = "Sundown Badlands prize: find all 25 gold nuggets",
+        unlock = {event = "nuggets"},
+        swatch = "linear-gradient(172deg, transparent 0 46%, #f6b834 47% 52%, transparent 53%) 0 0 / 40px 22px, radial-gradient(circle at 72% 30%, #36a08e 0 10%, transparent 16%) 0 0 / 34px 34px, repeating-linear-gradient(176deg, #7a321c 0 7px, #e28652 7px 14px, #b8582e 14px 21px)"
+    },
+    {
+        id = "glacierpearl",
+        n = 45,
+        name = "Glacier Pearl",
+        tier = "epic",
+        blurb = "Snowcrest Peaks prize: find all 25 snow globes",
+        unlock = {event = "globes"},
+        swatch = "radial-gradient(circle at 28% 30%, #ffffff 0 14%, transparent 34%) 0 0 / 40px 40px, radial-gradient(circle at 76% 68%, #c9f4e6 0 10%, transparent 34%) 0 0 / 46px 46px, linear-gradient(135deg, #f4fafe, #a9d3ec 45%, #dcd3f8 70%, #7fb8dc)"
     }
 }
 ____exports.skinDef = function(id) return if __truthy(id) then __TS__ArrayFind(

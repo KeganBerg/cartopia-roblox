@@ -127,7 +127,14 @@ type Course = {
 
 local C: Course = { pieces = {}, stands = {}, models = {}, ladders = {}, checks = {} }
 
+-- While prepare() lays the course a slice at a time: its thread, and when the slice ends.
+local laying: thread? = nil
+local sliceEnd = math.huge
+
 local function put(p: Piece): Piece
+	if os.clock() > sliceEnd and coroutine.running() == laying then
+		coroutine.yield()
+	end
 	p.ry = p.ry or 0
 	p.m = p.m or "SmoothPlastic"
 	table.insert(C.pieces, p)
@@ -2613,15 +2620,38 @@ local function buildSky()
 end
 
 local built = false
-local function build()
-	if built then
-		return
+local function lay(till: number)
+	if not laying then
+		laying = coroutine.create(function()
+			buildRooftop()
+			SkyRun.SKY_FROM = #C.stands
+			buildSky()
+			climbOut()
+			built = true
+		end)
 	end
-	built = true
-	buildRooftop()
-	SkyRun.SKY_FROM = #C.stands
-	buildSky()
-	climbOut()
+	sliceEnd = till
+	local ok, err = coroutine.resume(laying :: thread)
+	sliceEnd = math.huge
+	if not ok then
+		error(err)
+	end
+end
+-- (All of it, or what prepare() has left. The course's own code asks for it too, as it's laid.)
+local function build()
+	if not built and not (laying and coroutine.running() == laying) then
+		lay(math.huge)
+	end
+end
+
+-- Lays the course for `budget` seconds or so, and says whether all of it's laid: called once a
+-- frame as a client starts (client/SkyRun), so ~0.4 s of work never stalls one. Anything that
+-- needs the course sooner just asks for it, and the rest is laid there and then.
+function SkyRun.prepare(budget: number): boolean
+	if not built then
+		lay(os.clock() + budget)
+	end
+	return built
 end
 
 function SkyRun.pieces(): { Piece }

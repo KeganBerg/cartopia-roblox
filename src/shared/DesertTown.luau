@@ -588,6 +588,89 @@ local FALSE_TOP = 27 -- the false front's top
 
 -- One false-fronted timber shop, in its own frame (a across, b in from its glass, y up from the
 -- boardwalk). The room inside (W - 2 wide) is shared/Interiors'.
+-- A weathered shop's sides and back (W wide, D deep, walls H tall, outer faces at +-(W/2 + 0.8) and
+-- D + 0.8), so they're as finished as its front: battens over the boards, a stone sill, shuttered
+-- windows, the back door with its step, lamp and awning, a drainpipe, a meter, and out back a bin,
+-- crates and a propane tank.
+local function shopBack(out: { Piece }, W: number, D: number, H: number, trim: string, seed: number)
+	local X, Z = W / 2 + 0.8, D + 0.8
+	local STONE = "#8f8377"
+	local GLASS = "#4f6d7a"
+	-- One wall's window: (a, b) its middle on the wall's face, along the wall or not.
+	local function window(a: number, b: number, side: number, y: number)
+		-- side: -1/1 for the side walls (facing +-x), 0 for the back (facing +z)
+		local function pc(n: string, along: number, py: number, off: number, w: number, h: number, t: number, c: string, m: string, lod: string)
+			if side == 0 then
+				box(out, n, "Block", a + along, py, b + off, w, h, t, c, m, { lod = lod })
+			else
+				box(out, n, "Block", a + side * off, py, b + along, t, h, w, c, m, { lod = lod })
+			end
+		end
+		pc("SideGlass", 0, y, 0.04, 3.2, 4, 0.12, GLASS, "Glass", "near")
+		pc("SideMullion", 0, y, 0.12, 0.2, 4, 0.12, trim, "Wood", "fine")
+		pc("SideMullion", 0, y, 0.125, 3.2, 0.2, 0.1, trim, "Wood", "fine")
+		pc("SideHead", 0, y + 2.25, 0.18, 4.2, 0.5, 0.4, trim, "Wood", "near")
+		pc("SideSill", 0, y - 2.2, 0.25, 4.2, 0.4, 0.55, trim, "Wood", "near")
+		for _, e in { -1, 1 } do
+			pc("Shutter", e * 2.55, y, 0.12, 1.5, 4.3, 0.24, "#4f6b5a", "WoodPlanks", "near")
+			for q = -1, 1 do
+				pc("ShutterSlat", e * 2.55, y + q * 1.3, 0.28, 1.2, 0.18, 0.1, "#3e5648", "Wood", "fine")
+			end
+		end
+	end
+	for _, e in { -1, 1 } do
+		box(out, "WallSill", "Block", e * (X + 0.1), 0.6, D / 2 + 0.2, 0.4, 1.2, D + 1.2, STONE, "Slate", { lod = "near" })
+		for k = 1, 4 do
+			local b = -0.4 + (D + 1.2) * k / 5
+			-- (Clear of the windows, at 1/3 and 2/3 of the way along.)
+			box(out, "Batten", "Block", e * (X + 0.08), (H + 1.2) / 2, b, 0.2, H - 1.2, 0.35, trim, "Wood", { lod = if k % 2 == 0 then "near" else "fine" })
+		end
+		window(e * X, (D + 1.2) * 0.5 - 0.4, e, 6.4)
+		box(out, "SideFrieze", "Block", e * (X + 0.12), H - 0.4, D / 2 + 0.2, 0.3, 0.7, D + 1.2, trim, "Wood", { lod = "near" })
+	end
+	box(out, "WallSill", "Block", 0, 0.6, Z + 0.1, W + 1.6, 1.2, 0.4, STONE, "Slate", { lod = "near" })
+	box(out, "BackFrieze", "Block", 0, H - 0.4, Z + 0.12, W + 1.6, 0.7, 0.3, trim, "Wood", { lod = "near" })
+	local da = -W * 0.18 -- the back door's middle
+	for k = 1, 7 do
+		local a = -W / 2 - 0.8 + (W + 1.6) * k / 8
+		if math.abs(a - da) > 2.6 and math.abs(a - W * 0.25) > 3.6 then
+			box(out, "Batten", "Block", a, (H + 1.2) / 2, Z + 0.08, 0.35, H - 1.2, 0.2, trim, "Wood", { lod = if k % 2 == 0 then "near" else "fine" })
+		end
+	end
+	window(W * 0.25, Z, 0, 6.4)
+	box(out, "BackDoor", "Block", da, 4.6, Z + 0.22, 3.4, 7.2, 0.2, "#4f6b5a", "WoodPlanks", { lod = "near" })
+	box(out, "BackDoorPane", "Block", da, 6.6, Z + 0.34, 1.8, 1.8, 0.08, GLASS, "Glass", { lod = "fine" })
+	box(out, "BackDoorKnob", "Ball", da + 1.3, 4.4, Z + 0.42, 0.32, 0.32, 0.32, "#c9a227", "Metal", { lod = "fine" })
+	for _, e in { -1, 1 } do
+		box(out, "BackDoorJamb", "Block", da + e * 1.95, 4.7, Z + 0.2, 0.5, 7.6, 0.4, trim, "Wood", { lod = "near" })
+		span(out, "BackAwningBrace", "Block", { da + e * 2.3, 8.2, Z + 0.2 }, { da + e * 2.3, 9.5, Z + 2.6 }, 0.25, 0.25, trim, "Wood", { lod = "fine" })
+	end
+	box(out, "BackDoorHead", "Block", da, 8.75, Z + 0.2, 4.6, 0.5, 0.45, trim, "Wood", { lod = "near" })
+	box(out, "BackAwning", "Block", da, 9.9, Z + 1.5, 5.8, 0.25, 3.2, "#7c5a3a", "CorrugatedPlate", { lod = "near", rx = 0.16 })
+	box(out, "BackStep", "Block", da, 0.35, Z + 1.7, 4.6, 0.9, 2.8, "#b9b0a2", "Concrete", { lod = "near", solid = true })
+	-- A caged lamp by the door, the meter with its conduit, a drainpipe down each back corner.
+	box(out, "BackLampPlate", "Block", da + 3, 7.4, Z + 0.1, 0.7, 0.9, 0.2, "#3a3d40", "Metal", { lod = "fine" })
+	box(out, "BackLamp", "Ball", da + 3, 7.3, Z + 0.5, 0.7, 0.7, 0.7, "#ffd9a0", "Neon", { lod = "near", lamp = "#ffd9a0" })
+	local ma = -W / 2 + 1.6
+	box(out, "Meter", "Block", ma, 5, Z + 0.3, 1.3, 1.9, 0.6, "#8d959b", "Metal", { lod = "near" })
+	box(out, "MeterDial", "Cylinder", ma, 5.3, Z + 0.65, 0.12, 0.9, 0.9, "#eef2f3", "Glass", { lod = "fine", ry = HALF_PI })
+	post(out, "Conduit", ma, 5.9, Z + 0.3, H - 7, 0.22, "#8d959b", "Metal", { lod = "fine" })
+	for _, e in { -1, 1 } do
+		post(out, "Drainpipe", e * (W / 2 + 0.2), 0.2, Z + 0.45, H - 0.6, 0.42, "#6f7478", "Metal", { lod = "near" })
+	end
+	-- Out back: a propane tank on its cradle, a bin, crates.
+	local ta = W * 0.25
+	box(out, "PropaneTank", "Cylinder", ta, 1.95, Z + 3.4, 5.6, 2.3, 2.3, "#e6e9ea", "Metal", { lod = "near", solid = true })
+	for _, e in { -1, 1 } do
+		box(out, "PropaneEnd", "Ball", ta + e * 2.8, 1.95, Z + 3.4, 1.4, 2.28, 2.28, "#d9dddf", "Metal", { lod = "near" })
+		box(out, "PropaneCradle", "Block", ta + e * 1.8, 0.35, Z + 3.4, 0.5, 1.6, 2, "#8a8f93", "Concrete", { lod = "near" })
+	end
+	post(out, "PropaneCap", ta, 3.05, Z + 3.4, 0.5, 0.8, "#c8372d", "Metal", { lod = "fine" })
+	post(out, "BackBin", -W / 2 + 4.2, -0.4, Z + 2, 3.6, 2.3, "#6f7a72", "CorrugatedPlate", { lod = "near", solid = true })
+	post(out, "BackBinLid", -W / 2 + 4.2, 3.2, Z + 2, 0.3, 2.6, "#7f8b83", "Metal", { lod = "near" })
+	Kit.crates(out, W / 2 - 2.6, 0, Z + 2, 2, seed + 7)
+end
+
 local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	local W, D = shop.w, DEPTH
 	local wall, trim, roof = shop.wall, shop.trim, shop.roof
@@ -613,6 +696,7 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("Gable", "Block", 0, H1 + 4 + (k + 0.5) * rise / 4, D + 0.4, gw, rise / 4, 0.8, wall, "WoodPlanks", { lod = if k < 2 then "both" else "near" })
 	end
 	put("RidgeCap", "Block", 0, H1 + 4 + rise + 0.45, D / 2 + 0.5, 0.9, 0.4, D + 2.4, "#4a4a4a", "Metal", { lod = "near" })
+	shopBack(out, W, D, H1 + 4, trim, seed)
 	-- The front: pilasters, a riser under each window, the glass with mullions, the doorway.
 	for _, sx in { -1, 1 } do
 		put("Pilaster", "Block", sx * (W / 2 - 0.7), H1 / 2, -0.3, 1.4, H1, 1, trim, "Wood", { lod = "both", solid = true })
@@ -820,6 +904,70 @@ local function roomRow(out: { Piece }, len: number, first: number, office: boole
 	box(out, "MotelBack", "Block", 0, H / 2, D, len, H, 1, wall, "Plaster", { lod = "both", solid = true })
 	for _, e in { -1, 1 } do
 		box(out, "MotelEnd", "Block", e * (len / 2 - 0.5), H / 2, D / 2, 1, H, D, wall, "Plaster", { lod = "both", solid = true })
+	end
+	-- The ends and the back: a brick foot, a teal band under the eaves, the rooms' little frosted
+	-- bathroom windows with a vent and a pipe by each, drainpipes; a painted wall sign on each end.
+	local ZB = D + 0.5
+	box(out, "MotelFoot", "Block", 0, 0.35, ZB + 0.1, len + 0.6, 2.1, 0.4, "#a8643c", "Brick", { lod = "near" })
+	box(out, "MotelBand", "Block", 0, H - 1, ZB + 0.08, len + 0.4, 0.6, 0.2, trim, "SmoothPlastic", { lod = "near" })
+	for _, e in { -1, 1 } do
+		local X = e * len / 2
+		box(out, "MotelFoot", "Block", X + e * 0.1, 0.7, D / 2 + 0.1, 0.4, 1.4, D + 0.4, "#a8643c", "Brick", { lod = "near" })
+		box(out, "MotelBand", "Block", X + e * 0.08, H - 1, D / 2 + 0.1, 0.2, 0.6, D + 0.4, trim, "SmoothPlastic", { lod = "near" })
+		box(out, "MotelWallSign", "Block", X + e * 0.12, 6.6, D / 2, 14, 4.6, 0.24, trim, "WoodPlanks", { lod = "near", ry = -e * HALF_PI, text = "STARLITE", tc = "#fff3c4", font = "LuckiestGuy" })
+		for _, z in { 2.6, D - 2.6 } do
+			box(out, "MotelEndLamp", "Block", X + e * 0.2, 7.6, z, 0.4, 1.4, 0.7, "#fff0c8", "Neon", { lod = "near", lamp = "#ffe2a8" })
+			box(out, "MotelEndLampCap", "Block", X + e * 0.25, 8.45, z, 0.6, 0.3, 1, "#2b3a3c", "Metal", { lod = "fine" })
+		end
+		post(out, "MotelDrain", X - e * 0.8, 0.2, ZB + 0.4, H - 0.6, 0.4, "#d9cdb8", "Metal", { lod = "near" })
+	end
+	do
+		local rooms = math.floor(len / 15)
+		for k = 0, rooms - 1 do
+			local a = -len / 2 + (k + 0.5) * len / rooms
+			box(out, "BathGlass", "Block", a, 7.4, ZB + 0.04, 2.6, 1.8, 0.12, "#cfe3e6", "Glass", { lod = "near" })
+			box(out, "BathSill", "Block", a, 6.3, ZB + 0.2, 3.4, 0.35, 0.5, trim, "SmoothPlastic", { lod = "near" })
+			box(out, "BathHead", "Block", a, 8.45, ZB + 0.12, 3.4, 0.3, 0.3, trim, "SmoothPlastic", { lod = "fine" })
+			box(out, "BathBar", "Block", a, 7.4, ZB + 0.12, 0.18, 1.8, 0.12, trim, "SmoothPlastic", { lod = "fine" })
+			box(out, "BathVent", "Block", a + 3.4, 8, ZB + 0.12, 1.1, 1.1, 0.26, "#b8bdbf", "DiamondPlate", { lod = "fine" })
+			if k % 3 ~= 0 then
+				post(out, "BathPipe", a - 3.6, 1.4, ZB + 0.25, H - 2.8, 0.3, "#d9cdb8", "Metal", { lod = "fine" })
+			end
+			if k % 3 == 0 then
+				-- A back door with its step, lamp and number, for the laundry cart.
+				box(out, "BackDoor", "Block", a - 4.6, 4.4, ZB + 0.15, 3.4, 6.4, 0.4, door, "WoodPlanks", { lod = "near" })
+				box(out, "BackDoorHead", "Block", a - 4.6, 7.75, ZB + 0.16, 4, 0.35, 0.34, "#fff3c4", "SmoothPlastic", { lod = "near" })
+				box(out, "BackDoorStep", "Block", a - 4.6, 0.15, ZB + 1, 4.2, 1.9, 2, "#b9b0a2", "Concrete", { lod = "near", solid = true })
+				box(out, "BackDoorKnob", "Ball", a - 3.4, 4.2, ZB + 0.3, 0.32, 0.32, 0.32, "#e0c060", "Metal", { lod = "fine" })
+				box(out, "BackLamp", "Block", a - 4.6, 9, ZB + 0.35, 0.8, 0.9, 0.6, "#fff0c8", "Neon", { lod = "near", lamp = "#ffe2a8" })
+				box(out, "BackLampCap", "Block", a - 4.6, 9.6, ZB + 0.45, 1.2, 0.3, 0.9, "#2b3a3c", "Metal", { lod = "fine" })
+			end
+			if k % 2 == 1 then
+				-- The room's cooler on its pad, its pipe into the wall.
+				box(out, "CoolerPad", "Block", a + 2.6, -0.2, ZB + 2, 3.6, 1, 2.8, "#b9b0a2", "Concrete", { lod = "near" })
+				box(out, "Cooler", "Block", a + 2.6, 1.7, ZB + 2, 2.8, 2.8, 2.2, "#d5d9da", "Metal", { lod = "near", solid = true })
+				box(out, "CoolerGrille", "Block", a + 2.6, 1.8, ZB + 3.12, 2.3, 2, 0.08, "#83898c", "DiamondPlate", { lod = "fine" })
+				box(out, "CoolerPipe", "Block", a + 2.6, 2.2, ZB + 0.6, 0.25, 0.25, 0.8, "#8a5a3a", "Metal", { lod = "fine" })
+			end
+		end
+	end
+	-- The back's painted stripe, so the long wall reads from the desert side too, and the washing
+	-- out on its line behind the middle rooms.
+	box(out, "MotelStripe", "Block", 0, 2.1, ZB + 0.05, len + 0.4, 1.2, 0.14, "#e8b04a", "Plaster", { lod = "both" })
+	do
+		local z = ZB + 9
+		for _, e in { -1, 1 } do
+			post(out, "LinePost", e * 9, -1, z, 8, 0.4, "#7d654b", "Wood", { lod = "near", solid = true })
+			box(out, "LineArm", "Block", e * 9, 6.8, z, 0.3, 0.3, 2.4, "#7d654b", "Wood", { lod = "fine" })
+		end
+		box(out, "WashLine", "Block", 0, 6.9, z, 18, 0.08, 0.08, "#efe9dc", "Fabric", { lod = "near" })
+		for q, c in { "#ffffff", "#6aa9a0", "#ffffff", "#e8b04a", "#ffffff" } do
+			local w = if q % 2 == 1 then 3 else 2
+			local hgt = if q % 2 == 1 then 4 else 2.6
+			box(out, "Washing", "Block", -7 + (q - 1) * 3.4, 6.9 - hgt / 2, z, w, hgt, 0.1, c, "Fabric", { lod = "near" })
+		end
+		box(out, "LaundryBasket", "Block", 3.4, 0.08, z + 1.6, 2, 1.4, 1.4, "#c9a468", "WoodPlanks", { lod = "near" })
+		box(out, "BasketLinen", "Block", 3.4, 0.83, z + 1.6, 1.7, 0.4, 1.1, "#ffffff", "Fabric", { lod = "fine" })
 	end
 	box(out, "MotelRoof", "Block", 0, H + 0.4, D / 2 - 3, len + 1.6, 0.8, D + 8, "#c96f3b", "Slate", { lod = "both", solid = true })
 	box(out, "MotelEave", "Block", 0, H - 0.2, -7.2, len + 1.6, 0.6, 0.3, trim, "SmoothPlastic", { lod = "near" })
@@ -1124,12 +1272,37 @@ function Town.clear(u: number, v: number, margin: number?): boolean
 	if kind == Landscape.DESERT and d < Landscape.SHOULDER + 8 + m then
 		return false
 	end
+	-- (Nor on the rally's track, shared/Desert.RALLY.)
+	if Desert.track(u, v) < Desert.TRACK_HALF + 6 + m then
+		return false
+	end
 	for _, k in KEEP do
 		if u > k[1] - m and u < k[2] + m and v > k[3] - m and v < k[4] + m then
 			return false
 		end
 	end
 	return true
+end
+
+local SCATTER = 80 -- its cells
+local function scatterCells(each: (number, number, number) -> ())
+	local i = 0
+	for u0 = -J.hu - 60, J.hu + 60 - 1, SCATTER do
+		for v0 = J.v - J.hv - 60, J.v + J.hv + 60 - 1, SCATTER do
+			i += 1
+			each(i, u0, v0)
+		end
+	end
+end
+-- Where each cactus or boulder may stand (shared/DesertCover's grass and sage keep off them).
+function Town.scatterPoints(): { { number } }
+	local list = {}
+	scatterCells(function(i, u0, v0)
+		for k = 0, 3 do
+			table.insert(list, { u0 + Kit.hash(i, k * 3) * SCATTER, v0 + Kit.hash(i, k * 3 + 1) * SCATTER })
+		end
+	end)
+	return list
 end
 
 local function scatterSpot(i: number, u0: number, v0: number, size: number): Spot
@@ -1399,13 +1572,9 @@ function Town.spots(_season: string?): { Spot }
 		end })
 	end
 	-- Cacti and boulders round town.
-	local i = 0
-	for u0 = -J.hu - 60, J.hu + 60 - 1, 80 do
-		for v0 = J.v - J.hv - 60, J.v + J.hv + 60 - 1, 80 do
-			i += 1
-			table.insert(out, scatterSpot(i, u0, v0, 80))
-		end
-	end
+	scatterCells(function(i, u0, v0)
+		table.insert(out, scatterSpot(i, u0, v0, SCATTER))
+	end)
 	return Kit.dressSpots(out)
 end
 

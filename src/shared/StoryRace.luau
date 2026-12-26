@@ -25,6 +25,7 @@ local Phantom = shared("Phantom")
 local Raceway = shared("Raceway")
 local OldRoad = shared("OldRoad")
 local Landscape = shared("Landscape")
+local Baked = shared("Baked")
 
 local StoryRace = {}
 
@@ -227,111 +228,153 @@ local function oldRoadLine(): { { number } }
 end
 
 -- The races (invented names). Ids are saved by nothing (the quest's state is): safe to tune.
-StoryRace.LIST = {
+local SPECS: { () -> Race } = {
 	-- Chapter 1: Jett, two laps of the Seaport's streets from Hill St (V[8]) round Ridge St (V[9]).
-	build({
-		id = "jett1",
-		quest = "story1d",
-		name = "Seaport Sprint",
-		rival = "jett",
-		car = "kitsune",
-		color = "#8e44ff",
-		pace = 40,
-		slack = 1.2,
-		laps = 2,
-		start = { (U[16] + U[17]) / 2, V[8] },
-		loop = { { U[14], V[8] }, { U[14], V[9] }, { U[17], V[9] }, { U[17], V[8] } },
-	}),
+	function(): Race
+		return build({
+			id = "jett1",
+			quest = "story1d",
+			name = "Seaport Sprint",
+			rival = "jett",
+			car = "kitsune",
+			color = "#8e44ff",
+			pace = 40,
+			slack = 1.2,
+			laps = 2,
+			start = { (U[16] + U[17]) / 2, V[8] },
+			loop = { { U[14], V[8] }, { U[14], V[9] }, { U[17], V[9] }, { U[17], V[8] } },
+		})
+	end,
 	-- Chapter 2: Jett's drift duel in the Financial district, the Kings' own streets (Bank St,
 	-- V[7]). He drives a lap round the block while you drift; out-drift his 8 seconds in 45 (Studio play-test: 12 was too hard).
-	build({
-		id = "jett2",
-		quest = "story2d",
-		kind = "drift",
-		duration = 45,
-		target = 8,
-		name = "Drift Duel",
-		rival = "jett",
-		car = "kitsune",
-		color = "#8e44ff",
-		pace = 30,
-		slack = 1.3,
-		laps = 2,
-		start = { (U[9] + U[10]) / 2, V[7] },
-		loop = { { U[9], V[7] }, { U[9], V[8] }, { U[10], V[8] }, { U[10], V[7] } },
-	}),
+	function(): Race
+		return build({
+			id = "jett2",
+			quest = "story2d",
+			kind = "drift",
+			duration = 45,
+			target = 8,
+			name = "Drift Duel",
+			rival = "jett",
+			car = "kitsune",
+			color = "#8e44ff",
+			pace = 30,
+			slack = 1.3,
+			laps = 2,
+			start = { (U[9] + U[10]) / 2, V[7] },
+			loop = { { U[9], V[7] }, { U[9], V[8] }, { U[10], V[8] }, { U[10], V[7] } },
+		})
+	end,
 	-- Chapter 5: King of Meridian. Rook, a Kings racer, on the Highvale highway: from a Meridian
 	-- street out of the city's gate and down the highway to its Highvale end.
-	build({
-		id = "kings1",
-		quest = "story5a",
-		name = "Highway Run",
-		rival = "rook",
-		car = "nightwing",
-		color = "#5b2a86",
-		pace = 50,
-		slack = 1.2,
-		need = 50,
-		laps = 1,
-		line = highwayLine(),
-	}),
+	function(): Race
+		return build({
+			id = "kings1",
+			quest = "story5a",
+			name = "Highway Run",
+			rival = "rook",
+			car = "nightwing",
+			color = "#5b2a86",
+			pace = 50,
+			slack = 1.2,
+			need = 50,
+			laps = 1,
+			line = highwayLine(),
+		})
+	end,
 	-- Vix, the Kings' track ace: two laps of the Cartopia Raceway from its start line.
-	build({
-		id = "kings2",
-		quest = "story5b",
-		name = "Raceway Duel",
-		rival = "vix",
-		car = "lancer",
-		color = "#7b1fa2",
-		pace = 60,
-		slack = 1.2,
-		need = 55,
-		laps = 2,
-		line = racewayLine(2),
-		giverSide = 26,
-		carSide = 9,
-		ground = function(): number
-			return Raceway.worldY(Raceway.TOP)
-		end,
-		where = "raceway",
-	}),
+	function(): Race
+		return build({
+			id = "kings2",
+			quest = "story5b",
+			name = "Raceway Duel",
+			rival = "vix",
+			car = "lancer",
+			color = "#7b1fa2",
+			pace = 60,
+			slack = 1.2,
+			need = 55,
+			laps = 2,
+			line = racewayLine(2),
+			giverSide = 26,
+			carSide = 9,
+			ground = function(): number
+				return Raceway.worldY(Raceway.TOP)
+			end,
+			where = "raceway",
+		})
+	end,
 	-- Jett one last time, on the Old Road out through Hollow Peak Tunnel.
-	build({
-		id = "jett3",
-		quest = "story5c",
-		name = "Old Road Showdown",
-		rival = "jett",
-		car = "kitsune",
-		color = "#8e44ff",
-		pace = 70,
-		slack = 1.2,
-		need = 70,
-		laps = 1,
-		line = oldRoadLine(),
-		giverSide = 20,
-		carSide = 8,
-		ground = function(x: number, z: number): number
-			return Landscape.sample(x, z).h
-		end,
-		where = "oldroad",
-	}),
+	function(): Race
+		return build({
+			id = "jett3",
+			quest = "story5c",
+			name = "Old Road Showdown",
+			rival = "jett",
+			car = "kitsune",
+			color = "#8e44ff",
+			pace = 70,
+			slack = 1.2,
+			need = 70,
+			laps = 1,
+			line = oldRoadLine(),
+			giverSide = 20,
+			carSide = 8,
+			ground = function(x: number, z: number): number
+				return Landscape.sample(x, z).h
+			end,
+			where = "oldroad",
+		})
+	end,
 	-- The final: Victor Steele in his Kingsway GT, two laps of downtown, only after dark.
-	build({
-		id = "steele",
-		quest = "story5d",
-		name = "Midnight Race",
-		rival = "steele",
-		car = "kingsway",
-		color = "#2a1238",
-		pace = 85,
-		slack = 1.2,
-		need = 80,
-		laps = 2,
-		night = true,
-		start = { (U[8] + U[9]) / 2, V[5] },
-		loop = { { U[7], V[5] }, { U[7], V[6] }, { U[9], V[6] }, { U[9], V[5] } },
-	}),
-} :: { Race }
+	function(): Race
+		return build({
+			id = "steele",
+			quest = "story5d",
+			name = "Midnight Race",
+			rival = "steele",
+			car = "kingsway",
+			color = "#2a1238",
+			pace = 85,
+			slack = 1.2,
+			need = 80,
+			laps = 2,
+			night = true,
+			start = { (U[8] + U[9]) / 2, V[5] },
+			loop = { { U[7], V[5] }, { U[7], V[6] }, { U[9], V[6] }, { U[9], V[5] } },
+		})
+	end,
+}
+-- What a race's line comes to: hundreds of points each, wanted only by someone racing it.
+local LINE = { "path", "cps", "s", "t" }
+-- (The rest, where its box, giver and rival's car are, is worked out when the game is published:
+-- shared/Baked. Its line is worked out when it's first asked for.)
+StoryRace.LIST = Baked.get("storyraces", function(): { Race }
+	local out = {}
+	for i, spec in SPECS do
+		local r = spec() :: any
+		for _, k in LINE do
+			r[k] = nil
+		end
+		out[i] = r
+	end
+	return out
+end) :: { Race }
+for i, r in StoryRace.LIST do
+	setmetatable(r :: any, {
+		__index = function(t: any, k: any): any
+			if not table.find(LINE, k) then
+				return nil
+			end
+			setmetatable(t, nil)
+			local full = SPECS[i]() :: any
+			for _, name in LINE do
+				t[name] = full[name]
+			end
+			return t[k]
+		end,
+	})
+end
 
 -- (shared/AfterDarkRace builds its rival races the same way.)
 StoryRace.build = build
