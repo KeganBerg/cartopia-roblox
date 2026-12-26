@@ -100,7 +100,8 @@ local function showCars(on, pos)
 				end
 			end
 		end
-		local p = pos + along * ((i - 2) * 14)
+		-- Side by side across the road, noses along it, so the camera sees all three.
+		local p = pos + side * ((i - 2) * 11)
 		m:PivotTo(CFrame.lookAt(p, p + along))
 		-- Sit the wheels on the road: lift or drop by where the bounding box's bottom lands.
 		local box, size = m:GetBoundingBox()
@@ -192,6 +193,20 @@ end
 local function high(x, z, up)
 	return Vector3.new(x, math.max(ground(x, z), 20) + up, z)
 end
+-- Roadside lamps only build once the tree meshes are ready, which a local test build never is:
+-- let preview stand-ins count, and look down the lamp road for a moment so they build.
+do
+	local okB, Builder = pcall(require, Shared.Models.Builder)
+	if okB then
+		Builder.previewMeshes = true
+	end
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	local spot = at(680, 0, 40)
+	cam.CFrame = CFrame.lookAt(spot, spot + Vector3.new(0, -10, 60))
+	cam.Focus = CFrame.new(spot)
+	task.wait(3)
+end
 -- A street lamp by a world road near the Hub (client/WorldLife's Lamp models), for the night
 -- reflection views: the camera stands down the road from it, the cars under it.
 local lampAt, lampRoad
@@ -241,7 +256,7 @@ if lampRoad then
 	local eyeL = lampRoad + alongR * 45 + Vector3.new(0, 6, 0)
 	table.insert(L, { "lamp-wet-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clearing" })
 	table.insert(L, { "lamp-dry-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clear" })
-	table.insert(L, { "lamp-cars-night", "night", lampRoad + alongR * 40 + Vector3.new(0, 9, 0), lampRoad + Vector3.new(0, 2, 0), cars = true, carsHere = lampRoad, weather = "clear" })
+	table.insert(L, { "lamp-cars-night", "night", lampRoad + along * 32 + side * 6 + Vector3.new(0, 8, 0), lampRoad + Vector3.new(0, 2, 0), cars = true, carsHere = lampRoad, weather = "clear" })
 end
 
 local held = nil

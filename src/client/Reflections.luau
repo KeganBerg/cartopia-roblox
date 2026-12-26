@@ -34,11 +34,12 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
 Reflections.LAMP = { range = 32, brightness = 2.4, lift = 12 }
-Reflections.HEAD = { range = 75, angle = 60, brightness = 2.2, color = Color3.fromHex("#fff1d6") }
+-- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
+Reflections.HEAD = { range = 90, angle = 80, brightness = 8, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
 -- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
-Reflections.STREAK = { strength = 0.75, perHeight = 1.8, min = 10, max = 55, brightness = 1.6 }
+Reflections.STREAK = { strength = 0.8, perHeight = 1.8, min = 10, max = 110, brightness = 1.6 }
 
 -- ---------- The lamps ----------
 -- Lit lamps anywhere in the world: small Neon parts named like a lamp, in a bright colour.
@@ -185,12 +186,19 @@ end
 -- A streak is a soft rounded band of the lamp's colour (a Frame, so it shows at full strength: the
 -- built-in glow picture was so faint in Studio that the streaks couldn't be seen), fading out along
 -- its length away from the lamp.
-type Streak = { part: Part, image: Frame }
+type Streak = { part: Part, group: CanvasGroup, band: Frame }
 local streaks: { Streak } = {}
 local FADE = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
 	NumberSequenceKeypoint.new(0.08, 0.15),
 	NumberSequenceKeypoint.new(0.35, 0.35),
+	NumberSequenceKeypoint.new(1, 1),
+})
+local SIDES = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.3, 0.25),
+	NumberSequenceKeypoint.new(0.5, 0),
+	NumberSequenceKeypoint.new(0.7, 0.25),
 	NumberSequenceKeypoint.new(1, 1),
 })
 local function streak(i: number): Streak
@@ -203,25 +211,28 @@ local function streak(i: number): Streak
 		gui.Brightness = Reflections.STREAK.brightness
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 		gui.CanvasSize = Vector2.new(64, 512)
+		-- A group so the fade along the length softens the whole band; inside it, the band itself
+		-- fades out to both sides (no crisp edges, Kegan's no-hard-lines rule).
+		local group = Instance.new("CanvasGroup")
+		group.BackgroundTransparency = 1
+		group.Size = UDim2.fromScale(1, 1)
+		group.GroupTransparency = 1
+		local along = Instance.new("UIGradient")
+		along.Rotation = 90
+		along.Transparency = FADE
+		along.Parent = group
 		local band = Instance.new("Frame")
 		band.BorderSizePixel = 0
 		band.BackgroundColor3 = Color3.new(1, 1, 1)
-		band.BackgroundTransparency = 1
-		band.AnchorPoint = Vector2.new(0.5, 0)
-		band.Position = UDim2.fromScale(0.5, 0)
-		band.Size = UDim2.fromScale(0.7, 1)
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = band
-		-- Soft along its length: brightest just past the lamp's foot, gone towards the eye.
-		local grad = Instance.new("UIGradient")
-		grad.Rotation = 90
-		grad.Transparency = FADE
-		grad.Parent = band
-		band.Parent = gui
+		band.Size = UDim2.fromScale(1, 1)
+		local across = Instance.new("UIGradient")
+		across.Transparency = SIDES
+		across.Parent = band
+		band.Parent = group
+		group.Parent = gui
 		gui.Parent = part
 		part.Parent = holder()
-		s = { part = part, image = band }
+		s = { part = part, group = group, band = band }
 		streaks[i] = s
 	end
 	return s
@@ -363,19 +374,20 @@ local function step(dt: number)
 					local flat = Vector3.new(eye.X - foot.X, 0, eye.Z - foot.Z)
 					local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
 					local S = Reflections.STREAK
-					local len = math.clamp(height * S.perHeight, S.min, math.min(S.max, math.max(flat.Magnitude, S.min)))
+					-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
+					local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
 					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.2, 2.5, 6)
 					s.part.Size = Vector3.new(wide, 0.05, len)
 					-- From just past the point under the lamp out towards the eye.
 					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-					s.image.BackgroundColor3 = p.Color
-					s.image.BackgroundTransparency = 1 - strength
+					s.band.BackgroundColor3 = p.Color
+					s.group.GroupTransparency = 1 - strength
 				end
 			end
 		end
 	end
 	for i = ns + 1, shownStreaks do
-		streaks[i].image.BackgroundTransparency = 1
+		streaks[i].group.GroupTransparency = 1
 	end
 	shownStreaks = ns
 end
