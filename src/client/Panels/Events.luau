@@ -104,20 +104,20 @@ local BREAKS = { THUNDERSTRUCK = "THUNDER\nSTRUCK" }
 -- A prize's picture: RewardPic's exact item, a title's own name tag, or the aura's glow.
 local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDim2, z: number): GuiObject
 	if p.kind == "title" then
-		local tag = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, math.floor(size * 0.5)), BackgroundColor3 = Color3.fromHex(ev.color), ZIndex = z, Parent = parent }, {
-			Ui.corner(13),
+		local tag = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, 36), BackgroundColor3 = Color3.fromHex(ev.color), ZIndex = z, Parent = parent }, {
+			Ui.corner(12),
 			Ui.stroke(2, INK),
 		})
-		-- The title's words fitted inside the tag with room at both ends (FROSTBITE and CROWN
-		-- CHASER ran past it): two words go on two lines when that lets them be bigger.
+		-- The title's words fitted inside the tag with room at both ends: two words go on two lines
+		-- when that lets them be bigger.
 		local words = string.upper(p.icon)
-		local room = size - 11
-		local one = Ui.fitSize(words, math.floor(size * 0.24), room, 8)
+		local room = size - 14
+		local one = Ui.fitSize(words, 22, room, 8)
 		local twoText = BREAKS[words] or string.gsub(words, " ", "\n", 1)
-		local two = if twoText ~= words then Ui.fitSize(twoText, math.floor(size * 0.24), room, 8) else 0
-		if two > one or (two > 0 and Ui.textWidth(words, one) > room) then
+		local two = if twoText ~= words then Ui.fitSize(twoText, 19, room, 8) else 0
+		if two > one then
 			words, one = twoText, two
-			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.76))
+			tag.Size = UDim2.fromOffset(size, 48)
 		end
 		-- (The label's box keeps the room round them: on a phone Ui.crisp grows words to fill it.)
 		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), ZIndex = z + 1, Parent = tag })
@@ -213,12 +213,14 @@ local function track(parent: Instance, ev: any, points: number, paid: { number }
 		local p = Events.prize(m, ev)
 		local cx = UDim2.new((i - 0.5) / n, 0, 0, 44)
 		local got = reached[i] == true
-		local tile = Ui.new("Frame", { Name = `Stop{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = cx, Size = UDim2.fromOffset(62, 62), BackgroundColor3 = if got then Color3.fromHex("#8ef05c") else Ui.WHITE, ZIndex = 3, Parent = card }, {
+		-- (A title's tile is wide, so its name tag is big enough to read on a phone.)
+		local wide = if p.kind == "title" then math.min(100, math.floor(STOPS_W / n) - 8) else 62
+		local tile = Ui.new("Frame", { Name = `Stop{i}`, AnchorPoint = Vector2.new(0.5, 0.5), Position = cx, Size = UDim2.fromOffset(wide, 62), BackgroundColor3 = if got then Color3.fromHex("#8ef05c") else Ui.WHITE, ZIndex = 3, Parent = card }, {
 			Ui.corner(16),
 			Ui.stroke(3, if got then INK else Ui.EDGE),
 			if got then Ui.gradient("#8ef05c", "#2fae35") else Ui.gradient("#ffffff", "#e9f0fa"),
 		})
-		prizePic(p, ev, tile, if p.kind == "title" then 56 elseif string.sub(p.kind, 1, 4) == "car:" then 60 else 46, UDim2.fromScale(0.5, 0.5), 4)
+		prizePic(p, ev, tile, if p.kind == "title" then wide - 12 elseif string.sub(p.kind, 1, 4) == "car:" then 60 else 46, UDim2.fromScale(0.5, 0.5), 4)
 		if got then
 			local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 6, Parent = tile }, { Ui.round(), Ui.stroke(2, Ui.WHITE) })
 			Ui.text({ Text = "✓", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = tick })

@@ -5070,9 +5070,7 @@ do
 				return paid
 			end,
 			boost = function(userId: number, kind: string): number
-				-- (Without the owner's 2x Coins hour: server/Storms multiplies the pay itself by this, and
-				-- visitorPrize then adds the hour, so here it would count twice.)
-				local ok, m = pcall(boosts.bought, boosts, userId, kind)
+				local ok, m = pcall(boosts.mult, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
 			end,
 			-- A job shift or a heist under way: no probes and no core punch.
