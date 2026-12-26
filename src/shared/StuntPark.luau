@@ -51,6 +51,43 @@ StuntPark.DRIFT = { x = -440, z = 372, inner = 14, outer = 74 }
 -- The board, by the pad's corner nearest the hub, facing it.
 StuntPark.BOARD = { x = -176, z = 176 }
 
+-- The two grandstands: their front edge's middle (x, z), the way they face (toward the pad), how
+-- long they are and the words on their banner. Four tiers of seats each.
+StuntPark.STANDS = {
+	-- South (outside the south edge, west of the Mega Ramp's way in), facing north.
+	{ x = -430, z = 184, fx = 0, fz = 1, len = 220, title = "STUNT PARK" },
+	-- East (outside the east edge, north of the Kicker's way in), facing west.
+	{ x = -184, z = 440, fx = -1, fz = 0, len = 220, title = "AIR TIME!" },
+}
+StuntPark.TIERS, StuntPark.TIER, StuntPark.RISE = 4, 7, 3 -- how many, how deep, how much each rises
+StuntPark.BENCH = 6 -- blocks of seats along a tier
+
+-- Every spot on the stands' benches a fan may sit on (client/HubCrowds), row by row:
+-- { x, y (the bench's top), z, face x, face z, row }.
+function StuntPark.seats(every: number?): { { number } }
+	local e = every or 2.8
+	local out = {}
+	local row = 0
+	for _, S in StuntPark.STANDS do
+		local ax, az = -S.fz, S.fx
+		local block = S.len / StuntPark.BENCH
+		for k = 0, StuntPark.TIERS - 1 do
+			row += 1
+			local back = StuntPark.TIER * k + 2.1
+			local y = StuntPark.TOP + StuntPark.RISE * (k + 1) + 1.4
+			for b = 0, StuntPark.BENCH - 1 do
+				local n = math.floor((block - 3.4) / e)
+				local mid = (b + 0.5) * block - S.len / 2
+				for i = 0, n do
+					local off = mid + (i - n / 2) * e
+					table.insert(out, { S.x - S.fx * back + ax * off, y, S.z - S.fz * back + az * off, S.fx, S.fz, row })
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Kick strengths (client/StuntPark: up speed = 12 + Kick * speed, capped).
 StuntPark.KICK = 0.62
 StuntPark.MEGA = 0.8
@@ -213,13 +250,13 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 	-- `len` studs long. Four stepped tiers of seats, a back wall, a roof on posts and a banner.
 	local function grandstand(front: Vector3, face: Vector3, len: number, title: string)
 		local along = Vector3.new(-face.Z, 0, face.X)
-		local TIER, RISE = 7, 3
-		for k = 0, 3 do
+		local TIER, RISE = StuntPark.TIER, StuntPark.RISE
+		for k = 0, StuntPark.TIERS - 1 do
 			local h = RISE * (k + 1)
 			local mid = front - face * (TIER * (k + 0.5)) + Vector3.new(0, T + h / 2, 0)
 			block("StandTier", mid, along, len, h, TIER, if k % 2 == 0 then CONCRETE else CONCRETE_DARK, { CastShadow = k == 3 })
 			-- A row of seats along the tier's front half, in blocks of colour.
-			local SEG = 6
+			local SEG = StuntPark.BENCH
 			for s = 0, SEG - 1 do
 				local off = (s + 0.5) / SEG * len - len / 2
 				local at = mid + along * off + face * (TIER / 2 - 2.2) + Vector3.new(0, h / 2 + 0.7, 0)
@@ -272,10 +309,9 @@ function StuntPark.dress(m: Instance, o: { winter: boolean, flags: { Color3 } })
 		signText(banner, title, CREAM, Vector2.new(600, 60))
 		part(m, "StandBannerTrim", Vector3.new(len * 0.5 + 1.6, 6.4, 0.4), CFrame.lookAt(bAt - face * 0.4, bAt - face * 1.4), GOLD)
 	end
-	-- South stand (outside the south edge, west of the Mega Ramp's way in), facing north.
-	grandstand(Vector3.new(-430, 0, z0 - 6), Vector3.new(0, 0, 1), 220, "STUNT PARK")
-	-- East stand (outside the east edge, north of the Kicker's way in), facing west.
-	grandstand(Vector3.new(x1 + 6, 0, 440), Vector3.new(-1, 0, 0), 220, "AIR TIME!")
+	for _, S in StuntPark.STANDS do
+		grandstand(Vector3.new(S.x, 0, S.z), Vector3.new(S.fx, 0, S.fz), S.len, S.title)
+	end
 
 	-- Floodlight towers: a steel mast, a crossbar and four glowing lamp heads facing the middle.
 	local centre = Vector3.new(StuntPark.CX, T, StuntPark.CZ)
@@ -355,6 +391,29 @@ local function arrows(m: Instance, from: Vector3, dir: Vector3, count: number, s
 			part(m, "Arrow", Vector3.new(1.6, 0.8, 9.5), CFrame.lookAt(c, c + bar), color, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })
 		end
 	end
+end
+
+-- A traffic cone on the pad at (x, z), 3.6 tall: a square rubber foot, a body in three tiers with a
+-- white band, and a tip. The body stops the car; the rest is only looks.
+local function cone(m: Instance, x: number, z: number, color: Color3, white: Color3, rubber: Color3)
+	local T = StuntPark.TOP
+	local up = CFrame.Angles(0, 0, math.pi / 2)
+	local function tier(name: string, y: number, h: number, d: number, c: Color3, solid: boolean?)
+		part(m, name, Vector3.new(h, d, d), CFrame.new(x, T + y + h / 2, z) * up, c, { Shape = Enum.PartType.Cylinder, CanCollide = solid == true, CanQuery = solid == true })
+	end
+	part(m, "ConeFoot", Vector3.new(2.8, 0.4, 2.8), CFrame.new(x, T + 0.2, z), rubber, { CanCollide = false, CanQuery = false })
+	tier("Cone", 0.4, 1.1, 2, color, true)
+	tier("ConeBand", 1.5, 0.8, 1.55, white)
+	tier("ConeTop", 2.3, 0.8, 1.1, color)
+	tier("ConeTip", 3.1, 0.5, 0.65, color)
+end
+
+-- Paint on the pad from (x0, z0) to (x1, z1), w across, its top h over the pad. Drive-through.
+local function paint(m: Instance, name: string, x0: number, z0: number, x1: number, z1: number, w: number, h: number, color: Color3, opts: { [string]: any }?)
+	local a, b = Vector3.new(x0, StuntPark.TOP + h - 0.15, z0), Vector3.new(x1, StuntPark.TOP + h - 0.15, z1)
+	local p = part(m, name, Vector3.new(w, 0.3, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, opts)
+	p.CanCollide = false
+	p.CanQuery = false
 end
 
 function StuntPark.build(parent: Instance, season: string?): Model
@@ -438,10 +497,8 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	flag(x0 + 6, z1 - 6, 2)
 	flag(x1 - 6, z1 - 6, 3)
 	flag(x1 - 6, z0 + 6, 1)
-	flag(x1 - 6, 200 - 4, 2)
 	flag(x1 - 6, 290 + 4, 3)
 	flag(-290 - 4, z0 + 6, 2)
-	flag(-200 + 4, z0 + 6, 3)
 
 	-- The Kicker (lane along -x at z = 240): a yellow ramp, three buses, a landing ramp.
 	local west = Vector3.new(-1, 0, 0)
@@ -458,11 +515,27 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		for _, s in { -1, 1 } do
 			for _, w in { -9, 9 } do
 				part(m, "BusWheel", Vector3.new(1.2, 4, 4), CFrame.new(at + Vector3.new(s * 5.8, -1.6, w)), TYRE, { Shape = Enum.PartType.Cylinder })
+				part(m, "BusHub", Vector3.new(0.3, 1.8, 1.8), CFrame.new(at + Vector3.new(s * 6.5, -1.6, w)), WHITE, { Shape = Enum.PartType.Cylinder })
+			end
+			-- A stripe under the windows, and the posts between them.
+			part(m, "BusStripe", Vector3.new(0.3, 0.7, 27), CFrame.new(at + Vector3.new(s * 5.6, -0.4, 0)), if i == 2 then RED else BLUE_DARK)
+			for _, w in { -5.5, 0, 5.5 } do
+				part(m, "BusPillar", Vector3.new(0.3, 2.6, 0.7), CFrame.new(at + Vector3.new(s * 5.9, 1.2, w)), if i == 2 then YELLOW else LIME)
+			end
+		end
+		-- Its front and back: a windscreen, a bumper, and the lamps (white before, red behind).
+		for _, e in { -1, 1 } do
+			part(m, "BusScreen", Vector3.new(9.4, if e < 0 then 3 else 2.2, 0.4), CFrame.new(at + Vector3.new(0, 1.1, e * 14)), GLASS)
+			part(m, "BusBumper", Vector3.new(11.2, 0.9, 0.9), CFrame.new(at + Vector3.new(0, -2.7, e * 14.2)), TYRE)
+			for _, s in { -1, 1 } do
+				part(m, "BusLamp", Vector3.new(1.5, 1, 0.4), CFrame.new(at + Vector3.new(s * 4.2, -1.4, e * 14)), if e < 0 then Color3.fromHex("#fff1c4") else RED, { Material = Enum.Material.Neon })
 			end
 		end
 	end
 	landing(m, Vector3.new(-410, T, 240), west, 36, 8, 30, 6, YELLOW, ORANGE)
-	arrows(m, Vector3.new(-212, T, 240), west, 4, 20, YELLOW)
+	-- (One at the way in, then two at the ramp: clear of where the two lanes cross.)
+	arrows(m, Vector3.new(-208.5, T, 240), west, 1, 20, YELLOW)
+	arrows(m, Vector3.new(-268, T, 240), west, 2, 16, YELLOW)
 
 	-- The Mega Ramp (lane along +z at x = -240): tall and red, over stacked crates.
 	local north = Vector3.new(0, 0, 1)
@@ -502,7 +575,8 @@ function StuntPark.build(parent: Instance, season: string?): Model
 		end
 	end
 	landing(m, Vector3.new(-240, T, 420), north, 50, 16, 34, 10, RED, WHITE)
-	arrows(m, Vector3.new(-240, T, 212), north, 4, 20, RED)
+	arrows(m, Vector3.new(-240, T, 208.5), north, 1, 20, RED)
+	arrows(m, Vector3.new(-240, T, 264), north, 2, 14, RED)
 
 	-- The Loop: a corkscrew of blue and teal pieces round the wheels' path, on gold legs.
 	local L = StuntPark.LOOP
@@ -533,9 +607,7 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	-- Chevrons on the pad before the way in: a row of cones each side.
 	for k = 1, 6 do
 		for _, s in { -1, 1 } do
-			local at = Vector3.new(L.x + 12 + k * 12, T, L.z + s * 11)
-			part(m, "Cone", Vector3.new(2.6, 3, 2.6), CFrame.new(at + Vector3.new(0, 1.5, 0)), ORANGE)
-			part(m, "ConeBand", Vector3.new(2.8, 0.7, 2.8), CFrame.new(at + Vector3.new(0, 2, 0)), WHITE)
+			cone(m, L.x + 12 + k * 12, L.z + s * 11, ORANGE, WHITE, TYRE)
 		end
 	end
 	arrows(m, Vector3.new(L.x + 70, T, L.z), Vector3.new(L.dirX, 0, L.dirZ), 3, 18, TEAL)
@@ -543,8 +615,28 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	-- The Drift Ring: a tyre-stack island in the middle and a ring of cones round the outside.
 	local D = StuntPark.DRIFT
 	local centre = Vector3.new(D.x, T, D.z)
-	for k = 0, 2 do
-		part(m, "Tyres", Vector3.new(4, D.inner * 2 - k * 6, D.inner * 2 - k * 6), CFrame.new(centre + Vector3.new(0, 2 + k * 4, 0)) * UP, if k % 2 == 0 then TYRE else RED, { Shape = Enum.PartType.Cylinder, CastShadow = true })
+	-- (What the car bumps into is one plain drum round the lot.)
+	part(m, "Tyres", Vector3.new(6, D.inner * 2, D.inner * 2), CFrame.new(centre + Vector3.new(0, 3, 0)) * UP, TYRE, { Shape = Enum.PartType.Cylinder, Transparency = 1 })
+	local STACKS = 16
+	for k = 0, STACKS - 1 do
+		local a = k / STACKS * 2 * math.pi
+		local at = centre + Vector3.new(math.cos(a), 0, math.sin(a)) * (D.inner - 2.5)
+		for j = 0, 2 do
+			-- Stacked a little unevenly, the middle tyre painted red or white all the way round.
+			local lean = Vector3.new(math.cos(a * 3 + j * 2), 0, math.sin(a * 5 + j)) * 0.18
+			local colour = if j ~= 1 then TYRE elseif k % 2 == 0 then RED else WHITE
+			part(m, "Tyre", Vector3.new(1.5, 4.5, 4.5), CFrame.new(at + lean + Vector3.new(0, 0.8 + j * 1.6, 0)) * UP, colour, { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, CastShadow = j == 2 })
+		end
+		part(m, "TyreHole", Vector3.new(0.2, 2.3, 2.3), CFrame.new(at + Vector3.new(0, 4.83, 0)) * UP, Color3.fromHex("#0e0f12"), { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false })
+	end
+	-- Inside the ring: a gold-rimmed plinth with the park's sign on all four sides, and the flag.
+	part(m, "DriftPlinth", Vector3.new(6.4, 17, 17), CFrame.new(centre + Vector3.new(0, 3.2, 0)) * UP, BLUE_DARK, { Shape = Enum.PartType.Cylinder, CastShadow = true })
+	part(m, "DriftPlinthRim", Vector3.new(0.9, 18.2, 18.2), CFrame.new(centre + Vector3.new(0, 6.5, 0)) * UP, GOLD, { Shape = Enum.PartType.Cylinder })
+	part(m, "DriftBox", Vector3.new(11, 4.6, 11), CFrame.new(centre + Vector3.new(0, 9.25, 0)), RED, { CastShadow = true })
+	part(m, "DriftBoxCap", Vector3.new(12, 0.8, 12), CFrame.new(centre + Vector3.new(0, 11.95, 0)), GOLD)
+	for k = 0, 3 do
+		local out = CFrame.new(centre + Vector3.new(0, 9.25, 0)) * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, 0, 5.65)
+		signText(part(m, "DriftSign", Vector3.new(10.4, 3.6, 0.3), out, BLUE_DARK), "DRIFT ZONE", Color3.fromHex("#fff4cc"), Vector2.new(360, 124))
 	end
 	part(m, "DriftPole", Vector3.new(22, 1.2, 1.2), CFrame.new(centre + Vector3.new(0, 23, 0)) * UP, WHITE, { Shape = Enum.PartType.Cylinder })
 	part(m, "DriftFlag", Vector3.new(0.4, 6, 9), CFrame.new(centre + Vector3.new(0, 31, 4.5)), flags[2], { Material = Enum.Material.Fabric })
@@ -552,8 +644,40 @@ function StuntPark.build(parent: Instance, season: string?): Model
 	for k = 0, CONES - 1 do
 		local a = k / CONES * 2 * math.pi
 		local at = centre + Vector3.new(math.cos(a), 0, math.sin(a)) * D.outer
-		part(m, "Cone", Vector3.new(2.6, 3, 2.6), CFrame.new(at + Vector3.new(0, 1.5, 0)), if k % 2 == 0 then ORANGE else YELLOW)
-		part(m, "ConeBand", Vector3.new(2.8, 0.7, 2.8), CFrame.new(at + Vector3.new(0, 2, 0)), WHITE)
+		cone(m, at.X, at.Z, if k % 2 == 0 then ORANGE else YELLOW, WHITE, TYRE)
+	end
+
+	-- Paint on the pad: the drift ring's lines, dark tyre marks round it, and the lanes' edges and
+	-- start lines, so the bare asphalt reads as a track. (The marks lie lower than the lines, and
+	-- none cross at the same height, so nothing flickers.)
+	local MARK = Color3.fromHex("#363d4a")
+	local LINE = Color3.fromHex("#e9e4d8")
+	local function arc(name: string, r: number, from: number, to: number, n: number, w: number, h: number, color: Color3, dash: boolean?)
+		for k = 0, n - 1 do
+			if not (dash and k % 2 == 1) then
+				local a, b = from + (to - from) * k / n, from + (to - from) * (k + 1) / n
+				paint(m, name, D.x + math.cos(a) * r, D.z + math.sin(a) * r, D.x + math.cos(b) * r, D.z + math.sin(b) * r, w, h, color)
+			end
+		end
+	end
+	arc("RingLine", D.outer - 5, 0, 2 * math.pi, 48, 1.4, 0.3, LINE, true)
+	arc("RingLine", D.inner + 5, 0, 2 * math.pi, 28, 1.2, 0.3, YELLOW)
+	for i, t in { { 34, 0.2, 2.1 }, { 41, 1.6, 3.9 }, { 48, 3.3, 5.2 }, { 38, 4.4, 6.3 }, { 56, 5.4, 7.2 }, { 53, 2.2, 3.3 } } do
+		for _, s in { -1.7, 1.7 } do
+			arc("TyreMark", t[1] + s, t[2], t[3], 12, 0.9, 0.1 + i * 0.012, MARK)
+		end
+	end
+	for _, s in { -1, 1 } do
+		paint(m, "LaneLine", -198, 240 + s * 19, -300, 240 + s * 19, 1, 0.3, LINE)
+		paint(m, "LaneLine", -240 + s * 21, 198, -240 + s * 21, 288, 1, 0.3, LINE)
+	end
+	-- (Chequered start lines just inside each way in.)
+	for k = 0, 9 do
+		for j = 0, 1 do
+			local c = if (k + j) % 2 == 0 then LINE else Color3.fromHex("#1b1f27")
+			paint(m, "StartCheck", -193 - j * 3.4, 240 - 17 + k * 3.4, -193 - j * 3.4, 240 - 17 + (k + 1) * 3.4, 3.4, 0.3, c)
+			paint(m, "StartCheck", -240 - 17 + k * 3.4, 193 + j * 3.4, -240 - 17 + (k + 1) * 3.4, 193 + j * 3.4, 3.4, 0.3, c)
+		end
 	end
 
 	-- Two little kickers on the far side, heading north.
