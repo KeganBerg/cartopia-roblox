@@ -2577,15 +2577,82 @@ local function quarry(out: { Piece }, seed: number, winter: boolean)
 		local size = 1.5 + hash(seed, 1000 + k) * 2.5
 		add(out, "Rubble", "Block", 18 + math.cos(a) * r, size * 0.3, mv - 26 + math.sin(a) * r, size * 1.2, size * 0.8, size, "#8a8580", { m = "Slate", ry = a, rz = (hash(seed, 1010 + k) - 0.5) * 0.6 })
 	end
-	-- The crane: a lattice mast, a boom out over the stones, a hook on a cable.
-	table.insert(out, { n = "Mast", s = "Block", u = -26, y = 13, v = mv - 18, w = 2, h = 26, d = 2, c = "#f9a825", lod = "both", solid = true })
-	for k = 0, 4 do
-		add(out, "Lattice", "Block", -26, 2.5 + k * 5, mv - 18, 2.3, 0.3, 2.3, "#f57f17", { m = "Metal" })
+	-- The derrick crane: a braced lattice mast on a concrete foot, a cab, a lattice boom held up by
+	-- stays off its peak, and a cut block of granite hanging in chains from the hook. (One plain
+	-- box each for the mast and the boom from afar.)
+	do
+		local cu, cv, top = -26, mv - 18, 26
+		local YEL, YEL_D, DARK = "#f9a825", "#f57f17", "#37474f"
+		-- A bar from one point to another in the boom's plane (along u) or the mast's sides.
+		local function bar(n: string, u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, t: number, c: string)
+			local du, dy, dv = u1 - u0, y1 - y0, v1 - v0
+			local flat = math.sqrt(du * du + dv * dv)
+			add(out, n, "Block", (u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2, math.sqrt(flat * flat + dy * dy), t, t, c, { m = "Metal", ry = math.atan2(-dv, du), rz = math.atan2(dy, flat) })
+		end
+		table.insert(out, { n = "Mast", s = "Block", u = cu, y = top / 2, v = cv, w = 2, h = top, d = 2, c = YEL, lod = "mid" })
+		table.insert(out, { n = "Boom", s = "Block", u = -20.5, y = top - 0.4, v = cv, w = 23, h = 1.2, d = 1.2, c = YEL, lod = "mid" })
+		add(out, "CraneFoot", "Block", cu, 0.6, cv, 6, 1.6, 6, "#8a8580", { m = "Concrete", solid = true })
+		local M = 1.2 -- half the mast's width
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				add(out, "MastLeg", "Block", cu + a * M, 1.4 + (top - 1.4) / 2, cv + b * M, 0.45, top - 1.4, 0.45, YEL, { m = "Metal", solid = true })
+				add(out, "FootBolt", "Cylinder", cu + a * 2.4, 1.5, cv + b * 2.4, 0.4, 0.5, 0.5, DARK, { m = "Metal", rz = HALF_PI })
+			end
+		end
+		for k = 0, 5 do
+			local y0, y1 = 1.8 + k * 4, 5.8 + k * 4
+			local f = if k % 2 == 0 then 1 else -1
+			for _, b in { -1, 1 } do
+				bar("MastBrace", cu - M * f, y0, cv + b * M, cu + M * f, y1, cv + b * M, 0.22, YEL_D)
+				bar("MastBrace", cu + b * M, y0, cv - M * f, cu + b * M, y1, cv + M * f, 0.22, YEL_D)
+				bar("MastRing", cu - M, y1, cv + b * M, cu + M, y1, cv + b * M, 0.26, YEL_D)
+				bar("MastRing", cu + b * M, y1, cv - M, cu + b * M, y1, cv + M, 0.26, YEL_D)
+			end
+		end
+		-- The slew ring, the cab with its window, the peak.
+		add(out, "SlewRing", "Cylinder", cu, top + 0.2, cv, 0.5, 4, 4, DARK, { m = "Metal", rz = HALF_PI })
+		add(out, "CraneCab", "Block", cu + 0.2, top + 2, cv - 2.4, 3, 3.2, 2.6, YEL, { m = "Metal" })
+		add(out, "CabGlass", "Block", cu + 0.6, top + 2.4, cv - 2.4, 2.5, 1.7, 2.7, "#9fd3ff", { m = "Glass", t = 0.3 })
+		add(out, "CabRoof", "Block", cu + 0.2, top + 3.75, cv - 2.4, 3.4, 0.3, 3, if winter then SNOW else YEL_D, { m = if winter then "Snow" else "Metal" })
+		for _, b in { -1, 1 } do
+			bar("Peak", cu - 1.1, top + 0.4, cv + b * 0.9, cu, top + 7, cv, 0.3, YEL)
+			bar("Peak", cu + 1.1, top + 0.4, cv + b * 0.9, cu, top + 7, cv, 0.3, YEL)
+		end
+		-- The boom: two rails below, one above, zigzag bracing between.
+		local by, b0, b1 = top + 0.9, cu - 6, -9
+		for _, b in { -1, 1 } do
+			bar("BoomRail", b0, by, cv + b * 0.7, b1, by, cv + b * 0.7, 0.32, YEL)
+		end
+		bar("BoomRail", cu + 1, by + 1.5, cv, b1 - 1, by + 1.5, cv, 0.32, YEL)
+		for k = 0, 6 do
+			local u0 = cu + 1 + k * 2.15
+			for _, b in { -1, 1 } do
+				bar("BoomBrace", u0, by, cv + b * 0.7, u0 + 1.07, by + 1.5, cv, 0.18, YEL_D)
+				bar("BoomBrace", u0 + 1.07, by + 1.5, cv, u0 + 2.15, by, cv + b * 0.7, 0.18, YEL_D)
+			end
+			bar("BoomTie", u0, by, cv - 0.7, u0, by, cv + 0.7, 0.18, YEL_D)
+		end
+		bar("BoomTie", b1, by, cv - 0.8, b1, by, cv + 0.8, 0.3, YEL_D)
+		bar("Stay", cu, top + 6.9, cv, b1 - 1.2, by + 1.5, cv, 0.14, DARK)
+		bar("Stay", cu, top + 6.9, cv, b0 + 0.6, by + 0.2, cv, 0.14, DARK)
+		add(out, "Counter", "Block", b0 + 1.2, by - 0.9, cv, 2.6, 2.8, 2.6, "#616161", { m = "Concrete" })
+		-- The trolley, the rope down to the hook, the chains and the stone in them.
+		local hu, hy = -11, 11.4
+		add(out, "Trolley", "Block", hu, by - 0.35, cv, 1.6, 0.5, 1.9, DARK, { m = "Metal" })
+		for _, b in { -1, 1 } do
+			bar("Rope", hu + b * 0.25, by - 0.5, cv, hu + b * 0.25, hy + 0.6, cv, 0.12, "#212121")
+		end
+		add(out, "HookBlock", "Block", hu, hy + 0.2, cv, 0.9, 1.1, 0.5, YEL_D, { m = "Metal" })
+		add(out, "Hook", "Cylinder", hu, hy - 0.6, cv, 0.25, 0.8, 0.8, DARK, { m = "Metal", ry = HALF_PI })
+		for _, a in { -1, 1 } do
+			for _, b in { -1, 1 } do
+				bar("Sling", hu, hy - 0.8, cv, hu + a * 1.5, hy - 3.6, cv + b * 1.1, 0.14, DARK)
+			end
+			-- (The strap under the stone the slings are shackled to.)
+			add(out, "Strap", "Block", hu + a * 1.5, hy - 4.8, cv, 0.35, 2.5, 2.5, DARK, { m = "Metal" })
+		end
+		add(out, "HungStone", "Block", hu, hy - 4.8, cv, 3.8, 2.3, 2.3, "#9e9890", { m = "Slate" })
 	end
-	add(out, "Boom", "Block", -20.5, 25.6, mv - 18, 23, 1.2, 1.2, "#f9a825", { m = "Metal" })
-	add(out, "Cable", "Block", -11, 17.7, mv - 18, 0.15, 14.6, 0.15, "#212121")
-	add(out, "Hook", "Block", -11, 10.3, mv - 18, 1, 1.2, 0.3, "#37474f", { m = "Metal" })
-	add(out, "Counter", "Block", -30.5, 23.5, mv - 18, 3, 3, 3, "#616161", { m = "Concrete" })
 	-- The tool shed: plank walls, a tin roof, a door ajar.
 	local su, sv = 22, mv - 10
 	table.insert(out, { n = "Shed", s = "Block", u = su, y = 4.5, v = sv, w = 12, h = 9, d = 10, c = "#8d6748", m = "WoodPlanks", lod = "both", solid = true, shadow = true })

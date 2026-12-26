@@ -486,6 +486,9 @@ const MODELS = {
   sitting: () => sittingField(),
 }
 
+// (Shared with the other sculpted models, tools/models/props/avatar.mjs.)
+export { build, MeshoptSimplifier }
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await MeshoptSimplifier.ready
   // ONLY=skull,femur remakes just those, keeping the others as they were.

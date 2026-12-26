@@ -443,7 +443,7 @@ local function bridge(parent: Instance)
 		local z = b.z0 + 8
 		while z < b.z1 do
 			part("Post", Vector3.new(1, 4.5, 1), Vector3.new(railX, top + 2.25, z), RED).CanCollide = false
-			z += 48
+			z += 16
 		end
 	end
 	-- Pillars, in pairs, down into the lake bed.
@@ -465,7 +465,14 @@ local function bridge(parent: Instance)
 			part("Tower", Vector3.new(5, TOWER, 5), Vector3.new(tx, top + TOWER / 2 - 2, tz), RED)
 			for _, dir in { -1, 1 } do
 				for k = 1, 3 do
-					local foot = Vector3.new(tx, top + 4.5, tz + dir * (40 + k * 45))
+					-- Its foot is held by a steel bracket out from the deck's edge (it used to end in
+					-- the air, over the water outside the rail).
+					local fz = tz + dir * (40 + k * 45)
+					local foot = Vector3.new(tx, top + 0.2, fz)
+					local edge = Land.ROAD_HALF + 4 -- the walkway's
+					local reach = Land.ROAD_HALF + 7 + 1 - edge
+					part("CableArm", Vector3.new(reach, 1.2, 2.4), Vector3.new(b.x + side * (edge + reach / 2), top - 0.9, fz), RED).CanCollide = false
+					part("CableSocket", Vector3.new(1.3, 1.6, 1.8), Vector3.new(tx, top + 0.5, fz), Color3.fromHex("#8b1a1a")).CanCollide = false
 					local head = Vector3.new(tx, top + TOWER - 8 - k * 4, tz)
 					local cable = part("Cable", Vector3.new(0.6, 0.6, (head - foot).Magnitude), (head + foot) / 2, Color3.fromHex("#eeeeee"))
 					cable.CFrame = CFrame.lookAt((head + foot) / 2, head)

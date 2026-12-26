@@ -27,6 +27,39 @@ const raw = async (file) => {
   return { data, w: info.width, h: info.height }
 }
 
+// The model draws its race number the same way round on both doors, so on this side it reads
+// backwards: turns the number (dark on a cream disc) round inside its disc.
+function unmirrorNumber(px, w, h) {
+  const cream = (i) => px[i + 3] > 250 && Math.abs(px[i] - 240) < 3 && Math.abs(px[i + 1] - 238) < 3 && Math.abs(px[i + 2] - 216) < 3
+  // The disc: the biggest patch of its cream.
+  const seen = new Uint8Array(w * h)
+  let best = { n: 0 }
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || !cream(start * 4)) continue
+    const at = { n: 0, x0: w, x1: 0, y0: h, y1: 0 }
+    const todo = [start]
+    seen[start] = 1
+    while (todo.length) {
+      const i = todo.pop(), x = i % w, y = (i - x) / w
+      at.n++
+      at.x0 = Math.min(at.x0, x); at.x1 = Math.max(at.x1, x); at.y0 = Math.min(at.y0, y); at.y1 = Math.max(at.y1, y)
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+        if (j >= 0 && j < w * h && !seen[j] && cream(j * 4)) { seen[j] = 1; todo.push(j) }
+    }
+    if (at.n > best.n) best = at
+  }
+  const { n, x0, x1, y0, y1 } = best
+  const D = x1 - x0 + 1
+  if (n < 1000 || D < 45 || D > 60) return
+  const R = D / 2 - 3, cx = (x0 + x1) / 2, cy = y0 + (D - 1) / 2
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x < cx; x++) {
+      if (Math.hypot(x - cx, y - cy) > R) continue
+      const a = (y * w + x) * 4, b = (y * w + (x0 + x1 - x)) * 4
+      for (let k = 0; k < 4; k++) [px[a + k], px[b + k]] = [px[b + k], px[a + k]]
+    }
+}
+
 const meta = JSON.parse(readFileSync(join(src, 'meta.json'), 'utf8'))
 const out = {}
 for (const [id, m] of Object.entries(meta)) {
@@ -39,6 +72,7 @@ for (const [id, m] of Object.entries(meta)) {
   // One wheel per axle: straight side on, each far wheel sits exactly behind its near one.
   const near = m.wheels.filter((p, i) => m.wheels.findIndex((q) => Math.abs(q.x - p.x) < 1) === i).sort((a, b) => a.x - b.x)
   const car = body.data
+  unmirrorNumber(car, w, h)
   // Paint: the body's pixels where the mask says paint.
   const paint = Buffer.alloc(w * h * 4)
   for (let i = 0; i < w * h * 4; i += 4) {
