@@ -104,10 +104,12 @@ local function make(p: any, frame: CFrame): BasePart
 			label.TextScaled = true
 			label.TextColor3 = if p.tc then Color3.fromHex(p.tc) else Color3.new(1, 1, 1)
 			label.FontFace = font
-			if p.both then
+			if p.both or p.pad then
 				local pad = Instance.new("UIPadding")
-				pad.PaddingTop, pad.PaddingBottom = UDim.new(0.14, 0), UDim.new(0.14, 0)
-				pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
+				local up = p.pad or 0.14
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(up, 0), UDim.new(up, 0)
+				local side = if p.pad then 0.07 else 0.04
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(side, 0), UDim.new(side, 0)
 				pad.Parent = label
 			end
 			if not p.tc then

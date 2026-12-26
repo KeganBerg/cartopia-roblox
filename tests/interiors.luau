@@ -7,7 +7,7 @@ return function(test)
 	local SnowTown = require("../src/shared/SnowTown")
 
 	-- (Cactus Junction's and Alpenglow Village's shops are each built once, in one place.)
-	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true }
+	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true }
 
 	test("interiors: every kind is furnished, at every shop width", function()
 		for _, kind in Interiors.ALL do
@@ -17,7 +17,7 @@ return function(test)
 				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
 				-- (Cactus Junction's three are each built once, in one place, so they may carry more
 				-- detail than the shop kinds repeated down every Meridian street.)
-				local limit = if kind == "gasshop" or kind == "diner" or kind == "general" then 1000 elseif ONE_OFF[kind] then 800 else 450
+				local limit = if kind == "gasshop" or kind == "diner" or kind == "general" or kind == "snowmart" then 1000 elseif ONE_OFF[kind] then 800 else 450
 				assert(#pieces < limit, `{kind} at {W} wide has {#pieces} pieces`)
 				for _, p in pieces do
 					assert(p.w > 0 and p.h > 0 and p.d > 0, `{kind}: {p.n} has no size`)

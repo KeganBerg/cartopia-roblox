@@ -82,6 +82,7 @@ Interiors.KINDS = {
 	gear = { label = "GEAR", awning = "#24452f", floor = "#a07a52", wall = "#ece4d4" },
 	bakery = { label = "BAKERY", awning = "#6b2e1f", floor = "#b08658", wall = "#fbefdc" },
 	inn = { label = "INN", awning = "#2d4a3e", floor = "#7d5636", wall = "#f2e6d0" },
+	snowmart = { label = "MINI MART", awning = "#d7263d", floor = "#c4ccd3", wall = "#eef3f6" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -106,7 +107,7 @@ table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
 table.insert(Interiors.ALL, "fish")
 table.insert(Interiors.ALL, "chowder")
-for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn" } do
+for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart" } do
 	table.insert(Interiors.ALL, k)
 end
 
@@ -2894,7 +2895,8 @@ local function hungSign(kit: Kit, a: number, y0: number, b: number, w: number, h
 	end
 end
 
-FIT.gasshop = function(kit)
+-- (snow: Peak Fuel's, up in Snowcrest Peaks: the same shop in blue slate and winter goods.)
+local function martFit(kit: Kit, snow: boolean)
 	local W, D = kit.W, kit.D
 	-- The floor: cream with terracotta tiles in a chequer (bigger tiles in a wider shop, so the
 	-- count stays in bounds).
@@ -2903,7 +2905,7 @@ FIT.gasshop = function(kit)
 	for i = 0, na - 1 do
 		for j = 0, nb - 1 do
 			if (i + j) % 2 == 0 then
-				kit:box("FloorTile", -na * T / 2 + (i + 0.5) * T, 0.08, 1 + (j + 0.5) * T, T - 0.08, 0.03, T - 0.08, "#c98f6a", "SmoothPlastic")
+				kit:box("FloorTile", -na * T / 2 + (i + 0.5) * T, 0.08, 1 + (j + 0.5) * T, T - 0.08, 0.03, T - 0.08, if snow then "#7f95a6" else "#c98f6a", "SmoothPlastic")
 			end
 		end
 	end
@@ -2996,7 +2998,7 @@ FIT.gasshop = function(kit)
 		if W >= 34 then
 			gasSign(kit, "EndCard", a, 4.8, 8.2, 2.6, 1.2, "#fdd835", if gi == 1 then "SALE" else "NEW", GAS_RED)
 		end
-		hungSign(kit, a, 10.6, 15, 6, 1.6, GAS_RED, if gi == 1 then "SNACKS" else "ROAD TRIP", GAS_CREAM)
+		hungSign(kit, a, 10.6, 15, 6, 1.6, GAS_RED, if gi == 1 then "SNACKS" elseif snow then "WARM UP" else "ROAD TRIP", GAS_CREAM)
 	end
 	-- The ice cream freezer between the aisles: a white chest under a glass lid, tubs inside.
 	kit:box("Freezer", 0, 0, 17, 6, 3, 3, "#f4f6f8", "Metal", true)
@@ -3050,8 +3052,14 @@ FIT.gasshop = function(kit)
 	kit:pole("CupSleeve", -W / 2 + 1.8, 4.2, 9.2, 0.5, 0.75, GAS_RED, "SmoothPlastic")
 	poster(kit, -1, 7, 7.4, 5, 2.2, "#3e2723", "HOT COFFEE")
 end
+FIT.gasshop = function(kit)
+	martFit(kit, false)
+end
+FIT.snowmart = function(kit)
+	martFit(kit, true)
+end
 
-MORE.gasshop = function(kit)
+local function martMore(kit: Kit, snow: boolean)
 	local W, D = kit.W, kit.D
 	-- The souvenir corner on the left wall: two Cactus Junction shirts on a rail, a cowboy hat on
 	-- its stand, cactus plushies in a basket, a rack of road maps, a postcard spinner by the door.
@@ -3063,13 +3071,28 @@ MORE.gasshop = function(kit)
 		kit:box("ShirtPrint", -W / 2 + 0.88, 5.6, sb, 0.04, 0.9, 1.3, "#fdd835", "SmoothPlastic")
 	end
 	gasSign(kit, "SouvenirSign", -W / 2 + 0.6, 8.6, 18.5, 6, 1.4, "#26a69a", "SOUVENIRS", "#ffffff").ry = -HALF_PI
+	-- (Up in the snow: a bobble hat on the stand, little snowmen in the basket.)
 	kit:pole("HatStand", -W / 2 + 2.4, 0.08, 22.6, 4.6, 0.3, "#5d4037", "Wood")
 	kit:pole("HatStandFoot", -W / 2 + 2.4, 0.08, 22.6, 0.2, 1.6, "#5d4037", "Wood")
-	kit:pole("HatBrim", -W / 2 + 2.4, 4.7, 22.6, 0.12, 2.4, "#a1744f", "Fabric")
-	kit:pole("HatCrown", -W / 2 + 2.4, 4.8, 22.6, 0.9, 1.3, "#a1744f", "Fabric")
-	kit:pole("HatBand", -W / 2 + 2.4, 4.9, 22.6, 0.25, 1.35, "#3e2723", "Fabric")
+	if snow then
+		kit:ball("Beanie", -W / 2 + 2.4, 5.15, 22.6, 1.5, "#c62828", "Fabric")
+		kit:pole("BeanieCuff", -W / 2 + 2.4, 4.6, 22.6, 0.45, 1.6, "#f4f1ea", "Fabric")
+		kit:ball("Bobble", -W / 2 + 2.4, 6.05, 22.6, 0.6, "#f4f1ea", "Fabric")
+	else
+		kit:pole("HatBrim", -W / 2 + 2.4, 4.7, 22.6, 0.12, 2.4, "#a1744f", "Fabric")
+		kit:pole("HatCrown", -W / 2 + 2.4, 4.8, 22.6, 0.9, 1.3, "#a1744f", "Fabric")
+		kit:pole("HatBand", -W / 2 + 2.4, 4.9, 22.6, 0.25, 1.35, "#3e2723", "Fabric")
+	end
 	kit:pole("PlushBasket", -W / 2 + 2.2, 0.08, 25.2, 1.6, 2.4, "#c8a26b", "Fabric")
 	for k = 0, 2 do
+		if snow then
+			local pa, pb = -W / 2 + 1.7 + k * 0.5, 24.7 + (k % 2) * 0.9
+			kit:ball("SnowmanPlush", pa, 1.95, pb, 0.85, "#f7f9fb", "Fabric")
+			kit:ball("SnowmanPlushHead", pa, 2.6, pb, 0.6, "#f7f9fb", "Fabric")
+			kit:pole("SnowmanPlushScarf", pa, 2.25, pb, 0.14, 0.62, if k % 2 == 0 then "#c62828" else "#1e88e5", "Fabric")
+			kit:ball("SnowmanPlushNose", pa + 0.3, 2.6, pb, 0.14, "#ef7d1a", "SmoothPlastic")
+			continue
+		end
 		kit:pole("CactusPlush", -W / 2 + 1.7 + k * 0.5, 1.6, 24.9 + (k % 2) * 0.6, 1.4 - k * 0.2, 0.7, "#43a047", "Fabric")
 		kit:ball("PlushTop", -W / 2 + 1.7 + k * 0.5, 3 - k * 0.2, 24.9 + (k % 2) * 0.6, 0.7, "#43a047", "Fabric")
 	end
@@ -3098,7 +3121,7 @@ MORE.gasshop = function(kit)
 	wet.text, wet.tc, wet.font = "WET", "#212121", "LuckiestGuy"
 	kit:ball("SecurityMirror", W / 2 - 1.2, 10.8, D - 1.2, 1.6, "#cfd8dc", "Glass")
 	kit:box("DoorMat", 0, 0.08, 1.8, 5, 0.05, 2.4, "#3b3f45", "Fabric")
-	poster(kit, 1, 22, 6.4, 5, 2.4, GAS_RED, "LAST CHANCE")
+	poster(kit, 1, 22, 6.4, 5, 2.4, GAS_RED, if snow then "HOT COCOA" else "LAST CHANCE")
 	for k = 0, 1 do
 		pendant(kit, -W / 6 + k * W / 3, 13, GAS_RED, 2)
 	end
@@ -3114,35 +3137,58 @@ MORE.gasshop = function(kit)
 		p.u = L + (off or 0)
 		return p
 	end
-	local SKY = { "#3b6fb6", "#6f8fcf", "#e98c6a", "#f6b25c", "#ffd98a" }
+	local SKY: { string } = if snow then { "#1f3f73", "#2f5b9a", "#4f86c0", "#86b4dc", "#c5dff0" } else { "#3b6fb6", "#6f8fcf", "#e98c6a", "#f6b25c", "#ffd98a" }
 	for k, c in SKY do
 		wallPiece("MuralSky", (m0 + m1) / 2, 14.9 - k * 0.9, ml, 0.9, c)
 	end
-	-- The sun low in the sky between the mesas, its glow round it.
-	wallPiece("MuralSunGlow", m0 + ml * 0.55, 11.0, 3.2, 2.2, "#ffd98a", nil, 0.025)
-	wallPiece("MuralSun", m0 + ml * 0.55, 11.3, 2.2, 1.6, "#fff1b8", "Neon", 0.03)
-	-- Three mesas, low and far off, each with a lit face, a shadowed face and its cap rock.
-	for k, mesa in { { 0.2, 3.4, 1.3 }, { 0.36, 1.8, 0.8 }, { 0.84, 3.8, 1.5 } } do
-		local mb = m0 + ml * mesa[1]
-		wallPiece("MuralMesa", mb, 10.6, mesa[2], mesa[3], if k == 2 then "#b4573a" else "#a3482c", nil, 0.04)
-		wallPiece("MuralMesaShade", mb + mesa[2] * 0.3, 10.6, mesa[2] * 0.4, mesa[3], "#7d3520", nil, 0.055)
-		wallPiece("MuralMesaTop", mb, 10.6 + mesa[3], mesa[2] + 0.5, 0.25, "#6e2c1a", nil, 0.07)
+	if snow then
+		-- Mount Halvard and its neighbours in stepped slopes, white from halfway up, pines along the
+		-- valley's snow.
+		for k, pk in { { 0.2, 4.2, 2.0 }, { 0.52, 5.2, 2.7 }, { 0.84, 4.0, 1.8 } } do
+			local mb = m0 + ml * pk[1]
+			local w = math.min(pk[2], ml * 0.36)
+			for i = 0, 5 do
+				local t = i / 6
+				wallPiece("MuralPeak", mb, 10.5 + pk[3] * t, w * (1 - t), pk[3] / 6 + 0.02, if i >= 3 then "#ffffff" elseif k == 2 then "#5f7a94" else "#7590aa", nil, 0.03 + k * 0.012)
+			end
+		end
+		for k, f in { 0.06, 0.34, 0.4, 0.68, 0.94 } do
+			local pb, ph = m0 + ml * f, 1.0 + (k % 2) * 0.35
+			for i = 0, 2 do
+				wallPiece("MuralPine", pb, 10.55 + ph * i / 3, 0.75 - i * 0.22, ph / 3 + 0.02, "#22543a", nil, 0.085)
+			end
+		end
+		wallPiece("MuralGround", (m0 + m1) / 2, 10.25, ml, 0.4, "#f4f8fb", nil, 0.09)
+	else
+		-- The sun low in the sky between the mesas, its glow round it.
+		wallPiece("MuralSunGlow", m0 + ml * 0.55, 11.0, 3.2, 2.2, "#ffd98a", nil, 0.025)
+		wallPiece("MuralSun", m0 + ml * 0.55, 11.3, 2.2, 1.6, "#fff1b8", "Neon", 0.03)
+		-- Three mesas, low and far off, each with a lit face, a shadowed face and its cap rock.
+		for k, mesa in { { 0.2, 3.4, 1.3 }, { 0.36, 1.8, 0.8 }, { 0.84, 3.8, 1.5 } } do
+			local mb = m0 + ml * mesa[1]
+			wallPiece("MuralMesa", mb, 10.6, mesa[2], mesa[3], if k == 2 then "#b4573a" else "#a3482c", nil, 0.04)
+			wallPiece("MuralMesaShade", mb + mesa[2] * 0.3, 10.6, mesa[2] * 0.4, mesa[3], "#7d3520", nil, 0.055)
+			wallPiece("MuralMesaTop", mb, 10.6 + mesa[3], mesa[2] + 0.5, 0.25, "#6e2c1a", nil, 0.07)
+		end
+		-- Saguaros in front, each with its arms up.
+		for k, f in { 0.08, 0.68, 0.97 } do
+			local cb, ch = m0 + ml * f, 2.2 + (k % 2) * 0.5
+			wallPiece("MuralCactus", cb, 10.3, 0.4, ch, "#2e5d34", nil, 0.085)
+			wallPiece("MuralCactusArm", cb + 0.42, 11.0, 0.3, 0.3, "#2e5d34", nil, 0.085)
+			wallPiece("MuralCactusArm", cb + 0.62, 11.0, 0.3, 0.8, "#2e5d34", nil, 0.085)
+			wallPiece("MuralCactusArm", cb - 0.42, 11.4, 0.3, 0.3, "#2e5d34", nil, 0.085)
+			wallPiece("MuralCactusArm", cb - 0.62, 11.4, 0.3, 0.7, "#2e5d34", nil, 0.085)
+		end
+		wallPiece("MuralGround", (m0 + m1) / 2, 10.25, ml, 0.35, "#c98f5a", nil, 0.02)
 	end
-	-- Saguaros in front, each with its arms up.
-	for k, f in { 0.08, 0.68, 0.97 } do
-		local cb, ch = m0 + ml * f, 2.2 + (k % 2) * 0.5
-		wallPiece("MuralCactus", cb, 10.3, 0.4, ch, "#2e5d34", nil, 0.085)
-		wallPiece("MuralCactusArm", cb + 0.42, 11.0, 0.3, 0.3, "#2e5d34", nil, 0.085)
-		wallPiece("MuralCactusArm", cb + 0.62, 11.0, 0.3, 0.8, "#2e5d34", nil, 0.085)
-		wallPiece("MuralCactusArm", cb - 0.42, 11.4, 0.3, 0.3, "#2e5d34", nil, 0.085)
-		wallPiece("MuralCactusArm", cb - 0.62, 11.4, 0.3, 0.7, "#2e5d34", nil, 0.085)
-	end
-	wallPiece("MuralGround", (m0 + m1) / 2, 10.25, ml, 0.35, "#c98f5a", nil, 0.02)
-	local hi = wallPiece("MuralGreeting", (m0 + m1) / 2, 13.3, ml - 1, 1.3, "#3b6fb6", nil, 0.07)
-	hi.text, hi.tc, hi.font = "GREETINGS FROM CACTUS JUNCTION", "#fff3c4", "LuckiestGuy"
+	local hi = wallPiece("MuralGreeting", (m0 + m1) / 2, 13.3, ml - 1, 1.3, if snow then "#1f3f73" else "#3b6fb6", nil, 0.07)
+	hi.text, hi.tc, hi.font = if snow then "GREETINGS FROM SNOWCREST PEAKS" else "GREETINGS FROM CACTUS JUNCTION", "#fff3c4", "LuckiestGuy"
 	-- Old tin signs down the right wall, each in a rim.
 	local R = W / 2 - 0.41
-	for k, t in { { "COLD POP", "#c62828", "#fff3c4" }, { "MOTOR OIL", "#1b5e20", "#fdd835" }, { "FRESH JERKY", "#4e342e", "#ffcc80" }, { "ICE", "#1565c0", "#ffffff" } } do
+	local tins: { { string } } = if snow
+		then { { "HOT SOUP", "#c62828", "#fff3c4" }, { "SNOW CHAINS", "#1b5e20", "#fdd835" }, { "FRESH JERKY", "#4e342e", "#ffcc80" }, { "DE-ICER", "#1565c0", "#ffffff" } }
+		else { { "COLD POP", "#c62828", "#fff3c4" }, { "MOTOR OIL", "#1b5e20", "#fdd835" }, { "FRESH JERKY", "#4e342e", "#ffcc80" }, { "ICE", "#1565c0", "#ffffff" } }
+	for k, t in tins do
 		local b = 10 + (k - 1) * 4.6
 		do
 			local rim = kit:box("TinRim", R, 9.4, b, 0.08, 2.2, 3.6, "#9e9e9e", "Metal")
@@ -3209,6 +3255,12 @@ MORE.gasshop = function(kit)
 	-- (Its sign on top of the rack, lettered both ways: toward the door and into the shop.)
 	gasSign(kit, "JugSign", -W / 2 + 3.4, 3.95, 2.05, 3.2, 1.1, "#1565c0", "WATER", "#ffffff")
 	gasSign(kit, "JugSign", -W / 2 + 3.4, 3.95, 2.35, 3.2, 1.1, "#1565c0", "WATER", "#ffffff").ry = math.pi
+end
+MORE.gasshop = function(kit)
+	martMore(kit, false)
+end
+MORE.snowmart = function(kit)
+	martMore(kit, true)
 end
 
 local DINER = { red = "#c62828", cream = "#fff3e0", chrome = "#cfd8dc", teal = "#26a69a" }
@@ -3667,9 +3719,10 @@ local function poleBarrel(kit: Kit, a: number, b: number)
 	for k = 0, 7 do
 		local t = k / 8 * math.pi * 2
 		local p = kit:box("SkiPole", a + math.cos(t) * 0.55, 0.3, b + math.sin(t) * 0.55, 0.14, 6.4, 0.14, "#9e9e9e", "Metal")
-		p.rz = math.cos(t) * 0.12
+		-- (Leaning out from the middle, each grip on its pole's top.)
+		p.rz = -math.cos(t) * 0.12
 		p.rx = math.sin(t) * 0.12
-		kit:ball("PoleGrip", a + math.cos(t) * 0.95, 6.75, b + math.sin(t) * 0.95, 0.35, SKI[k % #SKI + 1], "SmoothPlastic")
+		kit:ball("PoleGrip", a + math.cos(t) * 0.95, 6.7, b + math.sin(t) * 0.95, 0.35, SKI[k % #SKI + 1], "SmoothPlastic")
 	end
 end
 
@@ -3741,13 +3794,18 @@ MORE.fondue = function(kit)
 	local beams = math.max(3, math.floor(D / 6))
 	for k = 1, 3 do
 		local b = 3 + k * (D - 9) / (beams - 1)
-		for i = 0, 7 do
-			kit:ball("Garland", -W / 2 + 3 + i * (W - 6) / 7, kit.H - 2, b, 1, "#2f5e3c", "Grass")
-			kit:ball("GarlandLight", -W / 2 + 3.4 + i * (W - 6) / 7, kit.H - 2.55, b, 0.3, if i % 2 == 0 then "#ffd54f" else "#ef5350", "Neon")
+		-- (One long rope of pine along the beam's foot, tufts along it, a light on each.)
+		kit:rod("Garland", 0, kit.H - 1.75, b, W - 6, 0.7, "#2f5e3c", "Grass")
+		for i = 0, 11 do
+			local ga = -W / 2 + 3.6 + i * (W - 7.2) / 11
+			kit:ball("GarlandTuft", ga, kit.H - 1.8, b, 1, if i % 2 == 0 then "#2f5e3c" else "#3a6e46", "Grass")
+			kit:ball("GarlandLight", ga, kit.H - 2.3, b, 0.3, if i % 2 == 0 then "#ffd54f" else "#ef5350", "Neon")
 		end
 	end
-	kit:rod("Wreath", -4, 9.8, D - 0.6, 0.4, 3, "#2f5e3c", "Grass").ry = HALF_PI
-	kit:box("WreathBow", -4, 8.6, D - 0.9, 0.9, 0.6, 0.2, "#c62828", "Fabric")
+	-- (Clear of the menu board to its right.)
+	kit:rod("Wreath", -7.5, 9.8, D - 0.6, 0.4, 3, "#2f5e3c", "Grass").ry = HALF_PI
+	kit:rod("WreathMiddle", -7.5, 9.8, D - 0.79, 0.06, 1.4, "#e2cfae", "SmoothPlastic").ry = HALF_PI
+	kit:box("WreathBow", -7.5, 8.3, D - 0.9, 0.9, 0.6, 0.2, "#c62828", "Fabric")
 	for k = 0, 1 do
 		pendant(kit, -W / 6 + k * W / 3 + 4, 13, "#7a4e2e", 3.2)
 	end
@@ -3819,7 +3877,7 @@ MORE.skirent = function(kit)
 	poleBarrel(kit, W / 2 - 3.6, D - 7)
 	aboard(kit, 4, 3.5, "#1f3b5a", "RENT HERE")
 	-- A poster of a skier mid-air on the side wall.
-	poster(kit, -1, D - 6, 7.2, 3.6, 4.6, "#cfe8f7", "POWDER DAY")
+	poster(kit, -1, D - 6, 7.2, 3.6, 4.6, "#1f3b5a", "POWDER DAY")
 	for k = 0, 1 do
 		pendant(kit, -W / 5 + k * W / 2.5, 10, "#1f3b5a", 3)
 	end
@@ -3936,7 +3994,7 @@ MORE.tickets = function(kit)
 	kit:spot(-4, D - 10, 0, 1)
 	kit:spot(0, D - 10.4, 0, 1)
 	-- Opening hours, a sign for the lifts, a ski rack by the door, benches on the left.
-	poster(kit, -1, 4.5, 8.4, 3.4, 3.6, "#fff4e0", "LIFTS 8 TO 5")
+	poster(kit, -1, 4.5, 8.4, 3.4, 3.6, "#7a1f1f", "LIFTS 8 TO 5")
 	kit:legged("Bench", -W / 2 + 2.6, 0.08, 12, 2.2, 2, 8, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
 	kit:spot(-W / 2 + 2.6, 10, 1, 0, 2.1)
 	skiRack(kit, -1, 16, D - 9, 11)
@@ -4020,14 +4078,25 @@ MORE.gear = function(kit)
 		end
 	end
 	-- A stack of sledges, a rack of snowshoes, a rope coil, a map of the trails.
-	for k = 0, 3 do
-		kit:box("Sledge", W / 2 - 3, 0.3 + k * 0.6, D - 10, 2, 0.4, 4.4, if k % 2 == 0 then "#c62828" else "#1e88e5", "SmoothPlastic")
+	-- (Each sledge: a slatted seat on two wooden runners, turned up at the front.)
+	for k = 0, 2 do
+		local y, sa, sb = 0.08 + k * 1.15, W / 2 - 3, D - 10
+		for _, e in { -0.8, 0.8 } do
+			kit:box("SledgeRunner", sa + e, y, sb, 0.2, 0.3, 4.4, "#8d6e4f", "Wood")
+			kit:box("SledgeRunnerTip", sa + e, y + 0.05, sb - 2.45, 0.2, 0.3, 0.9, "#8d6e4f", "Wood").rx = 0.7
+			for _, f in { -1.3, 1.3 } do
+				kit:box("SledgeLeg", sa + e, y + 0.3, sb + f, 0.16, 0.5, 0.2, "#8d6e4f", "Wood")
+			end
+		end
+		for i = -1, 1 do
+			kit:box("SledgeSlat", sa + i * 0.68, y + 0.8, sb, 0.6, 0.16, 4, if k % 2 == 0 then "#c62828" else "#1e88e5", "WoodPlanks")
+		end
 	end
 	for k = 0, 2 do
 		local s = kit:box("Snowshoe", W / 2 - 0.7, 5 + k * 0.1, D - 6 - k * 1.6, 0.3, 3, 1.4, "#5d4037", "WoodPlanks")
 		s.rx = 0.1
 	end
-	poster(kit, 1, D - 18, 7.6, 4, 3.2, "#e9f2e6", "TRAIL MAP")
+	poster(kit, 1, D - 18, 7.6, 4, 3.2, "#24452f", "TRAIL MAP")
 	for k = 0, 1 do
 		pendant(kit, -W / 5 + k * W / 2.5, 12, "#24452f", 3)
 	end
@@ -4080,7 +4149,16 @@ FIT.bakery = function(kit)
 	local oa = W / 2 - 4.6
 	kit:box("Oven", oa, 0.08, D - 3, 6, 6, 4.4, "#9c4a33", "Brick", true)
 	kit:box("OvenMouth", oa, 2, D - 5.25, 2.6, 2, 0.15, "#2b1a12", "Slate")
-	local f = kit:box("OvenFire", oa, 2.1, D - 5.15, 2, 1, 0.1, "#ff8f3a", "Neon")
+	-- (In front of the mouth's dark, so it shows: embers along the bottom, three flames.)
+	local f = kit:box("OvenFire", oa, 2.05, D - 5.36, 2.2, 0.3, 0.08, "#ff6a1f", "Neon")
+	for k, fl in { { -0.65, 0.7, 0.5 }, { 0, 1.15, 0.65 }, { 0.62, 0.8, 0.5 } } do
+		kit:box("OvenFlame", oa + fl[1], 2.3, D - 5.37 - k * 0.005, fl[3], fl[2], 0.06, "#ff8f3a", "Neon")
+		kit:box("OvenFlameHeart", oa + fl[1], 2.3, D - 5.42 - k * 0.005, fl[3] * 0.5, fl[2] * 0.6, 0.06, "#ffd36b", "Neon")
+	end
+	kit:box("OvenLintel", oa, 4, D - 5.3, 3.4, 0.5, 0.3, "#7a3a28", "Brick")
+	for _, e in { -1.5, 1.5 } do
+		kit:box("OvenJamb", oa + e, 1.7, D - 5.3, 0.4, 2.3, 0.3, "#7a3a28", "Brick")
+	end
 	f.light = { range = 12, brightness = 0.8, colour = "#ffad60" }
 	kit:pole("OvenFlue", oa, 6.08, D - 3, kit.H - 6.2, 1.4, "#7a3a28", "Brick")
 	-- The bread peel stood up against the oven, its blade at the top.
@@ -4404,7 +4482,8 @@ function Interiors.look(kind: string, seed: number): { [string]: any }
 	local info = Interiors.KINDS[kind]
 	local keep = KEEP_WALLS[kind] == true
 	local wall = if keep then info.wall else mix(info.wall, TINTS[1 + math.floor(hash(seed, 601) * #TINTS)], 0.35 + 0.3 * hash(seed, 602))
-	local floor = if keep or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
+	-- (Peak Fuel's slate tiles keep their pale grey between them.)
+	local floor = if keep or kind == "snowmart" or hash(seed, 603) < 0.4 then info.floor else FLOORS[1 + math.floor(hash(seed, 604) * #FLOORS)]
 	return {
 		wall = wall,
 		floor = floor,
@@ -4416,6 +4495,7 @@ end
 
 -- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
 -- over its back wall.
+local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true }
 function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)
@@ -4451,6 +4531,14 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	FIT[kind](kit)
 	MORE[kind](kit)
 	fittings(kit, info)
+	if CENTRED[kind] then
+		-- (Every word in the middle of its board, up and down too, with a clear margin: Studio 2026-12-26.)
+		for _, p in kit.out do
+			if p.text then
+				p.centre, p.pad = true, 0.14
+			end
+		end
+	end
 	assert(#kit.out > before + 40, `{kind} has almost nothing in it`)
 	-- Every business has someone working in it: with no counter to stand behind, a member of staff
 	-- stands near the back, facing the door, wherever there's room.

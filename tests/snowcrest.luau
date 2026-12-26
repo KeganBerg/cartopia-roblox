@@ -74,13 +74,35 @@ return function(test)
 			for _, side in { -1, 1 } do
 				tall = math.min(tall, ground(p[1] + nx * side * 220, p[2] + nz * side * 220) - p[3])
 				local f = ground(p[1] + nx * side * (Landscape.WHITEPINE_GORGE - 14), p[2] + nz * side * (Landscape.WHITEPINE_GORGE - 14))
-				floorOff = math.max(floorOff, math.abs(f - p[3]))
+				-- (Behind the avalanche gallery the snow is banked up to its roof.)
+				local G = Landscape.SNOW_GALLERY
+				if v < G.v0 - G.ease - 10 or v > G.v1 + G.ease + 10 then
+					floorOff = math.max(floorOff, math.abs(f - p[3]))
+				end
 			end
 			n += 1
 		end
 		assert(n > 30, `checked the gorge ({n})`)
 		assert(tall > 90, `a gorge wall only {tall} over the road`)
 		assert(floorOff < 4, `the gorge's floor strays {floorOff} from the road`)
+	end)
+
+	test("snowcrest: the avalanche gallery stands against its mountain: snow banked to its roof, its road clear", function()
+		local g = Landscape.snowGallery()
+		local dx, dz = g[3] - g[1], g[4] - g[2]
+		local len = math.sqrt(dx * dx + dz * dz)
+		dx, dz = dx / len, dz / len
+		for k = 0, 10 do
+			local t = len * k / 10
+			for s = -18, 18, 3 do
+				local h = ground(g[1] + dx * t - dz * s, g[2] + dz * t + dx * s) - g[5]
+				assert(math.abs(h) < 2.5, `snow {h} deep on the gallery's road, {s} across`)
+			end
+			for s = 30, 100, 10 do
+				local h = ground(g[1] + dx * t - dz * s, g[2] + dz * t + dx * s) - g[5]
+				assert(h > 15, `a gully {h} deep behind the gallery, {s} out`)
+			end
+		end
 	end)
 
 	test("snowcrest: its ground meets the world's at the world's edge", function()
@@ -308,7 +330,7 @@ return function(test)
 			-- Its front (-z in its frame) looks out at the plaza (Peak Fuel's at the road).
 			local u0, v0 = Snow.frame(u.x, u.z)
 			local u1, v1 = Snow.frame(u.x - math.sin(u.yaw) * 10, u.z - math.cos(u.yaw) * 10)
-			if u.kind ~= "gasshop" then
+			if u.kind ~= "snowmart" then
 				assert((u1 - pu) ^ 2 + (v1 - pv) ^ 2 < (u0 - pu) ^ 2 + (v0 - pv) ^ 2, `{u.name} turns its back on the plaza`)
 			else
 				assert(Landscape.road(u.x - math.sin(u.yaw) * 30, u.z - math.cos(u.yaw) * 30) < Landscape.road(u.x, u.z), "Peak Fuel's mart faces the road")
@@ -322,7 +344,7 @@ return function(test)
 				end
 			end
 		end
-		for _, k in { "fondue", "skirent", "tickets", "gear", "bakery", "inn", "gasshop" } do
+		for _, k in { "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart" } do
 			assert(kinds[k], `no {k}`)
 		end
 	end)

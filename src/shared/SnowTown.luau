@@ -421,7 +421,7 @@ function Town.units(): { { [string]: any } }
 	end
 	local F = Town.FUEL
 	local fx, fz = at(F.martA, F.martB)
-	table.insert(out, { x = fx, y = FLOOR, z = fz, yaw = yawOf(0, -1), w = F.martW - 2, kind = "gasshop", seed = 96400, name = "PEAK FUEL", sign = { name = "PEAK FUEL", font = "LuckiestGuy", tc = "#d7263d" } })
+	table.insert(out, { x = fx, y = FLOOR, z = fz, yaw = yawOf(0, -1), w = F.martW - 2, kind = "snowmart", seed = 96400, name = "PEAK FUEL", sign = { name = "PEAK FUEL", font = "LuckiestGuy", tc = "#d7263d" } })
 	return out
 end
 
@@ -476,9 +476,9 @@ local function rinkPieces(): { Piece }
 	local L, Wd = R.len, R.wid
 	local r = Wd / 2
 	local straight = L - Wd
-	box(out, "RinkIce", "Block", 0, 0.32, 0, straight, 0.2, Wd, "#d6eef9", "Ice", { lod = "both" })
+	box(out, "RinkIce", "Block", 0, 0.32, 0, straight, 0.2, Wd, "#8fcbe8", "Ice", { lod = "both" })
 	for _, e in { -1, 1 } do
-		box(out, "RinkIce", "Cylinder", e * straight / 2, 0.32, 0, 0.2, Wd, Wd, "#d6eef9", "Ice", { lod = "both", rz = HALF_PI })
+		box(out, "RinkIce", "Cylinder", e * straight / 2, 0.32, 0, 0.2, Wd, Wd, "#8fcbe8", "Ice", { lod = "both", rz = HALF_PI })
 	end
 	-- Scuffed skate marks on it.
 	for k = 0, 9 do
@@ -553,10 +553,13 @@ local function treePieces(): { Piece }
 			local ca, sa = math.cos(a), math.sin(a)
 			local mid = (r + rIn) / 2
 			box(out, "TreeBough", "Wedge", ca * mid, y + 2.7, sa * mid, 2 * r * math.tan(math.pi / N) + 0.5, 5.4, r - rIn + 0.2, if f % 3 == 0 then "#2f7244" else green, "Grass", { lod = "both", ry = math.atan2(-ca, -sa) })
-			-- (Snow lying on the upper half of every other bough: the same slope, a little proud of it.)
+			-- (Snow lying on every other bough: a soft clump on its slope, a smaller one at its tip.)
 			if f % 2 == 0 then
-				local sd = (r - rIn + 0.2) * 0.45
-				box(out, "TreeSnow", "Wedge", ca * (rIn - 0.1 + sd / 2), y + 5.4 - 5.4 * 0.45 / 2 + 0.22, sa * (rIn - 0.1 + sd / 2), r * math.tan(math.pi / N) + 0.3, 5.4 * 0.45, sd, SNOW, "Snow", { lod = "fine", ry = math.atan2(-ca, -sa) })
+				local hs = 1.9 + 1.1 * hash(f, k + 20)
+				local rs = r - (r - rIn) * hs / 5.4
+				local w = r * math.tan(math.pi / N) * (1.1 + 0.5 * hash(f, k + 40)) + 0.4
+				box(out, "TreeSnow", "Ball", ca * rs, y + hs, sa * rs, w, 0.8, 1.5 + r * 0.06, SNOW, "Snow", { lod = "near", ry = math.atan2(-ca, -sa) })
+				box(out, "TreeSnow", "Ball", ca * (r - 0.35), y + 0.45, sa * (r - 0.35), w * 0.75, 0.55, 1, SNOW, "Snow", { lod = "fine", ry = math.atan2(-ca, -sa) })
 			end
 		end
 		local n = math.floor(6 + r * 1.2)
@@ -576,6 +579,14 @@ local function treePieces(): { Piece }
 				box(out, "Bauble", "Ball", ca * (r - 0.5), y - 0.45, sa * (r - 0.5), 1.2, 1.2, 1.2, balls[(i // 2 + k) % #balls + 1], "Glass", { lod = "near" })
 			end
 		end
+	end
+	-- Its crown: a last narrow ring of boughs closing to a point just under the star.
+	local cy = 4 + (tiers - 1) / tiers * (H - 8) + 4.6
+	local ch = H - 0.6 - cy
+	for f = 0, 7 do
+		local a = f / 8 * math.pi * 2
+		local ca, sa = math.cos(a), math.sin(a)
+		box(out, "TreeCrown", "Wedge", ca * 0.95, cy + ch / 2, sa * 0.95, 2 * 1.9 * math.tan(math.pi / 8) + 0.2, ch, 1.9, if f % 2 == 0 then "#2f7244" else "#2c6a3e", "Grass", { lod = "both", ry = math.atan2(-ca, -sa) })
 	end
 	-- The star on top, glowing.
 	for k = 0, 4 do
@@ -621,7 +632,12 @@ local function plazaThings(): { Piece }
 	end
 	for _, s in { { -78, 46, math.pi }, { -40, 46, math.pi }, { 40, 46, math.pi }, { -78, -46, 0 }, { 40, -46, 0 }, { 78, -46, 0 } } do
 		local a, b = l(s[1], s[2])
+		local from = #out + 1
 		Kit.bench(out, a, 0, b, s[3])
+		-- (Legs drawn as far as the seat is, so on phones no bench floats.)
+		for i = from, #out do
+			out[i].lod = "near"
+		end
 		box(out, "BenchSnow", "Block", a, 2.75, b - math.cos(s[3]) * 0.85, 5, 0.25, 0.3, SNOW, "Snow", { lod = "fine", ry = s[3] })
 	end
 	do
@@ -643,16 +659,48 @@ local function plazaThings(): { Piece }
 	end
 	post(out, "StringPole", 0 - ca + (-15), 0, 42 - cb, 14, 0.5, "#1f2326", "Metal", { lod = "near", solid = true })
 	post(out, "StringPole", 0 - ca + (-15), 0, -30 - cb, 14, 0.5, "#1f2326", "Metal", { lod = "near", solid = true })
-	-- The village's map board by the walk up from the road.
+	-- The village's map board by the walk up from the road: a painted plan on each face, turned the way
+	-- you're looking (what's up on it is ahead of you), with a dot for where you stand and a key.
 	do
 		local a, b = l(-24, -50)
-		for _, e in { -4.6, 4.6 } do
-			box(out, "MapPost", "Block", a + e, 3.6, b, 0.8, 7.2, 0.8, "#5a3a22", "Wood", { lod = "near", solid = true })
+		local BW, BH, BY = 13, 7, 5.6
+		for _, e in { -BW / 2 - 0.4, BW / 2 + 0.4 } do
+			box(out, "MapPost", "Block", a + e, 4.7, b, 0.8, 9.4, 0.8, "#5a3a22", "Wood", { lod = "near", solid = true })
 		end
-		box(out, "MapBoard", "Block", a, 5, b - 0.1, 8.4, 4.6, 0.3, "#24452f", "Wood", { lod = "near", text = "ALPENGLOW\nVILLAGE", tc = "#ffe9b0", font = "LuckiestGuy", both = true, ry = math.pi })
-		box(out, "MapRoof", "Wedge", a, 7.95, b - 0.6, 10.4, 1.3, 1.3, "#5a3a22", "WoodPlanks", { lod = "near", ry = math.pi })
-		box(out, "MapRoof", "Wedge", a, 7.95, b + 0.6, 10.4, 1.3, 1.3, "#5a3a22", "WoodPlanks", { lod = "near" })
-		box(out, "MapRoofSnow", "Block", a, 8.7, b, 10.2, 0.35, 1.4, SNOW, "Snow", { lod = "fine" })
+		box(out, "MapBoard", "Block", a, BY, b, BW, BH, 0.3, "#24452f", "Wood", { lod = "near" })
+		local S = 0.0165 -- board studs to a village stud
+		local MIDB = -30 -- the village b at the plan's middle
+		for _, s in { -1, 1 } do
+			-- (s = -1: the face you read looking along +b, the plan's right side is +a.)
+			local ry = if s > 0 then math.pi else 0
+			local right = -s
+			local py, pa = BY - 0.55, a - right * 3
+			box(out, "MapTitle", "Block", a, BY + BH / 2 - 0.75, b + s * 0.2, BW - 1, 1, 0.12, "#24452f", "Wood", { lod = "near", text = "ALPENGLOW VILLAGE", tc = "#ffe9b0", font = "LuckiestGuy", ry = ry, noFrame = true })
+			box(out, "MapPlan", "Block", pa, py, b + s * 0.19, 6.2, 5.1, 0.1, "#dfe9ee", "SmoothPlastic", { lod = "near" })
+			local function mark(n: string, ma: number, mb: number, w: number, h: number, c: string, up: number, shape: string?)
+				box(out, n, shape or "Block", pa + ma * S, py - s * (mb - MIDB) * S, b + s * (0.24 + up), w * S, h * S, 0.06, c, "SmoothPlastic", { lod = "near" })
+			end
+			mark("MapRoad", 0, -88, 370, 26, "#7d838a", 0)
+			mark("MapPlaza", 0, 0, 210, 110, "#c9c2b6", 0)
+			mark("MapPark", (Town.PARK.a0 + Town.PARK.a1) / 2, (Town.PARK.b0 + Town.PARK.b1) / 2, 100, 40, "#7d838a", 0)
+			mark("MapRink", Town.RINK.a, Town.RINK.b, Town.RINK.len, Town.RINK.wid, "#58b6e0", 0.03)
+			mark("MapTree", Town.TREE.a, Town.TREE.b, 24, 24, "#2f7244", 0.03)
+			local key = { { "CAFE", "#e8a33d" }, { "SKI RENTALS", "#3f7fc4" }, { "TICKET HALL", "#c0392b" }, { "GEAR SHOP", "#3f9d5a" }, { "BAKERY", "#d9779a" }, { "INN", "#8e5bb5" } }
+			for i, shop in Town.SHOPS do
+				local across = shop.ia ~= 0
+				mark("MapShop", shop.a + shop.ia * 15, shop.b + shop.ib * 15, if across then 30 else shop.w, if across then shop.w else 30, key[i][2], 0.03)
+				local ky = BY + 1.62 - (i - 1) * 0.7
+				box(out, "MapKey", "Block", a + right * 0.75, ky, b + s * 0.2, 0.42, 0.42, 0.12, key[i][2], "SmoothPlastic", { lod = "near" })
+				box(out, "MapKeyName", "Block", a + right * 3.65, ky, b + s * 0.2, 4.9, 0.62, 0.12, "#24452f", "Wood", { lod = "near", text = key[i][1], tc = "#fff4e0", font = "LuckiestGuy", ry = ry, noFrame = true })
+			end
+			-- You are here.
+			mark("MapHere", -24, -50, 20, 20, "#ff3b30", 0.06)
+			box(out, "MapKey", "Block", a + right * 0.75, BY + 1.62 - 6 * 0.7, b + s * 0.2, 0.42, 0.42, 0.12, "#ff3b30", "SmoothPlastic", { lod = "near" })
+			box(out, "MapKeyName", "Block", a + right * 3.65, BY + 1.62 - 6 * 0.7, b + s * 0.2, 4.9, 0.62, 0.12, "#24452f", "Wood", { lod = "near", text = "YOU ARE HERE", tc = "#fff4e0", font = "LuckiestGuy", ry = ry, noFrame = true })
+		end
+		box(out, "MapRoof", "Wedge", a, 9.95, b - 0.8, BW + 2.6, 1.3, 1.6, "#5a3a22", "WoodPlanks", { lod = "near" })
+		box(out, "MapRoof", "Wedge", a, 9.95, b + 0.8, BW + 2.6, 1.3, 1.6, "#5a3a22", "WoodPlanks", { lod = "near", ry = math.pi })
+		box(out, "MapRoofSnow", "Block", a, 10.7, b, BW + 2.4, 0.35, 1.4, SNOW, "Snow", { lod = "fine" })
 	end
 	-- A hot cocoa cart by the rink: a red wooden cart with a striped roof, mugs and a big pot.
 	do
@@ -667,7 +715,7 @@ local function plazaThings(): { Piece }
 		for k = 0, 5 do
 			box(out, "CartAwning", "Block", a - 3.1 + k * 1.24, 9, b, 1.24, 0.3, 4.6, if k % 2 == 0 then "#c62828" else "#fff8e7", "Fabric", { lod = "near" })
 		end
-		box(out, "CartSign", "Block", a, 3, b - 1.85, 5.6, 1.6, 0.2, "#fff8e7", "Wood", { lod = "near", text = "HOT COCOA", tc = "#7a1f1f", font = "LuckiestGuy" })
+		box(out, "CartSign", "Block", a, 3, b - 1.85, 5.6, 1.6, 0.2, "#5a2d1a", "Wood", { lod = "near", text = "HOT COCOA", tc = "#fff4e0", font = "LuckiestGuy" })
 		box(out, "CocoaPot", "Cylinder", a - 1.6, 5.2, b, 1.6, 1.8, 1.8, "#9e9e9e", "Metal", { lod = "near", rz = HALF_PI })
 		for k = 0, 3 do
 			box(out, "Mug", "Cylinder", a + 0.6 + k * 0.9, 4.85, b - 0.8, 0.8, 0.6, 0.6, if k % 2 == 0 then "#f4f1ea" else "#c62828", "SmoothPlastic", { lod = "fine", rz = HALF_PI })
@@ -715,7 +763,7 @@ local function canopyPieces(): { Piece }
 	box(out, "CanopySnow", "Block", 0, CH + 2.7, 0, CW - 0.6, 0.7, CD - 0.6, SNOW, "Snow", { lod = "both" })
 	for _, s in { -1, 1 } do
 		box(out, "CanopyBand", "Block", 0, CH + 0.6, s * (CD / 2 + 0.05), CW + 0.1, 1, 0.1, "#d7263d", "SmoothPlastic", { lod = "near" })
-		box(out, "CanopyName", "Block", 0, CH + 1.4, s * (CD / 2 + 0.12), 22, 2.2, 0.1, "#f4f1ea", "SmoothPlastic", { lod = "near", text = "PEAK FUEL", tc = "#d7263d", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
+		box(out, "CanopyName", "Block", 0, CH + 1.4, s * (CD / 2 + 0.12), 22, 2.2, 0.1, "#d7263d", "SmoothPlastic", { lod = "near", text = "PEAK FUEL", tc = "#ffffff", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
 		box(out, "CanopyBand", "Block", s * (CW / 2 + 0.05), CH + 0.6, 0, 0.1, 1, CD + 0.1, "#d7263d", "SmoothPlastic", { lod = "near" })
 		-- Icicles along the front and back.
 		for k = 0, 13 do
@@ -755,7 +803,7 @@ local function martPieces(): { Piece }
 	end
 	box(out, "WoodRoof", "Block", fa, 4.6, -4.4, 8.4, 0.3, 3.6, "#5a3a22", "WoodPlanks", { lod = "near", rx = 0.12 })
 	box(out, "WoodRoofSnow", "Block", fa, 4.95, -4.4, 8, 0.3, 3.2, SNOW, "Snow", { lod = "fine", rx = 0.12 })
-	box(out, "WoodSign", "Block", fa, 5.9, -6.25, 5, 1.2, 0.2, "#f8f2e8", "Wood", { lod = "near", text = "FIREWOOD", tc = "#5a3a22", font = "LuckiestGuy" })
+	box(out, "WoodSign", "Block", fa, 5.9, -6.25, 5, 1.2, 0.2, "#5a3a22", "Wood", { lod = "near", text = "FIREWOOD", tc = "#fff4e0", font = "LuckiestGuy" })
 	-- Sledges leaning on the wall.
 	for k = 0, 2 do
 		local sa = W / 2 - 4 - k * 2.6
@@ -772,7 +820,7 @@ local function martPieces(): { Piece }
 	box(out, "CageSign", "Block", pa, 6.6, 4.4, 3.6, 1, 0.15, "#d7263d", "SmoothPlastic", { lod = "fine", text = "PROPANE", tc = "#ffffff", font = "LuckiestGuy" })
 	-- An air and water machine.
 	box(out, "AirPump", "Block", -W / 2 - 4, 2.4, 0, 1.8, 4.8, 1.4, "#1e88e5", "SmoothPlastic", { lod = "near", solid = true })
-	box(out, "AirSign", "Block", -W / 2 - 4, 4.2, -0.75, 1.6, 0.9, 0.08, "#ffffff", "SmoothPlastic", { lod = "fine", text = "AIR", tc = "#1e88e5", font = "LuckiestGuy" })
+	box(out, "AirSign", "Block", -W / 2 - 4, 4.2, -0.75, 1.6, 0.9, 0.08, "#0d3b66", "SmoothPlastic", { lod = "fine", text = "AIR", tc = "#ffffff", font = "LuckiestGuy" })
 	return out
 end
 
@@ -789,7 +837,7 @@ local function pylonPieces(): { Piece }
 		box(out, "LogoPeak", "Wedge", -1.1, 16.4, s * 0.66, 0.08, 3, 2.4, "#5b6b7a", "SmoothPlastic", { lod = "near", ry = if s > 0 then HALF_PI else -HALF_PI })
 		box(out, "LogoPeak", "Wedge", 1.1, 16.4, s * 0.66, 0.08, 3, 2.4, "#5b6b7a", "SmoothPlastic", { lod = "near", ry = if s > 0 then -HALF_PI else HALF_PI })
 		box(out, "PylonName", "Block", 0, 13.6, s * 0.66, 8.6, 2.4, 0.08, "#d7263d", "SmoothPlastic", { lod = "near", text = "PEAK FUEL", tc = "#ffffff", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
-		box(out, "PriceBoard", "Block", 0, 9.8, s * 0.66, 8.4, 2.6, 0.08, "#f4f1ea", "SmoothPlastic", { lod = "near", text = "OPEN ALL WINTER", tc = "#0d1b2a", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
+		box(out, "PriceBoard", "Block", 0, 9.8, s * 0.66, 8.4, 2.6, 0.08, "#1b2f44", "SmoothPlastic", { lod = "near", text = "OPEN ALL WINTER", tc = "#ffffff", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
 	end
 	box(out, "PylonCap", "Block", 0, 18.6, 0, 10, 0.5, 1.8, "#3e4044", "Metal", { lod = "near" })
 	box(out, "PylonSnow", "Block", 0, 19, 0, 9.8, 0.4, 1.6, SNOW, "Snow", { lod = "fine" })
@@ -828,7 +876,7 @@ local function parkPieces(): { Piece }
 	end
 	box(out, "PayMachine", "Block", -w / 2 + 6, 2.6, d / 2 - 2, 1.8, 5.2, 1.4, "#1f4e79", "SmoothPlastic", { lod = "near", solid = true })
 	box(out, "PayScreen", "Block", -w / 2 + 6, 3.9, d / 2 - 2.72, 1.2, 0.9, 0.06, "#7cc6f2", "Neon", { lod = "fine" })
-	box(out, "PayFree", "Block", -w / 2 + 6, 2.8, d / 2 - 2.74, 1.4, 0.7, 0.06, "#ffffff", "SmoothPlastic", { lod = "fine", text = "FREE", tc = "#1f4e79", font = "LuckiestGuy" })
+	box(out, "PayFree", "Block", -w / 2 + 6, 2.8, d / 2 - 2.74, 1.4, 0.7, 0.06, "#0d2c47", "SmoothPlastic", { lod = "fine", text = "FREE", tc = "#ffffff", font = "LuckiestGuy" })
 	post(out, "ParkSignPost", -w / 2 + 10, 0, d / 2 + 1, 8, 0.4, "#5b5d61", "Metal", { lod = "near" })
 	box(out, "ParkSign", "Block", -w / 2 + 10, 8.6, d / 2 + 1, 3.4, 3.4, 0.25, "#1e5aa8", "SmoothPlastic", { lod = "near", text = "P", tc = "#ffffff", font = "LuckiestGuy", ry = math.pi, both = true })
 	return out
@@ -855,8 +903,8 @@ local function archPieces(): { Piece }
 		span(out, "ArchBrace", "Block", { a, H - 7, 0 }, { a - sx * 4, H - 2.6, 0 }, 0.8, 0.8, "#6b4428", "Wood", { lod = "near" })
 	end
 	box(out, "ArchBeam", "Block", 0, H - 1.6, 0, ARCH_HALF * 2 + 6, 2.2, 2.2, "#6b4428", "Wood", { lod = "both" })
-	box(out, "ArchRoof", "Wedge", 0, H + 0.6, -0.9, ARCH_HALF * 2 + 7, 2, 1.8, "#4d3f38", "WoodPlanks", { lod = "near", ry = math.pi })
-	box(out, "ArchRoof", "Wedge", 0, H + 0.6, 0.9, ARCH_HALF * 2 + 7, 2, 1.8, "#4d3f38", "WoodPlanks", { lod = "near" })
+	box(out, "ArchRoof", "Wedge", 0, H + 0.6, -0.9, ARCH_HALF * 2 + 7, 2, 1.8, "#4d3f38", "WoodPlanks", { lod = "near" })
+	box(out, "ArchRoof", "Wedge", 0, H + 0.6, 0.9, ARCH_HALF * 2 + 7, 2, 1.8, "#4d3f38", "WoodPlanks", { lod = "near", ry = math.pi })
 	box(out, "ArchSnow", "Cylinder", 0, H + 1.7, 0, ARCH_HALF * 2 + 6.4, 1.3, 1.3, SNOW, "Snow", { lod = "near" })
 	for _, s in { -1, 1 } do
 		box(out, "ArchSign", "Block", 0, H - 5.2, s * 0.4, ARCH_HALF * 2 - 6, 4.4, 0.3, "#24452f", "Wood", { lod = "near", text = if s < 0 then "SNOWCREST PEAKS" else "BACK TO THE FARMS", tc = "#ffe9b0", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0 })
@@ -887,8 +935,9 @@ local function fingerpost(arms: { { any } }): { Piece }
 		local ca, sa = math.sin(ang), math.cos(ang)
 		-- (The arm's board runs out along ang from the post, its words on both faces.)
 		-- (Its board's long side along ry = ang - 90 degrees: local +x then points along ang.)
-		box(out, "FingerArm", "Block", ca * (len / 2 + 0.4), y, sa * (len / 2 + 0.4), len, 1.6, 0.3, "#f4ead6", "Wood", { lod = "near", ry = ang - HALF_PI, text = text, tc = "#3b2a20", font = "LuckiestGuy", both = true })
-		box(out, "FingerTip", "Wedge", ca * (len + 0.75), y, sa * (len + 0.75), 0.3, 1.6, 0.7, "#f4ead6", "Wood", { lod = "near", ry = ang })
+		box(out, "FingerArm", "Block", ca * (len / 2 + 0.4), y, sa * (len / 2 + 0.4), len, 1.6, 0.3, "#24452f", "Wood", { lod = "near", ry = ang - HALF_PI, text = text, tc = "#ffe9b0", font = "LuckiestGuy", both = true })
+		-- (The arrow's point: a square of the same board on its corner, half of it past the arm's end.)
+		box(out, "FingerTip", "Block", ca * (len + 0.4), y, sa * (len + 0.4), 1.12, 1.12, 0.26, "#24452f", "Wood", { lod = "near", ry = ang - HALF_PI, rz = math.pi / 4 })
 		box(out, "FingerSnow", "Block", ca * (len / 2 + 0.4), y + 0.88, sa * (len / 2 + 0.4), len, 0.16, 0.34, SNOW, "Snow", { lod = "fine", ry = ang - HALF_PI })
 	end
 	return out
@@ -896,21 +945,22 @@ end
 
 -- The avalanche gallery over the pass in the gorge, just short of the world's corner: a concrete roof on a
 -- mountain's side and columns on the other, its portals lettered, lamps inside, snow over it.
-Town.GALLERY = { v0 = 8690, v1 = 8820 }
+Town.GALLERY = Landscape.SNOW_GALLERY
 local function galleryPieces(len: number): { Piece }
 	local out: { Piece } = {}
 	local WD = Landscape.SHOULDER + 2.5 -- from the road's middle to the inside of the wall / columns
 	local H = 14
 	local CONC = "#b9bbbe"
 	-- (Frame: the gallery's middle on the road, +z along the road, +x across.)
-	box(out, "GalleryWall", "Block", -WD - 1.2, H / 2, 0, 2.4, H, len, CONC, "Concrete", { lod = "both", solid = true })
+	box(out, "GalleryWall", "Block", -WD - 1.2, H / 2 - 1.5, 0, 2.4, H + 3, len, CONC, "Concrete", { lod = "both", solid = true })
 	box(out, "GalleryRoof", "Block", 0, H + 0.9, 0, WD * 2 + 5, 1.8, len, CONC, "Concrete", { lod = "both", solid = true })
-	box(out, "GalleryFill", "Wedge", -WD - 0.4, H + 3.4, 0, len, 3.2, 4, "#d9dde1", "Snow", { lod = "both", ry = -HALF_PI })
+	-- (Its snow runs on from the roof over the wall's top into the bank behind it, Landscape's.)
+	box(out, "GalleryFill", "Block", -WD - 5, H + 1.55, 0, 10, 2.2, len - 0.8, SNOW, "Snow", { lod = "both", rz = -0.08 })
 	box(out, "GallerySnow", "Block", 0.8, H + 2.2, 0, WD * 2 + 2.6, 0.9, len - 0.6, SNOW, "Snow", { lod = "both" })
 	local n = math.floor(len / 10)
 	for k = 0, n do
 		local z = -len / 2 + k * len / n
-		box(out, "GalleryColumn", "Block", WD + 1, H / 2, z, 1.8, H, 1.8, CONC, "Concrete", { lod = "both", solid = true })
+		box(out, "GalleryColumn", "Block", WD + 1, H / 2 - 1.5, z, 1.8, H + 3, 1.8, CONC, "Concrete", { lod = "both", solid = true })
 		box(out, "GalleryHaunch", "Wedge", WD - 0.3, H - 1, z, 1.8, 2, 2.4, CONC, "Concrete", { lod = "near", ry = HALF_PI, rx = math.pi })
 		if k < n then
 			box(out, "GalleryLamp", "Block", -WD + 0.1, H - 1.5, z + len / n / 2, 0.4, 0.6, 2.4, "#fff3d0", "Neon", { lod = "near", lamp = "#ffe7b0" })
@@ -981,11 +1031,23 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 				local p, q = pts[k], pts[k + 1]
 				local dx, dz, dy = q[1] - p[1], q[2] - p[2], q[3] - p[3]
 				local len = math.sqrt(dx * dx + dz * dz)
-				local nx, nz = dz / len, -dx / len
-				local ry = math.atan2(dx, dz) - yaw
-				local rx = -math.atan2(dy, len)
+				-- The road's side at one of its points, square to the way through it: consecutive
+				-- pieces of a line meet there, round the outside of a bend too.
+				local function sideAt(i: number): (number, number)
+					local e, f = pts[math.max(1, i - 1)], pts[math.min(#pts, i + 1)]
+					local ex, ez = f[1] - e[1], f[2] - e[2]
+					local el = math.sqrt(ex * ex + ez * ez)
+					return ez / el, -ex / el
+				end
+				local sx0, sz0 = sideAt(k)
+				local sx1, sz1 = sideAt(k + 1)
 				local function line(n: string, off: number, w: number, c: string, clear: number)
-					local gx, gz = (p[1] + q[1]) / 2 + nx * off, (p[2] + q[2]) / 2 + nz * off
+					local x0, z0 = p[1] + sx0 * off, p[2] + sz0 * off
+					local x1, z1 = q[1] + sx1 * off, q[2] + sz1 * off
+					local gx, gz = (x0 + x1) / 2, (z0 + z1) / 2
+					local run = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
+					local ry = math.atan2(x1 - x0, z1 - z0) - yaw
+					local rx = -math.atan2(dy, run)
 					if #others > 0 and nearestOf(others, gx, gz) < clear then
 						return
 					end
@@ -993,7 +1055,7 @@ local function paintRoad(out: { Spot }, pts: { { number } }, first: number, last
 					local lu, lv = wx * cy - wz * sy, wx * sy + wz * cy
 					local g = groundOf(gx, gz)
 					local y = g + PAINT_UP - 0.2 - oy
-					box(list, n, "Block", lu, y, lv, w, 0.4, len + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
+					box(list, n, "Block", lu, y, lv, w, 0.4, run + 0.3, c, "SmoothPlastic", { lod = "near", ry = ry, rx = rx })
 				end
 				line("RoadEdgeLine", PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
 				line("RoadEdgeLine", -PAINT_EDGE, 0.7, "#f2eee4", Landscape.ROAD_HALF + 3)
