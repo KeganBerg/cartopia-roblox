@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for the Meridian Museum and its secret, the Midnight Museum (shared/Museum, shared/
+-- Tests for the Velora Museum and its secret, the Midnight Museum (shared/Museum, shared/
 -- CityQuests.torn, shared/SideQuests "museum", server/Museum's plates): the museum stands on its own
 -- block, the heist wing's rooms join up in order, every start and end has floor under it and
 -- nothing solid in it, the gallery's pale boards make a way through, the Spinning Floor's stones
@@ -110,7 +110,7 @@ return function(test)
 		assert(#t == 5, "five pieces")
 		local seen = {}
 		for k, p in ipairs(t) do
-			assert(Metro.inside(p.stop.x, p.stop.z), `piece {k} isn't in Meridian`)
+			assert(Metro.inside(p.stop.x, p.stop.z), `piece {k} isn't in Velora`)
 			assert(not Museum.onBlock(p.stop.x, p.stop.z), `piece {k} is at the museum`)
 			assert(Museum.ORDER[p.number] and Museum.SYMBOLS[Museum.ORDER[p.number]] == p.symbol, `piece {k}'s number`)
 			assert(not seen[p.number], "a number twice")

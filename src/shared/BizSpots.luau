@@ -1,6 +1,6 @@
 --!strict
 -- Where the businesses stand (shared/Business): the Hot Dog Carts' pitches, one in each of
--- Meridian's parks on the path in from the east, and the Corner Cafes, the cafes nearest the
+-- Velora's parks on the path in from the east, and the Corner Cafes, the cafes nearest the
 -- middle of the city that have no flat over them (so the FOR LEASE hoop has the sidewalk by the
 -- door to itself). Each server hands them out in order: the first player to buy a cart gets the
 -- first pitch free in that server, and so on (server/Business); the same business keeps its name,

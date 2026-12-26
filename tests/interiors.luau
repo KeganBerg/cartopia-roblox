@@ -1,4 +1,4 @@
--- shared/Interiors: every business on Meridian City's streets is furnished, inside its own walls.
+-- shared/Interiors: every business on Velora City's streets is furnished, inside its own walls.
 return function(test)
 	local Interiors = require("../src/shared/Interiors")
 	local Metro = require("../src/shared/Metro")
@@ -21,7 +21,7 @@ return function(test)
 				local pieces = Interiors.unit(kind, W, 12345)
 				assert(#pieces > 30, `{kind} at {W} wide has only {#pieces} pieces`)
 				-- (Cactus Junction's three are each built once, in one place, so they may carry more
-				-- detail than the shop kinds repeated down every Meridian street.)
+				-- detail than the shop kinds repeated down every Velora street.)
 				local limit = if kind == "gasshop" or kind == "diner" or kind == "general" or kind == "snowmart" or string.find(kind, "^lodge") then 1100 elseif ONE_OFF[kind] then 800 else 450
 				assert(#pieces < limit, `{kind} at {W} wide has {#pieces} pieces`)
 				for _, p in pieces do
@@ -96,7 +96,7 @@ return function(test)
 				lobbies += 1
 			end
 		end
-		assert(lobbies >= 20, `only {lobbies} tower lobbies in Meridian`)
+		assert(lobbies >= 20, `only {lobbies} tower lobbies in Velora`)
 		for _, W in { 22, 30, 46, 60 } do
 			for _, p in Interiors.unit("lobby", W, 99) do
 				-- Nothing solid stands in the aisle from the door to the lifts, except the turnstiles.

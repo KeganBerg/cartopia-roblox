@@ -1,5 +1,5 @@
 --!nocheck
--- Meridian City's civic blocks (shared/CityServices) with the city round them, for a look:
+-- Velora City's civic blocks (shared/CityServices) with the city round them, for a look:
 -- the services' buildings built like client/CityServices builds them, the streets, sidewalks,
 -- street props (client/CityProps' models), towers as boxes, and a few seconds of traffic so the
 -- buildings can be seen next to the cars. Checks the buildings stay inside their blocks' lots.
@@ -9,7 +9,7 @@
 --
 -- u/v are in the city's frame (shared/Metro), h over the street's top.
 --
--- DEPOT=1: Meridian Parcel Co.'s courier depot (server/TaxiRank.buildDepot) on the post office's
+-- DEPOT=1: Velora Parcel Co.'s courier depot (server/TaxiRank.buildDepot) on the post office's
 -- forecourt, looked at from across the avenue (the eye and look default to it), with a car at its
 -- kerb carrying the roof parcel rack (GOLD=1: rank 5's gold one) and a load waiting by the door.
 

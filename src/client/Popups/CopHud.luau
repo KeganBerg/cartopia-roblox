@@ -7,7 +7,7 @@
 --   - the ON DUTY card the first time they go on duty: what to do and what they can win (later
 --     times, a toast);
 --   - the BUSTED card once server/Chase has paid a bust ("CopPrize" attribute): the driver's stars,
---     the coins and XP, TOP COP at the tenth bust and the Meridian PD Cruiser at the 25th;
+--     the coins and XP, TOP COP at the tenth bust and the Velora PD Cruiser at the 25th;
 --   - every on-duty driver's light bar flashing red and blue (server/Chase adds the two lamps to the
 --     duty car), with a soft siren now and then near the camera.
 
@@ -107,7 +107,7 @@ local function dutyCard(ctx: any, done: () -> ())
 		{ "🚓", "Box them in until they stop: BUSTED!" },
 		{ "💰", "Win half their bounty every bust" },
 		{ "🏅", `{Chase.COP_TITLE_AT} busts: the TOP COP title` },
-		{ "🚔", `{Chase.CRUISER_AT} busts: the Meridian PD Cruiser` },
+		{ "🚔", `{Chase.CRUISER_AT} busts: the Velora PD Cruiser` },
 	}
 	for i, r in rows do
 		local y = 76 + (i - 1) * 46

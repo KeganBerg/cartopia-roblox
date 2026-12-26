@@ -182,7 +182,7 @@ function Mixer.held(): boolean
 	return next(holds) ~= nil
 end
 
--- How far down you are in a place with a soundscape of its own (the sewers under Meridian, the
+-- How far down you are in a place with a soundscape of its own (the sewers under Velora, the
 -- ice cave), 0..1. client/PlaceSounds sets it; the game's music, Rave Mode's, the club's and the
 -- Hub's crowd give way by that much, so down there only the place's own sounds and music play
 -- (Kegan, 2026-12-14). The town's outdoor beds and birds follow PlaceSounds.cover, the same thing.

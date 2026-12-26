@@ -1,4 +1,4 @@
-// Catches city pieces that float or stick through each other in Meridian City and Downtown
+// Catches city pieces that float or stick through each other in Velora City and Downtown
 // Highvale (shared/Metro, shared/Downtown, shared/MetroEdge): a street-name blade hanging in the
 // air four studs off its pole (2026-12-14) or a sign pushed through a signal pole. Also the shops'
 // furnishings (shared/Interiors), tower floors (shared/Floors) and farm props (shared/FarmProps),
@@ -147,7 +147,7 @@ const MODEL = { 'prop:lamp': [0.8, 17], 'prop:hydrant': [1.2, 2.5], 'prop:bin': 
 export function check(city) {
   const items = []
   const add = (b, meta) => { b.meta = meta; items.push(b) }
-  for (const [src, list, yawed] of [['Meridian', city.metro, true], ['Highvale', city.downtown, false]]) {
+  for (const [src, list, yawed] of [['Velora', city.metro, true], ['Highvale', city.downtown, false]]) {
     list.forEach((s, si) => {
       const frame = { p: [s.x, s.y - SINK, s.z], R: yawed ? Ry(s.yaw) : I }
       for (const p of s.pieces) {

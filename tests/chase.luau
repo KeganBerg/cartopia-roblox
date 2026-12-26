@@ -1,6 +1,6 @@
 --!nocheck
 -- shared/Chase: police chases' rules and prizes (Kegan's approved numbers, 2026-12-23) and the
--- police cars' streets and routes in Meridian City and Downtown Highvale.
+-- police cars' streets and routes in Velora City and Downtown Highvale.
 return function(test)
 	local Chase = require("../src/shared/Chase")
 	local CityStreets = require("../src/shared/CityStreets")
@@ -134,14 +134,14 @@ return function(test)
 			clock += t
 		end
 	end
-	-- A point on Meridian's streets.
+	-- A point on Velora's streets.
 	local M = CityStreets.MERIDIAN
 	local mx, mz = CityStreets.toWorld(M, M.xs[3], M.zs[3])
 
 	test("chase server: stars come one at a time, never faster than the rules", function()
 		local s, _, wait = newServer()
 		assert(not Server.start(s, 1, 0, 0) or CityStreets.at(0, 0, Chase.GIVE_UP), "only in or by a city")
-		assert(Server.start(s, 1, mx, mz), "starts on Meridian's streets")
+		assert(Server.start(s, 1, mx, mz), "starts on Velora's streets")
 		assert(not Server.star(s, 1, 2), "no second star straight away")
 		wait(Chase.MIN_STAR)
 		assert(Server.star(s, 1, 2), "a second star after MIN_STAR")
@@ -275,7 +275,7 @@ return function(test)
 		assert(Server.arrest(s, 1, 3, 10, "B") == nil, "off duty: no bust")
 	end)
 
-	test("chase server: TOP COP at the tenth bust, the Meridian PD Cruiser at the 25th, once", function()
+	test("chase server: TOP COP at the tenth bust, the Velora PD Cruiser at the 25th, once", function()
 		local s, paid, wait = newServer()
 		Server.duty(s, 1, true)
 		local titles, cruisers = 0, 0

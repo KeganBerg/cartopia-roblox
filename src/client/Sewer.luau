@@ -1,5 +1,5 @@
 --!strict
--- Under Meridian on this player's screen (shared/Sewer has the layout, shared/SideQuests the
+-- Under Velora on this player's screen (shared/Sewer has the layout, shared/SideQuests the
 -- secret Side Quest "Down the Drain", server/SideQuests moves it on and pays it):
 --
 --   the drain on the city square's lawn (green mist, a rat, press E to climb down) and the manhole
@@ -551,7 +551,7 @@ local function drain(parent: Instance)
 				local banner = script.Parent:FindFirstChild("PlaceBanner")
 				if banner and banner:IsA("ModuleScript") then
 					pcall(function()
-						(require :: any)(banner).show("UNDER MERIDIAN", "Find the three valves", nil, true)
+						(require :: any)(banner).show("UNDER VELORA", "Find the three valves", nil, true)
 					end)
 				end
 			end)

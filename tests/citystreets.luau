@@ -1,5 +1,5 @@
 -- shared/CityStreets: the street grids the city traffic (client/WorldLife) and people
--- (client/CityLife) share in Meridian City and Downtown Highvale, and their traffic lights.
+-- (client/CityLife) share in Velora City and Downtown Highvale, and their traffic lights.
 return function(test)
 	local CityStreets = require("../src/shared/CityStreets")
 	local Metro = require("../src/shared/Metro")
@@ -49,7 +49,7 @@ return function(test)
 
 	test("citystreets: both cities' grids, lights inside them only, parks", function()
 		local M, H = CityStreets.MERIDIAN, CityStreets.HIGHVALE
-		assert(#M.xs == #Metro.U_LINES and #M.zs == #Metro.V_LINES, "Meridian's streets")
+		assert(#M.xs == #Metro.U_LINES and #M.zs == #Metro.V_LINES, "Velora's streets")
 		assert(#H.xs == #Landscape.CITY_LINES, "Highvale's streets")
 		for _, d in { M, H } do
 			for k = 2, #d.xs do
@@ -73,23 +73,23 @@ return function(test)
 		end
 		local mx, mz = Metro.toWorld(Metro.U_LINES[3], Metro.V_LINES[2])
 		local lx, lz = CityStreets.toLocal(M, mx, mz)
-		assert(math.abs(lx - Metro.U_LINES[3]) < 1e-6 and math.abs(lz - Metro.V_LINES[2]) < 1e-6, "Meridian's frame is Metro's")
+		assert(math.abs(lx - Metro.U_LINES[3]) < 1e-6 and math.abs(lz - Metro.V_LINES[2]) < 1e-6, "Velora's frame is Metro's")
 		local parks = 0
 		for _ in M.parks do
 			parks += 1
 		end
-		assert(parks == #Metro.parks() and parks > 0, "Meridian's parks")
+		assert(parks == #Metro.parks() and parks > 0, "Velora's parks")
 		assert(not CityStreets.walkable(H, #H.xs - 1, #H.zs - 1), "Highvale Square is walked round only on its far sides")
 	end)
 
 	test("citystreets: the lights' lamps sit on both cities' light boxes", function()
-		-- Meridian: a crossing spot's Signal pieces are at the poles' corners at the lamps' heights.
+		-- Velora: a crossing spot's Signal pieces are at the poles' corners at the lamps' heights.
 		local function check(pieces: { any }, lens: number, frameY: number, label: string)
 			local found = 0
 			for _, p in pieces do
 				if p.n == "Signal" then
 					found += 1
-					-- (Along Meridian's race boulevard the poles stand further out across it: CityStreets.pole.)
+					-- (Along Velora's race boulevard the poles stand further out across it: CityStreets.pole.)
 					local wide = math.abs(math.abs(p.v) - CityStreets.POLE - Metro.RACE.extra) < 1e-6
 					assert(math.abs(math.abs(p.u) - CityStreets.POLE) < 1e-6 and (math.abs(math.abs(p.v) - CityStreets.POLE) < 1e-6 or wide), `{label}: lamp off the pole`)
 					local y = frameY + p.y
@@ -113,7 +113,7 @@ return function(test)
 				n += check(s.pieces, CityStreets.MERIDIAN.lens, s.y - 0.6, "meridian")
 			end
 		end
-		assert(n > 0, "Meridian has lights")
+		assert(n > 0, "Velora has lights")
 		n = 0
 		for _, s in Downtown.spots(Landscape, "summer") do
 			n += check(s.pieces, CityStreets.HIGHVALE.lens, s.y - 0.6, "highvale")
@@ -122,7 +122,7 @@ return function(test)
 	end)
 
 	test("citystreets: a car left in a city parks at the kerb, clear of the city's own parked cars", function()
-		-- Meridian's parked cars and Highvale's (shared/Metro.props, shared/Downtown.props).
+		-- Velora's parked cars and Highvale's (shared/Metro.props, shared/Downtown.props).
 		local parked: { [string]: { { number } } } = { meridian = {}, highvale = {} }
 		for _, p in Metro.props() do
 			if p.name == "car" then
@@ -154,9 +154,9 @@ return function(test)
 							sz = math.min(sz, math.abs(z - l))
 						end
 						local fromMiddle = if along == "z" then sx else sz
-						-- (In Meridian, in an empty sidewalk bay where its block has one: shared/Metro.bays.)
+						-- (In Velora, in an empty sidewalk bay where its block has one: shared/Metro.bays.)
 						local bay = d == CityStreets.MERIDIAN and math.abs(fromMiddle - (Metro.STEP / 2 - Metro.BAY_CAR)) < 1e-6
-						-- (Further out along Meridian's race boulevard, as wide again as its kerbs stand back.)
+						-- (Further out along Velora's race boulevard, as wide again as its kerbs stand back.)
 						local wide = d == CityStreets.MERIDIAN and math.abs(fromMiddle - 11 - Metro.RACE.extra) < 1e-6
 						assert(bay or wide or math.abs(fromMiddle - 11) < 1e-6, `{d.name}: parked {fromMiddle} from the middle`)
 						for _, q in parked[d.name] do

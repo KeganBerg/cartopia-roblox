@@ -1,7 +1,7 @@
 --!strict
--- Taxi and delivery jobs in Meridian City and Downtown Highvale (Kegan's pick, plan and pay approved
+-- Taxi and delivery jobs in Velora City and Downtown Highvale (Kegan's pick, plan and pay approved
 -- 2026-12-23, "Build it as shown"). Start a shift at a taxi rank (Sal's Cabs by the Lollipop Lodge
--- in Meridian, or the rank on Highvale's square) and the city keeps sending you fares in your own
+-- in Velora, or the rank on Highvale's square) and the city keeps sending you fares in your own
 -- car: a rider waves at the kerb outside a shop, you pull up, they get in, and you race the meter to
 -- the shop they want. Every fare is different: riders in a hurry, tourists who pay extra for a
 -- landmark on the way, groups with three stops, long hauls between the two cities, "follow that
@@ -214,7 +214,7 @@ function Jobs.stops(): { Stop }
 		if math.abs(s - cross) < 40 then
 			continue
 		end
-		-- (Not on a city's outer streets: Meridian's rim cliffs are close behind them; nor off the
+		-- (Not on a city's outer streets: Velora's rim cliffs are close behind them; nor off the
 		-- grid's ends.)
 		local lines = if alongZ then d.zs else d.xs
 		if s < lines[1] + 40 or s > lines[#lines] - 40 then
@@ -276,7 +276,7 @@ function Jobs.stop(key: string): Stop?
 	return BY_KEY[key]
 end
 
--- The ranks: Sal's Cabs in Meridian, outside the Lollipop Lodge by the city's square (where Sal
+-- The ranks: Sal's Cabs in Velora, outside the Lollipop Lodge by the city's square (where Sal
 -- waits for the Rush Hour Fares quest), and Highvale's on its square. Each { city, name, x, y, z,
 -- yaw (the sign faces the street), cx, cz (the kerb in front, where the car pulls up) }.
 export type Rank = { id: string, city: string, name: string, x: number, y: number, z: number, yaw: number, cx: number, cy: number, cz: number }
@@ -289,7 +289,7 @@ function Jobs.ranks(): { Rank }
 	local CityQuests = shared("CityQuests")
 	local f = CityQuests.fares()
 	local r = f.rank
-	-- (Meridian: the rank stands where Sal does; its kerb is the stop of the shop he's outside.)
+	-- (Velora: the rank stands where Sal does; its kerb is the stop of the shop he's outside.)
 	local function kerbOf(x: number, z: number, city: string): Stop?
 		local best, bd = nil, math.huge
 		for _, s in Jobs.stops() do
@@ -346,7 +346,7 @@ local function districtOf(city: string): any
 end
 Jobs.districtOf = districtOf
 
--- Each city's end of the highway between them, in its own frame: Meridian's first street on the
+-- Each city's end of the highway between them, in its own frame: Velora's first street on the
 -- world's diagonal (u = 0), Highvale's outer corner crossing.
 local function highwayEnd(city: string): (number, number)
 	if city == "meridian" then
@@ -556,7 +556,7 @@ function Jobs.toStop(city: string, x: number, z: number, t: Stop): number
 end
 
 ---------------------------------------------------------------------------------------------------
--- Tourists' landmarks (Meridian): pass within SEE studs of one on the way and they pay extra.
+-- Tourists' landmarks (Velora): pass within SEE studs of one on the way and they pay extra.
 
 Jobs.SEE = 260
 export type Landmark = { id: string, name: string, x: number, z: number }
@@ -567,7 +567,7 @@ function Jobs.landmarks(): { Landmark }
 	end
 	local Places = shared("Places")
 	local out: { Landmark } = {}
-	for _, e in { { "raceway", "the Raceway" }, { "arena", "Meridian Arena" }, { "seaport", "the Seaport" }, { "financial", "the bronze bull" }, { "chinatown", "Chinatown's gate" } } do
+	for _, e in { { "raceway", "the Raceway" }, { "arena", "Velora Arena" }, { "seaport", "the Seaport" }, { "financial", "the bronze bull" }, { "chinatown", "Chinatown's gate" } } do
 		local p = Places.get(e[1])
 		if p then
 			table.insert(out, { id = e[1], name = e[2], x = p.x, z = p.z })
@@ -610,26 +610,26 @@ local function look(skin: string, shirt: string, pants: string, top: string, hai
 end
 
 Jobs.RIDERS = {
-	{ id = "gloria", name = "Gloria Finch", look = look("#ffdbac", "#f48fb1", "#5d4037", "jacket", "bun", "#d9d9d9", { coat = "#ad1457", glasses = true, hold = "shopping" }), hello = "To the shops, dear, and mind the bumps!", story = { "My grandson races at the Raceway, you know. Fastest boy in Meridian.", "I baked his team a cake. They ate it before the race. Now he blames the cake.", "He won! First place! I told him it was the cake." } },
+	{ id = "gloria", name = "Gloria Finch", look = look("#ffdbac", "#f48fb1", "#5d4037", "jacket", "bun", "#d9d9d9", { coat = "#ad1457", glasses = true, hold = "shopping" }), hello = "To the shops, dear, and mind the bumps!", story = { "My grandson races at the Raceway, you know. Fastest boy in Velora.", "I baked his team a cake. They ate it before the race. Now he blames the cake.", "He won! First place! I told him it was the cake." } },
 	{ id = "dex", name = "Dex Malone", look = look("#c68642", "#263238", "#37474f", "hoodie", "curly", "#1b1b1b", { coat = "#00897b", hold = "guitar" }), hello = "Gig tonight! Can't be late, man.", story = { "Last week I played to three people and a pigeon.", "The pigeon came back with friends. That's a fanbase.", "Tonight there's a queue round the block. Pigeons too." } },
 	{ id = "priya", name = "Dr. Priya Shah", look = look("#a1665e", "#fafafa", "#1f2a44", "jacket", "ponytail", "#1b1b1b", { coat = "#26a69a", hold = "briefcase" }), twists = { "regular", "hurry", "longhaul" }, hello = "Hospital rounds, then a meeting. Quick as you can.", story = { "Someone came in with a traffic cone stuck on their head. Third this month.", "Turns out it's a dare at the Stunt Park. I've written to the mayor.", "The mayor came in with a cone on his head. I give up." } },
-	{ id = "otto", name = "Otto Brenner", look = look("#f1c27d", "#795548", "#4e342e", "jacket", "short", "#9e9e9e", { coat = "#5d4037", hat = "flat", hatColour = "#3e2723", beard = "#bdbdbd", hold = "map" }), twists = { "regular", "tourist", "longhaul" }, hello = "First time in Meridian! Show me something good.", story = { "In my town the tallest thing is the church. Here I can't see the sky!", "I bought a postcard of the Globe Tower. Then I saw it for real. Better.", "I'm moving here. Don't tell my wife yet." } },
+	{ id = "otto", name = "Otto Brenner", look = look("#f1c27d", "#795548", "#4e342e", "jacket", "short", "#9e9e9e", { coat = "#5d4037", hat = "flat", hatColour = "#3e2723", beard = "#bdbdbd", hold = "map" }), twists = { "regular", "tourist", "longhaul" }, hello = "First time in Velora! Show me something good.", story = { "In my town the tallest thing is the church. Here I can't see the sky!", "I bought a postcard of the Globe Tower. Then I saw it for real. Better.", "I'm moving here. Don't tell my wife yet." } },
 	{ id = "mei", name = "Mei Lin", look = look("#f1c27d", "#c62828", "#212121", "tee", "long", "#1b1b1b", { hold = "takeaway" }), hello = "Dumplings are getting cold. Step on it!", story = { "My nan runs the dumpling stall in Chinatown. Secret recipe.", "A rich man offered her a million coins for it. She said no.", "Then she gave it to the pigeon guy for free. Says he has an honest face." } },
 	{ id = "brock", name = "Brock Stone", look = look("#8d5524", "#d32f2f", "#212121", "tee", "cap", "#1b1b1b", { hatColour = "#1565c0", hold = "duffel" }), twists = { "regular", "hurry", "group" }, hello = "Leg day! Don't make me run there.", story = { "I can lift a car. Not yours, a small one.", "Coach says I should try lifting a book. Weird advice.", "Read my first book. It was about lifting. Five stars." } },
 	{ id = "sterling", name = "Mr. Sterling", look = look("#f1c27d", "#fafafa", "#1f2a44", "jacket", "short", "#5d4037", { coat = "#1f2a44", glasses = true, hold = "briefcase" }), twists = { "regular", "hurry", "longhaul", "follow" }, hello = "The markets wait for no one. Drive.", story = { "I bought shares in a company that makes traffic cones. Business is booming.", "Somebody keeps stealing them at the Stunt Park. Even better for business.", "I may have started the dare myself. Don't tell Dr. Shah." } },
 	{ id = "nova", name = "DJ Nova", look = look("#e0ac69", "#212121", "#37474f", "hoodie", "ponytail", "#ec407a", { coat = "#6a1b9a", hold = "records" }), twists = { "regular", "hurry", "celebrity" }, hello = "These records are vintage. Corners nice and gentle.", story = { "I'm on at the Neon Owl later. The lights dance to my beats.", "Last time the lights danced so hard a bulb flew off. Hit the mayor.", "He wasn't mad. He asked for a song." } },
 	{ id = "bea", name = "Bea Hollow", look = look("#ffdbac", "#80deea", "#3f51b5", "hoodie", "ponytail", "#d84315", { coat = "#ff7043", hold = "lead" }), hello = "Biscuit's been to the groomer. Isn't he handsome?", story = { "Biscuit ran off again yesterday. Found him at the bakery.", "The baker gives him a biscuit every time. That's how he got the name.", "Biscuit has a job there now. Official taste tester." } },
-	{ id = "hank", name = "Hank Diaz", look = look("#c68642", "#ff6f00", "#263238", "jacket", "short", "#3e2723", { coat = "#ff8f00", hat = "hard", hatColour = "#fdd835", beard = "#3e2723", hold = "clipboard" }), twists = { "regular", "group", "longhaul" }, hello = "Site meeting. They're building another tower.", story = { "We found an old road under Meridian while digging. Goes on for miles.", "My boss says it's nothing. Then he told us to stop digging there.", "I saw him go down there with a torch at midnight. Something's going on." } },
+	{ id = "hank", name = "Hank Diaz", look = look("#c68642", "#ff6f00", "#263238", "jacket", "short", "#3e2723", { coat = "#ff8f00", hat = "hard", hatColour = "#fdd835", beard = "#3e2723", hold = "clipboard" }), twists = { "regular", "group", "longhaul" }, hello = "Site meeting. They're building another tower.", story = { "We found an old road under Velora while digging. Goes on for miles.", "My boss says it's nothing. Then he told us to stop digging there.", "I saw him go down there with a torch at midnight. Something's going on." } },
 	{ id = "luna", name = "Luna Park", look = look("#e0ac69", "#8e24aa", "#5d4037", "hoodie", "long", "#212121", { coat = "#7b1fa2", hold = "camera" }), twists = { "regular", "tourist", "follow" }, hello = "I'm a photographer. If you see something cool, slow down!", story = { "I got a picture of a glowing car on the highway at midnight.", "Nobody believes me. The picture is all blurry.", "I saw it again. It waved its headlights at me. I waved back." } },
-	{ id = "theo", name = "Theo Quill", look = look("#ffdbac", "#546e7a", "#424242", "jacket", "buzz", "#bdbdbd", { coat = "#6d4c41", glasses = true, hold = "clipboard" }), hello = "Library, please. My books are overdue. Very overdue.", story = { "I borrowed a book about the sewers under Meridian. Fifteen years ago.", "The fine is now bigger than my house.", "I went down there to see for myself. There's a rat wearing a crown. I'm serious." } },
+	{ id = "theo", name = "Theo Quill", look = look("#ffdbac", "#546e7a", "#424242", "jacket", "buzz", "#bdbdbd", { coat = "#6d4c41", glasses = true, hold = "clipboard" }), hello = "Library, please. My books are overdue. Very overdue.", story = { "I borrowed a book about the sewers under Velora. Fifteen years ago.", "The fine is now bigger than my house.", "I went down there to see for myself. There's a rat wearing a crown. I'm serious." } },
 	{ id = "rosa", name = "Rosa Vega", look = look("#c68642", "#ffb300", "#263238", "hoodie", "curly", "#1b1b1b", { coat = "#00897b", hat = "beret", hatColour = "#c62828", hold = "canvas" }), twists = { "regular", "tourist", "group" }, hello = "Careful with the painting, it's still wet!", story = { "The museum wants to show my paintings! Next to the old masters!", "The night guard says something weird happens in the east wing after dark.", "I painted it. They put it in the east wing. Now it's gone." } },
 	{ id = "kofi", name = "Kofi Mensah", look = look("#8d5524", "#1565c0", "#455a64", "hoodie", "curly", "#2b1d17", { coat = "#00838f" }), twists = { "regular", "hurry", "group" }, hello = "Big game tonight at the Arena. Go Meteors!", story = { "I've been to every Meteors game this season. Every single one.", "Comet the mascot knows my name now. He gives me a high five.", "I found out who's inside Comet. I can never tell anyone. Ever." } },
-	{ id = "ivy", name = "Ivy Thorn", look = look("#ffdbac", "#43a047", "#5d4037", "tee", "long", "#c0392b", { apron = "#a5d6a7", hold = "pie" }), hello = "Flower shop delivery... I mean, I'm the delivery. Just drive!", story = { "I grow the biggest pumpkins in Meridian. On my balcony.", "One got so big it fell off. Landed on a parked car. Not my fault.", "The car was the mayor's. He wants to buy a pumpkin now." } },
+	{ id = "ivy", name = "Ivy Thorn", look = look("#ffdbac", "#43a047", "#5d4037", "tee", "long", "#c0392b", { apron = "#a5d6a7", hold = "pie" }), hello = "Flower shop delivery... I mean, I'm the delivery. Just drive!", story = { "I grow the biggest pumpkins in Velora. On my balcony.", "One got so big it fell off. Landed on a parked car. Not my fault.", "The car was the mayor's. He wants to buy a pumpkin now." } },
 	{ id = "max", name = "Max Power", look = look("#e0ac69", "#ff1744", "#212121", "jacket", "short", "#ffd54f", { coat = "#212121", glasses = true }), twists = { "regular", "hurry", "follow", "celebrity" }, hello = "I'm a stunt driver. Show me what this car can do!", story = { "I once jumped a car over twelve buses. Well, three. Okay, one small bus.", "The Stunt Park's loop is nothing. I want to jump the harbour.", "The harbour master said no. I'm asking again tomorrow." } },
 	{ id = "june", name = "June Bell", look = look("#a1665e", "#fff59d", "#5d4037", "tee", "long", "#6d4c41", { apron = "#66bb6a", hold = "takeaway" }), hello = "Lunch break's only half an hour. Go, go, go!", story = { "I work at the bank. Today a man paid in jellybeans.", "We counted them. All four thousand. He was one short.", "He came back with the last jellybean. Honest man. We gave him a loan." } },
 	{ id = "felix", name = "Felix Grand", look = look("#f1c27d", "#fafafa", "#212121", "jacket", "short", "#212121", { coat = "#4a148c", hat = "top", hatColour = "#1b1b1b", hold = "hat" }), twists = { "regular", "tourist", "celebrity" }, hello = "The Great Felix, magician! Mind my hat, there's a rabbit in it.", story = { "I made a car disappear last night! It was a trick, I promise.", "The owner wants it back. I'm working on that part.", "Found it. It was in the car park the whole time. Magic!" } },
 	{ id = "olga", name = "Olga Petrov", look = look("#ffdbac", "#1565c0", "#263238", "stripe", "beanie", "#c62828", { hat = "beanie", hatColour = "#c62828", beard = nil, hold = "duffel" }), twists = { "regular", "longhaul", "group" }, hello = "Back from sea! Take me somewhere with no waves.", story = { "Six weeks on the container ship. I saw a whale the size of the Raceway.", "The captain says it follows the ship. It likes the music.", "We played it DJ Nova's records. It sang back. True story." } },
-	{ id = "sam", name = "Sam Okafor", look = look("#8d5524", "#ef6c00", "#263238", "polo", "cap", "#1b1b1b", { hatColour = "#ef6c00", bag = "#5d4037", hold = "parcel" }), hello = "Off shift! I drive the parcel van, so impress me.", story = { "I've delivered parcels to every door in Meridian. Every one.", "There's one address I can't find. Number 13, Old Meridian Road.", "I found the road. It goes into a tunnel. I didn't go in." } },
+	{ id = "sam", name = "Sam Okafor", look = look("#8d5524", "#ef6c00", "#263238", "polo", "cap", "#1b1b1b", { hatColour = "#ef6c00", bag = "#5d4037", hold = "parcel" }), hello = "Off shift! I drive the parcel van, so impress me.", story = { "I've delivered parcels to every door in Velora. Every one.", "There's one address I can't find. Number 13, Old Velora Road.", "I found the road. It goes into a tunnel. I didn't go in." } },
 	{ id = "ruby", name = "Ruby Cole", look = look("#e0ac69", "#ad1457", "#37474f", "tee", "ponytail", "#1b1b1b", { hold = "shopping" }), hello = "Shopping spree! I've got coins to spend.", story = { "I found a golden key in the park. Just lying in the grass!", "A man said there are twenty of them hidden all over.", "I've found four. Don't tell anyone where. Okay, one was by a lake." } },
 	{ id = "gus", name = "Gus the Plumber", look = look("#c68642", "#3949ab", "#263238", "jacket", "short", "#3e2723", { coat = "#1a237e", hat = "flat", hatColour = "#1a237e", beard = "#3e2723", hold = "clipboard" }), twists = { "regular", "hurry", "longhaul" }, hello = "Burst pipe on the other side of town! Hurry!", story = { "The pipes under this city go deeper than anyone knows.", "There's a vent by the sewer with my name on it. Literally. Gus.", "If you ever go down there, say hi to the rats. They're friendly. Mostly." } },
 	{ id = "nana", name = "Nana Rose", look = look("#ffdbac", "#8e6fa8", "#5d4037", "jacket", "bun", "#d9d9d9", { coat = "#a1887f", glasses = true, hold = "pie" }), twists = { "regular", "group" }, hello = "Bingo night! I've got my lucky pen.", story = { "I've won bingo nine weeks in a row. They think I cheat.", "I don't cheat. I just remember every number ever called.", "Next week I'm going to the Lucky Roll machine. Watch out." } },
@@ -862,7 +862,7 @@ function Jobs.make(rand: Rand, id: number, city: string, x: number, z: number, n
 end
 
 ---------------------------------------------------------------------------------------------------
--- The car to follow ("Follow That Car!", Meridian): it drives the streets from the pickup to the
+-- The car to follow ("Follow That Car!", Velora): it drives the streets from the pickup to the
 -- drop-off at LEAD_SPEED, the same on the server (which checks you keep up) and on your screen
 -- (which draws it). Its way: world { x, y, z } points along the right-hand lane (shared/CityRoute).
 
@@ -1146,7 +1146,7 @@ local function toWorldPts(d: any, pts: { { number } }, out: { { number } })
 	end
 end
 
--- The highway's middle, Meridian's end to Highvale's (or back), as world points on its deck.
+-- The highway's middle, Velora's end to Highvale's (or back), as world points on its deck.
 local function highwayPts(toMeridian: boolean, out: { { number } })
 	local from, to = Metro.HIGHWAY_FROM, Metro.V0
 	local n = math.max(2, math.ceil((to - from) / 40))

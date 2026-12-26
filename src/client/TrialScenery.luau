@@ -1,5 +1,5 @@
 --!strict
--- (Since 2026-12-15 the only time trial is the street race through Meridian, which this doesn't
+-- (Since 2026-12-15 the only time trial is the street race through Velora, which this doesn't
 -- dress, and client/init no longer starts it: its pieces are the Cartopia Raceway's kit.)
 -- The time trial routes dressed as race tracks (shared/TrialRoutes), so driving one feels like a
 -- level rather than an empty road through a field: red and white barriers along both kerbs, a
@@ -363,7 +363,7 @@ local function legs(pitch: number): { Leg }
 	local out: { Leg } = {}
 	for _, r in TrialRoutes.LIST do
 		if r.race then
-			continue -- (the street race runs through Meridian: the city is its dressing)
+			continue -- (the street race runs through Velora: the city is its dressing)
 		end
 		local cs = TrialRoutes.corners(r, pitch)
 		for i = 2, #cs do

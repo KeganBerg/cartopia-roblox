@@ -1,5 +1,5 @@
 --!nocheck
--- Pictures of the Meridian Museum (shared/Museum) on its block in the old town, with the city
+-- Pictures of the Velora Museum (shared/Museum) on its block in the old town, with the city
 -- round it, and the Midnight Museum's heist wing:
 --
 --   lune run tools/emulate/museum.luau

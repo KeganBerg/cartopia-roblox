@@ -1,5 +1,5 @@
 --!strict
--- Meridian City: the big skyline past the world's -x/-z corner, made into a city you can drive.
+-- Velora City: the big skyline past the world's -x/-z corner, made into a city you can drive.
 --
 -- The far land's skyline (Scenery.CITY, the web's Horizon city) is ~190 boxes piled anywhere, with
 -- no room between them for a street. Here the same skyline is built again on a street grid: blocks
@@ -57,7 +57,7 @@ type Piece = { [string]: any }
 -- (With Metro.spots(season, true), pieces is nil and make() builds them when asked: see there.)
 export type Spot = { x: number, y: number, z: number, yaw: number, pieces: { Piece }?, make: (() -> { Piece })?, tall: number, far: boolean?, rows: boolean?, wide: boolean? }
 
-Metro.NAME = "MERIDIAN CITY"
+Metro.NAME = "VELORA CITY"
 Metro.YAW = -3 * math.pi / 4 -- the web's towers' yaw: u runs along (cos, -sin), v along (sin, cos)
 Metro.Y = 21 -- the streets' top
 Metro.STEP = 380 -- from one street's middle line to the next
@@ -319,7 +319,7 @@ Metro.MARKET = 3
 -- The streets' names, on the signs at every crossing with lights and on the bus shelters: the
 -- avenues (U_LINES, running away from the world; the middle one carries the highway in) and the
 -- streets (V_LINES, across them; Market Street is V_LINES[MARKET]).
-Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW AVE", "MAPLE AVE", "CHESTNUT AVE", "WALNUT AVE", "BIRCH AVE", "MERIDIAN AVE", "OAK AVE", "ELM AVE", "ASH AVE", "SPRUCE AVE", "HAZEL AVE", "ROWAN AVE", "ASPEN AVE", "LAUREL AVE", "BAY AVE" }
+Metro.AVENUES = { "PIER AVE", "BEACON AVE", "LINDEN AVE", "CEDAR AVE", "WILLOW AVE", "MAPLE AVE", "CHESTNUT AVE", "WALNUT AVE", "BIRCH AVE", "VELORA AVE", "OAK AVE", "ELM AVE", "ASH AVE", "SPRUCE AVE", "HAZEL AVE", "ROWAN AVE", "ASPEN AVE", "LAUREL AVE", "BAY AVE" }
 Metro.STREETS = { "FRONT ST", "MILL ST", "MARKET ST", "BANK ST", "UNION ST", "CENTRAL ST", "PARK ST", "HILL ST", "RIDGE ST", "SUMMIT ST" }
 Metro.MARKET_FROM, Metro.MARKET_TO = 4, 15 -- the blocks (by i) Market Street runs past
 local DOWNTOWN_FROM, OLD_UNDER = 300, 120
@@ -381,13 +381,13 @@ local function inDrive(i: number, j: number, side: number, a: number, b: number)
 end
 Metro.inDrive = inDrive
 -- Landmark blocks: a big building of their own, drawn by its own module (no towers, lots or
--- parks; the sidewalks and streets round them stay). "-380,5": Meridian Arena (shared/Arena,
--- client/Arena), across Meridian Ave from the Raceway.
+-- parks; the sidewalks and streets round them stay). "-380,5": Velora Arena (shared/Arena,
+-- client/Arena), across Velora Ave from the Raceway.
 -- "3040,9": the harbour (shared/Harbour), the Seaport's corner.
 -- (The Skyframe, "1520,7": the half-built skyscraper by the Seaport, the secret climb; shared/
--- Skyframe builds it, so no lots or towers here.) "-1520,1": the Meridian Museum (shared/Museum), in
+-- Skyframe builds it, so no lots or towers here.) "-1520,1": the Velora Museum (shared/Museum), in
 -- the old town, the Midnight Museum secret. "380,6": the Diamond Exchange (shared/Exchange), across
--- Park Street from "380,7": the Meridian Reserve (shared/Reserve), the
+-- Park Street from "380,7": the Velora Reserve (shared/Reserve), the
 -- Financial District's landmark bank and the Hideout behind it, where heists start (shared/Heists).
 Metro.LANDMARKS = { ["-380,5"] = "arena", ["3040,9"] = "harbour", ["1520,7"] = "skyframe", ["-1520,1"] = "museum", ["380,7"] = "reserve", ["380,6"] = "exchange" } :: { [string]: string }
 -- The harbour's block middle (u, v), and its basin in the city's frame (shared/Harbour.BASIN).
@@ -1668,7 +1668,7 @@ local function alleyMouth(out: { Piece }, a: Alley, end_: number, seed: number, 
 	end
 end
 
--- Meridian Metro: a subway entrance in every park, beside the path in from its -v street, its way
+-- Velora Metro: a subway entrance in every park, beside the path in from its -v street, its way
 -- in facing the path (StreetKit.subway; client/Popups/Subway rides between them).
 local KIOSK = { 8, -146 } -- its front edge's middle, in the park's frame
 local function titled(s: string): string
@@ -1688,7 +1688,7 @@ local function stations(): { { [string]: any } }
 			continue
 		end
 		-- Named for its street, else an avenue by it, else both.
-		local name = "Meridian Square"
+		local name = "Velora Square"
 		if not b.square then
 			for _, c in { Metro.STREETS[b.j], Metro.AVENUES[b.i + 1], Metro.AVENUES[b.i], `{Metro.STREETS[b.j]} AND {Metro.AVENUES[b.i]}` } do
 				name = titled(c)
@@ -2209,7 +2209,7 @@ function Metro.garages(): { { number } }
 	return out
 end
 
--- Meridian Metro's stations (client/Popups/Subway, server's "subway" op), in world space:
+-- Velora Metro's stations (client/Popups/Subway, server's "subway" op), in world space:
 -- { name, district, x, y, z (its way in, on the plinth's front), exitX, exitZ, exitYaw (where
 -- you come up: on the path in front, facing the street) }.
 function Metro.stations(): { { [string]: any } }
@@ -2434,7 +2434,7 @@ function Metro.fixed(season: string?): { Piece }
 	local nu, nv = math.ceil((u1 - u0) / 2000), math.ceil((v1 - v0) / 2000)
 	local su, sv = (u1 - u0) / nu, (v1 - v0) / nv
 	-- (Open over the harbour's basin, shared/Harbour, which has its water and walls below, and
-	-- over the Meridian Museum's Spinning Floor, whose drop goes down under the street: shared/
+	-- over the Velora Museum's Spinning Floor, whose drop goes down under the street: shared/
 	-- Museum.HOLE.)
 	local holes = { Metro.harbourBasin() }
 	do
@@ -2696,7 +2696,7 @@ function Metro.parks(): { { number } }
 	return out
 end
 
--- The towers over Meridian's lobbies, for the lifts (client/Lifts): { unit (as Metro.units gives
+-- The towers over Velora's lobbies, for the lifts (client/Lifts): { unit (as Metro.units gives
 -- it), yaw, base (world y of its first storey), top (its roof's), segs { y0, y1, x, z, w, d }
 -- (world: the tallest mass and the ones under it that it stands on, from the first storey up) }.
 function Metro.lobbies(): { { [string]: any } }

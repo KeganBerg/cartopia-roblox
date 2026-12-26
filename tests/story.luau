@@ -1,7 +1,7 @@
 --!nocheck
--- Tests for the story, "Meridian Nights" (shared/Story, shared/StoryRace, server/StoryRace,
+-- Tests for the story, "Velora Nights" (shared/Story, shared/StoryRace, server/StoryRace,
 -- server/StoryPaint, Maya's garage in shared/Harbour): the chapters' missions chain one after
--- another, every spot is in Meridian on its streets (or in its tunnels), Jett's race keeps to the
+-- another, every spot is in Velora on its streets (or in its tunnels), Jett's race keeps to the
 -- roads and is fair (a starter car driven well beats him), the server starts a race only on its
 -- step, stopped in the box, and a won race finishes the mission with the chapter's prize; the drift
 -- duel counts only real slides; the roadblocks leave a way round; the truck runs from Cruz Customs
@@ -151,7 +151,7 @@ return function(test)
 		assert(pay.coins == 600 + 200 * 5 and pay.bucks == nil, `pay {pay.coins}`)
 	end)
 
-	test("story: every spot is in Meridian, Maya and Jett on the sidewalk, the timed runs fair", function()
+	test("story: every spot is in Velora, Maya and Jett on the sidewalk, the timed runs fair", function()
 		for _, q in Story.quests() do
 			-- (A race out of the city's streets, the Old Road, is where the STORY card's GO warps you.)
 			local away = q.race ~= nil and SR.byId[q.race].where ~= nil
@@ -216,7 +216,7 @@ return function(test)
 				found = true
 			end
 		end
-		assert(found, "the car park isn't one of Meridian's")
+		assert(found, "the car park isn't one of Velora's")
 	end)
 
 	test("story: Maya's garage stands in the harbour block, detailed, its doors to Laurel Ave", function()
@@ -527,7 +527,7 @@ return function(test)
 		assert(T.top > Metro.Y + 200, "Steele's tower isn't tall")
 		local roofStep = Story.byId.story4d.steps[2]
 		assert(roofStep.band[1] > Metro.Y + 100 and roofStep.meet == "steele", "the roof step")
-		assert(Story.CHAPTERS[4].prize.title == "Hero of Meridian" and Story.CHAPTERS[4].prize.coins == 150000 and Story.CHAPTERS[4].prize.gems == 1500, "Kegan's Chapter 4 prize")
+		assert(Story.CHAPTERS[4].prize.title == "Hero of Velora" and Story.CHAPTERS[4].prize.coins == 150000 and Story.CHAPTERS[4].prize.gems == 1500, "Kegan's Chapter 4 prize")
 		assert(Story.byId.story4d.prize == Story.CHAPTERS[4].prize, "4d carries the prize")
 	end)
 
@@ -614,7 +614,7 @@ return function(test)
 		assert(e and e.op == "count", "Steele didn't race at night")
 		-- Kegan's Chapter 5 prize, carried by the final.
 		local P = Story.CHAPTERS[5].prize
-		assert(P.coins == 500000 and P.gems == 5000 and P.car == "kingsway" and P.aura == "kingscrown" and P.title == "King of Meridian", "Kegan's Chapter 5 prize")
+		assert(P.coins == 500000 and P.gems == 5000 and P.car == "kingsway" and P.aura == "kingscrown" and P.title == "King of Velora", "Kegan's Chapter 5 prize")
 		assert(Story.byId.story5d.prize == P and Story.byId.story5d.story.chapter == 5, "5d carries the prize")
 		local RollOdds = require("../src/shared/RollOdds")
 		local aura = nil

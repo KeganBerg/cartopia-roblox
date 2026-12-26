@@ -389,7 +389,7 @@ function RacewayHud.layout()
 	end
 	for _, name in { "RaceHint", "DragwayHint", "RacewayGo" } do
 		local b = r:FindFirstChild(name) :: GuiObject?
-		-- (Down in the sewer under Meridian, the Grand Prix banner keeps out of the way; so it does
+		-- (Down in the sewer under Velora, the Grand Prix banner keeps out of the way; so it does
 		-- when the stack above it leaves it no room over the drive buttons. The hub event pill in
 		-- the corner still shows the Grand Prix.)
 		local room = true

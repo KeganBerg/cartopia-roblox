@@ -1,5 +1,5 @@
 --!strict
--- Street vendors' carts on Meridian's and Highvale's sidewalks and in the parks, each with its
+-- Street vendors' carts on Velora's and Highvale's sidewalks and in the parks, each with its
 -- seller behind it and now and then a customer or two at the counter (client/Farmland hands the
 -- "who" spots to client/InsidePeople, which draws and poses them like the people in the shops).
 -- Built from pieces in shared/FarmProps' shape so client/Farmland draws them by distance; the

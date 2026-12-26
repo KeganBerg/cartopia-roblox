@@ -1,5 +1,5 @@
 --!strict
--- Meridian Metro: a subway entrance in every one of Meridian City's parks (shared/Metro.stations,
+-- Velora Metro: a subway entrance in every one of Velora City's parks (shared/Metro.stations,
 -- drawn by shared/StreetKit.subway). Walk up its steps and press E (or tap the prompt) to ride: a
 -- card lists every station, by name and part of town, with "You are here" on this one. Pick one
 -- and the screen goes dark to the rumble of the train; you come up on the path in front of that
@@ -16,7 +16,7 @@ local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local Subway = {}
 
 local ROW_H = 76
-local PARTS: { [string]: string } = { old = "Old Town", market = "Market Street", downtown = "Downtown", mixed = "Meridian City" }
+local PARTS: { [string]: string } = { old = "Old Town", market = "Market Street", downtown = "Downtown", mixed = "Velora City" }
 
 function Subway.start(ctx: any)
 	local me = Players.LocalPlayer
@@ -87,7 +87,7 @@ function Subway.start(ctx: any)
 			end
 			open = nil
 		end
-		local o, _sheet, body = Ui.panel(ctx.gui, "🚇 Meridian Metro", { width = 520, height = 620, onClose = close })
+		local o, _sheet, body = Ui.panel(ctx.gui, "🚇 Velora Metro", { width = 520, height = 620, onClose = close })
 		overlay = o
 		overlay.Name = "SubwayPicker"
 		open = overlay
@@ -104,7 +104,7 @@ function Subway.start(ctx: any)
 			local pic = Ui.new("Frame", { Position = UDim2.fromOffset(12, (ROW_H - 52) / 2), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = Color3.fromHex("#1f5e3b"), Parent = r }, { Ui.round() })
 			Ui.text({ Text = "🚇", TextSize = 28, Size = UDim2.fromScale(1, 1), Parent = pic })
 			Ui.text({ Text = st.name, TextSize = 21, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(76, 10), Size = UDim2.new(1, -200, 0, 28), Parent = r })
-			Ui.text({ Text = if k == here then "You are here" else PARTS[st.district] or "Meridian City", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, 40), Size = UDim2.new(1, -200, 0, 22), Parent = r })
+			Ui.text({ Text = if k == here then "You are here" else PARTS[st.district] or "Velora City", Body = true, Weight = "heavy", TextSize = 16, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(76, 40), Size = UDim2.new(1, -200, 0, 22), Parent = r })
 			if k ~= here then
 				Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, -1), Size = UDim2.fromOffset(108, 48), Parent = r }, "Ride", "green", function()
 					task.spawn(ride, k)
