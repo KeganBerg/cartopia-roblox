@@ -50,7 +50,7 @@ end
 
 function Reminders.roblox(): { claimed: (userId: number, run: number) -> (), on: boolean }
 	local HttpService = game:GetService("HttpService")
-	local DataStoreService = game:GetService("DataStoreService")
+	local DataStoreService = (require(game:GetService("ServerScriptService"):WaitForChild("FakeStores")) :: any)
 	local key: any = nil
 	if Reminders.MESSAGE_ID ~= "" then
 		pcall(function()
