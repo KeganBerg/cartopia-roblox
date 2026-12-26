@@ -491,16 +491,20 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         return [0.0022 * Math.max(0.5, Math.cos(t)), 0.0022 * Math.sin(t)]
       }
       for (const sd of SIDES) {
-        // (Rows on the body's own rings and corners, the lowest round the sill's bevel, so no body
-        // color shows along the bottom, at a crease or at the car's corners.)
-        const run = (z0: number, z1: number) => k.add('stripe', face(ringsAt(loft, z0, z1).map((z) => {
-          const p = loft.near(z).pts, f = foot(z), h = head(z)
-          const ys = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => f + (h - f) * (j / 8))
-          for (const q of [p[3][1], p[4][1]]) if (q > f && q < h) ys[Math.min(7, Math.max(1, Math.round((8 * (q - f)) / (h - f))))] = q
-          const zz = z === fz ? fz + END[0] : z === tz ? tz - END[1] : z
-          const [ox, oz] = lift(z), zo = zz === z ? z + oz : zz
-          return [[sd * (p[1][0] + ox), p[1][1] - 0.0016, zo] as V3, ...ys.map((y) => [sd * (sideAt(z, y) + ox), y, zo] as V3)]
-        }), [sd, -0.2, 0]))
+        // (Columns on the body's own rings and rows along its own edges, so no body color shows at a
+        // crease or at the car's corners.)
+        const run = (z0: number, z1: number) => {
+          const cols = ringsAt(loft, z0, z1).map((z) => {
+            const p = loft.near(z).pts, f = foot(z), h = head(z), [ox, oz] = lift(z)
+            const zo = z === fz ? fz + END[0] : z === tz ? tz - END[1] : z + oz
+            const a = clamp(p[3][1], f, h), b = clamp(p[4][1], a, h)
+            const side = [f, (f + a) / 2, a, (a + b) / 2, b, h].map((y) => [sd * (sideAt(z, y) + ox), y, zo] as V3)
+            return { side, sill: [[sd * (p[1][0] + ox), p[1][1] - 0.0016, zo] as V3, side[0]] }
+          })
+          k.add('stripe', face(cols.map((c) => c.side), [sd, 0, 0]))
+          // (Round the sill's bevel on its own: a hard edge, as the body's is, so the side shades clean.)
+          k.add('stripe', face(cols.map((c) => c.sill), [sd, -0.5, 0]))
+        }
         // (Over an arch, from its lip up, where the split stands above it.)
         const g = R + 0.005
         const over = (zz: number) => {
@@ -511,9 +515,10 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
             return [sd * (sideAt(z, y) + ox), y, z + oz] as V3
           })), [sd, 0, 0]))
         }
-        run(fz, wz + R)
+        const E = R - 0.007 // (in under the black wells' edges)
+        run(fz, wz + E)
         over(wz)
-        run(wz - R, -wz + R)
+        run(wz - E, -wz + E)
         over(-wz)
         // The arches' lips, below the split, in its color too.
         for (const zz of [wz, -wz]) {
@@ -526,7 +531,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
           }
           done()
         }
-        run(-wz - R, tz)
+        run(-wz - E, tz)
       }
       for (const [z, e, d] of [[fz, END[0], 1], [tz, -END[1], -1]] as const) k.add('stripe', face(Array.from({ length: 10 }, (_, j) => {
         const p = loft.near(z).pts[1]
