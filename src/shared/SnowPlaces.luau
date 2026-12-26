@@ -26,6 +26,7 @@ local Snow = shared("Snowcrest")
 local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
 local Town = shared("SnowTown")
+local Landscape = shared("Landscape")
 
 local Places = {}
 
@@ -138,15 +139,10 @@ local function wing(out: Out, s: any, chimneyEnd: number)
 			local ih = 0.8 + 1.7 * hash(s.w + k, e + 9)
 			box(out, "Icicle", "Wedge", -RW / 2 + 1 + (k + 0.5) * (RW - 2) / n, top - ih / 2 + 0.1, rb + e * (half - 0.25), 0.35, ih, 0.35, ICICLE, "Ice", { lod = "fine", rx = math.pi, t = 0.2 })
 		end
-		-- The gable ends, stepping in under the roof, a carved board along their edges.
-		for k = 0, 4 do
-			local gd = (D + 1.2) * (1 - (k + 0.5) / 5)
-			box(out, "Gable", "Block", e * (W / 2 + 0.6), top + (k + 0.5) * rise / 5, rb, 0.8, rise / 5, gd, s.timber, "WoodPlanks", { lod = if k < 3 then "both" else "near" })
-			for _, f in { -1, 1 } do
-				if k == 0 then
-					box(out, "Bargeboard", "Block", e * (RW / 2 - 0.2), top + rise / 2 - 0.25, rb + f * half / 2, 0.35, 0.9, len + 0.2, s.trim, "Wood", { lod = "near", rx = f * ang })
-				end
-			end
+		-- The gable ends, a carved board along their edges.
+		Town.gable(out, "Gable", "z", e * (W / 2 + 0.6), top, rb, half - 0.6, half, rise, 0.8, s.timber, "both")
+		for _, f in { -1, 1 } do
+			box(out, "Bargeboard", "Block", e * (RW / 2 - 0.2), top + rise / 2 - 0.25, rb + f * half / 2, 0.35, 0.9, len + 0.2, s.trim, "Wood", { lod = "near", rx = f * ang })
 		end
 	end
 	box(out, "RidgeSnow", "Cylinder", 0, top + rise + 1, rb, RW - 0.4, 1.4, 1.4, SNOW, "Snow", { lod = "near" })
@@ -170,9 +166,7 @@ local function wing(out: Out, s: any, chimneyEnd: number)
 			box(out, "DormerSnow", "Block", da + e * (dhalf / 2 - 0.1), y0 + dh + drise / 2 + 0.25, db + 4.6, dlen - 0.1, 0.55, 10.8, SNOW, "Snow", { lod = "both", rz = -e * dang })
 			box(out, "DormerBarge", "Block", da + e * dhalf / 2, y0 + dh + drise / 2 - 0.45, db - 0.95, dlen, 0.55, 0.25, s.trim, "Wood", { lod = "near", rz = -e * dang })
 		end
-		for q = 0, 2 do
-			box(out, "DormerGable", "Block", da, y0 + dh + (q + 0.5) * 0.85, db + 0.3, dw * (1 - (q + 0.5) / 3.2), 0.86, 0.6, s.timber, "WoodPlanks", { lod = "near" })
-		end
+		Town.gable(out, "DormerGable", "x", da, y0 + dh - 0.2, db + 0.3, dw / 2 - 0.02, dhalf, drise, 0.6, s.timber, "near")
 		box(out, "DormerRidge", "Cylinder", da, y0 + dh + drise + 0.3, db + 4.6, 10.8, 0.7, 0.7, SNOW, "Snow", { lod = "near", ry = HALF_PI })
 	end
 	if chimneyEnd == 0 then
@@ -333,14 +327,7 @@ local function tower(): { Piece }
 			slab("TowerRoof", 0.1, 0.6, W + 3, len + 0.2, L[5], "WoodPlanks")
 			slab("TowerSnow", 0.75, 0.7, W + 2.7, len - 0.5, SNOW, "Snow")
 			-- The four gables' boards and a round window in each.
-			for k = 0, 4 do
-				local gw = W * (1 - (k + 0.5) / 5)
-				if alongZ then
-					box(out, "TowerGable", "Block", 0, top + (k + 0.5) * rise / 5, e * (W / 2 - 0.2), gw, rise / 5, 0.7, L[2], "WoodPlanks", { lod = "both" })
-				else
-					box(out, "TowerGable", "Block", e * (W / 2 - 0.2), top + (k + 0.5) * rise / 5, 0, 0.7, rise / 5, gw, L[2], "WoodPlanks", { lod = "both" })
-				end
-			end
+			Town.gable(out, "TowerGable", if alongZ then "x" else "z", if alongZ then 0 else e * (W / 2 - 0.2), top, if alongZ then e * (W / 2 - 0.2) else 0, W / 2, half, rise, 0.7, L[2], "both")
 			local wx, wz = if alongZ then 0 else e * (W / 2 + 0.3), if alongZ then e * (W / 2 + 0.3) else 0
 			box(out, "TowerRound", "Cylinder", wx, top + rise * 0.3, wz, 0.2, 3.2, 3.2, "#33505e", "Glass", { lod = "near", ry = if alongZ then HALF_PI else 0, lamp = "#ffcf8a" })
 			box(out, "TowerRoundRim", "Cylinder", wx * 0.99, top + rise * 0.3, wz * 0.99, 0.16, 4, 4, L[3], "Wood", { lod = "near", ry = if alongZ then HALF_PI else 0 })
@@ -398,7 +385,7 @@ local function court(): { Piece }
 		Town.plazaLamp(out, q[1], -0.05, q[2])
 	end
 	for _, e in { -1, 1 } do
-		Kit.bench(out, e * 40, -0.05, -9, math.pi)
+		Town.bench(out, e * 40, -0.05, -9, math.pi)
 	end
 	Town.snowman(out, 49, -0.05, -62, math.pi * 0.2, 3)
 	return out
@@ -760,10 +747,8 @@ local function fishingHut(c: string, seed: number, words: string?): { Piece }
 		box(out, "HutRoof", "Block", e * half / 2, 1.1 + H + rise / 2 - 0.4, 0, len + 0.1, 0.4, D + 2.4, "#4a4440", "WoodPlanks", { lod = "both", rz = -e * ang })
 		box(out, "HutRoofSnow", "Block", e * (half / 2 - 0.1), 1.1 + H + rise / 2 + 0.1, 0, len - 0.2, 0.6, D + 2.1, SNOW, "Snow", { lod = "both", rz = -e * ang })
 	end
-	for k = 0, 2 do
-		for _, e in { -1, 1 } do
-			box(out, "HutGable", "Block", 0, 1.1 + H + (k + 0.5) * 0.75 - 0.2, e * (D / 2 - 0.2), W * (1 - (k + 0.5) / 3.4), 0.76, 0.4, c, "WoodPlanks", { lod = "near" })
-		end
+	for _, e in { -1, 1 } do
+		Town.gable(out, "HutGable", "x", 0, 0.7 + H, e * (D / 2 - 0.2), W / 2, W / 2 + 1, 2.8, 0.4, c, "near")
 	end
 	box(out, "HutLintel", "Block", 0, 8.5, -D / 2 + 0.2, 4, 1.2, 0.4, c, "WoodPlanks", { lod = "near" })
 	-- The door open against its side, a stove inside with its pipe through the roof, a bench.
@@ -809,7 +794,7 @@ end
 local function warmExtras(): { Piece }
 	local out: Out = {}
 	for _, e in { -1, 1 } do
-		Kit.bench(out, e * 12.5, -0.2, -4.4, math.pi)
+		Town.bench(out, e * 12.5, -0.2, -4.4, math.pi)
 	end
 	Town.plazaLamp(out, -24, -0.4, -8)
 	Town.plazaLamp(out, 24, -0.4, -8)
@@ -913,6 +898,14 @@ local function depot(): { Piece }
 		local v0 = PADS.depot.v - 8
 		local x1, z1 = Snow.toWorld(PADS.depot.u, v0 - 56)
 		span(out, "DepotDrive", "Block", { 0, -0.45, -18.6 }, { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
+		local xm, zm = Snow.toWorld(PADS.depot.u, v0 - 50)
+		for _, e in { -1, 1 } do
+			Town.snowBank(out, e * 16, Snow.sample(xm, zm).h - DEPOT.y + 0.1, -50, 20, 0, 51 + e)
+		end
+		-- ... on over the last of the snow to the road's edge (it used to stop short in the drifts).
+		local edge = 77.2 - Landscape.ROAD_HALF -- (the road's middle is 78 from the bays)
+		local x2, z2 = Snow.toWorld(PADS.depot.u, v0 - edge - 0.5)
+		span(out, "DepotDrive", "Block", { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, { 0, Snow.sample(x2, z2).h - DEPOT.y - 0.38, -edge - 0.5 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
 	end
 	-- (The walls cast shadows: the low sun shone straight through them onto the workshop floor.)
 	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
@@ -1242,9 +1235,9 @@ local function hutExtras(): { Piece }
 		box(out, "SledStrap", "Block", -13, 1.4, z, 2.5, 0.66, 0.4, IRON, "Fabric", { lod = "fine" })
 	end
 	post(out, "HutFlagPole", 24, -0.6, -4, 20, 0.4, "#e6e9eb", "Metal", { lod = "both", solid = true })
-	box(out, "HutFlag", "Block", 26.7, 17.2, -4, 5, 3.2, 0.12, "#1b6e43", "Fabric", { lod = "both" })
-	box(out, "HutFlagCross", "Block", 26.7, 17.2, -4, 2.2, 0.7, 0.18, "#ffffff", "Fabric", { lod = "near" })
-	box(out, "HutFlagCross", "Block", 26.7, 17.2, -4, 0.7, 2.2, 0.18, "#ffffff", "Fabric", { lod = "near" })
+	box(out, "HutFlag", "Block", 26.9, 16.9, -4, 6, 4, 0.12, "#22a35a", "Fabric", { lod = "both" })
+	box(out, "HutFlagCross", "Block", 26.9, 16.9, -4, 3, 1, 0.2, "#ffffff", "SmoothPlastic", { lod = "both" })
+	box(out, "HutFlagCross", "Block", 26.9, 16.9, -4, 1, 3, 0.24, "#ffffff", "SmoothPlastic", { lod = "both" })
 	for row = 0, 3 do
 		for k = 0, 7 do
 			box(out, "Log", "Cylinder", 22, 0.4 + row * 0.9, 12 + k * 1, 2.8, 0.95, 0.95, if (k + row) % 3 == 0 then "#8d6e4f" else "#a0805e", "Wood", { lod = if row < 2 then "near" else "fine" })

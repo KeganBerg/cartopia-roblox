@@ -107,11 +107,52 @@ local function cage(out: { Piece }, name: string, a: number, y: number, b: numbe
 	end
 end
 
+-- A gable's wall under a pitched roof, its top edges running clean along the slopes: a band up to
+-- where the roof meets the wall's ends and a wedge each side of the ridge. (Rows of boards stepping
+-- in left dark notches under the roof.) (a, y, b): the middle of its foot; hw: half the wall's width;
+-- half, rise: the roof's half width and height over y; along: which way the wall runs.
+function Town.gable(out: { Piece }, name: string, along: "x" | "z", a: number, y: number, b: number, hw: number, half: number, rise: number, thick: number, c: string, lod: string)
+	local band = rise * (1 - hw / half)
+	local up = rise - band
+	local x = along == "x"
+	if band > 0.05 then
+		box(out, name, "Block", a, y + band / 2, b, if x then 2 * hw else thick, band, if x then thick else 2 * hw, c, "WoodPlanks", { lod = lod })
+	end
+	for _, f in { -1, 1 } do
+		box(out, name, "Wedge", a + (if x then f * hw / 2 else 0), y + band + up / 2, b + (if x then 0 else f * hw / 2), thick, up, hw, c, "WoodPlanks", { lod = lod, ry = if x then -f * HALF_PI elseif f > 0 then math.pi else 0 })
+	end
+end
+
+-- A park bench whose legs are drawn as far as its seat is, so on phones none floats.
+function Town.bench(out: { Piece }, a: number, y: number, b: number, face: number)
+	local from = #out + 1
+	Kit.bench(out, a, y, b, face)
+	for i = from, #out do
+		out[i].lod = "near"
+	end
+end
+
+-- The back of a big board (its panel w by h about y, its back face at z): stained planks, a rail
+-- top and bottom, a cross of braces, and what it's for on a plaque, for whoever comes from behind.
+function Town.boardBack(out: { Piece }, y: number, z: number, w: number, h: number, words: string, c: string)
+	local n = math.floor(w / 2.4)
+	local pw = w / n
+	for k = 0, n - 1 do
+		box(out, "BackPlank", "Block", -w / 2 + (k + 0.5) * pw, y, z + 0.1, pw - 0.12, h, 0.2, if k % 2 == 0 then "#6b4428" else "#7a4e2e", "WoodPlanks", { lod = "near" })
+	end
+	for _, e in { -1, 1 } do
+		box(out, "BackRail", "Block", 0, y + e * (h / 2 - 0.7), z + 0.35, w, 0.8, 0.3, "#4a3020", "Wood", { lod = "near" })
+	end
+	local ph = math.min(h * 0.3, 3.6)
+	local pl = math.min(w - 2, ph * (0.8 + #words * 0.62))
+	box(out, "BackPlaque", "Block", 0, y, z + 0.4, pl, ph, 0.4, c, "Wood", { lod = "both", text = words, tc = "#ffffff", font = "LuckiestGuy", ry = math.pi })
+end
+
 -- A snow-capped lantern on a bracket off a wall (face: the way it looks out).
 function Town.wallLantern(out: { Piece }, a: number, y: number, b: number)
-	box(out, "LanternBracket", "Block", a, y + 1.9, b - 0.7, 0.2, 0.2, 1.4, "#22262b", "Metal", { lod = "fine" })
+	box(out, "LanternBracket", "Block", a, y + 1.9, b - 0.7, 0.2, 0.2, 1.4, "#22262b", "Metal", { lod = "near" })
 	cage(out, "Lantern", a, y + 0.8, b - 1.3, 1, 1.6, "#22262b", "#ffe9b8", "#ffd890")
-	box(out, "LanternRoof", "Wedge", a, y + 1.8, b - 1.3, 1.3, 0.5, 1.3, "#22262b", "Metal", { lod = "fine" })
+	box(out, "LanternRoof", "Wedge", a, y + 1.8, b - 1.3, 1.3, 0.5, 1.3, "#22262b", "Metal", { lod = "near" })
 	box(out, "LanternSnow", "Block", a, y + 2.1, b - 1.3, 1.1, 0.18, 1.1, SNOW, "Snow", { lod = "fine" })
 end
 
@@ -430,6 +471,8 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 				put("RailHeart", "Block", ba, y0 + 2.4, -1.7 - BD + 0.02, 0.35, 0.5, 0.06, "#3a2617", "Wood", { lod = "fine" })
 			end
 		end
+		-- (A plain panel behind them, so from further off, and on phones, the balcony still has its rail.)
+		put("RailPanel", "Block", 0, y0 + 2, -1.7 - BD + 0.32, W + 0.8, 2.9, 0.1, "#6f4526", "WoodPlanks", { lod = "near" })
 		put("RailCap", "Block", 0, y0 + 3.65, -1.7 - BD + 0.15, W + 1.2, 0.3, 0.45, "#5a3a22", "Wood", { lod = "near" })
 		put("RailSnow", "Block", 0, y0 + 3.9, -1.7 - BD + 0.15, W + 1, 0.25, 0.55, SNOW, "Snow", { lod = "fine" })
 		put("RailBase", "Block", 0, y0 + 0.55, -1.7 - BD + 0.15, W + 1.2, 0.3, 0.4, "#5a3a22", "Wood", { lod = "fine" })
@@ -480,13 +523,10 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 		end
 	end
 	put("RidgeSnow", "Cylinder", 0, top + rise + 1.05, rb, rd - 0.4, 1.4, 1.4, SNOW, "Snow", { lod = "near", ry = HALF_PI })
-	-- The front gable: boards stepping in under the roof, a carved board along each edge, a round
+	-- The front gable: boarded up to the roof, a carved board along each edge, a round
 	-- window in it, a little hood over the balcony door's window.
-	for k = 0, 4 do
-		local gw = (W + 2.4) * (1 - (k + 0.5) / 5)
-		put("Gable", "Block", 0, top + (k + 0.5) * rise / 5, -0.9, gw, rise / 5, 0.8, timber, "WoodPlanks", { lod = if k < 3 then "both" else "near" })
-		put("GableBack", "Block", 0, top + (k + 0.5) * rise / 5, D + 0.6, gw, rise / 5, 0.8, timber, "WoodPlanks", { lod = if k < 3 then "both" else "near" })
-	end
+	Town.gable(out, "Gable", "x", 0, top, -0.9, W / 2 + 1.2, half, rise, 0.8, timber, "both")
+	Town.gable(out, "GableBack", "x", 0, top, D + 0.6, W / 2 + 1.2, half, rise, 0.8, timber, "both")
 	for _, sx in { -1, 1 } do
 		put("Bargeboard", "Block", sx * half / 2, top + rise / 2 - 0.25, fb + 0.2, len + 0.2, 0.9, 0.35, trim, "Wood", { lod = "near", rz = -sx * ang })
 		put("Bargeboard", "Block", sx * half / 2, top + rise / 2 - 0.25, bb - 0.2, len + 0.2, 0.9, 0.35, trim, "Wood", { lod = "near", rz = -sx * ang })
@@ -538,7 +578,7 @@ local function innExtras(out: { Piece }, shop: Shop, words: string?)
 	for _, sx in { -1, 1 } do
 		box(out, "PorticoPost", "Block", sx * 7.2, (H1 - 3.6) / 2, -8.8, 1, H1 - 3.6, 1, "#5a3a22", "Wood", { lod = "both", solid = true })
 		span(out, "PorticoBrace", "Block", { sx * 7.2, H1 - 6, -8.8 }, { sx * 4.4, H1 - 3.7, -8.8 }, 0.4, 0.4, "#5a3a22", "Wood", { lod = "fine" })
-		Kit.bench(out, sx * (W / 2 - 8), 0, -3.6, math.pi)
+		Town.bench(out, sx * (W / 2 - 8), 0, -3.6, math.pi)
 	end
 	box(out, "PorticoName", "Block", 0, H1 - 1.55, -9.2, 23, 2.9, 0.35, shop.sign, "Wood", { lod = "near", text = shop.name, tc = shop.tc, font = "LuckiestGuy", glow = true })
 	box(out, "PorticoNameSnow", "Block", 0, H1 + 0.05, -9.2, 23.4, 0.3, 0.7, SNOW, "Snow", { lod = "fine" })
@@ -778,12 +818,7 @@ local function plazaThings(): { Piece }
 	end
 	for _, s in { { -78, 46, math.pi }, { -40, 46, math.pi }, { 40, 46, math.pi }, { -78, -46, 0 }, { 40, -46, 0 }, { 78, -46, 0 } } do
 		local a, b = l(s[1], s[2])
-		local from = #out + 1
-		Kit.bench(out, a, 0, b, s[3])
-		-- (Legs drawn as far as the seat is, so on phones no bench floats.)
-		for i = from, #out do
-			out[i].lod = "near"
-		end
+		Town.bench(out, a, 0, b, s[3])
 		box(out, "BenchSnow", "Block", a, 2.75, b - math.cos(s[3]) * 0.85, 5, 0.25, 0.3, SNOW, "Snow", { lod = "fine", ry = s[3] })
 	end
 	do

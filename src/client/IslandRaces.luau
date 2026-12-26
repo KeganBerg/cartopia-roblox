@@ -678,7 +678,7 @@ local function build(Races: any, cfg: Cfg): any
 			Ui.text({
 				Text = if r then string.upper(tostring(r.name)) else "---",
 				TextSize = 28,
-				TextColor3 = if r then Ui.WHITE else Color3.fromHex("#5f7387"),
+				TextColor3 = if r then Ui.WHITE else Color3.fromHex("#a9bccd"),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Stroke = 2.5,

@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
+local PineTiers = require(Shared:WaitForChild("PineTiers")) :: any
 
 local TownTrees = {}
 
@@ -60,6 +61,12 @@ end
 export type Options = {
 	-- Only its biggest pieces (seen from far off).
 	lite: boolean?,
+	-- With lite: a pine that still reads as a whole tree. Its three biggest pieces are the bottom
+	-- boughs and all of its snow, so in daylight its top was white on white snow and only a low green
+	-- skirt showed. This keeps just enough tiers for green all the way up between the snow, and its
+	-- trunk if it's to stand close by (shared/PineTiers).
+	tiers: boolean?,
+	trunk: boolean?,
 	-- An invisible post round its trunk that stops cars and players.
 	solid: boolean?,
 	shadow: boolean?,
@@ -98,7 +105,19 @@ function TownTrees.build(kind: Kind, scale: number, options: Options?): Model?
 			table.insert(parts, d)
 		end
 	end
-	if o.lite and #parts > LITE then
+	if o.lite and o.tiers then
+		local list = {}
+		for i, p in parts do
+			local at = foot:PointToObjectSpace(p.Position)
+			list[i] = { y = at.Y, h = p.Size.Y, w = math.max(p.Size.X, p.Size.Z), snow = math.min(p.Color.R, p.Color.G, p.Color.B) > 0.8 }
+		end
+		local keep = PineTiers.keep(list, o.trunk)
+		for i, p in parts do
+			if not keep[i] then
+				p:Destroy()
+			end
+		end
+	elseif o.lite and #parts > LITE then
 		table.sort(parts, function(a, b)
 			return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
 		end)
