@@ -234,8 +234,11 @@ function Login.open(ctx: any, arg: any?): Instance
 		end
 		for i, c in rest do
 			local line = Ui.new("Frame", { Name = `Line{i}`, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10 - 28 * (#rest - i)), Size = UDim2.new(1, -6, 0, 26), BackgroundTransparency = 1, ZIndex = 3, Parent = face })
-			Ui.text({ Text = c.text, TextSize = 22, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, -2, 0, 0), Size = UDim2.new(0.5, 2, 1, 0), ZIndex = 4, Parent = line })
-			picture(c.kind, c.icon, line, 24, UDim2.new(0.5, -16, 0.5, 0), 4)
+			-- Picture, gap and words centred as one group, however long the amount.
+			local tw = math.ceil(Ui.textWidth(c.text, 22)) + 2
+			local left = -(24 + 5 + tw) / 2
+			picture(c.kind, c.icon, line, 24, UDim2.new(0.5, left + 12, 0.5, 0), 4)
+			Ui.text({ Text = c.text, TextSize = 22, TextColor3 = ink, Stroke = if light then nil else 2, StrokeColor = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0.5, left + 29, 0, 0), Size = UDim2.new(0, tw, 1, 0), ZIndex = 4, Parent = line })
 		end
 		if state == "done" then
 			for _, d in pic:GetDescendants() do
@@ -476,14 +479,15 @@ function Login.open(ctx: any, arg: any?): Instance
 				end
 			end
 			-- One fixed size that fits the longest label (GOALS 0/3) 10px inside the tile.
-			Ui.text({ Name = "Label", Text = item.label, TextSize = 16, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 56, 0, 8), Size = UDim2.new(1, -66, 0, 20), ZIndex = 4, Parent = face })
+			-- (It and the GO button under it sit centred as a pair, level with the picture.)
+			Ui.text({ Name = "Label", Text = item.label, TextSize = 16, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 56, 0, 6), Size = UDim2.new(1, -66, 0, 20), ZIndex = 4, Parent = face })
 			if item.done then
-				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
+				local tick = Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -8), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#2fae35"), ZIndex = 4, Parent = face }, {
 					Ui.round(),
 				})
 				Ui.text({ Text = "✔", TextSize = 18, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = tick })
 			else
-				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -6), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
+				local go = Ui.new("Frame", { Name = "Go", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -8), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Ui.WHITE, ZIndex = 4, Parent = face }, {
 					Ui.corner(10),
 					Ui.stroke(2, Color3.fromHex("#1f7a2a")),
 					Ui.gradient("#7be37b", "#2fae35"),

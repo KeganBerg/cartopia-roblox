@@ -31,6 +31,7 @@ local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Ui = require(script.Parent.Ui) :: any
+local Mixer = require(script.Parent.Sounds.Mixer) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
 local CheckpointWarp = require(script.Parent.CheckpointWarp) :: any
@@ -724,6 +725,7 @@ function Skyframe.start()
 		gustSound.SoundId = "rbxassetid://9114057104"
 		gustSound.Looped = true
 		gustSound.Volume = 0
+		gustSound.SoundGroup = Mixer.town
 		gustSound.Parent = game:GetService("SoundService")
 		local toldGust = false
 

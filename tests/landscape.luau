@@ -31,7 +31,8 @@ return function(test)
 			local e = Landscape.sample(ex, ez)
 			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.
 			-- So too by the +x/+z corner, into the Sundown Badlands' high ground, shared/Desert.)
-			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END then
+			-- (And by the +x/-z corner, into Snowcrest Peaks' mountains, shared/Snowcrest.)
+			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END and Landscape.whitepineAlong(ex, ez) > Landscape.DESERT_END then
 				assert(e.h < 2 and e.h > -20, `edge at {ex},{ez} is {e.h}`)
 			end
 		end
@@ -169,9 +170,10 @@ return function(test)
 					end
 				end
 				-- (The gate's giant figure is up to about 40 of them: FarmProps.look.)
-				assert(near > 120 and near < 300, `{kind}: {near} near parts`)
-				-- (Close-up parts are drawn within 170 studs only; the house and barn insides are most of them.)
-				assert(fine < 560, `{kind}: {fine} close-up parts`)
+				-- (With the see-through rooms and the sculpted animals a dairy farm comes to about 340.)
+				assert(near > 120 and near < 350, `{kind}: {near} near parts`)
+				-- (Close-up parts are drawn within 170 studs only; the house and barn insides, their see-through windows and the upstairs rooms are most of them.)
+				assert(fine < 620, `{kind}: {fine} close-up parts`)
 				-- (A windmill: tower, cap, axle, hub and four spars with their sails, 18; the giant
 				-- figure's body up to 6 more.)
 				assert(mid >= 3 and mid < 26, `{kind}: {mid} far parts`)

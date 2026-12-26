@@ -601,6 +601,28 @@ AREAS.desert = {
 	end,
 }
 
+-- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown): what client/Farmland draws in Alpenglow
+-- Village and Peak Fuel. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
+-- own pine models: not pieces.)
+AREAS.snow = {
+	pieces = function()
+		local Snowcrest = emu.require(RS.Shared.Snowcrest)
+		local SnowTown = emu.require(RS.Shared.SnowTown)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		for _, s in SnowTown.spots("winter") do
+			local made = if s.make then s.make() else s.pieces
+			local n = #out
+			framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			for i = n + 1, #out do
+				local q = out[i]
+				q.floorAt = Snowcrest.sample(q.x, q.z).h
+			end
+		end
+		return out
+	end,
+}
+
 -- A grown town (server/TownView: roads, lawns, square, the buildings of the showcase town, its
 -- cars) with the countryside the client draws round it (client/Countryside).
 AREAS.town = {
@@ -677,7 +699,7 @@ if spec.pieces then
 			local r = p.r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
 			table.insert(parts, withGround({
 				name = `{area}.{p.n or p.name or p.tag or p.s or "Part"}#{i}`,
-				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" else (p.s or "Block"),
+				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" elseif p.s == "Mesh" then "mesh" else (p.s or "Block"),
 				size = { p.w, p.h, p.d },
 				cf = { p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] },
 				color = hex(p.c),

@@ -37,7 +37,12 @@ jobs:
       # Until the key is set, runs still regenerate and test but skip the publish.
       CAN_PUBLISH: ${{ secrets.ROBLOX_API_KEY != '' }}
     steps:
+      # The newest main, not the commit that started the run: runs wait in line, and one that began
+      # from before the last run's "Convert" commit threw away the ids that run had just uploaded
+      # (2026-12-26: the loading screen's pictures went missing from the live game again).
       - uses: actions/checkout@v5
+        with:
+          ref: main
 
       - name: Check out the web game
         uses: actions/checkout@v5
@@ -120,6 +125,8 @@ jobs:
           node tools/icons/build.mjs
           # The auras' particle pictures (leaves, petals, snowflakes, bubbles...).
           node tools/auratex/build.mjs
+          # The townspeople's faces and tee prints.
+          node tools/avatarfaces/build.mjs
           # The event trophies' animated pictures (baked in tools/trophies/art).
           node tools/trophies/build.mjs
           # The Warp menu's world map picture, sampled from the world's own shared modules.
@@ -145,6 +152,7 @@ jobs:
           node tools/callcards/build.mjs --ids
           node tools/icons/build.mjs
           node tools/auratex/build.mjs
+          node tools/avatarfaces/build.mjs
           node tools/trophies/build.mjs
           node tools/worldmap/build.mjs
           node tools/paintflake/build.mjs
@@ -154,7 +162,7 @@ jobs:
       - name: See whether the web game changed
         id: diff
         run: |
-          git add src/shared/Game src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
+          git add src/shared/Game src/shared/CallCardLooks.luau src/shared/IconImages.luau src/shared/AuraTextures.luau src/shared/AvatarFaces.luau src/shared/TrophyArt.luau src/shared/WorldMapArt.luau src/shared/PlotMapArt.luau src/shared/RaceFloors.luau src/shared/I18n src/shared/Models src/server/Levels src/first/SplashImages.luau src/shared/AudioAssets.luau src/materials tests/Golden.luau tests/StoreGolden.luau tests/SpeedwayGolden.luau
           if [ -f tools/models/assets.json ]; then git add tools/models/assets.json; fi
           if [ -f tools/models/images.json ]; then git add tools/models/images.json; fi
           if git diff --cached --quiet; then echo changed=false >> "$GITHUB_OUTPUT"; else echo changed=true >> "$GITHUB_OUTPUT"; fi
@@ -188,7 +196,21 @@ jobs:
           FILES=$(git diff --name-only HEAD~1 HEAD)
           for i in 1 2 3 4 5; do
             if git pull --rebase -X theirs origin main; then
+              cp tools/models/assets.json /tmp/assets-main.json
+              cp tools/models/images.json /tmp/images-main.json
               git checkout "$OURS" -- $FILES
+              # Ids that reached main while this ran (a merged pull request's) are kept too, and the
+              # loading screen's picture list is written again from both.
+              node -e '
+                const fs = require("fs")
+                const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"))
+                for (const n of ["assets", "images"]) {
+                  const f = `tools/models/${n}.json`
+                  const all = { ...read(`/tmp/${n}-main.json`), ...read(f) }
+                  fs.writeFileSync(f, JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1) + "\n")
+                }'
+              node tools/splash/build.mjs web
+              git add tools/models/assets.json tools/models/images.json src/first/SplashImages.luau
               git diff --cached --quiet || git commit -q --amend --no-edit
               git push && exit 0
             fi

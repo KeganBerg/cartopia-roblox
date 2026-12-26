@@ -56,6 +56,7 @@ function AfterDark.showCar(entry: { any }, frame: CFrame, parent: Instance, lit:
 		return nil
 	end
 	local model = m :: Model
+	model:SetAttribute("WheelsOf", id) -- (whose wheels to roll, for the race and the battle)
 	pcall(function()
 		Paint.apply(model, Paint.jobOf({ color = entry[5] }))
 	end)

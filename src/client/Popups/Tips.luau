@@ -3,7 +3,7 @@
 -- matters, one short line on the tutorial's navy card and a pulse on the thing itself (the web's
 -- tut-pulse). "Show me" goes there; "Later" / "Got it" closes it. Seen tips stay seen (kept with the
 -- account by client/Prefs). A tip only shows over the plain town: never during the tutorial, over a
--- menu or a pop-up, in edit mode or on a visit, and tips wait 40 seconds after the last one so
+-- menu or a pop-up, in edit mode or on a visit, and tips wait 90 seconds after the last one so
 -- they never stack up.
 --
 -- The buttons a tip points at carry the `Tut` attribute the tutorial's pulse uses (set in Hud):
@@ -31,9 +31,12 @@ local Exploring = require(Client.Exploring)
 local Tips = {}
 
 local CARD_W = 440
-local GAP = 40 -- seconds after one tip before the next
+local GAP = 90 -- seconds after one tip before the next
 -- (Read each time, so the emulator can picture one tip after another.)
 Tips.GAP = GAP
+-- Seconds of plain town, no menu or pop-up, before a tip.
+Tips.SETTLE = 20
+local lastBusy = 0
 local NAVY = { "#2a4370", "#1c2e52" }
 
 export type Tip = { id: string, icon: string, text: string, target: string, when: (any) -> boolean, go: ((any) -> ())?, done: ((any) -> boolean)? }
@@ -272,7 +275,13 @@ function Tips.start(ctx: any)
 			return
 		end
 		local s = store.useGame.getState()
-		if not Tips.calm(s) or os.clock() - lastShown < Tips.GAP then
+		-- A breather after a menu or pop-up closes too: a new player's Daily Rewards, Daily Spin and
+		-- first tip came one straight after another (new-player tour, 2026-12-26).
+		if not Tips.calm(s) then
+			lastBusy = os.clock()
+			return
+		end
+		if os.clock() - lastShown < Tips.GAP or os.clock() - lastBusy < Tips.SETTLE then
 			return
 		end
 		local t = Tips.next(s, Prefs.seen)

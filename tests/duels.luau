@@ -142,6 +142,17 @@ return function(test)
 		expectEq(w2.d:finish(2, 12), 10, "the late one still sees mine")
 	end)
 
+	test("duels: race requests turned off", function()
+		local w = make()
+		w.d.mods.takes = function(userId)
+			return userId ~= 2
+		end
+		expectEq(select(2, w.d:challenge(1, 2)), "no requests", "turned down")
+		expectEq(w.last(2, "invites"), nil, "and never in their bell")
+		expectEq(w.d:others(1, { 1, 2 })[1].off, true, "greyed out on the Live page")
+		expectEq(type(w.d:challenge(2, 1)), "string", "they can still ask others")
+	end)
+
 	test("duels: leaving calls the race off for the other", function()
 		local w = make()
 		local id = w.d:challenge(1, 2)

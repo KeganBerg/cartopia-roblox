@@ -62,6 +62,14 @@ export type State = {
 	nextAt: number,
 }
 
+-- One more event now, outside the timetable: the owner started it from the admin panel
+-- (server/LiveEvents kind "hubevent", handed over by shared/HostEvents). It wins over the timetable
+-- while it's on, and the timetable's own run of the same event sits out if they overlap.
+local extra: { id: string, from: number, to: number }? = nil
+function HubEvents.setExtra(id: string?, from: number?, to: number?)
+	extra = if id and from and to and HubEvents.get(id) then { id = id, from = from, to = to } else nil
+end
+
 -- What's on at t (seconds, UTC): the event running, else the one starting within SOON, and the
 -- next to start.
 function HubEvents.state(t: number): State
@@ -70,7 +78,10 @@ function HubEvents.state(t: number): State
 	for h = -1, 1 do
 		for _, k in HubEvents.LIST do
 			local from = hour + h * 3600 + k.at * 60
-			table.insert(runs, { id = k.id, from = from, to = from + k.len * 60 })
+			local to = from + k.len * 60
+			if not (extra and extra.id == k.id and from < extra.to and to > extra.from) then
+				table.insert(runs, { id = k.id, from = from, to = to })
+			end
 		end
 	end
 	table.sort(runs, function(a, b)
@@ -78,6 +89,10 @@ function HubEvents.state(t: number): State
 	end)
 	local out: State = { id = nil, phase = nil, from = 0, to = 0, nextId = "meet", nextAt = 0 }
 	local found = false
+	if extra and t >= extra.from and t < extra.to then
+		out.id, out.phase, out.from, out.to = extra.id, "live", extra.from, extra.to
+		found = true
+	end
 	for _, r in runs do
 		if r.from > t and out.nextAt == 0 then
 			out.nextId, out.nextAt = r.id, r.from
@@ -358,7 +373,8 @@ function HubEvents.inGate(x: number, z: number): boolean
 end
 
 -- The Grand Prix banner (client/HubEvents) for a player this close to the grid.
-HubEvents.NEAR = 420 -- studs from the grid
+HubEvents.NEAR = 420 -- studs from the grid, in a car
+HubEvents.NEAR_FOOT = 150 -- on foot: at the grid, not at the Track Lab or on the arena's street
 
 -- Its words for a player at (x, z) given the HubEvent info, or nil to hide it: what to do, then
 -- where the race goes and what the winner gets.
@@ -370,7 +386,7 @@ function HubEvents.raceHint(i: any, x: number, z: number, driving: boolean, raci
 	-- (The grid they're by: the raceway's or the Hub Circuit's.)
 	local v, d = HubEvents.nearestVenue(x, z)
 	local heat = HubEvents.heatOf(i, v.key)
-	if d > HubEvents.NEAR or type(heat) ~= "table" then
+	if d > (if driving then HubEvents.NEAR else HubEvents.NEAR_FOOT) or type(heat) ~= "table" then
 		return nil, nil
 	end
 	local where = v.about

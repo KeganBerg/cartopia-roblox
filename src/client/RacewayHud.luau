@@ -541,16 +541,10 @@ local function showGo(from: number)
 	-- (Narrower beside the corner pieces rather than pushed down under them: layout's fit.)
 	shadow:SetAttribute("FitMin", 480)
 	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
-	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-	local sub = Ui.text({ Text = "Win the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
-	for _, pair in { { line, 24 }, { sub, 16 } } do
-		local l = pair[1] :: TextLabel
-		for _, t in { l, l:FindFirstChild("Face") } do
-			if t then
-				Ui.new("UITextSizeConstraint", { MaxTextSize = pair[2], MinTextSize = 10, Parent = t })
-			end
-		end
-	end
+	-- (Set sizes, not TextScaled, which can't lift Luckiest Guy's high capitals to the middle. 280:
+	-- the words' room when the card is at its narrowest.)
+	Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = Ui.fitSize("🏁 GRAND PRIX: LIVE!", 24, 280, 16), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+	Ui.text({ Text = "Win the Grand Prix Winner title!", TextSize = Ui.fitSize("Win the Grand Prix Winner title!", 16, 280, 10, Ui.HEAVY_ENUM), Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -50, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
 		-- Pick a track first (client/GpPick sends "go" with it).
 		local pg = player:FindFirstChild("PlayerGui")

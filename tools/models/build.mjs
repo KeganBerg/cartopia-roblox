@@ -147,6 +147,20 @@ function desertBox() {
   return [-half - out, half + out, corner - half - out, vEnd + out].join(',')
 }
 
+// Snowcrest Peaks (shared/Snowcrest): the same past the +x/-z corner (u across that diagonal, v out
+// along it, in studs). The far land lies pressed down under all of it.
+function snowBox() {
+  const src = readFileSync(join(ROOT, 'src/shared/Snowcrest.luau'), 'utf8')
+  const num = (name) => {
+    const m = src.match(new RegExp(`Snow\\.${name} = (\\d+)`))
+    if (!m) throw new Error(`shared/Snowcrest.luau: no ${name}`)
+    return Number(m[1])
+  }
+  const half = num('U_HALF'), vEnd = num('V_END'), out = num('OUT')
+  const corner = worldReach() * Math.SQRT2
+  return [-half - out, half + out, corner - half - out, vEnd + out].join(',')
+}
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -156,7 +170,7 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })
@@ -583,9 +597,9 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
-    const thin = model.id.startsWith('dogs:') ? 0.005 : THIN
+    const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') ? 0.005 : THIN
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -604,8 +618,10 @@ export function convert(data) {
       // The web game stacks the strip's flat layers (ground, asphalt, paint) a hundredth of a unit
       // apart (layers.ts LAYER) and nudges paint forward in depth (decal). Roblox has no such nudge, and a
       // tenth of a stud flickers at a distance, so race venues spread those layers four times wider.
+      // (Not the ground under it all, half a stud down: spread too it sat 2 studs under everything
+      // that stands on it, and rocks and huts floated. client/VenueDress GROUND goes by it.)
       if (model.kind === 'race' && (geo.type === 'PlaneGeometry' || geo.type === 'CircleGeometry') && Math.abs(piece.m[13]) < RACE_LAYERS) {
-        piece = { ...piece, m: piece.m.map((x, k) => (k === 13 ? x * 4 : x)) }
+        piece = { ...piece, m: piece.m.map((x, k) => (k === 13 && x > 0 ? x * 4 : x)) }
       }
       const T = decompose(piece.m)
       const P = geo.params
@@ -621,7 +637,10 @@ export function convert(data) {
       // dark Sunset Boardwalk at dusk, 2026-12-26). The camera sits inside it, so it's never seen.
       if (model.kind === 'race' && geo.type === 'SphereGeometry' && T && 2 * P.radius * Math.max(...T.s) * SCALE >= SKY_DOME) return
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
-      const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL
+      // (Main Street's lower towers stay parts of their own: client/VenueDress puts windows on them.)
+      const box = geo.type === 'BoxGeometry' && T ? [P.width, P.height, P.depth].map((x, k) => x * T.s[k] * SCALE) : null
+      const tower = model.kind === 'race' && model.id.startsWith('race:main') && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
+      const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL && !tower
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {
         const [X, Y, Z] = T.axes
         const [sx, sy, sz] = T.s
@@ -653,7 +672,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1423,7 +1442,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1457,6 +1476,8 @@ export function loadModels(file) {
   }
   addBones(data)
   addDogs(data)
+  addAnimals(data)
+  addAvatars(data)
   return data
 }
 
@@ -1477,6 +1498,22 @@ export function addDogs(data) {
   const file = join(HERE, 'props/dogs.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('dogs:'))) return
   for (const d of JSON.parse(readFileSync(file, 'utf8'))) for (const p of d.pieces) addSculpt(data, `dogs:${d.name}:${p.name}`, p.subs, (key) => DOG_ROLES[key])
+}
+
+// The other animals (tools/models/props/animals.mjs, Roblox only): each "animals:<kind>:<part>:<role>"
+// one mesh about its own middle, given its colour by shared/Animals.
+export function addAnimals(data) {
+  const file = join(HERE, 'props/animals.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('animals:'))) return
+  for (const a of JSON.parse(readFileSync(file, 'utf8'))) for (const m of a.meshes) addSculpt(data, `animals:${a.name}:${m.part}:${m.role}`, { m }, () => [1, 1, 1])
+}
+
+// The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
+// "avatar:<name>" one white mesh, which client/TownLife colours.
+export function addAvatars(data) {
+  const file = join(HERE, 'props/avatar.json')
+  if (!existsSync(file) || data.models.some((m) => m.id.startsWith('avatar:'))) return
+  for (const p of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `avatar:${p.name}`, p.subs, () => [1, 1, 1])
 }
 
 // A model made of sculpted meshes in studs, each in its own colour.

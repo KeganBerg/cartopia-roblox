@@ -55,4 +55,23 @@ return function(test)
 		local es_line = Translate.text(es, "Chapter 2 · Back Streets") or "Chapter 2 · Back Streets"
 		assert(not string.find(Translate.nodots(es_line), "\xC2\xB7", 1, true), es_line)
 	end)
+
+	test("lang: the Roblox-only lines are in Spanish and Portuguese alike", function()
+		local Extra = require("../src/shared/I18nExtra")
+		for lang, other in { es = "pt", pt = "es" } do
+			local n = 0
+			for en, words in Extra[lang] do
+				n += 1
+				if words == "" or string.find(words, "·", 1, true) then
+					error(`{lang} "{en}": "{words}"`)
+				end
+				if Extra[other][en] == nil then
+					error(`"{en}" has {lang} but no {other}`)
+				end
+			end
+			if n < 20 then
+				error(`{lang}: only {n} lines`)
+			end
+		end
+	end)
 end

@@ -102,6 +102,9 @@ const iconList = existsSync(join(ICON_DIR, 'list.json')) ? JSON.parse(readFileSy
 // The auras' particle pictures (tools/auratex/build.mjs).
 const AURA_DIR = join(ROOT, 'build/auratex')
 const auraList = existsSync(join(AURA_DIR, 'list.json')) ? JSON.parse(readFileSync(join(AURA_DIR, 'list.json'), 'utf8')) : []
+// The townspeople's faces and tee prints (tools/avatarfaces/build.mjs).
+const FACE_DIR = join(ROOT, 'build/avatarfaces')
+const faceList = existsSync(join(FACE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(FACE_DIR, 'list.json'), 'utf8')) : []
 // The event trophies' animated pictures (tools/trophies/build.mjs).
 const TROPHY_DIR = join(ROOT, 'build/trophies')
 const trophyList = existsSync(join(TROPHY_DIR, 'list.json')) ? JSON.parse(readFileSync(join(TROPHY_DIR, 'list.json'), 'utf8')) : []
@@ -112,7 +115,7 @@ const mapList = existsSync(join(MAP_DIR, 'list.json')) ? JSON.parse(readFileSync
 const FLAKE_DIR = join(ROOT, 'build/paintflake')
 const flakeList = existsSync(join(FLAKE_DIR, 'list.json')) ? JSON.parse(readFileSync(join(FLAKE_DIR, 'list.json'), 'utf8')) : []
 // Textures and pictures share assets.json with the packs, as "texture:<name>", "splash:<name>",
-// "sky:<name>", "callcard:<name>", "icons:<name>", "auratex:<name>", "trophy:<name>", "worldmap:<name>"
+// "sky:<name>", "callcard:<name>", "icons:<name>", "auratex:<name>", "avatarface:<name>", "trophy:<name>", "worldmap:<name>"
 // and "paintflake:<name>".
 const packs = [
   ...JSON.parse(readFileSync(join(GLB_DIR, 'packs.json'), 'utf8')).map((p) => ({ ...p, path: join(GLB_DIR, p.file) })),
@@ -122,6 +125,7 @@ const packs = [
   ...cardList.map((t) => ({ name: `callcard:${t.name}`, path: join(CARD_DIR, t.file), image: true })),
   ...iconList.map((t) => ({ name: `icons:${t.name}`, path: join(ICON_DIR, t.file), image: true })),
   ...auraList.map((t) => ({ name: `auratex:${t.name}`, path: join(AURA_DIR, t.file), image: true })),
+  ...faceList.map((t) => ({ name: `avatarface:${t.name}`, path: join(FACE_DIR, t.file), image: true })),
   ...trophyList.map((t) => ({ name: `trophy:${t.name}`, path: join(TROPHY_DIR, t.file), image: true })),
   ...mapList.map((t) => ({ name: `worldmap:${t.name}`, path: join(MAP_DIR, t.file), image: true })),
   ...flakeList.map((t) => ({ name: `paintflake:${t.name}`, path: join(FLAKE_DIR, t.file), image: true })),
@@ -145,6 +149,7 @@ let creator = null
 const whoUploads = async () => (creator ??= creatorFromEnv() ?? (await creatorOf(universe)))
 if (todo.length) {
   let done = 0
+  const failed = []
   try {
     const creator = await whoUploads()
     console.log(`uploading as ${JSON.stringify(creator)}`)
@@ -152,7 +157,21 @@ if (todo.length) {
     const queue = [...todo]
     const worker = async () => {
       for (let p = queue.shift(); p; p = queue.shift()) {
-        assets[p.name] = await upload(key, creator, p.name, p.path, p.image)
+        // Roblox now and then fails one file for no reason ("Unknown Error"): try that one again, then
+        // leave it for the next run and carry on, so it doesn't hold back everything after it. A key
+        // problem, or many failures, stops here.
+        try {
+          assets[p.name] = await upload(key, creator, p.name, p.path, p.image).catch(async (err) => {
+            if (err.status) throw err
+            await sleep(5000)
+            return upload(key, creator, p.name, p.path, p.image)
+          })
+        } catch (err) {
+          failed.push(p.name)
+          if (err.status === 401 || err.status === 403 || failed.length >= 5) throw err
+          console.log(`::warning title=A 3D shape or picture not uploaded::${err.message}`)
+          continue
+        }
         done++
         // Save as we go, so a run that stops halfway keeps what it uploaded.
         writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')
@@ -187,5 +206,9 @@ if (soundTodo.length) {
 }
 // Drop ids of packs no model uses any more.
 const live = new Set([...packs, ...sounds].map((p) => p.name))
-for (const name of Object.keys(assets)) if (!live.has(name)) delete assets[name]
+// (A loading-screen picture keeps its last upload until its redrawn one is up: tools/splash/build.mjs
+// shows that one meanwhile.)
+const keyOf = (name) => name.replace(/-[0-9a-f]{16}$/, '')
+const waiting = new Set(packs.filter((p) => p.name.startsWith('splash:') && !assets[p.name]).map((p) => keyOf(p.name)))
+for (const name of Object.keys(assets)) if (!live.has(name) && !waiting.has(keyOf(name))) delete assets[name]
 writeFileSync(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(assets).sort()), null, 1) + '\n')

@@ -37,6 +37,7 @@ end
 
 local Landscape = shared("Landscape")
 local PropDetail = shared("PropDetail")
+local Animals = shared("Animals")
 
 local ThemePark = {}
 
@@ -1390,46 +1391,33 @@ local WAGON_A = math.rad(140) -- the way from the carousel's middle (from +u tow
 local WAGON_R = 22.5
 local WAGON_TOP = 10
 
-local function horse(u: number, v: number, a: number, y: number, fallen: boolean, colour: string, idx: number)
+local function horse(u: number, v: number, a: number, y: number, fallen: boolean, colour: string, idx: number, k: number)
 	-- A carousel horse: its body along the way round (tangent), on a brass pole.
 	local tu, tv = -math.sin(a), math.cos(a) -- the way it faces
 	local yaw = math.atan2(tu, tv) -- (Z along its facing)
 	local r = ry(yaw)
 	if fallen then
 		r = mul(r, rz(math.pi / 2 * 0.95))
-		y = 1.4 + 0.88
+		y = 1.4 + 0.88 * k
 	end
 	local function off(dx: number, dy: number, dz: number): (number, number, number)
 		-- (Local to the horse: x across, y up, z forward.)
 		local R = r
 		return u + R[1] * dx + R[2] * dy + R[3] * dz, y + R[4] * dx + R[5] * dy + R[6] * dz, v + R[7] * dx + R[8] * dy + R[9] * dz
 	end
-	local function piece(n: string, s: string, dx: number, dy: number, dz: number, w: number, h: number, d: number, c: string, extra: { [string]: any }?, tilt: number?)
-		local x, yy, z = off(dx, dy, dz)
-		local rr = if tilt then mul(r, rx(tilt)) else r
-		local e: { [string]: any } = { tag = "spin" }
-		if extra then
-			for k, val in extra do
-				e[k] = val
-			end
-		end
-		part(n, s, x, yy, z, w, h, d, c, "SmoothPlastic", rr, e)
+	-- (Sculpted facing -Z: shared/Animals.)
+	local turned = mul(r, ry(math.pi))
+	for _, m in Animals.pieces("carousel", { coat = colour, saddle = ({ C.red, C.blue, C.purple, C.teal })[idx % 4 + 1], cloth = ({ C.teal, C.red, C.cream, C.purple })[idx % 4 + 1] }, { k = k }) do
+		local x, yy, z = off(-m.mx, m.my, -m.mz)
+		local role = string.match(m.mesh, "%w+$") :: string
+		part("Horse" .. string.upper(string.sub(role, 1, 1)) .. string.sub(role, 2), "Mesh", x, yy, z, m.w, m.h, m.d, m.c, m.m or "SmoothPlastic", turned, { tag = "spin", mesh = m.mesh, fine = role == "eye" or role == "glint" or role == "trim" or nil })
 	end
-	piece("HorseBody", "Ball", 0, 0, 0, 1.6, 1.9, 4.2, colour, { solid = true })
-	piece("HorseNeck", "Block", 0, 1.3, 1.7, 1.1, 2.2, 1.1, colour, nil, -0.5)
-	piece("HorseHead", "Block", 0, 2.4, 2.6, 1, 1, 2, colour, nil, 0.3)
-	piece("HorseMane", "Block", 0, 2, 1.2, 0.5, 1.8, 1.2, "#3a2a22", { fine = true }, -0.5)
-	piece("HorseSaddle", "Block", 0, 0.9, -0.2, 1.8, 0.4, 1.6, ({ C.red, C.blue, C.purple, C.teal })[idx % 4 + 1])
-	piece("HorseTail", "Block", 0, 0.4, -2.4, 0.4, 1.6, 0.5, "#3a2a22", { fine = true }, 0.6)
-	for _, lx in { -0.45, 0.45 } do
-		piece("HorseLeg", "Block", lx, -1.4, 1.3, 0.35, 1.8, 0.35, colour, { fine = true }, -0.7)
-		piece("HorseLeg", "Block", lx, -1.4, -1.3, 0.35, 1.8, 0.35, colour, { fine = true }, 0.5)
-	end
+	part("HorseBump", "Block", u, y, v, 1.6 * k, 1.9 * k, 4.2 * k, colour, "SmoothPlastic", r, { tag = "spin", solid = true, t = 1 })
 	if not fallen then
 		bar("HorsePole", { u, 1.4, v }, { u, EAVE_Y, v }, 0.18, "#c9a44a", "Metal", { tag = "spin" })
-		-- Its seat (unseen): on the saddle behind the pole, facing where the horse looks (a seat's
+		-- Its seat (unseen): in the saddle behind the pole, facing where the horse looks (a seat's
 		-- rider faces its -Z, so turned half round from the horse's own Z).
-		local sx, sy, sz = off(0, 1.15, -0.85)
+		local sx, sy, sz = off(0, 1.25 * k, -0.85 * k)
 		part("HorseSeat", "Block", sx, sy, sz, 1.2, 0.1, 1.2, colour, "SmoothPlastic", mul(r, ry(math.pi)), { tag = "spin", seat = "horse", t = 1 })
 	else
 		-- Its pole snapped: a stub on the platform, the rest above.
@@ -1451,16 +1439,16 @@ local function carousel()
 		local pu, pv = u0 + math.cos(a) * 3.25, v0 + math.sin(a) * 3.25
 		part("CoreMirror", "Block", pu, 7.5, pv, 2.2, 6, 0.2, if k % 2 == 0 then "#b8c4c8" else C.purple, if k % 2 == 0 then "Glass" else "WoodPlanks", ry(facing(math.cos(a), math.sin(a))), { tag = "spin", refl = if k % 2 == 0 then 0.35 else nil })
 	end
-	-- The horses: an outer ring of eight, an inner ring of six; three fallen.
+	-- The horses: an outer ring of eight, an inner ring of six smaller ones; three fallen.
 	local colours = { "#e6ddc8", "#c9b79a", "#8a6a4f", "#e6ddc8", "#d8c6a8", "#6f5a46" }
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2 + 0.2
 		local fallen = k == 2 or k == 5
-		horse(u0 + math.cos(a) * 11.5, v0 + math.sin(a) * 11.5, a, 5.2 + math.sin(k * 1.3) * 0.8, fallen, colours[k % #colours + 1], k)
+		horse(u0 + math.cos(a) * 11.5, v0 + math.sin(a) * 11.5, a, 5.2 + math.sin(k * 1.3) * 0.8, fallen, colours[k % #colours + 1], k, 1)
 	end
 	for k = 0, 5 do
 		local a = k / 6 * math.pi * 2 + 0.6
-		horse(u0 + math.cos(a) * 7.2, v0 + math.sin(a) * 7.2, a, 5.6 + math.cos(k * 1.7) * 0.8, k == 3, colours[(k + 3) % #colours + 1], k + 8)
+		horse(u0 + math.cos(a) * 7.2, v0 + math.sin(a) * 7.2, a, 5.6 + math.cos(k * 1.7) * 0.8, k == 3, colours[(k + 3) % #colours + 1], k + 8, 0.88)
 	end
 	-- The canopy: sixteen striped slopes up to a cap, a painted rounding board and scallops
 	-- round its edge, bulbs under it (dead until the power's back).

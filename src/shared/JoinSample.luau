@@ -1,0 +1,72 @@
+--!strict
+-- One join's timings (ReplicatedFirst/Loading measures them, server/JoinStats keeps them): checking
+-- what a client sent, and adding it to a day's totals for its device. Plain Luau, so tests/joinsample
+-- can run it. No names or ids: only the device and seconds.
+
+local JoinSample = {}
+
+JoinSample.DEVICES = { phone = true, tablet = true, pc = true, console = true }
+-- The steps kept, in seconds: the whole wait from the game's first script to the cover lifting,
+-- then its parts (see Loading's owner card).
+JoinSample.STEPS = { "total", "place", "town", "stream", "download", "start" }
+JoinSample.MAX = 300 -- seconds: anything longer is clamped
+JoinSample.BIN = 5 -- seconds per bar of the totals' histogram
+JoinSample.BINS = 13 -- 0-5, 5-10 ... 55-60, 60+
+
+export type Sample = { device: string, steps: { [string]: number } }
+export type Totals = { n: number, sum: { [string]: number }, hist: { number } }
+
+-- A sample from a client, checked, or nil. Every step is optional except total.
+function JoinSample.check(payload: any): Sample?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local total = payload.total
+	if type(total) ~= "number" or total ~= total or total <= 0 then
+		return nil
+	end
+	local steps: { [string]: number } = {}
+	for _, k in JoinSample.STEPS do
+		local v = payload[k]
+		if type(v) == "number" and v == v and v >= 0 then
+			steps[k] = math.min(v, JoinSample.MAX)
+		end
+	end
+	local device = if type(payload.device) == "string" and JoinSample.DEVICES[payload.device] then payload.device else "pc"
+	return { device = device, steps = steps }
+end
+
+-- The day's totals for a device with one more sample added (old may be nil or malformed).
+function JoinSample.add(old: any, sample: Sample): Totals
+	local t: Totals = { n = 0, sum = {}, hist = {} }
+	if type(old) == "table" and type(old.n) == "number" and type(old.sum) == "table" and type(old.hist) == "table" then
+		t.n = old.n
+		for _, k in JoinSample.STEPS do
+			t.sum[k] = if type(old.sum[k]) == "number" then old.sum[k] else 0
+		end
+		for i = 1, JoinSample.BINS do
+			t.hist[i] = if type(old.hist[i]) == "number" then old.hist[i] else 0
+		end
+	else
+		for _, k in JoinSample.STEPS do
+			t.sum[k] = 0
+		end
+		for i = 1, JoinSample.BINS do
+			t.hist[i] = 0
+		end
+	end
+	t.n += 1
+	for k, v in sample.steps do
+		t.sum[k] = (t.sum[k] or 0) + math.floor(v * 10 + 0.5) / 10
+	end
+	local bin = math.min(JoinSample.BINS, math.floor((sample.steps.total or 0) / JoinSample.BIN) + 1)
+	t.hist[bin] += 1
+	return t
+end
+
+-- The DataStore key for a device's day ("phone:2026-12-26", UTC).
+function JoinSample.key(device: string, unix: number): string
+	return `{device}:{os.date("!%Y-%m-%d", unix)}`
+end
+
+return JoinSample

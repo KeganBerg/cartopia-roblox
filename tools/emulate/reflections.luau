@@ -1,0 +1,136 @@
+--!nocheck
+-- A night drive past street lamps (client/Reflections): no lamp's light may switch on or off in
+-- one go, one lamp made of several glowing pieces takes one light, and nothing shows by day.
+--
+--   rojo build -o build/place.rbxl && lune run tools/emulate/reflections.luau build/place.rbxl
+
+local process = require("@lune/process")
+local Emu = require("./roblox")
+local R = require("@lune/roblox")
+local V3, CF = R.Vector3, R.CFrame
+
+local emu = Emu.load(process.args[1] or "build/place.rbxl")
+local game = emu.game
+local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local ws = game.Workspace
+local cam = ws.CurrentCamera or R.Instance.new("Camera")
+cam.Parent = ws
+ws.CurrentCamera = cam
+
+local me = R.Instance.new("Player")
+me.Name = "You"
+me.Parent = game:GetService("Players")
+game:GetService("Players").LocalPlayer = me
+local Refl = emu.require(client.Reflections)
+local clock = emu.require(game:GetService("ReplicatedStorage").Shared.Game.clock)
+
+local phase = 0.5
+clock.dayPhase = function()
+	return phase
+end
+local bad = 0
+local function check(ok, msg)
+	print((if ok then "  ok   " else "  FAIL ") .. msg)
+	if not ok then
+		bad += 1
+	end
+end
+
+-- Two rows of lamps, 80 studs apart, each a glass and a bulb inside it.
+for i = -2, 14 do
+	for _, side in { -1, 1 } do
+		for _, name in { "Glow", "Bulb" } do
+			local p = R.Instance.new("Part")
+			p.Name = name
+			p.Material = R.Enum.Material.Neon
+			p.Color = R.Color3.fromHex("#ffd9a0")
+			p.Size = V3.new(1, 1, 1)
+			p.CFrame = CF.new(side * 24 + (if name == "Bulb" then 0.5 else 0), 26, i * 80 + (if side == 1 then 30 else 0))
+			p.Position = p.CFrame.Position -- (Lune doesn't derive it)
+			p.Parent = ws
+			Refl.add(p)
+		end
+	end
+end
+Refl.ground = function()
+	return 0
+end
+-- (Lune has no raycasts. The lamps above stand in the open; one more hangs in a house by the road.)
+local house = R.Instance.new("Part")
+house.Name = "Lantern"
+house.Material = R.Enum.Material.Neon
+house.Color = R.Color3.fromHex("#ffcf70")
+house.Size = V3.new(1, 1, 1)
+house.CFrame = CF.new(0, 9, 400)
+house.Position = house.CFrame.Position
+house.Parent = ws
+Refl.add(house)
+Refl.indoor = function(p)
+	return p == house
+end
+local room = house:Clone()
+room.Name = "RoomLamp"
+
+local function lit()
+	local out, n = {}, 0
+	local f = ws:FindFirstChild("Reflections")
+	for _, p in (if f then f:GetChildren() else {}) do
+		local l = p:FindFirstChildOfClass("PointLight")
+		if l and l.Brightness > 0.001 then
+			local at = p.CFrame.Position
+			local k = string.format("%d,%d", math.round(at.X / 4), math.round(at.Z / 4))
+			out[k] = (out[k] or 0) + l.Brightness
+			n += 1
+		end
+	end
+	return out, n
+end
+
+for _, kind in { "high", "phone" } do
+	Refl.budget = function()
+		return Refl.BUDGET[kind]
+	end
+	phase = 0.5
+	local function drive(z)
+		cam.CFrame = CF.new(0, 12, z - 20)
+		cam.Focus = CF.new(0, 4, z)
+	end
+	drive(0)
+	for _ = 1, 60 do
+		Refl.step(0.1)
+	end
+	local was = lit()
+	local jump, most, doubled, inside = 0, 0, 0, 0
+	-- 90 studs a second, a step every tenth of one.
+	for z = 0, 800, 9 do
+		drive(z)
+		Refl.step(0.1)
+		local now, n = lit()
+		inside += if now["0,100"] then 1 else 0
+		most = math.max(most, n)
+		for k, b in now do
+			jump = math.max(jump, math.abs(b - (was[k] or 0)))
+			if b > Refl.LAMP.brightness * 1.05 then
+				doubled += 1
+			end
+		end
+		for k, b in was do
+			jump = math.max(jump, math.abs(b - (now[k] or 0)))
+		end
+		was = now
+	end
+	print(kind, "most lights", most, "biggest change in a step", jump, "doubled", doubled)
+	check(most > 0 and most <= Refl.BUDGET[kind].lights, kind .. ": lights within budget")
+	check(jump < Refl.LAMP.brightness * 0.5, kind .. ": no lamp pops on or off")
+	check(doubled == 0, kind .. ": one light a lamp")
+	check(inside == 0, kind .. ": none for the lamp indoors")
+	phase = 0
+	for _ = 1, 60 do
+		Refl.step(0.1)
+	end
+	local _, n = lit()
+	check(n == 0, kind .. ": none by day")
+end
+check(Refl.isLamp(house) and not Refl.isLamp(room), "a furnished room's ceiling light is no street lamp")
+print(if bad == 0 then "all ok" else bad .. " FAILED")
+process.exit(if bad == 0 then 0 else 1)
