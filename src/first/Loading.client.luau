@@ -44,12 +44,6 @@ local screen = LoadingScreen.new(playerGui, {
 	end,
 })
 ReplicatedFirst:RemoveDefaultLoadingScreen()
-RunService:BindToRenderStep("ZSky", Enum.RenderPriority.Last.Value + 10, function()
-	local cam = workspace.CurrentCamera
-	if cam and (player.UserId == -3 or player.UserId == -4) then
-		cam.CFrame = CFrame.new(0, 9000, 0) * CFrame.Angles(math.pi / 2, 0, 0)
-	end
-end)
 -- The server finds hundreds of them, often several a frame: the screen catches up once a frame.
 local refreshing = false
 workspace.AttributeChanged:Connect(function(name)
@@ -450,7 +444,6 @@ stepDone("downloads")
 -- 6. What the camera sees stops filling in: the town's streamed parts and what the client's
 -- modules build round it (traffic, props, trees). Only in view, and only briefly: the rest of the
 -- world keeps coming in out of sight. Any new area is covered without a step of its own.
-RunService:UnbindFromRenderStep("ZSky")
 local settleAt = os.clock()
 waitFor(function()
 	local now = os.clock()
@@ -461,7 +454,7 @@ waitFor(function()
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
 	-- (And everything's started that starts after game.Loaded: client/init.client's LATE list.)
 	return now - settleAt >= SETTLE_WINDOW
-		and (player.UserId == -2 or player.UserId == -4 or workspace:GetAttribute("WorldStarted") == true)
+		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
 		and (picking or drawn())
