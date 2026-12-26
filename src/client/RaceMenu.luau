@@ -1860,10 +1860,21 @@ function RaceMenu.open(ctx: any, startTab: string?): Instance
 		local base = Color3.fromHex(def.paint)
 		local _, banner = tile(left, { Name = "Banner", Size = UDim2.new(1, 0, 0.62, -6) }, if def.night then "#1b2350" else v.sky, if def.night then "#0b1030" else "#14213d", true)
 		banner.ClipsDescendants = true
-		local pic = Thumb.new("Cars", card.model, UDim2.new(0.62, 0, 0.5, 0), base)
-		pic.AnchorPoint = Vector2.new(1, 1)
-		pic.Position = UDim2.new(1, -6, 1, -40)
-		CarStand.put(pic, banner, { aspect = 1.6, slot = true })
+		-- Their car under what they say, or beside it on a phone's short banner.
+		local pageW, pageH = measure(page)
+		local bw, bh = pageW * 0.42 - 6, pageH * 0.62 - 6
+		if bh >= 300 then
+			local pic = Thumb.new("Cars", card.model, UDim2.new(0.62, 0, 0.5, 0), base)
+			pic.AnchorPoint = Vector2.new(1, 1)
+			pic.Position = UDim2.new(1, -6, 1, -40)
+			CarStand.put(pic, banner, { aspect = 1.6, slot = true })
+		else
+			local w = bw * 0.38 - 36
+			local pic = Thumb.new("Cars", card.model, UDim2.fromOffset(w, bh - 90), base)
+			pic.AnchorPoint = Vector2.new(1, 1)
+			pic.Position = UDim2.new(1, -18, 1, -14)
+			CarStand.put(pic, banner, { aspect = w / math.max(1, bh - 90), fill = 1, slot = true })
+		end
 		Ui.text({ Text = `{v.icon} {v.name}{if def.night then "   🌙" else ""}   {distance.DIST[def.dist].label}`, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
 		Ui.text({ Text = card.name, TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 36), Stroke = 3, Shadow = 3, Parent = banner })
 		local bubble = Ui.new("Frame", { Position = UDim2.fromOffset(14, 74), Size = UDim2.new(0.62, 0, 0, 44), BackgroundColor3 = Ui.WHITE, Parent = banner }, { Ui.corner(12), Ui.stroke(2, Ui.LINE) })
