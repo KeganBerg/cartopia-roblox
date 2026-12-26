@@ -44,6 +44,8 @@ local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
 local DesertPlaces = require(Shared:WaitForChild("DesertPlaces")) :: any
 local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
 local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
+local SnowLifts = require(Shared:WaitForChild("SnowLifts")) :: any
+local SnowSlopes = require(Shared:WaitForChild("SnowSlopes")) :: any
 local SnowWoods = require(Shared:WaitForChild("SnowWoods")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local DesertRally = require(Shared:WaitForChild("DesertRally")) :: any
@@ -518,6 +520,9 @@ end
 -- The field cells built round the player (for Farmland.animalsNear).
 local liveCells: { [number]: any } = {}
 
+-- (Things that move and are drawn from the same pieces: client/SnowLifts' chairs and cabins.)
+Farmland.makePart = make
+
 -- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
 -- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
 function Farmland.animalsNear(p: Vector3, reach: number): { { kind: string, at: Vector3 } }
@@ -633,7 +638,9 @@ function Farmland.start()
 				footing = true,
 			})
 		end
-		-- Downtown Highvale's buildings and blocks.
+		-- Downtown Highvale's buildings and blocks. (In a frame of their own: working them all out
+		-- takes a while, as the player's town comes in.)
+		task.wait()
 		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)
 			table.insert(farms, {
@@ -679,8 +686,9 @@ function Farmland.start()
 		-- flats' Speed Trap (shared/DesertSpeed), Rally HQ (shared/DesertHQ), and the open
 		-- ground's plants, rocks and left-behinds (shared/DesertCover). Then Snowcrest Peaks:
 		-- Alpenglow Village and Peak Fuel (shared/SnowTown), the places
-		-- round its valley (shared/SnowPlaces) and its pinewoods (shared/SnowWoods).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowWoods.spots() } do
+		-- round its valley (shared/SnowPlaces), its lifts (shared/SnowLifts), what stands along its
+		-- ski runs (shared/SnowSlopes) and its pinewoods (shared/SnowWoods).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), SnowWoods.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
