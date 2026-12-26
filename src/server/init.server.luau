@@ -115,6 +115,9 @@ local Purchases = require(script.Purchases)
 local Guard = require(script.Guard)
 local Policy = require(ReplicatedStorage.Shared.Policy)
 local Splash = require(script.Splash)
+-- The loading screen's pictures are looked up first thing, before the rest of the server's modules
+-- load: every joining player sees them (a fresh server showed a bare sky for its first seconds).
+Splash.start()
 local Social = require(script.Social)
 local Leaders = require(script.Leaders)
 local TopCars = require(script.TopCars)
@@ -605,7 +608,6 @@ do
 end
 GetIn.start(towns)
 
-Splash.start()
 Sky.start()
 
 -- The mesh packs load first, so towns are drawn with real meshes rather than stand-in boxes.
@@ -1905,13 +1907,12 @@ local function joinPlayer(player: Player)
 	if homes then
 		pcall(homes.opened, homes, player)
 	end
-	-- A new player picks a plot first (the claim screen, Popups/Claim); the loading screen lifts
-	-- for it straight away, without waiting for the server's 3D shapes: the plot map has none, and
-	-- they keep loading while the player picks (claim waits for any still missing). A returning
-	-- player's plot is picked for them (server/AutoPlot), so the loading screen lifts straight into
-	-- their town, loaded once; if that fails they get the picker as before.
+	-- Everyone's plot is picked for them as they join (server/AutoPlot; Kegan 2026-12-26: press
+	-- Play and land in your finished town, new players too), so the loading screen lifts straight
+	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
+	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
-	if newPlayer or not (require(script.AutoPlot) :: any).place(player) then
+	if not (require(script.AutoPlot) :: any).place(player) then
 		note(string.format("plot picker %.1fs", os.clock() - joinAt))
 		if not player.Parent then
 			return
@@ -2951,6 +2952,13 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
+		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
+		-- than leave them on the loading screen for good.)
+		if player:GetAttribute("TownReady") ~= true and views[player] then
+			pcall(push, player, true)
+			player:SetAttribute("NeedsPlot", nil)
+			player:SetAttribute("TownReady", true)
+		end
 		return have, nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is

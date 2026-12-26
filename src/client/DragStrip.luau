@@ -22,6 +22,7 @@ local Skins = require(ReplicatedStorage.Shared.Models.Skins)
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Arc = require(script.Parent.Arc)
+local VenueDress = require(script.Parent.VenueDress)
 local Snapshot = require(script.Parent.Snapshot)
 local Mastery = require(script.Parent.Mastery)
 local TownCamera = require(script.Parent.TownCamera)
@@ -224,10 +225,10 @@ end
 -- dist: the race's distance ("quarter", "half" or "mile"); the longer strips are their own models,
 -- their street and finish line further on, under the quarter mile's horizon. A build without
 -- the longer one races on the quarter mile's street, the finish line just isn't drawn.
-local function buildStrip(venueId: string, dist: string?): (Model, Model?)
+local function buildStrip(venueId: string, dist: string?, len: number): (Model, Model?)
 	local long = if dist and dist ~= "quarter" and Builder.has(`race:{venueId}:{dist}`) then dist else nil
 	-- (Built again once the venue's full-detail meshes have come in since, Builder.sharpenRaces.)
-	local key = `{venueId}:{long or "quarter"}:{Builder.meshVersion}`
+	local key = `{venueId}:{long or "quarter"}:{math.floor(len)}:{Builder.meshVersion}`
 	if strip and stripKey == key then
 		return strip, horizon
 	end
@@ -252,6 +253,8 @@ local function buildStrip(venueId: string, dist: string?): (Model, Model?)
 		mainStreet(m, (if long == "half" then 200 elseif long == "mile" then 400 else 100))
 	end
 	startLights(m)
+	-- The Roblox-only dressing: the crowd by the start and finish (client/VenueDress).
+	VenueDress.build(m, CFrame.new(ORIGIN), venueId, len, far)
 	m.Parent = workspace
 	strip, horizon, stripKey = m, far, key
 	return m, far
@@ -393,7 +396,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	if drag then
 		world = workspace:FindFirstChild("Dragway", true) or workspace
 	else
-		world, far = buildStrip(look.id, venue.dist)
+		world, far = buildStrip(look.id, venue.dist, len)
 	end
 	-- The venue's haze, as RaceScene's fog: the far end of the road is lost in it.
 	-- Roblox draws the sky in the fog's colour (the web keeps its blue sky dome out of the fog), so the
@@ -588,9 +591,12 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local laneDots = {}
 	for i, lane in { { name = `You   {data.carDef(car.model).name}`, color = car.color }, { name = `{rival.name}   {rival.carName}`, color = rival.color } } do
 		local row = Ui.new("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromHex("#0d1b2a"), BackgroundTransparency = 0.35, Parent = lanes }, { Ui.corner(14), Ui.stroke(2, Ui.WHITE, 0.6) })
-		Ui.text({ Text = lane.name, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -46, 1, 0), TextTransparency = 0.15, Parent = row })
-		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.95, 0, 0, 3), Size = UDim2.new(0, 4, 1, -6), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = row })
-		laneDots[i] = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.025, 0, 0.5, 0), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex(lane.color), ZIndex = 2, Parent = row }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
+		-- The name on the left, its car's dot running along its own track on the right, so the dot
+		-- never covers the name.
+		Ui.text({ Text = lane.name, Body = true, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.38, -18, 1, 0), TextTransparency = 0.15, Parent = row })
+		local track = Ui.new("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.4, 0, 0.5, 0), Size = UDim2.new(0.6, -22, 0, 4), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.7, BorderSizePixel = 0, Parent = row }, { Ui.round() })
+		Ui.new("Frame", { Name = "Finish", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(4, 20), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = track })
+		laneDots[i] = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromHex(lane.color), ZIndex = 2, Parent = track }, { Ui.round(), Ui.stroke(2.5, Ui.WHITE) })
 	end
 
 	-- ── The venue chip, the countdown, and the calls ─────────────────────────────────────────
@@ -610,8 +616,9 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	-- place of its boost note.
 	local mySkill = spec.mySkill and data.SKILLS[spec.mySkill]
 	local theirSkill = if live then nil else rival.skill and data.SKILLS[rival.skill]
-	local skillNote = Ui.text({ Text = if mySkill then `{mySkill.icon} {mySkill.name}!` else "", TextSize = 24, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 20, 0, 70), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#ffe082"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
-	local theirNote = Ui.text({ Text = `{rival.name}: 🔥 Boost!`, TextSize = 20, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 102), Size = UDim2.fromOffset(320, 28), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#ffab91"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = screen })
+	-- (Drawn in the controls, above BOOST and SHIFT, once those are made: up top on a phone the
+	-- scaled-down screen put them under Roblox's own buttons.)
+	local skillNote: TextLabel, theirNote: TextLabel
 
 	-- ── Bottom: BOOST under the left thumb, the tach in the middle, SHIFT under the right ─────
 	local bottom = Ui.new("Frame", { Name = "Controls", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 190), BackgroundTransparency = 1, Parent = screen })
@@ -636,6 +643,8 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 	local shiftShadow, shiftFace = Ui.button({ Name = "Shift", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -6), Size = UDim2.fromOffset(200, 120), Parent = bottom }, "green", nil, { radius = 26, stroke = 4, drop = 6, dark = 0.35 })
 	local _ = shiftShadow
 	local shiftText = Ui.text({ Text = "HOLD ▶", TextSize = 36, Size = UDim2.fromScale(1, 1), Stroke = 3, Shadow = 3, Parent = shiftFace })
+	skillNote = Ui.text({ Text = if mySkill then `{mySkill.icon} {mySkill.name}!` else "", TextSize = 24, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -148), Size = UDim2.fromOffset(320, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromHex("#ffe082"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = bottom })
+	theirNote = Ui.text({ Text = `{rival.name}: 🔥 Boost!`, TextSize = 20, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -134), Size = UDim2.fromOffset(320, 28), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromHex("#ffab91"), Stroke = 2.5, Shadow = 2, Visible = false, Parent = bottom })
 	local shiftGrad = shiftFace:FindFirstChildWhichIsA("UIGradient")
 
 	-- ── Presses ───────────────────────────────────────────────────────────────────────────────
@@ -1024,7 +1033,7 @@ function DragStrip.run(ctx: any, started: any, car: any, onExit: () -> (), extra
 		chip.Visible = not counting or n > 0
 		lanes.Visible = n == 0 and t > 0.8
 		for i, racer in { me, th } do
-			laneDots[i].Position = UDim2.new(0.025 + math.min(1, racer.dist / spec.track) * 0.925, 0, 0.5, 0)
+			laneDots[i].Position = UDim2.new(math.min(1, racer.dist / spec.track), 0, 0.5, 0)
 		end
 		Ui.setText(count, if counting and n > 0 then tostring(n) elseif counting and t < 0.5 then "GO!" else "")
 		Ui.setColor(count, if n == 0 then Color3.fromHex("#76ff03") else Ui.WHITE)

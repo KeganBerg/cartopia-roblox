@@ -180,7 +180,7 @@ function Cover.rocks(out: Out, u: number, y: number, v: number, seed: number, bi
 		local a = k * 1.7 + seed
 		local d = 0.45 + 0.4 * rnd(seed, 30 + k)
 		local r = s * 1.08
-		box(out, "DesertChip", "Block", u + math.cos(a) * r, y - d * 0.45, v + math.sin(a) * r, d * 1.5, d * 2.2, d, STONE[k % 3 + 1], "Sandstone", { lod = "fine", ry = a, rx = 0.2, rz = 0.15 })
+		box(out, "DesertChip", "Block", u + math.cos(a) * r, y - d * 0.7, v + math.sin(a) * r, d * 1.5, d * 2.6, d, STONE[k % 3 + 1], "Sandstone", { lod = "fine", ry = a, rx = 0.2, rz = 0.15 })
 	end
 end
 
