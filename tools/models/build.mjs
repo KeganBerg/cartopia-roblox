@@ -170,7 +170,8 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
+      // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })
@@ -597,7 +598,7 @@ export function convert(data) {
     const paint = new Set(model.paint ?? [])
     // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id.startsWith('haze:') ? 'haze' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id.startsWith('dogs:') ? 'dogs' : model.id.startsWith('animals:') ? 'animals' : model.id.startsWith('nuggets:') ? 'nuggets' : model.id.startsWith('avatar:') ? 'avatar' : model.id
     // (A dog's eye glints and claws are finer than that, and on nothing they could flicker against.)
     const thin = model.id.startsWith('dogs:') || model.id.startsWith('animals:') ? 0.005 : THIN
     const parts = []
@@ -672,7 +673,7 @@ export function convert(data) {
         const ck = `${piece.g}/${piece.group ?? 0}/${sub.color}`
         let m = cleaned.get(ck)
         if (!m) {
-          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:') || model.id.startsWith('haze:'))
+          m = cleanMesh(geo.pos, geo.nrm, sub.idx, model.id.startsWith('horizon:') || model.id.startsWith('bones:') || model.id.startsWith('dogs:') || model.id.startsWith('animals:') || model.id.startsWith('nuggets:') || model.id.startsWith('avatar:'))
           if (m.idx.length) {
             const b = bounds(m.pos)
             // Centre it: a MeshPart's position is the middle of its mesh.
@@ -1252,14 +1253,14 @@ const num = (x) => {
 }
 const str = (s) => JSON.stringify(s)
 
-// Meshes are uploaded as .glb packs. A car's mods (loaded when it needs them), the far land, the
-// race venues and the heat haze's Glass (loaded later) keep a pack per model; everything else a new server loads at once is
+// Meshes are uploaded as .glb packs. A car's mods (loaded when it needs them), the far land and the
+// race venues (loaded later) keep a pack per model; everything else a new server loads at once is
 // shared out into a few bigger packs per kind (buildings and cars, stripes, hats, ...), since each
 // pack is a separate load and hundreds of small ones kept a new server's first players waiting.
 // A model always lands in the same pack (picked by a hash of its name), so changing one model
 // uploads only its own pack again.
 const PACK_AIM = 40000 // triangles a shared pack is sized for
-const ownPack = (owner) => /^(mod|horizon|race):|^haze$/.test(owner)
+const ownPack = (owner) => /^(mod|horizon|race):/.test(owner)
 export function packs(meshes) {
   const byOwner = new Map()
   for (const m of meshes.values()) {
@@ -1442,7 +1443,7 @@ Meshes.MESHES = {
   for (const pk of list) {
     const asset = assets[pk.name] ?? 0
     writeFileSync(join(GLB_DIR, `${pk.name}.glb`), glb(pk.meshes))
-    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'nuggets' || pk.owner === 'haze' ? ', late = true' : ''
+    const lazy = pk.owner.startsWith('mod:') ? ', lazy = true' : pk.owner === 'horizon:hull' ? ', late = true, hull = true' : pk.owner.startsWith('horizon:') || pk.owner === 'dogs' || pk.owner === 'animals' || pk.owner === 'nuggets' ? ', late = true' : ''
     for (const m of pk.meshes) mesh += `\t[${str(m.key)}] = { asset = ${asset}, size = Vector3.new(${m.size.map((x) => num(x * SCALE)).join(', ')})${lazy} },\n`
   }
   mesh += '}\n\nreturn Meshes\n'
@@ -1479,7 +1480,6 @@ export function loadModels(file) {
   addAnimals(data)
   addNuggets(data)
   addAvatars(data)
-  addHaze(data)
   return data
 }
 
@@ -1524,28 +1524,6 @@ export function addAvatars(data) {
   const file = join(HERE, 'props/avatar.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('avatar:'))) return
   for (const p of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `avatar:${p.name}`, p.subs, () => [1, 1, 1])
-}
-
-// The rippled sheet client/HeatHaze stands on the desert horizon in Glass ("haze:ripple", 6 x 6
-// studs facing -z): Roblox's Glass bends what's behind it by its own slope, so a flat pane does
-// nothing (Studio, 2026-12-26). The ripples die away to nothing at its rim, so no edge shows.
-export function addHaze(data) {
-  if (data.models.some((m) => m.id === 'haze:ripple')) return
-  const NX = 72, NY = 36, HALF = 3
-  const height = (x, y) => (Math.max(0, (1 - x * x) * (1 - y * y)) ** 1.5) * 0.12 * Math.sin(y * 16 + Math.sin(x * 14) * 1.5)
-  const pos = [], nrm = [], idx = [], e = 0.005
-  for (let i = 0; i <= NX; i++) for (let j = 0; j <= NY; j++) {
-    const x = (i / NX) * 2 - 1, y = (j / NY) * 2 - 1
-    const dx = (height(x + e, y) - height(x - e, y)) / (2 * e * HALF), dy = (height(x, y + e) - height(x, y - e)) / (2 * e * HALF)
-    const l = Math.hypot(dx, dy, 1)
-    pos.push(x * HALF, y * HALF, -height(x, y))
-    nrm.push(-dx / l, -dy / l, -1 / l)
-    if (i && j) {
-      const a = (i - 1) * (NY + 1) + j - 1, b = a + 1, c = a + NY + 1, d = c + 1
-      idx.push(a, b, d, a, d, c)
-    }
-  }
-  addSculpt(data, 'haze:ripple', { m: { pos, nrm, idx } }, () => [1, 1, 1])
 }
 
 // A model made of sculpted meshes in studs, each in its own colour.

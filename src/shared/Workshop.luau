@@ -1,13 +1,13 @@
 --!strict
 -- Sparkplug Customs, the build-your-own car workshop (Kegan's pick and approved plan, 2026-12-25:
 -- "Build it as shown"). Drive onto a lift at Sparkplug Customs (the Hub's +x/+z field, past the
--- Car Meet lot) and press G: eight steps (BODY, FRONT, BACK, ROOF, ENGINE, TYRES, PANELS, NAME)
--- make a car of your own, with its own name and a number no other car has ("No. 0042").
+-- Car Meet lot) and press G: ten steps (BODY, FRONT, HOOD, BACK, ROOF, ENGINE, TIRES, PANELS,
+-- TWO-TONE, NAME) make a car of your own, with its own name and a number no other car has ("No. 0042").
 --
 -- Bought parts go on your shelf for good: fitting them again, on this build or another, is free.
 -- The engine, tyres and panels make the numbers (PI comes out of them like any car's); the body,
--- front, back and roof make the look (tools/workshop draws each body with its three roofs, and
--- each front and back as a piece of its own, so any front goes with any back).
+-- front, hood, back, roof and second colour make the look (tools/workshop draws each body with its
+-- three roofs, and each front, hood, back and two-tone as a piece of its own, so any go together).
 --
 -- Plain arithmetic: the server (server/Workshop), the builder (client/Workshop), the registry
 -- (shared/CustomCars) and the tests share it. Every price, level and prize here is Kegan's.
@@ -26,7 +26,7 @@ Workshop.SLOTS_MAX = 3
 Workshop.TIP_LEVEL = 5 -- the first-visit tip (and the cheapest body) from this level
 
 export type Part = { id: string, name: string, level: number, price: number }
-export type Body = Part & { body: string, grip: number, weight: number, fronts: { string }, roofs: { string } }
+export type Body = Part & { body: string, grip: number, weight: number, fronts: { string }, roofs: { string }, hood: string }
 export type Build = {
 	body: string,
 	roof: string,
@@ -38,19 +38,27 @@ export type Build = {
 	name: string,
 	serial: number,
 	color: string?,
+	-- (Builds from before the HOOD and TWO-TONE steps have none of these: their body's own hood, one
+	-- colour. Workshop.clean fills them in.)
+	hood: string?,
+	tone: string?,
+	color2: string?,
 }
 
 -- The bodies, cheapest first: the web game's body each is drawn on, its grip and weight before
--- tyres and panels, its fronts (its own first) and roofs.
+-- tyres and panels, its fronts (its own first), its roofs and the hood it comes with.
 Workshop.BODIES = {
-	{ id = "hatch", name = "Hatch", body = "hatch", level = 5, price = 5000, grip = 42, weight = 40, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" } },
-	{ id = "pickup", name = "Pickup", body = "truck", level = 5, price = 5000, grip = 38, weight = 58, fronts = { "stock", "slim", "quad", "hidden" }, roofs = { "n", "f", "l" } },
-	{ id = "coupe", name = "Coupe", body = "coupe", level = 8, price = 9000, grip = 46, weight = 46, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" } },
-	{ id = "roadster", name = "Roadster", body = "roadster", level = 8, price = 9000, grip = 48, weight = 38, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" } },
-	{ id = "muscle", name = "Muscle", body = "muscle", level = 10, price = 12000, grip = 40, weight = 56, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" } },
-	{ id = "rally", name = "Rally", body = "rally", level = 14, price = 18000, grip = 52, weight = 46, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" } },
-	{ id = "wedge", name = "Wedge", body = "wedge", level = 20, price = 30000, grip = 54, weight = 40, fronts = { "stock", "round", "quad", "hidden" }, roofs = { "n", "f", "l" } },
-	{ id = "super", name = "Super", body = "super", level = 28, price = 45000, grip = 58, weight = 34, fronts = { "stock", "round", "quad", "hidden" }, roofs = { "n", "f", "l" } },
+	{ id = "hatch", name = "Hatch", body = "hatch", level = 5, price = 5000, grip = 42, weight = 40, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "pickup", name = "Pickup", body = "truck", level = 5, price = 5000, grip = 38, weight = 58, fronts = { "stock", "slim", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "van", name = "Van", body = "van", level = 6, price = 7000, grip = 38, weight = 62, fronts = { "stock", "slim", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "coupe", name = "Coupe", body = "coupe", level = 8, price = 9000, grip = 46, weight = 46, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "roadster", name = "Roadster", body = "roadster", level = 8, price = 9000, grip = 48, weight = 38, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "muscle", name = "Muscle", body = "muscle", level = 10, price = 12000, grip = 40, weight = 56, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" }, hood = "scoop" },
+	{ id = "offroad", name = "Off-Roader", body = "suv", level = 12, price = 15000, grip = 46, weight = 58, fronts = { "stock", "slim", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "flat" },
+	{ id = "rally", name = "Rally", body = "rally", level = 14, price = 18000, grip = 52, weight = 46, fronts = { "stock", "round", "slim", "quad" }, roofs = { "n", "f", "l" }, hood = "scoop" },
+	{ id = "hotrod", name = "Hot Rod", body = "highboy", level = 17, price = 24000, grip = 50, weight = 42, fronts = { "stock", "slim", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "engine" },
+	{ id = "wedge", name = "Wedge", body = "wedge", level = 20, price = 30000, grip = 54, weight = 40, fronts = { "stock", "round", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "vents" },
+	{ id = "super", name = "Super", body = "super", level = 28, price = 45000, grip = 58, weight = 34, fronts = { "stock", "round", "quad", "hidden" }, roofs = { "n", "f", "l" }, hood = "vents" },
 } :: { Body }
 
 -- Engines: power, and the engine note each one sounds (client/EngineSound's classes).
@@ -94,14 +102,32 @@ Workshop.BACKS = {
 	{ id = "lightbar", name = "Light Bar", price = 2000 },
 	{ id = "wing", name = "Race Wing", price = 2000 },
 }
+-- The hoods: every body fits each of them, and the one it comes with is free.
+Workshop.HOODS = {
+	{ id = "flat", name = "Flat", price = 0 },
+	{ id = "scoop", name = "Scoop", price = 1500 },
+	{ id = "vents", name = "Vents", price = 1500 },
+	{ id = "engine", name = "Big Engine", price = 4000 },
+}
+-- The TWO-TONE step: what of the car wears the second colour.
+Workshop.TONES = {
+	{ id = "none", name = "One Color", price = 0 },
+	{ id = "roof", name = "Roof", price = 2000 },
+	{ id = "stripes", name = "Stripes", price = 2000 },
+	{ id = "split", name = "Split", price = 2000 },
+	{ id = "hood", name = "Hood", price = 2000 },
+}
 Workshop.ROOF_PRICE = 2000
 -- Each body's roofs by name (n, f, l as tools/workshop/cars.mjs draws them).
 Workshop.ROOFS = {
 	hatch = { n = "Standard", f = "Fastback", l = "Chop Top" },
 	pickup = { n = "Standard", f = "Long Cab", l = "Chop Top" },
+	van = { n = "Standard", f = "High Top", l = "Low Top" },
 	coupe = { n = "Standard", f = "Fastback", l = "Chop Top" },
+	offroad = { n = "Standard", f = "Roof Rack", l = "Open Top" },
 	roadster = { n = "Open", f = "Roll Bar", l = "Hardtop" },
 	muscle = { n = "Standard", f = "Fastback", l = "Chop Top" },
+	hotrod = { n = "Standard", f = "Open Top", l = "Chop Top" },
 	rally = { n = "Standard", f = "Fastback", l = "Chop Top" },
 	wedge = { n = "Standard", f = "Fastback", l = "Chop Top" },
 	super = { n = "Standard", f = "Fastback", l = "Chop Top" },
@@ -110,8 +136,11 @@ Workshop.ROOFS = {
 -- The paints a build can wear (its paint is changed like any car's at the Paint Shop after).
 Workshop.COLORS = { "#e53935", "#ff7a1a", "#ffd600", "#2e7d32", "#00b8d4", "#1565c0", "#7b2ff7", "#fafafa", "#212121" }
 
--- The eight steps, in order.
-Workshop.STEPS = { "BODY", "FRONT", "BACK", "ROOF", "ENGINE", "TIRES", "PANELS", "NAME" }
+-- The second colour until one is picked (any of COLORS).
+Workshop.COLOR2 = "#fafafa"
+
+-- The steps, in order.
+Workshop.STEPS = { "BODY", "FRONT", "HOOD", "BACK", "ROOF", "ENGINE", "TIRES", "PANELS", "TWO-TONE", "NAME" }
 
 local function find(list: { any }, id: any): any?
 	for _, p in list do
@@ -137,10 +166,25 @@ end
 function Workshop.back(id: any): any?
 	return find(Workshop.BACKS, id)
 end
+function Workshop.hood(id: any): any?
+	return find(Workshop.HOODS, id)
+end
+function Workshop.tone(id: any): any?
+	return find(Workshop.TONES, id)
+end
 
 -- The car a build is drawn from (tools/workshop: "cw_<body>_<roof>").
 function Workshop.base(b: Build): string
 	return `cw_{b.body}_{b.roof}`
+end
+
+-- The hood a build wears (its body's own when it names none), and what its second colour is on.
+function Workshop.hoodOf(b: any): string
+	local body = Workshop.body(b.body)
+	return b.hood or (if body then body.hood else "flat")
+end
+function Workshop.toneOf(b: any): string
+	return b.tone or "none"
 end
 
 -- A build's model id: "cw:<number>".
@@ -158,7 +202,13 @@ end
 
 -- A fresh build: the cheapest body, its own front and roof, a clean back, stock parts.
 function Workshop.starter(): Build
-	return { body = "hatch", roof = "n", front = "stock", back = "clean", engine = "four", tyres = "street", panels = "steel", name = "", serial = 0, color = Workshop.COLORS[1] }
+	return { body = "hatch", roof = "n", front = "stock", back = "clean", engine = "four", tyres = "street", panels = "steel", name = "", serial = 0, color = Workshop.COLORS[1], hood = "flat", tone = "none", color2 = Workshop.COLOR2 }
+end
+
+-- The shelf key of a hood on a body: the one the body comes with is its own (free).
+function Workshop.hoodKey(body: any, hood: string): string
+	local p = Workshop.body(body)
+	return if p and p.hood == hood then "hood:own" else `hood:{hood}`
 end
 
 -- Shelf keys: each part a player has bought.
@@ -166,11 +216,13 @@ function Workshop.parts(b: Build): { string }
 	return {
 		`body:{b.body}`,
 		`front:{b.front}`,
+		Workshop.hoodKey(b.body, Workshop.hoodOf(b)),
 		`back:{b.back}`,
 		`roof:{b.body}:{b.roof}`,
 		`engine:{b.engine}`,
 		`tyres:{b.tyres}`,
 		`panels:{b.panels}`,
+		`tone:{Workshop.toneOf(b)}`,
 	}
 end
 
@@ -194,6 +246,15 @@ function Workshop.part(key: string): (number?, number?)
 		return if p then p.price else nil, if p then 1 else nil
 	elseif kind == "back" then
 		local p = Workshop.back(a)
+		return if p then p.price else nil, if p then 1 else nil
+	elseif kind == "hood" then
+		if a == "own" then
+			return 0, 1
+		end
+		local p = Workshop.hood(a)
+		return if p then p.price else nil, if p then 1 else nil
+	elseif kind == "tone" then
+		local p = Workshop.tone(a)
 		return if p then p.price else nil, if p then 1 else nil
 	elseif kind == "roof" and b ~= "" then
 		local names = Workshop.ROOFS[a :: string]
@@ -294,6 +355,12 @@ function Workshop.check(b: any): string?
 	if type(b.roof) ~= "string" or not table.find(body.roofs, b.roof) then
 		return "roof"
 	end
+	if b.hood ~= nil and not Workshop.hood(b.hood) then
+		return "hood"
+	end
+	if b.tone ~= nil and not Workshop.tone(b.tone) then
+		return "tone"
+	end
 	if not Workshop.engine(b.engine) then
 		return "engine"
 	end
@@ -323,6 +390,9 @@ function Workshop.clean(b: any): Build?
 		name = if type(b.name) == "string" then string.sub(b.name, 1, 40) else "",
 		serial = if type(b.serial) == "number" then math.floor(b.serial) else 0,
 		color = color,
+		hood = Workshop.hoodOf(b),
+		tone = Workshop.toneOf(b),
+		color2 = if table.find(Workshop.COLORS, b.color2) then b.color2 else Workshop.COLOR2,
 	}
 end
 
@@ -364,35 +434,51 @@ function Workshop.def(b: Build, base: any?): any
 	def.serial = b.serial
 	def.base = Workshop.base(b)
 	def.front, def.back = b.front, b.back
+	def.hood, def.tone = Workshop.hoodOf(b), Workshop.toneOf(b)
 	def.sound = Workshop.sound(b)
 	return def
 end
 
--- The garage's spoiler mods (data.MODS slot "spoiler"; a build's back piece takes their place).
+-- The garage's spoiler and hood mods (data.MODS slots "spoiler" and "hood"; a build's back piece
+-- takes a spoiler's place, and a hood mod covers its hood).
 -- (Read from the game data in the game; plain Luau tests have these.)
 Workshop.SPOILERS = { ducktail = true, gtwing = true, attackwing = true, swanneck = true, skydeck = true }
-local spoilersRead = false
-function Workshop.spoilered(mods: any): boolean
+Workshop.HOOD_MODS = { vented = true, ramscoop = true, blower = true, cowl = true, louvres = true, twinturbo = true }
+local modsRead = false
+local function readMods()
 	local env = (getfenv(1) :: any)
-	if not spoilersRead and env.game then
-		spoilersRead = true
-		pcall(function()
-			local data = require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
-			local set = {}
-			for _, m in data.MODS do
-				if m.slot == "spoiler" then
-					set[m.id] = true
-				end
-			end
-			Workshop.SPOILERS = set
-		end)
+	if modsRead or not env.game then
+		return
 	end
+	modsRead = true
+	pcall(function()
+		local data = require(env.game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Game"):WaitForChild("data")) :: any
+		local spoilers, hoods = {}, {}
+		for _, m in data.MODS do
+			if m.slot == "spoiler" then
+				spoilers[m.id] = true
+			elseif m.slot == "hood" then
+				hoods[m.id] = true
+			end
+		end
+		Workshop.SPOILERS, Workshop.HOOD_MODS = spoilers, hoods
+	end)
+end
+local function anyOf(mods: any, set: { [string]: boolean }): boolean
 	for _, id in (if type(mods) == "table" then mods else {}) do
-		if Workshop.SPOILERS[id] then
+		if set[id] then
 			return true
 		end
 	end
 	return false
+end
+function Workshop.spoilered(mods: any): boolean
+	readMods()
+	return anyOf(mods, Workshop.SPOILERS)
+end
+function Workshop.hooded(mods: any): boolean
+	readMods()
+	return anyOf(mods, Workshop.HOOD_MODS)
 end
 
 -- A player's record in STORE, cleaned: shelf (bought parts), slots, bodies built, prizes paid.

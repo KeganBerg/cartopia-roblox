@@ -12,15 +12,17 @@
 // split (each front and back drawn, then compared triangle by triangle) works as before: the body
 // loft never changes with them, only the pieces they add.
 import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, SphereGeometry, TorusGeometry } from 'three'
-import { carFrame, type Kit } from './CarModel'
+import { carFrame, type Kit, type Part } from './CarModel'
 import { MODEL_SHAPE } from './carLooks'
 import { Loft } from './loft'
 import { Surface, box, disc, glassRing, greenhouse, honey, poly, type ExoticFit, type ExoticHelpers } from './exoticCars'
-import { SIDES, beam, cabin, rbox, roundLamp, tube, wellX, type V3 } from './rollCars/kit'
+import { SIDES, beam, cabin, rbox, roundLamp, sheet as face, tube, wellX, type V3 } from './rollCars/kit'
+import { hotrod } from './workshopHotrod'
+import { engineOut, shell } from './workshopParts'
 
 type Sh = Record<string, any>
 
-// CarModel's SHAPES for the eight bodies (its own numbers; MODEL_SHAPE goes over them).
+// CarModel's SHAPES for the bodies (its own numbers; MODEL_SHAPE goes over them).
 const BASE: Record<string, Sh> = {
   hatch: { len: 1.06, wid: 0.68, body: 0.25, lift: 0.09, cabinLen: 0.66, cabinH: 0.25, cabinZ: -0.13, taper: 0.84, hood: 0.02, wheel: 0.15, drop: 0.05, nose: 0.05 },
   truck: { len: 1.38, wid: 0.74, body: 0.32, lift: 0.18, cabinLen: 0.5, cabinH: 0.31, cabinZ: 0.2, taper: 0.88, hood: 0, wheel: 0.2, drop: 0.03, nose: 0.06, bed: true },
@@ -29,6 +31,8 @@ const BASE: Record<string, Sh> = {
   muscle: { len: 1.32, wid: 0.7, body: 0.25, lift: 0.1, cabinLen: 0.52, cabinH: 0.21, cabinZ: -0.16, taper: 0.76, hood: 0.05, wheel: 0.16, drop: 0.02, nose: 0.05, scoop: true },
   rally: { len: 1.2, wid: 0.68, body: 0.24, lift: 0.11, cabinLen: 0.6, cabinH: 0.24, cabinZ: -0.06, taper: 0.74, hood: 0.02, wheel: 0.16, drop: 0.05, nose: 0.05, scoop: true },
   wedge: { len: 1.3, wid: 0.78, body: 0.14, lift: 0.07, cabinLen: 0.56, cabinH: 0.15, cabinZ: 0.02, taper: 0.42, hood: 0, wheel: 0.15, drop: 0.02, nose: 0.08 },
+  van: { len: 1.28, wid: 0.72, body: 0.27, lift: 0.12, cabinLen: 1.08, cabinH: 0.33, cabinZ: -0.06, taper: 0.97, hood: 0, wheel: 0.15, drop: 0, nose: 0.02 },
+  suv: { len: 1.18, wid: 0.74, body: 0.3, lift: 0.17, cabinLen: 0.7, cabinH: 0.27, cabinZ: -0.14, taper: 0.95, hood: 0, wheel: 0.19, drop: 0.03, nose: 0.03 },
   super: { len: 1.28, wid: 0.76, body: 0.16, lift: 0.07, cabinLen: 0.5, cabinH: 0.16, cabinZ: -0.04, taper: 0.56, hood: 0.02, wheel: 0.15, drop: 0.03, nose: 0.07, scoop: true },
 }
 
@@ -44,6 +48,8 @@ type Style = {
   lamps: 'oval' | 'round' | 'swept' | 'faired' | 'twin' | 'square' | 'blade' | 'pods'
   tails: 'block' | 'round' | 'strip' | 'wide' | 'tall'
   chrome: boolean; hoodVents?: boolean; intakes?: boolean; skirts?: boolean
+  // A boxy cabin of painted panels (the van and the off-roader).
+  boxy?: boolean
 }
 const STYLE: Record<string, Style> = {
   hatch: { nose: 0.72, tail: 0.94, endW: 0.88, plan: 0.09, haunch: 0.01, pinch: 0.002, fall: 0.03, round: 0.09, roof: 0.42, pillar: 0.13, lamps: 'oval', tails: 'tall', chrome: false },
@@ -54,6 +60,8 @@ const STYLE: Record<string, Style> = {
   rally: { nose: 0.74, tail: 0.92, endW: 0.9, plan: 0.06, haunch: 0.03, pinch: 0.002, fall: 0.035, round: 0.05, roof: 0.41, pillar: 0.12, crisp: true, lamps: 'square', tails: 'block', chrome: false, skirts: true },
   wedge: { nose: 0.36, tail: 0.96, endW: 0.84, plan: 0.08, haunch: 0.014, pinch: 0.008, fall: 0.115, round: 0.03, roof: 0.36, pillar: 0.26, crisp: true, lamps: 'blade', tails: 'strip', chrome: false, hoodVents: true, intakes: true, skirts: true, panel: true },
   super: { nose: 0.46, tail: 0.92, endW: 0.78, plan: 0.13, haunch: 0.03, pinch: 0.018, fall: 0.085, round: 0.05, roof: 0.36, pillar: 0.2, lamps: 'pods', tails: 'wide', chrome: false, hoodVents: true, intakes: true, skirts: true, panel: true },
+  van: { nose: 0.84, tail: 0.985, endW: 0.95, plan: 0.06, haunch: 0.012, pinch: 0, fall: 0.03, round: 0.05, roof: 0.44, pillar: 0.5, lamps: 'round', tails: 'tall', chrome: true, boxy: true },
+  suv: { nose: 0.93, tail: 0.985, endW: 0.96, plan: 0.035, haunch: 0.008, pinch: 0, fall: 0.008, round: 0.03, roof: 0.44, pillar: 0.1, crisp: true, lamps: 'round', tails: 'tall', chrome: false, boxy: true },
 }
 
 // A half section of the body at z: tucked in under the sill, fullest a little below the
@@ -105,6 +113,7 @@ export function workshopGeo(id: string, key: string) {
 }
 
 function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string) {
+  if (key === 'hotrod') return hotrod(k, fit, h, id)
   const own = MODEL_SHAPE[id] as { body: string; shape: Sh }
   const s: Sh = { ...BASE[own.body], ...own.shape }
   const st = STYLE[own.body]
@@ -121,6 +130,13 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   const bed = !!s.bed
   const open = !!s.open
   const R = r * 1.07
+  const boxy = !!st.boxy && !open
+  const off = key === 'offroad'
+  // How near the tail the cabin's back may stand.
+  const inset = st.boxy ? 0.022 : 0.05
+  // The HOOD step, and the second colour's.
+  const bonnet: string = s.bonnet ?? (st.hoodVents ? 'vents' : s.scoop ? 'scoop' : 'flat')
+  const tone: string | undefined = s.tone
 
   // ---- The body: one loft nose to tail ----
   // Plan: full width, rounded in at the ends, swelling over each axle, pinched at the doors.
@@ -214,19 +230,20 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   }
 
   // ---- The cabin ----
-  const roofY = F.roof - 0.015
+  const roofY = F.roof - (boxy ? 0.028 : 0.015)
   let roofF = F.roofZ + F.roofLen / 2, roofR = F.roofZ - F.roofLen / 2
   const baseAt = (z: number) => crown(z) - 0.006
   const wb = (z: number) => Math.min(halfW(z) - 0.03, s.wid / 2 - 0.035)
   const wr = Math.max(0.12, Math.min(s.wid * st.roof, s.wid / 2 - 0.035) - 0.01)
   let pane: Loft | undefined
+  let top = (_z: number) => roofY + 0.01
   if (!open) {
     // The glass runs from the cabin's foot to its back, and the roof lies where the body's frame
     // has it (cars.mjs: taper and fastback set the rake of each end), so hats and roof mods land on it.
     const front = clamp(cf, cr + 0.25, fz - 0.14)
-    const back = clamp(cr, tz + 0.05, front - 0.25)
+    const back = clamp(cr, tz + inset, front - 0.25)
     roofF = Math.min(roofF, front - 0.04)
-    roofR = Math.max(roofR, back + 0.03)
+    roofR = Math.max(roofR, back + (boxy ? 0.045 : 0.03))
     const g: { z: number; t: number }[] = [
       { z: front, t: 0.03 },
       { z: front - (front - roofF) * 0.36, t: 0.4 },
@@ -262,7 +279,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       return [sd * (p[1][0] + (p[2][0] - p[1][0]) * v + o), p[1][1] + (p[2][1] - p[1][1]) * v + o * 0.7, z]
     }
     const lean = bed ? 0 : 0.07
-    for (const sd of SIDES) {
+    if (!boxy) for (const sd of SIDES) {
       // (A long back glass gets a long pillar, so a fastback's flank runs down with its roof.)
       const post = back + (bed ? st.pillar : Math.max(st.pillar, (roofR - back) * 0.78))
       const lines = Array.from({ length: 25 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
@@ -277,8 +294,67 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
         k.add('black', strip(edge(0.012), edge(-0.012), [sd, 0.2, 0]))
       }
     }
+    if (boxy) {
+      const mid = off ? (front + back) / 2 + 0.03 : front - 0.44
+      const cab = shell(k, glass, {
+        front, back, roofF, roofR,
+        post: off ? back + 0.1 : mid,
+        posts: off ? [mid] : [],
+        windows: off ? [] : [{ z: [mid - 0.09, mid - 0.34], v: [0.3, 0.82] }],
+        rear: off ? [{ u: [-0.78, 0.78], v: [0.24, 0.8] }] : [{ u: [-0.84, -0.09], v: [0.26, 0.82] }, { u: [0.09, 0.84], v: [0.26, 0.82] }],
+      })
+      top = cab.top
+      if (tone === 'roof') cab.roof('stripe', 0.003)
+      if (off) {
+        // A gutter along the roof, a snorkel up the windscreen's side, and on the Safari roof a rack.
+        const wd = cab.half((roofF + roofR) / 2)
+        if (s.rack) {
+          const y0 = top((roofF + roofR) / 2), a = roofF - 0.03, b = roofR + 0.03, x = wd - 0.05
+          for (const y of [y0 + 0.03, y0 + 0.06]) {
+            for (const sd of SIDES) beam(k, 'black', [sd * x, y, a], [sd * x, y, b], 0.011)
+            for (const z of [a, b]) beam(k, 'black', [-x, y, z], [x, y, z], 0.011)
+          }
+          for (let i = 1; i < 8; i++) beam(k, 'black', [-x, y0 + 0.03, a + ((b - a) * i) / 8], [x, y0 + 0.03, a + ((b - a) * i) / 8], 0.009, 0.014)
+          for (const sd of SIDES) for (const z of [a, (a + b) / 2, b]) beam(k, 'black', [sd * x, y0 - 0.006, z], [sd * x, y0 + 0.06, z], 0.012)
+          // Four spot lamps along its front, a jerry can and a rolled tarp on it.
+          for (const dx of [-0.21, -0.07, 0.07, 0.21]) roundLamp(k, dx, y0 + 0.052, a + 0.018, 0.028, 1)
+          k.add('tail', rbox(0.15, 0.06, 0.1, 0.012), [0.16, y0 + 0.067, b + 0.1])
+          k.add('black', rbox(0.05, 0.014, 0.02, 0.005), [0.16, y0 + 0.103, b + 0.1])
+          k.add('seat', new CylinderGeometry(0.036, 0.036, 0.32, 14), [-0.12, y0 + 0.073, b + 0.09], [0, 0, Math.PI / 2])
+          for (const dx of [-0.22, -0.02]) k.add('black', new TorusGeometry(0.037, 0.004, 5, 16), [dx, y0 + 0.073, b + 0.09], [0, Math.PI / 2, 0])
+        }
+      } else {
+        // The sliding door's rail and shut lines, and a chrome strip round the window line.
+        for (const sd of SIDES) {
+          const at = (z: number, v: number): V3 => cab.side(sd, z, v, v < 0.03 ? 0.019 : 0.0135)
+          for (const z of [mid - 0.055, mid - 0.375]) beam(k, 'dark', at(z, 0.02), at(z, 0.92), 0.0035, 0.004)
+          tube(k, 'chrome', [front - 0.03, front - 0.2, mid, mid - 0.2, (mid + back) / 2 - 0.1, back + 0.02].map((z) => at(z, 0.02)), 0.004, 20, 5)
+        }
+        if (s.hightop) {
+          // The high roof's vent, and a chrome ladder up the back door.
+          k.add('black', rbox(0.2, 0.02, 0.14, 0.008), [0, top(roofR + 0.3) + 0.008, roofR + 0.3])
+          k.add('chrome', new CylinderGeometry(0.045, 0.05, 0.022, 18), [0, top(roofR + 0.3) + 0.026, roofR + 0.3])
+          for (const x of [0.07, 0.17]) beam(k, 'chrome', cab.rear(-x / 0.36, 0.02, 0.03), cab.rear(-x / 0.36, 0.98, 0.03), 0.008)
+          for (let i = 0; i < 6; i++) { const v = 0.08 + i * 0.16; beam(k, 'chrome', cab.rear(-0.07 / 0.36, v, 0.03), cab.rear(-0.17 / 0.36, v, 0.03), 0.007) }
+        }
+      }
+    } else if (tone === 'roof') {
+      // The roof (and its rear pillars) in the second colour.
+      k.add('stripe', sheet(Array.from({ length: 13 }, (_, j) => {
+        const z = roofF - ((roofF - roofR) * j) / 12
+        const p = glass.near(z).pts, w = p[2][0] - 0.01, y = p[4][1]
+        return [[w, y - 0.0105, z], [w, y + 0.004, z], [w - 0.016, y + 0.0105, z], [0, y + 0.0115, z], [-w + 0.016, y + 0.0105, z], [-w, y + 0.004, z], [-w, y - 0.0105, z]] as V3[]
+      })))
+      for (const sd of SIDES) {
+        const post = back + (bed ? st.pillar : Math.max(st.pillar, (roofR - back) * 0.78))
+        k.add('stripe', face(Array.from({ length: 25 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
+          const v = j / 5, za = Math.min(post + lean * v, roofF - 0.05)
+          return lie(sd, za + (back + 0.004 - za) * (i / 24), v, 0.012)
+        })), [sd, 0.3, 0]))
+      }
+    }
     // A shark-fin aerial and a thin drip rail along the roof's edge.
-    k.add('black', rbox(0.016, 0.022, 0.05, 0.006), [0, roofY + 0.016, roofR + 0.04], [0.2, 0, 0])
+    k.add('black', rbox(0.016, 0.022, 0.05, 0.006), [0, top(roofR + 0.04) + 0.006, roofR + 0.04], [0.2, 0, 0])
   } else {
     // An open car: a raked windscreen in a chrome (or black) frame, mirrors on the doors, the
     // seats out in the air, and a roll hoop behind them on the Roll Bar roof.
@@ -299,7 +375,22 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     }
     // Cockpit tub: a dark floor and a padded rim round the opening.
     k.add('dash', rbox(wb(sz) * 2 - 0.06, 0.012, sz - cr - 0.04, 0.006), [0, b - 0.002, (sz + cr) / 2])
-    if (s.rollbar) {
+    if (off) {
+      // A black roll cage: a hoop behind the seats, bars forward to the windscreen and back to the tail.
+      const hz = (cf + cr) / 2 - 0.13, hb = baseAt(hz) - 0.01, x = wb(hz) - 0.03, up = 0.27
+      const bars = (part: Part, more: number) => {
+        tube(k, part, [[-x, hb, hz], [-x + 0.006, hb + up * 0.55, hz], [-x + 0.02, hb + up * 0.92, hz], [-x + 0.06, hb + up, hz], [x - 0.06, hb + up, hz], [x - 0.02, hb + up * 0.92, hz], [x - 0.006, hb + up * 0.55, hz], [x, hb, hz]], 0.013 + more, 50, 8)
+        for (const sd of SIDES) {
+          tube(k, part, [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.04), hb + up - 0.03, hz + 0.12], [sd * (ww - 0.03), top[1], top[2]]], 0.011 + more, 20, 8)
+          tube(k, part, [[sd * (x - 0.04), hb + up - 0.012, hz], [sd * (x - 0.03), hb + up * 0.62, hz - 0.13], [sd * (x - 0.02), hb, cr + 0.05]], 0.011 + more, 20, 8)
+        }
+      }
+      bars('black', 0)
+      // (With no roof or deck, the second colour goes on the cage.)
+      if (tone === 'roof') bars('stripe', 0.0025)
+      for (const sd of SIDES) beam(k, 'black', [sd * (x - 0.02), hb + 0.02, hz], [-sd * (x - 0.05), hb + up - 0.02, hz], 0.01)
+      k.add('black', rbox(x * 1.1, 0.012, 0.012, 0.004), [0, hb + up * 0.5, hz])
+    } else if (s.rollbar) {
       const hz = cr + 0.04
       const hb = baseAt(hz)
       const pts: V3[] = []
@@ -314,7 +405,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // The cabin's floor and parcel shelf in dark trim, so no body paint shows through the glass, a
   // black cowl with two wipers at the windscreen's foot, and a seal under the back glass.
   if (!open) {
-    const b1 = clamp(cr, tz + 0.05, cf - 0.25)
+    const b1 = clamp(cr, tz + inset, cf - 0.25)
     // (Only as far out as the glass still stands over the body, whose fenders rise at the sides.)
     const xw = (z: number) => {
       const at = clamp(z, b1 + 0.006, cf - 0.006)
@@ -341,7 +432,7 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     const xa = wb(za) - 0.045, xb = halfW(zb) * 0.72
     seam(xb, zb, xa, za)
     seam(-xb, zb, xb, zb)
-    const zc = (open ? cr : clamp(cr, tz + 0.05, cf - 0.25)) - 0.03, zd = tz + 0.045
+    const zc = (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.03, zd = tz + 0.045
     if (!bed && zc - zd > 0.06) {
       const xc = halfW(zc) * 0.74, xd = halfW(zd) * 0.74
       seam(xc, zc, xd, zd)
@@ -349,20 +440,73 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     }
   }
   // Racing stripes along the hood, the roof and the deck (drawn only when a player paints them on).
-  {
+  if (tone === undefined) {
     const [sx, sw] = st.hoodVents ? [0.034, 0.048] : [0.07, 0.066]
     const lampIn = st.lamps === 'blade' || st.lamps === 'pods' ? 0.119 : st.round + 0.018
     // (Behind the super's engine louvres, which cover the front of its deck.)
-    const zc = key === 'super' ? Math.max(tz + 0.16, cr - 0.26) - 0.008 : (open ? cr : clamp(cr, tz + 0.05, cf - 0.25)) - 0.036, zd = tz + 0.05
+    const zc = key === 'super' ? Math.max(tz + 0.16, cr - 0.26) - 0.008 : (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.036, zd = tz + 0.05
     for (const sd of SIDES) {
       const x0 = sd * sx - sw / 2, x1 = sd * sx + sw / 2
       patch('stripe', x0, x1, fz - lampIn, cf + 0.041, 0.006, 4, 14)
       if (!bed && zc - zd > 0.06) patch('stripe', x0, x1, zc, zd, 0.0065, 4, 6)
       if (pane) k.add('stripe', sheet(Array.from({ length: 9 }, (_, j) => {
         const z = roofF - 0.006 + ((roofR - roofF + 0.012) * j) / 8
-        const y = pane!.near(z).pts[4][1] + 0.0125
+        const y = (boxy ? top(z) : pane!.near(z).pts[4][1] + 0.0085) + 0.004
         return [[x1, y, z], [x0, y, z]] as V3[]
       })))
+    }
+  }
+  // The second colour (the TWO-TONE step), drawn like the racing stripes: only when it's painted on.
+  {
+    const za = fz - (st.lamps === 'blade' || st.lamps === 'pods' ? 0.119 : st.round + 0.016), zb = cf + 0.049
+    const x = (z: number) => halfW(za) * 0.72 + (wb(zb) - 0.045 - halfW(za) * 0.72) * ((za - z) / (za - zb))
+    if (tone === 'hood') decal('stripe', (u, v) => { const z = za + (zb - za) * v; return [(x(z) - 0.004) * (1 - 2 * u), z] }, 0.0025, 24, 20)
+    if (tone === 'stripes') {
+      // One broad band with a thin line each side, nose to tail.
+      const zc = key === 'super' ? Math.max(tz + 0.16, cr - 0.26) - 0.008 : (open ? cr : clamp(cr, tz + inset, cf - 0.25)) - 0.036, zd = tz + 0.05
+      for (const [a, b] of [[-0.075, 0.075], [0.095, 0.112], [-0.112, -0.095]]) {
+        patch('stripe', a, b, za, zb, 0.0025, 10, 18)
+        if (!bed && zc - zd > 0.06) patch('stripe', a, b, zc, zd, 0.0035, 10, 8)
+        if (pane) k.add('stripe', face(Array.from({ length: 9 }, (_, j) => {
+          const z = roofF - 0.006 + ((roofR - roofF + 0.012) * j) / 8
+          const y = (boxy ? top(z) : pane!.near(z).pts[4][1] + 0.0085) + 0.004
+          return [[a, y, z], [b, y, z]] as V3[]
+        }), [0, 1, 0]))
+      }
+    }
+    if (tone === 'roof' && open && zb > cr) {
+      const zc = cr - 0.034, zd = tz + 0.05
+      if (zc - zd > 0.06) decal('stripe', (u, v) => { const z = zc + (zd - zc) * v; return [halfW(z) * 0.73 * (1 - 2 * u), z] }, 0.0025, 24, 10)
+    }
+    if (tone === 'split') {
+      // The lower half of the body all the way round, stepping over the wheel arches.
+      const L = low + (deck - low) * (bed || st.boxy ? 0.64 : 0.6)
+      const foot = (z: number) => loft.near(z).pts[2][1]
+      const head = (z: number) => Math.max(foot(z) + 0.004, Math.min(L, loft.near(z).pts[4][1] - 0.004))
+      for (const sd of SIDES) {
+        const run = (z0: number, z1: number, n: number) => k.add('stripe', face(Array.from({ length: n + 1 }, (_, i) => {
+          const z = z0 + ((z1 - z0) * i) / n
+          return Array.from({ length: 9 }, (_, j) => { const y = foot(z) + (head(z) - foot(z)) * (j / 8); return [sd * (sideAt(z, y) + 0.0022), y, z] as V3 })
+        }), [sd, 0, 0]))
+        // (Over an arch, from its lip up, where the split stands above it.)
+        const g = R + 0.005
+        const over = (zz: number) => {
+          const cols = Array.from({ length: 25 }, (_, i) => zz + g - (2 * g * i) / 24).map((z) => ({ z, y0: r + Math.sqrt(Math.max(0, g * g - (z - zz) ** 2)), y1: head(z) }))
+          k.add('stripe', face(cols.map(({ z, y0, y1 }) => Array.from({ length: 5 }, (_, j) => {
+            const a = Math.min(Math.max(y0, foot(z)), y1), y = a + (y1 - a) * (j / 4)
+            return [sd * (sideAt(z, y) + 0.0022), y, z] as V3
+          })), [sd, 0, 0]))
+        }
+        run(fz, wz + g, 18)
+        over(wz)
+        run(wz - g, -wz + g, 16)
+        over(-wz)
+        run(-wz - g, tz, 18)
+      }
+      for (const [z, e, d] of [[fz, 0.0018, 1], [tz, -0.0016, -1]] as const) k.add('stripe', face(Array.from({ length: 9 }, (_, j) => {
+        const y = foot(z) + (head(z) - foot(z)) * (j / 8), x = sideAt(z, y) + 0.0022
+        return [-x, -x / 2, 0, x / 2, x].map((xx) => [xx, y, z + e] as V3)
+      }), [0, 0, d]))
     }
   }
   // Seats, dash and wheel inside.
@@ -408,20 +552,34 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // (The scoop is in 'dark', which no body kit redraws, so a kit's own copy of the paint can't bring
   // it back under a hood mod.)
   if (!fit.hood) {
-    if (s.scoop && key !== 'super') {
-      // A raised scoop with a black mouth (muscle and rally), or a power bulge.
-      const sz = (hoodEnd + fz - 0.1) / 2
-      const y = S.y(0, sz)
-      k.add('dark', rbox(0.16, 0.04, 0.2, 0.018), [0, y + 0.012, sz])
-      k.add('black', rbox(0.12, 0.022, 0.01, 0.008), [0, y + 0.018, sz + 0.1])
-    }
-    if (st.hoodVents || (key === 'super' && s.scoop)) for (const sd of SIDES) {
-      const vz = (hoodEnd + fz) / 2 - 0.035
-      patch('black', sd * 0.1 - 0.035, sd * 0.1 + 0.035, vz + 0.05, vz - 0.05, 0.004)
-      for (let i = 0; i < 5; i++) patch('dark', sd * 0.1 - 0.032, sd * 0.1 + 0.032, vz + 0.043 - i * 0.02, vz + 0.033 - i * 0.02, 0.008)
+    const mid = (hoodEnd + fz - 0.1) / 2
+    const fits = clamp((fz - cf - 0.1) / 0.36, 0.62, 1)
+    if (bonnet === 'scoop') {
+      // A raised scoop with a black mouth: low at the windscreen, standing up towards the nose.
+      const n = 6, len = 0.2 * fits, w = 0.085
+      const at = (t: number) => mid - len / 2 + len * t // 0 at the back
+      const row = (t: number): V3[] => {
+        const z = at(t), y = S.y(0, z), up = 0.008 + 0.034 * ease(t), ww = w * (0.8 + 0.2 * t)
+        const foot = S.y(ww, z) - 0.006
+        return [[ww, foot, z], [ww - 0.004, y + up * 0.6, z], [ww - 0.018, y + up, z], [0, y + up + 0.004, z], [-ww + 0.018, y + up, z], [-ww + 0.004, y + up * 0.6, z], [-ww, foot, z]]
+      }
+      const rows = Array.from({ length: n + 1 }, (_, i) => row(1 - i / n))
+      k.add('dark', face(rows, [0, 1, 0]))
+      const m = rows[0]
+      k.add('black', face([m, m.map(([x, , z]) => [x, S.y(x, z) - 0.006, z - 0.003] as V3)], [0, 0, 1]))
+      const e = rows[n]
+      k.add('dark', face([e, e.map(([x, , z]) => [x, S.y(x, z) - 0.006, z - 0.003] as V3)], [0, 0, -1]))
+      for (const x of [-0.03, 0.03]) k.add('dark', box(0.004, 0.036, 0.004), [x, S.y(0, at(1)) + 0.018, at(1) + 0.001])
+    } else if (bonnet === 'vents') for (const sd of SIDES) {
+      // (The wedge's and the super's own are smaller, between their lamps.)
+      const big = !st.hoodVents, vz = (hoodEnd + fz) / 2 - 0.035, l = (big ? 0.075 : 0.05) * fits, w = big ? 0.048 : 0.035
+      patch('black', sd * 0.1 - w, sd * 0.1 + w, vz + l, vz - l, 0.0045)
+      for (let i = 0; i < 5; i++) patch('dark', sd * 0.1 - w + 0.003, sd * 0.1 + w - 0.003, vz + l * (0.86 - i * 0.4), vz + l * (0.66 - i * 0.4), 0.0085)
+    } else if (bonnet === 'engine') {
+      engineOut(k, S.y(0, mid) - 0.004, mid, Math.max(0.74, fits))
     }
     if (key === 'muscle') {
-      // Two hood pins and a centre crease.
+      // Two hood pins.
       for (const sd of SIDES) k.add('chrome', new CylinderGeometry(0.008, 0.008, 0.004, 12), [sd * 0.2, S.y(0.2, fz - 0.08) + 0.003, fz - 0.08])
     }
   }
@@ -483,6 +641,33 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     }
   }
 
+
+  // ---- The off-roader's kit: wide black flares, side steps, a spare on the back ----
+  if (off) {
+    if (!fit.kit) for (const zz of [wz, -wz]) for (const sd of SIDES) {
+      const arc = (e: number, x: number) => Array.from({ length: 19 }, (_, i) => {
+        const a = -0.12 + ((Math.PI + 0.24) * i) / 18
+        const z = zz + Math.cos(a) * (R + e), y = r + Math.sin(a) * (R + e)
+        return [sd * (S.side(clamp(z, tz + 0.03, fz - 0.03)) + x), Math.max(low, y), z] as V3
+      })
+      const [a, b, c] = [arc(0.0, 0.03), arc(0.022, 0.03), arc(0.034, 0.0)]
+      k.add('black', face([a, b], [sd, 0, 0]))
+      k.add('black', face([b, c], [sd, 0.6, 0]))
+      k.add('black', face([arc(0.0, 0.03), arc(0.0, -0.02)], [0, -1, 0]))
+    }
+    if (!fit.kit) for (const sd of SIDES) {
+      const x = sd * (halfW(0) + 0.02)
+      beam(k, 'black', [x, low - 0.004, wz - R - 0.045], [x, low - 0.004, -wz + R + 0.045], 0.05, 0.016)
+      for (const z of [wz - R - 0.08, -wz + R + 0.08]) beam(k, 'dark', [x, low, z], [x - sd * 0.05, low + 0.02, z], 0.014)
+    }
+    const sy = deck + (open ? -0.02 : 0.035), sz = tz - 0.046
+    k.add('black', new TorusGeometry(0.1, 0.036, 10, 28), [0, sy, sz], [0, 0, 0], [1, 1, 1.05])
+    k.add('chrome', new CylinderGeometry(0.075, 0.075, 0.05, 22), [0, sy, sz], [Math.PI / 2, 0, 0])
+    k.add('black', new CylinderGeometry(0.056, 0.056, 0.052, 22), [0, sy, sz], [Math.PI / 2, 0, 0])
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; beam(k, 'chrome', [0, sy, sz - 0.024], [Math.cos(a) * 0.066, sy + Math.sin(a) * 0.066, sz - 0.024], 0.014, 0.008) }
+    k.add('chrome', new CylinderGeometry(0.018, 0.018, 0.06, 14), [0, sy, sz], [Math.PI / 2, 0, 0])
+    beam(k, 'black', [0, deck - 0.07, tz - 0.002], [0, sy, tz - 0.012], 0.06, 0.02)
+  }
 
   // ---- The nose ----
   const faceX = (y: number) => halfW(fz - 0.012) * (0.92 - 0.0 * y)
@@ -583,10 +768,19 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // The grille.
   const gw = nose * 0.62, gh = Math.max(0.03, (ly - by) * 1.1)
   const gy = (lamps === 'slim' || lamps === 'hidden' || lamps === 'blade' || lamps === 'pods') ? by + 0.035 : ly - 0.004
-  if (grille === 'big' || (grille === 'own' && st.chrome)) {
+  if (grille === 'own' && key === 'van') {
+    // A wide, low grille from lamp to lamp, with three chrome bars across it.
+    const w = (lx - 0.056) * 2, hh = Math.min(0.075, lh * 1.3)
+    k.add('chrome', rbox(w + 0.014, hh + 0.014, 0.01, 0.012), [0, ly, lz - 0.001])
+    k.add('black', rbox(w, hh, 0.01, 0.01), [0, ly, lz + 0.002])
+    for (let i = 0; i < 3; i++) k.add('chrome', box(w - 0.012, 0.005, 0.006), [0, ly + (i - 1) * hh * 0.28, lz + 0.006])
+  } else if (grille === 'big' || (grille === 'own' && st.chrome)) {
     k.add('chrome', rbox(gw + 0.02, gh + 0.016, 0.01, 0.012), [0, gy, lz - 0.001])
     k.add('black', rbox(gw, gh, 0.01, 0.01), [0, gy, lz + 0.002])
     for (let i = 0; i < 9; i++) k.add('chrome', box(0.005, gh - 0.006, 0.006), [-gw / 2 + 0.02 + (i * (gw - 0.04)) / 8, gy, lz + 0.006])
+  } else if (grille === 'own' && off) {
+    // Seven upright slots between the round lamps.
+    for (let i = 0; i < 7; i++) k.add('black', rbox(0.02, gh * 1.15, 0.008, 0.008), [(i - 3) * 0.036, gy + 0.004, lz])
   } else if (grille === 'own' || grille === 'small') {
     k.add('black', rbox(gw * 0.7, gh * 0.6, 0.01, 0.01), [0, gy, lz + 0.001])
     honey(k, 0, gy, lz + 0.007, gw * 0.66, gh * 0.5, 0.005, 1)
@@ -603,13 +797,22 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   // Badge, bumper and splitter.
   k.add('chrome', new CylinderGeometry(0.012, 0.012, 0.004, 16), [0, Math.min(noseY - 0.012, gy + gh / 2 + 0.016), lz + 0.002], [Math.PI / 2, 0, 0])
   if (!fit.kit) {
-    if (st.chrome) {
+    if (off) {
+      // A steel bumper with a winch, two tow hooks and a bull bar.
+      k.add('black', rbox(nose * 2 + 0.03, 0.05, 0.06, 0.012), [0, by, fz + 0.022])
+      k.add('chrome', new CylinderGeometry(0.016, 0.016, 0.13, 14), [0, by + 0.036, fz + 0.03], [0, 0, Math.PI / 2])
+      for (const sd of SIDES) {
+        k.add('tail', new TorusGeometry(0.013, 0.005, 6, 14), [sd * nose * 0.6, by, fz + 0.06])
+        k.add('black', rbox(0.02, 0.034, 0.03, 0.004), [sd * 0.076, by + 0.036, fz + 0.03])
+      }
+      tube(k, 'black', [[-0.15, by + 0.01, fz + 0.045], [-0.15, by + 0.1, fz + 0.045], [-0.12, by + 0.13, fz + 0.045], [0, by + 0.132, fz + 0.045], [0.12, by + 0.13, fz + 0.045], [0.15, by + 0.1, fz + 0.045], [0.15, by + 0.01, fz + 0.045]], 0.01, 30, 6)
+    } else if (st.chrome) {
       k.add('chrome', rbox(nose * 2 + 0.02, 0.03, 0.03, 0.012), [0, by, fz])
     } else {
       k.add('black', rbox(nose * 1.8, 0.008, 0.04, 0.004), [0, low + 0.002, fz - 0.018])
     }
     // A wide mouth low in the bumper, meshed, with a body-colour bar at each end.
-    if (!st.chrome && !st.intakes) {
+    if (!st.chrome && !st.intakes && !off) {
       k.add('black', rbox(nose * 1.54, 0.034, 0.008, 0.01), [0, low + 0.03, lz - 0.002])
       honey(k, 0, low + 0.03, lz + 0.002, nose * 1.44, 0.024, 0.006, 1)
       for (const sd of SIDES) k.add('paint', rbox(0.012, 0.034, 0.008, 0.003), [sd * nose * 0.56, low + 0.03, lz + 0.001])
@@ -620,8 +823,9 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
     }
   }
   // The front plate.
-  k.add('black', box(0.12, 0.04, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.016 : 0.013)])
-  k.add('chrome', box(0.11, 0.032, 0.004), [0, by + (st.chrome ? 0.0 : 0.012), fz + (st.chrome ? 0.018 : 0.015)])
+  const pz = off ? (fit.kit ? 0.013 : 0.053) : st.chrome ? 0.016 : 0.013, py0 = by + (st.chrome || off ? 0 : 0.012)
+  k.add('black', box(0.12, 0.04, 0.004), [0, py0, fz + pz])
+  k.add('chrome', box(0.11, 0.032, 0.004), [0, py0, fz + pz + 0.002])
 
   // ---- The tail ----
   const tzF = tz - 0.003
@@ -671,7 +875,8 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
   k.add('black', box(0.12, 0.05, 0.004), [0, py, tzF - 0.001])
   k.add('chrome', box(0.11, 0.04, 0.004), [0, py, tzF - 0.003])
   if (!fit.kit) {
-    if (st.chrome) k.add('chrome', rbox(tw * 2 + 0.03, 0.028, 0.03, 0.012), [0, low + 0.018, tz])
+    if (off) k.add('black', rbox(tw * 2 + 0.05, 0.045, 0.06, 0.012), [0, low + 0.016, tz - 0.018])
+    else if (st.chrome) k.add('chrome', rbox(tw * 2 + 0.03, 0.028, 0.03, 0.012), [0, low + 0.018, tz])
     else {
       k.add('black', rbox(tw * 2 - 0.03, 0.02, 0.03, 0.008), [0, low + 0.008, tz + 0.004])
       if (st.intakes) for (const dx of [-0.12, -0.04, 0.04, 0.12]) k.add('black', box(0.005, 0.026, 0.06), [dx, low + 0.01, tz + 0.02], [-0.3, 0, 0])
@@ -691,6 +896,11 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       if (bed) {
         k.add('paint', rbox(tw * 2 - 0.02, 0.022, 0.05, 0.008), [0, deck + 0.084, tz + 0.012], [0.25, 0, 0])
         k.add('black', rbox(tw * 2 - 0.03, 0.006, 0.006, 0.002), [0, deck + 0.088, tz - 0.013])
+      } else if (boxy) {
+        // A visor off the back of the roof.
+        const y = top(roofR + 0.02)
+        k.add('paint', rbox(wr * 2 - 0.01, 0.016, 0.1, 0.007), [0, y - 0.012, roofR - 0.03], [-0.16, 0, 0])
+        k.add('black', rbox(wr * 2 - 0.02, 0.006, 0.008, 0.002), [0, y - 0.021, roofR - 0.08])
       } else {
         // A lip kicked up out of the tail from fender to fender: a ramp off the deck, a crisp
         // edge and a face down to the tail, melting into the body at each end.
@@ -709,9 +919,9 @@ function draw(k: Kit, fit: ExoticFit, h: ExoticHelpers, id: string, key: string)
       }
     }
     if (flags.wing) {
-      const onRoof = key === 'hatch' && !open
+      const onRoof = (key === 'hatch' || st.boxy) && !open
       const wzz = onRoof ? roofR - 0.01 : tz + 0.07
-      const base = onRoof ? roofY + 0.004 : bed ? deck + 0.07 : crown(wzz)
+      const base = onRoof ? top(wzz) - 0.006 : bed ? deck + 0.07 : crown(wzz)
       const wy = base + (onRoof ? 0.05 : 0.13)
       const span = Math.min(s.wid / 2 - 0.01, tw + 0.02)
       for (const sd of SIDES) {

@@ -96,7 +96,7 @@ jobs:
       - name: Convert the web game's 3D models (buildings, cars, street pieces)
         run: |
           npm ci --prefix tools/models
-          node tools/models/build.mjs web
+          node --max-old-space-size=11000 tools/models/build.mjs web
           # The loading screen's pictures, from the web game's own splash art.
           node tools/splash/build.mjs web
           # The sky past the town, baked from the web game's sky shader in a headless browser.
@@ -146,7 +146,7 @@ jobs:
           # The image inside each uploaded picture, where the key can run Luau in the place
           # (otherwise the game's server looks them up itself, see server/Pictures).
           PLACE="${{ vars.ROBLOX_PLACE_ID || '82604390904451' }}" node tools/models/resolve-images.mjs
-          node tools/models/build.mjs --json build/models.json
+          node --max-old-space-size=11000 tools/models/build.mjs --json build/models.json
           node tools/splash/build.mjs web
           node tools/sky/build.mjs --ids
           node tools/callcards/build.mjs --ids

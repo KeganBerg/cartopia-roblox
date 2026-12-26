@@ -10,9 +10,6 @@
 --     HeatAlways for lava: no flames to wait for); behind planes and helicopters flying over
 --     (client/SkyExtras calls HeatHaze.trail); over your bonnet when you stop after a hard run; over
 --     the Hub's fireworks mortars as each fires (client/Fireworks calls HeatHaze.burst).
---   - Graphics set by hand to 9 or 10 bars: a sheet of rippled Glass at the back of the mirage bends
---     the horizon as well (HeatHaze.canBend). Only there: Glass hides smoke, flames, name labels and
---     see-through parts behind it (Studio, 2026-12-26), and that far off and that low there are none.
 --
 -- The mirage and exhaust: only in the Sundown Badlands (DayNight.desert) and on Mango Key
 -- (DayNight.tropic), by day, out of doors and on the ground (not from the town's top-down view).
@@ -30,7 +27,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local clock = require(Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
-local Builder = require(Shared:WaitForChild("Models"):WaitForChild("Builder")) :: any
 local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local DayNight = require(script.Parent:WaitForChild("DayNight")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
@@ -50,14 +46,15 @@ HeatHaze.BANDS = {
 	{ dist = 300, peak = 0.85, low = true },
 }
 -- How long a band is, across the road: the middle 40% full, melting away to nothing either side.
-HeatHaze.ACROSS = 92
+HeatHaze.ACROSS = 60
 -- Where the road is looked for, studs either side of straight ahead.
-HeatHaze.LOOK = { 0, -14, 14, -28, 28, -42, 42, -56, 56, -70, 70 }
-HeatHaze.TALL = 0.03 -- a band's height, as a share of its distance: enough to lap over the next one
+HeatHaze.LOOK = { 0, -14, 14, -28, 28, -42, 42 }
+-- Where the road curves off to the side a band thins out between these (studs from straight ahead):
+-- there it would lie across the bend and tint the sand outside it. Studio, 2026-12-26.
+HeatHaze.SIDE_FULL, HeatHaze.SIDE_GONE = 14, 34
+HeatHaze.TALL = 0.04 -- a band's height, as a share of its distance: enough to lap over the next one
 -- The mirage thins out as the camera rises over the ground between these (top-down town view, roofs).
 HeatHaze.EYE_FULL, HeatHaze.EYE_GONE = 20, 45
--- The bending Glass at full heat (more see-through than 0.95 hardly bends, 0.5 shows as a pane).
-HeatHaze.GLASS = 0.9
 -- Exhaust: studs clear of the car's own back end (measured, carEnds) and above the road.
 HeatHaze.TAIL_CLEAR = 3
 HeatHaze.TAIL_UP = 0.4
@@ -76,17 +73,14 @@ HeatHaze.BONNET = 0.65 -- how far to the car's nose from its middle the bonnet's
 HeatHaze.BONNET_UP = 3.6 -- the bonnet's top over the road
 local FADE = 0.6 -- seconds to ease fully in or out
 
-local SKY = Color3.fromHex("#a6cbe8") -- the mirage: the sky's own blue (paler is lost on grey asphalt)
+local SKY = Color3.fromHex("#8fc0ea") -- the mirage: the sky's own blue (paler is lost on grey asphalt)
 local AIR = Color3.fromHex("#fff6ea") -- hot air: a touch warm
 local EMBER = Color3.fromHex("#ffc890") -- over fires, lit by them (white is lost on snow)
 
 local folder: Folder? = nil
-type Band = { beam: Beam, a0: Attachment, a1: Attachment, dist: number, peak: number, low: boolean, phase: number, ground: number?, y: number?, amount: number, open: boolean, off: number, side: number? }
+type Band = { beams: { Beam }, misses: number, a0: Attachment, a1: Attachment, dist: number, peak: number, low: boolean, phase: number, ground: number?, y: number?, amount: number, open: boolean, off: number, side: number? }
 local bands: { Band } = {}
 local heat = 0 -- eased 0..1, the mirage
-local bend: BasePart? = nil -- the rippled Glass, made the first time it's wanted
-local bendHeat = 0
-local bendTried = -math.huge
 -- One place hot air rises from: an unseen box and the strands coming off it.
 type Vent = { part: Part, air: ParticleEmitter, width: number, life: number, amount: number, stopped: number }
 type Fire = { vent: Vent, src: BasePart?, leaving: boolean }
@@ -110,19 +104,6 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = false
 -- Only solid ground and buildings: not leaves, glass, people or the cars passing by.
 rayParams.RespectCanCollide = true
-
--- Whether this player's Glass bends light at all. Seen in Studio (2026-12-26): it bends at graphics
--- levels 16 to 21; at 14 and under it bends nothing and shows as pale sheets. A game can't read what
--- Automatic is running at, so only a level set by hand to 9 or 10 bars counts.
-function HeatHaze.canBend(): boolean
-	if Detail.low() then
-		return false
-	end
-	local ok, level = pcall(function()
-		return UserSettings():GetService("UserGameSettings").SavedQualityLevel
-	end)
-	return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value >= 9
-end
 
 -- (The list itself can be a publish behind the code: then the picture isn't in it at all.)
 local function uploaded(key: string): boolean
@@ -229,24 +210,29 @@ local function build()
 	for i, d in HeatHaze.BANDS do
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Parent, a1.Parent = anchor, anchor
-		local b = Instance.new("Beam")
-		b.Name = "Mirage"
-		b.Attachment0, b.Attachment1 = a0, a1
-		b.FaceCamera = true
-		b.Segments = 12
-		b.Width0, b.Width1 = d.dist * HeatHaze.TALL, d.dist * HeatHaze.TALL
-		b.TextureMode = Enum.TextureMode.Stretch
-		b.TextureLength = 2 -- (the picture, 46 studs long, repeats along it)
-		-- Neighbours drift opposite ways: slivers part and close all the time, which is the shimmer.
-		b.TextureSpeed = (if i % 2 == 0 then 1 else -1) * 0.08
-		b.Color = ColorSequence.new(SKY)
-		b.LightInfluence = 0
-		b.LightEmission = 0
-		b.Transparency = NumberSequence.new(1)
-		b.Enabled = false
-		picture(b, "hazeroad")
-		b.Parent = anchor
-		table.insert(bands, { beam = b, a0 = a0, a1 = a1, dist = d.dist, peak = d.peak, low = d.low, phase = i * 1.37, ground = nil, y = nil, amount = 0, open = false, off = 0, side = nil })
+		-- Two of the same picture drifting opposite ways: slivers part and close all the time, which is
+		-- the shimmer. (One alone was too faint. Studio, 2026-12-26.)
+		local pair: { Beam } = {}
+		for layer = 1, 2 do
+			local b = Instance.new("Beam")
+			b.Name = "Mirage"
+			b.Attachment0, b.Attachment1 = a0, a1
+			b.FaceCamera = true
+			b.Segments = 12
+			b.Width0, b.Width1 = d.dist * HeatHaze.TALL, d.dist * HeatHaze.TALL
+			b.TextureMode = Enum.TextureMode.Stretch
+			b.TextureLength = 2 -- (the picture, 30 studs long, repeats along it)
+			b.TextureSpeed = (if i % 2 == 0 then 1 else -1) * (if layer == 1 then 0.08 else -0.12)
+			b.Color = ColorSequence.new(SKY)
+			b.LightInfluence = 0
+			b.LightEmission = 0
+			b.Transparency = NumberSequence.new(1)
+			b.Enabled = false
+			picture(b, "hazeroad")
+			b.Parent = anchor
+			table.insert(pair, b)
+		end
+		table.insert(bands, { beams = pair, misses = 0, a0 = a0, a1 = a1, dist = d.dist, peak = d.peak, low = d.low, phase = i * 1.37, ground = nil, y = nil, amount = 0, open = false, off = 0, side = nil })
 	end
 	for _ = 1, HeatHaze.FIRES do
 		local v = vent("FireAir", 2, 1.5, 4, 0.5)
@@ -473,41 +459,6 @@ function HeatHaze.trail(key: string, at: Vector3?, width: number)
 	end
 end
 
--- The rippled Glass (tools/models/build.mjs addHaze), once its mesh has reached this client.
-local function rippled(now: number): BasePart?
-	if now - bendTried < 2 then
-		return bend
-	end
-	bendTried = now
-	if bend then
-		Builder.sharpenPart(bend) -- (once its full-detail mesh is in: a coarse copy far off is flat)
-		return bend
-	end
-	local ok, part = pcall(function(): BasePart?
-		if not Builder.has("haze:ripple") or not Builder.complete("haze:ripple") then
-			return nil
-		end
-		local model = Builder.build("haze:ripple")
-		local p = model and model:FindFirstChildWhichIsA("BasePart", true)
-		if p and p:IsA("MeshPart") then
-			local c = p:Clone()
-			c:ClearAllChildren()
-			return c
-		end
-		return nil
-	end)
-	if ok and part then
-		part.Name = "Bend"
-		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
-		part.Material = Enum.Material.Glass
-		part.Color = Color3.new(1, 1, 1)
-		part.Transparency = 1
-		part.Parent = folder
-		bend = part
-	end
-	return bend
-end
-
 local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean, now: number, dt: number)
 	if hot > 0 and now - lastGround > (if low then 0.3 else 0.15) then
 		lastGround = now
@@ -538,7 +489,9 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 					sum, n, y = sum + off, n + 1, y + hit.Position.Y
 				end
 			end
-			s.open = n > 0
+			-- (One look that misses, a passing gap or marking, doesn't close it.)
+			s.misses = if n > 0 then 0 else s.misses + 1
+			s.open = n > 0 or (s.open and s.misses < 3)
 			if n > 0 then
 				s.ground, s.off = y / n, sum / n
 			end
@@ -553,7 +506,8 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 		-- Each band eases by itself: one that meets a wall, a hill or the sea ahead fades there.
 		local wasOut = s.amount <= 0
 		-- (Two bands on phones stand in for four, so they're a little stronger.)
-		s.amount = ease(s.amount, if s.open and s.ground and flat.Magnitude > 0 then (if low then 1.25 else 1) else 0, dt)
+		local straight = 1 - math.clamp((math.abs(s.off) - HeatHaze.SIDE_FULL) / (HeatHaze.SIDE_GONE - HeatHaze.SIDE_FULL), 0, 1)
+		s.amount = ease(s.amount, if s.open and s.ground and flat.Magnitude > 0 then straight * (if low then 1.25 else 1) else 0, dt)
 		if s.ground and s.open then
 			-- The ground's height eases too (it's only looked up a few times a second).
 			local y = s.y
@@ -564,12 +518,14 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 		end
 		local k = heat * s.amount
 		local on = k > 0.001 and s.y ~= nil and uploaded("hazeroad")
-		if s.beam.Enabled ~= on then
-			s.beam.Enabled = on
+		for _, b in s.beams do
+			if b.Enabled ~= on then
+				b.Enabled = on
+			end
 		end
 		if on then
 			local c = 1 - s.peak * k
-			s.beam.Transparency = NumberSequence.new({
+			local clear = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
 				NumberSequenceKeypoint.new(0.12, 1 - (1 - c) * 0.12),
 				NumberSequenceKeypoint.new(0.32, c),
@@ -577,6 +533,9 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 				NumberSequenceKeypoint.new(0.88, 1 - (1 - c) * 0.12),
 				NumberSequenceKeypoint.new(1, 1),
 			})
+			for _, b in s.beams do
+				b.Transparency = clear
+			end
 			if flat.Magnitude > 0 then
 				local h = s.dist * HeatHaze.TALL
 				local mid = camPos + flat * s.dist + side * (s.side or 0)
@@ -587,27 +546,6 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 		end
 	end
 
-	-- The Glass stands a stud behind the farthest band, so it never hides one.
-	local far = bands[#bands]
-	local want = if HeatHaze.canBend() then heat * far.amount else 0
-	bendHeat = ease(bendHeat, want, dt)
-	local p = if bendHeat > 0 then rippled(now) else bend
-	if p then
-		if bendHeat > 0 and far.y and flat.Magnitude > 0 then
-			-- (Tall enough to reach the horizon, its ripples three times as deep as the mesh's own: any
-			-- less couldn't be seen from here. Studio, 2026-12-26.)
-			local h = far.dist * 0.045
-			local size = Vector3.new(far.dist * 0.9, h, h * 0.12)
-			if (p.Size - size).Magnitude > 0.01 then
-				p.Size = size
-			end
-			local mid = camPos + flat * (far.dist + 2) + side * (far.side or 0)
-			-- Sways and bobs, so what's seen through it swims.
-			local at = Vector3.new(mid.X, (far.y :: number) + h * (0.42 + 0.05 * math.sin(now * 2.3)), mid.Z) + side * (math.sin(now * 0.7) * 6)
-			p.CFrame = CFrame.lookAt(at, at - flat)
-		end
-		p.Transparency = 1 - (1 - HeatHaze.GLASS) * bendHeat
-	end
 end
 
 local function stepFires(camPos: Vector3, flat: Vector3, low: boolean, now: number)
@@ -737,13 +675,7 @@ local function step(dt: number)
 	stepCar(camPos, hot, low, now, dt)
 end
 
--- Off in the live game until its look is checked in Studio with the real pictures (2026-12-26).
-HeatHaze.LIVE = false
-
 function HeatHaze.start()
-	if not HeatHaze.LIVE and not RunService:IsStudio() then
-		return
-	end
 	build()
 	-- Just after the camera and the car move, so the mirage and the exhaust never trail a frame behind.
 	RunService:BindToRenderStep("HeatHaze", Enum.RenderPriority.Camera.Value + 3, function(dt: number)

@@ -563,11 +563,23 @@ local function wheelKeys(): { [string]: boolean }
 	end
 	-- (And the townspeople's dogs, the animals and the gold nuggets, client/Dogs and client/AnimalMeshes: small meshes seen close up, their coats' colours cut
 	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
-	-- (And the heat haze's rippled Glass, client/HeatHaze: a coarse copy of it far off would be flat.)
 	for name, parts in Catalog.MODELS do
-		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" or name == "haze:ripple" then
+		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" or string.sub(name, 1, 8) == "nuggets:" then
 			for _, p in parts do
 				if p[1] == "m" then
+					set[p[13]] = true
+				end
+			end
+		end
+	end
+	-- (And the Sparkplug Customs cars' paint with the two-tones lying on it: a coarser copy of either
+	-- would bulge through the other.)
+	for name, parts in Catalog.MODELS do
+		if string.sub(name, 1, 3) == "cw_" or string.sub(name, 1, 7) == "kit:cw_" then
+			local tone = string.find(name, ":tone:", 1, true) ~= nil
+			for _, p in parts do
+				local look = p[1] == "m" and Catalog.LOOKS[p[12]]
+				if look and (tone or look.paint) then
 					set[p[13]] = true
 				end
 			end
@@ -798,7 +810,7 @@ local function packsOf(car: string): { number }
 	end
 	local seen: { [number]: boolean } = {}
 	local assets: { number } = {}
-	-- (And a Sparkplug Customs base car's fronts and backs, "kit:<car>:", in the same packs.)
+	-- (And a Sparkplug Customs base car's fronts, backs, hoods and two-tones, "kit:<car>:", in the same packs.)
 	local mods, panels, kits = `mod:{car}:`, `panel:{car}:`, `kit:{car}:`
 	for name, parts in Catalog.MODELS do
 		if name:sub(1, #mods) == mods or name:sub(1, #panels) == panels or name:sub(1, #kits) == kits then
@@ -1036,6 +1048,10 @@ local function makePart(p: { any }): BasePart
 	part.CastShadow = look.transparency < 0.5 and math.max(size.X, size.Y, size.Z) > 1.5
 	if look.paint then
 		part:SetAttribute("Paint", true)
+	end
+	if look.tone then
+		-- (A Sparkplug Customs two-tone: its own colour, in the paint's finish. Paint.apply.)
+		part:SetAttribute("Tone", look.tone)
 	end
 	if look.text then
 		addText(part, look.text)

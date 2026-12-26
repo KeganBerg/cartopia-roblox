@@ -107,6 +107,10 @@ function Generous.apply(req: ((string) -> any)?)
 			end
 		end
 	end
+	-- (Joining a crew needs no Crew House here, only starting one: server/Crews.)
+	if data.FEATURES then
+		data.FEATURES.crew = "start a crew"
+	end
 	-- World quests mixed into Daily and Weekly Goals (shared/WorldQuests).
 	WorldQuests.apply(data, need("store"))
 	local cups = need("cups")

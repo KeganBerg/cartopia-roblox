@@ -181,6 +181,7 @@ local function timeBoard(r: any): { Piece }
 	end
 	box(out, "BoardPanel", "Block", 0, y, 0.2, B.w, B.h, 0.4, "#13283d", "SmoothPlastic", { lod = "both", solid = true, noFrame = true })
 	box(out, "BoardHead", "Block", 0, y + B.h / 2 + 1.8, 0.2, B.w, 2.3, 0.4, r.color, "Wood", { lod = "both", text = "BEST TIMES", tc = "#ffffff", font = "LuckiestGuy", both = true, noFrame = true })
+	Town.boardBack(out, y, 0.4, B.w, B.h, string.upper(r.name), r.color)
 	for _, f in { -1, 1 } do
 		box(out, "BoardRoof", "Block", 0, y + B.h / 2 + 3.9, 0.3 + f * 1.1, B.w + 3, 0.3, 2.7, "#3f4a45", "WoodPlanks", { lod = "near", rx = f * 0.5 })
 		box(out, "BoardRoofSnow", "Block", 0, y + B.h / 2 + 4.3, 0.3 + f * 1.05, B.w + 2.7, 0.5, 2.6, SNOW, "Snow", { lod = "both", rx = f * 0.5 })

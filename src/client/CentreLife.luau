@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
+local InView = require(script.Parent:WaitForChild("InView"))
 local TravelStop = require(script.Parent:WaitForChild("Centres"):WaitForChild("TravelStop"))
 local CarSpa = require(script.Parent:WaitForChild("Centres"):WaitForChild("CarSpa"))
 
@@ -30,6 +31,7 @@ local TILE = data.TILE * Catalog.SCALE -- studs per tile
 local LOT_W, LOT_D = 2, 1
 -- Nothing moves from further off than this (studs), where a car is a few pixels.
 local FAR = 1600
+local LOT_R = 130 + InView.SHADOW -- a lot (merged ones too) and its shadows: off the screen, nobody on it is moved
 
 local KINDS: { [string]: any } = { gas = TravelStop, carwash = CarSpa }
 
@@ -169,9 +171,10 @@ function CentreLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: num
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
 		local cam = workspace.CurrentCamera
+		local see = InView.now()
 		local eye = if cam then cam.CFrame.Position else nil
 		for _, c in centres do
-			if eye and (eye - c.middle).Magnitude > FAR then
+			if eye and (eye - c.middle).Magnitude > FAR or not see(c.middle, LOT_R) then
 				continue
 			end
 			for _, life in c.lives do

@@ -23,6 +23,27 @@ return function(test)
 		expectEq(s.steps.town, nil, "negative dropped")
 		expectEq(s.steps.stream, nil, "string dropped")
 		expectEq(JoinSample.check({ device = "phone", total = 3 }).device, "phone", "phone kept")
+		expectEq(JoinSample.check({ device = "gone", total = 3 }).device, "pc", "a client can't count as gone")
+		expectEq(JoinSample.check({ total = 3, shapes = 2, fresh = 1 }).steps.fresh, 1, "server's age kept")
+	end)
+
+	test("joinsample: a player who left early is kept under its own key", function()
+		assert(table.find(JoinSample.KEYS, "gone"), "gone is a key")
+		for device in JoinSample.DEVICES do
+			assert(table.find(JoinSample.KEYS, device), `{device} is read back`)
+		end
+		local t = JoinSample.add(nil, { device = "gone", steps = { total = 21 } })
+		expectEq(t.n, 1, "counted")
+		expectEq(t.hist[5], 1, "20-25 s bin")
+	end)
+
+	test("joinsample: the server's own steps are read from its notes", function()
+		local s = JoinSample.server("server 71s old · save 0.4s (1 tries) · open 0.5s · car mods 0.3s · town 1.9s (claim 1.2s)")
+		expectEq(s.save, 0.4, "save")
+		expectEq(s.mods, 0.3, "mods")
+		expectEq(s.claim, 1.2, "claim")
+		expectEq(JoinSample.server("server 3s old · save 2.0s (2 tries)").claim, nil, "not noted")
+		expectEq(next(JoinSample.server(nil)), nil, "no notes at all")
 	end)
 
 	test("joinsample: totals add up, histogram bins, junk old entry starts over", function()

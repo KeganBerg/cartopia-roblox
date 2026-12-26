@@ -357,8 +357,8 @@ require(script.Sounds).start()
 step("Sounds")
 
 -- The rest start once the player's town is drawn, the loading screen still up (ReplicatedFirst/
--- Loading sets workspace's TownDrawn, and waits for WorldStarted). They work out and build a lot:
--- the land, traffic, crowds and cities round the towns. While they built as the town came in, the
+-- Loading sets its LoadState folder's TownDrawn, and waits for WorldStarted). They work out and
+-- build a lot: the land, traffic, crowds and cities round the towns. While they built as the town came in, the
 -- frames stayed long enough for Roblox's automatic graphics to drop to their lowest level, which
 -- doesn't draw as far as the town, for eight seconds: 19-22 s to a drawn town, against under 10
 -- with them held (Studio 2026-12-26). A few a frame, what's seen from a town first. Each module's
@@ -410,12 +410,14 @@ task.spawn(function()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end
-	-- (nil: no loading screen to wait for, as in the preview tools.)
+	-- (None: no loading screen to wait for, as in the preview tools.)
+	local state = game:GetService("ReplicatedFirst"):FindFirstChild("LoadState")
 	local from = os.clock()
-	while workspace:GetAttribute("TownDrawn") == false and os.clock() - from < TOWN_WAIT do
+	while state and state:GetAttribute("TownDrawn") == false and os.clock() - from < TOWN_WAIT do
 		task.wait()
 	end
 	local late = {}
+	local began = os.clock()
 	local frameAt = 0
 	for _, name in LATE do
 		-- (Most take a millisecond or less: as many a frame as fit, not a frame each.)
@@ -433,8 +435,10 @@ task.spawn(function()
 		end
 		table.insert(late, string.format("%s %d", name, (os.clock() - t) * 1000))
 	end
-	workspace:SetAttribute("WorldStarted", true)
-	print("[Cartopia] Client late start: " .. table.concat(late, ", "))
+	if state then
+		state:SetAttribute("WorldStarted", true)
+	end
+	print(string.format("[Cartopia] Client late start (began %.1fs after the client, took %.1fs): ", began - startedAt, os.clock() - began) .. table.concat(late, ", "))
 end)
 
 -- Every module is in and started: the total and the slowest few (over 0.05 s each).

@@ -69,6 +69,7 @@ local StormCenter = require(Shared:WaitForChild("StormCenter")) :: any
 local Facades = require(script.Parent.Facades)
 local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
+local InView = require(script.Parent.InView)
 local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
 local AnimalMeshes = require(script.Parent.AnimalMeshes)
@@ -88,6 +89,9 @@ local FINE_LOW, OUT_FINE_LOW = 110, 150 -- (phones and low graphics settings: to
 local WIDE_FINE, OUT_WIDE_FINE = 400, 460
 local WIDE_FINE_LOW, OUT_WIDE_FINE_LOW = 190, 230
 local MID, OUT_MID = 1000, 1100
+-- How far round a windmill's hub and a grazing animal the screen is checked before they're moved.
+local BLADE_R = 30 + InView.SHADOW
+local ANIMAL_R = 12 + InView.SHADOW
 -- How far a farm's far shape reaches under its yard (the far copy of the land is 6 studs down).
 local FOOTING = 8
 -- Seconds of each frame that may go on building farms, cells and city blocks (client/Farmland's
@@ -459,7 +463,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			if p.s == "Model" then
 				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
-				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid" or p.lite, tiers = p.lite, trunk = lod == "near", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
 				if tree then
 					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
 					tree.Parent = m
@@ -1070,9 +1074,12 @@ function Farmland.start()
 				end
 				local ahead = now + pace * LEAD
 				local eye = now
+				local nx, ny, nz, ax, az = now.X, now.Y, now.Z, ahead.X, ahead.Z
 				local function far(at: Vector3): number
-					local d = math.min(Vector2.new(at.X - now.X, at.Z - now.Z).Magnitude, Vector2.new(at.X - ahead.X, at.Z - ahead.Z).Magnitude)
-					return math.max(d, math.abs(now.Y - at.Y) * 0.5)
+					-- (Plain numbers: it's asked for every farm and city block there is.)
+					local x, z = at.X, at.Z
+					local d = math.sqrt(math.min((x - nx) * (x - nx) + (z - nz) * (z - nz), (x - ax) * (x - ax) + (z - az) * (z - az)))
+					return math.max(d, math.abs(ny - at.Y) * 0.5)
 				end
 				for _, f in farms do
 					local d = far(f.at)
@@ -1103,14 +1110,19 @@ function Farmland.start()
 			eyeAt = cam.CFrame.Position
 			look = cam.CFrame.LookVector
 			drain(0)
-			-- The sails of the windmills that are drawn.
+			-- The sails of the windmills that are drawn (not the ones off the screen: they're turned
+			-- to where they'd be the moment they come into view).
 			spin += dt
+			local see = InView.now()
 			local list: { BasePart } = {}
 			local cfs: { CFrame } = {}
 			for _, f in farms do
+				if #f.blades == 0 then
+					continue
+				end
 				for _, b in f.blades do
 					local bb = b :: any
-					if bb.part.Parent and bb.part.Parent.Parent then
+					if see(bb.base.Position, BLADE_R) and bb.part.Parent and bb.part.Parent.Parent then
 						table.insert(list, bb.part)
 						table.insert(cfs, bb.base * CFrame.Angles(0, 0, bb.rz + spin * bb.spin * 2 * math.pi) * bb.off)
 					end
@@ -1119,12 +1131,22 @@ function Farmland.start()
 			-- The animals round the player.
 			for _, c in cells do
 				if c.near and #c.moving > 0 then
-					local poses: { [any]: { at: CFrame, bones: { [string]: CFrame } } } = {}
+					local poses: { [any]: { at: CFrame, bones: { [string]: CFrame } } | false } = {}
 					for _, mv in c.moving do
 						local a = mv.animal
 						local now = poses[a]
+						if now == false then
+							continue
+						end
 						if not now then
 							local at, state = AnimalMeshes.roam(a, a.model, spin)
+							-- (Out of view, where it is and where it was last drawn: left till it isn't.)
+							local was = a.drawnAt
+							if was and not see(at.Position, ANIMAL_R) and not see(was, ANIMAL_R) then
+								poses[a] = false
+								continue
+							end
+							a.drawnAt = at.Position
 							now = { at = at, bones = AnimalMeshes.bones(a.model, 1, state) }
 							poses[a] = now
 						end

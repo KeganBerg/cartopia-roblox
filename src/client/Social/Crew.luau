@@ -1,14 +1,15 @@
 --!strict
 -- The Social menu's Crew tab (the web game's crew screens, ui/Social.tsx, redrawn for Roblox in
 -- Kegan's bold style, 2026-12-14). Without a crew: why to join, the crews to join (search by name
--- or tag) and "Start a crew" (a Crew House and 2,000 coins). In one: the crew's banner, then four
+-- or tag), the invites waiting, and "Start a crew" (a Crew House and 2,000 coins; joining needs neither). In one: the crew's banner, then four
 -- big tabs, each with a badge for what waits there:
 --   HOME     the weekly crew goal and what adds to it, the war score with one button to it, crew
 --            luck, crew chat and the crew's news (server/CrewNews)
 --   WAR      the score, ONE "your next race" card with the RACE button, what winning pays and
 --            their racers to pick from, then the war log
 --   CHESTS   every chest ready to open, the crew chest's progress, the war chest track
---   DRIVERS  join requests and the drivers (GO visits their town), the crew ladder, part requests
+--   DRIVERS  join requests and the drivers (GO visits their town), the crew ladder, part requests,
+--            and INVITE: drivers here and Roblox friends to ask in (Crews.invite)
 -- The ⚙️ on the banner has the crew's settings (Leader and Co-Leaders) and Leave (server/Crews).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -599,6 +600,105 @@ local function lookEditor(parent: Frame, y: number, start: any): (any, number)
 	return look, y, motto
 end
 
+-- The people a player can ask in: drivers here without a crew, then Roblox friends (playing
+-- Cartopia, online, then the rest, who see it when they next play). no: why they can't, if so.
+local MOST_FRIENDS = 24
+local function invitePeople(list: Instance, order: number, kit: any, c: any, no: string?)
+	local holder = Ui.new("Frame", { Name = "InviteList", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local noteText = words(holder, no or "LOOKING FOR DRIVERS…", 20, { Name = "InviteNote", TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 50) })
+	if no then
+		return
+	end
+	task.spawn(function()
+		local ok, got = Remote.social("crewPeople", nil, true)
+		if not holder.Parent then
+			return
+		end
+		if not ok then
+			Ui.setText(noteText, "COULDN'T LOAD DRIVERS")
+			return
+		end
+		local people: { any } = {}
+		local skip: { [number]: boolean } = {}
+		for _, id in got.taken do
+			skip[id] = true
+		end
+		for uid in c.members do
+			skip[tonumber(uid) or 0] = true
+		end
+		for _, p in got.people do
+			if not skip[p.id] then
+				skip[p.id] = true
+				table.insert(people, { id = p.id, name = p.name, here = true, level = p.level, line = "IN THIS SERVER" })
+			end
+		end
+		local friends = if kit.friends then kit.friends({}) else {}
+		if not holder.Parent then
+			return
+		end
+		local n = 0
+		for _, f in friends do
+			if n >= MOST_FRIENDS then
+				break
+			end
+			if not skip[f.id] then
+				skip[f.id] = true
+				n += 1
+				table.insert(people, { id = f.id, name = f.name, here = f.online, line = if f.cartopia then "FRIEND IN CARTOPIA" elseif f.online then "FRIEND, ONLINE" else "FRIEND" })
+			end
+		end
+		if #people == 0 then
+			Ui.setText(noteText, "NOBODY TO INVITE RIGHT NOW")
+			return
+		end
+		noteText:Destroy()
+		holder.Size = UDim2.new(1, 0, 0, #people * 106)
+		for i, p in people do
+			local row = card(holder, i, 92, `Person{p.id}`)
+			local av = Ui.new("Frame", { Name = "Avatar", Position = UDim2.fromOffset(18, 16), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Color3.fromHex("#d8e6f5"), Parent = row }, { Ui.round(), Ui.stroke(3, Ui.LINE) })
+			Ui.new("ImageLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={p.id}&w=60&h=60`, Parent = av }, { Ui.round() })
+			if p.here then
+				Ui.new("Frame", { Name = "Here", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Color3.fromHex("#43c463"), Parent = av }, { Ui.round(), Ui.stroke(3, Ui.WHITE) })
+			end
+			words(row, p.name, 24, { Name = "DriverName", Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -92 - 208, 0, 32) })
+			local about: { any } = { { nil, p.line } }
+			if p.level then
+				table.insert(about, 1, { nil, `LVL {p.level}` })
+			end
+			chips(row, 92, 42, about, 16)
+			local button: Frame
+			local function draw(sent: boolean)
+				if button then
+					button:Destroy()
+				end
+				local sending = false
+				button = bigButton(row, if sent then "Invited" else "Invite", if sent then "✔ INVITED" else "+ INVITE", if sent then "garage" else "green", UDim2.fromOffset(178, 56), UDim2.new(1, -18, 0.5, 2), Vector2.new(1, 0.5), function()
+					if sent then
+						kit.toast(`{p.name} has your invite`)
+						return
+					elseif sending then
+						return
+					end
+					sending = true
+					task.spawn(function()
+						local went, r = Remote.social("crewInvite", p.id)
+						sending = false
+						if went and r == "joined" then
+							kit.toast(`🤝 {p.name} joined your crew!`)
+						end
+						if (went or r == "invited") and row.Parent then
+							draw(true)
+						end
+					end)
+				end, 22)
+			end
+			draw(table.find(got.sent, p.id) ~= nil)
+		end
+	end)
+end
+
 -- Draws the tab into list. kit: the Friends panel's heading and note, card(userId, name, town),
 -- visit(userId), toast and ctx. state keeps between redraws: the view (home, war, chests, drivers,
 -- settings), the drivers' sub-tab, the rival picked, the search, the start form and the last answer.
@@ -672,23 +772,27 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			for _, c in ready do
 				chestCard(list, nextOrder(), c, open)
 			end
-			if not res.house then
-				-- Locked: what a crew gives, what it needs and its price on the button.
+			if state.creating and not res.house then
+				-- Starting one needs a Crew House (joining never does): its price on the button.
 				local house = data.buildingDef("crew")
 				local need = (house and house.unlockLevel) or 1
-				local lock = card(list, nextOrder(), 296, "Locked")
-				words(lock, "JOIN A CREW!", 34, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 42) })
-				perkTiles(lock, 72)
-				words(lock, "🔒 NEEDS A CREW HOUSE", 22, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 172), Size = UDim2.new(1, 0, 0, 30) })
+				local lock = card(list, nextOrder(), 178, "Locked")
+				words(lock, "🛡️ START A CREW", 26, { Position = UDim2.fromOffset(18, 12) })
+				words(lock, "🔒 NEEDS A CREW HOUSE", 22, { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 30) })
+				local size, pos = UDim2.new(0.62, -24, 0, 56), UDim2.fromOffset(18, 104)
 				if (res.level or 1) < need then
-					bigButton(lock, "Build", `🔒 REACH LEVEL {need}`, "grey", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 212), Vector2.new(0.5, 0), function()
+					bigButton(lock, "Build", `🔒 REACH LEVEL {need}`, "grey", size, pos, Vector2.zero, function()
 						kit.toast(`Reach level {need} to build a Crew House`)
 					end, 22)
 				else
-					coinButton(lock, "Build", "BUILD ONE", (house and house.price) or 0, "green", UDim2.fromOffset(330, 60), UDim2.new(0.5, 0, 0, 212), Vector2.new(0.5, 0), function()
+					coinButton(lock, "Build", "BUILD ONE", (house and house.price) or 0, "green", size, pos, Vector2.zero, function()
 						kit.ctx.open("shop", "crew")
-					end, 24)
+					end, 22)
 				end
+				bigButton(lock, "Cancel", "CANCEL", "white", UDim2.new(0.38, -24, 0, 56), UDim2.new(1, -18, 0, 104), Vector2.new(1, 0), function()
+					state.creating = nil
+					redraw()
+				end, 20)
 				return
 			end
 			if state.creating then
@@ -723,13 +827,38 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				return
 			end
 
+			-- Crews that have asked for them.
+			for _, inv in res.invites or {} do
+				local row = card(list, nextOrder(), 92, `Invite{inv.tag}`, Color3.fromHex("#43a047"), Color3.fromHex("#f0fbef"))
+				Crew.crest(row, inv, 60, UDim2.fromOffset(18, 16))
+				words(row, inv.name, 24, { Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -92 - 260, 0, 32) })
+				chips(row, 92, 42, { { "👋", `FROM {inv.byName or "A DRIVER"}` }, { "👥", `{inv.members}/{inv.cap}` } }, 16)
+				bigButton(row, "InviteYes", "JOIN", "green", UDim2.fromOffset(150, 56), UDim2.new(1, -94, 0.5, 2), Vector2.new(1, 0.5), function()
+					call("crewInviteAnswer", { id = inv.id, yes = true }, function(r)
+						if r == "joined" then
+							state.view = "home"
+						end
+						kit.toast(if r == "joined" then `🛡️ You joined {inv.name}!` else `✋ Asked to join {inv.name}`)
+					end)
+				end, 22)
+				bigButton(row, "InviteNo", "✖", "white", UDim2.fromOffset(64, 56), UDim2.new(1, -18, 0.5, 2), Vector2.new(1, 0.5), function()
+					call("crewInviteAnswer", { id = inv.id, yes = false })
+				end, 24)
+			end
+
 			-- Why join, and Start one.
 			local hero = card(list, nextOrder(), 196, "JoinHero")
 			words(hero, "JOIN A CREW!", 34, { Position = UDim2.fromOffset(18, 23) })
-			coinButton(hero, "StartCrew", "+ START ONE", data.CLAN_COST, "green", UDim2.fromOffset(290, 58), UDim2.new(1, -18, 0, 16), Vector2.new(1, 0), function()
+			local function startOne()
 				state.creating = true
 				redraw()
-			end, 22)
+			end
+			if res.house then
+				coinButton(hero, "StartCrew", "+ START ONE", data.CLAN_COST, "green", UDim2.fromOffset(290, 58), UDim2.new(1, -18, 0, 16), Vector2.new(1, 0), startOne, 22)
+			else
+				-- (No price yet: a Crew House comes first, on the next card.)
+				bigButton(hero, "StartCrew", "+ START ONE", "white", UDim2.fromOffset(220, 58), UDim2.new(1, -18, 0, 16), Vector2.new(1, 0), startOne, 22)
+			end
 			perkTiles(hero, 92)
 
 			-- Search.
@@ -743,8 +872,18 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				redraw()
 			end, 22)
 
-			local rows = res.browse or {}
-			if #rows == 0 then
+			-- (Crews that have invited them are already at the top.)
+			local rows = {}
+			for _, c in res.browse or {} do
+				local invited = false
+				for _, inv in res.invites or {} do
+					invited = invited or inv.id == c.id
+				end
+				if not invited then
+					table.insert(rows, c)
+				end
+			end
+			if #rows == 0 and (#(res.invites or {}) == 0 or (state.q and state.q ~= "")) then
 				kit.note(list, nextOrder(), if state.q and state.q ~= "" then "No crews match that search." else "No crews yet. Start the first one!")
 			end
 			local level = res.level or 1
@@ -880,7 +1019,11 @@ function Crew.draw(list: Instance, kit: any, state: any)
 			if w then
 				local g = card(list, nextOrder(), 167, "CrewGoal")
 				words(g, "🧰 CREW GOAL", 26, { Position = UDim2.fromOffset(18, 14) })
-				chip(g, "⏱️", left(goal.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 13) })
+				local _, leftW = chip(g, "⏱️", left(goal.left or 0), 18, { Name = "Left", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 13) })
+				-- The drivers the target counts (server/Crews.active).
+				if w.active then
+					chip(g, "👥", `{w.active} ACTIVE`, 18, { Name = "Active", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18 - leftW - 8, 0, 13) })
+				end
 				bar(g, "Bar", UDim2.fromOffset(18, 62), UDim2.new(1, -36, 0, 36), w.points / math.max(1, w.target), if w.reached then LIME else ORANGE, `{Ui.commas(w.points)} / {Ui.commas(w.target)}`)
 				-- What adds points, in words: jobs collected, and races with every race-like thing since
 				-- (QuestHooks.crewAct: time trials and the weekly boss are races to a player).
@@ -1157,11 +1300,15 @@ function Crew.draw(list: Instance, kit: any, state: any)
 				{ id = "drivers", label = "👥 DRIVERS" },
 				{ id = "ladder", label = "🏁 LADDER" },
 				{ id = "parts", label = "⚙️ PARTS" },
+				{ id = "invite", label = "🤝 INVITE" },
 			}, sub, function(id: string)
 				state.sub = id
 				state.cached = true
 				redraw()
 			end)
+			-- Who can invite, as the server has it (Crews.canInvite), and whether there's room.
+			local crewFull = (sum.members or 0) >= c.cap
+			local canInvite = officer or c.joinMode == "open"
 			-- Each driver's points towards the goal this week.
 			local goalPts: { [number]: number } = {}
 			for _, g in (res.goal and res.goal.current and res.goal.current.members) or {} do
@@ -1288,6 +1435,18 @@ function Crew.draw(list: Instance, kit: any, state: any)
 					words(row, nameText, 24, { Name = "DriverName", Position = UDim2.fromOffset(92, 7), Size = UDim2.new(1, -92 - right, 0, 32) })
 					chips(row, 92, 42, { { nil, `LVL {m.level or 1}` }, { "⚡", Ui.commas(m.power or 0) }, { "🧰", Ui.commas(goalPts[m.id] or 0) } }, 16)
 				end
+				if canInvite and not crewFull then
+					local more = Ui.new("Frame", { Name = "MoreDrivers", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1, Parent = list })
+					bigButton(more, "InviteDrivers", "+ INVITE DRIVERS", "green", UDim2.new(1, 0, 0, 58), UDim2.fromOffset(0, 5), Vector2.zero, function()
+						state.sub, state.cached = "invite", true
+						if list:IsA("ScrollingFrame") then
+							list.CanvasPosition = Vector2.zero
+						end
+						redraw()
+					end, 24)
+				end
+			elseif sub == "invite" then
+				invitePeople(list, nextOrder(), kit, c, if crewFull then "YOUR CREW IS FULL" elseif not canInvite then "ONLY THE LEADER OR A CO-LEADER CAN INVITE" else nil)
 			elseif sub == "ladder" then
 				-- The crew ladder (web CrewLadder): every crewmate's ghost by best run; RACE runs it.
 				local ladder = Ui.new("Frame", { Name = "Ladder", LayoutOrder = nextOrder(), Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Parent = list }, {

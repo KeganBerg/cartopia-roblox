@@ -112,10 +112,10 @@ elseif show == "radar" or show == "radarwind" then
 	local off = if show == "radarwind" then st.width / 2 + 30 else 420
 	emu.require(client.StormChase)._radar(root, st, roblox.Vector3.new(st.x + off, 0, st.z + off * 0.4), if show == "radarwind" then 0.75 else 0)
 elseif show == "radarcore" or show == "radarout" then
-	emu.require(client.StormChase)._radar(root, st, roblox.Vector3.new(st.x + st.width / 2 + 15, 0, st.z), 0.9, if show == "radarcore" then 2.2 else nil, show == "radarout")
+	emu.require(client.StormChase)._radar(root, st, roblox.Vector3.new(st.x + st.width / 2 + 15, 0, st.z), 0.9, if show == "radarcore" then 2.2 else nil, if show == "radarout" then (if process.env.LATE then s.ends else T + 48) else nil)
 elseif show == "swept" or show == "over" or show == "swept0" then
 	local got = if show == "swept0" then { coins = 0, xp = 0, gems = 0 } else { coins = 4350, xp = 120, gems = 5 }
-	emu.require(client.Popups.Storms).endCard(ctx, if show == "over" then "over" else "swept", s, got, function() end)
+	emu.require(client.Popups.Storms).endCard(ctx, if show == "over" then "over" else "swept", s, got, function() end, if show == "over" then nil elseif process.env.LATE then s.ends else T + 57)
 elseif show == "buttons" then
 	local a, b = emu.require(client.StormChase)._buttons(root)
 	a.frame.Visible, b.frame.Visible = true, true

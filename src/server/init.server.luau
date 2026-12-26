@@ -1324,10 +1324,6 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 	if not c then
 		return okCrew
 	end
-	local members = 0
-	for _ in c.members do
-		members += 1
-	end
 	if races > 0 then
 		pcall(function()
 			if crewBattles:races(userId, c.id, nameOfPlayer(userId), races, math.max(0, wins)) > 0 then
@@ -1335,7 +1331,7 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 			end
 		end)
 	end
-	local _, reached = crewGoals:add(userId, c.id, members, math.max(0, jobs), math.max(0, races))
+	local _, reached = crewGoals:add(userId, c.id, Crews.active(c, os.time(), leaders.week()), math.max(0, jobs), math.max(0, races))
 	if not reached then
 		return true
 	end
@@ -1424,7 +1420,15 @@ pcall(function()
 	-- A tab per channel in the chat window, so the crew's is one tap away.
 	(TextChatService :: any).ChannelTabsConfiguration.Enabled = true
 end)
--- Puts a player in their crew's channel, or out of it (crews change on other servers too).
+-- The crew invites waiting for a player (Crews.invites), for their pop-up card and the SOCIAL
+-- button's count (client/CrewInvites), and whether they're in a crew (client/Hud).
+local function tellInvites(player: Player, inCrew: boolean)
+	local list = if inCrew then {} else crews:invites(player.UserId)
+	player:SetAttribute("CrewInvites", if #list > 0 then HttpService:JSONEncode(list) else nil)
+	player:SetAttribute("InCrew", if inCrew then true else nil)
+end
+-- Puts a player in their crew's channel, or out of it (crews change on other servers too), and
+-- brings their crew invites up to date (sent from other servers).
 local function syncCrewChat(player: Player)
 	local id, okId = crews:mineId(player.UserId)
 	local c, okCrew = nil, true
@@ -1434,6 +1438,7 @@ local function syncCrewChat(player: Player)
 	-- (The store didn't answer: they stay in the channel they're in.)
 	if player.Parent and okId and okCrew then
 		crewChat:set(player.UserId, if c then c.id else nil, if c then c.tag else nil)
+		tellInvites(player, c ~= nil)
 	end
 end
 
@@ -6824,12 +6829,8 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			pcall(crewPoints, player.UserId, true)
 			pcall(payCrewChests, player)
 			if mine then
-				local members = 0
-				for _ in mine.crew.members do
-					members += 1
-				end
 				mine.house = house
-				mine.goal = crewGoals:goal(player.UserId, mine.crew.id, members)
+				mine.goal = crewGoals:goal(player.UserId, mine.crew.id, Crews.active(mine.crew, os.time(), leaders.week()))
 				-- What crewmates gave is collected on the way in, as the web game's crew home.
 				pcall(collectCrewParts, player)
 				mine.parts = crewParts:list(mine.crew.id, player.UserId)
@@ -6849,7 +6850,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
-			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
+			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), invites = crews:invites(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
 		elseif op == "crewLadder" then
 			-- The crew ladder (web CrewLadder): every crewmate's ghost, fastest real run first,
 			-- then pars, then no car yet. Racing one is a ghost race (Modes/Ghost).
@@ -7017,6 +7018,46 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return { id = id }, nil
 		elseif op == "crewAsk" and type(arg) == "string" then
 			return crews:ask(player.UserId, crewWho(player.UserId), arg)
+		elseif op == "crewPeople" then
+			-- Who can be invited: everyone here without a crew (friends come from the player's own
+			-- Roblox list), who's in one already, and who's been invited.
+			local mine, no = crews:mine(player.UserId)
+			if not mine then
+				return nil, no or "no crew"
+			end
+			local people, taken = {}, {}
+			for _, other in Players:GetPlayers() do
+				if other ~= player and towns:isOpen(other.UserId) then
+					if crewBadge(other.UserId) then
+						table.insert(taken, other.UserId)
+					else
+						table.insert(people, { id = other.UserId, name = other.DisplayName, level = towns:save(other.UserId).level or 1 })
+					end
+				end
+			end
+			return { people = people, taken = taken, sent = crews:sent(player.UserId, mine.crew.id) }, nil
+		elseif op == "crewInvite" and type(arg) == "number" then
+			-- To a driver in this server or a Roblox friend anywhere.
+			local other = Players:GetPlayerByUserId(arg)
+			if arg == player.UserId or not (other or areFriends(player, arg)) then
+				return nil, "invite who"
+			end
+			-- (If they're here, their pop-up comes from the sync after this, below.)
+			return crews:invite(player.UserId, player.DisplayName, arg, if other and towns:isOpen(arg) then towns:save(arg).level or 1 else nil)
+		elseif op == "crewInviteAnswer" and type(arg) == "table" and type(arg.id) == "string" then
+			local r, no, by = crews:answerInvite(player.UserId, crewWho(player.UserId), arg.id, arg.yes == true)
+			if r == "joined" then
+				pcall(crewNews.add, crewNews, arg.id, player.UserId, player.DisplayName, "🤝", "joined the crew")
+				-- The one who invited them hears it, if they're here.
+				local from = if by then Players:GetPlayerByUserId(by) else nil
+				if from and towns:isOpen(from.UserId) then
+					towns:_with(from.UserId, function(st: any)
+						st.toast(`🤝 {player.DisplayName} joined your crew!`)
+					end)
+					push(from)
+				end
+			end
+			return r, no
 		elseif op == "crewCancel" and type(arg) == "string" then
 			crews:cancel(player.UserId, arg)
 			return true, nil
@@ -7072,7 +7113,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 		return false, why
 	end
 	-- A crew joined, left or renamed: the crew chat channels follow (the other player's too).
-	if op == "crewCreate" or op == "crewAsk" or op == "crewLeave" or op == "crewSettings" or op == "crewRespond" or op == "crewKick" then
+	if op == "crewCreate" or op == "crewAsk" or op == "crewInvite" or op == "crewInviteAnswer" or op == "crewLeave" or op == "crewSettings" or op == "crewRespond" or op == "crewKick" then
 		task.spawn(pcall, syncCrewChat, player)
 		crewBadges[player.UserId] = nil
 		local other = Players:GetPlayerByUserId(if type(arg) == "number" then arg elseif type(arg) == "table" and type(arg.id) == "number" then arg.id else 0)
