@@ -227,6 +227,42 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("BackGlass", "Block", a, H1 + 5.5, D + 0.88, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
 		put("BackFrame", "Block", a, H1 + 5.5, D + 0.9, 4.2, 5.8, 0.1, trim, "Wood", { lod = "near" })
 	end
+	-- The sides and the back, seen from the pier and the back lanes: a stone foot, a band between the
+	-- storeys, shuttered windows upstairs, a downpipe, and the shop's back door with its lamp, step and
+	-- bins.
+	for _, sx in { -1, 1 } do
+		local face = W / 2 + 0.8
+		put("SideFoot", "Block", sx * (face + 0.08), 0.7, D / 2 + 0.2, 0.3, 1.4, D + 0.6, "#b9b0a0", "Limestone", { lod = "near" })
+		put("SideBand", "Block", sx * (face + 0.05), H1 - 0.3, D / 2 + 0.2, 0.2, 0.7, D + 0.5, trim, "Wood", { lod = "near" })
+		for _, b in { D * 0.27, D * 0.73 } do
+			local y = H1 + 5.8
+			put("SideGlass", "Block", sx * (face + 0.1), y, b, 0.2, 5.4, 3.4, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
+			put("SideFrame", "Block", sx * (face + 0.05), y, b, 0.14, 6, 4, trim, "Wood", { lod = "near" })
+			put("SideBar", "Block", sx * (face + 0.2), y + 0.5, b, 0.14, 0.22, 3.4, trim, "Wood", { lod = "fine" })
+			put("SideBar", "Block", sx * (face + 0.21), y, b, 0.14, 5.4, 0.22, trim, "Wood", { lod = "fine" })
+			put("SideSill", "Block", sx * (face + 0.3), y - 3.15, b, 0.6, 0.3, 4.4, trim, "Wood", { lod = "near" })
+			for _, e in { -1, 1 } do
+				put("SideShutter", "Block", sx * (face + 0.14), y, b + e * 2.85, 0.24, 5.7, 1.5, shutter, "WoodPlanks", { lod = "near" })
+			end
+		end
+	end
+	Kit.post(out, "Downpipe", W / 2 + 1.05, 0.3, D - 1.2, EAVE - 0.6, 0.4, "#8f979d", "Metal", { lod = "near" })
+	local back = D + 0.8
+	put("BackFoot", "Block", 0, 0.7, back + 0.08, W + 1.4, 1.4, 0.3, "#b9b0a0", "Limestone", { lod = "near" })
+	put("BackBand", "Block", 0, H1 - 0.3, back + 0.05, W + 1.2, 0.7, 0.2, trim, "Wood", { lod = "near" })
+	put("BackStep", "Block", 0, 0.35, back + 1.1, 5.4, 0.7, 2.2, "#a9a08f", "Concrete", { lod = "near", solid = true })
+	put("BackDoor", "Block", 0, 4.6, back + 0.2, 3.6, 7.8, 0.35, shutter, "WoodPlanks", { lod = "near" })
+	put("BackDoorFrame", "Block", 0, 4.8, back + 0.1, 4.4, 8.6, 0.3, trim, "Wood", { lod = "near" })
+	put("BackKnob", "Ball", 1.35, 4.4, back + 0.48, 0.36, 0.36, 0.36, "#d4a72c", "Metal", { lod = "fine" })
+	put("BackLampCap", "Cylinder", 0, 10.35, back + 0.55, 0.25, 1.3, 1.3, "#3a4046", "Metal", { lod = "near", rz = HALF_PI })
+	for _, a in { -W / 4, W / 4 } do
+		put("BackSill", "Block", a, H1 + 2.45, back + 0.35, 4.6, 0.3, 0.6, trim, "Wood", { lod = "near" })
+	end
+	put("BackLamp", "Ball", 0, 9.9, back + 0.55, 0.8, 0.8, 0.8, "#fff1c9", "Neon", { lod = "near", lamp = "#ffd27a" })
+	for k = 0, 1 do
+		Kit.post(out, "BackBin", -W / 2 + 2.6 + k * 2.4, 0, back + 1.5, 2.6, 1.8, if k == 0 then "#3f6b52" else "#4d6b8a", "Metal", { lod = "near", solid = true })
+		Kit.post(out, "BackBinLid", -W / 2 + 2.6 + k * 2.4, 2.6, back + 1.5, 0.25, 2, "#2f3a40", "Metal", { lod = "near" })
+	end
 	-- Each shop's own touch out front or on top.
 	local x = shop.extra
 	if x == "mango" then

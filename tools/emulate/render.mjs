@@ -470,7 +470,11 @@ for (const p of parts) {
     const cv = document.createElement('canvas'); cv.width = Math.min(4096, 128 * Math.max(1, p.text.strip.length)); cv.height = Math.max(16, Math.min(512, Math.round(cv.width * p.size[1] / Math.max(p.text.face === 'Left' || p.text.face === 'Right' ? p.size[2] : p.size[0], 0.01))))
     const x2 = cv.getContext('2d')
     for (const c of p.text.strip) {
-      x2.fillStyle = '#' + c.bg; x2.fillRect(c.x * cv.width, 0, c.w * cv.width + 1, cv.height)
+      x2.fillStyle = '#' + c.bg; 
+      if (c.round) {
+        const w = c.w * cv.width, h = c.h * cv.height
+        x2.beginPath(); x2.roundRect(c.x * cv.width, c.y * cv.height, w, h, c.round * Math.min(w, h)); x2.fill()
+      } else x2.fillRect(c.x * cv.width, (c.y ?? 0) * cv.height, c.w * cv.width + 1, (c.h || 1) * cv.height)
       if (c.text) {
         let fs = cv.height * 0.7; x2.font = '900 ' + fs + 'px Arial Black, sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'
         while (x2.measureText(c.text).width > c.w * cv.width * 0.88 && fs > 6) { fs -= 1; x2.font = '900 ' + fs + 'px Arial Black, sans-serif' }
