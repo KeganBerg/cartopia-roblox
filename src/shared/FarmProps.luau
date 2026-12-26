@@ -865,26 +865,31 @@ end
 -- A cow, facing -v, hooves on y = 0: patched hide, pink muzzle, horns, ears, udder, a tufted tail.
 local function cowModel(hide: string, patch: string): { Piece }
 	local o: { Piece } = {}
-	add(o, "Cow", "Block", 0, 3.6, 0, 2.8, 2.6, 5.4, hide, { solid = true })
-	add(o, "Patch", "Block", 0, 3.9, 0.9, 2.86, 1.5, 1.8, patch)
-	add(o, "Patch", "Block", 0, 3.1, -1.4, 2.86, 1.1, 1.3, patch)
-	add(o, "Patch", "Block", 0.5, 4.3, 2.0, 1.6, 0.9, 1.2, patch)
-	add(o, "Neck", "Block", 0, 4.1, -3.0, 1.7, 1.9, 1.3, hide)
-	add(o, "Head", "Block", 0, 4.5, -3.95, 1.6, 1.7, 1.9, hide)
-	add(o, "Muzzle", "Block", 0, 4.0, -5.05, 1.5, 1.0, 0.7, "#eeb3a3")
+	-- (A barrel of a body rounded off at the chest and rump, not a box.)
+	add(o, "Cow", "Cylinder", 0, 3.55, 0.05, 3.7, 2.85, 2.85, hide, { solid = true, ry = HALF_PI })
+	add(o, "Chest", "Egg", 0, 3.6, -1.75, 2.85, 2.95, 2.4, hide)
+	add(o, "Rump", "Egg", 0, 3.65, 1.85, 2.85, 2.9, 2.2, hide)
+	-- (Its patches: blots swelling out of the hide, none the same on both sides.)
+	add(o, "Patch", "Egg", 0.75, 4.05, 0.75, 1.55, 1.7, 2.1, patch)
+	add(o, "Patch", "Egg", -0.75, 3.75, 0.85, 1.55, 1.8, 1.5, patch)
+	add(o, "Patch", "Egg", -0.75, 3.95, -1.0, 1.5, 1.5, 1.5, patch)
+	add(o, "Neck", "Egg", 0, 4.2, -2.8, 1.75, 2.1, 2.3, hide, { rx = 0.35 })
+	add(o, "Head", "Egg", 0, 4.6, -4.0, 1.55, 1.7, 2.3, hide, { rx = -0.25 })
+	add(o, "Blaze", "Egg", 0, 5.0, -4.15, 0.6, 1.15, 1.75, if hide == "#fafafa" then patch else "#fafafa", { rx = -0.25 })
+	add(o, "Muzzle", "Egg", 0, 4.12, -4.95, 1.45, 1.1, 1.1, "#eeb3a3")
 	for _, side in { -1, 1 } do
-		add(o, "Nostril", "Block", side * 0.35, 4.15, -5.42, 0.25, 0.25, 0.06, "#7a4a40")
-		add(o, "Eye", "Block", side * 0.82, 4.85, -4.45, 0.06, 0.32, 0.32, "#1a1a1a")
-		add(o, "Horn", "Block", side * 0.95, 5.45, -3.6, 0.8, 0.26, 0.26, "#efe6d2", { rz = side * 0.55 })
-		add(o, "Ear", "Block", side * 1.15, 4.95, -3.3, 0.8, 0.32, 0.55, patch, { rz = side * -0.25 })
+		add(o, "Nostril", "Ball", side * 0.36, 4.24, -5.36, 0.24, 0.24, 0.24, "#7a4a40")
+		add(o, "Eye", "Ball", side * 0.62, 4.85, -4.42, 0.34, 0.34, 0.34, "#1a1a1a")
+		add(o, "Horn", "Cylinder", side * 0.85, 5.5, -3.6, 0.85, 0.28, 0.28, "#efe6d2", { rz = side * 0.75 })
+		add(o, "Ear", "Egg", side * 1.05, 5.0, -3.4, 1.0, 0.34, 0.6, patch, { rz = side * -0.25 })
 	end
 	for _, l in { { -0.85, -1.95 }, { 0.85, -1.95 }, { -0.85, 1.95 }, { 0.85, 1.95 } } do
-		add(o, "Leg", "Block", l[1], 1.4, l[2], 0.72, 1.9, 0.72, hide)
-		add(o, "Hoof", "Block", l[1], 0.22, l[2], 0.78, 0.44, 0.8, "#3a2e28")
+		add(o, "Leg", "Cylinder", l[1], 1.6, l[2], 2.3, 0.78, 0.78, hide, { rz = HALF_PI })
+		add(o, "Hoof", "Cylinder", l[1], 0.22, l[2], 0.44, 0.9, 0.9, "#3a2e28", { rz = HALF_PI })
 	end
-	add(o, "Udder", "Block", 0, 2.1, 1.3, 1.1, 0.65, 1.1, "#eeb3a3")
-	add(o, "Tail", "Block", 0, 3.4, 2.78, 0.22, 2.4, 0.22, hide, { rx = 0.12 })
-	add(o, "Tuft", "Ball", 0, 2.15, 2.92, 0.6, 0.6, 0.6, patch)
+	add(o, "Udder", "Egg", 0, 2.15, 1.2, 1.3, 0.95, 1.3, "#eeb3a3")
+	add(o, "Tail", "Block", 0, 3.3, 2.98, 0.2, 2.4, 0.2, hide, { rx = 0.12 })
+	add(o, "Tuft", "Ball", 0, 2.05, 3.1, 0.6, 0.6, 0.6, patch)
 	return o
 end
 
