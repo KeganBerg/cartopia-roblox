@@ -105,7 +105,8 @@ export function letters(n) {
   const B = top + (ls.length - 1) * lh + (face.ascender / face.upm) * size
   const L = n.xAlign === 'Left' ? x : n.xAlign === 'Right' ? x + w - textW : x + (w - textW) / 2
   const sw = n.textStroke && n.textStroke[2] < 1 ? n.textStroke[0] : 0
-  return { L: L - sw, R: L + textW + sw, T: T - sw, B: B + sw, size, lines: ls.length }
+  // capMid: the middle of the first line's capitals (where a small icon beside the words lines up).
+  return { L: L - sw, R: L + textW + sw, T: T - sw, B: B + sw, size, lines: ls.length, capMid: (T + firstBase) / 2 }
 }
 
 // A box text must keep inside: anything drawn (a fill, an outline, a picture), as render.mjs's

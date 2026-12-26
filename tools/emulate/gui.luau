@@ -404,9 +404,10 @@ local function node(g, r)
 			n.font, n.weight = if big then "LuckiestGuy" else "BuilderSans", if big then 400 else 800
 			local text = shownText(g)
 			local k = 0
-			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and string.find(text, "[%w%p]") then
+			local words = string.find(text, "%w") ~= nil or (string.find(text, "%p") ~= nil and not string.find(text, "[\128-\255]"))
+			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and words then
 				k = math.floor(g.TextSize * 0.14 + 0.5)
-			elseif not string.find(text, "[%w%p]") then
+			elseif not words then
 				k = g:GetAttribute("EmojiLift") or (if string.find(text, "%S") then math.floor(g.TextSize * 0.06 + 0.5) else 0)
 			end
 			local tp = n.textPad or { 0, 0, 0, 0 }

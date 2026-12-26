@@ -405,10 +405,22 @@ local function luckCard(g: Instance, i: number, it: any, info: any, buy: (any) -
 	local size = if #list > 3 then 36 elseif #list > 1 then 40 else 46
 	local cellW = if #list > 3 then 42 else size + 6
 	local countSize = if #list > 3 then 15 else 20
-	local row = Ui.new("Frame", { Position = UDim2.fromOffset(0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
+	local row = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if it.tag then 24 else 14), Size = UDim2.new(1, 0, 0, size + 26), BackgroundTransparency = 1, ZIndex = 4, Parent = stageF }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	row:SetAttribute("Bob", true)
+	-- On a phone's narrow card the stage is narrower than the row: the row shrinks to fit it with
+	-- 6 to spare at each side, so the end counts never touch the stage's edge.
+	local rowW = #list * cellW + math.max(0, #list - 1) * 4
+	local shrink = Ui.new("UIScale", { Parent = row })
+	local function fitRow()
+		local w = stageF.AbsoluteSize.X / Ui.scaleOf(stageF)
+		if w > 1 then
+			shrink.Scale = math.min(1, (w - 12) / rowW)
+		end
+	end
+	stageF:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRow)
+	task.defer(fitRow)
 	for k, e in list do
 		local cell = Ui.new("Frame", { Size = UDim2.fromOffset(cellW, size + 26), BackgroundTransparency = 1, LayoutOrder = k, ZIndex = 4, Parent = row })
 		-- The potion's own drawn picture (tools/icons), a touch bigger than the emoji it replaced

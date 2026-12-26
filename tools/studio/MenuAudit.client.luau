@@ -228,6 +228,12 @@ task.spawn(function()
 		if Hud.close then
 			pcall(Hud.close)
 		end
+		-- A fresh player's first-join notices (Flashing Lights) would sit over every menu.
+		for _, g in player.PlayerGui:GetDescendants() do
+			if g.Name == "FlashWarning" and g:IsA("GuiObject") then
+				g.Visible = false
+			end
+		end
 		task.wait(0.4)
 		local ok, err = pcall(Hud.open, panel, if arg ~= "" then arg else nil)
 		if not ok then
