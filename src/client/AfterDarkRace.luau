@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AD = require(Shared:WaitForChild("AfterDark")) :: any
 local ADR = require(Shared:WaitForChild("AfterDarkRace")) :: any
 local SR = require(Shared:WaitForChild("StoryRace")) :: any
+local Wheels = require(Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -374,7 +375,9 @@ function Race.start()
 					-- line; this eases them over beside it in the first 3 s.)
 					local k = math.clamp(t / 3, 0, 1)
 					local off = SIDE * (if (r.carSide or 1) < 0 then -1 else 1) * k * k * (3 - 2 * k)
-					car:PivotTo(carCf(x + dz * off, y, z - dx * off, dx, dz))
+					local at = carCf(x + dz * off, y, z - dx * off, dx, dz)
+					car:PivotTo(at)
+					Wheels.roll(car, car:GetAttribute("WheelsOf") :: string?, at, dt)
 				end
 			end
 			return

@@ -218,7 +218,10 @@ local function dropBody()
 	body = nil
 end
 
+local bodyTried = -math.huge -- when the copy was last built, or tried
+
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
+	bodyTried = os.clock()
 	dropBody()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
@@ -274,6 +277,12 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 			table.insert(switched, d)
 		end
 	end
+	-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
+	local rig = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies)
+	if rig then
+		-- Its body stays crisp (client/MotionBlur): only its spinning wheels blur.
+		rig.own = true
+	end
 	body = {
 		car = car,
 		copy = copy,
@@ -287,9 +296,9 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 				stale = true
 			end
 		end),
-		-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
-		wheels = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies),
+		wheels = rig,
 	}
+
 	stale = false
 	roll, rollV, pitch, pitchV = 0, 0, 0, 0
 end
@@ -376,7 +385,10 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
-	if car and ((body and body.car ~= car) or stale) then
+	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
+	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
+	local retry = body == nil and os.clock() - bodyTried > 2
+	if car and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 		pcall(makeBody, root, humanoid, car)

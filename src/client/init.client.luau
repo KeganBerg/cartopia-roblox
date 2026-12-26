@@ -319,6 +319,9 @@ step("DriftFx")
 -- Other players' cars: wheels roll and steer, drifts leave smoke and skid marks.
 require(script.OtherCars).start()
 step("OtherCars")
+-- Motion blur on cars: spinning wheels blur, fast cars passing across the screen leave a soft smear (MotionBlur).
+require(script.MotionBlur).start()
+step("MotionBlur")
 -- The hub's top-car stages: best car in the game and in this server (client/HubShow).
 require(script.HubShow).start()
 step("HubShow")
