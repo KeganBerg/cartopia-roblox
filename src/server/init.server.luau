@@ -1863,6 +1863,26 @@ local function joinPlayer(player: Player)
 		return
 	end
 	note(string.format("open %.1fs", os.clock() - joinAt))
+	-- Their cars' mod and custom-panel meshes, loading from now: the town is drawn with them the
+	-- first time, before the loading screen lifts. (In a server that hadn't loaded them yet, every
+	-- modded car was drawn plain and then drawn again once its meshes came in: ~5,400 parts arriving
+	-- in the 2 s after the lift for a 60-car save, Studio 2026-12-26.)
+	local modLoads = { n = 0 }
+	pcall(function()
+		local Panels = require(ReplicatedStorage.Shared.Models.Panels) :: any
+		local seen: { [string]: boolean } = {}
+		for _, car in towns:snapshot(player.UserId).save.cars or {} do
+			local model = type(car) == "table" and car.model
+			if type(model) == "string" and not seen[model] and ((type(car.mods) == "table" and #car.mods > 0) or Panels.key(car.panels) ~= "") and not Builder.modsReady(model) then
+				seen[model] = true
+				modLoads.n += 1
+				task.spawn(function()
+					pcall(Builder.loadFor, model, 8)
+					modLoads.n -= 1
+				end)
+			end
+		end
+	end)
 	QuestHooks.flush(player.UserId)
 	pcall(crewPoints, player.UserId)
 	-- Joined from a friend's invite with no town yet: theirs (server/Invites). Then any invite
@@ -1912,7 +1932,20 @@ local function joinPlayer(player: Player)
 	-- into their town, built once. Only if no plot can be claimed at all do they get the picker
 	-- (Popups/Claim), so nobody is ever left on the loading screen.
 	joinClock[player] = joinAt
+	-- (The mod meshes above: at most 8 s more, usually already in by now.)
+	local modsFrom = os.clock()
+	while modLoads.n > 0 and os.clock() - modsFrom < 8 and player.Parent do
+		task.wait(0.1)
+	end
+	if os.clock() - modsFrom > 0.05 then
+		note(string.format("car mods %.1fs", os.clock() - modsFrom))
+	end
 	if not (require(script.AutoPlot) :: any).place(player) then
+		-- (Their plot is taken but their town can't be drawn: picking another wouldn't help. The
+		-- handler below tells them why, their save as it was.)
+		if slotOf(player) then
+			error("the town couldn't be drawn")
+		end
 		note(string.format("plot picker %.1fs", os.clock() - joinAt))
 		if not player.Parent then
 			return
@@ -2952,14 +2985,21 @@ end
 local function claim(player: Player, want: any): (number?, string?)
 	local have = slotOf(player)
 	if have then
-		-- (Claimed, but a step below failed before the town was marked ready: finish it rather
-		-- than leave them on the loading screen for good.)
-		if player:GetAttribute("TownReady") ~= true and views[player] then
-			pcall(push, player, true)
+		if player:GetAttribute("TownReady") == true then
+			return have, nil
+		end
+		if views[player] then
+			-- Claimed, but a step below failed before the town was marked ready: finish it rather
+			-- than leave them on the loading screen for good. (A push that fails again is an error:
+			-- never "ready" on an empty town.)
+			push(player, true)
 			player:SetAttribute("NeedsPlot", nil)
 			player:SetAttribute("TownReady", true)
+			return have, nil
 		end
-		return have, nil
+		-- The plot was taken but its town never made: let it go and claim again below.
+		slots[have] = nil
+		have = nil
 	end
 	-- In a server that has only just started, its 3D shapes may still be coming in: the town is
 	-- drawn once they're in, so it has no stand-in boxes (the Claim banner shows how far along).
