@@ -44,10 +44,12 @@ MeadowLand.REACH = (RINGS + 0.5) * PITCH - RoadClear.ROAD_W / 2 - RoadClear.KERB
 
 -- Surface heights over MEADOW_TOP.
 local SNOW = 1.1 -- the snow's own depth on open ground (winter)
-local GRASS = 0.45 -- frosted grass where the snow has gone (winter), or the ground (other seasons)
-local EARTH = 0.35 -- bare earth
+-- (The other seasons' ground, as deep as the snow: at 0.45 the flat parts under it came through
+-- in big flat pools of another green, Studio 2026-12-26.)
+local GRASS = 1.1
+local EARTH = 0.7 -- bare earth
 local ICE = 0.3 -- a frozen puddle, a little under the snow round it
-local PATH = { winter = 0.4, other = 0.2 } -- the trodden path, below the snow beside it
+local PATH = { winter = 0.4, other = 0.4 } -- the trodden path, below the snow beside it
 MeadowLand.SINK = -1.6 -- at the meadow's edges the ground runs down under the flat parts
 MeadowLand.PATH_HALF = 4.5 -- half a path's width
 
@@ -587,9 +589,9 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	end
 	top, mat = shapeSpots(x, z, winter, top, mat)
 	-- Down under the flat parts at the meadow's edge.
-	-- (In winter right at the edge: over 14 studs, a flat greyer strip of the parts under it showed
+	-- (Right at the edge: over 14 studs, a flat strip of the parts under it showed in another shade
 	-- all along every fence, Studio 2026-12-26.)
-	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 4, edge) else smooth(2, 14, edge))
+	top = MeadowLand.SINK + (top - MeadowLand.SINK) * smooth(0, 4, edge)
 	return top, mat
 end
 

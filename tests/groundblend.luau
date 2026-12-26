@@ -149,10 +149,27 @@ return function(test)
 		for x = 5400, 5600, 3 do
 			for z = 1700, 1900, 3 do
 				local s = Landscape.sample(x, z)
-				if s.road > Landscape.ROAD_HALF and s.road < Landscape.SHOULDER + Landscape.WORN and not (s.yard and s.yard < 12) then
+				if s.road > Landscape.PAVED and s.road < Landscape.SHOULDER + Landscape.WORN and not (s.yard and s.yard < 12) then
 					seen += 1
 					local m = Landscape.material(x, z, s, 0, "winter")
 					assert(m == "Snow", `{m} beside the road at {x}, {z}`)
+				end
+			end
+		end
+		assert(seen > 100, `only {seen} samples`)
+	end)
+
+	test("groundblend: the asphalt runs on past the painted edge lines, all year", function()
+		local seen = 0
+		for x = 5400, 5600, 3 do
+			for z = 1700, 1900, 3 do
+				local s = Landscape.sample(x, z)
+				if s.road < Landscape.PAVED then
+					seen += 1
+					for _, season in { "winter", "summer" } do
+						local m = Landscape.material(x, z, s, 0, season)
+						assert(m == "Asphalt", `{m} on the road at {x}, {z}`)
+					end
 				end
 			end
 		end

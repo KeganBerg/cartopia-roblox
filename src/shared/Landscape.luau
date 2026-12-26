@@ -48,6 +48,10 @@ local FARM_W = Landscape.FARMLAND
 Landscape.WATER = -2 -- the lake's surface
 Landscape.ROAD_HALF = 14 -- the loop is 28 studs across (asphalt)
 Landscape.SHOULDER = 17.5 -- with a pale verge to here
+-- Out in the country the asphalt itself is laid to here: Terrain's 4-stud voxels end it in a ragged
+-- edge that bites a few studs in, which left the white edge lines (12.6 out) lying on the snow in
+-- places (Studio, 2026-12-26). Past ROAD_HALF it's only a strip outside the lines.
+Landscape.PAVED = 17
 local BED = 20 -- land this close to a road lies at the road's level
 local ROAD0 = -0.6 -- the roads' top where they leave the ring road (its top is -0.5)
 local GROUND0 = -1.2 -- the land beside the ring road, just under its kerb (top -0.8)
@@ -2119,6 +2123,9 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 	if s.road < Landscape.ROAD_HALF and not Landscape.underBridge(x, z) then
 		return "Asphalt"
 	end
+	if s.road < Landscape.PAVED and Landscape.cityDistance(x, z) > 20 and not Landscape.underBridge(x, z) then
+		return "Asphalt"
+	end
 	if s.road < Landscape.SHOULDER and not Landscape.underBridge(x, z) then
 		-- (The Sundown Gap's verge is the desert's pale gravel, shared/Desert.material.)
 		local _, _, kind = Landscape.road(x, z)
@@ -2129,7 +2136,10 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		-- winter it lies right up to every country road's asphalt: Pavement draws as paving brick,
 		-- which showed in broken bits through the snow all along it, Studio 2026-12-26.)
 		local snowed = kind == Landscape.WHITEPINE or (season == "winter" and Landscape.cityDistance(x, z) > 20)
-		return if snowed then "Snow" else "Pavement"
+		if snowed then
+			return "Snow"
+		end
+		return if Landscape.cityDistance(x, z) > 20 then "Ground" else "Pavement"
 	end
 	if s.yard and s.yard < 3 then
 		return "Ground"
@@ -2226,12 +2236,9 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		return if season == "winter" and slope < 1.5 then "Snow" else "Slate"
 	end
 	if season == "winter" then
-		-- Snow lies over the countryside, as on its trees and the farmland's fields: the frosted
-		-- grass shows through only in patches on the steeper banks, where the wind has blown it off.
-		if slope < 0.4 or fbm(x / 45, z / 45, 412, 2) < 0.6 then
-			return "Snow"
-		end
-		return "Grass"
+		-- Snow lies over the countryside, as on its trees and the farmland's fields, on the steeper
+		-- banks too (frosted grass showing through there drew as lone olive blots, Studio 2026-12-26).
+		return "Snow"
 	end
 	local _, _, south = sides(x, z)
 	if south > 0.45 and fbm(x / 300, z / 300, 60, 3) > 0.48 then

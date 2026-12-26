@@ -94,12 +94,17 @@ end
 -- show from afar and must read as the same snow; the rest of the year grass, as the Terrain's.
 -- (Its own picture hidden: beside the Terrain it drew as pale sheets with hard edges, 2026-12-26.)
 local MEADOW_SNOW = Color3.fromHex("#eef2f6")
+-- Terrain's Grass draws the same colour yellower and brighter than a part's Grass does (measured
+-- side by side in Studio, 2026-12-26), so the parts are tinted by the difference.
+local GRASS_AS_TERRAIN = Vector3.new(1.64, 1.26, 1.03)
 local function snowMeadow(p: BasePart, on: boolean)
 	if on then
 		p.Material = Enum.Material.Snow
 		p.Color = MEADOW_SNOW
 	else
 		p.Material = Enum.Material.Grass
+		local c, k = p.Color, GRASS_AS_TERRAIN
+		p.Color = Color3.new(math.min(1, c.R * k.X), math.min(1, c.G * k.Y), math.min(1, c.B * k.Z))
 	end
 	for _, t in p:GetChildren() do
 		if t:IsA("Texture") and t.Name == "Ground" then

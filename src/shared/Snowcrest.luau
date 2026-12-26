@@ -366,7 +366,7 @@ end
 -- What the ground's top at (x, z) is made of (s from Snowcrest.sample, slope rise over run): the
 -- roads' asphalt and their ploughed verges, the lake's ice, snow everywhere else, whatever the season.
 function Snow.material(x: number, z: number, s: { h: number, road: number }, slope: number, _season: string?): string
-	if s.road < Landscape.ROAD_HALF then
+	if s.road < Landscape.PAVED then
 		return "Asphalt"
 	end
 	-- (Its verges are ploughed snow, not the farm roads' pale paving: Studio 2026-12-26.)
