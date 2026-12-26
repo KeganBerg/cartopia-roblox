@@ -25,6 +25,20 @@ export const FRONTS = {
   quad: { quad: true, grille: 'none' },
   hidden: { lamps: 'hidden' },
 }
+// The HOOD step: the body's own hood, or one of these.
+export const HOODS = {
+  flat: { bonnet: 'flat' },
+  scoop: { bonnet: 'scoop' },
+  vents: { bonnet: 'vents' },
+  engine: { bonnet: 'engine' },
+}
+// The second colour's step: what of the car it's painted on.
+export const TONES = {
+  roof: { tone: 'roof' },
+  stripes: { tone: 'stripes' },
+  split: { tone: 'split' },
+  hood: { tone: 'hood' },
+}
 // The BACK step.
 export const BACKS = {
   clean: {},
@@ -62,6 +76,15 @@ export const BODIES = [
   { key: 'super', body: 'super', fronts: ['round', 'quad', 'hidden'],
     own: { len: 1.48, wid: 0.84, wheel: 0.142, lift: 0.05, body: 0.235, hood: 0.02, drop: 0, cabinLen: 0.74, cabinZ: 0.02, cabinH: 0.16, taper: 0.36, fastback: 0.52 },
     roofs: { n: {}, f: { cabinLen: 0.92, cabinZ: -0.07, taper: 0.34, fastback: 0.66 }, l: { cabinH: 0.13 } } },
+  { key: 'van', body: 'van', fronts: ['slim', 'quad', 'hidden'],
+    own: { len: 1.52, wid: 0.8, wheel: 0.148, lift: 0.1, body: 0.3, hood: 0, drop: 0.02, cabinLen: 1.2, cabinZ: -0.135, cabinH: 0.27, taper: 0.82, fastback: 0.12, vee: false },
+    roofs: { n: {}, f: { cabinH: 0.36, hightop: true }, l: { cabinH: 0.2 } } },
+  { key: 'offroad', body: 'suv', fronts: ['slim', 'quad', 'hidden'],
+    own: { len: 1.36, wid: 0.78, wheel: 0.195, lift: 0.2, body: 0.27, hood: 0, drop: 0.01, cabinLen: 0.8, cabinZ: -0.255, cabinH: 0.25, taper: 0.86, fastback: 0.14, spare: false },
+    roofs: { n: {}, f: { rack: true }, l: { open: true, rollbar: true, cabinH: 0.2 } } },
+  { key: 'hotrod', body: 'highboy', fronts: ['slim', 'quad', 'hidden'],
+    own: { len: 1.4, wid: 0.8, wheel: 0.155, lift: 0.11, body: 0.24, hood: 0, drop: 0, cabinLen: 0.5, cabinZ: -0.16, cabinH: 0.2, taper: 0.8, fastback: 0.5, open: false },
+    roofs: { n: {}, f: { open: true, cabinH: 0.17 }, l: { cabinH: 0.145 } } },
 ]
 
 // The base cars: "cw_<body>_<roof>".

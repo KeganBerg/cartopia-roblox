@@ -8,7 +8,8 @@
 // Safe to run twice. It changes:
 //   src/scene/carLooks.ts     each base car's MODEL_SHAPE (its roof, a clean back)
 //   src/scene/workshopKit.ts  (new) the fronts and backs, for tools/models/export.test.tsx
-//   src/scene/workshopGeo.ts  (new) the lofted bodies (geo/workshop.ts), and CarModel.tsx draws
+//   src/scene/workshopGeo.ts  (new) the lofted bodies (geo/workshop.ts, with workshopParts.ts and
+//                             workshopHotrod.ts beside it), and CarModel.tsx draws
 //                             each base car with its own (by model) instead of the box body
 // (after tools/rollcars/apply.mjs: the bodies use its drawing helpers, src/scene/rollCars/kit.ts)
 
@@ -30,6 +31,9 @@ const COLORS = {
   rally: ['#1565c0', '#fdd835', '#fafafa'],
   wedge: ['#ffd600', '#d50000', '#212121'],
   super: ['#fafafa', '#00e5ff', '#ffd600'],
+  van: ['#00b8a9', '#ff8f00', '#fafafa'],
+  offroad: ['#c0a050', '#2e7d32', '#e53935'],
+  hotrod: ['#d50000', '#ff6d00', '#212121'],
 }
 
 const lit = (o) => JSON.stringify(o).replace(/"(\w+)":/g, '$1: ').replaceAll('"', "'")
@@ -48,7 +52,7 @@ export function apply(web) {
     write('scene/carLooks.ts', looks)
   }
 
-  copyFileSync(join(HERE, 'geo', 'workshop.ts'), join(src, 'scene/workshopGeo.ts'))
+  for (const [from, to] of [['workshop', 'workshopGeo'], ['workshopParts', 'workshopParts'], ['workshopHotrod', 'workshopHotrod']]) copyFileSync(join(HERE, 'geo', `${from}.ts`), join(src, `scene/${to}.ts`))
   let model = read('scene/CarModel.tsx')
   if (!model.includes(MARK)) {
     const find = 'const exotic = EXOTIC[body] ?? ODDBALL[body] ?? RESTO[body] ?? PACK_CARS[body]'
