@@ -495,7 +495,7 @@ function LoadingScreen._content(self: LoadingScreen, id: number): string
 		local content, sure = self.opts.content(id)
 		if sure then
 			self.sure[content] = true
-		elseif not (Images.raw and Images.raw[id]) then
+		elseif Images.raw and not Images.raw[id] then
 			self.sure[content] = true -- (the build baked the image's own id in)
 		end
 		return content
