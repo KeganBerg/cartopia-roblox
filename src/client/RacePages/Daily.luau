@@ -133,7 +133,7 @@ local function venueScene(look: any, dressed: boolean): Model?
 		whole = lib ~= nil and lib:FindFirstChild("Buildings") ~= nil
 		DragStrip.mainStreet(m, if Detail.phone() or Detail.low() then -125 else -90, Vector3.zero)
 	end
-	VenueDress.build(m, CFrame.new(), id, STRIP_LEN, far)
+	VenueDress.picture(m, CFrame.new(), id, STRIP_LEN, far)
 	hazed(m, look)
 	if whole then
 		sceneCache[key] = m
