@@ -416,7 +416,7 @@ local function fetch(name: string, root: Instance?)
 		return
 	end
 	fetchTotal += n
-	local log = fetchLog[name] or { n = 0, last = 0 }
+	local log: { n: number, last: number } = fetchLog[name] or { n = 0, last = 0 }
 	fetchLog[name] = log
 	log.n += n
 	for b = 1, math.min(BATCHES, #list) do
