@@ -1148,7 +1148,21 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 				for _, sx in { -1, 1 } do
 					thing("Sofa", Vector3.new(3, 1.5, 8), cx + sx * 14, y + 0.8, z0 + 9, hexc("#c23b36"), M.Fabric)
 					thing("SofaBack", Vector3.new(1, 3.2, 8), cx + sx * 15.4, y + 1.6, z0 + 9, hexc("#c23b36"), M.Fabric)
-					thing("SofaTable", Vector3.new(2.4, 1.2, 4), cx + sx * 10.4, y + 0.6, z0 + 9, hexc("#8a5a35"), M.Wood)
+					for _, az in { -1, 1 } do
+						thing("SofaArm", Vector3.new(3.2, 2.3, 0.9), cx + sx * 14, y + 1.2, z0 + 9 + az * 4.3, hexc("#a8322e"), M.Fabric)
+						thing("SofaCushion", Vector3.new(2.4, 0.5, 3.7), cx + sx * 13.6, y + 1.75, z0 + 9 + az * 1.9, hexc("#d2524c"), M.Fabric)
+					end
+					-- The low table: a top on four legs, a shelf under it, magazines on it.
+					local tx, tz = cx + sx * 10.4, z0 + 9
+					thing("SofaTable", Vector3.new(2.4, 0.22, 4), tx, y + 1.3, tz, hexc("#8a5a35"), M.Wood)
+					thing("SofaTableShelf", Vector3.new(2, 0.14, 3.6), tx, y + 0.5, tz, hexc("#6e4628"), M.Wood)
+					for _, lx in { -1, 1 } do
+						for _, lz in { -1, 1 } do
+							thing("SofaTableLeg", Vector3.new(0.22, 1.12, 0.22), tx + lx * 1, y + 0.63, tz + lz * 1.8, hexc("#6e4628"), M.Wood)
+						end
+					end
+					thing("Magazine", Vector3.new(0.9, 0.08, 1.2), tx - 0.3, y + 1.45, tz - 0.8, WHITE)
+					thing("Magazine", Vector3.new(0.9, 0.08, 1.2), tx + 0.3, y + 1.45, tz + 0.9, NAVY)
 				end
 			else
 				-- A long desk facing the track, its screens and chairs.
@@ -1162,6 +1176,8 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 						thing("MicStalk", Vector3.new(0.18, 1.5, 0.18), x, y + 3.8, z0 + 4.2, STEEL_DARK, M.Metal)
 						part(rooms, "Mic", Vector3.new(0.7, 0.7, 0.7), CFrame.new(x, y + 4.8, z0 + 4.2), hexc("#d8382f"), { Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false })
 					else
+						thing("MonitorStand", Vector3.new(0.4, 0.6, 0.2), x, y + 3.3, z0 + 3.6, STEEL_DARK, M.Metal)
+						thing("MonitorFoot", Vector3.new(1.4, 0.1, 0.9), x, y + 3.12, z0 + 3.7, STEEL_DARK, M.Metal)
 						thing("Monitor", Vector3.new(3.6, 2.1, 0.3), x, y + 4.4, z0 + 3.6, STEEL_DARK)
 						thing("MonitorPicture", Vector3.new(3.3, 1.8, 0.1), x, y + 4.4, z0 + 3.8, if (k + f) % 2 == 0 then hexc("#4f8fc0") else hexc("#4fa07a"))
 					end
@@ -1174,7 +1190,11 @@ function HubCircuit.build(parent: Instance, season: string?): Model
 					if f == 3 then
 						thing("CupShelf", Vector3.new(4.6, 0.3, 1.2), cx + sx * 9.6, y + 4.4, zb - 0.6, hexc("#8a5a35"), M.Wood)
 						for q = -1, 1 do
-							thing("Cup", Vector3.new(0.7, 1.3, 0.7), cx + sx * 9.6 + q * 1.4, y + 5.2, zb - 0.6, GOLD, M.Metal)
+							local qx = cx + sx * 9.6 + q * 1.4
+							thing("CupPlinth", Vector3.new(0.6, 0.3, 0.6), qx, y + 4.7, zb - 0.6, STEEL_DARK)
+							thing("CupStem", Vector3.new(0.18, 0.5, 0.18), qx, y + 5.1, zb - 0.6, GOLD, M.Metal)
+							part(rooms, "CupBowl", Vector3.new(0.7, 0.75, 0.75), CFrame.new(qx, y + 5.65, zb - 0.6) * CFrame.Angles(0, 0, math.pi / 2), GOLD, { Shape = Enum.PartType.Cylinder, CanCollide = false, CanQuery = false, Material = M.Metal })
+							thing("CupHandles", Vector3.new(1.1, 0.4, 0.12), qx, y + 5.7, zb - 0.6, GOLD, M.Metal)
 						end
 					else
 						thing("WallScreen", Vector3.new(5, 3.4, 0.25), cx + sx * 9.6, y + 5.6, zb - 0.12, STEEL_DARK)
