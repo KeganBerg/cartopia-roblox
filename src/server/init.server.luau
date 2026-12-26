@@ -1287,11 +1287,15 @@ local function nameOfPlayer(userId: number): string
 end
 -- New jobs, races and race wins a player made, credited to their crew's weekly goal and war.
 -- Yields (DataStores): never call it inside a town turn.
-local function crewCredit(userId: number, jobs: number, races: number, wins: number)
-	local id = crews:mineId(userId)
-	local c = id and crews:crew(id)
+-- False when the store didn't answer, so the caller can count them again later.
+local function crewCredit(userId: number, jobs: number, races: number, wins: number): boolean?
+	local id, okId = crews:mineId(userId)
+	if not id then
+		return okId
+	end
+	local c, okCrew = crews:crew(id)
 	if not c then
-		return
+		return okCrew
 	end
 	local members = 0
 	for _ in c.members do
@@ -1306,7 +1310,7 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 	end
 	local _, reached = crewGoals:add(userId, c.id, members, math.max(0, jobs), math.max(0, races))
 	if not reached then
-		return
+		return true
 	end
 	pcall(crewNews.add, crewNews, c.id, userId, nameOfPlayer(userId), "🧰", "filled the crew goal")
 	-- Everyone in the crew who's in this server hears it.
@@ -1319,6 +1323,7 @@ local function crewCredit(userId: number, jobs: number, races: number, wins: num
 			push(other)
 		end
 	end
+	return true
 end
 -- The newer activities (time trials, stunt runs, Car Soccer, side quests, the Grand Prix) count for
 -- the player's crew as a race does (server/QuestHooks.crewAct), and big moments go in its news.
@@ -1343,7 +1348,15 @@ local function crewPoints(userId: number, now: boolean?)
 		return
 	end
 	local function count()
-		crewCredit(userId, jobs - seen.jobs, races - seen.races, wins - seen.wins)
+		if crewCredit(userId, jobs - seen.jobs, races - seen.races, wins - seen.wins) == false then
+			-- The store didn't answer: these points are counted with the next save instead of lost.
+			local at = crewSeen[userId]
+			if at then
+				at.jobs -= jobs - seen.jobs
+				at.races -= races - seen.races
+				at.wins -= wins - seen.wins
+			end
+		end
 	end
 	if now then
 		pcall(count)
@@ -1386,9 +1399,13 @@ pcall(function()
 end)
 -- Puts a player in their crew's channel, or out of it (crews change on other servers too).
 local function syncCrewChat(player: Player)
-	local id = crews:mineId(player.UserId)
-	local c = id and crews:crew(id)
-	if player.Parent then
+	local id, okId = crews:mineId(player.UserId)
+	local c, okCrew = nil, true
+	if id then
+		c, okCrew = crews:crew(id)
+	end
+	-- (The store didn't answer: they stay in the channel they're in.)
+	if player.Parent and okId and okCrew then
 		crewChat:set(player.UserId, if c then c.id else nil, if c then c.tag else nil)
 	end
 end
@@ -6600,7 +6617,10 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			return { sent = true }, nil
 		elseif op == "crew" then
 			-- The Crew tab: the player's crew (and its requests, for officers), or the browser.
-			local mine = crews:mine(player.UserId)
+			local mine, noCrew = crews:mine(player.UserId)
+			if noCrew then
+				return nil, noCrew
+			end
 			local house = Purchases.hasCrewHouse(towns:save(player.UserId))
 			-- Points made since the last save count straight away.
 			pcall(crewPoints, player.UserId, true)
@@ -6631,7 +6651,7 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 				return mine, nil
 			end
 			local okB, b = pcall(crewBattles.battle, crewBattles, player.UserId, nil, crewOpened(player.UserId))
-			return { house = house, browse = crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), asked = crews:asked(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
+			return { house = house, browse = Crews.forPlayer(crews:browse(if type(arg) == "string" then arg:sub(1, 24) else nil), towns:save(player.UserId).level or 1, os.time()), asked = crews:asked(player.UserId), level = towns:save(player.UserId).level or 1, goal = crewGoals:goal(player.UserId, nil, 0), battle = if okB then b else nil }, nil
 		elseif op == "crewLadder" then
 			-- The crew ladder (web CrewLadder): every crewmate's ghost, fastest real run first,
 			-- then pars, then no car yet. Racing one is a ghost race (Modes/Ghost).
@@ -6684,12 +6704,30 @@ socialRemote.OnServerInvoke = function(player: Player, op: any, arg: any)
 			if not id then
 				return nil, "no crew"
 			end
-			local r = crewParts:give(player.UserId, id, arg)
+			-- The part is taken before it's given (and handed back if it can't be), so tapping fast
+			-- can't give away one part twice.
+			local took = false
+			towns:_with(player.UserId, function(st: any)
+				if (st.parts or 0) >= 1 then
+					took = true
+					;(require(Game.store) :: any).useGame.setState({ parts = st.parts - 1 })
+				end
+			end)
+			if not took then
+				return nil, "no parts"
+			end
+			local okGive, given = pcall(crewParts.give, crewParts, player.UserId, id, arg)
+			local r = if okGive then given else "no"
 			if r ~= "given" then
+				if towns:isOpen(player.UserId) then
+					towns:_with(player.UserId, function(st: any)
+						(require(Game.store) :: any).useGame.setState({ parts = (st.parts or 0) + 1 })
+					end)
+					push(player)
+				end
 				return nil, if r == "full" then "part full" elseif r == "limit" then "part limit" else "try again"
 			end
 			towns:_with(player.UserId, function(st: any)
-				(require(Game.store) :: any).useGame.setState({ parts = math.max(0, (st.parts or 0) - 1) })
 				st.toast("⚙ Part given. Thanks for helping!")
 			end)
 			push(player)
