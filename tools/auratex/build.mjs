@@ -635,8 +635,9 @@ const TEXTURES = [
   { key: 'stormglow', make: stormGlow },
   { key: 'stormpuff', make: stormPuff },
   { key: 'carshade', make: carShade },
-  { key: 'gridslot', make: gridSlot(1) },
-  { key: 'gridslotr', make: gridSlot(-1) },
+  // (Shown twice as wide as it's tall: half the height is all it needs.)
+  { key: 'gridslot', make: async () => sharp(await gridSlot(1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
+  { key: 'gridslotr', make: async () => sharp(await gridSlot(-1)()).resize(1024, 512, { fit: 'fill' }).png({ compressionLevel: 9 }).toBuffer() },
   // The race places, photographed by places.mjs (client/RaceMenu's cards).
   ...readdirSync(join(HERE, 'art')).filter((f) => /^place_\w+\.webp$/.test(f)).sort()
     .map((f) => ({ key: f.slice(0, -5), make: () => sharp(join(HERE, 'art', f)).png({ compressionLevel: 9 }).toBuffer() })),

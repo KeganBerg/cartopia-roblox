@@ -19,7 +19,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
 const B = join(ROOT, 'build')
 const sharp = createRequire(join(ROOT, 'tools/models/package.json'))('sharp')
-const W = 1024, H = 640
+// (The biggest card is about 300 wide on a laptop, 600 on a big sharp screen; four to eight show at once,
+// so each is kept to 1 MB of a phone's memory.)
+const W = 640, H = 400
 
 // scene: the dump in build/; cam: its camera file; move: studs to walk forward from there; reach:
 // how far (studs) to draw.

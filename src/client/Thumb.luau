@@ -176,6 +176,10 @@ function Thumb.new(kind: "Cars" | "Buildings", id: string, size: UDim2, paint: C
 	vp.Ambient = Color3.fromRGB(170, 175, 185)
 	vp.LightColor = Color3.new(1, 1, 1)
 	vp.LightDirection = Vector3.new(-1, -2, -1.2)
+	-- (Nothing added to the library's model, so it's the same shape in every picture: CarStand.)
+	if kind == "Cars" and not ready then
+		vp:SetAttribute("Plain", id)
+	end
 	local src = ModelShelf.find(kind, id)
 	if not src then
 		fillLater(vp, kind, id, paint, theme, ready)
