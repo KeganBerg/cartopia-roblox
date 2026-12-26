@@ -77,9 +77,11 @@ type Plume = { part: Part, src: BasePart?, phase: number, amount: number }
 local plumes: { Plume } = {}
 local lastFires = -math.huge
 -- Short-lived shimmers other modules hand in: a firework mortar's puff, a fly-over's engine trail.
-type Burst = { at: Vector3, w: number, born: number, life: number, trail: boolean }
+-- Each keeps the same sheet all its life (slot), so sheets never swap between them mid-shimmer.
+type Burst = { at: Vector3, w: number, born: number, life: number, trail: boolean, slot: number?, start: number }
 local bursts: { [string]: Burst } = {}
 local burstSheets: { Part } = {}
+local slotTaken: { [number]: boolean } = {}
 local burstN = 0
 local MAX_BURSTS = 4
 local bonnet: Part? = nil
@@ -271,7 +273,8 @@ end
 -- mortar just fired). Anywhere, any weather; nothing on phones or low graphics.
 function HeatHaze.burst(at: Vector3, width: number, seconds: number)
 	burstN += 1
-	bursts[`b{burstN}`] = { at = at, w = width, born = os.clock(), life = seconds, trail = false }
+	local now = os.clock()
+	bursts[`b{burstN}`] = { at = at, w = width, born = now, life = seconds, trail = false, start = now }
 end
 
 -- A moving engine's shimmer, centred on `at` this frame, `width` wide: call it every frame while it
@@ -286,18 +289,36 @@ function HeatHaze.trail(key: string, at: Vector3?, width: number)
 	if b then
 		b.at, b.w, b.born = at, width, os.clock()
 	else
-		bursts[key] = { at = at, w = width, born = os.clock(), life = 0.3, trail = true }
+		local now = os.clock()
+		bursts[key] = { at = at, w = width, born = now, life = 0.3, trail = true, start = now }
 	end
 end
 
+local function freeSlot(): number?
+	for i = 1, MAX_BURSTS do
+		if not slotTaken[i] then
+			slotTaken[i] = true
+			return i
+		end
+	end
+	return nil
+end
+
 local function stepBursts(camPos: Vector3, t: number, off: boolean)
-	local i = 0
+	local drawn: { [number]: boolean } = {}
 	for key, b in bursts do
 		local age = t - b.born
 		if age > b.life then
 			bursts[key] = nil
-		elseif not off and i < MAX_BURSTS then
-			i += 1
+		elseif not off then
+			if not b.slot then
+				-- (A fifth at once just goes without: never steals a sheet from one already showing.)
+				b.slot = freeSlot()
+			end
+		end
+		local i = b.slot
+		if i and bursts[key] and not off then
+			drawn[i] = true
 			local p = burstSheets[i]
 			local w = b.w
 			local h = if b.trail then w * 0.6 else w * 1.6
@@ -321,13 +342,22 @@ local function stepBursts(camPos: Vector3, t: number, off: boolean)
 			p.CFrame = CFrame.lookAt(at, face)
 				* CFrame.new(math.sin(t * 6.1 + ph) * 0.05 * w, math.sin(t * 3.7 + ph) * 0.06 * h, 0)
 				* CFrame.Angles(0, 0, math.sin(t * 4.3 + ph) * 0.05)
-			-- A puff swells in fast and melts away; a trail just holds.
-			local k = if b.trail then 1 else math.min(1, age / 0.15) * (1 - age / b.life)
+			-- A puff swells in fast and melts away; a trail eases in, then holds.
+			local k = if b.trail then math.min(1, (t - b.start) / FADE) else math.min(1, age / 0.15) * (1 - age / b.life)
 			glassAt(p, k)
 		end
 	end
-	for j = i + 1, MAX_BURSTS do
-		glassAt(burstSheets[j], 0)
+	-- Sheets no burst drew this frame go clear and free again.
+	for j = 1, MAX_BURSTS do
+		if not drawn[j] then
+			glassAt(burstSheets[j], 0)
+			slotTaken[j] = nil
+		end
+	end
+	for _, b in bursts do
+		if b.slot and not drawn[b.slot] then
+			b.slot = nil
+		end
 	end
 end
 
@@ -374,7 +404,7 @@ local function step(dt: number)
 	local t = now
 	for _, s in sheets do
 		local p = s.part
-		if heat > 0 and s.ground and s.open then
+		if heat > 0 and s.ground and s.open and flat.Magnitude > 0 then
 			local at = camPos + flat * s.dist
 			local h = p.Size.Y
 			-- A slow sway sideways and a quicker ripple up and down, each sheet out of step.

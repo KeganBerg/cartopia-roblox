@@ -571,8 +571,13 @@ local function flyOvers(t: number, n: number, w: any, walking: boolean)
 	s.model:PivotTo(pivot)
 	-- Hot engine wash shimmering just behind it (client/HeatHaze); not the balloon or the blimp.
 	if s.kind ~= "balloon" and s.kind ~= "blimp" then
-		local size = s.model:GetExtentsSize()
-		local long = math.max(size.X, size.Z)
+		local fs = s :: any
+		if not fs.heatLong then
+			-- (Measured once a flight: the model's size doesn't change on the way.)
+			local size = s.model:GetExtentsSize()
+			fs.heatLong = math.max(size.X, size.Z)
+		end
+		local long = fs.heatLong :: number
 		local back = if s.kind == "rocket" then -(pivot.UpVector) else -vel
 		heatTrail(pivot.Position, back * (long * 0.5 + long * 0.2), long * 0.4)
 	end
