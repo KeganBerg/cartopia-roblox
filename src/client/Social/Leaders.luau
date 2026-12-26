@@ -46,7 +46,7 @@ local function n(v: number): string
 	return (out:gsub("^,", ""))
 end
 
--- The Crews board's rows: crest, name, [TAG] · members, and the crews' numbers added up.
+-- The Crews board's rows: crest, name, [TAG], members, and the crews' numbers added up.
 function Leaders._crews(list: Instance, kit: any, board: any, icon: string, plus: string)
 	local rows = board.crews or {}
 	if #rows == 0 then
@@ -65,7 +65,7 @@ function Leaders._crews(list: Instance, kit: any, board: any, icon: string, plus
 		local r = kit.row(list, 4 + i, {
 			name = name,
 			on = mine,
-			line = `{place} · {icon} {plus}{n(c.value)} · [{c.tag}] · {c.members}/{c.cap or 20} members`,
+			line = `{place}   {icon} {plus}{n(c.value)}   [{c.tag}]   👥 {c.members}/{c.cap or 20}`,
 			buttons = {},
 		})
 		if r then
@@ -211,7 +211,7 @@ function Leaders.draw(list: Instance, kit: any, state: any)
 				name = name,
 				userId = r.id,
 				on = r.here == true or mine,
-				line = if solo and r.value < 1 then `{icon} No floor cleared yet` else `{place} · {icon} {plus}{n(r.value)} · {r.town} · Lvl {r.level}`,
+				line = if solo and r.value < 1 then `{icon} No floor cleared yet` else `{place}   {icon} {plus}{n(r.value)}   🏘️ {r.town}`,
 				buttons = buttons,
 				onTap = function()
 					kit.card(r.id, r.name, r.town)
