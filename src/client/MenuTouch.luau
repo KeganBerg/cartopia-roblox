@@ -203,8 +203,25 @@ function MenuTouch.watch(root: Instance)
 	end
 end
 
+local waiting = false
 function MenuTouch.start()
+	-- (Touch can turn on after the game has loaded: a laptop's touch screen, Studio's phone view.
+	-- Giving up here left bright strips beside every menu: 2026-12-26.)
 	if not UserInputService.TouchEnabled then
+		if not waiting then
+			waiting = true
+			local conns: { RBXScriptConnection } = {}
+			local function look()
+				if UserInputService.TouchEnabled then
+					for _, c in conns do
+						c:Disconnect()
+					end
+					MenuTouch.start()
+				end
+			end
+			table.insert(conns, UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(look))
+			table.insert(conns, UserInputService.LastInputTypeChanged:Connect(look))
+		end
 		return
 	end
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")

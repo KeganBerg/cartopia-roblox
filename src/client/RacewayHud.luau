@@ -111,12 +111,18 @@ local function centreBottom(r: Instance): number
 			watch(k)
 		end
 		c.ChildAdded:Connect(watch)
+		-- (The whole column put away or back: a card laid out without it stayed up on its spot when
+		-- it came back, over the goal and its NEXT GOAL tag: 2026-12-26.)
+		c:GetPropertyChangedSignal("Visible"):Connect(function()
+			RacewayHud.layout()
+		end)
 		-- (client/Hud moves the column to keep its first block on the top line.)
 		c:GetPropertyChangedSignal("Position"):Connect(function()
 			RacewayHud.layout()
 		end)
 	end
-	if not c.Visible then
+	-- (One an open menu holds away comes back as it closes: its room is kept.)
+	if not c.Visible and c:GetAttribute("MenuHidden") ~= true then
 		return 0, true
 	end
 	local pad = 0
@@ -311,6 +317,14 @@ function RacewayHud.layout()
 		watchingDrive = r
 		r:GetAttributeChangedSignal("DriveTop"):Connect(RacewayHud.layout)
 		r:GetAttributeChangedSignal("DriveMode"):Connect(RacewayHud.layout)
+		-- (A race's podium up or gone: the lap card below.)
+		local function podium(k: Instance)
+			if k.Name == "PodiumSkip" then
+				task.defer(RacewayHud.layout)
+			end
+		end
+		r.ChildAdded:Connect(podium)
+		r.ChildRemoved:Connect(podium)
 	end
 	-- With nothing in the centre column (a phone's race mode puts it away), the first card snaps
 	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it.
@@ -354,7 +368,12 @@ function RacewayHud.layout()
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
 	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard", "TrackTestCard" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
-		if lap then
+		-- (Off while a race's podium is on screen, client/Podium: the car rolling on over the line
+		-- started a free lap, and its clock covered the stage: 2026-12-26.)
+		if lap and name == "RacewayLap" then
+			lap.Visible = r:FindFirstChild("PodiumSkip") == nil
+		end
+		if lap and lap.Visible then
 			y = put(lap, y)
 		end
 	end
