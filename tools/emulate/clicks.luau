@@ -1715,7 +1715,7 @@ _G.overlapAudit = function(hudArg, playerArg, W, H)
 				local r = Ice.get(id)
 				local marks = {}
 				for _, c in Ice.checkpoints(r) do
-					table.insert(marks, { c[1], c[2], c[3] })
+					table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
 				end
 				local outline = {}
 				for i = 1, #Ice.path(r) // r.laps, 4 do

@@ -499,7 +499,7 @@ local function build(Races: any, cfg: Cfg): any
 			end)
 			local marks = {}
 			for _, c in Races.checkpoints(race) do
-				table.insert(marks, { c[1], c[2], c[3] })
+				table.insert(marks, { c[1], c[2], c[3], c[4], c[5] })
 			end
 			local called = Races.calls ~= nil and (Races.CALLED == nil or Races.CALLED[race.id] == true)
 			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called }

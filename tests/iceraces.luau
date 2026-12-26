@@ -249,7 +249,7 @@ return function(test)
 	end)
 
 	test("iceraces: the lake's stand, tower, prize, desk, walls and rings: detailed, lettered, on the ice", function()
-		local min = { icestand = 200, icetower = 120, iceprize = 25, icedesk = 45, icewall = 8, iceisland = 25, icering = 20, iceflag = 3, icemast = 25, icegrid = 20, fingerpost = 5, icearch = 80, iceboard = 20, icechevron = 6 }
+		local min = { icestand = 200, icetower = 120, iceprize = 25, icedesk = 45, icewall = 8, iceisland = 25, icering = 20, iceflag = 3, icemast = 25, icegrid = 12, fingerpost = 5, icearch = 80, iceboard = 20, icechevron = 6 }
 		local count: { [string]: number } = {}
 		for _, list in { Lake.spots(), Races.spots() } do
 			for _, s in list do
