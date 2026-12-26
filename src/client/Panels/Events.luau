@@ -96,6 +96,9 @@ function Events.prize(m: any, ev: any): { kind: string, icon: string, text: stri
 	return { kind = "", icon = "🎁", text = "" }
 end
 
+-- Where a long one-word title breaks, to be read inside its small tag.
+local BREAKS = { THUNDERSTRUCK = "THUNDER\nSTRUCK" }
+
 -- A prize's picture: RewardPic's exact item, a title's own name tag, or the aura's glow.
 local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDim2, z: number): GuiObject
 	if p.kind == "title" then
@@ -108,11 +111,11 @@ local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDi
 		local words = string.upper(p.icon)
 		local room = size - 12
 		local one = Ui.fitSize(words, math.floor(size * 0.24), room, 8)
-		local twoText = string.gsub(words, " ", "\n", 1)
+		local twoText = BREAKS[words] or string.gsub(words, " ", "\n", 1)
 		local two = if twoText ~= words then Ui.fitSize(twoText, math.floor(size * 0.24), room, 8) else 0
 		if two > one then
 			words, one = twoText, two
-			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.62))
+			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.72))
 		end
 		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), ZIndex = z + 1, Parent = tag })
 		return tag

@@ -88,7 +88,7 @@ local function room(parent: Instance): Frame
 	end
 	Ui.new("Frame", { Position = UDim2.fromOffset(0, 240), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromHex("#2a2f38"), BorderSizePixel = 0, Parent = r })
 	Ui.new("Frame", { Position = UDim2.fromOffset(0, 290), Size = UDim2.new(1, 0, 1, -290), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = r }, { Ui.gradient("#7b8494", "#4b5260") })
-	local sign = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -70, 0, 110), Size = UDim2.fromOffset(336, 86), BackgroundColor3 = Color3.fromHex("#151b2c"), BorderSizePixel = 0, ZIndex = 2, Parent = r }, {
+	local sign = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -46, 0, 110), Size = UDim2.fromOffset(336, 86), BackgroundColor3 = Color3.fromHex("#151b2c"), BorderSizePixel = 0, ZIndex = 2, Parent = r }, {
 		Ui.corner(4),
 		Ui.stroke(4, Color3.fromHex("#e8743b")),
 	})
@@ -104,8 +104,9 @@ local function room(parent: Instance): Frame
 			Ui.new("Frame", { Position = UDim2.new(0, 4 + i * 9, 1, -10), Size = UDim2.fromOffset(9, 6), BackgroundColor3 = Color3.fromHex(if i % 2 == 0 then "#f4f4f4" else "#1b1b1b"), BorderSizePixel = 0, Parent = card })
 		end
 	end
-	number(-276, "7", "#d32f2f", "#ffffff")
-	number(138, "1", "#1e4fbf", "#ffd84a")
+	-- (Between the list and the details, the PI badge beside the list clear of the 7.)
+	number(-252, "7", "#d32f2f", "#ffffff")
+	number(162, "1", "#1e4fbf", "#ffd84a")
 	-- The turntable: a pale disc with a darker rim, seen from above at an angle.
 	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 560), Size = UDim2.fromOffset(980, 340), BackgroundColor3 = Color3.fromHex("#c9d3e0"), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = r }, { Ui.round() })
 	Ui.new("Frame", { Name = "Turntable", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 552), Size = UDim2.fromOffset(820, 280), BackgroundColor3 = Color3.fromHex("#8d97a8"), BorderSizePixel = 0, Parent = r }, { Ui.round(), Ui.stroke(3, Color3.fromHex("#dfe7f1"), 0.3) })
@@ -161,8 +162,11 @@ local function picker(parent: Instance, icon: string, x: number, label: string, 
 		Ui.stroke(1.5, Ui.EDGE),
 	})
 	Icons.draw(icon, b, 14, Ui.BLUE, Ui.WHITE, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5)).ZIndex = 3
-	local t = Ui.text({ Text = label, TextSize = 13, TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -44, 1, 0), ZIndex = 3, Parent = b })
-	Ui.text({ Text = "▾", TextSize = 11, TextColor3 = Color3.fromHex("#607d8b"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.fromOffset(12, 34), ZIndex = 3, Parent = b })
+	local t = Ui.text({ Text = label, TextSize = Ui.fitSize(label, 13, 66, 9), TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -52, 1, 0), ZIndex = 3, Parent = b })
+	-- (Drawn, not "▾": Roblox's font shows that as a dot.)
+	local down = Icons.draw("back", b, 12, Color3.fromHex("#607d8b"), Ui.WHITE, UDim2.new(1, -14, 0.5, 0), Vector2.new(0.5, 0.5))
+	down.Rotation = -90
+	down.ZIndex = 3
 	b.Activated:Connect(onTap)
 	return t
 end
