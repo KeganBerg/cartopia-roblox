@@ -111,9 +111,9 @@ local function lampArt(post: string, tone: string): (Frame) -> ()
 		local mixed = post == "auto"
 		local kinds: { StreetLamps.Kind } = if mixed then LAMP_KINDS else { post :: StreetLamps.Kind }
 		local vp = Ui.new("ViewportFrame", { Name = "Lamps", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromHex("#9aa3bd"), LightColor = Color3.fromHex("#ffffff"), LightDirection = Vector3.new(-1, -0.6, -0.5), ZIndex = 3 }) :: ViewportFrame
-		-- Straight on from the side, 21 studs of height in view (the three together stand further off,
-		-- so the tick in the corner is clear of them), the feet 1.6 up from the bottom.
-		local TALL, UNDER, FOV = if mixed then 25 else 21, 1.6, 12
+		-- Straight on from the side, 21 studs of height in view (the tall arm lamp stands further off, and
+		-- the three together more, so the tick in the corner is clear of them), the feet 1.6 up from the bottom.
+		local TALL, UNDER, FOV = if mixed then 25 elseif post == "cobra" then 23.5 else 21, 1.6, 12
 		local mid = TALL / 2 - UNDER
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = FOV
@@ -253,16 +253,16 @@ local function townTab(ctx: any, list: Instance, s: any): number
 		end
 		saving = false
 	end
-	local saveShadow, saveFace = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.fromOffset(120, 52), Parent = row }, "Save", "green", save, 22)
-	-- Greyed out until the name changes, as the web's disabled Save.
+	-- Grey until the name changes (two buttons in one spot, one shown).
+	local function saveButton(kind: string): Frame
+		return (Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.fromOffset(120, 52), Parent = row }, "Save", kind, save, 22))
+	end
+	local ready, waiting = saveButton("green"), saveButton("grey")
 	local function dim()
 		local name = typed()
 		local same = name == "" or name == store.useGame.getState().townName
-		saveShadow.BackgroundTransparency = if same then 0.9 else 0.8
-		local g = saveFace:FindFirstChildOfClass("UIGradient")
-		if g then
-			g.Color = if same then Ui.seq("#b5e3a0", "#86c98a") else Ui.seq(Ui.COLORS.green[1], Ui.COLORS.green[2])
-		end
+		ready.Visible = not same
+		waiting.Visible = same
 	end
 	box:GetPropertyChangedSignal("Text"):Connect(function()
 		local cut = fitName(box.Text)
