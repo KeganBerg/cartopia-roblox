@@ -69,7 +69,7 @@ Town.PLAZA = { a0 = -105, a1 = 105, b0 = -55, b1 = 55 }
 Town.RINK = { a = -15, b = 0, len = 92, wid = 46 }
 Town.TREE = { a = 72, b = 22 }
 -- The shops: their glass's middle (a, b), which way their inside runs from it (ia, ib), width.
-export type Shop = { key: string, a: number, b: number, ia: number, ib: number, w: number, kind: string, name: string, sub: string, storeys: number, wall: string, timber: string, trim: string, shutter: string, roof: string, sign: string, tc: string }
+export type Shop = { key: string, a: number, b: number, ia: number, ib: number, w: number, kind: string, name: string, sub: string, storeys: number, wall: string, timber: string, trim: string, shutter: string, roof: string, sign: string, tc: string, bare: { [number]: string }? }
 Town.SHOPS = {
 	{ key = "cafe", a = -68, b = 80, ia = 0, ib = 1, w = 50, kind = "fondue", name = "FONDUE & FIRESIDE", sub = "CAFE", storeys = 1, wall = "#efe6d6", timber = "#8a5a36", trim = "#f4ead6", shutter = "#2f6b3a", roof = "#5b4a42", sign = "#3b2a20", tc = "#ffd27a" },
 	{ key = "rentals", a = 0, b = 80, ia = 0, ib = 1, w = 50, kind = "skirent", name = "POWDER HOUND", sub = "SKI AND BOARD RENTALS", storeys = 1, wall = "#e9eef2", timber = "#6f4a30", trim = "#f2f4f6", shutter = "#c0392b", roof = "#4a4f57", sign = "#1f3b5a", tc = "#ffffff" },
@@ -201,17 +201,26 @@ local function signWidth(shop: Shop): number
 	return math.min(shop.w - 6, 6 + #shop.name * 1.45)
 end
 
+-- (A shop's sides may stand against something, shop.bare[-1 / 1]: "all" of a side's trimmings are left
+-- off where another building stands against it, just its "windows" where a chimney does.)
+local function bare(shop: Shop, side: number, what: string): boolean
+	local b = shop.bare and (shop.bare :: any)[side]
+	return b == "all" or b == what
+end
+
 function Town.groundFloor(out: { Piece }, shop: Shop)
 	local W, D = shop.w, DEPTH
 	local wall, timber, trim = shop.wall, shop.timber, shop.trim
 	local function put(n: string, s: string, a: number, y: number, b: number, w: number, h: number, d: number, c: string, m: string?, extra: { [string]: any }?): Piece
 		return box(out, n, s, a, y, b, w, h, d, c, m, extra)
 	end
+	-- (A stone footing down into the snow, so no daylight shows under the walls.)
+	put("Footing", "Block", 0, -0.85, D / 2, W + 2.2, 1.6, D + 1.8, "#7d7f84", "Cobblestone", { lod = "both", solid = true })
 	-- The ground floor: a stone plinth, plastered walls, stone quoins at the corners.
 	for _, sx in { -1, 1 } do
 		put("ShopWall", "Block", sx * (W / 2 + 0.5), H1 / 2, D / 2 + 0.2, 1, H1, D + 1.2, wall, "Plaster", { lod = "both", solid = true })
 		put("Plinth", "Block", sx * (W / 2 + 0.6), 1.4, D / 2 + 0.2, 1.3, 2.8, D + 1.5, "#8d8f94", "Cobblestone", { lod = "near" })
-		for k = 0, 4 do
+		for k = 0, if bare(shop, sx, "quoins") then -1 else 4 do
 			local qy = 4 + k * 2.4
 			local long = k % 2 == 0
 			put("Quoin", "Block", sx * (W / 2 + 1.3), qy, if long then 0.9 else 0.5, 0.5, 2.2, if long then 2.6 else 1.8, "#a7a9ad", "Slate", { lod = "fine" })
@@ -221,7 +230,7 @@ function Town.groundFloor(out: { Piece }, shop: Shop)
 	put("PlinthBack", "Block", 0, 1.4, D + 0.6, W + 2.4, 2.8, 1.3, "#8d8f94", "Cobblestone", { lod = "near" })
 	-- The front: stone piers, a riser under each window, the glass with its glazing bars, the door.
 	for _, sx in { -1, 1 } do
-		put("Pier", "Block", sx * (W / 2 - 0.8), H1 / 2, -0.3, 1.8, H1, 1.2, "#9a9ca1", "Cobblestone", { lod = "both", solid = true })
+		put("Pier", "Block", sx * (W / 2 - 0.8), H1 / 2 - 0.05, -0.3, 1.8, H1 - 0.1, 1.2, "#9a9ca1", "Cobblestone", { lod = "both", solid = true })
 		local g0, g1 = 4, W / 2 - 1.7
 		local gw = g1 - g0
 		local ga = sx * (g0 + g1) / 2
@@ -269,7 +278,7 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 		put("Storey", "Block", 0, y0 + H2 / 2, D / 2 - 0.4, W + 2.6, H2, D + 2.4, timber, "WoodPlanks", { lod = "both", solid = true })
 		-- Dark log ends at the corners.
 		for _, sx in { -1, 1 } do
-			for k = 0, 4 do
+			for k = 0, if bare(shop, sx, "logs") then -1 else 4 do
 				put("LogEnd", "Block", sx * (W / 2 + 1.5), y0 + 1 + k * 2.2, -0.6, 0.7, 1.2, 1.1, "#5a3a22", "Wood", { lod = "fine" })
 			end
 		end
@@ -295,7 +304,7 @@ function Town.upperStoreys(out: { Piece }, shop: Shop)
 			put("BoxBerry", "Ball", wa + 0.9, wy - 2.15, -2.75, 0.35, 0.35, 0.35, "#c62828", "SmoothPlastic", { lod = "fine" })
 		end
 		for _, sx in { -1, 1 } do
-			for k = 0, 1 do
+			for k = 0, if bare(shop, sx, "windows") then -1 else 1 do
 				local wb = D * (0.3 + k * 0.4)
 				put("SideGlass", "Block", sx * (W / 2 + 1.42), y0 + 5.6, wb, 0.2, 4.6, 3.6, "#33505e", "Glass", { lod = "near", t = 0.15, lamp = "#ffcf8a" })
 				put("SideFrame", "Block", sx * (W / 2 + 1.36), y0 + 5.6, wb, 0.12, 5.4, 4.4, trim, "Wood", { lod = "near" })

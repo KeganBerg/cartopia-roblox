@@ -144,6 +144,11 @@ ExplorerBook.PAGES = {
 	place("whitepine", "Whitepine Pass", "🌲", "The cliff road up from the Farm Loop to the snow"),
 	place("alpenglow", "Alpenglow Village", "🏔️", "At the top of Whitepine Pass"),
 	place("glassmere", "Lake Glassmere", "🧊", "Down the lake road from Alpenglow Village"),
+	place("snowcatdepot", "Snowcat Depot", "🚜", "On the lake road, just before the ice"),
+	place("hollowmere", "Hollowmere Lodge", "🏨", "At the end of the Lodge Road, above the village"),
+	place("steamvale", "Steamvale Hot Springs", "♨️", "Off the first hairpin of Whitepine Pass"),
+	place("oldline", "The Old Cable Line", "🚡", "Follow the red flags up from Hollowmere Lodge"),
+	place("rescuehut", "Rescue Hut 7", "🚑", "Follow the orange flags up from Lake Glassmere"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),

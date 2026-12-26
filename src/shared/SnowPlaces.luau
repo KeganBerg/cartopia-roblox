@@ -81,14 +81,14 @@ Places.FRAMES = { lodge = LODGE, steamvale = STEAM, glassmere = WARM, hut = HUT,
 
 -- (As shared/SnowTown's shops: the frame each stands in, then its look.)
 type Building = { at: Frame, seed: number, shop: any }
-local function shop(key: string, w: number, kind: string, name: string, sub: string, storeys: number, look: { string }): any
-	return { key = key, a = 0, b = 0, ia = 0, ib = 1, w = w, kind = kind, name = name, sub = sub, storeys = storeys, wall = look[1], timber = look[2], trim = look[3], shutter = look[4], roof = look[5], sign = look[6], tc = look[7] }
+local function shop(key: string, w: number, kind: string, name: string, sub: string, storeys: number, look: { string }, bare: { [number]: string }?): any
+	return { key = key, a = 0, b = 0, ia = 0, ib = 1, w = w, kind = kind, name = name, sub = sub, storeys = storeys, wall = look[1], timber = look[2], trim = look[3], shutter = look[4], roof = look[5], sign = look[6], tc = look[7], bare = bare }
 end
 local LODGE_LOOK = { "#ece2cf", "#5f3f28", "#f3ead8", "#23402f", "#3f4a45", "#23402f", "#ffe7a6" }
 Places.BUILDINGS = {
-	lobby = { at = LODGE, seed = 2, shop = shop("lobby", 64, "lodgelobby", "HOLLOWMERE LODGE", "EST 1924", 2, LODGE_LOOK) },
-	dining = { at = inside(LODGE, 58, 5, 0), seed = 3, shop = shop("dining", 48, "lodgedine", "THE DINING ROOM", "DINNER AT SEVEN", 1, LODGE_LOOK) },
-	library = { at = inside(LODGE, -58, 5, 0), seed = 4, shop = shop("library", 48, "lodgelibrary", "THE LIBRARY", "PLEASE WHISPER", 1, LODGE_LOOK) },
+	lobby = { at = LODGE, seed = 2, shop = shop("lobby", 64, "lodgelobby", "HOLLOWMERE LODGE", "EST 1924", 2, LODGE_LOOK, { [-1] = "all", [1] = "all" }) },
+	dining = { at = inside(LODGE, 58, 5, 0), seed = 3, shop = shop("dining", 48, "lodgedine", "THE DINING ROOM", "DINNER AT SEVEN", 1, LODGE_LOOK, { [-1] = "all", [1] = "windows" }) },
+	library = { at = inside(LODGE, -58, 5, 0), seed = 4, shop = shop("library", 48, "lodgelibrary", "THE LIBRARY", "PLEASE WHISPER", 1, LODGE_LOOK, { [-1] = "all", [1] = "all" }) },
 	bathhouse = { at = STEAM, seed = 5, shop = shop("bathhouse", 46, "bathhouse", "STEAMVALE SPRINGS", "BATHHOUSE", 1, { "#e6f0ef", "#6f4a30", "#f4f8f7", "#1f6f78", "#3f5558", "#1f5a62", "#ffffff" }) },
 	warmhut = { at = WARM, seed = 6, shop = shop("warmhut", 36, "warmhut", "GLASSMERE HUT", "SOUP AND STUDS", 0, { "#dfe7ec", "#5d4430", "#f2f5f7", "#1f4e79", "#46505a", "#1f3b5a", "#ffe9b0" }) },
 	rescue = { at = HUT, seed = 7, shop = shop("rescue", 38, "rescuehut", "RESCUE HUT 7", "SKI PATROL", 0, { "#b3392f", "#7a2a22", "#fbf5ea", "#ffffff", "#4a3a36", "#1b6e43", "#ffffff" }) },
@@ -110,7 +110,7 @@ end
 
 -- One of the lodge's wings, in its own frame (x across, z in from its glass): the chalets' ground
 -- floor and timber storey under a long roof whose ridge runs along the front, dormers in it, a big
--- stone chimney up the end wall (end: -1 / 1, the wing's free end), snow lying thick.
+-- stone chimney up the end wall (chimneyEnd: -1 / 1, the wing's free end; 0: none), snow lying thick.
 local function wing(out: Out, s: any, chimneyEnd: number)
 	local W, D = s.w, DEPTH
 	Town.groundFloor(out, s)
@@ -122,7 +122,7 @@ local function wing(out: Out, s: any, chimneyEnd: number)
 	local len = math.sqrt(half * half + rise * rise)
 	local ang = math.atan2(rise, half)
 	local rb = (fb + bb) / 2
-	local RW = W + 5
+	local RW = W + 4.9
 	for _, e in { -1, 1 } do
 		-- (e = -1: the slope over the front.)
 		box(out, "Roof", "Block", 0, top + rise / 2 + 0.2, rb + e * half / 2, RW, 0.7, len + 0.3, s.roof, "WoodPlanks", { lod = "both", rx = e * ang, solid = true })
@@ -171,9 +171,12 @@ local function wing(out: Out, s: any, chimneyEnd: number)
 		end
 		box(out, "DormerRidge", "Cylinder", da, y0 + dh + drise + 0.3, db + 4.6, 10.8, 0.7, 0.7, SNOW, "Snow", { lod = "near", ry = HALF_PI })
 	end
+	if chimneyEnd == 0 then
+		return
+	end
 	-- The big chimney up the free end, stepping in, two pots.
 	local ca = chimneyEnd * (W / 2 + 3.4)
-	box(out, "Chimney", "Block", ca, H1 / 2, rb, 4.8, H1, 9, STONE, "Cobblestone", { lod = "both", solid = true })
+	box(out, "Chimney", "Block", ca, H1 / 2 - 0.8, rb, 4.8, H1 + 1.6, 9, STONE, "Cobblestone", { lod = "both", solid = true })
 	box(out, "Chimney", "Block", ca, H1 + 7, rb, 4.2, 14, 6.4, STONE, "Cobblestone", { lod = "both", solid = true })
 	box(out, "ChimneyShoulder", "Block", ca, H1 + 0.2, rb, 5.2, 0.6, 9.4, STONE_DARK, "Slate", { lod = "near" })
 	box(out, "ChimneyShoulderSnow", "Block", ca, H1 + 0.65, rb, 5, 0.35, 9.2, SNOW, "Snow", { lod = "near" })
@@ -189,7 +192,7 @@ end
 -- The east wing, shut since 1931: the same wing gone dark, boards nailed over every window, the
 -- door chained, snow drifted against it, a board that says so.
 local EAST_AT = inside(LODGE, -93, -27, -HALF_PI)
-local EAST_SHOP = shop("eastwing", 56, "", "THE EAST WING", "", 1, { "#cfc6b6", "#4d3728", "#b9ae9b", "#1c3226", "#39403d", "#2b2b2b", "#d8cfb8" })
+local EAST_SHOP = shop("eastwing", 56, "", "THE EAST WING", "", 1, { "#cfc6b6", "#4d3728", "#b9ae9b", "#1c3226", "#39403d", "#2b2b2b", "#d8cfb8" }, { [-1] = "windows", [1] = "all" })
 local function eastWing(): { Piece }
 	local all: Out = {}
 	wing(all, EAST_SHOP, -1)
@@ -214,12 +217,12 @@ local function eastWing(): { Piece }
 			local count = if n == "ShopGlass" then 5 else 2
 			for k = 0, count - 1 do
 				local y = p.y - p.h / 2 + (k + 0.5) * p.h / count
-				box(out, "NailedBoard", "Block", p.u, y, z, p.w + 0.9, 1.05, 0.22, if (k + seed) % 3 == 0 then "#7d6a55" elseif (k + seed) % 3 == 1 then "#8b7760" else "#6e5c48", "WoodPlanks", { lod = "near", rz = (hash(seed, k) - 0.5) * 0.16 })
+				box(out, "NailedBoard", "Block", p.u, y, z + k * 0.03, p.w + 0.9, 1.05, 0.22, if (k + seed) % 3 == 0 then "#7d6a55" elseif (k + seed) % 3 == 1 then "#8b7760" else "#6e5c48", "WoodPlanks", { lod = "near", rz = (hash(seed, k) - 0.5) * 0.16 })
 				for _, e in { -1, 1 } do
 					box(out, "Nail", "Cylinder", p.u + e * p.w * 0.46, y + (hash(seed, k) - 0.5) * 0.16 * e * p.w * 0.46, z - 0.14, 0.08, 0.22, 0.22, "#3a3f45", "Metal", { lod = "fine", ry = HALF_PI })
 				end
 			end
-			box(out, "NailedBoard", "Block", p.u, p.y, z - 0.24, math.sqrt(p.w ^ 2 + p.h ^ 2) * 0.86, 1, 0.22, "#94806a", "WoodPlanks", { lod = "near", rz = (if seed % 2 == 0 then 1 else -1) * math.atan2(p.h, p.w) * 0.8 })
+			box(out, "NailedBoard", "Block", p.u, p.y, z - 0.25, math.sqrt(p.w ^ 2 + p.h ^ 2) * 0.86, 1, 0.22, "#94806a", "WoodPlanks", { lod = "near", rz = (if seed % 2 == 0 then 1 else -1) * math.atan2(p.h, p.w) * 0.8 })
 		end
 	end
 	-- The doors, shut: two dark leaves with panels, a chain across and a padlock.
@@ -258,8 +261,8 @@ local function tower(): { Piece }
 	local L = LODGE_LOOK
 	local storeys = 3
 	local top = H1 + storeys * H2 + 3
-	box(out, "TowerBase", "Block", 0, H1 / 2, 0, W, H1, W, STONE, "Cobblestone", { lod = "both", solid = true })
-	box(out, "TowerCourse", "Block", 0, H1 + 0.4, 0, W + 1, 0.8, W + 1, "#a7a9ad", "Slate", { lod = "near" })
+	box(out, "TowerBase", "Block", 0, H1 / 2 - 0.8, 0, W, H1 + 1.6, W, STONE, "Cobblestone", { lod = "both", solid = true })
+	box(out, "TowerCourse", "Block", 0, H1 + 0.45, 0, W + 1, 0.84, W + 1, "#a7a9ad", "Slate", { lod = "near" })
 	box(out, "TowerWall", "Block", 0, (H1 + top) / 2, 0, W - 0.6, top - H1, W - 0.6, L[2], "WoodPlanks", { lod = "both", solid = true })
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -493,7 +496,7 @@ local function terrace(): { Piece }
 	-- The fire bowl.
 	for k = 0, 9 do
 		local t = (k + 0.5) / 10 * math.pi * 2
-		box(out, "FireStone", "Block", math.sin(t) * 3, 0.9, math.cos(t) * 3, 2, 1.7, 1.2, if k % 2 == 0 then STONE else "#7d7f84", "Cobblestone", { lod = "near", ry = t, solid = true })
+		box(out, "FireStone", "Block", math.sin(t) * 3, 0.9 + (k % 2) * 0.12, math.cos(t) * 3, 2, 1.7, 1.2, if k % 2 == 0 then STONE else "#7d7f84", "Cobblestone", { lod = "near", ry = t, solid = true })
 	end
 	post(out, "FireAsh", 0, 0.1, 0, 1, 5, "#2b2622", "Slate", { lod = "near" })
 	for k = 0, 3 do
@@ -613,13 +616,15 @@ local function steamCourt(): { Piece }
 			box(out, "SpringCourt", "Block", -38 + i * 31, -0.6, -78 + (j + 0.5) * 37, 31.02, 1.1, 37.02, "#b0a89c", "Cobblestone", { lod = "both", solid = true })
 		end
 	end
+	local lay = 0
 	local function walk(x0: number, z0: number, x1: number, z1: number)
+		lay += 0.03 -- (each a hair lower than the last where two meet)
 		local l = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
 		local ry = math.atan2(x1 - x0, z1 - z0)
 		local n = math.floor(l / 1.7)
 		for k = 0, n - 1 do
 			local t = (k + 0.5) / n
-			box(out, "WalkBoard", "Block", x0 + (x1 - x0) * t, -0.12, z0 + (z1 - z0) * t, 5.4, 0.35, l / n - 0.12, if k % 3 == 0 then "#8a6242" elseif k % 3 == 1 then "#7d5839" else "#94694a", "WoodPlanks", { lod = "near", ry = ry, solid = true })
+			box(out, "WalkBoard", "Block", x0 + (x1 - x0) * t, -0.09 - lay, z0 + (z1 - z0) * t, 5.4, 0.35, l / n - 0.12, if k % 3 == 0 then "#8a6242" elseif k % 3 == 1 then "#7d5839" else "#94694a", "WoodPlanks", { lod = "near", ry = ry, solid = true })
 		end
 	end
 	walk(-52, -30, -80, -36)
@@ -783,7 +788,7 @@ local function snowcat(out: Out, x: number, y: number, z: number, c: string, num
 			at("CatWheel", "Cylinder", tx + e * 1.72, 1.6, -5.4 + k * 2.7, 0.24, 2.1, 2.1, "#e6e9eb", "Metal", { lod = "near" })
 			at("CatHub", "Cylinder", tx + e * 1.86, 1.6, -5.4 + k * 2.7, 0.14, 0.8, 0.8, c, "Metal", { lod = "fine" })
 		end
-		at("CatFender", "Block", tx, 3.75, 0, 3.8, 0.35, 13, c, "SmoothPlastic")
+		at("CatFender", "Block", tx, 3.75, 0, 3.8, 0.35, 13.3, c, "SmoothPlastic")
 		at("CatFenderSnow", "Block", tx, 4, 3, 3.2, 0.2, 5, SNOW, "Snow", { lod = "fine" })
 	end
 	at("CatBody", "Block", 0, 3.4, 0, 7, 2.6, 13, "#2b2f33", "Metal", { lod = "both", solid = true })
@@ -863,7 +868,7 @@ local function depot(): { Piece }
 		box(out, "DepotPost", "Block", a, H / 2, 0, 1.4, H, 1.4, TIM, "Wood", { lod = "both", solid = true })
 		box(out, "DepotPostGuard", "Block", a, 1.5, -0.1, 1.7, 3, 1.7, ORANGE, "SmoothPlastic", { lod = "near" })
 	end
-	box(out, "DepotHeader", "Block", 0, H - 1.7, 0, W, 3.4, 1, WALL, "WoodPlanks", { lod = "both" })
+	box(out, "DepotHeader", "Block", 0, H - 1.75, 0, W, 3.4, 1, WALL, "WoodPlanks", { lod = "both" })
 	-- (Its name hung from the eaves, clear of the icicles.)
 	box(out, "DepotName", "Block", 0, H - 1.4, -4, 34, 3, 0.25, "#1f3b5a", "Wood", { lod = "near", text = "SNOWCAT DEPOT", tc = "#ffe9b0", font = "LuckiestGuy", glow = true })
 	for k = 0, 2 do
@@ -1200,7 +1205,7 @@ function Places.spots(): { Spot }
 			if key == "dining" then
 				wing(pieces, b.shop, 1)
 			elseif key == "library" then
-				wing(pieces, b.shop, -1)
+				wing(pieces, b.shop, 0)
 			else
 				Town.chalet(pieces, b.shop, b.seed)
 			end

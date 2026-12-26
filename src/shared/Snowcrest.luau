@@ -61,7 +61,7 @@ Snow.PADS = {
 	lodge = { u = -460, v = 10880, hu = 135, hv = 105, y = 150, ease = 80 },
 	steamvale = { u = -1235, v = 9775, hu = 115, hv = 95, y = 94, ease = 60 },
 	hut = { u = 1490, v = 10810, hu = 34, hv = 30, y = 219, ease = 50 },
-	oldline = { u = -1155, v = 11082, hu = 34, hv = 30, y = 231, ease = 45 },
+	oldline = { u = -1155, v = 11082, hu = 34, hv = 30, y = 229, ease = 100 },
 	glassmere = { u = 900, v = 10014, hu = 38, hv = 32, y = 69, ease = 45 },
 	depot = { u = 470, v = 10010, hu = 72, hv = 48, y = Landscape.SNOW_Y, ease = 60 },
 } :: { [string]: { [string]: number } }

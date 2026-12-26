@@ -43,6 +43,7 @@ local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
 local DesertPlaces = require(Shared:WaitForChild("DesertPlaces")) :: any
 local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
+local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local SnowWoods = require(Shared:WaitForChild("SnowWoods")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
@@ -663,9 +664,9 @@ function Farmland.start()
 		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
 		-- Then the Sundown Badlands: Cactus Junction (shared/DesertTown: the gas station, the Rusty Spur,
 		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti).
-		-- Then Snowcrest Peaks: Alpenglow Village and Peak Fuel (shared/SnowTown) and its pinewoods
-		-- (shared/SnowWoods).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), SnowTown.spots(Catalog.SEASON), SnowWoods.spots() } do
+		-- Then Snowcrest Peaks: Alpenglow Village and Peak Fuel (shared/SnowTown), the places
+		-- round its valley (shared/SnowPlaces) and its pinewoods (shared/SnowWoods).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowWoods.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {

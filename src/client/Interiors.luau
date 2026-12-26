@@ -20,6 +20,7 @@ local IslandTown = require(Shared:WaitForChild("IslandTown")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
+local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
 local InsidePeople = require(script.Parent:WaitForChild("InsidePeople"))
 local FadeIn = require(script.Parent:WaitForChild("FadeIn"))
@@ -201,6 +202,10 @@ function InteriorsClient.start()
 		end
 		-- (Alpenglow Village's in Snowcrest Peaks, shared/SnowTown.)
 		for _, u in SnowTown.units() do
+			table.insert(all, u)
+		end
+		-- (Hollowmere Lodge, the bathhouse and the huts, shared/SnowPlaces.)
+		for _, u in SnowPlaces.units() do
 			table.insert(all, u)
 		end
 		for _, u in all do

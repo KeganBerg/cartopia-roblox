@@ -1213,7 +1213,7 @@ end
 -- Small things every shop has, in the same places: a baseboard round the walls, an OPEN sign glowing
 -- in the window, a clock, an extinguisher by the door, a bin, a speaker and a smoke alarm overhead,
 -- and a welcome mat inside the door.
-local function fittings(kit: Kit, info: any)
+local function fittings(kit: Kit, info: any, kind: string)
 	local W, D, H = kit.W, kit.D, kit.H
 	local trim = "#5d4037"
 	kit:box("Baseboard", 0, 0.08, D - 0.5, W - 0.6, 0.5, 0.15, trim, "Wood")
@@ -1224,7 +1224,7 @@ local function fittings(kit: Kit, info: any)
 	-- (The sign hangs just inside the glass, to the right of the door, facing the street: its
 	-- front is turned to -b.)
 	-- (Not in a tower's lobby: it never shuts; nor Hollowmere Lodge's rooms or Rescue Hut 7.)
-	if info.label ~= "LOBBY" and kind ~= "rescuehut" and not string.find(kind or "", "^lodge") then
+	if info.label ~= "LOBBY" and kind ~= "rescuehut" and not string.find(kind, "^lodge") then
 		local open = kit:box("OpenSign", W / 2 - 5, 7.4, 0.7, 3.4, 1.4, 0.15, "#ff1744", "Neon")
 		-- (On two cords from the ceiling.)
 		for _, e in { -1, 1 } do
@@ -4672,7 +4672,8 @@ MORE.lodgedine = function(kit)
 		kit:ball("CandleGlow", a, 4.1, b, 0.22, "#ffd36b", "Neon")
 		if i == 1 then
 			-- (One table kept for a guest who never came down: his card on it.)
-			local card = kit:box("ReservedCard", a + 0.2, 2.75, b - 1.2, 1.7, 0.75, 0.06, HOLLOW_GREEN)
+			local card = kit:box("ReservedCard", a + 0.9, 4.5, b, 2, 0.85, 0.08, HOLLOW_GREEN)
+			kit:pole("CardStand", a + 0.9, 2.75, b + 0.02, 1.75, 0.12, BRASS, "Metal")
 			card.text, card.tc, card.font = "MR VALE", "#ffe7a6", "LuckiestGuy"
 		end
 	end
@@ -4911,7 +4912,7 @@ MORE.rescuehut = function(kit)
 	end
 	-- The lost box by the door: odd gloves, a scarf, one ski.
 	kit:crate(kit:box("LostBox", -6.4, 0.08, 5.4, 3.4, 2, 2.4, PINE_WOOD, "WoodPlanks", true))
-	local lost = kit:box("LostSign", -6.4, 0.6, 4.12, 2.8, 0.9, 0.08, "#7a1f1f")
+	local lost = kit:box("LostSign", -6.4, 0.6, 3.92, 2.8, 0.9, 0.08, "#7a1f1f")
 	lost.text, lost.tc, lost.font = "LOST GLOVES", "#ffe9b0", "LuckiestGuy"
 	for k = 0, 4 do
 		local g = kit:box("LostGlove", -7.5 + k * 0.55, 1.9, 5 + (k % 2) * 0.8, 0.5, 0.9, 0.3, SKI[k + 1], "Fabric")
@@ -5303,7 +5304,7 @@ function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]:
 	local before = #kit.out
 	FIT[kind](kit)
 	MORE[kind](kit)
-	fittings(kit, info)
+	fittings(kit, info, kind)
 	if CENTRED[kind] then
 		-- (Every word in the middle of its board, up and down too, with a clear margin: Studio 2026-12-26.)
 		for _, p in kit.out do
