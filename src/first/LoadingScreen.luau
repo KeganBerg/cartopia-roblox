@@ -31,6 +31,7 @@ local WORDMARK_INK = 0.978 -- how much of the picture's width its letters fill (
 local CAR_SCALE = 0.64
 -- How fast the road goes by, in screen heights a second, and how fast each layer moves with it.
 local SPEED = 0.89
+local GO_S = 0.7 -- seconds the car takes to speed off once the game is ready
 local STREET_SPEED, SKYLINE_SPEED, CLOUD_SPEED = 0.55, 0.16, 0.03
 -- Cars overtaken in the far lane (CARS ids with side-on sheets) and the paints they wear.
 local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
@@ -1027,7 +1028,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	local road = self.road
 
 	-- The world goes by: faster once the car speeds off at the end.
-	local go = if self.goSince then clamp((t - self.goSince) / 1.2, 0, 1) else 0
+	local go = if self.goSince then clamp((t - self.goSince) / GO_S, 0, 1) else 0
 	self.boost = 1 + 3 * go * go
 	local v = SPEED * h * self.boost
 	self.scroll += v * dt
@@ -1231,15 +1232,18 @@ end
 -- The game is ready: the bar fills, the car speeds off to the right and the screen fades away.
 -- Returns once it's gone.
 function LoadingScreen.finish(self: LoadingScreen)
+	-- (Everything's ready by now, so this is all waiting: under a second, the car already going as
+	-- the bar fills, and off the screen as it fades.)
 	self:set("Let's go!", 1)
-	task.wait(0.25)
 	if self.carSince then
 		self.goSince = self.clock
-		task.wait(1.0)
+		task.wait(0.5)
+	else
+		task.wait(0.15)
 	end
 	self.fading = true
-	local fade = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(self.scale, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Scale = 1.03 }):Play()
+	local fade = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(self.scale, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { Scale = 1.03 }):Play()
 	for _, d in self.gui:GetDescendants() do
 		if d:IsA("GuiObject") then
 			TweenService:Create(d, fade, { BackgroundTransparency = 1 }):Play()
@@ -1254,7 +1258,7 @@ function LoadingScreen.finish(self: LoadingScreen)
 			TweenService:Create(d, fade, { Transparency = 1 }):Play()
 		end
 	end
-	task.wait(0.65)
+	task.wait(0.4)
 	self.gui:Destroy()
 end
 

@@ -368,32 +368,6 @@ task.spawn(function()
 		task.wait(0.2)
 	end
 end)
--- 4. Its parts streamed in round its middle, and the countryside round it.
-creepTo = 0.58
-screen:set(LABEL, 0.5)
-local town = myTown()
--- (Picking: round the plot the picker opens on, once it has picked one, else the hub.)
-if picking then
-	local peekWait = os.clock()
-	waitFor(function()
-		return player:GetAttribute("PeekAt") ~= nil or os.clock() - peekWait > 6
-	end)
-end
-local peek = player:GetAttribute("PeekAt")
-local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then (if typeof(peek) == "Vector3" then peek else Vector3.zero) else nil
-if origin and workspace.StreamingEnabled then
-	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
-end
-local streamS = os.clock() - stepAt
-screen:set(LABEL, 0.55)
-waitFor(function()
-	local c = workspace:FindFirstChild("Countryside")
-	return picking or (c ~= nil and c:GetAttribute("Drawn") == true)
-end)
-
--- (Split for the owner's line: the stream request, then the countryside drawn round the town.)
-stepDone(string.format("streamed (%.1fs + land %.1fs)", streamS, os.clock() - stepAt - streamS))
--- 5. Every mesh, texture and picture in them, downloaded together.
 -- One instance for each new mesh, texture or picture under root. Instances, not id strings:
 -- PreloadAsync takes a bare id string for a picture, so every mesh id handed over as a string
 -- failed ("Asset type does not match requested type", ~110 warnings on join, Studio check
@@ -429,37 +403,89 @@ local function contentOf(root: Instance?, seen: { [string]: boolean }, into: { I
 	return n
 end
 local seenIds: { [string]: boolean } = {}
-local list: { Instance } = {}
-local idCount = contentOf(myTown(), seenIds, list) + contentOf(workspace:FindFirstChild("Countryside"), seenIds, list) + contentOf(playerGui, seenIds, list)
-local total, done = #list, 0
-creepTo = 0.95
-screen:set(LABEL, 0.6)
-if total > 0 then
-	-- In a few batches at once, so one slow download doesn't hold up the rest.
-	local BATCHES = 8
-	local running = 0
-	for b = 1, BATCHES do
+local fetching, fetched, fetchTotal = 0, 0, 0
+local fetchShown = false -- once step 5 has the bar
+local fetchLog: { [string]: { n: number, last: number } } = {}
+-- Downloads what's new under root, in a few batches at once so one slow download doesn't hold up
+-- the rest.
+local BATCHES = 8
+local function fetch(name: string, root: Instance?)
+	local list: { Instance } = {}
+	local n = contentOf(root, seenIds, list)
+	if n == 0 then
+		return
+	end
+	fetchTotal += n
+	local log = fetchLog[name] or { n = 0, last = 0 }
+	fetchLog[name] = log
+	log.n += n
+	for b = 1, math.min(BATCHES, #list) do
 		local batch = {}
-		for i = b, total, BATCHES do
+		for i = b, #list, BATCHES do
 			table.insert(batch, list[i])
 		end
-		if #batch > 0 then
-			running += 1
-			task.spawn(function()
-				-- (Called once per id fetched, a mesh's and its texture's each.)
-				pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function()
-					done = math.min(done + 1, idCount)
-					screen:set(LABEL, 0.6 + 0.38 * done / math.max(1, idCount))
-				end)
-				running -= 1
+		fetching += 1
+		task.spawn(function()
+			-- (Called once per id fetched, a mesh's and its texture's each.)
+			pcall(ContentProvider.PreloadAsync, ContentProvider, batch, function()
+				fetched = math.min(fetched + 1, fetchTotal)
+				if fetchShown then
+					screen:set(LABEL, math.max(screen.progress, 0.6 + 0.38 * fetched / fetchTotal))
+				end
 			end)
-		end
+			fetching -= 1
+			log.last = os.clock() - scriptAt
+		end)
 	end
-	local until_ = os.clock() + PRELOAD
+end
+-- 4. Its parts streamed in round its middle, and the countryside round it.
+creepTo = 0.58
+screen:set(LABEL, 0.5)
+local town = myTown()
+-- (The menus' pictures and the town's meshes download while the rest of it streams in: they used
+-- to wait for that, seconds on end.)
+local streaming = true
+task.spawn(function()
+	fetch("menus", playerGui)
+	while streaming do
+		fetch("town", myTown())
+		task.wait(0.5)
+	end
+end)
+-- (Picking: round the plot the picker opens on, once it has picked one, else the hub.)
+if picking then
+	local peekWait = os.clock()
 	waitFor(function()
-		return running == 0 or os.clock() > until_
+		return player:GetAttribute("PeekAt") ~= nil or os.clock() - peekWait > 6
 	end)
 end
+local peek = player:GetAttribute("PeekAt")
+local origin = if town then town:GetAttribute("Origin") :: Vector3? elseif picking then (if typeof(peek) == "Vector3" then peek else Vector3.zero) else nil
+if origin and workspace.StreamingEnabled then
+	pcall(player.RequestStreamAroundAsync, player, origin, math.max(1, math.min(10, timeLeft())))
+end
+local streamS = os.clock() - stepAt
+screen:set(LABEL, 0.55)
+waitFor(function()
+	local c = workspace:FindFirstChild("Countryside")
+	return picking or (c ~= nil and c:GetAttribute("Drawn") == true)
+end)
+
+-- (Split for the log: the stream request, then the countryside drawn round the town.)
+stepDone(string.format("streamed (%.1fs + land %.1fs)", streamS, os.clock() - stepAt - streamS))
+streaming = false
+-- 5. Every mesh, texture and picture in them, downloaded.
+-- (Most were asked for while step 4 ran; these are what came in since.)
+fetch("town", myTown())
+fetch("land", workspace:FindFirstChild("Countryside"))
+fetch("menus", playerGui)
+creepTo = 0.95
+fetchShown = true
+screen:set(LABEL, 0.6)
+local until_ = os.clock() + PRELOAD
+waitFor(function()
+	return fetching == 0 or os.clock() > until_
+end)
 
 stepDone("downloads")
 -- 6. What the camera sees stops filling in: the town's streamed parts and what the client's
@@ -485,8 +511,8 @@ waitFor(function()
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
 	-- (And everything's started that waits for the town, and has had a moment to build.)
-	return now - settleAt >= SETTLE_WINDOW
-		and worldAt ~= nil
+	-- (Quiet for the last SETTLE_WINDOW, most of which the downloads step has already waited out.)
+	return worldAt ~= nil
 		and now - worldAt >= WORLD_MIN
 		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
@@ -577,3 +603,8 @@ local server = player:GetAttribute("LoadInfo")
 local shapes = workspace:GetAttribute("ShapesSeconds")
 local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
 print("[Cartopia] " .. full)
+local got = {}
+for name, l in fetchLog do
+	table.insert(got, string.format("%s %d by %.1fs", name, l.n, l.last))
+end
+print("[Cartopia] Downloads: " .. table.concat(got, ", "))
