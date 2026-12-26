@@ -9,9 +9,10 @@
 -- This is the arithmetic: a block's size and its panes (rectangles on its side faces) in, the
 -- pieces to build out, in the block's own frame. Plain numbers, so tests can check it.
 --   Core     the block, shrunk by the room depth on each side face that has a pane
---   Wall     a skin DEPTH thick over each such face, cut into pieces round the holes
---   Room*    each hole's room: back wall, side walls, floor and ceiling (thin linings), and one
---            thing inside it (a shelf, a lamp, a plant, a sofa back, a picture)
+--   Wall     a skin DEPTH thick over each such face: a thin front wall round the openings, and
+--            behind it the wall round the rooms (which reach past their windows, as real rooms do)
+--   Room*    each room's linings (back wall, sides, floor, ceiling), a ceiling light, and things
+--            suited to the building: sofas and beds, desks, shelves of goods, beds and monitors...
 -- Faces running along X (their normal along Z) give way to those along Z at the corners, so the
 -- skins never overlap: the +X/-X skins run the block's whole depth, the +Z/-Z skins only between
 -- them. A pane too near a corner, the top or the foot (where the room would cut into another skin
@@ -20,7 +21,7 @@
 local WindowRooms = {}
 
 -- How deep a room is, at most, and the least wall left in the middle (the block's core).
-WindowRooms.DEPTH = 2
+WindowRooms.DEPTH = 3
 WindowRooms.CORE = 1.5
 -- The linings' thickness.
 local SKIN = 0.08
@@ -35,6 +36,7 @@ export type Pane = {
 	v0: number,
 	v1: number,
 	seed: number, -- tells its room apart
+	tight: boolean?, -- its room may not reach past the pane (something else of the model is near)
 }
 
 export type Piece = {
@@ -64,17 +66,7 @@ local function hash(a: number, b: number): number
 end
 WindowRooms.hash = hash
 
--- The rooms' colours by day: walls, ceilings and floors warm and soft, a little dim (they're in
--- shade behind glass); lit at night in warm lamp light.
-local WALLS = { "#a89a88", "#9aa3a6", "#b0a18e", "#a39486", "#98a094" }
-local FLOORS = { "#6e523b", "#7d5f44", "#5f4a3a", "#6b6560" }
-local CEILING = "#b9b2a6"
-local BACK_LIT = { "#ffd98a", "#ffe7b3", "#ffc970" }
-local SIDE_LIT = "#c9a46a"
-local WOOD = { "#8a6a4a", "#6e5038", "#a68462" }
-local SOFA = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#7a5c8e" }
-local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84" }
-local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
+
 
 -- How deep each side's rooms are: { ["X1"] = d, ["X-1"] = d, ["Z1"] = d, ["Z-1"] = d } (0 for a side
 -- with no pane). DEPTH at most, less if the block is too thin to keep its core. The X sides' skins
@@ -90,6 +82,29 @@ function WindowRooms.depths(size: Size, panes: { Pane }): { [string]: number }
 	for _, p in panes do
 		local key = p.axis .. p.sign
 		out[key] = if p.axis == "X" then capX else capZ
+	end
+	-- A Z pane too near an X side's corner to clear its rooms: whichever side has more window
+	-- keeps its rooms (strip windows running the length of a building beat its end's windows).
+	local xArea = { X1 = 0, ["X-1"] = 0 }
+	local blocked = { X1 = 0, ["X-1"] = 0 }
+	for _, p in panes do
+		local a = (p.u1 - p.u0) * (p.v1 - p.v0)
+		if p.axis == "X" then
+			local key = "X" .. p.sign
+			xArea[key] += a
+		else
+			if out.X1 > 0 and hx - p.u1 - EDGE < MIN_DEPTH then
+				blocked.X1 += a
+			end
+			if out["X-1"] > 0 and p.u0 + hx - EDGE < MIN_DEPTH then
+				blocked["X-1"] += a
+			end
+		end
+	end
+	for _, key in { "X1", "X-1" } do
+		if blocked[key] > xArea[key] then
+			out[key] = 0
+		end
 	end
 	for _, p in panes do
 		if p.axis == "Z" then
@@ -202,7 +217,192 @@ WindowRooms.around = around
 
 -- The pieces for a block of `size` with `panes` on its sides (WindowRooms.usable picks which get
 -- rooms). Without any usable pane, nothing: the block stays as it is.
-function WindowRooms.carve(size: Size, panes: { Pane }): { Piece }
+
+-- ---- What's in the rooms ---------------------------------------------------------------------
+-- Each building's rooms suit what it is (its model id: "pizza", "offices", "house"...): homes
+-- get sofas, beds, kitchens and shelves; offices desks with lit screens, cabinets, whiteboards and
+-- meeting tables; shops shelves of goods, counters and drinks fridges; cafés and diners counters,
+-- booths, stools and menu boards; clinics beds, curtains and monitors; schools desks, chalkboards
+-- and bookshelves; garages pegboards, workbenches, tyre stacks and tool chests. Colours by day
+-- are a little dim (the rooms are in shade behind glass); lamps, screens and back walls glow at
+-- night when WindowLights lights the window.
+
+local KINDS: { [string]: string } = {}
+local function kindsOf(kind: string, ids: string)
+	for _, id in string.split(ids, " ") do
+		KINDS[id] = kind
+	end
+end
+kindsOf("home", "house bungalow cottage cabin condos duplex townhouse victorian trailer haunted motel crew")
+kindsOf("grand", "mansion villa")
+kindsOf("office", "offices hq glasstower cityhall postoffice police helipad clocktower stadium bank")
+kindsOf("shop", "market laundry parts tires arcade showroom wraps junkyard gas bowling cinema minigolf funfair waterpark pool")
+kindsOf("food", "pizza burger diner coffee donut icecream hotdog tacos club")
+kindsOf("clinic", "hospital vet rescue")
+kindsOf("school", "school academy highschool university library")
+kindsOf("garage", "bodyshop brakes garage lube muffler engines dynolab racefab tuner carwash firehouse busdepot")
+
+-- A model id ("pizza@3/2x2x1", "pizza", "season:...") -> what its rooms hold.
+function WindowRooms.kindOf(id: string?): string
+	if not id then
+		return "home"
+	end
+	local base = string.match(id, "^([%a_]+)") or ""
+	return KINDS[base] or "home"
+end
+
+type Look = { walls: { string }, floors: { string }, ceiling: string, back: { string }, lamp: string, kit: { string } }
+local LOOKS: { [string]: Look } = {
+	home = {
+		walls = { "#b3a491", "#a6adb0", "#baa994", "#ad9c8c", "#a3ab9e" },
+		floors = { "#6e523b", "#7d5f44", "#5f4a3a", "#7a6a5c" },
+		ceiling = "#c4bdb1",
+		back = { "#ffd98a", "#ffe7b3", "#ffc970" },
+		lamp = "#fff0c8",
+		kit = { "sofa", "bed", "shelf", "tv", "kitchen", "table" },
+	},
+	grand = {
+		walls = { "#c2ad8f", "#b6a7a0", "#a9b3a6", "#c4b59c" },
+		floors = { "#5a3d2a", "#6a4a32" },
+		ceiling = "#d2c9b8",
+		back = { "#ffd98a", "#ffe2a8" },
+		lamp = "#fff0c8",
+		kit = { "sofa", "bed", "piano", "shelf", "table" },
+	},
+	office = {
+		walls = { "#c3c7c9", "#b9bfc3", "#cbc8c0" },
+		floors = { "#5d6670", "#6b6f73", "#59606a" },
+		ceiling = "#d6d9da",
+		back = { "#f2f6ff", "#e8f0ff" },
+		lamp = "#f4f8ff",
+		kit = { "desk", "desk", "cabinet", "whiteboard", "meeting", "printer" },
+	},
+	shop = {
+		walls = { "#ddd6ca", "#d1dcde", "#e6d9bf" },
+		floors = { "#b2aba0", "#a9a39a" },
+		ceiling = "#e2e0da",
+		back = { "#fff3d6", "#f4f8ff" },
+		lamp = "#fff8e6",
+		kit = { "goods", "goods", "counter", "fridge", "display" },
+	},
+	food = {
+		walls = { "#e0c9a6", "#d3b29a", "#c7d9cf", "#e6c7b0" },
+		floors = { "#7a3e2e", "#4a4440", "#6b4a35" },
+		ceiling = "#e0d6c6",
+		back = { "#ffd28a", "#ffc070" },
+		lamp = "#ffe3a8",
+		kit = { "counter", "booth", "stools", "menu" },
+	},
+	clinic = {
+		walls = { "#d7e3e0", "#dfe7ea", "#e2e6dc" },
+		floors = { "#b2bdbb", "#a8b4b6" },
+		ceiling = "#e6ecec",
+		back = { "#f0fbff", "#e8fff4" },
+		lamp = "#f4fbff",
+		kit = { "ward", "ward", "medcab", "desk" },
+	},
+	school = {
+		walls = { "#e0d6ba", "#d2dac6", "#d9cfc2" },
+		floors = { "#8a6a4a", "#7d5f44" },
+		ceiling = "#e3ddcc",
+		back = { "#fff0c8", "#fff6dc" },
+		lamp = "#fff6e0",
+		kit = { "pupils", "pupils", "chalkboard", "shelf", "globe" },
+	},
+	garage = {
+		walls = { "#9a9d9f", "#a8a39a", "#8f979c" },
+		floors = { "#6f7173", "#7b7d7f" },
+		ceiling = "#b0b2b3",
+		back = { "#fff2d0", "#f2f6ff" },
+		lamp = "#f8f8f0",
+		kit = { "pegboard", "bench", "tyres", "toolbox" },
+	},
+}
+
+local WOOD = { "#8a6a4a", "#6e5038", "#a68462" }
+local FABRIC = { "#5c6f82", "#8e5a4a", "#6b7f5a", "#b8a58a", "#7a5c8e", "#4f6b74" }
+local ART = { "#e07a5f", "#3d85c6", "#f2cc8f", "#81b29a", "#c06c84", "#5b8e7d" }
+local GOODS = { "#e4572e", "#f3a712", "#29335c", "#669bbc", "#a8c686", "#db5461", "#f0e2a3" }
+local BOOKS = { "#8e3b46", "#2e5266", "#6e8b3d", "#c9a227", "#5d4e6d", "#a44a3f" }
+local LEAF = { "#3f6b3a", "#4d7a3f", "#35603a" }
+local SCREEN, SCREEN_LIT = "#1d2228", "#a9cfff"
+local METAL, DARK = "#9aa1a6", "#2f3337"
+
+-- How far a room reaches past its window inside the wall (so you see floor below the sill and
+-- wall beside the frame, like a real room), and the front wall's thickness round the opening.
+local REACH_SIDE, REACH_DOWN, REACH_UP = 0.7, 0.6, 0.45
+local FRONT = 0.3
+local GAP = 0.12 -- wall kept between two rooms
+
+-- Each usable pane's room rectangle on its face (u0, u1, v0, v1): the pane's, grown by the
+-- reaches above as far as the face's edges and its neighbours allow. `tight` panes stay as they are.
+local function rooms(size: Size, panes: { Pane }, use: { boolean }, depths: { [string]: number }): { [number]: { number } }
+	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
+	local out: { [number]: { number } } = {}
+	for i, p in panes do
+		if use[i] then
+			local lo, hi
+			if p.axis == "X" then
+				lo, hi = -hz + EDGE, hz - EDGE
+			else
+				lo, hi = -hx + depths["X-1"] + EDGE, hx - depths.X1 - EDGE
+			end
+			-- (Shallow rooms reach less: a deep reach into a thin room looks like a cupboard.)
+			local t = if p.tight then 0 else math.clamp((depths[p.axis .. p.sign] - 0.8) / 1.2, 0.3, 1)
+			out[i] = {
+				math.max(lo, p.u0 - REACH_SIDE * t),
+				math.min(hi, p.u1 + REACH_SIDE * t),
+				math.max(-hy + EDGE, p.v0 - REACH_DOWN * t),
+				math.min(hy - EDGE, p.v1 + REACH_UP * t),
+			}
+			-- (Never smaller than the pane itself.)
+			local r = out[i]
+			r[1], r[2], r[3], r[4] = math.min(r[1], p.u0), math.max(r[2], p.u1), math.min(r[3], p.v0), math.max(r[4], p.v1)
+		end
+	end
+	-- Neighbours on a face split the wall between them, along whichever way they're furthest apart.
+	for i, p in panes do
+		for j, q in panes do
+			if j > i and out[i] and out[j] and p.axis == q.axis and p.sign == q.sign then
+				local a, b = out[i], out[j]
+				if a[1] < b[2] and b[1] < a[2] and a[3] < b[4] and b[3] < a[4] then
+					local gu = math.max(q.u0 - p.u1, p.u0 - q.u1)
+					local gv = math.max(q.v0 - p.v1, p.v0 - q.v1)
+					if gu >= gv then
+						local half = math.max(0, (gu - GAP) / 2)
+						if q.u0 >= p.u1 then
+							a[2] = math.min(a[2], p.u1 + half)
+							b[1] = math.max(b[1], q.u0 - half)
+						else
+							b[2] = math.min(b[2], q.u1 + half)
+							a[1] = math.max(a[1], p.u0 - half)
+						end
+					else
+						local half = math.max(0, (gv - GAP) / 2)
+						if q.v0 >= p.v1 then
+							a[4] = math.min(a[4], p.v1 + half)
+							b[3] = math.max(b[3], q.v0 - half)
+						else
+							b[4] = math.min(b[4], q.v1 + half)
+							a[3] = math.max(a[3], p.v0 - half)
+						end
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+WindowRooms.rooms = rooms
+
+local function frontOf(D: number): number
+	return math.min(FRONT, D * 0.3)
+end
+
+-- The pieces for a block of `size` with `panes` on its sides (WindowRooms.usable picks which get
+-- rooms). Without any usable pane, nothing: the block stays as it is. `kind`: what the building
+-- is (WindowRooms.kindOf); `low`: phones and low graphics (fewer things in each room).
+function WindowRooms.carve(size: Size, panes: { Pane }, kind: string?, low: boolean?): { Piece }
 	local use = WindowRooms.usable(size, panes)
 	local depths = WindowRooms.depths(size, panes)
 	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
@@ -220,6 +420,8 @@ function WindowRooms.carve(size: Size, panes: { Pane }): { Piece }
 	if not any then
 		return out
 	end
+	local look = LOOKS[kind or "home"] or LOOKS.home
+	local rects = rooms(size, panes, use, depths)
 	-- (A side whose panes all lost their rooms keeps its whole wall.)
 	local function dep(key: string): number
 		return if faces[key] then depths[key] else 0
@@ -253,88 +455,374 @@ function WindowRooms.carve(size: Size, panes: { Pane }): { Piece }
 	for key, list in faces do
 		local axis, sign = string.sub(key, 1, 1), tonumber(string.sub(key, 2)) :: number
 		local D = depths[key]
+		local T = frontOf(D)
 		local u0, u1
 		if axis == "X" then
 			u0, u1 = -hz, hz
 		else
 			u0, u1 = cx0, cx1
 		end
-		local holes = {}
+		local openings, cavities = {}, {}
 		for _, i in list do
 			local p = panes[i]
-			table.insert(holes, { p.u0, p.u1, p.v0, p.v1 })
+			table.insert(openings, { p.u0, p.u1, p.v0, p.v1 })
+			table.insert(cavities, rects[i])
 		end
-		-- The skin round the holes.
-		for _, r in around(u0, u1, -hy, hy, holes) do
-			table.insert(out, box(axis, sign, "Wall", r[1], r[2], r[3], r[4], 0, D))
+		-- The front wall round the openings, and behind it the wall round the (bigger) rooms.
+		for _, r in around(u0, u1, -hy, hy, openings) do
+			table.insert(out, box(axis, sign, "Wall", r[1], r[2], r[3], r[4], 0, T))
 		end
-		-- Each hole's room.
+		for _, r in around(u0, u1, -hy, hy, cavities) do
+			table.insert(out, box(axis, sign, "Wall", r[1], r[2], r[3], r[4], T, D))
+		end
+		-- Each room: linings, a ceiling light, and things along it.
 		for _, i in list do
 			local p = panes[i]
+			local r = rects[i]
 			local h1 = hash(p.seed, 11)
 			local h2 = hash(p.seed * 3 + 1, 29)
-			local wall = WALLS[1 + math.floor(h1 * 997) % #WALLS]
-			local floor = FLOORS[1 + math.floor(h2 * 991) % #FLOORS]
-			local back = BACK_LIT[1 + math.floor(h1 * 37) % #BACK_LIT]
-			local a, b, lo, hi = p.u0, p.u1, p.v0, p.v1
-			local W, H = b - a, hi - lo
-			local w0, w1 = 0.02, D - 0.1
-			table.insert(out, box(axis, sign, "RoomBack", a, b, lo, hi, D - 0.1, D, { pane = i, c = wall, lit = back }))
-			table.insert(out, box(axis, sign, "RoomSide", a, a + SKIN, lo, hi, w0, w1, { pane = i, c = wall, lit = SIDE_LIT }))
-			table.insert(out, box(axis, sign, "RoomSide", b - SKIN, b, lo, hi, w0, w1, { pane = i, c = wall, lit = SIDE_LIT }))
-			table.insert(out, box(axis, sign, "RoomFloor", a + SKIN, b - SKIN, lo, lo + SKIN, w0, w1, { pane = i, c = floor }))
-			table.insert(out, box(axis, sign, "RoomCeiling", a + SKIN, b - SKIN, hi - SKIN, hi, w0, w1, { pane = i, c = CEILING, lit = SIDE_LIT }))
-			-- One thing in the room, against its back wall, off to one side.
-			local side = if h2 < 0.5 then -1 else 1
-			local mid = (a + b) / 2 + side * W * 0.18
-			local deep = math.min(0.7, (D - 0.2) * 0.45)
-			local wb = D - 0.1 -- the back wall's face
-			local kind = math.floor(h1 * 5)
-			local function thing(n: string, cu: number, tw: number, v0: number, v1: number, td: number, extra: { [string]: any })
-				tw = math.min(tw, W - SKIN * 2 - 0.1)
-				cu = math.clamp(cu, a + SKIN + 0.05 + tw / 2, b - SKIN - 0.05 - tw / 2)
-				extra.pane = i
-				table.insert(out, box(axis, sign, n, cu - tw / 2, cu + tw / 2, v0, v1, wb - td, wb, extra))
+			local function pick<T>(list_: { T }, h: number): T
+				return list_[1 + math.floor(h * 997) % #list_]
 			end
-			local floorY = lo + SKIN
-			if kind == 0 then
-				thing("Shelf", mid, W * 0.42, floorY, floorY + H * 0.62, deep, { c = WOOD[1 + math.floor(h2 * 97) % #WOOD], m = "Wood" })
-			elseif kind == 1 then
-				thing("LampShade", mid, W * 0.16, lo + H * 0.42, lo + H * 0.56, deep * 0.8, { c = "#efe3c8", lit = "#ffd88a" })
-			elseif kind == 2 then
-				-- A plant: a ball of leaves (kept clear of the room's sides and floor).
-				local r = math.min(W * 0.2, H * 0.22, deep)
-				thing("Leaves", mid, r * 2, floorY + H * 0.12, floorY + H * 0.12 + r * 2, r * 2, { c = LEAF[1 + math.floor(h2 * 97) % #LEAF], m = "Grass", s = "Ball" })
-			elseif kind == 3 then
-				thing("SofaBack", (a + b) / 2, W * 0.7, floorY, floorY + H * 0.32, deep, { c = SOFA[1 + math.floor(h2 * 97) % #SOFA], m = "Fabric" })
-			else
-				thing("Art", mid, W * 0.3, lo + H * 0.45, lo + H * 0.7, 0.06, { c = ART[1 + math.floor(h2 * 97) % #ART] })
+			local wall = pick(look.walls, h1)
+			local floor = pick(look.floors, h2)
+			local a, b, lo, hi = r[1], r[2], r[3], r[4]
+			local wb = D - 0.08 -- the back wall's face
+			local wf = T + 0.02 -- just behind the front wall
+			table.insert(out, box(axis, sign, "RoomBack", a, b, lo, hi, wb, D, { pane = i, c = wall, lit = pick(look.back, h1 * 7) }))
+			table.insert(out, box(axis, sign, "RoomSide", a, a + SKIN, lo, hi, T, wb, { pane = i, c = wall }))
+			table.insert(out, box(axis, sign, "RoomSide", b - SKIN, b, lo, hi, T, wb, { pane = i, c = wall }))
+			table.insert(out, box(axis, sign, "RoomFloor", a + SKIN, b - SKIN, lo, lo + SKIN, T, wb, { pane = i, c = floor, m = if look == LOOKS.garage or look == LOOKS.clinic or look == LOOKS.shop then nil else "Wood" }))
+			table.insert(out, box(axis, sign, "RoomCeiling", a + SKIN, b - SKIN, hi - SKIN, hi, T, wb, { pane = i, c = look.ceiling }))
+			local f, c = lo + SKIN, hi - SKIN -- floor and ceiling heights
+			local L, R = a + SKIN + 0.04, b - SKIN - 0.04 -- the room's inside, across
+			local RD, RH = wb - wf, c - f
+			-- A ceiling light, a little in from the window (lit at night).
+			if not low then
+				local lw = math.min(1.2, (R - L) * 0.4)
+				local mid = (a + b) / 2
+				table.insert(out, box(axis, sign, "RoomLamp", mid - lw / 2, mid + lw / 2, c - 0.06, c, wf + RD * 0.35, wf + RD * 0.65, { pane = i, c = "#e9e4da", lit = look.lamp }))
+			end
+			-- Things, one set per slot across the room. k: their size (a room 4 studs high = 1).
+			local k = math.clamp(RH / 4, 0.4, 1.5)
+			local slot = 2.7 * k
+			local n = math.max(1, math.floor((R - L) / slot))
+			n = math.min(n, if low then 1 else 6)
+			local sw = (R - L) / n
+			for s = 1, n do
+				local cu = L + sw * (s - 0.5)
+				local hs = hash(p.seed * 7 + s, 41)
+				local what = pick(look.kit, hs)
+				-- A shallow room takes only what stands flat to its back wall.
+				local FLAT = { shelf = true, goods = true, whiteboard = true, chalkboard = true, menu = true, pegboard = true }
+				if RD < 1.2 * k and not FLAT[what] then
+					local flat = {}
+					for _, w in look.kit do
+						if FLAT[w] then
+							table.insert(flat, w)
+						end
+					end
+					what = if #flat > 0 then pick(flat, hs) else "art"
+				end
+				-- Each set's size: fits its slot, the room's depth and height.
+				local function scale(wn: number, dn: number, hn: number): number
+					return math.min(k, (sw - 0.1) / wn, (RD - 0.02) / dn, (RH - 0.05) / hn)
+				end
+				local function put(nm: string, cuu: number, tw: number, y0: number, y1: number, w0: number, w1: number, extra: { [string]: any })
+					extra.pane = i
+					w0, w1 = math.max(w0, wf), math.min(w1, wb)
+					y0, y1 = math.max(y0, f), math.min(y1, c)
+					if w1 - w0 > 0.02 and y1 - y0 > 0.02 and tw > 0.02 then
+						table.insert(out, box(axis, sign, nm, cuu - tw / 2, cuu + tw / 2, y0, y1, w0, w1, extra))
+					end
+				end
+				-- Against the back wall (depth td), or standing at depth wc in the room.
+				local function back(nm: string, cuu: number, tw: number, y0: number, y1: number, td: number, extra: { [string]: any })
+					put(nm, cuu, tw, y0, y1, wb - td, wb, extra)
+				end
+				local function stand(nm: string, cuu: number, tw: number, y0: number, y1: number, wc: number, td: number, extra: { [string]: any })
+					put(nm, cuu, tw, y0, y1, wc - td / 2, wc + td / 2, extra)
+				end
+				local wood = pick(WOOD, hs * 3)
+				local cloth = pick(FABRIC, hs * 5)
+				local function plant(cuu: number, m: number)
+					back("Pot", cuu, 0.35 * m, f, f + 0.4 * m, 0.35 * m, { c = "#8b5a3c" })
+					back("Leaves", cuu, 0.6 * m, f + 0.35 * m, f + 0.95 * m, 0.6 * m, { c = pick(LEAF, hs * 7), m = "Grass", s = "Ball" })
+				end
+				local function art(cuu: number, m: number, y: number)
+					back("Frame", cuu, 0.9 * m, y, y + 0.65 * m, 0.04, { c = "#3a3230" })
+					back("Art", cuu, 0.78 * m, y + 0.06 * m, y + 0.59 * m, 0.06, { c = pick(ART, hs * 11) })
+				end
+				local function chair(cuu: number, wc: number, m: number, facing: number)
+					stand("Seat", cuu, 0.5 * m, f + 0.42 * m, f + 0.5 * m, wc, 0.5 * m, { c = cloth, m = "Fabric" })
+					stand("ChairLeg", cuu, 0.08 * m, f, f + 0.42 * m, wc, 0.08 * m, { c = DARK })
+					stand("ChairBack", cuu, 0.5 * m, f + 0.5 * m, f + 1.05 * m, wc + facing * 0.23 * m, 0.06 * m, { c = cloth, m = "Fabric" })
+				end
+				-- Something on the wall at window height, seen from the street below (beside things
+				-- that keep low).
+				local LOW = { bed = true, tv = true, table = true, meeting = true, desk = true, cabinet = true, medcab = true, printer = true, counter = true, display = true, booth = true, ward = true, pupils = true, globe = true, bench = true, tyres = true, toolbox = true, kitchen = true }
+				if what == "art" then
+					local m = scale(1.0, 0.1, 0.8)
+					art(cu, m, math.max(f + 0.2, (p.v0 + p.v1) / 2 - 0.35 * m))
+				elseif LOW[what] and not low then
+					local m = scale(1.2, 0.1, 2.2)
+					local top = f + (if what == "kitchen" then 2.15 elseif what == "ward" then 1.6 else 1.35) * k
+					local y = math.max(top, (p.v0 + p.v1) / 2 - 0.3 * m)
+					if y + 0.65 * m <= c - 0.1 then
+						art(cu + (if what == "bed" then -0.15 else 0) * m, m, y)
+					end
+				end
+				if what == "sofa" then
+					local m = scale(2.1, 0.9, 2.2)
+					back("Sofa", cu, 1.8 * m, f, f + 0.45 * m, 0.8 * m, { c = cloth, m = "Fabric" })
+					back("SofaBack", cu, 1.8 * m, f + 0.45 * m, f + 0.95 * m, 0.22 * m, { c = cloth, m = "Fabric" })
+					back("SofaArm", cu - 0.95 * m, 0.2 * m, f, f + 0.68 * m, 0.8 * m, { c = cloth, m = "Fabric" })
+					back("SofaArm", cu + 0.95 * m, 0.2 * m, f, f + 0.68 * m, 0.8 * m, { c = cloth, m = "Fabric" })
+					if not low then
+						back("Cushion", cu - 0.5 * m, 0.4 * m, f + 0.45 * m, f + 0.8 * m, 0.34 * m, { c = pick(ART, hs * 13), m = "Fabric" })
+						art(cu, m, f + 1.3 * m)
+						stand("Rug", cu, 1.6 * m, f, f + 0.03, wb - 1.3 * m, 0.9 * m, { c = pick(ART, hs * 17), m = "Fabric" })
+					end
+				elseif what == "bed" then
+					local m = scale(2.2, 2.0, 1.3)
+					back("BedFrame", cu - 0.15 * m, 1.6 * m, f, f + 0.35 * m, 1.9 * m, { c = wood, m = "Wood" })
+					back("Mattress", cu - 0.15 * m, 1.5 * m, f + 0.35 * m, f + 0.55 * m, 1.85 * m, { c = "#ece7dc", m = "Fabric" })
+					back("Blanket", cu - 0.15 * m, 1.54 * m, f + 0.4 * m, f + 0.6 * m, 1.2 * m, { c = cloth, m = "Fabric" })
+					back("Headboard", cu - 0.15 * m, 1.7 * m, f, f + 1.1 * m, 0.12 * m, { c = wood, m = "Wood" })
+					if not low then
+						back("Pillow", cu - 0.15 * m, 1.2 * m, f + 0.55 * m, f + 0.72 * m, 0.4 * m, { c = "#f4f1ea", m = "Fabric" })
+						back("Nightstand", cu + 0.9 * m, 0.38 * m, f, f + 0.5 * m, 0.4 * m, { c = wood, m = "Wood" })
+						back("LampShade", cu + 0.9 * m, 0.3 * m, f + 0.62 * m, f + 0.9 * m, 0.3 * m, { c = "#efe3c8", lit = "#ffd88a" })
+					end
+				elseif what == "shelf" then
+					local m = scale(1.3, 0.45, 2.0)
+					back("Shelf", cu, 1.2 * m, f, f + 1.9 * m, 0.4 * m, { c = wood, m = "Wood" })
+					for row = 0, if low then 1 else 2 do
+						local y = f + (0.15 + row * 0.6) * m
+						back("Books", cu, 1.04 * m, y, y + 0.36 * m, 0.42 * m, { c = pick(BOOKS, hs * (19 + row)) })
+					end
+				elseif what == "tv" then
+					local m = scale(2.0, 0.6, 1.5)
+					back("TvUnit", cu, 1.4 * m, f, f + 0.5 * m, 0.45 * m, { c = wood, m = "Wood" })
+					back("Tv", cu, 1.2 * m, f + 0.62 * m, f + 1.32 * m, 0.07 * m, { c = SCREEN, lit = SCREEN_LIT })
+					if not low then
+						plant(cu + 0.85 * m, m)
+					end
+				elseif what == "kitchen" then
+					local m = scale(2.0, 0.7, 2.2)
+					local cw = math.min(sw - 0.1, 2.0 * m)
+					back("Counter", cu, cw, f, f + 0.88 * m, 0.6 * m, { c = pick({ "#e8e4dc", "#6f8a91", "#b9a07e" }, hs * 3) })
+					back("Worktop", cu, cw + 0.04, f + 0.88 * m, f + 0.95 * m, 0.64 * m, { c = "#3b3a38" })
+					if not low and RH > 2.3 * m then
+						back("Cupboards", cu, cw, f + 1.5 * m, f + 2.1 * m, 0.35 * m, { c = pick({ "#e8e4dc", "#6f8a91", "#b9a07e" }, hs * 3) })
+						back("Kettle", cu + 0.4 * m, 0.2 * m, f + 0.95 * m, f + 1.2 * m, 0.2 * m, { c = "#c0392b" })
+					end
+				elseif what == "table" or what == "meeting" then
+					local m = scale(if what == "meeting" then 2.4 else 1.9, 1.6, 1.2)
+					local wc = wb - 0.95 * m
+					local tw = if what == "meeting" then 1.6 * m else 1.1 * m
+					stand("TableTop", cu, tw, f + 0.72 * m, f + 0.8 * m, wc, 0.8 * m, { c = if what == "meeting" then "#d8d2c4" else wood, m = if what == "meeting" then nil else "Wood" })
+					stand("TableLeg", cu, 0.14 * m, f, f + 0.72 * m, wc, 0.14 * m, { c = DARK })
+					if not low then
+						chair(cu - tw / 2 - 0.15 * m, wc, m, 0)
+						chair(cu + tw / 2 + 0.15 * m, wc, m, 0)
+					end
+				elseif what == "piano" then
+					local m = scale(1.8, 0.8, 1.6)
+					back("Piano", cu, 1.5 * m, f, f + 1.25 * m, 0.6 * m, { c = "#1f1b1a" })
+					back("Keys", cu, 1.3 * m, f + 0.72 * m, f + 0.78 * m, 0.85 * m, { c = "#f2efe8" })
+					if not low then
+						art(cu, m, f + 1.5 * m)
+					end
+				elseif what == "desk" then
+					local m = scale(1.8, 1.6, 1.4)
+					local kd = math.min(RD - 0.05, 1.6 * m)
+					back("DeskTop", cu, 1.6 * m, f + 0.72 * m, f + 0.8 * m, 0.8 * m, { c = if look == LOOKS.clinic then "#e8e8e4" else pick({ "#d8d2c4", "#8a6a4a", "#e9e9e6" }, hs * 3) })
+					back("DeskPanel", cu, 1.5 * m, f, f + 0.72 * m, 0.08 * m, { c = METAL })
+					back("Screen", cu, 0.7 * m, f + 0.85 * m, f + 1.3 * m, 0.48 * m, { c = SCREEN, lit = SCREEN_LIT })
+					back("ScreenBack", cu, 0.72 * m, f + 0.84 * m, f + 1.31 * m, 0.42 * m, { c = DARK })
+					if kd >= 1.5 * m and not low then
+						chair(cu, wb - 1.25 * m, m, -1)
+					end
+				elseif what == "cabinet" or what == "medcab" then
+					local m = scale(1.6, 0.6, 1.5)
+					back("Cabinet", cu - 0.3 * m, 0.7 * m, f, f + 1.3 * m, 0.55 * m, { c = if what == "medcab" then "#f1f3f2" else "#8c949a" })
+					back("Drawer", cu - 0.3 * m, 0.6 * m, f + 0.85 * m, f + 0.88 * m, 0.57 * m, { c = DARK })
+					back("Drawer", cu - 0.3 * m, 0.6 * m, f + 0.45 * m, f + 0.48 * m, 0.57 * m, { c = DARK })
+					if what == "medcab" then
+						back("Cross", cu - 0.3 * m, 0.3 * m, f + 1.0 * m, f + 1.1 * m, 0.58 * m, { c = "#d63b3b" })
+						back("Cross", cu - 0.3 * m, 0.1 * m, f + 0.9 * m, f + 1.2 * m, 0.58 * m, { c = "#d63b3b" })
+					elseif not low then
+						plant(cu + 0.45 * m, m)
+					end
+				elseif what == "whiteboard" or what == "chalkboard" or what == "menu" then
+					local m = scale(1.8, 0.2, 2.2)
+					local board = if what == "whiteboard" then "#e3e7e5" elseif what == "chalkboard" then "#2f4a3a" else "#2b2826"
+					local y0 = f + (if what == "menu" then 1.2 else 0.85) * m
+					back("BoardFrame", cu, 1.7 * m, y0, y0 + 1.0 * m, 0.05, { c = if what == "whiteboard" then METAL else wood, m = if what == "whiteboard" then nil else "Wood" })
+					back("Board", cu, 1.58 * m, y0 + 0.06 * m, y0 + 0.94 * m, 0.07, { c = board, lit = if what == "menu" then "#ffcf7a" else nil })
+					if what == "menu" then
+						back("Counter", cu, math.min(sw - 0.1, 1.9 * m), f, f + 0.95 * m, 0.6 * m, { c = wood, m = "Wood" })
+					elseif not low then
+						back("Ledge", cu, 1.5 * m, y0 - 0.06 * m, y0, 0.15 * m, { c = METAL })
+					end
+				elseif what == "printer" then
+					local m = scale(1.6, 0.6, 1.2)
+					back("Printer", cu - 0.3 * m, 0.7 * m, f, f + 0.95 * m, 0.55 * m, { c = "#d9dcde" })
+					back("PrinterTop", cu - 0.3 * m, 0.6 * m, f + 0.95 * m, f + 1.02 * m, 0.45 * m, { c = DARK })
+					if not low then
+						plant(cu + 0.45 * m, m)
+					end
+				elseif what == "goods" then
+					local m = scale(1.5, 0.5, 2.0)
+					back("Rack", cu, 1.4 * m, f, f + 1.85 * m, 0.45 * m, { c = "#c9ccd0" })
+					for row = 0, if low then 1 else 2 do
+						local y = f + (0.12 + row * 0.6) * m
+						back("Goods", cu - 0.33 * m, 0.6 * m, y, y + 0.38 * m, 0.47 * m, { c = pick(GOODS, hs * (23 + row)) })
+						if not low then
+							back("Goods", cu + 0.33 * m, 0.6 * m, y, y + 0.3 * m, 0.47 * m, { c = pick(GOODS, hs * (29 + row)) })
+						end
+					end
+				elseif what == "counter" then
+					local m = scale(1.9, 1.0, 1.4)
+					local wc = wb - 0.9 * m
+					stand("Counter", cu, 1.7 * m, f, f + 0.95 * m, wc, 0.6 * m, { c = wood, m = "Wood" })
+					stand("CounterTop", cu, 1.76 * m, f + 0.95 * m, f + 1.02 * m, wc, 0.66 * m, { c = "#3b3a38" })
+					stand("Till", cu + 0.45 * m, 0.4 * m, f + 1.02 * m, f + 1.3 * m, wc, 0.32 * m, { c = DARK })
+					if not low then
+						back("ShelfBack", cu, 1.6 * m, f + 1.1 * m, f + 1.16 * m, 0.3 * m, { c = wood, m = "Wood" })
+						back("Goods", cu - 0.4 * m, 0.5 * m, f + 1.16 * m, f + 1.45 * m, 0.25 * m, { c = pick(GOODS, hs * 31) })
+					end
+				elseif what == "fridge" then
+					local m = scale(1.2, 0.7, 2.2)
+					back("Fridge", cu, 1.0 * m, f, f + 2.0 * m, 0.6 * m, { c = "#e9ecee" })
+					back("FridgeGlass", cu, 0.84 * m, f + 0.15 * m, f + 1.85 * m, 0.62 * m, { c = "#bcd6dd", lit = "#e6f6ff" })
+					if not low then
+						for row = 0, 2 do
+							local y = f + (0.3 + row * 0.5) * m
+							back("Drinks", cu, 0.74 * m, y, y + 0.28 * m, 0.64 * m, { c = pick(GOODS, hs * (37 + row)) })
+						end
+					end
+				elseif what == "display" then
+					local m = scale(1.5, 1.0, 1.2)
+					local wc = wb - 0.8 * m
+					stand("Display", cu, 1.2 * m, f, f + 0.8 * m, wc, 0.7 * m, { c = "#e8e4dc" })
+					stand("Goods", cu - 0.3 * m, 0.4 * m, f + 0.8 * m, f + 1.05 * m, wc, 0.35 * m, { c = pick(GOODS, hs * 41) })
+					stand("Goods", cu + 0.3 * m, 0.35 * m, f + 0.8 * m, f + 1.15 * m, wc, 0.3 * m, { c = pick(GOODS, hs * 43) })
+				elseif what == "booth" then
+					local m = scale(1.9, 1.4, 1.3)
+					local wc = wb - 0.7 * m
+					back("BoothBack", cu, 1.8 * m, f, f + 1.05 * m, 0.25 * m, { c = pick({ "#b03a2e", "#2e6f8e", "#7a5230" }, hs * 3), m = "Fabric" })
+					back("BoothSeat", cu, 1.8 * m, f, f + 0.45 * m, 0.6 * m, { c = pick({ "#b03a2e", "#2e6f8e", "#7a5230" }, hs * 3), m = "Fabric" })
+					stand("TableTop", cu, 1.2 * m, f + 0.72 * m, f + 0.78 * m, wc - 0.55 * m, 0.6 * m, { c = "#e8e4dc" })
+					stand("TableLeg", cu, 0.12 * m, f, f + 0.72 * m, wc - 0.55 * m, 0.12 * m, { c = METAL })
+				elseif what == "stools" then
+					local m = scale(1.9, 1.2, 1.4)
+					back("Counter", cu, math.min(sw - 0.1, 1.9 * m), f, f + 1.0 * m, 0.55 * m, { c = wood, m = "Wood" })
+					back("CounterTop", cu, math.min(sw - 0.06, 1.95 * m), f + 1.0 * m, f + 1.07 * m, 0.6 * m, { c = "#3b3a38" })
+					if not low then
+						for _, o in { -0.5, 0.5 } do
+							stand("Stool", cu + o * m, 0.36 * m, f + 0.62 * m, f + 0.7 * m, wb - 0.85 * m, 0.36 * m, { c = "#b03a2e", s = "Cyl" })
+							stand("StoolLeg", cu + o * m, 0.07 * m, f, f + 0.62 * m, wb - 0.85 * m, 0.07 * m, { c = METAL })
+						end
+					end
+				elseif what == "ward" then
+					local m = scale(2.2, 2.0, 1.9)
+					back("BedFrame", cu - 0.2 * m, 0.95 * m, f, f + 0.55 * m, 1.9 * m, { c = "#c9cfd2" })
+					back("Mattress", cu - 0.2 * m, 0.9 * m, f + 0.55 * m, f + 0.68 * m, 1.85 * m, { c = "#f4f6f6", m = "Fabric" })
+					back("Blanket", cu - 0.2 * m, 0.94 * m, f + 0.6 * m, f + 0.72 * m, 1.1 * m, { c = "#8fb9c9", m = "Fabric" })
+					back("Pillow", cu - 0.2 * m, 0.7 * m, f + 0.68 * m, f + 0.82 * m, 0.35 * m, { c = "#ffffff", m = "Fabric" })
+					if not low then
+						back("MonitorPole", cu + 0.55 * m, 0.06 * m, f, f + 1.55 * m, 0.2 * m, { c = METAL })
+						back("Monitor", cu + 0.55 * m, 0.45 * m, f + 1.2 * m, f + 1.55 * m, 0.28 * m, { c = SCREEN, lit = "#7dffb0" })
+						stand("Curtain", cu + 0.9 * m, 0.05 * m, f + 0.1 * m, f + 1.9 * m, wb - 0.8 * m, 1.4 * m, { c = "#a9d6cf", m = "Fabric" })
+					end
+				elseif what == "pupils" then
+					local m = scale(2.2, 1.3, 1.2)
+					for _, o in { -0.55, 0.55 } do
+						back("DeskTop", cu + o * m, 0.8 * m, f + 0.62 * m, f + 0.68 * m, 0.55 * m, { c = "#c8a878", m = "Wood" })
+						back("DeskLeg", cu + o * m, 0.7 * m, f, f + 0.62 * m, 0.06 * m, { c = METAL })
+						if not low then
+							stand("Seat", cu + o * m, 0.42 * m, f + 0.36 * m, f + 0.42 * m, wb - 0.85 * m, 0.4 * m, { c = "#3f7fbf" })
+							stand("ChairBack", cu + o * m, 0.42 * m, f + 0.42 * m, f + 0.85 * m, wb - 1.06 * m, 0.05 * m, { c = "#3f7fbf" })
+						end
+					end
+				elseif what == "globe" then
+					local m = scale(1.5, 0.6, 1.4)
+					back("Cabinet", cu, 1.2 * m, f, f + 0.8 * m, 0.5 * m, { c = wood, m = "Wood" })
+					back("Globe", cu - 0.25 * m, 0.42 * m, f + 0.9 * m, f + 1.32 * m, 0.42 * m, { c = "#3d7fb8", s = "Ball" })
+					back("GlobeStand", cu - 0.25 * m, 0.08 * m, f + 0.8 * m, f + 0.92 * m, 0.08 * m, { c = "#c9a227" })
+					if not low then
+						back("Books", cu + 0.3 * m, 0.45 * m, f + 0.8 * m, f + 1.1 * m, 0.3 * m, { c = pick(BOOKS, hs * 7) })
+					end
+				elseif what == "pegboard" then
+					local m = scale(1.8, 0.4, 2.0)
+					back("Pegboard", cu, 1.6 * m, f + 0.9 * m, f + 1.9 * m, 0.05, { c = "#b98d5b", m = "Wood" })
+					local tools = if low then 2 else 4
+					for t = 1, tools do
+						local tu = cu - 0.6 * m + (t - 1) * (1.2 * m / math.max(1, tools - 1))
+						back("Tool", tu, 0.08 * m, f + 1.15 * m, f + 1.65 * m - (t % 2) * 0.15 * m, 0.1, { c = if t % 2 == 0 then "#c0392b" else DARK })
+					end
+					back("BenchTop", cu, 1.6 * m, f + 0.8 * m, f + 0.88 * m, 0.4 * m, { c = "#7a5a3a", m = "Wood" })
+				elseif what == "bench" then
+					local m = scale(1.9, 0.8, 1.4)
+					back("BenchTop", cu, 1.7 * m, f + 0.82 * m, f + 0.92 * m, 0.7 * m, { c = "#7a5a3a", m = "Wood" })
+					back("BenchBase", cu, 1.6 * m, f, f + 0.82 * m, 0.6 * m, { c = "#5b6b78" })
+					if not low then
+						back("Vise", cu - 0.6 * m, 0.25 * m, f + 0.92 * m, f + 1.1 * m, 0.3 * m, { c = "#2e5e9e" })
+						back("Part", cu + 0.3 * m, 0.4 * m, f + 0.92 * m, f + 1.12 * m, 0.35 * m, { c = METAL })
+					end
+				elseif what == "tyres" then
+					local m = scale(1.6, 0.8, 1.6)
+					for t = 0, if low then 1 else 2 do
+						back("Tyre", cu - 0.35 * m, 0.7 * m, f + t * 0.3 * m, f + (t + 1) * 0.3 * m - 0.02, 0.7 * m, { c = "#222426", s = "Cyl" })
+					end
+					if not low then
+						back("Tyre", cu + 0.45 * m, 0.7 * m, f, f + 0.28 * m, 0.7 * m, { c = "#222426", s = "Cyl" })
+					end
+				elseif what == "art" then
+					-- (Hung above.)
+				else -- toolbox
+					local m = scale(1.6, 0.6, 1.4)
+					back("Toolbox", cu - 0.25 * m, 0.75 * m, f, f + 1.05 * m, 0.48 * m, { c = "#c0392b" })
+					for d = 1, if low then 1 else 3 do
+						back("Drawer", cu - 0.25 * m, 0.65 * m, f + d * 0.25 * m, f + d * 0.25 * m + 0.03, 0.5 * m, { c = DARK })
+					end
+					if not low then
+						back("Oil", cu + 0.45 * m, 0.25 * m, f, f + 0.45 * m, 0.25 * m, { c = "#e0a526", s = "Cyl" })
+					end
+				end
 			end
 		end
 	end
 	return out
 end
 
--- The room openings alone, to cut out of the whole block in one go (client/WindowRooms uses
--- CSG for this, so the block's brick or wood pattern runs on round the windows unbroken, which
--- separate wall pieces can't do: each would start the pattern again). One box per usable pane,
--- from just outside the face to the back of its room.
+-- The room openings and rooms alone, to cut out of the whole block in one go (client/WindowRooms
+-- uses CSG for this, so the block's brick or wood pattern runs on round the windows unbroken,
+-- which separate wall pieces can't do: each would start the pattern again). Per usable pane: its
+-- opening, from just outside the face through the front wall, and its room behind that.
 function WindowRooms.holes(size: Size, panes: { Pane }): { Piece }
 	local out: { Piece } = {}
 	local use = WindowRooms.usable(size, panes)
 	local depths = WindowRooms.depths(size, panes)
+	local rects = rooms(size, panes, use, depths)
 	local hx, hz = size.X / 2, size.Z / 2
-	for i, p in panes do
-		if not use[i] then
-			continue
-		end
-		local D = depths[p.axis .. tostring(p.sign)]
-		local w0, w1 = -0.05, D -- depth in from the face
-		local u, v, w = (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (w0 + w1) / 2
+	local function add(p: Pane, i: number, u0: number, u1: number, v0: number, v1: number, w0: number, w1: number)
+		local u, v, w = (u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2
 		if p.axis == "X" then
-			table.insert(out, { n = "Hole", x = p.sign * (hx - w), y = v, z = u, w = w1 - w0, h = p.v1 - p.v0, d = p.u1 - p.u0, pane = i })
+			table.insert(out, { n = "Hole", x = p.sign * (hx - w), y = v, z = u, w = w1 - w0, h = v1 - v0, d = u1 - u0, pane = i })
 		else
-			table.insert(out, { n = "Hole", x = u, y = v, z = p.sign * (hz - w), w = p.u1 - p.u0, h = p.v1 - p.v0, d = w1 - w0, pane = i })
+			table.insert(out, { n = "Hole", x = u, y = v, z = p.sign * (hz - w), w = u1 - u0, h = v1 - v0, d = w1 - w0, pane = i })
+		end
+	end
+	for i, p in panes do
+		if use[i] then
+			local D = depths[p.axis .. tostring(p.sign)]
+			local T = frontOf(D)
+			local r = rects[i]
+			add(p, i, p.u0, p.u1, p.v0, p.v1, -0.05, T + 0.01)
+			add(p, i, r[1], r[2], r[3], r[4], T, D)
 		end
 	end
 	return out

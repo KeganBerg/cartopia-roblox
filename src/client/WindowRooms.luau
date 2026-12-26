@@ -32,7 +32,15 @@ local Detail = require(script.Parent.Detail)
 
 local WindowRooms = {}
 
-local TAG = "Window"
+-- Panes that get rooms: town windows (shared/Models/Grand.glaze), curtain glass (office walls,
+-- shared/Models/Builder: its window picture stays on, a little see-through) and see-through glass
+-- (shop fronts, Grand.glazeModel).
+local TAGS = { "Window", "Curtain", "SeeGlass" }
+local function isPane(p: Instance): boolean
+	return p:HasTag("Window") or p:HasTag("Curtain") or p:HasTag("SeeGlass")
+end
+-- How see-through a curtain pane's window picture turns while its room is built.
+local CURTAIN_SEE = 0.45
 -- Buildings within REACH studs of the camera's focus get rooms, kept until OUT; at most MAX.
 local REACH, OUT, MAX = 70, 85, 12
 local REACH_LOW, OUT_LOW, MAX_LOW = 45, 55, 5
@@ -44,13 +52,15 @@ local SEE = 0.65
 -- A wall block must be at least this thick to take rooms; a frame plate at most this thin.
 local THICK, THIN = 2.5, 1
 
-type Found = { body: BasePart, plates: { BasePart }, axis: string, sign: number, u0: number, u1: number, v0: number, v1: number }
+type Found = { body: BasePart, plates: { BasePart }, twins: { BasePart }, axis: string, sign: number, u0: number, u1: number, v0: number, v1: number, tight: boolean, kind: string }
 type Built = {
 	body: BasePart,
 	cf: CFrame,
 	model: Model,
 	hidden: { BasePart },
 	panes: { [BasePart]: number }, -- each pane's transparency before
+	pictures: { [Texture]: number }, -- curtain glass pictures' transparency before
+	shown: boolean, -- the rooms are up (the block hidden, the panes see-through)
 	lights: { { part: BasePart, pane: BasePart, day: Color3, mat: Enum.Material, glow: Color3, lit: boolean } },
 	conns: { RBXScriptConnection },
 }
@@ -120,7 +130,7 @@ local function find(pane: BasePart): Found | false
 	for _, d in model:GetDescendants() do
 		-- Invisible parts (a town building's tap box covering the whole lot) aren't drawn, so they
 		-- are passed over, never moved: tapping still selects the building.
-		if d:IsA("BasePart") and d ~= pane and not d:HasTag(TAG) and d.Transparency < 0.99 then
+		if d:IsA("BasePart") and d ~= pane and not isPane(d) and d.Transparency < 0.99 then
 			table.insert(parts, d)
 		end
 	end
@@ -139,8 +149,26 @@ local function find(pane: BasePart): Found | false
 						t = 99
 						break
 					elseif thick >= THICK then
-						body = p
-						break
+						-- (A thick slab across the pane, a floor band say, isn't its wall: the wall
+						-- is the block whose face takes the whole pane.)
+						local q = p.CFrame:ToObjectSpace(pane.CFrame)
+						local ps = p.Size
+						local covers = true
+						for _, sx in { -0.5, 0.5 } do
+							for _, sy in { -0.5, 0.5 } do
+								for _, sz in { -0.5, 0.5 } do
+									local c = q:PointToWorldSpace(Vector3.new(s.X * sx, s.Y * sy, s.Z * sz))
+									local w = (if a == "X" then Vector3.new(0, c.Y, c.Z) elseif a == "Y" then Vector3.new(c.X, 0, c.Z) else Vector3.new(c.X, c.Y, 0))
+									if math.abs(w.X) > ps.X / 2 + 0.05 or math.abs(w.Y) > ps.Y / 2 + 0.05 or math.abs(w.Z) > ps.Z / 2 + 0.05 then
+										covers = false
+									end
+								end
+							end
+						end
+						if covers then
+							body = p
+							break
+						end
 					elseif thick <= THIN and not table.find(plates, p) then
 						table.insert(plates, p)
 					end
@@ -167,22 +195,86 @@ local function find(pane: BasePart): Found | false
 						return false
 					end
 				end
-				-- The room's space must be the block's alone: another part of the model in it (a
-				-- second wall block overlapping this one, a bay) would show through the hole.
-				local across = pane.CFrame:VectorToWorldSpace(if local_ == Vector3.xAxis then Vector3.zAxis else Vector3.xAxis)
-				local upw = Vector3.yAxis
-				local back = pane.Position + dir * (t + 0.05)
-				for _, depth in { 0.3, 0.8, 1.4 } do
-					for _, o in { Vector2.zero, Vector2.new(0.35, 0.35), Vector2.new(-0.35, 0.35), Vector2.new(0.35, -0.35), Vector2.new(-0.35, -0.35) } do
-						local at = back + dir * depth + across * o.X * math.max(s.X, s.Z) + upw * o.Y * s.Y
-						for _, p in parts do
-							if p ~= body and not table.find(plates, p) and inside(p, at, -0.01) then
-								return false
+				-- A second block the same as this one inside it (a model's wall drawn twice, as a
+				-- shell round a core): hidden with it, or it would fill the rooms.
+				local twins: { BasePart } = {}
+				local slabs: { BasePart } = {}
+				local bs = body.Size
+				for _, p in parts do
+					if p ~= body and not table.find(plates, p) and isBlock(p) and plain(p) and axisOf(p, normal) then
+						local ps = p.Size
+						-- (Or a floor band through it, no wider than it: it shows through the rooms
+						-- as their floor line.)
+						local slab = ps.Y <= 0.7
+						if slab or ps.X * ps.Y * ps.Z >= 0.5 * bs.X * bs.Y * bs.Z then
+							local ok = true
+							for _, sx in { -0.5, 0.5 } do
+								for _, sy in { -0.5, 0.5 } do
+									for _, sz in { -0.5, 0.5 } do
+										local c = body.CFrame:PointToObjectSpace(p.CFrame:PointToWorldSpace(Vector3.new(ps.X * sx, ps.Y * sy, ps.Z * sz)))
+										-- (Up to 0.3 above or below it, where a roof or the ground hides it; no
+										-- wider than it, or hiding it would show.)
+										if math.abs(c.X) > bs.X / 2 + 0.05 or math.abs(c.Z) > bs.Z / 2 + 0.05 or math.abs(c.Y) > bs.Y / 2 + 0.35 then
+											ok = false
+										end
+									end
+								end
+							end
+							if ok and slab then
+								table.insert(slabs, p)
+							elseif ok then
+								table.insert(twins, p)
 							end
 						end
 					end
 				end
-				return { body = body, plates = plates, axis = a :: string, sign = sign, u0 = u - eu, u1 = u + eu, v0 = c.Y - ext.Y, v1 = c.Y + ext.Y }
+				-- The room's space must be the block's alone: another part of the model in it (a
+				-- second wall block overlapping this one, a bay) would show through the hole. If
+				-- only the space round the window (where the room reaches past it) is taken, the
+				-- room stays the window's size ("tight").
+				local across = pane.CFrame:VectorToWorldSpace(if local_ == Vector3.xAxis then Vector3.zAxis else Vector3.xAxis)
+				local upw = Vector3.yAxis
+				local back = pane.Position + dir * (t + 0.05)
+				local thick = (bs :: any)[a] :: number
+				local deep = math.max(0.5, math.min(Shape.DEPTH, (thick - Shape.CORE) / 2) - 0.1)
+				local wide = math.max(s.X, s.Z)
+				local function taken(at: Vector3): boolean
+					for _, p in parts do
+						if p ~= body and not table.find(plates, p) and not table.find(twins, p) and not table.find(slabs, p) and inside(p, at, -0.01) then
+							return true
+						end
+					end
+					return false
+				end
+				for _, depth in { 0.3, deep * 0.5, deep } do
+					for _, o in { Vector2.zero, Vector2.new(0.35, 0.35), Vector2.new(-0.35, 0.35), Vector2.new(0.35, -0.35), Vector2.new(-0.35, -0.35) } do
+						if taken(back + dir * depth + across * o.X * wide + upw * o.Y * s.Y) then
+							return false
+						end
+					end
+				end
+				local tight = false
+				for _, depth in { 0.3, deep } do
+					for _, o in { Vector2.new(1, 0), Vector2.new(-1, 0), Vector2.new(0, -1), Vector2.new(0, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
+						local at = back + dir * depth + across * o.X * (wide / 2 + 0.6) + upw * (if o.Y < 0 then -(s.Y / 2 + 1.0) elseif o.Y > 0 then s.Y / 2 + 0.4 else 0)
+						if inside(body, at, -0.05) and taken(at) then
+							tight = true
+						end
+					end
+				end
+				-- What the building is (its model id), for what's in the rooms.
+				local id: string? = nil
+				local m: Instance? = pane.Parent
+				while m and m ~= workspace and not id do
+					local def = m:GetAttribute("Def")
+					if type(def) == "string" then
+						id = def
+					elseif m:IsA("Model") and string.find(m.Name, "@", 1, true) then
+						id = m.Name
+					end
+					m = m.Parent
+				end
+				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u - eu, u1 = u + eu, v0 = c.Y - ext.Y, v1 = c.Y + ext.Y, tight = tight, kind = Shape.kindOf(id) }
 			end
 			return false
 		end
@@ -218,13 +310,8 @@ template.Material = Enum.Material.SmoothPlastic
 local MATERIALS: { [string]: Enum.Material } = { Wood = Enum.Material.Wood, Fabric = Enum.Material.Fabric, Grass = Enum.Material.Grass }
 
 -- Materials with no pattern to break: their walls are drawn as pieces (no CSG wait).
-local SMOOTH: { [Enum.Material]: boolean } = {
-	[Enum.Material.SmoothPlastic] = true,
-	[Enum.Material.Plastic] = true,
-	[Enum.Material.Neon] = true,
-	[Enum.Material.Glass] = true,
-	[Enum.Material.ForceField] = true,
-}
+-- (By name: EnumItems aren't the same table key twice in the emulator.)
+local SMOOTH: { [string]: boolean } = { SmoothPlastic = true, Plastic = true, Neon = true, Glass = true, ForceField = true }
 local CSG = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise, SplitApart = false }
 -- Wall blocks CSG couldn't cut: left as they are.
 local failed: { [number]: boolean } = {}
@@ -271,9 +358,16 @@ local function drop(body: BasePart)
 	for _, p in b.hidden do
 		p.LocalTransparencyModifier = 0
 	end
-	for pane, t in b.panes do
-		if pane.Parent then
-			pane.Transparency = t
+	if b.shown then
+		for pane, t in b.panes do
+			if pane.Parent then
+				pane.Transparency = t
+			end
+		end
+		for tex, t in b.pictures do
+			if tex.Parent then
+				tex.Transparency = t
+			end
 		end
 	end
 	b.model:Destroy()
@@ -287,10 +381,11 @@ local function build(body: BasePart, panes: { BasePart })
 		if f then
 			table.insert(spans, { pane = pane, f = f })
 			local pos = pane.Position
-			table.insert(list, { axis = f.axis, sign = f.sign, u0 = f.u0, u1 = f.u1, v0 = f.v0, v1 = f.v1, seed = math.floor(pos.X * 3 + pos.Y * 7 + pos.Z * 11) })
+			table.insert(list, { axis = f.axis, sign = f.sign, u0 = f.u0, u1 = f.u1, v0 = f.v0, v1 = f.v1, tight = f.tight, seed = math.floor(pos.X * 3 + pos.Y * 7 + pos.Z * 11) })
 		end
 	end
-	local pieces = Shape.carve(body.Size, list)
+	local kind = if spans[1] then spans[1].f.kind else "home"
+	local pieces = Shape.carve(body.Size, list, kind, Detail.low())
 	if #pieces == 0 then
 		return
 	end
@@ -298,11 +393,18 @@ local function build(body: BasePart, panes: { BasePart })
 	-- runs on round the windows exactly as before (separate wall pieces would each start the
 	-- pattern again: seams). Smooth colours look the same either way and skip the wait.
 	-- (Studio only: workspace attribute RoomsCut = "pieces" forces pieces, for comparing.)
-	local cut = not SMOOTH[body.Material] and not (studio and workspace:GetAttribute("RoomsCut") == "pieces")
+	local cut = not SMOOTH[body.Material.Name] and not (studio and workspace:GetAttribute("RoomsCut") == "pieces")
 	local use = Shape.usable(body.Size, list)
 	local model = Instance.new("Model")
 	model.Name = "Rooms"
-	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, lights = {}, conns = {} }
+	local b: Built = { body = body, cf = body.CFrame, model = model, hidden = { body }, panes = {}, pictures = {}, lights = {}, conns = {}, shown = false }
+	for _, sp in spans do
+		for _, t in sp.f.twins do
+			if not table.find(b.hidden, t) then
+				table.insert(b.hidden, t)
+			end
+		end
+	end
 	for _, p in pieces do
 		local cf = body.CFrame * CFrame.new(p.x, p.y, p.z)
 		local size = Vector3.new(p.w, p.h, p.d)
@@ -317,6 +419,11 @@ local function build(body: BasePart, panes: { BasePart })
 			part.Material = MATERIALS[p.m or ""] or Enum.Material.SmoothPlastic
 			if p.s == "Ball" then
 				part.Shape = Enum.PartType.Ball
+			elseif p.s == "Cyl" then
+				-- (Standing up: a cylinder's axis is its X.)
+				part.Shape = Enum.PartType.Cylinder
+				part.Size = Vector3.new(p.h, p.w, p.d)
+				part.CFrame = cf * CFrame.Angles(0, 0, math.pi / 2)
 			end
 			if p.lit and p.pane then
 				local l = { part = part, pane = spans[p.pane].pane, day = part.Color, mat = part.Material, glow = Color3.fromHex(p.lit), lit = false }
@@ -359,7 +466,13 @@ local function build(body: BasePart, panes: { BasePart })
 			table.insert(b.hidden, plate)
 		end
 		b.panes[s.pane] = s.pane.Transparency
-		s.pane.Transparency = SEE
+		if s.pane:HasTag("Curtain") then
+			for _, t in s.pane:GetChildren() do
+				if t:IsA("Texture") then
+					b.pictures[t] = t.Transparency
+				end
+			end
+		end
 	end
 	built[idOf(body)] = b
 	if cut then
@@ -403,6 +516,15 @@ local function build(body: BasePart, panes: { BasePart })
 	for _, p in b.hidden do
 		p.LocalTransparencyModifier = 1
 	end
+	-- Panes see-through (see-through glass stays as it was, or clearer); curtain glass keeps its
+	-- window picture, fainter.
+	for pane, t in b.panes do
+		pane.Transparency = math.max(t, SEE)
+	end
+	for tex, t in b.pictures do
+		tex.Transparency = math.max(t, CURTAIN_SEE)
+	end
+	b.shown = true
 	-- (Rebuilt, moved or taken away: put it back.)
 	table.insert(b.conns, body.AncestryChanged:Connect(function()
 		drop(body)
@@ -453,7 +575,8 @@ function WindowRooms.start()
 			end
 			-- Each wall block's panes near enough, and its nearest pane's distance.
 			local bodies: { [number]: { body: BasePart, d: number, panes: { BasePart } } } = {}
-			for _, pane in CollectionService:GetTagged(TAG) do
+			for _, tag in TAGS do
+			for _, pane in CollectionService:GetTagged(tag) do
 				if not pane:IsA("BasePart") or pane.Parent == nil then
 					continue
 				end
@@ -470,8 +593,11 @@ function WindowRooms.start()
 						bodies[bk] = e
 					end
 					e.d = math.min(e.d, d)
-					table.insert(e.panes, pane)
+					if not table.find(e.panes, pane) then
+						table.insert(e.panes, pane)
+					end
 				end
+			end
 			end
 			local list = {}
 			for bk, e in bodies do
