@@ -149,6 +149,11 @@ ExplorerBook.PAGES = {
 	place("steamvale", "Steamvale Hot Springs", "♨️", "Off the first hairpin of Whitepine Pass"),
 	place("oldline", "The Old Cable Line", "🚡", "Follow the red flags up from Hollowmere Lodge"),
 	place("rescuehut", "Rescue Hut 7", "🚑", "Follow the orange flags up from Lake Glassmere"),
+	place("halfway", "Halfway Station", "🚠", "Ride the Halfway Chair up from Alpenglow Village"),
+	place("mounthalvard", "Mount Halvard", "🏔️", "Ride the Halvard Gondola to the very top"),
+	place("bunnyslope", "Bunny Slope", "⛷️", "Take the Magic Carpet by the Snowcat Depot"),
+	place("edelweissglide", "Edelweiss Glide", "🎿", "Ski down from Halfway Station"),
+	place("devilsdrop", "Devil's Drop", "🏂", "Ski down from the top of Mount Halvard"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),

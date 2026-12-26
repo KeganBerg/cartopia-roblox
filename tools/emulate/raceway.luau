@@ -190,6 +190,8 @@ cam("city", Vector3.new(4900, 900, 4300), Vector3.new(5772, 0, 5512), 60)
 cam("transporters", Vector3.new(R.GARAGE.x0 - 110, T + 16, 5140), Vector3.new(R.GARAGE.x0 - 38, T + 8, 5220), 70)
 cam("garage", Vector3.new(R.PIT.laneX0 + 14, T + 7, R.garageZ(3) - 24), Vector3.new(R.GARAGE.x0 + 10, T + 6, R.garageZ(3)), 75)
 cam("crowd", Vector3.new(S.x - 6, T + 10, S.z - 20), Vector3.new(R.GRANDSTAND.x0 + 30, T + 22, S.z + 20), 60)
+cam("fans", Vector3.new(R.GRANDSTAND.x0 - 9, T + 11, 5292), Vector3.new(R.GRANDSTAND.x0 + 5, T + 7, 5302), 50)
+cam("fans-side", Vector3.new(R.GRANDSTAND.x0 - 3, T + 8, 5284), Vector3.new(R.GRANDSTAND.x0 + 3, T + 5.5, 5296), 50)
 cam("podium", Vector3.new(R.PODIUM.x + 70, T + 14, R.PODIUM.z + 10), Vector3.new(R.PODIUM.x, T + 10, R.PODIUM.z), 60)
 cam("paddock", Vector3.new(5860, T + 70, 5360), Vector3.new(5960, T, 5160), 65)
 local Z = R.FANZONE

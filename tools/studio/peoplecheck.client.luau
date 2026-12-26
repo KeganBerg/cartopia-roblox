@@ -146,7 +146,7 @@ if wanted("lineup") then
 			local seat = Instance.new("Part")
 			seat.Anchored = true
 			seat.Size = Vector3.new(2.6, 0.3, 1.1)
-			seat.CFrame = CFrame.new(S + Vector3.new(X(i), 2.2, -0.3))
+			seat.CFrame = CFrame.new(S + Vector3.new(X(i), 2.88, -0.3))
 			seat.Color = Color3.fromRGB(140, 94, 58)
 			seat.Parent = folder
 		end

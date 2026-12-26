@@ -12,7 +12,7 @@ return function(test)
 			table.insert(want, "hFace" .. face)
 		end
 		for _, style in { "h", "b" } do
-			for _, name in { "HairShort", "HairLong", "HairCurly", "HairPony", "HairBraids", "HairBun", "HairSpiky", "HairBuzz", "Beanie", "Cap", "Jacket", "Hood", "Pocket", "Skirt" } do
+			for _, name in { "HairShort", "HairLong", "HairCurly", "HairPony", "HairBraids", "HairBun", "HairSpiky", "HairBuzz", "Beanie", "Cap", "Jacket", "Hood", "Pocket", "Skirt", "Lap" } do
 				table.insert(want, style .. name)
 			end
 		end
