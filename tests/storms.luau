@@ -428,6 +428,53 @@ return function(test)
 		end
 	end)
 
+	test("server: swept away by the funnel, the chase is over till the next storm", function()
+		local t = make()
+		local s, tt = downAt(FIRST + 2)
+		t.now = tt
+		-- A probe down in its path first: that still scores.
+		local px, pz = Rules.pathAt(s, Rules.progress(s, tt + 40))
+		t.pos = V(px, 0, pz)
+		assert(t.server:probe(1), "no probe")
+		-- Not from across the field, nor in a job.
+		assert(not t.server:swept(1))
+		local st = Rules.at(t.now)
+		t.pos = V(st.x + 3, 0, st.z)
+		assert(Rules.caught(st, 3) and not Rules.caught(st, st.width / 2 + 1))
+		t.busy = true
+		assert(not t.server:swept(1))
+		t.busy = false
+		assert(t.server:swept(1), "not swept")
+		assert(not t.server:swept(1), "swept twice")
+		assert(Rules.decode(Rules.encode(t.server:record(1))).out == true)
+		t.server.last[1] = nil
+		local _, why = t.server:probe(1)
+		assert(why == "out", why)
+		t.server.last[1] = nil
+		t.seated = false
+		_, why = t.server:photo(1, V(st.x + 3, 5, st.z), V(-1, 0.4, 0))
+		assert(why == "out", why)
+		t.seated = true
+		for _ = 1, 14 do
+			local a = Rules.at(t.now)
+			t.pos = V(a.x + a.width / 2 + 10, 0, a.z)
+			assert(#t.server:tick(0.5) == 0, "core punch after being swept away")
+			t.now += 0.5
+		end
+		-- The probe already down pays.
+		t.now = tt + 60
+		t.run()
+		assert(#t.paid == 1 and t.server:record(1).hits == 1, "its probe didn't score")
+		-- The next storm: chasing again.
+		local s2, t2 = downAt(FIRST + 3)
+		t.now = t2
+		t.server.last[1] = nil
+		local b = Rules.at(t2)
+		t.pos = V(b.x + 100, 0, b.z)
+		assert(t.server:probe(1), "still out the next storm")
+		assert(not t.server:record(1).out and s2.i == s.i + 1)
+	end)
+
 	test("server: the Storm Kit costs coins, once, in order", function()
 		local t = make()
 		t.now = Rules.storm(FIRST).start

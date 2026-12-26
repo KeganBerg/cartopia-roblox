@@ -11,8 +11,8 @@
 --     round you, its rating, what it's doing and the wind. (Far away the same slot holds the
 --     STORM WARNING card: Popups/Storms.)
 --   * the wind: near the funnel your car is pushed round it (Heavy Plating halves it); drive into
---     it and it's lifted, spun up and set down EJECT studs away, unhurt. Never in a race, a job, a
---     heist or a story mission.
+--     it (or walk) and you're lifted, spun up and set down EJECT studs away, unhurt, but swept away:
+--     your chase is over till the next storm. Never in a race, a job, a heist or a story mission.
 --   * Radar Lock: the way it's heading, a dotted line on the ground, for you alone.
 
 local Players = game:GetService("Players")
@@ -22,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rules = require(Shared:WaitForChild("Storms")) :: any
+local Landscape = require(Shared:WaitForChild("Landscape")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
 local CarDrive = require(script.Parent.CarDrive) :: any
@@ -44,6 +45,9 @@ Chase.CARD_H = 96
 Chase.onNews = nil :: ((n: any) -> ())?
 Chase.onPhoto = nil :: ((r: any) -> ())?
 Chase.onWhy = nil :: ((text: string) -> ())?
+-- Swept away by storm st (Rules.at): your chase is over; and storm i has blown itself out.
+Chase.onSwept = nil :: ((st: any) -> ())?
+Chase.onOver = nil :: ((i: number) -> ())?
 
 local player = Players.LocalPlayer
 local INK = Color3.fromHex("#1b1f24")
@@ -89,6 +93,7 @@ local WHY = {
 	["no probes"] = "📡 No probes left this storm",
 	["no storm"] = "🌪️ The storm's gone",
 	["no funnel"] = "🌪️ Wait for the funnel to touch down",
+	out = "🌪️ Swept away! Chase again next storm",
 	busy = "Finish what you're doing first",
 }
 
@@ -295,12 +300,18 @@ local function openRadar(root: Instance): Radar
 	return r
 end
 
-local function drawRadar(r: Radar, st: any, at: Vector3, windK: number)
+-- core: seconds held in the core ring (nil: not in it). out: swept away by this one.
+local function drawRadar(r: Radar, st: any, at: Vector3, windK: number, core: number?, out: boolean?)
 	local rt = st.storm.rating
 	r.badge.BackgroundColor3 = Color3.fromHex(rt.color)
 	r.rating.Text = rt.name
 	local t = now()
-	if st.phase == "form" then
+	r.phase.TextColor3 = if out then ORANGE elseif core then YELLOW else Ui.WHITE
+	if out then
+		r.phase.Text = `NEXT CHASE {Rules.clock(math.max(0, st.next - t))}`
+	elseif core then
+		r.phase.Text = `CORE PUNCH {math.max(1, math.ceil(Rules.CORE_SECS - core))}`
+	elseif st.phase == "form" then
 		r.phase.Text = `TOUCHDOWN {Rules.clock(math.max(0, st.next - t))}`
 	elseif st.phase == "tornado" then
 		r.phase.Text = "ON THE GROUND"
@@ -332,9 +343,9 @@ local function drawRadar(r: Radar, st: any, at: Vector3, windK: number)
 end
 
 -- (The previews draw the radar card and the buttons on their own.)
-function Chase._radar(root: Instance, st: any, at: Vector3, windK: number): any
+function Chase._radar(root: Instance, st: any, at: Vector3, windK: number, core: number?, out: boolean?): any
 	local r = openRadar(root)
-	drawRadar(r, st, at, windK)
+	drawRadar(r, st, at, windK, core, out)
 	return r
 end
 function Chase._buttons(parent: Instance): (any, any)
@@ -552,6 +563,95 @@ end
 
 local lifting: { t0: number, from: Vector3, cx: number, cz: number, a0: number, r0: number, out: Vector3, yaw: number, prev: any, mine: any }? = nil
 local liftedAt = -math.huge
+-- (The storm that's swept you away: known here at once, before the server's word is back.)
+local sweptBy = -1
+
+function Chase.out(st: any, rec: any): boolean
+	return sweptBy == st.i or (rec.storm == st.i and rec.out)
+end
+
+-- Caught: the server's told, and the card comes once you're down.
+local function swept(st: any)
+	if sweptBy == st.i then
+		return
+	end
+	local first = not Chase.out(st, Chase.record())
+	sweptBy = st.i
+	if not first then
+		return
+	end
+	task.spawn(function()
+		local r = remote()
+		if r then
+			pcall(function()
+				(r :: RemoteFunction):InvokeServer("swept")
+			end)
+		end
+	end)
+	task.delay(Chase.LIFT_TIME + 0.5, function()
+		if Chase.onSwept then
+			Chase.onSwept(st)
+		end
+	end)
+end
+
+-- Where the funnel carries you, k (0..1) of the way: up its side in a spiral (two turns), then out
+-- and down to where you land.
+local function liftPath(L: any, width: number, k: number): (Vector3, number)
+	local up = math.sin(math.min(k / 0.75, 1) * math.pi * 0.5)
+	local a = L.a0 + k * math.pi * 2.25
+	local rr = L.r0 + (width * 0.4 - L.r0) * math.min(k * 2, 1)
+	local high = 30 + width * 0.3
+	local spiral = Vector3.new(L.cx + math.cos(a) * rr, L.from.Y + up * high, L.cz + math.sin(a) * rr)
+	local out = math.clamp((k - 0.62) / 0.38, 0, 1)
+	local e = out * out * (3 - 2 * out)
+	return spiral:Lerp(L.out + Vector3.new(0, (1 - e) * high * (1 - e), 0), e), e
+end
+
+-- On foot: whirled up limp, tumbling, and set down on your feet.
+local walking = false
+local function liftOnFoot(root: BasePart, st: any)
+	local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if walking or not hum or hum.Health <= 0 then
+		return
+	end
+	walking = true
+	liftedAt = os.clock()
+	swept(st)
+	pcall(Sfx.play, "rescue-rumble", { volume = 0.3 })
+	local p = root.Position
+	local a0 = math.atan2(p.Z - st.z, p.X - st.x)
+	local aOut = a0 + math.pi * 2.25
+	local ox, oz = st.x + math.cos(aOut) * Rules.EJECT, st.z + math.sin(aOut) * Rules.EJECT
+	local L = { from = p, cx = st.x, cz = st.z, a0 = a0, r0 = math.max(Vector2.new(p.X - st.x, p.Z - st.z).Magnitude, 4), out = Vector3.new(ox, groundY(ox, oz, p.Y) + 3.2, oz) }
+	local width = st.width
+	hum.PlatformStand = true
+	task.spawn(function()
+		local t0 = os.clock()
+		while root.Parent and hum.Health > 0 do
+			local k = (os.clock() - t0) / Chase.LIFT_TIME
+			if k >= 1 then
+				break
+			end
+			local pos, e = liftPath(L, width, k)
+			local spin = (1 - e) * (1 - e)
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(math.sin(k * 11) * 1.2 * spin, k * 16, math.cos(k * 9) * 1.2 * spin)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			RunService.Heartbeat:Wait()
+		end
+		if root.Parent then
+			root.CFrame = CFrame.new(L.out) * CFrame.Angles(0, aOut, 0)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+		hum.PlatformStand = false
+		pcall(function()
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end)
+		walking = false
+	end)
+end
 
 local function startLift(root: BasePart, st: any)
 	local p = root.Position
@@ -565,6 +665,7 @@ local function startLift(root: BasePart, st: any)
 	local L = { t0 = os.clock(), from = p, cx = st.x, cz = st.z, a0 = a0, r0 = math.max(r0, 4), out = Vector3.new(ox, oy + 3.5, oz), yaw = 0, prev = prev, mine = nil :: any }
 	lifting = L
 	liftedAt = os.clock()
+	swept(st)
 	pcall(Sfx.play, "rescue-rumble", { volume = 0.3 })
 	CarDrive.shake(1)
 	local width = st.width
@@ -574,15 +675,7 @@ local function startLift(root: BasePart, st: any)
 			if k >= 1 then
 				return false
 			end
-			-- Up the funnel's side in a spiral (two turns), then out and down to where it lands.
-			local up = math.sin(math.min(k / 0.75, 1) * math.pi * 0.5)
-			local a = L.a0 + k * math.pi * 2.25
-			local rr = L.r0 + (width * 0.4 - L.r0) * math.min(k * 2, 1)
-			local spiral = Vector3.new(L.cx + math.cos(a) * rr, L.from.Y + up * (30 + width * 0.3), L.cz + math.sin(a) * rr)
-			local out = math.clamp((k - 0.62) / 0.38, 0, 1)
-			local e = out * out * (3 - 2 * out)
-			local arc = L.out + Vector3.new(0, (1 - e) * (30 + width * 0.3) * (1 - e), 0)
-			local pos = spiral:Lerp(arc, e)
+			local pos, e = liftPath(L, width, k)
 			L.yaw += dt * (9 - 7 * e)
 			r.CFrame = CFrame.new(pos) * CFrame.Angles(0, L.yaw, 0)
 			r.AssemblyLinearVelocity = Vector3.zero
@@ -637,6 +730,10 @@ end
 
 -- ---- Each frame ----------------------------------------------------------------------------------
 
+-- Seconds you've held the core ring (as server/Storms counts them), for the radar card.
+local ringFor = 0
+local lastStorm: number? = nil
+
 local function step(dt: number)
 	local st = Rules.at(now())
 	local root = rootPart()
@@ -647,6 +744,23 @@ local function step(dt: number)
 	stepLift(root)
 	local d = if at then Vector2.new(at.X - st.x, at.Z - st.z).Magnitude else math.huge
 	local on = st.phase ~= "calm"
+	local out = on and Chase.out(st, rec)
+	-- (A storm that's just blown itself out.)
+	if on then
+		lastStorm = st.i
+	elseif lastStorm then
+		local i = lastStorm
+		lastStorm = nil
+		if Chase.onOver then
+			Chase.onOver(i)
+		end
+	end
+	local coreLeft = not (rec.storm == st.i and rec.core)
+	if st.phase == "tornado" and inCar and not busy and not out and coreLeft and not lifting and d >= st.width / 2 - 4 and d <= st.width / 2 + Rules.CORE_RING then
+		ringFor += dt
+	else
+		ringFor = 0
+	end
 	-- The buttons.
 	local menuOpen = false
 	do
@@ -654,8 +768,8 @@ local function step(dt: number)
 		local hr = hudRoot()
 		menuOpen = hr ~= nil and hr:FindFirstChild("Panel") ~= nil
 	end
-	local showProbe = on and inCar and not busy and not menuOpen and (st.phase == "form" or st.phase == "tornado") and d <= Rules.NEAR
-	local showPhoto = on and not inCar and not busy and not menuOpen and (st.phase == "tornado" or st.phase == "rope") and st.width >= 1 and d <= Rules.PHOTO_REACH
+	local showProbe = on and not out and inCar and not busy and not menuOpen and (st.phase == "form" or st.phase == "tornado") and d <= Rules.NEAR
+	local showPhoto = on and not out and not inCar and not busy and not menuOpen and (st.phase == "tornado" or st.phase == "rope") and st.width >= 1 and d <= Rules.PHOTO_REACH
 	if probeBtn then
 		probeBtn.frame.Visible = showProbe
 		if showProbe then
@@ -684,7 +798,7 @@ local function step(dt: number)
 		end
 		local r = radar or openRadar(hud)
 		local k = if at then (windAt(st, at)) else 0
-		drawRadar(r, st, at :: Vector3, k)
+		drawRadar(r, st, at :: Vector3, k, if ringFor > 0 then ringFor else nil, out)
 	elseif radar then
 		closeRadar()
 	end
@@ -698,10 +812,14 @@ local function step(dt: number)
 			-- Round it (anticlockwise, as it turns) and a little in.
 			CarDrive.nudge((-oz * 0.75 - ox * 0.35) * push, (ox * 0.75 - oz * 0.35) * push)
 			CarDrive.shake(k * 0.35)
-			if dd < st.width * Rules.LIFT_IN and st.phase == "tornado" and os.clock() - liftedAt > Chase.LIFT_AGAIN then
+			if Rules.caught(st, dd) and os.clock() - liftedAt > Chase.LIFT_AGAIN then
 				startLift(root, st)
 			end
 		end
+	end
+	-- On foot, right in it (and standing on the ground out here, not in a tunnel under it).
+	if at and root and not inCar and not busy and not walking and on and Rules.caught(st, d) and math.abs(at.Y - Landscape.sample(at.X, at.Z).h) < 60 and os.clock() - liftedAt > Chase.LIFT_AGAIN then
+		liftOnFoot(root, st)
 	end
 	stepRadarLock(st, at, on and Rules.hasKit(rec.kit, "radar") and d <= Chase.RADAR_NEAR)
 end

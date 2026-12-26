@@ -10,6 +10,8 @@
 --   * talking to Dr. Rae (E): the Storm Kit, each upgrade drawn with its price; ❓ hears her again.
 --   * a prize card (Popups/Jackpot) for every probe hit, better photo and core punch: exactly the
 --     coins, XP and gems paid.
+--   * the end of a chase (SWEPT AWAY by the funnel, or the storm's over): all you earned from it and
+--     when the next tornado touches down.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +29,7 @@ local RaceLock = require(script.Parent.Parent.RaceLock) :: any
 local RacewayHud = require(script.Parent.Parent.RacewayHud) :: any
 local Picking = require(script.Parent.Parent.Picking) :: any
 local Sfx = require(script.Parent.Parent.Sounds.Sfx) :: any
+local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Kit = require(script.Parent.Kit) :: any
 local Jackpot = require(script.Parent.Jackpot) :: any
 
@@ -233,6 +236,100 @@ function Popup.prize(ctx: any, kind: string, ef: number, pay: any, stars: number
 			Juice.celebrate(1)
 		end
 		Popup.prizeCard(ctx, kind, ef, pay, stars, done)
+	end, canShow(ctx))
+end
+
+-- ---- How your chase went --------------------------------------------------------------------------
+
+-- What you've been paid by the storm you're chasing (coins, XP as it landed, gems).
+local earned = { storm = -1, coins = 0, xp = 0, gems = 0 }
+local function earn(pay: any)
+	local i = Rules.index(workspace:GetServerTimeNow())
+	if earned.storm ~= i then
+		earned = { storm = i, coins = 0, xp = 0, gems = 0 }
+	end
+	earned.coins += pay.coins or 0
+	earned.gems += pay.gems or 0
+	if (pay.xp or 0) > 0 then
+		earned.xp += data.xpGain(level(), pay.xp)
+	end
+end
+
+-- The end of a chase: SWEPT AWAY, or the storm's over. The storm's rating, everything you earned
+-- from it, and when the next one touches down.
+function Popup.endCard(ctx: any, kind: string, storm: any, got: any, done: () -> ()): Instance
+	local overlay: Instance
+	local function close()
+		if Kit.closing(overlay) then
+			return
+		end
+		Kit.dismiss(overlay)
+		done()
+	end
+	overlay = Kit.overlay(ctx, false, close)
+	local tiles = {}
+	if got.coins > 0 then
+		table.insert(tiles, { pic = "coin", text = Ui.commas(got.coins) })
+	end
+	if got.xp > 0 then
+		table.insert(tiles, { text = Ui.commas(got.xp) })
+	end
+	if got.gems > 0 then
+		table.insert(tiles, { pic = "bucks", text = Ui.commas(got.gems) })
+	end
+	local some = #tiles > 0
+	local W, H = 460, if some then 372 else 276
+	local shadow, face = Ui.shadowed({ Name = "StormEnd", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), Parent = overlay }, { radius = 24, stroke = 3, drop = 6, dark = 0.35, color = Ui.WHITE })
+	Ui.gradient("#2f5d8a", "#132a44").Parent = face
+	Ui.text({ Text = if kind == "swept" then "SWEPT AWAY!" else "STORM OVER", TextSize = 42, TextColor3 = ORANGE, Position = UDim2.fromOffset(20, 18), Size = UDim2.new(1, -40, 0, 48), Stroke = 3, Shadow = 3, ZIndex = 46, Parent = face })
+	-- The storm: the tornado with its rating beside it.
+	Ui.text({ Text = "🌪️", TextSize = 62, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -6, 0, 78), Size = UDim2.fromOffset(84, 72), ZIndex = 46, Parent = face })
+	Popup.badge(face, storm.rating, Vector2.new(92, 44), UDim2.new(0.5, 8, 0, 92), 46)
+	if some then
+		local TW, TH, GAP = 122, 86, 12
+		local x = (W - (#tiles * TW + (#tiles - 1) * GAP)) / 2
+		for i, t in tiles do
+			local tile = Ui.new("Frame", { Name = "Earned", Position = UDim2.fromOffset(x + (i - 1) * (TW + GAP), 164), Size = UDim2.fromOffset(TW, TH), BackgroundColor3 = Color3.fromHex("#0d1b2c"), BackgroundTransparency = 0.25, ZIndex = 46, Parent = face }, { Ui.corner(16), Ui.stroke(1.5, Color3.fromHex("#8fb3d9"), 0.5) })
+			if t.pic then
+				RewardPic.draw(t.pic, "🎁", tile, 42, UDim2.new(0.5, 0, 0, 28), 47)
+			else
+				Ui.text({ Text = "XP", TextSize = 32, TextColor3 = Color3.fromHex("#c9a9ff"), Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 40), Stroke = 2.5, ZIndex = 47, Parent = tile })
+			end
+			local size = 26
+			while size > 16 and Ui.textWidth(t.text, size) > TW - 16 do
+				size -= 1
+			end
+			Ui.text({ Text = t.text, TextSize = size, Position = UDim2.fromOffset(6, 50), Size = UDim2.new(1, -12, 0, 30), Stroke = 2.5, ZIndex = 47, Parent = tile })
+		end
+	end
+	local touch = Rules.storm(storm.i + 1).touch
+	local function wait(): string
+		return `Next tornado in {Rules.clock(math.max(0, touch - workspace:GetServerTimeNow()))}`
+	end
+	local nextLine = Ui.text({ Text = wait(), TextSize = 22, Position = UDim2.new(0, 20, 1, -108), Size = UDim2.new(1, -40, 0, 30), Stroke = 2, ZIndex = 46, Parent = face })
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(150, 48), ZIndex = 47, Parent = face }, "OK", "green", close, 24)
+	task.spawn(function()
+		while not Kit.closing(overlay) do
+			nextLine.Text = wait()
+			task.wait(0.5)
+		end
+	end)
+	local room = ctx.gui and ctx.gui:IsA("GuiObject") and (ctx.gui :: GuiObject).Size or nil
+	if room and room.Y.Offset > 0 then
+		local sc = math.min(1, (room.Y.Offset - 24) / H, (room.X.Offset - 24) / W)
+		if sc < 1 then
+			Ui.new("UIScale", { Scale = sc, Parent = shadow })
+		end
+	end
+	Motion.pop(shadow)
+	pcall(Sfx.notify)
+	return overlay
+end
+
+function Popup.ended(ctx: any, kind: string, i: number)
+	local got = if earned.storm == i then earned else { coins = 0, xp = 0, gems = 0 }
+	Kit.push(ctx, `storm:end:{i}`, 6, function(done)
+		Popup.endCard(ctx, kind, Rules.storm(i), got, done)
 	end, canShow(ctx))
 end
 
@@ -528,12 +625,27 @@ function Popup.start(ctx: any)
 			if n.result == "miss" then
 				toast("📡 Your probe missed. Get right in its path!")
 			elseif n.pay then
+				earn(n.pay)
 				Popup.prize(ctx, n.result, n.ef or 0, n.pay)
 			end
 		elseif n.kind == "core" and n.pay then
+			earn(n.pay)
 			Popup.prize(ctx, "core", n.ef or 0, n.pay)
 		elseif n.kind == "milestone" and type(n.key) == "string" then
 			Popup.milestone(ctx, n.key)
+		end
+	end
+	Chase.onSwept = function(st: any)
+		Popup.ended(ctx, "swept", st.i)
+	end
+	Chase.onOver = function(i: number)
+		-- (Only if you took part and are still out there; swept away, you've had your card.)
+		local rec = Chase.record()
+		if rec.storm ~= i or rec.out or Chase.busy() then
+			return
+		end
+		if rec.used > 0 or rec.photo > 0 or rec.core then
+			Popup.ended(ctx, "over", i)
 		end
 	end
 	Chase.onPhoto = function(r: any)
@@ -541,6 +653,7 @@ function Popup.start(ctx: any)
 		if stars == 0 then
 			toast("📸 Too far or off target. Aim right at the funnel!")
 		elseif r.pay and (r.pay.coins or 0) > 0 then
+			earn(r.pay)
 			Popup.prize(ctx, "photo", r.ef or 0, r.pay, stars)
 		else
 			toast(`📸 {stars} stars. Your best this storm: {r.best or stars}`)
