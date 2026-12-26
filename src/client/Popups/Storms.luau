@@ -20,6 +20,7 @@ local Game = Shared:WaitForChild("Game")
 local store = require(Game:WaitForChild("store")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local Ui = require(script.Parent.Parent.Ui) :: any
+local Notices = require(script.Parent.Parent.Notices) :: any
 local Motion = require(script.Parent.Parent.Motion) :: any
 local Juice = require(script.Parent.Parent.Juice) :: any
 local RaceLock = require(script.Parent.Parent.RaceLock) :: any
@@ -595,7 +596,10 @@ function Popup.start(ctx: any)
 					return
 				end
 				carded[st.i] = true
-				Popup.card(root, ctx, st)
+				-- (Its turn in the main screen's one spot: client/Notices.)
+				Notices.card("storm", function()
+					return Popup.card(root, ctx, st)
+				end, { rank = 2 })
 			end)
 			if not ok then
 				warn("Storm card:", err)

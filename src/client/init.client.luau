@@ -47,6 +47,9 @@ require(script.DayNight).start()
 step("DayNight")
 require(script.WindowLights).start()
 step("WindowLights")
+-- Rooms behind the windows of buildings players can't enter, near the camera (client/WindowRooms).
+require(script.WindowRooms).start()
+step("WindowRooms")
 require(script.TownCamera).start()
 step("TownCamera")
 require(script.Remote)
@@ -262,6 +265,9 @@ step("Island")
 -- warm sand and light while you're there (client/Desert).
 require(script.Desert).start()
 step("Desert")
+-- Its wildlife and soft wind (client/DesertLife).
+require(script.DesertLife).start()
+step("DesertLife")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")

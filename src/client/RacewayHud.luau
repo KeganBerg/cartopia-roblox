@@ -24,6 +24,7 @@ local Juice = require(script.Parent.Juice)
 local Trials = require(script.Parent.Trials) :: any
 local Exploring = require(script.Parent.Exploring)
 local RaceLock = require(script.Parent.RaceLock)
+local Notices = require(script.Parent.Notices) :: any
 
 local RacewayHud = {}
 
@@ -509,6 +510,8 @@ RacewayHud._tracks = TRACKS
 
 -- ---------- The Grand Prix's GO card ----------
 
+RacewayHud.GO_FOR = 9
+
 local function hideGo()
 	if goCard then
 		goCard:Destroy()
@@ -568,9 +571,19 @@ local function showGo(from: number)
 	goCard = shadow
 	Motion.pop(shadow)
 	RacewayHud.layout()
+	-- A moment, then it makes way: the Grand Prix lives on in the event tag under the top-left
+	-- corner (client/HubEvents' pill: tap it to pick a track) for the rest of its 10 minutes.
+	-- Kegan, 2026-12-26: it "takes up the entire" screen.
+	task.delay(RacewayHud.GO_FOR, function()
+		if goCard == shadow then
+			dismissed = from
+			hideGo()
+		end
+	end)
 end
 
-local function updateGo()
+-- The GO card's wish now: the Grand Prix's start time while it should show, else nil.
+local function goWanted(): number?
 	local raw = workspace:GetAttribute("HubEvent")
 	local info: any = nil
 	if type(raw) == "string" then
@@ -591,12 +604,10 @@ local function updateGo()
 		busy = r:FindFirstChild("Popup") ~= nil or (talk ~= nil and talk:IsA("GuiObject") and talk.Visible) or (done ~= nil and done:IsA("GuiObject") and done.Visible)
 	end
 	if not live or busy or Trials.active() or Exploring.active() then
-		hideGo()
-		return
+		return nil
 	end
 	if dismissed == info.from then
-		hideGo()
-		return
+		return nil
 	end
 	-- Not at the raceway (there the grid's own banner says what to do).
 	local character = player.Character
@@ -605,16 +616,36 @@ local function updateGo()
 		local p = hrp.CFrame.Position
 		local _, d = Ev.nearestVenue(p.X, p.Z)
 		if d < Ev.NEAR then
-			hideGo()
-			return
+			return nil
 		end
 	end
 	-- Not over a menu or the town view: only on the HUD out in the world.
 	if player:GetAttribute("NeedsPlot") == true then
+		return nil
+	end
+	return info.from
+end
+
+-- Once per Grand Prix, in its turn in the main screen's one spot (client/Notices), for GO_FOR
+-- seconds.
+local goQueued: number? = nil
+local function updateGo()
+	local from = goWanted()
+	if not from then
 		hideGo()
 		return
 	end
-	showGo(info.from)
+	if goCard or goQueued == from then
+		return
+	end
+	goQueued = from
+	Notices.card("gpgo", function(): GuiObject?
+		local now = goWanted()
+		if now then
+			showGo(now)
+		end
+		return goCard
+	end, { rank = 2 })
 end
 RacewayHud._updateGo = updateGo
 

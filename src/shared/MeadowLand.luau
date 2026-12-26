@@ -531,15 +531,19 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	local ripple = (noise(x / 26, z / 26, 14) - 0.5) * 0.5
 	if winter then
 		top, mat = SNOW + rise + ripple, "Snow"
-		local g = noise(x / 46, z / 46, 15) * 0.7 + noise(x / 17, z / 17, 16) * 0.3
+		local g = (noise((x * 0.8 - z * 0.6) / 46, (z * 0.8 + x * 0.6) / 46, 15) + noise((x * 0.6 + z * 0.8) / 40, (z * 0.6 - x * 0.8) / 40, 20)) * 0.42 + noise(x / 17, z / 17, 16) * 0.16
 		local bare = noise(x / 23, z / 23, 17)
-		local wet = noise(x / 38, z / 38, 18)
-		-- Grass showing through where the snow has thinned (on the low ground, not drifts), bare
-		-- earth in the middle of the bigger patches, and frozen puddles in hollows. Each eases in
-		-- over a few studs (no step in the ground where one starts).
-		local gw = smooth(0.6, 0.68, g) * (1 - smooth(0.3, 1.4, rise))
-		local ew = gw * smooth(0.68, 0.74, g) * smooth(0.48, 0.56, bare)
-		local iw = smooth(0.84, 0.9, wet) * (1 - smooth(0.08, 0.25, rise)) * smooth(W + 4, W + 10, dp) * (1 - gw)
+		-- (Two turned copies of the noise averaged: one alone peaks in square blobs, which showed as
+		-- a hard-cornered puddle from above.)
+		local wet = (noise((x * 0.8 + z * 0.6) / 38, (z * 0.8 - x * 0.6) / 38, 18) + noise((x * 0.6 - z * 0.8) / 31, (z * 0.6 + x * 0.8) / 31, 19)) * 0.5
+		-- Grass showing through here and there where the snow has thinned (on the low ground, not
+		-- drifts), and a few frozen puddles in hollows. Each eases in over a few studs (no step in the
+		-- ground where one starts). Kept few and broad: from the town view on a phone, lots of small
+		-- grass and bare-earth patches read as choppy blotches over the snow (Kegan, 2026-12-26:
+		-- "seamless", "pristine"), so no bare earth in winter, only the fire circles' own.
+		local gw = smooth(0.64, 0.7, g) * (1 - smooth(0.3, 1.4, rise))
+		local ew = 0 * bare
+		local iw = smooth(0.84, 0.88, wet) * (1 - smooth(0.08, 0.25, rise)) * smooth(W + 4, W + 10, dp) * (1 - gw)
 		local grass = GRASS + rise * 0.5 + ripple * 0.4
 		local earth = EARTH + ripple * 0.3
 		top = top + (grass - top) * gw
@@ -554,7 +558,10 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 		end
 	else
 		top, mat = GRASS + rise + ripple * 0.6, "Grass"
-		local ew = smooth(0.78, 0.84, noise(x / 23, z / 23, 17)) * (1 - smooth(0.25, 0.6, rise))
+		-- (A few broad worn patches, rounded: many small square ones read as choppy specks from the
+		-- town view, Kegan 2026-12-26.)
+		local e = (noise((x * 0.8 - z * 0.6) / 44, (z * 0.8 + x * 0.6) / 44, 17) + noise((x * 0.6 + z * 0.8) / 37, (z * 0.6 - x * 0.8) / 37, 21)) * 0.5
+		local ew = smooth(0.74, 0.79, e) * (1 - smooth(0.25, 0.6, rise))
 		top = top + (EARTH + ripple * 0.3 - top) * ew
 		if ew > 0.5 then
 			mat = "Earth"

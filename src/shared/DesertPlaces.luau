@@ -441,7 +441,11 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 			box(out, "GhostBatten", "Block", x, H / 2, -0.5, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
 		end
 		box(out, "GhostBatten", "Block", x, (H + FT) / 2 - 0.3, -0.5, 0.3, FT - H - 1.2, 0.2, BC, "Wood", { lod = "fine" })
-		box(out, "GhostBatten", "Block", x, H / 2, D + 0.1, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "fine" })
+		-- (The back's battens drawn from further off: the backs face the open desert and the road
+		-- behind, and were bare boxes from there, Studio 2026-12-26.)
+		if math.abs(x - W / 4) > 2.4 and math.abs(x + W / 4) > 2.2 then
+			box(out, "GhostBatten", "Block", x, H / 2, D + 0.1, 0.3, H - 0.6, 0.2, BC, "Wood", { lod = "near" })
+		end
 		end
 	end
 	local ns = math.floor(D / 2.6)
@@ -466,9 +470,36 @@ local function ghostHouse(out: { Piece }, h: { [string]: any }, seed: number)
 		box(out, "GhostSillBeam", "Block", sx * (W / 2 + 0.15), 0.35, D / 2, 0.5, 0.7, D, "#4f4338", "Wood", { lod = "near" })
 	end
 	box(out, "GhostSillBeam", "Block", 0, 0.35, D + 0.25, W, 0.7, 0.5, "#4f4338", "Wood", { lod = "near" })
-	-- The back door, nailed shut.
+	-- The back door, nailed shut, its frame; a boarded window up each storey on the other side.
 	box(out, "GhostBackDoor", "Block", W / 4, 4, D + 0.3, 3.6, 7.4, 0.2, "#6a5644", "WoodPlanks", { lod = "near" })
-	span(out, "BoardUp", "Block", { W / 4 - 1.7, 1.2, D + 0.48 }, { W / 4 + 1.7, 6.8, D + 0.48 }, 0.6, 0.15, "#a08c72", "Wood", { lod = "fine" })
+	box(out, "GhostBackDoorHead", "Block", W / 4, 7.9, D + 0.35, 4.4, 0.4, 0.3, BC, "Wood", { lod = "near" })
+	for _, e in { -1, 1 } do
+		box(out, "GhostBackDoorJamb", "Block", W / 4 + e * 2, 4.3, D + 0.35, 0.4, 7.2, 0.3, BC, "Wood", { lod = "near" })
+	end
+	span(out, "BoardUp", "Block", { W / 4 - 1.7, 1.2, D + 0.48 }, { W / 4 + 1.7, 6.8, D + 0.48 }, 0.6, 0.15, "#a08c72", "Wood", { lod = "near" })
+	for st = 0, storeys - 1 do
+		local wy = 5.6 + st * 11
+		local wx = -W / 4
+		box(out, "GhostWindow", "Block", wx, wy, D + 0.03, 3, 3.6, 0.06, DARK, "Glass", { lod = "near" })
+		box(out, "GhostSill", "Block", wx, wy - 2, D + 0.2, 3.8, 0.35, 0.4, BC, "Wood", { lod = "near" })
+		box(out, "GhostWinHead", "Block", wx, wy + 2, D + 0.2, 3.8, 0.35, 0.4, BC, "Wood", { lod = "near" })
+		for b = -1, 1 do
+			box(out, "BoardUp", "Block", wx, wy + b * 1.15, D + 0.16, 3.6, 0.7, 0.15, "#a08c72", "Wood", { lod = "near", rz = 0.06 * b * (if hash(seed, st + b, 806) > 0.5 then 1 else -1) })
+		end
+	end
+	-- Out back: a lean-to over the door on some, a woodpile or a water barrel on the rest.
+	if hash(seed, 5, 804) > 0.45 then
+		box(out, "LeanToRoof", "Block", W / 4, 8.6, D + 1.7, 5.6, 0.3, 3.4, "#5f5246", "WoodPlanks", { lod = "near", rx = 0.22 })
+		for _, e in { -1, 1 } do
+			box(out, "LeanToPost", "Block", W / 4 + e * 2.5, 4.1, D + 3.1, 0.4, 8.2, 0.4, BC, "Wood", { lod = "near" })
+		end
+	else
+		for k = 0, 5 do
+			local row = if k < 3 then 0 else 1
+			local lx = -W / 4 + (k % 3 - 1) * 0.95 + row * 0.47
+			box(out, "WoodpileLog", "Cylinder", lx, 0.45 + row * 0.82, D + 1.5, 3, 0.9, 0.9, "#6b5440", "Wood", { lod = "near", ry = HALF_PI })
+		end
+	end
 	if hash(seed, 4, 804) > 0.4 then
 		post(out, "GhostStovepipe", -W / 4, H + 0.6, D * 0.7, 4.2, 0.7, "#3d3a37", "Metal", { lod = "near" })
 		box(out, "GhostPipeCap", "Cylinder", -W / 4, H + 5, D * 0.7, 0.3, 1.3, 1.3, "#3d3a37", "Metal", { lod = "fine", rz = HALF_PI })

@@ -21,6 +21,6 @@ return {
 	rays = { id = 79243631779220 },
 	raysfine = { id = 124407521185513 },
 	glow = { id = 126441812199962 },
-	smoke = { id = 0, grid = 4 },
-	smokehaze = { id = 0 },
+	smoke = { id = 103245004237218, grid = 4 },
+	smokehaze = { id = 95707147906944 },
 }

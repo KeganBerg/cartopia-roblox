@@ -15,6 +15,8 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ui = require(script.Parent.Parent.Ui)
+local Notices = require(script.Parent.Parent.Notices) :: any
+
 local Motion = require(script.Parent.Parent.Motion)
 local RewardPic = require(script.Parent.Parent.RewardPic) :: any
 local Juice = require(script.Parent.Parent.Juice)
@@ -180,7 +182,11 @@ function BookPage.start(ctx: any)
 		local pages = if type(note.pages) == "table" then note.pages else {}
 		if #pages > 0 and not RaceLock.active() and not Picking.active() then
 			-- (Gold bonus pages' gems come on the card too: a bonus page is rare.)
-			BookPage.card(root, ctx, pages, tonumber(note.coins) or 0)
+			-- (Its turn in the main screen's one spot: client/Notices.)
+			local coins = tonumber(note.coins) or 0
+			Notices.card(`book:{raw}`, function()
+				return BookPage.card(root, ctx, pages, coins)
+			end, { rank = 1 })
 		end
 		for i, key in (if type(note.prizes) == "table" then note.prizes else {}) do
 			if type(key) == "string" then

@@ -50,11 +50,14 @@ local ShotMode = require(script.Parent.ShotMode)
 local GetIn = require(script.Parent.GetIn) :: any
 local Picking = require(script.Parent.Picking)
 local MenuTouch = require(script.Parent.MenuTouch)
+local Notices = require(script.Parent.Notices)
 local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tutorial")) :: any
 
 local Hud = {}
 -- Opens a menu by the web's panel name, as the HUD's buttons do (set once the HUD has started).
 Hud.open = nil :: ((name: string, arg: any?) -> ())?
+-- Closes whatever menu is open (tools/studio/MenuAudit steps through the menus with these two).
+Hud.close = nil :: (() -> ())?
 -- A toast from anywhere (client/HomeView, client/HomeFurnish), once the HUD is up.
 Hud.toast = nil :: ((text: string) -> ())?
 
@@ -200,14 +203,12 @@ function Hud.start()
 			toasts.Position = UDim2.new(0.5, 0, 0, toastTop())
 		end
 	end)
-	local MAX_TOASTS = 3
+	-- One toast at a time (client/Notices: the one spot for what comes up by itself, and its
+	-- queue): three at once, plus the stack's cards, piled down the screen and hid the game
+	-- (Kegan, 2026-12-26). shown: the toasts drawn and not yet gone (a reply can be leaving as the
+	-- next comes in).
 	local toastN = 0
-	local shown: { { frame: Frame, text: string, n: number } } = {}
-	-- While a pop-up covers the screen (Welcome Back, the Daily Spin...), toasts wait till it's
-	-- gone: a mystery car's toast sat over Welcome Back's COLLECT ALL (Studio check, 2026-12-21).
-	-- Open menus keep theirs along the bottom (below). Ones kept waiting over 15 s are dropped.
-	local held: { { text: string, at: number } } = {}
-	local holding = false
+	local shown: { { frame: Frame, text: string, n: number, at: number } } = {}
 	local toast: (string) -> ()
 	local function covered(): boolean
 		-- (Daily Rewards and the Advent Calendar keep their big button at the foot, where a menu's
@@ -217,30 +218,21 @@ function Hud.start()
 		if menu == "login" or menu == "advent" then
 			return true
 		end
-		return root:FindFirstChild("Panel") == nil and MenuTouch.open()
+		return root:FindFirstChild("Panel") ~= nil or MenuTouch.open()
 	end
-	local function hold(text: string)
-		table.insert(held, { text = text, at = os.clock() })
-		while #held > MAX_TOASTS do
-			table.remove(held, 1)
+	-- What the player did last (a tap, a click, a key): news within a moment of it is the answer to
+	-- it (bought, not enough coins, a building levelled), shown at once, also over an open menu.
+	-- (Fields, not locals: this function is at Luau's limit of locals.)
+	Hud.lastInput = 0
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		-- (Keys held down to drive don't count: the drive's news still queues.)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonA then
+			Hud.lastInput = os.clock()
 		end
-		if holding then
-			return
-		end
-		holding = true
-		task.spawn(function()
-			while covered() do
-				task.wait(0.25)
-			end
-			holding = false
-			local list = held
-			held = {}
-			for _, h in list do
-				if os.clock() - h.at <= 15 then
-					toast(h.text)
-				end
-			end
-		end)
+	end)
+	function Hud.isReply(): boolean
+		return os.clock() - Hud.lastInput <= 2.5
 	end
 	-- Under the town name, or along the bottom while a menu is open: at the top they covered the
 	-- menu's title ("Pizza Place is now Level 2!" over the upgrade sheet's name). Along the bottom
@@ -266,6 +258,17 @@ function Hud.start()
 	end
 	root.ChildAdded:Connect(function(c: Instance)
 		if c.Name == "Panel" then
+			-- News already up goes as the menu opens, rather than sliding down over its foot (a
+			-- menu's own answer from the tap that opened it stays).
+			for i = #shown, 1, -1 do
+				local e = shown[i]
+				if os.clock() - e.at > 0.6 then
+					if e.frame.Parent then
+						Motion.out(e.frame)
+					end
+					table.remove(shown, i)
+				end
+			end
 			task.defer(Hud.placeToasts)
 			-- (Back up under the stack once it's gone.)
 			c.AncestryChanged:Connect(function()
@@ -277,40 +280,16 @@ function Hud.start()
 			c:GetPropertyChangedSignal("Visible"):Connect(Hud.placeToasts)
 		end
 	end)
-	function toast(text: string)
-		-- No "·" separators on screen (Kegan's rule): the web store's toasts use them ("4 collected · +320 coins").
-		text = (string.gsub(text, " · ", ", "))
-		-- The game's one-time "Tip: ..." lines wait for the tutorial to end: the busy-shop tip
-		-- landed beside the tutorial's own card, two instructions at once (phone play-through
-		-- 2026-12-25).
-		if string.sub(text, 1, 4) == "Tip:" and (store.useGame.getState().tutorial or 99) < 99 then
-			task.spawn(function()
-				local deadline = os.clock() + 600
-				while (store.useGame.getState().tutorial or 99) < 99 and os.clock() < deadline do
-					task.wait(1)
-				end
-				task.wait(2)
-				toast(text)
-			end)
-			return
-		end
-		if covered() then
-			hold(text)
-			return
-		end
+	-- Draws one toast now (the spot's toast, or a reply) and sends any other away first.
+	function Hud.drawToast(text: string): Frame?
 		toastN += 1
 		local n = toastN
 		for i = #shown, 1, -1 do
 			local e = shown[i]
-			if not e.frame.Parent or e.text == text then
-				if e.frame.Parent then
-					Motion.out(e.frame)
-				end
-				table.remove(shown, i)
+			if e.frame.Parent then
+				Motion.out(e.frame)
 			end
-		end
-		while #shown >= MAX_TOASTS do
-			Motion.out(table.remove(shown, 1).frame)
+			table.remove(shown, i)
 		end
 		Hud.placeToasts()
 		Ui.inHud = true
@@ -318,20 +297,56 @@ function Hud.start()
 		Ui.inHud = false
 		if not ok then
 			warn(t)
+			return nil
+		end
+		table.insert(shown, { frame = t, text = text, n = n, at = os.clock() })
+		return t
+	end
+	Notices.drawToast = Hud.drawToast
+	Notices.dropToast = function(f: GuiObject)
+		for i, e in shown do
+			if e.frame == f then
+				table.remove(shown, i)
+				break
+			end
+		end
+		if f.Parent then
+			Motion.out(f)
+		end
+	end
+	Notices.covered = covered
+	Notices.gui = gui
+	Notices.tutorial = function(): boolean
+		return (store.useGame.getState().tutorial or 99) < 99
+	end
+	Notices.start()
+	function toast(text: string)
+		-- No "·" separators on screen (Kegan's rule): the web store's toasts use them ("4 collected · +320 coins").
+		text = (string.gsub(text, " · ", ", "))
+		-- The game's one-time "Tip: ..." lines wait their turn after everything else, and for the
+		-- tutorial to end: the busy-shop tip landed beside the tutorial's own card, two
+		-- instructions at once (phone play-through 2026-12-25).
+		if string.sub(text, 1, 4) == "Tip:" then
+			Notices.toast(text, "tip")
 			return
 		end
-		table.insert(shown, { frame = t, text = text, n = n })
-		task.delay(3.5, function()
-			for i, e in shown do
-				if e.n == n then
-					table.remove(shown, i)
-					break
-				end
+		-- The answer to a tap: at once (the toast in the spot makes way), over a menu too, but not
+		-- over a pop-up's foot button (Daily Rewards' CLAIM: those wait like news).
+		local menu = root:GetAttribute("MenuName")
+		local popup = root:FindFirstChild("Panel") == nil and MenuTouch.open()
+		if Hud.isReply() and menu ~= "login" and menu ~= "advent" and not popup then
+			Notices.now()
+			local t = Hud.drawToast(text)
+			if t then
+				local f = t
+				task.delay(3.2, function()
+					Notices.dropToast(f)
+				end)
 			end
-			Motion.out(t)
-		end)
+			return
+		end
+		Notices.toast(text)
 	end
-
 	-- One menu at a time. Closing drops the menu away (Motion.panelOut); opening another in its
 	-- place swaps them at once.
 	local open: Instance? = nil
@@ -399,22 +414,14 @@ function Hud.start()
 
 	-- Other screens open menus too (the town squares' Crate Carousel, client/TownSquare).
 	Hud.open = ctx.open
+	Hud.close = ctx.close
 	Hud.toast = toast
 	-- News toasts other modules drop straight into Toasts wait while any menu or pop-up is up
 	-- (they're the town's and world's news, not the menu's answers), then show as ours.
+	-- Toasts other modules drop straight into Toasts (a tourist bus, a secret's checkpoint) go
+	-- the same way: the spot and its queue, or at once as the answer to a tap.
 	Ui.newsToast = function(text: string): boolean
-		if root:FindFirstChild("Panel") == nil and not MenuTouch.open() then
-			return false
-		end
-		task.spawn(function()
-			local at = os.clock()
-			while root:FindFirstChild("Panel") ~= nil or MenuTouch.open() do
-				task.wait(0.25)
-			end
-			if os.clock() - at <= 15 then
-				toast(text)
-			end
-		end)
+		toast(text)
 		return true
 	end
 
@@ -1694,8 +1701,12 @@ function Hud.start()
 	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
 	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
 	-- getting out; the keys, counters and goal stay.
+	-- The right-hand column keeps only RACE and the Drive / My Town tile too (Kegan, 2026-12-26:
+	-- the screen is getting crowded; his pick of the tidy-up ideas): Goals and Collect, free cam,
+	-- Warp, the photo dock and Your cars come back on getting out.
 	local DESK_DRIVE_HIDE: { [string]: boolean } = {
 		BottomBar = true,
+		Dock = true, FreeCam = true, Warp = true, ShotDock = true, CallCar = true,
 	}
 	local function deskDrive(): boolean
 		return not UserInputService.TouchEnabled
