@@ -352,6 +352,8 @@ local function digPieces(): { Piece }
 	end
 	local sign = box(out, "DigSign", "Block", 0, 5.4, GD / 2 + 7, 10.8, 2.8, 0.4, "#f3e3c2", "Wood", { lod = "near", text = "BONE RIDGE DIG SITE", tc = "#3b2416", font = "LuckiestGuy", frameEnds = false })
 	sign.ry = math.pi -- (read from the road, +z)
+	-- (And its back, read from in the dig on the way out.)
+	box(out, "DigSignBack", "Block", 0, 5.4, GD / 2 + 6.75, 10.8, 2.8, 0.1, "#f3e3c2", "Wood", { lod = "near", text = "HAPPY DIGGING!", tc = "#3b2416", font = "LuckiestGuy", frameEnds = false })
 	return out
 end
 

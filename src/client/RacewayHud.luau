@@ -268,6 +268,30 @@ local function setTop(g: GuiObject, y: number)
 	Motion.place(g, UDim2.new(0.5, 0, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
 end
 
+-- Two small cards share a row: `b` goes beside `a` (already placed), the pair centred, when no corner
+-- block is in the way. Whether they did. (The desert's bone finder and its nugget counter: one under
+-- the other, with the goal and a quest's card over them, reached halfway down a phone.)
+local function pair(r: Instance, a: GuiObject, b: GuiObject, blocks: { { number } }): boolean
+	local W = (r :: GuiObject).Size.X.Offset
+	local wa, wb, gap = a.Size.X.Offset, b.Size.X.Offset, 8
+	local half = (wa + gap + wb) / 2
+	local top = topOf(a)
+	if half > W / 2 - EDGE then
+		return false
+	end
+	for _, k in blocks do
+		if k[1] < W / 2 + half + GAP and k[2] > W / 2 - half - GAP and k[3] + GAP > top then
+			return false
+		end
+	end
+	local function place(g: GuiObject, x: number, y: number)
+		Motion.place(g, UDim2.new(0.5, x, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
+	end
+	place(a, wa / 2 - half, top)
+	place(b, half - wb / 2, top + (a.Size.Y.Offset - b.Size.Y.Offset) / 2)
+	return true
+end
+
 -- Down in the sewer (client/Sewer sets it): the Grand Prix banner hides till you're back up.
 RacewayHud.underground = false
 function RacewayHud.setUnderground(on: boolean)
@@ -313,6 +337,10 @@ function RacewayHud.layout()
 	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "BoneFinder", "ShellPill", "NuggetPill", "SpeedCard" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
+			local finder = if name == "NuggetPill" then r:FindFirstChild("BoneFinder") :: GuiObject? else nil
+			if finder and pair(r, finder, q, blocks) then
+				continue
+			end
 			qy = put(q, qy)
 			y = math.max(y, qy)
 		end
