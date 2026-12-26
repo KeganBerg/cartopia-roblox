@@ -41,6 +41,9 @@ export function emojiBox(n) {
 // emoji) has its middle level with the middle of the first capital letter, not just its box's
 // middle with the label's box: emoji and pictures carry different padding, so box-centred icons
 // sit a few pixels off. Returns { icon, text, off } pairs for one screen's nodes.
+// A shadowed label's own words are its shadow; the letters read are its child with the same words.
+const lettersOf = (n) => (n.text ? kids(n).find((k) => k.name === 'Face' && k.text === n.text && k.visible !== false) : null)
+
 export function iconLevel(nodes) {
   const icons = [], words = []
   const walk = (n, clip, up) => {
@@ -52,6 +55,8 @@ export function iconLevel(nodes) {
     const seen = !c || area(inter(c, b)) >= area(b) * 0.98
     // (Not the Robux mark: Roblox's own glyph U+E002, whose height in the font isn't measured yet.)
     if (seen && pictured(n) && !n.viewport && n.abs[2] >= 8 && n.abs[2] <= 64 && Math.abs(n.abs[2] - n.abs[3]) <= n.abs[2] * 0.25) icons.push({ n, r: b, up })
+    const over = lettersOf(n)
+    if (over) return walk(over, c, up)
     if (seen && n.text && (n.textT ?? 0) < 0.9 && n.textSize && !n.scaled) {
       const t = letters(n)
       // (Words that start with their own emoji carry their icon inline.)

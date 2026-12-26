@@ -68,7 +68,7 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 	local function close()
 		overlay:Destroy()
 	end
-	local o, _sheet, body = Ui.panel(parent, who.name, { width = 520, height = 640, onClose = close })
+	local o, sheet, body = Ui.panel(parent, who.name, { width = 520, height = 604, onClose = close })
 	overlay = o
 	o.Name = "PlayerCard"
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
@@ -106,12 +106,15 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 		local cars = card.cars or {}
 		if #cars == 0 then
 			Ui.text({ Name = "Empty", LayoutOrder = 3, Text = "🚗 No cars yet", Body = true, TextSize = 16, TextColor3 = Ui.MUTED, Size = UDim2.new(1, 0, 0, 60), Parent = list })
+			Ui.fitPanel(sheet, 4 + 22 + 10 + 54 + 10 + 60 + 10 + 54 + 8, 604)
 		else
 			local view = Ui.new("Frame", { Name = "View", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, VIEW + 34), BackgroundColor3 = Ui.WHITE, Parent = list }, {
 				Ui.corner(14),
 				Ui.stroke(2, Color3.fromHex("#e0e0e0")),
 			})
 			local strip = Ui.new("ScrollingFrame", { Name = "Strip", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, CHIP + 32), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = list }, {
+				-- (Room for the end chips' outlines, which the strip would cut.)
+				Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3), PaddingTop = UDim.new(0, 3) }),
 				Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 			})
 			local chips: { [string]: GuiObject } = {}
@@ -152,35 +155,43 @@ function Card.open(parent: Instance, userId: number, who: { name: string, town: 
 				end
 			end
 			pick(first)
+			-- A few cars sit in the middle of the strip; more than fit start at its left and scroll.
+			local row = strip:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+			local function centre()
+				local room = strip.AbsoluteSize.X / Ui.scaleOf(strip)
+				row.HorizontalAlignment = if #cars * (CHIP + 14) <= room then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+			end
+			strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(centre)
+			centre()
 		end
 
-		local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = list }, {
-			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		local acts = Ui.new("Frame", { Name = "Acts", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, Parent = list }, {
+			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		if not card.mine then
-			Card.like(acts, userId, card.likes or { likes = 0, liked = false }, { LayoutOrder = 1, Size = UDim2.fromOffset(96, 38) })
+			Card.like(acts, userId, card.likes or { likes = 0, liked = false }, { LayoutOrder = 1, Size = UDim2.fromOffset(96, 52) })
 		end
 		if card.away and not card.here then
 			-- Not in this server: their town as they last left it (server/AwayTowns).
-			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(150, 38), Parent = acts }, "🏘️ Visit town", "garage", function()
+			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(180, 52), Parent = acts }, "🏘️ Visit town", "garage", function()
 				close()
 				kit.visit(userId)
-			end, 16)
+			end, 18)
 		end
 		if card.here then
-			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(110, 38), Parent = acts }, "🏘️ Visit", "garage", function()
+			Ui.buy({ Name = "Visit", LayoutOrder = 2, Size = UDim2.fromOffset(114, 52), Parent = acts }, "🏘️ Visit", "garage", function()
 				close()
 				kit.visit(userId)
-			end, 16)
+			end, 18)
 			-- A live drag race (client/LiveDuels): it waits in their 🏁 bell.
 			if not card.mine and kit.ctx then
-				Ui.buy({ Name = "Challenge", LayoutOrder = 3, Size = UDim2.fromOffset(110, 38), Parent = acts }, "⚔️ Race", "green", function()
+				Ui.buy({ Name = "Challenge", LayoutOrder = 3, Size = UDim2.fromOffset(114, 52), Parent = acts }, "⚔️ Race", "green", function()
 					task.spawn(LiveDuels.challenge, kit.ctx, userId, who.name)
-				end, 16)
+				end, 18)
 				-- A car trade (Panels/Trade): it pops up on their screen.
-				Ui.buy({ Name = "Trade", LayoutOrder = 4, Size = UDim2.fromOffset(110, 38), Parent = acts }, "🤝 Trade", "green", function()
+				Ui.buy({ Name = "Trade", LayoutOrder = 4, Size = UDim2.fromOffset(114, 52), Parent = acts }, "🤝 Trade", "green", function()
 					task.spawn(Trade.ask, kit.ctx, userId, who.name)
-				end, 16)
+				end, 18)
 			end
 		end
 	end)

@@ -336,6 +336,17 @@ function Ui.text(props: { [string]: any }): TextLabel
 				Ui.centreText(l)
 			end)
 		end
+		if face then
+			-- (Ui.crisp drops the shadow further on a phone.)
+			face:GetPropertyChangedSignal("Position"):Connect(function()
+				Ui.centreText(l)
+			end)
+		end
+		for _, name in { "CrispSize", "TitleFace" } do
+			l:GetAttributeChangedSignal(name):Connect(function()
+				Ui.centreText(l)
+			end)
+		end
 	end
 	if props.Stroke then
 		Ui.textStroke(props.Stroke, props.StrokeColor, props.StrokeTransparency).Parent = l
@@ -374,35 +385,38 @@ function Ui.centreText(l: TextLabel)
 	-- Words (letters or digits, or plain punctuation such as "?" or "!") get the capitals' lift; an
 	-- emoji with only a sign beside it ("+ 👫") is drawn as an emoji and gets the emoji's.
 	local words = string.find(l.Text, "%w") ~= nil or (string.find(l.Text, "%p") ~= nil and not string.find(l.Text, "[\128-\255]"))
-	if not l.TextScaled and (l.TextSize >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and words then
+	-- (Its designed size picks the face, as in Ui.text: small words Ui.crisp grew to 16 on a phone
+	-- stay in Builder Sans, which sits level already. Lifted too, every one drew 2 low.)
+	local base = l:GetAttribute("CrispSize")
+	local size = if type(base) == "number" then base else l.TextSize
+	if not l.TextScaled and (size >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and words then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
 	elseif not words then
 		-- An emoji on its own (a tile's icon, an icon-only button): Roblox draws its glyph a little
 		-- above the middle of the box, so it's moved down (Ui.emojiIcon can set its own amount).
 		k = l:GetAttribute("EmojiLift") or (if string.find(l.Text, "%S") then math.floor(l.TextSize * Ui.EMOJI_LIFT + 0.5) else 0)
 	end
-	liftOne(l, k)
+	-- A shadowed label's letters (its Face) sit inside this padding, so they move with it: padded
+	-- too, they were lifted twice, and the shadow showed over their tops instead of under them.
+	-- The letters are what's centred (level with an icon beside them); the shadow hangs below.
 	local face = l:FindFirstChild("Face")
-	if face and face:IsA("TextLabel") then
-		liftOne(face, k)
+	if face and face:IsA("TextLabel") and l.TextYAlignment == Enum.TextYAlignment.Center then
+		k += -face.Position.Y.Offset
 	end
+	liftOne(l, k)
 end
 
--- Padding on a label made by Ui.text (its letters' too, when shadowed), kept with the lift.
+-- Padding on a label made by Ui.text, kept with the lift (a shadowed label's letters are inside it).
 function Ui.pad(l: TextLabel, left: number?, right: number?)
-	for _, t in { l, l:FindFirstChild("Face") } do
-		if t then
-			local p = t:FindFirstChild("Lift") :: UIPadding?
-			if not p then
-				local n = Instance.new("UIPadding")
-				n.Name = "Lift"
-				n.Parent = t
-				p = n
-			end
-			(p :: UIPadding).PaddingLeft = UDim.new(0, left or 0);
-			(p :: UIPadding).PaddingRight = UDim.new(0, right or 0)
-		end
+	local p = l:FindFirstChild("Lift") :: UIPadding?
+	if not p then
+		local n = Instance.new("UIPadding")
+		n.Name = "Lift"
+		n.Parent = l
+		p = n
 	end
+	(p :: UIPadding).PaddingLeft = UDim.new(0, left or 0);
+	(p :: UIPadding).PaddingRight = UDim.new(0, right or 0)
 end
 
 -- An emoji drawn as a tile's icon, centred in the tile. Roblox draws emoji glyphs above the middle
@@ -1085,6 +1099,17 @@ end
 -- blue title bar with the outlined title, and a red X. A tap beside the sheet closes it too.
 -- opts: wide (the 860px sheets), width, height, onClose, bodyPadding. Returns the overlay (destroy
 -- it to close), the sheet, the body to fill and the title bar (for extra bits before the X).
+-- What a panel's title bar and edges take of its height: the rest is its body.
+Ui.PANEL_CHROME = 85
+-- Fits a panel to its contents once they're known: its body `bodyH` tall, up to its `most` (the
+-- height it opened with), so a short list doesn't leave half the card empty.
+function Ui.fitPanel(sheet: Instance, bodyH: number, most: number)
+	local shadow = sheet.Parent :: Instance
+	local limit = shadow:FindFirstChildOfClass("UISizeConstraint")
+	if limit then
+		limit.MaxSize = Vector2.new(limit.MaxSize.X, math.min(most, bodyH + Ui.PANEL_CHROME))
+	end
+end
 function Ui.panel(gui: Instance, title: string, opts: { [string]: any }): (TextButton, Frame, Frame, Frame)
 	local overlay = Ui.new("TextButton", {
 		Name = "Panel",
@@ -1691,11 +1716,9 @@ function Ui.railTabs(sheet: Frame, body: Frame, items: { { id: string, label: st
 		local label = Ui.text({ Name = "Label", Text = it.label, TextSize = textSize, TextWrapped = true, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), TextColor3 = Ui.MUTED, Parent = face })
 		-- (A long label steps down a size or two rather than spill out of its tab.)
 		local tw = W - 27 - 12
-		local size = textSize
-		while size > 13 and Ui.textWidth(it.label, size) > tw do
-			size -= 1
-		end
-		Ui.setTextSize(label, size)
+		-- (Still in the title face, like the tabs above and below it.)
+		label:SetAttribute("TitleFace", true)
+		Ui.setTextSize(label, Ui.fitSize(it.label, textSize, tw, 13, Ui.TITLE_ENUM))
 		faces[it.id] = face
 		Ui.onTap(face, function()
 			Sfx.tab()
