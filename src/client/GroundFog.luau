@@ -34,7 +34,7 @@ GroundFog.LIVE = false
 GroundFog.POOL, GroundFog.POOL_LOW = 16, 8
 GroundFog.NEAR_GONE, GroundFog.NEAR_FULL = 26, 80 -- studs from the camera: melted away, and full
 GroundFog.RANGE = 460 -- how far out wisps lie, on the ground
-GroundFog.PEAK = 0.4 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26)
+GroundFog.PEAK, GroundFog.PEAK_HIGH = 0.5, 0.65 -- how solid one puff is at full fog (0.2 couldn't be seen over snow, Studio 2026-12-26); and from above
 GroundFog.HIGH = 70 -- the camera this far over the ground is looking down on the land
 local LIFE = 13 -- seconds a puff lasts, about
 local LIVE = 4 -- puffs in the air over each box
@@ -50,6 +50,7 @@ local wisps: { Wisp } = {}
 local folder: Folder? = nil
 local fog = 0 -- eased 0..1
 local lastLook = -math.huge
+local lastLay = -math.huge
 local roofed = false
 local under: number? = nil -- the ground's height under the camera
 
@@ -85,17 +86,20 @@ local function make(): Wisp
 	e.Squash = NumberSequence.new(-0.75) -- wide and low
 	e.LightInfluence = 1
 	e.LightEmission = 0
-	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 1 - GroundFog.PEAK),
-		NumberSequenceKeypoint.new(0.65, 1 - GroundFog.PEAK),
-		NumberSequenceKeypoint.new(1, 1),
-	})
 	e.LocalTransparencyModifier = 1
 	e.Enabled = false
 	e.Parent = p
 	p.Parent = folder
 	return { part = p, air = e, on = false, leaving = false, high = false, amount = 0, shown = 1 }
+end
+
+local function solid(peak: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 1 - peak),
+		NumberSequenceKeypoint.new(0.65, 1 - peak),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 end
 
 local function free(w: Wisp)
@@ -125,19 +129,33 @@ end
 local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number, top: number, high: boolean, size: number, t: number)
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local ahead = if flat.Magnitude > 0.01 then math.atan2(flat.Z, flat.X) else 0
-	-- Mostly the way you're looking; from above, all round the middle of the view.
-	local a = if high or math.random() < 0.25 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 2.4
-	local r = if high then range * math.sqrt(math.random()) else GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.sqrt(math.random())
-	local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
-	if not FogLook.lies(x, z, t, fog) then
+	-- Cold air runs downhill: of a few places looked at, fog lies in the lowest, so it fills the
+	-- hollows, the water and the road between the hills and leaves the slopes clear.
+	local best: Vector3? = nil
+	local bestScore, bestOpen, bestR = math.huge, false, 0
+	for _ = 1, 5 do
+		-- Mostly the way you're looking; from above, all round the middle of the view.
+		local a = if high or math.random() < 0.15 then math.random() * 2 * math.pi else ahead + (math.random() - 0.5) * 1.7
+		local r = if high then range * math.sqrt(math.random()) else GroundFog.NEAR_FULL + (range - GroundFog.NEAR_FULL) * math.random()
+		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+		if FogLook.lies(x, z, t, fog) then
+			local g, open = openGround(x, z, top, high)
+			if g then
+				-- (From above the hollows hardly show: anywhere will do.)
+				local score = if high then math.random() else g.Y
+				if score < bestScore then
+					best, bestScore, bestOpen, bestR = g, score, open, r
+				end
+			end
+		end
+	end
+	if not best then
 		return
 	end
-	local g, open = openGround(x, z, top, high)
-	if not g then
-		return
-	end
-	if open and not high then
-		size += r * 0.14 -- (banks far off are broader, so they still read at that distance)
+	local g = best
+	local x, z = g.X, g.Z
+	if bestOpen and not high then
+		size += bestR * 0.14 -- (banks far off are broader, so they still read at that distance)
 	end
 	local gap = size * 1.1
 	for _, o in wisps do
@@ -149,11 +167,12 @@ local function lay(w: Wisp, cx: number, cz: number, look: Vector3, range: number
 	local box = size * 1.8
 	w.part.Size = Vector3.new(box, 1, box)
 	-- (The puffs leave its front, along the drift FogLook.lies moves with.)
-	local at = g + Vector3.new(0, size * 0.1, 0)
+	local at = g + Vector3.new(0, size * 0.14, 0)
 	w.part.CFrame = CFrame.lookAt(at, at + Vector3.new(2, 0, 0.9))
 	w.air.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.75, size * 0.12), NumberSequenceKeypoint.new(1, size * 1.15, size * 0.12) })
 	-- (Drawn a little toward the camera, or the ground cuts each puff in half.)
 	w.air.ZOffset = size * 0.35
+	w.air.Transparency = solid(if high then GroundFog.PEAK_HIGH else GroundFog.PEAK)
 	w.on, w.leaving, w.high, w.amount = true, false, high, 0
 	w.air.Enabled = true
 	w.air:Emit(2)
@@ -225,8 +244,9 @@ function GroundFog.step(now: number, t: number, dt: number)
 			local dx, dz = q.X - cx, q.Z - cz
 			local out = dx * dx + dz * dz > (range * 1.15) ^ 2
 			local to = q - pos
-			local behind = to:Dot(look) < 0
-			if away or (out and behind) then
+			local behind = to:Dot(look) < -0.2 * to.Magnitude
+			-- (Unseen ones move round to where you're looking; a quarter stay for when you turn.)
+			if away or (behind and (out or (not high and i % 4 ~= 0))) then
 				free(o)
 			else
 				o.leaving = o.leaving or out or show <= 0.02 or i > pool or high ~= o.high
@@ -263,7 +283,8 @@ function GroundFog.step(now: number, t: number, dt: number)
 			s = make()
 			table.insert(wisps, s)
 		end
-		if s then
+		if s and t - lastLay > 0.1 then
+			lastLay = t
 			lay(s, cx, cz, look, range, pos.Y + (if high then 0 else 60), high, size, t)
 		end
 	end
