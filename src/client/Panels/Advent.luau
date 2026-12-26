@@ -403,7 +403,8 @@ function Advent.open(ctx: any): Instance
 				end
 			end
 		end
-		Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 52), ZIndex = 44, Parent = cardFace }, "Collect!", "green", finish, 24)
+		local _collect, collectFace = Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 52), ZIndex = 44, Parent = cardFace }, "Collect!", "green", finish, 24)
+		Ui.caps(collectFace, "Collect!")
 		-- Tapping round the card collects too, but not the second click of the one that opened the
 		-- door (it skipped the card before it was seen).
 		dim.Activated:Connect(function()

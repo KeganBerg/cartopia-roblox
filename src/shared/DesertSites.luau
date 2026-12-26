@@ -444,28 +444,7 @@ end
 
 -- Its yard on a level pad at the railway's end (Desert.PADS.mine), the portal in the hill's face
 -- behind: found by walking from the yard toward the hill until the ground climbs.
-local function minePortal(): { number }
-	local P = Desert.PADS.mine
-	local hill
-	for _, m in Desert.MESAS do
-		if m.name == "mine" then
-			hill = m
-		end
-	end
-	local du, dv = hill.u - P.u, hill.v - P.v
-	local l = math.sqrt(du * du + dv * dv)
-	du, dv = du / l, dv / l
-	local d = 0
-	while d < 200 do
-		local x, z = at(P.u + du * d, P.v + dv * d)
-		if ground(x, z) > Desert.PAD_Y + 2.5 then
-			break
-		end
-		d += 1
-	end
-	return { P.u + du * d, P.v + dv * d, du, dv }
-end
-Sites.MINE = minePortal()
+Sites.MINE = Desert.mineCut() :: { number }
 
 local function minePieces(): { Piece }
 	local out: { Piece } = {}
@@ -560,7 +539,7 @@ local function minePieces(): { Piece }
 			box(out, "ShackCorner", "Block", sx0 + a * 4, 4.3, sz0 + b * 4.5, 0.5, 7.4, 0.5, WOOD_DARK, "Wood", { lod = "fine" })
 		end
 	end
-	box(out, "ShackRoof", "Block", sx0, 8.6, sz0, 10, 0.4, 11, "#8d8b86", "CorrugatedPlate", { lod = "both", rz = 0.12 })
+	box(out, "ShackRoof", "Block", sx0, 8.6, sz0, 10, 0.4, 11, "#7a5a44", "CorrugatedPlate", { lod = "both", rz = 0.12 })
 	box(out, "ShackDoor", "Block", sx0 + 4.06, 3.6, sz0 - 2, 0.12, 6.2, 3, "#4c3a2a", "WoodPlanks", { lod = "near" })
 	box(out, "DoorFrame", "Block", sx0 + 4.1, 6.85, sz0 - 2, 0.2, 0.4, 3.6, WOOD_DARK, "Wood", { lod = "fine" })
 	box(out, "DoorKnob", "Ball", sx0 + 4.2, 3.6, sz0 - 0.9, 0.3, 0.3, 0.3, "#b08d3c", "Metal", { lod = "fine" })

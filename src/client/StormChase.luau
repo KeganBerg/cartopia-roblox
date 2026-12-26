@@ -322,7 +322,8 @@ local function drawRadar(r: Radar, st: any, at: Vector3, windK: number)
 	local px, pz = rx / m * k * 0.46, rz / m * k * 0.46
 	r.blip.Position = UDim2.fromScale(0.5 + px, 0.5 + pz)
 	-- The probe reach round the funnel, to scale.
-	local D = r.disc.AbsoluteSize.X
+	-- (Its drawn size in UI units: AbsoluteSize is screen pixels, off under the HUD's UIScale.)
+	local D = r.disc.Size.X.Offset
 	local reach = math.max(10, Rules.NEAR / SPAN * D * 0.92)
 	r.ring.Position = r.blip.Position
 	r.ring.Size = UDim2.fromOffset(reach, reach)
