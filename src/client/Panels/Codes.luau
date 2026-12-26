@@ -105,6 +105,7 @@ function Codes.open(ctx: any): Instance
 	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Parent = barBox }, {
 		Ui.round(),
 		Ui.gradient("#8bea5a", "#3fae2a"),
+		Ui.new("UISizeConstraint", { MinSize = Vector2.new(24, 0) }),
 	})
 	local barText = Ui.text({ Name = "Count", Text = "", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = 2, Stroke = 2, StrokeColor = Ui.LINE, Parent = barBox })
 	local rows = Ui.new("Frame", { Name = "Goals", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = goalsCard }, {
@@ -131,9 +132,12 @@ function Codes.open(ctx: any): Instance
 			end
 		end
 		if to then
-			fill.Size = UDim2.fromScale(math.clamp((likes - from) / math.max(1, to - from), 0.04, 1), 1)
+			-- (Never narrower than its round ends, and nothing at all at 0.)
+			fill.Visible = likes > from
+			fill.Size = UDim2.fromScale(math.clamp((likes - from) / math.max(1, to - from), 0, 1), 1)
 			Ui.setText(barText, `👍 {Ui.commas(likes)} / {Ui.commas(to)}`)
 		else
+			fill.Visible = true
 			fill.Size = UDim2.fromScale(1, 1)
 			Ui.setText(barText, if #goals > 0 then `👍 {Ui.commas(likes)} ✔` else `👍 {Ui.commas(likes)}`)
 		end

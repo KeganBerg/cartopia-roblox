@@ -26,6 +26,7 @@ local SEASON = (require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
 local Motion = require(script.Parent.Motion) :: any
+local TownTrees = require(script.Parent.TownTrees) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Detail = require(script.Parent.Detail) :: any
@@ -490,6 +491,16 @@ function ThemePark.start()
 				count += 1
 				if count % BUDGET == 0 then
 					task.wait()
+				end
+			end
+			for _, t in Park.TREES do
+				if folder ~= m then
+					break
+				end
+				local tree = TownTrees.build(t.kind, t.height / TownTrees.HEIGHT[t.kind], { solid = true, shadow = not low, lite = low })
+				if tree then
+					tree:PivotTo(CFrame.new(t.x, t.y, t.z) * CFrame.Angles(0, t.yaw, 0))
+					tree.Parent = m
 				end
 			end
 			if folder ~= m then

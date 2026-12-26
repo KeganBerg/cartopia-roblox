@@ -501,7 +501,9 @@ local function onEvent(e: any, from: any?)
 		showCard()
 		setBest()
 		-- A lap's clock running counts as a race: no EXIT, LEAVE RACE instead.
-		RaceLock.set("laps", leaveLaps)
+		-- (Nothing's lost by leaving a free lap, so it doesn't ask first: "Leave the race?" came up
+		-- after a race was over, its car rolling on round the track.)
+		RaceLock.set("laps", leaveLaps, true)
 	elseif e.op == "off" then
 		if t == track then
 			lapOff()

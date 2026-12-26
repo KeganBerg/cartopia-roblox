@@ -220,7 +220,9 @@ end
 -- The biggest size from `size` down (to `least`) at which `text` fits `room` wide.
 local function fit(text: string, size: number, room: number, least: number?): number
 	local n = size
-	while n > (least or 14) and Ui.textWidth(text, n) > room do
+	-- (With a little slack: drawn letters can run wider than the measure, and a phone cut a car's
+	-- name to "BUMBLE…".)
+	while n > (least or 14) and Ui.textWidth(text, n) * 1.06 > room do
 		n -= 1
 	end
 	return n
@@ -350,7 +352,7 @@ local function bayHero(parent: Instance, order: number, s: any, bay: number, com
 	local tagH = tagSize + 13
 	local cardW = W - 2 * SceneCard.INSET
 	local infoW = if compact then (cardW - showW - 2 * PAD) * 0.58 - 8 else cardW * (1 - showScale) - 2 * PAD
-	local nameFit = fit(d.name, nameSize, infoW - tagW - 10 - 6, 14)
+	local nameFit = fit(d.name, nameSize, infoW - tagW - 10 - 6, 12)
 	Ui.text({ Name = "Name", Text = d.name, TextSize = nameFit, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -(tagW + 10), 0, nameSize + 6), Stroke = 3, Shadow = 3, ZIndex = z + 3, Parent = info })
 	if not compact then
 		rarityBadge(info, r.rarity, tagSize, z + 3, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, math.floor((nameSize + 6 - tagH) / 2)), Parent = info })
@@ -499,7 +501,7 @@ local function lot(parent: Instance, order: number, s: any, onTab: (string) -> (
 		local tagSize = 17
 		local tagW = math.ceil(Ui.textWidth(data.RARITY[pick.rarity].name, tagSize)) + 24
 		local sideW = lotW - 2 * SceneCard.INSET - SHOW - 28
-		Ui.text({ Name = "Name", Text = d.name, TextSize = fit(d.name, 28, sideW - tagW - 16, 16), TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -(tagW + 10), 0, 34), ZIndex = z + 3, Parent = side })
+		Ui.text({ Name = "Name", Text = d.name, TextSize = fit(d.name, 28, sideW - tagW - 16, 13), TextColor3 = LINE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -(tagW + 10), 0, 34), ZIndex = z + 3, Parent = side })
 		rarityBadge(side, pick.rarity, tagSize, z + 3, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 2), Parent = side })
 		local tags = Ui.new("Frame", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, ZIndex = z + 3, Parent = side }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -840,7 +842,9 @@ local function findTab(parent: Instance, order: number, s: any, onTab: (string) 
 			got += 1
 		end
 	end
-	barnCard(parent, order + 1, ctx)
+	-- (Under the search spots until the tutorial's done: on a phone it pushed the only spot a new
+	-- player can afford off the bottom of the screen.)
+	barnCard(parent, if (s.tutorial or 99) < 99 then order + 5 else order + 1, ctx)
 	local dex = Ui.new("Frame", { LayoutOrder = order + 2, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, ZIndex = 4, Parent = parent })
 	Ui.text({ Text = "🔧", TextSize = 24, Size = UDim2.fromOffset(30, 30), ZIndex = 4, Parent = dex })
 	local bar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 40, 0.5, 0), Size = UDim2.new(1, -110, 0, 16), BackgroundColor3 = Color3.fromHex("#dfe6ef"), ClipsDescendants = true, ZIndex = 4, Parent = dex }, {
@@ -1207,7 +1211,9 @@ local function searchScreen(ctx: any, q: any, root: Instance, rerender: () -> ()
 	scene:update(q, { auto = auto, leaving = leaving, magnet = magnet })
 
 	-- Along the top: where, and the way out.
-	Ui.text({ Name = "Title", Text = `{spot.icon} {spot.name}`, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(400, 38), Stroke = 3, Shadow = 3, ZIndex = 21, Parent = screen })
+	-- (Right of Roblox's own buttons on a phone: they sat on the place's name.)
+	local title = Ui.text({ Name = "Title", Text = `{spot.icon} {spot.name}`, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(400, 38), Stroke = 3, Shadow = 3, ZIndex = 21, Parent = screen })
+	Ui.clearTopLeft(title, 14, 8, Ui.scaleOf(screen))
 	Ui.closeButton({ Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(36, 36), ZIndex = 21, Parent = screen }, ctx.close)
 
 	-- One dot per spot: a find's icon once seen, pulsing yellow where the truck has just looked.

@@ -103,7 +103,18 @@ local function show(ctx: any, done: () -> ())
 	end)
 	local W, CW, CH, GAP = 600, 176, 130, 10
 	local h = 80 + 46 + 28 + 36 + 10 + 2 * CH + GAP + 12 + 46 + 16
-	local _, card = Kit.card(overlay, W, h, 50)
+	-- (On a phone the card with its car on top is taller than the screen: it's drawn a little smaller
+	-- there, or Let's go! ran off the bottom.)
+	local viewH = (ctx.gui :: GuiObject).AbsoluteSize.Y
+	local hud = (ctx.gui :: GuiObject):FindFirstChildOfClass("UIScale")
+	if hud and hud.Scale > 0 then
+		viewH /= hud.Scale
+	end
+	local fit = if viewH < 2 then 1 else math.min(1, viewH / (h + 88 + 32))
+	local holder = Ui.new("Frame", { Name = "Fit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1 / fit, 1 / fit), BackgroundTransparency = 1, ZIndex = 2, Parent = overlay }, {
+		Ui.new("UIScale", { Scale = fit }),
+	})
+	local _, card = Kit.card(holder, W, h, 44)
 	-- The dream car rides on the card's top edge.
 	local hero = Kit.carThumb(dream.id, UDim2.fromOffset(260, 170), dream.colors[1])
 	hero.AnchorPoint = Vector2.new(0.5, 0)
@@ -142,7 +153,10 @@ end
 
 function GoalSplash.start(ctx: any)
 	local function look()
-		if due(store.useGame.getState()) then
+		-- (Queued from the last step on, a level-up up or not: closing that card changes nothing on
+		-- the server, so no news came to look again and the goal turned up minutes later, once a car
+		-- was sent on a job; phone play-through 2026-12-26. The queue itself waits its turn, below.)
+		if store.useGame.getState().tutorial == GoalSplash.TUTORIAL_STEPS then
 			Kit.push(ctx, "goal", 6, function(done)
 				show(ctx, done)
 			end, function()
