@@ -107,6 +107,22 @@ local function cage(out: { Piece }, name: string, a: number, y: number, b: numbe
 	end
 end
 
+-- A gable's wall under a pitched roof, its top edges running clean along the slopes: a band up to
+-- where the roof meets the wall's ends and a wedge each side of the ridge. (Rows of boards stepping
+-- in left dark notches under the roof.) (a, y, b): the middle of its foot; hw: half the wall's width;
+-- half, rise: the roof's half width and height over y; along: which way the wall runs.
+function Town.gable(out: { Piece }, name: string, along: "x" | "z", a: number, y: number, b: number, hw: number, half: number, rise: number, thick: number, c: string, lod: string)
+	local band = rise * (1 - hw / half)
+	local up = rise - band
+	local x = along == "x"
+	if band > 0.05 then
+		box(out, name, "Block", a, y + band / 2, b, if x then 2 * hw else thick, band, if x then thick else 2 * hw, c, "WoodPlanks", { lod = lod })
+	end
+	for _, f in { -1, 1 } do
+		box(out, name, "Wedge", a + (if x then f * hw / 2 else 0), y + band + up / 2, b + (if x then 0 else f * hw / 2), thick, up, hw, c, "WoodPlanks", { lod = lod, ry = if x then -f * HALF_PI elseif f > 0 then math.pi else 0 })
+	end
+end
+
 -- A park bench whose legs are drawn as far as its seat is, so on phones none floats.
 function Town.bench(out: { Piece }, a: number, y: number, b: number, face: number)
 	local from = #out + 1
@@ -507,13 +523,10 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 		end
 	end
 	put("RidgeSnow", "Cylinder", 0, top + rise + 1.05, rb, rd - 0.4, 1.4, 1.4, SNOW, "Snow", { lod = "near", ry = HALF_PI })
-	-- The front gable: boards stepping in under the roof, a carved board along each edge, a round
+	-- The front gable: boarded up to the roof, a carved board along each edge, a round
 	-- window in it, a little hood over the balcony door's window.
-	for k = 0, 4 do
-		local gw = (W + 2.4) * (1 - (k + 0.5) / 5)
-		put("Gable", "Block", 0, top + (k + 0.5) * rise / 5, -0.9, gw, rise / 5, 0.8, timber, "WoodPlanks", { lod = if k < 3 then "both" else "near" })
-		put("GableBack", "Block", 0, top + (k + 0.5) * rise / 5, D + 0.6, gw, rise / 5, 0.8, timber, "WoodPlanks", { lod = if k < 3 then "both" else "near" })
-	end
+	Town.gable(out, "Gable", "x", 0, top, -0.9, W / 2 + 1.2, half, rise, 0.8, timber, "both")
+	Town.gable(out, "GableBack", "x", 0, top, D + 0.6, W / 2 + 1.2, half, rise, 0.8, timber, "both")
 	for _, sx in { -1, 1 } do
 		put("Bargeboard", "Block", sx * half / 2, top + rise / 2 - 0.25, fb + 0.2, len + 0.2, 0.9, 0.35, trim, "Wood", { lod = "near", rz = -sx * ang })
 		put("Bargeboard", "Block", sx * half / 2, top + rise / 2 - 0.25, bb - 0.2, len + 0.2, 0.9, 0.35, trim, "Wood", { lod = "near", rz = -sx * ang })

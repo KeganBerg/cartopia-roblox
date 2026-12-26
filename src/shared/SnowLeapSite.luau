@@ -397,11 +397,13 @@ local function benches(ys: (number, number) -> number, seed: number, floor: numb
 end
 
 -- The week's board (its face toward -z; client/SnowLeap writes on it), timber, a roof of snow.
-local function board(low: number): { Piece }
+local function board(lows: { number }): { Piece }
 	local out: Out = {}
 	local B = Leap.BOARD
 	local y = B.up
 	for _, e in { -1, 1 } do
+		-- (Each foot on its own bit of the slope.)
+		local low = if e < 0 then lows[1] else lows[2]
 		box(out, "BoardPost", "Block", e * (B.w / 2 + 0.9), (y + B.h / 2 + 3 + low) / 2, 0.9, 1.5, y + B.h / 2 + 3 - low, 1.5, TIMBER, "Wood", { lod = "both", solid = true })
 		box(out, "BoardFoot", "Block", e * (B.w / 2 + 0.9), low + 1.2, 0.8, 3.4, 2.4, 3.4, "#8d8f94", "Cobblestone", { lod = "near", solid = true })
 		span(out, "BoardStay", "Block", { e * (B.w / 2 + 0.9), y - 2, 1.4 }, { e * (B.w / 2 + 0.9), low + 0.6, 7 }, 0.7, 0.7, TIMBER_DARK, "Wood", { lod = "near" })
@@ -540,7 +542,7 @@ function Site.spots(): { { [string]: any } }
 		local x, y, z, yaw = Leap.board(i, ground)
 		local f = { x = x, y = y - Leap.BOARD.up, z = z, yaw = yaw }
 		add(f, "leapboard", function()
-			return board(math.min(under(f, -16, 1), under(f, 16, 1), 0) - 0.6)
+			return board({ under(f, -16, 1) - 0.6, under(f, 16, 1) - 0.6 })
 		end)
 	end
 	add(at(Leap.LIFT_PAD.s, Leap.LIFT_PAD.o, math.pi), "leaplift", lift, true)

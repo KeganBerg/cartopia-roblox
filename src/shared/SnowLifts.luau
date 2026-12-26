@@ -25,6 +25,7 @@ end
 
 local Snow = shared("Snowcrest")
 local Kit = shared("IslandKit")
+local Town = shared("SnowTown")
 
 local Lifts = {}
 
@@ -677,12 +678,9 @@ local function gondolaHall(l: Lift, at: string): { Piece }
 			local z = math.clamp(z0 + k * D / bays, z0 + 1, z0 + D - 1)
 			span(out, "HallRafter", "Block", { 0, H + rise - 0.9, z }, { e * (half - 1), H - 0.4, z }, 0.8, 1, TIMBER_DARK, "Wood", { lod = "near" })
 		end
-		-- Each gable: boards stepping up under the roof, bargeboards, the opening under it.
+		-- Each gable: boarded up to the roof, bargeboards, the opening under it.
 		local zg = if e < 0 then z0 else z1
-		for k = 0, 5 do
-			local gw = W * (1 - (k + 0.5) / 6.3)
-			box(out, "HallGable", "Block", 0, H + 0.2 + (k + 0.5) * rise / 6.3, zg, gw, rise / 6.3, 0.8, if k % 2 == 0 then TIMBER else "#83563a", "WoodPlanks", { lod = "both" })
-		end
+		Town.gable(out, "HallGable", "x", 0, H, zg, W / 2, half, rise, 0.8, "#83563a", "both")
 		for _, f in { -1, 1 } do
 			box(out, "HallBarge", "Block", f * half / 2, H + rise / 2 - 0.1, zc + e * (RL / 2 + 0.1), len + 0.3, 1.3, 0.5, CREAM, "Wood", { lod = "near", rz = -f * ang })
 		end

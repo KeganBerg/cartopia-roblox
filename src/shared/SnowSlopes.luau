@@ -176,7 +176,7 @@ local function timeBoard(r: any): { Piece }
 	local y = B.up
 	for _, e in { -1, 1 } do
 		box(out, "BoardLeg", "Block", e * (B.w / 2 + 0.3), (y + B.h / 2 + 3.2) / 2 - 0.6, 0.3, 0.9, y + B.h / 2 + 4.4, 0.9, TIMBER, "Wood", { lod = "both", solid = true })
-		box(out, "BoardFootSnow", "Ball", e * (B.w / 2 + 0.3), 0.1, 0.3, 2.6, 1, 2.6, SNOW, "Snow", { lod = "near" })
+		box(out, "BoardFootSnow", "Ball", e * (B.w / 2 + 0.3), -0.4, 0.3, 3, 2.2, 3, SNOW, "Snow", { lod = "near" })
 		box(out, "BoardFrame", "Block", 0, y + e * (B.h / 2 + 0.3), 0.2, B.w, 0.6, 0.8, TIMBER_DARK, "Wood", { lod = "near" })
 	end
 	box(out, "BoardPanel", "Block", 0, y, 0.2, B.w, B.h, 0.4, "#13283d", "SmoothPlastic", { lod = "both", solid = true, noFrame = true })
