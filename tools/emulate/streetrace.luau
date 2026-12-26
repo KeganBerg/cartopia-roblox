@@ -48,6 +48,18 @@ local Trials = emu.require(SSS.Server.Trials)
 local Gates = emu.require(SSS.Server.TrialGates)
 local Gui = require("./gui")
 
+-- (The traffic reads the player's settings.)
+do
+	local players = game:GetService("Players")
+	if not players.LocalPlayer then
+		local pl = Instance.new("Player")
+		pl.Name = "Player1"
+		pl.UserId = 1
+		players.LocalPlayer = pl
+		pl.Parent = players
+	end
+end
+
 local world = Instance.new("Folder")
 world.Name = "World"
 world:SetAttribute("Pitch", 1400)
@@ -92,7 +104,7 @@ local function near(x, z, r)
 end
 local function add(shape, cf, size, color, material, transparency)
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = string.gsub(color, "#", ""), material = material or "SmoothPlastic", transparency = transparency or 0 })
+	table.insert(parts, { shape = shape, cf = { x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 }, size = { size.X, size.Y, size.Z }, color = (string.gsub(color or "#9a9a9a", "#", "")), material = material or "SmoothPlastic", transparency = transparency or 0 })
 end
 local function model(m)
 	for _, d in m:GetDescendants() do
@@ -176,6 +188,7 @@ if along > 0 then
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))
 print(`  wrote {#parts} parts to {out}`)
+fs.writeFile(`{(string.gsub(out, "%.json$", ""))}-cam.json`, serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = 70, far = 8000 }))
 print(`  camera: {serde.encode("json", { from = { eye.X, eye.Y, eye.Z }, at = { look.X, look.Y, look.Z }, fov = 70, far = 8000 })}`)
 
 -- The race's screens.

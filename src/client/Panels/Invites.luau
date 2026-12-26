@@ -5,6 +5,7 @@
 
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local LiveDuels = require(script.Parent.Parent.LiveDuels)
 
 local Invites = {}
@@ -54,7 +55,7 @@ function Invites.open(ctx: any): Instance
 				end)
 				if ok and pic then
 					pic.Position = UDim2.fromOffset(8, 15)
-					pic.Parent = row
+					CarStand.put(pic, row, { aspect = 112 / 78 })
 				end
 			end
 			local name = tostring(inv.name or "A driver")

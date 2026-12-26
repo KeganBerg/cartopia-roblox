@@ -119,9 +119,9 @@ end
 Emu.resumeWaits()
 
 -- Cars on the grid for the Grand Prix shots: plain car-sized blocks (the real cars are the
--- player's own).
+-- player's own). GRID_CARS=0: an empty grid.
 local carColors = { "#e0262f", "#2d7bf0", "#ffd23f", "#37c871", "#ff7a1a", "#8e44ad" }
-for i = 1, 6 do
+for i = 1, if process.env.GRID_CARS == "0" then 0 else 6 do
 	local g = R.GRID[i]
 	local body = Instance.new("Part")
 	body.Anchored = true

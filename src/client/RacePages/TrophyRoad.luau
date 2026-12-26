@@ -16,6 +16,7 @@ local Remote = require(script.Parent.Parent.Remote)
 local Ui = require(script.Parent.Parent.Ui)
 local Icons = require(script.Parent.Parent.Icons)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 
 local TrophyRoad = {}
 TrophyRoad.id = "road"
@@ -152,7 +153,7 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 		pic.AnchorPoint = Vector2.new(0.5, 1)
 		pic.Position = UDim2.new(0, carX, 0.97, 0)
 		pic.ZIndex = 3
-		pic.Parent = road
+		CarStand.put(pic, road, { aspect = 150 / 84, foot = true })
 	end
 
 	-- ── The stops in a row, tap one to look at it (.tr-chips) ─────────────────────────────────

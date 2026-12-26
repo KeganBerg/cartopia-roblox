@@ -15,6 +15,7 @@ local raceCar = require(Game.raceCar) :: any
 local Remote = require(script.Parent.Parent.Remote)
 local Ui = require(script.Parent.Parent.Ui)
 local Thumb = require(script.Parent.Parent.Thumb)
+local CarStand = require(script.Parent.Parent.CarStand)
 local DragStrip = require(script.Parent.Parent.DragStrip)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 
@@ -40,7 +41,7 @@ end
 Trial.last = nil :: any
 
 -- A car picture from a board row's look (its paint and parts).
-local function rowCar(look: any, size: UDim2): GuiObject?
+local function rowCar(look: any, size: UDim2): ViewportFrame?
 	if type(look) ~= "table" or not look.model then
 		return nil
 	end
@@ -85,7 +86,7 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 				pic.AnchorPoint = Vector2.new(0.5, 1)
 				pic.Position = UDim2.new(0.5, 0, 0, 4)
 				pic.ZIndex = 3
-				pic.Parent = step
+				CarStand.put(pic, step, { aspect = 1.8, foot = true })
 			end
 			Ui.text({ Text = string.format("%.3f", r.t), TextSize = 14, TextColor3 = Ui.INK, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = step })
 		end
@@ -136,7 +137,7 @@ local function draw(page: Frame, ctx: any, api: any, info: any)
 		local pic = rowCar(r.look, UDim2.fromOffset(56, 40))
 		if pic then
 			pic.Position = UDim2.fromOffset(38, 3)
-			pic.Parent = row
+			CarStand.put(pic, row, { aspect = 1.4 })
 		end
 		Ui.text({ Text = r.town or "Racer", Body = true, Weight = "heavy", TextSize = 14, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(100, 4), Size = UDim2.new(1, -190, 0, 20), Parent = row })
 		Ui.text({ Text = `{r.car or ""}  PI {r.pi or "?"}`, Body = true, TextSize = 12, TextColor3 = Ui.MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(100, 24), Size = UDim2.new(1, -190, 0, 16), Parent = row })
