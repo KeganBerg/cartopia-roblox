@@ -116,7 +116,7 @@ local function bestText(state: any, id: string): string
 	local best = ""
 	if b.best and b.best > 0 then
 		best = if id == "pit"
-			then ` ⏱ {b.best}s`
+			then ` ⏱ {string.format("%.1f", b.best)}s` -- (as the board shows it)
 			elseif id == "delivery" then ` 🍕 {b.best}`
 			elseif id == "stunt" then ` 🔥 {Ui.commas(b.best)}`
 			else ` 🚗 {b.best}`

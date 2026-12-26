@@ -253,7 +253,8 @@ local GRIP = Vector3.new(0, 0.14, 0.19)
 -- TownLife's bones: hips, torso, head, then thighs, shins and arms (left, right) from 4 to 9.
 local TORSO, HEAD = 2, 3
 local THIGH = 0.115
-local SHOULDER = Vector3.new(0.105, 0.255, 0)
+-- (TownLife.SHOULDER and HIP_X: LakeLife loads TownLife only when the fisherman is built.)
+local SHOULDER = Vector3.new(0.1425, 0.255, 0)
 -- LakeLife.tsx LOOK: red check shirt, orange life vest, old trousers, an olive bucket hat and a
 -- grey stubble beard.
 local LOOK = { shirt = "#b71c1c", check = "#7f1010", vest = "#ff7043", pants = "#6d5f45", skin = "#e0ac69", hat = "#556b2f", boot = "#3e2723", beard = "#a8a29a" }
@@ -524,6 +525,8 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 		p.colors.shirt, p.colors.pants, p.colors.skin, p.colors.hair = LOOK.check, LOOK.pants, LOOK.skin, LOOK.beard
 		p.look.top, p.look.coat, p.look.hair, p.look.hat = "jacket", LOOK.shirt, "cap", LOOK.hat
 		p.look.shorts, p.look.shoes = false, LOOK.boot
+		p.look.body = "blocky" -- (the vest and his pose are fitted to the blocky body)
+		p.look.keep, p.look.skirt = true, nil
 		local fig = TownLife._figure(p, folder)
 		local bits: { Bit } = {}
 		for _, b in fig.bits do
@@ -533,7 +536,7 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 			table.insert(bits, { part = x, bone = bone, off = off, near = near })
 		end
 		-- The life vest over the jacket, the hat's brim, and the stubble.
-		add(part(fig.model, Enum.PartType.Cylinder, Vector3.new(0.13, 0.186, 0.186) * K, LOOK.vest), TORSO, CFrame.new(0, 0.165 * K, 0) * UPRIGHT, false)
+		add(part(fig.model, Enum.PartType.Block, Vector3.new(TownLife.CHEST_W + 0.012, 0.13, TownLife.CHEST_D + 0.012) * K, LOOK.vest), TORSO, CFrame.new(0, 0.165 * K, 0), false)
 		add(part(fig.model, Enum.PartType.Cylinder, Vector3.new(0.01, 0.25, 0.25) * K, LOOK.hat), HEAD, CFrame.new(0, 0.03 * K, -0.005 * K) * UPRIGHT, false)
 		add(ellipsoid(fig.model, Vector3.new(0.13, 0.07, 0.08) * K, LOOK.beard), HEAD, CFrame.new(0, -0.04 * K, 0.035 * K), true)
 		for _, b in bits do
@@ -876,7 +879,7 @@ function Life.stepFisher(self: Life, dt: number, eye: Vector3?, list: { BasePart
 	local head = torso * CFrame.new(0, 0.36 * K, 0) * CFrame.Angles(f.lean * 0.6, 0, 0)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
-		local thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(-math.pi / 2 - 0.25, 0, 0)
+		local thigh = hips * CFrame.new(s * 0.05 * K, 0, 0) * CFrame.Angles(-math.pi / 2 - 0.25, 0, 0)
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 	end

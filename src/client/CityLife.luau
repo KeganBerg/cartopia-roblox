@@ -721,6 +721,7 @@ local function makeMedic(): Medic
 	p.colors.pants = "#263238"
 	p.look.top = "jacket"
 	p.look.coat = "#2e7d32"
+	p.look.skirt = nil
 	p.look.hair = "cap"
 	p.look.hat = "#2e7d32"
 	p.look.shorts = false

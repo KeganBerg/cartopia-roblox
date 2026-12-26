@@ -391,11 +391,12 @@ export function mesh(shape) {
     if (flip) idx.push(a, c, b, a, d, c)
     else idx.push(a, b, c, a, c, d)
   }
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+  // (From the box's own first corner, so a shape it cuts is closed on that side too.)
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const inside = V[at(i, j, k)] < 0
-    if (i < nx - 1 && inside !== V[at(i + 1, j, k)] < 0) quad(vid[cell(i, j - 1, k - 1)], vid[cell(i, j, k - 1)], vid[cell(i, j, k)], vid[cell(i, j - 1, k)], !inside)
-    if (j < ny - 1 && inside !== V[at(i, j + 1, k)] < 0) quad(vid[cell(i - 1, j, k - 1)], vid[cell(i - 1, j, k)], vid[cell(i, j, k)], vid[cell(i, j, k - 1)], !inside)
-    if (k < nz - 1 && inside !== V[at(i, j, k + 1)] < 0) quad(vid[cell(i - 1, j - 1, k)], vid[cell(i, j - 1, k)], vid[cell(i, j, k)], vid[cell(i - 1, j, k)], !inside)
+    if (j && k && inside !== V[at(i + 1, j, k)] < 0) quad(vid[cell(i, j - 1, k - 1)], vid[cell(i, j, k - 1)], vid[cell(i, j, k)], vid[cell(i, j - 1, k)], !inside)
+    if (i && k && inside !== V[at(i, j + 1, k)] < 0) quad(vid[cell(i - 1, j, k - 1)], vid[cell(i - 1, j, k)], vid[cell(i, j, k)], vid[cell(i, j, k - 1)], !inside)
+    if (i && j && inside !== V[at(i, j, k + 1)] < 0) quad(vid[cell(i - 1, j - 1, k)], vid[cell(i, j - 1, k)], vid[cell(i, j, k)], vid[cell(i - 1, j, k)], !inside)
   }
   return { pos, idx }
 }
@@ -413,14 +414,8 @@ export const r4 = (x) => Math.round(x * 1e4) / 1e4
 export function surface(f, shape, tris) {
   const extent = Math.max(...shape.hi.map((x, k) => x - shape.lo[k]))
   const raw = mesh({ ...shape, f })
-  for (let i = 0; i < raw.idx.length; i += 3) {
-    const [a, b, c] = [raw.idx[i], raw.idx[i + 1], raw.idx[i + 2]].map((v) => raw.pos.slice(v * 3, v * 3 + 3))
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
-    const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]
-    const g = grad(f, ...m)
-    if (n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0) [raw.idx[i + 1], raw.idx[i + 2]] = [raw.idx[i + 2], raw.idx[i + 1]]
-  }
+  // (Its triangles already face out, all of them. Turning each by the field's slope at its middle, as
+  // this once did, turned some over in the creases between curls and feathers: holes, in Roblox.)
   const target = Math.min(raw.idx.length, tris * 3)
   const [simple] = MeshoptSimplifier.simplify(new Uint32Array(raw.idx), new Float32Array(raw.pos), 3, target, (shape.err ?? 0.02 * extent) / extent, [])
   return { pos: raw.pos, idx: Array.from(simple), before: raw.idx.length / 3 }
