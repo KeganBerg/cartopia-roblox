@@ -1283,7 +1283,6 @@ function Hud.start()
 	Ui.emojiIcon({ Text = "🏁", TextSize = 26, Size = UDim2.fromScale(1, 1), Parent = duelFace })
 	local duelBadge, duelText = Ui.badge(duelFace)
 	duelBadge.Visible = true
-	local duelsSeen = 0
 	-- After the welcome-back and daily screens have had their turn.
 	local startedAt = os.clock()
 	local collectShadow, collect = Ui.shadowed({ Name = "CollectAll", Position = UDim2.fromOffset(2, TILE_H + COL_GAP), Size = UDim2.fromOffset(TILE, TILE), Parent = dock }, { radius = 16, stroke = 3, drop = 5, dark = 0.3, class = "TextButton", color = Color3.fromHex("#ffca28") })
@@ -1468,11 +1467,6 @@ function Hud.start()
 		setShown(duelBell, challenges > 0 and not visiting and not inTutorial and not Placement.active())
 		duelBell.Position = UDim2.new(1, if wants(bell) then -152 else -96, 1, -207)
 		Ui.setText(duelText, tostring(challenges))
-		-- A new challenge rings once.
-		if challenges > duelsSeen then
-			Sfx.challenge()
-		end
-		duelsSeen = challenges
 		-- Pops the mail open once, when nothing else is on screen and the tutorial is done.
 		if waiting > 0 and not mailShown and not open and not visiting and not inTutorial and not Placement.active() and not Picking.active() and os.clock() - startedAt > 20 then
 			mailShown = true

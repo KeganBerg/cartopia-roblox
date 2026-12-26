@@ -9,7 +9,10 @@
 -- "LeadersInfo". Without DataStores (tests, the emulator) everything lives in memory.
 --
 -- Rows are written when a town is saved, at most once a minute a player and only when a number
--- changed; reads are cached for a minute, so a busy menu doesn't use up the DataStore budget.
+-- changed. A board is read at most once a minute, and each player's details at most once in
+-- INFO_FRESH (the same players top most boards), so a busy menu doesn't use up the DataStore budget.
+
+local Gather = require("./Gather")
 
 local Leaders = {}
 Leaders.__index = Leaders
@@ -18,6 +21,7 @@ Leaders.METRICS = { "power", "race_wins", "trophies", "level" }
 local FRESH = 60
 local WRITE_GAP = 60
 local TOP = 50
+local INFO_FRESH = 300
 
 export type Stats = { power: number, race_wins: number, trophies: number, level: number }
 export type Info = { name: string, town: string, level: number, stats: Stats, crew: any? }
@@ -37,13 +41,14 @@ export type Leaders = typeof(setmetatable(
 		cache: { [string]: { at: number, value: any } },
 		last: { [number]: { at: number, key: string, crew: string? } },
 		bases: { [string]: Stats },
+		infos: { [number]: { at: number, info: any } },
 	},
 	Leaders
 ))
 
 -- backend: DataStores, or nil for memory; clock: seconds; week: this week's key ("2026-W42").
 function Leaders.new(backend: Backend?, clock: () -> number, week: () -> string): Leaders
-	return setmetatable({ backend = backend, clock = clock, week = week, mem = {}, memPlain = {}, cache = {}, last = {}, bases = {} }, Leaders)
+	return setmetatable({ backend = backend, clock = clock, week = week, mem = {}, memPlain = {}, cache = {}, last = {}, bases = {}, infos = {} }, Leaders)
 end
 
 -- A save's numbers for the boards. power: data.garagePower(cars).
@@ -137,7 +142,9 @@ function Leaders.record(self: Leaders, userId: number, name: string, town: strin
 		self:_set(Leaders._board(m), userId, v)
 		self:_set(Leaders._board(m, week), userId, math.max(0, v - ((base :: any)[m] or v)))
 	end
-	self:_setPlain("LeadersInfo", userId, { name = name, town = town, level = stats.level, stats = stats, crew = badge })
+	local info = { name = name, town = town, level = stats.level, stats = stats, crew = badge }
+	self.infos[userId] = { at = now, info = info }
+	self:_setPlain("LeadersInfo", userId, info)
 end
 
 -- The top rows of a board: { id, value } best first.
@@ -200,6 +207,30 @@ function Leaders.board(self: Leaders, metric: string, period: string, me: number
 	return rows, mine
 end
 
+-- The details of these players: the ones read (or written here) lately, the rest read side by side.
+function Leaders._details(self: Leaders, ids: { number }): { [number]: any }
+	local now = self.clock()
+	local out: { [number]: any } = {}
+	local missing: { number } = {}
+	for _, id in ids do
+		local c = self.infos[id]
+		if c and now - c.at < INFO_FRESH then
+			out[id] = c.info
+		else
+			table.insert(missing, id)
+		end
+	end
+	for id, info in Gather.all(missing, function(id: number): any
+		return self:_getPlain("LeadersInfo", id)
+	end) do
+		if type(info) == "table" then
+			self.infos[id] = { at = now, info = info }
+			out[id] = info
+		end
+	end
+	return out
+end
+
 -- A board's rows with their details, read at most once a minute. gained: leave out the ones who
 -- gained nothing; decode: what a stored value means (the Depths board's).
 function Leaders._rows(self: Leaders, board: string, gained: boolean, decode: ((number) -> number)?): { Row }
@@ -210,11 +241,16 @@ function Leaders._rows(self: Leaders, board: string, gained: boolean, decode: ((
 		rows = c.value
 	else
 		rows = {}
+		local top, ids = {}, {}
 		for _, e in self:_sorted(board, TOP) do
-			if gained and e.value <= 0 then
-				continue
+			if not gained or e.value > 0 then
+				table.insert(top, e)
+				table.insert(ids, e.id)
 			end
-			local info = self:_getPlain("LeadersInfo", e.id)
+		end
+		local details = self:_details(ids)
+		for _, e in top do
+			local info = details[e.id]
 			if type(info) ~= "table" then
 				info = {}
 			end
@@ -327,6 +363,7 @@ end
 -- Forgets the cached boards (after a write the asker should see at once, in tests).
 function Leaders.refresh(self: Leaders)
 	self.cache = {}
+	self.infos = {}
 end
 
 return Leaders
