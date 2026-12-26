@@ -899,6 +899,22 @@ function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: 
 	return shadow, face
 end
 
+-- How much the UIScales over a GUI object shrink or grow it: AbsoluteSize, AbsolutePosition and
+-- TextBounds are screen pixels, so divide by this to lay things out in UI units (a laptop's HUD
+-- runs below 1, and a screen-pixel width read as UI units drew things off centre, 2026-12-26).
+function Ui.scaleOf(g: Instance): number
+	local k = 1
+	local p: Instance? = g
+	while p and not p:IsA("LayerCollector") do
+		local us = p:FindFirstChildOfClass("UIScale")
+		if us and us.Scale > 0 then
+			k *= us.Scale
+		end
+		p = p.Parent
+	end
+	return k
+end
+
 -- A button's words in capitals (on a pop-up's prize card): Luckiest Guy's lowercase letters are
 -- smaller capitals of their own, so "Collect!" drew a short "e" among tall letters (Kegan's Mac,
 -- 2026-12-26). Translated first, since the dictionaries hold the written words, not capitals; a
@@ -1440,7 +1456,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		end
 	end
 	local function check()
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		fit(w)
 		-- The canvas is never narrower than the row, so the tabs can stretch across it.
 		if w > 0 and row.CanvasSize.X.Offset ~= math.max(natural + 28, w) then
@@ -1451,7 +1467,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 		arrow.Visible = over
 	end
 	arrow.Activated:Connect(function()
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		row.CanvasPosition = Vector2.new(math.min(row.CanvasPosition.X + w * 0.7, math.max(0, natural + 28 - w)), 0)
 		check()
 	end)
@@ -1495,7 +1511,7 @@ function Ui.tabs(parent: Instance, items: { { id: string, label: string } }, val
 			end
 		end
 		-- Bring the picked tab into view, clear of the › strip.
-		local w = row.AbsoluteSize.X
+		local w = row.AbsoluteSize.X / Ui.scaleOf(row)
 		if w > 0 then
 			local left = 14
 			for i, it in items do
