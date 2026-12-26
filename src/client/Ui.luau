@@ -899,6 +899,25 @@ function Ui.buy(props: { [string]: any }, text: string, kind: string?, onClick: 
 	return shadow, face
 end
 
+-- A button's words in capitals (on a pop-up's prize card): Luckiest Guy's lowercase letters are
+-- smaller capitals of their own, so "Collect!" drew a short "e" among tall letters (Kegan's Mac,
+-- 2026-12-26). Translated first, since the dictionaries hold the written words, not capitals; a
+-- card lives seconds, so its button isn't swapped again on a language change.
+function Ui.caps(face: GuiObject, text: string)
+	local label = face:FindFirstChild("Label") :: TextLabel?
+	if label then
+		label:SetAttribute("NoI18n", true)
+		-- (The written words, for the test harness that presses buttons by what they say.)
+		label:SetAttribute("Words", text)
+		label.Text = string.upper(Ui.translate(text))
+		-- (Its letters over the shadow follow on Roblox; the preview emulator fires no signals.)
+		local face2 = label:FindFirstChild("Face") :: TextLabel?
+		if face2 then
+			face2.Text = label.Text
+		end
+	end
+end
+
 -- A light that sweeps across a button now and then, and the words breathe: something is ready to
 -- take (Collect, Claim, a free roll). Off with Reduced Motion.
 -- (`phase`: seconds into the cycle it starts, so a row of shines sweeps one after another.)
