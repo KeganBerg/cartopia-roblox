@@ -56,6 +56,8 @@ local Tutorial = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Hud = {}
 -- Opens a menu by the web's panel name, as the HUD's buttons do (set once the HUD has started).
 Hud.open = nil :: ((name: string, arg: any?) -> ())?
+-- Closes whatever menu is open (tools/studio/MenuAudit steps through the menus with these two).
+Hud.close = nil :: (() -> ())?
 -- A toast from anywhere (client/HomeView, client/HomeFurnish), once the HUD is up.
 Hud.toast = nil :: ((text: string) -> ())?
 
@@ -412,6 +414,7 @@ function Hud.start()
 
 	-- Other screens open menus too (the town squares' Crate Carousel, client/TownSquare).
 	Hud.open = ctx.open
+	Hud.close = ctx.close
 	Hud.toast = toast
 	-- News toasts other modules drop straight into Toasts wait while any menu or pop-up is up
 	-- (they're the town's and world's news, not the menu's answers), then show as ours.
@@ -1698,8 +1701,12 @@ function Hud.start()
 	-- Driving on a computer: the bottom dock (SHOP, CARS, EDIT, STORE...) is for the town and
 	-- sat over the road the whole drive (laptop new-player run, 2026-12-21). It comes back on
 	-- getting out; the keys, counters and goal stay.
+	-- The right-hand column keeps only RACE and the Drive / My Town tile too (Kegan, 2026-12-26:
+	-- the screen is getting crowded; his pick of the tidy-up ideas): Goals and Collect, free cam,
+	-- Warp, the photo dock and Your cars come back on getting out.
 	local DESK_DRIVE_HIDE: { [string]: boolean } = {
 		BottomBar = true,
+		Dock = true, FreeCam = true, Warp = true, ShotDock = true, CallCar = true,
 	}
 	local function deskDrive(): boolean
 		return not UserInputService.TouchEnabled

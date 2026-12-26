@@ -93,7 +93,8 @@ export function letters(n) {
   if (!size) return null
   const ls = lines(face, text, size, w, n.wrapped)
   const widths = ls.map((l) => lineWidth(face, l, size))
-  const textW = Math.max(...widths)
+  // (A Studio dump, tools/studio/MenuAudit, carries Roblox's own TextBounds: the real width.)
+  const textW = n.tb && !n.scaled ? n.tb[0] : Math.max(...widths)
   const lh = lineHeight(face, size)
   const blockH = ls.length * lh
   // The line boxes, placed as the label's alignment puts them.
@@ -109,7 +110,7 @@ export function letters(n) {
 
 // A box text must keep inside: anything drawn (a fill, an outline, a picture), as render.mjs's
 // TEXT_AUDIT counts them.
-const drawn = (n) => ((n.bg != null && (n.bgT ?? 0) < 0.6 && !(n.grad && Math.max(n.grad.t0 ?? 0, n.grad.t1 ?? 0) > 0.5)) || (n.stroke && n.stroke[2] < 0.6) || n.image) && n.abs[2] >= 8 && n.abs[3] >= 8
+export const drawn = (n) => ((n.bg != null && (n.bgT ?? 0) < 0.6 && !(n.grad && Math.max(n.grad.t0 ?? 0, n.grad.t1 ?? 0) > 0.5)) || (n.stroke && n.stroke[2] < 0.6) || n.image) && n.abs[2] >= 8 && n.abs[3] >= 8
 
 // (Lune writes an empty list as {}.)
 const kids = (n) => (Array.isArray(n.children) ? n.children : [])
