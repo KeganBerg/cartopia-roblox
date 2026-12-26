@@ -3485,9 +3485,10 @@ do
 		end
 	end
 	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells) and the Sundown Badlands' 25
-	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets): found ones kept with the side quests;
-	-- all of a set pay Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber
-	-- and Coral Reef, Prospector and Desert Copper).
+	-- gold nuggets (server/DesertNuggets, shared/DesertNuggets) and Snowcrest Peaks' 25 snow globes
+	-- (server/SnowGlobes, shared/SnowGlobes): found ones kept with the side quests; all of a set pay
+	-- Kegan's prize (each 75,000 coins, 750 gems, and its title and paint: Beachcomber and Coral Reef,
+	-- Prospector and Desert Copper, Globe Hunter and Glacier Pearl).
 	do
 		local findOpts = {
 			sideQuests = sideQuests,
@@ -3532,7 +3533,7 @@ do
 				return ok
 			end,
 		}
-		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets } do
+		for name, module in { ["Island shells"] = script.IslandShells, ["Desert nuggets"] = script.DesertNuggets, ["Snow globes"] = script.SnowGlobes } do
 			local okS, errS = pcall((require(module) :: any).start, remotes, findOpts)
 			if not okS then
 				warn(`{name}: {errS}`)
