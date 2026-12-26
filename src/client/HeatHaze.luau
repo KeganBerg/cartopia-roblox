@@ -1,10 +1,10 @@
 --!strict
 -- Heat haze: hot air you can see, only where it's hot.
 --
---   - Over the road ahead: a mirage. A few low, wide bands of pale sky-coloured slivers stand on the
---     ground 140 to 300 studs in front of the camera, lapping into one shimmering pool under the
---     horizon that keeps its distance as you drive, like the real thing. The road you're steering
---     along stays clear.
+--   - On the road ahead: a mirage. A few low bands of sky-blue slivers stand on the asphalt 140 to
+--     300 studs in front of the camera, lapping into one shimmering pool that keeps its distance as
+--     you drive, like the real thing. Only on the road (looked up with rays), never across the sand,
+--     and the stretch you're steering along stays clear.
 --   - Rising hot air (soft, barely-there strands): behind your own car's tail, harder with the
 --     throttle; over fires, embers and lava (the nearest few parts tagged "HeatSource", attribute
 --     HeatAlways for lava: no flames to wait for); behind planes and helicopters flying over
@@ -44,19 +44,23 @@ local player = Players.LocalPlayer
 -- The mirage's bands: studs ahead of the camera, and how strong each is (fainter nearer, so it melts
 -- away toward you). low: drawn on phones and low graphics too.
 HeatHaze.BANDS = {
-	{ dist = 140, peak = 0.25, low = false },
-	{ dist = 190, peak = 0.42, low = true },
-	{ dist = 240, peak = 0.52, low = false },
-	{ dist = 300, peak = 0.62, low = true },
+	{ dist = 140, peak = 0.45, low = false },
+	{ dist = 190, peak = 0.6, low = true },
+	{ dist = 240, peak = 0.75, low = false },
+	{ dist = 300, peak = 0.85, low = true },
 }
-HeatHaze.TALL = 0.022 -- a band's height, as a share of its distance: enough to lap over the next one
+-- How long a band is, across the road: the middle 40% full, melting away to nothing either side.
+HeatHaze.ACROSS = 92
+-- Where the road is looked for, studs either side of straight ahead.
+HeatHaze.LOOK = { 0, -14, 14, -28, 28, -42, 42, -56, 56, -70, 70 }
+HeatHaze.TALL = 0.03 -- a band's height, as a share of its distance: enough to lap over the next one
 -- The mirage thins out as the camera rises over the ground between these (top-down town view, roofs).
 HeatHaze.EYE_FULL, HeatHaze.EYE_GONE = 20, 45
 -- The bending Glass at full heat (more see-through than 0.95 hardly bends, 0.5 shows as a pane).
 HeatHaze.GLASS = 0.9
 -- Exhaust: studs clear of the car's own back end (measured, carEnds) and above the road.
-HeatHaze.TAIL_CLEAR = 0.6
-HeatHaze.TAIL_UP = 1
+HeatHaze.TAIL_CLEAR = 3
+HeatHaze.TAIL_UP = 0.4
 -- Fires: how many show at once (the nearest; half on phones), and how near the camera they must be.
 HeatHaze.FIRES = 6
 HeatHaze.FIRE_REACH = 110
@@ -72,11 +76,12 @@ HeatHaze.BONNET = 0.65 -- how far to the car's nose from its middle the bonnet's
 HeatHaze.BONNET_UP = 3.6 -- the bonnet's top over the road
 local FADE = 0.6 -- seconds to ease fully in or out
 
-local SKY = Color3.fromHex("#e6f0f8") -- the mirage: the sky's own pale blue
+local SKY = Color3.fromHex("#a6cbe8") -- the mirage: the sky's own blue (paler is lost on grey asphalt)
 local AIR = Color3.fromHex("#fff6ea") -- hot air: a touch warm
+local EMBER = Color3.fromHex("#ffc890") -- over fires, lit by them (white is lost on snow)
 
 local folder: Folder? = nil
-type Band = { beam: Beam, a0: Attachment, a1: Attachment, dist: number, peak: number, low: boolean, phase: number, ground: number?, y: number?, amount: number, open: boolean }
+type Band = { beam: Beam, a0: Attachment, a1: Attachment, dist: number, peak: number, low: boolean, phase: number, ground: number?, y: number?, amount: number, open: boolean, off: number, side: number? }
 local bands: { Band } = {}
 local heat = 0 -- eased 0..1, the mirage
 local bend: BasePart? = nil -- the rippled Glass, made the first time it's wanted
@@ -119,10 +124,16 @@ function HeatHaze.canBend(): boolean
 	return ok and level ~= Enum.SavedQualitySetting.Automatic and level.Value >= 9
 end
 
+-- (The list itself can be a publish behind the code: then the picture isn't in it at all.)
+local function uploaded(key: string): boolean
+	local pic = AuraTextures[key]
+	return pic ~= nil and pic.id ~= 0
+end
+
 -- Sets a drawn picture (tools/auratex); false until it's uploaded.
 local function picture(inst: Instance, key: string): boolean
 	local pic = AuraTextures[key]
-	if pic and pic.id ~= 0 then
+	if uploaded(key) then
 		-- (Through Pictures: the id is a decal's, which these can't draw themselves.)
 		Pictures.set(inst, "Texture", pic.id)
 		return true
@@ -193,7 +204,7 @@ local function blow(v: Vent, rate: number, camPos: Vector3, now: number)
 	if rate > 0 and (v.part.CFrame.Position - camPos).Magnitude < HeatHaze.TOO_NEAR + v.width then
 		rate = 0
 	end
-	if AuraTextures.hazeair.id == 0 then
+	if not uploaded("hazeair") then
 		rate = 0
 	end
 	if rate <= 0 and v.air.Rate > 0 then
@@ -222,14 +233,12 @@ local function build()
 		b.Name = "Mirage"
 		b.Attachment0, b.Attachment1 = a0, a1
 		b.FaceCamera = true
-		b.Segments = 1
+		b.Segments = 12
 		b.Width0, b.Width1 = d.dist * HeatHaze.TALL, d.dist * HeatHaze.TALL
 		b.TextureMode = Enum.TextureMode.Stretch
-		-- 3x the distance wide: past both sides of even a wide laptop screen, so no band's end shows.
-		-- (The picture, 0.6 x the distance long, repeats along it.)
-		b.TextureLength = 5
+		b.TextureLength = 2 -- (the picture, 46 studs long, repeats along it)
 		-- Neighbours drift opposite ways: slivers part and close all the time, which is the shimmer.
-		b.TextureSpeed = (if i % 2 == 0 then 1 else -1) * 0.035
+		b.TextureSpeed = (if i % 2 == 0 then 1 else -1) * 0.08
 		b.Color = ColorSequence.new(SKY)
 		b.LightInfluence = 0
 		b.LightEmission = 0
@@ -237,24 +246,27 @@ local function build()
 		b.Enabled = false
 		picture(b, "hazeroad")
 		b.Parent = anchor
-		table.insert(bands, { beam = b, a0 = a0, a1 = a1, dist = d.dist, peak = d.peak, low = d.low, phase = i * 1.37, ground = nil, y = nil, amount = 0, open = false })
+		table.insert(bands, { beam = b, a0 = a0, a1 = a1, dist = d.dist, peak = d.peak, low = d.low, phase = i * 1.37, ground = nil, y = nil, amount = 0, open = false, off = 0, side = nil })
 	end
 	for _ = 1, HeatHaze.FIRES do
-		table.insert(fires, { vent = vent("FireAir", 2, 1.5, 4, 0.8), src = nil, leaving = false })
+		local v = vent("FireAir", 2, 1.5, 4, 0.5)
+		v.air.Color = ColorSequence.new(EMBER)
+		v.air.LightEmission = 0.3
+		table.insert(fires, { vent = v, src = nil, leaving = false })
 	end
-	local t = vent("ExhaustAir", 3.2, 0.8, 3, 0.84)
-	widen(t, 3.2)
+	local t = vent("ExhaustAir", 2.8, 0.8, 2, 0.76)
+	widen(t, 2.8)
 	-- (Rides along with the car: left behind in the world, the strands would fly at the chase camera.)
 	t.air.LockedToPart = true
 	tail = t
-	local b = vent("BonnetAir", 2.8, 1.4, 2.6, 0.8)
+	local b = vent("BonnetAir", 2.8, 1.4, 2.6, 0.68)
 	widen(b, 2.8)
 	bonnet = b
 	for _ = 1, 4 do
-		table.insert(puffs, vent("PuffAir", 3, 1.3, 5, 0.75))
+		table.insert(puffs, vent("PuffAir", 3, 1.3, 5, 0.65))
 	end
 	for _ = 1, 2 do
-		table.insert(trails, { vent = vent("TrailAir", 10, 1.6, 0.5, 0.8), key = nil, at = -math.huge })
+		table.insert(trails, { vent = vent("TrailAir", 10, 1.6, 0.5, 0.65), key = nil, at = -math.huge })
 	end
 end
 
@@ -417,7 +429,7 @@ end
 -- Anywhere, any weather.
 function HeatHaze.burst(at: Vector3, width: number, seconds: number)
 	local v = puffs[nextPuff]
-	if not v or AuraTextures.hazeair.id == 0 then
+	if not v or not uploaded("hazeair") then
 		return
 	end
 	nextPuff = nextPuff % #puffs + 1
@@ -510,14 +522,26 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 				s.open = false
 				continue
 			end
-			local at = camPos + flat * s.dist
-			local hit = groundAt(at.X, at.Z, top)
-			s.ground = if hit then hit.Position.Y else nil
-			-- Only over open, low ground: not on a wall or roof ahead, not over the sea.
-			s.open = hit ~= nil
-				and eyeGround ~= nil
-				and math.abs(hit.Position.Y - (eyeGround :: number)) < 12
-				and hit.Material ~= Enum.Material.Water
+			-- The road at that distance: the stretch of asphalt nearest straight ahead (or nearest where
+			-- it was last), on ground about as high as here. None there, none of the mirage.
+			local across = flat:Cross(Vector3.yAxis)
+			local first, sum, n, y = nil, 0, 0, 0
+			for _, off in HeatHaze.LOOK do
+				-- (Once it's found, only its own neighbours: not a second road beside it.)
+				if first and math.abs(off - first) > 30 then
+					continue
+				end
+				local at = camPos + flat * s.dist + across * off
+				local hit = groundAt(at.X, at.Z, top)
+				if hit and eyeGround and hit.Material == Enum.Material.Asphalt and math.abs(hit.Position.Y - eyeGround) < 12 then
+					first = first or off
+					sum, n, y = sum + off, n + 1, y + hit.Position.Y
+				end
+			end
+			s.open = n > 0
+			if n > 0 then
+				s.ground, s.off = y / n, sum / n
+			end
 		end
 	end
 	local up = if eyeGround then camPos.Y - eyeGround else math.huge
@@ -534,20 +558,31 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 			-- The ground's height eases too (it's only looked up a few times a second).
 			local y = s.y
 			s.y = if y and not wasOut then y + ((s.ground :: number) - y) * (1 - math.exp(-8 * dt)) else s.ground
+			-- (And so does its place across the view, round bends.)
+			local x = s.side
+			s.side = if x and not wasOut then x + (s.off - x) * (1 - math.exp(-5 * dt)) else s.off
 		end
 		local k = heat * s.amount
-		local on = k > 0.001 and s.y ~= nil and AuraTextures.hazeroad.id ~= 0
+		local on = k > 0.001 and s.y ~= nil and uploaded("hazeroad")
 		if s.beam.Enabled ~= on then
 			s.beam.Enabled = on
 		end
 		if on then
-			s.beam.Transparency = NumberSequence.new(1 - s.peak * k)
+			local c = 1 - s.peak * k
+			s.beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.12, 1 - (1 - c) * 0.12),
+				NumberSequenceKeypoint.new(0.32, c),
+				NumberSequenceKeypoint.new(0.68, c),
+				NumberSequenceKeypoint.new(0.88, 1 - (1 - c) * 0.12),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			if flat.Magnitude > 0 then
 				local h = s.dist * HeatHaze.TALL
-				local mid = camPos + flat * s.dist
+				local mid = camPos + flat * s.dist + side * (s.side or 0)
 				local base = Vector3.new(mid.X, (s.y :: number) + h * (0.38 + 0.03 * math.sin(now * 1.1 + s.phase)), mid.Z)
-				s.a0.Position = base - side * (s.dist * 1.5)
-				s.a1.Position = base + side * (s.dist * 1.5)
+				s.a0.Position = base - side * (HeatHaze.ACROSS / 2)
+				s.a1.Position = base + side * (HeatHaze.ACROSS / 2)
 			end
 		end
 	end
@@ -559,12 +594,14 @@ local function mirage(camPos: Vector3, flat: Vector3, hot: number, low: boolean,
 	local p = if bendHeat > 0 then rippled(now) else bend
 	if p then
 		if bendHeat > 0 and far.y and flat.Magnitude > 0 then
-			local h = far.dist * 0.026
-			local size = Vector3.new(far.dist * 3, h, h * 0.04)
+			-- (Tall enough to reach the horizon, its ripples three times as deep as the mesh's own: any
+			-- less couldn't be seen from here. Studio, 2026-12-26.)
+			local h = far.dist * 0.045
+			local size = Vector3.new(far.dist * 0.9, h, h * 0.12)
 			if (p.Size - size).Magnitude > 0.01 then
 				p.Size = size
 			end
-			local mid = camPos + flat * (far.dist + 1)
+			local mid = camPos + flat * (far.dist + 2) + side * (far.side or 0)
 			-- Sways and bobs, so what's seen through it swims.
 			local at = Vector3.new(mid.X, (far.y :: number) + h * (0.42 + 0.05 * math.sin(now * 2.3)), mid.Z) + side * (math.sin(now * 0.7) * 6)
 			p.CFrame = CFrame.lookAt(at, at - flat)
