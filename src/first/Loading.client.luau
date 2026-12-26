@@ -276,18 +276,21 @@ end
 -- read, but the triangles drawn show it. drawn() is true once the town's near half is drawn and
 -- its far half too: the triangles have jumped, or frames have been even for long enough that the
 -- level has nothing left to climb for this view.
-local DRAWN_STEP = 2.8 -- seconds of even frames that bring the far half
-local DRAWN_LONG = 0.08 -- a frame longer than this starts that count again
-local DRAWN_RISE = 1.6 -- or the triangles growing this much since (the far half came sooner)
+local DRAWN_STEP = 3.6 -- seconds of even frames that bring the far half
+local DRAWN_LONG = 0.05 -- a frame longer than this, and than twice the usual, starts that again
+local DRAWN_JUMP = 1.6 -- the triangles growing this much within half a second: the far half's in
 local DRAWN_MAX = 7 -- seconds step 6 may wait for it: a weak device may stay at a low level
 local DRAWN_PART = 6 -- triangles for each of the town's parts in view that say it's drawn at all
-local drawnFrom: number? = nil
-local drawnAt = 0
+local drawnFrom: number? = nil -- since when the near half has been drawn
+local fullAt: number? = nil -- the triangles once the far half came
+local seenTris: { { t: number, n: number } } = {}
 local longAt = os.clock()
+local usual = 1 / 60
 local frameConn = RunService.Heartbeat:Connect(function(dt: number)
-	if dt > DRAWN_LONG then
+	if dt > DRAWN_LONG and dt > usual * 2 then
 		longAt = os.clock()
 	end
+	usual += (math.min(dt, 0.2) - usual) * 0.05
 end)
 local townParts, townPartsAt = 0, 0
 local function drawn(): boolean
@@ -317,18 +320,24 @@ local function drawn(): boolean
 			end
 		end
 	end
-	if townParts == 0 then
-		drawnFrom = nil
+	if townParts == 0 or tris < townParts * DRAWN_PART then
+		drawnFrom, fullAt = nil, nil
+		table.clear(seenTris)
 		return false
 	end
-	if tris < townParts * DRAWN_PART then
-		drawnFrom = nil
-		return false
+	local from = drawnFrom or now
+	drawnFrom = from
+	while seenTris[1] and now - seenTris[1].t > 0.5 do
+		table.remove(seenTris, 1)
 	end
-	if not drawnFrom then
-		drawnFrom, drawnAt = now, tris
+	-- (Not in its first second, while the near half itself is still coming in.)
+	if now - from > 1 and seenTris[1] and tris >= seenTris[1].n * DRAWN_JUMP then
+		fullAt = tris
+	elseif fullAt and tris < fullAt * 0.7 then
+		fullAt = nil -- (The level fell again.)
 	end
-	return now - math.max(drawnFrom :: number, longAt) >= DRAWN_STEP or tris >= drawnAt * DRAWN_RISE
+	table.insert(seenTris, { t = now, n = tris })
+	return fullAt ~= nil or now - math.max(from, longAt) >= DRAWN_STEP
 end
 -- (Watched from here, behind the downloads, so a town drawn early costs no wait at the end.)
 local watching = true

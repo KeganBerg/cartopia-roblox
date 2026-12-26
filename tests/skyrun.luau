@@ -12,6 +12,16 @@ local Metro = require("../src/shared/Metro")
 local Catalog = require("../src/shared/Models/Catalog")
 
 return function(test)
+	-- (Laid a slice at a time, as client/SkyRun does while the game loads: the rest of these check
+	-- that course.)
+	test("skyrun: laid in short slices as the game loads", function()
+		local slices = 0
+		repeat
+			slices += 1
+		until SkyRun.prepare(0.004) or slices > 100000
+		assert(slices < 100000, "never done")
+		assert(slices > 1 and #SkyRun.pieces() > 10000, `{slices} slices, {#SkyRun.pieces()} pieces`)
+	end)
 	local stands = SkyRun.stands()
 	local pieces = SkyRun.pieces()
 	local ladders = SkyRun.ladders()

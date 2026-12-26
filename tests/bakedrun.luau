@@ -11,7 +11,7 @@ local function test(name: string, fn: () -> ())
 		print("  FAIL " .. name .. "\n       " .. tostring(err))
 	end
 end
-for _, f in { "./sidequests", "./story", "./catacombs", "./meadowland", "./walkthrough" } do
+for _, f in { "./sidequests", "./story", "./catacombs", "./meadowland", "./bunker", "./walkthrough" } do
 	print(f)
 	require(f)(test)
 end

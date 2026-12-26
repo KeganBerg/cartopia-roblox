@@ -20,5 +20,10 @@ for _, name in { "SideQuests", "StoryRace", "MeadowLand", "Catacombs" } do
 	require("../../src/shared/" .. name)
 end
 
+-- (And what's worked out when first asked for.)
+local Catalog = require("../../src/shared/Models/Catalog")
+require("../../src/shared/Bunker").mastSpots()
+require("../../src/shared/MetroEdge").all(Catalog.SEASON, Catalog.MEADOW)
+
 table.insert(out, "return D")
 print(table.concat(out, "\n"))
