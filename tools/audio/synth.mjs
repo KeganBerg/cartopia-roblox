@@ -629,6 +629,25 @@ S['hub-crowd-loop'] = () => {
   return out
 }
 
+// A loop of L seconds from w, L + X long: its last X seconds cross-faded into its start, so it runs
+// round with no seam. Peak 0.1 (they sit well under everything).
+function looped(w, L, X) {
+  const out = [new Float32Array(L * SR), new Float32Array(L * SR)]
+  const XN = X * SR
+  // (out runs on from its last sample, w[L], into its first, which is w[L] fading into w[0].)
+  for (let ch = 0; ch < 2; ch++) {
+    for (let i = 0; i < L * SR; i++) out[ch][i] = w[ch][i]
+    for (let i = 0; i < XN; i++) {
+      const k = i / XN
+      out[ch][i] = w[ch][i + L * SR] * (1 - k) + w[ch][i] * k
+    }
+  }
+  let m = 1e-9
+  for (const ch of out) for (const v of ch) m = Math.max(m, Math.abs(v))
+  for (const ch of out) for (let i = 0; i < ch.length; i++) ch[i] = (ch[i] / m) * 0.1
+  return out
+}
+
 // The Catacombs' Inferno Gate: a cavern over a lake of lava. A deep, slow rumble under
 // everything, the lava's thick bubbles rising and popping now and then, and a soft crackle of
 // cooling crust, all well down and warm (Kegan, 2026-12-14: soft, background, no harsh highs,
@@ -656,23 +675,32 @@ S['inferno-loop'] = () => {
     const tick = filter(filter(noise(0.05, swell(0.004, 0, 0.04), 'pink'), rr(900, 1800), 'bp', 1.2), 2400, 'lp')
     mix(b, tick, rr(0, L + X - 0.1), rr(0.025, 0.06), rr(-0.9, 0.9))
   }
-  const w = reverb(b, 0.4, 1.8, 0.7)
-  const out = [new Float32Array(L * SR), new Float32Array(L * SR)]
-  const XN = X * SR
-  // (out runs on from its last sample, w[L], into its first, which is w[L] fading into w[0].)
-  for (let ch = 0; ch < 2; ch++) {
-    for (let i = 0; i < L * SR; i++) out[ch][i] = w[ch][i]
-    for (let i = 0; i < XN; i++) {
-      const k = i / XN
-      out[ch][i] = w[ch][i + L * SR] * (1 - k) + w[ch][i] * k
-    }
-  }
-  let m = 1e-9
-  for (const ch of out) for (const v of ch) m = Math.max(m, Math.abs(v))
-  for (const ch of out) for (let i = 0; i < ch.length; i++) ch[i] = (ch[i] / m) * 0.1
-  return out
+  return looped(reverb(b, 0.4, 1.8, 0.7), L, X)
 }
 
+// The tornado (client/Storms): the far-off freight train people tell of. A deep roar that turns
+// over slowly as it spins, a soft rush of wind on top and now and then a low moan in it, all dulled
+// and warm (Kegan: soft, in the background, clean).
+S['tornado-loop'] = () => {
+  const L = 20, X = 3
+  const b = buf(L + X)
+  // The roar: brown noise, each side turning over at its own pace.
+  for (const [pan, rate] of [[-0.4, 0.5], [0.4, 0.35]]) {
+    const ph = rand() * TAU
+    mix(b, filter(filter(noise(L + X, (t) => 0.8 + 0.2 * Math.sin(TAU * rate * t + ph), 'brown'), 170, 'lp'), 35, 'hp'), 0, 1, pan)
+  }
+  // The body, so small speakers carry it: pink noise round 300 Hz.
+  mix(b, filter(noise(L + X, (t) => 0.7 + 0.3 * Math.sin(TAU * 0.2 * t), 'pink'), 300, 'bp', 0.7), 0, 0.5, 0)
+  // The rush of the wind, sweeping gently up and down.
+  for (const [pan, rate, f0] of [[-0.6, 0.1, 520], [0.6, 0.15, 640]]) {
+    const ph = rand() * TAU
+    const rush = filter(noise(L + X, (t) => 0.55 + 0.45 * Math.sin(TAU * rate * t + ph), 'pink'), (t) => f0 * (1 + 0.3 * Math.sin(TAU * rate * t + ph)), 'bp', 1.1)
+    mix(b, filter(rush, 1400, 'lp'), 0, 0.28, pan)
+  }
+  // The moan: a low, slow note, barely there.
+  mix(b, filter(noise(L + X, (t) => Math.max(0, Math.sin(TAU * 0.1 * t)) ** 2, 'pink'), (t) => 190 + 30 * Math.sin(TAU * 0.05 * t), 'bp', 6), 0, 0.3, 0.1)
+  return looped(reverb(b, 0.3, 1.6, 0.7), L, X)
+}
 
 // New Year's Eve fireworks (shared/Fireworks, client/Fireworks). Kegan's sound rules: soft, in the
 // background, warm and clean, never the focus; so booms are far-off, low and rounded (no click
@@ -790,13 +818,16 @@ if (!arg) {
   process.exit(1)
 }
 const only = process.argv.slice(3)
-const dir = join(resolve(arg), 'features')
-mkdirSync(dir, { recursive: true })
+// (Those in STORM go to storm/, a sprite of their own: a new sound in features/ re-uploads all of it,
+// and while that upload waits every feature is silent.)
+const STORM = new Set(['tornado-loop'])
+const folder = (name) => join(resolve(arg), STORM.has(name) ? 'storm' : 'features')
 for (const [name, make] of Object.entries(S)) {
   if (only.length && !only.includes(name)) continue
   // Each sound has its own seed, so changing one doesn't change the others.
   seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
   const b = make()
-  write(b, join(dir, `${name}.mp3`))
+  mkdirSync(folder(name), { recursive: true })
+  write(b, join(folder(name), `${name}.mp3`))
   console.log(`${name}  ${len(b).toFixed(2)} s`)
 }
