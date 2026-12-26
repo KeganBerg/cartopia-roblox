@@ -11,6 +11,8 @@
 --           storm's best photo pays (a better one pays the difference).
 --   core    looked at twice a second: CORE_SECS in a car in the ring just outside the funnel pays
 --           once a storm.
+--   swept   caught by the funnel: no more probes, photos or core punch this storm (what's earned is
+--           kept, and probes already down still score).
 --   buy     a Storm Kit upgrade for coins.  hello: Dr. Rae's hello heard.
 -- Each player's record is in the "Storms_v1" DataStore under "u_<user id>", moved on with
 -- UpdateAsync BEFORE anything is paid, so nothing pays twice (another server included). Their
@@ -34,6 +36,7 @@ Server.STORE = "Storms_v1"
 Server.REMOTE = "Storm" -- RemoteFunction: (op, ...) -> result
 Server.EVENT = "StormNews" -- RemoteEvent server -> client: a probe's result
 Server.GAP = 0.8 -- seconds between two probes or photos by one player
+Server.CAUGHT_ROOM = 60 -- studs past the funnel's edge a "swept" is still believed
 Server.PODS = "StormPods" -- the folder of everyone's probe pods (workspace)
 -- The Closest Probe board's stores (OrderedDataStore "<BOARD>_<week>": tenths of a stud, lowest
 -- first; DataStore BOARD_INFO: "<week>_<id>" = { n = name, d, ef }).
@@ -274,6 +277,39 @@ local function seenBit(ef: number): number
 	return 2 ^ ef
 end
 
+-- Swept away by storm i already?
+function Server.isOut(self: Server, userId: number, i: number): boolean
+	local rec = self.recs[userId]
+	return rec ~= nil and rec.storm == i and rec.out
+end
+
+-- The funnel's caught them (their client says so as it lifts them: it knows about races and the
+-- like, and only ever gives something up by it). True once their chase of this storm is over.
+function Server.swept(self: Server, userId: number): boolean
+	local rec = self.recs[userId]
+	local pos, _, busy = self.mods.where(userId)
+	if not rec or not pos or busy then
+		return false
+	end
+	local st = Rules.at(self.mods.now())
+	-- (Some room round it: they're already being whirled off by the time this gets here.)
+	if st.phase ~= "tornado" or flat(pos.X, pos.Z, st.x, st.z) > st.width / 2 + Server.CAUGHT_ROOM then
+		return false
+	end
+	local i = st.storm.i
+	if self:isOut(userId, i) then
+		return false
+	end
+	self.ring[userId] = nil
+	return (change(self, userId, i, function(r: any): boolean
+		if r.out then
+			return false
+		end
+		r.out = true
+		return true
+	end))
+end
+
 -- Drops a probe where the player is. Returns { left, at (when it'll be decided) } or nil, why.
 function Server.probe(self: Server, userId: number): (any, string?)
 	local rec = self.recs[userId]
@@ -302,9 +338,18 @@ function Server.probe(self: Server, userId: number): (any, string?)
 	if tooSoon(self, userId) then
 		return nil, "too soon"
 	end
+	if self:isOut(userId, s.i) then
+		return nil, "out"
+	end
+	-- Dropped behind it, it could only miss (it's as near now as it'll ever be): kept, and you're told
+	-- to get in front.
+	local d, when = Rules.closestAfter(s, pos.X, pos.Z, t)
+	if d > Rules.HIT and when <= math.max(t, s.touch) then
+		return nil, "behind"
+	end
 	local most = Rules.probesFor(rec.kit)
 	local ok, r = change(self, userId, s.i, function(r: any): boolean
-		if r.used >= most then
+		if r.used >= most or r.out then
 			return false
 		end
 		r.used += 1
@@ -313,7 +358,6 @@ function Server.probe(self: Server, userId: number): (any, string?)
 	if not ok then
 		return nil, if Rules.onStorm(Rules.clean(rec), s.i).used >= most then "no probes" else "store"
 	end
-	local d, when = Rules.closestAfter(s, pos.X, pos.Z, t)
 	local result = if d <= Rules.DIRECT then "direct" elseif d <= Rules.HIT then "hit" else "miss"
 	self.pods += 1
 	local id = self.pods
@@ -385,6 +429,9 @@ function Server.photo(self: Server, userId: number, eye: Vector3, look: Vector3)
 		return nil, "too soon"
 	end
 	local s = st.storm
+	if self:isOut(userId, s.i) then
+		return nil, "out"
+	end
 	-- Aimed at the funnel's middle, about 60 studs up.
 	local tx, ty, tz = st.x - eye.X, pos.Y + 60 - eye.Y, st.z - eye.Z
 	local toLen = math.max(1e-6, math.sqrt(tx * tx + ty * ty + tz * tz))
@@ -445,13 +492,17 @@ function Server.tick(self: Server, dt: number): { number }
 			self.ring[userId] = nil
 			continue
 		end
+		local s = st.storm
+		if self:isOut(userId, s.i) then
+			self.ring[userId] = nil
+			continue
+		end
 		local held = (self.ring[userId] or 0) + dt
 		self.ring[userId] = held
-		local s = st.storm
 		if held >= Rules.CORE_SECS and not Rules.onStorm(Rules.clean(rec), s.i).core then
 			self.ring[userId] = nil
 			local ok, _, won = change(self, userId, s.i, function(r: any): boolean
-				if r.core then
+				if r.core or r.out then
 					return false
 				end
 				r.core = true
@@ -742,6 +793,8 @@ function Server.roblox(remotes: Instance, mods: RobloxMods): Server
 		elseif op == "buy" and type(a) == "string" then
 			local ok, why = self:buy(userId, a)
 			return { ok = ok, why = why }
+		elseif op == "swept" then
+			return { ok = self:swept(userId) }
 		elseif op == "hello" then
 			return { ok = self:hello(userId) }
 		end

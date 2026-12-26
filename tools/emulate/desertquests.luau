@@ -76,11 +76,12 @@ player.Parent = game:GetService("Players")
 local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Ui = emu.require(client.Ui)
 local DesertQuests = emu.require(client.DesertQuests)
--- (Each: which bone they're after, and how near it is, 0 to 1.)
+-- (Each: which bone they're after, how near it is, 0 to 1, and whether the counter's up too.)
 local CASES = {
 	far = { 1, 0.05 },
 	warm = { 2, 0.55 },
 	hot = { 4, 1 },
+	both = { 2, 0.3, true }, -- with the nugget counter beside it
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
 for case, at in CASES do
@@ -105,7 +106,13 @@ for case, at in CASES do
 		pcall(function()
 			root.AbsoluteSize = Vector2.new(W, H)
 		end)
-		local ok, err = pcall(DesertQuests._card, at[1], at[2])
+		local ok, err = pcall(function()
+			local Nuggets = emu.require(client.DesertNuggets)
+			player:SetAttribute("DesertNuggets", "pool,petes")
+			Nuggets._pill(at[3] == true)
+			DesertQuests._card(at[1], at[2])
+			emu.require(client.RacewayHud).layout()
+		end)
 		if not ok then
 			print(`{case} {name}: {err}`)
 		end
@@ -113,6 +120,7 @@ for case, at in CASES do
 		local nodes = Gui.dump(gui, W, H)
 		fs.writeFile(`build/desertquests-{case}-{name}-gui.json`, serde.encode("json", { nodes = nodes, bubbles = {} }))
 		DesertQuests._hide()
+		emu.require(client.DesertNuggets)._pill(false)
 		gui:Destroy()
 		Emu.resumeWaits()
 	end
