@@ -150,7 +150,7 @@ function SnowFolk.people(): { One }
 	local BENCH = PAVED + 1.45
 	-- Round the rink: two couples arm in arm and two on their own, some each way.
 	local around = round(VU - 78, VV - 39, VU + 53, VV + 38, 9)
-	for _, w in { { 0.05, 4.2, -1.1 }, { 0.05, 4.2, 1.1 }, { 0.55, 4.2, -1.1 }, { 0.55, 4.2, 1.1 }, { 0.3, 5.2, 0.6 }, { 0.8, -4.8, 2.4 } } do
+	for _, w in { { 0.05, 4.2, -1.5 }, { 0.05, 4.2, 1.5 }, { 0.55, 4.2, -1.5 }, { 0.55, 4.2, 1.5 }, { 0.3, 5.2, 0.6 }, { 0.8, -4.8, 2.4 } } do
 		goes("walk", around, PAVED, w[1], w[2], w[3])
 	end
 	-- Before the inn.
@@ -166,7 +166,7 @@ function SnowFolk.people(): { One }
 		goes("skate", round(VU + R.a - half, VV + R.b - r, VU + R.a + half, VV + R.b + r, r), ICE, w[2], w[3], 0)
 	end
 	-- On the benches.
-	for i, b in { { -78, 46, -1, -1.1 }, { -78, 46, -1, 1.1 }, { 40, 46, -1, 0.9 }, { 78, -46, 1, -0.8 } } do
+	for i, b in { { -78, 46, -1, -1.5 }, { -78, 46, -1, 1.5 }, { 40, 46, -1, 0.9 }, { 78, -46, 1, -0.8 } } do
 		put("sit", "winter", VU + b[1] + b[4], BENCH, VV + b[2] + b[3] * 0.1, 0, b[3]).sip = i % 2 == 1
 	end
 	-- At the cocoa cart, and two friends by the big tree.
@@ -180,8 +180,8 @@ function SnowFolk.people(): { One }
 	local fu, fv = Snow.PADS.lodge.u, Snow.PADS.lodge.v + 15 + SnowPlaces.FOUNTAIN.z
 	local r = SnowPlaces.FOUNTAIN.r + 5
 	local fountain = round(fu - r, fv - r, fu + r, fv + r, r)
-	goes("walk", fountain, COURT, 0, 3.8, -1.1)
-	goes("walk", fountain, COURT, 0, 3.8, 1.1)
+	goes("walk", fountain, COURT, 0, 3.8, -1.5)
+	goes("walk", fountain, COURT, 0, 3.8, 1.5)
 	goes("walk", fountain, COURT, 0.55, -4.4, 0)
 	-- Deep in the chairs round the fire bowl.
 	for k, t in { 1, 2, 4, 5 } do

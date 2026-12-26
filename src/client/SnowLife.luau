@@ -72,6 +72,8 @@ local function dress(p: any, o: any)
 	local id = o.id
 	p.type = "walker"
 	local look, colors = p.look, p.colors
+	look.keep = true -- (the figure's model carries parts of ours: skates, a mug)
+	look.skirt = nil
 	if o.dress == "swim" then
 		look.top = "tee"
 		look.hair = HAIR[id % #HAIR + 1]
@@ -126,7 +128,8 @@ local function buildFolk(parent: Instance)
 		if o.kind == "skate" then
 			-- A steel blade under each boot, on two short posts.
 			for _, bone in { SHIN_L, SHIN_R } do
-				local foot = CFrame.new(0, (-SHIN - 0.03) * K, 0.02 * K)
+				-- (By the figure's own leg, where it says: not everybody's is the same length.)
+				local foot = CFrame.new(0, -((fig.shin or SHIN) + (fig.ankle or 0.03)) * fig.k, 0.02 * fig.k)
 				table.insert(props, { part = newPart(fig.model, "SkateBlade", Vector3.new(0.1, 0.14, 1.15), "#cfd8dc", Enum.Material.Metal), bone = bone, rest = foot * CFrame.new(0, -0.24, 0) })
 				for _, e in { -0.3, 0.3 } do
 					table.insert(props, { part = newPart(fig.model, "SkatePost", Vector3.new(0.12, 0.2, 0.16), "#90a4ae", Enum.Material.Metal), bone = bone, rest = foot * CFrame.new(0, -0.09, e) })
@@ -134,7 +137,7 @@ local function buildFolk(parent: Instance)
 			end
 		elseif o.sip then
 			-- A mug of something hot in the right hand, level while the arm's half raised.
-			local hand = CFrame.new(0, -0.215 * K, 0.035 * K) * CFrame.Angles(0.95, 0, 0)
+			local hand = CFrame.new(0, -0.215 * fig.k, 0.035 * fig.k) * CFrame.Angles(0.95, 0, 0)
 			local c = MUGS[o.id % #MUGS + 1]
 			table.insert(props, { part = newPart(fig.model, "Mug", Vector3.new(0.5, 0.42, 0.42), c, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder), bone = ARM_R, rest = hand * CFrame.Angles(0, 0, math.pi / 2) })
 			table.insert(props, { part = newPart(fig.model, "Cocoa", Vector3.new(0.03, 0.34, 0.34), "#5d3a22", Enum.Material.SmoothPlastic, Enum.PartType.Cylinder), bone = ARM_R, rest = hand * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, math.pi / 2) })
