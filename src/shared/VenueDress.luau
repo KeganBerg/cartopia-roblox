@@ -79,19 +79,26 @@ function VenueDress.midFans(len: number, every: number?): { Fan }
 end
 
 -- Where along the strip a sign by the fans at `z` stands (studs), at the back of the sidewalk on
--- `side`: clear of the bunting's poles (RaceScene StreetDressing: every 22 from 12) and that
--- side's street lamps (every 18, from -6 on the -x side and 3 on the other).
+-- `side`: a good stretch past the last of the bunting's poles (RaceScene StreetDressing: every 22
+-- from 12) and of that side's street lamps (every 18, from -6 on the -x side and 3 on the other),
+-- so coming down the street none of them stands in front of it. (One `g` studs before the sign
+-- crosses it until a car is about 3 g away.)
 function VenueDress.signZ(z: number, side: number): number
-	local function off(at: number, from: number, every: number): number
+	-- How far past the last of a row of posts `at` is, and how far to the next.
+	local function past(at: number, from: number, every: number): (number, number)
 		local d = (at - from * S) % (every * S)
-		return math.min(d, every * S - d)
+		return d, every * S - d
 	end
-	local best, room = z, -1
-	for _, by in { 6, -12, 16, -22, 28, -34 } do
+	local best, score = z, -math.huge
+	for by = -100, 100, 4 do
 		local at = z + by
-		local r = math.min(off(at, 12, 22), off(at, if side > 0 then 3 else -6, 18), 26)
-		if r > room then
-			best, room = at, r
+		local a, a2 = past(at, 12, 22)
+		local b, b2 = past(at, if side > 0 then 3 else -6, 18)
+		if math.min(a2, b2) >= 10 then
+			local r = math.min(a, b, 70) - math.abs(by) * 0.15
+			if r > score then
+				best, score = at, r
+			end
 		end
 	end
 	return best

@@ -3346,6 +3346,25 @@ do
 	require(script.Museum).start(remotes, sideQuests)
 	-- The Phantom of the Highway's midnight races (server/Phantom).
 	require(script.Phantom).start(remotes, sideQuests)
+	-- What a race's prizes are paid with (server/IslandRaces, server/SkiRuns).
+	local function racePay(userId: number, coins: number): boolean
+		if not towns:isOpen(userId) then
+			return false
+		end
+		local ok = pcall(towns._with, towns, userId, function(s: any)
+			require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
+		end)
+		local p = Players:GetPlayerByUserId(userId)
+		if ok and p then
+			saveId(userId)
+			push(p, true)
+		end
+		return ok
+	end
+	local function raceTitle(userId: number, title: string): boolean
+		local ev = (QuestHooks :: any).events
+		return ev ~= nil and ev:giveTitle(userId, title)
+	end
 	-- Mango Key's three races (server/IslandRaces, shared/IslandRaces): medals and best times kept
 	-- with the side quests; Kegan's prizes (10,000 coins for each race's first Gold; Gold on all
 	-- three: the Dune Runner, 50,000 coins and the Island Racer title).
@@ -3363,24 +3382,8 @@ do
 				local ride = G.rentals and G.rentals.ride and G.rentals.ride("buggy")
 				return ride ~= nil and G.rentals.give(player, ride, cf, G.rentalOpts)
 			end,
-			pay = function(userId: number, coins: number): boolean
-				if not towns:isOpen(userId) then
-					return false
-				end
-				local ok = pcall(towns._with, towns, userId, function(s: any)
-					require(Game.store).useGame.setState({ coins = (s.coins or 0) + coins, updatedAt = now() })
-				end)
-				local p = Players:GetPlayerByUserId(userId)
-				if ok and p then
-					saveId(userId)
-					push(p, true)
-				end
-				return ok
-			end,
-			giveTitle = function(userId: number, title: string): boolean
-				local ev = (QuestHooks :: any).events
-				return ev ~= nil and ev:giveTitle(userId, title)
-			end,
+			pay = racePay,
+			giveTitle = raceTitle,
 			giveCar = function(userId: number, id: string, name: string): boolean
 				local def = (require(Game.data) :: any).carDef(id)
 				if not towns:isOpen(userId) or not def then
@@ -3426,6 +3429,27 @@ do
 			end
 		else
 			warn(`Desert rally: {rally}`)
+		end
+	end
+	-- Snowcrest Peaks' skis and three timed runs (server/SkiRuns, shared/SkiRaces): medals and best
+	-- times kept the same way; Kegan's prizes (5,000 coins for each run's first Gold; Gold on all
+	-- three: 25,000 coins and the Powder Pro title).
+	do
+		local okS, ski = pcall((require(script.SkiRuns) :: any).start, remotes, {
+			sideQuests = sideQuests,
+			pay = racePay,
+			giveTitle = raceTitle,
+			busy = function(player: Player): boolean
+				return GetIn.racing(player)
+			end,
+		})
+		if okS and ski then
+			local racing = GetIn.racing
+			GetIn.racing = function(player: Player): boolean
+				return racing(player) or ski:racing(player.UserId)
+			end
+		else
+			warn(`Ski runs: {ski}`)
 		end
 	end
 	-- Mango Key's 30 seashells (server/IslandShells, shared/IslandShells): found ones kept with the

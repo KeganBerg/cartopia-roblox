@@ -53,6 +53,10 @@ local function place(list: { any }, frame: CFrame, into: Instance, phone: boolea
 			continue
 		end
 		local part = Farmland.make(p, frame)
+		-- (Roblox's Fabric draws far darker than its colour: hay came out as dark wood, umbrellas brown.)
+		if part.Material == Enum.Material.Fabric then
+			part.Material = Enum.Material.SmoothPlastic
+		end
 		if far then
 			part.CastShadow = false
 		end

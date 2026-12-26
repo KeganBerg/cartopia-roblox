@@ -1,0 +1,13 @@
+{
+  "className": "MaterialVariant",
+  "properties": {
+    "BaseMaterial": "SmoothPlastic",
+    "StudsPerTile": 3
+  },
+  "attributes": {
+    "Ready": false,
+    "Flakes": true,
+    "Set": "k",
+    "Pictures": "k-color-432dccbfab,k-metalness-0230990442,k-roughness-6d73241c55,k-normal-0f439ea149"
+  }
+}
