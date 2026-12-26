@@ -191,7 +191,8 @@ local function infernoArt(locked: boolean): (Frame) -> ()
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#ffcf6a"), Parent = pic }, { Ui.round() })
 		end
 		if locked then
-			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic })
+			-- (Round like the picture under it, or its corners stick out of the card.)
+			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic }, { Ui.corner(14) })
 			Ui.text({ Text = "🔒", TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
 	end
