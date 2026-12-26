@@ -260,6 +260,9 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 	-- runs out through its canyon to the desert (shared/Desert's walls carry on along the canyon).
 	local GAP = 34 -- (the walls are 10 thick: their inner corners stay just outside the highway deck)
 	local SUNDOWN_GAP = 58 -- (to just inside the canyon's walls, 42 out from the road's middle on the diagonal)
+	-- (And of the +x/-z corner, where Whitepine Pass runs out through its gorge to Snowcrest Peaks:
+	-- shared/Snowcrest's walls carry on along the gorge, the same width as the desert's canyon.)
+	local WHITEPINE_GAP = 58
 	for side = 0, 3 do
 		for k = 0, n - 1 do
 			local a, b = -reach + k * size, -reach + (k + 1) * size
@@ -269,6 +272,12 @@ function World.build(parent: Instance, meadow: Color3, texture: ((BasePart) -> (
 			end
 			if side < 2 and k == n - 1 then
 				b -= SUNDOWN_GAP
+			end
+			if side == 0 and k == 0 then
+				a += WHITEPINE_GAP
+			end
+			if side == 3 and k == n - 1 then
+				b -= WHITEPINE_GAP
 			end
 			local along, len = (a + b) / 2, b - a
 			local wall = part(ground, "Edge", if side % 2 == 0 then Vector3.new(10, 200, len) else Vector3.new(len, 200, 10), if side % 2 == 0 then CFrame.new(out, 90, along) else CFrame.new(along, 90, out), meadow)

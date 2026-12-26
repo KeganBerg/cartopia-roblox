@@ -31,7 +31,8 @@ return function(test)
 			local e = Landscape.sample(ex, ez)
 			-- (Except where Meridian's outskirts lie past the edge: the rim's cliffs run on into theirs.
 			-- So too by the +x/+z corner, into the Sundown Badlands' high ground, shared/Desert.)
-			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END then
+			-- (And by the +x/-z corner, into Snowcrest Peaks' mountains, shared/Snowcrest.)
+			if Landscape.cornerAlong(ex, ez) > Landscape.LOBE_END and Landscape.sundownAlong(ex, ez) > Landscape.DESERT_END and Landscape.whitepineAlong(ex, ez) > Landscape.DESERT_END then
 				assert(e.h < 2 and e.h > -20, `edge at {ex},{ez} is {e.h}`)
 			end
 		end
