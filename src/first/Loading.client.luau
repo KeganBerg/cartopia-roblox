@@ -317,6 +317,12 @@ local server = player:GetAttribute("LoadInfo")
 local shapes = workspace:GetAttribute("ShapesSeconds")
 local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
 print("[Cartopia] " .. full)
+-- The client's own modules' start (client/init's StartInfo: the total and the slowest), often
+-- still going when the cover lifts.
+local function withStart(): string
+	local info = player:GetAttribute("StartInfo")
+	return full .. (if type(info) == "string" then "\nClient: " .. info else "\nClient: still starting")
+end
 if player.UserId == OWNER then
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LoadTimes"
@@ -325,17 +331,21 @@ if player.UserId == OWNER then
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 1)
 	label.Position = UDim2.new(0.5, 0, 1, -8)
-	label.Size = UDim2.new(0.9, 0, 0, 44)
+	label.Size = UDim2.new(0.9, 0, 0, 62)
 	label.BackgroundColor3 = Color3.new(0, 0, 0)
 	label.BackgroundTransparency = 0.35
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 	label.TextScaled = true
 	label.TextWrapped = true
-	label.Text = full
+	label.Text = withStart()
 	label.Parent = gui
+	local conn = player:GetAttributeChangedSignal("StartInfo"):Connect(function()
+		label.Text = withStart()
+	end)
 	gui.Parent = playerGui
 	task.delay(30, function()
+		conn:Disconnect()
 		gui:Destroy()
 	end)
 end
