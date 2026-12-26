@@ -395,6 +395,7 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number, moved: { BasePar
 end
 
 local lastStep = os.clock()
+local countAt = 0
 
 local function step()
 	local now = os.clock()
@@ -457,6 +458,89 @@ local function step()
 	if #moved > 0 then
 		workspace:BulkMoveTo(moved, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	-- What's on show, on the folder, for checking in Studio (cars, blurred wheels, smeared cars,
+	-- and whether this player's own driven car is among them).
+	if now - countAt > 0.5 and folder then
+		countAt = now
+		local cars, spun, smeared, own = 0, 0, 0, false
+		for r, e in entries do
+			cars += 1
+			spun += if e.discsOn then 1 else 0
+			smeared += if e.copiesOn then 1 else 0
+			own = own or ((r :: Wheels.Rig).own == true and now - e.seen <= FRESH)
+		end
+		local f = folder :: Folder
+		f:SetAttribute("Cars", cars)
+		f:SetAttribute("Spinning", spun)
+		f:SetAttribute("Smeared", smeared)
+		f:SetAttribute("OwnCar", own)
+	end
+end
+
+-- Studio only: setting workspace attribute BlurDemo to true (from false or nil) sends a copy of a nearby car across the view
+-- at 100 studs a second, four times, so the smear can be checked without waiting for traffic.
+local function demo()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local pick: Model? = nil
+	local best = math.huge
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("Model") and d.Name ~= "DrivenCar" and d.Parent ~= getFolder() then
+			local id = d:GetAttribute("Build") or d:GetAttribute("Model")
+			if type(id) == "string" and d:FindFirstChildWhichIsA("BasePart") then
+				local dist = (d:GetPivot().Position - eye).Magnitude
+				if dist < best then
+					pick, best = d, dist
+				end
+			end
+		end
+	end
+	if not pick then
+		warn("BlurDemo: no car to copy")
+		return
+	end
+	local copy = pick:Clone()
+	copy.Name = "BlurDemoCar"
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+		elseif d:IsA("WeldConstraint") or d:IsA("JointInstance") or d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	copy.Parent = workspace
+	local id = copy:GetAttribute("Build") or copy:GetAttribute("Model")
+	local rig = Wheels.rig(copy, id :: string, copy:GetPivot())
+	local passes, x, SPEED, HALF = 0, -70, 100, 70
+	RunService:BindToRenderStep("MotionBlurDemo", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
+		local cam = camera.CFrame
+		x += SPEED * dt
+		if x > HALF then
+			x, passes = -HALF, passes + 1
+			if rig then
+				rig.last = nil
+			end
+		end
+		if passes >= 4 then
+			RunService:UnbindFromRenderStep("MotionBlurDemo")
+			copy:Destroy()
+			return
+		end
+		-- 30 studs in front of the camera, on the ground under its gaze, driving left to right.
+		local look = Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z).Unit
+		local right = Vector3.new(cam.RightVector.X, 0, cam.RightVector.Z).Unit
+		local at = Vector3.new(eye.X, eye.Y - 6, eye.Z) + look * 30 + right * x
+		local pivot = CFrame.lookAt(at, at - right) -- (car models face +Z)
+		copy:PivotTo(pivot)
+		if rig then
+			Wheels.follow(rig, copy, pivot, dt)
+		end
+	end)
 end
 
 function MotionBlur.start()
@@ -469,6 +553,13 @@ function MotionBlur.start()
 	pcall(function()
 		RunService:BindToRenderStep("MotionBlur", Enum.RenderPriority.Last.Value, step)
 	end)
+	if RunService:IsStudio() then
+		workspace:GetAttributeChangedSignal("BlurDemo"):Connect(function()
+			if workspace:GetAttribute("BlurDemo") == true then
+				task.spawn(demo)
+			end
+		end)
+	end
 end
 
 -- For previews and tests: draw one frame's blur now.
