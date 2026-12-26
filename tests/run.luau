@@ -3,6 +3,7 @@
 -- A tiny runner so the shared modules can be tested outside Studio, with plain Luau.
 
 local files = {
+	"./onequeue",
 	"./avatars",
 	"./shapeswait", "./joinsample",
 	"./parity", "./autoplot", "./store", "./server", "./race", "./races", "./crates", "./policy", "./rescue", "./townlife", "./kit", "./arcade", "./speedway", "./purchases", "./ladders", "./sounds", "./social", "./world", "./townlink", "./rave", "./karts", "./models", "./kartparty", "./visitors", "./drive", "./drift", "./weblink", "./leaders", "./centres", "./admin", "./meet", "./mail", "./duels", "./invites", "./crews", "./crewgoals", "./crewparts", "./crewchat", "./crewbattles", "./live", "./seasonlook", "./lang", "./awaytowns", "./ratings", "./codes", "./generous", "./gemcrates", "./worldquests", "./stunts", "./landscape", "./snowcrest", "./snowplaces", "./snowfolk", "./trials", "./soccer", "./topcars", "./rolls", "./goldenkeys", "./motorrow", "./hubevents", "./advent", "./loginrewards", "./trades", "./bosses", "./headtitles", "./carcall", "./wheels", "./boosts", "./gemshop", "./birdsongs", "./sky", "./roadclear", "./sidequests", "./skyrun", "./landcatch", "./wheelpicks", "./groundcover", "./metro", "./interiors", "./raceway", "./citystreets", "./crash", "./facades", "./windowrooms", "./neontown", "./metroedge", "./events", "./floors", "./sewer", "./placesounds", "./places", "./dragway", "./derby",

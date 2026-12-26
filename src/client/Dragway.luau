@@ -20,6 +20,7 @@ local Remote = require(script.Parent.Remote)
 local DragStrip = require(script.Parent.DragStrip)
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local LiveDuels = require(script.Parent.LiveDuels) :: any
+local Notices = require(script.Parent.Notices) :: any
 
 local DragwayHud = {}
 
@@ -27,7 +28,6 @@ local player = Players.LocalPlayer
 
 local banner: Frame? = nil
 local line: TextLabel? = nil
-local sub: TextLabel? = nil
 local shownKey = ""
 
 -- What the server last said about this player's box: { op, lane, left }, nil once out of it.
@@ -46,20 +46,22 @@ local function busy(): boolean
 end
 
 -- The banner (as the Grand Prix's, client/HubEvents), in the top-centre stack (RacewayHud.layout).
-local function setBanner(text: string?, subText: string?)
+-- One line, as wide as its words, like the Grand Prix's: a two-line banner hid the lane signs and
+-- the ladder it was talking about (new-player tour, 2026-12-26).
+local function setBanner(text: string?)
 	if not text then
 		if banner then
 			banner:Destroy()
-			banner, line, sub, shownKey = nil, nil, nil, ""
+			banner, line, shownKey = nil, nil, ""
 			RacewayHud.layout()
 		end
 		return
 	end
-	local key = `{text}|{subText or ""}`
-	if key == shownKey then
+	if text == shownKey then
 		return
 	end
-	shownKey = key
+	shownKey = text
+	local fresh = banner == nil
 	if not banner then
 		local r = root()
 		if not r then
@@ -70,49 +72,37 @@ local function setBanner(text: string?, subText: string?)
 			ZIndex = 38,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 192),
-			Size = UDim2.new(0.9, 0, 0, 84),
+			Size = UDim2.fromOffset(440, 52),
 			Parent = r,
 		}, { radius = 18, stroke = 2.5, drop = 4, dark = 0.3, color = Ui.WHITE })
-		local cap = Instance.new("UISizeConstraint")
-		cap.MaxSize = Vector2.new(680, 84)
-		cap.Parent = shadow
 		Ui.gradient("#ffb43c", "#e8590c").Parent = face
-		line = Ui.text({ Text = "", TextSize = 24, TextScaled = true, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-		sub = Ui.text({ Text = "", TextSize = 17, TextScaled = true, Body = true, Weight = "heavy", Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 26), Stroke = 1.5, ZIndex = 39, Parent = face })
-		-- Scaled down to fit a phone, never past their sizes on a big screen.
-		for _, pair in { { line, 24 }, { sub, 17 } } do
-			local l = pair[1] :: TextLabel
-			for _, t in { l, l:FindFirstChild("Face") } do
-				if t then
-					Ui.new("UITextSizeConstraint", { MaxTextSize = pair[2], MinTextSize = 10, Parent = t })
-				end
-			end
-		end
+		line = Ui.text({ Text = "", TextSize = 24, Size = UDim2.fromScale(1, 1), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
 		banner = shadow
-		RacewayHud.layout()
-		Motion.pop(shadow)
 	end
 	if line then
 		Ui.setText(line, text)
 	end
-	if sub then
-		Ui.setText(sub, subText or "")
+	local b = banner :: Frame
+	b.Size = UDim2.fromOffset(math.ceil(Ui.textWidth(text, 24)) + 48, 52)
+	RacewayHud.layout()
+	if fresh then
+		Motion.pop(b)
 	end
 end
 
 -- What the banner says for where the player is, or nil for no banner.
-function DragwayHud.hint(x: number, z: number, driving: boolean, at: any?): (string?, string?)
+function DragwayHud.hint(x: number, z: number, driving: boolean, at: any?): string?
 	local u, s = Dragway.toLocal(x, z)
 	local fuel = `⛽{data.RACE_FUEL}`
 	if at then
 		if at.op == "wait" then
-			return `Time Trial in {at.left}...`, "A car pulling up in the other lane makes it a live race"
+			return `Time Trial in {at.left}... Another car makes it a live race`
 		elseif at.op == "duel" then
-			return "Live race starting!", "Your car against the one beside you"
+			return "Live race starting!"
 		elseif at.op == "solo" then
-			return "Time Trial starting!", "Beat this week's best times"
+			return "Time Trial starting! Beat this week's best times"
 		elseif at.op == "used" then
-			return "Drive out and back in to race again", "Then stop in the yellow box"
+			return "Drive out and back in to race again"
 		end
 	end
 	-- By the start line: the staging lanes, the box and the first stretch of the strip.
@@ -121,10 +111,10 @@ function DragwayHud.hint(x: number, z: number, driving: boolean, at: any?): (str
 		return nil
 	end
 	if not driving then
-		return "🏁 Cartopia Dragway", "Get in your car, drive into a lane and stop in the yellow box"
+		return "🏁 Drive into a lane and stop in the yellow box"
 	end
 	if math.abs(u) < Dragway.HALF + 4 and s < Dragway.BOX.s1 then
-		return `Stop in the yellow box to race   {fuel}`, "Alone: this week's Time Trial   With a car beside you: a live race"
+		return `Stop in the yellow box to race   {fuel}`
 	end
 	return nil
 end
@@ -202,6 +192,12 @@ function DragwayHud.start(ctx: any)
 				local driving = player:GetAttribute("Driving") == true
 				-- (Out of the box, whatever the server last said is over.)
 				local at = if seat and driving and Dragway.boxAt(p.X, p.Z) then seat else nil
+				-- (A standing hint gives way to a notice or the place's own title; a countdown in the
+				-- box doesn't.)
+				if not at and Notices.taken() then
+					setBanner(nil)
+					return
+				end
 				setBanner(DragwayHud.hint(p.X, p.Z, driving, at))
 			end)
 			if not ok then

@@ -103,6 +103,13 @@ local function racing(): boolean
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
 end
 
+local function arrivalUp(): boolean
+	local lp = Players.LocalPlayer
+	local pg = lp and lp:FindFirstChild("PlayerGui")
+	local pb = pg and pg:FindFirstChild("PlaceBanner")
+	return pb ~= nil and pb:FindFirstChild("Arrival") ~= nil
+end
+
 -- Whether nothing may come up at all just now.
 local function screenBusy(): boolean
 	if Picking.active() then
@@ -117,9 +124,7 @@ local function screenBusy(): boolean
 		return true
 	end
 	-- An arrival title in the middle of the screen (client/PlaceBanner) has its moment first.
-	local pg = lp and lp:FindFirstChild("PlayerGui")
-	local pb = pg and pg:FindFirstChild("PlaceBanner")
-	if pb and pb:FindFirstChild("Arrival") then
+	if arrivalUp() then
 		return true
 	end
 	if Notices.covered then
@@ -360,6 +365,13 @@ end
 -- Whether a notice is on screen now.
 function Notices.onScreen(): boolean
 	return current ~= nil
+end
+
+-- Whether the top of the screen is taken: a notice, or an arrival title. A place's own standing
+-- hint (the Dragway's, the Grand Prix grid's) steps aside for it, so banners never pile up there
+-- (new-player tour, 2026-12-26).
+function Notices.taken(): boolean
+	return current ~= nil or arrivalUp()
 end
 
 -- Whether anything holds the spot just now (or is waiting for it).
