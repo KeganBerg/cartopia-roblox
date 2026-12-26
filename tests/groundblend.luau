@@ -104,10 +104,28 @@ return function(test)
 			end
 		end
 		assert(strip > 100, `only {strip} strip samples`)
-		assert(grass < strip * 0.45, `{grass} of {strip} winter strip samples still bare grass`)
-		-- (Half a ploughed field is furrow: some of it shows, but not all, or it's ruled stripes again.)
+		assert(grass == 0, `{grass} of {strip} winter strip samples still bare grass`)
 		assert(plough > 100, `only {plough} ploughed samples`)
-		assert(mud > plough * 0.05 and mud < plough * 0.38, `{mud} of {plough} winter ploughed samples are bare mud`)
+		assert(mud == 0, `{mud} of {plough} winter ploughed samples are bare mud`)
+	end)
+
+	test("groundblend: a farmyard in winter is part snowed over, its drive by the road clear", function()
+		local snow, bare = 0, 0
+		for _, f in Landscape.farms() do
+			for du = -60, 60, 10 do
+				for dv = -50, 50, 10 do
+					local x, z = f.x + du, f.z + dv
+					local s = Landscape.sample(x, z)
+					if s.yard and s.yard < 3 and s.road > Landscape.SHOULDER + 14 then
+						local m = Landscape.material(x, z, s, 0, "winter")
+						if m == "Snow" then snow += 1 else bare += 1 end
+						assert(Landscape.material(x, z, s, 0, "summer") ~= "Snow", "snow in a summer yard")
+					end
+				end
+			end
+		end
+		local share = snow / (snow + bare)
+		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
 	end)
 
 	test("groundblend: the rim's cliff faces are banded rock, with snow on their ledges only in winter", function()

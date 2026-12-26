@@ -1775,7 +1775,8 @@ end
 
 -- The farmland's patchwork: fields FIELD_X by FIELD_Z (each row slid along a little), parted by
 -- grass margins, each a crop (LeafyGrass, the season's crop colour), pasture (Grass), ploughed
--- rows (Mud and Ground) or a crop in rows. In winter all but the ploughed rows lie under snow.
+-- rows (Mud and Ground) or a crop in rows. In winter they lie under snow (the ploughed rows too:
+-- Landscape.material).
 local FIELD_X, FIELD_Z, MARGIN = 240, 180, 5
 -- Which field (x, z) is in: "margin" (the grass between fields), "pasture", "crop", "plough" or
 -- "rows"; and the field's cell.
@@ -1994,16 +1995,24 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 	local m = baseMaterial(x, z, s, slope, season)
 	local winter = season == "winter"
 	if winter and m == "Mud" and s.road > Landscape.SHOULDER + 2 and not (s.yard and s.yard < 3) then
-		-- A ploughed field's furrows in winter: snow drifted over them in broad patches, so they
-		-- don't run as hard brown stripes ruled across the snow (Kegan, 2026-12-26: seamless).
-		local m2 = math.max(math.abs(x), math.abs(z))
-		if m2 > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" and fbm(x / 16, z / 16, 442, 2) < 0.5 then
+		-- A ploughed field's furrows in winter lie under the snow: they ran as hard brown stripes
+		-- ruled across it (Kegan, 2026-12-26: seamless).
+		if math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY + 60 and Landscape.fieldKind(x, z) == "plough" then
 			return "Snow"
 		end
 	end
 	if m == "Ground" then
 		-- The farmyards' and camp tracks' bare earth: churned to mud in patches.
 		if (s.yard and s.yard < 3) or (math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY and Landscape.campTrack(x, z) < Landscape.TRACK_HALF) then
+			if winter and s.road > Landscape.SHOULDER + 14 and s.yard and s.yard < 3 then
+				-- (In winter a yard is part snowed over, in broad rounded drifts: all bare, it was a
+				-- hard brown rectangle in the snow. Its drive stays clear by the road.)
+				local a = fbm((x * 0.8 - z * 0.6) / 40, (z * 0.8 + x * 0.6) / 40, 444, 2)
+				local b = fbm((x * 0.6 + z * 0.8) / 34, (z * 0.6 - x * 0.8) / 34, 445, 2)
+				if (a + b) / 2 > 0.47 then
+					return "Snow"
+				end
+			end
 			return if muddy(x, z, 431) then "Mud" else "Ground"
 		end
 		return m
@@ -2022,8 +2031,9 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			end
 		end
 	end
-	-- 2. A farmyard's edge: its earth trodden out into the grass round it.
-	if s.yard and s.yard < 3 + 7 and frayed(x, z, (s.yard - 3) / 7, 435) then
+	-- 2. A farmyard's edge: its earth trodden out into the grass round it (not out
+	-- into the winter's snow: it drew the yard's outline).
+	if s.yard and s.yard < 3 + 7 and (not winter or s.road < Landscape.SHOULDER + 14) and frayed(x, z, (s.yard - 3) / 7, 435) then
 		return if muddy(x, z, 436) then "Mud" else "Ground"
 	end
 	local m2 = math.max(math.abs(x), math.abs(z))
@@ -2033,15 +2043,14 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		if track < Landscape.TRACK_HALF + 5 and frayed(x, z, (track - Landscape.TRACK_HALF) / 5, 437) then
 			return "Ground"
 		end
-		if winter and m == "Grass" and Landscape.fieldKind(x, z) == "margin" and fbm(x / 9, z / 9, 441, 2) < 0.66 then
-			-- (In winter the grass strips between the fields lie under the snow too, the grass showing
-			-- through only here and there: whole strips of it ruled thin green lines across the
-			-- snowfields, Kegan 2026-12-26: seamless.)
+		if winter and m == "Grass" and Landscape.fieldKind(x, z) == "margin" then
+			-- (In winter the grass strips between the fields lie under the snow too: they ruled thin
+			-- green lines, or dashes, across the snowfields, Kegan 2026-12-26: seamless.)
 			return "Snow"
 		end
 		if m2 > Landscape.COUNTRY + 60 and m2 < Landscape.REACH - Landscape.RIM and slope < 0.35 then
 			-- 4. The fields: a tractor track worn down some of the grass strips between them (muddy
-			-- earth, in winter a brown line through the snow), and every field's edge ragged.
+			-- earth; snowed over in winter), and every field's edge ragged.
 			local iz = math.floor(z / FIELD_Z)
 			local ix = math.floor((x + Landscape.fieldSlide(iz)) / FIELD_X)
 			local fx = (x + Landscape.fieldSlide(iz)) - ix * FIELD_X
@@ -2061,7 +2070,7 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 			local alongX = dx <= dz
 			local d = math.min(dx, dz) - half -- < 0 in the strip
 			local track = if alongX then hash(ox, iz, 95) < 0.4 else hash(math.floor(x / FIELD_X), oz, 96) < 0.4
-			if track and d < 4 and frayed(x, z, d / 4, 439) then
+			if track and not winter and d < 4 and frayed(x, z, d / 4, 439) then
 				return if muddy(x, z, 440) then "Mud" else "Ground"
 			end
 			if winter then
