@@ -2,7 +2,8 @@
 -- The loading screen: the player's own race car, in their paint, driving through a winter
 -- Cartopia, seen side on. Main Street and Meridian's skyline scroll past behind it at their own
 -- speeds, its wheels turn with the road, its body rides on a soft spring over the road's bumps,
--- it overtakes the odd car in the far lane, and snow drifts by. Over it: the "Cartopia" wordmark,
+-- and snow drifts by. It is the only car: ones it overtook in a far lane looked like they floated
+-- (Kegan, 2026-12-26: "so out of place"). Over it: the "Cartopia" wordmark,
 -- what's on next in the Hub (Shared.HubEvents: its name, a live countdown and where it is), the
 -- friends already playing, and the loading bar. When the game is ready the car speeds off and the
 -- screen fades away. (Kegan, 2026-12-26: the old screen's car bobbed up and down "very robotic".)
@@ -33,9 +34,6 @@ local CAR_SCALE = 0.64
 local SPEED = 0.89
 local GO_S = 0.7 -- seconds the car takes to speed off once the game is ready
 local STREET_SPEED, SKYLINE_SPEED, CLOUD_SPEED = 0.55, 0.16, 0.03
--- Cars overtaken in the far lane (CARS ids with side-on sheets) and the paints they wear.
-local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
-local TRAFFIC_PAINTS = { "#2979ff", "#43a047", "#ffb300", "#8e24aa", "#00acc1", "#f4511e", "#eceff1" }
 local FLAKES = 46
 
 local function new(class: string, props: { [string]: any }): any
@@ -132,7 +130,7 @@ export type Options = {
 	now: (() -> number)?,
 	-- Shared.HubEvents, for previews. Defaults to the one in ReplicatedStorage once it's in.
 	hubEvents: any?,
-	-- A random number generator, for previews (the traffic's cars, the snow). Defaults to a new one.
+	-- A random number generator, for previews (the snow). Defaults to a new one.
 	random: Random?,
 }
 
@@ -151,9 +149,6 @@ type Car = {
 	info: any,
 	scale: number,
 	spin: number,
-	x: number,
-	speed: number, -- traffic: its own speed, as a share of the road's
-	shown: boolean,
 }
 
 type Puff = { label: ImageLabel, x: number, y: number, age: number }
@@ -195,7 +190,6 @@ export type LoadingScreen = typeof(setmetatable(
 		fetched: { [string]: boolean },
 		sure: { [string]: boolean },
 		player: Car?,
-		traffic: { Car },
 		puffs: { Puff },
 		puffClock: number,
 		flakes: { Flake },
@@ -207,7 +201,7 @@ export type LoadingScreen = typeof(setmetatable(
 		leanV: number,
 		lastX: number?,
 		-- where the road and its lanes are on this screen (_layout), in pixels
-		road: { top: number, bottom: number, far: number, near: number, dash: number, base: number, carScale: number },
+		road: { top: number, bottom: number, near: number, dash: number, base: number, carScale: number },
 		-- the strips' tiles, laid end to end (key -> one row of labels per copy)
 		strips: { [string]: { copies: { Frame }, width: number } },
 	},
@@ -281,8 +275,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	p.walk = new("Frame", { Name = "Sidewalk", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6, Parent = root })
 	gradient(p.walk, { { 0, "#9aa1ad" }, { 0.12, "#c9ced8" }, { 0.3, "#e3e8ef" }, { 1, "#eef2f7" } })
 
-	-- The cars: traffic in the far lane, the exhaust, then the player's car in the near lane.
-	p.trafficLayer = new("Frame", { Name = "Traffic", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 8, Parent = root })
+	-- The exhaust, then the player's car in the near lane.
 	p.puffLayer = new("Frame", { Name = "Exhaust", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 9, Parent = root })
 	p.carLayer = new("Frame", { Name = "Player", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10, Parent = root })
 	p.snow = new("Frame", { Name = "Snow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11, Parent = root })
@@ -381,7 +374,6 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		fetched = {},
 		sure = {},
 		player = nil,
-		traffic = {},
 		puffs = {},
 		puffClock = 0,
 		flakes = {},
@@ -391,7 +383,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 		lean = 0,
 		leanV = 0,
 		lastX = nil,
-		road = { top = 0, bottom = 0, far = 0, near = 0, dash = 0, base = 0, carScale = 1 },
+		road = { top = 0, bottom = 0, near = 0, dash = 0, base = 0, carScale = 1 },
 		strips = {},
 	}, LoadingScreen)
 	self:_build()
@@ -439,13 +431,10 @@ function LoadingScreen._car(self: LoadingScreen, id: string, paint: Color3, laye
 		info = info,
 		scale = 1,
 		spin = 0,
-		x = 0,
-		speed = 0,
-		shown = false,
 	}
 end
 
--- The pieces that don't depend on the screen's size: clouds, snow, the traffic's cars.
+-- The pieces that don't depend on the screen's size: clouds, snow, exhaust.
 function LoadingScreen._build(self: LoadingScreen)
 	local p = self.parts
 	local rng = self.rng
@@ -466,21 +455,6 @@ function LoadingScreen._build(self: LoadingScreen)
 			local label = picture({ Name = `Flake{i}`, ZIndex = if front then 11 else 7, Parent = if front then p.snow else p.snowBack })
 			table.insert(self.flakes, { label = label, x = rng:NextNumber(0, 1), y = rng:NextNumber(0, 1), fall = 0.04 + 0.08 * depth, depth = depth, sway = rng:NextNumber(0.8, 1.6), phase = rng:NextNumber(0, 6) })
 		end
-	end
-	-- Two cars in the far lane, a long way apart.
-	local pool = {}
-	for _, id in TRAFFIC do
-		if Images.cars[id] then
-			table.insert(pool, id)
-		end
-	end
-	for i = 1, math.min(2, #pool) do
-		local id = table.remove(pool, rng:NextInteger(1, #pool)) :: string
-		local paint = Color3.fromHex(TRAFFIC_PAINTS[rng:NextInteger(1, #TRAFFIC_PAINTS)])
-		local c = self:_car(id, paint, p.trafficLayer, 8)
-		c.speed = if i == 1 then 0.45 else 0.52
-		c.x = if i == 1 then 0.8 else 1.9 -- screen widths, set to pixels at the first layout
-		table.insert(self.traffic, c)
 	end
 	for i = 1, 8 do
 		local label = picture({ Name = `Puff{i}`, ImageColor3 = Color3.fromHex("#eef1f6"), Visible = false, ZIndex = 9, Parent = p.puffLayer })
@@ -602,11 +576,6 @@ function LoadingScreen.refreshImages(self: LoadingScreen)
 			end
 		end
 	end
-	for _, c in self.traffic do
-		self:_setCar(c)
-		self:_set(c.shadow, glow, "glow")
-		self:_set(c.contact, glow, "glow")
-	end
 	if self.player then
 		self:_setCar(self.player)
 		self:_set(self.player.shadow, glow, "glow")
@@ -631,9 +600,6 @@ function LoadingScreen.images(self: LoadingScreen): { Instance }
 	end
 	if self.player then
 		table.insert(list, self.player.car)
-	end
-	for _, c in self.traffic do
-		table.insert(list, c.car)
 	end
 	return list
 end
@@ -795,14 +761,15 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	p.topShade.Size = UDim2.fromOffset(w, (m + wmh) * 1.5)
 
 	-- The road fills the space between the rows' shade and Main Street, and the car is the hero:
-	-- the biggest thing on screen after the wordmark, its wheels on the near lane.
+	-- the biggest thing on screen after the wordmark, its wheels in the middle of the near lane. The
+	-- road is shallow, so the car, seen side on, stands in front of Main Street: on a deep one it
+	-- covered the centre line and looked like it hung over the road.
 	local roadBottom = textY - 14 * u
-	local roadTop = roadBottom - (if tall then 0.17 else 0.26) * h
+	local roadTop = roadBottom - (if tall then 0.12 else 0.19) * h
 	local road = self.road
 	road.top, road.bottom = roadTop, roadBottom
-	road.far = roadTop + (roadBottom - roadTop) * 0.4
-	road.near = roadTop + (roadBottom - roadTop) * 0.9
-	road.dash = roadTop + (roadBottom - roadTop) * 0.6
+	road.near = roadTop + (roadBottom - roadTop) * 0.74
+	road.dash = roadTop + (roadBottom - roadTop) * 0.34
 	road.carScale = math.min(h / 720, w / 1280 * 1.3) * CAR_SCALE
 	p.road.Position = UDim2.fromOffset(0, roadTop)
 	p.road.Size = UDim2.fromOffset(w, roadBottom - roadTop)
@@ -867,16 +834,13 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 		end
 		-- Two shadows: a wide soft one, and a tight dark one where the tyres meet the road.
 		local ground = (c.info.wheels[1].cy + c.info.r) * s
-		c.shadow.Size = UDim2.fromOffset(cw * 1.08, 0.16 * ch)
-		c.shadow.Position = UDim2.fromOffset(-0.04 * cw, ground - 0.08 * ch)
-		c.contact.Size = UDim2.fromOffset(cw * 0.92, 0.07 * ch)
-		c.contact.Position = UDim2.fromOffset(0.04 * cw, ground - 0.035 * ch)
-	end
-	for _, c in self.traffic do
-		size(c, road.carScale * 0.7) -- smaller: further away
-		if c.x <= 4 then
-			c.x *= w
-		end
+		-- (Sized by the car's length, so a tall van's is no thicker than a low racer's.)
+		local sw, st = cw * 1.3, 0.17 * cw
+		c.shadow.Size = UDim2.fromOffset(sw, st)
+		c.shadow.Position = UDim2.fromOffset((cw - sw) / 2, ground - st * 0.5)
+		sw, st = cw * 1.12, 0.075 * cw
+		c.contact.Size = UDim2.fromOffset(sw, st)
+		c.contact.Position = UDim2.fromOffset((cw - sw) / 2, ground - st * 0.55)
 	end
 	if self.player then
 		size(self.player, road.carScale)
@@ -1066,33 +1030,6 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 		d.Position = UDim2.fromOffset(-(sc % dashGap) + (i - 2) * dashGap, road.dash)
 	end
 
-	-- Traffic in the far lane: slower than us, so we overtake it; round again from the right once
-	-- it's gone off the left. A car only comes on once its picture is in.
-	for _, c in self.traffic do
-		local cw = c.info.car[3] * c.scale
-		local loaded = self:_loaded(c.car)
-		c.x -= (v - c.speed * SPEED * h) * dt
-		if c.x < -cw - 40 then
-			c.x += w + cw + 0.9 * w
-		end
-		if not c.shown and loaded and c.x > w then
-			c.shown = true
-		end
-		local vis = c.shown and loaded
-		if not self.fading then
-			for _, img in { c.car, c.paint, table.unpack(c.wheels) } do
-				img.ImageTransparency = if vis then 0 else self:_hidden(img)
-			end
-			c.shadow.ImageTransparency = if vis and self:_loaded(c.shadow) then 0.6 else self:_hidden(c.shadow)
-			c.contact.ImageTransparency = if vis and self:_loaded(c.contact) then 0.45 else self:_hidden(c.contact)
-		end
-		c.root.Position = UDim2.fromOffset(c.x, road.far - (c.info.wheels[1].cy + c.info.r) * c.scale)
-		c.spin += c.speed * SPEED * h * dt / (c.info.r * c.scale)
-		for _, wl in c.wheels do
-			wl.Rotation = math.deg(c.spin) % 360
-		end
-	end
-
 	-- The player's car.
 	local car = self.player
 	if car then
@@ -1140,8 +1077,8 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 			for _, img in { car.car, car.paint, table.unpack(car.wheels) } do
 				img.ImageTransparency = shown
 			end
-			car.shadow.ImageTransparency = if self.carSince and self:_loaded(car.shadow) then 0.55 else self:_hidden(car.shadow)
-			car.contact.ImageTransparency = if self.carSince and self:_loaded(car.contact) then 0.35 else self:_hidden(car.contact)
+			car.shadow.ImageTransparency = if self.carSince and self:_loaded(car.shadow) then 0.15 else self:_hidden(car.shadow)
+			car.contact.ImageTransparency = if self.carSince and self:_loaded(car.contact) then 0 else self:_hidden(car.contact)
 		end
 		-- Exhaust: soft puffs from the tailpipe, left behind as it drives.
 		if self.carSince and not self.fading then
