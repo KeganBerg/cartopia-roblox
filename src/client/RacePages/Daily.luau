@@ -133,7 +133,7 @@ local function venueScene(look: any, dressed: boolean): Model?
 		whole = lib ~= nil and lib:FindFirstChild("Buildings") ~= nil
 		DragStrip.mainStreet(m, if Detail.phone() or Detail.low() then -125 else -90, Vector3.zero)
 	end
-	VenueDress.build(m, CFrame.new(), id, STRIP_LEN, far)
+	VenueDress.picture(m, CFrame.new(), id, STRIP_LEN, far)
 	hazed(m, look)
 	if whole then
 		sceneCache[key] = m
@@ -242,6 +242,11 @@ local function drawScene(face: GuiObject, run: any)
 	Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.72), NumberSequenceKeypoint.new(1, 0.38) }), Parent = shade })
 end
 
+-- How wide timeText draws a time.
+local function timeWidth(t: number, size: number): number
+	return math.ceil(Ui.textWidth(string.format("%.2f", t), size)) + 2 + math.ceil(math.floor(size * 0.72) * 0.5) + 2
+end
+
 -- A time as the game writes it: the number in the title face, a small "s" after it in the body
 -- face (the title face has capitals only, so "9.21s" came out "9.21S"). Centred on `at` in
 -- `parent`; returns how wide it is.
@@ -253,14 +258,14 @@ local function timeText(parent: Instance, t: number, size: number, at: UDim2, co
 	local w = nw + sw
 	local holder = Ui.new("Frame", { Name = "Time", AnchorPoint = Vector2.new(anchorX or 0.5, 0.5), Position = at, Size = UDim2.fromOffset(w, size + 6), BackgroundTransparency = 1, ZIndex = z, Parent = parent })
 	Ui.text({ Name = "Number", Text = num, TextSize = size, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0, nw, 1, 0), ZIndex = z, Parent = holder })
-	Ui.text({ Name = "Unit", Text = "s", Body = true, Weight = "heavy", TextSize = sSize, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, Position = UDim2.fromOffset(nw, 0), Size = UDim2.new(0, sw, 1, -math.floor(size * 0.12)), ZIndex = z, Parent = holder })
+	Ui.text({ Name = "Unit", Text = "s", Body = true, Weight = "heavy", TextSize = sSize, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, Position = UDim2.fromOffset(nw, 0), Size = UDim2.new(0, sw, 1, -math.floor(size * 0.18)), ZIndex = z, Parent = holder })
 	return w
 end
 
 -- A dark pill on the picture (the Race menu's chips), left to right from x; returns its width.
-local function pill(face: GuiObject, text: string, x: number, y: number, size: number, color: Color3?): number
+local function pill(face: GuiObject, text: string, x: number, y: number, h: number, size: number, color: Color3?): number
 	local w = math.ceil(Ui.textWidth(text, size)) + 26
-	local f = Ui.new("Frame", { Name = "Pill", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, size + 13), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.4, ZIndex = 20, Parent = face }, { Ui.round() })
+	local f = Ui.new("Frame", { Name = "Pill", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.4, ZIndex = 20, Parent = face }, { Ui.round() })
 	f:SetAttribute("Flat", true)
 	Ui.text({ Text = text, TextSize = size, TextColor3 = color or Ui.WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = f })
 	return w
@@ -276,34 +281,39 @@ function Daily.draw(page: Frame, ctx: any, api: any)
 	local v = run.venue
 	local W, H = api.measure(page)
 	local small = H < 430
-	local BAR = if small then 74 else 88
+	local BAR = if small then 77 else 91 -- with the strip's own shadow under it
 	local GAP = 12
+	local TOP = 8 -- the sheet leaves 6 under its header and 14 at its sides and foot: even all round
 	local PAD = 12
 	local INSET = 8.5 -- the card's white frame and edge (RaceMenu tile)
 	local K = api.kit(page)
 
 	-- ── The picture: today's venue and loaner ─────────────────────────────────────────────────
-	local face = K.tile({ pos = UDim2.new(), size = UDim2.new(1, 0, 1, -(BAR + GAP)) }, "DailyRun", nil, page)
-	local fw, fh = W - 2 * INSET, H - BAR - GAP - 2 * INSET
+	local face = K.tile({ pos = UDim2.fromOffset(0, TOP), size = UDim2.new(1, 0, 1, -(TOP + BAR + GAP)) }, "DailyRun", nil, page)
+	local fw, fh = W - 2 * INSET, H - TOP - BAR - GAP - 2 * INSET
 	drawScene(face, run)
 	-- Top left: the venue (where it is) and when the next one comes.
 	local tagSize = if small then 15 else 17
-	local x = PAD - 2
-	x += pill(face, string.upper(v.name), x, PAD - 2, tagSize, Color3.fromHex("#ffe27a")) + 8
-	pill(face, `NEW TRACK IN {trial.shortLeft(msToTomorrow())}`, x, PAD - 2, tagSize - 3)
+	local pillH = tagSize + 13 -- one height for the row, so their words share a middle line
+	local x = PAD
+	x += pill(face, string.upper(v.name), x, PAD, pillH, tagSize, Color3.fromHex("#ffe27a")) + 8
+	pill(face, `NEW TRACK IN {trial.shortLeft(msToTomorrow())}`, x, PAD, pillH, tagSize - 3)
 	-- Top right: today's best once raced (in green with its medal once one is won), else NEW.
 	if best then
 		local m = if medal and medal < #daily.DAILY_MEDALS then daily.DAILY_MEDALS[medal + 1] else nil
 		local bw = 150
-		local box = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(PAD - 2), 0, PAD - 2), Size = UDim2.fromOffset(bw, 58), BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.35, ZIndex = 20, Parent = face }, { Ui.corner(14) })
+		local box = Ui.new("Frame", { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -PAD, 0, PAD), Size = UDim2.fromOffset(bw, 58), BackgroundColor3 = Color3.fromHex("#0b0e1a"), BackgroundTransparency = 0.35, ZIndex = 20, Parent = face }, { Ui.corner(14) })
 		box:SetAttribute("Flat", true)
-		Ui.text({ Text = "YOUR BEST", TextSize = 13, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 16), ZIndex = 20, Parent = box })
-		local tw = timeText(box, best, 24, UDim2.new(0.5, if m then 14 else 0, 0, 38), if m then Color3.fromHex("#7ee787") else Ui.WHITE, 20)
+		Ui.text({ Text = "YOUR BEST", TextSize = 13, TextColor3 = Color3.fromHex("#cfe0ff"), Position = UDim2.fromOffset(0, 7), Size = UDim2.new(1, 0, 0, 16), ZIndex = 20, Parent = box })
+		local tw = timeText(box, best, 24, UDim2.new(0.5, if m then 15 else 0, 0, 39), if m then Color3.fromHex("#7ee787") else Ui.WHITE, 20)
 		if m then
-			Ui.text({ Text = m.icon, TextSize = 22, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 14 - tw / 2 - 4, 0, 38), Size = UDim2.fromOffset(26, 26), ZIndex = 20, Parent = box })
+			Ui.text({ Text = m.icon, TextSize = 22, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 15 - tw / 2 - 4, 0, 39), Size = UDim2.fromOffset(26, 26), ZIndex = 20, Parent = box })
 		end
 	else
-		K.badge(face, "NEW", true)
+		-- (As tall as the pills across from it and as far in, its white ring counted.)
+		local new = K.badge(face, "NEW", true)
+		new.Position = UDim2.new(1, -(PAD + 2.5), 0, PAD + 2.5)
+		new.Size = UDim2.new(0, new.Size.X.Offset, 0, pillH - 5)
 	end
 	-- Bottom left: the car they race (a loaner: everyone races the same car today).
 	local chips = { "TODAY'S LOANER", `PI {run.pi}` }
@@ -316,38 +326,53 @@ function Daily.draw(page: Frame, ctx: any, api: any)
 	local _ = fh
 
 	-- ── The foot: the three medal times with what each pays, and RACE ─────────────────────────
-	local _, bar = Ui.shadowed({ Name = "Medals", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, BAR - 4), Parent = page }, { radius = 16, stroke = 2.5, drop = 3, colors = "navy" })
-	local btnW = if small then 176 else 210
-	local btnH = BAR - 4 - 2 * 10
+	-- (Its outline is drawn outside it: held in by that much, its edges line up with the picture's.)
+	local EDGE = 2.5
+	local barH = BAR - 4
+	local _, bar = Ui.shadowed({ Name = "Medals", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, -2 * EDGE, 0, barH), Parent = page }, { radius = 16, stroke = EDGE, drop = 3, colors = "navy" })
+	-- One gap everywhere in the strip: round its edge, between the medals and before the button.
+	local G = 10
+	local DROP = 3 -- the button stands on its shadow (Ui.buy): the medals are as tall as the two
+	local cellH = barH - 2 * G
+	local btnW = if small then 184 else 214
 	local label = if best then "RACE AGAIN" else "RACE"
-	local _, btn = Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(btnW, btnH), Parent = bar }, `{label}  ⛽{trial.TRIAL_FUEL}`, "green", function()
+	local _, btn = Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -G, 0, G + DROP), Size = UDim2.fromOffset(btnW, cellH - DROP), Parent = bar }, `{label}  ⛽{trial.TRIAL_FUEL}`, "green", function()
 		api.start("daily", nil)
 	end, if small then 20 else 23)
 	btn:SetAttribute("Tut", "daily-go")
 	local n = #daily.DAILY_MEDALS
-	local tileGap = 8
-	local tileW = math.floor((W - 2 * 10 - btnW - 12 - (n - 1) * tileGap) / n)
-	local tileH = btnH
+	local tileW = math.floor((W - 2 * EDGE - 2 * G - btnW - n * G) / n)
+	local iconS = if small then 28 else 34
+	local timeS = if small then 20 else 24
+	local payS = if small then 15 else 17
+	local payLine = not paid
+	-- The medal and its numbers sit in the middle of their tile as one group; the numbers' column
+	-- is as wide as the widest of the three, so the tiles match.
+	local colW = 0
+	for i in daily.DAILY_MEDALS do
+		colW = math.max(colW, timeWidth(run.medals[i], timeS))
+		if payLine then
+			colW = math.max(colW, math.ceil(Ui.textWidth(Ui.commas(daily.DAILY_PAY[i]), payS)) + payS + 6)
+		end
+	end
+	local ICON_GAP = 10
+	local left = math.max(6, math.floor((tileW - iconS - ICON_GAP - colW) / 2))
 	for i, m in daily.DAILY_MEDALS do
 		local got = medal ~= nil and medal <= i - 1
-		local tile = Ui.new("Frame", { Name = `Medal{i}`, Position = UDim2.new(0, 10 + (i - 1) * (tileW + tileGap), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(tileW, tileH), BackgroundColor3 = if got then GREEN else Ui.WHITE, Parent = bar }, { Ui.corner(12), Ui.stroke(2.5, Ui.LINE) })
-		local iconS = if small then 28 else 34
-		Ui.text({ Text = m.icon, TextSize = iconS, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(iconS + 4, iconS + 4), Parent = tile })
-		local textX = 8 + iconS + 6
+		local tile = Ui.new("Frame", { Name = `Medal{i}`, Position = UDim2.fromOffset(G + (i - 1) * (tileW + G), G), Size = UDim2.fromOffset(tileW, cellH), BackgroundColor3 = if got then GREEN else Ui.WHITE, Parent = bar }, { Ui.corner(12), Ui.stroke(2.5, Ui.LINE) })
+		Ui.text({ Text = m.icon, TextSize = iconS, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, left, 0.5, 0), Size = UDim2.fromOffset(iconS, iconS + 4), Parent = tile })
 		local ink = if got then Ui.WHITE else Ui.INK
-		-- The time to beat, and under it the coins it pays on the day's first run (or a tick once won).
-		local mid = (textX + tileW - 6) / 2
-		local payLine = not paid
-		timeText(tile, run.medals[i], if small then 20 else 24, UDim2.new(0, mid, 0.5, if payLine then -(if small then 9 else 11) else 0), ink, 1)
+		-- The time to beat, and under it the coins it pays on the day's first run.
+		local mid = left + iconS + ICON_GAP + colW / 2
+		timeText(tile, run.medals[i], timeS, UDim2.new(0, mid, 0.5, if payLine then -(if small then 11 else 13) else 0), ink, 1)
 		if payLine then
 			local pay = Ui.commas(daily.DAILY_PAY[i])
-			local ps = if small then 15 else 17
-			local pw = math.ceil(Ui.textWidth(pay, ps)) + ps + 6
-			local row = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, mid, 0.5, if small then 12 else 14), Size = UDim2.fromOffset(pw, ps + 4), BackgroundTransparency = 1, Parent = tile })
-			local coin = Icons.picture("coin", row, ps + 2)
+			local pw = math.ceil(Ui.textWidth(pay, payS)) + payS + 6
+			local row = Ui.new("Frame", { Name = "Pay", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, mid, 0.5, if small then 11 else 13), Size = UDim2.fromOffset(pw, payS + 4), BackgroundTransparency = 1, Parent = tile })
+			local coin = Icons.picture("coin", row, payS + 2)
 			coin.AnchorPoint = Vector2.new(0, 0.5)
 			coin.Position = UDim2.fromScale(0, 0.5)
-			Ui.text({ Text = pay, TextSize = ps, TextColor3 = if got then Ui.WHITE else Color3.fromHex("#c77800"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(ps + 6, 0), Size = UDim2.new(1, -(ps + 6), 1, 0), Parent = row })
+			Ui.text({ Text = pay, TextSize = payS, TextColor3 = if got then Ui.WHITE else Color3.fromHex("#c77800"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(payS + 6, 0), Size = UDim2.new(1, -(payS + 6), 1, 0), Parent = row })
 		end
 	end
 	K.run(page)

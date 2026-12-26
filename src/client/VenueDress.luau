@@ -830,6 +830,27 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 	end
 end
 
+-- The same dressing for a still picture of the venue (client/RacePages/Daily): the boats, tractor and
+-- train stand somewhere along their way (they are built at the start line, and only a race moves
+-- them), and the race's own strip, kept built between races, stays the one that moves.
+function VenueDress.picture(into: Instance, frame: CFrame, venueId: string, len: number, far: Model?)
+	local kept = live
+	local ok, err = pcall(function()
+		VenueDress.build(into, frame, venueId, len, far)
+		if live and live ~= kept then
+			local rng = Random.new(math.floor(len))
+			for _, mv in live.movers do
+				mv.start(rng)
+				mv.step(0, 0)
+			end
+		end
+	end)
+	live = kept
+	if not ok then
+		warn(`[Cartopia] Venue picture not dressed: {err}`)
+	end
+end
+
 -- A race is about to run on the strip built last: everything that moves starts from somewhere new.
 function VenueDress.start()
 	local l = live
