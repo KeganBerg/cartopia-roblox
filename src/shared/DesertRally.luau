@@ -575,11 +575,12 @@ local function archPieces(race: Race, span: number, feet: { number }, title: str
 			end
 		end
 	else
-		-- The start lamps: a black box with five lamps, the last one green.
+		-- The start lamps: a black box with five lamps, the last one green (they count the start
+		-- down, client/IslandRaces).
 		box(out, "LampBox", "Block", 0, H - 1.1, -0.4, 9, 1.6, 1.2, "#151515", "Metal", { lod = "near" })
 		for q = 1, 5 do
 			local c = if q == 5 then "#3dff6a" else "#ff3b2f"
-			box(out, "StartLamp", "Cylinder", -4.8 + q * 1.6, H - 1.1, -1.05, 0.2, 1.05, 1.05, c, "Neon", { lod = "near", ry = HALF_PI, lamp = if q == 5 then c else nil, t = 0.1 })
+			box(out, "StartLamp", "Cylinder", -4.8 + q * 1.6, H - 1.1, -1.05, 0.2, 1.05, 1.05, c, "Neon", { lod = "near", ry = HALF_PI, t = 0.1 })
 		end
 	end
 	-- The line across the dirt, two rows of squares.

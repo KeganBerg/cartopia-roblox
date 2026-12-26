@@ -196,9 +196,8 @@ local function build(Races: any, cfg: Cfg): any
 					d:Destroy()
 				end
 			end
-			if body and not m.PrimaryPart then
-				m.PrimaryPart = body
-			end
+			-- (No PrimaryPart: it would move the model's pivot from under the wheels to the body's middle,
+			-- and the car drove half sunk in the track, Studio 2026-12-26.)
 			local hl = Instance.new("Highlight")
 			hl.FillColor = glow
 			hl.FillTransparency = 0.4
@@ -214,7 +213,7 @@ local function build(Races: any, cfg: Cfg): any
 			tag.StudsOffsetWorldSpace = Vector3.new(0, size.Y + 3, 0)
 			tag.MaxDistance = 220
 			tag.LightInfluence = 0
-			tag.AlwaysOnTop = false
+			tag.AlwaysOnTop = true -- (Or the start arch and its boards cut into the names.)
 			tag.Adornee = body
 			tag.Enabled = false -- (Till GO: on the line the names sat behind the countdown.)
 			tag.Parent = m
@@ -261,7 +260,7 @@ local function build(Races: any, cfg: Cfg): any
 			if not tag or not tag.Enabled or not tag.Adornee then
 				continue
 			end
-			local over = (tag.Adornee :: BasePart).Position + tag.StudsOffsetWorldSpace
+			local over = (tag.Adornee :: BasePart).CFrame.Position + tag.StudsOffsetWorldSpace
 			local at, seen = cam:WorldToScreenPoint(over)
 			if not seen then
 				continue
@@ -280,6 +279,79 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			table.insert(taken, Vector2.new(at.X, y))
 			tag.SizeOffset = Vector2.new(0, (at.Y - y) / tall)
+		end
+	end
+
+	-- ---- The start lights ------------------------------------------------------------------------------
+
+	-- The start arch's lamps (a rally's: DesertRally "StartLamp", four red and a green), left to
+	-- right, found once the race is on: they light red one by one to GO, then only the green is lit,
+	-- and a few seconds on they're all back as they stand.
+	local LAMP_RED, LAMP_GREEN = Color3.fromHex("#ff3b2f"), Color3.fromHex("#3dff6a")
+	local LAMP_OFF_RED, LAMP_OFF_GREEN = Color3.fromHex("#3d1512"), Color3.fromHex("#143d1f")
+	local LAMPS_BACK = 4 -- seconds after GO
+	local lamps: { BasePart } = {}
+	local lampsLook: string? = nil -- what they show now
+	local lampsLooked = 0 -- when they were last looked for
+
+	local function findLamps(race: any)
+		local world = workspace:FindFirstChild("Farmland")
+		if not world then
+			return
+		end
+		local x, y, z, yaw = Races.arch(race)
+		local at = Vector3.new(x, y, z)
+		local across = CFrame.Angles(0, yaw, 0).RightVector
+		for _, m in world:GetChildren() do
+			local one = m:FindFirstChild("StartLamp")
+			if one and one:IsA("BasePart") and (one.CFrame.Position - at).Magnitude < 60 then
+				for _, d in m:GetChildren() do
+					if d.Name == "StartLamp" and d:IsA("BasePart") then
+						table.insert(lamps, d)
+					end
+				end
+			end
+		end
+		-- (The green one, last on the box, says which end is which.)
+		table.sort(lamps, function(a, b)
+			return a.CFrame.Position:Dot(across) < b.CFrame.Position:Dot(across)
+		end)
+		if lamps[1] and lamps[1].Color.G > lamps[1].Color.R then
+			local n = #lamps
+			for i = 1, n // 2 do
+				lamps[i], lamps[n + 1 - i] = lamps[n + 1 - i], lamps[i]
+			end
+		end
+	end
+
+	-- secs: since GO, below 0 while it counts down; nil: as they stand.
+	local function startLamps(race: any, secs: number?)
+		if secs and race and #lamps == 0 and os.clock() - lampsLooked > 1 and secs < LAMPS_BACK then
+			lampsLooked = os.clock()
+			findLamps(race)
+		end
+		if #lamps == 0 then
+			return
+		end
+		local reds = #lamps - 1
+		local back = secs == nil or secs >= LAMPS_BACK
+		local go = secs ~= nil and secs >= 0
+		-- (One more red each second, all of them lit in the last.)
+		local lit = if secs and secs < 0 then math.clamp(reds + 1 - math.ceil(-secs), 0, reds) else 0
+		local look = if back then "back" elseif go then "go" else `{lit}`
+		if look ~= lampsLook then
+			lampsLook = look
+			for i, l in lamps do
+				if i > reds then
+					l.Color = if back or go then LAMP_GREEN else LAMP_OFF_GREEN
+				else
+					l.Color = if back or i <= lit then LAMP_RED else LAMP_OFF_RED
+				end
+			end
+		end
+		if back then
+			table.clear(lamps)
+			lampsLook = nil
 		end
 	end
 
@@ -581,6 +653,11 @@ local function build(Races: any, cfg: Cfg): any
 					r.went = true
 					trials({ op = "go", startAt = r.goAt })
 				end
+				if r then
+					startLamps(Races.get(r.id), workspace:GetServerTimeNow() - r.goAt)
+				elseif #lamps > 0 then
+					startLamps(nil, nil)
+				end
 				if r and ghostRace then
 					moveGhosts(math.max(0, workspace:GetServerTimeNow() - r.goAt))
 				end
@@ -612,6 +689,7 @@ local function build(Races: any, cfg: Cfg): any
 		return ghosts
 	end
 	Client._moveGhosts = moveGhosts
+	Client._startLamps = startLamps
 
 	return Client
 end

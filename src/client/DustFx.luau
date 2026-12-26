@@ -159,7 +159,7 @@ local function plume(key: string, cf: CFrame, speed: number)
 			local from = (cf * CFrame.new(side, -1.6, BACK)).Position
 			local dir = cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.8, 0.35, 0.5))
 			p.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = (if p.low then 10 else 16) + (if p.low then 12 else 22) * k
+			e.Rate = (if p.low then 10 else 16) + (if p.low then 16 else 34) * k
 		else
 			e.Rate = 0
 		end
