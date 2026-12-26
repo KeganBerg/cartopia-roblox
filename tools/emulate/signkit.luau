@@ -35,7 +35,7 @@ for i, k in kinds do
 end
 S.cabinet(m, CFrame.new(-14, 19, 0) * face, 22, 3.2, { text = "SLAM DOGS", font = S.FONTS.bangers, tc = C("#ffd166"), ts = C("#3a0a0a"), face = C("#d62828"), can = C("#ffd166"), icon = "dog", glow = C("#fff2cc") })
 S.cabinet(m, CFrame.new(14, 19, 0) * face, 22, 3.2, { text = "FAST BREAK PIZZA", font = S.FONTS.lucky, tc = Color3.new(1, 1, 1), ts = C("#0d3b35"), face = C("#2a9d8f"), can = C("#e9c46a"), icon = "pizza", round = true, sub = "slices hot from the oven", glow = C("#fff2cc") })
-S.letters(m, CFrame.new(-10, 12, 0) * face, 26, 4, "MERIDIAN ARENA", { tc = Color3.new(1, 1, 1), ts = C("#ff7a00"), side = C("#b34700"), raceway = C("#14213d") })
+S.letters(m, CFrame.new(-10, 12, 0) * face, 26, 4, "VELORA ARENA", { tc = Color3.new(1, 1, 1), ts = C("#ff7a00"), side = C("#b34700"), raceway = C("#14213d") })
 S.menu(m, CFrame.new(14, 12, 0) * face, 12, 5, "SLAM DOGS", { "Classic Dog", "Chili Dog", "Cheese Dog", "Soda" }, { band = C("#d62828"), tag = C("#ffd166"), font = S.FONTS.bangers })
 S.blade(m, CFrame.new(-20, 4, -3) * CFrame.Angles(0, math.pi / 2, 0) * face, 6, 2.4, 1, { text = "TICKETS", face = C("#ff7a00"), can = C("#14213d"), tc = Color3.new(1, 1, 1), ts = C("#14213d"), iconL = "ticket" })
 S.cabinet(m, CFrame.new(6, 4, 0) * face, 12, 3, { text = "RESTROOMS", face = C("#1d3557"), can = C("#cfd6dc"), tc = Color3.new(1, 1, 1), ts = C("#0b1726"), iconL = "man", iconR = "woman", font = S.FONTS.gotham })

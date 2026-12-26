@@ -9,7 +9,7 @@
 --   2  each gorge's end at the Farm Loop (4): left or right, the shorter way round to each place
 --   3  each place's turn off the Farm Loop (2 each way in): which side its road leaves on
 --   4  Downtown Highvale's streets (6): from both avenues in, the way to the highway out
---   5  the highway (2): out to Meridian City, and back to Highvale and the Hub (both before the
+--   5  the highway (2): out to Velora City, and back to Highvale and the Hub (both before the
 --      suburbs' slip roads)
 -- Secrets get no signs.
 --

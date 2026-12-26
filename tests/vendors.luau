@@ -53,7 +53,7 @@ return function(test)
 			assert(n <= 2, `a block with {n} carts`)
 			carts += n
 		end
-		assert(carts >= 20, `only {carts} carts in Meridian`)
+		assert(carts >= 20, `only {carts} carts in Velora`)
 		local hv = 0
 		for _, s in Downtown.spots(Landscape, "summer") do
 			for _, p in s.pieces do

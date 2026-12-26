@@ -1,7 +1,7 @@
 --!strict
 -- The Keeper's Pipes on this player's screen (shared/GusPipes has the layout and pieces,
 -- shared/SideQuests the secret Side Quest "gus", server/SideQuests moves it on and pays it).
--- client/Sewer calls update() from its build tick while the player is under Meridian, and leave()
+-- client/Sewer calls update() from its build tick while the player is under Velora, and leave()
 -- when they come up:
 --
 --   the vent's rusted grille in the maze's far south corner (press E to pry it open; it stays open

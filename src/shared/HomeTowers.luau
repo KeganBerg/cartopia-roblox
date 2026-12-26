@@ -1,5 +1,5 @@
 --!strict
--- Where players' homes are (shared/Homes): the home towers of Meridian City and Downtown Highvale
+-- Where players' homes are (shared/Homes): the home towers of Velora City and Downtown Highvale
 -- (shared/HomeBand picks them), the home storeys in each (shared/Floors plans them as "lofts",
 -- "apartments" and "penthouse" kinds) and how every home storey is laid out: two rows of flats
 -- along the tower's long faces, their glass the tower's own face, a corridor behind each row and a
@@ -651,8 +651,8 @@ export type Tower = {
 	band: any,
 	floors: { any }, -- its Floors.plan (all of it, home storeys marked .homes)
 	homes: { any }, -- only the home storeys, low to high (not the roof)
-	city: string, -- "Meridian" / "Highvale"
-	area: string, -- what its rent goes by (shared/Homes.AREAS): "highvale" or its Meridian district
+	city: string, -- "Velora" / "Highvale"
+	area: string, -- what its rent goes by (shared/Homes.AREAS): "highvale" or its Velora district
 }
 
 -- Every home tower, in a fixed order (the server and every client agree on it).
@@ -681,7 +681,7 @@ function HomeTowers.list(Metro: any, Downtown: any, Landscape: any): { Tower }
 					local cu, cv = Metro.toCity(t.unit.x, t.unit.z)
 					area = Metro.district(cu, cv)
 				end
-				table.insert(out, { key = k, tower = t, band = band, floors = floors, homes = homes, city = if i == 1 then "Meridian" else "Highvale", area = area })
+				table.insert(out, { key = k, tower = t, band = band, floors = floors, homes = homes, city = if i == 1 then "Velora" else "Highvale", area = area })
 			end
 		end
 	end

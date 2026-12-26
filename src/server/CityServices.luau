@@ -1,5 +1,5 @@
 --!strict
--- Builds Meridian City's service buildings (shared/CityServices: City Hall, the fire and police
+-- Builds Velora City's service buildings (shared/CityServices: City Hall, the fire and police
 -- stations, the hospital, the post office and the bus depot) once the mesh packs are in. Built
 -- here on the server, so everyone sees the same and bumps into them; Roblox streams them in and out
 -- with distance like the rest of the city.

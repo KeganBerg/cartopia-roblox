@@ -702,7 +702,7 @@ end
 -- lawns and lots and in grey slush on the roads. No new parts: the town's own ground pieces
 -- (TownView's Turf, Lot and Asphalt) are recoloured, each keeping what it was in attributes so
 -- it always goes back to its own colour. The meadows round the town stay as they are, as on the web.
--- Every other road (the world's, the spurs, Meridian's, and the Terrain roads, shared/RoadLook)
+-- Every other road (the world's, the spurs, Velora's, and the Terrain roads, shared/RoadLook)
 -- takes the same wet and slush as the town's asphalt, so no road changes colour where it meets the
 -- next.
 local SNOW_COAT = Color3.new(0.93, 0.95, 0.98)

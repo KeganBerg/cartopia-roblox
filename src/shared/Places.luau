@@ -70,14 +70,14 @@ export type Place = {
 
 -- ---- Where they are ------------------------------------------------------------------------------
 
--- Meridian's streets and blocks (not its highway in, nor the outskirts round it).
+-- Velora's streets and blocks (not its highway in, nor the outskirts round it).
 local function inMeridian(x: number, z: number, m: number): boolean
 	local u, v = Metro.toCity(x, z)
 	local e = Metro.EDGE + m
 	return u >= Metro.U0 - e and u <= Metro.U1 + e and v >= Metro.V0 - e and v <= Metro.V1 + e
 end
 
--- Inside the Raceway's arena wall in downtown Meridian (shared/Raceway), `m` studs to spare.
+-- Inside the Raceway's arena wall in downtown Velora (shared/Raceway), `m` studs to spare.
 local function inRaceway(x: number, z: number, m: number): boolean
 	return Raceway.inArenaWorld(x, z, 40 + m)
 end
@@ -86,7 +86,7 @@ local function inHighvale(x: number, z: number, m: number): boolean
 	return Downtown.inside(Landscape, x, z, 20 + m)
 end
 
--- The drivable suburbs and the roadside stop come with "Let players drive into Meridian's
+-- The drivable suburbs and the roadside stop come with "Let players drive into Velora's
 -- suburbs" (MetroEdge.reachable / roadside); until then nobody can get there, so no banner.
 local function edgeTest(name: string): (x: number, z: number) -> boolean
 	return function(x: number, z: number): boolean
@@ -97,7 +97,7 @@ end
 local inRoadside = edgeTest("roadside")
 local inSuburbs = edgeTest("reachable")
 
--- Meridian's pin: halfway out along its left-hand side (seen from the highway), clear of the
+-- Velora's pin: halfway out along its left-hand side (seen from the highway), clear of the
 -- Raceway's pin downtown on the right of the main avenue.
 local cityX, cityZ = Metro.toWorld(Metro.U0 * 0.5, (Metro.V0 + Metro.V1) / 2)
 local hv = Landscape.CITY_LINES
@@ -142,11 +142,11 @@ local ctX, ctZ = Metro.toWorld((Metro.U_LINES[CT[1]] + Metro.U_LINES[CT[2] + 1])
 local arenaX, arenaZ = Arena.toWorld(0, 0)
 local raceX, raceZ = Raceway.toWorld((Raceway.BOX.x0 + Raceway.BOX.x1) / 2, (Raceway.BOX.z0 + Raceway.BOX.z1) / 2)
 
--- In the order they're checked: the Raceway first (it may stand inside Meridian), the roadside
+-- In the order they're checked: the Raceway first (it may stand inside Velora), the roadside
 -- stop before the suburbs it's part of.
-Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Meridian rank)
+Places.TAXI_X, Places.TAXI_Z = -7126, -6553 -- Sal's Cabs (shared/Jobs.ranks' Velora rank)
 Places.TAXI_NEAR = 45
-Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Meridian Parcel Co. (shared/Courier.depots' Meridian one)
+Places.PARCEL_X, Places.PARCEL_Z = -7370, -7418 -- Velora Parcel Co. (shared/Courier.depots' Velora one)
 Places.PARCEL_NEAR = 45
 local hideX, hideZ = Reserve.toWorld(Reserve.TABLE.a, Reserve.TABLE.l)
 -- Lakeside Fishing: the deck off the lake bridge (shared/Fishing.DECK), its pin out on the boards.
@@ -179,16 +179,16 @@ Places.LIST = {
 	-- The Hub Circuit in the spare land off the hub's -x, +z corner (shared/HubCircuit): the same.
 	{ id = "hubcircuit", name = HubCircuit.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = -1400, z = 1400, warp = true, pin = false },
 	{ id = "raceway", name = Raceway.NAME, sub = "Free laps, the Best Lap board and the Grand Prix", icon = "🏁", x = raceX, z = raceZ, warp = false, pin = true },
-	-- Meridian Arena, across Meridian Ave from the Raceway (shared/Arena): a banner as you walk or
-	-- drive onto its block, a Warp row once Meridian's found; no pin (it would sit on the Raceway's).
+	-- Velora Arena, across Velora Ave from the Raceway (shared/Arena): a banner as you walk or
+	-- drive onto its block, a Warp row once Velora's found; no pin (it would sit on the Raceway's).
 	{ id = "arena", name = Arena.NAME, sub = "The Meteors play a Town League game every day", icon = "🏀", x = arenaX, z = arenaZ, warp = true, pin = false },
 	{ id = "streetrace", name = "Downtown Half Mile", sub = "Street race on Park Street: 2 drivers to start", icon = "⏱️", x = streetX, z = streetZ, warp = true, pin = true },
-	-- Chinatown, in Meridian's west side (Metro.CHINATOWN): its own banner as you drive in under a
-	-- gate and a Warp row once found, no pin (it would crowd Meridian's own).
+	-- Chinatown, in Velora's west side (Metro.CHINATOWN): its own banner as you drive in under a
+	-- gate and a Warp row once found, no pin (it would crowd Velora's own).
 	-- The Financial District downtown (Metro.FINANCIAL): the same, no pin.
-	-- The Hideout, the garage behind the Meridian Reserve in the Financial District (shared/Reserve,
-	-- where heists are planned): a banner as you walk in and a Warp row once Meridian's found; no
-	-- pin (it would sit on Meridian's).
+	-- The Hideout, the garage behind the Velora Reserve in the Financial District (shared/Reserve,
+	-- where heists are planned): a banner as you walk in and a Warp row once Velora's found; no
+	-- pin (it would sit on Velora's).
 	{ id = "hideout", name = "The Hideout", sub = "Plan a heist with your crew at the table", icon = "💰", x = hideX, z = hideZ, warp = true, pin = false },
 	-- Seaport Fishing, on the harbour's west quay by the fish market (shared/Fishing): its own banner
 	-- as you walk up (ahead of the Seaport's), a Warp row once the Seaport's found, no pin.
@@ -197,24 +197,24 @@ Places.LIST = {
 	{ id = "financial", name = "Financial District", sub = "Brokers, jewellers, tickers and the bronze bull", icon = "📈", x = fdX, z = fdZ, warp = true, pin = false },
 	{ id = "chinatown", name = "Chinatown", sub = "Dim sum, herbal shops and lantern-lit streets", icon = "🏮", x = ctX, z = ctZ, warp = true, pin = false },
 	-- Sal's Cabs, the taxi rank outside the Lollipop Lodge (shared/Jobs.ranks, where shifts start):
-	-- a banner as you walk up and a Warp row once Meridian's found; no pin (it would sit on
-	-- Meridian's). (Its spot by number: working it out takes the city's shops, too slow here;
+	-- a banner as you walk up and a Warp row once Velora's found; no pin (it would sit on
+	-- Velora's). (Its spot by number: working it out takes the city's shops, too slow here;
 	-- tests/jobs checks it against the rank.)
 	{ id = "taxi", name = "Sal's Cabs", sub = "Taxi shifts: drive riders round the city for coins", icon = "🚕", x = Places.TAXI_X, z = Places.TAXI_Z, warp = true, pin = false },
-	-- Meridian Parcel Co., the post office's forecourt (shared/Courier.depots, where courier shifts
+	-- Velora Parcel Co., the post office's forecourt (shared/Courier.depots, where courier shifts
 	-- start): the same (tests/courier checks the spot).
-	{ id = "parcel", name = "Meridian Parcel Co.", sub = "Courier shifts: deliver parcels round the city for coins", icon = "📦", x = Places.PARCEL_X, z = Places.PARCEL_Z, warp = true, pin = false },
-	{ id = "meridian", name = "Meridian City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
-	{ id = "roadside", name = "Meridian Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
-	{ id = "suburbs", name = "Meridian Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
+	{ id = "parcel", name = "Velora Parcel Co.", sub = "Courier shifts: deliver parcels round the city for coins", icon = "📦", x = Places.PARCEL_X, z = Places.PARCEL_Z, warp = true, pin = false },
+	{ id = "meridian", name = "Velora City", sub = "Towers, shops and lifts to the rooftops", icon = "🏙️", x = cityX, z = cityZ, warp = true, pin = true },
+	{ id = "roadside", name = "Velora Roadside Stop", sub = "Gas, food and a bed for the night", icon = "⛽", x = cityX, z = cityZ, warp = false, pin = false },
+	{ id = "suburbs", name = "Velora Suburbs", sub = "Quiet streets round the big city", icon = "🏡", x = cityX, z = cityZ, warp = false, pin = false },
 	-- Lakeside Fishing, the deck off the lake bridge where Old Pete gives out free rods
 	-- (shared/Fishing): a banner as you walk on or drive past on the bridge, a pin and a Warp row.
 	{ id = "fishing", name = "Lakeside Fishing", sub = "Get a free rod from Old Pete and catch fish", icon = "🎣", x = fishX, z = fishZ, warp = true, pin = true },
 	-- The Storm Center, Dr. Rae's tornado lab on the Farm Loop's east side (shared/Storms,
 	-- shared/StormCenter): a banner as you drive onto its lot, a pin and a Warp row.
 	{ id = "stormcenter", name = "Storm Center", sub = "Chase tornadoes with Dr. Rae", icon = "🌪️", x = Storms.CENTER.x, z = Storms.CENTER.z, warp = true, pin = true },
-	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Meridian", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
-	-- Mango Key, the tropical island out past Meridian (shared/Island), reached by the Sunbird ferry
+	{ id = "highvale", name = "Downtown Highvale", sub = "Shops and towers on the road to Velora", icon = "🏬", x = hvMid, z = hvMid, warp = true, pin = true },
+	-- Mango Key, the tropical island out past Velora (shared/Island), reached by the Sunbird ferry
 	-- from the Seaport (shared/Ferry). The world map doesn't reach that far out, so its pin stands at
 	-- the ferry terminal; a Warp row once you've been.
 	-- (Mango Key's coast spots, shared/IslandSpots, are put in just before this: inside the island,
@@ -755,7 +755,7 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x2, z2 = Metro.toWorld(u, v + 10)
 		return { x = x, y = Metro.Y, z = z, dx = (x2 - x) / 10, dz = (z2 - z) / 10 }
 	elseif id == "arena" then
-		-- On Meridian Ave in front of its plaza, right-hand lane, heading along it.
+		-- On Velora Ave in front of its plaza, right-hand lane, heading along it.
 		return Arena.spot()
 	elseif id == "chinatown" then
 		-- On the street through its east gate (between rows 5 and 6), past the crossing outside it,
@@ -783,7 +783,7 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 			return { x = r.cx - dx * 70, y = r.cy, z = r.cz - dz * 70, dx = dx, dz = dz }
 		end
 	elseif id == "parcel" then
-		-- On the avenue outside Meridian Parcel Co., 70 studs short of its kerb spot, heading for it
+		-- On the avenue outside Velora Parcel Co., 70 studs short of its kerb spot, heading for it
 		-- (the depot on the right).
 		local d = shared("Courier").depots()[1]
 		if d then
@@ -865,16 +865,16 @@ end
 -- Hints only: no pin, no row, no sign. The banner says "SECRET FOUND" when its own thread's code
 -- calls client/PlaceBanner.show(..., true) as someone gets in.
 Places.RUMOURS = {
-	{ id = "sewer", icon = "🐀", text = "Locals swear something lives in the drains under Meridian's city square" },
+	{ id = "sewer", icon = "🐀", text = "Locals swear something lives in the drains under Velora's city square" },
 	{ id = "icecave", icon = "🧊", text = "Drivers swear a waterfall at the top of the mountain pass never thaws" },
 	{ id = "skyframe", icon = "🏗️", text = "Dockers say a crane by the Seaport still has its cab light on" },
-	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Meridian's tallest tower keeps going up" },
-	-- (The Old Meridian Road out of the ring road's -x/-z corner, under the mountains to Highvale:
+	{ id = "rooftop", icon = "🏙", text = "Couriers say a fire escape by Velora's tallest tower keeps going up" },
+	-- (The Old Velora Road out of the ring road's -x/-z corner, under the mountains to Highvale:
 	-- shared/Landscape.OLD_ROAD, shared/OldRoad.)
 	{ id = "tunnel", icon = "🚇", text = "Truckers say the ring road's dead end by the city towers once hosted midnight races" },
 	{ id = "funland", icon = "🎡", text = "Campers in the southern pine hills hear an old fairground organ playing at night" },
 	{ id = "cove", icon = "🏴‍☠️", text = "Fishermen on the lake bridge see a lantern at night in an old wreck's crow's nest" },
-	-- (The Meridian Museum in the old town, shared/Museum: its famous painting is missing.)
+	-- (The Velora Museum in the old town, shared/Museum: its famous painting is missing.)
 	{ id = "museum", icon = "🖼️", text = "The old town museum's famous painting vanished, and its lights come on after dark" },
 	-- (The Phantom of the Highway, shared/Phantom: a pale car on the Highvale highway at night.)
 	{ id = "phantom", icon = "👻", text = "Late-night drivers swear a pale car races past them on the Highvale highway" },
@@ -897,14 +897,14 @@ Places.RUMOURS = {
 -- offers a way back to its entrance, on foot (Kegan, 2026-12-14: "when they find the sewers and
 -- enter it, or the ice cave and enter it they can teleport back to it"). Hidden until then.
 Places.SECRETS = {
-	{ id = "sewer", name = "Under Meridian", sub = "The drain in Meridian Square", icon = "🐀" },
+	{ id = "sewer", name = "Under Velora", sub = "The drain in Velora Square", icon = "🐀" },
 	{ id = "icecave", name = "Frostfall Cavern", sub = "The frozen falls on the Mountain Pass", icon = "🧊" },
 	{ id = "skyframe", name = "The Skyframe", sub = "The half-built tower by the Seaport", icon = "🏗️" },
-	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Meridian", icon = "🏙" },
+	{ id = "rooftop", name = "The Rooftop Run", sub = "A fire escape in downtown Velora", icon = "🏙" },
 	{ id = "tunnel", name = "Hollow Peak Tunnel", sub = "The old road under the mountains to Highvale", icon = "🚇" },
 	{ id = "funland", name = "Hollow Pines Funland", sub = "The old fairground in the southern pines", icon = "🎡" },
 	{ id = "cove", name = "Shipwreck Cove", sub = "The Saltwind's beach on the lake's east shore", icon = "🏴‍☠️" },
-	{ id = "museum", name = "The Midnight Museum", sub = "The Meridian Museum's plaza in the old town", icon = "🖼️" },
+	{ id = "museum", name = "The Midnight Museum", sub = "The Velora Museum's plaza in the old town", icon = "🖼️" },
 	{ id = "bunker", name = "Bunker 9", sub = "The boathouse on Gull Island, out in the lake", icon = "📻" },
 	{ id = "temple", name = "Temple of the Sun", sub = "The Sun Altar on Mount Ember's rim", icon = "☀️" },
 	{ id = "manor", name = "Grimsworth Manor", sub = "The chained gates on the western hills", icon = "🕯️" },
@@ -966,7 +966,7 @@ end
 
 -- Whether (x, y, z) is below ground: the sewer maze and Rat Joe's arena, the Catacombs under them,
 -- Frostfall Cavern, Bunker 9, the cove's grotto, the Hollow Peak Tunnel, or anywhere under
--- Meridian's streets. The city arrival banners stay quiet down there (Kegan, 2026-12-21: city names
+-- Velora's streets. The city arrival banners stay quiet down there (Kegan, 2026-12-21: city names
 -- only above ground, whatever border you cross underneath).
 function Places.underground(x: number, y: number, z: number): boolean
 	if y < Metro.Y - 10 and Places.inside("meridian", x, z) then
@@ -1061,7 +1061,7 @@ end
 
 -- ---- The map (Warp menu) -------------------------------------------------------------------------
 
--- The map is turned so Meridian is to the right: "right" is the world's (-1, -1) diagonal (the
+-- The map is turned so Velora is to the right: "right" is the world's (-1, -1) diagonal (the
 -- highway's way out of Highvale), "up" a quarter turn anticlockwise from it.
 -- mapXY(x, z) -> across (right +), up (up +), in studs.
 local R2 = math.sqrt(0.5)
@@ -1099,9 +1099,9 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 	local hvOut = unit(inner - best[1], inner - best[2])
 	local out = {
 		{ id = "highvale", name = "Downtown Highvale", icon = "🏬", entry = hvEntry, out = hvOut },
-		{ id = "meridian", name = "Meridian City", icon = "🏙️", entry = hvEntry, out = hvOut, via = "highvale" },
+		{ id = "meridian", name = "Velora City", icon = "🏙️", entry = hvEntry, out = hvOut, via = "highvale" },
 	}
-	-- The Raceway: in Meridian once it's moved downtown, else its own road off the Farm Loop.
+	-- The Raceway: in Velora once it's moved downtown, else its own road off the Farm Loop.
 	local sx, sz = Raceway.WORLD_START.x, Raceway.WORLD_START.z
 	if inMeridian(sx, sz, 400) then
 		table.insert(out, { id = "raceway", name = Raceway.NAME, icon = "🏁", entry = hvEntry, out = hvOut, via = "highvale" })

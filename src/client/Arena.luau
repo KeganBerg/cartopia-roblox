@@ -1,10 +1,10 @@
 --!strict
--- Draws Meridian Arena (shared/Arena) on its block downtown, by distance, and fills its bowl with
+-- Draws Velora Arena (shared/Arena) on its block downtown, by distance, and fills its bowl with
 -- fans. The game itself (the players, the ball, the jumbotron, the scoreboard card) is
 -- client/ArenaGame's.
 --
 --   far  (within FAR): the building from across the city: the glass and panel drum, its LED bands,
---        the roof's tiers and halo, the MERIDIAN ARENA signs, the entrance canopy
+--        the roof's tiers and halo, the VELORA ARENA signs, the entrance canopy
 --   base (within BASE): the plaza (marquee, statue, planters, banners), and inside: the floor,
 --        the court and its lines, the baskets, the bowl's rows, the concourse's walls and ceiling,
 --        the roof's underside, catwalks and lights, the jumbotron's frame
@@ -39,7 +39,7 @@ local Arena = {}
 
 local FAR, BASE, NEAR, LIVE = 5000, 520, 330, 95
 local KEEP = 1.15
--- Above this (studs over the floor) only the far tier: higher than any roof in Meridian, so the
+-- Above this (studs over the floor) only the far tier: higher than any roof in Velora, so the
 -- view from a tower's top keeps the arena (the town view and claim map are far off anyway).
 local TOP_Y = 2400
 local LIVE_MAX, LIVE_MAX_PHONE = 16, 5
@@ -374,7 +374,7 @@ job("far", "exterior", function(m: Model)
 		box(m, x, z, 19.1, 19.5, 0.5, 14, 0, STEEL_DARK, Enum.Material.Metal)
 	end
 	-- The atrium: a tall glass hall out in front of the doors, its mullions in a grid, a lit
-	-- MERIDIAN ARENA sign on its brow and the team's orange ball over it.
+	-- VELORA ARENA sign on its brow and the team's orange ball over it.
 	local ax0, ax1 = FX - 1, FX + 12
 	local az = DOOR1 + 10
 	local ah = 32
@@ -384,8 +384,8 @@ job("far", "exterior", function(m: Model)
 	for _, p in { box(m, ax1 + 1.65, 0, ah + 0.9, ah + 1.2, 0.1, az * 2 + 2, 0, ORANGE, Enum.Material.Neon), box(m, ax1 + 1.65, 0, ah - 5.9, ah - 5.6, 0.1, az * 2 + 2, 0, ORANGE, Enum.Material.Neon) } do
 		lamp(p)
 	end
-	-- MERIDIAN ARENA in raised channel letters on the brow.
-	SignKit.letters(m, SignKit.facing(Vector3.new(ax1 + 1.65 + 6 * 0.12, ah - 2.35, 0), Vector3.new(1, 0, 0)), az * 2 - 4, 6, "MERIDIAN ARENA", {
+	-- VELORA ARENA in raised channel letters on the brow.
+	SignKit.letters(m, SignKit.facing(Vector3.new(ax1 + 1.65 + 6 * 0.12, ah - 2.35, 0), Vector3.new(1, 0, 0)), az * 2 - 4, 6, "VELORA ARENA", {
 		font = F.lucky, tc = WHITE, ts = ORANGE, side = C("#a84300"), layers = 6, step = 0.12,
 	})
 	local _ = brow
@@ -500,7 +500,7 @@ job("base", "plaza", function(m: Model)
 			post(m, px, z, cy, cy + 20, 0.6, STEEL_DARK, Enum.Material.Metal, true)
 			for _, s in { -1, 1 } do
 				local b = box(m, px, z + s * 1.7, cy + 11, cy + 19, 0.1, 3, 0, if k % 2 == 0 then NAVY else ORANGE, Enum.Material.Fabric)
-				words(b, if k % 2 == 0 then "MERIDIAN METEORS" else "TOWN LEAGUE", WHITE, if s > 0 then Enum.NormalId.Right else Enum.NormalId.Left, nil, 18)
+				words(b, if k % 2 == 0 then "VELORA METEORS" else "TOWN LEAGUE", WHITE, if s > 0 then Enum.NormalId.Right else Enum.NormalId.Left, nil, 18)
 			end
 			box(m, px, z, cy + 10.8, cy + 11, 0.3, 7, 0, STEEL_DARK, Enum.Material.Metal)
 			box(m, px, z, cy + 19, cy + 19.2, 0.3, 7, 0, STEEL_DARK, Enum.Material.Metal)
@@ -710,7 +710,7 @@ job("base", "floor", function(m: Model)
 	words(logo, "M", NAVY, Enum.NormalId.Top, WHITE, 24)
 	-- The sideline's words on the apron (the far side from the benches).
 	local side = box(m, HW + 2.4, 0, CT, CT + 0.02, 3.2, 30, 0, NAVY)
-	words(side, "MERIDIAN", WHITE, Enum.NormalId.Top, nil, 20).Rotation = 0
+	words(side, "VELORA", WHITE, Enum.NormalId.Top, nil, 20).Rotation = 0
 end)
 
 -- The baskets: padded stanchion behind each baseline, its arm out to the glass, the rim and net,
@@ -1066,7 +1066,7 @@ job("near", "courtside", function(m: Model)
 	-- The scorer's table between the benches, its front a screen with the arena's name.
 	local tx = -HW - 4.6
 	local table_ = box(m, tx, 0, 0, 2.6, 2.4, 9, 0, BLACK, Enum.Material.SmoothPlastic, true)
-	words(table_, "MERIDIAN ARENA", ORANGE, Enum.NormalId.Right, nil, 20, FONT, BLACK)
+	words(table_, "VELORA ARENA", ORANGE, Enum.NormalId.Right, nil, 20, FONT, BLACK)
 	box(m, tx - 0.2, 0, 2.6, 2.75, 3, 9.4, 0, C("#3a3f47"), Enum.Material.Metal, true)
 	for k = -3, 3 do
 		-- Chairs behind it (officials) and their laptops.
@@ -1655,7 +1655,7 @@ job("base", "plazadetail", function(m: Model)
 		for q = 0, 6 do
 			post(m, -26 + 52 * q / 6, zb, cy, cy + 10.3, 0.35, STEEL, Enum.Material.Metal, true)
 		end
-		-- The mural: MERIDIAN HOOPS over an orange-and-navy sunburst, either side of the hoop.
+		-- The mural: VELORA HOOPS over an orange-and-navy sunburst, either side of the hoop.
 		for _, e in { -1, 1 } do
 			local x = e * 15
 			box(m, x, zb - 0.12, cy + 2, cy + 8, 14, 0.08, 0, NAVY)
@@ -1667,7 +1667,7 @@ job("base", "plazadetail", function(m: Model)
 			end
 			local wd = box(m, x - e * 1.5, zb - 0.2, cy + 3.8, cy + 7.4, 10, 0.04, 0, NAVY)
 			wd.Transparency = 1
-			words(wd, if e > 0 then "MERIDIAN" else "HOOPS", ORANGE, Enum.NormalId.Front, WHITE, 18)
+			words(wd, if e > 0 then "VELORA" else "HOOPS", ORANGE, Enum.NormalId.Front, WHITE, 18)
 		end
 	end
 end)

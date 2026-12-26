@@ -1,16 +1,16 @@
 --!strict
--- The Meridian Diamond Exchange: the Financial District's jeweller tower (Kegan's approved heist
+-- The Velora Diamond Exchange: the Financial District's jeweller tower (Kegan's approved heist
 -- plan, 2026-12-24: the third heist, a crew of 2-4, its laser hall and the vault's two keys).
 --
 -- By day it's a walk-in landmark: a granite forecourt with a giant cut diamond on a plinth, a glass
--- tower over a two-storey jewellery showroom (display cases full of stones, the Star of Meridian
+-- tower over a two-storey jewellery showroom (display cases full of stones, the Star of Velora
 -- under its dome, crystal chandeliers, the sales counter). Behind the showroom, shut off from it:
 -- the service room by the loading dock, the laser hall, and the vault room with its diamond cage
 -- and the two key switches either side of it, too far apart for one person to turn both.
 --
 -- Block space: a across the block, l along it, y over the street's top (shared/Metro.Y); the
 -- block's middle at a = l = 0. The Exchange faces +l: Park Street (the city's +v), across from the
--- Meridian Reserve (shared/Reserve), whose boulevard stands the block's front 12 further back
+-- Velora Reserve (shared/Reserve), whose boulevard stands the block's front 12 further back
 -- (shared/Metro.inset). Behind it (-l) is Central Street.
 --
 -- Plain arithmetic, like shared/Reserve (whose piece helpers it uses): shared/Metro (the block it
@@ -370,7 +370,7 @@ local function tower(out: { Piece })
 	add(out, "TopMast", "Cylinder", ma, T.top + 18, ml, 6, 0.8, 0.8, GOLD, { m = "Metal", rz = HALF_PI })
 end
 
--- The showroom: cases of stones in rows, the Star of Meridian under its dome behind ropes, the
+-- The showroom: cases of stones in rows, the Star of Velora under its dome behind ropes, the
 -- sales counter, marble columns, chandeliers, a carpet runner, palms, the logo on the back wall.
 local function showroom(out: { Piece })
 	local seed = 1
@@ -380,14 +380,14 @@ local function showroom(out: { Piece })
 			seed += 1
 		end
 	end
-	-- The Star of Meridian: a stepped plinth, the dome, the great stone on its gold claw.
+	-- The Star of Velora: a stepped plinth, the dome, the great stone on its gold claw.
 	add(out, "StarPlinth", "Cylinder", 0, P + 0.6, 36, 1.2, 12, 12, GRANITE, { m = "Granite", rz = HALF_PI, solid = true })
 	add(out, "StarPlinth", "Cylinder", 0, P + 2.1, 36, 1.8, 8, 8, MARBLE, { m = "Marble", rz = HALF_PI, solid = true })
 	add(out, "StarRim", "Cylinder", 0, P + 3.1, 36, 0.2, 8.2, 8.2, GOLD, { m = "Metal", rz = HALF_PI })
 	add(out, "StarDome", "Ball", 0, P + 5.4, 36, 6.6, 6.6, 6.6, "#e8f6ff", { m = "Glass", t = 0.75 })
 	add(out, "StarClaw", "Cylinder", 0, P + 3.8, 36, 1.2, 0.8, 0.8, GOLD, { m = "Metal", rz = HALF_PI })
 	add(out, "StarStone", "Block", 0, P + 5.6, 36, 2.6, 2.6, 2.6, "#cdeeff", { m = "Glass", t = 0.1, rx = 0.6155, rz = math.pi / 4, glow = true, light = { colour = "#d8f2ff", range = 14, brightness = 1 } })
-	add(out, "StarCard", "Block", 0, P + 1.6, 40.04, 3, 1, 0.06, GOLD, { m = "Metal", text = "STAR OF MERIDIAN", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.1, tier = "fine", ry = math.pi })
+	add(out, "StarCard", "Block", 0, P + 1.6, 40.04, 3, 1, 0.06, GOLD, { m = "Metal", text = "STAR OF VELORA", tc = "#1b1b1b", ts = "none", font = "Garamond", pad = 0.1, tier = "fine", ry = math.pi })
 	-- Ropes round it on gold posts.
 	for k = 0, 7 do
 		local ang = k / 8 * math.pi * 2

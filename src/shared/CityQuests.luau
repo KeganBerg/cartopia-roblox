@@ -1,5 +1,5 @@
 --!strict
--- The everyday Side Quests in Meridian City (Kegan's approved plan, 2026-12-18: "quests galore",
+-- The everyday Side Quests in Velora City (Kegan's approved plan, 2026-12-18: "quests galore",
 -- at the usual pay). Where their people stand and where each stop is, worked out from the city
 -- itself (shared/Metro, shared/Businesses, shared/Harbour), so they move with it. Plain
 -- arithmetic: shared/SideQuests makes the quests from these, shared/QuestProps puts the people and
@@ -13,7 +13,7 @@
 --                           carry to its boat before the horn
 --   CityQuests.biscuit()    Tess by the city's square, and the trail her lost dog left round the
 --                           blocks behind it
---   CityQuests.busker()     Leroy at Meridian Square's subway steps, and where his guitar, its case
+--   CityQuests.busker()     Leroy at Velora Square's subway steps, and where his guitar, its case
 --                           and his strings ended up
 --   CityQuests.paint()      Zia's blank wall on a park's edge, and four shops with her paint colours
 --   CityQuests.cats()       Captain Reyes at the fire station, and three park trees with a cat stuck
@@ -130,7 +130,7 @@ function pick(from: Stand, kind: string, district: string?, want: number, used: 
 		-- (None of that kind on that district's streets: anywhere.)
 		return pick(from, kind, nil, want, used)
 	end
-	assert(best, `no {kind} in Meridian`)
+	assert(best, `no {kind} in Velora`)
 	used[best.key] = true
 	return best
 end
@@ -320,7 +320,7 @@ function CityQuests.biscuit(): { tess: Stand, trail: { any } }
 end
 
 -- ---- Busker's Blues -----------------------------------------------------------------------------
--- Leroy plays by Meridian Square's subway steps. Someone ran off with his guitar; it, its case and
+-- Leroy plays by Velora Square's subway steps. Someone ran off with his guitar; it, its case and
 -- his strings turned up at three shops round about.
 CityQuests.LOST = {
 	{ kind = "vinyl", want = 320 },
@@ -334,7 +334,7 @@ function CityQuests.busker(): { leroy: Stand, lost: { any } }
 	end
 	local st: any = nil
 	for _, s in Metro.stations() do
-		if s.name == "Meridian Square" then
+		if s.name == "Velora Square" then
 			st = s
 		end
 	end
@@ -370,8 +370,8 @@ function CityQuests.paint(): { zia: Stand, wall: Stand, shops: { any } }
 end
 
 -- ---- Mascot Mix-Up ------------------------------------------------------------------------------
--- Comet, the Meridian Meteors' mascot, on the arena's plaza by its doors (shared/Arena: the front
--- faces Meridian Ave, u 0), out of his costume: its head, gloves, tail and shoes went missing
+-- Comet, the Velora Meteors' mascot, on the arena's plaza by its doors (shared/Arena: the front
+-- faces Velora Ave, u 0), out of his costume: its head, gloves, tail and shoes went missing
 -- round downtown.
 CityQuests.COSTUME = {
 	{ kind = "boutique", want = 380, part = "head" },
@@ -530,7 +530,7 @@ function CityQuests.torn(): { Torn }
 			local tu, tv = u - 4, v
 			local tx, tz = Metro.toWorld(tu, tv)
 			local thing: Stand = { x = tx, y = stop.y, z = tz, yaw = stop.yaw, u = tu, v = tv }
-			table.insert(out, { stop = stop, thing = thing, name = "Meridian Arena", kind = "arena", symbol = t.symbol, number = number[t.symbol], where = t.where })
+			table.insert(out, { stop = stop, thing = thing, name = "Velora Arena", kind = "arena", symbol = t.symbol, number = number[t.symbol], where = t.where })
 			from = stop
 		else
 			local b = pick(from, t.kind, t.district, t.want, used)

@@ -3253,7 +3253,7 @@ ____exports.CARS = {
     },
     {
         id = "pdcruiser",
-        name = "Meridian PD Cruiser",
+        name = "Velora PD Cruiser",
         body = "pdcruiser",
         price = 550000,
         unlockLevel = 1,
@@ -3269,7 +3269,7 @@ ____exports.CARS = {
     },
     {
         id = "meridiancab",
-        name = "Meridian Cab",
+        name = "Velora Cab",
         body = "meridiancab",
         price = 500000,
         unlockLevel = 1,

@@ -821,7 +821,7 @@ local function settingsTab(ctx: any, list: Instance, draw: () -> ()): number
 	toggleRow(row6, "Race requests", prefs.raceAsks, function(on)
 		Prefs.set({ raceAsks = on })
 	end)
-	-- Police chases in Meridian and Highvale (client/Police): off, the police never chase you.
+	-- Police chases in Velora and Highvale (client/Police): off, the police never chase you.
 	toggleRow(row6, "Police chases", prefs.chases, function(on)
 		Prefs.set({ chases = on })
 	end)

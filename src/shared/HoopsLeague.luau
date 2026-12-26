@@ -1,8 +1,8 @@
 --!strict
--- The Town League: eight towns' basketball teams, and the Meridian Meteors' home games at Meridian
+-- The Town League: eight towns' basketball teams, and the Velora Meteors' home games at Velora
 -- Arena (shared/Arena, client/Arena). Kegan, 2026-12-15: "a local team that plays a real schedule
 -- against other Towns' local team, every in game day a team plays another town's team" (he picked
--- an invented eight-town league with Meridian at home).
+-- an invented eight-town league with Velora at home).
 --
 --   - One in-game day is the town clock's 20 minutes (game/clock.ts DAY_MS), the same for every
 --     player and server. Every day each team plays once (four games); the Meteors' game is played
@@ -41,7 +41,7 @@ League.TIP = 150
 -- The teams. colour = home shirts, trim = numbers and stripes; abbr on the scoreboard.
 export type Team = { id: number, town: string, name: string, abbr: string, colour: string, trim: string, roster: { any } }
 local TEAMS: { { string } } = {
-	{ "Meridian", "Meteors", "MER", "#14213d", "#ff8a00" },
+	{ "Velora", "Meteors", "VEL", "#14213d", "#ff8a00" },
 	{ "Highvale", "Hawks", "HVL", "#1b5e20", "#f9c22e" },
 	{ "Pinecrest", "Grizzlies", "PIN", "#5d4037", "#ffe0b2" },
 	{ "Silverlake", "Sharks", "SLK", "#00838f", "#e0f7fa" },

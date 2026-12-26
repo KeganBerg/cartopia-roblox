@@ -1,5 +1,5 @@
 --!strict
--- Meridian City's ground, its highway in from Downtown Highvale and the invisible walls round
+-- Velora City's ground, its highway in from Downtown Highvale and the invisible walls round
 -- them (shared/Metro.fixed) and round its suburbs (shared/MetroEdge.fixed), built once on this player's client in the shared world. A couple of
 -- hundred plain parts, kept for good: they're what you stand and drive on out there, where
 -- the server's world ends. The towers are client/Horizon's, and the street detail is

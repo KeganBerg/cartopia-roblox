@@ -7,7 +7,7 @@
 --      and a riddle (a quest giver: walk up to him).
 --   2. The riddle leads to a wooden shack hidden in a hollow of the south-east woods, no road and no
 --      map pin. Its chest (the rusty key fits) holds the Bone Key and a torn sewer map.
---   3. The map's X is the far corner of the sewer maze under Meridian's square (shared/Sewer cell
+--   3. The map's X is the far corner of the sewer maze under Velora's square (shared/Sewer cell
 --      SEALED), well away from Rat Joe: a bricked-up arch with an old iron ossuary gate. The Bone Key
 --      opens it (E), and a long stair takes you down.
 --   4. The levels (each a secret Side Quest of its own, paid once, Kegan's prizes):
@@ -1623,7 +1623,7 @@ local function shaft(out: { Piece }, level: number, look: { [string]: string })
 	-- (Between two of the passage's piers, like the plaque opposite: on x0 / 2 it hit a pier.)
 	torch(out, frame(ox - 8 - 8 * math.floor(-x0 / 16), oy, oz + cz - 4, 0), 0, 6.5)
 	-- (Between two of the passage's piers, not across one.)
-	plaque(out, frame(ox - 8 - 8 * math.floor(-x0 / 16), oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW MERIDIAN`, 6, 1.6)
+	plaque(out, frame(ox - 8 - 8 * math.floor(-x0 / 16), oy, oz + cz + 4, math.pi), 0, 6, `{metresDown(L.y)} M BELOW VELORA`, 6, 1.6)
 	-- The shaft: floor, ceiling, the round wall (16 faces; the foot's three face the passage and
 	-- start above its doorway), the newel up the middle.
 	local top = H + 12
@@ -3193,7 +3193,7 @@ function Catacombs.shackPieces(): { Piece }
 	for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		put(out, f, "TableLeg", "Block", -1.5 + e[1] * 2.2, 1.6, -4 + e[2] * 1.2, 0.3, 2.6, 0.3, "#3f2a1a", "Wood", { fine = true })
 	end
-	put(out, f, "Map", "Block", -2, 3.17, -4, 2.6, 0.04, 1.8, "#d9c9a1", "Fabric", { ry = 0.2, text = "MERIDIAN DRAINS 1911", textFace = "Top", tc = "#4a3a20", font = "hand" })
+	put(out, f, "Map", "Block", -2, 3.17, -4, 2.6, 0.04, 1.8, "#d9c9a1", "Fabric", { ry = 0.2, text = "VELORA DRAINS 1911", textFace = "Top", tc = "#4a3a20", font = "hand" })
 	put(out, f, "MapX", "Block", -1.3, 3.2, -3.7, 0.5, 0.02, 0.5, "#a01818", "SmoothPlastic", { ry = 0.8, fine = true })
 	candle(out, f, 0.4, 3.15, -4.6, 0.7, true, false)
 	put(out, f, "CandleGlow", "Block", 0.4, 4.6, -4.6, 0.2, 0.2, 0.2, "#000000", "SmoothPlastic", { t = 1, light = { colour = "#ffb357", range = 14, brightness = 0.9, flicker = true } })

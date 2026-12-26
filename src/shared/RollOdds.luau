@@ -375,7 +375,7 @@ RollOdds.SECRET_AURAS = {
 	-- The story's Chapter 3, Under the City (shared/Story; Kegan approved 2026-12-24, "Build it as
 	-- shown": x1.3).
 	{ id = "sewerglow", name = "Sewer Glow", x = 0, color = "#5ce07a", luck = 1.3, secret = true, cars = { "sewerglow" } },
-	-- The story's Chapter 5, King of Meridian (shared/Story; Kegan approved 2026-12-24, "Build it
+	-- The story's Chapter 5, King of Velora (shared/Story; Kegan approved 2026-12-24, "Build it
 	-- as shown": the Crown aura, x1.7; id "kingscrown": "crown" is the Divine roll's).
 	{ id = "kingscrown", name = "Crown", x = 0, color = "#ffcf4a", luck = 1.7, secret = true, cars = { "kingscrown" } },
 	-- After Dark's Feared rank (shared/AfterDark.RANKS; Kegan approved 2026-12-24, "Build it as

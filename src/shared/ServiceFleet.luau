@@ -1,5 +1,5 @@
 --!strict
--- The city's service vehicles in its traffic (client/WorldLife): which drive Meridian City and
+-- The city's service vehicles in its traffic (client/WorldLife): which drive Velora City and
 -- Downtown Highvale, how many, how fast, and where each emergency vehicle's light bar sits so the
 -- traffic can flash it when it's out on a call. Models are tools/servicecars' "svc:<id>" drawings
 -- (in their own livery) and the Fire engine is the game's Fireline (painted red).

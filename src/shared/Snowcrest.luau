@@ -3,7 +3,7 @@
 -- Snowcrest Peaks (2026-12-26, Kegan: a snowy mountain resort with ice racing, a ski lift and a
 -- lodge with its own secret): a high snowy valley past the world's +x/-z corner, behind the northern
 -- peaks, reached by Whitepine Pass (shared/Landscape.WHITEPINE_ROAD) from the Farm Loop's corner
--- through a gorge in the rim. The Sundown Badlands lie past the +x/+z corner, Meridian City past
+-- through a gorge in the rim. The Sundown Badlands lie past the +x/+z corner, Velora City past
 -- the -x/-z one.
 --
 -- Its frame: v out along the diagonal from the world's middle, u across it (toward +x/+z), so the

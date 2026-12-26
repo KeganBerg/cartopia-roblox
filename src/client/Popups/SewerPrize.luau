@@ -1,5 +1,5 @@
 --!strict
--- The prize card for the secret Side Quest under Meridian's square ("Down the Drain", shared/Sewer,
+-- The prize card for the secret Side Quest under Velora's square ("Down the Drain", shared/Sewer,
 -- client/RatJoe): once Rat Joe is beaten and his vault reached, server/SideQuests pays and sets
 -- "SideQuestNote" "<n>|sewer|finish|...". This card shows exactly what went in: the coins (600 +
 -- 200 per level, Kegan's Side Quest pay), 15 gems and the "Sewer King" title.

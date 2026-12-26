@@ -1,5 +1,5 @@
 --!strict
--- A city lot's street floor as a row of walk-in shops, shared by Meridian City (shared/Metro) and
+-- A city lot's street floor as a row of walk-in shops, shared by Velora City (shared/Metro) and
 -- Downtown Highvale (shared/Downtown). Each street side of a lot is cut into shop units about UNIT
 -- wide and DEPTH deep; each gets a glass front with an open door, walls between it and the next,
 -- a fascia with its business's sign and an awning. Behind the shops and at corners where two runs
@@ -513,17 +513,17 @@ local NAMES: { [string]: { string } } = {
 	tea = { "Jade Tea House", "Steep & Co", "Leaf Tea House", "Kettle Corner", "Matcha Moon", "Twin Pines Tea" },
 	burgers = { "Rosie's Diner", "Patty Wagon", "Big Stack Burgers", "Grill Sergeant", "Bun Run", "Route 9 Diner" },
 	books = { "Hollis & Finch Books", "Dog Ear Books", "Paper Lantern Books", "Chapter One", "Ink & Oak Books", "Second Shelf" },
-	hotel = { "Hotel Meridian", "The Ashford Hotel", "Grand Larkin Hotel", "Hotel Belvedere", "The Harbor Inn", "Hotel Corvina" },
-	bank = { "Meridian Trust", "Harbor Savings Bank", "First Union Bank", "Granite State Bank", "Civic Bank", "Keystone Savings" },
+	hotel = { "Hotel Velora", "The Ashford Hotel", "Grand Larkin Hotel", "Hotel Belvedere", "The Harbor Inn", "Hotel Corvina" },
+	bank = { "Velora Trust", "Harbor Savings Bank", "First Union Bank", "Granite State Bank", "Civic Bank", "Keystone Savings" },
 	pharmacy = { "Corner Pharmacy", "Wellspring Pharmacy", "Green Cross Pharmacy", "City Chemist", "Care Plus Pharmacy", "Remedy Pharmacy" },
 	gym = { "Iron House Gym", "Pulse Fitness", "Peak Gym", "Flex Factory", "Momentum Gym", "Core Club" },
 	dimsum = { "Golden Dragon Dim Sum", "Jade Garden", "Lucky Star Dim Sum", "Red Lantern Teahouse", "Phoenix Palace", "Lotus Dim Sum" },
 	herbal = { "Chen Herbal Shop", "Jade Root Herbs", "Golden Lotus Herbs", "Wong Apothecary", "Five Treasures Herbs", "Old Pine Herbs" },
-	broker = { "Meridian Capital", "Bullseye Brokers", "Summit Securities", "Golden Ledger", "Ironclad Investments", "Bluechip & Co" },
+	broker = { "Velora Capital", "Bullseye Brokers", "Summit Securities", "Golden Ledger", "Ironclad Investments", "Bluechip & Co" },
 	jeweler = { "Diamond Dome", "Carat Club", "Gilded Gem", "Sparkle & Stone", "The Ring Vault", "Goldleaf Jewels" },
 	fish = { "Pier Fish Co", "Gull Point Seafood", "Tidewater Fish", "Saltwind Fishmongers", "Blue Harbor Fish", "Net and Hook" },
 	chowder = { "Pier Chowder House", "Crabby Jack's", "Lobster Pot", "The Galley", "Clam Cove", "Anchor Fry House" },
-	lobby = { "One Meridian Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
+	lobby = { "One Velora Plaza", "Harbor Tower", "Skyline Center", "Lexington Tower", "Atlas Building", "Crown Plaza Tower" },
 }
 -- With nth (Storefront.number) the shop's own name, never another's (shared/ShopNames).
 function Storefront.name(kind: string, seed: number, nth: number?): string
