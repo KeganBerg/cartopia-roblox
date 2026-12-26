@@ -340,7 +340,7 @@ local function build(): Kit
 	end
 	local fars = {}
 	if #segs > 0 then
-		for i, u in { { 1, 0.5 }, { 0.78, 1 } } do
+		for i, u in { { 1, 0.5 }, { 1, 1 }, { 0.8, 1 } } do
 			local a0, a1 = att(), att()
 			local b = beam(anchor, a0, a1, "FunnelFar")
 			b.Segments = 1
@@ -473,7 +473,7 @@ local function build(): Kit
 			b.Segments = 10
 			b.Width0, b.Width1 = s[3], s[3] * 1.12
 			b.ZOffset = -600 -- (behind all the cloud, which hides its top edge)
-			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#8b95a2" else "#6f7a87"))
+			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#75808d" else "#6f7a87"))
 			picture(b, "stormrain")
 			table.insert(shafts, { beam = b, top = topA, foot = footA, back = s[1], side = s[2], w = s[3] })
 		end
@@ -776,14 +776,17 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		u.beam.Enabled = whole > 0.01
 		if whole > 0.01 then
 			local k1 = sh.tip + span * u.up
-			u.a0.CFrame, u.a1.CFrame = CFrame.new(at(sh.tip)), CFrame.new(at(k1))
+			u.a0.CFrame, u.a1.CFrame = CFrame.new(at(sh.tip) - Vector3.new(0, if sh.tip < 0.02 then 14 else 0, 0)), CFrame.new(at(k1))
 			-- (Not flaring as much as the stretches do: one flat piece would drag the picture askew.)
 			local w0, w1 = Storms.radius(sh, sh.tip) * 2.5, Storms.radius(sh, k1) * 2.36
 			u.beam.Width0, u.beam.Width1 = w0, math.max(math.min(w1, w0 * 2.4), w1 * 0.6)
 			u.beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(sh.tip)), ColorSequenceKeypoint.new(1, colour(k1)) })
 			u.beam.LightInfluence = lit
 			local show = whole * (1 - sh.clear)
-			u.beam.Transparency = seq({ { 0, 1 - show }, { 1, 1 - show * (1 - u.clear) } })
+			-- (Its top's gone by its end wherever you'd see that end against the cloud's underside; miles
+			-- off, side on to the cloud, some of it is left to join them up.)
+			local gone = 1 - (1 - u.clear) * smooth(1400, 2000, dist)
+			u.beam.Transparency = seq({ { 0, 1 - show }, { 1, 1 - show * (1 - gone) } })
 			u.beam:SetTextureOffset((i * 0.4 - turn) % 1)
 		end
 	end
@@ -997,13 +1000,15 @@ local function step(k: Kit, t: number, clock: number)
 	for i, sh in k.shafts do
 		local mid = foot + back * sh.back + side * sh.side
 		local d = Vector2.new(eye.X - mid.X, eye.Z - mid.Z).Magnitude
-		local a = 0.75 * smooth(0.55, 1, c) * smooth(sh.w * 0.45, sh.w * 1.1, d)
+		local a = 0.88 * smooth(0.55, 1, c) * smooth(sh.w * 0.45, sh.w * 1.1, d)
 		sh.beam.Enabled = a > 0.01
 		if a > 0.01 then
 			sh.top.CFrame = CFrame.new(mid + Vector3.new(0, CLOUD_BASE + 20, 0))
 			sh.foot.CFrame = CFrame.new(mid + back * 40 + Vector3.new(0, -30, 0))
-			-- (Far off a beam's only got its ends, see Kit.fars: so its foot is thicker there.)
-			sh.beam.Transparency = seq({ { 0, 1 }, { 0.14, 1 - a }, { 0.75, 1 - a * 0.9 }, { 1, 1 - a * (0.45 + 0.55 * smooth(550, 900, d)) } })
+			-- (It thins away before the ground, so it never ends in a line along it. Far off a beam's only
+			-- got its ends, see Kit.fars: so there it reaches the ground.)
+			local f = 1 - a * (0.3 * smooth(780, 900, d) + 0.7 * smooth(1200, 2000, d))
+			sh.beam.Transparency = seq({ { 0, 1 }, { 0.14, 1 - a }, { 0.55, 1 - a * 0.9 }, { 0.86, f }, { 1, f } })
 			sh.beam:SetTextureOffset(-(clock * 0.35 + i * 0.37) % 1)
 		end
 	end

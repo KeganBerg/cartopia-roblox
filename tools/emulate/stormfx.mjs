@@ -18,7 +18,7 @@ const req = createRequire(join(resolve(web), 'package.json'))
 for (const f of ['three.module.js', 'three.core.js']) copyFileSync(join(dirname(req.resolve('three')), f), join(dir, f))
 for (const k of ['stormfunnel', 'stormswirl', 'stormcloud', 'stormrain', 'stormbank', 'stormglow', 'smokehaze', 'smoke', 'leaf', 'beam']) copyFileSync(join(ROOT, 'build/auratex', `${k}.png`), join(dir, `${k}.png`))
 copyFileSync(resolve(file), join(dir, 'scene.json'))
-const VIEWS = { far: [2300, 14, 800, 260, 40], road: [430, 9, 120, 75, 60], near: [150, 7, 60, 40, 70], up: [120, 6, -40, 150, 75], under: [500, 8, -380, 190, 80], air: [900, 420, 700, 130, 50] }
+const VIEWS = { far: [2300, 14, 800, 260, 40], road: [430, 9, 120, 75, 60], mid: [950, 20, 200, 110, 45], near: [150, 7, 60, 40, 70], up: [120, 6, -40, 150, 75], under: [500, 8, -380, 190, 80], air: [900, 420, 700, 130, 50] }
 const page = `<!doctype html><body style="margin:0"><canvas id=c width=${W} height=${H}></canvas><script type=module>
 import * as T from './three.module.js'
 const S = await (await fetch('scene.json')).json()
