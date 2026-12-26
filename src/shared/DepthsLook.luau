@@ -1763,6 +1763,17 @@ function Look.pieces(fl: any): { Piece }
 		local lx, lz = Depths.lane(fl.lane or 1)
 		local size = Depths.G * Depths.P
 		world.sky(out, lx - 28, lx + size + 28, Y - 52, Y + 44, lz - 28, lz + size + 28, fl.seed % 100000 + fl.n)
+	else
+		-- Solid dark all round the rooms and halls. (Where a hall's wall fades to let the camera see
+		-- you, the open sky showed past it as pale slabs. Further off than the camera can zoom out.)
+		local lx, lz = Depths.lane(fl.lane or 1)
+		local size = Depths.G * Depths.P
+		local mx, mz, my, wide, tall = lx + size / 2, lz + size / 2, Y - 4, size + 88, 96
+		for _, e in { -1, 1 } do
+			put(out, F0, "DarkRock", "Block", mx, my - Y + e * (tall / 2 + 1), mz, wide, 2, wide, "#070605", "SmoothPlastic", {})
+			put(out, F0, "DarkRock", "Block", mx + e * (wide / 2 + 1), my - Y, mz, 2, tall, wide, "#070605", "SmoothPlastic", {})
+			put(out, F0, "DarkRock", "Block", mx, my - Y, mz + e * (wide / 2 + 1), wide, tall, 2, "#070605", "SmoothPlastic", {})
+		end
 	end
 	return out
 end
