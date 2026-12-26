@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Ev = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HubEvents")) :: any
+local HostEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HostEvents")) :: any
 local Motion = require(script.Parent.Motion)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -223,12 +224,21 @@ local function refresh()
 	end
 	-- A live event from the owner's panel (client/LiveBanner) shares this one tag rather than
 	-- pinning its own banner over the screen: its words take the tag in turns with the Hub's
-	-- (every 4 s while one of the Hub's is on, else the whole time).
-	local liveLine = HubEvents.liveLine
-	local showLive = liveLine ~= nil and (info.phase ~= "live" or math.floor(os.clock() / 4) % 2 == 1)
+	-- (every 4 s while one of the Hub's is on, else the whole time). So does the 2x Coins hour.
+	local turns: { { string } } = {}
+	if HubEvents.liveLine then
+		table.insert(turns, { "📢 LIVE EVENT", HubEvents.liveLine })
+	end
+	local coinsTo = HostEvents.coinsUntil(t)
+	if coinsTo then
+		table.insert(turns, { "💰 2x COINS: LIVE!", `{Ev.clock(coinsTo - t)} left   Go earn!` })
+	end
+	local hubs = if info.phase == "live" then 1 else 0
+	local turn = if #turns > 0 then math.floor(os.clock() / 4) % (#turns + hubs) + 1 - hubs else 0
+	local showLive = turn > 0
 	if showLive then
-		Ui.setText(title, "📢 LIVE EVENT")
-		Ui.setText(sub, liveLine :: string)
+		Ui.setText(title, turns[turn][1])
+		Ui.setText(sub, turns[turn][2])
 	end
 	-- The face glows gold while one's on.
 	local face = pill:FindFirstChild("Face") :: Frame?
@@ -320,7 +330,8 @@ local function updateRaceBanner()
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- (Nor while exploring underground: the Depths lie under the grid.)
-	if not hrp or Exploring.active() then
+	-- (And it gives way to a notice or an arrival title: one banner at a time.)
+	if not hrp or Exploring.active() or Notices.taken() then
 		setRaceBanner(nil)
 		return
 	end

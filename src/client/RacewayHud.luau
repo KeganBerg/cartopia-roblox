@@ -268,6 +268,30 @@ local function setTop(g: GuiObject, y: number)
 	Motion.place(g, UDim2.new(0.5, 0, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
 end
 
+-- Two small cards share a row: `b` goes beside `a` (already placed), the pair centred, when no corner
+-- block is in the way. Whether they did. (The desert's bone finder and its nugget counter: one under
+-- the other, with the goal and a quest's card over them, reached halfway down a phone.)
+local function pair(r: Instance, a: GuiObject, b: GuiObject, blocks: { { number } }): boolean
+	local W = (r :: GuiObject).Size.X.Offset
+	local wa, wb, gap = a.Size.X.Offset, b.Size.X.Offset, 8
+	local half = (wa + gap + wb) / 2
+	local top = topOf(a)
+	if half > W / 2 - EDGE then
+		return false
+	end
+	for _, k in blocks do
+		if k[1] < W / 2 + half + GAP and k[2] > W / 2 - half - GAP and k[3] + GAP > top then
+			return false
+		end
+	end
+	local function place(g: GuiObject, x: number, y: number)
+		Motion.place(g, UDim2.new(0.5, x, 0, y + g.AnchorPoint.Y * g.Size.Y.Offset))
+	end
+	place(a, wa / 2 - half, top)
+	place(b, half - wb / 2, top + (a.Size.Y.Offset - b.Size.Y.Offset) / 2)
+	return true
+end
+
 -- Down in the sewer (client/Sewer sets it): the Grand Prix banner hides till you're back up.
 RacewayHud.underground = false
 function RacewayHud.setUnderground(on: boolean)
@@ -310,9 +334,14 @@ function RacewayHud.layout()
 		stackBottom = math.max(stackBottom, bottomOf(g) + below)
 		return bottomOf(g) + below + EDGE
 	end
-	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "ShellPill" } do
+	for _, name in { "WantedBar", "CopBar", "JobCard", "HeistCard", "KnockCard", "DepthsCard", "RatJoeBar", "SideQuestBanner", "StoryTalk", "StoryCard", "StoryDrift", "AfterDarkCard", "AfterDarkDrift", "StormCard", "SupplyCard", "DerbyCard", "DerbyHud", "BookPageCard", "SideQuestTracker", "ArenaScore", "BoneFinder", "PloughCard", "ShellPill", "NuggetPill", "GlobePill", "SpeedCard" } do
 		local q = r:FindFirstChild(name) :: GuiObject?
 		if q and q:IsA("GuiObject") and q.Visible then
+			local beside = if name == "NuggetPill" then "BoneFinder" elseif name == "GlobePill" then "PloughCard" else nil
+			local finder = if beside then r:FindFirstChild(beside) :: GuiObject? else nil
+			if finder and pair(r, finder, q, blocks) then
+				continue
+			end
 			qy = put(q, qy)
 			y = math.max(y, qy)
 		end
@@ -541,16 +570,10 @@ local function showGo(from: number)
 	-- (Narrower beside the corner pieces rather than pushed down under them: layout's fit.)
 	shadow:SetAttribute("FitMin", 480)
 	Ui.gradient("#ff5c76", "#c81e3c").Parent = face
-	local line = Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = 24, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
-	local sub = Ui.text({ Text = "Win the Grand Prix Winner title!", TextSize = 16, TextScaled = true, Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
-	for _, pair in { { line, 24 }, { sub, 16 } } do
-		local l = pair[1] :: TextLabel
-		for _, t in { l, l:FindFirstChild("Face") } do
-			if t then
-				Ui.new("UITextSizeConstraint", { MaxTextSize = pair[2], MinTextSize = 10, Parent = t })
-			end
-		end
-	end
+	-- (Set sizes, not TextScaled, which can't lift Luckiest Guy's high capitals to the middle. 280:
+	-- the words' room when the card is at its narrowest.)
+	Ui.text({ Text = "🏁 GRAND PRIX: LIVE!", TextSize = Ui.fitSize("🏁 GRAND PRIX: LIVE!", 24, 280, 16), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -200, 0, 34), Stroke = 2, Shadow = 2, ZIndex = 39, Parent = face })
+	Ui.text({ Text = "Win the Grand Prix Winner title!", TextSize = Ui.fitSize("Win the Grand Prix Winner title!", 16, 280, 10, Ui.HEAVY_ENUM), Body = true, Weight = "heavy", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -200, 0, 24), Stroke = 1.5, ZIndex = 39, Parent = face })
 	Ui.buy({ Name = "Go", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -50, 0.5, 0), Size = UDim2.fromOffset(120, 54), ZIndex = 39, Parent = face }, "GO!", "green", function()
 		-- Pick a track first (client/GpPick sends "go" with it).
 		local pg = player:FindFirstChild("PlayerGui")

@@ -133,6 +133,23 @@ for _, sp in DesertTown.spots(season) do
 	faceCheck(list, `Cactus Junction {sp.kind}`)
 end
 
+-- Alpenglow Village and Peak Fuel in Snowcrest Peaks (shared/SnowTown, drawn by client/Farmland):
+-- every spot's lettering, each lettered face facing out.
+local SnowTown = require("../../src/shared/SnowTown")
+for _, sp in SnowTown.spots(season) do
+	local list = if sp.make then sp.make() else sp.pieces
+	walk(list, `Alpenglow Village {sp.kind}`, 0)
+	faceCheck(list, `Alpenglow Village {sp.kind}`)
+end
+-- The resort's other places, its lifts and what stands along its ski runs.
+for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces", "ValeCaves", "ValeProps" } do
+	for _, sp in (require :: any)(`../../src/shared/{from}`).spots() do
+		local list = sp.make()
+		walk(list, `Snowcrest {sp.kind}`, 0)
+		faceCheck(list, `Snowcrest {sp.kind}`)
+	end
+end
+
 -- The Old Meridian Road's lettering (server/Landscape builds it: no outline, padded the same way),
 -- each as its lettered face.
 local OldRoad = require("../../src/shared/OldRoad")

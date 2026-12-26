@@ -15,7 +15,7 @@
 --     newest words), and the same words as the one on screen are dropped.
 --   * Stale ones drop out instead of queueing up: each kind has a shelf life.
 --   * Nothing comes up over the plot picker, a menu or a pop-up; the world's news and tips also
---     wait out a race, a secret place underground and the tutorial (tips).
+--     wait out a race, a secret place underground and the tutorial.
 --   * Answers to the player's own tap don't queue: client/Hud draws them at once (Notices.now
 --     clears a toast in the way first), so there's still only ever one toast on screen.
 -- Running events don't sit here at all: they live on the event tag under the top-left corner
@@ -103,6 +103,21 @@ local function racing(): boolean
 	return race ~= nil and race:FindFirstChild("RaceScreen") ~= nil
 end
 
+local function arrivalUp(): boolean
+	local lp = Players.LocalPlayer
+	local pg = lp and lp:FindFirstChild("PlayerGui")
+	local pb = pg and pg:FindFirstChild("PlaceBanner")
+	return pb ~= nil and pb:FindFirstChild("Arrival") ~= nil
+end
+
+-- The flashing-lights warning hasn't been answered yet (Popups/Kit.launchHold): it comes first.
+local function launching(): boolean
+	local ok, hold = pcall(function()
+		return (require(script.Parent.Popups.Kit) :: any).launchHold()
+	end)
+	return ok and hold == true
+end
+
 -- Whether nothing may come up at all just now.
 local function screenBusy(): boolean
 	if Picking.active() then
@@ -112,14 +127,15 @@ local function screenBusy(): boolean
 	if lp and lp:GetAttribute("NeedsPlot") == true then
 		return true
 	end
+	if launching() then
+		return true
+	end
 	local g = hudGui()
 	if g and not g.Enabled then
 		return true
 	end
 	-- An arrival title in the middle of the screen (client/PlaceBanner) has its moment first.
-	local pg = lp and lp:FindFirstChild("PlayerGui")
-	local pb = pg and pg:FindFirstChild("PlaceBanner")
-	if pb and pb:FindFirstChild("Arrival") then
+	if arrivalUp() then
 		return true
 	end
 	if Notices.covered then
@@ -142,7 +158,9 @@ local function holds(it: Item): boolean
 	elseif it.kind == "card" and not it.quiet and racing() then
 		return true
 	end
-	if it.kind == "tip" and Notices.tutorial then
+	-- The world's news and invites wait for the tutorial as tips do ("GRAND PRIX: LIVE!" came up over
+	-- its first building step; new-player tour, 2026-12-26). The event tag still says what's on.
+	if (it.kind ~= "activity" and it.rank >= 2) and Notices.tutorial then
 		local ok, t = pcall(Notices.tutorial :: any)
 		if ok and t then
 			return true
@@ -309,8 +327,24 @@ local function add(it: Item)
 	task.defer(pump)
 end
 
+-- Takes the card or toast on screen away: a race starts (client/SkiRuns).
+function Notices.dropCard()
+	local f = currentFrame
+	if not current or current.quiet then
+		return
+	end
+	if f and f.Parent then
+		if current.kind ~= "card" and Notices.dropToast then
+			pcall(Notices.dropToast :: any, f)
+		else
+			f:Destroy()
+		end
+	end
+	finish()
+end
+
 -- Queues a toast. kind: "activity" (default, rank 1), "news" (the world's: rank 2, waits out
--- races and secret places) or "tip" (rank 3, waits for the tutorial). key merges repeats (default:
+-- races, secret places and the tutorial) or "tip" (rank 3, waits for the tutorial). key merges repeats (default:
 -- the words themselves).
 function Notices.toast(text: string, kind: string?, key: string?)
 	local k = kind or "activity"
@@ -362,6 +396,13 @@ function Notices.onScreen(): boolean
 	return current ~= nil
 end
 
+-- Whether the top of the screen is taken: a notice, or an arrival title. A place's own standing
+-- hint (the Dragway's, the Grand Prix grid's) steps aside for it, so banners never pile up there
+-- (new-player tour, 2026-12-26).
+function Notices.taken(): boolean
+	return current ~= nil or arrivalUp()
+end
+
 -- Whether anything holds the spot just now (or is waiting for it).
 function Notices.busy(): boolean
 	return current ~= nil or #queue > 0
@@ -407,6 +448,9 @@ function Notices._why(): string
 	local lp = Players.LocalPlayer
 	if lp and lp:GetAttribute("NeedsPlot") == true then
 		return "needs a plot"
+	end
+	if launching() then
+		return "launch warning"
 	end
 	local g = hudGui()
 	if g and not g.Enabled then

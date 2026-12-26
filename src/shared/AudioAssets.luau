@@ -953,5 +953,15 @@ return {
 				},
 			},
 		},
+		storm = {
+			id = 113392062993307,
+			regions = {
+				["tornado-loop"] = {
+					start = 0.8,
+					length = 20,
+					loop = true,
+				},
+			},
+		},
 	},
 }

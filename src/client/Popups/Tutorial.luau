@@ -42,6 +42,8 @@ local Tutorial = {}
 local IDLE = 6 -- seconds left alone before the screen dims around the next tap
 local CARD_W = 440
 local PAD = 6 -- the clear gap round the target when the screen dims
+local CARD_Z = 15 -- the card's layer
+local CARD_LIT = 60 -- and while the screen is dimmed: over the dim (59)
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
@@ -330,7 +332,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 	local h = math.max(if pick then 76 else 40, bodyH, 54 + 4) + PAD * 2
 	local bottom = if editing() then 150 else 96
 
-	local shadow, face = Ui.shadowed({ Name = "Tutorial", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -bottom), Size = UDim2.fromOffset(CARD_W, h), ZIndex = 15, Parent = root }, {
+	local shadow, face = Ui.shadowed({ Name = "Tutorial", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -bottom), Size = UDim2.fromOffset(CARD_W, h), ZIndex = CARD_Z, Parent = root }, {
 		radius = 16,
 		stroke = 3,
 		drop = 5,
@@ -342,7 +344,7 @@ local function drawCard(root: GuiObject, s: any, redraw: () -> ()): Frame?
 			d.Color = Ui.seq(NAVY[1], NAVY[2])
 		end
 	end
-	local zi = 15
+	local zi = CARD_Z
 	local function z(g: Instance)
 		for _, d in g:GetDescendants() do
 			if d:IsA("GuiObject") then
@@ -525,7 +527,7 @@ function Tutorial.start(ctx: any)
 		-- picking a plot: the town isn't built yet, and the card sat over Pick Your Spot.)
 		-- Any queued pop-up (Popups/Kit: the flashing-lights warning, the starter gift, the Daily
 		-- Spin) hides it too: the warning opened over the step-0 card (phone play-through 2026-12-21).
-		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() ~= nil
+		local hidden = st == nil or picking() or ctx.panel() ~= nil or raceScreen() ~= nil or s.visiting or Kit.showing() ~= nil or Kit.launchHold()
 		if st == nil or not st.pick then
 			paint, rim = nil, nil
 		end
@@ -547,7 +549,12 @@ function Tutorial.start(ctx: any)
 	local function frame()
 		local s = store.useGame.getState()
 		local layer = layerNow()
-		if s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
+		-- (The flashing-lights warning, up or on its way at launch: no hand, dim or card with it.)
+		local warned = Kit.launchHold() or Kit.showing() == "flashWarning"
+		if warned and card then
+			Tutorial.refresh()
+		end
+		if warned or s.level == nil or (s.tutorial or 99) >= 99 or s.visiting or not layer or picking() then
 			Guide.point(nil)
 			cue.frame.Visible = false
 			breathe(nil, os.clock())
@@ -615,6 +622,11 @@ function Tutorial.start(ctx: any)
 		local x0, y0 = box.x - PAD, box.y - PAD
 		local x1, y1 = box.x + box.w + PAD, box.y + box.h + PAD
 		local rects = { { 0, 0, lw, y0 }, { 0, y1, lw, lh - y1 }, { 0, y0, x0, y1 - y0 }, { x1, y0, lw - x1, y1 - y0 } }
+		-- The card says what to do, so it stays lit over the dim (it was dimmed with everything else,
+		-- too dark to read just when a stuck player needs it).
+		if card then
+			card.ZIndex = if dim then CARD_LIT else CARD_Z
+		end
 		for i, p in panes do
 			local r = rects[i]
 			p.Visible = dim and r[3] > 0 and r[4] > 0

@@ -408,6 +408,28 @@
     "skin43-glow3.png",
     "skin43-glow4.png"
    ]
+  },
+  {
+   "n": 44,
+   "depth": 0,
+   "base": "skin44-base.png",
+   "glows": [
+    "skin44-glow1.png",
+    "skin44-glow2.png",
+    "skin44-glow3.png",
+    "skin44-glow4.png"
+   ]
+  },
+  {
+   "n": 45,
+   "depth": 0,
+   "base": "skin45-base.png",
+   "glows": [
+    "skin45-glow1.png",
+    "skin45-glow2.png",
+    "skin45-glow3.png",
+    "skin45-glow4.png"
+   ]
   }
  ],
  "swatches": [
@@ -594,6 +616,14 @@
   {
    "id": "coralreef",
    "file": "swatch-coralreef.png"
+  },
+  {
+   "id": "desertcopper",
+   "file": "swatch-desertcopper.png"
+  },
+  {
+   "id": "glacierpearl",
+   "file": "swatch-glacierpearl.png"
   }
  ]
 }

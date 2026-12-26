@@ -11,6 +11,11 @@
 --                 own: the web has no season event
 --   fireworks     a test of the New Year's Eve fireworks show over the Hub (shared/Fireworks),
 --                 its midnight TEST_LEAD seconds after the start; this port's own
+--   storm         a tornado of strength payload.ef (0..5) in the farmland (shared/Storms' extra
+--                 storms); it can't be ended early, it blows itself out
+--   hubevent      one of the Hub's hourly events now (payload.id: shared/HubEvents meet, race, snow)
+--   coins         2x Coins for everyone for an hour, whatever length was asked for (server/Boosts)
+--   confetti      one burst of confetti on every screen (client/Host)
 -- Any of them may carry payload.message, shown once as a toast when it starts.
 --
 -- The list lives in a DataStore (so a server that starts later, or misses a message, still
@@ -22,7 +27,9 @@
 local LiveEvents = {}
 LiveEvents.__index = LiveEvents
 
-LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true, fireworks = true }
+LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true, fireworks = true, storm = true, hubevent = true, confetti = true, coins = true }
+LiveEvents.COINS_MINUTES = 60
+LiveEvents.HUB = { meet = true, race = true, snow = true }
 LiveEvents.SEASONS = { winter = true, spring = true, summer = true, fall = true }
 LiveEvents.WEATHER = { clear = true, rain = true, storm = true, drizzle = true, fog = true, wind = true, snow = true, blizzard = true, mist = true, heat = true }
 LiveEvents.MAX_MINUTES = 1440
@@ -47,6 +54,9 @@ export type Mods = {
 	show: (list: { Event }) -> (),
 	-- Roblox's text filter on the owner's message for everyone, or nil if it can't be shown.
 	filter: (userId: number, text: string) -> string?,
+	-- A storm or a Hub event keeps its own length: when it ends (ms) if it starts at `now` (ms), or
+	-- nil and why it can't start now. Missing, or nil with no reason: the minutes asked for.
+	span: ((kind: string, now: number, payload: { [string]: any }) -> (number?, string?))?,
 }
 
 export type LiveEvents = typeof(setmetatable({} :: { mods: Mods, list: { Event }, seq: number }, LiveEvents))
@@ -89,7 +99,7 @@ function LiveEvents.apply(list: { Event }, change: Change, now: number): ({ Even
 		end
 	elseif change.op == "end" then
 		for _, e in out do
-			if e.to > change.at and (change.kind == nil or e.kind == change.kind) then
+			if e.to > change.at and e.kind ~= "storm" and (change.kind == nil or e.kind == change.kind) then
 				cut(e, change.at)
 				n += 1
 			end
@@ -120,6 +130,12 @@ local function clean(list: any): { Event }
 				end
 				if type(e.payload.season) == "string" and LiveEvents.SEASONS[e.payload.season] then
 					payload.season = e.payload.season
+				end
+				if type(e.payload.id) == "string" and LiveEvents.HUB[e.payload.id] then
+					payload.id = e.payload.id
+				end
+				if type(e.payload.ef) == "number" and e.payload.ef >= 0 and e.payload.ef <= 5 then
+					payload.ef = math.floor(e.payload.ef)
 				end
 				payload.by = "admin"
 			end
@@ -179,6 +195,19 @@ function LiveEvents.start(self: LiveEvents, userId: number, kind: any, minutes: 
 			return nil, "bad season"
 		end
 		out.season = name
+	elseif kind == "hubevent" then
+		if type(payload.id) ~= "string" or not LiveEvents.HUB[payload.id] then
+			return nil, "bad event"
+		end
+		out.id = payload.id
+	elseif kind == "storm" then
+		local ef = payload.ef
+		if type(ef) ~= "number" or ef ~= math.floor(ef) or ef < 0 or ef > 5 then
+			return nil, "bad strength"
+		end
+		out.ef = ef
+	elseif kind == "coins" then
+		minutes = LiveEvents.COINS_MINUTES
 	end
 	local msg = if type(payload.message) == "string" then string.sub(string.match(payload.message, "^%s*(.-)%s*$") or "", 1, LiveEvents.MAX_MESSAGE) else ""
 	if kind == "banner" and msg == "" then
@@ -192,11 +221,19 @@ function LiveEvents.start(self: LiveEvents, userId: number, kind: any, minutes: 
 		out.message = msg
 	end
 	local now = self.mods.now()
+	local to: number = now + minutes * 60000
+	if self.mods.span then
+		local ends, why = self.mods.span(kind, now, out)
+		if why then
+			return nil, why
+		end
+		to = ends or to
+	end
 	-- Unique enough across servers (the millisecond, a random part and this server's count), and
 	-- small enough to stay exact in JSON.
 	self.seq += 1
 	local id = (now % 1e9) * 1000 + (math.floor(self.mods.random() * 1000) + self.seq) % 1000
-	self:_change({ op = "start", e = { id = id, kind = kind, payload = out, from = now, to = now + minutes * 60000 } })
+	self:_change({ op = "start", e = { id = id, kind = kind, payload = out, from = now, to = to } })
 	return id, nil
 end
 
@@ -311,6 +348,20 @@ function LiveEvents.roblox(): LiveEvents
 				return TextService:FilterStringAsync(text, userId):GetNonChatStringForBroadcastAsync()
 			end)
 			return if ok then result else nil
+		end,
+		span = function(kind: string, now: number, payload: { [string]: any }): (number?, string?)
+			local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+			if kind == "storm" then
+				local Storms = require(Shared:WaitForChild("Storms")) :: any
+				if Storms.active(now / 1000) then
+					return nil, "storm on"
+				end
+				return (Storms.holdFor(math.floor(now / 1000))) * 1000, nil
+			elseif kind == "hubevent" then
+				local Hub = require(Shared:WaitForChild("HubEvents")) :: any
+				return now + Hub.get(payload.id).len * 60000, nil
+			end
+			return nil, nil
 		end,
 	})
 	workspace:SetAttribute("LiveEvents", "[]")

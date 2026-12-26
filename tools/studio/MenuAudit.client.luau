@@ -104,10 +104,14 @@ local function node(g, k)
 		-- TextBounds is the real drawn size; the size Roblox picked for TextScaled is the bounds'
 		-- line height over the face's line box, which textfit works out itself, so keep the set size.
 		n.textSize = g.TextSize * k
-		n.tb = { r1(g.TextBounds.X * k), r1(g.TextBounds.Y * k) }
+		-- (TextBounds is in screen pixels already, UIScale and all, unlike TextSize.)
+		n.tb = { r1(g.TextBounds.X), r1(g.TextBounds.Y) }
 		n.xAlign = enumName(g.TextXAlignment)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped
+		if g.TextTruncate ~= Enum.TextTruncate.None then
+			n.trunc = true
+		end
 		local f = g.FontFace
 		n.font = f.Family:match("families/(%w+)%.json") or "FredokaOne"
 		n.weight = WEIGHTS[enumName(f.Weight)] or 400
@@ -188,8 +192,14 @@ local function emit(shot, data)
 end
 
 -- The button behind a tab, page button or tile whose words start with `tap`, and its action.
-local function tapWords(tap)
-	for _, d in gui:GetDescendants() do
+local tapWords
+function tapWords(tap, within)
+	-- (In the open menu first: "Cars" is a HUD button as well as a Store tab.)
+	local open = gui:FindFirstChild("Panel", true)
+	if not within and open and tapWords(tap, open) then
+		return true
+	end
+	for _, d in (within or gui):GetDescendants() do
 		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and string.find(string.lower(d.Text), string.lower(tap), 1, true) then
 			local b = if d:IsA("GuiButton") then d else d:FindFirstAncestorWhichIsA("GuiButton")
 			while b do
@@ -203,6 +213,25 @@ local function tapWords(tap)
 		end
 	end
 	return false
+end
+
+-- What a fresh player or a test build puts over every menu: the Flashing Lights warning, pop-up
+-- cards, the tutorial, and the load-time box (JOIN, PLACE, TOWN ...). Hidden for the pictures; each
+-- one hidden is printed, so a new kind of cover shows up in the log.
+local COVERS = { FlashWarning = true, Popup = true, Tutorial = true, Toasts = true }
+local function clearCovers()
+	for _, d in gui:GetDescendants() do
+		local cover: Instance? = nil
+		if COVERS[d.Name] and d:IsA("GuiObject") then
+			cover = d
+		elseif d:IsA("TextLabel") and string.upper(d.Text) == "DOWNLOAD" and d.Parent and d.Parent.Parent and d.Parent.Parent:IsA("GuiObject") then
+			cover = d.Parent.Parent
+		end
+		if cover and (cover :: any).Visible then
+			(cover :: any).Visible = false
+			print(`MENUAUDIT-HID {cover:GetFullName()}`)
+		end
+	end
 end
 
 task.spawn(function()
@@ -220,6 +249,7 @@ task.spawn(function()
 	local cam = workspace.CurrentCamera
 	local size = if cam.ViewportSize.X < 1000 or cam.ViewportSize.Y < 500 then "p" else "l"
 	print(`MENUAUDIT-START {size} {math.floor(cam.ViewportSize.X)}x{math.floor(cam.ViewportSize.Y)} {#list} screens`)
+	clearCovers()
 	emit(`{size}-m-hud`, dump())
 	local count = 1
 	for _, spec in list do
@@ -228,6 +258,7 @@ task.spawn(function()
 		if Hud.close then
 			pcall(Hud.close)
 		end
+		clearCovers()
 		task.wait(0.4)
 		local ok, err = pcall(Hud.open, panel, if arg ~= "" then arg else nil)
 		if not ok then
@@ -239,6 +270,7 @@ task.spawn(function()
 			print(`MENUAUDIT-FAIL {spec} no "{tap}" to tap`)
 		end
 		task.wait(1.2)
+		clearCovers()
 		local shot = `{size}-m-{string.gsub(string.gsub(spec, "@", "-"), ":", "-")}`
 		-- (SHOW first, then the menu stays still for `dwell` s for a screenshot, then it's measured.)
 		print(`MENUAUDIT-SHOW {shot}`)

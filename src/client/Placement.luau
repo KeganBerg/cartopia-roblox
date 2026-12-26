@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.ModelShelf)
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local merge = require(Game.merge) :: any
@@ -177,8 +178,7 @@ local function clearMarks()
 end
 
 local function makeGhost(def: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local src = lib and (lib :: any).Buildings:FindFirstChild(def)
+	local src = ModelShelf.find("Buildings", def)
 	if not src then
 		return nil
 	end

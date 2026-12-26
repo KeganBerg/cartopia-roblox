@@ -184,6 +184,16 @@ function PlaceBanner.yieldFor(seconds: number, exact: boolean?)
 	task.spawn(flush)
 end
 
+-- Takes a banner off the screen, and any waiting: a race starts (client/SkiRuns).
+function PlaceBanner.drop()
+	pending, shown = nil, nil
+	if current then
+		serial += 1
+		current:Destroy()
+		current = nil
+	end
+end
+
 -- "SECRET FOUND!" once per secret a session (Kegan 2026-12-21: "if they die before reaching the
 -- secret why would it play?"). A secret's code asks again each time you walk back into it (the
 -- Skyframe site, the Bunker, the Museum, a Catacombs level), so a fall and the checkpoint move
@@ -201,6 +211,24 @@ function PlaceBanner.show(title: string, sub: string?, icon: string?, secret: bo
 	end
 	display(title, sub, icon, secret)
 end
+-- Where the banner's middle goes, down the screen: its usual height, or lower when the top-centre
+-- cards (RacewayHud's stack, its StackBottom) reach down to it, so its words start under them.
+local function middle(usual: number, wordsH: number): number
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("Cartopia")
+	local root = hud and hud:FindFirstChild("Root") :: GuiObject?
+	local bottom = root and root:GetAttribute("StackBottom")
+	local cam = workspace.CurrentCamera
+	if not root or type(bottom) ~= "number" or not cam then
+		return usual
+	end
+	local scale = root:FindFirstChildOfClass("UIScale")
+	local H = cam.ViewportSize.Y
+	-- (Both guis measure from the same corner of the screen: the banner's covers the top bar too.)
+	local top = root.AbsolutePosition.Y - screen().AbsolutePosition.Y + bottom * (if scale then scale.Scale else 1)
+	return math.clamp((top + wordsH / 2) / H, usual, math.max(usual, 1 - (wordsH / 2 + 8) / H))
+end
+
 function display(title: string, sub: string?, icon: string?, secret: boolean?)
 	if os.clock() < waitUntil or blocked() then
 		pending = { title, sub, icon, secret } :: { any }
@@ -220,7 +248,9 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 	local iconSize = if phone then 38 else 54
 	local kickSize = if phone then 16 else 20
 	local gold = secret == true
-	local Y = if topBusy() then PlaceBanner.LOW elseif phone then PlaceBanner.PHONE_Y else PlaceBanner.Y
+	local wordsH = titleSize + 8 + (if icon and icon ~= "" then iconSize + 6 else 0) + (if sub and sub ~= "" then subSize + 10 else 0) + (if gold then kickSize + 8 else 0)
+	local usual = if topBusy() then PlaceBanner.LOW elseif phone then PlaceBanner.PHONE_Y else PlaceBanner.Y
+	local Y = middle(usual, wordsH)
 	local holder = Ui.new("Frame", {
 		Name = "Arrival",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -354,6 +384,12 @@ function display(title: string, sub: string?, icon: string?, secret: boolean?)
 					task.spawn(flush)
 				end
 				return
+			end
+			-- (A quest's card coming up over it meanwhile: it makes room.)
+			local y = middle(usual, wordsH)
+			if y > Y + 0.005 then
+				Y = y
+				TweenService:Create(holder, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, Y) }):Play()
 			end
 			task.wait(0.1)
 		end

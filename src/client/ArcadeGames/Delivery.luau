@@ -16,6 +16,7 @@ local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Game = Shared:WaitForChild("Game")
+local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local M = require(Game.arcadeMore) :: any
 local collide = require(Game.collide) :: any
 local data = require(Game.data) :: any
@@ -28,6 +29,7 @@ local Skins = require(Shared.Models.Skins) :: any
 local Pictures = require(Shared.Pictures) :: any
 local Catalog = require(Shared.Models.Catalog) :: any
 local Ui = require(script.Parent.Parent.Ui)
+local Motion = require(script.Parent.Parent.Motion)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
 
@@ -92,9 +94,7 @@ end
 
 -- A model from the client's library (what the server shares), else built from the catalog.
 local function library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	local m: Model?
 	if src then
 		m = src:Clone() :: Model
@@ -754,7 +754,7 @@ function Delivery.play(ctx: any)
 			end
 		end
 		s.joltT += dt
-		s.shake = math.max(0, s.shake - dt)
+		s.shake = if Motion.reduced() then 0 else math.max(0, s.shake - dt)
 		-- Traffic rolls along its roads and wraps round town; bumping one costs time.
 		s.hitCool = math.max(0, s.hitCool - dt)
 		local mine = collide.carBox(s.pose, foot)

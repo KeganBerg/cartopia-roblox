@@ -36,13 +36,20 @@ end)
 function Motion.reduced(): boolean
 	-- Settings > Reduce motion (client/Prefs), else Roblox's own setting.
 	local me = game:GetService("Players").LocalPlayer
-	if me and me:GetAttribute("ReduceMotion") == true then
-		return true
+	local pick = me and me:GetAttribute("ReduceMotion")
+	if type(pick) == "boolean" then
+		return pick
 	end
 	local ok, on = pcall(function()
 		return (GuiService :: any).ReducedMotionEnabled
 	end)
 	return ok and on == true
+end
+
+-- Settings > Reduce flashing (client/Prefs): softer full-screen flashes and slower blinking lights.
+function Motion.calmFlash(): boolean
+	local me = game:GetService("Players").LocalPlayer
+	return me ~= nil and me:GetAttribute("CalmFlashing") == true
 end
 
 -- Whether frames run (not in the test emulator, where nothing waits on them) and motion is on.

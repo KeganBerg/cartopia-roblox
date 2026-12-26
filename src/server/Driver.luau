@@ -17,6 +17,16 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("M
 
 local Driver = {}
 
+-- (Their humanoid turns the torso and head solid again whatever's set here, and they'd shove the
+-- hidden driver along: a group that touches nothing keeps them out of it, the client's copy too.)
+Driver.GROUP = "Rider"
+pcall(function()
+	local Physics = game:GetService("PhysicsService")
+	Physics:RegisterCollisionGroup(Driver.GROUP)
+	Physics:CollisionGroupSetCollidable(Driver.GROUP, "Default", false)
+	Physics:CollisionGroupSetCollidable(Driver.GROUP, Driver.GROUP, false)
+end)
+
 -- The head's top stays this far under the roof (a share of the room over the seat).
 Driver.HEADROOM = 0.9
 -- Never drawn smaller or bigger than this (a share of the avatar's own size).
@@ -33,7 +43,7 @@ Driver.MAX_SCALE = 1
 -- left off in the car rather than shrinking the driver to fit them under the roof.
 Driver.TALL_HAT = 0.8
 
-export type Cabin = { hip: Vector3, back: number, wheel: Vector3, tilt: number, rim: number, pedals: Vector3, roof: number }
+export type Cabin = { hip: Vector3, back: number, wheel: Vector3, tilt: number, rim: number, pedals: Vector3, roof: number, tall: boolean? }
 
 function Driver.cabin(id: string?): Cabin?
 	local all = Catalog.CABINS
@@ -115,7 +125,7 @@ function Driver.scaleFor(rig: Model, cab: Cabin, carScale: number): (number, num
 	local thigh = part(rig, "LeftUpperLeg")
 	local seat = (if thigh then thigh.Size.Z / 2 else 0.5)
 	local top = headTop(rig)
-	local room = math.min(cab.roof, Driver.MAX_ROOF) * carScale * Driver.HEADROOM
+	local room = (if cab.tall then cab.roof else math.min(cab.roof, Driver.MAX_ROOF)) * carScale * Driver.HEADROOM
 	local lean = cab.back
 	local s = room / math.max(seat + top * math.cos(lean), 1e-3)
 	if s < Driver.TARGET then
@@ -287,6 +297,7 @@ function Driver.seat(character: Model, car: Model, carScale: number): Model?
 			d.Anchored = false
 			d.Massless = true
 			d.CanCollide = false
+			d.CollisionGroup = Driver.GROUP
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false

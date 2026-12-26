@@ -94,7 +94,7 @@ local function groundAt(x: number, z: number, onPath: boolean?): (number?, Enum.
 		return nil, nil
 	end
 	local m = hit.Material
-	if not onPath and (m == Enum.Material.Concrete or m == Enum.Material.Glacier or m == Enum.Material.Ice) then
+	if not onPath and (m == Enum.Material.Salt or m == Enum.Material.Glacier or m == Enum.Material.Ice) then
 		return nil, nil
 	end
 	return hit.Position.Y, m
@@ -355,32 +355,92 @@ local function focus(): Vector3?
 	return cam.Focus.Position
 end
 
+-- Where the focus was at the last look, for building ahead of a pan or a drive: the squares
+-- round where it will be in LEAD seconds come in too, before they're on screen.
+local LEAD = 1.2
+local lastAt: Vector3? = nil
+-- And everywhere the screen shows: zoomed out, it sees well past RADIUS (a phone's view is over
+-- 1,000 studs across), and things came in on screen at its sides however early they were asked for.
+-- A square counts once it's within ENTER of the screen's size outside its edge, and stays till LEAVE.
+local FAR, FAR_LOW = 800, 640 -- studs from the focus: further off, a bench is a few pixels
+local ENTER, LEAVE = 0.3, 0.55
+
+local function onScreen(cam: Camera, x: number, z: number, margin: number): boolean
+	local size = cam.ViewportSize
+	local v = cam:WorldToViewportPoint(Vector3.new(x, MeadowLand.MEADOW_TOP, z))
+	return v.Z > 0 and v.X > -size.X * margin and v.X < size.X * (1 + margin) and v.Y > -size.Y * margin and v.Y < size.Y * (1 + margin)
+end
+
 local function look()
 	local at = focus()
 	local inside = at ~= nil and math.max(math.abs(at.X), math.abs(at.Z)) < MeadowLand.REACH + 200 and at.Y < MeadowLand.MEADOW_TOP + 120
 	local r = if Detail.low() then RADIUS_LOW else RADIUS
 	local C = MeadowLand.CELL
 	local want: { [string]: boolean } = {}
+	local centres: { Vector3 } = {}
 	if inside and at then
-		for ix = math.floor((at.X - r) / C), math.floor((at.X + r) / C) do
-			for iz = math.floor((at.Z - r) / C), math.floor((at.Z + r) / C) do
+		table.insert(centres, at)
+		local prev = lastAt
+		if prev then
+			local step = Vector3.new(at.X - prev.X, 0, at.Z - prev.Z)
+			-- (A jump, like a warp or the camera's first move, isn't a pan.)
+			if step.Magnitude > 2 and step.Magnitude < 600 then
+				table.insert(centres, at + step * (LEAD / CHECK))
+			end
+		end
+	end
+	lastAt = at
+	local added = false
+	local function take(k: string, ix: number, iz: number)
+		want[k] = true
+		if not cells[k] then
+			local c: Cell = { models = {} }
+			cells[k] = c
+			for _, p in MeadowLand.cell(ix, iz, SEASON) do
+				table.insert(queue, { k, p })
+			end
+			added = true
+		end
+	end
+	for _, centre in centres do
+		for ix = math.floor((centre.X - r) / C), math.floor((centre.X + r) / C) do
+			for iz = math.floor((centre.Z - r) / C), math.floor((centre.Z + r) / C) do
 				local cx, cz = (ix + 0.5) * C, (iz + 0.5) * C
-				local d = math.max(math.abs(cx - at.X), math.abs(cz - at.Z)) - C / 2
+				local d = math.max(math.abs(cx - centre.X), math.abs(cz - centre.Z)) - C / 2
 				local k = cellKey(ix, iz)
 				if d < r then
-					want[k] = true
-					if not cells[k] then
-						local c: Cell = { models = {} }
-						cells[k] = c
-						for _, p in MeadowLand.cell(ix, iz, SEASON) do
-							table.insert(queue, { k, p })
-						end
-					end
+					take(k, ix, iz)
 				elseif cells[k] and d < r + KEEP then
 					want[k] = true
 				end
 			end
 		end
+	end
+	local cam = workspace.CurrentCamera
+	if inside and at and cam then
+		local far = if Detail.low() then FAR_LOW else FAR
+		for ix = math.floor((at.X - far) / C), math.floor((at.X + far) / C) do
+			for iz = math.floor((at.Z - far) / C), math.floor((at.Z + far) / C) do
+				local k = cellKey(ix, iz)
+				if not want[k] and onScreen(cam, (ix + 0.5) * C, (iz + 0.5) * C, if cells[k] then LEAVE else ENTER) then
+					take(k, ix, iz)
+				end
+			end
+		end
+	end
+	-- Nearest first: what's on screen now before what's coming.
+	if added and at then
+		local function dist(item: { any }): number
+			local p = item[2]
+			local x, z = (p :: any).x, (p :: any).z
+			if type(x) ~= "number" or type(z) ~= "number" then
+				return math.huge
+			end
+			return (x - at.X) ^ 2 + (z - at.Z) ^ 2
+		end
+		table.sort(queue, function(i1, i2)
+			return dist(i1) < dist(i2)
+		end)
 	end
 	for k, c in cells do
 		if not want[k] then

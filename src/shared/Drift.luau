@@ -10,6 +10,9 @@
 -- (counter-steer) straightens the slide. Sliding scrubs off a little speed.
 -- Plain maths, so tests/drift.luau can check it.
 
+local env = (getfenv(1) :: any)
+local Ice = (if env.game then require(env.script.Parent.Ice) else (require :: any)("./Ice")) :: any
+
 local Drift = {}
 
 Drift.MIN_SPEED = 24 -- slower than this, holding drift does nothing (studs a second)
@@ -36,16 +39,22 @@ end
 -- One step. `yaw` is the nose's heading after this step's normal turn (radians round Y), `before`
 -- the heading at the start of the step, `speed` along the nose (studs a second), `steer` -1 left
 -- to 1 right, `held` the drift key. Returns the new heading and speed; d.slip then says where the
--- car is going: the heading yaw + d.slip.
-function Drift.step(d: State, dt: number, before: number, yaw: number, speed: number, steer: number, held: boolean): (number, number)
+-- car is going: the heading yaw + d.slip. grip: 1 a road, less on ice (shared/Ice).
+function Drift.step(d: State, dt: number, before: number, yaw: number, speed: number, steer: number, held: boolean, grip: number?): (number, number)
 	d.on = held and speed > Drift.MIN_SPEED
+	local g = grip or 1
 	if d.on then
 		-- The nose swings into the turn harder than the road (heading goes down turning right).
 		yaw = wrap(yaw - math.clamp(steer, -1, 1) * Drift.TURN * dt)
 		-- The way it's going stays behind: the nose's whole turn this step becomes slide.
 		d.slip = wrap(d.slip + wrap(before - yaw))
-		d.slip *= math.exp(-Drift.SLIDE_GRIP * dt)
+		d.slip *= math.exp(-(if g < 1 then Ice.line(g, Drift.SLIDE_GRIP) else Drift.SLIDE_GRIP) * dt)
 		d.secs += dt
+	elseif g < 0.99 then
+		-- On ice every turn slides a little: it runs on the way it was going before it follows.
+		d.slip = wrap(d.slip + wrap(before - yaw))
+		d.slip *= math.exp(-Ice.line(g, Drift.GRIP) * dt)
+		d.secs = 0
 	else
 		d.slip *= math.exp(-Drift.GRIP * dt)
 		if math.abs(d.slip) < 1e-3 then

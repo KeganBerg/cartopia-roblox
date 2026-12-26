@@ -31,6 +31,7 @@ local RoadClear = shared("RoadClear")
 local TownLink = shared("TownLink")
 local TownSquare = shared("TownSquare")
 local StuntPark = shared("StuntPark")
+local Baked = shared("Baked")
 
 local MeadowLand = {}
 
@@ -342,7 +343,7 @@ local function inSpot(x: number, z: number, margin: number): boolean
 end
 MeadowLand.inSpot = inSpot
 
-do
+local function placeSpots(): { Spot }
 	local verge = PITCH / 2 - RoadClear.ROAD_W / 2 - RoadClear.KERB -- a plot's middle to its roads' kerbs
 	-- Whether a spot fits at (x, z): all its ground on open meadow, off the paths and other spots;
 	-- round a town, all of it in the frame between the town's land and its roads.
@@ -423,6 +424,15 @@ do
 	end
 	for k, kind in { "hill", "pond", "fire" } do
 		place(kind, 0, 0, false, 900 + k)
+	end
+	return SPOTS
+end
+-- (Worked out when the game is published: shared/Baked. Placing one looks at those before it in
+-- SPOTS, so making them fills it.)
+do
+	local spots = Baked.get("meadowspots", placeSpots) :: { Spot }
+	if spots ~= SPOTS then
+		table.move(spots, 1, #spots, 1, SPOTS)
 	end
 end
 
@@ -578,7 +588,7 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	-- Down under the flat parts at the meadow's edge.
 	-- (In winter right at the edge: over 14 studs, a flat greyer strip of the parts under it showed
 	-- all along every fence, Studio 2026-12-26.)
-	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 6, edge) else smooth(2, 14, edge))
+	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 4, edge) else smooth(2, 14, edge))
 	return top, mat
 end
 

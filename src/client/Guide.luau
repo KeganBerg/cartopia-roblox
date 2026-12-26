@@ -296,6 +296,26 @@ function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open:
 			lastInput = os.clock()
 		end
 	end)
+	-- (A press doesn't take the tag away till it's let go: the cards hung under it move up as it goes,
+	-- and a GO button on one slid out from under the finger, so the first press did nothing.)
+	local pressed, pressedAt, letGoAt = false, -math.huge, -math.huge
+	local function isPress(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	UserInputService.InputBegan:Connect(function(input)
+		if isPress(input) then
+			pressed, pressedAt = true, os.clock()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPress(input) then
+			pressed, letGoAt = false, os.clock()
+		end
+	end)
+	local function pressing(): boolean
+		local now = os.clock()
+		return (pressed and now - pressedAt < 1.5) or now - letGoAt < 0.15
+	end
 	local shownAt = 0
 	-- Every rendered frame, with sub-pixel positions: a gentle sine bob (no rounding to whole
 	-- pixels and no bounce corner, which read as jitter).
@@ -308,7 +328,7 @@ function Guide.goalArrow(ctx: any, tracker: GuiObject, button: GuiButton?, open:
 			and tracker.Visible
 			and not s.visiting
 			and (ctx.panel == nil or ctx.panel() == nil)
-			and os.clock() - lastInput > IDLE
+			and (os.clock() - lastInput > IDLE or (holder.Visible and pressing()))
 		if want ~= holder.Visible then
 			holder.Visible = want
 			cue.frame.Visible = want

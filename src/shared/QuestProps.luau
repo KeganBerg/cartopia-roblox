@@ -23,9 +23,14 @@ end
 local Landscape = shared("Landscape")
 local SideQuests = shared("SideQuests")
 local FarmProps = shared("FarmProps")
+local Animals = shared("Animals")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
 local IslandQuests = shared("IslandQuests")
+local Desert = shared("Desert")
+local DesertQuests = shared("DesertQuests")
+local SnowQuests = shared("SnowQuests")
+local Kit = shared("IslandKit")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
@@ -180,11 +185,8 @@ end
 local COW_LOOKS = { { "#fafafa", "#1f1f1f" }, { "#8a5a3c", "#f3ece2" }, { "#f3ece2", "#7a4b2e" } }
 local function cow(out: { Piece }, u: number, y: number, v: number, yaw: number, look: number)
 	local hide = COW_LOOKS[look]
-	local o = FarmProps.cowPieces(hide[1], hide[2])
-	-- The collar round the neck and its brass bell.
-	add(o, "Collar", "Block", 0, 3.95, -2.85, 1.9, 0.4, 1.45, "#b23a2e", { m = "Leather" })
-	add(o, "Bell", "Ball", 0, 3.25, -3.25, 0.75, 0.75, 0.75, "#d4a72c", { m = "Metal" })
-	add(o, "BellLip", "Cylinder", 0, 3.0, -3.25, 0.2, 0.95, 0.95, "#b8901f", { rz = HALF_PI, m = "Metal", lod = "fine" })
+	local o = Animals.pieces("cow", { coat = hide[1], mark = hide[2], strap = "#b23a2e", bell = "#d4a72c" }, { idle = true })
+	add(o, "CowBump", "Block", 0, 3.4, 0, 2.4, 2.8, 5.8, "#ffffff", { solid = true, t = 1 })
 	put(out, o, u, y + SINK - 0.5, v, yaw)
 end
 
@@ -370,15 +372,9 @@ end
 
 -- A sea turtle hatchling (about a hand long) at (u, y, v) heading `face` (y: its belly).
 function QuestProps.hatchling(out: { Piece }, u: number, y: number, v: number, face: number)
-	local fu, fv = math.sin(face), math.cos(face)
-	local su, sv = fv, -fu
-	add(out, "BabyShell", "Ball", u, y + 0.2, v, 0.8, 0.36, 1.0, "#4a5a2a", { s = "Egg", m = "SmoothPlastic", ry = face })
-	add(out, "BabyScutes", "Ball", u, y + 0.3, v, 0.55, 0.24, 0.7, "#62743a", { s = "Egg", m = "SmoothPlastic", ry = face, lod = "fine" })
-	add(out, "BabyHead", "Ball", u + fu * 0.58, y + 0.2, v + fv * 0.58, 0.3, 0.26, 0.34, "#5a5f3a", { s = "Egg", m = "SmoothPlastic", ry = face })
-	for _, e in { -1, 1 } do
-		add(out, "BabyFlipper", "Block", u + su * e * 0.5 + fu * 0.2, y + 0.1, v + sv * e * 0.5 + fv * 0.2, 0.5, 0.06, 0.24, "#3e4a24", { m = "SmoothPlastic", ry = face + e * 0.5, lod = "fine" })
-		add(out, "BabyFlipper", "Block", u + su * e * 0.3 - fu * 0.4, y + 0.1, v + sv * e * 0.3 - fv * 0.4, 0.26, 0.06, 0.18, "#3e4a24", { m = "SmoothPlastic", ry = face - e * 0.4, lod = "fine" })
-	end
+	-- (The grown turtles', dark as the young are.)
+	local o = Animals.pieces("turtle", { coat = "#3f4d26", mark = "#5d6f38", rim = "#6f7d44", belly = "#c9b581", skin = "#575c39", beak = "#3c3a27" }, { turn = true, k = 0.26 })
+	put(out, o, u, y, v, face)
 end
 
 local function build(season: string?): { Group }
@@ -1394,23 +1390,17 @@ local function build(season: string?): { Group }
 	-- and the way up: a ladder (an unseen climbable truss with the ladder drawn over it), a stair of
 	-- crates, or a ladder with a firefighter footing it. The cats curl up in a basket by Captain
 	-- Reyes once they're down.
-	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: string)
-		local o: { Piece } = {}
-		add(o, "CatBody", "Ball", 0, 0.55, -0.1, 0.8, 0.9, 1.2, fur, { s = "Egg", m = "Fabric" })
-		add(o, "CatHead", "Ball", 0, 1.25, 0.35, 0.7, 0.62, 0.62, fur, { s = "Egg", m = "Fabric" })
-		for _, e in { -1, 1 } do
-			add(o, "CatEar", "Wedge", e * 0.2, 1.62, 0.32, 0.18, 0.3, 0.22, fur, { m = "Fabric" })
-			add(o, "CatEye", "Ball", e * 0.14, 1.3, 0.64, 0.12, 0.14, 0.05, "#7cb342", { s = "Egg", lod = "fine" })
-			add(o, "CatPaw", "Ball", e * 0.18, 0.08, 0.4, 0.2, 0.16, 0.3, fur, { s = "Egg", m = "Fabric", lod = "fine" })
-		end
-		add(o, "CatNose", "Ball", 0, 1.18, 0.66, 0.08, 0.06, 0.04, "#f48fb1", { s = "Egg", lod = "fine" })
-		add(o, "CatTail", "Block", 0.35, 0.9, -0.75, 0.14, 0.14, 1.1, fur, { m = "Fabric", rx = -0.8, ry = 0.3 })
-		put(P, o, u, y, v, turn)
+	local function cat(P: { Piece }, u: number, y: number, v: number, turn: number, fur: { [string]: string }, asleep: boolean?)
+		put(P, Animals.pieces(if asleep then "catnap" else "cat", fur, { turn = true, k = if asleep then 0.72 else 0.9 }), u, y, v, turn)
 	end
 	do
 		local q = byId.cats
 		local c = CityQuests.cats()
-		local FURS = { "#ff9800", "#424242", "#eeeeee" }
+		local FURS = {
+			{ coat = "#ee9440", mark = "#c96f22", light = "#fbf1e2" }, -- ginger
+			{ coat = "#55585e", mark = "#36383d", light = "#eceae6", iris = "#f2c230" }, -- grey tabby
+			{ coat = "#f4f1ea", mark = "#e0a566", light = "#ffffff", iris = "#6db4e0" }, -- cream and white
+		}
 		local BY = CityQuests.BOUGH_Y
 		local WOOD, WOOD_D = "#6d4c33", "#4e3b2a"
 		for k, t in c.trees do
@@ -1467,7 +1457,9 @@ local function build(season: string?): { Group }
 		table.insert(out, basket)
 		for k = 1, 3 do
 			local home = at(`catHome:{k}`, q.id, c.reyes, k + 1, DONE)
-			cat(home.pieces, 3.4 + (k - 2) * 0.85, 0.95, 0.6 + (k % 2) * 0.4, k * 1.7, FURS[k])
+			-- (Curled up, three to the basket.)
+			local a = k / 3 * math.pi * 2
+			cat(home.pieces, 3.4 + math.sin(a) * 0.78, 1.1, 0.6 + math.cos(a) * 0.78, a + 1.9, FURS[k], true)
 			table.insert(out, home)
 		end
 	end
@@ -1677,74 +1669,9 @@ local function build(season: string?): { Group }
 		add(o, "BedRoll", "Cylinder", 0, 2.65, 0.1, 1.8, 0.6, 0.6, "#8d6e63", { m = "Fabric" })
 		put(P, o, u, y, v, turn)
 	end
-	-- A bird (shape by kind): body, head, beak, wings, tail, legs.
+	-- A bird on its feet: an eagle, heron, kingfisher or snowy owl.
 	local function bird(P: { Piece }, u: number, y: number, v: number, turn: number, kind: string)
-		local o: { Piece } = {}
-		local s_, body, head, beak, belly, leg = 1, "#5d4037", "#5d4037", "#ffb300", "#6d4c41", "#ffb300"
-		local long = false
-		if kind == "eagle" then
-			s_, body, head, beak, belly = 1.6, "#4e342e", "#c8a24a", "#ffca28", "#3e2723"
-		elseif kind == "heron" then
-			s_, body, head, beak, belly, leg, long = 1.4, "#78909c", "#b0bec5", "#f9a825", "#cfd8dc", "#5d4037", true
-		elseif kind == "kingfisher" then
-			s_, body, head, beak, belly, leg = 0.55, "#0288d1", "#0277bd", "#212121", "#ff8f00", "#e65100"
-		elseif kind == "owl" then
-			s_, body, head, beak, belly, leg = 1.1, "#f5f5f5", "#fafafa", "#424242", "#eeeeee", "#9e9e9e"
-		end
-		local ly = if long then 3.2 * s_ else 0.5 * s_
-		if long then
-			for _, e in { -1, 1 } do
-				add(o, "BirdLeg", "Block", e * 0.18 * s_, ly / 2, 0, 0.12, ly, 0.12, leg)
-			end
-		else
-			for _, e in { -1, 1 } do
-				add(o, "BirdFoot", "Block", e * 0.22 * s_, 0.08, 0.15 * s_, 0.22 * s_, 0.16, 0.45 * s_, leg)
-			end
-		end
-		local by = ly + 0.6 * s_
-		if kind == "owl" then
-			add(o, "BirdBody", "Ball", 0, by + 0.2 * s_, 0, 1.3 * s_, 1.6 * s_, 1.2 * s_, body, { s = "Egg", m = "Fabric" })
-			add(o, "BirdHead", "Ball", 0, by + 1.25 * s_, 0.05, 1.05 * s_, 0.9 * s_, 0.95 * s_, head, { s = "Egg", m = "Fabric" })
-			for _, e in { -1, 1 } do
-				add(o, "OwlEye", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.48 * s_, 0.3 * s_, 0.3 * s_, 0.1, "#ffd600", { s = "Egg", m = "Neon" })
-				add(o, "OwlPupil", "Ball", e * 0.22 * s_, by + 1.3 * s_, 0.53 * s_, 0.13 * s_, 0.13 * s_, 0.05, "#111111", { s = "Egg" })
-			end
-			for k = 1, 5 do
-				add(o, "OwlFleck", "Ball", (hash(k, 3) - 0.5) * 0.8 * s_, by + (hash(k, 4) - 0.2) * 0.9 * s_, 0.6 * s_, 0.12 * s_, 0.08 * s_, 0.04, "#455a64", { s = "Egg", lod = "fine" })
-			end
-			add(o, "BirdBeak", "Wedge", 0, by + 1.08 * s_, 0.5 * s_, 0.14 * s_, 0.24 * s_, 0.16 * s_, beak, { rx = math.pi })
-		else
-			add(o, "BirdBody", "Ball", 0, by, 0, 0.9 * s_, 0.9 * s_, 1.6 * s_, body, { s = "Egg", m = "Fabric", rx = -0.35 })
-			add(o, "BirdBelly", "Ball", 0, by - 0.12 * s_, 0.2 * s_, 0.75 * s_, 0.7 * s_, 1.0 * s_, belly, { s = "Egg", m = "Fabric", rx = -0.35 })
-			local neck = if long then 1.6 * s_ else 0.5 * s_
-			local hy, hv = by + neck + 0.1 * s_, (if long then 0.95 else 0.7) * s_
-			if long then
-				-- (An S: forward off the breast, back, then up to the head, each joint a ball.)
-				local pts = { { by + 0.2 * s_, 0.55 * s_ }, { by + neck * 0.45, 1.05 * s_ }, { by + neck * 0.8, 0.7 * s_ }, { hy - 0.15 * s_, hv - 0.1 * s_ } }
-				for k = 1, #pts - 1 do
-					local a, b = pts[k], pts[k + 1]
-					local dy, dz = b[1] - a[1], b[2] - a[2]
-					local len = math.sqrt(dy * dy + dz * dz)
-					add(o, "BirdNeck", "Block", 0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.2 * s_, len + 0.1, 0.2 * s_, head, { m = "Fabric", rx = math.atan2(dz, dy) })
-					add(o, "NeckJoint", "Ball", 0, b[1], b[2], 0.22 * s_, 0.22 * s_, 0.22 * s_, head, { m = "Fabric" })
-				end
-			end
-			add(o, "BirdHead", "Ball", 0, hy, hv, 0.62 * s_, 0.6 * s_, 0.7 * s_, head, { s = "Egg", m = "Fabric" })
-			for _, e in { -1, 1 } do
-				add(o, "BirdEye", "Ball", e * 0.26 * s_, hy + 0.08 * s_, hv + 0.12 * s_, 0.1 * s_, 0.1 * s_, 0.1 * s_, "#111111", { s = "Egg", lod = "fine" })
-			end
-			local bl = (if long or kind == "kingfisher" then 1.1 else 0.45) * s_
-			add(o, "BirdBeak", "Wedge", 0, hy - 0.05 * s_, hv + 0.3 * s_ + bl / 2, 0.16 * s_, 0.18 * s_, bl, beak, {})
-			-- (Folded along the back: flat to the body's sides, their tips past the tail.)
-			for _, e in { -1, 1 } do
-				add(o, "BirdWing", "Ball", e * 0.34 * s_, by + 0.12 * s_, -0.3 * s_, 0.14 * s_, 0.55 * s_, 1.5 * s_, if kind == "eagle" then "#3e2723" else body, { s = "Egg", m = "Fabric", rx = -0.3 })
-			end
-			add(o, "BirdTail", "Block", 0, by - 0.1 * s_, -1 * s_, 0.5 * s_, 0.1 * s_, 0.8 * s_, if kind == "eagle" then "#3e2723" else body, { m = "Fabric", rx = 0.35 })
-			if kind == "heron" then
-				add(o, "Plume", "Block", 0, hy + 0.15 * s_, hv - 0.55 * s_, 0.06, 0.06, 0.8 * s_, "#263238", { rx = 0.4 })
-			end
-		end
-		put(P, o, u, y, v, turn)
+		put(P, Animals.pieces(kind, nil, { turn = true, idle = true }), u, y, v, turn)
 	end
 	-- A small camera tripod with a "bird spot" card, where each bird's photo is taken from.
 	local function hide(P: { Piece }, u: number, y: number, v: number, turn: number, name: string)
@@ -2048,6 +1975,219 @@ local function build(season: string?): { Group }
 			local _ = st
 			table.insert(out, gn)
 		end
+	end
+
+	-- The Sundown Badlands' everyday quests (shared/DesertQuests).
+	do
+		-- Fossil Dig. In the desert: where each bone's buried, a low crust of cracked earth with its
+		-- tip just showing (while the finder's leading you there), then the hole you dug.
+		local BONE, BONE_DARK = "#e8dcc2", "#c9b994"
+		local q = byId.fossils
+		local n = #q.steps
+		for k, st in q.steps do
+			local bury = group(`boneSpot:{k}`, q.id, st.x, st.y, st.z, k * 1.7, k, k)
+			local B = bury.pieces
+			add(B, "Crust", "Ball", 0, 0, 0, 4.6, 0.7, 4.0, "#b97f50", { s = "Egg", m = "Sand" })
+			add(B, "Crust", "Ball", 0.9, 0.02, 0.7, 2.6, 0.8, 2.2, "#c48d5c", { s = "Egg", m = "Sand" })
+			for j = 0, 5 do
+				local a = j / 6 * math.pi * 2 + 0.3
+				add(B, "Crack", "Block", math.cos(a) * 1.1, 0.33 - 0.04 * (j % 2), math.sin(a) * 0.95, 1.5, 0.05, 0.1, "#6e4527", { ry = -a, rz = -0.16, lod = "fine" })
+			end
+			add(B, "BoneTip", "Block", -0.3, 0.5, -0.2, 0.42, 1.0, 0.42, BONE, { rz = 0.5, ry = 0.4 })
+			add(B, "BoneTip", "Ball", -0.62, 0.95, -0.35, 0.62, 0.5, 0.55, BONE_DARK, { s = "Egg" })
+			table.insert(out, bury)
+			local hole = group(`boneHole:{k}`, q.id, st.x, st.y, st.z, k * 1.7, k + 1, DONE)
+			local H = hole.pieces
+			add(H, "Hole", "Cylinder", 0, 0.05, 0, 0.12, 3.2, 3.2, "#5a3a24", { rz = HALF_PI, m = "Sand" })
+			for j = 0, 7 do
+				local a = j / 8 * math.pi * 2
+				local r = 1.85 + 0.12 * (j % 2)
+				add(H, "HoleRim", "Ball", math.cos(a) * r, 0.05, math.sin(a) * r, 1.7, 0.7 + 0.15 * (j % 3), 1.0, if j % 2 == 0 then "#c48d5c" else "#b97f50", { s = "Egg", m = "Sand", ry = HALF_PI - a })
+			end
+			add(H, "Spoil", "Ball", 3.6, 0.1, 0.6, 2.8, 1.8, 2.4, "#b97f50", { s = "Egg", m = "Sand" })
+			add(H, "Spoil", "Ball", 4.3, 0.05, -0.7, 1.7, 1.0, 1.6, "#c48d5c", { s = "Egg", m = "Sand" })
+			table.insert(out, hole)
+		end
+		-- At the dig: a little numbered flag where each lost bone goes, then the bones themselves.
+		local dx, dy, dz, dyaw = DesertQuests.digFrame()
+		local flags = group("fossilGaps", q.id, dx, dy, dz, dyaw, 0, n + 1)
+		for k, g in { { 10.6, 0.9 }, { 0.2, 5.6 }, { -12, 1.8 }, { -13.6, 0.6 } } do
+			add(flags.pieces, "GapPin", "Block", g[1], 1.0, g[2], 0.12, 2.4, 0.12, "#fafafa", { m = "Metal" })
+			add(flags.pieces, "GapFlag", "Block", g[1] + 0.62, 1.85, g[2], 1.15, 0.75, 0.08, "#e05a3a", { m = "Fabric", text = tostring(k), tc = "#ffffff", font = "LuckiestGuy", noFrame = true })
+			add(flags.pieces, "GapFlagBack", "Block", g[1] + 0.62, 1.85, g[2] - 0.06, 1.15, 0.75, 0.04, "#c94a2c", { m = "Fabric" })
+		end
+		table.insert(out, flags)
+		local whole = group("fossilWhole", q.id, dx, dy, dz, dyaw, DONE, DONE)
+		local W = whole.pieces
+		-- The tail's last bones, tapering off to its tip.
+		for k = 0, 3 do
+			local s = 1.0 - k * 0.2
+			add(W, "TailBone", "Ball", 9.9 + k * 0.72, 0.35 - k * 0.04, 0.15 * k, s, s * 0.9, s * 0.9, if k % 2 == 0 then BONE else BONE_DARK, { s = "Egg" })
+		end
+		-- The front foot's claw: three curved talons.
+		for k = -1, 1 do
+			Kit.span(W, "Talon", "Block", { -0.5 + k * 0.45, 0.35, 4.8 }, { -0.5 + k * 0.7, 0.55, 5.6 }, 0.34, 0.34, BONE, "SmoothPlastic", { lod = "near" })
+			Kit.span(W, "TalonTip", "Block", { -0.5 + k * 0.7, 0.55, 5.6 }, { -0.5 + k * 0.8, 0.1, 6.2 }, 0.22, 0.22, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		end
+		-- The horn on its brow and the giant tooth at its jaw's front.
+		Kit.span(W, "Horn", "Block", { -11.6, 1.5, 0 }, { -12.3, 2.7, 0 }, 0.75, 0.7, BONE_DARK, "SmoothPlastic", { lod = "near" })
+		Kit.span(W, "Horn", "Block", { -12.25, 2.6, 0 }, { -13.3, 3.5, 0 }, 0.5, 0.46, BONE, "SmoothPlastic", { lod = "near" })
+		Kit.span(W, "HornTip", "Block", { -13.2, 3.42, 0 }, { -14.2, 3.75, 0 }, 0.26, 0.24, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		for _, s in { -1, 1 } do
+			Kit.span(W, "GiantTooth", "Block", { -13.0, 0.95, s * 0.6 }, { -13.35, 0.15, s * 0.62 }, 0.36, 0.34, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		end
+		table.insert(out, whole)
+	end
+	do
+		-- Water for the Spur: two empty barrels waiting at the well, their lids off (till you've
+		-- filled them), then full ones on the Rusty Spur's boardwalk.
+		local q = byId.water
+		local well = q.steps[1]
+		local W = DesertQuests.water()
+		local function barrel(o: { Piece }, u: number, v: number, full: boolean)
+			add(o, "WaterBarrel", "Cylinder", u, 1.7, v, 3.2, 2.5, 2.5, "#8a6544", { rz = HALF_PI, m = "WoodPlanks" })
+			for _, y in { 0.55, 1.7, 2.85 } do
+				add(o, "BarrelHoop", "Cylinder", u, y, v, 0.2, 2.62, 2.62, "#4a4542", { rz = HALF_PI, m = "Metal" })
+			end
+			add(o, "BarrelRim", "Cylinder", u, 3.32, v, 0.12, 2.5, 2.5, "#6e5036", { rz = HALF_PI, m = "Wood" })
+			if full then
+				add(o, "BarrelWater", "Cylinder", u, 3.36, v, 0.1, 2.15, 2.15, "#4fa3bd", { rz = HALF_PI, m = "Glass", t = 0.1 })
+			else
+				add(o, "BarrelInside", "Cylinder", u, 3.36, v, 0.08, 2.15, 2.15, "#3a2a1e", { rz = HALF_PI })
+			end
+		end
+		local empty = group("wellBarrels", q.id, W.wellSide.x, well.y, W.wellSide.z, W.wellYaw, 0, 1)
+		barrel(empty.pieces, 0, 0, false)
+		barrel(empty.pieces, 2.9, 0.4, false)
+		add(empty.pieces, "BarrelLid", "Cylinder", -2.0, 1.2, 0.3, 0.25, 2.4, 2.4, "#7a5a3a", { rz = 0.35, m = "WoodPlanks" })
+		add(empty.pieces, "Bucket", "Cylinder", 1.4, 0.6, -1.9, 1.2, 1.1, 1.1, "#8fa0a5", { rz = HALF_PI, m = "Metal" })
+		table.insert(out, empty)
+		local full = group("spurBarrels", q.id, W.side.x, W.side.y, W.side.z, W.sideYaw, DONE, DONE)
+		barrel(full.pieces, 0, 0, true)
+		barrel(full.pieces, 2.8, 0, true)
+		add(full.pieces, "Ladle", "Block", 0.7, 3.6, 0.2, 1.6, 0.12, 0.16, "#b0b8bc", { ry = 0.5, rz = 0.2, m = "Metal", lod = "fine" })
+		table.insert(out, full)
+		local bea = giverGroup("water")
+		if bea then
+			bea.hold = { lo = 0, hi = DONE - 1, what = "pail" }
+		end
+	end
+	do
+		-- Lost Hiker: down on the canyon's floor after dark, a dead little campfire and their pack
+		-- beside them; then safe outside a room at the motel.
+		local q = byId.losthiker
+		local H = DesertQuests.hiker()
+		local at0 = H.hiker
+		local lost = group("desertHiker", q.id, at0.x, at0.y, at0.z, H.yaw, 0, 1)
+		lost.night = true
+		lost.folk = SideQuests.LOOKS.deserthiker
+		lost.name = "Robin"
+		lost.wave = true
+		local L = lost.pieces
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2
+			add(L, "FireStone", "Ball", 4 + math.cos(a) * 1.3, 0.2, 1 + math.sin(a) * 1.3, 0.8, 0.6, 0.7, if k % 2 == 0 then "#8a6a58" else "#75594a", { s = "Egg", m = "Slate" })
+		end
+		add(L, "FireAsh", "Cylinder", 4, 0.06, 1, 0.1, 2, 2, "#3b3533", { rz = HALF_PI, m = "Slate" })
+		add(L, "FireLog", "Cylinder", 3.9, 0.3, 1, 1.9, 0.4, 0.4, "#2e2622", { ry = 0.5, m = "Wood" })
+		add(L, "FireLog", "Cylinder", 4.1, 0.45, 1, 1.8, 0.36, 0.36, "#3a2e27", { ry = -0.8, m = "Wood" })
+		add(L, "Pack", "Block", -2.6, 1.05, 0.4, 1.6, 2.1, 1.1, "#c62828", { m = "Fabric", rz = 0.12 })
+		add(L, "PackFlap", "Block", -2.72, 2.1, 0.45, 1.7, 0.35, 1.25, "#8e1b1b", { m = "Fabric", rz = 0.12 })
+		add(L, "PackPocket", "Block", -2.55, 0.8, 1.02, 1.1, 0.9, 0.3, "#a82323", { m = "Fabric", rz = 0.12 })
+		add(L, "PackRoll", "Cylinder", -2.8, 2.55, 0.4, 2.1, 0.75, 0.75, "#3d6b57", { m = "Fabric", rz = 0.12 })
+		table.insert(out, lost)
+		local h = H.home
+		local safe = group("desertHikerSafe", q.id, h.x, h.y, h.z, math.atan2(-h.ox, -h.oz), DONE, DONE)
+		local look = table.clone(SideQuests.LOOKS.deserthiker)
+		look.hold = nil
+		safe.folk = look
+		safe.name = "Robin"
+		table.insert(out, safe)
+	end
+
+	-- Snowcrest Peaks' everyday quests (shared/SnowQuests).
+	do
+		-- Lost Skier: what they dropped down the slope, then the skier themself in a hollow in the snow
+		-- after dark, their flare lit; then warm outside the hut.
+		local S = SnowQuests.skier()
+		local q = "lostskier"
+		local SNOW, SHADE = "#f4f7fa", "#dfe8f0"
+		-- The furrow a fall left: a groove with low banks, running downhill toward (tx, tz).
+		local function furrow(o: { Piece }, n: number)
+			for k = 0, n - 1 do
+				for _, s in { -1, 1 } do
+					add(o, "Furrow", "Ball", s * (1.1 + 0.15 * (k % 2)), 0, 1.6 + k * 2.3, 1.1, 0.7 - 0.05 * (k % 3), 2.9, if (k + s) % 3 == 0 then SHADE else SNOW, { s = "Egg", m = "Snow", ry = s * 0.08 })
+				end
+			end
+		end
+		local pole = group("skierPole", q, S.pole.x, S.pole.y, S.pole.z, facing(S.pole.x, S.pole.z, S.glove.x, S.glove.z), 0, 2)
+		furrow(pole.pieces, 5)
+		-- (Stuck in the snow at a slant: shaft, grip and strap, basket.)
+		local P = pole.pieces
+		Kit.span(P, "PoleShaft", "Block", { 0.1, -0.3, 0 }, { 1.3, 4.1, -0.5 }, 0.16, 0.16, "#00acc1", "Metal", { lod = "near" })
+		Kit.span(P, "PoleGrip", "Block", { 1.24, 3.85, -0.475 }, { 1.5, 4.8, -0.58 }, 0.3, 0.3, "#23262e", "Rubber", { lod = "near" })
+		Kit.span(P, "PoleBand", "Block", { 0.78, 2.2, -0.28 }, { 0.92, 2.7, -0.34 }, 0.19, 0.19, "#ffca28", "SmoothPlastic", { lod = "near" })
+		add(P, "PoleBasket", "Cylinder", 0.3, 0.42, -0.08, 0.08, 0.8, 0.8, "#23262e", { rz = HALF_PI - 0.27 })
+		Kit.span(P, "PoleStrap", "Block", { 1.45, 4.6, -0.56 }, { 2.0, 4.0, -0.5 }, 0.06, 0.16, "#23262e", "Fabric", { lod = "fine" })
+		add(P, "PoleHeap", "Ball", 0.1, 0, 0, 1.7, 0.8, 1.5, SNOW, { s = "Egg", m = "Snow" })
+		table.insert(out, pole)
+		local glove = group("skierGlove", q, S.glove.x, S.glove.y, S.glove.z, facing(S.glove.x, S.glove.z, S.skier.x, S.skier.z), 0, 3)
+		furrow(glove.pieces, 4)
+		-- A big padded mitt, palm down on a heap, its cuff to the slope.
+		local G = glove.pieces
+		add(G, "GloveHeap", "Ball", 0, 0.1, 0, 3.0, 1.2, 2.6, SNOW, { s = "Egg", m = "Snow" })
+		add(G, "GlovePalm", "Ball", 0, 0.95, 0.1, 1.15, 0.62, 1.4, "#ff7043", { s = "Egg", m = "Fabric" })
+		for k = -1, 2 do
+			add(G, "GloveFinger", "Ball", -0.13 + k * 0.27, 0.92, 0.98, 0.31, 0.36, 0.85, "#ff7043", { s = "Egg", m = "Fabric", ry = (k - 0.5) * 0.1 })
+		end
+		add(G, "GloveThumb", "Ball", -0.66, 0.92, 0.32, 0.34, 0.36, 0.8, "#ff7043", { s = "Egg", m = "Fabric", ry = -0.75 })
+		add(G, "GloveCuff", "Cylinder", 0, 0.92, -0.75, 0.75, 0.95, 0.95, "#23262e", { ry = HALF_PI, m = "Fabric" })
+		add(G, "GloveTrim", "Cylinder", 0, 0.92, -1.1, 0.16, 1.02, 1.02, "#ffca28", { ry = HALF_PI, m = "Fabric" })
+		table.insert(out, glove)
+		local k = S.skier
+		local lost = group("snowSkier", q, k.x, k.y, k.z, S.yaw, 0, 3)
+		lost.night = true
+		lost.folk = SideQuests.LOOKS.snowskier
+		lost.name = "Remy"
+		lost.wave = true
+		local L = lost.pieces
+		-- The wall of snow they dug for shelter, their skis crossed upright in it, the lost pole's twin.
+		for j = 0, 8 do
+			local a = 0.35 + j / 8 * (math.pi - 0.7)
+			add(L, "SnowWall", "Ball", math.cos(a) * 4.2, 0.5, -math.sin(a) * 3.6 + 0.4, 2.3, 2.6 + 0.35 * (j % 3), 1.9, if j % 3 == 1 then SHADE else SNOW, { s = "Egg", m = "Snow", ry = -a })
+		end
+		for _, s in { -1, 1 } do
+			Kit.span(L, "LostSki", "Block", { 3.2 + s * 0.9, 0.2, -2.6 }, { 3.2 - s * 0.7, 6.4, -2.9 - s * 0.08 }, 0.45, 0.12, "#ffca28", "SmoothPlastic", { lod = "near" })
+			Kit.span(L, "LostSkiTip", "Block", { 3.2 - s * 0.7, 6.4, -2.9 - s * 0.08 }, { 3.2 - s * 0.85, 6.95, -2.7 - s * 0.08 }, 0.4, 0.1, "#ff7043", "SmoothPlastic", { lod = "near" })
+		end
+		Kit.span(L, "LostPole", "Block", { -3.0, 0.2, -2.2 }, { -2.4, 4.7, -2.7 }, 0.16, 0.16, "#00acc1", "Metal", { lod = "near" })
+		Kit.span(L, "LostPoleGrip", "Block", { -2.42, 4.55, -2.68 }, { -2.3, 5.4, -2.78 }, 0.3, 0.3, "#23262e", "Rubber", { lod = "near" })
+		add(L, "Pack", "Block", -2.3, 1.0, 0.2, 1.5, 1.9, 1.0, "#5e35b1", { m = "Fabric", rz = 0.14 })
+		add(L, "PackFlap", "Block", -2.42, 1.95, 0.24, 1.6, 0.35, 1.15, "#4527a0", { m = "Fabric", rz = 0.14 })
+		add(L, "PackPocket", "Block", -2.24, 0.75, 0.75, 1.0, 0.8, 0.3, "#6d43c4", { m = "Fabric", rz = 0.14 })
+		table.insert(out, lost)
+		local h = S.home
+		local safe = group("snowSkierSafe", q, h.x, h.y, h.z, math.atan2(-h.ox, -h.oz), DONE, DONE)
+		local look = table.clone(SideQuests.LOOKS.snowskier)
+		look.hold = nil
+		safe.folk = look
+		safe.name = "Remy"
+		table.insert(out, safe)
+	end
+	do
+		-- Cocoa Run: Greta's tray goes with you; Ivo at Halfway waves you in, then has his cocoa.
+		local c = SnowQuests.cocoa()
+		local greta = giverGroup("cocoarun")
+		if greta then
+			greta.hold = { lo = 0, hi = 0, what = "cocoa" }
+		end
+		local v = c.patrol
+		local ivo = group("cocoaPatrol", "cocoarun", v.x, v.y, v.z, math.atan2(-v.ox, -v.oz), 0, DONE)
+		ivo.folk = SideQuests.LOOKS.ivo
+		ivo.name = "Ivo"
+		ivo.waveTill = DONE
+		ivo.hold = { lo = DONE, hi = DONE, what = "cocoa" }
+		table.insert(out, ivo)
 	end
 	return out
 end

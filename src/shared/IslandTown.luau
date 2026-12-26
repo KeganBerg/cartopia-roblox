@@ -124,7 +124,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 		put("CornerBoard", "Block", sx * (W / 2 + 0.85), EAVE / 2, -0.15, 0.3, EAVE, 0.9, trim, "Wood", { lod = "near" })
 		put("CornerBoard", "Block", sx * (W / 2 + 0.85), EAVE / 2, D + 0.6, 0.3, EAVE, 0.9, trim, "Wood", { lod = "near" })
 	end
-	put("ShopBack", "Block", 0, EAVE / 2, D + 0.4, W + 1.6, EAVE, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
+	put("ShopBack", "Block", 0, H1 / 2, D + 0.4, W + 1.6, H1, 0.8, wall, "WoodPlanks", { lod = "both", solid = true })
+	-- The upper storey behind its front: one block, whose rooms client/WindowRooms cuts in behind
+	-- the windows, front and back (nobody can go up there).
+	put("UpperFloor", "Block", 0, (H1 + EAVE) / 2, (0.2 + D + 0.8) / 2, W, H2, D + 0.6, wall, "WoodPlanks", { lod = "both", solid = true })
 	-- The shop floor's front: pilasters, a riser under each window, the glass (a mullion in each),
 	-- the open doorway with its frame and transom, the fascia band carrying the sign.
 	for _, sx in { -1, 1 } do
@@ -171,10 +174,10 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	local shutter = cols[seed % #cols + 1]
 	for i = 0, nw - 1 do
 		local a = -W / 2 + (i + 0.5) * span
-		put("UpperGlass", "Block", a, (sill + head) / 2, -0.1, winW, head - sill, 0.3, "#5f8fa8", "Glass", { lod = "both", t = 0.15 })
+		put("UpperGlass", "Block", a, (sill + head) / 2, -0.33, winW, head - sill, 0.3, "#5f8fa8", "Glass", { lod = "both", t = 0.15, room = "home" })
 		put("WinFrame", "Block", a, (sill + head) / 2, -0.25, winW + 0.6, head - sill + 0.6, 0.2, trim, "Wood", { lod = "near" })
-		put("WinBar", "Block", a, (sill + head) / 2, -0.3, 0.25, head - sill, 0.2, trim, "Wood", { lod = "fine" })
-		put("WinBar", "Block", a, (sill + head) / 2 + 0.6, -0.3, winW, 0.25, 0.2, trim, "Wood", { lod = "fine" })
+		put("WinBar", "Block", a, (sill + head) / 2, -0.5, 0.25, head - sill, 0.2, trim, "Wood", { lod = "fine" })
+		put("WinBar", "Block", a, (sill + head) / 2 + 0.6, -0.5, winW, 0.25, 0.2, trim, "Wood", { lod = "fine" })
 		for _, e in { -1, 1 } do
 			put("Shutter", "Block", a + e * (winW / 2 + 1.25), (sill + head) / 2, -0.45, 2.1, head - sill, 0.25, shutter, "WoodPlanks", { lod = "near" })
 		end
@@ -224,8 +227,44 @@ local function shopHouse(out: { Piece }, shop: Shop, seed: number)
 	put("GableVentIn", "Cylinder", 0, EAVE + rise * 0.42, -0.72, 0.2, 1.8, 1.8, "#3d4a52", "Wood", { lod = "fine", ry = HALF_PI })
 	-- Two windows in the back of the upper storey.
 	for _, a in { -W / 4, W / 4 } do
-		put("BackGlass", "Block", a, H1 + 5.5, D + 0.88, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
+		put("BackGlass", "Block", a, H1 + 5.5, D + 0.93, 3.6, 5.2, 0.2, "#5f8fa8", "Glass", { lod = "near", t = 0.15, room = "home" })
 		put("BackFrame", "Block", a, H1 + 5.5, D + 0.9, 4.2, 5.8, 0.1, trim, "Wood", { lod = "near" })
+	end
+	-- The sides and the back, seen from the pier and the back lanes: a stone foot, a band between the
+	-- storeys, shuttered windows upstairs, a downpipe, and the shop's back door with its lamp, step and
+	-- bins.
+	for _, sx in { -1, 1 } do
+		local face = W / 2 + 0.8
+		put("SideFoot", "Block", sx * (face + 0.08), 0.7, D / 2 + 0.2, 0.3, 1.4, D + 0.6, "#b9b0a0", "Limestone", { lod = "near" })
+		put("SideBand", "Block", sx * (face + 0.05), H1 - 0.3, D / 2 + 0.2, 0.2, 0.7, D + 0.5, trim, "Wood", { lod = "near" })
+		for _, b in { D * 0.27, D * 0.73 } do
+			local y = H1 + 5.8
+			put("SideGlass", "Block", sx * (face + 0.1), y, b, 0.2, 5.4, 3.4, "#5f8fa8", "Glass", { lod = "near", t = 0.15 })
+			put("SideFrame", "Block", sx * (face + 0.05), y, b, 0.14, 6, 4, trim, "Wood", { lod = "near" })
+			put("SideBar", "Block", sx * (face + 0.2), y + 0.5, b, 0.14, 0.22, 3.4, trim, "Wood", { lod = "fine" })
+			put("SideBar", "Block", sx * (face + 0.21), y, b, 0.14, 5.4, 0.22, trim, "Wood", { lod = "fine" })
+			put("SideSill", "Block", sx * (face + 0.3), y - 3.15, b, 0.6, 0.3, 4.4, trim, "Wood", { lod = "near" })
+			for _, e in { -1, 1 } do
+				put("SideShutter", "Block", sx * (face + 0.14), y, b + e * 2.85, 0.24, 5.7, 1.5, shutter, "WoodPlanks", { lod = "near" })
+			end
+		end
+	end
+	Kit.post(out, "Downpipe", W / 2 + 1.05, 0.3, D - 1.2, EAVE - 0.6, 0.4, "#8f979d", "Metal", { lod = "near" })
+	local back = D + 0.8
+	put("BackFoot", "Block", 0, 0.7, back + 0.08, W + 1.4, 1.4, 0.3, "#b9b0a0", "Limestone", { lod = "near" })
+	put("BackBand", "Block", 0, H1 - 0.3, back + 0.05, W + 1.2, 0.7, 0.2, trim, "Wood", { lod = "near" })
+	put("BackStep", "Block", 0, 0.35, back + 1.1, 5.4, 0.7, 2.2, "#a9a08f", "Concrete", { lod = "near", solid = true })
+	put("BackDoor", "Block", 0, 4.6, back + 0.2, 3.6, 7.8, 0.35, shutter, "WoodPlanks", { lod = "near" })
+	put("BackDoorFrame", "Block", 0, 4.8, back + 0.1, 4.4, 8.6, 0.3, trim, "Wood", { lod = "near" })
+	put("BackKnob", "Ball", 1.35, 4.4, back + 0.48, 0.36, 0.36, 0.36, "#d4a72c", "Metal", { lod = "fine" })
+	put("BackLampCap", "Cylinder", 0, 10.35, back + 0.55, 0.25, 1.3, 1.3, "#3a4046", "Metal", { lod = "near", rz = HALF_PI })
+	for _, a in { -W / 4, W / 4 } do
+		put("BackSill", "Block", a, H1 + 2.45, back + 0.35, 4.6, 0.3, 0.6, trim, "Wood", { lod = "near" })
+	end
+	put("BackLamp", "Ball", 0, 9.9, back + 0.55, 0.8, 0.8, 0.8, "#fff1c9", "Neon", { lod = "near", lamp = "#ffd27a" })
+	for k = 0, 1 do
+		Kit.post(out, "BackBin", -W / 2 + 2.6 + k * 2.4, 0, back + 1.5, 2.6, 1.8, if k == 0 then "#3f6b52" else "#4d6b8a", "Metal", { lod = "near", solid = true })
+		Kit.post(out, "BackBinLid", -W / 2 + 2.6 + k * 2.4, 2.6, back + 1.5, 0.25, 2, "#2f3a40", "Metal", { lod = "near" })
 	end
 	-- Each shop's own touch out front or on top.
 	local x = shop.extra
@@ -835,6 +874,11 @@ local function pierPieces(): { Piece }
 			rope({ u, v2 }, { u, v2 + 8 })
 			v2 += 8
 		end
+		-- (The last, shorter span: its ropes used to stop in the air, posts short of the end.)
+		if L - v2 > 1.5 then
+			ropePost(u, v2)
+			rope({ u, v2 }, { u, L })
+		end
 		ropePost(u, L)
 		-- The T-head's shore side, from the walkway out to its end, then its end.
 		local a = PIER_W + 0.6
@@ -842,6 +886,10 @@ local function pierPieces(): { Piece }
 			ropePost(e * a, L + 0.6)
 			rope({ e * a, L + 0.6 }, { e * (a + 8), L + 0.6 })
 			a += 8
+		end
+		if HEAD_W - 0.6 - a > 1.5 then
+			ropePost(e * a, L + 0.6)
+			rope({ e * a, L + 0.6 }, { e * (HEAD_W - 0.6), L + 0.6 })
 		end
 		ropePost(e * (HEAD_W - 0.6), L + 0.6)
 		local endU = e * (HEAD_W - 0.6)
@@ -872,13 +920,18 @@ local function pierPieces(): { Piece }
 		local W, D, H = 12, 10, 9
 		Kit.box(out, "HutWalls", "Block", hu, top + H / 2, hv, W, H, D, "#7ab8d9", "WoodPlanks", { lod = "both", solid = true })
 		Kit.box(out, "HutRoof", "Block", hu, top + H + 0.3, hv, W + 2, 0.6, D + 2, "#f4f1ea", "CorrugatedPlate", { lod = "both" })
-		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.3, hv - 2.6, W + 2, 0.5, 6.2, "#c0563b", "CorrugatedPlate", { lod = "near", rx = 0.35 })
-		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.3, hv + 2.6, W + 2, 0.5, 6.2, "#c0563b", "CorrugatedPlate", { lod = "near", rx = -0.35 })
+		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.9, hv - 2.8, W + 2, 0.4, 6.4, "#c0563b", "CorrugatedPlate", { lod = "near", rx = -0.35 })
+		Kit.box(out, "HutRoofSlope", "Block", hu, top + H + 1.9, hv + 2.8, W + 2, 0.4, 6.4, "#c0563b", "CorrugatedPlate", { lod = "near", rx = 0.35 })
+		Kit.box(out, "HutRidge", "Block", hu, top + H + 3, hv, W + 2.2, 0.3, 0.9, "#a34630", "CorrugatedPlate", { lod = "near" })
+		-- (The gables that close the ends under the two slopes.)
+		for _, e in { -1, 1 } do
+			Kit.box(out, "HutGable", "Wedge", hu, top + H + 1.6, hv + e * 2.7, W - 0.2, 2, 5.4, "#7ab8d9", "WoodPlanks", { lod = "near", ry = if e > 0 then math.pi else 0 })
+		end
 		-- (Its door faces the walkway: +u.)
 		Kit.box(out, "HutDoor", "Block", hu + W / 2 + 0.05, top + 3.5, hv, 0.2, 7, 3.4, "#1f4f6b", "Wood", { lod = "near" })
 		Kit.box(out, "HutKnob", "Ball", hu + W / 2 + 0.25, top + 3.4, hv - 1.2, 0.35, 0.35, 0.35, "#c9a227", "Metal", { lod = "fine" })
 		for _, e in { -1, 1 } do
-			Kit.box(out, "HutWindow", "Block", hu + W / 2 + 0.05, top + 5, hv + e * 3.4, 0.2, 2.6, 2, "#5f8fa8", "Glass", { lod = "near", t = 0.1 })
+			Kit.box(out, "HutWindow", "Block", hu + W / 2 + 0.05, top + 5, hv + e * 3.4, 0.2, 2.6, 2, "#5f8fa8", "Glass", { lod = "near", t = 0.1, room = "office" })
 			Kit.box(out, "HutWinFrame", "Block", hu + W / 2 + 0.02, top + 5, hv + e * 3.4, 0.15, 3.1, 2.5, "#f4f1ea", "Wood", { lod = "near" })
 		end
 		local sign = Kit.box(out, "HutSign", "Block", hu + W / 2 + 0.2, top + 8, hv, 0.25, 1.2, 8, "#f4f1ea", "Wood", { lod = "near", ry = -HALF_PI })

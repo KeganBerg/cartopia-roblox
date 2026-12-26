@@ -25,7 +25,6 @@ local THIGH, SHIN = 0.115, 0.1 -- (TownLife's figure: hip to knee, knee to ankle
 local SOLE = 0.033 -- ankle to the bottom of the shoe
 local SINK = 0.008 -- (TownLife stands its figures this far into the floor)
 local UPPER = 0.1 -- shoulder to elbow (the hand rides 0.205 below the shoulder)
-local SHOULDER = Vector3.new(0.105, 0.255, 0)
 local HIDDEN = CFrame.new(0, -10000, 0)
 local NEAR = 90
 
@@ -143,14 +142,14 @@ function Motion.pose(fig: any, base: CFrame, p: Pose, eye: Vector3?, list: { Bas
 	local near = eye == nil or (eye - base.Position).Magnitude < NEAR
 	local hips = base * CFrame.new(0, (hipY :: number) * K, 0) * CFrame.Angles(0, 0, p.roll)
 	local torso = hips * CFrame.Angles(p.lean, p.twist, 0)
-	local head = torso * CFrame.new(0, 0.36 * K, 0) * CFrame.Angles(p.nod - p.lean * 0.6, p.look - p.twist * 0.7, -p.roll * 0.6)
+	local head = torso * CFrame.new(0, fig.neck * K, 0) * CFrame.Angles(p.nod - p.lean * 0.6, p.look - p.twist * 0.7, -p.roll * 0.6)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
 		local l = p.legs[i]
-		local thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(l[1], 0, s * (l[3] or 0))
+		local thigh = hips * CFrame.new(s * fig.hx * K, 0, 0) * CFrame.Angles(l[1], 0, s * (l[3] or 0))
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(l[2], 0, 0)
-		local up = torso * CFrame.new(s * SHOULDER.X * K, SHOULDER.Y * K, 0) * p.arms[i]
+		local up = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
 		bones[7 + i] = up
 		bones[9 + i] = up * CFrame.new(0, -UPPER * K, 0) * CFrame.Angles(-p.elbows[i], 0, 0)
 	end

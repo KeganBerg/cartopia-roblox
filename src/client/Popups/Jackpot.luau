@@ -46,6 +46,7 @@ export type Opts = {
 	banner: { string }?,
 	cars: { string }?,
 	gems: number?, -- the hero when there's no car
+	coins: number?, -- or coins as the hero, when they're the whole prize
 	-- or a hero of its own (a campaign chapter's trophy): drawn into the hero's box (w x h), its
 	-- name under it; a returned connection is cut when the card closes.
 	hero: { draw: (box: Frame, w: number, h: number) -> RBXScriptConnection?, name: string }?,
@@ -173,7 +174,7 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		end
 	end)
 	local cars = o.cars or {}
-	local gems = o.gems or 0
+	local gems = o.coins or o.gems or 0
 	local tiles = o.tiles or {}
 	-- (A wide tile, the title's, counts as more than one.)
 	local units = 0
@@ -212,7 +213,7 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 		local s = Motion.scaleOf(card)
 		s.Scale = 0.35
 		Motion.tween(s, 0.5, { Scale = 1 }, "Back")
-		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fff6d8"), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
+		local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#fff6d8"), BackgroundTransparency = if Motion.calmFlash() then 0.88 else 0.5, BorderSizePixel = 0, ZIndex = 30, Parent = overlay })
 		Motion.tween(flash, 0.45, { BackgroundTransparency = 1 }, "Quad")
 		task.delay(0.5, function()
 			flash:Destroy()
@@ -327,11 +328,15 @@ function Jackpot.show(ctx: any, o: Opts, onClose: () -> ()): Instance
 			outlined(box, name, size, { Name = "CarName", Position = UDim2.fromOffset(0, ch + 2), Size = UDim2.new(1, 0, 0, 28) })
 		end
 	else
-		-- No car: the gems themselves are the prize (a gem pack), their count under them.
-		local icon = Icons.picture("bucks", heroPop, 170)
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.new(0.5, 0, 0, HERO_H * 0.5)
-		icon.ZIndex = 4
+		-- No car: the gems (a gem pack) or the coins themselves are the prize, their count under them.
+		if o.coins then
+			RewardPic.draw("bigcoin", "", heroPop, 180, UDim2.new(0.5, 0, 0, HERO_H * 0.5), 4)
+		else
+			local icon = Icons.picture("bucks", heroPop, 170)
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.new(0.5, 0, 0, HERO_H * 0.5)
+			icon.ZIndex = 4
+		end
 		local count = outlined(face, Ui.commas(gems), 58, { Name = "Gems", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, nameY - 16), Size = UDim2.new(1, -40, 0, 64) })
 		popLater(count, landAt + 0.35, 0.5, 0.4)
 		heroLabel = count

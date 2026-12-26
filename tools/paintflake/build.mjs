@@ -1,21 +1,21 @@
 // Draws the clearcoat metal-flake car paint (Models/Paint.luau "gloss" finish): four tiling
 // pictures for a Roblox MaterialVariant (src/materials/CarPaint.model.json, in MaterialService).
 //
-//   colour     near white, multiplied by the car's colour (part.Color); flakes a touch brighter
-//   metalness  0 for the clear lacquer, high on the flakes, so they mirror the sky in the paint's
-//              own colour
+//   colour     multiplied by the car's colour (part.Color): the lacquer a step darker than the
+//              flakes, evened out by lifting the car's colour (see SETS, `gain`)
+//   metalness  none (metal flakes read as dark specks in Roblox)
 //   roughness  low everywhere (the glossy clear coat), a little higher on the flakes
 //   normal     flat lacquer; each flake tilted its own way, so they catch the sun one by one as
 //              the car turns (the sparkle)
 //
-// Two sets: "full" (laptops, consoles) and "lite" (phones and low settings: fewer, flatter, duller
-// flakes, so a small screen shows a soft shimmer, not glitter noise). client/PaintFlake picks one.
+// Four sets by how dark the paint is (SETS). Phones and low settings draw the same pictures larger
+// (client/PaintFlake sets StudsPerTile), so a small screen shows fewer, softer flakes, not glitter noise.
 //
 // Writes build/paintflake/<set>-<map>.png and build/paintflake/list.json for tools/models/upload.mjs
 // ("paintflake:<set>-<map>-<hash>"), then src/materials/CarPaint*.model.json with each picture's
 // IMAGE id. Roblox only takes image ids in a MaterialVariant (scripts can't set its maps at all),
 // and Open Cloud hands back decal ids, so the image ids come from tools/models/images.json or, until
-// the key can look them up, tools/paintflake/images.json ({ "<decal id>": <image id> }), filled in
+// the key can look them up, tools/paintflake/images.json ({ "<picture>": <image id> }), filled in
 // once from Studio: this writes build/paintflake/lookup.luau, which prints that JSON when run in
 // Studio's command bar (or through the Studio MCP). Until every map of a set has an image id the
 // variant stays unfinished (attribute Ready false) and cars keep the plain gloss.
@@ -41,28 +41,30 @@ const SIZE = 512
 // Studs one picture covers on the car. A car is ~10 studs long, so flakes come out a few pixels
 // across on a laptop screen from the usual camera, finer than that further away (mipmaps fade them
 // into an even metallic sheen, so far cars need no switch).
-const STUDS_PER_TILE = 6
+const STUDS_PER_TILE = 3
 
-// Flake sets. full/lite were the first cut; a, b, c (and la, lb for phones) are the finer, brighter
-// candidates drawn after the first Studio test (full read as grit up close on white). USE picks
-// which set each MaterialVariant wears.
+// Flake sets. The first seven (metal flakes under the lacquer) all failed in Studio: a metal flake
+// mirrors whatever dim thing it faces, so most read as dark specks (dirt, grit) up close. These have
+// no metal at all: the lacquer is drawn a step darker, the flakes up to full brightness, and `gain`
+// (one over the picture's average, worked out below) lifts the part's colour by the same step, so the
+// car keeps its colour and a flake can only be brighter than the paint round it.
+// `upto`: the brightest channel (0 to 1) of a colour that wears the set; a colour takes the first set
+// it fits (Models/Paint). The darker the paint, the bigger the step, or its flakes can't be seen; a
+// colour too bright to be lifted takes the gentlest.
 const SETS = {
-  full: { cell: 4, chance: 0.7, r0: 0.8, r1: 1.7, tilt: 0.42, metal: [0.4, 0.6], baseMetal: 0.12, base: 0.95, flakeCol: 1.0, rough: 0.14, flakeRough: 0.12 },
-  lite: { cell: 5, chance: 0.5, r0: 0.8, r1: 1.5, tilt: 0.3, metal: [0.3, 0.45], baseMetal: 0.1, base: 0.96, flakeCol: 1.0, rough: 0.15, flakeRough: 0.14 },
-  // a: same size, half the tilt, light metal: a gentle shimmer.
-  a: { cell: 4, chance: 0.6, r0: 0.8, r1: 1.5, tilt: 0.2, metal: [0.25, 0.4], baseMetal: 0, base: 0.98, flakeCol: 1.0, rough: 0.12, flakeRough: 0.08 },
-  // b: tiny, sparse, bright metal glints on a clean lacquer.
-  b: { cell: 6, chance: 0.45, r0: 0.6, r1: 1.1, tilt: 0.28, metal: [0.6, 0.85], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.1, flakeRough: 0.06 },
-  // c: barely there, pearl-like: a smooth deep gloss.
-  c: { cell: 4, chance: 0.55, r0: 0.7, r1: 1.3, tilt: 0.12, metal: [0.2, 0.3], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.1, flakeRough: 0.08 },
-  la: { cell: 5, chance: 0.45, r0: 0.8, r1: 1.3, tilt: 0.12, metal: [0.2, 0.3], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.12, flakeRough: 0.1 },
-  lb: { cell: 7, chance: 0.4, r0: 0.7, r1: 1.1, tilt: 0.18, metal: [0.45, 0.65], baseMetal: 0, base: 0.99, flakeCol: 1.0, rough: 0.12, flakeRough: 0.08 },
+  // Very dark paint: silver flakes in the black.
+  k: { cell: 5, chance: 0.35, r0: 0.6, r1: 1.2, tilt: 0.2, metal: [0, 0], baseMetal: 0, base: 0.2, flakeCol: 1.0, bright: [0.15, 1], rough: 0.1, flakeRough: 0.08, seed: 1209, upto: 0.15 },
+  // Dark colours: burgundy, plum, gunmetal, navy.
+  m: { cell: 4, chance: 0.4, r0: 0.7, r1: 1.3, tilt: 0.2, metal: [0, 0], baseMetal: 0, base: 0.55, flakeCol: 1.0, bright: [0.2, 1], rough: 0.1, flakeRough: 0.08, seed: 1210, upto: 0.58 },
+  // Most colours.
+  e: { cell: 4, chance: 0.4, r0: 0.7, r1: 1.4, tilt: 0.2, metal: [0, 0], baseMetal: 0, base: 0.84, flakeCol: 1.0, bright: [0.25, 1], rough: 0.1, flakeRough: 0.08, seed: 1208, upto: 0.92 },
+  // White, yellow and other bright paint.
+  d: { cell: 4, chance: 0.5, r0: 0.7, r1: 1.4, tilt: 0.14, metal: [0, 0], baseMetal: 0, base: 0.9, flakeCol: 1.0, bright: [0.25, 1], rough: 0.1, flakeRough: 0.08, seed: 1207, upto: 1 },
 }
-const USE = { CarPaint: 'full', CarPaintLite: 'lite' }
-// Off until a set has passed the Studio check: the variants stay unfinished (Ready false) and cars
-// keep the plain gloss, even with every image id known.
-// (COAT=1 builds it on, for a local Studio check only: never commit what that writes.)
-const COAT_ON = false || process.env.COAT === '1'
+const USE = { CarPaintBlack: 'k', CarPaintDark: 'm', CarPaint: 'e', CarPaintLight: 'd' }
+// The switch: false makes the variants unfinished (Ready false) and cars keep the plain gloss, even
+// with every image id known.
+const COAT_ON = true
 
 // A small seeded random (mulberry32), so the pictures (and their upload hashes) never change by
 // themselves.
@@ -98,7 +100,7 @@ function draw(set, seed) {
         ny: Math.sin(tilt) * Math.sin(az),
         nz: Math.cos(tilt),
         metal: set.metal[0] + (set.metal[1] - set.metal[0]) * r(),
-        bright: 0.85 + 0.15 * r(),
+        bright: set.bright[0] + (set.bright[1] - set.bright[0]) * r(),
       })
     }
   }
@@ -162,12 +164,14 @@ function draw(set, seed) {
     nrm[i * 3 + 1] = ny / len
     nrm[i * 3 + 2] = nz / len
   }
-  return { col, metal, rough, nrm, count: flakes.length }
+  const gain = n / col.reduce((a, b) => a + b, 0)
+  return { col, metal, rough, nrm, gain, count: flakes.length }
 }
 
 const byte = (x) => Math.round(Math.min(1, Math.max(0, x)) * 255)
 const png = (buf, channels) => sharp(buf, { raw: { width: SIZE, height: SIZE, channels } }).png({ compressionLevel: 9 }).toBuffer()
 
+const gains = {}
 async function pictures(name, set, seed) {
   const d = draw(set, seed)
   const n = SIZE * SIZE
@@ -189,7 +193,8 @@ async function pictures(name, set, seed) {
     roughness: await grey(d.rough),
     normal: await png(normal, 3),
   }
-  console.log(`${name}: ${d.count} flakes`)
+  console.log(`${name}: ${d.count} flakes, gain ${d.gain.toFixed(3)}`)
+  gains[name] = Math.round(d.gain * 1000) / 1000
   return maps
 }
 
@@ -201,9 +206,8 @@ const images = {
 
 const list = []
 const variant = {}
-let seed = 1207
 for (const [name, set] of Object.entries(SETS)) {
-  const maps = await pictures(name, set, seed++)
+  const maps = await pictures(name, set, set.seed)
   variant[name] = {}
   for (const [map, buf] of Object.entries(maps)) {
     const hash = createHash('sha1').update(buf).digest('hex').slice(0, 10)
@@ -212,14 +216,14 @@ for (const [name, set] of Object.entries(SETS)) {
     const key = `${name}-${map}-${hash}`
     list.push({ name: key, file })
     const decal = assets[`paintflake:${key}`]
-    const image = decal ? images[String(decal)] : undefined
+    // (tools/paintflake/images.json goes by the picture's own name: a picture can be uploaded twice.)
+    const image = images[key] ?? (decal ? images[String(decal)] : undefined)
     variant[name][map] = { key, decal: decal ?? null, image: image ?? null }
   }
 }
 writeFileSync(join(OUT, 'list.json'), JSON.stringify(list, null, 1) + '\n')
 
-// The MaterialVariants. Their names are what Paint.apply sets (part.MaterialVariant); the client
-// swaps the two names on phones (client/PaintFlake).
+// The MaterialVariants. Their names are what Models/Paint sets (part.MaterialVariant).
 const PROP = { color: 'ColorMap', metalness: 'MetalnessMap', roughness: 'RoughnessMap', normal: 'NormalMap' }
 let ready = 0
 const coat = COAT_ON && Object.values(USE).every((set) => Object.values(variant[set]).every((m) => m.image))
@@ -232,8 +236,8 @@ for (const [vname, setName] of Object.entries(USE)) {
   const model = {
     className: 'MaterialVariant',
     properties,
-    // Role: which one client/PaintFlake treats as the phone set (names swap on phones).
-    attributes: { Ready: done, Role: vname === 'CarPaint' ? 'full' : 'lite', Set: setName, Pictures: Object.values(maps).map((m) => m.key).join(',') },
+    // (client/PaintFlake finds them by the Flakes attribute.)
+    attributes: { Ready: done, Flakes: true, Set: setName, Pictures: Object.values(maps).map((m) => m.key).join(',') },
   }
   writeFileSync(join(MATERIALS, `${vname}.model.json`), JSON.stringify(model, null, 2) + '\n')
   const missing = Object.entries(maps).filter(([, m]) => !m.image).map(([map, m]) => `${map}${m.decal ? ` (decal ${m.decal}, image id not looked up)` : ' (not uploaded)'}`)
@@ -241,17 +245,23 @@ for (const [vname, setName] of Object.entries(USE)) {
 }
 
 // Whether gloss paint wears the coat, for Models/Paint: baked in, so a car painted before
-// MaterialService has reached a client still names the variant and shows it once it's there.
+// MaterialService has reached a client still names the variant and shows it once it's there. And
+// which variant each colour takes, with the lift that keeps the car's colour.
 writeFileSync(join(ROOT, 'src/shared/Models/PaintCoat.luau'), `--!strict
 -- Generated by tools/paintflake/build.mjs: whether gloss car paint wears the flake clear coat.
-return { on = ${coat} }
+return {
+	on = ${coat},
+	sets = {
+${Object.entries(USE).map(([v, k]) => `\t\t{ variant = "${v}", upto = ${SETS[k].upto}, gain = ${gains[k]} },`).join('\n')}
+	},
+}
 `)
 
 // Every set's pictures with a decal: a Studio command-bar script (edit mode, never saved) that looks
 // up the image ids still missing, prints the JSON for tools/paintflake/images.json, and makes a
 // MaterialVariant "Try_<set>" for each set so tools/studio/paintshots.luau can compare them
 // (_G.PaintShot.use(set, studsPerTile)).
-const entries = Object.entries(variant).flatMap(([name, maps]) => Object.entries(maps).filter(([, m]) => m.decal).map(([map, m]) => `{ ${m.decal}, ${m.image ?? 0}, "${name}", "${PROP[map]}" }`))
+const entries = Object.entries(variant).flatMap(([name, maps]) => Object.entries(maps).filter(([, m]) => m.decal || m.image).map(([map, m]) => `{ ${m.decal ?? 0}, ${m.image ?? 0}, "${name}", "${PROP[map]}", "${m.key}" }`))
 const todo = Object.values(variant).flatMap((maps) => Object.values(maps)).filter((m) => m.decal && !m.image)
 if (entries.length) {
   writeFileSync(join(OUT, 'lookup.luau'), `-- Paste into Studio's command bar (Cartopia open, edit mode). Prints the JSON for
@@ -259,6 +269,7 @@ if (entries.length) {
 local InsertService = game:GetService("InsertService")
 local MaterialService = game:GetService("MaterialService")
 local out = {}
+local GAIN = { ${Object.entries(gains).map(([k, g]) => `${k} = ${g}`).join(', ')} }
 for _, e in { ${entries.join(', ')} } do
 	local id, image, set, prop = e[1], e[2], e[3], e[4]
 	if image == 0 then
@@ -266,7 +277,7 @@ for _, e in { ${entries.join(', ')} } do
 		local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
 		image = decal and tonumber(string.match(decal.Texture, "%d+$")) or 0
 		if ok and model then model:Destroy() end
-		table.insert(out, string.format('"%d": %s', id, if image > 0 then tostring(image) else "null"))
+		table.insert(out, string.format('"%s": %s', e[5], if image > 0 then tostring(image) else "null"))
 	end
 	local v = MaterialService:FindFirstChild("Try_" .. set)
 	if not v then
@@ -275,6 +286,7 @@ for _, e in { ${entries.join(', ')} } do
 		v.BaseMaterial = Enum.Material.SmoothPlastic
 		v.StudsPerTile = ${STUDS_PER_TILE}
 		v:SetAttribute("Set", set)
+		v:SetAttribute("Gain", GAIN[set])
 		v.Parent = MaterialService
 	end
 	if image > 0 then v[prop] = "rbxassetid://" .. image end
@@ -282,7 +294,7 @@ end
 -- For the play test: the real variants wear their own sets and count as ready.
 for _, v in MaterialService:GetChildren() do
 	local set = v:GetAttribute("Set")
-	local try = set and v:GetAttribute("Role") and MaterialService:FindFirstChild("Try_" .. set)
+	local try = set and v:GetAttribute("Flakes") and MaterialService:FindFirstChild("Try_" .. set)
 	if try then
 		for _, prop in { "ColorMap", "MetalnessMap", "RoughnessMap", "NormalMap" } do
 			v[prop] = try[prop]

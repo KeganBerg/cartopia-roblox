@@ -139,6 +139,22 @@ ExplorerBook.PAGES = {
 	place("luckystrike", "Lucky Strike Mine", "⛏️", "Follow the railway to its end"),
 	place("boneridge", "Bone Ridge Dig", "🦴", "At the far end of the Salt Road"),
 	place("dunesea", "The Dune Sea", "🐪", "Past the hoodoos, as far as the sand goes"),
+	-- Snowcrest Peaks (shared/Snowcrest), past the farms' north-east corner.
+	place("snowcrest", "Snowcrest Peaks", "⛷️", "Up the mountain road off the Farm Loop's north-east corner"),
+	place("whitepine", "Whitepine Pass", "🌲", "The cliff road up from the Farm Loop to the snow"),
+	place("alpenglow", "Alpenglow Village", "🏔️", "At the top of Whitepine Pass"),
+	place("glassmere", "Lake Glassmere", "🧊", "Down the lake road from Alpenglow Village"),
+	place("snowcatdepot", "Snowcat Depot", "🚜", "On the lake road, just before the ice"),
+	place("hollowmere", "Hollowmere Lodge", "🏨", "At the end of the Lodge Road, above the village"),
+	place("steamvale", "Steamvale Hot Springs", "♨️", "Off the first hairpin of Whitepine Pass"),
+	place("eagleleap", "Eagle Leap", "🦅", "Follow the blue flags up from the Steamvale Road"),
+	place("oldline", "The Old Cable Line", "🚡", "Follow the red flags up from Hollowmere Lodge"),
+	place("rescuehut", "Rescue Hut 7", "🚑", "Follow the orange flags up from Lake Glassmere"),
+	place("halfway", "Halfway Station", "🚠", "Ride the Halfway Chair up from Alpenglow Village"),
+	place("mounthalvard", "Mount Halvard", "🏔️", "Ride the Halvard Gondola to the very top"),
+	place("bunnyslope", "Bunny Slope", "⛷️", "Take the Magic Carpet by the Snowcat Depot"),
+	place("edelweissglide", "Edelweiss Glide", "🎿", "Ski down from Halfway Station"),
+	place("devilsdrop", "Devil's Drop", "🏂", "Ski down from the top of Mount Halvard"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),
@@ -194,6 +210,7 @@ ExplorerBook.PAGES = {
 	secret("bunker", "Bunker 9", "📻", "Hikers hear numbers read out over the old radio masts on the hills"),
 	secret("temple", "The Temple of the Sun", "☀️", "An old fisherman on Port Sol's pier mumbles about a temple in the volcano"),
 	secret("manor", "Grimsworth Manor", "🕯️", "Country folk say a candle burns at midnight in the old manor on the western hills"),
+	secret("cometvault", "The Comet Vault", "☄️", "The old clock in Hollowmere Lodge is missing five pins, and one wing is chained shut"),
 
 	-- ── Side Quests (shared/SideQuests everyday quests): found by finishing them ────────────────
 	quest("cows", "Runaway Cows", "🐄", "A farmer's cows have got loose"),
@@ -218,6 +235,12 @@ ExplorerBook.PAGES = {
 	quest("coconuts", "Coconut Run", "🥥", "Port Sol's smoothie bar has run out of coconuts"),
 	quest("surfboard", "Lost Board", "🏄", "A Port Sol surfer has lost his lucky board"),
 	quest("turtles", "Turtle Night", "🐢", "Turtle eggs on Mango Key are about to hatch"),
+	quest("fossils", "Fossil Dig", "🦴", "The giant skeleton at Bone Ridge is missing some bones"),
+	quest("water", "Water for the Spur", "💧", "The Rusty Spur's taps have run dry"),
+	quest("losthiker", "Lost in the Canyon", "🔦", "Someone never came back from Rattlesnake Canyon"),
+	quest("lostskier", "Lost Skier", "⛑️", "Rescue Hut 7 is missing a skier"),
+	quest("cocoarun", "Cocoa Run", "☕", "The patrol up at Halfway Station is freezing"),
+	quest("ploughpass", "Plough the Pass", "🚜", "Fresh snow has blocked Whitepine Pass"),
 
 	-- (Golden Keys: one page per key, added from shared/GoldenKeys below.)
 

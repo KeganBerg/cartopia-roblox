@@ -53,7 +53,9 @@
     "MaterialService": {
       "$className": "MaterialService",
       "CarPaint": { "$path": "src/materials/CarPaint.model.json" },
-      "CarPaintLite": { "$path": "src/materials/CarPaintLite.model.json" }
+      "CarPaintLight": { "$path": "src/materials/CarPaintLight.model.json" },
+      "CarPaintDark": { "$path": "src/materials/CarPaintDark.model.json" },
+      "CarPaintBlack": { "$path": "src/materials/CarPaintBlack.model.json" }
     },
     "HttpService": {
       "$className": "HttpService",

@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Prefs = require(script.Parent.Prefs)
 local AuraTextures = require(Shared:WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
 local Pictures = require(Shared:WaitForChild("Pictures")) :: any
 local HeadTitles = require(Shared:WaitForChild("HeadTitles")) :: any
@@ -1272,7 +1273,45 @@ Auras.LOOKS = {
 		},
 		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#f6eeff", "#b99cff", "#2a1640" } } },
 		trail = { width = 4, life = 1.6, colors = { "#f6eeff", "#b99cff", "#2a1640" } },
+	},	-- Snowcrest Peaks' (the Comet Vault under Hollowmere Lodge): Frost Halo. A ring of ice light
+	-- floating over your head, snowflakes drifting down out of it, soft aurora light rising either
+	-- side of you, frost in a ring at your feet and ice crystals circling on tilted paths.
+	frosthalo = {
+		colors = { "#ffffff", "#a8f0ff", "#3d7cff" },
+		blurb = "Frost Halo: a ring of ice light over your head, snow drifting out of it and an aurora rising beside you",
+		icon = SHARD,
+		emit = {
+			-- The halo's glow and the snow sifting down out of it.
+			{ at = V(0, 2.55, 0), tex = GLOW, rate = 2, life = { 1.4, 1.8 }, speed = { 0, 0 }, size = { 1.4, 1.7 }, light = 0.5, colors = { "#c8f4ff" }, locked = true },
+			{ at = V(0, 2.6, 0), tex = SNOW, rate = 10, life = { 2.2, 2.8 }, speed = { 0.2, 0.6 }, spread = 70, size = { 0.45, 0.3 }, accel = V(0, -1.1, 0), spin = 50, drag = 0.6, light = 0.7, colors = { "#ffffff", "#d8f6ff" } },
+			-- The halo itself: a crisp ring of light level over your head, bright enough for noon.
+			flatRing(2.55, 1.25, { "#ffffff", "#d8f8ff" }, 1),
+			flatRing(2.7, 0.95, { "#a8f0ff", "#3d7cff" }, 0.9),
+			-- The aurora either side of you: soft green, blue and violet light drifting up, clear of
+			-- your body so it never washes you out.
+			{ at = V(-2.7, -0.6, 0.6), tex = GLOW, rate = 1.3, life = { 2, 2.6 }, speed = { 0.4, 0.7 }, spread = 12, size = { 1.4, 2 }, accel = V(0, 0.7, 0), light = 0.6, colors = { "#6dffcf", "#3d7cff" } },
+			{ at = V(2.7, -0.6, 0.6), tex = GLOW, rate = 1.3, life = { 2, 2.6 }, speed = { 0.4, 0.7 }, spread = 12, size = { 1.4, 2 }, accel = V(0, 0.7, 0), light = 0.6, colors = { "#7fc8ff", "#6a5cff" } },
+			-- Frost breath at your feet and ice glints rising.
+			{ at = V(0, FEET + 0.1, 0), tex = WISP, rate = 1.6, life = { 2, 2.6 }, speed = { 0.01, 0.01 }, size = { 6, 7.5 }, light = 0.35, colors = { "#eefbff", "#9fe6ff" }, locked = true, flat = true, spin = 120 },
+			{ at = V(0, FEET + 0.3, 0), tex = STAR, rate = 5, life = { 0.8, 1.2 }, speed = { 0.6, 1.4 }, spread = 40, size = { 0.35, 0.35 }, sizeKeys = TWINKLE, light = 1, colors = { "#ffffff", "#bff2ff" } },
+			flatRing(FEET + 0.06, 3, { "#ffffff", "#a8f0ff" }, 1),
+			disc({ "#7fd8ff" }, 8, 0.6),
+		},
+		rings = {
+			-- The halo itself, level over your head, and a fainter one turning the other way.
+			{ y = 2.5, r = 1.25, width = 0.42, colors = { "#ffffff", "#a8f0ff" }, spin = 0.9 },
+			{ y = 2.6, r = 0.95, width = 0.14, colors = { "#e8fbff", "#3d7cff" }, spin = -1.4 },
+			{ y = FEET + 0.05, r = 3, width = 0.34, colors = { "#ffffff", "#3d7cff" }, spin = 0.5 },
+		},
+		orbits = {
+			-- Ice crystals circling slowly on crossing, tilted paths.
+			{ n = 3, r = 2.6, y = 0.3, speed = 0.7, tilt = 35, emit = { { at = V(0, 0, 0), tex = SHARD, rate = 6, life = { 0.6, 0.9 }, speed = { 0, 0.3 }, spread = 180, size = { 0.55, 0.15 }, spin = 90, light = 0.9, colors = { "#ffffff", "#a8f0ff" } } } },
+			{ n = 2, r = 2.3, y = 0.6, speed = -0.9, tilt = -40, emit = comet({ "#ffffff", "#7fd8ff" }, 0.8, 0.9) },
+		},
+		pillars = { { x = 0, z = 0, height = 80, width = 1.4, colors = { "#ffffff", "#a8f0ff", "#3d7cff" } } },
+		trail = { width = 4, life = 1.5, colors = { "#ffffff", "#a8f0ff", "#3d7cff" } },
 	},
+
 	-- Fishing's MASTER ANGLER (every one of the 24 fish): Undertow. A deep current turning round
 	-- you: a dark whirl at your feet, bubbles spiralling up, silver glints of fish swept round,
 	-- tilted rings of current, a column of sea light.
@@ -1860,7 +1899,8 @@ local function update(p: Player, eye: Vector3?)
 	local thin = if low then 0.4 else 1
 	-- Aura effect off (Menu > Settings, kept by server/Prefs as their AuraFx attribute): only the
 	-- aura's name over their head, for everyone.
-	local fx = p:GetAttribute("AuraFx") ~= false
+	-- (And other players' effects off on this player's screen: Menu > Settings, Other players' auras.)
+	local fx = p:GetAttribute("AuraFx") ~= false and (me or Prefs.get().otherAuras)
 	local w = worn[p]
 	if w and (w.id ~= id or w.root ~= root or w.thin ~= thin or w.fx ~= fx) then
 		drop(p)

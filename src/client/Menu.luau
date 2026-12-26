@@ -5,7 +5,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
-local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -14,12 +13,17 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local TownFuel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TownFuel")) :: any
 local cityLook = require(Game.cityLook) :: any
+local NeonTown = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NeonTown")) :: any
+local StreetLamps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StreetLamps"))
+local AuraTextures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AuraTextures")) :: any
+local Pictures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Icons = require(script.Parent.Icons)
 local Bank = require(script.Parent.Bank)
 local Confirm = require(script.Parent.Confirm)
 local Mixer = require(script.Parent.Sounds.Mixer)
+local Motion = require(script.Parent.Motion)
 local Sfx = require(script.Parent.Sounds.Sfx)
 local Prefs = require(script.Parent.Prefs)
 local Lang = require(script.Parent.Lang)
@@ -31,6 +35,8 @@ local wheel = require(Game.wheel) :: any
 local Menu = {}
 
 local W = 560
+-- A street light card's picture, height over width.
+local LAMP_ASPECT = 0.955
 local GAP = 10
 local lastTab = "town"
 
@@ -70,37 +76,80 @@ local function picked(card: GuiObject, on: boolean)
 		s.Transparency = if on then 0 else 0.86
 	end
 	if on then
-		Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Color3.fromHex("#ff8f00"), ZIndex = 3, Parent = card }, {
+		Ui.new("Frame", { Name = "Picked", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromHex("#ff8f00"), ZIndex = 3, Parent = card }, {
 			Ui.round(),
-			Ui.text({ Text = "✔", Body = true, Weight = "heavy", TextSize = 16, Size = UDim2.fromScale(1, 1), ZIndex = 3 }),
 		})
+		Icons.draw("check", card:FindFirstChild("Picked") :: Instance, 14, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	end
 end
 
 -- A picture card with a name under it (.cl-card); `art` draws the picture.
 local function card(grid: Instance, order: number, name: string, on: boolean, picH: number, art: (Frame) -> (), onClick: () -> ())
-	local c = Ui.new("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
+	-- (The card itself is the colour under the name, and the picture's own top corners are round:
+	-- Roblox doesn't clip to round corners, so square ones stuck out of the card's.)
+	local c = Ui.new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, ClipsDescendants = true, Parent = grid }, {
 		Ui.corner(14),
 		Ui.stroke(3, Ui.LINE, 0.86),
 	})
-	local pic = Ui.new("Frame", { Name = "Pic", Size = UDim2.new(1, 0, 0, picH), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#141a33"), Parent = c })
+	local pic = Ui.new("Frame", { Name = "Pic", Size = UDim2.new(1, 0, 0, picH), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#141a33"), Parent = c }, { Ui.corner(14) })
 	art(pic)
-	local foot = Ui.new("Frame", { Position = UDim2.fromOffset(0, picH), Size = UDim2.new(1, 0, 1, -picH), BorderSizePixel = 0, BackgroundColor3 = if on then Color3.fromHex("#fff3d6") else Ui.WHITE, Parent = c })
+	local foot = Ui.new("Frame", { Position = UDim2.fromOffset(0, picH), Size = UDim2.new(1, 0, 1, -picH), BackgroundTransparency = 1, Parent = c })
 	Ui.text({ Text = name, TextSize = 17, TextColor3 = Ui.INK, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.fromScale(1, 1), Parent = foot })
 	picked(c, on)
 	c.Activated:Connect(onClick)
 end
 
--- A lamp post in the light's colour: the post, its head and a glow on the pavement.
+-- The lamps themselves (shared/StreetLamps, the same models the town stands up), lit in the picked
+-- colour against a night sky. Mixed shows all three.
+local LAMP_KINDS: { StreetLamps.Kind } = { "lantern", "cobra", "globe" }
 local function lampArt(post: string, tone: string): (Frame) -> ()
 	return function(pic: Frame)
 		local c = Color3.fromHex(tone)
-		Ui.new("Frame", { Position = UDim2.new(0, 0, 0.72, 0), Size = UDim2.fromScale(1, 0.28), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#3a4258"), Parent = pic })
-		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.8), Size = UDim2.fromScale(0.8, 0.16), BackgroundColor3 = c, BackgroundTransparency = 0.55, Parent = pic }, { Ui.round() })
-		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.8), Size = UDim2.new(0, 4, 0.58, 0), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#2b2f3a"), Parent = pic })
-		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = c, BackgroundTransparency = 0.72, Parent = pic }, { Ui.round() })
-		local icon = ({ auto = "🔀", cobra = "🛣️", lantern = "🏮", globe = "🔮" } :: any)[post] or "💡"
-		Ui.text({ Text = icon, TextSize = 22, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromOffset(30, 30), Parent = pic })
+		pic.BackgroundColor3 = Ui.WHITE
+		Ui.gradient("#141b3d", "#34406f").Parent = pic
+		-- The street they stand on (square, so the picture meets the name below in a straight line).
+		Ui.new("Frame", { Name = "Street", Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#4a5166"), Parent = pic })
+		local mixed = post == "auto"
+		local kinds: { StreetLamps.Kind } = if mixed then LAMP_KINDS else { post :: StreetLamps.Kind }
+		local vp = Ui.new("ViewportFrame", { Name = "Lamps", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromHex("#9aa3bd"), LightColor = Color3.fromHex("#ffffff"), LightDirection = Vector3.new(-1, -0.6, -0.5), ZIndex = 3 }) :: ViewportFrame
+		-- Straight on from the side, 21 studs of height in view (the tall arm lamp stands further off, and
+		-- the three together more, so the tick in the corner is clear of them), the feet 1.6 up from the bottom.
+		local TALL, UNDER, FOV = if mixed then 25 elseif post == "cobra" then 23.5 else 21, 1.6, 12
+		local mid = TALL / 2 - UNDER
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = FOV
+		cam.CFrame = CFrame.lookAt(Vector3.new(TALL / 2 / math.tan(math.rad(FOV / 2)), mid, 0), Vector3.new(0, mid, 0))
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		for i, kind in kinds do
+			local lamp = StreetLamps.build(kind, tone)
+			local bulb = lamp:FindFirstChild("Lamp") :: BasePart
+			-- (Always lit here: the night's own switch, client/WindowLights, leaves it alone.)
+			bulb:RemoveTag("Lantern")
+			bulb.Color = c
+			bulb.Material = Enum.Material.Neon
+			-- Across the picture (its right is -Z); an arm lamp steps back so it's centred with its arm.
+			local z = if mixed then (2 - i) * 7 else 0
+			lamp:PivotTo(CFrame.new(0, 0, z + (if kind == "cobra" then 2.4 else 0)))
+			lamp.Parent = vp
+			-- Its glow: the auras' soft round light, behind it.
+			local glow = Ui.new("ImageLabel", {
+				Name = "Glow",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				SizeConstraint = Enum.SizeConstraint.RelativeYY,
+				Size = UDim2.fromScale(0.85, 0.85),
+				-- (Studs across go by the picture's height, as the camera's do.)
+				Position = UDim2.fromScale(0.5 - bulb.CFrame.Position.Z / TALL * LAMP_ASPECT, 1 - (bulb.CFrame.Position.Y + UNDER) / TALL),
+				ImageColor3 = c,
+				ImageTransparency = 0.25,
+				ZIndex = 2,
+			}) :: ImageLabel
+			glow:SetAttribute("Key", "auratex:glow")
+			Pictures.set(glow, "Image", AuraTextures.glow.id)
+			glow.Parent = pic
+		end
+		vp.Parent = pic
 	end
 end
 
@@ -142,10 +191,40 @@ local function infernoArt(locked: boolean): (Frame) -> ()
 			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#ffcf6a"), Parent = pic }, { Ui.round() })
 		end
 		if locked then
-			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic })
+			-- (Round like the picture under it, or its corners stick out of the card.)
+			Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = pic }, { Ui.corner(14) })
 			Ui.text({ Text = "🔒", TextSize = 34, Size = UDim2.fromScale(1, 1), Parent = pic })
 		end
 	end
+end
+
+-- The Neon theme (shared/NeonTown): three dark shops at night, their roof lines, corners, signs and
+-- windows glowing in its colours.
+local function neonArt(pic: Frame)
+	pic.BackgroundColor3 = Ui.WHITE
+	Ui.new("UIGradient", { Color = ColorSequence.new(Color3.fromHex("#130e2c"), Color3.fromHex("#5b2a78")), Rotation = 90, Parent = pic })
+	Ui.new("Frame", { Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0f0c1e"), Parent = pic })
+	local hs = { 0.5, 0.66, 0.56 }
+	for i = 1, 3 do
+		local pair = NeonTown.PAIRS[i]
+		local a, b = Color3.fromHex(pair[1]), Color3.fromHex(pair[2])
+		local house = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.12 + (i - 1) * 0.27, 0, 1, -8), Size = UDim2.fromScale(0.24, hs[i]), BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex(NeonTown.WALLS[i]), Parent = pic })
+		Ui.new("Frame", { Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, BackgroundColor3 = b, Parent = house })
+		Ui.new("Frame", { Position = UDim2.new(1, -2, 0, 0), Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, BackgroundColor3 = b, Parent = house })
+		Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 3), BorderSizePixel = 0, BackgroundColor3 = a, Parent = house })
+		Ui.new("Frame", { Position = UDim2.fromScale(0.2, 0.42), Size = UDim2.fromScale(0.6, 0.22), BorderSizePixel = 0, BackgroundColor3 = b:Lerp(Ui.WHITE, 0.25), Parent = house })
+	end
+end
+
+-- A town name as long as it may be: 24 bytes, as the server keeps, never cut inside a letter (an
+-- accented one takes two or more).
+local NAME_MAX = 24
+local function fitName(text: string): string
+	while #text > NAME_MAX do
+		local last = utf8.offset(text, -1)
+		text = string.sub(text, 1, (last or #text) - 1)
+	end
+	return text
 end
 
 local function townTab(ctx: any, list: Instance, s: any): number
@@ -171,34 +250,69 @@ local function townTab(ctx: any, list: Instance, s: any): number
 		TextSize = 24,
 		TextColor3 = Ui.INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 0),
 		Size = UDim2.new(1, -28, 1, 0),
 		Parent = field,
 	})
-	local saveShadow, saveFace = Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.fromOffset(120, 52), Parent = row }, "Save", "green", function()
-		local name = box.Text:sub(1, 24)
-		if name:match("%S") and name ~= store.useGame.getState().townName then
-			Remote.act("renameTown", name)
-		end
-	end, 22)
-	-- Greyed out until the name changes, as the web's disabled Save.
-	local function dim()
-		local same = box.Text == store.useGame.getState().townName or not box.Text:match("%S")
-		saveShadow.BackgroundTransparency = if same then 0.9 else 0.8
-		local g = saveFace:FindFirstChildOfClass("UIGradient")
-		if g then
-			g.Color = if same then Ui.seq("#b5e3a0", "#86c98a") else Ui.seq(Ui.COLORS.green[1], Ui.COLORS.green[2])
-		end
+	box.Name = "NameBox"
+	local function typed(): string
+		return (string.gsub(string.gsub(box.Text, "^%s+", ""), "%s+$", ""))
 	end
-	box:GetPropertyChangedSignal("Text"):Connect(dim)
+	local saving = false
+	local function save()
+		local name = typed()
+		if saving or name == "" or name == store.useGame.getState().townName then
+			return
+		end
+		saving = true
+		-- (Refused, a toast says why and the words stay in the box to change.)
+		if Remote.act("renameTown", name) then
+			ctx.toast("Town name saved")
+		end
+		saving = false
+	end
+	-- Grey until the name changes (two buttons in one spot, one shown).
+	local function saveButton(kind: string): Frame
+		return (Ui.buy({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.fromOffset(120, 52), Parent = row }, "Save", kind, save, 22))
+	end
+	local ready, waiting = saveButton("green"), saveButton("grey")
+	local function dim()
+		local name = typed()
+		local same = name == "" or name == store.useGame.getState().townName
+		ready.Visible = not same
+		waiting.Visible = same
+	end
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		local cut = fitName(box.Text)
+		if cut ~= box.Text then
+			box.Text = cut -- (fires this again)
+			return
+		end
+		dim()
+	end)
+	box.FocusLost:Connect(function(enter: boolean)
+		if enter then
+			save()
+		end
+	end)
 	dim()
 
 	local lights = s.lights or {}
 	local tone = cityLook.lightTone(lights)
 	local post = cityLook.lampPost(lights)
 	local function saved()
-		ctx.toast("Saved to your town. The Roblox town shows it soon.")
+		ctx.toast("Town colours changed")
+	end
+	local function setLights(newTone: any, newPost: string)
+		if newTone.id == tone.id and newPost == post then
+			return
+		end
+		if Remote.act("setLights", { tone = newTone.id, post = newPost }) and newTone.id ~= tone.id then
+			-- (By day the lamps are off, so say when the colour shows.)
+			ctx.toast(`{newTone.name} street lights, lit every night`)
+		end
 	end
 	add(32)
 	h3(list, order, "💡 Street lights")
@@ -209,8 +323,7 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	})
 	for i, p in cityLook.LAMP_POSTS do
 		card(lamps, i, p.name, post == p.id, cardW - 6, lampArt(p.id, tone.c), function()
-			Remote.act("setLights", { tone = tone.id, post = p.id })
-			saved()
+			setLights(tone, p.id)
 		end)
 	end
 	add(56)
@@ -219,15 +332,17 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	})
 	for i, t in cityLook.LIGHT_TONES do
 		local on = tone.id == t.id
-		local b = Ui.new("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.new(0, 40, 1, 0), BackgroundTransparency = 1, Parent = bulbs })
-		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Ui.WHITE, Parent = b }, {
+		local b = Ui.new("TextButton", { Name = t.name, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.new(0, 40, 1, 0), BackgroundTransparency = 1, Parent = bulbs })
+		local ring = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = Ui.WHITE, Parent = b }, {
 			Ui.round(),
 			Ui.stroke(if on then 3 else 2, if on then Color3.fromHex("#ff8f00") else Ui.LINE, if on then 0 else 0.82),
 			Ui.new("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = Color3.fromHex(t.c) }, { Ui.round() }),
 		})
+		if on then
+			Icons.draw("check", ring, 24, Ui.INK, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		end
 		b.Activated:Connect(function()
-			Remote.act("setLights", { tone = t.id, post = post })
-			saved()
+			setLights(t, post)
 		end)
 	end
 	add(32)
@@ -239,16 +354,18 @@ local function townTab(ctx: any, list: Instance, s: any): number
 	local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
 	local hellOpen = Inferno.unlocked(Players.LocalPlayer)
 	local picH = math.floor(cardW * 220 / 360)
-	local rowsN = math.ceil(#themes / 4)
+	-- (Three across when that fills every row, as with the nine there are now; else four.)
+	local cols = if #themes % 4 ~= 0 and #themes % 3 == 0 then 3 else 4
+	local rowsN = math.ceil(#themes / cols)
 	local gridH = rowsN * (picH + 34) + (rowsN - 1) * 10
 	add(gridH)
 	local grid = Ui.new("Frame", { Name = "Themes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, gridH), BackgroundTransparency = 1, Parent = list }, {
-		Ui.new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, picH + 34), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -math.ceil(10 * (cols - 1) / cols), 0, picH + 34), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for i, t in themes do
 		local on = if t.id == "own" then s.cityTheme == nil else s.cityTheme == t.id
 		local hell = t.id == Inferno.ID
-		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) else themeArt(t.c), function()
+		card(grid, i, t.name, on, picH, if hell then infernoArt(not hellOpen) elseif t.id == NeonTown.ID then neonArt else themeArt(t.c), function()
 			if hell and not hellOpen then
 				Sfx.error()
 				ctx.toast("Conquer the Catacombs to unlock the Inferno theme 💀")
@@ -273,7 +390,11 @@ local function group(list: Instance, order: number, icon: string, title: string)
 	local headBar = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, HEAD), BorderSizePixel = 0, BackgroundColor3 = Ui.WHITE, Parent = g }, {
 		Ui.gradient("#f4f8fd", "#e6eef9"),
 	})
-	Ui.text({ Text = `{icon}  {title}`, TextSize = 22, TextColor3 = Color3.fromHex("#24406b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Parent = headBar })
+	-- (Rounded like the card: ClipsDescendants cuts square, so its corners poked out past the outline.)
+	Ui.roundTop(headBar, 16, "#f4f8fd", "#e6eef9")
+	-- (Apart, so the gap stays the same in every language.)
+	Ui.text({ Text = icon, TextSize = 22, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0, 28, 1, 0), Parent = headBar })
+	Ui.text({ Text = title, TextSize = 22, TextColor3 = Color3.fromHex("#24406b"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -64, 1, 0), Parent = headBar })
 	local y = HEAD
 	-- joined: no line above it (a note under its control, as the web's .set-note).
 	return g, function(height: number, joined: boolean?): Frame
@@ -305,22 +426,28 @@ local function switch(row: Frame, on: boolean, onChange: (boolean) -> ())
 		Ui.gradient("#ffffff", "#e3ecf7"),
 	})
 	local state = on
-	local function paint()
-		knob.Position = UDim2.new(0, if state then 32 else 4, 0.5, 0)
+	local function paint(slide: boolean?)
+		local at = UDim2.new(0, if state then 32 else 4, 0.5, 0)
+		if slide and Motion.live() then
+			Motion.tween(knob, 0.16, { Position = at })
+		else
+			knob.Position = at
+		end
 		grad.Color = if state then Ui.seq("#8ef05c", "#2fae35") else Ui.seq("#cfd8dc", "#cfd8dc")
 	end
 	paint()
 	sw.Activated:Connect(function()
 		state = not state
-		paint()
+		paint(true)
 		onChange(state)
 	end)
 end
 
 -- The web's volume slider (Menu > Settings > Sound): 0 to 100 in steps of 5, green up to the knob,
--- faded while its sound is off. Drag or tap along it.
+-- faded while its sound is off. Drag or tap along it. (Its ends stay a knob's half clear of the
+-- on/off button beside it.)
 local function slider(row: Frame, value: number, enabled: boolean, onChange: (number) -> ())
-	local track = Ui.new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 172, 0.5, 0), Size = UDim2.new(1, -172 - 80, 0, 36), BackgroundTransparency = 1, Parent = row })
+	local track = Ui.new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 172, 0.5, 0), Size = UDim2.new(1, -172 - 96, 0, 44), BackgroundTransparency = 1, Parent = row })
 	local bar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 14), BackgroundColor3 = Color3.fromHex("#c9d6e6"), BorderSizePixel = 0, Parent = track }, { Ui.round() })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(value, 1), BackgroundColor3 = Color3.fromHex("#43a047"), BorderSizePixel = 0, Parent = bar }, { Ui.round() })
 	local knob = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(value, 0.5), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Ui.WHITE, Parent = bar }, {
@@ -333,7 +460,8 @@ local function slider(row: Frame, value: number, enabled: boolean, onChange: (nu
 		knob.Position = UDim2.fromScale(v, 0.5)
 		local fade = if enabled then 0 else 0.6
 		fill.BackgroundTransparency = fade
-		knob.BackgroundTransparency = fade
+		-- (Solid, or the bar shows through it.)
+		knob.BackgroundColor3 = if enabled then Ui.WHITE else Color3.fromHex("#e3eaf3")
 		bar.BackgroundTransparency = fade
 	end
 	paint()
@@ -347,23 +475,40 @@ local function slider(row: Frame, value: number, enabled: boolean, onChange: (nu
 		end
 	end
 	local dragging: InputObject? = nil
+	-- The list stays still while a finger is on the slider.
+	local scroller = row:FindFirstAncestorWhichIsA("ScrollingFrame")
+	local function hold(on: boolean)
+		if scroller then
+			scroller.ScrollingEnabled = not on
+		end
+	end
 	track.InputBegan:Connect(function(input)
 		if not enabled then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = input
+			hold(true)
 			at(input.Position.X)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	local moved = UserInputService.InputChanged:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input == dragging) then
 			at(input.Position.X)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1 then
+	local ended = UserInputService.InputEnded:Connect(function(input)
+		if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1) then
 			dragging = nil
+			hold(false)
+		end
+	end)
+	-- (The tab is drawn again after most changes: the old sliders let go of the mouse.)
+	track.Destroying:Connect(function()
+		moved:Disconnect()
+		ended:Disconnect()
+		if dragging then
+			hold(false)
 		end
 	end)
 end
@@ -382,12 +527,12 @@ local function toggle(row: Frame, on: boolean, glyph: string, onChange: (boolean
 end
 
 -- Music, Effects and Town sounds rows (the web's MusicControl, EffectsControl, AmbienceControl).
-local lastEffects = 1
+-- With the Sound switch off they all fade: nothing plays whatever they say.
 local function soundRows(row: (number) -> Frame, redraw: () -> ())
 	local set = Mixer.settings()
 	local r = row(58)
 	label(r, "Music")
-	slider(r, set.music.volume, set.music.on, function(v)
+	slider(r, set.music.volume, set.on and set.music.on, function(v)
 		Mixer.set({ music = { volume = v } })
 	end)
 	toggle(r, set.music.on, "🎵", function(on)
@@ -396,22 +541,19 @@ local function soundRows(row: (number) -> Frame, redraw: () -> ())
 	end)
 	r = row(58)
 	label(r, "Effects")
-	slider(r, set.effects, true, function(v)
+	-- (Slid down to 0 counts as off, so its button brings it back.)
+	local fx = set.effectsOn and set.effects > 0
+	slider(r, set.effects, set.on and fx, function(v)
 		Mixer.set({ effects = v })
 		Sfx.click()
 	end)
-	toggle(r, set.effects > 0, "💥", function(on)
-		if on then
-			Mixer.set({ effects = lastEffects })
-		else
-			lastEffects = math.max(0.05, Mixer.settings().effects)
-			Mixer.set({ effects = 0 })
-		end
+	toggle(r, fx, "💥", function(on)
+		Mixer.set({ effectsOn = on, effects = if on and Mixer.settings().effects <= 0 then 1 else nil })
 		redraw()
 	end)
 	r = row(58)
 	label(r, "Town sounds")
-	slider(r, set.town.volume, set.town.on, function(v)
+	slider(r, set.town.volume, set.on and set.town.on, function(v)
 		Mixer.set({ town = { volume = v } })
 	end)
 	toggle(r, set.town.on, "🌳", function(on)
@@ -426,11 +568,12 @@ local function seg(row: Frame, items: { { id: string, label: string } }, value: 
 end
 
 -- Graphics (lib/prefs.ts GRAPHICS), worded for what each does here (client/Prefs): Saver turns the
--- town's shadows and glow off and draws lighter rain and snow; High always draws the full weather.
+-- town's shadows and glow off, draws lighter rain and snow and fewer people, cars and props
+-- (client/Detail); High always draws the full weather.
 local GRAPHICS = {
-	{ id = "auto", label = "Auto", sub = "Picks the best look your device can keep smooth." },
-	{ id = "high", label = "High", sub = "Full glow and weather. Uses more battery." },
-	{ id = "saver", label = "Saver", sub = "No shadows or glow, lighter weather. Cooler phone, longer battery." },
+	{ id = "auto", label = "Auto" },
+	{ id = "high", label = "High" },
+	{ id = "saver", label = "Saver" },
 }
 
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
@@ -467,18 +610,26 @@ local function pickMark(row: Frame, on: boolean)
 		if on then Ui.gradient("#8ef05c", "#2fae35") else Ui.gradient("#ffffff", "#eef3fa"),
 	})
 	if on then
-		Ui.text({ Text = "✔", TextSize = 20, TextColor3 = Ui.WHITE, Size = UDim2.fromScale(1, 1), Parent = c })
+		-- (The game's own tick, centred: the title font has no ✔.)
+		Icons.draw("check", c, 22, Ui.WHITE, nil, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	end
 end
 
-local function titleGroup(list: Instance, order: number, redraw: () -> ()): Frame
-	local g, row = group(list, order, "🏷️", "Head title")
+-- The Aura glow switch, then the titles.
+local function youGroup(list: Instance, order: number, redraw: () -> ()): Frame
+	local g, row = group(list, order, "😎", "Your look")
+	-- Their aura's glow on or off for everyone; its name stays with the titles.
+	local aura = row(58)
+	label(aura, "Aura glow")
+	switch(aura, Prefs.get().auraFx, function(on)
+		Prefs.set({ auraFx = on })
+	end)
 	local pick = Prefs.get().title
 	if pick ~= "none" then
 		lastTitle = pick
 	end
-	local r = row(66)
-	label(r, "Show titles", "Over your head, everyone sees them")
+	local r = row(58)
+	label(r, "Titles over your head")
 	switch(r, pick ~= "none", function(on)
 		Prefs.set({ title = if on then lastTitle else "none" })
 		redraw()
@@ -488,7 +639,8 @@ local function titleGroup(list: Instance, order: number, redraw: () -> ()): Fram
 	end
 	local have = myTitles()
 	if #have == 0 then
-		label(row(66), "No titles yet", "Win events, quests and secrets to earn one")
+		local none = row(38)
+		Ui.text({ Text = "Win events and find secrets to earn one", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, -4), Size = UDim2.new(1, -28, 0, 36), Parent = none })
 		return g
 	end
 	-- What shows now: the pick if they still have it, otherwise every title.
@@ -551,9 +703,9 @@ end
 -- Play on Roblox. Only what was earned by playing comes over; packs paid for on the web stay there.
 local function webTownGroup(ctx: any, list: Instance, order: number): Frame
 	local g, row = group(list, order, "🌐", "Web town")
-	local r = row(124)
-	label(r, "Bring your web town", "Already play on the web? Type its code here")
-	local field = Ui.new("Frame", { Size = UDim2.new(1, -150, 0, 50), Position = UDim2.fromOffset(14, 62), BackgroundColor3 = Color3.fromHex("#eaf1fb"), Parent = r }, {
+	local r = row(106)
+	Ui.text({ Text = "Type the code from the web game", Body = true, Weight = "heavy", TextSize = 18, TextColor3 = Color3.fromHex("#37506a"), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 30), Parent = r })
+	local field = Ui.new("Frame", { Size = UDim2.new(1, -164, 0, 48), Position = UDim2.fromOffset(17, 42), BackgroundColor3 = Color3.fromHex("#eaf1fb"), Parent = r }, {
 		Ui.corner(14),
 		Ui.stroke(3, Ui.EDGE),
 	})
@@ -572,19 +724,22 @@ local function webTownGroup(ctx: any, list: Instance, order: number): Frame
 		Parent = field,
 	}) :: TextBox
 	local busy = false
-	Ui.buy({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 62), Size = UDim2.fromOffset(116, 50), Parent = r }, "Link", "green", function()
+	Ui.buy({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 42), Size = UDim2.fromOffset(120, 48), Parent = r }, "Link", "green", function()
 		local code = box.Text
 		if busy or not code:match("%w") then
 			return
 		end
 		Confirm.ask(ctx.gui, {
 			pref = "askLink",
+			-- (It replaces the whole town: always asked, never "Don't ask again".)
+			always = true,
 			icon = "🌐",
 			title = "Swap in your web town?",
 			ok = "Swap",
 			z = 41,
+			bodyHeight = 64,
 			body = function(b)
-				Ui.text({ Text = "Your web town replaces this one. Paid web packs stay on the web.", Body = true, TextSize = 14, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 41, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Parent = b })
+				Ui.text({ Text = "Your web town replaces this one. Paid web packs stay on the web.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 41, Size = UDim2.fromScale(1, 1), Parent = b })
 			end,
 			onOk = function()
 				busy = true
@@ -604,25 +759,28 @@ local function webTownGroup(ctx: any, list: Instance, order: number): Frame
 	return g
 end
 
-local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
-	local sound = SoundService:FindFirstChild("Cartopia") :: SoundGroup?
+local function settingsTab(ctx: any, list: Instance, draw: () -> ()): number
+	-- Drawn again after a pick, scrolled where it was.
+	local function redraw()
+		local scroller = list :: ScrollingFrame
+		local at = scroller.CanvasPosition
+		draw()
+		scroller.CanvasPosition = at
+		task.defer(function()
+			scroller.CanvasPosition = at
+		end)
+	end
 	local prefs = Prefs.get()
-	-- The language (Settings.tsx LangPicker): each named in itself, so it's never translated.
-	local g0, row0 = group(list, 0, "🌐", "Language")
-	local langRow = row0(60)
-	langRow:SetAttribute("NoI18n", true)
-	seg(langRow, Lang.LANGS, Lang.current(), function(id)
-		Lang.set(id :: any)
-		redraw()
-	end)
+	local function toggleRow(row: (number) -> Frame, text: string, on: boolean, set: (boolean) -> ())
+		local r = row(58)
+		label(r, text)
+		switch(r, on, set)
+	end
+
 	local g1, row1 = group(list, 1, "🔊", "Sound")
-	local r = row1(58)
-	label(r, "Sound")
-	switch(r, sound == nil or sound.Volume > 0, function(on)
-		local sg = SoundService:FindFirstChild("Cartopia") :: SoundGroup?
-		if sg then
-			sg.Volume = if on then 1 else 0
-		end
+	toggleRow(row1, "All sound", not Mixer.muted(), function(on)
+		Mixer.mute(not on)
+		redraw()
 	end)
 	soundRows(row1, redraw)
 
@@ -631,68 +789,135 @@ local function settingsTab(ctx: any, list: Instance, redraw: () -> ()): number
 		Prefs.set({ graphics = id })
 		redraw()
 	end)
-	r = row2(58)
-	label(r, "FPS counter")
-	switch(r, prefs.fps, function(on)
+	-- (Their names over their heads stay.)
+	toggleRow(row2, "Other players' auras", prefs.otherAuras, function(on)
+		Prefs.set({ otherAuras = on })
+	end)
+	toggleRow(row2, "FPS counter", prefs.fps, function(on)
 		Prefs.set({ fps = on })
 	end)
 
-	local gT = titleGroup(list, 3, redraw)
-	-- Their aura's glow on or off for everyone; its name stays with the titles above.
-	local gA, rowA = group(list, 4, "💫", "Aura")
-	r = rowA(66)
-	label(r, "Aura effect", "Glow round you. Its title stays")
-	switch(r, prefs.auraFx, function(on)
-		Prefs.set({ auraFx = on })
+	-- The language (Settings.tsx LangPicker): each named in itself, so it's never translated.
+	local g3, row3 = group(list, 3, "🌐", "Language")
+	local langRow = row3(60)
+	langRow:SetAttribute("NoI18n", true)
+	seg(langRow, Lang.LANGS, Lang.current(), function(id)
+		Lang.set(id :: any)
+		redraw()
 	end)
 
-	-- Karts steer with the on-screen ◀ ▶ buttons or the keys (client/KartRun): nothing to pick.
-	local g3, row3 = group(list, 5, "🏎️", "Karts")
-	label(row3(66), "Steering", if TOUCH then "◀ ▶ pads to steer; the gas is automatic" else "WASD or arrows, Space or Shift to drift")
+	local g4 = youGroup(list, 4, redraw)
 
-	local g4, row4 = group(list, 6, "♿", "Accessibility")
-	r = row4(66)
-	label(r, "Reduce motion", "Calmer animations and effects")
-	switch(r, Prefs.reduceMotion(), function(on)
+	local g5, row5 = group(list, 5, "♿", "Accessibility")
+	toggleRow(row5, "Reduce motion", Prefs.reduceMotion(), function(on)
 		Prefs.set({ reduceMotion = on })
 	end)
-	r = row4(66)
-	label(r, "Reduce flashing", "Softer lightning, club and Rave lights")
-	switch(r, Prefs.calmFlash(), function(on)
+	toggleRow(row5, "Reduce flashing", Prefs.calmFlash(), function(on)
 		Prefs.set({ calmFlash = on })
 	end)
 
-	local g5, row5 = group(list, 7, "✋", "Ask first")
-	r = row5(66)
-	label(r, "Leaving Rusty's", "Before your haul is left behind")
-	switch(r, prefs.askLeave, function(on)
-		Prefs.set({ askLeave = on })
-	end)
-	r = row5(58)
-	label(r, "Selling a car")
-	switch(r, prefs.askSell, function(on)
-		Prefs.set({ askSell = on })
+	local g6, row6 = group(list, 6, "🎮", "Gameplay")
+	-- Off, other players' live race challenges are turned down for you (server/Duels).
+	toggleRow(row6, "Race requests", prefs.raceAsks, function(on)
+		Prefs.set({ raceAsks = on })
 	end)
 	-- Police chases in Meridian and Highvale (client/Police): off, the police never chase you.
-	local gP, rowP = group(list, 8, "🚨", "Police")
-	r = rowP(66)
-	label(r, "Police chases", "Break the law in the city and they chase you")
-	switch(r, prefs.chases, function(on)
+	toggleRow(row6, "Police chases", prefs.chases, function(on)
 		Prefs.set({ chases = on })
 	end)
-	local g6 = webTownGroup(ctx, list, 9)
+	-- The "Are you sure?" cards (client/Confirm).
+	toggleRow(row6, "Ask before selling a car", prefs.askSell, function(on)
+		Prefs.set({ askSell = on })
+	end)
+	toggleRow(row6, "Ask before leaving Rusty's", prefs.askLeave, function(on)
+		Prefs.set({ askLeave = on })
+	end)
+
+	local g7 = webTownGroup(ctx, list, 7)
 	local h = 0
-	for _, g in { g0, g1, g2, gT, gA, g3, g4, g5, gP, g6 } do
+	for _, g in { g1, g2, g3, g4, g5, g6, g7 } do
 		h += g.Size.Y.Offset + GAP
 	end
-	return h
+
+	-- Everything above back to how it started. (Settings only: nothing of the town.)
+	local foot = Ui.new("Frame", { Name = "Reset", LayoutOrder = 8, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 56), Parent = list })
+	Ui.buy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 48), Parent = foot }, "Reset settings", "broke", function()
+		Confirm.ask(ctx.gui, {
+			pref = "askReset",
+			always = true,
+			icon = "⚙️",
+			title = "Reset your settings?",
+			ok = "Reset",
+			z = 41,
+			bodyHeight = 64,
+			body = function(b)
+				Ui.text({ Text = "Every setting goes back to how it started. Your town and cars stay.", Body = true, Weight = "heavy", TextSize = 16, TextWrapped = true, TextColor3 = Ui.INK, ZIndex = 41, Size = UDim2.fromScale(1, 1), Parent = b })
+			end,
+			onOk = function()
+				Mixer.reset()
+				Prefs.reset()
+				redraw()
+				ctx.toast("Settings reset")
+			end,
+		})
+	end, 20)
+	return h + 56 + GAP
 end
 
-local function accountTab(list: Instance): number
-	local g, row = group(list, 1, "☁️", "Cloud save")
+-- One number on the Account tab: its icon and count over the word for it.
+local function stat(grid: Instance, order: number, icon: string, n: number, name: string)
+	local tile = Ui.new("Frame", { Name = name, LayoutOrder = order, BackgroundColor3 = Ui.WHITE, Parent = grid }, {
+		Ui.corner(14),
+		Ui.stroke(2.5, Ui.TAB_EDGE),
+	})
+	Ui.text({ Name = "Count", Text = `{icon} {Ui.compact(n)}`, TextSize = 26, TextColor3 = Ui.INK, Position = UDim2.fromOffset(6, 10), Size = UDim2.new(1, -12, 0, 32), Parent = tile })
+	Ui.text({ Name = "Word", Text = name, Body = true, Weight = "heavy", TextSize = 17, TextColor3 = Color3.fromHex("#37506a"), Position = UDim2.fromOffset(6, 44), Size = UDim2.new(1, -12, 0, 24), Parent = tile })
+end
+
+-- Who you are and how far you've come: the level and XP the speedometer shows, in full, then what
+-- the town has done. Returns its height.
+local PROFILE_H, STAT_H = 116, 78
+local function accountTab(list: Instance, s: any): number
 	local me = Players.LocalPlayer
-	label(row(66), if me then me.DisplayName else "You", "Your town saves to your Roblox account")
-	return g.Size.Y.Offset + GAP
+	local card = Ui.new("Frame", { Name = "Profile", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, PROFILE_H), BackgroundColor3 = Ui.WHITE, Parent = list }, {
+		Ui.corner(16),
+		Ui.stroke(2.5, Ui.TAB_EDGE),
+	})
+	local face = Ui.new("Frame", { Name = "Face", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Color3.fromHex("#cfe3fb"), Parent = card }, { Ui.round(), Ui.stroke(3) })
+	if me then
+		Ui.new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={me.UserId}&w=150&h=150`, Parent = face }, { Ui.round() })
+	end
+	local need = data.xpToNext(s.level)
+	local level = `Level {s.level}`
+	local levelW = math.ceil(Ui.textWidth(level, 20)) + 24
+	local who = Ui.text({ Name = "PlayerName", Text = if me then me.DisplayName else "You", TextSize = 26, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(116, 18), Size = UDim2.new(1, -116 - 16 - levelW - 10, 0, 32), Parent = card })
+	who:SetAttribute("NoI18n", true)
+	local badge = Ui.new("Frame", { Name = "Level", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 18), Size = UDim2.fromOffset(levelW, 32), BackgroundColor3 = Ui.WHITE, Parent = card }, { Ui.round(), Ui.stroke(2.5), Ui.gradient(Ui.COLORS.navy[1], Ui.COLORS.navy[2]) })
+	Ui.text({ Text = level, TextSize = 20, Size = UDim2.fromScale(1, 1), Parent = badge })
+	-- The dial's green, along a bar: how much of the way to the next level.
+	local bar = Ui.new("Frame", { Name = "XpBar", Position = UDim2.fromOffset(116, 62), Size = UDim2.new(1, -116 - 16, 0, 34), BackgroundColor3 = Color3.fromHex("#37474f"), Parent = card }, { Ui.round(), Ui.stroke(2.5) })
+	local pct = math.clamp(s.xp / need, 0, 1)
+	if pct > 0 then
+		-- (Never narrower than it is tall, or its round ends pinch.)
+		Ui.new("Frame", { Name = "XpFill", Size = UDim2.fromScale(pct, 1), BackgroundColor3 = Ui.WHITE, Parent = bar }, { Ui.round(), Ui.gradient("#7be03a", "#3fa535"), Ui.new("UISizeConstraint", { MinSize = Vector2.new(34, 0) }) })
+	end
+	Ui.text({ Name = "XpWords", Text = `{Ui.commas(s.xp)} / {Ui.commas(need)} XP`, TextSize = 18, Stroke = 2, ZIndex = 2, Size = UDim2.fromScale(1, 1), Parent = bar })
+	local st = s.stats or {}
+	local gridH = STAT_H * 2 + GAP
+	local grid = Ui.new("Frame", { Name = "Stats", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, gridH), BackgroundTransparency = 1, Parent = list }, {
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -7, 0, STAT_H), CellPadding = UDim2.fromOffset(10, GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	stat(grid, 1, "🚗", #(s.cars or {}), "Cars")
+	stat(grid, 2, "🏪", #(s.buildings or {}), "Buildings")
+	stat(grid, 3, "🏆", s.trophies or 0, "Trophies")
+	stat(grid, 4, "🏁", s.racesWon or 0, "Races won")
+	stat(grid, 5, "📦", st.jobs or 0, "Jobs done")
+	stat(grid, 6, "💰", st.coinsEarned or 0, "Coins earned")
+	local g, row = group(list, 3, "☁️", "Cloud save")
+	local r = row(56)
+	Icons.draw("check", r, 24, Color3.fromHex("#2fae35"), nil, UDim2.new(0, 26, 0.5, 0), Vector2.new(0.5, 0.5))
+	Ui.text({ Text = "Your town saves by itself", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -62, 1, 0), Parent = r })
+	return PROFILE_H + GAP + gridH + GAP + g.Size.Y.Offset + GAP
 end
 
 local TIPS = {
@@ -700,16 +925,22 @@ local TIPS = {
 	{ "💰", "Tap coin bubbles for coins and XP" },
 	{ "🚗", "Every car you own drives your roads" },
 	{ "🔧", "Rusty's Rescue finds and restores old cars" },
-	{ "⚙️", "Upgrade cars in the Garage" },
+	{ "⚙️", "Upgrade your cars under CARS" },
 	{ "➕", "Short on something? Tap its counter" },
 	{ "🏁", "Race rivals. Shift in the green zone" },
 	{ "⭐", "Level up to unlock businesses and cars" },
+	{ "🛣️", "Hop in your car and drive round the world" },
+	{ "🌀", "Warp takes you to the Hub and beyond" },
+	-- (Karts: client/KartRun, the ◀ ▶ buttons or the keys.)
+	{ "🏎️", if TOUCH then "Karts: ◀ ▶ to steer, the gas is automatic" else "Karts: WASD to steer, Space to drift" },
 }
--- A row that opens something (.set-link): its words, and a › at the end.
-local function link(row: Frame, text: string, onClick: () -> ())
+-- A row that opens something (.set-link): its icon and words, and an arrow at the end.
+local function link(row: Frame, icon: string, text: string, onClick: () -> ())
 	local b = Ui.new("TextButton", { Name = "Link", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = row })
-	Ui.text({ Text = text, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -56, 1, 0), Parent = b })
-	Ui.text({ Text = "›", TextSize = 32, TextColor3 = Color3.fromHex("#5b7590"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(24, 56), Parent = b })
+	Ui.text({ Name = "Icon", Text = icon, TextSize = 24, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 34, 1, 0), Parent = b })
+	Ui.text({ Text = text, TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -100, 1, 0), Parent = b })
+	local arrow = Icons.draw("chevronDown", b, 18, Color3.fromHex("#5b7590"), nil, UDim2.new(1, -26, 0.5, 0), Vector2.new(0.5, 0.5))
+	arrow.Rotation = -90
 	b.Activated:Connect(onClick)
 end
 
@@ -723,18 +954,18 @@ local function helpTab(ctx: any, list: Instance): number
 	-- Support (Settings.tsx HelpTab): the flashing warning again, the chat, inviting friends and the
 	-- version. (Mail, Discord and the legal pages stay on the web: Roblox has its own.)
 	local g2, row2 = group(list, 2, "💬", "Support")
-	link(row2(56), "⚡ Photosensitivity warning", function()
+	link(row2(56), "⚡", "Photosensitivity warning", function()
 		FlashWarning.show(ctx.gui)
 	end)
 	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("CanChat") == true then
-		link(row2(56), "🗨️ Ask other players in chat", function()
+		link(row2(56), "🗨️", "Ask other players in chat", function()
 			ctx.close()
 			pcall(function()
 				StarterGui:SetCore("ChatActive", true)
 			end)
 		end)
 	end
-	link(row2(56), "🔗 Invite friends", function()
+	link(row2(56), "🔗", "Invite friends", function()
 		local ok = pcall(function()
 			local opts = Instance.new("ExperienceInviteOptions")
 			opts.PromptMessage = "Build a town and race me in Cartopia 🏁"
@@ -745,7 +976,8 @@ local function helpTab(ctx: any, list: Instance): number
 		end
 	end)
 	local v = row2(56)
-	label(v, "Version")
+	Ui.text({ Name = "Icon", Text = "🏷️", TextSize = 24, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 34, 1, 0), Parent = v })
+	Ui.text({ Text = "Version", TextSize = 20, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -160, 1, 0), Parent = v })
 	local okVer, placeVersion = pcall(function()
 		return game.PlaceVersion
 	end)
@@ -762,22 +994,51 @@ function Menu.open(ctx: any): Instance
 	local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 	local list = column(body, 70)
 	local tab = lastTab
+	-- What the open tab says about the town, so it's only drawn again when that changes: the server
+	-- sends the town every few seconds, and a redraw each time wiped a half-typed town name.
+	local function says(): string
+		local s = store.useGame.getState()
+		if tab == "town" then
+			local lights = s.lights or {}
+			return `{s.townName}|{lights.tone}|{lights.post}|{s.cityTheme}`
+		elseif tab == "account" then
+			local st = s.stats or {}
+			return `{s.level}|{s.xp}|{#(s.cars or {})}|{#(s.buildings or {})}|{s.trophies}|{s.racesWon}|{st.jobs}|{st.coinsEarned}`
+		end
+		return ""
+	end
+	local drawn, drawnName = "", ""
 	local function show()
+		drawn, drawnName = says(), store.useGame.getState().townName
 		clear(list)
 		local s = store.useGame.getState()
-		local h = if tab == "town" then townTab(ctx, list, s) elseif tab == "settings" then settingsTab(ctx, list, show) elseif tab == "account" then accountTab(list) else helpTab(ctx, list)
+		local h = if tab == "town" then townTab(ctx, list, s) elseif tab == "settings" then settingsTab(ctx, list, show) elseif tab == "account" then accountTab(list, s) else helpTab(ctx, list)
 		limit.MaxSize = Vector2.new(limit.MaxSize.X, 61 + 70 + h + 22)
 	end
 	Ui.tabs(body, TABS, tab, function(id)
 		tab = id
 		lastTab = id
 		show()
+		list.CanvasPosition = Vector2.zero
 	end, { position = UDim2.fromOffset(-14, 0), size = UDim2.new(1, 28, 0, 60), textSize = 18 })
 	show()
-	-- Redraw the Town tab when a pick lands, but not while the name is being typed.
+	-- Redrawn where it was scrolled to when something on it changes. A name still being typed (or
+	-- typed and not saved yet) is carried over.
 	local conn = Remote.changed:Connect(function()
-		if tab == "town" then
-			show()
+		if (tab ~= "town" and tab ~= "account") or says() == drawn then
+			return
+		end
+		local old = list:FindFirstChild("NameBox", true) :: TextBox?
+		if old and old:IsFocused() then
+			return
+		end
+		local words = if old and old.Text ~= drawnName then old.Text else nil
+		local at = list.CanvasPosition
+		show()
+		list.CanvasPosition = at
+		local box = list:FindFirstChild("NameBox", true) :: TextBox?
+		if words and box and words ~= box.Text then
+			box.Text = words
 		end
 	end)
 	overlay.Destroying:Connect(function()
@@ -910,7 +1171,7 @@ local function needSources(ctx: any, need: any): (string, { Source })
 			{ icon = "⛽", title = `Fill up with gems · 💎 {refill}`, detail = if s.fuel >= cap then "Your tank is full." else `Fill your tank to {cap} right now. You have {Ui.commas(s.bucks)} gems.`, action = { label = `Fill up · 💎 {refill}`, disabled = s.fuel >= cap, run = function()
 				Remote.act("refillFuel")
 			end } },
-			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {nextIn}s.` },
+			{ icon = "⏱️", title = `Wait for a refill, {TownFuel.rateText(TownFuel.perMin(s))}⛽/min`, detail = if nextIn == nil then "Your tank is full." else `Next one in {Ui.clock(nextIn)}.` },
 			{ icon = "⛽", title = "Build a Gas Station", detail = `Each one adds +10 to your max fuel, and upgrading your best one refills fuel faster. You have {owned("gas")}.`, action = build("gas") },
 		}
 		if owned("house") > 0 then

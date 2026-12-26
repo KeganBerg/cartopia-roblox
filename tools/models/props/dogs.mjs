@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { C, E, S, chain, clamp, cut, grad, len3, place, r4, smax, smin, surface, union } from './bones.mjs'
+import { C, E, S, chain, clamp, cut, grad, len3, meld, meldLight, place, r4, smax, smin, surface, union } from './bones.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../../..')
@@ -40,13 +40,13 @@ export const ROLES = {
 // ---------------------------------------------------------------------------------------------
 // Helpers
 
-const both = (g) => [g(-1), g(1)]
-const lerp = (a, b, t) => a + (b - a) * t
-const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+export const both = (g) => [g(-1), g(1)]
+export const lerp = (a, b, t) => a + (b - a) * t
+export const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 // A field's bumps: locks of fur (soft waves) or a poodle's curls, `amp` studs deep.
-const fur = (f, amp, freq) => (x, y, z) => f(x, y, z) + amp * Math.sin(x * freq + 1.3 * Math.sin(z * freq * 0.7)) * Math.sin(y * freq * 0.9 + 0.8) * Math.sin(z * freq * 0.8 + 1.7 * Math.sin(y * freq * 0.5))
+export const fur = (f, amp, freq) => (x, y, z) => f(x, y, z) + amp * Math.sin(x * freq + 1.3 * Math.sin(z * freq * 0.7)) * Math.sin(y * freq * 0.9 + 0.8) * Math.sin(z * freq * 0.8 + 1.7 * Math.sin(y * freq * 0.5))
 // A poodle's curls: `n` little round tufts packed over a field, from a box's middle c and half-size r.
-function tufts(f, n, c, r, q) {
+export function tufts(f, n, c, r, q) {
   const list = Array.from({ length: n }, (_, i) => {
     const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, m = Math.sqrt(1 - y * y)
     return [...onto(f, [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * y, c[2] + r[2] * m * Math.sin(a)]), q * (0.85 + 0.3 * rnd())]
@@ -63,7 +63,7 @@ function tufts(f, n, c, r, q) {
   }
 }
 // Moves a point onto a field's surface.
-function onto(f, p) {
+export function onto(f, p) {
   let q = [...p]
   for (let i = 0; i < 12; i++) {
     const d = f(...q)
@@ -73,7 +73,7 @@ function onto(f, p) {
   return q
 }
 // A line drawn on a surface: a thin tube through points pulled onto it.
-function lineOn(f, pts, r) {
+export function lineOn(f, pts, r) {
   const fine = []
   for (let i = 0; i + 1 < pts.length; i++) for (let t = 0; t < 4; t++) fine.push(onto(f, pts[i].map((v, k) => lerp(v, pts[i + 1][k], t / 4))))
   fine.push(onto(f, pts[pts.length - 1]))
@@ -83,7 +83,10 @@ function lineOn(f, pts, r) {
 // Cuts triangles along g = 0, so a coat's colours meet on a smooth line: [inside, outside].
 function cutBy(tris, g) {
   const inside = [], outside = []
+  // (Always worked out from the same end, so the two triangles either side of an edge cut it at the
+  // very same point.)
   const cross = (a, ga, b, gb) => {
+    if ((a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0) [a, ga, b, gb] = [b, gb, a, ga]
     let lo = 0, hi = 1
     for (let i = 0; i < 14; i++) {
       const t = (lo + hi) / 2
@@ -155,8 +158,10 @@ function refine(tris, f, g, size) {
 }
 
 // A piece: main field `f` cut into coat colours by `regions` ([role, g], the first that claims a
-// spot wins), and `extra` fields with a role each (eyes, nose, collar).
-function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05 }) {
+// spot wins), and `extra` fields with a role each (eyes, nose, collar). light: which way it
+// faces for the light, if not its own slope (bones.mjs meldLight). joins: the shapes it runs into, finer
+// along the lines where it does, so the light there matches theirs.
+export function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], role = 'coat', err = 0.005, fine = 0.05, light, joins = [] }) {
   const subs = {}
   // (Thins a colour's inside again after the splitting along its edge, the edge itself kept.)
   const thin = (list) => {
@@ -178,8 +183,34 @@ function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], 
     for (let i = 0; i < out.length; i += 3) res.push([at(out[i]), at(out[i + 1]), at(out[i + 2])])
     return res
   }
-  const put = (key, list, field) => {
-    const s = (subs[key] ??= { pos: [], nrm: [], idx: [], seen: new Map() })
+  // Two colours' meshes meet on the very same line, but Roblox stores each one's corners a hair off, and
+  // light showed between them. So a colour's edge runs on a little, tucked under its neighbour.
+  const tuck = (s, ids) => {
+    const used = new Set()
+    for (const t of ids) for (let k = 0; k < 3; k++) used.add(t[k] + '|' + t[(k + 1) % 3])
+    const out = new Map(), rim = []
+    for (const e of used) {
+      const [a, b] = e.split('|').map(Number)
+      if (used.has(b + '|' + a)) continue
+      rim.push([a, b])
+      const d = [0, 1, 2].map((k) => s.pos[b * 3 + k] - s.pos[a * 3 + k])
+      for (const v of [a, b]) {
+        const n = s.nrm.slice(v * 3, v * 3 + 3), o = out.get(v) ?? [0, 0, 0]
+        out.set(v, [o[0] + d[1] * n[2] - d[2] * n[1], o[1] + d[2] * n[0] - d[0] * n[2], o[2] + d[0] * n[1] - d[1] * n[0]])
+      }
+    }
+    const w = fine * 0.15, under = new Map()
+    for (const [v, o] of out) {
+      const l = len3(...o) || 1, n = s.nrm.slice(v * 3, v * 3 + 3)
+      under.set(v, s.pos.length / 3)
+      s.pos.push(...[0, 1, 2].map((k) => r4(s.pos[v * 3 + k] + (o[k] / l) * w - n[k] * w)))
+      s.nrm.push(...n)
+    }
+    for (const [a, b] of rim) s.tucked.push(b, a, under.get(a), b, under.get(a), under.get(b))
+  }
+  const put = (key, list, field, way = (...p) => grad(field, ...p, 0.006), edge = false) => {
+    const s = (subs[key] ??= { pos: [], nrm: [], idx: [], tucked: [], seen: new Map() })
+    const mine = []
     for (const t of list) {
       const ids = t.map((p) => {
         const k = p.map((v) => Math.round(v * 2e4)).join()
@@ -188,12 +219,14 @@ function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], 
           id = s.pos.length / 3
           s.seen.set(k, id)
           s.pos.push(...p.map(r4))
-          s.nrm.push(...grad(field, ...p, 0.006).map((x) => Math.round(x * 100) / 100))
+          s.nrm.push(...way(...p).map((x) => Math.round(x * 100) / 100))
         }
         return id
       })
-      if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) s.idx.push(...ids)
+      if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) mine.push(ids)
     }
+    s.idx.push(...mine.flat())
+    if (edge && !name.startsWith('far')) tuck(s, mine)
   }
   const trisOf = (m) => {
     const p = (v) => m.pos.slice(v * 3, v * 3 + 3)
@@ -201,20 +234,33 @@ function piece(name, { f, lo, hi, tris, step = 0.022, regions = [], extra = [], 
     for (let i = 0; i < m.idx.length; i += 3) out.push([p(m.idx[i]), p(m.idx[i + 1]), p(m.idx[i + 2])])
     return out
   }
+  const speck = (list) => list.length > 0 && [0, 1, 2].some((k) => { const v = list.flat().map((p) => p[k]); return Math.max(...v) - Math.min(...v) < 0.004 })
+  const joined = (list) => joins.reduce((l, g) => refine(l, f, g, fine * 1.7), list)
   let rest = trisOf(surface(f, { f, lo, hi, step, err }, tris))
+  // (Split along every colour line before any is cut: split after, a colour's edge would move and leave
+  // a crack beside the one already cut from it.)
+  for (const [, g] of regions) rest = refine(rest, f, g, fine)
   for (const [key, g] of regions) {
-    rest = refine(rest, f, g, fine)
     const [a, b] = cutBy(rest, g)
-    put(key, thin(a), f)
-    rest = b
+    // (A speck of a few flat triangles left between two colours would be a mesh of its own, with no
+    // thickness, which Roblox may drop from the pack: it goes to its neighbour's colour.)
+    const [mine, others] = speck(b) ? [[...a, ...b], []] : speck(a) ? [[], [...b, ...a]] : [a, b]
+    put(key, joined(thin(mine)), f, light, true)
+    rest = others
   }
-  put(role, thin(rest), f)
-  for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: 0.0015 }, e.tris)), e.f)
-  for (const s of Object.values(subs)) delete s.seen
+  put(role, joined(thin(rest)), f, light)
+  for (const e of extra) put(e.role, trisOf(surface(e.f, { f: e.f, lo: e.lo, hi: e.hi, step: e.step ?? 0.012, err: e.err ?? 0.0015 }, e.tris)), e.f)
+  // (tuck: how many of its triangles, the last ones, are such edges, for tools/check/meshholes.mjs.)
+  for (const s of Object.values(subs)) {
+    s.idx.push(...s.tucked)
+    if (s.tucked.length) s.tuck = s.tucked.length / 3
+    delete s.seen
+    delete s.tucked
+  }
   for (const k of Object.keys(subs)) if (!subs[k].idx.length) delete subs[k]
   return { name, subs, count: Object.values(subs).reduce((n, s) => n + s.idx.length / 3, 0) }
 }
-const box = (c, r) => ({ lo: c.map((v, k) => v - (Array.isArray(r) ? r[k] : r)), hi: c.map((v, k) => v + (Array.isArray(r) ? r[k] : r)) })
+export const box = (c, r) => ({ lo: c.map((v, k) => v - (Array.isArray(r) ? r[k] : r)), hi: c.map((v, k) => v + (Array.isArray(r) ? r[k] : r)) })
 
 let seed = 5
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -242,6 +288,11 @@ function dog(b) {
   }
   const pieces = []
 
+  // The legs' upper lengths, from their joints straight down.
+  const f1 = union(0.05, C([0, 0.02, 0], [0, -joints.a1, 0], 0.135 * b.legs, 0.09 * b.legs))
+  const h1 = union(0.07, C([0, 0.02, 0], [0, -joints.a2, 0], 0.17 * b.legs, 0.1 * b.legs), E([0, -joints.a2 * 0.32, -0.05], [0.12 * b.legs, joints.a2 * 0.46, 0.17 * b.legs]))
+  const legsOn = union(0, ...[[f1, joints.front], [h1, joints.hind]].map(([f, j]) => (x, y, z) => f(Math.abs(x) - j[0], y - j[1], z - j[2])))
+
   // The body: ribs, a tucked-up belly, hips, shoulder and thigh muscle, the chest's keel in front.
   const ribs = E([0, by - 0.02 * g, z1 - 0.12], [0.33 * g, 0.42 * g, 0.36 * g + b.len * 0.18])
   const loin = E([0, by + 0.075 * g, (z1 + z2) / 2 - 0.1], [0.275 * g, 0.31 * g * b.belly, b.len * 0.5])
@@ -257,12 +308,23 @@ function dog(b) {
   const coat = b.curls ? tufts(body, 260, [0, by, -0.02], [0.3 * g, 0.36 * g, b.len / 2 + 0.3 * g], 0.075) : body
   const R = b.regions ?? {}
   const ctx = { by, g, z1, z2, sh, leg, f: body }
-  pieces.push(piece('body', { f: coat, ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: R.body?.(ctx) ?? [] }))
 
   // The neck, thick at the chest, a collar round it and a tag hanging in front.
   const n1 = joints.head
   const nr = [0.25 * g * b.thick, 0.185 * b.head * b.thick]
   const neck = curls(union(0.08, C([0, -0.08, -0.05], n1, nr[0], nr[1]), ...(b.ruff ? [E([0, n1[1] * 0.45, n1[2] * 0.5 - 0.01], [0.28 * g, 0.24 * g, 0.24 * g])] : [])))
+  // (Neck and body grow out of each other in one soft curve, so no seam shows between them.)
+  const neckOn = (x, y, z) => neck(x - joints.neck[0], y - joints.neck[1], z - joints.neck[2])
+  const bodyOn = (x, y, z) => coat(x + joints.neck[0], y + joints.neck[1], z + joints.neck[2])
+  // (A coat's colours run on over a join: the neck's are the body's up to its collar, the front legs' at their tops.)
+  const bodyR = R.body?.({ ...ctx, off: (p, r) => Math.min(neckOn(...p), legsOn(...p)) > r + 0.02 }) ?? []
+  const pale = bodyR.find(([role]) => role === 'light')?.[1]
+  const onward = (list, j, t) => {
+    if (!pale || b.spots) return list
+    const own = list.find(([role]) => role === 'light')?.[1] ?? (() => 0.1)
+    return [['light', (x, y, z) => lerp(pale(x + j[0], y + j[1], z + j[2]), own(x, y, z), clamp(t(x, y, z), 0, 1))], ...list.filter(([role]) => role !== 'light')]
+  }
+  pieces.push(piece('body', { f: meld(0.09, coat, neckOn, 0.004), light: meldLight(0.16, coat, neckOn), ...box([0, by, 0], [0.46 * g, 0.75 * g, b.len / 2 + 0.6 * g]), tris: b.curls ? 3600 : 900, regions: bodyR, joins: b.curls ? [] : [neckOn, legsOn] }))
   const nl = len3(...n1), nd = n1.map((v) => v / nl)
   const along = 0.6
   const ring = (x, y, z) => smax(neck(x, y, z) - 0.028, Math.abs(x * nd[0] + y * nd[1] + z * nd[2] - nl * along) - 0.042, 0.012)
@@ -272,7 +334,7 @@ function dog(b) {
   const tagAt = add3(throat, [0, -0.05, 0.018])
   const tag = (x, y, z) => smax(len3(x - tagAt[0], y - tagAt[1], 0) - 0.06, Math.abs(z - tagAt[2]) - 0.013, 0.01)
   pieces.push(piece('neck', {
-    f: neck, ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: R.neck?.({ ...ctx, n1, nl, nd }) ?? [],
+    f: meld(0.09, neck, bodyOn), light: meldLight(0.16, neck, bodyOn), ...box([0, n1[1] / 2, n1[2] / 2], [0.42 * g, 0.62 * g, 0.55 * g]), tris: b.curls ? 500 : 360, regions: onward(R.neck?.({ ...ctx, n1, nl, nd, off: (p, r) => bodyOn(...p) > r + 0.02 }) ?? [], joints.neck, (x, y, z) => ((x * nd[0] + y * nd[1] + z * nd[2]) / nl - along) * 20 + 0.5), joins: b.curls ? [] : [bodyOn],
     extra: [
       { role: 'collar', f: ring, ...collarBox, step: 0.013, tris: 420 },
       { role: 'tag', f: tag, ...box(tagAt, 0.1), tris: 60 },
@@ -373,19 +435,22 @@ function dog(b) {
   const { a1, b1, a2, b2 } = joints
   const puff = (at, r) => (b.curls ? [tufts(E([0, at, 0], [r, r * 0.95, r]), 34, [0, at, 0], [r, r, r], 0.05)] : [])
   const feather = (y, z, r) => (b.feather ? [E([0, y, z], r)] : [])
-  const f1 = union(0.05, C([0, 0.02, 0], [0, -a1, 0], 0.135 * lt, 0.09 * lt))
-  const f2 = union(0.05, C([0, 0, 0], [0, -b1, 0], 0.09 * lt, 0.066 * lt), S([0, -b1, 0.005], 0.076 * lt), ...feather(-b1 * 0.3, -0.07, [0.03, b1 * 0.32, 0.06]), ...puff(-b1 * 0.72, 0.13))
-  const h1 = union(0.07, C([0, 0.02, 0], [0, -a2, 0], 0.17 * lt, 0.1 * lt), E([0, -a2 * 0.32, -0.05], [0.12 * lt, a2 * 0.46, 0.17 * lt]))
+  const f2 = union(0.05, C([0, 0, 0], [0, -b1, 0], 0.084 * lt, 0.066 * lt), S([0, -b1, 0.005], 0.076 * lt), ...feather(-b1 * 0.3, -0.07, [0.03, b1 * 0.32, 0.06]), ...puff(-b1 * 0.72, 0.13))
   // (The hock, the back leg's backward joint, is part of its shape.)
   const hock = [0, -b2 * 0.56, -0.17 * b2 - 0.03]
-  const h2 = union(0.045, C([0, 0, 0], hock, 0.1 * lt, 0.06 * lt), S(hock, 0.066 * lt), C(hock, [0, -b2, 0], 0.06 * lt, 0.062 * lt), ...(b.curls ? [tufts(E([0, -b2 * 0.76, -0.05], [0.13, 0.125, 0.13]), 34, [0, -b2 * 0.76, -0.05], [0.13, 0.13, 0.13], 0.05)] : []))
+  const h2 = union(0.045, C([0, 0, 0], hock, 0.094 * lt, 0.06 * lt), S(hock, 0.066 * lt), C(hock, [0, -b2, 0], 0.06 * lt, 0.062 * lt), ...(b.curls ? [tufts(E([0, -b2 * 0.76, -0.05], [0.13, 0.125, 0.13]), 34, [0, -b2 * 0.76, -0.05], [0.13, 0.13, 0.13], 0.05)] : []))
   const w = 0.24 * lt + 0.03
   const legBox = (l, r = w) => ({ lo: [-r, -l - r, -r - 0.16], hi: [r, r, r + 0.03] })
   const legR = (key, extraCtx) => R[key]?.({ ...ctx, ...joints, ...extraCtx }) ?? []
-  pieces.push(piece('foreUpper', { f: f1, ...legBox(a1), err: 0.0035, tris: 200, regions: legR('foreUpper') }))
-  pieces.push(piece('foreLower', { f: f2, ...legBox(b1), err: 0.0035, tris: b.curls ? 700 : 240, regions: legR('foreLower') }))
-  pieces.push(piece('hindUpper', { f: h1, ...legBox(a2, 0.3 * lt), err: 0.0035, tris: 260, regions: legR('hindUpper') }))
-  pieces.push(piece('hindLower', { f: h2, ...legBox(b2), err: 0.0035, tris: b.curls ? 760 : 280, regions: legR('hindLower') }))
+  const lit = (f, g, a) => (b.curls ? undefined : meldLight(0.08, f, (x, y, z) => g(x, y + a, z)))
+  const limb = (key, j, a, f, next) => {
+    const on = (x, y, z) => body(x + j[0], y + j[1], z + j[2])
+    return { light: lit(f, next, a), regions: (key === 'foreUpper' && R[key] ? onward : (r) => r)(legR(key, { off: (p, r) => on(...p) > r + 0.02 && p[1] > r - a }), j, (x, y, z) => on(x, y, z) / 0.12), joins: b.curls ? [] : [on] }
+  }
+  pieces.push(piece('foreUpper', { f: f1, ...legBox(a1), err: 0.0035, tris: 200, ...limb('foreUpper', joints.front, a1, f1, f2) }))
+  pieces.push(piece('foreLower', { f: f2, ...legBox(b1), err: 0.0035, tris: b.curls ? 700 : 240, regions: legR('foreLower'), light: lit(f2, f1, -a1) }))
+  pieces.push(piece('hindUpper', { f: h1, ...legBox(a2, 0.3 * lt), err: 0.0035, tris: 260, ...limb('hindUpper', joints.hind, a2, h1, h2) }))
+  pieces.push(piece('hindLower', { f: h2, ...legBox(b2), err: 0.0035, tris: b.curls ? 760 : 280, regions: legR('hindLower'), light: lit(h2, h1, -a2) }))
   // A paw: four toes in a row, grooves between, a claw on each.
   const q = b.paw
   const toes = [-1.5, -0.5, 0.5, 1.5].map((i) => [i * 0.052 * q, -ph + 0.052 * q, (Math.abs(i) > 1 ? 0.1 : 0.135) * q])
@@ -472,16 +537,19 @@ function spots(n, lo, hi, r) {
   }
 }
 // Spots that sit on the surface: scattered over the shell of a box shape.
-const shell = (n, c, r, q, f) => {
+// (off(p, r): whether one there is clear of the piece's joins, so none is cut in half; none touch.)
+export const shell = (n, c, r, q, f, off = () => true) => {
+  const kept = []
   const list = Array.from({ length: n }, (_, i) => {
     // (Evenly round it: the golden spiral, nudged.)
     const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + rnd() * 0.5, m = Math.sqrt(1 - y * y)
     const p = [c[0] + r[0] * m * Math.cos(a), c[1] + r[1] * m * Math.sin(a), c[2] + r[2] * y]
     return [...(f ? onto(f, p) : p), lerp(q[0], q[1], rnd() ** 1.5)]
   })
+  for (const s of list) if (off(s.slice(0, 3), s[3]) && kept.every((k) => len3(s[0] - k[0], s[1] - k[1], s[2] - k[2]) > s[3] + k[3] + 0.03)) kept.push(s)
   return (x, y, z) => {
     let d = 1
-    for (const [a, b, e, k] of list) d = Math.min(d, len3(x - a, y - b, z - e) - k)
+    for (const [a, b, e, k] of kept) d = Math.min(d, len3(x - a, y - b, z - e) - k)
     return d + 0.01 * Math.sin(x * 31 + y * 27 + z * 25)
   }
 }
@@ -548,7 +616,7 @@ const BREEDS = {
     regions: {
       body: (c) => [
         ['light', bellyBib(0.2, 0.26, 0.03, 1.6)(c)],
-        ['mark', (x, y, z) => -(y - c.by - 0.02) + 0.03 * Math.sin(z * 8) + Math.max(0, z - c.z1 + 0.05) * 0.9],
+        ['mark', (x, y, z) => -(y - c.by - 0.02) + 0.03 * Math.sin(z * 8) + Math.max(0, z - c.z1 + 0.3) * 2.6],
       ],
       neck: () => [['light', (x, y, z) => y - z * 1.25 + 0.05]],
       head: ({ s, ears }) => [['light', (x, y, z) => {
@@ -592,15 +660,15 @@ const BREEDS = {
   dalmatian: {
     ...base, girth: 0.96, neck: 0.62, tail: 'whip', tailLen: 1, muzzle: [0.25, 0.98], legs: 1.08, spots: true,
     regions: {
-      body: ({ by, g, f }) => [['mark', shell(80, [0, by, 0], [0.33 * g, 0.4 * g, 0.95], [0.035, 0.085], f)]],
-      neck: ({ n1 }) => [['mark', shell(13, n1.map((v) => v / 2), [0.23, 0.32, 0.26], [0.03, 0.055])]],
+      body: ({ by, g, f, off }) => [['mark', shell(130, [0, by, 0], [0.33 * g, 0.4 * g, 0.95], [0.035, 0.085], f, off)]],
+      neck: ({ n1, off }) => [['mark', shell(26, n1.map((v) => v / 2), [0.23, 0.32, 0.26], [0.03, 0.055], undefined, off)]],
       head: ({ s, ears, headF }) => [
         ['mark', (x, y, z) => Math.max(Math.min(...ears.map((e) => e(x, y, z))) - 0.012, 0.235 * s - Math.abs(x))],
         ['mark', shell(26, [0, 0.07, 0.16], [0.26, 0.24, 0.36], [0.016, 0.036], headF)],
       ],
-      foreUpper: ({ a1 }) => [['mark', shell(6, [0, -a1 / 2, 0], [0.11, 0.12, a1 / 2], [0.03, 0.05])]],
+      foreUpper: ({ a1, off }) => [['mark', shell(14, [0, -a1 / 2, 0], [0.11, a1 / 2, 0.12], [0.03, 0.05], undefined, off)]],
       foreLower: ({ b1 }) => [['mark', shell(8, [0, -b1 / 2, 0], [0.075, b1 / 2, 0.075], [0.025, 0.04])]],
-      hindUpper: ({ a2 }) => [['mark', shell(8, [0, -a2 / 2, 0], [0.14, a2 / 2, 0.16], [0.03, 0.055])]],
+      hindUpper: ({ a2, off }) => [['mark', shell(18, [0, -a2 / 2, 0], [0.14, a2 / 2, 0.16], [0.03, 0.055], undefined, off)]],
       hindLower: ({ b2 }) => [['mark', shell(7, [0, -b2 * 0.4, -0.05], [0.07, b2 / 2, 0.09], [0.025, 0.04])]],
       tail: ({ T }) => [['mark', shell(7, [0, 0, T * 0.45], [0.05, 0.06, T * 0.42], [0.025, 0.04])]],
     },

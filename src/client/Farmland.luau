@@ -42,7 +42,21 @@ local IslandTemple = require(Shared:WaitForChild("IslandTemple")) :: any
 local DesertTown = require(Shared:WaitForChild("DesertTown")) :: any
 local DesertSites = require(Shared:WaitForChild("DesertSites")) :: any
 local DesertPlaces = require(Shared:WaitForChild("DesertPlaces")) :: any
+local SnowTown = require(Shared:WaitForChild("SnowTown")) :: any
+local SnowPlaces = require(Shared:WaitForChild("SnowPlaces")) :: any
+local SnowLifts = require(Shared:WaitForChild("SnowLifts")) :: any
+local SnowSlopes = require(Shared:WaitForChild("SnowSlopes")) :: any
+local SnowWoods = require(Shared:WaitForChild("SnowWoods")) :: any
 local IslandRaces = require(Shared:WaitForChild("IslandRaces")) :: any
+local DesertRally = require(Shared:WaitForChild("DesertRally")) :: any
+local DesertSpeed = require(Shared:WaitForChild("DesertSpeed")) :: any
+local IceRaces = require(Shared:WaitForChild("IceRaces")) :: any
+local SnowLake = require(Shared:WaitForChild("SnowLake")) :: any
+local SnowLeapSite = require(Shared:WaitForChild("SnowLeapSite")) :: any
+local ValePlaces = require(Shared:WaitForChild("ValePlaces")) :: any
+local DesertHQ = require(Shared:WaitForChild("DesertHQ")) :: any
+local DesertCover = require(Shared:WaitForChild("DesertCover")) :: any
+local DesertQuests = require(Shared:WaitForChild("DesertQuests")) :: any
 local IslandRentals = require(Shared:WaitForChild("IslandRentals")) :: any
 local GroundCover = require(Shared:WaitForChild("GroundCover")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -56,6 +70,7 @@ local Detail = require(script.Parent.Detail)
 local FadeIn = require(script.Parent.FadeIn)
 local TownTrees = require(script.Parent.TownTrees)
 local InsidePeople = require(script.Parent.InsidePeople)
+local AnimalMeshes = require(script.Parent.AnimalMeshes)
 
 local Farmland = {}
 
@@ -175,6 +190,11 @@ end
 -- One piece as a part, at frame (the yard's level, along the road, away from it).
 local function make(p: any, frame: CFrame): (BasePart, CFrame)
 	local part: BasePart
+	if p.s == "Mesh" then
+		-- One of the animals' (shared/Animals).
+		local at = frame * rest(p)
+		return AnimalMeshes.make(p, at), at
+	end
 	if p.s == "Wedge" then
 		part = Instance.new("WedgePart")
 	elseif p.s == "Truss" then
@@ -223,6 +243,13 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		part:SetAttribute("Night", p.lamp)
 		part:AddTag("Lantern")
 	end
+	if p.room then
+		-- A window of a building nobody can walk into, on a solid wall block: a furnished room is cut
+		-- in behind it near the camera (client/WindowRooms), lit some nights (client/WindowLights).
+		part:SetAttribute("RoomKind", p.room)
+		-- (An abandoned one never lights: WindowLights only knows "Window".)
+		part:AddTag(if string.sub(p.room, 1, 5) == "ruin:" then "SeeGlass" else "Window")
+	end
 	if p.light then
 		-- A lamp that lights its surroundings (the Temple of the Sun's lanterns, braziers and lava).
 		local l = Instance.new("PointLight")
@@ -230,6 +257,8 @@ local function make(p: any, frame: CFrame): (BasePart, CFrame)
 		l.Brightness = p.light.brightness
 		l.Color = Color3.fromHex(p.light.colour)
 		l.Shadows = false
+		l:SetAttribute("Full", p.light.brightness)
+		l:AddTag("PlaceLight") -- (client/IslandTemple dims the shaft's from inside its vault)
 		l.Parent = part
 	end
 	if p.fire then
@@ -429,7 +458,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			if p.s == "Model" then
 				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
-				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near" })
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
 				if tree then
 					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
 					tree.Parent = m
@@ -455,7 +484,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 				end
 			end
 			if p.a and f.animals then
-				table.insert(f.moving, { part = part, animal = f.animals[p.a], rest = rest(p), flap = p.flap })
+				table.insert(f.moving, { part = part, animal = f.animals[p.a], p = p, own = AnimalMeshes.own(p) })
 			end
 			if p.spin then
 				-- Turn about the hub: the blade's own frame, spun about its v axis.
@@ -499,18 +528,11 @@ local function dropBlades(f: Farm, model: Model)
 	end
 end
 
--- Where an animal is at time t: walking round its little circle (birds: a wide one, high up),
--- facing the way it goes.
-local function pose(a: any, t: number): CFrame
-	local th = a.phase + t * a.speed
-	local at = Vector3.new(a.x + math.cos(th) * a.r, a.y, a.z + math.sin(th) * a.r)
-	local s = if a.speed < 0 then -1 else 1
-	local dir = Vector3.new(-math.sin(th) * s, 0, math.cos(th) * s)
-	return CFrame.lookAt(at, at + dir)
-end
-
 -- The field cells built round the player (for Farmland.animalsNear).
 local liveCells: { [number]: any } = {}
+
+-- (Things that move and are drawn from the same pieces: client/SnowLifts' chairs and cabins.)
+Farmland.makePart = make
 
 -- The animals grazing in the fields within reach of p, drawn up close right now: { kind, at }
 -- (client/PlaceSounds calls the moos and baas from them). Birds aren't counted.
@@ -627,7 +649,9 @@ function Farmland.start()
 				footing = true,
 			})
 		end
-		-- Downtown Highvale's buildings and blocks.
+		-- Downtown Highvale's buildings and blocks. (In a frame of their own: working them all out
+		-- takes a while, as the player's town comes in.)
+		task.wait()
 		for _, s in Downtown.spots(Landscape, Catalog.SEASON) do
 			local at = Vector3.new(s.x, s.y - SINK, s.z)
 			table.insert(farms, {
@@ -668,8 +692,15 @@ function Farmland.start()
 		-- best-time boards (shared/IslandRaces), the Island Rentals stand (shared/IslandRentals) and the
 		-- Temple of the Sun's still pieces (shared/IslandTemple: the cave, the altar, the shaft, the vault).
 		-- Then the Sundown Badlands: Cactus Junction (shared/DesertTown: the gas station, the Rusty Spur,
-		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti).
-		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots() } do
+		-- Prickly Pete's, the Starlite Motor Inn, the water tower, the arch, poles and cacti), and the
+		-- canyon rally's arches, boards, chevrons and crossbucks (shared/DesertRally), the salt
+		-- flats' Speed Trap (shared/DesertSpeed), Rally HQ (shared/DesertHQ), and the open
+		-- ground's plants, rocks and left-behinds (shared/DesertCover). Then Snowcrest Peaks:
+		-- Alpenglow Village and Peak Fuel (shared/SnowTown), the places
+		-- round its valley (shared/SnowPlaces), its lifts (shared/SnowLifts), what stands along its
+		-- ski runs (shared/SnowSlopes), its ice races' gates and boards (shared/IceRaces), the lake's stand
+		-- and tower (shared/SnowLake), Eagle Leap (shared/SnowLeapSite), its secret (shared/ValePlaces) and its pinewoods (shared/SnowWoods).
+		for _, list in { Island.roadSpots(), IslandTown.spots(Catalog.SEASON), IslandCoast.spots(), IslandSpots.spots(), IslandEmber.spots(), IslandJungle.spots(), IslandCover.spots(), IslandSites.spots(), IslandRaces.spots(), IslandRentals.spots(), IslandTemple.spots(), DesertTown.spots(Catalog.SEASON), DesertSites.spots(), DesertPlaces.spots(), DesertRally.spots(), DesertSpeed.spots(), DesertHQ.spots(), DesertQuests.spots(), DesertCover.spots(), SnowTown.spots(Catalog.SEASON), SnowPlaces.spots(), SnowLifts.spots(), SnowSlopes.spots(), IceRaces.spots(), SnowLake.spots(), SnowLeapSite.spots(), ValePlaces.spots(), SnowWoods.spots() } do
 			for _, s in list do
 				local at = Vector3.new(s.x, s.y - SINK, s.z)
 				table.insert(farms, {
@@ -1086,19 +1117,17 @@ function Farmland.start()
 			-- The animals round the player.
 			for _, c in cells do
 				if c.near and #c.moving > 0 then
-					local poses: { [any]: CFrame } = {}
+					local poses: { [any]: { at: CFrame, bones: { [string]: CFrame } } } = {}
 					for _, mv in c.moving do
-						local at = poses[mv.animal]
-						if not at then
-							at = pose(mv.animal, spin)
-							poses[mv.animal] = at
-						end
-						local cf = at * mv.rest
-						if mv.flap then
-							cf *= CFrame.Angles(0, 0, mv.flap * math.sin(spin * 9 + mv.animal.phase) * 0.6)
+						local a = mv.animal
+						local now = poses[a]
+						if not now then
+							local at, state = AnimalMeshes.roam(a, a.model, spin)
+							now = { at = at, bones = AnimalMeshes.bones(a.model, 1, state) }
+							poses[a] = now
 						end
 						table.insert(list, mv.part)
-						table.insert(cfs, cf)
+						table.insert(cfs, now.at * (now.bones[mv.p.bone] or now.bones.body) * mv.own * AnimalMeshes.turnOf(mv.p))
 					end
 				end
 			end

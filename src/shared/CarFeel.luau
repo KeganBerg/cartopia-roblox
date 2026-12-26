@@ -47,7 +47,8 @@ CarFeel.TOP_MIN, CarFeel.TOP_MAX = 55, 115
 CarFeel.ACCEL_LOW, CarFeel.ACCEL_HIGH = 24, 49 -- pull at PI 30 and at PI 120
 CarFeel.ACCEL_MIN, CarFeel.ACCEL_MAX = 22, 56
 
-export type Tune = { top: number, accel: number }
+-- (brake, turn: what ice leaves of them, shared/Ice; left out, a road's.)
+export type Tune = { top: number, accel: number, brake: number?, turn: number? }
 
 -- The tune for a car of this PI (no PI known: the old middle-of-the-road car, TOP and ACCEL).
 function CarFeel.tune(pi: number?): Tune
@@ -97,6 +98,7 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 	steer = math.clamp(steer, -1, 1)
 	local base = if tune then tune.top else CarFeel.TOP
 	local accel = if tune then tune.accel else CarFeel.ACCEL
+	local braking = CarFeel.BRAKE * (if tune and tune.brake then tune.brake else 1)
 	local top = base * (if boost then CarFeel.BOOST else 1)
 	local speed = s.speed
 	local before = speed
@@ -110,13 +112,13 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 			speed = toward(speed, top, CarFeel.OVER * dt)
 		end
 	elseif throttle < -0.05 and speed > 0.5 then
-		speed = math.max(speed - CarFeel.BRAKE * -throttle * dt, 0)
+		speed = math.max(speed - braking * -throttle * dt, 0)
 	elseif throttle < -0.05 then
 		-- Stopped (or backing up): reverse, gently.
 		speed = math.max(speed - accel * 0.6 * -throttle * dt, -CarFeel.REVERSE)
 	elseif throttle > 0.05 then
 		-- Forward pressed while rolling backwards: brake first.
-		speed = math.min(speed + CarFeel.BRAKE * throttle * dt, 0)
+		speed = math.min(speed + braking * throttle * dt, 0)
 	else
 		speed = toward(speed, 0, (CarFeel.COAST + math.abs(speed) * 0.04) * dt)
 	end
@@ -127,7 +129,7 @@ function CarFeel.step(s: State, dt: number, throttle: number, steer: number, boo
 	-- The wheel turns in and back at a steady rate, so a key press doesn't snap the car round.
 	local rate = if math.abs(steer) > math.abs(s.steer) and steer * s.steer >= 0 then CarFeel.STEER_IN else CarFeel.STEER_OUT
 	local wheel = toward(s.steer, steer, rate * dt)
-	local want = math.sign(speed) * CarFeel.turnRate(math.abs(speed)) * wheel
+	local want = math.sign(speed) * CarFeel.turnRate(math.abs(speed)) * wheel * (if tune and tune.turn then tune.turn else 1)
 	local turn = s.turn + (want - s.turn) * (1 - math.exp(-CarFeel.TURN_EASE * dt))
 	if math.abs(turn) < 1e-4 and want == 0 then
 		turn = 0

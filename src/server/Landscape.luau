@@ -20,6 +20,7 @@ local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
+local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
@@ -29,20 +30,23 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
--- (And the Sundown Badlands' past its +x/+z corner, shared/Desert.)
+-- (And the Sundown Badlands' past its +x/+z corner, shared/Desert; Snowcrest Peaks' past its
+-- +x/-z corner, shared/Snowcrest.)
 local function sampleAt(x: number, z: number): any
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
 			return Edge.sample(x, z)
 		elseif Desert.near(x, z, 40) then
 			return Desert.sample(x, z)
+		elseif Snowcrest.near(x, z, 40) then
+			return Snowcrest.sample(x, z)
 		end
 	end
 	return Land.sample(x, z)
 end
 local function insideAt(x: number, z: number): boolean
 	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
-	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z)
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z)
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
 	if Edge.inside(x, z) then
@@ -51,6 +55,9 @@ local function materialAt(x: number, z: number, s: any, slope: number, season: s
 	if Desert.inside(x, z) then
 		-- (Its ground types frayed into each other: shared/GroundBlend.)
 		return GroundBlend.desert(x, z, s, slope, season)
+	end
+	if Snowcrest.inside(x, z) then
+		return Snowcrest.material(x, z, s, slope, season)
 	end
 	return Land.material(x, z, s, slope, season)
 end
@@ -88,9 +95,14 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Grass = Enum.Material.Grass,
 	LeafyGrass = Enum.Material.LeafyGrass,
 	Mud = Enum.Material.Mud,
+	-- (The desert's red rock. Of the nine stones tried on the same cliff, the only one that draws
+	-- red, smooth and layered: Concrete comes out beige and blocky, Slate mauve, Studio 2026-12-26.)
 	Sandstone = Enum.Material.Sandstone,
 	Limestone = Enum.Material.Limestone,
 	Salt = Enum.Material.Salt,
+	-- (Snowcrest Peaks' frozen lake and glacier, shared/Snowcrest.)
+	Ice = Enum.Material.Ice,
+	Glacier = Enum.Material.Glacier,
 }
 
 -- The farmland's crops (LeafyGrass) through the year.
@@ -108,7 +120,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#868a90" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#a4a6ab" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -192,6 +204,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 	-- ... and close to each portal, the floor's top and material (see FLOOR_IN).
 	local boreFloor: { { number } } = {}
 	local boreFloorMat: { { Enum.Material } } = {}
+	-- The Lucky Strike Mine's hill over its tunnel (by column): its top and what it's made of there.
+	-- (Cut open to the sky, the tunnel left a slot up the whole cliff over its portal, audit 2026-12-26.)
+	local overTop: { [number]: number }, overMat: { [number]: Enum.Material } = {}, {}
 	-- Winter: where the lake is iced over, the ice's fill height (see Land.iceLine).
 	local frozen = season == "winter"
 	local icy: { { number } } = {}
@@ -257,6 +272,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					exact = sampleAt(x, z)
 					h = exact.h
 					apron = true
+					local hill = Desert.sample(x, z, true)
+					if hill.h > h + Desert.MINE_ROOF then
+						local key = u * CHUNK + v + 1
+						overTop[key] = hill.h
+						overMat[key] = MATERIALS[materialAt(x, z, hill, 1.5, season)] or Enum.Material.Rock
+						top = math.max(top, hill.h)
+					end
 				end
 			end
 			local l, r, dn, up = H[u + 1][v + 2], H[u + 3][v + 2], H[u + 2][v + 1], H[u + 2][v + 3]
@@ -282,7 +304,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				end
 			end
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
-			local low = math.min(h, l, r, dn, up) - 12
+			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
+			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
+			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3]) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
@@ -329,6 +353,7 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 			local floor, m, water = floors[u][v], mats[u][v], wet[u][v]
 			local ice = icy[u][v]
 			local br, bf = boreRoof[u][v], boreFloor[u][v]
+			local over = overTop[(u - 1) * CHUNK + v]
 			for y = 1, ny do
 				local lo = y0 + (y - 1) * V
 				local hi = lo + V
@@ -349,6 +374,13 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				if hi <= floor then
 					continue
 				end
+				if over and lo >= h + Desert.MINE_ROOF then
+					local solid = math.clamp((over - SURFACE_LIFT - lo) / V, 0, 1)
+					if solid > 0 then
+						material[u][y][v], occupancy[u][y][v] = overMat[(u - 1) * CHUNK + v], solid
+					end
+					continue
+				end
 				local solid = math.clamp((h - SURFACE_LIFT - lo) / V, 0, 1)
 				local iced = if ice then math.clamp((ice - lo) / V, 0, 1) else 0
 				if iced > solid then
@@ -362,13 +394,21 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
-					if deep and fill == Enum.Material.Rock and h - floor > CLIFF then
+					local sheer = h - floor > CLIFF
+					if sheer or (season == "winter" and deep) then
+						-- (In winter all the rim's rock, not only its sheer faces: the gentler rock at their
+						-- foot kept a darker stone, along a zigzag line, Studio 2026-12-26.)
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
-						if m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
+						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
-							-- banded, not one plain fill.
+							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
+						elseif sheer and ((deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone or m == Enum.Material.Sand) then
+							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
+							-- each column's top, showed as rows of yellow dots, and run on across the face as
+							-- stair-stepped yellow stripes (Studio, 2026-12-26).
+							fill = Enum.Material.Sandstone
 						end
 					end
 					if water and solid < 0.5 then
@@ -433,7 +473,7 @@ local function bridge(parent: Instance)
 		local z = b.z0 + 8
 		while z < b.z1 do
 			part("Post", Vector3.new(1, 4.5, 1), Vector3.new(railX, top + 2.25, z), RED).CanCollide = false
-			z += 48
+			z += 16
 		end
 	end
 	-- Pillars, in pairs, down into the lake bed.
@@ -455,7 +495,14 @@ local function bridge(parent: Instance)
 			part("Tower", Vector3.new(5, TOWER, 5), Vector3.new(tx, top + TOWER / 2 - 2, tz), RED)
 			for _, dir in { -1, 1 } do
 				for k = 1, 3 do
-					local foot = Vector3.new(tx, top + 4.5, tz + dir * (40 + k * 45))
+					-- Its foot is held by a steel bracket out from the deck's edge (it used to end in
+					-- the air, over the water outside the rail).
+					local fz = tz + dir * (40 + k * 45)
+					local foot = Vector3.new(tx, top + 0.2, fz)
+					local edge = Land.ROAD_HALF + 4 -- the walkway's
+					local reach = Land.ROAD_HALF + 7 + 1 - edge
+					part("CableArm", Vector3.new(reach, 1.2, 2.4), Vector3.new(b.x + side * (edge + reach / 2), top - 0.9, fz), RED).CanCollide = false
+					part("CableSocket", Vector3.new(1.3, 1.6, 1.8), Vector3.new(tx, top + 0.5, fz), Color3.fromHex("#8b1a1a")).CanCollide = false
 					local head = Vector3.new(tx, top + TOWER - 8 - k * 4, tz)
 					local cable = part("Cable", Vector3.new(0.6, 0.6, (head - foot).Magnitude), (head + foot) / 2, Color3.fromHex("#eeeeee"))
 					cable.CFrame = CFrame.lookAt((head + foot) / 2, head)
@@ -713,6 +760,36 @@ local function desertWalls(parent: Instance)
 	m.Parent = parent
 end
 
+-- Snowcrest Peaks' invisible walls (shared/Snowcrest.walls): round the valley at its mountains' foot
+-- and along Whitepine Pass's gorge, the same way.
+local function snowcrestWalls(parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = "SnowcrestWall"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local THICK, LOW, HIGH = 6, -60, 900
+	for _, w in Snowcrest.walls() do
+		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
+		local dx, dz = x1 - x0, z1 - z0
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 0.5 then
+			continue
+		end
+		local at = Vector3.new((x0 + x1) / 2, (LOW + HIGH) / 2, (z0 + z1) / 2)
+		local p = Instance.new("Part")
+		p.Name = "Snowcrest"
+		p.Anchored = true
+		-- (A little longer than its stretch, so the joins close.)
+		p.Size = Vector3.new(THICK, HIGH - LOW, len + THICK)
+		p.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+		p.Transparency = 1
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = m
+	end
+	m.Parent = parent
+end
+
 -- Where players are (their characters, or a part they stream round), for the build order.
 local RESORT = 0.5 -- seconds between re-sorts of the chunks still to build
 local FOCUS_REACH = 2400 -- studs round a player that are built before the rest
@@ -795,6 +872,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	FishingDeck.buildFrostfall(folder)
 	rimWall(folder)
 	desertWalls(folder)
+	snowcrestWalls(folder)
 	oldRoad(folder, season)
 	task.spawn(function()
 		local started = os.clock()
@@ -873,6 +951,28 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 					ez += S
 				end
 				ex += S
+			end
+			-- And Snowcrest Peaks past the +x/-z corner (shared/Snowcrest), after the desert's.
+			local SB = Snowcrest.BOX
+			local sxs, szs = {}, {}
+			for _, c in { { SB.u0, SB.v0 }, { SB.u1, SB.v0 }, { SB.u0, SB.v1 }, { SB.u1, SB.v1 } } do
+				local wx, wz = Snowcrest.toWorld(c[1], c[2])
+				table.insert(sxs, wx)
+				table.insert(szs, wz)
+			end
+			local sx = math.floor(math.min(table.unpack(sxs)) / S) * S
+			while sx < math.max(table.unpack(sxs)) do
+				local sz = math.floor(math.min(table.unpack(szs)) / S) * S
+				while sz < math.max(table.unpack(szs)) do
+					local mine = sx < lo or sx >= hi or sz < lo or sz >= hi
+					if mine and Snowcrest.near(sx + S / 2, sz + S / 2, S) then
+						-- (Nearest the gorge's mouth first.)
+						local u, v = Snowcrest.frame(sx + S / 2, sz + S / 2)
+						table.insert(chunks, { sx, sz, 2e9 + math.abs(u) + v })
+					end
+					sz += S
+				end
+				sx += S
 			end
 			table.sort(chunks, function(a, b)
 				return a[3] < b[3]

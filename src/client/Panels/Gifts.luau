@@ -29,7 +29,7 @@ local function avatar(parent: Instance, userId: number, name: string, kind: stri
 end
 
 function Gifts.open(ctx: any): Instance
-	local overlay, _sheet, body = Ui.panel(ctx.gui, "Friends helped you!", { width = 560, height = 720, onClose = ctx.close })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "Friends helped you!", { width = 560, height = 720, onClose = ctx.close })
 	local list = Ui.scroller({ Name = "List", Size = UDim2.new(1, 0, 1, -64), Parent = body })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
@@ -92,6 +92,19 @@ function Gifts.open(ctx: any): Instance
 				Postcards.face(grid, c.card, c.msg, tostring(c.name or c.town or "a friend"), UDim2.new(), i)
 			end
 		end
+		-- The card is as tall as what's in it: the list's padding, each part and the foot.
+		local tall = 12 + 64 - 8
+		if #notes == 0 and #cards == 0 then
+			tall += 90 + 8
+		end
+		if fuel > 0 or parts > 0 then
+			tall += 54 + 8
+		end
+		tall += #notes * (76 + 8)
+		if #cards > 0 then
+			tall += 32 + 8 + math.ceil(#cards / 2) * 150 - 10 + 8
+		end
+		Ui.fitPanel(sheet, tall, 720)
 		if #notes > 0 then
 			local busy = false
 			Ui.buy({ Name = "Collect", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(260, 52), Parent = foot }, "🎁 Collect", "green", function()

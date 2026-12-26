@@ -45,7 +45,17 @@ function FlashWarning.show(gui: Instance, done: (() -> ())?): Instance
 	local modal = Ui.new("TextButton", { Name = "FlashWarning", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#080c1e"), BackgroundTransparency = 0.28, BorderSizePixel = 0, ZIndex = z, Parent = gui })
 	modal.Selectable = false
 	local text = "Cartopia has flashing lights, like Rave Mode and the nightclub. They may trigger seizures for people with photosensitive epilepsy."
-	local textH = 4 * 20
+	-- (As tall as its lines: a fixed four left an empty strip under three.)
+	local lines, across = 1, 0
+	for _, word in string.split(Ui.translate(text), " ") do
+		local w = Ui.textWidth(word .. " ", 15) * 1.04
+		if across > 0 and across + w > W - 28 then
+			lines += 1
+			across = 0
+		end
+		across += w
+	end
+	local textH = lines * 20
 	local h = 53 + 12 + textH + 10 + 48 + 10 + 34 + 10 + 46 + 14
 	local drop = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 3), Size = UDim2.fromOffset(W, h), BackgroundColor3 = LINE, ZIndex = z, Parent = modal }, { Ui.corner(18) })
 	local card = Ui.new("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(0, -6), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.SHEET, ClipsDescendants = true, ZIndex = z, Parent = drop }, {
@@ -122,11 +132,16 @@ function FlashWarning.start(ctx: any)
 		waited += 0.25
 	end
 	if not Prefs.loaded or Prefs.get().flashHide then
+		Kit.launched()
+		Kit.pump() -- (whatever waited for this comes now, not a beat later)
 		return
 	end
 	-- (Not over a menu opened in the first moments: it waits for the town.)
 	Kit.push(ctx, "flashWarning", 0, function(done)
-		FlashWarning.show(ctx.gui, done)
+		FlashWarning.show(ctx.gui, function()
+			Kit.launched()
+			done()
+		end)
 	end, function()
 		return not Kit.menuOpen(ctx)
 	end)

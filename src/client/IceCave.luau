@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ModelShelf = require(script.Parent.ModelShelf)
 local Cave = require(Shared:WaitForChild("IceCave")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
 local DayNight = require(script.Parent.DayNight) :: any
@@ -386,6 +387,7 @@ function IceCave.start()
 				local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 120)
 				local cars = lib and lib:WaitForChild("Cars", 60)
 				if cars then
+					ModelShelf.want("Cars", c.model)
 					cars:WaitForChild(c.model, 30)
 				end
 				if not parent.Parent then

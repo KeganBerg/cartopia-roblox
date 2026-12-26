@@ -40,6 +40,9 @@ local RS = game:GetService("ReplicatedStorage")
 pcall(function()
 	emu.require(RS.Shared.Models.Builder).previewMeshes = true
 end)
+-- (Townspeople wear their meshes here as in the game, not the plain stand-ins they have until
+-- those arrive.)
+emu.require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.AvatarMeshes).preview = true
 local Places = emu.require(RS.Shared.Places)
 local Landscape = emu.require(RS.Shared.Landscape)
 
@@ -535,7 +538,8 @@ AREAS.island = {
 		local drop = -(Town.FLOOR - Island.WATER - Sunbird.DECK) - 0.45
 		local ship = {}
 		for _, p in Sunbird.pieces("down", 6, drop) do
-			if not p.who then
+			-- (Its far shape is never drawn with the near one: client/Island leaves it out.)
+			if not p.who and p.lod ~= "mid" then
 				table.insert(ship, p)
 			end
 		end
@@ -595,6 +599,34 @@ AREAS.desert = {
 						q.floorAt = Desert.sample(q.x, q.z).h
 					end
 				end
+			end
+		end
+		return out
+	end,
+}
+
+-- Snowcrest Peaks (shared/Snowcrest, shared/SnowTown, shared/SnowPlaces): what client/Farmland draws
+-- in Alpenglow Village, Peak Fuel and the places round the valley. Ground: the resort's own (Snowcrest.sample). (The pinewoods are the towns'
+-- own pine models: not pieces.)
+AREAS.snow = {
+	pieces = function()
+		local Snowcrest = emu.require(RS.Shared.Snowcrest)
+		local SnowTown = emu.require(RS.Shared.SnowTown)
+		local SINK = emu.require(RS.Shared.FarmProps).SINK
+		local out = {}
+		local spots = SnowTown.spots("winter")
+		for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake", "SnowLeapSite", "ValePlaces" } do
+			for _, s in emu.require(RS.Shared[from]).spots() do
+				table.insert(spots, s)
+			end
+		end
+		for _, s in spots do
+			local made = if s.make then s.make() else s.pieces
+			local n = #out
+			framed(made or {}, out, s.x, s.y - SINK, s.z, s.yaw or 0)
+			for i = n + 1, #out do
+				local q = out[i]
+				q.floorAt = Snowcrest.sample(q.x, q.z).h
 			end
 		end
 		return out
@@ -677,7 +709,7 @@ if spec.pieces then
 			local r = p.r or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
 			table.insert(parts, withGround({
 				name = `{area}.{p.n or p.name or p.tag or p.s or "Part"}#{i}`,
-				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" else (p.s or "Block"),
+				shape = if p.s == "Egg" then "Ball" elseif p.s == "Truss" then "Block" elseif p.s == "Mesh" then "mesh" else (p.s or "Block"),
 				size = { p.w, p.h, p.d },
 				cf = { p.x, p.y, p.z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] },
 				color = hex(p.c),
@@ -767,7 +799,9 @@ local parts, seen, stops = {}, {}, 0
 local function collect(): number
 	local added = 0
 	for _, d in game.Workspace:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 and not d:GetAttribute("AuditSkip") and not d:GetAttribute("AuditSeen") and not d:IsDescendantOf(character) and not d:IsDescendantOf(world) then
+		-- (Nor are parts parked far under the world: an animal made this frame waits there till it's
+		-- first posed. It's looked at once it's been put in its place.)
+		if d:IsA("BasePart") and d.Transparency < 1 and d.CFrame.Y > -5000 and not d:GetAttribute("AuditSkip") and not d:GetAttribute("AuditSeen") and not d:IsDescendantOf(character) and not d:IsDescendantOf(world) then
 			d:SetAttribute("AuditSeen", true)
 			local p = d.CFrame.Position
 			local key = string.format("%s|%.1f|%.1f|%.1f|%.2f", d.Name, p.X, p.Y, p.Z, d.Size.Magnitude)

@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ModelShelf = require(script.Parent.ModelShelf)
 local Layout = require(Shared:WaitForChild("Sewer")) :: any
 local Joe = require(Shared:WaitForChild("RatJoe")) :: any
 local Quests = require(Shared:WaitForChild("SideQuests")) :: any
@@ -470,6 +471,7 @@ crownRoom = function(f: Instance, c: CFrame)
 		local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 120)
 		local cars = lib and lib:WaitForChild("Cars", 60)
 		if cars then
+			ModelShelf.want("Cars", carId)
 			cars:WaitForChild(carId, 30)
 		end
 		if not f.Parent then

@@ -569,6 +569,7 @@ local function makeRider(color: string): any
 	local p = TownLife.person(`{riderCount}:rider`, "", { 0, 0 })
 	p.type = "walker"
 	p.look.hair = "helmet"
+	p.look.skirt, p.look.body = nil, "blocky" -- (the saddle poses are fitted to its legs)
 	p.look.hat = color
 	p.look.top = "jacket"
 	p.look.coat = "#24282c"
@@ -808,7 +809,7 @@ end
 local callRng = Random.new()
 local function serviceStep(dt: number, eye: Vector3, now: number)
 	local onCall: { Car } = {}
-	local phase = math.floor(now * 6) % 2 == 0
+	local phase = math.floor(now * (if Players.LocalPlayer:GetAttribute("CalmFlashing") == true then 1 else 6)) % 2 == 0
 	for _, c in cars do
 		local flash = c.flash
 		if not flash then

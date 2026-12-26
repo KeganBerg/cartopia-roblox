@@ -1,6 +1,7 @@
 --!strict
 -- Each player's settings, kept with their account as the web keeps them in the browser:
--- - sound (client/Sounds/Mixer: Music and Town sounds on/off and volume, the Effects volume);
+-- - sound (client/Sounds/Mixer: the Sound switch, and Music, Effects and Town sounds on/off with a
+--   volume each);
 -- - the rest of Menu > Settings and the one-time bits (client/Prefs, the web's lib/prefs.ts and
 --   game/flashing.ts): graphics, the FPS counter, reduce motion and flashing, the flashing
 --   warning's "Don't show me this again", the "Are you sure?" questions, and the tips seen.
@@ -28,7 +29,7 @@ Prefs.hasFound = function(_player: Player, _id: string): boolean
 end
 
 -- The places that can be found (their Warp rows wait until then; shared/Places.FINDABLE).
-Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true }
+Prefs.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, cometvault = true, snowcrest = true }
 local function cleanFound(raw: any): { string }
 	local out = {}
 	if type(raw) == "table" then
@@ -85,7 +86,7 @@ end
 
 local GRAPHICS = { auto = true, high = true, saver = true }
 -- Head title choices (shared/HeadTitles.clean, kept in step): "all", "none" or a title's name.
-local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true, ChaseTitle = true, JobTitle = true, HeistTitle = true, TrackTitle = true, NightTitle = true }
+local TITLES = { all = true, none = true, AuraName = true, KeyMasterTitle = true, HubTitle = true, AdventTitle = true, BossTitle = true, SideQuestTitle = true, TownTitle = true, EventTitle = true, HomeTitle = true, StreakTitle = true, ChaseTitle = true, JobTitle = true, HeistTitle = true, TrackTitle = true, NightTitle = true, SpeedTitle = true, LeapTitle = true }
 function Prefs.cleanTitle(v: any): string
 	return if type(v) == "string" and TITLES[v] then v else "all"
 end
@@ -116,6 +117,9 @@ function Prefs.cleanUi(raw: any): any
 		auraFx = bool(t.auraFx),
 		-- Police chases in the cities (client/Police).
 		chases = bool(t.chases),
+		-- Race requests from other players (Prefs.showTitle), and their aura effects (client/Auras).
+		raceAsks = bool(t.raceAsks),
+		otherAuras = bool(t.otherAuras),
 		-- The day Daily Rewards or the Daily Spin last popped up by itself (client/Popups/DailySpin).
 		autoDay = if type(t.autoDay) == "string" and string.match(t.autoDay, "^%d%d%d%d%-%d%d%-%d%d$") then t.autoDay else nil,
 	}
@@ -129,6 +133,11 @@ function Prefs.showTitle(player: Player, ui: any)
 	local fx = if ui and ui.auraFx == false then false else nil
 	if player:GetAttribute("AuraFx") ~= fx then
 		player:SetAttribute("AuraFx", fx)
+	end
+	-- Race requests off: server/Duels turns them down (init.server reads RaceAsks).
+	local asks = if ui and ui.raceAsks == false then false else nil
+	if player:GetAttribute("RaceAsks") ~= asks then
+		player:SetAttribute("RaceAsks", asks)
 	end
 	local pick = Prefs.cleanTitle(ui and ui.title)
 	if player:GetAttribute("HeadTitle") == pick then
@@ -154,6 +163,8 @@ function Prefs.clean(raw: any): any
 	local m = if type(t.music) == "table" then t.music else {}
 	local w = if type(t.town) == "table" then t.town else {}
 	return {
+		on = bool(t.on),
+		effectsOn = bool(t.effectsOn),
 		music = { on = bool(m.on), volume = vol(m.volume, 0.5) },
 		town = { on = bool(w.on), volume = vol(w.volume, 0.7) },
 		effects = vol(t.effects, 1),
@@ -246,10 +257,9 @@ function Prefs.start(store: any, remote: RemoteEvent, players: Players)
 		if hadEarly then
 			writeSoon(player)
 		end
-		if ok and saved ~= nil then
-			player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
-		end
-		-- Always set, so the client knows its settings are in (the flashing warning waits on it).
+		-- Always set, so the client knows its settings are in (the flashing warning waits on them, and
+		-- it sends no change back before then).
+		player:SetAttribute("SoundPrefs", HttpService:JSONEncode(p))
 		player:SetAttribute("UiPrefs", HttpService:JSONEncode(p.ui))
 		Prefs.showTitle(player, p.ui)
 		player:SetAttribute("FoundPlaces", HttpService:JSONEncode(p.found))

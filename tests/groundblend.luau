@@ -128,10 +128,10 @@ return function(test)
 		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
 	end)
 
-	test("groundblend: the rim's cliff faces are banded rock, broken up by broad snow only in winter", function()
-		local seen = { winter = {}, summer = {} }
+	test("groundblend: the rim's cliff faces are banded rock, in winter all snow", function()
+		local seen = { winter = {}, summer = {} } :: any
 		local n = 0
-		for y = 50, 260, 4 do
+		for y = 10, 140, 4 do
 			for z = -1700, -1100, 12 do
 				n += 1
 				for season, count in seen do
@@ -141,7 +141,22 @@ return function(test)
 			end
 		end
 		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
-		assert(seen.winter.Snow > n * 0.4 and seen.winter.Snow < n * 0.75, `{seen.winter.Snow} of {n} snowy`)
+		assert(seen.winter.Snow == n, `{seen.winter.Snow} of {n} snowy`)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
+	end)
+
+	test("groundblend: in winter snow lies up to a country road's asphalt, no brick verge", function()
+		local seen = 0
+		for x = 5400, 5600, 3 do
+			for z = 1700, 1900, 3 do
+				local s = Landscape.sample(x, z)
+				if s.road > Landscape.ROAD_HALF and s.road < Landscape.SHOULDER + Landscape.WORN and not (s.yard and s.yard < 12) then
+					seen += 1
+					local m = Landscape.material(x, z, s, 0, "winter")
+					assert(m == "Snow", `{m} beside the road at {x}, {z}`)
+				end
+			end
+		end
+		assert(seen > 100, `only {seen} samples`)
 	end)
 end

@@ -24,6 +24,7 @@ local Fw = require(Shared:WaitForChild("Fireworks")) :: any
 local Ui = require(script.Parent.Ui)
 local Motion = require(script.Parent.Motion)
 local Juice = require(script.Parent.Juice) :: any
+local Notices = require(script.Parent.Notices) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
 
 local Fireworks = {}
@@ -268,7 +269,8 @@ local function flash(s: Slot, c: Color3, strength: number)
 		return
 	end
 	s.light.Color = c:Lerp(Color3.new(1, 1, 1), 0.4)
-	s.light.Brightness = 5 * strength
+	-- (Gentler with Settings > Reduce flashing on.)
+	s.light.Brightness = (if Motion.calmFlash() then 1.2 else 5) * strength
 	TweenService:Create(s.light, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
 end
 
@@ -743,7 +745,14 @@ end
 
 -- ---------- The pill and the toasts ----------
 
-local function toast(text: string)
+-- In its turn in the main screen's one spot (client/Notices): it slid in over the flashing-lights
+-- warning (new-player tour, 2026-12-26). kind "tip" waits for the tutorial to end; "news" is about a
+-- show starting soon. Without a kind it answers the player's own tap, drawn at once.
+local function toast(text: string, kind: string?)
+	if kind then
+		Notices.toast(text, kind, "fireworks")
+		return
+	end
 	local pg = player:FindFirstChild("PlayerGui")
 	local hud = pg and pg:FindFirstChild("Cartopia")
 	local root = hud and hud:FindFirstChild("Root")
@@ -885,7 +894,7 @@ local function step()
 	if state.phase == "eve" and left <= Fw.WARN and left > Fw.COUNT and not warned[state.at] then
 		warned[state.at] = true
 		if dist > Fw.WATCH then
-			toast(`🎆 Fireworks over the Hub in {math.ceil(left / 60)} minutes! Watch to win an exclusive aura.`)
+			toast(`🎆 Fireworks over the Hub in {math.ceil(left / 60)} minutes! Watch to win an exclusive aura.`, "news")
 		end
 	end
 	if not teased and t > 5 then
@@ -893,10 +902,10 @@ local function step()
 		task.delay(25, function()
 			local s2 = Fw.state(workspace:GetServerTimeNow(), testAt)
 			if s2.phase == "tease" then
-				toast("🎆 Dec 31: fireworks over the Hub every hour! Watch one to win an exclusive aura.")
+				toast("🎆 Dec 31: fireworks over the Hub every hour! Watch one to win an exclusive aura.", "tip")
 			elseif s2.phase == "eve" then
 				local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
-				toast(`🎆 Fireworks over the Hub at {HubEv.localTime(s2.at)}! Watch one to win an exclusive aura.`)
+				toast(`🎆 Fireworks over the Hub at {HubEv.localTime(s2.at)}! Watch one to win an exclusive aura.`, "tip")
 			end
 		end)
 	end

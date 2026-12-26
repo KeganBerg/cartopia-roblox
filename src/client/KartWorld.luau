@@ -14,9 +14,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.ModelShelf)
 local data = require(Game.data) :: any
 local K = require(Game.kart) :: any
 local obstacles = require(Game.obstacles) :: any
+local WINTER = (require(ReplicatedStorage.Shared.Models.Catalog) :: any).SEASON == "winter"
 local Paint = require(ReplicatedStorage.Shared.Models.Paint)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local Mods = require(ReplicatedStorage.Shared.Models.Mods)
@@ -44,6 +46,8 @@ local Y_GROUND, Y_VERGE, Y_ROAD, Y_PAINT, Y_KERB, Y_MARK = -0.035, -0.005, 0.02,
 local THEMES = {
 	town = { ground = "#86d05a", verge = "#86d05a", kerb = { "#e53935", "#fafafa" }, barrier = "#eceff1", cap = "#c62828" },
 	docks = { ground = "#9aa3a9", verge = "#b0b6ba", kerb = { "#fbc02d", "#212121" }, barrier = "#cfd8dc", cap = "#fbc02d" },
+	-- The town's in winter, when its trees stand snow-laden (Catalog.SEASON).
+	townWinter = { ground = "#e8eef3", verge = "#e8eef3", kerb = { "#e53935", "#fafafa" }, barrier = "#cfd8dc", cap = "#c62828" },
 	desert = { ground = "#d9a46c", verge = "#c9925a", kerb = { "#e53935", "#fafafa" }, barrier = "#d7ccc8", cap = "#1565c0" },
 }
 -- The sponsor boards along the barrier, in invented names (KartScene ADS).
@@ -55,6 +59,10 @@ local FALLBACK = { "pizza", "donut", "burger", "diner", "motel", "carwash", "tir
 local RIDGES = {
 	town = {
 		{ r = 150, depth = 26, lo = 5, hi = 16, seed = 3, base = "#6fa548", top = "#4c8a3a", haze = 0.25 },
+		{ r = 182, depth = 30, lo = 22, hi = 50, seed = 7, base = "#5b7f6e", top = "#7e93a8", snow = 40, haze = 0.45 },
+	},
+	townWinter = {
+		{ r = 150, depth = 26, lo = 5, hi = 16, seed = 3, base = "#c9d6da", top = "#e6edf1", haze = 0.25 },
 		{ r = 182, depth = 30, lo = 22, hi = 50, seed = 7, base = "#5b7f6e", top = "#7e93a8", snow = 40, haze = 0.45 },
 	},
 	docks = {
@@ -106,9 +114,7 @@ local function rand(seed: number): () -> number
 end
 
 local function library(kind: string, id: string): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild(kind)
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find(kind, id)
 	if not src then
 		return nil
 	end
@@ -399,7 +405,17 @@ local function spots(t: any)
 		table.insert(l, i)
 		grid[k] = l
 	end
+	-- What's built already (the grandstands): { x, z, ry, half its width, its near side, its far
+	-- side }, which nothing after it may stand in.
+	local taken: { { number } } = {}
 	local function clearOf(x: number, z: number, d: number): boolean
+		local room = math.max(0.6, d - t.wall)
+		for _, b in taken do
+			local at = CFrame.Angles(0, -b[3], 0) * Vector3.new(x - b[1], 0, z - b[2])
+			if math.abs(at.X) < b[4] + room and at.Z < b[5] + room and at.Z > b[6] - room then
+				return false
+			end
+		end
 		local r = math.ceil(d / cell)
 		local cx, cz = math.floor(x / cell), math.floor(z / cell)
 		for a = -r, r do
@@ -431,7 +447,7 @@ local function spots(t: any)
 	local function outside(i: number): number
 		return if t.curve[i] < 0 then 1 else -1
 	end
-	return { clearOf = clearOf, along = along, outside = outside }
+	return { clearOf = clearOf, along = along, outside = outside, taken = taken }
 end
 
 -- A box in a spot's own frame: (lx, ly, lz) from its middle, turned ry.
@@ -608,6 +624,7 @@ local function trackside(into: Instance, t: any, sp: any)
 		end
 		local h = math.atan2(-t.nx[i0] * side, -t.nz[i0] * side)
 		local width, rows = 14, 5
+		table.insert(sp.taken, { x, z, h, width / 2 + 0.3, 0.5, -rows * 0.7 - 0.4 })
 		for r = 0, rows - 1 do
 			boxAt(into, x, z, h, 0, 0.17 + r * 0.2, -r * 0.7, width, 0.35 + r * 0.4, 0.7, if r % 2 == 1 then "#cfd8dc" else "#b0bec5", { Name = "Stand" })
 		end
@@ -619,26 +636,37 @@ local function trackside(into: Instance, t: any, sp: any)
 		-- The crowd: a fan in a bright top every half a unit or so along each row, painted on the
 		-- track side of one clear part a row (a part a fan was 300 parts a circuit).
 		local rr = rand(41 + k)
+		local skins = { "#f1c9a5", "#d9a077", "#a86f4a", "#7a4b30" }
 		local tops = { "#e53935", "#1e88e5", "#fdd835", "#43a047", "#8e24aa", "#fb8c00", "#ffffff", "#00acc1" }
 		for r = 0, rows - 1 do
-			local row = boxAt(into, x, z, h, 0, 0.35 + r * 0.4 + 0.2 + 0.18, -r * 0.7, width, 0.36, 0.22, "#ffffff", { Name = "Fans", Transparency = 1 })
+			local row = boxAt(into, x, z, h, 0, 0.35 + r * 0.4 + 0.25, -r * 0.7, width, 0.5, 0.22, "#ffffff", { Name = "Fans", Transparency = 1 })
 			local g = Instance.new("SurfaceGui")
 			g.Face = Enum.NormalId.Back -- +Z, toward the track
 			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			g.PixelsPerStud = 4
+			g.PixelsPerStud = 10
+			g.ClipsDescendants = true
 			g:SetAttribute("Strip", 0)
 			for c = 0, math.floor(width / 0.55) - 1 do
 				if (c * 7 + r * 3) % 5 == 0 then
 					continue
 				end
 				local lx = -width / 2 + 0.3 + c * 0.55 + (r % 2) * 0.2
-				local f = Instance.new("Frame")
-				-- The face is seen from +Z, so its left is the part's -X.
-				f.Position = UDim2.fromScale(0.5 + (lx - 0.15) / width, 0)
-				f.Size = UDim2.fromScale(0.3 / width, 1)
-				f.BorderSizePixel = 0
-				f.BackgroundColor3 = hex(tops[math.floor(rr() * #tops) + 1])
-				f.Parent = g
+				-- A round head over rounded shoulders, at every height from child to grown-up. (The
+				-- face is seen from +Z, so its left is the part's -X.)
+				local top = tops[math.floor(rr() * #tops) + 1]
+				local tall = 0.82 + rr() * 0.18
+				for _, shape in { { 0.34, 0.62, 0.38, top, 0.35 }, { 0.2, 0, 0.42, skins[math.floor(rr() * #skins) + 1], 0.5 } } do
+					local f = Instance.new("Frame")
+					f.AnchorPoint = Vector2.new(0.5, 0)
+					f.Position = UDim2.fromScale(0.5 + lx / width, 1 - tall + shape[2] * tall * 0.7)
+					f.Size = UDim2.fromScale(shape[1] / width, if shape[2] > 0 then 1 else shape[3] * tall)
+					f.BorderSizePixel = 0
+					f.BackgroundColor3 = hex(shape[4])
+					local round = Instance.new("UICorner")
+					round.CornerRadius = UDim.new(shape[5], 0)
+					round.Parent = f
+					f.Parent = g
+				end
 			end
 			g.Parent = row
 		end
@@ -716,7 +744,44 @@ local function townScenery(into: Instance, t: any, sp: any, pool: { string })
 	for i = 0, 27 do
 		local a, d = (i / 28) * math.pi * 2 + r() * 0.1, 105 + r() * 25
 		local w, h = 6 + r() * 6, 10 + r() * 26
-		part({ Name = "Tower", Size = Vector3.new(w, h, w) * S, CFrame = CFrame.new(W(math.cos(a) * d * 1.1, h / 2, math.sin(a) * d)), Color = hex(if i % 3 ~= 0 then "#cfd8dc" else "#b0bec5") }, into)
+		local at = CFrame.new(W(math.cos(a) * d * 1.1, h / 2, math.sin(a) * d))
+		part({ Name = "Tower", Size = Vector3.new(w, h, w) * S, CFrame = at, Color = hex(if i % 3 ~= 0 then "#cfd8dc" else "#b0bec5") }, into)
+		-- Bands of windows a few storeys deep, a roof's edge and its plant room, as an office tower's.
+		local bands = math.max(2, math.floor(h / 3.4))
+		local step = (h - 1.6) / bands
+		for b = 0, bands - 1 do
+			part({ Name = "Windows", Size = Vector3.new(w + 0.12, step * 0.62, w + 0.12) * S, CFrame = at * CFrame.new(0, (-h / 2 + 1.4 + (b + 0.5) * step) * S, 0), Color = hex(if i % 2 == 0 then "#7fa3bd" else "#6d8ea6") }, into)
+		end
+		part({ Name = "Tower", Size = Vector3.new(w + 0.3, 0.4, w + 0.3) * S, CFrame = at * CFrame.new(0, (h / 2 + 0.1) * S, 0), Color = hex("#90a4ae") }, into)
+		part({ Name = "Tower", Size = Vector3.new(w * 0.45, 1.4, w * 0.4) * S, CFrame = at * CFrame.new(w * 0.12 * S, (h / 2 + 0.9) * S, 0), Color = hex("#a4b3bb") }, into)
+	end
+end
+
+-- A shipping container standing `up` off the quay: the box, its frame (corner posts and rails,
+-- proud of the corrugated sides), the ribs down each side, and the doors' locking bars.
+local function container(into: Instance, x: number, z: number, ry: number, up: number, color: string)
+	local base = hex(color)
+	local dark = "#" .. base:Lerp(Color3.new(0, 0, 0), 0.3):ToHex()
+	local w, h, l = 1.15, 1.2, 2.8
+	boxAt(into, x, z, ry, 0, up + h / 2, 0, w - 0.08, h - 0.04, l - 0.08, color, { Name = "Container" })
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			boxAt(into, x, z, ry, sx * (w / 2 - 0.05), up + h / 2, sz * (l / 2 - 0.05), 0.1, h, 0.1, dark, { Name = "Frame" })
+		end
+		for _, y in { 0.05, h - 0.05 } do
+			boxAt(into, x, z, ry, sx * (w / 2 - 0.045), up + y, 0, 0.08, 0.1, l - 0.2, dark, { Name = "Frame" })
+		end
+		for k = -3, 3 do
+			boxAt(into, x, z, ry, sx * (w / 2 - 0.035), up + h / 2, k * 0.36, 0.05, h - 0.2, 0.14, color, { Name = "Rib" })
+		end
+	end
+	for _, sz in { -1, 1 } do
+		for _, y in { 0.05, h - 0.05 } do
+			boxAt(into, x, z, ry, 0, up + y, sz * (l / 2 - 0.045), w - 0.2, 0.1, 0.08, dark, { Name = "Frame" })
+		end
+		for _, dx in { -0.3, -0.12, 0.12, 0.3 } do
+			boxAt(into, x, z, ry, dx, up + h / 2, sz * (l / 2 - 0.03), 0.04, h - 0.2, 0.05, "#cfd8dc", { Name = "Bar" })
+		end
 	end
 end
 
@@ -733,9 +798,15 @@ local function docksScenery(into: Instance, t: any, sp: any)
 				continue
 			end
 			local n = 1 + math.floor(p.r() * 3)
-			local c = colors[math.floor(p.r() * #colors) + 1]
-			-- A stack is all one colour, so one box as tall as n of them.
-			boxAt(into, p.x, p.z, p.ry + math.pi / 2, 0, n * 0.6, 0, 1.15, n * 1.2, 2.8, c, { Name = "Container" })
+			local first = math.floor(p.r() * #colors)
+			local stack = Instance.new("Model")
+			stack.Name = "Stack"
+			for k = 0, n - 1 do
+				container(stack, p.x, p.z, p.ry + math.pi / 2, k * 1.22, colors[(first + k * 2) % #colors + 1])
+			end
+			stack.WorldPivot = CFrame.new(W(p.x, 0, p.z))
+			stack.Parent = into
+			far(stack, n)
 			-- The ground under the stack is quay too.
 			boxAt(into, p.x, p.z, p.ry, 0, Y_VERGE - 0.22, 0, 3.2, 0.44, 3.2, "#b0b6ba", { Name = "Quay" })
 		end
@@ -750,6 +821,27 @@ local function docksScenery(into: Instance, t: any, sp: any)
 			for _, dz in { -1.6, 1.6 } do
 				boxAt(into, c.x, c.z, c.ry, dx, 4.5, dz, 0.35, 9, 0.35, "#fbc02d", { Name = "Crane" })
 			end
+		end
+		for _, d in { -1.6, 1.6 } do
+			-- The legs' braces: a sill along the ground on its bogies, a rail halfway, and a cross.
+			boxAt(into, c.x, c.z, c.ry, d, 0.7, 0, 0.3, 0.3, 2.85, "#f9a825", { Name = "Crane" })
+			boxAt(into, c.x, c.z, c.ry, d, 5, 0, 0.26, 0.26, 2.85, "#f9a825", { Name = "Crane" })
+			boxAt(into, c.x, c.z, c.ry, 0, 5, d, 2.85, 0.26, 0.26, "#f9a825", { Name = "Crane" })
+			for _, tilt in { -1, 1 } do
+				local at = CFrame.new(W(c.x, 0, c.z)) * CFrame.Angles(0, c.ry, 0) * CFrame.new((d + tilt * 0.05) * S, 6.9 * S, 0)
+				part({ Name = "Brace", Size = Vector3.new(0.09, 4.5, 0.14) * S, CFrame = at * CFrame.Angles(tilt * math.atan2(2.85, 3.5), 0, 0), Color = hex("#f9a825") }, into)
+			end
+			for _, dz in { -1.6, 1.6 } do
+				boxAt(into, c.x, c.z, c.ry, d, 0.2, dz, 0.5, 0.36, 0.9, "#37474f", { Name = "Bogie" })
+			end
+		end
+		-- The driver's windows, and the stays that hold the boom up from a mast.
+		boxAt(into, c.x, c.z, c.ry, 0, 10.55, 0.21, 1.7, 0.7, 0.06, "#263238", { Name = "Cab" })
+		boxAt(into, c.x, c.z, c.ry, 0, 11.7, 1.2, 0.3, 3.4, 0.3, "#fbc02d", { Name = "Crane" })
+		for _, reach in { 10.4, -3.4 } do
+			local a = CFrame.new(W(c.x, 0, c.z)) * CFrame.Angles(0, c.ry, 0)
+			local from, to = (a * CFrame.new(0, 13.3 * S, 1.2 * S)).Position, (a * CFrame.new(0, 10.1 * S, reach * S)).Position
+			part({ Name = "Stay", Size = Vector3.new(0.08 * S, 0.08 * S, (to - from).Magnitude), CFrame = CFrame.lookAt((from + to) / 2, to), Color = hex("#455a64") }, into)
 		end
 		boxAt(into, c.x, c.z, c.ry, 0, 9, 0, 3.6, 0.5, 3.6, "#fbc02d", { Name = "Crane" })
 		boxAt(into, c.x, c.z, c.ry, 0, 9.8, 4, 0.7, 0.6, 16, "#fbc02d", { Name = "Crane" })
@@ -873,14 +965,17 @@ end
 
 -- ── The circuit, built once per track and kept ─────────────────────────────────────────────────
 local built: Model? = nil
-local builtKey = ""
+local builtKey, builtWhole = "", false
 local builtLamps: { BasePart } = {}
 
 -- The circuit for a track (from K.buildTrack); pool: the shop ids to line a town circuit with.
 -- Returns the model and its five start lamps.
 function KartWorld.circuit(t: any, pool: { string }?): (Model, { BasePart })
 	local key = `{t.def.id}:{t.reverse}`
-	if built and builtKey == key and built.Parent then
+	-- (One built before the server's model library was in has no shops or trees: it is built again.)
+	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
+	local whole = lib ~= nil and lib:GetAttribute("Ready") == true
+	if built and builtKey == key and built.Parent and (builtWhole or not whole) then
 		return built, builtLamps
 	end
 	if built then
@@ -892,12 +987,13 @@ function KartWorld.circuit(t: any, pool: { string }?): (Model, { BasePart })
 		end
 	end
 	table.clear(fars)
-	local th = THEMES[t.def.theme] or THEMES.town
+	local look = if t.def.theme == "town" and WINTER then "townWinter" else t.def.theme
+	local th = THEMES[look] or THEMES.town
 	local m = Instance.new("Model")
 	m.Name = "KartCircuit"
 	local sp = spots(t)
 	if t.def.theme ~= "docks" then
-		plates(m, 460, Y_GROUND, 0.2, th.ground, "Ground", if t.def.theme == "town" then Enum.Material.Grass elseif t.def.theme == "desert" then Enum.Material.Sand else nil)
+		plates(m, 460, Y_GROUND, 0.2, th.ground, "Ground", if look == "townWinter" then Enum.Material.Snow elseif look == "town" then Enum.Material.Grass elseif t.def.theme == "desert" then Enum.Material.Sand else nil)
 	end
 	surface(m, t, th)
 	local lamps = startLine(m, t)
@@ -911,11 +1007,11 @@ function KartWorld.circuit(t: any, pool: { string }?): (Model, { BasePart })
 	else
 		desertScenery(m, t, sp)
 	end
-	horizon(m, t.def.theme)
+	horizon(m, look)
 	-- As seen from the grid, until the race moves the camera.
 	KartWorld.detail(W(t.x[0], 0, t.z[0]))
 	m.Parent = workspace
-	built, builtKey, builtLamps = m, key, lamps
+	built, builtKey, builtLamps, builtWhole = m, key, lamps, whole
 	return m, lamps
 end
 

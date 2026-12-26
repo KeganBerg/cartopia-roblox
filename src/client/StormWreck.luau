@@ -153,8 +153,8 @@ local function flightAt(p: Piece, k: number): CFrame
 	local r0 = math.max(rel.Magnitude, 6)
 	local a0 = math.atan2(rel.Z, rel.X)
 	local up = smooth(0, 0.55, k)
-	-- The whirl: round the funnel, rising.
-	local a = a0 + f.orbit * k
+	-- The whirl: round the funnel (anticlockwise from above, as it turns), rising.
+	local a = a0 - f.orbit * k
 	local rr = r0 * (1 - 0.35 * up)
 	local whirl = foot + Vector3.new(math.cos(a) * rr, (start.Y - ground) + f.high * up, math.sin(a) * rr)
 	-- The throw: a straight arc from where it stood to where it lands.
@@ -396,7 +396,7 @@ function StormWreck.start()
 			local ok, err = pcall(function()
 				local t = workspace:GetServerTimeNow()
 				local seen: { [number]: boolean } = {}
-				for j = Rules.index(t) - 3, Rules.index(t) do
+				for _, j in Rules.recent(t, 3) do
 					for _, h in Rules.farmHits(j) do
 						seen[h.farm.seed] = true
 					end

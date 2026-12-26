@@ -22,8 +22,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local CarFeel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CarFeel")) :: any
 local Drift = require(ReplicatedStorage.Shared:WaitForChild("Drift")) :: any
+local Ice = require(ReplicatedStorage.Shared:WaitForChild("Ice")) :: any
+local Snowcrest = require(ReplicatedStorage.Shared:WaitForChild("Snowcrest")) :: any
 local Wheels = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Wheels"))
 local TownCamera = require(script.Parent.TownCamera) :: any
+local Motion = require(script.Parent.Motion)
 local HeadTitles = require(ReplicatedStorage.Shared:WaitForChild("HeadTitles")) :: any
 
 local CarDrive = {}
@@ -78,6 +81,7 @@ local state = CarFeel.new()
 local tune = CarFeel.tune(nil) -- this car's top speed and pull, from its PI (server/GetIn sets it)
 local throttleNow = 0 -- the stick or keys' throttle this step, -1..1 (for client/EngineSound)
 local drift = Drift.new()
+local grip = 1 -- what's under the tyres (shared/Ice)
 local yaw = 0 -- the car's heading (radians round Y; 0 faces -Z)
 
 -- Camera.
@@ -217,7 +221,10 @@ local function dropBody()
 	body = nil
 end
 
+local bodyTried = -math.huge -- when the copy was last built, or tried
+
 local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
+	bodyTried = os.clock()
 	dropBody()
 	local originals: { BasePart } = {}
 	for _, d in car:GetDescendants() do
@@ -273,6 +280,12 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 			table.insert(switched, d)
 		end
 	end
+	-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
+	local rig = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies)
+	if rig then
+		-- Its body stays crisp (client/MotionBlur): only its spinning wheels blur.
+		rig.own = true
+	end
 	body = {
 		car = car,
 		copy = copy,
@@ -286,9 +299,9 @@ local function makeBody(root: BasePart, humanoid: Humanoid, car: Model)
 				stale = true
 			end
 		end),
-		-- The copy's wheels, measured from the root turned round (the car faces the avatar's -Z).
-		wheels = Wheels.rig(copy, car:GetAttribute("Model") :: string?, root.CFrame * FLIP, copies),
+		wheels = rig,
 	}
+
 	stale = false
 	roll, rollV, pitch, pitchV = 0, 0, 0, 0
 end
@@ -375,7 +388,10 @@ local function physicsStep(dt: number)
 	if not (humanoid and root) then
 		return
 	end
-	if car and ((body and body.car ~= car) or stale) then
+	-- (No copy yet: the car's pieces hadn't reached this player when they got in, so it's tried
+	-- again until they have. Without it the car drives with no lean and its wheels don't turn.)
+	local retry = body == nil and os.clock() - bodyTried > 2
+	if car and ((body and body.car ~= car) or stale or retry) then
 		stale = false
 		tune = CarFeel.tune(car:GetAttribute("PI") :: number?)
 		pcall(makeBody, root, humanoid, car)
@@ -416,7 +432,18 @@ local function physicsStep(dt: number)
 	-- (Towing a barn find, client/BarnFinds: a lower top speed and no boost.)
 	local scale = CarDrive.speedScale * CarDrive.derbyScale
 	local slow = scale < 1
-	state = CarFeel.step(state, dt, -move.Z, move.X, boosting() and not slow, if slow then { top = tune.top * scale, accel = tune.accel } else tune)
+	-- (On Snowcrest Peaks' ice, and all the way out of the glacier, server/Vale: less pull, brakes and bite, longer slides, shared/Ice.)
+	local out = player:GetAttribute("ValeRun") ~= nil
+	local want = if (out or player:GetAttribute("InSnowcrest") == true) and humanoid.FloorMaterial ~= Enum.Material.Air then (if out then Ice.ICE else Snowcrest.grip(root.Position.X, root.Position.Z)) else 1
+	grip += (want - grip) * (1 - math.exp(-Ice.EASE * dt))
+	if want == 1 and grip > 0.985 then
+		grip = 1
+	end
+	local now = if slow then { top = tune.top * scale, accel = tune.accel } else tune
+	if grip < 1 then
+		now = { top = now.top, accel = now.accel * Ice.pull(grip), brake = Ice.brake(grip), turn = Ice.turn(grip) }
+	end
+	state = CarFeel.step(state, dt, -move.Z, move.X, boosting() and not slow, now)
 	if CarDrive.held then
 		state.speed = 0
 	end
@@ -429,7 +456,7 @@ local function physicsStep(dt: number)
 		yaw = wrap(yaw + hooks.ground(dt, -move.Z, move.X, state.speed))
 	end
 	-- Drifting: the nose swings round harder and the car slides along behind it.
-	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and humanoid.FloorMaterial ~= Enum.Material.Air)
+	yaw, state.speed = Drift.step(drift, dt, before, yaw, state.speed, move.X, driftHeld() and humanoid.FloorMaterial ~= Enum.Material.Air, grip)
 	local out = Vector3.new(stepX, 0, stepZ)
 	if out.Magnitude > 3 then
 		out = out.Unit * 3
@@ -611,7 +638,8 @@ end
 
 -- Shakes the chase camera (0 to 1: how hard).
 function CarDrive.shake(amount: number)
-	if active then
+	-- (Never with Settings > Reduce motion on.)
+	if active and not Motion.reduced() then
 		shaking = math.max(shaking, amount)
 	end
 end
@@ -639,6 +667,11 @@ end
 -- going left of the nose; 0 when not driving).
 function CarDrive.drifting(): boolean
 	return active and drift.on
+end
+
+-- How much grip is under the tyres (1 a road, less on ice, shared/Ice).
+function CarDrive.grip(): number
+	return if active then grip else 1
 end
 
 function CarDrive.slip(): number

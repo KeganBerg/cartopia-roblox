@@ -13,6 +13,7 @@ local Meshes = require(script.Parent.Meshes)
 local Scenery = require(script.Parent.Scenery)
 local RaceScenery = require(script.Parent.RaceScenery)
 local Insert = require(script.Parent.Insert)
+local ShapesWait = require(script.Parent.Parent.ShapesWait)
 local GlobeCrown = require(script.Parent.GlobeCrown)
 local Pictures = require(script.Parent.Parent.Pictures)
 local Paint = require(script.Parent.Paint)
@@ -154,7 +155,11 @@ end
 
 -- Loads every uploaded mesh pack (server only: InsertService). Waits for all of them, up to
 -- timeout seconds, calling progress(done, total) as each one finishes. Safe to call more than once.
-function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?)
+-- playable is called once, as soon as players' towns can be drawn: when they're all in, or when a
+-- few slow packs are holding up the rest (shared/ShapesWait). The clients' library is up by then, and
+-- what's still coming reaches it as it lands; a town drawn meanwhile with stand-in boxes is drawn
+-- again (TownView.redrawBoxed).
+function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: number) -> ())?, playable: (() -> ())?)
 	local byAsset: { [number]: boolean } = {}
 	local venues = venueOnly()
 	for _, m in Meshes.MESHES do
@@ -174,18 +179,35 @@ function Builder.loadMeshes(timeout: number?, progress: ((done: number, total: n
 	if progress then
 		progress(0, total)
 	end
+	local landed = os.clock()
 	loadPacks(list, function()
 		left -= 1
+		landed = os.clock()
 		if progress then
 			progress(total - left, total)
 		end
-	end)
+	end, "shapes")
 	local start = os.clock()
+	local shared = false
 	while left > 0 and os.clock() - start < (timeout or 60) do
 		task.wait(0.1)
+		local now = os.clock()
+		if not shared and playable and ShapesWait.enough(total - left, total, now - start, now - landed) then
+			shared = true
+			table.clear(templates)
+			Builder.shareMeshes()
+			playable()
+		end
 	end
 	-- Templates built before the meshes arrived used boxes; build them again.
 	table.clear(templates)
+	Builder.shareMeshes()
+	if playable and not shared then
+		playable()
+	end
+end
+
+function Builder.shareMeshes()
 	-- A copy of every mesh for the clients (they can't load assets themselves), which draw the
 	-- countryside locally (Builder.useLibrary).
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -539,10 +561,10 @@ local function wheelKeys(): { [string]: boolean }
 			end
 		end
 	end
-	-- (And the townspeople's dogs, client/Dogs: small meshes seen close up, their coats' colours cut
+	-- (And the townspeople's dogs and the animals, client/Dogs and client/AnimalMeshes: small meshes seen close up, their coats' colours cut
 	-- along lines that Roblox's own coarser copies would pull apart into gaps.)
 	for name, parts in Catalog.MODELS do
-		if string.sub(name, 1, 5) == "dogs:" then
+		if string.sub(name, 1, 5) == "dogs:" or string.sub(name, 1, 8) == "animals:" then
 			for _, p in parts do
 				if p[1] == "m" then
 					set[p[13]] = true
@@ -555,6 +577,28 @@ local function wheelKeys(): { [string]: boolean }
 end
 Builder.wheelKeys = wheelKeys
 
+-- One part's full-detail mesh, if it's made by now and the part hasn't got it (also for a copy some
+-- module keeps to clone from, which no search of the world finds: client/Dogs, client/AnimalMeshes).
+function Builder.sharpenPart(d: Instance): boolean
+	if not d:IsA("MeshPart") or d.RenderFidelity == Enum.RenderFidelity.Precise then
+		return false
+	end
+	local key = d:GetAttribute("Sharp")
+	local sharp = type(key) == "string" and meshParts[key]
+	if not sharp or sharp.RenderFidelity ~= Enum.RenderFidelity.Precise then
+		return false
+	end
+	local cf, size = d.CFrame, d.Size
+	local ok = pcall(function()
+		(d :: any):ApplyMesh(sharp)
+	end)
+	if ok then
+		d.Size = size
+		d.CFrame = cf
+	end
+	return ok
+end
+
 -- Puts the full-detail wheels on parts built before they were made: every wheel part under
 -- these roots still at Roblox's own detail takes its full-detail mesh (MeshPart:ApplyMesh keeps
 -- the part itself, so turning-wheel rigs and leaning copies still hold it). Returns how many.
@@ -562,21 +606,7 @@ function Builder.sharpenParts(roots: { Instance }): number
 	local n = 0
 	for _, root in roots do
 		for _, d in root:GetDescendants() do
-			if not d:IsA("MeshPart") then
-				continue
-			end
-			local key = d:GetAttribute("Sharp")
-			local sharp = type(key) == "string" and meshParts[key]
-			if not sharp or sharp.RenderFidelity ~= Enum.RenderFidelity.Precise or d.RenderFidelity == Enum.RenderFidelity.Precise then
-				continue
-			end
-			local cf, size = d.CFrame, d.Size
-			local ok = pcall(function()
-				(d :: any):ApplyMesh(sharp)
-			end)
-			if ok then
-				d.Size = size
-				d.CFrame = cf
+			if Builder.sharpenPart(d) then
 				n += 1
 			end
 		end
@@ -1143,6 +1173,24 @@ function Builder.build(name: string, paint: Color3?): Model?
 				end
 			end
 		end
+	end
+	return model
+end
+
+-- As Builder.build, for a caller that keeps the only copy it needs: the model itself rather than
+-- a copy of a kept one, unless something has already built it (client/ModelShelf's whole catalog
+-- would otherwise be held twice over).
+function Builder.take(name: string, paint: Color3?): Model?
+	if templates[name] or pictured[name] then
+		return Builder.build(name, paint)
+	end
+	local model = template(name)
+	if not model or pictured[name] then
+		return Builder.build(name, paint)
+	end
+	templates[name] = nil
+	if paint then
+		Builder.paint(model, paint)
 	end
 	return model
 end

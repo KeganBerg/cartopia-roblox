@@ -143,8 +143,103 @@ local ALONG = 4600 -- and this far each way along a side from its middle (off th
 Storms.CAMP_CLEAR = 300 -- studs between the funnel's edge and a camp, or the Storm Center
 Storms.BAND = { BAND_IN, BAND_OUT, ALONG }
 
+-- ---- Extra storms (the owner's admin panel: server/LiveEvents kind "storm") ----------------------
+-- One more tornado between the timetable's, of a rating the owner picked, in every server at once.
+-- shared/HostEvents hands them over from the live events list. An extra has a number of its own
+-- between its neighbours' (1234.567: 567 s into slot 1234), which picks its path as any storm's
+-- does. It holds the sky until `hold`: the timetable's next storm sits out if it would overlap.
+export type Extra = { i: number, start: number, ef: number, hold: number, skips: number? }
+local extras: { Extra } = {} -- oldest first; kept after they end, so the farms they wrecked stay wrecked
+
+-- When an extra storm that starts at `start` gives the sky back, and the slot it makes sit out.
+function Storms.holdFor(start: number): (number, number?)
+	local ends = start + Storms.LENGTH
+	local after = math.floor(start / Storms.PERIOD) + 1
+	if ends > after * Storms.PERIOD then
+		return after * Storms.PERIOD + Storms.LENGTH, after
+	end
+	return ends, nil
+end
+
+-- Adds the extra storm that starts at `start` (server time) with rating EF `ef` (once).
+function Storms.addExtra(start: number, ef: number)
+	start = math.floor(start)
+	if start % Storms.PERIOD == 0 then
+		start += 1
+	end
+	for _, e in extras do
+		if e.start == start then
+			return
+		end
+	end
+	local hold, skips = Storms.holdFor(start)
+	local slot = math.floor(start / Storms.PERIOD)
+	table.insert(extras, { i = (slot * 1000 + start % Storms.PERIOD) / 1000, start = start, ef = math.clamp(math.floor(ef), 0, 5), hold = hold, skips = skips })
+	table.sort(extras, function(a, b)
+		return a.start < b.start
+	end)
+	if #extras > 8 then
+		table.remove(extras, 1)
+	end
+end
+
+function Storms.clearExtras()
+	table.clear(extras)
+end
+
+local function skipped(i: number): boolean
+	for _, e in extras do
+		if e.skips == i then
+			return true
+		end
+	end
+	return false
+end
+
+local function extraOf(i: number): Extra?
+	for _, e in extras do
+		if e.i == i then
+			return e
+		end
+	end
+	return nil
+end
+
 function Storms.index(t: number): number
+	for _, e in extras do
+		if t >= e.start and t < e.hold then
+			return e.i
+		end
+	end
 	return math.floor(t / Storms.PERIOD)
+end
+
+-- The timetable's next storm after t.
+function Storms.nextIndex(t: number): number
+	local i = math.floor(t / Storms.PERIOD) + 1
+	while skipped(i) do
+		i += 1
+	end
+	return i
+end
+
+-- The storms that began in the last `slots` slots before t's, and t's own, oldest first (the ones
+-- that sat out for an extra left out).
+function Storms.recent(t: number, slots: number): { number }
+	local now = math.floor(t / Storms.PERIOD)
+	local out: { number } = {}
+	for i = now - slots, now do
+		if not skipped(i) then
+			table.insert(out, i)
+		end
+	end
+	for _, e in extras do
+		if e.start <= t and e.i > now - slots then
+			table.insert(out, e.i)
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 local function world(side: number, a: number, b: number): (number, number)
@@ -224,6 +319,12 @@ function Storms.storm(i: number): Storm
 		return got
 	end
 	-- The rating.
+	local extra = extraOf(i)
+	local id = i
+	if extra then
+		-- (Whole numbers only go into the seed.)
+		i = extra.start
+	end
 	local roll, acc = rand(i, 1) * 100, 0
 	local rating = Storms.RATINGS[#Storms.RATINGS]
 	for _, r in Storms.RATINGS do
@@ -232,6 +333,9 @@ function Storms.storm(i: number): Storm
 			rating = r
 			break
 		end
+	end
+	if extra then
+		rating = Storms.RATINGS[extra.ef + 1]
 	end
 	local width = rating.width
 	-- The path: along one side of the ring, wandering in and out across the Farm Loop. Tried with
@@ -266,7 +370,8 @@ function Storms.storm(i: number): Storm
 		end
 	end
 	local ex, ez = world(side, 0, dir)
-	local start = i * Storms.PERIOD
+	local start = if extra then extra.start else i * Storms.PERIOD
+	i = id
 	local s: Storm = {
 		i = i,
 		start = start,
@@ -358,13 +463,14 @@ function Storms.at(t: number): State
 		k = (into - Storms.LENGTH) / (Storms.PERIOD - Storms.LENGTH)
 	end
 	local x, z = Storms.pathAt(s, Storms.progress(s, t))
-	local nextTouch = if phase == "form" then s.touch else (i + 1) * Storms.PERIOD + Storms.FORM
+	local nextTouch = if phase == "form" then s.touch else Storms.nextIndex(t) * Storms.PERIOD + Storms.FORM
 	return { i = i, storm = s, phase = phase, k = k, x = x, z = z, width = width, cloud = cloud, next = nextTouch }
 end
 
 -- Is the storm on (forming, down or roping out) at t?
 function Storms.active(t: number): boolean
-	return t - Storms.index(t) * Storms.PERIOD < Storms.LENGTH
+	local s = Storms.storm(Storms.index(t))
+	return t - s.start < Storms.LENGTH
 end
 
 -- The closest the funnel's path (while it's down) comes to (x, z): the distance, the moment, and
@@ -499,12 +605,11 @@ end
 -- again: every storm that hit it while it was still down pushes that back (Kegan: back 15 minutes
 -- after the storm ends; hit again and the wait starts over). Empty when it's whole.
 function Storms.wrecked(seed: number, t: number): ({ Storm }, number)
-	local i = Storms.index(t)
 	-- (A wreck lasts LENGTH + REBUILD from its storm's start: the last two storms are all that can
 	-- still have it down, and the one before them if a storm hit it again in between.)
 	local chain: { Storm } = {}
 	local back = 0
-	for j = i - 3, i do
+	for _, j in Storms.recent(t, 3) do
 		local s = Storms.storm(j)
 		local hit = false
 		for _, h in Storms.farmHits(j) do
@@ -629,7 +734,9 @@ function Storms.fate(s: Storm, farmSeed: number, name: string, x: number, y: num
 end
 
 -- The fastest a car can be lifted: within this much of the funnel's middle, the wind takes it
--- (Part 2 sets it down again EJECT studs away, no harm done).
+-- and sets it down again EJECT studs away, no harm done; but the chase is over till the next storm:
+-- no more probes, photos or core punch (Kegan, 2026-12-26: "Swept away: chase over"). What's been
+-- earned is kept, and probes already down still score. On foot the same.
 Storms.LIFT_IN = 0.5 -- of the funnel's width
 Storms.EJECT = 80
 
@@ -678,6 +785,11 @@ function Storms.payFor(kind: string, ef: number, stars: number?): { coins: numbe
 		return { coins = round(P.core.coins * mult), xp = 0, gems = if ef >= 4 then P.core.bigGems else P.core.gems }
 	end
 	return { coins = 0, xp = 0, gems = 0 }
+end
+
+-- Is a player caught, d studs from the funnel's middle?
+function Storms.caught(st: State, d: number): boolean
+	return st.phase == "tornado" and d < st.width * Storms.LIFT_IN
 end
 
 -- A photo's stars: how close you are and how square the funnel is in the frame (angle: degrees
@@ -748,6 +860,7 @@ export type Record = {
 	photo: number, -- the best photo's stars paid in it
 	core: boolean, -- its core punch paid
 	ms: number, -- the milestones given (MILESTONES[i].bit)
+	out: boolean, -- swept away by it: no more probes, photos or core punch till the next one
 }
 
 function Storms.clean(raw: any): Record
@@ -763,24 +876,26 @@ function Storms.clean(raw: any): Record
 		seen = n(r.seen),
 		kit = n(r.kit),
 		hello = r.hello == true,
-		storm = n(r.storm),
+		-- (Not rounded: an extra storm's number has a part after the point.)
+		storm = if type(r.storm) == "number" and r.storm == r.storm and r.storm >= 0 then r.storm else 0,
 		used = n(r.used),
 		photo = n(r.photo),
 		core = r.core == true,
 		ms = n(r.ms),
+		out = r.out == true,
 	}
 end
 
 -- The record moved on to storm i (a new storm: its probes, photo and core start fresh).
 function Storms.onStorm(r: Record, i: number): Record
 	if r.storm ~= i then
-		r.storm, r.used, r.photo, r.core = i, 0, 0, false
+		r.storm, r.used, r.photo, r.core, r.out = i, 0, 0, false, false
 	end
 	return r
 end
 
 function Storms.encode(r: Record): string
-	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0, r.ms }, ",")
+	return table.concat({ r.hits, r.directs, r.cores, r.photos, r.seen, r.kit, if r.hello then 1 else 0, r.storm, r.used, r.photo, if r.core then 1 else 0, r.ms, if r.out then 1 else 0 }, ",")
 end
 
 function Storms.decode(s: any): Record
@@ -792,7 +907,7 @@ function Storms.decode(s: any): Record
 	for part in string.gmatch(s, "[^,]+") do
 		table.insert(v, tonumber(part) or 0)
 	end
-	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1, ms = v[12] })
+	return Storms.clean({ hits = v[1], directs = v[2], cores = v[3], photos = v[4], seen = v[5], kit = v[6], hello = v[7] == 1, storm = v[8], used = v[9], photo = v[10], core = v[11] == 1, ms = v[12], out = v[13] == 1 })
 end
 
 -- ---- Milestones (once each; Kegan's approved plan, 2026-12-25) -----------------------------------
@@ -850,6 +965,7 @@ Storms.HELLO = {
 	{ who = "rae", line = "Get close and press PROBE to drop a probe in its path. It pays if the tornado passes within 60 studs." },
 	{ who = "rae", line = "Press PHOTO for a storm shot: closer and dead centre gets 3 stars." },
 	{ who = "rae", line = "Brave? Drive the ring round the funnel for 5 seconds. That's a core punch: coins and gems." },
+	{ who = "rae", line = "Don't touch the funnel! It'll sweep you away, and your chase is over until the next storm." },
 	{ who = "rae", line = "Chase enough storms and you'll earn titles, gems, an aura and my Doppler truck. Tap 🏆 on my kit to see them." },
 }
 

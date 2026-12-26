@@ -175,6 +175,10 @@ return function(test)
 		local live = { id = "race", phase = "live", heat = { open = true } }
 		assert(string.find(Ev.raceHint(live, GA.x, GA.z, true, false, 0) :: string, "start a race"), "waiting")
 		assert(string.find(Ev.raceHint(live, GA.x, GA.z, false, false, 0) :: string, "Call your car"), "on foot at the grid")
+		local Lab = require("../src/shared/TrackLab")
+		local both = { id = "race", phase = "live", heats = { raceway = { open = true }, hub = { open = true } } }
+		assert(Ev.raceHint(both, Lab.CX, Lab.CZ, true, false, 0) ~= nil, "driving past the Track Lab")
+		assert(Ev.raceHint(both, Lab.CX, Lab.CZ, false, false, 0) == nil, "on foot at the Track Lab")
 		assert(Ev.raceHint(live, 0, 0, true, false, 0) == nil, "not in the hub any more")
 		local _, where = Ev.raceHint(live, GA.x, GA.z, true, false, 0)
 		assert(where and string.find(where, "Raceway") and string.find(where, "Winner"), "says where and what you win")
@@ -230,5 +234,34 @@ return function(test)
 		local out = race:open({ start = 200, goAt = 245, stop = 390 })
 		assert(out[1] and out[1][1].op == "cancel" and out[1][1].why == "time")
 		assert(not race:running(1))
+	end)
+
+	test("the owner's own Hub event wins over the timetable while it's on", function()
+		local HostEvents = require("../src/shared/HostEvents")
+		local h = 1765000800
+		local storms = {}
+		local Storms = { addExtra = function(at, ef)
+			table.insert(storms, { at, ef })
+		end }
+		-- A race at :50, over at :00 or later; junk in the list is stepped over, the newest event counts.
+		local from = h + 3000
+		HostEvents.apply({
+			{ kind = "hubevent", from = (h + 100) * 1000, to = (h + 200) * 1000, payload = { id = "snow" } },
+			{ kind = "hubevent", from = from * 1000, to = (from + 600) * 1000, payload = { id = "race" } },
+			{ kind = "storm", from = h * 1000, to = (h + 420) * 1000, payload = { ef = 3 } },
+			{ kind = "storm", from = h * 1000, to = 0, payload = {} },
+			{ kind = "night", from = h * 1000, to = (h + 60) * 1000, payload = {} }, "junk", {},
+		}, Storms, Ev)
+		assert(#storms == 1 and storms[1][1] == h and storms[1][2] == 3)
+		local s = Ev.state(from + 5)
+		assert(s.id == "race" and s.phase == "live" and s.from == from and s.to == from + 600)
+		assert(Ev.state(from - 5).id ~= "race" and Ev.state(from + 605).id ~= "race")
+		-- The timetable's own run of the same event sits out if they'd overlap.
+		Ev.setExtra("race", h + 1000, h + 1600)
+		assert(Ev.state(h + 1100).id == "race" and Ev.state(h + 1100).nextId ~= "race")
+		assert(Ev.state(h + 1700).id ~= "race")
+		HostEvents.apply(nil, Storms, Ev)
+		Ev.setExtra(nil)
+		assert(Ev.state(h + 1205).id == "race" and Ev.state(h + 1205).from == h + 1200)
 	end)
 end

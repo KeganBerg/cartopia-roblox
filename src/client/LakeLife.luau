@@ -36,6 +36,7 @@ local Game = Shared:WaitForChild("Game")
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
 local weather = require(Game:WaitForChild("weather")) :: any
+local AnimalMeshes = require(script.Parent:WaitForChild("AnimalMeshes")) :: any
 
 local LakeLife = {}
 
@@ -252,53 +253,23 @@ local GRIP = Vector3.new(0, 0.14, 0.19)
 -- TownLife's bones: hips, torso, head, then thighs, shins and arms (left, right) from 4 to 9.
 local TORSO, HEAD = 2, 3
 local THIGH = 0.115
-local SHOULDER = Vector3.new(0.105, 0.255, 0)
+-- (TownLife.SHOULDER and HIP_X: LakeLife loads TownLife only when the fisherman is built.)
+local SHOULDER = Vector3.new(0.1425, 0.255, 0)
 -- LakeLife.tsx LOOK: red check shirt, orange life vest, old trousers, an olive bucket hat and a
 -- grey stubble beard.
 local LOOK = { shirt = "#b71c1c", check = "#7f1010", vest = "#ff7043", pants = "#6d5f45", skin = "#e0ac69", hat = "#556b2f", boot = "#3e2723", beard = "#a8a29a" }
 
--- Gulls (gullBodyGeo, gullWingGeo): body nose along +z, feet at y -0.03; a wing from the shoulder
--- out along +x, grey to a black tip.
-local GULL: { Piece } = {}
-piece(GULL, "egg", 0.105, 0.095, 0.24, at(0, 0.05, 0), "#fafafa")
-piece(GULL, "ball", 0.068, 0.068, 0.068, at(0, 0.095, 0.105), "#ffffff")
-piece(GULL, "box", 0.014, 0.014, 0.05, at(0, 0.09, 0.15) * CFrame.Angles(0.15, 0, 0), "#f2c230")
-piece(GULL, "box", 0.07, 0.012, 0.07, at(0, 0.06, -0.13) * CFrame.Angles(0.15, 0, 0), "#fafafa")
--- A phone draws the body and head only (and the wings).
-local GULL_SMALL = 2
-local WING_IN = { len = 0.265, chord = 0.085, z = -0.01, sweep = 0.12, color = "#a9b4bd" }
-local WING_TIP = { len = 0.085, chord = 0.045, z = -0.012, sweep = 0.35, color = "#1f1f1f" }
+-- Gulls and mallards are shared/Animals' (client/AnimalMeshes), at the web's sizes: a gull of one
+-- kind on the wing and another on its feet, `GULL` studs a stud; a drake, a hen and their ducklings,
+-- their waterline at their middle.
+local GULL = 0.11 * U
+local GULL_FEET = -0.03 * U -- a gull's feet from where it is
+local GULL_AFLOAT = -0.35 * GULL -- (sitting on the water, its feet are under it)
 local GULLS, GULLS_SMALL = 7, 4
-
--- Mallards (Ducks.tsx duckGeo): origin at the waterline, facing +z. A drake (green head, white
--- collar, chestnut breast), a hen (mottled brown) and yellow ducklings at CHICK_SIZE.
-type Plumage = { body: string, back: string, breast: string, head: string, bill: string, tail: string, collar: string? }
-local DRAKE: Plumage = { body = "#d9d6cf", back = "#8a8170", breast = "#7a3b22", head = "#1f6b3a", bill = "#f2c230", tail = "#222222", collar = "#ffffff" }
-local HEN: Plumage = { body = "#9b7451", back = "#6e4f35", breast = "#a57f58", head = "#8a6646", bill = "#d9862b", tail = "#7a5a3e" }
-local CHICK: Plumage = { body = "#f7d64a", back = "#c9a43a", breast = "#fae37a", head = "#f5d03c", bill = "#e08a2a", tail = "#f1cc3e" }
+local DUCK = 0.1 * U
 local CHICK_SIZE = 0.48
-local function duckPieces(p: Plumage, chick: boolean): { Piece }
-	local list: { Piece } = {}
-	piece(list, "egg", 0.164, 0.124, 0.284, at(0, 0.035, 0), p.body)
-	if not chick then
-		-- The darker back over the folded wings, the full breast, the tail tipped up.
-		piece(list, "egg", 0.15, 0.08, 0.25, at(0, 0.062, -0.015), p.back)
-		piece(list, "egg", 0.136, 0.124, 0.122, at(0, 0.05, 0.085), p.breast)
-		piece(list, "egg", 0.06, 0.03, 0.1, at(0, 0.075, -0.14) * CFrame.Angles(-0.45, 0, 0), p.tail)
-		if p.collar then
-			piece(list, "cyl", 0.012, 0.068, 0.068, at(0, 0.088, 0.08) * CFrame.Angles(0.25, 0, 0) * UPRIGHT, p.collar)
-		end
-	end
-	-- Neck, head and bill.
-	piece(list, "egg", 0.06, 0.085, 0.06, at(0, 0.105, 0.085) * CFrame.Angles(0.25, 0, 0), p.head)
-	piece(list, "egg", 0.081, 0.083, 0.1, at(0, 0.15, 0.1), p.head)
-	piece(list, "box", 0.034, 0.016, 0.055, at(0, 0.137, 0.155) * CFrame.Angles(0.15, 0, 0), p.bill)
-	if chick then
-		piece(list, "egg", 0.084, 0.05, 0.1, at(0, 0.172, 0.094), "#8d6e2f") -- the duckling's dark cap
-	end
-	return list
-end
-local DUCK_PIECES = { drake = duckPieces(DRAKE, false), hen = duckPieces(HEN, false), chick = duckPieces(CHICK, true) }
+local DUCKS = { drake = "drake", hen = "duckhen", chick = "duckling" }
+local ABOUT = CFrame.Angles(0, math.pi, 0) -- (everything here faces +z, an animal -z)
 -- The family out on the lake (LakeLife.tsx LAKE_DUCKS), where they wander (DuckFamily's cx, cz,
 -- spread) and Ducks.tsx's seed.
 local LAKE_DUCKS = { "drake", "hen", "chick", "chick", "chick", "chick" }
@@ -359,8 +330,8 @@ type Gull = {
 	pos: Vector3,
 	prev: Vector3,
 	flapPh: number,
-	parts: { BasePart },
-	offs: { CFrame },
+	flying: any,
+	standing: any,
 }
 type Duck = {
 	kind: string,
@@ -375,8 +346,7 @@ type Duck = {
 	dabAt: number,
 	follow: number,
 	wakeAt: number,
-	parts: { BasePart },
-	offs: { CFrame },
+	set: any,
 }
 type Bit = { part: BasePart, bone: number, off: CFrame, near: boolean }
 
@@ -555,6 +525,8 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 		p.colors.shirt, p.colors.pants, p.colors.skin, p.colors.hair = LOOK.check, LOOK.pants, LOOK.skin, LOOK.beard
 		p.look.top, p.look.coat, p.look.hair, p.look.hat = "jacket", LOOK.shirt, "cap", LOOK.hat
 		p.look.shorts, p.look.shoes = false, LOOK.boot
+		p.look.body = "blocky" -- (the vest and his pose are fitted to the blocky body)
+		p.look.keep, p.look.skirt = true, nil
 		local fig = TownLife._figure(p, folder)
 		local bits: { Bit } = {}
 		for _, b in fig.bits do
@@ -564,7 +536,7 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 			table.insert(bits, { part = x, bone = bone, off = off, near = near })
 		end
 		-- The life vest over the jacket, the hat's brim, and the stubble.
-		add(part(fig.model, Enum.PartType.Cylinder, Vector3.new(0.13, 0.186, 0.186) * K, LOOK.vest), TORSO, CFrame.new(0, 0.165 * K, 0) * UPRIGHT, false)
+		add(part(fig.model, Enum.PartType.Block, Vector3.new(TownLife.CHEST_W + 0.012, 0.13, TownLife.CHEST_D + 0.012) * K, LOOK.vest), TORSO, CFrame.new(0, 0.165 * K, 0), false)
 		add(part(fig.model, Enum.PartType.Cylinder, Vector3.new(0.01, 0.25, 0.25) * K, LOOK.hat), HEAD, CFrame.new(0, 0.03 * K, -0.005 * K) * UPRIGHT, false)
 		add(ellipsoid(fig.model, Vector3.new(0.13, 0.07, 0.08) * K, LOOK.beard), HEAD, CFrame.new(0, -0.04 * K, 0.035 * K), true)
 		for _, b in bits do
@@ -576,10 +548,6 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 	-- Gulls, wheeling at their own heights and speeds.
 	for i = 0, (if phone then GULLS_SMALL else GULLS) - 1 do
 		local r = 6 + (i % 4) * 2.2
-		local parts, offs = build(folder, GULL, U, if phone then GULL_SMALL else nil)
-		for _, w in { WING_IN, WING_IN, WING_TIP, WING_TIP } do
-			table.insert(parts, part(folder, nil, Vector3.new(w.len, 0.008, w.chord) * U, w.color))
-		end
 		local start = Vector3.new(LAKE.x, 5 * FIT, LAKE.z)
 		table.insert(self.gulls, {
 			mode = "fly",
@@ -599,8 +567,8 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 			pos = start,
 			prev = start,
 			flapPh = i,
-			parts = parts,
-			offs = offs,
+			flying = AnimalMeshes.set(folder, "gullfly", GULL),
+			standing = AnimalMeshes.set(folder, "gull", GULL),
 		})
 	end
 	-- Dock posts and the end of the deck (their tops, web units), where gulls like to stand.
@@ -624,7 +592,6 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 			if kind == "chick" then
 				prev = i
 			end
-			local parts, offs = build(folder, DUCK_PIECES[kind], U * (if kind == "chick" then CHICK_SIZE else 1))
 			table.insert(self.ducks, {
 				kind = kind,
 				x = DUCK_AROUND.x + math.cos(a) * LAKE.rx * d,
@@ -638,8 +605,7 @@ function LakeLife.new(parent: Instance, origin: Vector3, small: boolean?): Life
 				dabAt = 4 + r() * 10,
 				follow = follow,
 				wakeAt = 0,
-				parts = parts,
-				offs = offs,
+				set = AnimalMeshes.set(folder, DUCKS[kind], DUCK * (if kind == "chick" then CHICK_SIZE else 1)),
 			})
 		end
 	end
@@ -913,7 +879,7 @@ function Life.stepFisher(self: Life, dt: number, eye: Vector3?, list: { BasePart
 	local head = torso * CFrame.new(0, 0.36 * K, 0) * CFrame.Angles(f.lean * 0.6, 0, 0)
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
-		local thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(-math.pi / 2 - 0.25, 0, 0)
+		local thigh = hips * CFrame.new(s * 0.05 * K, 0, 0) * CFrame.Angles(-math.pi / 2 - 0.25, 0, 0)
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 	end
@@ -965,7 +931,7 @@ function Life.stepGulls(self: Life, dt: number, list: { BasePart }, cfs: { CFram
 		local i = i0 - 1
 		gl.th += gl.w * dt
 		gl.prev = gl.pos
-		local flap, fold = 0, 1
+		local flap = 0
 		if gl.mode == "fly" then
 			gl.pos = circleAt(gl, gl.th) + Vector3.new(0, math.sin(t * 0.6 + i) * 0.6 * FIT, 0)
 			if t > gl.untilT or grounded then
@@ -1011,7 +977,6 @@ function Life.stepGulls(self: Life, dt: number, list: { BasePart }, cfs: { CFram
 				end
 			end
 		elseif gl.mode == "sit" then
-			fold = 0.6
 			if gl.perch < 0 then
 				-- Paddling about a little.
 				gl.heading += math.sin(t * 0.3 + i) * dt * 0.3
@@ -1053,25 +1018,15 @@ function Life.stepGulls(self: Life, dt: number, list: { BasePart }, cfs: { CFram
 		-- gl.pos is in web units (its height over the water at FIT, as everything's is).
 		local body = CFrame.new(self.origin + gl.pos * S)
 			* CFrame.fromEulerAnglesYXZ(math.clamp(climb, -0.6, 0.6), gl.heading, bank)
-		local nBody = #gl.parts - 4
-		for j = 1, nBody do
-			table.insert(list, gl.parts[j])
-			table.insert(cfs, body * gl.offs[j])
-		end
-		-- Wings: flapping, or folded back along the body when sitting.
-		local yaw = if fold < 1 then 1.35 else 0
-		local roll = if fold < 1 then 0.12 else flap
-		for sd = -1, 1, 2 do
-			-- Swept back a little from the shoulder, and more at the black tip (gullWingGeo bends
-			-- its trailing edge back towards the tip).
-			local shoulder = body * CFrame.new(sd * 0.04 * U, 0.075 * U, 0.01 * U) * CFrame.Angles(0, sd * yaw, 0) * CFrame.Angles(0, 0, sd * roll)
-			local inner = shoulder * CFrame.Angles(0, sd * WING_IN.sweep, 0)
-			local elbow = inner * CFrame.new(sd * WING_IN.len * fold * U, 0, 0) * CFrame.Angles(0, sd * WING_TIP.sweep, 0)
-			local k = if sd > 0 then 1 else 2
-			table.insert(list, gl.parts[nBody + k])
-			table.insert(cfs, inner * CFrame.new(sd * WING_IN.len / 2 * fold * U, 0, WING_IN.z * U))
-			table.insert(list, gl.parts[nBody + 2 + k])
-			table.insert(cfs, elbow * CFrame.new(sd * WING_TIP.len / 2 * fold * U, 0, WING_TIP.z * U))
+			* ABOUT
+		if gl.mode == "sit" then
+			local y = GULL_FEET + (if gl.perch < 0 then GULL_AFLOAT else 0)
+			AnimalMeshes.draw(gl.flying, nil, nil, list, cfs)
+			AnimalMeshes.draw(gl.standing, body * CFrame.new(0, y, 0), AnimalMeshes.bones("gull", GULL, AnimalMeshes.idle("gull", t, i * 5)), list, cfs)
+		else
+			local tip = math.sin(t * 9 + gl.flapPh - 1) * math.abs(flap) * 0.6
+			AnimalMeshes.draw(gl.standing, nil, nil, list, cfs)
+			AnimalMeshes.draw(gl.flying, body * CFrame.new(0, 0.05 * U, 0), AnimalMeshes.bones("gullfly", GULL, { wing = 0.06 + flap, tip = tip }), list, cfs)
 		end
 	end
 end
@@ -1152,10 +1107,7 @@ function Life.stepDucks(self: Life, dt: number, list: { BasePart }, cfs: { CFram
 		local tip = if d.dab > 0 then math.sin(math.min(1, (2.2 - d.dab) / 0.35, d.dab / 0.4) * math.pi / 2) * 1.25 else 0
 		local y = LAKE.y * S + (wy * 0.8 + math.sin(t * 2.6 + i * 1.7) * 0.003 - tip * 0.03) * U
 		local cf = CFrame.new(self:at(wx, y, wz)) * CFrame.fromEulerAnglesYXZ(tip + math.sin(t * 1.9 + i) * 0.04, d.h, math.sin(t * 2.3 + i * 2.1) * 0.05)
-		for j, x in d.parts do
-			table.insert(list, x)
-			table.insert(cfs, cf * d.offs[j])
-		end
+		AnimalMeshes.draw(d.set, cf * ABOUT, nil, list, cfs)
 		-- Its wake: a small ring now and then while it paddles.
 		if d.v > 0.02 and t > d.wakeAt then
 			d.wakeAt = t + 1.4

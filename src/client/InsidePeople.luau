@@ -97,8 +97,13 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 	local taken: { [any]: boolean } = {}
 	local people: { Who } = {}
 	for i, sp in order do
-		if #people >= most then
-			break
+		-- (Someone of a quest's own stands here: Old Bertil, client/Vale.)
+		if sp.dress == "quest" then
+			continue
+		end
+		-- (Someone always there, a clerk at their window, comes on top of the count.)
+		if #people >= most and not sp.keep then
+			continue
 		end
 		local p = TownLife.person(`{seed}:{i}:inside`, "", { 0, 0 })
 		if p.type == "dog" or p.type == "jogger" then
@@ -108,6 +113,7 @@ function InsidePeople.fill(model: Instance, frame: CFrame, spots: { any }, seed:
 			-- A road worker (shared/Roadworks): hi-vis orange jacket with light trim, a yellow cap.
 			p.look.top = "jacket"
 			p.look.coat = "#ff7a00"
+			p.look.skirt = nil
 			p.look.trim = "#e8e8e8"
 			p.look.hair = "cap"
 			p.look.hat = "#f9b90f"

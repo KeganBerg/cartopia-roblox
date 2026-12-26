@@ -19,6 +19,9 @@ local LoadingScreen = {}
 LoadingScreen.__index = LoadingScreen
 
 local INK = Color3.fromHex("#14213d")
+-- How see-through a picture waits before it's in. Never fully: Roblox doesn't load one that is, so
+-- it never counted as loaded and never showed (seen in Studio, 2026-12-26).
+local HIDDEN = 0.99
 local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
@@ -96,7 +99,7 @@ end
 -- A picture from SplashImages: hidden until it has loaded.
 local function picture(props: { [string]: any }): ImageLabel
 	props.BackgroundTransparency = 1
-	props.ImageTransparency = 1
+	props.ImageTransparency = HIDDEN
 	props.Image = ""
 	props.ImageColor3 = props.ImageColor3 or Color3.new(1, 1, 1)
 	props.ScaleType = props.ScaleType or Enum.ScaleType.Stretch
@@ -247,8 +250,10 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	-- The sky: deep blue overhead to a pale winter haze at the horizon.
 	p.sky = new("Frame", { Name = "Sky", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 1, Parent = root })
 	gradient(p.sky, { { 0, "#3f86e8" }, { 0.3, "#6fb0f3" }, { 0.55, "#bfe0ff" }, { 0.64, "#e8f3ff" }, { 1, "#e8f3ff" } })
-	-- The sun's warm glow, high on the right.
-	p.sun = picture({ Name = "Sun", ZIndex = 2, ImageColor3 = Color3.fromHex("#fff1cf"), Parent = root })
+	-- The sun, high on the right: a wide white light and a small warm middle. (All of it warm mixed
+	-- with the blue sky into a murky grey.)
+	p.sun = picture({ Name = "Sun", ZIndex = 2, ImageColor3 = Color3.fromHex("#e4f4ff"), Parent = root })
+	p.sunCore = picture({ Name = "SunCore", ZIndex = 2, ImageColor3 = Color3.fromHex("#fff8df"), Parent = root })
 	-- Soft clouds, each a few overlapping glows.
 	p.cloudLayer = new("Frame", { Name = "Clouds", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = root })
 	-- Meridian's skyline, hazy in the distance, then Main Street.
@@ -282,8 +287,9 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	p.snow = new("Frame", { Name = "Snow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11, Parent = root })
 	p.snowBack = new("Frame", { Name = "SnowBehind", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5, Parent = root })
 
-	-- Soft shade at the top, behind the wordmark, friends and event card.
-	p.topShade = new("Frame", { Name = "TopShade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0a1a40"), ZIndex = 12, Parent = root })
+	-- Soft shade at the top of the sky, behind the wordmark and friends, and behind the sun and
+	-- clouds too: over them it turned their white a dirty grey.
+	p.topShade = new("Frame", { Name = "TopShade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0a1a40"), ZIndex = 1, Parent = root })
 	gradient(p.topShade, { { 0, "#0a1a40" }, { 1, "#0a1a40" } }, { { 0, 0.72 }, { 1, 1 } })
 	-- Soft shade at the bottom, behind the bar.
 	p.bottomShade = new("Frame", { Name = "BottomShade", BorderSizePixel = 0, BackgroundColor3 = Color3.fromHex("#0a1030"), ZIndex = 12, Parent = root })
@@ -308,7 +314,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 
 	-- The next Hub event, as one thin strip under the wordmark: its icon, its name and a live
 	-- countdown (Kegan, 2026-12-26: "a small thin long pill under the Cartopia logo").
-	p.event = new("Frame", { Name = "Event", BackgroundColor3 = Color3.fromHex("#0a1a40"), BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = root })
+	p.event = new("Frame", { Name = "Event", BackgroundColor3 = Color3.fromHex("#0a1a40"), BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = root })
 	round(p.event)
 	gradient(p.event, { { 0, "#16306e" }, { 1, "#0a1a40" } })
 	p.eventStroke = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.event })
@@ -489,6 +495,8 @@ function LoadingScreen._content(self: LoadingScreen, id: number): string
 		local content, sure = self.opts.content(id)
 		if sure then
 			self.sure[content] = true
+		elseif Images.raw and not Images.raw[id] then
+			self.sure[content] = true -- (the build baked the image's own id in)
 		end
 		return content
 	end
@@ -506,6 +514,11 @@ function LoadingScreen._loaded(self: LoadingScreen, image: ImageLabel): boolean
 	return image.IsLoaded or (self.fetched[content] == true and self.sure[content] == true)
 end
 
+-- How see-through a picture is while it's hidden: a trace shows until it's in, so it downloads.
+function LoadingScreen._hidden(self: LoadingScreen, image: ImageLabel): number
+	return if self:_loaded(image) then 1 else HIDDEN
+end
+
 -- Downloads a picture, noting when it's in. ImageLabel.IsLoaded alone wasn't enough: a picture
 -- waiting unseen (fully transparent) may never be fetched, and its content changes when the
 -- server finds the image inside an uploaded decal.
@@ -516,11 +529,22 @@ function LoadingScreen._fetch(self: LoadingScreen, content: string)
 	self.fetched[content] = false
 	task.spawn(function()
 		local ContentProvider = game:GetService("ContentProvider")
-		pcall(ContentProvider.PreloadAsync, ContentProvider, { content }, function(_, status)
-			if status == Enum.AssetFetchStatus.Success then
-				self.fetched[content] = true
+		-- (Asked for by an ImageLabel holding it: PreloadAsync answers Failure to a picture's bare
+		-- id, even one that draws fine.)
+		local holder = Instance.new("ImageLabel")
+		holder.Image = content
+		for try = 1, 4 do
+			pcall(ContentProvider.PreloadAsync, ContentProvider, { holder }, function(_, status)
+				if status == Enum.AssetFetchStatus.Success then
+					self.fetched[content] = true
+				end
+			end)
+			if self.fetched[content] == true then
+				break
 			end
-		end)
+			task.wait(try)
+		end
+		holder:Destroy()
 		if self.fetched[content] ~= true then
 			-- Try again when it's asked for next (refreshImages).
 			self.fetched[content] = nil
@@ -557,6 +581,7 @@ function LoadingScreen.refreshImages(self: LoadingScreen)
 	self:_set(p.wordmark, Images.wordmark or 0, "wordmark")
 	self:_set(p.eventIcon, (Images.events or {}).id or 0, "events")
 	self:_set(p.sun, glow, "glow")
+	self:_set(p.sunCore, glow, "glow")
 	for _, c in self.clouds do
 		for _, b in c.blobs do
 			self:_set(b, glow, "glow")
@@ -812,6 +837,8 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	p.haze.Size = UDim2.fromOffset(w, skyH * 0.6)
 	p.sun.Size = UDim2.fromOffset(1.1 * h, 1.1 * h)
 	p.sun.Position = UDim2.fromOffset(0.8 * w - 0.55 * h, -0.45 * h)
+	p.sunCore.Size = UDim2.fromOffset(0.3 * h, 0.3 * h)
+	p.sunCore.Position = UDim2.fromOffset(0.8 * w - 0.15 * h, -0.05 * h)
 	for _, c in self.clouds do
 		local s = c.size * h * 0.15
 		c.group.Size = UDim2.fromOffset(s * 2.4, s * 1.3)
@@ -976,7 +1003,7 @@ function LoadingScreen._show(self: LoadingScreen, image: ImageLabel, dt: number,
 	if self.fading then
 		return image.ImageTransparency -- finish's fade has it
 	end
-	local want = if self:_loaded(image) then (target or 0) else 1
+	local want = if self:_loaded(image) then target or 0 else HIDDEN
 	image.ImageTransparency += (want - image.ImageTransparency) * math.min(1, dt * 5)
 	return image.ImageTransparency
 end
@@ -1007,7 +1034,8 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	local sc = self.scroll
 
 	-- Sky: the clouds drift, the sun glows.
-	self:_show(p.sun, dt, 0.1)
+	self:_show(p.sun, dt, 0.35)
+	self:_show(p.sunCore, dt, 0)
 	local span = w * 1.6
 	for _, c in self.clouds do
 		local x = ((c.x * span - (sc * CLOUD_SPEED + t * 6 * u) * c.size) % span) - 0.3 * w
@@ -1052,10 +1080,10 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 		local vis = c.shown and loaded
 		if not self.fading then
 			for _, img in { c.car, c.paint, table.unpack(c.wheels) } do
-				img.ImageTransparency = if vis then 0 else 1
+				img.ImageTransparency = if vis then 0 else self:_hidden(img)
 			end
-			c.shadow.ImageTransparency = if vis and self:_loaded(c.shadow) then 0.6 else 1
-			c.contact.ImageTransparency = if vis and self:_loaded(c.contact) then 0.45 else 1
+			c.shadow.ImageTransparency = if vis and self:_loaded(c.shadow) then 0.6 else self:_hidden(c.shadow)
+			c.contact.ImageTransparency = if vis and self:_loaded(c.contact) then 0.45 else self:_hidden(c.contact)
 		end
 		c.root.Position = UDim2.fromOffset(c.x, road.far - (c.info.wheels[1].cy + c.info.r) * c.scale)
 		c.spin += c.speed * SPEED * h * dt / (c.info.r * c.scale)
@@ -1107,12 +1135,12 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 			wl.Rotation = math.deg(car.spin) % 360
 		end
 		if not self.fading then
-			local shown = if self.carSince then 0 else 1
+			local shown = if self.carSince then 0 else self:_hidden(car.car)
 			for _, img in { car.car, car.paint, table.unpack(car.wheels) } do
 				img.ImageTransparency = shown
 			end
-			car.shadow.ImageTransparency = if self.carSince and self:_loaded(car.shadow) then 0.55 else 1
-			car.contact.ImageTransparency = if self.carSince and self:_loaded(car.contact) then 0.35 else 1
+			car.shadow.ImageTransparency = if self.carSince and self:_loaded(car.shadow) then 0.55 else self:_hidden(car.shadow)
+			car.contact.ImageTransparency = if self.carSince and self:_loaded(car.contact) then 0.35 else self:_hidden(car.contact)
 		end
 		-- Exhaust: soft puffs from the tailpipe, left behind as it drives.
 		if self.carSince and not self.fading then
@@ -1158,7 +1186,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 		end
 		f.label.Position = UDim2.fromOffset(f.x * w + math.sin(t * f.sway + f.phase) * 7 * u, f.y * h)
 		if not self.fading then
-			f.label.ImageTransparency = if glowIn then 0.15 + 0.35 * f.depth else 1
+			f.label.ImageTransparency = if glowIn then 0.15 + 0.35 * f.depth else HIDDEN
 		end
 	end
 
@@ -1170,7 +1198,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	if self.fading then
 		return
 	end
-	local markIn = self:_show(p.wordmark, dt, 1 - pop) < 0.99
+	local markIn = self:_show(p.wordmark, dt, 1 - pop) < 0.95
 	p.title.TextTransparency = if markIn then 1 else 1 - pop
 	p.titleStroke.Transparency = p.title.TextTransparency
 	local rise = 1 - (1 - clamp((t - 0.3) / 0.6, 0, 1)) ^ 2
@@ -1178,7 +1206,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	self:_show(p.eventIcon, dt, 1 - rise)
 	local dy = 10 * self.u * (1 - rise)
 	p.event.Position = UDim2.fromOffset(p.event.Position.X.Offset, self.eventY + dy)
-	p.event.BackgroundTransparency = 1 - 0.85 * rise
+	p.event.BackgroundTransparency = 1 - 0.95 * rise
 	p.eventStroke.Transparency = 1 - 0.3 * rise
 	for _, d in p.event:GetDescendants() do
 		if d:IsA("TextLabel") then

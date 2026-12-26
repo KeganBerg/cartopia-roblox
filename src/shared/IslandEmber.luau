@@ -487,8 +487,9 @@ local function tubePieces(t: { x: number, z: number, y: number, face: number }, 
 	local fu, fv = math.sin(t.face), math.cos(t.face) -- out of the cave, toward the road
 	local su, sv = fv, -fu
 	local y = t.y
-	-- The dark mouth, set back into the slope.
-	local m = Kit.box(out, "TubeMouth", "Block", -fu * 1.5, y + 4, -fv * 1.5, 10, 8.5, 6, "#0b0a0a", "SmoothPlastic", { lod = "both" })
+	-- The dark mouth, set back into the slope. (Only up close, with its arch: alone from afar it was
+	-- a black square on the volcano, and hung in the sky until the slope behind it was drawn.)
+	local m = Kit.box(out, "TubeMouth", "Block", -fu * 1.5, y + 4, -fv * 1.5, 10, 8.5, 6, "#0b0a0a", "SmoothPlastic", { lod = "near" })
 	m.ry = t.face
 	-- Its arch of lava rock: blocks round the edge, a lintel slab on top.
 	for k = 0, 8 do

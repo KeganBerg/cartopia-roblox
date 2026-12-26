@@ -2,12 +2,16 @@
   "className": "MaterialVariant",
   "properties": {
     "BaseMaterial": "SmoothPlastic",
-    "StudsPerTile": 6
+    "StudsPerTile": 3,
+    "ColorMap": "rbxassetid://131303596745175",
+    "MetalnessMap": "rbxassetid://85906835405893",
+    "RoughnessMap": "rbxassetid://77782867130981",
+    "NormalMap": "rbxassetid://119572555160432"
   },
   "attributes": {
-    "Ready": false,
-    "Role": "full",
-    "Set": "full",
-    "Pictures": "full-color-44625900d3,full-metalness-71621acac7,full-roughness-5a78d22fd2,full-normal-477f716e2b"
+    "Ready": true,
+    "Flakes": true,
+    "Set": "e",
+    "Pictures": "e-color-c183c60cb2,e-metalness-0230990442,e-roughness-e142cc9e86,e-normal-5af5be23ca"
   }
 }

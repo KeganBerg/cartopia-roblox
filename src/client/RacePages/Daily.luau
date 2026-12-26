@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
+local ModelShelf = require(script.Parent.Parent.ModelShelf)
 local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local daily = require(Game.daily) :: any
@@ -15,6 +16,8 @@ local trial = require(Game.trial) :: any
 local Js = require(Game.__js) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local DragStrip = require(script.Parent.Parent.DragStrip)
+local VenueDress = require(script.Parent.Parent.VenueDress)
+local Detail = require(script.Parent.Parent.Detail) :: any
 local Icons = require(script.Parent.Parent.Icons)
 local Builder = require(ReplicatedStorage.Shared.Models.Builder) :: any
 local Paint = require(ReplicatedStorage.Shared.Models.Paint) :: any
@@ -50,43 +53,98 @@ end
 
 -- ── The venue, as the race shows it ─────────────────────────────────────────────────────────
 -- The hero picture is the real place: the venue's own drag strip and scenery (Shared.Models
--- .RaceScenery, the very model the race runs on), today's loaner standing on the start line in
+-- .RaceScenery, the very model the race runs on), today's loaner standing just past the start in
 -- its paint, under the venue's sky. (It was a drawing of flat bands and the car twice, a see-
 -- through "par" copy beside it: Kegan, 2026-12-26: "This looks hideous".)
 local LANE = -7.5 -- the loaner's lane, off the strip's middle (DragStrip LANE, the right-hand one)
 local CAR_SCALE = 1.4 -- racers are drawn 1.4 times their town size (DragStrip CAR_SCALE)
--- The camera: behind the start line, a little up, looking up the strip past the car: the car on
+-- The camera, with the car at z 0: behind it, a little up, looking up the strip past the car: the car on
 -- the right, the street, its crowds and the venue's landmarks running away to the horizon.
 local CAM_FROM = Vector3.new(-5, 10, -56)
 local CAM_AT = Vector3.new(2, 4.5, 30)
 local CAM_FOV = 30
+-- A car taller than this (a monster truck) pushes the camera back in step, so it never fills
+-- the picture.
+local CAR_TALL = 8.5
+-- The camera stands this far up the strip, just past the start gantry (at z -8), and the car
+-- ahead of it: seen from behind, the gantry's bare legs were two plain grey posts cut off by the
+-- picture's top edge.
+local CAM_Z = 4
+-- The strip's length in studs (a quarter mile, as the race hands client/VenueDress).
+local STRIP_LEN = 1005
 
--- The venue's scenery, built once per venue (and again once full-detail meshes are in).
+-- The venue's scenery, built once per venue (and again once full-detail meshes are in). `dressed`:
+-- with what the race adds to it: the crowd and the venue's own trees, stalls and animals
+-- (client/VenueDress), and Main Street's shops (client/DragStrip).
 local sceneCache: { [string]: Model } = {}
-local function venueScene(id: string): Model?
-	local key = `{id}:{Builder.meshVersion}`
-	local m = sceneCache[key]
-	if not m then
-		m = Builder.build(`race:{id}`) or Builder.build("race:main")
-		if not m then
-			return nil
-		end
-		m:PivotTo(CFrame.new())
-		local far = Builder.build(`race:{id}:far`)
-		if far then
-			far:PivotTo(CFrame.new())
-			far.Parent = m
-		end
-		sceneCache[key] = m :: Model
+local function sceneKey(id: string): string
+	return `{id}:{Builder.meshVersion}`
+end
+-- The race's haze (DragStrip setRaceFog): a ViewportFrame draws no fog, so each far piece leans to
+-- the haze's colour by how far up the strip it stands. Without it a skyline is a hard dark wall.
+local function hazed(m: Model, look: any)
+	if not look.fog or not look.sky then
+		return
 	end
-	return (m :: Model):Clone()
+	local color = Color3.fromHex(look.fog):Lerp(Color3.fromHex(look.sky), 0.5)
+	local near, far = look.fogNear * 12.5, look.fogFar * 12.5
+	for _, d in m:GetDescendants() do
+		-- (Not the road and ground, which run from the camera to the horizon in one piece.)
+		if d:IsA("BasePart") and math.max(d.Size.X, d.Size.Y, d.Size.Z) < 600 then
+			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, 0.85)
+			if f > 0 then
+				d.Color = d.Color:Lerp(color, f)
+				-- (A tower's windows fade with it.)
+				for _, t in d:GetChildren() do
+					if t:IsA("Texture") then
+						t.Color3 = t.Color3:Lerp(color, f)
+						t.Transparency = f * 0.8
+					end
+				end
+			end
+		end
+	end
+end
+local function venueScene(look: any, dressed: boolean): Model?
+	local id = look.id or "main"
+	local key = sceneKey(id)
+	local kept = sceneCache[key]
+	if kept then
+		return kept:Clone()
+	end
+	local m = Builder.build(`race:{id}`) or Builder.build("race:main")
+	if not m then
+		return nil
+	end
+	m:PivotTo(CFrame.new())
+	local far = Builder.build(`race:{id}:far`)
+	if far then
+		far:PivotTo(CFrame.new())
+		far.Parent = m
+	end
+	if not dressed then
+		hazed(m, look)
+		return m
+	end
+	local whole = true
+	if id == "main" then
+		-- (The shops come from the model library, which reaches a phone a little after the town.)
+		local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
+		whole = lib ~= nil and lib:FindFirstChild("Buildings") ~= nil
+		DragStrip.mainStreet(m, if Detail.phone() or Detail.low() then -125 else -90, Vector3.zero)
+	end
+	VenueDress.build(m, CFrame.new(), id, STRIP_LEN, far)
+	hazed(m, look)
+	if whole then
+		sceneCache[key] = m
+		return m:Clone()
+	end
+	return m
 end
 
--- Today's loaner from the model library in its paint, racing size, on the start line.
+-- Today's loaner from the model library in its paint, racing size, in its lane.
 local function loaner(id: string, paint: Color3): Model?
-	local lib = ReplicatedStorage:FindFirstChild("ModelLibrary")
-	local folder = lib and lib:FindFirstChild("Cars")
-	local src = folder and folder:FindFirstChild(id)
+	local src = ModelShelf.find("Cars", id)
 	if not src then
 		return nil
 	end
@@ -118,28 +176,62 @@ local function drawScene(face: GuiObject, run: any)
 	vp.LightDirection = Vector3.new(-0.6, -1.4, 0.8)
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = CAM_FOV
-	cam.CFrame = CFrame.lookAt(CAM_FROM, CAM_AT)
+	-- The car ahead of the camera; a tall one further on (and the camera higher), so it keeps the
+	-- same share of the frame.
+	local function fit(car: Model?)
+		local k = 1
+		if car then
+			local _, size = car:GetBoundingBox()
+			k = math.max(1, size.Y / CAR_TALL)
+		end
+		local spot = Vector3.new(LANE, 0, CAM_Z - CAM_FROM.Z * k)
+		local lane = Vector3.new(LANE, 0, 0)
+		cam.CFrame = CFrame.lookAt(spot + (CAM_FROM - lane) * k, spot + (CAM_AT - lane) * k)
+		if car then
+			car:PivotTo(car:GetPivot() + Vector3.new(0, 0, spot.Z))
+		end
+	end
+	fit(nil)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	local world = Instance.new("WorldModel")
 	world.Parent = vp
-	local scene = venueScene(v.id or "main")
+	local id = v.id or "main"
+	local scene = venueScene(v, false)
 	if scene then
 		scene.Parent = world
+	end
+	-- The first time, the dressing follows once the page has opened, so the tap never stalls on it.
+	if not sceneCache[sceneKey(id)] then
+		task.delay(0.35, function()
+			if not vp.Parent then
+				return
+			end
+			local ok, full = pcall(venueScene, v, true)
+			if ok and full then
+				if scene then
+					scene:Destroy()
+				end
+				full.Parent = world
+			end
+		end)
 	end
 	local paint = Color3.fromHex(run.color)
 	local car = loaner(run.car.id, paint)
 	if car then
+		fit(car)
 		car.Parent = world
 	else
 		-- (The model library reaches a phone a little after the town: the car joins when it does.)
 		task.spawn(function()
 			local lib = ReplicatedStorage:WaitForChild("ModelLibrary", 600)
 			local folder = lib and lib:WaitForChild("Cars", 60)
+			ModelShelf.want("Cars", run.car.id)
 			local src = folder and folder:WaitForChild(run.car.id, 600)
 			if src and vp.Parent then
 				local m = loaner(run.car.id, paint)
 				if m then
+					fit(m)
 					m.Parent = world
 				end
 			end

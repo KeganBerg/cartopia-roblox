@@ -19,6 +19,7 @@ local Remote = require(script.Parent.Remote)
 local Placement = require(script.Parent.Placement)
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
 local Exploring = require(script.Parent.Exploring)
+local Notices = require(script.Parent.Notices) :: any
 
 local Visitors = {}
 
@@ -99,7 +100,9 @@ local function arrived()
 		return
 	end
 	Sfx.horn(v.body)
-	toast(if v.group then `📸 A tour group of {v.group} campers rolled into town!` else HELLO[v.kind])
+	-- (News, not the answer to a tap: straight after one it was drawn at once, and landed over Daily
+	-- Rewards' CLAIM as that opened. new-player tour, 2026-12-26.)
+	Notices.toast(if v.group then `📸 A tour group of {v.group} campers rolled into town!` else HELLO[v.kind], "news", "visitor")
 end
 
 -- Asks the server for the next visitor (visitor_next()).
@@ -129,6 +132,7 @@ function Visitors.leave()
 	if not v or v.gone then
 		return
 	end
+	Notices.cancel("visitor") -- (still waiting its turn: too late to say it's here)
 	local gone = table.clone(v)
 	gone.gone = true
 	Visitors.visitor = gone
