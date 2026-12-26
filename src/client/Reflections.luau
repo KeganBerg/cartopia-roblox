@@ -11,6 +11,7 @@
 -- Phones get fewer of each (client/Detail); a race or a closed room (DayNight.raceFog / indoor)
 -- switches it all off. Mirrored cars on the garage's polished turntable: client/Cars.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,7 +37,8 @@ Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
 -- (Studio 2026-12-26: 2.4 washed pale paving out to white.)
-Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12 }
+-- (Of lamps closer together than CROWD studs only one lights the ground.)
+Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12, crowd = 24 }
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
 Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
@@ -52,19 +54,33 @@ local CELL = 64
 local cells: { [number]: { BasePart } } = {}
 local known: { [BasePart]: number } = {}
 
+-- (Lights on vehicles: a row of parked cars took every lamp's place and left the lamp posts dark.)
+local CAR_NAMES = { "^headl", "^taill", "^lightbar", "^underglow" }
+
 local function isLamp(d: Instance): boolean
-	if not d:IsA("BasePart") or d.Material ~= Enum.Material.Neon then
+	if not d:IsA("BasePart") then
+		return false
+	end
+	-- (A street lamp's glass is plain by day and only turns Neon at dusk, client/WindowLights: known by
+	-- its night colour, or one that loaded by day would never light the ground.)
+	local nightHex = d:GetAttribute("Night")
+	if d.Material ~= Enum.Material.Neon and typeof(nightHex) ~= "string" then
 		return false
 	end
 	local s = d.Size
 	if math.max(s.X, s.Y, s.Z) > 14 or d.Transparency > 0.6 then
 		return false
 	end
-	local _, _, v = d.Color:ToHSV()
+	local _, _, v = (if typeof(nightHex) == "string" then Color3.fromHex(nightHex) else d.Color):ToHSV()
 	if v < 0.6 then
 		return false
 	end
 	local n = string.lower(d.Name)
+	for _, k in CAR_NAMES do
+		if string.find(n, k) then
+			return false
+		end
+	end
 	-- (Not the ceiling lights of the rooms seen through windows: client/WindowRooms and Facades.)
 	if string.find(n, "roomlamp", 1, true) or d:FindFirstAncestor("WindowRooms") then
 		return false
@@ -182,9 +198,24 @@ end
 -- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
 -- the same one (the first added), so its light doesn't hop between pieces as you pass.
 local PATCH = 12
+-- Whether a lamp already carries a light of its own that is on (a pier lantern, a torch): a second one
+-- under it washed the ground out.
+local function ownLight(p: BasePart): boolean
+	local l = p:FindFirstChildWhichIsA("Light")
+	return l ~= nil and l.Enabled and l.Brightness > 0.05
+end
+
+-- The lamps picked to light the ground: one for each spot Reflections.LAMP.crowd studs across, so a
+-- grid of floodlights isn't many times as bright as one lamp, and doesn't use up all the lights. None
+-- with its own light. One already picked is kept while it's near, and a new one eases in (level).
+local FLAT = Vector3.new(1, 0, 1)
+local picked: { [BasePart]: boolean } = {}
+local level: { [BasePart]: number } = {}
+
 local function near(at: Vector3, reach: number, most: number): { BasePart }
 	local out = {}
 	local patches: { [string]: number } = {}
+	local own: { [number]: boolean } = {}
 	local cx, cz = math.floor(at.X / CELL), math.floor(at.Z / CELL)
 	local r = math.ceil(reach / CELL)
 	for dx = -r, r do
@@ -195,7 +226,7 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
 					-- is left out: its ground height is stale and it carries its own light.)
 					local pos = p.Position
-					if p.Parent and not indoors[p] and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
+					if p.Parent and p.Material == Enum.Material.Neon and not indoors[p] and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
 						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
 						local had = patches[k]
 						if had == nil then
@@ -204,10 +235,17 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 						elseif order[p] < order[out[had]] then
 							out[had] = p
 						end
+						if ownLight(p) then
+							own[patches[k]] = true
+						end
 					end
 				end
 			end
 		end
+	end
+	local lit: { [BasePart]: boolean } = {}
+	for i in own do
+		lit[out[i]] = true
 	end
 	nearest(out, at)
 	-- (Asked nearest first and only until there are enough, so a city's worth of lamps costs little.)
@@ -218,6 +256,24 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 		end
 		if not Reflections.indoor(p) then
 			table.insert(kept, p)
+		end
+	end
+	local before = picked
+	picked = {}
+	for _, again in { true, false } do
+		for _, p in kept do
+			if (before[p] == true) == again and not lit[p] then
+				local free = true
+				for q in picked do
+					if ((q.Position - p.Position) * FLAT).Magnitude < Reflections.LAMP.crowd then
+						free = false
+						break
+					end
+				end
+				if free then
+					picked[p] = true
+				end
+			end
 		end
 	end
 	return kept
@@ -451,16 +507,27 @@ local function step(dt: number)
 		end
 	end
 	nearest(lamps, focus)
-	-- Lamp light on cars and the road.
-	local nl = if Reflections.ON.lamps then math.min(#lamps, b.lights) else 0
+	-- Lamp light on cars and the road (eased in, so a lamp just picked or switched on doesn't jump).
+	local bare = {}
+	local was = level
+	level = {}
+	local k = 1 - math.exp(-dt / 0.4)
+	for _, p in lamps do
+		if picked[p] then
+			local from = was[p] or 0
+			level[p] = from + (1 - from) * k
+			table.insert(bare, p)
+		end
+	end
+	local nl = if Reflections.ON.lamps then math.min(#bare, b.lights) else 0
 	for i = 1, nl do
-		local p = lamps[i]
+		local p = bare[i]
 		local g = glint(i)
 		local gy = Reflections.ground(p)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
 		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade * share(lamps, i, b.lights, focus, Reflections.REACH)
+		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * share(bare, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -535,6 +602,12 @@ function Reflections.start()
 	end)
 	workspace.DescendantAdded:Connect(function(d)
 		if isLamp(d) then
+			add(d :: BasePart)
+		end
+	end)
+	-- (A street lamp can get its tag just after it arrives.)
+	CollectionService:GetInstanceAddedSignal("Lantern"):Connect(function(d)
+		if d:IsDescendantOf(workspace) and isLamp(d) then
 			add(d :: BasePart)
 		end
 	end)

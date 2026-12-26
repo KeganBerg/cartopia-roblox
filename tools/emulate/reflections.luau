@@ -72,6 +72,44 @@ end
 local room = house:Clone()
 room.Name = "RoomLamp"
 
+-- A street lamp that loaded by day (plain glass until dusk), a pier lantern with its own light, a
+-- grid of four floodlights and a parked car's headlight, each away from the road above.
+local extra = {}
+local function lamp(name, x, z, made)
+	local p = R.Instance.new("Part")
+	p.Name = name
+	p.Material = R.Enum.Material.Neon
+	p.Color = R.Color3.fromHex("#ffd9a0")
+	p.Size = V3.new(1, 1, 1)
+	p.CFrame = CF.new(x, 26, z)
+	p.Position = p.CFrame.Position
+	if made then
+		made(p)
+	end
+	p.Parent = ws
+	table.insert(extra, p)
+	return p
+end
+local dayLamp = lamp("Lamp", 5000, 0, function(p)
+	p.Material = R.Enum.Material.SmoothPlastic
+	p:SetAttribute("Night", "#ffd9a0")
+end)
+lamp("LanternGlass", 5400, 0, function(p)
+	local l = R.Instance.new("PointLight")
+	l.Brightness = 1.1
+	l.Enabled = true
+	l.Parent = p
+end)
+for i = 0, 3 do
+	lamp("Lamp", 5800 + 13 * (i % 2), 13 * (i // 2))
+end
+lamp("Headlight", 6200, 0)
+for _, p in extra do
+	if Refl.isLamp(p) then
+		Refl.add(p)
+	end
+end
+
 local function lit()
 	local out, n = {}, 0
 	local f = ws:FindFirstChild("Reflections")
@@ -126,6 +164,31 @@ for _, kind in { "high", "phone" } do
 	check(doubled == 0, kind .. ": one light a lamp")
 	check(inside == 0, kind .. ": none for the lamp indoors")
 	-- Wet-road streaks: there when wet, all gone once dry.
+	local function total(x)
+		cam.CFrame = CF.new(x, 12, -20)
+		cam.Focus = CF.new(x, 4, 0)
+		for _ = 1, 60 do
+			Refl.step(0.1)
+		end
+		local sum = 0
+		for _, b in (lit()) do
+			sum += b
+		end
+		return sum
+	end
+	check(total(5000) == 0, kind .. ": a street lamp still off lights nothing")
+	dayLamp.Material = R.Enum.Material.Neon
+	local one = total(5000)
+	check(one > 1, kind .. ": a street lamp that loaded by day lights the ground at night")
+	dayLamp.Material = R.Enum.Material.SmoothPlastic
+	check(total(5400) == 0, kind .. ": a lantern with its own light isn't lit twice")
+	local four = total(5800)
+	check(four > one * 0.5 and four < one * 1.6, kind .. string.format(": four floodlights together give %.1f lamps' light", four / one))
+	check(total(6200) == 0, kind .. ": a parked car's headlight is no street lamp")
+	drive(400)
+	for _ = 1, 60 do
+		Refl.step(0.1)
+	end
 	local was2 = Refl.ON.streaks
 	Refl.ON.streaks = true
 	local function beams()
