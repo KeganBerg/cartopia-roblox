@@ -7,8 +7,10 @@ local JoinSample = {}
 
 JoinSample.DEVICES = { phone = true, tablet = true, pc = true, console = true }
 -- The steps kept, in seconds: the whole wait from the game's first script to the cover lifting,
--- then its parts (see Loading's owner card).
-JoinSample.STEPS = { "total", "place", "town", "stream", "download", "start" }
+-- then its parts ("view" is within "download"). "partly" is 1 for a join whose cover lifted before
+-- the whole town was drawn, so its average is the share of them. (Totals from before a step was
+-- kept count it as 0.)
+JoinSample.STEPS = { "total", "place", "town", "stream", "download", "start", "view", "partly" }
 JoinSample.MAX = 300 -- seconds: anything longer is clamped
 JoinSample.BIN = 5 -- seconds per bar of the totals' histogram
 JoinSample.BINS = 13 -- 0-5, 5-10 ... 55-60, 60+

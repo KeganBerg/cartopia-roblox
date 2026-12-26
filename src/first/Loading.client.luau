@@ -121,8 +121,8 @@ end
 
 local started = os.clock()
 local scriptAt = started -- (started moves on after the town step; this doesn't)
--- How long each step took (seconds), shown to the game's owner once it lifts, with the server's
--- own times (the player's LoadInfo attribute), so a slow load can be traced to its step.
+-- How long each step took (seconds), printed once it lifts with the server's own times (the
+-- player's LoadInfo attribute), so a slow load can be traced to its step.
 local steps: { string } = {}
 local stepSecs: { [string]: number } = {} -- by the name's first word
 local stepAt = os.clock()
@@ -283,6 +283,8 @@ local DRAWN_STEP = 3.6 -- seconds of even frames that bring the far half
 local DRAWN_LONG = 0.05 -- a frame longer than this, and than twice the usual, starts that again
 local DRAWN_JUMP = 1.6 -- the triangles growing this much within half a second: the far half's in
 local DRAWN_MAX = 7 -- seconds step 6 may wait for it: a weak device may stay at a low level
+local SLOW_FRAME = 0.045 -- a device whose usual frame is longer than this (22 a second)
+local SLOW_FOR = 2.5 -- for this many seconds on end is slow (a fast one stutters as the town comes in)
 local WORLD_WAIT = 2.5 -- seconds into step 6 the rest of the world waits for the town to be drawn
 local WORLD_MIN = 1.5 -- seconds it has to build before the cover can lift
 local DRAWN_PART = 6 -- triangles for each of the town's parts in view that say it's drawn at all
@@ -291,11 +293,15 @@ local fullAt: number? = nil -- the triangles once the far half came
 local seenTris: { { t: number, n: number } } = {}
 local longAt = os.clock()
 local usual = 1 / 60
+local slowFrom = os.clock() -- the last time its frames were short enough
 local frameConn = RunService.Heartbeat:Connect(function(dt: number)
 	if dt > DRAWN_LONG and dt > usual * 2 then
 		longAt = os.clock()
 	end
 	usual += (math.min(dt, 0.2) - usual) * 0.05
+	if usual <= SLOW_FRAME then
+		slowFrom = os.clock()
+	end
 end)
 local townParts, townPartsAt = 0, 0
 local function drawn(): boolean
@@ -467,8 +473,14 @@ waitFor(function()
 	if picking or now - settleAt > WORLD_WAIT then
 		buildWorld()
 	end
+	-- (A device whose frames stay long won't climb to a level that draws the whole town, so
+	-- waiting for it only makes a slow phone's join longer.)
+	local slow = now - slowFrom > SLOW_FOR
+	if slow and now - settleAt > SETTLE_WINDOW then
+		buildWorld()
+	end
 	if now - settleAt > SETTLE_MAX then
-		return picking or drawn() or now - settleAt > DRAWN_MAX
+		return picking or slow or drawn() or now - settleAt > DRAWN_MAX
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
@@ -479,8 +491,9 @@ waitFor(function()
 		and workspace:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
-		and (picking or drawn())
+		and (picking or slow or drawn())
 end)
+local wholeTown = drawn()
 buildWorld()
 watching = false
 frameConn:Disconnect()
@@ -549,12 +562,14 @@ task.spawn(function()
 			stream = stepSecs.streamed,
 			download = (stepSecs.downloads or 0) + (stepSecs.view or 0),
 			start = startS,
+			view = stepSecs.view,
+			-- (1 when the cover lifted before the whole town was drawn: its average is the share.)
+			partly = if wholeTown or picking then 0 else 1,
 		})
 	end
 end)
 spin:Disconnect()
--- The owner (Kegan) sees where the time went, for half a minute in the corner.
-local OWNER = 122354997
+-- Where the time went, for the output log.
 local countryside = workspace:FindFirstChild("Countryside")
 local drawInfo = countryside and countryside:GetAttribute("DrawInfo")
 local line = string.format("Load %.0fs: %s", os.clock() - started, table.concat(steps, " · ")) .. (if type(drawInfo) == "string" then " (land " .. drawInfo .. ")" else "")
@@ -562,78 +577,3 @@ local server = player:GetAttribute("LoadInfo")
 local shapes = workspace:GetAttribute("ShapesSeconds")
 local full = line .. "\nServer: " .. (if type(server) == "string" then server else "?") .. (if type(shapes) == "number" then string.format(" · shapes ready %.0fs after start", shapes) else "")
 print("[Cartopia] " .. full)
-if player.UserId == OWNER then
-	-- A few big numbers for a minute, readable on a phone at a glance: the whole wait since the
-	-- game's first script ran, then its biggest parts. (The full lines are in the output log.)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "LoadTimes"
-	gui.DisplayOrder = 50
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(0.5, 0, 1, -16)
-	card.Size = UDim2.new(0.92, 0, 0.2, 0)
-	card.BackgroundColor3 = Color3.new(0, 0, 0)
-	card.BackgroundTransparency = 0.3
-	card.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 16)
-	corner.Parent = card
-	local row = Instance.new("UIListLayout")
-	row.FillDirection = Enum.FillDirection.Horizontal
-	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	row.VerticalAlignment = Enum.VerticalAlignment.Center
-	row.Parent = card
-	local total = os.clock() - scriptAt
-	local cells: { any } = {
-		{ "JOIN", total },
-		{ "PLACE", stepSecs.place },
-		{ "TOWN", (stepSecs.shapes or 0) + (stepSecs.town or stepSecs.save or 0) + (stepSecs.drawn or 0) },
-		{ "STREAM", stepSecs.streamed },
-		{ "DOWNLOAD", (stepSecs.downloads or 0) + (stepSecs.view or 0) },
-		{ "START", nil },
-	}
-	local startValue: TextLabel? = nil
-	for _, c in cells do
-		local cell = Instance.new("Frame")
-		cell.BackgroundTransparency = 1
-		cell.Size = UDim2.new(1 / #cells, 0, 0.9, 0)
-		cell.Parent = card
-		local value = Instance.new("TextLabel")
-		value.BackgroundTransparency = 1
-		value.Size = UDim2.new(1, 0, 0.66, 0)
-		value.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-		value.TextScaled = true
-		value.TextColor3 = if c[1] == "JOIN" then Color3.fromRGB(255, 214, 80) else Color3.new(1, 1, 1)
-		value.Text = if c[2] then string.format("%.1f", c[2] :: number) else "…"
-		value.Parent = cell
-		local name = Instance.new("TextLabel")
-		name.BackgroundTransparency = 1
-		name.Position = UDim2.new(0, 0, 0.66, 0)
-		name.Size = UDim2.new(1, 0, 0.3, 0)
-		name.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-		name.TextScaled = true
-		name.TextColor3 = Color3.fromRGB(200, 200, 200)
-		name.Text = c[1]
-		name.Parent = cell
-		if c[1] == "START" then
-			startValue = value
-		end
-	end
-	-- The client's own modules' start total, once it's in (often after the lift).
-	local function showStart()
-		local info = player:GetAttribute("StartInfo")
-		local secs = type(info) == "string" and tonumber(string.match(info, "start ([%d%.]+)s"))
-		if secs and startValue then
-			startValue.Text = string.format("%.1f", secs)
-		end
-	end
-	showStart()
-	local conn = player:GetAttributeChangedSignal("StartInfo"):Connect(showStart)
-	gui.Parent = playerGui
-	task.delay(60, function()
-		conn:Disconnect()
-		gui:Destroy()
-	end)
-end
