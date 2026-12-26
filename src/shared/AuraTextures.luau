@@ -23,4 +23,9 @@ return {
 	glow = { id = 126441812199962 },
 	smoke = { id = 103245004237218, grid = 4 },
 	smokehaze = { id = 95707147906944 },
+	stormfunnel = { id = 0 },
+	stormswirl = { id = 0 },
+	stormcloud = { id = 0 },
+	stormrain = { id = 0 },
+	stormbank = { id = 0 },
 }
