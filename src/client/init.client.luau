@@ -9,19 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local startedAt = os.clock()
 local stepAt = startedAt
 local stepTimes: { { name: string, s: number } } = {}
--- A frame now and then between modules: starting them all is ~4 s of work, and in one go it held
--- every frame that long, so the loading screen froze and nothing it waits on (the place's last
--- parts arriving, the countryside round the town) moved until the last module had started.
-local FRAME_BUDGET = 0.03
-local frameAt = startedAt
 local function step(name: string)
 	local now = os.clock()
 	table.insert(stepTimes, { name = name, s = now - stepAt })
-	if now - frameAt > FRAME_BUDGET then
-		task.wait()
-		now = os.clock()
-		frameAt = now
-	end
 	stepAt = now
 end
 
