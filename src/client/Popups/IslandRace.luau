@@ -254,15 +254,16 @@ local function allGold(ctx: any, e: any, done: () -> ())
 	local Races = e.races or Races
 	local Jackpot = require(script.Parent.Jackpot) :: any
 	local P = Races.ALL_GOLD
-	-- (Until the car's model is in the game its tile is the title alone; the car comes with it.)
+	-- (No car, as on the ski runs, or its model not in the game yet: the coins are the big picture.)
+	local car = P.car and data.carDef(P.car)
 	Jackpot.show(ctx, {
 		head = Races.ALL_HEAD or "Gold on all 3 races!",
 		banner = Jackpot.BANNER and Jackpot.BANNER.gold,
-		cars = if P.car and data.carDef(P.car) then { P.car } else nil,
-		tiles = {
-			{ pic = "coin", value = P.coins },
-			{ pic = "title", words = P.title, weight = 1.8 },
-		},
+		cars = if car then { P.car } else nil,
+		coins = if car then nil else P.coins,
+		tiles = if car
+			then { { pic = "coin", value = P.coins }, { pic = "title", words = P.title, weight = 1.8 } }
+			else { { pic = "title", words = P.title, weight = 1.8 } },
 		button = "Awesome!",
 		sound = Sfx.win,
 	}, done)
