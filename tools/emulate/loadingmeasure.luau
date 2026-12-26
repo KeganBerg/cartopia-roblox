@@ -75,6 +75,7 @@ for _, size in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 10
 	local nx = p.eventName.Position.X.Offset
 	check("strip name and time on one line", p.eventName.Position.Y.Offset + p.eventName.Size.Y.Offset / 2, p.eventTime.Position.Y.Offset + p.eventTime.Size.Y.Offset / 2)
 	check("strip time ends at its right padding", ew - (p.eventTime.Position.X.Offset + p.eventTime.Size.X.Offset), p.eventIcon.Position.X.Offset)
+	check("event icon middle on the strip's middle", p.eventIcon.Position.Y.Offset + p.eventIcon.Size.Y.Offset / 2, eh / 2)
 	check("strip name clear of time", math.min(0, p.eventTime.Position.X.Offset - (nx + p.eventName.Size.X.Offset)), 0)
 	if p.friends.Visible then
 		local fx, fy, fw, fh = box(p.friends)

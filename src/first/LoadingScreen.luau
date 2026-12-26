@@ -19,15 +19,6 @@ local LoadingScreen = {}
 LoadingScreen.__index = LoadingScreen
 
 local INK = Color3.fromHex("#14213d")
--- How far each event icon moves up or down (in its size) so its middle sits level with the middle
--- of the title's first capital (Kegan, 2026-12-26). Each emoji sits differently in its box.
-local ICON_LIFT = {
-	default = -0.25,
-	["🚗"] = -0.25,
-	["🏁"] = -0.06,
-	["❄️"] = -0.11,
-	["🎈"] = -0.19,
-}
 local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
@@ -188,6 +179,8 @@ export type LoadingScreen = typeof(setmetatable(
 		h: number,
 		u: number,
 		cardU: number,
+		icon: string?,
+		iconBox: { x: number, slot: number, h: number, sh: number }?,
 		eventY: number,
 		laid: boolean,
 		fading: boolean,
@@ -319,7 +312,7 @@ function LoadingScreen.new(parent: Instance, opts: Options?): LoadingScreen
 	round(p.event)
 	gradient(p.event, { { 0, "#16306e" }, { 1, "#0a1a40" } })
 	p.eventStroke = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = p.event })
-	p.eventIcon = new("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Text = "", FontFace = BODY, ZIndex = 31, Parent = p.event })
+	p.eventIcon = picture({ Name = "Icon", ScaleType = Enum.ScaleType.Fit, ZIndex = 31, Parent = p.event })
 	p.eventName = outlined({ Name = "Name", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", ZIndex = 31, Parent = p.event })
 	p.eventTime = outlined({ Name = "Time", TextColor3 = Color3.fromHex("#ffd21f"), TextXAlignment = Enum.TextXAlignment.Right, Text = "", ZIndex = 31, Parent = p.event })
 
@@ -562,6 +555,7 @@ function LoadingScreen.refreshImages(self: LoadingScreen)
 	local p = self.parts
 	local glow = Images.glow or 0
 	self:_set(p.wordmark, Images.wordmark or 0, "wordmark")
+	self:_set(p.eventIcon, (Images.events or {}).id or 0, "events")
 	self:_set(p.sun, glow, "glow")
 	for _, c in self.clouds do
 		for _, b in c.blobs do
@@ -871,10 +865,12 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	local pad = sh * 0.45
 	local es = 18 * u
 	local timeW = 96 * u
-	p.eventIcon.TextSize = es
-	p.eventIcon.Position = UDim2.fromOffset(pad, ICON_LIFT.default * es)
-	p.eventIcon.Size = UDim2.fromOffset(es * 1.2, sh)
-	local nx = pad + es * 1.2 + 6 * u
+	-- The icon is drawn cut tight to its shape (SplashImages.events), so a box on the strip's middle
+	-- line puts the shape's middle level with the middle of the title's capitals (Kegan,
+	-- 2026-12-26: "centered with the C in car meet"); its width follows its shape.
+	self.iconBox = { x = pad, slot = 1.5 * es, h = 1.2 * es, sh = sh }
+	self:_placeIcon()
+	local nx = pad + 1.5 * es + 6 * u
 	-- (Luckiest Guy's capitals sit high in their box: down a fifth of the size puts them on the middle.)
 	local drop = 0.2 * es
 	p.eventName.TextSize = es
@@ -940,12 +936,39 @@ function LoadingScreen._event(self: LoadingScreen)
 	if id == "snow" then
 		name, emoji = hub.fight(Images.SEASON)
 	end
-	p.eventIcon.Text = emoji
-	p.eventIcon.Position = UDim2.fromOffset(p.eventIcon.Position.X.Offset, (ICON_LIFT[emoji] or ICON_LIFT.default) * p.eventIcon.TextSize)
+	local icon = if id == "snow" and emoji ~= "❄️" then "balloon" else id
+	if self.icon ~= icon then
+		self.icon = icon
+		self:_placeIcon()
+	end
 	p.eventName.Text = name
 	p.eventTime.Text = if st.phase == "live" then "On now!" else `in {hub.clock(st.nextAt - now)}`
 	p.eventTime.TextColor3 = if st.phase == "live" then Color3.fromHex("#4ade80") else Color3.fromHex("#ffd21f")
 	p.event.Visible = true
+end
+
+-- The event icon's piece of the sheet and its box: as tall as the title's size (or as wide as its
+-- slot), on the strip's middle line, in the middle of its slot at the strip's padding.
+function LoadingScreen._placeIcon(self: LoadingScreen)
+	local p = self.parts
+	local box = self.iconBox
+	local ev = Images.events
+	local r = ev and self.icon and ev.icons[self.icon]
+	if not (box and r) then
+		p.eventIcon.Visible = false
+		return
+	end
+	p.eventIcon.Visible = true
+	p.eventIcon.ImageRectOffset = Vector2.new(r[1], r[2])
+	p.eventIcon.ImageRectSize = Vector2.new(r[3], r[4])
+	local h = box.h
+	local w = h * r[3] / r[4]
+	if w > box.slot then -- (a wide one, the car: no wider than its slot)
+		w = box.slot
+		h = w * r[4] / r[3]
+	end
+	p.eventIcon.Size = UDim2.fromOffset(w, h)
+	p.eventIcon.Position = UDim2.fromOffset(box.x + (box.slot - w) / 2, (box.sh - h) / 2)
 end
 
 -- Pictures fade in as they arrive (towards `target`, or fully shown).
@@ -1152,6 +1175,7 @@ function LoadingScreen.step(self: LoadingScreen, dt: number)
 	p.titleStroke.Transparency = p.title.TextTransparency
 	local rise = 1 - (1 - clamp((t - 0.3) / 0.6, 0, 1)) ^ 2
 	self:_event()
+	self:_show(p.eventIcon, dt, 1 - rise)
 	local dy = 10 * self.u * (1 - rise)
 	p.event.Position = UDim2.fromOffset(p.event.Position.X.Offset, self.eventY + dy)
 	p.event.BackgroundTransparency = 1 - 0.85 * rise

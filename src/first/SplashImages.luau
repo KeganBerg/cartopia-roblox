@@ -9,6 +9,8 @@ return {
 	baked = false,
 	wordmark = 98386456373932,
 	glow = 0,
+	-- The Hub events' icons in one sheet, each by its tight { x, y, w, h } box (pixels).
+	events = { id = 0, icons = { meet = { 2, 27, 124, 74 }, race = { 130, 6, 124, 116 }, snow = { 266, 2, 108, 124 }, balloon = { 407, 2, 81, 124 } } },
 	-- Strips that repeat end to end: their size in pixels, and their tiles left to right, each
 	-- starting x and w across (shares of the strip's width).
 	street = { w = 4400, h = 389, tiles = { { id = 0, x = 0, w = 0.20068 }, { id = 0, x = 0.2, w = 0.20068 }, { id = 0, x = 0.4, w = 0.20068 }, { id = 0, x = 0.6, w = 0.20068 }, { id = 0, x = 0.8, w = 0.2 } } },

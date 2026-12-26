@@ -23,13 +23,14 @@ local function resolve(id: number?)
 end
 
 -- The pictures every player sees, looked up once when the server starts, ahead of the 3D shapes:
--- the loading screen's wordmark and glow, its street and skyline tiles, and the cars that drive
+-- the loading screen's wordmark, glow and event icons, its street and skyline tiles, and the cars that drive
 -- by in its far lane (LoadingScreen's TRAFFIC). None when the build baked the images' own ids in.
 local TRAFFIC = { "gtr", "charger", "hyper", "miata", "kestrel", "rally", "bug", "cruiser" }
 function Splash.start()
 	if not Images.baked then
 		resolve(Images.wordmark)
 		resolve(Images.glow)
+		resolve((Images.events or {}).id)
 		for _, key in { "street", "skyline" } do
 			for _, t in (Images[key] or {}).tiles or {} do
 				resolve(t.id)
