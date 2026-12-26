@@ -58,8 +58,9 @@ const pathOf = (chain) => chain.map((n) => (/^[a-z0-9]{10,}$/.test(n.name || '')
 export function audit(nodes, { name = '' } = {}) {
   const found = []
   const walk = (n, chain, clip) => {
-    // (Not a spinning reel: its tiles are random and caught mid-spin.)
-    if (!n || n.visible === false || n.billboard || n.name === 'Reel') return
+    // (Not a spinning reel: its tiles are random and caught mid-spin. Nor a call card's picture,
+    // client/CallCardArt: its layers drift by the clock, so each run catches them somewhere else.)
+    if (!n || n.visible === false || n.billboard || n.name === 'Reel' || n.name === 'CardArt') return
     const b = R(n.abs)
     let c = clip
     if (n.clip) c = clip ? inter(clip, b) : b
