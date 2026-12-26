@@ -125,6 +125,10 @@ local CASES = {
 }
 local SIZES = { laptop = { 1280, 720 }, sideways = { 844, 390 } }
 for case, fn in CASES do
+	-- (Only the models, no words: drawn when asked for, not in the text check.)
+	if case == "kinds" and process.env.CASES == nil then
+		continue
+	end
 	if process.env.CASES and not string.find(process.env.CASES, case, 1, true) then
 		continue
 	end
