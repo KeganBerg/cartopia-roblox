@@ -19,7 +19,6 @@ local SP = require(Shared.SnowPlaces)
 local ST = require(Shared.SnowTown)
 local SS = require(Shared.SnowSlopes)
 local Runs = require(Shared.SnowRuns)
-local PlacesList = require(Shared.Places)
 
 local function nowFor(phase)
 	local base = DateTime.now().UnixTimestampMillis
@@ -43,17 +42,27 @@ local function add(name, eye, look, fov, night)
 		table.insert(stops, { name = name .. "-night", eye = eye, look = look, fov = fov, t = "night" })
 	end
 end
--- Wide views where a player arrives.
-for _, id in { "whitepine", "alpenglow", "hollowmere", "steamvale", "eagleleap", "oldline", "rescuehut", "snowcatdepot", "halfway", "mounthalvard" } do
-	local ok, s = pcall(PlacesList.spot, id)
-	if ok and s then
-		local f = Vector3.new(s.dx, 0, s.dz)
-		local at = Vector3.new(s.x, s.y, s.z)
-		add("wide-" .. id, at - f * 24 + Vector3.new(0, 16, 0), at + f * 40 + Vector3.new(0, 6, 0), 70, true)
-	else
-		warn("TOUR no spot", id)
-	end
+-- Wide views, front and back.
+local function uv(u, v, y)
+	local x, z = Snow.toWorld(u, v)
+	return Vector3.new(x, y, z)
 end
+for name, f in { lodge = SP.FRAMES.lodge, steamvale = SP.FRAMES.steamvale, glassmere = SP.FRAMES.glassmere, hut = SP.FRAMES.hut, depot = SP.FRAMES.depot, oldline = SP.FRAMES.oldline, halfway = SS.FRAMES.halfway, summit = SS.FRAMES.summit } do
+	local far = if name == "lodge" then 125 else 75
+	local function p(x, y, z)
+		local wx, wz = SP.toWorld(f, x, z)
+		return Vector3.new(wx, f.y + y, wz)
+	end
+	add("wide-" .. name, p(far * 0.35, 22, -far), p(0, 8, 0), 70, true)
+	add("wide-" .. name .. "-back", p(-far * 0.35, 26, 40 + far * 0.7), p(0, 8, 15), 70, false)
+end
+add("wide-village", uv(-60, 9890, 112), uv(-60, 10060, 74), 70, true)
+add("wide-village2", uv(130, 10170, 112), uv(-60, 10040, 74), 70, true)
+add("wide-village3", uv(-260, 10170, 112), uv(-60, 10040, 74), 70, false)
+local ax, az = ST.archAt()
+local av = Vector3.new(ax, 80, az)
+add("wide-pass", av + Vector3.new(-45, 16, 45), av, 70, true)
+add("wide-leap", uv(-1122, 10150, 112), uv(-1122, 10230, 92), 70, true)
 -- Every building: its front, its back, and its room from two corners.
 for _, list in { ST.units(), SP.units(), SS.units() } do
 	for _, u in list do
@@ -81,10 +90,6 @@ for _, r in Runs.LIST do
 	end
 end
 -- The rink, the lake and the plaza from above.
-local function uv(u, v, y)
-	local x, z = Snow.toWorld(u, v)
-	return Vector3.new(x, y, z)
-end
 add("lake-track", uv(900, 9960, 100), uv(860, 9780, 66), 70, true)
 add("east-wing", uv(-350, 10850, 172), uv(-350, 10910, 162), 70, true)
 
