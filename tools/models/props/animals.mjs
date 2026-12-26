@@ -566,7 +566,7 @@ function duck(kind) {
     joints: {},
     parts: [{ name: 'body', bone: 'body', at: [0, 0, 0], f: whole, lo: [-1.0, -0.45, -2.1], hi: [1.0, 2.2, 1.85], step: 0.07, fine: 0.14, err: 0.02, tris: 620, regions: chick
       ? [['mark', (x, y, z) => Math.max(o[1] + 0.12 - y, z - o[2] - 0.22, -1)], ['mark', (x, y, z) => Math.max(0.72 - y - 0.03 * Math.sin(z * 9), z - 0.5)]].slice(0, 2)
-      : [['head', (x, y, z) => Math.max(neckY - y + (z - 0.9) * -0.15, 0.2 - z)], ...(kind === 'drake' ? [['collar', (x, y, z) => Math.max(neckY - 0.11 - y + (z - 0.9) * -0.15, 0.2 - z)]] : []), ['breast', (x, y, z) => 0.62 - z + (y - 0.3) * 0.25 + 0.04 * Math.sin(y * 9 + x * 6)], ['tail', (x, y, z) => z + 1.32]],
+      : [['head', (x, y, z) => Math.max(neckY - y + (z - 0.9) * -0.15, 0.2 - z)], ...(kind === 'drake' ? [['collar', (x, y, z) => Math.max(neckY - 0.11 - y + (z - 0.9) * -0.15, 0.2 - z)]] : []), ['breast', (x, y, z) => 0.62 - z + (y - 0.3) * 0.25 + 0.04 * Math.sin(y * 9 + x * 6)], ['tail', (x, y, z) => Math.max(z + 1.12, 0.52 - y + (z + 1.12) * -0.15)]],
     extra: [{ role: 'back', f: wings, lo: [-1.05, 0.0, -1.7], hi: [1.05, 1.25, 1.0], step: 0.06, err: 0.018, tris: 320 }, extra('beak', bill, [0, o[1] - 0.15, o[2] + hr + 0.15], [0.4, 0.35, 0.62], 100, 0.045), ...eyes(body, [hr * 0.75, o[1] + 0.1, o[2] + hr * 0.5], chick ? 0.085 : 0.075, 0.75, 36)] }],
   }
 }

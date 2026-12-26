@@ -608,7 +608,9 @@ return function(test)
 				assert(pole and dist2(p, pole) > 0.6 and dist2(p, pole) < 1.2, `horse seat at {where(p.x, p.z)} sits just behind its pole ({pole and dist2(p, pole)})`)
 				-- (Its rider faces the seat's -Z: the way the horse's head is.)
 				local body = nearest("HorseCoat", p)
-				local head = nearest("HorseNose", body)
+				local head = nearest("HorseNose", body, function(q)
+					return q.r[1] == body.r[1] and q.r[3] == body.r[3] -- (its own, not the next horse's)
+				end)
 				local hx, hz = head.x - body.x, head.z - body.z
 				local hl = math.sqrt(hx * hx + hz * hz)
 				local dot = (-p.r[3] * hx - p.r[9] * hz) / hl
