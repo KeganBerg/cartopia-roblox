@@ -221,6 +221,12 @@ jobs:
       - uses: CompeyDev/setup-rokit@v0.1.2
         if: env.CAN_PUBLISH == 'true'
 
+      # (After the commit above: what it writes is only for this build. If it fails the game still
+      # works, joining's just slower, so it doesn't hold a publish up.)
+      - name: Work out once what every device would as it joins
+        if: env.CAN_PUBLISH == 'true'
+        run: node tools/bake/bake.mjs || { echo "::warning::Baking failed, so joining is slower (tools/bake)"; node tools/bake/bake.mjs --clear; }
+
       - name: Build the place
         if: env.CAN_PUBLISH == 'true'
         run: rojo build -o Cartopia.rbxl

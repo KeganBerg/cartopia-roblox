@@ -115,9 +115,6 @@ require(script.HomeView).start()
 step("HomeView")
 require(script.HomeDesk).start()
 step("HomeDesk")
--- Buy rings outside the home towers' doors: step in to rent the flat above (client/HomeRings).
-require(script.HomeRings).start()
-step("HomeRings")
 -- The lived-in flats over shops, built up close (client/HomeStreetView).
 require(script.HomeStreetView).start()
 step("HomeStreetView")
@@ -127,15 +124,9 @@ step("CityProps")
 -- The Cartopia Raceway in its walled arena in downtown Meridian, drawn by distance (client/Raceway).
 require(script.Raceway).start()
 step("Raceway")
--- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
-require(script.HubCircuit).start()
-step("HubCircuit")
 -- The Hub square's and Motor Row's trees, as the towns' own pine and oak (client/HubTrees).
 require(script.HubTrees).start()
 step("HubTrees")
--- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
-require(script.DragwayLife).start()
-step("DragwayLife")
 -- The fans in the stunt park's and Car Soccer's stands, and the trees behind them (client/HubCrowds).
 require(script.HubCrowds).start()
 step("HubCrowds")
@@ -414,6 +405,23 @@ step("Sounds")
 require(script.ModelShelf).start()
 step("ModelShelf")
 
+-- These work out a lot as they start (every fan's seat and place, every flat over a shop), all of it
+-- away from the towns. Roblox's game.Loaded, the loading screen's first step, waits for this script,
+-- so they start just after it, while the town's shapes download and the screen's still up.
+task.spawn(function()
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	-- Buy rings outside the home towers' doors: step in to rent the flat above (client/HomeRings).
+	require(script.HomeRings).start()
+	task.wait()
+	-- The Hub Circuit's trees and the crowd in its stands, drawn by distance (client/HubCircuit).
+	require(script.HubCircuit).start()
+	task.wait()
+	-- The Dragway's woods, the crowd on its grandstand, the fans' cars and the teams' trucks (client/DragwayLife).
+	require(script.DragwayLife).start()
+end)
+
 -- Every module is in and started: the total and the slowest few (over 0.05 s each).
 do
 	table.sort(stepTimes, function(a, b)
@@ -426,7 +434,13 @@ do
 			table.insert(slow, string.format("%s %.1fs", t.name, t.s))
 		end
 	end
-	local info = string.format("start %.1fs%s", os.clock() - startedAt, if #slow > 0 then ": " .. table.concat(slow, ", ") else "")
+	local took = os.clock() - startedAt
+	local info = string.format("start %.1fs%s", took, if #slow > 0 then ": " .. table.concat(slow, ", ") else "")
 	game:GetService("Players").LocalPlayer:SetAttribute("StartInfo", info)
-	print("[Cartopia] Client " .. info)
+	-- (The log has the slowest 25, in milliseconds.)
+	local all = {}
+	for i = 1, math.min(25, #stepTimes) do
+		table.insert(all, string.format("%s %d", stepTimes[i].name, stepTimes[i].s * 1000))
+	end
+	print(string.format("[Cartopia] Client start %d ms: %s", took * 1000, table.concat(all, ", ")))
 end
