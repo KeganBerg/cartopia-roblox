@@ -339,7 +339,7 @@ function Trade.open(ctx: any): Instance
 
 	-- The lobby's height: its rows, the gaps between them and the list's padding.
 	local function lobbyHeight(): number
-		local tall, n = 4 + 4 + 16, 0 -- (16: the raised edges of the sheet and its cards)
+		local tall, n = 4 + 4 + 18, 0 -- (18: the raised edges of the sheet and its cards)
 		for _, c in list:GetChildren() do
 			if c:IsA("GuiObject") then
 				tall += c.Size.Y.Offset

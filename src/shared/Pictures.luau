@@ -59,6 +59,11 @@ local function watch(id: number)
 	end)
 end
 
+-- Whether picture `id` is still being looked up (nothing shows for it yet).
+function Pictures.missing(id: number): boolean
+	return onClient and workspace:GetAttribute(`Splash{id}`) == nil
+end
+
 -- The content string to show for an uploaded picture's id.
 function Pictures.content(id: number): string
 	return (workspace:GetAttribute(`Splash{id}`) :: string?) or `rbxassetid://{id}`

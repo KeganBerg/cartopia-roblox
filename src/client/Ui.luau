@@ -183,6 +183,11 @@ function Ui.crisp(root: GuiObject, scale: UIScale)
 			l:SetAttribute("CrispSize", base)
 		end
 		local target = math.ceil(Ui.CRISP_MIN_PX / math.max(scale.Scale, 0.1))
+		-- (A label in a row that must all match can set its own limit.)
+		local most = l:GetAttribute("CrispMax")
+		if type(most) == "number" then
+			target = math.min(target, most)
+		end
 		if (base :: number) >= target then
 			if l.TextSize ~= base then
 				mine[l] = base :: number

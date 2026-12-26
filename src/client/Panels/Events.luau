@@ -105,22 +105,22 @@ local BREAKS = { THUNDERSTRUCK = "THUNDER\nSTRUCK" }
 local function prizePic(p: any, ev: any, parent: Instance, size: number, at: UDim2, z: number): GuiObject
 	if p.kind == "title" then
 		local tag = Ui.new("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, math.floor(size * 0.5)), BackgroundColor3 = Color3.fromHex(ev.color), ZIndex = z, Parent = parent }, {
-			Ui.round(),
+			Ui.corner(13),
 			Ui.stroke(2, INK),
 		})
 		-- The title's words fitted inside the tag with room at both ends (FROSTBITE and CROWN
 		-- CHASER ran past it): two words go on two lines when that lets them be bigger.
 		local words = string.upper(p.icon)
-		local room = size - 16
+		local room = size - 11
 		local one = Ui.fitSize(words, math.floor(size * 0.24), room, 8)
 		local twoText = BREAKS[words] or string.gsub(words, " ", "\n", 1)
 		local two = if twoText ~= words then Ui.fitSize(twoText, math.floor(size * 0.24), room, 8) else 0
 		if two > one or (two > 0 and Ui.textWidth(words, one) > room) then
 			words, one = twoText, two
-			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.72))
+			tag.Size = UDim2.fromOffset(size, math.floor(size * 0.76))
 		end
 		-- (The label's box keeps the room round them: on a phone Ui.crisp grows words to fill it.)
-		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), ZIndex = z + 1, Parent = tag })
+		Ui.text({ Text = words, TextSize = one, Stroke = 1.5, StrokeColor = INK, Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), ZIndex = z + 1, Parent = tag })
 		return tag
 	elseif p.kind == "aura" then
 		local ring = Ui.new("Frame", { Name = "Aura", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.fromHex(ev.color), BackgroundTransparency = 0.15, ZIndex = z, Parent = parent }, {
