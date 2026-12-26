@@ -18,6 +18,11 @@ local DesertTown = require(ReplicatedStorage.Shared:WaitForChild("DesertTown")) 
 local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local IslandSpots = require(ReplicatedStorage.Shared:WaitForChild("IslandSpots")) :: any
 local DesertSites = require(ReplicatedStorage.Shared:WaitForChild("DesertSites")) :: any
+local FacadeShape = require(ReplicatedStorage.Shared:WaitForChild("Facades")) :: any
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
+local clock = require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("clock")) :: any
+local Facades = require(script.Parent:WaitForChild("Facades")) :: any
+local ClockShift = require(script.Parent:WaitForChild("ClockShift")) :: any
 local Players = game:GetService("Players")
 
 local VenueDress = {}
@@ -162,7 +167,7 @@ end
 -- low dunes with grass between the street and the umbrellas, the sand sloping up to the wet sand
 -- and the sea (the web's sea sits a couple of studs above its beach: a hard step before), and a
 -- headland with a lighthouse out across the bay, riding with the far horizon.
-local SAND = -2 -- the beach's top
+local SAND = -0.5 -- the beach's top
 local SAND_COL = { "#e6cf98", "#dcc28a", "#ead6a4" }
 local function beach(into: Instance, frame: CFrame, len: number, phone: boolean, far: Model?)
 	local spots = Spots.beach(len)
@@ -250,7 +255,7 @@ local function beach(into: Instance, frame: CFrame, len: number, phone: boolean,
 end
 
 
-local GROUND = -2 -- the venues' ground (the web's ground plane, a little under the street)
+local GROUND = -0.5 -- the venues' ground (the web's ground plane, a little under the street)
 local SCALE = 1.4 -- the venues against the towns (client/DragStrip: race cars are drawn 1.4x)
 
 -- A row of the towns' trees (client/TownTrees) along x = `x` (give or take `spread`), every `step`
@@ -312,8 +317,8 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 	-- Cows grazing all down the pasture (clear of the farmhouse yard), so they're in sight from the
 	-- start line to past the finish.
 	local yardZ = lenW * 0.32 * Spots.S
-	local cows = if phone then 8 else 14
-	for i = 1, cows do
+	local cows = if phone then 7 else 13
+	for _ = 1, cows do
 		local z = rng:NextNumber(15, lenW + 20) * Spots.S
 		if clear(z) and math.abs(z - yardZ) > 70 then
 			local pick = COWS[rng:NextInteger(1, #COWS)]
@@ -322,6 +327,25 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 				table.insert(out, p)
 			end
 		end
+	end
+	-- Little flocks of sheep and a pair of horses here and there, closer to the fence, and the farm's
+	-- own things standing about: a wagon, a stack of bales.
+	local KINDS = { "sheep", "horse", "sheep", "wagon", "sheep", "horse" }
+	local az, ak = 110, 0
+	while az < len + 500 do
+		if clear(az) and math.abs(az - yardZ) > 60 then
+			ak += 1
+			local kind = KINDS[(ak - 1) % #KINDS + 1]
+			local many = if kind == "sheep" then (if phone then 2 else 4) elseif kind == "horse" then 2 else 1
+			for j = 1, many do
+				local list = scaled(FarmProps.gallery(kind, season), SCALE)
+				local ax = E + (if kind == "wagon" then 60 else 30 + j * 8 + rng:NextNumber(-2, 2))
+				for _, p in moved(list, ax, GROUND - 0.2, az + (j % 2) * 11 + rng:NextNumber(-3, 3), rng:NextNumber(0, math.pi * 2)) do
+					table.insert(out, p)
+				end
+			end
+		end
+		az += rng:NextNumber(110, 160) * (if phone then 1.6 else 1)
 	end
 	-- Round bales along the pasture fence (the web leaves the stretch by the farmhouse clear),
 	-- now and then a stack.
@@ -358,6 +382,14 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 		treeRow(trees, frame, rng, side * (E + 215), 30, -300, dressed + 900, step, false)
 		treeRow(trees, frame, rng, side * (E + 560), 120, -200, dressed + 1400, step * 1.8, true)
 	end
+	-- A few standing in the pasture itself, so it isn't one open field from the fence to the wood.
+	local tz = 60
+	while tz < dressed + 200 do
+		if clear(tz) and math.abs(tz - yardZ) > 80 then
+			treeRow(trees, frame, rng, E + 112, 14, tz, tz + 1, 10, phone)
+		end
+		tz += rng:NextNumber(90, 170)
+	end
 	trees.Parent = m
 
 	-- Snow drifting against both fences and along the corn's edge in winter.
@@ -369,8 +401,8 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 		drifts(m, frame, rng, E + 120, 40, -150, dressed + 400, dstep * 1.5, SNOW, Enum.Material.Snow, 1.4)
 		-- The cornfield under snow (RaceVenues Farm: 13 rows 0.62 apart from EDGE + 1.1, on its
 		-- ploughed ground from 12 before the start to 40 past the dressed end): a blanket of snow
-		-- over the whole field, soft rounded ridges along the rows, and clumps of dry cut stalks
-		-- poking through near the street.
+		-- over the whole field, soft rounded ridges along the rows (the conversion stands last
+		-- summer's dry corn in them: tools/models/export.test.tsx).
 		local z0, z1 = -12 * Spots.S, dressed + 40 * Spots.S
 		local x0, x1 = -(E + 0.7 * Spots.S), -(E + 9.2 * Spots.S)
 		local zz = z0
@@ -386,21 +418,6 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 				local l = math.min(400, z1 - zz)
 				block(m, "FurrowRidge", Vector3.new(4.2, 1.6, l), frame * CFrame.new(x, 0.75, zz + l / 2), "#f4f7fa", Enum.Material.Snow, "Egg").CastShadow = false
 				zz += l
-			end
-		end
-		if not phone then
-			local stalk = { "#b59a64", "#a88b55", "#c2a874" }
-			for row = 1, 12, 2 do
-				local x = -(E + (1.1 + row * 0.62) * Spots.S)
-				zz = z0 + rng:NextNumber(0, 30)
-				while zz < len + 400 do
-					for b = 0, 2 do
-						local h = rng:NextNumber(1.6, 2.8)
-						local cf = frame * CFrame.new(x + rng:NextNumber(-1, 1), 0.7, zz + b * 0.9) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(0, 3), rng:NextNumber(-0.25, 0.25)) * CFrame.new(0, h / 2, 0)
-						block(m, "Stalk", Vector3.new(0.45, h, 0.45), cf, stalk[rng:NextInteger(1, 3)], Enum.Material.Wood).CastShadow = false
-					end
-					zz += rng:NextNumber(26, 44)
-				end
 			end
 		end
 	end
@@ -576,6 +593,67 @@ local function desertLife(into: Instance, frame: CFrame, len: number, phone: boo
 	end)
 end
 
+-- ---- Main Street's towers ---------------------------------------------------------------------------
+
+-- The skyline behind Main Street's shops (RaceScene Skyline) comes across as plain boxes: they
+-- wear the city's window picture, as Meridian's far towers do (client/Horizon), on the faces the
+-- strip sees, and at night about half their windows light.
+local SIDES: { { any } } = { { Enum.NormalId.Front, -Vector3.zAxis }, { Enum.NormalId.Back, Vector3.zAxis }, { Enum.NormalId.Left, -Vector3.xAxis }, { Enum.NormalId.Right, Vector3.xAxis } }
+local WINDOW = 12 -- studs a window (the towers stand smaller here than Meridian's)
+local function towers(roots: { Instance }, frame: CFrame, phone: boolean)
+	local pictures = (Catalog.TEXTURES or {}) :: any
+	local look = pictures.tower
+	if not look or look.image == 0 then
+		return
+	end
+	local glows: { SurfaceGui } = {}
+	local n = 0
+	local done: { [Instance]: boolean } = {}
+	for r, root in roots do
+		for _, d in root:GetDescendants() do
+			if done[d] or not d:IsA("Part") or d.Size.Y < 24 or d.Size.X < 14 or d.Size.Z < 14 or d.Size.X > 200 or d.Size.Z > 200 then
+				continue
+			end
+			n += 1
+			done[d] = true
+			local at = frame:PointToObjectSpace(d.CFrame.Position)
+			for _, side in SIDES do
+				local face = side[1]
+				-- (Seen from the street, looking down it: the near end and the side toward the street.
+				-- The far horizon's stand across the end too, so both their sides may show.)
+				local normal = frame:VectorToObjectSpace(d.CFrame:VectorToWorldSpace(side[2]))
+				if normal.Z > 0.7 or normal.X * at.X > 0 and math.abs(normal.X) > 0.7 then
+					continue
+				end
+				local across = if face == Enum.NormalId.Front or face == Enum.NormalId.Back then d.Size.X else d.Size.Z
+				local _, cu = FacadeShape.fit(across, WINDOW)
+				local _, cv = FacadeShape.fit(d.Size.Y, WINDOW)
+				local t = Instance.new("Texture")
+				t.Name = "Windows"
+				t.Face = face
+				Pictures.set(t, "Texture", look.image)
+				t.StudsPerTileU = cu * FacadeShape.TILE_U
+				t.StudsPerTileV = cv * FacadeShape.TILE_V
+				t.Color3 = d.Color:Lerp(Color3.new(1, 1, 1), 0.35)
+				t:SetAttribute("Image", look.name)
+				t.Parent = d
+				if not phone or r == 1 then
+					local gui = Facades.glowPicture(d, face, cu, cv, n, 1)
+					if gui then
+						table.insert(glows, gui)
+					end
+				end
+			end
+		end
+	end
+	addMover(function()
+		local level = clock.nightAmount(clock.dayPhase(ClockShift.now()))
+		for _, gui in glows do
+			Facades.setGlow(gui, level)
+		end
+	end, function() end)
+end
+
 local LIFE: { [string]: (Instance, CFrame, number, boolean) -> () } = { beach = beachLife, docks = docksLife, farm = farmLife, desert = desertLife }
 
 -- A sign with the player's name, planted at the back of the sidewalk behind a knot of fans at
@@ -594,7 +672,53 @@ local function nameSign(into: Instance, frame: CFrame, x: number, z: number, sid
 	m.Parent = into
 end
 
-local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { beach = beach, farm = farm, desert = desert }
+-- Harbour Docks: the two container ships at the quay (RaceVenues Docks: a red hull 22 web units long
+-- at 0.3 and 0.75 of the dressed length, a plain white block for a bridge) get a proper bridge:
+-- windows, a wheelhouse with wings, a funnel, a mast and rails.
+local function docks(into: Instance, frame: CFrame, len: number, phone: boolean, _far: Model?)
+	local m = Instance.new("Model")
+	m.Name = "Docks"
+	local S = Spots.S
+	local dressed = len + Spots.DRESS * S
+	local x = -(Spots.EDGE + 3 * S) - 6.5 * S
+	for _, k in { 0.3, 0.75 } do
+		local at = frame * CFrame.new(x, 0, dressed * k - 8 * S)
+		local function put(name: string, w: number, h: number, d: number, px: number, y: number, z: number, color: string, mat: Enum.Material?, shape: string?): BasePart
+			local p = block(m, name, Vector3.new(w, h, d), at * CFrame.new(px, y, z), color, mat, shape)
+			p.CastShadow = false
+			return p
+		end
+		-- (The white block: 30 x 20 x 30 about y 23, its top at 33.)
+		for _, y in { 19.5, 26 } do
+			for i = -2, 2 do
+				put("Porthole", 0.5, 2.6, 2.6, 15.1, y, i * 5.4, "#22303a", Enum.Material.Glass)
+				put("Porthole", 2.6, 2.6, 0.5, i * 5.4, y, -15.1, "#22303a", Enum.Material.Glass)
+			end
+			put("Deck", 32, 0.6, 32, 0, y + 3.2, 0, "#cfd8dc")
+		end
+		put("Wheelhouse", 24, 8, 20, 0, 37, 2, "#f5f7f8")
+		put("BridgeWings", 38, 1, 9, 0, 33.5, -4, "#dfe5e8")
+		put("BridgeGlass", 24.5, 3.4, 20.5, 0, 38.4, 2, "#1d2a33", Enum.Material.Glass)
+		put("Roof", 26, 0.9, 22, 0, 41.4, 2, "#c62828")
+		local funnel = put("Funnel", 11, 7, 7, 0, 47, 7, "#c62828", nil, "Cylinder")
+		funnel.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		local band = put("FunnelBand", 2.4, 7.3, 7.3, 0, 49.5, 7, "#263238", nil, "Cylinder")
+		band.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		put("Mast", 0.8, 16, 0.8, 0, 49.5, -4, "#eceff1", Enum.Material.Metal)
+		put("Yard", 9, 0.5, 0.5, 0, 53, -4, "#eceff1", Enum.Material.Metal)
+		put("Radar", 6, 0.8, 1.2, 0, 57.6, -4, "#37474f", Enum.Material.Metal)
+		if not phone then
+			-- A rail along the deck on the quay's side.
+			for i = 0, 21 do
+				put("RailPost", 0.3, 3, 0.3, 18, 15.4, -28 + i * 10, "#eceff1", Enum.Material.Metal)
+			end
+			put("Rail", 0.3, 0.3, 218, 18, 16.8, 80, "#eceff1", Enum.Material.Metal)
+		end
+	end
+	m.Parent = into
+end
+
+local DRESS: { [string]: (Instance, CFrame, number, boolean, Model?) -> () } = { docks = docks, beach = beach, farm = farm, desert = desert }
 
 -- Scales everything in `m` by k about `pivot` (each part's size and its place from the pivot).
 local function grow(m: Instance, pivot: CFrame, k: number)
@@ -655,6 +779,10 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 			if d:IsA("BasePart") then
 				table.insert(parts, d)
 				table.insert(bases, d.CFrame)
+				-- (Hands, laces, caps' peaks: too small for a shadow anyone sees, and each one costs.)
+				if math.max(d.Size.X, d.Size.Y, d.Size.Z) < 1.6 then
+					d.CastShadow = false
+				end
 			end
 		end
 		table.insert((live :: any).fans, { parts = parts, bases = bases, z = f.z, k = f.i, up = false })
@@ -671,7 +799,7 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 		for _, pick in { mid[2], mid[#mid // 2 + 2] } do
 			if pick then
 				local side = if pick.x > 0 then 1 else -1
-				pcall(nameSign, into, frame, side * (Spots.EDGE - 1), pick.z + 6, side, name)
+				pcall(nameSign, into, frame, side * (Spots.EDGE - 1), Spots.signZ(pick.z, side), side, name)
 			end
 		end
 	end
@@ -680,6 +808,13 @@ function VenueDress.build(into: Instance, frame: CFrame, venueId: string, len: n
 		local okD, errD = pcall(dress, into, frame, len, phone, far)
 		if not okD then
 			warn(`[Cartopia] Venue dressing not built: {errD}`)
+		end
+	end
+	if venueId == "main" then
+		local scene = into:FindFirstChild("Scene") or into
+		local okT, errT = pcall(towers, if far then { far, scene } else { scene }, frame, phone)
+		if not okT then
+			warn(`[Cartopia] Skyline windows not drawn: {errT}`)
 		end
 	end
 	local alive = LIFE[venueId]
