@@ -262,6 +262,9 @@ step("Island")
 -- warm sand and light while you're there (client/Desert).
 require(script.Desert).start()
 step("Desert")
+-- Its wildlife and soft wind (client/DesertLife).
+require(script.DesertLife).start()
+step("DesertLife")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")
