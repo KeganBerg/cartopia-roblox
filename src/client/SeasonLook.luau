@@ -93,7 +93,9 @@ end
 -- (server/MeadowGround), which Roblox doesn't draw past the streaming radius, so the flat parts
 -- show from afar and must read as the same snow; the rest of the year grass, as the Terrain's.
 -- (Its own picture hidden: beside the Terrain it drew as pale sheets with hard edges, 2026-12-26.)
-local MEADOW_SNOW = Color3.fromHex("#eef2f6")
+-- A little brighter than the Terrain's own snow colour: the same colour draws about 3% darker on a
+-- part (measured either side of a town's fence in Studio, 2026-12-26: 233 to 241).
+local MEADOW_SNOW = Color3.fromHex("#f7fbff")
 -- Terrain's Grass draws the same colour yellower and brighter than a part's Grass does (measured
 -- side by side in Studio, 2026-12-26), so the parts are tinted by the difference.
 local GRASS_AS_TERRAIN = Vector3.new(1.64, 1.26, 1.03)

@@ -355,8 +355,8 @@ local function apply(now: number)
 	if mist > 0 then
 		-- (Light: the towns and the skyline stay readable, and by night, kept clear, half as much.)
 		local m = mist * (1 - 0.5 * night)
-		air.Density *= 1 + 0.6 * m
-		air.Haze += 0.7 * m
+		air.Density *= 1 + 1.1 * m
+		air.Haze += 1 * m
 	end
 	local storm = DayNight.storm
 	if storm > 0 then
