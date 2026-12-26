@@ -34,11 +34,11 @@ local function nowFor(phase)
 end
 local NOON, NIGHT = nowFor(0), nowFor(0.5)
 
--- { place id, studs on past its Warp spot to look from (nil: from behind the spot) }
+-- { place id, studs on past its Warp spot to look from (nil: from behind the spot), degrees the camera looks up (nil: -12) }
 local list = {
 	{ "stuntpark" }, { "soccer" }, { "arena" }, { "hideout" }, { "seaport" }, { "financial" },
 	{ "meridian" }, { "highvale" }, { "hubcircuit" }, { "dragway" }, { "seaportfish" }, { "derby" },
-	{ "derby", 150 }, { "fishing" }, { "camp_lookout" }, { "tunnel" }, { "tunnel", 110 }, { "temple" },
+	{ "derby", 150 }, { "derby", 90, 6 }, { "fishing" }, { "camp_lookout" }, { "tunnel" }, { "tunnel", 110 }, { "temple" },
 	{ "templevault" }, { "icecave" }, { "icecavein" },
 }
 -- Where to stand for each: the Warp menu's spots, and inside the two secret rooms.
@@ -50,6 +50,12 @@ local function spotOf(id)
 	elseif id == "icecavein" then
 		local a = require(Shared.IceCave).ARRIVE
 		return { x = a.x, y = a.y - 3, z = a.z, dx = 0, dz = -1 }
+	end
+	if id == "seaportfish" then
+		-- (Its Warp spot is the Seaport's.) At the quay's sign, looking at it.
+		local g = require(Shared.Fishing).SEAPORT_SIGN
+		local dx, dz = math.sin(g.yaw), math.cos(g.yaw)
+		return { x = g.x + dx * 12, y = g.y, z = g.z + dz * 12, dx = -dx, dz = -dz }
 	end
 	local s = Places.spot(id) or Places.secretSpot(id)
 	return s and { x = s.x, y = s.y, z = s.z, dx = s.dx or s.lx - s.x, dz = s.dz or s.lz - s.z }
@@ -98,7 +104,7 @@ local function go(i)
 	TownWeather.pin("clear")
 	from = at + Vector3.new(0, 10, 0) - dir * 22
 	yaw = math.atan2(-dir.X, -dir.Z)
-	pitch = math.rad(-12)
+	pitch = math.rad(e[3] or -12)
 	-- (In a tunnel or a room: no room behind or above.)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { player.Character }

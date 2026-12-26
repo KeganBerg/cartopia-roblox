@@ -680,6 +680,28 @@ function ClientTemple.start()
 			end)
 		end
 		local where: string? = nil
+		-- The shaft's lava and lit cracks shine through the vault's walls (these lights cast no
+		-- shadows) and turned it all yellow: turned down while you're in there.
+		local shaftLights: { [PointLight]: number } = {}
+		local function dimShaft(on: boolean)
+			if on and folder then
+				for _, d in folder:GetDescendants() do
+					local at = d.Parent
+					if d:IsA("PointLight") and not shaftLights[d] and at and at:IsA("BasePart") then
+						local q = at.Position
+						if not Temple.inVault(q.X, q.Y, q.Z) then
+							shaftLights[d] = d.Brightness
+						end
+					end
+				end
+			end
+			for l, full in shaftLights do
+				TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = if on then full * 0.12 else full }):Play()
+			end
+			if not on then
+				table.clear(shaftLights)
+			end
+		end
 		local greeted: { [string]: boolean } = {}
 		local wait = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -705,6 +727,9 @@ function ClientTemple.start()
 			end
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
 			if now ~= where then
+				if now == "vault" or where == "vault" then
+					dimShaft(now == "vault")
+				end
 				where = now
 				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)
 				-- (Left the shaft: the climb starts over next time.)
