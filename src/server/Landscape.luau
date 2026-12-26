@@ -20,6 +20,7 @@ local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
+local GroundBlend = require(Shared:WaitForChild("GroundBlend")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -48,7 +49,8 @@ local function materialAt(x: number, z: number, s: any, slope: number, season: s
 		return Edge.material(x, z, s, slope, season)
 	end
 	if Desert.inside(x, z) then
-		return Desert.material(x, z, s, slope, season)
+		-- (Its ground types frayed into each other: shared/GroundBlend.)
+		return GroundBlend.desert(x, z, s, slope, season)
 	end
 	return Land.material(x, z, s, slope, season)
 end
