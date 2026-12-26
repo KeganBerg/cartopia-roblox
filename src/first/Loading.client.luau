@@ -46,7 +46,13 @@ local screen = LoadingScreen.new(playerGui, {
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 -- Set true once the player's town is drawn: what's round the towns is built then, still behind
 -- this screen (client/init.client's LATE list).
-workspace:SetAttribute("TownDrawn", false)
+-- (On a folder made here, never on Workspace: the server's own Workspace attributes arrive a few
+-- seconds into a join and wiped it there, so everything round the towns was built while the town
+-- was still coming in; Studio 2026-12-26.)
+local state = Instance.new("Folder")
+state.Name = "LoadState"
+state:SetAttribute("TownDrawn", false)
+state.Parent = ReplicatedFirst
 -- The server finds hundreds of them, often several a frame: the screen catches up once a frame.
 local refreshing = false
 workspace.AttributeChanged:Connect(function(name)
@@ -357,7 +363,7 @@ local function buildWorld()
 	if not worldAt then
 		worldAt = os.clock()
 		print(string.format("[Cartopia] Town drawn at %.1fs (%d parts in view, %s)", os.clock() - scriptAt, townParts, if fullAt then `{fullAt} triangles` elseif drawnFrom then "steady" else "gave up waiting"))
-		workspace:SetAttribute("TownDrawn", true)
+		state:SetAttribute("TownDrawn", true)
 	end
 end
 task.spawn(function()
@@ -524,7 +530,7 @@ waitFor(function()
 	-- (Quiet for the last SETTLE_WINDOW, most of which the downloads step has already waited out.)
 	return worldAt ~= nil
 		and now - worldAt >= WORLD_MIN
-		and workspace:GetAttribute("WorldStarted") == true
+		and state:GetAttribute("WorldStarted") == true
 		and ContentProvider.RequestQueueSize <= SETTLE_QUEUE
 		and inViewSince(now - SETTLE_WINDOW, now - SETTLE_WINDOW) <= SETTLE_PARTS
 		and (picking or slow or drawn())
