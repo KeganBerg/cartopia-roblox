@@ -37,7 +37,12 @@ local function signalFor(inst, name)
 	function s:Wait() end
 	function s:Fire(...)
 		for _, fn in table.clone(fns) do
-			fn(...)
+			-- (Handlers run in any order: the press's own may destroy the button before its bounce,
+			-- UIMotion, reads it. Roblox lets a destroyed button be read; Lune doesn't.)
+			local ok, err = pcall(fn, ...)
+			if not ok and not string.find(tostring(err), "Instance has been destroyed", 1, true) then
+				error(err, 0)
+			end
 		end
 	end
 	signals[key] = s
