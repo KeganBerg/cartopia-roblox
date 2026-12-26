@@ -124,20 +124,26 @@ function Sunbird.pieces(ramp: string?, cars: number?, drop: number?): { Piece }
 	end
 	-- ---- The superstructure forward: deck A (lounges), deck B (cabins), the bridge on top.
 	local s0, s1 = 2, L / 2 - 16 -- along z
-	local function storey(pre: string, y0: number, h: number, inset: number, z0: number, z1: number, wins: boolean, lod: string)
+	local function storey(pre: string, y0: number, h: number, inset: number, z0: number, z1: number, wins: boolean, lod: string, room: string)
 		local w = Bm - inset * 2
 		put(pre, "Block", 0, y0 + h / 2, (z0 + z1) / 2, w, h, z1 - z0, WHITE, "SmoothPlastic", { lod = lod, solid = true })
 		if wins then
 			for _, sx in { -1, 1 } do
-				put(pre .. "Windows", "Block", sx * (w / 2 + 0.03), y0 + h * 0.55, (z0 + z1) / 2, 0.1, h * 0.38, z1 - z0 - 3, GLASS, "Glass", { lod = "near" })
-				-- Mullions every 3 studs.
-				local m = math.floor((z1 - z0 - 3) / 3)
-				for k = 1, m - 1 do
-					put("Mullion", "Block", sx * (w / 2 + 0.06), y0 + h * 0.55, z0 + 1.5 + k * (z1 - z0 - 3) / m, 0.1, h * 0.38, 0.25, WHITE, "SmoothPlastic", { lod = "fine" })
+				-- Windows of about 9 studs with a pier between, each its own room behind (one long pane
+				-- was one long, bare room), a mullion every 3 studs or so.
+				local len = z1 - z0 - 3
+				local n = math.max(1, math.floor(len / 9 + 0.5))
+				local each = len / n
+				for i = 0, n - 1 do
+					local a = z0 + 1.5 + i * each
+					put(pre .. "Windows", "Block", sx * (w / 2 + 0.03), y0 + h * 0.55, a + each / 2, 0.1, h * 0.38, each - 0.8, GLASS, "Glass", { lod = "near", room = room })
+					for k = 1, 2 do
+						put("Mullion", "Block", sx * (w / 2 + 0.06), y0 + h * 0.55, a + 0.4 + k * (each - 0.8) / 3, 0.1, h * 0.38, 0.25, WHITE, "SmoothPlastic", { lod = "fine" })
+					end
 				end
 			end
-			put(pre .. "FrontWindows", "Block", 0, y0 + h * 0.55, z1 + 0.03, w - 3, h * 0.38, 0.1, GLASS, "Glass", { lod = "near" })
-			put(pre .. "BackWindows", "Block", 0, y0 + h * 0.55, z0 - 0.03, w - 6, h * 0.38, 0.1, GLASS, "Glass", { lod = "near" })
+			put(pre .. "FrontWindows", "Block", 0, y0 + h * 0.55, z1 + 0.03, w - 6, h * 0.38, 0.1, GLASS, "Glass", { lod = "near", room = room })
+			put(pre .. "BackWindows", "Block", 0, y0 + h * 0.55, z0 - 0.03, w - 6, h * 0.38, 0.1, GLASS, "Glass", { lod = "near", room = room })
 		end
 		-- The deck over it: a lip all round, a railing (posts and two rails).
 		put(pre .. "Roof", "Block", 0, y0 + h + 0.1, (z0 + z1) / 2, w + 0.6, 0.3, z1 - z0 + 0.6, "#dfe5e8", "SmoothPlastic", { lod = "near" })
@@ -145,14 +151,17 @@ function Sunbird.pieces(ramp: string?, cars: number?, drop: number?): { Piece }
 	local A0, AH = F, 6.5
 	local B0, BH = A0 + AH + 0.3, 5.5
 	local C0, CH = B0 + BH + 0.3, 5
-	storey("DeckA", A0, AH, 0.8, s0, s1, true, "both")
-	storey("DeckB", B0, BH, 3.2, s0 + 6, s1 - 2, true, "both")
+	storey("DeckA", A0, AH, 0.8, s0, s1, true, "both", "lounge")
+	storey("DeckB", B0, BH, 3.2, s0 + 6, s1 - 2, true, "both", "cabin")
 	-- The bridge: narrower, wide windows all round its front, its wings out to the sides.
 	local bz0, bz1 = s1 - 14, s1 - 3
-	put("Bridge", "Block", 0, C0 + CH / 2, (bz0 + bz1) / 2, Bm - 9, CH, bz1 - bz0, WHITE, "SmoothPlastic", { lod = "both" })
-	put("BridgeGlass", "Block", 0, C0 + CH * 0.6, bz1 + 0.04, Bm - 10, CH * 0.5, 0.1, GLASS, "Glass", { lod = "near" })
+	-- (Far off a plain block; close up you see the wheel and screens through the glass.)
+	put("Bridge", "Block", 0, C0 + CH / 2, (bz0 + bz1) / 2, Bm - 9, CH, bz1 - bz0, WHITE, "SmoothPlastic", { lod = "mid" })
+	for _, p in Kit.wheelhouse({ z = (bz0 + bz1) / 2, w = Bm - 9, d = bz1 - bz0, y0 = C0, sill = C0 + CH * 0.36, head = C0 + CH * 0.84, top = C0 + CH, c = WHITE, bars = 4 }) do
+		p.n = "Bridge" .. p.n
+		table.insert(out, p)
+	end
 	for _, sx in { -1, 1 } do
-		put("BridgeSideGlass", "Block", sx * ((Bm - 9) / 2 + 0.04), C0 + CH * 0.6, (bz0 + bz1) / 2 + 1, 0.1, CH * 0.5, bz1 - bz0 - 4, GLASS, "Glass", { lod = "near" })
 		put("BridgeWing", "Block", sx * (Bm / 2 - 1.2), C0 + 0.2, bz1 - 2.5, 4.6, 0.4, 4.5, "#dfe5e8", "SmoothPlastic", { lod = "near" })
 		put("WingRail", "Block", sx * (Bm / 2 + 0.9), C0 + 1.5, bz1 - 2.5, 0.2, 0.2, 4.5, WHITE, "Metal", { lod = "fine" })
 		for _, e in { -2.1, 2.1 } do
@@ -180,11 +189,12 @@ function Sunbird.pieces(ramp: string?, cars: number?, drop: number?): { Piece }
 	for _, sx in { -1, 1 } do
 		put("DeckBench", "Block", sx * 4, A0 + AH + 1.2, s0 + 3, 4.5, 0.3, 1.4, "#a77b4f", "WoodPlanks", { lod = "fine" })
 		put("DeckBenchLegs", "Block", sx * 4, A0 + AH + 0.65, s0 + 3, 3.8, 0.8, 1, "#2b2f33", "Metal", { lod = "fine" })
+		-- (Life rings on the wall under the lounge's windows, clear of the glass.)
 		for k = 0, 2 do
 			local z = s0 + 6 + k * 10
 			for q = 0, 5 do
 				local a = q / 6 * math.pi * 2
-				local seg = put("LifeRing", "Block", sx * (Bm / 2 - 0.75), A0 + 3.3 + math.sin(a) * 0.8, z + math.cos(a) * 0.8, 0.25, 0.75, 0.5, if q % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "fine" })
+				local seg = put("LifeRing", "Block", sx * (Bm / 2 - 0.75), A0 + 1.15 + math.sin(a) * 0.75, z + math.cos(a) * 0.75, 0.25, 0.75, 0.5, if q % 2 == 0 then "#e53935" else "#f4f4f2", "SmoothPlastic", { lod = "fine" })
 				seg.rx = -a
 			end
 		end

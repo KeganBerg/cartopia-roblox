@@ -128,10 +128,13 @@ local function find(pane: BasePart): Found | false
 	local local_ = if s.X <= s.Y and s.X <= s.Z then Vector3.xAxis elseif s.Y <= s.Z then Vector3.yAxis else Vector3.zAxis
 	local normal = pane.CFrame:VectorToWorldSpace(local_)
 	local parts = {}
-	for _, d in model:GetDescendants() do
+	-- (A farm or a street of shops is one big model: only what's within reach of the pane counts.)
+	local all = model:GetDescendants()
+	local big = #all > 400
+	for _, d in all do
 		-- Invisible parts (a town building's tap box covering the whole lot) aren't drawn, so they
 		-- are passed over, never moved: tapping still selects the building.
-		if d:IsA("BasePart") and d ~= pane and not isPane(d) and d.Transparency < 0.99 then
+		if d:IsA("BasePart") and d ~= pane and not isPane(d) and d.Transparency < 0.99 and (not big or inside(d, pane.Position, 8)) then
 			table.insert(parts, d)
 		end
 	end
@@ -264,9 +267,10 @@ local function find(pane: BasePart): Found | false
 					end
 				end
 				-- What the building is (its model id), for what's in the rooms.
+				local own = pane:GetAttribute("RoomKind")
 				local id: string? = nil
 				local m: Instance? = pane.Parent
-				while m and m ~= workspace and not id do
+				while not own and m and m ~= workspace and not id do
 					local def = m:GetAttribute("Def")
 					if type(def) == "string" then
 						id = def
@@ -284,7 +288,7 @@ local function find(pane: BasePart): Found | false
 				if u1 - u0 < 0.5 or v1 - v0 < 0.5 then
 					return false
 				end
-				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = Shape.kindOf(id) }
+				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = if type(own) == "string" then own else Shape.kindOf(id) }
 			end
 			return false
 		end
