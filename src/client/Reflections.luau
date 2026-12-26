@@ -300,7 +300,8 @@ local function streak(i: number): Streak
 		beam.Attachment1 = a1
 		beam.FaceCamera = true
 		beam.Segments = 1
-		beam.Texture = "rbxasset://textures/particles/forcefield_glow_main.dds"
+		-- (Studio: forcefield_glow_main is all but invisible on a Beam, as client/MotionBlur found.)
+		beam.Texture = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 		beam.TextureMode = Enum.TextureMode.Stretch
 		beam.TextureLength = 1
 		beam.TextureSpeed = 0
@@ -491,16 +492,22 @@ local function step(dt: number)
 			local S = Reflections.STREAK
 			-- Longer the further off: a flat band foreshortens at a low angle, and far lamps left none.
 			local len = math.clamp(height * S.perHeight + flat.Magnitude * 0.3, S.min, math.min(S.max, math.max(flat.Magnitude * 0.85, S.min)))
-			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 2.5, 6, 12) -- (the glow picture fades well inside its edges)
+			local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.5, 3.6, 7.2)
 			s.beam.Width0 = wide
 			s.beam.Width1 = wide
 			s.beam.Color = ColorSequence.new(p.Color)
 			-- From just past the point under the lamp out towards the eye.
 			s.part.CFrame = CFrame.new(foot)
-			s.a0.Position = -dir * wide * 0.3
-			s.a1.Position = dir * (len - wide * 0.3)
+			-- The picture is a round spot, brightest in the middle, so the beam reaches past both ends
+			-- of the streak you see (but never under the camera).
+			local run = math.min(len - wide * 0.3, flat.Magnitude * 0.7)
+			s.a0.Position = -dir * run * 0.35
+			s.a1.Position = dir * run * 1.35
 			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
 			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
+			-- (Gone right under the lamp, where its direction swings round as you pass.)
+			local under = math.clamp((flat.Magnitude - 4) / 14, 0, 1)
+			close *= under * under * (3 - 2 * under)
 			showStreak(s, strength * close * share(over, i, b.streaks, focus, Reflections.REACH))
 		end
 	end
