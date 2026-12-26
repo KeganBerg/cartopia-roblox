@@ -396,7 +396,7 @@ function StormWreck.start()
 			local ok, err = pcall(function()
 				local t = workspace:GetServerTimeNow()
 				local seen: { [number]: boolean } = {}
-				for j = Rules.index(t) - 3, Rules.index(t) do
+				for _, j in Rules.recent(t, 3) do
 					for _, h in Rules.farmHits(j) do
 						seen[h.farm.seed] = true
 					end

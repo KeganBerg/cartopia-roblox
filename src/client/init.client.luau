@@ -385,6 +385,9 @@ step("Rave")
 -- Live events from the owner's admin panel: night, day, weather and rave for everyone, and the banner.
 require(script.LiveBanner).start()
 step("LiveBanner")
+-- The owner's extra tornadoes and Hub events, confetti for everyone, and being brought to the owner.
+require(script.Host).start()
+step("Host")
 require(script.RescueBadge).start()
 step("RescueBadge")
 require(script.Sounds).start()
