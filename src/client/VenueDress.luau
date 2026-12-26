@@ -349,17 +349,40 @@ local function farm(into: Instance, frame: CFrame, len: number, phone: boolean, 
 			drifts(m, frame, rng, side * (E + 7), 2, -150, dressed + 400, dstep, SNOW, Enum.Material.Snow, 0.8)
 		end
 		drifts(m, frame, rng, E + 120, 40, -150, dressed + 400, dstep * 1.5, SNOW, Enum.Material.Snow, 1.4)
-		-- Snow lying along the cornfield's furrows, between the rows of stubble (RaceVenues Farm: 13
-		-- rows 0.62 apart from EDGE + 1.1, on its ploughed ground from 12 before the start to 40
-		-- past the dressed end).
+		-- The cornfield under snow (RaceVenues Farm: 13 rows 0.62 apart from EDGE + 1.1, on its
+		-- ploughed ground from 12 before the start to 40 past the dressed end): a blanket of snow
+		-- over the whole field, soft rounded ridges along the rows, and clumps of dry cut stalks
+		-- poking through near the street.
 		local z0, z1 = -12 * Spots.S, dressed + 40 * Spots.S
-		for row = -1, 12 do
-			local x = -(E + (1.1 + (row + 0.5) * 0.62) * Spots.S)
-			local zz = z0
+		local x0, x1 = -(E + 0.7 * Spots.S), -(E + 9.2 * Spots.S)
+		local zz = z0
+		while zz < z1 do
+			local l = math.min(2000, z1 - zz)
+			block(m, "FieldSnow", Vector3.new(x0 - x1, 0.4, l), frame * CFrame.new((x0 + x1) / 2, 0.62, zz + l / 2), "#e9eef2", Enum.Material.Snow).CastShadow = false
+			zz += l
+		end
+		for row = 0, 12, 2 do
+			local x = -(E + (1.1 + row * 0.62) * Spots.S)
+			zz = z0
 			while zz < z1 do
-				local l = math.min(2000, z1 - zz)
-				block(m, "FurrowSnow", Vector3.new(4.6, 0.3, l), frame * CFrame.new(x, 0.6, zz + l / 2), SNOW[row % 3 + 1], Enum.Material.Snow).CastShadow = false
+				local l = math.min(400, z1 - zz)
+				block(m, "FurrowRidge", Vector3.new(4.2, 1.6, l), frame * CFrame.new(x, 0.75, zz + l / 2), "#f4f7fa", Enum.Material.Snow, "Egg").CastShadow = false
 				zz += l
+			end
+		end
+		if not phone then
+			local stalk = { "#b59a64", "#a88b55", "#c2a874" }
+			for row = 1, 12, 2 do
+				local x = -(E + (1.1 + row * 0.62) * Spots.S)
+				zz = z0 + rng:NextNumber(0, 30)
+				while zz < len + 400 do
+					for b = 0, 2 do
+						local h = rng:NextNumber(1.6, 2.8)
+						local cf = frame * CFrame.new(x + rng:NextNumber(-1, 1), 0.7, zz + b * 0.9) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(0, 3), rng:NextNumber(-0.25, 0.25)) * CFrame.new(0, h / 2, 0)
+						block(m, "Stalk", Vector3.new(0.45, h, 0.45), cf, stalk[rng:NextInteger(1, 3)], Enum.Material.Wood).CastShadow = false
+					end
+					zz += rng:NextNumber(26, 44)
+				end
 			end
 		end
 	end
