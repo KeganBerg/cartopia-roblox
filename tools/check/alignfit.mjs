@@ -1,0 +1,180 @@
+// Things in a menu, card, button or pill that aren't lined up: a group (a coin and its number, a
+// row of cards, an icon and its words) sitting off the middle of the box that holds it, more room
+// above than below, cards in one row at different heights, or uneven gaps between them. Reads the
+// same emulator screen dumps as tools/check/textfit.mjs (letters measured with Roblox's own font
+// numbers), so it runs over every menu, tab and pop-up card on a laptop and a phone.
+//
+//   node tools/check/alignfit.mjs build/shot-tf-*-gui.json   (after textfit.mjs --menus made them)
+//   node tools/check/alignfit.mjs --menus                    (makes them first, as textfit does)
+//
+// Problems print as GROUP OFF-CENTRE / GROUP HIGH / GROUP LOW / ROW STEP / UNEVEN GAPS with the
+// path of the box (object names) and the run exits 1. ALIGN_DEBUG=1 prints every box it measured.
+//
+// What counts as meant to be centred: a box whose things sit with room on both sides, not pushed to
+// one side on purpose. Boxes laid out Left/Right by their list, or holding a label aligned to one
+// side, are left alone on that axis; so are scrolling lists (rows run past their edges).
+
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import { letters, drawn } from './textfit.mjs'
+
+const DEBUG = !!process.env.ALIGN_DEBUG
+const kids = (n) => (Array.isArray(n.children) ? n.children : [])
+const R = (a) => ({ L: a[0], T: a[1], R: a[0] + a[2], B: a[1] + a[3] })
+const area = (r) => Math.max(0, r.R - r.L) * Math.max(0, r.B - r.T)
+const inter = (a, b) => ({ L: Math.max(a.L, b.L), T: Math.max(a.T, b.T), R: Math.min(a.R, b.R), B: Math.min(a.B, b.B) })
+const pictured = (n) => n.picture || n.image || n.viewport
+
+// The things drawn inside a box, down to the next box: each drawn box, picture and label's letters.
+function items(box) {
+  const out = []
+  const visit = (n, chain) => {
+    if (!n || n.visible === false || n.billboard) return
+    if (Math.abs(n.rot || 0) > 0.5) return // tilted stickers and burst rays are decoration
+    if (drawn(n) || pictured(n)) {
+      out.push({ n, r: R(n.abs), chain })
+      return
+    }
+    if (n.text && (n.textT ?? 0) < 0.9) {
+      const t = letters(n)
+      if (t) out.push({ n, r: t, text: true, chain })
+      // (an emoji-only label still takes room)
+      else if (String(n.text).trim() && n.textSize) {
+        const [x, y, w, h] = n.abs, s = n.textSize * 1.15
+        const L = n.xAlign === 'Left' ? x : n.xAlign === 'Right' ? x + w - s : x + (w - s) / 2
+        const T = n.yAlign === 'Top' ? y : n.yAlign === 'Bottom' ? y + h - s : y + (h - s) / 2
+        out.push({ n, r: { L, T, R: L + s, B: T + s }, text: true, emoji: true, chain })
+      }
+    }
+    for (const k of kids(n)) visit(k, [...chain, n])
+  }
+  for (const k of kids(box)) visit(k, [])
+  return out
+}
+
+const pathOf = (chain) => chain.map((n) => n.name || '?').filter((s) => s !== '?').slice(-4).join('/')
+
+export function audit(nodes, { name = '' } = {}) {
+  const found = []
+  const walk = (n, chain, clip) => {
+    if (!n || n.visible === false || n.billboard) return
+    const b = R(n.abs)
+    let c = clip
+    if (n.clip) c = clip ? inter(clip, b) : b
+    if (c && (c.R <= c.L || c.B <= c.T)) return
+    // Only boxes wholly on screen and not cut by a clip (a scrolled-away card isn't seen).
+    const seen = !c || area(inter(c, b)) >= area(b) * 0.98
+    if (seen && (drawn(n) || n.lay) && !n.scroll && Math.abs(n.rot || 0) < 0.5) check(n, [...chain, n])
+    if (seen) rows(n, [...chain, n])
+    for (const k of kids(n)) walk(k, [...chain, n], c)
+  }
+  const check = (box, chain) => {
+    const b = R(box.abs), W = b.R - b.L, H = b.B - b.T
+    const k = box.k ?? 1
+    if (W < 40 * k || H < 22 * k) return
+    // Things inside the box (most of it), not the box's own backdrop layers.
+    const its = items(box).filter((i) => {
+      const r = i.r, a = area(r)
+      if (a < 9 * k * k) return false
+      if (area(inter(r, b)) < a * 0.6) return false // a badge poking out of a corner
+      return true
+    })
+    // Tags pinned in a corner (a rarity %, a NEW badge, a count) are placed on purpose, apart from
+    // the group: small things hugging two edges.
+    const cornered = (r) => {
+      const w = r.R - r.L, h = r.B - r.T
+      if (w * h > W * H * 0.2) return false
+      const nx = Math.min(r.L - b.L, b.R - r.R) <= Math.max(10 * k, W * 0.1), ny = Math.min(r.T - b.T, b.B - r.B) <= Math.max(10 * k, H * 0.12)
+      return nx && ny && w < W * 0.25 && h < H * 0.5
+    }
+    const group = its.filter((i) => !cornered(i.r))
+    // One label alone is tools/check/textfit.mjs's to judge (it knows the line box); a group is two
+    // or more things, or one picture/box.
+    if (!group.length || (group.length === 1 && group[0].text)) return
+    its.length = 0
+    its.push(...group)
+    const p = pathOf(chain)
+    const report = (kind, axis, off, m1, m2) => found.push({ kind, path: p, off: Math.round(off * 10) / 10, m1: Math.round(m1), m2: Math.round(m2), box: box.abs.map(Math.round), axis })
+    // A segmented picker or tab strip (equal cells side by side across the box, one lit) is
+    // centred by its cells, not by the words in them.
+    const cells = kids(box).filter((c) => c.visible !== false && !c.billboard && c.abs[2] > 0)
+    const strip = cells.length >= 2 && (() => {
+      const ws = cells.map((c) => c.abs[2]), tot = ws.reduce((a, v) => a + v, 0)
+      const same = cells.filter((c) => Math.abs(c.abs[2] - ws[ws.length - 1]) <= 2).length >= cells.length - 1
+      return same && tot >= W * 0.85 && tot <= W * 1.05
+    })()
+    // Across: things narrower than the box.
+    const ax = strip ? [] : its.filter((i) => i.r.R - i.r.L < W * 0.9)
+    const sideText = ax.some((i) => i.text && (i.n.xAlign === 'Left' || i.n.xAlign === 'Right'))
+    const lay = box.lay
+    if (ax.length && !sideText && !(lay && (lay.h === 'Left' || lay.h === 'Right') && lay.kind !== 'Vertical')) {
+      const L = Math.min(...ax.map((i) => i.r.L)), Rr = Math.max(...ax.map((i) => i.r.R))
+      const mL = L - b.L, mR = b.R - Rr, off = (mL - mR) / 2
+      const tol = Math.max(3 * k, W * 0.025)
+      if (DEBUG) console.log(name, p, 'x', Math.round(mL), Math.round(mR))
+      if (Math.abs(off) > tol && Math.min(mL, mR) >= 2 * k && Math.max(mL, mR) <= W * 0.42) report('GROUP OFF-CENTRE', 'x', off, mL, mR)
+    }
+    // Up and down: things shorter than the box.
+    const ay = its.filter((i) => i.r.B - i.r.T < H * 0.9)
+    const edgeText = ay.some((i) => i.text && (i.n.yAlign === 'Top' || i.n.yAlign === 'Bottom'))
+    if (ay.length && !edgeText && !(lay && (lay.v === 'Top' || lay.v === 'Bottom') && lay.kind !== 'Horizontal')) {
+      const T = Math.min(...ay.map((i) => i.r.T)), B = Math.max(...ay.map((i) => i.r.B))
+      const mT = T - b.T, mB = b.B - B, off = (mT - mB) / 2
+      const tol = Math.max(3 * k, H * 0.04)
+      if (DEBUG) console.log(name, p, 'y', Math.round(mT), Math.round(mB))
+      if (Math.abs(off) > tol && Math.min(mT, mB) >= 2 * k && Math.max(mT, mB) <= H * 0.42) report(off > 0 ? 'GROUP LOW' : 'GROUP HIGH', 'y', off, mT, mB)
+    }
+  }
+  // Boxes side by side in one row (same parent, about the same height): same middle, even gaps.
+  const rows = (parent, chain) => {
+    const k = parent.k ?? 1
+    const bs = kids(parent).filter((n) => n.visible !== false && !n.billboard && drawn(n) && Math.abs(n.rot || 0) < 0.5).map((n) => ({ n, r: R(n.abs) }))
+    if (bs.length < 2) return
+    const used = new Set()
+    for (const a of bs) {
+      if (used.has(a)) continue
+      const h = a.r.B - a.r.T
+      const row = bs.filter((o) => !used.has(o) && Math.abs((o.r.B - o.r.T) - h) <= Math.max(2 * k, h * 0.08) && Math.abs((o.r.R - o.r.L) - (a.r.R - a.r.L)) <= (a.r.R - a.r.L) * 0.6 && o.r.T < a.r.B && a.r.T < o.r.B)
+      if (row.length < 2) continue
+      row.forEach((o) => used.add(o))
+      row.sort((x, y) => x.r.L - y.r.L)
+      // (overlapping ones are stacked layers, not a row)
+      if (row.some((o, i) => i && o.r.L < row[i - 1].r.R - 1)) continue
+      const mids = row.map((o) => (o.r.T + o.r.B) / 2)
+      const step = Math.max(...mids) - Math.min(...mids)
+      const p = pathOf(chain)
+      if (step > Math.max(2 * k, h * 0.04)) found.push({ kind: 'ROW STEP', path: p + ' [' + row.map((o) => o.n.name).join(',') + ']', off: Math.round(step), box: parent.abs.map(Math.round) })
+      if (row.length >= 3) {
+        const gaps = row.slice(1).map((o, i) => o.r.L - row[i].r.R)
+        const spread = Math.max(...gaps) - Math.min(...gaps)
+        if (spread > Math.max(3 * k, Math.max(...gaps) * 0.25)) found.push({ kind: 'UNEVEN GAPS', path: p + ' [' + row.map((o) => o.n.name).join(',') + ']', off: Math.round(spread), gaps: gaps.map(Math.round), box: parent.abs.map(Math.round) })
+      }
+    }
+  }
+  for (const n of nodes) walk(n, [], null)
+  return found
+}
+
+export function describe(f) {
+  if (f.kind === 'ROW STEP') return `ROW STEP ${f.path} middles ${f.off}px apart`
+  if (f.kind === 'UNEVEN GAPS') return `UNEVEN GAPS ${f.path} gaps ${f.gaps.join('/')}`
+  const what = f.axis === 'x' ? `left ${f.m1} right ${f.m2}` : `top ${f.m1} bottom ${f.m2}`
+  return `${f.kind} ${f.path} by ${Math.abs(f.off)}px (${what}) box ${f.box}`
+}
+
+if (process.argv[1] && basename(process.argv[1]) === 'alignfit.mjs') {
+  let files = process.argv.slice(2)
+  if (!files.length) {
+    console.error('usage: node tools/check/alignfit.mjs <shot-gui.json>...')
+    process.exit(2)
+  }
+  let total = 0
+  for (const f of files) {
+    const nodes = JSON.parse(readFileSync(f, 'utf8')).nodes
+    const found = audit(Array.isArray(nodes) ? nodes : [], { name: basename(f) })
+    for (const x of found) console.log(`${basename(f)}: ${describe(x)}`)
+    total += found.length
+  }
+  console.log(`alignfit: ${files.length} screens, ${total} problems`)
+  if (total) process.exitCode = 1
+}

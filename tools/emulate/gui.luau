@@ -333,7 +333,16 @@ local function inner(g, r)
 end
 
 local function node(g, r)
-	local n = { abs = { r.x, r.y, r.w, r.h }, visible = g.Visible, children = {}, z = g.ZIndex, rot = g.Rotation }
+	local n = { abs = { r.x, r.y, r.w, r.h }, visible = g.Visible, children = {}, z = g.ZIndex, rot = g.Rotation, name = g.Name }
+	-- How a list/grid inside lines its children up (tools/check/alignfit.mjs reads the intent).
+	local lay = child(g, "UIListLayout") or child(g, "UIGridLayout")
+	if lay then
+		n.lay = {
+			kind = if lay:IsA("UIGridLayout") then "Grid" else enumName(lay.FillDirection),
+			h = enumName(lay.HorizontalAlignment),
+			v = enumName(lay.VerticalAlignment),
+		}
+	end
 	-- A harness can ask where each object ends up (the tutorial's pointing hand, in clicks.luau).
 	if Gui.onNode then
 		Gui.onNode(g, n)

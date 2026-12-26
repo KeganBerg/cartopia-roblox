@@ -801,6 +801,10 @@ function Ui.onTap(button: GuiButton, fn: () -> ()): RBXScriptConnection
 	tapActions[button] = fn
 	return button.Activated:Connect(fn)
 end
+-- The action a button was wired to with Ui.onTap (tools/studio/MenuAudit taps tabs with it).
+function Ui.actionOf(button: Instance): (() -> ())?
+	return tapActions[button]
+end
 -- The screen point of a tap, in the same terms as AbsolutePosition on a ScreenGui that ignores the
 -- GUI inset (the HUD's): an InputObject's Position starts under Roblox's top bar.
 function Ui.tapPoint(input: any, gui: Instance): Vector2?
