@@ -2,10 +2,14 @@
   "className": "MaterialVariant",
   "properties": {
     "BaseMaterial": "SmoothPlastic",
-    "StudsPerTile": 6
+    "StudsPerTile": 6,
+    "ColorMap": "rbxassetid://109677578858460",
+    "MetalnessMap": "rbxassetid://126152655163134",
+    "RoughnessMap": "rbxassetid://132281070941552",
+    "NormalMap": "rbxassetid://104778036481401"
   },
   "attributes": {
-    "Ready": false,
+    "Ready": true,
     "Pictures": "full-color-44625900d3,full-metalness-71621acac7,full-roughness-5a78d22fd2,full-normal-477f716e2b"
   }
 }

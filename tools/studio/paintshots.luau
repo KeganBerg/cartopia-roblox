@@ -17,7 +17,6 @@ local function req(name)
 	return require(m)
 end
 local ClockShift = req("ClockShift")
-local PaintFlake = req("PaintFlake")
 local Shared = RS:WaitForChild("Shared")
 local clock = require(Shared.Game.clock)
 local Metro = require(Shared.Metro)
@@ -105,12 +104,18 @@ local JOBS = {
 
 local shown = {}
 local coated = true
+-- An ordinary car (not a bus or truck): painted, 8-14 studs long, under 7 tall.
 local function source(): Model?
 	for _, d in workspace:GetDescendants() do
 		if d:IsA("Model") and d:FindFirstChildWhichIsA("BasePart") then
 			for _, p in d:GetChildren() do
 				if p:IsA("BasePart") and p:GetAttribute("Paint") then
-					return d
+					local _, size = d:GetBoundingBox()
+					local long = math.max(size.X, size.Z)
+					if long >= 8 and long <= 14 and size.Y < 7 then
+						return d
+					end
+					break
 				end
 			end
 		end
@@ -174,7 +179,19 @@ local function go(i)
 	if v[3] == "night" then
 		top, alongV, sideV = nightTop, nightAlong, nightSide
 	end
+	-- (Modules required from Studio's MCP context are their own copies, so ClockShift.frozen may not
+	-- reach the game's clock: for night views, wait for the real night too, up to 12 minutes.)
 	ClockShift.frozen = TIMES[v[2]]
+	if v[2] == "night" then
+		local t0 = os.clock()
+		while os.clock() - t0 < 720 do
+			local p = clock.dayPhase(DateTime.now().UnixTimestampMillis)
+			if p > 0.42 and p < 0.58 then
+				break
+			end
+			task.wait(2)
+		end
+	end
 	lineUp(top, alongV)
 	local from = top + alongV * v[4] + sideV * v[5] + Vector3.new(0, v[6], 0)
 	local to = top + alongV * v[7] + Vector3.new(0, v[8], 0)
@@ -206,16 +223,32 @@ _G.PaintShot = {
 		paintAll()
 	end,
 	phone = function(on)
+		-- What client/PaintFlake does on a phone, done here directly (this script's PaintFlake may
+		-- be its own copy): the two variants swap names on this client.
+		local MaterialService = game:GetService("MaterialService")
+		local full, lite
+		for _, mv in MaterialService:GetChildren() do
+			local pics = mv:GetAttribute("Pictures")
+			if type(pics) == "string" then
+				if pics:find("^full%-") then
+					full = mv
+				elseif pics:find("^lite%-") then
+					lite = mv
+				end
+			end
+		end
+		if full and lite then
+			full.Name = if on then "CarPaintLite" else "CarPaint"
+			lite.Name = if on then "CarPaint" else "CarPaintLite"
+		end
 		workspace:SetAttribute("DetailTest", if on then "phone" else nil)
-		PaintFlake.refresh()
 	end,
 	done = function()
 		if held then
 			held:Disconnect()
 		end
 		ClockShift.frozen = nil
-		workspace:SetAttribute("DetailTest", nil)
-		PaintFlake.refresh()
+		_G.PaintShot.phone(false)
 		for _, m in shown do
 			m:Destroy()
 		end
