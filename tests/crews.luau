@@ -157,4 +157,97 @@ return function(test)
 		expectEq(row.levels, 16, "levels")
 		expectEq(w.c:crew(id).members["2"].level, 6, "kept")
 	end)
+
+	-- A store that can be made to stop answering, as Roblox's does when it's busy.
+	local function stored()
+		local w = { now = 0, n = 0, mem = {}, down = false, stuck = nil }
+		local store = {}
+		function store.GetAsync(_, k)
+			assert(not w.down, "busy")
+			return w.mem[k]
+		end
+		function store.UpdateAsync(_, k, fn)
+			assert(not w.down and k ~= w.stuck, "busy")
+			local v = fn(w.mem[k])
+			if v ~= nil then
+				w.mem[k] = v
+			end
+		end
+		function store.RemoveAsync(_, k)
+			assert(not w.down and k ~= w.stuck, "busy")
+			w.mem[k] = nil
+		end
+		w.c = Crews.new({
+			plain = function()
+				return store
+			end,
+			clock = function()
+				return w.now
+			end,
+			newId = function()
+				w.n += 1
+				return `crew{w.n}`
+			end,
+			emblems = EMBLEMS,
+			colors = COLORS,
+		})
+		return w
+	end
+
+	test("crews: a store that doesn't answer isn't the same as having no crew", function()
+		local w = stored()
+		w.c:create(1, who("Ann"), spec())
+		w.down = true
+		local mine, why = w.c:mine(1)
+		expectEq(mine, nil, "nothing read")
+		expectEq(why, "try again", "and says so")
+		expectEq(select(2, w.c:create(1, who("Ann"), spec({ name = "Second", tag = "SE" }))), "try again", "no second crew")
+		expectEq((pcall(w.c.badge, w.c, 1)), false, "no badge remembered from a failed read")
+		w.down = false
+		expectEq(w.c:mine(1).role, "leader", "still their crew")
+		expectEq(select(2, w.c:mine(99)), nil, "no crew: no error")
+	end)
+
+	test("crews: a claim left behind by a closed crew lets the player go", function()
+		local w = stored()
+		local id = w.c:create(1, who("Ann"), spec())
+		w.stuck = "p:1"
+		w.c:leave(1)
+		expectEq(w.mem[`c:{id}`], nil, "the crew closed")
+		expectEq(w.mem["p:1"], id, "the claim's last write failed")
+		w.stuck = nil
+		expectEq(w.c:mine(1), nil, "in no crew")
+		assert(w.c:create(1, who("Ann"), spec()), "can start again")
+		expectEq(w.c:mine(1).role, "leader", "in the new one")
+	end)
+
+	test("crews: the browser lists crews you can get into first, and not hundreds", function()
+		local day = 86400
+		local function row(id, over)
+			local c = { id = id, members = 3, cap = 20, power = 100, minLevel = 1, joinMode = "open", seen = 100 * day }
+			for k, v in over or {} do
+				c[k] = v
+			end
+			return c
+		end
+		local rows = {
+			row("closed", { joinMode = "closed", power = 9000 }),
+			row("full", { members = 20, power = 8000 }),
+			row("high", { minLevel = 30, power = 7000 }),
+			row("ask", { joinMode = "request", power = 6000 }),
+			row("quiet", { seen = 0, power = 5000 }),
+			row("open"),
+			row("strong", { power = 200 }),
+		}
+		local got = {}
+		for _, c in Crews.forPlayer(rows, 5, 101 * day) do
+			table.insert(got, c.id)
+		end
+		expectEq(table.concat(got, " "), "strong open quiet ask high full closed", "order")
+		local many = {}
+		for i = 1, 100 do
+			table.insert(many, row(`c{i}`))
+		end
+		expectEq(#Crews.forPlayer(many, 5, 101 * day), Crews.SHOW, "at most SHOW")
+	end)
 end

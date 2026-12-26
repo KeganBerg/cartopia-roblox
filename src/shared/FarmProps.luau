@@ -2756,4 +2756,7 @@ function FarmProps.gallery(kind: string, season: string?): { Piece }
 	return out
 end
 
+-- A tractor on its own, facing -v, wheels on y = 0 (the race venues drive one across a far field).
+FarmProps.tractorPieces = tractorModel
+
 return FarmProps

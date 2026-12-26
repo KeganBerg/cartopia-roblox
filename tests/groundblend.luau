@@ -83,4 +83,65 @@ return function(test)
 		assert(verge > 100, `only {verge} verge samples`)
 		assert(worn > verge * 0.1 and worn < verge * 0.95, `{worn} of {verge} verge samples worn`)
 	end)
+
+	test("groundblend: in winter the field strips and furrows don't rule lines across the snow", function()
+		local grass, strip, mud, plough = 0, 0, 0, 0
+		for x = 5000, 6000, 6 do
+			for z = -2000, -1000, 6 do
+				local kind = Landscape.fieldKind(x, z)
+				local s = Landscape.sample(x, z)
+				if s.road < Landscape.SHOULDER + Landscape.WORN + 4 or (s.yard and s.yard < 12) then
+					continue
+				end
+				local m = Landscape.material(x, z, s, 0, "winter")
+				if kind == "margin" then
+					strip += 1
+					if m == "Grass" then grass += 1 end
+				elseif kind == "plough" then
+					plough += 1
+					if m == "Mud" then mud += 1 end
+				end
+			end
+		end
+		assert(strip > 100, `only {strip} strip samples`)
+		assert(grass == 0, `{grass} of {strip} winter strip samples still bare grass`)
+		assert(plough > 100, `only {plough} ploughed samples`)
+		assert(mud == 0, `{mud} of {plough} winter ploughed samples are bare mud`)
+	end)
+
+	test("groundblend: a farmyard in winter is part snowed over, its drive by the road clear", function()
+		local snow, bare = 0, 0
+		for _, f in Landscape.FARMS do
+			for du = -60, 60, 10 do
+				for dv = -50, 50, 10 do
+					local x, z = f.x + du, f.z + dv
+					local s = Landscape.sample(x, z)
+					if s.yard and s.yard < 3 and s.road > Landscape.SHOULDER + 14 then
+						local m = Landscape.material(x, z, s, 0, "winter")
+						if m == "Snow" then snow += 1 else bare += 1 end
+						assert(Landscape.material(x, z, s, 0, "summer") ~= "Snow", "snow in a summer yard")
+					end
+				end
+			end
+		end
+		local share = snow / (snow + bare)
+		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
+	end)
+
+	test("groundblend: the rim's cliff faces are banded rock, broken up by broad snow only in winter", function()
+		local seen = { winter = {}, summer = {} }
+		local n = 0
+		for y = 50, 260, 4 do
+			for z = -1700, -1100, 12 do
+				n += 1
+				for season, count in seen do
+					local m = Landscape.cliffRock(5910, y, z, season)
+					count[m] = (count[m] or 0) + 1
+				end
+			end
+		end
+		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
+		assert(seen.winter.Snow > n * 0.4 and seen.winter.Snow < n * 0.75, `{seen.winter.Snow} of {n} snowy`)
+		assert(not seen.summer.Snow, "snow on the cliffs in summer")
+	end)
 end
