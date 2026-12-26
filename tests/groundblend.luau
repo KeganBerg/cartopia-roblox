@@ -128,7 +128,7 @@ return function(test)
 		assert(share > 0.35 and share < 0.85, `{share} of the yards under snow`)
 	end)
 
-	test("groundblend: the rim's cliff faces are banded rock, with snow on their ledges only in winter", function()
+	test("groundblend: the rim's cliff faces are banded rock, broken up by broad snow only in winter", function()
 		local seen = { winter = {}, summer = {} }
 		local n = 0
 		for y = 50, 260, 4 do
@@ -140,10 +140,8 @@ return function(test)
 				end
 			end
 		end
-		for season, count in seen do
-			assert((count.Slate or 0) > n * 0.15 and (count.Rock or 0) > n * 0.3, `{season}: not banded`)
-		end
-		assert(seen.winter.Snow > n * 0.05 and seen.winter.Snow < n * 0.35, `{seen.winter.Snow} of {n} snowy`)
+		assert(seen.summer.Slate > n * 0.15 and seen.summer.Rock > n * 0.3, "summer: not banded")
+		assert(seen.winter.Snow > n * 0.4 and seen.winter.Snow < n * 0.75, `{seen.winter.Snow} of {n} snowy`)
 		assert(not seen.summer.Snow, "snow on the cliffs in summer")
 	end)
 end

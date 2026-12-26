@@ -1839,15 +1839,20 @@ function Landscape.redRock(x: number, y: number, z: number, slope: number): stri
 	return if fbm(x / 50, z / 50, 422, 2) > 0.62 then "Sandstone" else "Sand"
 end
 
--- The rock at height y in the rim's grey cliff faces: the same wavy bands of slate as its tops
--- (baseMaterial), and in winter snow caught along its ledges. A sheer face is nearly all "deep"
--- voxels, which were one plain fill: a single texture tiled over 200 studs of cliff, rippling from
--- afar (Studio, 2026-12-26). server/Landscape asks per voxel.
+-- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
+-- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
+-- from afar (Studio, 2026-12-26). In winter broad snow fills its gullies and lies along its ledges,
+-- so no wide stretch is bare; the rest of the year the strata tilt and wander across it.
+-- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
-	if season == "winter" and fbm((x + z) / 46, y / 11 + (x - z) / 90, 443, 2) > 0.63 then
-		return "Snow"
+	local along = x + z -- (a face runs along x or along z; either way this runs along it)
+	if season == "winter" then
+		local gully = fbm(along / 30 + y / 80, y / 64, 443, 2)
+		local ledge = fbm(along / 70, y / 13 + along / 60, 446, 2)
+		return if gully * 0.6 + ledge * 0.4 > 0.47 then "Snow" else "Rock"
 	end
-	local band = math.floor((y - EDGE_Y + 14 * fbm(x / 120, z / 120, 405, 2)) / 26) % 3
+	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
+	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
 	return if band == 0 then "Slate" else "Rock"
 end
 
