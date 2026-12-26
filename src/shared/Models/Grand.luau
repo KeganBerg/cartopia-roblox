@@ -99,8 +99,12 @@ function Grand.glazeModel(model: Instance)
 		if p:IsA("BasePart") and p.Material == Enum.Material.Glass then
 			if p.Transparency < 0.3 then
 				Grand.glaze(p, p.Color)
-			elseif p.Reflectance < 0.15 then
-				p.Reflectance = 0.15
+			else
+				if p.Reflectance < 0.15 then
+					p.Reflectance = 0.15
+				end
+				-- (client/WindowRooms puts a room behind it where the model has a wall there.)
+				p:AddTag("SeeGlass")
 			end
 		end
 	end

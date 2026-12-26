@@ -22,6 +22,7 @@ local S = Catalog.SCALE -- studs per web unit
 local PLOT, PLOT_MIN, PLOT_MAX, TILE, GRID = data.PLOT, data.PLOT_MIN, data.PLOT_MAX, data.TILE, data.GRID
 local HALF_TILE = TILE / 2
 local PLOT_W = PLOT * TILE
+local FRAME_BUDGET = 0.008 -- seconds of wild plots built per frame
 local WOOD = Color3.fromHex(if Catalog.SEASON == "winter" then "#6d5a50" else "#8d6e63")
 
 -- World edge (web units) of plot index p, west or north side, with the grid centred on the origin.
@@ -234,6 +235,8 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 			end
 			return false
 		end
+		local drawAt = os.clock()
+		local frameAt, frames, built = drawAt, 0, 0
 		for px = PLOT_MIN, PLOT_MAX do
 			for pz = PLOT_MIN, PLOT_MAX do
 				local k = `{px},{pz}`
@@ -257,12 +260,22 @@ function Countryside.draw(origin: Vector3, parent: Instance): (save: any) -> ()
 						TownLink.clearWilds(m, origin.X, origin.Z, laneSet)
 						m.Parent = wilds
 						plots[k] = m
+						built += 1
 					end
-					-- A frame between plots, so the loading screen keeps moving smoothly while
-					-- the countryside is drawn behind it.
-					task.wait()
+					-- A frame now and then, so the loading screen keeps moving smoothly while
+					-- the countryside is drawn behind it. (Not one per plot: on a phone joining,
+					-- frames run 50-100 ms, so a big town's ring of wild plots held the loading
+					-- screen for seconds.)
+					if os.clock() - frameAt > FRAME_BUDGET then
+						task.wait()
+						frameAt = os.clock()
+						frames += 1
+					end
 				end
 			end
+		end
+		if built > 0 then
+			root:SetAttribute("DrawInfo", string.format("%d plots %.1fs %d frames", built, os.clock() - drawAt, frames))
 		end
 		-- The fence only moves when the land or a road out of town changes.
 		local exits = {}
@@ -289,7 +302,7 @@ function Countryside.start()
 		while not folder do
 			folder = Town.folder()
 			if not folder then
-				task.wait(0.5)
+				task.wait(0.1)
 			end
 		end
 		Builder.useLibrary(60)

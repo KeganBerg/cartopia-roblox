@@ -4,35 +4,23 @@
 -- Workspace's LiveEvents attribute; this hands it to the converted game/liveEvents.ts, which the
 -- rest already follows: the town clock for night and day (clock.ts, DayNight), the sky for
 -- weather (weather.ts, TownWeather), Rave Mode for rave (techno.ts, client/Rave). It also:
---   - pins a 'banner' event's message at the top of the screen until it ends (live-banner.css);
+--   - shows a 'banner' event's message on the event tag (client/HubEvents' pill) until it ends;
 --   - shows a 'season' event's season on everyone's town (client/SeasonLook.pin);
 --   - shows an event's optional message once as a toast when it starts.
 -- The server's times are moved onto this device's clock, as client/Rave does with RaveFrom.
 
 local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Game = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Game")
 local liveEvents = require(Game:WaitForChild("liveEvents")) :: any
 local Js = require(Game:WaitForChild("__js")) :: any
-local Ui = require(script.Parent.Ui)
-local Motion = require(script.Parent.Motion)
 
 local LiveBanner = {}
-
-local MAX_W = 560 -- live-banner.css max-width: min(560px, 100% - 24px)
-local TOP = 128
 
 -- The game code's clock (Date.now() in the converted code: this device's).
 local function nowMs(): number
 	return Js.JsDate.now(Js.JsDate)
-end
-
-local function root(): Instance?
-	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
-	local hud = pg and pg:FindFirstChild("Cartopia")
-	return hud and hud:FindFirstChild("Root")
 end
 
 local function messageOf(e: any): string
@@ -41,58 +29,19 @@ local function messageOf(e: any): string
 end
 
 -- ---------- The banner ----------
-local banner: Frame? = nil
-
-local function hide()
-	if banner then
-		banner:Destroy()
-		banner = nil
-	end
-end
-
--- live-banner.css .live-banner: amber gradient, dark brown letters, a navy outline, a hard drop
--- shadow, the 📢 then the message, centred under the top bar. It never takes taps.
+-- live-banner.css pinned the message at the top of the screen until the event ended. Here it
+-- shares the event tag under the top-left corner with the Hub's events (client/HubEvents' pill),
+-- so a running event never covers the screen (Kegan, 2026-12-26). Its start still comes up once
+-- as news (announce below).
 local function show(text: string)
-	hide()
-	local parent = root()
-	if not parent or text == "" then
+	if text == "" then
 		return
 	end
-	local okW, measured = pcall(Ui.textWidth, text, 16)
-	local textW = if okW and type(measured) == "number" then measured else #text * 8
-	local width = (parent :: any).Size.X.Offset
-	width = if type(width) == "number" and width > 0 then width else 1280
-	local maxW = math.min(MAX_W, width - 24)
-	local inner = maxW - 28 - 28 -- padding 14 each side, the icon and its gap
-	local lines = math.max(1, math.ceil(textW / inner))
-	local w = if lines == 1 then textW + 28 + 28 + 2 else maxW
-	local h = 12 + lines * 20 + 4
-	local shadow, face = Ui.shadowed({
-		Name = "LiveBanner",
-		ZIndex = 60,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, TOP),
-		Size = UDim2.fromOffset(w, h),
-		Active = false,
-		Parent = parent,
-	}, { radius = 14, stroke = 2.5, drop = 3, dark = 0.3, color = Ui.WHITE })
-	face.ZIndex = 60
-	Ui.gradient("#ffca28", "#ff8f00").Parent = face
-	Ui.text({ Name = "Icon", Text = "📢", TextSize = 20, ZIndex = 61, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 22, 1, 0), Parent = face })
-	Ui.text({
-		Name = "Message",
-		Text = text,
-		TextSize = 16,
-		TextWrapped = true,
-		TextColor3 = Color3.fromHex("#3e2723"),
-		TextXAlignment = if lines == 1 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
-		ZIndex = 61,
-		Position = UDim2.fromOffset(42, 0),
-		Size = UDim2.new(1, -54, 1, 0),
-		Parent = face,
-	})
-	Motion.pop(shadow)
-	banner = shadow
+	(require(script.Parent.HubEvents) :: any).liveLine = text
+end
+
+local function hide()
+	(require(script.Parent.HubEvents) :: any).liveLine = nil
 end
 
 liveEvents.registerLiveKind("banner", {
@@ -133,15 +82,8 @@ liveEvents.registerLiveKind("season", {
 -- ---------- Start toasts ----------
 local seen: { [number]: boolean } = {}
 local function toast(text: string)
-	local r = root()
-	local toasts = r and r:FindFirstChild("Toasts")
-	if not toasts then
-		return
-	end
-	local t = Ui.toast(toasts, text, 0)
-	task.delay(3.5, function()
-		Motion.out(t)
-	end)
+	-- (The world's news: its turn in the main screen's one spot, client/Notices.)
+	(require(script.Parent.Notices) :: any).toast(`📢 {text}`, "news", "live")
 end
 
 -- liveEventsSync.ts announce: an event's message once, when it starts (or now, if it's on).

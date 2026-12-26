@@ -558,7 +558,10 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 		end
 	else
 		top, mat = GRASS + rise + ripple * 0.6, "Grass"
-		local ew = smooth(0.78, 0.84, noise(x / 23, z / 23, 17)) * (1 - smooth(0.25, 0.6, rise))
+		-- (A few broad worn patches, rounded: many small square ones read as choppy specks from the
+		-- town view, Kegan 2026-12-26.)
+		local e = (noise((x * 0.8 - z * 0.6) / 44, (z * 0.8 + x * 0.6) / 44, 17) + noise((x * 0.6 + z * 0.8) / 37, (z * 0.6 - x * 0.8) / 37, 21)) * 0.5
+		local ew = smooth(0.74, 0.79, e) * (1 - smooth(0.25, 0.6, rise))
 		top = top + (EARTH + ripple * 0.3 - top) * ew
 		if ew > 0.5 then
 			mat = "Earth"
