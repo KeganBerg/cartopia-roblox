@@ -175,6 +175,7 @@ end
 -- a path from the square's corner. Ten bays face a round stage in its middle.
 
 HubEvents.LOT = { x = 380, z = 380, r = 112, top = 0.1 }
+HubEvents.LOT_BACK = 24 -- the furniture round its far side reaches this far past r
 HubEvents.LOT_PATH = { w = 30 } -- the brick path along the diagonal, this wide
 -- The hub square's +x, +z corner, where the path leaves it (the square reaches 160 each way,
 -- server/World HUB).
@@ -221,6 +222,10 @@ function HubEvents.onLot(x: number, z: number, margin: number?): boolean
 	local L = HubEvents.LOT
 	local dx, dz = x - L.x, z - L.z
 	if dx * dx + dz * dz <= (L.r + m) ^ 2 then
+		return true
+	end
+	-- The far side, away from the hub: the truck, the stand and the tent (shared/MeetLot.dress).
+	if dx + dz > -30 and dx * dx + dz * dz <= (L.r + HubEvents.LOT_BACK + m) ^ 2 then
 		return true
 	end
 	-- The road in from the spoke.
@@ -502,19 +507,27 @@ local function flatWedge(parent: Instance, name: string, a: Vector3, b: Vector3,
 	return w
 end
 
+-- (The lot's furniture is made of the same parts: shared/MeetLot.)
+local LOT_KIT = { part = newPart, cyl = cyl, words = words }
+local function lotFurniture(): any
+	return require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MeetLot"))
+end
+
 -- A CAR MEET gate across a way in: at `at` on the ground, facing out along `out`, its posts
 -- `span` apart.
 local function gate(m: Instance, at: Vector3, out: Vector3, span: number)
 	local L = HubEvents.LOT
 	local M = Enum.Material
+	local MeetLot = lotFurniture()
 	local gface = CFrame.lookAt(at + Vector3.new(0, L.top, 0), at + Vector3.new(0, L.top, 0) + out)
 	for _, s in { -1, 1 } do
-		newPart(m, "GatePost", Vector3.new(4, 26, 4), gface * CFrame.new(s * span / 2, 13, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
-		newPart(m, "GateCap", Vector3.new(5.4, 2, 5.4), gface * CFrame.new(s * span / 2, 26.5, 0), "#ffc531", { Material = M.Metal })
+		MeetLot.gatePost(LOT_KIT, m, gface * CFrame.new(s * span / 2, 0, 0), 26)
 	end
-	local beam = newPart(m, "GateBeam", Vector3.new(span + 6, 7, 2), gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0), "#e53950")
-	words(beam, "CAR MEET", "#ffffff", 16)
-	newPart(m, "GateGlow", Vector3.new(span + 6, 1, 2.4), gface * CFrame.new(0, 18, 0), "#ffd98a", { Material = M.Neon })
+	local beamAt = gface * CFrame.new(0, 22, 0) * CFrame.Angles(0, math.pi, 0)
+	for _, back in { 0, math.pi } do
+		words(newPart(m, "GateBeam", Vector3.new(span - 3.6, 6.4, 1), beamAt * CFrame.Angles(0, back, 0) * CFrame.new(0, 0, 0.5), "#e53950"), "CAR MEET", "#ffffff", 16)
+	end
+	MeetLot.marquee(LOT_KIT, m, beamAt, span - 3.6, 6.4)
 end
 
 -- The Meet Lot: round paving, ten bays split by glowing kerbs, a post at each bay's head (its
@@ -526,6 +539,7 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	local winter = season == "winter"
 	local m = Instance.new("Model")
 	m.Name = "MeetLot"
+	local MeetLot = lotFurniture()
 	local centre = Vector3.new(L.x, 0, L.z)
 	local toHub = Vector3.new(-1, 0, -1).Unit
 
@@ -566,23 +580,25 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	for i = 1, HubEvents.BAYS do
 		local a0 = base + (i - 1) * 2 * math.pi / HubEvents.BAYS
 		local mid = (HubEvents.BAY_IN + HubEvents.BAY_OUT) / 2
-		local kerbAt = along(a0, mid, L.top + 0.5)
-		newPart(m, "Kerb", Vector3.new(1.6, 1, HubEvents.BAY_OUT - HubEvents.BAY_IN), CFrame.lookAt(kerbAt, Vector3.new(L.x, kerbAt.Y, L.z)), if i % 2 == 0 then "#ff3b8d" else "#2fd4ff", { Material = M.Neon })
+		local kerbAt = along(a0, mid, L.top)
+		local out = Vector3.new(math.cos(a0), 0, math.sin(a0))
+		MeetLot.kerb(LOT_KIT, m, CFrame.lookAt(kerbAt, kerbAt - out), HubEvents.BAY_OUT - HubEvents.BAY_IN, if i % 2 == 0 then "#ff3b8d" else "#2fd4ff")
 		local bx, bz = HubEvents.bay(i)
 		local head = Vector3.new(bx, 0, bz) + (centre - Vector3.new(bx, 0, bz)).Unit * ((HubEvents.BAY_OUT - HubEvents.BAY_IN) / 2 + 2)
 		local face = CFrame.lookAt(head + Vector3.new(0, L.top, 0), Vector3.new(bx, L.top, bz))
-		newPart(m, "Stop", Vector3.new(HubEvents.BAY_W - 6, 1.2, 2), face * CFrame.new(0, 0.6, 1), "#ffc531", { Material = M.Concrete })
-		local post = newPart(m, "BayPost", Vector3.new(3, 9, 3), face * CFrame.new(0, 4.5, -3), INK, { Material = M.Metal })
-		post:SetAttribute("Bay", i)
-		local plate = newPart(m, "BayPlate", Vector3.new(7, 5, 0.8), face * CFrame.new(0, 10.5, -3) * CFrame.Angles(0, math.pi, 0), "#ffffff", { Material = M.SmoothPlastic })
-		words(plate, tostring(i), "#ff3b5c", 24)
-		newPart(m, "BayLamp", Vector3.new(3.4, 0.8, 3.4), face * CFrame.new(0, 13.4, -3), "#ffd98a", { Material = M.Neon })
+		MeetLot.bay(LOT_KIT, m, i, face, HubEvents.BAY_OUT - HubEvents.BAY_IN, HubEvents.BAY_W)
 	end
 
 	-- The stage: a raised drum with a gold rim, a turntable, and the sign pylon behind.
 	local stageTop = L.top + 3
 	cyl(m, "Stage", HubEvents.STAGE_R * 2, 3, centre + Vector3.new(0, L.top + 1.5, 0), "#1c3f94", { Material = M.Metal, CastShadow = true })
 	cyl(m, "StageRim", HubEvents.STAGE_R * 2 + 1.2, 0.8, centre + Vector3.new(0, stageTop - 0.2, 0), "#ffc531", { Material = M.Metal })
+	cyl(m, "StageGlow", HubEvents.STAGE_R * 2 + 0.5, 0.35, centre + Vector3.new(0, L.top + 0.9, 0), "#2fd4ff", { Material = M.Neon, CanCollide = false })
+	for k = 0, 31 do
+		local a = k * math.pi / 16
+		local bulb = newPart(m, "Bulb", Vector3.new(1, 1, 1), CFrame.new(centre + Vector3.new(math.cos(a) * (HubEvents.STAGE_R + 0.6), stageTop - 1.2, math.sin(a) * (HubEvents.STAGE_R + 0.6))), "#fff3c4", { Material = M.Neon, CanCollide = false })
+		bulb.Shape = Enum.PartType.Ball
+	end
 	cyl(m, "Turntable", HubEvents.STAGE_R * 2 - 12, 0.6, centre + Vector3.new(0, stageTop + 0.5, 0), if winter then "#e9f0f4" else "#f6ecd6", { Material = M.Marble })
 	local away = -toHub
 	local pylonAt = centre + away * (HubEvents.STAGE_R - 6)
@@ -597,32 +613,27 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 	end
 	local board = newPart(m, "MeetSign", Vector3.new(46, 14, 1.5), face * CFrame.new(0, 38, 0) * CFrame.Angles(0, math.pi, 0), "#e53950", { Material = M.SmoothPlastic })
 	words(board, "CAR MEET", "#ffffff", 16)
+	-- The same sign from behind, for whoever comes in off the ring road.
+	words(newPart(m, "MeetSignBack", Vector3.new(29, 13, 0.5), face * CFrame.new(0, 38, 1), "#e53950", { Material = M.SmoothPlastic }), "CAR MEET", "#ffffff", 16)
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 45.6, 0), "#ffd98a", { Material = M.Neon })
 	newPart(m, "SignTrim", Vector3.new(48, 1.4, 2), face * CFrame.new(0, 30.4, 0), "#ffd98a", { Material = M.Neon })
 	local sub = newPart(m, "MeetTimes", Vector3.new(40, 5, 1), face * CFrame.new(0, 26, 0) * CFrame.Angles(0, math.pi, 0), "#14213d")
 	timeSign(words(sub, HubEvents.SIGN_DEFAULT, "#ffd23f", 16), "meet")
-	-- The BEST IN SHOW plinth on the turntable (its name: server/HubEvents).
-	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 2.2, -2) * CFrame.Angles(0, math.pi, 0), "#ffc531", { Material = M.Metal })
-	words(plinth, "BEST IN SHOW", "#14213d", 16)
+	-- The BEST IN SHOW plinth, in front of the trophy (its name: server/HubEvents).
+	local plinth = newPart(m, "BestPlinth", Vector3.new(24, 3.4, 4), face * CFrame.new(0, 1.9, -34) * CFrame.Angles(0, math.pi, 0), INK, { Material = M.Metal })
+	words(plinth, "BEST IN SHOW", "#ffd23f", 16)
+	newPart(m, "PlinthTrim", Vector3.new(24.8, 0.6, 4.8), face * CFrame.new(0, 3.8, -34), "#ffc531", { Material = M.Metal })
 	-- A giant gold trophy in the middle of the turntable.
 	local cup = centre + Vector3.new(0, stageTop + 0.8, 0)
-	cyl(m, "TrophyBase", 10, 2, cup + Vector3.new(0, 1, 0), "#2b3238", { Material = M.Marble })
-	cyl(m, "TrophyFoot", 6, 1.2, cup + Vector3.new(0, 2.6, 0), "#ffc531", { Material = M.Metal })
-	cyl(m, "TrophyStem", 2, 5, cup + Vector3.new(0, 5.6, 0), "#ffc531", { Material = M.Metal })
-	local bowl = newPart(m, "TrophyCup", Vector3.new(9, 9, 9), CFrame.new(cup + Vector3.new(0, 11, 0)), "#ffc531", { Material = M.Metal, CastShadow = true })
-	bowl.Shape = Enum.PartType.Ball
-	cyl(m, "TrophyRim", 9.4, 1, cup + Vector3.new(0, 14.6, 0), "#ffe066", { Material = M.Metal })
-	for _, sx in { -1, 1 } do
-		local h = newPart(m, "TrophyHandle", Vector3.new(1.2, 6, 3), CFrame.new(cup + Vector3.new(0, 11.5, 0)) * CFrame.Angles(0, math.atan2(toHub.X, toHub.Z) + math.pi / 2, 0) * CFrame.new(0, 0, sx * 5.4), "#ffc531", { Material = M.Metal })
-		h.CanCollide = false
-	end
-	local star = newPart(m, "TrophyStar", Vector3.new(2.6, 2.6, 2.6), CFrame.new(cup + Vector3.new(0, 16.6, 0)) * CFrame.Angles(0, 0, math.pi / 4), "#fff3b0", { Material = M.Neon, CanCollide = false })
-	star.Shape = Enum.PartType.Block
+	MeetLot.trophy(LOT_KIT, m, CFrame.lookAt(cup, cup + toHub))
 
 	-- A gate where the path meets the lot, and one over the road in.
 	gate(m, centre + toHub * (L.r + 4), toHub, HubEvents.LOT_PATH.w + 8)
 	local S = HubEvents.SPUR
 	gate(m, Vector3.new(S.x1 - 4, 0, S.z), Vector3.new(-1, 0, 0), (S.half + S.kerb + 3) * 2)
+
+	-- The burger truck, the pit crew's tent, the stand and the rest round the far side.
+	MeetLot.dress(LOT_KIT, m, centre + Vector3.new(0, L.top, 0), L.r, toHub, winter)
 
 	-- Lamps round the edge, string-light colours.
 	local bulbs = { "#ffd98a", "#ff7aa8", "#7fd8ff", "#b8ff7a" }
@@ -631,8 +642,7 @@ function HubEvents.buildLot(parent: Instance, season: string?): Model
 		local a = base + (k + 0.5) * math.pi / 4
 		local at = along(a, L.r - 10, L.top)
 		if (Vector3.new(at.X, 0, at.Z) - (centre + toHub * L.r)).Magnitude > 30 then
-			newPart(m, "LampPost", Vector3.new(1.6, 20, 1.6), CFrame.new(at + Vector3.new(0, 10, 0)), "#2b3238", { Material = M.Metal })
-			local b = newPart(m, "Lantern", Vector3.new(3, 3, 3), CFrame.new(at + Vector3.new(0, 21, 0)), bulbs[k % 4 + 1], { Material = M.Neon, CanCollide = false })
+			local b = MeetLot.lamp(LOT_KIT, m, CFrame.lookAt(at, Vector3.new(L.x, at.Y, L.z)), bulbs[k % 4 + 1])
 			local l = Instance.new("PointLight")
 			l.Range = 30
 			l.Brightness = 1.2
