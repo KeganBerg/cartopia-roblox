@@ -31,6 +31,7 @@ local MotorRow = shared("MotorRow")
 local FarmProps = shared("FarmProps")
 local Dragway = shared("Dragway")
 local Derby = shared("Derby")
+local Sparkplug = shared("Sparkplug")
 local Reserve = shared("Reserve")
 local HubCircuit = shared("HubCircuit")
 local TrackLab = shared("TrackLab")
@@ -162,6 +163,8 @@ Places.LIST = {
 	{ id = "dragway", name = Dragway.NAME, sub = "Stop in a lane's box at the line to race", icon = "🏁", x = Dragway.SX, z = Dragway.SZ - Dragway.LENGTH / 2, warp = true, pin = false },
 	-- Scrapyard Bowl, the demolition derby off the hub's -x, -z corner (shared/Derby): the same.
 	{ id = "derby", name = Derby.NAME, sub = "Demolition derby: drive onto the glowing pad to join", icon = "💥", x = Derby.CX, z = Derby.CZ, warp = true, pin = false },
+	-- Sparkplug Customs, the build-your-own car workshop off the hub's +x, +z corner (shared/Sparkplug): the same.
+	{ id = "sparkplug", name = Sparkplug.NAME, sub = "Build your own car: drive onto a lift and press G", icon = "🔧", x = Sparkplug.CX, z = Sparkplug.CZ, warp = true, pin = false },
 	-- The Track Lab, the workshop in the Hub Circuit's infield beside the pits where players build
 	-- their own race tracks (shared/TrackLab): first, as it's inside the circuit's cell.
 	{ id = "tracklab", name = TrackLab.NAME, sub = "Build your own race track at the blueprint table", icon = "🛠️", x = TrackLab.CX, z = TrackLab.CZ, warp = true, pin = false },
@@ -213,9 +216,29 @@ Places.LIST = {
 	-- Sundown Gap's canyon road from the Farm Loop. Cactus Junction first (its own banner as you
 	-- drive onto its pad, inside the desert's); then the desert, its pin at the canyon's top where
 	-- the world map ends (the way there), a Warp row once you've been.
+	-- The desert's places, each with its own banner as you arrive (ahead of the desert's own: Places.at
+	-- takes the first match); no Warp rows or pins (the map ends at the canyon's top).
+	{ id = "gulchcity", name = "Gulch City", sub = "A ghost town on the Gulch Road", icon = "🏚️", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.gulch.u, Desert.PADS.gulch.v } },
+	{ id = "luckystrike", name = "Lucky Strike Mine", sub = "An old gold mine at the end of the line", icon = "⛏️", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.mine.u, Desert.PADS.mine.v } },
+	{ id = "hoodoovalley", name = "Hoodoo Valley", sub = "Rock spires round an old sun dial", icon = "🗿", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.dial.u, Desert.PADS.dial.v } },
+	{ id = "boneridge", name = "Bone Ridge Dig", sub = "Dinosaur bones dug out of a red ridge", icon = "🦴", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.dig.u, Desert.PADS.dig.v } },
+	{ id = "coyotegorge", name = "Coyote Gorge", sub = "A rail trestle and a rusty bridge over the drop", icon = "🌉", x = 0, z = 0, warp = false, pin = false, desert = { Desert.COYOTE[3][1], Desert.COYOTE[3][2] } },
+	{ id = "rattlesnake", name = "Rattlesnake Canyon", sub = "A winding red canyon", icon = "🐍", x = 0, z = 0, warp = false, pin = false, desert = { Desert.RATTLESNAKE[2][1], Desert.RATTLESNAKE[2][2] } },
+	{ id = "saltflats", name = "Bonewhite Salt Flats", sub = "Flat white salt as far as you can see", icon = "🧂", x = 0, z = 0, warp = false, pin = false, desert = { Desert.SALT.u, Desert.SALT.v } },
+	{ id = "redrockmesas", name = "Redrock Mesas", sub = "Flat-topped towers of red rock", icon = "🏜️", x = 0, z = 0, warp = false, pin = false, desert = { Desert.MESAS[1].u, Desert.MESAS[1].v } },
+	{ id = "dunesea", name = "The Dune Sea", sub = "Rolling dunes to the edge of the world", icon = "🐪", x = 0, z = 0, warp = false, pin = false, desert = { 0, Desert.DUNES_V + 300 } },
 	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },
 	{ id = "sundown", name = "Sundown Badlands", sub = "Red canyons, a desert town and open sand", icon = "🌵", x = sdX, z = sdZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = Landscape.REACH - 140 },
 } :: { Place }
+
+-- (The desert places' middles, from the desert's own frame.)
+for _, p in Places.LIST do
+	local d = (p :: any).desert
+	if d then
+		p.x, p.z = Desert.toWorld(d[1], d[2])
+		;(p :: any).desert = nil
+	end
+end
 
 -- Mango Key's coast spots (shared/IslandSpots): a banner each, ahead of the island's own (Places.at
 -- takes the first match); no Warp row, no pin (the map doesn't reach the island).
@@ -347,6 +370,9 @@ local TESTS: { [string]: (x: number, z: number, m: number) -> boolean } = {
 	derby = function(x, z, m)
 		return Derby.covers(x, z, m)
 	end,
+	sparkplug = function(x, z, m)
+		return Sparkplug.covers(x, z, m)
+	end,
 	tracklab = function(x, z, m)
 		return TrackLab.inside(x, z, m)
 	end,
@@ -399,6 +425,67 @@ end
 -- On Cactus Junction's pad (out past the world's edge: the pad is the desert's).
 TESTS.cactusjunction = function(x: number, z: number, m: number): boolean
 	return math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.junction(x, z) <= m
+end
+-- The desert's places, in its own frame (shared/Desert): round their level pads, along the gorge
+-- and the canyon, on the salt, by the mesas, out on the dunes.
+local function inDesert(x: number, z: number): (boolean, number, number)
+	if math.max(math.abs(x), math.abs(z)) <= Landscape.REACH then
+		return false, 0, 0
+	end
+	local u, v = Desert.frame(x, z)
+	return true, u, v
+end
+local function nearPad(id: string, reach: number): (number, number, number) -> boolean
+	return function(x, z, m)
+		local ok, u, v = inDesert(x, z)
+		local P = Desert.PADS[id]
+		return ok and math.sqrt((u - P.u) ^ 2 + (v - P.v) ^ 2) <= P.r + reach + m
+	end
+end
+TESTS.gulchcity = nearPad("gulch", 30)
+TESTS.luckystrike = nearPad("mine", 40)
+TESTS.boneridge = nearPad("dig", 50)
+-- (Hoodoo Valley: the spires' field round the sun dial, shared/DesertPlaces.HOODOO.)
+TESTS.hoodoovalley = function(x, z, m)
+	local ok, u, v = inDesert(x, z)
+	return ok and ((u - 140) / (300 + m)) ^ 2 + ((v - 11400) / (170 + m)) ^ 2 <= 1
+end
+TESTS.coyotegorge = function(x, z, m)
+	local ok, u, v = inDesert(x, z)
+	if not ok then
+		return false
+	end
+	local d, depth = Desert.gorge(u, v)
+	return depth > 2 and d <= Desert.GORGE_FLOOR + Desert.GORGE_WALL + 20 + m
+end
+TESTS.rattlesnake = function(x, z, m)
+	local ok, u, v = inDesert(x, z)
+	if not ok then
+		return false
+	end
+	local d, depth = Desert.canyon(u, v)
+	return depth > 4 and d <= Desert.CANYON_FLOOR + Desert.CANYON_WALL + m
+end
+TESTS.saltflats = function(x, z, m)
+	local ok, u, v = inDesert(x, z)
+	local S = Desert.SALT
+	return ok and ((u - S.u) / (S.ru + m)) ^ 2 + ((v - S.v) / (S.rv + m)) ^ 2 <= 1
+end
+TESTS.redrockmesas = function(x, z, m)
+	local ok, u, v = inDesert(x, z)
+	if not ok then
+		return false
+	end
+	for _, M in Desert.MESAS do
+		if M.name ~= "mine" and M.name ~= "bone" and math.sqrt((u - M.u) ^ 2 + (v - M.v) ^ 2) <= M.r + 60 + m then
+			return true
+		end
+	end
+	return false
+end
+TESTS.dunesea = function(x, z, m)
+	local ok, _, v = inDesert(x, z)
+	return ok and v >= Desert.DUNES_V - m and Desert.near(x, z, m)
 end
 -- Anywhere in the Sundown Badlands: down the canyon past the world's edge, or out on the desert.
 TESTS.sundown = function(x: number, z: number, m: number): boolean
@@ -519,6 +606,9 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 	elseif id == "derby" then
 		-- On the drive in from the ring road, facing the pits: drive on onto the glowing pad.
 		return Derby.warpSpot()
+	elseif id == "sparkplug" then
+		-- On the apron, facing the middle bay: drive on onto its lift.
+		return Sparkplug.warpSpot()
 	elseif id == "tracklab" then
 		-- On the paddock in front of its forecourt, nose to the door: park and walk in.
 		return TrackLab.arrive()

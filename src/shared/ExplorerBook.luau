@@ -112,6 +112,7 @@ ExplorerBook.PAGES = {
 	place("motorrow", "Motor Row", "🚗", "Car shops on the road west out of the Hub"),
 	place("dragway", "The Dragway", "🏁", "A drag strip off the Hub's north-east corner"),
 	place("derby", "Scrapyard Bowl", "💥", "A demolition derby past Motor Row"),
+	place("sparkplug", "Sparkplug Customs", "🔧", "A car workshop past the Hub's Car Meet lot"),
 	place("hubcircuit", "The Hub Circuit", "🏁", "A race track off the Hub's south-west corner"),
 	place("tracklab", "Track Lab", "🛠️", "A workshop by the Hub Circuit's pits"),
 	place("raceway", "Cartopia Raceway", "🏟️", "A walled stadium in downtown Meridian"),
@@ -129,6 +130,15 @@ ExplorerBook.PAGES = {
 	-- The Sundown Badlands (shared/Desert), past the farms' south-east corner.
 	place("sundown", "Sundown Badlands", "🌵", "The canyon road off the Farm Loop's far corner, opposite Meridian"),
 	place("cactusjunction", "Cactus Junction", "⛽", "The desert town at the Sundown Gap's mouth"),
+	place("redrockmesas", "Redrock Mesas", "🏜️", "Up the Mesa Road from Cactus Junction"),
+	place("saltflats", "Bonewhite Salt Flats", "🧂", "Off the Salt Road, east of Cactus Junction"),
+	place("gulchcity", "Gulch City", "🏚️", "Out along the Gulch Road"),
+	place("rattlesnake", "Rattlesnake Canyon", "🐍", "Past Gulch City, where the land drops away"),
+	place("coyotegorge", "Coyote Gorge", "🌉", "Where the Hoodoo Road crosses the railway's gorge"),
+	place("hoodoovalley", "Hoodoo Valley", "🗿", "At the end of the Hoodoo Road"),
+	place("luckystrike", "Lucky Strike Mine", "⛏️", "Follow the railway to its end"),
+	place("boneridge", "Bone Ridge Dig", "🦴", "At the far end of the Salt Road"),
+	place("dunesea", "The Dune Sea", "🐪", "Past the hoodoos, as far as the sand goes"),
 	-- Mango Key's coast spots (shared/IslandSpots), round the Coast Road.
 	place("palmbeach", "Palm Beach", "🏖️", "Just round the Coast Road from Port Sol"),
 	place("turtlebeach", "Turtle Beach", "🐢", "Where the sea turtles nest on Mango Key"),

@@ -132,6 +132,8 @@ local function fbm(x: number, z: number, seed: number, octaves: number): number
 	return sum / norm
 end
 
+Landscape.fbm = fbm
+
 -- Sharp ridges (mountains), 0..1.
 local function ridge(x: number, z: number, seed: number, octaves: number): number
 	local sum, amp, norm, weight = 0, 0.5, 0, 1
@@ -729,6 +731,41 @@ do
 	end
 	Landscape.SUNDOWN_ROAD = pts
 end
+-- The Sundown Badlands' own roads (shared/Desert; desert step 2), out of Cactus Junction across the
+-- open desert, in the desert's frame (u across the +x/+z diagonal, v out along it; driving out, -u
+-- is on your right). Each a Catmull-Rom curve through its points (the first and last only steer
+-- it), a point every STEP studs, its top level with the town's.
+Landscape.DESERT = 3 -- Landscape.road's kind for them
+local DESERT_TOP = SUNDOWN_TOP
+Landscape.DESERT_WAYS = {
+	-- The Gulch Road: on south out of town, past the fork, west by Gulch City to Rattlesnake Canyon.
+	gulch = { { 0, 9600 }, { 0, 9700 }, { 0, 9900 }, { 40, 10100 }, { 240, 10330 }, { 460, 10500 }, { 700, 10580 }, { 1000, 10610 }, { 1400, 10620 }, { 1560, 10600 }, { 1660, 10590 } },
+	-- The Hoodoo Road: off the Gulch Road at the fork, south over the Coyote gorge to Hoodoo Valley.
+	hoodoo = { { 200, 10250 }, { 240, 10330 }, { 230, 10600 }, { 150, 10850 }, { 90, 11000 }, { 80, 11150 }, { 140, 11290 }, { 160, 11370 } },
+	-- The Salt Road: east out of town, along the Bonewhite Salt Flats' edge, on to Bone Ridge.
+	salt = { { 40, 9890 }, { 0, 9890 }, { -200, 9875 }, { -440, 9930 }, { -560, 10080 }, { -580, 10230 }, { -560, 10500 }, { -600, 10750 }, { -800, 10930 }, { -1050, 11070 }, { -1240, 11180 }, { -1300, 11220 } },
+	-- The Mesa Road: west out of town toward the Redrock Mesas (Rally HQ at its end, step 3).
+	mesa = { { -40, 9890 }, { 0, 9890 }, { 200, 9900 }, { 420, 9930 }, { 540, 9990 }, { 600, 10030 } },
+}
+Landscape.DESERT_ROADS = {} :: { [string]: { { number } } }
+for name, ctrl in Landscape.DESERT_WAYS do
+	local pts: { { number } } = {}
+	for i = 2, #ctrl - 2 do
+		local p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+		local seg = math.sqrt((p2[1] - p1[1]) ^ 2 + (p2[2] - p1[2]) ^ 2)
+		local n = math.max(1, math.ceil(seg / STEP))
+		for k = 0, (if i == #ctrl - 2 then n else n - 1) do
+			local t = k / n
+			local t2, t3 = t * t, t * t * t
+			local function cr(a: number, b: number, c: number, d: number): number
+				return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+			end
+			local u, v = cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])
+			table.insert(pts, { (v + u) * R2, (v - u) * R2, DESERT_TOP })
+		end
+	end
+	Landscape.DESERT_ROADS[name] = pts
+end
 -- How far along the edges (x, z) is from the +x/+z corner (as cornerAlong, from the other corner).
 function Landscape.sundownAlong(x: number, z: number): number
 	return math.max(Landscape.REACH - x, Landscape.REACH - z)
@@ -773,6 +810,9 @@ for _, road in ROADS do
 end
 bucket(Landscape.OLD_ROAD, Landscape.OLD)
 bucket(Landscape.SUNDOWN_ROAD, Landscape.SUNDOWN)
+for _, road in Landscape.DESERT_ROADS do
+	bucket(road, Landscape.DESERT)
+end
 
 -- The nearest road to (x, z): how far its middle is, its top there (or huge, nil far away), and
 -- which kind of road (Landscape.OLD for the Old Meridian Road, Landscape.SUNDOWN for the Sundown
@@ -1801,7 +1841,7 @@ end
 -- What the top of the ground at a point is made of: "Asphalt", "Pavement", "Sand", "Snow",
 -- "Rock", "Slate" (the rim's strata and scree), "Ground" (forest floor, farm yards), "Grass", or in the farmland's fields also
 -- "LeafyGrass" (crops) and "Mud" (ploughed rows). slope: rise over run there.
-function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+local function baseMaterial(x: number, z: number, s: Sample, slope: number, season: string?): string
 	if s.road < Landscape.OLD_GRAVEL + 3 then
 		local _, _, kind = Landscape.road(x, z)
 		if kind == Landscape.OLD and not overTunnel(x, z) then
@@ -1913,6 +1953,97 @@ function Landscape.material(x: number, z: number, s: Sample, slope: number, seas
 		return "Ground"
 	end
 	return "Grass"
+end
+
+-- Ground blending (Kegan, 2026-12-25: "texture splatting"). baseMaterial's ground types meet in
+-- hard lines (the verge's edge, a yard's edge, a field's edge); here they fray into each other
+-- over a few studs. Terrain voxels are 4 studs and Roblox blends the textures of neighbouring
+-- voxels, so a noisy edge a couple of voxels wide reads as one ground wearing into the next. Only
+-- the soft ground (grass, snow, crops) is worn: rock, sand, water, roads keep theirs.
+-- The far copy (tools/landfar/dump.luau) averages these same materials, so it matches.
+local SOFT = { Grass = true, Snow = true, LeafyGrass = true }
+Landscape.WORN = 9 -- a road's worn verge reaches at most this far past its shoulder
+-- t from 0 (the edge, worn) to 1 (the band's far side, untouched): worn here?
+local function frayed(x: number, z: number, t: number, seed: number): boolean
+	if t <= 0 then
+		return true
+	elseif t >= 1 then
+		return false
+	end
+	-- Patches about two voxels across, thinning out across the band.
+	return fbm(x / 9, z / 9, seed, 2) > 0.3 + 0.45 * t
+end
+-- Mud in the worn earth: churned patches.
+local function muddy(x: number, z: number, seed: number): boolean
+	return fbm(x / 13, z / 13, seed, 2) > 0.68
+end
+
+function Landscape.material(x: number, z: number, s: Sample, slope: number, season: string?): string
+	local m = baseMaterial(x, z, s, slope, season)
+	if m == "Ground" then
+		-- The farmyards' and camp tracks' bare earth: churned to mud in patches.
+		if (s.yard and s.yard < 3) or (math.max(math.abs(x), math.abs(z)) > Landscape.COUNTRY and Landscape.campTrack(x, z) < Landscape.TRACK_HALF) then
+			return if muddy(x, z, 431) then "Mud" else "Ground"
+		end
+		return m
+	end
+	if not SOFT[m] or slope > 0.6 then
+		return m
+	end
+	-- 1. A road's verge: worn earth past its pale shoulder, out to WORN (wider and narrower along it).
+	local past = s.road - Landscape.SHOULDER
+	if past >= 0 and past < Landscape.WORN and not Landscape.underBridge(x, z) and Landscape.cityDistance(x, z) > 0 then
+		local width = 4 + 6 * fbm(x / 70, z / 70, 432, 2)
+		if frayed(x, z, past / width, 433) then
+			local _, _, kind = Landscape.road(x, z)
+			if kind ~= Landscape.OLD then
+				return if kind == Landscape.SUNDOWN then "Sand" elseif muddy(x, z, 434) then "Mud" else "Ground"
+			end
+		end
+	end
+	-- 2. A farmyard's edge: its earth trodden out into the grass round it.
+	if s.yard and s.yard < 3 + 7 and frayed(x, z, (s.yard - 3) / 7, 435) then
+		return if muddy(x, z, 436) then "Mud" else "Ground"
+	end
+	local m2 = math.max(math.abs(x), math.abs(z))
+	if m2 > Landscape.COUNTRY then
+		-- 3. A camp's dirt track: its edges frayed into the ground beside it.
+		local track = Landscape.campTrack(x, z)
+		if track < Landscape.TRACK_HALF + 5 and frayed(x, z, (track - Landscape.TRACK_HALF) / 5, 437) then
+			return "Ground"
+		end
+		if m2 > Landscape.COUNTRY + 60 and m2 < Landscape.REACH - Landscape.RIM and slope < 0.35 then
+			-- 4. The fields: a tractor track worn down some of the grass strips between them (muddy
+			-- earth, in winter a brown line through the snow), and every field's edge ragged.
+			local iz = math.floor(z / FIELD_Z)
+			local ix = math.floor((x + Landscape.fieldSlide(iz)) / FIELD_X)
+			local fx = (x + Landscape.fieldSlide(iz)) - ix * FIELD_X
+			local fz = z - iz * FIELD_Z
+			-- How far from the middle line of the nearest strip along x and along z (each field's
+			-- strips are its low-x and low-z sides; the next field's lie past its far sides), and
+			-- whether a track runs down it.
+			local half = MARGIN / 2
+			local dx, ox = math.abs(fx - half), ix
+			if FIELD_X + half - fx < dx then
+				dx, ox = FIELD_X + half - fx, ix + 1
+			end
+			local dz, oz = math.abs(fz - half), iz
+			if FIELD_Z + half - fz < dz then
+				dz, oz = FIELD_Z + half - fz, iz + 1
+			end
+			local alongX = dx <= dz
+			local d = math.min(dx, dz) - half -- < 0 in the strip
+			local track = if alongX then hash(ox, iz, 95) < 0.4 else hash(math.floor(x / FIELD_X), oz, 96) < 0.4
+			if track and d < 4 and frayed(x, z, d / 4, 439) then
+				return if muddy(x, z, 440) then "Mud" else "Ground"
+			end
+			-- (The strip keeps its width; only its grass reaches out into the field, raggedly.)
+			if d >= 0 and d < 3 * fbm(x / 7, z / 7, 438, 2) - 0.6 then
+				return if track then "Ground" else "Grass"
+			end
+		end
+	end
+	return m
 end
 
 -- ---------------------------------------------------------------------------------------------

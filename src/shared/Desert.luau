@@ -177,12 +177,180 @@ function Desert.junction(x: number, z: number): number
 	return math.sqrt(du * du + dv * dv)
 end
 
+-- ---- The open desert's landforms (desert step 2) ------------------------------------------------
+-- All in the desert's frame (u, v). Off the roads (Landscape.DESERT_WAYS), which level through.
+
+-- The Redrock Mesas west of town (+u): flat-topped red buttes, sheer sides with ledges, scree at
+-- their feet. Eagle Mesa, the biggest, has the lookout on top (step 2b).
+Desert.MESAS = {
+	{ name = "eagle", u = 1300, v = 9890, r = 230, h = 130 },
+	{ u = 760, v = 9800, r = 100, h = 70 },
+	{ u = 920, v = 10080, r = 120, h = 85 },
+	{ u = 1500, v = 10250, r = 95, h = 60 },
+	{ u = 1140, v = 10340, r = 85, h = 55 },
+	-- (The hill the Lucky Strike Mine is dug into, its face toward the railway: shared/DesertSites.)
+	{ name = "mine", u = 1600, v = 11440, r = 170, h = 62 },
+	-- (Bone Ridge, the low red ridge behind the dig site: shared/DesertPlaces.)
+	{ name = "bone", u = -1360, v = 11360, r = 75, h = 20 },
+}
+-- Level pads the places stand on (shared/DesertPlaces, DesertSites): flat at PAD_Y out to r, easing
+-- back into the floor over ease.
+Desert.PAD_Y = Desert.FLOOR_Y + 1
+Desert.PADS = {
+	dial = { u = 150, v = 11352, r = 44, ease = 40 },
+	dig = { u = -1228, v = 11232, r = 34, ease = 40 },
+	gulch = { u = 720, v = 10560, r = 120, ease = 50 },
+	church = { u = 640, v = 10440, r = 26, ease = 30 },
+	mine = { u = 1405, v = 11388, r = 30, ease = 25 },
+}
+-- The Bonewhite Salt Flats east of town (-u): a dead-flat white pan, a stud under the floor.
+Desert.SALT = { u = -960, v = 10490, ru = 490, rv = 290, y = 3 }
+-- Rattlesnake Canyon in the west (+u): a winding slot cut into the floor, ramped in at each end
+-- (the rally's second stage runs down it, step 3).
+Desert.RATTLESNAKE = { { 1720, 10590 }, { 1380, 10790 }, { 1300, 11110 }, { 780, 11150 } }
+Desert.CANYON_FLOOR = 34 -- its floor reaches this far each side of its middle
+Desert.CANYON_WALL = 16 -- its walls' run, top to foot
+Desert.CANYON_DEPTH = 42
+Desert.CANYON_RAMP = 170 -- the ramps in at its ends, along it
+-- The Dune Sea along the desert's far end: rolling crests of sand, steeper on their lee side.
+Desert.DUNES_V = 11560
+
+local MESA_MAX = 0
+for _, m in Desert.MESAS do
+	MESA_MAX = math.max(MESA_MAX, m.r * 1.12 + 80)
+end
+
+-- How tall the mesas stand at (u, v) (0 off them), and whether that's one of their sides.
+function Desert.mesa(x: number, z: number, u: number, v: number): number
+	local best = 0
+	for _, m in Desert.MESAS do
+		local du, dv = u - m.u, v - m.v
+		if math.abs(du) < MESA_MAX and math.abs(dv) < MESA_MAX then
+			local d = math.sqrt(du * du + dv * dv)
+			local r = m.r * (1 + 0.24 * (fbm(x / 110, z / 110, 521, 3) - 0.5))
+			if d < r + 80 then
+				local k = smooth(r + 16, r - 8, d)
+				-- (Ledges: the side climbs in steps, the strata.)
+				k = 0.75 * k + 0.25 * math.floor(k * 4 + 0.5) / 4
+				local top = m.h + 5 * (fbm(x / 40, z / 40, 522, 2) - 0.5)
+				local scree = 12 * smooth(r + 80, r + 6, d) * (0.6 + 0.8 * fbm(x / 30, z / 30, 523, 2))
+				best = math.max(best, top * k + scree * (1 - k))
+			end
+		end
+	end
+	return best
+end
+
+-- How far (u, v) is inside the salt pan's edge (1 in the middle, 0 at its edge, negative outside).
+function Desert.salt(x: number, z: number, u: number, v: number): number
+	local S = Desert.SALT
+	local e = ((u - S.u) / S.ru) ^ 2 + ((v - S.v) / S.rv) ^ 2
+	return 1 - math.sqrt(e) + 0.08 * (fbm(x / 140, z / 140, 524, 2) - 0.5)
+end
+
+-- Rattlesnake Canyon at (u, v): how far its middle is, and how deep it cuts there (ramped at the ends).
+local CANYON_LEN = 0
+do
+	local c = Desert.RATTLESNAKE
+	for i = 1, #c - 1 do
+		CANYON_LEN += math.sqrt((c[i + 1][1] - c[i][1]) ^ 2 + (c[i + 1][2] - c[i][2]) ^ 2)
+	end
+end
+Desert.CANYON_LEN = CANYON_LEN
+function Desert.canyon(u: number, v: number): (number, number, number)
+	local c = Desert.RATTLESNAKE
+	local best, along, run = math.huge, 0, 0
+	for i = 1, #c - 1 do
+		local a, b = c[i], c[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(du * du + dv * dv)
+		local t = math.clamp(((u - a[1]) * du + (v - a[2]) * dv) / (len * len), 0, 1)
+		local pu, pv = a[1] + du * t - u, a[2] + dv * t - v
+		local d = math.sqrt(pu * pu + pv * pv)
+		if d < best then
+			best, along = d, run + t * len
+		end
+		run += len
+	end
+	local R = Desert.CANYON_RAMP
+	local depth = Desert.CANYON_DEPTH * smooth(0, R, along) * smooth(CANYON_LEN, CANYON_LEN - R, along)
+	return best, depth, along
+end
+
+-- The Coyote gorge across the middle of the desert: a narrow dry gorge, sheer and deep, open at its
+-- ends into the floor. The Hoodoo Road crosses it on a bridge, the old railway on the Coyote
+-- Trestle (shared/DesertSites).
+Desert.COYOTE = { { 700, 10945 }, { 300, 10985 }, { 85, 11030 }, { -360, 11090 } }
+Desert.GORGE_FLOOR = 20
+Desert.GORGE_WALL = 9
+Desert.GORGE_DEPTH = 46
+Desert.GORGE_END = 130 -- it shallows out over this far at each end
+
+local function along(c: { { number } }, u: number, v: number): (number, number, number)
+	local best, at, run = math.huge, 0, 0
+	for i = 1, #c - 1 do
+		local a, b = c[i], c[i + 1]
+		local du, dv = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(du * du + dv * dv)
+		local t = math.clamp(((u - a[1]) * du + (v - a[2]) * dv) / (len * len), 0, 1)
+		local pu, pv = a[1] + du * t - u, a[2] + dv * t - v
+		local d = math.sqrt(pu * pu + pv * pv)
+		if d < best then
+			best, at = d, run + t * len
+		end
+		run += len
+	end
+	return best, at, run
+end
+Desert.alongLine = along
+
+-- The gorge at (u, v): how far its middle is, how deep it cuts there.
+function Desert.gorge(u: number, v: number): (number, number)
+	local d, at, len = along(Desert.COYOTE, u, v)
+	local E = Desert.GORGE_END
+	return d, Desert.GORGE_DEPTH * smooth(0, E, at) * smooth(len, len - E, at)
+end
+
+-- The Dune Sea's sand at (u, v) over the floor (0 short of it).
+function Desert.dune(x: number, z: number, u: number, v: number): number
+	local w = smooth(Desert.DUNES_V - 60, Desert.DUNES_V + 220, v)
+	if w <= 0 then
+		return 0
+	end
+	local a = v / 170 + 1.1 * math.sin(u / 270 + v / 900) + 1.8 * fbm(x / 600, z / 600, 525, 2)
+	local f = a - math.floor(a)
+	-- (A long gentle windward back, a short steep lee face, the crest rounded.)
+	local shape = if f < 0.72 then f / 0.72 else (1 - f) / 0.28
+	shape = shape * shape * (3 - 2 * shape)
+	-- (Crests rise and fall along their length, here and there broken into separate dunes.)
+	local tall = smooth(0.25, 0.75, fbm(x / 240, z / 240, 526, 3))
+	return w * (5 + 26 * tall) * shape
+end
+
 -- The ground's height at (x, z) (Landscape.Sample's shape: road is how far the nearest road's
 -- middle is; lake and yard don't apply).
 function Desert.sample(x: number, z: number): { h: number, road: number, lake: number, yard: number? }
 	local u, v = Desert.frame(x, z)
 	-- The floor: a gentle roll.
 	local floor = Desert.FLOOR_Y + 6 * (fbm(x / 260, z / 260, 503, 3) - 0.5) + 2 * (fbm(x / 60, z / 60, 504, 2) - 0.5)
+	-- The landforms: the salt pan, the dunes, the mesas, the canyon.
+	local sl = Desert.salt(x, z, u, v)
+	if sl > -0.15 then
+		floor = lerp(floor, Desert.SALT.y, smooth(-0.15, 0.04, sl))
+	end
+	floor += Desert.dune(x, z, u, v) + Desert.mesa(x, z, u, v)
+	for _, pad in Desert.PADS do
+		local du, dv = u - pad.u, v - pad.v
+		if math.abs(du) < pad.r + pad.ease and math.abs(dv) < pad.r + pad.ease then
+			floor = lerp(Desert.PAD_Y, floor, smooth(pad.r, pad.r + pad.ease, math.sqrt(du * du + dv * dv)))
+		end
+	end
+	local cd, cdepth = Desert.canyon(u, v)
+	if cdepth > 0 and cd < Desert.CANYON_FLOOR + Desert.CANYON_WALL + 4 then
+		local k = smooth(Desert.CANYON_FLOOR + Desert.CANYON_WALL, Desert.CANYON_FLOOR, cd)
+		k = 0.8 * k + 0.2 * math.floor(k * 4 + 0.5) / 4
+		floor = lerp(floor, Desert.FLOOR_Y - cdepth + 2 * (fbm(x / 50, z / 50, 527, 2) - 0.5), k)
+	end
 	-- Cactus Junction's pad, easing into it.
 	local jd = Desert.junction(x, z)
 	local J = Desert.JUNCTION
@@ -194,6 +362,13 @@ function Desert.sample(x: number, z: number): { h: number, road: number, lake: n
 	if top then
 		local diff = math.abs(floor - top)
 		floor = lerp(top, floor, smooth(BED, BED + math.min(40 + diff * 1.3, 260), d))
+	end
+	-- The Coyote gorge, cut after the roads: under the Hoodoo Road's bridge it stays open.
+	local gd, gdepth = Desert.gorge(u, v)
+	if gdepth > 0 and gd < Desert.GORGE_FLOOR + Desert.GORGE_WALL + 4 then
+		local k = smooth(Desert.GORGE_FLOOR + Desert.GORGE_WALL, Desert.GORGE_FLOOR, gd)
+		k = 0.8 * k + 0.2 * math.floor(k * 5 + 0.5) / 5
+		floor = lerp(floor, Desert.FLOOR_Y - gdepth + 1.5 * (fbm(x / 40, z / 40, 528, 2) - 0.5), k)
 	end
 	-- The cliffs round it, and the high ground behind them.
 	local din = Desert.inward(x, z)
@@ -232,12 +407,24 @@ end
 -- What the ground's top at (x, z) is made of (s from Desert.sample, slope rise over run): the roads'
 -- asphalt and verges, sand with patches of pale hardpan on the floor, red rock in the cliffs.
 function Desert.material(x: number, z: number, s: { h: number, road: number }, slope: number, season: string?): string
+	-- (Down in the gorge under the bridge: its own rock and sand, not the road's.)
+	if s.h < Desert.FLOOR_Y - 4 and s.road < Landscape.SHOULDER then
+		return if slope > 0.4 then Landscape.redRock(x, s.h, z, slope) else "Sand"
+	end
 	if s.road < Landscape.ROAD_HALF then
 		return "Asphalt"
 	end
 	if s.road < Landscape.SHOULDER then
 		-- (A pale gravel verge: the farms' Pavement drew as herringbone brick out here, Studio.)
 		return "Limestone"
+	end
+	local u, v = Desert.frame(x, z)
+	-- (The dunes are sand all over, steep lee faces too; the pan is salt to its edge.)
+	if Desert.dune(x, z, u, v) > 1 and Desert.inward(x, z) > Desert.CLIFF_RUN + Desert.APRON then
+		return "Sand"
+	end
+	if Desert.salt(x, z, u, v) > 0.02 then
+		return "Salt"
 	end
 	if slope > 0.4 or s.h > Desert.FLOOR_Y + 30 then
 		return Landscape.redRock(x, s.h, z, slope)

@@ -76,6 +76,10 @@ function Trades.tradable(def: any): (boolean, string?)
 	end
 	-- (The Lucky Roll's own cars are pack cars to the web rules, so nothing sells them, but they
 	-- trade like any other rolled car.)
+	-- (A Sparkplug Customs build is the player's own: never traded.)
+	if def.custom then
+		return false, "custom"
+	end
 	if def.pack and not def.roll then
 		return false, "pack"
 	end
