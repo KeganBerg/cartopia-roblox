@@ -17,5 +17,10 @@ Skyline, one per season (towers row, trees between):
     node scripts/side/skyline.mjs /tmp/sky-winter.webp 4000 1400 "what=street&y=6&pitch=6&season=winter&row=$ROW&props=tree,tree,tree,tree,tree,tree,tree,tree,tree&gap=0.05"
     node tools/splash/art/side/haze.mjs /tmp/sky-winter.webp tools/splash/art/side/skyline-winter.webp
 
-The street strip itself is the web's public/splash/street-<season>-day.webp (its own loader's).
+Main Street, one per season, from the web's own scene but with no cars parked in it (side on they
+looked like they floated):
+
+    npx vite --config scripts/side/vite.street.mjs &
+    node scripts/side/street.mjs /tmp && cp /tmp/street-*.webp <this repo>/tools/splash/art/side/
+
 tools/splash/build.mjs cuts them into tiles and uploads them with the car sheets.
