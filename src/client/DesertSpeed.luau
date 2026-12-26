@@ -36,7 +36,7 @@ end
 Client.CARD_W, Client.CARD_H = 350, 96
 
 -- (Eagle Leap's cards and boards too, client/SnowLeap: how a score reads, the title and its places.)
-export type Look = { say: (score: number) -> string, title: string, top: number }
+export type Look = { say: (score: number) -> string, title: string, top: number, none: string? }
 local LOOK: Look = {
 	say = function(score: number): string
 		return `{Trap.words(score)} MPH`
@@ -155,7 +155,7 @@ function Client.drawBoard(face: Instance, rows: { any }, best: number, look: Loo
 	end
 	local mine = Ui.new("Frame", { Name = "Mine", Position = UDim2.fromOffset(18, 380), Size = UDim2.new(1, -36, 0, 54), BackgroundColor3 = Color3.fromHex("#1f63d6"), Parent = face }, { Ui.corner(12) })
 	Ui.text({ Text = "YOUR BEST", TextSize = 34, TextColor3 = Ui.WHITE, TextXAlignment = Enum.TextXAlignment.Left, Stroke = 3, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
-	Ui.text({ Text = if best > 0 then L.say(best) else "NO RUN YET", TextSize = 34, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 3, Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
+	Ui.text({ Text = if best > 0 then L.say(best) else L.none or "NO RUN YET", TextSize = 34, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 3, Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, -20, 1, 0), Parent = mine })
 	Ui.text({ Name = "Prize", Text = `TOP {L.top} WEAR THE TITLE "{string.upper(L.title)}"`, TextSize = 28, TextColor3 = CYAN, Stroke = 2.5, Position = UDim2.fromOffset(18, 446), Size = UDim2.new(1, -36, 0, 48), Parent = face })
 end
 

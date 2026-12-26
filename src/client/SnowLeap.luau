@@ -26,6 +26,7 @@ Client.LOOK = {
 	end,
 	title = Leap.TITLE,
 	top = Leap.TOP_PLACES,
+	none = "NO JUMP YET",
 }
 
 local function parts(): (Humanoid?, BasePart?)

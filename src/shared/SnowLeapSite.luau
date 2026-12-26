@@ -2,8 +2,8 @@
 -- What's built at Eagle Leap (shared/SnowLeap has the hill): the start's timber gate with the great
 -- wooden eagle over it, rails and lamps down the in-run, the planked take-off with its trestles and
 -- the eagle's wings either side of the lip, distance lines and boards down the landing hill, the
--- judges' tower, two banks of benches, the week's boards, the car lift, and the signposts and
--- marker poles that bring you up from the Steamvale Road.
+-- judges' tower, two banks of benches, the week's boards, the car lift, and the signposts
+-- at each end of the way up from the Steamvale Road.
 --
 -- Spots are for client/Farmland. Plain arithmetic, so the tests and preview tools can use it.
 
@@ -125,7 +125,7 @@ local function startGate(feet: { number }): { Piece }
 		box(out, "GateFoot", "Block", e * X, g + 0.7, 0, 5, 3.2, 5, "#8d8f94", "Cobblestone", { lod = "both", solid = true })
 		box(out, "GateFootSnow", "Block", e * X, g + 2.4, 0, 4.7, 0.35, 4.7, SNOW, "Snow", { lod = "near" })
 		for _, q in { { -1.3, -1.3 }, { 1.3, -1.3 }, { -1.3, 1.3 }, { 1.3, 1.3 } } do
-			box(out, "GatePost", "Block", e * X + q[1], (GATE_H + 2 + g + 2) / 2, q[2], 0.9, GATE_H - g, 0.9, TIMBER, "Wood", { lod = "both", solid = true })
+			box(out, "GatePost", "Block", e * X + q[1], (GATE_H + 1.2 + g + 2) / 2, q[2], 0.9, GATE_H - 0.8 - g, 0.9, TIMBER, "Wood", { lod = "both", solid = true })
 		end
 		for k = 0, 2 do
 			for _, f in { -1.3, 1.3 } do
@@ -147,8 +147,8 @@ local function startGate(feet: { number }): { Piece }
 	box(out, "GateBridgeSnow", "Block", 0, GATE_H + 2.15, 1.4, X * 2 + 5.6, 0.35, 2.4, SNOW, "Snow", { lod = "near" })
 	for _, f in { -2.5, 2.5 } do
 		box(out, "GateRail", "Block", 0, GATE_H + 4.6, f, X * 2 + 6, 0.35, 0.35, TIMBER_DARK, "Wood", { lod = "near" })
-		for k = 0, 10 do
-			box(out, "GateRailPost", "Block", -X - 2.6 + k * (X * 2 + 5.2) / 10, GATE_H + 3.2, f, 0.3, 2.6, 0.3, TIMBER_DARK, "Wood", { lod = "fine" })
+		for k = 0, 11 do
+			box(out, "GateRailPost", "Block", -X - 2.6 + k * (X * 2 + 5.2) / 11, GATE_H + 3.2, f, 0.3, 2.6, 0.3, TIMBER_DARK, "Wood", { lod = "fine" })
 		end
 	end
 	box(out, "LeapSign", "Block", 0, GATE_H - 1.6, -2.4, 27, 4.4, 0.7, NAVY, "Wood", { lod = "both", text = "EAGLE LEAP", tc = SIGN_TEXT, font = "LuckiestGuy" })
@@ -224,14 +224,14 @@ local function takeoff(): { Piece }
 	for k = 0, 9 do
 		box(out, "LipStripe", "Block", -half + (k + 0.5) * half / 5, top + 0.02, -0.5, half / 5, 0.24, 1.3, if k % 2 == 0 then "#1b1d21" else GOLD, "SmoothPlastic", { lod = "near", rx = -0.38 })
 	end
-	box(out, "LipFront", "Block", 0, top / 2 - 1.2, -0.2, half * 2, top + 1.6, 0.5, "#6b4a34", "WoodPlanks", { lod = "both", solid = true })
-	box(out, "LipSign", "Block", 0, top / 2 - 0.2, 0.25, 22, 4, 0.4, NAVY, "Wood", { lod = "both", text = "EAGLE LEAP", tc = SIGN_TEXT, font = "LuckiestGuy", ry = math.pi })
+	box(out, "LipFront", "Block", 0, top / 2 - 1.2, -0.05, half * 2 + 0.9, top + 1.6, 0.5, "#6b4a34", "WoodPlanks", { lod = "both", solid = true })
+	box(out, "LipSign", "Block", 0, top / 2 - 0.2, 0.35, 22, 4, 0.4, NAVY, "Wood", { lod = "both", text = "EAGLE LEAP", tc = SIGN_TEXT, font = "LuckiestGuy", ry = math.pi })
 	icicles(out, -half + 0.5, half - 0.5, top - 0.6, 0.2, 1.5, 17)
 	-- The wings, spread either side of it on stout posts: the whole take-off is the eagle.
 	for _, e in { -1, 1 } do
 		box(out, "WingPost", "Block", e * (half + 4.4), 4.2, -3, 2, 13, 2, TIMBER, "Wood", { lod = "both", solid = true })
 		box(out, "WingFoot", "Block", e * (half + 4.4), -0.4, -3, 4, 3, 4, "#8d8f94", "Cobblestone", { lod = "both", solid = true })
-		box(out, "WingFootSnow", "Ball", e * (half + 4.4), 0.8, -3, 6, 1.8, 6, SNOW, "Snow", { lod = "near" })
+		box(out, "WingFootSnow", "Block", e * (half + 4.4), 1.25, -3, 3.8, 0.35, 3.8, SNOW, "Snow", { lod = "near" })
 		wing(out, e * (half + 5), 9.6, -3.2, e, 0.5, 1.2)
 		box(out, "WingLantern", "Block", e * (half + 4.4), 11.4, -3, 1.2, 1.5, 1.2, "#ffe3a3", "SmoothPlastic", { lod = "near", lamp = "#ffd58a" })
 		box(out, "WingLanternCap", "Block", e * (half + 4.4), 12.3, -3, 1.7, 0.35, 1.7, IRON, "Metal", { lod = "near" })
@@ -285,11 +285,10 @@ local function judges(feet: { number }): { Piece }
 	box(out, "JudgeBack", "Block", hx - 0.3, y0 + 5, 0, 0.6, 8.8, hz * 2, "#8f5d36", "WoodPlanks", { lod = "both", shadow = true })
 	for _, e in { -1, 1 } do
 		box(out, "JudgeEnd", "Block", 0, y0 + 5, e * (hz - 0.3), hx * 2 - 1.2, 8.8, 0.6, "#8f5d36", "WoodPlanks", { lod = "both", shadow = true })
-		box(out, "JudgePost", "Block", -hx + 0.3, y0 + 5, e * (hz - 0.4), 0.8, 8.8, 0.8, TIMBER, "Wood", { lod = "near" })
+		box(out, "JudgePost", "Block", -hx + 0.3, y0 + 5, e * (hz - 0.33), 0.8, 8.8, 0.8, TIMBER, "Wood", { lod = "near" })
 	end
 	box(out, "JudgeFront", "Block", -hx + 0.3, y0 + 1.9, 0, 0.5, 2.6, hz * 2 - 1.6, BLUE, "Wood", { lod = "both" })
-	box(out, "JudgeSign", "Block", -hx - 0.1, y0 + 1.9, 0, 0.3, 2.1, 12, BLUE, "Wood", { lod = "near" })
-	box(out, "JudgeWords", "Block", -hx - 0.35, y0 + 1.9, 0, 12, 2.1, 0.2, BLUE, "Wood", { lod = "near", text = "JUDGES", tc = "#ffffff", font = "LuckiestGuy", ry = math.pi / 2 })
+	box(out, "JudgeWords", "Block", -hx - 0.02, y0 + 1.9, 0, 12, 2.1, 0.2, BLUE, "Wood", { lod = "near", text = "JUDGES", tc = "#ffffff", font = "LuckiestGuy", ry = math.pi / 2 })
 	box(out, "JudgeGlass", "Block", -hx + 0.3, y0 + 6.2, 0, 0.14, 6, hz * 2 - 1.6, GLASS, "Glass", { lod = "near", t = 0.84 })
 	for _, z in { -3.2, 3.2 } do
 		box(out, "JudgeMullion", "Block", -hx + 0.3, y0 + 6.2, z, 0.35, 6, 0.35, TIMBER_DARK, "Wood", { lod = "near" })
@@ -403,7 +402,7 @@ local function board(low: number): { Piece }
 	local B = Leap.BOARD
 	local y = B.up
 	for _, e in { -1, 1 } do
-		box(out, "BoardPost", "Block", e * (B.w / 2 + 0.9), (y + B.h / 2 + 3 + low) / 2, 0.8, 1.5, y + B.h / 2 + 3 - low, 1.5, TIMBER, "Wood", { lod = "both", solid = true })
+		box(out, "BoardPost", "Block", e * (B.w / 2 + 0.9), (y + B.h / 2 + 3 + low) / 2, 0.9, 1.5, y + B.h / 2 + 3 - low, 1.5, TIMBER, "Wood", { lod = "both", solid = true })
 		box(out, "BoardFoot", "Block", e * (B.w / 2 + 0.9), low + 1.2, 0.8, 3.4, 2.4, 3.4, "#8d8f94", "Cobblestone", { lod = "near", solid = true })
 		span(out, "BoardStay", "Block", { e * (B.w / 2 + 0.9), y - 2, 1.4 }, { e * (B.w / 2 + 0.9), low + 0.6, 7 }, 0.7, 0.7, TIMBER_DARK, "Wood", { lod = "near" })
 	end
@@ -435,14 +434,14 @@ local function lift(): { Piece }
 		end
 		box(out, "LiftPost", "Block", e * 11.2, 8, 11, 1.4, 17, 1.4, TIMBER, "Wood", { lod = "both", solid = true })
 		box(out, "LiftPostFoot", "Block", e * 11.2, 0.6, 11, 3, 2, 3, "#8d8f94", "Cobblestone", { lod = "near", solid = true })
-		span(out, "LiftKnee", "Block", { e * 10.8, 11.4, 11 }, { e * 7, 15.6, 11 }, 0.8, 0.8, TIMBER_DARK, "Wood", { lod = "near" })
+		span(out, "LiftKnee", "Block", { e * 10.8, 12.4, 11 }, { e * 8, 15.6, 11 }, 0.8, 0.8, TIMBER_DARK, "Wood", { lod = "near" })
 	end
 	box(out, "LiftBeam", "Block", 0, 16.2, 11, 25, 1.3, 1.5, TIMBER, "Wood", { lod = "both" })
 	box(out, "LiftBeamSnow", "Block", 0, 17.05, 11, 25, 0.4, 1.7, SNOW, "Snow", { lod = "near" })
 	-- (Read from the pad's downhill side and from the run-out: both ways.)
-	box(out, "LiftSign", "Block", 0, 13.2, 10.9, 16, 3, 0.6, BLUE, "Wood", { lod = "both", text = "CAR LIFT", tc = "#ffffff", font = "LuckiestGuy", both = true })
-	box(out, "LiftTip", "Block", 0, 10.7, 10.9, 13, 1.7, 0.4, "#15181d", "Wood", { lod = "near", text = "BACK TO THE TOP", tc = SIGN_TEXT, font = "LuckiestGuy", both = true })
-	for _, x in { -6.4, 6.4 } do
+	box(out, "LiftSign", "Block", 0, 13.2, 10.9, 14, 3, 0.6, BLUE, "Wood", { lod = "both", text = "CAR LIFT", tc = "#ffffff", font = "LuckiestGuy", both = true })
+	box(out, "LiftTip", "Block", 0, 10.7, 10.9, 12, 1.7, 0.4, "#15181d", "Wood", { lod = "near", text = "BACK TO THE TOP", tc = SIGN_TEXT, font = "LuckiestGuy", both = true })
+	for _, x in { -6, 6 } do
 		box(out, "LiftHang", "Block", x, 15.1, 10.9, 0.24, 0.9, 0.24, IRON, "Metal", { lod = "fine" })
 	end
 	-- The bull wheel on its pedestal behind.
@@ -457,21 +456,26 @@ local function lift(): { Piece }
 	return out
 end
 
--- A marker pole on the way up from the road.
-local function pole(): { Piece }
+-- The board by the Steamvale Road, where the blue flags start: its face toward -z, a small eagle on top.
+local function roadside(feet: { number }): { Piece }
 	local out: Out = {}
-	for k = 0, 3 do
-		post(out, "LeapPole", 0, k * 2, 0, 2, 0.45, if k % 2 == 0 then BLUE else GOLD, "Wood", { lod = "near" })
+	for i, e in { -1, 1 } do
+		local g = feet[i]
+		box(out, "RoadsidePost", "Block", e * 7.6, (10.6 + g - 1) / 2, 0.3, 1.1, 11.6 - g, 1.1, TIMBER, "Wood", { lod = "both", solid = true })
+		box(out, "RoadsideFoot", "Block", e * 7.6, g + 0.1, 0.3, 2.6, 1.8, 2.6, "#8d8f94", "Cobblestone", { lod = "near", solid = true })
+		box(out, "RoadsideCap", "Block", e * 7.6, 10.75, 0.3, 1.5, 0.35, 1.5, SNOW, "Snow", { lod = "near" })
 	end
-	box(out, "LeapPoleSnow", "Ball", 0, 8.1, 0, 0.8, 0.5, 0.8, SNOW, "Snow", { lod = "near" })
-	box(out, "LeapPoleFoot", "Ball", 0, 0, 0, 2, 0.8, 2, SNOW, "Snow", { lod = "near" })
+	box(out, "RoadsideBeam", "Block", 0, 9.9, 0.3, 14.1, 0.8, 0.8, TIMBER_DARK, "Wood", { lod = "both" })
+	box(out, "RoadsideSign", "Block", 0, 7.4, 0.1, 13.6, 3.6, 0.6, NAVY, "Wood", { lod = "both", text = "EAGLE LEAP", tc = SIGN_TEXT, font = "LuckiestGuy" })
+	box(out, "RoadsideTip", "Block", 0, 4.3, 0.1, 13.6, 2, 0.5, BLUE, "Wood", { lod = "near", text = "FOLLOW THE BLUE FLAGS", tc = "#ffffff", font = "LuckiestGuy" })
+	icicles(out, -6, 6, 9.6, 0.2, 1.5, 41)
+	box(out, "RoadsidePerch", "Block", 0, 10.5, 0.3, 2.2, 0.5, 1.6, TIMBER_DARK, "Wood", { lod = "near" })
+	eagle(out, 10.7, 0.42)
 	return out
 end
 
 -- ---- Where it all goes ----------------------------------------------------------------------------------------------
 
--- The way from the Steamvale Road to the run-out and the car lift (u, v).
-Site.PATH = { { -1012, 9762 }, { -978, 9850 }, { -962, 9950 }, { -975, 10050 }, { -1000, 10130 }, { -1022, 10205 } }
 Site.JUDGES = { s = 372, o = 58 }
 Site.BANKS = { { s = 428, o = -56 }, { s = 444, o = -56 }, { s = 460, o = -56 } }
 
@@ -539,17 +543,8 @@ function Site.spots(): { { [string]: any } }
 		end)
 	end
 	add(at(Leap.LIFT_PAD.s, Leap.LIFT_PAD.o, math.pi), "leaplift", lift, true)
-	-- Up from the road: a signpost at each end, poles between on both sides of the way.
-	for i = 1, #Site.PATH - 1 do
-		local a, b = Site.PATH[i], Site.PATH[i + 1]
-		local du, dv = b[1] - a[1], b[2] - a[2]
-		local l = math.sqrt(du * du + dv * dv)
-		for _, e in { -1, 1 } do
-			local u, v = (a[1] + b[1]) / 2 - dv / l * e * 11, (a[2] + b[2]) / 2 + du / l * e * 11
-			local x, z = Snow.toWorld(u, v)
-			add({ x = x, y = ground(x, z), z = z, yaw = 0 }, "leappole", pole)
-		end
-	end
+	-- A board where the way up leaves the Steamvale Road (its flags: shared/SnowPlaces), a signpost at
+	-- its top.
 	local function sign(u: number, v: number, arms: { { any } })
 		local x, z = Snow.toWorld(u, v)
 		local list = {}
@@ -562,8 +557,16 @@ function Site.spots(): { { [string]: any } }
 		end)
 	end
 	local fu, fv = Snow.frame(Leap.world(Leap.LIFT_PAD.s, Leap.LIFT_PAD.o))
-	sign(-1034, 9790, { { "EAGLE LEAP", Site.PATH[2][1], Site.PATH[2][2] }, { "STEAMVALE SPRINGS", -1200, 9766 }, { "ALPENGLOW VILLAGE", -900, 9700 } })
-	sign(-992, 10098, { { "CAR LIFT", fu, fv }, { "STEAMVALE ROAD", Site.PATH[3][1], Site.PATH[3][2] } })
+	local way = Snow.TRAILS.leap
+	do
+		local x, z = Snow.toWorld(-1086, 9798)
+		-- (Toward the cars coming from the village.)
+		local f = { x = x, y = ground(x, z), z = z, yaw = Snow.yawOf(-1, 0.55) }
+		add(f, "leaproadside", function()
+			return roadside({ under(f, -7.6, 0.3), under(f, 7.6, 0.3) })
+		end)
+	end
+	sign(-1106, 10170, { { "CAR LIFT", fu, fv }, { "STEAMVALE ROAD", way[4][1], way[4][2] } })
 	return Kit.dressSpots(out)
 end
 
