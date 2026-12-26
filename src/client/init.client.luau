@@ -20,6 +20,8 @@ require(script.Prefs)
 require(script.Lang).start()
 require(script.DayNight).start()
 require(script.WindowLights).start()
+-- Rooms behind the windows of buildings players can't enter, near the camera (client/WindowRooms).
+require(script.WindowRooms).start()
 require(script.TownCamera).start()
 require(script.Remote)
 -- The town's lawn and greenery in the real date's season (the models are built for one).
