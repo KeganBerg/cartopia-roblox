@@ -33,15 +33,26 @@ local function r2(x: number): number
 	return math.floor(x * 100 + 0.5) / 100
 end
 
+-- Whether this window's the one in front: Studio slows one that isn't to 15 frames a second.
+local front = true
+local UserInputService = game:GetService("UserInputService")
+UserInputService.WindowFocused:Connect(function()
+	front = true
+end)
+UserInputService.WindowFocusReleased:Connect(function()
+	front = false
+end)
+
 local function sample(secs: number): any
 	local t0, last, worst, n = os.clock(), os.clock(), 0, 0
-	local gpus, cpu, draws, tris, shadow, hb, long = {}, 0, 0, 0, 0, 0, 0
+	local gpus, times, cpu, draws, tris, shadow, hb, long = {}, {}, 0, 0, 0, 0, 0, 0
 	while os.clock() - t0 < secs do
 		RunService.RenderStepped:Wait()
 		local t = os.clock()
 		if t - last > 0.05 then
 			long += 1
 		end
+		table.insert(times, (t - last) * 1000)
 		worst, last, n = math.max(worst, t - last), t, n + 1
 		table.insert(gpus, stat("RenderGPUFrameTime") * 1000)
 		cpu += stat("RenderCPUFrameTime")
@@ -51,8 +62,11 @@ local function sample(secs: number): any
 		shadow += stat("ShadowsDrawcallCount")
 	end
 	table.sort(gpus)
+	table.sort(times)
 	return {
 		fps = r2(n / (os.clock() - t0)),
+		ms = r2(times[math.ceil(#times / 2)]),
+		front = front,
 		gpu = r2(gpus[math.ceil(#gpus / 2)]), -- the middle one, so a hitch doesn't count
 		cpu = r2(cpu / n * 1000),
 		worst = r2(worst * 1000),
@@ -270,6 +284,14 @@ local function census(): any
 	return n
 end
 
+-- The graphics chip's time where it can be read (a Mac), else the whole frame's (Windows gives 0).
+local function cost(a: any, b: any): number
+	return if a.gpu > 0 then (a.gpu + b.gpu) / 2 else (a.ms + b.ms) / 2
+end
+
+-- Slower than this (frames a second) once a place has settled, it's taken apart effect by effect.
+local SLOW = 52
+
 local function measure(place: string)
 	say({ place = place, name = "what's there", census = census(), clock = r2(Lighting.ClockTime) })
 	local before = sample(SECS)
@@ -285,7 +307,7 @@ local function measure(place: string)
 		undo()
 		task.wait(SETTLE)
 		local after = sample(SECS)
-		say({ place = place, name = "without " .. t[1], saves = r2((before.gpu + after.gpu) / 2 - off.gpu), off = off, on = after })
+		say({ place = place, name = "without " .. t[1], saves = r2(cost(before, after) - cost(off, off)), off = off, on = after })
 		before = after
 	end
 	if view then
@@ -389,9 +411,28 @@ local function run()
 			player:RequestStreamAroundAsync(at, 8)
 		end)
 		view = CFrame.lookAt(at, look)
-		task.wait(26)
-		measure(place)
+		-- (Watched as it fills in: a place that's only slow just after a jump isn't a slow place.)
+		local now
+		for _, at in { 5, 15, 32 } do
+			task.wait(at - (if at == 5 then 0 elseif at == 15 then 7 else 17))
+			now = sample(2)
+			say({ place = place, name = `{at} s after arriving`, now = now })
+		end
+		if now.fps < SLOW then
+			measure(place)
+		end
 		keep:Disconnect()
+	end
+	-- The snow resort's spots that read about 26 in its own walk (2026-12-26), and two that didn't.
+	local v = Vector3.new
+	for _, w in {
+		{ "resort depot", v(7368, 108, -6633), v(7430, 104, -6600) },
+		{ "resort far view", v(5576, 159, -7661), v(5996, 49, -7241) },
+		{ "resort woods", v(5901, 58, -7336), v(5996, 61, -7241) },
+		{ "resort dense woods", v(8164, 159, -5978), v(8259, 164, -5883) },
+		{ "resort summit", v(8463, 765, -7431), v(8390, 747, -7394) },
+	} :: { { any } } do
+		stand(w[1], w[2], w[3])
 	end
 	local f = Places.FARMS[1].farm
 	local ground = Land.sample(f.x, f.z).h
@@ -407,7 +448,11 @@ local function run()
 	view = nil
 	TownCamera.setWalking(false)
 	task.wait(20)
-	measure("town view")
+	local town = sample(3)
+	say({ place = "town view", name = "settled", now = town })
+	if town.fps < SLOW then
+		measure("town view")
+	end
 end
 
 task.spawn(function()
