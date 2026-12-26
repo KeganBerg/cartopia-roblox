@@ -4640,9 +4640,10 @@ FIT.lodgedine = function(kit)
 	for row = 0, 2 do
 		local y = 4.4 + row * 2.1
 		kit:box("BottleShelf", 0, y, D - 1.3, bl - 6, 0.18, 1.1, "#6b4428", "Wood")
-		local n = math.floor((bl - 7) / 1.1)
+		local n = math.max(2, math.floor((bl - 7) / 1.1))
+		local half = math.max(0.5, (bl - 8) / 2)
 		for k = 0, n - 1 do
-			local a = -(bl - 7) / 2 + 0.5 + k * (bl - 8) / (n - 1)
+			local a = -half + k * 2 * half / (n - 1)
 			local c = GLASS[1 + (k * 2 + row) % #GLASS]
 			kit:pole("Bottle", a, y + 0.18, D - 1.3, 0.95, 0.42, c, "Glass")
 			kit:pole("BottleNeck", a, y + 1.13, D - 1.3, 0.4, 0.18, c, "Glass")
