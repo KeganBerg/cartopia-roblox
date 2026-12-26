@@ -272,15 +272,23 @@ end
 -- Arrived isn't drawn. Roblox's automatic graphics level falls while a join's frames are long, and
 -- the lowest ones draw only 500 or 800 studs out, short of a town seen from above: with every part
 -- and mesh in, the cover lifted on bare ground, and the town came a few seconds later as the level
--- climbed back, about one step every 2.5 s (Studio 2026-12-26). The level can't be read, but the
--- triangles drawn show it. drawn() is true once the town's near half has been drawn for long
--- enough that the level's next step, its far half, has come too.
-local DRAWN_STEP = 2.8 -- seconds from the near half being drawn to the far half
+-- climbed back, about one step every 2.5 s of even frames (Studio 2026-12-26). The level can't be
+-- read, but the triangles drawn show it. drawn() is true once the town's near half is drawn and
+-- its far half too: the triangles have jumped, or frames have been even for long enough that the
+-- level has nothing left to climb for this view.
+local DRAWN_STEP = 2.8 -- seconds of even frames that bring the far half
+local DRAWN_LONG = 0.08 -- a frame longer than this starts that count again
 local DRAWN_RISE = 1.6 -- or the triangles growing this much since (the far half came sooner)
-local DRAWN_MAX = 6 -- seconds step 6 may wait for it: a weak device may stay at the lowest level
+local DRAWN_MAX = 7 -- seconds step 6 may wait for it: a weak device may stay at a low level
 local DRAWN_PART = 6 -- triangles for each of the town's parts in view that say it's drawn at all
 local drawnFrom: number? = nil
 local drawnAt = 0
+local longAt = os.clock()
+local frameConn = RunService.Heartbeat:Connect(function(dt: number)
+	if dt > DRAWN_LONG then
+		longAt = os.clock()
+	end
+end)
 local townParts, townPartsAt = 0, 0
 local function drawn(): boolean
 	local ok, tris = pcall(function(): number
@@ -320,7 +328,7 @@ local function drawn(): boolean
 	if not drawnFrom then
 		drawnFrom, drawnAt = now, tris
 	end
-	return now - (drawnFrom :: number) >= DRAWN_STEP or tris >= drawnAt * DRAWN_RISE
+	return now - math.max(drawnFrom :: number, longAt) >= DRAWN_STEP or tris >= drawnAt * DRAWN_RISE
 end
 -- (Watched from here, behind the downloads, so a town drawn early costs no wait at the end.)
 local watching = true
@@ -431,8 +439,7 @@ local settleAt = os.clock()
 waitFor(function()
 	local now = os.clock()
 	if now - settleAt > SETTLE_MAX then
-		-- (Once its near half is drawn, the few seconds its far half takes are worth it.)
-		return picking or drawn() or (now - settleAt > DRAWN_MAX and drawnFrom == nil)
+		return picking or drawn() or now - settleAt > DRAWN_MAX
 	end
 	-- (And the downloads mostly done: a join with thousands still queued showed a burst of parts
 	-- and blank meshes filling in just after the lift, Studio 2026-12-26.)
@@ -444,6 +451,7 @@ waitFor(function()
 		and (picking or drawn())
 end)
 watching = false
+frameConn:Disconnect()
 addConn:Disconnect()
 recent = {}
 stepDone("view")
