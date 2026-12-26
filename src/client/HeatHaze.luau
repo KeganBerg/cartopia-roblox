@@ -12,6 +12,9 @@
 --     and fire jets while they burn, campfire embers, the Temple of the Sun's braziers), and a wide
 --     band over the lava ahead of you (attribute HeatAlways: no flames to wait for). Each sheet
 --     starts above the flames, so it never stands between you and the fire itself.
+--   - Behind planes, helicopters and rockets flying over (client/SkyExtras calls HeatHaze.trail).
+--   - Over your car's bonnet when you stop after a hard run (a hot engine), for a while.
+--   - Over the Hub's fireworks mortars just after each fires (client/Fireworks calls HeatHaze.burst).
 --
 -- The road and exhaust shimmer: only in the Sundown Badlands (DayNight.desert) and on Mango Key
 -- (DayNight.tropic), by day, out of doors and on the ground (not from the town's top-down view).
@@ -52,6 +55,12 @@ HeatHaze.FIRES = 6
 HeatHaze.FIRE_REACH = 110
 -- A heat source wider than this is a lava bed: one wide band over it, ahead of you.
 HeatHaze.WIDE = 14
+-- Hot engine: this many seconds near full speed makes it hot; it shimmers for HOT_FOR seconds once
+-- you've stopped, easing out over the last third.
+HeatHaze.HARD_RUN = 20
+HeatHaze.HOT_FOR = 18
+HeatHaze.BONNET = 6 -- studs ahead of the avatar root to the bonnet's middle
+HeatHaze.BONNET_UP = 4 -- the bonnet's top over the road
 local FADE = 0.6 -- seconds to ease fully in or out
 
 local folder: Folder? = nil
@@ -67,6 +76,16 @@ HeatHaze.SMOKE_CLEAR = 5
 type Plume = { part: Part, src: BasePart?, phase: number, amount: number }
 local plumes: { Plume } = {}
 local lastFires = -math.huge
+-- Short-lived shimmers other modules hand in: a firework mortar's puff, a fly-over's engine trail.
+type Burst = { at: Vector3, w: number, born: number, life: number, trail: boolean }
+local bursts: { [string]: Burst } = {}
+local burstSheets: { Part } = {}
+local burstN = 0
+local MAX_BURSTS = 4
+local bonnet: Part? = nil
+local bonnetHeat = 0
+local hardRun = 0 -- seconds of the current run spent near full speed
+local hotUntil = -math.huge
 local lastGround = -math.huge
 local eyeGround: number? = nil
 local roofed = false -- a roof, canopy or ceiling over the camera: indoors, or in shade
@@ -105,6 +124,10 @@ local function build()
 		table.insert(sheets, { part = part, dist = d, phase = i * 1.37, ground = nil, open = false })
 	end
 	tail = glass("ExhaustShimmer", Vector3.new(1.6, 1.1, 2.4))
+	bonnet = glass("BonnetShimmer", Vector3.new(4, 3.5, 0.2))
+	for _ = 1, MAX_BURSTS do
+		table.insert(burstSheets, glass("BurstShimmer", Vector3.new(3, 4, 0.2)))
+	end
 	for i = 1, HeatHaze.FIRES do
 		table.insert(plumes, { part = glass("FireShimmer", Vector3.new(2, 3, 0.2)), src = nil, phase = i * 2.11, amount = 0 })
 	end
@@ -244,6 +267,70 @@ local function glassAt(p: Part, amount: number)
 	p.Transparency = if amount <= 0.001 then 1 else 1 - (1 - HeatHaze.CLEAR) * amount
 end
 
+-- A short puff of shimmer standing on `at` (its foot), `width` wide, for `seconds` (a firework
+-- mortar just fired). Anywhere, any weather; nothing on phones or low graphics.
+function HeatHaze.burst(at: Vector3, width: number, seconds: number)
+	burstN += 1
+	bursts[`b{burstN}`] = { at = at, w = width, born = os.clock(), life = seconds, trail = false }
+end
+
+-- A moving engine's shimmer, centred on `at` this frame, `width` wide: call it every frame while it
+-- flies, and with at = nil when it's gone (a fly-over's jet wash, client/SkyExtras). It also goes on
+-- its own a moment after the calls stop.
+function HeatHaze.trail(key: string, at: Vector3?, width: number)
+	if not at then
+		bursts[key] = nil
+		return
+	end
+	local b = bursts[key]
+	if b then
+		b.at, b.w, b.born = at, width, os.clock()
+	else
+		bursts[key] = { at = at, w = width, born = os.clock(), life = 0.3, trail = true }
+	end
+end
+
+local function stepBursts(camPos: Vector3, t: number, off: boolean)
+	local i = 0
+	for key, b in bursts do
+		local age = t - b.born
+		if age > b.life then
+			bursts[key] = nil
+		elseif not off and i < MAX_BURSTS then
+			i += 1
+			local p = burstSheets[i]
+			local w = b.w
+			local h = if b.trail then w * 0.6 else w * 1.6
+			if math.abs(p.Size.X - w) > 0.01 or math.abs(p.Size.Y - h) > 0.01 then
+				p.Size = Vector3.new(w, h, 0.2)
+			end
+			local at = if b.trail then b.at else b.at + Vector3.new(0, h * 0.5 + age * 2, 0)
+			if not b.trail then
+				-- Stood just behind the mortar as you see it, so the rocket's own trail rising out of
+				-- it stays in front of the Glass (Glass hides particles seen through it).
+				local away = Vector3.new(at.X - camPos.X, 0, at.Z - camPos.Z)
+				if away.Magnitude > 0.5 then
+					at += away.Unit * (w * 0.7)
+				end
+			end
+			local face = Vector3.new(camPos.X, at.Y, camPos.Z)
+			if (face - at).Magnitude < 0.5 then
+				face = at + Vector3.zAxis
+			end
+			local ph = i * 1.7
+			p.CFrame = CFrame.lookAt(at, face)
+				* CFrame.new(math.sin(t * 6.1 + ph) * 0.05 * w, math.sin(t * 3.7 + ph) * 0.06 * h, 0)
+				* CFrame.Angles(0, 0, math.sin(t * 4.3 + ph) * 0.05)
+			-- A puff swells in fast and melts away; a trail just holds.
+			local k = if b.trail then 1 else math.min(1, age / 0.15) * (1 - age / b.life)
+			glassAt(p, k)
+		end
+	end
+	for j = i + 1, MAX_BURSTS do
+		glassAt(burstSheets[j], 0)
+	end
+end
+
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
 	if not cam or not folder then
@@ -340,6 +427,12 @@ local function step(dt: number)
 					h = math.clamp(w * 1.6, 2.5, 8)
 					local lift = if flames then math.clamp(wide * 1.2, 1.5, 4) else 0.6
 					at = Vector3.new(src.Position.X, top + lift + h * 0.5, src.Position.Z)
+					-- And a little behind the fire as you see it, so rising embers stay in front of the
+					-- Glass (it hides particles seen through it).
+					local away = Vector3.new(at.X - camPos.X, 0, at.Z - camPos.Z)
+					if away.Magnitude > 0.5 then
+						at += away.Unit * (w * 0.5)
+					end
 				end
 				if math.abs(p.Size.X - w) > 0.01 or math.abs(p.Size.Y - h) > 0.01 then
 					p.Size = Vector3.new(w, h, 0.2)
@@ -357,6 +450,49 @@ local function step(dt: number)
 				pl.src = nil
 				glassAt(pl.part, 0)
 			end
+		end
+	end
+
+	stepBursts(camPos, now, Detail.low())
+
+	-- A hot engine: after a hard run, the air ripples over the bonnet once you stop.
+	do
+		local bp = bonnet :: Part
+		local ch = player.Character
+		local rt = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local driving = CarDrive.isActive()
+		local speed = if driving then math.abs(CarDrive.speed()) else 0
+		local eng = if driving then CarDrive.engine() else nil
+		if eng and eng.top > 0 and speed > eng.top * 0.75 then
+			hardRun += dt
+		elseif speed < 4 and hardRun >= HeatHaze.HARD_RUN then
+			-- Stopped after a hard run: hot for a while.
+			hotUntil = now + HeatHaze.HOT_FOR
+			hardRun = 0
+		elseif not driving then
+			hardRun = 0
+		end
+		local left = hotUntil - now
+		local want = 0
+		if driving and rt and speed < 8 and left > 0 and not Detail.low() and DayNight.indoor == nil then
+			want = math.clamp(left / (HeatHaze.HOT_FOR / 3), 0, 1)
+		end
+		bonnetHeat = ease(bonnetHeat, want, dt)
+		if bonnetHeat > 0 and rt then
+			local front = rt.CFrame * CFrame.new(0, 0, -HeatHaze.BONNET)
+			local hit = groundAt(front.Position.X, front.Position.Z, front.Position.Y + 6)
+			local y = (if hit then hit.Position.Y else front.Position.Y - 2) + HeatHaze.BONNET_UP
+			local at = Vector3.new(front.Position.X, y + bp.Size.Y * 0.5, front.Position.Z)
+			local face = Vector3.new(camPos.X, at.Y, camPos.Z)
+			if (face - at).Magnitude < 0.5 then
+				face = at + front.LookVector
+			end
+			bp.CFrame = CFrame.lookAt(at, face)
+				* CFrame.new(math.sin(now * 4.7) * 0.15, math.sin(now * 2.9) * 0.2, 0)
+				* CFrame.Angles(0, 0, math.sin(now * 3.3) * 0.04)
+			glassAt(bp, bonnetHeat)
+		else
+			glassAt(bp, 0)
 		end
 	end
 
