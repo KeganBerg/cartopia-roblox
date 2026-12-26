@@ -120,17 +120,35 @@ function steps.hallrun() -- across the sinking stones for real
 	find(1, 0, { free = true })
 	if not path then say("NO WAY ACROSS") return end
 	go(City.START.hall, 2)
-	for _, t in path do local ok = walk(C(t.u, 0, t.v), 3, C(t.u, 0, t.v - 6.4) * Vector3.new(1, 0, 1)) local _, y = L() if not ok or y < -1 then say("fell or late at row", t.row, y) end end
+	path.free = nil for _, t in ipairs(path) do local from = root().Position * Vector3.new(1, 0, 1) local to = C(t.u, 0, t.v) * Vector3.new(1, 0, 1) local dir = (to - from).Unit local ok = walk(C(t.u, 0, t.v), 3, from + dir * ((if (to - from).Magnitude > 11 then 2.4 else 1.8))) local _, y = L() if not ok or y < -1 then say("fell or late at row", t.row, y) end end
 	walk(V(City.HALL_END), 4) task.wait(1.5) state("hall")
 end
 function steps.court() go(C(0, 0, 301), 5) say("parts", count()) shot = CFrame.lookAt(C(3, 8, 299), C(-4, 12, 345)) end
-function steps.courtsolve() local start = City.startStates() for k, m in City.MIRRORS do local u, y, v = City.node(m.floor, m.col, m.row) for _ = 1, (tonumber(string.sub(City.SOLVED, k, k)) - start[k]) % 4 do go(C(u + 3, y - 4.2, v), 0.35) press("Turn", C(u, y - 1, v)) task.wait(0.15) end end task.wait(2) state("court") shot = CFrame.lookAt(C(-30, 22, 312), C(12, 20, 350)) end
+function steps.courtsolve()
+	local CityC = require(script.Parent.SandglassCity)
+	local ask0 = 0
+	-- From the top floor down, so the beam is followed as a player would.
+	local order = {} for k in City.MIRRORS do table.insert(order, k) end table.sort(order, function(a, b) return City.MIRRORS[a].floor > City.MIRRORS[b].floor end)
+	for _, k in order do
+		local m = City.MIRRORS[k]
+		local want = tonumber(string.sub(City.SOLVED, k, k))
+		local u, y, v = City.node(m.floor, m.col, m.row)
+		if CityC._states()[k] ~= want then
+			go(C(u, y - 4.2, v - 4), 0.6)
+			for _ = 1, 8 do if CityC._states()[k] == want then break end press("Turn", C(u, y - 1, v)) task.wait(0.3) end
+			if CityC._states()[k] ~= want then say("mirror stuck", k, CityC._states()[k], want) end
+		end
+	end
+	task.wait(3) state("court") go(C(-30, 15, 312), 1) shot = CFrame.lookAt(C(-30, 22, 312), C(12, 20, 350))
+end
 function steps.innergate() go(C(0, 0, 366), 5) shot = CFrame.lookAt(C(0, 8, 352), C(0, 8, 384)) end
 function steps.rings() go(City.START.rings, 5) say("parts", count()) shot = CFrame.lookAt(C(0, 9, 398), C(0, 17, 453)) end
 function steps.ringsolve() local want = City.answer(me.UserId) for k = 1, 3 do local q = City.RING_PEDESTAL[k] go(C(q[1], 0, q[2] - 3), 0.6) for _ = 1, (want[k] - 1) % 8 do press("Turn", C(q[1], 4, q[2])) task.wait(0.25) end end task.wait(5) go(City.START.rings, 1) state("rings") shot = CFrame.lookAt(C(0, 9, 398), C(0, 17, 453)) end
 function steps.ringstair() go(C(0, 0, 432), 1) say("up the stair", walk(C(0, 0, 450), 5)) state("stair") press("Step through") task.wait(5) state("vault") chase = Vector3.new(0, 0, 1) say("parts", count()) end
 function steps.vault() go(City.START.vault, 3) shot = CFrame.lookAt(C(-20, 11, 468), C(4, 12, 520)) end
-function steps.run() -- takes the prize and runs the whole way out
+function steps.run() for try = 1, 3 do say("try", try) if steps.runonce() then return end end end
+function steps.runonce()
+	local st: any = steps st.last = 0
 	shot = nil go(City.PRIZE, 1) go(C(0, 0, 481), 1) press("Take it") task.wait(2.5)
 	local hum = me.Character:FindFirstChildOfClass("Humanoid")
 	local t0 = os.clock()
@@ -139,6 +157,7 @@ function steps.run() -- takes the prize and runs the whole way out
 	local s, jumps = 0, {}
 	while os.clock() - t0 < 95 and City.PATH_LEN - s > 4 do
 		local u, y, v = L()
+		if u < 38 and os.clock() - t0 > 8 then say("caught at", math.floor(s), "t", math.floor(os.clock() - t0)) break end
 		s = City.along(u, y - 3, v)
 		local a, b, c = City.pointAt(math.min(City.PATH_LEN, s + 6))
 		local d = (C(a, b, c) - root().Position) * Vector3.new(1, 0, 1)
@@ -149,7 +168,8 @@ function steps.run() -- takes the prize and runs the whole way out
 		;(steps :: any).last = s
 		Run.RenderStepped:Wait()
 	end
-	say("top at", os.clock() - t0) task.wait(3) state("out")
+	say("top at", os.clock() - t0, "s", s) if City.PATH_LEN - s <= 4 then for _ = 1, 20 do hum:Move(chase, false) task.wait(0.05) end task.wait(1) state("out") return true end
+	task.wait(4) return false
 end
 function steps.after() chase = nil shot = nil task.wait(1) state("after") say("city left", workspace:FindFirstChild("SandglassCity") == nil, "title", me:GetAttribute("Title")) end
 function steps.caught() -- the sand chase from behind: takes the prize, stands in the way out
@@ -164,4 +184,5 @@ workspace:GetAttributeChangedSignal("Check"):Connect(function()
 	local ok, err = pcall(f)
 	say(if ok then "done" else "ERROR", n, err)
 end)
+task.spawn(function() while true do task.wait(0.5) local r = me.PlayerGui:FindFirstChild("Cartopia") r = r and r:FindFirstChild("Root") local p = r and r:FindFirstChild("Panel") if p then p:Destroy() end end end)
 say("ready")

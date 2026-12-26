@@ -296,7 +296,7 @@ function Server.start(remotes: Instance, opts: Opts, pi: (Player) -> number?)
 		return workspace:GetServerTimeNow()
 	end
 	local self = Server.new(o)
-	(_G :: any).SandServer = self
+	;(_G :: any).SandServer = self
 	local event = Instance.new("RemoteEvent")
 	event.Name = "Sandglass"
 	event.Parent = remotes
