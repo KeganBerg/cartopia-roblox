@@ -75,7 +75,7 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 		Ui.text({ Text = if done then "✔" else venues.venue(l.venue).icon, TextSize = 22, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 28), TextColor3 = Color3.fromHex("#2e7d32"), Parent = node })
 		Ui.text({ Text = `Leg {k + 1}`, Body = true, Weight = "heavy", TextSize = 12, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 18), TextColor3 = if l.night and not here then Ui.WHITE else Ui.INK, Parent = node })
 		if k % tour.TOUR_RANK_LEGS == tour.TOUR_RANK_LEGS - 1 and tour.tourRankOf(k + 1) > tour.tourRankOf(k) then
-			Ui.text({ Text = tour.tourRank(k + 1).icon, TextSize = 18, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(22, 22), Parent = node })
+			Ui.text({ Text = tour.tourRank(k + 1).icon, TextSize = 18, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(22, 22), Parent = node })
 		end
 	end
 
@@ -104,26 +104,30 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 
 	-- The leg's five races (.rm-rows).
 	local rows = Ui.new("Frame", { Name = "Races", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 70), Size = UDim2.new(0.62, -6, 1, -70), BackgroundTransparency = 1, Parent = page }, {
-		Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Ui.new("UIListLayout", { Padding = UDim.new(0, if open then 14 else 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- (The rows, their gaps and the way in under them fill the column exactly.)
+	local less = if open then 12 else 21
+	local _, pageH = api.measure(page)
+	local btnH = math.clamp((pageH - 70) / 5 - less - 10, 28, 44)
 	local game = rules
 	for i = 0, tour.TOUR_RACES - 1 do
 		local race = first + i
 		local r = TourRivals.tour(game, race)
 		local beat = open and race < won
 		local nextOne = open and race == won
-		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, if open then 0.2 else 0.17, -7), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
+		local row = Ui.new("Frame", { Name = `Race{i + 1}`, LayoutOrder = i, Size = UDim2.new(1, 0, 0.2, -less), BackgroundColor3 = if nextOne then Color3.fromHex("#fff8e1") elseif r.boss then Color3.fromHex("#f3e5f5") else Ui.WHITE, BackgroundTransparency = if beat or nextOne then 0 else 0.4, Parent = rows }, {
 			Ui.corner(14),
 			Ui.stroke(if nextOne then 3 else 2, if nextOne then Color3.fromHex("#ffb300") elseif r.boss then PURPLE else Ui.EDGE),
 		})
 		Ui.text({ Text = if beat then "✔" elseif r.boss then "👑" else tostring(i + 1), TextSize = 22, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(0, 34, 1, 0), TextColor3 = if beat then Color3.fromHex("#2e7d32") else api.DARK, Parent = row })
 		local pic = Thumb.new("Cars", r.model, UDim2.new(0, 70, 1, -6), Color3.fromHex(r.color))
 		pic.Position = UDim2.fromOffset(40, 3)
-		CarStand.put(pic, row, { aspect = 1.2 })
+		CarStand.put(pic, row, { aspect = 70 / math.max(20, (pageH - 70) / 5 - less - 6) })
 		Ui.text({ Text = r.name, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 116, 0, 4), Size = UDim2.new(1, -300, 0.5, 0), TextColor3 = Ui.INK, Parent = row })
 		local skill = if r.skill and data.SKILLS[r.skill] then ` {data.SKILLS[r.skill].icon}` else ""
 		Ui.text({ Text = `{distance.DIST[distance.tourDist(race)].label}   PI {r.pi}{skill}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 116, 0.5, -2), Size = UDim2.new(1, -300, 0.5, 0), TextColor3 = Ui.MUTED, Parent = row })
-		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(170, 44) }
+		local at = { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(170, btnH) }
 		if beat then
 			Ui.text({ Text = "✔", TextSize = 26, AnchorPoint = at.AnchorPoint, Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(40, 40), TextColor3 = Color3.fromHex("#2e7d32"), Parent = row })
 		elseif nextOne then
@@ -137,7 +141,9 @@ function Tour.draw(page: Frame, _ctx: any, api: any)
 	end
 	if not open then
 		-- The way in, on top of the greyed first leg (.rm-tgate-btn).
-		Ui.buy({ Name = "Gate", LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 52), Parent = rows }, `🔒 Clear {data.CAMPAIGN[1].name} to open`, "garage", function()
+		-- (4 lower than the list would set it: as far under the last row as the rows stand apart.)
+		local gate = Ui.new("Frame", { Name = "Gate", LayoutOrder = 99, Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = rows })
+		Ui.buy({ Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 52), Parent = gate }, `🔒 Clear {data.CAMPAIGN[1].name} to open`, "garage", function()
 			api.show("campaign")
 		end, 17)
 	end

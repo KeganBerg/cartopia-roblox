@@ -60,7 +60,7 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 		return FIRST + (u - from) * GAP
 	end
 	local finish = xOf(from + SHOWN - 1)
-	local carX = math.max(40, math.min(finish, xOf(trophies / tr.ROAD_STEP - 1)))
+	local carX = math.max(76, math.min(finish, xOf(trophies / tr.ROAD_STEP - 1)))
 
 	-- ── The head: trophies, the bar to the next stop, the next prize, and Claim (.tr-head) ──
 	local head = Ui.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Parent = page })
@@ -93,7 +93,8 @@ function TrophyRoad.draw(page: Frame, ctx: any, api: any)
 
 	-- ── The road (.tr-scene) ──────────────────────────────────────────────────────────────────
 	local CHIPS_H = 56
-	local frame = Ui.new("Frame", { Name = "Scene", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 1, -44 - CHIPS_H - 6), BackgroundColor3 = Color3.fromHex("#9cc7e8"), ClipsDescendants = true, Parent = page }, { Ui.corner(16), Ui.stroke(3, Ui.LINE) })
+	-- (Barely rounded: Roblox cuts what's inside along a square, and it poked out of round corners.)
+	local frame = Ui.new("Frame", { Name = "Scene", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 1, -44 - CHIPS_H - 6), BackgroundColor3 = Color3.fromHex("#9cc7e8"), ClipsDescendants = true, Parent = page }, { Ui.corner(7), Ui.stroke(3, Ui.LINE) })
 	local road = Ui.scroller({ Name = "Road", Size = UDim2.fromScale(1, 1), ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.None, CanvasSize = UDim2.fromOffset(finish + FIRST, 0), ScrollBarThickness = 0, Parent = frame })
 	local width = finish + FIRST
 	-- The scenery runs on past the end, so a wide view never shows the edge.

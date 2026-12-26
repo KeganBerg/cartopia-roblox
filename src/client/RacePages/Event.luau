@@ -78,10 +78,14 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 	local top = col:Lerp(Ui.WHITE, 0.15)
 	local bottom = col:Lerp(Ui.BLACK, if e.night then 0.6 else 0.35)
 	local _, banner = api.tile(left, { Size = UDim2.fromScale(1, 1) }, top:ToHex(), bottom:ToHex(), true)
-	Ui.text({ Text = `{v.icon} {v.name}{if e.night then "   🌙" else ""}   {SKY_ICON[e.sky] or ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
-	Ui.text({ Text = e.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 76), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
-	Ui.text({ Text = e.blurb, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 116), Size = UDim2.new(1, -28, 0, 60), Parent = banner })
-	Ui.text({ Text = v.icon or "🏁", TextSize = 70, Position = UDim2.fromOffset(0, 178), Size = UDim2.new(1, 0, 0, 84), Parent = banner })
+	Ui.text({ Text = `{v.icon} {v.name}{if e.night then "   🌙" else ""}   {SKY_ICON[e.sky] or ""}`, Body = true, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 18), Parent = banner })
+	Ui.text({ Text = e.name, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Position = UDim2.fromOffset(14, 39), Size = UDim2.new(1, -28, 0, 76), TextYAlignment = Enum.TextYAlignment.Top, Stroke = 3, Shadow = 3, Parent = banner })
+	-- (Right under the name, whether it takes one line or two.)
+	local pageW = api.measure(page)
+	local oneLine = Ui.textWidth(e.name, 30) + 8 <= pageW * 0.38 - 34
+	local under = if oneLine then 82 else 116
+	Ui.text({ Text = e.blurb, Body = true, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, under), Size = UDim2.new(1, -28, 0, 60), Parent = banner })
+	Ui.text({ Text = v.icon or "🏁", TextSize = 70, Position = UDim2.fromOffset(0, if oneLine then 160 else 178), Size = UDim2.new(1, 0, 0, 84), Parent = banner })
 	chipOn(banner, `⏭ {nextEv.name}`, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12) })
 
 	local right = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.62, -6, 1, 0), BackgroundTransparency = 1, Parent = page })
@@ -99,14 +103,15 @@ function Event.draw(page: Frame, _ctx: any, api: any)
 		rivals[i + 1] = r
 		local state = if i < won then "done" elseif i == won then "next" else "locked"
 		-- Each step a little taller than the last (.ev-step's climb).
-		local h = 70 + i * 8
+		-- (The boss's number still inside the card.)
+		local h = 66 + i * 6
 		local step = Ui.new("Frame", { Name = `Step{i + 1}`, LayoutOrder = i, Size = UDim2.new(0, 40, 0, h), BackgroundColor3 = if state == "next" then Color3.fromHex("#fff8e1") else Color3.fromHex("#f4f6fa"), BackgroundTransparency = if state == "locked" then 0.4 else 0, Parent = steps }, {
 			Ui.corner(10),
 			Ui.stroke(if state == "next" then 3 else 1.5, if state == "next" then Color3.fromHex("#ffb300") elseif r.boss then col else Ui.EDGE),
 		})
-		local pic = Thumb.car(r.model, UDim2.new(1, 0, 0, 44), { color = r.color }, nil, nil, nil, nil, if r.boss then e.skin else nil)
-		pic.Position = UDim2.new(0, 0, 1, -66)
-		CarStand.put(pic, step, { aspect = 1.4 })
+		local pic = Thumb.car(r.model, UDim2.new(1, 0, 0, 32), { color = r.color }, nil, nil, nil, nil, if r.boss then e.skin else nil)
+		pic.Position = UDim2.new(0, 0, 1, -51)
+		CarStand.put(pic, step, { aspect = 2 })
 		local badge = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = if state == "done" then Color3.fromHex("#66bb6a") elseif r.boss then col else Ui.WHITE, Parent = step }, { Ui.round(), Ui.stroke(2, Ui.LINE) })
 		Ui.text({ Text = if state == "done" then "✔" elseif r.boss then "👑" else tostring(i + 1), TextSize = 14, Size = UDim2.fromScale(1, 1), TextColor3 = Ui.INK, Parent = badge })
 		Ui.text({ Text = `PI {r.pi}`, Body = true, Weight = "heavy", TextSize = 12, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 16), TextColor3 = Ui.INK, Parent = step })

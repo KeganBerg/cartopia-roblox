@@ -310,7 +310,7 @@ local function drawRadar(r: Radar, st: any, at: Vector3, windK: number, core: nu
 	local t = now()
 	r.phase.TextColor3 = if out then ORANGE elseif core then YELLOW else Ui.WHITE
 	if out then
-		r.phase.Text = `NEXT CHASE {Rules.clock(math.max(0, st.next - t))}`
+		r.phase.Text = `NEXT CHASE {string.upper(Rules.clock(math.max(0, st.next - t)))}`
 	elseif core then
 		r.phase.Text = `CORE PUNCH {math.max(1, math.ceil(Rules.CORE_SECS - core))}`
 	elseif st.phase == "form" then
