@@ -5,6 +5,7 @@
 --   _G.PaintShot.go(i)        i = 1 .. #_G.PaintShot.list: camera + time of day; wait ~4 s, screenshot
 --   _G.PaintShot.coat(false)  the same cars in the old plain gloss (before/after); coat(true) back
 --   _G.PaintShot.phone(true)  the phone flakes (client/PaintFlake via workspace DetailTest)
+--   _G.PaintShot.use("b", 3)  candidate flake set b at 3 studs per tile (Try_b from lookup.luau)
 --   _G.PaintShot.done()
 -- (In edit mode first, if the place has no image ids yet: build/paintflake/studio.luau.)
 local Players = game:GetService("Players")
@@ -215,9 +216,31 @@ local function go(i)
 	return v[1]
 end
 
+-- Puts a candidate set (a MaterialVariant "Try_<set>" from build/paintflake/lookup.luau) under the
+-- name "CarPaint" for every coated car, at `studs` per tile; use(nil) puts the real one back.
+local function use(set, studs)
+	local MaterialService = game:GetService("MaterialService")
+	for _, mv in MaterialService:GetChildren() do
+		if mv:IsA("MaterialVariant") and mv.Name == "CarPaint" and mv:GetAttribute("Set") then
+			mv.Name = if mv:GetAttribute("Role") then "CarPaintReal" else "Try_" .. mv:GetAttribute("Set")
+		end
+	end
+	local pick = if set then MaterialService:FindFirstChild("Try_" .. set) else MaterialService:FindFirstChild("CarPaintReal")
+	if pick then
+		pick.Name = "CarPaint"
+		if studs then
+			pick.StudsPerTile = studs
+		end
+	else
+		warn("PaintShot: no variant for set " .. tostring(set))
+	end
+	print("PaintShot using set", set, "studs", studs)
+end
+
 _G.PaintShot = {
 	list = L,
 	go = go,
+	use = use,
 	coat = function(on)
 		coated = on
 		paintAll()
@@ -228,13 +251,10 @@ _G.PaintShot = {
 		local MaterialService = game:GetService("MaterialService")
 		local full, lite
 		for _, mv in MaterialService:GetChildren() do
-			local pics = mv:GetAttribute("Pictures")
-			if type(pics) == "string" then
-				if pics:find("^full%-") then
-					full = mv
-				elseif pics:find("^lite%-") then
-					lite = mv
-				end
+			if mv:GetAttribute("Role") == "full" then
+				full = mv
+			elseif mv:GetAttribute("Role") == "lite" then
+				lite = mv
 			end
 		end
 		if full and lite then
