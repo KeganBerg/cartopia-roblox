@@ -13,6 +13,12 @@ require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
 -- The same town fuel rebalance as the server (shared/TownFuel): refill rate and tank size on screen.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")))
+-- Sparkplug Customs builds (shared/CustomCars): each "cw:<n>" car's data and drawing, as they come.
+do
+	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
+	CustomCars.install(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
+	task.spawn(CustomCars.watch)
+end
 
 -- The player's settings first (graphics, reduce motion and flashing), so everything after starts with them.
 require(script.Prefs)
