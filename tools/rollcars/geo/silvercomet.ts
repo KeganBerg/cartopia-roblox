@@ -63,8 +63,11 @@ export function silvercometGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   // Front wings with the headlamps faired into them behind glass, the rear spats over the wheels.
   for (const sd of SIDES) {
     // The front wing: a long rounded pontoon over the front wheel, the headlamp in its nose.
+    // It comes down over the top of the tyre like a mudguard, so the wheel sits under it, not
+    // beside it.
     const fx = sd * (S.side(wz) - 0.035)
     k.add('paint', new SphereGeometry(0.13, 22, 14).scale(0.8, 0.85, 1.9), [fx, r + 0.05, wz + 0.01])
+    k.add('paint', new SphereGeometry(0.2, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(0.6, 1.0, 1.3), [sd * (S.side(wz) + 0.01), r - 0.005, wz])
     const lx = sd * (S.side(wz) - 0.035)
     const ly = r + 0.07
     k.add('chrome', new TorusGeometry(0.042, 0.007, 6, 20), [lx, ly, wz + 0.225])
@@ -72,8 +75,8 @@ export function silvercometGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
     // The rear spat: a smooth teardrop skirt over the outside of the rear wheel, a chrome strake
     // along its foot.
     if (!fit.kit) {
-      const x = sd * (S.side(-wz) + 0.03)
-      k.add('paint', new SphereGeometry(0.2, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(0.35, 0.9, 1.35), [x, r - 0.04, -wz])
+      const x = sd * (S.side(-wz) + 0.005)
+      k.add('paint', new SphereGeometry(0.2, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(0.28, 0.95, 1.45), [x, r - 0.04, -wz])
       k.add('chrome', box(0.008, 0.01, 0.42), [x + sd * 0.04, r - 0.03, -wz])
     }
     // Three chrome speed lines down the flank, from the front wing back to the spat.

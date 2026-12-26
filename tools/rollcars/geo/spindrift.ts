@@ -50,6 +50,16 @@ export function spindriftGeo(k: Kit, fit: ExoticFit, h: ExoticHelpers) {
   interior(k, h, -0.12, 0.16)
   const roofY = (z: number) => glass.near(z).pts[4][1] + 0.012
 
+  // The hatch: a painted lip under the rear glass with the badge, a high brake lamp and a
+  // wiper, so the back reads as a tailgate, not a slab of glass.
+  {
+    const bz = -0.585
+    k.add('paint', rbox(0.52, 0.05, 0.016, 0.006), [0, 0.335, bz])
+    k.add('tail', rbox(0.12, 0.014, 0.01, 0.004), [0, 0.385, bz - 0.006])
+    k.add('chrome', box(0.05, 0.012, 0.004), [0, 0.335, bz - 0.009])
+    beam(k, 'black', [0.0, 0.37, bz - 0.006], [0.16, 0.42, bz - 0.006], 0.004)
+  }
+
   const R = 0.19
   for (const zz of [wz, -wz]) flatWell(k, S, zz, r - 0.004, R, r, wellX(S, zz, R))
 
