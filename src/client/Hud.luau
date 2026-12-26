@@ -224,6 +224,7 @@ function Hud.start()
 	-- it (bought, not enough coins, a building levelled), shown at once, also over an open menu.
 	-- (Fields, not locals: this function is at Luau's limit of locals.)
 	Hud.lastInput = 0
+	Hud.opening = nil :: string?
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		-- (Keys held down to drive don't count: the drive's news still queues.)
 		local t = input.UserInputType
@@ -262,7 +263,9 @@ function Hud.start()
 			-- menu's own answer from the tap that opened it stays).
 			for i = #shown, 1, -1 do
 				local e = shown[i]
-				if os.clock() - e.at > 0.6 then
+				-- (Daily Rewards and Advent open by themselves with their button at the foot: nothing
+				-- stays for those, however new.)
+				if os.clock() - e.at > 0.6 or Hud.opening == "login" or Hud.opening == "advent" then
 					if e.frame.Parent then
 						Motion.out(e.frame)
 					end
@@ -276,6 +279,14 @@ function Hud.start()
 					task.defer(Hud.placeToasts)
 				end
 			end)
+		elseif c.Name == "Popup" or c.Name == "FlashWarning" then
+			-- (A pop-up opening by itself, like the Daily Spin: what's up goes, the rest waits for it.)
+			for i = #shown, 1, -1 do
+				if shown[i].frame.Parent then
+					Motion.out(shown[i].frame)
+				end
+				table.remove(shown, i)
+			end
 		elseif c.Name == "BottomBar" and c:IsA("GuiObject") then
 			c:GetPropertyChangedSignal("Visible"):Connect(Hud.placeToasts)
 		end
@@ -1317,6 +1328,7 @@ function Hud.start()
 		Motion.swapping = open ~= nil
 		close(true)
 		current = panel
+		Hud.opening = panel -- (read as its Panel comes in, above)
 		if panel == "edit" then
 			Placement.edit(root, ctx, arg)
 		elseif panel == "inventory" then
