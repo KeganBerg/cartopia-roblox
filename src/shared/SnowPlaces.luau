@@ -1142,6 +1142,8 @@ local function pylon(h: number, broken: boolean): { Piece }
 	return out
 end
 
+Places.oldCabin = oldCabin -- (the one still hanging: shared/ValePlaces)
+
 -- ---- Rescue Hut 7 -----------------------------------------------------------------------------------
 
 local function hutExtras(): { Piece }
