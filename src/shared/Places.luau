@@ -230,7 +230,7 @@ Places.LIST = {
 	{ id = "boneridge", name = "Bone Ridge Dig", sub = "Dinosaur bones dug out of a red ridge", icon = "🦴", x = 0, z = 0, warp = false, pin = false, desert = { Desert.PADS.dig.u, Desert.PADS.dig.v } },
 	{ id = "coyotegorge", name = "Coyote Gorge", sub = "A rail trestle and a rusty bridge over the drop", icon = "🌉", x = 0, z = 0, warp = false, pin = false, desert = { Desert.COYOTE[3][1], Desert.COYOTE[3][2] } },
 	{ id = "rattlesnake", name = "Rattlesnake Canyon", sub = "A winding red canyon", icon = "🐍", x = 0, z = 0, warp = false, pin = false, desert = { Desert.RATTLESNAKE[2][1], Desert.RATTLESNAKE[2][2] } },
-	{ id = "saltflats", name = "Bonewhite Salt Flats", sub = "Flat white salt as far as you can see", icon = "🧂", x = 0, z = 0, warp = false, pin = false, desert = { Desert.SALT.u, Desert.SALT.v } },
+	{ id = "saltflats", name = "Bonewhite Salt Flats", sub = "Set a top speed at the Speed Trap", icon = "🧂", x = 0, z = 0, warp = false, pin = false, desert = { Desert.SALT.u, Desert.SALT.v } },
 	{ id = "redrockmesas", name = "Redrock Mesas", sub = "Flat-topped towers of red rock", icon = "🏜️", x = 0, z = 0, warp = false, pin = false, desert = { Desert.MESAS[1].u, Desert.MESAS[1].v } },
 	{ id = "dunesea", name = "The Dune Sea", sub = "Rolling dunes to the edge of the world", icon = "🐪", x = 0, z = 0, warp = false, pin = false, desert = { 0, Desert.DUNES_V + 300 } },
 	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },

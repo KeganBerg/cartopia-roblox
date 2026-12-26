@@ -28,6 +28,7 @@ local CarDrive = require(script.Parent:WaitForChild("CarDrive")) :: any
 local Sfx = require(script.Parent:WaitForChild("Sounds"):WaitForChild("Sfx")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 local AuraTextures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AuraTextures")) :: { [string]: { id: number, grid: number? } }
+local Pictures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Pictures")) :: any
 
 local DriftFx = {}
 
@@ -94,7 +95,8 @@ end
 local function picture(e: ParticleEmitter, key: string)
 	local pic = AuraTextures[key]
 	if pic and pic.id ~= 0 then
-		e.Texture = `rbxassetid://{pic.id}`
+		-- (Through Pictures: the id is a decal's, which an emitter can't draw itself.)
+		Pictures.set(e, "Texture", pic.id)
 		if pic.grid == 4 then
 			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 			e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
