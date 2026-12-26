@@ -241,7 +241,7 @@ if lampRoad then
 	local eyeL = lampRoad + alongR * 45 + Vector3.new(0, 6, 0)
 	table.insert(L, { "lamp-wet-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clearing" })
 	table.insert(L, { "lamp-dry-night", "night", eyeL, lampRoad + Vector3.new(0, 4, 0) - alongR * 10, weather = "clear" })
-	table.insert(L, { "lamp-cars-night", "night", lampRoad + alongR * 22 + Vector3.new(0, 5, 0), lampRoad + Vector3.new(0, 2, 0), cars = true, carsHere = lampRoad, weather = "clear" })
+	table.insert(L, { "lamp-cars-night", "night", lampRoad + alongR * 40 + Vector3.new(0, 9, 0), lampRoad + Vector3.new(0, 2, 0), cars = true, carsHere = lampRoad, weather = "clear" })
 end
 
 local held = nil
@@ -283,6 +283,50 @@ _G.SkyShot = {
 				return { density = 0.08, offset = 0, color = sky, decay = groundC, glare = dusk * 0.3, haze = 0.5 + dusk * 0.5 }
 			end
 			else newAir
+	end,
+	-- Headlights without the server's car (the test place can't hand one out): a plain body in
+	-- the avatar named Car and the Driving flag set on this client, which is all client/Reflections
+	-- looks for. Stand the avatar on the lamp road facing along it first.
+	fakeDrive = function(on)
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return "no avatar"
+		end
+		local old = char:FindFirstChild("Car")
+		if old then
+			old:Destroy()
+		end
+		if not on then
+			player:SetAttribute("Driving", nil)
+			return "off"
+		end
+		local spot = (lampRoad or roadTop) + Vector3.new(0, 3, 0) + along * 30
+		root.Anchored = true
+		root.CFrame = CFrame.lookAt(spot, spot - along)
+		local m = Instance.new("Model")
+		m.Name = "Car"
+		local body = Instance.new("Part")
+		body.Size = Vector3.new(16, 6, 34)
+		body.Transparency = 1
+		body.CanCollide = false
+		body.Anchored = true
+		body.CFrame = root.CFrame
+		body.Parent = m
+		m.PrimaryPart = body
+		m.Parent = char
+		player:SetAttribute("Driving", true)
+		local cam = workspace.CurrentCamera
+		cam.CameraType = Enum.CameraType.Scriptable
+		if held then
+			held:Disconnect()
+		end
+		local eye = spot + along * 40 + Vector3.new(0, 12, 0)
+		held = RunService.RenderStepped:Connect(function()
+			cam.CFrame = CFrame.lookAt(eye, spot - along * 50)
+			cam.Focus = CFrame.new(spot)
+		end)
+		return "on"
 	end,
 	done = function()
 		if held then

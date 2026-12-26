@@ -35,7 +35,8 @@ Reflections.LAMP = { range = 30, brightness = 1.6 }
 Reflections.HEAD = { range = 75, angle = 60, brightness = 2.2, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
 -- lamp so high (studs of streak per stud of height, capped).
-Reflections.STREAK = { strength = 0.55, perHeight = 1.5, min = 8, max = 48 }
+-- (Studio 2026-12-26: at 0.55 and Brightness 1.4 they were all but invisible.)
+Reflections.STREAK = { strength = 0.9, perHeight = 1.8, min = 10, max = 55, brightness = 3 }
 local TEX = "rbxasset://textures/particles/forcefield_glow_main.dds"
 
 -- ---------- The lamps ----------
@@ -189,7 +190,7 @@ local function streak(i: number): Streak
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Top
 		gui.LightInfluence = 0
-		gui.Brightness = 1.4
+		gui.Brightness = Reflections.STREAK.brightness
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 		gui.CanvasSize = Vector2.new(64, 256)
 		local image = Instance.new("ImageLabel")
@@ -341,7 +342,7 @@ local function step(dt: number)
 					local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, 1)
 					local S = Reflections.STREAK
 					local len = math.clamp(height * S.perHeight, S.min, math.min(S.max, math.max(flat.Magnitude, S.min)))
-					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 0.9, 1.6, 5)
+					local wide = math.clamp(math.max(p.Size.X, p.Size.Z) * 1.2, 2.5, 6)
 					s.part.Size = Vector3.new(wide, 0.05, len)
 					-- From just past the point under the lamp out towards the eye.
 					s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
