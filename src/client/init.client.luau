@@ -262,6 +262,9 @@ step("Island")
 -- warm sand and light while you're there (client/Desert).
 require(script.Desert).start()
 step("Desert")
+-- Its wildlife and soft wind (client/DesertLife).
+require(script.DesertLife).start()
+step("DesertLife")
 -- Snowcrest Peaks past the farms' north-east corner: the resort's always-winter look and gentle
 -- snowfall while you're there (client/Snowcrest).
 require(script.Snowcrest).start()
