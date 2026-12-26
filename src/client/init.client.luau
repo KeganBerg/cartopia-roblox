@@ -13,6 +13,12 @@ require(ReplicatedStorage.Shared:WaitForChild("SeasonAlign")).align()
 require(ReplicatedStorage.Shared:WaitForChild("Generous")).apply()
 -- The same town fuel rebalance as the server (shared/TownFuel): refill rate and tank size on screen.
 require(ReplicatedStorage.Shared:WaitForChild("TownFuel")).apply(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")))
+-- Sparkplug Customs builds (shared/CustomCars): each "cw:<n>" car's data and drawing, as they come.
+do
+	local CustomCars = require(ReplicatedStorage.Shared:WaitForChild("CustomCars")) :: any
+	CustomCars.install(require(ReplicatedStorage.Shared:WaitForChild("Game"):WaitForChild("data")), require(ReplicatedStorage.Shared:WaitForChild("Models"):WaitForChild("Catalog")))
+	task.spawn(CustomCars.watch)
+end
 
 -- The player's settings first (graphics, reduce motion and flashing), so everything after starts with them.
 require(script.Prefs)
@@ -91,6 +97,8 @@ require(script.Tickers).start()
 require(script.GlobeSpin).start()
 -- Street clocks in the old town, Financial District and Highvale tell the game's time (client/StreetClocks).
 require(script.StreetClocks).start()
+-- Phones and low graphics draw the softer flakes in gloss car paint (client/PaintFlake).
+require(script.PaintFlake).start()
 -- Side Quests out there: quest givers, markers, clues, banner and tracker (client/SideQuests).
 require(script.SideQuests).start()
 -- The secret sewer maze under Meridian's city square and Rat Joe's cistern (client/Sewer, client/RatJoe).

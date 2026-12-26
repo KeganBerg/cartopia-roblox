@@ -122,8 +122,7 @@ function Panels.apply(model: Model, carId: string, panels: any, finish: string?,
 					if part:IsA("BasePart") then
 						part.CFrame = pivot * part.CFrame
 						part.Color = colour or like.Color
-						part.Material = like.Material
-						part.Reflectance = like.Reflectance
+						Paint.copyFinish(part, like)
 						if colour then
 							-- Its own colour: mods in the body colour don't take it.
 							part:SetAttribute("Paint", nil)

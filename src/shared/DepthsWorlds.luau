@@ -1521,14 +1521,14 @@ function Void.stone(out: { Piece }, th: any, f: Frame, w: number, pitY: number, 
 end
 
 -- What's left of a wall (the run a0..a1 along it, from y0 up): courses broken off at different heights.
-function Void.ruin(out: { Piece }, th: any, f: Frame, a0: number, a1: number, y0: number, seed: number)
-	local n = math.max(1, math.floor((a1 - a0) / 5))
+function Void.ruin(out: { Piece }, th: any, f: Frame, a0: number, a1: number, y0: number, seed: number, wide: number?)
+	local n = math.max(1, math.floor((a1 - a0) / (wide or 5)))
 	for k = 0, n - 1 do
 		local a = a0 + (k + 0.5) * (a1 - a0) / n
 		local h = 7.03 + 2.6 * hash(seed, k, 81)
 		local w = (a1 - a0) / n
 		put(out, f, "RuinWall", "Block", a, (y0 + h) / 2, -1, w, h - y0, 1.7 + 0.12 * (k % 3), shade(th.wall, 0.94 + 0.1 * hash(seed, k, 82)), th.wallM, {})
-		put(out, f, "RuinTop", "Wedge", a + w * 0.12, h + 0.45, -1, 1.5, 0.9, w * 0.6, shade(th.wall, 1.08), th.wallM, { ry = if hash(seed, k, 83) < 0.5 then HALF_PI else -HALF_PI, fine = k % 2 == 1 })
+		put(out, f, "RuinTop", "Wedge", a + w * 0.12, h + 0.45, -1, 1.5, 0.9, w * 0.6, shade(th.wall, 1.08), th.wallM, { ry = if hash(seed, k, 83) < 0.5 then HALF_PI else -HALF_PI, fine = k % 2 == 1 or wide ~= nil })
 	end
 end
 

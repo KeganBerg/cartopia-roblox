@@ -265,6 +265,11 @@ local function groundUnder(p: Vector3, skip: { Instance }): number?
 	params.FilterDescendantsInstances = skip
 	params.RespectCanCollide = true
 	local hit = workspace:Raycast(p + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), params)
+	-- Under a roof (inside a workshop or a car park), the ray from up high stops on the ceiling: look
+	-- again from just over the spot's own level, as the server does (server/GetIn groundAt).
+	if hit and hit.Position.Y > p.Y + CarCall.STEP then
+		hit = workspace:Raycast(p + Vector3.new(0, CarCall.STEP + 2, 0), Vector3.new(0, -(2 * CarCall.STEP + 4), 0), params)
+	end
 	return hit and hit.Position.Y
 end
 
@@ -524,7 +529,7 @@ end
 -- Calls one of your own cars to you and sits you in it (driving, it takes the place of the car
 -- you're in). Returns whether it came. `say`: where a "why not" line goes (the picker's own toast,
 -- over its backdrop), else the line under the top of the screen.
-function GetIn.spawn(uid: string, say: ((string) -> ())?): boolean
+function GetIn.spawn(uid: string, say: ((string) -> ())?, at: CFrame?): boolean
 	local rem = remote()
 	local root = rootPart()
 	local tell = say or function(text: string)
@@ -547,6 +552,10 @@ function GetIn.spawn(uid: string, say: ((string) -> ())?): boolean
 	end
 	busy = true
 	local spots = spotsNear(root)
+	-- `at`: a spot tried first (the lift a car was just built on, at Sparkplug Customs).
+	if at then
+		table.insert(spots, 1, at)
+	end
 	local ok, good, why, secs = pcall(function()
 		return rem:InvokeServer("spawn", { uid = uid, spots = spots })
 	end)

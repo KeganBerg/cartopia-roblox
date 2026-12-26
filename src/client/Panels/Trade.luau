@@ -34,7 +34,7 @@ local GREEN = Color3.fromHex("#2e7d32")
 local DARK = Color3.fromHex("#141b3a")
 local GOLD_DARK = Color3.fromHex("#b07400")
 -- A locked car's short tag in the garage.
-local LOCK_TAG: { [string]: string } = { pack = "Robux pack car", gems = "Gem car", pass = "Star Pass car", parked = "Coming soon", unknown = "Locked" }
+local LOCK_TAG: { [string]: string } = { custom = "Your own build", pack = "Robux pack car", gems = "Gem car", pass = "Star Pass car", parked = "Coming soon", unknown = "Locked" }
 
 local WHY: { [string]: string } = {
 	["not here"] = "They've left this server",
@@ -45,6 +45,7 @@ local WHY: { [string]: string } = {
 	expired = "That trade request has run out",
 	["too many"] = `Up to {MAX} cars each`,
 	gone = "That car isn't in the garage any more",
+	custom = "Cars you built can't be traded",
 	pack = "Robux pack cars can't be traded",
 	gems = "Gem cars can't be traded",
 	pass = "Star Pass cars can't be traded",
@@ -93,6 +94,10 @@ end
 local function lockOf(def: any): string?
 	if type(def) ~= "table" then
 		return "unknown"
+	end
+	-- (A Sparkplug Customs build is the player's own: never traded.)
+	if def.custom then
+		return "custom"
 	end
 	if def.pack and not def.roll then
 		return "pack"

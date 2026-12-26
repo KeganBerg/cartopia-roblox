@@ -578,9 +578,9 @@ export function convert(data) {
     const keep = merged ? (m) => ((m.key ??= meshKey(m)), loose.set(m.key, m), m.key) : remember
     const name = model.kind === 'building' ? `${model.id}@${model.level ?? 1}${model.block ? `/${model.block}` : ''}` : model.id
     const paint = new Set(model.paint ?? [])
-    // A car's mods and custom paint panels share one pack ("mod:<car>"), which the game loads only
+    // A car's mods, custom paint panels and Sparkplug Customs kits share one pack ("mod:<car>"), which the game loads only
     // when that car needs it.
-    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id
+    const packOwner = model.id.startsWith('mod:') || model.id.startsWith('panel:') || model.id.startsWith('kit:') ? `mod:${model.id.split(':')[1]}` : model.id.startsWith('bones:') ? 'bones' : model.id
     const parts = []
     // Which parts (1-based, as Luau counts) each piece became, for the stock pieces a mod takes away.
     const partsOf = []
@@ -589,7 +589,7 @@ export function convert(data) {
       convertPiece(piece, i)
       partsOf[i] = Array.from({ length: parts.length - from }, (_, k) => from + k + 1)
     })
-    if (model.kind === 'car' || data.spinsOf?.[model.id]) piecesToParts[model.id] = partsOf
+    if (model.kind === 'car' || data.spinsOf?.[model.id] || model.id.startsWith('kit:')) piecesToParts[model.id] = partsOf
     // Parts left out in some seasons (the oak's canopy in winter): part index -> those seasons.
     model.pieces.forEach((piece, i) => {
       if (piece.hide) for (const k of partsOf[i]) (seasonHide[name] ??= {})[k] = piece.hide.join(' ')

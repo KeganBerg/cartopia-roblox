@@ -127,6 +127,16 @@ local GUARDS: { [string]: (any, any, { any }) -> (boolean, string?) } = {
 	tutorialStyle = function(s)
 		return Tutorial.canStyle(s)
 	end,
+	-- A Sparkplug Customs build ("cw:<n>") is never sold for coins: it's scrapped at the workshop,
+	-- where its parts go back on the shelf (server/Workshop).
+	sellCar = function(s, _, args)
+		for _, c in s.cars or {} do
+			if c.uid == args[1] and type(c.model) == "string" and string.sub(c.model, 1, 3) == "cw:" then
+				return false, "a custom build"
+			end
+		end
+		return true
+	end,
 }
 Towns.GUARDS = GUARDS
 
