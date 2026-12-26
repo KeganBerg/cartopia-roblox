@@ -12,7 +12,7 @@ import { deflateSync } from 'zlib'
 import { it, vi } from 'vitest'
 import ReactThreeTestRenderer from '@react-three/test-renderer'
 import {
-  Color, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry as BufferGeom, BoxGeometry as BoxGeom, Color, CylinderGeometry as CylinderGeom, Euler, Group, InstancedMesh, Matrix3, Matrix4, Mesh, Quaternion, Vector3,
   type BoxGeometry, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PlaneGeometry,
 } from 'three'
 import { BUILDINGS, CARS } from './game/data'
@@ -2027,6 +2027,7 @@ it('exports every building and car', async () => {
   // "race:<venue>:far", drawn round the camera; the rest is "race:<venue>".
   // At noon on a fixed day, as the countryside is: the scene lights its lamps and towers by the clock,
   // so Main Street's skyline came out black, or glowing white, by the hour the conversion ran.
+  let boxes: BufferGeometry | null = null // (container)
   if (!only || only === 'race') {
     const { DAY_MS } = await import('./game/clock')
     const realNow = Date.now
@@ -2036,6 +2037,66 @@ it('exports every building and car', async () => {
     } finally {
       Date.now = realNow
     }
+  }
+  // Blades of a plant as one shape: each a strip of points (its middle line) `w` wide at the foot,
+  // narrowing to its tip, seen from both sides.
+  function blades(list: { yaw: number; w: number; line: [number, number][] }[]): BufferGeometry {
+    const pos: number[] = []
+    for (const { yaw, w, line } of list) {
+      const s = Math.sin(yaw), c = Math.cos(yaw)
+      const at = (k: number, side: number) => {
+        const [out, y] = line[k], half = side * (w / 2) * (1 - (k / (line.length - 1)) * 0.85)
+        return [out * s + half * c, y, out * c - half * s]
+      }
+      for (let k = 0; k + 1 < line.length; k++) {
+        const a = at(k, -1), b = at(k, 1), d = at(k + 1, -1), e = at(k + 1, 1)
+        pos.push(...a, ...b, ...e, ...a, ...e, ...d, ...a, ...e, ...b, ...a, ...d, ...e)
+      }
+    }
+    const g = new BufferGeom()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('uv', new BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+    g.computeVertexNormals()
+    return g
+  }
+  // A dry corn plant's leaves, arching up off the stalk and drooping (the stalk's foot is 0.19 under
+  // its middle, as the web's cone sat on it).
+  function dryCornLeaves(): BufferGeometry {
+    const leaf = (yaw: number, y: number, r: number) => ({ yaw, w: 0.1, line: [[0, y], [r * 0.5, y + 0.12], [r, y - 0.12]] as [number, number][] })
+    return blades([leaf(0.2, 0.05, 0.26), leaf(2.5, 0.2, 0.3), leaf(4.4, 0.3, 0.3), leaf(1.3, 0.4, 0.26), leaf(3.5, 0.5, 0.24), leaf(5.6, 0.58, 0.2), { yaw: 0.9, w: 0.06, line: [[0, 0.6], [0.03, 0.82]] }])
+  }
+  // A tuft of dry grass, its foot at 0.
+  function grassTuft(): BufferGeometry {
+    return blades([0, 1.3, 2.5, 3.8, 5.1].map((yaw, i) => ({ yaw, w: 0.035, line: [[0.01, -0.02], [0.05 + (i % 2) * 0.03, 0.14 + (i % 3) * 0.03], [0.13 + (i % 3) * 0.03, 0.2 + (i % 2) * 0.06]] as [number, number][] })))
+  }
+  // Several shapes as one.
+  function joined(list: BufferGeometry[]): BufferGeometry {
+    const pos: number[] = []
+    for (const g of list) pos.push(...(g.index ? g.toNonIndexed() : g).getAttribute('position').array)
+    const g = new BufferGeom()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('uv', new BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+    g.computeVertexNormals()
+    return g
+  }
+  // A shipping container in the unit box: its frame of rails and corner posts, its ends and roof, and
+  // the ribs standing proud of its long walls (themselves a darker box, just behind: see below).
+  function container(): BufferGeometry {
+    if (boxes) return boxes
+    const RIBS = 10
+    const parts: BufferGeometry[] = [new BoxGeom(0.9, 0.98, 0.98)]
+    for (const x of [-0.47, 0.47]) {
+      for (const y of [-0.465, 0.465]) parts.push(new BoxGeom(0.06, 0.07, 1).translate(x, y, 0))
+      for (const z of [-0.48, 0.48]) parts.push(new BoxGeom(0.06, 0.9, 0.04).translate(x, 0, z))
+      for (let i = 0; i < RIBS; i++) parts.push(new BoxGeom(0.05, 0.86, 0.052).translate(x * 0.985, 0, -0.46 + ((i + 0.5) / RIBS) * 0.92))
+    }
+    boxes = joined(parts)
+    return boxes
+  }
+  // Keeps every other plant of the cornfield's first 7 rows (13 rows of equal length, in turn).
+  function thin(m: InstancedMesh) {
+    const none = new Matrix4().makeScale(0, 0, 0), row = m.count / 13
+    for (let i = 0; i < m.count; i++) if (i >= row * 7 || i % 2) m.setMatrixAt(i, none)
   }
   async function races() {
     const { RaceScene } = await import('./scene/RaceScene')
@@ -2089,8 +2150,22 @@ it('exports every building and car', async () => {
       // The crowd by the start and finish (Spectators: 90 fans, instanced, scaled 1.3) stays out too:
       // frozen mid-hop its pieces came out as peg figures with floating heads, and the race screen
       // stands detailed townspeople in the same spots instead (client/VenueDress, shared/VenueDress).
+      const bulbs: Mesh[] = []
+      const walls: [Mesh, MeshStandardMaterial][] = []
       root.traverse((o) => {
         const im = o as { isInstancedMesh?: boolean; count?: number; parent?: Object3D | null }
+        // The start light tree beside the line (a 0.22 x 0.62 x 0.16 box on a post) turned its lamps
+        // up the strip: the drivers only ever saw its plain black back.
+        const bx = (o as { geometry?: { type: string; parameters: Record<string, number> } }).geometry
+        if (bx?.type === 'BoxGeometry' && Math.abs(bx.parameters.width - 0.22) < 1e-6 && Math.abs(bx.parameters.height - 0.62) < 1e-6 && o.parent) {
+          o.parent.rotation.y = Math.PI
+          // (And out from behind the START banner's post, which hid its lamps from the drivers.)
+          o.parent.position.x -= 0.31
+          o.parent.updateMatrix()
+          o.parent.updateMatrixWorld(true)
+        }
+        // The street lamps' heads (a bare 0.16 x 0.07 x 0.22 bulb): under a hood, below.
+        if (bx?.type === 'BoxGeometry' && Math.abs(bx.parameters.width - 0.16) < 1e-6 && Math.abs(bx.parameters.height - 0.07) < 1e-6 && Math.abs(bx.parameters.depth - 0.22) < 1e-6 && o.parent) bulbs.push(o as Mesh)
         if (im.isInstancedMesh && im.count === 90 && im.parent && Math.abs(im.parent.scale.x - 1.3) < 1e-6) im.parent.visible = false
         // Sunset Boardwalk's umbrellas (an 8-sided cone canopy on a pole), palms (RaceVenues Palm:
         // a 6-sided trunk 0.07 thick at the foot): client/VenueDress draws detailed ones in their spots.
@@ -2105,8 +2180,8 @@ it('exports every building and car', async () => {
         // Meadowbrook Farm's box cows (a 0.36 x 0.32 x 0.7 body), its scarecrow (a 0.4 x 0.42 x 0.18 blue
         // shirt) and round hay bales (10-sided, 0.28 round): client/VenueDress draws the farms' own
         // detailed ones. In winter its corn is stubble (stalks 0.3 high under 4-sided cones 0.2 round),
-        // which came out as rows of little pyramids on posts: the field is left ploughed, and client/
-        // VenueDress lays snow along its furrows.
+        // which came out as rows of little pyramids on posts: here it's last summer's corn still
+        // standing, dry stalks with drooping leaves, and client/VenueDress lays snow along its furrows.
         if (v.id === 'farm' && (o as { isMesh?: boolean }).isMesh && o.parent) {
           const g = (o as unknown as { geometry: { type: string; parameters: Record<string, number> } }).geometry
           const P = g.parameters
@@ -2114,8 +2189,41 @@ it('exports every building and car', async () => {
           if (g.type === 'BoxGeometry' && near(o.scale.x, 0.36) && near(o.scale.y, 0.32) && near(o.scale.z, 0.7)) o.parent.visible = false
           if (g.type === 'BoxGeometry' && near(o.scale.x, 0.4) && near(o.scale.y, 0.42) && near(o.scale.z, 0.18)) o.parent.visible = false
           if (g.type === 'CylinderGeometry' && near(P.radiusTop, 0.28) && near(P.height, 0.5) && P.radialSegments === 10) o.visible = false
-          if (g.type === 'ConeGeometry' && near(P.radius, 0.2) && near(P.height, 0.21) && P.radialSegments === 4) o.visible = false
-          if (g.type === 'BoxGeometry' && near(P.width, 0.07) && near(P.height, 0.3) && near(P.depth, 0.07)) o.visible = false
+          // (Every other plant of the rows nearest the street: thousands of them, all in a few draws.)
+          const corn = o as unknown as InstancedMesh
+          if (g.type === 'ConeGeometry' && near(P.radius, 0.2) && near(P.height, 0.21) && P.radialSegments === 4) {
+            corn.geometry = dryCornLeaves()
+            thin(corn)
+          }
+          if (g.type === 'BoxGeometry' && near(P.width, 0.07) && near(P.height, 0.3) && near(P.depth, 0.07)) {
+            corn.geometry = new BoxGeom(0.028, 0.95, 0.028).translate(0, 0.33, 0)
+            thin(corn)
+          }
+          // Its winter grass (3-sided spikes, snow grey) read as rows of tank traps: dry tufts instead.
+          if (g.type === 'ConeGeometry' && near(P.radius, 0.06) && near(P.height, 0.28) && P.radialSegments === 3) {
+            corn.geometry = grassTuft()
+            const straw = ['#b9a878', '#a8976a', '#c6b88c', '#9c9468']
+            const tint = new Color()
+            for (let i = 0; i < corn.count; i++) corn.setColorAt(i, tint.set(straw[i % straw.length]))
+          }
+        }
+        // Frostpeak's saplings (6-sided cones 0.16 round, 0.38 high, no trunk): little pines in tiers.
+        if (v.id === 'snow') {
+          const sap = o as unknown as InstancedMesh & { geometry: { type: string; parameters: Record<string, number> } }
+          if (sap.geometry?.type === 'ConeGeometry' && Math.abs(sap.geometry.parameters.radius - 0.16) < 1e-6 && Math.abs(sap.geometry.parameters.height - 0.38) < 1e-6) {
+            sap.geometry = joined([[0.17, 0.2, 0], [0.135, 0.18, 0.13], [0.09, 0.17, 0.25]].map(([rr, h, y]) => new CylinderGeom(0, rr, h, 7).translate(0, y + h / 2 - 0.12, 0))) as typeof sap.geometry
+          }
+        }
+        // Harbour Docks' containers (plain boxes 1 x 1.05 x 2.4; the web paints their ribs): real
+        // corrugated walls and a frame on the ones the street sees, in place of smooth blocks.
+        if (v.id === 'docks' && (o as { isMesh?: boolean }).isMesh) {
+          const c = o as unknown as Mesh
+          if (c.geometry.type === 'BoxGeometry' && Math.abs(c.scale.x - 1) < 1e-6 && Math.abs(c.scale.y - 1.05) < 1e-6 && Math.abs(c.scale.z - 2.4) < 1e-6) {
+            c.geometry = container()
+            const wall = (c.material as MeshStandardMaterial).clone()
+            wall.color.multiplyScalar(0.62)
+            walls.push([c, wall])
+          }
         }
         // Dusty Mesa's saguaros (a smooth 8-sided tube 0.12 round, arms in the same group): drawn as
         // the towns' ribbed saguaros in their spots (shared/VenueDress.desert).
@@ -2125,6 +2233,30 @@ it('exports every building and car', async () => {
           if (g.type === 'CylinderGeometry' && Math.abs(P.radiusTop - 0.12) < 1e-6 && P.radialSegments === 8) o.parent.visible = false
         }
       })
+      // Each container's walls behind its ribs.
+      for (const [c, material] of walls) {
+        const wall = new Mesh(new BoxGeom(0.92, 0.86, 0.92), material)
+        wall.scale.copy(c.scale)
+        wall.position.copy(c.position)
+        c.parent!.add(wall)
+        c.parent!.updateMatrixWorld(true)
+      }
+      // Each lamp: a dark tapered hood over the bulb, which shows as the lens under it.
+      for (const b of bulbs) {
+        // (None behind the start line: one hung in the corner of the race camera's view.)
+        if (b.getWorldPosition(new Vector3()).z < -3) {
+          b.parent!.visible = false
+          continue
+        }
+        b.scale.set(1, 0.6, 0.9)
+        const pole = b.parent!.children.find((c) => c !== b && (c as Mesh).isMesh) as Mesh
+        const hood = new Mesh(new CylinderGeom(0.06, 0.15, 0.09, 12), pole.material)
+        hood.scale.set(0.85, 1, 1.1)
+        hood.position.copy(b.position).add(new Vector3(0, 0.07, 0))
+        b.parent!.add(hood)
+        // (The street's batch is frozen: its matrices aren't worked out again by themselves.)
+        b.parent!.updateMatrixWorld(true)
+      }
       // Dusty Mesa's mesas on the +x side stand back off its railway line (shared/VenueDress.RAIL_X,
       // 8.8 here; client/VenueDress runs a freight along it). A mesa: a group whose lowest box is the
       // bottom band (1.08 wide, #b5532f), turned a little.

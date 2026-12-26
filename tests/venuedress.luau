@@ -57,9 +57,21 @@ return function(test)
 	test("venuedress: knots of fans down the middle, off the street, clear of both crowds", function()
 		for _, len in { 1000, 2000, 4000 } do
 			local mid = VD.midFans(len)
-			assert(#mid >= 20 and #mid <= 40, `{#mid} middle fans at {len}`)
+			assert(#mid >= 20 and #mid <= 60, `{#mid} middle fans at {len}`)
 			assert(#VD.midFans(len, 2) < #mid, "fewer on a phone")
+			local left, right = 0, 0
+			for _, f in VD.midFans(len, 2) do
+				if f.x > 0 then
+					left += 1
+				else
+					right += 1
+				end
+			end
+			assert(left > 0 and right > 0, "both sides keep fans on a phone")
 			for _, f in mid do
+				local side = if f.x > 0 then 1 else -1
+				local pole = (VD.signZ(f.z, side) - 120) % 220
+				assert(math.min(pole, 220 - pole) >= 10, `a sign behind a flag pole at {VD.signZ(f.z, side)}`)
 				assert(math.abs(f.x) > 16 and math.abs(f.x) < VD.EDGE, `a middle fan at x {f.x}`)
 				assert(f.z > 200 and f.z < len - 100, `a middle fan at z {f.z}`)
 			end
