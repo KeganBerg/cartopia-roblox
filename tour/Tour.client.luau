@@ -53,6 +53,19 @@ for _, p in Places.SECRETS do
 	end
 end
 
+local Land = require(Shared.Landscape)
+add("meetlot", 330, 1, 330, 380, 380, 40, 24)
+do
+	local b = Land.BRIDGE
+	local mid = (b.z0 + b.z1) / 2
+	add("bridge", b.x, Land.DECK + 1, mid - 150, b.x, mid, 20, 9)
+	for _, c in Land.CAMPS do
+		if c.kind == "quarry" then
+			add("quarry", c.x - c.ox * 40, c.y + 1, c.z - c.oz * 40, c.x, c.z, 24, 14)
+		end
+	end
+end
+local LAPTOP = "hub,stuntpark,carsoccer,meetlot,bridge,quarry,raceway,derby,highvale,seaport,alpenglow,mangokey,secret-skyframe,secret-manor,secret-museum,secret-cove,secret-funland,secret-temple"
 local cam = workspace.CurrentCamera
 local want
 RunService:BindToRenderStep("AuditTour", Enum.RenderPriority.Last.Value, function()
@@ -67,7 +80,7 @@ RunService.Heartbeat:Connect(function()
 	frames += 1
 end)
 local go = player:GetAttribute("AuditGo")
-local only = if go == "all" or go == true then nil else string.split(go, ",")
+local only = if go == "all" or go == true then nil else string.split(if go == "laptop" then LAPTOP else go, ",")
 for i, s in stops do
 	if only and not table.find(only, s.name) then
 		continue
@@ -77,7 +90,7 @@ for i, s in stops do
 	local f = Vector3.new(s.lx - s.x, 0, s.lz - s.z)
 	f = if f.Magnitude > 0.1 then f.Unit else Vector3.zAxis
 	want = CFrame.lookAt(at - f * s.back + Vector3.new(0, s.up, 0), at + f * 30 + Vector3.new(0, 5, 0))
-	for _, t in { "day", "night" } do
+	for _, t in (if go == "laptop" then { "day" } else { "day", "night" }) do
 		ClockShift.frozen = TIMES[t]
 		player:SetAttribute("AuditAt", nil)
 		task.wait(if t == "day" then 7 else 2.5)
