@@ -64,7 +64,7 @@ local function calmFlash(): boolean
 end
 
 local function now(): number
-	return workspace:GetServerTimeNow()
+	return (workspace:GetServerTimeNow() + ((workspace:GetAttribute("StormShift") :: any) or 0))
 end
 
 -- How far into the night it is (0 .. 1), from the game's own clock: Lighting.ClockTime never gets

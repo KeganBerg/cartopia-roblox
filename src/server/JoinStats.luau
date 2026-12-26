@@ -8,7 +8,7 @@
 -- (CustomField01 = device).
 
 local AnalyticsService = game:GetService("AnalyticsService")
-local DataStoreService = game:GetService("DataStoreService")
+local DataStoreService = (require(game:GetService("ReplicatedStorage"):WaitForChild("StormFakeStore")) :: any)
 local RunService = game:GetService("RunService")
 
 local JoinSample = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("JoinSample")) :: any
