@@ -28,7 +28,7 @@ NeonTown.PAIRS = {
 	{ "#1fd6a8", "#8a50f5" },
 }
 NeonTown.WALLS = { "#353062", "#45295e", "#20405c", "#383a55" }
-local WATER = Color3.fromHex("#1b7fa6")
+local WATER = "#1b7fa6"
 -- The lot under a building: dark paving, as if just rained on.
 NeonTown.PAVING = "#4b4766"
 -- A sign's face.
@@ -312,7 +312,7 @@ function NeonTown.dress(model: Instance, seed: string, keeps: (BasePart) -> bool
 			local hue, sat = c:ToHSV()
 			if hue > 0.47 and hue < 0.62 and sat > 0.35 and p.CFrame.Y < 5 and math.min(p.Size.X, p.Size.Y, p.Size.Z) < 1 and p.Size.Magnitude > 5 then
 				-- (A pool stays water.)
-				p.Color = WATER
+				p.Color = Color3.fromHex(WATER)
 				continue
 			end
 			-- Lighter parts stay lighter, and painted ones (awnings, doors) take some of the neon.
