@@ -22,8 +22,6 @@ local Ragdoll = {}
 
 -- The figure's bones (client/TownLife): hips, torso, head, thighs, shins, arms.
 local HIPS, TORSO, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6, 7, 8, 9
-local THIGH, SHIN = 0.115, 0.1
-local SHOULDER = Vector3.new(0.105, 0.255, 0)
 
 export type Ragdoll = {
 	bodies: { [number]: BasePart },
@@ -81,32 +79,33 @@ end
 -- at `velocity` (studs a second) and turning at `spin` (radians a second).
 function Ragdoll.knock(fig: any, bones: { CFrame }, velocity: Vector3, spin: Vector3): Ragdoll
 	local K = fig.k :: number
+	local THIGH, SHIN = fig.thigh :: number, fig.shin :: number -- (the body style's own legs)
 	local stuff: { Instance } = {}
 	local parent = fig.model :: Instance
 	local bodies: { [number]: BasePart } = {}
 	local torso = bones[TORSO]
 	-- Torso (with the hips): from the seat to the shoulders.
-	bodies[TORSO] = body(Vector3.new(0.2, 0.34, 0.15) * K, torso * CFrame.new(0, 0.14 * K, 0), parent)
-	bodies[HEAD] = body(Vector3.new(0.17, 0.18, 0.17) * K, bones[HEAD], parent)
+	bodies[TORSO] = body(Vector3.new(0.2, 0.34, 0.13) * K, torso * CFrame.new(0, 0.14 * K, 0), parent)
+	bodies[HEAD] = body(Vector3.new(0.17, 0.18, 0.17) * K, bones[HEAD] * CFrame.new(0, (if fig.human then 0.06 else 0) * K, 0), parent)
 	for i, s in { -1, 1 } do
 		local thigh, shin, arm = bones[3 + i], bones[5 + i], bones[7 + i]
-		bodies[3 + i] = body(Vector3.new(0.075, THIGH, 0.08) * K, thigh * CFrame.new(0, -THIGH / 2 * K, 0), parent)
+		bodies[3 + i] = body(Vector3.new(0.1, THIGH, 0.1) * K, thigh * CFrame.new(0, -THIGH / 2 * K, 0), parent)
 		bodies[5 + i] = body(Vector3.new(0.065, SHIN + 0.03, 0.08) * K, shin * CFrame.new(0, -(SHIN + 0.03) / 2 * K, 0.004 * K), parent)
-		bodies[7 + i] = body(Vector3.new(0.06, 0.24, 0.06) * K, arm * CFrame.new(0, -0.11 * K, 0), parent)
+		bodies[7 + i] = body(Vector3.new(0.085, 0.24, 0.085) * K, arm * CFrame.new(0, -0.11 * K, 0), parent)
 		table.insert(stuff, bodies[3 + i])
 		table.insert(stuff, bodies[5 + i])
 		table.insert(stuff, bodies[7 + i])
 		-- Hip, knee and shoulder.
-		local hip = bones[HIPS] * CFrame.new(s * 0.045 * K, 0, 0)
+		local hip = bones[HIPS] * CFrame.new(s * fig.hx * K, 0, 0)
 		socket(bodies[TORSO], bodies[3 + i], hip.Position, -torso.UpVector, 75, 25, stuff)
 		local knee = thigh * CFrame.new(0, -THIGH * K, 0)
 		socket(bodies[3 + i], bodies[5 + i], knee.Position, -thigh.UpVector, 70, 10, stuff)
-		local sh = torso * CFrame.new(s * SHOULDER.X * K, SHOULDER.Y * K, 0)
+		local sh = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0)
 		socket(bodies[TORSO], bodies[7 + i], sh.Position, -torso.UpVector, 110, 45, stuff)
 	end
 	table.insert(stuff, bodies[TORSO])
 	table.insert(stuff, bodies[HEAD])
-	local neck = torso * CFrame.new(0, 0.33 * K, 0)
+	local neck = torso * CFrame.new(0, (fig.neck - (if fig.human then 0 else 0.03)) * K, 0)
 	socket(bodies[TORSO], bodies[HEAD], neck.Position, torso.UpVector, 35, 40, stuff)
 	-- The bodies don't knock into each other where they join; nor into the player's own avatar
 	-- (their car), which would shove it about.
