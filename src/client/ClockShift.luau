@@ -9,6 +9,10 @@ local ClockShift = {}
 ClockShift.frozen = nil :: number?
 
 function ClockShift.now(): number
+	if workspace:GetAttribute("StormNight") ~= nil then
+		local clock = require(game:GetService("ReplicatedStorage").Shared.Game.clock) :: any
+		return clock.nextPhaseAt(if workspace:GetAttribute("StormNight") then 0.5 else 0, DateTime.now().UnixTimestampMillis)
+	end
 	return ClockShift.frozen or DateTime.now().UnixTimestampMillis
 end
 
