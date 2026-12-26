@@ -3547,6 +3547,15 @@ do
 			warn(`Desert quests: {errQ}`)
 		end
 	end
+	-- Snowcrest Peaks' Plough the Pass: the depot's snowcat and the drifts it's cleared (server/
+	-- SnowQuests), kept with the side quests.
+	do
+		local G = GetIn :: any
+		local okQ, errQ = pcall((require(script.SnowQuests) :: any).start, remotes, { sideQuests = sideQuests, rentals = G.rentals, rentalOpts = G.rentalOpts })
+		if not okQ then
+			warn(`Snow quests: {errQ}`)
+		end
+	end
 	-- Mango Key's Temple of the Sun (server/IslandTemple, shared/IslandTemple): the four masks and
 	-- the Sun Altar, kept with the side quests (its quest "temple" pays the prize).
 	do

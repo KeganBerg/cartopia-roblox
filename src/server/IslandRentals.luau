@@ -81,6 +81,8 @@ local function partOf(p: any): BasePart
 	return part
 end
 
+Server.partOf = partOf -- (server/SnowQuests builds the snowcat from them.)
+
 -- The tuk-tuk built to drive: its pieces round a pivot on the ground under its middle.
 function Server.tuktuk(color: string): Model
 	local m = Instance.new("Model")
@@ -95,7 +97,13 @@ end
 -- A ride built to drive, tagged as a rental.
 function Server.build(ride: any, opts: Opts): Model?
 	local m: Model? = nil
-	if ride.model == "tuktuk" then
+	if ride.make then
+		-- (Another place's ride, built its own way: server/SnowQuests' snowcat.)
+		m = ride.make()
+		if m then
+			m:SetAttribute("Model", ride.model)
+		end
+	elseif ride.model == "tuktuk" then
 		m = Server.tuktuk(ride.color)
 		if m then
 			m:SetAttribute("Model", "tuktuk")
@@ -212,6 +220,9 @@ function Server.start(remotes: Instance, opts: Opts)
 			if not driven(player) then
 				player:SetAttribute("Rental", nil)
 				continue
+			end
+			if not Rentals.get(player:GetAttribute("Rental")) then
+				continue -- (the resort's snowcat: server/SnowQuests takes it back)
 			end
 			local root = rootOf(player)
 			if root and not Rentals.onIsland(root.Position.X, root.Position.Z) then

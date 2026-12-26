@@ -237,6 +237,9 @@ ExplorerBook.PAGES = {
 	quest("fossils", "Fossil Dig", "🦴", "The giant skeleton at Bone Ridge is missing some bones"),
 	quest("water", "Water for the Spur", "💧", "The Rusty Spur's taps have run dry"),
 	quest("losthiker", "Lost in the Canyon", "🔦", "Someone never came back from Rattlesnake Canyon"),
+	quest("lostskier", "Lost Skier", "⛑️", "Rescue Hut 7 is missing a skier"),
+	quest("cocoarun", "Cocoa Run", "☕", "The patrol up at Halfway Station is freezing"),
+	quest("ploughpass", "Plough the Pass", "🚜", "Fresh snow has blocked Whitepine Pass"),
 
 	-- (Golden Keys: one page per key, added from shared/GoldenKeys below.)
 

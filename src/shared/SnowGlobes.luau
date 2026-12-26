@@ -52,7 +52,7 @@ Globes.AREAS = { "Alpenglow Village", "Lifts & Slopes", "Lake Glassmere", "Lodge
 Globes.ICONS = { ["Alpenglow Village"] = "🏘️", ["Lifts & Slopes"] = "⛷️", ["Lake Glassmere"] = "⛸️", ["Lodge & Springs"] = "♨️", ["Eagle Leap & Old Line"] = "🦅" }
 
 Globes.LIST = {
-	{ id = "cafe", area = "Alpenglow Village", hint = "Behind the Fondue & Fireside cafe", kind = "pine", x = 7141.8, y = 71.6, z = -7226.6 },
+	{ id = "cafe", area = "Alpenglow Village", hint = "Behind the Fondue & Fireside cafe", kind = "pine", x = 7093.7, y = 71.6, z = -7274.7 },
 	{ id = "tree", area = "Alpenglow Village", hint = "By the big tree in the plaza", kind = "cabin", x = 7118.4, y = 72.4, z = -7097.2 },
 	{ id = "rink", area = "Alpenglow Village", hint = "Right in the middle of the ice rink", kind = "snowman", x = 7046.3, y = 72.6, z = -7152.4 },
 	{ id = "icebox", area = "Alpenglow Village", hint = "Behind the ice machine at Peak Fuel", kind = "pine", x = 7116.3, y = 71.6, z = -6825 },

@@ -29,6 +29,7 @@ local IslandSpots = shared("IslandSpots")
 local IslandQuests = shared("IslandQuests")
 local Desert = shared("Desert")
 local DesertQuests = shared("DesertQuests")
+local SnowQuests = shared("SnowQuests")
 local Kit = shared("IslandKit")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
@@ -2102,6 +2103,91 @@ local function build(season: string?): { Group }
 		safe.folk = look
 		safe.name = "Robin"
 		table.insert(out, safe)
+	end
+
+	-- Snowcrest Peaks' everyday quests (shared/SnowQuests).
+	do
+		-- Lost Skier: what they dropped down the slope, then the skier themself in a hollow in the snow
+		-- after dark, their flare lit; then warm outside the hut.
+		local S = SnowQuests.skier()
+		local q = "lostskier"
+		local SNOW, SHADE = "#f4f7fa", "#dfe8f0"
+		-- The furrow a fall left: a groove with low banks, running downhill toward (tx, tz).
+		local function furrow(o: { Piece }, n: number)
+			for k = 0, n - 1 do
+				for _, s in { -1, 1 } do
+					add(o, "Furrow", "Ball", s * (1.1 + 0.15 * (k % 2)), 0, 1.6 + k * 2.3, 1.1, 0.7 - 0.05 * (k % 3), 2.9, if (k + s) % 3 == 0 then SHADE else SNOW, { s = "Egg", m = "Snow", ry = s * 0.08 })
+				end
+			end
+		end
+		local pole = group("skierPole", q, S.pole.x, S.pole.y, S.pole.z, facing(S.pole.x, S.pole.z, S.glove.x, S.glove.z), 0, 2)
+		furrow(pole.pieces, 5)
+		-- (Stuck in the snow at a slant: shaft, grip and strap, basket.)
+		local P = pole.pieces
+		Kit.span(P, "PoleShaft", "Block", { 0.1, -0.3, 0 }, { 1.3, 4.1, -0.5 }, 0.16, 0.16, "#00acc1", "Metal", { lod = "near" })
+		Kit.span(P, "PoleGrip", "Block", { 1.24, 3.85, -0.475 }, { 1.5, 4.8, -0.58 }, 0.3, 0.3, "#23262e", "Rubber", { lod = "near" })
+		Kit.span(P, "PoleBand", "Block", { 0.78, 2.2, -0.28 }, { 0.92, 2.7, -0.34 }, 0.19, 0.19, "#ffca28", "SmoothPlastic", { lod = "near" })
+		add(P, "PoleBasket", "Cylinder", 0.3, 0.42, -0.08, 0.08, 0.8, 0.8, "#23262e", { rz = HALF_PI - 0.27 })
+		Kit.span(P, "PoleStrap", "Block", { 1.45, 4.6, -0.56 }, { 2.0, 4.0, -0.5 }, 0.06, 0.16, "#23262e", "Fabric", { lod = "fine" })
+		add(P, "PoleHeap", "Ball", 0.1, 0, 0, 1.7, 0.8, 1.5, SNOW, { s = "Egg", m = "Snow" })
+		table.insert(out, pole)
+		local glove = group("skierGlove", q, S.glove.x, S.glove.y, S.glove.z, facing(S.glove.x, S.glove.z, S.skier.x, S.skier.z), 0, 3)
+		furrow(glove.pieces, 4)
+		-- A big padded mitt, palm down on a heap, its cuff to the slope.
+		local G = glove.pieces
+		add(G, "GloveHeap", "Ball", 0, 0.1, 0, 3.0, 1.2, 2.6, SNOW, { s = "Egg", m = "Snow" })
+		add(G, "GlovePalm", "Ball", 0, 0.95, 0.1, 1.15, 0.62, 1.4, "#ff7043", { s = "Egg", m = "Fabric" })
+		for k = -1, 2 do
+			add(G, "GloveFinger", "Ball", -0.13 + k * 0.27, 0.92, 0.98, 0.31, 0.36, 0.85, "#ff7043", { s = "Egg", m = "Fabric", ry = (k - 0.5) * 0.1 })
+		end
+		add(G, "GloveThumb", "Ball", -0.66, 0.92, 0.32, 0.34, 0.36, 0.8, "#ff7043", { s = "Egg", m = "Fabric", ry = -0.75 })
+		add(G, "GloveCuff", "Cylinder", 0, 0.92, -0.75, 0.75, 0.95, 0.95, "#23262e", { ry = HALF_PI, m = "Fabric" })
+		add(G, "GloveTrim", "Cylinder", 0, 0.92, -1.1, 0.16, 1.02, 1.02, "#ffca28", { ry = HALF_PI, m = "Fabric" })
+		table.insert(out, glove)
+		local k = S.skier
+		local lost = group("snowSkier", q, k.x, k.y, k.z, S.yaw, 0, 3)
+		lost.night = true
+		lost.folk = SideQuests.LOOKS.snowskier
+		lost.name = "Remy"
+		lost.wave = true
+		local L = lost.pieces
+		-- The wall of snow they dug for shelter, their skis crossed upright in it, the lost pole's twin.
+		for j = 0, 8 do
+			local a = 0.35 + j / 8 * (math.pi - 0.7)
+			add(L, "SnowWall", "Ball", math.cos(a) * 4.2, 0.5, -math.sin(a) * 3.6 + 0.4, 2.3, 2.6 + 0.35 * (j % 3), 1.9, if j % 3 == 1 then SHADE else SNOW, { s = "Egg", m = "Snow", ry = -a })
+		end
+		for _, s in { -1, 1 } do
+			Kit.span(L, "LostSki", "Block", { 3.2 + s * 0.9, 0.2, -2.6 }, { 3.2 - s * 0.7, 6.4, -2.9 - s * 0.08 }, 0.45, 0.12, "#ffca28", "SmoothPlastic", { lod = "near" })
+			Kit.span(L, "LostSkiTip", "Block", { 3.2 - s * 0.7, 6.4, -2.9 - s * 0.08 }, { 3.2 - s * 0.85, 6.95, -2.7 - s * 0.08 }, 0.4, 0.1, "#ff7043", "SmoothPlastic", { lod = "near" })
+		end
+		Kit.span(L, "LostPole", "Block", { -3.0, 0.2, -2.2 }, { -2.4, 4.7, -2.7 }, 0.16, 0.16, "#00acc1", "Metal", { lod = "near" })
+		Kit.span(L, "LostPoleGrip", "Block", { -2.42, 4.55, -2.68 }, { -2.3, 5.4, -2.78 }, 0.3, 0.3, "#23262e", "Rubber", { lod = "near" })
+		add(L, "Pack", "Block", -2.3, 1.0, 0.2, 1.5, 1.9, 1.0, "#5e35b1", { m = "Fabric", rz = 0.14 })
+		add(L, "PackFlap", "Block", -2.42, 1.95, 0.24, 1.6, 0.35, 1.15, "#4527a0", { m = "Fabric", rz = 0.14 })
+		add(L, "PackPocket", "Block", -2.24, 0.75, 0.75, 1.0, 0.8, 0.3, "#6d43c4", { m = "Fabric", rz = 0.14 })
+		table.insert(out, lost)
+		local h = S.home
+		local safe = group("snowSkierSafe", q, h.x, h.y, h.z, math.atan2(-h.ox, -h.oz), DONE, DONE)
+		local look = table.clone(SideQuests.LOOKS.snowskier)
+		look.hold = nil
+		safe.folk = look
+		safe.name = "Remy"
+		table.insert(out, safe)
+	end
+	do
+		-- Cocoa Run: Greta's tray goes with you; Ivo at Halfway waves you in, then has his cocoa.
+		local c = SnowQuests.cocoa()
+		local greta = giverGroup("cocoarun")
+		if greta then
+			greta.hold = { lo = 0, hi = 0, what = "cocoa" }
+		end
+		local v = c.patrol
+		local ivo = group("cocoaPatrol", "cocoarun", v.x, v.y, v.z, math.atan2(-v.ox, -v.oz), 0, DONE)
+		ivo.folk = SideQuests.LOOKS.ivo
+		ivo.name = "Ivo"
+		ivo.waveTill = DONE
+		ivo.hold = { lo = DONE, hi = DONE, what = "cocoa" }
+		table.insert(out, ivo)
 	end
 	return out
 end

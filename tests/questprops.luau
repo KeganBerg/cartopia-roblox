@@ -39,6 +39,10 @@ return function(test)
 				if q.id == "bunker" or q.id == "gus" or q.id == "temple" or q.id == "manor" then
 					continue
 				end
+				-- (Plough the Pass's snowdrifts are client/SnowQuests': tests/snowquests.)
+				if q.id == "ploughpass" and k == 2 then
+					continue
+				end
 				-- (Turtle Night's shallows: the hatchlings following you there are client/IslandQuests'.)
 				if q.id == "turtles" and k % 2 == 0 then
 					continue
@@ -79,9 +83,9 @@ return function(test)
 	test("questprops: nothing out in the fields is in the rim's rock", function()
 		for _, g in groups do
 			-- (Meridian City's are on its streets: tests/cityquests.)
-			-- (The Sundown Badlands' are past the rim: tests/desertquests.)
+			-- (The Sundown Badlands' are past the rim: tests/desertquests. So are Snowcrest Peaks': tests/snowquests.)
 			local quest = SideQuests.byId[g.quest]
-			if Metro.inside(g.x, g.z) or (quest and quest.giver and quest.giver.desert) then
+			if Metro.inside(g.x, g.z) or (quest and quest.giver and (quest.giver.desert or quest.giver.snow)) then
 				continue
 			end
 			assert(not Landscape.inRock(g.x, g.z, 4), `{g.id} is in the rock at {g.x}, {g.z}`)
@@ -98,8 +102,8 @@ return function(test)
 		end
 		-- (Only groups within PROP_DRAW of the camera are built; the Midnight Run's arches and board
 		-- along the Old Road took it past 2,500 in 2026-12; Mango Key's quests, 3,100;
-		-- the Sundown Badlands' three, 3,250.)
-		assert(total < 3300, `{total} pieces in all`)
+		-- the Sundown Badlands' three, 3,250; Snowcrest Peaks' three, 3,400.)
+		assert(total < 3500, `{total} pieces in all`)
 	end)
 
 	-- (A sign's words go on its Front face, w by h: on a board turned edge on they'd sit on a sliver,
