@@ -158,6 +158,8 @@ end)
 local player = Instance.new("Player")
 player.Name = "Player1"
 player.UserId = 1
+-- (The loading cover has lifted: the HUD keeps itself hidden until then, client/Picking.)
+player:SetAttribute("CoverLifted", true)
 pcall(function() player.DisplayName = "Player1" end)
 Instance.new("PlayerGui").Parent = player
 local players = game:GetService("Players")
