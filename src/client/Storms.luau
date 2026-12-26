@@ -48,6 +48,9 @@ Storms.CLOUD_BASE = CLOUD_BASE
 local SEGS = 4 -- stretches the funnel's body is drawn in
 local FAR_FROM = 650 -- studs off, past which the funnel's drawn whole (Kit.fars)
 local LAP = 0.3 -- how far (of a stretch) each reaches into the next, one melting into the other
+-- Dust puffs a second at its foot. They're the storm's dearest thing to draw (each a big see-through
+-- picture over the last, close up): few and thick, not many and thin.
+local DUST_RATE, DUST_LOW = 22, 14
 local DROP = 22 -- seconds before touchdown the funnel starts down out of the cloud
 Storms.SPIN = 0.34 -- turns a second its bands go round
 
@@ -276,9 +279,9 @@ local function build(): Kit
 	picture(mistE, PUFF)
 	mistE.Color = ColorSequence.new(Color3.fromHex("#565d66"))
 	mistE.Size = seq({ { 0, 80 }, { 1, 160 } })
-	mistE.Transparency = seq({ { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.6 }, { 1, 1 } })
+	mistE.Transparency = seq({ { 0, 1 }, { 0.3, 0.42 }, { 0.7, 0.48 }, { 1, 1 } })
 	mistE.Lifetime = NumberRange.new(6, 9)
-	mistE.Rate = if low then 3 else 6
+	mistE.Rate = if low then 2 else 4
 	mistE.Speed = NumberRange.new(2, 5)
 	mistE.RotSpeed = NumberRange.new(-6, 6)
 	mistE.Rotation = NumberRange.new(-25, 25)
@@ -296,9 +299,9 @@ local function build(): Kit
 	wallE.LockedToPart = true
 	wallE.Color = ColorSequence.new(Color3.fromHex("#656c77"), Color3.fromHex("#747b86"))
 	wallE.Size = seq({ { 0, 80 }, { 1, 125 } })
-	wallE.Transparency = seq({ { 0, 1 }, { 0.35, 0.55 }, { 0.65, 0.58 }, { 1, 1 } })
+	wallE.Transparency = seq({ { 0, 1 }, { 0.35, 0.36 }, { 0.65, 0.4 }, { 1, 1 } })
 	wallE.Lifetime = NumberRange.new(5, 7)
-	wallE.Rate = if low then 9 else 20
+	wallE.Rate = if low then 6 else 11
 	wallE.Speed = NumberRange.new(1, 3)
 	wallE.RotSpeed = NumberRange.new(-8, 8)
 	wallE.Rotation = NumberRange.new(-25, 25)
@@ -315,9 +318,9 @@ local function build(): Kit
 	rimE.LockedToPart = true
 	rimE.Color = ColorSequence.new(Color3.fromHex("#717983"), Color3.fromHex("#7a828c"))
 	rimE.Size = seq({ { 0, 220 }, { 1, 330 } })
-	rimE.Transparency = seq({ { 0, 1 }, { 0.25, 0.62 }, { 0.7, 0.66 }, { 1, 1 } })
+	rimE.Transparency = seq({ { 0, 1 }, { 0.25, 0.48 }, { 0.7, 0.53 }, { 1, 1 } })
 	rimE.Lifetime = NumberRange.new(9, 13)
-	rimE.Rate = if low then 3 else 6
+	rimE.Rate = if low then 2 else 4
 	rimE.Speed = NumberRange.new(1, 4)
 	rimE.RotSpeed = NumberRange.new(-3, 3)
 	rimE.Rotation = NumberRange.new(-20, 20)
@@ -395,11 +398,11 @@ local function build(): Kit
 	dustE.Acceleration = Vector3.new(0, 5, 0)
 	dustE.Drag = 1.2
 	dustE.Lifetime = NumberRange.new(1.8, 3)
-	dustE.Rate = if low then 20 else 44
+	dustE.Rate = if low then DUST_LOW else DUST_RATE
 	dustE.RotSpeed = NumberRange.new(-25, 25)
 	dustE.Rotation = NumberRange.new(-20, 20)
 	dustE.Color = ColorSequence.new(DUST, DUST_PALE)
-	dustE.Transparency = seq({ { 0, 1 }, { 0.12, 0.12 }, { 0.6, 0.4 }, { 1, 1 } })
+	dustE.Transparency = seq({ { 0, 1 }, { 0.12, 0.06 }, { 0.6, 0.28 }, { 1, 1 } })
 	dustE.LightInfluence = 1
 	dustE.Enabled = false
 	dustE.Parent = dust
@@ -885,7 +888,7 @@ local function drawFoot(k: Kit, st: any, sh: Shape?, clock: number, foot: Vector
 		dustW = w
 		k.dust.Size = Vector3.new(wide, 4, wide)
 		k.dustE.Size = seq({ { 0, 12 + w * 0.16 }, { 1, 26 + w * 0.42 } })
-		k.dustE.Rate = (if Detail.low() then 20 else 44) * (0.7 + 0.6 * math.clamp(w / 100, 0, 1))
+		k.dustE.Rate = (if Detail.low() then DUST_LOW else DUST_RATE) * (0.7 + 0.6 * math.clamp(w / 100, 0, 1))
 	end
 	if not (sh and down and dist < 1400) then
 		hideBits(k)

@@ -305,7 +305,7 @@ function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop:
 		local extras = Ui.new("Frame", { Position = UDim2.fromOffset(4, 146), Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1, Parent = face }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		for j, it in { { "coin", if grant.coins > 0 then `+{Ui.compact(grant.coins)}` else "" }, { "parts", if grant.parts > 0 then `+{grant.parts}` else "" } } do
+		for j, it in { { "coin", if grant.coins > 0 then `+{Ui.compact(grant.coins)}` else "" }, { "parts", if grant.parts > 0 then `+{Ui.commas(grant.parts)}` else "" } } do
 			if it[2] ~= "" then
 				local w = Ui.textWidth(it[2], 18) + 50
 				local chip = Ui.new("Frame", { Size = UDim2.fromOffset(w, 30), BackgroundColor3 = Color3.fromHex("#fff3e0"), LayoutOrder = j, Parent = extras }, { Ui.corner(10), Ui.stroke(2, Color3.fromHex("#ffb74d")) })

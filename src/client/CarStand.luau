@@ -27,6 +27,9 @@ CarStand.PITCH = 11
 -- The ground picture's size over the car's footprint (STAND_W, STAND_H there).
 local OVER_W, OVER_H = 2.4, 4
 
+-- The views already worked out, by car and picture shape (a few hundred small entries at most).
+local views: { [string]: { fov: number, cam: CFrame, fp: any } } = {}
+
 export type Options = {
 	-- The picture's width over its height (the emulator, and a page not laid out yet, can't tell).
 	aspect: number?,
@@ -81,13 +84,32 @@ function CarStand.put(pic: ViewportFrame, parent: Instance, opts: Options?): Fra
 		end
 		local abs = pic.AbsoluteSize
 		local aspect = if abs.X > 0 and abs.Y > 0 then abs.X / abs.Y else hint
-		local fp = Thumb.pose(pic, m, {
-			yaw = if o.left then CarStand.YAW else -CarStand.YAW,
-			pitch = CarStand.PITCH,
-			aspect = aspect,
-			fill = o.fill or 0.92,
-			middle = not o.foot,
-		})
+		-- A car straight from the library stands the same way every time, so its view is worked out
+		-- once (it reads every corner of every part, and Paint Rivals alone shows 18 cars).
+		local plain = pic:GetAttribute("Plain")
+		local key = if plain then `{plain}/{o.left}/{o.foot}/{o.fill}/{math.round(aspect * 50)}` else nil
+		local known = if key then views[key] else nil
+		local fp
+		if known then
+			local cam = pic:FindFirstChildOfClass("Camera") or Instance.new("Camera")
+			cam.FieldOfView = known.fov
+			cam.CFrame = m:GetPivot() * known.cam
+			cam.Parent = pic
+			pic.CurrentCamera = cam
+			fp = known.fp
+		else
+			fp = Thumb.pose(pic, m, {
+				yaw = if o.left then CarStand.YAW else -CarStand.YAW,
+				pitch = CarStand.PITCH,
+				aspect = aspect,
+				fill = o.fill or 0.92,
+				middle = not o.foot,
+			})
+			local cam = pic:FindFirstChildOfClass("Camera")
+			if key and fp and cam then
+				views[key] = { fov = cam.FieldOfView, cam = m:GetPivot():ToObjectSpace(cam.CFrame), fp = fp }
+			end
+		end
 		if fp then
 			ground.Position = UDim2.fromScale((fp.x0 + fp.x1) / 2, (fp.y0 + fp.y1) / 2)
 			ground.Size = UDim2.fromScale((fp.x1 - fp.x0) * OVER_W, (fp.y1 - fp.y0) * OVER_H)

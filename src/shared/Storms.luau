@@ -1,7 +1,7 @@
 --!strict
 -- Storm chasing (Kegan's approved plan, 2026-12-25): a tornado touches down in the farmland ring
--- every 15 real minutes, the same storm at the same moment in every server, with nothing to keep
--- in step: everything here is worked out from the storm's number and the server clock, so the
+-- four times a day, at random times (Kegan, 2026-12-26: they came every 15 minutes before): the same
+-- storm at the same moment in every server, with nothing to keep in step: everything here is worked out from the storm's number and the server clock, so the
 -- server and every client (and a player who joins halfway) agree on where it is, how big, and what
 -- it has torn up.
 --
@@ -34,11 +34,14 @@ local Storms = {}
 
 -- ---- When ---------------------------------------------------------------------------------------
 
-Storms.PERIOD = 15 * 60 -- a storm every 15 minutes
+-- One storm in each quarter of the (UTC) day, at a random moment of its first 5 hours (picked by its
+-- number, Storms.startOf): four a day, never less than an hour apart.
+Storms.SLOT = 6 * 3600
+Storms.SPREAD = 5 * 3600
 Storms.FORM = 120 -- the cloud builds (2 min)
 Storms.TORNADO = 240 -- the funnel is down (4 min)
 Storms.ROPE = 60 -- it ropes out and lifts (1 min)
-Storms.LENGTH = Storms.FORM + Storms.TORNADO + Storms.ROPE -- 7 min, then 8 calm
+Storms.LENGTH = Storms.FORM + Storms.TORNADO + Storms.ROPE -- 7 min, then calm till the next
 -- Torn-up farms come back this long after the storm that wrecked them has ended.
 Storms.REBUILD = 15 * 60
 -- The warning card goes up this long before touchdown (the whole forming phase).
@@ -144,9 +147,20 @@ Storms.CAMP_CLEAR = 300 -- studs between the funnel's edge and a camp, or the St
 Storms.BAND = { BAND_IN, BAND_OUT, ALONG }
 
 -- ---- Extra storms (the owner's admin panel: server/LiveEvents kind "storm") ----------------------
+-- When the timetable's storm i begins (server time, whole seconds).
+function Storms.startOf(i: number): number
+	return i * Storms.SLOT + math.floor(rand(i, 11) * Storms.SPREAD)
+end
+
+-- The timetable's latest storm that's begun by t.
+local function slotAt(t: number): number
+	local i = math.floor(t / Storms.SLOT)
+	return if t < Storms.startOf(i) then i - 1 else i
+end
+
 -- One more tornado between the timetable's, of a rating the owner picked, in every server at once.
 -- shared/HostEvents hands them over from the live events list. An extra has a number of its own
--- between its neighbours' (1234.567: 567 s into slot 1234), which picks its path as any storm's
+-- between its neighbours' (1234.000567: 567 s after storm 1234 began), which picks its path as any storm's
 -- does. It holds the sky until `hold`: the timetable's next storm sits out if it would overlap.
 export type Extra = { i: number, start: number, ef: number, hold: number, skips: number? }
 local extras: { Extra } = {} -- oldest first; kept after they end, so the farms they wrecked stay wrecked
@@ -154,9 +168,9 @@ local extras: { Extra } = {} -- oldest first; kept after they end, so the farms 
 -- When an extra storm that starts at `start` gives the sky back, and the slot it makes sit out.
 function Storms.holdFor(start: number): (number, number?)
 	local ends = start + Storms.LENGTH
-	local after = math.floor(start / Storms.PERIOD) + 1
-	if ends > after * Storms.PERIOD then
-		return after * Storms.PERIOD + Storms.LENGTH, after
+	local after = slotAt(start) + 1
+	if ends > Storms.startOf(after) then
+		return Storms.startOf(after) + Storms.LENGTH, after
 	end
 	return ends, nil
 end
@@ -164,7 +178,7 @@ end
 -- Adds the extra storm that starts at `start` (server time) with rating EF `ef` (once).
 function Storms.addExtra(start: number, ef: number)
 	start = math.floor(start)
-	if start % Storms.PERIOD == 0 then
+	if start == Storms.startOf(slotAt(start)) then
 		start += 1
 	end
 	for _, e in extras do
@@ -173,8 +187,8 @@ function Storms.addExtra(start: number, ef: number)
 		end
 	end
 	local hold, skips = Storms.holdFor(start)
-	local slot = math.floor(start / Storms.PERIOD)
-	table.insert(extras, { i = (slot * 1000 + start % Storms.PERIOD) / 1000, start = start, ef = math.clamp(math.floor(ef), 0, 5), hold = hold, skips = skips })
+	local slot = slotAt(start)
+	table.insert(extras, { i = (slot * 1000000 + start - Storms.startOf(slot)) / 1000000, start = start, ef = math.clamp(math.floor(ef), 0, 5), hold = hold, skips = skips })
 	table.sort(extras, function(a, b)
 		return a.start < b.start
 	end)
@@ -211,12 +225,12 @@ function Storms.index(t: number): number
 			return e.i
 		end
 	end
-	return math.floor(t / Storms.PERIOD)
+	return slotAt(t)
 end
 
 -- The timetable's next storm after t.
 function Storms.nextIndex(t: number): number
-	local i = math.floor(t / Storms.PERIOD) + 1
+	local i = slotAt(t) + 1
 	while skipped(i) do
 		i += 1
 	end
@@ -226,7 +240,7 @@ end
 -- The storms that began in the last `slots` slots before t's, and t's own, oldest first (the ones
 -- that sat out for an extra left out).
 function Storms.recent(t: number, slots: number): { number }
-	local now = math.floor(t / Storms.PERIOD)
+	local now = slotAt(t)
 	local out: { number } = {}
 	for i = now - slots, now do
 		if not skipped(i) then
@@ -370,7 +384,7 @@ function Storms.storm(i: number): Storm
 		end
 	end
 	local ex, ez = world(side, 0, dir)
-	local start = if extra then extra.start else i * Storms.PERIOD
+	local start = if extra then extra.start else Storms.startOf(i)
 	i = id
 	local s: Storm = {
 		i = i,
@@ -460,10 +474,11 @@ function Storms.at(t: number): State
 		width = s.width * (0.25 + 0.75 * (1 - smooth(0, 0.6, k))) * (1 - smooth(0.75, 1, k))
 		cloud = 1 - smooth(0.2, 1, k)
 	else
-		k = (into - Storms.LENGTH) / (Storms.PERIOD - Storms.LENGTH)
+		local quiet = Storms.startOf(Storms.nextIndex(t)) - s.ends
+		k = math.clamp((t - s.ends) / math.max(quiet, 1), 0, 1)
 	end
 	local x, z = Storms.pathAt(s, Storms.progress(s, t))
-	local nextTouch = if phase == "form" then s.touch else Storms.nextIndex(t) * Storms.PERIOD + Storms.FORM
+	local nextTouch = if phase == "form" then s.touch else Storms.startOf(Storms.nextIndex(t)) + Storms.FORM
 	return { i = i, storm = s, phase = phase, k = k, x = x, z = z, width = width, cloud = cloud, next = nextTouch }
 end
 
@@ -961,7 +976,7 @@ end
 
 -- Dr. Rae's hello the first time you come by (and again whenever you talk to her).
 Storms.HELLO = {
-	{ who = "rae", line = "I'm Dr. Rae. Every 15 minutes a tornado touches down out here in the farmland." },
+	{ who = "rae", line = "I'm Dr. Rae. A tornado touches down out here four times a day. My board counts down to the next one." },
 	{ who = "rae", line = "Get close and press PROBE to drop a probe in its path. It pays if the tornado passes within 60 studs." },
 	{ who = "rae", line = "Press PHOTO for a storm shot: closer and dead centre gets 3 stars." },
 	{ who = "rae", line = "Brave? Drive the ring round the funnel for 5 seconds. That's a core punch: coins and gems." },
@@ -1011,9 +1026,12 @@ end
 
 -- ---- Words for the warning card -------------------------------------------------------------------
 
--- "2:05" from seconds.
+-- "2:05" from seconds; an hour or more off, "3h 05m".
 function Storms.clock(seconds: number): string
 	local s = math.max(0, math.floor(seconds + 0.5))
+	if s >= 3600 then
+		return string.format("%dh %02dm", s // 3600, s % 3600 // 60)
+	end
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 

@@ -2029,8 +2029,8 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		dump("busy-coins")
 		process.exit(0)
 	end
-	-- A new town's first drive: the NEXT GOAL hand under the goal tracker and the "W A S D to
-	-- drive" toast (client/GetIn), which must start under the hand's tag.
+	-- A new town's first drive: the goal tracker with its red dot (client/Guide) and the "W A S D
+	-- to drive" toast (client/GetIn), which must start under the tracker.
 	do
 		hudArg.ctx.close()
 		for _, g in pg:GetChildren() do
@@ -2042,11 +2042,9 @@ _G.topShots = function(hudArg, playerArg, W, H)
 		if center then
 			center.Visible = true
 		end
-		local hand = hudArg.gui:FindFirstChild("GoalHand", true)
-		if hand then
-			hand.Visible = true
-			hand.Parent.Visible = true
-		end
+		local dot = hudArg.gui:FindFirstChild("GoalDot", true)
+		dot.Visible = true
+		dot.Parent.Visible = true
 		-- The keys row clears the tracker (Hud keysClear): give it the laid-out sizes it reads.
 		do
 			local rel = {}
@@ -2105,9 +2103,7 @@ _G.topShots = function(hudArg, playerArg, W, H)
 				t:Destroy()
 			end
 		end
-		if hand then
-			hand.Visible = false
-		end
+		dot.Visible = false
 		emu.require(client.RacewayHud).layout()
 	end
 	local Quests = emu.require(RS.Shared.SideQuests)
@@ -2648,6 +2644,52 @@ local function clickAll(label, open, screen)
 	hud.ctx.close()
 end
 
+-- The goal tracker opens the Goals menu. Its red dot (client/Guide) says there's a goal a new town
+-- hasn't looked at yet: it goes as Goals opens and is back with the next goal, for the first levels.
+-- (Before the button checks below: they open Goals too, which counts as looking.)
+do
+	local tracker = hud.root:FindFirstChild("GoalTracker", true)
+	local dot = tracker:FindFirstChild("GoalDot")
+	local store = emu.require(RS.Shared.Game.store)
+	local was = store.useGame.getState()
+	local function set(state)
+		store.useGame.setState(state)
+		Emu.resumeWaits()
+	end
+	local function expect(what, want)
+		print(`goal dot {what}: {if dot.Visible then "on" else "off"}`)
+		assert(dot.Visible == want, `the goal tracker's red dot should be {if want then "on" else "off"} {what}`)
+	end
+	local claimed = {}
+	local function nextGoal()
+		claimed = table.clone(claimed)
+		local s = store.useGame.getState()
+		local shown = emu.require(client.Goals).tracked(s).text
+		for _, g in store.activeGoals(s) do
+			if g.text == shown then
+				table.insert(claimed, g.id)
+			end
+		end
+		set({ claimedGoals = claimed })
+	end
+	set({ tutorial = 5, level = 1, claimedGoals = {} })
+	expect("during the tutorial", false)
+	set({ tutorial = 99 })
+	expect("after the tutorial", true)
+	signalFor(tracker:FindFirstChild("Row"), "Activated"):Fire()
+	Emu.resumeWaits()
+	assert(hud.ctx.panel() == "goals", "tapping the goal tracker didn't open Goals")
+	expect("with Goals open", false)
+	hud.ctx.close()
+	Emu.resumeWaits()
+	set({ coins = was.coins + 1 })
+	expect("once looked at", false)
+	nextGoal()
+	expect("with the next goal", true)
+	set({ level = 5 })
+	expect("at level 5", false)
+	set({ tutorial = was.tutorial, level = was.level, claimedGoals = was.claimedGoals, coins = was.coins })
+end
 clickAll("hud", function() end)
 -- Rusty's Rescue, with a car on the lot and one in the bay, so every part of it has buttons.
 local function rustyTown()
@@ -7763,38 +7805,6 @@ do
 			print(`first drive hint: {math.floor(Ui.textWidth(line, 18) + 36)}px  {line}`)
 		end
 	end
-	-- The goal tracker and its NEXT GOAL hint both open the Goals menu.
-	;(function()
-	for _, name in { "Row", "GoalHand" } do
-		local tracker = hud.root:FindFirstChild("GoalTracker", true)
-		local b = tracker and tracker:FindFirstChild(name, true)
-		if not b then
-			bad += 1
-			print(`[tutorial] no {name} on the goal tracker`)
-			continue
-		end
-		signalFor(b, "Activated"):Fire()
-		Emu.resumeWaits()
-		local opened = hud.ctx.panel()
-		print(`goal tracker {name}: opens {tostring(opened)}`)
-		if opened ~= "goals" then
-			bad += 1
-			print(`[tutorial] tapping the goal tracker's {name} didn't open Goals`)
-		end
-		local closingGoals = {}
-		for _, c in hud.root:GetChildren() do
-			if c.Name == "Panel" then
-				table.insert(closingGoals, signalFor(c, "Destroying"))
-			end
-		end
-		hud.ctx.close()
-		Emu.resumeWaits()
-		for _, sig in closingGoals do
-			sig:Fire()
-		end
-		Emu.resumeWaits()
-	end
-	end)()
 	Gui.onNode = nil
 	TownCamera.lookAt = lookAt
 	townsFolder:Destroy()

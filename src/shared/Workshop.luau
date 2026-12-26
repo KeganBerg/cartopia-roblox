@@ -111,7 +111,7 @@ Workshop.ROOFS = {
 Workshop.COLORS = { "#e53935", "#ff7a1a", "#ffd600", "#2e7d32", "#00b8d4", "#1565c0", "#7b2ff7", "#fafafa", "#212121" }
 
 -- The eight steps, in order.
-Workshop.STEPS = { "BODY", "FRONT", "BACK", "ROOF", "ENGINE", "TYRES", "PANELS", "NAME" }
+Workshop.STEPS = { "BODY", "FRONT", "BACK", "ROOF", "ENGINE", "TIRES", "PANELS", "NAME" }
 
 local function find(list: { any }, id: any): any?
 	for _, p in list do
