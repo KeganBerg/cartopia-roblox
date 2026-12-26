@@ -63,7 +63,8 @@ function GroundBlend.desert(x: number, z: number, s: { h: number, road: number }
 	local rock = ROCK[m] and (slope > 0.4 or lift > 30)
 	-- The foot of the red rock: an apron of drifted sand up over it to a wavy line, its top frayed.
 	local line = 5 + 12 * fbm(x / 45, z / 45, 522, 2)
-	if rock and slope < 1.3 and lift < line + 3 then
+	-- (Only where it lies back: sand up a steep face drew as bright yellow tongues, Studio 2026-12-26.)
+	if rock and slope < 0.75 and lift < line + 3 then
 		return if lift < line - 3 or patch < 0.5 + (line - lift) / 6 * 0.5 then "Sand" else m
 	end
 	if m == "Sand" and (slope > 0.4 or lift > 30) and lift > line + 6 and fbm(x / 60, z / 60, 523, 2) < 0.62 then

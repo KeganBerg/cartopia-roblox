@@ -2091,24 +2091,24 @@ end
 
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
--- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
--- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
--- the same day). The rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the whole face is under snow but for ribs of bare
+-- stone running down it: long, leaning, thinning out towards the top and gone before the foot.
+-- (Rock below a snow line read as a dark row of trees along the cliffs' foot, and snow in patches
+-- all over the rock as camouflage, Studio the same day.) The rest of the year the strata tilt and
+-- wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
 	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
 		local lift = y - EDGE_Y
-		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
-		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
-		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
-		if lift > cap or lift < foot or fbm(along / 80, y / 9, 447, 2) > 0.7 then
-			return "Snow"
-		end
-		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
-		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
-		return "Slate"
+		-- (Each stretch of cliff has its own share of ribs, so they come in groups with open snow between.)
+		local share = fbm(along / 260, y / 420, 443, 2)
+		-- (They wander as they go down: straight leaning ones read as scratches.)
+		local sway = 70 * (fbm(along / 110, y / 75, 452, 2) - 0.5)
+		local rib = fbm((along + sway) / 36, y / 62, 451, 3)
+		local foot = 22 + 30 * fbm(along / 60, 0, 446, 2)
+		local need = 0.6 - 0.55 * (share - 0.5) + 0.3 * (1 - smooth(foot, foot + 40, lift)) + 0.15 * smooth(130, 230, lift)
+		return if rib > need then "Slate" else "Snow"
 	end
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
@@ -2223,8 +2223,12 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		if lift > snowy or (winter and slope < 0.5) then
 			return "Snow"
 		end
+		if winter then
+			-- (The slopes between: the cliffs' own ribs run on down them.)
+			return Landscape.cliffRock(x, s.h, z, season)
+		end
 		if slope > 0.6 or lift > 60 then
-			return if winter then "Slate" else "Rock"
+			return "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)
