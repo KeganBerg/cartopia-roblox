@@ -142,5 +142,11 @@
     "perObject": 20.22,
     "materials": 20,
     "colours": 243
+  },
+  "snow": {
+    "bare": 0,
+    "perObject": 7.9,
+    "materials": 20,
+    "colours": 133
   }
 }

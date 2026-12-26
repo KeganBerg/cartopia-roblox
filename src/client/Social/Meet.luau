@@ -36,8 +36,10 @@ local function card(list: Instance, name: string, order: number, title: string, 
 		Ui.stroke(3, Ui.EDGE),
 	})
 	-- Title, then the count right after it, both centred on the header line (buttons go right).
-	local tw = math.min(math.ceil(Ui.textWidth(title, 24)) + 4, 220)
-	Ui.text({ Name = "Title", Text = title, TextSize = 24, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD + 2, PAD + HEAD / 2), Size = UDim2.fromOffset(tw, 32), Parent = row })
+	-- (A long name steps its size down, 17 at the least, before it loses its end.)
+	local size = Ui.fitSize(title, 24, 216, 17)
+	local tw = math.min(math.ceil(Ui.textWidth(title, size)) + 4, 220)
+	Ui.text({ Name = "Title", Text = title, TextSize = size, TextColor3 = Ui.INK, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD + 2, PAD + HEAD / 2), Size = UDim2.fromOffset(tw, 32), Parent = row })
 	local countLabel = Ui.text({ Name = "Count", Text = count, Body = true, Weight = "heavy", TextSize = 20, TextColor3 = countColor, TextXAlignment = Enum.TextXAlignment.Left, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(PAD + 2 + tw + 12, PAD + HEAD / 2), Size = UDim2.fromOffset(90, 32), Parent = row })
 	local lot = Ui.new("Frame", { Name = "Lot", Position = UDim2.fromOffset(PAD, PAD + HEAD + GAP), Size = UDim2.new(1, -PAD * 2, 0, CAR), BackgroundTransparency = 1, Parent = row }, {
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }),

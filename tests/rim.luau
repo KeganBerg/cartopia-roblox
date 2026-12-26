@@ -83,13 +83,18 @@ return function(test)
 			if kind == Landscape.SUNDOWN and nearRoad < Landscape.SUNDOWN_CANYON + 130 then
 				continue
 			end
+			-- (Likewise across Whitepine Pass's gorge by the +x/-z corner.)
+			if kind == Landscape.WHITEPINE and nearRoad < Landscape.WHITEPINE_GORGE + 130 then
+				continue
+			end
 			local before = Landscape.sample(mx - ox * 6, mz - oz * 6).h
 			local after = Landscape.sample(mx + ox * 30, mz + oz * 30).h
 			assert(after - before > 40, `wall at {mx},{mz} isn't at a cliff ({before} -> {after})`)
 		end
-		-- Two gaps: where it stops by the -x/-z corner (Highvale, the highway, the outskirts' cliffs),
-		-- and across the Sundown Gap's canyon floor by the +x/+z corner.
-		assert(gaps == 2, `{gaps} gaps in the rim's wall`)
+		-- Three gaps: where it stops by the -x/-z corner (Highvale, the highway, the outskirts' cliffs),
+		-- across the Sundown Gap's canyon floor by the +x/+z corner, and across Whitepine Pass's gorge
+		-- floor by the +x/-z corner.
+		assert(gaps == 3, `{gaps} gaps in the rim's wall`)
 	end)
 
 	test("rim: Meridian's suburbs end at a cliff right past their hidden wall", function()
@@ -116,10 +121,16 @@ return function(test)
 
 	test("rim: everything players are sent to stands in front of the cliffs", function()
 		local Desert = require("../src/shared/Desert")
+		local Snowcrest = require("../src/shared/Snowcrest")
 		local function clear(what: string, x: number, z: number)
 			-- (Out past the world's edge in the Sundown Badlands: on the desert's own drivable ground.)
 			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Desert.near(x, z, 0) then
 				assert(Desert.reachable(x, z), `{what} at {x},{z} is on the desert's high ground`)
+				return
+			end
+			-- (Or in Snowcrest Peaks: on its own drivable ground.)
+			if math.max(math.abs(x), math.abs(z)) > Landscape.REACH and Snowcrest.near(x, z, 0) then
+				assert(Snowcrest.reachable(x, z), `{what} at {x},{z} is on Snowcrest's mountains`)
 				return
 			end
 			assert(not Landscape.inRock(x, z, 4), `{what} at {x},{z} is in the rim's rock`)

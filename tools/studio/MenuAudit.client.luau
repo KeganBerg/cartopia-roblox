@@ -104,7 +104,8 @@ local function node(g, k)
 		-- TextBounds is the real drawn size; the size Roblox picked for TextScaled is the bounds'
 		-- line height over the face's line box, which textfit works out itself, so keep the set size.
 		n.textSize = g.TextSize * k
-		n.tb = { r1(g.TextBounds.X * k), r1(g.TextBounds.Y * k) }
+		-- (TextBounds is in screen pixels already, UIScale and all, unlike TextSize.)
+		n.tb = { r1(g.TextBounds.X), r1(g.TextBounds.Y) }
 		n.xAlign = enumName(g.TextXAlignment)
 		n.yAlign = enumName(g.TextYAlignment)
 		n.wrapped = g.TextWrapped

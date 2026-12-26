@@ -578,7 +578,7 @@ function MeadowLand.surface(x: number, z: number, season: string?, edge: number,
 	-- Down under the flat parts at the meadow's edge.
 	-- (In winter right at the edge: over 14 studs, a flat greyer strip of the parts under it showed
 	-- all along every fence, Studio 2026-12-26.)
-	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 6, edge) else smooth(2, 14, edge))
+	top = MeadowLand.SINK + (top - MeadowLand.SINK) * (if winter then smooth(0, 4, edge) else smooth(2, 14, edge))
 	return top, mat
 end
 
