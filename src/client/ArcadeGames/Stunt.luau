@@ -29,6 +29,7 @@ local Pictures = require(Shared.Pictures) :: any
 local Ui = require(script.Parent.Parent.Ui)
 local Sfx = require(script.Parent.Parent.Sounds.Sfx)
 local ArcadeKit = require(script.Parent.Parent.ArcadeKit)
+local Kit = require(script.Parent.StarKit)
 
 local Stunt = { id = "stunt" }
 
@@ -47,8 +48,6 @@ local SLOW = 0.4 -- slow motion on the way down to the deck
 local DUST = 40
 local FOV = 50 -- ArcadeMore STUNT_CAM
 
-local SHIRTS = { "#e53935", "#fafafa", "#1e88e5", "#fdd835", "#43a047", "#ff7043", "#8e24aa", "#26c6da" }
-local SKIN = { "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac" }
 
 local function hex(h: string): Color3
 	return Color3.fromHex(h)
@@ -124,18 +123,12 @@ local function playerCar(car: any): Model
 	return m
 end
 
--- A simple fan (ArcadeScenery Crowd, drawn as a body and a head) standing at y facing +z.
-local function fan(into: Instance, at: CFrame, i: number)
-	local size = 1.3
-	local k = (i * 2654435761) % 4294967296
-	part({ Name = "Fan", Size = Vector3.new(0.17, 0.42, 0.15) * size * S, CFrame = at * CFrame.new(0, 0.21 * size * S, 0), Color = hex(SHIRTS[k % #SHIRTS + 1]) }, into)
-	part({ Name = "Head", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.16 * size * S, CFrame = at * CFrame.new(0, 0.5 * size * S, 0), Color = hex(SKIN[(k // 64) % #SKIN + 1]) }, into)
-end
-
 -- ArcadeScenery Grandstand: rows of seats stepping back, a cantilever roof, fans on the seats.
 local function grandstand(into: Instance, at: (number, number, number) -> CFrame, x: number, z: number, width: number, rows: number, roof: string)
 	for r = 0, rows - 1 do
 		part({ Name = "Seats", Size = Vector3.new(width, 0.35 + r * 0.4, 0.7) * S, CFrame = at(x, 0.17 + r * 0.2, z - r * 0.7), Color = hex(if r % 2 == 1 then "#cfd8dc" else "#b0bec5"), Material = Enum.Material.Concrete }, into)
+		-- The row's bench behind their feet, in the show's colours.
+		part({ Name = "Bench", Size = Vector3.new(width - 0.3, 0.07, 0.24) * S, CFrame = at(x, 0.55 + r * 0.4, z - r * 0.7 - 0.2), Color = hex(if r % 2 == 1 then "#fdd835" else roof) }, into)
 	end
 	for _, sd in { -1, 1 } do
 		part({ Name = "Post", Size = Vector3.new(0.12, 3.2 + rows * 0.4, 0.12) * S, CFrame = at(x + sd * (width / 2 - 0.1), 1.6 + rows * 0.2, z - rows * 0.7 + 0.3), Color = hex("#455a64") }, into)
@@ -146,7 +139,7 @@ local function grandstand(into: Instance, at: (number, number, number) -> CFrame
 		for i = 0, math.floor(width / 0.55) - 1 do
 			if (i * 7 + r * 3) % 5 ~= 0 then
 				n += 1
-				fan(into, at(x - width / 2 + 0.3 + i * 0.55 + (r % 2) * 0.2, 0.35 + r * 0.4, z - r * 0.7), n + r * 97)
+				Kit.fan(into, at(x - width / 2 + 0.3 + i * 0.55 + (r % 2) * 0.2, 0.35 + r * 0.4, z - r * 0.7 + 0.12), n + r * 97, 1.3)
 			end
 		end
 	end
