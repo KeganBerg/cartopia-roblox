@@ -20,6 +20,7 @@ local Snow = shared("Snowcrest")
 local Town = shared("SnowTown")
 local SnowPlaces = shared("SnowPlaces")
 local SnowLake = shared("SnowLake")
+local SnowLeapSite = shared("SnowLeapSite")
 
 local SnowFolk = {}
 
@@ -223,6 +224,20 @@ function SnowFolk.people(): { One }
 		local y, z = SnowLake.row(q[1])
 		local x0, z0 = SnowPlaces.toWorld(SnowLake.STAND, q[2], z)
 		add("sit", "winter", x0, SnowLake.STAND.y + y + 1.63, z0, SnowLake.STAND.yaw + PI).sip = i % 3 == 1
+	end
+
+	-- ---- Eagle Leap (shared/SnowLeapSite): its three judges at their desk, and a crowd on the benches.
+	do
+		local J = SnowLeapSite.at(SnowLeapSite.JUDGES.s, SnowLeapSite.JUDGES.o)
+		for i = 1, 3 do
+			local x, z = SnowPlaces.toWorld(J, SnowLeapSite.STOOL.x, (i - 2) * SnowLeapSite.STOOL.apart)
+			add("sit", "winter", x, J.y + SnowLeapSite.STOOL.y, z, J.yaw - PI / 2).sip = i == 2
+		end
+		for i, q in { { 1, 0, -3 }, { 1, 2, 1.5 }, { 2, 1, -1 }, { 2, 1, 1.4 }, { 2, 3, 3.4 }, { 3, 0, 2.6 }, { 3, 2, -3.2 } } do
+			local f, floor = SnowLeapSite.bench(q[1])
+			local x, z = SnowPlaces.toWorld(f, q[3], 1.6 + q[2] * SnowLeapSite.BENCH.depth + 0.45)
+			add("sit", "winter", x, f.y + floor + q[2] * SnowLeapSite.BENCH.rise + 1.63, z, f.yaw + PI).sip = i % 3 == 1
+		end
 	end
 
 	-- ---- The Snowcat Depot's driver, and the patrol at Rescue Hut 7.

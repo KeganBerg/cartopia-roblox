@@ -807,6 +807,10 @@ do
 		return root ~= nil and StuntPark.inside(root.Position.X, root.Position.Z, 150)
 	end)
 end
+-- Puts a player at the wheel at a spot (set once driving is defined, below).
+local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
+	return false
+end
 -- The Speed Trap on the desert's salt flats (server/DesertSpeed): the week's best speeds, their board
 -- and the Salt Flat Legend title.
 do
@@ -822,6 +826,25 @@ do
 	end)
 	if not okS then
 		warn(`Speed Trap: {errS}`)
+	end
+	-- Snowcrest Peaks' Eagle Leap (server/SnowLeap): the week's longest jumps, their boards and the
+	-- Ski Jump Legend title.
+	local okL, errL = pcall((require(script.SnowLeap) :: any).start, remotes, {
+		ordered = function(name: string): any
+			return DataStoreService:GetOrderedDataStore(name)
+		end,
+		plain = function(name: string): any
+			return DataStoreService:GetDataStore(name)
+		end,
+	}, function(): string
+		return (require(Game.data) :: any).weekKey(os.time() * 1000)
+	end, function(player: Player, cf: CFrame): boolean
+		return placeInCar(player, cf)
+	end, function(player: Player): boolean
+		return GetIn.racing(player)
+	end)
+	if not okL then
+		warn(`Eagle Leap: {errL}`)
 	end
 end
 -- The time trial: the half-mile street race down Park Street in Meridian (server/Trials): its
@@ -849,10 +872,7 @@ pcall(function()
 end)
 -- The Cartopia Raceway in its walled arena in downtown Meridian (server/Raceway, shared/Raceway): its
 -- start gantry, Best Lap board and podium, free lap times, and getting there (the Hub's gate, the
--- travel buttons, the Grand Prix's GO). placeInCar is set once driving is defined, below.
-local placeInCar: (player: Player, cf: CFrame) -> boolean = function(): boolean
-	return false
-end
+-- travel buttons, the Grand Prix's GO).
 local grandPrix: any = nil
 -- Racing licence tests on the raceway (server/Licences, shared/Licences): set below.
 local licences: any = nil

@@ -18,6 +18,7 @@ local Snow = shared("Snowcrest")
 local SnowTown = shared("SnowTown")
 local SnowRuns = shared("SnowRuns")
 local SnowTrack = shared("SnowTrack")
+local SnowLeap = shared("SnowLeap")
 local RoadClear = shared("RoadClear")
 local Landscape = shared("Landscape")
 
@@ -31,7 +32,6 @@ local PINE_C = "#2f5d3a"
 -- Kept clear for what the later steps build: { u, v, radius } in Snowcrest's frame.
 Woods.RESERVED = {
 	{ -460, 10850, 190 }, -- Hollowmere Lodge and its drive
-	{ -1030, 10410, 230 }, -- Eagle Leap
 	{ -1260, 9760, 180 }, -- Steamvale Hot Springs
 	{ -1155, 11082, 140 }, -- the Old Line's station
 	{ 1490, 10810, 110 }, -- Rescue Hut 7
@@ -111,7 +111,11 @@ function Woods.clear(x: number, z: number, u: number, v: number): boolean
 	if run and run < 14 then
 		return false
 	end
-	-- ... and off the Glacier Rally's track.
+	-- ... off Eagle Leap and what stands beside it, and off the Glacier Rally's track.
+	local leap = SnowLeap.near(u, v)
+	if leap and leap < SnowLeap.CLEAR then
+		return false
+	end
 	if SnowTrack.near(u, v) < SnowTrack.HALF + 13 then
 		return false
 	end
