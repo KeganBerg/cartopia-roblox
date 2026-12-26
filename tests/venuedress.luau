@@ -70,8 +70,9 @@ return function(test)
 			assert(left > 0 and right > 0, "both sides keep fans on a phone")
 			for _, f in mid do
 				local side = if f.x > 0 then 1 else -1
-				local pole = (VD.signZ(f.z, side) - 120) % 220
-				assert(math.min(pole, 220 - pole) >= 10, `a sign behind a flag pole at {VD.signZ(f.z, side)}`)
+				local sign = VD.signZ(f.z, side)
+				local pole, lamp = (sign - 120) % 220, (sign - (if side > 0 then 30 else -60)) % 180
+				assert(math.min(pole, lamp) >= 30, `a sign hidden by a post {math.min(pole, lamp)} before it at {sign}`)
 				assert(math.abs(f.x) > 16 and math.abs(f.x) < VD.EDGE, `a middle fan at x {f.x}`)
 				assert(f.z > 200 and f.z < len - 100, `a middle fan at z {f.z}`)
 			end
