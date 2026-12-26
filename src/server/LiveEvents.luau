@@ -14,6 +14,7 @@
 --   storm         a tornado of strength payload.ef (0..5) in the farmland (shared/Storms' extra
 --                 storms); it can't be ended early, it blows itself out
 --   hubevent      one of the Hub's hourly events now (payload.id: shared/HubEvents meet, race, snow)
+--   coins         2x Coins for everyone for an hour, whatever length was asked for (server/Boosts)
 --   confetti      one burst of confetti on every screen (client/Host)
 -- Any of them may carry payload.message, shown once as a toast when it starts.
 --
@@ -26,7 +27,8 @@
 local LiveEvents = {}
 LiveEvents.__index = LiveEvents
 
-LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true, fireworks = true, storm = true, hubevent = true, confetti = true }
+LiveEvents.KINDS = { night = true, day = true, rave = true, weather = true, banner = true, season = true, fireworks = true, storm = true, hubevent = true, confetti = true, coins = true }
+LiveEvents.COINS_MINUTES = 60
 LiveEvents.HUB = { meet = true, race = true, snow = true }
 LiveEvents.SEASONS = { winter = true, spring = true, summer = true, fall = true }
 LiveEvents.WEATHER = { clear = true, rain = true, storm = true, drizzle = true, fog = true, wind = true, snow = true, blizzard = true, mist = true, heat = true }
@@ -204,6 +206,8 @@ function LiveEvents.start(self: LiveEvents, userId: number, kind: any, minutes: 
 			return nil, "bad strength"
 		end
 		out.ef = ef
+	elseif kind == "coins" then
+		minutes = LiveEvents.COINS_MINUTES
 	end
 	local msg = if type(payload.message) == "string" then string.sub(string.match(payload.message, "^%s*(.-)%s*$") or "", 1, LiveEvents.MAX_MESSAGE) else ""
 	if kind == "banner" and msg == "" then

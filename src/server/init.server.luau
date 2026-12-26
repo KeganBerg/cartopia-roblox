@@ -588,6 +588,10 @@ Rave.start(remotes)
 local live = LiveEvents.roblox();
 -- (Its extra tornadoes and Hub events join the server's own timetables: shared/HostEvents.)
 (require(ReplicatedStorage.Shared:WaitForChild("HostEvents")) :: any).start()
+-- (And its 2x Coins hour doubles what everyone earns: server/Boosts.)
+boosts.hour = function(): boolean
+	return (require(ReplicatedStorage.Shared.HostEvents) :: any).coinsUntil(workspace:GetServerTimeNow()) ~= nil
+end
 -- Frostfall Cavern's crystal puzzle (server/IceCave, shared/IceCave).
 IceCave.start(remotes, function(player: Player, text: string)
 	-- (Kept with their account: server/Prefs.)
@@ -5018,7 +5022,9 @@ do
 				return paid
 			end,
 			boost = function(userId: number, kind: string): number
-				local ok, m = pcall(boosts.mult, boosts, userId, kind)
+				-- (Without the owner's 2x Coins hour: server/Storms multiplies the pay itself by this, and
+				-- visitorPrize then adds the hour, so here it would count twice.)
+				local ok, m = pcall(boosts.bought, boosts, userId, kind)
 				return if ok and type(m) == "number" then m else 1
 			end,
 			-- A job shift or a heist under way: no probes and no core punch.
