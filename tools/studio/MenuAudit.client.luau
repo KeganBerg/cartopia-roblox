@@ -192,8 +192,14 @@ local function emit(shot, data)
 end
 
 -- The button behind a tab, page button or tile whose words start with `tap`, and its action.
-local function tapWords(tap)
-	for _, d in gui:GetDescendants() do
+local tapWords
+function tapWords(tap, within)
+	-- (In the open menu first: "Cars" is a HUD button as well as a Store tab.)
+	local open = gui:FindFirstChild("Panel", true)
+	if not within and open and tapWords(tap, open) then
+		return true
+	end
+	for _, d in (within or gui):GetDescendants() do
 		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible and string.find(string.lower(d.Text), string.lower(tap), 1, true) then
 			local b = if d:IsA("GuiButton") then d else d:FindFirstAncestorWhichIsA("GuiButton")
 			while b do

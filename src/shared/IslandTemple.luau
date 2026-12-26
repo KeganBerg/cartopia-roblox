@@ -1275,7 +1275,7 @@ local function vaultPieces(): Out
 			local tv = -W.len + 8 + k * 8
 			vb("Sconce", "Block", e * (W.half - 0.35), y0 + 7.5, tv, 0.7, 1.2, 1, GOLD_D, "Metal")
 			vb("SconceCup", "Cylinder", e * (W.half - 0.8), y0 + 8.2, tv, 0.6, 0.9, 0.9, "#3a3532", "Metal", { rz = HALF_PI })
-			vb("SconceFire", "Ball", e * (W.half - 0.8), y0 + 8.75, tv, 0.7, 0.9, 0.7, "#ff9a2f", "Neon", { light = if k == 1 then { range = 18, brightness = 1.4, colour = "#ffb04a" } else nil, fire = k == 1 })
+			vb("SconceFire", "Ball", e * (W.half - 0.8), y0 + 8.75, tv, 0.7, 0.9, 0.7, "#ff9a2f", "Neon", { light = if k == 1 then { range = 18, brightness = 0.22, colour = "#ffb04a" } else nil, fire = k == 1 })
 		end
 	end
 	-- Treasure chests either side of the car, lids open, gold and gems inside.
@@ -1305,7 +1305,7 @@ local function vaultPieces(): Out
 	vb("VaultRoof", "Block", 0, y0 + H + 1, 0, W.half * 2 + 4, 2, W.len * 2 + 4, STONE[4], "Slate", { solid = true })
 	-- The great sun on the back wall.
 	local sy = y0 + 10
-	vb("VaultSun", "Cylinder", 0, sy, W.len - 0.2, 0.6, 7, 7, GOLD, "Metal", { ry = HALF_PI, light = { range = 30, brightness = 2.2, colour = "#ffcf6e" } })
+	vb("VaultSun", "Cylinder", 0, sy, W.len - 0.2, 0.6, 7, 7, GOLD, "Metal", { ry = HALF_PI, light = { range = 30, brightness = 0.2, colour = "#ffcf6e" } })
 	vb("VaultSunFace", "Cylinder", 0, sy, W.len - 0.5, 0.2, 5, 5, "#ffd84a", "Neon", { ry = HALF_PI })
 	for k = 0, 15 do
 		local a = k / 16 * math.pi * 2
@@ -1343,13 +1343,13 @@ local function vaultPieces(): Out
 			vb("GoldCoin", "Cylinder", cu - 0.4, y0 + 0.4 + ph / 2 - 0.15, cv + 0.3, 0.15, 0.8, 0.8, "#ffd84a", "Metal", { lod = "fine", rz = HALF_PI - 0.3 })
 		end
 		vb("VaultBrazier", "Cylinder", e * (W.half - 2), y0 + 1.6, -W.len + 3, 3.2, 1.2, 1.2, STONE[4], "Slate", { rz = HALF_PI, solid = true })
-		vb("VaultFire", "Ball", e * (W.half - 2), y0 + 3.8, -W.len + 3, 1.6, 1.4, 1.6, "#ff9a2f", "Neon", { light = { range = 20, brightness = 2, colour = "#ff9a2f" }, fire = true })
+		vb("VaultFire", "Ball", e * (W.half - 2), y0 + 3.8, -W.len + 3, 1.6, 1.4, 1.6, "#ff9a2f", "Neon", { light = { range = 20, brightness = 0.32, colour = "#ff9a2f" }, fire = true })
 	end
 	-- The car's round plinth: gold-rimmed, two steps, a ring of light.
 	vb("CarPlinth", "Cylinder", 0, y0 + 0.6, 0, 1.2, 14, 14, STONE[3], "Marble", { rz = HALF_PI, solid = true })
 	vb("CarPlinthTop", "Cylinder", 0, y0 + 1.6, 0, 0.8, 12, 12, "#e9dcc0", "Marble", { rz = HALF_PI, solid = true })
 	vb("CarPlinthRim", "Cylinder", 0, y0 + 2.02, 0, 0.1, 12.4, 12.4, GOLD, "Metal", { rz = HALF_PI })
-	vb("CarPlinthGlow", "Cylinder", 0, y0 + 2.1, 0, 0.06, 11.6, 11.6, "#ffcf6e", "Neon", { rz = HALF_PI, t = 0.4 })
+	vb("CarPlinthGlow", "Cylinder", 0, y0 + 2.1, 0, 0.06, 11.6, 11.6, "#8f6a2e", "Neon", { rz = HALF_PI, t = 0.4 })
 	-- The chest's stand (the chest itself, shut or open: client/IslandTemple).
 	vb("ChestStand", "Block", 0, y0 + 0.4, 9.5, 5, 0.8, 3.4, STONE[4], "Slate", { solid = true })
 	return out

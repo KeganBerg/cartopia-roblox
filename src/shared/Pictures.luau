@@ -17,6 +17,7 @@ local onClient = (function(): boolean
 	end)
 	return ok and yes == true
 end)()
+Pictures.onClient = onClient
 
 -- On a client: when each id was last asked for (server/Pictures.hurry), so a screen full of the same
 -- picture asks once, and a picture still missing later asks again.
@@ -57,6 +58,11 @@ local function watch(id: number)
 		end
 		watching[id] = nil
 	end)
+end
+
+-- Whether picture `id` is still being looked up (nothing shows for it yet).
+function Pictures.missing(id: number): boolean
+	return onClient and workspace:GetAttribute(`Splash{id}`) == nil
 end
 
 -- The content string to show for an uploaded picture's id.

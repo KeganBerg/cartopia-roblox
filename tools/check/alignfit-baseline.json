@@ -112,6 +112,7 @@
   "l-m-stack-1 GROUP HIGH EditBar/Tools/Face/Row",
   "l-m-stack-2 GROUP HIGH EditBar/Tools/Face/Row",
   "l-m-store GROUP LOW Grid/Frame/Face/Stage",
+  "l-m-trade GROUP OFF-CENTRE BottomBar/SOCIAL/Frame/Face",
   "l-m-upgrade-pizza GROUP OFF-CENTRE Face/Body/List/Preview",
   "l-m-upgrade-pizza UNEVEN GAPS Face/Body/List/Themes [TextButton,TextButton,TextButton,TextButton,TextButton]",
   "l-m-welcome GROUP OFF-CENTRE BottomBar/SOCIAL/Frame/Face",

@@ -3569,6 +3569,12 @@ do
 					local width = math.min(720, units - 200) - 28
 					list.AbsoluteSize = roblox.Vector2.new(width * k.Scale, 400)
 					emu.require(client.Panels.MyCars).relayout()
+					-- (With few cars the panel narrows, and the list is laid out again at that width.)
+					local narrow = emu.require(client.Panels.MyCars).width
+					if narrow then
+						list.AbsoluteSize = roblox.Vector2.new((narrow - 28) * k.Scale, 400)
+						emu.require(client.Panels.MyCars).relayout()
+					end
 				end
 			end
 			p = string.gsub(string.gsub(p, ":", "-"), "@", "-")

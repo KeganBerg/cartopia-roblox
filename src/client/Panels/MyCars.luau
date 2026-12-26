@@ -28,6 +28,7 @@ local PHONE_W = 200
 local TILE_H = 166
 local GAP = 12
 local PIC_H = 96
+local FULL = 640 -- the panel at its tallest
 local INK = Color3.fromHex("#1b2440")
 
 -- The player's cars in picker order: the one you're in, the one parked, your race car, then the
@@ -88,7 +89,7 @@ local function status(parent: Instance, text: string, top: string, bottom: strin
 end
 
 function MyCars.open(ctx: any): Instance
-	local overlay, _sheet, body, extras = Ui.panel(ctx.gui, "My Cars", { width = 4 * TILE_W + 3 * GAP + 28 + 12 + 6 + 20, height = 640, onClose = ctx.close })
+	local overlay, sheet, body, extras = Ui.panel(ctx.gui, "My Cars", { width = 4 * TILE_W + 3 * GAP + 28 + 12 + 6 + 20, height = FULL, onClose = ctx.close })
 
 	-- The wait till the next car can come, in the title bar while it counts down.
 	local cool = Ui.new("Frame", { Name = "Cooldown", LayoutOrder = 1, Size = UDim2.fromOffset(96, 34), BackgroundColor3 = Ui.WHITE, Visible = false, Parent = extras }, {
@@ -99,7 +100,7 @@ function MyCars.open(ctx: any): Instance
 	local coolText = Ui.text({ Name = "Wait", Text = "", TextSize = 20, TextColor3 = INK, Size = UDim2.fromScale(1, 1), Parent = cool })
 
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 14), Parent = list })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 2), Parent = list })
 	local grid = Ui.new("UIGridLayout", {
 		CellSize = UDim2.fromOffset(TILE_W, TILE_H),
 		CellPadding = UDim2.fromOffset(GAP, GAP + 2),
@@ -248,11 +249,23 @@ function MyCars.open(ctx: any): Instance
 		-- (On a phone, where the HUD is drawn small, bigger tiles: three to a row.)
 		local tileW = if k < 0.8 then PHONE_W else TILE_W
 		local n = math.max(1, math.floor((w + GAP) / (tileW + GAP)))
+		-- Fewer cars than fit across: the panel narrows to them instead of leaving half of it empty
+		-- (the list's new width brings this back round with that many columns).
+		local want = math.max(2, #all)
+		local limit = (sheet.Parent :: Instance):FindFirstChildOfClass("UISizeConstraint")
+		if limit and want < n then
+			limit.MaxSize = Vector2.new(want * tileW + (want - 1) * GAP + 28 + 12 + 6 + 20, limit.MaxSize.Y)
+			MyCars.width = limit.MaxSize.X
+		end
+		-- And it's only as tall as its rows (or its "No cars yet").
+		local lines = math.ceil(#all / n)
+		Ui.fitPanel(sheet, if lines == 0 then 300 else lines * TILE_H + (lines - 1) * (GAP + 2) + 10 + 2, FULL)
 		grid.CellSize = UDim2.new(1 / n, -math.ceil(GAP * (n - 1) / n) - math.ceil(list.ScrollBarThickness / n), 0, TILE_H)
 	end
 	columns()
 	-- (For previews, which lay nothing out: tiles fitted to the size they set.)
 	MyCars.list = list
+	MyCars.width = nil
 	MyCars.relayout = function()
 		laidW = -1
 		columns()

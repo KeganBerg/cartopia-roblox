@@ -2076,13 +2076,10 @@ function Landscape.field(x: number, z: number, season: string?): string
 end
 
 -- Red rock (the Sundown Badlands' cliffs, and the rim by the +x/+z corner) at height y, with the
--- ground's slope there: bands of red Sandstone and pale Limestone in the sheer faces, Sandstone on
--- the steeper tops, Sand on the gentle slopes and scree. (shared/Desert uses it for its own cliffs.)
+-- ground's slope there: Sandstone, whose own texture is laid in strata, Sand on the gentle slopes
+-- and scree. (No bands of Limestone: it draws golden yellow in ruled lines, Studio 2026-12-26.
+-- shared/Desert uses it for its own cliffs.)
 function Landscape.redRock(x: number, y: number, z: number, slope: number): string
-	if slope > 1.1 then
-		local band = math.floor((y + 10 * fbm(x / 140, z / 140, 421, 2)) / 18) % 4
-		return if band == 1 then "Limestone" else "Sandstone"
-	end
 	if slope > 0.55 then
 		return "Sandstone"
 	end
@@ -2091,25 +2088,15 @@ end
 
 -- The rock at height y in the rim's grey cliff faces. A sheer face is nearly all "deep" voxels,
 -- which were one plain fill: a single texture tiled over 200 studs of cliff, repeating like carpet
--- from afar (Studio, 2026-12-26). In winter the snow of its top hangs down over it in uneven
--- tongues (from baseMaterial's own snow line), more is banked at its foot, and between them only
--- thin level ledges hold any: broad snow all over the face read as camouflage stripes (Studio,
--- the same day). The rest of the year the strata tilt and wander across it.
+-- from afar (Studio, 2026-12-26). In winter the faces are all under snow, their own folds shading
+-- it: bare stone in bands read as a row of dark trees along the foot, and in patches as stains or
+-- camouflage (Studio, the same day). The rest of the year the strata tilt and wander across it.
 -- server/Landscape asks per voxel.
 function Landscape.cliffRock(x: number, y: number, z: number, season: string?): string
-	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	if season == "winter" then
-		local lift = y - EDGE_Y
-		-- (Long sweeps with smaller ones on them: evenly spaced tongues read as teeth.)
-		local cap = 128 - 110 * (fbm(along / 170, y / 200, 443, 2) - 0.4) - 34 * (fbm(along / 37 + y / 50, y / 60, 451, 2) - 0.5)
-		local foot = 6 + 26 * fbm(along / 48, 0, 446, 2)
-		if lift > cap or lift < foot or fbm(along / 80, y / 7, 447, 2) > 0.76 then
-			return "Snow"
-		end
-		-- (Slate all over: its fine grain is the one grey stone that doesn't repeat like carpet, and
-		-- it runs on into the smooth far mountains. Mixed with Rock the two read as patches, Studio.)
-		return "Slate"
+		return "Snow"
 	end
+	local along = x + z -- (a face runs along x or along z; either way this runs along it)
 	local tilt = 10 * math.sin(along / 210) + 22 * fbm(along / 90, y / 90, 405, 2)
 	local band = math.floor((y - EDGE_Y + tilt) / 26) % 3
 	return if band == 0 then "Slate" else "Rock"
@@ -2223,8 +2210,12 @@ local function baseMaterial(x: number, z: number, s: Sample, slope: number, seas
 		if lift > snowy or (winter and slope < 0.5) then
 			return "Snow"
 		end
+		if winter then
+			-- (The slopes between, as the cliffs.)
+			return Landscape.cliffRock(x, s.h, z, season)
+		end
 		if slope > 0.6 or lift > 60 then
-			return if winter then "Slate" else "Rock"
+			return "Rock"
 		end
 		-- The scree: loose stone and earth, tufts of grass where it's flattest.
 		local mix = fbm(x / 40, z / 40, 407, 2)

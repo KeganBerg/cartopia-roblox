@@ -994,6 +994,19 @@ function Derby.build(parent: Instance): Model
 		sign(board, Enum.NormalId.Back, "DERBY ENTRY", Vector2.new(640, 112), DARK)
 		local board2 = part(pits, "ArchSign", Vector3.new(half * 2 - 4, 5.6, 0.6), at(0, H - 2.4, av - 1.6), YELLOW, { Material = M.Metal })
 		sign(board2, Enum.NormalId.Front, "GOOD LUCK", Vector2.new(640, 112), DARK)
+		-- (Lit from in front, or its dark letters were lost on the dark board at night.)
+		for b, z in { [board] = 5, [board2] = -5 } do
+			local spot = Instance.new("Attachment")
+			spot.Name = "SignLight"
+			spot.Position = Vector3.new(0, 1, z)
+			local l = Instance.new("PointLight")
+			l.Color = hexc("#fff1c4")
+			l.Range = 16
+			l.Brightness = 1.2
+			l.Shadows = false
+			l.Parent = spot
+			spot.Parent = b
+		end
 		part(pits, "ArchTrim", Vector3.new(half * 2 - 3, 0.5, 1.6), at(0, H + 0.6, av + 1.6), DARK, { Material = M.Metal })
 		-- Chequered flags crossed on top.
 		for _, side in { -1, 1 } do
