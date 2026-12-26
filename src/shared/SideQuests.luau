@@ -1692,7 +1692,7 @@ local function build(): { Quest }
 				{ x = k.x, y = k.y, z = k.z, band = { k.y - 6, k.y + 8 }, reach = 14, needs = V.CLOCK_KEY, hidden = true, text = "The east wing is open! Vale's piano waits in the ballroom. Six old posters in the village each hold a year and a note: play them oldest first." },
 				{ x = p.x, y = p.y, z = p.z, band = { p.y - 6, p.y + 8 }, reach = 10, needs = V.SONG_KEY, hidden = true, text = "Vale's own song! The cellar door by the bandstand swings open. An old service lift goes down from there, into the glacier." },
 				{ x = e.x, y = e.y, z = e.z, band = { e.y - 5, e.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The crevasses, deep in the ice. Vale came this way in 1931: his lanterns and his journal lead on." },
-				{ x = l.x, y = l.y, z = l.z, band = { l.y - 6, l.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The Silver Comet, frozen since 1931! Pull the ice gate's lever, then drive it up the tunnel. You have one minute." },
+				{ x = l.x, y = l.y, z = l.z, band = { l.y - 6, l.y + 8 }, reach = 14, needs = V.SONG_KEY, hidden = true, text = "The Silver Comet, frozen since 1931! Pull the ice gate's lever, then drive it up the tunnel. You have 75 seconds." },
 				{ x = o.x, y = o.y, z = o.z, band = { o.y - 6, o.y + 14 }, reach = 40, needs = V.OUT_KEY, hidden = true, text = "Out of the glacier! The Silver Comet, Vale's fortune and the Frost Halo are yours, Keeper of the Peak!" },
 			},
 			finish = "Secret Side Quest found!",

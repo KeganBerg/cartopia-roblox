@@ -4599,6 +4599,8 @@ MORE.lodgelobby = function(kit)
 	-- ring of heights round it, one hand pointing at the summit, five round sockets underneath,
 	-- empty, a plaque.
 	local ca = -3
+	-- (Nobody stands about in front of it: its sockets are a puzzle to see and reach.)
+	kit.open = { ca - 6, ca + 8, D - 14, D }
 	local function disc(n: string, a: number, y: number, out: number, thick: number, dia: number, c: string, m: string?): Piece
 		local p = kit:rod(n, a, y, D - 0.6 - out, thick, dia, c, m)
 		p.ry = HALF_PI
@@ -4685,7 +4687,7 @@ FIT.lodgedine = function(kit)
 		kit:box("BarPanel", -bl / 2 + 1.5 + k * 3, 0.9, D - 8.16, 2.4, 2, 0.12, "#6b4428", "Wood")
 	end
 	kit:rod("BarRail", 0, 0.65, D - 8.7, bl - 1, 0.22, BRASS, "Metal")
-	kit:spot(6.8, D - 4.6, 0, -1, nil, "staff")
+	kit:spot(3, D - 4.6, 0, -1, nil, "staff")
 	for k = 0, 4 do
 		stool(kit, -bl / 2 + 3 + k * (bl - 6) / 4, D - 10, "#6e2323")
 	end
@@ -5648,7 +5650,9 @@ function Interiors.settle(kit: any, a0: number, a1: number, b0: number, b1: numb
 	while a <= a1 do
 		local b = b0
 		while b <= b1 do
-			if not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
+			local held = kit.open -- (floor kept free: { a0, a1, b0, b1 })
+			local free = not (held and a > held[1] and a < held[2] and b > held[3] and b < held[4])
+			if free and not (math.abs(a) < 4 and b < door) and clear(kit.out, a, b, 1) then
 				table.insert(spots, { a, b })
 			end
 			b += step

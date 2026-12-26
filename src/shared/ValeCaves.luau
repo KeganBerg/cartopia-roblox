@@ -725,7 +725,8 @@ end
 
 -- ---- The escape tunnel -------------------------------------------------------------------------------
 
-Caves.ESCAPE_TIME = 60
+-- (75, not 60: played in Studio 2026-12-26, one bad knock cost the whole minute.)
+Caves.ESCAPE_TIME = 75
 Caves.TUNNEL_HALF = 14
 export type Step = { x: number, y: number, z: number, yaw: number, s: number, bend: number }
 Caves.PATH = {} :: { Step }

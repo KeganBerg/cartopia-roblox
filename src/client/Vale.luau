@@ -5,7 +5,7 @@
 -- pins, the summit ridge's gusts, Devil's Drop's gold flags, the mark under the lake after dark,
 -- the clock's sockets, the east wing's chain, every room under the mountain (built when you're
 -- about to step in, cleared once you've gone), Steamvale's vents, the crevasses' cracking slabs,
--- wind and checkpoints, the Comet in its ice, and the minute's drive out with the roof coming down.
+-- wind and checkpoints, the Comet in its ice, and the 75 seconds' drive out with the roof coming down.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1071,6 +1071,21 @@ function ClientVale.start()
 						local f = flash(if result == "won" then "#ffffff" else "#d9edf7", 0.35)
 						if result == "won" then
 							sfx("win")
+							-- (The car's heading is kept by client/CarDrive, which would turn it straight
+							-- back: told the way out once the server's set it down there.)
+							task.spawn(function()
+								local out = v3(Places.SNOUT_OUT)
+								for _ = 1, 40 do
+									task.wait(0.05)
+									local _, root = body()
+									if root and (root.Position - out).Magnitude < 30 then
+										pcall(function()
+											(require(script.Parent.CarDrive) :: any).place(CFrame.new(root.Position) * CFrame.Angles(0, Places.SNOUT_YAW, 0))
+										end)
+										return
+									end
+								end
+							end)
 						else
 							sfx("error")
 						end

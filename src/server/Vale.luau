@@ -3,7 +3,7 @@
 -- places; client/Vale draws it all and asks). It checks they're really where they say, keeps what
 -- they've found with their side quests (flags "vale.*": the quest's steps need them, shared/
 -- SideQuests "cometvault"), counts Devil's Drop's twelve flags as they ski past, and runs the
--- minute's drive out of the glacier in a borrowed Silver Comet.
+-- timed drive out of the glacier in a borrowed Silver Comet.
 --
 --   Vale  RemoteEvent  client -> server: ("take", pin id) | ("place", pin id) | ("press", key id) |
 --                      ("lever", "") | ("leave", "")
@@ -11,7 +11,7 @@
 --                      ("flags", "", "<so far>") on the way down, ("escape", "", "go" | "won" |
 --                      "late" | "left")
 --   Player attributes: Vale (shared/Vale encode), ValeFlags (a bit for each flag this run), ValeRun
---   (the server time the minute's up at, while they're driving out), Rental = "comet".
+--   (the server time the time's up at, while they're driving out), Rental = "comet".
 
 local roblox: any = (getfenv(1) :: any).game
 local function shared(name: string): any
@@ -30,7 +30,7 @@ Server.__index = Server
 
 local REACH = 14 -- how close (studs) to a thing counts as being at it
 local FLAG_MEMORY = 150 -- seconds a run's flags are kept: long past the slowest way down
-local WARM = 2.5 -- seconds to look round before the minute starts
+local WARM = 2.5 -- seconds to look round before the time starts
 local LATE = 0.5 -- and past its end, for the network
 Server.WARM = WARM
 

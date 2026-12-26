@@ -14,7 +14,7 @@
 --      note. The six in date order; a wrong note starts the song again. The cellar opens.
 --   5. The cellar's cage lift down into the glacier.
 --   6. The crevasses: ice bridges, cracking slabs, a wind tunnel, three checkpoints, Vale's journal.
---   7. The vault: the lever frees the Comet from its ice, and there's a minute to drive it up the
+--   7. The vault: the lever frees the Comet from its ice, and there are 75 seconds to drive it up the
 --      tunnel and out of the glacier's snout.
 --
 -- This is the rules and what's saved (plain arithmetic, for server/Vale, client/Vale and the tests).
