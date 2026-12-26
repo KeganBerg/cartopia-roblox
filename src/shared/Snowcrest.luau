@@ -77,6 +77,11 @@ Snow.TRAILS = {
 } :: { [string]: { { number } } }
 -- The broken cable car's line down from its station (shared/SnowPlaces' pylons and cable).
 Snow.OLD_LINE = { u = -1155, v0 = 10660, v1 = 11082 }
+-- The two lifts' lines, bottom wheel to top wheel (shared/SnowLifts): { u, v } each.
+Snow.LIFTS = {
+	chair = { { -40, 10215 }, { 395, 10866 } },
+	gondola = { { 100, 10215 }, { 640, 11150 } },
+} :: { [string]: { { number } } }
 -- Mount Halvard at the back of the valley (the gondola's summit, step 3).
 Snow.HALVARD = { u = 700, v = 11230, r = 700, h = 620 }
 -- Its Terrain colours (the Glacier's blue ice and the lake's: server/Landscape sets them).

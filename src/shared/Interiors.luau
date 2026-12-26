@@ -90,6 +90,9 @@ Interiors.KINDS = {
 	rescuehut = { label = "RESCUE", awning = "#b3261e", floor = "#8f6a46", wall = "#f3ead6" },
 	bathhouse = { label = "BATHHOUSE", awning = "#1f6f78", floor = "#dfe9ea", wall = "#eef6f6" },
 	warmhut = { label = "WARM-UP HUT", awning = "#1f4e79", floor = "#9a7550", wall = "#eee6d8" },
+	-- (Up the ski lifts, shared/SnowSlopes.)
+	summitcafe = { label = "SUMMIT CAFE", awning = "#1f5f8b", floor = "#a98258", wall = "#eef3f6" },
+	halfway = { label = "HALFWAY STATION", awning = "#c8322b", floor = "#9a7550", wall = "#f1ebe0" },
 }
 -- The kinds a shop can be, picked by seed (lobby is placed, not picked).
 Interiors.ORDER = { "deli", "ramen", "boutique", "gallery", "bagels", "sushi", "juice", "vinyl", "shoes", "optics", "bistro", "games", "florist", "tea", "burgers", "books", "hotel", "bank", "pharmacy", "gym" }
@@ -114,7 +117,7 @@ table.insert(Interiors.ALL, "broker")
 table.insert(Interiors.ALL, "jeweler")
 table.insert(Interiors.ALL, "fish")
 table.insert(Interiors.ALL, "chowder")
-for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart", "lodgelobby", "lodgedine", "lodgelibrary", "rescuehut", "bathhouse", "warmhut" } do
+for _, k in { "surf", "rentals", "souvenir", "tackle", "post", "gasshop", "diner", "general", "fondue", "skirent", "tickets", "gear", "bakery", "inn", "snowmart", "lodgelobby", "lodgedine", "lodgelibrary", "rescuehut", "bathhouse", "warmhut", "summitcafe", "halfway" } do
 	table.insert(Interiors.ALL, k)
 end
 
@@ -5019,6 +5022,212 @@ MORE.bathhouse = function(kit)
 	rule.text, rule.tc, rule.font = "THE POOLS ARE HOT", "#ffffff", "LuckiestGuy"
 end
 
+-- The Summit Cafe: a coffee bar under the peak's name, a tall cake case, window tables, a round
+-- fire in the middle of the room, a map of the mountain and its runs.
+FIT.summitcafe = function(kit)
+	local W, D = kit.W, kit.D
+	chaletRoom(kit, "#a98258")
+	local cl = 17
+	counter(kit, -5, D - 6.5, cl, "#5a3a22", "#1f5f8b")
+	-- The coffee machine: a steel body, three heads, a rail of cups warming on top.
+	kit:box("CoffeeMachine", -9, 3.7, D - 6.2, 4.2, 2.2, 1.8, "#c4ccd2", "Metal")
+	kit:box("CoffeeMachineFace", -9, 4.3, D - 7.14, 3.8, 1, 0.08, "#c8322b", "Metal")
+	for k = -1, 1 do
+		kit:pole("CoffeeHead", -9 + k * 1.2, 3.95, D - 7.35, 0.35, 0.5, "#2b2f33", "Metal")
+		kit:pole("CoffeeCup", -9 + k * 1.2, 3.7, D - 7.4, 0.32, 0.4, "#ffffff")
+	end
+	for k = 0, 5 do
+		kit:pole("CupOnTop", -10.6 + k * 0.64, 5.9, D - 6.2, 0.45, 0.5, if k % 2 == 0 then "#ffffff" else "#1f5f8b")
+	end
+	kit:box("CoffeeTill", -4.6, 3.7, D - 6.3, 1.5, 1.3, 1.2, "#2b2f33", "Metal")
+	kit:box("TillScreen", -4.6, 4.2, D - 6.93, 1.2, 0.7, 0.05, "#bfe8ff", "Neon")
+	-- The cake case: glass, three shelves of cakes.
+	kit:box("CakeCase", 0.6, 3.7, D - 6.4, 4.6, 3, 1.9, "#cfe6ee", "Glass").t = 0.7
+	kit:box("CakeCaseTop", 0.6, 6.7, D - 6.4, 4.8, 0.2, 2.1, DARK_BEAM, "Wood")
+	local CAKE = { "#5a3420", "#f6d7dc", "#f2c45a", "#fff6e6", "#8e2f2f" }
+	for row = 0, 1 do
+		kit:box("CakeShelf", 0.6, 3.85 + row * 1.45, D - 6.4, 4.3, 0.08, 1.6, "#e3eef2", "SmoothPlastic")
+		for k = 0, 3 do
+			local a = -1.0 + k * 1.07
+			local c = CAKE[(k + row * 2) % #CAKE + 1]
+			kit:pole("Cake", a, 3.95 + row * 1.45, D - 6.4, 0.6, 0.9, c)
+			kit:pole("CakeCream", a, 4.55 + row * 1.45, D - 6.4, 0.12, 0.94, "#fffaf0")
+			kit:ball("CakeCherry", a, 4.75 + row * 1.45, D - 6.4, 0.2, "#c62828")
+		end
+	end
+	board(kit, -5, 9.8, cl - 1, 3.2, "#1d3d57", "COFFEE  COCOA  CAKE")
+	shelves(kit, "back", -5 - cl / 2 + 1, -5 + cl / 2 - 1, 2, "#6b4428", function(k2, a, y, b, i)
+		if i % 3 == 0 then
+			k2:box("CoffeeBag", a, y, b, 0.9, 1.3, 0.6, "#5a3a22", "Fabric")
+			k2:box("CoffeeLabel", a, y + 0.35, b - 0.33, 0.6, 0.5, 0.04, "#f3ead6")
+		elseif i % 3 == 1 then
+			k2:pole("SyrupBottle", a, y, b, 1.1, 0.4, "#c98a2b", "Glass")
+		else
+			k2:pole("MugStack", a, y, b, 1.1, 0.6, "#ffffff")
+		end
+	end, 1.25)
+	-- The fire in the middle: a stone ring, flames, a copper hood on a flue through the roof.
+	local fa, fb = 8, 13.5
+	kit:pole("FireRing", fa, 0.08, fb, 1.5, 6, "#8a8c91", "Slate", true)
+	kit:pole("FireRingTop", fa, 1.58, fb, 0.25, 6.4, "#6b6d72", "Slate")
+	kit:pole("FirePit", fa, 1.7, fb, 0.2, 4.6, "#2b2622", "Slate")
+	for k = 0, 2 do
+		local p = kit:rod("FireLog", fa, 2.15 + (k == 2 and 0.4 or 0), fb, 3, 0.55, "#5d4037", "Wood")
+		p.ry = k * 1.1
+	end
+	for k = 0, 6 do
+		local t = k / 7 * math.pi * 2
+		local r = if k == 0 then 0 else 0.9
+		local tall = 1.3 + kit:r(4100 + k) * 0.9
+		local f = kit:box("Flame", fa + math.cos(t) * r, 1.95, fb + math.sin(t) * r, 0.6, tall, 0.6, if k % 2 == 0 then "#ff8a2a" else "#ff6f1a", "Neon")
+		f.ry, f.t = t, 0.2
+		local h = kit:box("FlameHeart", fa + math.cos(t) * r, 1.9, fb + math.sin(t) * r, 0.32, tall * 0.65, 0.32, "#ffd65a", "Neon")
+		h.ry = t
+		if k == 0 then
+			h.light = { range = 18, brightness = 1.1, colour = "#ffb067" }
+		end
+	end
+	kit:pole("FireHood", fa, 7, fb, 0.5, 5.2, "#b06a3b", "Metal")
+	kit:pole("FireHood", fa, 7.5, fb, 0.9, 3.8, "#a86236", "Metal")
+	kit:pole("FireHood", fa, 8.4, fb, 1.1, 2.4, "#9c5a31", "Metal")
+	kit:pole("FireFlue", fa, 9.5, fb, kit.H - 9.7, 1.2, "#8d512c", "Metal")
+	-- A curved bench round it on two sides, cushions.
+	for _, e in { -1, 1 } do
+		kit:legged("FireBench", fa + e * 5.2, 0.08, fb, 2, 1.9, 6, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
+		kit:box("BenchCushion", fa + e * 5.2, 1.98, fb, 1.8, 0.2, 5.6, if e < 0 then "#c8322b" else "#1f5f8b", "Fabric")
+		kit:spot(fa + e * 5.2, fb - 1.5, -e, 0, 2.18)
+	end
+	kit:spot(-7, D - 4.4, 0, -1, nil, "staff")
+end
+
+MORE.summitcafe = function(kit)
+	local W, D = kit.W, kit.D
+	-- Tables along the window for the view, a mug and a slice on each.
+	for i, a in { -16, -9, -2 } do
+		cafeTable(kit, a, 6, "#8a5a33", "#6b4428", true, 3)
+		kit:pole("CocoaMug", a - 0.5, 2.7, 6.1, 0.6, 0.5, if i % 2 == 0 then "#c8322b" else "#1f5f8b")
+		kit:pole("Cocoa", a - 0.5, 3.24, 6.1, 0.08, 0.42, "#5d3a22")
+		kit:pole("CakePlate", a + 0.55, 2.7, 5.8, 0.06, 0.9, "#ffffff")
+		kit:box("CakeSlice", a + 0.55, 2.76, 5.8, 0.6, 0.4, 0.35, "#5a3420")
+		kit:box("SliceCream", a + 0.55, 3.16, 5.8, 0.6, 0.08, 0.35, "#fffaf0")
+	end
+	-- The mountain's map on the right wall: the peak, and the three runs down it in their colours.
+	local ma = W / 2 - 0.6
+	kit:box("MapFrame", ma, 5.2, 17, 0.25, 6.6, 9.6, DARK_BEAM, "Wood")
+	kit:box("MapSky", ma - 0.16, 5.5, 17, 0.06, 6, 9, "#a9d2ea")
+	for k, m in { { 0, 5.6, "#8fa6b6" }, { -2.6, 3.6, "#a3b7c4" }, { 2.8, 3.8, "#a3b7c4" } } :: { { any } } do
+		-- (Each peak a square on its corner, its foot behind the snowfield.)
+		local pk = kit:box("MapPeak", ma - 0.18 - k * 0.01, 6.7 - m[2] / 2 + (if k == 1 then 2.3 else 1.2), 17 + m[1], 0.05, m[2] * 0.7, m[2] * 0.7, m[3])
+		pk.rx = math.pi / 4
+	end
+	kit:box("MapSnow", ma - 0.24, 5.5, 17, 0.05, 1.7, 9, "#f4f7fa")
+	for k, q in { { "#2e9e4f", 2.6, 1.6, 0.9 }, { "#2f7fe0", 0.9, 2.8, 0.5 }, { "#23262b", -0.8, 3.8, 0.35 } } :: { { any } } do
+		local line = kit:box("MapRun", ma - 0.29 - k * 0.01, 6, 17 + q[2], 0.04, q[3], 0.22, q[1])
+		line.rx = q[4]
+		kit:ball("MapRunPin", ma - 0.34, 6, 17 + q[2] - math.sin(q[4]) * q[3] / 2, 0.4, q[1])
+	end
+	-- Old wooden skis crossed over the bar's end, a brass bell for whoever makes the first run.
+	for _, e in { -1, 1 } do
+		local s = kit:box("WallSki", 9.5, 7.6, D - 0.55 - (e + 1) * 0.06, 0.4, 7, 0.12, "#8a5a33", "Wood")
+		s.rz = e * 0.5
+	end
+	kit:box("BellArm", 4.9, 8.2, D - 1.1, 0.3, 0.3, 1.4, DARK_BEAM, "Wood")
+	kit:pole("Bell", 4.9, 6.9, D - 1.7, 0.9, 1, "#c9a227", "Metal")
+	kit:pole("BellLip", 4.9, 6.8, D - 1.7, 0.18, 1.25, "#c9a227", "Metal")
+	kit:ball("BellClapper", 4.9, 6.75, D - 1.7, 0.3, "#8d6e14", "Metal")
+	poster(kit, -1, 16, 6.4, 3.4, 4.2, "#1d3d57", "TOP OF THE VALLEY")
+	plant(kit, W / 2 - 2.2, 4.4, 1)
+	plant(kit, -W / 2 + 2.2, D - 3, 0.9)
+	for k = 0, 2 do
+		pendant(kit, -16 + k * 7, 6, "#1f5f8b", 3)
+	end
+end
+
+-- Halfway Station's patrol room: the counter with its radio, lockers, a row of boot dryers, the
+-- snow report, skis in racks, a sledge for the hurt.
+FIT.halfway = function(kit)
+	local W, D = kit.W, kit.D
+	chaletRoom(kit, "#9a7550")
+	counter(kit, 4, D - 6.5, 14, "#5a3a22", "#c8322b")
+	kit:box("PatrolRadio", 0, 3.7, D - 6.2, 2.6, 1.5, 1.2, "#3a4a3f", "Metal")
+	kit:box("RadioFace", 0, 3.9, D - 6.84, 2.3, 1.1, 0.06, "#263029", "Metal")
+	kit:box("RadioMeter", -0.5, 4.4, D - 6.9, 0.8, 0.4, 0.04, "#fff1cc", "Neon")
+	kit:ball("RadioLamp", 0.6, 4.5, D - 6.9, 0.18, "#69f0ae", "Neon")
+	kit:pole("RadioAerial", 1, 5.2, D - 6, 2.4, 0.08, "#9e9e9e", "Metal")
+	kit:pole("Thermos", 3, 3.7, D - 6.3, 1.4, 0.6, "#c8322b", "Metal")
+	kit:pole("ThermosCup", 3, 5.1, D - 6.3, 0.3, 0.55, "#cfd8dc", "Metal")
+	for k = 0, 2 do
+		kit:box("PatrolLeaflet", 5 + k * 1.3, 3.7, D - 7.1, 0.9, 0.05, 1.2, ({ "#2e9e4f", "#2f7fe0", "#23262b" })[k + 1])
+	end
+	kit:spot(5, D - 4.4, 0, -1, nil, "staff")
+	-- The snow report over the counter: a line for each run.
+	board(kit, 4, 12, 15, 1.9, "#c8322b", "SNOW REPORT")
+	kit:box("ReportFrame", 4, 6.1, D - 0.68, 15.4, 5.6, 0.2, DARK_BEAM, "Wood")
+	for k, r in { { "BUNNY SLOPE", "#2e9e4f" }, { "EDELWEISS GLIDE", "#2f7fe0" }, { "DEVIL'S DROP", "#3a3f46" } } do
+		local y = 9.9 - (k - 1) * 1.75
+		kit:box("ReportDot", -2.4, y + 0.3, D - 0.86, 1, 1, 0.08, r[2])
+		local name = kit:box("ReportName", 2.2, y, D - 0.86, 7.6, 1.55, 0.08, "#1d2b36")
+		name.text, name.tc, name.font = r[1], "#ffffff", "LuckiestGuy"
+		local open = kit:box("ReportOpen", 8.6, y, D - 0.86, 4.2, 1.55, 0.08, "#1b6e43")
+		open.text, open.tc, open.font = "OPEN", "#ffffff", "LuckiestGuy"
+	end
+	skiRack(kit, 1, 5, 17, 5)
+end
+
+MORE.halfway = function(kit)
+	local W, D = kit.W, kit.D
+	-- Lockers along the left wall, a bench before them.
+	for k = 0, 6 do
+		local b = 5 + k * 1.9
+		local c = if k % 2 == 0 then "#1f5f8b" else "#2a719f"
+		kit:box("Locker", -W / 2 + 1.5, 0.08, b, 2, 7, 1.8, c, "Metal", true)
+		kit:box("LockerDoor", -W / 2 + 2.54, 0.4, b, 0.08, 6.4, 1.6, "#3a86b8", "Metal")
+		for q = 0, 2 do
+			kit:box("LockerSlot", -W / 2 + 2.6, 5.6 + q * 0.3, b, 0.04, 0.12, 1, "#16405c", "Metal")
+		end
+		kit:box("LockerHandle", -W / 2 + 2.64, 3.4, b + 0.55, 0.12, 0.6, 0.14, "#e0e0e0", "Metal")
+	end
+	kit:legged("LockerBench", -W / 2 + 6, 0.08, 10.5, 1.8, 1.8, 10, "#a0784f", "WoodPlanks", true, DARK_BEAM, "Wood")
+	kit:spot(-W / 2 + 6, 8, -1, 0, 1.88)
+	-- Boot dryers on the back wall by the lockers: pegs with boots upside down.
+	kit:box("DryerBoard", -11, 2.4, D - 0.8, 8, 4.4, 0.4, PINE_WOOD, "WoodPlanks")
+	for row = 0, 1 do
+		for k = 0, 3 do
+			local a, y = -13.7 + k * 1.8, 3 + row * 2.1
+			kit:rod("DryerPeg", a, y + 0.4, D - 1.3, 1, 0.2, "#9e9e9e", "Metal").ry = HALF_PI
+			local c = SKI[(k * 2 + row) % #SKI + 1]
+			kit:box("DryBoot", a, y + 0.4, D - 1.7, 0.75, 1.2, 0.8, c, "SmoothPlastic")
+			kit:box("DryBootToe", a, y + 1.3, D - 1.95, 0.75, 0.5, 1.3, c, "SmoothPlastic")
+			kit:box("DryBootBuckle", a, y + 0.8, D - 2.13, 0.6, 0.12, 0.06, "#e0e0e0", "Metal")
+		end
+	end
+	-- The rescue sledge by the door: a red shell on runners, blankets strapped in, long handles.
+	local sa, sb = 13.5, 22
+	kit:box("SledgeShell", sa, 0.7, sb, 3, 0.9, 7.6, "#c8322b", "SmoothPlastic", true)
+	kit:box("SledgeBlanket", sa, 1.55, sb + 0.3, 2.4, 0.5, 6, "#f3ead6", "Fabric")
+	for _, e in { -1.6, 1.6 } do
+		kit:box("SledgeStrap", sa, 1.62, sb + e, 2.6, 0.5, 0.35, "#22262b", "Fabric")
+	end
+	for _, e in { -1, 1 } do
+		kit:box("SledgeRunner", sa + e * 1.2, 0.08, sb, 0.2, 0.6, 7, "#cfd8dc", "Metal")
+		local h = kit:rod("SledgeHandle", sa + e * 0.9, 2.2, sb - 5, 3.4, 0.16, "#9e9e9e", "Metal")
+		h.ry, h.rz = HALF_PI, 0.55
+	end
+	-- Red patrol jackets on pegs, a mountain clock.
+	for k = 0, 2 do
+		local b = 19.6 + k * 2
+		kit:box("JacketPeg", -W / 2 + 0.8, 7.4, b, 0.8, 0.2, 0.2, DARK_BEAM, "Wood")
+		kit:box("PatrolJacket", -W / 2 + 0.95, 4.4, b, 0.7, 3, 1.5, "#c62828", "Fabric")
+		kit:box("JacketCross", -W / 2 + 1.33, 5.6, b, 0.06, 0.9, 0.28, "#ffffff")
+		kit:box("JacketCross", -W / 2 + 1.33, 5.91, b, 0.06, 0.28, 0.9, "#ffffff")
+	end
+	poleBarrel(kit, W / 2 - 3, 19.5)
+	plant(kit, -W / 2 + 2.4, D - 2.6, 0.8)
+	for k = 0, 1 do
+		pendant(kit, -W / 6 + k * W / 3, 11, "#c8322b", 3.2)
+	end
+end
+
 -- The warm-up hut on Lake Glassmere's shore: a stove with benches round it, fish on the wall, a
 -- soup counter, ice skates and augers, tyres with studs for the ice.
 FIT.warmhut = function(kit)
@@ -5269,7 +5478,7 @@ end
 
 -- sign: the shop's name and its shopfront sign's lettering ({ name, font, tc }), for the board
 -- over its back wall.
-local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true }
+local CENTRED = { fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
 function Interiors.unit(kind: string, W: number, seed: number, sign: { [string]: any }?): { Piece }
 	local info = Interiors.KINDS[kind]
 	assert(info, `no business kind {kind}`)

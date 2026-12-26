@@ -67,6 +67,9 @@ local function spotIn(f: Frame, kind: string, make: () -> { Piece }, city: boole
 	return { x = f.x, y = f.y + SINK, z = f.z, yaw = f.yaw, kind = kind, city = city, make = make }
 end
 
+-- (For the ski lifts' places, shared/SnowSlopes.)
+Places.frameAt, Places.inside, Places.spotIn = frameAt, inside, spotIn
+
 local PADS = Snow.PADS
 -- Each place's frame, on its pad.
 local LODGE = frameAt(PADS.lodge.u, PADS.lodge.v + 15, 0, 1, PADS.lodge.y + 0.6)
@@ -85,6 +88,7 @@ local function shop(key: string, w: number, kind: string, name: string, sub: str
 	return { key = key, a = 0, b = 0, ia = 0, ib = 1, w = w, kind = kind, name = name, sub = sub, storeys = storeys, wall = look[1], timber = look[2], trim = look[3], shutter = look[4], roof = look[5], sign = look[6], tc = look[7], bare = bare }
 end
 local LODGE_LOOK = { "#ece2cf", "#5f3f28", "#f3ead8", "#23402f", "#3f4a45", "#23402f", "#ffe7a6" }
+Places.shop = shop
 Places.BUILDINGS = {
 	lobby = { at = LODGE, seed = 2, shop = shop("lobby", 64, "lodgelobby", "HOLLOWMERE LODGE", "EST 1924", 2, LODGE_LOOK, { [-1] = "all", [1] = "all" }) },
 	dining = { at = inside(LODGE, 58, 5, 0), seed = 3, shop = shop("dining", 48, "lodgedine", "THE DINING ROOM", "DINNER AT SEVEN", 1, LODGE_LOOK, { [-1] = "all", [1] = "windows" }) },

@@ -41,7 +41,7 @@ Woods.RESERVED = {
 	{ -440, 11250, 320 }, -- the Vale Glacier's tongue
 }
 -- Under the lifts (shared/SnowLifts): the chairlift, the gondola.
-Woods.LIFTS = { { { -40, 10215 }, { 330, 10880 } }, { { 100, 10215 }, { 650, 11235 } } }
+Woods.LIFTS = { Snow.LIFTS.chair, Snow.LIFTS.gondola }
 
 local function hash(a: number, b: number, c: number): number
 	local s = math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453

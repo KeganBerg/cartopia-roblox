@@ -211,4 +211,70 @@ function Runs.near(u: number, v: number): (number?, number, string, number, numb
 	return math.max(best, 0), sum / all, names[key], s, off
 end
 
+-- ---- Gates and kickers --------------------------------------------------------------------------
+
+-- A gate stands across part of the run, first to one side of its line, then to the other; you go
+-- between its two flagged poles.
+export type Gate = { s: number, off: number, u: number, v: number, h: number, du: number, dv: number }
+Runs.GATE_HALF = 7.5 -- half the way between its poles
+local gateLists: { [string]: { Gate } } = {}
+function Runs.gates(key: string): { Gate }
+	local have = gateLists[key]
+	if have then
+		return have
+	end
+	local r = Runs.BY_KEY[key]
+	local len = Runs.line(key).len
+	local out: { Gate } = {}
+	for i = 1, r.gates do
+		local s = len * i / (r.gates + 1)
+		-- (Clear of a kicker: before you're lined up for it or well after you've landed.)
+		for _, j in r.jumps or {} do
+			local d = s - j * len
+			if d > -40 and d < 70 then
+				s = j * len + (if d < 0 then -40 else 70)
+			end
+		end
+		local off = (if i % 2 == 0 then 1 else -1) * (r.half - Runs.GATE_HALF) * 0.62
+		local u, v, h, du, dv = Runs.at(key, s)
+		table.insert(out, { s = s, off = off, u = u - dv * off, v = v + du * off, h = h, du = du, dv = dv })
+	end
+	gateLists[key] = out
+	return out
+end
+
+-- The kickers: ramps of packed snow in the middle of a run, KICK.len long, curving up to KICK.h.
+Runs.KICK = { len = 16, h = 3.8, half = 9 }
+-- How high a kicker stands t of the way along it (0..1).
+function Runs.kickRise(t: number): number
+	return Runs.KICK.h * t ^ 1.7
+end
+-- How much higher than the ground the snow is at (u, v): on a kicker (0 anywhere else).
+function Runs.kicker(u: number, v: number): number
+	for _, r in Runs.LIST do
+		if r.jumps then
+			local len = Runs.line(r.key).len
+			for _, j in r.jumps :: { number } do
+				local ku, kv, _, du, dv = Runs.at(r.key, j * len)
+				local a, b = u - ku, v - kv
+				if math.abs(a) < 30 and math.abs(b) < 30 then
+					local along, across = a * du + b * dv, -a * dv + b * du
+					if along >= 0 and along <= Runs.KICK.len and math.abs(across) <= Runs.KICK.half then
+						return Runs.kickRise(along / Runs.KICK.len)
+					end
+				end
+			end
+		end
+	end
+	return 0
+end
+
+-- The Magic Carpet up to Bunny Slope's start: a moving belt from the depot's side to the knoll.
+Runs.CARPET = { u0 = 420, v0 = 10049, u1 = 493, v1 = 10115, speed = 12, half = 3 }
+
+function Runs.clock(ms: number): string
+	local t = math.max(0, math.floor(ms / 10 + 0.5))
+	return string.format("%d:%02d.%02d", t // 6000, (t // 100) % 60, t % 100)
+end
+
 return Runs
