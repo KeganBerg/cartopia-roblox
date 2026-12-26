@@ -7,7 +7,7 @@
 --     lune run tools/emulate/sidequests.luau build/place.rbxl [out.json]
 --   node tools/emulate/render.mjs <web> build/sidequests.json build/sq.png - '<camera printed>'
 --
--- AT: the giver, or which step's spot (1..n) the camera looks at. VIEW: the camera's distance
+-- NIGHT=1: after dark. AT: the giver, or which step's spot (1..n) the camera looks at. VIEW: the camera's distance
 -- (flat) and height over the spot, and its turn round it (degrees). PROGRESS: the player's
 -- "SideQuests" attribute (what's been done changes what stands where).
 
@@ -43,6 +43,7 @@ local game = emu.game
 local RS = game:GetService("ReplicatedStorage")
 local Client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Landscape = emu.require(RS.Shared.Landscape)
+local Desert = emu.require(RS.Shared.Desert)
 local Quests = emu.require(RS.Shared.SideQuests)
 local out = process.args[2] or "build/sidequests.json"
 
@@ -55,6 +56,11 @@ if AT == "giver" then
 else
 	local s = q.steps[tonumber(AT)]
 	tx, ty, tz = s.x, s.y, s.z
+end
+-- (LOOK=x,y,z: round this point instead, for a look at what stands near.)
+if process.env.LOOK then
+	local at = string.split(process.env.LOOK, ",")
+	tx, ty, tz = tonumber(at[1]), tonumber(at[2]), tonumber(at[3])
 end
 local view = {}
 for n in string.gmatch(process.env.VIEW or "26,9,0", "[^,]+") do
@@ -109,6 +115,12 @@ if process.env.FARMS ~= "0" then
 	local Farmland = emu.require(Client.Farmland)
 	Farmland.start()
 end
+-- NIGHT=1: after dark, whatever the time (what shows only then: the lost hiker's flashlight).
+if process.env.NIGHT == "1" then
+	emu.require(RS.Shared.Game.clock).isNight = function()
+		return true
+	end
+end
 local SideQuests = emu.require(Client.SideQuests)
 SideQuests.start()
 for _ = 1, tonumber(process.env.FRAMES or "600") do
@@ -141,6 +153,17 @@ if process.env.EXTRA == "lantern" then
 		end
 	end
 end
+-- FINDS=1: the badlands' gold nuggets in their hiding spots too (client/DesertNuggets).
+if process.env.FINDS == "1" then
+	local f = Instance.new("Folder")
+	f.Name = "Finds"
+	f.Parent = game.Workspace
+	for _, n in emu.require(RS.Shared.DesertNuggets).LIST do
+		local m = emu.require(Client.DesertNuggets)._build(n)
+		m:PivotTo(CFrame.new(n.x, n.y, n.z))
+		m.Parent = f
+	end
+end
 local parts = {}
 local sq = game.Workspace:FindFirstChild("SideQuests")
 if sq and process.env.LIST then
@@ -155,7 +178,7 @@ local function near(p)
 	return (Vector3.new(p.X, 0, p.Z) - Vector3.new(tx, 0, tz)).Magnitude < R
 end
 local counts = {}
-for _, name in { "Farmland", "SideQuests" } do
+for _, name in { "Farmland", "SideQuests", "Finds" } do
 	local folder = game.Workspace:FindFirstChild(name)
 	local n = 0
 	if folder then
@@ -233,8 +256,10 @@ for gx = math.floor((tx - R) / G), math.floor((tx + R) / G) do
 		if (Vector3.new(cx, 0, cz) - Vector3.new(tx, 0, tz)).Magnitude > R then
 			continue
 		end
-		local h = Landscape.sample(cx, cz).h
-		table.insert(parts, { shape = "Block", cf = { cx, h - 2, cz, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, size = { G, 4, G }, color = process.env.GROUND or "e9eee9", transparency = 0, material = "Snow" })
+		-- (Past the rim, the Sundown Badlands' own ground.)
+		local sandy = Desert.near(cx, cz)
+		local h = if sandy then Desert.sample(cx, cz).h else Landscape.sample(cx, cz).h
+		table.insert(parts, { shape = "Block", cf = { cx, h - 2, cz, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, size = { G, 4, G }, color = process.env.GROUND or (if sandy then "d9a86c" else "e9eee9"), transparency = 0, material = if sandy then "Sand" else "Snow" })
 	end
 end
 fs.writeFile(out, serde.encode("json", { parts = parts }))

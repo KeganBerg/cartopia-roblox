@@ -223,6 +223,12 @@ local function holdThing(f: Folk, what: string)
 			add(part(m, Vector3.new(0.05, 0.9, 0.05), "#2b2b2e", nil, Enum.Material.Metal), CFrame.new(math.cos(a) * 0.42, -1.35, math.sin(a) * 0.42))
 		end
 		add(part(m, Vector3.new(0.3, 0.8, 0.8), "#2b2b2e", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, -1.9, 0) * UP)
+	elseif what == "flashlight" then
+		-- A chunky flashlight held up, its lens glowing (its beam: client/DesertQuests).
+		add(part(m, Vector3.new(1.3, 0.36, 0.36), "#2b2f33", Enum.PartType.Cylinder, Enum.Material.Metal), CFrame.new(0, 0.35, 0.1) * UP)
+		add(part(m, Vector3.new(0.4, 0.62, 0.62), "#f5b82e", Enum.PartType.Cylinder), CFrame.new(0, 1.05, 0.1) * UP)
+		add(part(m, Vector3.new(0.06, 0.5, 0.5), "#fff6d0", Enum.PartType.Cylinder, Enum.Material.Neon), CFrame.new(0, 1.27, 0.1) * UP)
+		add(part(m, Vector3.new(0.12, 0.2, 0.1), "#d8382e"), CFrame.new(0, 0.5, 0.29))
 	elseif what == "clipboard" then
 		add(part(m, Vector3.new(1.2, 1.6, 0.08), "#8d6b44", nil, Enum.Material.Wood), CFrame.new(0, 0.5, 0.15) * CFrame.Angles(-0.6, 0, 0))
 		add(part(m, Vector3.new(1.0, 1.3, 0.04), "#fafafa"), CFrame.new(0, 0.48, 0.2) * CFrame.Angles(-0.6, 0, 0))
@@ -262,6 +268,15 @@ local function dress(f: Folk, look: any)
 		on(part(m, Vector3.new(0.03, 0.29, 0.29) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.05, -0.008, UP)
 		on(egg(m, Vector3.new(0.018, 0.03, 0.018) * K, "#ff7a1a"), HEAD, 0.07, 0.075, 0.07)
 		on(part(m, Vector3.new(0.006, 0.03, 0.03) * K, "#2f8bff"), HEAD, 0.075, 0.085, 0.07, CFrame.Angles(0, 0, 0.5))
+	elseif hat == "cowboy" then
+		-- A cowboy hat: a wide brim rolled up at the sides, a pinched crown, a leather band.
+		on(egg(m, Vector3.new(0.3, 0.03, 0.36) * K, hc, Enum.Material.Fabric), HEAD, 0, 0.068, -0.005)
+		for _, s in { -1, 1 } do
+			on(egg(m, Vector3.new(0.08, 0.026, 0.33) * K, hc, Enum.Material.Fabric), HEAD, s * 0.128, 0.08, -0.005, CFrame.Angles(0, 0, s * 0.42))
+			on(egg(m, Vector3.new(0.1, 0.07, 0.17) * K, hc, Enum.Material.Fabric), HEAD, s * 0.026, 0.155, -0.012, CFrame.Angles(0.1, 0, s * 0.25))
+		end
+		on(part(m, Vector3.new(0.1, 0.165, 0.185) * K, hc, Enum.PartType.Cylinder, Enum.Material.Fabric), HEAD, 0, 0.108, -0.01, UP)
+		on(part(m, Vector3.new(0.022, 0.174, 0.192) * K, "#3b2416", Enum.PartType.Cylinder, Enum.Material.Leather), HEAD, 0, 0.082, -0.01, UP)
 	elseif hat == "top" then
 		on(part(m, Vector3.new(0.012, 0.25, 0.25) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.07, -0.01, UP)
 		on(part(m, Vector3.new(0.16, 0.15, 0.15) * K, hc, Enum.PartType.Cylinder), HEAD, 0, 0.15, -0.01, UP)
@@ -320,7 +335,7 @@ function QuestFolk.build(id: string, look: any, base: CFrame, parent: Instance):
 	elseif look.hair == "cap" then
 		p.look.hat = look.hatColour or p.look.hat
 	end
-	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" or look.hat == "bucket" then
+	if look.hat == "sun" or look.hat == "straw" or look.hat == "flat" or look.hat == "beret" or look.hat == "top" or look.hat == "hard" or look.hat == "bucket" or look.hat == "cowboy" then
 		-- (Cropped hair under a hat, so none pokes through its crown.)
 		if p.look.hair == "curly" or p.look.hair == "bun" or p.look.hair == "short" then
 			p.look.hair = "buzz"
@@ -397,6 +412,8 @@ function QuestFolk.update(f: Folk, t: number, eye: Vector3?)
 		right = arm(0.12, -0.15)
 	elseif hold == "brush" then
 		right = arm(-0.2, -1.2)
+	elseif hold == "flashlight" then
+		right = arm(-0.05, -1.35)
 	elseif hold == "clipboard" then
 		right = arm(-0.15, -1.0)
 	elseif hold == "pitchfork" then

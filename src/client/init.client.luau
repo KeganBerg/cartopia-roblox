@@ -389,6 +389,8 @@ local LATE = {
 	"Story", -- "Meridian Nights": its cast, the GPS to each mission, the Kings on your tail
 	"StoryRace", -- and its street races
 	"ModelShelf", -- the cars and buildings for the menus' pictures, built once you're in
+	"DesertNuggets", -- the Sundown Badlands' 25 gold nuggets and their counter
+	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
 }
 local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()

@@ -132,6 +132,11 @@ local MidnightRun = (
 		else (require :: any)("./MidnightRun")
 ) :: any
 
+local DesertQuests = (
+	if roblox
+		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DesertQuests"))
+		else (require :: any)("./DesertQuests")
+) :: any
 local IslandQuests = (
 	if roblox
 		then require(roblox:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IslandQuests"))
@@ -176,7 +181,10 @@ SideQuests.DONE = 99 -- the step a finished quest is on
 -- starts: restart) and the step needs its flag "Leg:<quest id>" (server/SideQuests).
 -- late: what the tracker says once a timed step's time has run out. restart: "giver" (back to the
 -- giver for another go: Auntie Mei's hot basket) or, by default, the step before.
-export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean? }
+-- quiet: no glowing column at it (a spot to search for: the desert's lost bones, the lost hiker).
+-- finder: the bone finder's card (client/DesertQuests) stands in for the tracker on this step.
+-- track: how far from it the tracker shows, in the desert (its places are further apart).
+export type Step = { x: number, y: number, z: number, text: string, band: { number }?, valve: string?, needs: string?, hidden: boolean?, reach: number?, timed: number?, late: string?, restart: string?, anywhere: boolean?, chase: boolean?, quiet: boolean?, finder: boolean?, track: number? }
 export type Quest = {
 	id: string,
 	name: string,
@@ -1487,6 +1495,74 @@ local function build(): { Quest }
 			finish = "Three nests of baby turtles, safe in the sea! Tali pays you from the rescue's tip jar.",
 		})
 	end
+	-- The Sundown Badlands' everyday quests (shared/DesertQuests; step 4 of the desert plan, the
+	-- usual pay).
+	do
+		local TRACK = 3600
+		local function at(p: any, text: string, extra: { [string]: any }?): Step
+			local st: any = { x = p.x, y = p.y, z = p.z, text = text, track = TRACK }
+			for k, v in extra or {} do
+				st[k] = v
+			end
+			return st
+		end
+		local function giver(g: any, name: string, say: string, thanks: string): any
+			return { name = name, x = g.x, y = g.y, z = g.z, say = say, thanks = thanks, ax = g.ax, az = g.az, ox = g.ox, oz = g.oz, desert = true }
+		end
+		-- Fossil Dig: four lost bones, found by the bone finder's beeps, dug up and brought back.
+		local f = DesertQuests.fossils()
+		local steps: { Step } = {}
+		for k, b in f.bones do
+			local B = DesertQuests.BONES[k]
+			local before = if k == 1 then "Follow your bone finder! The first bone, a" else `Got the {DesertQuests.BONES[k - 1].name}! Next, a`
+			table.insert(steps, at(b, `{before} {B.name}, is buried {B.where}. The quicker it beeps, the closer you are.`, {
+				needs = DesertQuests.dugKey(k),
+				reach = DesertQuests.DIG_REACH + 5,
+				quiet = true,
+				finder = true,
+			}))
+		end
+		table.insert(quests, {
+			id = "fossils",
+			name = "Fossil Dig",
+			secret = false,
+			giver = giver(f.giver, "Dr. Flint", "My giant is missing four bones, scattered all over the badlands! Take this bone finder, dig them up and bring them back?", "Look at that: every last bone back in place! She's the finest skeleton in the desert."),
+			steps = steps,
+			finish = "The skeleton is whole again! Dr. Flint pays you from the museum's fund.",
+		})
+		-- Water for the Spur: barrels from Gulch City's windmill well, back before the timer's out.
+		local w = DesertQuests.water()
+		table.insert(quests, {
+			id = "water",
+			name = "Water for the Spur",
+			secret = false,
+			giver = giver(w.giver, "Cookie Bea", "The taps ran dry and the lunch crowd's coming! Fill my barrels at Gulch City's windmill well and race them back, quick!", "Cold water, right on time! The chili's on me, partner."),
+			steps = {
+				at(w.well, "Fill the barrels at the Windmill Well: out along the Gulch Road, at the far end of Gulch City.", { reach = 14 }),
+				at(w.spur, "Barrels full! Race them back to the Rusty Spur before the lunch crowd gets there!", {
+					timed = w.time,
+					reach = 14,
+					late = "Too slow! The barrels leaked dry. Back to the Windmill Well to fill them up again.",
+				}),
+			},
+			stay = true,
+			finish = "Just in time for the lunch crowd! Bea pays you from the tip jar.",
+		})
+		-- Lost Hiker: after dark, a flashlight flashing up out of Rattlesnake Canyon.
+		local h = DesertQuests.hiker()
+		table.insert(quests, {
+			id = "losthiker",
+			name = "Lost in the Canyon",
+			secret = false,
+			giver = giver(h.giver, "Ranger Reyes", "A hiker never came back from Rattlesnake Canyon! After dark, watch for their flashlight, then drive them to the motel.", "Safe and sound, thanks to you. That's how we look after folks out here."),
+			steps = {
+				at(h.hiker, "After dark, look for a flashlight flashing up out of Rattlesnake Canyon, past Gulch City. Follow the light down to the hiker.", { needs = "Night", reach = 16, quiet = true }),
+				at(h.motel, "Found them! Drive the hiker back to the Starlite Motor Inn in Cactus Junction.", { needs = "Driving", reach = 16 }),
+			},
+			stay = true,
+			finish = "The hiker's safe at the Starlite Motor Inn! Ranger Reyes pays you the rescue fund's reward.",
+		})
+	end
 	-- Secret: Mango Key's Temple of the Sun (shared/IslandTemple; step 5 of the island plan). Old
 	-- Kimo on Port Sol's pier, the smugglers' cave behind Emerald Falls (their map and the carving),
 	-- four masks round the island, the Sun Altar on the crater rim, then down the Ember Shaft to the
@@ -1620,6 +1696,11 @@ SideQuests.LOOKS = {
 	lani = { skin = "#f1c27d", shirt = "#e53935", pants = "#e53935", top = "tee", shorts = true, hair = "ponytail", hairColour = "#ffd54f", hold = "binoculars", pose = "hold" },
 	bo = { skin = "#a1665e", shirt = "#f5f0e1", pants = "#455a64", top = "stripe", shorts = true, hair = "short", hairColour = "#e0e0e0", hat = "bucket", hatColour = "#6d8b3a", beard = "#e0e0e0", hold = "rod", pose = "hold" },
 	iris = { skin = "#ffdbac", shirt = "#f5f0e1", pants = "#37474f", top = "jacket", coat = "#1f3a5f", hair = "bun", hairColour = "#bdbdbd", glasses = true, pose = "wave" },
+	-- The Sundown Badlands (shared/DesertQuests): Dr. Flint, Cookie Bea, Ranger Reyes and the hiker.
+	fossils = { skin = "#e0ac69", shirt = "#d8c39a", pants = "#7a6446", top = "jacket", coat = "#a8875a", hair = "bun", hairColour = "#cfcfcf", hat = "sun", hatColour = "#cdb27c", glasses = true, hold = "clipboard", pose = "wave" },
+	water = { skin = "#8d5524", shirt = "#f3e6d0", pants = "#3e4a5a", top = "tee", hair = "bun", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#7a4a2a", apron = "#b5382a", hold = "pail", pose = "wave" },
+	losthiker = { skin = "#c68642", shirt = "#cbb888", pants = "#4d5a3a", top = "jacket", coat = "#8a7a4c", hair = "ponytail", hairColour = "#2b1d17", hat = "cowboy", hatColour = "#a98a58", hold = "map", pose = "wave" },
+	deserthiker = { skin = "#ffdbac", shirt = "#26a69a", pants = "#5d4e37", top = "hoodie", coat = "#ef6c00", hair = "curly", hairColour = "#6d4c41", hat = "beanie", hatColour = "#fdd835", hold = "flashlight", pose = "wave" },
 	-- Old Kimo, fishing off Port Sol's pier (the Temple of the Sun's first clue).
 	-- Old Mortimer, Grimsworth Manor's groundskeeper, by its chained gates with his lantern.
 	mortimer = { skin = "#e2b898", shirt = "#d8ccb0", pants = "#4a3e34", top = "jacket", coat = "#5e4a36", glasses = true, hair = "short", hairColour = "#d8d8d8", hat = "flat", hatColour = "#2a2622", beard = "#e0e0e0", hold = "lantern", pose = "hold" },
