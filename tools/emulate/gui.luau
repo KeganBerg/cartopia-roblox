@@ -400,14 +400,14 @@ local function node(g, r)
 		-- Lune never fires: done here as client/Ui.luau's displayFont and centreText do live
 		-- (16px and up: Luckiest Guy lifted 0.14 of its size; under: Builder Sans Extra Bold).
 		if g:GetAttribute("AutoText") then
-			local big = g.TextScaled or g.TextSize >= 16
+			local big = g.TextScaled or g.TextSize >= 16 or g:GetAttribute("TitleFace") == true
 			n.font, n.weight = if big then "LuckiestGuy" else "BuilderSans", if big then 400 else 800
 			local text = shownText(g)
 			local k = 0
-			if not g.TextScaled and g.TextSize >= 16 and enumName(g.TextYAlignment) == "Center" and string.find(text, "[%w%p]") then
+			if not g.TextScaled and (g.TextSize >= 16 or g:GetAttribute("TitleFace") == true) and enumName(g.TextYAlignment) == "Center" and string.find(text, "[%w%p]") then
 				k = math.floor(g.TextSize * 0.14 + 0.5)
 			elseif not string.find(text, "[%w%p]") then
-				k = g:GetAttribute("EmojiLift") or 0
+				k = g:GetAttribute("EmojiLift") or (if string.find(text, "%S") then math.floor(g.TextSize * 0.06 + 0.5) else 0)
 			end
 			local tp = n.textPad or { 0, 0, 0, 0 }
 			n.textPad = { tp[1], tp[2], k, -k }

@@ -295,12 +295,15 @@ function Ui.text(props: { [string]: any }): TextLabel
 			-- them into Luckiest Guy, so a phone and a laptop drew the same HUD line in different
 			-- faces. Studio check 2026-12-25.)
 			local base = l:GetAttribute("CrispSize")
-			l.FontFace = Ui.displayFont(if l.TextScaled then 99 elseif type(base) == "number" then base else l.TextSize)
+			-- (TitleFace: a title that shrinks to fit keeps Luckiest Guy at any size, so one long
+			-- name in a row of cards doesn't drop into the small body face.)
+			l.FontFace = if l:GetAttribute("TitleFace") then Ui.TITLE else Ui.displayFont(if l.TextScaled then 99 elseif type(base) == "number" then base else l.TextSize)
 		end
 		pick()
 		l:GetPropertyChangedSignal("TextSize"):Connect(pick)
 		l:GetPropertyChangedSignal("TextScaled"):Connect(pick)
 		l:GetAttributeChangedSignal("CrispSize"):Connect(pick)
+		l:GetAttributeChangedSignal("TitleFace"):Connect(pick)
 	end
 	local face: TextLabel? = nil
 	if props.Shadow then
@@ -365,7 +368,7 @@ local function liftOne(l: Instance, k: number)
 end
 function Ui.centreText(l: TextLabel)
 	local k = 0
-	if not l.TextScaled and l.TextSize >= Ui.TITLE_MIN and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
+	if not l.TextScaled and (l.TextSize >= Ui.TITLE_MIN or l:GetAttribute("TitleFace")) and l.TextYAlignment == Enum.TextYAlignment.Center and string.find(l.Text, "[%w%p]") then
 		k = math.floor(l.TextSize * Ui.LIFT + 0.5)
 	elseif not string.find(l.Text, "[%w%p]") then
 		-- An emoji on its own (a tile's icon, an icon-only button): Roblox draws its glyph a little

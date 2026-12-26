@@ -13,7 +13,7 @@ if (!log || !out) {
 mkdirSync(out, { recursive: true })
 const shots = new Map()
 for (const line of readFileSync(log, 'utf8').split(/\r?\n/)) {
-  const m = line.match(/MENUAUDIT (\S+) (\d+)\/(\d+) (.*)$/)
+  const m = line.match(/MENUAUDIT (.+?) (\d+)\/(\d+) (.*)$/)
   if (!m) continue
   const [, shot, i, n, chunk] = m
   if (!shots.has(shot) || +i === 1) shots.set(shot, { n: +n, parts: [] })

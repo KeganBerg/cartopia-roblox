@@ -188,7 +188,9 @@ local function amount(parent: Instance, kind: string, text: string, size: number
 	local icon = Icons.picture(kind, row, math.floor(size * 1.15)) :: GuiObject
 	icon.LayoutOrder = 1
 	icon.ZIndex = row.ZIndex
-	Ui.text({ Text = text, TextSize = size, TextColor3 = props.TextColor3, Size = UDim2.fromOffset(tw + 6, size + 8), LayoutOrder = 2, ZIndex = row.ZIndex, Stroke = props.Stroke, StrokeColor = LINE, Shadow = props.Shadow, Parent = row })
+	-- (The label is exactly as wide as its letters: spare room in it sat on the right and pushed
+	-- the icon and number off the middle.)
+	Ui.text({ Text = text, TextSize = size, TextColor3 = props.TextColor3, Size = UDim2.fromOffset(math.ceil(tw) + 1, size + 8), LayoutOrder = 2, ZIndex = row.ZIndex, Stroke = props.Stroke, StrokeColor = LINE, Shadow = props.Shadow, Parent = row })
 	return row
 end
 
@@ -274,13 +276,17 @@ function gemCard(g: Instance, i: number, pileSize: number, p: any, s: any, shop:
 		local featured = p.tag ~= nil
 		local _, face = Ui.shadowed({ LayoutOrder = i, Parent = g }, { radius = 18, stroke = 3, drop = 5, dark = 0.3, color = Ui.WHITE, strokeColor = if featured then Color3.fromHex("#ffb300") else LINE })
 		-- The art on a blue stage across the top half.
-		local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
+		-- A pack with no coins or parts to show under its art (the smallest) has a taller stage
+		-- instead of an empty gap between the art and the button, its art centred in it.
+		local hasExtras = grant.coins > 0 or grant.parts > 0
+		local grow = if hasExtras then 0 else 34
+		local stageF = Ui.new("Frame", { Name = "Stage", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 132 + grow), BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = face }, {
 			Ui.corner(14),
 			Ui.gradient(if featured then "#ffd54f" else "#81d4fa", if featured then "#ff8f00" else "#1e5fbf"),
 		})
-		rays(stageF, 46)
-		pile(stageF, pileSize, 46)
-		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
+		rays(stageF, 46 + grow / 2)
+		pile(stageF, pileSize, 46 + grow / 2)
+		amount(stageF, "bucks", Ui.commas(grant.bucks), 30, { Position = UDim2.fromOffset(0, 88 + grow / 2), Size = UDim2.new(1, 0, 0, 38), ZIndex = 9, Stroke = 2.5, Shadow = 3 })
 		if p.tag then
 			ribbon(face, p.tag)
 		end
@@ -726,11 +732,12 @@ function carCard(g: Instance, i: number, p: any, shop: any, buy: (any) -> ())
 			if p.tag then
 				ribbon(face, p.tag)
 			end
-			-- A long name shrinks to fit the card rather than losing its end.
+			-- A long name shrinks to fit the card rather than losing its end, staying in the title face.
 			-- (Measured, not TextScaled: the biggest size from 21 down to 12 whose width fits the card,
 			-- found with a 100-unit probe so it holds at any HUD scale; at 12 it still clips, never spills.
 			-- Unmeasured (the previews) it assumes a phone's narrowest card.)
 			local nameText = Ui.text({ Text = car.name, TextSize = 21, TextColor3 = LINE, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 26), Parent = face })
+			nameText:SetAttribute("TitleFace", true) -- (every car's name in the same face, however long)
 			local probe = Ui.new("Frame", { Name = "Probe", Size = UDim2.fromOffset(100, 1), BackgroundTransparency = 1, Parent = face })
 			local function fitName()
 				local unit = probe.AbsoluteSize.X / 100

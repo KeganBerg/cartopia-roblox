@@ -52,12 +52,14 @@ function items(box) {
   return out
 }
 
-const pathOf = (chain) => chain.map((n) => n.name || '?').filter((s) => s !== '?').slice(-4).join('/')
+// (A generated id in a name, such as a car's uid, reads as # so the path is the same every run.)
+const pathOf = (chain) => chain.map((n) => (/^[a-z0-9]{10,}$/.test(n.name || '') && /\d/.test(n.name) ? '#' : n.name) || '?').filter((s) => s !== '?').slice(-4).join('/')
 
 export function audit(nodes, { name = '' } = {}) {
   const found = []
   const walk = (n, chain, clip) => {
-    if (!n || n.visible === false || n.billboard) return
+    // (Not a spinning reel: its tiles are random and caught mid-spin.)
+    if (!n || n.visible === false || n.billboard || n.name === 'Reel') return
     const b = R(n.abs)
     let c = clip
     if (n.clip) c = clip ? inter(clip, b) : b
