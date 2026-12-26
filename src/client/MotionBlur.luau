@@ -8,7 +8,7 @@
 --     the way a fast wheel looks in a photo. Every car whose wheels turn gets it, the player's own
 --     too.
 --   - Fast cars: a car moving fast ACROSS THE SCREEN leaves a short soft streak off its back edge,
---     in its own colours (roof, body, sills). Each streak is a camera-facing Beam wearing a round
+--     in its paint. Each streak is a camera-facing Beam wearing a round
 --     soft glow picture, its middle at the car's edge, so it fades out every way with no edge
 --     anywhere, and the half inside the car is hidden by the car. (See-through copies of the car
 --     were tried first: up close they always read as steps, Studio 2026-12-26.) It goes by the
@@ -35,9 +35,10 @@ local MotionBlur = {}
 -- fully blurred. 14 is about 25 studs a second on a usual wheel; 42 is where five spokes start to
 -- strobe at 60 frames a second.
 local SPIN_FROM, SPIN_FULL = 14, 42
-local RIM_MAX = 0.7 -- the rim disc's opacity when fully blurred (the spokes still show through)
+local RIM_MAX = 0.55 -- the rim disc's opacity when fully blurred (the spokes still show through)
 local HUB_MAX = 0.6
 local RIM_SHARE = 0.68 -- the rim's radius, a share of the tyre's, when it can't be measured
+local RIM_FIT = 0.8 -- the disc against the rim's own size, so the tyre round it stays clear
 local HUB_SHARE = 0.42 -- the hub disc, a share of the rim's radius
 
 -- Fast cars.
@@ -52,15 +53,18 @@ local MAX_CARS = 6 -- the nearest this many get streaks
 -- how solid each is at its middle. They overlap, so together they read as one.
 -- (Kept low: a car's tail is lower than its roof, and a streak up there floats over the boot.)
 local BANDS = {
-	{ at = 0.16, tall = 0.34, alpha = 0.4 },
-	{ at = 0.34, tall = 0.44, alpha = 0.6 },
-	{ at = 0.5, tall = 0.34, alpha = 0.4 },
+	{ at = 0.2, tall = 0.55, alpha = 0.35 },
+	{ at = 0.34, tall = 0.7, alpha = 0.5 },
+	{ at = 0.46, tall = 0.5, alpha = 0.3 },
 }
 -- How long (times the car's motion) and how solid (times the bands') the streaks are. In Studio,
--- workspace attribute BlurLook = 1, 2 or 3 picks another to compare, and 0 turns them off.
-local LOOKS = { { long = 1.4, solid = 0.7 }, { long = 1.9, solid = 1 }, { long = 2.4, solid = 1.35 } }
-local LOOK = 2
-local SOFT = "rbxasset://textures/particles/forcefield_glow_main.dds" -- a round glow, soft to nothing
+-- workspace attribute BlurLook = 1, 2 or 3 turns them on at that strength.
+local LOOKS = { { long = 2.4, solid = 0.8 }, { long = 3.2, solid = 1 }, { long = 4, solid = 1.2 } }
+-- Off (0) in the game until they've been seen on a moving car: these numbers only have been on a
+-- frozen one (Studio, 2026-12-26). Set it to 2 to turn them on.
+local LOOK = 0
+-- A soft round puff. (forcefield_glow_main.dds draws nothing at all on a Beam.)
+local SOFT = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 local FRESH = 3 -- frames since a car was last placed that it still counts as on show
 local STALE = 2 -- seconds after which a car not placed any more is forgotten
 
@@ -203,6 +207,7 @@ local function makeDiscs(r: Wheels.Rig, e: Entry): { Disc }
 	end
 	local radius = r.radius
 	rimR = if measured then math.clamp(rimR, radius * 0.45, radius * 0.86) else radius * RIM_SHARE
+	rimR *= RIM_FIT
 	-- A spinning rim is its spokes and the dark gaps between them mixed: never a plain pale plate.
 	rimColour = rimColour:Lerp(Color3.new(0.08, 0.08, 0.09), 0.35)
 	e.rimRadius = rimR
@@ -225,11 +230,12 @@ local function hideDiscs(e: Entry)
 	e.discsOn = false
 end
 
--- A car's streaks: one Beam per band, in the colour of the biggest piece at that height.
+-- A car's streaks: one Beam per band, in its paint.
 local function makeStreak(r: Wheels.Rig, base: CFrame): Streak?
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
-	type Piece = { y: number, size: number, colour: Color3 }
-	local pieces: { Piece } = {}
+	local paint: Color3? = nil
+	local first: Color3? = nil
+	local biggest = -1
 	for _, p in r.parts do
 		if not p.Parent or p.Transparency > 0.9 then
 			continue
@@ -237,14 +243,19 @@ local function makeStreak(r: Wheels.Rig, base: CFrame): Streak?
 		local rel = base:ToObjectSpace(p.CFrame)
 		local half = Vector3.new(reach(rel, p.Size, "X"), reach(rel, p.Size, "Y"), reach(rel, p.Size, "Z"))
 		low, high = low:Min(rel.Position - half), high:Max(rel.Position + half)
-		table.insert(pieces, { y = rel.Position.Y, size = half.X * half.Y * half.Z, colour = p.Color })
+		if p:GetAttribute("Paint") then
+			paint = p.Color
+		end
+		if half.X * half.Y * half.Z > biggest then
+			biggest = half.X * half.Y * half.Z
+			first = p.Color
+		end
 	end
-	if #pieces == 0 then
+	-- The car's paint (its biggest piece, on a car with none).
+	local colour = paint or first
+	if not colour then
 		return nil
 	end
-	table.sort(pieces, function(a: Piece, b: Piece): boolean
-		return a.size > b.size
-	end)
 	local holder = Instance.new("Part")
 	holder.Name = "Smear"
 	holder.Size = Vector3.one
@@ -257,14 +268,6 @@ local function makeStreak(r: Wheels.Rig, base: CFrame): Streak?
 	local streak: Streak = { holder = holder, from = {}, to = {}, beams = {}, low = low, high = high }
 	local height = high.Y - low.Y
 	for _, band in BANDS do
-		local y = low.Y + height * band.at
-		local colour = pieces[1].colour
-		for _, piece in pieces do
-			if math.abs(piece.y - y) < height * 0.2 then
-				colour = piece.colour
-				break
-			end
-		end
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 		a.Parent, b.Parent = holder, holder
 		local beam = Instance.new("Beam")
@@ -397,7 +400,7 @@ end
 
 local function smear(r: Wheels.Rig, e: Entry, strength: number)
 	local length = math.min(e.across.Magnitude * SHUTTER, SMEAR_MAX)
-	local look = LOOKS[LOOK]
+	local look = LOOKS[LOOK] or { long = 0, solid = 0 }
 	if studio then
 		local pick = workspace:GetAttribute("BlurLook")
 		if type(pick) == "number" then
