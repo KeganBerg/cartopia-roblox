@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- How long each module below takes to load and start (os.clock), so a slow join can be traced
 -- to the module that held it up: the slowest are printed once the last one has started, and the
--- loading screen's corner line for the owner shows them too (ReplicatedFirst/Loading, StartInfo).
+-- total goes with the join's timings (ReplicatedFirst/Loading, StartInfo).
 local startedAt = os.clock()
 local stepAt = startedAt
 local stepTimes: { { name: string, s: number } } = {}
@@ -353,7 +353,7 @@ step("Sounds")
 -- the land, traffic, crowds and cities round the towns. While they built as the town came in, the
 -- frames stayed long enough for Roblox's automatic graphics to drop to their lowest level, which
 -- doesn't draw as far as the town, for eight seconds: 19-22 s to a drawn town, against under 10
--- with them held (Studio 2026-12-26). One a frame, what's seen from a town first. Each module's
+-- with them held (Studio 2026-12-26). A few a frame, what's seen from a town first. Each module's
 -- own notes say what it is. A new module that builds things outside the towns belongs here.
 local LATE = {
 	"CampusLife", -- the kids and runners at the town's schools
@@ -396,6 +396,7 @@ local LATE = {
 	"DesertQuests", -- Fossil Dig's bone finder and the lost hiker's flashlight there
 	"Sandglass", -- Sandglass City: Dusty Mae, the five shards, the storms, the sun dial and the gate
 }
+local LATE_BUDGET = 0.01 -- seconds of them started per frame
 local TOWN_WAIT = 25 -- seconds to wait for the town at most
 task.spawn(function()
 	if not game:IsLoaded() then
@@ -407,8 +408,13 @@ task.spawn(function()
 		task.wait()
 	end
 	local late = {}
+	local frameAt = 0
 	for _, name in LATE do
-		task.wait()
+		-- (Most take a millisecond or less: as many a frame as fit, not a frame each.)
+		if os.clock() - frameAt > LATE_BUDGET then
+			task.wait()
+			frameAt = os.clock()
+		end
 		local t = os.clock()
 		-- (One that fails doesn't keep the others from starting.)
 		local ok, err = pcall(function()
