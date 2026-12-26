@@ -535,7 +535,8 @@ AREAS.island = {
 		local drop = -(Town.FLOOR - Island.WATER - Sunbird.DECK) - 0.45
 		local ship = {}
 		for _, p in Sunbird.pieces("down", 6, drop) do
-			if not p.who then
+			-- (Its far shape is never drawn with the near one: client/Island leaves it out.)
+			if not p.who and p.lod ~= "mid" then
 				table.insert(ship, p)
 			end
 		end

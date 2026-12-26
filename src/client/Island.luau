@@ -220,9 +220,11 @@ local function shipModel(ramp: string): Model
 	root.Transparency = 1
 	m.PrimaryPart = root
 	for _, p in Sunbird.pieces(ramp, 6, RAMP_DROP) do
-		if p.who then
+		if p.who or p.lod == "mid" then
 			continue
 		end
+		-- (No furnished rooms at sea: client/WindowRooms can't follow a block that moves.)
+		p.room = nil
 		local part = Farmland.make(p, CFrame.identity) :: BasePart
 		part.Parent = m
 		if p.smoke then

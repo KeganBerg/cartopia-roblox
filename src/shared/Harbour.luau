@@ -143,6 +143,14 @@ local function named(put: (Piece, number, number) -> Piece, beam: number, z: num
 	end
 end
 
+-- A wheelhouse or cabin with things inside (IslandKit), on the boat being drawn.
+local function wheelhouse(put: (Piece, number, number) -> Piece, o: any)
+	for _, p in Kit.wheelhouse(o) do
+		p.n = "Boat" .. p.n
+		put(p, p.u, p.v)
+	end
+end
+
 -- A fishing trawler: red hull, white wheelhouse aft, a mast with its booms, an orange gantry at the
 -- stern, nets and floats on deck.
 local function trawler(out: { Piece }, a: number, b: number, yaw: number, name: string)
@@ -152,8 +160,7 @@ local function trawler(out: { Piece }, a: number, b: number, yaw: number, name: 
 	named(put, 11, 9, high - 1.6, name, "#f4f1ea", "Boat")
 	-- The wheelhouse: white, a band of windows, a roof with a rail and lights.
 	local wz = -6
-	put({ n = "BoatCabin", s = "Block", y = high + 2.9, w = 7.5, h = 5.6, d = 7, c = "#f4f1ea", m = "SmoothPlastic" }, 0, wz)
-	put({ n = "BoatWindows", s = "Block", y = high + 4.2, w = 7.6, h = 1.4, d = 7.1, c = "#1e2a33", m = "Glass", lod = "fine" }, 0, wz)
+	wheelhouse(put, { z = wz, w = 7.5, d = 7, y0 = high + 0.1, sill = high + 3.5, head = high + 4.9, top = high + 5.7, c = "#f4f1ea" })
 	put({ n = "BoatRoof", s = "Block", y = high + 5.9, w = 8.3, h = 0.4, d = 7.8, c = "#2b3a46", m = "Metal" }, 0, wz)
 	put({ n = "BoatHorn", s = "Cylinder", y = high + 6.5, w = 1.2, h = 0.5, d = 0.5, c = "#f6c445", m = "Metal", lod = "fine" }, 1.6, wz + 1)
 	put({ n = "BoatRadar", s = "Block", y = high + 6.7, w = 3.2, h = 0.3, d = 0.5, c = "#eceff1", m = "SmoothPlastic", lod = "fine" }, -1, wz - 1)
@@ -193,8 +200,7 @@ local function tug(out: { Piece }, a: number, b: number, yaw: number, name: stri
 	named(put, 10, 5, high - 1.6, name, "#f4f1ea", "Boat")
 	put({ n = "BoatFender", s = "Block", y = high - 0.6, w = 10.8, h = 1.2, d = 15.5, c = "#121314", m = "SmoothPlastic", lod = "fine" }, 0, -2.5)
 	put({ n = "BoatCabin", s = "Block", y = high + 2.5, w = 6.5, h = 5, d = 7, c = "#f4f1ea", m = "SmoothPlastic" }, 0, 1)
-	put({ n = "BoatBridge", s = "Block", y = high + 6.2, w = 7, h = 2.4, d = 5, c = "#f4f1ea", m = "SmoothPlastic" }, 0, 2)
-	put({ n = "BoatWindows", s = "Block", y = high + 6.4, w = 7.1, h = 1.1, d = 5.1, c = "#1e2a33", m = "Glass", lod = "fine" }, 0, 2)
+	wheelhouse(put, { z = 2, w = 7, d = 5, y0 = high + 5, sill = high + 5.75, head = high + 6.95, top = high + 7.4, c = "#f4f1ea" })
 	put({ n = "BoatRoof", s = "Block", y = high + 7.6, w = 7.6, h = 0.4, d = 5.6, c = "#c62828", m = "Metal" }, 0, 2)
 	put({ n = "BoatFunnel", s = "Cylinder", y = high + 6.5, w = 5, h = 2.6, d = 2.6, rz = HALF_PI, c = "#1d1f22", m = "Metal" }, 0, -4)
 	put({ n = "BoatFunnelBand", s = "Cylinder", y = high + 7.4, w = 1.1, h = 2.7, d = 2.7, rz = HALF_PI, c = "#f6c445", m = "Metal", lod = "fine" }, 0, -4)
@@ -210,8 +216,7 @@ local function yacht(out: { Piece }, a: number, b: number, yaw: number, name: st
 	local band = ({ "#1f4e79", "#2e7d32", "#b3261e", "#263238" })[1 + math.floor(hash(seed, 1) * 4)]
 	hull(put, 20, 6.5, low, high, "#f4f4f2", band, "#b08a5a", "Boat")
 	named(put, 6.5, 4, high - 1, name, band, "Boat")
-	put({ n = "BoatCabin", s = "Block", y = high + 0.9, w = 4.2, h = 1.8, d = 6.5, c = "#f4f4f2", m = "SmoothPlastic" }, 0, 0)
-	put({ n = "BoatWindows", s = "Block", y = high + 1.1, w = 4.3, h = 0.6, d = 5, c = "#1e2a33", m = "Glass", lod = "fine" }, 0, 0)
+	wheelhouse(put, { z = 0, w = 4.2, d = 6.5, y0 = high, sill = high + 0.75, head = high + 1.45, top = high + 1.8, c = "#f4f4f2", cabin = true, bars = 1 })
 	local mh = 24 + 6 * hash(seed, 2)
 	put({ n = "BoatMast", s = "Cylinder", y = high + mh / 2, w = mh, h = 0.45, d = 0.45, rz = HALF_PI, c = "#d9dcde", m = "Metal" }, 0, 3.6)
 	put({ n = "BoatBoom", s = "Cylinder", y = high + 3.4, w = 9, h = 0.35, d = 0.35, ry = HALF_PI, c = "#d9dcde", m = "Metal" }, 0, -1)
@@ -478,12 +483,22 @@ local function containerShip(out: { Piece }, a: number, b: number, yaw: number, 
 	for k = 0, 3 do
 		local yk = deck + k * storey
 		put({ n = "ShipHouse", s = "Block", y = yk + storey / 2, w = sw, h = storey, d = sd, c = "#f4f4f2", m = "SmoothPlastic", solid = k == 0, lod = "both" }, 0, sz0 + sd / 2)
-		put({ n = "ShipWindows", s = "Block", y = yk + storey * 0.55, w = sw + 0.12, h = 1.1, d = sd - 2, c = "#22343f", m = "Glass", lod = "near" }, 0, sz0 + sd / 2)
-		put({ n = "ShipFront", s = "Block", y = yk + storey * 0.55, w = sw - 2, h = 1.1, d = 0.1, c = "#22343f", m = "Glass", lod = "fine" }, 0, sz0 + sd + 0.06)
+		-- (A window a cabin, thin panes on the wall: client/WindowRooms puts the cabins behind them.)
+		for q = -1, 1 do
+			for _, sx in { -1, 1 } do
+				put({ n = "ShipWindows", s = "Block", y = yk + storey * 0.55, w = 0.1, h = 1.3, d = 2.8, c = "#22343f", m = "Glass", lod = "near", room = "cabin" }, sx * (sw / 2 + 0.03), sz0 + sd / 2 + q * 3.7)
+			end
+		end
+		for q = 0, 3 do
+			put({ n = "ShipFront", s = "Block", y = yk + storey * 0.55, w = 2.8, h = 1.3, d = 0.1, c = "#22343f", m = "Glass", lod = "near", room = "cabin" }, (q - 1.5) * 3.7, sz0 + sd + 0.03)
+		end
 	end
 	local brY = deck + 4 * storey
-	put({ n = "ShipBridge", s = "Block", y = brY + 2, w = Bm + 2, h = 4, d = 7, c = "#f4f4f2", m = "SmoothPlastic", lod = "both" }, 0, sz0 + sd - 3.5)
-	put({ n = "ShipBridgeGlass", s = "Block", y = brY + 2.4, w = Bm + 2.1, h = 1.6, d = 7.1, c = "#22343f", m = "Glass", lod = "near" }, 0, sz0 + sd - 3.5)
+	put({ n = "ShipBridge", s = "Block", y = brY + 2, w = Bm + 2, h = 4, d = 7, c = "#f4f4f2", m = "SmoothPlastic", lod = "mid" }, 0, sz0 + sd - 3.5)
+	for _, p in Kit.wheelhouse({ z = sz0 + sd - 3.5, w = Bm + 2, d = 7, y0 = brY, sill = brY + 1.6, head = brY + 3.2, top = brY + 4, c = "#f4f4f2", bars = 8 }) do
+		p.n = "Ship" .. p.n
+		put(p, p.u, p.v)
+	end
 	put({ n = "ShipBridgeTop", s = "Block", y = brY + 4.15, w = Bm + 2.4, h = 0.3, d = 7.4, c = if winter then "#eef3f6" else "#d6d8da", m = if winter then "Snow" else "Metal", lod = "near" }, 0, sz0 + sd - 3.5)
 	put({ n = "ShipMast", s = "Block", y = brY + 8, w = 0.8, h = 8, d = 0.8, c = "#f4f4f2", m = "Metal", lod = "near" }, 0, sz0 + sd - 4)
 	put({ n = "ShipRadar", s = "Block", y = brY + 10.5, w = 5, h = 0.4, d = 0.6, c = "#1d1f22", m = "Metal", lod = "fine" }, 0, sz0 + sd - 4)
