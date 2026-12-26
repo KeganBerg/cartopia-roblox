@@ -65,6 +65,11 @@ function Drive.set(player: Player, model: Model | false | nil)
 		player:SetAttribute("Driving", nil)
 		return
 	end
+	-- (Made giant or tiny from the admin panel: back to their own size to fit the car.)
+	if math.abs(character:GetScale() - 1) > 1e-3 then
+		character:ScaleTo(1)
+		player:SetAttribute("HostSize", nil)
+	end
 	local car: Model = model or (function()
 		local m = Instance.new("Model")
 		local body = Instance.new("Part")

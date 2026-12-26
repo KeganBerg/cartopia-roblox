@@ -11,6 +11,7 @@ local store = require(Game.store) :: any
 local data = require(Game.data) :: any
 local merge = require(Game.merge) :: any
 local cityLook = require(Game.cityLook) :: any
+local NeonTown = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NeonTown")) :: any
 local Remote = require(script.Parent.Remote)
 local Ui = require(script.Parent.Ui)
 local Thumb = require(script.Parent.Thumb)
@@ -284,7 +285,7 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		})
 		Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.72, 0), Size = UDim2.fromOffset(176, 96), BackgroundColor3 = Color3.fromHex("#cfd8dc"), Parent = preview }, { Ui.round() })
 		-- In the colours it wears in town; the landmark the block is or becomes in place of one house.
-		local theme = cityLook.themeFor(b.tint, s.cityTheme, d.kind == "decor")
+		local theme = NeonTown.own(cityLook.themeFor(b.tint, s.cityTheme, d.kind == "decor"), b.uid)
 		local tower = if becomes == merge.GLOBE_NAME then "landmark:globe" elseif becomes then "landmark:vanguard" else nil
 		if tower and not Thumb.has("Buildings", tower) then
 			tower = nil
@@ -374,13 +375,13 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 		local strip = Ui.new("Frame", { Name = "Themes", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = list }, {
 			Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		-- (The Inferno theme only once it's theirs: the Catacombs' prize, shared/Inferno. Eight
+		-- (The Inferno theme only once it's theirs: the Catacombs' prize, shared/Inferno. Nine
 		-- swatches with it: a touch smaller, so the row still fits a phone.)
 		local Inferno = require(ReplicatedStorage.Shared:WaitForChild("Inferno")) :: any
 		local hellShown = Inferno.unlocked(Players.LocalPlayer) or b.tint == Inferno.ID
-		local DOT = if hellShown then 40 else 44
-		(strip:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, if DOT < 44 then 8 else 10)
-		local function dot(i: number, id: string?, color: string, icon: string?)
+		local DOT = if hellShown then 36 else 40
+		(strip:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, if hellShown then 6 else 8)
+		local function dot(i: number, id: string?, color: string, icon: string?): TextButton
 			local sel = b.tint == id
 			local btn = Ui.new("TextButton", {
 				Text = icon or "",
@@ -400,11 +401,16 @@ function Upgrade.open(ctx: any, uid: string?): Instance?
 			btn.Activated:Connect(function()
 				Remote.act("setBuildingTint", b.uid, id)
 			end)
+			return btn
 		end
 		dot(0, nil, "#ffffff", "🎨")
 		for i, t in cityLook.COLOR_THEMES do
 			if t.id ~= Inferno.ID or hellShown then
-				dot(i, t.id, t.c)
+				local btn = dot(i, t.id, if t.id == NeonTown.ID then "#ffffff" else t.c)
+				if t.id == NeonTown.ID then
+					-- (Its two main neon colours, not its dark walls: that dot read as Noir's.)
+					Ui.gradient(NeonTown.PAIRS[1][1], NeonTown.PAIRS[1][2]).Parent = btn
+				end
 			end
 		end
 		-- The Neon Owl's Rave button, for the DJ only (Rave.luau).
