@@ -15,7 +15,7 @@ end
 local DayNight = req("DayNight")
 local ClockShift = req("ClockShift")
 local TownWeather = req("TownWeather")
--- Headlights and wet streaks ship switched off until they pass this check: switch them on here.
+-- Wet streaks ship switched off until they pass this check: switch them on here.
 local Reflections = req("Reflections")
 Reflections.ON.heads = true
 Reflections.ON.streaks = true
@@ -351,7 +351,7 @@ _G.SkyShot = {
 			return "off"
 		end
 		local dirA = laneAlong or along
-		local spot = (lampLane or lampRoad or roadTop) + Vector3.new(0, 3, 0) + dirA * 50
+		local spot = (lampLane or lampRoad or roadTop) + Vector3.new(0, 3, 0) - dirA * 80 -- (ahead of the lamp: behind it is paving past the road's end)
 		root.Anchored = true
 		root.CFrame = CFrame.lookAt(spot, spot - dirA)
 		local m = Instance.new("Model")

@@ -31,13 +31,14 @@ Reflections.BUDGET = {
 	low = { lights = 0, streaks = 4, heads = 1 },
 }
 -- Each effect can be switched off on its own.
--- Headlights and wet-road streaks stay off until they pass a Studio check (headlights blew out
--- the verge, the nearest streak still had crisp edges).
-Reflections.ON = { lamps = true, heads = false, streaks = false }
+-- Wet-road streaks stay off until they pass a Studio check (2026-12-26: hard edges along both
+-- sides; rebuilt since, not looked at yet).
+Reflections.ON = { lamps = true, heads = true, streaks = false }
 Reflections.REACH = 160 -- lamps further than this from the camera get none
 -- (Hung at the lamp head 25+ studs up, range 30 barely reached the road: no highlight on cars.
 -- It hangs LIFT studs over the ground under the lamp instead.)
-Reflections.LAMP = { range = 32, brightness = 2.4, lift = 12 }
+-- (Studio 2026-12-26: 2.4 washed pale paving out to white.)
+Reflections.LAMP = { range = 32, brightness = 1.8, lift = 12 }
 -- (Studio: 1.1 a lamp at 60 degrees barely lit the road.)
 Reflections.HEAD = { range = 70, angle = 60, brightness = 3, color = Color3.fromHex("#fff1d6") }
 -- The streaks: how strongly they show on a soaked road at full night, and how long they run for a
@@ -223,45 +224,24 @@ local function glint(i: number): Glint
 	return g
 end
 
--- A streak is a soft rounded band of the lamp's colour (a Frame, so it shows at full strength: the
--- built-in glow picture was so faint in Studio that the streaks couldn't be seen), fading out along
--- its length away from the lamp.
-type Streak = { part: Part, group: CanvasGroup, band: Frame }
+-- A streak is a soft band of the lamp's colour, fading out to both sides and both ends. A
+-- SurfaceGui on a part's Top face runs its canvas X along the part's Z (the streak's length), and
+-- a UIGradient on the CanvasGroup itself drew nothing in Studio, so the two fades are built from
+-- plain Frames: thin rows side by side, each fading along the length, fainter towards the sides.
+type Streak = { part: Part, group: CanvasGroup, rows: { Frame } }
 local streaks: { Streak } = {}
--- Both fades are smooth bell curves with many points (a 3-5 point ramp left a visible kink), and
--- the SurfaceGui stays at Brightness 1: above 1 the soft edge pixels clip to full strength, so the
--- band read as a flat strip with crisp sides.
-local function bell(points: { { number } }): NumberSequence
+local ROWS = 24
+local function rowFade(k: number): NumberSequence
+	local d = ((k - 0.5) / ROWS - 0.5) * 2 -- -1..1 across
+	local side = math.exp(-d * d * 4.5) * (1 - d * d)
 	local keys = {}
-	for _, k in points do
-		table.insert(keys, NumberSequenceKeypoint.new(k[1], k[2]))
+	for i = 0, 18 do
+		-- The same towards both ends, so it doesn't matter which way round the canvas lies.
+		local x = i / 18
+		table.insert(keys, NumberSequenceKeypoint.new(x, 1 - side * 0.9 * math.sin(math.pi * x) ^ 2))
 	end
 	return NumberSequence.new(keys)
 end
-local function smoothSides(): NumberSequence
-	local pts = {}
-	for i = 0, 18 do
-		local x = i / 18
-		local d = (x - 0.5) / 0.5 -- -1..1 across
-		table.insert(pts, { x, 1 - math.exp(-d * d * 4.5) * (1 - d * d) })
-	end
-	return bell(pts)
-end
-local function smoothAlong(): NumberSequence
-	local pts = {}
-	for i = 0, 18 do
-		local x = i / 18
-		-- Eases in over the first tenth (no line under the lamp), then fades out smoothly to the end.
-		local rise = math.clamp(x / 0.12, 0, 1)
-		rise = rise * rise * (3 - 2 * rise)
-		local fall = 1 - x
-		fall = fall * fall * (3 - 2 * fall)
-		table.insert(pts, { x, 1 - rise * fall * 0.9 })
-	end
-	return bell(pts)
-end
-local FADE = smoothAlong()
-local SIDES = smoothSides()
 local function streak(i: number): Streak
 	local s = streaks[i]
 	if not s then
@@ -271,29 +251,28 @@ local function streak(i: number): Streak
 		gui.LightInfluence = 0
 		gui.Brightness = Reflections.STREAK.brightness
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(64, 512)
-		-- A group so the fade along the length softens the whole band; inside it, the band itself
-		-- fades out to both sides (no crisp edges, Kegan's no-hard-lines rule).
+		gui.CanvasSize = Vector2.new(384, ROWS * 4)
 		local group = Instance.new("CanvasGroup")
 		group.BackgroundTransparency = 1
 		group.Size = UDim2.fromScale(1, 1)
 		group.GroupTransparency = 1
-		local along = Instance.new("UIGradient")
-		along.Rotation = 90
-		along.Transparency = FADE
-		along.Parent = group
-		local band = Instance.new("Frame")
-		band.BorderSizePixel = 0
-		band.BackgroundColor3 = Color3.new(1, 1, 1)
-		band.Size = UDim2.fromScale(1, 1)
-		local across = Instance.new("UIGradient")
-		across.Transparency = SIDES
-		across.Parent = band
-		band.Parent = group
+		local rows = {}
+		for k = 1, ROWS do
+			local row = Instance.new("Frame")
+			row.BorderSizePixel = 0
+			row.BackgroundColor3 = Color3.new(1, 1, 1)
+			row.Position = UDim2.fromOffset(0, (k - 1) * 4)
+			row.Size = UDim2.new(1, 0, 0, 4)
+			local along = Instance.new("UIGradient")
+			along.Transparency = rowFade(k)
+			along.Parent = row
+			row.Parent = group
+			rows[k] = row
+		end
 		group.Parent = gui
 		gui.Parent = part
 		part.Parent = holder()
-		s = { part = part, group = group, band = band }
+		s = { part = part, group = group, rows = rows }
 		streaks[i] = s
 	end
 	return s
@@ -468,7 +447,11 @@ local function step(dt: number)
 			s.part.Size = Vector3.new(wide, 0.05, len)
 			-- From just past the point under the lamp out towards the eye.
 			s.part.CFrame = CFrame.lookAt(foot + dir * (len / 2 - wide * 0.3), foot + dir * len)
-			s.band.BackgroundColor3 = p.Color
+			if s.rows[1].BackgroundColor3 ~= p.Color then
+				for _, row in s.rows do
+					row.BackgroundColor3 = p.Color
+				end
+			end
 			-- Softer close up: the streak under the nearest lamp filled the lane at full strength.
 			local close = math.clamp(flat.Magnitude / S.near, 0.35, 1)
 			s.group.GroupTransparency = 1 - strength * close * share(over, i, b.streaks, focus, Reflections.REACH)
