@@ -80,5 +80,12 @@ jobs:
       - name: Test
         run: luau --coverage tests/run.luau
 
+      # What publishing bakes (shared/Baked) still bakes, and passes the same tests.
+      - name: Baked values
+        run: |
+          node tools/bake/bake.mjs
+          luau -O2 tests/bakedrun.luau
+          node tools/bake/bake.mjs --clear
+
       - name: Test coverage (every game module a test can run has one)
         run: node tools/check/coverage.mjs

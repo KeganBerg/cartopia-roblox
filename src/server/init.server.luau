@@ -655,9 +655,9 @@ task.spawn(function()
 		Builder.sharpenRaces()
 		task.delay(120, Builder.sharpenRaces)
 	end)
-	-- A copy of every car and building for the client's shop pictures and placement ghost. It's
-	-- handed on as it goes (buildings first, the level-up's and
-	-- shop's pictures), so a new player's first level-ups have pictures.
+	-- Models for the client's shop pictures and placement ghost. Each device builds the game's own
+	-- cars and buildings into these folders itself (client/ModelShelf: sharing them all added to every
+	-- join); the server adds only what it alone can make.
 	local library = Instance.new("Folder")
 	library.Name = "ModelLibrary"
 	for _, kind in { "Cars", "Buildings", "Stripes" } do
@@ -666,7 +666,6 @@ task.spawn(function()
 		f.Parent = library
 	end
 	library.Parent = ReplicatedStorage
-	local data = require(Game.data) :: any
 	-- A slice of the server's time each frame, no more: built in one go it held the server for
 	-- seconds just as a new server's first players claim a plot (their claim took 4 to 8 s to
 	-- answer, Studio check 2026-12-26).
@@ -675,36 +674,6 @@ task.spawn(function()
 		if os.clock() - slice > 0.008 then
 			task.wait()
 			slice = os.clock()
-		end
-	end
-	for _, def in data.BUILDINGS do
-		breathe()
-		local name = Builder.buildingName(def.id, 1)
-		local m = if name then Builder.build(name) else nil
-		if m then
-			m.Name = def.id
-			m.Parent = library.Buildings
-		end
-	end
-	for _, car in data.CARS do
-		breathe()
-		local m = Builder.build(car.id, Color3.fromHex(car.colors[1]))
-		if m then
-			m.Name = car.id
-			m.Parent = library.Cars
-		end
-		local stripes = Builder.build(`stripe:{car.id}`)
-		if stripes then
-			stripes.Name = car.id
-			stripes.Parent = library.Stripes
-		end
-	end
-	-- The landmarks merged level 10 houses become, for the Upgrade sheet's picture.
-	for _, name in { "landmark:vanguard", "landmark:globe" } do
-		local m = Builder.build(name)
-		if m then
-			m.Name = name
-			m.Parent = library.Buildings
 		end
 	end
 	-- The suburbs' homes in their upgraded designs (shared/MetroEdge.DESIGNS): only the server has
@@ -724,7 +693,6 @@ task.spawn(function()
 			end
 		end
 	end
-	library:SetAttribute("Ready", true)
 end)
 
 local townsFolder = Instance.new("Folder")
