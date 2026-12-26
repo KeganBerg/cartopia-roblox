@@ -3,7 +3,7 @@
 -- bar, or the Studio MCP as client code), once the loading screen has lifted. For each place in
 -- _G.WARP_SPOTS (default below) it asks for the land round the place to stream in, moves your
 -- character there (as the Warp menu's places do), then samples every 0.25 s for _G.WARP_SETTLE
--- seconds (20): the parts within 400 studs, frames a second, the worst frame, client LuaHeap. It
+-- seconds (20): the parts in the workspace, frames a second, the worst frame, client LuaHeap. It
 -- prints one "WARPFILL {json}" line per place with:
 --   streamS   how long the streaming request took (the server's RequestStreamAroundAsync does
 --             the same before a real warp);
@@ -21,7 +21,6 @@ local RS = game:GetService("ReplicatedStorage")
 local Places = require(RS.Shared.Places)
 local SETTLE = tonumber(_G.WARP_SETTLE) or 20
 local SPOTS = _G.WARP_SPOTS or { "meridian", "sundown", "mangokey", "highvale", "hub" }
-local RADIUS = 400
 
 local player = Players.LocalPlayer
 -- On foot with Roblox's own walking camera, as after a real warp: the client builds round the
