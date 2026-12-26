@@ -130,13 +130,17 @@ end
 
 return function(test)
 	test("workshop: the parts and prices are Kegan's (audit 2)", function()
-		local bodies = { { "hatch", 5, 5000 }, { "pickup", 5, 5000 }, { "coupe", 8, 9000 }, { "roadster", 8, 9000 }, { "muscle", 10, 12000 }, { "rally", 14, 18000 }, { "wedge", 20, 30000 }, { "super", 28, 45000 } }
-		expectEq(#W.BODIES, 8, "eight bodies")
+		local bodies = { { "hatch", 5, 5000 }, { "pickup", 5, 5000 }, { "van", 6, 7000 }, { "coupe", 8, 9000 }, { "roadster", 8, 9000 }, { "muscle", 10, 12000 }, { "offroad", 12, 15000 }, { "rally", 14, 18000 }, { "hotrod", 17, 24000 }, { "wedge", 20, 30000 }, { "super", 28, 45000 } }
+		expectEq(#W.BODIES, 11, "eleven bodies")
 		for i, w in bodies do
 			local b = W.BODIES[i]
 			expect(b.id == w[1] and b.level == w[2] and b.price == w[3], `{w[1]} is level {w[2]} for {w[3]}`)
 			expectEq(#b.roofs, 3, `{w[1]} has three roofs`)
 			expectEq(b.fronts[1], "stock", `{w[1]}'s own front comes first`)
+			expect(W.hood(b.hood), `{w[1]} comes with one of the hoods`)
+			for _, r in b.roofs do
+				expect(W.ROOFS[b.id][r], `{w[1]}'s roof {r} has a name`)
+			end
 		end
 		local engines = { { "four", 1, 0 }, { "turbo4", 6, 6000 }, { "v6", 10, 14000 }, { "v8", 16, 32000 }, { "electric", 20, 55000 }, { "ttv8", 26, 70000 }, { "v12", 32, 120000 } }
 		for i, w in engines do
@@ -155,7 +159,13 @@ return function(test)
 		end
 		expect(W.RENAME == 2500 and W.SLOT_COINS == 25000 and W.SLOT_GEMS == 100 and W.SLOTS_MAX == 3, "rename 2,500, slots 25,000 coins then 100 gems, 3 at most")
 		expectEq(W.NAME_LEN, 18, "names up to 18 letters")
-		expectEq(#W.STEPS, 8, "eight steps")
+		expectEq(#W.STEPS, 10, "ten steps")
+		for id, price in { own = 0, flat = 0, scoop = 1500, vents = 1500, engine = 4000 } do
+			expectEq(W.part(`hood:{id}`), price, `hood {id}`)
+		end
+		for id, price in { none = 0, roof = 2000, stripes = 2000, split = 2000, hood = 2000 } do
+			expectEq(W.part(`tone:{id}`), price, `two-tone {id}`)
+		end
 	end)
 
 	test("workshop: the best build stays under the showroom's best (PI 85, below 91)", function()
@@ -197,6 +207,24 @@ return function(test)
 		expect(W.isCustom("cw:7") and not W.isCustom("cw_hatch_n") and not W.isCustom("gt"), "custom ids")
 	end)
 
+	test("workshop: hoods and two-tones, and builds from before them", function()
+		local old = build({ body = "muscle" })
+		old.hood, old.tone, old.color2 = nil, nil, nil
+		expectEq(W.check(old), nil, "an older build is whole")
+		expectEq(W.cost(old), 12000, "and costs what it did")
+		local c = W.clean(old)
+		expect(c.hood == "scoop" and c.tone == "none" and c.color2 == W.COLOR2, "it wears its body's own hood, in one color")
+		expectEq(W.cost(c), 12000, "a body's own hood is free")
+		expectEq(W.cost(build({ body = "muscle", hood = "vents", tone = "split" })), 12000 + 1500 + 2000, "a new hood and a two-tone add up")
+		expectEq(W.cost(build({ hood = "scoop" })), 5000 + 1500, "a scoop costs on a body that comes without")
+		expectEq(W.cost(build({ body = "hotrod" })), 24000, "the hot rod's engine is its own")
+		expectEq(W.check(build({ hood = "jet" })), "hood", "no such hood")
+		expectEq(W.check(build({ tone = "dots" })), "tone", "no such two-tone")
+		expectEq(W.clean(build({ tone = "roof", color2 = "#123456" })).color2, W.COLOR2, "only the shop's paints for the second color")
+		expectEq(W.clean(build({ tone = "roof", color2 = "#212121" })).color2, "#212121", "a paint of the shop's stays")
+		expect(W.hooded({ "cowl" }) and not W.hooded({ "gtwing" }) and not W.hooded(nil), "hood mods")
+	end)
+
 	test("workshop: every body, front, back and roof has a drawing in the car tools", function()
 		-- tools/workshop/cars.mjs makes "cw_<body>_<roof>" for each, with these fronts and backs.
 		local f = io and io.open and io.open("tools/workshop/cars.mjs")
@@ -213,6 +241,15 @@ return function(test)
 		end
 		for _, b in W.BACKS do
 			expect(string.find(src, b.id, 1, true), `back {b.id} is drawn`)
+		end
+		for _, h in W.HOODS do
+			expect(string.find(src, `bonnet: '{h.id}'`, 1, true), `hood {h.id} is drawn`)
+		end
+		for _, t in W.TONES do
+			expect(t.id == "none" or string.find(src, `tone: '{t.id}'`, 1, true), `two-tone {t.id} is drawn`)
+		end
+		for _, b in W.BODIES do
+			expect(string.find(src, `key: '{b.id}', body: '{b.body}', bonnet: '{b.hood}'`, 1, true), `{b.id} is drawn with its own hood`)
 		end
 	end)
 
@@ -267,11 +304,11 @@ return function(test)
 	end)
 
 	test("workshop: a build becomes its own car (data and drawing)", function()
-		local base = { cw_hatch_f = { 1, 2, 3 }, ["kit:cw_hatch_f:front:round"] = { 4 }, ["kit:cw_hatch_f:back:wing"] = { 5, 6 }, ["mod:cw_hatch_f:spoiler"] = { 7 } }
-		local Catalog = { MODELS = base, WHEELS = { cw_hatch_f = "w" }, TRIM = { cw_hatch_f = { tint = { 2 } }, ["kit:cw_hatch_f:front:round"] = { lights = { 1 } } } }
+		local base = { cw_hatch_f = { 1, 2, 3 }, ["kit:cw_hatch_f:front:round"] = { 4 }, ["kit:cw_hatch_f:back:wing"] = { 5, 6 }, ["mod:cw_hatch_f:spoiler"] = { 7 }, ["mod:cw_hatch_f:cowl"] = { 7 }, ["kit:cw_hatch_f:hood:vents"] = { 8 }, ["kit:cw_hatch_f:tone:split"] = { { "m", [12] = 1 } } }
+		local Catalog = { MODELS = base, LOOKS = { { color = "#0000fe" } }, MOD_DROPS = { cw_hatch_f = { cowl = { 1 } } }, WHEELS = { cw_hatch_f = "w" }, TRIM = { cw_hatch_f = { tint = { 2 } }, ["kit:cw_hatch_f:front:round"] = { lights = { 1 } } } }
 		local data = { carDef = function(id)
 			return { id = id, name = "plain" }
-		end }
+		end, MODS = { { id = "cowl", slot = "hood" }, { id = "spoiler", slot = "spoiler" } } }
 		CustomCars.install(data, Catalog)
 		local b = build({ roof = "f", front = "round", back = "wing", serial = 42, name = "" })
 		local model = CustomCars.register(b)
@@ -288,6 +325,15 @@ return function(test)
 		expectEq(Catalog.TRIM["cw:42"].lights[1], 4, "the front's trim moved past the core")
 		expectEq(Catalog.MODELS["mod:cw:42:spoiler"][1], 7, "the base's mods fit")
 		expectEq(CustomCars.register(build({ serial = 0 })), nil, "no number, no car")
+		-- A hood and a two-tone on it: the hood after the back, then the second color's pieces.
+		CustomCars.register(build({ roof = "f", front = "round", back = "wing", hood = "vents", tone = "split", color2 = "#212121", serial = 43 }))
+		local two = Catalog.MODELS["cw:43"]
+		expectEq(#two, 8, "core, front, back, hood and two-tone")
+		expectEq(two[7], 8, "the hood after the back")
+		expectEq(Catalog.LOOKS[two[8][12]].tone, "#212121", "the two-tone in the second color")
+		expectEq(base["kit:cw_hatch_f:tone:split"][1][12], 1, "the shop's own piece is left alone")
+		expectEq(table.concat(Catalog.MOD_DROPS["cw:43"].cowl, ","), "1,7", "a hood mod takes the hood's place")
+		expectEq(table.concat(Catalog.MOD_DROPS.cw_hatch_f.cowl, ","), "1", "on that build alone")
 	end)
 
 	test("workshop: a new build is paid for, numbered, kept and shared", function()
@@ -378,6 +424,17 @@ return function(test)
 		t.now += 1
 		expect(t.server:build(1, build({ engine = "turbo4" }), r.uid), "other refits are fine")
 		expect(W.spoilered({ "gtwing" }) and not W.spoilered({ "chrome" }) and not W.spoilered(nil), "spoiler mods")
+	end)
+
+	test("workshop: a garage hood mod and a new hood don't go together", function()
+		local t = make()
+		local r = t.server:build(1, build())
+		t.cars[1].mods = { "cowl" }
+		t.now += 1
+		local _, why = t.server:build(1, build({ hood = "engine" }), r.uid)
+		expectEq(why, "hood", "take the hood mod off first")
+		t.now += 1
+		expect(t.server:build(1, build({ tone = "roof" }), r.uid), "other refits are fine")
 	end)
 
 	test("workshop: scrapping keeps the parts; slots cost coins then gems", function()

@@ -12,7 +12,7 @@
 --     STORM WARNING card: Popups/Storms.)
 --   * the wind: near the funnel your car is pushed round it (Heavy Plating halves it); drive into
 --     it (or walk) and you're lifted, spun up and set down EJECT studs away, unhurt, but swept away:
---     your chase is over till the next storm. Never in a race, a job, a heist or a story mission.
+--     you're out of the chase for Storms.OUT seconds. Never in a race, a job, a heist or a story mission.
 --   * Radar Lock: the way it's heading, a dotted line on the ground, for you alone.
 
 local Players = game:GetService("Players")
@@ -46,8 +46,8 @@ Chase.CARD_H = 96
 Chase.onNews = nil :: ((n: any) -> ())?
 Chase.onPhoto = nil :: ((r: any) -> ())?
 Chase.onWhy = nil :: ((text: string) -> ())?
--- Swept away by storm st (Rules.at): your chase is over; and storm i has blown itself out.
-Chase.onSwept = nil :: ((st: any) -> ())?
+-- Swept away by storm st (Rules.at), out of the chase until `out` (server time); and storm i has blown itself out.
+Chase.onSwept = nil :: ((st: any, out: number) -> ())?
 Chase.onOver = nil :: ((i: number) -> ())?
 
 local player = Players.LocalPlayer
@@ -95,7 +95,7 @@ local WHY = {
 	["behind"] = "🌪️ It's heading away! Get in front of it",
 	["no storm"] = "🌪️ The storm's gone",
 	["no funnel"] = "🌪️ Wait for the funnel to touch down",
-	out = "🌪️ Swept away! Chase again next storm",
+	out = "🌪️ Swept away! Your radar shows when you're back in",
 	busy = "Finish what you're doing first",
 }
 
@@ -302,15 +302,16 @@ local function openRadar(root: Instance): Radar
 	return r
 end
 
--- core: seconds held in the core ring (nil: not in it). out: swept away by this one.
-local function drawRadar(r: Radar, st: any, at: Vector3, windK: number, core: number?, out: boolean?)
+-- core: seconds held in the core ring (nil: not in it). out: swept away, until then (server time).
+local function drawRadar(r: Radar, st: any, at: Vector3, windK: number, core: number?, out: number?)
 	local rt = st.storm.rating
 	r.badge.BackgroundColor3 = Color3.fromHex(rt.color)
 	r.rating.Text = rt.name
 	local t = now()
 	r.phase.TextColor3 = if out then ORANGE elseif core then YELLOW else Ui.WHITE
 	if out then
-		r.phase.Text = `NEXT CHASE {string.upper(Rules.clock(math.max(0, st.next - t)))}`
+		local again, same = Rules.chaseAgain(st.storm, out, t)
+		r.phase.Text = `{if same then "BACK IN" else "NEXT CHASE"} {string.upper(Rules.clock(math.max(0, again - t)))}`
 	elseif core then
 		r.phase.Text = `CORE PUNCH {math.max(1, math.ceil(Rules.CORE_SECS - core))}`
 	elseif st.phase == "form" then
@@ -345,7 +346,7 @@ local function drawRadar(r: Radar, st: any, at: Vector3, windK: number, core: nu
 end
 
 -- (The previews draw the radar card and the buttons on their own.)
-function Chase._radar(root: Instance, st: any, at: Vector3, windK: number, core: number?, out: boolean?): any
+function Chase._radar(root: Instance, st: any, at: Vector3, windK: number, core: number?, out: number?): any
 	local r = openRadar(root)
 	drawRadar(r, st, at, windK, core, out)
 	return r
@@ -565,20 +566,26 @@ end
 
 local lifting: { t0: number, from: Vector3, cx: number, cz: number, a0: number, r0: number, out: Vector3, yaw: number, prev: any, mine: any }? = nil
 local liftedAt = -math.huge
--- (The storm that's swept you away: known here at once, before the server's word is back.)
-local sweptBy = -1
+-- (The storm that's swept you away, and till when: known here at once, before the server's word is
+-- back.)
+local sweptBy, sweptTill = -1, 0
 
-function Chase.out(st: any, rec: any): boolean
-	return sweptBy == st.i or (rec.storm == st.i and rec.out)
+-- Swept away by this storm: when you're back in (server time). nil: you're not out.
+function Chase.out(st: any, rec: any): number?
+	local till = math.max(if sweptBy == st.i then sweptTill else 0, if rec.storm == st.i then rec.out else 0)
+	return if now() < till then till else nil
 end
 
 -- Caught: the server's told, and the card comes once you're down.
 local function swept(st: any)
-	if sweptBy == st.i then
+	if sweptBy == st.i and now() < sweptTill then
 		return
 	end
-	local first = not Chase.out(st, Chase.record())
-	sweptBy = st.i
+	local first = Chase.out(st, Chase.record()) == nil
+	local till = Rules.outUntil(st.storm, now())
+	if first then
+		sweptBy, sweptTill = st.i, till
+	end
 	-- (No arrival title over it: one that's due waits, and then for the card.)
 	PlaceBanner.yieldFor(Chase.LIFT_TIME + 1)
 	if not first then
@@ -594,7 +601,7 @@ local function swept(st: any)
 	end)
 	task.delay(Chase.LIFT_TIME + 0.5, function()
 		if Chase.onSwept then
-			Chase.onSwept(st)
+			Chase.onSwept(st, till)
 		end
 	end)
 end
@@ -737,6 +744,7 @@ end
 -- Seconds you've held the core ring (as server/Storms counts them), for the radar card.
 local ringFor = 0
 local lastStorm: number? = nil
+local wasOut: number? = nil -- the storm you were out of a frame ago
 
 local function step(dt: number)
 	local st = Rules.at(now())
@@ -748,7 +756,16 @@ local function step(dt: number)
 	stepLift(root)
 	local d = if at then Vector2.new(at.X - st.x, at.Z - st.z).Magnitude else math.huge
 	local on = st.phase ~= "calm"
-	local out = on and Chase.out(st, rec)
+	local out = if on then Chase.out(st, rec) else nil
+	-- (Back in, and you're told; never for a storm that ended first.)
+	if out then
+		wasOut = st.i
+	elseif wasOut then
+		if on and wasOut == st.i and Chase.onWhy then
+			Chase.onWhy("🌪️ You're back in the chase!")
+		end
+		wasOut = nil
+	end
 	-- (A storm that's just blown itself out.)
 	if on then
 		lastStorm = st.i

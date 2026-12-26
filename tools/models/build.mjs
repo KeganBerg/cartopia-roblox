@@ -170,7 +170,8 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
+      // (Every model's shapes are in memory at once, past Node's own 4 GB limit; the runner has 16.)
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=11000`.trim(), RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })

@@ -6,8 +6,8 @@
 --   data.carDef("cw:42") gives the build's own car data (Workshop.def), so the garage, upgrades,
 --   races and PI treat it like any car;
 --   Catalog.MODELS["cw:42"] is its drawing: the base car's core (tools/workshop: the body with its
---   roof, front and back taken off) with its front and back pieces ("kit:<base>:front:<id>",
---   "kit:<base>:back:<id>") added on, and the base car's mods, panels, stripes, wheels, trim, seat
+--   roof, front, back and hood taken off) with its own pieces ("kit:<base>:front:<id>", "back",
+--   "hood", and "tone" in its second colour) added on, and the base car's mods, panels, stripes, wheels, trim, seat
 --   and hat spot stand for it too (so Mods.fit, Paint, Panels, Trim and Builder need nothing new).
 --
 -- The server registers each player's builds when their town opens (server/Workshop) and keeps
@@ -87,6 +87,19 @@ local function scanExtras(): { [string]: { string } }
 	return out
 end
 
+-- The look of a two-tone's pieces in a colour (Catalog.LOOKS' place for it, added once each).
+-- tone: its colour before the paint's finish, which Paint.apply draws it in too.
+local toneLooks: { [string]: number } = {}
+local function toneLook(hex: string): number
+	local at = toneLooks[hex]
+	if not at then
+		table.insert(Catalog.LOOKS, { color = hex, transparency = 0, material = "SmoothPlastic", tone = hex })
+		at = #Catalog.LOOKS
+		toneLooks[hex] = at
+	end
+	return at
+end
+
 -- The custom car's drawing and the tables that point into it.
 local function draw(model: string, b: any)
 	if not Catalog then
@@ -99,12 +112,18 @@ local function draw(model: string, b: any)
 	end
 	local front = Catalog.MODELS[`kit:{base}:front:{b.front}`] or {}
 	local back = Catalog.MODELS[`kit:{base}:back:{b.back}`] or {}
+	local hoodName = `kit:{base}:hood:{Workshop.hoodOf(b)}`
+	local hood = Catalog.MODELS[hoodName] or {}
 	local parts = table.clone(core)
-	for _, p in front do
-		table.insert(parts, p)
+	for _, kit in { front, back, hood } do
+		for _, p in kit do
+			table.insert(parts, p)
+		end
 	end
-	for _, p in back do
-		table.insert(parts, p)
+	for _, p in Catalog.MODELS[`kit:{base}:tone:{Workshop.toneOf(b)}`] or {} do
+		local q = table.clone(p)
+		q[12] = toneLook(b.color2 or Workshop.COLOR2)
+		table.insert(parts, q)
 	end
 	Catalog.MODELS[model] = parts
 	for _, key in { "MOD_DROPS", "WHEELS", "RIMS", "STANCE", "PANEL_DROPS", "CABINS", "HAT_SPOTS", "TOWN_SIZE", "SPINS" } do
@@ -113,7 +132,21 @@ local function draw(model: string, b: any)
 			t[model] = t[base]
 		end
 	end
-	-- Trim: the core's own, then the front's and back's, moved past the parts before them.
+	-- (A hood mod from the garage takes the place of the build's hood.)
+	if #hood > 0 and Catalog.MOD_DROPS and data and data.MODS then
+		local drops = table.clone(Catalog.MOD_DROPS[base] or {})
+		for _, m in data.MODS do
+			if m.slot == "hood" and Catalog.MODELS[`mod:{base}:{m.id}`] then
+				local list = table.clone(drops[m.id] or {})
+				for i = 1, #hood do
+					table.insert(list, #core + #front + #back + i)
+				end
+				drops[m.id] = list
+			end
+		end
+		Catalog.MOD_DROPS[model] = drops
+	end
+	-- Trim: the core's own, then the front's, back's and hood's, moved past the parts before them.
 	local TRIM = Catalog.TRIM
 	if TRIM then
 		local merged: { [string]: { number } } = {}
@@ -128,6 +161,7 @@ local function draw(model: string, b: any)
 		add(TRIM[base], 0)
 		add(TRIM[`kit:{base}:front:{b.front}`], #core)
 		add(TRIM[`kit:{base}:back:{b.back}`], #core + #front)
+		add(TRIM[hoodName], #core + #front + #back)
 		TRIM[model] = merged
 	end
 	for _, pattern in scanExtras()[base] or {} do
@@ -141,12 +175,13 @@ local function draw(model: string, b: any)
 end
 
 -- A drawing of a build that isn't a car yet (the builder's picture of it and its choices):
--- "cwp:<base>:<front>:<back>", drawn once. Returns its name (nil: no such drawing).
+-- "cwp:<base>:<front>:<back>:<hood>:<tone>:<second colour>", drawn once. Returns its name (nil: no such drawing).
 function CustomCars.preview(b: any): string?
 	if not Catalog or Workshop.check(b) then
 		return nil
 	end
-	local name = `cwp:{Workshop.base(b)}:{b.front}:{b.back}`
+	local tone = Workshop.toneOf(b)
+	local name = `cwp:{Workshop.base(b)}:{b.front}:{b.back}:{Workshop.hoodOf(b)}:{tone}:{if tone == "none" then "" else b.color2 or Workshop.COLOR2}`
 	if not Catalog.MODELS[name] then
 		draw(name, b)
 	end
