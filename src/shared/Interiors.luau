@@ -3182,7 +3182,7 @@ local function martMore(kit: Kit, snow: boolean)
 		wallPiece("MuralGround", (m0 + m1) / 2, 10.25, ml, 0.35, "#c98f5a", nil, 0.02)
 	end
 	local hi = wallPiece("MuralGreeting", (m0 + m1) / 2, 13.3, ml - 1, 1.3, if snow then "#1f3f73" else "#3b6fb6", nil, 0.07)
-	hi.text, hi.tc, hi.font = if snow then "GREETINGS FROM SNOWCREST PEAKS" else "GREETINGS FROM CACTUS JUNCTION", "#fff3c4", "LuckiestGuy"
+	hi.text, hi.tc, hi.font = if snow then "SNOWCREST PEAKS" else "GREETINGS FROM CACTUS JUNCTION", "#fff3c4", "LuckiestGuy"
 	-- Old tin signs down the right wall, each in a rim.
 	local R = W / 2 - 0.41
 	local tins: { { string } } = if snow

@@ -772,7 +772,8 @@ local function canopyPieces(): { Piece }
 		end
 	end
 	for k = 0, 3 do
-		box(out, "CanopyLight", "Block", -CW / 2 + 6 + k * (CW - 12) / 3, CH - 0.1, 0, 5, 0.2, 2, "#fff8e1", "Neon", { lod = "near", lamp = "#fff3d0" })
+		-- (Not named a lamp: client/Reflections would hang its own lights there, white on the pale paving.)
+		box(out, "CanopyPanel", "Block", -CW / 2 + 6 + k * (CW - 12) / 3, CH - 0.1, 0, 5, 0.2, 2, "#fff8e1", "Neon", { lod = "near", lamp = "#fff3d0" })
 	end
 	-- The pump islands: kerbed, a pump at each end, a bin and a squeegee bucket in the middle.
 	for _, sa in { -1, 1 } do
