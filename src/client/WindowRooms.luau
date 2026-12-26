@@ -381,6 +381,10 @@ function WindowRooms.start()
 			end
 			local low = Detail.low()
 			local reach, out, max = if low then REACH_LOW else REACH, if low then OUT_LOW else OUT, if low then MAX_LOW else MAX
+			-- Studio only: workspace attribute RoomsTest = "off" drops every room (frame-rate checks).
+			if RunService:IsStudio() and workspace:GetAttribute("RoomsTest") == "off" then
+				max = 0
+			end
 			-- Each wall block's panes near enough, and its nearest pane's distance.
 			local bodies: { [number]: { body: BasePart, d: number, panes: { BasePart } } } = {}
 			for _, pane in CollectionService:GetTagged(TAG) do
