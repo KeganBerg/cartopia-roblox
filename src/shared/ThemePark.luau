@@ -260,19 +260,12 @@ local function bush(u: number, v: number, s: number, y: number?)
 	ball("Bush", u, base + s * 0.4, v, s * 1.6, s, s * 1.4, C.leafDark, "Grass", hash(u, v, 5) * 3, { fine = s < 2.5 })
 	ball("Bush", u + s * 0.5, base + s * 0.55, v - s * 0.3, s * 1.1, s * 0.9, s, C.leaf, "Grass", hash(u, v, 6) * 3, { fine = true })
 end
+-- (The game's own pine and oak, client/TownTrees, planted by client/ThemePark: a stack of discs and a
+-- ball on a stick read as placeholders beside the hills' trees.)
+ThemePark.TREES = {} :: { { x: number, y: number, z: number, kind: string, height: number, yaw: number } }
 local function youngTree(u: number, v: number, s: number, pine: boolean)
-	bar("Trunk", { u, 0, v }, { u, s * 3.2, v }, s * 0.18, "#5a4636", "Wood")
-	if pine then
-		for k = 0, 2 do
-			local rad = s * (1.4 - k * 0.35)
-			local y = s * (1.6 + k * 1.05)
-			part("Pine", "Cylinder", u, y, v, s * 1.3, rad * 2, rad * 2, if k == 1 then C.leafDark else "#3c5f33", "Grass", rz(math.pi / 2), { fine = k == 2 })
-			ball("Pine", u, y + s * 0.65, v, rad * 1.5, s * 0.9, rad * 1.5, "#3c5f33", "Grass", nil, { fine = true })
-		end
-	else
-		ball("Crown", u, s * 3.6, v, s * 2.8, s * 2.2, s * 2.6, C.leaf, "Grass", hash(u, v, 2) * 3)
-		ball("Crown", u + s * 0.7, s * 3.2, v - s * 0.5, s * 1.8, s * 1.5, s * 1.8, C.leafDark, "Grass", hash(u, v, 3) * 3, { fine = true })
-	end
+	local x, y, z = W(u, 0, v)
+	table.insert(ThemePark.TREES, { x = x, y = y, z = z, kind = if pine then "pine" else "oak", height = s * 5.6, yaw = hash(u, v, 2) * math.pi * 2 })
 end
 -- A vine hanging down something from (u, top, v) for len studs.
 local function vine(u: number, top: number, v: number, len: number)
@@ -910,7 +903,7 @@ local function zara()
 	for k = 0, 6 do
 		bulb(u + f * 2.4, 11.4, v - 3 + k, 0.4)
 	end
-	note(u + f * 2.11, 9.6, v + 3.4, f, 0, "She only\nwakes for\nGOLDEN\ntickets.\nThere were\nthree left.", 2.2, 3.2)
+	note(u + f * 2.11, 9.6, v + 2.5, f, 0, "She only\nwakes for\nGOLDEN\ntickets.\nThere were\nthree left.", 2.2, 3.2)
 	weeds(u + 2.6, v + 3.6, 3)
 	vine(u - 2.3, 12, v - 2.8, 9)
 	-- A canopy over her booth.
@@ -2753,7 +2746,17 @@ local function tickets()
 			block("TicketCrate", u, y + 0.8, v, 1.8, 1.6, 1.8, "#8a6f4a", "WoodPlanks", 0.3, { solid = true })
 			y += 1.6
 		end
-		local r = mul(ry(0.4), rx(-0.25))
+		-- (In the maze its words face the one way into its dead end: they faced the mirror behind.)
+		local turn = 0.4
+		if id == "f" then
+			local i, j = MAZE_TICKET[1], MAZE_TICKET[2]
+			turn = if mazeOpen[i][j].e
+				then -math.pi / 2
+				elseif i > 1 and mazeOpen[i - 1][j].e then math.pi / 2
+				elseif mazeOpen[i][j].s then math.pi
+				else 0
+		end
+		local r = mul(ry(turn), rx(-0.25))
 		part("GoldenTicket", "Block", u, y + 0.75, v, 2.6, 1.3, 0.12, C.gold, "Foil", r, { tag = tag, text = "GOLDEN\nTICKET", textFace = "Front", tc = "#8a5a00" })
 		ball("TicketGlow", u, y + 0.75, v, 3.4, 2, 3.4, "#ffe28a", "Neon", nil, { tag = tag, t = 0.82, light = { range = 12, brightness = 1.2, colour = "#ffcf5a" } })
 	end
