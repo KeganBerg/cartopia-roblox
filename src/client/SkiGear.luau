@@ -415,6 +415,33 @@ local function stepPoses(dt: number)
 	end
 end
 
+-- Where each piece of gear hangs from: the soles, the hands, or the board under both feet.
+local function holds(s: Set, c: Instance, root: BasePart, lf: BasePart, rf: BasePart, sitting: boolean): { [string]: CFrame }
+	local at: { [string]: CFrame } = { LeftFoot = lf.CFrame, RightFoot = rf.CFrame }
+	local up = root.CFrame.UpVector
+	local function sole(f: BasePart): Vector3
+		return f.CFrame.Position - (if sitting then f.CFrame.UpVector else up) * (f.Size.Y / 2 + 0.25)
+	end
+	local flat = root.CFrame.Rotation
+	if s.kind == "board" then
+		local mid = sole(lf):Lerp(sole(rf), 0.5)
+		-- (On a chair it hangs across under you.)
+		at.Board = CFrame.new(mid) * (if sitting then lf.CFrame.Rotation * CFrame.Angles(0, math.pi / 2, 0) else flat)
+		return at
+	end
+	at.Left = CFrame.new(sole(lf)) * (if sitting then lf.CFrame.Rotation else flat)
+	at.Right = CFrame.new(sole(rf)) * (if sitting then rf.CFrame.Rotation else flat)
+	for _, side in { "Left", "Right" } do
+		local hand = c:FindFirstChild(side .. "Hand") :: BasePart?
+		local h = if hand then hand.CFrame.Position else root.CFrame.Position
+		-- Pointing down and back; flat back in a tuck; across the lap on a chair.
+		local back = if sitting then 1.35 else 0.55 + 0.85 * s.tuck
+		local out = (if side == "Left" then -1 else 1) * (if sitting then 0.1 else 0.12 + 0.3 * s.air)
+		at[side .. "Pole"] = CFrame.new(h) * flat * CFrame.Angles(-back, 0, out)
+	end
+	return at
+end
+
 -- Each frame, after the bodies have moved: the gear on their feet and hands.
 local function stepGear()
 	local parts: { BasePart } = {}
@@ -429,32 +456,7 @@ local function stepGear()
 		end
 		local hum = c:FindFirstChildOfClass("Humanoid")
 		local sitting = hum ~= nil and hum.Sit
-		local at: { [string]: CFrame } = { LeftFoot = lf.CFrame, RightFoot = rf.CFrame }
-		local up = root.CFrame.UpVector
-		local function sole(f: BasePart): Vector3
-			return f.CFrame.Position - (if sitting then f.CFrame.UpVector else up) * (f.Size.Y / 2 + 0.25)
-		end
-		local flat = root.CFrame.Rotation
-		if s.kind == "board" then
-			local mid = sole(lf):Lerp(sole(rf), 0.5)
-			if sitting then
-				-- (Hanging across under the chair.)
-				at.Board = CFrame.new(mid) * lf.CFrame.Rotation * CFrame.Angles(0, math.pi / 2, 0)
-			else
-				at.Board = CFrame.new(mid) * flat
-			end
-		else
-			at.Left = CFrame.new(sole(lf)) * (if sitting then lf.CFrame.Rotation else flat)
-			at.Right = CFrame.new(sole(rf)) * (if sitting then rf.CFrame.Rotation else flat)
-			for _, side in { "Left", "Right" } do
-				local hand = c:FindFirstChild(side .. "Hand") :: BasePart?
-				local h = if hand then hand.CFrame.Position else root.CFrame.Position
-				-- Pointing down and back; flat back in a tuck; across the lap on a chair.
-				local back = if sitting then 1.35 else 0.55 + 0.85 * s.tuck
-				local out = (if side == "Left" then -1 else 1) * (if sitting then 0.1 else 0.12 + 0.3 * s.air)
-				at[side .. "Pole"] = CFrame.new(h) * flat * CFrame.Angles(-back, 0, out)
-			end
-		end
+		local at = holds(s, c, root, lf, rf, sitting)
 		for _, b in s.bits do
 			local to = at[b.on]
 			if to then
@@ -510,5 +512,7 @@ end
 
 -- (Previews.)
 SkiGear._bits = { ski = skiBits, board = boardBits, pole = poleBits, boot = bootBits }
+SkiGear._pose = pose
+SkiGear._holds = holds
 
 return SkiGear

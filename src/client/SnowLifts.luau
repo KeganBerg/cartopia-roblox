@@ -17,6 +17,7 @@ local Slopes = require(Shared:WaitForChild("SnowSlopes")) :: any
 local Detail = require(script.Parent.Detail) :: any
 local Skiing = require(script.Parent.Skiing) :: any
 local TownCamera = require(script.Parent.TownCamera) :: any
+local Skiers = require(Shared:WaitForChild("SnowSkiers")) :: any
 local FootExit = require(script.Parent.FootExit)
 local Mixer = require(script.Parent.Sounds.Mixer) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
@@ -165,7 +166,8 @@ local function freeSeat(r: Ride, now: number): { number }
 				taken = true
 			end
 		end
-		if not taken then
+		-- (Nor in the lap of one of the resort's own skiers.)
+		if not taken and not Skiers.sits(r.key, r.k, i, now) then
 			return s
 		end
 	end

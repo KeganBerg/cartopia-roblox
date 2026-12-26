@@ -336,9 +336,10 @@ local function net(len: number, rise: number): { Piece }
 	end
 	local ang = math.atan2(rise, len)
 	local L = math.sqrt(len * len + rise * rise)
-	box(out, "NetMesh", "Block", 0, 2.5, 0, L, 4.1, 0.1, "#ff7a1a", "Fabric", { lod = "both", rz = ang, t = 0.35 })
-	for k = 0, 2 do
-		box(out, "NetCord", "Block", 0, 0.5 + k * 2, 0, L - 0.1, 0.2, 0.18, "#d95f0c", "Fabric", { lod = "near", rz = ang })
+	box(out, "NetMesh", "Block", 0, 2.5, 0, L - 0.5, 4, 0.1, "#ff7a1a", "Fabric", { lod = "both", rz = ang, t = 0.35 })
+	for k = -2, 2, 2 do
+		-- (Along the mesh's own edges and middle, however it leans.)
+		box(out, "NetCord", "Block", -math.sin(ang) * k, 2.5 + math.cos(ang) * k, 0, L - 0.6, 0.2, 0.18, "#d95f0c", "Fabric", { lod = "near", rz = ang })
 	end
 	return out
 end

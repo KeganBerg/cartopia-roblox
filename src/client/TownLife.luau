@@ -1176,6 +1176,10 @@ local function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { B
 	local bones = { hips, torso, head }
 	for i, s in { -1, 1 } do
 		local thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(p.legs[i][1], 0, 0)
+		if p.legs[i][3] then
+			-- (Legs apart, for a snowboarder's stance.)
+			thigh = hips * CFrame.new(s * 0.045 * K, 0, 0) * CFrame.Angles(0, 0, s * p.legs[i][3]) * CFrame.Angles(p.legs[i][1], 0, 0)
+		end
 		bones[3 + i] = thigh
 		bones[5 + i] = thigh * CFrame.new(0, -THIGH * K, 0) * CFrame.Angles(p.legs[i][2], 0, 0)
 		bones[7 + i] = torso * CFrame.new(s * SHOULDER.X * K, SHOULDER.Y * K, 0) * p.arms[i]

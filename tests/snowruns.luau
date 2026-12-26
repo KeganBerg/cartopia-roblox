@@ -69,4 +69,27 @@ return function(test)
 			assert(pace > 15 and pace < 36, `{r.key}'s gold is a pace of {pace} studs a second`)
 		end
 	end)
+
+	test("snowruns: the runs and the lifts' tops have their banners and their Explorer's Book pages", function()
+		local Places = require("../src/shared/Places")
+		local Book = require("../src/shared/ExplorerBook")
+		local Snowcrest = require("../src/shared/Snowcrest")
+		local SnowRuns = require("../src/shared/SnowRuns")
+		local spots = {
+			halfway = { Snowcrest.PADS.halfway.u, Snowcrest.PADS.halfway.v },
+			mounthalvard = { Snowcrest.PADS.summit.u, Snowcrest.PADS.summit.v },
+			bunnyslope = { SnowRuns.at("bunny", 200) },
+			edelweissglide = { SnowRuns.at("edelweiss", 700) },
+			devilsdrop = { SnowRuns.at("devil", 1500) },
+		}
+		for id, uv in spots do
+			local at = Places.at(Snowcrest.toWorld(uv[1], uv[2]))
+			assert(at and at.id == id, `{id}'s banner is {at and at.id or "nothing"}`)
+			local found = false
+			for _, pg in Book.PAGES do
+				found = found or pg.id == "place:" .. id
+			end
+			assert(found, `{id} has no Explorer's Book page`)
+		end
+	end)
 end

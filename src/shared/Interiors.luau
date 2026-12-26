@@ -5138,7 +5138,7 @@ MORE.summitcafe = function(kit)
 	plant(kit, W / 2 - 2.2, 4.4, 1)
 	plant(kit, -W / 2 + 2.2, D - 3, 0.9)
 	for k = 0, 2 do
-		pendant(kit, -16 + k * 7, 6, "#1f5f8b", 3)
+		pendant(kit, math.max(-16 + k * 7, 2 - W / 2 + k * 0.5), 6, "#1f5f8b", 3)
 	end
 end
 

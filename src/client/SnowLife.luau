@@ -345,6 +345,9 @@ function SnowLife.attach(): (rawDt: number, eyeAt: Vector3?) -> ()
 	end
 end
 
+-- (client/SnowSkiers dresses its skiers the same.)
+SnowLife.dress = dress
+
 function SnowLife._folk(): ({ Person }, { Puff })
 	return folk, puffs
 end
