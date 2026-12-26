@@ -118,7 +118,7 @@ local function colours(terrain: Terrain, meadow: Color3, season: string?)
 	-- long brown band along the cliffs round Meridian, hard against the snow. Keep tools/landfar/dump.luau in step.)
 	local winter = season == "winter"
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromHex(if winter then "#a4a6ab" else "#8a8580"))
-	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#868a90" else "#6e6b68"))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromHex(if winter then "#a4a6ab" else "#6e6b68"))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromHex(CROP[season or "summer"] or CROP.summer))
 	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromHex("#6b5038"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#d9c9a0"))
@@ -302,7 +302,9 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 				end
 			end
 			-- Solid down past the lowest neighbour, so cliffs and cuttings have sides; no deeper.
-			local low = math.min(h, l, r, dn, up) - 12
+			-- (The diagonal neighbours too: down a cliff running diagonally, the desert's are, the shell's
+			-- voxels only met corner to corner, which drew as rows of dark holes, Studio 2026-12-26.)
+			local low = math.min(h, l, r, dn, up, H[u + 1][v + 1], H[u + 1][v + 3], H[u + 3][v + 1], H[u + 3][v + 3]) - 12
 			tr[v + 1], fr[v + 1], mr[v + 1], wr[v + 1] = h, low, m, water
 			qr[v + 1] = math.abs(x) > Land.REACH - Land.RIM and Land.inQuarry(x, z)
 			top = math.max(top, if water or ir[v + 1] then math.max(h, Land.WATER) else h)
@@ -390,13 +392,18 @@ local function chunk(terrain: Terrain, x0: number, z0: number, season: string?)
 					if quarry[u][v] and (deep or m == Enum.Material.Rock or m == Enum.Material.Slate) then
 						fill = MATERIALS[Land.quarryStrata(x0 + (u - 1) * V + V / 2, lo + V / 2, z0 + (v - 1) * V + V / 2)]
 					end
-					if deep and fill == Enum.Material.Rock and h - floor > CLIFF then
+					if h - floor > CLIFF then
 						local cx, cz = x0 + (u - 1) * V + V / 2, z0 + (v - 1) * V + V / 2
 						local m2 = math.max(math.abs(cx), math.abs(cz))
-						if m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
+						if deep and fill == Enum.Material.Rock and m2 > Land.REACH - Land.RIM and m2 < Land.REACH - 160 then
 							-- The rim's sheer faces on the land's side (the far side faces nothing):
-							-- banded, not one plain fill.
+							-- layered, not one plain fill.
 							fill = MATERIALS[Land.cliffRock(cx, lo + V / 2, cz, season)]
+						elseif (deep and fill == Enum.Material.Sandstone) or m == Enum.Material.Sandstone or m == Enum.Material.Limestone then
+							-- The desert's red cliffs: red stone all down the face. Pale bands of it, laid by
+							-- each column's top, showed as rows of yellow dots, and run on across the face as
+							-- stair-stepped yellow stripes (Studio, 2026-12-26).
+							fill = Enum.Material.Sandstone
 						end
 					end
 					if water and solid < 0.5 then
