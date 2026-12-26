@@ -26,6 +26,7 @@ local Snow = shared("Snowcrest")
 local Kit = shared("IslandKit")
 local Interiors = shared("Interiors")
 local Town = shared("SnowTown")
+local Landscape = shared("Landscape")
 
 local Places = {}
 
@@ -398,7 +399,7 @@ local function court(): { Piece }
 		Town.plazaLamp(out, q[1], -0.05, q[2])
 	end
 	for _, e in { -1, 1 } do
-		Kit.bench(out, e * 40, -0.05, -9, math.pi)
+		Town.bench(out, e * 40, -0.05, -9, math.pi)
 	end
 	Town.snowman(out, 49, -0.05, -62, math.pi * 0.2, 3)
 	return out
@@ -809,7 +810,7 @@ end
 local function warmExtras(): { Piece }
 	local out: Out = {}
 	for _, e in { -1, 1 } do
-		Kit.bench(out, e * 12.5, -0.2, -4.4, math.pi)
+		Town.bench(out, e * 12.5, -0.2, -4.4, math.pi)
 	end
 	Town.plazaLamp(out, -24, -0.4, -8)
 	Town.plazaLamp(out, 24, -0.4, -8)
@@ -913,6 +914,14 @@ local function depot(): { Piece }
 		local v0 = PADS.depot.v - 8
 		local x1, z1 = Snow.toWorld(PADS.depot.u, v0 - 56)
 		span(out, "DepotDrive", "Block", { 0, -0.45, -18.6 }, { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
+		local xm, zm = Snow.toWorld(PADS.depot.u, v0 - 50)
+		for _, e in { -1, 1 } do
+			Town.snowBank(out, e * 16, Snow.sample(xm, zm).h - DEPOT.y + 0.1, -50, 20, 0, 51 + e)
+		end
+		-- ... on over the last of the snow to the road's edge (it used to stop short in the drifts).
+		local edge = 78 - Landscape.ROAD_HALF -- (the road's middle is 78 from the bays)
+		local x2, z2 = Snow.toWorld(PADS.depot.u, v0 - edge - 0.5)
+		span(out, "DepotDrive", "Block", { 0, Snow.sample(x1, z1).h - DEPOT.y + 0.15, -56 }, { 0, Snow.sample(x2, z2).h - DEPOT.y - 0.25, -edge - 0.5 }, 26, 0.9, "#8b8f94", "Concrete", { lod = "both", solid = true })
 	end
 	-- (The walls cast shadows: the low sun shone straight through them onto the workshop floor.)
 	box(out, "DepotBack", "Block", 0, H / 2, D, W, H, 0.8, WALL, "WoodPlanks", { lod = "both", solid = true, shadow = true })
@@ -1242,9 +1251,9 @@ local function hutExtras(): { Piece }
 		box(out, "SledStrap", "Block", -13, 1.4, z, 2.5, 0.66, 0.4, IRON, "Fabric", { lod = "fine" })
 	end
 	post(out, "HutFlagPole", 24, -0.6, -4, 20, 0.4, "#e6e9eb", "Metal", { lod = "both", solid = true })
-	box(out, "HutFlag", "Block", 26.7, 17.2, -4, 5, 3.2, 0.12, "#1b6e43", "Fabric", { lod = "both" })
-	box(out, "HutFlagCross", "Block", 26.7, 17.2, -4, 2.2, 0.7, 0.18, "#ffffff", "Fabric", { lod = "near" })
-	box(out, "HutFlagCross", "Block", 26.7, 17.2, -4, 0.7, 2.2, 0.18, "#ffffff", "Fabric", { lod = "near" })
+	box(out, "HutFlag", "Block", 26.9, 16.9, -4, 6, 4, 0.12, "#22a35a", "Fabric", { lod = "both" })
+	box(out, "HutFlagCross", "Block", 26.9, 16.9, -4, 3, 1, 0.2, "#ffffff", "SmoothPlastic", { lod = "both" })
+	box(out, "HutFlagCross", "Block", 26.9, 16.9, -4, 1, 3, 0.24, "#ffffff", "SmoothPlastic", { lod = "both" })
 	for row = 0, 3 do
 		for k = 0, 7 do
 			box(out, "Log", "Cylinder", 22, 0.4 + row * 0.9, 12 + k * 1, 2.8, 0.95, 0.95, if (k + row) % 3 == 0 then "#8d6e4f" else "#a0805e", "Wood", { lod = if row < 2 then "near" else "fine" })

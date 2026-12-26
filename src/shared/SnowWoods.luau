@@ -43,6 +43,10 @@ Woods.RESERVED = {
 	{ -604, 10990, 46 }, -- its snout, behind the lodge (shared/ValePlaces)
 	{ -1361, 9850, 26 }, -- Steamvale's cave
 	{ -1148, 10880, 74 }, -- the ladder and the last cabin of the Old Line
+	-- Where Lost Skier's ski pole, glove and skier lie (shared/SnowQuests.skier).
+	{ 1440, 10560, 18 },
+	{ 1345, 10400, 18 },
+	{ 1180, 10270, 22 },
 }
 -- Under the lifts (shared/SnowLifts): the chairlift, the gondola.
 Woods.LIFTS = { Snow.LIFTS.chair, Snow.LIFTS.gondola }
@@ -197,7 +201,9 @@ function Woods.spots(): { any }
 							local sc = h / PINE_H
 							-- (Sunk a little into the snow so no foot shows on a slope.)
 							local y = t[5] - my - 0.4 - t[7] * 3
-							table.insert(out, { n = "Tree", s = "Model", tree = "pine", season = "winter", u = t[3] - mx, y = y, v = t[4] - mz, sc = sc, ry = hash(t[1], t[2], 815) * math.pi * 2, w = 13 * sc, h = h, d = 13 * sc, c = PINE_C, lod = "mid", solid = true })
+							-- (lod "both": with "mid" alone every pine went missing within Farmland's NEAR,
+							-- 450 studs, of the player. lite: simple up close too, there are so many.)
+							table.insert(out, { n = "Tree", s = "Model", tree = "pine", season = "winter", u = t[3] - mx, y = y, v = t[4] - mz, sc = sc, ry = hash(t[1], t[2], 815) * math.pi * 2, w = 13 * sc, h = h, d = 13 * sc, c = PINE_C, lod = "both", lite = true, solid = true })
 						end
 						return out
 					end,

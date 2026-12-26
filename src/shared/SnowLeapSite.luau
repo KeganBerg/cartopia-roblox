@@ -410,7 +410,8 @@ local function board(low: number): { Piece }
 	for _, sy in { -1, 1 } do
 		box(out, "BoardTrim", "Block", 0, y + sy * (B.h / 2 + 0.5), 0.4, B.w + 1, 0.8, 1.3, TIMBER, "Wood", { lod = "both" })
 	end
-	box(out, "BoardHead", "Block", 0, y + B.h / 2 + 2.6, 0.1, 25, 3, 0.6, NAVY, "Wood", { lod = "both", text = "LONGEST JUMPS THIS WEEK", tc = SIGN_TEXT, font = "LuckiestGuy" })
+	box(out, "BoardHead", "Block", 0, y + B.h / 2 + 2.6, 0.1, 25, 3, 0.6, NAVY, "Wood", { lod = "both", text = "LONGEST JUMPS THIS WEEK", tc = SIGN_TEXT, font = "LuckiestGuy", both = true })
+	Town.boardBack(out, y, 0.95, B.w - 1.4, B.h, "EAGLE LEAP", NAVY)
 	for _, f in { -1, 1 } do
 		box(out, "BoardRoof", "Block", 0, y + B.h / 2 + 5, 0.7 + f * 1.4, B.w + 6, 0.4, 3.4, ROOF, "Metal", { lod = "both", rx = f * 0.5 })
 		box(out, "BoardRoofSnow", "Block", 0, y + B.h / 2 + 5.5, 0.7 + f * 1.35, B.w + 5.6, 0.7, 3.2, SNOW, "Snow", { lod = "both", rx = f * 0.5 })
