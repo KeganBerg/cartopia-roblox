@@ -39,22 +39,52 @@ function steps.finder() -- near bone 1: the finder card (camera free for the HUD
 	local r = me.PlayerGui.Cartopia.Root:FindFirstChild("BoneFinder", true)
 	say("finder card", r and r.Visible, r and r.AbsolutePosition, r and r.AbsoluteSize)
 end
-function steps.dig() -- digs all four by the real prompt, then home
-	for k, b in F.bones do
-		go(b.x + 4, b.y, b.z, 3)
-		look(b.x, b.y, b.z, 9, 6, 9)
+function steps.dig() -- digs all four by the real prompt under the game's own camera, then home
+	shot = nil
+	while true do
+		local k = tonumber(string.match(me:GetAttribute("SideQuests") or "", "fossils=(%d+)") or "") or 0
+		local b = F.bones[k]
+		if not b then break end
+		if (steps :: any).tries and (steps :: any).tries > 8 then break end
+		;(steps :: any).tries = ((steps :: any).tries or 0) + 1
+		go(b.x + 4, b.y, b.z, 4)
+		local cam = workspace.CurrentCamera
+		cam.CFrame = CFrame.lookAt(Vector3.new(b.x + 16, b.y + 10, b.z), Vector3.new(b.x, b.y, b.z))
+		task.wait(1)
 		local p = workspace:FindFirstChild("LostBone")
 		local prompt = p and p:FindFirstChildOfClass("ProximityPrompt")
-		say("bone", k, "prompt", prompt ~= nil)
-		if prompt then prompt:InputHoldBegin() task.wait(1.6) prompt:InputHoldEnd() end
+		local r = root()
+		local _, on = cam:WorldToViewportPoint(Vector3.new(b.x, b.y + 2, b.z))
+		say("bone", k, "prompt", prompt ~= nil, "at bone", p and (p.Position - Vector3.new(b.x, b.y + 2, b.z)).Magnitude < 1, "me off by", (r.Position - Vector3.new(b.x, b.y, b.z)), "on screen", on)
+		if prompt then
+			local c = prompt.Triggered:Connect(function() say("triggered", k) end)
+			prompt:InputHoldBegin()
+			task.wait(1.8)
+			prompt:InputHoldEnd()
+			c:Disconnect()
+		end
 		task.wait(2.5)
-		state("dug " .. k)
+		state("after " .. k)
 	end
 	local g = F.giver
 	go(g.x + 5, g.y, g.z, 4)
 	local x, y, z = DQ.digFrame()
 	look(x, y, z, (g.x - x) * 1.6, 15, (g.z - z) * 1.6)
 	state("bones home")
+end
+function steps.countdown() -- after water: the tracker with its clock
+	shot = nil
+	task.wait(6)
+	for _, d in me.PlayerGui.Cartopia:GetDescendants() do
+		if d:IsA("TextLabel") and d.Visible and string.find(d.Text, "⏱") then say("clock text", d.Text, d.AbsolutePosition, d.AbsoluteSize) end
+	end
+end
+function steps.banner() -- the place title under the cards
+	shot = nil
+	;(require(script.Parent.PlaceBanner)).show("Sundown Badlands", "Red rock, dry wind and a long road", "🌵")
+	task.wait(1.2)
+	local h = me.PlayerGui.PlaceBanner:FindFirstChild("Arrival")
+	say("banner", h and h.AbsolutePosition, h and h.AbsoluteSize, "stack", me.PlayerGui.Cartopia.Root:GetAttribute("StackBottom"))
 end
 function steps.water() -- Bea, the well, back in time
 	local g = W.giver
