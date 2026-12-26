@@ -39,7 +39,8 @@ export function oval(z: number, w: number, yc: number, h: number): Section {
 
 // A lofted body (paint by default) with both ends capped, and its Surface for laying parts on.
 export function body(k: Kit, keys: Section[], part: Part = 'paint', sideAt = 3, topFrom = 5, steps = 5) {
-  const loft = new Loft(keys, steps)
+  // Nose first: a loft drawn tail first comes out inside out, and Roblox hides a face's back.
+  const loft = new Loft([...keys].sort((a, b) => b.z - a.z), steps)
   k.add(part, loft.geometry({ capFront: true, capBack: true }))
   return new Surface(k, loft, topFrom, sideAt)
 }
