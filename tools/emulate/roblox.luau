@@ -23,7 +23,12 @@ local function signal()
 	function s:Once(fn)
 		return s:Connect(fn)
 	end
-	function s:Wait() end
+	-- (Nothing fires: a harness that runs module loops parks them here with Emu.onSignalWait.)
+	function s:Wait()
+		if Emu.onSignalWait then
+			Emu.onSignalWait()
+		end
+	end
 	return s
 end
 -- Frame events (RunService Heartbeat/RenderStepped/Stepped) never fire either, but what connects

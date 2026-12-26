@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CityStreets = require(Shared:WaitForChild("CityStreets"))
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local InView = require(script.Parent:WaitForChild("InView"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local WorldLife = require(script.Parent:WaitForChild("WorldLife")) :: any
 local Crashes = require(script.Parent:WaitForChild("Crashes")) :: any
@@ -56,6 +57,7 @@ local WAIT = CityStreets.KERB + 2
 type Door = { side: number, along: number, out: { number }, inside: { number }, inward: { number }, floor: number }
 
 type Walker = {
+	drawnAt: Vector3?, -- where they were last drawn (nil: not by draw)
 	person: any, -- TownLife's person (looks)
 	fig: any, -- and figure
 	jog: boolean,
@@ -482,8 +484,14 @@ local function step(w: Walker, dt: number, now: number, rng: Random)
 	w.stride += move * 2 * math.pi / (if w.jog then 5.4 else 4.2)
 end
 
--- Places a walker's figure into BulkMoveTo's lists (or hides it).
-local function draw(w: Walker, eye: Vector3, list: { BasePart }, cfs: { CFrame })
+-- Round a walker the screen's checked for them, and how near (studs) they're drawn seen or not: a car
+-- may be about to knock them over from the pose they're in.
+local SEE_R = 5 + InView.SHADOW
+local ALWAYS = 60
+
+-- Places a walker's figure into BulkMoveTo's lists (or hides it). One out of view, where they are and
+-- where they were last drawn, is left till they aren't.
+local function draw(w: Walker, eye: Vector3, see: (Vector3, number) -> boolean, list: { BasePart }, cfs: { CFrame })
 	local d = w.d
 	if not d or w.state == "inside" or w.state == "gone" then
 		TownLife.hideFigure(w.fig, list, cfs)
@@ -502,6 +510,10 @@ local function draw(w: Walker, eye: Vector3, list: { BasePart }, cfs: { CFrame }
 		TownLife.hideFigure(w.fig, list, cfs)
 		return
 	end
+	if w.drawnAt and far > ALWAYS and not see(at, SEE_R) and not see(w.drawnAt :: Vector3, SEE_R) then
+		return
+	end
+	w.drawnAt = at
 	-- (Thinning away over the last EDGE studs before DRAWN rather than vanishing there.)
 	if w.fade == 0 and w.state == "walk" then
 		local edge = math.clamp((far - (DRAWN - EDGE)) / EDGE, 0, 1)
@@ -1099,6 +1111,7 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 		end
 		table.clear(WorldLife.thrown)
 		local downs: { Vector3 } = {}
+		local see = InView.now()
 		for _, w in walkers do
 			if w.state == "fly" or w.state == "down" or w.state == "rise" or w.state == "stand" or w.state == "off" then
 				local at = if w.rag then Ragdoll.where(w.rag).Position else (w.base :: CFrame).Position
@@ -1110,6 +1123,7 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 				if w.state ~= "off" then
 					table.insert(downs, at)
 				end
+				w.drawnAt = nil
 				sceneStep(w, dt, now, rng, list, cfs)
 				continue
 			end
@@ -1144,7 +1158,7 @@ function CityLife.attach(): (rawDt: number, eye: Vector3, now: number) -> ()
 			if w.state == "walk" and onRoad(d, w.x, w.z) then
 				table.insert(roadside, Vector3.new(wx, d.y, wz))
 			end
-			draw(w, eye, list, cfs)
+			draw(w, eye, see, list, cfs)
 		end
 		medicStep(dt, list, cfs)
 		WorldLife.walkers = roadside

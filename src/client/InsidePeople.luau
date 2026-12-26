@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
+local InView = require(script.Parent:WaitForChild("InView"))
 
 local InsidePeople = {}
 
@@ -245,6 +246,7 @@ function InsidePeople.start()
 		end
 		local eye = cam.CFrame.Position
 		local t = os.clock()
+		local see = InView.now()
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
 		for gi = #groups, 1, -1 do
@@ -258,8 +260,11 @@ function InsidePeople.start()
 			local away = InsidePeople.away[g.model] == true
 			for _, w in g.people do
 				if near and not (away and not w.sit) and (w.base.Position - eye).Magnitude < NEAR then
-					TownLife.pose(w.fig, w.base, poseOf(w, t), eye, list, cfs)
-					w.shown = true
+					-- (They stay on their spot: out of view, they just hold still.)
+					if not w.shown or see(w.base.Position, 6 + InView.SHADOW) then
+						TownLife.pose(w.fig, w.base, poseOf(w, t), eye, list, cfs)
+						w.shown = true
+					end
 				elseif w.shown then
 					TownLife.hideFigure(w.fig, list, cfs)
 					w.shown = false

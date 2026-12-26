@@ -570,6 +570,8 @@ end
 -- ---------- The tower ----------
 
 local boardAt = 0
+local towerKept: Instance? = nil
+local towerLooked = 0
 local function stepTower(t: number, state: any)
 	if t - boardAt >= 0.2 then
 		boardAt = t
@@ -583,9 +585,17 @@ local function stepTower(t: number, state: any)
 			end
 		end
 	end
-	local hub = workspace:FindFirstChild("World")
-	local tower = hub and hub:FindFirstChild("CountdownTower", true)
-	local ball = tower and tower:FindFirstChild("Ball")
+	-- (Found once and kept: looking for it goes through every piece of the shared world, so while it's
+	-- not here, as anywhere away from the Hub, that's done every couple of seconds and not each frame.)
+	if towerKept and not towerKept:IsDescendantOf(workspace) then
+		towerKept = nil
+	end
+	if not towerKept and t - towerLooked >= 2 then
+		towerLooked = t
+		local world = workspace:FindFirstChild("World")
+		towerKept = world and world:FindFirstChild("CountdownTower", true)
+	end
+	local ball = towerKept and towerKept:FindFirstChild("Ball")
 	if ball and ball:IsA("Model") and ball.PrimaryPart then
 		local base = ball:GetAttribute("BaseY")
 		if type(base) ~= "number" then

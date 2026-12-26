@@ -32,6 +32,7 @@ local Builder = require(Shared.Models:WaitForChild("Builder")) :: any
 local data = require(Game:WaitForChild("data")) :: any
 local growth = require(Game:WaitForChild("growth")) :: any
 local clock = require(Game:WaitForChild("clock")) :: any
+local InView = require(script.Parent:WaitForChild("InView"))
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
 
 local StoreDoorLife = {}
@@ -81,6 +82,7 @@ local AHEAD = 0.22
 local FADE = 0.35
 -- From further than this (studs), nobody can see who's at the doors: the centre isn't moved.
 local FAR = 900
+local LOT_R = 130 + InView.SHADOW -- a lot (merged ones too) and its shadows: off the screen, nobody on it is moved
 
 local HIDDEN = CFrame.new(0, -10000, 0)
 -- DoorLeaves.tsx: the doorway's colour by day and lit up after dark, and the glass panels'.
@@ -616,11 +618,12 @@ function StoreDoorLife.attach(town: Folder, parent: Instance?): (() -> (), (dt: 
 		local list: { BasePart } = {}
 		local cfs: { CFrame } = {}
 		local cam = workspace.CurrentCamera
+		local see = InView.now()
 		local eye = if cam then cam.CFrame.Position else nil
 		local night = clock.nightAmount(clock.dayPhase(DateTime.now().UnixTimestampMillis))
 		for _, have in lives do
 			local life = have.life
-			if not life or (eye and (eye - life.frame.Position).Magnitude > FAR) then
+			if not life or (eye and (eye - life.frame.Position).Magnitude > FAR) or not see(life.frame.Position, LOT_R) then
 				continue
 			end
 			life:step(now, dt, night, eye, list, cfs)
