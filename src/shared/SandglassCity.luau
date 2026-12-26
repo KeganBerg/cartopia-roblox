@@ -346,7 +346,8 @@ function City.front(t: number): number
 	return City.PATH_LEN * k
 end
 -- Gaps in the floor to jump ({ s, length }), and stones shaken from the roof ({ s, off, every, at }).
-City.GAPS = { { s = 140, len = 9 }, { s = 236, len = 10 }, { s = 330, len = 9 }, { s = 470, len = 11 }, { s = 690, len = 10 }, { s = 742, len = 11 }, { s = 890, len = 10 }, { s = 950, len = 12 } }
+-- (All jumped at a walk: a jump carries you 8.2 studs, 13 at a sprint.)
+City.GAPS = { { s = 140, len = 6.5 }, { s = 236, len = 7 }, { s = 330, len = 7 }, { s = 470, len = 7.5 }, { s = 690, len = 7 }, { s = 742, len = 8 }, { s = 890, len = 7.5 }, { s = 950, len = 8 } }
 City.FALLS = {} :: { any }
 for k = 1, 14 do
 	table.insert(City.FALLS, { s = 66 + k * 66, off = (k % 3 - 1) * 4.2, every = 3.2, at = (k * 0.73) % 3.2 })
