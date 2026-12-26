@@ -113,6 +113,35 @@ local function snowMeadow(p: BasePart, on: boolean)
 	end
 end
 
+-- The town's own lawn (turf and the plots under it) in winter: the same snow as the meadow round
+-- it, so no square shows where the land changes hands (Kegan picked "Snowy lawn", 2026-12-26, over
+-- the frosted green). The rest of the year it keeps its mown picture on plain plastic.
+local function snowLawn(p: BasePart, on: boolean)
+	p.Material = if on then Enum.Material.Snow else Enum.Material.SmoothPlastic
+	if on then
+		p.Color = MEADOW_SNOW
+		for _, t in p:GetChildren() do
+			if t:IsA("Texture") and t.Name == "Ground" then
+				t.Transparency = 1
+			end
+		end
+	end
+end
+
+-- Town weather coats the ground over the look it found (client/TownWeather groundLook) and puts
+-- that back afterwards: a part repainted while coated must have the new look put back, not the old.
+local function rebase(p: BasePart)
+	if p:GetAttribute("WeatherColor") == nil then
+		return
+	end
+	p:SetAttribute("WeatherColor", p.Color)
+	for _, t in p:GetChildren() do
+		if t:IsA("Texture") and t.Name == "Ground" and t:GetAttribute("WeatherT") ~= nil then
+			t:SetAttribute("WeatherT", t.Transparency)
+		end
+	end
+end
+
 -- Gives one part today's look.
 local function paint(p: BasePart, s: Seen)
 	if string.sub(s.kind, 1, 5) == "only:" then
@@ -134,7 +163,10 @@ local function paint(p: BasePart, s: Seen)
 		tintGround(p, s.hex, to)
 		if p.Name == "Meadow" then
 			snowMeadow(p, target == "winter")
+		else
+			snowLawn(p, target == "winter")
 		end
+		rebase(p)
 	end
 	if s.hide then
 		p.Transparency = if SeasonColours.shows(s.hide, target) then s.see else 1
