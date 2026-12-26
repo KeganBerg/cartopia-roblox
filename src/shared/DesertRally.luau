@@ -480,7 +480,10 @@ local TYRE = "#1d1d1f"
 -- y up from the bed there): two steel lattice towers on concrete feet with tyre stacks round them,
 -- a truss across carrying the stage's name (or FINISH) between neon strips in its colour, a row of
 -- five start lamps (red, the last green) over the start, chequered flags, the line painted across.
-local function archPieces(race: Race, span: number, feet: { number }, title: string?, finish: boolean): { Piece }
+-- (Snowcrest Peaks' ice races stand these arches, boards and chevrons too, in their winter dress:
+-- shared/IceRaces. half: their own track's half width.)
+local function archPieces(race: any, span: number, feet: { number }, title: string?, finish: boolean, half: number?): { Piece }
+	local HALF = half or Desert.TRACK_HALF
 	local out: { Piece } = {}
 	local box, post, span_ = Kit.box, Kit.post, Kit.span
 	local H = 16 -- the truss's underside over the track
@@ -584,11 +587,11 @@ local function archPieces(race: Race, span: number, feet: { number }, title: str
 		end
 	end
 	-- The line across the dirt, two rows of squares.
-	local cols = math.floor((Desert.TRACK_HALF * 2 - 2) / 1.6)
-	local w = (Desert.TRACK_HALF * 2 - 2) / cols
+	local cols = math.floor((HALF * 2 - 2) / 1.6)
+	local w = (HALF * 2 - 2) / cols
 	for row = 0, 1 do
 		for k = 0, cols - 1 do
-			local u = -(Desert.TRACK_HALF * 2 - 2) / 2 + (k + 0.5) * w
+			local u = -(HALF * 2 - 2) / 2 + (k + 0.5) * w
 			box(out, "StartLine", "Block", u, 0.05, 0.8 - row * 1.6, w, 0.1, 1.6, if (k + row) % 2 == 0 then "#111111" else "#f4f4f0", "SmoothPlastic", { lod = "near" })
 		end
 	end
@@ -602,7 +605,7 @@ end
 -- The best-time board on two steel legs (its face's middle at y = BOARD.up over the ground, the
 -- face toward -z) under a rusty tin roof: a dark panel in a riveted frame under a header in the
 -- stage's colour. The names and times are drawn on it by client/IslandRaces.
-local function boardPieces(race: Race): { Piece }
+local function boardPieces(race: any): { Piece }
 	local out: { Piece } = {}
 	local box, post = Kit.box, Kit.post
 	local B = Rally.BOARD
@@ -684,6 +687,8 @@ local function crossbuckPieces(): { Piece }
 	})
 	return out
 end
+
+Rally.pieces = { arch = archPieces, board = boardPieces, chevron = chevronPieces }
 
 -- The arches (start and finish of every stage, the Championship sharing them), boards, pace-note
 -- chevrons and the railway crossing's crossbucks, as spots for client/Farmland and the checks.

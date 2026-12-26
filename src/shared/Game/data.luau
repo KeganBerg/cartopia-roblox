@@ -2932,6 +2932,22 @@ ____exports.CARS = {
         colors = {"#f2f2ee", "#1e5fbf", "#e8402a"}
     },
     {
+        id = "spindrift",
+        name = "Spindrift",
+        body = "spindrift",
+        price = 500000,
+        unlockLevel = 1,
+        pack = true,
+        roll = true,
+        event = true,
+        power = 122,
+        grip = 114,
+        weight = 34,
+        skill = "launch",
+        likes = {"tires", "diner", "market"},
+        colors = {"#5fb8e6", "#f4f7fa", "#1c3d5a"}
+    },
+    {
         id = "voidmonarch",
         name = "Void Monarch",
         body = "monarch",

@@ -22,7 +22,10 @@ local player = Players.LocalPlayer
 -- The Sundown Badlands' canyon rally runs on this too (client/DesertRally: IslandRaces.build with
 -- shared/DesertRally and its names). cfg: the remote, boards folder, medals attribute, the Trials
 -- route prefix, and which races offer AGAIN at their finish (they end at their own start line).
-export type Cfg = { remote: string, boards: string, attr: string, folder: string, route: string, label: string, again: ((id: string) -> boolean)? }
+-- (Snowcrest Peaks' ice races, client/IceRaces: score counts a race scored in points, step(dt) each
+-- frame from GO, returning the points so far; start and stop as a run goes on the line and ends.)
+export type Score = { step: (dt: number) -> number, stop: () -> () }
+export type Cfg = { remote: string, boards: string, attr: string, folder: string, route: string, label: string, again: ((id: string) -> boolean)?, score: ((race: any) -> Score)?, start: ((race: any) -> ())?, stop: (() -> ())? }
 local ISLAND: Cfg = {
 	remote = "IslandRace",
 	boards = "IslandRaceBoards",
@@ -80,7 +83,7 @@ local function build(Races: any, cfg: Cfg): any
 		far = "🏁 Drive up to the start arch",
 		race = "🏁 Finish your race first",
 		car = "🏁 Can't start the race here",
-		locked = "🏁 Win Silver on every stage first",
+		locked = if Races.LOCK_WORDS then `🏁 Win {string.lower(Races.LOCK_WORDS)} first` else "🏁 Win Silver on every stage first",
 	}
 	local WHY_CANCEL = {
 		["false"] = "🏁 Wait for GO!",
@@ -91,7 +94,9 @@ local function build(Races: any, cfg: Cfg): any
 	}
 
 	local remote: RemoteEvent? = nil
-	local run: { id: string, goAt: number, went: boolean }? = nil
+	local run: { id: string, goAt: number, went: boolean, ended: boolean? }? = nil
+	local score: Score? = nil -- a race scored in points, counting
+	local points = 0
 	local lastId: string? = nil
 
 	local function start(id: string)
@@ -145,7 +150,9 @@ local function build(Races: any, cfg: Cfg): any
 
 	-- ---- The ghost rivals ------------------------------------------------------------------------------
 
-	local ghosts: { { model: Model, medal: string, side: number, tag: BillboardGui? } } = {}
+	-- (A course with Races.rivals says who races each of its races: { key, name, color, secs, lane,
+	-- solid }, solid ones being real drivers in painted cars, as on the Ice Oval. Else the three medals'.)
+	local ghosts: { { model: Model, medal: any, secs: number, side: number, tag: BillboardGui? } } = {}
 	local ghostRace: any = nil
 	local GHOST_SIDE = { gold = -1, silver = 0, bronze = 1 } -- across the track, times ghostApart
 
@@ -158,7 +165,20 @@ local function build(Races: any, cfg: Cfg): any
 		ghostRace = nil
 	end
 
-	local function makeGhost(parent: Instance, medal: string): Model?
+	local function rivalsOf(race: any): { any }
+		if Races.rivals then
+			return Races.rivals(race)
+		end
+		-- (As wide apart as the track holds, a car's half width in from its edges.)
+		local apart = if Races.half then math.clamp(Races.half(race) - 4, 4.5, 8) else 4.5
+		local out = {}
+		for _, medal in { "bronze", "silver", "gold" } do
+			table.insert(out, { key = medal, name = Races.RIVALS[medal], color = Races.MEDAL_COLOR[medal], secs = race.times[medal], lane = GHOST_SIDE[medal] * apart })
+		end
+		return out
+	end
+
+	local function makeGhost(parent: Instance, who: any): Model?
 		local made: Model? = nil
 		local ok, err = pcall(function()
 			local Kit = require(script.Parent.ArcadeKit) :: any
@@ -168,43 +188,48 @@ local function build(Races: any, cfg: Cfg): any
 				probe:Destroy()
 			end
 			-- (The rivals drive the prize car; until its model is in the game, the Wraith stands in.)
-			local glow = Color3.fromHex(Races.MEDAL_COLOR[medal])
-			local m = Kit.car({ model = if probe then id else "wraith", color = "#f4f4f0" }, GHOST_LEN, GHOST_WID, parent)
+			local glow = Color3.fromHex(who.color)
+			local m = Kit.car({ model = if probe then id else "wraith", color = if who.solid then who.color else "#f4f4f0" }, GHOST_LEN, GHOST_WID, parent)
 			local body: BasePart? = nil
 			local biggest = 0
 			for _, d in m:GetDescendants() do
 				if d:IsA("BasePart") then
-					if d:IsA("MeshPart") then
-						d.TextureID = ""
-					end
 					d.Anchored = true
 					d.CanCollide = false
 					d.CanQuery = false
 					d.CanTouch = false
-					d.CastShadow = false
+					d.CastShadow = who.solid == true
+					local size = d.Size.X * d.Size.Y * d.Size.Z
+					if size > biggest then
+						body, biggest = d, size
+					end
+					if who.solid then
+						continue
+					end
+					if d:IsA("MeshPart") then
+						d.TextureID = ""
+					end
 					-- (Not ForceField: a Highlight doesn't draw on it, and all that showed was faint lines.)
 					d.Material = Enum.Material.SmoothPlastic
 					d.Color = glow
 					if d.Transparency < 1 then
 						d.Transparency = 0
 					end
-					local size = d.Size.X * d.Size.Y * d.Size.Z
-					if size > biggest then
-						body, biggest = d, size
-					end
-				elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
+				elseif not who.solid and ( d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance")) then
 					d:Destroy()
 				end
 			end
 			-- (No PrimaryPart: it would move the model's pivot from under the wheels to the body's middle,
 			-- and the car drove half sunk in the track, Studio 2026-12-26.)
-			local hl = Instance.new("Highlight")
-			hl.FillColor = glow
-			hl.FillTransparency = 0.4
-			hl.OutlineColor = glow
-			hl.OutlineTransparency = 0
-			hl.DepthMode = Enum.HighlightDepthMode.Occluded
-			hl.Parent = m
+			if not who.solid then
+				local hl = Instance.new("Highlight")
+				hl.FillColor = glow
+				hl.FillTransparency = 0.4
+				hl.OutlineColor = glow
+				hl.OutlineTransparency = 0
+				hl.DepthMode = Enum.HighlightDepthMode.Occluded
+				hl.Parent = m
+			end
 			-- Its driver's name over it, in the medal's colour.
 			local _, size = m:GetBoundingBox()
 			local tag = Instance.new("BillboardGui")
@@ -217,7 +242,7 @@ local function build(Races: any, cfg: Cfg): any
 			tag.Adornee = body
 			tag.Enabled = false -- (Till GO: on the line the names sat behind the countdown.)
 			tag.Parent = m
-			Ui.text({ Name = "Name", Text = string.upper(Races.RIVALS[medal]), TextSize = 22, TextColor3 = glow, Stroke = 2.5, Size = UDim2.fromScale(1, 1), Parent = tag })
+			Ui.text({ Name = "Name", Text = string.upper(who.name), TextSize = 22, TextColor3 = glow, Stroke = 2.5, Size = UDim2.fromScale(1, 1), Parent = tag })
 			m:PivotTo(CFrame.new(0, -1000, 0))
 			made = m
 		end)
@@ -235,12 +260,10 @@ local function build(Races: any, cfg: Cfg): any
 		local folder = workspace:FindFirstChild(`{cfg.folder}Ghosts`) or Instance.new("Folder")
 		folder.Name = `{cfg.folder}Ghosts`
 		folder.Parent = workspace
-		-- (As wide apart as the track holds, a car's half width in from its edges.)
-		local apart = if Races.half then math.clamp(Races.half(race) - 4, 4.5, 8) else 4.5
-		for _, medal in { "bronze", "silver", "gold" } do
-			local m = makeGhost(folder, medal)
+		for _, who in rivalsOf(race) do
+			local m = makeGhost(folder, who)
 			if m then
-				table.insert(ghosts, { model = m, medal = medal, side = GHOST_SIDE[medal] * apart, tag = m:FindFirstChild("Rival") :: any })
+				table.insert(ghosts, { model = m, medal = who.key, secs = who.secs, side = who.lane, tag = m:FindFirstChild("Rival") :: any })
 			end
 		end
 		ghostRace = race
@@ -367,7 +390,7 @@ local function build(Races: any, cfg: Cfg): any
 				g.tag.Enabled = secs > 0.8
 			end
 			local x, y, z, dx, dz, done = Races.ghostAt(race, g.medal, secs)
-			if done and secs > (race.times :: any)[g.medal] + 1.5 then
+			if done and secs > g.secs + 1.5 then
 				g.model:PivotTo(CFrame.new(0, -1000, 0))
 				continue
 			end
@@ -383,6 +406,68 @@ local function build(Races: any, cfg: Cfg): any
 		spreadNames()
 	end
 
+	local MEDAL_EMOJI = { gold = "🥇", silver = "🥈", bronze = "🥉" }
+
+	-- The race run after `id` in a race of legs.
+	local function nextLeg(id: string): string
+		for _, r in Races.LIST do
+			for i, leg in r.legs or {} do
+				if leg == id and r.legs[i + 1] then
+					return r.legs[i + 1]
+				end
+			end
+		end
+		return id
+	end
+
+	-- Your place among a loop's drivers and the lap you're on ("LAP 2/3   1ST"), from how far round each
+	-- of you is (yours followed along the path, near where it last was: it passes itself every lap).
+	local along = 1
+	local ORDER = { "1ST", "2ND", "3RD", "4TH", "5TH", "6TH" }
+	local function placeLine(race: any): string?
+		local r = run
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not r or not root then
+			return nil
+		end
+		local path = Races.path(race)
+		local p = root.CFrame.Position
+		local best, to = math.huge, along
+		for i = math.max(1, along - 4), math.min(#path, along + 16) do
+			local d = (path[i][1] - p.X) ^ 2 + (path[i][3] - p.Z) ^ 2
+			if d < best then
+				best, to = d, i
+			end
+		end
+		along = to
+		local s = path[to][6]
+		local secs = workspace:GetServerTimeNow() - r.goAt
+		local place = 1
+		for _, g in ghosts do
+			local _, _, _, _, _, done, at = Races.ghostAt(race, g.medal, secs)
+			if done or at > s then
+				place += 1
+			end
+		end
+		local lap = math.clamp(math.floor(s / (path[#path][6] / race.laps)) + 1, 1, race.laps)
+		return `{if lap == race.laps then "FINAL LAP" else `LAP {lap}/{race.laps}`}   {ORDER[place]}`
+	end
+
+	local function ended()
+		run = nil
+		along = 1
+		if score then
+			score.stop()
+			score = nil
+		end
+		trials({ op = "stop" })
+		clearGhosts()
+		if cfg.stop then
+			cfg.stop()
+		end
+	end
+
 	local function onEvent(e: any)
 		if type(e) ~= "table" then
 			return
@@ -394,6 +479,7 @@ local function build(Races: any, cfg: Cfg): any
 			end
 			run = { id = race.id, goAt = e.goAt, went = false }
 			lastId = race.id
+			points = 0
 			-- Onto the start line, facing along the route, camera behind (client/CarDrive keeps its own
 			-- heading, so the server's move alone would leave the car as it came: play-test 1).
 			pcall(function()
@@ -411,20 +497,55 @@ local function build(Races: any, cfg: Cfg): any
 				local at = Vector3.new(x, y + lift + 0.3, z)
 				require(script.Parent.CarDrive).place(CFrame.lookAt(at, at + Vector3.new(dx, 0, dz)))
 			end)
-			local points = {}
+			local marks = {}
 			for _, c in Races.checkpoints(race) do
-				table.insert(points, { c[1], c[2], c[3] })
+				table.insert(marks, { c[1], c[2], c[3] })
 			end
-			trials({ op = "count", route = `{cfg.route}{race.id}`, info = { name = race.name, color = race.color, quit = quit, notes = Races.calls ~= nil }, points = points, goAt = e.goAt })
+			local called = Races.calls ~= nil and (Races.CALLED == nil or Races.CALLED[race.id] == true)
+			local info: { [string]: any } = { name = race.name, color = race.color, quit = quit, notes = called }
+			if race.points then
+				-- (No rings to follow: the seconds left, and the points so far where the gates are counted.)
+				info.secs = race.secs
+				info.line = function(): string
+					return `{Races.words(race, points)} POINTS`
+				end
+			elseif Races.rivals and race.laps > 1 then
+				info.loop = race.laps
+				-- (The map draws one lap, smooth.)
+				local path = Races.path(race)
+				info.outline = {}
+				for i = 1, (#path - 1) // race.laps + 1, 4 do
+					table.insert(info.outline, Vector3.new(path[i][1], 0, path[i][3]))
+				end
+				table.insert(info.outline, info.outline[1])
+				info.line = function(): string?
+					return placeLine(race)
+				end
+			end
+			if e.leg then
+				info.leg = `{e.leg}/{e.of}`
+			end
+			trials({ op = "count", route = `{cfg.route}{race.id}`, info = info, points = marks, goAt = e.goAt })
+			if cfg.start then
+				cfg.start(race)
+			end
 			startGhosts(race)
 			startNotes(race)
 			moveGhosts(0)
 		elseif e.op == "cp" then
 			trials({ op = "cp", i = e.i })
+		elseif e.op == "leg" then
+			-- One of the Championship's races done: its medal, then the next one's line.
+			local race = Races.get(e.id)
+			ended()
+			if race and e.medal and e.i < e.of then
+				toast(`{MEDAL_EMOJI[e.medal]} {race.name}: {Races.MEDAL_NAME[e.medal]}! Next: {Races.get(nextLeg(e.id)).name}`)
+				sfx("win")
+			elseif race and not e.medal then
+				toast(`🏁 {race.name}: no medal. The Championship needs one in every race!`)
+			end
 		elseif e.op == "done" then
-			run = nil
-			trials({ op = "stop" })
-			clearGhosts()
+			ended()
 			sfx(if e.medal then "win" else "coin")
 			pcall(function()
 				if e.medal then
@@ -446,9 +567,7 @@ local function build(Races: any, cfg: Cfg): any
 				end else nil)
 			end)
 		elseif e.op == "cancel" then
-			run = nil
-			trials({ op = "stop" })
-			clearGhosts()
+			ended()
 			toast(WHY_CANCEL[e.why] or WHY_CANCEL.warp)
 			if e.why == "false" then
 				sfx("error")
@@ -559,7 +678,7 @@ local function build(Races: any, cfg: Cfg): any
 				Parent = list,
 			})
 			if r then
-				Ui.text({ Text = Races.clock(r.ms), TextSize = 28, TextColor3 = c, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 2.5, Position = UDim2.new(1, -150, 0, y), Size = UDim2.fromOffset(150, 42), Parent = list })
+				Ui.text({ Text = if Races.words then Races.words(race, r.ms) else Races.clock(r.ms), TextSize = 28, TextColor3 = c, TextXAlignment = Enum.TextXAlignment.Right, Stroke = 2.5, Position = UDim2.new(1, -150, 0, y), Size = UDim2.fromOffset(150, 42), Parent = list })
 			end
 		end
 		-- The medal times along the bottom.
@@ -575,7 +694,7 @@ local function build(Races: any, cfg: Cfg): any
 			local cell = Ui.new("Frame", { Position = UDim2.new((i - 1) / 3, 0, 0, 0), Size = UDim2.new(1 / 3, 0, 1, 0), BackgroundTransparency = 1, Parent = strip })
 			Medal.medal(cell, m, 36, UDim2.new(0.5, -36, 0.5, 0))
 			Ui.text({
-				Text = (Races.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
+				Text = if Races.goal then Races.goal(race, m) else (Races.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
 				TextSize = 30,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = Color3.fromHex(Races.MEDAL_COLOR[m]),
@@ -636,6 +755,14 @@ local function build(Races: any, cfg: Cfg): any
 				-- (From a car: over the start line's middle; on foot: there too, closer.)
 				table.insert(prompts, promptAt(folder, race, Vector3.new((x + sx) / 2, (y + sy) / 2 + 4, (z + sz) / 2), Enum.KeyCode.F, Races.REACH, true))
 				table.insert(prompts, promptAt(folder, race, Vector3.new(x, y + 4, z), Enum.KeyCode.E, 14, false))
+				if Races.desk then
+					-- (Somewhere else it can be entered from: the Glacier Rally's desk on the lake.)
+					local dx, dy, dz = Races.desk(race)
+					if dx then
+						table.insert(prompts, promptAt(folder, race, Vector3.new(dx, dy + 4, dz), Enum.KeyCode.F, 26, true))
+						table.insert(prompts, promptAt(folder, race, Vector3.new(dx, dy + 4, dz), Enum.KeyCode.E, 14, false))
+					end
+				end
 				task.spawn(watchBoard, folder, race)
 			end
 			local function fit()
@@ -647,11 +774,27 @@ local function build(Races: any, cfg: Cfg): any
 			player:GetAttributeChangedSignal("Driving"):Connect(fit)
 			fit()
 			-- GO on the server's clock (its countdown is drawn by client/Trials).
-			RunService.Heartbeat:Connect(function()
+			RunService.Heartbeat:Connect(function(dt: number)
 				local r = run
 				if r and not r.went and workspace:GetServerTimeNow() >= r.goAt then
 					r.went = true
+					along = 1
 					trials({ op = "go", startAt = r.goAt })
+					local race = Races.get(r.id)
+					if race and race.points and cfg.score then
+						score = cfg.score(race)
+					end
+				end
+				if r and r.went and score and not r.ended then
+					local race = Races.get(r.id)
+					if workspace:GetServerTimeNow() < r.goAt + race.secs then
+						points = score.step(dt)
+					else
+						r.ended = true
+						if remote then
+							remote:FireServer("score", math.floor(points))
+						end
+					end
 				end
 				if r then
 					startLamps(Races.get(r.id), workspace:GetServerTimeNow() - r.goAt)
@@ -690,6 +833,9 @@ local function build(Races: any, cfg: Cfg): any
 	end
 	Client._moveGhosts = moveGhosts
 	Client._startLamps = startLamps
+	Client._points = function(n: number)
+		points = n
+	end
 
 	return Client
 end
