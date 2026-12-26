@@ -923,6 +923,11 @@ local function makePart(p: { any }): BasePart
 	part.Color = color(look.color)
 	part.Transparency = look.transparency
 	part.Material = (Enum.Material :: any)[look.material]
+	-- Glass (car windows, shop windows) catches the sky like real glass does (client/DayNight's sky
+	-- reflections light it).
+	if look.material == "Glass" then
+		part.Reflectance = 0.12
+	end
 	-- Kept cheap for big towns: only the town's Hit boxes take clicks and rays, and pieces smaller
 	-- than a stud or so cast no shadow (from the town view nobody sees it, and each one costs).
 	part.CanQuery = false
