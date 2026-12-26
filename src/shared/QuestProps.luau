@@ -27,6 +27,9 @@ local Animals = shared("Animals")
 local Island = shared("Island")
 local IslandSpots = shared("IslandSpots")
 local IslandQuests = shared("IslandQuests")
+local Desert = shared("Desert")
+local DesertQuests = shared("DesertQuests")
+local Kit = shared("IslandKit")
 local StarCircle = shared("StarCircle")
 local CityKey = shared("CityKey")
 local Lantern = shared("Lantern")
@@ -1971,6 +1974,134 @@ local function build(season: string?): { Group }
 			local _ = st
 			table.insert(out, gn)
 		end
+	end
+
+	-- The Sundown Badlands' everyday quests (shared/DesertQuests).
+	do
+		-- Fossil Dig. In the desert: where each bone's buried, a low crust of cracked earth with its
+		-- tip just showing (while the finder's leading you there), then the hole you dug.
+		local BONE, BONE_DARK = "#e8dcc2", "#c9b994"
+		local q = byId.fossils
+		local n = #q.steps
+		for k, st in q.steps do
+			local bury = group(`boneSpot:{k}`, q.id, st.x, st.y, st.z, k * 1.7, k, k)
+			local B = bury.pieces
+			add(B, "Crust", "Ball", 0, 0, 0, 4.6, 0.7, 4.0, "#b97f50", { s = "Egg", m = "Sand" })
+			add(B, "Crust", "Ball", 0.9, 0.02, 0.7, 2.6, 0.8, 2.2, "#c48d5c", { s = "Egg", m = "Sand" })
+			for j = 0, 5 do
+				local a = j / 6 * math.pi * 2 + 0.3
+				add(B, "Crack", "Block", math.cos(a) * 1.1, 0.33 - 0.04 * (j % 2), math.sin(a) * 0.95, 1.5, 0.05, 0.1, "#6e4527", { ry = -a, rz = -0.16, lod = "fine" })
+			end
+			add(B, "BoneTip", "Block", -0.3, 0.5, -0.2, 0.42, 1.0, 0.42, BONE, { rz = 0.5, ry = 0.4 })
+			add(B, "BoneTip", "Ball", -0.62, 0.95, -0.35, 0.62, 0.5, 0.55, BONE_DARK, { s = "Egg" })
+			table.insert(out, bury)
+			local hole = group(`boneHole:{k}`, q.id, st.x, st.y, st.z, k * 1.7, k + 1, DONE)
+			local H = hole.pieces
+			add(H, "Hole", "Cylinder", 0, 0.05, 0, 0.12, 3.2, 3.2, "#5a3a24", { rz = HALF_PI, m = "Sand" })
+			for j = 0, 7 do
+				local a = j / 8 * math.pi * 2
+				local r = 1.85 + 0.12 * (j % 2)
+				add(H, "HoleRim", "Ball", math.cos(a) * r, 0.05, math.sin(a) * r, 1.7, 0.7 + 0.15 * (j % 3), 1.0, if j % 2 == 0 then "#c48d5c" else "#b97f50", { s = "Egg", m = "Sand", ry = HALF_PI - a })
+			end
+			add(H, "Spoil", "Ball", 3.6, 0.1, 0.6, 2.8, 1.8, 2.4, "#b97f50", { s = "Egg", m = "Sand" })
+			add(H, "Spoil", "Ball", 4.3, 0.05, -0.7, 1.7, 1.0, 1.6, "#c48d5c", { s = "Egg", m = "Sand" })
+			table.insert(out, hole)
+		end
+		-- At the dig: a little numbered flag where each lost bone goes, then the bones themselves.
+		local dx, dy, dz, dyaw = DesertQuests.digFrame()
+		local flags = group("fossilGaps", q.id, dx, dy, dz, dyaw, 0, n + 1)
+		for k, g in { { 10.6, 0.9 }, { 0.2, 5.6 }, { -12, 1.8 }, { -13.6, 0.6 } } do
+			add(flags.pieces, "GapPin", "Block", g[1], 1.0, g[2], 0.12, 2.4, 0.12, "#fafafa", { m = "Metal" })
+			add(flags.pieces, "GapFlag", "Block", g[1] + 0.62, 1.85, g[2], 1.15, 0.75, 0.08, "#e05a3a", { m = "Fabric", text = tostring(k), tc = "#ffffff", font = "LuckiestGuy", noFrame = true })
+			add(flags.pieces, "GapFlagBack", "Block", g[1] + 0.62, 1.85, g[2] - 0.06, 1.15, 0.75, 0.04, "#c94a2c", { m = "Fabric" })
+		end
+		table.insert(out, flags)
+		local whole = group("fossilWhole", q.id, dx, dy, dz, dyaw, DONE, DONE)
+		local W = whole.pieces
+		-- The tail's last bones, tapering off to its tip.
+		for k = 0, 3 do
+			local s = 1.0 - k * 0.2
+			add(W, "TailBone", "Ball", 9.9 + k * 0.72, 0.35 - k * 0.04, 0.15 * k, s, s * 0.9, s * 0.9, if k % 2 == 0 then BONE else BONE_DARK, { s = "Egg" })
+		end
+		-- The front foot's claw: three curved talons.
+		for k = -1, 1 do
+			Kit.span(W, "Talon", "Block", { -0.5 + k * 0.45, 0.35, 4.8 }, { -0.5 + k * 0.7, 0.55, 5.6 }, 0.34, 0.34, BONE, "SmoothPlastic", { lod = "near" })
+			Kit.span(W, "TalonTip", "Block", { -0.5 + k * 0.7, 0.55, 5.6 }, { -0.5 + k * 0.8, 0.1, 6.2 }, 0.22, 0.22, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		end
+		-- The horn on its brow and the giant tooth at its jaw's front.
+		Kit.span(W, "Horn", "Block", { -11.6, 1.5, 0 }, { -12.3, 2.7, 0 }, 0.75, 0.7, BONE_DARK, "SmoothPlastic", { lod = "near" })
+		Kit.span(W, "Horn", "Block", { -12.25, 2.6, 0 }, { -13.3, 3.5, 0 }, 0.5, 0.46, BONE, "SmoothPlastic", { lod = "near" })
+		Kit.span(W, "HornTip", "Block", { -13.2, 3.42, 0 }, { -14.2, 3.75, 0 }, 0.26, 0.24, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		for _, s in { -1, 1 } do
+			Kit.span(W, "GiantTooth", "Block", { -13.0, 0.95, s * 0.6 }, { -13.35, 0.15, s * 0.62 }, 0.36, 0.34, "#fff8e6", "SmoothPlastic", { lod = "near" })
+		end
+		table.insert(out, whole)
+	end
+	do
+		-- Water for the Spur: two empty barrels waiting at the well, their lids off (till you've
+		-- filled them), then full ones on the Rusty Spur's boardwalk.
+		local q = byId.water
+		local well = q.steps[1]
+		local W = DesertQuests.water()
+		local function barrel(o: { Piece }, u: number, v: number, full: boolean)
+			add(o, "WaterBarrel", "Cylinder", u, 1.7, v, 3.2, 2.5, 2.5, "#8a6544", { rz = HALF_PI, m = "WoodPlanks" })
+			for _, y in { 0.55, 1.7, 2.85 } do
+				add(o, "BarrelHoop", "Cylinder", u, y, v, 0.2, 2.62, 2.62, "#4a4542", { rz = HALF_PI, m = "Metal" })
+			end
+			add(o, "BarrelRim", "Cylinder", u, 3.32, v, 0.12, 2.5, 2.5, "#6e5036", { rz = HALF_PI, m = "Wood" })
+			if full then
+				add(o, "BarrelWater", "Cylinder", u, 3.36, v, 0.1, 2.15, 2.15, "#4fa3bd", { rz = HALF_PI, m = "Glass", t = 0.1 })
+			else
+				add(o, "BarrelInside", "Cylinder", u, 3.36, v, 0.08, 2.15, 2.15, "#3a2a1e", { rz = HALF_PI })
+			end
+		end
+		local empty = group("wellBarrels", q.id, W.wellSide.x, well.y, W.wellSide.z, W.wellYaw, 0, 1)
+		barrel(empty.pieces, 0, 0, false)
+		barrel(empty.pieces, 2.9, 0.4, false)
+		add(empty.pieces, "BarrelLid", "Cylinder", -2.0, 1.2, 0.3, 0.25, 2.4, 2.4, "#7a5a3a", { rz = 0.35, m = "WoodPlanks" })
+		add(empty.pieces, "Bucket", "Cylinder", 1.4, 0.6, -1.9, 1.2, 1.1, 1.1, "#8fa0a5", { rz = HALF_PI, m = "Metal" })
+		table.insert(out, empty)
+		local full = group("spurBarrels", q.id, W.side.x, W.side.y, W.side.z, W.sideYaw, DONE, DONE)
+		barrel(full.pieces, 0, 0, true)
+		barrel(full.pieces, 2.8, 0, true)
+		add(full.pieces, "Ladle", "Block", 0.7, 3.6, 0.2, 1.6, 0.12, 0.16, "#b0b8bc", { ry = 0.5, rz = 0.2, m = "Metal", lod = "fine" })
+		table.insert(out, full)
+		local bea = giverGroup("water")
+		if bea then
+			bea.hold = { lo = 0, hi = DONE - 1, what = "pail" }
+		end
+	end
+	do
+		-- Lost Hiker: down on the canyon's floor after dark, a dead little campfire and their pack
+		-- beside them; then safe outside a room at the motel.
+		local q = byId.losthiker
+		local H = DesertQuests.hiker()
+		local at0 = H.hiker
+		local lost = group("desertHiker", q.id, at0.x, at0.y, at0.z, H.yaw, 0, 1)
+		lost.night = true
+		lost.folk = SideQuests.LOOKS.deserthiker
+		lost.name = "Robin"
+		lost.wave = true
+		local L = lost.pieces
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2
+			add(L, "FireStone", "Ball", 4 + math.cos(a) * 1.3, 0.2, 1 + math.sin(a) * 1.3, 0.8, 0.6, 0.7, if k % 2 == 0 then "#8a6a58" else "#75594a", { s = "Egg", m = "Slate" })
+		end
+		add(L, "FireAsh", "Cylinder", 4, 0.06, 1, 0.1, 2, 2, "#3b3533", { rz = HALF_PI, m = "Slate" })
+		add(L, "FireLog", "Cylinder", 3.9, 0.3, 1, 1.9, 0.4, 0.4, "#2e2622", { ry = 0.5, m = "Wood" })
+		add(L, "FireLog", "Cylinder", 4.1, 0.45, 1, 1.8, 0.36, 0.36, "#3a2e27", { ry = -0.8, m = "Wood" })
+		add(L, "Pack", "Block", -2.6, 1.05, 0.4, 1.6, 2.1, 1.1, "#c62828", { m = "Fabric", rz = 0.12 })
+		add(L, "PackFlap", "Block", -2.72, 2.1, 0.45, 1.7, 0.35, 1.25, "#8e1b1b", { m = "Fabric", rz = 0.12 })
+		add(L, "PackPocket", "Block", -2.55, 0.8, 1.02, 1.1, 0.9, 0.3, "#a82323", { m = "Fabric", rz = 0.12 })
+		add(L, "PackRoll", "Cylinder", -2.8, 2.55, 0.4, 2.1, 0.75, 0.75, "#3d6b57", { m = "Fabric", rz = 0.12 })
+		table.insert(out, lost)
+		local h = H.home
+		local safe = group("desertHikerSafe", q.id, h.x, h.y, h.z, math.atan2(-h.ox, -h.oz), DONE, DONE)
+		local look = table.clone(SideQuests.LOOKS.deserthiker)
+		look.hold = nil
+		safe.folk = look
+		safe.name = "Robin"
+		table.insert(out, safe)
 	end
 	return out
 end
