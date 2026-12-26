@@ -7,15 +7,15 @@
 -- a seed (the server picks it) and a lane (its own space far under the Catacombs, so players in
 -- other runs never walk through your rooms). Depths.floor(seed, n, lane) lays out floor n of that
 -- run the same way on the server (which checks where players are) and on every client (which
--- builds it): rooms on a grid joined by short halls, from the stair you come down to the stair
--- down to the next floor.
+-- builds it): rooms on a grid joined by halls that wind and part, from the stair you come down to
+-- the stair down to the next floor (the plan: shared/DepthsMaze, wave function collapse).
 --
 --   - the main path from the start room to the exit: trap rooms (spikes, blades, fire jets,
 --     falling rocks, a crumbling bridge, rising water, a guard to sneak past), puzzle rooms (a gate
 --     on the way out until it's solved: levers in order, a memory floor, braziers, statues, a
 --     block to push), and on every 10th floor a guardian escape down a long hall;
---   - side rooms off it with a chest (bronze, silver, gold, crystal or abyss, better the deeper you
---     are) and urns; every 5th floor ends in a camp (a flame back, a save point, a way up);
+--   - side rooms and dead ends off it with a chest (bronze, silver, gold, crystal or abyss, better
+--     the deeper you are) and urns; every 5th floor ends in a camp (a flame back, a save point, a way up);
 --   - from floor 6, each floor may roll a twist: Darkness, Quake, Haunted or Speedrun.
 --
 -- The looks: floors 1-5 the Bone Halls, 6-10 the Drowned Crypts, 11-15 the Dungeons, 16-20 the
@@ -33,6 +33,7 @@ local function shared(name: string): any
 end
 
 local Cata = shared("Catacombs")
+local Maze = shared("DepthsMaze")
 local put, frame, hash, shade = Cata.put, Cata.frame, Cata.hash, Cata.shade
 
 local Depths = {}
@@ -386,9 +387,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- The layout.
 
-local SIDES = { "x0", "x1", "z0", "z1" }
-local STEP = { x0 = { -1, 0 }, x1 = { 1, 0 }, z0 = { 0, -1 }, z1 = { 0, 1 } }
-local OPP = { x0 = "x1", x1 = "x0", z0 = "z1", z1 = "z0" }
+local SIDES, STEP, OPP = Maze.SIDES, Maze.STEP, Maze.OPP
 Depths.STEP, Depths.OPP = STEP, OPP
 
 local TRAPS = {
@@ -465,61 +464,39 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 	local B = math.max(1, math.floor(N / 4))
 	local M = N - B + (if guardian then 2 else 0) -- (the guardian's hall takes three cells)
 
-	-- The main path: a walk over the grid that never crosses itself (on a guardian floor its three
-	-- cells before the exit, and the exit, in a straight line: the hall's doors at its two ends).
-	local path: { { number } } = {}
-	for _ = 1, 600 do
-		table.clear(path)
-		local used: { [number]: boolean } = {}
-		local i, j = math.floor(rng() * G), math.floor(rng() * G)
-		table.insert(path, { i, j })
-		used[i * 100 + j] = true
-		local lastDir: string? = nil
-		while #path < M do
-			local opts = {}
-			for _, sd in SIDES do
-				local s = STEP[sd]
-				local ni, nj = i + s[1], j + s[2]
-				if ni >= 0 and nj >= 0 and ni < G and nj < G and not used[ni * 100 + nj] then
-					table.insert(opts, sd)
-				end
-			end
-			if #opts == 0 then
-				break
-			end
-			local k = #path + 1
-			local sd: string
-			if guardian and k >= M - 2 and lastDir then
-				if not table.find(opts, lastDir) then
-					break
-				end
-				sd = lastDir
-			else
-				sd = opts[math.floor(rng() * #opts) + 1]
-			end
-			local s = STEP[sd]
-			i, j = i + s[1], j + s[2]
-			used[i * 100 + j] = true
-			table.insert(path, { i, j })
-			lastDir = sd
+	-- The plan: the way through (M cells of rooms and some of winding hall: on a guardian floor its
+	-- hall's three cells and the exit in a straight line), and the ways off it, one ending at each
+	-- chest (with more than one, always one of them hidden down a dead end) and a few at nothing
+	-- but urns.
+	local turns = (if n < 8 or guardian or n >= 29 then 1 else 2) + math.floor(rng() * 2)
+	local nooks = if n < 3 then 0 elseif n < 12 then math.floor(rng() * 2) else 1
+	local plan = Maze.plan(rng, G, function(): any
+		local long = M + turns
+		local path = Maze.walk(rng, G, long, if guardian then 4 else 0)
+		if not path then
+			return nil
 		end
-		if #path == M then
-			break
+		local fixed, closed = { [1] = true, [long] = true }, { [long] = true }
+		if guardian then
+			for q = long - 3, long do
+				fixed[q], closed[q] = true, true
+			end
 		end
-	end
-	assert(#path == M, "Depths: no room for the floor's path")
+		return { path = path, fixed = fixed, closed = closed, rooms = M, ends = B + nooks, loot = math.max(1, B - 1), side = if n < 21 then 2 else 1 }
+	end)
+	assert(plan, "Depths: no plan for the floor")
 
 	local cellRoom: { [number]: any } = {}
-	local rooms = {}
-	local function addRoom(cells: { { number } }, kind: string, main: boolean): any
+	local rooms, passages = {}, {}
+	local function boxOf(cells: { { number } }, kind: string, main: boolean): any
 		local i0, j0, i1, j1 = math.huge, math.huge, -math.huge, -math.huge
 		for _, c in cells do
 			i0, j0, i1, j1 = math.min(i0, c[1]), math.min(j0, c[2]), math.max(i1, c[1]), math.max(j1, c[2])
 		end
 		local ax, az = cellBox(lx, lz, i0, j0)
 		local bx, bz = cellBox(lx, lz, i1, j1)
-		local rm = {
-			id = #rooms + 1,
+		return {
+			id = 0,
 			kind = kind,
 			main = main,
 			cells = cells,
@@ -531,31 +508,74 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 			cx = (ax + bx) / 2,
 			cz = (az + bz) / 2,
 		}
+	end
+	-- What's in a cell: a room (cellRoom, which the traps go by) or a hall.
+	local cellAt: { [number]: any } = {}
+	local function addRoom(cells: { { number } }, kind: string, main: boolean): any
+		local rm = boxOf(cells, kind, main)
 		table.insert(rooms, rm)
 		for _, c in cells do
 			cellRoom[c[1] * 100 + c[2]] = rm
+			cellAt[c[1] * 100 + c[2]] = rm
 		end
 		return rm
 	end
-	-- The main path's rooms (the guardian's three cells one long hall).
-	local mainRooms = {}
+	-- A hall (kind "hall", or "nook" for a dead end): its open squares, `open` of them, each 12 studs.
+	local function addHall(c: { number }, tile: any, main: boolean): any
+		local hl = boxOf({ c }, tile.kind, main)
+		hl.shape, hl.open, hl.long = tile.id, tile.open, tile.long
+		table.insert(passages, hl)
+		cellAt[c[1] * 100 + c[2]] = hl
+		return hl
+	end
+	-- The way through (the guardian's three cells one long hall), then the ways off it.
+	local mainRooms, way = {}, {}
 	local k = 1
-	while k <= M do
-		if guardian and k == M - 3 then
-			table.insert(mainRooms, addRoom({ path[k], path[k + 1], path[k + 2] }, "guardian", true))
+	while k <= #plan.path do
+		local c = plan.path[k]
+		local tile = plan.tiles[c[1] * 100 + c[2]]
+		if guardian and k == #plan.path - 3 then
+			table.insert(mainRooms, addRoom({ c, plan.path[k + 1], plan.path[k + 2] }, "guardian", true))
+			table.insert(way, mainRooms[#mainRooms])
 			k += 3
+			continue
+		elseif tile.kind == "hall" then
+			table.insert(way, addHall(c, tile, true))
 		else
-			table.insert(mainRooms, addRoom({ path[k] }, if k == 1 then "start" elseif k == M then (if camp then "camp" else "exit") else "middle", true))
-			k += 1
+			table.insert(mainRooms, addRoom({ c }, if k == 1 then "start" elseif k == #plan.path then (if camp then "camp" else "exit") else "middle", true))
+			table.insert(way, mainRooms[#mainRooms])
+		end
+		k += 1
+	end
+	local loots, deadEnds = {}, {}
+	for i = 0, G - 1 do
+		for j = 0, G - 1 do
+			local key = i * 100 + j
+			local tile = plan.tiles[key]
+			if tile and not cellAt[key] then
+				if tile.kind == "loot" then
+					table.insert(loots, addRoom({ { i, j } }, "loot", false))
+				else
+					local hl = addHall({ i, j }, tile, false)
+					if tile.kind == "nook" then
+						table.insert(deadEnds, hl)
+					end
+				end
+			end
 		end
 	end
-	-- Doors between neighbours on the path: the side of the room each faces (from the cells).
-	local function link(a: any, b: any)
+	for q, rm in rooms do
+		rm.id = q
+	end
+	for q, hl in passages do
+		hl.id = #rooms + q
+	end
+	-- Doors between neighbours (from the cells: a long room's sits on the cell that touches).
+	local function link(a: any, b: any): string
 		for _, ca in a.cells do
 			for _, sd in SIDES do
 				local s = STEP[sd]
-				if cellRoom[(ca[1] + s[1]) * 100 + ca[2] + s[2]] == b then
-					-- (A long room's door sits on the cell that touches: its middle along that side.)
+				if cellAt[(ca[1] + s[1]) * 100 + ca[2] + s[2]] == b then
 					local mx, mz = cellBox(lx, lz, ca[1], ca[2])
 					a.doors[sd] = { to = b.id, at = if sd == "x0" or sd == "x1" then mz else mx }
 					b.doors[OPP[sd]] = { to = a.id, at = if sd == "x0" or sd == "x1" then mz else mx }
@@ -565,42 +585,38 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 		end
 		error("Depths: rooms don't touch")
 	end
-	for r = 1, #mainRooms - 1 do
-		local a, b = mainRooms[r], mainRooms[r + 1]
-		local sd = link(a, b)
-		a.outSide = sd
-		b.inSide = OPP[sd]
+	for r = 1, #way - 1 do
+		local sd = link(way[r], way[r + 1])
+		way[r].outSide = sd
+		way[r + 1].inSide = OPP[sd]
 	end
-	-- Side rooms with the loot, off the middle of the path.
-	local loots = {}
-	for _ = 1, B do
-		for _ = 1, 40 do
-			local host = mainRooms[math.floor(rng() * #mainRooms) + 1]
-			if host.kind ~= "middle" and host.kind ~= "start" then
-				continue
-			end
-			-- (The start room keeps a bare wall for the stair you come down.)
-			if host.kind == "start" and next(host.doors) ~= nil and #mainRooms > 1 then
-				local count = 0
-				for _ in host.doors do
-					count += 1
+	-- (Outward from the way through, so each way off knows which side it's come at from.)
+	local queue = table.clone(way)
+	local head = 1
+	while head <= #queue do
+		local a = queue[head]
+		head += 1
+		if #a.cells == 1 then
+			local c = a.cells[1]
+			local tile = plan.tiles[c[1] * 100 + c[2]]
+			for _, sd in SIDES do
+				if tile.doors[sd] and not a.doors[sd] then
+					local s = STEP[sd]
+					local b = cellAt[(c[1] + s[1]) * 100 + c[2] + s[2]]
+					link(a, b)
+					b.inSide = OPP[sd]
+					table.insert(queue, b)
 				end
-				if count >= 2 then
-					continue
-				end
-			end
-			local c = host.cells[1]
-			local sd = SIDES[math.floor(rng() * 4) + 1]
-			local s = STEP[sd]
-			local ni, nj = c[1] + s[1], c[2] + s[2]
-			if ni >= 0 and nj >= 0 and ni < G and nj < G and not cellRoom[ni * 100 + nj] and not host.doors[sd] then
-				local rm = addRoom({ { ni, nj } }, "loot", false)
-				link(host, rm)
-				rm.inSide = OPP[sd]
-				table.insert(loots, rm)
-				break
 			end
 		end
+	end
+	-- Which dead ends hide the chests the treasure rooms leave over (the rest only urns).
+	for q = #deadEnds, 2, -1 do
+		local r = math.floor(rng() * q) + 1
+		deadEnds[q], deadEnds[r] = deadEnds[r], deadEnds[q]
+	end
+	for q, hl in deadEnds do
+		hl.chest = q <= B - #loots
 	end
 
 	-- What each room on the path is: traps and puzzles between the start and the exit.
@@ -676,6 +692,9 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 		rooms = rooms,
 		main = mainRooms,
 		cellRoom = cellRoom,
+		-- The halls (each fills a cell: see addHall), and the way through, rooms and halls in turn.
+		passages = passages,
+		way = way,
 		-- The traps' clock, tightening with depth.
 		spikeCycle = math.max(2.3, 3.4 - n * 0.03),
 		spikeUp = math.min(0.55, 0.36 + n * 0.006),
@@ -700,10 +719,41 @@ function Depths.floor(seed: number, n: number, lane: number): Floor
 	if n >= 6 and rng() < 0.5 then
 		fl.twist = TWIST_ORDER[math.floor(rng() * #TWIST_ORDER) + 1]
 	end
-	fl.mainLen = (#mainRooms + (if guardian then 2 else 0) - 1) * P
+	fl.mainLen = (#plan.path - 1) * P
+	for _, hl in way do
+		fl.mainLen += (hl.long or 0) * Depths.SQ
+	end
 
+	-- (Three to five urns come with each chest: the bare dead ends take theirs from those.)
+	fl.urnsFor = {}
+	do
+		local spots = table.clone(loots)
+		for _, hl in deadEnds do
+			if hl.chest then
+				table.insert(spots, hl)
+			end
+		end
+		for _, at in spots do
+			fl.urnsFor[at.id] = 3 + math.floor(rng() * 3)
+		end
+		for _, hl in deadEnds do
+			if not hl.chest then
+				local most = spots[1]
+				for _, at in spots do
+					if fl.urnsFor[at.id] > fl.urnsFor[most.id] then
+						most = at
+					end
+				end
+				fl.urnsFor[most.id] -= 2
+				fl.urnsFor[hl.id] = 2
+			end
+		end
+	end
 	for _, rm in rooms do
 		Depths._fill(fl, rm, rng)
+	end
+	for _, hl in deadEnds do
+		Depths._nook(fl, hl, rng)
 	end
 	-- (Haunted: a restless guard in every treasure room.)
 	if fl.twist == "haunted" then
@@ -920,26 +970,13 @@ function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 		Depths._puzzle(fl, rm, rng)
 	elseif kind == "loot" then
 		-- The chest against the far wall, urns round the walls.
-		local w = Depths.tierWeights(n)
-		local total = 0
-		for _, t in Depths.TIERS do
-			total += w[t.id]
-		end
-		local r = rng() * total
-		local tier = "bronze"
-		for _, t in Depths.TIERS do
-			r -= w[t.id]
-			if r < 0 then
-				tier = t.id
-				break
-			end
-		end
+		local tier = Depths._tier(n, rng)
 		local back = OPP[rm.inSide]
 		local bx, bz = doorAt(rm, back)
 		local ix, iz = inward(back)
 		local cx, cz = bx + ix * 5, bz + iz * 5
 		table.insert(fl.chests, { id = `c{rm.id}`, room = rm.id, x = cx, y = Y, z = cz, yaw = math.atan2(ix, iz), tier = tier })
-		local nu = 3 + math.floor(rng() * 3)
+		local nu = fl.urnsFor[rm.id]
 		local spots = { { -13, -13 }, { 13, -13 }, { 13, 13 }, { -13, 13 }, { -13, 0 }, { 13, 0 }, { 0, -13 }, { 0, 13 } }
 		local made = 0
 		for q, sp in spots do
@@ -1005,6 +1042,58 @@ function Depths._fill(fl: Floor, rm: any, rng: () -> number)
 		if fl.twist == "speedrun" then
 			local px, pz = -iz, ix
 			table.insert(fl.chests, { id = "bonus", room = rm.id, x = wx + ix * 5 + px * 8, y = Y, z = wz + iz * 5 + pz * 8, yaw = math.atan2(ix, iz), tier = if fl.n >= 20 then "crystal" elseif fl.n >= 10 then "gold" else "silver", bonus = true })
+		end
+	end
+end
+
+-- The draw of a chest's tier on floor n.
+function Depths._tier(n: number, rng: () -> number): string
+	local w = Depths.tierWeights(n)
+	local total = 0
+	for _, t in Depths.TIERS do
+		total += w[t.id]
+	end
+	local r = rng() * total
+	for _, t in Depths.TIERS do
+		r -= w[t.id]
+		if r < 0 then
+			return t.id
+		end
+	end
+	return "bronze"
+end
+
+-- A hall's square's middle (world).
+local SQ = S / 3
+Depths.SQ = SQ
+function Depths.square(hl: any, i: number, j: number): (number, number)
+	return hl.x0 + (i + 0.5) * SQ, hl.z0 + (j + 0.5) * SQ
+end
+
+-- A dead end: its chest against the last square's end wall, looking back the way you come, and urns
+-- close in to the walls (the middle left clear to walk).
+function Depths._nook(fl: Floor, hl: any, rng: () -> number)
+	local last, before = hl.open[#hl.open], hl.open[#hl.open - 1]
+	local ex, ez = Depths.square(hl, last[1], last[2])
+	local dx, dz = last[1] - before[1], last[2] - before[2]
+	local cx, cz = ex + dx * 2.6, ez + dz * 2.6
+	if hl.chest then
+		table.insert(fl.chests, { id = `c{hl.id}`, room = hl.id, x = cx, y = Y, z = cz, yaw = math.atan2(-dx, -dz), tier = Depths._tier(fl.n, rng) })
+	end
+	-- (By the walls down the last squares, the nearest to the end first.)
+	local made = 0
+	for q = #hl.open, 2, -1 do
+		local sx, sz = Depths.square(hl, hl.open[q][1], hl.open[q][2])
+		for _, o in { { 4.2, 4.2 }, { -4.2, -4.2 }, { 4.2, -4.2 }, { -4.2, 4.2 } } do
+			local ux, uz = sx + o[1], sz + o[2]
+			if made >= fl.urnsFor[hl.id] then
+				return
+			end
+			if (hl.chest and (ux - cx) ^ 2 + (uz - cz) ^ 2 < 25) or (q < #hl.open and made % 2 == 1 and o[1] * dx + o[2] * dz > 0) then
+				continue
+			end
+			made += 1
+			table.insert(fl.urns, { id = `u{hl.id}_{made}`, room = hl.id, x = ux, y = Y, z = uz })
 		end
 	end
 end
