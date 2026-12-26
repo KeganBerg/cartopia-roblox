@@ -10,6 +10,8 @@
 local Landscape = require("../../src/shared/Landscape")
 local MetroEdge = require("../../src/shared/MetroEdge")
 local Desert = require("../../src/shared/Desert")
+local Snowcrest = require("../../src/shared/Snowcrest")
+local SnowWoods = require("../../src/shared/SnowWoods")
 local Metro = require("../../src/shared/Metro")
 local FarmProps = require("../../src/shared/FarmProps")
 local Tunnel = require("./tunnel")
@@ -43,6 +45,8 @@ local COLOURS: { [string]: { number } } = {
 	Sandstone = hex(Desert.COLOURS.Sandstone),
 	Limestone = hex(Desert.COLOURS.Limestone),
 	Salt = hex(Desert.COLOURS.Salt),
+	Ice = hex(Snowcrest.COLOURS.Ice),
+	Glacier = hex(Snowcrest.COLOURS.Glacier),
 }
 -- The lake: open water, or in winter the ice server/Landscape lays over it (its Ice colour), so
 -- past the Terrain's streaming the far copy doesn't show open blue water beyond the ice in a
@@ -342,6 +346,63 @@ do
 	table.insert(desert, string.format('"desert":{"step":%d,"x0":%d,"z0":%d,"nx":%d,"nz":%d,"h":[%s],"c":[%s]}', DSTEP, dx0, dz0, nx, nz, table.concat(dh, ","), table.concat(dc, ",")))
 end
 
+-- Snowcrest Peaks past the +x/-z corner (shared/Snowcrest), on a grid of its own the same way.
+local snow = {}
+do
+	local B = Snowcrest.BOX
+	local xs, zs = {}, {}
+	for _, c in { { B.u0, B.v0 }, { B.u1, B.v0 }, { B.u0, B.v1 }, { B.u1, B.v1 } } do
+		local wx, wz = Snowcrest.toWorld(c[1], c[2])
+		table.insert(xs, wx)
+		table.insert(zs, wz)
+	end
+	local dx0 = math.floor(math.min(table.unpack(xs)) / DSTEP) * DSTEP
+	local dz0 = math.floor(math.min(table.unpack(zs)) / DSTEP) * DSTEP
+	local nx = math.ceil((math.max(table.unpack(xs)) - dx0) / DSTEP)
+	local nz = math.ceil((math.max(table.unpack(zs)) - dz0) / DSTEP)
+	local dh, dc = {}, {}
+	for j = 0, nz do
+		local z = dz0 + j * DSTEP
+		for i = 0, nx do
+			local x = dx0 + i * DSTEP
+			-- (From a little inside the world's edge, so no gap shows where the two grids meet.)
+			if math.max(x, -z) < Landscape.REACH - 30 or not Snowcrest.near(x, z, DSTEP) then
+				table.insert(dh, "null")
+				table.insert(dc, "0")
+				continue
+			end
+			local function at(px: number, pz: number): any
+				return if Snowcrest.near(px, pz, 0) then Snowcrest.sample(px, pz) else Landscape.sample(px, pz)
+			end
+			local s = at(x, z)
+			local ddx = at(x + 6, z).h - at(x - 6, z).h
+			local ddz = at(x, z + 6).h - at(x, z - 6).h
+			local slope = math.sqrt(ddx * ddx + ddz * ddz) / 12
+			local sum = { 0, 0, 0 }
+			local k = 0
+			-- (Never over the real ground round it: the lowest of the cell's samples.)
+			local low = s.h
+			for a = 0, 2 do
+				for b = 0, 2 do
+					local px = x + (a - 1) * DSTEP / 3
+					local pz = z + (b - 1) * DSTEP / 3
+					local ps = at(px, pz)
+					low = math.min(low, ps.h)
+					local mat = if Snowcrest.inside(px, pz) then Snowcrest.material(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
+					local c = COLOURS[mat] or meadow
+					sum[1] += c[1]
+					sum[2] += c[2]
+					sum[3] += c[3]
+					k += 1
+				end
+			end
+			table.insert(dh, tostring(math.floor(low * 10) / 10))
+			table.insert(dc, tostring(math.floor(sum[1] / k + 0.5) * 65536 + math.floor(sum[2] / k + 0.5) * 256 + math.floor(sum[3] / k + 0.5)))
+		end
+	end
+	table.insert(snow, string.format('"snow":{"step":%d,"x0":%d,"z0":%d,"nx":%d,"nz":%d,"h":[%s],"c":[%s]}', DSTEP, dx0, dz0, nx, nz, table.concat(dh, ","), table.concat(dc, ",")))
+end
+
 local trees = {}
 -- server/Landscape stands each real tree 1.5 studs into its slope, and the export sinks every far
 -- tree 6 with the land: raised by the difference, a far copy sits exactly inside its real tree (4.5
@@ -371,6 +432,11 @@ for _, t in MetroEdge.trees(season) do
 		continue
 	end
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
+end
+-- Snowcrest Peaks' pinewoods (shared/SnowWoods: client/Farmland stands them in the snow), raised
+-- by the 6 studs the export sinks every far tree, like the fields' trees below.
+for _, t in SnowWoods.trees() do
+	table.insert(trees, string.format("[%d,%d,%.1f,\"pine\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + 6, t[4] / 17.5))
 end
 for _, t in Landscape.trees(season) do
 	table.insert(trees, string.format("[%d,%d,%.1f,\"%s\",%.2f]", math.floor(t[1]), math.floor(t[2]), t[3] + REAL_BASE, t[4], t[5]))
@@ -420,4 +486,4 @@ for _, f in lid do
 end
 local B = Tunnel.BARE
 local bare = string.format('{"x0":%.3f,"z0":%.3f,"ax":%.6f,"az":%.6f,"cx":%.6f,"cz":%.6f,"s0":%.1f,"s1":%.1f,"c":%.1f}', B.x0, B.z0, B.ax, B.az, B.cx, B.cz, B.s0, B.s1, B.c)
-print(string.format('{%s,%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"lid":[%s],"bare":%s,"trees":[%s]}', edge[1], desert[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(lids, ","), bare, table.concat(trees, ",")))
+print(string.format('{%s,%s,%s,"step":%d,"x0":%d,"n":%d,"inner":%d,"reach":%d,"season":"%s","pure":{%s},"h":[%s],"c":[%s],"lid":[%s],"bare":%s,"trees":[%s]}', edge[1], desert[1], snow[1], STEP, x0, n, INNER, R, season, table.concat(pure, ","), table.concat(hs, ","), table.concat(cs, ","), table.concat(lids, ","), bare, table.concat(trees, ",")))

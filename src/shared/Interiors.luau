@@ -3311,7 +3311,8 @@ local function chaletRoom(kit: Kit, floor: string)
 	kit:box("PlankFloor", 0, 0.08, D / 2, W - 0.8, 0.04, D - 1.2, floor, "WoodPlanks")
 	local n = math.max(3, math.floor(D / 6))
 	for k = 0, n - 1 do
-		kit:box("CeilingBeam", 0, H - 1.5, 3 + k * (D - 5) / (n - 1), W - 0.6, 1.2, 1, DARK_BEAM, "Wood")
+		-- (Clear of the back wall's fittings and boards: the last a good way in from it.)
+		kit:box("CeilingBeam", 0, H - 1.5, 3 + k * (D - 9) / (n - 1), W - 0.6, 1.2, 1, DARK_BEAM, "Wood")
 	end
 	for _, s in { -1, 1 } do
 		kit:box("Wainscot", s * (W / 2 - 0.38), 0.08, D / 2 + 0.5, 0.1, 3.6, D - 1.6, PINE_WOOD, "WoodPlanks")
@@ -3405,7 +3406,7 @@ FIT.fondue = function(kit)
 	kit:box("FireRug", -W / 2 + 7.5, 0.1, D * 0.55, 6, 0.05, 8, "#9c2f2f", "Fabric")
 	for _, e in { -1, 1 } do
 		local cb = D * 0.55 + e * 2.6
-		kit:box("Armchair", -W / 2 + 8.6, 0.08, cb, 2.8, 1.8, 2.6, "#7a2e2e", "Fabric", true)
+		kit:box("LoungeArmchair", -W / 2 + 8.6, 0.08, cb, 2.8, 1.8, 2.6, "#7a2e2e", "Fabric", true)
 		kit:box("ArmBack", -W / 2 + 9.8, 0.08, cb, 0.6, 4.2, 2.6, "#7a2e2e", "Fabric")
 		kit:box("ArmRest", -W / 2 + 8.6, 1.88, cb - 1.15, 2.8, 0.8, 0.4, "#6a2626", "Fabric")
 		kit:box("ArmRest", -W / 2 + 8.6, 1.88, cb + 1.15, 2.8, 0.8, 0.4, "#6a2626", "Fabric")
@@ -3437,6 +3438,10 @@ MORE.fondue = function(kit)
 	-- Tables, each with a fondue pot on a little burner, bread cubes and long forks.
 	local spots = { { 4, 9 }, { 13, 9 }, { 4, 17 }, { 13, 17 } }
 	for i, s in spots do
+		-- (Two tables in a narrow cafe, so the chairs have room.)
+		if W < 34 and i % 2 == 0 then
+			continue
+		end
 		local a, b = (s[1] - 2) * math.min(1, (W - 6) / 34), s[2]
 		cafeTable(kit, a, b, "#8a5a33", "#6b4428", true, 3)
 		kit:pole("Burner", a, 2.7, b, 0.4, 0.9, "#2b2b2b", "Metal")
@@ -3455,11 +3460,13 @@ MORE.fondue = function(kit)
 		end
 	end
 	-- Pine garland with lights along the beams, a wreath on the back wall, lanterns.
-	for k = 0, 2 do
-		local b = 6 + k * 8
+	-- (Hung along the middle three of chaletRoom's ceiling beams.)
+	local beams = math.max(3, math.floor(D / 6))
+	for k = 1, 3 do
+		local b = 3 + k * (D - 9) / (beams - 1)
 		for i = 0, 7 do
-			kit:ball("Garland", -W / 2 + 3 + i * (W - 6) / 7, kit.H - 2.4, b, 1, "#2f5e3c", "Grass")
-			kit:ball("GarlandLight", -W / 2 + 3.4 + i * (W - 6) / 7, kit.H - 2.8, b, 0.3, if i % 2 == 0 then "#ffd54f" else "#ef5350", "Neon")
+			kit:ball("Garland", -W / 2 + 3 + i * (W - 6) / 7, kit.H - 2, b, 1, "#2f5e3c", "Grass")
+			kit:ball("GarlandLight", -W / 2 + 3.4 + i * (W - 6) / 7, kit.H - 2.55, b, 0.3, if i % 2 == 0 then "#ffd54f" else "#ef5350", "Neon")
 		end
 	end
 	kit:rod("Wreath", -4, 9.8, D - 0.6, 0.4, 3, "#2f5e3c", "Grass").ry = HALF_PI
@@ -3516,19 +3523,19 @@ MORE.skirent = function(kit)
 	kit:box("SkiBoot", -1.8, 2.1, 12, 0.8, 1.5, 1.4, "#1e88e5", "SmoothPlastic")
 	-- The tuning bench: a vice holding a snowboard, an iron, wax blocks.
 	kit:legged("TuneBench", 6, 0.08, 15, 7, 3.2, 2.6, "#6b4428", "Wood", true, "#3a3f45", "Metal")
-	kit:box("TuneBoard", 6, 3.4, 15, 6, 0.3, 1.5, "#ff7043", "SmoothPlastic")
+	kit:box("TuneBoard", 6, 4.3, 15, 6, 0.3, 1.5, "#ff7043", "SmoothPlastic")
 	kit:box("Vice", 3.4, 3.4, 15, 0.8, 0.9, 1.6, "#424242", "Metal")
 	kit:box("WaxIron", 7.4, 3.7, 14.6, 1, 0.5, 0.6, "#c62828", "Metal")
 	for k = 0, 2 do
 		kit:box("Wax", 4.8 + k * 0.7, 3.4, 16, 0.5, 0.3, 0.8, SKI[k + 2], "SmoothPlastic")
 	end
 	-- Helmets and goggles on a stand by the door.
-	kit:box("HelmetStand", W / 2 - 6, 0.08, 4, 3, 5.4, 1.6, "#3a3f45", "Metal", true)
+	kit:box("HelmetStand", W / 2 - 6, 0.08, 8, 3, 5.4, 1.6, "#3a3f45", "Metal", true)
 	for row = 0, 1 do
 		for k = 0, 2 do
 			local a = W / 2 - 7 + k * 1
-			kit:ball("Helmet", a, 3.4 + row * 2, 3.6, 0.95, SKI[(k + row * 3) % #SKI + 1], "SmoothPlastic")
-			kit:box("Goggle", a, 3.25 + row * 2, 3.1, 0.8, 0.35, 0.2, "#ffb300", "Glass")
+			kit:ball("Helmet", a, 3.4 + row * 2, 7.6, 0.95, SKI[(k + row * 3) % #SKI + 1], "SmoothPlastic")
+			kit:box("Goggle", a, 3.25 + row * 2, 7.1, 0.8, 0.35, 0.2, "#ffb300", "Glass")
 		end
 	end
 	poleBarrel(kit, -W / 2 + 4, 4.5)
@@ -3579,7 +3586,7 @@ FIT.tickets = function(kit)
 	kit:box("MapRun", -1, 11.4, D - 0.95, 8, 0.15, 0.04, "#43a047").rz = -0.2
 	kit:box("MapRun", 5, 11.8, D - 0.95, 9, 0.15, 0.04, "#1e88e5").rz = -0.35
 	kit:box("MapRun", 9, 12.2, D - 0.95, 8, 0.15, 0.04, "#212121").rz = -0.5
-	local t = kit:box("MapTitle", 0, 14.1, D - 0.9, mw - 4, 1, 0.1, "#7a1f1f")
+	local t = kit:box("MapTitle", 0, 13.6, D - 1.05, mw - 4, 0.9, 0.1, "#7a1f1f")
 	t.text, t.tc, t.font = "SNOWCREST PEAKS", "#fff4e0", "LuckiestGuy"
 end
 
@@ -3688,7 +3695,7 @@ MORE.gear = function(kit)
 		kit:box("Sledge", W / 2 - 3, 0.3 + k * 0.6, D - 10, 2, 0.4, 4.4, if k % 2 == 0 then "#c62828" else "#1e88e5", "SmoothPlastic")
 	end
 	for k = 0, 2 do
-		local s = kit:box("Snowshoe", W / 2 - 0.7, 5 + k * 0.1, D - 14 - k * 1.6, 0.3, 3, 1.4, "#5d4037", "WoodPlanks")
+		local s = kit:box("Snowshoe", W / 2 - 0.7, 5 + k * 0.1, D - 6 - k * 1.6, 0.3, 3, 1.4, "#5d4037", "WoodPlanks")
 		s.rx = 0.1
 	end
 	poster(kit, 1, D - 18, 7.6, 4, 3.2, "#e9f2e6", "TRAIL MAP")
@@ -3747,9 +3754,9 @@ FIT.bakery = function(kit)
 	local f = kit:box("OvenFire", oa, 2.1, D - 5.15, 2, 1, 0.1, "#ff8f3a", "Neon")
 	f.light = { range = 12, brightness = 0.8, colour = "#ffad60" }
 	kit:pole("OvenFlue", oa, 6.08, D - 3, kit.H - 6.2, 1.4, "#7a3a28", "Brick")
-	local peel = kit:box("Peel", oa - 3.6, 0.3, D - 5, 0.2, 7, 0.3, "#a0784f", "Wood")
-	peel.rz = 0.15
-	kit:box("PeelBlade", oa - 3.15, 6.6, D - 5, 0.2, 1.2, 1.6, "#a0784f", "Wood")
+	-- The bread peel stood up against the oven, its blade at the top.
+	kit:box("Peel", oa - 3.1, 0.12, D - 4, 0.2, 7, 0.3, "#a0784f", "Wood")
+	kit:box("PeelBlade", oa - 3.1, 6.6, D - 4, 0.2, 1.2, 1.6, "#a0784f", "Wood")
 end
 
 MORE.bakery = function(kit)
@@ -3763,10 +3770,10 @@ MORE.bakery = function(kit)
 	kit:spot(-6, 16.4, 0, -1, nil, "staff")
 	-- Two little tables by the window with a pastry and a cup on each.
 	for _, a in { -W / 2 + 5, W / 2 - 6 } do
-		cafeTable(kit, a, 6, "#f4f1ea", "#8c5b33", true, 2)
-		kit:pole("Cup", a - 0.5, 2.7, 6, 0.5, 0.6, "#fff8e7")
-		kit:box("Plate", a + 0.6, 2.7, 6, 1, 0.08, 1, "#ffffff")
-		kit:box("Strudel", a + 0.6, 2.78, 6, 0.8, 0.4, 0.5, "#d9a35f")
+		cafeTable(kit, a, 8, "#f4f1ea", "#8c5b33", true, 2)
+		kit:pole("Cup", a - 0.5, 2.7, 8, 0.5, 0.6, "#fff8e7")
+		kit:box("Plate", a + 0.6, 2.7, 8, 1, 0.08, 1, "#ffffff")
+		kit:box("Strudel", a + 0.6, 2.78, 8, 0.8, 0.4, 0.5, "#d9a35f")
 	end
 	-- Copper pans on the side wall, a gingerbread house on a stand, hanging lamps.
 	for k = 0, 3 do
@@ -3816,8 +3823,8 @@ FIT.inn = function(kit)
 	sign.text, sign.tc, sign.font = "RECEPTION", "#ffe7a6", "LuckiestGuy"
 	-- The lounge: a fireplace on the left wall, a sofa and armchairs on a rug, a low table.
 	fireplace(kit, -1, D * 0.5, 7)
-	kit:box("LoungeRug", -W / 2 + 12, 0.1, D * 0.5, 10, 0.05, 12, "#7a2e2e", "Fabric")
-	kit:box("RugBorder", -W / 2 + 12, 0.11, D * 0.5, 10.6, 0.04, 12.6, "#d9a35f", "Fabric")
+	kit:box("LoungeRug", -W / 2 + 12, 0.12, D * 0.5, 10, 0.05, 12, "#7a2e2e", "Fabric")
+	kit:box("RugBorder", -W / 2 + 12, 0.09, D * 0.5, 10.6, 0.04, 12.6, "#d9a35f", "Fabric")
 	kit:box("Sofa", -W / 2 + 16.5, 0.08, D * 0.5, 3, 2, 8, "#2d4a3e", "Fabric", true)
 	kit:box("SofaBack", -W / 2 + 18, 0.08, D * 0.5, 0.8, 4.4, 8, "#2d4a3e", "Fabric")
 	for _, e in { -1, 1 } do
@@ -3834,6 +3841,8 @@ end
 
 MORE.inn = function(kit)
 	local W, D = kit.W, kit.D
+	-- (The marmot's portrait beside the key board behind reception: FIT.inn's.)
+	local pa = math.min(0, W / 2 - 12 - 7)
 	-- A staircase up in the back left corner (its banister, a runner up the middle).
 	local sa = -W / 2 + 6
 	for k = 0, 9 do
@@ -3851,15 +3860,33 @@ MORE.inn = function(kit)
 	kit:box("ClockCase", ca, 0.08, 6, 1.6, 8.6, 2, "#5a3a22", "Wood", true)
 	kit:rod("ClockFace", ca - 0.9, 7.4, 6, 0.1, 1.5, "#f4f1ea").ry = 0
 	kit:box("Pendulum", ca - 0.85, 3.6, 6, 0.05, 2.4, 0.3, "#c9a227", "Metal")
-	kit:box("PortraitFrame", 0, 8, D - 0.6, 4.4, 5, 0.3, "#c9a227", "Wood")
-	kit:box("Portrait", 0, 8.4, D - 0.78, 3.6, 4.2, 0.1, "#2d4a3e")
-	kit:ball("MarmotBody", 0, 9.8, D - 0.85, 2, "#8d5a2b")
-	kit:ball("MarmotHead", 0, 11.1, D - 0.9, 1.3, "#9c6a3a")
+	kit:box("PortraitFrame", pa, 8, D - 0.6, 4.4, 5, 0.3, "#c9a227", "Wood")
+	kit:box("Portrait", pa, 8.4, D - 0.78, 3.6, 4.2, 0.1, "#2d4a3e")
+	kit:ball("MarmotBody", pa, 9.8, D - 0.85, 2, "#8d5a2b")
+	kit:ball("MarmotHead", pa, 11.1, D - 0.9, 1.3, "#9c6a3a")
 	for _, e in { -0.5, 0.5 } do
-		kit:ball("MarmotEye", e * 0.9, 11.3, D - 1.45, 0.2, "#1b1b1b")
+		kit:ball("MarmotEye", pa + e * 0.9, 11.3, D - 1.45, 0.2, "#1b1b1b")
 	end
-	kit:box("MarmotNightcap", 0.2, 11.9, D - 0.95, 1.2, 0.8, 0.2, "#c62828").rz = -0.4
-	kit:box("PortraitPlate", 0, 7.2, D - 0.82, 2.4, 0.5, 0.06, "#c9a227", "Metal")
+	kit:box("MarmotNightcap", pa + 0.2, 11.9, D - 0.95, 1.2, 0.8, 0.2, "#c62828").rz = -0.4
+	kit:box("PortraitPlate", pa, 7.2, D - 0.82, 2.4, 0.5, 0.06, "#c9a227", "Metal")
+	-- Painted mountains in gilt frames either side, a brass sconce between each and the portrait.
+	if W >= 46 then
+		for _, e in { -1, 1 } do
+			local ma = pa + e * 9
+			kit:box("PaintingFrame", ma, 6.6, D - 0.6, 6.4, 4.4, 0.3, "#c9a227", "Wood")
+			kit:box("PaintingSky", ma, 7, D - 0.78, 5.6, 3.6, 0.06, if e < 0 then "#f3b27a" else "#9fc9ea")
+			for k = 0, 2 do
+				local h = 1.4 + (k % 2) * 1 + (if k == 1 then 0.4 else 0)
+				kit:box("PaintedPeak", ma - 1.8 + k * 1.8, 7, D - 0.82, 2.6, h, 0.04, if e < 0 then "#6b5a7a" else "#6f8399")
+				kit:box("PaintedSnow", ma - 1.8 + k * 1.8, 7 + h - 0.45, D - 0.85, 1.2, 0.45, 0.04, "#ffffff")
+			end
+			kit:box("PaintedPines", ma, 7, D - 0.88, 5.4, 0.5, 0.04, "#2f5d3a")
+			local sa = pa + e * 4.4
+			kit:box("SconcePlate", sa, 9.4, D - 0.65, 0.5, 0.9, 0.1, "#c9a227", "Metal")
+			kit:box("SconceArm", sa, 9.7, D - 1, 0.15, 0.15, 0.7, "#c9a227", "Metal")
+			kit:pole("SconceShade", sa, 9.9, D - 1.35, 0.8, 0.7, "#fff1cc")
+		end
+	end
 	kit:box("CoatRail", W / 2 - 0.7, 7.4, 12, 0.3, 0.4, 6, "#5a3a22", "Wood")
 	for k = 0, 3 do
 		kit:box("Peg", W / 2 - 1.1, 7.2, 9.8 + k * 1.5, 0.6, 0.2, 0.2, "#4a2e1a", "Wood")

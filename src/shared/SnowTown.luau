@@ -94,11 +94,23 @@ Town.shopFrame = shopFrame
 
 -- ---- Little alpine things ------------------------------------------------------------------------
 
+-- An iron lantern frame round its glowing glass: a cap and a base, four corner posts (an open
+-- frame, so the glass shows on every side).
+local function cage(out: { Piece }, name: string, a: number, y: number, b: number, w: number, h: number, c: string, glass: string, lamp: string)
+	box(out, name .. "Glass", "Block", a, y, b, w - 0.3, h - 0.4, w - 0.3, glass, "SmoothPlastic", { lod = "near", lamp = lamp })
+	box(out, name .. "Cap", "Block", a, y + h / 2 - 0.1, b, w, 0.2, w, c, "Metal", { lod = "near" })
+	box(out, name .. "Base", "Block", a, y - h / 2 + 0.1, b, w, 0.2, w, c, "Metal", { lod = "near" })
+	for _, sa in { -1, 1 } do
+		for _, sb in { -1, 1 } do
+			box(out, name .. "Post", "Block", a + sa * (w / 2 - 0.08), y, b + sb * (w / 2 - 0.08), 0.16, h - 0.4, 0.16, c, "Metal", { lod = "fine" })
+		end
+	end
+end
+
 -- A snow-capped lantern on a bracket off a wall (face: the way it looks out).
 function Town.wallLantern(out: { Piece }, a: number, y: number, b: number)
 	box(out, "LanternBracket", "Block", a, y + 1.9, b - 0.7, 0.2, 0.2, 1.4, "#22262b", "Metal", { lod = "fine" })
-	box(out, "LanternCage", "Block", a, y + 0.8, b - 1.3, 1, 1.6, 1, "#22262b", "Metal", { lod = "near" })
-	box(out, "LanternGlass", "Block", a, y + 0.8, b - 1.3, 0.8, 1.3, 0.8, "#ffe9b8", "SmoothPlastic", { lod = "near", lamp = "#ffd890" })
+	cage(out, "Lantern", a, y + 0.8, b - 1.3, 1, 1.6, "#22262b", "#ffe9b8", "#ffd890")
 	box(out, "LanternRoof", "Wedge", a, y + 1.8, b - 1.3, 1.3, 0.5, 1.3, "#22262b", "Metal", { lod = "fine" })
 	box(out, "LanternSnow", "Block", a, y + 2.1, b - 1.3, 1.1, 0.18, 1.1, SNOW, "Snow", { lod = "fine" })
 end
@@ -108,10 +120,9 @@ function Town.plazaLamp(out: { Piece }, a: number, y: number, b: number)
 	post(out, "LampFoot", a, y, b, 1.4, 1.6, "#1f2326", "Metal", { lod = "near", solid = true })
 	post(out, "LampPost", a, y, b, 11, 0.6, "#1f2326", "Metal", { lod = "both", solid = true })
 	post(out, "LampCollar", a, y + 9.2, b, 0.4, 0.9, "#1f2326", "Metal", { lod = "fine" })
-	box(out, "LampCage", "Block", a, y + 12, b, 1.8, 2.2, 1.8, "#1f2326", "Metal", { lod = "near" })
-	box(out, "LampGlass", "Block", a, y + 12, b, 1.5, 1.9, 1.5, "#fff1cc", "SmoothPlastic", { lod = "near", lamp = "#ffdca0" })
-	box(out, "LampHat", "Wedge", a, y + 13.5, b, 2.2, 0.8, 1.1, "#1f2326", "Metal", { lod = "near", ry = 0 })
-	box(out, "LampHat", "Wedge", a, y + 13.5, b, 2.2, 0.8, 1.1, "#1f2326", "Metal", { lod = "near", ry = math.pi })
+	cage(out, "Lamp", a, y + 12, b, 1.8, 2.2, "#1f2326", "#fff1cc", "#ffdca0")
+	box(out, "LampHat", "Wedge", a, y + 13.5, b - 0.55, 2.2, 0.8, 1.1, "#1f2326", "Metal", { lod = "near", ry = 0 })
+	box(out, "LampHat", "Wedge", a, y + 13.5, b + 0.55, 2.2, 0.8, 1.1, "#1f2326", "Metal", { lod = "near", ry = math.pi })
 	box(out, "LampSnow", "Block", a, y + 14, b, 1.2, 0.3, 1.2, SNOW, "Snow", { lod = "fine" })
 	-- A wreath with a red bow half way up.
 	box(out, "Wreath", "Cylinder", a, y + 8.2, b, 0.5, 2.4, 2.4, "#2f6b3a", "Grass", { lod = "fine", ry = HALF_PI })
@@ -196,9 +207,9 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 		put("ShopWall", "Block", sx * (W / 2 + 0.5), H1 / 2, D / 2 + 0.2, 1, H1, D + 1.2, wall, "Plaster", { lod = "both", solid = true })
 		put("Plinth", "Block", sx * (W / 2 + 0.6), 1.4, D / 2 + 0.2, 1.3, 2.8, D + 1.5, "#8d8f94", "Cobblestone", { lod = "near" })
 		for k = 0, 4 do
-			local qy = 3.4 + k * 2.6
+			local qy = 4 + k * 2.4
 			local long = k % 2 == 0
-			put("Quoin", "Block", sx * (W / 2 + 0.75), qy, if long then 0.9 else 0.5, 0.5, 2.2, if long then 2.6 else 1.8, "#a7a9ad", "Slate", { lod = "fine" })
+			put("Quoin", "Block", sx * (W / 2 + 1.3), qy, if long then 0.9 else 0.5, 0.5, 2.2, if long then 2.6 else 1.8, "#a7a9ad", "Slate", { lod = "fine" })
 		end
 	end
 	put("ShopBack", "Block", 0, H1 / 2, D + 0.4, W + 2, H1, 1, wall, "Plaster", { lod = "both", solid = true })
@@ -211,8 +222,8 @@ local function chalet(out: { Piece }, shop: Shop, seed: number)
 		local ga = sx * (g0 + g1) / 2
 		put("Riser", "Block", ga, 1.3, -0.2, gw, 2.6, 0.8, "#9a9ca1", "Cobblestone", { lod = "near", solid = true })
 		put("Sill", "Block", ga, 2.75, -0.5, gw + 0.6, 0.3, 1.3, trim, "Wood", { lod = "near" })
-		put("SillSnow", "Block", ga, 3, -0.8, gw + 0.4, 0.22, 0.7, SNOW, "Snow", { lod = "fine" })
-		put("ShopGlass", "Block", ga, 7.6, -0.1, gw, 9.4, 0.3, "#a9d7e6", "Glass", { lod = "both", t = 0.55, solid = true })
+		put("SillSnow", "Block", ga, 3.01, -0.75, gw + 0.4, 0.22, 0.7, SNOW, "Snow", { lod = "fine" })
+		put("ShopGlass", "Block", ga, 7.55, -0.1, gw, 9.3, 0.3, "#a9d7e6", "Glass", { lod = "both", t = 0.55, solid = true })
 		local bars = math.max(2, math.floor(gw / 4.5))
 		for k = 1, bars - 1 do
 			put("GlazingBar", "Block", sx * (g0 + gw * k / bars), 7.6, -0.28, 0.3, 9.4, 0.35, timber, "Wood", { lod = "near" })
@@ -480,7 +491,7 @@ local function rinkPieces(): { Piece }
 		local ry = math.atan2(a1 - a0, b1 - b0)
 		box(out, "RinkBoard", "Block", mid[1], 1.8, mid[2], 0.5, 3.6, len + 0.3, "#f7f9fb", "SmoothPlastic", { lod = "both", ry = ry, solid = true })
 		box(out, "RinkCap", "Block", mid[1], 3.7, mid[2], 0.8, 0.25, len + 0.3, "#1e5aa8", "SmoothPlastic", { lod = "near", ry = ry })
-		box(out, "RinkKick", "Block", mid[1], 0.5, mid[2], 0.56, 0.6, len + 0.3, "#f2c230", "SmoothPlastic", { lod = "fine", ry = ry })
+		box(out, "RinkKick", "Block", mid[1], 0.5, mid[2], 0.56, 0.6, len + 0.2, "#f2c230", "SmoothPlastic", { lod = "fine", ry = ry })
 	end
 	for _, e in { -1, 1 } do
 		board(-straight / 2, e * (r + 0.25), straight / 2, e * (r + 0.25))
@@ -531,11 +542,17 @@ local function treePieces(): { Piece }
 		local y = 4 + t * (H - 8)
 		box(out, "TreeTier", "Cylinder", 0, y + 2.6, 0, 5.2, r * 2, r * 2, if k % 2 == 0 then "#255c35" else "#2c6a3e", "Grass", { lod = "both", rz = HALF_PI })
 		box(out, "TreeTierTop", "Cylinder", 0, y + 5.3, 0, 0.6, r * 1.5, r * 1.5, "#2f7244", "Grass", { lod = "near", rz = HALF_PI })
-		box(out, "TreeSnow", "Cylinder", 0, y + 5.55, 0, 0.3, r * 1.2, r * 1.2, SNOW, "Snow", { lod = "fine", rz = HALF_PI })
+		-- (Snow on each tier's shelf, round the foot of the one above.)
+		box(out, "TreeSnow", "Cylinder", 0, y + 5.4, 0, 0.3, r * 2 - 0.4, r * 2 - 0.4, SNOW, "Snow", { lod = "fine", rz = HALF_PI })
 		local n = math.floor(6 + r * 1.2)
+		local below = if k > 0 then 4 + (k - 1) / tiers * (H - 8) + 5.2 else -math.huge
 		for i = 0, n - 1 do
 			local a = i / n * math.pi * 2 + k * 0.7
 			local ca, sa = math.cos(a), math.sin(a)
+			-- (Not down inside the wider tier under it.)
+			if y + 1.4 + (i % 3) * 1.2 - 0.3 < below then
+				continue
+			end
 			box(out, "TreeLight", "Ball", ca * (r + 0.05), y + 1.4 + (i % 3) * 1.2, sa * (r + 0.05), 0.6, 0.6, 0.6, bulbs[(i + k) % #bulbs + 1], "SmoothPlastic", { lod = "fine", lamp = bulbs[(i + k) % #bulbs + 1] })
 			if i % 2 == 0 then
 				box(out, "Bauble", "Ball", ca * (r - 0.3), y + 0.7, sa * (r - 0.3), 1.2, 1.2, 1.2, balls[(i // 2 + k) % #balls + 1], "Glass", { lod = "near" })
@@ -596,7 +613,7 @@ local function plazaThings(): { Piece }
 		Town.snowman(out, a2, 0, b2, -HALF_PI, 2)
 	end
 	-- Strings of lights across the plaza on tall poles.
-	for _, lb in { 30, -30 } do
+	for _, lb in { 42, -30 } do
 		local a0, b0 = l(P.a0 + 2, lb)
 		local a1, b1 = l(P.a1 - 2, lb)
 		for _, p in { { a0, b0 }, { a1, b1 } } do
@@ -606,7 +623,7 @@ local function plazaThings(): { Piece }
 		Kit.lights(out, { a0, 13.6, b0 }, { mid, 13.6, b0 }, 1.6, 3)
 		Kit.lights(out, { mid, 13.6, b0 }, { a1, 13.6, b1 }, 1.6, 7)
 	end
-	post(out, "StringPole", 0 - ca + (-15), 0, 30 - cb, 14, 0.5, "#1f2326", "Metal", { lod = "near", solid = true })
+	post(out, "StringPole", 0 - ca + (-15), 0, 42 - cb, 14, 0.5, "#1f2326", "Metal", { lod = "near", solid = true })
 	post(out, "StringPole", 0 - ca + (-15), 0, -30 - cb, 14, 0.5, "#1f2326", "Metal", { lod = "near", solid = true })
 	-- The village's map board by the walk up from the road.
 	do
@@ -680,7 +697,7 @@ local function canopyPieces(): { Piece }
 	box(out, "CanopySnow", "Block", 0, CH + 2.7, 0, CW - 0.6, 0.7, CD - 0.6, SNOW, "Snow", { lod = "both" })
 	for _, s in { -1, 1 } do
 		box(out, "CanopyBand", "Block", 0, CH + 0.6, s * (CD / 2 + 0.05), CW + 0.1, 1, 0.1, "#d7263d", "SmoothPlastic", { lod = "near" })
-		box(out, "CanopyName", "Block", 0, CH + 1.7, s * (CD / 2 + 0.12), 16, 1.6, 0.1, "#f4f1ea", "SmoothPlastic", { lod = "near", text = "PEAK FUEL", tc = "#d7263d", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
+		box(out, "CanopyName", "Block", 0, CH + 1.4, s * (CD / 2 + 0.12), 22, 2.2, 0.1, "#f4f1ea", "SmoothPlastic", { lod = "near", text = "PEAK FUEL", tc = "#d7263d", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0, noFrame = true })
 		box(out, "CanopyBand", "Block", s * (CW / 2 + 0.05), CH + 0.6, 0, 0.1, 1, CD + 0.1, "#d7263d", "SmoothPlastic", { lod = "near" })
 		-- Icicles along the front and back.
 		for k = 0, 13 do
@@ -695,7 +712,7 @@ local function canopyPieces(): { Piece }
 	for _, sa in { -1, 1 } do
 		local ia = sa * 9
 		box(out, "Island", "Block", ia, 0.4, 0, 4, 0.8, 18, "#d8d4cc", "Concrete", { lod = "both", solid = true })
-		box(out, "IslandKerb", "Block", ia, 0.45, 0, 4.3, 0.7, 18.3, "#f2c230", "SmoothPlastic", { lod = "fine" })
+		box(out, "IslandKerb", "Block", ia, 0.45, 0, 4.3, 0.6, 18.3, "#f2c230", "SmoothPlastic", { lod = "fine" })
 		pump(out, ia, 0.8, -5, if sa < 0 then 1 else 3)
 		pump(out, ia, 0.8, 5, if sa < 0 then 2 else 4)
 		box(out, "Bin", "Cylinder", ia, 2.2, 0, 2.6, 1.4, 1.4, "#2f6b3a", "SmoothPlastic", { lod = "near", rz = HALF_PI })
@@ -745,7 +762,7 @@ end
 local function pylonPieces(): { Piece }
 	local out: { Piece } = {}
 	for _, e in { -3.4, 3.4 } do
-		box(out, "PylonLeg", "Block", e, 9, 0, 1.2, 18, 1.2, "#5b5d61", "Metal", { lod = "both", solid = true })
+		box(out, "PylonLeg", "Block", e, 9, 0, 1.2, 18, 1, "#5b5d61", "Metal", { lod = "both", solid = true })
 	end
 	box(out, "PylonBase", "Block", 0, 1, 0, 9.6, 2, 2.4, "#8d8f94", "Cobblestone", { lod = "near", solid = true })
 	box(out, "PylonBoard", "Block", 0, 15.2, 0, 9.4, 6.4, 1.2, "#d7263d", "SmoothPlastic", { lod = "both" })
@@ -758,7 +775,7 @@ local function pylonPieces(): { Piece }
 	end
 	box(out, "PylonCap", "Block", 0, 18.6, 0, 10, 0.5, 1.8, "#3e4044", "Metal", { lod = "near" })
 	box(out, "PylonSnow", "Block", 0, 19, 0, 9.8, 0.4, 1.6, SNOW, "Snow", { lod = "fine" })
-	box(out, "PriceFrame", "Block", 0, 9.8, 0, 8.8, 3, 1, "#3e4044", "Metal", { lod = "near" })
+	box(out, "PriceFrame", "Block", 0, 9.8, 0, 8.8, 3, 1.1, "#3e4044", "Metal", { lod = "near" })
 	return out
 end
 
@@ -824,8 +841,8 @@ local function archPieces(): { Piece }
 	box(out, "ArchRoof", "Wedge", 0, H + 0.6, 0.9, ARCH_HALF * 2 + 7, 2, 1.8, "#4d3f38", "WoodPlanks", { lod = "near" })
 	box(out, "ArchSnow", "Cylinder", 0, H + 1.7, 0, ARCH_HALF * 2 + 6.4, 1.3, 1.3, SNOW, "Snow", { lod = "near" })
 	for _, s in { -1, 1 } do
-		box(out, "ArchSign", "Block", 0, H - 5.2, s * 0.4, ARCH_HALF * 2 - 6, 4.4, 0.3, "#24452f", "Wood", { lod = "near", text = "SNOWCREST PEAKS", tc = "#ffe9b0", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0 })
-		box(out, "ArchSubSign", "Block", 0, H - 8.4, s * 0.4, 18, 1.8, 0.3, "#6b4428", "Wood", { lod = "near", text = "ALPENGLOW VILLAGE", tc = "#fff4e0", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0 })
+		box(out, "ArchSign", "Block", 0, H - 5.2, s * 0.4, ARCH_HALF * 2 - 6, 4.4, 0.3, "#24452f", "Wood", { lod = "near", text = if s < 0 then "SNOWCREST PEAKS" else "BACK TO THE FARMS", tc = "#ffe9b0", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0 })
+		box(out, "ArchSubSign", "Block", 0, H - 8.4, s * 0.4, 18, 1.8, 0.3, "#6b4428", "Wood", { lod = "near", text = if s < 0 then "ALPENGLOW VILLAGE" else "DOWN WHITEPINE PASS", tc = "#fff4e0", font = "LuckiestGuy", ry = if s > 0 then math.pi else 0 })
 		for k = 0, 9 do
 			local a = -ARCH_HALF + 2 + k * (ARCH_HALF * 2 - 4) / 9
 			box(out, "Bough", "Ball", a, H - 2.8, s * 1.3, 2.6, 1.4, 1.2, if k % 2 == 0 then "#2f5e3c" else "#3a6e46", "Grass", { lod = "fine" })
@@ -859,9 +876,9 @@ local function fingerpost(arms: { { any } }): { Piece }
 	return out
 end
 
--- The avalanche gallery over the pass past the gorge: a concrete roof on a solid wall on the
+-- The avalanche gallery over the pass in the gorge, just short of the world's corner: a concrete roof on a
 -- mountain's side and columns on the other, its portals lettered, lamps inside, snow over it.
-Town.GALLERY = { v0 = 8975, v1 = 9105 }
+Town.GALLERY = { v0 = 8690, v1 = 8820 }
 local function galleryPieces(len: number): { Piece }
 	local out: { Piece } = {}
 	local WD = Landscape.SHOULDER + 2.5 -- from the road's middle to the inside of the wall / columns
@@ -871,7 +888,7 @@ local function galleryPieces(len: number): { Piece }
 	box(out, "GalleryWall", "Block", -WD - 1.2, H / 2, 0, 2.4, H, len, CONC, "Concrete", { lod = "both", solid = true })
 	box(out, "GalleryRoof", "Block", 0, H + 0.9, 0, WD * 2 + 5, 1.8, len, CONC, "Concrete", { lod = "both", solid = true })
 	box(out, "GalleryFill", "Wedge", -WD - 3, H + 3.4, 0, 4, 3.2, len, "#d9dde1", "Snow", { lod = "both", ry = -HALF_PI })
-	box(out, "GallerySnow", "Block", 1, H + 2.2, 0, WD * 2 + 3, 0.9, len - 0.6, SNOW, "Snow", { lod = "both" })
+	box(out, "GallerySnow", "Block", 0.8, H + 2.2, 0, WD * 2 + 2.6, 0.9, len - 0.6, SNOW, "Snow", { lod = "both" })
 	local n = math.floor(len / 10)
 	for k = 0, n do
 		local z = -len / 2 + k * len / n
@@ -1162,7 +1179,6 @@ function Town.spots(_season: string?): { Spot }
 		local yaw = math.atan2(q[1] - p[1], q[2] - p[2])
 		local gy = math.min(groundOf(c[1] + math.cos(yaw) * ARCH_HALF, c[2] - math.sin(yaw) * ARCH_HALF), groundOf(c[1] - math.cos(yaw) * ARCH_HALF, c[2] + math.sin(yaw) * ARCH_HALF))
 		table.insert(out, { x = c[1], y = gy + SINK, z = c[2], yaw = yaw, kind = "arch", make = archPieces })
-		local _ = gy
 	end
 	do
 		-- The crossroads' fingerpost, on the verge between the pass and the village road.
@@ -1210,6 +1226,11 @@ end
 
 -- What the village keeps clear (for client/Farmland's woods and the tests): its pad's buildings,
 -- the plaza, the car park, Peak Fuel, in village (a0, a1, b0, b1).
+-- The welcome arch's point in the world (Places.spot("snowcrest") stops short of it).
+function Town.archAt(): (number, number)
+	return at(Town.ARCH.a, Town.ARCH.b)
+end
+
 Town.KEEP = {
 	{ -175, 175, -60, 130 },
 	{ Town.PARK.a0 - 8, Town.PARK.a1 + 8, Town.PARK.b0 - 8, Town.PARK.b1 + 4 },

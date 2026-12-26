@@ -41,6 +41,7 @@ local IslandSpots = shared("IslandSpots")
 local Fishing = shared("Fishing")
 local Storms = shared("Storms")
 local Desert = shared("Desert")
+local Snowcrest = shared("Snowcrest")
 
 local Places = {}
 
@@ -154,6 +155,11 @@ local fishX, fishZ = FD_.x - FD_.out / 2, FD_.z
 local sdJX, sdJZ = Desert.toWorld(Desert.JUNCTION.u, Desert.JUNCTION.v)
 -- ... and the open desert's, well past the town.
 local sdX, sdZ = Desert.toWorld(0, (Desert.V_TOP + Desert.V_END) / 2 + 400)
+-- Alpenglow Village's middle, Lake Glassmere's, the pass's and the valley's, in Snowcrest Peaks.
+local scVX, scVZ = Snowcrest.toWorld(Snowcrest.VILLAGE.u, Snowcrest.VILLAGE.v)
+local scLX, scLZ = Snowcrest.toWorld(Snowcrest.LAKE.u, Snowcrest.LAKE.v)
+local scPX, scPZ = Snowcrest.toWorld(0, (Snowcrest.CORNER_V + Snowcrest.V_TOP) / 2)
+local scX, scZ = Snowcrest.toWorld(0, (Snowcrest.V_TOP + Snowcrest.V_END) / 2)
 
 Places.LIST = {
 	-- Beside the hub (on its -x road): a Warp row and an arrival banner, no map pin (it would sit
@@ -229,6 +235,14 @@ Places.LIST = {
 	{ id = "dunesea", name = "The Dune Sea", sub = "Rolling dunes to the edge of the world", icon = "🐪", x = 0, z = 0, warp = false, pin = false, desert = { 0, Desert.DUNES_V + 300 } },
 	{ id = "cactusjunction", name = "Cactus Junction", sub = "Gas, a diner and a motel at the canyon's mouth", icon = "⛽", x = sdJX, z = sdJZ, warp = false, pin = false },
 	{ id = "sundown", name = "Sundown Badlands", sub = "Red canyons, a desert town and open sand", icon = "🌵", x = sdX, z = sdZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = Landscape.REACH - 140 },
+	-- Snowcrest Peaks, the snowy mountain resort past the farms' north-east corner (shared/Snowcrest),
+	-- up Whitepine Pass from the Farm Loop. Its places first, each with its own banner as you arrive
+	-- (no pins or Warp rows: the map ends at the pass's foot); then the resort, its pin where the
+	-- world map ends (the way there), a Warp row once you've been.
+	{ id = "alpenglow", name = "Alpenglow Village", sub = "Chalet shops, an ice rink and hot cocoa", icon = "🏔️", x = scVX, z = scVZ, warp = false, pin = false },
+	{ id = "glassmere", name = "Lake Glassmere", sub = "A frozen mountain lake", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
+	{ id = "whitepine", name = "Whitepine Pass", sub = "The road up through the cliffs to the snow", icon = "🌲", x = scPX, z = scPZ, warp = false, pin = false },
+	{ id = "snowcrest", name = "Snowcrest Peaks", sub = "A snowy mountain resort", icon = "⛷️", x = scX, z = scZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = -(Landscape.REACH - 140) },
 } :: { Place }
 
 -- (The desert places' middles, from the desert's own frame.)
@@ -491,6 +505,28 @@ end
 TESTS.sundown = function(x: number, z: number, m: number): boolean
 	return Desert.near(x, z, m)
 end
+-- Snowcrest Peaks' places (shared/Snowcrest): on the village's pad, out on the lake's ice, along
+-- the pass's gorge, anywhere in the resort.
+TESTS.alpenglow = function(x: number, z: number, m: number): boolean
+	return Snowcrest.inside(x, z) and Snowcrest.village(x, z) <= m
+end
+TESTS.glassmere = function(x: number, z: number, m: number): boolean
+	if not Snowcrest.inside(x, z) then
+		return false
+	end
+	local u, v = Snowcrest.frame(x, z)
+	return Snowcrest.lake(x, z, u, v) > -m / Snowcrest.LAKE.rv
+end
+TESTS.whitepine = function(x: number, z: number, m: number): boolean
+	if not Snowcrest.near(x, z, m) then
+		return false
+	end
+	local u, v = Snowcrest.frame(x, z)
+	return v < Snowcrest.V_TOP + 120 + m and math.abs(u) < Landscape.WHITEPINE_GORGE + 60 + m
+end
+TESTS.snowcrest = function(x: number, z: number, m: number): boolean
+	return Snowcrest.near(x, z, m)
+end
 TESTS.craterrim = function(x: number, z: number, m: number): boolean
 	local P, V = Island.EMBER_PARK, Island.VOLCANO
 	local u, v = Island.parkLocal(x, z)
@@ -709,6 +745,25 @@ function Places.spot(id: string): { x: number, y: number, z: number, dx: number,
 		local x, z = Desert.toWorld(-7, shared("DesertTown").ARCH_V - 60)
 		local R2 = math.sqrt(0.5)
 		return { x = x, y = Desert.sample(x, z).h, z = z, dx = R2, dz = R2 }
+	elseif id == "snowcrest" then
+		-- On Whitepine Pass, 60 studs short of Alpenglow Village's arch, right-hand lane, heading in.
+		local road = Landscape.WHITEPINE_ROAD
+		local ax, az = shared("SnowTown").archAt()
+		local best, bestD = #road, math.huge
+		for i, q in road do
+			local d = (q[1] - ax) ^ 2 + (q[2] - az) ^ 2
+			if d < bestD then
+				best, bestD = i, d
+			end
+		end
+		local i = math.max(2, best - 6)
+		local p, n = road[i], road[i + 1]
+		local dx, dz = n[1] - p[1], n[2] - p[2]
+		local l = math.sqrt(dx * dx + dz * dz)
+		dx, dz = dx / l, dz / l
+		-- (Right of the way you face: -dz, dx.)
+		local x, z = p[1] - dz * 7, p[2] + dx * 7
+		return { x = x, y = p[3], z = z, dx = dx, dz = dz }
 	elseif id == "seaportfish" then
 		-- The Seaport's own way in: the quay is a short walk west of its avenue.
 		return Places.spot("seaport")
@@ -799,7 +854,7 @@ Places.SECRETS = {
 }
 
 -- Everything a player can find: the cities (by driving in) and the secrets (by getting inside).
-Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true }
+Places.FINDABLE = { meridian = true, chinatown = true, financial = true, seaport = true, highvale = true, sewer = true, icecave = true, rooftop = true, skyframe = true, funland = true, tunnel = true, cove = true, museum = true, bunker = true, mangokey = true, depths = true, temple = true, sundown = true, manor = true, snowcrest = true }
 
 -- Whether (x, y, z) is inside findable place `id` (the cities by ground, the secrets underground).
 function Places.entered(id: string, x: number, y: number, z: number): boolean
@@ -989,6 +1044,12 @@ function Places.routes(): { { id: string, name: string, icon: string, entry: { n
 		local g = Landscape.SUNDOWN_ROAD
 		-- (far: only on the Farm Loop's signs for its own turn; the signs further back are full.)
 		table.insert(out, { id = "sundown", name = "Sundown Badlands", icon = "🌵", entry = { g[1][1], g[1][2] }, out = unit(g[3][1] - g[1][1], g[3][2] - g[1][2]), far = true })
+	end
+	-- Snowcrest Peaks: up Whitepine Pass, off the Farm Loop's north-east corner
+	-- (Landscape.WHITEPINE_ROAD's start), straight out along the diagonal.
+	do
+		local g = Landscape.WHITEPINE_ROAD
+		table.insert(out, { id = "snowcrest", name = "Snowcrest Peaks", icon = "⛷️", entry = { g[1][1], g[1][2] }, out = unit(g[3][1] - g[1][1], g[3][2] - g[1][2]), far = true })
 	end
 	-- The camps: up their tracks off the Farm Loop.
 	for _, c in Landscape.CAMPS do

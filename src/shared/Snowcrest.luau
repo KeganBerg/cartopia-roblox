@@ -221,9 +221,9 @@ function Snow.floor(x: number, z: number, u: number, v: number): number
 	local base = lerp(Snow.MOUTH_Y, Snow.FLOOR_Y, smooth(Snow.V_TOP - 60, 9820, v))
 	local floor = base + 16 * (fbm(x / 520, z / 520, 606, 3) - 0.5) + 2 * (fbm(x / 60, z / 60, 607, 2) - 0.5)
 	-- The foothills: long rises toward the mountains at the back and sides, knolls between.
-	local hills = smooth(10150, 11300, v) * (70 + 110 * fbm(x / 420, z / 420, 608, 3))
+	local hills = smooth(10150, 11300, v) * (70 + 110 * fbm(x / 420, z / 420, 608, 2))
 	hills += smooth(800, 1650, math.abs(u)) * smooth(9400, 10100, v) * (30 + 70 * fbm(x / 380, z / 380, 609, 2))
-	hills += 46 * smooth(0.52, 0.8, fbm(x / 300, z / 300, 614, 3)) * smooth(9500, 9900, v)
+	hills += 46 * smooth(0.45, 0.85, fbm(x / 340, z / 340, 614, 2)) * smooth(9500, 9900, v)
 	floor += hills + Snow.halvard(x, z, u, v)
 	-- Lake Glassmere: dead flat ice, its shore easing up to the floor.
 	local lk = Snow.lake(x, z, u, v)

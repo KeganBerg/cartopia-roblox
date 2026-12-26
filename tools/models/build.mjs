@@ -144,6 +144,20 @@ function desertBox() {
   return [-half - out, half + out, corner - half - out, vEnd + out].join(',')
 }
 
+// Snowcrest Peaks (shared/Snowcrest): the same past the +x/-z corner (u across that diagonal, v out
+// along it, in studs). The far land lies pressed down under all of it.
+function snowBox() {
+  const src = readFileSync(join(ROOT, 'src/shared/Snowcrest.luau'), 'utf8')
+  const num = (name) => {
+    const m = src.match(new RegExp(`Snow\\.${name} = (\\d+)`))
+    if (!m) throw new Error(`shared/Snowcrest.luau: no ${name}`)
+    return Number(m[1])
+  }
+  const half = num('U_HALF'), vEnd = num('V_END'), out = num('OUT')
+  const corner = worldReach() * Math.SQRT2
+  return [-half - out, half + out, corner - half - out, vEnd + out].join(',')
+}
+
 function render(web) {
   const test = join(web, 'src/__rbx_export__.test.tsx')
   const out = join(ROOT, 'build/models.json')
@@ -153,7 +167,7 @@ function render(web) {
     execFileSync('npx', ['vitest', 'run', 'src/__rbx_export__.test.tsx'], {
       cwd: web,
       stdio: 'inherit',
-      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_ROOT: ROOT },
+      env: { ...process.env, RBX_MODELS_OUT: out, RBX_WORLD_REACH: String(worldReach()), RBX_CITY: cityBox(), RBX_DESERT: desertBox(), RBX_SNOW: snowBox(), RBX_ROOT: ROOT },
     })
   } finally {
     rmSync(test, { force: true })

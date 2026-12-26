@@ -20,6 +20,7 @@ local Fishing = require(Shared:WaitForChild("Fishing")) :: any
 local FishingDeck = require(Shared:WaitForChild("FishingDeck")) :: any
 local Edge = require(Shared:WaitForChild("MetroEdge")) :: any
 local Desert = require(Shared:WaitForChild("Desert")) :: any
+local Snowcrest = require(Shared:WaitForChild("Snowcrest")) :: any
 local Metro = require(Shared:WaitForChild("Metro")) :: any
 local RoadLook = require(Shared:WaitForChild("RoadLook")) :: any
 local SignText = require(Shared:WaitForChild("SignText")) :: any
@@ -28,20 +29,23 @@ local Wires = require(Shared:WaitForChild("Wires")) :: any
 -- The ground at (x, z): shared/Landscape's inside the world, shared/MetroEdge's round Meridian
 -- City past the world's edge (the city's own ground counts as its, so the columns at its edge see
 -- level neighbours).
--- (And the Sundown Badlands' past its +x/+z corner, shared/Desert.)
+-- (And the Sundown Badlands' past its +x/+z corner, shared/Desert; Snowcrest Peaks' past its
+-- +x/-z corner, shared/Snowcrest.)
 local function sampleAt(x: number, z: number): any
 	if math.max(math.abs(x), math.abs(z)) > Land.REACH then
 		if Edge.near(x, z, 40) then
 			return Edge.sample(x, z)
 		elseif Desert.near(x, z, 40) then
 			return Desert.sample(x, z)
+		elseif Snowcrest.near(x, z, 40) then
+			return Snowcrest.sample(x, z)
 		end
 	end
 	return Land.sample(x, z)
 end
 local function insideAt(x: number, z: number): boolean
 	-- (Not beside the highway past its exits: its ground is parts there, shared/MetroEdge.ground.)
-	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z)
+	return Land.inside(x, z) or (Edge.inside(x, z) and not Edge.solid(x, z, 3)) or Desert.inside(x, z) or Snowcrest.inside(x, z)
 end
 local function materialAt(x: number, z: number, s: any, slope: number, season: string?): string
 	if Edge.inside(x, z) then
@@ -49,6 +53,9 @@ local function materialAt(x: number, z: number, s: any, slope: number, season: s
 	end
 	if Desert.inside(x, z) then
 		return Desert.material(x, z, s, slope, season)
+	end
+	if Snowcrest.inside(x, z) then
+		return Snowcrest.material(x, z, s, slope, season)
 	end
 	return Land.material(x, z, s, slope, season)
 end
@@ -88,6 +95,9 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Sandstone = Enum.Material.Sandstone,
 	Limestone = Enum.Material.Limestone,
 	Salt = Enum.Material.Salt,
+	-- (Snowcrest Peaks' frozen lake and glacier, shared/Snowcrest.)
+	Ice = Enum.Material.Ice,
+	Glacier = Enum.Material.Glacier,
 }
 
 -- The farmland's crops (LeafyGrass) through the year.
@@ -676,6 +686,36 @@ local function desertWalls(parent: Instance)
 	m.Parent = parent
 end
 
+-- Snowcrest Peaks' invisible walls (shared/Snowcrest.walls): round the valley at its mountains' foot
+-- and along Whitepine Pass's gorge, the same way.
+local function snowcrestWalls(parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = "SnowcrestWall"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local THICK, LOW, HIGH = 6, -60, 900
+	for _, w in Snowcrest.walls() do
+		local x0, z0, x1, z1 = w[1], w[2], w[3], w[4]
+		local dx, dz = x1 - x0, z1 - z0
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 0.5 then
+			continue
+		end
+		local at = Vector3.new((x0 + x1) / 2, (LOW + HIGH) / 2, (z0 + z1) / 2)
+		local p = Instance.new("Part")
+		p.Name = "Snowcrest"
+		p.Anchored = true
+		-- (A little longer than its stretch, so the joins close.)
+		p.Size = Vector3.new(THICK, HIGH - LOW, len + THICK)
+		p.CFrame = CFrame.lookAt(at, at + Vector3.new(dx, 0, dz))
+		p.Transparency = 1
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = m
+	end
+	m.Parent = parent
+end
+
 -- Where players are (their characters, or a part they stream round), for the build order.
 local RESORT = 0.5 -- seconds between re-sorts of the chunks still to build
 local FOCUS_REACH = 2400 -- studs round a player that are built before the rest
@@ -758,6 +798,7 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 	FishingDeck.buildFrostfall(folder)
 	rimWall(folder)
 	desertWalls(folder)
+	snowcrestWalls(folder)
 	oldRoad(folder, season)
 	task.spawn(function()
 		local started = os.clock()
@@ -836,6 +877,28 @@ function Landscape.build(parent: Instance, meadow: Color3, season: string?, mesh
 					ez += S
 				end
 				ex += S
+			end
+			-- And Snowcrest Peaks past the +x/-z corner (shared/Snowcrest), after the desert's.
+			local SB = Snowcrest.BOX
+			local sxs, szs = {}, {}
+			for _, c in { { SB.u0, SB.v0 }, { SB.u1, SB.v0 }, { SB.u0, SB.v1 }, { SB.u1, SB.v1 } } do
+				local wx, wz = Snowcrest.toWorld(c[1], c[2])
+				table.insert(sxs, wx)
+				table.insert(szs, wz)
+			end
+			local sx = math.floor(math.min(table.unpack(sxs)) / S) * S
+			while sx < math.max(table.unpack(sxs)) do
+				local sz = math.floor(math.min(table.unpack(szs)) / S) * S
+				while sz < math.max(table.unpack(szs)) do
+					local mine = sx < lo or sx >= hi or sz < lo or sz >= hi
+					if mine and Snowcrest.near(sx + S / 2, sz + S / 2, S) then
+						-- (Nearest the gorge's mouth first.)
+						local u, v = Snowcrest.frame(sx + S / 2, sz + S / 2)
+						table.insert(chunks, { sx, sz, 2e9 + math.abs(u) + v })
+					end
+					sz += S
+				end
+				sx += S
 			end
 			table.sort(chunks, function(a, b)
 				return a[3] < b[3]
