@@ -29,6 +29,7 @@ local CarDrive = require(script.Parent.CarDrive) :: any
 local RaceLock = require(script.Parent.RaceLock) :: any
 local RacewayHud = require(script.Parent.RacewayHud) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local PlaceBanner = require(script.Parent.PlaceBanner) :: any
 
 local Chase = {}
 
@@ -578,6 +579,8 @@ local function swept(st: any)
 	end
 	local first = not Chase.out(st, Chase.record())
 	sweptBy = st.i
+	-- (No arrival title over it: one that's due waits, and then for the card.)
+	PlaceBanner.yieldFor(Chase.LIFT_TIME + 1)
 	if not first then
 		return
 	end
@@ -600,7 +603,7 @@ end
 -- and down to where you land.
 local function liftPath(L: any, width: number, k: number): (Vector3, number)
 	local up = math.sin(math.min(k / 0.75, 1) * math.pi * 0.5)
-	local a = L.a0 + k * math.pi * 2.25
+	local a = L.a0 - k * math.pi * 2.25 -- (anticlockwise from above, as it turns)
 	local rr = L.r0 + (width * 0.4 - L.r0) * math.min(k * 2, 1)
 	local high = 30 + width * 0.3
 	local spiral = Vector3.new(L.cx + math.cos(a) * rr, L.from.Y + up * high, L.cz + math.sin(a) * rr)
@@ -622,7 +625,7 @@ local function liftOnFoot(root: BasePart, st: any)
 	pcall(Sfx.play, "rescue-rumble", { volume = 0.3 })
 	local p = root.Position
 	local a0 = math.atan2(p.Z - st.z, p.X - st.x)
-	local aOut = a0 + math.pi * 2.25
+	local aOut = a0 - math.pi * 2.25
 	local ox, oz = st.x + math.cos(aOut) * Rules.EJECT, st.z + math.sin(aOut) * Rules.EJECT
 	local L = { from = p, cx = st.x, cz = st.z, a0 = a0, r0 = math.max(Vector2.new(p.X - st.x, p.Z - st.z).Magnitude, 4), out = Vector3.new(ox, groundY(ox, oz, p.Y) + 3.2, oz) }
 	local width = st.width
@@ -659,7 +662,7 @@ local function startLift(root: BasePart, st: any)
 	local a0 = math.atan2(p.Z - st.z, p.X - st.x)
 	local r0 = Vector2.new(p.X - st.x, p.Z - st.z).Magnitude
 	-- Set down EJECT studs out from the funnel, the way it carried you (a quarter turn on).
-	local aOut = a0 + math.pi * 2.25
+	local aOut = a0 - math.pi * 2.25
 	local ox, oz = st.x + math.cos(aOut) * Rules.EJECT, st.z + math.sin(aOut) * Rules.EJECT
 	local oy = groundY(ox, oz, p.Y)
 	local prev = CarDrive.hooks
@@ -711,7 +714,7 @@ local function stepLift(root: BasePart?)
 		end
 		if root and CarDrive.isActive() then
 			local d = Vector3.new(L.out.X - L.cx, 0, L.out.Z - L.cz)
-			local cf = CFrame.lookAt(L.out, L.out + (if d.Magnitude > 0.1 then Vector3.new(-d.Z, 0, d.X).Unit else Vector3.new(0, 0, -1)))
+			local cf = CFrame.lookAt(L.out, L.out + (if d.Magnitude > 0.1 then Vector3.new(d.Z, 0, -d.X).Unit else Vector3.new(0, 0, -1)))
 			CarDrive.place(cf)
 			CarDrive.shake(0.6)
 			pcall(Sfx.play, "rescue-land-car", { volume = 0.3 })
@@ -814,7 +817,7 @@ local function step(dt: number)
 			local push = Chase.PUSH * k * k * (if plating then 0.5 else 1) * dt
 			local ox, oz = (at.X - st.x) / math.max(dd, 1), (at.Z - st.z) / math.max(dd, 1)
 			-- Round it (anticlockwise, as it turns) and a little in.
-			CarDrive.nudge((-oz * 0.75 - ox * 0.35) * push, (ox * 0.75 - oz * 0.35) * push)
+			CarDrive.nudge((oz * 0.75 - ox * 0.35) * push, (-ox * 0.75 - oz * 0.35) * push)
 			CarDrive.shake(k * 0.35)
 			if Rules.caught(st, dd) and os.clock() - liftedAt > Chase.LIFT_AGAIN then
 				startLift(root, st)

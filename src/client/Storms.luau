@@ -46,6 +46,7 @@ local RAIN = "rbxasset://textures/particles/forcefield_glow_main.dds"
 local CLOUD_BASE = 230 -- studs over the ground: the wall cloud's underside
 Storms.CLOUD_BASE = CLOUD_BASE
 local SEGS = 4 -- stretches the funnel's body is drawn in
+local LAP = 0.3 -- how far (of a stretch) each reaches into the next, one melting into the other
 local DROP = 22 -- seconds before touchdown the funnel starts down out of the cloud
 Storms.SPIN = 0.34 -- turns a second its bands go round
 
@@ -179,6 +180,7 @@ local BODY_FOOT = DUST:Lerp(Color3.fromHex("#8a7a66"), 0.35)
 local BODY_MID = Color3.fromHex("#8d929a")
 local BODY_TOP = Color3.fromHex("#6b727b")
 local NIGHT = Color3.fromHex("#a3acb7")
+local FAR = Color3.fromHex("#4a515b")
 
 local function bodyColor(kk: number): Color3
 	return BODY_FOOT:Lerp(BODY_MID, smooth(0, 0.38, kk)):Lerp(BODY_TOP, smooth(0.6, 1, kk))
@@ -323,7 +325,7 @@ local function build(): Kit
 			local a0, a1, b0, b1 = att(), att(), att(), att()
 			local body = beam(anchor, a0, a1, "Funnel")
 			local wisp = beam(anchor, b0, b1, "FunnelWisp")
-			body.Segments, wisp.Segments = 6, 6
+			body.Segments, wisp.Segments = 10, 10
 			-- (In front of the cloud's underside, so its top melts into the cloud instead of being cut
 			-- off by it.)
 			body.ZOffset, wisp.ZOffset = 45, 46
@@ -454,7 +456,7 @@ local function build(): Kit
 			local b = beam(anchor, topA, footA, "RainShaft")
 			b.Segments = 1
 			b.Width0, b.Width1 = s[3], s[3] * 1.12
-			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#c3cad3" else "#6f7a87"))
+			b.Color = ColorSequence.new(Color3.fromHex(if WINTER then "#8b95a2" else "#6f7a87"))
 			picture(b, "stormrain")
 			table.insert(shafts, { beam = b, top = topA, foot = footA, back = s[1], side = s[2], w = s[3] })
 		end
@@ -712,10 +714,6 @@ local soundsOn = false
 local under = 0
 local flashNow = 0
 
-local function clearSeq(a: number, b: number): NumberSequence
-	return seq({ { 0, math.clamp(a, 0, 1) }, { 1, math.clamp(b, 0, 1) } })
-end
-
 local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vector3, dist: number)
 	local sh = Storms.shape(st, t)
 	local H = CLOUD_BASE - 20
@@ -742,8 +740,14 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 	local turn = (clock * Storms.SPIN * math.clamp(1.25 - s.width / 200, 0.6, 1.2)) % 1
 	local turnW = (clock * Storms.SPIN * 1.7) % 1
 	local flash = 0.35 * flashNow
+	-- (Far off it's dark against the sky and reaches right into the cloud; close to, its top melts away
+	-- sooner, into the cloud's underside over you.)
+	local far = smooth(400, 1500, dist)
 	for i, g in k.segs do
-		local k0, k1 = sh.tip + span * (i - 1) / n, sh.tip + span * i / n
+		-- (The stretches lap over each other: ends that only met would show as thin lines across it.)
+		local j0, j1 = sh.tip + span * (i - 1) / n, sh.tip + span * i / n
+		local lap = span / n * LAP
+		local k0, k1 = if i > 1 then j0 - lap else j0, if i < n then j1 + lap else j1
 		local p0, p1 = at(k0), at(k1)
 		local e = 0.01
 		local t0, t1 = (at(k0 + e) - at(k0 - e)).Unit, (at(k1 + e) - at(k1 - e)).Unit
@@ -754,12 +758,12 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 		g.a0.CFrame, g.a1.CFrame, g.b0.CFrame, g.b1.CFrame = f0, f1, f0, f1
 		local r0, r1 = Storms.radius(sh, k0), Storms.radius(sh, k1)
 		local function colour(kk: number): Color3
-			return bodyColor(kk):Lerp(NIGHT, 0.4 * nightStep):Lerp(Color3.fromHex("#e6eeff"), flash)
+			return bodyColor(kk):Lerp(FAR, 0.55 * far * (1 - nightStep)):Lerp(NIGHT, 0.4 * nightStep):Lerp(Color3.fromHex("#e6eeff"), flash)
 		end
 		local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour(k0)), ColorSequenceKeypoint.new(1, colour(k1)) })
 		-- (Its very foot and the last of it into the cloud melt away.)
 		local function clear(kk: number): number
-			return math.max(sh.clear, smooth(0.45, 0.95, kk), if sh.tip > 0.02 then 0.8 * (1 - smooth(0, 0.2, (kk - sh.tip) / math.max(span, 0.05))) else 0)
+			return math.max(sh.clear, smooth(0.45 + 0.35 * far, 0.95 + 0.05 * far, kk), if sh.tip > 0.02 then 0.8 * (1 - smooth(0, 0.2, (kk - sh.tip) / math.max(span, 0.05))) else 0)
 		end
 		for layer, b in { g.body, g.wisp } do
 			b.Enabled = true
@@ -768,8 +772,24 @@ local function drawFunnel(k: Kit, st: any, t: number, clock: number, foot: Vecto
 			b.Width0, b.Width1 = r0 * m, r1 * m
 			b.Color = cs
 			b.LightInfluence = lit
-			local c0, c1 = clear(k0), clear(k1)
-			b.Transparency = if layer == 1 then clearSeq(c0, c1) else clearSeq(0.15 + c0 + 0.85 * smooth(0.5, 0.8, k0), 0.15 + c1 + 0.85 * smooth(0.5, 0.8, k1))
+			local keys = {}
+			for q = 0, 8 do
+				local kk = k0 + (k1 - k0) * q / 8
+				local c = clear(kk)
+				if layer == 2 then
+					c = math.min(1, 0.15 + c + 0.85 * smooth(0.5, 0.8, kk))
+				end
+				-- (One of any two is whole wherever they lap, so it never thins there.)
+				local show = 1
+				if i > 1 then
+					show = math.min(show, (kk - k0) / lap)
+				end
+				if i < n then
+					show = math.min(show, (k1 - kk) / lap)
+				end
+				keys[q + 1] = { q / 8, 1 - (1 - c) * math.clamp(show, 0, 1) }
+			end
+			b.Transparency = seq(keys)
 			-- (A rising offset slides a picture back toward the beam's first end, the foot.)
 			b:SetTextureOffset((if layer == 1 then -turn else -turnW) % 1)
 		end
@@ -822,7 +842,7 @@ local function drawFoot(k: Kit, st: any, sh: Shape?, clock: number, foot: Vector
 	-- The stronger the storm, the higher it carries things.
 	local reach = 55 + 14 * s.rating.ef
 	for _, b in k.bits do
-		-- (Up it goes, over and over: `turns` climbs so far, h of the way up this one. It circles faster
+		-- (Round the way the funnel turns: anticlockwise from above. Up it goes, over and over: `turns` climbs so far, h of the way up this one. It circles faster
 		-- low down, 2.2 - h of its pace: a is that added up over the climbs.)
 		local rise = b.h + clock * 0.07 * b.sp
 		local turns = math.floor(rise)
@@ -830,7 +850,7 @@ local function drawFoot(k: Kit, st: any, sh: Shape?, clock: number, foot: Vector
 		local a = b.ph + (turns * 1.7 + 2.2 * h - h * h / 2) / 0.07
 		local kk = h * reach / (CLOUD_BASE - 20)
 		local rr = Storms.radius(sh, kk) * b.r + 3 + 10 * h
-		local p = foot + Storms.lean(s, sh, kk, clock) + Vector3.new(math.cos(a) * rr, 1.5 + h * reach, math.sin(a) * rr)
+		local p = foot + Storms.lean(s, sh, kk, clock) + Vector3.new(math.cos(a) * rr, 1.5 + h * reach, -math.sin(a) * rr)
 		table.insert(moves, b.part)
 		table.insert(cfs, CFrame.new(p) * CFrame.Angles(a * 1.3, a * 0.7, a))
 		b.on = true
@@ -919,7 +939,7 @@ local function step(k: Kit, t: number, clock: number)
 	k.wallE.Enabled = c > 0.4 and dist < 6000
 	for i, u in k.unders do
 		local mid = if i == #k.unders then foot + Vector3.new(0, CLOUD_BASE - 16 - 12 * c, 0) else centre + Vector3.new(0, u.y, 0)
-		u.part.CFrame = CFrame.new(mid) * CFrame.Angles(0, -clock * u.spin, 0)
+		u.part.CFrame = CFrame.new(mid) * CFrame.Angles(0, clock * u.spin, 0)
 		u.decal.Transparency = 1 - (1 - u.clear) * smooth(0.15, 0.9, c)
 		u.decal.Color3 = u.color:Lerp(bright, 0.45 * f)
 	end
