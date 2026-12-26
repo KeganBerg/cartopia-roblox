@@ -1510,11 +1510,11 @@ export function addAnimals(data) {
 }
 
 // The desert's gold nuggets (tools/models/props/nuggets.mjs, Roblox only): each
-// "nuggets:<name>:<gold>" the facets of one of its three golds, coloured by client/DesertNuggets.
+// "nuggets:<name>" one mesh, a lump of gold or the quartz round one, coloured by client/DesertNuggets.
 export function addNuggets(data) {
   const file = join(HERE, 'props/nuggets.json')
   if (!existsSync(file) || data.models.some((m) => m.id.startsWith('nuggets:'))) return
-  for (const n of JSON.parse(readFileSync(file, 'utf8'))) for (const [key, m] of Object.entries(n.subs)) addSculpt(data, `nuggets:${n.name}:${key}`, { m }, () => [1, 1, 1])
+  for (const n of JSON.parse(readFileSync(file, 'utf8'))) addSculpt(data, `nuggets:${n.name}`, { m: n.mesh }, () => [1, 1, 1])
 }
 
 // The townspeople's bodies, hair and clothes (tools/models/props/avatar.mjs, Roblox only): each
