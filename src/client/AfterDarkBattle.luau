@@ -20,6 +20,7 @@ local AD = require(Shared:WaitForChild("AfterDark")) :: any
 local Ui = require(script.Parent.Ui) :: any
 local Motion = require(script.Parent.Motion) :: any
 local Sfx = require(script.Parent.Sounds.Sfx) :: any
+local DriftFx = require(script.Parent.DriftFx) :: any
 
 local Battle = {}
 
@@ -591,9 +592,14 @@ function Battle.start()
 			end
 			-- The tandem: the Night Owl on your line, TAIL seconds behind (from GO; till then and
 			-- for its first moments it eases out of where it waited).
+			-- It smokes where you smoked: your own slide replayed under it (client/DriftFx, the
+			-- see-through kind, as it's right behind your camera).
 			local sc = scene
+			local smoked = false
 			if sc and sc.car and car and not bt.ended then
-				table.insert(bt.trail, { now, car:GetPivot() })
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local CarDrive = require(script.Parent.CarDrive) :: any
+				table.insert(bt.trail, { now, car:GetPivot(), if root then root.CFrame else nil, CarDrive.slip() })
 				while #bt.trail > 2 and bt.trail[2][1] < now - TAIL do
 					table.remove(bt.trail, 1)
 				end
@@ -602,7 +608,15 @@ function Battle.start()
 					local cur = sc.car:GetPivot()
 					local k = math.clamp(t / 2, 0, 1)
 					sc.car:PivotTo(cur:Lerp(target, 0.15 + 0.85 * k))
+					local was = bt.trail[1][3] :: CFrame?
+					if was and k >= 1 then
+						DriftFx.at("owl", was, bt.trail[1][4] :: number, true)
+						smoked = true
+					end
 				end
+			end
+			if not smoked then
+				DriftFx.at("owl", CFrame.identity, 0)
 			end
 			if bt.ended and now - bt.ended > 3 then
 				battle = nil
