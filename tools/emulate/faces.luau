@@ -17,7 +17,7 @@ return function(emu)
 	for i, item in serde.decode("json", text) do
 		local key = string.gsub(item.key, "^tee%-", "")
 		local group = if string.sub(item.key, 1, 4) == "tee-" then Faces.tees else Faces.faces
-		if group[key] == 0 then
+		if group[key] ~= nil then
 			group[key] = 900000000 + i
 		end
 	end

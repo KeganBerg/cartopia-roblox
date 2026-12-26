@@ -1068,7 +1068,6 @@ end
 
 local HIPS, TORSO, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local SKIRT = 10 -- (only on a figure wearing one)
-local LAP = Vector3.new(0.92, 0.72, 0.62) -- a skirt's size sitting down, to standing
 local THIGH, SHIN = 0.115, 0.1 -- the blocky leg, hip to knee to ankle (LEG less the shoe)
 -- The blocky body (figure units): legs LIMB square, arms ARM square, the chest CHEST_W wide and
 -- CHEST_D deep up to NECK_Y; the head HEAD_D across, its middle at the head joint.
@@ -1095,7 +1094,8 @@ type Dresser = {
 	model: Model,
 	add: (x: BasePart, bone: number, off: CFrame, near: boolean?) -> (),
 	at: (x: number, y: number, z: number) -> CFrame,
-	mesh: (name: string, bone: number, color: string, near: boolean?, drop: number?) -> (), -- (drop: how far under the bone its own joint is)
+	-- (drop: how far under the bone its own joint is; fit: its size against the mesh's, about that joint)
+	mesh: (name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?) -> (),
 }
 
 -- The motorcyclist's helmet (client/WorldLife): a shell in the bike's colour, a dark visor across
@@ -1121,6 +1121,12 @@ local function hairOf(d: Dresser, p: Person, style: string, hair: string)
 	end
 end
 
+-- Trouser legs run on from the thigh at one width (bare shins are slimmer, under shorts' hems); short
+-- sleeves sit close on the shoulder; hands are no wider than the wrist.
+local TROUSER_FIT = Vector3.new(1.13, 1, 1.13)
+local SLEEVE_FIT = Vector3.new(0.92, 1, 0.94)
+local ARM_FIT = Vector3.new(0.89, 1, 0.9) -- (under a short sleeve)
+local HAND_FIT = Vector3.new(0.92, 1, 0.92)
 local function humanBody(d: Dresser, p: Person, hair: string)
 	local c, look = p.colors, p.look
 	local f = if look.woman then "F" else ""
@@ -1145,17 +1151,17 @@ local function humanBody(d: Dresser, p: Person, hair: string)
 		d.mesh("hCollar", TORSO, shade(c.shirt, 0.2), true)
 	end
 	for _, bone in { ARM_L, ARM_R } do
-		d.mesh("hArm", bone, if covered then sleeve else c.skin)
+		d.mesh("hArm", bone, if covered then sleeve else c.skin, false, nil, if covered then nil else ARM_FIT)
 		if not covered then
-			d.mesh("hSleeve", bone, sleeve)
+			d.mesh("hSleeve", bone, sleeve, false, nil, SLEEVE_FIT)
 		end
-		d.mesh("hHand", bone, c.skin)
+		d.mesh("hHand", bone, c.skin, false, nil, HAND_FIT)
 	end
 	for _, bone in { THIGH_L, THIGH_R } do
 		d.mesh("hThigh", bone, if look.skirt then legs else c.pants)
 	end
 	for _, bone in { SHIN_L, SHIN_R } do
-		d.mesh("hShin", bone, if bare then legs else c.pants)
+		d.mesh("hShin", bone, if bare then legs else c.pants, false, nil, if bare then nil else TROUSER_FIT)
 		d.mesh("hShoe", bone, look.shoes, false, HUMAN.shin)
 		d.mesh("hSole", bone, if lightness(look.shoes) > 0.8 then "#c9ccd1" else "#f2f2f2", true, HUMAN.shin)
 	end
@@ -1256,7 +1262,7 @@ local function blockyBody(d: Dresser, p: Person, hair: string, meshes: boolean)
 			d.mesh("bPocket", TORSO, shade(look.coat, 0.12), true)
 		end
 		if look.skirt then
-			d.mesh("bSkirt", SKIRT, if look.skirt == "dress" then body else c.pants)
+			d.mesh("bSkirt", SKIRT, if look.skirt == "dress" then body else c.pants, false, 0.01) -- (its waist under the top's hem)
 		end
 		if look.hair ~= "helmet" then
 			hairOf(d, p, "b", hair)
@@ -1281,9 +1287,13 @@ local function buildBody(fig: any, p: Person)
 	function d.at(x: number, y: number, z: number): CFrame
 		return CFrame.new(x * K, y * K, z * K)
 	end
-	function d.mesh(name: string, bone: number, color: string, near: boolean?, drop: number?)
+	function d.mesh(name: string, bone: number, color: string, near: boolean?, drop: number?, fit: Vector3?)
 		local x, off = AvatarMeshes.make(name, K)
 		if x then
+			if fit then
+				x.Size *= fit
+				off = CFrame.new(off.Position * fit) * off.Rotation
+			end
 			x.Color = Color3.fromHex(color)
 			x.Parent = m
 			d.add(x, bone, if drop then CFrame.new(0, -drop * K, 0) * off else off, near)
@@ -1307,6 +1317,13 @@ local function buildBody(fig: any, p: Person)
 	fig.human = human
 	fig.skirt = p.look.skirt ~= nil and ready
 	fig.lap = false
+	if fig.skirt then
+		-- (Its thighs' colours: seated they wear the skirt's, see pose.)
+		local look, c = p.look, p.colors
+		local covered = look.top == "jacket" or look.top == "hoodie"
+		fig.over = Color3.fromHex(if look.skirt ~= "dress" then c.pants elseif covered then look.coat else c.shirt)
+		fig.under = Color3.fromHex(if WINTER then "#23262b" else c.skin)
+	end
 	fig.bits = bits
 	fig.own = #bits
 	fig.last = nil
@@ -1418,15 +1435,14 @@ function pose(fig: Figure, base: CFrame, p: Pose, eye: Vector3?, list: { BasePar
 		bones[7 + i] = torso * CFrame.new(s * fig.sx * K, fig.sy * K, 0) * p.arms[i]
 	end
 	if fig.skirt then
-		-- (Seated, it's drawn in and lies along the lap, short of the knees.)
-		bones[SKIRT] = if sitting then hips * CFrame.Angles(legs[1][1] * 0.97, 0, 0) * CFrame.new(0, -0.035 * K, 0) else torso
+		-- (Seated, a skirt lies close along the lap to the knees: the thighs wear its colour and the
+		-- standing skirt's shape is put away.)
+		bones[SKIRT] = if sitting then HIDDEN else torso
 		if fig.lap ~= sitting then
 			fig.lap = sitting
 			for _, b in fig.bits do
-				if b.bone == SKIRT then
-					local by = if sitting then LAP else Vector3.one / LAP
-					b.part.Size *= by
-					b.off = CFrame.new(b.off.Position * by) * b.off.Rotation
+				if b.bone == THIGH_L or b.bone == THIGH_R then
+					b.part.Color = if sitting then fig.over else fig.under
 				end
 			end
 		end

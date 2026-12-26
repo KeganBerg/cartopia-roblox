@@ -33,6 +33,8 @@ local Paint = require(Shared:WaitForChild("Models"):WaitForChild("Paint")) :: an
 local Catalog = require(Shared:WaitForChild("Models"):WaitForChild("Catalog")) :: any
 local TrialScenery = require(script.Parent:WaitForChild("TrialScenery")) :: any
 local TownLife = require(script.Parent:WaitForChild("TownLife")) :: any
+local AvatarFaces = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AvatarFaces")) :: any
+local Pictures = require(ReplicatedStorage.Shared:WaitForChild("Pictures")) :: any
 local HubEv = require(Shared:WaitForChild("HubEvents")) :: any
 local data = require(Shared:WaitForChild("Game"):WaitForChild("data")) :: any
 local Detail = require(script.Parent:WaitForChild("Detail"))
@@ -344,39 +346,65 @@ local function personOf(rng: Random, cf: CFrame, shirt: Color3?): Person
 	}
 end
 
--- The near part of a seated person (cf: the seat's top, facing the way they look).
-local function seatedNear(m: Instance, p: Person)
-	part(m, Vector3.new(1.7, 1.8, 0.95), p.cf * CFrame.new(0, 0.9, 0.25), p.shirt)
-	part(m, Vector3.new(1.15, 1.15, 1.15), p.cf * CFrame.new(0, 2.4, 0.25), p.skin, nil, false, Enum.PartType.Ball)
+-- A rounded head, like an avatar's.
+local function plainHead(m: Instance, cf: CFrame, size: Vector3, color: Color3): BasePart
+	local x = part(m, size, cf, color)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Parent = x
+	return x
+end
+
+-- The near part of a seated person (cf: the seat's top, facing the way they look): the size of the
+-- townspeople who take their place up close.
+local function seatedNear(m: Instance, p: Person): BasePart
+	part(m, Vector3.new(1.54, 1.95, 1), p.cf * CFrame.new(0, 0.97, 0.25), p.shirt)
+	return plainHead(m, p.cf * CFrame.new(0, 2.54, 0.25), Vector3.one * 1.19, p.skin)
+end
+
+-- Their lap, and a face (fine).
+local FACE_KEYS = { "smile", "grin", "joy", "smile", "cool", "freckle", "wink" }
+local function lap(m: Instance, p: Person)
+	part(m, Vector3.new(1.52, 0.76, 1.3), p.cf * CFrame.new(0, 0.38, -0.7), p.pants)
+end
+local function faceOn(head: BasePart, p: Person)
+	local at = p.cf.Position
+	local id = AvatarFaces.faces[FACE_KEYS[math.floor(math.abs(at.X * 7 + at.Z * 13)) % #FACE_KEYS + 1]] or 0
+	if id ~= 0 then
+		local x = Instance.new("Decal")
+		x.Face = Enum.NormalId.Front
+		Pictures.set(x, "Texture", id)
+		x.Parent = head
+	end
 end
 
 -- Arms, hair or a cap, and what they hold (fine).
 local function upperFine(m: Instance, p: Person, base: CFrame)
-	-- base: the shoulders' middle.
+	-- base: the shoulders' middle (the torso's top).
+	local ARM = 0.65
+	local out = (1.54 + ARM) / 2
 	if p.pose == 0 then
 		for _, s in { -1, 1 } do
-			part(m, Vector3.new(0.5, 1.55, 0.6), base * CFrame.new(s * 1.1, -0.85, 0) * CFrame.Angles(math.rad(-12), 0, 0), p.shirt)
+			part(m, Vector3.new(ARM, 1.7, ARM), base * CFrame.new(s * out, -0.88, -0.2) * CFrame.Angles(math.rad(18), 0, 0), p.shirt)
 		end
 	elseif p.pose == 1 then
 		for _, s in { -1, 1 } do
-			part(m, Vector3.new(0.5, 1.6, 0.6), base * CFrame.new(s * 1.15, 0.7, 0) * CFrame.Angles(0, 0, s * math.rad(-18)), p.shirt)
-			part(m, Vector3.new(0.5, 0.5, 0.5), base * CFrame.new(s * 1.42, 1.55, 0), p.skin)
+			part(m, Vector3.new(ARM, 1.5, ARM), base * CFrame.new(s * out, 0.55, 0), p.shirt)
+			part(m, Vector3.new(ARM, 0.5, ARM), base * CFrame.new(s * out, 1.55, 0), p.skin)
 		end
 	else
-		part(m, Vector3.new(0.5, 1.55, 0.6), base * CFrame.new(-1.1, -0.85, 0), p.shirt)
-		part(m, Vector3.new(0.5, 1.6, 0.6), base * CFrame.new(1.15, 0.75, 0) * CFrame.Angles(0, 0, math.rad(-12)), p.shirt)
+		part(m, Vector3.new(ARM, 1.7, ARM), base * CFrame.new(-out, -0.88, -0.2) * CFrame.Angles(math.rad(18), 0, 0), p.shirt)
+		part(m, Vector3.new(ARM, 1.5, ARM), base * CFrame.new(out, 0.55, 0), p.shirt)
+		part(m, Vector3.new(ARM, 0.5, ARM), base * CFrame.new(out, 1.55, 0), p.skin)
 		if p.flag then
-			part(m, Vector3.new(0.12, 3.4, 0.12), base * CFrame.new(1.35, 2.6, 0), STEEL_DARK)
-			part(m, Vector3.new(0.08, 1.3, 2.1), base * CFrame.new(1.35, 3.6, 1.05), p.flag, Enum.Material.Fabric)
+			part(m, Vector3.new(0.12, 3.4, 0.12), base * CFrame.new(out, 2.6, -0.4), STEEL_DARK)
+			part(m, Vector3.new(0.08, 1.3, 2.1), base * CFrame.new(out, 3.6, 0.65), p.flag, Enum.Material.Fabric)
 		end
 	end
-	local head = base * CFrame.new(0, 0.65, 0)
+	local head = base * CFrame.new(0, 0.6, 0)
+	plainHead(m, head * CFrame.new(0, 0.44, 0.07) * CFrame.Angles(0.26, 0, 0), Vector3.new(1.3, 0.62, 1.3), p.cap or p.hair)
 	if p.cap then
-		part(m, Vector3.new(1.2, 0.42, 1.2), head * CFrame.new(0, 0.55, 0), p.cap)
-		part(m, Vector3.new(1.0, 0.12, 0.7), head * CFrame.new(0, 0.38, -0.85), p.cap)
-	else
-		part(m, Vector3.new(1.22, 0.4, 1.22), head * CFrame.new(0, 0.5, 0.05), p.hair)
-		part(m, Vector3.new(1.22, 0.7, 0.25), head * CFrame.new(0, 0.2, 0.55), p.hair)
+		part(m, Vector3.new(1.0, 0.12, 0.7), head * CFrame.new(0, 0.28, -0.85), p.cap)
 	end
 end
 
@@ -516,11 +544,12 @@ local function standKind(p: Person): string
 end
 
 -- A standing person as a few plain parts (from afar), `low` studs lower when crouched.
-local function plainStanding(b: Instance, p: Person, low: number)
-	part(b, Vector3.new(1.7, 1.8, 0.95), p.cf * CFrame.new(0, 2.9 - low, 0), p.shirt)
-	part(b, Vector3.new(1.6, 2.0 - low, 0.9), p.cf * CFrame.new(0, 1.0 - low / 2, 0), p.pants)
-	part(b, Vector3.new(1.15, 1.15, 1.15), p.cf * CFrame.new(0, 4.4 - low, 0), p.skin, nil, false, Enum.PartType.Ball)
-	part(b, Vector3.new(1.2, 0.45, 1.2), p.cf * CFrame.new(0, 5.05 - low, 0), p.cap or p.hair)
+local function plainStanding(b: Instance, p: Person, low: number): BasePart
+	part(b, Vector3.new(1.54, 1.75, 1), p.cf * CFrame.new(0, 2.9 - low, 0), p.shirt)
+	part(b, Vector3.new(1.54, 2.05 - low, 0.8), p.cf * CFrame.new(0, 1.02 - low / 2, 0), p.pants)
+	local head = plainHead(b, p.cf * CFrame.new(0, 4.37 - low, 0), Vector3.one * 1.19, p.skin)
+	plainHead(b, p.cf * CFrame.new(0, 4.8 - low, 0.07) * CFrame.Angles(0.26, 0, 0), Vector3.new(1.3, 0.62, 1.3), p.cap or p.hair)
+	return head
 end
 
 -- The townspeople each cell's people are, built only within FINE (client/Raceway.attach keeps
@@ -3629,14 +3658,17 @@ local function stepCrowd(folder: Instance, ex: number, ez: number, scale: number
 		m.Name = "Fans"
 		for _, p in seg.fans do
 			if seg.stand then
-				plainStanding(m, p, 0)
+				local head = plainStanding(m, p, 0)
 				if want == "fine" then
-					upperFine(m, p, p.cf * CFrame.new(0, 3.75, 0))
+					faceOn(head, p)
+					upperFine(m, p, p.cf * CFrame.new(0, 3.77, 0))
 				end
 			else
-				seatedNear(m, p)
+				local head = seatedNear(m, p)
 				if want == "fine" then
-					upperFine(m, p, p.cf * CFrame.new(0, 1.75, 0.25))
+					faceOn(head, p)
+					lap(m, p)
+					upperFine(m, p, p.cf * CFrame.new(0, 1.94, 0.25))
 				end
 			end
 		end
