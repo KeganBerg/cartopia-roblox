@@ -1143,11 +1143,24 @@ it('exports every building and car', async () => {
     }
     return out
   }
-  // Triangles as one piece (in the car's own space).
+  // Triangles as one piece (in the car's own space), corners they share kept once: a base car's
+  // mods and kits each hold most of a car, and all of them stay in memory till the end.
   const triPiece = (tris: Tri[], look: Piece["look"]): Piece => {
-    const pos = tris.flatMap((t) => t.v)
-    const nrm = tris.every((t) => t.n) ? tris.flatMap((t) => t.n!) : undefined
-    const g = geoList.push({ type: 'BufferGeometry', params: {}, pos, idx: Array.from({ length: pos.length / 3 }, (_, k) => k), nrm }) - 1
+    const smooth = tris.every((t) => t.n)
+    const pos: number[] = [], nrm: number[] = [], idx: number[] = []
+    const seen = new Map<string, number>()
+    for (const t of tris) for (let k = 0; k < 9; k += 3) {
+      const v = t.v.slice(k, k + 3), n = smooth ? t.n!.slice(k, k + 3) : []
+      const key = `${v.join()}|${n.join()}`
+      let i = seen.get(key)
+      if (i === undefined) {
+        seen.set(key, (i = pos.length / 3))
+        pos.push(...v)
+        nrm.push(...n)
+      }
+      idx.push(i)
+    }
+    const g = geoList.push({ type: 'BufferGeometry', params: {}, pos, idx, nrm: smooth ? nrm : undefined }) - 1
     return { g, m: new Matrix4().elements.map(r4), look }
   }
   // A piece without the triangles in `drop`: itself when it has none of them, null when it's all of them.
@@ -2477,7 +2490,7 @@ it('exports every building and car', async () => {
   // in as the cars are drawn. None in a checkout tools/interiors/apply.mjs hasn't patched.
   const cabins = ((await import('./scene/CarModel')) as { CABIN?: Record<string, unknown> }).CABIN ?? {}
   writeFileSync(OUT, JSON.stringify({ geosFile: `${basename(OUT)}.geos`, models, cabins, hatSpots: hatSpotOf, modDrops, wheelsOf, rimsOf, spinsOf, stanceOf, panelDrops, trimOf, townSizes, turbines, city, season: SEASON, grass: PAL.grass, ground: PAL.ground, greens, textures }))
-}, 1_800_000)
+}, 3_600_000)
 
 // Keep these referenced so tree-shaking type checks don't complain.
 void Quaternion
