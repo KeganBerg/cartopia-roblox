@@ -443,10 +443,10 @@ function Reflections.pool(up: number, pale: { [number]: number }, snow: { [numbe
 	local t = if n > 0 then math.clamp((sum / n - P.from) / (P.to - P.from), 0, 1) elseif near then 1 else 0
 	local bare = 1 - (1 - P.least) * t
 	local range = math.clamp(math.sqrt(up * up + (clear + 2) ^ 2), math.min(up + 3, L.range), L.range)
-	-- (The same light on the ground right under it, up to twice as strong for the shorter reach.)
+	-- (The same light on the ground right under it, a little stronger for the shorter reach: twice as strong whitened a kerb.)
 	local full = 1 - L.lift / L.range
 	local low = full / (1 - up / L.range)
-	local reach = math.min((1 - up / L.range) / (1 - up / range), 2)
+	local reach = math.min((1 - up / L.range) / (1 - up / range), 1.3)
 	local s = 1 - math.clamp(clear / 6, 0, 1)
 	return { tone = low * low * (bare * reach + (P.snow - bare * reach) * s), range = range, off = off }
 end
@@ -459,7 +459,7 @@ local function paleness(hit: RaycastResult): (number, boolean)
 	local inst = hit.Instance
 	local c = if inst:IsA("Terrain") then inst:GetMaterialColor(hit.Material) else (inst :: BasePart).Color
 	local v = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
-	return v, SNOWY[hit.Material] == true or v > 0.9
+	return v, SNOWY[hit.Material] == true or v > 0.76 -- (white kerbs count too)
 end
 function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
