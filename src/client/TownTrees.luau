@@ -16,6 +16,7 @@ local Models = Shared:WaitForChild("Models")
 local Builder = require(Models:WaitForChild("Builder")) :: any
 local Catalog = require(Models:WaitForChild("Catalog")) :: any
 local PineTiers = require(Shared:WaitForChild("PineTiers")) :: any
+local Detail = require(script.Parent:WaitForChild("Detail")) :: any
 
 local TownTrees = {}
 
@@ -111,7 +112,8 @@ function TownTrees.build(kind: Kind, scale: number, options: Options?): Model?
 			local at = foot:PointToObjectSpace(p.Position)
 			list[i] = { y = at.Y, h = p.Size.Y, w = math.max(p.Size.X, p.Size.Z), snow = math.min(p.Color.R, p.Color.G, p.Color.B) > 0.8 }
 		end
-		local keep = PineTiers.keep(list, o.trunk or o.solid)
+		-- (Phones go over to simple pines from 160 studs, near enough to see that one has no trunk.)
+		local keep = PineTiers.keep(list, o.trunk or o.solid or Detail.low())
 		for i, p in parts do
 			if not keep[i] then
 				p:Destroy()
