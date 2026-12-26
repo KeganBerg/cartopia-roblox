@@ -7,7 +7,7 @@ return function(test)
 	local SnowTown = require("../src/shared/SnowTown")
 
 	-- (Cactus Junction's and Alpenglow Village's shops are each built once, in one place.)
-	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true }
+	local ONE_OFF = { gasshop = true, diner = true, general = true, fondue = true, skirent = true, tickets = true, gear = true, bakery = true, inn = true, snowmart = true, lodgelobby = true, lodgedine = true, lodgelibrary = true, rescuehut = true, bathhouse = true, warmhut = true, summitcafe = true, halfway = true }
 
 	test("interiors: every kind is furnished, at every shop width", function()
 		for _, kind in Interiors.ALL do
