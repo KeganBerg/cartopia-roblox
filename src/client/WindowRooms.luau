@@ -40,7 +40,7 @@ local function isPane(p: Instance): boolean
 	return p:HasTag("Window") or p:HasTag("Curtain") or p:HasTag("SeeGlass")
 end
 -- How see-through a curtain pane's window picture turns while its room is built.
-local CURTAIN_SEE = 0.45
+local CURTAIN_SEE = 0.65
 -- Buildings within REACH studs of the camera's focus get rooms, kept until OUT; at most MAX.
 local REACH, OUT, MAX = 70, 85, 12
 local REACH_LOW, OUT_LOW, MAX_LOW = 45, 55, 5
