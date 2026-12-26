@@ -463,7 +463,7 @@ local function build(f: Farm, lod: string, parent: Instance): Model
 			end
 			if p.s == "Model" then
 				-- One of the towns' trees (client/TownTrees); from mid range only its biggest pieces.
-				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
+				local tree = TownTrees.build(p.tree, p.sc, { lite = lod == "mid" or p.lite, tiers = p.lite, trunk = lod == "near", solid = lod ~= "mid" and p.solid, shadow = lod == "near", season = p.season })
 				if tree then
 					tree:PivotTo(f.frame * CFrame.new(p.u, p.y, p.v) * CFrame.Angles(0, p.ry or 0, 0))
 					tree.Parent = m

@@ -30,6 +30,7 @@ end
 local Snow = shared("Snowcrest")
 local Track = shared("SnowTrack")
 local Kit = shared("IslandKit")
+local Town = shared("SnowTown")
 local CarFeel = shared("CarFeel")
 local Ice = shared("Ice")
 local Rally = shared("DesertRally")
@@ -593,6 +594,7 @@ local function snowBoard(race: Race): { Piece }
 			p.text = "BEST SCORES"
 		end
 	end
+	Town.boardBack(out, B.up, 0.4, B.w - 3, B.h, string.upper(race.name), race.color)
 	Kit.box(out, "BoardSnow", "Block", 0, y + 0.45, 0.4, B.w + 2.2, 0.55, 4.2, SNOW, "Snow", { lod = "both", rx = -0.12 })
 	icicles(out, y - 0.35, -1.7, -B.w / 2 - 0.6, B.w / 2 + 0.6, 9)
 	return out
