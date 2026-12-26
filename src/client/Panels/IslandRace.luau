@@ -63,7 +63,7 @@ function Panel.times(area: Instance, R: any, race: any, mine: any): Frame
 		Medal.medal(times, if lit then m else nil, 40, UDim2.fromOffset(24, y), Vector2.new(0, 0))
 		Ui.text({
 			Name = `{m}Time`,
-			Text = (R.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
+			Text = if R.goal then R.goal(race, m) else (R.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
 			TextSize = 32,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Color3.fromHex(R.MEDAL_COLOR[m]),
@@ -76,7 +76,7 @@ function Panel.times(area: Instance, R: any, race: any, mine: any): Frame
 	if mine.best then
 		Ui.text({
 			Name = "Best",
-			Text = `BEST {R.clock(mine.best)}`,
+			Text = `BEST {if R.words then R.words(race, mine.best) else R.clock(mine.best)}`,
 			TextSize = 20,
 			TextColor3 = Ui.WHITE,
 			Stroke = 2,
@@ -192,7 +192,7 @@ function Panel.open(ctx: any, arg: any): Instance
 			BackgroundColor3 = DARK,
 			Parent = body,
 		}, { Ui.corner(16) })
-		Ui.text({ Name = "Need", Text = "🔒 SILVER ON EVERY STAGE", TextSize = 24, TextColor3 = Ui.WHITE, Stroke = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -150, 1, 0), Parent = bar })
+		Ui.text({ Name = "Need", Text = `🔒 {Races.LOCK_WORDS or "SILVER ON EVERY STAGE"}`, TextSize = 24, TextColor3 = Ui.WHITE, Stroke = 2, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -150, 1, 0), Parent = bar })
 		local k = 0
 		for _, r in Races.LIST do
 			if not r.needs then

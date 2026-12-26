@@ -615,7 +615,7 @@ AREAS.snow = {
 		local SINK = emu.require(RS.Shared.FarmProps).SINK
 		local out = {}
 		local spots = SnowTown.spots("winter")
-		for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes" } do
+		for _, from in { "SnowPlaces", "SnowLifts", "SnowSlopes", "IceRaces", "SnowLake" } do
 			for _, s in emu.require(RS.Shared[from]).spots() do
 				table.insert(spots, s)
 			end

@@ -227,8 +227,11 @@ local function offerBox(parent: Instance, title: string, side: any, x: number, a
 	return total
 end
 
+-- The panel's height while a trade is on; the lobby is only as tall as its rows.
+local FULL = 740
+
 function Trade.open(ctx: any): Instance
-	local overlay, _sheet, body = Ui.panel(ctx.gui, "🤝 Trading Post", { width = 620, height = 740, onClose = ctx.close })
+	local overlay, sheet, body = Ui.panel(ctx.gui, "🤝 Trading Post", { width = 620, height = FULL, onClose = ctx.close })
 	local alive = true
 	local inTrade = false
 	overlay.Destroying:Connect(function()
@@ -241,7 +244,7 @@ function Trade.open(ctx: any): Instance
 		state = nil
 	end)
 	local list = Ui.scroller({ Name = "List", Size = UDim2.fromScale(1, 1), Parent = body })
-	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 12), Parent = list })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = list })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = list })
 
 	-- The cars picked for this player's offer (uids), kept in step with the server's view.
@@ -332,6 +335,18 @@ function Trade.open(ctx: any): Instance
 				end, 21)
 			end
 		end
+	end
+
+	-- The lobby's height: its rows, the gaps between them and the list's padding.
+	local function lobbyHeight(): number
+		local tall, n = 4 + 4 + 18, 0 -- (18: the raised edges of the sheet and its cards)
+		for _, c in list:GetChildren() do
+			if c:IsA("GuiObject") then
+				tall += c.Size.Y.Offset
+				n += 1
+			end
+		end
+		return tall + math.max(0, n - 1) * 10
 	end
 
 	local function trade()
@@ -504,10 +519,12 @@ function Trade.open(ctx: any): Instance
 		end
 		if state and state.kind == "trade" then
 			inTrade = true
+			Ui.fitPanel(sheet, FULL, FULL)
 			trade()
 		else
 			inTrade = false
 			lobby()
+			Ui.fitPanel(sheet, lobbyHeight(), FULL)
 		end
 	end
 

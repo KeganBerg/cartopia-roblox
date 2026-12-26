@@ -18,7 +18,7 @@ local TRIES = 8
 -- After a lookup's tries all fail, it starts again this many seconds later, a few times over.
 local AGAIN_AFTER = { 30, 90, 240, 600 }
 
--- Each id's lookup: "pending" (queued or loading), "done", or "failed" (between rounds).
+-- Each id's lookup: "waiting" (offered, not asked for yet), "pending" (queued or loading), "done", or "failed" (between rounds).
 local state: { [number]: string } = {}
 -- Ids already moved to the front once while pending (a second "first" lookup runs beside it).
 local hurried: { [number]: boolean } = {}
@@ -87,6 +87,14 @@ function Pictures.resolve(id: number?, first: boolean?)
 	task.spawn(run, id, first)
 end
 
+-- Pictures looked up only once a client shows one (Pictures.hurry), so many big, seldom seen ones
+-- (the trophies) don't load at every server's start.
+function Pictures.offer(id: number?)
+	if id and id ~= 0 and state[id] == nil then
+		state[id] = "waiting"
+	end
+end
+
 -- A client is showing picture `id` and it isn't in yet: move it to the front of the queue, or try
 -- a failed one again now. Only ids the server already looks up (the game's own pictures).
 function Pictures.hurry(id: number)
@@ -94,7 +102,7 @@ function Pictures.hurry(id: number)
 	if s == "pending" and not hurried[id] then
 		hurried[id] = true
 		task.spawn(lookUp, id, true)
-	elseif s == "failed" then
+	elseif s == "failed" or s == "waiting" then
 		state[id] = "pending"
 		task.spawn(run, id, true)
 	end

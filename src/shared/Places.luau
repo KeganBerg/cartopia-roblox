@@ -251,7 +251,7 @@ Places.LIST = {
 	{ id = "edelweissglide", name = "Edelweiss Glide", sub = "The blue run, long and wide", icon = "🎿", x = 0, z = 0, warp = false, pin = false, run = "edelweiss" },
 	{ id = "devilsdrop", name = "Devil's Drop", sub = "The black run, steep from the first turn", icon = "🏂", x = 0, z = 0, warp = false, pin = false, run = "devil" },
 	{ id = "alpenglow", name = "Alpenglow Village", sub = "Chalet shops, an ice rink and hot cocoa", icon = "🏔️", x = scVX, z = scVZ, warp = false, pin = false },
-	{ id = "glassmere", name = "Lake Glassmere", sub = "A frozen mountain lake", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
+	{ id = "glassmere", name = "Lake Glassmere", sub = "Race your own car on the ice", icon = "🧊", x = scLX, z = scLZ, warp = false, pin = false },
 	{ id = "whitepine", name = "Whitepine Pass", sub = "The road up through the cliffs to the snow", icon = "🌲", x = scPX, z = scPZ, warp = false, pin = false },
 	{ id = "snowcrest", name = "Snowcrest Peaks", sub = "A snowy mountain resort", icon = "⛷️", x = scX, z = scZ, warp = true, pin = true, pinX = Landscape.REACH - 140, pinZ = -(Landscape.REACH - 140) },
 } :: { Place }

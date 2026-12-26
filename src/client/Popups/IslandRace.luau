@@ -142,7 +142,7 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 	})
 	Ui.text({
 		Name = "Time",
-		Text = Races.clock(e.ms),
+		Text = if Races.words then `{Races.words(race, e.ms)}{if race.points then " PTS" else ""}` else Races.clock(e.ms),
 		TextSize = 40,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Ui.WHITE,
@@ -173,10 +173,10 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 			Size = UDim2.new(1, -180, 0, 28),
 			Parent = face,
 		})
-	elseif e.best and e.best < e.ms then
+	elseif e.best and e.best ~= e.ms then
 		Ui.text({
 			Name = "Best",
-			Text = `BEST {Races.clock(e.best)}`,
+			Text = `BEST {if Races.words then Races.words(race, e.best) else Races.clock(e.best)}`,
 			TextSize = 20,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Kit.SUB,
@@ -206,7 +206,7 @@ local function resultCard(ctx: any, e: any, again: (() -> ())?, done: () -> ())
 		local lit = Races.RANK[m] <= got
 		IslandRace.medal(cell, if lit then m else nil, 34, UDim2.new(0.5, -32, 0.5, 0))
 		Ui.text({
-			Text = Races.clock((race.times :: any)[m] * 1000):gsub("%.00$", ""),
+			Text = if Races.goal then Races.goal(race, m) else (Races.clock((race.times :: any)[m] * 1000):gsub("%.00$", "")),
 			TextSize = 22,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = if lit then Color3.fromHex(Races.MEDAL_COLOR[m]) elseif Races.RANK[m] == got + 1 then Ui.WHITE else GREY,
