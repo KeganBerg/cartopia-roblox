@@ -155,6 +155,15 @@ PlaceSounds.BEDS = {
 			{ id = 135728340630090, rms = -20.3, name = "Gentle Ocean Waves (Audiolof)" },
 		},
 	},
+	-- The Sundown Badlands: the same light desert gusts as the ice cave's, but further off and
+	-- softer, under everything (the game's music plays on over it).
+	desertWind = {
+		target = -39,
+		clips = {
+			{ id = 9114057104, rms = -47.0, name = "Desert Wind Whistley Light Gusts 1" },
+			{ id = 9114057128, rms = -49.2, name = "Desert Wind Whistley Light Gusts 2" },
+		},
+	},
 	islandMusic = {
 		target = -34,
 		music = true,
@@ -182,6 +191,16 @@ PlaceSounds.CALLS = {
 		spread = 150,
 		clips = {
 			{ id = 1845934007, rms = -23.6, name = "Steel Drum Atmosphere A (APM, Keron Roberts)" },
+		},
+	},
+	-- The Sundown Badlands: a hawk crying somewhere high over the desert, now and then, far off.
+	-- (Measured in Studio 2026-12-26 as above: the shortest and softest of Pro Sound Effects' three.)
+	hawk = {
+		target = -53,
+		gap = { min = 40, max = 100 },
+		spread = 160,
+		clips = {
+			{ id = 9125598512, rms = -30.7, name = "Hawk Bird Screeching Calls Long Whining Squeaks 1" },
 		},
 	},
 	-- From a city car near you, now and then.
