@@ -7,7 +7,12 @@
 local CARS = 1 -- how many fake drifting cars (use 4 for the frame-rate check)
 local VIEW = "behind" -- "behind" (chase camera 0.9 s behind car 1, like a player following it),
 -- "side" (standing 45 studs off the circle) or "far" (150 studs off: the full cloud)
+local LAG = 0.9 -- seconds the "behind" view trails the car: try 0.5 (close), 0.9 and 1.5 (far)
 local SECONDS = 20
+
+if workspace:GetAttribute("DetailTest") == nil then
+	workspace:SetAttribute("DetailTest", "high") -- a laptop's own setting can quietly pick the light version
+end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -76,7 +81,7 @@ conn = RunService.RenderStepped:Connect(function(dt)
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	if VIEW == "behind" then
-		local cf, travel = pose(1, t - 0.9)
+		local cf, travel = pose(1, t - LAG)
 		local at = cf.Position
 		cam.CFrame = CFrame.lookAt(at - travel * 32 + Vector3.new(0, 12, 0), at + travel * 10 + Vector3.new(0, 3, 0))
 		cam.FieldOfView = 79

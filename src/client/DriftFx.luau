@@ -14,9 +14,9 @@
 --   haze     per car: soft clouds that hang in the air for a few seconds after the car has gone,
 --            drifting with the wind, so a drift leaves a cloud behind it;
 --   spray    per back wheel: quick little wisps fizzing off the tyre itself.
--- The driver's own car, the Night Owl right behind it, and any other player's car within
--- NEAR_CLEAR of this player's camera use a "clear" version: puffs thrown further out to the sides
--- and see-through enough that a chase camera following through the smoke always sees the cars and
+-- The driver's own car, the Night Owl right behind it, every other car while this player is driving,
+-- and any car within NEAR_CLEAR of their camera on foot use a "clear" version: small, faint puffs
+-- thrown out to the sides, with no haze, so that a chase camera following through the smoke always sees the cars and
 -- the road (Kegan 2026-12-26: players driving behind a drifting car mustn't be blinded). Only cars
 -- watched from further off get the fuller smoke, and even that is kept moderate. Phones and low
 -- graphics get fewer, shorter lived puffs and no spray.
@@ -133,9 +133,6 @@ end
 local function billowOn(parent: Part, low: boolean): ParticleEmitter
 	local e = emitter(parent)
 	picture(e, "smoke")
-	e.Size = if low
-		then seq({ { 0, 3.5, 0.7 }, { 0.25, 9, 1.8 }, { 1, 16, 3 } })
-		else seq({ { 0, 4, 0.8 }, { 0.25, 12, 2.2 }, { 1, 21, 4 } })
 	e.Lifetime = if low then NumberRange.new(1.3, 1.8) else NumberRange.new(1.8, 2.6)
 	e.SpreadAngle = Vector2.new(28, 28)
 	e.Drag = 1.6
@@ -185,17 +182,23 @@ end
 -- player's camera (driving behind someone's drift must never blind you), full for cars watched
 -- from further off. Changing it changes the puffs already in the air too, so it eases over.
 local BILLOW_FULL = seq({ { 0, 1 }, { 0.05, 0.3 }, { 0.45, 0.5 }, { 0.82, 0.82 }, { 1, 1 } })
-local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.08, 0.55 }, { 0.4, 0.7 }, { 0.8, 0.9 }, { 1, 1 } })
+-- (The clear numbers come from a Studio check on 2026-12-26: Roblox draws puffs about twice as big
+-- as our own preview did, and anything thicker hid the car ahead from the player chasing it.)
+local BILLOW_CLEAR = seq({ { 0, 1 }, { 0.08, 0.8 }, { 0.4, 0.865 }, { 0.8, 0.955 }, { 1, 1 } })
+local SIZE_FULL = seq({ { 0, 4, 0.8 }, { 0.25, 12, 2.2 }, { 1, 21, 4 } })
+local SIZE_LOW = seq({ { 0, 3.5, 0.7 }, { 0.25, 9, 1.8 }, { 1, 16, 3 } })
+local SIZE_CLEAR = seq({ { 0, 1.6, 0.3 }, { 0.25, 4.8, 0.9 }, { 1, 8.4, 1.6 } })
 local HAZE_FULL = seq({ { 0, 1 }, { 0.15, 0.62 }, { 0.6, 0.78 }, { 1, 1 } })
-local HAZE_CLEAR = seq({ { 0, 1 }, { 0.2, 0.86 }, { 0.6, 0.92 }, { 1, 1 } })
+local HAZE_CLEAR = seq({ { 0, 1 }, { 1, 1 } }) -- none: broad clouds are what hides a car
 local SPRAY_FULL = seq({ { 0, 0.4 }, { 1, 1 } })
-local SPRAY_CLEAR = seq({ { 0, 0.65 }, { 1, 1 } })
+local SPRAY_CLEAR = seq({ { 0, 0.84 }, { 1, 1 } })
 
 local function style(c: Cloud, clear: boolean)
 	c.clear = clear
 	for i = 1, 2 do
 		local e = c.billow[i]
 		e.Transparency = if clear then BILLOW_CLEAR else BILLOW_FULL
+		e.Size = if clear then SIZE_CLEAR elseif c.low then SIZE_LOW else SIZE_FULL
 		e.Speed = if clear then NumberRange.new(9, 15) else NumberRange.new(5, 9)
 		local sp = c.spray[i]
 		if sp then
@@ -325,9 +328,9 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 				else cf:VectorToWorldSpace(Vector3.new(math.sign(side) * 0.5, 0.75, 0.5))
 			local from = at + Vector3.new(0, 0.9, 0)
 			c.parts[i].CFrame = CFrame.lookAt(from, from + dir)
-			e.Rate = if low then 8 + 12 * strength else 14 + 26 * strength
+			e.Rate = (if low then 8 + 12 * strength else 14 + 26 * strength) * (if clear then 0.5 else 1)
 			if sp then
-				sp.Rate = 12 + 28 * strength
+				sp.Rate = (12 + 28 * strength) * (if clear then 0.5 else 1)
 			end
 			local prev = last[k]
 			if prev and (at - prev).Magnitude > 12 then
@@ -351,7 +354,7 @@ local function trail(key: string, cf: CFrame, strength: number, clear: boolean)
 	if grounded > 0 then
 		local at = mid / grounded + Vector3.new(0, 1.6, 0)
 		c.parts[3].CFrame = CFrame.lookAt(at, at + cf:VectorToWorldSpace(Vector3.new(0, 0.6, 1)))
-		c.haze.Rate = if low then 1.5 + 2 * strength else 3 + 4 * strength
+		c.haze.Rate = if clear then 0 elseif low then 1.5 + 2 * strength else 3 + 4 * strength
 	else
 		c.haze.Rate = 0
 	end
@@ -421,8 +424,12 @@ function DriftFx.other(key: string, root: BasePart, slip: number)
 	local ok, eye = pcall(function()
 		return cam.CFrame.Position
 	end)
-	local near = ok and typeof(eye) == "Vector3" and (eye - root.CFrame.Position).Magnitude < NEAR_CLEAR
-	trail(key, root.CFrame, strengthOf(slip), near)
+	-- Driving, every other car's smoke is the clear kind however far off it is (you may be chasing
+	-- it). On foot, only near ones; a little slack stops it flipping back and forth at the edge.
+	local was = clouds[key]
+	local reach = if was and was.clear then NEAR_CLEAR + 25 else NEAR_CLEAR
+	local near = ok and typeof(eye) == "Vector3" and (eye - root.CFrame.Position).Magnitude < reach
+	trail(key, root.CFrame, strengthOf(slip), near or CarDrive.isActive())
 end
 
 -- A car placed by hand this frame: cf as an avatar root would sit (nose -Z), slip as for other().
