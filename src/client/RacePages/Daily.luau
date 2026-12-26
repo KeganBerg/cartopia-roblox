@@ -94,6 +94,13 @@ local function hazed(m: Model, look: any)
 			local f = math.clamp((d.CFrame.Position.Z - near) / (far - near), 0, 0.85)
 			if f > 0 then
 				d.Color = d.Color:Lerp(color, f)
+				-- (A tower's windows fade with it.)
+				for _, t in d:GetChildren() do
+					if t:IsA("Texture") then
+						t.Color3 = t.Color3:Lerp(color, f)
+						t.Transparency = f * 0.8
+					end
+				end
 			end
 		end
 	end

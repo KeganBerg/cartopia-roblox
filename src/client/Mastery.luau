@@ -109,13 +109,13 @@ function Mastery.prize(card: Frame, p: any, y: number): number
 	-- Each line, and a first win's colour as its swatch.
 	local lines: { { any } } = {}
 	if t then
-		table.insert(lines, { `{data.carDef(p.model).name} · 💎 {t.bucks}{if t.trophies > 0 then ` · 🏆 {t.trophies}` else ""}` })
+		table.insert(lines, { `{data.carDef(p.model).name}   💎 {t.bucks}{if t.trophies > 0 then `   🏆 {t.trophies}` else ""}` })
 	end
 	if (p.xp or 0) > 0 then
 		table.insert(lines, { `⭐ {Ui.commas(p.xp)} XP` })
 	end
 	for _, c in first do
-		table.insert(lines, { `🎨 {classes.carClass(c).name} colour unlocked`, mastery.firstPaint(c) })
+		table.insert(lines, { `{classes.carClass(c).name} colour unlocked`, mastery.firstPaint(c) })
 	end
 	local h = 36 + #lines * 20 + (if t then 58 else 0)
 	local box = Ui.new("Frame", { Name = "MasteryPrize", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(360, h), BackgroundColor3 = Color3.fromHex("#fff8e1"), Parent = card }, { Ui.corner(14), Ui.stroke(2, Color3.fromHex("#ffb300")) })

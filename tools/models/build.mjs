@@ -618,8 +618,10 @@ export function convert(data) {
       // The web game stacks the strip's flat layers (ground, asphalt, paint) a hundredth of a unit
       // apart (layers.ts LAYER) and nudges paint forward in depth (decal). Roblox has no such nudge, and a
       // tenth of a stud flickers at a distance, so race venues spread those layers four times wider.
+      // (Not the ground under it all, half a stud down: spread too it sat 2 studs under everything
+      // that stands on it, and rocks and huts floated. client/VenueDress GROUND goes by it.)
       if (model.kind === 'race' && (geo.type === 'PlaneGeometry' || geo.type === 'CircleGeometry') && Math.abs(piece.m[13]) < RACE_LAYERS) {
-        piece = { ...piece, m: piece.m.map((x, k) => (k === 13 ? x * 4 : x)) }
+        piece = { ...piece, m: piece.m.map((x, k) => (k === 13 && x > 0 ? x * 4 : x)) }
       }
       const T = decompose(piece.m)
       const P = geo.params
@@ -635,7 +637,10 @@ export function convert(data) {
       // dark Sunset Boardwalk at dusk, 2026-12-26). The camera sits inside it, so it's never seen.
       if (model.kind === 'race' && geo.type === 'SphereGeometry' && T && 2 * P.radius * Math.max(...T.s) * SCALE >= SKY_DOME) return
       // Small race pieces (anything but signs) go to the mesh merge whatever their shape.
-      const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL
+      // (Main Street's lower towers stay parts of their own: client/VenueDress puts windows on them.)
+      const box = geo.type === 'BoxGeometry' && T ? [P.width, P.height, P.depth].map((x, k) => x * T.s[k] * SCALE) : null
+      const tower = model.kind === 'race' && model.id.startsWith('race:main') && box !== null && box[1] > 24 && box[0] > 14 && box[2] > 14
+      const small = model.kind === 'race' && !piece.look.text && T && Math.max(...bounds(geo.pos).s.map((x, k) => x * T.s[k])) * SCALE < RACE_SMALL && !tower
       if (T && !T.mirrored && piece.group === undefined && pristine(geo) && !small) {
         const [X, Y, Z] = T.axes
         const [sx, sy, sz] = T.s
