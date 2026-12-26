@@ -401,34 +401,66 @@ local groundAt: { [BasePart]: number } = {}
 local RETRY = 2
 local readAt: { [BasePart]: number } = {}
 local REREAD = 4
--- How much of its light a lamp gives for where it hangs: less close over the ground (a camp's low
--- lantern), less over pale concrete and least over snow, which the moon alone nearly whitens
--- (Studio 2026-12-26: all three went white). `snow` is the share of the ground round it under snow.
-Reflections.PALE = { from = 0.35, to = 0.8, least = 0.4, snow = 0.18 }
-function Reflections.tone(up: number, pale: number, snow: number): number
-	local L = Reflections.LAMP
-	local low = (1 - L.lift / L.range) / (1 - math.clamp(up, 0, L.lift) / L.range)
-	local P = Reflections.PALE
-	local t = math.clamp((pale - P.from) / (P.to - P.from), 0, 1)
-	local bare = 1 - (1 - P.least) * t
-	return low * low * (bare + (math.min(P.snow, bare) - bare) * math.clamp(snow * 2, 0, 1))
+-- What a lamp gives for where it hangs: less close over the ground (a camp's low lantern), less over
+-- pale concrete, and next to none on snow, which the moon alone nearly whitens (Studio 2026-12-26: a
+-- light of 0.13 turned moonlit snow white, and one over a car park whitened the snow beside it). So
+-- by snow the light hangs over the bare ground beside the lamp instead and only reaches to the snow.
+Reflections.PALE = { from = 0.35, to = 0.8, least = 0.4, snow = 0.07, near = 13 }
+-- Where the ground is read round a lamp: under it, and eight ways out at 6, 12, 18 and 24 studs.
+local AROUND: { Vector3 } = { Vector3.zero }
+for r = 6, 24, 6 do
+	for k = 0, 7 do
+		table.insert(AROUND, Vector3.new(math.cos(k * math.pi / 4) * r, 0, math.sin(k * math.pi / 4) * r))
+	end
 end
-local paleAt: { [BasePart]: number } = {}
-local snowAt: { [BasePart]: number } = {}
+Reflections.AROUND = AROUND
+export type Pool = { tone: number, range: number, off: Vector3 }
+-- up: the light's height over the ground; pale and snow: the ground at each of AROUND (nil: none).
+function Reflections.pool(up: number, pale: { [number]: number }, snow: { [number]: boolean }): Pool
+	local L, P = Reflections.LAMP, Reflections.PALE
+	local sum, n, near, bareSum, bareN = 0, 0, false, Vector3.zero, 0
+	for i, o in AROUND do
+		if o.Magnitude < P.near and pale[i] then
+			if snow[i] then
+				near = true
+			else
+				sum += pale[i]
+				n += 1
+				bareSum += o
+				bareN += 1
+			end
+		end
+	end
+	local off = if near and bareN >= 3 then bareSum / bareN else Vector3.zero
+	-- How far the snow is from there (the readings are 6 studs apart, so half of that nearer).
+	local clear = math.huge
+	for i, o in AROUND do
+		if snow[i] then
+			clear = math.min(clear, math.max((o - off).Magnitude - 3, 0))
+		end
+	end
+	up = math.clamp(up, 0, L.lift)
+	local t = if n > 0 then math.clamp((sum / n - P.from) / (P.to - P.from), 0, 1) elseif near then 1 else 0
+	local bare = 1 - (1 - P.least) * t
+	local range = math.clamp(math.sqrt(up * up + (clear + 2) ^ 2), math.min(up + 3, L.range), L.range)
+	-- (The same light on the ground right under it, up to twice as strong for the shorter reach.)
+	local full = 1 - L.lift / L.range
+	local low = full / (1 - up / L.range)
+	local reach = math.min((1 - up / L.range) / (1 - up / range), 2)
+	local s = 1 - math.clamp(clear / 6, 0, 1)
+	return { tone = low * low * (bare * reach + (P.snow - bare * reach) * s), range = range, off = off }
+end
+local paleAt: { [BasePart]: { [number]: number } } = {}
+local snowAt: { [BasePart]: { [number]: boolean } } = {}
+local NOTHING = {} :: any
+local poolNow: { [BasePart]: Pool } = {} -- (eased, so a fresh reading doesn't jump)
 local SNOWY = { [Enum.Material.Snow] = true, [Enum.Material.Ice] = true, [Enum.Material.Glacier] = true }
 local function paleness(hit: RaycastResult): (number, boolean)
 	local inst = hit.Instance
 	local c = if inst:IsA("Terrain") then inst:GetMaterialColor(hit.Material) else (inst :: BasePart).Color
 	local v = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
-	return v, SNOWY[hit.Material] == true or v > 0.82
+	return v, SNOWY[hit.Material] == true or v > 0.9
 end
--- (Its pool reaches some 25 studs out: the ground is read under it, 9 and 19 studs round.)
-local toneNow: { [BasePart]: number } = {} -- (eased, so a fresh reading doesn't jump)
-local AROUND = {
-	Vector3.new(9, 0, 0), Vector3.new(-9, 0, 0), Vector3.new(0, 0, 9), Vector3.new(0, 0, -9),
-	Vector3.new(13, 0, 13), Vector3.new(-13, 0, 13), Vector3.new(13, 0, -13), Vector3.new(-13, 0, -13),
-}
-
 function Reflections.ground(p: BasePart): number?
 	local g = groundAt[p]
 	-- (Read again every few seconds: a lamp near you before its street had finished loading kept the
@@ -447,19 +479,14 @@ function Reflections.ground(p: BasePart): number?
 		local y = if hit then hit.Position.Y else NONE
 		groundAt[p] = y
 		if hit then
-			local sum, white = paleness(hit)
-			local n, snow = 1, if white then 1 else 0
-			for _, o in AROUND do
+			local pale, snow = {}, {}
+			for i, o in AROUND do
 				local h = workspace:Raycast(hit.Position + o + Vector3.new(0, 5, 0), Vector3.new(0, -12, 0), rayParams)
 				if h then
-					local v, w = paleness(h)
-					sum += v
-					snow += if w then 1 else 0
-					n += 1
+					pale[i], snow[i] = paleness(h)
 				end
 			end
-			paleAt[p] = sum / n
-			snowAt[p] = snow / n
+			paleAt[p], snowAt[p] = pale, snow
 		end
 		readAt[p] = os.clock()
 		g = y
@@ -576,12 +603,20 @@ local function step(dt: number)
 		local g = glint(i)
 		local gy = Reflections.ground(p)
 		local y = if gy then math.min(p.Position.Y - p.Size.Y / 2 - 0.6, gy + Reflections.LAMP.lift) else p.Position.Y - p.Size.Y / 2 - 0.6
-		local tone = Reflections.tone(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or 0, snowAt[p] or 0)
-		tone = if toneNow[p] then toneNow[p] + (tone - toneNow[p]) * k else tone
-		toneNow[p] = tone
-		g.part.CFrame = CFrame.new(p.Position.X, y, p.Position.Z)
+		local to = Reflections.pool(if gy then y - gy else Reflections.LAMP.lift, paleAt[p] or NOTHING, snowAt[p] or NOTHING)
+		local at = poolNow[p]
+		if at then
+			at.tone += (to.tone - at.tone) * k
+			at.range += (to.range - at.range) * k
+			at.off = at.off:Lerp(to.off, k)
+		else
+			at = to
+			poolNow[p] = at
+		end
+		g.part.CFrame = CFrame.new(p.Position.X + at.off.X, y, p.Position.Z + at.off.Z)
+		g.light.Range = at.range
 		g.light.Color = p.Color
-		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * tone * share(bare, i, b.lights, focus, Reflections.REACH)
+		g.light.Brightness = Reflections.LAMP.brightness * fade * level[p] * at.tone * share(bare, i, b.lights, focus, Reflections.REACH)
 	end
 	for i = nl + 1, shownLights do
 		glints[i].light.Brightness = 0
@@ -672,7 +707,7 @@ function Reflections.start()
 			paleAt[d :: any] = nil
 			snowAt[d :: any] = nil
 			readAt[d :: any] = nil
-			toneNow[d :: any] = nil
+			poolNow[d :: any] = nil
 			indoors[d :: any] = nil
 			askedAt[d :: any] = nil
 		end

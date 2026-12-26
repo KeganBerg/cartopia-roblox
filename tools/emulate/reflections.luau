@@ -217,8 +217,32 @@ for _, kind in { "high", "phone" } do
 	check(n == 0, kind .. ": none by day")
 end
 check(Refl.isLamp(house) and not Refl.isLamp(room), "a furnished room's ceiling light is no street lamp")
-check(math.abs(Refl.tone(12, 0.2, 0) - 1) < 1e-6, "full light at its usual height over asphalt")
-local low = Refl.tone(4, 0.9, 1)
-check(low < 0.12 and low > 0.05, string.format("a low lantern over snow gives %.2f of it", low))
+-- What a lamp gives over different ground.
+local function over(up, shade, isSnow)
+	local pale, snow = {}, {}
+	for i, o in Refl.AROUND do
+		pale[i], snow[i] = shade, isSnow(o)
+	end
+	local q = Refl.pool(up, pale, snow)
+	print(string.format("  up %d: %.2f of its light, range %.1f, moved %.1f", up, q.tone, q.range, q.off.Magnitude))
+	return q
+end
+local road = over(12, 0.2, function()
+	return false
+end)
+check(math.abs(road.tone - 1) < 1e-6 and road.range == Refl.LAMP.range, "full light at its usual height over asphalt")
+local camp = over(4, 0.3, function()
+	return true
+end)
+check(camp.tone * Refl.LAMP.brightness < 0.08, "a low lantern on snow barely adds to the moon")
+local verge = over(12, 0.2, function(o)
+	return o.X < 3 -- (a lamp on a snowy verge, the road to one side)
+end)
+check(verge.off.X > 5 and verge.tone > 0.5, "a lamp on a snowy verge lights the road beside it")
+check(math.sqrt(verge.range ^ 2 - 144) < verge.off.X + 2.5, "and its light fades out by the snow")
+local park = over(12, 0.2, function(o)
+	return o.Z < -17
+end)
+check(park.tone > 0.9 and park.range < 24, "a car park lamp with snow beyond stops short of it")
 print(if bad == 0 then "all ok" else bad .. " FAILED")
 process.exit(if bad == 0 then 0 else 1)

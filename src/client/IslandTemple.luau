@@ -684,17 +684,20 @@ function ClientTemple.start()
 		-- The shaft's lava and lit cracks shine through the vault's walls (these lights cast no
 		-- shadows) and turned it all yellow: turned down while you're in there.
 		local SHAFT_LIT = { ShaftLava = true, WallCrack = true, Lavafall = true, CheckGlyph = true }
-		local shaftLights: { [PointLight]: number } = {}
+		local dimmed = false
 		local function setLight(l: PointLight, to: number)
-			TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = to }):Play()
+			if math.abs(l.Brightness - to) > 0.02 then
+				TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Brightness = to }):Play()
+			end
 		end
-		-- (The shaft is built by client/Farmland and streams in, so it's asked again while you're there.)
-		local function dimShaft()
+		-- (Asked again all the while you're there: the shaft streams in through client/Farmland, and
+		-- client/FadeIn brings its lights up to full over a second.)
+		local function setShaft(share: number)
 			for _, d in CollectionService:GetTagged("PlaceLight") do
 				local at = d.Parent
-				if d:IsA("PointLight") and not shaftLights[d] and at and SHAFT_LIT[at.Name] then
-					shaftLights[d] = d.Brightness
-					setLight(d, d.Brightness * 0.12)
+				local full = d:GetAttribute("Full")
+				if d:IsA("PointLight") and at and SHAFT_LIT[at.Name] and typeof(full) == "number" then
+					setLight(d, full * share)
 				end
 			end
 		end
@@ -723,15 +726,13 @@ function ClientTemple.start()
 			end
 			local now = if Temple.inCave(p.X, p.Y, p.Z) then "cave" elseif Temple.inVault(p.X, p.Y, p.Z) then "vault" elseif Temple.inShaft(p.X, p.Y, p.Z) then "shaft" else nil
 			if now == "vault" then
-				dimShaft()
+				dimmed = true
+				setShaft(0.12)
+			elseif dimmed then
+				dimmed = false
+				setShaft(1)
 			end
 			if now ~= where then
-				if where == "vault" then
-					for l, full in shaftLights do
-						setLight(l, full)
-					end
-					table.clear(shaftLights)
-				end
 				where = now
 				DayNight.setIndoor(if now == "cave" then CAVE_LIGHT elseif now == "vault" then VAULT_LIGHT elseif now then SHAFT_LIGHT else nil)
 				-- (Left the shaft: the climb starts over next time.)
