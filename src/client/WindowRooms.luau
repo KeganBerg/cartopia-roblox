@@ -160,7 +160,7 @@ local function find(pane: BasePart): Found | false
 								for _, sz in { -0.5, 0.5 } do
 									local c = q:PointToWorldSpace(Vector3.new(s.X * sx, s.Y * sy, s.Z * sz))
 									local w = (if a == "X" then Vector3.new(0, c.Y, c.Z) elseif a == "Y" then Vector3.new(c.X, 0, c.Z) else Vector3.new(c.X, c.Y, 0))
-									if math.abs(w.X) > ps.X / 2 + 0.05 or math.abs(w.Y) > ps.Y / 2 + 0.05 or math.abs(w.Z) > ps.Z / 2 + 0.05 then
+									if math.abs(w.X) > ps.X / 2 + 0.6 or math.abs(w.Y) > ps.Y / 2 + 0.6 or math.abs(w.Z) > ps.Z / 2 + 0.6 then
 										covers = false
 									end
 								end
@@ -275,7 +275,16 @@ local function find(pane: BasePart): Found | false
 					end
 					m = m.Parent
 				end
-				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u - eu, u1 = u + eu, v0 = c.Y - ext.Y, v1 = c.Y + ext.Y, tight = tight, kind = Shape.kindOf(id) }
+				-- (Glass wrapping a whole block, as on the offices' annex, runs past its corners: its
+				-- room is the part of it on the face.)
+				local hu = (if a == "X" then bs.Z else bs.X) / 2 - 0.2
+				local hv = bs.Y / 2 - 0.2
+				local u0, u1 = math.max(u - eu, -hu), math.min(u + eu, hu)
+				local v0, v1 = math.max(c.Y - ext.Y, -hv), math.min(c.Y + ext.Y, hv)
+				if u1 - u0 < 0.5 or v1 - v0 < 0.5 then
+					return false
+				end
+				return { body = body, plates = plates, twins = twins, axis = a :: string, sign = sign, u0 = u0, u1 = u1, v0 = v0, v1 = v1, tight = tight, kind = Shape.kindOf(id) }
 			end
 			return false
 		end
