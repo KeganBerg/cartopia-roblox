@@ -34,8 +34,18 @@ end
 
 function GroundBlend.desert(x: number, z: number, s: { h: number, road: number }, slope: number, season: string?): string
 	local m = Desert.material(x, z, s, slope, season)
-	if m == "Asphalt" then
+	if m == "Asphalt" or m == "Salt" or s.h < Desert.FLOOR_Y - 4 then
+		-- (The roads, the salt pan, and down in the gorge and Rattlesnake Canyon: as they are.)
 		return m
+	end
+	local dune = 0
+	if m == "Sand" then
+		local u, v = Desert.frame(x, z)
+		dune = Desert.dune(x, z, u, v)
+		if dune > 1 then
+			-- (The Dune Sea: sand all over, its high crests and steep lee faces too.)
+			return m
+		end
 	end
 	local patch = fbm(x / 10, z / 10, 520, 2) -- patches about two voxels across
 	if m == "Limestone" and s.road < Landscape.SHOULDER then
@@ -56,12 +66,13 @@ function GroundBlend.desert(x: number, z: number, s: { h: number, road: number }
 	if rock and slope < 1.3 and lift < line + 3 then
 		return if lift < line - 3 or patch < 0.5 + (line - lift) / 6 * 0.5 then "Sand" else m
 	end
-	if m == "Sand" and lift > line + 6 and slope > 0.3 and fbm(x / 60, z / 60, 523, 2) < 0.62 then
-		-- Up on the cliffs, no lone voxels of sand on their ledges (they read as yellow specks over the
-		-- red rock, Studio 2026-12-25): only broad drifts.
+	if m == "Sand" and (slope > 0.4 or lift > 30) and lift > line + 6 and fbm(x / 60, z / 60, 523, 2) < 0.62 then
+		-- Up on the cliffs and the high ground over them (Desert.material's red rock, whose gentler
+		-- ground is part sand): red rock, sand only in a few broad drifts. Lone voxels of sand on the
+		-- ledges and the crags' tops read as yellow blotches over the red walls (Studio 2026-12-25/26).
 		return "Sandstone"
 	end
-	if m == "Sand" and slope > 0.2 then
+	if m == "Sand" and slope > 0.2 and dune <= 0 then
 		-- Below the cliffs: flecks of fallen scree out on the sand as the ground starts to rise.
 		local t = smooth(0.2, 0.4, slope)
 		return if fbm(x / 12, z / 12, 521, 2) > 0.8 - 0.18 * t then "Sandstone" else m

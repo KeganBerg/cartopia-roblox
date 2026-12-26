@@ -62,7 +62,7 @@ local LOOK_FAR: { [string]: { number } } = {
 	LeafyGrass = { 0.85, 1.2 },
 	Pavement = { 0.95, 1 },
 	Sand = { 1, 1.25 },
-	Sandstone = { 0.92, 1.3 },
+	Sandstone = { 0.82, 1.3 },
 	Limestone = { 0.97, 1.2 },
 }
 for name, k in LOOK_FAR do
@@ -352,12 +352,14 @@ do
 			local slope = math.sqrt(ddx * ddx + ddz * ddz) / 12
 			local sum = { 0, 0, 0 }
 			local k = 0
-			-- (Never over the real ground round it: the lowest of the cell's samples.)
+			-- (Never over the real ground round it: the lowest of the cell's samples. Its colour is
+			-- theirs averaged over the whole cell, so a lone patch of sand on a ledge doesn't show as a
+			-- pale diamond on the far cliffs, Studio 2026-12-26.)
 			local low = s.h
-			for a = 0, 2 do
-				for b = 0, 2 do
-					local px = x + (a - 1) * DSTEP / 3
-					local pz = z + (b - 1) * DSTEP / 3
+			for a = 0, 4 do
+				for b = 0, 4 do
+					local px = x + (a - 2) * DSTEP / 4
+					local pz = z + (b - 2) * DSTEP / 4
 					local ps = at(px, pz)
 					low = math.min(low, ps.h)
 					local mat = if Desert.inside(px, pz) then GroundBlend.desert(px, pz, ps, slope, season) else Landscape.material(px, pz, ps, slope, season)
