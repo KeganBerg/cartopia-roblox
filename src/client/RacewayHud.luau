@@ -111,12 +111,18 @@ local function centreBottom(r: Instance): number
 			watch(k)
 		end
 		c.ChildAdded:Connect(watch)
+		-- (The whole column put away or back: a card laid out without it stayed up on its spot when
+		-- it came back, over the goal and its NEXT GOAL tag: 2026-12-26.)
+		c:GetPropertyChangedSignal("Visible"):Connect(function()
+			RacewayHud.layout()
+		end)
 		-- (client/Hud moves the column to keep its first block on the top line.)
 		c:GetPropertyChangedSignal("Position"):Connect(function()
 			RacewayHud.layout()
 		end)
 	end
-	if not c.Visible then
+	-- (One an open menu holds away comes back as it closes: its room is kept.)
+	if not c.Visible and c:GetAttribute("MenuHidden") ~= true then
 		return 0, true
 	end
 	local pad = 0
@@ -311,6 +317,15 @@ function RacewayHud.layout()
 		watchingDrive = r
 		r:GetAttributeChangedSignal("DriveTop"):Connect(RacewayHud.layout)
 		r:GetAttributeChangedSignal("DriveMode"):Connect(RacewayHud.layout)
+		-- (A race's podium up or gone: the lap card below.)
+		r.ChildAdded:Connect(function(k: Instance)
+			if k.Name == "PodiumSkip" then
+				task.defer(RacewayHud.layout)
+				k.Destroying:Connect(function()
+					task.defer(RacewayHud.layout)
+				end)
+			end
+		end)
 	end
 	-- With nothing in the centre column (a phone's race mode puts it away), the first card snaps
 	-- up to the HUD's top line, level with the corner pieces, instead of floating a gap below it.
@@ -354,7 +369,12 @@ function RacewayHud.layout()
 	-- The lap card, and a racing licence test's card (client/LicenceRun) under it.
 	for _, name in { "RacewayLap", "LicenceTest", "LapRaceCard", "TrackTestCard" } do
 		local lap = r:FindFirstChild(name) :: GuiObject?
-		if lap then
+		-- (Off while a race's podium is on screen, client/Podium: the car rolling on over the line
+		-- started a free lap, and its clock covered the stage: 2026-12-26.)
+		if lap and name == "RacewayLap" then
+			lap.Visible = r:FindFirstChild("PodiumSkip") == nil
+		end
+		if lap and lap.Visible then
 			y = put(lap, y)
 		end
 	end
@@ -427,7 +447,7 @@ local function showCard()
 	end
 	local shadow, face = Ui.shadowed({
 		Name = "RacewayLap",
-		ZIndex = 40,
+		ZIndex = 22, -- (under the pop-ups, Kit.overlay's 40: it sat over a Level Up card's badge)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 136),
 		Size = UDim2.fromOffset(280, 92),
@@ -470,9 +490,9 @@ local function flash(text: string, sub: string, color: Color3)
 	if not parent then
 		return
 	end
-	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
-	Ui.text({ Text = text, TextSize = 80, ZIndex = 45, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
-	Ui.text({ Text = sub, TextSize = 28, ZIndex = 45, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
+	local holder = Ui.new("Frame", { Name = "RacewayFlash", ZIndex = 24, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 240), Size = UDim2.fromOffset(600, 128), BackgroundTransparency = 1, Parent = parent })
+	Ui.text({ Text = text, TextSize = 80, ZIndex = 24, Size = UDim2.new(1, 0, 0, 86), TextColor3 = color, Stroke = 4, Shadow = 6, Parent = holder })
+	Ui.text({ Text = sub, TextSize = 28, ZIndex = 24, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 36), TextColor3 = Ui.WHITE, Stroke = 2.5, Shadow = 3, Parent = holder })
 	flashHolder = holder
 	RacewayHud.layout()
 	Motion.pop(holder)

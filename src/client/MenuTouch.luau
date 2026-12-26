@@ -18,7 +18,7 @@ local MenuTouch = {}
 local COVER = 0.9 -- of the screen's width and height
 local watched: { [GuiButton]: boolean } = {}
 local off = false -- whether this module turned the controls off
-local cover: GuiObject? = nil -- the layer MenuTouch.open() last found covering the screen
+local covers: { GuiObject } = {} -- the layers dimming the screen MenuTouch.open() last found, a menu's first
 
 local function full(g: GuiObject): boolean
 	return g.Size.X.Scale >= 1 and g.Size.Y.Scale >= 1
@@ -65,22 +65,32 @@ local function dimOf(g: GuiObject): GuiObject
 	return g
 end
 
+-- Adds the layer that dims under `g` to the list, once (a menu and its own backdrop find the same).
+local function addCover(g: GuiObject)
+	local d = dimOf(g)
+	if d.BackgroundTransparency < 0.98 and not table.find(covers, d) then
+		table.insert(covers, d)
+	end
+end
+
 function MenuTouch.open(): boolean
+	covers = {}
+	local found = false
 	-- Any HUD menu (client/Hud's open menu: the Daily Spin, Rusty's and the Arcade draw their own
 	-- full screens, with no backdrop button).
 	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	local hud = pg and pg:FindFirstChild("Cartopia")
 	local ref = hud and hud:FindFirstChild("OpenMenu")
 	if ref and ref:IsA("ObjectValue") and ref.Value and ref.Value.Parent then
-		cover = if ref.Value:IsA("GuiObject") then dimOf(ref.Value) else nil
-		return true
+		found = true
+		if ref.Value:IsA("GuiObject") then
+			addCover(ref.Value)
+		end
 	end
-	cover = nil
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1, 1)
-	local found = false
 	for b in watched do
-		local ok, covers = pcall(function()
+		local ok, over = pcall(function()
 			if not b:IsDescendantOf(game) then
 				return nil
 			end
@@ -92,16 +102,13 @@ function MenuTouch.open(): boolean
 			local room = if sg and sg.AbsoluteSize.X > 1 then sg.AbsoluteSize else view
 			return shows(b) and s.X >= room.X * COVER and s.Y >= room.Y * COVER
 		end)
-		if not ok or covers == nil then
+		if not ok or over == nil then
 			watched[b] = nil
-		elseif covers then
-			-- (The one with a colour, when several cover the screen: a clear full-screen button found
-			-- first left the strips beside a Level Up or a Leave Race unpainted, 2026-12-26.)
+		elseif over then
+			-- (Every one that shows: a Level Up over an open menu dims the screen twice, and strips
+			-- that copied only the menu stayed lighter than the picture beside them, 2026-12-26.)
 			found = true
-			cover = dimOf(b)
-			if (cover :: GuiObject).BackgroundTransparency < 0.98 then
-				break
-			end
+			addCover(b)
 		end
 	end
 	return found
@@ -113,20 +120,66 @@ end
 -- fill what lies outside the covering layer's screen, in its colour and dim, as it fades.
 local edges: ScreenGui? = nil
 local strips: { Frame } = {}
-local painted: GuiObject? = nil
+local painted: { GuiObject } = {}
 local paintConns: { RBXScriptConnection } = {}
+-- Roblox stretches the colour of anything covering the whole safe area out to the edges by itself
+-- (ScreenGui.SafeAreaCompatibility), but not the HUD's menus every time: with the strips as well,
+-- a pop-up's dim was laid twice there, dark bands either side (Studio replay, 2026-12-26). So the
+-- stretching is off on a screen while the strips stand in for its see-through dim, and back on
+-- after. (Not for a solid page: its picture or colour stretches over the strips.)
+local stretchOff: { [ScreenGui]: boolean } = {}
+local function stretch(off: { [ScreenGui]: boolean })
+	for sg in stretchOff do
+		if not off[sg] then
+			sg.SafeAreaCompatibility = Enum.SafeAreaCompatibility.FullscreenExtension
+		end
+	end
+	for sg in off do
+		if not stretchOff[sg] then
+			sg.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
+		end
+	end
+	stretchOff = off
+end
+
+-- Several see-through layers over one another as one: its colour and transparency.
+function MenuTouch.blend(layers: { { color: Color3, clear: number } }): (Color3, number)
+	local r, g, b, clear = 0, 0, 0, 1
+	for _, l in layers do
+		local solid = 1 - l.clear
+		r = l.color.R * solid + r * l.clear
+		g = l.color.G * solid + g * l.clear
+		b = l.color.B * solid + b * l.clear
+		clear *= l.clear
+	end
+	local solid = math.max(1 - clear, 0.001)
+	return Color3.new(r / solid, g / solid, b / solid), clear
+end
+
 local function paintEdges()
-	local g = painted
-	local sg = g and g:FindFirstAncestorWhichIsA("ScreenGui")
-	local on = edges ~= nil and g ~= nil and sg ~= nil and g.BackgroundTransparency < 0.98 and shows(g)
-	if not on or not (edges and g and sg) then
+	local screen: ScreenGui? = nil
+	local layers: { { color: Color3, clear: number } } = {}
+	local off: { [ScreenGui]: boolean } = {}
+	for _, g in painted do
+		local sg = g:FindFirstAncestorWhichIsA("ScreenGui")
+		if sg and g.BackgroundTransparency < 0.98 and shows(g) then
+			screen = screen or sg
+			table.insert(layers, { color = g.BackgroundColor3, clear = g.BackgroundTransparency })
+			if g.BackgroundTransparency > 0.02 then
+				off[sg] = true
+			end
+		end
+	end
+	stretch(off)
+	if not (edges and screen) then
 		for _, f in strips do
 			f.Visible = false
 		end
 		return
 	end
+	local color, clear = MenuTouch.blend(layers)
 	local full = edges.AbsoluteSize
-	local at, size = sg.AbsolutePosition - edges.AbsolutePosition, sg.AbsoluteSize
+	local at, size = screen.AbsolutePosition - edges.AbsolutePosition, screen.AbsoluteSize
 	-- left, right, top, bottom
 	local rects = {
 		{ 0, 0, at.X, full.Y },
@@ -138,13 +191,17 @@ local function paintEdges()
 		local f = strips[i]
 		f.Position = UDim2.fromOffset(r[1], r[2])
 		f.Size = UDim2.fromOffset(math.max(0, r[3]), math.max(0, r[4]))
-		f.BackgroundColor3 = g.BackgroundColor3
-		f.BackgroundTransparency = g.BackgroundTransparency
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = clear
 		f.Visible = r[3] >= 1 and r[4] >= 1
 	end
 end
-local function follow(g: GuiObject?)
-	if g == painted then
+local function follow(list: { GuiObject })
+	local same = #list == #painted
+	for _, g in list do
+		same = same and table.find(painted, g) ~= nil
+	end
+	if same then
 		paintEdges()
 		return
 	end
@@ -152,8 +209,8 @@ local function follow(g: GuiObject?)
 		c:Disconnect()
 	end
 	paintConns = {}
-	painted = g
-	if g then
+	painted = list
+	for _, g in list do
 		for _, prop in { "BackgroundTransparency", "BackgroundColor3", "Visible" } do
 			table.insert(paintConns, g:GetPropertyChangedSignal(prop):Connect(paintEdges))
 		end
@@ -164,20 +221,20 @@ end
 -- The tutorial's dim round what to tap next (Popups/Tutorial's four panes): not a menu, so the
 -- controls stay, but its dim reaches the edges too.
 local panes: { [GuiObject]: boolean } = {}
-local function tutorialDim(): GuiObject?
+local function tutorialDim(): { GuiObject }
 	for p in panes do
 		if not p:IsDescendantOf(game) then
 			panes[p] = nil
 		elseif shows(p) then
-			return p
+			return { p }
 		end
 	end
-	return nil
+	return {}
 end
 
 local function update()
 	local want = MenuTouch.open()
-	follow(if want then cover else tutorialDim())
+	follow(if want then covers else tutorialDim())
 	if want and not off then
 		off = true
 		GuiService.TouchControlsEnabled = false
@@ -203,8 +260,25 @@ function MenuTouch.watch(root: Instance)
 	end
 end
 
+local waiting = false
 function MenuTouch.start()
+	-- (Touch can turn on after the game has loaded: a laptop's touch screen, Studio's phone view.
+	-- Giving up here left bright strips beside every menu: 2026-12-26.)
 	if not UserInputService.TouchEnabled then
+		if not waiting then
+			waiting = true
+			local conns: { RBXScriptConnection } = {}
+			local function look()
+				if UserInputService.TouchEnabled then
+					for _, c in conns do
+						c:Disconnect()
+					end
+					MenuTouch.start()
+				end
+			end
+			table.insert(conns, UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(look))
+			table.insert(conns, UserInputService.LastInputTypeChanged:Connect(look))
+		end
 		return
 	end
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
