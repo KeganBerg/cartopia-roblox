@@ -60,9 +60,9 @@ local BANDS = {
 -- How long (times the car's motion) and how solid (times the bands') the streaks are. In Studio,
 -- workspace attribute BlurLook = 1, 2 or 3 turns them on at that strength.
 local LOOKS = { { long = 2.4, solid = 0.8 }, { long = 3.2, solid = 1 }, { long = 4, solid = 1.2 } }
--- Off (0) in the game until they've been seen on a moving car: these numbers only have been on a
--- frozen one (Studio, 2026-12-26). Set it to 2 to turn them on.
-local LOOK = 0
+-- The strength players see: 2 shows on a passing car but stays in the background (checked on moving
+-- cars in Studio, 2026-12-26). 0 turns the streaks off.
+local LOOK = 2
 -- A soft round puff. (forcefield_glow_main.dds draws nothing at all on a Beam.)
 local SOFT = "rbxasset://textures/particles/explosion01_implosion_main.dds"
 local FRESH = 3 -- frames since a car was last placed that it still counts as on show
@@ -84,6 +84,7 @@ type Entry = {
 	lastPos: Vector3?,
 	across: Vector3, -- smoothed motion across the screen, studs a second, in world space
 	speed: number, -- smoothed speed through the world
+	dir: Vector3?, -- the way it last really moved, in world space
 }
 
 local entries: { [any]: Entry } = {}
@@ -334,6 +335,7 @@ local function onPlaced(r: Wheels.Rig, base: CFrame)
 			lastPos = nil,
 			across = Vector3.zero,
 			speed = 0,
+			dir = nil,
 		}
 		entries[r] = e
 	end
@@ -396,6 +398,9 @@ local function track(e: Entry, cam: CFrame, eyeStep: Vector3, dt: number)
 	local k = math.min(1, dt * 12)
 	e.across = e.across:Lerp(across, k)
 	e.speed += ((pos - lastPos).Magnitude / dt - e.speed) * k
+	if (pos - lastPos).Magnitude > 0.01 then
+		e.dir = pos - lastPos
+	end
 end
 
 local function smear(r: Wheels.Rig, e: Entry, strength: number)
@@ -417,7 +422,9 @@ local function smear(r: Wheels.Rig, e: Entry, strength: number)
 	if not streak then
 		return
 	end
-	local back = -e.across.Unit
+	-- Straight back along the car's own path. (Along its motion across the view, a car coming at an
+	-- angle had its streak tilted up, floating over the boot.)
+	local back = -(e.dir or e.across).Unit
 	-- How far the car's own edge is from its middle, that way.
 	local way = e.base:VectorToObjectSpace(back)
 	local low, high = streak.low, streak.high
