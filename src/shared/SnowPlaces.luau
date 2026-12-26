@@ -475,6 +475,7 @@ end
 -- The terrace off the dining room's end: a timber deck round a fire bowl, deep wooden chairs with
 -- blankets, a rail, strings of lights.
 local TERRACE = { x = 108, z = 6 }
+Places.TERRACE = TERRACE
 local function terrace(): { Piece }
 	local out: Out = {}
 	local W, D = 34, 40
@@ -610,12 +611,19 @@ end
 -- racks, lanterns, a hot spring vent with coloured rings, its board.
 local function steamCourt(): { Piece }
 	local out: Out = {}
-	-- (Its -x end meets the Steamvale Road's.)
-	for i = 0, 2 do
-		for j = 0, 1 do
-			box(out, "SpringCourt", "Block", -38 + i * 31, -0.6, -78 + (j + 0.5) * 37, 31.02, 1.1, 37.02, "#b0a89c", "Cobblestone", { lod = "both", solid = true })
+	-- (Its -x end meets the Steamvale Road's; past z -22 it narrows between the pools to the door, so
+	-- no paving shows under the water.)
+	local function pave(x0: number, x1: number, z0: number, z1: number, n: number, m: number)
+		local w, d = (x1 - x0) / n, (z1 - z0) / m
+		for i = 0, n - 1 do
+			for j = 0, m - 1 do
+				box(out, "SpringCourt", "Block", x0 + (i + 0.5) * w, -0.6, z0 + (j + 0.5) * d, w + 0.02, 1.1, d + 0.02, "#b0a89c", "Cobblestone", { lod = "both", solid = true })
+			end
 		end
 	end
+	pave(-53.5, 39.5, -78, -22, 3, 2)
+	pave(-34, 38, -22, -12, 2, 1)
+	pave(-23, 30, -12, -4, 2, 1)
 	local lay = 0
 	local function walk(x0: number, z0: number, x1: number, z1: number)
 		lay += 0.03 -- (each a hair lower than the last where two meet)
@@ -628,10 +636,10 @@ local function steamCourt(): { Piece }
 		end
 	end
 	walk(-52, -30, -80, -36)
-	walk(-46, -6, -46, -16)
+	walk(-46, -17.4, -46, -23)
 	walk(39, -20, 50, -15)
 	walk(39, -22, 72, -41)
-	for _, q in { { -34, -74 }, { 34, -74 }, { -30, -8 }, { 34, -9 }, { -64, -40 }, { 60, -40 } } do
+	for _, q in { { -34, -74 }, { 34, -74 }, { -21, -10 }, { 28, -10 }, { -64, -40 }, { 60, -40 } } do
 		Town.plazaLamp(out, q[1], -0.05, q[2])
 	end
 	-- Towel racks by the pools: folded white and coral towels over rails.
@@ -674,6 +682,12 @@ Places.FISHING = {
 	{ 1090, 9908, 0.1, "#d99a2b" },
 	{ 1040, 9868, 2.6, "#3f7a4f" },
 } :: { { any } }
+-- The frame of fishing hut i (its +z out of its back), on the ice.
+function Places.fishingFrame(i: number): Frame
+	local f = Places.FISHING[i]
+	local turn = f[3] :: number
+	return frameAt(f[1] :: number, f[2] :: number, math.sin(turn), math.cos(turn), Snow.LAKE.y)
+end
 local function fishingHut(c: string, seed: number, words: string?): { Piece }
 	local out: Out = {}
 	-- On skids, so it can be towed off before the thaw.
@@ -1237,9 +1251,7 @@ function Places.spots(): { Spot }
 	-- Lake Glassmere.
 	add(WARM, "warmextras", warmExtras, true)
 	for i, f in Places.FISHING do
-		local turn = f[3] :: number
-		local at = frameAt(f[1] :: number, f[2] :: number, math.sin(turn), math.cos(turn), Snow.LAKE.y)
-		add(at, "fishinghut", function()
+		add(Places.fishingFrame(i), "fishinghut", function()
 			return fishingHut(f[4] :: any, i, f[5] :: any)
 		end)
 	end

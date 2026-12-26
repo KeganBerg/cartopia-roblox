@@ -283,6 +283,9 @@ step("DesertLife")
 -- snowfall while you're there (client/Snowcrest).
 require(script.Snowcrest).start()
 step("Snowcrest")
+-- Its people, chimney smoke, pool steam and soft wind (client/SnowLife).
+require(script.SnowLife).start()
+step("SnowLife")
 -- Mango Key's island life: the Coast Road's traffic (client/IslandLife).
 require(script.IslandLife).start()
 step("IslandLife")
