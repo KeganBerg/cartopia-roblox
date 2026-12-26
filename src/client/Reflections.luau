@@ -67,6 +67,10 @@ local function isLamp(d: Instance): boolean
 		return false
 	end
 	local n = string.lower(d.Name)
+	-- (Not the ceiling lights of the rooms seen through windows: client/WindowRooms and Facades.)
+	if n == "roomlamp" or d:FindFirstAncestor("WindowRooms") then
+		return false
+	end
 	for _, k in NAMES do
 		if string.find(n, k, 1, true) then
 			-- (Not on anyone's avatar or car: their lamps ride along with them.)
@@ -131,7 +135,52 @@ local function remove(p: BasePart)
 	end
 end
 
--- The lamps within `reach` of `at`, nearest first and at most `most`. A lamp built of several
+-- Whether a lamp hangs inside a building: a roof over it and walls nearly all round. These lights
+-- cast no shadows, so one hung in a living room shone out through the walls and turned the whole
+-- farmhouse white (Studio 2026-12-26). A roof alone is not indoors (a petrol station, a bridge),
+-- nor is a road tunnel, open at both ends. Indoors is kept; outdoors is asked again every few
+-- seconds, as walls can stream in after their lamp.
+Reflections.INDOOR = { up = 40, reach = 40, rays = 16, walls = 11, again = 3 }
+local indoors: { [BasePart]: boolean } = {}
+local askedAt: { [BasePart]: number } = {}
+local indoorParams = RaycastParams.new()
+indoorParams.FilterType = Enum.RaycastFilterType.Exclude
+indoorParams.IgnoreWater = true
+function Reflections.indoor(p: BasePart): boolean
+	if indoors[p] then
+		return true
+	end
+	local I = Reflections.INDOOR
+	local t = os.clock()
+	if askedAt[p] and t - askedAt[p] < I.again then
+		return false
+	end
+	askedAt[p] = t
+	local skip: { Instance } = { p }
+	local ch = Players.LocalPlayer.Character
+	if ch then
+		table.insert(skip, ch)
+	end
+	indoorParams.FilterDescendantsInstances = skip
+	local at = p.Position
+	if not workspace:Raycast(at, Vector3.new(0, I.up, 0), indoorParams) then
+		return false
+	end
+	local walls = 0
+	for k = 0, I.rays - 1 do
+		local a = k * 2 * math.pi / I.rays
+		if workspace:Raycast(at, Vector3.new(math.cos(a), 0, math.sin(a)) * I.reach, indoorParams) then
+			walls += 1
+		end
+	end
+	if walls >= I.walls then
+		indoors[p] = true
+		return true
+	end
+	return false
+end
+
+-- The lamps within `reach` of `at`, nearest first and at most `most`, none of them indoors. A lamp built of several
 -- glowing pieces, or a string of bulbs, counts once: one piece speaks for each 12-stud patch, always
 -- the same one (the first added), so its light doesn't hop between pieces as you pass.
 local PATCH = 12
@@ -148,7 +197,7 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 					-- (A lamp that has moved off its cell, like the police helicopter's searchlight,
 					-- is left out: its ground height is stale and it carries its own light.)
 					local pos = p.Position
-					if p.Parent and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
+					if p.Parent and not indoors[p] and known[p] == cellOf(pos) and (pos - at).Magnitude < reach then
 						local k = string.format("%d,%d,%d", pos.X // PATCH, pos.Y // PATCH, pos.Z // PATCH)
 						local had = patches[k]
 						if had == nil then
@@ -163,10 +212,17 @@ local function near(at: Vector3, reach: number, most: number): { BasePart }
 		end
 	end
 	nearest(out, at)
-	for i = #out, most + 1, -1 do
-		out[i] = nil
+	-- (Asked nearest first and only until there are enough, so a city's worth of lamps costs little.)
+	local kept = {}
+	for _, p in out do
+		if #kept >= most then
+			break
+		end
+		if not Reflections.indoor(p) then
+			table.insert(kept, p)
+		end
 	end
-	return out
+	return kept
 end
 
 -- How strongly the i-th of `list` (sorted by `nearest`) shows when only `count` can: full close by,
@@ -491,6 +547,8 @@ function Reflections.start()
 			remove(d :: BasePart)
 			groundAt[d :: any] = nil
 			missedAt[d :: any] = nil
+			indoors[d :: any] = nil
+			askedAt[d :: any] = nil
 		end
 	end)
 	RunService.Heartbeat:Connect(step)
