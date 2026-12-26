@@ -19,6 +19,15 @@ local LoadingScreen = {}
 LoadingScreen.__index = LoadingScreen
 
 local INK = Color3.fromHex("#14213d")
+-- How far each event icon moves up or down (in its size) so its middle sits level with the middle
+-- of the title's first capital (Kegan, 2026-12-26). Each emoji sits differently in its box.
+local ICON_LIFT = {
+	default = -0.25,
+	["🚗"] = -0.25,
+	["🏁"] = -0.06,
+	["❄️"] = -0.11,
+	["🎈"] = -0.19,
+}
 local FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 local WORDMARK_AR = 1150 / 4070 -- height over width of the wordmark's picture
@@ -863,7 +872,7 @@ function LoadingScreen._layout(self: LoadingScreen, w: number, h: number)
 	local es = 18 * u
 	local timeW = 96 * u
 	p.eventIcon.TextSize = es
-	p.eventIcon.Position = UDim2.fromOffset(pad, -0.25 * es) -- (emoji draw low: up to the middle of the title's capitals)
+	p.eventIcon.Position = UDim2.fromOffset(pad, ICON_LIFT.default * es)
 	p.eventIcon.Size = UDim2.fromOffset(es * 1.2, sh)
 	local nx = pad + es * 1.2 + 6 * u
 	-- (Luckiest Guy's capitals sit high in their box: down a fifth of the size puts them on the middle.)
@@ -932,6 +941,7 @@ function LoadingScreen._event(self: LoadingScreen)
 		name, emoji = hub.fight(Images.SEASON)
 	end
 	p.eventIcon.Text = emoji
+	p.eventIcon.Position = UDim2.fromOffset(p.eventIcon.Position.X.Offset, (ICON_LIFT[emoji] or ICON_LIFT.default) * p.eventIcon.TextSize)
 	p.eventName.Text = name
 	p.eventTime.Text = if st.phase == "live" then "On now!" else `in {hub.clock(st.nextAt - now)}`
 	p.eventTime.TextColor3 = if st.phase == "live" then Color3.fromHex("#4ade80") else Color3.fromHex("#ffd21f")
